@@ -16,13 +16,13 @@ Your phone needs to be on the **same Wi-Fi** as the PC. The black window lists a
 
 ## How a playtest duel works
 
-1. **GM view**: tap a fighter card, then tap a hex to place them. Do this for both. Pick each fighter's Rating (1–16) and icon. Click **Begin Combat**.
+1. **GM view**: both fighters start on the map. Drag them to any hex, and pick each fighter's Rating (1–16) and icon. Click **Begin Combat** in the GM row above the ring. Pause, End Combat and Reset Combat live there too.
 2. Both Decision rings fill. When one is full, the game pauses for that character's choice:
    - **John Doe** acts from the **john doe** view. He has a Command Window countdown.
    - **OP Johnson** acts from the **gm view**, with no time limit.
-3. Tap an action to preview its stopwatch, then tap it again to confirm. For **Move**, tap a destination hex first.
-4. Rolls use the original Vector dice. Before a roll, a fighter with Exertion can spend 1 to add a d12.
-5. **End Combat** and **Reset Combat** (GM view) end the fight or set up a rematch.
+3. **Melee** opens a roll window (choose Exertion, then **Roll for Me**). **Move**: tap it, tap a hex, then tap the green **Confirm** hex.
+4. When the punch lands, the defender gets a red Dodge window, and on a hit the attacker gets a red damage window. Each waits for **Roll for Me**.
+5. **End Combat** and **Reset Combat** (GM row above the ring) end the fight or set up a rematch.
 
 The **Settings** button (top right) has a playtest clock speed (1×, 2×, 5×, 10×) and a reduced-effects option.
 

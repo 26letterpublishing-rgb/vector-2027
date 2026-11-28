@@ -41,6 +41,7 @@ function playDuel(seed) {
       if (!result.ok) combat.advance(30); // let the window expire
     } else if (p?.type === "resolution") {
       if (p.step.endsWith("-exertion")) combat.chooseExertion(rand() < 0.5);
+      else if (p.step === "damage-confirm") combat.confirmDamageRoll();
       else {
         const spec = combat.rollSpec();
         assert.ok(spec && spec.sides.length > 0, "roll spec present");

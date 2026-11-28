@@ -23,6 +23,16 @@ These choices were needed to make the first build playable. Each is easy to chan
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 (l) — Damage confirm and GM control bar
+- **Damage waits for Roll for Me:** after a hit, the attacker gets a **red**
+  popup ("Hit · roll damage" or "Critical hit · roll damage") showing To-Hit vs
+  Dodge, the damage dice and multipliers. Damage dice roll only after the click.
+  The other view's action box says who must respond.
+- **GM controls sit in a row just above the Decision ring** (GM view only):
+  ▶ Begin Combat during setup; ❚❚ Pause / ▶ Resume Game, ■ End Combat and
+  ↺ Reset Combat during combat; ↺ Reset Combat after it ends. They are no longer
+  in the action box.
+
 ## 2026-11-28 (k) — Pre-placed fighters, GM drag, dice sound, stopwatch pause
 - **Fighters start on the map** (John at col 1 row 1, OP at col 6 row 2).
   In GM view during setup the GM can **drag** either one to any hex (tapping a

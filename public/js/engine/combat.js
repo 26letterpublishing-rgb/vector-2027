@@ -550,11 +550,20 @@ export class Combat {
       const mod = CONFIG.dodgeModifierByPhase[p.targetPhase] ?? 0;
       return `${pool(T, "REA", p.defense.exertion)} · ${p.targetPhase === "recovery" ? "drop highest, " : ""}keep 2 · Dodge +${skillLevel(T, "Dodge")} · ${p.targetPhase} ${mod >= 0 ? "+" : ""}${mod}${core(T)}`;
     }
-    if (p.step === "damage-roll") {
+    if (p.step === "damage-roll" || p.step === "damage-confirm") {
       const mult = CONFIG.damageMultiplierByPhase[p.targetPhase] ?? 1;
       return `STR ${diceText(attributeDice(A, "STR"))} · ×${fmt(1 + 0.1 * attributeRating(A, "STR") * (attributeRating(A, "STR") - 1), 1)} STR${p.outcome?.critical ? " · ×2 critical" : ""}${mult !== 1 ? ` · ×${mult} ${p.targetPhase}` : ""}`;
     }
     return "";
+  }
+
+  // The attacker clicked Roll for Me on the damage prompt.
+  confirmDamageRoll() {
+    const p = this.state.pending;
+    if (p?.type !== "resolution" || p.step !== "damage-confirm") return false;
+    p.step = "damage-roll";
+    this.emit({ type: "pending", pending: p });
+    return true;
   }
 
   // Exertion may be spent before the dice for that roll are rolled.
@@ -616,7 +625,8 @@ export class Combat {
         this.afterAttack(attacker);
         return true;
       }
-      p.step = "damage-roll";
+      // The attacker confirms the damage roll (Roll for Me) before the dice roll.
+      p.step = "damage-confirm";
       this.log(outcome.critical ? `${A.name} → Punch CRITICAL HIT` : `${A.name} → Punch HITS`, {
         kind: outcome.critical ? "crit" : "hit", unitId: A.id, detail: [vs + (outcome.critical ? ` · ATK ≥ 2×DEF` : "")],
       });

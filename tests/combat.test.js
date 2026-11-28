@@ -33,6 +33,7 @@ function rollThrough(combat, { attack, defense, damage }) {
   combat.submitRoll(attack);
   if (p()?.step === "defense-exertion") combat.chooseExertion(false);
   combat.submitRoll(defense);
+  if (p()?.step === "damage-confirm") combat.confirmDamageRoll();
   if (p()?.step === "damage-roll") combat.submitRoll(damage);
 }
 
@@ -79,6 +80,9 @@ test("a Punch resolves after Preparation + Execution and applies damage", () => 
   combat.submitRoll([2]);
   assert.equal(p.defense.check.total, 2 + 1 - 2);
   assert.equal(p.outcome.critical, true);
+  assert.equal(p.step, "damage-confirm", "damage waits for Roll for Me");
+  assert.equal(combat.rollSpec(), null, "no dice until confirmed");
+  combat.confirmDamageRoll();
   combat.submitRoll([3]);
   // 3 x STR 1 x crit 2 x 1.5 = 9 -> threshold 4: three circles erased.
   assert.equal(combat.unit("op").character.hp.stability, 7);

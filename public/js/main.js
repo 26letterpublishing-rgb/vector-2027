@@ -168,17 +168,42 @@ function renderActionBox() {
   if (s.status === "setup") html = app.view === "gm" ? setupHTML() : `<div class="turn-row"><span class="prompt">waiting for the GM to begin combat</span></div><div class="status-line">Switch to <b>GM view</b> to place both fighters and click Begin Combat.</div>`;
   else if (s.status === "ended") html = `<div class="turn-row"><span class="prompt">combat ended</span></div><div class="status-line">${app.view === "gm" ? "Reset Combat for a rematch." : "Waiting for the GM."}</div>`;
   else if (p?.type === "decision" && controls(combat.unit(p.unitId))) html = decisionHTML(combat.unit(p.unitId));
-  else if (p?.type === "resolution" && p.step.endsWith("-exertion")) html = exertionHTML(p);
+  else if (p?.type === "resolution" && (p.step.endsWith("-exertion") || p.step === "damage-confirm")) html = exertionHTML(p);
   else html = watchHTML();
-  if (app.view === "gm" && s.status !== "setup") {
-    const pauseBtn = s.status === "running" ? (s.paused
-      ? `<button class="chip-btn go" data-gm="resume" type="button">▶ Resume Game</button>`
-      : `<button class="chip-btn" data-gm="pause" type="button">❚❚ Pause</button>`) : "";
-    html += `<div class="gm-row">${pauseBtn}${s.status === "running" ? `<button class="chip-btn warn" data-gm="end" type="button">End Combat</button>` : ""}<button class="chip-btn" data-gm="reset" type="button">Reset Combat</button></div>`;
-  }
   box.innerHTML = `<div class="fade-in">${html}</div>`;
   bindActionBox(box);
+  renderGmBar();
   updateLive();
+}
+
+// GM combat controls live in a bar just above the Decision ring (GM view only).
+function renderGmBar() {
+  const bar = $("gmBar");
+  const s = combat.state;
+  if (app.view !== "gm") { bar.innerHTML = ""; bar.classList.add("hidden"); return; }
+  bar.classList.remove("hidden");
+  let html = "";
+  if (s.status === "setup") {
+    html = `<button class="chip-btn go" data-gm="begin" type="button" ${combat.canBegin() ? "" : "disabled"}>▶ Begin Combat</button>`;
+  } else if (s.status === "running") {
+    html = `${s.paused
+      ? `<button class="chip-btn go" data-gm="resume" type="button">▶ Resume Game</button>`
+      : `<button class="chip-btn" data-gm="pause" type="button">❚❚ Pause</button>`}
+      <button class="chip-btn warn" data-gm="end" type="button">■ End Combat</button>
+      <button class="chip-btn" data-gm="reset" type="button">↺ Reset Combat</button>`;
+  } else {
+    html = `<button class="chip-btn" data-gm="reset" type="button">↺ Reset Combat</button>`;
+  }
+  bar.innerHTML = `<span class="gm-label">gm</span>${html}`;
+  bar.querySelectorAll("[data-gm]").forEach((n) => n.addEventListener("click", () => {
+    const action = n.dataset.gm;
+    if (action === "begin") combat.begin();
+    else if (action === "pause") combat.pause();
+    else if (action === "resume") combat.resume();
+    else if (action === "end") combat.end();
+    else combat.reset();
+    app.sel = null; app.sig = "";
+  }));
 }
 
 function setupHTML() {
@@ -198,7 +223,7 @@ function setupHTML() {
   return `<div class="turn-row"><span class="prompt">set up the duel</span></div>
     <div class="setup-grid">${card("john")}${card("op")}</div>
     <div class="hint">Drag a fighter on the map to move them (or tap a card, then a hex). Each Rating sets every Attribute (cheapest dice) with every Skill at 1.</div>
-    <div class="action-row"><button class="act-btn wide ${combat.canBegin() ? "selected" : ""}" data-begin type="button" ${combat.canBegin() ? "" : "disabled"}><span class="name">Begin Combat</span></button></div>`;
+    <div class="hint">Click <b>Begin Combat</b> above the ring when ready.</div>`;
 }
 
 function phaseRows(timing, current = null, elapsedInPhase = 0) {
@@ -249,14 +274,15 @@ function decisionHTML(unit) {
 }
 
 function exertionHTML(p) {
-  const rollerId = p.step === "attack-exertion" ? p.attackerId : p.targetId;
-  const unit = combat.unit(rollerId);
+  const attackerRolls = p.step === "attack-exertion" || p.step === "damage-confirm";
+  const unit = combat.unit(attackerRolls ? p.attackerId : p.targetId);
+  const what = p.step === "damage-confirm" ? "damage" : p.step === "attack-exertion" ? "To-Hit" : "Dodge";
   if (!controls(unit)) {
-    return `<div class="turn-row"><span class="prompt" style="color:#ff6b62">${escapeHtml(unit.character.name)} must roll ${p.step === "attack-exertion" ? "To-Hit" : "Dodge"}</span></div>
+    return `<div class="turn-row"><span class="prompt" style="color:#ff6b62">${escapeHtml(unit.character.name)} must roll ${what}</span></div>
       <div class="status-line">Game waiting. Switch to ${unit.character.team === "pc" ? "<b>John Doe's view</b>" : "the <b>GM view</b>"} to answer the red roll window.</div>`;
   }
   // The controlling view answers in the roll prompt popup.
-  return `<div class="turn-row"><span class="prompt">${escapeHtml(unit.character.name)} · ${p.step === "attack-exertion" ? "To-Hit" : "Dodge"} roll</span></div>
+  return `<div class="turn-row"><span class="prompt">${escapeHtml(unit.character.name)} · ${what} roll</span></div>
     <div class="status-line">Choose in the roll window.</div>`;
 }
 
@@ -327,17 +353,44 @@ function openDefensePrompt(p) {
   });
 }
 
+function openDamagePrompt(p) {
+  const attacker = combat.unit(p.attackerId);
+  const target = combat.unit(p.targetId);
+  const A = attacker.character;
+  const vs = `To-Hit ${p.attack.check.total} vs Dodge ${p.defense.check.total}`;
+  openPrompt({
+    kind: "damage",
+    urgent: true, // red: the game is waiting for this player
+    key: `damage:${p.attackerId}:${p.targetId}:${p.batchId}`,
+    kicker: p.outcome.critical ? "Critical hit · roll damage" : "Hit · roll damage",
+    title: `${A.name} → ${target.character.name}`,
+    target: p.outcome.critical ? `${vs} · double damage` : vs,
+    lines: [
+      ["Damage", combat.rollDescription()],
+      ["Target", `${target.character.name} · ${PHASE_NAMES[p.targetPhase] || p.targetPhase}`],
+    ],
+    note: "Damage is rounded down once after every multiplier.",
+    option: null,
+    confirmLabel: "Roll for Me",
+    cancelLabel: null,
+    onConfirm: () => { combat.confirmDamageRoll(); app.sig = ""; },
+  });
+}
+
 // Open, keep or close prompts to match what the game is waiting for.
 function syncPrompts() {
   const p = combat.state.pending;
+  const paused = combat.state.paused;
   if (isPromptOpen("attack")) {
     const key = promptKey();
-    if (p?.type !== "decision" || `attack:${p.unitId}` !== key || !controls(combat.unit(p.unitId)) || combat.state.paused) closePrompt();
+    if (p?.type !== "decision" || `attack:${p.unitId}` !== key || !controls(combat.unit(p.unitId)) || paused) closePrompt();
   }
-  if (p?.type === "resolution" && p.step === "defense-exertion" && controls(combat.unit(p.targetId)) && !combat.state.paused) {
-    const key = `defense:${p.attackerId}:${p.targetId}:${p.batchId}`;
-    if (promptKey() !== key) openDefensePrompt(p);
-  } else if (isPromptOpen("defense")) closePrompt();
+  const keyFor = (kind) => `${kind}:${p.attackerId}:${p.targetId}:${p.batchId}`;
+  if (p?.type === "resolution" && p.step === "defense-exertion" && controls(combat.unit(p.targetId)) && !paused) {
+    if (promptKey() !== keyFor("defense")) openDefensePrompt(p);
+  } else if (p?.type === "resolution" && p.step === "damage-confirm" && controls(combat.unit(p.attackerId)) && !paused) {
+    if (promptKey() !== keyFor("damage")) openDamagePrompt(p);
+  } else if (isPromptOpen("defense") || isPromptOpen("damage")) closePrompt();
 }
 
 function watchHTML() {
@@ -392,7 +445,6 @@ function bindActionBox(box) {
     combat.unit(id).character.sprite = n.value;
     app.sig = "";
   }));
-  box.querySelector("[data-begin]")?.addEventListener("click", () => { combat.begin(); app.sig = ""; });
   box.querySelectorAll("[data-act]").forEach((n) => n.addEventListener("click", () => onActionTap(n.dataset.act)));
   box.querySelectorAll("[data-exert]").forEach((n) => n.addEventListener("click", () => { combat.chooseExertion(n.dataset.exert === "1"); app.sig = ""; }));
   box.querySelector("[data-stop]")?.addEventListener("click", () => { combat.stopMove(focusUnit().id); app.sig = ""; });
@@ -402,14 +454,6 @@ function bindActionBox(box) {
     app.sel = null; app.sig = "";
   });
   box.querySelector("[data-resume-hold]")?.addEventListener("click", () => { combat.resumeHold(focusUnit().id); app.sig = ""; });
-  box.querySelectorAll("[data-gm]").forEach((n) => n.addEventListener("click", () => {
-    const action = n.dataset.gm;
-    if (action === "pause") combat.pause();
-    else if (action === "resume") combat.resume();
-    else if (action === "end") combat.end();
-    else combat.reset();
-    app.sel = null; app.sig = "";
-  }));
   app.refs = {
     cmd: box.querySelector('[data-live="cmd"]'),
     cmdline: box.querySelector('[data-live="cmdline"]'),
