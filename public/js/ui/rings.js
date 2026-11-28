@@ -1,7 +1,10 @@
-// Decision rings (Visual Design handoff section 4). Two tilted discs, one
-// slice per character. A slice fills outward as that character's Decision
-// meter fills; a full slice gets a white outline. The front wall of each
-// slice shows that character's next 10 HP marks, painted onto the curve.
+// Decision ring (Visual Design handoff section 4). One tilted disc holds every
+// participant: one slice per character in that character's identity colour.
+// The rim above each slice shows its side (green = allies, magenta = enemies).
+// A slice fills outward as that character's Decision meter fills; a full
+// slice gets a white outline. The front wall shows the next 10 HP marks.
+// Hovering or tapping a slice spins it to the front and raises it like a
+// pulled-out pie piece, revealing every HP mark, one type per row.
 import { CONFIG } from "../engine/config.js";
 import { hpThreshold } from "../engine/rules.js";
 
@@ -13,26 +16,27 @@ const K = RY / RX;
 const DEPTH = 26;
 const IRX = RX - 7;
 const IRY = RY - 3.2;
+const LIFT = 34;          // how far a raised slice's top lifts
+const ROW_PITCH = 16;     // expanded wall: one row per HP type
+const FIRST_ROW = 10;
 
-const RIMS = {
-  allies: { fill: "#2fbf6f", stroke: "#0f3a24" },
-  enemies: { fill: "#ff3fa4", stroke: "#3a1430" }, // magenta (was red)
-};
+const TEAM_RIM = { pc: { fill: "#2fbf6f", stroke: "#0f3a24" }, npc: { fill: "#ff3fa4", stroke: "#3a1430" } };
+const ICON_COLORS = { S: { fill: "#38bdf8", stroke: "#bae6fd" }, C: { fill: "#fb7185", stroke: "#fb7185" } };
 
-const P = (deg, rx = RX, ry = RY, dy = 0) => {
-  const a = (deg * Math.PI) / 180;
-  return [CX + rx * Math.cos(a), CY + ry * Math.sin(a) + dy];
-};
+const rad = (d) => (d * Math.PI) / 180;
+const P = (deg, rx = RX, ry = RY, dy = 0) => [CX + rx * Math.cos(rad(deg)), CY + ry * Math.sin(rad(deg)) + dy];
 const f = (n) => n.toFixed(2);
 
-function sectorPath(a, b, rx, ry) {
-  if (b - a >= 359.99) return `M${f(CX - rx)} ${CY}A${rx} ${ry} 0 1 1 ${f(CX + rx)} ${CY}A${rx} ${ry} 0 1 1 ${f(CX - rx)} ${CY}Z`;
-  const [x1, y1] = P(a, rx, ry);
-  const [x2, y2] = P(b, rx, ry);
-  return `M${CX} ${CY}L${f(x1)} ${f(y1)}A${rx} ${ry} 0 ${b - a > 180 ? 1 : 0} 1 ${f(x2)} ${f(y2)}Z`;
+function sectorPath(a, b, rx, ry, dy = 0) {
+  if (b - a >= 359.99) {
+    return `M${f(CX - rx)} ${f(CY + dy)}A${rx} ${ry} 0 1 1 ${f(CX + rx)} ${f(CY + dy)}A${rx} ${ry} 0 1 1 ${f(CX - rx)} ${f(CY + dy)}Z`;
+  }
+  const [x1, y1] = P(a, rx, ry, dy);
+  const [x2, y2] = P(b, rx, ry, dy);
+  return `M${CX} ${f(CY + dy)}L${f(x1)} ${f(y1)}A${rx} ${ry} 0 ${b - a > 180 ? 1 : 0} 1 ${f(x2)} ${f(y2)}Z`;
 }
 
-function wallPath(a, b, top = 0, bottom = DEPTH) {
+function wallPath(a, b, top, bottom) {
   const [x1, y1] = P(a, RX, RY, top);
   const [x2, y2] = P(b, RX, RY, top);
   const [x3, y3] = P(b, RX, RY, bottom);
@@ -40,95 +44,143 @@ function wallPath(a, b, top = 0, bottom = DEPTH) {
   return `M${f(x1)} ${f(y1)}A${RX} ${RY} 0 0 1 ${f(x2)} ${f(y2)}L${f(x3)} ${f(y3)}A${RX} ${RY} 0 0 0 ${f(x4)} ${f(y4)}Z`;
 }
 
-function iconShape(type, color) {
+// Parts of the arc [a, b] that face the viewer (SVG angles 0..180).
+function frontParts(a, b) {
+  const parts = [];
+  for (const k of [-720, -360, 0, 360, 720]) {
+    const lo = Math.max(a + k, 0);
+    const hi = Math.min(b + k, 180);
+    if (hi - lo > 0.01) parts.push([lo, hi]);
+  }
+  return parts;
+}
+
+function iconShape(type, color, lost = false) {
+  if (lost) {
+    if (type === "S") return `<ellipse rx="4.2" ry="4.2" fill="#05090b" stroke="rgba(255,255,255,.12)" stroke-width=".6"/>`;
+    return `<path d="M-3.3 -3.3L3.3 3.3M3.3 -3.3L-3.3 3.3" stroke="rgba(255,255,255,.14)" stroke-width="2.2" stroke-linecap="round"/>`;
+  }
   if (type === "S") return `<circle r="4.2" fill="${color.fill}" stroke="${color.stroke}" stroke-width=".8"/>`;
   return `<path d="M-3.3 -3.3L3.3 3.3M3.3 -3.3L-3.3 3.3" stroke="${color.fill}" stroke-width="2.4" stroke-linecap="round"/>`;
 }
-const ICON_COLORS = { S: { fill: "#38bdf8", stroke: "#bae6fd" }, C: { fill: "#fb7185", stroke: "#fb7185" } };
 
-function marksOf(character) {
-  return [...Array(character.hp.stability).fill("S"), ...Array(character.hp.core).fill("C")];
+// An icon painted onto the curved wall at angle t (degrees) and height y.
+function paintedIcon(t, y, scale, inner) {
+  const s = Math.sin(rad(t));
+  if (t <= 0 || t >= 180 || s < 0.18) return "";
+  const x = CX + RX * Math.cos(rad(t));
+  const m = `matrix(${f(s * scale)} ${f(-K * Math.cos(rad(t)) * scale)} 0 ${f(scale)} ${f(x)} ${f(y)})`;
+  return `<g transform="${m}">${inner}</g>`;
 }
 
-export function ringSVG(units, side) {
-  const rim = RIMS[side];
+const shadowed = (type, lost) => (lost ? iconShape(type, null, true)
+  : `<g transform="translate(.6 .8)" opacity=".6">${iconShape(type, { fill: "#000", stroke: "#000" })}</g>${iconShape(type, ICON_COLORS[type])}`);
+
+// rotation: degrees added to every slice angle (spin).
+// raise: { [unitId]: 0..1 } how far each slice is pulled up.
+export function ringSVG(units, { rotation = 0, raise = {} } = {}) {
   const n = Math.max(1, units.length);
   const span = 360 / n;
-  let walls = "";
-  let tops = "";
-  let icons = "";
-
-  units.forEach((unit, i) => {
-    const color = unit.character.color;
-    const dark = unit.character.colorDark;
-    const a = -90 + i * span;
-    const b = a + span;
-    // Front-half portion of this slice (SVG angles 0..180 face the viewer).
-    const fa = Math.max(a, 0);
-    const fb = Math.min(b, 180);
-    const fa2 = Math.max(a + 360, 0);
-    const fb2 = Math.min(b + 360, 180);
-    const parts = [];
-    if (fb > fa) parts.push([fa, fb]);
-    if (fb2 > fa2) parts.push([fa2, fb2]);
-    const defeated = unit.defeated;
-    const wallColor = defeated ? "#26302a" : color;
-    for (const [pa, pb] of parts) {
-      walls += `<path d="${wallPath(pa, pb)}" fill="${wallColor}"/>`;
-      if (pb - pa > 5) walls += `<path d="${wallPath(pa + 2, pb - 2, 5, DEPTH - 5)}" fill="rgba(4,10,8,.62)"/>`;
-    }
-
-    // Top face: dark tint + bright wedge scaled by Decision progress.
-    const progress = unit.phase === "decision" ? Math.min(1, unit.atb / CONFIG.atbThreshold) : 0;
-    tops += `<path d="${sectorPath(a, b, IRX, IRY)}" fill="${defeated ? "#151b17" : dark}"/>`;
-    if (progress > 0 && !defeated) {
-      tops += `<path d="${sectorPath(a, b, IRX, IRY)}" fill="${color}" fill-opacity=".85" transform="translate(${CX} ${CY}) scale(${progress.toFixed(4)}) translate(${-CX} ${-CY})"/>`;
-    }
-    if (unit.ready && !defeated) tops += `<path d="${sectorPath(a, b, IRX, IRY)}" fill="none" stroke="#fff" stroke-width="1.6"/>`;
-    if (n > 1) {
-      const [sx, sy] = P(a, IRX, IRY);
-      tops += `<line x1="${CX}" y1="${CY}" x2="${f(sx)}" y2="${f(sy)}" stroke="${rim.fill}" stroke-width="1"/>`;
-    }
-
-    // HP icons on the front wall: the next 10 marks to be hit, left first.
-    const main = parts.sort((x, y) => (y[1] - y[0]) - (x[1] - x[0]))[0];
-    if (!main || defeated) return;
-    const center = (main[0] + main[1]) / 2;
-    const pitch = Math.min(11.5, (span * 0.88) / 10);
-    const scale = Math.max(0.5, pitch / 11.5) * 1.55;
-    const marks = marksOf(unit.character);
-    const window = marks.slice(0, 10);
-    const threshold = hpThreshold(unit.character) ?? 1;
-    window.forEach((type, j) => {
-      const t = center + 4.5 * pitch - j * pitch;
-      const s = Math.sin((t * Math.PI) / 180);
-      if (t <= 0 || t >= 180 || s < 0.18) return;
-      const [x, y] = P(t, RX, RY, DEPTH / 2);
-      const m = `matrix(${f(s * scale)} ${f(-K * Math.cos((t * Math.PI) / 180) * scale)} 0 ${f(scale)} ${f(x)} ${f(y)})`;
-      icons += `<g transform="${m}"><g transform="translate(.6 .8)" opacity=".6">${iconShape(type, { fill: "#000", stroke: "#000" })}</g>${iconShape(type, ICON_COLORS[type])}${j === 0 ? `<rect x="-6" y="-6" width="12" height="12" rx="3" fill="none" stroke="#fff" stroke-width=".7"/>` : ""}</g>`;
-      if (j === 0) {
-        // Next-hit chip below the wall with its Threshold.
-        const chipX = Math.min(170, Math.max(30, x));
-        const chipY = CY + DEPTH + RY * Math.sin((t * Math.PI) / 180) + 4;
-        icons += `<line x1="${f(x)}" y1="${f(y + 6)}" x2="${f(chipX)}" y2="${f(chipY)}" stroke="#fff" stroke-opacity=".6" stroke-dasharray="2 2"/>`;
-        icons += `<g transform="translate(${f(chipX - 24)} ${f(chipY)})"><rect width="48" height="16" rx="8" fill="rgba(4,10,8,.88)" stroke="rgba(255,255,255,.55)"/><g transform="translate(11 8) scale(1.1)">${iconShape(type, ICON_COLORS[type])}</g><text x="30" y="11.6" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">T${threshold}</text></g>`;
-      }
-    });
-    const hidden = marks.slice(10);
-    if (hidden.length) {
-      const s = hidden.filter((x) => x === "S").length;
-      const c = hidden.filter((x) => x === "C").length;
-      const t = center - 4.5 * pitch;
-      const [x, y] = P(Math.max(8, t), RX, RY, DEPTH + 10);
-      icons += `<text x="${f(Math.min(184, x))}" y="${f(y)}" text-anchor="middle" font-size="8.5" fill="#cfe9d8">${s ? `○${s} ` : ""}${c ? `✕${c}` : ""}</text>`;
-    }
+  const layers = units.map((unit, i) => {
+    const a = -90 + i * span + rotation;
+    return { unit, a, b: a + span, r: raise[unit.id] || 0 };
   });
 
+  const drawSlice = (L) => {
+    const { unit, a, b, r } = L;
+    const c = unit.character;
+    const rim = TEAM_RIM[c.team] || TEAM_RIM.pc;
+    const top = -LIFT * r;
+    const rows = [["S", c.hp.stability, CONFIG.stabilityMarks], ["C", c.hp.core, CONFIG.coreMarks]];
+    const needed = top + FIRST_ROW + rows.length * ROW_PITCH + 2;
+    const bottom = Math.max(DEPTH, DEPTH + (needed - DEPTH) * r);
+    const parts = frontParts(a, b);
+    const wallColor = unit.defeated ? "#26302a" : c.color;
+    let wall = "";
+    for (const [pa, pb] of parts) {
+      wall += `<path d="${wallPath(pa, pb, top, bottom)}" fill="${wallColor}" data-unit="${unit.id}"/>`;
+      if (pb - pa > 5) wall += `<path d="${wallPath(pa + 2, pb - 2, top + 5, bottom - 5)}" fill="rgba(4,10,8,.62)" data-unit="${unit.id}"/>`;
+    }
+    // Rim and top face (lifted with the slice).
+    let face = `<path d="${sectorPath(a, b, RX, RY, top)}" fill="${rim.fill}" stroke="${rim.stroke}" stroke-width="1.2" data-unit="${unit.id}"/>`;
+    const progress = unit.phase === "decision" ? Math.min(1, unit.atb / CONFIG.atbThreshold) : 0;
+    face += `<path d="${sectorPath(a, b, IRX, IRY, top)}" fill="${unit.defeated ? "#151b17" : c.colorDark}" data-unit="${unit.id}"/>`;
+    if (progress > 0 && !unit.defeated) {
+      face += `<path d="${sectorPath(a, b, IRX, IRY, top)}" fill="${c.color}" fill-opacity=".85" transform="translate(${CX} ${f(CY + top)}) scale(${progress.toFixed(4)}) translate(${-CX} ${f(-(CY + top))})" data-unit="${unit.id}"/>`;
+    }
+    if (unit.ready && !unit.defeated) face += `<path d="${sectorPath(a, b, IRX, IRY, top)}" fill="none" stroke="#fff" stroke-width="1.6"/>`;
+    if (n > 1) {
+      for (const edge of [a, b]) {
+        const [sx, sy] = P(edge, RX, RY, top);
+        face += `<line x1="${CX}" y1="${f(CY + top)}" x2="${f(sx)}" y2="${f(sy)}" stroke="#0b100e" stroke-width="1.2"/>`;
+      }
+    }
+
+    // HP icons on the front wall.
+    let icons = "";
+    const main = [...parts].sort((x, y) => (y[1] - y[0]) - (x[1] - x[0]))[0];
+    if (main && !unit.defeated) {
+      const center = (a + b) / 2;
+      const centerFront = ((center % 360) + 360) % 360;
+      const pitch = Math.min(11.5, (span * 0.88) / 10);
+      const scale = Math.max(0.5, pitch / 11.5) * 1.55;
+      const angleFor = (j) => centerFront + 4.5 * pitch - j * pitch;
+      if (r > 0.5) {
+        // Raised: every mark, one type per row, lost marks shown as holes.
+        rows.forEach(([type, left, total], row) => {
+          const y0 = top + FIRST_ROW + row * ROW_PITCH;
+          for (let j = 0; j < total; j += 1) {
+            const lost = j >= left;
+            const t = angleFor(j);
+            const [, y] = P(t, RX, RY, y0);
+            icons += paintedIcon(t, y, scale * 0.9, shadowed(type, lost));
+          }
+        });
+      } else {
+        // Resting: the next 10 marks to be hit, in damage order.
+        const marks = [...Array(c.hp.stability).fill("S"), ...Array(c.hp.core).fill("C")];
+        const threshold = hpThreshold(c) ?? 1;
+        marks.slice(0, 10).forEach((type, j) => {
+          const t = angleFor(j);
+          const [x, y] = P(t, RX, RY, top + DEPTH / 2);
+          const painted = paintedIcon(t, y, scale, shadowed(type, false) + (j === 0 ? `<rect x="-6" y="-6" width="12" height="12" rx="3" fill="none" stroke="#fff" stroke-width=".7"/>` : ""));
+          if (!painted) return;
+          icons += painted;
+          if (j === 0 && Math.sin(rad(t)) > 0.5) {
+            const chipX = Math.min(170, Math.max(30, x));
+            const chipY = CY + DEPTH + RY * Math.sin(rad(t)) + 4;
+            icons += `<line x1="${f(x)}" y1="${f(y + 6)}" x2="${f(chipX)}" y2="${f(chipY)}" stroke="#fff" stroke-opacity=".6" stroke-dasharray="2 2"/>`;
+            icons += `<g transform="translate(${f(chipX - 24)} ${f(chipY)})"><rect width="48" height="16" rx="8" fill="rgba(4,10,8,.88)" stroke="rgba(255,255,255,.55)"/><g transform="translate(11 8) scale(1.1)">${iconShape(type, ICON_COLORS[type])}</g><text x="30" y="11.6" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">T${threshold}</text></g>`;
+          }
+        });
+        const hidden = marks.slice(10);
+        const tEnd = angleFor(9);
+        if (hidden.length && tEnd > 5 && tEnd < 175) {
+          const s = hidden.filter((x) => x === "S").length;
+          const cc = hidden.filter((x) => x === "C").length;
+          const [x, y] = P(tEnd, RX, RY, DEPTH + 10);
+          icons += `<text x="${f(Math.min(184, x))}" y="${f(y)}" text-anchor="middle" font-size="8.5" fill="#cfe9d8">${s ? `○${s} ` : ""}${cc ? `✕${cc}` : ""}</text>`;
+        }
+      }
+    }
+    return { wall, face, icons };
+  };
+
+  // Resting slices first, the raised slice last so it sits on top.
+  const ordered = [...layers].sort((x, y) => x.r - y.r);
+  const resting = ordered.filter((L) => L.r < 0.001).map(drawSlice);
+  const raised = ordered.filter((L) => L.r >= 0.001).map(drawSlice);
   return `
     <ellipse cx="${CX}" cy="${CY + DEPTH + 8}" rx="92" ry="24" fill="rgba(0,0,0,.55)"/>
-    ${walls}
-    <ellipse cx="${CX}" cy="${CY}" rx="${RX}" ry="${RY}" fill="${rim.fill}" stroke="${rim.stroke}" stroke-width="1.5"/>
-    ${tops}
-    <ellipse cx="${CX}" cy="${CY}" rx="16" ry="7.5" fill="#0b100e" stroke="${rim.fill}" stroke-width="2"/>
-    ${icons}`;
+    ${resting.map((s) => s.wall).join("")}
+    ${resting.map((s) => s.face).join("")}
+    <ellipse cx="${CX}" cy="${CY}" rx="16" ry="7.5" fill="#0b100e" stroke="#2fbf6f" stroke-width="2"/>
+    ${resting.map((s) => s.icons).join("")}
+    ${raised.map((s) => s.wall + s.face + s.icons).join("")}`;
+}
+
+// Rotation that brings slice `index` of `count` to the front centre.
+export function rotationFor(index, count) {
+  const span = 360 / Math.max(1, count);
+  return 180 - index * span - span / 2;
 }

@@ -26,6 +26,7 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
+html { overflow-x: hidden; }
 body {
   background: var(--bg);
   background-image: radial-gradient(ellipse at 50% -8%, rgba(74, 222, 128, .18), rgba(74, 222, 128, 0) 55%);
@@ -94,9 +95,12 @@ button:disabled { cursor: default; }
 .clock small { color: var(--muted); margin-right: 6px; text-transform: uppercase; font-size: 10px; letter-spacing: .12em; }
 
 /* ---------- rings ---------- */
-.rings { display: flex; justify-content: center; gap: 8px; padding: 0 6px; }
-.rings svg { width: 164px; height: 125px; overflow: visible; }
-.ring-label { text-align: center; color: var(--muted); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; margin-top: -6px; }
+.rings { display: flex; justify-content: center; padding: 0 6px; position: relative; z-index: 4; }
+.rings svg { width: 236px; height: 222px; overflow: visible; cursor: pointer; touch-action: manipulation; margin-top: -8px; }
+.ring-label { text-align: center; color: var(--muted); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; margin-top: -4px; min-height: 15px; }
+.ring-label b { color: var(--text); font-weight: 600; }
+.ring-label .o { color: #38bdf8; }
+.ring-label .x { color: #fb7185; }
 .ring-wrap { display: flex; flex-direction: column; align-items: center; }
 .ring-hit { animation: ringHit .35s ease-out; transform-origin: 50% 40%; transform-box: fill-box; }
 @keyframes ringHit { 0% { transform: translateX(0); } 25% { transform: translateX(-3px); } 50% { transform: translateX(3px); } 100% { transform: none; } }

@@ -10,7 +10,7 @@ import {
 } from "./engine/rules.js";
 import { createBoard, hexCenter, sameHex } from "./engine/hexgrid.js";
 import { HexMap } from "./ui/map.js";
-import { ringSVG } from "./ui/rings.js";
+import { ringSVG, rotationFor } from "./ui/rings.js";
 import { stopwatchSVG, miniDialStyle, PHASE_COLORS } from "./ui/stopwatch.js";
 import { HistoryCard, Telemetry, clockText, escapeHtml } from "./ui/history.js";
 
@@ -346,15 +346,58 @@ function updateLive() {
 }
 
 // ---------- rings, clock, map ----------
-function renderRings() {
-  const units = combat.state.units;
-  const allies = units.filter((u) => u.character.team === "pc");
-  const enemies = units.filter((u) => u.character.team === "npc");
-  const a = ringSVG(allies, "allies");
-  const e = ringSVG(enemies, "enemies");
-  if (a !== app.ringA) { $("ringAllies").innerHTML = a; app.ringA = a; }
-  if (e !== app.ringE) { $("ringEnemies").innerHTML = e; app.ringE = e; }
+// One ring holds every participant. Hovering (mouse) or tapping (touch/click)
+// a slice spins it to the front and raises it to show every HP mark; tapping
+// it again, or tapping another slice, lowers it.
+const ring = { hoverId: null, pinnedId: null, rotation: null, raise: {} };
+
+function ringFocusId() {
+  const id = ring.pinnedId || ring.hoverId;
+  if (id) return id;
+  const p = combat.state.pending;
+  if (p?.type === "decision" && controls(combat.unit(p.unitId))) return p.unitId;
+  return app.view === "gm" ? "op" : "john";
 }
+
+function renderRings(dt) {
+  const units = combat.state.units;
+  const focusId = ringFocusId();
+  const index = Math.max(0, units.findIndex((u) => u.id === focusId));
+  const target = rotationFor(index, units.length);
+  if (ring.rotation == null) ring.rotation = target;
+  let delta = ((target - ring.rotation + 540) % 360) - 180; // shortest way round
+  ring.rotation += Math.abs(delta) < 0.05 ? delta : delta * Math.min(1, dt * 7);
+  ring.spinning = Math.abs(delta) > 3;
+  const raisedId = ring.pinnedId || ring.hoverId;
+  for (const u of units) {
+    const goal = u.id === raisedId && Math.abs(delta) < 25 ? 1 : 0;
+    const cur = ring.raise[u.id] || 0;
+    const next = cur + (goal - cur) * Math.min(1, dt * 9);
+    ring.raise[u.id] = Math.abs(goal - next) < 0.002 ? goal : next;
+  }
+  const svg = ringSVG(units, { rotation: ring.rotation, raise: ring.raise });
+  if (svg !== app.ringSvg) { $("ring").innerHTML = svg; app.ringSvg = svg; }
+  const u = combat.unit(focusId);
+  const c = u.character;
+  const caption = `<b>${escapeHtml(c.name)}</b> · ${c.team === "pc" ? "ally" : "enemy"} · <span class="o">${c.hp.stability}○</span> <span class="x">${c.hp.core}✕</span>${raisedId ? "" : " · tap to expand"}`;
+  if (caption !== app.ringCaption) { $("ringCaption").innerHTML = caption; app.ringCaption = caption; }
+}
+
+function unitFromEvent(event) {
+  return event.target.closest?.("[data-unit]")?.dataset.unit || null;
+}
+$("ring").addEventListener("pointermove", (event) => {
+  if (event.pointerType !== "mouse" || ring.spinning) return; // don't chase slices while the ring turns
+  const id = unitFromEvent(event);
+  if (id) ring.hoverId = id;
+});
+$("ring").addEventListener("pointerleave", () => { ring.hoverId = null; });
+$("ring").addEventListener("click", (event) => {
+  const id = unitFromEvent(event);
+  if (!id) { ring.pinnedId = null; return; }
+  ring.pinnedId = ring.pinnedId === id ? null : id;
+  if (!ring.pinnedId) ring.hoverId = null;
+});
 
 function renderClock() {
   const t = combat.state.time;
@@ -508,8 +551,8 @@ combat.on((event) => {
   if (event.type === "damage") {
     map.flash(event.targetId);
     if (event.critical) map.burst(combat.unit(event.targetId).pos);
-    const ring = combat.unit(event.targetId).character.team === "pc" ? $("ringAllies") : $("ringEnemies");
-    ring.classList.remove("ring-hit"); void ring.getBoundingClientRect(); ring.classList.add("ring-hit");
+    const ringEl = $("ring");
+    ringEl.classList.remove("ring-hit"); void ringEl.getBoundingClientRect(); ringEl.classList.add("ring-hit");
   }
   if (event.type === "victory") showBanner(event.side);
   if (event.type === "reset") { showBanner(null); map.springIn(); app.placing = "john"; }
@@ -553,7 +596,7 @@ function frame(now) {
   const dt = dtMs / 1000;
   if (!app.rolling) combat.advance(dt, app.clockScale);
   maybeStartRoll();
-  renderRings();
+  renderRings(dt);
   renderMap(now);
   renderClock();
   renderActionBox();

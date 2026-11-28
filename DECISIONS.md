@@ -23,6 +23,20 @@ These choices were needed to make the first build playable. Each is easy to chan
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 (e) — One shared Decision ring
+- **All participants share one ring** for now (one slice per character). A
+  separate enemy ring may come back later when there are more characters.
+- The rim over each slice shows its side: green for allies (PCs), magenta for
+  enemies (NPCs).
+- **Hover (mouse) or tap a slice:** the ring spins it to the front and it lifts
+  like a pulled-out pie piece. Its wall grows to show every HP mark, one type per
+  row (Stability circles, then Core crosses), with lost marks shown as dark holes.
+  Tap again, or tap elsewhere on the ring, to lower it. While resting, the front
+  wall shows the next 10 marks to be hit.
+- At rest the ring turns to the viewer's character (John in his view, OP in GM
+  view), or to whoever is choosing an action. A caption under the ring names the
+  front character and their marks.
+
 ## 2026-11-28 (d) — Character sheet layout and history
 - **Character sheet pulls out from the right** as filing-cabinet tabs:
   Attributes, Vitals, Network, Equipment (Visual Design handoff idea, now settled).
