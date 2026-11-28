@@ -25,6 +25,17 @@ sounds for now, and confirmed red/black for CRITICAL FAIL.
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 (u) — Colour-coded Attributes everywhere
+- Every mention of an Attribute (STR, DEX, HTH, WIL, INT, PER, CHA, REA, and the
+  full names Strength … Reaction) shows in that Attribute's card colour, in bold
+  with a soft glow: STR `#ff6673`, DEX `#45d7ff`, HTH `#6de293`, WIL `#e09aff`,
+  INT `#ad86ff`, PER `#f7d85b`, CHA `#ff82bd`, REA `#f3b75c`.
+- It applies automatically (`public/js/ui/attrcolors.js`) to the action box, the
+  character sheet tabs, the roll popups, the dice overlay text, the history card,
+  the ring caption and the GM bar. New text gets coloured with no extra work.
+  It leaves out the map, the ring graphics, dropdowns and the Attribute cards
+  (already coloured).
+
 ## 2026-11-28 (t) — Exertion picker in roll popups
 - The To-Hit and Dodge popups use **Spaceship Architect's "Exertion Boost" picker**
   (character.html `#skillExertionBlock` and character.js `exertionMeterMarkup`

@@ -15,6 +15,7 @@ import { stopwatchSVG, miniDialStyle, PHASE_COLORS } from "./ui/stopwatch.js";
 import { HistoryCard, Telemetry, clockText, escapeHtml } from "./ui/history.js";
 import { openPrompt, closePrompt, isPromptOpen, promptKey } from "./ui/rollprompt.js";
 import { sound } from "./ui/sound.js";
+import { ATTRIBUTE_COLORS, startAttributeTinting } from "./ui/attrcolors.js";
 
 const SPRITES = ["Analyst", "Anti-Network-Rebel", "Bike-Messenger", "Black-Courier", "Box-Utility-Robot", "Building-Caretaker", "Businessman", "Chaos-Engineer", "City-Puppetmaster", "Combat-Specialist", "Commuter", "Construction-Worker", "Cyborg-Reinforced-Leg", "Cyborg-Synthetic-Arm", "Data-Auditor", "Digital-Ghosts", "Draco-Prime", "Drone-Shepherd", "Female-Sprites-Transparent", "Future-Broker", "Gadgeteer", "Ghostwalker", "Grey-Female", "Grey-Formal", "Grey-Streetwear", "Grey-Workwear", "Greys-Revised", "Heavy-Service-Robot", "Investigator", "Invisible-Investigator", "Laborer", "Line-Cook", "Mechanic", "Network-Interpreter", "Night-Shift-Nurse", "Nordic-Flaxen", "Overlay-Tactician", "Pattern-Breaker", "Scientist", "Signal-Hunter", "Social-Manipulator", "Statistics-Junkies", "Street-Musician", "Surveillance-Specialist", "Tourist", "Xithx"];
 
@@ -630,10 +631,7 @@ function renderMap(now) {
 // ---------- character sheet (filing-cabinet tabs, right edge) ----------
 // Attribute colours from the Codex prototype; CHA takes Charisma's pink and
 // REA takes Luck's amber (the old sheet had Luck and Charisma instead).
-const ATTRIBUTE_COLORS = {
-  STR: "#ff6673", DEX: "#45d7ff", HTH: "#6de293", WIL: "#e09aff",
-  INT: "#ad86ff", PER: "#f7d85b", CHA: "#ff82bd", REA: "#f3b75c",
-};
+// (Attribute colours now live in ui/attrcolors.js and are shared app-wide.)
 const PHYSICAL = ["STR", "DEX", "HTH", "WIL"];
 const MENTAL = ["INT", "PER", "CHA", "REA"];
 
@@ -955,6 +953,7 @@ function frame(now) {
 }
 
 typeLogo();
+startAttributeTinting(); // colour every Attribute mention (STR, DEX, ...) in its card colour
 combat.log("VECTOR naked combat playtest. GM: drag fighters to any hex, then Begin Combat.", { kind: "system" });
 requestAnimationFrame(frame);
 

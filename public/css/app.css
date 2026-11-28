@@ -374,6 +374,9 @@ button:disabled { cursor: default; }
   animation: crit-rainbow 1.6s linear infinite;
 }
 
+/* ---------- colour-coded Attributes (colour set inline from ATTRIBUTE_COLORS) ---------- */
+.attr-tint { font-weight: 700; text-shadow: 0 0 6px color-mix(in srgb, currentColor 35%, transparent); }
+
 /* ---------- attention pulse for important buttons ---------- */
 .pulse-attention { animation: attentionPulse 1.25s ease-in-out infinite; }
 @keyframes attentionPulse {
