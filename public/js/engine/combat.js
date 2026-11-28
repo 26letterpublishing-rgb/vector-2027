@@ -602,6 +602,23 @@ export class Combat {
     return true;
   }
 
+  // Reverence (Spaceship Architect's meta-currency): a PC spends 2 to reroll
+  // the dice they are rolling right now. PCs only (the GM/NPCs never have
+  // it), and only once the GM has awarded some (reverenceUnlocked).
+  spendReverence(unitId, cost = 2) {
+    const p = this.state.pending;
+    const spec = this.rollSpec();
+    const unit = this.unit(unitId);
+    const c = unit?.character;
+    if (!spec || spec.roller !== unitId || p?.type !== "resolution") return { ok: false, error: "There is no roll of yours to reroll." };
+    if (c.team !== "pc" || !c.reverenceUnlocked) return { ok: false, error: "No Reverence." };
+    if ((c.reverence || 0) < cost) return { ok: false, error: `${cost} Reverence needed.` };
+    c.reverence -= cost;
+    this.log(`${c.name} spends ${cost} Reverence to reroll ${spec.purpose}.`, { kind: "action", unitId });
+    this.emit({ type: "reverence", unitId, left: c.reverence });
+    return { ok: true };
+  }
+
   // The Core penalty that applies to this roll (0 if Exertion negated it).
   rollPenalty(character, part) {
     return part?.negateCore ? 0 : corePenalty(character);

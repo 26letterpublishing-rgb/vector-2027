@@ -613,6 +613,41 @@ tick loop (~2156–2213), `interruptActiveTurn()` (~1554), `addProgress` (~1895)
   history, and the roll math shows `CORE=0(EXR)`.
 - Damage rolls never had the Core penalty, so they don't show this block.
 
+### GM tools, encounters, NPCs and Reverence (2026-11-28)
+- **GM lobby is tabbed:** Party · Encounter · NPCs · Prompt & Give
+  (Jason: "There should be tabs showing the GMs tools, such as prompt/give,
+  and starting a combat encounter").
+- **Encounter tab:** tick which party characters fight (one is enough), add
+  NPCs from the library with +/− (repeats are numbered "Street Thug 1, 2"),
+  pick **Party vs NPCs** or **Free-for-all**, then **Start Combat** (needs at
+  least 2 fighters). The fight runs on the fight screen in the **same room**:
+  every player's screen moves to it, already seated as their own character
+  (an offline player's character is played by the GM). PCs start down the
+  left, NPCs down the right. **↩ Back to lobby** (GM bar, and Settings)
+  ends it and brings everyone back; Reverence spent in the fight is saved.
+- **NPCs tab:** an NPC library saved on the GM's computer (starts with OP
+  Johnson, Street Thug, Network Enforcer). Each NPC: name, icon, ATB colour,
+  a Rating (every Attribute, cheapest dice) and one Skill level for every
+  Skill, with a live summary (decision time, Punch time, HP Threshold,
+  Exertion). New / Edit / Duplicate / Delete.
+- **Prompt & Give** (after Codex's): *Prompt a check* (who, Attribute,
+  Skill, Difficulty, what they're trying); a hidden Attribute is revealed
+  first and the player gets the NEW ATTRIBUTE UNLOCKED card; the player
+  rolls 3D or physical dice; the GM sees each result and success/failure.
+  *Give* XP, Karma, Reverence, an Item or an Award. *Message* pops up on
+  players' screens.
+- **Reverence** (Spaceship Architect's meta-currency): players spend **2 to
+  reroll** a roll (the whole pool, Exertion dice included). The GM/NPCs never
+  have it. It's **hidden on a sheet until the GM awards the first point**.
+  A player is asked to **confirm a result only when they can afford a
+  reroll** (2+ Reverence); otherwise results go straight in (Jason's later
+  refinement). Damage rolls included. Physical dice get a "Spend 2 Reverence
+  to Reroll" button the same way. Explore Features PCs have a Reverence
+  picker for testing.
+- Character creation: the chosen icon walks in place on the Icon step.
+- Explore Features › Settings: **Return to main menu** (in a fight:
+  **Return to lobby**).
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

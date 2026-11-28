@@ -12,6 +12,13 @@ import { SPRITES } from "./ui/sprites.js";
 import { sheetHTML, spriteHTML } from "./ui/sheetview.js";
 import { escapeHtml } from "./ui/history.js";
 import { startAttributeTinting, ATTRIBUTE_COLORS } from "./ui/attrcolors.js";
+import { gmTabBarHTML, gmTabHTML, bindGmTools } from "./gmtools.js";
+import { buildEncounter } from "./engine/npcs.js";
+import { PhysicalDiceRoller } from "./dice-roller.js";
+import { openPrompt, openPhysicalDice } from "./ui/rollprompt.js";
+import { showRollConfirm, REROLL_COST } from "./ui/rollconfirm.js";
+import { checkTotal } from "./engine/dice.js";
+import { attributeDice, skillLevel, corePenalty } from "./engine/rules.js";
 
 const $ = (id) => document.getElementById(id);
 const root = $("menu");
@@ -125,6 +132,15 @@ async function join(code, name) {
     onError: (text) => { ui.sending = false; ui.message = text; render(); },
     onStatus: () => { if (ui.screen === "player") renderPlayerSoft(); },
     onKicked: () => { sessionStorage.removeItem(JOIN_KEY); render(); },
+    // The GM started a fight: go to the fight screen, seated as our character.
+    onEncounter: () => { if (!ui.leaving) { ui.leaving = true; location.href = `duel.html?room=${code}`; } },
+    // Let any unlock celebration or GM notice be dismissed first.
+    onCheck: (check) => {
+      const tryOpen = () => (document.querySelector(".modal-layer") ? setTimeout(tryOpen, 300) : openCheck(check));
+      setTimeout(tryOpen, 400);
+    },
+    onGift: (gift) => showGift(gift),
+    onMessage: (text) => showNotice("Message from the GM", text, "#4ade80"),
   });
   ui.guest.connect();
   go("player");
@@ -162,28 +178,45 @@ function gmHTML() {
       <button class="menu-btn primary" data-go="host" type="button">Host a new room</button>
       <button class="back-link" data-go="title" type="button">‹ Menu</button></section>`;
   }
+  const online = h.players.filter((p) => p.online).length;
+  return `<section class="panel-screen fade-in">
+    <div class="screen-top"><button class="back-link" data-go="title" type="button">‹ Menu</button><span class="status-pill ${h.status === "live" ? "live" : "warn"}">${h.status === "live" ? `room open · ${online} online` : "connecting…"}</span></div>
+    <header class="room-head compact">
+      <div><div class="kicker">GM · room code</div><div class="big-code">${escapeHtml(h.code)}</div></div>
+      <div class="join-links"><div class="kicker">players open</div>${joinLinks(h.code).map((l) => `<code>${escapeHtml(l)}</code>`).join("")}<small>or Join a Game on the menu with the code. Same Wi-Fi as this computer.</small></div>
+    </header>
+    ${gmTabBarHTML(ui)}
+    <div class="gm-tab-body">${gmTabHTML(ui, { partyHTML })}</div>
+  </section>`;
+}
+
+// Party tab: players, their characters, and room housekeeping.
+function partyHTML() {
+  const h = ui.host;
   const players = h.players;
-  const roster = players.length ? players.map((p) => rosterCardHTML(p, h.characters[p.id])).join("") : `<div class="empty">No one has joined yet. Share the code or a link below.</div>`;
+  const roster = players.length ? players.map((p) => rosterCardHTML(p, h.characters[p.id])).join("") : `<div class="empty">No one has joined yet. Share the code or a link above.</div>`;
   // Characters whose player isn't connected right now still belong to the room.
   const away = Object.entries(h.characters).filter(([pid]) => !players.some((p) => p.id === pid))
     .map(([pid, c]) => rosterCardHTML({ id: pid, name: "player away", online: false, away: true }, c)).join("");
   const made = Object.keys(h.characters).length;
-  return `<section class="panel-screen fade-in">
-    <div class="screen-top"><button class="back-link" data-go="title" type="button">‹ Menu</button><span class="status-pill ${h.status === "live" ? "live" : "warn"}">${h.status === "live" ? "room open" : "connecting…"}</span></div>
-    <header class="room-head">
-      <div><div class="kicker">GM · room code</div><div class="big-code">${escapeHtml(h.code)}</div></div>
-      <div class="join-links"><div class="kicker">players open</div>${joinLinks(h.code).map((l) => `<code>${escapeHtml(l)}</code>`).join("")}<small>or tap Join a Game on the menu and type the code. Same Wi-Fi as this computer.</small></div>
-    </header>
+  return `<div class="gm-panel">
     <h2>Party <span class="count">${made} character${made === 1 ? "" : "s"} · ${players.filter((p) => p.online).length} online</span></h2>
     <div class="roster">${roster}${away}</div>
-    <h2>GM tools</h2>
     <div class="gm-tools">
-      <div class="tool"><b>Characters</b><small>Open a sheet to review it. <i>New character</i> deletes a player's character so they can make another (each player may have one).</small></div>
       <a class="tool link" href="duel.html"><b>Explore Features ›</b><small>Naked combat playtest (dev preview, removed before launch).</small></a>
-      <div class="tool coming"><b>Coming next</b><small>Start a session, scenes and combat with the party's characters, NPCs, prompts and rewards. Tell me which you want first.</small></div>
       <button class="tool danger" data-go="close-room" type="button"><b>Close room</b><small>Disconnects everyone. Saved characters stay on this computer.</small></button>
     </div>
-  </section>`;
+  </div>`;
+}
+
+// Encounter tab → the fight screen (duel.html in encounter mode), in this
+// same room. Players' screens follow.
+function startEncounter(choice) {
+  const encounter = buildEncounter(choice);
+  if (encounter.fighters.length < 2) return;
+  const h = ui.host;
+  sessionStorage.setItem("vector.encounter", JSON.stringify({ code: h.code, token: h.token, ...encounter }));
+  h.announceEncounter().finally(() => { location.href = "duel.html?encounter=1"; });
 }
 
 function rosterCardHTML(player, c) {
@@ -218,7 +251,7 @@ function playerHTML() {
       <div class="kicker">room ${escapeHtml(g.code)} · ${escapeHtml(g.name)}</div>
       <div class="char-head">${spriteHTML(c.sprite, 64)}<div><h1>${escapeHtml(c.name)}</h1><small>${escapeHtml(c.race)} · ${escapeHtml(c.className)}</small></div></div>
       ${sheetHTML(c)}
-      <div class="waiting-card"><span class="pulse-dot"></span>Waiting for the GM to start the session.</div>
+      <div class="waiting-card"><span class="pulse-dot"></span>Waiting for the GM. When a fight starts, your screen moves to it.</div>
       ${others.length ? `<h2>Your party</h2><div class="party">${others.map(([, o]) => `<div class="party-member">${spriteHTML(o.sprite, 36)}<span><b>${escapeHtml(o.name)}</b><small>${escapeHtml(o.race)} · ${escapeHtml(o.className)}</small></span></div>`).join("")}</div>` : ""}
     </section>`;
   }
@@ -239,7 +272,18 @@ function renderPlayerSoft() {
   // Connection blips (GM offline/online, reconnecting) only touch the status
   // pill and the Create button; the whole form is redrawn only when what it
   // shows really changes (kicked, character created or deleted, party size).
-  const key = JSON.stringify([g.status === "kicked", Boolean(g.character), Object.keys(g.characters).length, g.character?.created]);
+  const c = g.character;
+  const visible = c ? Object.keys(c.attributes).filter((k) => c.attributes[k].visible) : [];
+  // The GM revealed an Attribute (a check that used it): celebrate it.
+  if (c && ui.prevVisible && ui.prevCharacter === c.id) {
+    const fresh = visible.filter((k) => !ui.prevVisible.includes(k));
+    const next = () => { const k = fresh.shift(); if (k) showAttributeCard(c, { key: k, unlocked: true, via: "the GM's check" }, "the GM's check", next); };
+    next();
+  }
+  ui.prevVisible = visible;
+  ui.prevCharacter = c?.id;
+  const key = JSON.stringify([g.status === "kicked", Boolean(c), Object.keys(g.characters).length, c?.created,
+    c?.xp, c?.karma, c?.reverence, c?.reverenceUnlocked, c?.items?.length, visible]);
   const pill = $("playerStatus");
   if (pill) { pill.textContent = statusText(); pill.className = `status-pill ${g.status === "live" && g.gmOnline ? "live" : "warn"}`; }
   if (key !== ui.playerKey) { ui.playerKey = key; render(); return; }
@@ -445,6 +489,94 @@ function saveTutorial(data) {
   } catch { /* storage may be blocked */ }
 }
 
+// ---------------------------------------- player: checks, gifts, messages ---
+let roller = null;
+function diceRoller() {
+  roller ||= new PhysicalDiceRoller({
+    shell: $("diceRollShell"), stage: $("diceRollStage"), title: $("diceRollTitle"), subtitle: $("diceRollSubtitle"),
+    result: $("diceRollResult"), actions: $("diceRollActions"), canvasHost: $("diceRollCanvas"),
+    onRollStart: () => sound.diceRoll(),
+  });
+  return roller;
+}
+const poolText = (pool) => {
+  const n = {};
+  for (const d of pool) n[d] = (n[d] || 0) + 1;
+  return Object.entries(n).sort((a, b) => b[0] - a[0]).map(([d, k]) => `${k}d${d}`).join(" + ");
+};
+// Reverence is hidden until the GM awards the first point.
+const reverenceOf = (c) => (c?.reverenceUnlocked ? c.reverence || 0 : null);
+
+// The GM asked for a check. Roll the 3D dice or enter physical dice, confirm
+// (or spend 2 Reverence to reroll), and the result goes to the GM.
+function openCheck(check) {
+  const c = ui.guest?.character;
+  if (!c) return;
+  const pool = attributeDice(c, check.attr);
+  const skillLv = check.skill ? skillLevel(c, check.skill) : 0;
+  const total = (results) => checkTotal({ results, skill: skillLv, corePenalty: corePenalty(c) }).total;
+  const title = `${ATTRIBUTE_NAMES[check.attr]}${check.skill ? ` + ${check.skill}` : ""}`;
+  const describe = `${check.attr} ${poolText(pool)} · keep 2${check.skill ? ` · ${check.skill} +${skillLv}` : ""}${corePenalty(c) ? ` · Core −${corePenalty(c)}` : ""}`;
+  const submit = (results) => {
+    ui.guest.sendCheckResult(check.id, results);
+    const t = total(results);
+    const verdict = check.dc ? (t >= check.dc ? `Success (needed ${check.dc})` : `Failed (needed ${check.dc})`) : "Sent to the GM";
+    showNotice(`${title}: ${t}`, verdict, check.dc ? (t >= check.dc ? "#4ade80" : "#ff3fa4") : "#4ade80");
+  };
+  const reroll = (again) => { ui.guest.spendReverence(2, `reroll ${title}`); again(); };
+  const rollForMe = () => {
+    const r = diceRoller();
+    r.rollPool({
+      sides: pool, fusion: false, title: `${c.name} · ${title}`, subtitle: describe,
+      onResolved: (results) => { $("diceRollTitle").textContent = `${title} ${total(results)}`; },
+      onSettled: (results) => {
+        // Confirm only when a reroll is affordable; otherwise it goes straight in.
+        if ((reverenceOf(ui.guest.character) ?? 0) < REROLL_COST) { r.stop(); submit(results); return; }
+        showRollConfirm({
+          host: $("diceRollActions"), total: total(results), label: title, reverence: reverenceOf(ui.guest.character),
+          onConfirm: () => { r.stop(); submit(results); },
+          onReroll: () => reroll(rollForMe),
+        });
+      },
+    });
+  };
+  const physical = () => openPhysicalDice({
+    key: `check:${check.id}`, title: `${c.name} · ${title}`, subtitle: describe, sides: pool,
+    preview: (results) => `${title} ${total(results)}`,
+    describe: (results) => results.map((v, i) => `d${pool[i]} = ${v}`).join(" · "),
+    reverence: (reverenceOf(ui.guest.character) ?? 0) >= REROLL_COST ? reverenceOf(ui.guest.character) : null,
+    onReroll: () => ui.guest.spendReverence(REROLL_COST, `reroll ${title}`),
+    onSubmit: submit, onAuto: rollForMe,
+  });
+  openPrompt({
+    kind: "check", key: `check:${check.id}`, urgent: false,
+    kicker: "The GM asks for a check", title, target: check.text || "",
+    lines: [["Roll", describe], ["Difficulty", check.dc ? String(check.dc) : "open roll"]],
+    note: "Keep your two highest dice, add the Skill.",
+    confirmLabel: "Roll for Me", cancelLabel: null,
+    onConfirm: rollForMe, onPhysical: physical,
+  });
+}
+
+function showGift({ kind, amount, text }) {
+  const what = kind === "XP" ? `+${amount} XP` : kind === "Karma" ? `+${amount} Karma` : kind === "Reverence" ? `+${amount} Reverence` : `${text || kind}${amount > 1 ? ` ×${amount}` : ""}`;
+  const extra = kind === "Reverence" ? "Spend 2 Reverence to reroll any of your rolls." : kind === "Item" || kind === "Award" ? kind : "";
+  sound.raiseChime();
+  showNotice(`The GM gave you ${what}`, extra || (text ? text : ""), "#ffcf42");
+}
+
+function showNotice(title, text, color) {
+  const { layer, close } = openModal(`
+    <div class="confirm-card pop-in" style="--attr:${color}" role="dialog" aria-label="${escapeHtml(title)}">
+      <div class="kicker">${escapeHtml(ui.guest?.character?.name || "")}</div>
+      <h2>${escapeHtml(title)}</h2>
+      ${text ? `<p>${escapeHtml(text)}</p>` : ""}
+      <div class="confirm-actions"><button class="menu-btn primary" data-ok type="button">OK</button></div>
+    </div>`);
+  layer.querySelector("[data-ok]").addEventListener("click", close);
+  layer.querySelector("[data-ok]").focus();
+}
+
 // ------------------------------------------------------------ events -----
 function bind() {
   root.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => {
@@ -475,6 +607,9 @@ function bind() {
     $("joinCode").addEventListener("input", (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ""); });
     ($("joinName").value ? $("joinCode") : $("joinName")).focus();
   }
+
+  // GM tabs (Encounter, NPCs, Prompt & Give).
+  if (ui.screen === "gm" && ui.host?.status !== "replaced" && ui.host?.status !== "closed") bindGmTools(root, ui, { render, startEncounter });
 
   // GM roster tools.
   root.querySelectorAll("[data-sheet]").forEach((b) => b.addEventListener("click", () => { ui.open[b.dataset.sheet] = !ui.open[b.dataset.sheet]; render(); }));

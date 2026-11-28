@@ -3,10 +3,23 @@
 // localStorage) and builds each character from the player's choices with
 // the rules engine, so a player can't send a made-up sheet.
 //
-// Player -> GM   { type: "create", choices: { name, race, className, skills, sprite } }
+// Player -> GM   { type: "create", choices: { name, race, className, skills, sprite, color } }
+//                { type: "check-result", id, results }
 // GM -> players  { type: "lobby", players, characters }
 //                { type: "created" } | { type: "error", text }
+//                { type: "encounter-start" }         go to the fight screen
+//                { type: "check", check }            the GM asks for a roll
+//                { type: "gift", kind, amount, text } the GM gave you something
+//                { type: "message", text }           a message from the GM
 import { createCharacter, validateChoices } from "../engine/creation.js";
+import { ATTRIBUTES, ALL_SKILLS } from "../engine/config.js";
+import { checkTotal } from "../engine/dice.js";
+import { attributeDice, skillLevel, corePenalty } from "../engine/rules.js";
+
+// Reverence (from Spaceship Architect): a player meta-currency. Spend 2 to
+// reroll a roll. It stays off a player's sheet until the GM awards the first
+// point. NPCs/the GM never get it.
+export const GIFT_KINDS = ["XP", "Karma", "Reverence", "Item", "Award"];
 
 async function post(url, body) {
   const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -107,6 +120,18 @@ export class LobbyHost {
   }
 
   fromPlayer(playerId, message) {
+    if (message.type === "check-result") return this.checkResult(playerId, message);
+    if (message.type === "spend-reverence") {
+      const c = this.characters[playerId];
+      const n = Math.floor(Number(message.amount) || 0);
+      if (c?.reverenceUnlocked && n > 0 && (c.reverence || 0) >= n) {
+        c.reverence -= n;
+        this.save();
+        this.broadcast();
+        this.onChange();
+      }
+      return;
+    }
     if (message.type !== "create") return;
     if (this.characters[playerId]) return this.send({ type: "error", text: "You already have a character in this room. Ask the GM if you need a new one." }, playerId);
     const choices = message.choices || {};
@@ -133,6 +158,77 @@ export class LobbyHost {
     return post(`/api/room/${this.code}/kick`, { token: this.token, player: playerId }).catch(() => {});
   }
 
+  // ---- GM tools: Prompt / Give / Message ----
+  // `to` is a player id or "all" (every player with a character).
+  targets(to) {
+    return to === "all" ? Object.keys(this.characters) : this.characters[to] ? [to] : [];
+  }
+
+  // Ask for an Attribute (+ Skill) check. A hidden Attribute is revealed at
+  // Rating 1 first ("reveal a hidden Attribute when the GM calls for a roll
+  // using it"). dc 0 = an open roll.
+  sendCheck(to, { attr, skill = "", dc = 0, text = "" }) {
+    if (!ATTRIBUTES.includes(attr) || (skill && !ALL_SKILLS.includes(skill))) return 0;
+    const list = this.targets(to);
+    this.checks ||= [];
+    for (const pid of list) {
+      const c = this.characters[pid];
+      if (!c.attributes[attr].visible) c.attributes[attr].visible = true;
+      const check = { id: `chk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, attr, skill, dc: Math.max(0, Math.floor(dc) || 0), text: String(text).slice(0, 200) };
+      this.checks.unshift({ ...check, playerId: pid, name: c.name, status: "waiting" });
+      this.send({ type: "check", check }, pid);
+    }
+    this.checks = this.checks.slice(0, 30);
+    this.save();
+    this.broadcast();
+    this.onChange();
+    return list.length;
+  }
+
+  checkResult(playerId, { id, results }) {
+    const entry = this.checks?.find((c) => c.id === id && c.playerId === playerId && c.status === "waiting");
+    const character = this.characters[playerId];
+    if (!entry || !character) return;
+    const pool = attributeDice(character, entry.attr);
+    if (!Array.isArray(results) || results.length !== pool.length || !results.every((v, i) => Number.isInteger(v) && v >= 1 && v <= pool[i])) return;
+    const check = checkTotal({ results, skill: entry.skill ? skillLevel(character, entry.skill) : 0, corePenalty: corePenalty(character) });
+    Object.assign(entry, { status: "done", results, total: check.total, success: entry.dc ? check.total >= entry.dc : null });
+    this.onChange();
+  }
+
+  // Give a reward: XP and Karma add up; an Item or Award is noted on the sheet.
+  give(to, kind, amount, text = "") {
+    if (!GIFT_KINDS.includes(kind)) return 0;
+    const n = Math.max(1, Math.min(999999, Math.floor(Number(amount) || 1)));
+    const note = String(text).slice(0, 80);
+    const list = this.targets(to);
+    for (const pid of list) {
+      const c = this.characters[pid];
+      if (kind === "XP") c.xp = (c.xp || 0) + n;
+      else if (kind === "Karma") c.karma = (c.karma || 0) + n;
+      else if (kind === "Reverence") { c.reverence = (c.reverence || 0) + n; c.reverenceUnlocked = true; }
+      else (c.items ||= []).push({ kind, name: note || kind, amount: n });
+      this.send({ type: "gift", kind, amount: n, text: note }, pid);
+    }
+    this.save();
+    this.broadcast();
+    this.onChange();
+    return list.length;
+  }
+
+  message(to, text) {
+    const clean = String(text || "").trim().slice(0, 400);
+    if (!clean) return 0;
+    const ids = to === "all" ? this.players.map((p) => p.id) : [to];
+    for (const pid of ids) this.send({ type: "message", text: clean }, pid);
+    return ids.length;
+  }
+
+  // Everyone heads to the fight screen (the GM's tab goes there next).
+  announceEncounter() {
+    return this.send({ type: "encounter-start" });
+  }
+
   send(message, to) {
     return post(`/api/room/${this.code}/to-players`, { token: this.token, to, message }).catch(() => {});
   }
@@ -145,10 +241,10 @@ export class LobbyHost {
 
 export class LobbyGuest {
   // playerId: this tab's identity (see identity.js claimPlayerId).
-  constructor({ code, name, playerId, onLobby, onCreated, onError, onStatus, onKicked }) {
+  constructor({ code, name, playerId, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage }) {
     this.code = code.toUpperCase();
     this.name = name;
-    this.handlers = { onLobby, onCreated, onError, onStatus, onKicked };
+    this.handlers = { onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage };
     this.playerId = playerId;
     this.players = [];
     this.characters = {};
@@ -181,6 +277,12 @@ export class LobbyGuest {
       this.handlers.onLobby?.();
     } else if (msg.type === "created") this.handlers.onCreated?.();
     else if (msg.type === "error") this.handlers.onError?.(msg.text);
+    // An encounter is running: either the GM just started it, or the fight
+    // screen (which talks in "full"/"sync" messages) is already live.
+    else if (msg.type === "encounter-start" || msg.type === "full" || msg.type === "sync") this.handlers.onEncounter?.();
+    else if (msg.type === "check") this.handlers.onCheck?.(msg.check);
+    else if (msg.type === "gift") this.handlers.onGift?.(msg);
+    else if (msg.type === "message") this.handlers.onMessage?.(msg.text);
     else if (msg.type === "kicked") {
       this.status = "kicked";
       this.source?.close();
@@ -190,6 +292,19 @@ export class LobbyGuest {
 
   create(choices) {
     return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "create", choices } })
+      .catch((error) => this.handlers.onError?.(error.message));
+  }
+
+  // Spend Reverence (a reroll). Shown at once here; the GM keeps the real count.
+  spendReverence(amount, reason) {
+    const c = this.character;
+    if (c && (c.reverence || 0) >= amount) c.reverence -= amount;
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "spend-reverence", amount, reason } })
+      .catch((error) => this.handlers.onError?.(error.message));
+  }
+
+  sendCheckResult(id, results) {
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "check-result", id, results } })
       .catch((error) => this.handlers.onError?.(error.message));
   }
 }

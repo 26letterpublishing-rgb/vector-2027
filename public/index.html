@@ -8,12 +8,24 @@
   <link rel="preload" as="image" href="assets/cover.jpg" />
   <link rel="stylesheet" href="css/app.css" />
   <link rel="stylesheet" href="css/sheet.css" />
+  <link rel="stylesheet" href="css/dice.css" />
+  <link rel="stylesheet" href="css/rollprompt.css" />
   <link rel="stylesheet" href="css/menu.css" />
 </head>
 <body class="menu-page">
   <!-- Blurred, slowly drifting cover art fills the screen behind everything. -->
   <div class="menu-backdrop" aria-hidden="true"></div>
   <main class="menu" id="menu" aria-live="polite"></main>
+
+  <!-- Dice overlay for GM-prompted checks (same as the fight screen's). -->
+  <section id="diceRollShell" class="dice-roll-shell" hidden aria-live="polite">
+    <div id="diceRollStage" class="dice-roll-stage">
+      <div class="dice-roll-copy"><strong id="diceRollTitle">Rolling</strong><span id="diceRollSubtitle"></span></div>
+      <div id="diceRollCanvas" class="dice-roll-canvas"></div>
+      <strong id="diceRollResult" class="dice-roll-result" hidden></strong>
+      <div id="diceRollActions" class="dice-roll-actions"></div>
+    </div>
+  </section>
   <script type="module" src="js/menu.js"></script>
 </body>
 </html>

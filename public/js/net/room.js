@@ -30,7 +30,8 @@ export function snapshotOf(state) {
 // ------------------------------------------------------------------ GM ----
 export class HostRoom {
   // onIntent(playerId, message) -> string|null (an error text for the player)
-  constructor({ combat, onIntent, onChange }) {
+  constructor({ combat, onIntent, onChange, storageKey = DUEL_HOST_KEY }) {
+    this.storageKey = storageKey;
     this.combat = combat;
     this.onIntent = onIntent;
     this.onChange = onChange || (() => {});
@@ -48,7 +49,7 @@ export class HostRoom {
   }
 
   async host() {
-    const saved = JSON.parse(sessionStorage.getItem(DUEL_HOST_KEY) || "null");
+    const saved = JSON.parse(sessionStorage.getItem(this.storageKey) || "null");
     if (saved) {
       this.code = saved.code;
       this.token = saved.token;
@@ -62,12 +63,23 @@ export class HostRoom {
     this.connect();
   }
 
+  // Run in an existing room (an encounter in the lobby's room), with seats
+  // already given out: { unitId: playerId }. A reload keeps the seats.
+  useRoom({ code, token, seats = {} }) {
+    const saved = JSON.parse(sessionStorage.getItem(this.storageKey) || "null");
+    this.code = code;
+    this.token = token;
+    this.seats = saved?.code === code ? saved.seats || seats : { ...seats };
+    this.save();
+    this.connect();
+  }
+
   resumeIfHosting() {
-    if (sessionStorage.getItem(DUEL_HOST_KEY)) this.host().catch(() => this.stop());
+    if (sessionStorage.getItem(this.storageKey)) this.host().catch(() => this.stop());
   }
 
   save() {
-    sessionStorage.setItem(DUEL_HOST_KEY, JSON.stringify({ code: this.code, token: this.token, seats: this.seats }));
+    sessionStorage.setItem(this.storageKey, JSON.stringify({ code: this.code, token: this.token, seats: this.seats }));
   }
 
   connect() {
@@ -85,7 +97,7 @@ export class HostRoom {
       if (source.readyState === EventSource.CLOSED && !this.unloading) {
         setTimeout(() => {
           if (this.source !== source || this.unloading) return;
-          sessionStorage.removeItem(DUEL_HOST_KEY);
+          sessionStorage.removeItem(this.storageKey);
           this.status = "closed";
           this.onChange();
         }, 1000);
@@ -97,7 +109,7 @@ export class HostRoom {
   stop() {
     this.source?.close();
     this.source = null;
-    sessionStorage.removeItem(DUEL_HOST_KEY);
+    sessionStorage.removeItem(this.storageKey);
     Object.assign(this, { code: null, token: null, players: [], seats: {}, events: [], status: "off" });
     this.onChange();
   }
@@ -110,7 +122,11 @@ export class HostRoom {
       this.status = "replaced";
       this.onChange();
     } else if (msg.type === "players") {
+      // Players who were already waiting when this GM screen connected (they
+      // got here first) need the whole game, not just the next update.
+      const before = new Set(this.players.filter((p) => p.online).map((p) => p.id));
       this.players = msg.players;
+      for (const p of this.players) if (p.online && !before.has(p.id)) this.sendFull(p.id);
       this.onChange();
     } else if (msg.type === "hello") {
       this.sendFull(msg.from);
@@ -198,10 +214,10 @@ export class HostRoom {
 // --------------------------------------------------------------- guest ----
 export class GuestRoom {
   // playerId: this tab's identity (see identity.js claimPlayerId).
-  constructor({ code, name, playerId, onFull, onSync, onSeat, onError, onStatus, onKicked }) {
+  constructor({ code, name, playerId, onFull, onSync, onSeat, onError, onStatus, onKicked, onEncounterOver }) {
     this.code = code.toUpperCase();
     this.name = name;
-    this.handlers = { onFull, onSync, onSeat, onError, onStatus, onKicked };
+    this.handlers = { onFull, onSync, onSeat, onError, onStatus, onKicked, onEncounterOver };
     this.playerId = playerId;
     this.seat = null;
     this.seats = {};
@@ -233,6 +249,8 @@ export class GuestRoom {
     else if (msg.type === "sync") { this.gmOnline = true; this.handlers.onSync?.(msg); }
     else if (msg.type === "seat") { if (!msg.error) this.seat = msg.seat; this.handlers.onSeat?.(msg); }
     else if (msg.type === "error") this.handlers.onError?.(msg.text);
+    // The GM ended the encounter (or is already back in the room lobby).
+    else if (msg.type === "encounter-over" || msg.type === "lobby") this.handlers.onEncounterOver?.();
     else if (msg.type === "kicked") {
       this.status = "kicked";
       this.source?.close();

@@ -22,6 +22,8 @@ import { SPRITES } from "./ui/sprites.js";
 import { DamageShow } from "./ui/damageshow.js";
 import { playShowAudio } from "./ui/showaudio.js";
 import { diceColorsOn, setDiceColors, colorsForRoll } from "./ui/dicecolors.js";
+import { showRollConfirm, REROLL_COST } from "./ui/rollconfirm.js";
+import { startingHexes } from "./engine/npcs.js";
 
 
 // Identity colours (colour / dark tint) from the Visual Design handoff.
@@ -35,18 +37,34 @@ const $ = (id) => document.getElementById(id);
 const secureRandom = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 
 const board = createBoard({ cols: 8, rows: 4 });
-// Explore Features fighters: two PCs (John and Jane Doe) against OP Johnson.
-const setup = {
-  john: { name: "John Doe", team: "pc", rating: 1, sprite: "Commuter" },
-  jane: { name: "Jane Doe", team: "pc", rating: 1, sprite: "Night-Shift-Nurse" },
-  op: { name: "OP Johnson", team: "npc", rating: 1, sprite: "Combat-Specialist" },
-};
+
+// Encounter mode: the GM started this fight from the room lobby (Encounter
+// tab) with the party's characters and NPCs from the library. Otherwise this
+// is Explore Features (John, Jane and OP Johnson).
+const ENCOUNTER = (() => {
+  if (!new URLSearchParams(location.search).has("encounter")) return null;
+  try { return JSON.parse(sessionStorage.getItem("vector.encounter") || "null"); } catch { return null; }
+})();
+
+// Explore Features fighters: two PCs (John and Jane Doe) and OP Johnson.
+const setup = ENCOUNTER
+  ? Object.fromEntries(ENCOUNTER.fighters.map((f) => [f.id, { name: f.name, team: f.team, sprite: f.sprite }]))
+  : {
+    john: { name: "John Doe", team: "pc", rating: 1, sprite: "Commuter", reverence: 0 },
+    jane: { name: "Jane Doe", team: "pc", rating: 1, sprite: "Night-Shift-Nurse", reverence: 0 },
+    op: { name: "OP Johnson", team: "npc", rating: 1, sprite: "Combat-Specialist" },
+  };
+if (ENCOUNTER) for (const f of ENCOUNTER.fighters) IDENTITY[f.id] = { color: f.color, colorDark: f.colorDark };
 const FIGHTER_IDS = Object.keys(setup);
 const PC_IDS = FIGHTER_IDS.filter((id) => setup[id].team === "pc");
 
 function buildFighter(id) {
+  if (ENCOUNTER) return JSON.parse(JSON.stringify(ENCOUNTER.fighters.find((f) => f.id === id)));
   const s = setup[id];
-  return Object.assign(makeDuelFighter({ id, name: s.name, team: s.team, rating: s.rating, sprite: s.sprite }), IDENTITY[id]);
+  const c = Object.assign(makeDuelFighter({ id, name: s.name, team: s.team, rating: s.rating, sprite: s.sprite }), IDENTITY[id]);
+  // Explore Features can hand PCs some Reverence to try rerolls.
+  if (s.reverence > 0) Object.assign(c, { reverence: s.reverence, reverenceUnlocked: true });
+  return c;
 }
 
 // ATB colour (chosen in the Network tab, like Spaceship Architect's "ATB Color").
@@ -63,12 +81,13 @@ function setAtbColor(id, color) {
   app.sig = "";
 }
 
-// Free-for-all (Jason, 2026-11-28): John, Jane and OP all fight each other.
-const combat = new Combat({ board, fighters: FIGHTER_IDS.map(buildFighter), rng: secureRandom, freeForAll: true });
+// Explore Features is a free-for-all (Jason, 2026-11-28); an encounter uses
+// the rules the GM picked (Party vs NPCs, or Free-for-all).
+const combat = new Combat({ board, fighters: FIGHTER_IDS.map(buildFighter), rng: secureRandom, freeForAll: ENCOUNTER ? ENCOUNTER.mode === "ffa" : true });
 
 const app = {
   view: "gm",            // "gm", or the id of the PC whose view this is ("john", "jane")
-  placing: "john",       // which fighter the GM is placing during setup
+  placing: FIGHTER_IDS[0], // which fighter the GM is placing during setup
   clockScale: 1,
   sel: null,             // { unitId, actionId, dest }
   rolling: false,
@@ -84,7 +103,28 @@ const app = {
 // guest: it mirrors the GM's game and sends its choices to the GM.
 const roomCode = (new URLSearchParams(location.search).get("room") || "").toUpperCase().replace(/[^A-Z]/g, "");
 let guest = null;
-const host = roomCode ? null : new HostRoom({ combat, onIntent: handleIntent, onChange: () => { app.sig = ""; renderRoomPanel(); } });
+const host = roomCode ? null : new HostRoom({
+  combat, onIntent: handleIntent, onChange: () => { app.sig = ""; renderRoomPanel(); },
+  // An encounter runs in the lobby's room, remembered apart from Explore Features' room.
+  storageKey: ENCOUNTER ? "vector.encounterHost" : undefined,
+});
+
+// Encounter: end the fight and take everyone back to the room lobby. Reverence
+// spent in the fight is written back to the party roster on this computer.
+function returnToLobby() {
+  if (combat.state.status === "running" && !combat.state.victory && !confirm("Leave this fight and go back to the lobby? Everyone returns with you.")) return;
+  try {
+    const key = `vector.roster.${ENCOUNTER.code}`;
+    const roster = JSON.parse(localStorage.getItem(key) || "{}");
+    for (const [unitId, playerId] of Object.entries(ENCOUNTER.seats || {})) {
+      const c = combat.unit(unitId)?.character;
+      if (c && roster[playerId] && c.reverenceUnlocked) roster[playerId].reverence = c.reverence || 0;
+    }
+    localStorage.setItem(key, JSON.stringify(roster));
+  } catch { /* keep going: returning matters more */ }
+  const go = () => { sessionStorage.removeItem("vector.encounter"); sessionStorage.removeItem("vector.encounterHost"); location.href = "./"; };
+  host.toPlayers({ type: "encounter-over" }).finally(go);
+}
 const pendingKey = (p) => (p ? `${p.type}:${p.step || ""}:${p.unitId || ""}:${p.attackerId || ""}:${p.targetId || ""}:${p.batchId ?? ""}` : "");
 // The phone player sitting in this fighter's seat (GM side), if connected.
 const remotePlayer = (unitId) => host?.remotePlayer(unitId) || null;
@@ -121,6 +161,8 @@ function handleIntent(seat, { action, args = {} }) {
     if (!spec || spec.roller !== seat) error = "That roll isn't yours.";
     else if (!Array.isArray(results) || results.length !== spec.sides.length || !results.every((v) => Number.isInteger(v) && v >= 1 && v <= top)) error = "Those dice don't match the roll.";
     else error = answer(combat.submitRoll(results));
+  } else if (action === "spendReverence") {
+    error = answer(combat.spendReverence(seat));
   } else if (action === "atbColor") {
     if (/^#[0-9a-f]{6}$/i.test(args.color || "")) { setAtbColor(seat, args.color); if ($("cabinet").classList.contains("open")) renderSheet(); }
   } else error = "Unknown action.";
@@ -150,10 +192,17 @@ function maybeStartRoll() {
   app.rolling = true;
   const roller_ = combat.unit(spec.roller).character;
   const title = `${roller_.name} · ${spec.purpose}`;
+  // A player who can afford a reroll (2+ Reverence) confirms the result
+  // (damage too) or spends 2 Reverence to reroll; everyone else's result goes
+  // straight in (Jason: the confirmation only appears when a reroll is
+  // affordable). The GM's NPCs never have Reverence.
+  const isPlayer = roller_.team === "pc";
+  const reverence = () => (roller_.reverenceUnlocked ? roller_.reverence || 0 : null);
+  const canReroll = () => isPlayer && (reverence() ?? 0) >= REROLL_COST;
+  const finish = (results) => { app.rolling = false; combat.submitRoll(results); app.sig = ""; };
   // The player chose "Enter Physical Dice": type in real dice instead.
   if (app.physicalRoll === rollKey(p)) {
     app.physicalRoll = null;
-    const finish = (results) => { app.rolling = false; combat.submitRoll(results); app.sig = ""; };
     openPhysicalDice({
       key: `physical:${rollKey(p)}`,
       title,
@@ -162,13 +211,15 @@ function maybeStartRoll() {
       colors: diceColorsOn() ? colorsForRoll(spec) : null,
       preview: (results) => `${spec.purpose} ${combat.rollPreview(results)}`,
       describe: (results) => results.map((v, i) => `d${spec.sides[i]} = ${v}`).join(" · "),
+      reverence: canReroll() ? reverence() : null,
+      onReroll: () => combat.spendReverence(spec.roller),
       onSubmit: finish,
       // Changed their mind: throw the 3D dice after all.
       onAuto: () => { app.rolling = false; app.physicalRoll = null; app.rolledKey = null; },
     });
     return;
   }
-  roller.rollPool({
+  const throwDice = () => roller.rollPool({
     sides: spec.sides,
     fusion: false, // dice do not fuse yet
     damage: Boolean(spec.damage),
@@ -180,11 +231,23 @@ function maybeStartRoll() {
       $("diceRollTitle").textContent = `${spec.purpose} ${total ?? ""}`;
     },
     onSettled: (results) => {
-      roller.stop();
-      app.rolling = false;
-      combat.submitRoll(results);
+      if (!canReroll()) { roller.stop(); finish(results); return; }
+      showRollConfirm({
+        host: $("diceRollActions"),
+        total: combat.rollPreview(results),
+        label: spec.purpose,
+        reverence: reverence(),
+        onConfirm: () => { roller.stop(); finish(results); },
+        onReroll: () => {
+          const spent = combat.spendReverence(spec.roller);
+          // A phone's spend goes to the GM; its own count updates with the next sync.
+          if (guest && roller_.reverence >= 2) roller_.reverence -= 2;
+          if (spent?.ok !== false) throwDice();
+        },
+      });
     },
   });
+  throwDice();
 }
 
 // ---------- map ----------
@@ -192,7 +255,9 @@ const map = new HexMap($("map"), board, { onHexTap });
 
 // Fighters start already on the map. The GM can drag them anywhere before
 // Begin Combat. Reset Combat puts them back where the last fight started.
-const DEFAULT_HEXES = { john: { col: 1, row: 1 }, jane: { col: 3, row: 3 }, op: { col: 6, row: 1 } };
+const DEFAULT_HEXES = ENCOUNTER
+  ? startingHexes(ENCOUNTER.fighters, board) // PCs down the left, NPCs down the right
+  : { john: { col: 1, row: 1 }, jane: { col: 3, row: 3 }, op: { col: 6, row: 1 } };
 app.startHexes = { ...DEFAULT_HEXES };
 function placeStartingHexes() {
   for (const [id, hex] of Object.entries(app.startHexes)) combat.place(id, hex);
@@ -241,7 +306,11 @@ const controls = (unit) => {
   return app.view === "gm" ? unit.character.team === "npc" : unit.id === app.view;
 };
 // The fighter a view is "about" (sheet, ring focus): the GM's is OP Johnson.
-const viewUnitId = () => (app.view === "gm" ? FIGHTER_IDS.find((id) => setup[id].team === "npc") : app.view);
+// (A phone's state comes from the GM, so fall back to any fighter that exists.)
+const viewUnitId = () => {
+  const id = app.view === "gm" ? FIGHTER_IDS.find((x) => setup[x].team === "npc") || FIGHTER_IDS[0] : app.view;
+  return combat.unit(id) ? id : combat.state.units[0]?.id;
+};
 // Where the player for this fighter should look, for "waiting for..." text.
 function whoAnswers(unit) {
   const remote = remotePlayer(unit.id);
@@ -313,9 +382,12 @@ function renderGmBar() {
   } else {
     html = `<button class="chip-btn" data-gm="reset" type="button">↺ Reset Combat</button>`;
   }
+  // An encounter always offers the way back to the room lobby.
+  if (ENCOUNTER) html += `<button class="chip-btn ${s.status === "ended" || s.victory ? "go pulse-attention" : ""}" data-gm="lobby" type="button">↩ Back to lobby</button>`;
   bar.innerHTML = `<span class="gm-label">gm</span>${html}`;
   bar.querySelectorAll("[data-gm]").forEach((n) => n.addEventListener("click", () => {
     const action = n.dataset.gm;
+    if (action === "lobby") return returnToLobby();
     if (action === "begin") combat.begin();
     else if (action === "pause") combat.pause();
     else if (action === "resume") combat.resume();
@@ -331,18 +403,31 @@ function setupHTML() {
     const placed = Boolean(combat.unit(id).pos);
     const options = Array.from({ length: 16 }, (_, i) => `<option value="${i + 1}" ${s.rating === i + 1 ? "selected" : ""}>${i + 1}</option>`).join("");
     const sprites = SPRITES.map((name) => `<option value="${name}" ${s.sprite === name ? "selected" : ""}>${name.replaceAll("-", " ")}</option>`).join("");
+    const where = placed ? "placed ✓" : app.placing === id ? "tap a hex to place" : "not placed";
+    // An encounter's fighters are ready-made (party characters, library NPCs).
+    if (ENCOUNTER) {
+      const player = remotePlayer(id) || (host?.seats?.[id] ? { name: "player offline" } : null);
+      return `<div class="setup-card ${app.placing === id ? "selected" : ""}" data-place="${id}">
+        <div class="sprite-thumb"><img src="assets/sprites/${s.sprite}-256x64.png" alt=""></div>
+        <div><div class="who">${escapeHtml(s.name)} <span class="sub">${s.team === "pc" ? "PC" : "NPC"}</span></div>
+          <div class="sub">${where}${s.team === "pc" ? ` · ${player ? escapeHtml(player.name) : "GM plays them"}` : ""}</div></div>
+      </div>`;
+    }
+    const reverence = s.team === "pc"
+      ? `<label class="sub">Reverence<br><select data-reverence="${id}" aria-label="${s.name} Reverence">${Array.from({ length: 7 }, (_, i) => `<option value="${i}" ${s.reverence === i ? "selected" : ""}>${i || "none"}</option>`).join("")}</select></label>` : "";
     return `<div class="setup-card ${app.placing === id ? "selected" : ""}" data-place="${id}">
       <div class="sprite-thumb"><img src="assets/sprites/${s.sprite}-256x64.png" alt=""></div>
       <div><div class="who">${s.name} <span class="sub">${s.team === "pc" ? "PC" : "NPC"}</span></div>
-        <div class="sub">${placed ? "placed ✓" : app.placing === id ? "tap a hex to place" : "not placed"}</div>
+        <div class="sub">${where}</div>
         <select data-sprite="${id}" aria-label="${s.name} icon">${sprites}</select></div>
-      <label class="sub">Rating<br><select data-rating="${id}" aria-label="${s.name} rating">${options}</select></label>
+      <div class="setup-selects"><label class="sub">Rating<br><select data-rating="${id}" aria-label="${s.name} rating">${options}</select></label>${reverence}</div>
     </div>`;
   };
-  return `<div class="turn-row"><span class="prompt">set up the duel</span></div>
+  const rules = combat.freeForAll ? "Free-for-all: everyone fights everyone. Last one standing wins." : "Party vs NPCs: the PCs win when every NPC is down.";
+  return `<div class="turn-row"><span class="prompt">${ENCOUNTER ? "set up the encounter" : "set up the duel"}</span></div>
     <div class="setup-grid">${FIGHTER_IDS.map(card).join("")}</div>
-    <div class="hint">Free-for-all: everyone fights everyone. Last one standing wins.</div>
-    <div class="hint">Drag a fighter on the map to move them (or tap a card, then a hex). Each Rating sets every Attribute (cheapest dice) with every Skill at 1.</div>
+    <div class="hint">${rules}</div>
+    <div class="hint">Drag a fighter on the map to move them (or tap a card, then a hex).${ENCOUNTER ? "" : " Each Rating sets every Attribute (cheapest dice) with every Skill at 1. Reverence lets a PC spend 2 to reroll."}</div>
     <div class="hint">Click <b>Begin Combat</b> above the ring when ready.</div>`;
 }
 
@@ -608,6 +693,13 @@ function bindActionBox(box) {
   box.querySelectorAll("[data-rating]").forEach((n) => n.addEventListener("change", () => {
     const id = n.dataset.rating;
     setup[id].rating = Number(n.value);
+    combat.unit(id).character = buildFighter(id);
+    app.sig = "";
+    renderSheet();
+  }));
+  box.querySelectorAll("[data-reverence]").forEach((n) => n.addEventListener("change", () => {
+    const id = n.dataset.reverence;
+    setup[id].reverence = Number(n.value);
     combat.unit(id).character = buildFighter(id);
     app.sig = "";
     renderSheet();
@@ -905,6 +997,8 @@ function vitalsHTML(c) {
     <div class="vital"><div class="vital-head"><strong>Exertion</strong><span>${c.exertion.current}/${c.exertion.max}</span></div>
       <div class="exertion-meter" aria-label="Exertion ${c.exertion.current} of ${c.exertion.max}">${exertionMeterHTML(c.exertion.current, c.exertion.max)}</div>
       <small>1 + WIL ÷ 2 · spend 1 to add a d12 to an Attribute roll</small></div>
+    ${c.reverenceUnlocked ? `<div class="vital"><div class="vital-head"><strong>Reverence</strong><span>${c.reverence || 0}</span></div>
+      <small>Spend 2 to reroll a roll. Awarded by the GM.</small></div>` : ""}
     <div class="vital"><div class="vital-head"><strong>Decision speed</strong><span>fills in ${fmt(fillSeconds, 1)}s</span></div>
       <div class="vital-meter fill"><div data-vital="decision"></div><span class="readout" data-vital="decisionText"></span></div>
       <small>Smooth curve of REA + Initiative (${attributeRating(c, "REA")} + ${c.skills.Initiative}). Shown at real speed.</small></div>
@@ -1350,6 +1444,8 @@ async function startGuest(name) {
       }
       if (msg.events?.length) app.sig = "";
       afterRemoteState();
+      // Seated by the GM (an encounter seats each player as their character).
+      if (guest.seat && !$("joinOverlay").classList.contains("hidden")) hideJoinOverlay();
     },
     onSeat: (msg) => {
       if (msg.error) showJoinOverlay(msg.error);
@@ -1364,6 +1460,8 @@ async function startGuest(name) {
     },
     onStatus: () => { renderRoomPanel(); if (!$("joinOverlay").classList.contains("hidden")) showJoinOverlay(); },
     onKicked: () => { renderRoomPanel(); showJoinOverlay(); },
+    // Back to the room lobby with the GM (same tab, same player).
+    onEncounterOver: () => { if (!app.leaving) { app.leaving = true; location.href = `./?join=${roomCode}`; } },
   });
   const send = (action, args) => { guest.intent(action, args); app.sig = ""; return { ok: true }; };
   const answered = (action, args) => { app.answeredKey = pendingKey(combat.state.pending); return send(action, args); };
@@ -1374,6 +1472,7 @@ async function startGuest(name) {
   combat.chooseExertion = (spend, opts = {}) => answered("chooseExertion", { spend, negateCore: Boolean(opts.negateCore) });
   combat.confirmDamageRoll = () => answered("confirmDamageRoll", {});
   combat.submitRoll = (results) => send("submitRoll", { results });
+  combat.spendReverence = (unitId) => send("spendReverence", { unitId });
   combat.place = () => false;
   guest.connect();
   setView(PC_IDS[0]);
@@ -1401,16 +1500,33 @@ if (roomCode) {
   showJoinOverlay();
   if (tabName) startGuest(tabName).then(() => showJoinOverlay());
 } else {
-  host.resumeIfHosting();
+  // An encounter uses the lobby's room, with each player already seated as
+  // their own character. Explore Features resumes its own room, if any.
+  if (ENCOUNTER) host.useRoom({ code: ENCOUNTER.code, token: ENCOUNTER.token, seats: ENCOUNTER.seats });
+  else host.resumeIfHosting();
   // Keep phones updated even while the GM's tab is in the background
   // (browsers stop animation frames there, but phone answers still arrive).
   setInterval(() => { if (document.hidden) host.tick(performance.now()); }, 100);
 }
 renderRoomPanel();
 
+// Settings › Return to main menu (Explore Features), or back to the room
+// lobby (an encounter: GM ends it for everyone; a phone just heads back).
+if (ENCOUNTER) {
+  $("exitLabel").innerHTML = "Return to lobby<small>End this encounter. Everyone goes back to the room lobby.</small>";
+  $("exitLink").textContent = "↩ Lobby";
+  $("exitLink").addEventListener("click", (e) => { e.preventDefault(); returnToLobby(); });
+} else if (roomCode) {
+  $("exitLabel").innerHTML = "Return to lobby<small>Leave this fight and go back to the room.</small>";
+  $("exitLink").textContent = "↩ Lobby";
+  $("exitLink").href = `./?join=${roomCode}`;
+}
+
 typeLogo();
 startAttributeTinting(); // colour every Attribute mention (STR, DEX, ...) in its card colour
-combat.log("VECTOR naked combat playtest. GM: drag fighters to any hex, then Begin Combat.", { kind: "system" });
+combat.log(ENCOUNTER
+  ? `Encounter: ${combat.state.units.length} fighters. GM: drag fighters to any hex, then Begin Combat.`
+  : "VECTOR naked combat playtest. GM: drag fighters to any hex, then Begin Combat.", { kind: "system" });
 requestAnimationFrame(frame);
 
 // Exposed for debugging in the browser console.

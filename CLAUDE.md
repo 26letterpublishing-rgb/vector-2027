@@ -15,6 +15,11 @@ is Codex's workspace: reading it to compare is allowed, never modify it.
   plus the room relay (`/api/room…`: SSE stream + POST to-players / to-gm / kick, `/api/info`).
 - `public/index.html` + `js/menu.js` + `css/menu.css`: main menu (cover art), GM lobby, player
   character-creation wizard. `public/duel.html` + `js/main.js`: the naked-combat duel ("Explore Features").
+- `public/js/gmtools.js`: GM lobby tabs (Party, Encounter, NPCs, Prompt & Give).
+- `public/js/engine/npcs.js`: NPC library + `buildEncounter`/`startingHexes`. An encounter is handed to
+  `duel.html?encounter=1` via sessionStorage `vector.encounter` ({code, token, fighters, seats, mode});
+  main.js then runs in ENCOUNTER mode in the lobby's room (HostRoom.useRoom, storageKey vector.encounterHost).
+- `public/js/ui/rollconfirm.js`: Confirm / "Spend 2 Reverence to Reroll" row (only when a reroll is affordable).
 - `public/js/engine/creation.js`: Race/Class/4-Skill creation rules (`startingRatings`, `createCharacter`).
 - `public/js/net/lobby.js`: `LobbyHost` (GM keeps the roster, builds characters from choices) / `LobbyGuest`.
 - `public/js/ui/sheetview.js`: read-only sheet used by the menu. `ui/sprites.js`: icon list.

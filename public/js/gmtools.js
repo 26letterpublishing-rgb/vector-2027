@@ -1,0 +1,273 @@
+// GM tools in the room lobby, as tabs: Party, Encounter, NPCs, Prompt & Give.
+// menu.js owns the screen; this module renders the tab contents and wires
+// their buttons. Everything the GM does goes through ui.host (LobbyHost).
+import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
+import { loadNpcs, saveNpcs, validateNpc, buildNpc } from "./engine/npcs.js";
+import { decisionFillSeconds, actionTiming, hpThreshold, exertionMax } from "./engine/rules.js";
+import { GIFT_KINDS } from "./net/lobby.js";
+import { SPRITES } from "./ui/sprites.js";
+import { spriteHTML } from "./ui/sheetview.js";
+import { escapeHtml } from "./ui/history.js";
+
+export const GM_TABS = [
+  ["party", "Party"],
+  ["encounter", "Encounter"],
+  ["npcs", "NPCs"],
+  ["prompt", "Prompt & Give"],
+];
+const ATB_SWATCHES = ["#fb923c", "#f43f5e", "#ef4444", "#facc15", "#a3e635", "#38bdf8", "#a855f7", "#ec4899", "#e2e8f0", "#14b8a6"];
+
+export function gmState(ui) {
+  ui.gm ||= {
+    tab: sessionStorage.getItem("vector.gmTab") || "party",
+    npcs: loadNpcs(),
+    edit: null,                       // NPC template being edited (a copy) or null
+    enc: { pcs: null, npcs: {}, mode: "teams" }, // pcs: { playerId: bool } (null = everyone)
+    notice: "",
+  };
+  return ui.gm;
+}
+
+export function gmTabBarHTML(ui) {
+  const g = gmState(ui);
+  return `<nav class="gm-tabs" role="tablist">${GM_TABS.map(([id, label]) => `<button type="button" role="tab" class="gm-tab ${g.tab === id ? "on" : ""}" data-gm-tab="${id}" aria-selected="${g.tab === id}">${label}</button>`).join("")}</nav>`;
+}
+
+export function gmTabHTML(ui, { partyHTML }) {
+  const g = gmState(ui);
+  const notice = g.notice ? `<div class="gm-notice fade-in">${escapeHtml(g.notice)}</div>` : "";
+  if (g.tab === "encounter") return notice + encounterHTML(ui);
+  if (g.tab === "npcs") return notice + npcsHTML(ui);
+  if (g.tab === "prompt") return notice + promptHTML(ui);
+  return notice + partyHTML();
+}
+
+// ------------------------------------------------------------ encounter ----
+function partyEntries(ui) {
+  const h = ui.host;
+  return Object.entries(h.characters).map(([pid, c]) => ({ pid, c, online: h.players.some((p) => p.id === pid && p.online) }));
+}
+
+function encounterHTML(ui) {
+  const g = gmState(ui);
+  const party = partyEntries(ui);
+  const chosenPc = (pid) => (g.enc.pcs ? Boolean(g.enc.pcs[pid]) : true);
+  const pcCount = party.filter((e) => chosenPc(e.pid)).length;
+  const npcCount = Object.values(g.enc.npcs).reduce((a, b) => a + b, 0);
+  const total = pcCount + npcCount;
+  const pcs = party.length
+    ? party.map(({ pid, c, online }) => `<label class="enc-pick ${chosenPc(pid) ? "on" : ""}" style="--c:${escapeHtml(c.color || "#14b8a6")}">
+        <input type="checkbox" data-enc-pc="${pid}" ${chosenPc(pid) ? "checked" : ""}>
+        ${spriteHTML(c.sprite, 36)}<span><b>${escapeHtml(c.name)}</b><small><span class="dot ${online ? "on" : ""}"></span>${online ? "player online" : "player offline: the GM can play them"}</small></span></label>`).join("")
+    : `<div class="empty">No characters yet. Players make one after joining. You can still run a fight with NPCs only.</div>`;
+  const npcs = g.npcs.map((t) => {
+    const n = g.enc.npcs[t.id] || 0;
+    return `<div class="enc-npc ${n ? "on" : ""}" style="--c:${escapeHtml(t.color)}">${spriteHTML(t.sprite, 36)}
+      <span><b>${escapeHtml(t.name)}</b><small>Rating ${t.rating} · Skills ${t.skill}</small></span>
+      <span class="stepper"><button type="button" data-enc-npc="${t.id}" data-d="-1" aria-label="One fewer" ${n ? "" : "disabled"}>−</button><b>${n}</b><button type="button" data-enc-npc="${t.id}" data-d="1" aria-label="One more">+</button></span></div>`;
+  }).join("");
+  const why = total < 2 ? "Pick at least two fighters." : "";
+  return `<div class="gm-panel">
+    <h2>Party <span class="count">${pcCount} of ${party.length} in this fight</span></h2>
+    <div class="enc-list">${pcs}</div>
+    <h2>NPCs <span class="count">${npcCount} in this fight · build more in the NPCs tab</span></h2>
+    <div class="enc-list">${npcs || `<div class="empty">No NPCs yet. Make some in the NPCs tab.</div>`}</div>
+    <h2>Rules</h2>
+    <div class="seg-row">
+      <button type="button" class="seg-opt ${g.enc.mode === "teams" ? "on" : ""}" data-enc-mode="teams"><b>Party vs NPCs</b><small>PCs fight NPCs together</small></button>
+      <button type="button" class="seg-opt ${g.enc.mode === "ffa" ? "on" : ""}" data-enc-mode="ffa"><b>Free-for-all</b><small>Everyone fights everyone</small></button>
+    </div>
+    <button class="menu-btn primary start-combat" type="button" data-enc-start ${total < 2 ? "disabled" : ""}>Start Combat<small>${total} fighter${total === 1 ? "" : "s"} · every player's screen moves to the fight</small></button>
+    ${why ? `<div class="menu-msg">${why}</div>` : ""}
+  </div>`;
+}
+
+// What the GM picked, ready for buildEncounter().
+export function encounterChoice(ui) {
+  const g = gmState(ui);
+  const pcs = partyEntries(ui).filter(({ pid }) => (g.enc.pcs ? g.enc.pcs[pid] : true)).map(({ pid, c }) => ({ character: c, playerId: pid }));
+  const npcs = g.npcs.filter((t) => g.enc.npcs[t.id]).map((t) => ({ template: t, count: g.enc.npcs[t.id] }));
+  return { pcs, npcs, mode: g.enc.mode };
+}
+
+// ----------------------------------------------------------------- NPCs ----
+function npcsHTML(ui) {
+  const g = gmState(ui);
+  if (g.edit) return npcEditorHTML(g.edit);
+  const list = g.npcs.map((t) => `<article class="npc-card" style="--c:${escapeHtml(t.color)}">
+      <div class="who">${spriteHTML(t.sprite, 44)}<div><b>${escapeHtml(t.name)}</b><small>Rating ${t.rating} · every Skill at ${t.skill}</small><small>${escapeHtml(npcSummary(t))}</small></div></div>
+      <div class="roster-actions">
+        <button class="mini-btn" type="button" data-npc-edit="${t.id}">Edit</button>
+        <button class="mini-btn" type="button" data-npc-copy="${t.id}">Duplicate</button>
+        <button class="mini-btn warn" type="button" data-npc-delete="${t.id}">Delete</button>
+      </div></article>`).join("");
+  return `<div class="gm-panel">
+    <div class="panel-head"><h2>NPC library <span class="count">${g.npcs.length} saved on this computer</span></h2>
+      <button class="menu-btn primary small" type="button" data-npc-new>+ New NPC</button></div>
+    <div class="roster">${list || `<div class="empty">No NPCs yet.</div>`}</div>
+  </div>`;
+}
+
+function npcSummary(t) {
+  const c = buildNpc(t, "preview");
+  const punch = actionTiming(c, "punch");
+  return `Decides in ${decisionFillSeconds(c).toFixed(1)} s · Punch ${(punch.preparation.seconds + punch.execution.seconds + punch.recovery.seconds).toFixed(1)} s · HP Threshold ${hpThreshold(c) ?? "—"} · Exertion ${exertionMax(c)}`;
+}
+
+function npcEditorHTML(t) {
+  const error = validateNpc(t);
+  const c = buildNpc(t, "preview");
+  const dice = c.attributes.STR.dice;
+  const diceText = (() => { const n = {}; for (const d of dice) n[d] = (n[d] || 0) + 1; return Object.entries(n).sort((a, b) => b[0] - a[0]).map(([d, k]) => `${k}d${d}`).join(" + "); })();
+  return `<div class="gm-panel npc-editor">
+    <div class="panel-head"><h2>${t.isNew ? "New NPC" : `Edit ${escapeHtml(t.name || "NPC")}`}</h2></div>
+    <label class="field">Name<input data-npc-field="name" maxlength="32" value="${escapeHtml(t.name)}" placeholder="e.g. Street Thug"></label>
+    <div class="form-grid">
+      <label class="field">Rating <small>sets every Attribute</small><select data-npc-field="rating">${Array.from({ length: 16 }, (_, i) => `<option value="${i + 1}" ${t.rating === i + 1 ? "selected" : ""}>${i + 1}</option>`).join("")}</select></label>
+      <label class="field">Skill level <small>every Skill</small><select data-npc-field="skill">${Array.from({ length: 7 }, (_, i) => `<option value="${i}" ${t.skill === i ? "selected" : ""}>${i}</option>`).join("")}</select></label>
+    </div>
+    <div class="npc-preview">Every Attribute: <b>${diceText}</b> · ${escapeHtml(npcSummary(t))}</div>
+    <div class="field-label">ATB color</div>
+    <div class="swatches">${ATB_SWATCHES.map((col) => `<button type="button" class="swatch ${t.color === col ? "on" : ""}" data-npc-color="${col}" style="--c:${col}" aria-label="Color ${col}"></button>`).join("")}
+      <label class="swatch custom ${ATB_SWATCHES.includes(t.color) ? "" : "on"}" style="--c:${escapeHtml(t.color)}"><input type="color" data-npc-field="color" value="${escapeHtml(t.color)}" aria-label="Any color"><span>+</span></label></div>
+    <div class="field-label">Icon</div>
+    <div class="icon-grid">${SPRITES.map((s) => `<button type="button" class="icon-pick ${t.sprite === s ? "on" : ""}" data-npc-sprite="${s}" title="${s.replaceAll("-", " ")}" style="--c:${escapeHtml(t.color)}">${spriteHTML(s, 48)}</button>`).join("")}</div>
+    ${error ? `<div class="menu-msg">${escapeHtml(error)}</div>` : ""}
+    <div class="wizard-nav"><button class="menu-btn" type="button" data-npc-cancel>Cancel</button><button class="menu-btn primary" type="button" data-npc-save ${error ? "disabled" : ""}>Save NPC</button></div>
+  </div>`;
+}
+
+// ------------------------------------------------------ Prompt & Give -----
+function recipientOptions(ui, { everyone = true } = {}) {
+  const party = partyEntries(ui);
+  return `${everyone ? `<option value="all">Everyone</option>` : ""}${party.map(({ pid, c, online }) => `<option value="${pid}">${escapeHtml(c.name)}${online ? "" : " (offline)"}</option>`).join("")}`;
+}
+
+function promptHTML(ui) {
+  const h = ui.host;
+  const checks = (h.checks || []).map((k) => {
+    const res = k.status === "waiting" ? `<span class="waiting">waiting for the roll…</span>`
+      : `<b class="${k.success === false ? "fail" : k.success ? "pass" : ""}">${k.total}</b>${k.success == null ? "" : k.success ? " ✓ success" : " ✗ failed"}`;
+    return `<div class="check-row"><span><b>${escapeHtml(k.name)}</b> · ${k.attr}${k.skill ? ` + ${escapeHtml(k.skill)}` : ""}${k.dc ? ` vs ${k.dc}` : " (open)"}${k.text ? `<small>${escapeHtml(k.text)}</small>` : ""}</span><span>${res}</span></div>`;
+  }).join("");
+  const noParty = !Object.keys(h.characters).length;
+  return `<div class="gm-panel">
+    ${noParty ? `<div class="empty">Prompts and rewards go to characters. None in the party yet.</div>` : ""}
+    <section class="tool-card"><h2>Prompt a check</h2>
+      <div class="form-grid">
+        <label class="field">Who<select data-p="to">${recipientOptions(ui)}</select></label>
+        <label class="field">Attribute<select data-p="attr">${ATTRIBUTES.map((a) => `<option value="${a}">${a} · ${ATTRIBUTE_NAMES[a]}</option>`).join("")}</select></label>
+        <label class="field">Skill<select data-p="skill"><option value="">None</option>${ALL_SKILLS.map((s) => `<option>${escapeHtml(s)}</option>`).join("")}</select></label>
+        <label class="field">Difficulty <small>0 = open roll</small><input data-p="dc" type="number" min="0" max="9999" value="0"></label>
+      </div>
+      <label class="field">What are they trying? <input data-p="text" maxlength="200" placeholder="e.g. Spot the drone tailing you"></label>
+      <small class="fine">A hidden Attribute is revealed (Rating 1) when you ask for it, and the player sees it unlock.</small>
+      <button class="menu-btn primary small" type="button" data-send-check ${noParty ? "disabled" : ""}>Send check</button>
+      ${checks ? `<div class="check-list">${checks}</div>` : ""}
+    </section>
+    <section class="tool-card"><h2>Give</h2>
+      <div class="form-grid">
+        <label class="field">Who<select data-g="to">${recipientOptions(ui)}</select></label>
+        <label class="field">Reward<select data-g="kind">${GIFT_KINDS.map((k) => `<option>${k}</option>`).join("")}</select></label>
+        <label class="field">Amount<input data-g="amount" type="number" min="1" max="999999" value="1"></label>
+        <label class="field">Item name or note<input data-g="text" maxlength="80" placeholder="e.g. Burner phone"></label>
+      </div>
+      <button class="menu-btn primary small" type="button" data-give ${noParty ? "disabled" : ""}>Give</button>
+    </section>
+    <section class="tool-card"><h2>Message</h2>
+      <label class="field">Who<select data-m="to"><option value="all">Everyone in the room</option>${partyEntries(ui).map(({ pid, c }) => `<option value="${pid}">${escapeHtml(c.name)}</option>`).join("")}</select></label>
+      <label class="field">Message<input data-m="text" maxlength="400" placeholder="Pops up on their screen"></label>
+      <button class="menu-btn primary small" type="button" data-message>Send</button>
+    </section>
+  </div>`;
+}
+
+// ---------------------------------------------------------------- events ---
+export function bindGmTools(root, ui, { render, startEncounter }) {
+  const g = gmState(ui);
+  const h = ui.host;
+  const say = (text) => { g.notice = text; render(); setTimeout(() => { if (g.notice === text) { g.notice = ""; render(); } }, 3200); };
+  const keepScroll = () => { const y = window.scrollY; render(); window.scrollTo({ top: y }); };
+
+  root.querySelectorAll("[data-gm-tab]").forEach((b) => b.addEventListener("click", () => {
+    g.tab = b.dataset.gmTab;
+    sessionStorage.setItem("vector.gmTab", g.tab);
+    g.notice = "";
+    render();
+  }));
+
+  // Encounter
+  root.querySelectorAll("[data-enc-pc]").forEach((b) => b.addEventListener("change", () => {
+    g.enc.pcs ||= Object.fromEntries(Object.keys(h.characters).map((pid) => [pid, true]));
+    g.enc.pcs[b.dataset.encPc] = b.checked;
+    keepScroll();
+  }));
+  root.querySelectorAll("[data-enc-npc]").forEach((b) => b.addEventListener("click", () => {
+    const id = b.dataset.encNpc;
+    g.enc.npcs[id] = Math.max(0, Math.min(12, (g.enc.npcs[id] || 0) + Number(b.dataset.d)));
+    keepScroll();
+  }));
+  root.querySelectorAll("[data-enc-mode]").forEach((b) => b.addEventListener("click", () => { g.enc.mode = b.dataset.encMode; keepScroll(); }));
+  root.querySelector("[data-enc-start]")?.addEventListener("click", () => startEncounter(encounterChoice(ui)));
+
+  // NPCs
+  const findNpc = (id) => g.npcs.find((t) => t.id === id);
+  root.querySelector("[data-npc-new]")?.addEventListener("click", () => {
+    g.edit = { id: `npc${Date.now().toString(36)}`, name: "", sprite: "Laborer", color: "#f43f5e", rating: 2, skill: 1, isNew: true };
+    render();
+  });
+  root.querySelectorAll("[data-npc-edit]").forEach((b) => b.addEventListener("click", () => { g.edit = { ...findNpc(b.dataset.npcEdit) }; render(); }));
+  root.querySelectorAll("[data-npc-copy]").forEach((b) => b.addEventListener("click", () => {
+    const t = findNpc(b.dataset.npcCopy);
+    g.npcs.push({ ...t, id: `npc${Date.now().toString(36)}`, name: `${t.name} (copy)` });
+    saveNpcs(g.npcs);
+    keepScroll();
+  }));
+  root.querySelectorAll("[data-npc-delete]").forEach((b) => b.addEventListener("click", () => {
+    const t = findNpc(b.dataset.npcDelete);
+    if (!confirm(`Delete ${t.name} from your NPC library?`)) return;
+    g.npcs = g.npcs.filter((x) => x !== t);
+    delete g.enc.npcs[t.id];
+    saveNpcs(g.npcs);
+    keepScroll();
+  }));
+  if (g.edit) {
+    const e = g.edit;
+    root.querySelectorAll("[data-npc-field]").forEach((input) => {
+      const field = input.dataset.npcField;
+      const apply = () => { e[field] = field === "rating" || field === "skill" ? Number(input.value) : input.value; };
+      if (field === "name") input.addEventListener("input", () => { apply(); const save = root.querySelector("[data-npc-save]"); if (save) save.disabled = Boolean(validateNpc(e)); });
+      else if (field === "color") { input.addEventListener("input", apply); input.addEventListener("change", () => { apply(); keepScroll(); }); }
+      else input.addEventListener("change", () => { apply(); keepScroll(); });
+    });
+    root.querySelectorAll("[data-npc-color]").forEach((b) => b.addEventListener("click", () => { e.color = b.dataset.npcColor; keepScroll(); }));
+    root.querySelectorAll("[data-npc-sprite]").forEach((b) => b.addEventListener("click", () => { e.sprite = b.dataset.npcSprite; keepScroll(); }));
+    root.querySelector("[data-npc-cancel]")?.addEventListener("click", () => { g.edit = null; render(); });
+    root.querySelector("[data-npc-save]")?.addEventListener("click", () => {
+      if (validateNpc(e)) return;
+      const { isNew, ...template } = e;
+      template.name = template.name.trim();
+      const i = g.npcs.findIndex((t) => t.id === template.id);
+      if (i >= 0) g.npcs[i] = template; else g.npcs.push(template);
+      saveNpcs(g.npcs);
+      g.edit = null;
+      say(`${template.name} saved to your NPC library.`);
+    });
+  }
+
+  // Prompt & Give & Message
+  const val = (sel) => root.querySelector(sel)?.value;
+  root.querySelector("[data-send-check]")?.addEventListener("click", () => {
+    const n = h.sendCheck(val('[data-p="to"]'), { attr: val('[data-p="attr"]'), skill: val('[data-p="skill"]'), dc: Number(val('[data-p="dc"]')), text: val('[data-p="text"]') });
+    say(n ? `Check sent to ${n} character${n === 1 ? "" : "s"}.` : "Nobody to send it to.");
+  });
+  root.querySelector("[data-give]")?.addEventListener("click", () => {
+    const kind = val('[data-g="kind"]');
+    const n = h.give(val('[data-g="to"]'), kind, Number(val('[data-g="amount"]')), val('[data-g="text"]'));
+    say(n ? `${kind} given to ${n} character${n === 1 ? "" : "s"}.` : "Nobody to give it to.");
+  });
+  root.querySelector("[data-message]")?.addEventListener("click", () => {
+    const n = h.message(val('[data-m="to"]'), val('[data-m="text"]'));
+    say(n ? "Message sent." : "Type a message first.");
+  });
+}

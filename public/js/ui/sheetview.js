@@ -46,8 +46,19 @@ export function skillsHTML(c) {
   return `<div class="menu-skills">${entries.map(([name, level]) => `<span class="skill-chip">${escapeHtml(name)} <b>${level}</b></span>`).join("")}</div>`;
 }
 
+// XP, Karma, Reverence (only once the GM has awarded some) and items.
+export function resourcesHTML(c) {
+  const parts = [];
+  if (c.xp) parts.push(`XP <b>${c.xp}</b>`);
+  if (c.karma) parts.push(`Karma <b>${c.karma}</b>`);
+  if (c.reverenceUnlocked) parts.push(`<span class="reverence">Reverence <b>${c.reverence || 0}</b></span>`);
+  const items = (c.items || []).map((i) => `${escapeHtml(i.name)}${i.amount > 1 ? ` ×${i.amount}` : ""}`);
+  if (items.length) parts.push(`Items: ${items.join(", ")}`);
+  return parts.length ? `<div class="menu-vitals resources">${parts.join(" · ")}</div>` : "";
+}
+
 export function sheetHTML(c) {
-  return `<div class="vsheet menu-sheet">${attributeGridHTML(c)}${vitalsLineHTML(c)}${skillsHTML(c)}</div>`;
+  return `<div class="vsheet menu-sheet">${attributeGridHTML(c)}${vitalsLineHTML(c)}${resourcesHTML(c)}${skillsHTML(c)}</div>`;
 }
 
 export function spriteHTML(sprite, size = 48, cls = "") {

@@ -63,6 +63,22 @@
 .vector-roll-option select { margin-left: auto; }
 .vector-roll-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 
+/* Confirm the result (players), or spend 2 Reverence to reroll. Sits under
+   the settled dice in the dice overlay. */
+.roll-confirm { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 8px; pointer-events: auto; animation: fadeIn .25s ease-out both; }
+.roll-confirm-total { display: flex; align-items: baseline; gap: 10px; color: #cfe9d8; font: 600 13px ui-monospace, Consolas, monospace; text-transform: uppercase; letter-spacing: .12em; }
+.roll-confirm-total b { font: 900 30px/1 "Arial Black", Impact, sans-serif; color: #fff; letter-spacing: 0; text-shadow: 0 0 14px rgba(74, 222, 128, .6); }
+.roll-confirm-buttons { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.roll-confirm button {
+  min-height: 46px; padding: 8px 20px; border-radius: 999px; font: 800 14px ui-monospace, Consolas, monospace; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+}
+.roll-confirm .confirm-btn { border: 1px solid #4ade80; background: linear-gradient(180deg, #1f6b3f, #10331f); color: #eafff1; box-shadow: 0 0 16px rgba(74, 222, 128, .35); }
+.roll-confirm .reroll-btn { border: 1px solid #ffcf42; background: linear-gradient(180deg, #5a4610, #2a2006); color: #fff2c4; }
+.roll-confirm .reroll-btn small { font-weight: 400; font-size: 10.5px; color: #e6cf8a; }
+.roll-confirm .reroll-btn:disabled { opacity: .45; cursor: default; }
+.vector-modal .vector-roll-actions .reroll { --button-accent: #ffcf42; color: #fff2c4; }
+
 /* Lost Core marks: the crosses, the penalty, and "Push through the pain". */
 .core-penalty-block {
   display: grid; grid-template-columns: 1fr; gap: 8px; margin: 12px 0 4px; padding: 10px 12px; border-radius: 12px;
