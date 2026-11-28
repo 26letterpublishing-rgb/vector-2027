@@ -96,6 +96,8 @@ function faceLabel(value, normal, position, accent, size, stroke, upHint = null)
   mesh.quaternion.setFromRotationMatrix(orientation);
   mesh.renderOrder = 4;
   mesh.userData.baseScale = size;
+  mesh.userData.faceValue = value; // lets tintVisual redraw the number in a colour
+  mesh.userData.faceStroke = stroke;
   return mesh;
 }
 
@@ -292,6 +294,30 @@ function polyVisual(sides, { color = 0x17354e, accent = "#b9f4ff" } = {}) {
   };
 }
 
+// Optional per-die colour (Claude Code, 2026-11-28): glowing edges in the
+// colour, the glass faintly lit with it, and the face numbers tinted.
+function tintVisual(group, color) {
+  const white = new THREE.Color("#ffffff");
+  group.traverse((child) => {
+    const material = child.material;
+    if (!material) return;
+    if (child.isLineSegments) material.color.set(color);
+    else if (material.isMeshPhysicalMaterial) {
+      // Glass lit from inside by the colour, so even deep reds read clearly.
+      material.emissive.set(color);
+      material.emissiveIntensity = 0.9;
+      material.color.set(color).lerp(white, 0.35);
+      material.transmission = Math.min(material.transmission, 0.3);
+      material.opacity = Math.max(material.opacity, 0.36);
+    } else if (material.isMeshBasicMaterial && material.map && child.userData.faceValue != null) {
+      // Redraw the face number in a bright version of the colour.
+      const bright = `#${new THREE.Color(color).lerp(white, 0.3).getHexString()}`;
+      material.map.dispose();
+      material.map = numberTexture(child.userData.faceValue, bright, child.userData.faceStroke);
+    }
+  });
+}
+
 function visualFor(spec) {
   if(VECTOR_DICE)spec={...spec,accent:'#b8ffd7'};
   if (spec.sides === 10) return d10Visual(spec);
@@ -443,7 +469,9 @@ export class PhysicalDiceRoller {
     });
   }
 
-  rollPool({ sides, title, subtitle, onResolved, onSettled, anchor, fusion = true, damage = false }) {
+  // colors (optional): one CSS colour per die to tint it (Settings > Dice
+  // colours). Without it the dice look exactly as before.
+  rollPool({ sides, title, subtitle, onResolved, onSettled, anchor, fusion = true, damage = false, colors = null }) {
     const palette = {
       4: { color: 0x3f1955, accent: "#eac5ff" },
       6: { color: 0x18354e, accent: "#b9f4ff" },
@@ -453,7 +481,7 @@ export class PhysicalDiceRoller {
       20: { color: 0x28396c, accent: "#c7d3ff" },
     };
     return this.rollDice({
-      dice: sides.map((dieSides) => ({ sides: dieSides, ...(damage?{color:0xa40d20,alternate:0x670817,accent:'#fff0e9'}:palette[dieSides] || palette[6]) })),
+      dice: sides.map((dieSides, index) => ({ sides: dieSides, ...(damage?{color:0xa40d20,alternate:0x670817,accent:'#fff0e9'}:palette[dieSides] || palette[6]), tint: colors?.[index] || null })),
       title,
       subtitle,
       onResolved,
@@ -524,6 +552,7 @@ export class PhysicalDiceRoller {
         const bodies=[];visual.group.traverse(child=>{if(child.isMesh&&child.material?.isMeshPhysicalMaterial)bodies.push(child);if(child.isLineSegments){child.material.color.set('#38ff9b');child.material.opacity=1;}});
         for(const body of bodies){const edges=new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry,18),new THREE.LineBasicMaterial({color:0x38ff9b,transparent:true,opacity:1,blending:THREE.AdditiveBlending}));body.add(edges);}
       }
+      if (spec.tint) tintVisual(visual.group, spec.tint);
       visual.group.traverse((child) => {
         if (child.isMesh) {
           child.castShadow = true;

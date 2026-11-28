@@ -496,19 +496,23 @@ export class Combat {
   }
 
   // Which dice the current roll step needs. The UI animates these.
+  // attribute: the Attribute whose dice these are; exertion: how many of the
+  // dice (at the end of `sides`) are Exertion d12s. Used to colour the dice.
   rollSpec() {
     const p = this.state.pending;
     if (p?.type !== "resolution") return null;
     const attacker = this.unit(p.attackerId);
     const target = this.unit(p.targetId);
     if (p.step === "attack-roll") {
-      return { roller: attacker.id, purpose: "To-Hit", sides: [...attributeDice(attacker.character, "DEX"), ...Array(p.attack.exertion || 0).fill(CONFIG.exertion.dieSides)] };
+      const exertion = p.attack.exertion || 0;
+      return { roller: attacker.id, purpose: "To-Hit", attribute: "DEX", exertion, sides: [...attributeDice(attacker.character, "DEX"), ...Array(exertion).fill(CONFIG.exertion.dieSides)] };
     }
     if (p.step === "defense-roll") {
-      return { roller: target.id, purpose: "Dodge", sides: [...attributeDice(target.character, "REA"), ...Array(p.defense.exertion || 0).fill(CONFIG.exertion.dieSides)] };
+      const exertion = p.defense.exertion || 0;
+      return { roller: target.id, purpose: "Dodge", attribute: "REA", exertion, sides: [...attributeDice(target.character, "REA"), ...Array(exertion).fill(CONFIG.exertion.dieSides)] };
     }
     if (p.step === "damage-roll") {
-      return { roller: attacker.id, purpose: "Damage", sides: [...attributeDice(attacker.character, "STR")], damage: true };
+      return { roller: attacker.id, purpose: "Damage", attribute: "STR", exertion: 0, sides: [...attributeDice(attacker.character, "STR")], damage: true };
     }
     return null;
   }

@@ -29,7 +29,9 @@ is Codex's workspace: reading it to compare is allowed, never modify it.
   - `rules.js`: derived stats, 235-point phase timing, opposed rolls with the tie order, damage and thresholds.
   - `combat.js`: event-driven ATB and stopwatch simulation, resolution steps, Command Window expiry.
   - `hexgrid.js`: flat-top hex geometry. Movement is in straight lines; the hex is the one under the token's centre.
-- `public/js/dice-roller.js` + `vendor/`: **the original Codex Vector dice, copied verbatim. Do not modify or replace.**
+- `public/js/dice-roller.js` + `vendor/`: the original Codex Vector dice. Jason (2026-11-28): "It's okay
+  to adjust that code, just keep the functionality." Only small additive changes so far (optional
+  per-die `colors` in `rollPool` → `tintVisual`). Don't change how rolls look or behave by default.
 - `public/js/ui/`: map, rings, stopwatch, history. `public/js/main.js` wires everything.
 - `tests/`: `node --test`. Worked examples from the docs plus a fuzz test of 300 random duels.
 

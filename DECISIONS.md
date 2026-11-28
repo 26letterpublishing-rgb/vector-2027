@@ -564,6 +564,16 @@ tick loop (~2156–2213), `interruptActiveTurn()` (~1554), `addProgress` (~1895)
   Rating 1 (Move Speed 2) walks at 1.5 s per hex; Rating 16 (Move Speed 9) at
   0.33 s per hex, with the same two steps per hex. Feet never slide.
 
+### Dice colours setting (2026-11-28)
+- Settings › **Dice colors** (off by default, remembered per device). On:
+  dice take their Attribute's colour (To-Hit = DEX blue, Dodge = REA amber,
+  same colours as the Attribute cards), **damage dice are always red**, and
+  **Exertion d12s are gold**. Off: the classic neon-green dice, unchanged.
+- Red damage dice are Jason's explicit choice, an exception to "red is
+  reserved for game-wide pauses".
+- Jason allowed adjusting the dice roller code as long as it keeps its
+  functionality: it now takes an optional colour per die.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

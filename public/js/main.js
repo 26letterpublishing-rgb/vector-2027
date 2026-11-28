@@ -21,6 +21,7 @@ import { claimPlayerId, tabPlayerName, lastPlayerName, savePlayerName } from "./
 import { SPRITES } from "./ui/sprites.js";
 import { DamageShow } from "./ui/damageshow.js";
 import { playShowAudio } from "./ui/showaudio.js";
+import { diceColorsOn, setDiceColors, colorsForRoll } from "./ui/dicecolors.js";
 
 
 // Identity colours (colour / dark tint) from the Visual Design handoff.
@@ -147,6 +148,7 @@ function maybeStartRoll() {
     sides: spec.sides,
     fusion: false, // dice do not fuse yet
     damage: Boolean(spec.damage),
+    colors: diceColorsOn() ? colorsForRoll(spec) : null, // Settings > Dice colors
     title,
     subtitle: combat.rollDescription(),
     onResolved: (results) => {
@@ -992,6 +994,9 @@ function segmented(id, onPick) {
   }));
 }
 segmented("clockSpeed", (v) => { app.clockScale = Number(v); });
+// Dice colors: remembered on this device, off by default.
+$("diceColors").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === (diceColorsOn() ? "1" : "0")));
+segmented("diceColors", (v) => setDiceColors(v === "1"));
 segmented("reducedFx", (v) => { document.body.classList.toggle("reduced", v === "1"); });
 segmented("soundToggle", (v) => {
   sound.setEnabled(v === "1");
@@ -1341,4 +1346,4 @@ combat.log("VECTOR naked combat playtest. GM: drag fighters to any hex, then Beg
 requestAnimationFrame(frame);
 
 // Exposed for debugging in the browser console.
-window.vector = { combat, app, map, CONFIG, ATTRIBUTES, host, get guest() { return guest; } };
+window.vector = { combat, app, map, roller, CONFIG, ATTRIBUTES, host, get guest() { return guest; } };
