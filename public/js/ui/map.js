@@ -34,6 +34,10 @@ const FORCED_TILT_RATE = 9;   // damage show: snap into the isometric view (~0.3
 // whole arena, and it glides there (no jumps).
 const CAMERA_PAD_HEXES = 2;   // space kept around the fighters, in hexes
 const CAMERA_GLIDE_SEC = 0.45; // time constant of the glide (~1 s to settle)
+// Picking where to move on a big arena: frame the mover at up to this many
+// times the Small board's width (so hexes stay big enough to tap), not the
+// whole arena. The mini-map can be tapped to look elsewhere.
+const PICK_ZOOM_MAX = 3;
 
 function el(name, attrs = {}) {
   const node = document.createElementNS(NS, name);
@@ -138,7 +142,12 @@ export class HexMap {
       points.push(u.pos);
       if (u.action?.id === "move" && u.action.to) points.push(u.action.to);
     }
-    if (!this.frameAll && this.bigArena && points.length) {
+    if (!this.frameAll && this.bigArena && this.pickAround) {
+      // Picking a move: the mover in the middle, at most PICK_ZOOM_MAX out.
+      w = Math.min(fullW, this.base.w * PICK_ZOOM_MAX);
+      cx = this.pickAround.x;
+      cy = this.pickAround.y;
+    } else if (!this.frameAll && this.bigArena && points.length) {
       const pad = CAMERA_PAD_HEXES * Math.sqrt(3) * this.board.radius;
       const xs = points.map((p) => p.x);
       const ys = points.map((p) => p.y);
@@ -148,6 +157,9 @@ export class HexMap {
       cx = (minX + maxX) / 2;
       cy = (minY + maxY) / 2;
     }
+    // A spot tapped on the mini-map: look there (same zoom) until the view
+    // mode changes or "Follow fighters" is pressed.
+    if (this.focus && !this.frameAll && this.bigArena) { cx = this.focus.x; cy = this.focus.y; }
     const h = w / A;
     // Keep the view inside the arena (centred where the arena is smaller).
     cx = w >= W ? W / 2 : Math.max(w / 2, Math.min(W - w / 2, cx));
@@ -179,8 +191,22 @@ export class HexMap {
     if (!this.miniMap) {
       this.miniMap = document.createElement("div");
       this.miniMap.className = "mini-map";
-      this.miniMap.setAttribute("aria-hidden", "true");
+      this.miniMap.setAttribute("role", "button");
+      this.miniMap.setAttribute("aria-label", "Mini-map: tap to look at that part of the arena");
       host.append(this.miniMap);
+      // Tap the mini-map to look at that spot (same zoom).
+      this.miniMap.addEventListener("click", (event) => {
+        const svg = this.miniMap.querySelector("svg");
+        if (!svg) return;
+        const r = svg.getBoundingClientRect();
+        const { width: W, height: H } = this.arenaSize;
+        this.focus = {
+          x: Math.max(0, Math.min(W, ((event.clientX - r.left) / r.width) * W)),
+          y: Math.max(0, Math.min(H, ((event.clientY - r.top) / r.height) * H)),
+        };
+        this.focusFresh = true;
+        this.onFocus?.();
+      });
     }
     this.miniMap.classList.toggle("hidden", !show);
     if (!show) return;
@@ -357,9 +383,18 @@ export class HexMap {
     return token;
   }
 
-  render(units, now, { selectedId = null, preview = null, frameAll = false } = {}) {
+  render(units, now, { selectedId = null, preview = null, frameAll = false, pickAround = null } = {}) {
     const dt = Math.min(0.1, (now - (this.lastRender ?? now)) / 1000);
     this.frameAll = frameAll;
+    this.pickAround = pickAround;
+    // Switching view mode (whole arena / picking a move / following) drops
+    // any spot chosen on the mini-map.
+    const mode = frameAll ? "all" : pickAround ? "pick" : "follow";
+    if (mode !== this.cameraMode) {
+      this.cameraMode = mode;
+      if (!this.focusFresh) this.focus = null; // a spot tapped just now survives the switch
+    }
+    this.focusFresh = false;
     this.updateCamera(units, dt);
     this.updateTilt(now, dt);
     this.renderMiniMap(units);

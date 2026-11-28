@@ -40,6 +40,14 @@ handoffs where they disagree. Newest rulings at the top of each date.
   alerts), NPCs orange, Prompt & Give cyan, and Network yellow (the same yellow as the player's
   Network tab). Each tab has a coloured top bar and tinted text. The open tab and its panel's
   border and headings take its colour.
+- **Picking a move on a big arena** (Jason approved; replaces "whole arena while picking where to
+  move"): the camera centres on the mover and zooms out to at most **3×** the Small board, so hexes
+  stay big enough to tap. On arenas that fit within that, you see the whole arena as before.
+- **The mini-map is tappable:** tap it to look at that part of the arena at the same zoom, e.g.
+  to pick a move destination far away.
+  - The top-left button then reads **Back to mover** (while picking) or **Follow fighters**.
+  - Choosing, confirming or cancelling the move goes back to following automatically.
+  - The mini-map is a little larger (120 px wide) so it is easier to tap.
 - **Custom arenas go up to 64 × 32 hexes** (Jason raised the cap from 32 × 16). A size typed past
   the limit is set to the limit (e.g. 100 × 50 → 64 × 32), and the boxes show the clamped value.
   A 64 × 32 arena (2,048 hexes) ran at about 55 frames a second on Jason's PC; phones are untested.

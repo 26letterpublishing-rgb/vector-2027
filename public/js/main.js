@@ -952,18 +952,27 @@ function renderMap(now) {
   // The camera shows the whole arena while setting up, while picking where
   // to move (so any hex can be tapped) and when "Whole arena" is on;
   // otherwise it follows the fighters.
-  const picking = app.sel?.actionId === "move";
-  const frameAll = s.status === "setup" || picking || app.wholeArena;
-  map.render(s.units, now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll });
+  // Picking a move frames the mover (up to 3x out on big arenas, so hexes
+  // stay tappable); the mini-map can be tapped to look further away.
+  const picking = app.sel?.actionId === "move" && p?.type === "decision" ? combat.unit(p.unitId) : null;
+  const frameAll = s.status === "setup" || app.wholeArena;
+  map.render(s.units, now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll, pickAround: picking?.pos || null });
   const allBtn = $("arenaAll");
   if (allBtn) {
     const show = map.bigArena && s.status !== "setup";
     if (allBtn.classList.contains("hidden") === show) allBtn.classList.toggle("hidden", !show);
-    const label = app.wholeArena ? "Follow fighters" : "Whole arena";
+    // Looking at a spot picked on the mini-map: offer the way back.
+    const label = app.wholeArena || (map.focus && !picking) ? "Follow fighters" : picking ? (map.focus ? "Back to mover" : "Whole arena") : "Whole arena";
     if (allBtn.textContent !== label) { allBtn.textContent = label; allBtn.setAttribute("aria-pressed", String(Boolean(app.wholeArena))); }
   }
 }
-$("arenaAll")?.addEventListener("click", () => { app.wholeArena = !app.wholeArena; });
+$("arenaAll")?.addEventListener("click", () => {
+  // From a mini-map spot, go back to following; otherwise toggle the whole arena.
+  if (map.focus && !app.wholeArena) { map.focus = null; return; }
+  app.wholeArena = !app.wholeArena;
+});
+// Tapping the mini-map always shows that spot (leaving the whole-arena view).
+map.onFocus = () => { app.wholeArena = false; };
 
 // GM: Command Window bonus (Spaceship Architect's "Universal Bonus"). Saved on
 // the GM's computer, so every fight they run uses it; phones see it in the

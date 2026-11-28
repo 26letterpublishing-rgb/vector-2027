@@ -681,7 +681,9 @@ body.reduced .dmg-num, body.reduced .dmg-num::before, body.reduced .dmg-num::aft
 .arena-all { position: absolute; top: 6px; left: 6px; z-index: 3; padding: 4px 9px; border-radius: 999px; border: 1px solid rgba(74, 222, 128, .45); background: rgba(6, 14, 10, .82); color: #b6f5cf; font: 11px var(--mono); cursor: pointer; transition: opacity .3s; }
 .arena-all[aria-pressed="true"] { border-color: #4ade80; background: rgba(16, 52, 30, .9); }
 .arena-all.hidden { display: none; }
-.mini-map { position: absolute; right: 6px; bottom: 6px; z-index: 3; width: 92px; padding: 3px; border-radius: 6px; border: 1px solid rgba(74, 222, 128, .35); background: rgba(4, 9, 6, .8); pointer-events: none; animation: fadeIn .4s both; }
+/* Tap the mini-map to look at that part of the arena. */
+.mini-map { position: absolute; right: 6px; bottom: 6px; z-index: 3; width: 120px; padding: 3px; border-radius: 6px; border: 1px solid rgba(74, 222, 128, .35); background: rgba(4, 9, 6, .8); cursor: pointer; touch-action: manipulation; animation: fadeIn .4s both; }
+.mini-map:hover { border-color: #4ade80; }
 .mini-map.hidden { display: none; }
 .mini-map svg { display: block; width: 100%; height: auto; }
 .mini-map .mm-arena { fill: #0d1812; stroke: #2f4236; stroke-width: 6; }
