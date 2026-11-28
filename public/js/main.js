@@ -1038,7 +1038,7 @@ function renderSheet() {
     const explore = !guest && !ENCOUNTER;
     if (explore) demoNetwork(c);
     const previewer = explore ? `<div class="setting np-preview"><div>Preview Vector Score<small>Explore Features only: drag to see the profile at any score. In a real game the GM sets it.</small></div>
-        <input type="range" min="-30" max="100" step="1" value="${c.network.vectorScore}" data-np-preview aria-label="Preview Vector Score"></div>` : "";
+        <input type="range" min="-10" max="65" step="1" value="${c.network.vectorScore}" data-np-preview aria-label="Preview Vector Score"><b class="np-preview-num">${c.network.vectorScore}%</b></div>` : "";
     html = `${networkProfileHTML(c)}${previewer}
       <div class="setting"><div>ATB Color<small>The ring around ${escapeHtml(c.name)} on the map and their slice of the Decision ring.</small></div>
         <label class="atb-color"><input type="color" data-atb-color value="${c.color}" aria-label="${escapeHtml(c.name)} ATB color"/><span style="background:${c.color}"></span></label></div>`;
@@ -1052,6 +1052,8 @@ function renderSheet() {
   const preview = $("sheetBody").querySelector("[data-np-preview]");
   preview?.addEventListener("input", () => {
     c.network.vectorScore = Number(preview.value);
+    const num = $("sheetBody").querySelector(".np-preview-num");
+    if (num) num.textContent = `${preview.value}%`;
     const card = $("sheetBody").querySelector(".np-card");
     card.outerHTML = networkProfileHTML(c);
     startProfileFx($("sheetBody"));

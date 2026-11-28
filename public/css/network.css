@@ -70,6 +70,7 @@ body.reduced .np-card *, body.reduced .np-card::after { animation: none !importa
 
 .np-card + .setting, .np-preview { margin-top: 10px; }
 .np-preview input[type="range"] { width: 140px; accent-color: #f2c94c; }
+.np-preview-num { display: inline-block; min-width: 42px; text-align: right; color: #f2c94c; font: 700 12px var(--mono, monospace); }
 
 /* Creation wizard: Network ID step. */
 .id-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
