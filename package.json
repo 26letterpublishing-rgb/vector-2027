@@ -1,0 +1,15 @@
+{
+  "name": "vector-escape-the-network",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Vector: Escape the Network - naked combat playtest build (Claude Code).",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

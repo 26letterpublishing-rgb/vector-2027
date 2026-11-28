@@ -1,0 +1,132 @@
+# Vector — Rulings log (Claude Code)
+
+Jason's answers to questions raised by Claude Code. These override older
+handoffs where they disagree. Newest rulings at the top of each date.
+
+## 2026-11-28 (c) — Move speed, creation menus, Exertion, Detain/Tackle
+
+### Move speed (replaces the "base 2" rule and SA's formula)
+- **Move Speed = ceil(DEX Rating / 2) + Athletics level.** No base 2, and no
+  count of d10 dice. (A hidden DEX counts as its baseline Rating 1.)
+
+### Character creation menus
+- **Race:** Human, Xithx, Nordic Flaxen, Draco Prime, Greys.
+- **Class:** placeholders "Class 1" through "Class 12".
+- Neither has any mechanical effect yet.
+
+### Exertion (supersedes the earlier "not refreshed at combat start")
+- For now, **Exertion starts full at the beginning of every combat**, including
+  after Reset Combat. This will change once naked combat is solid.
+
+### Detain and Tackle
+- Show them when two fighters share a hex, **greyed out with "coming soon"**.
+  They do nothing until their rules arrive.
+
+## 2026-11-28 (b) — Copy Spaceship Architect timers; dice and sprites
+
+### Command Window and Decision ATB: copy SA exactly
+Source: SA backup `character.js` `derivedValues()` (~line 3142), `server.js`
+tick loop (~2156–2213), `interruptActiveTurn()` (~1554), `addProgress` (~1895).
+- **ATB fill:** each unit's ATB rises by `speed × seconds` until it reaches the
+  threshold of **100**. Vector speed = **REA Rating + Initiative level**
+  (SA used INT boxes + Initiative).
+- **Command Window seconds:** SA = `PER boxes × 8 + Awareness × 12`.
+  Vector = **INT Rating × 8 + Awareness × 12**. Only PCs get a Command Window.
+  NPCs (GM-controlled) have no timer.
+- **When it expires** (SA behavior): the clock resumes, and every other unit
+  advances at **0.2× speed** while the expired PC can still act. When the next
+  event resolves or the next unit becomes ready, the expired PC is
+  **interrupted**: `atb = max(0, atb − 100)` (the meter drops back to ~0%), the
+  log reads "<name>'s action was interrupted!", and their turn is lost.
+- **Ruling (2026-11-28):** keep SA's formulas as-is for now and tune later.
+  Build both as data-driven constants (ATB threshold, the 8 and 12 Command
+  Window multipliers, and the speed formula) so tuning is a one-line change.
+- **Scale note:** SA "boxes" are not Vector
+  Ratings. Using Ratings directly, REA 1 + Initiative 1 gives speed 2, which
+  means **50 s** to fill Decision. REA 16 + Initiative 5 gives 21, about
+  **4.8 s**. The Command Window would be 20 s at INT 1/Awareness 1 and 188 s at
+  INT 16/Awareness 5. Keep these numbers tunable.
+
+### Stopping a move early
+- Still applies: stopping early commits the last completed step and sets
+  Decision to **99%**, so the character can act right away.
+
+### Dice: reuse the old Vector code exactly
+- Use the Codex prototype's `dice-roller.js` (three.js + cannon-es physics, in
+  `vendor/`), `vector-rolls.js`, `vector-dice-icons.svg` and
+  `dice-icons-white.png` **as-is**. Do not write new dice animations or restyle
+  the existing ones. Only wire them up to Vector's roll engine.
+
+### Character sprites and walk cycle
+- Sprites: `03 Other Resources/Image Assets/Approved Character icons/*-256x64.png`.
+  Each sheet is four 64×64 top-down frames: **prone**, **walk A**, **walk B**
+  (mirror of A), **standing**. Any icon may be chosen by any character.
+- **Walk cycle:** standing → right arm forward → standing → left arm forward →
+  repeat, at **0.25 s per frame** (1 s per full cycle). Don't blend, tween or
+  add extra frames. Confirm which frame is "right arm forward" by eye before
+  wiring it up.
+- Icons rotate freely and face the direction they're walking. They keep the
+  last heading when they stop, and face their target when attacking. An icon is
+  about half a hex in size. Two characters on one hex sit on its left and right
+  sides.
+
+### UI animation is in scope from day one
+- UI animation is part of Milestone 1, not polish for later.
+- The **hex map animates in** as it comes into view: tiles spring up
+  independently at random delays until they align, per the startup spec.
+- **At least three things are always in motion**, all driven by real game data
+  (ATB pies filling, typed-out history/roll lines, the combat clock, stopwatch
+  wipes, background readouts of actual rolls and timers). Never fake data.
+- Nothing appears instantly. New info fades, types, or glitches in.
+
+## 2026-11-28 — Naked Combat clarifications
+
+### Timers
+- **Command Window** (formerly "Decision window"): real-time limit for a player
+  to choose an action before their turn is skipped. Governed by **INT + Awareness**.
+  Reference: Spaceship Architect's Command Window / expiration system.
+- **Decision ATB meter** (the pie): fills until the character may start their next
+  action. Fill speed governed by **REA + Initiative**. When full, the character decides.
+
+### Actions available in Naked Combat
+- Only **Move** and **Melee** (Punch). Melee appears only when a target is in the
+  same or an adjacent hex.
+- Same-hex extras: **Detain** and **Tackle** (rules TBD). **Disarm does not appear**
+  (no hand-held weapons yet).
+- Defend, Counterattack, "Something else" etc. come later.
+- Prone target in same hex: **Carry Body** and **Loot** shown (placeholders).
+
+### Colors
+- Replace red with **magenta** for Execution phase, the enemy ring, and attack lines.
+- **Red is reserved** for things that pause the game for all players and need
+  immediate attention.
+
+### Skill families
+- **Poise → REA**
+- **Navigate → INT**
+
+### Map and movement
+- Flat-top hex grid is the board, but **movement is in straight lines**, not
+  snapped hex-to-hex.
+- A character is "on" whichever hex the majority of its icon covers.
+- Do not force movement along hex vectors.
+
+### Missing Information follow-ups
+- "REC" is a typo for **REA** (Reaction).
+- A Punch that misses because the target moved out of reach still owes its
+  **full Recovery** time.
+- ~~Characters enter combat with their current Exertion; no refresh.~~
+  **Superseded by (c):** Exertion starts full every combat for now.
+
+### Character creation
+- No starting XP. Player picks Race, Class, then four Skills.
+- Skills are applied **in the order clicked**; each click resolves immediately
+  (revealing an Attribute at Rating 1 or adding +1 per the existing rules).
+
+### Hosting
+- Current phase: **run locally**, repeatedly, while complications are added.
+- Long-term: downloadable phone app. Room model (codes vs accounts) deferred.
+
+## Working rules for Claude Code
+- Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
+- Do not read the `Vector 2027/` folder (Codex's workspace).
