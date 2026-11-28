@@ -46,10 +46,12 @@ export const ATTRIBUTE_INFO = {
   },
   WIL: {
     tagline: "Grit.",
-    text: "Willpower is how deep you can dig. Each point of Exertion adds an extra d12 to a roll when it really matters. Spent Exertion stays spent until you rest.",
+    // Jason, 2026-11-28: say what WIL is rolled for, then that it unlocks
+    // Exertion (whose own EXERTION UNLOCKED card follows this one).
+    text: "Willpower is rolled to hold your nerve: resisting fear, pressure and temptation, and pushing on when your body wants to quit. It also unlocks Exertion.",
     affects: (c) => [
-      ["Exertion", `${exertionMax(c)}`],
-      ["Each Exertion adds", `1d${CONFIG.exertion.dieSides}`],
+      ["Willpower roll", dice(attributeDice(c, "WIL"))],
+      ["Unlocks", `Exertion (${exertionMax(c)})`],
     ],
   },
   INT: {
@@ -62,15 +64,15 @@ export const ATTRIBUTE_INFO = {
   },
   PER: {
     tagline: "Noticing things.",
-    text: "Perception is how much you take in. It will power Firearms damage once weapons arrive, and it's rolled to spot what others miss.",
+    text: "Perception is how much you take in. It's rolled to spot what others miss, and it raises your Firearms damage multiplier.",
     affects: (c) => [
       ["Perception roll", dice(attributeDice(c, "PER"))],
-      ["Firearms damage", "coming with weapons"],
+      ["Firearms damage", "multiplied by PER"],
     ],
   },
   CHA: {
-    tagline: "Charm and luck.",
-    text: "Charm is rolled for every social moment (persuading, deceiving, intimidating) and whenever luck decides things.",
+    tagline: "Charisma and Luck.",
+    text: "Charm is your Charisma and Luck in one. It's rolled for every social moment (persuading, deceiving, intimidating) and whenever luck decides things.",
     affects: (c) => [
       ["Social and luck rolls", dice(attributeDice(c, "CHA"))],
     ],

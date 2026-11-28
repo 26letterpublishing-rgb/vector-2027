@@ -5,7 +5,7 @@
 import { ATTRIBUTE_NAMES } from "../engine/config.js";
 import { attributeCardData } from "../engine/attributeinfo.js";
 import { checkTotal } from "../engine/dice.js";
-import { attributeDice, skillLevel, corePenalty } from "../engine/rules.js";
+import { attributeDice, skillLevel, corePenalty, exertionMax } from "../engine/rules.js";
 import { ATTRIBUTE_COLORS } from "./attrcolors.js";
 import { spinDice } from "./die3d.js";
 import { sound } from "./sound.js";
@@ -173,7 +173,17 @@ export function showAttributeCard(character, { key, unlocked, from, via }, skill
         ${knockOn}
         <button class="menu-btn primary" data-ok type="button">${unlocked ? "Awesome!" : "Nice!"}</button>
       </div>
-    </div>`, { onClose: () => { spinner?.stop(); onDone(); } });
+    </div>`, {
+    onClose: () => {
+      spinner?.stop();
+      // Jason, 2026-11-28: unlocking Willpower unlocks Exertion, so its own
+      // EXERTION UNLOCKED card (with the Exertion rules) comes straight after.
+      if (unlocked && key === "WIL" && exertionMax(character) > 0) {
+        const shown = { ...character, exertion: { ...character.exertion, max: exertionMax(character) } };
+        showExertionCard(shown, { showSource: true }, onDone);
+      } else onDone();
+    },
+  });
   spinner = spinDice(layer.querySelector(".die-stage"), data.dice, color);
   layer.querySelector("[data-ok]").addEventListener("click", close);
   layer.querySelector("[data-ok]").focus({ preventScroll: true });

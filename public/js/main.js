@@ -1976,7 +1976,11 @@ function checkExertion(c) {
   if (localStorage.getItem(key)) return;
   localStorage.setItem(key, "1");
   const shown = { ...c, exertion: { ...c.exertion, max: exertionMax(c) } };
-  queueCard((done) => showExertionCard(shown, { showSource: insightTier(c) >= 1 }, done));
+  // Usually already shown straight after the Willpower card (at creation or
+  // on an XP purchase); then it's in the inbox and isn't repeated.
+  const alreadySeen = () => loadNotes().some((n) => n.key === "exertion-unlocked");
+  if (alreadySeen()) return;
+  queueCard((done) => (alreadySeen() ? done() : showExertionCard(shown, { showSource: insightTier(c) >= 1 }, done)));
 }
 
 // Short tutorials the first time something matters (kept in the inbox).

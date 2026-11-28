@@ -25,6 +25,16 @@ sounds for now, and confirmed red/black for CRITICAL FAIL.
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 — Attribute definitions: Jason's review
+- **Willpower** says what it's rolled for (holding your nerve: fear, pressure, temptation,
+  pushing on), then "It also unlocks Exertion". Its rows are the Willpower roll and "Unlocks:
+  Exertion". Pressing **Awesome!** on the Willpower unlock opens **EXERTION UNLOCKED!** straight
+  away, with the Exertion rules. This happens at creation and on an XP purchase. It isn't shown
+  again later on the home screen.
+- **Perception** no longer says "once weapons arrive". It says Perception raises the Firearms
+  damage multiplier.
+- **Charm**: tagline "Charisma and Luck." Text: "Charm is your Charisma and Luck in one…".
+
 ## 2026-11-28 — Deferred questions answered
 - **Rooms: Option A.** Players enter the room code each session, and the room must be open.
   This is how it works today, so nothing changes. (No accounts. XP is spent while the GM hosts.)
