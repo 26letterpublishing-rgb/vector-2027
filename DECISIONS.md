@@ -1163,6 +1163,10 @@ drafts) off GitHub, so it was also removed from this folder's git history
 (the files stay on this computer, ignored by git).
 - GitHub: https://github.com/26letterpublishing-rgb/vector-2027 (`main`).
   This folder's `origin` points there; `git push origin main` publishes.
+- **Don't push unless Jason asks** (2026-11-28: "don't push to Render
+  unless I specifically request it. There's a limit to the free plan").
+  Every push to `main` redeploys Render, so commit locally and push only
+  on request.
 - Render: the existing web service `vector-atb`
   (https://vector-atb.onrender.com) runs `node server.js` from the repo
   root on `main` and redeploys on each push. Health check: `/ping` (also
