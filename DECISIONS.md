@@ -58,9 +58,11 @@ handoffs where they disagree. Newest rulings at the top of each date.
 - **Intro:** blocks sprout up from below at random moments. Each overshoots by
   its own height (4–20 px), bobs and settles level. The map stays tilted while
   they rise, then eases flat. This replays on Reset Combat.
-- **Tilt:** hovering over the map (mouse) tilts it slightly: the height squashes
-  to 84% and the edges show 8 px thick. Moving away flattens it. On touch screens
-  it tilts on touch and flattens about 3.5 s after the last touch.
+- **Tilt (revised 2026-11-28, it was distracting):** the map tilts only after
+  **5 s** of continuous hovering (mouse), or 5 s of press-and-hold on phones. It
+  then tilts in slowly over **3 s** (height squashes to 84%, edges show 8 px thick).
+  Leaving or lifting the finger flattens it quickly (well under a second). The
+  long-press menu is suppressed on the map.
 - Characters stay upright (not squashed) while tilted, and taps still land on the
   correct hex.
 

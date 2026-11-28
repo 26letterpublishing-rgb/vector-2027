@@ -21,7 +21,9 @@ const TILT_SQUASH = 0.84;
 const HEX_INSET = 0.94;       // blocks are drawn 94% size, leaving thin gaps
 const EDGE_DEPTH = 8;
 const INTRO_TILT_MS = 1700;   // stay tilted while the hexes sprout in
-const TOUCH_TILT_MS = 3500;   // phones: stay tilted this long after a touch
+const TILT_DELAY_MS = 5000;   // hover (or press and hold) this long before tilting
+const TILT_IN_SECONDS = 3;    // tilting in takes this long
+const TILT_OUT_RATE = 6;      // flattening speed on release (quick)
 
 function el(name, attrs = {}) {
   const node = document.createElementNS(NS, name);
@@ -60,14 +62,19 @@ export class HexMap {
     this.walkStart = new Map();
     this.tilt = 0;
     this.appliedTilt = -1;
-    this.hovering = false;
-    this.touchUntil = 0;
+    this.holdSince = null; // when the current hover / press-and-hold began
     this.introUntil = 0;
     this.buildHexes();
     svg.addEventListener("click", (event) => this.handleTap(event));
-    svg.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") this.hovering = true; });
-    svg.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") this.hovering = false; });
-    svg.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") this.touchUntil = performance.now() + TOUCH_TILT_MS; });
+    // Mouse: hovering for 5 s tilts the map; leaving flattens it.
+    svg.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") this.holdSince = performance.now(); });
+    svg.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") this.holdSince = null; });
+    // Touch: pressing and holding for 5 s tilts it; lifting the finger flattens it.
+    svg.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") this.holdSince = performance.now(); });
+    for (const type of ["pointerup", "pointercancel"]) {
+      svg.addEventListener(type, (e) => { if (e.pointerType !== "mouse") this.holdSince = null; });
+    }
+    svg.addEventListener("contextmenu", (e) => e.preventDefault()); // no long-press menu on phones
   }
 
   key(hex) { return `${hex.col},${hex.row}`; }
@@ -115,15 +122,26 @@ export class HexMap {
   }
 
   updateTilt(now, dt) {
-    const target = this.hovering || now < this.touchUntil || now < this.introUntil ? 1 : 0;
-    this.tilt += (target - this.tilt) * Math.min(1, dt * 6);
-    if (Math.abs(target - this.tilt) < 0.002) this.tilt = target;
-    if (Math.abs(this.tilt - this.appliedTilt) < 0.001) return;
-    this.appliedTilt = this.tilt;
-    this.squash = 1 - (1 - TILT_SQUASH) * this.tilt;
+    const intro = now < this.introUntil;
+    const held = this.holdSince != null && now - this.holdSince >= TILT_DELAY_MS;
+    if (!held) this.riseStart = null;
+    if (intro) this.tilt = 1;
+    else if (held) {
+      // Slow, steady tilt in over TILT_IN_SECONDS of real time (frame-rate independent).
+      if (this.riseStart == null) { this.riseStart = now; this.riseFrom = this.tilt; }
+      this.tilt = Math.min(1, this.riseFrom + (now - this.riseStart) / (TILT_IN_SECONDS * 1000));
+    } else {
+      this.tilt += (0 - this.tilt) * Math.min(1, dt * TILT_OUT_RATE); // quick return to flat
+      if (this.tilt < 0.002) this.tilt = 0;
+    }
+    // Ease the tilt so it starts and ends gently.
+    const eased = this.tilt * this.tilt * (3 - 2 * this.tilt);
+    if (Math.abs(eased - this.appliedTilt) < 0.001) return;
+    this.appliedTilt = eased;
+    this.squash = 1 - (1 - TILT_SQUASH) * eased;
     const { x, y } = this.center;
     this.world.setAttribute("transform", `translate(${x} ${y}) scale(1 ${this.squash.toFixed(4)}) translate(${-x} ${-y})`);
-    const depth = (EDGE_DEPTH * this.tilt) / this.squash; // world units, so it reads EDGE_DEPTH px on screen
+    const depth = (EDGE_DEPTH * eased) / this.squash; // world units, so it reads EDGE_DEPTH px on screen
     for (const { edge, corners } of this.cells) edge.setAttribute("points", this.edgePoints(corners, depth));
   }
 
