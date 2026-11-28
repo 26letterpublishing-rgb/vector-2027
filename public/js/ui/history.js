@@ -44,13 +44,17 @@ export class HistoryCard {
           t.textContent = clockText(line.t);
           node.append(t);
         }
-        const text = document.createElement("span");
-        // CRITICAL HIT lines shimmer in rainbow; CRITICAL FAIL lines flow red and black.
-        if (/CRITICAL HIT/i.test(line.text)) text.className = "crit-rainbow";
-        else if (/CRITICAL FAIL/i.test(line.text)) text.className = "crit-fail-flow";
-        node.append(text);
+        // Split the line so only the words CRITICAL HIT (rainbow) or
+        // CRITICAL FAIL (red/black) get the effect; the rest stays normal.
+        const segments = line.text.split(/(CRITICAL HIT|CRITICAL FAIL)/i).filter(Boolean).map((part) => {
+          const span = document.createElement("span");
+          if (/^CRITICAL HIT$/i.test(part)) span.className = "crit-rainbow";
+          else if (/^CRITICAL FAIL$/i.test(part)) span.className = "crit-fail-flow";
+          node.append(span);
+          return { span, text: part };
+        });
         block.append(node);
-        return { node, text, full: line.text };
+        return { node, segments, full: line.text };
       });
       for (const n of nodes) n.node.style.display = "none";
       this.container.prepend(block);
@@ -70,7 +74,12 @@ export class HistoryCard {
       const take = Math.min(cur.full.length - t.chars, Math.max(1, Math.floor(budget)));
       t.chars += take;
       budget -= take;
-      cur.text.textContent = cur.full.slice(0, t.chars);
+      // Reveal the typed characters across the line's segments in order.
+      let left = t.chars;
+      for (const seg of cur.segments) {
+        seg.span.textContent = seg.text.slice(0, Math.max(0, left));
+        left -= seg.text.length;
+      }
       if (t.chars >= cur.full.length) {
         cur.node.classList.remove("typing");
         t.index += 1;
