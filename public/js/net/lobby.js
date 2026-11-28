@@ -17,7 +17,7 @@ import { checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, corePenalty, restoreFighter } from "../engine/rules.js";
 import { buy } from "../engine/advancement.js";
 import { cleanCharacter } from "../engine/charfile.js";
-import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRating, sessionDrop, playerNetworkView } from "../engine/network.js";
+import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRating, sessionDrop, playerNetworkView, CREDIT_START, clampCredit, creditTick } from "../engine/network.js";
 
 // Reverence (from Spaceship Architect): a player meta-currency. Spend 2 to
 // reroll a roll. It stays off a player's sheet until the GM awards the first
@@ -85,6 +85,7 @@ export class LobbyHost {
     // Characters made before the Network Profile existed get the defaults.
     for (const c of Object.values(this.characters)) {
       c.network ||= newNetwork();
+      c.network.creditScore ??= CREDIT_START; // characters made before the Credit Score
       c.profile ||= cleanProfile({ thumbSeed: hashSeed(c.id) });
     }
   }
@@ -130,11 +131,16 @@ export class LobbyHost {
   }
 
   // ---- GM Network tab ----
-  setNetwork(playerId, { vectorScore, ratings = {}, elimination }) {
+  setNetwork(playerId, { vectorScore, ratings = {}, elimination, creditScore }) {
     const c = this.characters[playerId];
     if (!c) return;
     c.network ||= newNetwork();
     if (vectorScore != null) c.network.vectorScore = clampScore(vectorScore);
+    if (creditScore != null) {
+      const before = c.network.creditScore ?? CREDIT_START;
+      c.network.creditScore = clampCredit(creditScore);
+      c.network.creditChange = c.network.creditScore - before;
+    }
     for (const s of NETWORK_STATS) if (ratings[s.key] != null) c.network.ratings[s.key] = clampRating(ratings[s.key]);
     if (elimination != null) c.network.elimination = clampRating(elimination);
     this.save();
@@ -142,12 +148,14 @@ export class LobbyHost {
     this.onChange();
   }
 
-  // A new session: every PC's Vector Score drops 3-5%. Returns { name: drop }.
+  // A new session: every PC's Vector Score drops 3-5% and their Credit Score
+  // moves (Finance and Reputation drag it down, unspent Karma lifts it).
+  // Returns { name: { drop, credit } }.
   newSession() {
     const drops = {};
     for (const c of Object.values(this.characters)) {
       c.network ||= newNetwork();
-      drops[c.name] = sessionDrop(c.network);
+      drops[c.name] = { drop: sessionDrop(c.network), credit: creditTick(c.network, c.karma) };
     }
     this.save();
     this.broadcast();

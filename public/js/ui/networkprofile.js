@@ -4,7 +4,7 @@
 // Used by the creation wizard (ID step preview) and the sheet's Network tab.
 import {
   NETWORK_STATS, ELIMINATION, ID_FIELDS, ANOMALY_BELOW, revealStage, scoreLook, decodeFraction,
-  encodeMeaning, meaningOf, junk, hashSeed, rng, inkColor, gibberishLines,
+  encodeMeaning, meaningOf, junk, hashSeed, rng, inkColor, gibberishLines, CREDIT_START, creditBand,
 } from "../engine/network.js";
 import { escapeHtml } from "./history.js";
 
@@ -82,6 +82,17 @@ export function silhouetteSVG(index = 0, { color = "#4ade80" } = {}) {
   return `<svg class="silhouette" viewBox="0 0 100 90" aria-hidden="true">${shapes.map((d) => `<path d="${d}" fill="${color}" fill-rule="evenodd"/>`).join("")}</svg>`;
 }
 
+// Credit Score (flavor): the number, its band, and a small green ▲ / red ▼
+// for its latest change (Jason, 2026-11-28).
+export function creditHTML(net) {
+  const score = net.creditScore ?? CREDIT_START;
+  const d = net.creditChange || 0;
+  const band = creditBand(score);
+  const arrow = d > 0 ? `<span class="credit-delta up" title="Up ${d} last session">▲${d}</span>`
+    : d < 0 ? `<span class="credit-delta down" title="Down ${-d} last session">▼${-d}</span>` : "";
+  return `<div class="np-credit" style="--cs:${band.color}">Credit Score: <b data-glitch>${score}</b>${arrow}<small>${band.label}</small></div>`;
+}
+
 // ------------------------------------------------------------- the card ---
 export function networkProfileHTML(c) {
   const net = c.network || { vectorScore: 65 };
@@ -129,6 +140,7 @@ export function networkProfileHTML(c) {
     </div>
     <div class="np-score ${look.pulse ? "pulsing" : ""} ${look.flashing ? "flashing" : ""}" style="--vs:${look.color};--pulse:${look.pulse || 1}s">Vector Score: <b data-glitch data-num>${score}%</b></div>
     <p class="np-caption">${scoreCaption}</p>
+    ${creditHTML(net)}
     ${influence ? `<div class="np-influence"><div class="kicker">${stage === "gibberish" ? "unreadable data" : "network influence"}</div>${influence}</div>` : ""}
   </div>`;
 }

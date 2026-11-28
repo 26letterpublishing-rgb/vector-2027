@@ -163,6 +163,9 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
   .id-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 12px; align-content: start; }
   .score { display: flex; align-items: baseline; gap: 10px; margin-top: 8px; padding-top: 6px; border-top: 1px solid #ccc; }
   .score b { font-size: 24pt; color: #15803d; } .score span { font-size: 8pt; color: #6b6670; }
+  .score .credit { margin-left: auto; font-size: 9pt; } .score .credit b { font-size: 16pt; color: #15121a; margin-left: 4px; }
+  .score .credit i { font-style: normal; font-size: 8pt; font-weight: 800; margin-left: 3px; } .score .credit i.up { color: #15803d; } .score .credit i.down { color: #dc2626; }
+  .fine-note { font-size: 8pt; color: #6b6670; margin-top: 4px; }
   .net-rows { margin-top: 8px; display: grid; gap: 4px; }
   .net-row { display: grid; grid-template-columns: 1.1in 1fr .3in; align-items: center; gap: 8px; font-size: 9pt; }
   .net-bar { height: 8px; border: 1px solid #15121a; border-radius: 4px; overflow: hidden; } .net-bar i { display: block; height: 100%; background: #15121a; }
@@ -239,7 +242,8 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
           <div class="field"><span>Race</span><b>${blank(c.race)}</b></div>
           ${ID_FIELDS.map((f) => `<div class="field"><span>${f.label}</span><b>${blank(p[f.key])}</b></div>`).join("")}
         </div>
-        <div class="score"><span>Vector Score</span><b>${net.vectorScore}%</b><span>${leaked ? "Network data leaked:" : "Network ratings not leaked yet."}</span></div>
+        <div class="score"><span>Vector Score</span><b>${net.vectorScore}%</b><span class="credit">Credit Score <b>${net.creditScore}</b>${net.creditChange > 0 ? `<i class="up">▲${net.creditChange}</i>` : net.creditChange < 0 ? `<i class="down">▼${-net.creditChange}</i>` : ""}</span></div>
+        <div class="fine-note">${leaked ? "Network data leaked:" : "Network ratings not leaked yet."}</div>
         ${leaked ? `<div class="net-rows">${NETWORK_STATS.map(rating).join("")}${net.elimination ? `<div class="net-row"><span>Elimination</span><div class="net-bar"><i style="width:${net.elimination * 10}%"></i></div><b>${net.elimination}</b></div>` : ""}</div>` : ""}
       </div>
     </div></section>

@@ -1061,6 +1061,26 @@ second side."
   Settings → **Character sheet** (players: their own character, Load
   between fights; GM and Explore Features: the fighter whose sheet is open).
 
+## Credit Score (Network Profile)
+Jason (2026-11-28): "another Network Profile rating: Credit Score. This will
+be a rating that starts at 720 but will go up and down randomly. It will go
+down more with Network Finance and Reputation values, and up more with a
+large Karma balance unspent. I don't know the math behind it, but it's
+mostly for flavor." And: "Each session the Credit Score changes, add a green
+up arrow or red down arrow next to the value (small) to show what its
+latest change was."
+- My math (flavor, easy to retune in `engine/network.js`): each time the GM
+  presses **New session** (with the Vector Score drop), change =
+  luck (−18 … +18) − 2.5 × (Finance + Reputation) + Karma lift. Karma lift
+  = 6 × log2(1 + unspent Karma), at most +30 (1 → +6, 3 → +12, 7 → +18,
+  31+ → +30). Kept in the real-world range 300–850.
+- Not secret: players always see it on their Network Profile (with its band:
+  Exceptional / Very good / Good / Fair / Poor), a small green ▲ or red ▼
+  with the latest change, and on the printed sheet. Red here is Jason's
+  explicit choice (red is otherwise kept for game-wide pauses).
+- GM Network tab: a Credit column (type a value to set it; that counts as
+  its latest change), with the same arrow.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

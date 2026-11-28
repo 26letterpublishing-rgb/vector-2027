@@ -217,12 +217,55 @@ export function encodeMeaning(text, seed, decoded = 0) {
   }, "");
 }
 
+// ---------------------------------------------------------- Credit Score ---
+// Mostly flavor (Jason, 2026-11-28): starts at 720 and wanders up and down
+// each session (when the GM presses New session). Network Finance and
+// Reputation drag it down; a big unspent Karma balance pushes it up.
+// Real-world range, 300-850.
+export const CREDIT_START = 720;
+export const CREDIT_RANGE = [300, 850];
+export const CREDIT_WOBBLE = 18;          // plain luck: -18 .. +18 a session
+export const CREDIT_DRAG_PER_POINT = 2.5; // per point of Finance + Reputation (both 10: -50)
+export const CREDIT_KARMA_MAX = 30;       // most unspent Karma can add in a session
+
+export function clampCredit(v) {
+  const [lo, hi] = CREDIT_RANGE;
+  return Math.max(lo, Math.min(hi, Math.round(Number(v) || CREDIT_START)));
+}
+
+// Karma's lift: grows quickly at first, then levels off (1 → +6, 3 → +12,
+// 7 → +18, 15 → +24, 31+ → +30).
+export function creditKarmaLift(karma) {
+  return Math.min(CREDIT_KARMA_MAX, Math.round(6 * Math.log2(1 + Math.max(0, Number(karma) || 0))));
+}
+
+// One session's change. Returns the change (also kept as network.creditChange).
+export function creditTick(network, karma = 0, random = Math.random) {
+  const luck = Math.round((random() * 2 - 1) * CREDIT_WOBBLE);
+  const drag = ((network.ratings?.finance || 0) + (network.ratings?.reputation || 0)) * CREDIT_DRAG_PER_POINT;
+  const before = clampCredit(network.creditScore ?? CREDIT_START);
+  network.creditScore = clampCredit(before + luck - drag + creditKarmaLift(karma));
+  network.creditChange = network.creditScore - before;
+  return network.creditChange;
+}
+
+// Band names for the profile (no red: red is for game-wide pauses).
+export function creditBand(score) {
+  if (score >= 800) return { label: "Exceptional", color: "#4ade80" };
+  if (score >= 740) return { label: "Very good", color: "#86efac" };
+  if (score >= 670) return { label: "Good", color: "#d9f99d" };
+  if (score >= 580) return { label: "Fair", color: "#facc15" };
+  return { label: "Poor", color: "#ff3fa4" };
+}
+
 // ------------------------------------------------------------- the data ---
 export function newNetwork() {
   return {
     vectorScore: DEFAULT_VECTOR_SCORE,
     ratings: Object.fromEntries(NETWORK_STATS.map((s) => [s.key, 0])),
     elimination: 0,
+    creditScore: CREDIT_START,
+    creditChange: 0,
   };
 }
 
@@ -245,7 +288,8 @@ export function sessionDrop(network, random = Math.random) {
 // until the meters appear (below 25%), and Elimination only once it's set.
 export function playerNetworkView(network) {
   if (!network) return network;
-  const view = { vectorScore: network.vectorScore };
+  // The Credit Score is the character's own (it's on file, not secret).
+  const view = { vectorScore: network.vectorScore, creditScore: network.creditScore ?? CREDIT_START, creditChange: network.creditChange || 0 };
   if (network.vectorScore < SLIDERS_BELOW) {
     view.ratings = { ...network.ratings };
     if (network.elimination > 0) view.elimination = network.elimination;

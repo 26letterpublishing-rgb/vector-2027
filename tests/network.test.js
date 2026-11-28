@@ -65,7 +65,8 @@ test("a session drops the score by 3 to 5", () => {
 
 test("players' devices only get ratings once the sliders show; Elimination only if set", () => {
   const n = { vectorScore: 30, ratings: { finance: 4, punctuality: 3, criminality: 0, observation: 0, reputation: 0 }, elimination: 0 };
-  assert.deepEqual(playerNetworkView(n), { vectorScore: 30 });
+  // The Credit Score (not secret) goes along; the ratings don't yet.
+  assert.deepEqual(playerNetworkView(n), { vectorScore: 30, creditScore: 720, creditChange: 0 });
   n.vectorScore = 24;
   assert.equal(playerNetworkView(n).ratings.finance, 4);
   assert.equal("elimination" in playerNetworkView(n), false);

@@ -10,7 +10,11 @@ import { SPRITES } from "./ui/sprites.js";
 import { spriteHTML } from "./ui/sheetview.js";
 import { escapeHtml } from "./ui/history.js";
 import { openPrintSheet, downloadCharacter, pickCharacterFile } from "./ui/printsheet.js";
-import { NETWORK_STATS, DEFAULT_VECTOR_SCORE, SCORE_MIN, SCORE_MAX, GIBBERISH_FROM, GIBBERISH_FULL, SLIDERS_BELOW, CLEAR_AT, SESSION_DROP, scoreLook, revealStage } from "./engine/network.js";
+import { NETWORK_STATS, DEFAULT_VECTOR_SCORE, SCORE_MIN, SCORE_MAX, GIBBERISH_FROM, GIBBERISH_FULL, SLIDERS_BELOW, CLEAR_AT, SESSION_DROP, scoreLook, revealStage, CREDIT_START, CREDIT_RANGE, CREDIT_WOBBLE, CREDIT_DRAG_PER_POINT, CREDIT_KARMA_MAX, creditBand } from "./engine/network.js";
+
+const creditChangeText = (d) => (d > 0 ? `▲${d}` : d < 0 ? `▼${-d}` : "no change");
+// Latest change as a small green up / red down arrow (Jason, 2026-11-28).
+const creditArrowHTML = (d) => (d > 0 ? `<span class="credit-delta up">▲${d}</span>` : d < 0 ? `<span class="credit-delta down">▼${-d}</span>` : `<span class="credit-delta">–</span>`);
 
 export const GM_TABS = [
   ["party", "Party"],
@@ -111,16 +115,18 @@ function networkHTML(ui) {
     return `<tr><td><div class="who">${spriteHTML(c.sprite, 28)}<b>${escapeHtml(c.name)}</b></div></td>
       ${NETWORK_STATS.map((s) => num(s.key, n.ratings[s.key])).join("")}
       ${num("elimination", n.elimination)}
-      <td><input type="number" class="vs" style="color:${look.color}" min="${SCORE_MIN}" max="${SCORE_MAX}" value="${n.vectorScore}" data-net="${pid}" data-key="vectorScore" aria-label="${escapeHtml(c.name)} Vector Score">%<div class="stage">${STAGE_TEXT[revealStage(n.vectorScore)]}</div></td></tr>`;
+      <td><input type="number" class="vs" style="color:${look.color}" min="${SCORE_MIN}" max="${SCORE_MAX}" value="${n.vectorScore}" data-net="${pid}" data-key="vectorScore" aria-label="${escapeHtml(c.name)} Vector Score">%<div class="stage">${STAGE_TEXT[revealStage(n.vectorScore)]}</div></td>
+      <td><input type="number" class="credit" style="color:${creditBand(n.creditScore ?? CREDIT_START).color}" min="${CREDIT_RANGE[0]}" max="${CREDIT_RANGE[1]}" value="${n.creditScore ?? CREDIT_START}" data-net="${pid}" data-key="creditScore" aria-label="${escapeHtml(c.name)} Credit Score">${creditArrowHTML(n.creditChange)}</td></tr>`;
   }).join("");
   return `<div class="gm-panel">
     <section class="tool-card"><h2>Network</h2>
       <p class="fine">Secret ratings from 0 (no influence) to 10 (one or more Networks actively sabotaging that part of their life). Players see them only as their Vector Score falls: gibberish lines appearing from ${GIBBERISH_FROM}% (all five by ${GIBBERISH_FULL}%), glitchy meters below ${SLIDERS_BELOW}%, clear plain words at ${CLEAR_AT}% and below. <b>E</b> (Elimination) is set only by black-market Networks and shows up only if above 0.</p>
       <div class="gm-net-wrap"><table class="gm-net-table">
-        <tr><th>PC</th>${NETWORK_STATS.map((s) => `<th title="${s.label}">${s.short}:</th>`).join("")}<th title="Elimination">E:</th><th>Vector</th></tr>
+        <tr><th>PC</th>${NETWORK_STATS.map((s) => `<th title="${s.label}">${s.short}:</th>`).join("")}<th title="Elimination">E:</th><th>Vector</th><th title="Credit Score">Credit</th></tr>
         ${rows}
       </table></div>
-      <button class="menu-btn primary small" type="button" data-net-session>New session: every PC −${SESSION_DROP[0]}–${SESSION_DROP[1]}%</button>
+      <p class="fine"><b>Credit</b> Score (${CREDIT_RANGE[0]}–${CREDIT_RANGE[1]}, starts at ${CREDIT_START}) is on every player's profile. It moves each new session: up to ±${CREDIT_WOBBLE} by luck, −${CREDIT_DRAG_PER_POINT} for each point of F: and R:, and up to +${CREDIT_KARMA_MAX} for a big unspent Karma balance. You can also type a value.</p>
+      <button class="menu-btn primary small" type="button" data-net-session>New session: every PC −${SESSION_DROP[0]}–${SESSION_DROP[1]}%, Credit Scores move</button>
     </section>
   </div>`;
 }
@@ -444,13 +450,13 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
   // Network
   root.querySelectorAll("[data-net]").forEach((input) => input.addEventListener("change", () => {
     const { net: pid, key } = input.dataset;
-    if (key === "vectorScore" || key === "elimination") h.setNetwork(pid, { [key]: Number(input.value) });
+    if (key === "vectorScore" || key === "elimination" || key === "creditScore") h.setNetwork(pid, { [key]: Number(input.value) });
     else h.setNetwork(pid, { ratings: { [key]: Number(input.value) } });
     keepScroll();
   }));
   root.querySelector("[data-net-session]")?.addEventListener("click", () => {
-    if (!confirm(`Start a new session? Every PC's Vector Score drops by ${SESSION_DROP[0]}–${SESSION_DROP[1]}%.`)) return;
+    if (!confirm(`Start a new session? Every PC's Vector Score drops by ${SESSION_DROP[0]}–${SESSION_DROP[1]}% and their Credit Score moves.`)) return;
     const drops = h.newSession();
-    say(`New session. ${Object.entries(drops).map(([name, d]) => `${name} −${d}%`).join(", ")}.`);
+    say(`New session. ${Object.entries(drops).map(([name, d]) => `${name} −${d.drop}%, credit ${creditChangeText(d.credit)}`).join(", ")}.`);
   });
 }

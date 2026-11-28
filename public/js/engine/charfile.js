@@ -9,7 +9,7 @@ import { ATTRIBUTES, ALL_SKILLS, CONFIG } from "./config.js";
 import { dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
 import { darkTint } from "./creation.js";
-import { NETWORK_STATS, newNetwork, cleanProfile, clampScore, clampRating } from "./network.js";
+import { NETWORK_STATS, newNetwork, cleanProfile, clampScore, clampRating, clampCredit } from "./network.js";
 
 export const FILE_FORMAT = "vector-character";
 export const FILE_VERSION = 1;
@@ -64,6 +64,8 @@ export function cleanCharacter(raw) {
     if (raw.network.vectorScore != null) network.vectorScore = clampScore(raw.network.vectorScore);
     for (const s of NETWORK_STATS) if (raw.network.ratings?.[s.key] != null) network.ratings[s.key] = clampRating(raw.network.ratings[s.key]);
     if (raw.network.elimination != null) network.elimination = clampRating(raw.network.elimination);
+    if (raw.network.creditScore != null) network.creditScore = clampCredit(raw.network.creditScore);
+    network.creditChange = int(raw.network.creditChange, -1000, 1000, 0);
   }
   const c = {
     id: /^[\w-]{1,40}$/.test(raw.id) ? raw.id : `pc-${Math.random().toString(36).slice(2, 10)}`,

@@ -5,7 +5,7 @@ import { PhysicalDiceRoller } from "./dice-roller.js";
 import { CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
 import { SKILL_TEXT, skillFamily } from "./engine/creation.js";
 import { insightTier, MAX_TIER, INSIGHT_LEVELS } from "./engine/insight.js";
-import { NETWORK_STATS, newNetwork, randomProfile, rng, hashSeed } from "./engine/network.js";
+import { NETWORK_STATS, newNetwork, randomProfile, rng, hashSeed, creditTick } from "./engine/network.js";
 import { networkProfileHTML, startProfileFx } from "./ui/networkprofile.js";
 import { Combat, diceText, fmt } from "./engine/combat.js";
 import {
@@ -1287,6 +1287,8 @@ function demoNetwork(c) {
     c.network = newNetwork();
     for (const s of NETWORK_STATS) c.network.ratings[s.key] = Math.floor(random() * 11);
     c.network.elimination = random() < 0.5 ? 1 + Math.floor(random() * 10) : 0;
+    // A few pretend sessions so the Credit Score has moved.
+    for (let i = 0; i < 4; i += 1) creditTick(c.network, Math.floor(random() * 6), random);
   }
 }
 
