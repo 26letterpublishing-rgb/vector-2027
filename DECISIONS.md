@@ -1026,6 +1026,38 @@ that exceeds 6 figures."
 - Explore Features → a fighter's Vitals tab → **Preview damage show**:
   Small, Thousands, 6 figures, Millions (pretend hits, no HP lost).
 
+## Character files: Export, Load, Print
+Jason (2026-11-28): "there are options to export the character as local data
+(and load from local data) for character sheets, as well as a 'print'
+format. Can you add these to the Settings for both GMs and PCs? ... an
+8.5x11 sheet. If there's too much data to fit on one sheet, you can add a
+second side."
+- **Export** saves a character as `name.vector.json` (format
+  `vector-character`, version 1) on this device; phones get the share sheet
+  ("Save to Files"), like Spaceship Architect. Room-only bits (which player,
+  milestone rewards still waiting in this room) stay behind.
+- **Load** never trusts a file: every field is rebuilt and clamped
+  (`engine/charfile.js`). Players can't hand the GM a made-up sheet, so
+  **a player's load waits for the GM to Accept or Decline** (shown on the
+  player's Party card and in the GM's Settings tab). On accept the GM's own
+  Network record is kept (a player's file only has what they could see).
+  Loading is between fights (the GM's lobby is where characters live).
+  A new player can also load on step 1 of character creation instead of
+  making one.
+- **Print** opens a two-sided US Letter sheet (new tab, prints itself; if
+  the browser blocks new tabs, the sheet opens over the app with a Print
+  button). Side 1: name, player, room, Attributes (dice + Rating; hidden ones
+  print as "Unrevealed Attribute"), HP marks (lost ones filled), Exertion,
+  Threshold, Core penalty, Decision fill, Command Window (without the GM's
+  bonus), Move Speed, melee multiplier, Skills (with blank lines to pencil in
+  new ones; long lists go to 3 tighter columns), XP, Karma, Reverence track,
+  Abilities, Items. Side 2: Network ID with silhouette, Vector Score and only
+  the Network ratings the player can see, plus lined Notes.
+- Where: GM lobby → new **Settings** tab (Print / Export each character,
+  Load from file → give to a player, player requests). Fight screen
+  Settings → **Character sheet** (players: their own character, Load
+  between fights; GM and Explore Features: the fighter whose sheet is open).
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

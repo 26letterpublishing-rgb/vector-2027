@@ -16,6 +16,7 @@ import { ATTRIBUTES, ALL_SKILLS } from "../engine/config.js";
 import { checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, corePenalty, restoreFighter } from "../engine/rules.js";
 import { buy } from "../engine/advancement.js";
+import { cleanCharacter } from "../engine/charfile.js";
 import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRating, sessionDrop, playerNetworkView } from "../engine/network.js";
 
 // Reverence (from Spaceship Architect): a player meta-currency. Spend 2 to
@@ -46,6 +47,7 @@ export class LobbyHost {
     this.token = null;
     this.players = [];
     this.characters = {};   // playerId -> character
+    this.loadRequests = {}; // playerId -> { character, at }: a player's saved file waiting for the GM
     this.status = "off";    // off | connecting | live | closed | replaced (GM'd from another tab)
     this.unloading = false;
     addEventListener("pagehide", () => { this.unloading = true; });
@@ -224,6 +226,15 @@ export class LobbyHost {
       }
       return;
     }
+    if (message.type === "load-character") {
+      // A player wants to use a character from a saved file. Cleaned here
+      // (never trusted), then it waits for the GM to accept or decline.
+      const character = cleanCharacter(message.character);
+      if (!character) return this.send({ type: "load-done", ok: false, text: "That file isn't a Vector character." }, playerId);
+      this.loadRequests[playerId] = { character, at: Date.now() };
+      this.onChange();
+      return;
+    }
     if (message.type !== "create") return;
     if (this.characters[playerId]) return this.send({ type: "error", text: "You already have a character in this room. Ask the GM if you need a new one." }, playerId);
     const choices = message.choices || {};
@@ -235,6 +246,42 @@ export class LobbyHost {
     this.save();
     this.send({ type: "created" }, playerId);
     this.broadcast();
+    this.onChange();
+  }
+
+  // ---- Character files (Settings: Export / Print / Load) ----
+  // Give a player a character from a file (the GM's own load, or a player's
+  // request the GM accepted). It replaces their current character. The GM's
+  // own Network record wins over a player's file (a player's copy only has
+  // what they could see).
+  setCharacter(playerId, loaded, { keepNetwork = false } = {}) {
+    const character = cleanCharacter(loaded);
+    if (!character) return null;
+    const before = this.characters[playerId];
+    character.id = `pc-${playerId.slice(0, 8)}`;
+    character.playerId = playerId;
+    if (keepNetwork && before?.network) character.network = before.network;
+    if (before?.pendingMilestones) character.pendingMilestones = before.pendingMilestones;
+    this.characters[playerId] = character;
+    this.save();
+    this.broadcast();
+    this.onChange();
+    return character;
+  }
+
+  acceptLoad(playerId) {
+    const request = this.loadRequests[playerId];
+    if (!request) return;
+    delete this.loadRequests[playerId];
+    const c = this.setCharacter(playerId, request.character, { keepNetwork: true });
+    this.send({ type: "load-done", ok: Boolean(c), text: c ? `The GM accepted ${c.name}.` : "That file couldn't be loaded." }, playerId);
+  }
+
+  declineLoad(playerId) {
+    const request = this.loadRequests[playerId];
+    if (!request) return;
+    delete this.loadRequests[playerId];
+    this.send({ type: "load-done", ok: false, text: `The GM declined loading ${request.character.name}.` }, playerId);
     this.onChange();
   }
 
@@ -346,10 +393,10 @@ export class LobbyHost {
 
 export class LobbyGuest {
   // playerId: this tab's identity (see identity.js claimPlayerId).
-  constructor({ code, name, playerId, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone }) {
+  constructor({ code, name, playerId, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onLoadDone }) {
     this.code = code.toUpperCase();
     this.name = name;
-    this.handlers = { onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone };
+    this.handlers = { onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onLoadDone };
     this.playerId = playerId;
     this.players = [];
     this.characters = {};
@@ -390,6 +437,7 @@ export class LobbyGuest {
     else if (msg.type === "message") this.handlers.onMessage?.(msg.text);
     else if (msg.type === "purchased") this.handlers.onPurchased?.(msg);
     else if (msg.type === "milestone-done") this.handlers.onMilestoneDone?.(msg);
+    else if (msg.type === "load-done") { this.loadPending = null; this.handlers.onLoadDone?.(msg); }
     else if (msg.type === "kicked") {
       this.status = "kicked";
       this.source?.close();
@@ -420,6 +468,13 @@ export class LobbyGuest {
   chooseMilestone(n, pick) {
     return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "milestone-choice", n, pick } })
       .catch((error) => this.handlers.onError?.(error.message));
+  }
+
+  // Ask the GM to use a character from a saved file (the GM accepts or declines).
+  requestLoad(character) {
+    this.loadPending = character.name;
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "load-character", character } })
+      .catch((error) => { this.loadPending = null; this.handlers.onError?.(error.message); });
   }
 
   sendCheckResult(id, results) {

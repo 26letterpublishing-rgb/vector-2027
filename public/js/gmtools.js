@@ -1,4 +1,4 @@
-// GM tools in the room lobby, as tabs: Party, Encounter, NPCs, Prompt & Give, Network.
+// GM tools in the room lobby, as tabs: Party, Encounter, NPCs, Prompt & Give, Network, Settings.
 // menu.js owns the screen; this module renders the tab contents and wires
 // their buttons. Everything the GM does goes through ui.host (LobbyHost).
 import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
@@ -9,6 +9,7 @@ import { ARENA_PRESETS, ARENA_LIMITS, clampArena, arenaPreset, arenaLabel } from
 import { SPRITES } from "./ui/sprites.js";
 import { spriteHTML } from "./ui/sheetview.js";
 import { escapeHtml } from "./ui/history.js";
+import { openPrintSheet, downloadCharacter, pickCharacterFile } from "./ui/printsheet.js";
 import { NETWORK_STATS, DEFAULT_VECTOR_SCORE, SCORE_MIN, SCORE_MAX, GIBBERISH_FROM, GIBBERISH_FULL, SLIDERS_BELOW, CLEAR_AT, SESSION_DROP, scoreLook, revealStage } from "./engine/network.js";
 
 export const GM_TABS = [
@@ -17,6 +18,7 @@ export const GM_TABS = [
   ["npcs", "NPCs"],
   ["prompt", "Prompt & Give"],
   ["network", "Network"],
+  ["settings", "Settings"],
 ];
 const ATB_SWATCHES = ["#fb923c", "#f43f5e", "#ef4444", "#facc15", "#a3e635", "#38bdf8", "#a855f7", "#ec4899", "#e2e8f0", "#14b8a6"];
 
@@ -43,7 +45,55 @@ export function gmTabHTML(ui, { partyHTML }) {
   if (g.tab === "npcs") return notice + npcsHTML(ui);
   if (g.tab === "prompt") return notice + promptHTML(ui);
   if (g.tab === "network") return notice + networkHTML(ui);
+  if (g.tab === "settings") return notice + settingsHTML(ui);
   return notice + partyHTML();
+}
+
+// ------------------------------------------------------------ Settings -----
+// Character files, like Spaceship Architect: print a sheet (US Letter, two
+// sides), export a character to a file, or load one from a file.
+
+// A player asked to use a character from their saved file (shown on their
+// Party card and in Settings).
+export function loadRequestHTML(ui, pid) {
+  const req = ui.host.loadRequests?.[pid];
+  if (!req) return "";
+  const c = req.character;
+  const had = ui.host.characters[pid];
+  return `<div class="load-request fade-in"><b>Wants to load ${escapeHtml(c.name)} from a saved file</b>
+    <small>${escapeHtml(c.race || "")} · ${escapeHtml(c.className || "")} · ${c.xp || 0} XP${had ? ` · replaces ${escapeHtml(had.name)}` : ""}</small>
+    <div class="roster-actions"><button class="mini-btn" type="button" data-load-view="${pid}">View sheet</button><button class="mini-btn go" type="button" data-load-accept="${pid}">Accept</button><button class="mini-btn warn" type="button" data-load-decline="${pid}">Decline</button></div></div>`;
+}
+
+function settingsHTML(ui) {
+  const g = gmState(ui);
+  const h = ui.host;
+  const party = partyEntries(ui);
+  const requests = Object.keys(h.loadRequests || {});
+  const playerName = (pid) => h.players.find((p) => p.id === pid)?.name || "player away";
+  const rows = party.length
+    ? party.map(({ pid, c }) => `<div class="sheet-row">${spriteHTML(c.sprite, 32)}<span><b>${escapeHtml(c.name)}</b><small>${escapeHtml(playerName(pid))}</small></span>
+        <button class="mini-btn" type="button" data-sheet-print="${pid}">Print</button><button class="mini-btn" type="button" data-sheet-export="${pid}">Export</button></div>`).join("")
+    : `<div class="empty">No characters yet.</div>`;
+  // Who can receive a loaded character: everyone in the room, plus away characters' players.
+  const targets = [...new Set([...h.players.map((p) => p.id), ...Object.keys(h.characters)])];
+  const draft = g.loadDraft;
+  const loadBox = draft
+    ? `<div class="load-draft fade-in">${spriteHTML(draft.sprite, 40)}<span><b>${escapeHtml(draft.name)}</b><small>${escapeHtml(draft.race || "")} · ${escapeHtml(draft.className || "")} · ${draft.xp || 0} XP</small></span>
+        ${targets.length ? `<label class="field">Give to<select data-load-to>${targets.map((pid) => `<option value="${pid}">${escapeHtml(playerName(pid))}${h.characters[pid] ? ` (replaces ${escapeHtml(h.characters[pid].name)})` : " (no character yet)"}</option>`).join("")}</select></label>` : `<div class="empty">No players in the room yet. Once someone joins, give it to them.</div>`}
+        <div class="roster-actions"><button class="mini-btn" type="button" data-load-print>View sheet</button>${targets.length ? `<button class="mini-btn go" type="button" data-load-give>Give character</button>` : ""}<button class="mini-btn warn" type="button" data-load-cancel>Cancel</button></div></div>`
+    : "";
+  return `<div class="gm-panel">
+    ${requests.length ? `<section class="tool-card"><h2>Requests from players</h2>${requests.map((pid) => `<div class="req-who">${escapeHtml(playerName(pid))}</div>${loadRequestHTML(ui, pid)}`).join("")}</section>` : ""}
+    <section class="tool-card"><h2>Character sheets</h2>
+      <p class="fine"><b>Print</b> opens a two-sided US Letter (8.5 × 11) sheet ready to print or save as a PDF. <b>Export</b> saves the character to a file on this computer.</p>
+      <div class="sheet-rows">${rows}</div>
+    </section>
+    <section class="tool-card"><h2>Load a character from a file</h2>
+      <p class="fine">Bring in a character saved with Export (from this room, another room or a player's device) and give it to a player. It replaces their current character.</p>
+      ${loadBox || `<button class="menu-btn small" type="button" data-sheet-load>Load from file…</button>`}
+    </section>
+  </div>`;
 }
 
 // ------------------------------------------------------------- Network -----
@@ -250,6 +300,48 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
     sessionStorage.setItem("vector.gmTab", g.tab);
     g.notice = "";
     render();
+  }));
+
+  // Settings: character files
+  const meta = (pid) => ({ player: h.players.find((p) => p.id === pid)?.name || "", room: h.code });
+  root.querySelectorAll("[data-sheet-print]").forEach((b) => b.addEventListener("click", () => {
+    const c = h.characters[b.dataset.sheetPrint];
+    if (c) openPrintSheet(c, meta(b.dataset.sheetPrint));
+  }));
+  root.querySelectorAll("[data-sheet-export]").forEach((b) => b.addEventListener("click", () => {
+    const c = h.characters[b.dataset.sheetExport];
+    if (c) downloadCharacter(c).then((ok) => { if (ok) say(`Saved ${c.name} to a file.`); });
+  }));
+  root.querySelector("[data-sheet-load]")?.addEventListener("click", async () => {
+    const result = await pickCharacterFile();
+    if (!result) return;
+    if (!result.ok) return say(result.error);
+    g.loadDraft = result.character;
+    keepScroll();
+  });
+  root.querySelector("[data-load-cancel]")?.addEventListener("click", () => { g.loadDraft = null; keepScroll(); });
+  root.querySelector("[data-load-print]")?.addEventListener("click", () => { if (g.loadDraft) openPrintSheet(g.loadDraft, { room: h.code }); });
+  root.querySelector("[data-load-give]")?.addEventListener("click", () => {
+    const pid = root.querySelector("[data-load-to]")?.value;
+    const draft = g.loadDraft;
+    if (!pid || !draft) return;
+    const had = h.characters[pid];
+    if (had && !confirm(`Replace ${had.name} with ${draft.name}? ${had.name} is lost unless you exported it.`)) return;
+    const c = h.setCharacter(pid, draft);
+    g.loadDraft = null;
+    if (c) say(`${c.name} now belongs to ${meta(pid).player || "that player"}.`);
+  });
+  root.querySelectorAll("[data-load-accept]").forEach((b) => b.addEventListener("click", () => {
+    const pid = b.dataset.loadAccept;
+    const had = h.characters[pid];
+    const next = h.loadRequests[pid]?.character;
+    if (had && next && !confirm(`Replace ${had.name} with ${next.name} from the player's file? ${had.name} is lost unless you exported it.`)) return;
+    h.acceptLoad(pid);
+  }));
+  root.querySelectorAll("[data-load-decline]").forEach((b) => b.addEventListener("click", () => h.declineLoad(b.dataset.loadDecline)));
+  root.querySelectorAll("[data-load-view]").forEach((b) => b.addEventListener("click", () => {
+    const req = h.loadRequests[b.dataset.loadView];
+    if (req) openPrintSheet(req.character, meta(b.dataset.loadView));
   }));
 
   // Encounter

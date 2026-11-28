@@ -1,0 +1,118 @@
+// Character files: export a character to a file on this device and load it
+// back (like Spaceship Architect's .sa2character export).
+//
+// A file is JSON: { format: "vector-character", version: 1, exportedAt,
+// character }. Loading never trusts the file: every field is rebuilt from
+// known values and clamped (the GM's computer still has the final say: a
+// player's loaded file waits for the GM to accept it).
+import { ATTRIBUTES, ALL_SKILLS, CONFIG } from "./config.js";
+import { dicePoolForRating } from "./dice.js";
+import { exertionMax } from "./rules.js";
+import { darkTint } from "./creation.js";
+import { NETWORK_STATS, newNetwork, cleanProfile, clampScore, clampRating } from "./network.js";
+
+export const FILE_FORMAT = "vector-character";
+export const FILE_VERSION = 1;
+export const FILE_EXTENSION = ".vector.json";
+const REVERENCE_MAX = 10;
+const DIE_SIDES = [4, 6, 8, 10, 12];
+
+const int = (v, lo, hi, fallback = lo) => {
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : fallback;
+};
+const text = (v, max) => String(v ?? "").replace(/[<>]/g, "").trim().slice(0, max);
+
+// What goes in the file. Room-only bits (who's playing it, milestone
+// choices still waiting in this room) stay behind.
+export function characterFile(character, now = new Date()) {
+  const c = JSON.parse(JSON.stringify(character));
+  delete c.playerId;
+  delete c.pendingMilestones;
+  return { format: FILE_FORMAT, version: FILE_VERSION, exportedAt: now.toISOString(), character: c };
+}
+
+export function characterFileName(character) {
+  const slug = String(character?.name || "character").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "character";
+  return `${slug}${FILE_EXTENSION}`;
+}
+
+// Rebuild a clean character from untrusted data. Returns null if it isn't
+// recognisably a character.
+export function cleanCharacter(raw) {
+  if (!raw || typeof raw !== "object" || !raw.attributes || typeof raw.attributes !== "object") return null;
+  const name = text(raw.name, 32);
+  if (!name) return null;
+  const color = /^#[0-9a-f]{6}$/i.test(raw.color) ? raw.color : "#14b8a6";
+  const attributes = {};
+  for (const key of ATTRIBUTES) {
+    const a = raw.attributes[key] || {};
+    let dice = Array.isArray(a.dice) ? a.dice.map(Number).filter((d) => DIE_SIDES.includes(d)).slice(0, 8) : [];
+    if (!dice.length) dice = dicePoolForRating(1);
+    dice.sort((x, y) => y - x);
+    attributes[key] = { dice, visible: Boolean(a.visible) };
+  }
+  const skills = {};
+  for (const [skill, level] of Object.entries(raw.skills || {})) {
+    if (ALL_SKILLS.includes(skill)) {
+      const n = int(level, 0, 99, 0);
+      if (n > 0) skills[skill] = n;
+    }
+  }
+  const network = newNetwork();
+  if (raw.network && typeof raw.network === "object") {
+    if (raw.network.vectorScore != null) network.vectorScore = clampScore(raw.network.vectorScore);
+    for (const s of NETWORK_STATS) if (raw.network.ratings?.[s.key] != null) network.ratings[s.key] = clampRating(raw.network.ratings[s.key]);
+    if (raw.network.elimination != null) network.elimination = clampRating(raw.network.elimination);
+  }
+  const c = {
+    id: /^[\w-]{1,40}$/.test(raw.id) ? raw.id : `pc-${Math.random().toString(36).slice(2, 10)}`,
+    name,
+    team: "pc",
+    sprite: /^[\w-]{1,40}$/.test(raw.sprite) ? raw.sprite : "Commuter",
+    color,
+    colorDark: darkTint(color),
+    race: text(raw.race, 40) || null,
+    className: text(raw.className, 40) || null,
+    startingSkills: (Array.isArray(raw.startingSkills) ? raw.startingSkills : []).filter((s) => ALL_SKILLS.includes(s)).slice(0, 8),
+    attributes,
+    skills,
+    hp: {
+      stability: int(raw.hp?.stability, 0, CONFIG.stabilityMarks, CONFIG.stabilityMarks),
+      core: int(raw.hp?.core, 0, CONFIG.coreMarks, CONFIG.coreMarks),
+    },
+    exertion: { current: 0, max: 0 },
+    xp: int(raw.xp, 0, 1e7, 0),
+    profile: cleanProfile(raw.profile || {}),
+    network,
+    created: typeof raw.created === "string" && !Number.isNaN(Date.parse(raw.created)) ? raw.created : new Date().toISOString(),
+  };
+  if (raw.xpSpent) c.xpSpent = int(raw.xpSpent, 0, 1e9, 0);
+  if (raw.karma) c.karma = int(raw.karma, 0, 1e7, 0);
+  if (raw.reverenceUnlocked) {
+    c.reverenceUnlocked = true;
+    c.reverence = int(raw.reverence, 0, REVERENCE_MAX, 0);
+  }
+  const items = (Array.isArray(raw.items) ? raw.items : []).slice(0, 100)
+    .map((i) => ({ kind: text(i?.kind, 20) || "Item", name: text(i?.name, 80) || "Item", amount: int(i?.amount, 1, 999999, 1) }));
+  if (items.length) c.items = items;
+  const abilities = (Array.isArray(raw.abilities) ? raw.abilities : []).slice(0, 100)
+    .map((a) => ({ name: text(a?.name, 40), milestone: int(a?.milestone, 0, 9999, 0) })).filter((a) => a.name);
+  if (abilities.length) c.abilities = abilities;
+  c.exertion.max = exertionMax(c);
+  c.exertion.current = int(raw.exertion?.current, 0, c.exertion.max, c.exertion.max);
+  return c;
+}
+
+// Read a file's text. Returns { ok: true, character } or { ok: false, error }.
+export function readCharacterFile(source) {
+  let data;
+  try { data = JSON.parse(source); } catch { return { ok: false, error: "That file isn't a Vector character (it isn't readable)." }; }
+  // Accept a bare character too (older or hand-made files).
+  const raw = data?.format === FILE_FORMAT ? data.character : data?.character && !data.attributes ? data.character : data;
+  if (data?.format === FILE_FORMAT && Number(data.version) > FILE_VERSION) {
+    return { ok: false, error: "That file was saved by a newer version of Vector." };
+  }
+  const character = cleanCharacter(raw);
+  return character ? { ok: true, character } : { ok: false, error: "That file isn't a Vector character." };
+}

@@ -18,6 +18,7 @@ import { ringSVG, rotationFor, markIconSVG } from "./ui/rings.js";
 import { ratingForDice } from "./engine/dice.js";
 import { stopwatchSVG, miniDialStyle, PHASE_COLORS } from "./ui/stopwatch.js";
 import { HistoryCard, Telemetry, clockText, escapeHtml } from "./ui/history.js";
+import { openPrintSheet, downloadCharacter, pickCharacterFile } from "./ui/printsheet.js";
 import { openPrompt, openPhysicalDice, closePrompt, isPromptOpen, promptKey } from "./ui/rollprompt.js";
 import { sound } from "./ui/sound.js";
 import { ATTRIBUTE_COLORS, startAttributeTinting } from "./ui/attrcolors.js";
@@ -1567,7 +1568,48 @@ function openPanel(id) {
   $("scrim").classList.add("on");
 }
 document.querySelectorAll("#cabinetTabs button").forEach((b) => b.addEventListener("click", () => openSheet(b.dataset.tab)));
-$("settingsBtn").addEventListener("click", () => openPanel("settingsPanel"));
+$("settingsBtn").addEventListener("click", () => { renderSheetSetting(); openPanel("settingsPanel"); });
+
+// Settings › Character sheet: Print (US Letter, two sides), Export to a
+// file, and (players, between fights) Load from a file, which the GM accepts.
+// A player works on their own character; the GM and Explore Features on the
+// fighter whose sheet is open.
+function sheetSettingCharacter() {
+  if (guest) return lobbyClient?.character || (guest.seat ? combat.unit(guest.seat)?.character : null) || null;
+  return sheetUnit()?.character || null;
+}
+function renderSheetSetting() {
+  const box = $("sheetSetting");
+  const c = sheetSettingCharacter();
+  const canLoad = Boolean(guest && lobbyClient);
+  if (!c && !canLoad) { box.innerHTML = ""; box.classList.add("hidden"); return; }
+  box.classList.remove("hidden");
+  const home = canLoad && atHome();
+  const loadNote = !canLoad ? "" : lobbyClient.loadPending
+    ? `<small>Waiting for the GM to accept ${escapeHtml(lobbyClient.loadPending)}…</small>`
+    : home ? "" : "<small>Loading a character works between fights.</small>";
+  box.innerHTML = `<div>Character sheet<small>${c ? `${escapeHtml(c.name)}: print a two-sided 8.5 × 11 sheet, or save to a file on this device.` : "No character yet."}${canLoad ? " Load swaps in a character saved earlier (the GM accepts it first)." : ""}</small>${loadNote}</div>
+    <div class="sheet-btns">
+      ${c ? `<button class="chip-btn" type="button" data-sheet="print">Print</button><button class="chip-btn" type="button" data-sheet="export">Export</button>` : ""}
+      ${canLoad ? `<button class="chip-btn" type="button" data-sheet="load" ${home && !lobbyClient.loadPending ? "" : "disabled"}>Load…</button>` : ""}
+    </div>`;
+  const meta = () => ({ player: guest ? lobbyClient?.name || "" : "", room: roomCode || ENCOUNTER?.code || "" });
+  box.querySelector('[data-sheet="print"]')?.addEventListener("click", () => openPrintSheet(sheetSettingCharacter(), meta()));
+  box.querySelector('[data-sheet="export"]')?.addEventListener("click", () => downloadCharacter(sheetSettingCharacter()));
+  box.querySelector('[data-sheet="load"]')?.addEventListener("click", async () => {
+    const result = await pickCharacterFile();
+    if (!result) return;
+    if (!result.ok) { showNotice("Couldn't load that file", result.error, "#ff3fa4"); return; }
+    const send = () => { lobbyClient.requestLoad(result.character); renderSheetSetting(); };
+    const mine = lobbyClient.character;
+    if (!mine) return send();
+    confirmBox({
+      kicker: "Load a character", title: `Load ${result.character.name}?`,
+      text: `Once the GM accepts, ${result.character.name} replaces ${mine.name}. Export ${mine.name} first if you want to keep a copy.`,
+      yes: "Send to the GM", color: "#45d7ff", onYes: send,
+    });
+  });
+}
 $("inboxBtn").addEventListener("click", () => { renderInbox(); openPanel("inboxPanel"); markNotesRead(); $("inboxDot")?.classList.add("hidden"); });
 $("scrim").addEventListener("click", closePanels);
 document.querySelectorAll("[data-close]").forEach((n) => n.addEventListener("click", closePanels));
@@ -1887,6 +1929,12 @@ async function startGuest(name) {
       showNotice(`Milestone ${msg.n} reward`, msg.text === `+${msg.n} XP` ? `You took ${msg.text}. Spend it on the Attributes tab of your character sheet.` : `You gained ${msg.text}. It's listed on your Abilities tab (no effect yet).`, "#ffcf42", lobbyClient?.character?.name || "");
       done();
     }),
+    // A character loaded from a file: the GM accepted (it arrives with the
+    // next lobby update) or declined.
+    onLoadDone: (msg) => {
+      showNotice(msg.ok ? "Character loaded" : "Not loaded", msg.text, msg.ok ? "#4ade80" : "#ff3fa4", "Settings");
+      if ($("settingsPanel").classList.contains("open")) renderSheetSetting();
+    },
     ...popups,
   });
   guest = new GuestRoom({

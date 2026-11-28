@@ -825,3 +825,8 @@ body.reduced .dmg-mult { animation-duration: .2s; }
 .ability-row { display: flex; flex-direction: column; padding: 6px 8px; border-radius: 7px; border: 1px solid rgba(255, 207, 66, .35); background: rgba(40, 30, 8, .45); }
 .ability-row b { color: #ffe680; }
 .ability-row small { color: var(--muted); }
+/* Settings › Character sheet. */
+.sheet-setting { flex-wrap: wrap; gap: 8px; }
+.sheet-setting small + small { color: #45d7ff; }
+.sheet-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.sheet-btns .chip-btn[disabled] { opacity: .45; cursor: not-allowed; }

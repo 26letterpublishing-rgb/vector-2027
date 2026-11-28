@@ -11,7 +11,8 @@ import { SPRITES } from "./ui/sprites.js";
 import { sheetHTML, spriteHTML } from "./ui/sheetview.js";
 import { escapeHtml } from "./ui/history.js";
 import { startAttributeTinting, ATTRIBUTE_COLORS } from "./ui/attrcolors.js";
-import { gmTabBarHTML, gmTabHTML, bindGmTools } from "./gmtools.js";
+import { gmTabBarHTML, gmTabHTML, bindGmTools, loadRequestHTML } from "./gmtools.js";
+import { pickCharacterFile } from "./ui/printsheet.js";
 import { buildEncounter } from "./engine/npcs.js";
 import { PhysicalDiceRoller } from "./dice-roller.js";
 import { ID_FIELDS, SILHOUETTES, randomProfile, randomIdValue } from "./engine/network.js";
@@ -140,6 +141,9 @@ async function join(code, name) {
     onKicked: () => { sessionStorage.removeItem(JOIN_KEY); render(); },
     // The GM started a fight: go to the fight screen, seated as our character.
     onEncounter: goHome,
+    // The GM accepted (the character then arrives with the lobby, which goes
+    // home) or declined a character loaded from a file.
+    onLoadDone: (msg) => { if (!msg.ok) { ui.message = msg.text; render(); } },
     ...popups,
   });
   ui.guest.connect();
@@ -223,7 +227,7 @@ function rosterCardHTML(player, c) {
   const status = player.away ? "" : `<span class="dot ${player.online ? "on" : ""}"></span>${escapeHtml(player.name)}${player.online ? "" : " · offline"}`;
   if (!c) {
     return `<article class="roster-card pending"><div class="who">${spriteHTML("Commuter", 44, "ghost")}<div><b>Creating a character…</b><small>${status}</small></div></div>
-      <div class="roster-actions"><button class="mini-btn warn" data-kick="${player.id}" type="button">Remove player</button></div></article>`;
+      <div class="roster-actions"><button class="mini-btn warn" data-kick="${player.id}" type="button">Remove player</button></div>${loadRequestHTML(ui, player.id)}</article>`;
   }
   const open = ui.open[player.id];
   return `<article class="roster-card">
@@ -233,6 +237,7 @@ function rosterCardHTML(player, c) {
       <button class="mini-btn" data-recreate="${player.id}" type="button">New character</button>
       ${player.away ? "" : `<button class="mini-btn warn" data-kick="${player.id}" type="button">Remove player</button>`}
     </div>
+    ${loadRequestHTML(ui, player.id)}
     ${open ? sheetHTML(c) : ""}
   </article>`;
 }
@@ -287,6 +292,8 @@ function renderPlayerSoft() {
   const pill = $("playerStatus");
   if (pill) { pill.textContent = statusText(); pill.className = `status-pill ${g.status === "live" && g.gmOnline ? "live" : "warn"}`; }
   if (key !== ui.playerKey) { ui.playerKey = key; render(); return; }
+  const load = root.querySelector('[data-wiz="load"]');
+  if (load) load.disabled = !g.gmOnline;
   const create = root.querySelector('[data-wiz="create"]');
   if (create) {
     create.disabled = Boolean(stepError()) || ui.sending || !g.gmOnline;
@@ -329,7 +336,10 @@ function wizardHTML() {
       <div class="field-label">ATB color <small>your ring on the map and your slice of the Decision pie</small></div>
       <div class="swatches">${ATB_SWATCHES.map((c) => `<button type="button" class="swatch ${w.color === c ? "on" : ""}" data-color="${c}" style="--c:${c}" aria-label="Color ${c}"></button>`).join("")}
         <label class="swatch custom ${custom ? "on" : ""}" style="--c:${escapeHtml(w.color)}" title="Any color"><input type="color" id="wColor" value="${escapeHtml(w.color)}" aria-label="Pick any color"><span>+</span></label></div>
-      <div class="color-preview" style="--c:${escapeHtml(w.color)}"><span class="ring"></span><span class="pie"></span><b>${escapeHtml(w.name || "Your character")}</b></div>`;
+      <div class="color-preview" style="--c:${escapeHtml(w.color)}"><span class="ring"></span><span class="pie"></span><b>${escapeHtml(w.name || "Your character")}</b></div>
+      <div class="load-saved">${ui.guest.loadPending
+        ? `<span class="pulse-dot"></span>Waiting for the GM to accept <b>${escapeHtml(ui.guest.loadPending)}</b>…`
+        : `<span>Already have a character? Bring it in from a file saved with <b>Export</b>. The GM accepts it first.</span><button class="mini-btn" type="button" data-wiz="load" ${ui.guest.gmOnline ? "" : "disabled"}>Load from file…</button>`}</div>`;
   } else if (w.step === 1) {
     body = `<h1>Choose a Race</h1><p class="fine">Race shapes who you are. It has no rules effect yet; later it adds to the Aspects you can earn.</p>
       <div class="choice-grid">${RACES.map((r) => `<button type="button" class="choice ${w.race === r ? "on" : ""}" data-race="${r}">${escapeHtml(r)}</button>`).join("")}</div>`;
@@ -537,6 +547,13 @@ function bind() {
       ui.sending = true;
       render();
       ui.guest.create({ name: w.name.trim(), race: w.race, className: w.className, skills: [...w.skills], sprite: w.sprite, color: w.color, profile: w.profile || randomProfile(w.race) });
+    } else if (what === "load") {
+      pickCharacterFile().then((result) => {
+        if (!result) return;
+        if (!result.ok) { ui.message = result.error; render(); return; }
+        ui.guest.requestLoad(result.character);
+        render();
+      });
     }
   }));
 

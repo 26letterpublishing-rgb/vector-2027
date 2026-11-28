@@ -225,6 +225,7 @@ body.reduced .menu-backdrop, body.reduced .cover { animation: none; }
 .gm-tab[data-gm-tab="npcs"], [data-gm-body="npcs"] { --tab: #fb923c; }
 .gm-tab[data-gm-tab="prompt"], [data-gm-body="prompt"] { --tab: #45d7ff; }
 .gm-tab[data-gm-tab="network"], [data-gm-body="network"] { --tab: #f7d85b; }
+.gm-tab[data-gm-tab="settings"], [data-gm-body="settings"] { --tab: #c4b5fd; }
 .gm-tab { position: relative; color: color-mix(in srgb, var(--tab, var(--green)) 70%, var(--muted)); }
 .gm-tab::before { content: ""; position: absolute; left: 10px; right: 10px; top: 0; height: 2px; border-radius: 2px; background: var(--tab, var(--green)); opacity: .45; }
 .gm-tab:hover { color: color-mix(in srgb, var(--tab, var(--green)) 55%, #fff); }
@@ -339,3 +340,18 @@ body.reduced .menu-backdrop, body.reduced .cover { animation: none; }
 .milestone-card { border-color: rgba(255, 207, 66, .45); }
 .milestone-btn { border-color: #ffcf42 !important; background: rgba(60, 46, 10, .85) !important; color: #ffe680 !important; font-size: 17px; }
 .milestone-btn:hover { box-shadow: 0 0 14px rgba(255, 207, 66, .45); }
+/* Character files (GM Settings tab, Party cards, creation step 1). */
+.sheet-rows { display: grid; gap: 6px; margin-top: 8px; }
+.sheet-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 10px; }
+.sheet-row > span { flex: 1; min-width: 0; display: grid; }
+.sheet-row small, .load-draft small, .load-request small { color: var(--muted); font-size: 12px; }
+.load-draft { display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: center; padding: 10px; border: 1px solid #c4b5fd; border-radius: 12px; background: rgba(196, 181, 253, .06); }
+.load-draft > span { display: grid; }
+.load-draft .field, .load-draft .roster-actions, .load-draft .empty { grid-column: 1 / -1; margin: 0; }
+.load-draft select { width: 100%; }
+.load-request { margin-top: 8px; padding: 9px 10px; border: 1px solid #45d7ff; border-radius: 10px; background: rgba(69, 215, 255, .07); display: grid; gap: 3px; }
+.load-request .roster-actions { margin-top: 4px; }
+.req-who { margin-top: 6px; font-size: 12px; color: var(--muted); }
+.mini-btn.go { border-color: #4ade80; color: #4ade80; }
+.load-saved { margin-top: 16px; padding: 10px 12px; border: 1px dashed var(--border); border-radius: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13px; color: var(--muted); }
+.load-saved > span { flex: 1 1 220px; }
