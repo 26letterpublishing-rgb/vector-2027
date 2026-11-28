@@ -35,11 +35,11 @@ test("an encounter carries its arena; the engine can resize it during setup only
   assert.deepEqual(buildEncounter({ pcs: [], npcs: [] }).arena, { cols: 8, rows: 4 });
   const board = createBoard();
   const combat = new Combat({ board, fighters: [makeDuelFighter({ id: "a", name: "A", team: "pc", rating: 1 }), makeDuelFighter({ id: "b", name: "B", team: "npc", rating: 1 })] });
-  assert.deepEqual(combat.state.arena, { cols: 8, rows: 4 });
+  assert.deepEqual([combat.state.arena.cols, combat.state.arena.rows], [8, 4]);
   combat.place("a", { col: 0, row: 0 });
   assert.equal(combat.place("b", { col: 20, row: 9 }), false); // off the small board
   assert.ok(combat.setArena({ cols: 24, rows: 12 }));
-  assert.deepEqual(combat.state.arena, { cols: 24, rows: 12 });
+  assert.deepEqual([combat.state.arena.cols, combat.state.arena.rows], [24, 12]);
   assert.equal(board.cols, 24);
   assert.equal(combat.unit("a").pos, null);
   assert.ok(combat.place("b", { col: 20, row: 9 }));

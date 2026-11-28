@@ -25,6 +25,39 @@ sounds for now, and confirmed red/black for CRITICAL FAIL.
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 — Terrain heights (GM paints raised hexes)
+Jason: on arenas that allow the 3D view, the GM can raise hexes up to four levels by
+painting (click/drag), each painted hex going up one level. Climbing 1 level is free; 2 levels
+costs 4 extra move; 3 levels costs 8 extra move and needs Athletics 3; going down is free. A high
+ground modifier to rolls may come later. His answers to Claude Code's questions:
+- **"Extra move" counts as extra hexes:** a 2-level climb costs like walking 4 more hexes, so the
+  move takes longer.
+- **4 levels (or 3 without Athletics 3) is a wall.**
+- **Blocked or costly straight lines find the quickest way around** (the route steps from hex to
+  hex). Open ground stays a straight line; the route is used only when it's needed or clearly
+  quicker.
+- **Punches reach only within 1 level** (adjacent or same hex, as before). This is checked when
+  choosing the punch and again when it lands.
+Claude Code's build:
+- **Brush** in the GM's setup panel: ▲ Raise, ▼ Lower, Off (place fighters), and Flatten all
+  (asks first).
+  - Each hex changes once per stroke, between levels 0 and 4, with a rising blip.
+  - Only before Begin Combat, and only on 3D arenas (512 hexes or fewer); big flat arenas say
+    heights need the 3D map.
+  - Resizing the arena starts it flat. Reset Combat keeps the terrain.
+- **Look:**
+  - Each level lifts a hex's top and gives it a taller side, visible without tilting.
+  - Tops get clearly brighter green with height (Jason: brighter the taller).
+  - Characters stand on top of raised hexes and step up and down smoothly.
+  - Move and attack lines sit on the raised tops. Taps hit the raised top you see.
+- **Moves:**
+  - The travel time includes the climbing, and a climb slows the mover on that leg.
+  - The history says e.g. "Move 9.2 hex (5.2 walked + 4 climbing, going around)".
+  - The move hint shows the extra climbing before confirming, and the preview line follows the
+    route.
+  - An unreachable hex is refused: "Too steep… (a 3-level climb needs Athletics 3)".
+- Phones get the terrain with the fight state (versioned, so they redraw only when it changes).
+
 ## 2026-11-28 — GM Command Window bonus; colour-coded GM tabs
 - **Command Window bonus** (Jason, copying Spaceship Architect's "Universal Bonus (seconds)"):
   the GM adds 0–3600 extra seconds to every PC's Command Window, for tables that don't want to

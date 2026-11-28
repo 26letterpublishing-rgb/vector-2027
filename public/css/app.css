@@ -140,6 +140,15 @@ button:disabled { cursor: default; }
 @keyframes flatGridIn { from { opacity: 0; } }
 .hex.flat-hover { fill: rgba(74, 222, 128, .1); stroke: rgba(74, 222, 128, .55); pointer-events: none; }
 .flat-marks .hex { pointer-events: none; }
+/* Terrain levels (Jason: "slightly brighter green the taller they are"):
+   each level's top is a clearly brighter green, so heights read from above;
+   raised sides show too. Ground stays #121b16. */
+.hex.lvl-1 { fill: #163a24; stroke: #2f7a4a; }
+.hex.lvl-2 { fill: #1b5230; stroke: #3c9a5d; }
+.hex.lvl-3 { fill: #216b3c; stroke: #4cba71; }
+.hex.lvl-4 { fill: #29864a; stroke: #62d887; }
+.hex-cell.raised .hex-edge { stroke: #46684f; }
+.map.painting, .map.painting .token { cursor: cell; }
 .hex.target { fill: #10261a; stroke: rgba(74, 222, 128, .7); }
 .hex.dest { fill: #86efac; stroke: var(--green); stroke-width: 2; cursor: pointer; animation: destGlow 1.2s ease-in-out infinite; }
 @keyframes destGlow { 50% { fill: #a7f3c4; } }
@@ -698,3 +707,7 @@ body.reduced .dmg-num, body.reduced .dmg-num::before, body.reduced .dmg-num::aft
 /* GM Command Window bonus (fight Settings). */
 .cw-bonus { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 12px var(--mono); }
 .cw-bonus input { width: 64px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--border); background: #07100b; color: var(--text); font: 12px var(--mono); text-align: center; }
+/* GM terrain brush (setup). */
+.terrain-tools { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; }
+.terrain-tools .sub small { color: var(--muted); margin-left: 6px; }
+.terrain-tools .arena-opt:disabled { opacity: .4; cursor: default; }

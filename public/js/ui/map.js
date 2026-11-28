@@ -43,6 +43,9 @@ const PICK_ZOOM_MAX = 3;
 // tilt (the damage show stays flat too), the grid drawn as one shape that
 // fades in instead of sprouting, and a single hover outline.
 const FLAT_ABOVE_HEXES = 512;
+// Terrain: each level lifts a hex's top this many map units and gives it a
+// taller side, visible even when the map isn't tilted.
+const LEVEL_LIFT = 9;
 
 function el(name, attrs = {}) {
   const node = document.createElementNS(NS, name);
@@ -91,6 +94,14 @@ export class HexMap {
     this.center = { x: this.base.w / 2, y: this.base.h / 2 };
     this.buildHexes();
     svg.addEventListener("click", (event) => this.handleTap(event));
+    // GM terrain painting: while a brush is on (+1 raise, -1 lower), press
+    // and drag across hexes; each painted hex changes once per stroke.
+    this.paintMode = 0;
+    this.onPaint = () => {};
+    this.paintStroke = null;
+    svg.addEventListener("pointerdown", (e) => this.paintStart(e));
+    svg.addEventListener("pointermove", (e) => this.paintMove(e));
+    for (const type of ["pointerup", "pointercancel"]) svg.addEventListener(type, () => this.paintEnd());
     // GM drag: press on a character and drag it to another hex.
     this.drag = null;
     this.canDrag = () => false;
@@ -273,17 +284,51 @@ export class HexMap {
       // Draw each block a little smaller than its cell so a thin gap shows
       // every block's lower edge when tilted.
       const c = hexCenter(this.board, hex);
-      const corners = hexCorners(this.board, hex).map((p) => ({ x: c.x + (p.x - c.x) * HEX_INSET, y: c.y + (p.y - c.y) * HEX_INSET }));
-      const points = corners.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+      const ground = hexCorners(this.board, hex).map((p) => ({ x: c.x + (p.x - c.x) * HEX_INSET, y: c.y + (p.y - c.y) * HEX_INSET }));
       const cell = el("g", { class: "hex-cell" });
       const edge = el("polygon", { class: "hex-edge" });
-      const poly = el("polygon", { points, class: "hex" });
+      const poly = el("polygon", { class: "hex" });
       cell.append(edge, poly);
       this.hexEls.set(this.key(hex), poly);
-      this.cells.push({ cell, edge, corners });
+      const entry = { cell, edge, poly, hex, ground, corners: ground, level: -1 };
+      this.cells.push(entry);
       this.hexLayer.append(cell);
     }
+    this.refreshTerrain();
     this.springIn();
+  }
+
+  levelOf(hex) { return (hex && this.board.heights?.[this.key(hex)]) || 0; }
+
+  // How far a point on the map is lifted by the hex it's on.
+  liftAt(pos) { return this.flat || !pos ? 0 : this.levelOf(hexAt(this.board, pos)) * LEVEL_LIFT; }
+
+  // Heights changed (GM painting, or a phone receiving the GM's terrain):
+  // lift each hex's top, tint it by level, and redraw its sides.
+  refreshTerrain() {
+    if (this.flat) return;
+    for (const entry of this.cells) {
+      const level = this.levelOf(entry.hex);
+      if (level === entry.level) continue;
+      entry.level = level;
+      entry.corners = entry.ground.map((p) => ({ x: p.x, y: p.y - level * LEVEL_LIFT }));
+      entry.poly.setAttribute("points", entry.corners.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" "));
+      for (let l = 1; l <= 4; l += 1) entry.poly.classList.toggle(`lvl-${l}`, level === l);
+      entry.cell.classList.toggle("raised", level > 0);
+    }
+    this.appliedTilt = -1; // redraw the sides at the current tilt
+  }
+
+  // The hex under a screen point, counting raised tops (a raised hex's top
+  // sits above its ground position, so check the highest levels first).
+  pickHex(local) {
+    if (!this.flat && this.board.heights && Object.keys(this.board.heights).length) {
+      for (let level = 4; level >= 1; level -= 1) {
+        const hex = hexAt(this.board, { x: local.x, y: local.y + level * LEVEL_LIFT });
+        if (inBoard(this.board, hex) && this.levelOf(hex) === level) return hex;
+      }
+    }
+    return hexAt(this.board, local);
   }
 
   // The hexes sprout up from below at random moments, each overshooting by
@@ -352,7 +397,9 @@ export class HexMap {
     // Edge depth in world units, so it reads EDGE_DEPTH px whatever the zoom.
     const zoom = this.cam ? this.cam.w / this.base.w : 1;
     const depth = (EDGE_DEPTH * eased * zoom) / this.squash;
-    for (const { edge, corners } of this.cells) edge.setAttribute("points", this.edgePoints(corners, depth));
+    // A raised block's side reaches down to the ground (always visible),
+    // plus the usual tilt depth.
+    for (const { edge, corners, level } of this.cells) edge.setAttribute("points", this.edgePoints(corners, depth + Math.max(0, level) * LEVEL_LIFT));
   }
 
   toWorld(event) {
@@ -360,6 +407,44 @@ export class HexMap {
     point.x = event.clientX;
     point.y = event.clientY;
     return point.matrixTransform(this.world.getScreenCTM().inverse());
+  }
+
+  // Ignore the click that a browser sends right after a drag or a paint
+  // stroke, but only briefly, so it can never swallow a later real tap.
+  skipNextClick() {
+    this.suppressClick = true;
+    clearTimeout(this.suppressTimer);
+    this.suppressTimer = setTimeout(() => { this.suppressClick = false; }, 350);
+  }
+
+  paintStart(event) {
+    if (!this.paintMode || this.flat) return;
+    this.paintStroke = new Set();
+    this.holdSince = null; // painting never tilts the map
+    this.svg.setPointerCapture?.(event.pointerId);
+    this.svg.classList.add("painting");
+    this.paintMove(event);
+    event.preventDefault();
+    event.stopImmediatePropagation(); // no character drag while painting
+  }
+
+  paintMove(event) {
+    if (!this.paintStroke) return;
+    // The hex whose top is under the brush (each hex once per stroke, so a
+    // hex rising under the brush isn't painted twice).
+    const hex = this.pickHex(this.toWorld(event));
+    if (!inBoard(this.board, hex)) return;
+    const k = this.key(hex);
+    if (this.paintStroke.has(k)) return;
+    this.paintStroke.add(k);
+    this.onPaint([hex], this.paintMode);
+  }
+
+  paintEnd() {
+    if (!this.paintStroke) return;
+    this.paintStroke = null;
+    this.skipNextClick(); // the click after a stroke isn't a tap
+    this.svg.classList.remove("painting");
   }
 
   enableDrag({ canDrag, onDrop }) {
@@ -386,11 +471,11 @@ export class HexMap {
   dragEnd(event) {
     if (!this.drag) return;
     const { unitId, moved } = this.drag;
-    const hex = hexAt(this.board, this.toWorld(event));
+    const hex = this.pickHex(this.toWorld(event));
     this.drag = null;
     this.svg.classList.remove("dragging");
     if (moved) {
-      this.suppressClick = true; // the click that follows a drag isn't a tap
+      this.skipNextClick(); // the click that follows a drag isn't a tap
       if (inBoard(this.board, hex)) this.onDrop(unitId, hex);
     }
   }
@@ -398,7 +483,7 @@ export class HexMap {
   handleTap(event) {
     if (this.suppressClick) { this.suppressClick = false; return; }
     const local = this.toWorld(event);
-    const hex = hexAt(this.board, local);
+    const hex = this.pickHex(local);
     if (inBoard(this.board, hex)) this.onHexTap(hex, local);
   }
 
@@ -426,7 +511,7 @@ export class HexMap {
       if (dest) {
         const c = hexCenter(this.board, dest);
         this.confirmLabel.setAttribute("x", c.x.toFixed(1));
-        this.confirmLabel.setAttribute("y", c.y.toFixed(1));
+        this.confirmLabel.setAttribute("y", (c.y - this.liftAt(c)).toFixed(1));
         this.confirmLabel.setAttribute("visibility", "visible");
       } else this.confirmLabel.setAttribute("visibility", "hidden");
     }
@@ -489,7 +574,10 @@ export class HexMap {
       // Characters stay upright (not squashed) when the map tilts.
       // While the GM drags one, it follows the pointer.
       const shown = this.drag?.unitId === unit.id && this.drag.moved ? this.drag.pos : unit.pos;
-      token.g.setAttribute("transform", `translate(${shown.x.toFixed(2)} ${shown.y.toFixed(2)})${upright}`);
+      // Standing on a raised hex lifts the icon; it steps up or down smoothly.
+      const liftGoal = this.drag?.unitId === unit.id ? 0 : this.liftAt(unit.pos);
+      token.lift = token.lift == null ? liftGoal : token.lift + (liftGoal - token.lift) * Math.min(1, ((now - (token.lastNow ?? now)) / 1000) * 12);
+      token.g.setAttribute("transform", `translate(${shown.x.toFixed(2)} ${(shown.y - token.lift).toFixed(2)})${upright}`);
       token.g.classList.toggle("lifted", this.drag?.unitId === unit.id && this.drag.moved);
       // Turn the shortest way round toward the engine's heading.
       const goal = unit.facing || 0;
@@ -534,17 +622,41 @@ export class HexMap {
       // Dashed magenta attack line while a punch is in progress.
       if (unit.action?.id === "punch" && ["preparation", "execution"].includes(unit.phase) || unit.awaitingResolution) {
         const target = units.find((u) => u.id === unit.action?.targetId);
-        if (target?.pos) lines += `<line class="attack-line" x1="${unit.pos.x.toFixed(1)}" y1="${unit.pos.y.toFixed(1)}" x2="${target.pos.x.toFixed(1)}" y2="${target.pos.y.toFixed(1)}"/>`;
+        if (target?.pos) lines += `<line class="attack-line" x1="${unit.pos.x.toFixed(1)}" y1="${(unit.pos.y - this.liftAt(unit.pos)).toFixed(1)}" x2="${target.pos.x.toFixed(1)}" y2="${(target.pos.y - this.liftAt(target.pos)).toFixed(1)}"/>`;
       }
       if (moving || (unit.action?.id === "move" && unit.phase === "preparation")) {
-        lines += `<line class="move-line" x1="${unit.pos.x.toFixed(1)}" y1="${unit.pos.y.toFixed(1)}" x2="${unit.action.to.x.toFixed(1)}" y2="${unit.action.to.y.toFixed(1)}"/>`;
+        // The rest of the route: from here through the remaining corners.
+        const path = unit.action.path || [unit.action.from, unit.action.to];
+        lines += this.routeLine([unit.pos, ...this.remainingCorners(path, unit.pos)]);
       }
     }
-    if (preview) lines += `<line class="move-line" x1="${preview.from.x.toFixed(1)}" y1="${preview.from.y.toFixed(1)}" x2="${preview.to.x.toFixed(1)}" y2="${preview.to.y.toFixed(1)}"/>`;
+    if (preview) lines += this.routeLine(preview.points || [preview.from, preview.to]);
     if (lines !== this.lastLines) {
       this.lineLayer.innerHTML = lines;
       this.lastLines = lines;
     }
+  }
+
+  // A dotted move line through a route's corners, lifted onto raised hexes.
+  routeLine(points) {
+    const pts = points.filter(Boolean).map((p) => `${p.x.toFixed(1)},${(p.y - this.liftAt(p)).toFixed(1)}`).join(" ");
+    return `<polyline class="move-line" fill="none" points="${pts}"/>`;
+  }
+
+  // The corners of a route still ahead of a mover at `pos`.
+  remainingCorners(path, pos) {
+    if (path.length <= 2) return [path[path.length - 1]];
+    // Find the leg the mover is on (closest leg) and keep the corners after it.
+    let best = 1;
+    let bestD = Infinity;
+    for (let i = 1; i < path.length; i += 1) {
+      const a = path[i - 1], b = path[i];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const t = Math.max(0, Math.min(1, ((pos.x - a.x) * dx + (pos.y - a.y) * dy) / Math.max(1e-6, dx * dx + dy * dy)));
+      const d = Math.hypot(a.x + dx * t - pos.x, a.y + dy * t - pos.y);
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    return path.slice(best);
   }
 
   // ----- Ring stopwatch: the coloured ring around an acting character -----
@@ -702,7 +814,8 @@ export class HexMap {
   }
 
   // A burst icon marks a critical hit on the target (no numbers on the map).
-  burst(pos) {
+  burst(ground) {
+    const pos = { x: ground.x, y: ground.y - this.liftAt(ground) };
     const spikes = Array.from({ length: 16 }, (_, i) => {
       const r = i % 2 ? 7 : 16;
       const a = (Math.PI * 2 * i) / 16;

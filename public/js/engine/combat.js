@@ -17,7 +17,8 @@ import {
   corePenalty, hpThreshold, resolveOpposed, computeDamage, applyDamage, restoreFighter, travelSeconds, moveSpeed,
 } from "./rules.js";
 import { checkTotal, damageSum } from "./dice.js";
-import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween } from "./hexgrid.js";
+import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
+import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk } from "./terrain.js";
 
 const EPS = 1e-9;
 const PHASES = ["preparation", "execution", "recovery"];
@@ -42,7 +43,8 @@ export class Combat {
       victory: null,            // "pc" | "npc" | "draw"
       log: [],
       seq: 0,
-      arena: { cols: board.cols, rows: board.rows }, // shared with phones in snapshots
+      // Shared with phones in snapshots. heights: "col,row" -> level 1-4.
+      arena: { cols: board.cols, rows: board.rows, heights: (board.heights ||= {}), terrainVersion: 0 },
       commandWindowBonus: 0,    // GM: extra seconds on every PC's Command Window
     };
   }
@@ -76,10 +78,36 @@ export class Combat {
     if (this.state.status !== "setup") return false;
     this.board.cols = cols;
     this.board.rows = rows;
-    this.state.arena = { cols, rows };
+    this.board.heights = {}; // a new arena starts flat
+    this.state.arena = { cols, rows, heights: this.board.heights, terrainVersion: (this.state.arena?.terrainVersion || 0) + 1 };
     for (const unit of this.state.units) unit.pos = null;
     this.emit({ type: "arena", cols, rows });
     return true;
+  }
+
+  // GM, setup only: raise (+1) or lower (-1) the given hexes, each once.
+  paintTerrain(hexes, delta) {
+    if (this.state.status !== "setup") return 0;
+    const changed = paintHeights(this.board, hexes, delta);
+    if (changed) this.terrainChanged();
+    return changed;
+  }
+
+  flattenTerrain() {
+    if (this.state.status !== "setup" || !hasTerrain(this.board)) return false;
+    this.board.heights = {};
+    this.terrainChanged();
+    return true;
+  }
+
+  terrainChanged() {
+    this.state.arena = { ...this.state.arena, heights: this.board.heights, terrainVersion: (this.state.arena.terrainVersion || 0) + 1 };
+    this.emit({ type: "terrain" });
+  }
+
+  // A move's route and cost (null = can't get there: too steep).
+  planMoveFor(unit, destHex) {
+    return planMove(this.board, unit.pos, destHex, skillLevel(unit.character, "Athletics"));
   }
 
   // ---------- events for the UI ----------
@@ -386,7 +414,8 @@ export class Combat {
     const here = this.hexOf(unit);
     const living = this.others(unitId).filter((u) => !u.defeated && u.pos);
     // Enemies first (the default target); allies stay targetable on purpose.
-    const inReach = living.filter((u) => hexDistance(here, this.hexOf(u)) <= ACTIONS.punch.reachHexes)
+    // In reach: same or adjacent hex, and no more than 1 level apart.
+    const inReach = living.filter((u) => hexDistance(here, this.hexOf(u)) <= ACTIONS.punch.reachHexes && levelGapOk(this.board, here, this.hexOf(u)))
       .sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a));
     const sameHexLiving = living.some((u) => sameHex(here, this.hexOf(u)));
     const sameHexProne = this.others(unitId).some((u) => u.defeated && u.pos && sameHex(here, this.hexOf(u)));
@@ -400,7 +429,8 @@ export class Combat {
   previewTiming(unitId, actionId, dest = null) {
     const unit = this.unit(unitId);
     if (actionId === "move") {
-      const distance = dest ? distanceInHexes(this.board, unit.pos, dest) : 1;
+      const plan = dest ? this.planMoveFor(unit, hexAt(this.board, dest)) : null;
+      const distance = plan ? plan.total : dest ? distanceInHexes(this.board, unit.pos, dest) : 1;
       return actionTiming(unit.character, "move", { travelSeconds: travelSeconds(unit.character, distance) });
     }
     return actionTiming(unit.character, actionId);
@@ -430,13 +460,16 @@ export class Combat {
       const destHex = dest && hexAt(this.board, dest);
       if (!destHex || !inBoard(this.board, destHex)) return { ok: false, error: "Choose a hex on the map." };
       const to = hexCenter(this.board, destHex);
-      const distance = distanceInHexes(this.board, unit.pos, to);
-      if (distance < 0.05) return { ok: false, error: "Already there." };
+      if (distanceInHexes(this.board, unit.pos, to) < 0.05) return { ok: false, error: "Already there." };
+      const plan = this.planMoveFor(unit, destHex);
+      if (!plan) return { ok: false, error: "Too steep: there's no way up there." };
+      const distance = plan.total; // hexes walked + climbing
       const timing = actionTiming(unit.character, "move", { travelSeconds: travelSeconds(unit.character, distance) });
-      unit.action = { id: "move", from: { ...unit.pos }, to, destHex, distance, timing: phaseSeconds(timing), detail: timing };
-      unit.facing = headingDegrees(unit.pos, to);
+      unit.action = { id: "move", from: { ...unit.pos }, to, destHex, distance, path: plan.points, extras: plan.extras, timing: phaseSeconds(timing), detail: timing };
+      unit.facing = headingDegrees(unit.pos, plan.points[1] || to);
       // Moving keeps the full Decision meter (Spaceship Architect): arriving lets the character act at once.
-      this.log(`${unit.character.name} → Move ${fmt(distance, 1)} hex`, {
+      const climb = plan.extra ? ` (${fmt(plan.length, 1)} walked + ${fmt(plan.extra, 0)} climbing${plan.routed ? ", going around" : ""})` : plan.routed ? " (going around)" : "";
+      this.log(`${unit.character.name} → Move ${fmt(distance, 1)} hex${climb}`, {
         kind: "action", unitId,
         detail: [`MOVE SPD ${moveSpeed(unit.character)} · ${CONFIG.secondsPerMoveSpeed}s per ${moveSpeed(unit.character)} hex · TRAVEL ${fmt(timing.execution.seconds)}s`],
       });
@@ -464,9 +497,17 @@ export class Combat {
   }
 
   updateMovePosition(unit) {
-    const { from, to } = unit.action;
+    const { from, to, path, extras } = unit.action;
     const total = this.phaseDuration(unit);
     const f = total > 0 ? Math.min(1, unit.elapsed / total) : 1;
+    if (path && (path.length > 2 || extras?.some(Boolean))) {
+      // A route with corners and/or climbs: follow it, slower on the climbs,
+      // facing the way this leg goes.
+      const p = pointAlong(path, extras, f, SQRT3 * this.board.radius);
+      unit.pos = { x: p.x, y: p.y };
+      if (p.heading != null && p.segLen > 0.5) unit.facing = p.heading;
+      return;
+    }
     unit.pos = { x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f };
   }
 
@@ -519,7 +560,7 @@ export class Combat {
       return false;
     };
     if (!target || target.defeated) return finishMiss(`${target?.character.name || "target"} is already down`);
-    if (hexDistance(this.hexOf(attacker), this.hexOf(target)) > ACTIONS.punch.reachHexes) return finishMiss(`${target.character.name} moved out of reach`);
+    if (hexDistance(this.hexOf(attacker), this.hexOf(target)) > ACTIONS.punch.reachHexes || !levelGapOk(this.board, this.hexOf(attacker), this.hexOf(target))) return finishMiss(`${target.character.name} moved out of reach`);
     attacker.facing = headingDegrees(attacker.pos, target.pos);
     // The attacker is prompted (Roll for Me, optional Exertion) before the To-Hit dice roll.
     this.state.pending = {

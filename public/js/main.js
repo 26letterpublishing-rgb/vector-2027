@@ -296,10 +296,15 @@ function setArena(arena) {
 // Phones: take the GM's arena size from the fight state.
 function followArena() {
   const a = combat.state.arena;
-  if (!a || (a.cols === board.cols && a.rows === board.rows)) return;
+  if (!a) return;
+  const resized = a.cols !== board.cols || a.rows !== board.rows;
+  const reshaped = (a.terrainVersion || 0) !== (app.terrainVersion || 0);
+  if (!resized && !reshaped) return;
+  app.terrainVersion = a.terrainVersion || 0;
   board.cols = a.cols;
   board.rows = a.rows;
-  map.rebuild();
+  board.heights = { ...(a.heights || {}) };
+  if (resized) map.rebuild(); else map.refreshTerrain();
   app.sig = "";
 }
 map.enableDrag({
@@ -329,8 +334,17 @@ function onHexTap(hex) {
       app.sig = "";
       return;
     }
+    // Heights: find the route (around walls if needed). A hex that can't be
+    // reached is refused.
+    const plan = combat.planMoveFor(unit, hex);
+    if (!plan) {
+      combat.log(`Too steep: ${unit.character.name} can't get up there${(unit.character.skills?.Athletics || 0) < 3 ? " (a 3-level climb needs Athletics 3)" : ""}.`, { kind: "warn", unitId: unit.id });
+      app.sig = "";
+      return;
+    }
     app.sel.dest = hexCenter(board, hex);
     app.sel.destHex = hex;
+    app.sel.plan = plan;
     app.sig = "";
   }
 }
@@ -449,6 +463,17 @@ function arenaPickerHTML() {
     <small class="sub">Bigger arenas zoom the map out; it zooms back in as fighters close in. Changing it puts everyone back on their starting side.</small></div>`;
 }
 
+// GM terrain brush: paint hexes up to 4 levels high (3D arenas only).
+function terrainToolsHTML() {
+  if (map.flat) return `<div class="terrain-tools off"><span class="sub">Terrain</span><small class="sub">Heights need the 3D map: arenas up to 512 hexes (32 × 16).</small></div>`;
+  const raised = Object.keys(board.heights || {}).length;
+  const opt = (v, label, note) => `<button type="button" class="arena-opt ${(app.paint || 0) === v ? "on" : ""}" data-paint="${v}"><b>${label}</b><small>${note}</small></button>`;
+  return `<div class="terrain-tools"><span class="sub">Terrain <small>${raised ? `${raised} raised hex${raised === 1 ? "" : "es"}` : "flat"}</small></span>
+    <div class="arena-opts">${opt(1, "▲ Raise", "+1 level")}${opt(-1, "▼ Lower", "−1 level")}${opt(0, "Off", "place fighters")}
+      <button type="button" class="arena-opt" data-flatten ${raised ? "" : "disabled"}><b>Flatten all</b><small>back to ground</small></button></div>
+    <small class="sub">${app.paint ? "Click or drag across hexes: each one you paint goes " + (app.paint > 0 ? "up" : "down") + " a level (up to 4). " : ""}Climbing 1 level is free, 2 levels +4 move, 3 levels +8 move and Athletics 3; 4 is a wall. Punches reach only within 1 level.</small></div>`;
+}
+
 function setupHTML() {
   const card = (id) => {
     const s = setup[id];
@@ -477,7 +502,7 @@ function setupHTML() {
   };
   const rules = combat.freeForAll ? "Free-for-all: everyone fights everyone. Last one standing wins." : "Party vs NPCs: the PCs win when every NPC is down.";
   return `<div class="turn-row"><span class="prompt">${ENCOUNTER ? "set up the encounter" : "set up the duel"}</span></div>
-    ${app.view === "gm" && !guest ? arenaPickerHTML() : ""}
+    ${app.view === "gm" && !guest ? arenaPickerHTML() + terrainToolsHTML() : ""}
     <div class="setup-grid">${FIGHTER_IDS.map(card).join("")}</div>
     <div class="hint">${rules}</div>
     <div class="hint">Drag a fighter on the map to move them (or tap a card, then a hex).${ENCOUNTER ? "" : " Each Rating sets every Attribute (cheapest dice) with every Skill at 1. Reverence lets a PC spend 2 to reroll."}</div>
@@ -518,7 +543,12 @@ function decisionHTML(unit) {
   }).join("");
   let hint = "Melee opens the roll window. Move: tap it, then pick a hex.";
   if (app.sel.actionId === "punch") hint = "Choose in the roll window.";
-  if (app.sel.actionId === "move") hint = app.sel.dest ? `<b>Tap the green Confirm hex</b> (or Move again) to go. Move Speed ${moveSpeed(unit.character)} = ${CONFIG.secondsPerMoveSpeed}s per ${moveSpeed(unit.character)} hex.` : "Tap a hex on the map for the destination.";
+  if (app.sel.actionId === "move") {
+    const plan = app.sel.plan;
+    const climb = plan?.extra ? ` Includes <b>+${fmt(plan.extra, 0)} climbing</b> (2 levels up +4, 3 levels up +8).` : "";
+    const around = plan?.routed ? " The route goes around too-steep ground." : "";
+    hint = app.sel.dest ? `<b>Tap the green Confirm hex</b> (or Move again) to go. Move Speed ${moveSpeed(unit.character)} = ${CONFIG.secondsPerMoveSpeed}s per ${moveSpeed(unit.character)} hex.${climb}${around}` : "Tap a hex on the map for the destination.";
+  }
   const swTiming = { preparation: timing.preparation?.seconds, execution: previewId === "move" && !app.sel.dest ? 1 : timing.execution?.seconds, recovery: timing.recovery?.seconds };
   return `
     <div class="turn-row"><span class="prompt">${escapeHtml(unit.character.name)} · choose an action</span><span class="secs" data-live="cmd">${p.commandTotal == null ? "no limit" : ""}</span></div>
@@ -764,6 +794,10 @@ function bindActionBox(box) {
     combat.unit(id).character.sprite = n.value;
     app.sig = "";
   }));
+  box.querySelectorAll("[data-paint]").forEach((n) => n.addEventListener("click", () => { app.paint = Number(n.dataset.paint); app.sig = ""; }));
+  box.querySelector("[data-flatten]")?.addEventListener("click", () => {
+    if (confirm("Flatten every raised hex back to the ground?")) combat.flattenTerrain();
+  });
   box.querySelectorAll("[data-arena]").forEach((n) => n.addEventListener("click", () => {
     const [cols, rows] = n.dataset.arena.split("x").map(Number);
     setArena({ cols, rows });
@@ -945,9 +979,15 @@ function renderMap(now) {
       const punch = combat.availableActions(unit.id).find((a) => a.id === "punch");
       targets = (punch?.targets || []).map((id) => combat.hexOf(combat.unit(id)));
     }
-    if (app.sel.actionId === "move" && app.sel.dest) { dest = app.sel.destHex; preview = { from: unit.pos, to: app.sel.dest }; }
+    if (app.sel.actionId === "move" && app.sel.dest) {
+      dest = app.sel.destHex;
+      // The preview follows the planned route (around walls, if any).
+      preview = { points: app.sel.plan ? [unit.pos, ...app.sel.plan.points.slice(1)] : [unit.pos, app.sel.dest] };
+    }
   }
   map.setHighlights({ targets, dest, placeable: s.status === "setup" && app.view === "gm", picking: app.sel?.actionId === "move" });
+  // Terrain brush: only the GM, only before Begin Combat, only on 3D arenas.
+  map.paintMode = s.status === "setup" && app.view === "gm" && !guest && !map.flat ? (app.paint || 0) : 0;
   $("map").classList.toggle("can-drag", s.status === "setup" && app.view === "gm");
   // The camera shows the whole arena while setting up, while picking where
   // to move (so any hex can be tapped) and when "Whole arena" is on;
@@ -973,6 +1013,12 @@ $("arenaAll")?.addEventListener("click", () => {
 });
 // Tapping the mini-map always shows that spot (leaving the whole-arena view).
 map.onFocus = () => { app.wholeArena = false; };
+
+// GM terrain painting (setup): every painted hex goes up (or down) a level.
+map.onPaint = (hexes, delta) => { if (combat.paintTerrain(hexes, delta)) sound.blip?.(delta > 0 ? 660 + 110 * Math.min(4, map.levelOf(hexes[0])) : 440); };
+combat.on((event) => {
+  if (event.type === "terrain") { map.refreshTerrain(); app.sig = ""; }
+});
 
 // GM: Command Window bonus (Spaceship Architect's "Universal Bonus"). Saved on
 // the GM's computer, so every fight they run uses it; phones see it in the
