@@ -374,8 +374,8 @@ export class Combat {
       const timing = actionTiming(unit.character, "punch");
       const target = this.unit(targetId);
       unit.facing = headingDegrees(unit.pos, target.pos);
-      // Exertion may be chosen up front in the roll prompt; it is spent when the dice roll.
-      unit.action = { id: "punch", targetId, timing: phaseSeconds(timing), detail: timing, exertion: Boolean(choice.exertion) };
+      // Exertion is chosen in the To-Hit prompt when the punch lands.
+      unit.action = { id: "punch", targetId, timing: phaseSeconds(timing), detail: timing };
       unit.atb = 0;
       this.log(`${unit.character.name} → Punch → ${target.character.name}`, {
         kind: "action", unitId,
@@ -477,13 +477,11 @@ export class Combat {
     if (!target || target.defeated) return finishMiss(`${target?.character.name || "target"} is already down`);
     if (hexDistance(this.hexOf(attacker), this.hexOf(target)) > ACTIONS.punch.reachHexes) return finishMiss(`${target.character.name} moved out of reach`);
     attacker.facing = headingDegrees(attacker.pos, target.pos);
-    // The attacker chose Exertion in the roll prompt when declaring the Punch.
-    const spend = Boolean(attacker.action?.exertion) && attacker.character.exertion.current > 0;
-    if (spend) attacker.character.exertion.current -= 1;
+    // The attacker is prompted (Roll for Me, optional Exertion) before the To-Hit dice roll.
     this.state.pending = {
       type: "resolution", attackerId, targetId, batchId,
-      step: "attack-roll",
-      attack: { exertion: spend }, defense: { exertion: false }, damage: null,
+      step: "attack-exertion",
+      attack: { exertion: false }, defense: { exertion: false }, damage: null,
       targetPhase: this.effectivePhase(target),
     };
     this.emit({ type: "pending", pending: this.state.pending });

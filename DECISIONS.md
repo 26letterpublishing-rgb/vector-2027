@@ -23,6 +23,16 @@ These choices were needed to make the first build playable. Each is easy to chan
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 (p) — Dice only roll on "Roll for Me"
+- **Every dice roll now waits for Roll for Me:** To-Hit, Dodge and Damage each
+  get a red popup when the game needs that roll, and the dice animate only after
+  the click. (Before this, To-Hit rolled automatically when the punch landed.)
+- The Melee popup's confirm button is now **Punch!** (no dice roll when declaring).
+  The Exertion choice for To-Hit moved to the To-Hit popup when the punch lands.
+- Code audit: `rollPool` is called only from `maybeStartRoll`, which runs only on
+  `attack-roll`, `defense-roll` or `damage-roll` steps. Those are reached only via
+  `chooseExertion` (the To-Hit and Dodge popups) and `confirmDamageRoll` (the Damage popup).
+
 ## 2026-11-28 (o) — Punch base times: Prep 2 / Exec 2 / Recovery 1
 - **Punch bases are now Preparation 2.0 s (DEX/Melee), Execution 2.0 s (STR/Melee),
   Recovery 1.0 s (REA/Poise).** This replaces the earlier 0.9 / 1.5 / 1.0. The

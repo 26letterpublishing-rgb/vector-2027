@@ -61,16 +61,17 @@ test("Melee shows only when a target is in the same or an adjacent hex", () => {
 test("a Punch resolves after Preparation + Execution and applies damage", () => {
   const combat = duel();
   run(combat, 16.8);
-  // Exertion chosen in the roll prompt when declaring the Punch.
-  assert.equal(combat.choose("john", { id: "punch", exertion: true }).ok, true);
-  assert.equal(combat.unit("john").character.exertion.current, 1, "not spent until the dice roll");
+  assert.equal(combat.choose("john", { id: "punch" }).ok, true);
   assert.equal(combat.state.pending.unitId, "op");
   combat.choose("op", { id: "move", dest: hexCenter(combat.board, { col: 0, row: 2 }) }); // walking past John
   combat.unit("op").action.timing.execution = 30; // test shortcut: a slow walk, so OP is still moving (and in reach) when the punch lands
   run(combat, 4.01);
   const p = combat.state.pending;
   assert.equal(p.type, "resolution");
-  assert.equal(p.step, "attack-roll", "dice roll straight away at impact");
+  assert.equal(p.step, "attack-exertion", "the attacker is prompted (Roll for Me) before the To-Hit dice");
+  assert.equal(combat.rollSpec(), null, "no dice until Roll for Me");
+  combat.chooseExertion(true); // Roll for Me with Exertion ticked
+  assert.equal(combat.unit("john").character.exertion.current, 0);
   assert.deepEqual(combat.rollSpec().sides, [4, 12], "Exertion adds a d12");
   combat.submitRoll([4, 9]);
   assert.equal(p.attack.check.total, 9 + 4 + 1 + 2);

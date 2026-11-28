@@ -314,14 +314,14 @@ function openAttackPrompt(unitId) {
       ["Damage", `STR ${diceText(attributeDice(c, "STR"))} × ${fmt(strMult, 1)}`],
       ["Timing", `Prep ${fmt(timing.preparation.seconds, 2)}s · Exec ${fmt(timing.execution.seconds, 2)}s · Rec ${fmt(timing.recovery.seconds, 2)}s`],
     ],
-    note: `The dice roll when the punch lands, ${fmt(timing.preparation.seconds + timing.execution.seconds, 2)}s after you commit. The target's phase may change by then.`,
+    note: `The punch lands ${fmt(timing.preparation.seconds + timing.execution.seconds, 2)}s after you commit. You'll roll To-Hit then (and can spend Exertion). The target's phase may change by then.`,
     targets: targets.map((u) => ({ id: u.id, label: u.character.name })),
     selectedTarget: target.id,
-    option: c.exertion.current > 0 ? { label: "Spend 1 Exertion: +1d12 to To-Hit", sub: `${c.exertion.current} of ${c.exertion.max} left`, checked: false } : null,
-    confirmLabel: "Roll for Me",
+    option: null,
+    confirmLabel: "Punch!",
     cancelLabel: "Cancel",
-    onConfirm: ({ option, targetId }) => {
-      const result = combat.choose(unitId, { id: "punch", targetId, exertion: option });
+    onConfirm: ({ targetId }) => {
+      const result = combat.choose(unitId, { id: "punch", targetId });
       app.sel = null;
       app.sig = "";
       if (!result.ok) combat.log(result.error, { kind: "warn" });
@@ -347,6 +347,31 @@ function openDefensePrompt(p) {
     ],
     note: "Beat the To-Hit to dodge. Double it and the attacker critically fails.",
     option: T.exertion.current > 0 ? { label: "Spend 1 Exertion: +1d12 to Dodge", sub: `${T.exertion.current} of ${T.exertion.max} left`, checked: false } : null,
+    confirmLabel: "Roll for Me",
+    cancelLabel: null,
+    onConfirm: ({ option }) => { combat.chooseExertion(option); app.sig = ""; },
+  });
+}
+
+function openToHitPrompt(p) {
+  const attacker = combat.unit(p.attackerId);
+  const target = combat.unit(p.targetId);
+  const A = attacker.character;
+  const phase = p.targetPhase;
+  const dodgeMod = CONFIG.dodgeModifierByPhase[phase] ?? 0;
+  openPrompt({
+    kind: "tohit",
+    urgent: true, // red: the game is waiting for this player
+    key: `tohit:${p.attackerId}:${p.targetId}:${p.batchId}`,
+    kicker: "Punch lands · roll To-Hit",
+    title: `${A.name} → ${target.character.name}`,
+    target: `${target.character.name} is in ${PHASE_NAMES[phase] || phase} (Dodge ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}${phase === "recovery" ? ", drops high die" : ""})`,
+    lines: [
+      ["To-Hit", combat.rollDescription()],
+      ["vs Dodge", `REA ${diceText(attributeDice(target.character, "REA"))} · keep 2 + Dodge ${target.character.skills.Dodge}`],
+    ],
+    note: "Beat their Dodge to hit. Double it for a critical hit.",
+    option: A.exertion.current > 0 ? { label: "Spend 1 Exertion: +1d12 to To-Hit", sub: `${A.exertion.current} of ${A.exertion.max} left`, checked: false } : null,
     confirmLabel: "Roll for Me",
     cancelLabel: null,
     onConfirm: ({ option }) => { combat.chooseExertion(option); app.sig = ""; },
@@ -386,11 +411,13 @@ function syncPrompts() {
     if (p?.type !== "decision" || `attack:${p.unitId}` !== key || !controls(combat.unit(p.unitId)) || paused) closePrompt();
   }
   const keyFor = (kind) => `${kind}:${p.attackerId}:${p.targetId}:${p.batchId}`;
-  if (p?.type === "resolution" && p.step === "defense-exertion" && controls(combat.unit(p.targetId)) && !paused) {
+  if (p?.type === "resolution" && p.step === "attack-exertion" && controls(combat.unit(p.attackerId)) && !paused) {
+    if (promptKey() !== keyFor("tohit")) openToHitPrompt(p);
+  } else if (p?.type === "resolution" && p.step === "defense-exertion" && controls(combat.unit(p.targetId)) && !paused) {
     if (promptKey() !== keyFor("defense")) openDefensePrompt(p);
   } else if (p?.type === "resolution" && p.step === "damage-confirm" && controls(combat.unit(p.attackerId)) && !paused) {
     if (promptKey() !== keyFor("damage")) openDamagePrompt(p);
-  } else if (isPromptOpen("defense") || isPromptOpen("damage")) closePrompt();
+  } else if (isPromptOpen("tohit") || isPromptOpen("defense") || isPromptOpen("damage")) closePrompt();
 }
 
 function watchHTML() {
@@ -446,7 +473,6 @@ function bindActionBox(box) {
     app.sig = "";
   }));
   box.querySelectorAll("[data-act]").forEach((n) => n.addEventListener("click", () => onActionTap(n.dataset.act)));
-  box.querySelectorAll("[data-exert]").forEach((n) => n.addEventListener("click", () => { combat.chooseExertion(n.dataset.exert === "1"); app.sig = ""; }));
   box.querySelector("[data-stop]")?.addEventListener("click", () => { combat.stopMove(focusUnit().id); app.sig = ""; });
   box.querySelector("[data-hold]")?.addEventListener("click", () => {
     const p = combat.state.pending;
