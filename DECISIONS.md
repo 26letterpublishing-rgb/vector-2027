@@ -34,7 +34,9 @@ handoffs where they disagree. Newest rulings at the top of each date.
   `character.js` `playDiceRollSound()` (a band-passed clatter plus 8 falling square
   "bounce" ticks) through `audio-mix.js`'s "character" bus. It is copied exactly
   and plays at the start of every dice roll via the roller's `onRollStart` hook.
-  It's quiet compared with the punch sounds (the same level as in Spaceship Architect).
+  **Made louder at Jason's request:** the input level is ×4 (`DICE_VOLUME` in
+  sound.js). The peak is about 0.29 (was 0.08), near the swoop's level and below
+  the bash.
 - **Vitals Punch stopwatch:** the second hand pauses 0.5 s at the end of
   Execution (when the punch lands), then runs through Recovery.
 

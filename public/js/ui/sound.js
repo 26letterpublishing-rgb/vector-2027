@@ -12,6 +12,9 @@
 const CUSTOM_NAMES = ["swoop", "bash"];
 const CUSTOM_EXTENSIONS = ["wav", "mp3", "ogg"];
 const BASH_DELAY = 0.17; // seconds between the swoop and the bash
+// Dice clatter loudness relative to Spaceship Architect's original level
+// (raised on 2026-11-28 because the original was quiet next to the punch sounds).
+const DICE_VOLUME = 4;
 
 class SoundBoard {
   constructor() {
@@ -254,13 +257,13 @@ class SoundBoard {
     filter.type = "bandpass";
     filter.frequency.value = 1450;
     filter.Q.value = 0.7;
-    gain.gain.setValueAtTime(0.055, audio.currentTime);
+    gain.gain.setValueAtTime(0.055 * DICE_VOLUME, audio.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + duration);
     source.connect(filter).connect(gain).connect(this.characterBus());
     source.start();
     for (let bounce = 0; bounce < 8; bounce += 1) {
       const start = 0.045 + bounce * 0.073 + Math.random() * 0.018;
-      this.scheduleTone(1040 - bounce * 72 + Math.random() * 110, start, 0.022, 0.016 * (1 - bounce / 10), "square");
+      this.scheduleTone(1040 - bounce * 72 + Math.random() * 110, start, 0.022, 0.016 * DICE_VOLUME * (1 - bounce / 10), "square");
     }
   }
 
