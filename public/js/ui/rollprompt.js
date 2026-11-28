@@ -29,6 +29,20 @@ export function openPrompt(config) {
     ? `<label class="vector-roll-option">Target<select data-target>${config.targets.map((t) => `<option value="${escapeHtml(t.id)}" ${t.id === config.selectedTarget ? "selected" : ""}>${escapeHtml(t.label)}</option>`).join("")}</select></label>` : "";
   // Exertion picker copied from Spaceship Architect's roll window
   // ("Exertion Boost" block + selectable exertion meter).
+  // Lost Core marks: show the crosses, explain the penalty, and offer to
+  // spend 1 Exertion to ignore it on this roll.
+  // config.core = { lost, total, penalty, rollName }
+  const core = config.core && config.core.penalty > 0
+    ? `<div class="core-penalty-block">
+        <div class="core-marks" aria-label="${config.core.total - config.core.lost} of ${config.core.total} Core marks left">${Array.from({ length: config.core.total }, (_, i) =>
+          `<span class="core-x ${i >= config.core.total - config.core.lost ? "lost" : ""}">✕</span>`).join("")}</div>
+        <div class="core-text"><b data-core-amount>−${config.core.penalty}</b> to this ${escapeHtml(config.core.rollName)}
+          <small>You've lost ${config.core.lost} Core mark${config.core.lost === 1 ? "" : "s"} ✕. Each one is −1 on To-Hit and Dodge rolls (damage isn't affected).</small></div>
+        <button type="button" class="core-negate" data-core-negate aria-pressed="false" ${config.exertion?.current > 0 ? "" : "disabled"}>
+          <span class="core-negate-title">${config.exertion?.current > 0 ? "Push through the pain" : "No Exertion left"}</span>
+          <small>${config.exertion?.current > 0 ? `Spend 1 Exertion to ignore the −${config.core.penalty} on this roll` : "Exertion is needed to ignore the penalty"}</small>
+        </button>
+      </div>` : "";
   const option = config.exertion
     ? `<div class="skill-exertion-block">
         <div class="skill-control-heading">
@@ -44,7 +58,7 @@ export function openPrompt(config) {
           ${config.target ? `<p class="vector-modal-target">${escapeHtml(config.target)}</p>` : ""}</div>
       </header>
       <div class="vector-roll-summary">${lines}${config.note ? `<div class="note">${escapeHtml(config.note)}</div>` : ""}</div>
-      ${targetSelect}${option}
+      ${targetSelect}${core}${option}
       <div class="vector-roll-actions">
         ${config.cancelLabel ? `<button class="secondary" type="button" data-cancel>${escapeHtml(config.cancelLabel)}</button>` : ""}
         ${config.onPhysical ? `<button class="secondary" type="button" data-physical>Enter Physical Dice</button>` : ""}
@@ -52,18 +66,34 @@ export function openPrompt(config) {
       </div>
     </form>`;
   // Stage Exertion by tapping capsules (tap the same one again to unstage).
+  // "Push through the pain" reserves one point, so the Boost can use the rest.
   let staged = 0;
+  let negate = false;
   const meter = node.querySelector("[data-exertion-meter]");
   const renderMeter = () => {
     if (!meter) return;
-    meter.innerHTML = exertionMeterMarkup(config.exertion.current, config.exertion.max, staged);
-    node.querySelector("[data-exertion-readout]").textContent = staged ? `Stage ${staged}: +${staged}D12` : "None selected";
+    meter.innerHTML = exertionMeterMarkup(config.exertion.current, config.exertion.max, staged, negate ? 1 : 0);
+    const parts = [];
+    if (negate) parts.push("1 to ignore penalty");
+    if (staged) parts.push(`+${staged}D12`);
+    node.querySelector("[data-exertion-readout]").textContent = parts.length ? parts.join(" · ") : "None selected";
   };
   meter?.addEventListener("click", (event) => {
     const unit = event.target.closest("[data-exertion-spend]");
     if (!unit) return;
     const spend = Number(unit.dataset.exertionSpend);
     staged = staged === spend ? 0 : spend;
+    renderMeter();
+  });
+  const negateButton = node.querySelector("[data-core-negate]");
+  negateButton?.addEventListener("click", () => {
+    negate = !negate;
+    // Keep the Boost within what's left after the reserved point.
+    if (negate) staged = Math.min(staged, Math.max(0, config.exertion.current - 1));
+    negateButton.setAttribute("aria-pressed", String(negate));
+    negateButton.classList.toggle("on", negate);
+    node.querySelector(".core-penalty-block").classList.toggle("negated", negate);
+    node.querySelector("[data-core-amount]").textContent = negate ? "±0" : `−${config.core.penalty}`;
     renderMeter();
   });
   renderMeter();
@@ -73,6 +103,7 @@ export function openPrompt(config) {
     event.preventDefault();
     const result = {
       option: staged,
+      negateCore: negate,
       targetId: node.querySelector("[data-target]")?.value || config.selectedTarget || null,
     };
     closePrompt();
@@ -82,7 +113,7 @@ export function openPrompt(config) {
   // Roll real dice at the table and type in each face (like Codex's
   // "Enter Physical Dice"). Exertion chosen above still applies.
   node.querySelector("[data-physical]")?.addEventListener("click", () => {
-    const result = { option: staged, targetId: node.querySelector("[data-target]")?.value || config.selectedTarget || null };
+    const result = { option: staged, negateCore: negate, targetId: node.querySelector("[data-target]")?.value || config.selectedTarget || null };
     closePrompt();
     config.onPhysical(result);
   });
@@ -98,15 +129,20 @@ export function openPrompt(config) {
 // Spaceship Architect character.js exertionMeterMarkup(), selectable form:
 // filled capsules are buttons; tapping one stages that many points (counting
 // from the right), shown in gold.
-function exertionMeterMarkup(current, maximum, selected = 0) {
+// reserved: points already committed elsewhere (1 when "Push through the
+// pain" is on). The rightmost filled capsule shows it; the Boost uses the rest.
+function exertionMeterMarkup(current, maximum, selected = 0, reserved = 0) {
   const slots = Math.max(5, maximum);
+  const usable = current - reserved;
   return Array.from({ length: slots }, (_, index) => {
     const capacity = index < maximum;
     const filled = capacity && index < current;
-    const spend = filled ? current - index : 0;
-    const chosen = selected > 0 && index >= current - selected && index < current;
-    const attrs = filled ? `type="button" data-exertion-spend="${spend}" aria-label="${chosen ? "Cancel" : "Stage"} ${spend} Exertion"` : `type="button" disabled`;
-    return `<button class="exertion-unit ${capacity ? "has-capacity" : "inactive"} ${filled ? "filled available" : ""} ${chosen ? "selected" : ""}" ${attrs}><span class="exertion-charge"></span><span class="exertion-capacity"></span></button>`;
+    const isReserved = filled && index >= usable;
+    const spendable = filled && !isReserved;
+    const spend = spendable ? usable - index : 0;
+    const chosen = selected > 0 && index >= usable - selected && index < usable;
+    const attrs = spendable ? `type="button" data-exertion-spend="${spend}" aria-label="${chosen ? "Cancel" : "Stage"} ${spend} Exertion"` : `type="button" disabled`;
+    return `<button class="exertion-unit ${capacity ? "has-capacity" : "inactive"} ${filled ? "filled" : ""} ${spendable ? "available" : ""} ${chosen ? "selected" : ""} ${isReserved ? "reserved" : ""}" ${attrs} ${isReserved ? 'title="Ignoring the Core penalty"' : ""}><span class="exertion-charge"></span><span class="exertion-capacity"></span></button>`;
   }).join("");
 }
 

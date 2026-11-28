@@ -63,6 +63,36 @@
 .vector-roll-option select { margin-left: auto; }
 .vector-roll-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 
+/* Lost Core marks: the crosses, the penalty, and "Push through the pain". */
+.core-penalty-block {
+  display: grid; grid-template-columns: 1fr; gap: 8px; margin: 12px 0 4px; padding: 10px 12px; border-radius: 12px;
+  background: rgba(251, 113, 133, .08); border: 1px solid rgba(251, 113, 133, .45); transition: background .2s, border-color .2s;
+}
+.core-marks { display: flex; gap: 3px; flex-wrap: wrap; }
+.core-x { font: 900 17px/1 ui-monospace, Consolas, monospace; color: #fb7185; text-shadow: 0 0 6px rgba(251, 113, 133, .7); }
+.core-x.lost { color: rgba(255, 255, 255, .16); text-shadow: none; position: relative; }
+.core-x.lost::after { content: ""; position: absolute; left: -2px; right: -2px; top: 50%; height: 2px; background: #ff3fa4; transform: rotate(-20deg); box-shadow: 0 0 4px #ff3fa4; }
+.core-text { color: #f3d6dc; font-size: 13px; }
+.core-text b { color: #ff7a93; font-size: 18px; margin-right: 4px; transition: color .2s; }
+.core-text small { display: block; color: #b99aa1; font-size: 11px; margin-top: 2px; line-height: 1.4; }
+.vector-modal .core-negate {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 9px 12px; border-radius: 10px; text-align: left;
+  background: rgba(10, 6, 8, .7); border: 1.5px dashed rgba(255, 207, 66, .6); color: #ffe7a3; cursor: pointer;
+}
+/* A flat toggle, not one of the glossy pill buttons. */
+.vector-modal .core-negate { min-height: 0; box-shadow: none; text-shadow: none; font-weight: 400; }
+.vector-modal .core-negate::before { content: none; }
+.vector-modal .core-negate .core-negate-title { font-weight: 700; font-size: 13px; }
+.vector-modal .core-negate small { color: #d9c48a; font-size: 11px; }
+.vector-modal .core-negate.on { border-style: solid; border-color: #ffcf42; background: rgba(255, 207, 66, .16); box-shadow: 0 0 14px rgba(255, 207, 66, .3); }
+.vector-modal .core-negate.on .core-negate-title::before { content: "✓ "; }
+.vector-modal .core-negate:disabled { opacity: .5; cursor: default; border-color: rgba(255, 255, 255, .2); color: #aaa; }
+.core-penalty-block.negated { background: rgba(255, 207, 66, .07); border-color: rgba(255, 207, 66, .45); }
+.core-penalty-block.negated .core-text b { color: #ffcf42; }
+.core-penalty-block.negated .core-x.lost::after { background: #ffcf42; box-shadow: 0 0 4px #ffcf42; }
+/* The Exertion point spent on ignoring the penalty. */
+.exertion-unit.reserved .exertion-charge { background: linear-gradient(180deg, #ffe58a, #c99410) !important; box-shadow: 0 0 8px rgba(255, 207, 66, .7) !important; }
+
 /* Physical dice entry: one box per die, tinted by Dice colors when on. */
 .physical-dice { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin: 10px 0; }
 .physical-die { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #c9d6cf; --die: #38ff9b; }

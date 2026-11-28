@@ -601,6 +601,18 @@ tick loop (~2156–2213), `interruptActiveTurn()` (~1554), `addProgress` (~1895)
   but allies can still be chosen on purpose. Claude Code call: friendly fire
   allowed unless Jason rules otherwise.
 
+### Lost Core marks in roll windows + "Push through the pain" (2026-11-28)
+- When a character with lost ✕ Core marks makes a To-Hit or Dodge roll, the
+  roll window shows their 10 ✕ marks (lost ones struck out) and explains the
+  penalty: "−3 to this To-Hit roll. You've lost 3 Core marks ✕. Each one is
+  −1 on To-Hit and Dodge rolls (damage isn't affected)."
+- **NEW RULE (Jason): spend 1 Exertion to negate the lost-Core penalty** for
+  that one roll ("Push through the pain"). It shares the Exertion pool with
+  Exertion Boost (the negating point is paid first; the Boost can use what
+  is left). No penalty or no Exertion: nothing is spent. Logged in the
+  history, and the roll math shows `CORE=0(EXR)`.
+- Damage rolls never had the Core penalty, so they don't show this block.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

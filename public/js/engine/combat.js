@@ -532,12 +532,12 @@ export class Combat {
     const A = this.unit(p.attackerId).character;
     const T = this.unit(p.targetId).character;
     if (p.step === "attack-roll") {
-      return checkTotal({ results, skill: skillLevel(A, "Melee"), modifier: ACTIONS.punch.toHitAdvantage, corePenalty: corePenalty(A) }).total;
+      return checkTotal({ results, skill: skillLevel(A, "Melee"), modifier: ACTIONS.punch.toHitAdvantage, corePenalty: this.rollPenalty(A, p.attack) }).total;
     }
     if (p.step === "defense-roll") {
       return checkTotal({
         results, skill: skillLevel(T, "Dodge"), modifier: CONFIG.dodgeModifierByPhase[p.targetPhase] ?? 0,
-        corePenalty: corePenalty(T), discardHighest: p.targetPhase === "recovery",
+        corePenalty: this.rollPenalty(T, p.defense), discardHighest: p.targetPhase === "recovery",
       }).total;
     }
     if (p.step === "damage-roll") {
@@ -553,11 +553,11 @@ export class Combat {
     const A = this.unit(p.attackerId).character;
     const T = this.unit(p.targetId).character;
     const pool = (c, key, extra) => `${key} ${diceText(attributeDice(c, key))}${extra ? ` + ${extra}d12 Exertion` : ""}`;
-    const core = (c) => (corePenalty(c) ? ` · Core −${corePenalty(c)}` : "");
-    if (p.step === "attack-roll" || p.step === "attack-exertion") return `${pool(A, "DEX", p.attack.exertion)} · keep 2 · Melee +${skillLevel(A, "Melee")} · Punch +${ACTIONS.punch.toHitAdvantage}${core(A)}`;
+    const core = (c, part) => (!corePenalty(c) ? "" : part?.negateCore ? ` · Core −${corePenalty(c)} ignored (Exertion)` : ` · Core −${corePenalty(c)}`);
+    if (p.step === "attack-roll" || p.step === "attack-exertion") return `${pool(A, "DEX", p.attack.exertion)} · keep 2 · Melee +${skillLevel(A, "Melee")} · Punch +${ACTIONS.punch.toHitAdvantage}${core(A, p.attack)}`;
     if (p.step === "defense-roll" || p.step === "defense-exertion") {
       const mod = CONFIG.dodgeModifierByPhase[p.targetPhase] ?? 0;
-      return `${pool(T, "REA", p.defense.exertion)} · ${p.targetPhase === "recovery" ? "drop highest, " : ""}keep 2 · Dodge +${skillLevel(T, "Dodge")} · ${p.targetPhase} ${mod >= 0 ? "+" : ""}${mod}${core(T)}`;
+      return `${pool(T, "REA", p.defense.exertion)} · ${p.targetPhase === "recovery" ? "drop highest, " : ""}keep 2 · Dodge +${skillLevel(T, "Dodge")} · ${p.targetPhase} ${mod >= 0 ? "+" : ""}${mod}${core(T, p.defense)}`;
     }
     if (p.step === "damage-roll" || p.step === "damage-confirm") {
       const mult = CONFIG.damageMultiplierByPhase[p.targetPhase] ?? 1;
@@ -575,21 +575,36 @@ export class Combat {
     return true;
   }
 
-  // Exertion may be spent before the dice for that roll are rolled.
-  chooseExertion(spend) {
+  // Exertion may be spent before the dice for that roll are rolled:
+  //   spend       Exertion Boost: each point adds 1d12 to the roll
+  //   negateCore  spend 1 Exertion to ignore the lost-Core-mark penalty on
+  //               this roll (Jason, 2026-11-28). Paid first; the boost gets
+  //               whatever Exertion is left.
+  chooseExertion(spend, { negateCore = false } = {}) {
     const p = this.state.pending;
     if (p?.type !== "resolution") return false;
-    if (p.step === "attack-exertion") {
-      const attacker = this.unit(p.attackerId);
-      const n = exertionCount(spend, attacker.character); attacker.character.exertion.current -= n; p.attack.exertion = n;
-      p.step = "attack-roll";
-    } else if (p.step === "defense-exertion") {
-      const target = this.unit(p.targetId);
-      const n = exertionCount(spend, target.character); target.character.exertion.current -= n; p.defense.exertion = n;
-      p.step = "defense-roll";
-    } else return false;
+    let roller;
+    let part;
+    if (p.step === "attack-exertion") { roller = this.unit(p.attackerId); part = p.attack; p.step = "attack-roll"; }
+    else if (p.step === "defense-exertion") { roller = this.unit(p.targetId); part = p.defense; p.step = "defense-roll"; }
+    else return false;
+    const c = roller.character;
+    const penalty = corePenalty(c);
+    part.negateCore = Boolean(negateCore && penalty > 0 && c.exertion.current >= 1);
+    if (part.negateCore) {
+      c.exertion.current -= 1;
+      this.log(`${c.name} pushes through the pain: 1 Exertion ignores the −${penalty} Core penalty.`, { kind: "action", unitId: roller.id });
+    }
+    const n = exertionCount(spend, c);
+    c.exertion.current -= n;
+    part.exertion = n;
     this.emit({ type: "pending", pending: p });
     return true;
+  }
+
+  // The Core penalty that applies to this roll (0 if Exertion negated it).
+  rollPenalty(character, part) {
+    return part?.negateCore ? 0 : corePenalty(character);
   }
 
   submitRoll(results) {
@@ -601,11 +616,11 @@ export class Combat {
     const T = target.character;
 
     if (p.step === "attack-roll") {
-      const check = checkTotal({ results, skill: skillLevel(A, "Melee"), modifier: ACTIONS.punch.toHitAdvantage, corePenalty: corePenalty(A) });
+      const check = checkTotal({ results, skill: skillLevel(A, "Melee"), modifier: ACTIONS.punch.toHitAdvantage, corePenalty: this.rollPenalty(A, p.attack) });
       p.attack = { ...p.attack, results, check };
       // The defender is always prompted before their Dodge (they may spend Exertion).
       p.step = "defense-exertion";
-      this.log(`${A.name} To-Hit ${check.total}`, { kind: "roll", unitId: A.id, detail: [rollMath("DEX", "MEL", results, check, { ADV: ACTIONS.punch.toHitAdvantage })] });
+      this.log(`${A.name} To-Hit ${check.total}`, { kind: "roll", unitId: A.id, detail: [rollMath("DEX", "MEL", results, check, { ADV: ACTIONS.punch.toHitAdvantage }, p.attack.negateCore)] });
       this.emit({ type: "pending", pending: p });
       return true;
     }
@@ -614,7 +629,7 @@ export class Combat {
       const phase = p.targetPhase;
       const check = checkTotal({
         results, skill: skillLevel(T, "Dodge"), modifier: CONFIG.dodgeModifierByPhase[phase] ?? 0,
-        corePenalty: corePenalty(T), discardHighest: phase === "recovery",
+        corePenalty: this.rollPenalty(T, p.defense), discardHighest: phase === "recovery",
       });
       p.defense = { ...p.defense, results, check };
       const outcome = resolveOpposed(
@@ -624,7 +639,7 @@ export class Combat {
       );
       p.outcome = outcome;
       this.log(`${T.name} Dodge ${check.total} (${phase.toUpperCase()} ${signed(CONFIG.dodgeModifierByPhase[phase] ?? 0)}${phase === "recovery" ? ", drop high die" : ""})`, {
-        kind: "roll", unitId: T.id, detail: [rollMath("REA", "DDG", results, check, { PHS: CONFIG.dodgeModifierByPhase[phase] ?? 0 })],
+        kind: "roll", unitId: T.id, detail: [rollMath("REA", "DDG", results, check, { PHS: CONFIG.dodgeModifierByPhase[phase] ?? 0 }, p.defense.negateCore)],
       });
       const vs = `ATK ${p.attack.check.total} vs DEF ${check.total}${outcome.tieStep ? ` · tie → ${outcome.tieStep}` : ""}`;
       if (outcome.winner === "defender") {
@@ -757,11 +772,12 @@ function signed(value) {
 }
 
 // Terminal-style roll math, e.g. "DEX+MEL=3/1~Ttwo=3+1,MEL=1,ADV=+2,CORE=-0 → 7"
-function rollMath(attr, skill, results, check, extras) {
+function rollMath(attr, skill, results, check, extras, coreNegated = false) {
   const parts = [`${attr}+${skill}=${results.join("/")}`];
   if (check.discarded.length) parts.push(`,DROP=${check.discarded.join("")}`);
   parts.push(`~Ttwo=${check.kept.join("+") || "0"}`);
   const mods = [`${skill}=${check.skill}`, ...Object.entries(extras).map(([k, v]) => `${k}=${signed(v)}`)];
   if (check.corePenalty) mods.push(`CORE=-${check.corePenalty}`);
+  else if (coreNegated) mods.push("CORE=0(EXR)");
   return `${parts.join("")},${mods.join(",")} → ${check.total}${check.emptied ? " (no dice left)" : ""}`;
 }

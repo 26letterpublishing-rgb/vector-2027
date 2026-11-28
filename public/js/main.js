@@ -111,7 +111,7 @@ function handleIntent(seat, { action, args = {} }) {
   else if (action === "chooseExertion") {
     const who = p?.step === "attack-exertion" ? p.attackerId : p?.step === "defense-exertion" ? p.targetId : null;
     const spend = typeof args.spend === "number" ? Math.max(0, Math.floor(args.spend)) : Boolean(args.spend);
-    error = who !== seat ? "That roll isn't yours." : answer(combat.chooseExertion(spend));
+    error = who !== seat ? "That roll isn't yours." : answer(combat.chooseExertion(spend, { negateCore: Boolean(args.negateCore) }));
   } else if (action === "confirmDamageRoll") {
     error = p?.step !== "damage-confirm" || p.attackerId !== seat ? "That roll isn't yours." : answer(combat.confirmDamageRoll());
   } else if (action === "submitRoll") {
@@ -469,11 +469,17 @@ function openDefensePrompt(p) {
     ],
     note: "Beat the To-Hit to dodge. Double it and the attacker critically fails.",
     exertion: T.exertion.max > 0 ? { current: T.exertion.current, max: T.exertion.max } : null,
+    core: coreInfo(T, "Dodge roll"),
     confirmLabel: "Roll for Me",
     cancelLabel: null,
-    onConfirm: ({ option }) => { combat.chooseExertion(option); app.sig = ""; },
-    onPhysical: ({ option }) => { usePhysicalDice(p, "defense-roll"); combat.chooseExertion(option); app.sig = ""; },
+    onConfirm: ({ option, negateCore }) => { combat.chooseExertion(option, { negateCore }); app.sig = ""; },
+    onPhysical: ({ option, negateCore }) => { usePhysicalDice(p, "defense-roll"); combat.chooseExertion(option, { negateCore }); app.sig = ""; },
   });
+}
+
+// Lost Core marks for a roll window: the crosses and the penalty they cause.
+function coreInfo(c, rollName) {
+  return { lost: CONFIG.coreMarks - c.hp.core, total: CONFIG.coreMarks, penalty: corePenalty(c), rollName };
 }
 
 // "Enter Physical Dice": remember that the next roll for this attack should
@@ -502,10 +508,11 @@ function openToHitPrompt(p) {
     ],
     note: "Beat their Dodge to hit. Double it for a critical hit.",
     exertion: A.exertion.max > 0 ? { current: A.exertion.current, max: A.exertion.max } : null,
+    core: coreInfo(A, "To-Hit roll"),
     confirmLabel: "Roll for Me",
     cancelLabel: null,
-    onConfirm: ({ option }) => { combat.chooseExertion(option); app.sig = ""; },
-    onPhysical: ({ option }) => { usePhysicalDice(p, "attack-roll"); combat.chooseExertion(option); app.sig = ""; },
+    onConfirm: ({ option, negateCore }) => { combat.chooseExertion(option, { negateCore }); app.sig = ""; },
+    onPhysical: ({ option, negateCore }) => { usePhysicalDice(p, "attack-roll"); combat.chooseExertion(option, { negateCore }); app.sig = ""; },
   });
 }
 
@@ -1364,7 +1371,7 @@ async function startGuest(name) {
   combat.hold = (unitId) => answered("hold", { unitId });
   combat.resumeHold = (unitId) => send("resumeHold", { unitId });
   combat.stopMove = (unitId) => send("stopMove", { unitId });
-  combat.chooseExertion = (spend) => answered("chooseExertion", { spend });
+  combat.chooseExertion = (spend, opts = {}) => answered("chooseExertion", { spend, negateCore: Boolean(opts.negateCore) });
   combat.confirmDamageRoll = () => answered("confirmDamageRoll", {});
   combat.submitRoll = (results) => send("submitRoll", { results });
   combat.place = () => false;
