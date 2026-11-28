@@ -516,6 +516,13 @@ tick loop (~2156–2213), `interruptActiveTurn()` (~1554), `addProgress` (~1895)
   a roaring power chord, a critical a sparkle arpeggio; 0 damage is a dull
   bonk. A safety limiter on all game audio stops stacked sounds clipping.
 
+### Walk cycle follows speed (2026-11-28)
+- Jason: "take two steps per hex". The walk frames (stand, right arm, stand,
+  left arm) now advance by **distance walked**, a quarter hex per frame, so
+  one full cycle = two steps = one hex. Replaces the fixed 1/4 s per frame.
+  Rating 1 (Move Speed 2) walks at 1.5 s per hex; Rating 16 (Move Speed 9) at
+  0.33 s per hex, with the same two steps per hex. Feet never slide.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

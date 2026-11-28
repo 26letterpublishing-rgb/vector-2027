@@ -10,10 +10,13 @@ const NS = "http://www.w3.org/2000/svg";
 // Sprite sheets are 4 frames of 64x64, drawn top-down facing right (east):
 // standing, left arm forward, right arm forward, prone.
 const FRAME = { stand: 0, leftArm: 1, rightArm: 2, prone: 3 };
-// Walk cycle: standing, right arm forward, standing, left arm forward; 1/4 s each.
+// Walk cycle: standing, right arm forward, standing, left arm forward.
+// It is driven by distance, not time (Jason, 2026-11-28: "two steps per hex"):
+// one full cycle = two steps = one hex travelled, so faster characters'
+// steps quicken to match their speed and feet never slide.
 const WALK_CYCLE = [FRAME.stand, FRAME.rightArm, FRAME.stand, FRAME.leftArm];
+const STEPS_PER_HEX = 2;
 const TURN_DEG_PER_SEC = 540; // icons turn smoothly to their new heading
-const WALK_FRAME_MS = 250;
 const SPRITE = 40;
 // Tilt: at full tilt the map's height is squashed to TILT_SQUASH and each hex
 // shows a lower edge EDGE_DEPTH px thick.
@@ -276,8 +279,17 @@ export class HexMap {
       let frame = FRAME.stand;
       if (unit.defeated) frame = FRAME.prone;
       else if (moving) {
-        if (!this.walkStart.has(unit.id)) this.walkStart.set(unit.id, now);
-        const index = Math.floor((now - this.walkStart.get(unit.id)) / WALK_FRAME_MS) % WALK_CYCLE.length;
+        // Add up the distance walked since the move began. Each step is half
+        // a hex (neighbouring hex centres are sqrt(3) x radius apart) and
+        // takes two frames, so the frame changes every quarter hex.
+        const walk = this.walkStart.get(unit.id) || { x: unit.pos.x, y: unit.pos.y, dist: 0 };
+        walk.dist += Math.hypot(unit.pos.x - walk.x, unit.pos.y - walk.y);
+        walk.x = unit.pos.x;
+        walk.y = unit.pos.y;
+        this.walkStart.set(unit.id, walk);
+        const hexStep = Math.sqrt(3) * this.board.radius;
+        const framesPerHex = STEPS_PER_HEX * 2;
+        const index = Math.floor((walk.dist / hexStep) * framesPerHex) % WALK_CYCLE.length;
         frame = WALK_CYCLE[index];
       } else this.walkStart.delete(unit.id);
       token.viewport.setAttribute("viewBox", `${64 * frame} 0 64 64`);
