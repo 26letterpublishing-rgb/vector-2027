@@ -593,6 +593,10 @@ body.guest #viewGm, body.guest .gm-only, body.guest .pc-pill { display: none; }
   position: relative;
   font: italic 900 var(--size)/1 "Arial Black", "Segoe UI Black", Impact, system-ui, sans-serif;
   letter-spacing: -.02em; color: #fff;
+  /* Room below the line (commas hang down) and to the right (italics lean
+     out), so the rainbow / gold fill covers every glyph completely; the
+     negative margins keep the layout where it was. */
+  padding: 0 .12em .22em .04em; margin: 0 -.12em -.22em -.04em;
   -webkit-text-stroke: max(1px, calc(var(--size) * .022)) #ff3fa4;
   text-shadow: 0 0 calc(var(--size) * .12) rgba(255, 63, 164, .95), 0 0 calc(var(--size) * .3) rgba(255, 63, 164, .6), 0 calc(var(--size) * .05) 0 #4a0a2c;
   animation: dmgSlam .42s cubic-bezier(.2, 1.6, .35, 1) both, dmgJitter .09s linear .42s 8;
