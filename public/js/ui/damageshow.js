@@ -37,11 +37,12 @@ export function damageFontSize(amount, viewportWidth) {
 }
 
 export class DamageShow {
-  constructor({ getName, anchor, shakeTarget, onMarkBreak }) {
+  constructor({ getName, anchor, shakeTarget, onMarkBreak, onStart }) {
     this.getName = getName;            // unitId -> display name
     this.anchor = anchor;              // () => DOMRect to centre the number over (the ring)
     this.shakeTarget = shakeTarget;    // element to shake
     this.onMarkBreak = onMarkBreak || (() => {});
+    this.onStart = onStart || (() => null); // (plan, event) -> { stop() } soundtrack handle
     this.queue = [];
     this.show = null;
     this.after = [];                   // callbacks to run once the stage is clear
@@ -75,11 +76,13 @@ export class DamageShow {
     const reduced = document.body.classList.contains("reduced") || matchMedia("(prefers-reduced-motion: reduce)").matches;
     const plan = damagePlan(event, { reduced });
     this.show = { event, plan, start: performance.now(), broken: 0, reduced, exiting: false };
+    this.show.audio = this.onStart(plan, event);
     this.stage();
   }
 
   // Stop everything at once (combat reset).
   cancel() {
+    this.show?.audio?.stop?.();
     this.queue = [];
     this.after = [];
     this.show = null;

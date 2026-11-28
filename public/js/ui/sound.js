@@ -34,7 +34,7 @@ class SoundBoard {
       this.ctx = new Ctx();
       this.master = this.ctx.createGain();
       this.master.gain.value = this.volume;
-      this.master.connect(this.ctx.destination);
+      this.master.connect(this.outputLimiter(this.ctx)).connect(this.ctx.destination);
       this.crusher = this.makeCrusher(16); // 16 amplitude steps -> gritty retro edge
       this.crusher.connect(this.master);
       this.loadCustom();
@@ -43,6 +43,18 @@ class SoundBoard {
   }
 
   setEnabled(on) { this.enabled = on; }
+
+  // Safety limiter on everything we play: when several big sounds stack
+  // (punch + damage show + dice) it keeps them from clipping.
+  outputLimiter(ctx) {
+    const c = ctx.createDynamicsCompressor();
+    c.threshold.value = -3;
+    c.knee.value = 2;
+    c.ratio.value = 20;
+    c.attack.value = 0.001;
+    c.release.value = 0.1;
+    return c;
+  }
 
   // Amplitude quantizer: makes clean synth tones sound like an old sound chip.
   makeCrusher(steps) {
@@ -273,15 +285,6 @@ class SoundBoard {
     const t = this.ctx.currentTime + 0.01;
     this.swoop(t);
     this.bash(t + BASH_DELAY, { critical });
-  }
-
-  // One HP mark shattering in the damage show: a short 16-bit blip that
-  // steps down in pitch as more marks break (Stability higher, Core lower).
-  markBreak(index = 0, type = "S") {
-    if (!this.ready()) return;
-    const base = (type === "S" ? 980 : 520) * Math.pow(0.94, index);
-    this.scheduleTone(base, 0, 0.05, 0.05, "square");
-    this.scheduleTone(base * 0.5, 0.03, 0.08, 0.035, "square");
   }
 
   // A whiff: the swoop alone.

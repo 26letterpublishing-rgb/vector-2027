@@ -19,6 +19,7 @@ import { ATTRIBUTE_COLORS, startAttributeTinting } from "./ui/attrcolors.js";
 import { HostRoom, GuestRoom, lanInfo } from "./net/room.js";
 import { SPRITES } from "./ui/sprites.js";
 import { DamageShow } from "./ui/damageshow.js";
+import { playShowAudio } from "./ui/showaudio.js";
 
 
 // Identity colours (colour / dark tint) from the Visual Design handoff.
@@ -1015,7 +1016,8 @@ const damageShow = new DamageShow({
   getName: (id) => combat.unit(id)?.character.name || "",
   anchor: () => $("ring").getBoundingClientRect(),
   shakeTarget: $("app"),
-  onMarkBreak: (mark, i) => sound.markBreak(i, mark.type),
+  // The whole soundtrack is scheduled on the audio clock when the show starts.
+  onStart: (plan, event) => playShowAudio(plan, event),
 });
 
 combat.on((event) => {

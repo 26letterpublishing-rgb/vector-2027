@@ -506,6 +506,15 @@ tick loop (~2156–2213), `interruptActiveTurn()` (~1554), `addProgress` (~1895)
 - Damage itself is still applied by the engine at once; the show only
   delays what you see and when the clock moves on.
 - Reduced effects (Settings) shortens it and drops the shake.
+- **Soundtrack** (Jason: "add audio that matches the visuals"), synthesized
+  in the same 16-bit style and scheduled on the audio clock so each sound
+  lands on its beat (`ui/showaudio.js`): a riser as the number flies in, a
+  SLAM boom when it lands, slot-machine ticks while it counts up and a lock
+  chime, a whoosh as the ring spins, glass for each Stability mark and a
+  crunch for each Core mark (stepping down in pitch), a stamp and low minor
+  chord on DOWN, and an exit whoosh. 1,000+ adds a sub-bass rumble, 100,000+
+  a roaring power chord, a critical a sparkle arpeggio; 0 damage is a dull
+  bonk. A safety limiter on all game audio stops stacked sounds clipping.
 
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
