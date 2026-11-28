@@ -226,17 +226,18 @@ export class HexMap {
     const g = el("g", { class: "token", "data-unit": unit.id });
     const base = el("circle", { r: 14, fill: unit.character.color, class: "token-base" });
     const ring = el("circle", { r: 19, class: "token-ring", stroke: "#2a3a30" });
+    const watch = el("g", { class: "token-watch" }); // the ring as a stopwatch while acting
     const spin = el("g");
     const viewport = el("svg", { x: -SPRITE / 2, y: -SPRITE / 2, width: SPRITE, height: SPRITE, viewBox: `${64 * FRAME.stand} 0 64 64`, overflow: "hidden" });
     const image = el("image", { href: `assets/sprites/${unit.character.sprite}-256x64.png`, width: 256, height: 64 });
     image.setAttribute("preserveAspectRatio", "none");
     viewport.append(image);
     spin.append(viewport);
-    g.append(base, ring, spin);
+    g.append(base, ring, watch, spin);
     g.style.opacity = "0";
     g.style.transition = "opacity .4s";
     this.tokenLayer.append(g);
-    const token = { g, base, ring, spin, viewport, image, sprite: unit.character.sprite };
+    const token = { g, base, ring, watch, spin, viewport, image, sprite: unit.character.sprite };
     this.tokens.set(unit.id, token);
     requestAnimationFrame(() => { g.style.opacity = "1"; });
     return token;
@@ -281,9 +282,16 @@ export class HexMap {
       } else this.walkStart.delete(unit.id);
       token.viewport.setAttribute("viewBox", `${64 * frame} 0 64 64`);
 
-      const phaseColor = unit.defeated ? "#2a3a30" : PHASE_COLORS[unit.phase] || (unit.ready ? "#ffffff" : "#2a3a30");
-      token.ring.setAttribute("stroke", phaseColor);
-      token.ring.setAttribute("stroke-opacity", unit.phase === "decision" && !unit.ready ? ".5" : "1");
+      // The ring is the character's ATB colour. While they act (not while
+      // moving), the ring itself becomes their stopwatch.
+      const acting = !unit.defeated && unit.action && unit.action.id !== "move"
+        && ["preparation", "execution", "recovery"].includes(unit.phase);
+      const watchSvg = acting ? this.ringWatchSVG(unit) : "";
+      if (watchSvg !== token.lastWatch) { token.watch.innerHTML = watchSvg; token.lastWatch = watchSvg; }
+      token.ring.setAttribute("stroke", unit.defeated ? "#2a3a30" : acting ? "#0b0f0c" : unit.character.color);
+      token.ring.setAttribute("stroke-opacity", unit.defeated ? ".6" : unit.phase === "decision" && !unit.ready ? ".55" : "1");
+      token.ring.classList.toggle("ready", Boolean(unit.ready) && !unit.defeated);
+      token.ring.style.color = unit.character.color; // the ready glow uses the ATB colour
 
       // Dashed magenta attack line while a punch is in progress.
       if (unit.action?.id === "punch" && ["preparation", "execution"].includes(unit.phase) || unit.awaitingResolution) {
@@ -294,7 +302,6 @@ export class HexMap {
         lines += `<line class="move-line" x1="${unit.pos.x.toFixed(1)}" y1="${unit.pos.y.toFixed(1)}" x2="${unit.action.to.x.toFixed(1)}" y2="${unit.action.to.y.toFixed(1)}"/>`;
       }
     }
-    this.renderHexWatches(units);
     if (preview) lines += `<line class="move-line" x1="${preview.from.x.toFixed(1)}" y1="${preview.from.y.toFixed(1)}" x2="${preview.to.x.toFixed(1)}" y2="${preview.to.y.toFixed(1)}"/>`;
     if (lines !== this.lastLines) {
       this.lineLayer.innerHTML = lines;
@@ -302,7 +309,46 @@ export class HexMap {
     }
   }
 
-  // ----- Hex stopwatch: the hex under an acting character is their stopwatch -----
+  // ----- Ring stopwatch: the coloured ring around an acting character -----
+  // Preparation (yellow), Execution (magenta), Recovery (purple) arcs run
+  // clockwise from 12 o'clock around the icon, sized by real durations, and
+  // wipe away as time passes. A cream tick marks impact; a white tick, "now".
+  ringWatchSVG(unit) {
+    const t = unit.action.timing;
+    const total = (t.preparation || 0) + (t.execution || 0) + (t.recovery || 0);
+    if (total <= 0) return "";
+    const order = ["preparation", "execution", "recovery"];
+    const idx = order.indexOf(unit.phase);
+    const resolving = unit.awaitingResolution || unit.finishedExecution;
+    const elapsed = resolving ? t.preparation + t.execution
+      : order.slice(0, idx).reduce((s, ph) => s + (t[ph] || 0), 0) + (unit.elapsed || 0);
+    const R = 19;
+    const deg = (s) => (s / total) * 360;
+    const pt = (theta, r = R) => {
+      const a = ((theta - 90) * Math.PI) / 180;
+      return `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`;
+    };
+    const arc = (from, to, color) => {
+      if (to - from < 0.5) return "";
+      if (to - from >= 359.5) return `<circle r="${R}" fill="none" stroke="${color}" stroke-width="4"/>`;
+      return `<path d="M${pt(from)} A${R} ${R} 0 ${to - from > 180 ? 1 : 0} 1 ${pt(to)}" fill="none" stroke="${color}" stroke-width="4"/>`;
+    };
+    const wipe = Math.min(360, deg(elapsed));
+    let out = "";
+    let start = 0;
+    for (const phase of order) {
+      const end = start + deg(t[phase] || 0);
+      out += arc(Math.max(start, wipe), end, PHASE_COLORS[phase]);
+      start = end;
+    }
+    const tick = (theta, color, w) => `<path d="M${pt(theta, R - 3.5)} L${pt(theta, R + 3.5)}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>`;
+    const impact = deg((t.preparation || 0) + (t.execution || 0));
+    if (impact > 0 && impact < 360) out += tick(impact, "#fff4e0", 1.6);
+    if (wipe > 0 && wipe < 360) out += tick(wipe, "#ffffff", 2.2);
+    return out;
+  }
+
+  // ----- (Retired) hex stopwatch: replaced by the ring stopwatch above -----
   // The hex border is the bezel; a band along its inner edge shows
   // Preparation / Execution / Recovery clockwise from 12 o'clock, sized by real
   // durations, and wipes away as time passes. The band stays outside the

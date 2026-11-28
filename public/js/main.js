@@ -39,6 +39,19 @@ function buildFighter(id) {
   return Object.assign(makeDuelFighter({ id, name: s.name, team: s.team, rating: s.rating, sprite: s.sprite }), IDENTITY[id]);
 }
 
+// ATB colour (chosen in the Network tab, like Spaceship Architect's "ATB Color").
+// The ring slice's darker tint is derived from it.
+function darkTint(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = (shift) => Math.round(((n >> shift) & 255) * 0.28).toString(16).padStart(2, "0");
+  return `#${ch(16)}${ch(8)}${ch(0)}`;
+}
+function setAtbColor(id, color) {
+  IDENTITY[id] = { color, colorDark: darkTint(color) };
+  Object.assign(combat.unit(id).character, IDENTITY[id]);
+  app.sig = "";
+}
+
 const combat = new Combat({ board, fighters: [buildFighter("john"), buildFighter("op")], rng: secureRandom });
 
 const app = {
@@ -680,13 +693,20 @@ function renderSheet() {
     html = actionsHTML(c);
     app.vitalsStart = performance.now();
   } else if (tab === "network") {
-    html = `<div class="setting"><div>Network Profile<small>What the Network believes it can predict about you.</small></div><div style="color:#f2c94c">Vector Score 65%</div></div>
+    html = `<div class="setting"><div>ATB Color<small>The ring around ${escapeHtml(c.name)} on the map and their slice of the Decision ring.</small></div>
+        <label class="atb-color"><input type="color" data-atb-color value="${c.color}" aria-label="${escapeHtml(c.name)} ATB color"/><span style="background:${c.color}"></span></label></div>
+      <div class="setting"><div>Network Profile<small>What the Network believes it can predict about you.</small></div><div style="color:#f2c94c">Vector Score 65%</div></div>
       <div class="sub" style="color:var(--muted);margin-top:8px;font-family:var(--mono);font-size:11px">More of this profile appears as the Vector Score falls. Not used in the naked-combat duel.</div>`;
   } else {
     html = `<div class="setting"><div>Karma</div><div>0</div></div>
       <div class="setting"><div>Gear</div><div style="color:var(--muted)">Unarmed. No equipment.</div></div>`;
   }
   $("sheetBody").innerHTML = `<div class="fade-in">${html}</div>`;
+  const picker = $("sheetBody").querySelector("[data-atb-color]");
+  picker?.addEventListener("input", () => {
+    setAtbColor(sheetUnit().id, picker.value);
+    picker.nextElementSibling.style.background = picker.value;
+  });
 }
 
 // ---------- Vitals tab: live demonstrations at the character's real timings ----------

@@ -25,6 +25,19 @@ sounds for now, and confirmed red/black for CRITICAL FAIL.
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 (v) — ATB colour and the ring stopwatch (replaces the hex stopwatch)
+- **ATB Color** picker in the character sheet's **Network** tab (like Spaceship
+  Architect's character "ATB Color"). It paints the ring around that character on
+  the map and their slice of the Decision pie (the darker slice tint is derived
+  automatically). Choices stick when the Rating changes.
+- **The ring around each character is now their stopwatch** while they act
+  (Preparation/Execution/Recovery arcs clockwise from 12 o'clock, sized by real
+  time, wiping as time passes, with cream impact and white "now" ticks).
+  **The hex stopwatch is retired.** Hexes are plain again.
+- Not while moving: the ring just shows the ATB colour then.
+- In Decision the ring is the ATB colour (dimmer while filling). When Decision is
+  full it glows and pulses in that colour (this replaces the old white ring).
+
 ## 2026-11-28 (u) — Colour-coded Attributes everywhere
 - Every mention of an Attribute (STR, DEX, HTH, WIL, INT, PER, CHA, REA, and the
   full names Strength … Reaction) shows in that Attribute's card colour, in bold
