@@ -5,7 +5,7 @@ import { openModal, showAttributeCard, createPlayerPopups } from "./ui/playerui.
 import { sound } from "./ui/sound.js";
 import { ALL_SKILLS, ATTRIBUTE_NAMES } from "./engine/config.js";
 import { LobbyHost, LobbyGuest, roomExists } from "./net/lobby.js";
-import { lanInfo, joinOrigins } from "./net/room.js";
+import { lanInfo, joinOrigins, sameWifiNote } from "./net/room.js";
 import { claimPlayerId, tabPlayerName, lastPlayerName, savePlayerName } from "./net/identity.js";
 import { SPRITES } from "./ui/sprites.js";
 import { sheetHTML, spriteHTML } from "./ui/sheetview.js";
@@ -104,7 +104,7 @@ function joinHTML() {
     <label class="field">Room code<input id="joinCode" class="code-input" maxlength="4" autocomplete="off" autocapitalize="characters" value="${escapeHtml(code.toUpperCase())}" placeholder="ABCD"></label>
     <button class="menu-btn primary" id="joinGo" type="button">Join</button>
     <div class="menu-msg">${escapeHtml(ui.message)}</div>
-    <p class="fine">Ask the GM for the 4-letter code. Your phone must be on the same Wi-Fi as the GM's computer.</p>
+    <p class="fine">Ask the GM for the 4-letter code. ${sameWifiNote("Your phone must be on the same Wi-Fi as the GM's computer.")}</p>
   </section>`;
 }
 
@@ -186,7 +186,7 @@ function gmHTML() {
     <div class="screen-top"><button class="back-link" data-go="title" type="button">‹ Menu</button><span class="status-pill ${h.status === "live" ? "live" : "warn"}">${h.status === "live" ? `room open · ${online} online` : "connecting…"}</span></div>
     <header class="room-head compact">
       <div><div class="kicker">GM · room code</div><div class="big-code">${escapeHtml(h.code)}</div></div>
-      <div class="join-links"><div class="kicker">players open</div>${joinLinks(h.code).map((l) => `<code>${escapeHtml(l)}</code>`).join("")}<small>or Join a Game on the menu with the code. Same Wi-Fi as this computer.</small></div>
+      <div class="join-links"><div class="kicker">players open</div>${joinLinks(h.code).map((l) => `<code>${escapeHtml(l)}</code>`).join("")}<small>or Join a Game on the menu with the code.${sameWifiNote(" Same Wi-Fi as this computer.")}</small></div>
     </header>
     ${playClockBarHTML(h)}
     ${gmTabBarHTML(ui)}

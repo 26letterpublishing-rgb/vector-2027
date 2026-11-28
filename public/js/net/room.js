@@ -275,10 +275,15 @@ export class GuestRoom {
 
 // Where players open the game. On a real web address (e.g. Render) that is
 // this site itself; on the GM's own computer, its Wi-Fi addresses.
+export function isOnline() {
+  const h = location.hostname;
+  return !(h === "localhost" || h === "127.0.0.1" || /^\d+\.\d+\.\d+\.\d+$/.test(h) || h.endsWith(".local"));
+}
+// What players need: the same Wi-Fi at home, nothing online.
+export const sameWifiNote = (text) => (isOnline() ? "" : text);
 export function joinOrigins(lan) {
   const h = location.hostname;
-  const local = h === "localhost" || h === "127.0.0.1" || /^\d+\.\d+\.\d+\.\d+$/.test(h) || h.endsWith(".local");
-  if (!local) return [location.origin];
+  if (isOnline()) return [location.origin];
   const port = lan?.port || location.port || 80;
   const hosts = lan?.addresses?.length ? lan.addresses : [h];
   return hosts.map((x) => `http://${x}:${port}`);

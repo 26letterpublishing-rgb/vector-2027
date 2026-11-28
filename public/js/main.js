@@ -25,7 +25,7 @@ import { openPrintSheet, downloadCharacter, pickCharacterFile } from "./ui/print
 import { openPrompt, openPhysicalDice, closePrompt, isPromptOpen, promptKey } from "./ui/rollprompt.js";
 import { sound } from "./ui/sound.js";
 import { ATTRIBUTE_COLORS, startAttributeTinting } from "./ui/attrcolors.js";
-import { HostRoom, GuestRoom, lanInfo, joinOrigins } from "./net/room.js";
+import { HostRoom, GuestRoom, lanInfo, joinOrigins, sameWifiNote } from "./net/room.js";
 import { claimPlayerId, tabPlayerName, lastPlayerName, savePlayerName } from "./net/identity.js";
 import { SPRITES } from "./ui/sprites.js";
 import { DamageShow } from "./ui/damageshow.js";
@@ -1984,7 +1984,7 @@ function renderRoomPanel() {
     box.innerHTML = `<div>Room <b class="room-code">${host.code}</b><small>This room's GM screen was opened in another tab or device, so this one stepped aside.</small></div>
       <div class="room-actions"><button class="chip-btn go" data-room="takeover" type="button">Use this tab</button><button class="chip-btn" data-room="close" type="button">Leave it there</button></div>`;
   } else if (!host.code || host.status === "closed") {
-    box.innerHTML = `<div>Play on several devices<small>${host.status === "closed" ? "The room closed (the server restarted). Host a new one." : "Host a room on this device (the GM). Phones on the same Wi-Fi join with the code."}</small></div>
+    box.innerHTML = `<div>Play on several devices<small>${host.status === "closed" ? "The room closed (the server restarted). Host a new one." : `Host a room on this device (the GM). Phones${sameWifiNote(" on the same Wi-Fi")} join with the code.`}</small></div>
       <div class="room-actions"><button class="chip-btn go" data-room="host" type="button">Host room</button></div>
       <div class="room-join"><input id="joinCodeInput" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Room code"><button class="chip-btn" data-room="join" type="button">Join room</button></div>`;
   } else {
@@ -1995,7 +1995,7 @@ function renderRoomPanel() {
     const players = host.players.length
       ? host.players.map((p) => `<div class="room-player ${p.online ? "" : "off"}"><span class="dot"></span><b>${escapeHtml(p.name)}</b><span class="seat">${escapeHtml(seatOf(p.id))}${p.online ? "" : " · offline"}</span><button class="chip-btn" data-kick="${p.id}" type="button">Remove</button></div>`).join("")
       : `<small>No one has joined yet.</small>`;
-    box.innerHTML = `<div>Room <b class="room-code">${host.code}</b><small>On each phone (same Wi-Fi), open:</small>
+    box.innerHTML = `<div>Room <b class="room-code">${host.code}</b><small>On each phone${sameWifiNote(" (same Wi-Fi)")}, open:</small>
         ${joinLinks(host.code).map((l) => `<code class="room-link">${escapeHtml(l)}</code>`).join("")}
         <small>Or open the Vector address on the phone and type the code in Settings › Join room.</small></div>
       <div class="room-players">${players}</div>
