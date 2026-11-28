@@ -1156,6 +1156,17 @@ even mid-fight**.
 - Exported character files keep items (with their Cart Mart link) but not
   orders still in the air.
 
+## About-to-act flash (2026-11-28)
+Jason: "In Spaceship Architect, when there's just a few seconds left before a
+player acts, their ring starts to flash faster and faster. Can you add
+that?" Then: "Just have the inner colors flash, not the whole thing."
+- In the last **3 seconds** (real time, so it respects the clock-speed
+  setting) before a fighter's Decision meter fills, the **inner colours** of
+  their slice flash white: about 1 flash a second at 3 s left, rising
+  smoothly to about 7 a second at the end. Rim, outline and wall stay put.
+- Every fighter (PCs and NPCs). Only while the combat clock is running (not
+  paused, nobody choosing, no damage show); stops once they're up.
+
 ## Decision ring lighting (2026-11-28)
 Jason: "Can you add subtle lighting to the ring? I'd like it to look more 3
 dimensional, and currently all the colors are very solid throughout." Then:

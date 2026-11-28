@@ -18,7 +18,7 @@ import {
 } from "./engine/rules.js";
 import { createBoard, hexCenter, sameHex, clampArena, ARENA_PRESETS, ARENA_LIMITS, arenaPreset } from "./engine/hexgrid.js";
 import { HexMap } from "./ui/map.js";
-import { ringSVG, rotationFor, markIconSVG } from "./ui/rings.js";
+import { ringSVG, rotationFor, markIconSVG, URGENT_SECONDS } from "./ui/rings.js";
 import { ratingForDice } from "./engine/dice.js";
 import { stopwatchSVG, miniDialStyle, PHASE_COLORS } from "./ui/stopwatch.js";
 import { HistoryCard, Telemetry, clockText, escapeHtml } from "./ui/history.js";
@@ -1058,7 +1058,18 @@ function renderRings(dt, show = null) {
     const next = cur + (goal - cur) * Math.min(1, dt * 9);
     ring.raise[u.id] = Math.abs(goal - next) < 0.002 ? goal : next;
   }
-  const svg = ringSVG(units, { rotation: ring.rotation, raise: ring.raise, pops: show?.pops || [] });
+  // About to act (like Spaceship Architect): seconds of real time until each
+  // fighter's Decision meter fills, while the clock is actually running.
+  const urgent = {};
+  const clockRunning = combat.state.status === "running" && !combat.state.paused && !combat.state.pending && !show;
+  if (clockRunning) {
+    for (const u of units) {
+      if (u.defeated || u.phase !== "decision" || u.ready) continue;
+      const left = (CONFIG.atbThreshold - u.atb) / Math.max(0.01, decisionSpeed(u.character)) / (app.clockScale || 1);
+      if (left > 0 && left <= URGENT_SECONDS) urgent[u.id] = left;
+    }
+  }
+  const svg = ringSVG(units, { rotation: ring.rotation, raise: ring.raise, pops: show?.pops || [], urgent });
   if (svg !== app.ringSvg) { $("ring").innerHTML = svg; app.ringSvg = svg; }
   // The ring grows while the show is on, and jolts each time a mark breaks.
   const wrap = $("ring").closest(".ring-wrap");

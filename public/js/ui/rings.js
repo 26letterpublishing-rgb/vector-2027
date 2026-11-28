@@ -148,8 +148,22 @@ function shatter(type, t, seed) {
     ${shards}</g>`;
 }
 
+// About to act (Jason, 2026-11-28, like Spaceship Architect): in the last
+// URGENT_SECONDS before a fighter's Decision meter fills, their slice flashes,
+// faster and faster: about 1 flash a second at 3 s left, 7 a second at the end.
+// The flash's phase is worked out from the time left, so it speeds up smoothly
+// and holds still when the clock stops.
+export const URGENT_SECONDS = 3;
+export function urgentFlash(left) {
+  const r = Math.max(0, Math.min(URGENT_SECONDS, left));
+  // Frequency 7 - 2r flashes/s; integrated from 3 s down to r.
+  const cycles = (7 * URGENT_SECONDS - URGENT_SECONDS ** 2) - (7 * r - r * r);
+  return (1 - Math.cos(2 * Math.PI * cycles)) / 2; // 0 (off) .. 1 (bright)
+}
+
 // pops: [{ unitId, type: "S"|"C", index, t }] marks breaking right now.
-export function ringSVG(units, { rotation = 0, raise = {}, pops = [] } = {}) {
+// urgent: { unitId: seconds until their meter fills } (only the last few).
+export function ringSVG(units, { rotation = 0, raise = {}, pops = [], urgent = {} } = {}) {
   const n = Math.max(1, units.length);
   const span = 360 / n;
   const layers = units.map((unit, i) => {
@@ -197,6 +211,12 @@ export function ringSVG(units, { rotation = 0, raise = {}, pops = [] } = {}) {
     }
     // Lighting on the top face: a soft highlight from the upper left.
     face += `<path d="${sectorPath(a, b, RX, RY, top)}" fill="url(#rlFace)" pointer-events="none"/>`;
+    // About to act: only the inner colours of the slice flash, faster and
+    // faster (Jason: "Just have the inner colors flash, not the whole thing").
+    if (urgent[unit.id] != null && !unit.defeated) {
+      const glow = urgentFlash(urgent[unit.id]);
+      face += `<path d="${sectorPath(a, b, IRX, IRY, top)}" fill="#fff" fill-opacity="${(glow * 0.5).toFixed(3)}" pointer-events="none"/>`;
+    }
     if (unit.ready && !unit.defeated) face += `<path d="${sectorPath(a, b, IRX, IRY, top)}" fill="none" stroke="#fff" stroke-width="1.6"/>`;
     if (n > 1) {
       for (const edge of [a, b]) {

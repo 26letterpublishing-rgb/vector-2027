@@ -83,3 +83,13 @@ test("safety net: absurd damage is capped and still reads", async () => {
   // "1.00 QUADRILLION" (wide capitals) still fits a phone.
   assert.ok(damageFontSize(1e15, 375) * (3 * 0.68 + 0.36 + 0.3 + 11 * 0.82) <= 375 * 0.9);
 });
+test("about to act: the slice flashes faster and faster in the last 3 seconds", async () => {
+  const { urgentFlash, URGENT_SECONDS } = await import("../public/js/ui/rings.js");
+  assert.equal(URGENT_SECONDS, 3);
+  assert.ok(Math.abs(urgentFlash(3)) < 1e-9, "starts dark, no jump");
+  // Count flashes in each second: more in the last second than the first.
+  const flashes = (from, to) => { let n = 0, prev = urgentFlash(from); for (let r = from; r > to; r -= 0.001) { const v = urgentFlash(r); if (prev < 0.5 && v >= 0.5) n += 1; prev = v; } return n; };
+  const first = flashes(3, 2), last = flashes(1, 0);
+  assert.ok(first >= 1 && first <= 2, `first second: ${first}`);
+  assert.ok(last >= 6, `last second: ${last}`);
+});
