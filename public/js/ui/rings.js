@@ -55,11 +55,14 @@ function wallPath(a, b, top, bottom) {
 }
 
 // Parts of the arc [a, b] that face the viewer (SVG angles 0..180).
+// Works for any starting angle: the arc is first shifted into [0, 360).
 function frontParts(a, b) {
+  const span = b - a;
+  const start = ((a % 360) + 360) % 360;
   const parts = [];
-  for (const k of [-720, -360, 0, 360, 720]) {
-    const lo = Math.max(a + k, 0);
-    const hi = Math.min(b + k, 180);
+  for (const k of [-360, 0, 360]) {
+    const lo = Math.max(start + k, 0);
+    const hi = Math.min(start + span + k, 180);
     if (hi - lo > 0.01) parts.push([lo, hi]);
   }
   return parts;
@@ -108,7 +111,7 @@ export function ringSVG(units, { rotation = 0, raise = {} } = {}) {
     const wallColor = unit.defeated ? drained(c.color) : c.color;
     let wall = "";
     for (const [pa, pb] of parts) {
-      wall += `<path d="${wallPath(pa, pb, top, bottom)}" fill="${wallColor}" ${unit.defeated ? `stroke="${drained(c.color, 0.4)}" stroke-width=".8"` : ""} data-unit="${unit.id}"/>`;
+      wall += `<path class="wall" d="${wallPath(pa, pb, top, bottom)}" fill="${wallColor}" ${unit.defeated ? `stroke="${drained(c.color, 0.4)}" stroke-width=".8"` : ""} data-unit="${unit.id}"/>`;
       if (pb - pa > 5) wall += `<path d="${wallPath(pa + 2, pb - 2, top + 5, bottom - 5)}" fill="rgba(4,10,8,.62)" data-unit="${unit.id}"/>`;
     }
     // Rim and top face (lifted with the slice).

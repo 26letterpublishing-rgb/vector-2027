@@ -538,6 +538,9 @@ function renderRings(dt) {
   if (ring.rotation == null) ring.rotation = target;
   let delta = ((target - ring.rotation + 540) % 360) - 180; // shortest way round
   ring.rotation += Math.abs(delta) < 0.05 ? delta : delta * Math.min(1, dt * 7);
+  // Keep the angle within one turn; letting it pile up over many spins made
+  // the slice walls disappear in long games.
+  ring.rotation = ((ring.rotation + 180) % 360 + 360) % 360 - 180;
   ring.spinning = Math.abs(delta) > 3;
   const raisedId = ring.pinnedId || ring.hoverId;
   for (const u of units) {

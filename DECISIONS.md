@@ -142,6 +142,11 @@ handoffs where they disagree. Newest rulings at the top of each date.
   row (Stability circles, then Core crosses), with lost marks shown as dark holes.
   Tap again, or tap elsewhere on the ring, to lower it. While resting, the front
   wall shows the next 10 marks to be hit.
+- **Bug fixed (walls vanishing in long games):** the ring's spin angle kept adding
+  up over many spins until the front-wall check no longer found the slice. The
+  angle now wraps to one turn, and the wall check works at any angle. A test in
+  `tests/rings.test.js` covers it. Slice walls are always at least one row
+  (26 units) thick, with or without HP icons.
 - **Defeated slices** keep their depth: the wall and top are the character's
   identity colour drained toward slate grey (not near-black, which vanished into
   the background and made the ring look flat). Raised, they show their empty HP rows.
