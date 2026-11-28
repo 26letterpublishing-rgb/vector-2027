@@ -873,7 +873,9 @@ export class Combat {
         armor: armorBefore.length ? { before: armorBefore, broke: armor.broke.map((pt) => ({ slot: pt.slot, index: pt.index, shape: pt.shape, threshold: pt.threshold })), through: armor.remaining } : null,
       });
       if (applied.defeated) this.defeat(target);
-      else if (damage.applied > 0 && ["preparation", "execution"].includes(target.phase) && !target.awaitingResolution && !target.finishedExecution) this.interrupt(target);
+      // Only damage that reaches HP interrupts (Jason, 2026-11-28): a hit
+      // the armor fully absorbs doesn't stop the target's action.
+      else if (armor.remaining > 0 && ["preparation", "execution"].includes(target.phase) && !target.awaitingResolution && !target.finishedExecution) this.interrupt(target);
       this.afterAttack(attacker);
       return true;
     }

@@ -286,4 +286,6 @@ test("armor takes a Punch before HP: OP in a Hoodie (5S 5S 2S) loses a Shell, no
   assert.equal(op.hp.stability, 10);
   assert.equal(events.at(-1).armor.broke.length, 1);
   assert.equal(events.at(-1).armor.through, 0);
+  // Only HP damage interrupts (Jason): OP keeps walking.
+  assert.equal(combat.unit("op").phase, "execution");
 });

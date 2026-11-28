@@ -1209,8 +1209,9 @@ Jason's answers:
   more items are added"): "Shop by category" picture tiles built from the
   items themselves (Everything, each item category, and By body part), plus
   a chip row; new categories appear automatically.
-- Open question: a hit that armor fully absorbs still interrupts a target
-  in Preparation/Execution (unchanged rule: any damage dealt interrupts).
+- **Interrupts:** only damage that reaches HP interrupts a target in
+  Preparation/Execution. Jason: "No, only HP damage" (a hit the armor fully
+  absorbs doesn't stop their action).
 - Explore Features fighters start with 100 Karma (never "pretend").
 
 ## Online: GitHub + Render (2026-11-28)
