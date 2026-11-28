@@ -23,6 +23,18 @@ These choices were needed to make the first build playable. Each is easy to chan
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 (n) — Hex stopwatch on the map
+- While a character is in Preparation, Execution or Recovery, **the hex under
+  them becomes their stopwatch**. The hex border turns into the tan bezel, and a
+  band along the inside of the hex shows Prep (yellow), Execution (magenta) and
+  Recovery (purple) clockwise from 12 o'clock, sized by real durations. It wipes
+  away as time passes, with a white hand at "now" and a cream marker at impact
+  (the end of Execution).
+- The band runs from the hex edge in to 80% of its size, so it stays outside the
+  character's icon and phase ring. It freezes while paused and follows a moving
+  character from hex to hex. Nothing is drawn during Decision.
+- Two characters sharing one hex both draw on that hex (rare; can be refined later).
+
 ## 2026-11-28 (m) — Phase minimum raised to 0.1 s
 - The fastest any Preparation, Execution or Recovery phase can be is now
   **0.1 s** (was 0.01 s in the approved 235-point document). The reduction formula

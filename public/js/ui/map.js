@@ -43,11 +43,12 @@ export class HexMap {
     // vertically when the map tilts.
     this.world = el("g");
     this.hexLayer = el("g");
+    this.watchLayer = el("g", { class: "hex-watches" });
     this.labelLayer = el("g");
     this.lineLayer = el("g");
     this.tokenLayer = el("g");
     this.fxLayer = el("g");
-    this.world.append(this.hexLayer, this.labelLayer, this.lineLayer, this.tokenLayer, this.fxLayer);
+    this.world.append(this.hexLayer, this.watchLayer, this.labelLayer, this.lineLayer, this.tokenLayer, this.fxLayer);
     // Shading for the blocks' lower edges: lit at the top, dark at the bottom.
     const defs = el("defs");
     defs.innerHTML = `<linearGradient id="hexEdgeShade" x1="0" y1="0" x2="0" y2="1">
@@ -293,11 +294,96 @@ export class HexMap {
         lines += `<line class="move-line" x1="${unit.pos.x.toFixed(1)}" y1="${unit.pos.y.toFixed(1)}" x2="${unit.action.to.x.toFixed(1)}" y2="${unit.action.to.y.toFixed(1)}"/>`;
       }
     }
+    this.renderHexWatches(units);
     if (preview) lines += `<line class="move-line" x1="${preview.from.x.toFixed(1)}" y1="${preview.from.y.toFixed(1)}" x2="${preview.to.x.toFixed(1)}" y2="${preview.to.y.toFixed(1)}"/>`;
     if (lines !== this.lastLines) {
       this.lineLayer.innerHTML = lines;
       this.lastLines = lines;
     }
+  }
+
+  // ----- Hex stopwatch: the hex under an acting character is their stopwatch -----
+  // The hex border is the bezel; a band along its inner edge shows
+  // Preparation / Execution / Recovery clockwise from 12 o'clock, sized by real
+  // durations, and wipes away as time passes. The band stays outside the
+  // character's icon and phase ring.
+  renderHexWatches(units) {
+    let svg = "";
+    for (const unit of units) {
+      if (!unit.pos || unit.defeated || !unit.action) continue;
+      const acting = ["preparation", "execution", "recovery"].includes(unit.phase);
+      if (!acting) continue;
+      const t = unit.action.timing;
+      const total = (t.preparation || 0) + (t.execution || 0) + (t.recovery || 0);
+      if (total <= 0) continue;
+      const order = ["preparation", "execution", "recovery"];
+      const idx = order.indexOf(unit.phase);
+      const resolving = unit.awaitingResolution || unit.finishedExecution;
+      const elapsed = resolving ? t.preparation + t.execution
+        : order.slice(0, idx).reduce((s, ph) => s + (t[ph] || 0), 0) + (unit.elapsed || 0);
+      svg += this.hexWatchSVG(hexCenter(this.board, hexAt(this.board, unit.pos)), t, total, elapsed);
+    }
+    if (svg !== this.lastWatches) {
+      this.watchLayer.innerHTML = svg;
+      this.lastWatches = svg;
+    }
+  }
+
+  hexWatchSVG(c, t, total, elapsed) {
+    const R = this.board.radius * HEX_INSET;
+    // Band from the hex edge in to 80%: at the narrowest (mid-edge) that is
+    // about 21 px from the centre, just outside the icon's phase ring (r 19 + stroke).
+    const OUTER = 1.0;
+    const INNER = 0.8;
+    // Distance from the centre to a flat-top hex's edge at screen angle phi.
+    const apothem = R * Math.cos(Math.PI / 6);
+    const edge = (phi) => {
+      const m = ((phi % 60) + 60) % 60;
+      return apothem / Math.cos(((m - 30) * Math.PI) / 180);
+    };
+    // theta: 0 at 12 o'clock, increasing clockwise.
+    const point = (theta, scale) => {
+      const phi = theta - 90;
+      const r = edge(phi) * scale;
+      return [c.x + r * Math.cos((phi * Math.PI) / 180), c.y + r * Math.sin((phi * Math.PI) / 180)];
+    };
+    const corners = [30, 90, 150, 210, 270, 330]; // hex corners, in theta
+    const arc = (from, to, scale) => {
+      const thetas = [from];
+      for (let a = Math.ceil(from / 6) * 6; a < to; a += 6) thetas.push(a);
+      for (const k of corners) if (k > from && k < to) thetas.push(k);
+      thetas.push(to);
+      return [...new Set(thetas)].sort((x, y) => x - y).map((a) => point(a, scale));
+    };
+    const band = (from, to, fill, opacity = 0.92) => {
+      if (to - from < 0.2) return "";
+      const outer = arc(from, to, OUTER);
+      const inner = arc(from, to, INNER).reverse();
+      const d = [...outer, ...inner].map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join("") + "Z";
+      return `<path d="${d}" fill="${fill}" fill-opacity="${opacity}"/>`;
+    };
+    const deg = (s) => (s / total) * 360;
+    const wipe = Math.min(360, deg(elapsed));
+    let out = band(0, 360, "#0b0f0c", 0.85); // dark track
+    let start = 0;
+    for (const phase of ["preparation", "execution", "recovery"]) {
+      const end = start + deg(t[phase] || 0);
+      out += band(Math.max(start, wipe), end, PHASE_COLORS[phase]);
+      start = end;
+    }
+    // Impact marker at the end of Execution, and the hand at "now".
+    const impact = deg((t.preparation || 0) + (t.execution || 0));
+    const line = (theta, stroke, width) => {
+      const [x1, y1] = point(theta, INNER - 0.04);
+      const [x2, y2] = point(theta, OUTER + 0.02);
+      return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round"/>`;
+    };
+    if (impact > 0 && impact < 360) out += line(impact, "#fff4e0", 1.6);
+    if (wipe > 0 && wipe < 360) out += line(wipe, "#ffffff", 2.2);
+    // The hex border becomes the stopwatch bezel.
+    const bezel = arc(0, 360, 1).map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+    out += `<polygon points="${bezel}" fill="none" stroke="#a8825a" stroke-width="2.2" stroke-linejoin="round"/>`;
+    return `<g class="hex-watch">${out}</g>`;
   }
 
   flash(unitId) {
