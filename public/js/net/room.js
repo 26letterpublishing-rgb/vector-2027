@@ -197,16 +197,12 @@ export class HostRoom {
 
 // --------------------------------------------------------------- guest ----
 export class GuestRoom {
-  constructor({ code, name, onFull, onSync, onSeat, onError, onStatus, onKicked }) {
+  // playerId: this tab's identity (see identity.js claimPlayerId).
+  constructor({ code, name, playerId, onFull, onSync, onSeat, onError, onStatus, onKicked }) {
     this.code = code.toUpperCase();
     this.name = name;
     this.handlers = { onFull, onSync, onSeat, onError, onStatus, onKicked };
-    let id = localStorage.getItem("vector.playerId");
-    if (!id) {
-      id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
-      localStorage.setItem("vector.playerId", id);
-    }
-    this.playerId = id;
+    this.playerId = playerId;
     this.seat = null;
     this.seats = {};
     this.gmOnline = false;

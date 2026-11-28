@@ -493,6 +493,15 @@ tick loop (~2156–2213), `interruptActiveTurn()` (~1554), `addProgress` (~1895)
   newest GM screen wins and the older one shows "open somewhere else" with a
   **Use this tab** button. Players' screens also no longer redraw the form on
   connection blips (only the status pill and Create button update).
+- **Each browser tab is its own player** (2026-11-28, Jason wants to playtest
+  a GM tab plus player tabs on one computer). A tab keeps its identity across
+  reloads; a new tab gets a new identity unless no other open tab is using
+  this browser's last one (so a phone that closed its browser still comes
+  back as the same player). A new tab shows the join form (name prefilled)
+  instead of auto-joining as the last name. (`net/identity.js`)
+- The GM screen re-reads the saved party whenever it (re)connects and follows
+  changes saved by another tab, so a set-aside GM tab can't restore an
+  out-of-date party (that was the "character reset" Jason saw).
 - GM tools so far: room code and links, party roster, view sheets, New
   character, remove player, close room. Sessions, scenes, NPCs and combat with
   the party are next (Jason to choose the order).

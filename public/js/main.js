@@ -17,6 +17,7 @@ import { openPrompt, closePrompt, isPromptOpen, promptKey } from "./ui/rollpromp
 import { sound } from "./ui/sound.js";
 import { ATTRIBUTE_COLORS, startAttributeTinting } from "./ui/attrcolors.js";
 import { HostRoom, GuestRoom, lanInfo } from "./net/room.js";
+import { claimPlayerId, tabPlayerName, lastPlayerName, savePlayerName } from "./net/identity.js";
 import { SPRITES } from "./ui/sprites.js";
 import { DamageShow } from "./ui/damageshow.js";
 import { playShowAudio } from "./ui/showaudio.js";
@@ -1219,16 +1220,16 @@ function renderRoomPanel() {
 function showJoinOverlay(message = "") {
   const overlay = $("joinOverlay");
   overlay.classList.remove("hidden");
-  const savedName = localStorage.getItem("vector.playerName") || "";
+  const savedName = lastPlayerName();
   if (!guest) {
     overlay.innerHTML = `<div class="join-card fade-in"><div class="kicker">join room ${roomCode}</div><h2>Who's playing?</h2>
       <input id="joinName" maxlength="24" placeholder="Your name" value="${escapeHtml(savedName)}" autocomplete="nickname">
       <button class="chip-btn go big" id="joinGo" type="button">Join</button><div class="join-msg">${escapeHtml(message)}</div></div>`;
-    const go = () => {
+    const go = async () => {
       const name = $("joinName").value.trim() || "Player";
-      localStorage.setItem("vector.playerName", name);
+      savePlayerName(name);
       sound.unlock();
-      startGuest(name);
+      await startGuest(name);
       showJoinOverlay();
     };
     $("joinGo").addEventListener("click", go);
@@ -1259,9 +1260,10 @@ function showJoinOverlay(message = "") {
 function hideJoinOverlay() { $("joinOverlay").classList.add("hidden"); }
 
 // Replace the GM-only game actions with messages to the GM.
-function startGuest(name) {
+async function startGuest(name) {
+  const playerId = await claimPlayerId(); // this tab's own identity
   guest = new GuestRoom({
-    code: roomCode, name,
+    code: roomCode, name, playerId,
     onFull: (msg) => {
       combat.state = { ...msg.state, log: msg.log || [] };
       history.clear();
@@ -1321,9 +1323,10 @@ function afterRemoteState() {
 if (roomCode) {
   document.body.classList.add("guest");
   setView("pc");
-  const savedName = localStorage.getItem("vector.playerName");
-  if (savedName) { startGuest(savedName); showJoinOverlay(); }
-  else showJoinOverlay();
+  // A tab that already joined (reload) rejoins by itself; a new tab asks for a name.
+  const tabName = tabPlayerName();
+  showJoinOverlay();
+  if (tabName) startGuest(tabName).then(() => showJoinOverlay());
 } else {
   host.resumeIfHosting();
   // Keep phones updated even while the GM's tab is in the background

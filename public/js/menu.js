@@ -4,6 +4,7 @@ import { RACES, CLASSES, STARTING_SKILLS, SKILL_TEXT, startingRatings, buildChar
 import { ALL_SKILLS, ATTRIBUTE_NAMES } from "./engine/config.js";
 import { LobbyHost, LobbyGuest, roomExists } from "./net/lobby.js";
 import { lanInfo } from "./net/room.js";
+import { claimPlayerId, tabPlayerName, lastPlayerName, savePlayerName } from "./net/identity.js";
 import { SPRITES } from "./ui/sprites.js";
 import { sheetHTML, spriteHTML } from "./ui/sheetview.js";
 import { escapeHtml } from "./ui/history.js";
@@ -78,7 +79,7 @@ function titleHTML() {
 // -------------------------------------------------------------- join ----
 function joinHTML() {
   const code = new URLSearchParams(location.search).get("join") || savedJoin()?.code || "";
-  const name = localStorage.getItem("vector.playerName") || "";
+  const name = lastPlayerName();
   return `<section class="panel-screen narrow fade-in">
     <button class="back-link" data-go="title" type="button">‹ Menu</button>
     <h1>Join a Game</h1>
@@ -98,11 +99,12 @@ async function join(code, name) {
     sessionStorage.removeItem(JOIN_KEY);
     return go("join", `There's no room ${code} on this server. Check the code with the GM.`);
   }
-  localStorage.setItem("vector.playerName", name);
+  savePlayerName(name);
   sessionStorage.setItem(JOIN_KEY, JSON.stringify({ code, name }));
+  const playerId = await claimPlayerId(); // each tab is its own player
   ui.guest?.close();
   ui.guest = new LobbyGuest({
-    code, name,
+    code, name, playerId,
     onLobby: () => { if (ui.screen === "player") renderPlayerSoft(); },
     onCreated: () => {
       ui.sending = false;
@@ -387,7 +389,9 @@ function bind() {
 const params = new URLSearchParams(location.search);
 const joinParam = (params.get("join") || "").toUpperCase();
 if (joinParam) {
-  const name = localStorage.getItem("vector.playerName");
+  // Rejoin straight away only if this tab joined before (a reload); a new
+  // tab shows the join form, prefilled, so it can be a different person.
+  const name = tabPlayerName();
   if (name) join(joinParam, name);
   else go("join");
 } else if (LobbyHost.saved()) hostGame();          // GM refreshed the page

@@ -28,6 +28,13 @@ export class LobbyHost {
     this.status = "off";    // off | connecting | live | closed | replaced (GM'd from another tab)
     this.unloading = false;
     addEventListener("pagehide", () => { this.unloading = true; });
+    // Another tab on this computer changed the saved party: follow it.
+    addEventListener("storage", (event) => {
+      if (!this.code || event.key !== rosterKey(this.code)) return;
+      this.loadRoster();
+      if (this.status === "live") this.broadcast();
+      this.onChange();
+    });
   }
 
   static forget() { sessionStorage.removeItem(HOST_KEY); }
@@ -44,11 +51,18 @@ export class LobbyHost {
       Object.assign(this, { code, token: gmToken });
       sessionStorage.setItem(HOST_KEY, JSON.stringify({ code, token: gmToken }));
     }
-    try { this.characters = JSON.parse(localStorage.getItem(rosterKey(this.code)) || "{}"); } catch { this.characters = {}; }
     this.connect();
   }
 
+  // The saved party is the source of truth: read it fresh whenever this GM
+  // screen (re)connects, so a screen that was set aside never brings back
+  // an out-of-date party.
+  loadRoster() {
+    try { this.characters = JSON.parse(localStorage.getItem(rosterKey(this.code)) || "{}"); } catch { this.characters = {}; }
+  }
+
   connect() {
+    this.loadRoster();
     this.source?.close();
     this.status = "connecting";
     this.onChange();
@@ -130,16 +144,12 @@ export class LobbyHost {
 }
 
 export class LobbyGuest {
-  constructor({ code, name, onLobby, onCreated, onError, onStatus, onKicked }) {
+  // playerId: this tab's identity (see identity.js claimPlayerId).
+  constructor({ code, name, playerId, onLobby, onCreated, onError, onStatus, onKicked }) {
     this.code = code.toUpperCase();
     this.name = name;
     this.handlers = { onLobby, onCreated, onError, onStatus, onKicked };
-    let id = localStorage.getItem("vector.playerId");
-    if (!id) {
-      id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
-      localStorage.setItem("vector.playerId", id);
-    }
-    this.playerId = id;
+    this.playerId = playerId;
     this.players = [];
     this.characters = {};
     this.gmOnline = false;
