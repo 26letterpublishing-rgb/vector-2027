@@ -5,11 +5,12 @@
 // character }. Loading never trusts the file: every field is rebuilt from
 // known values and clamped (the GM's computer still has the final say: a
 // player's loaded file waits for the GM to accept it).
-import { ATTRIBUTES, ALL_SKILLS, CONFIG } from "./config.js";
+import { ATTRIBUTES, ALL_SKILLS, CONFIG, WEAPONS, AMMO } from "./config.js";
 import { dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
 import { darkTint } from "./creation.js";
 import { ARMOR_SLOTS } from "./armor.js";
+import { HOLSTER_SLOTS } from "./shop.js";
 import { NETWORK_STATS, newNetwork, cleanProfile, clampScore, clampRating, clampCredit } from "./network.js";
 
 export const FILE_FORMAT = "vector-character";
@@ -107,7 +108,10 @@ export function cleanCharacter(raw) {
         item.points = (Array.isArray(i.points) ? i.points : []).slice(0, 20)
           .filter((p) => p && (p.shape === "shell" || p.shape === "shield"))
           .map((p) => ({ shape: p.shape, threshold: int(p.threshold, 1, 1e6, 1), ...(p.broken ? { broken: true } : {}) }));
-      }
+      } else if (typeof i?.uid === "string" && /^[\w-]{1,40}$/.test(i.uid) && i.slot === "holster" && WEAPONS[i.weapon]) {
+        // Guns: their own id, colour and the rounds left in the magazine.
+        Object.assign(item, { uid: i.uid, slot: "holster", weapon: i.weapon, color: text(i.color, 24) || null, amount: 1, mag: int(i.mag, 0, WEAPONS[i.weapon].magazine, 0) });
+      } else if (typeof i?.ammo === "string" && AMMO[i.ammo]) item.ammo = i.ammo;
       return item;
     });
   if (items.length) c.items = items;
@@ -116,6 +120,10 @@ export function cleanCharacter(raw) {
   for (const slot of ARMOR_SLOTS) {
     const uid = raw.worn?.[slot];
     if (items.some((it) => it.uid && it.uid === uid && it.slot === slot)) worn[slot] = uid;
+  }
+  for (const slot of HOLSTER_SLOTS) {
+    const uid = raw.worn?.[slot];
+    if (items.some((it) => it.uid && it.uid === uid && it.slot === "holster") && !Object.values(worn).includes(uid)) worn[slot] = uid;
   }
   if (Object.keys(worn).length) c.worn = worn;
   const abilities = (Array.isArray(raw.abilities) ? raw.abilities : []).slice(0, 100)

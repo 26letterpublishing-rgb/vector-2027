@@ -87,6 +87,42 @@ export const ACTIONS = {
   },
 };
 
+// ---------- Guns (Jason, 2026-11-28) ----------
+// Ammo types (see DECISIONS.md "Ammo types").
+export const AMMO = {
+  PST: "Pistol Ammo", REV: "Revolver Ammo", SMG: "SMG Ammo", SHL: "Shotgun Shells",
+  RFL: "Rifle Ammo", HNT: "Hunting Rifle Ammo", HVY: "Heavy Ammo", SNP: "Sniper Rifle Ammo",
+};
+
+export const GUN_RULES = {
+  maxAims: 4,
+  aimUnlockPER: 4,      // the Aim option unlocks at PER Rating 4
+  aimExtraPlus: 1,      // each Aim gives the gun's Aim bonus and +1 more
+  maxAimDice: 4,        // each Aim adds one PER die (largest first) to the To-Hit pool, up to 4
+  reloadSeconds: 6,     // on its own (counts as Recovery) or added to Fire Gun's Recovery
+  drawSeconds: 1,       // on its own (counts as Recovery) or added to Fire Gun's Preparation
+  hands: 2,
+};
+
+// Weapon stats. Range: for every hex between the two fighters, divide by
+// range and take −1 To-Hit for each, rounding up.
+export const WEAPONS = {
+  "ultralight-pistol": {
+    id: "ultralight-pistol", name: "UltraLight Pistol", kind: "gun",
+    toHit: -3, range: 2, aimBonus: 1,
+    // hands: 1 or 2. A one-handed gun may be held two-handed for its
+    // twoHandBonus (To-Hit) when the other hand is free.
+    hands: 1, twoHandBonus: 1,
+    damageDice: [4], damageAttribute: "PER",
+    ammo: "PST", magazine: 7,
+    phases: {
+      preparation: { base: 5, attribute: "DEX", skill: "Firearms" },
+      execution: { base: 3, attribute: "PER", skill: "Firearms" },
+      recovery: { base: 2, attribute: "REA", skill: "Poise" },
+    },
+  },
+};
+
 // Same-hex options that appear in naked combat but have no rules yet.
 export const COMING_SOON_ACTIONS = ["Detain", "Tackle"];
 // Options shown beside a defeated (prone) character in the same hex.

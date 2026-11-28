@@ -42,7 +42,7 @@ test("carts are cleaned and you can't overspend", () => {
 test("Jason's starter armor list is in Cart Mart", () => {
   const get = (id) => CATALOG.find((i) => i.id === id);
   const pts = (id) => get(id).armor.map((p) => `${p.threshold}${p.shape === "shell" ? "S" : "T"}`).join(" ");
-  assert.equal(CATALOG.length, 11);
+  assert.equal(CATALOG.filter((i) => i.category === "Armor" || i.category === "Apparel").length, 11);
   assert.equal(pts("kevlar-vest"), "3T 25S 15S 10S 1T");
   assert.equal(get("kevlar-vest").price, 53);
   assert.equal(get("kevlar-vest").deliverySeconds, 86400);

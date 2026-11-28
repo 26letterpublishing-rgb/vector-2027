@@ -1,6 +1,6 @@
 // Vector rules: derived stats, stopwatch timing, opposed rolls, damage.
 // Pure functions only. Every number comes from CONFIG or the character.
-import { CONFIG, ACTIONS, ATTRIBUTES, ALL_SKILLS } from "./config.js";
+import { CONFIG, ACTIONS, ATTRIBUTES, ALL_SKILLS, GUN_RULES } from "./config.js";
 import { dicePoolForRating, largestDie, ratingForDice } from "./dice.js";
 
 // ---------- Characters ----------------------------------------------------
@@ -125,6 +125,70 @@ export function actionTiming(character, actionId, extra = {}) {
   return { ...timing, total };
 }
 
+// ---------- Guns --------------------------------------------------------------
+
+// The Aim option unlocks at PER Rating 4.
+export function canAim(character) {
+  const per = character.attributes.PER;
+  return Boolean(per?.visible) && attributeRating(character, "PER") >= GUN_RULES.aimUnlockPER;
+}
+
+// Range: −1 To-Hit for every `range` hexes between the fighters (rounded up).
+// Adjacent or same-hex fighters have nothing between them.
+export function hexesBetween(distance) {
+  return Math.max(0, Math.round(distance) - 1);
+}
+export function rangePenalty(distance, range) {
+  return Math.ceil(hexesBetween(distance) / Math.max(1, range));
+}
+
+// The PER dice that aiming adds to the To-Hit pool: one per Aim, largest first.
+export function aimDice(character, aims) {
+  const n = Math.min(GUN_RULES.maxAimDice, Math.max(0, Math.floor(aims) || 0));
+  return [...attributeDice(character, "PER")].sort((a, b) => b - a).slice(0, n);
+}
+
+// To-Hit modifier from aiming: each Aim gives the gun's Aim bonus +1.
+export function aimModifier(weapon, aims) {
+  return Math.max(0, Math.floor(aims) || 0) * ((weapon.aimBonus || 0) + GUN_RULES.aimExtraPlus);
+}
+
+// Fire Gun timing. Each Aim adds the gun's Preparation again (one Aim doubles
+// it); drawing adds the draw time to Preparation; reloading adds the reload
+// time to Recovery.
+export function gunTiming(character, weapon, { aims = 0, draw = false, reload = false } = {}) {
+  const timing = {};
+  for (const phase of ["preparation", "execution", "recovery"]) {
+    const spec = weapon.phases[phase];
+    const attribute = attributeRating(character, spec.attribute);
+    const skill = skillLevel(character, spec.skill);
+    const one = phaseSeconds(spec.base, attribute, skill);
+    timing[phase] = { seconds: one, base: spec.base, reduction: spec.base - one, causes: [`${spec.attribute} ${attribute}`, `${spec.skill} ${skill}`] };
+  }
+  const a = Math.min(GUN_RULES.maxAims, Math.max(0, Math.floor(aims) || 0));
+  if (a) {
+    timing.preparation.seconds *= 1 + a;
+    timing.preparation.causes.push(`Aim ×${a}`);
+  }
+  if (draw) {
+    timing.preparation.seconds += GUN_RULES.drawSeconds;
+    timing.preparation.causes.push(`Draw +${GUN_RULES.drawSeconds}s`);
+  }
+  if (reload) {
+    timing.recovery.seconds += GUN_RULES.reloadSeconds;
+    timing.recovery.causes.push(`Reload +${GUN_RULES.reloadSeconds}s`);
+  }
+  const total = timing.preparation.seconds + timing.execution.seconds + timing.recovery.seconds;
+  return { ...timing, total };
+}
+
+// Draw or Reload on their own: all Recovery (hits on you count ×2).
+export function soloGunTiming(kind) {
+  const seconds = kind === "reload" ? GUN_RULES.reloadSeconds : GUN_RULES.drawSeconds;
+  const zero = { seconds: 0, base: 0, reduction: 0, causes: [] };
+  return { preparation: { ...zero }, execution: { ...zero }, recovery: { seconds, base: seconds, reduction: 0, causes: [kind === "reload" ? "Reload" : "Draw"] }, total: seconds };
+}
+
 export function travelSeconds(character, distanceHexes) {
   const speed = Math.max(0.1, moveSpeed(character));
   return (CONFIG.secondsPerMoveSpeed * distanceHexes) / speed;
@@ -185,22 +249,27 @@ export function capDamage(n) {
   return Math.max(0, Math.min(MAX_DAMAGE, v));
 }
 
-// Applied damage = floor(raw x STR multiplier x critical x target-phase), capped.
-export function computeDamage({ raw, strRating, critical, targetPhase }) {
+// Applied damage = floor(raw x Attribute multiplier x critical x target-phase), capped.
+// The multiplier is STR for a punch; a gun uses its own Attribute (PER for
+// the UltraLight Pistol), on the same 1 + 0.1·r·(r−1) curve. `str` keeps that
+// multiplier's value whichever Attribute it is; `attr` names it.
+export function computeDamage({ raw, strRating, critical, targetPhase, attr = "STR" }) {
   const str = strengthMultiplier(strRating);
   const crit = critical ? CONFIG.criticalMultiplier : 1;
   const phase = CONFIG.damageMultiplierByPhase[targetPhase] ?? 1;
   const exact = raw * str * crit * phase;
   const applied = Math.floor(capDamage(exact) + 1e-9);
-  return { raw, str, crit, phase, exact, applied, capped: !(exact <= MAX_DAMAGE) };
+  return { raw, str, attr, crit, phase, exact, applied, capped: !(exact <= MAX_DAMAGE) };
 }
+
+const ATTR_LABEL = { STR: "Strength", PER: "Perception", DEX: "Dexterity" };
 
 // The multipliers of one hit, for the damage show: every one that isn't ×1,
 // smallest first, so the biggest slams down last. On a tie the critical goes
 // last (it's the more dramatic one).
 export function damageMultipliers(damage, targetPhase) {
   const list = [];
-  if (damage.str !== 1) list.push({ key: "str", label: "Strength", value: damage.str });
+  if (damage.str !== 1) list.push({ key: "str", label: ATTR_LABEL[damage.attr] || "Strength", value: damage.str });
   if (damage.phase !== 1) list.push({ key: "phase", label: String(targetPhase || "").replace(/^./, (c) => c.toUpperCase()), value: damage.phase });
   if (damage.crit !== 1) list.push({ key: "crit", label: "Critical", value: damage.crit });
   return list.map((m, i) => ({ m, i })).sort((a, b) => a.m.value - b.m.value || a.i - b.i).map(({ m }) => m);

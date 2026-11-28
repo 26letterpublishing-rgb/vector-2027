@@ -12,7 +12,12 @@
 // colour and their own armor points (each can break separately):
 //   { uid, kind: "Item", catalogId, name, color, slot, amount: 1, points: [{ shape, threshold, broken? }] }
 // What's worn: character.worn = { chest|arms|legs|head: uid }.
+// Guns arrive as one item each too, loaded (a full magazine):
+//   { uid, kind: "Item", catalogId, name, color, slot: "holster", weapon, mag, amount: 1 }
+// Ammo stacks as rounds: { kind: "Item", catalogId: "ammo-pst", name, ammo: "PST", amount: rounds }.
+// Holstered guns: character.worn["hip-left" | "hip-right"] = uid.
 import { parseArmor, ARMOR_SLOTS } from "./armor.js";
+import { WEAPONS, AMMO } from "./config.js";
 
 // Jason's starter list (early game), 2026-11-28. armor: Chest/Head as listed,
 // Arms/Legs combine (see armor.js).
@@ -33,10 +38,39 @@ const WEAR = [
   ["red-hat", "Red Hat", "A bright red cap. Bold, breezy, unmistakably you!", ["Red"], "head", "", 2, 45],
 ];
 
-export const CATALOG = WEAR.map(([id, name, blurb, colors, slot, armor, price, deliverySeconds]) => ({
-  id, name, blurb, colors, slot, armor: parseArmor(armor), price, deliverySeconds,
-  category: armor ? "Armor" : "Apparel", currency: "Karma", art: id, blackMarket: false,
-}));
+// Guns (Jason, 2026-11-28): stats live in config.js WEAPONS. A gun goes in a
+// holster (two hip holsters by default; clothing may add more later).
+// [id, name, blurb, colors, price, deliverySeconds]
+const GUNS = [
+  ["ultralight-pistol", "UltraLight Pistol", "Very concealable.", ["Grey", "Black", "Pink"], 65, 48 * HOUR],
+];
+// Ammo boxes: [id, ammo type, rounds per box, price, deliverySeconds]
+const AMMO_BOXES = [
+  ["ammo-pst", "PST", 20, 5, HOUR],
+];
+
+export const HOLSTER_SLOTS = ["hip-left", "hip-right"];
+export const HOLSTER_NAMES = { "hip-left": "Left hip", "hip-right": "Right hip" };
+
+export const CATALOG = [
+  ...WEAR.map(([id, name, blurb, colors, slot, armor, price, deliverySeconds]) => ({
+    id, name, blurb, colors, slot, armor: parseArmor(armor), price, deliverySeconds,
+    category: armor ? "Armor" : "Apparel", currency: "Karma", art: id, blackMarket: false,
+  })),
+  ...GUNS.map(([id, name, blurb, colors, price, deliverySeconds]) => {
+    const w = WEAPONS[id];
+    return {
+      id, name, blurb, colors, slot: "holster", armor: [], price, deliverySeconds, weapon: id,
+      tag: `${w.hands === 2 ? "Two-handed" : "One-handed"} · ${w.ammo} · Mag ${w.magazine}`,
+      category: "Weapons", currency: "Karma", art: id, blackMarket: false,
+    };
+  }),
+  ...AMMO_BOXES.map(([id, type, rounds, price, deliverySeconds]) => ({
+    id, name: `${AMMO[type]} (${type})`, blurb: `A box of ${rounds} rounds.`, colors: [], armor: [], price, deliverySeconds,
+    ammo: type, rounds, tag: `Box of ${rounds}`,
+    category: "Ammo", currency: "Karma", art: id, blackMarket: false,
+  })),
+];
 
 // Colour names → paint for the item pictures.
 export const COLOR_HEX = {
@@ -109,8 +143,15 @@ export function deliverDue(character, nowMs, makeUid = newUid) {
       if (cat?.slot) {
         // Wearables: one each, with their own colour and armor.
         for (let i = 0; i < line.qty; i += 1) {
-          items.push({ uid: makeUid(), kind: "Item", catalogId: line.id, name: line.name, color: line.color || cat.colors?.[0] || null, slot: cat.slot, amount: 1, points: cat.armor.map((p) => ({ ...p })) });
+          const item = { uid: makeUid(), kind: "Item", catalogId: line.id, name: line.name, color: line.color || cat.colors?.[0] || null, slot: cat.slot, amount: 1, points: cat.armor.map((p) => ({ ...p })) };
+          if (cat.weapon) { item.weapon = cat.weapon; item.mag = WEAPONS[cat.weapon].magazine; delete item.points; }
+          items.push(item);
         }
+      } else if (cat?.ammo) {
+        // Ammo stacks as loose rounds of its type.
+        const have = items.find((i) => i.ammo === cat.ammo && !i.uid);
+        if (have) have.amount = (have.amount || 0) + line.qty * cat.rounds;
+        else items.push({ kind: "Item", catalogId: line.id, name: cat.name, ammo: cat.ammo, amount: line.qty * cat.rounds });
       } else {
         const have = items.find((i) => i.catalogId === line.id && !i.uid);
         if (have) have.amount = (have.amount || 1) + line.qty;
@@ -124,17 +165,36 @@ export function deliverDue(character, nowMs, makeUid = newUid) {
 // ------------------------------------------------------------- wearing ---
 // Put a wearable on (uid) or take a slot off (uid null). Between fights only:
 // the caller checks that. Returns { ok } or { ok: false, error }.
+// Holster slots take guns (item.slot "holster").
 export function wearItem(character, slot, uid) {
-  if (!ARMOR_SLOTS.includes(slot)) return { ok: false, error: "No such slot." };
+  const holster = HOLSTER_SLOTS.includes(slot);
+  if (!ARMOR_SLOTS.includes(slot) && !holster) return { ok: false, error: "No such slot." };
   character.worn ||= {};
   if (!uid) { delete character.worn[slot]; return { ok: true }; }
   const item = (character.items || []).find((i) => i.uid === uid);
   if (!item) return { ok: false, error: "You don't have that." };
-  if (item.slot !== slot) return { ok: false, error: `That goes on your ${item.slot}.` };
-  for (const s of ARMOR_SLOTS) if (character.worn[s] === uid) delete character.worn[s];
+  if (holster ? item.slot !== "holster" : item.slot !== slot) return { ok: false, error: item.slot === "holster" ? "That goes in a holster." : `That goes on your ${item.slot}.` };
+  for (const s of [...ARMOR_SLOTS, ...HOLSTER_SLOTS]) if (character.worn[s] === uid) delete character.worn[s];
   character.worn[slot] = uid;
   return { ok: true };
 }
+
+// Holstered guns, by holster slot.
+export function holsteredGuns(character) {
+  const out = {};
+  for (const slot of HOLSTER_SLOTS) {
+    const uid = character.worn?.[slot];
+    const item = uid && (character.items || []).find((i) => i.uid === uid && i.weapon && WEAPONS[i.weapon]);
+    if (item) out[slot] = item;
+  }
+  return out;
+}
+
+// Loose rounds of an ammo type the character carries.
+export function ammoItem(character, type) {
+  return (character.items || []).find((i) => i.ammo === type && !i.uid) || null;
+}
+export const ammoCount = (character, type) => ammoItem(character, type)?.amount || 0;
 
 // The worn items, by slot.
 export function wornItems(character) {

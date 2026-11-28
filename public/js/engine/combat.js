@@ -11,17 +11,18 @@
 //   attack that needs rolls (state.pending.type === "resolution").
 //   Combat time is frozen while anything is pending, except that a PC whose
 //   Command Window expired lets everyone else run at 0.2x speed.
-import { CONFIG, ACTIONS, COMING_SOON_ACTIONS, PRONE_ACTIONS } from "./config.js";
+import { CONFIG, ACTIONS, COMING_SOON_ACTIONS, PRONE_ACTIONS, WEAPONS, GUN_RULES } from "./config.js";
 import {
   actionTiming, attributeRating, attributeDice, skillLevel, decisionSpeed, commandWindowSeconds,
   corePenalty, hpThreshold, resolveOpposed, computeDamage, damageMultipliers, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
+  canAim, rangePenalty, hexesBetween, aimDice, aimModifier, gunTiming, soloGunTiming, strengthMultiplier,
 } from "./rules.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear } from "./terrain.js";
 import { DOOR_SECONDS, hasWalls, crossings, addWall, removeWall, cutOpening, addRoom } from "./walls.js";
 import { armorTrack, hitArmor } from "./armor.js";
-import { wornArmor } from "./shop.js";
+import { wornArmor, holsteredGuns, ammoItem } from "./shop.js";
 
 const EPS = 1e-9;
 const PHASES = ["preparation", "execution", "recovery"];
@@ -164,6 +165,68 @@ export class Combat {
   // or closed door on the line between them. (Reach is checked separately.)
   punchPath(attacker, target) {
     return levelGapOk(this.board, this.hexOf(attacker), this.hexOf(target)) && punchClear(this.board, attacker.pos, target.pos, this.state.openedDoors || {});
+  }
+
+  // ---------- guns and hands ----------
+  // Guns start every fight in their holsters. unit.hands lists the uids of
+  // the guns in hand; a two-handed gun fills both hands.
+  guns(unit) {
+    return Object.entries(holsteredGuns(unit.character)).map(([holster, item]) => {
+      const w = WEAPONS[item.weapon];
+      return { uid: item.uid, holster, item, weapon: w, drawn: (unit.hands || []).includes(item.uid), mag: item.mag || 0 };
+    });
+  }
+
+  gun(unit, uid) { return this.guns(unit).find((g) => g.uid === uid) || null; }
+
+  handsUsed(unit, exceptUid = null) {
+    return this.guns(unit).filter((g) => g.drawn && g.uid !== exceptUid).reduce((n, g) => n + (g.weapon.hands || 1), 0);
+  }
+
+  freeHands(unit) { return Math.max(0, GUN_RULES.hands - this.handsUsed(unit)); }
+
+  // Can this gun be fired (drawing it first if it's holstered)?
+  canFire(unit, g) {
+    if (!g || g.mag <= 0) return false;
+    return g.drawn || this.freeHands(unit) >= (g.weapon.hands || 1);
+  }
+
+  // A one-handed gun can be held in both hands when the other hand is free.
+  canTwoHand(unit, g) {
+    return Boolean(g && (g.weapon.hands || 1) === 1 && g.weapon.twoHandBonus && this.handsUsed(unit, g.uid) === 0);
+  }
+
+  // Shots need a clear line (no wall or closed door), at any distance.
+  lineOfFire(attacker, target) {
+    return punchClear(this.board, attacker.pos, target.pos, this.state.openedDoors || {});
+  }
+
+  drawGun(unit, uid) {
+    unit.hands ||= [];
+    if (!unit.hands.includes(uid)) unit.hands.push(uid);
+    const g = this.gun(unit, uid);
+    this.log(`${unit.character.name} draws the ${g?.weapon.name || "gun"}.`, { kind: "action", unitId: unit.id });
+    this.emit({ type: "draw", unitId: unit.id, uid });
+  }
+
+  // Fill the magazine from the character's loose rounds of that ammo type.
+  reloadGun(unit, uid) {
+    const g = this.gun(unit, uid);
+    if (!g) return 0;
+    const box = ammoItem(unit.character, g.weapon.ammo);
+    const n = Math.min(g.weapon.magazine - g.mag, box?.amount || 0);
+    if (n > 0) {
+      g.item.mag = g.mag + n;
+      box.amount -= n;
+      if (box.amount <= 0) unit.character.items = unit.character.items.filter((i) => i !== box);
+    }
+    this.log(`${unit.character.name} reloads the ${g.weapon.name}: ${g.item.mag}/${g.weapon.magazine}${n ? "" : " (no ammo)"}.`, { kind: "action", unitId: unit.id });
+    this.emit({ type: "reload", unitId: unit.id, uid, mag: g.item.mag });
+    return n;
+  }
+
+  needsReload(unit, g) {
+    return g.mag < g.weapon.magazine && (ammoItem(unit.character, g.weapon.ammo)?.amount || 0) > 0;
   }
 
   // ---------- events for the UI ----------
@@ -406,6 +469,8 @@ export class Combat {
         this.state.queue.push(unit.id);
         this.log(`${unit.character.name}: Decision 100%.`, { kind: "ready", unitId: unit.id });
       } else if (unit.phase === "preparation") {
+        // Fire Gun with Draw: the gun is in hand once Preparation ends.
+        if (unit.action.id === "fire" && unit.action.draw) this.drawGun(unit, unit.action.gunUid);
         this.enterPhase(unit, "execution");
         if (unit.action.id === "move") this.log(`${unit.character.name} starts moving.`, { kind: "move", unitId: unit.id });
       } else if (unit.phase === "execution") {
@@ -415,6 +480,11 @@ export class Combat {
           this.state.resolutions.push({ attackerId: unit.id, targetId: unit.action.targetId, batchId });
         }
       } else if (unit.phase === "recovery") {
+        // Draw and Reload finish at the end of Recovery (Recovery can't be
+        // interrupted, so they always complete).
+        const a = unit.action;
+        if (a?.id === "draw") this.drawGun(unit, a.gunUid);
+        if (a?.id === "reload" || (a?.id === "fire" && a.reload)) this.reloadGun(unit, a.gunUid);
         this.toDecision(unit, 0);
       }
     }
@@ -492,20 +562,99 @@ export class Combat {
     const sameHexLiving = living.some((u) => sameHex(here, this.hexOf(u)));
     const sameHexProne = this.others(unitId).some((u) => u.defeated && u.pos && sameHex(here, this.hexOf(u)));
     const list = [{ id: "move", label: "Move", enabled: true }];
-    if (inReach.length) list.push({ id: "punch", label: "Melee", enabled: true, targets: inReach.map((u) => u.id) });
+    // A punch needs a free hand (Jason, 2026-11-28).
+    const handFree = this.freeHands(unit) >= 1;
+    if (inReach.length) list.push(handFree
+      ? { id: "punch", label: "Melee", enabled: true, targets: inReach.map((u) => u.id) }
+      : { id: "punch", label: "Melee", enabled: false, note: "hands full", targets: [] });
+    const guns = this.guns(unit);
+    if (guns.length) {
+      const inSight = living.filter((u) => this.lineOfFire(unit, u)).sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a));
+      const fireable = guns.filter((g) => this.canFire(unit, g));
+      const gunInfo = guns.map((g) => ({
+        uid: g.uid, name: g.weapon.name, color: g.item.color || null, drawn: g.drawn, mag: g.mag, magazine: g.weapon.magazine,
+        ammo: g.weapon.ammo, hands: g.weapon.hands || 1, fireable: this.canFire(unit, g), twoHand: this.canTwoHand(unit, g),
+        twoHandBonus: g.weapon.twoHandBonus || 0, reloadable: this.needsReload(unit, g), drawable: !g.drawn && this.freeHands(unit) >= (g.weapon.hands || 1),
+      }));
+      const empty = guns.every((g) => g.mag <= 0);
+      list.push({
+        id: "fire", label: "Fire Gun", enabled: fireable.length > 0 && inSight.length > 0,
+        note: !fireable.length ? (empty ? "empty" : "hands full") : !inSight.length ? "no line of fire" : undefined,
+        targets: inSight.map((u) => u.id), guns: gunInfo, canAim: canAim(unit.character), maxAims: GUN_RULES.maxAims,
+      });
+      if (gunInfo.some((g) => g.reloadable)) list.push({ id: "reload", label: "Reload", enabled: true, guns: gunInfo.filter((g) => g.reloadable) });
+      if (gunInfo.some((g) => g.drawable)) list.push({ id: "draw", label: "Draw", enabled: true, guns: gunInfo.filter((g) => g.drawable) });
+    }
     if (sameHexLiving) for (const label of COMING_SOON_ACTIONS) list.push({ id: label.toLowerCase(), label, enabled: false, note: "coming soon" });
     if (sameHexProne) for (const label of PRONE_ACTIONS) list.push({ id: label.toLowerCase().replace(" ", "-"), label, enabled: false, note: "coming soon" });
     return list;
   }
 
-  previewTiming(unitId, actionId, dest = null) {
+  previewTiming(unitId, actionId, dest = null, opts = {}) {
     const unit = this.unit(unitId);
     if (actionId === "move") {
       const plan = dest ? this.planMoveFor(unit, hexAt(this.board, dest)) : null;
       const distance = plan ? plan.total : dest ? distanceInHexes(this.board, unit.pos, dest) : 1;
       return actionTiming(unit.character, "move", { travelSeconds: travelSeconds(unit.character, distance) });
     }
+    if (actionId === "fire") {
+      const plan = this.firePlan(unit, opts);
+      if (plan.ok) return plan.timing;
+      const g = this.guns(unit)[0];
+      return gunTiming(unit.character, g?.weapon || Object.values(WEAPONS)[0], { aims: canAim(unit.character) ? opts.aims : 0, draw: g ? !g.drawn : true });
+    }
+    if (actionId === "reload" || actionId === "draw") return soloGunTiming(actionId);
     return actionTiming(unit.character, actionId);
+  }
+
+  // Work out a Fire Gun choice: { gunUid, targetId, aims, twoHanded, reload }.
+  // Missing parts get defaults (first fireable gun, first target in sight).
+  // Returns { ok, gun, target, aims, draw, twoHanded, reload, timing, toHit } or { ok: false, error }.
+  firePlan(unit, choice = {}) {
+    const fire = this.availableActions(unit.id).find((a) => a.id === "fire");
+    if (!fire) return { ok: false, error: "You have no gun in a holster." };
+    const g = choice.gunUid ? this.gun(unit, choice.gunUid) : this.guns(unit).find((x) => this.canFire(unit, x));
+    if (!g) return { ok: false, error: "That gun isn't in your holster." };
+    if (g.mag <= 0) return { ok: false, error: `The ${g.weapon.name} is empty. Reload first.` };
+    if (!this.canFire(unit, g)) return { ok: false, error: "Your hands are full." };
+    const targetId = choice.targetId || fire.targets[0];
+    const target = targetId && this.unit(targetId);
+    if (!target || !fire.targets.includes(targetId)) return { ok: false, error: "No target in sight." };
+    const aims = canAim(unit.character) ? Math.min(GUN_RULES.maxAims, Math.max(0, Math.floor(Number(choice.aims) || 0))) : 0;
+    const draw = !g.drawn;
+    const twoHanded = Boolean(choice.twoHanded) && this.canTwoHand(unit, g);
+    // Reload after the shot: there will be room in the magazine, so only ammo matters.
+    const reload = Boolean(choice.reload) && (ammoItem(unit.character, g.weapon.ammo)?.amount || 0) > 0;
+    const timing = gunTiming(unit.character, g.weapon, { aims, draw, reload });
+    const distance = hexDistance(this.hexOf(unit), this.hexOf(target));
+    const profile = this.gunProfile(unit.character, g.weapon, { aims, twoHanded, distance });
+    return { ok: true, gun: g, target, aims, draw, twoHanded, reload, timing, profile };
+  }
+
+  // Everything a roll needs to know about an attack, as plain data (it rides
+  // in the pending state to phones).
+  gunProfile(character, w, { aims = 0, twoHanded = false, distance = 1 }) {
+    const aim = aimModifier(w, aims);
+    const two = twoHanded ? w.twoHandBonus || 0 : 0;
+    const range = rangePenalty(distance, w.range);
+    const mods = { GUN: w.toHit };
+    if (aim) mods.AIM = aim;
+    if (two) mods.TWO = two;
+    if (range) mods.RNG = -range;
+    return {
+      kind: "gun", name: w.name, weapon: w.id, toHitAttr: "DEX", skill: "Firearms", skillShort: "FIR",
+      extraAttr: "PER", extraDice: aimDice(character, aims), aims, twoHanded, distance, between: hexesBetween(distance), range,
+      modifier: w.toHit + aim + two - range, mods,
+      damageDice: [...w.damageDice], damageAttr: w.damageAttribute,
+    };
+  }
+
+  punchProfile(character) {
+    return {
+      kind: "punch", name: "Punch", toHitAttr: "DEX", skill: "Melee", skillShort: "MEL", extraAttr: null, extraDice: [],
+      modifier: ACTIONS.punch.toHitAdvantage, mods: { ADV: ACTIONS.punch.toHitAdvantage },
+      damageDice: [...attributeDice(character, "STR")], damageAttr: "STR",
+    };
   }
 
   choose(unitId, choice) {
@@ -513,10 +662,34 @@ export class Combat {
     const unit = this.unit(unitId);
     if (s.paused) return { ok: false, error: "The GM has paused the game." };
     if (s.status !== "running" || s.pending?.type !== "decision" || s.pending.unitId !== unitId) return { ok: false, error: "Not this character's decision." };
-    if (choice.id === "punch") {
+    let startPhase = "preparation";
+    if (choice.id === "fire") {
+      const plan = this.firePlan(unit, choice);
+      if (!plan.ok) return plan;
+      const { gun: g, target, aims, draw, twoHanded, reload, timing } = plan;
+      unit.facing = headingDegrees(unit.pos, target.pos);
+      unit.action = { id: "fire", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, aims, draw, twoHanded, reload, timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      const extras = [draw ? "Draw" : "", aims ? `Aim ×${aims}` : "", twoHanded ? "two-handed" : "", reload ? "Reload" : ""].filter(Boolean);
+      this.log(`${unit.character.name} → Fire ${g.weapon.name} → ${target.character.name}${extras.length ? ` (${extras.join(", ")})` : ""}`, {
+        kind: "action", unitId,
+        detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s · ${g.mag}/${g.weapon.magazine} in the magazine`],
+      });
+    } else if (choice.id === "reload" || choice.id === "draw") {
+      const option = this.availableActions(unitId).find((a) => a.id === choice.id);
+      const g = option && (choice.gunUid ? option.guns.find((x) => x.uid === choice.gunUid) : option.guns[0]);
+      if (!g) return { ok: false, error: choice.id === "reload" ? "Nothing to reload (or no ammo)." : "No gun to draw (or your hands are full)." };
+      const timing = soloGunTiming(choice.id);
+      unit.action = { id: choice.id, gunUid: g.uid, weapon: this.gun(unit, g.uid).weapon.id, timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      // All Recovery: a hit meanwhile counts ×2, and it can't be interrupted.
+      startPhase = "recovery";
+      this.log(`${unit.character.name} → ${choice.id === "reload" ? "Reload" : "Draw"} ${g.name}`, { kind: "action", unitId, detail: [`REC ${fmt(timing.total, 1)}s (counts as Recovery)`] });
+    } else if (choice.id === "punch") {
       const options = this.availableActions(unitId).find((a) => a.id === "punch");
       const targetId = choice.targetId || options?.targets?.[0];
-      if (!options || !options.targets.includes(targetId)) return { ok: false, error: "No target in reach." };
+      if (!options || !options.enabled) return { ok: false, error: "Punching needs a free hand." };
+      if (!options.targets.includes(targetId)) return { ok: false, error: "No target in reach." };
       const timing = actionTiming(unit.character, "punch");
       const target = this.unit(targetId);
       unit.facing = headingDegrees(unit.pos, target.pos);
@@ -555,7 +728,7 @@ export class Combat {
     unit.ready = false;
     s.queue = s.queue.filter((id) => id !== unitId);
     s.pending = null;
-    this.enterPhase(unit, "preparation");
+    this.enterPhase(unit, startPhase);
     this.startNextPending();
     this.emit({ type: "chosen", unitId, choice });
     return { ok: true };
@@ -644,13 +817,29 @@ export class Combat {
     const attacker = this.unit(attackerId);
     const target = this.unit(targetId);
     const name = attacker.character.name;
+    const a = attacker.action;
+    const isGun = a?.id === "fire";
+    const verb = isGun ? "Shot" : "Punch";
     const finishMiss = (why) => {
-      this.log(`${name} → Punch MISSES — ${why}.`, { kind: "miss", unitId: attackerId, detail: ["Full Recovery still applies."] });
+      this.log(`${name} → ${verb} MISSES — ${why}.`, { kind: "miss", unitId: attackerId, detail: ["Full Recovery still applies."] });
       this.afterAttack(attacker, { advance: false });
       return false;
     };
     if (!target || target.defeated) return finishMiss(`${target?.character.name || "target"} is already down`);
-    if (hexDistance(this.hexOf(attacker), this.hexOf(target)) > ACTIONS.punch.reachHexes || !this.punchPath(attacker, target)) return finishMiss(`${target.character.name} moved out of reach`);
+    let profile;
+    if (isGun) {
+      const g = this.gun(attacker, a.gunUid);
+      if (!this.lineOfFire(attacker, target)) return finishMiss(`no line of fire to ${target.character.name}`);
+      if (!g || g.mag <= 0) return finishMiss("the gun is empty");
+      // The shot is fired: one round leaves the magazine.
+      g.item.mag = g.mag - 1;
+      profile = this.gunProfile(attacker.character, g.weapon, { aims: a.aims, twoHanded: a.twoHanded, distance: hexDistance(this.hexOf(attacker), this.hexOf(target)) });
+      this.emit({ type: "shot", attackerId, targetId, uid: g.uid, weapon: g.weapon.id, mag: g.item.mag, from: { ...attacker.pos }, to: { ...target.pos } });
+    } else {
+      if (hexDistance(this.hexOf(attacker), this.hexOf(target)) > ACTIONS.punch.reachHexes || !this.punchPath(attacker, target)) return finishMiss(`${target.character.name} moved out of reach`);
+      profile = this.punchProfile(attacker.character);
+      this.emit({ type: "swing", attackerId, targetId, from: { ...attacker.pos }, to: { ...target.pos } });
+    }
     attacker.facing = headingDegrees(attacker.pos, target.pos);
     // The attacker is prompted (Roll for Me, optional Exertion) before the To-Hit dice roll.
     this.state.pending = {
@@ -658,6 +847,7 @@ export class Combat {
       step: "attack-exertion",
       attack: { exertion: 0 }, defense: { exertion: 0 }, damage: null,
       targetPhase: this.effectivePhase(target),
+      profile,
     };
     this.emit({ type: "pending", pending: this.state.pending });
     return true;
@@ -678,18 +868,41 @@ export class Combat {
     if (p?.type !== "resolution") return null;
     const attacker = this.unit(p.attackerId);
     const target = this.unit(p.targetId);
+    const pf = p.profile || this.punchProfile(attacker.character);
     if (p.step === "attack-roll") {
       const exertion = p.attack.exertion || 0;
-      return { roller: attacker.id, purpose: "To-Hit", attribute: "DEX", exertion, sides: [...attributeDice(attacker.character, "DEX"), ...Array(exertion).fill(CONFIG.exertion.dieSides)] };
+      // Aiming adds PER dice after the DEX dice (extra: how many, and whose).
+      const extra = pf.extraDice || [];
+      return {
+        roller: attacker.id, purpose: "To-Hit", attribute: pf.toHitAttr, exertion,
+        extra: extra.length ? { attribute: pf.extraAttr, count: extra.length } : null,
+        sides: [...attributeDice(attacker.character, pf.toHitAttr), ...extra, ...Array(exertion).fill(CONFIG.exertion.dieSides)],
+      };
     }
     if (p.step === "defense-roll") {
       const exertion = p.defense.exertion || 0;
       return { roller: target.id, purpose: "Dodge", attribute: "REA", exertion, sides: [...attributeDice(target.character, "REA"), ...Array(exertion).fill(CONFIG.exertion.dieSides)] };
     }
     if (p.step === "damage-roll") {
-      return { roller: attacker.id, purpose: "Damage", attribute: "STR", exertion: 0, sides: [...attributeDice(attacker.character, "STR")], damage: true };
+      // A punch rolls STR dice; a gun rolls its own damage dice (coloured by its Attribute).
+      return { roller: attacker.id, purpose: "Damage", attribute: pf.damageAttr, exertion: 0, sides: [...pf.damageDice], damage: true, weapon: pf.kind === "gun" ? pf.weapon : null };
     }
     return null;
+  }
+
+  // The attack profile of the pending resolution.
+  profileOf(p) {
+    return p.profile || this.punchProfile(this.unit(p.attackerId).character);
+  }
+
+  attackCheck(A, p, results) {
+    const pf = this.profileOf(p);
+    return checkTotal({ results, skill: skillLevel(A, pf.skill), modifier: pf.modifier, corePenalty: this.rollPenalty(A, p.attack) });
+  }
+
+  attackDamage(A, p, raw) {
+    const pf = this.profileOf(p);
+    return computeDamage({ raw, strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase: p.targetPhase });
   }
 
   // What a set of dice results would total for the current roll step, so the
@@ -699,18 +912,14 @@ export class Combat {
     if (p?.type !== "resolution") return null;
     const A = this.unit(p.attackerId).character;
     const T = this.unit(p.targetId).character;
-    if (p.step === "attack-roll") {
-      return checkTotal({ results, skill: skillLevel(A, "Melee"), modifier: ACTIONS.punch.toHitAdvantage, corePenalty: this.rollPenalty(A, p.attack) }).total;
-    }
+    if (p.step === "attack-roll") return this.attackCheck(A, p, results).total;
     if (p.step === "defense-roll") {
       return checkTotal({
         results, skill: skillLevel(T, "Dodge"), modifier: CONFIG.dodgeModifierByPhase[p.targetPhase] ?? 0,
         corePenalty: this.rollPenalty(T, p.defense), discardHighest: p.targetPhase === "recovery",
       }).total;
     }
-    if (p.step === "damage-roll") {
-      return computeDamage({ raw: damageSum(results), strRating: attributeRating(A, "STR"), critical: p.outcome?.critical, targetPhase: p.targetPhase }).applied;
-    }
+    if (p.step === "damage-roll") return this.attackDamage(A, p, damageSum(results)).applied;
     return null;
   }
 
@@ -722,14 +931,27 @@ export class Combat {
     const T = this.unit(p.targetId).character;
     const pool = (c, key, extra) => `${key} ${diceText(attributeDice(c, key))}${extra ? ` + ${extra}d12 Exertion` : ""}`;
     const core = (c, part) => (!corePenalty(c) ? "" : part?.negateCore ? ` · Core −${corePenalty(c)} ignored (Exertion)` : ` · Core −${corePenalty(c)}`);
-    if (p.step === "attack-roll" || p.step === "attack-exertion") return `${pool(A, "DEX", p.attack.exertion)} · keep 2 · Melee +${skillLevel(A, "Melee")} · Punch +${ACTIONS.punch.toHitAdvantage}${core(A, p.attack)}`;
+    const pf = this.profileOf(p);
+    if (p.step === "attack-roll" || p.step === "attack-exertion") {
+      if (pf.kind === "gun") {
+        const parts = [`${pf.name} ${signed(pf.mods.GUN)}`];
+        if (pf.mods.AIM) parts.push(`Aim ×${pf.aims} ${signed(pf.mods.AIM)}`);
+        if (pf.mods.TWO) parts.push(`two hands ${signed(pf.mods.TWO)}`);
+        if (pf.mods.RNG) parts.push(`range ${pf.between} hex between ${signed(pf.mods.RNG)}`);
+        const aimPool = pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)} (aim)` : "";
+        return `DEX ${diceText(attributeDice(A, "DEX"))}${aimPool}${p.attack.exertion ? ` + ${p.attack.exertion}d12 Exertion` : ""} · keep 2 · Firearms +${skillLevel(A, "Firearms")} · ${parts.join(" · ")}${core(A, p.attack)}`;
+      }
+      return `${pool(A, "DEX", p.attack.exertion)} · keep 2 · Melee +${skillLevel(A, "Melee")} · Punch +${ACTIONS.punch.toHitAdvantage}${core(A, p.attack)}`;
+    }
     if (p.step === "defense-roll" || p.step === "defense-exertion") {
       const mod = CONFIG.dodgeModifierByPhase[p.targetPhase] ?? 0;
       return `${pool(T, "REA", p.defense.exertion)} · ${p.targetPhase === "recovery" ? "drop highest, " : ""}keep 2 · Dodge +${skillLevel(T, "Dodge")} · ${p.targetPhase} ${mod >= 0 ? "+" : ""}${mod}${core(T, p.defense)}`;
     }
     if (p.step === "damage-roll" || p.step === "damage-confirm") {
       const mult = CONFIG.damageMultiplierByPhase[p.targetPhase] ?? 1;
-      return `STR ${diceText(attributeDice(A, "STR"))} · ×${fmt(1 + 0.1 * attributeRating(A, "STR") * (attributeRating(A, "STR") - 1), 1)} STR${p.outcome?.critical ? " · ×2 critical" : ""}${mult !== 1 ? ` · ×${mult} ${p.targetPhase}` : ""}`;
+      const at = pf.damageAttr;
+      const dice = pf.kind === "gun" ? `${pf.name} ${diceText(pf.damageDice)}` : `STR ${diceText(attributeDice(A, "STR"))}`;
+      return `${dice} · ×${fmt(strengthMultiplier(attributeRating(A, at)), 1)} ${at}${p.outcome?.critical ? " · ×2 critical" : ""}${mult !== 1 ? ` · ×${mult} ${p.targetPhase}` : ""}`;
     }
     return "";
   }
@@ -800,12 +1022,14 @@ export class Combat {
     const A = attacker.character;
     const T = target.character;
 
+    const pf = this.profileOf(p);
+    const verb = pf.kind === "gun" ? "Shot" : "Punch";
     if (p.step === "attack-roll") {
-      const check = checkTotal({ results, skill: skillLevel(A, "Melee"), modifier: ACTIONS.punch.toHitAdvantage, corePenalty: this.rollPenalty(A, p.attack) });
+      const check = this.attackCheck(A, p, results);
       p.attack = { ...p.attack, results, check };
       // The defender is always prompted before their Dodge (they may spend Exertion).
       p.step = "defense-exertion";
-      this.log(`${A.name} To-Hit ${check.total}`, { kind: "roll", unitId: A.id, detail: [rollMath("DEX", "MEL", results, check, { ADV: ACTIONS.punch.toHitAdvantage }, p.attack.negateCore)] });
+      this.log(`${A.name} To-Hit ${check.total}`, { kind: "roll", unitId: A.id, detail: [rollMath(pf.extraDice.length ? "DEX+PER" : "DEX", pf.skillShort, results, check, pf.mods, p.attack.negateCore)] });
       this.emit({ type: "pending", pending: p });
       return true;
     }
@@ -818,7 +1042,7 @@ export class Combat {
       });
       p.defense = { ...p.defense, results, check };
       const outcome = resolveOpposed(
-        { total: p.attack.check.total, isPC: A.team === "pc", attributeRating: attributeRating(A, "DEX"), skillLevel: skillLevel(A, "Melee"), dice: p.attack.check.remaining, cha: attributeRating(A, "CHA") },
+        { total: p.attack.check.total, isPC: A.team === "pc", attributeRating: attributeRating(A, pf.toHitAttr), skillLevel: skillLevel(A, pf.skill), dice: p.attack.check.remaining, cha: attributeRating(A, "CHA") },
         { total: check.total, isPC: T.team === "pc", attributeRating: attributeRating(T, "REA"), skillLevel: skillLevel(T, "Dodge"), dice: check.remaining, cha: attributeRating(T, "CHA") },
         () => this.rng() < 0.5,
       );
@@ -828,7 +1052,8 @@ export class Combat {
       });
       const vs = `ATK ${p.attack.check.total} vs DEF ${check.total}${outcome.tieStep ? ` · tie → ${outcome.tieStep}` : ""}`;
       if (outcome.winner === "defender") {
-        this.log(outcome.criticalFailure ? `${A.name} → Punch CRITICAL FAIL` : `${T.name} dodges.`, {
+        this.emit({ type: "missed", attackerId: A.id, targetId: T.id, kind: pf.kind });
+        this.log(outcome.criticalFailure ? `${A.name} → ${verb} CRITICAL FAIL` : `${T.name} dodges.`, {
           kind: "miss", unitId: A.id, detail: [vs + (outcome.criticalFailure ? ` · DEF ≥ 2×ATK` : "")],
         });
         this.afterAttack(attacker);
@@ -836,7 +1061,7 @@ export class Combat {
       }
       // The attacker confirms the damage roll (Roll for Me) before the dice roll.
       p.step = "damage-confirm";
-      this.log(outcome.critical ? `${A.name} → Punch CRITICAL HIT` : `${A.name} → Punch HITS`, {
+      this.log(outcome.critical ? `${A.name} → ${verb} CRITICAL HIT` : `${A.name} → ${verb} HITS`, {
         kind: outcome.critical ? "crit" : "hit", unitId: A.id, detail: [vs + (outcome.critical ? ` · ATK ≥ 2×DEF` : "")],
       });
       this.emit({ type: "pending", pending: p });
@@ -845,7 +1070,7 @@ export class Combat {
 
     if (p.step === "damage-roll") {
       const raw = damageSum(results);
-      const damage = computeDamage({ raw, strRating: attributeRating(A, "STR"), critical: p.outcome.critical, targetPhase: p.targetPhase });
+      const damage = this.attackDamage(A, p, raw);
       const threshold = hpThreshold(T);
       const before = { ...T.hp };
       // Worn armor first (Chest, Arms/Legs, Head), then Stability and Core.
@@ -861,14 +1086,14 @@ export class Combat {
       this.log(`${A.name} → ${T.name} ${damage.applied.toLocaleString()} dmg`, {
         kind: p.outcome.critical ? "crit" : "hit", unitId: A.id,
         detail: [
-          `STR ${results.join("+")}=${raw} ×${fmt(damage.str, 1)} STR${damage.crit > 1 ? " ×2 CRIT" : ""}${damage.phase !== 1 ? ` ×${damage.phase} ${p.targetPhase.toUpperCase()}` : ""} = ${fmt(damage.exact, 2)} → ${damage.applied}`,
+          `${pf.kind === "gun" ? "DMG" : "STR"} ${results.join("+")}=${raw} ×${fmt(damage.str, 1)} ${pf.damageAttr}${damage.crit > 1 ? " ×2 CRIT" : ""}${damage.phase !== 1 ? ` ×${damage.phase} ${p.targetPhase.toUpperCase()}` : ""} = ${fmt(damage.exact, 2)} → ${damage.applied}`,
           ...(armorLine ? [armorLine] : []),
           `vs T${threshold ?? 1}: broke ${applied.stabilityLost} ○ ${applied.coreLost} ✕${applied.excessIgnored ? ", excess ignored" : ""} · ${T.hp.stability}○ ${T.hp.core}✕ left`,
         ],
       });
       this.emit({
         type: "damage", attackerId: A.id, targetId: T.id, amount: damage.applied, critical: p.outcome.critical, before, after: { ...T.hp },
-        raw, multipliers: damageMultipliers(damage, p.targetPhase),
+        raw, multipliers: damageMultipliers(damage, p.targetPhase), kind: pf.kind,
         // What the armor did (for the damage show).
         armor: armorBefore.length ? { before: armorBefore, broke: armor.broke.map((pt) => ({ slot: pt.slot, index: pt.index, shape: pt.shape, threshold: pt.threshold })), through: armor.remaining } : null,
       });
@@ -950,7 +1175,8 @@ function newUnit(character) {
 }
 
 function freshCombatFields() {
-  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null };
+  // hands: guns in hand (uids). Every fight starts with guns holstered.
+  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [] };
 }
 
 function phaseSeconds(timing) {
