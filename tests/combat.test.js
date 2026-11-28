@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Combat } from "../public/js/engine/combat.js";
-import { makeDuelFighter } from "../public/js/engine/rules.js";
+import { makeDuelFighter, decisionSpeed } from "../public/js/engine/rules.js";
 import { createBoard, hexCenter } from "../public/js/engine/hexgrid.js";
 
 function duel({ johnRating = 1, opRating = 1, johnHex = { col: 1, row: 1 }, opHex = { col: 2, row: 1 } } = {}) {
@@ -37,11 +37,12 @@ function rollThrough(combat, { attack, defense, damage }) {
   if (p()?.step === "damage-roll") combat.submitRoll(damage);
 }
 
-test("Begin Combat: both meters start at 0% and fill at (REA + Initiative) x 3 per second", () => {
+test("Begin Combat: both meters start at 0% and fill on the Decision curve (Rating 1 = 16.7 s)", () => {
   const combat = duel();
   run(combat, 16.6);
   assert.equal(combat.state.pending, null);
-  assert.ok(Math.abs(combat.unit("john").atb - 99.6) < 1e-6);
+  const fill = 100 / decisionSpeed(combat.unit("john").character);
+  assert.ok(Math.abs(combat.unit("john").atb - (100 * 16.6) / fill) < 1e-6, "meter fills linearly over the fill time");
   run(combat, 0.2);
   assert.equal(combat.state.pending.type, "decision");
   assert.equal(combat.state.pending.unitId, "john", "PC goes first on a tie");
@@ -110,7 +111,7 @@ test("a Punch whose target moved out of reach misses and still owes full Recover
 
 test("simultaneous Punches both resolve, even if the first one is a knockout", () => {
   const combat = duel({ johnRating: 16, opRating: 16 });
-  run(combat, 2.0); // speed 51 -> ready at 1.96 s
+  run(combat, 2.05); // Rating 16 fills in 2.0 s
   combat.choose("john", { id: "punch" });
   combat.choose("op", { id: "punch" });
   combat.unit("john").character.hp = { stability: 0, core: 1 };

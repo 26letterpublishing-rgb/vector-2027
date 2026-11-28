@@ -32,9 +32,16 @@ export function exertionMax(character) {
   return CONFIG.exertion.base + Math.floor(ratingForDice(wil.dice) / CONFIG.exertion.perWillpower);
 }
 
+// Seconds for the Decision meter to fill from 0% to 100%.
+export function decisionFillSeconds(character) {
+  const { scale, offset, power } = CONFIG.decisionFill;
+  const x = attributeRating(character, "REA") + skillLevel(character, "Initiative");
+  return scale * Math.pow(Math.max(0.01, x + offset), -power);
+}
+
+// Decision meter speed in % per second.
 export function decisionSpeed(character) {
-  const { attributeWeight, skillWeight, multiplier = 1 } = CONFIG.decisionSpeed;
-  return (attributeRating(character, "REA") * attributeWeight + skillLevel(character, "Initiative") * skillWeight) * multiplier;
+  return CONFIG.atbThreshold / decisionFillSeconds(character);
 }
 
 export function commandWindowSeconds(character) {

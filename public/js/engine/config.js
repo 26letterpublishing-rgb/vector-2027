@@ -5,9 +5,13 @@ export const CONFIG = {
   // Decision ATB (copied from Spaceship Architect): the meter fills by
   // `speed` points per combat second until it reaches the threshold.
   atbThreshold: 100,
-  // Decision speed = (REA Rating + Initiative level) x multiplier, in % per
-  // second. Multiplier 3 (2026-11-28): REA 16 + Initiative 1 fills in ~2 s.
-  decisionSpeed: { attributeWeight: 1, skillWeight: 1, multiplier: 3 },
+  // Decision fill time (seconds to go from 0% to 100%), as a smooth curve of
+  // x = REA Rating + Initiative level:
+  //     fillSeconds = scale × (x + offset) ^ −power
+  // Fitted on 2026-11-28 so that, for fighters with Initiative 1,
+  // Rating 1 ≈ 16.7 s, Rating 8 ≈ 4.0 s (twice Rating 16) and Rating 16 ≈ 2.0 s.
+  // It keeps getting faster above that but never reaches zero.
+  decisionFill: { scale: 59.3734, offset: 0.945, power: 1.174345 },
   // Hold (Spaceship Architect): the meter waits at this % until Resume.
   holdDecisionPercent: 99,
 

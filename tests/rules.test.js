@@ -65,8 +65,10 @@ test("derived stats for the duel fighters", () => {
   assert.equal(hpThreshold(high), 160, "HTH 16 makes each mark soak 160");
   assert.equal(exertionMax(low), 1);
   assert.equal(exertionMax(high), 9, "max Exertion is 9");
-  assert.equal(decisionSpeed(low), 6);
-  assert.ok(Math.abs(100 / decisionSpeed(high) - 1.96) < 0.01, "Rating 16 fills in about 2 s");
+  assert.ok(Math.abs(100 / decisionSpeed(low) - 16.7) < 0.05, "Rating 1 fills in about 16.7 s");
+  const r8 = makeDuelFighter({ id: "c", name: "C", team: "pc", rating: 8 });
+  assert.ok(Math.abs((100 / decisionSpeed(r8)) / (100 / decisionSpeed(high)) - 2) < 0.01, "Rating 8 takes twice as long as Rating 16");
+  assert.ok(Math.abs(100 / decisionSpeed(high) - 2.0) < 0.01, "Rating 16 fills in about 2 s");
   assert.equal(commandWindowSeconds(low), 20);
   assert.equal(moveSpeed(low), 2, "ceil(1/2) + Athletics 1");
   assert.equal(moveSpeed(high), 9, "ceil(16/2) + Athletics 1");

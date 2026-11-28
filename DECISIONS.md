@@ -25,6 +25,17 @@ sounds for now, and confirmed red/black for CRITICAL FAIL.
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 (s) — Decision fill curve
+- Jason wanted a steady curve where Rating 8 takes about twice as long as
+  Rating 16, while keeping Rating 1 near 17 s. Replaces "(REA + Initiative) × 3 %/s".
+- `fillSeconds = 59.3734 × (x + 0.945) ^ −1.174345`, with x = REA Rating +
+  Initiative level (`CONFIG.decisionFill`). Speed in %/s = 100 ÷ fillSeconds.
+- Duel fighters (Initiative 1): 1 = 16.7 s, 2 = 11.8, 3 = 9.1, 4 = 7.3, 5 = 6.1,
+  6 = 5.2, 7 = 4.5, **8 = 4.0**, 9 = 3.6, 10 = 3.2, 11 = 2.9, 12 = 2.7, 13 = 2.5,
+  14 = 2.3, 15 = 2.1, **16 = 2.0 s**.
+- Beyond the duel range it keeps speeding up but never reaches zero: about
+  1.7 s at x = 20, 1.05 s at x = 30 and 0.5 s at x = 60.
+
 ## 2026-11-28 (r) — Attention effects
 - **Begin Combat** is a large button (16 px, wide) and pulses. **Resume Game**
   pulses while the game is paused.

@@ -443,7 +443,7 @@ function watchHTML() {
   if (unit.phase === "decision") {
     return `<div class="turn-row"><span class="prompt">${escapeHtml(c.name)} · decision</span><span class="secs" data-live="atb"></span></div>
       <div class="turn-line"><div data-live="atbbar" style="background:${c.color}"></div></div>
-      <div class="status-line">${status || `Decision fills at ${decisionSpeed(c)}%/s (REA ${attributeRating(c, "REA")} + Initiative ${c.skills.Initiative}).`}</div>`;
+      <div class="status-line">${status || `Decision fills in ${fmt(100 / decisionSpeed(c), 1)}s (REA ${attributeRating(c, "REA")} + Initiative ${c.skills.Initiative}).`}</div>`;
   }
   const timing = unit.action.detail;
   const name = unit.action.id === "punch" ? "Punch" : "Move";
@@ -730,7 +730,7 @@ function vitalsHTML(c) {
       <small>1 + WIL ÷ 2 · spend 1 to add a d12 to an Attribute roll</small></div>
     <div class="vital"><div class="vital-head"><strong>Decision speed</strong><span>fills in ${fmt(fillSeconds, 1)}s</span></div>
       <div class="vital-meter fill"><div data-vital="decision"></div><span class="readout" data-vital="decisionText"></span></div>
-      <small>(REA + Initiative) × ${CONFIG.decisionSpeed.multiplier}. Shown at real speed.</small></div>
+      <small>Smooth curve of REA + Initiative (${attributeRating(c, "REA")} + ${c.skills.Initiative}). Shown at real speed.</small></div>
     <div class="vital"><div class="vital-head"><strong>Command Window</strong><span>${c.team === "pc" ? `${command}s to choose` : "GM: no limit"}</span></div>
       ${c.team === "pc" ? `<div class="vital-meter drain"><div data-vital="command"></div><span class="readout" data-vital="commandText"></span></div>` : ""}
       <small>INT × 8 + Awareness × 12. Shown at real speed.</small></div>
