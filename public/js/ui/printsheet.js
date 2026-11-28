@@ -6,8 +6,8 @@
 //
 // Side 1: who the character is, Attributes, vitals, Skills, resources.
 // Side 2: Network ID (only what the player can see) and lined notes.
-// Hidden Attributes print as "Unrevealed" (the sheet never tells a player
-// more than the app does).
+// Hidden Attributes don't print at all (the sheet never tells a player more
+// than the app does).
 import { ATTRIBUTES, ATTRIBUTE_NAMES, CONFIG } from "../engine/config.js";
 import { attributeDice, attributeRating, hpThreshold, decisionFillSeconds, commandWindowSeconds, moveSpeed, travelSeconds, corePenalty, strengthMultiplier } from "../engine/rules.js";
 import { ID_FIELDS, NETWORK_STATS, playerNetworkView } from "../engine/network.js";
@@ -34,15 +34,15 @@ function dieSVG(sides, color) {
   return `<svg class="die" viewBox="0 0 100 100" aria-hidden="true"><polygon points="${points}" fill="#fff" stroke="${color}" stroke-width="7" stroke-linejoin="round"/><text x="50" y="${sides === 4 ? 72 : 62}" text-anchor="middle">d${sides}</text></svg>`;
 }
 
+// Only revealed Attributes print (Jason, 2026-11-28: no "Unrevealed" cards).
+// The panel always keeps room for nine: the eight plus Null, a hidden 9th
+// Attribute that comes later (printed here once a character has it).
+const SHEET_ORDER = [...PHYSICAL, ...MENTAL, "NULL"];
 function attributeCard(c, key) {
-  const a = c.attributes?.[key];
-  if (!a?.visible) {
-    return `<article class="attr hidden-attr"><div class="attr-bar"></div><div class="attr-body"><div class="attr-name">Unrevealed Attribute</div><div class="attr-note">Your Skills and the GM's checks reveal it.</div></div><div class="attr-rating"><span>Rating</span><b>&nbsp;</b></div></article>`;
-  }
-  const color = ATTRIBUTE_COLORS[key];
+  const color = ATTRIBUTE_COLORS[key] || "#9ca3af";
   const dice = attributeDice(c, key).map((s) => dieSVG(s, color)).join("");
   return `<article class="attr" style="--accent:${color}"><div class="attr-bar"></div>
-    <div class="attr-body"><div class="attr-name">${ATTRIBUTE_NAMES[key]} <small>${key}</small></div><div class="dice">${dice}</div></div>
+    <div class="attr-body"><div class="attr-name">${ATTRIBUTE_NAMES[key] || "Null"} <small>${key}</small></div><div class="dice">${dice}</div></div>
     <div class="attr-rating"><span>Rating</span><b>${attributeRating(c, key)}</b></div></article>`;
 }
 
@@ -115,15 +115,13 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
   .panel h2 { margin: 0; padding: 4px 9px; font-size: 9pt; letter-spacing: .18em; text-transform: uppercase; color: #fff; background: #15121a; display: flex; justify-content: space-between; align-items: center; }
   .panel h2 small { color: #cfc8d6; letter-spacing: .08em; }
   .panel .body { padding: 7px 9px; flex: 1; min-height: 0; }
-  .attrs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
-  .attr { display: grid; grid-template-columns: 6px 1fr auto; border: 1px solid #9a96a0; border-radius: 5px; overflow: hidden; min-height: .62in; }
+  /* Three by three: room for all nine Attributes (the eight + Null) at any time. */
+  .attrs { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, .62in); gap: 6px 8px; }
+  .attr { display: grid; grid-template-columns: 6px 1fr auto; border: 1px solid #9a96a0; border-radius: 5px; overflow: hidden; }
   .attr-bar { background: var(--accent, #ddd); }
   .attr-body { padding: 4px 7px; min-width: 0; }
   .attr-name { font-weight: 900; font-size: 10.5pt; text-transform: uppercase; letter-spacing: .04em; }
   .attr-name small { font-size: 7pt; color: #6b6670; margin-left: 3px; }
-  .attr-note { font-size: 7.5pt; color: #6b6670; margin-top: 3px; }
-  .hidden-attr { border-style: dashed; }
-  .hidden-attr .attr-name { color: #8a8590; }
   .dice { display: flex; gap: 4px; margin-top: 3px; }
   .die { width: .3in; height: .3in; }
   .die text { font: 900 26px Arial, sans-serif; fill: #15121a; }
@@ -194,8 +192,8 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
       <div class="field"><span>Printed</span><b>${new Date().toLocaleDateString()}</b></div>
     </div>
 
-    <section class="panel"><h2>Attributes <small>Rating = dice pool · physical left, mental right</small></h2>
-      <div class="body attrs">${PHYSICAL.map((k, i) => attributeCard(c, k) + attributeCard(c, MENTAL[i])).join("")}</div></section>
+    <section class="panel"><h2>Attributes <small>Rating = dice pool</small></h2>
+      <div class="body attrs">${SHEET_ORDER.filter((k) => c.attributes?.[k]?.visible).map((k) => attributeCard(c, k)).join("")}</div></section>
 
     <div class="grid2">
       <section class="panel"><h2>Health &amp; Timing</h2><div class="body">

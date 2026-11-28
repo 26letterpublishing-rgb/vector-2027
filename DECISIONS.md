@@ -1046,8 +1046,11 @@ second side."
   making one.
 - **Print** opens a two-sided US Letter sheet (new tab, prints itself; if
   the browser blocks new tabs, the sheet opens over the app with a Print
-  button). Side 1: name, player, room, Attributes (dice + Rating; hidden ones
-  print as "Unrevealed Attribute"), HP marks (lost ones filled), Exertion,
+  button). Side 1: name, player, room, Attributes (dice + Rating; only the
+  revealed ones: Jason, 2026-11-28, "I don't want the character sheets to
+  show 'Unrevealed Attribute'". The box is 3 × 3 so it always has room for
+  nine: "keep room for the 9th hidden attribute 'Null' which will come
+  later"; it prints as Null once a character has it), HP marks (lost ones filled), Exertion,
   Threshold, Core penalty, Decision fill, Command Window (without the GM's
   bonus), Move Speed, melee multiplier, Skills (with blank lines to pencil in
   new ones; long lists go to 3 tighter columns), XP, Karma, Reverence track,
