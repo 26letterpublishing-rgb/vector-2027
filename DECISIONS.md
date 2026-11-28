@@ -25,6 +25,12 @@ sounds for now, and confirmed red/black for CRITICAL FAIL.
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 — Four more silhouettes
+- Jason asked for four more placeholder silhouettes for character creation. Added a mohawk, a cap
+  with a visor, a hair bun, and a big-headed alien with almond eyes (suits the Greys). That makes 7
+  in all (short hair, long hair, hood + these four). They are still placeholders until the AI art
+  (3 per race, 6 more for Humans) exists.
+
 ## 2026-11-28 — Profile glitches build slowly from 59%
 - Jason: between 59% and 35% the glitchy text in the main profile (name, ID details, score
   number) should slowly build up to the 35% level, starting rare: about one quick glitch every

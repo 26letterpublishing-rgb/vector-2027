@@ -83,7 +83,7 @@ body.reduced .np-card *, body.reduced .np-card::after { animation: none !importa
 .id-grid input { flex: 1; min-width: 0; padding: 8px; border-radius: 8px; border: 1px solid #2a3a30; background: #07100b; color: #e4efe6; font: 13px var(--mono, monospace); }
 .id-grid .dice-btn { flex: none; width: 34px; border-radius: 8px; border: 1px solid #2a3a30; background: #0b1a11; color: #7fb895; cursor: pointer; font-size: 15px; }
 .id-grid .dice-btn:hover { border-color: #4ade80; color: #b6f5cf; }
-.sil-picks { display: flex; gap: 8px; }
+.sil-picks { display: flex; flex-wrap: wrap; gap: 8px; }
 .sil-pick { width: 64px; height: 70px; padding: 0; border-radius: 8px; border: 1px solid #2a3a30; background: #020503; display: grid; place-items: end center; cursor: pointer; overflow: hidden; }
 .sil-pick.on { border-color: #4ade80; box-shadow: 0 0 10px rgba(74, 222, 128, .45); }
 .sil-pick svg { width: 100%; }

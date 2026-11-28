@@ -59,17 +59,27 @@ export function thumbprintSVG(seed, { pixel = false, color = "#4ade80" } = {}) {
 // ---------------------------------------------------------- silhouette ---
 // Placeholder head-and-shoulders silhouettes until the AI-generated art
 // (3 per race, 6 more for Humans) exists.
+// Each silhouette is one or more shapes (drawn on top of each other).
+const HEAD = "M50 14c-11 0-18 8-18 19 0 7 3 13 7 17l-1 7c-15 4-26 12-28 33h80c-2-21-13-29-28-33l-1-7c4-4 7-10 7-17 0-11-7-19-18-19z";
 const SILHOUETTE_PATHS = [
   // short hair
-  "M50 14c-11 0-18 8-18 19 0 7 3 13 7 17l-1 7c-15 4-26 12-28 33h80c-2-21-13-29-28-33l-1-7c4-4 7-10 7-17 0-11-7-19-18-19z",
+  [HEAD],
   // long hair
-  "M50 12c-13 0-21 9-21 22 0 6 1 12 0 19-1 5-5 9-8 12 6 1 12 0 17-3l-1 1c-14 5-23 13-25 31h76c-2-18-11-26-25-31l-1-1c5 3 11 4 17 3-3-3-7-7-8-12-1-7 0-13 0-19 0-13-8-22-21-22z",
+  ["M50 12c-13 0-21 9-21 22 0 6 1 12 0 19-1 5-5 9-8 12 6 1 12 0 17-3l-1 1c-14 5-23 13-25 31h76c-2-18-11-26-25-31l-1-1c5 3 11 4 17 3-3-3-7-7-8-12-1-7 0-13 0-19 0-13-8-22-21-22z"],
   // hood
-  "M50 9c-17 0-27 13-27 29 0 9 3 16 6 20-10 6-17 14-18 32h78c-1-18-8-26-18-32 3-4 6-11 6-20 0-16-10-29-27-29zm0 14c8 0 13 6 13 14 0 9-5 16-13 16s-13-7-13-16c0-8 5-14 13-14z",
+  ["M50 9c-17 0-27 13-27 29 0 9 3 16 6 20-10 6-17 14-18 32h78c-1-18-8-26-18-32 3-4 6-11 6-20 0-16-10-29-27-29zm0 14c8 0 13 6 13 14 0 9-5 16-13 16s-13-7-13-16c0-8 5-14 13-14z"],
+  // mohawk
+  [HEAD, "M43 19 46 4 49 15 51 1 54 15 57 5 58 20z"],
+  // cap with a visor
+  [HEAD, "M31 30c0-12 8-20 19-20s19 8 19 20z", "M28 29h44c3 0 3 5 0 5H28c-3 0-3-5 0-5z"],
+  // hair bun
+  [HEAD, "M42 9a8 8 0 1 0 16 0 8 8 0 1 0-16 0z", "M35 22c3-6 9-9 15-9s12 3 15 9c-5-2-10-3-15-3s-10 1-15 3z"],
+  // big-headed alien (almond eyes cut out)
+  ["M50 4c-17 0-27 11-27 25 0 12 12 24 22 29l-1 8c-12 3-22 10-24 24h60c-2-14-12-21-24-24l-1-8c10-5 22-17 22-29 0-14-10-25-27-25zM35 30c5-3 11-1 13 5-5 2-11 0-13-5zm30 0c-5-3-11-1-13 5 5 2 11 0 13-5z"],
 ];
 export function silhouetteSVG(index = 0, { color = "#4ade80" } = {}) {
-  const d = SILHOUETTE_PATHS[index % SILHOUETTE_PATHS.length];
-  return `<svg class="silhouette" viewBox="0 0 100 90" aria-hidden="true"><path d="${d}" fill="${color}" fill-rule="evenodd"/></svg>`;
+  const shapes = SILHOUETTE_PATHS[index % SILHOUETTE_PATHS.length];
+  return `<svg class="silhouette" viewBox="0 0 100 90" aria-hidden="true">${shapes.map((d) => `<path d="${d}" fill="${color}" fill-rule="evenodd"/>`).join("")}</svg>`;
 }
 
 // ------------------------------------------------------------- the card ---

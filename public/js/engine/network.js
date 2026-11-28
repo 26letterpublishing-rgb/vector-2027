@@ -268,7 +268,7 @@ export const ID_FIELDS = [
   { key: "birthday", label: "Birthday", max: 16 },
   { key: "ssn", label: "SS#", max: 16 },
 ];
-export const SILHOUETTES = 3; // placeholder art until the AI silhouettes exist
+export const SILHOUETTES = 7; // placeholder art until the AI silhouettes exist
 
 const ALIASES = ["Ghost", "Static", "Patch", "Juniper", "Low Tide", "Wrench", "Sable", "Echo", "Mosaic", "Nine", "Cinder", "Halftone", "Rook", "Velvet", "Switch", "Ledger"];
 const EYES = {
