@@ -27,6 +27,7 @@ const INTRO_TILT_MS = 1700;   // stay tilted while the hexes sprout in
 const TILT_DELAY_MS = 5000;   // hover (or press and hold) this long before tilting
 const TILT_IN_SECONDS = 3;    // tilting in takes this long
 const TILT_OUT_RATE = 6;      // flattening speed on release (quick)
+const FORCED_TILT_RATE = 9;   // damage show: snap into the isometric view (~0.3 s)
 
 function el(name, attrs = {}) {
   const node = document.createElementNS(NS, name);
@@ -138,7 +139,11 @@ export class HexMap {
     const held = this.holdSince != null && now - this.holdSince >= TILT_DELAY_MS;
     if (!held) this.riseStart = null;
     if (intro) this.tilt = 1;
-    else if (held) {
+    else if (this.forcedTilt) {
+      // The damage show tilts the map fast and holds it there.
+      this.tilt += (1 - this.tilt) * Math.min(1, dt * FORCED_TILT_RATE);
+      if (this.tilt > 0.998) this.tilt = 1;
+    } else if (held) {
       // Slow, steady tilt in over TILT_IN_SECONDS of real time (frame-rate independent).
       if (this.riseStart == null) { this.riseStart = now; this.riseFrom = this.tilt; }
       this.tilt = Math.min(1, this.riseFrom + (now - this.riseStart) / (TILT_IN_SECONDS * 1000));

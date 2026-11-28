@@ -1136,6 +1136,7 @@ function frame(now) {
     syncPrompts();
   }
   renderRings(dt, show);
+  map.forcedTilt = Boolean(show); // the map goes isometric for the damage show
   renderMap(now);
   renderClock();
   renderLogo();

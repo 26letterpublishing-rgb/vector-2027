@@ -506,6 +506,9 @@ tick loop (~2156–2213), `interruptActiveTurn()` (~1554), `addProgress` (~1895)
 - Damage itself is still applied by the engine at once; the show only
   delays what you see and when the clock moves on.
 - Reduced effects (Settings) shortens it and drops the shake.
+- The hex map snaps into its **isometric view** (~0.3 s) for the whole show,
+  then flattens when it ends (Jason, 2026-11-28). Same tilt as the 5 s hover
+  tilt, just immediate.
 - **Soundtrack** (Jason: "add audio that matches the visuals"), synthesized
   in the same 16-bit style and scheduled on the audio clock so each sound
   lands on its beat (`ui/showaudio.js`): a riser as the number flies in, a
