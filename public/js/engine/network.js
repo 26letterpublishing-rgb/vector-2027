@@ -41,7 +41,7 @@ export const ELIMINATION = { key: "elimination", short: "E", label: "Elimination
 
 // What each rating means, by band (0 | 1-3 | 4-6 | 7-9 | 10). Drafts for Jason
 // to review; Punctuality 1-3 is his own example.
-const MEANINGS = {
+export const MEANINGS = {
   finance: [
     "NO NETWORK IS ALTERING THIS INDIVIDUAL'S FINANCES",
     "AT LEAST ONE NETWORK IS NUDGING THIS INDIVIDUAL'S PRICES AND PURCHASES",
