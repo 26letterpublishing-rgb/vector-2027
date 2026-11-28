@@ -55,7 +55,7 @@ test("235-point rule with the 0.1 s minimum (formula from ATB Speed reduction ..
   }
   close(phaseSeconds(3.0, 16, 5), 1.01, 2);
   const f = makeDuelFighter({ id: "a", name: "A", team: "pc", rating: 1 });
-  close(actionTiming(f, "punch").total, 3.4); // tripled Prep 0.9 + Exec 1.5 + Recovery 1.0
+  close(actionTiming(f, "punch").total, 5.0); // Prep 2 + Exec 2 + Recovery 1
 });
 
 test("derived stats for the duel fighters", () => {

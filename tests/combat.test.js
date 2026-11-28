@@ -65,8 +65,9 @@ test("a Punch resolves after Preparation + Execution and applies damage", () => 
   assert.equal(combat.choose("john", { id: "punch", exertion: true }).ok, true);
   assert.equal(combat.unit("john").character.exertion.current, 1, "not spent until the dice roll");
   assert.equal(combat.state.pending.unitId, "op");
-  combat.choose("op", { id: "move", dest: hexCenter(combat.board, { col: 0, row: 2 }) }); // ~2 hexes past John: still moving (and in reach) when the punch lands
-  run(combat, 2.41);
+  combat.choose("op", { id: "move", dest: hexCenter(combat.board, { col: 0, row: 2 }) }); // walking past John
+  combat.unit("op").action.timing.execution = 30; // test shortcut: a slow walk, so OP is still moving (and in reach) when the punch lands
+  run(combat, 4.01);
   const p = combat.state.pending;
   assert.equal(p.type, "resolution");
   assert.equal(p.step, "attack-roll", "dice roll straight away at impact");
@@ -99,7 +100,7 @@ test("a Punch whose target moved out of reach misses and still owes full Recover
   combat.choose("op", { id: "move", dest: hexCenter(combat.board, { col: 5, row: 1 }) });
   combat.unit("op").pos = hexCenter(combat.board, { col: 5, row: 1 }); // test shortcut: OP is far away
   combat.unit("op").action.from = { ...combat.unit("op").pos };
-  run(combat, 2.41);
+  run(combat, 4.01);
   assert.equal(combat.state.pending, null);
   assert.equal(combat.unit("john").phase, "recovery");
   assert.equal(combat.unit("john").action.timing.recovery, 1);
@@ -113,7 +114,7 @@ test("simultaneous Punches both resolve, even if the first one is a knockout", (
   combat.choose("op", { id: "punch" });
   combat.unit("john").character.hp = { stability: 0, core: 1 };
   combat.unit("op").character.hp = { stability: 0, core: 1 };
-  run(combat, 0.21); // Rating 16 Punch: Prep 0.1 + Exec 0.1 (the minimum)
+  run(combat, 0.71); // Rating 16 Punch: Prep 0.35 + Exec 0.35
   assert.equal(combat.state.pending.attackerId, "john", "PC's event is processed first");
   const big = { attack: [10, 10, 10, 10], defense: [1, 1, 1, 1], damage: [1, 1, 1, 1] };
   rollThrough(combat, big);
@@ -130,7 +131,7 @@ test("simultaneous Punches: both defend at Execution and both then enter Recover
   run(combat, 16.8);
   combat.choose("john", { id: "punch" });
   combat.choose("op", { id: "punch" });
-  run(combat, 2.41);
+  run(combat, 4.01);
   rollThrough(combat, { attack: [1], defense: [4], damage: [1] }); // John misses
   const p = combat.state.pending;
   assert.equal(p.attackerId, "op");
@@ -150,7 +151,7 @@ test("Recovery target takes double damage and Dodge drops its highest die", () =
   combat.state.queue = ["john"];
   combat.state.pending = { type: "decision", unitId: "john", commandTotal: 20, commandRemaining: 20, expired: false };
   combat.choose("john", { id: "punch" });
-  run(combat, 2.41);
+  run(combat, 4.01);
   rollThrough(combat, { attack: [4], defense: [4, 1], damage: [4] });
   const p = combat.state.log.filter((e) => e.text.includes("Dodge")).pop();
   assert.ok(p.text.includes("RECOVERY -2, drop high die"));

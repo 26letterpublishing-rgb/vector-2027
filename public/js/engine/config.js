@@ -60,10 +60,10 @@ export const ACTIONS = {
     toHit: { attribute: "DEX", skill: "Melee" },
     defense: { attribute: "REA", skill: "Dodge" },
     damage: { attribute: "STR" },
-    // Preparation and Execution bases tripled on 2026-11-28 (were 0.3 and 0.5).
+    // Base times set by Jason on 2026-11-28 (earlier: 0.3/0.5/1.0, then 0.9/1.5/1.0).
     phases: {
-      preparation: { base: 0.9, attribute: "DEX", skill: "Melee" },
-      execution: { base: 1.5, attribute: "STR", skill: "Melee" },
+      preparation: { base: 2.0, attribute: "DEX", skill: "Melee" },
+      execution: { base: 2.0, attribute: "STR", skill: "Melee" },
       recovery: { base: 1.0, attribute: "REA", skill: "Poise" },
     },
   },
