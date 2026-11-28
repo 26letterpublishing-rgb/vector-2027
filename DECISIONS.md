@@ -1,7 +1,9 @@
 # Vector — Rulings log (Claude Code)
 
-## Claude Code assumptions in build 0.1 (2026-11-28), awaiting Jason's review
-These choices were needed to make the first build playable. Each is easy to change.
+## Claude Code assumptions in build 0.1 (2026-11-28) — APPROVED by Jason 2026-11-28
+These choices were needed to make the first build playable. Jason reviewed them and
+approved all of them ("the rule calls were great"). He's also fine with the current
+sounds for now, and confirmed red/black for CRITICAL FAIL.
 1. **Core penalty** (−1 per missing ✕) applies to Attribute Check totals (To-Hit, Dodge), not to damage rolls.
 2. **Totals never go below 0.**
 3. **Movement counts as Execution.** A moving character hit by a Punch takes ×1.5, gets −2 on Dodge,
@@ -31,7 +33,7 @@ handoffs where they disagree. Newest rulings at the top of each date.
   history and in the damage popup's heading.
 - **CRITICAL FAIL** text flows between red and black. This is Claude Code's
   reading of "when a Critical Hit happens, flow red and black" as meaning the
-  critical *fail*. Confirm with Jason.
+  critical *fail*. **Confirmed by Jason.**
 
 ## 2026-11-28 (q) — Actions & Abilities tab
 - New character-sheet tab **Actions & Abilities** (amber `#f5a742`, between Vitals
