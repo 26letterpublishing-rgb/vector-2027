@@ -40,6 +40,26 @@ test("validation", () => {
   assert.equal(validateChoices({ name: "A", race: "Greys", className: "Class 12", skills: ["Dodge", "Stealth", "Melee", "Brawn"] }), null);
 });
 
+test("ATB color is validated and stored with its dark tint", () => {
+  const base = { name: "A", race: "Human", className: "Class 1", skills: ["Dodge", "Stealth", "Melee", "Brawn"] };
+  assert.match(validateChoices({ ...base, color: "red" }), /color/);
+  const c = createCharacter({ ...base, id: "p", color: "#ec4899" });
+  assert.equal(c.color, "#ec4899");
+  assert.match(c.colorDark, /^#[0-9a-f]{6}$/);
+});
+
+test("every Attribute has a definition and live effects", async () => {
+  const { ATTRIBUTE_INFO, attributeCardData } = await import("../public/js/engine/attributeinfo.js");
+  const { ATTRIBUTES } = await import("../public/js/engine/config.js");
+  const c = createCharacter({ name: "A", race: "Human", className: "Class 1", skills: ["Brawn", "Composure", "Resilience", "Self-Control"], id: "p" });
+  for (const key of ATTRIBUTES) {
+    assert.ok(ATTRIBUTE_INFO[key], key);
+    const card = attributeCardData(c, key);
+    assert.ok(card.affects.length > 0 && card.affects.every(([l, v]) => l && v && !String(v).includes("NaN")), key);
+  }
+  assert.equal(attributeCardData(c, "HTH").affects.find(([l]) => l.startsWith("Threshold"))[1], "4");
+});
+
 test("every Skill has a description", () => {
   for (const s of ALL_SKILLS) assert.ok(SKILL_TEXT[s], s);
 });

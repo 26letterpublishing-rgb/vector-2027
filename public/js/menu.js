@@ -1,6 +1,9 @@
 // Vector main menu: Host a Game (GM), Join a Game (player), and the
 // temporary Explore Features button (the naked-combat playtest, duel.html).
-import { RACES, CLASSES, STARTING_SKILLS, SKILL_TEXT, startingRatings, buildCharacter, validateChoices } from "./engine/creation.js";
+import { RACES, CLASSES, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily } from "./engine/creation.js";
+import { attributeCardData } from "./engine/attributeinfo.js";
+import { spinDice } from "./ui/die3d.js";
+import { sound } from "./ui/sound.js";
 import { ALL_SKILLS, ATTRIBUTE_NAMES } from "./engine/config.js";
 import { LobbyHost, LobbyGuest, roomExists } from "./net/lobby.js";
 import { lanInfo } from "./net/room.js";
@@ -8,14 +11,21 @@ import { claimPlayerId, tabPlayerName, lastPlayerName, savePlayerName } from "./
 import { SPRITES } from "./ui/sprites.js";
 import { sheetHTML, spriteHTML } from "./ui/sheetview.js";
 import { escapeHtml } from "./ui/history.js";
-import { startAttributeTinting } from "./ui/attrcolors.js";
+import { startAttributeTinting, ATTRIBUTE_COLORS } from "./ui/attrcolors.js";
 
 const $ = (id) => document.getElementById(id);
 const root = $("menu");
 const JOIN_KEY = "vector.join";
 
+// ATB colour swatches (the ring and Decision-pie colour). Any colour can be
+// picked with the custom picker too. Red is reserved for game-wide pauses.
+const ATB_SWATCHES = ["#14b8a6", "#4ade80", "#38bdf8", "#6366f1", "#a855f7", "#ec4899", "#fb923c", "#facc15", "#a3e635", "#e2e8f0"];
+
 function freshWizard() {
-  return { step: 0, name: "", sprite: SPRITES[Math.floor(Math.random() * SPRITES.length)], race: null, className: null, skills: [] };
+  return {
+    step: 0, name: "", color: ATB_SWATCHES[Math.floor(Math.random() * ATB_SWATCHES.length)],
+    sprite: SPRITES[Math.floor(Math.random() * SPRITES.length)], race: null, className: null, skills: [],
+  };
 }
 
 const ui = {
@@ -242,18 +252,23 @@ function renderPlayerSoft() {
 }
 
 // ----------------------------------------------------- character wizard ---
-const STEPS = ["Identity", "Race", "Class", "Skills", "Review"];
+// Name and ATB colour first, icon last (Jason, 2026-11-28). The icon step
+// also shows the finished sheet and the Create button.
+const STEPS = ["Name & Color", "Race", "Class", "Skills", "Icon"];
 
 function wizardHTML() {
   const w = ui.wizard;
   const dots = STEPS.map((s, i) => `<span class="${i === w.step ? "on" : i < w.step ? "done" : ""}">${s}</span>`).join("");
   let body = "";
   if (w.step === 0) {
+    const custom = !ATB_SWATCHES.includes(w.color);
     body = `<h1>Create your character</h1>
       <p class="fine">You can make <b>one</b> character in this room.</p>
       <label class="field">Character name<input id="wName" maxlength="32" value="${escapeHtml(w.name)}" placeholder="Name"></label>
-      <div class="field-label">Icon <small>any icon, any race</small></div>
-      <div class="icon-grid">${SPRITES.map((s) => `<button type="button" class="icon-pick ${w.sprite === s ? "on" : ""}" data-sprite="${s}" title="${s.replaceAll("-", " ")}">${spriteHTML(s, 48)}</button>`).join("")}</div>`;
+      <div class="field-label">ATB color <small>your ring on the map and your slice of the Decision pie</small></div>
+      <div class="swatches">${ATB_SWATCHES.map((c) => `<button type="button" class="swatch ${w.color === c ? "on" : ""}" data-color="${c}" style="--c:${c}" aria-label="Color ${c}"></button>`).join("")}
+        <label class="swatch custom ${custom ? "on" : ""}" style="--c:${escapeHtml(w.color)}" title="Any color"><input type="color" id="wColor" value="${escapeHtml(w.color)}" aria-label="Pick any color"><span>+</span></label></div>
+      <div class="color-preview" style="--c:${escapeHtml(w.color)}"><span class="ring"></span><span class="pie"></span><b>${escapeHtml(w.name || "Your character")}</b></div>`;
   } else if (w.step === 1) {
     body = `<h1>Choose a Race</h1><p class="fine">Race shapes who you are. It has no rules effect yet; later it adds to the Aspects you can earn.</p>
       <div class="choice-grid">${RACES.map((r) => `<button type="button" class="choice ${w.race === r ? "on" : ""}" data-race="${r}">${escapeHtml(r)}</button>`).join("")}</div>`;
@@ -266,15 +281,19 @@ function wizardHTML() {
       <div class="skill-grid">${ALL_SKILLS.map((s) => {
         const i = w.skills.indexOf(s);
         const full = i < 0 && !left;
-        return `<button type="button" class="skill-pick ${i >= 0 ? "on" : ""}" data-skill="${escapeHtml(s)}" ${full ? "disabled" : ""}>${i >= 0 ? `<span class="order">${i + 1}</span>` : ""}<b>${escapeHtml(s)}</b><small>${escapeHtml(SKILL_TEXT[s] || "")}</small></button>`;
+        // Outline in the colour of the Attribute that governs the Skill.
+        return `<button type="button" class="skill-pick ${i >= 0 ? "on" : ""}" style="--attr:${ATTRIBUTE_COLORS[skillFamily(s)]}" data-skill="${escapeHtml(s)}" ${full ? "disabled" : ""}>${i >= 0 ? `<span class="order">${i + 1}</span>` : ""}<b>${escapeHtml(s)}</b><small>${escapeHtml(SKILL_TEXT[s] || "")}</small></button>`;
       }).join("")}</div>
       ${previewHTML()}`;
   } else {
     const c = buildCharacter({ ...w, name: w.name || "Unnamed" });
     const { steps } = startingRatings(w.skills);
     const effects = steps.map((s) => `<li><b>${escapeHtml(s.skill)}</b> ${s.revealed ? "reveals" : "raises"} ${ATTRIBUTE_NAMES[s.attribute]} (${s.attribute}) ${s.revealed ? "at" : "to"} ${s.rating}</li>`).join("");
-    body = `<h1>Review</h1>
-      <div class="char-head">${spriteHTML(w.sprite, 64)}<div><h1>${escapeHtml(w.name)}</h1><small>${escapeHtml(w.race)} · ${escapeHtml(w.className)}</small></div></div>
+    body = `<h1>Choose your icon</h1>
+      <p class="fine">Any icon, any race. This is you on the map.</p>
+      <div class="icon-grid">${SPRITES.map((s) => `<button type="button" class="icon-pick ${w.sprite === s ? "on" : ""}" data-sprite="${s}" title="${s.replaceAll("-", " ")}" style="--c:${escapeHtml(w.color)}">${spriteHTML(s, 48)}</button>`).join("")}</div>
+      <div class="kicker" style="margin-top:6px">your character</div>
+      <div class="char-head"><span class="token-preview" style="--c:${escapeHtml(w.color)}">${spriteHTML(w.sprite, 56)}</span><div><h1>${escapeHtml(w.name)}</h1><small>${escapeHtml(w.race)} · ${escapeHtml(w.className)}</small></div></div>
       ${sheetHTML(c)}
       <ul class="effects">${effects}</ul>
       <p class="fine">Once created, only the GM can let you start over.</p>`;
@@ -309,6 +328,121 @@ function stepError() {
   if (w.step === 2) return w.className ? null : "class";
   if (w.step === 3) return w.skills.length === STARTING_SKILLS ? null : "skills";
   return validateChoices(w);
+}
+
+// ------------------------------------------- skill confirm + celebrations ---
+// A small modal layer shared by the confirm box and the celebration cards.
+function openModal(html, { onClose } = {}) {
+  const layer = document.createElement("div");
+  layer.className = "modal-layer";
+  layer.innerHTML = html;
+  document.body.appendChild(layer);
+  const close = () => {
+    if (!layer.isConnected) return;
+    layer.classList.add("closing");
+    document.removeEventListener("keydown", onKey);
+    setTimeout(() => { layer.remove(); onClose?.(); }, 180);
+  };
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey);
+  return { layer, close };
+}
+
+function confirmSkill(skill, onYes) {
+  const color = ATTRIBUTE_COLORS[skillFamily(skill)];
+  const left = STARTING_SKILLS - ui.wizard.skills.length;
+  const { layer, close } = openModal(`
+    <div class="confirm-card pop-in" style="--attr:${color}" role="dialog" aria-label="Learn ${escapeHtml(skill)}?">
+      <div class="kicker">learn this skill?</div>
+      <h2>${escapeHtml(skill)}</h2>
+      <p>${escapeHtml(SKILL_TEXT[skill] || "")}</p>
+      <div class="fine">Starts at Level ${STARTING_SKILL_LEVEL}. ${left === 1 ? "This is your last pick." : `${left - 1} more to choose after this.`}</div>
+      <div class="confirm-actions">
+        <button class="menu-btn" data-answer="no" type="button">Not yet</button>
+        <button class="menu-btn primary" data-answer="yes" type="button">Yes, learn it</button>
+      </div>
+    </div>`);
+  layer.addEventListener("click", (e) => { if (e.target === layer) close(); });
+  layer.querySelector('[data-answer="no"]').addEventListener("click", close);
+  const yes = layer.querySelector('[data-answer="yes"]');
+  yes.addEventListener("click", () => { sound.blip(1046); close(); onYes(); });
+  yes.focus();
+}
+
+// After a Skill is learned: one card per Attribute it revealed ("NEW
+// ATTRIBUTE UNLOCKED!"), or a smaller card when it raised one instead.
+function celebrate(skill, before) {
+  const w = ui.wizard;
+  const { ratings: after, steps } = startingRatings(w.skills);
+  const character = buildCharacter(w);
+  const cards = [];
+  for (const [key, rating] of Object.entries(after)) {
+    const via = [...steps].reverse().find((s) => s.attribute === key)?.skill || skill;
+    if (!before[key]) cards.push({ key, unlocked: true, via });
+    else if (rating > before[key]) cards.push({ key, unlocked: false, from: before[key], via });
+  }
+  // New ones first; the Skill just learned before any knock-on effects.
+  cards.sort((a, b) => (b.unlocked - a.unlocked) || ((b.via === skill) - (a.via === skill)));
+  const next = () => {
+    const card = cards.shift();
+    if (card) showAttributeCard(character, card, skill, next);
+  };
+  next();
+}
+
+function showAttributeCard(character, { key, unlocked, from, via }, skill, onDone) {
+  const data = attributeCardData(character, key);
+  const color = ATTRIBUTE_COLORS[key];
+  const title = unlocked ? "NEW ATTRIBUTE UNLOCKED!" : `${data.name.toUpperCase()} UP!`;
+  // Each letter hops in on its own, but words never break in the middle.
+  let i = 0;
+  const letters = title.split(" ").map((word) => `<span class="word">${[...word].map((ch) => `<span style="--i:${i++}">${escapeHtml(ch)}</span>`).join("")}</span>`).join(" ");
+  const confetti = Array.from({ length: unlocked ? 46 : 18 }, (_, i) => {
+    const colors = [color, "#ffffff", "#ffcf42", "#4ade80", "#48c8ff", "#ff7ac8"];
+    return `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * 0.6).toFixed(2)}s;--t:${(1.6 + Math.random() * 1.4).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg;--c:${colors[i % colors.length]};--w:${(5 + Math.random() * 6).toFixed(1)}px"></i>`;
+  }).join("");
+  // Melee/Firearms can shift to DEX when a later pick covers STR/PER.
+  const knockOn = via !== skill ? `<div class="via-note">Learning ${escapeHtml(skill)} moved ${escapeHtml(via)} over to ${escapeHtml(data.name)}.</div>` : "";
+  const { layer, close } = openModal(`
+    <div class="celebrate ${unlocked ? "unlocked" : "raised"}" style="--attr:${color}" role="dialog" aria-label="${escapeHtml(title)}">
+      <div class="rays" aria-hidden="true"></div>
+      <div class="confetti" aria-hidden="true">${confetti}</div>
+      <div class="celebrate-card">
+        <h2 class="burst-title">${letters}</h2>
+        <div class="attr-title"><span class="attr-name">${escapeHtml(data.name)}</span> <span class="attr-key">${key}</span></div>
+        <div class="die-stage" aria-label="${data.dice.length}d${data.dice[0]}"></div>
+        <div class="attr-rating">${unlocked ? `Rating <b>${data.rating}</b>` : `Rating <b>${from}</b> → <b>${data.rating}</b>`} · <b>${diceLabel(data.dice)}</b></div>
+        <p class="tagline">${escapeHtml(data.tagline)}</p>
+        <p class="attr-text">${escapeHtml(data.text)}</p>
+        <div class="affects">${data.affects.map(([label, value]) => `<div><span>${escapeHtml(label)}</span><b>${escapeHtml(value)}</b></div>`).join("")}</div>
+        <div class="via">${unlocked ? "Unlocked" : "Raised"} by <b>${escapeHtml(via)}</b></div>
+        ${knockOn}
+        <button class="menu-btn primary" data-ok type="button">${unlocked ? "Awesome!" : "Nice!"}</button>
+      </div>
+    </div>`, { onClose: () => { spinner.stop(); onDone(); } });
+  const spinner = spinDice(layer.querySelector(".die-stage"), data.dice, color);
+  layer.querySelector("[data-ok]").addEventListener("click", close);
+  layer.querySelector("[data-ok]").focus({ preventScroll: true });
+  if (unlocked) sound.unlockFanfare(); else sound.raiseChime();
+  if (unlocked) saveTutorial(data);
+}
+
+const diceLabel = (pool) => {
+  const counts = {};
+  for (const d of pool) counts[d] = (counts[d] || 0) + 1;
+  return Object.entries(counts).sort((a, b) => b[0] - a[0]).map(([d, n]) => `${n}D${d}`).join(" + ");
+};
+
+// Every unlock popup is kept for the inbox's "Tutorial Notifications"
+// (the doc: tutorials never delete).
+function saveTutorial(data) {
+  try {
+    const list = JSON.parse(localStorage.getItem("vector.tutorials") || "[]");
+    if (!list.some((t) => t.key === data.key)) {
+      list.push({ key: data.key, title: `${data.name} (${data.key})`, tagline: data.tagline, text: data.text, at: new Date().toISOString() });
+      localStorage.setItem("vector.tutorials", JSON.stringify(list));
+    }
+  } catch { /* storage may be blocked */ }
 }
 
 // ------------------------------------------------------------ events -----
@@ -359,18 +493,35 @@ function bind() {
     w.name = name.value;
     const next = root.querySelector('[data-wiz="next"]');
     if (next) next.disabled = Boolean(stepError());
+    const label = root.querySelector(".color-preview b");
+    if (label) label.textContent = w.name || "Your character";
   });
-  root.querySelectorAll("[data-sprite]").forEach((b) => b.addEventListener("click", () => { w.sprite = b.dataset.sprite; render(); }));
+  root.querySelectorAll("[data-sprite]").forEach((b) => b.addEventListener("click", () => {
+    w.sprite = b.dataset.sprite;
+    const y = window.scrollY; render(); window.scrollTo({ top: y });
+  }));
+  root.querySelectorAll("[data-color]").forEach((b) => b.addEventListener("click", () => { w.color = b.dataset.color; render(); }));
+  $("wColor")?.addEventListener("input", (e) => {
+    w.color = e.target.value;
+    // Live preview without rebuilding the form (keeps the picker open).
+    root.querySelectorAll(".color-preview, .swatch.custom").forEach((n) => n.style.setProperty("--c", w.color));
+    root.querySelectorAll(".swatch").forEach((n) => n.classList.toggle("on", n.classList.contains("custom")));
+  });
+  $("wColor")?.addEventListener("change", () => render());
   root.querySelectorAll("[data-race]").forEach((b) => b.addEventListener("click", () => { w.race = b.dataset.race; render(); }));
   root.querySelectorAll("[data-class]").forEach((b) => b.addEventListener("click", () => { w.className = b.dataset.class; render(); }));
   root.querySelectorAll("[data-skill]").forEach((b) => b.addEventListener("click", () => {
     const s = b.dataset.skill;
     const i = w.skills.indexOf(s);
-    if (i >= 0) w.skills.splice(i, 1);
-    else if (w.skills.length < STARTING_SKILLS) w.skills.push(s);
-    const y = window.scrollY;
-    render();
-    window.scrollTo({ top: y });
+    const keepScroll = () => { const y = window.scrollY; render(); window.scrollTo({ top: y }); };
+    if (i >= 0) { w.skills.splice(i, 1); keepScroll(); return; } // un-picking needs no confirmation
+    if (w.skills.length >= STARTING_SKILLS) return;
+    confirmSkill(s, () => {
+      const before = startingRatings(w.skills).ratings;
+      w.skills.push(s);
+      keepScroll();
+      celebrate(s, before);
+    });
   }));
   root.querySelectorAll("[data-wiz]").forEach((b) => b.addEventListener("click", () => {
     const what = b.dataset.wiz;
@@ -380,7 +531,7 @@ function bind() {
     else if (what === "create" && !stepError()) {
       ui.sending = true;
       render();
-      ui.guest.create({ name: w.name.trim(), race: w.race, className: w.className, skills: [...w.skills], sprite: w.sprite });
+      ui.guest.create({ name: w.name.trim(), race: w.race, className: w.className, skills: [...w.skills], sprite: w.sprite, color: w.color });
     }
   }));
 }

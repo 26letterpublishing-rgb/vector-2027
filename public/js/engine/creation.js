@@ -83,7 +83,7 @@ export function startingRatings(skills) {
   return { ratings, steps };
 }
 
-export function validateChoices({ name, race, className, skills, sprite }) {
+export function validateChoices({ name, race, className, skills, sprite, color }) {
   if (!String(name || "").trim()) return "Give your character a name.";
   if (!RACES.includes(race)) return "Choose a Race.";
   if (!CLASSES.includes(className)) return "Choose a Class.";
@@ -91,7 +91,16 @@ export function validateChoices({ name, race, className, skills, sprite }) {
   if (new Set(skills).size !== skills.length) return "Each Skill can only be chosen once.";
   if (!skills.every((s) => ALL_SKILLS.includes(s))) return "Unknown Skill.";
   if (sprite != null && !/^[A-Za-z-]{2,40}$/.test(sprite)) return "Unknown icon.";
+  if (color != null && !/^#[0-9a-fA-F]{6}$/.test(color)) return "Pick an ATB color.";
   return null;
+}
+
+// The darker tint the Decision ring uses under the ATB colour (same formula
+// as the duel's colour picker).
+export function darkTint(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = (shift) => Math.round(((n >> shift) & 255) * 0.28).toString(16).padStart(2, "0");
+  return `#${ch(16)}${ch(8)}${ch(0)}`;
 }
 
 // Build a full character (same shape the combat engine uses) from the
@@ -111,7 +120,7 @@ export function buildCharacter({ id = "preview", name = "", race = null, classNa
     attributes[key] = { dice: dicePoolForRating(ratings[key] || 1), visible: Boolean(ratings[key]) };
   }
   const character = {
-    id, name: String(name).trim().slice(0, 32), team: "pc", sprite, color,
+    id, name: String(name).trim().slice(0, 32), team: "pc", sprite, color, colorDark: darkTint(color),
     race, className, startingSkills: [...skills],
     attributes,
     skills: Object.fromEntries(skills.map((s) => [s, STARTING_SKILL_LEVEL])),

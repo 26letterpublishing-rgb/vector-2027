@@ -287,6 +287,32 @@ class SoundBoard {
     this.bash(t + BASH_DELAY, { critical });
   }
 
+  // "NEW ATTRIBUTE UNLOCKED!": a bright 16-bit fanfare. A quick rising
+  // arpeggio, a held major chord, and a sparkle on top.
+  unlockFanfare() {
+    if (!this.ready()) return;
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];       // C5 E5 G5 C6 E6
+    notes.forEach((f, i) => this.scheduleTone(f, i * 0.075, 0.16, 0.05, "square"));
+    const chordAt = notes.length * 0.075 + 0.02;
+    for (const f of [523.25, 659.25, 783.99, 1046.5]) this.scheduleTone(f, chordAt, 0.85, 0.032, "square");
+    this.scheduleTone(130.81, chordAt, 0.9, 0.09, "triangle");    // C3 under it
+    [2093, 2637, 3136, 4186].forEach((f, i) => this.scheduleTone(f, chordAt + 0.12 + i * 0.06, 0.12, 0.022, "square"));
+  }
+
+  // An Attribute went up (not new): a short happy two-note chime.
+  raiseChime() {
+    if (!this.ready()) return;
+    this.scheduleTone(783.99, 0, 0.12, 0.05, "square");
+    this.scheduleTone(1174.66, 0.09, 0.28, 0.045, "square");
+    this.scheduleTone(196, 0.09, 0.3, 0.07, "triangle");
+  }
+
+  // Small UI blip (a choice confirmed).
+  blip(pitch = 880) {
+    if (!this.ready()) return;
+    this.scheduleTone(pitch, 0, 0.05, 0.035, "square");
+  }
+
   // A whiff: the swoop alone.
   miss() {
     if (!this.ready()) return;

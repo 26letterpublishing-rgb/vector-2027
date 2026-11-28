@@ -482,6 +482,28 @@ tick loop (~2156–2213), `interruptActiveTurn()` (~1554), `addProgress` (~1895)
     Awareness, Firearms → INT 2, PER 2) predates the parenthesis rule. Under
     the rule it gives INT 2, PER 1, DEX 1. The build follows the rule.
 - **Icons:** any player may pick any approved icon, regardless of Race.
+- **Creation steps (2026-11-28, Jason):** Name & ATB Color → Race → Class →
+  Skills → Icon. The ATB colour (10 swatches or any custom colour; red
+  avoided) becomes the character's ring and Decision-pie colour. The Icon
+  step also shows the finished sheet and the Create button.
+- **Skill buttons are outlined in their governing Attribute's colour.**
+  Melee and Firearms use DEX's colour (their governing Attribute), even
+  though they first try to reveal STR / PER.
+- **Picking a Skill asks to confirm** ("Learn this skill?"). Un-picking needs
+  no confirmation. After confirming:
+  - each Attribute it reveals gets a big **NEW ATTRIBUTE UNLOCKED!** card:
+    name, a 3D spinning die in the Attribute's colour (1d4), a plain-English
+    definition, the live stats it affects, confetti, light rays and a 16-bit
+    fanfare;
+  - if it raises an Attribute instead, a smaller **"<ATTRIBUTE> UP!"** card
+    (e.g. Perception 1 → 2 with 2d4) and a chime;
+  - if it shifts Melee/Firearms over to DEX, the card says so.
+  - Unlock definitions are saved for the inbox's future "Tutorial
+    Notifications" (they never delete).
+  - Attribute definitions are Claude Code drafts for Jason to review
+    (`engine/attributeinfo.js`). The stat numbers come from the live rules.
+    Per Jason's rulings, Decision speed is under REA (REA + Initiative) and
+    INT drives the Command Window, not the older doc's "INT = Decision speed".
 - **Skill descriptions** are one-line drafts by Claude Code for Jason to review
   (`SKILL_TEXT` in `engine/creation.js`).
 - Hidden Attributes stay hidden on the sheet (baseline 1d4 internally); HP
