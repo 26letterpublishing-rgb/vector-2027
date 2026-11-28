@@ -184,10 +184,10 @@ function renderGmBar() {
   bar.classList.remove("hidden");
   let html = "";
   if (s.status === "setup") {
-    html = `<button class="chip-btn go" data-gm="begin" type="button" ${combat.canBegin() ? "" : "disabled"}>▶ Begin Combat</button>`;
+    html = `<button class="chip-btn go big ${combat.canBegin() ? "pulse-attention" : ""}" data-gm="begin" type="button" ${combat.canBegin() ? "" : "disabled"}>▶ Begin Combat</button>`;
   } else if (s.status === "running") {
     html = `${s.paused
-      ? `<button class="chip-btn go" data-gm="resume" type="button">▶ Resume Game</button>`
+      ? `<button class="chip-btn go pulse-attention" data-gm="resume" type="button">▶ Resume Game</button>`
       : `<button class="chip-btn" data-gm="pause" type="button">❚❚ Pause</button>`}
       <button class="chip-btn warn" data-gm="end" type="button">■ End Combat</button>
       <button class="chip-btn" data-gm="reset" type="button">↺ Reset Combat</button>`;
@@ -388,6 +388,8 @@ function openDamagePrompt(p) {
     urgent: true, // red: the game is waiting for this player
     key: `damage:${p.attackerId}:${p.targetId}:${p.batchId}`,
     kicker: p.outcome.critical ? "Critical hit · roll damage" : "Hit · roll damage",
+    // CRITICAL HIT gets the rainbow treatment.
+    kickerHTML: p.outcome.critical ? `<span class="crit-rainbow">Critical hit</span> · roll damage` : null,
     title: `${A.name} → ${target.character.name}`,
     target: p.outcome.critical ? `${vs} · double damage` : vs,
     lines: [

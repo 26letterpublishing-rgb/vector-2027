@@ -45,6 +45,9 @@ export class HistoryCard {
           node.append(t);
         }
         const text = document.createElement("span");
+        // CRITICAL HIT lines shimmer in rainbow; CRITICAL FAIL lines flow red and black.
+        if (/CRITICAL HIT/i.test(line.text)) text.className = "crit-rainbow";
+        else if (/CRITICAL FAIL/i.test(line.text)) text.className = "crit-fail-flow";
         node.append(text);
         block.append(node);
         return { node, text, full: line.text };

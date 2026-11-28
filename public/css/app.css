@@ -354,6 +354,37 @@ button:disabled { cursor: default; }
 .vitals .marks .lost { opacity: .18; }
 .full-log .hl { margin-bottom: 4px; }
 
+/* ---------- CRITICAL HIT rainbow (Spaceship Architect's critical palette and speed,
+   combat-actions.css .combat-critical-banner) and CRITICAL FAIL red/black ---------- */
+.crit-rainbow {
+  background: linear-gradient(90deg, #ff355e, #ffcf42, #44f4a2, #48c8ff, #c15dff, #ff355e);
+  background-size: 240% 100%;
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent !important; -webkit-text-fill-color: transparent;
+  animation: crit-rainbow 1.25s linear infinite;
+  filter: drop-shadow(0 0 4px rgba(255, 255, 255, .35));
+}
+@keyframes crit-rainbow { to { background-position: 240% 0; } }
+.crit-fail-flow {
+  background: linear-gradient(90deg, #ff2a2a, #160000, #ff2a2a, #160000, #ff2a2a);
+  background-size: 240% 100%;
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent !important; -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: .35px rgba(255, 120, 110, .55); /* keeps the black parts readable on dark panels */
+  animation: crit-rainbow 1.6s linear infinite;
+}
+
+/* ---------- attention pulse for important buttons ---------- */
+.pulse-attention { animation: attentionPulse 1.25s ease-in-out infinite; }
+@keyframes attentionPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(74, 222, 128, .55), 0 0 10px rgba(74, 222, 128, .25); }
+  50% { transform: scale(1.06); box-shadow: 0 0 0 7px rgba(74, 222, 128, 0), 0 0 22px rgba(74, 222, 128, .6); }
+}
+.gm-bar .chip-btn.big {
+  font-size: 16px; font-weight: 800; letter-spacing: .08em; padding: 13px 34px; border-radius: 999px;
+  min-width: 220px; margin: 4px 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }

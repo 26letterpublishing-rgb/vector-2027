@@ -23,6 +23,16 @@ These choices were needed to make the first build playable. Each is easy to chan
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 (r) — Attention effects
+- **Begin Combat** is a large button (16 px, wide) and pulses. **Resume Game**
+  pulses while the game is paused.
+- **CRITICAL HIT** text shimmers in Spaceship Architect's critical rainbow
+  (`#ff355e → #ffcf42 → #44f4a2 → #48c8ff → #c15dff`, 1.25 s loop): in the
+  history and in the damage popup's heading.
+- **CRITICAL FAIL** text flows between red and black. This is Claude Code's
+  reading of "when a Critical Hit happens, flow red and black" as meaning the
+  critical *fail*. Confirm with Jason.
+
 ## 2026-11-28 (q) — Actions & Abilities tab
 - New character-sheet tab **Actions & Abilities** (amber `#f5a742`, between Vitals
   and Network). There are five tabs now, each about a fifth of the screen height.

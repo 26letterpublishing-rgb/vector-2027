@@ -32,7 +32,7 @@ export function openPrompt(config) {
   node.innerHTML = `
     <form class="vector-modal-panel">
       <header class="vector-roll-head">
-        <div><p class="eyebrow">${escapeHtml(config.kicker)}</p><h2>${escapeHtml(config.title)}</h2>
+        <div><p class="eyebrow">${config.kickerHTML ?? escapeHtml(config.kicker)}</p><h2>${escapeHtml(config.title)}</h2>
           ${config.target ? `<p class="vector-modal-target">${escapeHtml(config.target)}</p>` : ""}</div>
       </header>
       <div class="vector-roll-summary">${lines}${config.note ? `<div class="note">${escapeHtml(config.note)}</div>` : ""}</div>
