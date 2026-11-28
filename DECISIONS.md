@@ -166,7 +166,8 @@ handoffs where they disagree. Newest rulings at the top of each date.
 
 ## 2026-11-28 (f) — Speed tuning, Pause, Hold, Move confirm, facing
 - **Decision fill is 3× faster:** speed = (REA + Initiative) × 3 % per second.
-  Rating 16 fills in about 2 s and Rating 1 in about 16.7 s.
+  Rating 16 fills in about 2 s and Rating 1 in about 16.7 s. **Jason confirmed
+  both ends feel right (2026-11-28).**
   (Replaces "copy Spaceship Architect as-is" for fill speed.)
 - **Punch Preparation and Execution bases tripled:** Preparation 0.9 s (DEX/Melee),
   Execution 1.5 s (STR/Melee). Recovery stays 1.0 s (REA/Poise). The 235-point
