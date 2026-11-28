@@ -567,7 +567,11 @@ body.guest #viewGm, body.guest .gm-only, body.guest .pc-pill { display: none; }
   40%, 60% { transform: translate3d(var(--shake), calc(var(--shake) * -.4), 0) rotate(.4deg); }
 }
 
-.dmg-layer { position: fixed; inset: 0; z-index: 70; pointer-events: none; display: none; overflow: hidden; }
+/* The layer reaches past every edge of the screen (--os), more than the
+   biggest earthquake moves it, so its flash, tint and rays never show a
+   hard edge while it shakes (Jason, 2026-11-28). Positions inside add --os
+   back, so everything still lines up with the screen. */
+.dmg-layer { --os: 14vmax; position: fixed; inset: calc(var(--os) * -1); z-index: 70; pointer-events: none; display: none; overflow: hidden; }
 .dmg-layer.on { display: block; }
 .dmg-flash {
   position: absolute; inset: 0;
@@ -580,7 +584,7 @@ body.guest #viewGm, body.guest .gm-only, body.guest .pc-pill { display: none; }
 @keyframes dmgFade { to { opacity: 0; } }
 
 .dmg-stage {
-  position: absolute; left: 50%; top: var(--y); translate: -50% -100%;
+  position: absolute; left: 50%; top: calc(var(--y) + var(--os, 0px)); translate: -50% -100%;
   display: flex; flex-direction: column; align-items: center; gap: 2px; white-space: nowrap;
 }
 /* "DOWN" stamps over the ring instead of pushing the number up. */
@@ -729,7 +733,7 @@ body.guest #viewGm, body.guest .gm-only, body.guest .pc-pill { display: none; }
 .dmg-aura { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s; }
 .dmg-mythic .dmg-aura {
   opacity: 1;
-  background: radial-gradient(ellipse 55% 38% at 50% var(--ny, 30%), rgba(255, 207, 66, .45), rgba(255, 63, 164, .25) 45%, transparent 75%);
+  background: radial-gradient(ellipse 40% 30% at 50% calc(var(--ny, 30%) + var(--os, 0px)), rgba(255, 207, 66, .45), rgba(255, 63, 164, .25) 45%, transparent 75%);
   animation: dmgAura .5s ease-in-out infinite alternate;
 }
 @keyframes dmgAura { from { filter: brightness(.85); transform: scale(.97); } to { filter: brightness(1.25); transform: scale(1.04); } }
@@ -766,7 +770,7 @@ body.guest #viewGm, body.guest .gm-only, body.guest .pc-pill { display: none; }
 @keyframes dmgCosmicTint { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }
 /* Rays spin around the number's centre (--ny, set by the show). */
 .dmg-layer.dmg-rays .dmg-aura {
-  opacity: 1; inset: auto; left: 50%; top: var(--ny, 30%); width: 300vmax; height: 300vmax; margin: -150vmax 0 0 -150vmax;
+  opacity: 1; inset: auto; left: 50%; top: calc(var(--ny, 30%) + var(--os, 0px)); width: 300vmax; height: 300vmax; margin: -150vmax 0 0 -150vmax;
   background:
     radial-gradient(circle, rgba(255, 255, 255, .55), rgba(255, 207, 66, .3) 6%, transparent 15%),
     repeating-conic-gradient(rgba(255, 207, 66, .32) 0deg 7deg, transparent 7deg 18deg, rgba(193, 93, 255, .28) 18deg 25deg, transparent 25deg 36deg);
