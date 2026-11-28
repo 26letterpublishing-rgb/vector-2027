@@ -18,6 +18,7 @@ import { sound } from "./ui/sound.js";
 import { ATTRIBUTE_COLORS, startAttributeTinting } from "./ui/attrcolors.js";
 import { HostRoom, GuestRoom, lanInfo } from "./net/room.js";
 import { SPRITES } from "./ui/sprites.js";
+import { DamageShow } from "./ui/damageshow.js";
 
 
 // Identity colours (colour / dark tint) from the Visual Design handoff.
@@ -667,9 +668,15 @@ function ringFocusId() {
   return app.view === "gm" ? "op" : "john";
 }
 
-function renderRings(dt) {
-  const units = combat.state.units;
-  const focusId = ringFocusId();
+function renderRings(dt, show = null) {
+  // During a damage show the ring turns to whoever was hit, lifts their slice
+  // and shows their HP marks breaking one at a time.
+  const units = show
+    ? combat.state.units.map((u) => (u.id === show.targetId
+      ? { ...u, defeated: u.defeated && !show.stillStanding, character: { ...u.character, hp: show.hp } }
+      : u))
+    : combat.state.units;
+  const focusId = show?.turning ? show.targetId : ringFocusId();
   const index = Math.max(0, units.findIndex((u) => u.id === focusId));
   const target = rotationFor(index, units.length);
   if (ring.rotation == null) ring.rotation = target;
@@ -679,16 +686,21 @@ function renderRings(dt) {
   // the slice walls disappear in long games.
   ring.rotation = ((ring.rotation + 180) % 360 + 360) % 360 - 180;
   ring.spinning = Math.abs(delta) > 3;
-  const raisedId = ring.pinnedId || ring.hoverId;
+  const raisedId = show?.turning ? show.targetId : ring.pinnedId || ring.hoverId;
   for (const u of units) {
     const goal = u.id === raisedId && Math.abs(delta) < 25 ? 1 : 0;
     const cur = ring.raise[u.id] || 0;
     const next = cur + (goal - cur) * Math.min(1, dt * 9);
     ring.raise[u.id] = Math.abs(goal - next) < 0.002 ? goal : next;
   }
-  const svg = ringSVG(units, { rotation: ring.rotation, raise: ring.raise });
+  const svg = ringSVG(units, { rotation: ring.rotation, raise: ring.raise, pops: show?.pops || [] });
   if (svg !== app.ringSvg) { $("ring").innerHTML = svg; app.ringSvg = svg; }
-  const u = combat.unit(focusId);
+  // The ring grows while the show is on, and jolts each time a mark breaks.
+  const wrap = $("ring").closest(".ring-wrap");
+  wrap.classList.toggle("ring-showing", Boolean(show?.turning));
+  const jolt = show && show.lastPopAge < 90 ? (1 - show.lastPopAge / 90) * 3 : 0;
+  $("ring").style.translate = jolt ? `${((Math.random() - 0.5) * 2 * jolt).toFixed(1)}px ${((Math.random() - 0.5) * 2 * jolt).toFixed(1)}px` : "";
+  const u = units.find((x) => x.id === focusId) || combat.unit(focusId);
   const c = u.character;
   const caption = `<b>${escapeHtml(c.name)}</b> · ${c.team === "pc" ? "ally" : "enemy"} · <span class="o">${c.hp.stability}○</span> <span class="x">${c.hp.core}✕</span>${raisedId ? "" : " · tap to expand"}`;
   if (caption !== app.ringCaption) { $("ringCaption").innerHTML = caption; app.ringCaption = caption; }
@@ -999,6 +1011,13 @@ $("viewPc").addEventListener("click", () => setView("pc"));
 const history = new HistoryCard($("historyLines"));
 const telemetry = new Telemetry($("telemetry"));
 
+const damageShow = new DamageShow({
+  getName: (id) => combat.unit(id)?.character.name || "",
+  anchor: () => $("ring").getBoundingClientRect(),
+  shakeTarget: $("app"),
+  onMarkBreak: (mark, i) => sound.markBreak(i, mark.type),
+});
+
 combat.on((event) => {
   if (event.type === "log") history.push(event.entry);
   // Sounds: a hit plays swoop + bash back to back; a dodge or miss is just the swoop.
@@ -1010,11 +1029,13 @@ combat.on((event) => {
     const ringEl = $("ring");
     ringEl.classList.remove("ring-hit"); void ringEl.getBoundingClientRect(); ringEl.classList.add("ring-hit");
   }
-  if (event.type === "victory") showBanner(event.side);
+  if (event.type === "damage") damageShow.play(event);
+  if (event.type === "victory") damageShow.whenClear(() => showBanner(event.side));
   if (event.type === "paused" || event.type === "reset" || event.type === "end") $("pauseBanner").classList.toggle("hidden", !combat.state.paused);
   if (event.type === "begin") {
     for (const u of combat.state.units) if (u.pos) app.startHexes[u.id] = combat.hexOf(u);
   }
+  if (event.type === "reset" || event.type === "begin") damageShow.cancel();
   if (event.type === "reset") { showBanner(null); map.springIn(); app.placing = "john"; placeStartingHexes(); }
   if (["damage", "begin", "reset", "defeat"].includes(event.type) && $("cabinet").classList.contains("open")) renderSheet();
   app.sig = "";
@@ -1104,11 +1125,15 @@ function frame(now) {
   app.frameMs = app.frameMs * 0.9 + dtMs * 0.1;
   const dt = dtMs / 1000;
   // Only the GM's device runs the clock; guests mirror it.
-  if (!app.rolling && !guest) combat.advance(dt, app.clockScale);
+  // The damage show holds the clock (and new roll prompts) until it ends.
+  const show = damageShow.frame(now);
+  if (!app.rolling && !guest && !damageShow.active) combat.advance(dt, app.clockScale);
   host?.tick(now);
-  maybeStartRoll();
-  syncPrompts();
-  renderRings(dt);
+  if (!damageShow.active) {
+    maybeStartRoll();
+    syncPrompts();
+  }
+  renderRings(dt, show);
   renderMap(now);
   renderClock();
   renderLogo();

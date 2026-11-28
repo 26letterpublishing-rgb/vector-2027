@@ -91,7 +91,27 @@ const shadowed = (type, lost) => (lost ? iconShape(type, null, true)
 
 // rotation: degrees added to every slice angle (spin).
 // raise: { [unitId]: 0..1 } how far each slice is pulled up.
-export function ringSVG(units, { rotation = 0, raise = {} } = {}) {
+// A breaking HP mark (damage show): the mark balloons, flashes white and
+// throws shards outward, then fades. t runs 0..1.
+function shatter(type, t, seed) {
+  const color = ICON_COLORS[type];
+  const ease = 1 - Math.pow(1 - t, 2);
+  const fade = (1 - t).toFixed(3);
+  let shards = "";
+  for (let k = 0; k < 7; k += 1) {
+    const a = rad(seed + k * (360 / 7));
+    const d1 = 3 + 9 * ease;
+    const d2 = d1 + 3 + 6 * (1 - t);
+    shards += `<line x1="${f(Math.cos(a) * d1)}" y1="${f(Math.sin(a) * d1)}" x2="${f(Math.cos(a) * d2)}" y2="${f(Math.sin(a) * d2)}" stroke="${k % 2 ? "#fff" : color.stroke}" stroke-width="1.3" stroke-linecap="round"/>`;
+  }
+  return `<g opacity="${fade}">
+    <circle r="${f(4 + 11 * ease)}" fill="none" stroke="#fff" stroke-width="${f(0.4 + 1.8 * (1 - t))}"/>
+    <g transform="scale(${f(1 + 1.4 * ease)})">${iconShape(type, t < 0.35 ? { fill: "#fff", stroke: "#fff" } : color)}</g>
+    ${shards}</g>`;
+}
+
+// pops: [{ unitId, type: "S"|"C", index, t }] marks breaking right now.
+export function ringSVG(units, { rotation = 0, raise = {}, pops = [] } = {}) {
   const n = Math.max(1, units.length);
   const span = 360 / n;
   const layers = units.map((unit, i) => {
@@ -131,6 +151,7 @@ export function ringSVG(units, { rotation = 0, raise = {} } = {}) {
 
     // HP icons on the front wall.
     let icons = "";
+    let popFx = "";
     const main = [...parts].sort((x, y) => (y[1] - y[0]) - (x[1] - x[0]))[0];
     // A defeated slice still shows its (empty) HP rows when raised.
     if (main && (!unit.defeated || r > 0.5)) {
@@ -150,6 +171,12 @@ export function ringSVG(units, { rotation = 0, raise = {} } = {}) {
             const t = angleFor(j);
             const [, y] = P(t, RX, RY, y0);
             icons += paintedIcon(t, y, scale * 0.9, shadowed(type, lost));
+          }
+          for (const pop of pops) {
+            if (pop.unitId !== unit.id || pop.type !== type) continue;
+            const t = angleFor(pop.index);
+            const [, y] = P(t, RX, RY, y0);
+            popFx += paintedIcon(t, y, scale * 0.9, shatter(type, pop.t, pop.index * 37));
           }
         });
       } else {
@@ -179,7 +206,7 @@ export function ringSVG(units, { rotation = 0, raise = {} } = {}) {
         }
       }
     }
-    return { wall, face, icons };
+    return { wall, face, icons: icons + popFx };
   };
 
   // Resting slices first, the raised slice last so it sits on top.

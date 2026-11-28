@@ -490,6 +490,23 @@ tick loop (~2156–2213), `interruptActiveTurn()` (~1554), `addProgress` (~1895)
   character, remove player, close room. Sessions, scenes, NPCs and combat with
   the party are next (Jason to choose the order).
 
+### Damage show (2026-11-28, Jason: "fun, wildly animated display when damage is applied")
+- After damage is rolled, **every screen** (GM and phones) plays the show:
+  the number slams in with a flash, sparks and screen shake, counting up
+  fast to the final value; the Decision ring spins to the character hit,
+  lifts their slice and grows; then the HP marks shatter one at a time
+  (Stability first, then Core) with a blip each. A knockout stamps **DOWN**.
+- **Bigger damage, bigger show.** Size and intensity scale with the order of
+  magnitude (log10), so 5 and 500,000 both read well: ~70 px for single
+  digits up to ~240 px for six figures, always capped to fit the screen.
+  Colour tiers: 1–99 pink/white, 1,000+ gold, 100,000+ animated rainbow;
+  a critical hit is always rainbow. 0 damage shows grey "no damage".
+- **The game clock and new roll prompts wait** for the show (about 2–4 s,
+  longer for bigger numbers and knockouts). The victory banner waits too.
+- Damage itself is still applied by the engine at once; the show only
+  delays what you see and when the clock moves on.
+- Reduced effects (Settings) shortens it and drops the shake.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

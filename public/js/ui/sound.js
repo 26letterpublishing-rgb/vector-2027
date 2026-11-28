@@ -275,6 +275,15 @@ class SoundBoard {
     this.bash(t + BASH_DELAY, { critical });
   }
 
+  // One HP mark shattering in the damage show: a short 16-bit blip that
+  // steps down in pitch as more marks break (Stability higher, Core lower).
+  markBreak(index = 0, type = "S") {
+    if (!this.ready()) return;
+    const base = (type === "S" ? 980 : 520) * Math.pow(0.94, index);
+    this.scheduleTone(base, 0, 0.05, 0.05, "square");
+    this.scheduleTone(base * 0.5, 0.03, 0.08, 0.035, "square");
+  }
+
   // A whiff: the swoop alone.
   miss() {
     if (!this.ready()) return;
