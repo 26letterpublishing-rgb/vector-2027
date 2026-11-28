@@ -1156,6 +1156,25 @@ even mid-fight**.
 - Exported character files keep items (with their Cart Mart link) but not
   orders still in the air.
 
+## Ammo types (2026-11-28)
+Jason wanted GTA6-style ammo types without copying them entirely; he
+approved this list ("Perfect"). 8 types (Assault + Tactical Rifle merged;
+Small Game Rifle and Machine Gun renamed). Abbreviations for weapon stats:
+
+| Code | Ammo type          | Notes |
+|------|--------------------|-------|
+| PST  | Pistol Ammo        | |
+| REV  | Revolver Ammo      | |
+| SMG  | SMG Ammo           | |
+| SHL  | Shotgun Shells     | |
+| RFL  | Rifle Ammo         | assault/tactical rifles, carbines |
+| HNT  | Hunting Rifle Ammo | (was "Small Game Rifle") |
+| HVY  | Heavy Ammo         | machine guns; later anti-materiel, rail cannon |
+| SNP  | Sniper Rifle Ammo  | |
+
+Possible later (not approved yet): an energy type for laser weapons (e.g.
+"Power Cells"), and Cart Mart pack names ("Value Pack · Pistol Ammo ×50").
+
 ## About-to-act flash (2026-11-28)
 Jason: "In Spaceship Architect, when there's just a few seconds left before a
 player acts, their ring starts to flash faster and faster. Can you add
