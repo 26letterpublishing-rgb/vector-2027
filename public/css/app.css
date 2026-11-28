@@ -359,6 +359,27 @@ button:disabled { cursor: default; }
   }
   .cabinet.open .cabinet-tabs .compact-tab { display: none; }
 }
+/* Phones and short screens (Jason, 2026-11-28: the tabs ran off the bottom,
+   so Equipment couldn't be tapped): the open tabs start at the top and share
+   the height the phone really shows (dvh leaves out the browser bars). */
+@media (max-width: 700px), (max-height: 620px) {
+  .cabinet.open .cabinet-tabs { margin-top: max(8px, env(safe-area-inset-top)); gap: 4px; }
+  .cabinet.open .cabinet-tabs button:not(.compact-tab) {
+    height: clamp(44px, calc((100vh - 36px) / 5), 130px);
+    height: clamp(44px, calc((100dvh - 36px) / 5), 130px);
+    overflow: hidden;
+  }
+}
+@media (max-height: 620px) {
+  /* Short (landscape phone): closed tabs fit too, and the words shrink to fit. */
+  .cabinet:not(.open) .cabinet-tabs { margin-top: max(8px, env(safe-area-inset-top)); gap: 4px; }
+  .cabinet:not(.open) .cabinet-tabs button:not(.compact-tab) {
+    height: clamp(44px, calc((100vh - 36px) / 5), 130px);
+    height: clamp(44px, calc((100dvh - 36px) / 5), 130px);
+    overflow: hidden;
+  }
+  .cabinet-tabs button { font-size: 8.5px; letter-spacing: .06em; }
+}
 
 /* The open panel picks up its tab's colour. */
 .cabinet { --tab: var(--green); }
