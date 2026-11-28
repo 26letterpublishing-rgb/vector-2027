@@ -311,6 +311,7 @@ export class HexMap {
     let svg = "";
     for (const unit of units) {
       if (!unit.pos || unit.defeated || !unit.action) continue;
+      if (unit.action.id === "move") continue; // no hex stopwatch while moving (too distracting)
       const acting = ["preparation", "execution", "recovery"].includes(unit.phase);
       if (!acting) continue;
       const t = unit.action.timing;

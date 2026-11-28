@@ -39,8 +39,8 @@ handoffs where they disagree. Newest rulings at the top of each date.
   away as time passes, with a white hand at "now" and a cream marker at impact
   (the end of Execution).
 - The band runs from the hex edge in to 80% of its size, so it stays outside the
-  character's icon and phase ring. It freezes while paused and follows a moving
-  character from hex to hex. Nothing is drawn during Decision.
+  character's icon and phase ring. It freezes while paused. Nothing is drawn
+  during Decision, and **nothing is drawn while moving** (removed: too distracting).
 - Two characters sharing one hex both draw on that hex (rare; can be refined later).
 
 ## 2026-11-28 (m) — Phase minimum raised to 0.1 s
