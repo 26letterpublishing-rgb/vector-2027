@@ -266,8 +266,16 @@ button:disabled { cursor: default; }
 .gm-row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; flex-wrap: wrap; }
 .setup-grid { display: grid; gap: 8px; margin-top: 6px; }
 .setup-card {
-  display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center;
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; align-items: center;
   border: 1px solid var(--btn-border); background: var(--btn-bg); border-radius: 12px; padding: 8px 10px;
+}
+/* Long icon names (Night Shift Nurse) never push the card wider than the screen. */
+.setup-card > div:nth-child(2) { min-width: 0; }
+.setup-card > div:nth-child(2) select { max-width: 100%; }
+/* Narrow screens: Rating and Reverence move under the name. */
+@media (max-width: 600px) {
+  .setup-card { grid-template-columns: 44px minmax(0, 1fr); }
+  .setup-card .setup-selects { grid-column: 2; flex-wrap: wrap; }
 }
 .setup-card.selected { border-color: var(--green); background: #10261a; }
 .setup-card .who { color: var(--text); font-weight: 700; }
