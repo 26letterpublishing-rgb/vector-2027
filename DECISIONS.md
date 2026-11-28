@@ -23,6 +23,20 @@ These choices were needed to make the first build playable. Each is easy to chan
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 (i) — Roll prompt popups (old Vector roll dialog style)
+- **Melee is one tap:** it opens a popup copied from the Codex prototype's roll
+  dialog (`vectorRollDialog` styling: kicker, title, green-edged summary, glossy
+  Cancel / Roll for Me buttons). It shows the target and their current phase, the
+  To-Hit pool vs their Dodge pool, damage, and timing. Roll for Me commits the
+  Punch, and Cancel goes back.
+- **Exertion is chosen in that popup** (a checkbox). It is spent when the dice
+  actually roll at impact, which is still "before the dice for that roll are rolled".
+- **Dice still roll at impact,** after Preparation + Execution, as the rules require.
+- **Every Dodge prompts the defender** with a **red** popup ("Defend now · game
+  waiting"), whether or not they have Exertion. Red is used because the game is
+  waiting on that player. The other view's action box says who must respond.
+- Move is unchanged: tap Move, pick a hex, then tap the green Confirm hex.
+
 ## 2026-11-28 (h) — Vitals tab shows timings, not just numbers
 - **Exertion** uses the capsule meter from the **Spaceship Architect** character
   sheet (`exertionMeterMarkup` and the `.exertion-*` CSS). The Codex Vector code

@@ -1,0 +1,147 @@
+/* Roll prompt popup. Copied from the Codex Vector prototype's roll dialog
+   (styles.css: .vector-modal, .vector-modal-panel, .vector-roll-*, .eyebrow,
+   .secondary, .complete and the glossy button base), scoped to .vector-modal. */
+
+.vector-modal {
+  --cyan: #28d7ff;
+  --green: #39e58f;
+  --text: #edf6ff;
+  position: fixed;
+  z-index: 300;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(8px);
+  font-family: "Bahnschrift", "Rajdhani", "Segoe UI", system-ui, sans-serif;
+  color: var(--text);
+  animation: vmFade .18s ease-out both;
+}
+@keyframes vmFade { from { opacity: 0; } to { opacity: 1; } }
+
+.vector-modal-panel {
+  width: min(460px, 100%);
+  padding: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 8px;
+  background: rgba(8, 13, 19, 0.98);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.68);
+  animation: vmPop .28s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+@keyframes vmPop { from { transform: translateY(10px) scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.vector-modal .eyebrow {
+  margin: 0 0 4px;
+  color: var(--cyan);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 0 10px rgba(40, 215, 255, 0.35);
+}
+.vector-roll-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; }
+.vector-modal-panel h2 { margin: 2px 0 0; font-size: 1.5rem; letter-spacing: 0; }
+.vector-modal-target { margin: 4px 0 0; color: rgba(230, 241, 248, 0.7); }
+.vector-roll-summary {
+  margin: 14px 0; padding: 12px 14px; border-left: 3px solid #39e58f;
+  background: rgba(57, 229, 143, .08); color: #dceaf2; display: grid; gap: 6px;
+}
+.vector-roll-summary .line { display: flex; justify-content: space-between; gap: 10px; }
+.vector-roll-summary .line span { color: #91a8b8; font-size: 12px; font-weight: 800; text-transform: uppercase; }
+.vector-roll-summary .line b { text-align: right; font-weight: 700; }
+.vector-roll-summary .note { color: #91a8b8; font-size: 12px; }
+.vector-roll-option {
+  display: flex; align-items: center; gap: 10px; margin: 4px 0 2px; padding: 10px 12px;
+  border: 1px solid rgba(57, 229, 143, .35); border-radius: 6px; background: rgba(57, 229, 143, .05);
+  cursor: pointer; font-weight: 700;
+}
+.vector-roll-option input { width: 18px; height: 18px; accent-color: #39e58f; }
+.vector-roll-option small { display: block; color: #91a8b8; font-weight: 600; }
+.vector-roll-option select { margin-left: auto; }
+.vector-roll-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+
+/* Glossy button base from the prototype. */
+.vector-modal button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid color-mix(in srgb, var(--button-accent, var(--cyan)) 48%, rgba(255, 255, 255, 0.28));
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.52), rgba(255, 255, 255, 0.14) 18%, rgba(255, 255, 255, 0.02) 46%, rgba(0, 0, 0, 0.2) 100%),
+    radial-gradient(120% 90% at 50% 82%, color-mix(in srgb, var(--button-accent, var(--cyan)) 50%, white 12%), transparent 55%),
+    linear-gradient(90deg, color-mix(in srgb, var(--button-accent, var(--cyan)) 36%, #0b1018), color-mix(in srgb, var(--button-accent, var(--cyan)) 58%, #121722)),
+    #1b2433;
+  color: var(--text);
+  font: inherit;
+  font-weight: 800;
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.8), 0 0 10px rgba(40, 215, 255, 0.18);
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, 0.35),
+    inset 0 -7px 12px rgba(0, 0, 0, 0.28),
+    inset 0 -1px 0 color-mix(in srgb, var(--button-accent, var(--cyan)) 65%, transparent),
+    0 2px 0 rgba(0, 0, 0, 0.42),
+    0 10px 18px color-mix(in srgb, var(--button-accent, var(--cyan)) 20%, transparent);
+}
+.vector-modal button::before {
+  content: ""; position: absolute; left: 10%; right: 10%; top: 5px; height: 38%;
+  border-radius: inherit; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.48), rgba(255, 255, 255, 0.08)); opacity: 0.72;
+}
+.vector-modal button:hover { filter: brightness(1.08); }
+.vector-modal button:active { transform: translateY(1px); }
+.vector-modal button.secondary {
+  --button-accent: var(--cyan);
+  border-color: rgba(40, 215, 255, 0.5);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.05) 42%, rgba(0, 0, 0, 0.22)),
+    linear-gradient(90deg, rgba(40, 215, 255, 0.12), rgba(155, 92, 255, 0.1)),
+    #17283a;
+  color: #d8f6ff;
+}
+.vector-modal button.complete {
+  --button-accent: var(--green);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.52), rgba(255, 255, 255, 0.14) 18%, rgba(255, 255, 255, 0.02) 46%, rgba(0, 0, 0, 0.2) 100%),
+    var(--green);
+  border-color: var(--green);
+  color: #03140b;
+  font-weight: 900;
+  text-shadow: none;
+}
+.vector-modal select {
+  background: #0d1520; color: var(--text); border: 1px solid rgba(255, 255, 255, .2);
+  border-radius: 6px; padding: 6px 8px; font: inherit;
+}
+
+/* Urgent (red): the game is waiting for this player to respond. */
+.vector-modal.urgent { background: rgba(30, 0, 0, 0.72); }
+.vector-modal.urgent .vector-modal-panel {
+  border-color: #ff3b30;
+  background: linear-gradient(180deg, rgba(60, 6, 6, .98), rgba(18, 4, 6, .98));
+  box-shadow: 0 0 0 1px rgba(255, 59, 48, .35), 0 0 36px rgba(255, 59, 48, .45), 0 28px 80px rgba(0, 0, 0, 0.68);
+  animation: vmPop .28s cubic-bezier(.2, 1.4, .4, 1) both, urgentPulse 1.4s ease-in-out .3s infinite;
+}
+@keyframes urgentPulse { 50% { box-shadow: 0 0 0 1px rgba(255, 59, 48, .2), 0 0 14px rgba(255, 59, 48, .25), 0 28px 80px rgba(0, 0, 0, 0.68); } }
+.vector-modal.urgent .eyebrow { color: #ff6b62; text-shadow: 0 0 10px rgba(255, 59, 48, .5); }
+.vector-modal.urgent .vector-roll-summary { border-left-color: #ff3b30; background: rgba(255, 59, 48, .08); }
+.vector-modal.urgent .vector-roll-option { border-color: rgba(255, 59, 48, .4); background: rgba(255, 59, 48, .05); }
+.vector-modal.urgent .vector-roll-option input { accent-color: #ff3b30; }
+.vector-modal.urgent button.complete {
+  --button-accent: #ff3b30;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.12) 18%, rgba(255, 255, 255, 0.02) 46%, rgba(0, 0, 0, 0.2) 100%),
+    #ff3b30;
+  border-color: #ff6b62;
+  color: #fff;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, .5);
+}
+
+@media (max-width: 520px) {
+  .vector-roll-actions { display: grid; grid-template-columns: 1fr 1fr; }
+}

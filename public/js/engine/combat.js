@@ -374,7 +374,8 @@ export class Combat {
       const timing = actionTiming(unit.character, "punch");
       const target = this.unit(targetId);
       unit.facing = headingDegrees(unit.pos, target.pos);
-      unit.action = { id: "punch", targetId, timing: phaseSeconds(timing), detail: timing };
+      // Exertion may be chosen up front in the roll prompt; it is spent when the dice roll.
+      unit.action = { id: "punch", targetId, timing: phaseSeconds(timing), detail: timing, exertion: Boolean(choice.exertion) };
       unit.atb = 0;
       this.log(`${unit.character.name} → Punch → ${target.character.name}`, {
         kind: "action", unitId,
@@ -476,10 +477,13 @@ export class Combat {
     if (!target || target.defeated) return finishMiss(`${target?.character.name || "target"} is already down`);
     if (hexDistance(this.hexOf(attacker), this.hexOf(target)) > ACTIONS.punch.reachHexes) return finishMiss(`${target.character.name} moved out of reach`);
     attacker.facing = headingDegrees(attacker.pos, target.pos);
+    // The attacker chose Exertion in the roll prompt when declaring the Punch.
+    const spend = Boolean(attacker.action?.exertion) && attacker.character.exertion.current > 0;
+    if (spend) attacker.character.exertion.current -= 1;
     this.state.pending = {
       type: "resolution", attackerId, targetId, batchId,
-      step: attacker.character.exertion.current > 0 ? "attack-exertion" : "attack-roll",
-      attack: { exertion: false }, defense: { exertion: false }, damage: null,
+      step: "attack-roll",
+      attack: { exertion: spend }, defense: { exertion: false }, damage: null,
       targetPhase: this.effectivePhase(target),
     };
     this.emit({ type: "pending", pending: this.state.pending });
@@ -581,7 +585,8 @@ export class Combat {
     if (p.step === "attack-roll") {
       const check = checkTotal({ results, skill: skillLevel(A, "Melee"), modifier: ACTIONS.punch.toHitAdvantage, corePenalty: corePenalty(A) });
       p.attack = { ...p.attack, results, check };
-      p.step = !target.defeated && T.exertion.current > 0 ? "defense-exertion" : "defense-roll";
+      // The defender is always prompted before their Dodge (they may spend Exertion).
+      p.step = "defense-exertion";
       this.log(`${A.name} To-Hit ${check.total}`, { kind: "roll", unitId: A.id, detail: [rollMath("DEX", "MEL", results, check, { ADV: ACTIONS.punch.toHitAdvantage })] });
       this.emit({ type: "pending", pending: p });
       return true;

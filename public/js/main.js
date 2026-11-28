@@ -2,7 +2,7 @@
 // One tester runs both sides: GM view controls OP Johnson (NPC), the
 // John Doe view controls John (PC). Both views share one combat.
 import { PhysicalDiceRoller } from "./dice-roller.js";
-import { CONFIG, ATTRIBUTES, ATTRIBUTE_NAMES } from "./engine/config.js";
+import { CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES } from "./engine/config.js";
 import { Combat, diceText, fmt } from "./engine/combat.js";
 import {
   makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating,
@@ -13,6 +13,7 @@ import { HexMap } from "./ui/map.js";
 import { ringSVG, rotationFor } from "./ui/rings.js";
 import { stopwatchSVG, miniDialStyle, PHASE_COLORS } from "./ui/stopwatch.js";
 import { HistoryCard, Telemetry, clockText, escapeHtml } from "./ui/history.js";
+import { openPrompt, closePrompt, isPromptOpen, promptKey } from "./ui/rollprompt.js";
 
 const SPRITES = ["Analyst", "Anti-Network-Rebel", "Bike-Messenger", "Black-Courier", "Box-Utility-Robot", "Building-Caretaker", "Businessman", "Chaos-Engineer", "City-Puppetmaster", "Combat-Specialist", "Commuter", "Construction-Worker", "Cyborg-Reinforced-Leg", "Cyborg-Synthetic-Arm", "Data-Auditor", "Digital-Ghosts", "Draco-Prime", "Drone-Shepherd", "Female-Sprites-Transparent", "Future-Broker", "Gadgeteer", "Ghostwalker", "Grey-Female", "Grey-Formal", "Grey-Streetwear", "Grey-Workwear", "Greys-Revised", "Heavy-Service-Robot", "Investigator", "Invisible-Investigator", "Laborer", "Line-Cook", "Mechanic", "Network-Interpreter", "Night-Shift-Nurse", "Nordic-Flaxen", "Overlay-Tactician", "Pattern-Breaker", "Scientist", "Signal-Hunter", "Social-Manipulator", "Statistics-Junkies", "Street-Musician", "Surveillance-Specialist", "Tourist", "Xithx"];
 
@@ -215,8 +216,8 @@ function decisionHTML(unit) {
     const total = a.id === "move" && !app.sel.dest ? "pick hex" : `${fmt(t.total, t.total < 1 ? 2 : 1)}s`;
     return `<button class="act-btn ${app.sel.actionId === a.id ? "selected" : ""}" type="button" data-act="${a.id}"><span class="mini" style="${miniDialStyle({ preparation: t.preparation?.seconds, execution: a.id === "move" && !app.sel.dest ? 1 : t.execution?.seconds, recovery: t.recovery?.seconds })}"></span><span class="name">${a.label}</span><span class="time">${total}</span></button>`;
   }).join("");
-  let hint = "Tap an action to preview it, then tap it again to confirm.";
-  if (app.sel.actionId === "punch") hint = `<b>Tap Melee again</b> to punch ${combat.unit(actions.find((a) => a.id === "punch").targets[0]).character.name}.`;
+  let hint = "Melee opens the roll window. Move: tap it, then pick a hex.";
+  if (app.sel.actionId === "punch") hint = "Choose in the roll window.";
   if (app.sel.actionId === "move") hint = app.sel.dest ? `<b>Tap the green Confirm hex</b> (or Move again) to go. Move Speed ${moveSpeed(unit.character)} = ${CONFIG.secondsPerMoveSpeed}s per ${moveSpeed(unit.character)} hex.` : "Tap a hex on the map for the destination.";
   const swTiming = { preparation: timing.preparation?.seconds, execution: previewId === "move" && !app.sel.dest ? 1 : timing.execution?.seconds, recovery: timing.recovery?.seconds };
   return `
@@ -234,16 +235,92 @@ function exertionHTML(p) {
   const rollerId = p.step === "attack-exertion" ? p.attackerId : p.targetId;
   const unit = combat.unit(rollerId);
   if (!controls(unit)) {
-    return `<div class="turn-row"><span class="prompt">${escapeHtml(unit.character.name)} may spend Exertion</span></div>
-      <div class="status-line">Waiting for ${unit.character.team === "pc" ? "<b>John Doe's view</b>" : "the <b>GM view</b>"} to decide before the ${p.step === "attack-exertion" ? "To-Hit" : "Dodge"} roll.</div>`;
+    return `<div class="turn-row"><span class="prompt" style="color:#ff6b62">${escapeHtml(unit.character.name)} must roll ${p.step === "attack-exertion" ? "To-Hit" : "Dodge"}</span></div>
+      <div class="status-line">Game waiting. Switch to ${unit.character.team === "pc" ? "<b>John Doe's view</b>" : "the <b>GM view</b>"} to answer the red roll window.</div>`;
   }
+  // The controlling view answers in the roll prompt popup.
+  return `<div class="turn-row"><span class="prompt">${escapeHtml(unit.character.name)} · ${p.step === "attack-exertion" ? "To-Hit" : "Dodge"} roll</span></div>
+    <div class="status-line">Choose in the roll window.</div>`;
+}
+
+// ---------- roll prompts (old Vector roll dialog style) ----------
+const PHASE_NAMES = { decision: "Decision", preparation: "Preparation", execution: "Execution", recovery: "Recovery" };
+
+function openAttackPrompt(unitId) {
+  const unit = combat.unit(unitId);
   const c = unit.character;
-  const purpose = p.step === "attack-exertion" ? "To-Hit" : "Dodge";
-  const other = p.step === "defense-exertion" ? `<div class="pool">Attacker rolled <b style="color:var(--amber)">${p.attack.check.total}</b>.</div>` : "";
-  return `<div class="turn-row"><span class="prompt">${escapeHtml(c.name)} · ${purpose} roll</span><span class="secs">Exertion ${c.exertion.current}/${c.exertion.max}</span></div>
-    <div class="exert">${other}<div class="pool">${escapeHtml(combat.rollDescription())}</div>
-      <div class="q">Spend 1 Exertion to add a d12 to this roll?</div>
-      <div class="btns"><button class="chip-btn go" data-exert="1" type="button">Spend · +d12</button><button class="chip-btn" data-exert="0" type="button">Roll without</button></div></div>`;
+  const punchAction = combat.availableActions(unitId).find((a) => a.id === "punch");
+  if (!punchAction) return;
+  const targets = punchAction.targets.map((id) => combat.unit(id));
+  const target = targets[0];
+  const T = target.character;
+  const timing = actionTiming(c, "punch");
+  const strMult = 1 + 0.1 * attributeRating(c, "STR") * (attributeRating(c, "STR") - 1);
+  const phase = combat.effectivePhase(target);
+  const dodgeMod = CONFIG.dodgeModifierByPhase[phase] ?? 0;
+  const core = corePenalty(c) ? ` − Core ${corePenalty(c)}` : "";
+  openPrompt({
+    kind: "attack",
+    key: `attack:${unitId}`,
+    kicker: "Melee Attack",
+    title: `Punch → ${T.name}`,
+    target: `Target: ${T.name} · now in ${PHASE_NAMES[phase] || phase} (Dodge ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}${phase === "recovery" ? ", drops high die" : ""})`,
+    lines: [
+      ["To-Hit", `DEX ${diceText(attributeDice(c, "DEX"))} · keep 2 + Melee ${c.skills.Melee} + Punch +${ACTIONS.punch.toHitAdvantage}${core}`],
+      ["vs Dodge", `REA ${diceText(attributeDice(T, "REA"))} · keep 2 + Dodge ${T.skills.Dodge}`],
+      ["Damage", `STR ${diceText(attributeDice(c, "STR"))} × ${fmt(strMult, 1)}`],
+      ["Timing", `Prep ${fmt(timing.preparation.seconds, 2)}s · Exec ${fmt(timing.execution.seconds, 2)}s · Rec ${fmt(timing.recovery.seconds, 2)}s`],
+    ],
+    note: `The dice roll when the punch lands, ${fmt(timing.preparation.seconds + timing.execution.seconds, 2)}s after you commit. The target's phase may change by then.`,
+    targets: targets.map((u) => ({ id: u.id, label: u.character.name })),
+    selectedTarget: target.id,
+    option: c.exertion.current > 0 ? { label: "Spend 1 Exertion: +1d12 to To-Hit", sub: `${c.exertion.current} of ${c.exertion.max} left`, checked: false } : null,
+    confirmLabel: "Roll for Me",
+    cancelLabel: "Cancel",
+    onConfirm: ({ option, targetId }) => {
+      const result = combat.choose(unitId, { id: "punch", targetId, exertion: option });
+      app.sel = null;
+      app.sig = "";
+      if (!result.ok) combat.log(result.error, { kind: "warn" });
+    },
+    onCancel: () => { app.sel = null; app.sig = ""; },
+  });
+}
+
+function openDefensePrompt(p) {
+  const target = combat.unit(p.targetId);
+  const attacker = combat.unit(p.attackerId);
+  const T = target.character;
+  openPrompt({
+    kind: "defense",
+    urgent: true, // red: the game is waiting for this player
+    key: `defense:${p.attackerId}:${p.targetId}:${p.batchId}`,
+    kicker: "Defend now · game waiting",
+    title: `${T.name} defends`,
+    target: `${attacker.character.name} rolled To-Hit ${p.attack.check.total}`,
+    lines: [
+      ["Dodge", combat.rollDescription()],
+      ["Phase", PHASE_NAMES[p.targetPhase] || p.targetPhase],
+    ],
+    note: "Beat the To-Hit to dodge. Double it and the attacker critically fails.",
+    option: T.exertion.current > 0 ? { label: "Spend 1 Exertion: +1d12 to Dodge", sub: `${T.exertion.current} of ${T.exertion.max} left`, checked: false } : null,
+    confirmLabel: "Roll for Me",
+    cancelLabel: null,
+    onConfirm: ({ option }) => { combat.chooseExertion(option); app.sig = ""; },
+  });
+}
+
+// Open, keep or close prompts to match what the game is waiting for.
+function syncPrompts() {
+  const p = combat.state.pending;
+  if (isPromptOpen("attack")) {
+    const key = promptKey();
+    if (p?.type !== "decision" || `attack:${p.unitId}` !== key || !controls(combat.unit(p.unitId)) || combat.state.paused) closePrompt();
+  }
+  if (p?.type === "resolution" && p.step === "defense-exertion" && controls(combat.unit(p.targetId)) && !combat.state.paused) {
+    const key = `defense:${p.attackerId}:${p.targetId}:${p.batchId}`;
+    if (promptKey() !== key) openDefensePrompt(p);
+  } else if (isPromptOpen("defense")) closePrompt();
 }
 
 function watchHTML() {
@@ -331,6 +408,13 @@ function onActionTap(actionId) {
   const p = combat.state.pending;
   if (p?.type !== "decision") return;
   const unitId = p.unitId;
+  // Melee opens the roll prompt straight away (one tap).
+  if (actionId === "punch") {
+    app.sel = { unitId, actionId: "punch", dest: null, destHex: null };
+    app.sig = "";
+    openAttackPrompt(unitId);
+    return;
+  }
   if (app.sel?.unitId === unitId && app.sel.actionId === actionId) {
     if (actionId === "move" && !app.sel.dest) return;
     const result = combat.choose(unitId, actionId === "move" ? { id: "move", dest: app.sel.dest } : { id: actionId });
@@ -714,6 +798,7 @@ function frame(now) {
   const dt = dtMs / 1000;
   if (!app.rolling) combat.advance(dt, app.clockScale);
   maybeStartRoll();
+  syncPrompts();
   renderRings(dt);
   renderMap(now);
   renderClock();

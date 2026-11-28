@@ -60,19 +60,21 @@ test("Melee shows only when a target is in the same or an adjacent hex", () => {
 test("a Punch resolves after Preparation + Execution and applies damage", () => {
   const combat = duel();
   run(combat, 16.8);
-  assert.equal(combat.choose("john", { id: "punch" }).ok, true);
+  // Exertion chosen in the roll prompt when declaring the Punch.
+  assert.equal(combat.choose("john", { id: "punch", exertion: true }).ok, true);
+  assert.equal(combat.unit("john").character.exertion.current, 1, "not spent until the dice roll");
   assert.equal(combat.state.pending.unitId, "op");
   combat.choose("op", { id: "move", dest: hexCenter(combat.board, { col: 0, row: 2 }) }); // ~2 hexes past John: still moving (and in reach) when the punch lands
   run(combat, 2.41);
   const p = combat.state.pending;
   assert.equal(p.type, "resolution");
-  assert.equal(p.step, "attack-exertion", "John has 1 Exertion to spend before rolling");
-  combat.chooseExertion(true);
+  assert.equal(p.step, "attack-roll", "dice roll straight away at impact");
   assert.deepEqual(combat.rollSpec().sides, [4, 12], "Exertion adds a d12");
   combat.submitRoll([4, 9]);
   assert.equal(p.attack.check.total, 9 + 4 + 1 + 2);
   // OP is mid-move (Execution): Dodge -2, x1.5 damage, interrupted.
   assert.equal(p.targetPhase, "execution");
+  assert.equal(p.step, "defense-exertion", "the defender is always prompted before their Dodge");
   combat.chooseExertion(false);
   combat.submitRoll([2]);
   assert.equal(p.defense.check.total, 2 + 1 - 2);
