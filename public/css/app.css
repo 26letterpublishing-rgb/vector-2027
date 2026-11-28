@@ -690,8 +690,9 @@ body.guest #viewGm, body.guest .gm-only, body.guest .pc-pill { display: none; }
   -webkit-text-stroke-color: #ff5ab8;
 }
 /* Once the marks start breaking, the number shrinks up out of the ring's way. */
-.dmg-stage { transform-origin: 50% 100%; transition: scale .4s cubic-bezier(.3, 1.4, .5, 1); }
-.dmg-stage.lift { scale: .6; }
+.dmg-stage { transform-origin: 50% 100%; transition: scale .4s cubic-bezier(.3, 1.4, .5, 1), top .35s cubic-bezier(.3, 1.2, .5, 1); }
+/* Out of the ring's way while marks break (size and spot set by clearRing). */
+.dmg-stage.lift { scale: var(--lift, .6); }
 .tier-mythic .dmg-num {
   background: linear-gradient(90deg, #fff, #ffcf42, #ff3fa4, #c15dff, #48c8ff, #fff); background-size: 300% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-stroke-color: #fff;

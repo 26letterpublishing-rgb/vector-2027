@@ -289,6 +289,36 @@ export class DamageShow {
     this.quake(step.shown);
   }
 
+  // Shrink and move the number so it doesn't cover the ring: above the ring
+  // if there's room up there, otherwise just below it.
+  clearRing() {
+    const st = this.stageEl;
+    const ring = this.anchor();
+    if (!st || !ring) return;
+    const h = st.offsetHeight;
+    if (!h) return;
+    const gap = 6;
+    const above = ring.top - gap - 4;
+    const below = innerHeight - ring.bottom - gap - 4;
+    const maxScale = this.show.plan.magnitude >= 1.5 ? 0.6 : 0.85;
+    let y;
+    let scale;
+    if (above >= h * 0.35 || above >= below) {
+      scale = Math.min(maxScale, above / h);
+      y = ring.top - gap;                     // bottom edge just over the ring
+    } else {
+      scale = Math.min(maxScale, below / h);
+      y = ring.bottom + gap + h * scale;      // top edge just under the ring
+    }
+    scale = Math.max(0.2, scale);
+    this.stageY = y;
+    st.style.setProperty("--y", `${y.toFixed(0)}px`);
+    st.style.setProperty("--lift", scale.toFixed(3));
+    st.classList.add("lift");
+    const size = parseFloat(st.style.getPropertyValue("--size")) || 0;
+    this.layer.style.setProperty("--ny", `${(y - size * 0.55 * scale).toFixed(0)}px`);
+  }
+
   // Expanding rings from the number (6 figures and up).
   shockwave(count) {
     if (this.show.reduced || !this.stageEl) return;
@@ -377,8 +407,10 @@ export class DamageShow {
       });
     }
 
-    // Big numbers make room for the ring just before the marks break.
-    if (!s.lifted && t >= plan.marksAt - 220 && plan.magnitude >= 1.5) { s.lifted = true; this.stageEl?.classList.add("lift"); }
+    // Just before armor or HP marks break, the number gets out of the ring's
+    // way (Jason, 2026-11-28: it was covering the marks as they went away).
+    const breakAt = plan.armorMarks.length ? plan.armorAt : plan.marksAt;
+    if (!s.lifted && t >= breakAt - 260 && (plan.marks.length || plan.armorMarks.length)) { s.lifted = true; this.clearRing(); }
 
     // HP marks break one by one.
     const broken = t < plan.marksAt ? 0 : Math.min(plan.marks.length, Math.floor((t - plan.marksAt) / plan.interval) + 1);
