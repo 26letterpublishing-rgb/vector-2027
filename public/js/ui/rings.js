@@ -168,20 +168,24 @@ export function urgentFlash(left) {
 export const PULSE_SECONDS = 1.4;
 export const activePulse = (nowMs) => (1 - Math.cos((2 * Math.PI * nowMs) / (PULSE_SECONDS * 1000))) / 2;
 
+// ...and it rises a few pixels (Jason: "raise up just a few pixels. Nothing
+// too dramatic"). lifts: { unitId: 0..1 } eased by the caller.
+export const ACTIVE_LIFT = 4;
+
 // active: the unit choosing now; now: performance.now() for its pulse.
-export function ringSVG(units, { rotation = 0, raise = {}, pops = [], urgent = {}, active = null, now = 0 } = {}) {
+export function ringSVG(units, { rotation = 0, raise = {}, pops = [], urgent = {}, active = null, now = 0, lifts = {} } = {}) {
   const n = Math.max(1, units.length);
   const span = 360 / n;
   const layers = units.map((unit, i) => {
     const a = -90 + i * span + rotation;
-    return { unit, a, b: a + span, r: raise[unit.id] || 0 };
+    return { unit, a, b: a + span, r: raise[unit.id] || 0, lift: lifts[unit.id] || 0 };
   });
 
   const drawSlice = (L) => {
-    const { unit, a, b, r } = L;
+    const { unit, a, b, r, lift } = L;
     const c = unit.character;
     const rim = TEAM_RIM[c.team] || TEAM_RIM.pc;
-    const top = -LIFT * r;
+    const top = -LIFT * r - ACTIVE_LIFT * lift;
     // Armor (in the order hits meet it), then Stability, then Core. During
     // the damage show the show supplies the armor as it is right now.
     const armor = c.armorView || armorTrack(wornArmor(c));
@@ -316,9 +320,11 @@ export function ringSVG(units, { rotation = 0, raise = {}, pops = [], urgent = {
   };
 
   // Resting slices first, the raised slice last so it sits on top.
-  const ordered = [...layers].sort((x, y) => x.r - y.r);
-  const resting = ordered.filter((L) => L.r < 0.001).map(drawSlice);
-  const raised = ordered.filter((L) => L.r >= 0.001).map(drawSlice);
+  // A slightly lifted slice (choosing now) is drawn over its neighbours too.
+  const up = (L) => L.r >= 0.001 || L.lift >= 0.001;
+  const ordered = [...layers].sort((x, y) => (x.r + x.lift * 0.001) - (y.r + y.lift * 0.001));
+  const resting = ordered.filter((L) => !up(L)).map(drawSlice);
+  const raised = ordered.filter(up).map(drawSlice);
   // Soft lighting layers (transparent, so every slice keeps its colour).
   const defs = `<defs>
     <linearGradient id="rlWallV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></linearGradient>

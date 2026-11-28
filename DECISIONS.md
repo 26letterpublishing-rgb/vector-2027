@@ -1172,6 +1172,9 @@ that?" Then: "Just have the inner colors flash, not the whole thing."
   breathe, brighter and back once every 1.4 s, with a soft glow in their own
   colour at the inner edge. Calmer than the about-to-act flash; stops when
   they choose (or a damage show starts).
+- It also **rises 4 px** (Jason: "raise up just a few pixels. Nothing too
+  dramatic"), easing up when their turn starts and back down after; drawn
+  over its neighbours. (Not the full pull-out that shows every mark.)
 
 ## Decision ring lighting (2026-11-28)
 Jason: "Can you add subtle lighting to the ring? I'd like it to look more 3

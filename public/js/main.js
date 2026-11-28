@@ -1069,10 +1069,18 @@ function renderRings(dt, show = null) {
       if (left > 0 && left <= URGENT_SECONDS) urgent[u.id] = left;
     }
   }
-  // The fighter choosing right now pulses while everyone waits.
+  // The fighter choosing right now pulses while everyone waits, and their
+  // slice eases up a few pixels (and back down when they've chosen).
   const p = combat.state.pending;
   const active = !show && combat.state.status === "running" && p?.type === "decision" ? p.unitId : null;
-  const svg = ringSVG(units, { rotation: ring.rotation, raise: ring.raise, pops: show?.pops || [], urgent, active, now: performance.now() });
+  ring.lift ||= {};
+  for (const u of units) {
+    const goal = u.id === active ? 1 : 0;
+    const cur = ring.lift[u.id] || 0;
+    const next = cur + (goal - cur) * Math.min(1, dt * 8);
+    ring.lift[u.id] = Math.abs(goal - next) < 0.01 ? goal : next;
+  }
+  const svg = ringSVG(units, { rotation: ring.rotation, raise: ring.raise, pops: show?.pops || [], urgent, active, now: performance.now(), lifts: ring.lift });
   if (svg !== app.ringSvg) { $("ring").innerHTML = svg; app.ringSvg = svg; }
   // The ring grows while the show is on, and jolts each time a mark breaks.
   const wrap = $("ring").closest(".ring-wrap");
