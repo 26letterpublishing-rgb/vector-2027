@@ -231,6 +231,9 @@ handoffs where they disagree. Newest rulings at the top of each date.
 - **GM Pause / Resume Game:** freezes the combat clock, Command Windows, new
   dice rolls and action choices. A red "game paused by GM" banner shows (red is
   reserved for this kind of game-wide pause).
+- **Hold needs a confirming second tap** (added 2026-11-28 after an accidental
+  tap): the first tap turns the button into a pulsing amber "Tap again to Hold"
+  for 3 s. Tapping another action or waiting cancels it.
 - **Hold (copied from Spaceship Architect):** on their turn a character can Hold.
   Their meter waits at 99%, the turn passes to others, and the rest of their
   Command Window is saved. **End Hold** lets the meter fill the last 1%, and the

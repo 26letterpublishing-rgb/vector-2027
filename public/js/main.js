@@ -164,6 +164,7 @@ function actionBoxSignature() {
     p: p && { t: p.type, u: p.unitId, s: p.step, e: p.expired, a: p.attackerId },
     f: f && { id: f.id, ph: f.phase, a: f.action?.id, r: f.ready, d: f.defeated, w: f.awaitingResolution },
     sel: app.sel && { a: app.sel.actionId, d: app.sel.destHex },
+    holdArmed: Boolean(app.holdArmed),
     acts: p?.type === "decision" ? combat.availableActions(p.unitId).map((a) => a.id + a.enabled) : null,
     pos: s.status === "setup" ? s.units.map((u) => Boolean(u.pos)) : null,
     setup: s.status === "setup" ? setup : null,
@@ -283,7 +284,9 @@ function decisionHTML(unit) {
       <svg viewBox="0 -22 100 122">${stopwatchSVG({ timing: swTiming, label: name })}</svg>
       <div class="phase-list"><div class="act">${name}${previewId === "move" && app.sel.dest ? ` · ${fmt(combat.previewTiming(unit.id, "move", app.sel.dest).execution.seconds * moveSpeed(unit.character) / CONFIG.secondsPerMoveSpeed, 1)} hex` : ""}</div>${phaseRows(timing)}<div class="causes">${causesLine(timing)}</div></div>
     </div>
-    <div class="action-row">${buttons}<button class="act-btn" type="button" data-hold title="Wait at ${CONFIG.holdDecisionPercent}% and let others act"><span class="mini" style="background:#2a3a30"></span><span class="name">Hold</span><span class="time">wait at ${CONFIG.holdDecisionPercent}%</span></button></div>
+    <div class="action-row">${buttons}${app.holdArmed
+      ? `<button class="act-btn hold-armed" type="button" data-hold title="Tap again to Hold"><span class="mini" style="background:#f5a742"></span><span class="name">Tap again</span><span class="time">to Hold</span></button>`
+      : `<button class="act-btn" type="button" data-hold title="Wait at ${CONFIG.holdDecisionPercent}% and let others act"><span class="mini" style="background:#2a3a30"></span><span class="name">Hold</span><span class="time">wait at ${CONFIG.holdDecisionPercent}%</span></button>`}</div>
     <div class="hint">${hint}</div>`;
 }
 
@@ -490,11 +493,22 @@ function bindActionBox(box) {
   }));
   box.querySelectorAll("[data-act]").forEach((n) => n.addEventListener("click", () => onActionTap(n.dataset.act)));
   box.querySelector("[data-stop]")?.addEventListener("click", () => { combat.stopMove(focusUnit().id); app.sig = ""; });
+  // Hold needs two taps: the first arms it ("Tap again to Hold") for 3 s.
   box.querySelector("[data-hold]")?.addEventListener("click", () => {
     const p = combat.state.pending;
-    if (p?.type === "decision") combat.hold(p.unitId);
-    app.sel = null; app.sig = "";
+    if (p?.type !== "decision") return;
+    if (app.holdArmed?.unitId === p.unitId) {
+      disarmHold();
+      combat.hold(p.unitId);
+      app.sel = null;
+    } else {
+      disarmHold();
+      app.holdArmed = { unitId: p.unitId, timer: setTimeout(() => { app.holdArmed = null; app.sig = ""; }, 3000) };
+    }
+    app.sig = "";
   });
+  // Tapping any other action cancels an armed Hold.
+  box.querySelectorAll("[data-act]").forEach((n) => n.addEventListener("click", () => { if (app.holdArmed) { disarmHold(); app.sig = ""; } }, true));
   box.querySelector("[data-resume-hold]")?.addEventListener("click", () => { combat.resumeHold(focusUnit().id); app.sig = ""; });
   app.refs = {
     cmd: box.querySelector('[data-live="cmd"]'),
@@ -505,6 +519,11 @@ function bindActionBox(box) {
     sw: box.querySelector('[data-live="sw"]'),
     rows: box.querySelector('[data-live="rows"]'),
   };
+}
+
+function disarmHold() {
+  if (app.holdArmed) clearTimeout(app.holdArmed.timer);
+  app.holdArmed = null;
 }
 
 function onActionTap(actionId) {

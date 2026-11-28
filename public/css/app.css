@@ -225,6 +225,9 @@ button:disabled { cursor: default; }
 .act-btn.selected { border: 2px solid var(--green); background: #10261a; box-shadow: 0 0 14px rgba(74, 222, 128, .35); color: var(--green-3); }
 .act-btn.selected .mini::after { background: #10261a; }
 .act-btn:disabled { opacity: .45; }
+/* Hold armed: waiting for the confirming second tap. */
+.act-btn.hold-armed { border: 2px solid var(--amber); background: #2e1f0b; color: #ffd08a; animation: holdArmed .6s ease-in-out infinite; }
+@keyframes holdArmed { 50% { box-shadow: 0 0 14px rgba(245, 167, 66, .55); } }
 .act-btn.wide { grid-template-columns: 1fr; text-align: center; min-width: 120px; }
 .hint { color: var(--muted); font-size: 11px; margin-top: 8px; min-height: 15px; }
 .hint b { color: var(--green); font-weight: 600; }
