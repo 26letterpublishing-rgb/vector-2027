@@ -29,18 +29,26 @@ export function skillPriceAttribute(skill) {
 }
 
 export function skillPrice(newLevel, attributeRatingA) {
-  if (newLevel <= 1) return 1;
+  return skillPriceDetail(newLevel, attributeRatingA).price;
+}
+
+// The price with its working: C, the multiplier, the rule that matched, and
+// the Deep Dive's feedback label (Efficient ×1–2, Expensive ×3–4, Poor value ×5–7).
+export function skillPriceDetail(newLevel, attributeRatingA) {
   const A = Math.max(1, Math.min(16, attributeRatingA));
+  if (newLevel <= 1) return { price: 1, A, C: null, multiplier: 1, rule: "first level", label: "Efficient" };
   const C = newLevel <= 3 ? newLevel - 1 : Math.ceil(1.5 * (newLevel - 1));
   let multiplier;
-  if (A >= 4 * C) multiplier = 1;
-  else if (A >= 3 * C) multiplier = 2;
-  else if (A >= 2 * C) multiplier = 3;
-  else if (A >= C) multiplier = 4;
-  else if (4 * A <= C) multiplier = 7;
-  else if (2 * A <= C) multiplier = 6;
-  else multiplier = 5;
-  return newLevel * multiplier;
+  let rule;
+  if (A >= 4 * C) { multiplier = 1; rule = "A ≥ 4C"; }
+  else if (A >= 3 * C) { multiplier = 2; rule = "A ≥ 3C"; }
+  else if (A >= 2 * C) { multiplier = 3; rule = "A ≥ 2C"; }
+  else if (A >= C) { multiplier = 4; rule = "A ≥ C"; }
+  else if (4 * A <= C) { multiplier = 7; rule = "4A ≤ C"; }
+  else if (2 * A <= C) { multiplier = 6; rule = "2A ≤ C"; }
+  else { multiplier = 5; rule = "A < C"; }
+  const label = multiplier <= 2 ? "Efficient" : multiplier <= 4 ? "Expensive" : "Poor value";
+  return { price: newLevel * multiplier, A, C, multiplier, rule, label };
 }
 
 // Purchases available for one Attribute right now (affordable or not).
@@ -59,7 +67,8 @@ export function attributeOptions(character, key) {
 export function skillOption(character, skill) {
   const level = skillLevel(character, skill);
   const priceAttr = skillPriceAttribute(skill);
-  return { type: "skill", skill, from: level, to: level + 1, priceAttr, cost: skillPrice(level + 1, attributeRating(character, priceAttr)) };
+  const detail = skillPriceDetail(level + 1, attributeRating(character, priceAttr));
+  return { type: "skill", skill, from: level, to: level + 1, priceAttr, cost: detail.price, detail };
 }
 
 export function costOf(character, purchase) {

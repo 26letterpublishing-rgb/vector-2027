@@ -3,10 +3,11 @@
 // John Doe view controls John (PC). Both views share one combat.
 import { PhysicalDiceRoller } from "./dice-roller.js";
 import { CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
-import { SKILL_TEXT } from "./engine/creation.js";
+import { SKILL_TEXT, skillFamily } from "./engine/creation.js";
+import { insightTier, MAX_TIER, INSIGHT_LEVELS } from "./engine/insight.js";
 import { Combat, diceText, fmt } from "./engine/combat.js";
 import {
-  makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating,
+  makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating, coreMarksLost,
   attributeDice, corePenalty,
 } from "./engine/rules.js";
 import { createBoard, hexCenter, sameHex } from "./engine/hexgrid.js";
@@ -27,7 +28,7 @@ import { diceColorsOn, setDiceColors, colorsForRoll } from "./ui/dicecolors.js";
 import { showRollConfirm, REROLL_COST } from "./ui/rollconfirm.js";
 import { startingHexes } from "./engine/npcs.js";
 import { LobbyGuest } from "./net/lobby.js";
-import { createPlayerPopups, showAttributeCard, showNotice, confirmBox } from "./ui/playerui.js";
+import { createPlayerPopups, showAttributeCard, showNotice, confirmBox, showInsightCard, showTutorial, loadNotes, markNotesRead } from "./ui/playerui.js";
 import { attributeOptions, skillOption } from "./engine/advancement.js";
 
 
@@ -950,11 +951,17 @@ function skillsXpHTML(c, spend) {
   const row = (s) => {
     const o = skillOption(c, s);
     const ok = spend && spend.xp >= o.cost;
-    return `<div class="skill-xp-row"><span><b>${escapeHtml(s)}</b> <span class="lvl">${o.from}</span><small>${o.priceAttr}</small></span>
+    const d = o.detail;
+    // INT 2: which Attribute sets the price. INT 4: how good a deal it is.
+    // INT 8: the exact price formula.
+    const deal = tier >= 3 ? `<span class="deal ${d.label === "Efficient" ? "good" : d.label === "Expensive" ? "meh" : "bad"}">${d.label}</span>` : "";
+    const formula = tier >= 5 && d.C != null ? `<small class="price-math">level ${o.to} × ${d.multiplier} = ${o.cost}: ${o.priceAttr} ${attrNum(o.priceAttr, d.A)} vs C ${d.C} (${d.rule})</small>` : "";
+    return `<div class="skill-xp-row"><span><b>${escapeHtml(s)}</b> <span class="lvl">${o.from}</span>${tier >= 1 ? `<small>${o.priceAttr}</small>` : ""}${deal}${formula}</span>
       <button type="button" class="chip-btn ${ok ? "go" : ""}" ${ok ? `data-buy="skill" data-skill="${escapeHtml(s)}" data-cost="${o.cost}" data-from="${o.from}"` : "disabled"}>+1 · ${o.cost} XP</button></div>`;
   };
+  const tier = viewerTier(c);
   const learnable = ALL_SKILLS.filter((s) => !(c.skills[s] > 0)).map((s) => ({ s, o: skillOption(c, s) }));
-  const learn = spend ? `<div class="skill-learn"><select data-learn-skill aria-label="Learn a new Skill"><option value="">Learn a new Skill…</option>${learnable.map(({ s, o }) => `<option value="${escapeHtml(s)}" ${spend.xp >= o.cost ? "" : "disabled"}>${escapeHtml(s)} (${o.priceAttr}) · ${o.cost} XP</option>`).join("")}</select></div>` : "";
+  const learn = spend ? `<div class="skill-learn"><select data-learn-skill aria-label="Learn a new Skill"><option value="">Learn a new Skill…</option>${learnable.map(({ s, o }) => `<option value="${escapeHtml(s)}" ${spend.xp >= o.cost ? "" : "disabled"}>${escapeHtml(s)}${tier >= 1 ? ` (${o.priceAttr})` : ""} · ${o.cost} XP</option>`).join("")}</select></div>` : "";
   return `<h4 class="sheet-h">Skills</h4><div class="skill-xp-list">${owned.map(row).join("")}</div>${learn}`;
 }
 
@@ -1079,16 +1086,19 @@ function vitalsHTML(c) {
   const example = t * 2 + 1;
   const resilience = c.skills.Resilience || 0;
   const choices = thresholdChoices(c);
+  // Insight: how much of the math this viewer's INT reveals (see engine/insight.js).
+  const tier = viewerTier(c);
+  const at = (n, html) => (tier >= n ? html : "");
   const thresholdBlock = hthShown
     ? `<div class="vital-head"><strong>Threshold</strong><span>${attrNum("HTH", threshold)} damage per mark</span></div>
-      ${calc(`Threshold = HTH Rating ${attrNum("HTH", hth)} × largest Health die d${attrNum("HTH", largest)} = ${attrNum("HTH", threshold)}`)}
-      ${calc(`A hit breaks 1 mark for every ${threshold} damage, rounded up: ${example} damage breaks ${Math.ceil(example / t)} marks. Stability ○ marks go first, then Core ✕.`)}
-      ${choices.length ? `<div class="what-if">${choices.map((o) => `<span>${o.label} (${o.cost} XP) → Rating ${attrNum("HTH", o.rating)} × d${attrNum("HTH", o.largest)} = <b>${attrNum("HTH", o.threshold)}</b></span>`).join("")}</div>` : ""}`
+      ${calc(`Each mark absorbs up to ${threshold} damage. Stability ○ marks break first, then Core ✕.${at(1, ` ${feeds("HTH")}`)}`)}
+      ${at(2, calc(`Threshold = HTH Rating ${attrNum("HTH", hth)} × largest Health die d${attrNum("HTH", largest)} = ${attrNum("HTH", threshold)}. A hit breaks 1 mark for every ${threshold} damage, rounded up: ${example} damage breaks ${Math.ceil(example / t)} marks.`))}
+      ${at(3, choices.length ? `<div class="what-if">${choices.map((o) => `<span>${o.label} (${o.cost} XP) → Rating ${attrNum("HTH", o.rating)} × d${attrNum("HTH", o.largest)} = <b>${attrNum("HTH", o.threshold)}</b></span>`).join("")}</div>` : "")}`
     : `<div class="vital-head"><strong>Threshold</strong><span>1 damage per mark</span></div>
-      ${calc("Health (HTH) isn't revealed yet, so every point of damage breaks one mark. Once Health is revealed, Threshold = HTH Rating × your largest Health die (4 at Rating 1).")}`;
+      ${calc("Every point of damage breaks one mark. Stability ○ marks break first, then Core ✕.")}`;
   const exertionMath = c.attributes.WIL?.visible
-    ? `1 + WIL Rating ${attrNum("WIL", attributeRating(c, "WIL"))} ÷ ${CONFIG.exertion.perWillpower}, rounded down = ${attrNum("WIL", c.exertion.max)}`
-    : "Willpower (WIL) isn't revealed yet: no Exertion until it is.";
+    ? tier >= 2 ? `1 + WIL Rating ${attrNum("WIL", attributeRating(c, "WIL"))} ÷ ${CONFIG.exertion.perWillpower}, rounded down = ${attrNum("WIL", c.exertion.max)}. ` : at(1, `${feeds("WIL")}. `)
+    : "You don't have Exertion yet: it comes with Willpower. ";
   const rea = attributeRating(c, "REA");
   const init = c.skills.Initiative || 0;
   const { scale, offset, power, minimumSeconds } = CONFIG.decisionFill;
@@ -1114,26 +1124,46 @@ function vitalsHTML(c) {
       ${calc(`${CONFIG.stabilityMarks} Stability ○ and ${CONFIG.coreMarks} Core ✕. ${lostS || lostC ? `Lost: ${lostS} ○, ${lostC} ✕.` : "None lost."} All marks come back at the start of every fight.`)}</div>
     <div class="vital">${thresholdBlock}</div>
     <div class="vital"><div class="vital-head"><strong>Core penalty</strong><span>${corePenalty(c) ? `−${corePenalty(c)}` : "none"}</span></div>
-      ${calc(`−1 on To-Hit and Dodge rolls for each lost ✕ Core mark, minus 1 for each level of Resilience (an HTH Skill), never below 0. Damage rolls aren't affected.`)}
-      ${calc(`Now: ${lostC} lost ✕ − Resilience ${attrNum("HTH", resilience)} = <b>−${corePenalty(c)}</b>${resilience ? ` (Resilience can cancel up to ${resilience}; each extra level cancels 1 more)` : ""}. Spend 1 Exertion in a roll window to ignore what's left for that roll.`)}</div>
+      ${calc(`Lost ✕ Core marks make your To-Hit and Dodge rolls worse (damage rolls aren't affected). Spend 1 Exertion in a roll window to ignore it for that roll.${at(1, ` ${feeds("Resilience")} cancels some of it.`)}`)}
+      ${at(2, calc(`−1 for each lost ✕, minus 1 for each level of Resilience, never below 0. Now: ${lostC} lost ✕ − Resilience ${attrNum("HTH", resilience)} = <b>−${corePenalty(c)}</b>.`))}</div>
     <div class="vital"><div class="vital-head"><strong>Exertion</strong><span>${c.exertion.current}/${c.exertion.max}</span></div>
       <div class="exertion-meter" aria-label="Exertion ${c.exertion.current} of ${c.exertion.max}">${exertionMeterHTML(c.exertion.current, c.exertion.max)}</div>
-      ${calc(`${exertionMath}. Each point adds a d12 to a To-Hit or Dodge roll, or ignores the Core penalty. Full again at the start of every fight.`)}</div>
+      ${calc(`${exertionMath}Each point adds a d12 to a To-Hit or Dodge roll, or ignores the Core penalty. Full again at the start of every fight.`)}</div>
     ${c.reverenceUnlocked ? `<div class="vital"><div class="vital-head"><strong>Reverence</strong><span>${c.reverence || 0}</span></div>
       ${calc("Spend 2 to reroll all the dice of a roll (Exertion dice too). Only the GM awards it.")}</div>` : ""}
     <div class="vital"><div class="vital-head"><strong>Decision speed</strong><span>fills in ${fmt(fillSeconds, 1)}s</span></div>
       <div class="vital-meter fill"><div data-vital="decision"></div><span class="readout" data-vital="decisionText"></span></div>
-      ${calc(`fill = ${scale} × (REA ${attrNum("REA", rea)} + Initiative ${attrNum("INT", init)} + ${offset})<sup>−${power}</sup> = ${fmt(fillSeconds, 2)}s (never under ${fmt(minimumSeconds, 1)}s). One more point of REA or Initiative → ${fmt(nextFill, 2)}s. Shown at real speed.`)}</div>
+      ${calc(`How long until you can act again. Shown at real speed.${at(1, ` ${feeds("REA", "Initiative")}`)}${at(3, ` One more point of REA or Initiative → ${fmt(nextFill, 2)}s.`)}`)}
+      ${at(5, calc(`fill = ${scale} × (REA ${attrNum("REA", rea)} + Initiative ${attrNum("INT", init)} + ${offset})<sup>−${power}</sup> = ${fmt(fillSeconds, 2)}s, never under ${fmt(minimumSeconds, 1)}s.`))}</div>
     <div class="vital"><div class="vital-head"><strong>Command Window</strong><span>${c.team === "pc" ? `${command}s to choose` : "GM: no limit"}</span></div>
       ${c.team === "pc" ? `<div class="vital-meter drain"><div data-vital="command"></div><span class="readout" data-vital="commandText"></span></div>` : ""}
       ${calc(c.team === "pc"
-        ? `INT ${attrNum("INT", intR)} × ${CONFIG.commandWindow.attributeWeight} + Awareness ${attrNum("PER", aware)} × ${CONFIG.commandWindow.skillWeight} = ${command}s. If it runs out, everyone else starts moving again at 0.2× speed, and at the next event you lose your turn. Shown at real speed.`
-        : "Only player characters have a Command Window (INT × 8 + Awareness × 12). The GM's NPCs wait as long as the GM needs.")}</div>
+        ? `Your time to choose on your turn. If it runs out, everyone else starts moving again at 0.2× speed, and at the next event you lose your turn. Shown at real speed.${at(1, ` ${feeds("INT", "Awareness")}`)}`
+        : "Only player characters have a Command Window. The GM's NPCs wait as long as the GM needs.")}
+      ${c.team === "pc" ? at(2, calc(`INT ${attrNum("INT", intR)} × ${CONFIG.commandWindow.attributeWeight} + Awareness ${attrNum("PER", aware)} × ${CONFIG.commandWindow.skillWeight} = ${command}s.`)) : ""}</div>
     <div class="vital"><div class="vital-head"><strong>Move Speed ${speed}</strong><span>${fmt(CONFIG.secondsPerMoveSpeed / speed, 2)}s per hex</span></div>
       <svg class="move-demo" viewBox="0 0 ${rowW.toFixed(1)} ${DEMO_HEX_R * 2 + 6}">${hexes}
         <g data-vital="walker"><g transform="rotate(0)"><svg x="-14" y="-14" width="28" height="28" viewBox="0 0 64 64" overflow="hidden" data-vital="walkerFrame"><image href="assets/sprites/${c.sprite}-256x64.png" width="256" height="64" preserveAspectRatio="none"/></svg></g></g>
       </svg>
-      ${calc(`ceil(DEX ${attrNum("DEX", dex)} ÷ 2) + Athletics ${attrNum("HTH", ath)} = ${speed}. A hex takes ${CONFIG.secondsPerMoveSpeed} ÷ ${speed} = ${fmt(CONFIG.secondsPerMoveSpeed / speed, 2)}s. Walking ten hexes at real speed.`)}</div>`;
+      ${calc(`Walking ten hexes at real speed.${at(1, ` ${feeds("DEX", "Athletics")}`)}`)}
+      ${at(2, calc(`ceil(DEX ${attrNum("DEX", dex)} ÷ 2) + Athletics ${attrNum("HTH", ath)} = ${speed}. A hex takes ${CONFIG.secondsPerMoveSpeed} ÷ ${speed} = ${fmt(CONFIG.secondsPerMoveSpeed / speed, 2)}s.`))}</div>`;
+}
+
+// How much of the system's math a sheet shows (engine/insight.js). A phone
+// player sees what their own character's INT reveals; the GM and Explore
+// Features see everything.
+function viewerTier(c) {
+  return guest && lobbyClient?.character && c.id === lobbyClient.character.id ? insightTier(c) : MAX_TIER;
+}
+
+// "← HTH + Resilience": what feeds a value, each in its Attribute's colour
+// (a Skill takes its governing Attribute's colour).
+function feeds(...names) {
+  const tag = (n) => {
+    const key = ATTRIBUTES.includes(n) ? n : skillFamily(n);
+    return `<span class="attr-num" style="color:${ATTRIBUTE_COLORS[key]}">${n}</span>`;
+  };
+  return `<span class="feeds">← ${names.map(tag).join(" + ")}</span>`;
 }
 
 // ---------- Actions & Abilities tab ----------
@@ -1149,11 +1179,13 @@ function phaseMathHTML(c, phase) {
   const final = Math.max(min, raw);
   const floored = raw < min;
   const label = { preparation: "Preparation", execution: "Execution", recovery: "Recovery" }[phase];
+  const tier = viewerTier(c);
+  // INT 2 shows what drives each phase; INT 6 the full point math.
   return `<div class="phase-math">
-    <div class="pm-head"><i style="background:${PHASE_COLORS[phase]}"></i>${label}<span>${spec.attribute} ${attrNum(spec.attribute, a)} · ${spec.skill} ${s}</span><b>${fmt(final, 3)}s</b></div>
-    <div class="pm-line">points = ${pa}×(${spec.attribute} ${attrNum(spec.attribute, a)} − 1) + ${ps}×(${spec.skill} ${s} − 1) = <b>${points}</b></div>
+    <div class="pm-head"><i style="background:${PHASE_COLORS[phase]}"></i>${label}<span>${tier >= 1 ? `${spec.attribute} ${attrNum(spec.attribute, a)} · ${spec.skill} ${s}` : ""}</span><b>${fmt(final, 3)}s</b></div>
+    ${tier >= 4 ? `<div class="pm-line">points = ${pa}×(${spec.attribute} ${attrNum(spec.attribute, a)} − 1) + ${ps}×(${spec.skill} ${s} − 1) = <b>${points}</b></div>
     <div class="pm-line">reduction = ${br} × ${points} ÷ ${bp} = <b>${fmt(reduction, 3)}s</b></div>
-    <div class="pm-line">${fmt(spec.base, 2)}s base − ${fmt(reduction, 3)}s = ${fmt(raw, 3)}s${floored ? ` → <b>minimum ${fmt(min, 2)}s</b>` : ` → <b>${fmt(final, 3)}s</b>`}</div>
+    <div class="pm-line">${fmt(spec.base, 2)}s base − ${fmt(reduction, 3)}s = ${fmt(raw, 3)}s${floored ? ` → <b>minimum ${fmt(min, 2)}s</b>` : ` → <b>${fmt(final, 3)}s</b>`}</div>` : ""}
   </div>`;
 }
 
@@ -1170,18 +1202,22 @@ function actionsHTML(c) {
   const melee = c.skills.Melee ?? 0;
   const mult = 1 + 0.1 * str * (str - 1);
   const adv = ACTIONS.punch.toHitAdvantage;
+  const tier = viewerTier(c);
+  // Values always; how they're worked out at INT 3; the multiplier and
+  // timing formulas at INT 6.
   return `
     <div class="vital"><div class="vital-head"><strong>Punch</strong><span>${fmt(punch.total, 2)}s total · lands at ${fmt(impact, 2)}s</span></div>
       <div class="punch-demo"><svg viewBox="0 -22 100 122" data-vital="punch"></svg>
         <div class="rows">
           <div>To-Hit <b>DEX ${attrNum("DEX", dexDice)} + Melee ${attrNum("DEX", melee)} + ${adv}</b>
-            <small class="calc">roll ${attrNum("DEX", dexDice)}, keep the two highest, + Melee ${attrNum("DEX", melee)} + Punch ${adv}</small></div>
+            ${tier >= 2 ? `<small class="calc">roll ${attrNum("DEX", dexDice)}, keep the two highest, + Melee ${attrNum("DEX", melee)} + Punch ${adv}</small>` : ""}</div>
           <div>Damage <b>STR ${attrNum("STR", strDice)} × ${attrNum("STR", fmt(mult, 1))}</b>
-            <small class="calc">× ${attrNum("STR", fmt(mult, 1))} = 1 + 0.1 × STR ${attrNum("STR", str)} × (STR ${attrNum("STR", str)} − 1) = 1 + ${fmt(0.1 * str * (str - 1), 1)}. Rolled damage is multiplied, then rounded down.</small></div>
+            ${tier >= 4 ? `<small class="calc">× ${attrNum("STR", fmt(mult, 1))} = 1 + 0.1 × STR ${attrNum("STR", str)} × (STR ${attrNum("STR", str)} − 1) = 1 + ${fmt(0.1 * str * (str - 1), 1)}. Rolled damage is multiplied, then rounded down.</small>`
+              : tier >= 1 ? `<small class="calc">${feeds("STR")}: more Strength, bigger multiplier.</small>` : ""}</div>
           <div>Reach <b>same or adjacent hex</b></div>
           <small>Second hand runs at real speed and pauses where the punch lands.</small></div></div>
       ${phaseMathHTML(c, "preparation")}${phaseMathHTML(c, "execution")}${phaseMathHTML(c, "recovery")}
-      <small>Each Attribute level above 1 is worth ${CONFIG.phaseReduction.pointsPerAttributeLevel} points and each Skill level above 1 is worth ${CONFIG.phaseReduction.pointsPerSkillLevel}. ${CONFIG.phaseReduction.benchmarkPoints} points take ${CONFIG.phaseReduction.benchmarkReduction}s off a phase. No phase goes below ${fmt(CONFIG.phaseReduction.minimumSeconds, 2)}s.</small></div>
+      ${tier >= 4 ? `<small>Each Attribute level above 1 is worth ${CONFIG.phaseReduction.pointsPerAttributeLevel} points and each Skill level above 1 is worth ${CONFIG.phaseReduction.pointsPerSkillLevel}. ${CONFIG.phaseReduction.benchmarkPoints} points take ${CONFIG.phaseReduction.benchmarkReduction}s off a phase. No phase goes below ${fmt(CONFIG.phaseReduction.minimumSeconds, 2)}s.</small>` : ""}</div>
     <div class="vital"><div class="vital-head"><strong>Abilities</strong><span>none yet</span></div>
       <small>Abilities are earned at the end of sessions and will be listed here.</small></div>`;
 }
@@ -1259,7 +1295,7 @@ function openPanel(id) {
 }
 document.querySelectorAll("#cabinetTabs button").forEach((b) => b.addEventListener("click", () => openSheet(b.dataset.tab)));
 $("settingsBtn").addEventListener("click", () => openPanel("settingsPanel"));
-$("inboxBtn").addEventListener("click", () => openPanel("inboxPanel"));
+$("inboxBtn").addEventListener("click", () => { renderInbox(); openPanel("inboxPanel"); markNotesRead(); $("inboxDot")?.classList.add("hidden"); });
 $("scrim").addEventListener("click", closePanels);
 document.querySelectorAll("[data-close]").forEach((n) => n.addEventListener("click", closePanels));
 
@@ -1441,6 +1477,7 @@ function frame(now) {
   renderActionBox();
   history.tick(dt);
   renderTelemetry();
+  runCardQueue();
   telemetry.tick(dt);
   updateVitals(now);
   requestAnimationFrame(frame);
@@ -1654,6 +1691,8 @@ function showPartyAtHome() {
   app.sig = "";
   if ($("cabinet").classList.contains("open")) renderSheet();
   hideJoinOverlay();
+  checkInsight(me);
+  checkTutorials(me, { inFight: false });
 }
 
 // The action box at home: waiting for the GM, the party, unspent XP.
@@ -1665,6 +1704,61 @@ function homeHTML() {
     <div class="status-line">You are <b>${escapeHtml(me.name)}</b>. When the GM starts a fight, it begins right here.</div>
     ${xp ? `<div class="home-xp"><span><b>${xp} XP</b> to spend</span><button class="chip-btn go" type="button" data-open-sheet="attributes">Spend XP ›</button></div>` : ""}
     ${others.length ? `<div class="hint">Party: ${others.map((c) => `<b>${escapeHtml(c.name)}</b>`).join(", ")}</div>` : ""}`;
+}
+
+// ---------- Insight cards and tutorials (players only) ----------
+// Cards wait their turn: never on top of a roll window, the damage show, a
+// dice roll or another card.
+app.cardQueue = [];
+function queueCard(show) { app.cardQueue.push(show); }
+function runCardQueue() {
+  if (!app.cardQueue.length || app.cardOpen || document.querySelector(".modal-layer") || isPromptOpen() || damageShow.active || app.rolling) return;
+  app.cardOpen = true;
+  app.cardQueue.shift()(() => { app.cardOpen = false; renderInbox(); });
+}
+
+// A character whose INT reaches 2, 3, 4, 6 or 8 gets an INSIGHT UNLOCKED card
+// for each new layer (once per character, remembered on this device).
+function checkInsight(c) {
+  if (!c) return;
+  const key = `vector.insight.${c.id}`;
+  const seen = Number(localStorage.getItem(key) || 0);
+  const tier = insightTier(c);
+  for (const level of INSIGHT_LEVELS) if (level.tier > seen && level.tier <= tier) queueCard((done) => showInsightCard(c, level, done));
+  if (tier > seen) localStorage.setItem(key, String(tier));
+}
+
+// Short tutorials the first time something matters (kept in the inbox).
+// The extra "why" sentences follow the character's Insight tier.
+function teach(key, title, text) {
+  if (loadNotes().some((n) => n.key === key) || app.taught?.has(key)) return;
+  (app.taught ||= new Set()).add(key);
+  queueCard((done) => showTutorial({ key, title, text }, done));
+}
+function checkTutorials(c, { inFight }) {
+  if (!c) return;
+  const tier = insightTier(c);
+  if (inFight) teach("tut-fight", "Fights run in real time",
+    "Your slice of the ring fills up. When it's full, choose an action before your Command Window runs out.\nEvery action has Preparation, Execution and Recovery. A punch lands at the end of Execution, and the clock waits for every roll.");
+  if (coreMarksLost(c) > 0) teach("tut-core", "Lost Core marks hurt your rolls",
+    `Each lost ✕ Core mark is −1 on your To-Hit and Dodge rolls (not damage).${tier >= 1 ? " Each level of Resilience cancels 1 point of it." : ""}\nIn a roll window, Push through the pain spends 1 Exertion to ignore what's left for that roll. All marks come back at the start of the next fight.`);
+  if (c.exertion?.max && c.exertion.current < c.exertion.max) teach("tut-exertion", "Exertion",
+    `Each point of Exertion adds a d12 to a To-Hit or Dodge roll, or ignores the Core penalty.${tier >= 1 ? " Your maximum comes from Willpower." : ""}\nIt refills at the start of every fight.`);
+  if (!inFight && (c.xp || 0) > 0) teach("tut-xp", "Spending XP",
+    `Open the Attributes tab of your character sheet. Tap a die to grow it, or + to add a d4. Each purchase is +1 Rating.${tier >= 1 ? "\nSkills get pricier as their level rises, and cheaper when the Attribute that governs them is higher." : ""}`);
+  if (c.reverenceUnlocked) teach("tut-reverence", "Reverence",
+    "When you have 2 or more Reverence, each roll asks you to confirm its result or spend 2 Reverence to reroll all of its dice. Only the GM awards Reverence.");
+}
+
+// The inbox (top-left): Tutorial Notifications, newest first. They never delete.
+function renderInbox() {
+  const notes = loadNotes();
+  $("inboxDot")?.classList.toggle("hidden", !notes.some((n) => n.unread));
+  const body = $("inboxBody");
+  if (!body) return;
+  body.innerHTML = notes.length
+    ? notes.slice().reverse().map((n) => `<details class="inbox-note ${n.unread ? "unread" : ""}"><summary>${escapeHtml(n.title)}</summary>${n.tagline ? `<p class="tagline">${escapeHtml(n.tagline)}</p>` : ""}${String(n.text).split("\n").map((p) => `<p>${escapeHtml(p)}</p>`).join("")}</details>`).join("")
+    : `<small>Nothing yet. Rule explanations will collect here as you unlock them.</small>`;
 }
 
 // After the GM confirms an XP purchase, celebrate it once the new sheet arrives.
@@ -1687,6 +1781,8 @@ function celebratePurchase() {
 // Keep the guest's own colours and seat-dependent UI in step with the GM.
 function afterRemoteState() {
   for (const u of combat.state.units) IDENTITY[u.id] = { color: u.character.color, colorDark: u.character.colorDark };
+  // In a room-lobby fight, teach this player things as they first come up.
+  if (app.fightLive && app.lobbyRoom && guest.seat) checkTutorials(combat.unit(guest.seat)?.character, { inFight: true });
   const key = `${guest.seat}|${guest.gmOnline}|${guest.status}`;
   if (key !== app.guestKey) {
     app.guestKey = key;
@@ -1715,6 +1811,7 @@ if (roomCode) {
   setInterval(() => { if (document.hidden) host.tick(performance.now()); }, 100);
 }
 renderRoomPanel();
+renderInbox();
 
 // Settings › Return to main menu (Explore Features), or back to the room
 // lobby (an encounter: GM ends it for everyone; a phone just heads back).

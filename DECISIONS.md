@@ -693,6 +693,31 @@ tick loop (~2156–2213), `interruptActiveTurn()` (~1554), `addProgress` (~1895)
   ignores what's left. Explore Features fighters have every Skill at 1, so
   they have Resilience 1.
 
+### Insight: Intellect reveals the system's math (2026-11-28)
+- Jason: "INT levels 2 through 4 should reveal most information, and then 6
+  and 8 would reveal the most technical of calculations." No "INT X
+  reveals…" teasers: hidden detail is simply absent.
+  - INT hidden or 1: values, prices, plain effects (always enough to choose).
+  - INT 2 **Connections**: what feeds each value ("← HTH", "← REA +
+    Initiative"), each Skill's governing Attribute.
+  - INT 3 **Formulas**: each value worked out with the character's numbers.
+  - INT 4 **Foresight**: purchase previews (e.g. Threshold if you grow a
+    Health die), Skill price deal labels (Efficient / Expensive / Poor
+    value), "one more point →".
+  - INT 6 **The timing engine**: 235-point phase math, damage-multiplier formula.
+  - INT 8 **The deepest layer**: the Decision curve, the exact Skill-price
+    formula (level × multiplier, A vs C).
+  - Applies to Vitals, Abilities and Skill prices. A player sees their own
+    character's tier; the GM and Explore Features see everything. Roll
+    windows always show what's needed to decide.
+- **INSIGHT UNLOCKED!** card (with a purple brain, side view) each time a
+  character's INT reaches a new layer; saved to the inbox.
+- **Tutorials when things first matter** (first fight, first lost ✕, first
+  Exertion spent, first XP, first Reverence), with extra "why" at INT 2+.
+  Saved to the inbox (Tutorial Notifications, top-left on the fight
+  screen), which never deletes. Cards wait their turn: never over a roll
+  window, the damage show or another card.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

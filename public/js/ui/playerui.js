@@ -35,16 +35,110 @@ export const diceLabel = (pool) => {
   return Object.entries(counts).sort((a, b) => b[0] - a[0]).map(([d, n]) => `${n}D${d}`).join(" + ");
 };
 
-// Every unlock popup is kept for the inbox's "Tutorial Notifications"
-// (the doc: tutorials never delete).
-function saveTutorial(data) {
+// Every unlock popup and tutorial is kept for the inbox's "Tutorial
+// Notifications" (the doc: tutorials never delete).
+export function saveNote({ key, title, tagline = "", text }) {
   try {
     const list = JSON.parse(localStorage.getItem("vector.tutorials") || "[]");
-    if (!list.some((t) => t.key === data.key)) {
-      list.push({ key: data.key, title: `${data.name} (${data.key})`, tagline: data.tagline, text: data.text, at: new Date().toISOString() });
+    if (!list.some((t) => t.key === key)) {
+      list.push({ key, title, tagline, text, at: new Date().toISOString(), unread: true });
       localStorage.setItem("vector.tutorials", JSON.stringify(list));
     }
   } catch { /* storage may be blocked */ }
+}
+export function loadNotes() {
+  try { return JSON.parse(localStorage.getItem("vector.tutorials") || "[]"); } catch { return []; }
+}
+export function markNotesRead() {
+  try { localStorage.setItem("vector.tutorials", JSON.stringify(loadNotes().map((n) => ({ ...n, unread: false })))); } catch { /* ignore */ }
+}
+const saveTutorial = (data) => saveNote({ key: data.key, title: `${data.name} (${data.key})`, tagline: data.tagline, text: data.text });
+
+// A purple brain seen from the side (Jason: "a side view of the brain"):
+// cerebrum with its folds, the lateral and central grooves, the cerebellum
+// at the lower back and the brain stem. It glows and pulses, with sparks
+// running along the main grooves.
+const BRAIN_SVG = `<svg class="brain" viewBox="0 0 220 165" aria-hidden="true">
+  <defs>
+    <radialGradient id="brainFill" cx="42%" cy="38%" r="70%">
+      <stop offset="0%" stop-color="#eadfff"/><stop offset="45%" stop-color="#b28aff"/><stop offset="100%" stop-color="#5b2fc4"/>
+    </radialGradient>
+    <linearGradient id="cerebellumFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#9b72f0"/><stop offset="100%" stop-color="#4b2499"/>
+    </linearGradient>
+    <filter id="brainGlow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <g filter="url(#brainGlow)">
+    <!-- brain stem -->
+    <path d="M128 112c3 14 5 28 2 46h13c2-16 1-31-3-46z" fill="#5b2fc4" stroke="#d9c7ff" stroke-width="2"/>
+    <!-- cerebellum (lower back) -->
+    <path d="M146 108c16-2 36 2 40 14 3 12-10 22-26 22-14 0-24-8-24-18 0-8 3-15 10-18z" fill="url(#cerebellumFill)" stroke="#d9c7ff" stroke-width="2"/>
+    <!-- cerebrum: frontal lobe on the left, occipital on the right -->
+    <path d="M36 92C24 72 26 46 44 30 60 15 90 8 120 11c32 3 58 18 70 42 10 20 6 40-10 50-10 6-22 6-32 3-10 9-30 13-48 11-14-1-26-6-36-12-12 0-22-4-28-13z" fill="url(#brainFill)" stroke="#f1e8ff" stroke-width="2.5"/>
+  </g>
+  <g fill="none" stroke-linecap="round">
+    <!-- cerebellum ridges -->
+    <path d="M150 118c10-2 22-1 32 3M150 126c10-1 20 0 30 4M152 134c8 0 16 1 24 3" stroke="#d9c7ff" stroke-width="1.6" opacity=".6"/>
+    <!-- lateral (Sylvian) groove and central groove -->
+    <path class="groove" d="M66 96c18-8 40-12 62-8 8 2 14 5 20 9" stroke="#3d1a8a" stroke-width="3.4"/>
+    <path class="groove" d="M118 13c-6 18-2 32-10 48-4 9-3 18-6 28" stroke="#3d1a8a" stroke-width="3.4"/>
+    <!-- folds (gyri) -->
+    <g stroke="#4a1f9e" stroke-width="2.6" opacity=".8">
+      <path d="M50 40c8 4 10 12 4 18M40 62c10-2 18 4 18 12M60 26c6 8 14 10 22 6M76 46c-6 8-2 18 8 20M88 22c2 10 10 14 18 10M92 54c-8 4-8 14 0 18M48 84c8-6 18-6 24 0"/>
+      <path d="M132 24c4 10 14 12 22 8M150 40c-6 8-2 18 8 20M168 50c-8 6-6 16 4 20M138 58c8 2 12 10 8 18M178 76c-10-2-18 4-18 12M124 72c6 6 14 6 20 2M150 86c6-6 16-6 22 0"/>
+      <path d="M86 106c8-6 20-6 28 0M60 104c6 4 14 4 20 0"/>
+    </g>
+  </g>
+  <g class="sparks" fill="#ffffff">
+    <circle r="2.6"><animateMotion dur="2.6s" repeatCount="indefinite" path="M66 96c18-8 40-12 62-8 8 2 14 5 20 9"/></circle>
+    <circle r="2.6"><animateMotion dur="2.4s" begin=".7s" repeatCount="indefinite" path="M118 13c-6 18-2 32-10 48-4 9-3 18-6 28"/></circle>
+    <circle r="2.2"><animateMotion dur="2s" begin="1.2s" repeatCount="indefinite" path="M76 46c-6 8-2 18 8 20"/></circle>
+    <circle r="2.2"><animateMotion dur="2.2s" begin=".3s" repeatCount="indefinite" path="M150 40c-6 8-2 18 8 20"/></circle>
+  </g>
+</svg>`;
+
+// "INSIGHT UNLOCKED!": the character's Intellect now reveals another layer
+// of how the game works (engine/insight.js).
+export function showInsightCard(character, level, onDone = () => {}) {
+  const color = ATTRIBUTE_COLORS.INT;
+  const title = "INSIGHT UNLOCKED!";
+  let n = 0;
+  const letters = title.split(" ").map((word) => `<span class="word">${[...word].map((ch) => `<span style="--i:${n++}">${escapeHtml(ch)}</span>`).join("")}</span>`).join(" ");
+  const confetti = Array.from({ length: 40 }, (_, i) => {
+    const colors = [color, "#ffffff", "#cdb8ff", "#48c8ff", "#ffcf42"];
+    return `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * 0.6).toFixed(2)}s;--t:${(1.6 + Math.random() * 1.4).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg;--c:${colors[i % colors.length]};--w:${(5 + Math.random() * 6).toFixed(1)}px"></i>`;
+  }).join("");
+  const { layer, close } = openModal(`
+    <div class="celebrate unlocked insight" style="--attr:${color}" role="dialog" aria-label="${title}">
+      <div class="rays" aria-hidden="true"></div>
+      <div class="confetti" aria-hidden="true">${confetti}</div>
+      <div class="celebrate-card">
+        <h2 class="burst-title">${letters}</h2>
+        <div class="brain-stage">${BRAIN_SVG}</div>
+        <div class="attr-title"><span class="attr-name">${escapeHtml(level.name)}</span> <span class="attr-key">INT ${level.int}</span></div>
+        <p class="attr-text">${escapeHtml(level.text)}</p>
+        <p class="tagline">Look for it on your character sheet.</p>
+        <button class="menu-btn primary" data-ok type="button">Got it</button>
+      </div>
+    </div>`, { onClose: onDone });
+  layer.querySelector("[data-ok]").addEventListener("click", close);
+  layer.querySelector("[data-ok]").focus({ preventScroll: true });
+  sound.unlockFanfare();
+  saveNote({ key: `insight-${level.tier}`, title: `Insight: ${level.name} (INT ${level.int})`, text: level.text });
+}
+
+// A short "how this works" tutorial, shown when something first matters.
+export function showTutorial({ key, title, text, color = "#48c8ff" }, onDone = () => {}) {
+  saveNote({ key, title, text });
+  const { layer, close } = openModal(`
+    <div class="confirm-card pop-in tutorial-card" style="--attr:${color}" role="dialog" aria-label="${escapeHtml(title)}">
+      <div class="kicker">tutorial · saved to your inbox</div>
+      <h2>${escapeHtml(title)}</h2>
+      ${text.split("\n").map((p) => `<p>${escapeHtml(p)}</p>`).join("")}
+      <div class="confirm-actions"><button class="menu-btn primary" data-ok type="button">Got it</button></div>
+    </div>`, { onClose: onDone });
+  layer.querySelector("[data-ok]").addEventListener("click", close);
+  layer.querySelector("[data-ok]").focus();
 }
 
 // "NEW ATTRIBUTE UNLOCKED!" (or "<ATTRIBUTE> UP!") with a spinning 3D die.
