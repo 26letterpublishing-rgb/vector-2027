@@ -110,7 +110,10 @@ export function snapPoint(board, point, { corners = [], radius = 10 } = {}) {
   for (const w of wallsOf(board)) { consider(w.a); consider(w.b); }
   if (best) return { x: best.p.x, y: best.p.y };
   for (const c of corners) consider(c);
-  return best ? { x: best.p.x, y: best.p.y } : { ...point };
+  // Copy x/y explicitly: the pointer position is a DOMPoint, whose x and y
+  // don't survive "{ ...point }" (that bug made drawing fail whenever an end
+  // wasn't near a corner or wall end).
+  return best ? { x: best.p.x, y: best.p.y } : { x: point.x, y: point.y };
 }
 
 // Four walls round a rectangle (a house), from one corner to the opposite.

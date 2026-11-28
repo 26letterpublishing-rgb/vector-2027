@@ -412,11 +412,13 @@ export class HexMap {
     for (const { edge, corners, level } of this.cells) edge.setAttribute("points", this.edgePoints(corners, depth + Math.max(0, level) * LEVEL_LIFT));
   }
 
+  // Map position of a pointer event, as a plain {x, y} (safe to copy).
   toWorld(event) {
     const point = this.svg.createSVGPoint();
     point.x = event.clientX;
     point.y = event.clientY;
-    return point.matrixTransform(this.world.getScreenCTM().inverse());
+    const p = point.matrixTransform(this.world.getScreenCTM().inverse());
+    return { x: p.x, y: p.y };
   }
 
   // Ignore the click that a browser sends right after a drag or a paint

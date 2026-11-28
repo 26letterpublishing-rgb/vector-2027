@@ -80,6 +80,9 @@ test("drawing snaps to nearby wall ends, then hex corners", () => {
   assert.deepEqual(snapPoint(board, { x: 104, y: 97 }, { radius: 10 }), { x: 100, y: 100 });
   assert.deepEqual(snapPoint(board, { x: 300, y: 300 }, { corners: [{ x: 305, y: 302 }], radius: 10 }), { x: 305, y: 302 });
   assert.deepEqual(snapPoint(board, { x: 50, y: 50 }, { corners: [], radius: 10 }), { x: 50, y: 50 });
+  // A point whose x/y are getters (like a browser DOMPoint) keeps them when not snapped.
+  const getterPoint = Object.create({ get x() { return 70; }, get y() { return 80; } });
+  assert.deepEqual(snapPoint(board, getterPoint, { corners: [], radius: 10 }), { x: 70, y: 80 });
 });
 
 test("walls block punches; moving through a door opens it; Reset closes it; setup only", () => {
