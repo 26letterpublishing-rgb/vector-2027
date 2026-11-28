@@ -24,7 +24,9 @@ export function playShowAudio(plan, event) {
   const ctx = sound.ctx;
   const t0 = ctx.currentTime + 0.02;
   // The opening slam is the dice total; the multiplier slams below are louder.
-  const m = Math.log10(Math.max(1, plan.base ?? event.amount)); // 0 .. ~7
+  // Capped at 10 million (7): past it the sound is as big as it gets, and
+  // pitches never fall to zero or below (which would stop the show).
+  const m = Math.min(7, Math.log10(Math.max(1, Number.isFinite(plan.base ?? event.amount) ? (plan.base ?? event.amount) : 1)));
   const crit = Boolean(event.critical);
   const zero = !(event.amount > 0);
   const ms = (x) => t0 + x / 1000;
@@ -50,6 +52,9 @@ export function playShowAudio(plan, event) {
   const tone = (type, f0, f1, start, dur, gain, { clean: isClean = false, attack = 0.006 } = {}) => {
     const osc = ctx.createOscillator();
     osc.type = type;
+    // Pitches stay audible and positive, whatever the numbers do.
+    f0 = Math.max(20, f0 || 20);
+    if (f1) f1 = Math.max(20, f1);
     osc.frequency.setValueAtTime(f0, start);
     if (f1 && f1 !== f0) osc.frequency.exponentialRampToValueAtTime(f1, start + dur);
     const g = ctx.createGain();
@@ -69,6 +74,8 @@ export function playShowAudio(plan, event) {
     const filter = ctx.createBiquadFilter();
     filter.type = kind;
     filter.Q.value = q;
+    f0 = Math.max(20, f0 || 20);
+    if (f1) f1 = Math.max(20, f1);
     filter.frequency.setValueAtTime(f0, start);
     if (f1 && f1 !== f0) filter.frequency.exponentialRampToValueAtTime(f1, start + dur);
     const g = ctx.createGain();
@@ -121,7 +128,7 @@ export function playShowAudio(plan, event) {
   // ---- multiplier slams: each one heavier than the last ----
   steps.forEach((st, i) => {
     const at = ms(st.at);
-    const sm = Math.log10(Math.max(1, st.shown));
+    const sm = Math.min(7, Math.log10(Math.max(1, Number.isFinite(st.shown) ? st.shown : 1)));
     const level = Math.min(1.1, 0.5 + sm * 0.09);
     tone("sine", 150 - sm * 10, 26, at, 0.35 + sm * 0.12, 0.8 * level, { clean: true, attack: 0.004 });
     tone("square", 300 + i * 70, 60, at, 0.2, 0.26 * level);

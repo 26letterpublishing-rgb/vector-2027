@@ -14,7 +14,7 @@ import { networkProfileHTML, startProfileFx } from "./ui/networkprofile.js";
 import { Combat, diceText, fmt } from "./engine/combat.js";
 import {
   makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating, coreMarksLost,
-  attributeDice, corePenalty, exertionMax,
+  attributeDice, corePenalty, exertionMax, capDamage,
 } from "./engine/rules.js";
 import { createBoard, hexCenter, sameHex, clampArena, ARENA_PRESETS, ARENA_LIMITS, arenaPreset } from "./engine/hexgrid.js";
 import { HexMap } from "./ui/map.js";
@@ -1480,10 +1480,13 @@ const DAMAGE_PREVIEWS = [
   { label: "Thousands", raw: 420, critical: true, multipliers: [{ key: "phase", label: "Execution", value: 1.5 }, { key: "str", label: "Strength", value: 1.6 }, { key: "crit", label: "Critical", value: 2 }] },
   { label: "6 figures", raw: 23000, critical: true, multipliers: [{ key: "phase", label: "Recovery", value: 2 }, { key: "crit", label: "Critical", value: 2 }, { key: "str", label: "Strength", value: 2.2 }] },
   { label: "Millions", raw: 160000, critical: true, multipliers: [{ key: "phase", label: "Recovery", value: 2 }, { key: "crit", label: "Critical", value: 2 }, { key: "str", label: "Strength", value: 3 }] },
+  // The safety net: trillions read as words; past a quadrillion the damage stops there.
+  { label: "Trillions", raw: 160e9, critical: true, multipliers: [{ key: "phase", label: "Recovery", value: 2 }, { key: "crit", label: "Critical", value: 2 }, { key: "str", label: "Strength", value: 3 }] },
+  { label: "Past the cap", raw: 9e14, critical: true, multipliers: [{ key: "phase", label: "Recovery", value: 2 }, { key: "crit", label: "Critical", value: 2 }, { key: "str", label: "Strength", value: 3 }] },
 ];
 function previewDamage(unit, p) {
   if (!unit || damageShow.active) return;
-  const amount = Math.floor(p.multipliers.reduce((v, m) => v * m.value, p.raw) + 1e-9);
+  const amount = Math.floor(capDamage(p.multipliers.reduce((v, m) => v * m.value, p.raw)) + 1e-9);
   const before = { ...unit.character.hp };
   // The fighter's worn armor takes the hit first (on a copy: nothing really breaks).
   const worn = JSON.parse(JSON.stringify(wornArmor(unit.character)));

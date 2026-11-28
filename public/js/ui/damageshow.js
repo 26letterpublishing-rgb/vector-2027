@@ -13,8 +13,25 @@
 //   small < 100 · big 100+ · huge 1,000+ · mythic 100,000+ (6 figures, the
 //   biggest "normal" effects) · cosmic 1,000,000+ (over the top).
 
-const fmtNumber = (n) => Math.round(n).toLocaleString("en-US");
+// Safety net for absurd numbers (Jason, 2026-11-28): up to the hundreds of
+// billions the digits show in full; from a trillion they read as words
+// ("1.92 TRILLION", "4.50 QUADRILLION"), so the number always fits and reads.
+// Anything that isn't a real number shows as 0; the engine caps damage at a
+// quadrillion anyway.
+const BIG_NAMES = [[1e15, "QUADRILLION"], [1e12, "TRILLION"]];
+export function fmtDamage(n) {
+  const v = Number.isFinite(n) ? Math.max(0, n) : 0;
+  for (const [size, name] of BIG_NAMES) {
+    if (v >= size) return `${(Math.floor((v / size) * 100) / 100).toFixed(2)} ${name}`;
+  }
+  return Math.round(v).toLocaleString("en-US");
+}
+const fmtNumber = fmtDamage;
 const fmtMult = (v) => (Math.round(v * 100) / 100).toString();
+// Visual and sound fury stops growing here (10 million): past it, bigger
+// numbers look as wild as the cosmic tier allows, never more.
+const FURY_CAP = 7;
+const fury = (amount) => Math.min(FURY_CAP, Math.log10(Math.max(1, Number.isFinite(amount) ? amount : 1)));
 
 export function damageTier(amount) {
   if (!(amount > 0)) return "zero";
@@ -28,15 +45,17 @@ export function damageTier(amount) {
 // Earthquake strength (px) for a number: gentle for small hits, violent for
 // 6 figures, absurd past a million.
 export function quakeSize(amount) {
-  const m = Math.log10(Math.max(1, amount));
-  return 2 + m * m * 0.9 + (amount >= 1e6 ? 14 : 0);
+  const m = fury(amount);
+  // Never more than the effects layer reaches past the screen edge.
+  return Math.min(64, 2 + m * m * 0.9 + (amount >= 1e6 ? 14 : 0));
 }
 
 // Pure timing plan for one damage event (exported for tests).
 // event.raw and event.multipliers are optional: without them the show is the
 // original single slam of the final number.
 export function damagePlan({ amount, before, after, critical = false, raw, multipliers, armor = null }, { reduced = false } = {}) {
-  const magnitude = Math.log10(Math.max(1, amount));         // 0 .. ~7
+  amount = Number.isFinite(amount) ? amount : 0;
+  const magnitude = fury(amount);                            // 0 .. 7 (capped)
   const marks = [];
   for (let i = before.stability - 1; i >= after.stability; i -= 1) marks.push({ type: "S", index: i });
   for (let i = before.core - 1; i >= after.core; i -= 1) marks.push({ type: "C", index: i });
@@ -78,11 +97,13 @@ export function damagePlan({ amount, before, after, critical = false, raw, multi
 
 // Font size in px: grows with the order of magnitude, capped to fit the width.
 export function damageFontSize(amount, viewportWidth) {
-  const magnitude = Math.log10(Math.max(1, amount));
+  const magnitude = fury(amount);
   const wanted = 46 + 34 * magnitude;                         // 5 -> ~70px, 500 -> ~138px, 500,000 -> ~240px
-  const chars = fmtNumber(amount).length;
-  const fits = (viewportWidth * 0.9) / (chars * 0.66);
-  return Math.max(28, Math.min(wanted, fits));
+  // Width in ems, character by character (heavy italic): capitals are wider
+  // than digits, commas and spaces narrower. Plus a little for the italic lean.
+  const width = [...fmtNumber(amount)].reduce((w, ch) => w + (/[0-9]/.test(ch) ? 0.68 : /[,.]/.test(ch) ? 0.36 : ch === " " ? 0.3 : /[MW]/.test(ch) ? 1.0 : 0.82), 0.15);
+  const fits = (viewportWidth * 0.88) / width;
+  return Math.max(24, Math.min(wanted, fits));
 }
 
 export class DamageShow {
@@ -169,7 +190,7 @@ export class DamageShow {
     this.labelEl = this.layer.querySelector(".dmg-label");
     this.setLabel(event.amount <= 0 ? "no damage" : critNow ? "crit" : "damage");
     this.setValue(first);
-    if (event.amount > 0) this.sparks(reduced ? 8 : Math.round(14 + Math.log10(Math.max(1, first)) * 11), critNow, false);
+    if (event.amount > 0) this.sparks(reduced ? 8 : Math.round(14 + fury(first) * 11), critNow, false);
     this.quake(first);
   }
 
@@ -181,7 +202,7 @@ export class DamageShow {
   // Size, tier and fury follow the number currently on screen.
   setValue(value) {
     const tier = damageTier(value);
-    const m = Math.log10(Math.max(1, value));
+    const m = fury(value);
     const st = this.stageEl;
     if (!st) return;
     for (const t of ["zero", "small", "big", "huge", "mythic", "cosmic"]) st.classList.toggle(`tier-${t}`, t === tier);
@@ -199,7 +220,7 @@ export class DamageShow {
   quake(value) {
     if (this.show.reduced || !this.shakeTarget || !(value > 0)) return;
     const px = quakeSize(value);
-    const ms = 450 + Math.min(900, Math.log10(Math.max(1, value)) * 110) + (value >= 1e6 ? 500 : 0);
+    const ms = 450 + Math.min(900, fury(value) * 110) + (value >= 1e6 ? 500 : 0);
     for (const el of [this.shakeTarget, value >= 1e5 ? this.layer : null]) {
       if (!el) continue;
       el.style.setProperty("--shake", `${px.toFixed(1)}px`);
@@ -234,7 +255,7 @@ export class DamageShow {
     this.stageEl?.classList.add("pump");
     if (step.shown >= 1e5) this.shockwave(step.shown >= 1e6 ? 3 : 1);
     if (step.shown >= 1e6) this.layer.classList.add("dmg-rays");
-    const m = Math.log10(Math.max(1, step.shown));
+    const m = fury(step.shown);
     this.sparks(reduced ? 6 : Math.round(10 + m * 9 + (step.shown >= 1e6 ? 40 : 0)), step.key === "crit" || this.stageEl?.classList.contains("crit"), true);
     this.quake(step.shown);
   }

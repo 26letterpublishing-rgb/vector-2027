@@ -1156,6 +1156,23 @@ even mid-fight**.
 - Exported character files keep items (with their Cart Mart link) but not
   orders still in the air.
 
+## Damage safety net (2026-11-28)
+Jason: "If I know my players well enough, they will find a way to break this
+game. Do we have a safety net in place for when numbers reach into the
+trillions?"
+- **Cap:** damage stops at one quadrillion (1,000,000,000,000,000). Anything
+  bigger, Infinity or "not a number" becomes the cap (or 0), so nothing
+  downstream breaks. `MAX_DAMAGE` / `capDamage` in `engine/rules.js`.
+- **Reads as words from a trillion:** "999,999,999,999" in full, then
+  "1.92 TRILLION", "1.00 QUADRILLION" (count-ups switch over on the way).
+- **Fury stops growing at 10 million:** shake, sparks, glow and sound are as
+  big as they get; the shake never passes the effects layer's off-screen
+  margin. Sound pitches never fall to zero or below (before, about 10
+  trillion would have stopped the damage show).
+- Number size is fitted by real letter widths, so words fit a phone.
+- Explore → Vitals → Preview damage show has **Trillions** (1.92 TRILLION)
+  and **Past the cap** (10.8 quadrillion → 1.00 QUADRILLION).
+
 ## Armor (Complication Phase, started 2026-11-28)
 Rules: `02 Complication Phase/Core Rules Advanced/Armor and HP Icons - Final
 Rules.txt` (□ Shell passes the excess on when it breaks; △ Shield stops the

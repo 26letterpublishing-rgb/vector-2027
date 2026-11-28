@@ -58,3 +58,22 @@ test("bigger damage shows bigger, but always fits the screen", () => {
   assert.ok(damageFontSize(480000, phone) * 7 * 0.66 <= phone * 0.9 + 0.01);
   assert.ok(damageFontSize(5, phone) >= 60);
 });
+
+test("safety net: absurd damage is capped and still reads", async () => {
+  const { computeDamage, capDamage, MAX_DAMAGE } = await import("../public/js/engine/rules.js");
+  const { fmtDamage, quakeSize, damagePlan, damageFontSize } = await import("../public/js/ui/damageshow.js");
+  assert.equal(computeDamage({ raw: 1e300, strRating: 16, critical: true, targetPhase: "recovery" }).applied, MAX_DAMAGE);
+  assert.equal(computeDamage({ raw: Infinity, strRating: 1, critical: false, targetPhase: "decision" }).applied, MAX_DAMAGE);
+  assert.equal(capDamage(NaN), 0);
+  assert.equal(fmtDamage(999_999_999_999), "999,999,999,999");
+  assert.equal(fmtDamage(1.92e12), "1.92 TRILLION");
+  assert.equal(fmtDamage(1e15), "1.00 QUADRILLION");
+  assert.equal(fmtDamage(Infinity), "0");
+  // The earthquake and fury stop growing: same as 10 million, never past the screen margin.
+  assert.equal(quakeSize(1e12), quakeSize(1e7));
+  assert.ok(quakeSize(1e15) <= 64);
+  const plan = damagePlan({ amount: 1e15, raw: 1e14, multipliers: [{ value: 10 }], before: { stability: 10, core: 10 }, after: { stability: 0, core: 0 } });
+  assert.ok(Number.isFinite(plan.end) && plan.end < 15000, `show lasts ${plan.end} ms`);
+  // "1.00 QUADRILLION" (wide capitals) still fits a phone.
+  assert.ok(damageFontSize(1e15, 375) * (3 * 0.68 + 0.36 + 0.3 + 11 * 0.82) <= 375 * 0.9);
+});

@@ -175,13 +175,24 @@ export function strengthMultiplier(rating) {
   return 1 + 0.1 * rating * (rating - 1);
 }
 
-// Applied damage = floor(raw x STR multiplier x critical x target-phase).
+// Safety net (Jason, 2026-11-28: players "will find a way to break this
+// game"): damage never goes past one quadrillion. Whole numbers stay exact
+// well beyond that, and nothing downstream sees Infinity or "not a number".
+export const MAX_DAMAGE = 1e15;
+export function capDamage(n) {
+  const v = Number(n);
+  if (Number.isNaN(v)) return 0;
+  return Math.max(0, Math.min(MAX_DAMAGE, v));
+}
+
+// Applied damage = floor(raw x STR multiplier x critical x target-phase), capped.
 export function computeDamage({ raw, strRating, critical, targetPhase }) {
   const str = strengthMultiplier(strRating);
   const crit = critical ? CONFIG.criticalMultiplier : 1;
   const phase = CONFIG.damageMultiplierByPhase[targetPhase] ?? 1;
   const exact = raw * str * crit * phase;
-  return { raw, str, crit, phase, exact, applied: Math.floor(exact + 1e-9) };
+  const applied = Math.floor(capDamage(exact) + 1e-9);
+  return { raw, str, crit, phase, exact, applied, capped: !(exact <= MAX_DAMAGE) };
 }
 
 // The multipliers of one hit, for the damage show: every one that isn't ×1,
