@@ -1135,6 +1135,20 @@ even mid-fight**.
   "Delivered with love by Cart Mart Drone #NNNN".
 - Explore Features: a pretend store (10 Karma per fighter, real-time
   deliveries) so it can be tried alone.
+- **Parody, not a rip-off** (Jason, 2026-11-28: "I also don't want to get
+  sued ... The 'Smile' stroke is a bit too on the nose"): no smile swoosh;
+  the logo is a grinning coral cart with mint speed streaks and a gold
+  twinkle. Palette moved off navy/orange/yellow to deep teal, coral and
+  mint buttons.
+- The 🚁 emoji faces left, so it's mirrored everywhere to fly forward.
+- **Tracking meter** (Jason): it jumps Ordered → Packed with a white dot
+  (first 10% of the delivery time ordered, next 15% packed); only "In the
+  air" does the helicopter appear and glide gradually to Delivered.
+- **DING DONG** (Jason: "a loud DING DONG sound to play when that text
+  appears"): a loud two-note doorbell (E5 then C5, bell overtones, long
+  ring) timed to the words popping up 2 s into the delivery (at once with
+  Reduced effects). Follows the Sound setting; phones only play sound after
+  the player has tapped something on the page.
 - Exported character files keep items (with their Cart Mart link) but not
   orders still in the air.
 

@@ -12,21 +12,23 @@
 import { CATALOG, catalogItem, cartTotal, cartDeliveryMs } from "../engine/shop.js";
 import { formatCountdown } from "../engine/playclock.js";
 import { escapeHtml } from "./history.js";
+import { sound } from "./sound.js";
 
 let app = null; // { layer, adapter, cart: Map(id -> qty), view, category, query, timer, placing }
 
 // ------------------------------------------------------------------ art ---
 export function cartMartLogoSVG(size = 120) {
-  // A grinning shopping cart with the swoosh smile underneath.
+  // A grinning shopping cart zooming along: speed streaks behind it and a
+  // twinkle above (Jason, 2026-11-28: no Amazon-style smile swoosh).
   return `<svg class="cm-logo-svg" width="${size}" height="${size * 0.62}" viewBox="0 0 200 124" aria-hidden="true">
-    <defs><linearGradient id="cmCart" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd25a"/><stop offset="1" stop-color="#ff9f1c"/></linearGradient></defs>
-    <path d="M22 18h22l14 56h86l14-42H54" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M56 32h102l-12 36H66z" fill="url(#cmCart)"/>
-    <circle cx="92" cy="47" r="5" fill="#131921"/><circle cx="124" cy="47" r="5" fill="#131921"/>
-    <path d="M94 56q14 10 28 0" fill="none" stroke="#131921" stroke-width="4.5" stroke-linecap="round"/>
-    <circle cx="72" cy="90" r="9" fill="#fff"/><circle cx="132" cy="90" r="9" fill="#fff"/>
-    <path class="cm-smile" d="M30 108q70 26 140 0" fill="none" stroke="#ff9f1c" stroke-width="7" stroke-linecap="round"/>
-    <path class="cm-smile-tip" d="M160 100l12 8-13 6" fill="none" stroke="#ff9f1c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <defs><linearGradient id="cmCart" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb199"/><stop offset="1" stop-color="#ff6f59"/></linearGradient></defs>
+    <g class="cm-streaks" stroke="#5ee0c8" stroke-width="6" stroke-linecap="round"><path d="M4 42h26"/><path d="M12 58h20"/><path d="M2 74h30"/></g>
+    <path class="cm-cart-line" d="M40 18h18l14 56h80l14-42H70" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M72 32h94l-12 36H82z" fill="url(#cmCart)"/>
+    <circle cx="105" cy="47" r="5" fill="#0f2f36"/><circle cx="133" cy="47" r="5" fill="#0f2f36"/>
+    <path d="M107 56q12 10 24 0" fill="none" stroke="#0f2f36" stroke-width="4.5" stroke-linecap="round"/>
+    <circle class="cm-wheel" cx="86" cy="90" r="9" fill="#fff"/><circle class="cm-wheel" cx="140" cy="90" r="9" fill="#fff"/>
+    <path class="cm-twinkle" d="M182 6l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" fill="#ffe08a"/>
   </svg>`;
 }
 
@@ -115,7 +117,7 @@ function header() {
 function nav() {
   const tab = (v, icon, label) => `<button type="button" class="${app.view === v ? "on" : ""}" data-cm="view" data-v="${v}"><span>${icon}</span>${label}</button>`;
   const orders = (app.adapter.character()?.orders || []).length;
-  return `<nav class="cm-nav">${tab("store", "🏠", "Home")}${tab("orders", "🚁", `Orders${orders ? ` (${orders})` : ""}`)}${tab("cart", "🛒", `Cart${cartCount() ? ` (${cartCount()})` : ""}`)}</nav>`;
+  return `<nav class="cm-nav">${tab("store", "🏠", "Home")}${tab("orders", '<span class="cm-heli">🚁</span>', `Orders${orders ? ` (${orders})` : ""}`)}${tab("cart", "🛒", `Cart${cartCount() ? ` (${cartCount()})` : ""}`)}</nav>`;
 }
 
 function storeHTML() {
@@ -167,8 +169,8 @@ function ordersHTML() {
   if (!orders.length) return `<div class="cm-empty-cart">${droneSVG("cm-idle-drone")}<h2>No orders on the way</h2><p>Our drones are bored. Give them something to do!</p><button type="button" class="cm-buy" data-cm="view" data-v="store">Shop now</button></div>`;
   return `<h2 class="cm-title">Your Orders</h2>${orders.map((o) => `<article class="cm-order">
       <div class="cm-order-head"><b>${o.lines.map((l) => `${escapeHtml(l.name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</b><span class="cm-order-eta" data-arrive="${o.arriveAt}" data-placed="${o.placedAt}">…</span></div>
-      <div class="cm-track"><i data-progress="${o.id}"></i><span class="cm-track-drone">🚁</span></div>
-      <div class="cm-steps"><span>Ordered</span><span>Packed with joy</span><span>In the air</span><span>Delivered</span></div>
+      <div class="cm-track"><i data-progress="${o.id}"></i><span class="cm-track-dot"></span><span class="cm-track-drone"><span class="cm-heli">🚁</span></span></div>
+      <div class="cm-steps"><span data-step="0">Ordered</span><span data-step="1">Packed with joy</span><span data-step="2">In the air</span><span data-step="3">Delivered</span></div>
     </article>`).join("")}`;
 }
 
@@ -178,7 +180,7 @@ function placedHTML() {
     <div class="cm-placed-sky">${droneSVG("cm-takeoff", true)}</div>
     <h2>Order placed! 🎉</h2>
     <p>Thank you for choosing happiness! Your ${o ? o.lines.map((l) => escapeHtml(l.name)).join(", ") : "order"} is being lovingly packed by a team of very cheerful robots.</p>
-    ${o ? `<div class="cm-placed-eta">🚁 <b class="cm-order-eta" data-arrive="${o.arriveAt}" data-placed="${o.placedAt}">arrives in ${formatCountdown(o.arriveAt - o.placedAt)}</b></div>` : ""}
+    ${o ? `<div class="cm-placed-eta"><span class="cm-heli">🚁</span> <b class="cm-order-eta" data-arrive="${o.arriveAt}" data-placed="${o.placedAt}">arrives in ${formatCountdown(o.arriveAt - o.placedAt)}</b></div>` : ""}
     <div class="cm-placed-btns"><button type="button" class="cm-buy" data-cm="view" data-v="orders">Track my drone</button><button type="button" class="cm-ghost" data-cm="view" data-v="store">Keep shopping</button></div>
   </div>`;
 }
@@ -204,14 +206,32 @@ function tick() {
   for (const el of app.layer.querySelectorAll("[data-arrive]")) {
     const left = now == null ? null : Number(el.dataset.arrive) - now;
     el.textContent = left == null ? "waiting for the GM" : left <= 0 ? "Arriving now! 🎉" : `arrives in ${formatCountdown(left)}${app.adapter.clockRunning() ? "" : " (clock paused)"}`;
-    const bar = el.closest(".cm-order")?.querySelector("[data-progress]");
+    const order = el.closest(".cm-order");
+    const bar = order?.querySelector("[data-progress]");
     if (bar && now != null) {
       const span = Math.max(1, Number(el.dataset.arrive) - Number(el.dataset.placed));
-      const p = Math.max(0, Math.min(1, 1 - left / span));
-      bar.style.width = `${(p * 100).toFixed(1)}%`;
-      bar.parentElement.style.setProperty("--p", p.toFixed(3));
+      const { stage, pos } = trackStage(1 - left / span);
+      bar.style.width = `${(pos * 100).toFixed(1)}%`;
+      const track = bar.parentElement;
+      track.style.setProperty("--p", pos.toFixed(3));
+      track.classList.toggle("flying", stage === 2);
+      track.classList.toggle("done", stage === 3);
+      for (const s of order.querySelectorAll("[data-step]")) s.classList.toggle("on", Number(s.dataset.step) <= stage);
     }
   }
+}
+
+// The tracking meter (Jason, 2026-11-28): it jumps from Ordered to Packed
+// (a white dot), and only once the drone is in the air does the helicopter
+// appear and glide gradually to the right.
+export const PACKED_AT = 0.1;   // share of the delivery time spent being ordered...
+export const AIRBORNE_AT = 0.25; // ...then packed; the rest is flight
+export function trackStage(p) {
+  p = Math.max(0, Math.min(1, p));
+  if (p >= 1) return { stage: 3, pos: 1 };
+  if (p < PACKED_AT) return { stage: 0, pos: 0 };
+  if (p < AIRBORNE_AT) return { stage: 1, pos: 1 / 3 };
+  return { stage: 2, pos: 1 / 3 + ((p - AIRBORNE_AT) / (1 - AIRBORNE_AT)) * (2 / 3) };
 }
 
 function onClick(event) {
@@ -263,9 +283,9 @@ export function droneSVG(cls = "", carrying = false) {
       <g class="cm-rotor r"><ellipse cx="162" cy="30" rx="30" ry="5" fill="rgba(180,220,255,.75)"/></g>
       <rect x="35" y="30" width="6" height="16" rx="3" fill="#475569"/><rect x="159" y="30" width="6" height="16" rx="3" fill="#475569"/>
       <path d="M38 44h124" stroke="#64748b" stroke-width="7" stroke-linecap="round"/>
-      <rect x="62" y="36" width="76" height="46" rx="22" fill="#ff9f1c"/>
-      <rect x="62" y="36" width="76" height="20" rx="10" fill="#ffc15a"/>
-      <rect x="72" y="48" width="56" height="26" rx="13" fill="#131921"/>
+      <rect x="62" y="36" width="76" height="46" rx="22" fill="#ff6f59"/>
+      <rect x="62" y="36" width="76" height="20" rx="10" fill="#ffb199"/>
+      <rect x="72" y="48" width="56" height="26" rx="13" fill="#0f2f36"/>
       <ellipse cx="89" cy="60" rx="6" ry="7" fill="#7dd3fc"/><ellipse cx="111" cy="60" rx="6" ry="7" fill="#7dd3fc"/>
       <circle cx="91" cy="58" r="2" fill="#fff"/><circle cx="113" cy="58" r="2" fill="#fff"/>
       <path d="M92 68q8 6 16 0" fill="none" stroke="#7dd3fc" stroke-width="3" stroke-linecap="round"/>
@@ -277,8 +297,33 @@ export function droneSVG(cls = "", carrying = false) {
 }
 
 function packageSVG(x, y) {
-  return `<g transform="translate(${x} ${y})"><rect width="52" height="42" rx="4" fill="#c98a4b"/><rect width="52" height="12" rx="3" fill="#dba366"/><rect x="21" width="10" height="42" fill="#ff9f1c"/>
-    <path d="M12 26q14 8 28 0" fill="none" stroke="#131921" stroke-width="3" stroke-linecap="round"/><path d="M36 22l5 4-6 3" fill="none" stroke="#131921" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+  return `<g transform="translate(${x} ${y})"><rect width="52" height="42" rx="4" fill="#c98a4b"/><rect width="52" height="12" rx="3" fill="#dba366"/><rect x="21" width="10" height="42" fill="#ff6f59"/>
+    <path d="M12 26q14 8 28 0" fill="none" stroke="#0f2f36" stroke-width="3" stroke-linecap="round"/><path d="M36 22l5 4-6 3" fill="none" stroke="#0f2f36" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+}
+
+// A loud doorbell "DING… DONG" (high note, then low), bell-like: a pure tone
+// plus a few ringing overtones that fade slowly. `delay` in seconds.
+export function playDingDong(delay = 0) {
+  sound.unlock?.();
+  if (!sound.ready()) return;
+  const ctx = sound.ctx;
+  const t0 = ctx.currentTime + delay;
+  const bell = (freq, at, peak) => {
+    for (const [mult, gain, decay] of [[1, 1, 1.8], [2, 0.35, 1.1], [2.76, 0.22, 0.8], [5.4, 0.08, 0.4]]) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq * mult;
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(peak * gain, at + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + decay);
+      osc.connect(g).connect(sound.master);
+      osc.start(at);
+      osc.stop(at + decay + 0.05);
+    }
+  };
+  bell(659.25, t0, 0.9);        // DING (E5)
+  bell(523.25, t0 + 0.55, 0.9); // DONG (C5)
 }
 
 const CHEER = [
@@ -319,6 +364,8 @@ export function showDroneDelivery(orders, name = "", onDone = () => {}) {
       </div>
     </div>`;
   document.body.append(layer);
+  // DING DONG plays as the words pop up (2 s in; at once with calmer effects).
+  playDingDong(document.body.classList.contains("reduced") ? 0.05 : 2.0);
   const close = () => { layer.classList.add("closing"); setTimeout(() => layer.remove(), 250); onDone(); };
   layer.querySelector("[data-ok]").addEventListener("click", close);
   return close;
