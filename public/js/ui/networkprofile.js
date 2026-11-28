@@ -4,7 +4,7 @@
 // Used by the creation wizard (ID step preview) and the sheet's Network tab.
 import {
   NETWORK_STATS, ELIMINATION, ID_FIELDS, ANOMALY_BELOW, revealStage, scoreLook, decodeFraction,
-  encodeMeaning, meaningOf, junk, hashSeed, rng,
+  encodeMeaning, meaningOf, junk, hashSeed, rng, inkColor,
 } from "../engine/network.js";
 import { escapeHtml } from "./history.js";
 
@@ -81,7 +81,7 @@ export function networkProfileHTML(c) {
   const p = c.profile || {};
   const seed = p.thumbSeed || hashSeed(c.id || c.name);
   const degraded = look.degrade > 0;
-  const ink = degraded ? "#ff5fd2" : "#4ade80";
+  const ink = inkColor(look.degrade);
   const idNo = String(hashSeed(`${c.id}:${c.name}`) % 1e8).padStart(8, "0");
   const field = (label, value) => `<div class="np-field"><span>${label}</span><b data-glitch>${escapeHtml(value || "—")}</b></div>`;
   const fields = [field("Race", c.race || "Unknown"), ...ID_FIELDS.map((f) => field(f.label, p[f.key]))].join("");
@@ -98,19 +98,23 @@ export function networkProfileHTML(c) {
       const value = s.key === "elimination" ? net.elimination : net.ratings?.[s.key] ?? 0;
       const text = encodeMeaning(meaningOf(s.key, value), hashSeed(`${s.key}:${value}:${seed}`), decoded);
       return `<div class="np-stat ${s.key === "elimination" ? "elim" : ""}">
-        <div class="np-stat-head"><b data-glitch>${s.label}</b><span class="np-val" data-glitch>${value}</span></div>
+        <div class="np-stat-head"><b data-glitch="inf">${s.label}</b><span class="np-val" data-glitch="inf">${value}</span></div>
         <div class="np-slider" style="--v:${value / 10}"><i></i>${Array.from({ length: 11 }, () => "<u></u>").join("")}</div>
-        <div class="np-meaning ${decoded >= 1 ? "plain" : ""}" data-glitch>${escapeHtml(text)}</div></div>`;
+        <div class="np-meaning ${decoded >= 1 ? "plain" : ""}" data-glitch="inf">${escapeHtml(text)}</div></div>`;
     }).join("");
   }
   const scoreCaption = score >= ANOMALY_BELOW
     ? `The Network predicts your outcomes ${score}% of the time. Most civilians sit at 85–95%. Below 40% you are an anomaly, a <b>Vector</b>.`
     : `<b>Anomaly.</b> The Network can no longer reliably predict you. Businesses say "Abnormal"; the street says <b>Vector</b>.`;
 
-  return `<div class="np-card ${degraded ? "degraded" : ""} ${look.glitch ? "glitching" : ""}" style="--np-ink:${ink};--np-degrade:${look.degrade}" data-np-score="${score}">
+  // The thumbprint fades into its 8-bit version as the profile degrades.
+  const thumb = degraded
+    ? `<span class="np-thumb-stack">${thumbprintSVG(seed, { color: ink }).replace("<svg", `<svg style="opacity:${(1 - look.degrade).toFixed(2)}"`)}${thumbprintSVG(seed, { pixel: true, color: ink }).replace("<svg", `<svg style="opacity:${look.degrade.toFixed(2)}"`)}</span>`
+    : thumbprintSVG(seed, { color: ink });
+  return `<div class="np-card ${degraded ? "degraded" : ""} ${look.degrade > 0.6 ? "heavy" : ""}" style="--np-ink:${ink};--np-degrade:${look.degrade}" data-np-score="${score}">
     <div class="np-top"><span class="kicker">network profile</span><span class="np-id">ID ${idNo}</span></div>
     <div class="np-id-row">
-      <div class="np-pics"><div class="np-sil">${silhouetteSVG(p.silhouette || 0, { color: ink })}</div><div class="np-thumb">${thumbprintSVG(seed, { pixel: degraded, color: ink })}</div></div>
+      <div class="np-pics"><div class="np-sil">${silhouetteSVG(p.silhouette || 0, { color: ink })}</div><div class="np-thumb">${thumb}</div></div>
       <div class="np-fields"><div class="np-name" data-glitch data-name>${escapeHtml(c.name || "Unnamed")}</div>${fields}</div>
     </div>
     <div class="np-score ${look.pulse ? "pulsing" : ""} ${look.flashing ? "flashing" : ""}" style="--vs:${look.color};--pulse:${look.pulse || 1}s">Vector Score: <b data-glitch data-num>${score}%</b></div>
@@ -136,15 +140,17 @@ export function startProfileFx(rootEl) {
     if (!card.isConnected) { clearInterval(timer); return; }
     tick += 1;
     if (!calm || tick % 8 === 0) for (const el of junkEls) el.textContent = junk(Number(el.dataset.junk));
-    if (calm || !look.glitch) return;
+    if (calm || (!look.glitch && !look.infGlitch)) return;
     // Put back anything glitched last time.
     for (const el of glitchEls) {
       if (el.dataset.g) { el.textContent = originals.get(el); el.style.transform = ""; delete el.dataset.g; }
     }
-    const chance = look.glitch * 0.35 + look.degrade * 0.4;
     for (const el of glitchEls) {
-      if (el.hasAttribute("data-name") && !look.degrade) continue;
-      if (Math.random() > chance * (el.hasAttribute("data-name") ? 1.4 : 1)) continue;
+      // Leaked influence data has its own level (calms to nothing at 6%);
+      // the rest of the profile glitches more and more as the score falls.
+      const level = el.dataset.glitch === "inf" ? look.infGlitch : look.glitch;
+      const chance = el.hasAttribute("data-name") ? level * level * 0.4 : level * 0.3;
+      if (Math.random() > chance) continue;
       const text = originals.get(el);
       const roll = Math.random();
       el.dataset.g = "1";

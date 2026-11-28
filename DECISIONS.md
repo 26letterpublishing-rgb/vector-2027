@@ -25,6 +25,24 @@ sounds for now, and confirmed red/black for CRITICAL FAIL.
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 — Network Profile retuned (more gradual)
+Jason: the meters should show around 25% with glitchy text; the display stayed the same for too
+long; the flashing was too much; the leaked data should calm down and be glitch-free by about 6%;
+and the change from 65% to 0% should be much more gradual. This replaces the stage numbers below.
+- **Above 40%:** ratings hidden. **40–25%:** moving gibberish. **Below 25%:** the five meters (and
+  Elimination, if set) show, with encoded text that glitches. **25% → 6%:** the text decodes and
+  the glitches fade steadily. **6% and below:** plain words, no glitches on the influence data.
+- **Gradual changes, a little every point:**
+  - Colour: yellow (65%) → orange (40%) → red (15%).
+  - Pulse: a soft glow from 50% that slowly speeds up.
+  - Profile glitches (name, ID fields, score number): start rare at 45% and grow steadily.
+  - Degrading: from 25% to −10% the ink drifts green → pink, the thumbprint fades into its 8-bit
+    version, and the grid fades in. The image flicker starts only when the profile is mostly gone.
+- **Flashing:** the fast flash happens only below 1%, as a soft fade (about 2 a second), never a
+  hard on/off strobe.
+- Players' devices now receive the ratings below 25% (when the meters appear).
+- The Explore Features preview slider runs from 65% to −10% and shows the number.
+
 ## 2026-11-28 — Network Profile (Network tab)
 Source: the "NETWORK STATS/DESCRIPTION UPDATE 11-26-2026" section of
 `01 Naked Character Combat Phaze/The Network/VECTOR - The Network Deep Dive r11262026.md`.

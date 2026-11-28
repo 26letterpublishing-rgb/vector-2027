@@ -7,8 +7,11 @@
 // the hidden influence ratings "bleed through":
 //   40% and up   ratings hidden
 //   below 40%    moving gibberish where the ratings will be
-//   below 10%    0-10 sliders, with the meaning still encoded (decodes as it falls)
-//   below 0%     sliders plus the meaning in plain words
+//   below 25%    the five meters show; their meaning is glitchy and encoded,
+//                decoding and calming down as the score falls
+//   6% and below meters plus the meaning in plain words, no glitches
+// (Jason, 2026-11-28: meters from about 25%, clean by about 6%, and a much
+// more gradual change from 65% to 0%.)
 // The ratings (0 = no influence, 10 = one or more Networks actively sabotaging
 // that part of your life) are set by the GM in secret. Elimination is a secret
 // sixth rating set only by black-market Networks: it bleeds through only if
@@ -21,7 +24,8 @@ export const DEFAULT_VECTOR_SCORE = 65;
 export const SCORE_MIN = -100;
 export const SCORE_MAX = 100;
 export const ANOMALY_BELOW = 40;    // gibberish starts (Jason: below 40%)
-export const SLIDERS_BELOW = 10;    // sliders appear
+export const SLIDERS_BELOW = 25;    // the meters appear (Jason: around 25%)
+export const CLEAR_AT = 6;          // influence data fully readable, no glitches (Jason: by around 6%)
 export const SESSION_DROP = [3, 5]; // % lost each session
 
 export const NETWORK_STATS = [
@@ -104,18 +108,18 @@ export function rng(seed) {
 
 // ---------------------------------------------------- reveal and styling ---
 export function revealStage(score) {
-  if (score < 0) return "plain";
+  if (score <= CLEAR_AT) return "plain";
   if (score < SLIDERS_BELOW) return "sliders";
   if (score < ANOMALY_BELOW) return "gibberish";
   return "hidden";
 }
 
-// How much of an encoded meaning reads as plain words: none at 10%, almost
-// all just above 0%, all of it below 0% ("after Vector % reaches -01%").
+// How much of an encoded meaning reads as plain words: none at 25%, rising
+// steadily to all of it at 6%.
 export function decodeFraction(score) {
-  if (score < 0) return 1;
+  if (score <= CLEAR_AT) return 1;
   if (score >= SLIDERS_BELOW) return 0;
-  return Math.min(0.9, (SLIDERS_BELOW - score) / (SLIDERS_BELOW + 1));
+  return (SLIDERS_BELOW - score) / (SLIDERS_BELOW - CLEAR_AT);
 }
 
 const mix = (a, b, t) => {
@@ -124,19 +128,28 @@ const mix = (a, b, t) => {
   return `#${ch(16)}${ch(8)}${ch(0)}`;
 };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
+// The profile's ink: green, drifting to pink as it degrades.
+export const inkColor = (degrade) => mix("#4ade80", "#ff5fd2", clamp01(degrade));
 
-// Yellow at 65%, through orange to red at 50%. From 49% down the red pulses
-// faster and faster; below 15% it flashes; below 10% the display glitches;
-// below 0% the whole profile degrades.
+// Everything changes a little with every point, from 65% to 0% and beyond:
+//   colour    yellow (65%) → orange (40%) → red (15% and below)
+//   pulse     from 50% a slow red glow, speeding up gradually as it falls;
+//             a fast (but soft) flash only below 1%
+//   glitch    the profile's letters and numbers: from 45%, rare at first,
+//             growing steadily
+//   infGlitch the leaked influence data: full when the meters appear (25%),
+//             calming to none at 6%
+//   degrade   pink tint, 8-bit thumbprint, grid: creeps in from 25%,
+//             complete at -10%
 export function scoreLook(score) {
   const YELLOW = "#f2c94c", ORANGE = "#fb923c", RED = "#ff3b3b";
-  let color = YELLOW;
-  if (score < 65) color = score >= 57.5 ? mix(YELLOW, ORANGE, (65 - score) / 7.5) : score > 50 ? mix(ORANGE, RED, (57.5 - score) / 7.5) : RED;
+  const color = score >= 65 ? YELLOW : score >= 40 ? mix(YELLOW, ORANGE, (65 - score) / 25) : score > 15 ? mix(ORANGE, RED, (40 - score) / 25) : RED;
   let pulse = 0; // seconds per beat; 0 = steady
-  if (score < 50) pulse = score < 15 ? 0.16 : 0.4 + ((score - 15) / 34) * 2.0;
-  const glitch = score < SLIDERS_BELOW ? Math.max(0.15, clamp01((SLIDERS_BELOW - score) / 25)) : 0;
-  const degrade = score < 0 ? Math.max(0.12, clamp01(-score / 30)) : 0;
-  return { color, pulse, glitch, degrade, flashing: score < 15 };
+  if (score < 50) pulse = score < 1 ? 0.5 : 0.9 + ((score - 1) / 49) * 2.3;
+  const glitch = score < 45 ? clamp01((45 - score) / 55) : 0;
+  const infGlitch = score < SLIDERS_BELOW ? clamp01((score - CLEAR_AT) / (SLIDERS_BELOW - CLEAR_AT)) : 0;
+  const degrade = score < SLIDERS_BELOW ? clamp01((SLIDERS_BELOW - score) / 35) : 0;
+  return { color, pulse, glitch, infGlitch, degrade, flashing: score < 1 };
 }
 
 // ------------------------------------------------------------- gibberish ---
@@ -202,7 +215,7 @@ export function sessionDrop(network, random = Math.random) {
 }
 
 // What a player's device is sent: hidden ratings stay on the GM's computer
-// until the sliders appear (below 10%), and Elimination only once it's set.
+// until the meters appear (below 25%), and Elimination only once it's set.
 export function playerNetworkView(network) {
   if (!network) return network;
   const view = { vectorScore: network.vectorScore };

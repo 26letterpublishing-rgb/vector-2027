@@ -8,7 +8,7 @@ import { GIFT_KINDS } from "./net/lobby.js";
 import { SPRITES } from "./ui/sprites.js";
 import { spriteHTML } from "./ui/sheetview.js";
 import { escapeHtml } from "./ui/history.js";
-import { NETWORK_STATS, DEFAULT_VECTOR_SCORE, SCORE_MIN, SCORE_MAX, ANOMALY_BELOW, SLIDERS_BELOW, SESSION_DROP, scoreLook, revealStage } from "./engine/network.js";
+import { NETWORK_STATS, DEFAULT_VECTOR_SCORE, SCORE_MIN, SCORE_MAX, ANOMALY_BELOW, SLIDERS_BELOW, CLEAR_AT, SESSION_DROP, scoreLook, revealStage } from "./engine/network.js";
 
 export const GM_TABS = [
   ["party", "Party"],
@@ -49,7 +49,7 @@ export function gmTabHTML(ui, { partyHTML }) {
 // The GM's secret record (Network Deep Dive, 11-26-2026 update): each PC's
 // name, F: P: C: O: R: (0-10), the black-market Elimination factor, and the
 // Vector Score. Players only see a rating once their profile lets it bleed through.
-const STAGE_TEXT = { hidden: "ratings hidden", gibberish: "gibberish", sliders: "sliders showing", plain: "fully readable" };
+const STAGE_TEXT = { hidden: "ratings hidden", gibberish: "gibberish", sliders: "meters, glitchy", plain: "fully readable" };
 function networkHTML(ui) {
   const party = partyEntries(ui);
   if (!party.length) return `<div class="gm-panel"><div class="empty">No characters yet. Each PC starts at a ${DEFAULT_VECTOR_SCORE}% Vector Score.</div></div>`;
@@ -64,7 +64,7 @@ function networkHTML(ui) {
   }).join("");
   return `<div class="gm-panel">
     <section class="tool-card"><h2>Network</h2>
-      <p class="fine">Secret ratings from 0 (no influence) to 10 (one or more Networks actively sabotaging that part of their life). Players see them only as their Vector Score falls: gibberish below ${ANOMALY_BELOW}%, sliders below ${SLIDERS_BELOW}%, plain words below 0%. <b>E</b> (Elimination) is set only by black-market Networks and shows up only if above 0.</p>
+      <p class="fine">Secret ratings from 0 (no influence) to 10 (one or more Networks actively sabotaging that part of their life). Players see them only as their Vector Score falls: gibberish below ${ANOMALY_BELOW}%, glitchy meters below ${SLIDERS_BELOW}%, clear plain words at ${CLEAR_AT}% and below. <b>E</b> (Elimination) is set only by black-market Networks and shows up only if above 0.</p>
       <div class="gm-net-wrap"><table class="gm-net-table">
         <tr><th>PC</th>${NETWORK_STATS.map((s) => `<th title="${s.label}">${s.short}:</th>`).join("")}<th title="Elimination">E:</th><th>Vector</th></tr>
         ${rows}

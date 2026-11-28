@@ -18,26 +18,30 @@ test("ratings bleed through as the Vector Score falls", () => {
   assert.equal(revealStage(65), "hidden");
   assert.equal(revealStage(40), "hidden");
   assert.equal(revealStage(39), "gibberish");
-  assert.equal(revealStage(10), "gibberish");
-  assert.equal(revealStage(9), "sliders");
-  assert.equal(revealStage(0), "sliders");
-  assert.equal(revealStage(-1), "plain");
-  assert.equal(decodeFraction(10), 0);
-  assert.ok(decodeFraction(1) > 0.5 && decodeFraction(1) < 1);
-  assert.equal(decodeFraction(-1), 1);
+  assert.equal(revealStage(25), "gibberish");
+  assert.equal(revealStage(24), "sliders");
+  assert.equal(revealStage(7), "sliders");
+  assert.equal(revealStage(6), "plain");
+  assert.equal(decodeFraction(25), 0);
+  assert.ok(decodeFraction(15) > 0.4 && decodeFraction(15) < 0.6);
+  assert.equal(decodeFraction(6), 1);
 });
 
-test("score colour: yellow at 65, red and pulsing below 50, flashing below 15", () => {
+test("score look changes gradually; fast flash only below 1%", () => {
   assert.equal(scoreLook(65).color, "#f2c94c");
-  assert.equal(scoreLook(50).color, "#ff3b3b");
+  assert.notEqual(scoreLook(50).color, scoreLook(65).color);
+  assert.equal(scoreLook(15).color, "#ff3b3b");
   assert.equal(scoreLook(55).pulse, 0);
-  const slow = scoreLook(45).pulse, fast = scoreLook(20).pulse;
+  const slow = scoreLook(45).pulse, fast = scoreLook(5).pulse;
   assert.ok(slow > fast && fast > 0);
-  assert.ok(scoreLook(12).flashing);
-  assert.equal(scoreLook(12).glitch, 0);
-  assert.ok(scoreLook(5).glitch > 0);
-  assert.equal(scoreLook(5).degrade, 0);
-  assert.ok(scoreLook(-5).degrade > 0);
+  assert.equal(scoreLook(2).flashing, false);
+  assert.ok(scoreLook(0).flashing);
+  // Profile glitches grow steadily; leaked data calms to nothing by 6%.
+  assert.ok(scoreLook(40).glitch > 0 && scoreLook(10).glitch > scoreLook(40).glitch);
+  assert.equal(scoreLook(24).infGlitch > 0.9, true);
+  assert.equal(scoreLook(6).infGlitch, 0);
+  assert.equal(scoreLook(30).degrade, 0);
+  assert.ok(scoreLook(10).degrade > 0 && scoreLook(-10).degrade === 1);
 });
 
 test("a session drops the score by 3 to 5", () => {
@@ -53,7 +57,7 @@ test("a session drops the score by 3 to 5", () => {
 test("players' devices only get ratings once the sliders show; Elimination only if set", () => {
   const n = { vectorScore: 30, ratings: { finance: 4, punctuality: 3, criminality: 0, observation: 0, reputation: 0 }, elimination: 0 };
   assert.deepEqual(playerNetworkView(n), { vectorScore: 30 });
-  n.vectorScore = 5;
+  n.vectorScore = 24;
   assert.equal(playerNetworkView(n).ratings.finance, 4);
   assert.equal("elimination" in playerNetworkView(n), false);
   n.elimination = 2;
