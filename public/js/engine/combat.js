@@ -23,9 +23,13 @@ const EPS = 1e-9;
 const PHASES = ["preparation", "execution", "recovery"];
 
 export class Combat {
-  constructor({ board, fighters, rng = Math.random }) {
+  // freeForAll: everyone fights everyone; the last one standing wins.
+  // Otherwise PCs fight NPCs (teams). PCs keep PC rules either way
+  // (Command Window, winning ties).
+  constructor({ board, fighters, rng = Math.random, freeForAll = false }) {
     this.board = board;
     this.rng = rng;
+    this.freeForAll = freeForAll;
     this.listeners = new Set();
     this.state = {
       status: "setup",          // setup | running | ended
@@ -46,6 +50,7 @@ export class Combat {
   emit(event) { for (const listener of this.listeners) listener(event); }
 
   unit(id) { return this.state.units.find((u) => u.id === id); }
+  isEnemy(a, b) { return a.id !== b.id && (this.freeForAll || a.character.team !== b.character.team); }
   others(id) { return this.state.units.filter((u) => u.id !== id); }
   hexOf(unit) { return unit.pos ? hexAt(this.board, unit.pos) : null; }
 
@@ -343,7 +348,9 @@ export class Combat {
     if (!unit || unit.defeated) return [];
     const here = this.hexOf(unit);
     const living = this.others(unitId).filter((u) => !u.defeated && u.pos);
-    const inReach = living.filter((u) => hexDistance(here, this.hexOf(u)) <= ACTIONS.punch.reachHexes);
+    // Enemies first (the default target); allies stay targetable on purpose.
+    const inReach = living.filter((u) => hexDistance(here, this.hexOf(u)) <= ACTIONS.punch.reachHexes)
+      .sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a));
     const sameHexLiving = living.some((u) => sameHex(here, this.hexOf(u)));
     const sameHexProne = this.others(unitId).some((u) => u.defeated && u.pos && sameHex(here, this.hexOf(u)));
     const list = [{ id: "move", label: "Move", enabled: true }];
@@ -439,7 +446,7 @@ export class Combat {
   // After moving, a character turns to the nearest standing enemy. If several
   // are equally near, they turn to the one needing the least rotation.
   faceNearestEnemy(unit) {
-    const enemies = this.state.units.filter((u) => u.character.team !== unit.character.team && !u.defeated && u.pos);
+    const enemies = this.state.units.filter((u) => u.id !== unit.id && this.isEnemy(unit, u) && !u.defeated && u.pos);
     if (!enemies.length || !unit.pos) return;
     const scored = enemies.map((e) => ({
       heading: headingDegrees(unit.pos, e.pos),
@@ -679,10 +686,17 @@ export class Combat {
     this.emit({ type: "defeat", unitId: unit.id });
     // A victory banner appears when one side is down; the clock keeps running
     // until the GM clicks End Combat. Simultaneous knockouts become a draw.
-    const alive = (team) => this.state.units.some((u) => u.character.team === team && !u.defeated);
-    const pc = alive("pc");
-    const npc = alive("npc");
-    const victory = pc && npc ? null : pc ? "pc" : npc ? "npc" : "draw";
+    let victory;
+    if (this.freeForAll) {
+      // Free-for-all: the last one standing wins (victory = their unit id).
+      const standing = this.state.units.filter((u) => !u.defeated);
+      victory = standing.length > 1 ? null : standing.length === 1 ? standing[0].id : "draw";
+    } else {
+      const alive = (team) => this.state.units.some((u) => u.character.team === team && !u.defeated);
+      const pc = alive("pc");
+      const npc = alive("npc");
+      victory = pc && npc ? null : pc ? "pc" : npc ? "npc" : "draw";
+    }
     if (victory !== this.state.victory) {
       this.state.victory = victory;
       this.emit({ type: "victory", side: victory });

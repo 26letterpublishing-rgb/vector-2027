@@ -446,7 +446,7 @@ body.reduced *, body.reduced *::before, body.reduced *::after { animation-durati
 .room-chip { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
 .room-chip.live { border-color: var(--green); color: var(--green); }
 .room-chip.warn { border-color: var(--amber); color: var(--amber); }
-body.guest #viewGm, body.guest .gm-only { display: none; }
+body.guest #viewGm, body.guest .gm-only, body.guest .pc-pill:not(.on) { display: none; }
 .join-overlay { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(4, 8, 6, .88); backdrop-filter: blur(4px); }
 .join-card { width: min(100%, 360px); display: flex; flex-direction: column; gap: 12px; background: #070b09; border: 1px solid var(--green); border-radius: 16px; padding: 20px; box-shadow: 0 0 30px rgba(74, 222, 128, .15); }
 .join-card h2 { margin: 0; color: var(--text); font-size: 20px; }

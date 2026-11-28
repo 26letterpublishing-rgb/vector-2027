@@ -588,6 +588,19 @@ tick loop (~2156–2213), `interruptActiveTurn()` (~1554), `addProgress` (~1895)
   Dodge keep the two highest dice and Recovery drops the highest.
 - Works for phone players too: their typed dice go to the GM like rolled ones.
 
+### Explore Features: Jane Doe, free-for-all (2026-11-28)
+- **Jane Doe** (PC, purple, Night-Shift-Nurse icon) joins John Doe and OP
+  Johnson. View pills: gm view · john doe · jane doe (each PC view controls
+  only that PC). Phones in a room can take John's or Jane's seat.
+- **Free-for-all** (Jason: "I'd prefer if it was treated as a free-for-all"):
+  everyone can punch everyone; characters face the nearest *anyone* after
+  moving; the fight ends when one fighter is left standing. John and Jane
+  are still PCs for the rules (Command Window, PC wins ties).
+- The engine also supports team fights (`freeForAll: false`): there, enemies
+  are listed first as Punch targets so an ally is never the default target,
+  but allies can still be chosen on purpose. Claude Code call: friendly fire
+  allowed unless Jason rules otherwise.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

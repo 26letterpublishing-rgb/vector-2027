@@ -27,6 +27,7 @@ import { diceColorsOn, setDiceColors, colorsForRoll } from "./ui/dicecolors.js";
 // Identity colours (colour / dark tint) from the Visual Design handoff.
 const IDENTITY = {
   john: { color: "#14b8a6", colorDark: "#0a3a35" },
+  jane: { color: "#a855f7", colorDark: "#2f1845" },
   op: { color: "#fb923c", colorDark: "#4a2a12" },
 };
 
@@ -34,10 +35,14 @@ const $ = (id) => document.getElementById(id);
 const secureRandom = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 
 const board = createBoard({ cols: 8, rows: 4 });
+// Explore Features fighters: two PCs (John and Jane Doe) against OP Johnson.
 const setup = {
   john: { name: "John Doe", team: "pc", rating: 1, sprite: "Commuter" },
+  jane: { name: "Jane Doe", team: "pc", rating: 1, sprite: "Night-Shift-Nurse" },
   op: { name: "OP Johnson", team: "npc", rating: 1, sprite: "Combat-Specialist" },
 };
+const FIGHTER_IDS = Object.keys(setup);
+const PC_IDS = FIGHTER_IDS.filter((id) => setup[id].team === "pc");
 
 function buildFighter(id) {
   const s = setup[id];
@@ -58,10 +63,11 @@ function setAtbColor(id, color) {
   app.sig = "";
 }
 
-const combat = new Combat({ board, fighters: [buildFighter("john"), buildFighter("op")], rng: secureRandom });
+// Free-for-all (Jason, 2026-11-28): John, Jane and OP all fight each other.
+const combat = new Combat({ board, fighters: FIGHTER_IDS.map(buildFighter), rng: secureRandom, freeForAll: true });
 
 const app = {
-  view: "gm",            // "gm" or "pc"
+  view: "gm",            // "gm", or the id of the PC whose view this is ("john", "jane")
   placing: "john",       // which fighter the GM is placing during setup
   clockScale: 1,
   sel: null,             // { unitId, actionId, dest }
@@ -186,7 +192,7 @@ const map = new HexMap($("map"), board, { onHexTap });
 
 // Fighters start already on the map. The GM can drag them anywhere before
 // Begin Combat. Reset Combat puts them back where the last fight started.
-const DEFAULT_HEXES = { john: { col: 1, row: 1 }, op: { col: 6, row: 2 } };
+const DEFAULT_HEXES = { john: { col: 1, row: 1 }, jane: { col: 3, row: 3 }, op: { col: 6, row: 1 } };
 app.startHexes = { ...DEFAULT_HEXES };
 function placeStartingHexes() {
   for (const [id, hex] of Object.entries(app.startHexes)) combat.place(id, hex);
@@ -203,8 +209,9 @@ function onHexTap(hex) {
   if (s.status === "setup") {
     if (app.view !== "gm") return;
     combat.place(app.placing, hex);
-    const other = app.placing === "john" ? "op" : "john";
-    if (!combat.unit(other).pos) app.placing = other;
+    // Then move on to the next fighter that isn't on the map yet.
+    const next = FIGHTER_IDS.find((id) => !combat.unit(id).pos);
+    if (next) app.placing = next;
     app.sig = "";
     return;
   }
@@ -230,20 +237,23 @@ const controls = (unit) => {
   if (!unit) return false;
   if (guest) return unit.id === guest.seat;
   if (remotePlayer(unit.id)) return false; // a phone player is answering for this fighter
-  return app.view === "gm" ? unit.character.team === "npc" : unit.character.team === "pc";
+  // GM view answers for the NPCs; each PC view answers for that one PC.
+  return app.view === "gm" ? unit.character.team === "npc" : unit.id === app.view;
 };
+// The fighter a view is "about" (sheet, ring focus): the GM's is OP Johnson.
+const viewUnitId = () => (app.view === "gm" ? FIGHTER_IDS.find((id) => setup[id].team === "npc") : app.view);
 // Where the player for this fighter should look, for "waiting for..." text.
 function whoAnswers(unit) {
   const remote = remotePlayer(unit.id);
   if (remote) return `<b>${escapeHtml(remote.name)}</b> is answering on their device.`;
   if (guest) return unit.character.team === "pc" ? `Waiting for ${escapeHtml(unit.character.name)}'s player.` : "Waiting for the GM.";
-  return `Switch to ${unit.character.team === "pc" ? "<b>John Doe's view</b>" : "the <b>GM view</b>"}.`;
+  return `Switch to ${unit.character.team === "pc" ? `<b>${escapeHtml(unit.character.name)}'s view</b>` : "the <b>GM view</b>"}.`;
 }
-const viewName = () => (app.view === "gm" ? "GM view" : "John Doe's view");
+const viewName = () => (app.view === "gm" ? "GM view" : `${combat.unit(app.view).character.name}'s view`);
 function focusUnit() {
   const p = combat.state.pending;
   if (p?.type === "decision" && controls(combat.unit(p.unitId))) return combat.unit(p.unitId);
-  return app.view === "gm" ? combat.unit("op") : combat.unit("john");
+  return combat.unit(viewUnitId());
 }
 const phaseLabel = { decision: "Decision", preparation: "Preparation", execution: "Execution", recovery: "Recovery", defeated: "Down" };
 
@@ -274,7 +284,7 @@ function renderActionBox() {
   const s = combat.state;
   const p = s.pending;
   let html = "";
-  if (s.status === "setup") html = app.view === "gm" ? setupHTML() : `<div class="turn-row"><span class="prompt">waiting for the GM to begin combat</span></div><div class="status-line">${guest ? (guest.seat ? `You are playing <b>${escapeHtml(combat.unit(guest.seat).character.name)}</b>. The GM places the fighters and begins combat.` : "Pick a fighter to play (Settings › Room).") : "Switch to <b>GM view</b> to place both fighters and click Begin Combat."}</div>`;
+  if (s.status === "setup") html = app.view === "gm" ? setupHTML() : `<div class="turn-row"><span class="prompt">waiting for the GM to begin combat</span></div><div class="status-line">${guest ? (guest.seat ? `You are playing <b>${escapeHtml(combat.unit(guest.seat).character.name)}</b>. The GM places the fighters and begins combat.` : "Pick a fighter to play (Settings › Room).") : "Switch to <b>GM view</b> to place the fighters and click Begin Combat."}</div>`;
   else if (s.status === "ended") html = `<div class="turn-row"><span class="prompt">combat ended</span></div><div class="status-line">${app.view === "gm" ? "Reset Combat for a rematch." : "Waiting for the GM."}</div>`;
   else if (p?.type === "decision" && controls(combat.unit(p.unitId))) html = decisionHTML(combat.unit(p.unitId));
   else if (p?.type === "resolution" && (p.step.endsWith("-exertion") || p.step === "damage-confirm")) html = exertionHTML(p);
@@ -330,7 +340,8 @@ function setupHTML() {
     </div>`;
   };
   return `<div class="turn-row"><span class="prompt">set up the duel</span></div>
-    <div class="setup-grid">${card("john")}${card("op")}</div>
+    <div class="setup-grid">${FIGHTER_IDS.map(card).join("")}</div>
+    <div class="hint">Free-for-all: everyone fights everyone. Last one standing wins.</div>
     <div class="hint">Drag a fighter on the map to move them (or tap a card, then a hex). Each Rating sets every Attribute (cheapest dice) with every Skill at 1.</div>
     <div class="hint">Click <b>Begin Combat</b> above the ring when ready.</div>`;
 }
@@ -697,7 +708,7 @@ function ringFocusId() {
   if (id) return id;
   const p = combat.state.pending;
   if (p?.type === "decision" && controls(combat.unit(p.unitId))) return p.unitId;
-  return app.view === "gm" ? "op" : "john";
+  return viewUnitId();
 }
 
 function renderRings(dt, show = null) {
@@ -734,7 +745,8 @@ function renderRings(dt, show = null) {
   $("ring").style.translate = jolt ? `${((Math.random() - 0.5) * 2 * jolt).toFixed(1)}px ${((Math.random() - 0.5) * 2 * jolt).toFixed(1)}px` : "";
   const u = units.find((x) => x.id === focusId) || combat.unit(focusId);
   const c = u.character;
-  const caption = `<b>${escapeHtml(c.name)}</b> · ${c.team === "pc" ? "ally" : "enemy"} · <span class="o">${c.hp.stability}○</span> <span class="x">${c.hp.core}✕</span>${raisedId ? "" : " · tap to expand"}`;
+  const side = combat.freeForAll ? (c.team === "pc" ? "PC" : "NPC") : (c.team === "pc" ? "ally" : "enemy");
+  const caption = `<b>${escapeHtml(c.name)}</b> · ${side} · <span class="o">${c.hp.stability}○</span> <span class="x">${c.hp.core}✕</span>${raisedId ? "" : " · tap to expand"}`;
   if (caption !== app.ringCaption) { $("ringCaption").innerHTML = caption; app.ringCaption = caption; }
 }
 
@@ -788,7 +800,7 @@ const PHYSICAL = ["STR", "DEX", "HTH", "WIL"];
 const MENTAL = ["INT", "PER", "CHA", "REA"];
 
 function sheetUnit() {
-  return app.view === "gm" ? combat.unit("op") : combat.unit("john");
+  return combat.unit(viewUnitId());
 }
 
 // Header names: full names up to 6 visible Attributes, "Strength (STR)" at 7,
@@ -1031,16 +1043,26 @@ segmented("soundToggle", (v) => {
   if (v === "1") { sound.unlock(); sound.hit(); } // play a sample so you know it's on
 });
 
+// View pills: "gm view", then one per PC ("john doe", "jane doe").
+for (const id of PC_IDS) {
+  const pill = document.createElement("button");
+  pill.className = "pill pc-pill";
+  pill.type = "button";
+  pill.setAttribute("role", "tab");
+  pill.dataset.view = id;
+  pill.textContent = setup[id].name.toLowerCase();
+  pill.addEventListener("click", () => setView(id));
+  $("viewGm").parentElement.appendChild(pill);
+}
 function setView(view) {
   app.view = view;
   app.sel = null;
   app.sig = "";
   $("viewGm").classList.toggle("on", view === "gm");
-  $("viewPc").classList.toggle("on", view === "pc");
+  document.querySelectorAll(".pc-pill").forEach((p) => p.classList.toggle("on", p.dataset.view === view));
   if ($("cabinet").classList.contains("open")) renderSheet();
 }
 $("viewGm").addEventListener("click", () => setView("gm"));
-$("viewPc").addEventListener("click", () => setView("pc"));
 
 // ---------- history, banner, effects ----------
 const history = new HistoryCard($("historyLines"));
@@ -1072,7 +1094,7 @@ combat.on((event) => {
     for (const u of combat.state.units) if (u.pos) app.startHexes[u.id] = combat.hexOf(u);
   }
   if (event.type === "reset" || event.type === "begin") damageShow.cancel();
-  if (event.type === "reset") { showBanner(null); map.springIn(); app.placing = "john"; placeStartingHexes(); }
+  if (event.type === "reset") { showBanner(null); map.springIn(); app.placing = FIGHTER_IDS[0]; placeStartingHexes(); }
   if (["damage", "begin", "reset", "defeat"].includes(event.type) && $("cabinet").classList.contains("open")) renderSheet();
   app.sig = "";
 });
@@ -1080,16 +1102,21 @@ combat.on((event) => {
 function showBanner(side) {
   const banner = $("banner");
   if (!side) { banner.classList.add("hidden"); return; }
-  const winner = combat.state.units.find((u) => !u.defeated);
-  banner.className = `banner glitch-in ${side}`;
-  banner.textContent = side === "draw" ? "double knockout" : `${winner.character.name} wins`;
+  // Free-for-all: `side` is the winner's id. Teams: "pc" / "npc".
+  const winners = combat.unit(side) ? [combat.unit(side)] : combat.state.units.filter((u) => !u.defeated);
+  const colorClass = winners[0]?.character.team === "npc" ? "npc" : "pc";
+  banner.className = `banner glitch-in ${side === "draw" ? "draw" : colorClass}`;
+  banner.textContent = side === "draw" ? "double knockout" : `${winners.map((u) => u.character.name).join(" & ")} wins`;
 }
 
 function renderTelemetry() {
   const s = combat.state;
-  const [j, o] = s.units;
   const ph = (u) => (u.defeated ? "DN" : (u.ready ? "RDY" : u.phase.slice(0, 3).toUpperCase()));
-  telemetry.update(`ATB J=${j.atb.toFixed(1)} O=${o.atb.toFixed(1)} · PH ${ph(j)}/${ph(o)} · Q[${s.queue.join(",")}] · HP ${j.character.hp.stability}o${j.character.hp.core}x/${o.character.hp.stability}o${o.character.hp.core}x · FRM ${app.frameMs.toFixed(1)}ms · T ${s.time.toFixed(3)}`);
+  const tag = (u) => u.id[0].toUpperCase() + u.id[1];
+  const atb = s.units.map((u) => `${tag(u)}=${u.atb.toFixed(1)}`).join(" ");
+  const phases = s.units.map(ph).join("/");
+  const hp = s.units.map((u) => `${u.character.hp.stability}o${u.character.hp.core}x`).join("/");
+  telemetry.update(`ATB ${atb} · PH ${phases} · Q[${s.queue.join(",")}] · HP ${hp} · FRM ${app.frameMs.toFixed(1)}ms · T ${s.time.toFixed(3)}`);
 }
 
 // ---------- logo + frame loop ----------
@@ -1342,7 +1369,7 @@ async function startGuest(name) {
   combat.submitRoll = (results) => send("submitRoll", { results });
   combat.place = () => false;
   guest.connect();
-  setView("pc");
+  setView(PC_IDS[0]);
   renderRoomPanel();
 }
 
@@ -1350,12 +1377,18 @@ async function startGuest(name) {
 function afterRemoteState() {
   for (const u of combat.state.units) IDENTITY[u.id] = { color: u.character.color, colorDark: u.character.colorDark };
   const key = `${guest.seat}|${guest.gmOnline}|${guest.status}`;
-  if (key !== app.guestKey) { app.guestKey = key; app.sig = ""; renderRoomPanel(); }
+  if (key !== app.guestKey) {
+    app.guestKey = key;
+    // A phone shows the view of the fighter it plays (John or Jane).
+    if (guest.seat && app.view !== guest.seat) setView(guest.seat);
+    app.sig = "";
+    renderRoomPanel();
+  }
 }
 
 if (roomCode) {
   document.body.classList.add("guest");
-  setView("pc");
+  setView(PC_IDS[0]);
   // A tab that already joined (reload) rejoins by itself; a new tab asks for a name.
   const tabName = tabPlayerName();
   showJoinOverlay();
