@@ -38,6 +38,11 @@ const CAMERA_GLIDE_SEC = 0.45; // time constant of the glide (~1 s to settle)
 // times the Small board's width (so hexes stay big enough to tap), not the
 // whole arena. The mini-map can be tapped to look elsewhere.
 const PICK_ZOOM_MAX = 3;
+// Arenas with more hexes than this (bigger than 32 x 16) use a fast flat map
+// (Jason, 2026-11-28: tilting 2,048 blocks ran at 4-6 fps): no 3D blocks, no
+// tilt (the damage show stays flat too), the grid drawn as one shape that
+// fades in instead of sprouting, and a single hover outline.
+const FLAT_ABOVE_HEXES = 512;
 
 function el(name, attrs = {}) {
   const node = document.createElementNS(NS, name);
@@ -111,8 +116,12 @@ export class HexMap {
   // the whole new arena at once.
   rebuild() {
     this.hexLayer.replaceChildren();
+    this.hexLayer.classList.remove("flat-in");
     this.hexEls.clear();
     this.cells = [];
+    this.flatGrid = null;
+    this.flatSig = null;
+    this.confirmKey = undefined;
     this.appliedTilt = -1;
     this.cam = null;
     this.buildHexes();
@@ -217,7 +226,47 @@ export class HexMap {
     if (html !== this.lastMini) { this.miniMap.innerHTML = html; this.lastMini = html; }
   }
 
+  get flat() { return this.board.cols * this.board.rows > FLAT_ABOVE_HEXES; }
+
+  // Big arenas: every hex in one <path>, plus a small layer for the few
+  // highlighted hexes and one hover outline.
+  buildFlatHexes() {
+    const d = allHexes(this.board).map((hex) => {
+      const c = hexCenter(this.board, hex);
+      return hexCorners(this.board, hex).map((p, i) => `${i ? "L" : "M"}${(c.x + (p.x - c.x) * HEX_INSET).toFixed(1)} ${(c.y + (p.y - c.y) * HEX_INSET).toFixed(1)}`).join("") + "Z";
+    }).join("");
+    this.flatGrid = el("path", { d, class: "hex flat-grid" });
+    this.flatMarks = el("g", { class: "flat-marks" });
+    this.flatHover = el("polygon", { class: "hex flat-hover", visibility: "hidden" });
+    this.hexLayer.append(this.flatGrid, this.flatMarks, this.flatHover);
+    this.hexLayer.classList.remove("flat-in");
+    void this.hexLayer.getBoundingClientRect();
+    this.hexLayer.classList.add("flat-in");
+    if (!this.flatHoverBound) {
+      this.flatHoverBound = true;
+      this.svg.addEventListener("pointermove", (e) => this.flatHoverAt(e));
+      this.svg.addEventListener("pointerleave", () => this.flatHover?.setAttribute("visibility", "hidden"));
+    }
+  }
+
+  hexPoints(hex) {
+    const c = hexCenter(this.board, hex);
+    return hexCorners(this.board, hex).map((p) => `${(c.x + (p.x - c.x) * HEX_INSET).toFixed(1)},${(c.y + (p.y - c.y) * HEX_INSET).toFixed(1)}`).join(" ");
+  }
+
+  // The hex under the pointer gets an outline (only while placing or picking).
+  flatHoverAt(event) {
+    if (!this.flat || !this.flatHover) return;
+    const active = this.svg.classList.contains("picking") || this.flatGrid.classList.contains("placeable");
+    const hex = active ? hexAt(this.board, this.toWorld(event)) : null;
+    if (!hex || !inBoard(this.board, hex)) { this.flatHover.setAttribute("visibility", "hidden"); return; }
+    const key = this.key(hex);
+    if (key !== this.flatHoverKey) { this.flatHoverKey = key; this.flatHover.setAttribute("points", this.hexPoints(hex)); }
+    this.flatHover.setAttribute("visibility", "visible");
+  }
+
   buildHexes() {
+    if (this.flat) { this.buildFlatHexes(); return; }
     // Draw back rows first so nearer hexes overlap the edges of farther ones.
     const hexes = allHexes(this.board).sort((a, b) => hexCenter(this.board, a).y - hexCenter(this.board, b).y);
     for (const hex of hexes) {
@@ -241,6 +290,13 @@ export class HexMap {
   // its own height before settling level. The map stays tilted meanwhile so
   // the blocks' sides show, then eases flat.
   springIn() {
+    if (this.flat) {
+      // Big flat arenas just fade back in.
+      this.hexLayer.classList.remove("flat-in");
+      void this.hexLayer.getBoundingClientRect();
+      this.hexLayer.classList.add("flat-in");
+      return;
+    }
     this.introUntil = performance.now() + INTRO_TILT_MS;
     this.tilt = 1;
     for (const { cell } of this.cells) {
@@ -260,6 +316,11 @@ export class HexMap {
   }
 
   updateTilt(now, dt) {
+    if (this.flat) {
+      // No tilt on big arenas: make sure the map is level and stop here.
+      if (this.appliedTilt !== 0) { this.tilt = 0; this.appliedTilt = 0; this.squash = 1; this.world.setAttribute("transform", ""); }
+      return;
+    }
     const intro = now < this.introUntil;
     const held = this.holdSince != null && now - this.holdSince >= TILT_DELAY_MS;
     if (!held) this.riseStart = null;
@@ -342,7 +403,17 @@ export class HexMap {
   }
 
   setHighlights({ targets = [], dest = null, placeable = false, picking = false } = {}) {
-    for (const [key, poly] of this.hexEls) {
+    if (this.flat && this.flatGrid) {
+      // Only the few highlighted hexes get their own shapes.
+      const sig = `${targets.map((h) => this.key(h)).join(";")}|${dest ? this.key(dest) : ""}`;
+      if (sig !== this.flatSig) {
+        this.flatSig = sig;
+        this.flatMarks.innerHTML = targets.map((h) => `<polygon class="hex target" points="${this.hexPoints(h)}"/>`).join("")
+          + (dest ? `<polygon class="hex dest" points="${this.hexPoints(dest)}"/>` : "");
+      }
+      this.flatGrid.classList.toggle("placeable", placeable);
+      this.svg.classList.toggle("picking", picking);
+    } else for (const [key, poly] of this.hexEls) {
       poly.classList.toggle("target", targets.some((h) => this.key(h) === key));
       poly.classList.toggle("dest", Boolean(dest && this.key(dest) === key));
       poly.classList.toggle("placeable", placeable);

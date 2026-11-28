@@ -133,6 +133,13 @@ button:disabled { cursor: default; }
   78% { transform: translateY(calc(var(--rise, 10px) * .28)); }
   100% { transform: translateY(0); opacity: 1; }
 }
+/* Big arenas (over 512 hexes): one flat grid shape that fades in, a hover
+   outline, and separate shapes only for highlighted hexes. */
+.hex.flat-grid, .hex.flat-grid.placeable:hover { transition: none; fill: #121b16; }
+.flat-in { animation: flatGridIn .9s ease-out both; }
+@keyframes flatGridIn { from { opacity: 0; } }
+.hex.flat-hover { fill: rgba(74, 222, 128, .1); stroke: rgba(74, 222, 128, .55); pointer-events: none; }
+.flat-marks .hex { pointer-events: none; }
 .hex.target { fill: #10261a; stroke: rgba(74, 222, 128, .7); }
 .hex.dest { fill: #86efac; stroke: var(--green); stroke-width: 2; cursor: pointer; animation: destGlow 1.2s ease-in-out infinite; }
 @keyframes destGlow { 50% { fill: #a7f3c4; } }

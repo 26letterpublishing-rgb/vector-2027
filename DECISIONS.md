@@ -48,6 +48,18 @@ handoffs where they disagree. Newest rulings at the top of each date.
   - The top-left button then reads **Back to mover** (while picking) or **Follow fighters**.
   - Choosing, confirming or cancelling the move goes back to following automatically.
   - The mini-map is a little larger (120 px wide) so it is easier to tap.
+- **Big arenas use a fast flat map** (Jason suggested it and left the cut-off to Claude Code):
+  any arena with **more than 512 hexes** (bigger than 32 × 16) is drawn flat.
+  - No 3D blocks and no tilt; the damage show stays flat on these arenas, and the rest of it
+    plays as usual.
+  - The grid is drawn as one shape and fades in instead of sprouting.
+  - A single outline follows the pointer while placing or picking a hex.
+  - Only highlighted hexes (punch targets, the green Confirm hex) get their own shapes.
+  - The cut-off counts hexes because the hex count is what costs speed; a long thin 64 × 8
+    (512) stays 3D.
+  - Measured on 64 × 32: hovering into a tilt went from **4–6 fps** (frames up to 0.4 s) to
+    **60 fps**.
+  - Arenas up to 512 hexes look and animate exactly as before.
 - **Custom arenas go up to 64 × 32 hexes** (Jason raised the cap from 32 × 16). A size typed past
   the limit is set to the limit (e.g. 100 × 50 → 64 × 32), and the boxes show the clamped value.
   A 64 × 32 arena (2,048 hexes) ran at about 55 frames a second on Jason's PC; phones are untested.
