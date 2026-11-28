@@ -283,7 +283,9 @@ placeStartingHexes();
 // starting sides.
 function setArena(arena) {
   const next = clampArena(arena);
-  if (next.cols === board.cols && next.rows === board.rows) return;
+  // Same size (e.g. a typed value past the limit): just redraw so the boxes
+  // show the real, clamped size.
+  if (next.cols === board.cols && next.rows === board.rows) { app.sig = ""; return; }
   if (!combat.setArena(next)) return;
   map.rebuild();
   app.startHexes = defaultHexes();

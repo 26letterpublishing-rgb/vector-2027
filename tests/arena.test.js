@@ -7,7 +7,8 @@ import { makeDuelFighter } from "../public/js/engine/rules.js";
 
 test("arena sizes are clamped; Small is the minimum", () => {
   assert.deepEqual(clampArena({ cols: 2, rows: 1 }), { cols: 8, rows: 4 });
-  assert.deepEqual(clampArena({ cols: 99, rows: 99 }), { cols: 32, rows: 16 });
+  assert.deepEqual(clampArena({ cols: 99, rows: 99 }), { cols: 64, rows: 32 });
+  assert.deepEqual(clampArena({ cols: 64, rows: 32 }), { cols: 64, rows: 32 });
   assert.deepEqual(clampArena({ cols: 13.4, rows: 7 }), { cols: 13, rows: 7 });
   assert.equal(arenaLabel({ cols: 16, rows: 8 }), "Large · 16 × 8");
   assert.equal(arenaLabel({ cols: 10, rows: 5 }), "Custom · 10 × 5");

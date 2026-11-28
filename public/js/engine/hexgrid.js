@@ -19,7 +19,9 @@ export const ARENA_PRESETS = [
   { id: "large", label: "Large", cols: 16, rows: 8 },
   { id: "huge", label: "Huge", cols: 24, rows: 12 },
 ];
-export const ARENA_LIMITS = { cols: [8, 32], rows: [4, 16] };
+// Jason, 2026-11-28: custom arenas up to 64 x 32. A typed value past a limit
+// is set to that limit.
+export const ARENA_LIMITS = { cols: [8, 64], rows: [4, 32] };
 
 export function clampArena({ cols = 8, rows = 4 } = {}) {
   const clamp = (v, [lo, hi]) => Math.max(lo, Math.min(hi, Math.round(Number(v) || lo)));

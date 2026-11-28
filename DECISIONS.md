@@ -40,7 +40,9 @@ handoffs where they disagree. Newest rulings at the top of each date.
   alerts), NPCs orange, Prompt & Give cyan, and Network yellow (the same yellow as the player's
   Network tab). Each tab has a coloured top bar and tinted text. The open tab and its panel's
   border and headings take its colour.
-- Custom arena sizes run up to 32 × 16 hexes (Jason asked; the cap can be raised).
+- **Custom arenas go up to 64 × 32 hexes** (Jason raised the cap from 32 × 16). A size typed past
+  the limit is set to the limit (e.g. 100 × 50 → 64 × 32), and the boxes show the clamped value.
+  A 64 × 32 arena (2,048 hexes) ran at about 55 frames a second on Jason's PC; phones are untested.
 
 ## 2026-11-28 — Arena sizes and the auto-zoom camera
 Jason: the GM needs tools to expand the combat area for larger arenas; the map zooms out, and
