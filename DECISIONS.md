@@ -70,7 +70,9 @@ handoffs where they disagree. Newest rulings at the top of each date.
 - The band runs from the hex edge in to 80% of its size, so it stays outside the
   character's icon and phase ring. It freezes while paused. Nothing is drawn
   during Decision, and **nothing is drawn while moving** (removed: too distracting).
-- Two characters sharing one hex both draw on that hex (rare; can be refined later).
+- **Shared hex:** the character who was on the hex first gets the outer band
+  (hex edge to 80%). The second arrival's stopwatch sits just inside it (77% to
+  62%, with a thinner bezel), so the two never overlap.
 
 ## 2026-11-28 (m) — Phase minimum raised to 0.1 s
 - The fastest any Preparation, Execution or Recovery phase can be is now

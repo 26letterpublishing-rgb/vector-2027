@@ -308,6 +308,25 @@ export class HexMap {
   // durations, and wipes away as time passes. The band stays outside the
   // character's icon and phase ring.
   renderHexWatches(units) {
+    // Remember when each character arrived on their current hex, so that if two
+    // share a hex the second arrival's stopwatch can sit just inside the first's.
+    this.hexArrivals ??= new Map();
+    let tick = (this.arrivalTick ??= 0);
+    for (const unit of units) {
+      if (!unit.pos) continue;
+      const key = this.key(hexAt(this.board, unit.pos));
+      const seen = this.hexArrivals.get(unit.id);
+      if (!seen || seen.key !== key) this.hexArrivals.set(unit.id, { key, order: ++tick });
+    }
+    this.arrivalTick = tick;
+    const occupants = new Map(); // hex key -> unit ids in arrival order
+    for (const unit of units) {
+      if (!unit.pos) continue;
+      const a = this.hexArrivals.get(unit.id);
+      if (!occupants.has(a.key)) occupants.set(a.key, []);
+      occupants.get(a.key).push({ id: unit.id, order: a.order });
+    }
+    for (const list of occupants.values()) list.sort((x, y) => x.order - y.order);
     let svg = "";
     for (const unit of units) {
       if (!unit.pos || unit.defeated || !unit.action) continue;
@@ -322,7 +341,9 @@ export class HexMap {
       const resolving = unit.awaitingResolution || unit.finishedExecution;
       const elapsed = resolving ? t.preparation + t.execution
         : order.slice(0, idx).reduce((s, ph) => s + (t[ph] || 0), 0) + (unit.elapsed || 0);
-      svg += this.hexWatchSVG(hexCenter(this.board, hexAt(this.board, unit.pos)), t, total, elapsed);
+      const key = this.hexArrivals.get(unit.id).key;
+      const ring = occupants.get(key).findIndex((o) => o.id === unit.id); // 0 = first arrival
+      svg += this.hexWatchSVG(hexCenter(this.board, hexAt(this.board, unit.pos)), t, total, elapsed, ring);
     }
     if (svg !== this.lastWatches) {
       this.watchLayer.innerHTML = svg;
@@ -330,12 +351,13 @@ export class HexMap {
     }
   }
 
-  hexWatchSVG(c, t, total, elapsed) {
+  hexWatchSVG(c, t, total, elapsed, ring = 0) {
     const R = this.board.radius * HEX_INSET;
-    // Band from the hex edge in to 80%: at the narrowest (mid-edge) that is
-    // about 21 px from the centre, just outside the icon's phase ring (r 19 + stroke).
-    const OUTER = 1.0;
-    const INNER = 0.8;
+    // First arrival: band from the hex edge in to 80% (at mid-edge about 21 px from
+    // the centre, just outside a lone icon's phase ring). A second character on the
+    // same hex gets a thinner band just inside that, so the two never overlap.
+    const OUTER = ring === 0 ? 1.0 : 0.77;
+    const INNER = ring === 0 ? 0.8 : 0.62;
     // Distance from the centre to a flat-top hex's edge at screen angle phi.
     const apothem = R * Math.cos(Math.PI / 6);
     const edge = (phi) => {
@@ -381,9 +403,9 @@ export class HexMap {
     };
     if (impact > 0 && impact < 360) out += line(impact, "#fff4e0", 1.6);
     if (wipe > 0 && wipe < 360) out += line(wipe, "#ffffff", 2.2);
-    // The hex border becomes the stopwatch bezel.
-    const bezel = arc(0, 360, 1).map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
-    out += `<polygon points="${bezel}" fill="none" stroke="#a8825a" stroke-width="2.2" stroke-linejoin="round"/>`;
+    // The hex border becomes the stopwatch bezel (the inner stopwatch gets a thin one).
+    const bezel = arc(0, 360, OUTER).map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+    out += `<polygon points="${bezel}" fill="none" stroke="#a8825a" stroke-width="${ring === 0 ? 2.2 : 1.2}" stroke-linejoin="round"/>`;
     return `<g class="hex-watch">${out}</g>`;
   }
 
