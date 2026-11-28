@@ -23,6 +23,16 @@ const FIRST_ROW = 10;
 const TEAM_RIM = { pc: { fill: "#2fbf6f", stroke: "#0f3a24" }, npc: { fill: "#ff3fa4", stroke: "#3a1430" } };
 const ICON_COLORS = { S: { fill: "#38bdf8", stroke: "#bae6fd" }, C: { fill: "#fb7185", stroke: "#fb7185" } };
 
+// A defeated character's slice keeps its shape and depth but is drained of
+// colour: their identity colour blended toward slate grey.
+function drained(hex, amount = 0.62) {
+  const n = parseInt(hex.slice(1), 16);
+  const grey = [74, 84, 80];
+  const mix = (c, g) => Math.round(c * (1 - amount) + g * amount);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  return `rgb(${mix(r, grey[0])},${mix(g, grey[1])},${mix(b, grey[2])})`;
+}
+
 const rad = (d) => (d * Math.PI) / 180;
 const P = (deg, rx = RX, ry = RY, dy = 0) => [CX + rx * Math.cos(rad(deg)), CY + ry * Math.sin(rad(deg)) + dy];
 const f = (n) => n.toFixed(2);
@@ -95,16 +105,16 @@ export function ringSVG(units, { rotation = 0, raise = {} } = {}) {
     const needed = top + FIRST_ROW + rows.length * ROW_PITCH + 2;
     const bottom = Math.max(DEPTH, DEPTH + (needed - DEPTH) * r);
     const parts = frontParts(a, b);
-    const wallColor = unit.defeated ? "#26302a" : c.color;
+    const wallColor = unit.defeated ? drained(c.color) : c.color;
     let wall = "";
     for (const [pa, pb] of parts) {
-      wall += `<path d="${wallPath(pa, pb, top, bottom)}" fill="${wallColor}" data-unit="${unit.id}"/>`;
+      wall += `<path d="${wallPath(pa, pb, top, bottom)}" fill="${wallColor}" ${unit.defeated ? `stroke="${drained(c.color, 0.4)}" stroke-width=".8"` : ""} data-unit="${unit.id}"/>`;
       if (pb - pa > 5) wall += `<path d="${wallPath(pa + 2, pb - 2, top + 5, bottom - 5)}" fill="rgba(4,10,8,.62)" data-unit="${unit.id}"/>`;
     }
     // Rim and top face (lifted with the slice).
     let face = `<path d="${sectorPath(a, b, RX, RY, top)}" fill="${rim.fill}" stroke="${rim.stroke}" stroke-width="1.2" data-unit="${unit.id}"/>`;
     const progress = unit.phase === "decision" ? Math.min(1, unit.atb / CONFIG.atbThreshold) : 0;
-    face += `<path d="${sectorPath(a, b, IRX, IRY, top)}" fill="${unit.defeated ? "#151b17" : c.colorDark}" data-unit="${unit.id}"/>`;
+    face += `<path d="${sectorPath(a, b, IRX, IRY, top)}" fill="${unit.defeated ? drained(c.colorDark, 0.45) : c.colorDark}" data-unit="${unit.id}"/>`;
     if (progress > 0 && !unit.defeated) {
       face += `<path d="${sectorPath(a, b, IRX, IRY, top)}" fill="${c.color}" fill-opacity=".85" transform="translate(${CX} ${f(CY + top)}) scale(${progress.toFixed(4)}) translate(${-CX} ${f(-(CY + top))})" data-unit="${unit.id}"/>`;
     }
@@ -119,7 +129,8 @@ export function ringSVG(units, { rotation = 0, raise = {} } = {}) {
     // HP icons on the front wall.
     let icons = "";
     const main = [...parts].sort((x, y) => (y[1] - y[0]) - (x[1] - x[0]))[0];
-    if (main && !unit.defeated) {
+    // A defeated slice still shows its (empty) HP rows when raised.
+    if (main && (!unit.defeated || r > 0.5)) {
       const center = (a + b) / 2;
       const centerFront = ((center % 360) + 360) % 360;
       const pitch = Math.min(11.5, (span * 0.88) / 10);

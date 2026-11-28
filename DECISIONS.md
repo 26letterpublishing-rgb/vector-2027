@@ -132,6 +132,9 @@ handoffs where they disagree. Newest rulings at the top of each date.
   row (Stability circles, then Core crosses), with lost marks shown as dark holes.
   Tap again, or tap elsewhere on the ring, to lower it. While resting, the front
   wall shows the next 10 marks to be hit.
+- **Defeated slices** keep their depth: the wall and top are the character's
+  identity colour drained toward slate grey (not near-black, which vanished into
+  the background and made the ring look flat). Raised, they show their empty HP rows.
 - At rest the ring turns to the viewer's character (John in his view, OP in GM
   view), or to whoever is choosing an action. A caption under the ring names the
   front character and their marks.
