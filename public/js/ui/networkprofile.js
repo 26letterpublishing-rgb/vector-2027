@@ -4,7 +4,7 @@
 // Used by the creation wizard (ID step preview) and the sheet's Network tab.
 import {
   NETWORK_STATS, ELIMINATION, ID_FIELDS, ANOMALY_BELOW, revealStage, scoreLook, decodeFraction,
-  encodeMeaning, meaningOf, junk, hashSeed, rng, inkColor,
+  encodeMeaning, meaningOf, junk, hashSeed, rng, inkColor, gibberishLines,
 } from "../engine/network.js";
 import { escapeHtml } from "./history.js";
 
@@ -89,7 +89,7 @@ export function networkProfileHTML(c) {
   // Influence ratings, as far as they have bled through.
   let influence = "";
   if (stage === "gibberish") {
-    influence = NETWORK_STATS.map(() => `<div class="np-stat junk-row"><span class="np-junk" data-junk="${8 + Math.floor(Math.random() * 10)}">${junk(14)}</span><span class="np-junk long" data-junk="${24 + Math.floor(Math.random() * 16)}">${junk(30)}</span></div>`).join("");
+    influence = NETWORK_STATS.slice(0, gibberishLines(score)).map(() => `<div class="np-stat junk-row"><span class="np-junk" data-junk="${8 + Math.floor(Math.random() * 10)}">${junk(14)}</span><span class="np-junk long" data-junk="${24 + Math.floor(Math.random() * 16)}">${junk(30)}</span></div>`).join("");
   } else if (stage === "sliders" || stage === "plain") {
     const list = [...NETWORK_STATS];
     if (net.elimination > 0) list.push(ELIMINATION);

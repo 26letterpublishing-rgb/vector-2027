@@ -5,8 +5,8 @@
 // 65%; civilians sit at 85-95%; below 40% a character is an anomaly ("Vector").
 // The GM lowers it 3-5% each session. As it falls the profile glitches, and
 // the hidden influence ratings "bleed through":
-//   40% and up   ratings hidden
-//   below 40%    moving gibberish where the ratings will be
+//   50% and up   ratings hidden
+//   50% → 30%    lines of moving gibberish appear one by one (all five by 30%)
 //   below 25%    the five meters show; their meaning is glitchy and encoded,
 //                decoding and calming down as the score falls
 //   6% and below meters plus the meaning in plain words, no glitches
@@ -23,7 +23,9 @@
 export const DEFAULT_VECTOR_SCORE = 65;
 export const SCORE_MIN = -100;
 export const SCORE_MAX = 100;
-export const ANOMALY_BELOW = 40;    // gibberish starts (Jason: below 40%)
+export const ANOMALY_BELOW = 40;    // an anomaly, a "Vector"
+export const GIBBERISH_FROM = 50;   // unreadable data lines appear one by one...
+export const GIBBERISH_FULL = 30;   // ...until all five show (Jason, 2026-11-28)
 export const SLIDERS_BELOW = 25;    // the meters appear (Jason: around 25%)
 export const CLEAR_AT = 6;          // influence data fully readable, no glitches (Jason: by around 6%)
 export const SESSION_DROP = [3, 5]; // % lost each session
@@ -110,8 +112,16 @@ export function rng(seed) {
 export function revealStage(score) {
   if (score <= CLEAR_AT) return "plain";
   if (score < SLIDERS_BELOW) return "sliders";
-  if (score < ANOMALY_BELOW) return "gibberish";
+  if (score < GIBBERISH_FROM) return "gibberish";
   return "hidden";
+}
+
+// How many unreadable-data lines show: the first just below 50%, then one
+// more every 5%, all five at 30%.
+export function gibberishLines(score) {
+  if (score >= GIBBERISH_FROM) return 0;
+  const step = (GIBBERISH_FROM - GIBBERISH_FULL) / (NETWORK_STATS.length - 1);
+  return Math.min(NETWORK_STATS.length, Math.floor((GIBBERISH_FROM - score) / step) + 1);
 }
 
 // How much of an encoded meaning reads as plain words: none at 25%, rising

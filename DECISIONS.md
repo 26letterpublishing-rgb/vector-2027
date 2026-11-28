@@ -25,6 +25,12 @@ sounds for now, and confirmed red/black for CRITICAL FAIL.
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 — Unreadable data lines appear one by one (50% → 30%)
+- Jason: the "UNREADABLE DATA" gibberish lines should show one after another between 50% and 30%.
+  The first line appears just below 50%, then one more at 45%, 40% and 35%, and all five by
+  30%. They stay until the meters take over below 25%. The "anomaly / Vector" caption still
+  switches at 40%.
+
 ## 2026-11-28 — Network Profile retuned (more gradual)
 Jason: the meters should show around 25% with glitchy text; the display stayed the same for too
 long; the flashing was too much; the leaked data should calm down and be glitch-free by about 6%;

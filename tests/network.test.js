@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  DEFAULT_VECTOR_SCORE, revealStage, scoreLook, decodeFraction, encodeMeaning, meaningOf,
+  DEFAULT_VECTOR_SCORE, revealStage, gibberishLines, scoreLook, decodeFraction, encodeMeaning, meaningOf,
   newNetwork, sessionDrop, playerNetworkView, cleanProfile, randomProfile, rng,
 } from "../public/js/engine/network.js";
 import { createCharacter } from "../public/js/engine/creation.js";
@@ -16,8 +16,10 @@ test("PCs start at a 65% Vector Score with every rating at 0", () => {
 
 test("ratings bleed through as the Vector Score falls", () => {
   assert.equal(revealStage(65), "hidden");
-  assert.equal(revealStage(40), "hidden");
-  assert.equal(revealStage(39), "gibberish");
+  assert.equal(revealStage(50), "hidden");
+  assert.equal(revealStage(49), "gibberish");
+  // One more unreadable line every 5%, all five by 30%.
+  assert.deepEqual([50, 49, 45, 40, 35, 31, 30, 26].map(gibberishLines), [0, 1, 2, 3, 4, 4, 5, 5]);
   assert.equal(revealStage(25), "gibberish");
   assert.equal(revealStage(24), "sliders");
   assert.equal(revealStage(7), "sliders");
