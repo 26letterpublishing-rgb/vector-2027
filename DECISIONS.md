@@ -1086,6 +1086,58 @@ latest change was."
 - GM Network tab: a Credit column (type a value to set it; that counts as
   its latest change), with the same arrow.
 
+## Play clock (total play time)
+Jason (2026-11-28): "we will need a universal timer. Spaceship Architect has
+an in-game timer with a pause and resume button ... This time must
+represent total play time, not just that combat encounter." Answers: the GM
+starts and pauses it; deliveries count down on it.
+- GM lobby: a play clock bar above the tabs: **Begin Session N** (starts the
+  clock, and does what "New session" did: Vector Score −3–5%, Credit Score
+  moves; the Network tab's button now does the same) and **⏸ Pause /
+  ▶ Resume**. Nothing runs before Session 1.
+- It runs in real time while running, fights included; a fight paused by
+  the GM holds it (un-pausing the fight lets it go again, but never undoes
+  the GM's own Pause). Saved per room on the GM's computer
+  (`vector.clock.<code>`), shared by the lobby and fight screens.
+- Shown as "6h 22m 18s" (days once there are any) on the GM's bar and,
+  for everyone in a room, as "play time" beside the combat clock.
+- **Pass time** (Prompt & Give): any number of minutes / hours / days, or
+  +15 min / +1 hour / +8 hours / +1 day. Adds to the play clock (drones
+  arrive sooner) and every player gets "Time passes: …".
+
+## Cart Mart (items, shop 1)
+Jason (2026-11-28): Cart Mart "can deliver any non-black-market item (a
+separate shop will be added later for black market goods) ... a library of
+all purchasable goods in their equipment tab ... a 'Shop Cart Mart' button
+with a fun logo and Amazon-inspired imagery ... open up the shop in full
+screen on the phone, as if they opened a new app ... after checkout, it
+will take some time ... a notification will appear that the item has
+arrived by drone (make a cute little cartoon drone dropping off a
+package. It's okay to go overboard with corporate happiness). For testing
+purposes, let's add a 'Red Hat' ... 2 Karma, and take 45 seconds to
+deliver." Answers: prices in **Karma for now** (each item carries its
+currency, so a real one can replace it); the drone card shows **right away,
+even mid-fight**.
+- Catalog in `engine/shop.js` (Red Hat only for now). One delivery per
+  checkout, arriving when the slowest item would. The GM's computer runs
+  every checkout (players can't fake one): checks price, takes Karma,
+  books the drone. Works between fights (lobby) and during fights (the
+  fight screen handles it and keeps the seated fighter in step).
+- Equipment tab: Karma, the **Shop Cart Mart** button (own character only),
+  "On the way" with live countdowns, and Items (same items stack: ×2).
+- The app: splash (grinning cart logo, swoosh smile, "Everything.
+  Delivered. Joyfully!™"), navy/orange/yellow store, search, categories,
+  ★★★★★ reviews, ⚡ DronePrime badge, cart with quantity, free drone
+  delivery, "Order placed!" with a drone taking off, Orders with a drone
+  riding a progress bar. Warns if the play clock is paused.
+- Delivery card: a smiling quadcopter flies in, lowers the package on a
+  tether, sets it down (bounce + sparkles + "DING DONG!"), flies off;
+  "Delivered with love by Cart Mart Drone #NNNN".
+- Explore Features: a pretend store (10 Karma per fighter, real-time
+  deliveries) so it can be tried alone.
+- Exported character files keep items (with their Cart Mart link) but not
+  orders still in the air.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

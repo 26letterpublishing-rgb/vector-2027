@@ -10,6 +10,7 @@ import { SPRITES } from "./ui/sprites.js";
 import { spriteHTML } from "./ui/sheetview.js";
 import { escapeHtml } from "./ui/history.js";
 import { openPrintSheet, downloadCharacter, pickCharacterFile } from "./ui/printsheet.js";
+import { clockMs, formatPlayTime } from "./engine/playclock.js";
 import { NETWORK_STATS, DEFAULT_VECTOR_SCORE, SCORE_MIN, SCORE_MAX, GIBBERISH_FROM, GIBBERISH_FULL, SLIDERS_BELOW, CLEAR_AT, SESSION_DROP, scoreLook, revealStage, CREDIT_START, CREDIT_RANGE, CREDIT_WOBBLE, CREDIT_DRAG_PER_POINT, CREDIT_KARMA_MAX, creditBand } from "./engine/network.js";
 
 const creditChangeText = (d) => (d > 0 ? `▲${d}` : d < 0 ? `▼${-d}` : "no change");
@@ -126,7 +127,8 @@ function networkHTML(ui) {
         ${rows}
       </table></div>
       <p class="fine"><b>Credit</b> Score (${CREDIT_RANGE[0]}–${CREDIT_RANGE[1]}, starts at ${CREDIT_START}) is on every player's profile. It moves each new session: up to ±${CREDIT_WOBBLE} by luck, −${CREDIT_DRAG_PER_POINT} for each point of F: and R:, and up to +${CREDIT_KARMA_MAX} for a big unspent Karma balance. You can also type a value.</p>
-      <button class="menu-btn primary small" type="button" data-net-session>New session: every PC −${SESSION_DROP[0]}–${SESSION_DROP[1]}%, Credit Scores move</button>
+      <button class="menu-btn primary small" type="button" data-net-session>Begin Session ${ui.host.clock.session + 1}: every PC −${SESSION_DROP[0]}–${SESSION_DROP[1]}%, Credit Scores move</button>
+      <small class="fine">Same as Begin Session on the play clock bar above: it also starts the play clock.</small>
     </section>
   </div>`;
 }
@@ -265,6 +267,15 @@ function promptHTML(ui) {
       <button class="menu-btn primary milestone-btn" type="button" data-milestone ${noParty ? "disabled" : ""}>🏆 Milestone Complete!<small>milestone ${nextN} · every player chooses a reward</small></button>
       ${waiting.length ? `<div class="check-list">${waiting.map(({ c }) => `<div class="check-row"><span><b>${escapeHtml(c.name)}</b></span><span class="waiting">choosing a reward (${c.pendingMilestones.map((m) => `milestone ${m.n}`).join(", ")})…</span></div>`).join("")}</div>` : ""}
     </section>
+    <section class="tool-card pass-time-card"><h2>Pass time <span class="count">play time ${formatPlayTime(clockMs(h.clock))}</span></h2>
+      <p class="fine">Skip ahead (travel, sleep, a quiet afternoon). It adds to the play clock, so Cart Mart drones arrive sooner, and every player is told.</p>
+      <div class="pass-row">
+        <input data-pass="amount" type="number" min="1" max="9999" value="1" aria-label="How much time">
+        <select data-pass="unit" aria-label="Unit"><option value="60000">minutes</option><option value="3600000" selected>hours</option><option value="86400000">days</option></select>
+        <button class="menu-btn primary small" type="button" data-pass-time>Pass time</button>
+      </div>
+      <div class="pass-quick">${[["+15 min", 15 * 60000], ["+1 hour", 3600000], ["+8 hours", 8 * 3600000], ["+1 day", 86400000]].map(([l, ms]) => `<button class="mini-btn" type="button" data-pass-quick="${ms}" data-label="${l.slice(1)}">${l}</button>`).join("")}</div>
+    </section>
     <section class="tool-card"><h2>Prompt a check</h2>
       <div class="form-grid">
         <label class="field">Who<select data-p="to">${recipientOptions(ui)}</select></label>
@@ -308,8 +319,26 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
     render();
   }));
 
+  // Play clock (bar above the tabs) and Pass time (Prompt & Give)
+  const beginSessionNow = () => {
+    const next = h.clock.session + 1;
+    if (!confirm(`Begin Session ${next}? The play clock starts, every PC's Vector Score drops ${SESSION_DROP[0]}–${SESSION_DROP[1]}% and their Credit Score moves.`)) return;
+    const { drops } = h.beginSession();
+    say(`Session ${next} begins. ${Object.entries(drops).map(([name, d]) => `${name} −${d.drop}%, credit ${creditChangeText(d.credit)}`).join(", ")}`);
+  };
+  root.querySelector("[data-clock-begin]")?.addEventListener("click", beginSessionNow);
+  root.querySelector("[data-clock-toggle]")?.addEventListener("click", () => { h.toggleClock(); keepScroll(); });
+  const pass = (ms, label) => { h.passTime(ms, label); say(`${label} passed. Play time ${formatPlayTime(clockMs(h.clock))}.`); };
+  root.querySelector("[data-pass-time]")?.addEventListener("click", () => {
+    const n = Math.max(1, Math.min(9999, Math.floor(Number(root.querySelector('[data-pass="amount"]').value) || 1)));
+    const sel = root.querySelector('[data-pass="unit"]');
+    const unit = sel.options[sel.selectedIndex].text;
+    pass(n * Number(sel.value), `${n} ${n === 1 ? unit.replace(/s$/, "") : unit}`);
+  });
+  root.querySelectorAll("[data-pass-quick]").forEach((b) => b.addEventListener("click", () => pass(Number(b.dataset.passQuick), b.dataset.label.trim())));
+
   // Settings: character files
-  const meta = (pid) => ({ player: h.players.find((p) => p.id === pid)?.name || "", room: h.code });
+  const meta =(pid) => ({ player: h.players.find((p) => p.id === pid)?.name || "", room: h.code });
   root.querySelectorAll("[data-sheet-print]").forEach((b) => b.addEventListener("click", () => {
     const c = h.characters[b.dataset.sheetPrint];
     if (c) openPrintSheet(c, meta(b.dataset.sheetPrint));
@@ -454,9 +483,5 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
     else h.setNetwork(pid, { ratings: { [key]: Number(input.value) } });
     keepScroll();
   }));
-  root.querySelector("[data-net-session]")?.addEventListener("click", () => {
-    if (!confirm(`Start a new session? Every PC's Vector Score drops by ${SESSION_DROP[0]}–${SESSION_DROP[1]}% and their Credit Score moves.`)) return;
-    const drops = h.newSession();
-    say(`New session. ${Object.entries(drops).map(([name, d]) => `${name} −${d.drop}%, credit ${creditChangeText(d.credit)}`).join(", ")}.`);
-  });
+  root.querySelector("[data-net-session]")?.addEventListener("click", beginSessionNow);
 }

@@ -17,6 +17,8 @@ import { checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, corePenalty, restoreFighter } from "../engine/rules.js";
 import { buy } from "../engine/advancement.js";
 import { cleanCharacter } from "../engine/charfile.js";
+import { CLOCK_KEY, newClock, loadClock, saveClock, clockMs, clockView, viewMs, isRunning, beginSession, pauseClock, resumeClock, passTime } from "../engine/playclock.js";
+import { placeOrder, deliverDue } from "../engine/shop.js";
 import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRating, sessionDrop, playerNetworkView, CREDIT_START, clampCredit, creditTick } from "../engine/network.js";
 
 // Reverence (from Spaceship Architect): a player meta-currency. Spend 2 to
@@ -53,11 +55,71 @@ export class LobbyHost {
     addEventListener("pagehide", () => { this.unloading = true; });
     // Another tab on this computer changed the saved party: follow it.
     addEventListener("storage", (event) => {
-      if (!this.code || event.key !== rosterKey(this.code)) return;
+      if (!this.code || (event.key !== rosterKey(this.code) && event.key !== CLOCK_KEY(this.code))) return;
       this.loadRoster();
       if (this.status === "live") this.broadcast();
       this.onChange();
     });
+    // Cart Mart deliveries arrive on the play clock: check every second.
+    this.clock = newClock();
+    setInterval(() => { if (this.code && this.status === "live") this.deliverAll(); }, 1000);
+  }
+
+  // ---- Play clock (Begin Session, Pause / Resume, Pass time) ----
+  get clockNow() { return clockMs(this.clock); }
+
+  saveClock() {
+    saveClock(this.code, this.clock);
+    this.deliverAll();
+    this.broadcast();
+    this.onChange();
+  }
+
+  // Begin Session N: the clock runs, and every PC's Vector Score drops and
+  // Credit Score moves (what "New session" did). Returns { session, drops }.
+  beginSession() {
+    const session = beginSession(this.clock);
+    const drops = this.newSession();
+    this.saveClock();
+    return { session, drops };
+  }
+
+  toggleClock() {
+    if (isRunning(this.clock)) pauseClock(this.clock); else resumeClock(this.clock);
+    this.saveClock();
+  }
+
+  passTime(ms, label = "") {
+    passTime(this.clock, ms);
+    this.saveClock();
+    if (label) for (const p of this.players) this.send({ type: "message", text: `Time passes: ${label}.` }, p.id);
+  }
+
+  // ---- Cart Mart ----
+  // The view of a character a player's device gets.
+  playerView(c) { return { ...c, network: playerNetworkView(c.network) }; }
+
+  deliverAll() {
+    const now = this.clockNow;
+    let any = false;
+    for (const [pid, c] of Object.entries(this.characters)) {
+      const orders = deliverDue(c, now);
+      if (!orders.length) continue;
+      any = true;
+      this.send({ type: "delivered", orders, character: this.playerView(c) }, pid);
+    }
+    if (any) { this.save(); this.broadcast(); this.onChange(); }
+  }
+
+  buy(playerId, cart) {
+    const c = this.characters[playerId];
+    if (!c) return this.send({ type: "shop-error", text: "Make a character first." }, playerId);
+    const result = placeOrder(c, cart, this.clockNow);
+    if (!result.ok) return this.send({ type: "shop-error", text: result.error }, playerId);
+    this.save();
+    this.send({ type: "order-placed", order: result.order, character: this.playerView(c), clock: clockView(this.clock) }, playerId);
+    this.broadcast();
+    this.onChange();
   }
 
   static forget() { sessionStorage.removeItem(HOST_KEY); }
@@ -81,6 +143,7 @@ export class LobbyHost {
   // screen (re)connects, so a screen that was set aside never brings back
   // an out-of-date party.
   loadRoster() {
+    this.clock = loadClock(this.code);
     try { this.characters = JSON.parse(localStorage.getItem(rosterKey(this.code)) || "{}"); } catch { this.characters = {}; }
     // Characters made before the Network Profile existed get the defaults.
     for (const c of Object.values(this.characters)) {
@@ -211,6 +274,7 @@ export class LobbyHost {
   fromPlayer(playerId, message) {
     if (message.type === "check-result") return this.checkResult(playerId, message);
     if (message.type === "milestone-choice") return this.chooseMilestone(playerId, { n: Number(message.n), pick: message.pick });
+    if (message.type === "buy") return this.buy(playerId, message.cart);
     if (message.type === "spend-xp") {
       // The GM's computer checks the price and applies it (players can't fake a sheet).
       const c = this.characters[playerId];
@@ -394,17 +458,19 @@ export class LobbyHost {
   broadcast(to) {
     if (!this.code) return;
     // Players' devices never receive Network ratings that haven't bled through yet.
-    const characters = Object.fromEntries(Object.entries(this.characters).map(([pid, c]) => [pid, { ...c, network: playerNetworkView(c.network) }]));
-    this.send({ type: "lobby", players: this.players, characters }, to);
+    const characters = Object.fromEntries(Object.entries(this.characters).map(([pid, c]) => [pid, this.playerView(c)]));
+    this.send({ type: "lobby", players: this.players, characters, clock: clockView(this.clock) }, to);
   }
 }
 
 export class LobbyGuest {
   // playerId: this tab's identity (see identity.js claimPlayerId).
-  constructor({ code, name, playerId, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onLoadDone }) {
+  constructor({ code, name, playerId, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock }) {
     this.code = code.toUpperCase();
     this.name = name;
-    this.handlers = { onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onLoadDone };
+    this.handlers = { onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock };
+    this.clock = null;        // play clock view from the GM, and when it arrived
+    this.clockAt = 0;
     this.playerId = playerId;
     this.players = [];
     this.characters = {};
@@ -428,7 +494,18 @@ export class LobbyGuest {
 
   close() { this.source?.close(); }
 
+  // The play clock as this device reads it now (ms), or null before the GM sent it.
+  get clockMs() { return this.clock ? viewMs(this.clock, this.clockAt) : null; }
+
   receive(msg) {
+    if (msg.clock) { this.clock = msg.clock; this.clockAt = Date.now(); this.handlers.onClock?.(); }
+    // The GM's computer sends our character with shop news (also mid-fight,
+    // when the lobby itself is quiet).
+    if (msg.character && ["delivered", "order-placed"].includes(msg.type)) this.characters[this.playerId] = msg.character;
+    if (msg.type === "clock") return;
+    if (msg.type === "delivered") return this.handlers.onDelivered?.(msg);
+    if (msg.type === "order-placed") { this.buying = false; return this.handlers.onOrderPlaced?.(msg); }
+    if (msg.type === "shop-error") { this.buying = false; return this.handlers.onShopError?.(msg.text); }
     if (msg.type === "gm") { this.gmOnline = msg.online; this.handlers.onStatus?.(); }
     else if (msg.type === "lobby") {
       this.gmOnline = true;
@@ -476,6 +553,13 @@ export class LobbyGuest {
   chooseMilestone(n, pick) {
     return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "milestone-choice", n, pick } })
       .catch((error) => this.handlers.onError?.(error.message));
+  }
+
+  // Cart Mart checkout: the GM's computer checks it, takes the Karma and books the drone.
+  buy(cart) {
+    this.buying = true;
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "buy", cart } })
+      .catch((error) => { this.buying = false; this.handlers.onShopError?.(error.message); });
   }
 
   // Ask the GM to use a character from a saved file (the GM accepts or declines).

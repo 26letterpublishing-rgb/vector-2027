@@ -5,7 +5,10 @@ import { PhysicalDiceRoller } from "./dice-roller.js";
 import { CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
 import { SKILL_TEXT, skillFamily } from "./engine/creation.js";
 import { insightTier, MAX_TIER, INSIGHT_LEVELS } from "./engine/insight.js";
-import { NETWORK_STATS, newNetwork, randomProfile, rng, hashSeed, creditTick } from "./engine/network.js";
+import { NETWORK_STATS, newNetwork, randomProfile, rng, hashSeed, creditTick, playerNetworkView } from "./engine/network.js";
+import { loadClock, saveClock, clockMs, clockView, holdForFight, formatPlayTime, formatCountdown } from "./engine/playclock.js";
+import { placeOrder, deliverDue, catalogItem } from "./engine/shop.js";
+import { openCartMart, cartMartOrderPlaced, cartMartError, cartMartRefresh, showDroneDelivery, cartMartLogoSVG, cartMartWordmark, cartMartArt } from "./ui/cartmart.js";
 import { networkProfileHTML, startProfileFx } from "./ui/networkprofile.js";
 import { Combat, diceText, fmt } from "./engine/combat.js";
 import {
@@ -118,6 +121,7 @@ const roomCode = (new URLSearchParams(location.search).get("room") || "").toUppe
 let guest = null;
 const host = roomCode ? null : new HostRoom({
   combat, onIntent: handleIntent, onChange: () => { app.sig = ""; renderRoomPanel(); },
+  onOther: (playerId, message) => { if (ENCOUNTER && message.type === "buy") fightBuy(playerId, message.cart); },
   // An encounter runs in the lobby's room, remembered apart from Explore Features' room.
   storageKey: ENCOUNTER ? "vector.encounterHost" : undefined,
 });
@@ -142,7 +146,62 @@ function returnToLobby() {
   const go = () => { sessionStorage.removeItem("vector.encounter"); sessionStorage.removeItem("vector.encounterHost"); location.href = "./"; };
   host.toPlayers({ type: "encounter-over" }).finally(go);
 }
-const pendingKey = (p) => (p ? `${p.type}:${p.step || ""}:${p.unitId || ""}:${p.attackerId || ""}:${p.targetId || ""}:${p.batchId ?? ""}` : "");
+// ---------- play clock and Cart Mart during an encounter (GM side) ----------
+// The play clock keeps running through fights (it's saved per room on this
+// computer, shared with the lobby) and holds while the GM pauses the fight.
+// Drones keep delivering, and players can still shop: the party roster on
+// this computer is the record, and seated fighters get the change too.
+const playClock = ENCOUNTER ? loadClock(ENCOUNTER.code) : null;
+const rosterKeyOf = () => `vector.roster.${ENCOUNTER.code}`;
+function readRoster() { try { return JSON.parse(localStorage.getItem(rosterKeyOf()) || "{}"); } catch { return {}; } }
+function writeRoster(roster) { try { localStorage.setItem(rosterKeyOf(), JSON.stringify(roster)); } catch { /* storage may be blocked */ } }
+// The fighter a player is seated as, mirrors the roster's shop data.
+function mirrorShop(playerId, rosterChar) {
+  const unitId = Object.keys(ENCOUNTER.seats || {}).find((u) => ENCOUNTER.seats[u] === playerId);
+  const c = unitId && combat.unit(unitId)?.character;
+  if (!c) return;
+  c.karma = rosterChar.karma;
+  c.items = rosterChar.items ? JSON.parse(JSON.stringify(rosterChar.items)) : undefined;
+  c.orders = rosterChar.orders ? JSON.parse(JSON.stringify(rosterChar.orders)) : undefined;
+  app.sig = "";
+}
+const playerViewOf = (c) => ({ ...c, network: playerNetworkView(c.network) });
+function fightBuy(playerId, cart) {
+  const roster = readRoster();
+  const c = roster[playerId];
+  if (!c) return host.toPlayers({ type: "shop-error", text: "No character found for you." }, playerId);
+  const result = placeOrder(c, cart, clockMs(playClock));
+  if (!result.ok) return host.toPlayers({ type: "shop-error", text: result.error }, playerId);
+  writeRoster(roster);
+  mirrorShop(playerId, c);
+  host.toPlayers({ type: "order-placed", order: result.order, character: playerViewOf(c), clock: clockView(playClock) }, playerId);
+}
+if (playClock) {
+  let lastHeld = null;
+  let lastBeat = 0;
+  setInterval(() => {
+    const paused = Boolean(combat.state.paused);
+    if (paused !== lastHeld) {
+      holdForFight(playClock, paused);
+      saveClock(ENCOUNTER.code, playClock);
+      lastHeld = paused;
+      lastBeat = 0; // tell the players now
+    }
+    const roster = readRoster();
+    let changed = false;
+    for (const [pid, c] of Object.entries(roster)) {
+      const orders = deliverDue(c, clockMs(playClock));
+      if (!orders.length) continue;
+      changed = true;
+      mirrorShop(pid, c);
+      host.toPlayers({ type: "delivered", orders, character: playerViewOf(c) }, pid);
+    }
+    if (changed) writeRoster(roster);
+    if (Date.now() - lastBeat > 5000) { lastBeat = Date.now(); host.toPlayers({ type: "clock", clock: clockView(playClock) }); }
+  }, 1000);
+}
+
+const pendingKey = (p) => (p ?`${p.type}:${p.step || ""}:${p.unitId || ""}:${p.attackerId || ""}:${p.targetId || ""}:${p.batchId ?? ""}` : "");
 // The phone player sitting in this fighter's seat (GM side), if connected.
 const remotePlayer = (unitId) => host?.remotePlayer(unitId) || null;
 
@@ -1008,6 +1067,17 @@ function renderClock() {
   const label = combat.state.status === "running" ? (combat.state.pending ? "paused" : "combat") : combat.state.status;
   $("clock").innerHTML = `<small>${label}</small>${clockText(t, true)}`;
   $("historyClock").textContent = clockText(t);
+  // Total play time (rooms only): the GM's own clock in an encounter, the
+  // GM's last reading plus elapsed time on a phone.
+  const playMs = playClock ? clockMs(playClock) : lobbyClient?.clockMs ?? null;
+  const box = $("playClock");
+  box.classList.toggle("hidden", playMs == null);
+  if (playMs != null) {
+    const text = formatPlayTime(playMs);
+    if ($("playClockText").textContent !== text) $("playClockText").textContent = text;
+    const running = playClock ? playClock.runningSince != null : Boolean(lobbyClient?.clock?.running);
+    box.classList.toggle("stopped", !running);
+  }
 }
 
 function renderMap(now) {
@@ -1235,10 +1305,10 @@ function renderSheet() {
       <div class="setting"><div>ATB Color<small>The ring around ${escapeHtml(c.name)} on the map and their slice of the Decision ring.</small></div>
         <label class="atb-color"><input type="color" data-atb-color value="${c.color}" aria-label="${escapeHtml(c.name)} ATB color"/><span style="background:${c.color}"></span></label></div>`;
   } else {
-    html = `<div class="setting"><div>Karma</div><div>0</div></div>
-      <div class="setting"><div>Gear</div><div style="color:var(--muted)">Unarmed. No equipment.</div></div>`;
+    html = equipmentHTML(c);
   }
   $("sheetBody").innerHTML = `<div class="fade-in">${html}</div>`;
+  $("sheetBody").querySelector("[data-shop]")?.addEventListener("click", openShop);
   bindXpButtons($("sheetBody"));
   startProfileFx($("sheetBody"));
   for (const btn of $("sheetBody").querySelectorAll("[data-dmg-preview]")) {
@@ -1259,6 +1329,86 @@ function renderSheet() {
     picker.nextElementSibling.style.background = picker.value;
   });
 }
+
+// ---------- Equipment tab and Cart Mart ----------
+// A player shops for their own character (the GM's computer runs the order).
+// Explore Features gets a pretend store: 10 demo Karma per fighter and
+// deliveries on the real clock, so the whole thing can be tried alone.
+const exploreShop = () => !guest && !ENCOUNTER;
+function myShopper(c) {
+  if (guest) {
+    const me = lobbyClient?.character;
+    return me && (!c || c.id === me.id) ? me : null;
+  }
+  return exploreShop() ? c : null;
+}
+function shopClockMs() {
+  if (guest) return lobbyClient?.clockMs ?? null;
+  if (playClock) return clockMs(playClock);
+  return Date.now();
+}
+function equipmentHTML(c) {
+  const shopper = myShopper(c);
+  const view = shopper || c;
+  if (shopper && exploreShop()) shopper.karma ??= 10;
+  const items = view.items || [];
+  const orders = [...(view.orders || [])].sort((a, b) => a.arriveAt - b.arriveAt);
+  const itemRow = (i) => {
+    const cat = i.catalogId && catalogItem(i.catalogId);
+    return `<div class="equip-item">${cat ? cartMartArt(cat) : "<span>📦</span>"}<b>${escapeHtml(i.name)}</b><small>${i.amount > 1 ? `×${i.amount}` : ""}${i.kind && i.kind !== "Item" ? ` ${escapeHtml(i.kind)}` : ""}</small></div>`;
+  };
+  return `<div class="setting"><div>Karma${exploreShop() ? "<small>Explore Features: 10 pretend Karma to try Cart Mart.</small>" : ""}</div><div><b>${view.karma || 0}</b></div></div>
+    ${shopper ? `<button type="button" class="cm-shop-btn" data-shop>${cartMartLogoSVG(64)}<span>${cartMartWordmark()}<small>Shop Cart Mart · drone delivery to wherever you are!</small></span></button>` : ""}
+    ${orders.length ? `<div class="equip-head">On the way</div>${orders.map((o) => `<div class="equip-order"><span>🚁 ${o.lines.map((l) => `${escapeHtml(l.name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</span><span data-eta-arrive="${o.arriveAt}">…</span></div>`).join("")}` : ""}
+    <div class="equip-head">Items</div>
+    ${items.length ? `<div class="equip-list">${items.map(itemRow).join("")}</div>` : `<div class="setting"><div>Gear</div><div style="color:var(--muted)">Unarmed. No equipment yet.</div></div>`}`;
+}
+// Live delivery countdowns on the Equipment tab.
+setInterval(() => {
+  const els = document.querySelectorAll("#sheetBody [data-eta-arrive]");
+  if (!els.length) return;
+  const now = shopClockMs();
+  const running = guest ? lobbyClient?.clock?.running : playClock ? playClock.runningSince != null : true;
+  for (const el of els) {
+    const left = now == null ? null : Number(el.dataset.etaArrive) - now;
+    el.textContent = left == null ? "waiting for the GM" : left <= 0 ? "arriving!" : `${formatCountdown(left)}${running ? "" : " · clock paused"}`;
+  }
+}, 500);
+function openShop() {
+  const c = sheetUnit()?.character;
+  const shopper = myShopper(c);
+  if (!shopper) return;
+  openCartMart({
+    character: () => (guest ? lobbyClient?.character : shopper),
+    clockMs: shopClockMs,
+    clockRunning: () => (guest ? Boolean(lobbyClient?.clock?.running) : true),
+    checkout: (cart) => {
+      if (guest) return lobbyClient.buy(cart);
+      const result = placeOrder(shopper, cart, Date.now());
+      if (result.ok) { cartMartOrderPlaced(result.order); refreshEquipment(); }
+      else cartMartError(result.error);
+    },
+  });
+}
+function refreshEquipment() {
+  app.sig = "";
+  if ($("cabinet").classList.contains("open") && app.sheetTab === "equipment") renderSheet();
+  cartMartRefresh();
+}
+// A delivery: the drone card shows right away, even mid-fight (Jason, 2026-11-28).
+function droneArrived(orders, name) {
+  sound.unlock?.();
+  showDroneDelivery(orders, name);
+  refreshEquipment();
+}
+// Explore Features: deliver the pretend orders on the real clock.
+setInterval(() => {
+  if (!exploreShop()) return;
+  for (const u of combat.state.units) {
+    const done = deliverDue(u.character, Date.now());
+    if (done.length) droneArrived(done, u.character.name);
+  }
+}, 1000);
 
 // Explore Features: pretend hits that show the multiplier slams at every size.
 const DAMAGE_PREVIEWS = [
@@ -1924,6 +2074,7 @@ async function startGuest(name) {
       if (!lobbyClient.character) { location.href = `./?join=${roomCode}`; return; } // no character yet: go make one
       if (!app.fightLive) showPartyAtHome();
       celebratePurchase();
+      cartMartRefresh();
     },
     onEncounter: () => { app.lobbyRoom = true; if (!app.fightLive) combat.log("The GM is starting a fight…", { kind: "system" }); },
     onPurchased: (msg) => { if (app.purchase) app.purchase.result = msg; celebratePurchase(); },
@@ -1933,6 +2084,10 @@ async function startGuest(name) {
     }),
     // A character loaded from a file: the GM accepted (it arrives with the
     // next lobby update) or declined.
+    // Cart Mart: the GM's computer booked the order / said no / a drone landed.
+    onOrderPlaced: (msg) => { cartMartOrderPlaced(msg.order); refreshEquipment(); },
+    onShopError: (text) => cartMartError(text),
+    onDelivered: (msg) => droneArrived(msg.orders, msg.character?.name || lobbyClient?.character?.name || ""),
     onLoadDone: (msg) => {
       showNotice(msg.ok ? "Character loaded" : "Not loaded", msg.text, msg.ok ? "#4ade80" : "#ff3fa4", "Settings");
       if ($("settingsPanel").classList.contains("open")) renderSheetSetting();
@@ -2016,7 +2171,7 @@ function showPartyAtHome() {
   combat.state = { ...home.state, log: combat.state.log };
   guest.seat = me.id;
   afterRemoteState();
-  app.homeSig = JSON.stringify(party.map((c) => [c.id, c.xp, c.reverence, c.skills, Object.values(c.attributes).map((a) => [a.visible, a.dice]), (c.pendingMilestones || []).map((m) => m.n), (c.abilities || []).length]));
+  app.homeSig = JSON.stringify(party.map((c) => [c.id, c.xp, c.reverence, c.karma, c.items, c.orders, c.skills, Object.values(c.attributes).map((a) => [a.visible, a.dice]), (c.pendingMilestones || []).map((m) => m.n), (c.abilities || []).length]));
   app.sig = "";
   if ($("cabinet").classList.contains("open")) renderSheet();
   hideJoinOverlay();

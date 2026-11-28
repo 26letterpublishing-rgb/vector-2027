@@ -30,10 +30,11 @@ export function snapshotOf(state) {
 // ------------------------------------------------------------------ GM ----
 export class HostRoom {
   // onIntent(playerId, message) -> string|null (an error text for the player)
-  constructor({ combat, onIntent, onChange, storageKey = DUEL_HOST_KEY }) {
+  constructor({ combat, onIntent, onChange, onOther, storageKey = DUEL_HOST_KEY }) {
     this.storageKey = storageKey;
     this.combat = combat;
     this.onIntent = onIntent;
+    this.onOther = onOther;
     this.onChange = onChange || (() => {});
     this.code = null;
     this.token = null;
@@ -157,7 +158,10 @@ export class HostRoom {
       if (!seat) return this.toPlayers({ type: "error", text: "Take a seat first." }, playerId);
       const error = this.onIntent(seat, message);
       if (error) this.toPlayers({ type: "error", text: error }, playerId);
+      return;
     }
+    // Anything else (e.g. a Cart Mart checkout mid-fight) goes to the page.
+    this.onOther?.(playerId, message);
   }
 
   seatOf(playerId) {

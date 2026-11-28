@@ -355,3 +355,12 @@ body.reduced .menu-backdrop, body.reduced .cover { animation: none; }
 .mini-btn.go { border-color: #4ade80; color: #4ade80; }
 .load-saved { margin-top: 16px; padding: 10px 12px; border: 1px dashed var(--border); border-radius: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13px; color: var(--muted); }
 .load-saved > span { flex: 1 1 220px; }
+/* Play clock: total play time (lobby GM bar and the fight screen). */
+.play-clock-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 10px 0 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; background: rgba(255, 159, 28, .05); }
+.play-clock-bar.running { border-color: rgba(255, 159, 28, .55); }
+.play-clock-bar .pc-label { font: 700 11px var(--mono, monospace); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.play-clock-bar .pc-time { font: 800 18px var(--mono, monospace); color: #ffb84d; min-width: 9ch; }
+.play-clock-bar .pc-status { font-size: 12px; color: var(--muted); flex: 1; }
+.pass-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pass-row input { width: 80px; } .pass-row select { min-width: 110px; }
+.pass-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }

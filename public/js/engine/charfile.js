@@ -29,6 +29,7 @@ export function characterFile(character, now = new Date()) {
   const c = JSON.parse(JSON.stringify(character));
   delete c.playerId;
   delete c.pendingMilestones;
+  delete c.orders; // Cart Mart deliveries in the air belong to this room's play clock
   return { format: FILE_FORMAT, version: FILE_VERSION, exportedAt: now.toISOString(), character: c };
 }
 
@@ -96,7 +97,7 @@ export function cleanCharacter(raw) {
     c.reverence = int(raw.reverence, 0, REVERENCE_MAX, 0);
   }
   const items = (Array.isArray(raw.items) ? raw.items : []).slice(0, 100)
-    .map((i) => ({ kind: text(i?.kind, 20) || "Item", name: text(i?.name, 80) || "Item", amount: int(i?.amount, 1, 999999, 1) }));
+    .map((i) => ({ kind: text(i?.kind, 20) || "Item", name: text(i?.name, 80) || "Item", amount: int(i?.amount, 1, 999999, 1), ...(/^[\w-]{1,40}$/.test(i?.catalogId) ? { catalogId: i.catalogId } : {}) }));
   if (items.length) c.items = items;
   const abilities = (Array.isArray(raw.abilities) ? raw.abilities : []).slice(0, 100)
     .map((a) => ({ name: text(a?.name, 40), milestone: int(a?.milestone, 0, 9999, 0) })).filter((a) => a.name);

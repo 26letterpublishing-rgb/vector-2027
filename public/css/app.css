@@ -830,3 +830,7 @@ body.reduced .dmg-mult { animation-duration: .2s; }
 .sheet-setting small + small { color: #45d7ff; }
 .sheet-btns { display: flex; flex-wrap: wrap; gap: 6px; }
 .sheet-btns .chip-btn[disabled] { opacity: .45; cursor: not-allowed; }
+/* Total play time beside the combat clock (rooms only). */
+.play-clock { color: #ffb84d; }
+.play-clock.stopped { opacity: .55; }
+.play-clock.stopped small::after { content: " · paused"; }

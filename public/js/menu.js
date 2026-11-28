@@ -13,6 +13,7 @@ import { escapeHtml } from "./ui/history.js";
 import { startAttributeTinting, ATTRIBUTE_COLORS } from "./ui/attrcolors.js";
 import { gmTabBarHTML, gmTabHTML, bindGmTools, loadRequestHTML } from "./gmtools.js";
 import { pickCharacterFile } from "./ui/printsheet.js";
+import { clockMs, isRunning, formatPlayTime } from "./engine/playclock.js";
 import { buildEncounter } from "./engine/npcs.js";
 import { PhysicalDiceRoller } from "./dice-roller.js";
 import { ID_FIELDS, SILHOUETTES, randomProfile, randomIdValue } from "./engine/network.js";
@@ -189,10 +190,30 @@ function gmHTML() {
       <div><div class="kicker">GM · room code</div><div class="big-code">${escapeHtml(h.code)}</div></div>
       <div class="join-links"><div class="kicker">players open</div>${joinLinks(h.code).map((l) => `<code>${escapeHtml(l)}</code>`).join("")}<small>or Join a Game on the menu with the code. Same Wi-Fi as this computer.</small></div>
     </header>
+    ${playClockBarHTML(h)}
     ${gmTabBarHTML(ui)}
     <div class="gm-tab-body" data-gm-body="${escapeHtml(ui.gm?.tab || "party")}">${gmTabHTML(ui, { partyHTML })}</div>
   </section>`;
 }
+
+// The play clock: total play time across sessions (Begin Session, Pause /
+// Resume, like Spaceship Architect). Pass time is in Prompt & Give.
+function playClockBarHTML(h) {
+  const k = h.clock;
+  const running = isRunning(k);
+  const status = !k.session ? "not started" : running ? "running" : "paused";
+  return `<div class="play-clock-bar ${running ? "running" : ""}">
+    <span class="pc-label">${k.session ? `Session ${k.session}` : "Play time"}</span>
+    <b class="pc-time" data-play-clock>${formatPlayTime(clockMs(k))}</b>
+    <span class="pc-status">${status}</span>
+    ${k.session ? `<button class="mini-btn" type="button" data-clock-toggle>${running ? "⏸ Pause" : "▶ Resume"}</button>` : ""}
+    <button class="mini-btn go" type="button" data-clock-begin>Begin Session ${k.session + 1}</button>
+  </div>`;
+}
+setInterval(() => {
+  const el = document.querySelector("[data-play-clock]");
+  if (el && ui.host) el.textContent = formatPlayTime(clockMs(ui.host.clock));
+}, 500);
 
 // Party tab: players, their characters, and room housekeeping.
 function partyHTML() {
