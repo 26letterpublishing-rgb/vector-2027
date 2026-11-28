@@ -10,7 +10,7 @@ import { networkProfileHTML, startProfileFx } from "./ui/networkprofile.js";
 import { Combat, diceText, fmt } from "./engine/combat.js";
 import {
   makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating, coreMarksLost,
-  attributeDice, corePenalty,
+  attributeDice, corePenalty, exertionMax,
 } from "./engine/rules.js";
 import { createBoard, hexCenter, sameHex } from "./engine/hexgrid.js";
 import { HexMap } from "./ui/map.js";
@@ -30,7 +30,7 @@ import { diceColorsOn, setDiceColors, colorsForRoll } from "./ui/dicecolors.js";
 import { showRollConfirm, REROLL_COST } from "./ui/rollconfirm.js";
 import { startingHexes } from "./engine/npcs.js";
 import { LobbyGuest } from "./net/lobby.js";
-import { createPlayerPopups, showAttributeCard, showNotice, confirmBox, showInsightCard, showTutorial, loadNotes, markNotesRead } from "./ui/playerui.js";
+import { createPlayerPopups, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showTutorial, loadNotes, markNotesRead } from "./ui/playerui.js";
 import { attributeOptions, skillOption } from "./engine/advancement.js";
 
 
@@ -1168,8 +1168,6 @@ function vitalsHTML(c) {
     <div class="vital"><div class="vital-head"><strong>Exertion</strong><span>${c.exertion.current}/${c.exertion.max}</span></div>
       <div class="exertion-meter" aria-label="Exertion ${c.exertion.current} of ${c.exertion.max}">${exertionMeterHTML(c.exertion.current, c.exertion.max)}</div>
       ${calc(`${exertionMath}Each point adds a d12 to a To-Hit or Dodge roll, or ignores the Core penalty. Full again at the start of every fight.`)}</div>
-    ${c.reverenceUnlocked ? `<div class="vital"><div class="vital-head"><strong>Reverence</strong><span>${c.reverence || 0}</span></div>
-      ${calc("Spend 2 to reroll all the dice of a roll (Exertion dice too). Only the GM awards it.")}</div>` : ""}
     <div class="vital"><div class="vital-head"><strong>Decision speed</strong><span>fills in ${fmt(fillSeconds, 1)}s</span></div>
       <div class="vital-meter fill"><div data-vital="decision"></div><span class="readout" data-vital="decisionText"></span></div>
       ${calc(`How long until you can act again. Shown at real speed.${at(1, ` ${feeds("REA", "Initiative")}`)}${at(3, ` One more point of REA or Initiative → ${fmt(nextFill, 2)}s.`)}`)}
@@ -1232,6 +1230,19 @@ function phaseMathHTML(c, phase) {
 // (Jason: "show those numbers in the same color as that attribute").
 const attrNum = (key, text) => `<span class="attr-num" style="color:${ATTRIBUTE_COLORS[key]}">${text}</span>`;
 
+// Reverence, as Spaceship Architect shows it: a heading with the count and a
+// row of 10 slots. Only once the GM has awarded the first point.
+function reverenceCardHTML(c) {
+  if (!c.reverenceUnlocked) return "";
+  const r = c.reverence || 0;
+  const slots = Array.from({ length: 10 }, (_, i) => `<span class="reverence-slot ${i < r ? "filled" : ""}"></span>`).join("");
+  return `<div class="reverence-card" aria-label="Reverence ${r}">
+    <div class="reverence-heading"><span>Reverence</span><strong>${r}</strong></div>
+    <div class="reverence-meter" aria-hidden="true">${slots}</div>
+    <small class="reverence-note">Spend ${REROLL_COST} to reroll all the dice of a roll (Exertion dice too). ${r >= REROLL_COST ? "You can reroll." : `You need ${REROLL_COST} to reroll.`} Only the GM awards it.</small>
+  </div>`;
+}
+
 function actionsHTML(c) {
   const punch = actionTiming(c, "punch");
   const impact = punch.preparation.seconds + punch.execution.seconds;
@@ -1244,7 +1255,7 @@ function actionsHTML(c) {
   const tier = viewerTier(c);
   // Values always; how they're worked out at INT 3; the multiplier and
   // timing formulas at INT 6.
-  return `
+  return `${reverenceCardHTML(c)}
     <div class="vital"><div class="vital-head"><strong>Punch</strong><span>${fmt(punch.total, 2)}s total · lands at ${fmt(impact, 2)}s</span></div>
       <div class="punch-demo"><svg viewBox="0 -22 100 122" data-vital="punch"></svg>
         <div class="rows">
@@ -1731,6 +1742,7 @@ function showPartyAtHome() {
   if ($("cabinet").classList.contains("open")) renderSheet();
   hideJoinOverlay();
   checkInsight(me);
+  checkExertion(me);
   checkTutorials(me, { inFight: false });
 }
 
@@ -1765,6 +1777,17 @@ function checkInsight(c) {
   const tier = insightTier(c);
   for (const level of INSIGHT_LEVELS) if (level.tier > seen && level.tier <= tier) queueCard((done) => showInsightCard(c, level, done));
   if (tier > seen) localStorage.setItem(key, String(tier));
+}
+
+// EXERTION UNLOCKED: once per character, the first time it has Exertion
+// (Willpower revealed, at creation or later).
+function checkExertion(c) {
+  if (!c || !(exertionMax(c) > 0)) return;
+  const key = `vector.exertionUnlocked.${c.id}`;
+  if (localStorage.getItem(key)) return;
+  localStorage.setItem(key, "1");
+  const shown = { ...c, exertion: { ...c.exertion, max: exertionMax(c) } };
+  queueCard((done) => showExertionCard(shown, { showSource: insightTier(c) >= 1 }, done));
 }
 
 // Short tutorials the first time something matters (kept in the inbox).

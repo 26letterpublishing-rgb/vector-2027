@@ -181,6 +181,47 @@ export function showAttributeCard(character, { key, unlocked, from, via }, skill
   if (unlocked) saveTutorial(data);
 }
 
+// "EXERTION UNLOCKED!" once a character first has Exertion (Willpower
+// revealed), with a spinning gold d12, the Exertion die.
+export const EXERTION_GOLD = "#ffcf42";
+export function showExertionCard(character, { showSource = false } = {}, onDone = () => {}) {
+  const color = EXERTION_GOLD;
+  const title = "EXERTION UNLOCKED!";
+  const max = character.exertion?.max || 0;
+  let n = 0;
+  const letters = title.split(" ").map((word) => `<span class="word">${[...word].map((ch) => `<span style="--i:${n++}">${escapeHtml(ch)}</span>`).join("")}</span>`).join(" ");
+  const confetti = Array.from({ length: 44 }, (_, i) => {
+    const colors = [color, "#ffffff", "#ffe680", "#fb923c", "#4ade80"];
+    return `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * 0.6).toFixed(2)}s;--t:${(1.6 + Math.random() * 1.4).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg;--c:${colors[i % colors.length]};--w:${(5 + Math.random() * 6).toFixed(1)}px"></i>`;
+  }).join("");
+  const text = "Dig deep when it counts. Spend a point of Exertion to add a d12 to a To-Hit or Dodge roll, or to push through the pain and ignore the penalty from lost Core marks for one roll.";
+  let spinner = null;
+  const { layer, close } = openModal(`
+    <div class="celebrate unlocked exertion" style="--attr:${color}" role="dialog" aria-label="${title}">
+      <div class="rays" aria-hidden="true"></div>
+      <div class="confetti" aria-hidden="true">${confetti}</div>
+      <div class="celebrate-card">
+        <h2 class="burst-title">${letters}</h2>
+        <div class="attr-title"><span class="attr-name">Exertion</span> <span class="attr-key">d12</span></div>
+        <div class="die-stage" aria-label="d12"></div>
+        <div class="attr-rating">Maximum <b>${max}</b> · refills every fight</div>
+        <p class="tagline">Your reserve for the moments that matter.</p>
+        <p class="attr-text">${escapeHtml(text)}</p>
+        <div class="affects">
+          <div><span>Each point spent</span><b>+1d12 to To-Hit or Dodge</b></div>
+          <div><span>Or</span><b>Ignore the lost-✕ penalty</b></div>
+          <div><span>Maximum</span><b>${max}${showSource ? " (from Willpower)" : ""}</b></div>
+        </div>
+        <button class="menu-btn primary" data-ok type="button">Let's go!</button>
+      </div>
+    </div>`, { onClose: () => { spinner?.stop(); onDone(); } });
+  spinner = spinDice(layer.querySelector(".die-stage"), [12], color);
+  layer.querySelector("[data-ok]").addEventListener("click", close);
+  layer.querySelector("[data-ok]").focus({ preventScroll: true });
+  sound.unlockFanfare();
+  saveNote({ key: "exertion-unlocked", title: "Exertion unlocked", text: `${text}\nYour maximum is ${max}. It refills at the start of every fight.` });
+}
+
 // A simple popup (GM message, gift, check result).
 export function showNotice(title, text, color = "#4ade80", kicker = "") {
   const { layer, close } = openModal(`

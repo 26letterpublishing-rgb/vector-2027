@@ -25,6 +25,20 @@ sounds for now, and confirmed red/black for CRITICAL FAIL.
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 — EXERTION UNLOCKED card; Reverence on the Abilities tab
+- **EXERTION UNLOCKED!** (Jason): a celebration card the first time a character has Exertion,
+  meaning Willpower is revealed, at creation or later through XP. It has a spinning gold d12 (the
+  Exertion die colour), the maximum, what a point does (+1d12 to To-Hit or Dodge, or ignore the
+  lost-✕ penalty), and that it refills every fight. "(from Willpower)" shows from INT 2. It shows
+  once per character on that device, appears on the player's home screen after the Willpower
+  unlock card, and is saved to the inbox.
+- **Reverence on the Abilities tab** (Jason: same display as Spaceship Architect): moved from the
+  Vitals tab to the top of Abilities. It copies SA's Reverence card: green "REVERENCE" heading, the
+  count in cyan, and 10 silver slots that fill in (SA's colours and sizes). Under it is one line
+  on rerolls. SA's Gift, −1, Drama Card and Max HP buttons are not in Vector's rules, so they are
+  left out. It still shows only after the GM awards the first point. SA caps Reverence at 10;
+  Vector has no cap yet, so above 10 every slot is full and the number shows the real count.
+
 ## 2026-11-28 — Four more silhouettes
 - Jason asked for four more placeholder silhouettes for character creation. Added a mohawk, a cap
   with a visor, a hair bun, and a big-headed alien with almond eyes (suits the Greys). That makes 7
