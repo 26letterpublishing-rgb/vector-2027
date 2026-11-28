@@ -292,14 +292,33 @@ export function droneSVG(cls = "", carrying = false) {
       <circle cx="78" cy="70" r="3.5" fill="#fb7185" opacity=".7"/><circle cx="122" cy="70" r="3.5" fill="#fb7185" opacity=".7"/>
       <path d="M100 82v${carrying ? 22 : 6}" stroke="#94a3b8" stroke-width="2.5"/>
     </g>
-    ${carrying ? `<g class="cm-drone-box">${packageSVG(74, 102)}</g>` : ""}
+    ${carrying ? `${BOX_DEFS}<g class="cm-drone-box">${packageSVG(72, 102)}</g>` : ""}
   </svg>`;
 }
 
+// A 3D cardboard box (front, top and side faces), coral tape along the top
+// seam, and the little Cart Mart cart printed on the front. 56 × 50 units.
 function packageSVG(x, y) {
-  return `<g transform="translate(${x} ${y})"><rect width="52" height="42" rx="4" fill="#c98a4b"/><rect width="52" height="12" rx="3" fill="#dba366"/><rect x="21" width="10" height="42" fill="#ff6f59"/>
-    <path d="M12 26q14 8 28 0" fill="none" stroke="#0f2f36" stroke-width="3" stroke-linecap="round"/><path d="M36 22l5 4-6 3" fill="none" stroke="#0f2f36" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+  return `<g transform="translate(${x} ${y})">
+    <path d="M42 12L56 2v38L42 50z" fill="#a8703a"/>
+    <path d="M0 12L14 2h42L42 12z" fill="#e3b07a"/>
+    <rect x="0" y="12" width="42" height="38" fill="#c98a4b"/>
+    <rect x="0" y="12" width="42" height="38" fill="url(#cmBoxShade)"/>
+    <path d="M18 12L32 2h8L26 12z" fill="#ff8f7d"/>
+    <rect x="18" y="12" width="8" height="7" fill="#ff6f59"/>
+    <path d="M0 12h42M42 12L56 2M42 12v38" fill="none" stroke="#8a5a2b" stroke-width="1" stroke-linejoin="round" opacity=".6"/>
+    <g fill="none" stroke="#0f2f36" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 27h3M5 31h3M6 35h3"/>
+      <path d="M11 24h3l3 12h14l3-9H16"/>
+    </g>
+    <path d="M17 27h17l-3 9H19z" fill="#ff6f59"/>
+    <circle cx="23" cy="30.5" r=".9" fill="#0f2f36"/><circle cx="28" cy="30.5" r=".9" fill="#0f2f36"/>
+    <path d="M23.5 32.6q2 1.3 4 0" fill="none" stroke="#0f2f36" stroke-width=".9" stroke-linecap="round"/>
+    <circle cx="20" cy="40" r="1.8" fill="#0f2f36"/><circle cx="30" cy="40" r="1.8" fill="#0f2f36"/>
+  </g>`;
 }
+// Shading for the box's front face (once per page).
+const BOX_DEFS = `<defs><linearGradient id="cmBoxShade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient></defs>`;
 
 // A loud doorbell "DING… DONG" (high note, then low), bell-like: a pure tone
 // plus a few ringing overtones that fade slowly. `delay` in seconds.
@@ -349,7 +368,7 @@ export function showDroneDelivery(orders, name = "", onDone = () => {}) {
       <div class="cm-deliv-sky">
         <span class="cm-cloud c1"></span><span class="cm-cloud c2"></span><span class="cm-cloud c3"></span>
         <div class="cm-deliv-drone">${droneSVG("", false)}<span class="cm-tether"></span></div>
-        <div class="cm-deliv-box">${`<svg viewBox="0 0 60 50" aria-hidden="true">${packageSVG(4, 4)}</svg>`}</div>
+        <div class="cm-deliv-box">${`<svg viewBox="0 0 62 56" aria-hidden="true">${BOX_DEFS}${packageSVG(3, 3)}</svg>`}</div>
         <div class="cm-deliv-ground"></div>
         <div class="cm-deliv-sparkles">${Array.from({ length: 14 }, (_, i) => `<i style="--a:${(i / 14) * 360}deg;--d:${(i % 4) * 60}ms"></i>`).join("")}</div>
         <div class="cm-deliv-ding">DING DONG!</div>

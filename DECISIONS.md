@@ -1140,6 +1140,9 @@ even mid-fight**.
   the logo is a grinning coral cart with mint speed streaks and a gold
   twinkle. Palette moved off navy/orange/yellow to deep teal, coral and
   mint buttons.
+- The package lost its swoosh too (Jason caught it): it's now a 3D box
+  (shaded top, front and side), coral tape along the top seam, and the
+  little Cart Mart cart printed on the front ("i like that").
 - The 🚁 emoji faces left, so it's mirrored everywhere to fly forward.
 - **Tracking meter** (Jason): it jumps Ordered → Packed with a white dot
   (first 10% of the delivery time ordered, next 15% packed); only "In the
