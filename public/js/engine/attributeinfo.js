@@ -48,10 +48,10 @@ export const ATTRIBUTE_INFO = {
     tagline: "Grit.",
     // Jason, 2026-11-28: say what WIL is rolled for, then that it unlocks
     // Exertion (whose own EXERTION UNLOCKED card follows this one).
-    text: "Willpower is rolled to hold your nerve: resisting fear, pressure and temptation, and pushing on when your body wants to quit. It also unlocks Exertion.",
+    text: "Willpower is rolled to hold your nerve: resisting fear, pressure and temptation, and pushing on when your body wants to quit. It also unlocks....",
     affects: (c) => [
       ["Willpower roll", dice(attributeDice(c, "WIL"))],
-      ["Unlocks", `Exertion (${exertionMax(c)})`],
+      ["Unlocks", "…"], // revealed by the EXERTION UNLOCKED card that follows
     ],
   },
   INT: {

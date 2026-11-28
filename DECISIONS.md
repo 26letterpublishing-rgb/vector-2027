@@ -27,8 +27,8 @@ handoffs where they disagree. Newest rulings at the top of each date.
 
 ## 2026-11-28 — Attribute definitions: Jason's review
 - **Willpower** says what it's rolled for (holding your nerve: fear, pressure, temptation,
-  pushing on), then "It also unlocks Exertion". Its rows are the Willpower roll and "Unlocks:
-  Exertion". Pressing **Awesome!** on the Willpower unlock opens **EXERTION UNLOCKED!** straight
+  pushing on), then literally "It also unlocks...." (Jason), a teaser. Its rows are the
+  Willpower roll and "Unlocks: …". Pressing **Awesome!** on the Willpower unlock opens **EXERTION UNLOCKED!** straight
   away, with the Exertion rules. This happens at creation and on an XP purchase. It isn't shown
   again later on the home screen.
 - **Perception** no longer says "once weapons arrive". It says Perception raises the Firearms
