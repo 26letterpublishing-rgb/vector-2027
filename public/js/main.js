@@ -721,6 +721,7 @@ function openSheet(tab) {
   if (cabinet.classList.contains("open") && app.sheetTab === tab) { closePanels(); return; }
   closePopovers();
   app.sheetTab = tab;
+  cabinet.dataset.tab = tab; // colours the open panel to match its tab
   cabinet.classList.add("open");
   $("scrim").classList.add("on");
   renderSheet();

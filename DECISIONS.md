@@ -144,6 +144,10 @@ handoffs where they disagree. Newest rulings at the top of each date.
   Attributes, Vitals, Network, Equipment (Visual Design handoff idea, now settled).
   All tab names stay visible on the right edge. Opening one slides its panel out
   and the tabs ride along on the panel's left edge.
+- **Tabs are tall and colour-coded** (2026-11-28): each is about a quarter of the
+  screen height (84–160 px). Attributes violet `#ad86ff`, Vitals rose `#fb7185`,
+  Network yellow `#f7d85b`, Equipment cyan `#45d7ff`. The open tab glows, and its
+  panel's left edge and title take the same colour.
 - **No History pull-out.** History is only the green card on the main screen.
   It scrolls back through older lines.
 - **Attribute cards copy the old Codex sheet look** (`character-sheet.css`

@@ -275,19 +275,40 @@ button:disabled { cursor: default; }
   transition: transform .35s cubic-bezier(.2, .9, .2, 1);
 }
 .cabinet.open { transform: none; }
+/* Tabs fill most of the screen height and are colour-coded. */
 .cabinet-tabs {
-  pointer-events: auto; display: flex; flex-direction: column; gap: 4px;
-  margin-top: 210px; width: 34px; flex: none;
+  pointer-events: auto; display: flex; flex-direction: column; gap: 6px;
+  margin-top: max(96px, 14vh); width: 36px; flex: none;
 }
 .cabinet-tabs button {
-  height: 76px; border: 1px solid var(--border); border-right: 0; border-radius: 10px 0 0 10px;
-  background: var(--panel); color: var(--muted); padding: 0;
-  display: grid; place-items: center; font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
-  transition: background .2s, color .2s, height .25s;
+  --tab: var(--green);
+  height: clamp(84px, calc((100vh - 200px) / 4), 160px);
+  border: 1px solid color-mix(in srgb, var(--tab) 45%, #1a2620); border-right: 0; border-radius: 12px 0 0 12px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tab) 14%, #0e1512), #0e1512);
+  color: color-mix(in srgb, var(--tab) 80%, #ffffff); padding: 0;
+  display: grid; place-items: center; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--tab) 55%, transparent);
+  transition: background .2s, color .2s, height .25s, box-shadow .2s;
 }
+.cabinet-tabs button[data-tab="attributes"] { --tab: #ad86ff; }
+.cabinet-tabs button[data-tab="vitals"] { --tab: #fb7185; }
+.cabinet-tabs button[data-tab="network"] { --tab: #f7d85b; }
+.cabinet-tabs button[data-tab="equipment"] { --tab: #45d7ff; }
 .cabinet-tabs button span { writing-mode: vertical-rl; transform: rotate(180deg); }
-.cabinet-tabs button.on { background: #10261a; color: var(--green); box-shadow: inset 2px 0 0 var(--green); }
-.cabinet.open .cabinet-tabs button:not(.on) { height: 62px; opacity: .85; }
+.cabinet-tabs button:hover { background: linear-gradient(90deg, color-mix(in srgb, var(--tab) 24%, #0e1512), #0e1512); }
+.cabinet-tabs button.on {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tab) 32%, #0e1512), color-mix(in srgb, var(--tab) 12%, #0e1512));
+  color: #fff; box-shadow: inset 4px 0 0 var(--tab), 0 0 14px color-mix(in srgb, var(--tab) 35%, transparent);
+}
+.cabinet.open .cabinet-tabs button:not(.on) { opacity: .8; }
+/* The open panel picks up its tab's colour. */
+.cabinet { --tab: var(--green); }
+.cabinet[data-tab="attributes"] { --tab: #ad86ff; }
+.cabinet[data-tab="vitals"] { --tab: #fb7185; }
+.cabinet[data-tab="network"] { --tab: #f7d85b; }
+.cabinet[data-tab="equipment"] { --tab: #45d7ff; }
+.cabinet.open .cabinet-panel { border-left: 2px solid var(--tab); box-shadow: -10px 0 30px color-mix(in srgb, var(--tab) 12%, transparent); }
+.cabinet .cabinet-panel h2 { color: var(--tab); }
 .cabinet-panel {
   pointer-events: auto; position: relative; width: var(--panel-w); height: 100%; overflow-y: auto;
   background: #070b09; border-left: 1px solid var(--border); padding: 14px 14px 24px;
