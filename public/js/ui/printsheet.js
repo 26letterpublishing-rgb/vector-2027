@@ -31,7 +31,7 @@ function dieSVG(sides, color) {
     12: "50,4 88,22 96,62 70,94 30,94 4,62 12,22",
   };
   const points = shapes[sides] || shapes[6];
-  return `<svg class="die" viewBox="0 0 100 100" aria-hidden="true"><polygon points="${points}" fill="#fff" stroke="${color}" stroke-width="7" stroke-linejoin="round"/><text x="50" y="${sides === 4 ? 72 : 62}" text-anchor="middle">d${sides}</text></svg>`;
+  return `<svg class="die" viewBox="0 0 100 100" aria-hidden="true"><polygon points="${points}" fill="#f1f1ef" stroke="${color}" stroke-width="7" stroke-linejoin="round"/><text x="50" y="${sides === 4 ? 72 : 62}" text-anchor="middle">d${sides}</text></svg>`;
 }
 
 // Only revealed Attributes print (Jason, 2026-11-28: no "Unrevealed" cards).
@@ -172,6 +172,41 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
   .net-row b { text-align: right; }
   .notes { flex: 1; background-image: repeating-linear-gradient(transparent 0 .3in, #c9c4cf .3in calc(.3in + 1px)); background-position: 0 .05in; }
   .foot { display: flex; justify-content: space-between; font-size: 7pt; color: #6b6670; border-top: 1px solid #bbb; padding-top: 4px; margin-top: auto; }
+
+  /* ---- Jason's print style (2026-11-28) ----
+     Soft grays instead of solid black bars, no pure-white data boxes, and
+     slight gradients everywhere (like his other games' sheets). */
+  .page { background: linear-gradient(180deg, #f3f3f1 0%, #e9e9e6 100%); color: #26262a; }
+  .head { border: 1.5px solid #7a7a7e; border-radius: 6px; overflow: hidden; background: linear-gradient(180deg, #ededeb, #dcdcd9); }
+  .brand { background: linear-gradient(135deg, #5c5c62 0%, #3f3f45 100%); }
+  .brand span { color: #f5c6de; }
+  .portrait { border-left-color: #a8a8aa; }
+  .field b { background: linear-gradient(180deg, #f4f4f2, #e3e3e0); border: 1px solid #b9b9b9; border-radius: 3px; padding: 1px 6px; margin-top: 1px; }
+  .field { border-bottom: 0; }
+  .panel { border: 1.2px solid #8a8a8e; background: linear-gradient(180deg, #f1f1ef 0%, #e4e4e1 100%); }
+  .panel h2 { color: #2c2c30; background: linear-gradient(180deg, #d9d9d7 0%, #bdbdba 100%); border-bottom: 1px solid #9a9a9c; }
+  .panel h2 small { color: #55555a; }
+  .attr { border-color: #a5a5a8; background: linear-gradient(90deg, #dcdcd9 0%, #f0f0ee 55%, #e6e6e3 100%); }
+  .attr-rating { border-left-color: #b5b5b5; background: linear-gradient(180deg, #ececea, #dadad7); }
+  .die polygon { fill: #f1f1ef; }
+  .die text { fill: #2c2c30; }
+  .mark-s, .mark-c { border-color: #4a4a50; background: linear-gradient(180deg, #f5f5f3, #e2e2df); }
+  .mark-c::before, .mark-c::after { background: #4a4a50; }
+  .lost { background: linear-gradient(180deg, #6a6a70, #45454b); }
+  .lost::before, .lost::after { background: #ececea; }
+  .stat, .res { border-bottom-color: #bdbdbd; }
+  .ex-track span.lost { background: linear-gradient(180deg, #f5f5f3, #e2e2df); }
+  .ex-track span:not(.lost) { background: linear-gradient(180deg, #ffe08a, #f2c14e); }
+  .rev-track span { background: linear-gradient(180deg, #f5f5f3, #e2e2df); border-color: #6b6b70; }
+  .rev-track span.on { background: linear-gradient(180deg, #d4d4d4, #8f8f94); }
+  .skill { border-bottom-color: #a5a5a8; }
+  .sil { border-color: #8a8a8e; background: linear-gradient(160deg, #d6d9d6 0%, #b9bdb9 100%); }
+  .net-bar { border-color: #6b6b70; background: linear-gradient(180deg, #f2f2f0, #e0e0dd); }
+  .net-bar i { background: linear-gradient(180deg, #7a7a80, #4c4c52); }
+  .score { border-top-color: #bdbdbd; }
+  .score .credit b { color: #2c2c30; }
+  .notes { background-image: repeating-linear-gradient(transparent 0 .3in, #b4b4b8 .3in calc(.3in + 1px)); }
+  .foot { border-top-color: #a8a8aa; }
   @media print {
     html, body { background: #fff; } body { padding: 0; }
     .toolbar { display: none; }
@@ -235,7 +270,7 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
     </header>
 
     <section class="panel"><h2>Network ID</h2><div class="body net-card">
-      <div class="sil">${silhouetteSVG(p.silhouette || 0)}</div>
+      <div class="sil">${silhouetteSVG(p.silhouette || 0, { color: "#5f6661" })}</div>
       <div>
         <div class="id-grid">
           <div class="field"><span>Name</span><b>${escapeHtml(name)}</b></div>

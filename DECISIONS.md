@@ -1056,6 +1056,11 @@ second side."
   new ones; long lists go to 3 tighter columns), XP, Karma, Reverence track,
   Abilities, Items. Side 2: Network ID with silhouette, Vector Score and only
   the Network ratings the player can see, plus lined Notes.
+- **Print style** (Jason, 2026-11-28, for all printed sheets): "I don't like
+  100% black bars to be used often, and I don't like data boxes to have 100%
+  white. I also prefer slight gradients." So: soft gray gradient title bars
+  with dark text, a dark-gray (not black) gradient logo block, light-gray
+  gradient page, panels and data boxes, gray lines, gray silhouette.
 - Where: GM lobby → new **Settings** tab (Print / Export each character,
   Load from file → give to a player, player requests). Fight screen
   Settings → **Character sheet** (players: their own character, Load
