@@ -672,6 +672,23 @@ tick loop (~2156–2213), `interruptActiveTurn()` (~1554), `addProgress` (~1895)
   Attribute's colour, with the exact calculation in small text under each
   line (e.g. ×1.2 = 1 + 0.1 × STR 2 × (STR 2 − 1)).
 
+### Vitals tab shows the system's math (2026-11-28)
+- Jason: the system's nuances should be on the sheet for players who look,
+  so they can spend points wisely. Vitals now shows:
+  - **HP** with the pie's icons (flat): blue ○ Stability, pink ✕ Core, lost
+    marks as holes.
+  - **Threshold** = HTH Rating × largest Health die, with the real numbers,
+    what it means per hit (1 mark per Threshold of damage, rounded up), and
+    **what each Health purchase would make it** (e.g. grow d4→d6 (6 XP) → 12
+    vs add a d4 (4 XP) → 8). Hidden HTH: every damage point breaks a mark.
+  - Core penalty, Exertion, Reverence, Decision speed (curve with numbers and
+    "one more point → …"), Command Window, Move Speed: each with its exact
+    calculation in Attribute colours.
+- **Open question:** Jason mentioned Threshold being based on HTH *and
+  Resilience*. No document gives Resilience a role in the Threshold (the
+  Deep Dive: "no universal derived Resilience value"), so the sheet says
+  "Resilience doesn't change the Threshold yet" until Jason decides.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

@@ -11,7 +11,8 @@ import {
 } from "./engine/rules.js";
 import { createBoard, hexCenter, sameHex } from "./engine/hexgrid.js";
 import { HexMap } from "./ui/map.js";
-import { ringSVG, rotationFor } from "./ui/rings.js";
+import { ringSVG, rotationFor, markIconSVG } from "./ui/rings.js";
+import { ratingForDice } from "./engine/dice.js";
 import { stopwatchSVG, miniDialStyle, PHASE_COLORS } from "./ui/stopwatch.js";
 import { HistoryCard, Telemetry, clockText, escapeHtml } from "./ui/history.js";
 import { openPrompt, openPhysicalDice, closePrompt, isPromptOpen, promptKey } from "./ui/rollprompt.js";
@@ -1045,11 +1046,58 @@ function exertionMeterHTML(current, maximum) {
   }).join("");
 }
 
+// What the Health Threshold would become after each Health purchase, so a
+// player can see which one helps most (e.g. growing a die beats adding one).
+function thresholdChoices(c) {
+  const hth = c.attributes.HTH;
+  if (!hth?.visible) return [];
+  return attributeOptions(c, "HTH").map((o) => {
+    const dice = o.type === "die-add" ? [...hth.dice, 4] : hth.dice.map((d, i) => (i === o.index ? d + 2 : d));
+    const rating = ratingForDice(dice);
+    return { label: o.type === "die-add" ? "add a d4" : `grow a d${o.from} → d${o.to}`, cost: o.cost, rating, largest: Math.max(...dice), threshold: rating * Math.max(...dice) };
+  });
+}
+
+// Small "how it's worked out" lines under each vital (Jason: the system's
+// nuances should be on the sheet for players who look for them).
+const calc = (html) => `<small class="calc">${html}</small>`;
+
 function vitalsHTML(c) {
-  const marks = `${"<span class='o'>O</span>".repeat(c.hp.stability)}${"<span class='o lost'>O</span>".repeat(CONFIG.stabilityMarks - c.hp.stability)}${"<span class='x'>X</span>".repeat(c.hp.core)}${"<span class='x lost'>X</span>".repeat(CONFIG.coreMarks - c.hp.core)}`;
+  const lostS = CONFIG.stabilityMarks - c.hp.stability;
+  const lostC = CONFIG.coreMarks - c.hp.core;
+  const marks = `<span class="mark-row">${Array.from({ length: CONFIG.stabilityMarks }, (_, i) => markIconSVG("S", i >= c.hp.stability)).join("")}</span>
+    <span class="mark-row">${Array.from({ length: CONFIG.coreMarks }, (_, i) => markIconSVG("C", i >= c.hp.core)).join("")}</span>`;
   const fillSeconds = CONFIG.atbThreshold / Math.max(0.01, decisionSpeed(c));
   const command = commandWindowSeconds(c);
   const speed = moveSpeed(c);
+  const hthShown = c.attributes.HTH?.visible;
+  const hth = attributeRating(c, "HTH");
+  const hthDice = attributeDice(c, "HTH");
+  const largest = Math.max(...hthDice);
+  const threshold = hpThreshold(c);
+  const t = threshold ?? 1;
+  const example = t * 2 + 1;
+  const resilience = c.skills.Resilience || 0;
+  const choices = thresholdChoices(c);
+  const thresholdBlock = hthShown
+    ? `<div class="vital-head"><strong>Threshold</strong><span>${attrNum("HTH", threshold)} damage per mark</span></div>
+      ${calc(`Threshold = HTH Rating ${attrNum("HTH", hth)} × largest Health die d${attrNum("HTH", largest)} = ${attrNum("HTH", threshold)}`)}
+      ${calc(`A hit breaks 1 mark for every ${threshold} damage, rounded up: ${example} damage breaks ${Math.ceil(example / t)} marks. Stability ○ marks go first, then Core ✕.`)}
+      ${calc(`Resilience ${resilience} (an HTH Skill) doesn't change the Threshold yet.`)}
+      ${choices.length ? `<div class="what-if">${choices.map((o) => `<span>${o.label} (${o.cost} XP) → Rating ${attrNum("HTH", o.rating)} × d${attrNum("HTH", o.largest)} = <b>${attrNum("HTH", o.threshold)}</b></span>`).join("")}</div>` : ""}`
+    : `<div class="vital-head"><strong>Threshold</strong><span>1 damage per mark</span></div>
+      ${calc("Health (HTH) isn't revealed yet, so every point of damage breaks one mark. Once Health is revealed, Threshold = HTH Rating × your largest Health die (4 at Rating 1).")}`;
+  const exertionMath = c.attributes.WIL?.visible
+    ? `1 + WIL Rating ${attrNum("WIL", attributeRating(c, "WIL"))} ÷ ${CONFIG.exertion.perWillpower}, rounded down = ${attrNum("WIL", c.exertion.max)}`
+    : "Willpower (WIL) isn't revealed yet: no Exertion until it is.";
+  const rea = attributeRating(c, "REA");
+  const init = c.skills.Initiative || 0;
+  const { scale, offset, power, minimumSeconds } = CONFIG.decisionFill;
+  const nextFill = Math.max(minimumSeconds, scale * Math.pow(rea + init + 1 + offset, -power));
+  const intR = attributeRating(c, "INT");
+  const aware = c.skills.Awareness || 0;
+  const dex = attributeRating(c, "DEX");
+  const ath = c.skills.Athletics || 0;
   // A straight row of pointy-top hexes (flat-top rotated 90°) so they line up horizontally.
   const w = Math.sqrt(3) * DEMO_HEX_R;
   const rowW = w * DEMO_HEXES + 8;
@@ -1062,24 +1110,30 @@ function vitalsHTML(c) {
     return `<polygon class="mh" points="${pts}"/>`;
   }).join("");
   return `
-    <div class="vitals"><div class="marks">${marks}</div>
-      <div class="sub" style="color:var(--muted)">Threshold ${hpThreshold(c) ?? "hidden"} per mark · Core penalty −${corePenalty(c)}</div></div>
+    <div class="vital"><div class="vital-head"><strong>HP</strong><span>${c.hp.stability} ○ · ${c.hp.core} ✕</span></div>
+      <div class="marks">${marks}</div>
+      ${calc(`${CONFIG.stabilityMarks} Stability ○ and ${CONFIG.coreMarks} Core ✕. ${lostS || lostC ? `Lost: ${lostS} ○, ${lostC} ✕.` : "None lost."} All marks come back at the start of every fight.`)}</div>
+    <div class="vital">${thresholdBlock}</div>
+    <div class="vital"><div class="vital-head"><strong>Core penalty</strong><span>${corePenalty(c) ? `−${corePenalty(c)}` : "none"}</span></div>
+      ${calc(`−1 on To-Hit and Dodge rolls for each lost ✕ Core mark (${lostC} lost). Damage rolls aren't affected. Spend 1 Exertion in a roll window to ignore it for that roll.`)}</div>
     <div class="vital"><div class="vital-head"><strong>Exertion</strong><span>${c.exertion.current}/${c.exertion.max}</span></div>
       <div class="exertion-meter" aria-label="Exertion ${c.exertion.current} of ${c.exertion.max}">${exertionMeterHTML(c.exertion.current, c.exertion.max)}</div>
-      <small>1 + WIL ÷ 2 · spend 1 to add a d12 to an Attribute roll</small></div>
+      ${calc(`${exertionMath}. Each point adds a d12 to a To-Hit or Dodge roll, or ignores the Core penalty. Full again at the start of every fight.`)}</div>
     ${c.reverenceUnlocked ? `<div class="vital"><div class="vital-head"><strong>Reverence</strong><span>${c.reverence || 0}</span></div>
-      <small>Spend 2 to reroll a roll. Awarded by the GM.</small></div>` : ""}
+      ${calc("Spend 2 to reroll all the dice of a roll (Exertion dice too). Only the GM awards it.")}</div>` : ""}
     <div class="vital"><div class="vital-head"><strong>Decision speed</strong><span>fills in ${fmt(fillSeconds, 1)}s</span></div>
       <div class="vital-meter fill"><div data-vital="decision"></div><span class="readout" data-vital="decisionText"></span></div>
-      <small>Smooth curve of REA + Initiative (${attributeRating(c, "REA")} + ${c.skills.Initiative}). Shown at real speed.</small></div>
+      ${calc(`fill = ${scale} × (REA ${attrNum("REA", rea)} + Initiative ${attrNum("INT", init)} + ${offset})<sup>−${power}</sup> = ${fmt(fillSeconds, 2)}s (never under ${fmt(minimumSeconds, 1)}s). One more point of REA or Initiative → ${fmt(nextFill, 2)}s. Shown at real speed.`)}</div>
     <div class="vital"><div class="vital-head"><strong>Command Window</strong><span>${c.team === "pc" ? `${command}s to choose` : "GM: no limit"}</span></div>
       ${c.team === "pc" ? `<div class="vital-meter drain"><div data-vital="command"></div><span class="readout" data-vital="commandText"></span></div>` : ""}
-      <small>INT × 8 + Awareness × 12. Shown at real speed.</small></div>
+      ${calc(c.team === "pc"
+        ? `INT ${attrNum("INT", intR)} × ${CONFIG.commandWindow.attributeWeight} + Awareness ${attrNum("PER", aware)} × ${CONFIG.commandWindow.skillWeight} = ${command}s. If it runs out, everyone else starts moving again at 0.2× speed, and at the next event you lose your turn. Shown at real speed.`
+        : "Only player characters have a Command Window (INT × 8 + Awareness × 12). The GM's NPCs wait as long as the GM needs.")}</div>
     <div class="vital"><div class="vital-head"><strong>Move Speed ${speed}</strong><span>${fmt(CONFIG.secondsPerMoveSpeed / speed, 2)}s per hex</span></div>
       <svg class="move-demo" viewBox="0 0 ${rowW.toFixed(1)} ${DEMO_HEX_R * 2 + 6}">${hexes}
         <g data-vital="walker"><g transform="rotate(0)"><svg x="-14" y="-14" width="28" height="28" viewBox="0 0 64 64" overflow="hidden" data-vital="walkerFrame"><image href="assets/sprites/${c.sprite}-256x64.png" width="256" height="64" preserveAspectRatio="none"/></svg></g></g>
       </svg>
-      <small>ceil(DEX ÷ 2) + Athletics. Walking ten hexes at real speed.</small></div>`;
+      ${calc(`ceil(DEX ${attrNum("DEX", dex)} ÷ 2) + Athletics ${attrNum("HTH", ath)} = ${speed}. A hex takes ${CONFIG.secondsPerMoveSpeed} ÷ ${speed} = ${fmt(CONFIG.secondsPerMoveSpeed / speed, 2)}s. Walking ten hexes at real speed.`)}</div>`;
 }
 
 // ---------- Actions & Abilities tab ----------

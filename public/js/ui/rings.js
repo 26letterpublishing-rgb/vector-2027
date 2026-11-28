@@ -86,6 +86,12 @@ function paintedIcon(t, y, scale, inner) {
   return `<g transform="${m}">${inner}</g>`;
 }
 
+// One HP mark as a flat, standalone icon (the same drawing as on the ring,
+// without the wall's curve): "S" Stability ○ or "C" Core ✕; lost = a hole.
+export function markIconSVG(type, lost = false, size = 18) {
+  return `<svg class="mark-icon ${type === "S" ? "s" : "c"}${lost ? " lost" : ""}" width="${size}" height="${size}" viewBox="-6 -6 12 12" aria-hidden="true">${shadowed(type, lost)}</svg>`;
+}
+
 const shadowed = (type, lost) => (lost ? iconShape(type, null, true)
   : `<g transform="translate(.6 .8)" opacity=".6">${iconShape(type, { fill: "#000", stroke: "#000" })}</g>${iconShape(type, ICON_COLORS[type])}`);
 

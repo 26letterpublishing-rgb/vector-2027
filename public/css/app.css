@@ -455,6 +455,15 @@ body.guest #viewGm, body.guest .gm-only, body.guest .pc-pill { display: none; }
 .punch-demo .rows div { flex-wrap: wrap; row-gap: 1px; margin-bottom: 5px; }
 .punch-demo .rows .calc { display: block; flex-basis: 100%; color: var(--muted); font-size: 10px; line-height: 1.4; font-weight: 400; }
 
+/* Vitals: HP marks drawn like the pie's icons (flat), and the math lines. */
+.vital .marks { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 2px; }
+.vital .mark-row { display: flex; gap: 3px; flex-wrap: wrap; }
+.vital .mark-icon { flex: none; overflow: visible; }
+.vital small.calc { margin-top: 3px; line-height: 1.45; }
+.vital small.calc sup { font-size: 8px; }
+.what-if { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: rgba(109, 226, 147, .07); border: 1px dashed rgba(109, 226, 147, .35); font-size: 10.5px; color: var(--muted); }
+.what-if b { font-weight: 700; }
+
 /* ---------- player's home + spending XP on the side sheet ---------- */
 .pulse-dot-inline { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--green); margin-right: 8px; vertical-align: 1px; animation: homePulse 1.6s ease-in-out infinite; }
 @keyframes homePulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, .6); } 50% { box-shadow: 0 0 0 7px rgba(74, 222, 128, 0); } }
