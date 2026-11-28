@@ -1063,6 +1063,7 @@ function renderRings(dt, show = null) {
   // The ring grows while the show is on, and jolts each time a mark breaks.
   const wrap = $("ring").closest(".ring-wrap");
   wrap.classList.toggle("ring-showing", Boolean(show?.turning));
+  wrap.classList.toggle("ring-calm", Boolean(show?.calm)); // early-game hit: a modest lift, no glow
   const jolt = show && show.lastPopAge < 90 ? (1 - show.lastPopAge / 90) * 3 : 0;
   $("ring").style.translate = jolt ? `${((Math.random() - 0.5) * 2 * jolt).toFixed(1)}px ${((Math.random() - 0.5) * 2 * jolt).toFixed(1)}px` : "";
   const u = units.find((x) => x.id === focusId) || combat.unit(focusId);
@@ -1476,6 +1477,9 @@ setInterval(() => {
 
 // Explore Features: sample hits that show the multiplier slams at every size.
 const DAMAGE_PREVIEWS = [
+  // Early game: calm and plain (1-20).
+  { label: "Tiny", raw: 2, critical: false, multipliers: [] },
+  { label: "Early crit", raw: 3, critical: true, multipliers: [{ key: "phase", label: "Execution", value: 1.5 }, { key: "crit", label: "Critical", value: 2 }] },
   { label: "Small", raw: 9, critical: false, multipliers: [{ key: "str", label: "Strength", value: 1.2 }, { key: "phase", label: "Recovery", value: 2 }] },
   { label: "Thousands", raw: 420, critical: true, multipliers: [{ key: "phase", label: "Execution", value: 1.5 }, { key: "str", label: "Strength", value: 1.6 }, { key: "crit", label: "Critical", value: 2 }] },
   { label: "6 figures", raw: 23000, critical: true, multipliers: [{ key: "phase", label: "Recovery", value: 2 }, { key: "crit", label: "Critical", value: 2 }, { key: "str", label: "Strength", value: 2.2 }] },
@@ -1904,7 +1908,8 @@ combat.on((event) => {
   if (event.type === "log" && event.entry.kind === "miss") sound.miss();
   if (event.type === "damage") {
     map.flash(event.targetId);
-    if (event.critical) map.burst(combat.unit(event.targetId).pos);
+    // A calm early-game critical (20 or less) doesn't burst on the map.
+    if (event.critical && event.amount > 20) map.burst(combat.unit(event.targetId).pos);
     const ringEl = $("ring");
     ringEl.classList.remove("ring-hit"); void ringEl.getBoundingClientRect(); ringEl.classList.add("ring-hit");
   }

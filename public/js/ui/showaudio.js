@@ -47,6 +47,9 @@ export function playShowAudio(plan, event) {
   bus.connect(limiter(-9)).connect(sound.crusher);
   const busClean = ctx.createGain();              // deep booms stay clean (crushing turns sub-bass to fizz)
   busClean.connect(limiter(-6)).connect(sound.master);
+  // Early-game hits (1-20) are calm: quieter, and no critical sparkle chime.
+  const calm = event.amount > 0 && event.amount <= 20;
+  if (calm) { bus.gain.value = 0.45; busClean.gain.value = 0.45; }
   const nodes = [];
 
   const tone = (type, f0, f1, start, dur, gain, { clean: isClean = false, attack = 0.006 } = {}) => {
@@ -122,7 +125,7 @@ export function playShowAudio(plan, event) {
         tone("sawtooth", f * (1 + detune / 1200), f * 0.94, slam + 0.03, 1.5, 0.07, { attack: 0.08 });
       }
     }
-    if (crit && !steps.some((st) => st.key === "crit")) sparkle(slam);
+    if (crit && !calm && !steps.some((st) => st.key === "crit")) sparkle(slam);
   }
 
   // ---- multiplier slams: each one heavier than the last ----
@@ -145,7 +148,7 @@ export function playShowAudio(plan, event) {
       }
       tone("sine", 70, 20, at + 0.25, 1.4, 0.8, { clean: true, attack: 0.01 });
     }
-    if (st.key === "crit") sparkle(at);
+    if (st.key === "crit" && !calm) sparkle(at);
   });
 
   // ---- count-up ticks, then the lock chime ----

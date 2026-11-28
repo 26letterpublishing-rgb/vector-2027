@@ -1156,6 +1156,24 @@ even mid-fight**.
 - Exported character files keep items (with their Cart Mart link) but not
   orders still in the air.
 
+## Calm early-game damage (2026-11-28)
+Jason: "damage from 1 to around 20 should have a much calmer, almost boring
+animation. Still slowly getting more exciting with higher numbers, but
+remove the rainbow effect and make these numbers very 'boring' in
+comparison."
+- **1-20 is the calm tier:** plain off-white number with a thin outline, no
+  rainbow (critical hits too: plain "Critical hit" text), no glow, no
+  colour-split, no jitter; it fades in instead of slamming. Flash is a light
+  dimming; sparks 0-6; shake 0 px at 1 up to 2 px at 20; multiplier chips
+  flat grey and slide in; the ring lifts a little with no glow; no map
+  burst on a critical; sound at about 45% volume with no critical sparkle.
+- **Warms up toward 20:** the outline goes from grey toward pink and a faint
+  glow creeps in.
+- **21 and up** is the usual show. A hit that starts calm and is multiplied
+  past 20 switches over mid-show.
+- Explore → Vitals → Preview damage show: new **Tiny** (2) and **Early crit**
+  (3 → 9) buttons.
+
 ## Damage safety net (2026-11-28)
 Jason: "If I know my players well enough, they will find a way to break this
 game. Do we have a safety net in place for when numbers reach into the

@@ -25,8 +25,11 @@ test("×1 multipliers are skipped and a plain hit has no slams", () => {
 });
 
 test("tiers and earthquakes escalate; past a million is its own tier", () => {
-  assert.deepEqual([5, 500, 5000, 500000, 5000000].map(damageTier), ["small", "big", "huge", "mythic", "cosmic"]);
-  const q = [5, 500, 5000, 500000, 5000000].map(quakeSize);
+  // 1-20 is the calm early-game tier (Jason): almost boring, warming up toward 20.
+  assert.deepEqual([5, 20, 21, 500, 5000, 500000, 5000000].map(damageTier), ["calm", "calm", "small", "big", "huge", "mythic", "cosmic"]);
+  assert.equal(quakeSize(1), 0, "a 1-damage hit doesn't shake the screen");
+  assert.ok(quakeSize(20) <= 2, "even 20 is only a nudge");
+  const q = [5, 20, 50, 500, 5000, 500000, 5000000].map(quakeSize);
   for (let i = 1; i < q.length; i += 1) assert.ok(q[i] > q[i - 1], q.join(", "));
 });
 

@@ -850,3 +850,34 @@ body.reduced .dmg-mult { animation-duration: .2s; }
 .play-clock { color: #ffb84d; }
 .play-clock.stopped { opacity: .55; }
 .play-clock.stopped small::after { content: " · paused"; }
+
+/* ---- Calm tier: early-game damage 1-20 (Jason, 2026-11-28: "much calmer,
+   almost boring ... remove the rainbow effect"). --calm-k runs 0 (1 damage)
+   to 1 (20 damage): the outline warms from grey toward pink and a faint glow
+   creeps in, so it still gets a little more exciting toward 20. ---- */
+.dmg-layer.calm .dmg-flash, .dmg-layer.calm .dmg-flash.crit, .dmg-layer.calm .dmg-flash.again {
+  background: radial-gradient(circle at 50% 35%, rgba(0, 0, 0, .05), rgba(0, 0, 0, .32) 100%) !important;
+  animation: dmgCalmFade .3s ease-out both !important;
+}
+@keyframes dmgCalmFade { from { opacity: 0; } to { opacity: 1; } }
+.dmg-stage.tier-calm .dmg-num, .dmg-stage.tier-calm.crit .dmg-num, .dmg-stage.tier-calm.pump .dmg-num, .dmg-stage.tier-calm.thump .dmg-num, .dmg-stage.tier-calm.crit.thump .dmg-num, .dmg-stage.tier-calm.pump.crit .dmg-num {
+  background: none !important; color: #e5e7eb !important; filter: none !important;
+  -webkit-text-stroke: 1px color-mix(in srgb, #ff3fa4 calc(var(--calm-k, 0) * 65%), #4b5563) !important;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, .55), 0 0 calc(var(--size) * .1 * var(--calm-k, 0)) rgba(255, 63, 164, calc(.45 * var(--calm-k, 0))) !important;
+  animation: dmgCalmIn .35s ease-out both !important;
+}
+.dmg-stage.tier-calm.pump .dmg-num, .dmg-stage.tier-calm.pump.crit .dmg-num { animation: dmgCalmPump .3s ease-out both !important; }
+.dmg-stage.tier-calm.thump .dmg-num, .dmg-stage.tier-calm.crit.thump .dmg-num { animation: dmgCalmPump .16s ease-out both !important; }
+.dmg-stage.tier-calm .dmg-num::before, .dmg-stage.tier-calm .dmg-num::after { display: none; }
+@keyframes dmgCalmIn { from { opacity: 0; transform: translateY(-6px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes dmgCalmPump { 0% { transform: scale(1.06); } 100% { transform: none; } }
+.dmg-layer.calm .dmg-kicker { color: #9ca3af; text-shadow: none; animation: dmgCalmFade .3s ease-out both; }
+.dmg-layer.calm .dmg-target { border-color: #4b5563; }
+.dmg-layer.calm .dmg-mult, .dmg-layer.calm .dmg-mult.key-crit {
+  background: #2a2f36 !important; color: #d1d5db; border: 1px solid #4b5563; box-shadow: none; text-shadow: none;
+  font-size: 14px; animation: dmgCalmChip .3s ease-out both !important;
+}
+.dmg-layer.calm .dmg-mult b { font-size: 16px; }
+@keyframes dmgCalmChip { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }/* Calm hits: the ring lifts a little and doesn't glow. */
+.ring-wrap.ring-showing.ring-calm { transform: scale(1.12); }
+.ring-wrap.ring-showing.ring-calm svg { filter: none; }

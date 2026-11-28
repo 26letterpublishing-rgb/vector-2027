@@ -33,18 +33,33 @@ const fmtMult = (v) => (Math.round(v * 100) / 100).toString();
 const FURY_CAP = 7;
 const fury = (amount) => Math.min(FURY_CAP, Math.log10(Math.max(1, Number.isFinite(amount) ? amount : 1)));
 
+// Early-game damage (1-20) is "calm" (Jason, 2026-11-28: "a much calmer,
+// almost boring animation ... remove the rainbow effect"): plain number, no
+// rainbow even on a critical, barely any flash, shake or sparks. It warms up
+// a little toward 20 (calmK 0 → 1); from 21 the usual show takes over.
+export const CALM_MAX = 20;
+export const calmK = (amount) => Math.max(0, Math.min(1, (amount - 1) / (CALM_MAX - 1)));
+
 export function damageTier(amount) {
   if (!(amount > 0)) return "zero";
   if (amount >= 1e6) return "cosmic";
   if (amount >= 1e5) return "mythic";
   if (amount >= 1e3) return "huge";
   if (amount >= 100) return "big";
+  if (amount <= CALM_MAX) return "calm";
   return "small";
 }
 
-// Earthquake strength (px) for a number: gentle for small hits, violent for
-// 6 figures, absurd past a million.
+// How many sparks: a handful for calm hits (none at 1), then growing.
+function sparkCount(value, reduced, base, perMag) {
+  if (value <= CALM_MAX) return Math.round(6 * calmK(value));
+  return reduced ? 6 : Math.round(base + fury(value) * perMag);
+}
+
+// Earthquake strength (px) for a number: a nudge for early-game hits, gentle
+// for small ones, violent for 6 figures, absurd past a million.
 export function quakeSize(amount) {
+  if (amount <= CALM_MAX) return 2 * calmK(amount);
   const m = fury(amount);
   // Never more than the effects layer reaches past the screen edge.
   return Math.min(64, 2 + m * m * 0.9 + (amount >= 1e6 ? 14 : 0));
@@ -188,15 +203,17 @@ export class DamageShow {
     this.numberEl = this.layer.querySelector(".dmg-num");
     this.stageEl = this.layer.querySelector(".dmg-stage");
     this.labelEl = this.layer.querySelector(".dmg-label");
-    this.setLabel(event.amount <= 0 ? "no damage" : critNow ? "crit" : "damage");
     this.setValue(first);
-    if (event.amount > 0) this.sparks(reduced ? 8 : Math.round(14 + fury(first) * 11), critNow, false);
+    this.setLabel(event.amount <= 0 ? "no damage" : critNow ? "crit" : "damage");
+    if (event.amount > 0) this.sparks(sparkCount(first, reduced, 14, 11), critNow, false);
     this.quake(first);
   }
 
+  // Early-game (calm) hits get a plain "Critical hit", no rainbow.
   setLabel(kind) {
     if (!this.labelEl) return;
-    this.labelEl.innerHTML = kind === "crit" ? `<span class="crit-rainbow">Critical hit</span>` : escape(kind);
+    const calm = this.layer.classList.contains("calm");
+    this.labelEl.innerHTML = kind === "crit" ? (calm ? "Critical hit" : `<span class="crit-rainbow">Critical hit</span>`) : escape(kind);
   }
 
   // Size, tier and fury follow the number currently on screen.
@@ -205,7 +222,13 @@ export class DamageShow {
     const m = fury(value);
     const st = this.stageEl;
     if (!st) return;
-    for (const t of ["zero", "small", "big", "huge", "mythic", "cosmic"]) st.classList.toggle(`tier-${t}`, t === tier);
+    for (const t of ["zero", "calm", "small", "big", "huge", "mythic", "cosmic"]) st.classList.toggle(`tier-${t}`, t === tier);
+    // Calm (1-20): how far it has warmed up, for the outline and glow.
+    const wasCalm = this.layer.classList.contains("calm");
+    this.layer.classList.toggle("calm", tier === "calm");
+    st.style.setProperty("--calm-k", calmK(value).toFixed(3));
+    // Leaving calm mid-show (a multiplier took it past 20): the label wakes up too.
+    if (wasCalm && tier !== "calm" && st.classList.contains("crit")) this.setLabel("crit");
     const size = damageFontSize(value, innerWidth);
     st.style.setProperty("--size", `${size.toFixed(0)}px`);
     // The number's centre, for the glow and the rays behind it.
@@ -241,12 +264,12 @@ export class DamageShow {
       chip.innerHTML = `<b>×${fmtMult(step.value)}</b> ${escape(step.label)}`;
       box.appendChild(chip);
     }
+    this.setValue(step.shown);
     if (step.key === "crit") {
       this.stageEl?.classList.add("crit");
       this.layer.querySelector(".dmg-flash")?.classList.add("crit");
       this.setLabel("crit");
     }
-    this.setValue(step.shown);
     // Re-fire the flash and the pump animation.
     const flash = this.layer.querySelector(".dmg-flash");
     if (flash) { flash.classList.remove("again"); void flash.offsetWidth; flash.classList.add("again"); }
@@ -255,8 +278,7 @@ export class DamageShow {
     this.stageEl?.classList.add("pump");
     if (step.shown >= 1e5) this.shockwave(step.shown >= 1e6 ? 3 : 1);
     if (step.shown >= 1e6) this.layer.classList.add("dmg-rays");
-    const m = fury(step.shown);
-    this.sparks(reduced ? 6 : Math.round(10 + m * 9 + (step.shown >= 1e6 ? 40 : 0)), step.key === "crit" || this.stageEl?.classList.contains("crit"), true);
+    this.sparks(sparkCount(step.shown, reduced, 10, 9) + (step.shown >= 1e6 ? 40 : 0), step.key === "crit" || this.stageEl?.classList.contains("crit"), true);
     this.quake(step.shown);
   }
 
@@ -388,6 +410,7 @@ export class DamageShow {
       stillStanding: hp.stability + hp.core > 0,
       armor: armorNow,
       pops: [...armorPops, ...pops],
+      calm: event.amount > 0 && event.amount <= CALM_MAX,
       lastPopAge: broken ? t - (plan.marksAt + (broken - 1) * plan.interval) : Infinity,
     };
   }
