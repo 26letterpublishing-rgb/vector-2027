@@ -28,6 +28,7 @@
         <button class="pill on" id="viewGm" type="button" role="tab">gm view</button>
         <button class="pill" id="viewPc" type="button" role="tab">john doe</button>
       </div>
+      <span class="room-chip hidden" id="roomChip"></span>
       <div class="clock" id="clock"><small>combat</small>t+00:00.0</div>
     </nav>
 
@@ -78,7 +79,8 @@
   <div class="popover right" id="settingsPanel" role="dialog" aria-label="Settings">
     <button class="close" type="button" data-close>×</button>
     <h2>settings</h2>
-    <div class="setting"><div>Combat clock speed<small>Playtest tool. Speeds up combat time only.</small></div>
+    <div class="setting room-setting" id="roomSetting"></div>
+    <div class="setting gm-only"><div>Combat clock speed<small>Playtest tool. Speeds up combat time only.</small></div>
       <div class="seg" id="clockSpeed"><button data-v="1" class="on">1×</button><button data-v="2">2×</button><button data-v="5">5×</button><button data-v="10">10×</button></div></div>
     <div class="setting"><div>Sound<small>Swoop + bash on hits. Turning it on plays a sample.</small></div>
       <div class="seg" id="soundToggle"><button data-v="1" class="on">on</button><button data-v="0">off</button></div></div>
@@ -90,6 +92,9 @@
     <h2>inbox</h2>
     <div style="color:var(--muted)">Tutorial Notifications<br><small>Nothing yet. Rule explanations will collect here as you unlock them.</small></div>
   </div>
+
+  <!-- Phone join screen (opened with ?room=CODE). -->
+  <div class="join-overlay hidden" id="joinOverlay" role="dialog" aria-label="Join room"></div>
 
   <!-- Dice overlay: markup copied from the Codex Vector prototype (index.html lines 930-935). -->
   <section id="diceRollShell" class="dice-roll-shell" hidden aria-live="polite">

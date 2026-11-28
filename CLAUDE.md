@@ -1,8 +1,8 @@
 # Vector (Claude Code build): architecture notes
 
 Read `DECISIONS.md` first: Jason's rulings override the older handoffs in the
-parent folder. Do not modify anything outside this folder, and never read
-`../Vector 2027/` (Codex's workspace).
+parent folder. Do not modify anything outside this folder. `../Vector 2027/`
+is Codex's workspace: reading it to compare is allowed, never modify it.
 
 ## Source documents (parent folder, read-only)
 - Dated `.txt` files (suffix `rMMDDYYYY`) are the source of truth.
@@ -11,7 +11,11 @@ parent folder. Do not modify anything outside this folder, and never read
 - `Spaceship Architect - Code Resources/`: reference only; copy behaviour, not code, unless inspected.
 
 ## Layout
-- `server.js`: zero-dependency static server on 0.0.0.0:3000 (LAN access for phones).
+- `server.js`: zero-dependency static server on 0.0.0.0:3000 (LAN access for phones),
+  plus the room relay (`/api/room…`: SSE stream + POST to-players / to-gm / kick, `/api/info`).
+- `public/js/net/room.js`: `HostRoom` (GM: authoritative, sends ~30 Hz `sync` snapshots + events)
+  and `GuestRoom` (phone: applies snapshots, sends intents). In `main.js`, guest mode replaces the
+  Combat action methods with intents; `handleIntent` on the GM validates seat and turn.
 - `public/js/engine/`: pure, DOM-free rules. State is plain data so it can move to a server later.
   - `config.js`: every tunable number and the data-driven action table.
   - `dice.js`: pools (cheapest purchase path), keep-two totals.

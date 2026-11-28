@@ -435,6 +435,30 @@ tick loop (~2156–2213), `interruptActiveTurn()` (~1554), `addProgress` (~1895)
 - Current phase: **run locally**, repeatedly, while complications are added.
 - Long-term: downloadable phone app. Room model (codes vs accounts) deferred.
 
+### Multi-device rooms (2026-11-28, Jason chose "Multi-device rooms")
+- **The GM's device runs the game.** Its browser holds the one Combat engine,
+  clock and rulings. Phones mirror it and send their choices to the GM, who
+  checks each one is for the player's own fighter and on their turn.
+- **Room codes, no accounts:** Settings › Host room makes a 4-letter code and a
+  join link (`http://<PC address>:3000/?room=CODE`). Phones on the same Wi-Fi
+  open the link (or type the code in Settings › Join room), enter a name and
+  pick an open PC seat (John Doe), or just watch.
+- **Each player rolls their own dice** on their own device. While a phone
+  player rolls, every screen's title shows "<NAME> · ROLLING DICE…".
+- While a phone player is connected in a seat, the GM's screen does not answer
+  for that fighter. If the phone drops offline, the GM can answer again.
+  The GM can remove a player (Settings › Room › Remove).
+- First version: anyone with the code can join (no GM approval step yet).
+  Rooms live in the server's memory: restarting the server closes them.
+- No new dependencies: the existing local server relays messages
+  (Server-Sent Events + small POSTs). The same setup works on Render later;
+  GitHub Pages can't host rooms because it has no server.
+- Next (Jason, 2026-11-28): a **main menu** where the GM creates a room and
+  players join it; each player creates **one** character. The naked-combat
+  playtest moves behind an **"Explore Features"** button that will be removed
+  before going public. Character creation and GM tools to follow.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
-- Do not read the `Vector 2027/` folder (Codex's workspace).
+- `Vector 2027/` is Codex's workspace: reading it to compare is allowed
+  (Jason, 2026-11-28); never modify it.

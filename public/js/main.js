@@ -16,6 +16,7 @@ import { HistoryCard, Telemetry, clockText, escapeHtml } from "./ui/history.js";
 import { openPrompt, closePrompt, isPromptOpen, promptKey } from "./ui/rollprompt.js";
 import { sound } from "./ui/sound.js";
 import { ATTRIBUTE_COLORS, startAttributeTinting } from "./ui/attrcolors.js";
+import { HostRoom, GuestRoom, lanInfo } from "./net/room.js";
 
 const SPRITES = ["Analyst", "Anti-Network-Rebel", "Bike-Messenger", "Black-Courier", "Box-Utility-Robot", "Building-Caretaker", "Businessman", "Chaos-Engineer", "City-Puppetmaster", "Combat-Specialist", "Commuter", "Construction-Worker", "Cyborg-Reinforced-Leg", "Cyborg-Synthetic-Arm", "Data-Auditor", "Digital-Ghosts", "Draco-Prime", "Drone-Shepherd", "Female-Sprites-Transparent", "Future-Broker", "Gadgeteer", "Ghostwalker", "Grey-Female", "Grey-Formal", "Grey-Streetwear", "Grey-Workwear", "Greys-Revised", "Heavy-Service-Robot", "Investigator", "Invisible-Investigator", "Laborer", "Line-Cook", "Mechanic", "Network-Interpreter", "Night-Shift-Nurse", "Nordic-Flaxen", "Overlay-Tactician", "Pattern-Breaker", "Scientist", "Signal-Hunter", "Social-Manipulator", "Statistics-Junkies", "Street-Musician", "Surveillance-Specialist", "Tourist", "Xithx"];
 
@@ -47,6 +48,7 @@ function darkTint(hex) {
   return `#${ch(16)}${ch(8)}${ch(0)}`;
 }
 function setAtbColor(id, color) {
+  if (guest && id === guest.seat) guest.intent("atbColor", { color });
   IDENTITY[id] = { color, colorDark: darkTint(color) };
   Object.assign(combat.unit(id).character, IDENTITY[id]);
   app.sig = "";
@@ -63,7 +65,58 @@ const app = {
   sig: "",
   refs: {},
   frameMs: 16.7,
+  answeredKey: null,     // guest: the prompt we already answered (waiting for the GM)
+  rolledKey: null,       // guest: the roll we already sent
 };
+
+// ---------- multi-device rooms ----------
+// The GM's device runs the game ("host"). A phone that opens ?room=CODE is a
+// guest: it mirrors the GM's game and sends its choices to the GM.
+const roomCode = (new URLSearchParams(location.search).get("room") || "").toUpperCase().replace(/[^A-Z]/g, "");
+let guest = null;
+const host = roomCode ? null : new HostRoom({ combat, onIntent: handleIntent, onChange: () => { app.sig = ""; renderRoomPanel(); } });
+const pendingKey = (p) => (p ? `${p.type}:${p.step || ""}:${p.unitId || ""}:${p.attackerId || ""}:${p.targetId || ""}:${p.batchId ?? ""}` : "");
+// The phone player sitting in this fighter's seat (GM side), if connected.
+const remotePlayer = (unitId) => host?.remotePlayer(unitId) || null;
+
+// GM side: a phone asked to do something for its own fighter. Returns an
+// error message for the phone, or null.
+function handleIntent(seat, { action, args = {} }) {
+  const p = combat.state.pending;
+  const answer = (result) => (result === false ? "Not available right now." : result?.ok === false ? result.error : null);
+  let error = null;
+  if (action === "choose") {
+    const choice = args.choice || {};
+    if (args.unitId !== seat) error = "That is not your fighter.";
+    else if (!["punch", "move"].includes(choice.id)) error = "Unknown action.";
+    else {
+      const clean = { id: choice.id };
+      if (typeof choice.targetId === "string") clean.targetId = choice.targetId;
+      if (choice.dest && Number.isFinite(choice.dest.x) && Number.isFinite(choice.dest.y)) clean.dest = { x: choice.dest.x, y: choice.dest.y };
+      error = answer(combat.choose(seat, clean));
+    }
+  } else if (action === "hold") error = answer(combat.hold(seat));
+  else if (action === "resumeHold") error = answer(combat.resumeHold(seat));
+  else if (action === "stopMove") error = answer(combat.stopMove(seat));
+  else if (action === "chooseExertion") {
+    const who = p?.step === "attack-exertion" ? p.attackerId : p?.step === "defense-exertion" ? p.targetId : null;
+    const spend = typeof args.spend === "number" ? Math.max(0, Math.floor(args.spend)) : Boolean(args.spend);
+    error = who !== seat ? "That roll isn't yours." : answer(combat.chooseExertion(spend));
+  } else if (action === "confirmDamageRoll") {
+    error = p?.step !== "damage-confirm" || p.attackerId !== seat ? "That roll isn't yours." : answer(combat.confirmDamageRoll());
+  } else if (action === "submitRoll") {
+    const spec = combat.rollSpec();
+    const results = args.results;
+    const top = spec ? Math.max(...spec.sides) : 0;
+    if (!spec || spec.roller !== seat) error = "That roll isn't yours.";
+    else if (!Array.isArray(results) || results.length !== spec.sides.length || !results.every((v) => Number.isInteger(v) && v >= 1 && v <= top)) error = "Those dice don't match the roll.";
+    else error = answer(combat.submitRoll(results));
+  } else if (action === "atbColor") {
+    if (/^#[0-9a-f]{6}$/i.test(args.color || "")) { setAtbColor(seat, args.color); if ($("cabinet").classList.contains("open")) renderSheet(); }
+  } else error = "Unknown action.";
+  app.sig = "";
+  return error;
+}
 
 // ---------- dice: the original Vector physical dice roller ----------
 const roller = new PhysicalDiceRoller({
@@ -78,6 +131,12 @@ function maybeStartRoll() {
   if (app.rolling || combat.state.paused || p?.type !== "resolution" || !p.step.endsWith("-roll")) return;
   const spec = combat.rollSpec();
   if (!spec) return;
+  // Each player rolls their own fighter's dice on their own device.
+  if (remotePlayer(spec.roller)) return;
+  if (guest) {
+    if (spec.roller !== guest.seat || app.rolledKey === pendingKey(p)) return;
+    app.rolledKey = pendingKey(p);
+  }
   app.rolling = true;
   const roller_ = combat.unit(spec.roller).character;
   const title = `${roller_.name} · ${spec.purpose}`;
@@ -144,7 +203,19 @@ function onHexTap(hex) {
 }
 
 // ---------- helpers ----------
-const controls = (unit) => (app.view === "gm" ? unit.character.team === "npc" : unit.character.team === "pc");
+const controls = (unit) => {
+  if (!unit) return false;
+  if (guest) return unit.id === guest.seat;
+  if (remotePlayer(unit.id)) return false; // a phone player is answering for this fighter
+  return app.view === "gm" ? unit.character.team === "npc" : unit.character.team === "pc";
+};
+// Where the player for this fighter should look, for "waiting for..." text.
+function whoAnswers(unit) {
+  const remote = remotePlayer(unit.id);
+  if (remote) return `<b>${escapeHtml(remote.name)}</b> is answering on their device.`;
+  if (guest) return unit.character.team === "pc" ? `Waiting for ${escapeHtml(unit.character.name)}'s player.` : "Waiting for the GM.";
+  return `Switch to ${unit.character.team === "pc" ? "<b>John Doe's view</b>" : "the <b>GM view</b>"}.`;
+}
 const viewName = () => (app.view === "gm" ? "GM view" : "John Doe's view");
 function focusUnit() {
   const p = combat.state.pending;
@@ -180,7 +251,7 @@ function renderActionBox() {
   const s = combat.state;
   const p = s.pending;
   let html = "";
-  if (s.status === "setup") html = app.view === "gm" ? setupHTML() : `<div class="turn-row"><span class="prompt">waiting for the GM to begin combat</span></div><div class="status-line">Switch to <b>GM view</b> to place both fighters and click Begin Combat.</div>`;
+  if (s.status === "setup") html = app.view === "gm" ? setupHTML() : `<div class="turn-row"><span class="prompt">waiting for the GM to begin combat</span></div><div class="status-line">${guest ? (guest.seat ? `You are playing <b>${escapeHtml(combat.unit(guest.seat).character.name)}</b>. The GM places the fighters and begins combat.` : "Pick a fighter to play (Settings › Room).") : "Switch to <b>GM view</b> to place both fighters and click Begin Combat."}</div>`;
   else if (s.status === "ended") html = `<div class="turn-row"><span class="prompt">combat ended</span></div><div class="status-line">${app.view === "gm" ? "Reset Combat for a rematch." : "Waiting for the GM."}</div>`;
   else if (p?.type === "decision" && controls(combat.unit(p.unitId))) html = decisionHTML(combat.unit(p.unitId));
   else if (p?.type === "resolution" && (p.step.endsWith("-exertion") || p.step === "damage-confirm")) html = exertionHTML(p);
@@ -296,7 +367,7 @@ function exertionHTML(p) {
   const what = p.step === "damage-confirm" ? "damage" : p.step === "attack-exertion" ? "To-Hit" : "Dodge";
   if (!controls(unit)) {
     return `<div class="turn-row"><span class="prompt" style="color:#ff6b62">${escapeHtml(unit.character.name)} must roll ${what}</span></div>
-      <div class="status-line">Game waiting. Switch to ${unit.character.team === "pc" ? "<b>John Doe's view</b>" : "the <b>GM view</b>"} to answer the red roll window.</div>`;
+      <div class="status-line">Game waiting. ${whoAnswers(unit)}</div>`;
   }
   // The controlling view answers in the roll prompt popup.
   return `<div class="turn-row"><span class="prompt">${escapeHtml(unit.character.name)} · ${what} roll</span></div>
@@ -425,6 +496,11 @@ function openDamagePrompt(p) {
 function syncPrompts() {
   const p = combat.state.pending;
   const paused = combat.state.paused;
+  // Guest: after answering, keep the prompt shut until the GM's game moves on.
+  if (guest && app.answeredKey) {
+    if (app.answeredKey === pendingKey(p)) { if (isPromptOpen()) closePrompt(); return; }
+    app.answeredKey = null;
+  }
   if (isPromptOpen("attack")) {
     const key = promptKey();
     if (p?.type !== "decision" || `attack:${p.unitId}` !== key || !controls(combat.unit(p.unitId)) || paused) closePrompt();
@@ -446,7 +522,7 @@ function watchHTML() {
   let status = "";
   if (p?.type === "decision") {
     const who = combat.unit(p.unitId);
-    status = `<b>${escapeHtml(who.character.name)}</b> is choosing an action. Switch to ${who.character.team === "pc" ? "<b>John Doe's view</b>" : "the <b>GM view</b>"}.`;
+    status = `<b>${escapeHtml(who.character.name)}</b> is choosing an action. ${whoAnswers(who)}`;
   } else if (p?.type === "resolution") status = `Resolving ${escapeHtml(combat.unit(p.attackerId).character.name)}'s Punch…`;
   if (!unit) return `<div class="status-line">${status}</div>`;
   const c = unit.character;
@@ -996,6 +1072,9 @@ function waitingText() {
   };
   const step = steps[p.step];
   if (step) return { main: `WAITING · ${name(step[0])}`, sub: step[1] };
+  // Dice being rolled on another device.
+  const spec = p.step?.endsWith("-roll") ? combat.rollSpec() : null;
+  if (spec) return { main: `${name(spec.roller)} · ROLLING DICE…`, sub: "" };
   return { main: "RESOLVING…", sub: "" };
 }
 
@@ -1024,7 +1103,9 @@ function frame(now) {
   last = now;
   app.frameMs = app.frameMs * 0.9 + dtMs * 0.1;
   const dt = dtMs / 1000;
-  if (!app.rolling) combat.advance(dt, app.clockScale);
+  // Only the GM's device runs the clock; guests mirror it.
+  if (!app.rolling && !guest) combat.advance(dt, app.clockScale);
+  host?.tick(now);
   maybeStartRoll();
   syncPrompts();
   renderRings(dt);
@@ -1039,10 +1120,190 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+// ---------- room UI (Settings › Room, the room chip, the phone join screen) ----------
+let lan = null;
+lanInfo().then((info) => { lan = info; renderRoomPanel(); });
+
+function joinLinks(code) {
+  const port = lan?.port || location.port || 80;
+  const hosts = lan?.addresses?.length ? lan.addresses : [location.hostname];
+  return hosts.map((h) => `http://${h}:${port}/?room=${code}`);
+}
+
+function renderRoomChip() {
+  const chip = $("roomChip");
+  if (guest) {
+    const live = guest.status === "live" && guest.gmOnline;
+    chip.className = `room-chip ${live ? "live" : "warn"}`;
+    chip.textContent = `room ${guest.code}${live ? "" : guest.status === "kicked" ? " · removed" : guest.gmOnline ? " · reconnecting" : " · gm offline"}`;
+  } else if (host?.code) {
+    const online = host.players.filter((p) => p.online).length;
+    chip.className = `room-chip ${host.status === "live" ? "live" : "warn"}`;
+    chip.textContent = host.status === "closed" ? "room closed" : `room ${host.code} · ${online} phone${online === 1 ? "" : "s"}`;
+  } else chip.className = "room-chip hidden";
+}
+
+function renderRoomPanel() {
+  renderRoomChip();
+  const box = $("roomSetting");
+  if (!box) return;
+  if (!guest && !host) { box.innerHTML = `<div>Room <b class="room-code">${roomCode}</b><small>Enter your name to join.</small></div>`; return; }
+  if (guest) {
+    const seatName = guest.seat ? combat.unit(guest.seat)?.character.name : null;
+    box.innerHTML = `<div>Room <b class="room-code">${guest.code}</b><small>You are ${escapeHtml(guest.name)}${seatName ? `, playing <b>${escapeHtml(seatName)}</b>` : ", watching"}.</small></div>
+      <div class="room-actions"><button class="chip-btn" data-room="seat" type="button">Change seat</button><button class="chip-btn warn" data-room="leave" type="button">Leave room</button></div>`;
+  } else if (!host.code || host.status === "closed") {
+    box.innerHTML = `<div>Play on several devices<small>${host.status === "closed" ? "The room closed (the server restarted). Host a new one." : "Host a room on this device (the GM). Phones on the same Wi-Fi join with the code."}</small></div>
+      <div class="room-actions"><button class="chip-btn go" data-room="host" type="button">Host room</button></div>
+      <div class="room-join"><input id="joinCodeInput" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Room code"><button class="chip-btn" data-room="join" type="button">Join room</button></div>`;
+  } else {
+    const seatOf = (id) => {
+      const unitId = host.seatOf(id);
+      return unitId ? combat.unit(unitId).character.name : "watching";
+    };
+    const players = host.players.length
+      ? host.players.map((p) => `<div class="room-player ${p.online ? "" : "off"}"><span class="dot"></span><b>${escapeHtml(p.name)}</b><span class="seat">${escapeHtml(seatOf(p.id))}${p.online ? "" : " · offline"}</span><button class="chip-btn" data-kick="${p.id}" type="button">Remove</button></div>`).join("")
+      : `<small>No one has joined yet.</small>`;
+    box.innerHTML = `<div>Room <b class="room-code">${host.code}</b><small>On each phone (same Wi-Fi), open:</small>
+        ${joinLinks(host.code).map((l) => `<code class="room-link">${escapeHtml(l)}</code>`).join("")}
+        <small>Or open the Vector address on the phone and type the code in Settings › Join room.</small></div>
+      <div class="room-players">${players}</div>
+      <div class="room-actions"><button class="chip-btn warn" data-room="close" type="button">Close room</button></div>`;
+  }
+  box.querySelectorAll("[data-room]").forEach((b) => b.addEventListener("click", () => {
+    const what = b.dataset.room;
+    if (what === "host") { host.stop(); host.host().catch((e) => combat.log(`Couldn't host a room: ${e.message}`, { kind: "warn" })); }
+    else if (what === "close") host.stop();
+    else if (what === "join") {
+      const code = $("joinCodeInput").value.toUpperCase().replace(/[^A-Z]/g, "");
+      if (code.length === 4) location.href = `/?room=${code}`;
+    } else if (what === "leave") { guest.join(null); location.href = "/"; }
+    else if (what === "seat") { closePanels(); showJoinOverlay(); }
+  }));
+  box.querySelectorAll("[data-kick]").forEach((b) => b.addEventListener("click", () => host.kick(b.dataset.kick)));
+}
+
+// Phone side: name, then seat.
+function showJoinOverlay(message = "") {
+  const overlay = $("joinOverlay");
+  overlay.classList.remove("hidden");
+  const savedName = localStorage.getItem("vector.playerName") || "";
+  if (!guest) {
+    overlay.innerHTML = `<div class="join-card fade-in"><div class="kicker">join room ${roomCode}</div><h2>Who's playing?</h2>
+      <input id="joinName" maxlength="24" placeholder="Your name" value="${escapeHtml(savedName)}" autocomplete="nickname">
+      <button class="chip-btn go big" id="joinGo" type="button">Join</button><div class="join-msg">${escapeHtml(message)}</div></div>`;
+    const go = () => {
+      const name = $("joinName").value.trim() || "Player";
+      localStorage.setItem("vector.playerName", name);
+      sound.unlock();
+      startGuest(name);
+      showJoinOverlay();
+    };
+    $("joinGo").addEventListener("click", go);
+    $("joinName").addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+    return;
+  }
+  if (guest.status === "kicked") {
+    overlay.innerHTML = `<div class="join-card"><h2>Removed from the room</h2><p>The GM removed you from room ${guest.code}.</p><a class="chip-btn" href="/">Back to Vector</a></div>`;
+    return;
+  }
+  const seats = combat.state.units.filter((u) => u.character.team === "pc").map((u) => {
+    const taken = guest.seats[u.id];
+    const mine = guest.seat === u.id;
+    const busy = taken && !mine;
+    return `<button class="seat-btn ${mine ? "mine" : ""}" data-seat="${u.id}" type="button" ${busy ? "disabled" : ""}>
+      <img src="assets/sprites/${u.character.sprite}-256x64.png" alt=""><span><b>${escapeHtml(u.character.name)}</b><small>${mine ? "your seat" : busy ? `taken by ${escapeHtml(taken.name)}` : "open"}</small></span></button>`;
+  }).join("");
+  const waiting = !guest.gmOnline ? `<div class="join-msg">Waiting for the GM's device…</div>` : "";
+  overlay.innerHTML = `<div class="join-card fade-in"><div class="kicker">room ${guest.code} · ${escapeHtml(guest.name)}</div><h2>Pick your fighter</h2>
+    <div class="seat-list">${seats}</div>
+    <button class="chip-btn" data-seat="" type="button">Just watch</button>${waiting}<div class="join-msg">${escapeHtml(message)}</div></div>`;
+  overlay.querySelectorAll("[data-seat]").forEach((b) => b.addEventListener("click", () => {
+    const seat = b.dataset.seat || null;
+    guest.join(seat);
+    if (!seat) hideJoinOverlay();
+  }));
+}
+function hideJoinOverlay() { $("joinOverlay").classList.add("hidden"); }
+
+// Replace the GM-only game actions with messages to the GM.
+function startGuest(name) {
+  guest = new GuestRoom({
+    code: roomCode, name,
+    onFull: (msg) => {
+      combat.state = { ...msg.state, log: msg.log || [] };
+      history.clear();
+      for (const entry of combat.state.log.slice(-10)) history.push(entry);
+      afterRemoteState();
+      app.sig = "";
+      // Reconnecting with a seat we already hold: straight back into the game.
+      if (guest.seat) hideJoinOverlay();
+      else if (!$("joinOverlay").classList.contains("hidden")) showJoinOverlay();
+    },
+    onSync: (msg) => {
+      const log = combat.state.log;
+      combat.state = { ...msg.state, log };
+      for (const event of msg.events || []) {
+        if (event.type === "log") { log.push(event.entry); if (log.length > 400) log.shift(); }
+        combat.emit(event);
+      }
+      if (msg.events?.length) app.sig = "";
+      afterRemoteState();
+    },
+    onSeat: (msg) => {
+      if (msg.error) showJoinOverlay(msg.error);
+      else if (msg.seat) hideJoinOverlay();
+      app.sig = "";
+      renderRoomPanel();
+    },
+    onError: (text) => {
+      app.answeredKey = null;
+      app.rolledKey = null;
+      combat.log(text, { kind: "warn" });
+    },
+    onStatus: () => { renderRoomPanel(); if (!$("joinOverlay").classList.contains("hidden")) showJoinOverlay(); },
+    onKicked: () => { renderRoomPanel(); showJoinOverlay(); },
+  });
+  const send = (action, args) => { guest.intent(action, args); app.sig = ""; return { ok: true }; };
+  const answered = (action, args) => { app.answeredKey = pendingKey(combat.state.pending); return send(action, args); };
+  combat.choose = (unitId, choice) => answered("choose", { unitId, choice });
+  combat.hold = (unitId) => answered("hold", { unitId });
+  combat.resumeHold = (unitId) => send("resumeHold", { unitId });
+  combat.stopMove = (unitId) => send("stopMove", { unitId });
+  combat.chooseExertion = (spend) => answered("chooseExertion", { spend });
+  combat.confirmDamageRoll = () => answered("confirmDamageRoll", {});
+  combat.submitRoll = (results) => send("submitRoll", { results });
+  combat.place = () => false;
+  guest.connect();
+  setView("pc");
+  renderRoomPanel();
+}
+
+// Keep the guest's own colours and seat-dependent UI in step with the GM.
+function afterRemoteState() {
+  for (const u of combat.state.units) IDENTITY[u.id] = { color: u.character.color, colorDark: u.character.colorDark };
+  const key = `${guest.seat}|${guest.gmOnline}|${guest.status}`;
+  if (key !== app.guestKey) { app.guestKey = key; app.sig = ""; renderRoomPanel(); }
+}
+
+if (roomCode) {
+  document.body.classList.add("guest");
+  setView("pc");
+  const savedName = localStorage.getItem("vector.playerName");
+  if (savedName) { startGuest(savedName); showJoinOverlay(); }
+  else showJoinOverlay();
+} else {
+  host.resumeIfHosting();
+  // Keep phones updated even while the GM's tab is in the background
+  // (browsers stop animation frames there, but phone answers still arrive).
+  setInterval(() => { if (document.hidden) host.tick(performance.now()); }, 100);
+}
+renderRoomPanel();
+
 typeLogo();
 startAttributeTinting(); // colour every Attribute mention (STR, DEX, ...) in its card colour
 combat.log("VECTOR naked combat playtest. GM: drag fighters to any hex, then Begin Combat.", { kind: "system" });
 requestAnimationFrame(frame);
 
 // Exposed for debugging in the browser console.
-window.vector = { combat, app, map, CONFIG, ATTRIBUTES };
+window.vector = { combat, app, map, CONFIG, ATTRIBUTES, host, get guest() { return guest; } };

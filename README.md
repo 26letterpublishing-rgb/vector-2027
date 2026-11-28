@@ -14,6 +14,14 @@ The first time, Windows may ask whether Node.js can use your network. Click **Al
 
 Your phone needs to be on the **same Wi-Fi** as the PC. The black window lists an address such as `http://192.168.1.25:3000`. Type that address into your phone's browser.
 
+## Play on several devices (rooms)
+
+1. On the GM's screen (usually the PC), open **Settings** (top right) and click **Host room**. You get a 4-letter code and a link.
+2. On each phone, open that link (or open the Vector address and type the code under **Settings › Join room**).
+3. Enter a name and tap **John Doe** to play him, or **Just watch**.
+4. The GM runs the game. The phone player chooses John's actions, answers his red roll windows and rolls his dice on their own phone.
+5. The GM can see who joined, and remove someone, under **Settings › Room**.
+
 ## How a playtest duel works
 
 1. **GM view**: both fighters start on the map. Drag them to any hex, and pick each fighter's Rating (1–16) and icon. Click **Begin Combat** in the GM row above the ring. Pause, End Combat and Reset Combat live there too.
