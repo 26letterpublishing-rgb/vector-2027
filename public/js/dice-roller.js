@@ -1,3 +1,4 @@
+const VECTOR_DICE = true;
 import * as THREE from "./vendor/three.module.min.js";
 import * as CANNON from "./vendor/cannon-es.js";
 
@@ -78,7 +79,7 @@ function faceLabel(value, normal, position, accent, size, stroke, upHint = null)
     depthWrite: false,
     alphaTest: 0.04,
     toneMapped: false,
-    side: THREE.DoubleSide,
+    side: VECTOR_DICE ? THREE.FrontSide : THREE.DoubleSide,
   });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), material);
   mesh.position.copy(position).addScaledVector(normal, 0.025);
@@ -100,13 +101,17 @@ function faceLabel(value, normal, position, accent, size, stroke, upHint = null)
 
 function materialFor(color, emissive) {
   return new THREE.MeshPhysicalMaterial({
-    color,
-    metalness: 0.3,
+    color: VECTOR_DICE ? 0xeafff4 : color,
+    opacity: VECTOR_DICE ? 0.22 : 1,
+    transmission: VECTOR_DICE ? 0.65 : 0,
+    thickness: 0.4,
+    depthWrite: !VECTOR_DICE,
+    metalness: VECTOR_DICE ? 0 : 0.3,
     roughness: 0.22,
     clearcoat: 1,
     clearcoatRoughness: 0.12,
     emissive,
-    emissiveIntensity: 0.68,
+    emissiveIntensity: VECTOR_DICE ? 0.08 : 0.68,
     transparent: true,
   });
 }
@@ -288,6 +293,7 @@ function polyVisual(sides, { color = 0x17354e, accent = "#b9f4ff" } = {}) {
 }
 
 function visualFor(spec) {
+  if(VECTOR_DICE)spec={...spec,accent:'#b8ffd7'};
   if (spec.sides === 10) return d10Visual(spec);
   if (spec.sides === 6) return d6Visual(spec);
   return polyVisual(spec.sides, spec);
@@ -514,6 +520,10 @@ export class PhysicalDiceRoller {
     const throwConfigs = config || dice.map((_, index) => generatedThrow(index, dice.length));
     const activeDice = dice.map((spec, index) => {
       const visual = visualFor(spec);
+      if(VECTOR_DICE){
+        const bodies=[];visual.group.traverse(child=>{if(child.isMesh&&child.material?.isMeshPhysicalMaterial)bodies.push(child);if(child.isLineSegments){child.material.color.set('#38ff9b');child.material.opacity=1;}});
+        for(const body of bodies){const edges=new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry,18),new THREE.LineBasicMaterial({color:0x38ff9b,transparent:true,opacity:1,blending:THREE.AdditiveBlending}));body.add(edges);}
+      }
       visual.group.traverse((child) => {
         if (child.isMesh) {
           child.castShadow = true;
@@ -661,6 +671,7 @@ export class PhysicalDiceRoller {
   animateResolution(time) {
     const age = time - this.active.resolvedAt;
     const pairedIndices = new Set(this.active.fusionPairs.flatMap((pair) => pair.indices));
+    const topTwo=new Set(this.active.results.map((value,index)=>({value,index})).sort((a,b)=>b.value-a.value||a.index-b.index).slice(0,2).map(entry=>entry.index));
     for (const [index, item] of this.active.dice.entries()) {
       const settleProgress = Math.min(1, age / 260);
       const settleEase = 1 - (1 - settleProgress) ** 3;
@@ -668,7 +679,7 @@ export class PhysicalDiceRoller {
       item.visual.group.position.lerpVectors(item.settlePosition, item.targetPosition, settleEase);
       if (pairedIndices.has(index)) continue;
       const pulse = 1 + Math.sin(age / 85) * 0.12;
-      item.winningFace.label.scale.setScalar(age < 1350 ? 1.16 * pulse : 1.08);
+      item.winningFace.label.scale.setScalar(VECTOR_DICE&&!topTwo.has(index)?1:age < 1350 ? 1.16 * pulse : 1.08);
       item.winningFace.label.material.blending = THREE.AdditiveBlending;
       if (age > 1420) {
         const opacity = Math.max(0, 1 - (age - 1420) / 360);

@@ -72,10 +72,15 @@ tick loop (~2156–2213), `interruptActiveTurn()` (~1554), `addProgress` (~1895)
   Decision to **99%**, so the character can act right away.
 
 ### Dice: reuse the old Vector code exactly
-- Use the Codex prototype's `dice-roller.js` (three.js + cannon-es physics, in
-  `vendor/`), `vector-rolls.js`, `vector-dice-icons.svg` and
-  `dice-icons-white.png` **as-is**. Do not write new dice animations or restyle
-  the existing ones. Only wire them up to Vector's roll engine.
+- Use the old Vector dice **as-is**. Do not write new dice animations or
+  restyle the existing ones. Only wire them up to Vector's roll engine.
+- **2026-11-28 update:** Jason's reference screenshot shows the neon-green
+  see-through dice. Those come from
+  `C:\Users\zombi\Documents\Vector\Vector - Escape the Network\vector-rebuild\vector\dice-roller.js`
+  (`VECTOR_DICE = true` mode: transparent bodies, green numbers, glowing green
+  edges, the kept top two dice pulse). That file is now copied verbatim to
+  `public/js/dice-roller.js`. It uses the same three.js and cannon-es files.
+  The copy in the project folder's Codex prototype is an older version without that mode.
 
 ### Character sprites and walk cycle
 - Sprites: `03 Other Resources/Image Assets/Approved Character icons/*-256x64.png`.
