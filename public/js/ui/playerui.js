@@ -204,7 +204,7 @@ export function showExertionCard(character, { showSource = false } = {}, onDone 
         <h2 class="burst-title">${letters}</h2>
         <div class="attr-title"><span class="attr-name">Exertion</span> <span class="attr-key">d12</span></div>
         <div class="die-stage" aria-label="d12"></div>
-        <div class="attr-rating">Maximum <b>${max}</b> · refills every fight</div>
+        <div class="attr-rating">Maximum <b>${max}</b> · refills when you rest</div>
         <p class="tagline">Your reserve for the moments that matter.</p>
         <p class="attr-text">${escapeHtml(text)}</p>
         <div class="affects">
@@ -219,7 +219,7 @@ export function showExertionCard(character, { showSource = false } = {}, onDone 
   layer.querySelector("[data-ok]").addEventListener("click", close);
   layer.querySelector("[data-ok]").focus({ preventScroll: true });
   sound.unlockFanfare();
-  saveNote({ key: "exertion-unlocked", title: "Exertion unlocked", text: `${text}\nYour maximum is ${max}. It refills at the start of every fight.` });
+  saveNote({ key: "exertion-unlocked", title: "Exertion unlocked", text: `${text}\nYour maximum is ${max}. Spent Exertion stays spent from fight to fight until you rest.` });
 }
 
 // "REVERENCE UNLOCKED!" the first time the GM awards Reverence: Spaceship
@@ -358,8 +358,9 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller }) {
   }
 
   function showGift({ kind, amount, text }) {
-    const what = kind === "XP" ? `+${amount} XP` : kind === "Karma" ? `+${amount} Karma` : kind === "Reverence" ? `+${amount} Reverence` : `${text || kind}${amount > 1 ? ` ×${amount}` : ""}`;
-    const extra = kind === "Reverence" ? `Spend 2 Reverence to reroll any of your rolls.${text ? ` ${text}` : ""}`
+    const what = kind === "XP" ? `+${amount} XP` : kind === "Karma" ? `+${amount} Karma` : kind === "Reverence" ? `+${amount} Reverence` : kind === "Restore" ? "a full restore" : `${text || kind}${amount > 1 ? ` ×${amount}` : ""}`;
+    const extra = kind === "Restore" ? `Your HP and Exertion are full again.${text ? ` ${text}` : ""}`
+      : kind === "Reverence" ? `Spend 2 Reverence to reroll any of your rolls.${text ? ` ${text}` : ""}`
       : kind === "XP" ? "Spend XP on the Attributes tab of your character sheet." : kind === "Item" || kind === "Award" ? kind : "";
     sound.raiseChime();
     showNotice(`The GM gave you ${what}`, extra || text || "", "#ffcf42", getCharacter()?.name || "");

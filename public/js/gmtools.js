@@ -216,7 +216,7 @@ function promptHTML(ui) {
     <section class="tool-card"><h2>Give</h2>
       <div class="form-grid">
         <label class="field">Who<select data-g="to">${recipientOptions(ui)}</select></label>
-        <label class="field">Reward<select data-g="kind">${GIFT_KINDS.map((k) => `<option>${k}</option>`).join("")}</select></label>
+        <label class="field">Reward<select data-g="kind">${GIFT_KINDS.map((k) => `<option value="${k}">${k === "Restore" ? "Restore HP & Exertion (until resting exists)" : k}</option>`).join("")}</select></label>
         <label class="field">Amount<input data-g="amount" type="number" min="1" max="999999" value="1"></label>
         <label class="field">Item name or note<input data-g="text" maxlength="80" placeholder="e.g. Burner phone"></label>
       </div>

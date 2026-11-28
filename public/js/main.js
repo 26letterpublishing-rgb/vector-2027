@@ -93,7 +93,9 @@ function setAtbColor(id, color) {
 
 // Explore Features is a free-for-all (Jason, 2026-11-28); an encounter uses
 // the rules the GM picked (Party vs NPCs, or Free-for-all).
-const combat = new Combat({ board, fighters: FIGHTER_IDS.map(buildFighter), rng: secureRandom, freeForAll: ENCOUNTER ? ENCOUNTER.mode === "ffa" : true });
+// Encounters carry HP and Exertion over from earlier fights (Jason: only
+// resting refills them, coming later); the Explore duel starts fresh.
+const combat = new Combat({ board, fighters: FIGHTER_IDS.map(buildFighter), rng: secureRandom, freeForAll: ENCOUNTER ? ENCOUNTER.mode === "ffa" : true, carryOver: Boolean(ENCOUNTER) });
 
 const app = {
   view: "gm",            // "gm", or the id of the PC whose view this is ("john", "jane")
@@ -128,7 +130,11 @@ function returnToLobby() {
     const roster = JSON.parse(localStorage.getItem(key) || "{}");
     for (const [unitId, playerId] of Object.entries(ENCOUNTER.seats || {})) {
       const c = combat.unit(unitId)?.character;
-      if (c && roster[playerId] && c.reverenceUnlocked) roster[playerId].reverence = c.reverence || 0;
+      if (!c || !roster[playerId]) continue;
+      if (c.reverenceUnlocked) roster[playerId].reverence = c.reverence || 0;
+      // HP and Exertion carry over to the next fight (until resting exists).
+      roster[playerId].hp = { ...c.hp };
+      if (roster[playerId].exertion) roster[playerId].exertion.current = c.exertion.current;
     }
     localStorage.setItem(key, JSON.stringify(roster));
   } catch { /* keep going: returning matters more */ }
@@ -1339,14 +1345,14 @@ function vitalsHTML(c) {
   return `
     <div class="vital"><div class="vital-head"><strong>HP</strong><span>${c.hp.stability} ○ · ${c.hp.core} ✕</span></div>
       <div class="marks">${marks}</div>
-      ${calc(`${CONFIG.stabilityMarks} Stability ○ and ${CONFIG.coreMarks} Core ✕. ${lostS || lostC ? `Lost: ${lostS} ○, ${lostC} ✕.` : "None lost."} All marks come back at the start of every fight.`)}</div>
+      ${calc(`${CONFIG.stabilityMarks} Stability ○ and ${CONFIG.coreMarks} Core ✕. ${lostS || lostC ? `Lost: ${lostS} ○, ${lostC} ✕.` : "None lost."} Lost marks stay lost from fight to fight until you rest.`)}</div>
     <div class="vital">${thresholdBlock}</div>
     <div class="vital"><div class="vital-head"><strong>Core penalty</strong><span>${corePenalty(c) ? `−${corePenalty(c)}` : "none"}</span></div>
       ${calc(`Lost ✕ Core marks make your To-Hit and Dodge rolls worse (damage rolls aren't affected). Spend 1 Exertion in a roll window to ignore it for that roll.${at(1, ` ${feeds("Resilience")} cancels some of it.`)}`)}
       ${at(2, calc(`−1 for each lost ✕, minus 1 for each level of Resilience, never below 0. Now: ${lostC} lost ✕ − Resilience ${attrNum("HTH", resilience)} = <b>−${corePenalty(c)}</b>.`))}</div>
     <div class="vital"><div class="vital-head"><strong>Exertion</strong><span>${c.exertion.current}/${c.exertion.max}</span></div>
       <div class="exertion-meter" aria-label="Exertion ${c.exertion.current} of ${c.exertion.max}">${exertionMeterHTML(c.exertion.current, c.exertion.max)}</div>
-      ${calc(`${exertionMath}Each point adds a d12 to a To-Hit or Dodge roll, or ignores the Core penalty. Full again at the start of every fight.`)}</div>
+      ${calc(`${exertionMath}Each point adds a d12 to a To-Hit or Dodge roll, or ignores the Core penalty. Spent Exertion stays spent until you rest.`)}</div>
     <div class="vital"><div class="vital-head"><strong>Decision speed</strong><span>fills in ${fmt(fillSeconds, 1)}s</span></div>
       <div class="vital-meter fill"><div data-vital="decision"></div><span class="readout" data-vital="decisionText"></span></div>
       ${calc(`How long until you can act again. Shown at real speed.${at(1, ` ${feeds("REA", "Initiative")}`)}${at(3, ` One more point of REA or Initiative → ${fmt(nextFill, 2)}s.`)}`)}
@@ -1986,9 +1992,9 @@ function checkTutorials(c, { inFight }) {
   if (inFight) teach("tut-fight", "Fights run in real time",
     "Your slice of the ring fills up. When it's full, choose an action before your Command Window runs out.\nEvery action has Preparation, Execution and Recovery. A punch lands at the end of Execution, and the clock waits for every roll.");
   if (coreMarksLost(c) > 0) teach("tut-core", "Lost Core marks hurt your rolls",
-    `Each lost ✕ Core mark is −1 on your To-Hit and Dodge rolls (not damage).${tier >= 1 ? " Each level of Resilience cancels 1 point of it." : ""}\nIn a roll window, Push through the pain spends 1 Exertion to ignore what's left for that roll. All marks come back at the start of the next fight.`);
+    `Each lost ✕ Core mark is −1 on your To-Hit and Dodge rolls (not damage).${tier >= 1 ? " Each level of Resilience cancels 1 point of it." : ""}\nIn a roll window, Push through the pain spends 1 Exertion to ignore what's left for that roll. Lost marks stay lost until you rest.`);
   if (c.exertion?.max && c.exertion.current < c.exertion.max) teach("tut-exertion", "Exertion",
-    `Each point of Exertion adds a d12 to a To-Hit or Dodge roll, or ignores the Core penalty.${tier >= 1 ? " Your maximum comes from Willpower." : ""}\nIt refills at the start of every fight.`);
+    `Each point of Exertion adds a d12 to a To-Hit or Dodge roll, or ignores the Core penalty.${tier >= 1 ? " Your maximum comes from Willpower." : ""}\nSpent Exertion stays spent from fight to fight until you rest.`);
   if (!inFight && (c.xp || 0) > 0) teach("tut-xp", "Spending XP",
     `Open the Attributes tab of your character sheet. Tap a die to grow it, or + to add a d4. Each purchase is +1 Rating.${tier >= 1 ? "\nSkills get pricier as their level rises, and cheaper when the Attribute that governs them is higher." : ""}`);
   // (Reverence is explained by its REVERENCE UNLOCKED card instead.)

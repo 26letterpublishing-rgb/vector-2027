@@ -25,6 +25,27 @@ sounds for now, and confirmed red/black for CRITICAL FAIL.
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 — Deferred questions answered
+- **Rooms: Option A.** Players enter the room code each session, and the room must be open.
+  This is how it works today, so nothing changes. (No accounts. XP is spent while the GM hosts.)
+- **Punch +2 To-Hit Advantage is a flat +2** on the total. This is how it works today.
+- **Creation: the Melee/Firearms rule wins.** Medical, Mechanics, Awareness, Firearms gives
+  INT 2, PER 1, DEX 1 (the doc's INT 2, PER 2 example is out of date). This is how it works today.
+- **HP and Exertion carry over between fights** (replaces "Exertion starts full every combat").
+  Jason: they are refilled when characters **rest**, a mechanic he'll add later.
+  - Fights started from the lobby keep each PC's current HP marks and Exertion.
+  - When the fight ends they are saved back to the party.
+  - A PC already at 0 Core starts the fight defeated.
+  - **Reset Combat** (a rematch) puts back what everyone had when that fight began.
+  - The Explore Features duel still starts everyone fresh.
+  - Until resting exists, the GM has **Restore HP & Exertion** in Prompt & Give (for one PC or
+    everyone).
+  - Sheet texts now say lost marks and spent Exertion stay that way until you rest.
+- Out-of-date source docs: Claude Code writes corrected copies to `doc-updates/` for Jason to
+  review and copy over (Claude Code may not edit files outside its folder).
+- Drafted texts (Attribute definitions, Skill descriptions, Network rating wording) are collected
+  on one review page: `doc-updates/Drafts for review.html`.
+
 ## 2026-11-28 — Walls, doors and doorways (straight lines)
 Jason: the GM draws lines on the grid as walls that can't be passed. Doors open when someone
 walks through them, slowing that move by 1.5 s, and stay open. "Open" doors are holes in the wall.

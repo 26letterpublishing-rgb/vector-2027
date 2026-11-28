@@ -46,7 +46,7 @@ export const ATTRIBUTE_INFO = {
   },
   WIL: {
     tagline: "Grit.",
-    text: "Willpower is how deep you can dig. Each point of Exertion adds an extra d12 to a roll when it really matters. Exertion is full at the start of every fight.",
+    text: "Willpower is how deep you can dig. Each point of Exertion adds an extra d12 to a roll when it really matters. Spent Exertion stays spent until you rest.",
     affects: (c) => [
       ["Exertion", `${exertionMax(c)}`],
       ["Each Exertion adds", `1d${CONFIG.exertion.dieSides}`],

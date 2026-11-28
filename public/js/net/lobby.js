@@ -14,14 +14,17 @@
 import { createCharacter, validateChoices } from "../engine/creation.js";
 import { ATTRIBUTES, ALL_SKILLS } from "../engine/config.js";
 import { checkTotal } from "../engine/dice.js";
-import { attributeDice, skillLevel, corePenalty } from "../engine/rules.js";
+import { attributeDice, skillLevel, corePenalty, restoreFighter } from "../engine/rules.js";
 import { buy } from "../engine/advancement.js";
 import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRating, sessionDrop, playerNetworkView } from "../engine/network.js";
 
 // Reverence (from Spaceship Architect): a player meta-currency. Spend 2 to
 // reroll a roll. It stays off a player's sheet until the GM awards the first
 // point. NPCs/the GM never get it.
-export const GIFT_KINDS = ["XP", "Karma", "Reverence", "Item", "Award"];
+// "Restore" (HP and Exertion to full) is the GM's stand-in until resting
+// exists (Jason, 2026-11-28: resting will refill them; they carry over
+// between fights).
+export const GIFT_KINDS = ["XP", "Karma", "Reverence", "Restore", "Item", "Award"];
 export const REVERENCE_MAX = 10;
 
 async function post(url, body) {
@@ -261,6 +264,9 @@ export class LobbyHost {
         amount = c.reverence - before;
         if (amount < n) text = `Reverence is capped at ${REVERENCE_MAX}; you now have ${c.reverence}.`;
         if (!amount) continue; // already full: nothing to celebrate
+      } else if (kind === "Restore") {
+        restoreFighter(c);
+        amount = 1;
       } else (c.items ||= []).push({ kind, name: note || kind, amount: n });
       this.send({ type: "gift", kind, amount, text }, pid);
     }

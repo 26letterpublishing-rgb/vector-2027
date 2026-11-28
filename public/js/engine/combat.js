@@ -14,7 +14,7 @@
 import { CONFIG, ACTIONS, COMING_SOON_ACTIONS, PRONE_ACTIONS } from "./config.js";
 import {
   actionTiming, attributeRating, attributeDice, skillLevel, decisionSpeed, commandWindowSeconds,
-  corePenalty, hpThreshold, resolveOpposed, computeDamage, applyDamage, restoreFighter, travelSeconds, moveSpeed,
+  corePenalty, hpThreshold, resolveOpposed, computeDamage, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
 } from "./rules.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
@@ -28,10 +28,13 @@ export class Combat {
   // freeForAll: everyone fights everyone; the last one standing wins.
   // Otherwise PCs fight NPCs (teams). PCs keep PC rules either way
   // (Command Window, winning ties).
-  constructor({ board, fighters, rng = Math.random, freeForAll = false }) {
+  // carryOver: HP and Exertion carry over from earlier fights (encounters);
+  // otherwise every fight starts fresh (the Explore Features duel).
+  constructor({ board, fighters, rng = Math.random, freeForAll = false, carryOver = false }) {
     this.board = board;
     this.rng = rng;
     this.freeForAll = freeForAll;
+    this.carryOver = carryOver;
     this.listeners = new Set();
     this.state = {
       status: "setup",          // setup | running | ended
@@ -204,8 +207,18 @@ export class Combat {
     s.pending = null;
     s.victory = null;
     for (const unit of s.units) {
-      restoreFighter(unit.character); // Exertion starts full every combat (2026-11-28)
+      const c = unit.character;
+      // Jason, 2026-11-28: HP and Exertion carry over between fights (resting
+      // will refill them later). Encounters keep the party's current values;
+      // the Explore Features duel starts everyone fresh.
+      if (this.carryOver) {
+        c.exertion.max = exertionMax(c);
+        c.exertion.current = Math.max(0, Math.min(c.exertion.current ?? c.exertion.max, c.exertion.max));
+      } else restoreFighter(c);
       Object.assign(unit, freshCombatFields(), { pos: unit.pos, facing: unit.facing });
+      // Remember the start, so Reset Combat (a rematch) can put it back.
+      unit.startVitals = { hp: { ...c.hp }, exertion: c.exertion.current };
+      if (c.hp.core <= 0) unit.defeated = true; // already down from an earlier fight
     }
     for (const unit of s.units) this.faceNearestEnemy(unit);
     this.log("COMBAT BEGINS. Decision meters start at 0%.", { kind: "system" });
@@ -279,7 +292,12 @@ export class Combat {
     s.pending = null;
     s.victory = null;
     for (const unit of s.units) {
-      restoreFighter(unit.character);
+      // A rematch starts as the last fight did (fresh, outside encounters).
+      const start = unit.startVitals;
+      if (start && this.carryOver) {
+        unit.character.hp = { ...start.hp };
+        unit.character.exertion.current = start.exertion;
+      } else restoreFighter(unit.character);
       Object.assign(unit, freshCombatFields(), { pos: null, facing: 0 });
     }
     this.log("Combat reset. GM: drag fighters to new hexes if you like, then Begin Combat.", { kind: "system" });
