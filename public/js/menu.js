@@ -5,7 +5,7 @@ import { openModal, showAttributeCard, createPlayerPopups } from "./ui/playerui.
 import { sound } from "./ui/sound.js";
 import { ALL_SKILLS, ATTRIBUTE_NAMES } from "./engine/config.js";
 import { LobbyHost, LobbyGuest, roomExists } from "./net/lobby.js";
-import { lanInfo } from "./net/room.js";
+import { lanInfo, joinOrigins } from "./net/room.js";
 import { claimPlayerId, tabPlayerName, lastPlayerName, savePlayerName } from "./net/identity.js";
 import { SPRITES } from "./ui/sprites.js";
 import { sheetHTML, spriteHTML } from "./ui/sheetview.js";
@@ -164,9 +164,7 @@ async function hostGame() {
 }
 
 function joinLinks(code) {
-  const port = ui.lan?.port || location.port || 80;
-  const hosts = ui.lan?.addresses?.length ? ui.lan.addresses : [location.hostname];
-  return hosts.map((h) => `http://${h}:${port}/?join=${code}`);
+  return joinOrigins(ui.lan).map((o) => `${o}/?join=${code}`);
 }
 
 function gmHTML() {

@@ -25,7 +25,7 @@ import { openPrintSheet, downloadCharacter, pickCharacterFile } from "./ui/print
 import { openPrompt, openPhysicalDice, closePrompt, isPromptOpen, promptKey } from "./ui/rollprompt.js";
 import { sound } from "./ui/sound.js";
 import { ATTRIBUTE_COLORS, startAttributeTinting } from "./ui/attrcolors.js";
-import { HostRoom, GuestRoom, lanInfo } from "./net/room.js";
+import { HostRoom, GuestRoom, lanInfo, joinOrigins } from "./net/room.js";
 import { claimPlayerId, tabPlayerName, lastPlayerName, savePlayerName } from "./net/identity.js";
 import { SPRITES } from "./ui/sprites.js";
 import { DamageShow } from "./ui/damageshow.js";
@@ -1955,9 +1955,7 @@ let lan = null;
 lanInfo().then((info) => { lan = info; renderRoomPanel(); });
 
 function joinLinks(code) {
-  const port = lan?.port || location.port || 80;
-  const hosts = lan?.addresses?.length ? lan.addresses : [location.hostname];
-  return hosts.map((h) => `http://${h}:${port}/duel.html?room=${code}`);
+  return joinOrigins(lan).map((o) => `${o}/duel.html?room=${code}`);
 }
 
 function renderRoomChip() {
