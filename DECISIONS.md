@@ -23,6 +23,14 @@ These choices were needed to make the first build playable. Each is easy to chan
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 (m) — Phase minimum raised to 0.1 s
+- The fastest any Preparation, Execution or Recovery phase can be is now
+  **0.1 s** (was 0.01 s in the approved 235-point document). The reduction formula
+  is unchanged: `phaseSeconds = max(0.1, base − 1.99 × points / 235)`.
+- The current Punch (Prep 0.9 / Exec 1.5 / Rec 1.0) for duel fighters with all
+  Skills at 1: Rating 1 = 3.40 s, 4 = 2.41 s, 8 = 1.09 s, 12 = 0.49 s,
+  16 = 0.30 s (every phase at the 0.1 s minimum). Punch timing may change later.
+
 ## 2026-11-28 (l) — Damage confirm and GM control bar
 - **Damage waits for Roll for Me:** after a hit, the attacker gets a **red**
   popup ("Hit · roll damage" or "Critical hit · roll damage") showing To-Hit vs

@@ -24,7 +24,8 @@ export const CONFIG = {
     pointsPerSkillLevel: 10,
     benchmarkPoints: 235,
     benchmarkReduction: 1.99,
-    minimumSeconds: 0.01,
+    // Fastest any single phase can be. Raised from 0.01 s to 0.1 s on 2026-11-28.
+    minimumSeconds: 0.1,
   },
 
   // Movement: Move Speed = ceil(DEX / 2) + Athletics. A full Move Speed of

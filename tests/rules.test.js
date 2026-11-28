@@ -35,14 +35,17 @@ test("Recovery Dodge discards the highest die; an emptied pool totals exactly 0"
   assert.equal(single.emptied, true);
 });
 
-test("235-point rule: Punch worked times (ATB Speed reduction ... .txt)", () => {
+test("235-point rule with the 0.1 s minimum (formula from ATB Speed reduction ... .txt)", () => {
+  // Same reduction formula as the approved document; only the floor changed
+  // from 0.01 s to 0.1 s on 2026-11-28. Bases here are the document's original
+  // Punch bases (0.3 / 0.5 / 1.0) so the formula itself stays checked.
   const table = [
     // rating, skill, prep, exec, recovery, total
-    [4, 1, 0.010, 0.170, 0.670, 0.849],
-    [8, 1, 0.010, 0.010, 0.229, 0.249],
-    [12, 1, 0.010, 0.010, 0.010, 0.030],
-    [4, 5, 0.010, 0.010, 0.331, 0.351],
-    [8, 5, 0.010, 0.010, 0.010, 0.030],
+    [4, 1, 0.100, 0.170, 0.670, 0.939], // 0.1 + 0.16974 + 0.66974
+    [8, 1, 0.100, 0.100, 0.229, 0.429],
+    [12, 1, 0.100, 0.100, 0.100, 0.300],
+    [4, 5, 0.100, 0.100, 0.331, 0.531],
+    [8, 5, 0.100, 0.100, 0.100, 0.300],
   ];
   for (const [rating, skill, prep, exec, rec, total] of table) {
     close(phaseSeconds(0.3, rating, skill), prep);
