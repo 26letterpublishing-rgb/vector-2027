@@ -956,12 +956,22 @@ function skillsXpHTML(c, spend) {
     // INT 8: the exact price formula.
     const deal = tier >= 3 ? `<span class="deal ${d.label === "Efficient" ? "good" : d.label === "Expensive" ? "meh" : "bad"}">${d.label}</span>` : "";
     const formula = tier >= 5 && d.C != null ? `<small class="price-math">level ${o.to} × ${d.multiplier} = ${o.cost}: ${o.priceAttr} ${attrNum(o.priceAttr, d.A)} vs C ${d.C} (${d.rule})</small>` : "";
-    return `<div class="skill-xp-row"><span><b>${escapeHtml(s)}</b> <span class="lvl">${o.from}</span>${tier >= 1 ? `<small>${o.priceAttr}</small>` : ""}${deal}${formula}</span>
+    return `<div class="skill-xp-row"${hue(s)}><span><b>${escapeHtml(s)}</b> <span class="lvl">${o.from}</span>${tier >= 1 ? `<small>${o.priceAttr}</small>` : ""}${deal}${formula}</span>
       <button type="button" class="chip-btn ${ok ? "go" : ""}" ${ok ? `data-buy="skill" data-skill="${escapeHtml(s)}" data-cost="${o.cost}" data-from="${o.from}"` : "disabled"}>+1 · ${o.cost} XP</button></div>`;
   };
   const tier = viewerTier(c);
+  // Jason, 2026-11-28: Skills take their Attribute's colour from INT 3 (tier 2).
+  const hue = (s) => tier >= 2 ? ` style="--attr:${ATTRIBUTE_COLORS[skillFamily(s)]}"` : "";
   const learnable = ALL_SKILLS.filter((s) => !(c.skills[s] > 0)).map((s) => ({ s, o: skillOption(c, s) }));
-  const learn = spend ? `<div class="skill-learn"><select data-learn-skill aria-label="Learn a new Skill"><option value="">Learn a new Skill…</option>${learnable.map(({ s, o }) => `<option value="${escapeHtml(s)}" ${spend.xp >= o.cost ? "" : "disabled"}>${escapeHtml(s)}${tier >= 1 ? ` (${o.priceAttr})` : ""} · ${o.cost} XP</option>`).join("")}</select></div>` : "";
+  // A fold-out list (phones ignore colours in a plain dropdown): each Skill
+  // in its governing Attribute's colour, grouped by Attribute.
+  const order = (s) => ATTRIBUTES.indexOf(skillFamily(s));
+  owned.sort((a, b) => order(a) - order(b) || a.localeCompare(b));
+  learnable.sort((a, b) => order(a.s) - order(b.s) || a.s.localeCompare(b.s));
+  const learn = spend ? `<details class="skill-learn" ${app.learnOpen ? "open" : ""}><summary>Learn a new Skill…</summary><div class="learn-list">${learnable.map(({ s, o }) => {
+    const ok = spend.xp >= o.cost;
+    return `<button type="button" class="learn-skill"${hue(s)} ${ok ? `data-learn="${escapeHtml(s)}"` : "disabled"}><b>${escapeHtml(s)}</b>${tier >= 1 ? `<small>${o.priceAttr}</small>` : ""}<span>${o.cost} XP</span></button>`;
+  }).join("")}</div></details>` : "";
   return `<h4 class="sheet-h">Skills</h4><div class="skill-xp-list">${owned.map(row).join("")}</div>${learn}`;
 }
 
@@ -985,13 +995,13 @@ function bindXpButtons(rootEl) {
       buy({ attr, from, send: { type, attr, index } }, `${ATTRIBUTE_NAMES[attr]} ${from} → ${from + 1}`, `Spend ${cost} XP to ${what}.`, cost);
     }
   }));
-  rootEl.querySelector("[data-learn-skill]")?.addEventListener("change", (e) => {
-    const skill = e.target.value;
-    if (!skill) return;
+  const learnBox = rootEl.querySelector(".skill-learn");
+  learnBox?.addEventListener("toggle", () => { app.learnOpen = learnBox.open; });
+  rootEl.querySelectorAll("[data-learn]").forEach((b) => b.addEventListener("click", () => {
+    const skill = b.dataset.learn;
     const o = skillOption(sheetUnit().character, skill);
-    e.target.value = "";
     buy({ skill, from: 0, send: { type: "skill", skill } }, `Learn ${skill}`, `${SKILL_TEXT[skill] || ""} Starts at Level 1.`, o.cost);
-  });
+  }));
 }
 
 function renderSheet() {

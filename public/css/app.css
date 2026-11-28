@@ -493,9 +493,27 @@ body.guest #viewGm, body.guest .gm-only, body.guest .pc-pill { display: none; }
 .sheet-h { margin: 14px 0 6px; font: 600 11px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--green); }
 .skill-xp-list { display: flex; flex-direction: column; gap: 4px; }
 .skill-xp-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: rgba(10, 18, 14, .8); font: 12px var(--mono); }
+/* Owned Skills wear their governing Attribute's colour (outline + name). */
+.skill-xp-row[style*="--attr"] { border: 1.5px solid color-mix(in srgb, var(--attr) 60%, transparent); background: color-mix(in srgb, var(--attr) 8%, #08120d); }
+.skill-xp-row[style*="--attr"] > span > b { color: color-mix(in srgb, var(--attr) 55%, #fff); }
 .skill-xp-row .lvl { color: var(--green); margin-left: 4px; }
 .skill-xp-row small { color: var(--muted); margin-left: 6px; font-size: 10px; }
-.skill-learn select { width: 100%; margin-top: 6px; padding: 8px; border-radius: 8px; background: #0b1610; color: var(--text); border: 1px solid var(--border); font: 12px var(--mono); }
+.skill-xp-row[style*="--attr"] > span > small { color: var(--attr); }
+/* Learn a new Skill: a fold-out list, each Skill in its Attribute's colour. */
+.skill-learn { margin-top: 6px; border: 1px solid var(--border); border-radius: 8px; background: #0b1610; }
+.skill-learn summary { padding: 8px 10px; cursor: pointer; color: var(--text); font: 12px var(--mono); }
+.learn-list { display: flex; flex-direction: column; gap: 4px; padding: 0 6px 6px; max-height: 320px; overflow-y: auto; }
+.learn-skill {
+  --attr: #5f7a68; /* neutral until INT 3 colour-codes Skills (inline style overrides) */
+  display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 7px; text-align: left; cursor: pointer;
+  border: 1.5px solid color-mix(in srgb, var(--attr) 60%, transparent); background: color-mix(in srgb, var(--attr) 8%, #08120d);
+  color: var(--text); font: 12px var(--mono);
+}
+.learn-skill b { color: color-mix(in srgb, var(--attr) 55%, #fff); font-weight: 700; }
+.learn-skill small { color: var(--attr); font-size: 10px; }
+.learn-skill span { margin-left: auto; color: var(--muted); font-size: 11px; }
+.learn-skill:hover:not(:disabled) { border-color: var(--attr); box-shadow: 0 0 10px color-mix(in srgb, var(--attr) 35%, transparent); }
+.learn-skill:disabled { opacity: .38; cursor: default; }
 .join-overlay { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(4, 8, 6, .88); backdrop-filter: blur(4px); }
 .join-card { width: min(100%, 360px); display: flex; flex-direction: column; gap: 12px; background: #070b09; border: 1px solid var(--green); border-radius: 16px; padding: 20px; box-shadow: 0 0 30px rgba(74, 222, 128, .15); }
 .join-card h2 { margin: 0; color: var(--text); font-size: 20px; }

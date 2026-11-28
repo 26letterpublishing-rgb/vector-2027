@@ -25,6 +25,15 @@ sounds for now, and confirmed red/black for CRITICAL FAIL.
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 — Colour-coded Skills on the Attributes tab (INT 3)
+- On the player's Attributes tab, owned Skills and the **Learn a new Skill** list show
+  their governing Attribute's colour: an outline and a tinted name. Both lists are grouped
+  by Attribute. The Learn list is now a fold-out list of buttons instead of a dropdown,
+  because phones ignore colours inside a plain dropdown.
+- Jason: the colours switch on at **INT 3** (Insight level 2, "Formulas"). Below that, the
+  Skills look neutral. The Formulas INSIGHT card says so. Character creation keeps its
+  colour outlines for everyone, and so do the GM and Explore Features.
+
 ## 2026-11-28 (x) — Tab rename and phone tab
 - The "Actions & Abilities" tab is now labelled just **Abilities** (the two-line
   label had spacing problems). Its contents are unchanged.
