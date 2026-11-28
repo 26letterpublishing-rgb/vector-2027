@@ -234,14 +234,24 @@ export function ringSVG(units, { rotation = 0, raise = {}, pops = [] } = {}) {
         const intactArmor = armor.filter((p) => !p.broken);
         const marks = [...intactArmor.map((p) => p.shape), ...Array(c.hp.stability).fill("S"), ...Array(c.hp.core).fill("C")];
         const threshold = intactArmor.length ? intactArmor[0].threshold : hpThreshold(c) ?? 1;
-        const visLo = Math.max(main[0], 14);
-        const visHi = Math.min(main[1], 166);
-        const visSpan = visHi - visLo;
-        const count = visSpan < 5 ? 0 : Math.max(1, Math.min(10, Math.floor((visSpan * 0.9) / 6.5)));
-        const rPitch = count ? Math.min(11.5, (visSpan * 0.9) / count) : 0;
-        const rScale = Math.max(0.5, rPitch / 11.5) * 1.55;
-        const mid = (visLo + visHi) / 2;
-        const restAngle = (j) => mid + ((count - 1) / 2) * rPitch - j * rPitch;
+        // A slice facing the front centres its 10 marks. A slice off to the
+        // side keeps the same size and spacing: its marks start at the edge
+        // nearest the viewer and wrap around the curve (squeezed by the wall's
+        // turn, like the front row's ends) until they pass out of sight.
+        const facesFront = main[0] <= 90 && main[1] >= 90;
+        const rPitch = pitch;
+        const rScale = scale;
+        let restAngle;
+        if (facesFront) restAngle = angleFor;
+        else if (main[1] < 90) restAngle = (j) => main[1] - rPitch / 2 - j * rPitch;   // right side: wraps away to the right
+        else restAngle = (j) => main[0] + rPitch / 2 + j * rPitch;                     // left side: wraps away to the left
+        // As many as stay on this slice and still face the viewer.
+        let count = 0;
+        while (count < 10) {
+          const t = restAngle(count);
+          if (t < main[0] || t > main[1] || Math.sin(rad(t)) < 0.18) break;
+          count += 1;
+        }
         marks.slice(0, count).forEach((type, j) => {
           const t = restAngle(j);
           const [x, y] = P(t, RX, RY, top + DEPTH / 2);
