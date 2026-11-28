@@ -23,6 +23,18 @@ These choices were needed to make the first build playable. Each is easy to chan
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 (g) — 3D hex map
+- Each hex is a short block: a top face plus a shaded lower edge. Blocks are
+  drawn slightly smaller than their cells so thin gaps show each block's edge.
+- **Intro:** blocks sprout up from below at random moments. Each overshoots by
+  its own height (4–20 px), bobs and settles level. The map stays tilted while
+  they rise, then eases flat. This replays on Reset Combat.
+- **Tilt:** hovering over the map (mouse) tilts it slightly: the height squashes
+  to 84% and the edges show 8 px thick. Moving away flattens it. On touch screens
+  it tilts on touch and flattens about 3.5 s after the last touch.
+- Characters stay upright (not squashed) while tilted, and taps still land on the
+  correct hex.
+
 ## 2026-11-28 (f) — Speed tuning, Pause, Hold, Move confirm, facing
 - **Decision fill is 3× faster:** speed = (REA + Initiative) × 3 % per second.
   Rating 16 fills in about 2 s and Rating 1 in about 16.7 s.

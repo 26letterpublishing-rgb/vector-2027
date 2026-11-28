@@ -1,5 +1,8 @@
-// Hex map: icon-only (no text on the map). Hexes spring up into place when
-// the map appears; characters are top-down sprites that rotate freely.
+// Hex map: icon-only (no text on the map). Each hex is a short block: a top
+// face plus its lower edge. When the map appears the blocks sprout up from
+// below, each overshooting by its own amount, and settle level. Hovering (or
+// touching) the map tilts it slightly so the lower edges show. Characters are
+// top-down sprites that rotate freely and stay upright when the map tilts.
 import { allHexes, boardSize, hexCenter, hexCorners, hexAt, inBoard, sameHex } from "../engine/hexgrid.js";
 import { PHASE_COLORS } from "./stopwatch.js";
 
@@ -12,6 +15,13 @@ const WALK_CYCLE = [FRAME.stand, FRAME.rightArm, FRAME.stand, FRAME.leftArm];
 const TURN_DEG_PER_SEC = 540; // icons turn smoothly to their new heading
 const WALK_FRAME_MS = 250;
 const SPRITE = 40;
+// Tilt: at full tilt the map's height is squashed to TILT_SQUASH and each hex
+// shows a lower edge EDGE_DEPTH px thick.
+const TILT_SQUASH = 0.84;
+const HEX_INSET = 0.94;       // blocks are drawn 94% size, leaving thin gaps
+const EDGE_DEPTH = 8;
+const INTRO_TILT_MS = 1700;   // stay tilted while the hexes sprout in
+const TOUCH_TILT_MS = 3500;   // phones: stay tilted this long after a touch
 
 function el(name, attrs = {}) {
   const node = document.createElementNS(NS, name);
@@ -26,51 +36,102 @@ export class HexMap {
     this.onHexTap = onHexTap;
     const { width, height } = boardSize(board);
     svg.setAttribute("viewBox", `0 0 ${width.toFixed(1)} ${height.toFixed(1)}`);
+    this.center = { x: width / 2, y: height / 2 };
+    // Everything on the ground plane lives in `world`, which is squashed
+    // vertically when the map tilts.
+    this.world = el("g");
     this.hexLayer = el("g");
     this.labelLayer = el("g");
     this.lineLayer = el("g");
     this.tokenLayer = el("g");
     this.fxLayer = el("g");
-    svg.append(this.hexLayer, this.labelLayer, this.lineLayer, this.tokenLayer, this.fxLayer);
+    this.world.append(this.hexLayer, this.labelLayer, this.lineLayer, this.tokenLayer, this.fxLayer);
+    // Shading for the blocks' lower edges: lit at the top, dark at the bottom.
+    const defs = el("defs");
+    defs.innerHTML = `<linearGradient id="hexEdgeShade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2c4437"/><stop offset=".55" stop-color="#16251d"/><stop offset="1" stop-color="#070c09"/></linearGradient>`;
+    svg.append(defs, this.world);
     this.confirmLabel = el("text", { class: "hex-confirm", visibility: "hidden" });
     this.confirmLabel.textContent = "Confirm";
     this.labelLayer.append(this.confirmLabel);
     this.hexEls = new Map();
+    this.cells = [];
     this.tokens = new Map();
     this.walkStart = new Map();
+    this.tilt = 0;
+    this.appliedTilt = -1;
+    this.hovering = false;
+    this.touchUntil = 0;
+    this.introUntil = 0;
     this.buildHexes();
     svg.addEventListener("click", (event) => this.handleTap(event));
+    svg.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") this.hovering = true; });
+    svg.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") this.hovering = false; });
+    svg.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") this.touchUntil = performance.now() + TOUCH_TILT_MS; });
   }
 
   key(hex) { return `${hex.col},${hex.row}`; }
 
   buildHexes() {
-    for (const hex of allHexes(this.board)) {
-      const points = hexCorners(this.board, hex).map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+    // Draw back rows first so nearer hexes overlap the edges of farther ones.
+    const hexes = allHexes(this.board).sort((a, b) => hexCenter(this.board, a).y - hexCenter(this.board, b).y);
+    for (const hex of hexes) {
+      // Draw each block a little smaller than its cell so a thin gap shows
+      // every block's lower edge when tilted.
+      const c = hexCenter(this.board, hex);
+      const corners = hexCorners(this.board, hex).map((p) => ({ x: c.x + (p.x - c.x) * HEX_INSET, y: c.y + (p.y - c.y) * HEX_INSET }));
+      const points = corners.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+      const cell = el("g", { class: "hex-cell" });
+      const edge = el("polygon", { class: "hex-edge" });
       const poly = el("polygon", { points, class: "hex" });
+      cell.append(edge, poly);
       this.hexEls.set(this.key(hex), poly);
-      this.hexLayer.append(poly);
+      this.cells.push({ cell, edge, corners });
+      this.hexLayer.append(cell);
     }
     this.springIn();
   }
 
-  // Tiles spring up independently at random delays until the grid aligns.
+  // The hexes sprout up from below at random moments, each overshooting by
+  // its own height before settling level. The map stays tilted meanwhile so
+  // the blocks' sides show, then eases flat.
   springIn() {
-    for (const poly of this.hexEls.values()) {
-      poly.classList.remove("spring");
-      poly.style.animationDelay = `${(Math.random() * 0.6).toFixed(3)}s`;
-      void poly.getBoundingClientRect();
-      poly.classList.add("spring");
-      // Drop the class once done so later highlight animations don't replay it.
-      poly.addEventListener("animationend", (e) => { if (e.animationName === "hexSpring") poly.classList.remove("spring"); });
+    this.introUntil = performance.now() + INTRO_TILT_MS;
+    this.tilt = 1;
+    for (const { cell } of this.cells) {
+      cell.classList.remove("sprout");
+      cell.style.setProperty("--delay", `${(Math.random() * 0.7).toFixed(3)}s`);
+      cell.style.setProperty("--rise", `${(4 + Math.random() * 16).toFixed(1)}px`);
+      void cell.getBoundingClientRect();
+      cell.classList.add("sprout");
     }
+  }
+
+  // Lower edge of a flat-top hex: the four bottom corners pushed down.
+  edgePoints(corners, depth) {
+    const bottom = [corners[0], corners[1], corners[2], corners[3]];
+    const down = [...bottom].reverse().map((p) => ({ x: p.x, y: p.y + depth }));
+    return [...bottom, ...down].map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+  }
+
+  updateTilt(now, dt) {
+    const target = this.hovering || now < this.touchUntil || now < this.introUntil ? 1 : 0;
+    this.tilt += (target - this.tilt) * Math.min(1, dt * 6);
+    if (Math.abs(target - this.tilt) < 0.002) this.tilt = target;
+    if (Math.abs(this.tilt - this.appliedTilt) < 0.001) return;
+    this.appliedTilt = this.tilt;
+    this.squash = 1 - (1 - TILT_SQUASH) * this.tilt;
+    const { x, y } = this.center;
+    this.world.setAttribute("transform", `translate(${x} ${y}) scale(1 ${this.squash.toFixed(4)}) translate(${-x} ${-y})`);
+    const depth = (EDGE_DEPTH * this.tilt) / this.squash; // world units, so it reads EDGE_DEPTH px on screen
+    for (const { edge, corners } of this.cells) edge.setAttribute("points", this.edgePoints(corners, depth));
   }
 
   handleTap(event) {
     const point = this.svg.createSVGPoint();
     point.x = event.clientX;
     point.y = event.clientY;
-    const local = point.matrixTransform(this.svg.getScreenCTM().inverse());
+    const local = point.matrixTransform(this.world.getScreenCTM().inverse());
     const hex = hexAt(this.board, local);
     if (inBoard(this.board, hex)) this.onHexTap(hex, local);
   }
@@ -117,6 +178,9 @@ export class HexMap {
   }
 
   render(units, now, { selectedId = null, preview = null } = {}) {
+    this.updateTilt(now, Math.min(0.1, (now - (this.lastRender ?? now)) / 1000));
+    this.lastRender = now;
+    const upright = this.squash && this.squash !== 1 ? ` scale(1 ${(1 / this.squash).toFixed(4)})` : "";
     let lines = "";
     for (const unit of units) {
       const token = this.ensureToken(unit);
@@ -127,7 +191,8 @@ export class HexMap {
       token.base.setAttribute("fill", unit.character.color);
       if (!unit.pos) { token.g.setAttribute("visibility", "hidden"); continue; }
       token.g.setAttribute("visibility", "visible");
-      token.g.setAttribute("transform", `translate(${unit.pos.x.toFixed(2)} ${unit.pos.y.toFixed(2)})`);
+      // Characters stay upright (not squashed) when the map tilts.
+      token.g.setAttribute("transform", `translate(${unit.pos.x.toFixed(2)} ${unit.pos.y.toFixed(2)})${upright}`);
       // Turn the shortest way round toward the engine's heading.
       const goal = unit.facing || 0;
       if (token.heading == null) token.heading = goal;

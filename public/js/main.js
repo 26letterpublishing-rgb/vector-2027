@@ -638,4 +638,4 @@ combat.log("VECTOR naked combat playtest. GM: place John Doe and OP Johnson, the
 requestAnimationFrame(frame);
 
 // Exposed for debugging in the browser console.
-window.vector = { combat, app, CONFIG, ATTRIBUTES };
+window.vector = { combat, app, map, CONFIG, ATTRIBUTES };
