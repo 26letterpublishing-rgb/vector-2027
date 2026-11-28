@@ -1014,7 +1014,7 @@ that exceeds 6 figures."
 - Intermediate numbers are rounded down; the last one is always the applied
   damage. A hit with no multipliers plays exactly as before.
 - Strength's multiplier counts as one of the slams (it's a multiplier in the
-  damage formula). Easy to drop if Jason prefers.
+  damage formula). Jason (2026-11-28): "Keep Strength".
 - The Critical's rainbow and sparkle now arrive with its slam, not at the start.
 - Each slam has its own sound (deeper boom + a "ka-ching" that rises step
   by step) and an earthquake that grows with the number.
