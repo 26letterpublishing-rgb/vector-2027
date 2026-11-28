@@ -25,6 +25,20 @@ sounds for now, and confirmed red/black for CRITICAL FAIL.
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 — Reverence cap, REVERENCE UNLOCKED card, unlock-card scrollbar fix
+- **Reverence is capped at 10** (Jason, like Spaceship Architect). A GM award past the cap tops
+  the character up to 10. The player's popup shows what they actually gained and says it is
+  capped. A character already at 10 gets no popup.
+- **REVERENCE UNLOCKED!** (Jason): a celebration card the first time the GM awards Reverence. It
+  uses SA's cyan, and its 10 silver slots fill one by one up to the amount awarded. It explains the
+  2-point reroll, the cap of 10 and that only the GM gives it, and points to the Abilities tab.
+  It shows once per character, is saved to the inbox, and replaces the old Reverence tutorial
+  popup.
+- **Scrollbar jolt on computers fixed:** the blurred backdrop of popups made the spinning rays and
+  falling confetti count as page content, so a scrollbar flickered on and off and shifted the
+  card. The blur now sits on its own background layer, the rays are pinned to the screen, and the
+  scroll area no longer changes. Phones were not affected.
+
 ## 2026-11-28 — EXERTION UNLOCKED card; Reverence on the Abilities tab
 - **EXERTION UNLOCKED!** (Jason): a celebration card the first time a character has Exertion,
   meaning Willpower is revealed, at creation or later through XP. It has a spinning gold d12 (the
@@ -36,8 +50,7 @@ handoffs where they disagree. Newest rulings at the top of each date.
   Vitals tab to the top of Abilities. It copies SA's Reverence card: green "REVERENCE" heading, the
   count in cyan, and 10 silver slots that fill in (SA's colours and sizes). Under it is one line
   on rerolls. SA's Gift, −1, Drama Card and Max HP buttons are not in Vector's rules, so they are
-  left out. It still shows only after the GM awards the first point. SA caps Reverence at 10;
-  Vector has no cap yet, so above 10 every slot is full and the number shows the real count.
+  left out. It still shows only after the GM awards the first point. (Capped at 10, see above.)
 
 ## 2026-11-28 — Four more silhouettes
 - Jason asked for four more placeholder silhouettes for character creation. Added a mohawk, a cap

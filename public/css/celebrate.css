@@ -13,6 +13,8 @@
 .modal-layer .menu-btn.primary { border-color: var(--green); background: rgba(16, 52, 30, .85); color: var(--green-3); }
 .modal-layer .menu-btn:hover { border-color: var(--green); }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+/* The modal layer fades without moving (a moving layer would briefly pin the rays to it). */
+@keyframes layerIn { from { opacity: 0; } }
 
 /* INSIGHT UNLOCKED: the purple brain. */
 .brain-stage { width: 210px; height: 158px; margin: 2px 0 -4px; display: grid; place-items: center; }
@@ -21,14 +23,26 @@
 @keyframes brainIn { from { transform: scale(.2) rotate(-12deg); opacity: 0; } }
 @keyframes brainPulse { 50% { transform: scale(1.05); filter: drop-shadow(0 0 22px rgba(173, 134, 255, .9)); } }
 .tutorial-card p { margin: 0; }
+
+/* REVERENCE UNLOCKED: Spaceship Architect's silver slots, filling one by one. */
+.celebrate .reverence-meter.big { display: grid; grid-template-columns: repeat(10, 18px); gap: 6px; justify-content: center; align-items: end; padding: 10px 0 4px; }
+.celebrate .reverence-slot { width: 18px; height: 42px; box-sizing: border-box; border: 2px solid #aab6c0; background: rgba(255, 255, 255, .04); box-shadow: inset 0 0 7px rgba(0, 0, 0, .65); }
+.celebrate .reverence-slot.filled { background: #59616d; border-color: #d7e1e7; box-shadow: inset 0 2px 4px rgba(255, 255, 255, .22), 0 0 10px rgba(43, 216, 255, .45); }
+.celebrate .reverence-slot.pop { animation: slotFill .45s cubic-bezier(.2, 1.6, .4, 1) calc(.7s + var(--i) * .12s) both; }
+@keyframes slotFill { from { background: rgba(255, 255, 255, .04); border-color: #aab6c0; box-shadow: none; transform: scaleY(.6); } }
+@media (max-width: 380px) { .celebrate .reverence-meter.big { grid-template-columns: repeat(10, 14px); gap: 4px; } .celebrate .reverence-slot { width: 14px; height: 36px; } }
 @media (prefers-reduced-motion: reduce) { .brain { animation: none; } .brain .sparks { display: none; } }
 
 /* ---------- modal layer (confirm + celebrations) ---------- */
 /* Centred when it fits; scrolls from the top when it's taller than the screen. */
 .modal-layer {
   position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; padding: 16px;
-  background: rgba(2, 6, 4, .78); backdrop-filter: blur(5px); animation: fadeIn .18s ease-out both; overflow-y: auto; overflow-x: hidden;
+  animation: layerIn .18s ease-out both; overflow-y: auto; overflow-x: hidden;
 }
+/* The dimmed, blurred backdrop lives on its own layer: a blur on the scroll
+   box itself would make the spinning rays and falling confetti part of the
+   scroll area, so a scrollbar kept flickering on computers. */
+.modal-layer::before { content: ""; position: fixed; inset: 0; z-index: -1; background: rgba(2, 6, 4, .78); backdrop-filter: blur(5px); }
 .modal-layer > * { margin: auto 0; flex: none; }
 .modal-layer.closing { animation: dmgFade .18s ease-in both; }
 @keyframes dmgFade { to { opacity: 0; } }
@@ -45,8 +59,11 @@
 
 /* ---------- NEW ATTRIBUTE UNLOCKED! ---------- */
 .celebrate { position: relative; width: min(100%, 440px); display: grid; place-items: center; }
+/* Fixed to the screen (not the card) so the spinning rays never stretch the
+   scroll area: otherwise a scrollbar flickers on and off on computers and
+   jolts the card sideways. */
 .celebrate .rays {
-  position: absolute; left: 50%; top: 30%; width: 900px; height: 900px; margin: -450px 0 0 -450px; pointer-events: none;
+  position: fixed; left: 50%; top: 36%; width: 900px; height: 900px; margin: -450px 0 0 -450px; pointer-events: none;
   background: repeating-conic-gradient(color-mix(in srgb, var(--attr) 26%, transparent) 0 8deg, transparent 8deg 20deg);
   mask-image: radial-gradient(circle, #000 0 18%, transparent 55%); -webkit-mask-image: radial-gradient(circle, #000 0 18%, transparent 55%);
   animation: raysSpin 14s linear infinite, raysIn .6s ease-out both;

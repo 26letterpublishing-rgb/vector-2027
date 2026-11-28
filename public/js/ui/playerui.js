@@ -222,6 +222,45 @@ export function showExertionCard(character, { showSource = false } = {}, onDone 
   saveNote({ key: "exertion-unlocked", title: "Exertion unlocked", text: `${text}\nYour maximum is ${max}. It refills at the start of every fight.` });
 }
 
+// "REVERENCE UNLOCKED!" the first time the GM awards Reverence: Spaceship
+// Architect's silver 10-slot meter fills up to what was awarded.
+export function showReverenceCard(character, onDone = () => {}) {
+  const color = "#2bd8ff"; // Spaceship Architect's cyan
+  const title = "REVERENCE UNLOCKED!";
+  const r = Math.min(10, character.reverence || 0);
+  let n = 0;
+  const letters = title.split(" ").map((word) => `<span class="word">${[...word].map((ch) => `<span style="--i:${n++}">${escapeHtml(ch)}</span>`).join("")}</span>`).join(" ");
+  const confetti = Array.from({ length: 44 }, (_, i) => {
+    const colors = [color, "#ffffff", "#d7e1e7", "#aab6c0", "#3ee6a1"];
+    return `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * 0.6).toFixed(2)}s;--t:${(1.6 + Math.random() * 1.4).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg;--c:${colors[i % colors.length]};--w:${(5 + Math.random() * 6).toFixed(1)}px"></i>`;
+  }).join("");
+  const slots = Array.from({ length: 10 }, (_, i) => `<span class="reverence-slot ${i < r ? "filled pop" : ""}" style="--i:${i}"></span>`).join("");
+  const text = "A rare reward that only the GM gives. When a roll goes badly, spend 2 Reverence to reroll all of its dice (Exertion dice too). Whenever you have 2 or more, each roll asks you to confirm its result or reroll it.";
+  const { layer, close } = openModal(`
+    <div class="celebrate unlocked reverence" style="--attr:${color}" role="dialog" aria-label="${title}">
+      <div class="rays" aria-hidden="true"></div>
+      <div class="confetti" aria-hidden="true">${confetti}</div>
+      <div class="celebrate-card">
+        <h2 class="burst-title">${letters}</h2>
+        <div class="attr-title"><span class="attr-name">Reverence</span> <span class="attr-key">${r} / 10</span></div>
+        <div class="reverence-meter big" aria-label="${r} of 10 Reverence">${slots}</div>
+        <p class="tagline">The GM has noticed you.</p>
+        <p class="attr-text">${escapeHtml(text)}</p>
+        <div class="affects">
+          <div><span>Spend 2</span><b>Reroll all of a roll's dice</b></div>
+          <div><span>Maximum</span><b>10</b></div>
+          <div><span>Earned from</span><b>The GM only</b></div>
+        </div>
+        <p class="via">Find it at the top of your <b>Abilities</b> tab.</p>
+        <button class="menu-btn primary" data-ok type="button">Awesome!</button>
+      </div>
+    </div>`, { onClose: onDone });
+  layer.querySelector("[data-ok]").addEventListener("click", close);
+  layer.querySelector("[data-ok]").focus({ preventScroll: true });
+  sound.unlockFanfare();
+  saveNote({ key: "reverence-unlocked", title: "Reverence unlocked", text: `${text}\nIt maxes out at 10. You'll find it at the top of your Abilities tab.` });
+}
+
 // A simple popup (GM message, gift, check result).
 export function showNotice(title, text, color = "#4ade80", kicker = "") {
   const { layer, close } = openModal(`
@@ -320,7 +359,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller }) {
 
   function showGift({ kind, amount, text }) {
     const what = kind === "XP" ? `+${amount} XP` : kind === "Karma" ? `+${amount} Karma` : kind === "Reverence" ? `+${amount} Reverence` : `${text || kind}${amount > 1 ? ` ×${amount}` : ""}`;
-    const extra = kind === "Reverence" ? "Spend 2 Reverence to reroll any of your rolls."
+    const extra = kind === "Reverence" ? `Spend 2 Reverence to reroll any of your rolls.${text ? ` ${text}` : ""}`
       : kind === "XP" ? "Spend XP on the Attributes tab of your character sheet." : kind === "Item" || kind === "Award" ? kind : "";
     sound.raiseChime();
     showNotice(`The GM gave you ${what}`, extra || text || "", "#ffcf42", getCharacter()?.name || "");

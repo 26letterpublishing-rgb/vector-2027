@@ -30,7 +30,7 @@ import { diceColorsOn, setDiceColors, colorsForRoll } from "./ui/dicecolors.js";
 import { showRollConfirm, REROLL_COST } from "./ui/rollconfirm.js";
 import { startingHexes } from "./engine/npcs.js";
 import { LobbyGuest } from "./net/lobby.js";
-import { createPlayerPopups, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showTutorial, loadNotes, markNotesRead } from "./ui/playerui.js";
+import { createPlayerPopups, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showReverenceCard, showTutorial, loadNotes, markNotesRead } from "./ui/playerui.js";
 import { attributeOptions, skillOption } from "./engine/advancement.js";
 
 
@@ -1743,6 +1743,7 @@ function showPartyAtHome() {
   hideJoinOverlay();
   checkInsight(me);
   checkExertion(me);
+  checkReverence(me);
   checkTutorials(me, { inFight: false });
 }
 
@@ -1808,8 +1809,17 @@ function checkTutorials(c, { inFight }) {
     `Each point of Exertion adds a d12 to a To-Hit or Dodge roll, or ignores the Core penalty.${tier >= 1 ? " Your maximum comes from Willpower." : ""}\nIt refills at the start of every fight.`);
   if (!inFight && (c.xp || 0) > 0) teach("tut-xp", "Spending XP",
     `Open the Attributes tab of your character sheet. Tap a die to grow it, or + to add a d4. Each purchase is +1 Rating.${tier >= 1 ? "\nSkills get pricier as their level rises, and cheaper when the Attribute that governs them is higher." : ""}`);
-  if (c.reverenceUnlocked) teach("tut-reverence", "Reverence",
-    "When you have 2 or more Reverence, each roll asks you to confirm its result or spend 2 Reverence to reroll all of its dice. Only the GM awards Reverence.");
+  // (Reverence is explained by its REVERENCE UNLOCKED card instead.)
+}
+
+// REVERENCE UNLOCKED: once per character, after the GM's first award.
+function checkReverence(c) {
+  if (!c?.reverenceUnlocked) return;
+  const key = `vector.reverenceUnlocked.${c.id}`;
+  if (localStorage.getItem(key)) return;
+  localStorage.setItem(key, "1");
+  const shown = { ...c };
+  queueCard((done) => showReverenceCard(shown, done));
 }
 
 // The inbox (top-left): Tutorial Notifications, newest first. They never delete.

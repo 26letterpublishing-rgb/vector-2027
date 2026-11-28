@@ -22,6 +22,7 @@ import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRat
 // reroll a roll. It stays off a player's sheet until the GM awards the first
 // point. NPCs/the GM never get it.
 export const GIFT_KINDS = ["XP", "Karma", "Reverence", "Item", "Award"];
+export const REVERENCE_MAX = 10;
 
 async function post(url, body) {
   const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -249,11 +250,19 @@ export class LobbyHost {
     const list = this.targets(to);
     for (const pid of list) {
       const c = this.characters[pid];
+      let amount = n, text = note;
       if (kind === "XP") c.xp = (c.xp || 0) + n;
       else if (kind === "Karma") c.karma = (c.karma || 0) + n;
-      else if (kind === "Reverence") { c.reverence = (c.reverence || 0) + n; c.reverenceUnlocked = true; }
-      else (c.items ||= []).push({ kind, name: note || kind, amount: n });
-      this.send({ type: "gift", kind, amount: n, text: note }, pid);
+      else if (kind === "Reverence") {
+        // Capped at 10, like Spaceship Architect (Jason, 2026-11-28).
+        const before = Math.min(REVERENCE_MAX, c.reverence || 0);
+        c.reverence = Math.min(REVERENCE_MAX, before + n);
+        c.reverenceUnlocked = true;
+        amount = c.reverence - before;
+        if (amount < n) text = `Reverence is capped at ${REVERENCE_MAX}; you now have ${c.reverence}.`;
+        if (!amount) continue; // already full: nothing to celebrate
+      } else (c.items ||= []).push({ kind, name: note || kind, amount: n });
+      this.send({ type: "gift", kind, amount, text }, pid);
     }
     this.save();
     this.broadcast();
