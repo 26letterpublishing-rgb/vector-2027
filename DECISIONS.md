@@ -32,8 +32,8 @@ handoffs where they disagree. Newest rulings at the top of each date.
   points, counted from the right, shown in gold. Tapping it again unstages them.
   The readout shows "Stage N: +ND12".
 - **More than one Exertion can be spent on a roll** (each adds 1d12), as in
-  Spaceship Architect. Vector's rules don't say whether this is allowed, so it
-  needs Jason's confirmation; a cap of 1 is easy. Spaceship Architect's extra
+  Spaceship Architect. **Confirmed by Jason (2026-11-28): several Exertion may
+  be spent on one roll.** Spaceship Architect's extra
   "+1 per point" is not used (Vector's Exertion is d12 only).
 
 ## 2026-11-28 (s) — Decision fill curve
