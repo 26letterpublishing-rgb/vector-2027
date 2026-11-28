@@ -180,7 +180,7 @@ export function ringSVG(units, { rotation = 0, raise = {}, pops = [] } = {}) {
     for (const [pa, pb] of parts) {
       wall += `<path class="wall" d="${wallPath(pa, pb, top, bottom)}" fill="${wallColor}" ${unit.defeated ? `stroke="${drained(c.color, 0.4)}" stroke-width=".8"` : ""} data-unit="${unit.id}"/>`;
       if (pb - pa > 5) wall += `<path d="${wallPath(pa + 2, pb - 2, top + 5, bottom - 5)}" fill="rgba(4,10,8,.62)" data-unit="${unit.id}"/>`;
-      // Lighting (try-out, Jason 2026-11-28): light from above, shadow below,
+      // Lighting (Jason 2026-11-28, kept): light from above, shadow below,
       // and the wall darkening as it curves away at the sides.
       wall += `<path d="${wallPath(pa, pb, top, bottom)}" fill="url(#rlWallV)" pointer-events="none"/><path d="${wallPath(pa, pb, top, bottom)}" fill="url(#rlWallH)" pointer-events="none"/>`;
       // A thin highlight where the light catches the top edge.

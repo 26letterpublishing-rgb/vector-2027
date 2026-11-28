@@ -1156,6 +1156,17 @@ even mid-fight**.
 - Exported character files keep items (with their Cart Mart link) but not
   orders still in the air.
 
+## Decision ring lighting (2026-11-28)
+Jason: "Can you add subtle lighting to the ring? I'd like it to look more 3
+dimensional, and currently all the colors are very solid throughout." Then:
+"Keep it." Transparent layers over each slice's own colour: a soft highlight
+from the upper left on the top face, walls lighter at the top and darker at
+the bottom, darker where they curve away at the sides, and a thin highlight
+on the top front edge. Marks, armor and hover are unaffected.
+- Ring marks on side slices: every slice lays its row out from its own
+  centre; a side slice shows only what turns into view (squeezed as the wall
+  turns away), so it looks rotated out of view (Jason).
+
 ## Calm early-game damage (2026-11-28)
 Jason: "damage from 1 to around 20 should have a much calmer, almost boring
 animation. Still slowly getting more exciting with higher numbers, but
