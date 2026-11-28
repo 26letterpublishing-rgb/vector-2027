@@ -7,6 +7,7 @@
   <title>VECTOR</title>
   <link rel="stylesheet" href="css/app.css" />
   <link rel="stylesheet" href="css/dice.css" />
+  <link rel="stylesheet" href="css/sheet.css" />
 </head>
 <body>
   <div class="app" id="app">
@@ -34,9 +35,7 @@
     </section>
 
     <section class="map-zone">
-      <button class="edge-handle edge-left" id="sheetHandle" type="button" aria-label="Character sheet"><span>sheet</span></button>
       <svg class="map" id="map" role="img" aria-label="Hex map"></svg>
-      <button class="edge-handle edge-right" id="historyHandle" type="button" aria-label="Full history"><span>history</span></button>
       <div class="banner hidden" id="banner"></div>
     </section>
 
@@ -55,15 +54,19 @@
   </div>
 
   <div class="scrim" id="scrim"></div>
-  <aside class="drawer left" id="sheetPanel" aria-label="Character sheet">
-    <button class="close" type="button" data-close>×</button>
-    <h2 id="sheetTitle">character</h2>
-    <div id="sheetBody"></div>
-  </aside>
-  <aside class="drawer right" id="historyPanel" aria-label="Full history">
-    <button class="close" type="button" data-close>×</button>
-    <h2>vector - full history</h2>
-    <div class="full-log" id="fullLog"></div>
+  <!-- Character sheet: filing-cabinet tabs that pull out from the right edge. -->
+  <aside class="cabinet" id="cabinet" aria-label="Character sheet">
+    <nav class="cabinet-tabs" id="cabinetTabs" role="tablist">
+      <button type="button" role="tab" data-tab="attributes"><span>Attributes</span></button>
+      <button type="button" role="tab" data-tab="vitals"><span>Vitals</span></button>
+      <button type="button" role="tab" data-tab="network"><span>Network</span></button>
+      <button type="button" role="tab" data-tab="equipment"><span>Equipment</span></button>
+    </nav>
+    <section class="cabinet-panel" role="tabpanel">
+      <button class="close" type="button" data-close aria-label="Close sheet">×</button>
+      <h2 id="sheetTitle">character</h2>
+      <div id="sheetBody" class="vsheet"></div>
+    </section>
   </aside>
   <div class="popover right" id="settingsPanel" role="dialog" aria-label="Settings">
     <button class="close" type="button" data-close>×</button>

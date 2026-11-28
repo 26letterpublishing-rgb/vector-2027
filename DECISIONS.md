@@ -23,6 +23,21 @@ These choices were needed to make the first build playable. Each is easy to chan
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 (d) — Character sheet layout and history
+- **Character sheet pulls out from the right** as filing-cabinet tabs:
+  Attributes, Vitals, Network, Equipment (Visual Design handoff idea, now settled).
+  All tab names stay visible on the right edge. Opening one slides its panel out
+  and the tabs ride along on the panel's left edge.
+- **No History pull-out.** History is only the green card on the main screen.
+  It scrolls back through older lines.
+- **Attribute cards copy the old Codex sheet look** (`character-sheet.css`
+  revision-2 rules, glossy die buttons, `vector-dice-icons.svg`, Bahnschrift font,
+  per-attribute colours). CHA uses the old Charisma pink and REA the old Luck amber.
+  Cards sit in two columns: physical (STR, DEX, HTH, WIL) on the left and mental
+  (INT, PER, CHA, REA) on the right.
+- Header names follow the r112526 rule: full names up to 6 visible Attributes,
+  "Strength (STR)" at 7, abbreviations only at 8. The duel fighters have all 8 visible.
+
 ## 2026-11-28 (c) — Move speed, creation menus, Exertion, Detain/Tackle
 
 ### Move speed (replaces the "base 2" rule and SA's formula)

@@ -1,0 +1,143 @@
+/* Character sheet attribute cards. Styles copied from the Codex Vector
+   prototype (character-sheet.css "revision 2" rules, its phone-width rules,
+   and the glossy button base from styles.css), scoped to .vsheet so they
+   don't affect the combat screen. Per-attribute colours come from the
+   prototype; CHA uses Charisma's pink and REA uses Luck's amber. */
+
+.vsheet {
+  --text: #edf6ff;
+  --muted: #9badbf;
+  --cyan: #28d7ff;
+  font-family: "Bahnschrift", "Rajdhani", "Segoe UI", system-ui, sans-serif;
+  color: var(--text);
+}
+
+.vsheet .character-attribute-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.vsheet .character-attribute {
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto minmax(66px, 1fr);
+  border: 1px solid color-mix(in srgb, var(--attribute-accent) 43%, #39475b);
+  border-radius: 6px;
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--attribute-accent) 12%, transparent), transparent 48%),
+    #101722;
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.vsheet .character-attribute header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.vsheet .character-attribute h3 {
+  margin: 0;
+  color: color-mix(in srgb, var(--attribute-accent) 72%, #ffffff);
+  font-size: 1.05rem;
+  line-height: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vsheet .character-attribute-rating {
+  flex: 0 0 34px;
+  display: grid;
+  justify-items: end;
+}
+
+.vsheet .character-attribute-rating strong {
+  color: #fff;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.vsheet .character-attribute-rating span {
+  margin-top: 4px;
+  color: var(--attribute-accent);
+  font-size: 0.66rem;
+  font-weight: 900;
+}
+
+.vsheet .character-dice {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 4px;
+  color: #eaf7f0;
+}
+
+.vsheet .character-die {
+  flex: none;
+  aspect-ratio: 1;
+  overflow: visible;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--attribute-accent) 36%, transparent));
+}
+
+.vsheet .character-die.d4 { color: #f4f8fb; }
+.vsheet .character-die.d6 { color: #b8f4ff; }
+.vsheet .character-die.d8 { color: #9dffc8; }
+.vsheet .character-die.d10 { color: #ffe184; }
+.vsheet .character-die.d12 { color: #ff9fac; }
+
+/* Die slots use the prototype's glossy button look. */
+.vsheet .character-die-choice {
+  --button-accent: var(--attribute-accent);
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 44px;
+  min-height: 52px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  padding: 4px 2px;
+  border: 1px solid rgba(156, 185, 197, 0.2);
+  border-radius: 4px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04) 22%, rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.18) 100%),
+    rgba(13, 30, 38, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -5px 9px rgba(0, 0, 0, 0.26),
+    0 2px 0 rgba(0, 0, 0, 0.42);
+  color: #e8f8f1;
+  font-weight: 800;
+  position: relative;
+  overflow: hidden;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.8);
+}
+
+.vsheet .character-die-choice::before {
+  content: "";
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 3px;
+  height: 34%;
+  border-radius: 3px;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.04));
+  opacity: 0.72;
+}
+
+.vsheet .character-die-choice:disabled { cursor: default; }
+.vsheet .character-die-choice .character-die { width: 30px; height: 30px; }
+.vsheet .character-die-choice small { color: #93aeaf; font-size: 0.58rem; line-height: 1; white-space: nowrap; }
+.vsheet .character-die-choice.at-max .character-die { opacity: 0.55; }
+.vsheet .character-die-choice.at-max small { opacity: 0.6; }
+.vsheet .character-die-choice.add-die { border-style: dashed; }
+.vsheet .character-die-choice.add-die strong { font-size: 1.5rem; line-height: 1; }

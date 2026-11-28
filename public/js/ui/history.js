@@ -2,7 +2,7 @@
 // block cursor; the newest line sits at the top and older lines drop below.
 
 const CHARS_PER_SECOND = 140;
-const MAX_LINES = 14;
+const MAX_LINES = 300; // the card scrolls; older entries stay readable
 
 export function clockText(seconds, tenths = false) {
   const s = Math.max(0, seconds);
@@ -12,9 +12,8 @@ export function clockText(seconds, tenths = false) {
 }
 
 export class HistoryCard {
-  constructor(container, fullLog) {
+  constructor(container) {
     this.container = container;
-    this.fullLog = fullLog;
     this.queue = [];
     this.typing = null;
   }
@@ -23,19 +22,10 @@ export class HistoryCard {
     const lines = [{ text: entry.text, kind: entry.kind, t: entry.t, main: true }, ...entry.detail.map((d) => ({ text: d, kind: entry.kind, sub: true }))];
     // Within one entry the main line comes first; entries stack newest-first.
     this.queue.push(lines);
-    this.appendFull(entry);
-  }
-
-  appendFull(entry) {
-    const div = document.createElement("div");
-    div.className = `hl ${entry.kind} fade-in`;
-    div.innerHTML = `<span class="t">${clockText(entry.t)}</span>${escapeHtml(entry.text)}${entry.detail.map((d) => `<div class="hl sub">${escapeHtml(d)}</div>`).join("")}`;
-    this.fullLog.prepend(div);
   }
 
   clear() {
     this.container.innerHTML = "";
-    this.fullLog.innerHTML = "";
     this.queue = [];
     this.typing = null;
   }
@@ -61,6 +51,7 @@ export class HistoryCard {
       });
       for (const n of nodes) n.node.style.display = "none";
       this.container.prepend(block);
+      if (this.container.scrollTop < 40) this.container.scrollTop = 0; // stay at the newest line unless reading back
       while (this.container.children.length > MAX_LINES) this.container.lastElementChild.remove();
       this.typing = { nodes, index: 0, chars: 0 };
       // Catch up quickly when many events arrive at once.

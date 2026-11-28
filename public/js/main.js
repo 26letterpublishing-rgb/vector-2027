@@ -381,40 +381,98 @@ function renderMap(now) {
   map.render(s.units, now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview });
 }
 
-// ---------- side panels ----------
-function renderSheet() {
-  const unit = app.view === "gm" ? combat.unit("op") : combat.unit("john");
-  const c = unit.character;
-  $("sheetTitle").textContent = `${c.name} · ${c.team === "pc" ? "PC" : "NPC"}`;
-  const physical = ["STR", "DEX", "HTH", "WIL"];
-  const mental = ["INT", "PER", "CHA", "REA"];
-  const card = (k) => `<div class="attr-card"><div class="k">${ATTRIBUTE_NAMES[k].toUpperCase()}</div><div class="v">${k} ${attributeRating(c, k)}</div><div class="dice">${diceText(attributeDice(c, k))}</div></div>`;
-  const marks = `${"<span class='o'>O</span>".repeat(c.hp.stability)}${"<span class='o lost'>O</span>".repeat(CONFIG.stabilityMarks - c.hp.stability)}${"<span class='x'>X</span>".repeat(c.hp.core)}${"<span class='x lost'>X</span>".repeat(CONFIG.coreMarks - c.hp.core)}`;
-  const punch = actionTiming(c, "punch");
-  $("sheetBody").innerHTML = `
-    <div class="sheet-attrs">${physical.map((k, i) => card(k) + card(mental[i])).join("")}</div>
-    <div class="vitals"><div class="marks">${marks}</div>
-      <div class="sub" style="color:var(--muted)">Threshold ${hpThreshold(c) ?? "hidden"} per mark · Core penalty −${corePenalty(c)}</div></div>
-    <div class="setting"><div>Exertion</div><div>${c.exertion.current}/${c.exertion.max}</div></div>
-    <div class="setting"><div>Decision speed<small>REA + Initiative</small></div><div>${decisionSpeed(c)}%/s</div></div>
-    <div class="setting"><div>Command Window<small>INT × 8 + Awareness × 12</small></div><div>${c.team === "pc" ? `${commandWindowSeconds(c)}s` : "GM: none"}</div></div>
-    <div class="setting"><div>Move Speed<small>ceil(DEX ÷ 2) + Athletics</small></div><div>${moveSpeed(c)}</div></div>
-    <div class="setting"><div>Punch<small>Prep · Exec · Recovery</small></div><div>${fmt(punch.preparation.seconds, 3)} · ${fmt(punch.execution.seconds, 3)} · ${fmt(punch.recovery.seconds, 3)}</div></div>
-    <div class="sub" style="color:var(--muted);margin-top:10px">Playtest fighter: every Attribute at Rating ${c.baseRating}, every Skill at 1, unarmed.</div>`;
+// ---------- character sheet (filing-cabinet tabs, right edge) ----------
+// Attribute colours from the Codex prototype; CHA takes Charisma's pink and
+// REA takes Luck's amber (the old sheet had Luck and Charisma instead).
+const ATTRIBUTE_COLORS = {
+  STR: "#ff6673", DEX: "#45d7ff", HTH: "#6de293", WIL: "#e09aff",
+  INT: "#ad86ff", PER: "#f7d85b", CHA: "#ff82bd", REA: "#f3b75c",
+};
+const PHYSICAL = ["STR", "DEX", "HTH", "WIL"];
+const MENTAL = ["INT", "PER", "CHA", "REA"];
+
+function sheetUnit() {
+  return app.view === "gm" ? combat.unit("op") : combat.unit("john");
 }
 
+// Header names: full names up to 6 visible Attributes, "Strength (STR)" at 7,
+// abbreviations only at 8 (Character Sheet and Attribute Unlocks r112526).
+function attributeHeader(key, visibleCount) {
+  if (visibleCount >= 8) return key;
+  if (visibleCount === 7) return `${ATTRIBUTE_NAMES[key]} (${key})`;
+  return ATTRIBUTE_NAMES[key];
+}
+
+function attributeCard(c, key, visibleCount) {
+  const pool = attributeDice(c, key);
+  const rating = attributeRating(c, key);
+  const atMax = rating >= 16;
+  const dice = pool.map((sides) => {
+    const canUpgrade = !atMax && sides < 10;
+    return `<button type="button" class="character-die-choice${canUpgrade ? "" : " at-max"}" disabled title="${canUpgrade ? `Upgrade d${sides} to d${sides + 2}: ${sides + 2} XP` : "Maximum die"}"><svg class="character-die d${sides}" aria-hidden="true"><use href="assets/vector-dice-icons.svg#d${sides}"></use></svg><small>${canUpgrade ? `${sides + 2} XP` : "MAX"}</small></button>`;
+  }).join("");
+  const addDie = pool.length < 4 ? `<button type="button" class="character-die-choice add-die" disabled title="Add d4: 4 XP"><strong>+</strong><small>4 XP</small></button>` : "";
+  return `<article class="character-attribute" style="--attribute-accent:${ATTRIBUTE_COLORS[key]}">
+    <header><h3>${attributeHeader(key, visibleCount)}</h3><div class="character-attribute-rating"><strong>${rating}</strong><span>${key}</span></div></header>
+    <div class="character-dice" aria-label="${ATTRIBUTE_NAMES[key]} dice pool">${dice}${addDie}</div>
+  </article>`;
+}
+
+function renderSheet() {
+  const c = sheetUnit().character;
+  const tab = app.sheetTab || "attributes";
+  $("sheetTitle").textContent = `${c.name} · ${c.team === "pc" ? "PC" : "NPC"} · ${tab}`;
+  document.querySelectorAll("#cabinetTabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab && $("cabinet").classList.contains("open")));
+  let html = "";
+  if (tab === "attributes") {
+    const visible = PHYSICAL.concat(MENTAL).filter((k) => c.attributes[k]?.visible);
+    const rows = PHYSICAL.map((k, i) => [k, MENTAL[i]]).flat().filter((k) => c.attributes[k]?.visible);
+    html = `<div class="character-attribute-grid">${rows.map((k) => attributeCard(c, k, visible.length)).join("")}</div>
+      <div class="sub" style="color:var(--muted);margin-top:10px;font-family:var(--mono);font-size:11px">Playtest fighter: every Attribute at Rating ${c.baseRating}, every Skill at 1, unarmed. No XP to spend in the duel.</div>`;
+  } else if (tab === "vitals") {
+    const marks = `${"<span class='o'>O</span>".repeat(c.hp.stability)}${"<span class='o lost'>O</span>".repeat(CONFIG.stabilityMarks - c.hp.stability)}${"<span class='x'>X</span>".repeat(c.hp.core)}${"<span class='x lost'>X</span>".repeat(CONFIG.coreMarks - c.hp.core)}`;
+    const punch = actionTiming(c, "punch");
+    html = `<div class="vitals"><div class="marks">${marks}</div>
+        <div class="sub" style="color:var(--muted)">Threshold ${hpThreshold(c) ?? "hidden"} per mark · Core penalty −${corePenalty(c)}</div></div>
+      <div class="setting"><div>Exertion<small>1 + WIL ÷ 2</small></div><div>${c.exertion.current}/${c.exertion.max}</div></div>
+      <div class="setting"><div>Decision speed<small>REA + Initiative</small></div><div>${decisionSpeed(c)}%/s</div></div>
+      <div class="setting"><div>Command Window<small>INT × 8 + Awareness × 12</small></div><div>${c.team === "pc" ? `${commandWindowSeconds(c)}s` : "GM: none"}</div></div>
+      <div class="setting"><div>Move Speed<small>ceil(DEX ÷ 2) + Athletics</small></div><div>${moveSpeed(c)}</div></div>
+      <div class="setting"><div>Punch<small>Prep · Exec · Recovery</small></div><div>${fmt(punch.preparation.seconds, 3)} · ${fmt(punch.execution.seconds, 3)} · ${fmt(punch.recovery.seconds, 3)}</div></div>`;
+  } else if (tab === "network") {
+    html = `<div class="setting"><div>Network Profile<small>What the Network believes it can predict about you.</small></div><div style="color:#f2c94c">Vector Score 65%</div></div>
+      <div class="sub" style="color:var(--muted);margin-top:8px;font-family:var(--mono);font-size:11px">More of this profile appears as the Vector Score falls. Not used in the naked-combat duel.</div>`;
+  } else {
+    html = `<div class="setting"><div>Karma</div><div>0</div></div>
+      <div class="setting"><div>Gear</div><div style="color:var(--muted)">Unarmed. No equipment.</div></div>`;
+  }
+  $("sheetBody").innerHTML = `<div class="fade-in">${html}</div>`;
+}
+
+function openSheet(tab) {
+  const cabinet = $("cabinet");
+  if (cabinet.classList.contains("open") && app.sheetTab === tab) { closePanels(); return; }
+  closePopovers();
+  app.sheetTab = tab;
+  cabinet.classList.add("open");
+  $("scrim").classList.add("on");
+  renderSheet();
+}
+function closePopovers() {
+  for (const id of ["settingsPanel", "inboxPanel"]) $(id).classList.remove("open");
+}
+function closePanels() {
+  closePopovers();
+  $("cabinet").classList.remove("open");
+  document.querySelectorAll("#cabinetTabs button").forEach((b) => b.classList.remove("on"));
+  $("scrim").classList.remove("on");
+}
 function openPanel(id) {
   closePanels();
-  if (id === "sheetPanel") renderSheet();
   $(id).classList.add("open");
   $("scrim").classList.add("on");
 }
-function closePanels() {
-  for (const id of ["sheetPanel", "historyPanel", "settingsPanel", "inboxPanel"]) $(id).classList.remove("open");
-  $("scrim").classList.remove("on");
-}
-$("sheetHandle").addEventListener("click", () => openPanel("sheetPanel"));
-$("historyHandle").addEventListener("click", () => openPanel("historyPanel"));
+document.querySelectorAll("#cabinetTabs button").forEach((b) => b.addEventListener("click", () => openSheet(b.dataset.tab)));
 $("settingsBtn").addEventListener("click", () => openPanel("settingsPanel"));
 $("inboxBtn").addEventListener("click", () => openPanel("inboxPanel"));
 $("scrim").addEventListener("click", closePanels);
@@ -436,13 +494,13 @@ function setView(view) {
   app.sig = "";
   $("viewGm").classList.toggle("on", view === "gm");
   $("viewPc").classList.toggle("on", view === "pc");
-  if ($("sheetPanel").classList.contains("open")) renderSheet();
+  if ($("cabinet").classList.contains("open")) renderSheet();
 }
 $("viewGm").addEventListener("click", () => setView("gm"));
 $("viewPc").addEventListener("click", () => setView("pc"));
 
 // ---------- history, banner, effects ----------
-const history = new HistoryCard($("historyLines"), $("fullLog"));
+const history = new HistoryCard($("historyLines"));
 const telemetry = new Telemetry($("telemetry"));
 
 combat.on((event) => {
@@ -455,7 +513,7 @@ combat.on((event) => {
   }
   if (event.type === "victory") showBanner(event.side);
   if (event.type === "reset") { showBanner(null); map.springIn(); app.placing = "john"; }
-  if (["damage", "begin", "reset", "defeat"].includes(event.type) && $("sheetPanel").classList.contains("open")) renderSheet();
+  if (["damage", "begin", "reset", "defeat"].includes(event.type) && $("cabinet").classList.contains("open")) renderSheet();
   app.sig = "";
 });
 

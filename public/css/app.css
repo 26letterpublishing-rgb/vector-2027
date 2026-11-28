@@ -224,7 +224,7 @@ button:disabled { cursor: default; }
 .history-head .d { width: 9px; height: 9px; border-radius: 50%; }
 .history-head .title { margin-left: 6px; }
 .history-head .t { margin-left: auto; color: var(--green); }
-.history-lines { padding: 8px 10px 10px; height: 172px; overflow: hidden; display: flex; flex-direction: column; gap: 3px; }
+.history-lines { padding: 8px 10px 10px; height: 172px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; scrollbar-width: thin; scrollbar-color: #1d3b2a transparent; }
 .hl { color: var(--green); font-size: 11.5px; white-space: pre-wrap; word-break: break-word; }
 .hl .t { color: var(--green-2); opacity: .6; margin-right: 6px; }
 .hl.sub { color: var(--green-2); padding-left: 14px; font-size: 10.5px; }
@@ -240,6 +240,34 @@ button:disabled { cursor: default; }
   background: #070b09; border: 1px solid var(--border); padding: 14px 14px 20px; overflow-y: auto;
   transition: transform .35s cubic-bezier(.2, .9, .2, 1);
 }
+/* ---------- character sheet filing cabinet (right edge) ---------- */
+.cabinet {
+  --panel-w: min(calc(100vw - 44px), 380px);
+  position: fixed; top: 0; bottom: 0; right: 0; z-index: 50;
+  display: flex; align-items: flex-start; pointer-events: none;
+  transform: translateX(var(--panel-w));
+  transition: transform .35s cubic-bezier(.2, .9, .2, 1);
+}
+.cabinet.open { transform: none; }
+.cabinet-tabs {
+  pointer-events: auto; display: flex; flex-direction: column; gap: 4px;
+  margin-top: 210px; width: 34px; flex: none;
+}
+.cabinet-tabs button {
+  height: 76px; border: 1px solid var(--border); border-right: 0; border-radius: 10px 0 0 10px;
+  background: var(--panel); color: var(--muted); padding: 0;
+  display: grid; place-items: center; font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+  transition: background .2s, color .2s, height .25s;
+}
+.cabinet-tabs button span { writing-mode: vertical-rl; transform: rotate(180deg); }
+.cabinet-tabs button.on { background: #10261a; color: var(--green); box-shadow: inset 2px 0 0 var(--green); }
+.cabinet.open .cabinet-tabs button:not(.on) { height: 62px; opacity: .85; }
+.cabinet-panel {
+  pointer-events: auto; position: relative; width: var(--panel-w); height: 100%; overflow-y: auto;
+  background: #070b09; border-left: 1px solid var(--border); padding: 14px 14px 24px;
+}
+.cabinet-panel h2 { margin: 0 0 10px; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--green); }
+.cabinet-panel .close { position: absolute; top: 8px; right: 10px; border: 0; background: none; color: var(--muted); font-size: 18px; }
 .drawer.left { left: 0; transform: translateX(-102%); border-left: 0; }
 .drawer.right { right: 0; transform: translateX(102%); border-right: 0; }
 .drawer.open { transform: none; }
