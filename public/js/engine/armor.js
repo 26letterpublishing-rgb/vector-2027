@@ -1,0 +1,85 @@
+// Armor (02 Complication Phase / Core Rules Advanced / "Armor and HP Icons -
+// Final Rules", plus Jason's rulings of 2026-11-28).
+//
+// Armor is Shell (□) and Shield (△) points worn in four slots. Each point has
+// a Threshold. A hit goes through the intact points in this order, then on
+// to Stability ○ and Core ✕:
+//   1. Chest, in the order the item lists its points ("5S 1T 3T 7S")
+//   2. Arms and Legs combined: every Shield first, then every Shell, each
+//      group highest Threshold first (Jason: arms 12T + 3S 3S 3S and legs
+//      4T 4T + 5S 5S → 12T 4T 4T 5S 5S 3S 3S 3S)
+//   3. Head, in the order listed
+// (Later, attacks will be able to target an area or bypass armor.)
+//
+//   □ Shell   below its Threshold: absorbs the hit, stays intact.
+//             at or above: breaks; the damage above its Threshold carries on.
+//   △ Shield  below its Threshold: absorbs the hit, stays intact.
+//             at or above: breaks and stops the rest of that hit.
+// Each hit is resolved on its own; damage below a Threshold never adds up
+// between hits. A broken point stays broken until it's repaired (a repair
+// system comes later).
+
+export const ARMOR_SLOTS = ["chest", "arms", "legs", "head"];
+export const SLOT_NAMES = { chest: "Chest", arms: "Arms", legs: "Legs", head: "Head" };
+
+// "5S 1T 3T 7S" → [{ shape: "shell", threshold: 5 }, { shape: "shield", threshold: 1 }, …]
+export function parseArmor(text) {
+  return String(text || "").trim().split(/[\s,]+/).filter(Boolean).map((tok) => {
+    const m = /^(\d+)\s*([ST])$/i.exec(tok);
+    if (!m) throw new Error(`"${tok}" isn't an armor point (use e.g. 5S for a Shell or 3T for a Shield).`);
+    const threshold = Number(m[1]);
+    if (!(threshold > 0)) throw new Error(`"${tok}": a Threshold must be at least 1.`);
+    return { shape: m[2].toUpperCase() === "S" ? "shell" : "shield", threshold };
+  });
+}
+
+export const pointText = (p) => `${p.threshold}${p.shape === "shell" ? "S" : "T"}`;
+export const pointIcon = (p) => (p.shape === "shell" ? "□" : "△");
+
+// The order a hit meets the worn armor. worn = { chest, arms, legs, head },
+// each [{ shape, threshold, broken? }] (or absent). Returns every point as
+// { slot, index, shape, threshold, broken }, broken ones included (they keep
+// their place on the sheet; a hit just passes them).
+export function armorTrack(worn = {}) {
+  const tag = (slot) => (worn[slot] || []).map((p, index) => ({ slot, index, shape: p.shape, threshold: p.threshold, broken: Boolean(p.broken) }));
+  const limbs = [...tag("arms"), ...tag("legs")];
+  const strongest = (a, b) => b.threshold - a.threshold; // stable: arms before legs on a tie
+  return [
+    ...tag("chest"),
+    ...limbs.filter((p) => p.shape === "shield").sort(strongest),
+    ...limbs.filter((p) => p.shape === "shell").sort(strongest),
+    ...tag("head"),
+  ];
+}
+
+// One hit against the track. Returns { remaining, broke: [point], stoppedBy }
+// where remaining is the damage that goes on to Stability and Core.
+// covers(point) can leave a point out (an attack it doesn't protect against).
+export function resolveArmorHit(track, damage, covers = () => true) {
+  let left = Math.max(0, Math.floor(Number(damage) || 0));
+  const broke = [];
+  let stoppedBy = null;
+  for (const p of track) {
+    if (!left) break;
+    if (p.broken || !covers(p)) continue;
+    if (left < p.threshold) { stoppedBy = p; left = 0; break; }        // absorbed, stays intact
+    broke.push(p);
+    if (p.shape === "shield") { stoppedBy = p; left = 0; break; }      // breaks, stops the hit
+    left -= p.threshold;                                               // Shell: the excess carries on
+  }
+  return { remaining: left, broke, stoppedBy };
+}
+
+// Apply a hit to worn armor (mutates `worn`, marking broken points).
+export function hitArmor(worn, damage, covers) {
+  const track = armorTrack(worn);
+  const result = resolveArmorHit(track, damage, covers);
+  for (const p of result.broke) worn[p.slot][p.index].broken = true;
+  return result;
+}
+
+// Intact points, for display ("6 of 8 armor points").
+export function armorCount(worn = {}) {
+  const track = armorTrack(worn);
+  return { intact: track.filter((p) => !p.broken).length, total: track.length };
+}

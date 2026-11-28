@@ -1155,6 +1155,26 @@ even mid-fight**.
 - Exported character files keep items (with their Cart Mart link) but not
   orders still in the air.
 
+## Armor (Complication Phase, started 2026-11-28)
+Rules: `02 Complication Phase/Core Rules Advanced/Armor and HP Icons - Final
+Rules.txt` (□ Shell passes the excess on when it breaks; △ Shield stops the
+rest of that hit; each hit resolved on its own; then Stability, then Core).
+Jason's answers:
+- **Items:** Jason will give the stats (names, points, Thresholds, prices,
+  delivery). Notation per item: "5S 1T 3T 7S" (S = Shell, T = Shield).
+- **Slots:** Chest, Arms, Legs, Head. "Later on characters will be able to
+  target specific areas of the body ... or bypass armor completely. If
+  nothing is targeted, the order will go Chest, Arms/Legs, Head."
+- **Arms + Legs combine:** "Triangles (Shields) are pushed forward (left)
+  and Squares (Shell) are pushed back (right). So arms that give 12T, and
+  3S 3S 3S and Legs that give 4T 4T and 5S 5S would compile into 12T 4T 4T
+  5S 5S 3S 3S 3S." Within each shape: **highest Threshold first**.
+- **Chest and Head** keep the item's listed order ("5S 1T 3T 7S").
+- **Broken armor stays broken until repaired** (a repair system comes later;
+  the GM's Restore doesn't fix it).
+- **Equip between fights only** (Equipment tab); locked during a fight.
+- Engine: `engine/armor.js` (parse, order, resolve a hit), tested.
+
 ## Online: GitHub + Render (2026-11-28)
 Jason: "I'd like help replacing the current Vector code on GitHub and making
 sure it links to Render." Answers: overwrite `main`, no backup (the old
