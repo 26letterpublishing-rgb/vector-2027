@@ -711,3 +711,12 @@ body.reduced .dmg-num, body.reduced .dmg-num::before, body.reduced .dmg-num::aft
 .terrain-tools { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; }
 .terrain-tools .sub small { color: var(--muted); margin-left: 6px; }
 .terrain-tools .arena-opt:disabled { opacity: .4; cursor: default; }
+/* Walls, doors and doorways on hex borders (GM, setup). */
+.wall-layer line { stroke-linecap: round; pointer-events: none; }
+.wall-layer .wall { stroke: #c9d6cd; stroke-width: 5; filter: drop-shadow(0 2px 0 #0a120d) drop-shadow(0 0 3px rgba(201, 214, 205, .35)); }
+.wall-layer .wall.stub { stroke-width: 6; }
+.wall-layer .door { stroke: #f5a742; stroke-width: 4; filter: drop-shadow(0 0 3px rgba(245, 167, 66, .55)); }
+.wall-layer .door.opened { stroke: #f5a742; stroke-width: 3; opacity: .85; }
+.room-preview polygon { fill: rgba(201, 214, 205, .16); stroke: #c9d6cd; stroke-width: 1.5; stroke-dasharray: 4 3; pointer-events: none; }.room-preview line { stroke: #c9d6cd; stroke-width: 3; stroke-dasharray: 6 4; stroke-linecap: round; pointer-events: none; }
+.room-preview circle { fill: #c9d6cd; pointer-events: none; }
+.wall-layer .post { fill: #c9d6cd; stroke: #0a120d; stroke-width: 1; pointer-events: none; }

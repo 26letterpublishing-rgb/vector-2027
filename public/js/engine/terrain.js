@@ -8,6 +8,7 @@
 // a wall (or a detour is quicker), the move takes the quickest route around.
 // Punches reach adjacent hexes only within 1 level.
 import { hexAt, hexCenter, hexDistance, inBoard, SQRT3 } from "./hexgrid.js";
+import { hasWalls, crossings } from "./walls.js";
 
 export const MAX_LEVEL = 4;
 export const CLIMB_RULES = { freeUp: 1, twoUp: 4, threeUp: 8, threeUpAthletics: 3 };
@@ -75,24 +76,36 @@ export function straightHexes(board, from, to) {
 const hexUnits = (board, a, b) => Math.hypot(b.x - a.x, b.y - a.y) / (SQRT3 * board.radius);
 
 // Plan a move from a map point to a destination hex.
-// Returns { points, extras, length, extra, total, routed } or null when the
+// Returns { points, extras, length, extra, doors, total, routed } or null when the
 // destination can't be reached. points: the path's corners (map points);
 // extras[i]: extra move spent on segment i (its climbs); total = length +
 // extra, in hexes, which sets the travel time.
-export function planMove(board, from, destHex, athletics = 0) {
+// opts.opened: doors already opened ({edgeKey: true}); opts.doorHexes: what
+// a closed door costs this mover, in hexes (1.5 s at their Move Speed).
+export function planMove(board, from, destHex, athletics = 0, { opened = {}, doorHexes = 0 } = {}) {
   if (!inBoard(board, destHex)) return null;
   const to = hexCenter(board, destHex);
   const h = (hex) => heightOf(board, hex);
-  // 1. The straight line.
+  const walls = hasWalls(board);
+  // Walls on the step between two neighbouring hexes (centre to centre).
+  const wallsOnStep = (a, b) => (walls ? crossings(board, hexCenter(board, a), hexCenter(board, b), opened) : { blocked: false, doors: [] });
+  // Extra cost of stepping a -> b (Infinity = can't): climbing plus doors.
+  const stepExtra = (a, b) => {
+    const c = wallsOnStep(a, b);
+    if (c.blocked) return Infinity;
+    return climbExtra(h(a), h(b), athletics) + c.doors.length * doorHexes;
+  };
+  // 1. The straight line: climbs hex by hex, walls along the line itself.
   let straight = null;
   {
     const seq = straightHexes(board, from, to);
-    let extra = 0;
+    const line = walls ? crossings(board, from, to, opened) : { blocked: false, doors: [] };
+    let extra = line.blocked ? Infinity : line.doors.length * doorHexes;
     for (let i = 1; i < seq.length && extra !== Infinity; i += 1) extra += climbExtra(h(seq[i - 1]), h(seq[i]), athletics);
     const length = hexUnits(board, from, to);
-    if (extra !== Infinity) straight = { points: [{ ...from }, to], extras: [extra], length, extra, total: length + extra, routed: false };
+    if (extra !== Infinity) straight = { points: [{ ...from }, to], extras: [extra], length, extra, doors: line.doors.length, total: length + extra, routed: false };
   }
-  if (!hasTerrain(board)) return straight;
+  if (!hasTerrain(board) && !walls) return straight;
   // 2. The quickest route hex to hex (A*: 1 per step plus climbs).
   const start = hexAt(board, from);
   const goal = key(destHex);
@@ -107,7 +120,7 @@ export function planMove(board, from, destHex, athletics = 0) {
     if (k === goal) { found = cur; break; }
     if (cur.g > (best.get(k) ?? Infinity)) continue;
     for (const next of neighbors(board, cur.hex)) {
-      const step = 1 + climbExtra(h(cur.hex), h(next), athletics);
+      const step = 1 + stepExtra(cur.hex, next);
       if (step === Infinity) continue;
       const g = cur.g + step;
       const nk = key(next);
@@ -125,13 +138,18 @@ export function planMove(board, from, destHex, athletics = 0) {
   const extras = [];
   let length = 0;
   let extra = 0;
+  let doors = 0;
   for (let i = 1; i < points.length; i += 1) {
-    const e = climbExtra(h(hexes[i - 1]), h(hexes[i]), athletics);
+    // The first leg starts at the mover's exact spot, not the hex centre.
+    const c = walls ? crossings(board, points[i - 1], points[i], opened) : { blocked: false, doors: [] };
+    const e = c.blocked ? Infinity : climbExtra(h(hexes[i - 1]), h(hexes[i]), athletics) + c.doors.length * doorHexes;
+    if (e === Infinity) return straight;
     extras.push(e);
     extra += e;
+    doors += c.doors.length;
     length += hexUnits(board, points[i - 1], points[i]);
   }
-  const routed = { points, extras, length, extra, total: length + extra, routed: true };
+  const routed = { points, extras, length, extra, doors, total: length + extra, routed: true };
   // Open ground stays a straight line unless going around is clearly quicker.
   return straight && straight.total <= routed.total + 0.25 ? straight : routed;
 }
@@ -164,4 +182,12 @@ export function pointAlong(path, extras, fraction, hexLen) {
 // Punch reach between two hexes: adjacent (or the same) and within 1 level.
 export function levelGapOk(board, a, b) {
   return Math.abs(heightOf(board, a) - heightOf(board, b)) <= PUNCH_MAX_LEVEL_GAP;
+}
+
+// Walls (and closed doors) block a punch whose line, from the attacker to
+// the target, crosses them; an opened door or a doorway doesn't.
+export function punchClear(board, p, q, opened = {}) {
+  if (!hasWalls(board) || !p || !q) return true;
+  const c = crossings(board, p, q, opened);
+  return !c.blocked && !c.doors.length;
 }

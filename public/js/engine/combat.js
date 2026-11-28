@@ -18,7 +18,8 @@ import {
 } from "./rules.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
-import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk } from "./terrain.js";
+import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear } from "./terrain.js";
+import { DOOR_SECONDS, hasWalls, crossings, addWall, removeWall, cutOpening, addRoom } from "./walls.js";
 
 const EPS = 1e-9;
 const PHASES = ["preparation", "execution", "recovery"];
@@ -44,7 +45,9 @@ export class Combat {
       log: [],
       seq: 0,
       // Shared with phones in snapshots. heights: "col,row" -> level 1-4.
-      arena: { cols: board.cols, rows: board.rows, heights: (board.heights ||= {}), terrainVersion: 0 },
+      // walls: straight lines [{ id, a, b, type: "wall" | "door" | "open" }] (see walls.js).
+      arena: { cols: board.cols, rows: board.rows, heights: (board.heights ||= {}), walls: (board.walls = Array.isArray(board.walls) ? board.walls : []), terrainVersion: 0 },
+      openedDoors: {},          // door ids someone has walked through this fight
       commandWindowBonus: 0,    // GM: extra seconds on every PC's Command Window
     };
   }
@@ -78,8 +81,10 @@ export class Combat {
     if (this.state.status !== "setup") return false;
     this.board.cols = cols;
     this.board.rows = rows;
-    this.board.heights = {}; // a new arena starts flat
-    this.state.arena = { cols, rows, heights: this.board.heights, terrainVersion: (this.state.arena?.terrainVersion || 0) + 1 };
+    this.board.heights = {}; // a new arena starts flat, with no walls
+    this.board.walls = [];
+    this.state.openedDoors = {};
+    this.state.arena = { cols, rows, heights: this.board.heights, walls: this.board.walls, terrainVersion: (this.state.arena?.terrainVersion || 0) + 1 };
     for (const unit of this.state.units) unit.pos = null;
     this.emit({ type: "arena", cols, rows });
     return true;
@@ -101,13 +106,59 @@ export class Combat {
   }
 
   terrainChanged() {
-    this.state.arena = { ...this.state.arena, heights: this.board.heights, terrainVersion: (this.state.arena.terrainVersion || 0) + 1 };
+    this.state.arena = { ...this.state.arena, heights: this.board.heights, walls: this.board.walls, terrainVersion: (this.state.arena.terrainVersion || 0) + 1 };
     this.emit({ type: "terrain" });
   }
 
-  // A move's route and cost (null = can't get there: too steep).
+  // GM, setup only: draw a straight wall (or door / doorway) from a to b.
+  drawWall(a, b, type = "wall") {
+    if (this.state.status !== "setup") return null;
+    const id = addWall(this.board, a, b, type);
+    if (id) this.terrainChanged();
+    return id;
+  }
+
+  // GM, setup only: four walls round a rectangle (a house).
+  drawRoom(a, b) {
+    if (this.state.status !== "setup") return 0;
+    const n = addRoom(this.board, a, b);
+    if (n) this.terrainChanged();
+    return n;
+  }
+
+  // GM, setup only: cut a door or doorway (about one hex wide) into a wall.
+  cutWall(wallId, point, type) {
+    if (this.state.status !== "setup") return false;
+    const ok = cutOpening(this.board, wallId, point, type, this.board.radius * 1.3);
+    if (ok) this.terrainChanged();
+    return ok;
+  }
+
+  eraseWall(wallId) {
+    if (this.state.status !== "setup") return false;
+    const ok = removeWall(this.board, wallId);
+    if (ok) this.terrainChanged();
+    return ok;
+  }
+
+  clearWalls() {
+    if (this.state.status !== "setup" || !hasWalls(this.board)) return false;
+    this.board.walls = [];
+    this.terrainChanged();
+    return true;
+  }
+
+  // A move's route and cost (null = can't get there: too steep or walled off).
+  // A closed door costs 1.5 s, expressed in hexes at this mover's speed.
   planMoveFor(unit, destHex) {
-    return planMove(this.board, unit.pos, destHex, skillLevel(unit.character, "Athletics"));
+    const doorHexes = DOOR_SECONDS * moveSpeed(unit.character) / CONFIG.secondsPerMoveSpeed;
+    return planMove(this.board, unit.pos, destHex, skillLevel(unit.character, "Athletics"), { opened: this.state.openedDoors || {}, doorHexes });
+  }
+
+  // Can a punch go from one fighter to another? Within 1 level, and no wall
+  // or closed door on the line between them. (Reach is checked separately.)
+  punchPath(attacker, target) {
+    return levelGapOk(this.board, this.hexOf(attacker), this.hexOf(target)) && punchClear(this.board, attacker.pos, target.pos, this.state.openedDoors || {});
   }
 
   // ---------- events for the UI ----------
@@ -222,6 +273,7 @@ export class Combat {
     s.status = "setup";
     s.paused = false;
     s.time = 0;
+    s.openedDoors = {}; // a rematch: every door the GM placed is closed again
     s.queue = [];
     s.resolutions = [];
     s.pending = null;
@@ -415,7 +467,7 @@ export class Combat {
     const living = this.others(unitId).filter((u) => !u.defeated && u.pos);
     // Enemies first (the default target); allies stay targetable on purpose.
     // In reach: same or adjacent hex, and no more than 1 level apart.
-    const inReach = living.filter((u) => hexDistance(here, this.hexOf(u)) <= ACTIONS.punch.reachHexes && levelGapOk(this.board, here, this.hexOf(u)))
+    const inReach = living.filter((u) => hexDistance(here, this.hexOf(u)) <= ACTIONS.punch.reachHexes && this.punchPath(unit, u))
       .sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a));
     const sameHexLiving = living.some((u) => sameHex(here, this.hexOf(u)));
     const sameHexProne = this.others(unitId).some((u) => u.defeated && u.pos && sameHex(here, this.hexOf(u)));
@@ -468,7 +520,11 @@ export class Combat {
       unit.action = { id: "move", from: { ...unit.pos }, to, destHex, distance, path: plan.points, extras: plan.extras, timing: phaseSeconds(timing), detail: timing };
       unit.facing = headingDegrees(unit.pos, plan.points[1] || to);
       // Moving keeps the full Decision meter (Spaceship Architect): arriving lets the character act at once.
-      const climb = plan.extra ? ` (${fmt(plan.length, 1)} walked + ${fmt(plan.extra, 0)} climbing${plan.routed ? ", going around" : ""})` : plan.routed ? " (going around)" : "";
+      // e.g. "(5.0 walked + 4 climbing + 1 door, going around)"
+      const doorHexes = plan.doors ? plan.doors * DOOR_SECONDS * moveSpeed(unit.character) / CONFIG.secondsPerMoveSpeed : 0;
+      const climbing = Math.max(0, plan.extra - doorHexes);
+      const parts = [climbing > 0.05 ? `${fmt(climbing, 0)} climbing` : "", plan.doors ? `${plan.doors} door${plan.doors === 1 ? "" : "s"} (+${fmt(plan.doors * DOOR_SECONDS, 1)}s)` : ""].filter(Boolean);
+      const climb = parts.length ? ` (${fmt(plan.length, 1)} walked + ${parts.join(" + ")}${plan.routed ? ", going around" : ""})` : plan.routed ? " (going around)" : "";
       this.log(`${unit.character.name} → Move ${fmt(distance, 1)} hex${climb}`, {
         kind: "action", unitId,
         detail: [`MOVE SPD ${moveSpeed(unit.character)} · ${CONFIG.secondsPerMoveSpeed}s per ${moveSpeed(unit.character)} hex · TRAVEL ${fmt(timing.execution.seconds)}s`],
@@ -506,13 +562,27 @@ export class Combat {
       const p = pointAlong(path, extras, f, SQRT3 * this.board.radius);
       unit.pos = { x: p.x, y: p.y };
       if (p.heading != null && p.segLen > 0.5) unit.facing = p.heading;
-      return;
+    } else unit.pos = { x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f };
+    this.crossDoors(unit);
+  }
+
+  // Walking through a closed door opens it (it stays open until Reset
+  // Combat). The move already included its 1.5 s.
+  crossDoors(unit) {
+    const last = unit.action.lastPos || unit.action.from;
+    unit.action.lastPos = { ...unit.pos };
+    if (!last || !hasWalls(this.board)) return;
+    const { doors } = crossings(this.board, last, unit.pos, this.state.openedDoors || {});
+    for (const id of doors) {
+      (this.state.openedDoors ||= {})[id] = true;
+      this.log(`${unit.character.name} opens a door.`, { kind: "move", unitId: unit.id });
+      this.emit({ type: "door", unitId: unit.id });
     }
-    unit.pos = { x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f };
   }
 
   arrive(unit) {
     unit.pos = { ...unit.action.to };
+    this.crossDoors(unit);
     const hex = unit.action.destHex;
     this.log(`${unit.character.name} arrives.`, { kind: "move", unitId: unit.id });
     // Movement has no Recovery; arriving lets the character act immediately.
@@ -560,7 +630,7 @@ export class Combat {
       return false;
     };
     if (!target || target.defeated) return finishMiss(`${target?.character.name || "target"} is already down`);
-    if (hexDistance(this.hexOf(attacker), this.hexOf(target)) > ACTIONS.punch.reachHexes || !levelGapOk(this.board, this.hexOf(attacker), this.hexOf(target))) return finishMiss(`${target.character.name} moved out of reach`);
+    if (hexDistance(this.hexOf(attacker), this.hexOf(target)) > ACTIONS.punch.reachHexes || !this.punchPath(attacker, target)) return finishMiss(`${target.character.name} moved out of reach`);
     attacker.facing = headingDegrees(attacker.pos, target.pos);
     // The attacker is prompted (Roll for Me, optional Exertion) before the To-Hit dice roll.
     this.state.pending = {

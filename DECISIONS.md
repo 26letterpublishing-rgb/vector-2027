@@ -25,6 +25,36 @@ sounds for now, and confirmed red/black for CRITICAL FAIL.
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 — Walls, doors and doorways (straight lines)
+Jason: the GM draws lines on the grid as walls that can't be passed. Doors open when someone
+walks through them, slowing that move by 1.5 s, and stay open. "Open" doors are holes in the wall.
+Easy to add and adjust matters more than perfect behaviour. The GM must be able to build a "house":
+four connected walls in the middle that don't reach the edge. **Walls are straight lines** (not
+hex borders), and the app estimates what they block.
+His answers to Claude Code's questions:
+- **Walls block punches.** An opened door or a doorway doesn't.
+- **Setup only:** walls are edited before Begin Combat.
+- **Reset Combat closes doors again.** The GM's doors and doorways stay where they are.
+- **Doors open by walking through them** (no separate Open Door action).
+How it works:
+- **Tools** (GM, setup, every arena size including the big flat ones):
+  - ▬ **Wall:** press, drag and let go for a straight line. The ends snap to nearby wall ends,
+    then hex corners and centres, so walls join up.
+  - ⌂ **Room:** drag a box to get four straight walls that meet (a house).
+  - ▯ **Door** and ▭ **Doorway:** click a wall to cut an opening about 1.3 hexes wide.
+    Clicking an existing opening switches its type.
+  - ✕ **Erase:** click or drag across walls.
+  - **Clear walls** (asks first). Resizing the arena clears walls.
+- **What blocks (the estimate):**
+  - A move's straight line, or each centre-to-centre step of a route, is blocked if it
+    crosses a wall line. Moves take the quickest way around, through doors or doorways.
+  - A closed door adds its 1.5 s (in hexes at that mover's Move Speed) and opens when the mover
+    crosses it. The history says e.g. "Move 5.0 hex (4.0 walked + 1 door (+1.5s), going around)".
+  - A punch is blocked if the line between the two fighters crosses a wall or closed door.
+- **Look:** light walls, amber doors, a swung-open door once opened, and posts either side of a
+  doorway. Walls sit on raised terrain.
+- Phones get the walls and opened doors with the fight state.
+
 ## 2026-11-28 — Terrain heights (GM paints raised hexes)
 Jason: on arenas that allow the 3D view, the GM can raise hexes up to four levels by
 painting (click/drag), each painted hex going up one level. Climbing 1 level is free; 2 levels

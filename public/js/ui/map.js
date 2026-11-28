@@ -5,6 +5,7 @@
 // top-down sprites that rotate freely and stay upright when the map tilts.
 import { allHexes, boardSize, hexCenter, hexCorners, hexAt, inBoard, sameHex } from "../engine/hexgrid.js";
 import { PHASE_COLORS } from "./stopwatch.js";
+import { nearestWall, snapPoint } from "../engine/walls.js";
 
 const NS = "http://www.w3.org/2000/svg";
 // Sprite sheets are 4 frames of 64x64, drawn top-down facing right (east):
@@ -74,7 +75,9 @@ export class HexMap {
     this.lineLayer = el("g");
     this.tokenLayer = el("g");
     this.fxLayer = el("g");
-    this.world.append(this.hexLayer, this.watchLayer, this.labelLayer, this.lineLayer, this.tokenLayer, this.fxLayer);
+    this.wallLayer = el("g", { class: "wall-layer" });
+    this.roomLayer = el("g", { class: "room-preview" });
+    this.world.append(this.hexLayer, this.roomLayer, this.wallLayer, this.watchLayer, this.labelLayer, this.lineLayer, this.tokenLayer, this.fxLayer);
     // Shading for the blocks' lower edges: lit at the top, dark at the bottom.
     const defs = el("defs");
     defs.innerHTML = `<linearGradient id="hexEdgeShade" x1="0" y1="0" x2="0" y2="1">
@@ -94,10 +97,15 @@ export class HexMap {
     this.center = { x: this.base.w / 2, y: this.base.h / 2 };
     this.buildHexes();
     svg.addEventListener("click", (event) => this.handleTap(event));
-    // GM terrain painting: while a brush is on (+1 raise, -1 lower), press
-    // and drag across hexes; each painted hex changes once per stroke.
-    this.paintMode = 0;
+    // GM brushes (setup): terrain {kind:"terrain", delta: +1|-1}; straight
+    // walls {kind:"line", type}; rooms {kind:"room"} (drag a box); doors and
+    // doorways {kind:"cut", type} (click a wall); {kind:"erase"} (drag across).
+    this.brush = null;
     this.onPaint = () => {};
+    this.onWallLine = () => {};
+    this.onRoom = () => {};
+    this.onCut = () => {};
+    this.onErase = () => {};
     this.paintStroke = null;
     svg.addEventListener("pointerdown", (e) => this.paintStart(e));
     svg.addEventListener("pointermove", (e) => this.paintMove(e));
@@ -132,6 +140,7 @@ export class HexMap {
     this.cells = [];
     this.flatGrid = null;
     this.flatSig = null;
+    this.wallSig = null;
     this.confirmKey = undefined;
     this.appliedTilt = -1;
     this.cam = null;
@@ -317,6 +326,7 @@ export class HexMap {
       entry.cell.classList.toggle("raised", level > 0);
     }
     this.appliedTilt = -1; // redraw the sides at the current tilt
+    this.wallSig = null;   // walls sit on the raised tops: redraw them too
   }
 
   // The hex under a screen point, counting raised tops (a raised hex's top
@@ -418,33 +428,110 @@ export class HexMap {
   }
 
   paintStart(event) {
-    if (!this.paintMode || this.flat) return;
+    const brush = this.brush;
+    if (!brush || (brush.kind === "terrain" && this.flat)) return;
     this.paintStroke = new Set();
     this.holdSince = null; // painting never tilts the map
     this.svg.setPointerCapture?.(event.pointerId);
     this.svg.classList.add("painting");
+    const local = this.toWorld(event);
+    if (brush.kind === "line" || brush.kind === "room") this.lineStart = this.snap(local);
+    if (brush.kind === "cut") {
+      // Door / doorway: cut into the wall under the pointer (one per click).
+      const hit = nearestWall(this.board, local, this.board.radius * 0.45);
+      if (hit) this.onCut(hit.wall.id, local, brush.type);
+    }
     this.paintMove(event);
     event.preventDefault();
     event.stopImmediatePropagation(); // no character drag while painting
   }
 
   paintMove(event) {
-    if (!this.paintStroke) return;
-    // The hex whose top is under the brush (each hex once per stroke, so a
-    // hex rising under the brush isn't painted twice).
-    const hex = this.pickHex(this.toWorld(event));
-    if (!inBoard(this.board, hex)) return;
-    const k = this.key(hex);
-    if (this.paintStroke.has(k)) return;
-    this.paintStroke.add(k);
-    this.onPaint([hex], this.paintMode);
+    if (!this.paintStroke || !this.brush) return;
+    const local = this.toWorld(event);
+    const brush = this.brush;
+    if (brush.kind === "terrain") {
+      // The hex whose top is under the brush (each hex once per stroke, so a
+      // hex rising under the brush isn't painted twice).
+      const hex = this.pickHex(local);
+      if (!inBoard(this.board, hex)) return;
+      const k = this.key(hex);
+      if (this.paintStroke.has(k)) return;
+      this.paintStroke.add(k);
+      this.onPaint([hex], brush.delta);
+    } else if (brush.kind === "line" || brush.kind === "room") {
+      // Rubber band: a straight wall (or a room box) from where the press
+      // began to here, both ends snapped.
+      if (!this.lineStart) return;
+      this.lineEnd = this.snap(local);
+      this.drawLinePreview(brush.kind, this.lineStart, this.lineEnd);
+    } else if (brush.kind === "erase") {
+      const hit = nearestWall(this.board, local, this.board.radius * 0.35);
+      if (!hit || this.paintStroke.has(hit.wall.id)) return;
+      this.paintStroke.add(hit.wall.id);
+      this.onErase(hit.wall.id);
+    }
   }
 
   paintEnd() {
     if (!this.paintStroke) return;
     this.paintStroke = null;
+    const kind = this.brush?.kind;
+    if ((kind === "line" || kind === "room") && this.lineStart && this.lineEnd) {
+      const len = Math.hypot(this.lineEnd.x - this.lineStart.x, this.lineEnd.y - this.lineStart.y);
+      if (len > this.board.radius * 0.3) {
+        if (kind === "line") this.onWallLine(this.lineStart, this.lineEnd, this.brush.type);
+        else this.onRoom(this.lineStart, this.lineEnd);
+      }
+    }
+    this.lineStart = this.lineEnd = null;
+    this.roomLayer.replaceChildren();
     this.skipNextClick(); // the click after a stroke isn't a tap
     this.svg.classList.remove("painting");
+  }
+
+  // Drawing snaps to wall ends and hex corners/centres within a third of a hex.
+  snap(local) {
+    const near = [];
+    const c = hexAt(this.board, local);
+    for (let dc = -1; dc <= 1; dc += 1) for (let dr = -1; dr <= 1; dr += 1) {
+      const h = { col: c.col + dc, row: c.row + dr };
+      if (!inBoard(this.board, h)) continue;
+      near.push(hexCenter(this.board, h), ...hexCorners(this.board, h));
+    }
+    return snapPoint(this.board, local, { corners: near, radius: this.board.radius * 0.33 });
+  }
+
+  drawLinePreview(kind, a, b) {
+    const f = (p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+    this.roomLayer.innerHTML = kind === "room"
+      ? `<polygon points="${f(a)} ${f({ x: b.x, y: a.y })} ${f(b)} ${f({ x: a.x, y: b.y })}"/>`
+      : `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"/><circle cx="${a.x.toFixed(1)}" cy="${a.y.toFixed(1)}" r="3"/><circle cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="3"/>`;
+  }
+
+  // Straight walls, doors (closed or swung open) and doorways.
+  renderWalls(opened = {}) {
+    const walls = Array.isArray(this.board.walls) ? this.board.walls : [];
+    const sig = `${walls.map((w) => `${w.id}:${w.type}:${w.a.x},${w.a.y},${w.b.x},${w.b.y}`).join(";")}#${Object.keys(opened).join(";")}#${this.flat}`;
+    if (sig === this.wallSig) return;
+    this.wallSig = sig;
+    let svg = "";
+    const line = (cls, a, b) => `<line class="${cls}" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"/>`;
+    for (const w of walls) {
+      // Sit on raised ground: lift each end by the hex it stands on.
+      const p = { x: w.a.x, y: w.a.y - this.liftAt(w.a) };
+      const q = { x: w.b.x, y: w.b.y - this.liftAt(w.b) };
+      const at = (t) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
+      if (w.type === "wall") svg += line("wall", p, q);
+      else if (w.type === "open") svg += `<circle class="post" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.2"/><circle class="post" cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="3.2"/>`; // a gap between posts
+      else if (w.type === "door" && opened[w.id]) {
+        // Swung open: turned 70 degrees on its hinge.
+        const ang = Math.atan2(q.y - p.y, q.x - p.x) + (70 * Math.PI) / 180;
+        const len = Math.hypot(q.x - p.x, q.y - p.y) * 0.9;
+        svg += line("door opened", p, { x: p.x + Math.cos(ang) * len, y: p.y + Math.sin(ang) * len }) + `<circle class="post" cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="3.2"/>`;
+      } else if (w.type === "door") svg += line("door", at(0.04), at(0.96));
+    }
+    this.wallLayer.innerHTML = svg;
   }
 
   enableDrag({ canDrag, onDrop }) {
@@ -539,8 +626,9 @@ export class HexMap {
     return token;
   }
 
-  render(units, now, { selectedId = null, preview = null, frameAll = false, pickAround = null } = {}) {
+  render(units, now, { selectedId = null, preview = null, frameAll = false, pickAround = null, openedDoors = {} } = {}) {
     const dt = Math.min(0.1, (now - (this.lastRender ?? now)) / 1000);
+    this.renderWalls(openedDoors);
     this.frameAll = frameAll;
     this.pickAround = pickAround;
     // Switching view mode (whole arena / picking a move / following) drops

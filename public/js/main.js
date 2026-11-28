@@ -304,6 +304,7 @@ function followArena() {
   board.cols = a.cols;
   board.rows = a.rows;
   board.heights = { ...(a.heights || {}) };
+  board.walls = Array.isArray(a.walls) ? a.walls.map((w) => ({ ...w, a: { ...w.a }, b: { ...w.b } })) : [];
   if (resized) map.rebuild(); else map.refreshTerrain();
   app.sig = "";
 }
@@ -338,7 +339,7 @@ function onHexTap(hex) {
     // reached is refused.
     const plan = combat.planMoveFor(unit, hex);
     if (!plan) {
-      combat.log(`Too steep: ${unit.character.name} can't get up there${(unit.character.skills?.Athletics || 0) < 3 ? " (a 3-level climb needs Athletics 3)" : ""}.`, { kind: "warn", unitId: unit.id });
+      combat.log(`${unit.character.name} can't get there: it's walled off or too steep${(unit.character.skills?.Athletics || 0) < 3 ? " (a 3-level climb needs Athletics 3)" : ""}.`, { kind: "warn", unitId: unit.id });
       app.sig = "";
       return;
     }
@@ -463,15 +464,40 @@ function arenaPickerHTML() {
     <small class="sub">Bigger arenas zoom the map out; it zooms back in as fighters close in. Changing it puts everyone back on their starting side.</small></div>`;
 }
 
-// GM terrain brush: paint hexes up to 4 levels high (3D arenas only).
+// GM map tools (setup): terrain heights (3D arenas only) and walls, doors,
+// doorways and rooms (every arena). One brush at a time; "Off" places fighters.
+const TOOL_BRUSH = {
+  raise: { kind: "terrain", delta: 1 }, lower: { kind: "terrain", delta: -1 },
+  wall: { kind: "line", type: "wall" }, door: { kind: "cut", type: "door" }, doorway: { kind: "cut", type: "open" },
+  room: { kind: "room" }, erase: { kind: "erase" },
+};
+const TOOL_HELP = {
+  raise: "Click or drag across hexes: each one you paint goes up a level (up to 4).",
+  lower: "Click or drag across hexes: each one you paint goes down a level.",
+  wall: "Press, drag and let go to draw a straight wall. The ends snap to nearby wall ends and hex corners, so walls join up.",
+  door: "Click on a wall to put a door there (about a hex wide). Doors open when someone walks through: +1.5 s to that move, then they stay open (until Reset Combat).",
+  doorway: "Click on a wall to cut an open doorway there: a gap anyone can walk through.",
+  room: "Drag from one corner to the opposite corner: four straight walls go all the way round (a house). Then click a wall with Door or Doorway.",
+  erase: "Click or drag across walls, doors or doorways to remove them.",
+};
 function terrainToolsHTML() {
-  if (map.flat) return `<div class="terrain-tools off"><span class="sub">Terrain</span><small class="sub">Heights need the 3D map: arenas up to 512 hexes (32 × 16).</small></div>`;
   const raised = Object.keys(board.heights || {}).length;
-  const opt = (v, label, note) => `<button type="button" class="arena-opt ${(app.paint || 0) === v ? "on" : ""}" data-paint="${v}"><b>${label}</b><small>${note}</small></button>`;
-  return `<div class="terrain-tools"><span class="sub">Terrain <small>${raised ? `${raised} raised hex${raised === 1 ? "" : "es"}` : "flat"}</small></span>
-    <div class="arena-opts">${opt(1, "▲ Raise", "+1 level")}${opt(-1, "▼ Lower", "−1 level")}${opt(0, "Off", "place fighters")}
-      <button type="button" class="arena-opt" data-flatten ${raised ? "" : "disabled"}><b>Flatten all</b><small>back to ground</small></button></div>
-    <small class="sub">${app.paint ? "Click or drag across hexes: each one you paint goes " + (app.paint > 0 ? "up" : "down") + " a level (up to 4). " : ""}Climbing 1 level is free, 2 levels +4 move, 3 levels +8 move and Athletics 3; 4 is a wall. Punches reach only within 1 level.</small></div>`;
+  const walls = (Array.isArray(board.walls) ? board.walls : []).map((w) => w.type);
+  const count = (t) => walls.filter((w) => w === t).length;
+  const tool = app.tool || "";
+  const opt = (id, label, note, disabled = false) => `<button type="button" class="arena-opt ${tool === id ? "on" : ""}" data-tool="${id}" ${disabled ? "disabled" : ""}><b>${label}</b><small>${note}</small></button>`;
+  const terrain = map.flat
+    ? `<small class="sub">Heights need the 3D map: arenas up to 512 hexes (32 × 16).</small>`
+    : `<div class="arena-opts">${opt("raise", "▲ Raise", "+1 level")}${opt("lower", "▼ Lower", "−1 level")}
+        <button type="button" class="arena-opt" data-flatten ${raised ? "" : "disabled"}><b>Flatten all</b><small>back to ground</small></button></div>`;
+  const wallSummary = walls.length ? `${count("wall")} wall · ${count("door")} door · ${count("open")} doorway` : "none";
+  return `<div class="terrain-tools">
+    <span class="sub">Terrain <small>${raised ? `${raised} raised hex${raised === 1 ? "" : "es"}` : "flat"}</small></span>${terrain}
+    <span class="sub">Walls <small>${wallSummary}</small></span>
+    <div class="arena-opts">${opt("wall", "▬ Wall", "drag a line")}${opt("room", "⌂ Room", "drag a box")}${opt("door", "▯ Door", "click a wall")}${opt("doorway", "▭ Doorway", "click a wall")}${opt("erase", "✕ Erase", "click / drag")}
+      <button type="button" class="arena-opt" data-clear-walls ${walls.length ? "" : "disabled"}><b>Clear walls</b><small>remove all</small></button></div>
+    <div class="arena-opts">${opt("", "Off", "place fighters")}</div>
+    <small class="sub">${tool ? TOOL_HELP[tool] + " " : ""}Climbing 1 level is free, 2 levels +4 move, 3 levels +8 move and Athletics 3; 4 is a wall. Walls block moves and punches; moves go around them. Punches reach only within 1 level.</small></div>`;
 }
 
 function setupHTML() {
@@ -545,8 +571,11 @@ function decisionHTML(unit) {
   if (app.sel.actionId === "punch") hint = "Choose in the roll window.";
   if (app.sel.actionId === "move") {
     const plan = app.sel.plan;
-    const climb = plan?.extra ? ` Includes <b>+${fmt(plan.extra, 0)} climbing</b> (2 levels up +4, 3 levels up +8).` : "";
-    const around = plan?.routed ? " The route goes around too-steep ground." : "";
+    const doorHexes = plan?.doors ? plan.doors * 1.5 * moveSpeed(unit.character) / CONFIG.secondsPerMoveSpeed : 0;
+    const climbing = plan ? Math.max(0, plan.extra - doorHexes) : 0;
+    const climb = (climbing > 0.05 ? ` Includes <b>+${fmt(climbing, 0)} climbing</b> (2 levels up +4, 3 up +8).` : "")
+      + (plan?.doors ? ` Opens <b>${plan.doors} door${plan.doors === 1 ? "" : "s"}</b>: +${fmt(plan.doors * 1.5, 1)}s.` : "");
+    const around = plan?.routed ? " The route goes around walls or steep ground." : "";
     hint = app.sel.dest ? `<b>Tap the green Confirm hex</b> (or Move again) to go. Move Speed ${moveSpeed(unit.character)} = ${CONFIG.secondsPerMoveSpeed}s per ${moveSpeed(unit.character)} hex.${climb}${around}` : "Tap a hex on the map for the destination.";
   }
   const swTiming = { preparation: timing.preparation?.seconds, execution: previewId === "move" && !app.sel.dest ? 1 : timing.execution?.seconds, recovery: timing.recovery?.seconds };
@@ -794,9 +823,12 @@ function bindActionBox(box) {
     combat.unit(id).character.sprite = n.value;
     app.sig = "";
   }));
-  box.querySelectorAll("[data-paint]").forEach((n) => n.addEventListener("click", () => { app.paint = Number(n.dataset.paint); app.sig = ""; }));
+  box.querySelectorAll("[data-tool]").forEach((n) => n.addEventListener("click", () => { app.tool = n.dataset.tool; app.sig = ""; }));
   box.querySelector("[data-flatten]")?.addEventListener("click", () => {
     if (confirm("Flatten every raised hex back to the ground?")) combat.flattenTerrain();
+  });
+  box.querySelector("[data-clear-walls]")?.addEventListener("click", () => {
+    if (confirm("Remove every wall, door and doorway?")) combat.clearWalls();
   });
   box.querySelectorAll("[data-arena]").forEach((n) => n.addEventListener("click", () => {
     const [cols, rows] = n.dataset.arena.split("x").map(Number);
@@ -986,8 +1018,9 @@ function renderMap(now) {
     }
   }
   map.setHighlights({ targets, dest, placeable: s.status === "setup" && app.view === "gm", picking: app.sel?.actionId === "move" });
-  // Terrain brush: only the GM, only before Begin Combat, only on 3D arenas.
-  map.paintMode = s.status === "setup" && app.view === "gm" && !guest && !map.flat ? (app.paint || 0) : 0;
+  // Map brushes: only the GM, only before Begin Combat (terrain: 3D arenas only).
+  const brush = s.status === "setup" && app.view === "gm" && !guest ? TOOL_BRUSH[app.tool] || null : null;
+  map.brush = brush && !(brush.kind === "terrain" && map.flat) ? brush : null;
   $("map").classList.toggle("can-drag", s.status === "setup" && app.view === "gm");
   // The camera shows the whole arena while setting up, while picking where
   // to move (so any hex can be tapped) and when "Whole arena" is on;
@@ -996,7 +1029,7 @@ function renderMap(now) {
   // stay tappable); the mini-map can be tapped to look further away.
   const picking = app.sel?.actionId === "move" && p?.type === "decision" ? combat.unit(p.unitId) : null;
   const frameAll = s.status === "setup" || app.wholeArena;
-  map.render(s.units, now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll, pickAround: picking?.pos || null });
+  map.render(s.units, now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll, pickAround: picking?.pos || null, openedDoors: s.openedDoors || {} });
   const allBtn = $("arenaAll");
   if (allBtn) {
     const show = map.bigArena && s.status !== "setup";
@@ -1016,8 +1049,14 @@ map.onFocus = () => { app.wholeArena = false; };
 
 // GM terrain painting (setup): every painted hex goes up (or down) a level.
 map.onPaint = (hexes, delta) => { if (combat.paintTerrain(hexes, delta)) sound.blip?.(delta > 0 ? 660 + 110 * Math.min(4, map.levelOf(hexes[0])) : 440); };
+// Walls are straight lines: draw, box into a room, cut doors, erase.
+map.onWallLine = (a, b, type) => { if (combat.drawWall(a, b, type)) sound.blip?.(520); };
+map.onRoom = (a, b) => { if (combat.drawRoom(a, b)) sound.blip?.(780); };
+map.onCut = (id, point, type) => { if (combat.cutWall(id, point, type)) sound.blip?.(type === "door" ? 620 : 700); };
+map.onErase = (id) => { if (combat.eraseWall(id)) sound.blip?.(330); };
 combat.on((event) => {
   if (event.type === "terrain") { map.refreshTerrain(); app.sig = ""; }
+  if (event.type === "door") sound.blip?.(300);
 });
 
 // GM: Command Window bonus (Spaceship Architect's "Universal Bonus"). Saved on
