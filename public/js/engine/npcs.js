@@ -5,6 +5,7 @@
 import { ALL_SKILLS, CONFIG } from "./config.js";
 import { makeDuelFighter, exertionMax } from "./rules.js";
 import { darkTint } from "./creation.js";
+import { playerNetworkView } from "./network.js";
 
 const KEY = "vector.npcs";
 
@@ -57,6 +58,8 @@ export function buildEncounter({ pcs, npcs, mode = "teams" }) {
   for (const { character, playerId } of pcs) {
     const c = JSON.parse(JSON.stringify(character));
     c.team = "pc";
+    // Fight snapshots reach every player: send only what has bled through.
+    if (c.network) c.network = playerNetworkView(c.network);
     c.colorDark = c.colorDark || darkTint(c.color || "#14b8a6");
     fighters.push(c);
     if (playerId) seats[c.id] = playerId;

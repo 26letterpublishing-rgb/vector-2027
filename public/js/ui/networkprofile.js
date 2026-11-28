@@ -1,0 +1,165 @@
+// The Network Profile card: the character's Network ID (silhouette,
+// thumbprint, ID details), the Vector Score, and the hidden influence
+// ratings bleeding through as the score falls (see engine/network.js).
+// Used by the creation wizard (ID step preview) and the sheet's Network tab.
+import {
+  NETWORK_STATS, ELIMINATION, ID_FIELDS, ANOMALY_BELOW, revealStage, scoreLook, decodeFraction,
+  encodeMeaning, meaningOf, junk, hashSeed, rng,
+} from "../engine/network.js";
+import { escapeHtml } from "./history.js";
+
+// ---------------------------------------------------------- thumbprint ---
+// One ridge field drives both looks: smooth contour lines normally, and an
+// 8-bit block version once the profile degrades.
+function ridgeField(seed) {
+  const random = rng(seed || 1);
+  const p = [random() * 6.28, random() * 6.28, random() * 6.28];
+  const a = [0.07 + random() * 0.06, 0.03 + random() * 0.04, 0.02 + random() * 0.03];
+  const cx = 30 + (random() - 0.5) * 6, cy = 34 + (random() - 0.5) * 8;
+  const warp = (t) => 1 + a[0] * Math.sin(2 * t + p[0]) + a[1] * Math.sin(3 * t + p[1]) + a[2] * Math.sin(5 * t + p[2]);
+  return { random, cx, cy, warp, rings: 11 };
+}
+const OVAL = { cx: 30, cy: 36, rx: 22, ry: 29 };
+const inOval = (x, y) => ((x - OVAL.cx) / OVAL.rx) ** 2 + ((y - OVAL.cy) / OVAL.ry) ** 2 <= 1;
+
+export function thumbprintSVG(seed, { pixel = false, color = "#4ade80" } = {}) {
+  const f = ridgeField(seed);
+  let body = "";
+  if (pixel) {
+    const cell = 4;
+    for (let y = 0; y < 72; y += cell) {
+      for (let x = 0; x < 60; x += cell) {
+        const px = x + cell / 2, py = y + cell / 2;
+        if (!inOval(px, py)) continue;
+        const dx = (px - f.cx) / 0.8, dy = py - f.cy;
+        const rho = Math.hypot(dx, dy) / f.warp(Math.atan2(dy, dx));
+        if ((rho / 2.6) % 1 < 0.5) body += `<rect x="${x}" y="${y}" width="${cell}" height="${cell}"/>`;
+      }
+    }
+    return `<svg class="thumbprint pixel" viewBox="0 0 60 72" shape-rendering="crispEdges" aria-hidden="true"><g fill="${color}">${body}</g></svg>`;
+  }
+  for (let k = 1; k <= f.rings * 1.6; k += 1) {
+    const r = k * 2.6;
+    const gap = f.random() * 6.28, gapLen = 0.25 + f.random() * 0.5;
+    let d = "", pen = false;
+    for (let i = 0; i <= 72; i += 1) {
+      const t = (i / 72) * 6.283;
+      const inGap = Math.abs(((t - gap + 9.42) % 6.283) - 3.14) < gapLen / 2;
+      const rr = r * f.warp(t);
+      const x = f.cx + Math.cos(t) * rr * 0.8, y = f.cy + Math.sin(t) * rr;
+      if (inGap || !inOval(x, y)) { pen = false; continue; }
+      d += `${pen ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
+      pen = true;
+    }
+    if (d) body += `<path d="${d}"/>`;
+  }
+  return `<svg class="thumbprint" viewBox="0 0 60 72" aria-hidden="true"><g fill="none" stroke="${color}" stroke-width="1.1" stroke-linecap="round">${body}</g></svg>`;
+}
+
+// ---------------------------------------------------------- silhouette ---
+// Placeholder head-and-shoulders silhouettes until the AI-generated art
+// (3 per race, 6 more for Humans) exists.
+const SILHOUETTE_PATHS = [
+  // short hair
+  "M50 14c-11 0-18 8-18 19 0 7 3 13 7 17l-1 7c-15 4-26 12-28 33h80c-2-21-13-29-28-33l-1-7c4-4 7-10 7-17 0-11-7-19-18-19z",
+  // long hair
+  "M50 12c-13 0-21 9-21 22 0 6 1 12 0 19-1 5-5 9-8 12 6 1 12 0 17-3l-1 1c-14 5-23 13-25 31h76c-2-18-11-26-25-31l-1-1c5 3 11 4 17 3-3-3-7-7-8-12-1-7 0-13 0-19 0-13-8-22-21-22z",
+  // hood
+  "M50 9c-17 0-27 13-27 29 0 9 3 16 6 20-10 6-17 14-18 32h78c-1-18-8-26-18-32 3-4 6-11 6-20 0-16-10-29-27-29zm0 14c8 0 13 6 13 14 0 9-5 16-13 16s-13-7-13-16c0-8 5-14 13-14z",
+];
+export function silhouetteSVG(index = 0, { color = "#4ade80" } = {}) {
+  const d = SILHOUETTE_PATHS[index % SILHOUETTE_PATHS.length];
+  return `<svg class="silhouette" viewBox="0 0 100 90" aria-hidden="true"><path d="${d}" fill="${color}" fill-rule="evenodd"/></svg>`;
+}
+
+// ------------------------------------------------------------- the card ---
+export function networkProfileHTML(c) {
+  const net = c.network || { vectorScore: 65 };
+  const score = net.vectorScore;
+  const look = scoreLook(score);
+  const stage = revealStage(score);
+  const p = c.profile || {};
+  const seed = p.thumbSeed || hashSeed(c.id || c.name);
+  const degraded = look.degrade > 0;
+  const ink = degraded ? "#ff5fd2" : "#4ade80";
+  const idNo = String(hashSeed(`${c.id}:${c.name}`) % 1e8).padStart(8, "0");
+  const field = (label, value) => `<div class="np-field"><span>${label}</span><b data-glitch>${escapeHtml(value || "—")}</b></div>`;
+  const fields = [field("Race", c.race || "Unknown"), ...ID_FIELDS.map((f) => field(f.label, p[f.key]))].join("");
+
+  // Influence ratings, as far as they have bled through.
+  let influence = "";
+  if (stage === "gibberish") {
+    influence = NETWORK_STATS.map(() => `<div class="np-stat junk-row"><span class="np-junk" data-junk="${8 + Math.floor(Math.random() * 10)}">${junk(14)}</span><span class="np-junk long" data-junk="${24 + Math.floor(Math.random() * 16)}">${junk(30)}</span></div>`).join("");
+  } else if (stage === "sliders" || stage === "plain") {
+    const list = [...NETWORK_STATS];
+    if (net.elimination > 0) list.push(ELIMINATION);
+    const decoded = decodeFraction(score);
+    influence = list.map((s) => {
+      const value = s.key === "elimination" ? net.elimination : net.ratings?.[s.key] ?? 0;
+      const text = encodeMeaning(meaningOf(s.key, value), hashSeed(`${s.key}:${value}:${seed}`), decoded);
+      return `<div class="np-stat ${s.key === "elimination" ? "elim" : ""}">
+        <div class="np-stat-head"><b data-glitch>${s.label}</b><span class="np-val" data-glitch>${value}</span></div>
+        <div class="np-slider" style="--v:${value / 10}"><i></i>${Array.from({ length: 11 }, () => "<u></u>").join("")}</div>
+        <div class="np-meaning ${decoded >= 1 ? "plain" : ""}" data-glitch>${escapeHtml(text)}</div></div>`;
+    }).join("");
+  }
+  const scoreCaption = score >= ANOMALY_BELOW
+    ? `The Network predicts your outcomes ${score}% of the time. Most civilians sit at 85–95%. Below 40% you are an anomaly, a <b>Vector</b>.`
+    : `<b>Anomaly.</b> The Network can no longer reliably predict you. Businesses say "Abnormal"; the street says <b>Vector</b>.`;
+
+  return `<div class="np-card ${degraded ? "degraded" : ""} ${look.glitch ? "glitching" : ""}" style="--np-ink:${ink};--np-degrade:${look.degrade}" data-np-score="${score}">
+    <div class="np-top"><span class="kicker">network profile</span><span class="np-id">ID ${idNo}</span></div>
+    <div class="np-id-row">
+      <div class="np-pics"><div class="np-sil">${silhouetteSVG(p.silhouette || 0, { color: ink })}</div><div class="np-thumb">${thumbprintSVG(seed, { pixel: degraded, color: ink })}</div></div>
+      <div class="np-fields"><div class="np-name" data-glitch data-name>${escapeHtml(c.name || "Unnamed")}</div>${fields}</div>
+    </div>
+    <div class="np-score ${look.pulse ? "pulsing" : ""} ${look.flashing ? "flashing" : ""}" style="--vs:${look.color};--pulse:${look.pulse || 1}s">Vector Score: <b data-glitch data-num>${score}%</b></div>
+    <p class="np-caption">${scoreCaption}</p>
+    ${influence ? `<div class="np-influence"><div class="kicker">${stage === "gibberish" ? "unreadable data" : "network influence"}</div>${influence}</div>` : ""}
+  </div>`;
+}
+
+// ---------------------------------------------------------- the motion ---
+// Gibberish keeps changing; below 10% letters flip, shift and swap; below 0%
+// the name scrambles too. Stops by itself when the card leaves the page.
+export function startProfileFx(rootEl) {
+  const card = rootEl.querySelector(".np-card");
+  if (!card) return () => {};
+  const score = Number(card.dataset.npScore);
+  const look = scoreLook(score);
+  const calm = document.body.classList.contains("reduced") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const junkEls = [...card.querySelectorAll("[data-junk]")];
+  const glitchEls = [...card.querySelectorAll("[data-glitch]")];
+  const originals = new Map(glitchEls.map((el) => [el, el.textContent]));
+  let tick = 0;
+  const timer = setInterval(() => {
+    if (!card.isConnected) { clearInterval(timer); return; }
+    tick += 1;
+    if (!calm || tick % 8 === 0) for (const el of junkEls) el.textContent = junk(Number(el.dataset.junk));
+    if (calm || !look.glitch) return;
+    // Put back anything glitched last time.
+    for (const el of glitchEls) {
+      if (el.dataset.g) { el.textContent = originals.get(el); el.style.transform = ""; delete el.dataset.g; }
+    }
+    const chance = look.glitch * 0.35 + look.degrade * 0.4;
+    for (const el of glitchEls) {
+      if (el.hasAttribute("data-name") && !look.degrade) continue;
+      if (Math.random() > chance * (el.hasAttribute("data-name") ? 1.4 : 1)) continue;
+      const text = originals.get(el);
+      const roll = Math.random();
+      el.dataset.g = "1";
+      if (roll < 0.35) {
+        // strange characters replace letters
+        el.textContent = [...text].map((ch) => (ch !== " " && Math.random() < 0.25 ? junk(1) : ch)).join("");
+      } else if (roll < 0.55 && el.hasAttribute("data-num")) {
+        el.textContent = `${Math.floor(Math.random() * 200) - 99}%`;
+      } else if (roll < 0.75) {
+        el.style.transform = `translateX(${(Math.random() - 0.5) * 10}px)`;
+      } else {
+        // a letter (or the whole word) flips
+        el.style.transform = Math.random() < 0.5 ? "scaleX(-1)" : "scaleY(-1)";
+      }
+    }
+  }, calm ? 400 : 110);
+  return () => clearInterval(timer);
+}

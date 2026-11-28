@@ -14,6 +14,8 @@ import { startAttributeTinting, ATTRIBUTE_COLORS } from "./ui/attrcolors.js";
 import { gmTabBarHTML, gmTabHTML, bindGmTools } from "./gmtools.js";
 import { buildEncounter } from "./engine/npcs.js";
 import { PhysicalDiceRoller } from "./dice-roller.js";
+import { ID_FIELDS, SILHOUETTES, randomProfile, randomIdValue } from "./engine/network.js";
+import { networkProfileHTML, silhouetteSVG } from "./ui/networkprofile.js";
 
 const $ = (id) => document.getElementById(id);
 const root = $("menu");
@@ -27,6 +29,7 @@ function freshWizard() {
   return {
     step: 0, name: "", color: ATB_SWATCHES[Math.floor(Math.random() * ATB_SWATCHES.length)],
     sprite: SPRITES[Math.floor(Math.random() * SPRITES.length)], race: null, className: null, skills: [],
+    profile: null, // Network ID, filled with random values on that step
   };
 }
 
@@ -295,7 +298,24 @@ function renderPlayerSoft() {
 // ----------------------------------------------------- character wizard ---
 // Name and ATB colour first, icon last (Jason, 2026-11-28). The icon step
 // also shows the finished sheet and the Create button.
-const STEPS = ["Name & Color", "Race", "Class", "Skills", "Icon"];
+const STEPS = ["Name & Color", "Race", "Class", "Skills", "Network ID", "Icon"];
+const ID_STEP = 4;
+
+// Network ID step: every field starts filled with a plausible random value
+// the player can keep, retype or re-roll (Jason, 2026-11-28).
+function networkIdHTML() {
+  const w = ui.wizard;
+  w.profile ||= randomProfile(w.race);
+  const p = w.profile;
+  return `<h1>Your Network ID</h1>
+    <p class="fine">What the Network has on file about you. It shows on your <b>Network Profile</b>. Keep these, type your own, or tap 🎲 to re-roll one.</p>
+    <div class="field-label">Silhouette <small>placeholder art for now</small></div>
+    <div class="sil-picks">${Array.from({ length: SILHOUETTES }, (_, i) => `<button type="button" class="sil-pick ${p.silhouette === i ? "on" : ""}" data-sil="${i}" aria-label="Silhouette ${i + 1}">${silhouetteSVG(i)}</button>`).join("")}</div>
+    <div class="id-grid">${ID_FIELDS.map((f) => `<label>${f.label}<span class="id-input"><input data-id-field="${f.key}" maxlength="${f.max}" value="${escapeHtml(p[f.key] || "")}"><button type="button" class="dice-btn" data-id-roll="${f.key}" aria-label="Re-roll ${f.label}">🎲</button></span></label>`).join("")}</div>
+    <div class="id-tools"><button type="button" class="mini-btn" data-id-roll="all">🎲 Re-roll everything</button><button type="button" class="mini-btn" data-id-roll="thumb">New thumbprint</button></div>
+    <div class="kicker" style="margin-top:6px">preview</div>
+    <div id="npPreview">${networkProfileHTML(buildCharacter({ ...w, name: w.name || "Unnamed", id: "preview" }))}</div>`;
+}
 
 function wizardHTML() {
   const w = ui.wizard;
@@ -326,6 +346,8 @@ function wizardHTML() {
         return `<button type="button" class="skill-pick ${i >= 0 ? "on" : ""}" style="--attr:${ATTRIBUTE_COLORS[skillFamily(s)]}" data-skill="${escapeHtml(s)}" ${full ? "disabled" : ""}>${i >= 0 ? `<span class="order">${i + 1}</span>` : ""}<b>${escapeHtml(s)}</b><small>${escapeHtml(SKILL_TEXT[s] || "")}</small></button>`;
       }).join("")}</div>
       ${previewHTML()}`;
+  } else if (w.step === ID_STEP) {
+    body = networkIdHTML();
   } else {
     const c = buildCharacter({ ...w, name: w.name || "Unnamed" });
     const { steps } = startingRatings(w.skills);
@@ -368,6 +390,7 @@ function stepError() {
   if (w.step === 1) return w.race ? null : "race";
   if (w.step === 2) return w.className ? null : "class";
   if (w.step === 3) return w.skills.length === STARTING_SKILLS ? null : "skills";
+  if (w.step === ID_STEP) return null;
   return validateChoices(w);
 }
 
@@ -513,8 +536,30 @@ function bind() {
     else if (what === "create" && !stepError()) {
       ui.sending = true;
       render();
-      ui.guest.create({ name: w.name.trim(), race: w.race, className: w.className, skills: [...w.skills], sprite: w.sprite, color: w.color });
+      ui.guest.create({ name: w.name.trim(), race: w.race, className: w.className, skills: [...w.skills], sprite: w.sprite, color: w.color, profile: w.profile || randomProfile(w.race) });
     }
+  }));
+
+  // Network ID step.
+  const refreshId = () => {
+    sessionStorage.setItem("vector.wizard", JSON.stringify(w));
+    const box = $("npPreview");
+    if (box) box.innerHTML = networkProfileHTML(buildCharacter({ ...w, name: w.name || "Unnamed", id: "preview" }));
+  };
+  root.querySelectorAll("[data-id-field]").forEach((input) => input.addEventListener("input", () => {
+    w.profile[input.dataset.idField] = input.value;
+    refreshId();
+  }));
+  root.querySelectorAll("[data-id-roll]").forEach((b) => b.addEventListener("click", () => {
+    const key = b.dataset.idRoll;
+    if (key === "all") w.profile = { ...randomProfile(w.race), silhouette: w.profile.silhouette };
+    else if (key === "thumb") w.profile.thumbSeed = Math.floor(Math.random() * 1e9);
+    else w.profile[key] = randomIdValue(key, w.race);
+    const y = window.scrollY; render(); window.scrollTo({ top: y });
+  }));
+  root.querySelectorAll("[data-sil]").forEach((b) => b.addEventListener("click", () => {
+    w.profile.silhouette = Number(b.dataset.sil);
+    const y = window.scrollY; render(); window.scrollTo({ top: y });
   }));
 }
 

@@ -3,7 +3,7 @@
 // localStorage) and builds each character from the player's choices with
 // the rules engine, so a player can't send a made-up sheet.
 //
-// Player -> GM   { type: "create", choices: { name, race, className, skills, sprite, color } }
+// Player -> GM   { type: "create", choices: { name, race, className, skills, sprite, color, profile } }
 //                { type: "check-result", id, results }
 // GM -> players  { type: "lobby", players, characters }
 //                { type: "created" } | { type: "error", text }
@@ -16,6 +16,7 @@ import { ATTRIBUTES, ALL_SKILLS } from "../engine/config.js";
 import { checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, corePenalty } from "../engine/rules.js";
 import { buy } from "../engine/advancement.js";
+import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRating, sessionDrop, playerNetworkView } from "../engine/network.js";
 
 // Reverence (from Spaceship Architect): a player meta-currency. Spend 2 to
 // reroll a roll. It stays off a player's sheet until the GM awards the first
@@ -73,6 +74,37 @@ export class LobbyHost {
   // an out-of-date party.
   loadRoster() {
     try { this.characters = JSON.parse(localStorage.getItem(rosterKey(this.code)) || "{}"); } catch { this.characters = {}; }
+    // Characters made before the Network Profile existed get the defaults.
+    for (const c of Object.values(this.characters)) {
+      c.network ||= newNetwork();
+      c.profile ||= cleanProfile({ thumbSeed: hashSeed(c.id) });
+    }
+  }
+
+  // ---- GM Network tab ----
+  setNetwork(playerId, { vectorScore, ratings = {}, elimination }) {
+    const c = this.characters[playerId];
+    if (!c) return;
+    c.network ||= newNetwork();
+    if (vectorScore != null) c.network.vectorScore = clampScore(vectorScore);
+    for (const s of NETWORK_STATS) if (ratings[s.key] != null) c.network.ratings[s.key] = clampRating(ratings[s.key]);
+    if (elimination != null) c.network.elimination = clampRating(elimination);
+    this.save();
+    this.broadcast();
+    this.onChange();
+  }
+
+  // A new session: every PC's Vector Score drops 3-5%. Returns { name: drop }.
+  newSession() {
+    const drops = {};
+    for (const c of Object.values(this.characters)) {
+      c.network ||= newNetwork();
+      drops[c.name] = sessionDrop(c.network);
+    }
+    this.save();
+    this.broadcast();
+    this.onChange();
+    return drops;
   }
 
   connect() {
@@ -248,7 +280,9 @@ export class LobbyHost {
 
   broadcast(to) {
     if (!this.code) return;
-    this.send({ type: "lobby", players: this.players, characters: this.characters }, to);
+    // Players' devices never receive Network ratings that haven't bled through yet.
+    const characters = Object.fromEntries(Object.entries(this.characters).map(([pid, c]) => [pid, { ...c, network: playerNetworkView(c.network) }]));
+    this.send({ type: "lobby", players: this.players, characters }, to);
   }
 }
 

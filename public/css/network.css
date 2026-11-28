@@ -1,0 +1,96 @@
+/* Network Profile card (ui/networkprofile.js). Loaded by the menu (creation
+   wizard) and the fight screen (Network tab). */
+.np-card {
+  --np-ink: #4ade80; position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 10px;
+  padding: 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--np-ink) 45%, transparent);
+  background: radial-gradient(120% 80% at 0 0, color-mix(in srgb, var(--np-ink) 9%, transparent), transparent 60%), #050a07;
+  font: 12px/1.4 var(--mono, ui-monospace, Consolas, monospace); color: #d7eadc;
+}
+/* Faint scan lines always; a grid overlay once the profile degrades. */
+.np-card::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 3px);
+}
+.np-card.degraded::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: calc(.15 + var(--np-degrade) * .35);
+  background-image: linear-gradient(rgba(255, 95, 210, .35) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 95, 210, .35) 1px, transparent 1px);
+  background-size: 14px 14px; animation: npGridJitter 1.7s steps(2) infinite;
+}
+@keyframes npGridJitter { 50% { background-position: 2px -1px; } }
+.np-card .kicker { color: var(--np-ink); font-size: 10px; letter-spacing: .18em; text-transform: uppercase; }
+.np-top { display: flex; justify-content: space-between; align-items: center; }
+.np-id { color: color-mix(in srgb, var(--np-ink) 70%, #fff); font-size: 10px; letter-spacing: .12em; }
+.np-id-row { display: flex; gap: 12px; align-items: flex-start; }
+.np-pics { display: flex; flex-direction: column; gap: 8px; flex: none; }
+.np-sil { width: 88px; height: 96px; border-radius: 8px; background: #020503; border: 1px solid color-mix(in srgb, var(--np-ink) 35%, transparent); display: grid; place-items: end center; overflow: hidden; }
+.np-sil .silhouette { width: 100%; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--np-ink) 70%, transparent)); }
+.np-thumb { width: 88px; height: 70px; border-radius: 8px; background: #020503; border: 1px solid color-mix(in srgb, var(--np-ink) 35%, transparent); display: grid; place-items: center; }
+.np-thumb .thumbprint { height: 62px; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--np-ink) 60%, transparent)); }
+.np-fields { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; align-content: start; }
+.np-name { grid-column: 1 / -1; font: 800 17px/1.15 var(--mono, monospace); color: #fff; letter-spacing: .04em; margin-bottom: 4px; text-shadow: 0 0 10px color-mix(in srgb, var(--np-ink) 60%, transparent); overflow-wrap: anywhere; }
+.np-field { display: flex; flex-direction: column; min-width: 0; }
+.np-field span { color: color-mix(in srgb, var(--np-ink) 65%, #889); font-size: 9.5px; text-transform: uppercase; letter-spacing: .1em; }
+.np-field b { color: #e8f5ec; font-weight: 600; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-glitch] { display: inline-block; transition: none; }
+.np-field b[data-glitch], .np-name[data-glitch] { display: block; }
+
+.np-score { position: relative; font: 800 18px var(--mono, monospace); color: var(--vs); text-shadow: 0 0 12px color-mix(in srgb, var(--vs) 55%, transparent); padding: 8px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--vs) 45%, transparent); background: color-mix(in srgb, var(--vs) 7%, transparent); }
+.np-score.pulsing { animation: npPulse var(--pulse) ease-in-out infinite; }
+.np-score.flashing { animation: npFlash var(--pulse) steps(1) infinite; }
+@keyframes npPulse { 50% { box-shadow: 0 0 18px color-mix(in srgb, var(--vs) 60%, transparent); color: #fff; } }
+@keyframes npFlash { 50% { color: #fff; background: color-mix(in srgb, var(--vs) 40%, transparent); } }
+.np-caption { margin: -4px 0 0; color: #9bb0a2; font-size: 11px; }
+.np-caption b { color: #e8f5ec; }
+
+.np-influence { display: flex; flex-direction: column; gap: 8px; border-top: 1px dashed color-mix(in srgb, var(--np-ink) 30%, transparent); padding-top: 10px; }
+.np-stat { display: flex; flex-direction: column; gap: 4px; }
+.np-stat.junk-row { flex-direction: row; gap: 10px; color: color-mix(in srgb, var(--np-ink) 80%, #fff); opacity: .85; }
+.np-junk { white-space: nowrap; overflow: hidden; font-size: 12px; letter-spacing: .05em; }
+.np-junk.long { flex: 1; opacity: .6; }
+.np-stat-head { display: flex; justify-content: space-between; font-size: 12px; }
+.np-stat-head b { color: #fff; }
+.np-val { color: var(--np-ink); font-weight: 800; }
+.np-stat.elim .np-stat-head b, .np-stat.elim .np-val { color: #ff3b3b; }
+.np-slider { position: relative; height: 8px; border-radius: 4px; background: #0d1a12; border: 1px solid #1f3427; display: flex; justify-content: space-between; align-items: center; padding: 0 3px; }
+.np-slider i { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--v) * 100%); border-radius: 4px; background: linear-gradient(90deg, color-mix(in srgb, var(--np-ink) 60%, transparent), var(--np-ink)); box-shadow: 0 0 8px var(--np-ink); }
+.np-stat.elim .np-slider i { background: linear-gradient(90deg, #7a1020, #ff3b3b); box-shadow: 0 0 8px #ff3b3b; }
+.np-slider u { position: relative; width: 1px; height: 4px; background: rgba(255, 255, 255, .25); }
+.np-meaning { font-size: 10.5px; color: color-mix(in srgb, var(--np-ink) 75%, #fff); overflow-wrap: anywhere; letter-spacing: .03em; }
+.np-meaning.plain { color: #fff; font-weight: 700; }
+
+.np-card.degraded .np-sil, .np-card.degraded .np-thumb { animation: npSwap 2.3s steps(1) infinite; }
+@keyframes npSwap { 0%, 88%, 100% { filter: none; } 90% { filter: hue-rotate(90deg) contrast(1.6); } 94% { filter: invert(1); } }
+body.reduced .np-card *, body.reduced .np-card::after { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .np-card *, .np-card::after { animation: none !important; } }
+@media (max-width: 420px) {
+  .np-sil { width: 72px; height: 80px; }
+  .np-thumb { width: 72px; height: 58px; }
+  .np-fields { grid-template-columns: 1fr; }
+}
+
+.np-card + .setting, .np-preview { margin-top: 10px; }
+.np-preview input[type="range"] { width: 140px; accent-color: #f2c94c; }
+
+/* Creation wizard: Network ID step. */
+.id-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.id-grid label { display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: #9bb0a2; }
+.id-grid .id-input { display: flex; gap: 4px; }
+.id-grid input { flex: 1; min-width: 0; padding: 8px; border-radius: 8px; border: 1px solid #2a3a30; background: #07100b; color: #e4efe6; font: 13px var(--mono, monospace); }
+.id-grid .dice-btn { flex: none; width: 34px; border-radius: 8px; border: 1px solid #2a3a30; background: #0b1a11; color: #7fb895; cursor: pointer; font-size: 15px; }
+.id-grid .dice-btn:hover { border-color: #4ade80; color: #b6f5cf; }
+.sil-picks { display: flex; gap: 8px; }
+.sil-pick { width: 64px; height: 70px; padding: 0; border-radius: 8px; border: 1px solid #2a3a30; background: #020503; display: grid; place-items: end center; cursor: pointer; overflow: hidden; }
+.sil-pick.on { border-color: #4ade80; box-shadow: 0 0 10px rgba(74, 222, 128, .45); }
+.sil-pick svg { width: 100%; }
+.id-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.id-tools .mini-btn { padding: 6px 10px; }
+
+/* GM Network tab. */
+.gm-net-table { width: 100%; border-collapse: collapse; font: 12px var(--mono, monospace); }
+.gm-net-table th { text-align: left; color: #9bb0a2; font-weight: 600; font-size: 10.5px; letter-spacing: .08em; padding: 4px; }
+.gm-net-table td { padding: 4px; border-top: 1px solid #1f3427; vertical-align: middle; }
+.gm-net-table input { width: 44px; padding: 5px; border-radius: 6px; border: 1px solid #2a3a30; background: #07100b; color: #e4efe6; font: 12px var(--mono, monospace); text-align: center; }
+.gm-net-table input.vs { width: 58px; font-weight: 800; }
+.gm-net-table .who { display: flex; align-items: center; gap: 6px; }
+.gm-net-table .stage { font-size: 10px; color: #9bb0a2; }
+.gm-net-wrap { overflow-x: auto; }

@@ -1,0 +1,275 @@
+// The Network Profile (The Network Deep Dive r11262026, "NETWORK STATS/
+// DESCRIPTION UPDATE 11-26-2026", plus Jason's answers on 2026-11-28).
+//
+// Vector Score: how well the Network can predict a character. PCs start at
+// 65%; civilians sit at 85-95%; below 40% a character is an anomaly ("Vector").
+// The GM lowers it 3-5% each session. As it falls the profile glitches, and
+// the hidden influence ratings "bleed through":
+//   40% and up   ratings hidden
+//   below 40%    moving gibberish where the ratings will be
+//   below 10%    0-10 sliders, with the meaning still encoded (decodes as it falls)
+//   below 0%     sliders plus the meaning in plain words
+// The ratings (0 = no influence, 10 = one or more Networks actively sabotaging
+// that part of your life) are set by the GM in secret. Elimination is a secret
+// sixth rating set only by black-market Networks: it bleeds through only if
+// it is above 0.
+//
+// Black-box rule: never show a Network's objective or plan. These ratings are
+// what the Network does to *you*, which the player may learn.
+
+export const DEFAULT_VECTOR_SCORE = 65;
+export const SCORE_MIN = -100;
+export const SCORE_MAX = 100;
+export const ANOMALY_BELOW = 40;    // gibberish starts (Jason: below 40%)
+export const SLIDERS_BELOW = 10;    // sliders appear
+export const SESSION_DROP = [3, 5]; // % lost each session
+
+export const NETWORK_STATS = [
+  { key: "finance", short: "F", label: "Finance" },
+  { key: "punctuality", short: "P", label: "Punctuality" },
+  { key: "criminality", short: "C", label: "Criminality" },
+  { key: "observation", short: "O", label: "Observation" },
+  { key: "reputation", short: "R", label: "Reputation" },
+];
+export const ELIMINATION = { key: "elimination", short: "E", label: "Elimination" };
+
+// What each rating means, by band (0 | 1-3 | 4-6 | 7-9 | 10). Drafts for Jason
+// to review; Punctuality 1-3 is his own example.
+const MEANINGS = {
+  finance: [
+    "NO NETWORK IS ALTERING THIS INDIVIDUAL'S FINANCES",
+    "AT LEAST ONE NETWORK IS NUDGING THIS INDIVIDUAL'S PRICES AND PURCHASES",
+    "NETWORKS ARE ACTIVELY DRAINING THIS INDIVIDUAL'S KARMA AND INCOME",
+    "MULTIPLE NETWORKS ARE WORKING TO BANKRUPT THIS INDIVIDUAL",
+    "NETWORK USERS ARE ACTIVELY HACKING THIS INDIVIDUAL'S KARMA AND DESTROYING THEIR HIGH VALUE ASSETS",
+  ],
+  punctuality: [
+    "NO NETWORK IS ALTERING THIS INDIVIDUAL'S SCHEDULE",
+    "AT LEAST ONE NETWORK IS ACTIVELY TRYING TO SLOW DOWN THIS INDIVIDUAL'S PROGRESS IN DAILY LIFE",
+    "NETWORKS ARE REROUTING THIS INDIVIDUAL'S TRAVEL AND DISRUPTING THEIR SCHEDULE",
+    "MULTIPLE NETWORKS ARE BLOCKING THIS INDIVIDUAL'S ROUTES SO THEY MISS WHAT MATTERS",
+    "NETWORKS ARE SABOTAGING EVERY SCHEDULE, ROUTE AND MOVEMENT THIS INDIVIDUAL MAKES",
+  ],
+  criminality: [
+    "NO NETWORK IS ALTERING THIS INDIVIDUAL'S CRIMINAL RECORD",
+    "AT LEAST ONE NETWORK HAS FLAGGED THIS INDIVIDUAL FOR MINOR OFFENSES",
+    "NETWORKS ARE PLANTING SUSPICION AND REPORTING THIS INDIVIDUAL TO AUTHORITIES",
+    "MULTIPLE NETWORKS ARE BUILDING A CRIMINAL RECORD AROUND THIS INDIVIDUAL",
+    "NETWORKS ARE ACTIVELY FRAMING THIS INDIVIDUAL FOR SERIOUS CRIMES",
+  ],
+  observation: [
+    "NO NETWORK IS WATCHING THIS INDIVIDUAL MORE THAN USUAL",
+    "AT LEAST ONE NETWORK IS LOGGING THIS INDIVIDUAL'S MOVEMENTS",
+    "NETWORKS ARE ASSIGNING PEOPLE TO WATCH AND REPORT ON THIS INDIVIDUAL",
+    "MULTIPLE NETWORKS ARE TRACKING THIS INDIVIDUAL AROUND THE CLOCK",
+    "THIS INDIVIDUAL IS UNDER CONSTANT, COORDINATED NETWORK SURVEILLANCE",
+  ],
+  reputation: [
+    "NO NETWORK IS ALTERING THIS INDIVIDUAL'S REPUTATION",
+    "AT LEAST ONE NETWORK IS SPREADING DOUBT ABOUT THIS INDIVIDUAL",
+    "NETWORKS ARE DAMAGING THIS INDIVIDUAL'S NAME WITH EMPLOYERS AND CONTACTS",
+    "MULTIPLE NETWORKS ARE TURNING THIS INDIVIDUAL'S CIRCLE AGAINST THEM",
+    "NETWORKS ARE ACTIVELY DESTROYING THIS INDIVIDUAL'S CREDIBILITY EVERYWHERE",
+  ],
+  elimination: [
+    "NO KARMA AWARD IS OFFERED FOR THIS INDIVIDUAL'S DEATH",
+    "A BLACK MARKET NETWORK HAS POSTED A SMALL KARMA AWARD FOR THIS INDIVIDUAL'S DEATH",
+    "A GROWING KARMA AWARD IS OFFERED FOR THIS INDIVIDUAL'S DEATH",
+    "SEVERAL BLACK MARKET NETWORKS ARE PAYING FOR THIS INDIVIDUAL'S DEATH",
+    "A VERY LARGE KARMA AWARD IS OFFERED TO WHOEVER KILLS THIS INDIVIDUAL",
+  ],
+};
+
+const band = (rating) => (rating <= 0 ? 0 : rating >= 10 ? 4 : rating <= 3 ? 1 : rating <= 6 ? 2 : 3);
+export function meaningOf(key, rating) {
+  return MEANINGS[key]?.[band(rating)] || "";
+}
+
+// ---------------------------------------------------------------- seeds ---
+export function hashSeed(text) {
+  let h = 2166136261;
+  for (const ch of String(text)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return h >>> 0;
+}
+export function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---------------------------------------------------- reveal and styling ---
+export function revealStage(score) {
+  if (score < 0) return "plain";
+  if (score < SLIDERS_BELOW) return "sliders";
+  if (score < ANOMALY_BELOW) return "gibberish";
+  return "hidden";
+}
+
+// How much of an encoded meaning reads as plain words: none at 10%, almost
+// all just above 0%, all of it below 0% ("after Vector % reaches -01%").
+export function decodeFraction(score) {
+  if (score < 0) return 1;
+  if (score >= SLIDERS_BELOW) return 0;
+  return Math.min(0.9, (SLIDERS_BELOW - score) / (SLIDERS_BELOW + 1));
+}
+
+const mix = (a, b, t) => {
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+  const ch = (s) => Math.round(((pa >> s) & 255) + (((pb >> s) & 255) - ((pa >> s) & 255)) * t).toString(16).padStart(2, "0");
+  return `#${ch(16)}${ch(8)}${ch(0)}`;
+};
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
+// Yellow at 65%, through orange to red at 50%. From 49% down the red pulses
+// faster and faster; below 15% it flashes; below 10% the display glitches;
+// below 0% the whole profile degrades.
+export function scoreLook(score) {
+  const YELLOW = "#f2c94c", ORANGE = "#fb923c", RED = "#ff3b3b";
+  let color = YELLOW;
+  if (score < 65) color = score >= 57.5 ? mix(YELLOW, ORANGE, (65 - score) / 7.5) : score > 50 ? mix(ORANGE, RED, (57.5 - score) / 7.5) : RED;
+  let pulse = 0; // seconds per beat; 0 = steady
+  if (score < 50) pulse = score < 15 ? 0.16 : 0.4 + ((score - 15) / 34) * 2.0;
+  const glitch = score < SLIDERS_BELOW ? Math.max(0.15, clamp01((SLIDERS_BELOW - score) / 25)) : 0;
+  const degrade = score < 0 ? Math.max(0.12, clamp01(-score / 30)) : 0;
+  return { color, pulse, glitch, degrade, flashing: score < 15 };
+}
+
+// ------------------------------------------------------------- gibberish ---
+const JUNK = "@#$%&*+=<>/\\|_~^01!?ΔΣΞΨλµ§¤░▒▓";
+export function junk(length, random = Math.random) {
+  let s = "";
+  for (let i = 0; i < length; i += 1) s += JUNK[Math.floor(random() * JUNK.length)];
+  return s;
+}
+
+// Encode a meaning the way the Network logs it, e.g. Jason's example
+// "@t_OWAST_1_netWk_Z_ACVL+TRNG2_SlO_V_TRGT_INDVIV_Progress_=Day".
+// `decoded` (0-1) is the share of words shown plainly. Stable per seed, so a
+// given rating always encodes the same way.
+export function encodeMeaning(text, seed, decoded = 0) {
+  const random = rng(seed);
+  const words = text.split(/\s+/).filter(Boolean);
+  const order = words.map((_, i) => ({ i, r: random() })).sort((a, b) => a.r - b.r).map((o) => o.i);
+  const plainCount = Math.round(words.length * clamp01(decoded));
+  const plain = new Set(order.slice(0, plainCount));
+  const out = words.map((word, i) => {
+    if (plain.has(i)) return word;
+    const w = word.replace(/[^A-Z0-9]/gi, "");
+    const r = random();
+    let code;
+    if (r < 0.3) code = w[0] + w.slice(1).replace(/[AEIOU]/g, "");          // drop vowels
+    else if (r < 0.5) code = w.slice(0, Math.max(2, Math.ceil(w.length * 0.6))); // truncate
+    else if (r < 0.65) code = w[0] + w.slice(1).toLowerCase();             // case shift
+    else if (r < 0.8) code = w.replace(/O/g, "0").replace(/I/g, "1").replace(/E/g, "3"); // leet
+    else code = w.length > 3 ? w.slice(0, 2).toLowerCase() + w.slice(2) : w;
+    if (random() < 0.18) code += Math.floor(random() * 10);
+    return code;
+  });
+  return out.reduce((acc, word, i) => {
+    if (i === 0) return (random() < 0.5 && !plain.has(0) ? "@" : "") + word;
+    const sep = plain.has(i) && plain.has(i - 1) ? " " : ["_", "_", "_", "+", "_=", "_Z_"][Math.floor(random() * 6)];
+    return acc + sep + word;
+  }, "");
+}
+
+// ------------------------------------------------------------- the data ---
+export function newNetwork() {
+  return {
+    vectorScore: DEFAULT_VECTOR_SCORE,
+    ratings: Object.fromEntries(NETWORK_STATS.map((s) => [s.key, 0])),
+    elimination: 0,
+  };
+}
+
+export function clampScore(v) {
+  return Math.max(SCORE_MIN, Math.min(SCORE_MAX, Math.round(Number(v) || 0)));
+}
+export function clampRating(v) {
+  return Math.max(0, Math.min(10, Math.round(Number(v) || 0)));
+}
+
+// The GM's session tick: every PC's Vector Score drops 3-5%.
+export function sessionDrop(network, random = Math.random) {
+  const [lo, hi] = SESSION_DROP;
+  const drop = lo + Math.floor(random() * (hi - lo + 1));
+  network.vectorScore = clampScore(network.vectorScore - drop);
+  return drop;
+}
+
+// What a player's device is sent: hidden ratings stay on the GM's computer
+// until the sliders appear (below 10%), and Elimination only once it's set.
+export function playerNetworkView(network) {
+  if (!network) return network;
+  const view = { vectorScore: network.vectorScore };
+  if (network.vectorScore < SLIDERS_BELOW) {
+    view.ratings = { ...network.ratings };
+    if (network.elimination > 0) view.elimination = network.elimination;
+  }
+  return view;
+}
+
+// --------------------------------------------------- Network ID (profile) ---
+// Entered in character creation and shown on the Network Profile (Deep Dive
+// note: name, aliases, height, weight, eye colour, race, sex, age, blood type,
+// birthday, SS#, a thumbprint and a silhouette).
+export const ID_FIELDS = [
+  { key: "aliases", label: "Aliases", max: 40 },
+  { key: "sex", label: "Sex", max: 16 },
+  { key: "age", label: "Age", max: 8 },
+  { key: "height", label: "Height", max: 12 },
+  { key: "weight", label: "Weight", max: 12 },
+  { key: "eyes", label: "Eye color", max: 16 },
+  { key: "bloodType", label: "Blood type", max: 8 },
+  { key: "birthday", label: "Birthday", max: 16 },
+  { key: "ssn", label: "SS#", max: 16 },
+];
+export const SILHOUETTES = 3; // placeholder art until the AI silhouettes exist
+
+const ALIASES = ["Ghost", "Static", "Patch", "Juniper", "Low Tide", "Wrench", "Sable", "Echo", "Mosaic", "Nine", "Cinder", "Halftone", "Rook", "Velvet", "Switch", "Ledger"];
+const EYES = {
+  Human: ["Brown", "Hazel", "Blue", "Green", "Gray", "Amber"],
+  Xithx: ["Black", "Violet", "Silver"],
+  "Nordic Flaxen": ["Ice blue", "Pale gray", "Blue"],
+  "Draco Prime": ["Gold", "Amber", "Copper"],
+  Greys: ["Black", "Obsidian"],
+};
+const BLOOD = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// A plausible random ID (the Randomize buttons). `only` limits it to one field.
+export function randomIdValue(key, race, random = Math.random) {
+  const pick = (list) => list[Math.floor(random() * list.length)];
+  const int = (lo, hi) => lo + Math.floor(random() * (hi - lo + 1));
+  switch (key) {
+    case "aliases": return pick(ALIASES);
+    case "sex": return pick(["Male", "Female", "Other"]);
+    case "age": return String(int(19, 58));
+    case "height": { const inches = int(60, 77); return `${Math.floor(inches / 12)}'${inches % 12}"`; }
+    case "weight": return `${int(110, 240)} lb`;
+    case "eyes": return pick(EYES[race] || EYES.Human);
+    case "bloodType": return pick(BLOOD);
+    case "birthday": return `${pick(MONTHS)} ${int(1, 28)}`;
+    case "ssn": return `${int(100, 899)}-${String(int(1, 99)).padStart(2, "0")}-${String(int(1, 9999)).padStart(4, "0")}`;
+    default: return "";
+  }
+}
+export function randomProfile(race, random = Math.random) {
+  const profile = Object.fromEntries(ID_FIELDS.map((f) => [f.key, randomIdValue(f.key, race, random)]));
+  profile.silhouette = Math.floor(random() * SILHOUETTES);
+  profile.thumbSeed = Math.floor(random() * 1e9);
+  return profile;
+}
+
+// Clean a profile sent by a player (lengths, plain text only).
+export function cleanProfile(profile = {}) {
+  const out = {};
+  for (const f of ID_FIELDS) out[f.key] = String(profile[f.key] ?? "").replace(/[<>]/g, "").trim().slice(0, f.max);
+  out.silhouette = Math.max(0, Math.min(SILHOUETTES - 1, Math.floor(Number(profile.silhouette) || 0)));
+  out.thumbSeed = Math.max(0, Math.floor(Number(profile.thumbSeed) || 0)) % 1e9;
+  return out;
+}

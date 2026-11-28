@@ -9,6 +9,7 @@
 import { ATTRIBUTES, SKILLS, ALL_SKILLS, CONFIG } from "./config.js";
 import { dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
+import { cleanProfile, newNetwork } from "./network.js";
 
 export const RACES = ["Human", "Xithx", "Nordic Flaxen", "Draco Prime", "Greys"];
 export const CLASSES = Array.from({ length: 12 }, (_, i) => `Class ${i + 1}`);
@@ -113,7 +114,7 @@ export function createCharacter(choices) {
 
 // The same build without validation, for the live preview while choosing
 // (any number of Skills, name may be empty).
-export function buildCharacter({ id = "preview", name = "", race = null, className = null, skills = [], sprite = "Commuter", color = "#14b8a6" }) {
+export function buildCharacter({ id = "preview", name = "", race = null, className = null, skills = [], sprite = "Commuter", color = "#14b8a6", profile = null }) {
   const { ratings } = startingRatings(skills);
   const attributes = {};
   for (const key of ATTRIBUTES) {
@@ -127,6 +128,9 @@ export function buildCharacter({ id = "preview", name = "", race = null, classNa
     hp: { stability: CONFIG.stabilityMarks, core: CONFIG.coreMarks },
     exertion: { current: 0, max: 0 },
     xp: 0,
+    // Network ID (shown on the Network Profile) and the Network's scores.
+    profile: cleanProfile(profile || {}),
+    network: newNetwork(),
     created: new Date().toISOString(),
   };
   character.exertion.max = exertionMax(character);

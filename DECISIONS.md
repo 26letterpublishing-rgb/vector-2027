@@ -25,6 +25,34 @@ sounds for now, and confirmed red/black for CRITICAL FAIL.
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 — Network Profile (Network tab)
+Source: the "NETWORK STATS/DESCRIPTION UPDATE 11-26-2026" section of
+`01 Naked Character Combat Phaze/The Network/VECTOR - The Network Deep Dive r11262026.md`.
+Jason's answers to Claude Code's questions:
+- **Network ID step in creation** (after Skills, before Icon, so Icon stays last). Fields: aliases,
+  sex, age, height, weight, eye color, blood type, birthday and SS#, all pre-filled with random values
+  that the player can keep, retype or re-roll (🎲). A thumbprint is generated per character. There
+  are 3 placeholder silhouettes until the AI art exists. Race comes from the Race step.
+- **Gibberish starts below 40%** (anomaly / "Vector"), sliders below 10%, and plain words below 0%.
+  Between 10% and 0% the encoded meaning gradually decodes.
+- **GM Network tab** shows each PC's name, F: P: C: O: R:, E: (Elimination) and Vector Score, all
+  editable, plus a **New session** button that drops every PC by a random 3–5%.
+- **Elimination** bleeds through like the others, but only if it is above 0.
+Claude Code choices (for review):
+- Score colour runs from yellow (65%) through orange to red (50%). Below 50% the red pulses faster as
+  the score falls; below 15% it flashes. Below 10% letters swap, shift and flip, and the number
+  flickers. Below 0% the profile degrades: the name scrambles, the thumbprint turns 8-bit, the
+  silhouette turns pink, and a grid overlay appears. "Reduced effects" stops the motion.
+- Score range: −100% to 100%. Ratings: 0–10.
+- The wording of each rating (bands 0 | 1–3 | 4–6 | 7–9 | 10) is drafted in `engine/network.js`
+  for Jason to review. Punctuality 1–3 is his own example.
+- Privacy: players' devices receive the ratings only once the sliders show (below 10%), and
+  Elimination only when it is above 0. This also applies to fight snapshots.
+- Characters made before this have blank ID fields and a 65% score.
+- Explore Features gives each fighter a made-up ID and demo ratings, plus a "Preview Vector Score"
+  slider for trying out every stage.
+- The ATB Color setting stays on the Network tab, under the profile.
+
 ## 2026-11-28 — Colour-coded Skills on the Attributes tab (INT 3)
 - On the player's Attributes tab, owned Skills and the **Learn a new Skill** list show
   their governing Attribute's colour: an outline and a tinted name. Both lists are grouped

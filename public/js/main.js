@@ -5,6 +5,8 @@ import { PhysicalDiceRoller } from "./dice-roller.js";
 import { CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
 import { SKILL_TEXT, skillFamily } from "./engine/creation.js";
 import { insightTier, MAX_TIER, INSIGHT_LEVELS } from "./engine/insight.js";
+import { NETWORK_STATS, newNetwork, randomProfile, rng, hashSeed } from "./engine/network.js";
+import { networkProfileHTML, startProfileFx } from "./ui/networkprofile.js";
 import { Combat, diceText, fmt } from "./engine/combat.js";
 import {
   makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating, coreMarksLost,
@@ -1031,21 +1033,46 @@ function renderSheet() {
     html = actionsHTML(c);
     app.vitalsStart = performance.now();
   } else if (tab === "network") {
-    html = `<div class="setting"><div>ATB Color<small>The ring around ${escapeHtml(c.name)} on the map and their slice of the Decision ring.</small></div>
-        <label class="atb-color"><input type="color" data-atb-color value="${c.color}" aria-label="${escapeHtml(c.name)} ATB color"/><span style="background:${c.color}"></span></label></div>
-      <div class="setting"><div>Network Profile<small>What the Network believes it can predict about you.</small></div><div style="color:#f2c94c">Vector Score 65%</div></div>
-      <div class="sub" style="color:var(--muted);margin-top:8px;font-family:var(--mono);font-size:11px">More of this profile appears as the Vector Score falls. Not used in the naked-combat duel.</div>`;
+    // Explore Features: the playtest fighters get a made-up ID and demo
+    // ratings, and a slider previews the profile at any Vector Score.
+    const explore = !guest && !ENCOUNTER;
+    if (explore) demoNetwork(c);
+    const previewer = explore ? `<div class="setting np-preview"><div>Preview Vector Score<small>Explore Features only: drag to see the profile at any score. In a real game the GM sets it.</small></div>
+        <input type="range" min="-30" max="100" step="1" value="${c.network.vectorScore}" data-np-preview aria-label="Preview Vector Score"></div>` : "";
+    html = `${networkProfileHTML(c)}${previewer}
+      <div class="setting"><div>ATB Color<small>The ring around ${escapeHtml(c.name)} on the map and their slice of the Decision ring.</small></div>
+        <label class="atb-color"><input type="color" data-atb-color value="${c.color}" aria-label="${escapeHtml(c.name)} ATB color"/><span style="background:${c.color}"></span></label></div>`;
   } else {
     html = `<div class="setting"><div>Karma</div><div>0</div></div>
       <div class="setting"><div>Gear</div><div style="color:var(--muted)">Unarmed. No equipment.</div></div>`;
   }
   $("sheetBody").innerHTML = `<div class="fade-in">${html}</div>`;
   bindXpButtons($("sheetBody"));
+  startProfileFx($("sheetBody"));
+  const preview = $("sheetBody").querySelector("[data-np-preview]");
+  preview?.addEventListener("input", () => {
+    c.network.vectorScore = Number(preview.value);
+    const card = $("sheetBody").querySelector(".np-card");
+    card.outerHTML = networkProfileHTML(c);
+    startProfileFx($("sheetBody"));
+  });
   const picker = $("sheetBody").querySelector("[data-atb-color]");
   picker?.addEventListener("input", () => {
     setAtbColor(sheetUnit().id, picker.value);
     picker.nextElementSibling.style.background = picker.value;
   });
+}
+
+// Explore Features fighters: a stable made-up Network ID and demo ratings
+// (seeded by the fighter, so they don't change between visits).
+function demoNetwork(c) {
+  const random = rng(hashSeed(c.id));
+  c.profile ||= randomProfile(c.race || "Human", random);
+  if (!c.network) {
+    c.network = newNetwork();
+    for (const s of NETWORK_STATS) c.network.ratings[s.key] = Math.floor(random() * 11);
+    c.network.elimination = random() < 0.5 ? 1 + Math.floor(random() * 10) : 0;
+  }
 }
 
 // ---------- Vitals tab: live demonstrations at the character's real timings ----------

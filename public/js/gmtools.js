@@ -1,4 +1,4 @@
-// GM tools in the room lobby, as tabs: Party, Encounter, NPCs, Prompt & Give.
+// GM tools in the room lobby, as tabs: Party, Encounter, NPCs, Prompt & Give, Network.
 // menu.js owns the screen; this module renders the tab contents and wires
 // their buttons. Everything the GM does goes through ui.host (LobbyHost).
 import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
@@ -8,12 +8,14 @@ import { GIFT_KINDS } from "./net/lobby.js";
 import { SPRITES } from "./ui/sprites.js";
 import { spriteHTML } from "./ui/sheetview.js";
 import { escapeHtml } from "./ui/history.js";
+import { NETWORK_STATS, DEFAULT_VECTOR_SCORE, SCORE_MIN, SCORE_MAX, ANOMALY_BELOW, SLIDERS_BELOW, SESSION_DROP, scoreLook, revealStage } from "./engine/network.js";
 
 export const GM_TABS = [
   ["party", "Party"],
   ["encounter", "Encounter"],
   ["npcs", "NPCs"],
   ["prompt", "Prompt & Give"],
+  ["network", "Network"],
 ];
 const ATB_SWATCHES = ["#fb923c", "#f43f5e", "#ef4444", "#facc15", "#a3e635", "#38bdf8", "#a855f7", "#ec4899", "#e2e8f0", "#14b8a6"];
 
@@ -39,7 +41,37 @@ export function gmTabHTML(ui, { partyHTML }) {
   if (g.tab === "encounter") return notice + encounterHTML(ui);
   if (g.tab === "npcs") return notice + npcsHTML(ui);
   if (g.tab === "prompt") return notice + promptHTML(ui);
+  if (g.tab === "network") return notice + networkHTML(ui);
   return notice + partyHTML();
+}
+
+// ------------------------------------------------------------- Network -----
+// The GM's secret record (Network Deep Dive, 11-26-2026 update): each PC's
+// name, F: P: C: O: R: (0-10), the black-market Elimination factor, and the
+// Vector Score. Players only see a rating once their profile lets it bleed through.
+const STAGE_TEXT = { hidden: "ratings hidden", gibberish: "gibberish", sliders: "sliders showing", plain: "fully readable" };
+function networkHTML(ui) {
+  const party = partyEntries(ui);
+  if (!party.length) return `<div class="gm-panel"><div class="empty">No characters yet. Each PC starts at a ${DEFAULT_VECTOR_SCORE}% Vector Score.</div></div>`;
+  const rows = party.map(({ pid, c }) => {
+    const n = c.network;
+    const look = scoreLook(n.vectorScore);
+    const num = (key, value, cls = "") => `<td><input type="number" class="${cls}" min="${key === "vectorScore" ? SCORE_MIN : 0}" max="${key === "vectorScore" ? SCORE_MAX : 10}" value="${value}" data-net="${pid}" data-key="${key}" aria-label="${escapeHtml(c.name)} ${key}"></td>`;
+    return `<tr><td><div class="who">${spriteHTML(c.sprite, 28)}<b>${escapeHtml(c.name)}</b></div></td>
+      ${NETWORK_STATS.map((s) => num(s.key, n.ratings[s.key])).join("")}
+      ${num("elimination", n.elimination)}
+      <td><input type="number" class="vs" style="color:${look.color}" min="${SCORE_MIN}" max="${SCORE_MAX}" value="${n.vectorScore}" data-net="${pid}" data-key="vectorScore" aria-label="${escapeHtml(c.name)} Vector Score">%<div class="stage">${STAGE_TEXT[revealStage(n.vectorScore)]}</div></td></tr>`;
+  }).join("");
+  return `<div class="gm-panel">
+    <section class="tool-card"><h2>Network</h2>
+      <p class="fine">Secret ratings from 0 (no influence) to 10 (one or more Networks actively sabotaging that part of their life). Players see them only as their Vector Score falls: gibberish below ${ANOMALY_BELOW}%, sliders below ${SLIDERS_BELOW}%, plain words below 0%. <b>E</b> (Elimination) is set only by black-market Networks and shows up only if above 0.</p>
+      <div class="gm-net-wrap"><table class="gm-net-table">
+        <tr><th>PC</th>${NETWORK_STATS.map((s) => `<th title="${s.label}">${s.short}:</th>`).join("")}<th title="Elimination">E:</th><th>Vector</th></tr>
+        ${rows}
+      </table></div>
+      <button class="menu-btn primary small" type="button" data-net-session>New session: every PC −${SESSION_DROP[0]}–${SESSION_DROP[1]}%</button>
+    </section>
+  </div>`;
 }
 
 // ------------------------------------------------------------ encounter ----
@@ -269,5 +301,18 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
   root.querySelector("[data-message]")?.addEventListener("click", () => {
     const n = h.message(val('[data-m="to"]'), val('[data-m="text"]'));
     say(n ? "Message sent." : "Type a message first.");
+  });
+
+  // Network
+  root.querySelectorAll("[data-net]").forEach((input) => input.addEventListener("change", () => {
+    const { net: pid, key } = input.dataset;
+    if (key === "vectorScore" || key === "elimination") h.setNetwork(pid, { [key]: Number(input.value) });
+    else h.setNetwork(pid, { ratings: { [key]: Number(input.value) } });
+    keepScroll();
+  }));
+  root.querySelector("[data-net-session]")?.addEventListener("click", () => {
+    if (!confirm(`Start a new session? Every PC's Vector Score drops by ${SESSION_DROP[0]}–${SESSION_DROP[1]}%.`)) return;
+    const drops = h.newSession();
+    say(`New session. ${Object.entries(drops).map(([name, d]) => `${name} −${d}%`).join(", ")}.`);
   });
 }
