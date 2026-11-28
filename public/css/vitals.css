@@ -1,0 +1,42 @@
+/* Character sheet - Vitals tab. The Exertion meter copies the Spaceship
+   Architect character sheet (character.css .exertion-* rules). The other rows
+   are live demonstrations that run at the character's real timings. */
+
+.vital {
+  border: 1px solid #1d3b2a; border-radius: 10px; background: #0a110d;
+  padding: 9px 11px 10px; margin-top: 8px;
+}
+.vital-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.vital-head strong { color: var(--text); font-size: 12.5px; }
+.vital-head span { color: var(--green); font-size: 12px; font-weight: 700; }
+.vital small { display: block; color: var(--muted); font-size: 10.5px; margin-top: 2px; }
+
+/* Exertion (Spaceship Architect look) */
+.exertion-meter { min-height: 42px; display: flex; flex-wrap: wrap; justify-content: center; align-items: end; gap: 6px; padding: 5px 2px 2px; }
+.exertion-unit { width: 34px; min-width: 34px; min-height: 32px; display: grid; grid-template-rows: 23px 4px; justify-items: center; gap: 4px; }
+.exertion-charge { width: 31px; height: 21px; display: block; border: 2px solid #52677a; border-radius: 999px; background: linear-gradient(180deg, rgba(35,50,63,.82), rgba(5,11,18,.96)); box-shadow: inset 0 4px 8px rgba(0,0,0,.62), 0 1px 2px rgba(0,0,0,.55); }
+.exertion-capacity { width: 27px; height: 4px; display: block; border: 1px solid #405465; border-radius: 1px; background: #152431; box-shadow: 0 0 3px rgba(43,216,255,.12); }
+.exertion-unit.has-capacity .exertion-charge { border-color: #aec2cf; }
+.exertion-unit.has-capacity .exertion-capacity { border-color: #a9bdc9; background: #657c8b; box-shadow: 0 0 5px rgba(167,205,223,.32); }
+.exertion-unit.inactive { opacity: .24; }
+.exertion-unit.filled .exertion-charge { border-color: #effff9; background: linear-gradient(180deg, #e9fff7 0%, #6ae9be 17%, #149a74 58%, #07523f 100%); box-shadow: inset 0 2px 4px rgba(255,255,255,.78), inset 0 -5px 9px rgba(0,48,38,.48), 0 0 10px rgba(62,230,161,.5); }
+
+/* Live meters */
+.vital-meter { position: relative; height: 12px; margin-top: 8px; border-radius: 6px; background: #13201a; border: 1px solid #23372c; overflow: hidden; }
+.vital-meter > div { position: absolute; inset: 0; transform-origin: left; }
+.vital-meter.fill > div { background: linear-gradient(90deg, #14b8a6, #4ade80); box-shadow: 0 0 10px rgba(74,222,128,.45); }
+.vital-meter.drain > div { background: linear-gradient(90deg, #8f5a1a, #f5a742); box-shadow: 0 0 10px rgba(245,167,66,.35); }
+.vital-meter .tick { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,.12); }
+.vital-meter .readout { position: absolute; right: 6px; top: -1px; font-size: 10px; color: #e4efe6; text-shadow: 0 1px 2px #000; }
+
+/* Move Speed: a straight row of ten hexes with the character walking across */
+.move-demo { display: block; width: 100%; height: auto; margin-top: 6px; }
+.move-demo .mh { fill: #121b16; stroke: #2f4236; stroke-width: 1.2; }
+
+/* Punch: stopwatch with a sweeping second hand */
+.punch-demo { display: grid; grid-template-columns: 96px 1fr; gap: 10px; align-items: center; margin-top: 4px; }
+.punch-demo svg { width: 96px; height: 116px; }
+.punch-demo .rows { font-size: 11.5px; color: var(--text); }
+.punch-demo .rows div { display: flex; align-items: center; gap: 6px; }
+.punch-demo .rows i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.punch-demo .rows b { margin-left: auto; font-weight: 600; }

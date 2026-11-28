@@ -499,15 +499,8 @@ function renderSheet() {
     html = `<div class="character-attribute-grid">${rows.map((k) => attributeCard(c, k, visible.length)).join("")}</div>
       <div class="sub" style="color:var(--muted);margin-top:10px;font-family:var(--mono);font-size:11px">Playtest fighter: every Attribute at Rating ${c.baseRating}, every Skill at 1, unarmed. No XP to spend in the duel.</div>`;
   } else if (tab === "vitals") {
-    const marks = `${"<span class='o'>O</span>".repeat(c.hp.stability)}${"<span class='o lost'>O</span>".repeat(CONFIG.stabilityMarks - c.hp.stability)}${"<span class='x'>X</span>".repeat(c.hp.core)}${"<span class='x lost'>X</span>".repeat(CONFIG.coreMarks - c.hp.core)}`;
-    const punch = actionTiming(c, "punch");
-    html = `<div class="vitals"><div class="marks">${marks}</div>
-        <div class="sub" style="color:var(--muted)">Threshold ${hpThreshold(c) ?? "hidden"} per mark · Core penalty −${corePenalty(c)}</div></div>
-      <div class="setting"><div>Exertion<small>1 + WIL ÷ 2</small></div><div>${c.exertion.current}/${c.exertion.max}</div></div>
-      <div class="setting"><div>Decision speed<small>REA + Initiative</small></div><div>${decisionSpeed(c)}%/s</div></div>
-      <div class="setting"><div>Command Window<small>INT × 8 + Awareness × 12</small></div><div>${c.team === "pc" ? `${commandWindowSeconds(c)}s` : "GM: none"}</div></div>
-      <div class="setting"><div>Move Speed<small>ceil(DEX ÷ 2) + Athletics</small></div><div>${moveSpeed(c)}</div></div>
-      <div class="setting"><div>Punch<small>Prep · Exec · Recovery</small></div><div>${fmt(punch.preparation.seconds, 3)} · ${fmt(punch.execution.seconds, 3)} · ${fmt(punch.recovery.seconds, 3)}</div></div>`;
+    html = vitalsHTML(c);
+    app.vitalsStart = performance.now();
   } else if (tab === "network") {
     html = `<div class="setting"><div>Network Profile<small>What the Network believes it can predict about you.</small></div><div style="color:#f2c94c">Vector Score 65%</div></div>
       <div class="sub" style="color:var(--muted);margin-top:8px;font-family:var(--mono);font-size:11px">More of this profile appears as the Vector Score falls. Not used in the naked-combat duel.</div>`;
@@ -516,6 +509,104 @@ function renderSheet() {
       <div class="setting"><div>Gear</div><div style="color:var(--muted)">Unarmed. No equipment.</div></div>`;
   }
   $("sheetBody").innerHTML = `<div class="fade-in">${html}</div>`;
+}
+
+// ---------- Vitals tab: live demonstrations at the character's real timings ----------
+const DEMO_HEX_R = 17;
+const DEMO_HEXES = 10;
+
+// Exertion meter copied from the Spaceship Architect sheet (exertionMeterMarkup):
+// at least 5 slots; slots beyond the maximum are dimmed.
+function exertionMeterHTML(current, maximum) {
+  const slots = Math.max(5, maximum);
+  return Array.from({ length: slots }, (_, i) => {
+    const capacity = i < maximum;
+    const filled = capacity && i < current;
+    return `<span class="exertion-unit ${capacity ? "has-capacity" : "inactive"} ${filled ? "filled" : ""}" aria-hidden="true"><span class="exertion-charge"></span><span class="exertion-capacity"></span></span>`;
+  }).join("");
+}
+
+function vitalsHTML(c) {
+  const marks = `${"<span class='o'>O</span>".repeat(c.hp.stability)}${"<span class='o lost'>O</span>".repeat(CONFIG.stabilityMarks - c.hp.stability)}${"<span class='x'>X</span>".repeat(c.hp.core)}${"<span class='x lost'>X</span>".repeat(CONFIG.coreMarks - c.hp.core)}`;
+  const fillSeconds = CONFIG.atbThreshold / Math.max(0.01, decisionSpeed(c));
+  const command = commandWindowSeconds(c);
+  const speed = moveSpeed(c);
+  const punch = actionTiming(c, "punch");
+  // A straight row of pointy-top hexes (flat-top rotated 90°) so they line up horizontally.
+  const w = Math.sqrt(3) * DEMO_HEX_R;
+  const rowW = w * DEMO_HEXES + 8;
+  const hexes = Array.from({ length: DEMO_HEXES }, (_, i) => {
+    const cx = 4 + w / 2 + i * w;
+    const pts = Array.from({ length: 6 }, (_, k) => {
+      const a = (Math.PI / 3) * k + Math.PI / 6;
+      return `${(cx + DEMO_HEX_R * Math.cos(a)).toFixed(1)},${(DEMO_HEX_R + 3 + DEMO_HEX_R * Math.sin(a)).toFixed(1)}`;
+    }).join(" ");
+    return `<polygon class="mh" points="${pts}"/>`;
+  }).join("");
+  const row = (phase, label) => `<div><i style="background:${PHASE_COLORS[phase]}"></i>${label}<b>${fmt(punch[phase].seconds, 3)}s</b></div>`;
+  return `
+    <div class="vitals"><div class="marks">${marks}</div>
+      <div class="sub" style="color:var(--muted)">Threshold ${hpThreshold(c) ?? "hidden"} per mark · Core penalty −${corePenalty(c)}</div></div>
+    <div class="vital"><div class="vital-head"><strong>Exertion</strong><span>${c.exertion.current}/${c.exertion.max}</span></div>
+      <div class="exertion-meter" aria-label="Exertion ${c.exertion.current} of ${c.exertion.max}">${exertionMeterHTML(c.exertion.current, c.exertion.max)}</div>
+      <small>1 + WIL ÷ 2 · spend 1 to add a d12 to an Attribute roll</small></div>
+    <div class="vital"><div class="vital-head"><strong>Decision speed</strong><span>fills in ${fmt(fillSeconds, 1)}s</span></div>
+      <div class="vital-meter fill"><div data-vital="decision"></div><span class="readout" data-vital="decisionText"></span></div>
+      <small>(REA + Initiative) × ${CONFIG.decisionSpeed.multiplier}. Shown at real speed.</small></div>
+    <div class="vital"><div class="vital-head"><strong>Command Window</strong><span>${c.team === "pc" ? `${command}s to choose` : "GM: no limit"}</span></div>
+      ${c.team === "pc" ? `<div class="vital-meter drain"><div data-vital="command"></div><span class="readout" data-vital="commandText"></span></div>` : ""}
+      <small>INT × 8 + Awareness × 12. Shown at real speed.</small></div>
+    <div class="vital"><div class="vital-head"><strong>Move Speed ${speed}</strong><span>${fmt(CONFIG.secondsPerMoveSpeed / speed, 2)}s per hex</span></div>
+      <svg class="move-demo" viewBox="0 0 ${rowW.toFixed(1)} ${DEMO_HEX_R * 2 + 6}">${hexes}
+        <g data-vital="walker"><g transform="rotate(0)"><svg x="-14" y="-14" width="28" height="28" viewBox="0 0 64 64" overflow="hidden" data-vital="walkerFrame"><image href="assets/sprites/${c.sprite}-256x64.png" width="256" height="64" preserveAspectRatio="none"/></svg></g></g>
+      </svg>
+      <small>ceil(DEX ÷ 2) + Athletics. Walking ten hexes at real speed.</small></div>
+    <div class="vital"><div class="vital-head"><strong>Punch</strong><span>${fmt(punch.total, 2)}s total</span></div>
+      <div class="punch-demo"><svg viewBox="0 -22 100 122" data-vital="punch"></svg>
+        <div class="rows">${row("preparation", "Preparation")}${row("execution", "Execution")}${row("recovery", "Recovery")}
+          <small>Second hand runs at real speed.</small></div></div></div>`;
+}
+
+// Runs every frame while the Vitals tab is open.
+function updateVitals(now) {
+  if (!$("cabinet").classList.contains("open") || app.sheetTab !== "vitals") return;
+  const c = sheetUnit().character;
+  const t = (now - (app.vitalsStart || now)) / 1000;
+  const q = (name) => document.querySelector(`[data-vital="${name}"]`);
+  // Decision: fill, hold full briefly, repeat.
+  const fill = CONFIG.atbThreshold / Math.max(0.01, decisionSpeed(c));
+  const dLoop = fill + 0.6;
+  const dT = t % dLoop;
+  const dP = Math.min(1, dT / fill);
+  q("decision")?.style.setProperty("transform", `scaleX(${dP.toFixed(4)})`);
+  if (q("decisionText")) q("decisionText").textContent = `${Math.floor(dP * 100)}%`;
+  // Command Window: drain, pause empty, repeat.
+  const cmd = commandWindowSeconds(c);
+  if (q("command")) {
+    const cT = t % (cmd + 0.8);
+    const left = Math.max(0, cmd - cT);
+    q("command").style.transform = `scaleX(${(left / cmd).toFixed(4)})`;
+    q("commandText").textContent = `${left.toFixed(1)}s`;
+  }
+  // Move: walk across ten hexes, pause, repeat. Walk cycle at 1/4 s per frame.
+  const perHex = CONFIG.secondsPerMoveSpeed / Math.max(0.1, moveSpeed(c));
+  const walkTime = perHex * DEMO_HEXES;
+  const mT = t % (walkTime + 0.8);
+  const w = Math.sqrt(3) * DEMO_HEX_R;
+  const x = 4 + Math.min(1, mT / walkTime) * w * DEMO_HEXES;
+  const walking = mT < walkTime;
+  const frame = walking ? [0, 2, 0, 1][Math.floor((mT * 1000) / 250) % 4] : 0;
+  q("walker")?.setAttribute("transform", `translate(${x.toFixed(1)} ${DEMO_HEX_R + 3})`);
+  q("walkerFrame")?.setAttribute("viewBox", `${64 * frame} 0 64 64`);
+  // Punch: second hand sweeps the whole action, pauses, repeats.
+  const punch = actionTiming(c, "punch");
+  const total = punch.total;
+  const pT = t % (total + 0.7);
+  const sw = q("punch");
+  if (sw) sw.innerHTML = stopwatchSVG({
+    timing: { preparation: punch.preparation.seconds, execution: punch.execution.seconds, recovery: punch.recovery.seconds },
+    elapsed: Math.min(total, pT), label: "PUNCH", wipe: false,
+  });
 }
 
 function openSheet(tab) {
@@ -630,6 +721,7 @@ function frame(now) {
   history.tick(dt);
   renderTelemetry();
   telemetry.tick(dt);
+  updateVitals(now);
   requestAnimationFrame(frame);
 }
 

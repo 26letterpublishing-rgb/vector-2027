@@ -23,6 +23,21 @@ These choices were needed to make the first build playable. Each is easy to chan
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 (h) — Vitals tab shows timings, not just numbers
+- **Exertion** uses the capsule meter from the **Spaceship Architect** character
+  sheet (`exertionMeterMarkup` and the `.exertion-*` CSS). The Codex Vector code
+  never displayed Exertion. Lit green capsules are current Exertion, outlined ones
+  are spent, and dimmed slots are past the maximum (at least 5 slots shown).
+- **Decision speed:** a bar fills at the character's real Decision speed, holds
+  full briefly, and repeats.
+- **Command Window:** a bar drains over the real Command Window and repeats
+  (NPCs show "GM: no limit").
+- **Move Speed:** a straight row of 10 hexes (rotated to point up so they line
+  up horizontally) with the character's sprite walking across at real speed,
+  using the normal walk cycle.
+- **Punch:** the action stopwatch with a second hand sweeping the full
+  Prep → Execution → Recovery time at real speed, and the running time in the middle.
+
 ## 2026-11-28 (g) — 3D hex map
 - Each hex is a short block: a top face plus a shaded lower edge. Blocks are
   drawn slightly smaller than their cells so thin gaps show each block's edge.

@@ -49,7 +49,9 @@ function tickInterval(total) {
   return 0.01;
 }
 
-export function stopwatchSVG({ timing, elapsed = 0, label = "", total = null }) {
+// wipe: false keeps the coloured band whole and only sweeps the second hand
+// (used by the character sheet's demo stopwatch).
+export function stopwatchSVG({ timing, elapsed = 0, label = "", total = null, wipe: wipeBand = true }) {
   const segs = segments(timing);
   const seconds = total ?? segs.reduce((s, x) => s + x.seconds, 0);
   const stepDeg = segs[1].end; // end of Execution
@@ -58,7 +60,7 @@ export function stopwatchSVG({ timing, elapsed = 0, label = "", total = null }) 
 
   let band = "";
   for (const seg of segs) {
-    const from = Math.max(seg.start, wipe);
+    const from = wipeBand ? Math.max(seg.start, wipe) : seg.start;
     if (seg.end - from <= 0.05) continue;
     const pts = [];
     for (let d = from; d < seg.end; d += 3) pts.push(pt(d, seg.phase === "recovery" ? R0 : outer(d)));
@@ -87,7 +89,11 @@ export function stopwatchSVG({ timing, elapsed = 0, label = "", total = null }) 
   }
   // Wipe hand
   let hand = "";
-  if (elapsed > 0 && wipe < 360) {
+  if (!wipeBand) {
+    // A little second hand from the centre to the bezel.
+    const [x2, y2] = pt(wipe, R1 + 1);
+    hand = `<line x1="50" y1="50" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke="#fff4e0" stroke-width="1.6" stroke-linecap="round"/><circle cx="50" cy="50" r="2.6" fill="#fff4e0"/>`;
+  } else if (elapsed > 0 && wipe < 360) {
     const [x1, y1] = pt(wipe, INNER - 2);
     const [x2, y2] = pt(wipe, R1 + 1);
     hand = `<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke="#fff" stroke-width="1.4"/>`;
@@ -95,6 +101,18 @@ export function stopwatchSVG({ timing, elapsed = 0, label = "", total = null }) 
   const remaining = Math.max(0, seconds - elapsed);
   const shown = elapsed > 0 ? remaining : seconds;
   const name = label.length > 7 ? `<tspan font-size="9.5">${label}</tspan>` : label;
+  if (!wipeBand) {
+    // Demo dial: whole band, running time in the middle, hand on top.
+    return `
+    <text x="50" y="-10" text-anchor="middle" font-size="16" font-weight="700" fill="#f5a742">${seconds.toFixed(seconds < 1 ? 3 : 2)}s</text>
+    <rect x="43" y="-5" width="14" height="6" rx="1.5" fill="#a8825a"/>
+    <circle cx="50" cy="50" r="48.5" fill="#1a120a" stroke="#a8825a" stroke-width="3"/>
+    ${band}${ticks}
+    <circle cx="50" cy="50" r="${INNER}" fill="#1a120a"/>
+    <text x="50" y="40" text-anchor="middle" font-size="8.5" font-weight="700" fill="#a8825a">${label}</text>
+    <text x="50" y="68" text-anchor="middle" font-size="10" font-weight="700" fill="#f5a742">${Math.min(elapsed, seconds).toFixed(2)}s</text>
+    ${hand}`;
+  }
   return `
     <text x="50" y="-10" text-anchor="middle" font-size="16" font-weight="700" fill="#f5a742">${shown.toFixed(seconds < 1 ? 3 : 2)}s</text>
     <rect x="43" y="-5" width="14" height="6" rx="1.5" fill="#a8825a"/>
