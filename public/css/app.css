@@ -170,6 +170,26 @@ button:disabled { cursor: default; }
 @keyframes dash { to { stroke-dashoffset: -18; } }
 .burst { fill: var(--magenta); stroke: #fff; stroke-width: 1; transform-box: fill-box; transform-origin: center; animation: burst .9s ease-out forwards; }
 @keyframes burst { 0% { transform: scale(.2); opacity: 1; } 60% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+/* Guns and punches on the map (2026-11-28). */
+.sight-line { stroke: #ffd166; stroke-width: 1; stroke-dasharray: 2 5; fill: none; opacity: .75; animation: dash 1.2s linear infinite; }
+.fx-muzzle { transform-box: fill-box; animation: muzzle .16s steps(2) forwards; }
+@keyframes muzzle { 0% { opacity: 1; } 100% { opacity: 0; } }
+.fx-tracer { stroke: #fff3b0; stroke-width: 2.4; stroke-linecap: round; filter: drop-shadow(0 0 3px #ffb020);
+  stroke-dasharray: 18 var(--len, 300); stroke-dashoffset: 0; animation: tracer .22s linear forwards; }
+@keyframes tracer { from { stroke-dashoffset: 0; opacity: 1; } 85% { opacity: 1; } to { stroke-dashoffset: calc(-1px * var(--len, 300)); opacity: 0; } }
+.fx-smoke { fill: #cbd5e1; opacity: .5; transform-box: fill-box; transform-origin: center; animation: smoke 1.1s ease-out forwards; }
+@keyframes smoke { from { transform: scale(.6); opacity: .55; } to { transform: scale(3) translateY(-4px); opacity: 0; } }
+.fx-impact .spark { stroke: #ffd166; stroke-width: 1.6; stroke-linecap: round; }
+.fx-impact { animation: impact .5s ease-out forwards; }
+.fx-impact.punch circle { fill: none; stroke: #fff; transform-box: fill-box; transform-origin: center; }
+.fx-impact.punch .ring1 { stroke-width: 3; animation: shock .45s ease-out forwards; }
+.fx-impact.punch .ring2 { stroke: var(--magenta); stroke-width: 2; animation: shock .45s ease-out .06s forwards; }
+@keyframes impact { 0% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes shock { from { transform: scale(.4); opacity: 1; } to { transform: scale(2.4); opacity: 0; } }
+.fx-dust circle { fill: #a8a29e; opacity: .6; }
+.fx-dust { animation: dust .8s ease-out forwards; }
+@keyframes dust { from { opacity: 1; } to { opacity: 0; } }
+.fx-dust circle { transform-box: fill-box; transform-origin: center; animation: smoke .8s ease-out forwards; }
 .edge-handle {
   position: absolute; top: 50%; translate: 0 -50%; width: 30px; height: 64px; z-index: 5;
   background: var(--panel); border: 1px solid var(--border); color: var(--muted); padding: 0;

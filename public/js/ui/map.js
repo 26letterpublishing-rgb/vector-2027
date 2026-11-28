@@ -667,7 +667,8 @@ export class HexMap {
       // Standing on a raised hex lifts the icon; it steps up or down smoothly.
       const liftGoal = this.drag?.unitId === unit.id ? 0 : this.liftAt(unit.pos);
       token.lift = token.lift == null ? liftGoal : token.lift + (liftGoal - token.lift) * Math.min(1, ((now - (token.lastNow ?? now)) / 1000) * 12);
-      token.g.setAttribute("transform", `translate(${shown.x.toFixed(2)} ${(shown.y - token.lift).toFixed(2)})${upright}`);
+      const lunge = this.lungeOffset(token, shown, now);
+      token.g.setAttribute("transform", `translate(${(shown.x + lunge.x).toFixed(2)} ${(shown.y - token.lift + lunge.y).toFixed(2)})${upright}`);
       token.g.classList.toggle("lifted", this.drag?.unitId === unit.id && this.drag.moved);
       // Turn the shortest way round toward the engine's heading.
       const goal = unit.facing || 0;
@@ -710,9 +711,10 @@ export class HexMap {
       token.ring.style.color = unit.character.color; // the ready glow uses the ATB colour
 
       // Dashed magenta attack line while a punch is in progress.
-      if (unit.action?.id === "punch" && ["preparation", "execution"].includes(unit.phase) || unit.awaitingResolution) {
+      // A gun shows a thin gold sight line instead.
+      if (["punch", "fire"].includes(unit.action?.id) && ["preparation", "execution"].includes(unit.phase) || unit.awaitingResolution) {
         const target = units.find((u) => u.id === unit.action?.targetId);
-        if (target?.pos) lines += `<line class="attack-line" x1="${unit.pos.x.toFixed(1)}" y1="${(unit.pos.y - this.liftAt(unit.pos)).toFixed(1)}" x2="${target.pos.x.toFixed(1)}" y2="${(target.pos.y - this.liftAt(target.pos)).toFixed(1)}"/>`;
+        if (target?.pos) lines += `<line class="${unit.action?.id === "fire" ? "sight-line" : "attack-line"}" x1="${unit.pos.x.toFixed(1)}" y1="${(unit.pos.y - this.liftAt(unit.pos)).toFixed(1)}" x2="${target.pos.x.toFixed(1)}" y2="${(target.pos.y - this.liftAt(target.pos)).toFixed(1)}"/>`;
       }
       if (moving || (unit.action?.id === "move" && unit.phase === "preparation")) {
         // The rest of the route: from here through the remaining corners.
@@ -901,6 +903,76 @@ export class HexMap {
     token.g.classList.remove("flash");
     void token.g.getBoundingClientRect();
     token.g.classList.add("flash");
+  }
+
+  // ---------- attack animations (Jason, 2026-11-28) ----------
+  lifted(ground) { return { x: ground.x, y: ground.y - this.liftAt(ground) }; }
+
+  // A fighter's token jumps toward (or, negative, away from) a point and
+  // springs back: a punch lunge, or a gun's recoil.
+  lunge(unitId, toward, distance = 9, ms = 260) {
+    const token = this.tokens.get(unitId);
+    if (!token || !toward) return;
+    token.lunge = { toward: { ...toward }, distance, start: performance.now(), ms };
+  }
+
+  lungeOffset(token, from, now) {
+    const l = token.lunge;
+    if (!l) return { x: 0, y: 0 };
+    const t = (now - l.start) / l.ms;
+    if (t >= 1 || t < 0) { if (t >= 1) token.lunge = null; return { x: 0, y: 0 }; }
+    // Fast out, slower back.
+    const k = t < 0.35 ? Math.sin((t / 0.35) * Math.PI / 2) : Math.cos(((t - 0.35) / 0.65) * Math.PI / 2);
+    const dx = l.toward.x - from.x, dy = l.toward.y - from.y;
+    const len = Math.hypot(dx, dy) || 1;
+    return { x: (dx / len) * l.distance * k, y: (dy / len) * l.distance * k };
+  }
+
+  // A gunshot: muzzle flash at the shooter, a tracer streaking to the target.
+  shot(fromGround, toGround) {
+    const a = this.lifted(fromGround), b = this.lifted(toGround);
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    const m = { x: a.x + ux * 17, y: a.y + uy * 17 }; // the muzzle, just past the token
+    const angle = (Math.atan2(uy, ux) * 180) / Math.PI;
+    const flash = el("g", { class: "fx-muzzle", transform: `translate(${m.x.toFixed(1)} ${m.y.toFixed(1)}) rotate(${angle.toFixed(1)})` });
+    flash.innerHTML = `<polygon points="0,-5 16,0 0,5 4,0" fill="#fff7c2"/><polygon points="-2,-9 26,0 -2,9 6,0" fill="#ffb020" opacity=".85"/><circle r="6" fill="#fff" opacity=".9"/>`;
+    const end = { x: b.x - ux * 10, y: b.y - uy * 10 };
+    const tracer = el("line", { class: "fx-tracer", x1: m.x.toFixed(1), y1: m.y.toFixed(1), x2: end.x.toFixed(1), y2: end.y.toFixed(1) });
+    tracer.style.setProperty("--len", len.toFixed(0));
+    const smoke = el("circle", { class: "fx-smoke", cx: m.x.toFixed(1), cy: m.y.toFixed(1), r: 5 });
+    this.fxLayer.append(tracer, flash, smoke);
+    setTimeout(() => { flash.remove(); tracer.remove(); }, 450);
+    setTimeout(() => smoke.remove(), 1200);
+  }
+
+  // A hit lands: sparks for a bullet, a shockwave ring for a punch.
+  impact(ground, kind = "punch") {
+    const p = this.lifted(ground);
+    const g = el("g", { class: `fx-impact ${kind}`, transform: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})` });
+    if (kind === "gun") {
+      g.innerHTML = Array.from({ length: 9 }, (_, i) => {
+        const a = (Math.PI * 2 * i) / 9 + Math.random() * 0.4;
+        const r = 10 + Math.random() * 10;
+        return `<line class="spark" x1="${(Math.cos(a) * 4).toFixed(1)}" y1="${(Math.sin(a) * 4).toFixed(1)}" x2="${(Math.cos(a) * r).toFixed(1)}" y2="${(Math.sin(a) * r).toFixed(1)}"/>`;
+      }).join("") + `<circle r="5" fill="#fff3b0"/>`;
+    } else {
+      g.innerHTML = `<circle class="ring1" r="10"/><circle class="ring2" r="6"/>`;
+    }
+    this.fxLayer.append(g);
+    setTimeout(() => g.remove(), 700);
+  }
+
+  // A shot that misses: the round whips past the target and kicks up dust.
+  ricochet(fromGround, toGround) {
+    const a = this.lifted(fromGround), b = this.lifted(toGround);
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const p = { x: b.x + (dx / len) * 22 - (dy / len) * 12 * side, y: b.y + (dy / len) * 22 + (dx / len) * 12 * side };
+    const puff = el("g", { class: "fx-dust", transform: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})` });
+    puff.innerHTML = `<circle r="4" cx="-3"/><circle r="5" cx="3" cy="-2"/><circle r="3" cy="3"/>`;
+    this.fxLayer.append(puff);
+    setTimeout(() => puff.remove(), 900);
   }
 
   // A burst icon marks a critical hit on the target (no numbers on the map).

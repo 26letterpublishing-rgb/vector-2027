@@ -318,6 +318,82 @@ class SoundBoard {
     if (!this.ready()) return;
     this.swoop(this.ctx.currentTime + 0.01, 0.85);
   }
+
+  // ----- Guns (2026-11-28) -----
+  // A noise burst through a filter, with its own envelope.
+  noiseHit(when, { type = "highpass", freq = 1200, q = 0.7, gain = 0.8, dur = 0.12, to = null } = {}) {
+    const ctx = this.ctx;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer();
+    const f = ctx.createBiquadFilter();
+    f.type = type; f.Q.value = q;
+    f.frequency.setValueAtTime(freq, when);
+    if (to) f.frequency.exponentialRampToValueAtTime(to, when + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(gain, when);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    src.connect(f).connect(g).connect(this.crusher);
+    src.start(when, Math.random() * 0.5);
+    src.stop(when + dur + 0.02);
+  }
+
+  sweep(when, from, to, dur, gain, type = "square") {
+    const ctx = this.ctx;
+    const o = ctx.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(from, when);
+    o.frequency.exponentialRampToValueAtTime(to, when + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(gain, when);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    o.connect(g).connect(this.crusher);
+    o.start(when);
+    o.stop(when + dur + 0.02);
+  }
+
+  // The pistol fires: a sharp crack over a short low boom.
+  gunshot() {
+    if (!this.ready()) return;
+    const t = this.ctx.currentTime + 0.01;
+    this.noiseHit(t, { type: "highpass", freq: 900, gain: 0.95, dur: 0.09 });
+    this.noiseHit(t, { type: "lowpass", freq: 1600, to: 200, gain: 0.8, dur: 0.32 });
+    this.sweep(t, 160, 38, 0.22, 0.5, "triangle");
+  }
+
+  // A bullet strikes: a quick dull thwack.
+  bulletHit({ critical = false } = {}) {
+    if (!this.ready()) return;
+    const t = this.ctx.currentTime + 0.01;
+    this.noiseHit(t, { type: "bandpass", freq: 700, q: 1.4, gain: 0.9, dur: 0.1 });
+    this.sweep(t, 220, 60, 0.12, 0.35, "square");
+    if (critical) this.bash(t + 0.03, { critical: true, strength: 0.7 });
+  }
+
+  // A shot misses: a falling ricochet whine.
+  ricochet() {
+    if (!this.ready()) return;
+    const t = this.ctx.currentTime + 0.01;
+    this.noiseHit(t, { type: "highpass", freq: 3000, gain: 0.3, dur: 0.05 });
+    this.sweep(t + 0.02, 2600, 900, 0.42, 0.07, "square");
+  }
+
+  // Reload: magazine out, magazine in, slide racked.
+  reloadClicks() {
+    if (!this.ready()) return;
+    const t = this.ctx.currentTime + 0.01;
+    [0, 0.22, 0.42].forEach((d, i) => {
+      this.noiseHit(t + d, { type: "bandpass", freq: 2400 - i * 500, q: 3, gain: 0.55, dur: 0.05 });
+      this.scheduleTone(1400 - i * 300, d, 0.03, 0.03, "square");
+    });
+  }
+
+  // Drawing a gun from the holster: a short leather-and-metal slide.
+  drawGun() {
+    if (!this.ready()) return;
+    const t = this.ctx.currentTime + 0.01;
+    this.noiseHit(t, { type: "bandpass", freq: 1200, to: 4200, q: 2, gain: 0.35, dur: 0.18 });
+    this.scheduleTone(1900, 0.17, 0.04, 0.03, "square");
+  }
 }
 
 export const sound = new SoundBoard();

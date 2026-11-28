@@ -140,3 +140,8 @@
 .milestone-choice.xp { border-color: #4ade80; background: rgba(16, 52, 30, .85); }
 .milestone-choice.xp b { color: #b6f5cf; font-size: 16px; }
 .milestone-or { text-align: center; color: var(--muted); font-size: 11px; letter-spacing: .2em; text-transform: uppercase; }
+/* AIMING UNLOCKED: the crosshair drifts in and settles on the bullseye. */
+.aim-scope { width: 120px; height: 120px; display: block; margin: 8px auto 4px; filter: drop-shadow(0 0 10px var(--attr)); }
+.aim-scope .aim-cross { animation: aimSettle 2.6s cubic-bezier(.3, .9, .3, 1) .3s both, aimBreathe 2.4s ease-in-out 2.9s infinite; }
+@keyframes aimSettle { 0% { transform: translate(34px, -26px); opacity: 0; } 30% { opacity: 1; } 60% { transform: translate(-8px, 6px); } 100% { transform: translate(0, 0); } }
+@keyframes aimBreathe { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(1.5px, -1px); } }

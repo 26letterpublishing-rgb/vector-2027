@@ -271,6 +271,48 @@ export function showReverenceCard(character, onDone = () => {}) {
   saveNote({ key: "reverence-unlocked", title: "Reverence unlocked", text: `${text}\nIt maxes out at 10. You'll find it at the top of your Abilities tab.` });
 }
 
+// "AIMING UNLOCKED!" (Jason, 2026-11-28): when Perception reaches 4, Fire Gun
+// gains its Aim option. A gold crosshair slowly closes in on the bullseye.
+export function showAimingCard(character, onDone = () => {}) {
+  const color = ATTRIBUTE_COLORS.PER;
+  const title = "AIMING UNLOCKED!";
+  let n = 0;
+  const letters = title.split(" ").map((word) => `<span class="word">${[...word].map((ch) => `<span style="--i:${n++}">${escapeHtml(ch)}</span>`).join("")}</span>`).join(" ");
+  const confetti = Array.from({ length: 44 }, (_, i) => {
+    const colors = [color, "#ffffff", "#ffe680", "#38bdf8", "#4ade80"];
+    return `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * 0.6).toFixed(2)}s;--t:${(1.6 + Math.random() * 1.4).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg;--c:${colors[i % colors.length]};--w:${(5 + Math.random() * 6).toFixed(1)}px"></i>`;
+  }).join("");
+  const text = "Take your time and make the shot count. When you Fire Gun, choose to Aim up to 4 times. Each Aim adds the gun's Preparation time again, gives the gun's Aim bonus +1 To-Hit, and adds one of your Perception dice (largest first) to the To-Hit roll.";
+  const { layer, close } = openModal(`
+    <div class="celebrate unlocked aiming" style="--attr:${color}" role="dialog" aria-label="${title}">
+      <div class="rays" aria-hidden="true"></div>
+      <div class="confetti" aria-hidden="true">${confetti}</div>
+      <div class="celebrate-card">
+        <h2 class="burst-title">${letters}</h2>
+        <div class="attr-title"><span class="attr-name">Aim</span> <span class="attr-key">PER 4</span></div>
+        <svg class="aim-scope" viewBox="-60 -60 120 120" aria-hidden="true">
+          <circle r="44" fill="none" stroke="${color}" stroke-width="2" opacity=".35"/>
+          <circle r="28" fill="none" stroke="${color}" stroke-width="2" opacity=".55"/>
+          <circle r="12" fill="${color}" opacity=".85"/><circle r="5" fill="#fff"/>
+          <g class="aim-cross"><circle r="20" fill="none" stroke="#fff" stroke-width="2.5"/>
+            <path d="M0-34V-10M0 10V34M-34 0H-10M10 0H34" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></g>
+        </svg>
+        <p class="tagline">Steady. Breathe. Squeeze.</p>
+        <p class="attr-text">${escapeHtml(text)}</p>
+        <div class="affects">
+          <div><span>Each Aim</span><b>+Preparation · +Aim bonus +1 · +1 PER die</b></div>
+          <div><span>UltraLight Pistol</span><b>+2 To-Hit per Aim</b></div>
+          <div><span>Maximum</span><b>4 Aims (4 extra dice)</b></div>
+        </div>
+        <button class="menu-btn primary" data-ok type="button">Lock on!</button>
+      </div>
+    </div>`, { onClose: onDone });
+  layer.querySelector("[data-ok]").addEventListener("click", close);
+  layer.querySelector("[data-ok]").focus({ preventScroll: true });
+  sound.unlockFanfare();
+  saveNote({ key: "aiming-unlocked", title: "Aiming unlocked", text: `${text}\nYou'll find it in the Fire Gun window.` });
+}
+
 // "MILESTONE COMPLETE!" (the GM's end-of-session award): choose one of three
 // abilities (placeholders for now) or XP equal to the milestone's number.
 // onPick(pick) with "xp" or the ability name; closing without a choice leaves

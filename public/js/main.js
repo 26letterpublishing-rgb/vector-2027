@@ -14,7 +14,7 @@ import { networkProfileHTML, startProfileFx } from "./ui/networkprofile.js";
 import { Combat, diceText, fmt } from "./engine/combat.js";
 import {
   makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating, coreMarksLost,
-  attributeDice, corePenalty, exertionMax, capDamage,
+  attributeDice, corePenalty, exertionMax, capDamage, canAim,
 } from "./engine/rules.js";
 import { createBoard, hexCenter, sameHex, clampArena, ARENA_PRESETS, ARENA_LIMITS, arenaPreset } from "./engine/hexgrid.js";
 import { HexMap } from "./ui/map.js";
@@ -35,7 +35,7 @@ import { diceColorsOn, setDiceColors, colorsForRoll } from "./ui/dicecolors.js";
 import { showRollConfirm, REROLL_COST } from "./ui/rollconfirm.js";
 import { startingHexes } from "./engine/npcs.js";
 import { LobbyGuest } from "./net/lobby.js";
-import { createPlayerPopups, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showReverenceCard, showMilestoneCard, showTutorial, loadNotes, markNotesRead } from "./ui/playerui.js";
+import { createPlayerPopups, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showReverenceCard, showAimingCard, showMilestoneCard, showTutorial, loadNotes, markNotesRead } from "./ui/playerui.js";
 import { attributeOptions, skillOption } from "./engine/advancement.js";
 
 
@@ -2051,6 +2051,34 @@ $("viewGm").addEventListener("click", () => setView("gm"));
 const history = new HistoryCard($("historyLines"));
 const telemetry = new Telemetry($("telemetry"));
 
+// Attack animations on the map (and their sounds).
+//   swing   a punch: the attacker lunges at the target
+//   shot    a gun fires: recoil, muzzle flash, tracer, crack
+//   missed  the defender dodged: a gun's round ricochets past
+//   damage  a hit lands: shockwave (punch) or sparks (gun)
+function playAttackFx(event) {
+  const pos = (id) => combat.unit(id)?.pos;
+  if (event.type === "swing" && event.from && event.to) map.lunge(event.attackerId, event.to, 10);
+  if (event.type === "shot" && event.from && event.to) {
+    map.lunge(event.attackerId, event.to, -5, 180); // recoil
+    map.shot(event.from, event.to);
+    sound.gunshot();
+    app.lastShot = { from: event.from, to: event.to };
+  }
+  if (event.type === "missed") {
+    app.lastMissWasGun = event.kind === "gun";
+    if (event.kind === "gun") {
+      const to = pos(event.targetId) || app.lastShot?.to;
+      const from = pos(event.attackerId) || app.lastShot?.from;
+      if (from && to) map.ricochet(from, to);
+      sound.ricochet();
+    }
+  }
+  if (event.type === "damage" && pos(event.targetId)) map.impact(pos(event.targetId), event.kind === "gun" ? "gun" : "punch");
+  if (event.type === "reload") sound.reloadClicks();
+  if (event.type === "draw") sound.drawGun();
+}
+
 const damageShow = new DamageShow({
   getName: (id) => combat.unit(id)?.character.name || "",
   anchor: () => $("ring").getBoundingClientRect(),
@@ -2061,9 +2089,14 @@ const damageShow = new DamageShow({
 
 combat.on((event) => {
   if (event.type === "log") history.push(event.entry);
-  // Sounds: a hit plays swoop + bash back to back; a dodge or miss is just the swoop.
-  if (event.type === "damage") sound.hit({ critical: event.critical });
-  if (event.type === "log" && event.entry.kind === "miss") sound.miss();
+  // Sounds: a punch hit plays swoop + bash back to back; a dodge or miss is
+  // just the swoop. Guns: a crack when the shot fires, a thwack on a hit, a
+  // ricochet whine on a miss.
+  playAttackFx(event);
+  if (event.type === "damage") {
+    if (event.kind === "gun") sound.bulletHit({ critical: event.critical }); else sound.hit({ critical: event.critical });
+  }
+  if (event.type === "log" && event.entry.kind === "miss" && !/Shot/.test(event.entry.text) && !app.lastMissWasGun) sound.miss();
   if (event.type === "damage") {
     map.flash(event.targetId);
     // A calm early-game critical (20 or less) doesn't burst on the map.
@@ -2420,6 +2453,7 @@ function showPartyAtHome() {
   checkInsight(me);
   checkExertion(me);
   checkReverence(me);
+  checkAiming(me);
   checkMilestones(me);
   checkTutorials(me, { inFight: false });
 }
@@ -2521,6 +2555,15 @@ function checkReverence(c) {
   localStorage.setItem(key, "1");
   const shown = { ...c };
   queueCard((done) => showReverenceCard(shown, done));
+}
+
+// AIMING UNLOCKED: once per character, when Perception reaches 4.
+function checkAiming(c) {
+  if (!c || !canAim(c)) return;
+  const key = `vector.aimingUnlocked.${c.id}`;
+  if (localStorage.getItem(key)) return;
+  localStorage.setItem(key, "1");
+  queueCard((done) => showAimingCard({ ...c }, done));
 }
 
 // The inbox (top-left): Tutorial Notifications, newest first. They never delete.
