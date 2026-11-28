@@ -237,7 +237,9 @@ body.reduced .menu-backdrop, body.reduced .cover { animation: none; }
 }
 .enc-pick.on, .enc-npc.on { border-color: var(--c); box-shadow: 0 0 12px color-mix(in srgb, var(--c) 30%, transparent); }
 .enc-pick input { width: 18px; height: 18px; accent-color: var(--c); }
-.enc-pick span, .enc-npc > span:not(.stepper):not(.sprite-frame) { flex: 1; min-width: 0; }
+/* The name block grows; the icon never does (it stays a square sprite). */
+.enc-pick > span:not(.sprite-frame), .enc-npc > span:not(.stepper):not(.sprite-frame) { flex: 1; min-width: 0; }
+.enc-pick .sprite-frame, .enc-npc .sprite-frame { flex: none; }
 .enc-pick small, .enc-npc small { display: block; color: var(--muted); font-size: 11px; }
 .stepper { display: flex; align-items: center; gap: 6px; }
 .stepper button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border); background: #0d1611; color: var(--text); font: 700 16px var(--mono); }
