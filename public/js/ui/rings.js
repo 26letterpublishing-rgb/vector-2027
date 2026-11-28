@@ -228,14 +228,24 @@ export function ringSVG(units, { rotation = 0, raise = {}, pops = [] } = {}) {
           }
         });
       } else {
-        // Resting: the next 10 marks to be hit, in damage order (armor first).
+        // Resting: the next marks to be hit, in damage order (armor first),
+        // centred on the part of this slice's wall that faces the viewer
+        // (a slice off to the side only shows a strip, so it gets fewer marks).
         const intactArmor = armor.filter((p) => !p.broken);
         const marks = [...intactArmor.map((p) => p.shape), ...Array(c.hp.stability).fill("S"), ...Array(c.hp.core).fill("C")];
         const threshold = intactArmor.length ? intactArmor[0].threshold : hpThreshold(c) ?? 1;
-        marks.slice(0, 10).forEach((type, j) => {
-          const t = angleFor(j);
+        const visLo = Math.max(main[0], 14);
+        const visHi = Math.min(main[1], 166);
+        const visSpan = visHi - visLo;
+        const count = visSpan < 5 ? 0 : Math.max(1, Math.min(10, Math.floor((visSpan * 0.9) / 6.5)));
+        const rPitch = count ? Math.min(11.5, (visSpan * 0.9) / count) : 0;
+        const rScale = Math.max(0.5, rPitch / 11.5) * 1.55;
+        const mid = (visLo + visHi) / 2;
+        const restAngle = (j) => mid + ((count - 1) / 2) * rPitch - j * rPitch;
+        marks.slice(0, count).forEach((type, j) => {
+          const t = restAngle(j);
           const [x, y] = P(t, RX, RY, top + DEPTH / 2);
-          const painted = paintedIcon(t, y, scale, shadowed(type, false) + (j === 0 ? `<rect x="-6" y="-6" width="12" height="12" rx="3" fill="none" stroke="#fff" stroke-width=".7"/>` : ""));
+          const painted = paintedIcon(t, y, rScale, shadowed(type, false) + (j === 0 ? `<rect x="-6" y="-6" width="12" height="12" rx="3" fill="none" stroke="#fff" stroke-width=".7"/>` : ""));
           if (!painted) return;
           icons += painted;
           if (j === 0 && Math.sin(rad(t)) > 0.5) {
@@ -245,8 +255,8 @@ export function ringSVG(units, { rotation = 0, raise = {}, pops = [] } = {}) {
             icons += `<g transform="translate(${f(chipX - 24)} ${f(chipY)})"><rect width="48" height="16" rx="8" fill="rgba(4,10,8,.88)" stroke="rgba(255,255,255,.55)"/><g transform="translate(11 8) scale(1.1)">${iconShape(type, ICON_COLORS[type])}</g><text x="30" y="11.6" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">T${threshold}</text></g>`;
           }
         });
-        const hidden = marks.slice(10);
-        const tEnd = angleFor(9);
+        const hidden = marks.slice(count);
+        const tEnd = restAngle(Math.max(0, count - 1));
         if (hidden.length && tEnd > 5 && tEnd < 175) {
           const sh = hidden.filter((x) => x === "shell").length;
           const sd = hidden.filter((x) => x === "shield").length;
