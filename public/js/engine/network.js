@@ -141,12 +141,29 @@ const clamp01 = (v) => Math.max(0, Math.min(1, v));
 // The profile's ink: green, drifting to pink as it degrades.
 export const inkColor = (degrade) => mix("#4ade80", "#ff5fd2", clamp01(degrade));
 
+// How glitchy the main profile is (name, ID fields, score number), 0-1.
+// Jason, 2026-11-28: at 59% glitches are rare, about one quick glitch every
+// 30 seconds, building slowly to the 35% level; below 35% it keeps growing
+// steadily. The profile has 12 glitchable pieces, each checked every 0.11 s
+// with a chance of level × 0.3, so a level of 0.00102 is ~1 glitch per 30 s.
+export const GLITCH_START = 59;
+const GLITCH_AT_35 = 10 / 55;
+const GLITCH_AT_59 = (1 / 30) * 0.11 / (12 * 0.3);
+export function profileGlitch(score) {
+  if (score > GLITCH_START) return 0;
+  if (score >= 35) {
+    // Grows by the same factor every point, so the build-up feels even.
+    return GLITCH_AT_59 * (GLITCH_AT_35 / GLITCH_AT_59) ** ((GLITCH_START - score) / (GLITCH_START - 35));
+  }
+  return clamp01((45 - score) / 55);
+}
+
 // Everything changes a little with every point, from 65% to 0% and beyond:
 //   colour    yellow (65%) → orange (40%) → red (15% and below)
 //   pulse     from 50% a slow red glow, speeding up gradually as it falls;
 //             a fast (but soft) flash only below 1%
-//   glitch    the profile's letters and numbers: from 45%, rare at first,
-//             growing steadily
+//   glitch    the profile's letters and numbers: from 59% (about one every
+//             30 s), building slowly to 35%, then growing steadily
 //   infGlitch the leaked influence data: full when the meters appear (25%),
 //             calming to none at 6%
 //   degrade   pink tint, 8-bit thumbprint, grid: creeps in from 25%,
@@ -156,7 +173,7 @@ export function scoreLook(score) {
   const color = score >= 65 ? YELLOW : score >= 40 ? mix(YELLOW, ORANGE, (65 - score) / 25) : score > 15 ? mix(ORANGE, RED, (40 - score) / 25) : RED;
   let pulse = 0; // seconds per beat; 0 = steady
   if (score < 50) pulse = score < 1 ? 0.5 : 0.9 + ((score - 1) / 49) * 2.3;
-  const glitch = score < 45 ? clamp01((45 - score) / 55) : 0;
+  const glitch = profileGlitch(score);
   const infGlitch = score < SLIDERS_BELOW ? clamp01((score - CLEAR_AT) / (SLIDERS_BELOW - CLEAR_AT)) : 0;
   const degrade = score < SLIDERS_BELOW ? clamp01((SLIDERS_BELOW - score) / 35) : 0;
   return { color, pulse, glitch, infGlitch, degrade, flashing: score < 1 };

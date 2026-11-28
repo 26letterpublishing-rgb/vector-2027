@@ -38,7 +38,14 @@ test("score look changes gradually; fast flash only below 1%", () => {
   assert.ok(slow > fast && fast > 0);
   assert.equal(scoreLook(2).flashing, false);
   assert.ok(scoreLook(0).flashing);
-  // Profile glitches grow steadily; leaked data calms to nothing by 6%.
+  // Profile glitches: none at 60%, ~1 per 30 s at 59% (12 pieces, 0.11 s
+  // ticks, chance level × 0.3), rising every point to the 35% level.
+  assert.equal(scoreLook(60).glitch, 0);
+  const perSecond = (s) => (12 * scoreLook(s).glitch * 0.3) / 0.11;
+  assert.ok(Math.abs(perSecond(59) - 1 / 30) < 0.001);
+  for (let s = 59; s > 35; s -= 1) assert.ok(scoreLook(s - 1).glitch > scoreLook(s).glitch);
+  assert.ok(Math.abs(scoreLook(35).glitch - 10 / 55) < 1e-9);
+  // Leaked data calms to nothing by 6%.
   assert.ok(scoreLook(40).glitch > 0 && scoreLook(10).glitch > scoreLook(40).glitch);
   assert.equal(scoreLook(24).infGlitch > 0.9, true);
   assert.equal(scoreLook(6).infGlitch, 0);

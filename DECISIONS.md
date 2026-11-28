@@ -25,6 +25,15 @@ sounds for now, and confirmed red/black for CRITICAL FAIL.
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 — Profile glitches build slowly from 59%
+- Jason: between 59% and 35% the glitchy text in the main profile (name, ID details, score
+  number) should slowly build up to the 35% level, starting rare: about one quick glitch every
+  30 seconds at 59%.
+- It grows by the same factor every point, so the build-up feels even. Approximate rates:
+  59% ≈ 1 every 30 s, 55% ≈ 1 every 13 s, 50% ≈ 1 every 4 s, 45% ≈ 0.7 a second,
+  40% ≈ 2 a second, 35% ≈ 6 a second (the old 35% level). Below 35% it keeps growing as before.
+  Each glitch lasts about a tenth of a second. Nothing glitches at 60% and above.
+
 ## 2026-11-28 — Unreadable data lines appear one by one (50% → 30%)
 - Jason: the "UNREADABLE DATA" gibberish lines should show one after another between 50% and 30%.
   The first line appears just below 50%, then one more at 45%, 40% and 35%, and all five by
