@@ -5,8 +5,11 @@ export const CONFIG = {
   // Decision ATB (copied from Spaceship Architect): the meter fills by
   // `speed` points per combat second until it reaches the threshold.
   atbThreshold: 100,
-  // Decision speed = REA Rating + Initiative level (x these weights).
-  decisionSpeed: { attributeWeight: 1, skillWeight: 1 },
+  // Decision speed = (REA Rating + Initiative level) x multiplier, in % per
+  // second. Multiplier 3 (2026-11-28): REA 16 + Initiative 1 fills in ~2 s.
+  decisionSpeed: { attributeWeight: 1, skillWeight: 1, multiplier: 3 },
+  // Hold (Spaceship Architect): the meter waits at this % until Resume.
+  holdDecisionPercent: 99,
 
   // Command Window (real seconds a PC has to choose) - Spaceship Architect
   // formula with INT in place of PER: INT x 8 + Awareness x 12.
@@ -56,9 +59,10 @@ export const ACTIONS = {
     toHit: { attribute: "DEX", skill: "Melee" },
     defense: { attribute: "REA", skill: "Dodge" },
     damage: { attribute: "STR" },
+    // Preparation and Execution bases tripled on 2026-11-28 (were 0.3 and 0.5).
     phases: {
-      preparation: { base: 0.3, attribute: "DEX", skill: "Melee" },
-      execution: { base: 0.5, attribute: "STR", skill: "Melee" },
+      preparation: { base: 0.9, attribute: "DEX", skill: "Melee" },
+      execution: { base: 1.5, attribute: "STR", skill: "Melee" },
       recovery: { base: 1.0, attribute: "REA", skill: "Poise" },
     },
   },

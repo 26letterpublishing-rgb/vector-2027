@@ -52,7 +52,7 @@ test("235-point rule: Punch worked times (ATB Speed reduction ... .txt)", () => 
   }
   close(phaseSeconds(3.0, 16, 5), 1.01, 2);
   const f = makeDuelFighter({ id: "a", name: "A", team: "pc", rating: 1 });
-  close(actionTiming(f, "punch").total, 1.8);
+  close(actionTiming(f, "punch").total, 3.4); // tripled Prep 0.9 + Exec 1.5 + Recovery 1.0
 });
 
 test("derived stats for the duel fighters", () => {
@@ -62,7 +62,8 @@ test("derived stats for the duel fighters", () => {
   assert.equal(hpThreshold(high), 160, "HTH 16 makes each mark soak 160");
   assert.equal(exertionMax(low), 1);
   assert.equal(exertionMax(high), 9, "max Exertion is 9");
-  assert.equal(decisionSpeed(low), 2);
+  assert.equal(decisionSpeed(low), 6);
+  assert.ok(Math.abs(100 / decisionSpeed(high) - 1.96) < 0.01, "Rating 16 fills in about 2 s");
   assert.equal(commandWindowSeconds(low), 20);
   assert.equal(moveSpeed(low), 2, "ceil(1/2) + Athletics 1");
   assert.equal(moveSpeed(high), 9, "ceil(16/2) + Athletics 1");

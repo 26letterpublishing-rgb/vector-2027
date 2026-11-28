@@ -127,8 +127,10 @@ export function ringSVG(units, { rotation = 0, raise = {} } = {}) {
       const angleFor = (j) => centerFront + 4.5 * pitch - j * pitch;
       if (r > 0.5) {
         // Raised: every mark, one type per row, lost marks shown as holes.
+        // Centre the block of rows in the wall's visible height.
+        const firstRowY = (top + bottom) / 2 - ((rows.length - 1) * ROW_PITCH) / 2;
         rows.forEach(([type, left, total], row) => {
-          const y0 = top + FIRST_ROW + row * ROW_PITCH;
+          const y0 = firstRowY + row * ROW_PITCH;
           for (let j = 0; j < total; j += 1) {
             const lost = j >= left;
             const t = angleFor(j);

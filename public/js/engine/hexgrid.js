@@ -91,7 +91,14 @@ export function allHexes(board) {
   return hexes;
 }
 
-// Heading in degrees for a sprite drawn facing up (north).
+// Heading in degrees for a sprite drawn facing right (east), the way the
+// approved character sprites are drawn. 0 = east, 90 = south (SVG y is down).
 export function headingDegrees(from, to) {
-  return (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI + 90;
+  return (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI;
+}
+
+// Smallest turn (degrees, 0..180) between two headings.
+export function turnBetween(a, b) {
+  const d = Math.abs(((b - a) % 360 + 540) % 360 - 180);
+  return d;
 }

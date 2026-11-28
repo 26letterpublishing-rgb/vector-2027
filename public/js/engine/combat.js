@@ -17,7 +17,7 @@ import {
   corePenalty, hpThreshold, resolveOpposed, computeDamage, applyDamage, restoreFighter, travelSeconds, moveSpeed,
 } from "./rules.js";
 import { checkTotal, damageSum } from "./dice.js";
-import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees } from "./hexgrid.js";
+import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween } from "./hexgrid.js";
 
 const EPS = 1e-9;
 const PHASES = ["preparation", "execution", "recovery"];
@@ -29,6 +29,7 @@ export class Combat {
     this.listeners = new Set();
     this.state = {
       status: "setup",          // setup | running | ended
+      paused: false,            // GM Pause: freezes the clock and Command Windows
       time: 0,                  // combat seconds since Begin Combat
       units: fighters.map((character) => newUnit(character)),
       queue: [],                // ready units waiting to decide, in order
@@ -75,6 +76,7 @@ export class Combat {
     if (!this.canBegin()) return false;
     const s = this.state;
     s.status = "running";
+    s.paused = false;
     s.time = 0;
     s.queue = [];
     s.resolutions = [];
@@ -84,14 +86,62 @@ export class Combat {
       restoreFighter(unit.character); // Exertion starts full every combat (2026-11-28)
       Object.assign(unit, freshCombatFields(), { pos: unit.pos, facing: unit.facing });
     }
+    for (const unit of s.units) this.faceNearestEnemy(unit);
     this.log("COMBAT BEGINS. Decision meters start at 0%.", { kind: "system" });
     this.emit({ type: "begin" });
     return true;
   }
 
+  // GM Pause stops everything: the combat clock and any Command Window.
+  pause() {
+    if (this.state.status !== "running" || this.state.paused) return false;
+    this.state.paused = true;
+    this.log("GM paused the game.", { kind: "warn" });
+    this.emit({ type: "paused", paused: true });
+    return true;
+  }
+
+  resume() {
+    if (!this.state.paused) return false;
+    this.state.paused = false;
+    this.log("GM resumed the game.", { kind: "system" });
+    this.emit({ type: "paused", paused: false });
+    return true;
+  }
+
+  // Hold (Spaceship Architect): on their turn a character can wait. Their
+  // meter sits at 99% and stops filling, the turn passes, and the rest of
+  // their Command Window is saved for when they Resume.
+  hold(unitId) {
+    const s = this.state;
+    const unit = this.unit(unitId);
+    if (s.paused) return { ok: false, error: "The GM has paused the game." };
+    if (s.pending?.type !== "decision" || s.pending.unitId !== unitId) return { ok: false, error: "Hold is available on your turn." };
+    unit.hold = { commandRemaining: s.pending.expired ? 0 : s.pending.commandRemaining };
+    unit.ready = false;
+    unit.atb = CONFIG.atbThreshold * (CONFIG.holdDecisionPercent / 100);
+    s.queue = s.queue.filter((id) => id !== unitId);
+    s.pending = null;
+    this.log(`${unit.character.name} is holding at ${CONFIG.holdDecisionPercent}%.`, { kind: "action", unitId });
+    this.emit({ type: "hold", unitId, holding: true });
+    this.startNextPending();
+    return { ok: true };
+  }
+
+  resumeHold(unitId) {
+    const unit = this.unit(unitId);
+    if (!unit?.hold) return { ok: false, error: "This character is not holding." };
+    unit.commandCarry = unit.hold.commandRemaining;
+    unit.hold = null;
+    this.log(`${unit.character.name} resumed.`, { kind: "action", unitId });
+    this.emit({ type: "hold", unitId, holding: false });
+    return { ok: true };
+  }
+
   end() {
     if (this.state.status !== "running") return;
     this.state.status = "ended";
+    this.state.paused = false;
     this.state.pending = null;
     this.log("GM ended combat.", { kind: "system" });
     this.emit({ type: "end" });
@@ -100,6 +150,7 @@ export class Combat {
   reset() {
     const s = this.state;
     s.status = "setup";
+    s.paused = false;
     s.time = 0;
     s.queue = [];
     s.resolutions = [];
@@ -116,7 +167,7 @@ export class Combat {
   // ---------- the clock ----------
   advance(realSeconds, clockScale = 1) {
     const s = this.state;
-    if (s.status !== "running" || realSeconds <= 0) return;
+    if (s.status !== "running" || s.paused || realSeconds <= 0) return;
     const pending = s.pending;
     if (pending?.type === "decision" && pending.commandRemaining != null && !pending.expired) {
       const used = Math.min(realSeconds, pending.commandRemaining);
@@ -153,7 +204,7 @@ export class Combat {
     for (const unit of this.activeUnits(skipId)) {
       if (unit.phase === "decision") {
         const speed = decisionSpeed(unit.character);
-        if (!unit.ready && speed > 0) best = Math.min(best, Math.max(0, (CONFIG.atbThreshold - unit.atb) / speed));
+        if (!unit.ready && !unit.hold && speed > 0) best = Math.min(best, Math.max(0, (CONFIG.atbThreshold - unit.atb) / speed));
       } else if (PHASES.includes(unit.phase)) {
         best = Math.min(best, Math.max(0, this.phaseDuration(unit) - unit.elapsed));
       }
@@ -169,7 +220,7 @@ export class Combat {
     if (dt <= 0) return;
     for (const unit of this.activeUnits(skipId)) {
       if (unit.phase === "decision") {
-        if (!unit.ready) unit.atb = Math.min(CONFIG.atbThreshold, unit.atb + decisionSpeed(unit.character) * dt);
+        if (!unit.ready && !unit.hold) unit.atb = Math.min(CONFIG.atbThreshold, unit.atb + decisionSpeed(unit.character) * dt);
       } else if (PHASES.includes(unit.phase)) {
         unit.elapsed = Math.min(this.phaseDuration(unit), unit.elapsed + dt);
         if (unit.action?.id === "move" && unit.phase === "execution") this.updateMovePosition(unit);
@@ -179,7 +230,7 @@ export class Combat {
 
   dueUnits(skipId) {
     return this.activeUnits(skipId).filter((unit) => {
-      if (unit.phase === "decision") return !unit.ready && unit.atb >= CONFIG.atbThreshold - EPS;
+      if (unit.phase === "decision") return !unit.ready && !unit.hold && unit.atb >= CONFIG.atbThreshold - EPS;
       if (PHASES.includes(unit.phase)) return unit.elapsed >= this.phaseDuration(unit) - EPS;
       return false;
     });
@@ -259,11 +310,14 @@ export class Combat {
       const unit = this.unit(s.queue[0]);
       if (!unit || unit.defeated || !unit.ready) { s.queue.shift(); continue; }
       const commandSeconds = unit.character.team === "pc" ? commandWindowSeconds(unit.character) : null;
+      // A character returning from Hold keeps the Command Window time they had left.
+      const carried = unit.commandCarry != null && commandSeconds != null ? Math.min(commandSeconds, unit.commandCarry) : commandSeconds;
+      unit.commandCarry = null;
       s.pending = {
         type: "decision", unitId: unit.id,
-        commandTotal: commandSeconds, commandRemaining: commandSeconds, expired: false,
+        commandTotal: commandSeconds, commandRemaining: carried, expired: commandSeconds != null && carried <= 0,
       };
-      if (commandSeconds != null) this.log(`${unit.character.name} is ready. Command Window ${commandSeconds}s.`, { kind: "ready", unitId: unit.id });
+      if (commandSeconds != null) this.log(`${unit.character.name} is ready. Command Window ${fmt(carried, carried < commandSeconds ? 1 : 0)}s.`, { kind: "ready", unitId: unit.id });
       this.emit({ type: "pending", pending: s.pending });
       return;
     }
@@ -311,6 +365,7 @@ export class Combat {
   choose(unitId, choice) {
     const s = this.state;
     const unit = this.unit(unitId);
+    if (s.paused) return { ok: false, error: "The GM has paused the game." };
     if (s.status !== "running" || s.pending?.type !== "decision" || s.pending.unitId !== unitId) return { ok: false, error: "Not this character's decision." };
     if (choice.id === "punch") {
       const options = this.availableActions(unitId).find((a) => a.id === "punch");
@@ -359,6 +414,7 @@ export class Combat {
     this.log(`${unit.character.name} stops moving.`, { kind: "move", unitId });
     this.toDecision(unit, CONFIG.atbThreshold * (CONFIG.stopMoveDecisionPercent / 100));
     this.layoutHex(this.hexOf(unit));
+    this.faceNearestEnemy(unit);
     return true;
   }
 
@@ -376,6 +432,21 @@ export class Combat {
     // Movement has no Recovery; arriving lets the character act immediately.
     this.toDecision(unit, CONFIG.atbThreshold);
     this.layoutHex(hex);
+    this.faceNearestEnemy(unit);
+  }
+
+  // After moving, a character turns to the nearest standing enemy. If several
+  // are equally near, they turn to the one needing the least rotation.
+  faceNearestEnemy(unit) {
+    const enemies = this.state.units.filter((u) => u.character.team !== unit.character.team && !u.defeated && u.pos);
+    if (!enemies.length || !unit.pos) return;
+    const scored = enemies.map((e) => ({
+      heading: headingDegrees(unit.pos, e.pos),
+      distance: distanceInHexes(this.board, unit.pos, e.pos),
+    }));
+    scored.forEach((s) => { s.turn = turnBetween(unit.facing || 0, s.heading); });
+    scored.sort((a, b) => (Math.abs(a.distance - b.distance) < 0.05 ? a.turn - b.turn : a.distance - b.distance));
+    if (scored[0].distance > 1e-6) unit.facing = scored[0].heading;
   }
 
   // One resting character sits in the centre of a hex; two sit on its left
@@ -576,7 +647,7 @@ export class Combat {
     const wasMoving = unit.action?.id === "move";
     this.log(`${unit.character.name}'s ${wasMoving ? "move" : "action"} is interrupted! Decision → 0%`, { kind: "warn", unitId: unit.id });
     this.toDecision(unit, 0);
-    if (wasMoving) this.layoutHex(this.hexOf(unit));
+    if (wasMoving) { this.layoutHex(this.hexOf(unit)); this.faceNearestEnemy(unit); }
   }
 
   defeat(unit) {
@@ -585,6 +656,7 @@ export class Combat {
     unit.action = null;
     unit.ready = false;
     unit.awaitingResolution = false;
+    unit.hold = null;
     this.state.queue = this.state.queue.filter((id) => id !== unit.id);
     this.log(`${unit.character.name} is down.`, { kind: "defeat", unitId: unit.id });
     this.emit({ type: "defeat", unitId: unit.id });
@@ -626,7 +698,7 @@ function newUnit(character) {
 }
 
 function freshCombatFields() {
-  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false };
+  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null };
 }
 
 function phaseSeconds(timing) {

@@ -57,7 +57,7 @@ const roller = new PhysicalDiceRoller({
 
 function maybeStartRoll() {
   const p = combat.state.pending;
-  if (app.rolling || p?.type !== "resolution" || !p.step.endsWith("-roll")) return;
+  if (app.rolling || combat.state.paused || p?.type !== "resolution" || !p.step.endsWith("-roll")) return;
   const spec = combat.rollSpec();
   if (!spec) return;
   app.rolling = true;
@@ -98,6 +98,13 @@ function onHexTap(hex) {
   if (app.sel?.actionId === "move" && p?.type === "decision" && p.unitId === app.sel.unitId) {
     const unit = combat.unit(p.unitId);
     if (sameHex(combat.hexOf(unit), hex)) return;
+    // Tapping the chosen (light green "Confirm") hex again confirms the move.
+    if (app.sel.destHex && sameHex(app.sel.destHex, hex)) {
+      const result = combat.choose(p.unitId, { id: "move", dest: app.sel.dest });
+      if (result.ok) app.sel = null;
+      app.sig = "";
+      return;
+    }
     app.sel.dest = hexCenter(board, hex);
     app.sel.destHex = hex;
     app.sig = "";
@@ -120,7 +127,8 @@ function actionBoxSignature() {
   const p = s.pending;
   const f = focusUnit();
   return JSON.stringify({
-    status: s.status, view: app.view, placing: app.placing, victory: s.victory,
+    status: s.status, view: app.view, placing: app.placing, victory: s.victory, paused: s.paused,
+    holds: s.units.map((u) => Boolean(u.hold)),
     p: p && { t: p.type, u: p.unitId, s: p.step, e: p.expired, a: p.attackerId },
     f: f && { id: f.id, ph: f.phase, a: f.action?.id, r: f.ready, d: f.defeated, w: f.awaitingResolution },
     sel: app.sel && { a: app.sel.actionId, d: app.sel.destHex },
@@ -145,7 +153,10 @@ function renderActionBox() {
   else if (p?.type === "resolution" && p.step.endsWith("-exertion")) html = exertionHTML(p);
   else html = watchHTML();
   if (app.view === "gm" && s.status !== "setup") {
-    html += `<div class="gm-row">${s.status === "running" ? `<button class="chip-btn warn" data-gm="end" type="button">End Combat</button>` : ""}<button class="chip-btn" data-gm="reset" type="button">Reset Combat</button></div>`;
+    const pauseBtn = s.status === "running" ? (s.paused
+      ? `<button class="chip-btn go" data-gm="resume" type="button">▶ Resume Game</button>`
+      : `<button class="chip-btn" data-gm="pause" type="button">❚❚ Pause</button>`) : "";
+    html += `<div class="gm-row">${pauseBtn}${s.status === "running" ? `<button class="chip-btn warn" data-gm="end" type="button">End Combat</button>` : ""}<button class="chip-btn" data-gm="reset" type="button">Reset Combat</button></div>`;
   }
   box.innerHTML = `<div class="fade-in">${html}</div>`;
   bindActionBox(box);
@@ -206,7 +217,7 @@ function decisionHTML(unit) {
   }).join("");
   let hint = "Tap an action to preview it, then tap it again to confirm.";
   if (app.sel.actionId === "punch") hint = `<b>Tap Melee again</b> to punch ${combat.unit(actions.find((a) => a.id === "punch").targets[0]).character.name}.`;
-  if (app.sel.actionId === "move") hint = app.sel.dest ? `<b>Tap Move again</b> to go. Move Speed ${moveSpeed(unit.character)} = ${CONFIG.secondsPerMoveSpeed}s per ${moveSpeed(unit.character)} hex.` : "Tap a hex on the map for the destination.";
+  if (app.sel.actionId === "move") hint = app.sel.dest ? `<b>Tap the green Confirm hex</b> (or Move again) to go. Move Speed ${moveSpeed(unit.character)} = ${CONFIG.secondsPerMoveSpeed}s per ${moveSpeed(unit.character)} hex.` : "Tap a hex on the map for the destination.";
   const swTiming = { preparation: timing.preparation?.seconds, execution: previewId === "move" && !app.sel.dest ? 1 : timing.execution?.seconds, recovery: timing.recovery?.seconds };
   return `
     <div class="turn-row"><span class="prompt">${escapeHtml(unit.character.name)} · choose an action</span><span class="secs" data-live="cmd">${p.commandTotal == null ? "no limit" : ""}</span></div>
@@ -215,7 +226,7 @@ function decisionHTML(unit) {
       <svg viewBox="0 -22 100 122">${stopwatchSVG({ timing: swTiming, label: name })}</svg>
       <div class="phase-list"><div class="act">${name}${previewId === "move" && app.sel.dest ? ` · ${fmt(combat.previewTiming(unit.id, "move", app.sel.dest).execution.seconds * moveSpeed(unit.character) / CONFIG.secondsPerMoveSpeed, 1)} hex` : ""}</div>${phaseRows(timing)}<div class="causes">${causesLine(timing)}</div></div>
     </div>
-    <div class="action-row">${buttons}</div>
+    <div class="action-row">${buttons}<button class="act-btn" type="button" data-hold title="Wait at ${CONFIG.holdDecisionPercent}% and let others act"><span class="mini" style="background:#2a3a30"></span><span class="name">Hold</span><span class="time">wait at ${CONFIG.holdDecisionPercent}%</span></button></div>
     <div class="hint">${hint}</div>`;
 }
 
@@ -247,6 +258,12 @@ function watchHTML() {
   if (!unit) return `<div class="status-line">${status}</div>`;
   const c = unit.character;
   if (unit.defeated) return `<div class="turn-row"><span class="prompt">${escapeHtml(c.name)} is down</span></div><div class="status-line">${status}</div>`;
+  if (unit.hold) {
+    const resume = controls(unit) ? `<div class="gm-row" style="justify-content:flex-start"><button class="chip-btn go" data-resume-hold type="button">▶ End Hold</button></div>` : "";
+    return `<div class="turn-row"><span class="prompt">${escapeHtml(c.name)} · holding</span><span class="secs">${CONFIG.holdDecisionPercent}%</span></div>
+      <div class="turn-line"><div style="background:${c.color};transform:scaleX(${CONFIG.holdDecisionPercent / 100})"></div></div>
+      ${resume}<div class="status-line">${status || "Holding: the Decision meter waits at 99% until you End Hold."}</div>`;
+  }
   if (unit.phase === "decision") {
     return `<div class="turn-row"><span class="prompt">${escapeHtml(c.name)} · decision</span><span class="secs" data-live="atb"></span></div>
       <div class="turn-line"><div data-live="atbbar" style="background:${c.color}"></div></div>
@@ -285,8 +302,17 @@ function bindActionBox(box) {
   box.querySelectorAll("[data-act]").forEach((n) => n.addEventListener("click", () => onActionTap(n.dataset.act)));
   box.querySelectorAll("[data-exert]").forEach((n) => n.addEventListener("click", () => { combat.chooseExertion(n.dataset.exert === "1"); app.sig = ""; }));
   box.querySelector("[data-stop]")?.addEventListener("click", () => { combat.stopMove(focusUnit().id); app.sig = ""; });
+  box.querySelector("[data-hold]")?.addEventListener("click", () => {
+    const p = combat.state.pending;
+    if (p?.type === "decision") combat.hold(p.unitId);
+    app.sel = null; app.sig = "";
+  });
+  box.querySelector("[data-resume-hold]")?.addEventListener("click", () => { combat.resumeHold(focusUnit().id); app.sig = ""; });
   box.querySelectorAll("[data-gm]").forEach((n) => n.addEventListener("click", () => {
-    if (n.dataset.gm === "end") combat.end();
+    const action = n.dataset.gm;
+    if (action === "pause") combat.pause();
+    else if (action === "resume") combat.resume();
+    else if (action === "end") combat.end();
     else combat.reset();
     app.sel = null; app.sig = "";
   }));
@@ -555,6 +581,7 @@ combat.on((event) => {
     ringEl.classList.remove("ring-hit"); void ringEl.getBoundingClientRect(); ringEl.classList.add("ring-hit");
   }
   if (event.type === "victory") showBanner(event.side);
+  if (event.type === "paused" || event.type === "reset" || event.type === "end") $("pauseBanner").classList.toggle("hidden", !combat.state.paused);
   if (event.type === "reset") { showBanner(null); map.springIn(); app.placing = "john"; }
   if (["damage", "begin", "reset", "defeat"].includes(event.type) && $("cabinet").classList.contains("open")) renderSheet();
   app.sig = "";

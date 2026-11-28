@@ -36,11 +36,11 @@ function rollThrough(combat, { attack, defense, damage }) {
   if (p()?.step === "damage-roll") combat.submitRoll(damage);
 }
 
-test("Begin Combat: both meters start at 0% and fill at REA + Initiative per second", () => {
+test("Begin Combat: both meters start at 0% and fill at (REA + Initiative) x 3 per second", () => {
   const combat = duel();
-  run(combat, 49.9);
+  run(combat, 16.6);
   assert.equal(combat.state.pending, null);
-  assert.ok(Math.abs(combat.unit("john").atb - 99.8) < 1e-6);
+  assert.ok(Math.abs(combat.unit("john").atb - 99.6) < 1e-6);
   run(combat, 0.2);
   assert.equal(combat.state.pending.type, "decision");
   assert.equal(combat.state.pending.unitId, "john", "PC goes first on a tie");
@@ -59,11 +59,11 @@ test("Melee shows only when a target is in the same or an adjacent hex", () => {
 
 test("a Punch resolves after Preparation + Execution and applies damage", () => {
   const combat = duel();
-  run(combat, 50.1);
+  run(combat, 16.8);
   assert.equal(combat.choose("john", { id: "punch" }).ok, true);
   assert.equal(combat.state.pending.unitId, "op");
-  combat.choose("op", { id: "move", dest: hexCenter(combat.board, { col: 2, row: 2 }) });
-  run(combat, 0.81);
+  combat.choose("op", { id: "move", dest: hexCenter(combat.board, { col: 0, row: 2 }) }); // ~2 hexes past John: still moving (and in reach) when the punch lands
+  run(combat, 2.41);
   const p = combat.state.pending;
   assert.equal(p.type, "resolution");
   assert.equal(p.step, "attack-exertion", "John has 1 Exertion to spend before rolling");
@@ -88,12 +88,12 @@ test("a Punch resolves after Preparation + Execution and applies damage", () => 
 
 test("a Punch whose target moved out of reach misses and still owes full Recovery", () => {
   const combat = duel();
-  run(combat, 50.1);
+  run(combat, 16.8);
   combat.choose("john", { id: "punch" });
   combat.choose("op", { id: "move", dest: hexCenter(combat.board, { col: 5, row: 1 }) });
   combat.unit("op").pos = hexCenter(combat.board, { col: 5, row: 1 }); // test shortcut: OP is far away
   combat.unit("op").action.from = { ...combat.unit("op").pos };
-  run(combat, 0.81);
+  run(combat, 2.41);
   assert.equal(combat.state.pending, null);
   assert.equal(combat.unit("john").phase, "recovery");
   assert.equal(combat.unit("john").action.timing.recovery, 1);
@@ -102,7 +102,7 @@ test("a Punch whose target moved out of reach misses and still owes full Recover
 
 test("simultaneous Punches both resolve, even if the first one is a knockout", () => {
   const combat = duel({ johnRating: 16, opRating: 16 });
-  run(combat, 5.9); // speed 17 -> ready at 5.88 s
+  run(combat, 2.0); // speed 51 -> ready at 1.96 s
   combat.choose("john", { id: "punch" });
   combat.choose("op", { id: "punch" });
   combat.unit("john").character.hp = { stability: 0, core: 1 };
@@ -121,10 +121,10 @@ test("simultaneous Punches both resolve, even if the first one is a knockout", (
 
 test("simultaneous Punches: both defend at Execution and both then enter Recovery", () => {
   const combat = duel();
-  run(combat, 50.1);
+  run(combat, 16.8);
   combat.choose("john", { id: "punch" });
   combat.choose("op", { id: "punch" });
-  run(combat, 0.81);
+  run(combat, 2.41);
   rollThrough(combat, { attack: [1], defense: [4], damage: [1] }); // John misses
   const p = combat.state.pending;
   assert.equal(p.attackerId, "op");
@@ -137,14 +137,14 @@ test("simultaneous Punches: both defend at Execution and both then enter Recover
 
 test("Recovery target takes double damage and Dodge drops its highest die", () => {
   const combat = duel({ opRating: 2 });
-  run(combat, 50.1);
+  run(combat, 16.8);
   // John ready first (OP has speed 4 and was ready at 25s); make OP punch, then hit OP in Recovery.
   const op = combat.unit("op");
   op.phase = "recovery"; op.elapsed = 0; op.ready = false; op.action = { id: "punch", timing: { preparation: 0.3, execution: 0.5, recovery: 100 } };
   combat.state.queue = ["john"];
   combat.state.pending = { type: "decision", unitId: "john", commandTotal: 20, commandRemaining: 20, expired: false };
   combat.choose("john", { id: "punch" });
-  run(combat, 0.81);
+  run(combat, 2.41);
   rollThrough(combat, { attack: [4], defense: [4, 1], damage: [4] });
   const p = combat.state.log.filter((e) => e.text.includes("Dodge")).pop();
   assert.ok(p.text.includes("RECOVERY -2, drop high die"));
@@ -155,7 +155,7 @@ test("Recovery target takes double damage and Dodge drops its highest die", () =
 
 test("Command Window expiry: others run at 0.2x, then the PC's turn is lost", () => {
   const combat = duel({ opRating: 1 });
-  run(combat, 50.1);
+  run(combat, 16.8);
   combat.state.queue = ["john"]; // OP already acting: put OP in a long Preparation
   const op = combat.unit("op");
   op.ready = false; op.phase = "preparation"; op.elapsed = 0;
@@ -175,20 +175,68 @@ test("Command Window expiry: others run at 0.2x, then the PC's turn is lost", ()
 
 test("Move: arrival lets the character act immediately; stopping early leaves Decision at 99%", () => {
   const combat = duel({ opHex: { col: 6, row: 3 } });
-  run(combat, 50.1);
+  run(combat, 16.8);
   combat.choose("john", { id: "move", dest: hexCenter(combat.board, { col: 2, row: 1 }) });
   combat.choose("op", { id: "move", dest: hexCenter(combat.board, { col: 6, row: 1 }) });
   // 1 hex at Move Speed 2 = 1.5 s travel + 0.1 s prep.
   run(combat, 1.0);
   assert.equal(combat.stopMove("op"), true);
   assert.equal(combat.unit("op").atb, 99);
-  run(combat, 0.52); // the last 1% at speed 2 takes 0.5 s
+  run(combat, 0.2); // the last 1% at speed 6 takes about 0.17 s
   assert.equal(combat.state.pending?.unitId, "op");
   combat.choose("op", { id: "move", dest: hexCenter(combat.board, { col: 6, row: 3 }) });
-  run(combat, 0.15); // John arrives at 1.6 s and may act immediately
+  run(combat, 0.45); // John arrives at 1.6 s and may act immediately
   assert.equal(combat.state.pending?.unitId, "john");
   assert.equal(combat.unit("john").atb, 100);
   assert.deepEqual(combat.hexOf(combat.unit("john")), { col: 2, row: 1 });
+});
+
+test("Hold: meter waits at 99%, turn passes, Resume keeps the remaining Command Window", () => {
+  const combat = duel();
+  run(combat, 16.8);
+  combat.state.pending.commandRemaining = 12.5;
+  assert.equal(combat.hold("john").ok, true);
+  const john = combat.unit("john");
+  assert.equal(john.atb, 99);
+  assert.equal(combat.state.pending.unitId, "op", "OP's turn comes up");
+  combat.choose("op", { id: "move", dest: hexCenter(combat.board, { col: 5, row: 3 }) });
+  run(combat, 3);
+  assert.equal(john.atb, 99, "meter stays at 99% while holding");
+  assert.equal(combat.state.pending, null);
+  combat.resumeHold("john");
+  run(combat, 0.2);
+  assert.equal(combat.state.pending.unitId, "john");
+  assert.equal(combat.state.pending.commandRemaining, 12.5);
+});
+
+test("GM Pause freezes the clock and Command Window; Resume continues", () => {
+  const combat = duel();
+  run(combat, 5);
+  combat.pause();
+  const before = combat.state.time;
+  combat.advance(10);
+  assert.equal(combat.state.time, before);
+  assert.equal(combat.choose("john", { id: "move" }).ok, false);
+  combat.resume();
+  combat.advance(1);
+  assert.ok(combat.state.time > before);
+});
+
+test("characters face where they walk, then turn to the nearest enemy", () => {
+  const combat = duel({ johnHex: { col: 1, row: 1 }, opHex: { col: 6, row: 1 } });
+  run(combat, 16.8);
+  const john = combat.unit("john");
+  const dest = hexCenter(combat.board, { col: 1, row: 3 }); // straight down (south)
+  combat.choose("john", { id: "move", dest });
+  assert.ok(Math.abs(john.facing - 90) < 1e-6, "walking south faces 90° (sprites face east at 0°)");
+  combat.choose("op", { id: "move", dest: hexCenter(combat.board, { col: 6, row: 2 }) });
+  run(combat, 1.7); // OP arrives first and is up again
+  assert.equal(combat.state.pending?.unitId, "op");
+  combat.hold("op");
+  run(combat, 1.6); // John arrives at 3.1 s
+  const op = combat.unit("op");
+  const expected = Math.atan2(op.pos.y - john.pos.y, op.pos.x - john.pos.x) * 180 / Math.PI;
+  assert.ok(Math.abs(john.facing - expected) < 1, "after arriving, John faces OP");
 });
 
 test("Reset Combat restores HP and Exertion and asks for new placement", () => {

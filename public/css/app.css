@@ -112,7 +112,8 @@ button:disabled { cursor: default; }
 .hex.spring { animation: hexSpring .55s cubic-bezier(.2, 1.6, .4, 1) both; }
 @keyframes hexSpring { 0% { transform: scale(0) rotate(-30deg); opacity: 0; } 70% { opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
 .hex.target { fill: #10261a; stroke: rgba(74, 222, 128, .7); }
-.hex.dest { fill: #12301f; stroke: var(--green); stroke-width: 2; }
+.hex.dest { fill: #86efac; stroke: var(--green); stroke-width: 2; cursor: pointer; animation: destGlow 1.2s ease-in-out infinite; }
+@keyframes destGlow { 50% { fill: #a7f3c4; } }
 .hex.placeable:hover { fill: #142019; }
 .map.picking .hex { cursor: crosshair; }
 .token-ring { fill: none; stroke-width: 3; }
@@ -140,6 +141,16 @@ button:disabled { cursor: default; }
   letter-spacing: .16em; text-transform: uppercase; white-space: nowrap;
   box-shadow: 0 0 24px rgba(74, 222, 128, .35);
 }
+/* Red: the game is paused for everyone (the one place red is allowed). */
+.pause-banner {
+  position: absolute; left: 50%; top: 8px; translate: -50% 0; z-index: 7; pointer-events: none;
+  padding: 6px 14px; border-radius: 999px; background: rgba(40, 4, 4, .92);
+  border: 1px solid var(--red); color: #ffd6d3; font-size: 12px; font-weight: 700;
+  letter-spacing: .16em; text-transform: uppercase; white-space: nowrap;
+  box-shadow: 0 0 18px rgba(255, 59, 48, .45); animation: pausePulse 1.6s ease-in-out infinite;
+}
+@keyframes pausePulse { 50% { box-shadow: 0 0 6px rgba(255, 59, 48, .2); } }
+.hex-confirm { fill: #0b2a17; font: 700 11px var(--mono); letter-spacing: .04em; pointer-events: none; text-anchor: middle; dominant-baseline: central; }
 .banner.draw { border-color: var(--amber); color: var(--amber); box-shadow: 0 0 24px rgba(245, 167, 66, .3); }
 .banner.npc { border-color: var(--magenta); color: #ffc2e3; box-shadow: 0 0 24px rgba(255, 63, 164, .3); }
 

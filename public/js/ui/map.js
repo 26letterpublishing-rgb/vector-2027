@@ -1,14 +1,15 @@
 // Hex map: icon-only (no text on the map). Hexes spring up into place when
 // the map appears; characters are top-down sprites that rotate freely.
-import { allHexes, boardSize, hexCorners, hexAt, inBoard, sameHex } from "../engine/hexgrid.js";
+import { allHexes, boardSize, hexCenter, hexCorners, hexAt, inBoard, sameHex } from "../engine/hexgrid.js";
 import { PHASE_COLORS } from "./stopwatch.js";
 
 const NS = "http://www.w3.org/2000/svg";
-// Sprite sheets are 4 frames of 64x64, drawn facing up (north):
-// standing, walk A (right arm forward), walk B (left arm forward), prone.
-const FRAME = { stand: 0, walkA: 1, walkB: 2, prone: 3 };
+// Sprite sheets are 4 frames of 64x64, drawn top-down facing right (east):
+// standing, left arm forward, right arm forward, prone.
+const FRAME = { stand: 0, leftArm: 1, rightArm: 2, prone: 3 };
 // Walk cycle: standing, right arm forward, standing, left arm forward; 1/4 s each.
-const WALK_CYCLE = [FRAME.stand, FRAME.walkA, FRAME.stand, FRAME.walkB];
+const WALK_CYCLE = [FRAME.stand, FRAME.rightArm, FRAME.stand, FRAME.leftArm];
+const TURN_DEG_PER_SEC = 540; // icons turn smoothly to their new heading
 const WALK_FRAME_MS = 250;
 const SPRITE = 40;
 
@@ -26,10 +27,14 @@ export class HexMap {
     const { width, height } = boardSize(board);
     svg.setAttribute("viewBox", `0 0 ${width.toFixed(1)} ${height.toFixed(1)}`);
     this.hexLayer = el("g");
+    this.labelLayer = el("g");
     this.lineLayer = el("g");
     this.tokenLayer = el("g");
     this.fxLayer = el("g");
-    svg.append(this.hexLayer, this.lineLayer, this.tokenLayer, this.fxLayer);
+    svg.append(this.hexLayer, this.labelLayer, this.lineLayer, this.tokenLayer, this.fxLayer);
+    this.confirmLabel = el("text", { class: "hex-confirm", visibility: "hidden" });
+    this.confirmLabel.textContent = "Confirm";
+    this.labelLayer.append(this.confirmLabel);
     this.hexEls = new Map();
     this.tokens = new Map();
     this.walkStart = new Map();
@@ -56,6 +61,8 @@ export class HexMap {
       poly.style.animationDelay = `${(Math.random() * 0.6).toFixed(3)}s`;
       void poly.getBoundingClientRect();
       poly.classList.add("spring");
+      // Drop the class once done so later highlight animations don't replay it.
+      poly.addEventListener("animationend", (e) => { if (e.animationName === "hexSpring") poly.classList.remove("spring"); });
     }
   }
 
@@ -75,6 +82,17 @@ export class HexMap {
       poly.classList.toggle("placeable", placeable);
     }
     this.svg.classList.toggle("picking", picking);
+    // The chosen move destination turns light green and reads "Confirm".
+    const key = dest ? this.key(dest) : null;
+    if (key !== this.confirmKey) {
+      this.confirmKey = key;
+      if (dest) {
+        const c = hexCenter(this.board, dest);
+        this.confirmLabel.setAttribute("x", c.x.toFixed(1));
+        this.confirmLabel.setAttribute("y", c.y.toFixed(1));
+        this.confirmLabel.setAttribute("visibility", "visible");
+      } else this.confirmLabel.setAttribute("visibility", "hidden");
+    }
   }
 
   ensureToken(unit) {
@@ -110,7 +128,14 @@ export class HexMap {
       if (!unit.pos) { token.g.setAttribute("visibility", "hidden"); continue; }
       token.g.setAttribute("visibility", "visible");
       token.g.setAttribute("transform", `translate(${unit.pos.x.toFixed(2)} ${unit.pos.y.toFixed(2)})`);
-      token.spin.setAttribute("transform", `rotate(${(unit.facing || 0).toFixed(1)})`);
+      // Turn the shortest way round toward the engine's heading.
+      const goal = unit.facing || 0;
+      if (token.heading == null) token.heading = goal;
+      const diff = ((goal - token.heading) % 360 + 540) % 360 - 180;
+      const step = TURN_DEG_PER_SEC * Math.min(0.1, (now - (token.lastNow ?? now)) / 1000);
+      token.heading += Math.abs(diff) <= step ? diff : Math.sign(diff) * step;
+      token.lastNow = now;
+      token.spin.setAttribute("transform", `rotate(${token.heading.toFixed(1)})`);
       token.g.classList.toggle("selected", unit.id === selectedId);
 
       const moving = unit.action?.id === "move" && unit.phase === "execution";

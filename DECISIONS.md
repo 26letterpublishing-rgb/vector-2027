@@ -23,6 +23,31 @@ These choices were needed to make the first build playable. Each is easy to chan
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 (f) — Speed tuning, Pause, Hold, Move confirm, facing
+- **Decision fill is 3× faster:** speed = (REA + Initiative) × 3 % per second.
+  Rating 16 fills in about 2 s and Rating 1 in about 16.7 s.
+  (Replaces "copy Spaceship Architect as-is" for fill speed.)
+- **Punch Preparation and Execution bases tripled:** Preparation 0.9 s (DEX/Melee),
+  Execution 1.5 s (STR/Melee). Recovery stays 1.0 s (REA/Poise). The 235-point
+  reduction formula is unchanged. Move is unchanged (Prep 0.1 s, travel 3 s per
+  Move Speed hexes); say so if Move should be slower too.
+- **GM Pause / Resume Game:** freezes the combat clock, Command Windows, new
+  dice rolls and action choices. A red "game paused by GM" banner shows (red is
+  reserved for this kind of game-wide pause).
+- **Hold (copied from Spaceship Architect):** on their turn a character can Hold.
+  Their meter waits at 99%, the turn passes to others, and the rest of their
+  Command Window is saved. **End Hold** lets the meter fill the last 1%, and the
+  saved Command Window time carries over.
+- **Move confirm on the map:** after a destination is chosen, that hex turns
+  light green and reads "Confirm". Tapping it again confirms the move
+  (tapping Move again still works).
+- **Facing:** the approved sprites face east (right) in their sheets, so heading
+  0° = east. Sprite frame 2 is the left arm forward and frame 3 the right arm
+  forward. Characters face their walking direction, turn smoothly, and after
+  moving (arriving, stopping or being interrupted) turn to the nearest standing
+  enemy. Ties go to the one needing the least rotation. Fighters also face each
+  other at Begin Combat.
+
 ## 2026-11-28 (e) — One shared Decision ring
 - **All participants share one ring** for now (one slice per character). A
   separate enemy ring may come back later when there are more characters.

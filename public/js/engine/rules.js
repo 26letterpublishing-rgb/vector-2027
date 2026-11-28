@@ -33,8 +33,8 @@ export function exertionMax(character) {
 }
 
 export function decisionSpeed(character) {
-  const { attributeWeight, skillWeight } = CONFIG.decisionSpeed;
-  return attributeRating(character, "REA") * attributeWeight + skillLevel(character, "Initiative") * skillWeight;
+  const { attributeWeight, skillWeight, multiplier = 1 } = CONFIG.decisionSpeed;
+  return (attributeRating(character, "REA") * attributeWeight + skillLevel(character, "Initiative") * skillWeight) * multiplier;
 }
 
 export function commandWindowSeconds(character) {
