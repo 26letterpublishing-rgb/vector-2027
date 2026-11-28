@@ -1,0 +1,600 @@
+// The combat simulation: Decision ATB, the action Stopwatch
+// (Preparation -> Execution -> Recovery), movement, and attack resolution.
+//
+// The engine owns all game state as plain data (so it can later run on a
+// server and sync to phones). It never touches the DOM and never rolls dice:
+// the UI rolls the physical dice and hands the results back via submitRoll().
+//
+// Flow while running:
+//   advance(realSeconds) moves combat time forward until something needs a
+//   person: a full Decision meter (state.pending.type === "decision") or an
+//   attack that needs rolls (state.pending.type === "resolution").
+//   Combat time is frozen while anything is pending, except that a PC whose
+//   Command Window expired lets everyone else run at 0.2x speed.
+import { CONFIG, ACTIONS, COMING_SOON_ACTIONS, PRONE_ACTIONS } from "./config.js";
+import {
+  actionTiming, attributeRating, attributeDice, skillLevel, decisionSpeed, commandWindowSeconds,
+  corePenalty, hpThreshold, resolveOpposed, computeDamage, applyDamage, restoreFighter, travelSeconds, moveSpeed,
+} from "./rules.js";
+import { checkTotal, damageSum } from "./dice.js";
+import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees } from "./hexgrid.js";
+
+const EPS = 1e-9;
+const PHASES = ["preparation", "execution", "recovery"];
+
+export class Combat {
+  constructor({ board, fighters, rng = Math.random }) {
+    this.board = board;
+    this.rng = rng;
+    this.listeners = new Set();
+    this.state = {
+      status: "setup",          // setup | running | ended
+      time: 0,                  // combat seconds since Begin Combat
+      units: fighters.map((character) => newUnit(character)),
+      queue: [],                // ready units waiting to decide, in order
+      resolutions: [],          // attacks waiting to be rolled, in order
+      pending: null,            // what the game is waiting on
+      victory: null,            // "pc" | "npc" | "draw"
+      log: [],
+      seq: 0,
+    };
+  }
+
+  // ---------- events for the UI ----------
+  on(listener) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
+  emit(event) { for (const listener of this.listeners) listener(event); }
+
+  unit(id) { return this.state.units.find((u) => u.id === id); }
+  others(id) { return this.state.units.filter((u) => u.id !== id); }
+  hexOf(unit) { return unit.pos ? hexAt(this.board, unit.pos) : null; }
+
+  log(text, { detail = [], kind = "info", unitId = null } = {}) {
+    const entry = { id: ++this.state.seq, t: this.state.time, text, detail, kind, unitId };
+    this.state.log.push(entry);
+    if (this.state.log.length > 400) this.state.log.shift();
+    this.emit({ type: "log", entry });
+  }
+
+  // ---------- setup ----------
+  place(unitId, hex) {
+    if (this.state.status !== "setup" || !inBoard(this.board, hex)) return false;
+    const unit = this.unit(unitId);
+    const previous = unit.pos ? this.hexOf(unit) : null;
+    unit.pos = hexCenter(this.board, hex);
+    this.layoutHex(hex);
+    if (previous && !sameHex(previous, hex)) this.layoutHex(previous);
+    this.emit({ type: "placed", unitId });
+    return true;
+  }
+
+  canBegin() {
+    return this.state.status === "setup" && this.state.units.every((u) => u.pos);
+  }
+
+  begin() {
+    if (!this.canBegin()) return false;
+    const s = this.state;
+    s.status = "running";
+    s.time = 0;
+    s.queue = [];
+    s.resolutions = [];
+    s.pending = null;
+    s.victory = null;
+    for (const unit of s.units) {
+      restoreFighter(unit.character); // Exertion starts full every combat (2026-11-28)
+      Object.assign(unit, freshCombatFields(), { pos: unit.pos, facing: unit.facing });
+    }
+    this.log("COMBAT BEGINS. Decision meters start at 0%.", { kind: "system" });
+    this.emit({ type: "begin" });
+    return true;
+  }
+
+  end() {
+    if (this.state.status !== "running") return;
+    this.state.status = "ended";
+    this.state.pending = null;
+    this.log("GM ended combat.", { kind: "system" });
+    this.emit({ type: "end" });
+  }
+
+  reset() {
+    const s = this.state;
+    s.status = "setup";
+    s.time = 0;
+    s.queue = [];
+    s.resolutions = [];
+    s.pending = null;
+    s.victory = null;
+    for (const unit of s.units) {
+      restoreFighter(unit.character);
+      Object.assign(unit, freshCombatFields(), { pos: null, facing: 0 });
+    }
+    this.log("Combat reset. GM: place both fighters, then Begin Combat.", { kind: "system" });
+    this.emit({ type: "reset" });
+  }
+
+  // ---------- the clock ----------
+  advance(realSeconds, clockScale = 1) {
+    const s = this.state;
+    if (s.status !== "running" || realSeconds <= 0) return;
+    const pending = s.pending;
+    if (pending?.type === "decision" && pending.commandRemaining != null && !pending.expired) {
+      const used = Math.min(realSeconds, pending.commandRemaining);
+      pending.commandRemaining -= used;
+      realSeconds -= used; // only time after expiry moves the clock
+      if (pending.commandRemaining <= 1e-9) {
+        pending.commandRemaining = 0;
+        pending.expired = true;
+        const unit = this.unit(pending.unitId);
+        this.log(`${unit.character.name}'s Command Window expired.`, { kind: "warn", unitId: unit.id });
+        this.emit({ type: "expired", unitId: unit.id });
+      }
+    }
+    if (pending && !(pending.type === "decision" && pending.expired)) return;
+
+    const skipId = pending?.expired ? pending.unitId : null;
+    let dt = realSeconds * clockScale * (skipId ? CONFIG.expiredCommandSlowdown : 1);
+    for (let guard = 0; guard < 64 && dt > 0; guard += 1) {
+      const next = this.nextEventDelay(skipId);
+      if (next > dt) { this.progress(dt, skipId); s.time += dt; break; }
+      const step = Math.max(next, 0);
+      this.progress(step, skipId);
+      s.time += step;
+      dt -= step;
+      const due = this.dueUnits(skipId);
+      if (skipId && this.state.pending?.expired) this.interruptExpired();
+      this.processBatch(due);
+      if (this.state.pending) break;
+    }
+  }
+
+  nextEventDelay(skipId) {
+    let best = Infinity;
+    for (const unit of this.activeUnits(skipId)) {
+      if (unit.phase === "decision") {
+        const speed = decisionSpeed(unit.character);
+        if (!unit.ready && speed > 0) best = Math.min(best, Math.max(0, (CONFIG.atbThreshold - unit.atb) / speed));
+      } else if (PHASES.includes(unit.phase)) {
+        best = Math.min(best, Math.max(0, this.phaseDuration(unit) - unit.elapsed));
+      }
+    }
+    return best;
+  }
+
+  activeUnits(skipId) {
+    return this.state.units.filter((u) => !u.defeated && u.id !== skipId && !u.awaitingResolution);
+  }
+
+  progress(dt, skipId) {
+    if (dt <= 0) return;
+    for (const unit of this.activeUnits(skipId)) {
+      if (unit.phase === "decision") {
+        if (!unit.ready) unit.atb = Math.min(CONFIG.atbThreshold, unit.atb + decisionSpeed(unit.character) * dt);
+      } else if (PHASES.includes(unit.phase)) {
+        unit.elapsed = Math.min(this.phaseDuration(unit), unit.elapsed + dt);
+        if (unit.action?.id === "move" && unit.phase === "execution") this.updateMovePosition(unit);
+      }
+    }
+  }
+
+  dueUnits(skipId) {
+    return this.activeUnits(skipId).filter((unit) => {
+      if (unit.phase === "decision") return !unit.ready && unit.atb >= CONFIG.atbThreshold - EPS;
+      if (PHASES.includes(unit.phase)) return unit.elapsed >= this.phaseDuration(unit) - EPS;
+      return false;
+    });
+  }
+
+  phaseDuration(unit) {
+    return unit.action?.timing?.[unit.phase] ?? 0;
+  }
+
+  // Simultaneous events: PC first, then shorter Execution, shorter
+  // Preparation, higher REA, then a fair coin.
+  orderSimultaneous(units) {
+    const coin = new Map(units.map((u) => [u.id, this.rng()]));
+    const exec = (u) => u.action?.timing?.execution ?? Infinity;
+    const prep = (u) => u.action?.timing?.preparation ?? Infinity;
+    return [...units].sort((a, b) =>
+      (a.character.team === "pc" ? 0 : 1) - (b.character.team === "pc" ? 0 : 1)
+      || exec(a) - exec(b)
+      || prep(a) - prep(b)
+      || attributeRating(b.character, "REA") - attributeRating(a.character, "REA")
+      || coin.get(a.id) - coin.get(b.id));
+  }
+
+  processBatch(due) {
+    const batchId = ++this.state.seq;
+    for (const unit of this.orderSimultaneous(due)) {
+      if (unit.defeated) continue;
+      if (unit.phase === "decision") {
+        unit.ready = true;
+        unit.atb = CONFIG.atbThreshold;
+        this.state.queue.push(unit.id);
+        this.log(`${unit.character.name}: Decision 100%.`, { kind: "ready", unitId: unit.id });
+      } else if (unit.phase === "preparation") {
+        this.enterPhase(unit, "execution");
+        if (unit.action.id === "move") this.log(`${unit.character.name} starts moving.`, { kind: "move", unitId: unit.id });
+      } else if (unit.phase === "execution") {
+        if (unit.action.id === "move") this.arrive(unit);
+        else {
+          unit.awaitingResolution = true;
+          this.state.resolutions.push({ attackerId: unit.id, targetId: unit.action.targetId, batchId });
+        }
+      } else if (unit.phase === "recovery") {
+        this.toDecision(unit, 0);
+      }
+    }
+    this.startNextPending();
+  }
+
+  enterPhase(unit, phase) {
+    unit.phase = phase;
+    unit.elapsed = 0;
+    this.emit({ type: "phase", unitId: unit.id, phase });
+  }
+
+  toDecision(unit, atb) {
+    unit.phase = "decision";
+    unit.action = null;
+    unit.elapsed = 0;
+    unit.atb = atb;
+    unit.ready = atb >= CONFIG.atbThreshold;
+    unit.awaitingResolution = false;
+    if (unit.ready && !this.state.queue.includes(unit.id)) {
+      this.state.queue.push(unit.id);
+      this.log(`${unit.character.name}: Decision 100%.`, { kind: "ready", unitId: unit.id });
+    }
+    this.emit({ type: "phase", unitId: unit.id, phase: "decision" });
+  }
+
+  startNextPending() {
+    const s = this.state;
+    if (s.pending) return;
+    while (s.resolutions.length) {
+      const next = s.resolutions.shift();
+      if (this.beginResolution(next)) return;
+    }
+    while (s.queue.length) {
+      const unit = this.unit(s.queue[0]);
+      if (!unit || unit.defeated || !unit.ready) { s.queue.shift(); continue; }
+      const commandSeconds = unit.character.team === "pc" ? commandWindowSeconds(unit.character) : null;
+      s.pending = {
+        type: "decision", unitId: unit.id,
+        commandTotal: commandSeconds, commandRemaining: commandSeconds, expired: false,
+      };
+      if (commandSeconds != null) this.log(`${unit.character.name} is ready. Command Window ${commandSeconds}s.`, { kind: "ready", unitId: unit.id });
+      this.emit({ type: "pending", pending: s.pending });
+      return;
+    }
+    this.emit({ type: "pending", pending: null });
+  }
+
+  // Spaceship Architect: when the next event arrives after a Command Window
+  // expired, the waiting PC loses the turn and their meter drops by 100.
+  interruptExpired() {
+    const s = this.state;
+    const unit = this.unit(s.pending.unitId);
+    s.pending = null;
+    s.queue = s.queue.filter((id) => id !== unit.id);
+    unit.ready = false;
+    unit.atb = Math.max(0, unit.atb - CONFIG.atbThreshold);
+    this.log(`${unit.character.name}'s action was interrupted!`, { kind: "warn", unitId: unit.id });
+    this.emit({ type: "phase", unitId: unit.id, phase: "decision" });
+  }
+
+  // ---------- choosing an action ----------
+  availableActions(unitId) {
+    const unit = this.unit(unitId);
+    if (!unit || unit.defeated) return [];
+    const here = this.hexOf(unit);
+    const living = this.others(unitId).filter((u) => !u.defeated && u.pos);
+    const inReach = living.filter((u) => hexDistance(here, this.hexOf(u)) <= ACTIONS.punch.reachHexes);
+    const sameHexLiving = living.some((u) => sameHex(here, this.hexOf(u)));
+    const sameHexProne = this.others(unitId).some((u) => u.defeated && u.pos && sameHex(here, this.hexOf(u)));
+    const list = [{ id: "move", label: "Move", enabled: true }];
+    if (inReach.length) list.push({ id: "punch", label: "Melee", enabled: true, targets: inReach.map((u) => u.id) });
+    if (sameHexLiving) for (const label of COMING_SOON_ACTIONS) list.push({ id: label.toLowerCase(), label, enabled: false, note: "coming soon" });
+    if (sameHexProne) for (const label of PRONE_ACTIONS) list.push({ id: label.toLowerCase().replace(" ", "-"), label, enabled: false, note: "coming soon" });
+    return list;
+  }
+
+  previewTiming(unitId, actionId, dest = null) {
+    const unit = this.unit(unitId);
+    if (actionId === "move") {
+      const distance = dest ? distanceInHexes(this.board, unit.pos, dest) : 1;
+      return actionTiming(unit.character, "move", { travelSeconds: travelSeconds(unit.character, distance) });
+    }
+    return actionTiming(unit.character, actionId);
+  }
+
+  choose(unitId, choice) {
+    const s = this.state;
+    const unit = this.unit(unitId);
+    if (s.status !== "running" || s.pending?.type !== "decision" || s.pending.unitId !== unitId) return { ok: false, error: "Not this character's decision." };
+    if (choice.id === "punch") {
+      const options = this.availableActions(unitId).find((a) => a.id === "punch");
+      const targetId = choice.targetId || options?.targets?.[0];
+      if (!options || !options.targets.includes(targetId)) return { ok: false, error: "No target in reach." };
+      const timing = actionTiming(unit.character, "punch");
+      const target = this.unit(targetId);
+      unit.facing = headingDegrees(unit.pos, target.pos);
+      unit.action = { id: "punch", targetId, timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      this.log(`${unit.character.name} → Punch → ${target.character.name}`, {
+        kind: "action", unitId,
+        detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s`],
+      });
+    } else if (choice.id === "move") {
+      const dest = choice.dest;
+      const destHex = dest && hexAt(this.board, dest);
+      if (!destHex || !inBoard(this.board, destHex)) return { ok: false, error: "Choose a hex on the map." };
+      const to = hexCenter(this.board, destHex);
+      const distance = distanceInHexes(this.board, unit.pos, to);
+      if (distance < 0.05) return { ok: false, error: "Already there." };
+      const timing = actionTiming(unit.character, "move", { travelSeconds: travelSeconds(unit.character, distance) });
+      unit.action = { id: "move", from: { ...unit.pos }, to, destHex, distance, timing: phaseSeconds(timing), detail: timing };
+      unit.facing = headingDegrees(unit.pos, to);
+      // Moving keeps the full Decision meter (Spaceship Architect): arriving lets the character act at once.
+      this.log(`${unit.character.name} → Move ${fmt(distance, 1)} hex`, {
+        kind: "action", unitId,
+        detail: [`MOVE SPD ${moveSpeed(unit.character)} · ${CONFIG.secondsPerMoveSpeed}s per ${moveSpeed(unit.character)} hex · TRAVEL ${fmt(timing.execution.seconds)}s`],
+      });
+    } else {
+      return { ok: false, error: "That option is coming soon." };
+    }
+    unit.ready = false;
+    s.queue = s.queue.filter((id) => id !== unitId);
+    s.pending = null;
+    this.enterPhase(unit, "preparation");
+    this.startNextPending();
+    this.emit({ type: "chosen", unitId, choice });
+    return { ok: true };
+  }
+
+  // Stopping early commits the current position and sets Decision to 99%.
+  stopMove(unitId) {
+    const unit = this.unit(unitId);
+    if (!unit || unit.action?.id !== "move" || !["preparation", "execution"].includes(unit.phase)) return false;
+    this.log(`${unit.character.name} stops moving.`, { kind: "move", unitId });
+    this.toDecision(unit, CONFIG.atbThreshold * (CONFIG.stopMoveDecisionPercent / 100));
+    this.layoutHex(this.hexOf(unit));
+    return true;
+  }
+
+  updateMovePosition(unit) {
+    const { from, to } = unit.action;
+    const total = this.phaseDuration(unit);
+    const f = total > 0 ? Math.min(1, unit.elapsed / total) : 1;
+    unit.pos = { x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f };
+  }
+
+  arrive(unit) {
+    unit.pos = { ...unit.action.to };
+    const hex = unit.action.destHex;
+    this.log(`${unit.character.name} arrives.`, { kind: "move", unitId: unit.id });
+    // Movement has no Recovery; arriving lets the character act immediately.
+    this.toDecision(unit, CONFIG.atbThreshold);
+    this.layoutHex(hex);
+  }
+
+  // One resting character sits in the centre of a hex; two sit on its left
+  // and right sides.
+  layoutHex(hex) {
+    if (!hex) return;
+    const resting = this.state.units.filter((u) => u.pos && sameHex(this.hexOf(u), hex)
+      && !(u.action?.id === "move" && ["preparation", "execution"].includes(u.phase)));
+    const center = hexCenter(this.board, hex);
+    const spread = this.board.radius * 0.45;
+    resting.forEach((u, index) => {
+      const offset = resting.length === 1 ? 0 : (index - (resting.length - 1) / 2) * (spread * 2 / Math.max(1, resting.length - 1));
+      u.pos = { x: center.x + offset, y: center.y };
+    });
+  }
+
+  // ---------- attack resolution ----------
+  beginResolution({ attackerId, targetId, batchId }) {
+    const attacker = this.unit(attackerId);
+    const target = this.unit(targetId);
+    const name = attacker.character.name;
+    const finishMiss = (why) => {
+      this.log(`${name} → Punch MISSES — ${why}.`, { kind: "miss", unitId: attackerId, detail: ["Full Recovery still applies."] });
+      this.afterAttack(attacker, { advance: false });
+      return false;
+    };
+    if (!target || target.defeated) return finishMiss(`${target?.character.name || "target"} is already down`);
+    if (hexDistance(this.hexOf(attacker), this.hexOf(target)) > ACTIONS.punch.reachHexes) return finishMiss(`${target.character.name} moved out of reach`);
+    attacker.facing = headingDegrees(attacker.pos, target.pos);
+    this.state.pending = {
+      type: "resolution", attackerId, targetId, batchId,
+      step: attacker.character.exertion.current > 0 ? "attack-exertion" : "attack-roll",
+      attack: { exertion: false }, defense: { exertion: false }, damage: null,
+      targetPhase: this.effectivePhase(target),
+    };
+    this.emit({ type: "pending", pending: this.state.pending });
+    return true;
+  }
+
+  // Phase used for Dodge modifiers and damage multipliers.
+  effectivePhase(unit) {
+    if (unit.awaitingResolution) return "execution";
+    if (unit.action?.id === "move" && unit.phase === "recovery") return "recovery";
+    return unit.phase;
+  }
+
+  // Which dice the current roll step needs. The UI animates these.
+  rollSpec() {
+    const p = this.state.pending;
+    if (p?.type !== "resolution") return null;
+    const attacker = this.unit(p.attackerId);
+    const target = this.unit(p.targetId);
+    if (p.step === "attack-roll") {
+      return { roller: attacker.id, purpose: "To-Hit", sides: [...attributeDice(attacker.character, "DEX"), ...(p.attack.exertion ? [CONFIG.exertion.dieSides] : [])] };
+    }
+    if (p.step === "defense-roll") {
+      return { roller: target.id, purpose: "Dodge", sides: [...attributeDice(target.character, "REA"), ...(p.defense.exertion ? [CONFIG.exertion.dieSides] : [])] };
+    }
+    if (p.step === "damage-roll") {
+      return { roller: attacker.id, purpose: "Damage", sides: [...attributeDice(attacker.character, "STR")], damage: true };
+    }
+    return null;
+  }
+
+  // Exertion may be spent before the dice for that roll are rolled.
+  chooseExertion(spend) {
+    const p = this.state.pending;
+    if (p?.type !== "resolution") return false;
+    if (p.step === "attack-exertion") {
+      const attacker = this.unit(p.attackerId);
+      if (spend && attacker.character.exertion.current > 0) { attacker.character.exertion.current -= 1; p.attack.exertion = true; }
+      p.step = "attack-roll";
+    } else if (p.step === "defense-exertion") {
+      const target = this.unit(p.targetId);
+      if (spend && target.character.exertion.current > 0) { target.character.exertion.current -= 1; p.defense.exertion = true; }
+      p.step = "defense-roll";
+    } else return false;
+    this.emit({ type: "pending", pending: p });
+    return true;
+  }
+
+  submitRoll(results) {
+    const p = this.state.pending;
+    if (p?.type !== "resolution") return false;
+    const attacker = this.unit(p.attackerId);
+    const target = this.unit(p.targetId);
+    const A = attacker.character;
+    const T = target.character;
+
+    if (p.step === "attack-roll") {
+      const check = checkTotal({ results, skill: skillLevel(A, "Melee"), modifier: ACTIONS.punch.toHitAdvantage, corePenalty: corePenalty(A) });
+      p.attack = { ...p.attack, results, check };
+      p.step = !target.defeated && T.exertion.current > 0 ? "defense-exertion" : "defense-roll";
+      this.log(`${A.name} To-Hit ${check.total}`, { kind: "roll", unitId: A.id, detail: [rollMath("DEX", "MEL", results, check, { ADV: ACTIONS.punch.toHitAdvantage })] });
+      this.emit({ type: "pending", pending: p });
+      return true;
+    }
+
+    if (p.step === "defense-roll") {
+      const phase = p.targetPhase;
+      const check = checkTotal({
+        results, skill: skillLevel(T, "Dodge"), modifier: CONFIG.dodgeModifierByPhase[phase] ?? 0,
+        corePenalty: corePenalty(T), discardHighest: phase === "recovery",
+      });
+      p.defense = { ...p.defense, results, check };
+      const outcome = resolveOpposed(
+        { total: p.attack.check.total, isPC: A.team === "pc", attributeRating: attributeRating(A, "DEX"), skillLevel: skillLevel(A, "Melee"), dice: p.attack.check.remaining, cha: attributeRating(A, "CHA") },
+        { total: check.total, isPC: T.team === "pc", attributeRating: attributeRating(T, "REA"), skillLevel: skillLevel(T, "Dodge"), dice: check.remaining, cha: attributeRating(T, "CHA") },
+        () => this.rng() < 0.5,
+      );
+      p.outcome = outcome;
+      this.log(`${T.name} Dodge ${check.total} (${phase.toUpperCase()} ${signed(CONFIG.dodgeModifierByPhase[phase] ?? 0)}${phase === "recovery" ? ", drop high die" : ""})`, {
+        kind: "roll", unitId: T.id, detail: [rollMath("REA", "DDG", results, check, { PHS: CONFIG.dodgeModifierByPhase[phase] ?? 0 })],
+      });
+      const vs = `ATK ${p.attack.check.total} vs DEF ${check.total}${outcome.tieStep ? ` · tie → ${outcome.tieStep}` : ""}`;
+      if (outcome.winner === "defender") {
+        this.log(outcome.criticalFailure ? `${A.name} → Punch CRITICAL FAIL` : `${T.name} dodges.`, {
+          kind: "miss", unitId: A.id, detail: [vs + (outcome.criticalFailure ? ` · DEF ≥ 2×ATK` : "")],
+        });
+        this.afterAttack(attacker);
+        return true;
+      }
+      p.step = "damage-roll";
+      this.log(outcome.critical ? `${A.name} → Punch CRITICAL HIT` : `${A.name} → Punch HITS`, {
+        kind: outcome.critical ? "crit" : "hit", unitId: A.id, detail: [vs + (outcome.critical ? ` · ATK ≥ 2×DEF` : "")],
+      });
+      this.emit({ type: "pending", pending: p });
+      return true;
+    }
+
+    if (p.step === "damage-roll") {
+      const raw = damageSum(results);
+      const damage = computeDamage({ raw, strRating: attributeRating(A, "STR"), critical: p.outcome.critical, targetPhase: p.targetPhase });
+      const threshold = hpThreshold(T);
+      const before = { ...T.hp };
+      const applied = applyDamage(T.hp, damage.applied, threshold);
+      T.hp = applied.hp;
+      p.damage = { results, damage, applied };
+      this.log(`${A.name} → ${T.name} ${damage.applied.toLocaleString()} dmg`, {
+        kind: p.outcome.critical ? "crit" : "hit", unitId: A.id,
+        detail: [
+          `STR ${results.join("+")}=${raw} ×${fmt(damage.str, 1)} STR${damage.crit > 1 ? " ×2 CRIT" : ""}${damage.phase !== 1 ? ` ×${damage.phase} ${p.targetPhase.toUpperCase()}` : ""} = ${fmt(damage.exact, 2)} → ${damage.applied}`,
+          `vs T${threshold ?? 1}: broke ${applied.stabilityLost} ○ ${applied.coreLost} ✕${applied.excessIgnored ? ", excess ignored" : ""} · ${T.hp.stability}○ ${T.hp.core}✕ left`,
+        ],
+      });
+      this.emit({ type: "damage", attackerId: A.id, targetId: T.id, amount: damage.applied, critical: p.outcome.critical, before, after: { ...T.hp } });
+      if (applied.defeated) this.defeat(target);
+      else if (damage.applied > 0 && ["preparation", "execution"].includes(target.phase) && !target.awaitingResolution) this.interrupt(target);
+      this.afterAttack(attacker);
+      return true;
+    }
+    return false;
+  }
+
+  interrupt(unit) {
+    const wasMoving = unit.action?.id === "move";
+    this.log(`${unit.character.name}'s ${wasMoving ? "move" : "action"} is interrupted! Decision → 0%`, { kind: "warn", unitId: unit.id });
+    this.toDecision(unit, 0);
+    if (wasMoving) this.layoutHex(this.hexOf(unit));
+  }
+
+  defeat(unit) {
+    unit.defeated = true;
+    unit.phase = "defeated";
+    unit.action = null;
+    unit.ready = false;
+    unit.awaitingResolution = false;
+    this.state.queue = this.state.queue.filter((id) => id !== unit.id);
+    this.log(`${unit.character.name} is down.`, { kind: "defeat", unitId: unit.id });
+    this.emit({ type: "defeat", unitId: unit.id });
+    // A victory banner appears when one side is down; the clock keeps running
+    // until the GM clicks End Combat. Simultaneous knockouts become a draw.
+    const alive = (team) => this.state.units.some((u) => u.character.team === team && !u.defeated);
+    const pc = alive("pc");
+    const npc = alive("npc");
+    const victory = pc && npc ? null : pc ? "pc" : npc ? "npc" : "draw";
+    if (victory !== this.state.victory) {
+      this.state.victory = victory;
+      this.emit({ type: "victory", side: victory });
+    }
+  }
+
+  // The attack is finished: the attacker moves on to Recovery (even if
+  // defeated by a simultaneous punch, they stay down).
+  afterAttack(attacker, { advance = true } = {}) {
+    attacker.awaitingResolution = false;
+    if (this.state.pending?.type === "resolution") this.state.pending = null;
+    if (!attacker.defeated) this.enterPhase(attacker, "recovery");
+    this.emit({ type: "resolved", attackerId: attacker.id });
+    if (advance) this.startNextPending();
+  }
+}
+
+function newUnit(character) {
+  return { id: character.id, character, pos: null, facing: 0, ...freshCombatFields() };
+}
+
+function freshCombatFields() {
+  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, defeated: false };
+}
+
+function phaseSeconds(timing) {
+  return { preparation: timing.preparation?.seconds ?? 0, execution: timing.execution?.seconds ?? 0, recovery: timing.recovery?.seconds ?? 0 };
+}
+
+export function fmt(value, digits = 2) {
+  return Number(value).toFixed(digits);
+}
+
+function signed(value) {
+  return value >= 0 ? `+${value}` : String(value);
+}
+
+// Terminal-style roll math, e.g. "DEX+MEL=3/1~Ttwo=3+1,MEL=1,ADV=+2,CORE=-0 → 7"
+function rollMath(attr, skill, results, check, extras) {
+  const parts = [`${attr}+${skill}=${results.join("/")}`];
+  if (check.discarded.length) parts.push(`DROP=${check.discarded.join("")}`);
+  parts.push(`~Ttwo=${check.kept.join("+") || "0"}`);
+  const mods = [`${skill}=${check.skill}`, ...Object.entries(extras).map(([k, v]) => `${k}=${signed(v)}`)];
+  if (check.corePenalty) mods.push(`CORE=-${check.corePenalty}`);
+  return `${parts.join("")},${mods.join(",")} → ${check.total}${check.emptied ? " (no dice left)" : ""}`;
+}

@@ -1,0 +1,199 @@
+// Vector rules: derived stats, stopwatch timing, opposed rolls, damage.
+// Pure functions only. Every number comes from CONFIG or the character.
+import { CONFIG, ACTIONS, ATTRIBUTES, ALL_SKILLS } from "./config.js";
+import { dicePoolForRating, largestDie, ratingForDice } from "./dice.js";
+
+// ---------- Characters ----------------------------------------------------
+
+export function attributeRating(character, key) {
+  const attribute = character.attributes[key];
+  return attribute ? ratingForDice(attribute.dice) : 1;
+}
+
+export function attributeDice(character, key) {
+  return character.attributes[key]?.dice || [4];
+}
+
+export function skillLevel(character, name) {
+  return Number(character.skills?.[name]) || 0;
+}
+
+// HTH Threshold = HTH Rating x the largest face in the HTH pool.
+// Returns null while HTH is hidden (each damage point removes one mark).
+export function hpThreshold(character) {
+  const hth = character.attributes.HTH;
+  if (!hth || !hth.visible) return null;
+  return ratingForDice(hth.dice) * largestDie(hth.dice);
+}
+
+export function exertionMax(character) {
+  const wil = character.attributes.WIL;
+  if (!wil || !wil.visible) return 0;
+  return CONFIG.exertion.base + Math.floor(ratingForDice(wil.dice) / CONFIG.exertion.perWillpower);
+}
+
+export function decisionSpeed(character) {
+  const { attributeWeight, skillWeight } = CONFIG.decisionSpeed;
+  return attributeRating(character, "REA") * attributeWeight + skillLevel(character, "Initiative") * skillWeight;
+}
+
+export function commandWindowSeconds(character) {
+  const { attributeWeight, skillWeight } = CONFIG.commandWindow;
+  return attributeRating(character, "INT") * attributeWeight + skillLevel(character, "Awareness") * skillWeight;
+}
+
+export function moveSpeed(character) {
+  return Math.ceil(attributeRating(character, "DEX") / 2) + skillLevel(character, "Athletics");
+}
+
+export function corePenalty(character) {
+  return Math.max(0, CONFIG.coreMarks - character.hp.core);
+}
+
+// The naked-combat playtest fighters: every Attribute visible at one base
+// Rating (cheapest dice), every Skill at Level 1, unarmed, no gear.
+export function makeDuelFighter({ id, name, team, rating, sprite, color }) {
+  const attributes = {};
+  for (const key of ATTRIBUTES) attributes[key] = { dice: dicePoolForRating(rating), visible: true };
+  const skills = Object.fromEntries(ALL_SKILLS.map((skill) => [skill, 1]));
+  const character = {
+    id, name, team, sprite, color, baseRating: rating,
+    attributes, skills,
+    hp: { stability: CONFIG.stabilityMarks, core: CONFIG.coreMarks },
+    exertion: { current: 0, max: 0 },
+  };
+  character.exertion.max = exertionMax(character);
+  character.exertion.current = character.exertion.max;
+  return character;
+}
+
+export function restoreFighter(character) {
+  character.hp = { stability: CONFIG.stabilityMarks, core: CONFIG.coreMarks };
+  character.exertion.max = exertionMax(character);
+  character.exertion.current = character.exertion.max;
+}
+
+// ---------- Stopwatch timing (235-point rule) -------------------------------
+
+export function phaseReductionPoints(attribute, skill) {
+  const { pointsPerAttributeLevel, pointsPerSkillLevel } = CONFIG.phaseReduction;
+  return pointsPerAttributeLevel * (attribute - 1) + pointsPerSkillLevel * Math.max(0, skill - 1);
+}
+
+export function phaseSeconds(baseSeconds, attribute, skill) {
+  const { benchmarkPoints, benchmarkReduction, minimumSeconds } = CONFIG.phaseReduction;
+  const points = phaseReductionPoints(attribute, skill);
+  return Math.max(minimumSeconds, baseSeconds - (benchmarkReduction * points) / benchmarkPoints);
+}
+
+// Phase durations for an action, in combat seconds, with the reasons.
+export function actionTiming(character, actionId, extra = {}) {
+  const action = ACTIONS[actionId];
+  const timing = {};
+  for (const phase of ["preparation", "execution", "recovery"]) {
+    const spec = action.phases[phase];
+    if (!spec) continue;
+    if (spec.fixed) {
+      timing[phase] = { seconds: spec.base, base: spec.base, reduction: 0, causes: [] };
+      continue;
+    }
+    const attribute = attributeRating(character, spec.attribute);
+    const skill = skillLevel(character, spec.skill);
+    const seconds = phaseSeconds(spec.base, attribute, skill);
+    timing[phase] = {
+      seconds, base: spec.base, reduction: spec.base - seconds,
+      causes: [`${spec.attribute} ${attribute}`, `${spec.skill} ${skill}`],
+    };
+  }
+  if (actionId === "move") {
+    const seconds = extra.travelSeconds ?? 0;
+    timing.execution = { seconds, base: seconds, reduction: 0, causes: [`Move Speed ${moveSpeed(character)}`] };
+  }
+  const total = ["preparation", "execution", "recovery"].reduce((sum, phase) => sum + (timing[phase]?.seconds || 0), 0);
+  return { ...timing, total };
+}
+
+export function travelSeconds(character, distanceHexes) {
+  const speed = Math.max(0.1, moveSpeed(character));
+  return (CONFIG.secondsPerMoveSpeed * distanceHexes) / speed;
+}
+
+// ---------- Opposed rolls ------------------------------------------------------
+
+// side = { total, isPC, attributeRating, skillLevel, dice (results used), cha }
+// coinFlip() returns true when the attacker wins the flip.
+export function resolveOpposed(attacker, defender, coinFlip = () => Math.random() < 0.5) {
+  const a = attacker.total;
+  const d = defender.total;
+  if (a !== d) {
+    const attackerWins = a > d;
+    return {
+      winner: attackerWins ? "attacker" : "defender",
+      tieStep: null,
+      critical: attackerWins && a >= 2 * d,
+      criticalFailure: !attackerWins && d >= 2 * a,
+    };
+  }
+  const result = (winner, tieStep) => ({ winner, tieStep, critical: false, criticalFailure: false });
+  if (attacker.isPC !== defender.isPC) return result(attacker.isPC ? "attacker" : "defender", "PC beats NPC");
+  if (attacker.attributeRating !== defender.attributeRating) {
+    return result(attacker.attributeRating > defender.attributeRating ? "attacker" : "defender", "higher Attribute");
+  }
+  if (attacker.skillLevel !== defender.skillLevel) {
+    return result(attacker.skillLevel > defender.skillLevel ? "attacker" : "defender", "higher Skill");
+  }
+  const aDice = [...attacker.dice].sort((x, y) => y - x);
+  const dDice = [...defender.dice].sort((x, y) => y - x);
+  for (let index = 0; index < 4; index += 1) {
+    const ad = aDice[index];
+    const dd = dDice[index];
+    if (ad === undefined && dd === undefined) break;
+    const ordinal = ["highest", "second", "third", "fourth"][index];
+    if (ad === undefined) return result("defender", `${ordinal} die`);
+    if (dd === undefined) return result("attacker", `${ordinal} die`);
+    if (ad !== dd) return result(ad > dd ? "attacker" : "defender", `${ordinal} die`);
+  }
+  if (attacker.cha !== defender.cha) return result(attacker.cha > defender.cha ? "attacker" : "defender", "higher Charm");
+  return result(coinFlip() ? "attacker" : "defender", "coin flip");
+}
+
+// ---------- Damage ------------------------------------------------------------
+
+export function strengthMultiplier(rating) {
+  return 1 + 0.1 * rating * (rating - 1);
+}
+
+// Applied damage = floor(raw x STR multiplier x critical x target-phase).
+export function computeDamage({ raw, strRating, critical, targetPhase }) {
+  const str = strengthMultiplier(strRating);
+  const crit = critical ? CONFIG.criticalMultiplier : 1;
+  const phase = CONFIG.damageMultiplierByPhase[targetPhase] ?? 1;
+  const exact = raw * str * crit * phase;
+  return { raw, str, crit, phase, exact, applied: Math.floor(exact + 1e-9) };
+}
+
+// Erase Stability then Core marks. Each mark absorbs up to its Threshold
+// from this hit; any positive remainder erases the next mark.
+// While HTH is hidden (threshold null) each point of damage erases one mark.
+export function applyDamage(hp, amount, threshold) {
+  const perMark = threshold ?? 1;
+  let remaining = Math.max(0, Math.floor(amount));
+  let stability = hp.stability;
+  let core = hp.core;
+  let stabilityLost = 0;
+  let coreLost = 0;
+  while (remaining > 0 && stability + core > 0) {
+    if (stability > 0) { stability -= 1; stabilityLost += 1; }
+    else { core -= 1; coreLost += 1; }
+    remaining -= perMark;
+  }
+  return {
+    hp: { stability, core },
+    stabilityLost,
+    coreLost,
+    excessIgnored: Math.max(0, remaining),
+    defeated: core <= 0 && hp.core > 0,
+  };
+}
+
+export { dicePoolForRating };
