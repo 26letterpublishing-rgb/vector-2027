@@ -967,8 +967,54 @@ function typeLogo() {
   const step = () => {
     logo.firstChild.textContent = word.slice(0, i);
     if (i++ < word.length) setTimeout(step, 70 + Math.random() * 60);
+    else app.logoReady = true;
   };
   step();
+}
+
+// While combat is frozen waiting on someone, the title shows who and what
+// it is waiting for (in red: the game is stopped and needs attention).
+// When the clock is running, or outside combat, it shows VECTOR.
+function waitingText() {
+  const s = combat.state;
+  if (s.status !== "running") return null;
+  if (s.paused) return { main: "PAUSED BY GM", sub: "" };
+  if (app.rolling) return { main: "ROLLING DICE…", sub: "" };
+  const p = s.pending;
+  if (!p) return null;
+  const name = (id) => combat.unit(id).character.name.toUpperCase();
+  if (p.type === "decision") {
+    if (p.expired) return null; // the clock is running again (others at 0.2×)
+    const secs = p.commandRemaining != null ? ` · ${Math.ceil(p.commandRemaining)}s` : "";
+    return { main: `WAITING · ${name(p.unitId)}`, sub: `CHOOSE ACTION${secs}` };
+  }
+  const steps = {
+    "attack-exertion": [p.attackerId, "ROLL TO-HIT"],
+    "defense-exertion": [p.targetId, "ROLL DODGE"],
+    "damage-confirm": [p.attackerId, "ROLL DAMAGE"],
+  };
+  const step = steps[p.step];
+  if (step) return { main: `WAITING · ${name(step[0])}`, sub: step[1] };
+  return { main: "RESOLVING…", sub: "" };
+}
+
+function renderLogo() {
+  if (!app.logoReady) return;
+  const w = waitingText();
+  const key = w ? `${w.main}|${w.sub}` : "VECTOR";
+  if (key === app.logoKey) return;
+  const logo = $("logo");
+  const stateChanged = (app.logoKey || "").split("|")[0] !== key.split("|")[0];
+  app.logoKey = key;
+  if (!w) {
+    logo.className = "logo";
+    logo.innerHTML = `<span>VECTOR</span><span class="cursor"></span>`;
+  } else {
+    logo.className = "logo waiting";
+    logo.innerHTML = `<span class="w-main">${escapeHtml(w.main)}</span>${w.sub ? `<span class="w-sub">${escapeHtml(w.sub)}</span>` : ""}`;
+  }
+  // New information glitches in; a ticking countdown just updates.
+  if (stateChanged) { logo.classList.remove("glitch-in"); void logo.offsetWidth; logo.classList.add("glitch-in"); }
 }
 
 let last = performance.now();
@@ -983,6 +1029,7 @@ function frame(now) {
   renderRings(dt);
   renderMap(now);
   renderClock();
+  renderLogo();
   renderActionBox();
   history.tick(dt);
   renderTelemetry();

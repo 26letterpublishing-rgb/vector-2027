@@ -84,6 +84,15 @@ button:disabled { cursor: default; }
   color: var(--green-3); text-shadow: 0 0 12px rgba(74, 222, 128, .55);
   mix-blend-mode: screen;
 }
+/* In combat, while the game waits on someone, the title says who and what. */
+.logo.waiting {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  letter-spacing: .14em; padding-left: .14em; color: #ffd6d3; text-shadow: 0 0 10px rgba(255, 59, 48, .55);
+  max-width: calc(100% - 140px); text-align: center; line-height: 1.1;
+}
+.logo.waiting .w-main { font-size: 15px; font-weight: 800; color: #ff6b62; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; animation: waitPulse 1.4s ease-in-out infinite; }
+.logo.waiting .w-sub { font-size: 11.5px; font-weight: 700; color: #ffd6d3; letter-spacing: .18em; }
+@keyframes waitPulse { 50% { opacity: .6; } }
 .logo .cursor { display: inline-block; width: .55em; height: .8em; background: var(--green); margin-left: .1em; vertical-align: -.05em; animation: blink 1s steps(1) infinite; }
 
 /* ---------- view bar ---------- */

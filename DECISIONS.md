@@ -25,6 +25,15 @@ sounds for now, and confirmed red/black for CRITICAL FAIL.
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 (w) — Title shows what the game is waiting for
+- During combat, whenever the clock is frozen waiting on someone, the big
+  VECTOR title is replaced by a red, pulsing line: "WAITING · <NAME>" over
+  "CHOOSE ACTION · <Command Window seconds>", "ROLL TO-HIT", "ROLL DODGE" or
+  "ROLL DAMAGE". It shows "ROLLING DICE…" while the dice animate and "PAUSED BY GM"
+  when paused. It glitches in when the state changes.
+- When the clock is running (including after a Command Window expires and others
+  move at 0.2×), during setup and after combat ends, it shows VECTOR.
+
 ## 2026-11-28 (v) — ATB colour and the ring stopwatch (replaces the hex stopwatch)
 - **ATB Color** picker in the character sheet's **Network** tab (like Spaceship
   Architect's character "ATB Color"). It paints the ring around that character on
