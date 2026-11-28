@@ -1069,7 +1069,10 @@ function renderRings(dt, show = null) {
       if (left > 0 && left <= URGENT_SECONDS) urgent[u.id] = left;
     }
   }
-  const svg = ringSVG(units, { rotation: ring.rotation, raise: ring.raise, pops: show?.pops || [], urgent });
+  // The fighter choosing right now pulses while everyone waits.
+  const p = combat.state.pending;
+  const active = !show && combat.state.status === "running" && p?.type === "decision" ? p.unitId : null;
+  const svg = ringSVG(units, { rotation: ring.rotation, raise: ring.raise, pops: show?.pops || [], urgent, active, now: performance.now() });
   if (svg !== app.ringSvg) { $("ring").innerHTML = svg; app.ringSvg = svg; }
   // The ring grows while the show is on, and jolts each time a mark breaks.
   const wrap = $("ring").closest(".ring-wrap");

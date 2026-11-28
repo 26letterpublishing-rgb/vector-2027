@@ -93,3 +93,10 @@ test("about to act: the slice flashes faster and faster in the last 3 seconds", 
   assert.ok(first >= 1 && first <= 2, `first second: ${first}`);
   assert.ok(last >= 6, `last second: ${last}`);
 });
+test("choosing now: the slice breathes once every 1.4 s", async () => {
+  const { activePulse, PULSE_SECONDS } = await import("../public/js/ui/rings.js");
+  assert.equal(PULSE_SECONDS, 1.4);
+  assert.ok(activePulse(0) < 1e-9);
+  assert.ok(Math.abs(activePulse(700) - 1) < 1e-9, "brightest half-way");
+  assert.ok(activePulse(1400) < 1e-9, "back to dim after one breath");
+});

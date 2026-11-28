@@ -163,7 +163,13 @@ export function urgentFlash(left) {
 
 // pops: [{ unitId, type: "S"|"C", index, t }] marks breaking right now.
 // urgent: { unitId: seconds until their meter fills } (only the last few).
-export function ringSVG(units, { rotation = 0, raise = {}, pops = [], urgent = {} } = {}) {
+// The fighter choosing right now (everyone else waits, the clock is stopped):
+// their slice's inner colours pulse gently, like breathing (Jason, 2026-11-28).
+export const PULSE_SECONDS = 1.4;
+export const activePulse = (nowMs) => (1 - Math.cos((2 * Math.PI * nowMs) / (PULSE_SECONDS * 1000))) / 2;
+
+// active: the unit choosing now; now: performance.now() for its pulse.
+export function ringSVG(units, { rotation = 0, raise = {}, pops = [], urgent = {}, active = null, now = 0 } = {}) {
   const n = Math.max(1, units.length);
   const span = 360 / n;
   const layers = units.map((unit, i) => {
@@ -211,6 +217,12 @@ export function ringSVG(units, { rotation = 0, raise = {}, pops = [], urgent = {
     }
     // Lighting on the top face: a soft highlight from the upper left.
     face += `<path d="${sectorPath(a, b, RX, RY, top)}" fill="url(#rlFace)" pointer-events="none"/>`;
+    // Choosing now: the inner colours breathe (brighter, then back), with a
+    // soft glow at the inner edge in their own colour.
+    if (active === unit.id && !unit.defeated) {
+      const p = activePulse(now);
+      face += `<path d="${sectorPath(a, b, IRX, IRY, top)}" fill="#fff" fill-opacity="${(p * 0.28).toFixed(3)}" stroke="${c.color}" stroke-opacity="${(0.4 + p * 0.6).toFixed(3)}" stroke-width="${(1 + p * 1.8).toFixed(2)}" pointer-events="none"/>`;
+    }
     // About to act: only the inner colours of the slice flash, faster and
     // faster (Jason: "Just have the inner colors flash, not the whole thing").
     if (urgent[unit.id] != null && !unit.defeated) {

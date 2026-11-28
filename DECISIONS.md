@@ -1166,6 +1166,12 @@ that?" Then: "Just have the inner colors flash, not the whole thing."
   smoothly to about 7 a second at the end. Rim, outline and wall stay put.
 - Every fighter (PCs and NPCs). Only while the combat clock is running (not
   paused, nobody choosing, no damage show); stops once they're up.
+- **Choosing now** (Jason: "During an active players turn, while others are
+  waiting for them to make decisions and the timer is paused, can you have
+  their slice of the pie pulsate?"): the choosing fighter's inner colours
+  breathe, brighter and back once every 1.4 s, with a soft glow in their own
+  colour at the inner edge. Calmer than the about-to-act flash; stops when
+  they choose (or a damage show starts).
 
 ## Decision ring lighting (2026-11-28)
 Jason: "Can you add subtle lighting to the ring? I'd like it to look more 3
