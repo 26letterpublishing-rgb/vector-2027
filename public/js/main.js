@@ -1314,7 +1314,7 @@ function renderSheet() {
     html = vitalsHTML(c);
     if (!guest && !ENCOUNTER) {
       html += `<div class="setting dmg-preview"><div>Preview damage show<small>Explore Features only: plays a sample hit on ${escapeHtml(c.name)} (no HP is lost).</small></div>
-        <div class="dmg-preview-btns">${DAMAGE_PREVIEWS.map((p, i) => `<button class="btn" data-dmg-preview="${i}">${p.label}</button>`).join("")}</div></div>`;
+        <div class="dmg-preview-btns">${DAMAGE_PREVIEWS.map((p, i) => `<button type="button" class="chip-btn" data-dmg-preview="${i}">${p.label}</button>`).join("")}</div></div>`;
     }
     app.vitalsStart = performance.now();
   } else if (tab === "actions") {
