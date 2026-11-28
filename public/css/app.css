@@ -686,3 +686,6 @@ body.reduced .dmg-num, body.reduced .dmg-num::before, body.reduced .dmg-num::aft
 .mini-map svg { display: block; width: 100%; height: auto; }
 .mini-map .mm-arena { fill: #0d1812; stroke: #2f4236; stroke-width: 6; }
 .mini-map .mm-view { fill: rgba(74, 222, 128, .08); stroke: #4ade80; stroke-width: 6; }
+/* GM Command Window bonus (fight Settings). */
+.cw-bonus { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 12px var(--mono); }
+.cw-bonus input { width: 64px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--border); background: #07100b; color: var(--text); font: 12px var(--mono); text-align: center; }

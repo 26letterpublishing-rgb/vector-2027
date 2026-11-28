@@ -43,7 +43,30 @@ export class Combat {
       log: [],
       seq: 0,
       arena: { cols: board.cols, rows: board.rows }, // shared with phones in snapshots
+      commandWindowBonus: 0,    // GM: extra seconds on every PC's Command Window
     };
+  }
+
+  // Spaceship Architect's "Universal Bonus": the GM gives every PC extra
+  // seconds to choose (for tables that don't want to rush players). 0-3600.
+  // A PC who is choosing right now gets the difference at once.
+  setCommandWindowBonus(seconds) {
+    const next = Math.max(0, Math.min(3600, Math.round(Number(seconds) || 0)));
+    const s = this.state;
+    const delta = next - (s.commandWindowBonus || 0);
+    s.commandWindowBonus = next;
+    const p = s.pending;
+    if (delta && p?.type === "decision" && p.commandTotal != null) {
+      p.commandTotal = Math.max(0, p.commandTotal + delta);
+      p.commandRemaining = Math.max(0, Math.min(p.commandTotal, p.commandRemaining + delta));
+    }
+    this.emit({ type: "commandBonus", seconds: next });
+    return next;
+  }
+
+  // A PC's full Command Window, including the GM's bonus.
+  commandWindowFor(character) {
+    return character.team === "pc" ? commandWindowSeconds(character) + (this.state.commandWindowBonus || 0) : null;
   }
 
   // GM: change the arena size before a fight (setup only). The board object
@@ -328,7 +351,7 @@ export class Combat {
     while (s.queue.length) {
       const unit = this.unit(s.queue[0]);
       if (!unit || unit.defeated || !unit.ready) { s.queue.shift(); continue; }
-      const commandSeconds = unit.character.team === "pc" ? commandWindowSeconds(unit.character) : null;
+      const commandSeconds = this.commandWindowFor(unit.character);
       // A character returning from Hold keeps the Command Window time they had left.
       const carried = unit.commandCarry != null && commandSeconds != null ? Math.min(commandSeconds, unit.commandCarry) : commandSeconds;
       unit.commandCarry = null;

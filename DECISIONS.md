@@ -25,6 +25,23 @@ sounds for now, and confirmed red/black for CRITICAL FAIL.
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 — GM Command Window bonus; colour-coded GM tabs
+- **Command Window bonus** (Jason, copying Spaceship Architect's "Universal Bonus (seconds)"):
+  the GM adds 0–3600 extra seconds to every PC's Command Window, for tables that don't want to
+  rush players. NPCs still have no window.
+  - Set it in the lobby's **Encounter** tab or in the fight's **Settings** (GM only; changeable
+    mid-fight).
+  - It is saved on the GM's computer, so every fight they run uses it.
+  - As in SA, a PC who is choosing when it changes gets the difference at once.
+  - Phones get it through the fight state. The history notes each change.
+  - The Vitals tab shows the total and says it includes the GM's bonus. From INT 3 the formula
+    adds "+ GM bonus N".
+- **GM tabs are colour-coded:** Party green, Encounter magenta (red stays reserved for urgent
+  alerts), NPCs orange, Prompt & Give cyan, and Network yellow (the same yellow as the player's
+  Network tab). Each tab has a coloured top bar and tinted text. The open tab and its panel's
+  border and headings take its colour.
+- Custom arena sizes run up to 32 × 16 hexes (Jason asked; the cap can be raised).
+
 ## 2026-11-28 — Arena sizes and the auto-zoom camera
 Jason: the GM needs tools to expand the combat area for larger arenas; the map zooms out, and
 the view zooms in and out automatically as characters get closer.

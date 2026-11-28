@@ -116,9 +116,18 @@ function encounterHTML(ui) {
       <label class="seg-opt ${arenaPreset(g.enc.arena) ? "" : "on"}"><b>Custom</b><small><input type="number" data-enc-arena-cols min="${ARENA_LIMITS.cols[0]}" max="${ARENA_LIMITS.cols[1]}" value="${g.enc.arena.cols}" aria-label="Arena width"> × <input type="number" data-enc-arena-rows min="${ARENA_LIMITS.rows[0]}" max="${ARENA_LIMITS.rows[1]}" value="${g.enc.arena.rows}" aria-label="Arena height"></small></label>
     </div>
     <small class="fine">Bigger arenas zoom the map out; it zooms back in automatically as fighters close in. You can still change it on the fight's setup screen.</small>
+    <h2>Command Window bonus <span class="count">${cwBonus() ? `+${cwBonus()}s for every PC` : "off"}</span></h2>
+    <label class="field cw-field">Extra seconds for every PC to choose an action (for tables that don't want to rush players)<span><input type="number" data-cw-bonus min="0" max="3600" step="1" value="${cwBonus()}"> s</span></label>
+    <small class="fine">Saved on this computer for every fight you run. You can also change it mid-fight in the fight's Settings.</small>
     <button class="menu-btn primary start-combat" type="button" data-enc-start ${total < 2 ? "disabled" : ""}>Start Combat<small>${total} fighter${total === 1 ? "" : "s"} · every player's screen moves to the fight</small></button>
     ${why ? `<div class="menu-msg">${why}</div>` : ""}
   </div>`;
+}
+
+// The GM's Command Window bonus (shared with the fight screen's Settings).
+const CW_BONUS_KEY = "vector.commandWindowBonus";
+function cwBonus() {
+  try { return Math.max(0, Math.min(3600, Math.round(Number(localStorage.getItem(CW_BONUS_KEY)) || 0))); } catch { return 0; }
 }
 
 // What the GM picked, ready for buildEncounter().
@@ -247,6 +256,11 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
     keepScroll();
   }));
   root.querySelectorAll("[data-enc-mode]").forEach((b) => b.addEventListener("click", () => { g.enc.mode = b.dataset.encMode; keepScroll(); }));
+  root.querySelector("[data-cw-bonus]")?.addEventListener("change", (e) => {
+    const seconds = Math.max(0, Math.min(3600, Math.round(Number(e.target.value) || 0)));
+    try { localStorage.setItem(CW_BONUS_KEY, String(seconds)); } catch { /* storage may be blocked */ }
+    keepScroll();
+  });
   root.querySelectorAll("[data-enc-arena]").forEach((b) => b.addEventListener("click", () => {
     const [cols, rows] = b.dataset.encArena.split("x").map(Number);
     g.enc.arena = { cols, rows };

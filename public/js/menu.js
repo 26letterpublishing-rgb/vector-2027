@@ -186,7 +186,7 @@ function gmHTML() {
       <div class="join-links"><div class="kicker">players open</div>${joinLinks(h.code).map((l) => `<code>${escapeHtml(l)}</code>`).join("")}<small>or Join a Game on the menu with the code. Same Wi-Fi as this computer.</small></div>
     </header>
     ${gmTabBarHTML(ui)}
-    <div class="gm-tab-body">${gmTabHTML(ui, { partyHTML })}</div>
+    <div class="gm-tab-body" data-gm-body="${escapeHtml(ui.gm?.tab || "party")}">${gmTabHTML(ui, { partyHTML })}</div>
   </section>`;
 }
 

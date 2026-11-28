@@ -963,6 +963,28 @@ function renderMap(now) {
 }
 $("arenaAll")?.addEventListener("click", () => { app.wholeArena = !app.wholeArena; });
 
+// GM: Command Window bonus (Spaceship Architect's "Universal Bonus"). Saved on
+// the GM's computer, so every fight they run uses it; phones see it in the
+// fight state.
+const CW_BONUS_KEY = "vector.commandWindowBonus";
+function loadCommandWindowBonus() {
+  try { return Number(localStorage.getItem(CW_BONUS_KEY)) || 0; } catch { return 0; }
+}
+combat.setCommandWindowBonus(loadCommandWindowBonus());
+const cwInput = $("cwBonus");
+if (cwInput) {
+  cwInput.value = String(combat.state.commandWindowBonus || 0);
+  cwInput.addEventListener("change", () => {
+    if (guest) return;
+    const seconds = combat.setCommandWindowBonus(cwInput.value);
+    cwInput.value = String(seconds);
+    try { localStorage.setItem(CW_BONUS_KEY, String(seconds)); } catch { /* storage may be blocked */ }
+    combat.log(seconds ? `GM: every PC's Command Window gets +${seconds}s.` : "GM: Command Window bonus removed.", { kind: "system" });
+    app.sig = "";
+    if ($("cabinet").classList.contains("open")) renderSheet();
+  });
+}
+
 // ---------- character sheet (filing-cabinet tabs, right edge) ----------
 // Attribute colours from the Codex prototype; CHA takes Charisma's pink and
 // REA takes Luck's amber (the old sheet had Luck and Charisma instead).
@@ -1173,7 +1195,9 @@ function vitalsHTML(c) {
   const marks = `<span class="mark-row">${Array.from({ length: CONFIG.stabilityMarks }, (_, i) => markIconSVG("S", i >= c.hp.stability)).join("")}</span>
     <span class="mark-row">${Array.from({ length: CONFIG.coreMarks }, (_, i) => markIconSVG("C", i >= c.hp.core)).join("")}</span>`;
   const fillSeconds = CONFIG.atbThreshold / Math.max(0.01, decisionSpeed(c));
-  const command = commandWindowSeconds(c);
+  const baseCommand = commandWindowSeconds(c);
+  const cwBonus = combat.state.commandWindowBonus || 0;
+  const command = baseCommand + cwBonus;
   const speed = moveSpeed(c);
   const hthShown = c.attributes.HTH?.visible;
   const hth = attributeRating(c, "HTH");
@@ -1236,7 +1260,8 @@ function vitalsHTML(c) {
       ${calc(c.team === "pc"
         ? `Your time to choose on your turn. If it runs out, everyone else starts moving again at 0.2× speed, and at the next event you lose your turn. Shown at real speed.${at(1, ` ${feeds("INT", "Awareness")}`)}`
         : "Only player characters have a Command Window. The GM's NPCs wait as long as the GM needs.")}
-      ${c.team === "pc" ? at(2, calc(`INT ${attrNum("INT", intR)} × ${CONFIG.commandWindow.attributeWeight} + Awareness ${attrNum("PER", aware)} × ${CONFIG.commandWindow.skillWeight} = ${command}s.`)) : ""}</div>
+      ${c.team === "pc" && cwBonus ? calc(`Includes the GM's bonus: +${cwBonus}s for every PC.`) : ""}
+      ${c.team === "pc" ? at(2, calc(`INT ${attrNum("INT", intR)} × ${CONFIG.commandWindow.attributeWeight} + Awareness ${attrNum("PER", aware)} × ${CONFIG.commandWindow.skillWeight}${cwBonus ? ` + GM bonus ${cwBonus}` : ""} = ${command}s.`)) : ""}</div>
     <div class="vital"><div class="vital-head"><strong>Move Speed ${speed}</strong><span>${fmt(CONFIG.secondsPerMoveSpeed / speed, 2)}s per hex</span></div>
       <svg class="move-demo" viewBox="0 0 ${rowW.toFixed(1)} ${DEMO_HEX_R * 2 + 6}">${hexes}
         <g data-vital="walker"><g transform="rotate(0)"><svg x="-14" y="-14" width="28" height="28" viewBox="0 0 64 64" overflow="hidden" data-vital="walkerFrame"><image href="assets/sprites/${c.sprite}-256x64.png" width="256" height="64" preserveAspectRatio="none"/></svg></g></g>
@@ -1345,7 +1370,7 @@ function updateVitals(now) {
   q("decision")?.style.setProperty("transform", `scaleX(${dP.toFixed(4)})`);
   if (q("decisionText")) q("decisionText").textContent = `${Math.floor(dP * 100)}%`;
   // Command Window: drain, pause empty, repeat.
-  const cmd = commandWindowSeconds(c);
+  const cmd = commandWindowSeconds(c) + (combat.state.commandWindowBonus || 0);
   if (q("command")) {
     const cT = t % (cmd + 0.8);
     const left = Math.max(0, cmd - cT);

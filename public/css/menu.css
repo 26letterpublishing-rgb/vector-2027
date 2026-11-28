@@ -217,9 +217,27 @@ body.reduced .menu-backdrop, body.reduced .cover { animation: none; }
   flex: none; padding: 10px 16px; border: 1px solid transparent; border-bottom: 0; border-radius: 10px 10px 0 0;
   background: none; color: var(--muted); font: 600 13px var(--mono); letter-spacing: .04em; margin-bottom: -1px;
 }
-.gm-tab:hover { color: var(--text); }
-.gm-tab.on { color: var(--green-3); background: rgba(8, 20, 13, .9); border-color: var(--border); border-bottom: 1px solid rgba(8, 20, 13, .9); }
+/* Each GM tab has its own colour (Jason, 2026-11-28): Party green, Encounter
+   magenta (red stays reserved for urgent alerts), NPCs orange, Prompt & Give
+   cyan, Network yellow (as on the player's sheet). */
+.gm-tab[data-gm-tab="party"], [data-gm-body="party"] { --tab: #4ade80; }
+.gm-tab[data-gm-tab="encounter"], [data-gm-body="encounter"] { --tab: #ff3fa4; }
+.gm-tab[data-gm-tab="npcs"], [data-gm-body="npcs"] { --tab: #fb923c; }
+.gm-tab[data-gm-tab="prompt"], [data-gm-body="prompt"] { --tab: #45d7ff; }
+.gm-tab[data-gm-tab="network"], [data-gm-body="network"] { --tab: #f7d85b; }
+.gm-tab { position: relative; color: color-mix(in srgb, var(--tab, var(--green)) 70%, var(--muted)); }
+.gm-tab::before { content: ""; position: absolute; left: 10px; right: 10px; top: 0; height: 2px; border-radius: 2px; background: var(--tab, var(--green)); opacity: .45; }
+.gm-tab:hover { color: color-mix(in srgb, var(--tab, var(--green)) 55%, #fff); }
+.gm-tab.on {
+  color: color-mix(in srgb, var(--tab, var(--green)) 45%, #fff);
+  background: color-mix(in srgb, var(--tab, var(--green)) 10%, rgba(8, 20, 13, .95));
+  border-color: color-mix(in srgb, var(--tab, var(--green)) 55%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--tab, var(--green)) 10%, rgba(8, 20, 13, .95));
+}
+.gm-tab.on::before { left: 0; right: 0; opacity: 1; box-shadow: 0 0 8px var(--tab); }
 .gm-tab-body { margin-top: -6px; }
+.gm-tab-body .gm-panel { border-color: color-mix(in srgb, var(--tab, var(--green)) 45%, transparent); }
+.gm-tab-body .gm-panel h2 { color: color-mix(in srgb, var(--tab, var(--green)) 75%, #fff); }
 .gm-panel { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--border); border-top: 0; border-radius: 0 0 14px 14px; background: rgba(5, 11, 8, .72); }
 .gm-notice { padding: 10px 14px; border-radius: 10px; background: rgba(16, 52, 30, .85); border: 1px solid var(--green); color: var(--green-3); margin: 8px 0; }
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -314,3 +332,6 @@ body.reduced .menu-backdrop, body.reduced .cover { animation: none; }
 .seg-row.arena-row { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
 .seg-row.arena-row .seg-opt { cursor: pointer; }
 .seg-row.arena-row input { width: 42px; padding: 2px 4px; border-radius: 5px; border: 1px solid var(--border); background: #07100b; color: var(--text); font: 11px var(--mono); text-align: center; }
+/* Encounter tab: Command Window bonus. */
+.cw-field span { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; }
+.cw-field input { width: 90px; }
