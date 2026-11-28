@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dicePoolForRating, ratingForDice, checkTotal, damageSum } from "../public/js/engine/dice.js";
 import {
-  phaseSeconds, actionTiming, makeDuelFighter, hpThreshold, exertionMax, decisionSpeed,
+  phaseSeconds, actionTiming, makeDuelFighter, hpThreshold, exertionMax, decisionSpeed, decisionFillSeconds,
   commandWindowSeconds, moveSpeed, resolveOpposed, strengthMultiplier, computeDamage, applyDamage,
 } from "../public/js/engine/rules.js";
 
@@ -72,6 +72,13 @@ test("derived stats for the duel fighters", () => {
   assert.equal(commandWindowSeconds(low), 20);
   assert.equal(moveSpeed(low), 2, "ceil(1/2) + Athletics 1");
   assert.equal(moveSpeed(high), 9, "ceil(16/2) + Athletics 1");
+});
+
+test("Decision never fills faster than the 1 second minimum", () => {
+  const fast = makeDuelFighter({ id: "f", name: "F", team: "pc", rating: 16 });
+  fast.skills.Initiative = 40; // far beyond anything in the duel
+  assert.equal(decisionFillSeconds(fast), 1.0);
+  assert.equal(decisionSpeed(fast), 100);
 });
 
 test("STR multiplier: STR 16 gives x25", () => {

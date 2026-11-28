@@ -34,9 +34,9 @@ export function exertionMax(character) {
 
 // Seconds for the Decision meter to fill from 0% to 100%.
 export function decisionFillSeconds(character) {
-  const { scale, offset, power } = CONFIG.decisionFill;
+  const { scale, offset, power, minimumSeconds = 0 } = CONFIG.decisionFill;
   const x = attributeRating(character, "REA") + skillLevel(character, "Initiative");
-  return scale * Math.pow(Math.max(0.01, x + offset), -power);
+  return Math.max(minimumSeconds, scale * Math.pow(Math.max(0.01, x + offset), -power));
 }
 
 // Decision meter speed in % per second.

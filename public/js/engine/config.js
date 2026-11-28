@@ -11,7 +11,9 @@ export const CONFIG = {
   // Fitted on 2026-11-28 so that, for fighters with Initiative 1,
   // Rating 1 ≈ 16.7 s, Rating 8 ≈ 4.0 s (twice Rating 16) and Rating 16 ≈ 2.0 s.
   // It keeps getting faster above that but never reaches zero.
-  decisionFill: { scale: 59.3734, offset: 0.945, power: 1.174345 },
+  // minimumSeconds: hard floor (Jason, 2026-11-28; matches "about 1 second" in
+  // Character Sheet and Attribute Unlocks r112526).
+  decisionFill: { scale: 59.3734, offset: 0.945, power: 1.174345, minimumSeconds: 1.0 },
   // Hold (Spaceship Architect): the meter waits at this % until Resume.
   holdDecisionPercent: 99,
 

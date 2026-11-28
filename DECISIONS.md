@@ -33,8 +33,12 @@ handoffs where they disagree. Newest rulings at the top of each date.
 - Duel fighters (Initiative 1): 1 = 16.7 s, 2 = 11.8, 3 = 9.1, 4 = 7.3, 5 = 6.1,
   6 = 5.2, 7 = 4.5, **8 = 4.0**, 9 = 3.6, 10 = 3.2, 11 = 2.9, 12 = 2.7, 13 = 2.5,
   14 = 2.3, 15 = 2.1, **16 = 2.0 s**.
-- Beyond the duel range it keeps speeding up but never reaches zero: about
-  1.7 s at x = 20, 1.05 s at x = 30 and 0.5 s at x = 60.
+- Beyond the duel range it keeps speeding up: about 1.7 s at x = 20.
+- **Hard minimum: 1.0 s** (Jason, 2026-11-28). This matches "the minimum target for
+  Decision is about 1 second" in Character Sheet and Attribute Unlocks r112526.
+  No 2 s minimum exists in the documents. The floor is reached around x ≈ 31.
+  Faster play will come from Decision overlap (future INT abilities), not from
+  shrinking Decision further.
 
 ## 2026-11-28 (r) — Attention effects
 - **Begin Combat** is a large button (16 px, wide) and pulses. **Resume Game**
