@@ -25,6 +25,17 @@ sounds for now, and confirmed red/black for CRITICAL FAIL.
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 (t) — Exertion picker in roll popups
+- The To-Hit and Dodge popups use **Spaceship Architect's "Exertion Boost" picker**
+  (character.html `#skillExertionBlock` and character.js `exertionMeterMarkup`
+  with `selectable`) instead of a checkbox. Tapping a lit capsule stages that many
+  points, counted from the right, shown in gold. Tapping it again unstages them.
+  The readout shows "Stage N: +ND12".
+- **More than one Exertion can be spent on a roll** (each adds 1d12), as in
+  Spaceship Architect. Vector's rules don't say whether this is allowed, so it
+  needs Jason's confirmation; a cap of 1 is easy. Spaceship Architect's extra
+  "+1 per point" is not used (Vector's Exertion is d12 only).
+
 ## 2026-11-28 (s) — Decision fill curve
 - Jason wanted a steady curve where Rating 8 takes about twice as long as
   Rating 16, while keeping Rating 1 near 17 s. Replaces "(REA + Initiative) × 3 %/s".

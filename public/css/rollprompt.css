@@ -119,6 +119,26 @@
   border-radius: 6px; padding: 6px 8px; font: inherit;
 }
 
+/* Exertion Boost block (Spaceship Architect character.css .skill-exertion-block,
+   .skill-control-heading, .exertion-meter.selectable rules). The capsules
+   themselves use the .exertion-* styles in vitals.css. */
+.vector-modal .skill-exertion-block { margin-top: 10px; padding: 10px; border: 1px solid #315644; background: rgba(7, 32, 25, .5); border-radius: 6px; }
+.vector-modal .skill-control-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.vector-modal .skill-control-heading > div { display: grid; gap: 2px; }
+.vector-modal .skill-control-heading span { color: #91a8b8; font-size: .66rem; font-weight: 900; text-transform: uppercase; }
+.vector-modal .skill-control-heading small { color: #8ca69d; font-size: .68rem; }
+.vector-modal .skill-control-heading > strong { color: #8ff0d0; font-size: .8rem; text-align: right; }
+/* Capsules are buttons here: strip the glossy button look. */
+.vector-modal .exertion-meter button.exertion-unit {
+  min-height: 32px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; text-shadow: none; overflow: visible;
+}
+.vector-modal .exertion-meter button.exertion-unit::before { display: none; }
+.vector-modal .exertion-meter button.exertion-unit:active { transform: none; }
+.exertion-meter.selectable .exertion-unit.available { cursor: pointer; }
+.exertion-meter.selectable .exertion-unit.available:hover .exertion-charge { filter: brightness(1.18); }
+.exertion-meter.selectable .exertion-unit.selected .exertion-charge { border-color: #ffd86c; background: linear-gradient(180deg, #fff4b8, #ffbd2f 28%, #a45200); box-shadow: inset 0 2px 4px rgba(255, 255, 255, .72), 0 0 12px rgba(255, 187, 40, .62); }
+.exertion-meter.selectable .exertion-unit.selected .exertion-capacity { border-color: #ffe6a1; background: #ffc23f; box-shadow: 0 0 6px rgba(255, 187, 40, .64); }
+
 /* Urgent (red): the game is waiting for this player to respond. */
 .vector-modal.urgent { background: rgba(30, 0, 0, 0.72); }
 .vector-modal.urgent .vector-modal-panel {

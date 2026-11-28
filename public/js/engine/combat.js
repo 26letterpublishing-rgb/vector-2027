@@ -481,7 +481,7 @@ export class Combat {
     this.state.pending = {
       type: "resolution", attackerId, targetId, batchId,
       step: "attack-exertion",
-      attack: { exertion: false }, defense: { exertion: false }, damage: null,
+      attack: { exertion: 0 }, defense: { exertion: 0 }, damage: null,
       targetPhase: this.effectivePhase(target),
     };
     this.emit({ type: "pending", pending: this.state.pending });
@@ -502,10 +502,10 @@ export class Combat {
     const attacker = this.unit(p.attackerId);
     const target = this.unit(p.targetId);
     if (p.step === "attack-roll") {
-      return { roller: attacker.id, purpose: "To-Hit", sides: [...attributeDice(attacker.character, "DEX"), ...(p.attack.exertion ? [CONFIG.exertion.dieSides] : [])] };
+      return { roller: attacker.id, purpose: "To-Hit", sides: [...attributeDice(attacker.character, "DEX"), ...Array(p.attack.exertion || 0).fill(CONFIG.exertion.dieSides)] };
     }
     if (p.step === "defense-roll") {
-      return { roller: target.id, purpose: "Dodge", sides: [...attributeDice(target.character, "REA"), ...(p.defense.exertion ? [CONFIG.exertion.dieSides] : [])] };
+      return { roller: target.id, purpose: "Dodge", sides: [...attributeDice(target.character, "REA"), ...Array(p.defense.exertion || 0).fill(CONFIG.exertion.dieSides)] };
     }
     if (p.step === "damage-roll") {
       return { roller: attacker.id, purpose: "Damage", sides: [...attributeDice(attacker.character, "STR")], damage: true };
@@ -541,7 +541,7 @@ export class Combat {
     if (p?.type !== "resolution") return "";
     const A = this.unit(p.attackerId).character;
     const T = this.unit(p.targetId).character;
-    const pool = (c, key, extra) => `${key} ${diceText(attributeDice(c, key))}${extra ? " + d12 Exertion" : ""}`;
+    const pool = (c, key, extra) => `${key} ${diceText(attributeDice(c, key))}${extra ? ` + ${extra}d12 Exertion` : ""}`;
     const core = (c) => (corePenalty(c) ? ` · Core −${corePenalty(c)}` : "");
     if (p.step === "attack-roll" || p.step === "attack-exertion") return `${pool(A, "DEX", p.attack.exertion)} · keep 2 · Melee +${skillLevel(A, "Melee")} · Punch +${ACTIONS.punch.toHitAdvantage}${core(A)}`;
     if (p.step === "defense-roll" || p.step === "defense-exertion") {
@@ -570,11 +570,11 @@ export class Combat {
     if (p?.type !== "resolution") return false;
     if (p.step === "attack-exertion") {
       const attacker = this.unit(p.attackerId);
-      if (spend && attacker.character.exertion.current > 0) { attacker.character.exertion.current -= 1; p.attack.exertion = true; }
+      const n = exertionCount(spend, attacker.character); attacker.character.exertion.current -= n; p.attack.exertion = n;
       p.step = "attack-roll";
     } else if (p.step === "defense-exertion") {
       const target = this.unit(p.targetId);
-      if (spend && target.character.exertion.current > 0) { target.character.exertion.current -= 1; p.defense.exertion = true; }
+      const n = exertionCount(spend, target.character); target.character.exertion.current -= n; p.defense.exertion = n;
       p.step = "defense-roll";
     } else return false;
     this.emit({ type: "pending", pending: p });
@@ -704,6 +704,12 @@ export class Combat {
     }
     if (advance) this.startNextPending();
   }
+}
+
+// How many Exertion points to spend: true = 1, a number = that many, capped at what the character has.
+function exertionCount(spend, character) {
+  const wanted = spend === true ? 1 : Math.max(0, Math.floor(Number(spend) || 0));
+  return Math.min(wanted, character.exertion.current);
 }
 
 function newUnit(character) {
