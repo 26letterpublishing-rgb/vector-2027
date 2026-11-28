@@ -9,6 +9,7 @@ import { ATTRIBUTES, ALL_SKILLS, CONFIG } from "./config.js";
 import { dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
 import { darkTint } from "./creation.js";
+import { ARMOR_SLOTS } from "./armor.js";
 import { NETWORK_STATS, newNetwork, cleanProfile, clampScore, clampRating, clampCredit } from "./network.js";
 
 export const FILE_FORMAT = "vector-character";
@@ -97,8 +98,26 @@ export function cleanCharacter(raw) {
     c.reverence = int(raw.reverence, 0, REVERENCE_MAX, 0);
   }
   const items = (Array.isArray(raw.items) ? raw.items : []).slice(0, 100)
-    .map((i) => ({ kind: text(i?.kind, 20) || "Item", name: text(i?.name, 80) || "Item", amount: int(i?.amount, 1, 999999, 1), ...(typeof i?.catalogId === "string" && /^[\w-]{1,40}$/.test(i.catalogId) ?{ catalogId: i.catalogId } : {}) }));
+    .map((i) => {
+      const item = { kind: text(i?.kind, 20) || "Item", name: text(i?.name, 80) || "Item", amount: int(i?.amount, 1, 999999, 1) };
+      if (typeof i?.catalogId === "string" && /^[\w-]{1,40}$/.test(i.catalogId)) item.catalogId = i.catalogId;
+      // Wearables: their own id, colour, slot and armor points (broken or not).
+      if (typeof i?.uid === "string" && /^[\w-]{1,40}$/.test(i.uid) && ARMOR_SLOTS.includes(i.slot)) {
+        Object.assign(item, { uid: i.uid, slot: i.slot, color: text(i.color, 24) || null, amount: 1 });
+        item.points = (Array.isArray(i.points) ? i.points : []).slice(0, 20)
+          .filter((p) => p && (p.shape === "shell" || p.shape === "shield"))
+          .map((p) => ({ shape: p.shape, threshold: int(p.threshold, 1, 1e6, 1), ...(p.broken ? { broken: true } : {}) }));
+      }
+      return item;
+    });
   if (items.length) c.items = items;
+  // What's worn: only real wearables, each in its own slot.
+  const worn = {};
+  for (const slot of ARMOR_SLOTS) {
+    const uid = raw.worn?.[slot];
+    if (items.some((it) => it.uid && it.uid === uid && it.slot === slot)) worn[slot] = uid;
+  }
+  if (Object.keys(worn).length) c.worn = worn;
   const abilities = (Array.isArray(raw.abilities) ? raw.abilities : []).slice(0, 100)
     .map((a) => ({ name: text(a?.name, 40), milestone: int(a?.milestone, 0, 9999, 0) })).filter((a) => a.name);
   if (abilities.length) c.abilities = abilities;

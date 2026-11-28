@@ -5,31 +5,65 @@
 //
 // The GM's computer runs every purchase (players can't fake one): it checks
 // the price, takes the Karma and books the order. Orders wait on the
-// character as { id, lines: [{ id, name, qty }], placedAt, arriveAt } (play
-// clock ms) until the GM's computer delivers them into `items`.
+// character as { id, lines: [{ id, name, qty, color }], placedAt, arriveAt }
+// (play clock ms) until the GM's computer delivers them into `items`.
+//
+// Wearables (anything with a `slot`) arrive as one item each, with their own
+// colour and their own armor points (each can break separately):
+//   { uid, kind: "Item", catalogId, name, color, slot, amount: 1, points: [{ shape, threshold, broken? }] }
+// What's worn: character.worn = { chest|arms|legs|head: uid }.
+import { parseArmor, ARMOR_SLOTS } from "./armor.js";
 
-export const CATALOG = [
-  {
-    id: "red-hat", name: "Red Hat", category: "Apparel", price: 2, currency: "Karma", deliverySeconds: 45,
-    blurb: "A bright red cap. Bold, breezy, unmistakably you!", art: "red-hat", blackMarket: false,
-  },
+// Jason's starter list (early game), 2026-11-28. armor: Chest/Head as listed,
+// Arms/Legs combine (see armor.js).
+const MIN = 60, HOUR = 3600, DAY = 86400;
+const WEAR = [
+  ["bicycle-helmet", "Bicycle Helmet", "Basic head protection for cyclists.", ["Red", "Blue", "Orange", "Yellow", "White"], "head", "10S", 8, 52],
+  ["knee-pads", "Knee Pads", "Basic knee protection for cyclists.", ["Black", "White", "Orange", "Grey"], "legs", "3S 3S", 4, 37],
+  ["elbow-pads", "Elbow Pads", "Basic elbow protection for cyclists.", ["Black", "White", "Orange", "Grey"], "arms", "4S 4S", 6, 40],
+  ["leather-jacket", "Leather Jacket", "Not actual leather.", ["Black"], "chest", "10S 8S 5S 5S", 18, 12 * MIN],
+  ["construction-helmet", "Construction Helmet", "OSHA approved.", ["Bright Orange", "Yellow", "White"], "head", "20T", 20, 10 * MIN],
+  ["kevlar-vest", "Kevlar Vest", "Official Vest of HOT Agents.", ["Black", "Grey", "Camo", "Grey Camo"], "chest", "3T 25S 15S 10S 1T", 53, DAY],
+  ["fingerless-gloves", "Fingerless Gloves", "Everyone's wearing them!", ["Black", "Grey", "Red", "Blue", "White", "Camo"], "arms", "2S 2S", 5, 12],
+  ["combat-boots", "Combat Boots", "Steel toe for the working man.", ["Black", "Forest Green", "Brown", "Tan"], "legs", "10T 20S", 37, 5 * HOUR],
+  // "At least 8 colors"
+  ["hoodie", "Hoodie", "Great style for hackers and suspicious characters!", ["Black", "Grey", "Navy", "Red", "Forest Green", "Purple", "Pink", "Mustard"], "chest", "5S 5S 2S", 7, 8],
+  ["blue-hat", "Blue Hat", "This one is blue!", ["Blue"], "head", "", 3, 12],
+  // The first test item; now a head-slot hat with no armor, like the Blue Hat.
+  ["red-hat", "Red Hat", "A bright red cap. Bold, breezy, unmistakably you!", ["Red"], "head", "", 2, 45],
 ];
+
+export const CATALOG = WEAR.map(([id, name, blurb, colors, slot, armor, price, deliverySeconds]) => ({
+  id, name, blurb, colors, slot, armor: parseArmor(armor), price, deliverySeconds,
+  category: armor ? "Armor" : "Apparel", currency: "Karma", art: id, blackMarket: false,
+}));
+
+// Colour names → paint for the item pictures.
+export const COLOR_HEX = {
+  Red: "#e11d48", Blue: "#2563eb", Orange: "#f97316", "Bright Orange": "#ff7a00", Yellow: "#facc15", White: "#f1f5f9",
+  Black: "#27272a", Grey: "#9ca3af", Camo: "#5b6b3a", "Grey Camo": "#7c8279", "Forest Green": "#2f6b3a", Brown: "#7c4a26",
+  Tan: "#c8a26b", Navy: "#1e3a8a", Purple: "#7c3aed", Pink: "#ec4899", Mustard: "#d4a017",
+};
+export const colorHex = (name) => COLOR_HEX[name] || "#9ca3af";
 
 export const CART_MAX_LINES = 20;
 export const CART_MAX_QTY = 99;
 
 export const catalogItem = (id) => CATALOG.find((i) => i.id === id && !i.blackMarket) || null;
+const colorOf = (item, color) => (item.colors?.includes(color) ? color : item.colors?.[0] || null);
 
-// Clean a cart from a player: [{ id, qty }] of real Cart Mart items.
+// Clean a cart from a player: [{ id, qty, color }] of real Cart Mart items.
 export function cleanCart(cart) {
   const out = new Map();
   for (const line of Array.isArray(cart) ? cart.slice(0, CART_MAX_LINES) : []) {
     const item = catalogItem(line?.id);
     const qty = Math.floor(Number(line?.qty));
     if (!item || !(qty > 0)) continue;
-    out.set(item.id, Math.min(CART_MAX_QTY, (out.get(item.id) || 0) + qty));
+    const color = colorOf(item, line.color);
+    const key = `${item.id}|${color}`;
+    out.set(key, { id: item.id, color, qty: Math.min(CART_MAX_QTY, (out.get(key)?.qty || 0) + qty) });
   }
-  return [...out].map(([id, qty]) => ({ id, qty }));
+  return [...out.values()];
 }
 
 export function cartTotal(cart) {
@@ -51,27 +85,72 @@ export function placeOrder(character, cart, nowMs, makeId = () => `ord-${Date.no
   character.karma = karma - total;
   const order = {
     id: makeId(),
-    lines: lines.map((l) => ({ id: l.id, name: catalogItem(l.id).name, qty: l.qty })),
+    lines: lines.map((l) => ({ id: l.id, name: catalogItem(l.id).name, qty: l.qty, color: l.color })),
     total, placedAt: nowMs, arriveAt: nowMs + cartDeliveryMs(lines),
   };
   (character.orders ||= []).push(order);
   return { ok: true, order };
 }
 
+let uidCounter = 0;
+const newUid = () => `it-${Date.now().toString(36)}${(uidCounter++).toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+
 // Deliver every order that has arrived by `nowMs` (mutates the character).
 // Returns the delivered orders (oldest first).
-export function deliverDue(character, nowMs) {
+export function deliverDue(character, nowMs, makeUid = newUid) {
   const due = (character.orders || []).filter((o) => o.arriveAt <= nowMs).sort((a, b) => a.arriveAt - b.arriveAt);
   if (!due.length) return [];
   character.orders = character.orders.filter((o) => !due.includes(o));
   if (!character.orders.length) delete character.orders;
+  const items = (character.items ||= []);
   for (const order of due) {
     for (const line of order.lines) {
-      const items = (character.items ||= []);
-      const have = items.find((i) => i.catalogId === line.id);
-      if (have) have.amount = (have.amount || 1) + line.qty;
-      else items.push({ kind: "Item", catalogId: line.id, name: line.name, amount: line.qty });
+      const cat = catalogItem(line.id);
+      if (cat?.slot) {
+        // Wearables: one each, with their own colour and armor.
+        for (let i = 0; i < line.qty; i += 1) {
+          items.push({ uid: makeUid(), kind: "Item", catalogId: line.id, name: line.name, color: line.color || cat.colors?.[0] || null, slot: cat.slot, amount: 1, points: cat.armor.map((p) => ({ ...p })) });
+        }
+      } else {
+        const have = items.find((i) => i.catalogId === line.id && !i.uid);
+        if (have) have.amount = (have.amount || 1) + line.qty;
+        else items.push({ kind: "Item", catalogId: line.id, name: line.name, amount: line.qty });
+      }
     }
   }
   return due;
+}
+
+// ------------------------------------------------------------- wearing ---
+// Put a wearable on (uid) or take a slot off (uid null). Between fights only:
+// the caller checks that. Returns { ok } or { ok: false, error }.
+export function wearItem(character, slot, uid) {
+  if (!ARMOR_SLOTS.includes(slot)) return { ok: false, error: "No such slot." };
+  character.worn ||= {};
+  if (!uid) { delete character.worn[slot]; return { ok: true }; }
+  const item = (character.items || []).find((i) => i.uid === uid);
+  if (!item) return { ok: false, error: "You don't have that." };
+  if (item.slot !== slot) return { ok: false, error: `That goes on your ${item.slot}.` };
+  for (const s of ARMOR_SLOTS) if (character.worn[s] === uid) delete character.worn[s];
+  character.worn[slot] = uid;
+  return { ok: true };
+}
+
+// The worn items, by slot.
+export function wornItems(character) {
+  const out = {};
+  for (const slot of ARMOR_SLOTS) {
+    const uid = character.worn?.[slot];
+    const item = uid && (character.items || []).find((i) => i.uid === uid);
+    if (item) out[slot] = item;
+  }
+  return out;
+}
+
+// The worn armor as armor.js wants it: { slot: points } (the item's own
+// points, so a hit marks them broken on the item itself).
+export function wornArmor(character) {
+  const out = {};
+  for (const [slot, item] of Object.entries(wornItems(character))) if (item.points?.length) out[slot] = item.points;
+  return out;
 }

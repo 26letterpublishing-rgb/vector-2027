@@ -9,10 +9,12 @@
 //   clockRunning() whether it is running (deliveries wait while paused)
 //   checkout(cart)  send [{ id, qty }]; answer with cartMartOrderPlaced / cartMartError
 // }
-import { CATALOG, catalogItem, cartTotal, cartDeliveryMs } from "../engine/shop.js";
+import { CATALOG, catalogItem, cartTotal, cartDeliveryMs, colorHex } from "../engine/shop.js";
 import { formatCountdown } from "../engine/playclock.js";
 import { escapeHtml } from "./history.js";
 import { sound } from "./sound.js";
+import { itemArt } from "./itemart.js";
+import { SLOT_NAMES } from "../engine/armor.js";
 
 let app = null; // { layer, adapter, cart: Map(id -> qty), view, category, query, timer, placing }
 
@@ -36,18 +38,8 @@ export function cartMartWordmark() {
   return `<span class="cm-word">cart<b>mart</b></span>`;
 }
 
-const ART = {
-  "red-hat": `<svg viewBox="0 0 120 90" class="cm-art" aria-hidden="true">
-    <ellipse cx="60" cy="80" rx="44" ry="6" fill="rgba(0,0,0,.12)"/>
-    <path d="M18 62c0-26 18-44 42-44s40 16 40 40z" fill="#e11d48"/>
-    <path d="M30 40c8-14 20-20 30-20" fill="none" stroke="#fb7185" stroke-width="5" stroke-linecap="round"/>
-    <path d="M60 18v40" stroke="#be123c" stroke-width="2.5"/><path d="M38 26q6 16 2 34M82 26q-6 16-2 34" fill="none" stroke="#be123c" stroke-width="2.5"/>
-    <circle cx="60" cy="18" r="4.5" fill="#be123c"/>
-    <path d="M14 62h90c8 0 8 12-2 12H30c-8 0-16-4-16-12z" fill="#be123c"/>
-    <path d="M96 60c10 0 18 3 18 7s-8 7-20 7" fill="#e11d48"/>
-  </svg>`,
-};
-const artOf = (item) => ART[item.art] || `<div class="cm-art cm-art-box">📦</div>`;
+// Item pictures (painted in the chosen colour) live in itemart.js.
+const artOf = (item, color) => itemArt(item, color);
 export const cartMartArt = artOf;
 
 // A product's made-up (relentlessly positive) review count.
@@ -61,7 +53,7 @@ export function openCartMart(adapter) {
   layer.setAttribute("role", "dialog");
   layer.setAttribute("aria-label", "Cart Mart");
   document.body.append(layer);
-  app = { layer, adapter, cart: new Map(), view: "splash", category: "All", query: "", placing: false, lastOrder: null };
+  app = { layer, adapter, cart: new Map(), picks: new Map(), view: "splash", category: "All", query: "", placing: false, lastOrder: null };
   render();
   const reduced = document.body.classList.contains("reduced") || matchMedia("(prefers-reduced-motion: reduce)").matches;
   setTimeout(() => { if (app?.layer === layer) { app.view = "store"; render(); } }, reduced ? 350 : 1500);
@@ -100,8 +92,16 @@ export function cartMartError(text) {
 
 export function cartMartRefresh() { if (app && app.view !== "splash") render(); }
 
+// The cart: "id|colour" → quantity. picks: the colour chosen on each card.
 function cartCount() { return [...app.cart.values()].reduce((a, b) => a + b, 0); }
-function cartLines() { return [...app.cart].map(([id, qty]) => ({ id, qty })); }
+function cartLines() { return [...app.cart].map(([key, qty]) => { const [id, color] = key.split("|"); return { id, color, qty, key }; }); }
+const pickOf = (item) => app.picks.get(item.id) || item.colors?.[0] || "";
+
+// An item's armor as icons: □10 △20 (or "Style only" for hats).
+export function armorChipsHTML(points, { broken = false } = {}) {
+  if (!points?.length) return `<span class="cm-pt none">Style only · no armor</span>`;
+  return points.map((p) => `<span class="cm-pt ${p.shape}${broken && p.broken ? " broken" : ""}" title="${p.shape === "shell" ? "Shell" : "Shield"} ${p.threshold}">${p.shape === "shell" ? "□" : "△"}${p.threshold}</span>`).join("");
+}
 
 function header() {
   const c = app.adapter.character() || {};
@@ -120,21 +120,60 @@ function nav() {
   return `<nav class="cm-nav">${tab("store", "🏠", "Home")}${tab("orders", '<span class="cm-heli">🚁</span>', `Orders${orders ? ` (${orders})` : ""}`)}${tab("cart", "🛒", `Cart${cartCount() ? ` (${cartCount()})` : ""}`)}</nav>`;
 }
 
+// Categories grow with the catalog (Jason, 2026-11-28): every item's
+// category (Armor, Apparel, …) and every body slot in use (Head, Chest, …)
+// becomes a category; an icon is looked up, with a cheerful default.
+const CATEGORY_ICONS = { Armor: "🛡️", Apparel: "👕", Electronics: "📱", Food: "🍔", Tools: "🔧", Medical: "🩹", Home: "🛋️", Toys: "🧸" };
+const SLOT_ICONS = { head: "⛑️", chest: "🦺", arms: "💪", legs: "🦵" };
+function categories() {
+  const shop = CATALOG.filter((i) => !i.blackMarket);
+  const byType = [...new Set(shop.map((i) => i.category))].map((name) => ({ key: `cat:${name}`, name, icon: CATEGORY_ICONS[name] || "🛍️", items: shop.filter((i) => i.category === name) }));
+  const bySlot = ["head", "chest", "arms", "legs"].filter((s) => shop.some((i) => i.slot === s))
+    .map((s) => ({ key: `slot:${s}`, name: SLOT_NAMES[s], icon: SLOT_ICONS[s], items: shop.filter((i) => i.slot === s) }));
+  return { all: { key: "All", name: "Everything", icon: "✨", items: shop }, byType, bySlot };
+}
+const inCategory = (item, key) => key === "All" || (key.startsWith("cat:") ? item.category === key.slice(4) : item.slot === key.slice(5));
+
+function categoryTiles() {
+  const { all, byType, bySlot } = categories();
+  const tile = (c) => {
+    // "Everything" shows a different item from the other tiles.
+    const sample = c.key === "All" ? c.items[Math.floor(c.items.length / 2)] : c.items[0];
+    return `<button type="button" class="cm-tile ${app.category === c.key ? "on" : ""}" data-cm="cat" data-v="${escapeHtml(c.key)}">
+      <span class="cm-tile-art">${sample ? artOf(sample, pickOf(sample)) : ""}</span><span class="cm-tile-icon">${c.icon}</span>
+      <b>${escapeHtml(c.name)}</b><small>${c.items.length} item${c.items.length === 1 ? "" : "s"}</small></button>`;
+  };
+  return `<section class="cm-cats"><h2 class="cm-cats-title">Shop by category</h2>
+    <div class="cm-tiles">${[all, ...byType].map(tile).join("")}</div>
+    <h3 class="cm-cats-sub">By body part</h3>
+    <div class="cm-tiles small">${bySlot.map(tile).join("")}</div></section>`;
+}
+
 function storeHTML() {
-  const cats = ["All", ...new Set(CATALOG.filter((i) => !i.blackMarket).map((i) => i.category))];
+  const { all, byType, bySlot } = categories();
+  const cats = [all, ...byType, ...bySlot];
+  const current = cats.find((c) => c.key === app.category) || all;
   const q = app.query.trim().toLowerCase();
-  const items = CATALOG.filter((i) => !i.blackMarket && (app.category === "All" || i.category === app.category) && (!q || `${i.name} ${i.category} ${i.blurb}`.toLowerCase().includes(q)));
-  const cards = items.map((i) => `<article class="cm-card">
-      <div class="cm-card-art">${artOf(i)}<span class="cm-prime">⚡ DronePrime</span></div>
+  const items = CATALOG.filter((i) => !i.blackMarket && inCategory(i, current.key) && (!q || `${i.name} ${i.category} ${SLOT_NAMES[i.slot] || ""} ${i.blurb}`.toLowerCase().includes(q)));
+  const cards = items.map((i) => {
+    const pick = pickOf(i);
+    const inCart = app.cart.get(`${i.id}|${pick}`) || 0;
+    return `<article class="cm-card">
+      <div class="cm-card-art">${artOf(i, pick)}<span class="cm-prime">⚡ DronePrime</span></div>
       <h3>${escapeHtml(i.name)}</h3>
+      <div class="cm-slot">${escapeHtml(SLOT_NAMES[i.slot] || "")} <span class="cm-pts">${armorChipsHTML(i.armor)}</span></div>
       <div class="cm-stars">★★★★★ <small>${reviews(i.id).toLocaleString()}</small></div>
       <div class="cm-price">${i.price} <small>${escapeHtml(i.currency)}</small></div>
       <div class="cm-eta">Arrives in <b>${formatCountdown(i.deliverySeconds * 1000)}</b> by drone</div>
       <p class="cm-blurb">${escapeHtml(i.blurb)}</p>
-      <button type="button" class="cm-add" data-cm="add" data-id="${i.id}">${app.cart.get(i.id) ? `Add another (${app.cart.get(i.id)} in cart)` : "Add to Cart"}</button>
-    </article>`).join("");
-  return `<section class="cm-hero"><b>Happy Everything Days!</b><span>Drone delivery so fast, it's basically a hug. 🤗</span></section>
-    <div class="cm-chips">${cats.map((cat) => `<button type="button" class="${app.category === cat ? "on" : ""}" data-cm="cat" data-v="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`).join("")}</div>
+      ${i.colors?.length > 1 ? `<div class="cm-colors" role="radiogroup" aria-label="${escapeHtml(i.name)} colour">${i.colors.map((col) => `<button type="button" class="cm-swatch ${col === pick ? "on" : ""}" style="--sw:${colorHex(col)}" data-cm="color" data-id="${i.id}" data-v="${escapeHtml(col)}" title="${escapeHtml(col)}" aria-label="${escapeHtml(col)}"></button>`).join("")}<span class="cm-color-name">${escapeHtml(pick)}</span></div>` : `<div class="cm-colors"><span class="cm-color-name">${escapeHtml(pick)}</span></div>`}
+      <button type="button" class="cm-add" data-cm="add" data-id="${i.id}">${inCart ? `Add another (${inCart} in cart)` : "Add to Cart"}</button>
+    </article>`;
+  }).join("");
+  const browsing = current.key === "All" && !q;
+  return `${browsing ? `<section class="cm-hero"><b>Happy Everything Days!</b><span>Drone delivery so fast, it's basically a hug. 🤗</span></section>${categoryTiles()}` : ""}
+    <div class="cm-chips">${cats.map((c) => `<button type="button" class="${current.key === c.key ? "on" : ""}" data-cm="cat" data-v="${escapeHtml(c.key)}">${c.icon} ${escapeHtml(c.name)}</button>`).join("")}</div>
+    <h2 class="cm-title cm-list-title">${q ? `Results for “${escapeHtml(app.query.trim())}”` : current.key === "All" ? "All items" : `${current.icon} ${escapeHtml(current.name)}`} <small>${items.length} item${items.length === 1 ? "" : "s"}</small></h2>
     <div class="cm-grid">${cards || `<p class="cm-empty">No results. Our search drones are sad! 🥺</p>`}</div>
     <p class="cm-legal">Cart Mart delivers every legal item. Prices in Karma. Smiles included at no extra cost.™</p>`;
 }
@@ -147,10 +186,10 @@ function cartHTML() {
   const short = total > (c.karma || 0);
   const eta = cartDeliveryMs(lines);
   return `<h2 class="cm-title">Shopping Cart</h2>
-    <div class="cm-lines">${lines.map(({ id, qty }) => {
+    <div class="cm-lines">${lines.map(({ id, qty, color, key }) => {
       const i = catalogItem(id);
-      return `<div class="cm-line"><div class="cm-line-art">${artOf(i)}</div><div class="cm-line-info"><b>${escapeHtml(i.name)}</b><small>${i.price} ${escapeHtml(i.currency)} each · ⚡ DronePrime</small>
-        <div class="cm-qty"><button type="button" data-cm="qty" data-id="${id}" data-d="-1" aria-label="One fewer">−</button><span>${qty}</span><button type="button" data-cm="qty" data-id="${id}" data-d="1" aria-label="One more">+</button><button type="button" class="cm-remove" data-cm="remove" data-id="${id}">Remove</button></div></div></div>`;
+      return `<div class="cm-line"><div class="cm-line-art">${artOf(i, color)}</div><div class="cm-line-info"><b>${escapeHtml(i.name)}</b><small>${escapeHtml(color || "")} · ${i.price} ${escapeHtml(i.currency)} each · ⚡ DronePrime</small>
+        <div class="cm-qty"><button type="button" data-cm="qty" data-key="${escapeHtml(key)}" data-d="-1" aria-label="One fewer">−</button><span>${qty}</span><button type="button" data-cm="qty" data-key="${escapeHtml(key)}" data-d="1" aria-label="One more">+</button><button type="button" class="cm-remove" data-cm="remove" data-key="${escapeHtml(key)}">Remove</button></div></div></div>`;
     }).join("")}</div>
     <div class="cm-summary">
       <div><span>Subtotal (${cartCount()} item${cartCount() === 1 ? "" : "s"})</span><b>${total} Karma</b></div>
@@ -168,7 +207,7 @@ function ordersHTML() {
   const orders = [...(app.adapter.character()?.orders || [])].sort((a, b) => a.arriveAt - b.arriveAt);
   if (!orders.length) return `<div class="cm-empty-cart">${droneSVG("cm-idle-drone")}<h2>No orders on the way</h2><p>Our drones are bored. Give them something to do!</p><button type="button" class="cm-buy" data-cm="view" data-v="store">Shop now</button></div>`;
   return `<h2 class="cm-title">Your Orders</h2>${orders.map((o) => `<article class="cm-order">
-      <div class="cm-order-head"><b>${o.lines.map((l) => `${escapeHtml(l.name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</b><span class="cm-order-eta" data-arrive="${o.arriveAt}" data-placed="${o.placedAt}">…</span></div>
+      <div class="cm-order-head"><b>${o.lines.map((l) => `${l.color ? `${escapeHtml(l.color)} ` : ""}${escapeHtml(l.name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</b><span class="cm-order-eta" data-arrive="${o.arriveAt}" data-placed="${o.placedAt}">…</span></div>
       <div class="cm-track"><i data-progress="${o.id}"></i><span class="cm-track-dot"></span><span class="cm-track-drone"><span class="cm-heli">🚁</span></span></div>
       <div class="cm-steps"><span data-step="0">Ordered</span><span data-step="1">Packed with joy</span><span data-step="2">In the air</span><span data-step="3">Delivered</span></div>
     </article>`).join("")}`;
@@ -241,20 +280,28 @@ function onClick(event) {
   app.error = "";
   if (what === "close") return closeCartMart();
   if (what === "view") { app.view = b.dataset.v; return render(); }
-  if (what === "cat") { app.category = b.dataset.v; return render(); }
+  if (what === "cat") {
+    app.category = b.dataset.v;
+    render();
+    // Jump to the list (the tiles sit above it).
+    app.layer.querySelector(".cm-body").scrollTop = 0;
+    return;
+  }
+  if (what === "color") { app.picks.set(b.dataset.id, b.dataset.v); return render(); }
   if (what === "add") {
-    app.cart.set(b.dataset.id, Math.min(99, (app.cart.get(b.dataset.id) || 0) + 1));
+    const key = `${b.dataset.id}|${pickOf(catalogItem(b.dataset.id))}`;
+    app.cart.set(key, Math.min(99, (app.cart.get(key) || 0) + 1));
     render();
     const badge = app.layer.querySelector(".cm-badge");
     badge?.classList.remove("pop"); void badge?.offsetWidth; badge?.classList.add("pop");
     return;
   }
   if (what === "qty") {
-    const n = (app.cart.get(b.dataset.id) || 0) + Number(b.dataset.d);
-    if (n <= 0) app.cart.delete(b.dataset.id); else app.cart.set(b.dataset.id, Math.min(99, n));
+    const n = (app.cart.get(b.dataset.key) || 0) + Number(b.dataset.d);
+    if (n <= 0) app.cart.delete(b.dataset.key); else app.cart.set(b.dataset.key, Math.min(99, n));
     return render();
   }
-  if (what === "remove") { app.cart.delete(b.dataset.id); return render(); }
+  if (what === "remove") { app.cart.delete(b.dataset.key); return render(); }
   if (what === "checkout") {
     if (app.placing || !app.cart.size) return;
     app.placing = true;
@@ -363,7 +410,7 @@ export function showDroneDelivery(orders, name = "", onDone = () => {}) {
   layer.className = "cm-delivery";
   layer.setAttribute("role", "dialog");
   layer.setAttribute("aria-label", "Cart Mart delivery");
-  const art = lines.length ? artOf(catalogItem(lines[0].id) || {}) : "";
+  const art = lines.length ? artOf(catalogItem(lines[0].id), lines[0].color) : "";
   layer.innerHTML = `<div class="cm-deliv-card">
       <div class="cm-deliv-sky">
         <span class="cm-cloud c1"></span><span class="cm-cloud c2"></span><span class="cm-cloud c3"></span>

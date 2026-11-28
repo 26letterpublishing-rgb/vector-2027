@@ -35,7 +35,7 @@ export function quakeSize(amount) {
 // Pure timing plan for one damage event (exported for tests).
 // event.raw and event.multipliers are optional: without them the show is the
 // original single slam of the final number.
-export function damagePlan({ amount, before, after, critical = false, raw, multipliers }, { reduced = false } = {}) {
+export function damagePlan({ amount, before, after, critical = false, raw, multipliers, armor = null }, { reduced = false } = {}) {
   const magnitude = Math.log10(Math.max(1, amount));         // 0 .. ~7
   const marks = [];
   for (let i = before.stability - 1; i >= after.stability; i -= 1) marks.push({ type: "S", index: i });
@@ -61,14 +61,19 @@ export function damagePlan({ amount, before, after, critical = false, raw, multi
   const lead = lastStep ? lastStep.at + (lastStep.shown >= 1e6 ? 900 : lastStep.shown >= 1e5 ? 650 : 420) * speed : 0;
 
   const ringAt = lead + 380 * speed;                           // ring starts turning to the target
-  const marksAt = lead + 1050 * speed;                         // first mark breaks (ring has arrived and lifted)
+  // Armor breaks first, one piece at a time (a Shield shatters, a Shell
+  // cracks), then the HP marks (Jason, 2026-11-28).
+  const armorMarks = (armor?.broke || []).map((p) => ({ shape: p.shape, threshold: p.threshold }));
+  const armorAt = lead + 1050 * speed;
+  const armorInterval = 300 * speed;
+  const marksAt = armorAt + (armorMarks.length ? armorMarks.length * armorInterval + 150 * speed : 0); // first HP mark breaks
   const interval = marks.length ? Math.max(70, Math.min(190, 1000 / marks.length)) * speed : 0;
   const marksEnd = marksAt + marks.length * interval;
   const down = after.stability + after.core === 0 && before.stability + before.core > 0;
   const cosmic = amount >= 1e6;
   const hold = (700 + Math.min(1100, magnitude * 150) + (critical ? 250 : 0) + (down ? 600 : 0) + (cosmic ? 900 : 0)) * speed;
   const end = Math.max(lead + 2000 * speed, marksEnd + hold);
-  return { magnitude, base, steps, countMs, stepCountMs: 260 * speed, lead, marks, ringAt, marksAt, interval, marksEnd, down, end };
+  return { magnitude, base, steps, countMs, stepCountMs: 260 * speed, lead, marks, ringAt, armorMarks, armorAt, armorInterval, marksAt, interval, marksEnd, down, end };
 }
 
 // Font size in px: grows with the order of magnitude, capped to fit the width.
@@ -299,6 +304,28 @@ export class DamageShow {
       if (this.numberEl.textContent !== text) { this.numberEl.textContent = text; this.numberEl.dataset.text = text; }
     }
 
+    // Armor breaks first, on the ring like the HP marks (Jason, 2026-11-28):
+    // one piece at a time, a Shield shatters, a Shell cracks and crumbles.
+    const armorDue = t < plan.armorAt ? 0 : Math.min(plan.armorMarks.length, Math.floor((t - plan.armorAt) / plan.armorInterval) + 1);
+    while ((s.armorBroken || 0) < armorDue) {
+      s.armorBroken = (s.armorBroken || 0) + 1;
+      this.stageEl?.classList.remove("thump", "pump");
+      void this.stageEl?.offsetWidth;
+      this.stageEl?.classList.add("thump");
+    }
+    let armorNow = null;
+    const armorPops = [];
+    if (event.armor?.before?.length) {
+      const key = (p) => `${p.slot}:${p.index}`;
+      const brokenNow = new Set(event.armor.broke.slice(0, armorDue).map(key));
+      armorNow = event.armor.before.map((p) => ({ ...p, broken: p.broken || brokenNow.has(key(p)) }));
+      event.armor.broke.forEach((b, i) => {
+        const p = (t - (plan.armorAt + i * plan.armorInterval)) / 450;
+        if (p < 0 || p > 1) return;
+        armorPops.push({ unitId: event.targetId, type: b.shape, index: event.armor.before.findIndex((x) => key(x) === key(b)), t: p });
+      });
+    }
+
     // Big numbers make room for the ring just before the marks break.
     if (!s.lifted && t >= plan.marksAt - 220 && plan.magnitude >= 1.5) { s.lifted = true; this.stageEl?.classList.add("lift"); }
 
@@ -338,7 +365,8 @@ export class DamageShow {
       turning: t >= plan.ringAt,
       hp,
       stillStanding: hp.stability + hp.core > 0,
-      pops,
+      armor: armorNow,
+      pops: [...armorPops, ...pops],
       lastPopAge: broken ? t - (plan.marksAt + (broken - 1) * plan.interval) : Infinity,
     };
   }

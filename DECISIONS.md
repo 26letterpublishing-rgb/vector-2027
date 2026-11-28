@@ -1024,7 +1024,7 @@ that exceeds 6 figures."
   from the number, a slow colour cycle (no strobing), the number wobbles,
   longest earthquake, a power chord and sub drop).
 - Explore Features → a fighter's Vitals tab → **Preview damage show**:
-  Small, Thousands, 6 figures, Millions (pretend hits, no HP lost).
+  Small, Thousands, 6 figures, Millions (sample hits, no HP lost).
 
 ## Character files: Export, Load, Print
 Jason (2026-11-28): "there are options to export the character as local data
@@ -1133,8 +1133,9 @@ even mid-fight**.
 - Delivery card: a smiling quadcopter flies in, lowers the package on a
   tether, sets it down (bounce + sparkles + "DING DONG!"), flies off;
   "Delivered with love by Cart Mart Drone #NNNN".
-- Explore Features: a pretend store (10 Karma per fighter, real-time
-  deliveries) so it can be tried alone.
+- Explore Features: each fighter starts with 100 Karma and deliveries run
+  on the real clock, so it can be tried alone. (Jason: never call it
+  "pretend" Karma.)
 - **Parody, not a rip-off** (Jason, 2026-11-28: "I also don't want to get
   sued ... The 'Smile' stroke is a bit too on the nose"): no smile swoosh;
   the logo is a grinning coral cart with mint speed streaks and a gold
@@ -1174,6 +1175,43 @@ Jason's answers:
   the GM's Restore doesn't fix it).
 - **Equip between fights only** (Equipment tab); locked during a fight.
 - Engine: `engine/armor.js` (parse, order, resolve a hit), tested.
+- **Starter items** (Jason's list, early game, all cover every attack):
+  Bicycle Helmet (head 10S, 8 Karma, 52 s), Knee Pads (legs 3S 3S, 4, 37 s),
+  Elbow Pads (arms 4S 4S, 6, 40 s), Leather Jacket (chest 10S 8S 5S 5S, 18,
+  12 min), Construction Helmet (head 20T, 20, 10 min), Kevlar Vest (chest
+  3T 25S 15S 10S 1T, 53, 1 day), Fingerless Gloves (arms 2S 2S, 5, 12 s),
+  Combat Boots (legs 10T 20S, 37, 5 h), Hoodie (chest 5S 5S 2S, 7, 8 s),
+  Blue Hat (head, style only, 3, 12 s). The Red Hat became a head-slot
+  hat with no armor, like the Blue Hat. Hoodie's "at least 8 colors":
+  Black, Grey, Navy, Red, Forest Green, Purple, Pink, Mustard.
+- **Colours:** picked on the product card; each bought piece keeps its
+  colour; every item has its own drawing painted in that colour (camo gets
+  camo spots) (Jason: "create the graphics for each of these").
+- **Equip section** (Jason: players "have to equip it after they buy it"):
+  Equipment tab → Wearing (Chest, Arms, Legs, Head) with Take off, and
+  Owned · not worn with Wear; "Hits meet: …" shows the order. Locked
+  during a fight (the GM's computer refuses changes mid-fight).
+- **On the ring** (Jason: armor breaking "should be the same as the Pie
+  damage look"; his late-game reference shows rows of orange triangles and
+  white squares above the blue circles and pink crosses): armor rows of 10
+  above ○ and ✕ (hit order), white □ Shells, orange △ Shields, broken ones
+  as holes; the resting ring's "next 10" start with intact armor.
+- **Breaking** (Jason: "When triangles break ... shatter and have a new
+  sound ... A different sound ... for Shell"): in the damage show armor
+  breaks on the ring first, one piece every 0.3 s, then the HP marks. A
+  Shield bursts into spinning triangle shards with a glassy shatter (crack,
+  ringing shards tinkling down); a Shell cracks and its chips fall, with a
+  heavy metallic crunch (clank, grinding, low thud).
+- Also on Vitals (Armor row), the printed sheet (Armor panel, side 2), saved
+  files (pieces, colours, broken points, what's worn) and Explore's damage
+  preview (uses the fighter's worn armor on a copy).
+- **Cart Mart categories** (Jason: "a categories section that will grow as
+  more items are added"): "Shop by category" picture tiles built from the
+  items themselves (Everything, each item category, and By body part), plus
+  a chip row; new categories appear automatically.
+- Open question: a hit that armor fully absorbs still interrupts a target
+  in Preparation/Execution (unchanged rule: any damage dealt interrupts).
+- Explore Features fighters start with 100 Karma (never "pretend").
 
 ## Online: GitHub + Render (2026-11-28)
 Jason: "I'd like help replacing the current Vector code on GitHub and making

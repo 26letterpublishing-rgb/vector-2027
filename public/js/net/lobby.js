@@ -18,7 +18,7 @@ import { attributeDice, skillLevel, corePenalty, restoreFighter } from "../engin
 import { buy } from "../engine/advancement.js";
 import { cleanCharacter } from "../engine/charfile.js";
 import { CLOCK_KEY, newClock, loadClock, saveClock, clockMs, clockView, viewMs, isRunning, beginSession, pauseClock, resumeClock, passTime } from "../engine/playclock.js";
-import { placeOrder, deliverDue } from "../engine/shop.js";
+import { placeOrder, deliverDue, wearItem } from "../engine/shop.js";
 import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRating, sessionDrop, playerNetworkView, CREDIT_START, clampCredit, creditTick } from "../engine/network.js";
 
 // Reverence (from Spaceship Architect): a player meta-currency. Spend 2 to
@@ -325,6 +325,17 @@ export class LobbyHost {
     if (message.type === "check-result") return this.checkResult(playerId, message);
     if (message.type === "milestone-choice") return this.chooseMilestone(playerId, { n: Number(message.n), pick: message.pick });
     if (message.type === "buy") return this.buy(playerId, message.cart);
+    if (message.type === "equip") {
+      // Wearing armor: between fights only (this lobby only runs between fights).
+      const c = this.characters[playerId];
+      if (!c) return;
+      const result = wearItem(c, message.slot, message.uid || null);
+      if (!result.ok) return this.send({ type: "shop-error", text: result.error }, playerId);
+      this.save();
+      this.broadcast();
+      this.onChange();
+      return;
+    }
     if (message.type === "spend-xp") {
       // The GM's computer checks the price and applies it (players can't fake a sheet).
       const c = this.characters[playerId];
@@ -606,6 +617,12 @@ export class LobbyGuest {
   chooseMilestone(n, pick) {
     return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "milestone-choice", n, pick } })
       .catch((error) => this.handlers.onError?.(error.message));
+  }
+
+  // Put on (uid) or take off (null) a wearable. Between fights only.
+  equip(slot, uid) {
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "equip", slot, uid } })
+      .catch((error) => this.handlers.onShopError?.(error.message));
   }
 
   // Cart Mart checkout: the GM's computer checks it, takes the Karma and books the drone.

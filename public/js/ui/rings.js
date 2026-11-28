@@ -7,6 +7,8 @@
 // pulled-out pie piece, revealing every HP mark, one type per row.
 import { CONFIG } from "../engine/config.js";
 import { hpThreshold } from "../engine/rules.js";
+import { armorTrack } from "../engine/armor.js";
+import { wornArmor } from "../engine/shop.js";
 
 const CX = 100;
 const CY = 64;
@@ -21,7 +23,13 @@ const ROW_PITCH = 16;     // expanded wall: one row per HP type
 const FIRST_ROW = 10;
 
 const TEAM_RIM = { pc: { fill: "#2fbf6f", stroke: "#0f3a24" }, npc: { fill: "#ff3fa4", stroke: "#3a1430" } };
-const ICON_COLORS = { S: { fill: "#38bdf8", stroke: "#bae6fd" }, C: { fill: "#fb7185", stroke: "#fb7185" } };
+const ICON_COLORS = {
+  S: { fill: "#38bdf8", stroke: "#bae6fd" }, C: { fill: "#fb7185", stroke: "#fb7185" },
+  // Armor, ahead of the HP marks: □ Shell and △ Shield.
+  // Colours from Jason's late-game reference: white squares, orange triangles.
+  shell: { fill: "#e8ecf2", stroke: "#ffffff" }, shield: { fill: "#ff9f3a", stroke: "#ffd6a0" },
+};
+const isArmor = (type) => type === "shell" || type === "shield";
 
 // A defeated character's slice keeps its shape and depth but is drained of
 // colour: their identity colour blended toward slate grey.
@@ -69,6 +77,14 @@ function frontParts(a, b) {
 }
 
 function iconShape(type, color, lost = false) {
+  if (type === "shell") {
+    return lost ? `<rect x="-3.8" y="-3.8" width="7.6" height="7.6" rx="1" fill="#05090b" stroke="rgba(255,255,255,.12)" stroke-width=".6"/>`
+      : `<rect x="-3.8" y="-3.8" width="7.6" height="7.6" rx="1" fill="${color.fill}" stroke="${color.stroke}" stroke-width=".8"/>`;
+  }
+  if (type === "shield") {
+    return lost ? `<path d="M0 -4.6L4.4 3.6H-4.4Z" fill="#05090b" stroke="rgba(255,255,255,.12)" stroke-width=".6" stroke-linejoin="round"/>`
+      : `<path d="M0 -4.6L4.4 3.6H-4.4Z" fill="${color.fill}" stroke="${color.stroke}" stroke-width=".8" stroke-linejoin="round"/>`;
+  }
   if (lost) {
     if (type === "S") return `<ellipse rx="4.2" ry="4.2" fill="#05090b" stroke="rgba(255,255,255,.12)" stroke-width=".6"/>`;
     return `<path d="M-3.3 -3.3L3.3 3.3M3.3 -3.3L-3.3 3.3" stroke="rgba(255,255,255,.14)" stroke-width="2.2" stroke-linecap="round"/>`;
@@ -104,7 +120,22 @@ function shatter(type, t, seed) {
   const ease = 1 - Math.pow(1 - t, 2);
   const fade = (1 - t).toFixed(3);
   let shards = "";
-  for (let k = 0; k < 7; k += 1) {
+  if (type === "shield") {
+    // △ Shield: shatters into a spray of little triangles flying outward.
+    for (let k = 0; k < 10; k += 1) {
+      const a = rad(seed + k * 36);
+      const d = 3 + 15 * ease;
+      shards += `<path d="M0 -1.8L1.6 1.2H-1.6Z" fill="${k % 2 ? "#fff" : color.fill}" transform="translate(${f(Math.cos(a) * d)} ${f(Math.sin(a) * d)}) rotate(${f(seed + k * 70 + t * 400)})"/>`;
+    }
+  } else if (type === "shell") {
+    // □ Shell: cracks, and square chips break off and fall.
+    for (let k = 0; k < 6; k += 1) {
+      const a = rad(seed + k * 60);
+      const d = 2 + 6 * ease;
+      shards += `<rect x="-1.2" y="-1.2" width="2.4" height="2.4" fill="${k % 2 ? color.stroke : color.fill}" transform="translate(${f(Math.cos(a) * d)} ${f(Math.sin(a) * d + 14 * t * t)}) rotate(${f(k * 40 + t * 200)})"/>`;
+    }
+    shards += `<path d="M-3 -2L-.5 .3L1 -1.2L3 2" fill="none" stroke="#fff" stroke-width=".9" opacity="${f(1 - t)}"/>`;
+  } else for (let k = 0; k < 7; k += 1) {
     const a = rad(seed + k * (360 / 7));
     const d1 = 3 + 9 * ease;
     const d2 = d1 + 3 + 6 * (1 - t);
@@ -130,7 +161,16 @@ export function ringSVG(units, { rotation = 0, raise = {}, pops = [] } = {}) {
     const c = unit.character;
     const rim = TEAM_RIM[c.team] || TEAM_RIM.pc;
     const top = -LIFT * r;
-    const rows = [["S", c.hp.stability, CONFIG.stabilityMarks], ["C", c.hp.core, CONFIG.coreMarks]];
+    // Armor (in the order hits meet it), then Stability, then Core. During
+    // the damage show the show supplies the armor as it is right now.
+    const armor = c.armorView || armorTrack(wornArmor(c));
+    const armorRows = [];
+    for (let i = 0; i < armor.length; i += 10) armorRows.push(armor.slice(i, i + 10).map((p, j) => ({ type: p.shape, lost: Boolean(p.broken), idx: i + j })));
+    const rows = [
+      ...armorRows,
+      Array.from({ length: CONFIG.stabilityMarks }, (_, j) => ({ type: "S", lost: j >= c.hp.stability, idx: j })),
+      Array.from({ length: CONFIG.coreMarks }, (_, j) => ({ type: "C", lost: j >= c.hp.core, idx: j })),
+    ];
     const needed = top + FIRST_ROW + rows.length * ROW_PITCH + 2;
     const bottom = Math.max(DEPTH, DEPTH + (needed - DEPTH) * r);
     const parts = frontParts(a, b);
@@ -170,25 +210,28 @@ export function ringSVG(units, { rotation = 0, raise = {}, pops = [] } = {}) {
         // Raised: every mark, one type per row, lost marks shown as holes.
         // Centre the block of rows in the wall's visible height.
         const firstRowY = (top + bottom) / 2 - ((rows.length - 1) * ROW_PITCH) / 2;
-        rows.forEach(([type, left, total], row) => {
+        rows.forEach((marks, row) => {
           const y0 = firstRowY + row * ROW_PITCH;
-          for (let j = 0; j < total; j += 1) {
-            const lost = j >= left;
+          marks.forEach((m, j) => {
             const t = angleFor(j);
             const [, y] = P(t, RX, RY, y0);
-            icons += paintedIcon(t, y, scale * 0.9, shadowed(type, lost));
-          }
+            icons += paintedIcon(t, y, scale * 0.9, shadowed(m.type, m.lost));
+          });
           for (const pop of pops) {
-            if (pop.unitId !== unit.id || pop.type !== type) continue;
-            const t = angleFor(pop.index);
+            if (pop.unitId !== unit.id) continue;
+            // Armor pops carry their place in the armor rows; HP pops their mark.
+            const j = marks.findIndex((m) => (isArmor(pop.type) ? isArmor(m.type) && m.idx === pop.index : m.type === pop.type && m.idx === pop.index));
+            if (j < 0) continue;
+            const t = angleFor(j);
             const [, y] = P(t, RX, RY, y0);
-            popFx += paintedIcon(t, y, scale * 0.9, shatter(type, pop.t, pop.index * 37));
+            popFx += paintedIcon(t, y, scale * 0.9, shatter(pop.type, pop.t, pop.index * 37));
           }
         });
       } else {
-        // Resting: the next 10 marks to be hit, in damage order.
-        const marks = [...Array(c.hp.stability).fill("S"), ...Array(c.hp.core).fill("C")];
-        const threshold = hpThreshold(c) ?? 1;
+        // Resting: the next 10 marks to be hit, in damage order (armor first).
+        const intactArmor = armor.filter((p) => !p.broken);
+        const marks = [...intactArmor.map((p) => p.shape), ...Array(c.hp.stability).fill("S"), ...Array(c.hp.core).fill("C")];
+        const threshold = intactArmor.length ? intactArmor[0].threshold : hpThreshold(c) ?? 1;
         marks.slice(0, 10).forEach((type, j) => {
           const t = angleFor(j);
           const [x, y] = P(t, RX, RY, top + DEPTH / 2);
@@ -205,10 +248,12 @@ export function ringSVG(units, { rotation = 0, raise = {}, pops = [] } = {}) {
         const hidden = marks.slice(10);
         const tEnd = angleFor(9);
         if (hidden.length && tEnd > 5 && tEnd < 175) {
+          const sh = hidden.filter((x) => x === "shell").length;
+          const sd = hidden.filter((x) => x === "shield").length;
           const s = hidden.filter((x) => x === "S").length;
           const cc = hidden.filter((x) => x === "C").length;
           const [x, y] = P(tEnd, RX, RY, DEPTH + 10);
-          icons += `<text x="${f(Math.min(184, x))}" y="${f(y)}" text-anchor="middle" font-size="8.5" fill="#cfe9d8">${s ? `○${s} ` : ""}${cc ? `✕${cc}` : ""}</text>`;
+          icons += `<text x="${f(Math.min(184, x))}" y="${f(y)}" text-anchor="middle" font-size="8.5" fill="#cfe9d8">${sd ? `△${sd} ` : ""}${sh ? `□${sh} ` : ""}${s ? `○${s} ` : ""}${cc ? `✕${cc}` : ""}</text>`;
         }
       }
     }

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CATALOG, placeOrder, deliverDue, cleanCart, cartTotal } from "../public/js/engine/shop.js";
+import { CATALOG, placeOrder, deliverDue, cleanCart, cartTotal, wearItem, wornArmor, wornItems } from "../public/js/engine/shop.js";
+import { hitArmor } from "../public/js/engine/armor.js";
 import { newClock, clockMs, beginSession, pauseClock, resumeClock, passTime, holdForFight, formatPlayTime, viewMs, clockView } from "../public/js/engine/playclock.js";
 
 test("the Red Hat: 2 Karma, 45 seconds, not black market", () => {
@@ -20,23 +21,52 @@ test("checkout takes Karma and books a delivery; it arrives on the play clock", 
   assert.deepEqual(deliverDue(c, 54_999), []);
   const done = deliverDue(c, 55_000);
   assert.equal(done.length, 1);
-  assert.deepEqual(c.items, [{ kind: "Item", catalogId: "red-hat", name: "Red Hat", amount: 2 }]);
+  // Hats are head-slot wearables now: one item each, with their own colour.
+  assert.equal(c.items.length, 2);
+  assert.ok(c.items.every((i) => i.catalogId === "red-hat" && i.slot === "head" && i.color === "Red" && i.uid && i.points.length === 0));
+  assert.notEqual(c.items[0].uid, c.items[1].uid);
   assert.equal(c.orders, undefined);
-  // A second hat stacks.
-  placeOrder(c, [{ id: "red-hat", qty: 0 }, { id: "nope", qty: 3 }], 60_000);
-  c.karma = 2;
-  placeOrder(c, [{ id: "red-hat", qty: 1 }], 60_000);
-  deliverDue(c, 200_000);
-  assert.equal(c.items[0].amount, 3);
 });
 
 test("carts are cleaned and you can't overspend", () => {
-  assert.deepEqual(cleanCart([{ id: "red-hat", qty: 1 }, { id: "red-hat", qty: "2" }, { id: "x", qty: 1 }, { id: "red-hat", qty: -4 }]), [{ id: "red-hat", qty: 3 }]);
+  assert.deepEqual(cleanCart([{ id: "red-hat", qty: 1 }, { id: "red-hat", qty: "2" }, { id: "x", qty: 1 }, { id: "red-hat", qty: -4 }]), [{ id: "red-hat", color: "Red", qty: 3 }]);
+  // Colours: a real option is kept, a made-up one falls back to the first.
+  assert.deepEqual(cleanCart([{ id: "hoodie", qty: 1, color: "Purple" }, { id: "hoodie", qty: 1, color: "Plaid" }]).map((l) => l.color), ["Purple", "Black"]);
   assert.equal(cartTotal([{ id: "red-hat", qty: 3 }]), 6);
   const c = { karma: 1 };
   assert.equal(placeOrder(c, [{ id: "red-hat", qty: 1 }], 0).ok, false);
   assert.equal(c.karma, 1);
   assert.equal(placeOrder(c, [], 0).ok, false);
+});
+
+test("Jason's starter armor list is in Cart Mart", () => {
+  const get = (id) => CATALOG.find((i) => i.id === id);
+  const pts = (id) => get(id).armor.map((p) => `${p.threshold}${p.shape === "shell" ? "S" : "T"}`).join(" ");
+  assert.equal(CATALOG.length, 11);
+  assert.equal(pts("kevlar-vest"), "3T 25S 15S 10S 1T");
+  assert.equal(get("kevlar-vest").price, 53);
+  assert.equal(get("kevlar-vest").deliverySeconds, 86400);
+  assert.equal(pts("combat-boots"), "10T 20S");
+  assert.equal(get("combat-boots").slot, "legs");
+  assert.equal(get("hoodie").colors.length, 8);
+  assert.equal(get("blue-hat").armor.length, 0);
+});
+
+test("wear armor, take a hit: Chest, then Arms/Legs, then Head; broken points stay broken", () => {
+  const c = { karma: 100 };
+  placeOrder(c, [{ id: "hoodie", qty: 1, color: "Navy" }, { id: "knee-pads", qty: 1 }, { id: "bicycle-helmet", qty: 1, color: "Red" }], 0);
+  deliverDue(c, 999_999);
+  const uid = (id) => c.items.find((i) => i.catalogId === id).uid;
+  assert.equal(wearItem(c, "head", uid("hoodie")).ok, false, "a hoodie doesn't go on your head");
+  for (const [slot, id] of [["chest", "hoodie"], ["legs", "knee-pads"], ["head", "bicycle-helmet"]]) assert.ok(wearItem(c, slot, uid(id)).ok);
+  // 5S 5S 2S | 3S 3S | 10S: a hit of 13 breaks 5S 5S (10) then 2S (12), 1 left: absorbed by the first knee pad.
+  const r = hitArmor(wornArmor(c), 13);
+  assert.equal(r.remaining, 0);
+  assert.deepEqual(c.items.find((i) => i.catalogId === "hoodie").points.map((p) => Boolean(p.broken)), [true, true, true]);
+  assert.equal(c.items.find((i) => i.catalogId === "knee-pads").points.some((p) => p.broken), false);
+  // Take the hoodie off: the knee pads are next.
+  assert.ok(wearItem(c, "chest", null).ok);
+  assert.equal(Object.keys(wornItems(c)).sort().join(), "head,legs");
 });
 
 test("play clock: begin, pause, resume, pass time, fights hold it", () => {

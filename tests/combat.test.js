@@ -259,3 +259,31 @@ test("Reset Combat restores HP and Exertion and asks for new placement", () => {
   assert.equal(combat.unit("john").pos, null);
   assert.equal(combat.canBegin(), false);
 });
+
+test("armor takes a Punch before HP: OP in a Hoodie (5S 5S 2S) loses a Shell, not HP", async () => {
+  const { placeOrder, deliverDue, wearItem } = await import("../public/js/engine/shop.js");
+  const combat = duel();
+  const op = combat.unit("op").character;
+  op.karma = 7;
+  placeOrder(op, [{ id: "hoodie", qty: 1, color: "Grey" }], 0);
+  deliverDue(op, 1e9);
+  wearItem(op, "chest", op.items[0].uid);
+  const events = [];
+  combat.on((e) => { if (e.type === "damage") events.push(e); });
+  run(combat, 16.8);
+  combat.choose("john", { id: "punch" });
+  combat.choose("op", { id: "move", dest: hexCenter(combat.board, { col: 0, row: 2 }) });
+  combat.unit("op").action.timing.execution = 30;
+  run(combat, 4.01);
+  combat.chooseExertion(true);
+  combat.submitRoll([4, 9]);
+  combat.chooseExertion(false);
+  combat.submitRoll([2]);
+  combat.confirmDamageRoll();
+  combat.submitRoll([3]); // 9 damage, as in the test above
+  // 9 breaks the first 5S (4 left); the second 5S absorbs the 4. No HP lost.
+  assert.deepEqual(op.items[0].points.map((p) => Boolean(p.broken)), [true, false, false]);
+  assert.equal(op.hp.stability, 10);
+  assert.equal(events.at(-1).armor.broke.length, 1);
+  assert.equal(events.at(-1).armor.through, 0);
+});

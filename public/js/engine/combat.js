@@ -20,6 +20,8 @@ import { checkTotal, damageSum } from "./dice.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear } from "./terrain.js";
 import { DOOR_SECONDS, hasWalls, crossings, addWall, removeWall, cutOpening, addRoom } from "./walls.js";
+import { armorTrack, hitArmor } from "./armor.js";
+import { wornArmor } from "./shop.js";
 
 const EPS = 1e-9;
 const PHASES = ["preparation", "execution", "recovery"];
@@ -846,19 +848,29 @@ export class Combat {
       const damage = computeDamage({ raw, strRating: attributeRating(A, "STR"), critical: p.outcome.critical, targetPhase: p.targetPhase });
       const threshold = hpThreshold(T);
       const before = { ...T.hp };
-      const applied = applyDamage(T.hp, damage.applied, threshold);
+      // Worn armor first (Chest, Arms/Legs, Head), then Stability and Core.
+      // A hit marks the armor's own points broken; they stay broken.
+      const armorBefore = armorTrack(wornArmor(T)).map((pt) => ({ ...pt }));
+      const armor = hitArmor(wornArmor(T), damage.applied);
+      const applied = applyDamage(T.hp, armor.remaining, threshold);
       T.hp = applied.hp;
-      p.damage = { results, damage, applied };
+      p.damage = { results, damage, applied, armor };
+      const armorLine = armorBefore.some((pt) => !pt.broken)
+        ? `Armor: ${armor.broke.length ? `broke ${armor.broke.map((pt) => `${pt.shape === "shell" ? "□" : "△"}${pt.threshold}`).join(" ")}` : "nothing broke"}${armor.stoppedBy && !armor.remaining ? ` · ${armor.stoppedBy.shape === "shell" ? "□" : "△"}${armor.stoppedBy.threshold} stopped the hit` : ""} · ${armor.remaining} got through`
+        : null;
       this.log(`${A.name} → ${T.name} ${damage.applied.toLocaleString()} dmg`, {
         kind: p.outcome.critical ? "crit" : "hit", unitId: A.id,
         detail: [
           `STR ${results.join("+")}=${raw} ×${fmt(damage.str, 1)} STR${damage.crit > 1 ? " ×2 CRIT" : ""}${damage.phase !== 1 ? ` ×${damage.phase} ${p.targetPhase.toUpperCase()}` : ""} = ${fmt(damage.exact, 2)} → ${damage.applied}`,
+          ...(armorLine ? [armorLine] : []),
           `vs T${threshold ?? 1}: broke ${applied.stabilityLost} ○ ${applied.coreLost} ✕${applied.excessIgnored ? ", excess ignored" : ""} · ${T.hp.stability}○ ${T.hp.core}✕ left`,
         ],
       });
       this.emit({
         type: "damage", attackerId: A.id, targetId: T.id, amount: damage.applied, critical: p.outcome.critical, before, after: { ...T.hp },
         raw, multipliers: damageMultipliers(damage, p.targetPhase),
+        // What the armor did (for the damage show).
+        armor: armorBefore.length ? { before: armorBefore, broke: armor.broke.map((pt) => ({ slot: pt.slot, index: pt.index, shape: pt.shape, threshold: pt.threshold })), through: armor.remaining } : null,
       });
       if (applied.defeated) this.defeat(target);
       else if (damage.applied > 0 && ["preparation", "execution"].includes(target.phase) && !target.awaitingResolution && !target.finishedExecution) this.interrupt(target);

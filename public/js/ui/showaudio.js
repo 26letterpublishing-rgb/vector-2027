@@ -161,6 +161,31 @@ export function playShowAudio(plan, event) {
   noise("bandpass", 300, 2400, 2.4, whoosh, 0.42, 0.28, { attack: 0.12 });
   tone("triangle", 160, 420, whoosh + 0.18, 0.4, 0.09, { attack: 0.1 });
 
+  // ---- armor breaks (before the HP marks) ----
+  // △ Shield: a bright glassy SHATTER (cracking burst, ringing shards that
+  // tinkle down). □ Shell: a heavy metallic CRUNCH (clank, grinding crumble,
+  // low thud). Jason, 2026-11-28: a new sound for each.
+  (plan.armorMarks || []).forEach((mark, i) => {
+    const at = ms(plan.armorAt + i * plan.armorInterval);
+    if (mark.shape === "shield") {
+      noise("highpass", 2500, 9000, 0.8, at, 0.22, 0.75, { attack: 0.002 });
+      noise("bandpass", 5200, 2600, 3, at + 0.01, 0.3, 0.35);
+      for (let k = 0; k < 9; k += 1) {
+        const f = 2200 + Math.random() * 4200;
+        const t = at + 0.02 + k * (0.025 + Math.random() * 0.03);
+        tone("triangle", f, f * 0.97, t, 0.18 + Math.random() * 0.25, 0.05 + Math.random() * 0.04, { attack: 0.002 });
+      }
+      tone("sine", 1760, 1660, at, 0.5, 0.12, { attack: 0.002 });
+      tone("sine", 2637, 2500, at, 0.4, 0.08, { attack: 0.002 });
+    } else {
+      tone("square", 220, 90, at, 0.16, 0.32, { attack: 0.002 });
+      tone("triangle", 640, 410, at, 0.12, 0.18, { attack: 0.002 });
+      noise("bandpass", 900, 300, 1.4, at + 0.01, 0.28, 0.6, { attack: 0.003 });
+      noise("lowpass", 1800, 200, 0.9, at + 0.08, 0.22, 0.35);
+      tone("sine", 110, 45, at, 0.3, 0.6, { clean: true });
+    }
+  });
+
   // ---- HP marks shatter ----
   plan.marks.forEach((mark, i) => {
     const at = ms(plan.marksAt + i * plan.interval);

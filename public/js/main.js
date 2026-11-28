@@ -7,8 +7,9 @@ import { SKILL_TEXT, skillFamily } from "./engine/creation.js";
 import { insightTier, MAX_TIER, INSIGHT_LEVELS } from "./engine/insight.js";
 import { NETWORK_STATS, newNetwork, randomProfile, rng, hashSeed, creditTick, playerNetworkView } from "./engine/network.js";
 import { loadClock, saveClock, clockMs, clockView, holdForFight, formatPlayTime, formatCountdown } from "./engine/playclock.js";
-import { placeOrder, deliverDue, catalogItem } from "./engine/shop.js";
-import { openCartMart, cartMartOrderPlaced, cartMartError, cartMartRefresh, showDroneDelivery, cartMartLogoSVG, cartMartWordmark, cartMartArt } from "./ui/cartmart.js";
+import { placeOrder, deliverDue, catalogItem, wearItem, wornItems, wornArmor } from "./engine/shop.js";
+import { ARMOR_SLOTS, SLOT_NAMES, armorTrack, hitArmor } from "./engine/armor.js";
+import { openCartMart, cartMartOrderPlaced, cartMartError, cartMartRefresh, showDroneDelivery, cartMartLogoSVG, cartMartWordmark, cartMartArt, armorChipsHTML } from "./ui/cartmart.js";
 import { networkProfileHTML, startProfileFx } from "./ui/networkprofile.js";
 import { Combat, diceText, fmt } from "./engine/combat.js";
 import {
@@ -121,7 +122,12 @@ const roomCode = (new URLSearchParams(location.search).get("room") || "").toUppe
 let guest = null;
 const host = roomCode ? null : new HostRoom({
   combat, onIntent: handleIntent, onChange: () => { app.sig = ""; renderRoomPanel(); },
-  onOther: (playerId, message) => { if (ENCOUNTER && message.type === "buy") fightBuy(playerId, message.cart); },
+  onOther: (playerId, message) => {
+    if (!ENCOUNTER) return;
+    if (message.type === "buy") fightBuy(playerId, message.cart);
+    // Armor is locked during a fight (Jason, 2026-11-28: between fights only).
+    if (message.type === "equip") host.toPlayers({ type: "shop-error", text: "Armor can only be changed between fights." }, playerId);
+  },
   // The room was reopened with a new GM key (server restart / Render waking
   // up): the lobby and a reload of this fight need the new key too.
   onReopen: (code, token) => {
@@ -152,6 +158,11 @@ function returnToLobby() {
       // HP and Exertion carry over to the next fight (until resting exists).
       roster[playerId].hp = { ...c.hp };
       if (roster[playerId].exertion) roster[playerId].exertion.current = c.exertion.current;
+      // Armor broken in the fight stays broken (until a repair system exists).
+      for (const item of c.items || []) {
+        const mine = item.uid && (roster[playerId].items || []).find((i) => i.uid === item.uid);
+        if (mine && item.points) mine.points = item.points.map((p) => ({ ...p }));
+      }
     }
     localStorage.setItem(key, JSON.stringify(roster));
   } catch { /* keep going: returning matters more */ }
@@ -173,7 +184,10 @@ function mirrorShop(playerId, rosterChar) {
   const c = unitId && combat.unit(unitId)?.character;
   if (!c) return;
   c.karma = rosterChar.karma;
+  // Keep armor damage taken in this fight (the roster catches up at the end).
+  const fightPoints = new Map((c.items || []).filter((i) => i.uid && i.points).map((i) => [i.uid, i.points]));
   c.items = rosterChar.items ? JSON.parse(JSON.stringify(rosterChar.items)) : undefined;
+  for (const item of c.items || []) if (fightPoints.has(item.uid)) item.points = fightPoints.get(item.uid);
   c.orders = rosterChar.orders ? JSON.parse(JSON.stringify(rosterChar.orders)) : undefined;
   app.sig = "";
 }
@@ -1024,7 +1038,7 @@ function renderRings(dt, show = null) {
   // and shows their HP marks breaking one at a time.
   const units = show
     ? combat.state.units.map((u) => (u.id === show.targetId
-      ? { ...u, defeated: u.defeated && !show.stillStanding, character: { ...u.character, hp: show.hp } }
+      ? { ...u, defeated: u.defeated && !show.stillStanding, character: { ...u.character, hp: show.hp, ...(show.armor ? { armorView: show.armor } : {}) } }
       : u))
     : combat.state.units;
   const focusId = show?.turning ? show.targetId : ringFocusId();
@@ -1299,7 +1313,7 @@ function renderSheet() {
   } else if (tab === "vitals") {
     html = vitalsHTML(c);
     if (!guest && !ENCOUNTER) {
-      html += `<div class="setting dmg-preview"><div>Preview damage show<small>Explore Features only: plays a pretend hit on ${escapeHtml(c.name)} (no HP is really lost).</small></div>
+      html += `<div class="setting dmg-preview"><div>Preview damage show<small>Explore Features only: plays a sample hit on ${escapeHtml(c.name)} (no HP is lost).</small></div>
         <div class="dmg-preview-btns">${DAMAGE_PREVIEWS.map((p, i) => `<button class="btn" data-dmg-preview="${i}">${p.label}</button>`).join("")}</div></div>`;
     }
     app.vitalsStart = performance.now();
@@ -1321,6 +1335,8 @@ function renderSheet() {
   }
   $("sheetBody").innerHTML = `<div class="fade-in">${html}</div>`;
   $("sheetBody").querySelector("[data-shop]")?.addEventListener("click", openShop);
+  $("sheetBody").querySelectorAll("[data-wear]").forEach((b) => b.addEventListener("click", () => changeArmor(b.dataset.slot, b.dataset.wear)));
+  $("sheetBody").querySelectorAll("[data-unwear]").forEach((b) => b.addEventListener("click", () => changeArmor(b.dataset.unwear, null)));
   bindXpButtons($("sheetBody"));
   startProfileFx($("sheetBody"));
   for (const btn of $("sheetBody").querySelectorAll("[data-dmg-preview]")) {
@@ -1344,15 +1360,25 @@ function renderSheet() {
 
 // ---------- Equipment tab and Cart Mart ----------
 // A player shops for their own character (the GM's computer runs the order).
-// Explore Features gets a pretend store: 10 demo Karma per fighter and
-// deliveries on the real clock, so the whole thing can be tried alone.
+// Explore Features: each fighter starts with 100 Karma to try Cart Mart, and
+// deliveries run on the real clock, so the whole thing can be tried alone.
 const exploreShop = () => !guest && !ENCOUNTER;
 function myShopper(c) {
   if (guest) {
     const me = lobbyClient?.character;
-    return me && (!c || c.id === me.id) ? me : null;
+    if (!me || (c && c.id !== me.id)) return null;
+    // Mid-fight the fighter is the up-to-date copy (armor broken this fight).
+    return app.fightLive && c ? c : me;
   }
   return exploreShop() ? c : null;
+}
+// Armor can be changed between fights only (Jason, 2026-11-28).
+const canChangeArmor = () => (guest ? atHome() : exploreShop() ? combat.state.status !== "running" : false);
+function changeArmor(slot, uid) {
+  if (!canChangeArmor()) return;
+  if (guest) { lobbyClient.equip(slot, uid); return; }
+  const c = sheetUnit()?.character;
+  if (c && wearItem(c, slot, uid).ok) { app.sig = ""; renderSheet(); }
 }
 function shopClockMs() {
   if (guest) return lobbyClient?.clockMs ?? null;
@@ -1362,18 +1388,44 @@ function shopClockMs() {
 function equipmentHTML(c) {
   const shopper = myShopper(c);
   const view = shopper || c;
-  if (shopper && exploreShop()) shopper.karma ??= 10;
+  if (shopper && exploreShop()) shopper.karma ??= 100;
   const items = view.items || [];
   const orders = [...(view.orders || [])].sort((a, b) => a.arriveAt - b.arriveAt);
-  const itemRow = (i) => {
-    const cat = i.catalogId && catalogItem(i.catalogId);
-    return `<div class="equip-item">${cat ? cartMartArt(cat) : "<span>📦</span>"}<b>${escapeHtml(i.name)}</b><small>${i.amount > 1 ? `×${i.amount}` : ""}${i.kind && i.kind !== "Item" ? ` ${escapeHtml(i.kind)}` : ""}</small></div>`;
+  const mine = Boolean(shopper);
+  const unlocked = mine && canChangeArmor();
+  const art = (i) => { const cat = i.catalogId && catalogItem(i.catalogId); return cat ? cartMartArt(cat, i.color) : "<span>📦</span>"; };
+  const label = (i) => `${i.color && catalogItem(i.catalogId)?.colors?.length > 1 ? `${escapeHtml(i.color)} ` : ""}${escapeHtml(i.name)}`;
+  const worn = wornItems(view);
+  const wornUids = new Set(Object.values(worn).map((i) => i.uid));
+  // Wearing: the four slots. Bought armor has to be put on here.
+  const slotRow = (slot) => {
+    const i = worn[slot];
+    return `<div class="equip-slot ${i ? "on" : ""}"><span class="equip-slot-name">${SLOT_NAMES[slot]}</span>
+      ${i ? `${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><span class="cm-pts">${armorChipsHTML(i.points, { broken: true })}</span></span>
+        ${unlocked ? `<button type="button" class="chip-btn" data-unwear="${slot}">Take off</button>` : ""}`
+        : `<span class="equip-empty">nothing worn</span>`}</div>`;
   };
-  return `<div class="setting"><div>Karma${exploreShop() ? "<small>Explore Features: 10 pretend Karma to try Cart Mart.</small>" : ""}</div><div><b>${view.karma || 0}</b></div></div>
+  const track = armorTrack(wornArmor(view));
+  const orderLine = track.length
+    ? `<div class="equip-track" title="The order a hit meets your armor"><span class="equip-track-label">Hits meet:</span>${armorChipsHTML(track, { broken: true })}<span class="equip-track-then">then ○ Stability, ✕ Core</span></div>`
+    : "";
+  // Owned but not worn: wearables with a Wear button, then other items.
+  const spare = items.filter((i) => i.uid && !wornUids.has(i.uid));
+  const other = items.filter((i) => !i.uid);
+  const spareRow = (i) => `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${SLOT_NAMES[i.slot]}</small><span class="cm-pts">${armorChipsHTML(i.points, { broken: true })}</span></span>
+    ${unlocked ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${i.slot}">Wear</button>` : ""}</div>`;
+  const otherRow = (i) => `<div class="equip-item">${art(i)}<b>${escapeHtml(i.name)}</b><small>${i.amount > 1 ? `×${i.amount}` : ""}${i.kind && i.kind !== "Item" ? ` ${escapeHtml(i.kind)}` : ""}</small></div>`;
+  const lockNote = mine && !unlocked ? `<div class="equip-lock">🔒 Armor is locked during a fight. Change it between fights.</div>` : "";
+  return `<div class="setting"><div>Karma${exploreShop() ? "<small>Explore Features: each fighter starts with 100 Karma to try Cart Mart.</small>" : ""}</div><div><b>${view.karma || 0}</b></div></div>
     ${shopper ? `<button type="button" class="cm-shop-btn" data-shop>${cartMartLogoSVG(64)}<span>${cartMartWordmark()}<small>Shop Cart Mart · drone delivery to wherever you are!</small></span></button>` : ""}
-    ${orders.length ? `<div class="equip-head">On the way</div>${orders.map((o) => `<div class="equip-order"><span><span class="cm-heli">🚁</span> ${o.lines.map((l) => `${escapeHtml(l.name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</span><span data-eta-arrive="${o.arriveAt}">…</span></div>`).join("")}` : ""}
-    <div class="equip-head">Items</div>
-    ${items.length ? `<div class="equip-list">${items.map(itemRow).join("")}</div>` : `<div class="setting"><div>Gear</div><div style="color:var(--muted)">Unarmed. No equipment yet.</div></div>`}`;
+    ${orders.length ? `<div class="equip-head">On the way</div>${orders.map((o) => `<div class="equip-order"><span><span class="cm-heli">🚁</span> ${o.lines.map((l) => `${l.color ? `${escapeHtml(l.color)} ` : ""}${escapeHtml(l.name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</span><span data-eta-arrive="${o.arriveAt}">…</span></div>`).join("")}` : ""}
+    <div class="equip-head">Wearing</div>
+    ${lockNote}
+    <div class="equip-slots">${ARMOR_SLOTS.map(slotRow).join("")}</div>
+    ${orderLine}
+    ${spare.length ? `<div class="equip-head">Owned · not worn</div><div class="equip-list">${spare.map(spareRow).join("")}</div>` : ""}
+    ${other.length ? `<div class="equip-head">Other items</div><div class="equip-list">${other.map(otherRow).join("")}</div>` : ""}
+    ${!items.length ? `<div class="setting"><div>Gear</div><div style="color:var(--muted)">Unarmed. No equipment yet.</div></div>` : ""}`;
 }
 // Live delivery countdowns on the Equipment tab.
 setInterval(() => {
@@ -1413,7 +1465,7 @@ function droneArrived(orders, name) {
   showDroneDelivery(orders, name);
   refreshEquipment();
 }
-// Explore Features: deliver the pretend orders on the real clock.
+// Explore Features: deliver orders on the real clock.
 setInterval(() => {
   if (!exploreShop()) return;
   for (const u of combat.state.units) {
@@ -1422,7 +1474,7 @@ setInterval(() => {
   }
 }, 1000);
 
-// Explore Features: pretend hits that show the multiplier slams at every size.
+// Explore Features: sample hits that show the multiplier slams at every size.
 const DAMAGE_PREVIEWS = [
   { label: "Small", raw: 9, critical: false, multipliers: [{ key: "str", label: "Strength", value: 1.2 }, { key: "phase", label: "Recovery", value: 2 }] },
   { label: "Thousands", raw: 420, critical: true, multipliers: [{ key: "phase", label: "Execution", value: 1.5 }, { key: "str", label: "Strength", value: 1.6 }, { key: "crit", label: "Critical", value: 2 }] },
@@ -1432,12 +1484,18 @@ const DAMAGE_PREVIEWS = [
 function previewDamage(unit, p) {
   if (!unit || damageShow.active) return;
   const amount = Math.floor(p.multipliers.reduce((v, m) => v * m.value, p.raw) + 1e-9);
-  const before = { ...unit.hp };
+  const before = { ...unit.character.hp };
+  // The fighter's worn armor takes the hit first (on a copy: nothing really breaks).
+  const worn = JSON.parse(JSON.stringify(wornArmor(unit.character)));
+  const armorBefore = armorTrack(worn).map((pt) => ({ ...pt }));
+  const hit = hitArmor(worn, amount);
   // Small hits break a few marks; the big ones knock the fighter down.
-  const after = amount < 100
-    ? { stability: Math.max(0, before.stability - 2), core: before.stability >= 2 ? before.core : Math.max(0, before.core - 1) }
-    : { stability: 0, core: 0 };
-  damageShow.play({ type: "damage", targetId: unit.id, amount, critical: p.critical, raw: p.raw, multipliers: p.multipliers, before, after, preview: true });
+  const after = hit.remaining <= 0 ? { ...before }
+    : hit.remaining < 100
+      ? { stability: Math.max(0, before.stability - 2), core: before.stability >= 2 ? before.core : Math.max(0, before.core - 1) }
+      : { stability: 0, core: 0 };
+  const armor = armorBefore.length ? { before: armorBefore, broke: hit.broke.map((pt) => ({ slot: pt.slot, index: pt.index, shape: pt.shape, threshold: pt.threshold })), through: hit.remaining } : null;
+  damageShow.play({ type: "damage", targetId: unit.id, amount, critical: p.critical, raw: p.raw, multipliers: p.multipliers, before, after, armor, preview: true });
 }
 
 // Explore Features fighters: a stable made-up Network ID and demo ratings
@@ -1449,7 +1507,7 @@ function demoNetwork(c) {
     c.network = newNetwork();
     for (const s of NETWORK_STATS) c.network.ratings[s.key] = Math.floor(random() * 11);
     c.network.elimination = random() < 0.5 ? 1 + Math.floor(random() * 10) : 0;
-    // A few pretend sessions so the Credit Score has moved.
+    // A few sessions' worth of change so the Credit Score has moved.
     for (let i = 0; i < 4; i += 1) creditTick(c.network, Math.floor(random() * 6), random);
   }
 }
@@ -1536,7 +1594,15 @@ function vitalsHTML(c) {
     }).join(" ");
     return `<polygon class="mh" points="${pts}"/>`;
   }).join("");
-  return `
+  // Worn armor, in the order a hit meets it (before Stability and Core).
+  const armor = armorTrack(wornArmor(c));
+  const armorIntact = armor.filter((pt) => !pt.broken).length;
+  const armorBlock = armor.length
+    ? `<div class="vital"><div class="vital-head"><strong>Armor</strong><span>${armorIntact} of ${armor.length} intact</span></div>
+      <div class="armor-track">${armorChipsHTML(armor, { broken: true })}</div>
+      ${calc("Hits meet your armor first: Chest, then Arms and Legs (Shields △ first, then Shells □), then Head. □ Shell: a hit below its number is absorbed; at or above, it breaks and the rest carries on. △ Shield: at or above, it breaks and stops the rest of the hit. Broken armor stays broken until repaired.")}</div>`
+    : "";
+  return `${armorBlock}
     <div class="vital"><div class="vital-head"><strong>HP</strong><span>${c.hp.stability} ○ · ${c.hp.core} ✕</span></div>
       <div class="marks">${marks}</div>
       ${calc(`${CONFIG.stabilityMarks} Stability ○ and ${CONFIG.coreMarks} Core ✕. ${lostS || lostC ? `Lost: ${lostS} ○, ${lostC} ✕.` : "None lost."} Lost marks stay lost from fight to fight until you rest.`)}</div>
@@ -2181,7 +2247,7 @@ function showPartyAtHome() {
   combat.state = { ...home.state, log: combat.state.log };
   guest.seat = me.id;
   afterRemoteState();
-  app.homeSig = JSON.stringify(party.map((c) => [c.id, c.xp, c.reverence, c.karma, c.items, c.orders, c.skills, Object.values(c.attributes).map((a) => [a.visible, a.dice]), (c.pendingMilestones || []).map((m) => m.n), (c.abilities || []).length]));
+  app.homeSig = JSON.stringify(party.map((c) => [c.id, c.xp, c.reverence, c.karma, c.items, c.orders, c.worn, c.skills, Object.values(c.attributes).map((a) => [a.visible, a.dice]), (c.pendingMilestones || []).map((m) => m.n), (c.abilities || []).length]));
   app.sig = "";
   if ($("cabinet").classList.contains("open")) renderSheet();
   hideJoinOverlay();

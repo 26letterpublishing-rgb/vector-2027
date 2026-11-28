@@ -12,6 +12,8 @@ import { ATTRIBUTES, ATTRIBUTE_NAMES, CONFIG } from "../engine/config.js";
 import { attributeDice, attributeRating, hpThreshold, decisionFillSeconds, commandWindowSeconds, moveSpeed, travelSeconds, corePenalty, strengthMultiplier } from "../engine/rules.js";
 import { ID_FIELDS, NETWORK_STATS, playerNetworkView } from "../engine/network.js";
 import { characterFile, characterFileName, readCharacterFile } from "../engine/charfile.js";
+import { wornItems, catalogItem } from "../engine/shop.js";
+import { ARMOR_SLOTS, SLOT_NAMES } from "../engine/armor.js";
 import { ATTRIBUTE_COLORS } from "./attrcolors.js";
 import { silhouetteSVG } from "./networkprofile.js";
 import { escapeHtml } from "./history.js";
@@ -63,6 +65,7 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
   const net = playerNetworkView(c.network || { vectorScore: 65 });
   const p = c.profile || {};
   const leaked = Boolean(net.ratings);
+  const worn = wornItems(c);
   const created = c.created ? new Date(c.created).toLocaleDateString() : "";
 
   const vital = (label, value, note = "") => `<div class="stat"><span>${label}</span><b>${value}</b>${note ? `<small>${note}</small>` : ""}</div>`;
@@ -166,6 +169,14 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
   .score .credit { margin-left: auto; font-size: 9pt; } .score .credit b { font-size: 16pt; color: #15121a; margin-left: 4px; }
   .score .credit i { font-style: normal; font-size: 8pt; font-weight: 800; margin-left: 3px; } .score .credit i.up { color: #15803d; } .score .credit i.down { color: #dc2626; }
   .fine-note { font-size: 8pt; color: #6b6670; margin-top: 4px; }
+  .armor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+  .armor-slot { border-bottom: 1px solid #bdbdbd; padding-bottom: 3px; }
+  .armor-slot span { font-size: 6.5pt; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #6b6670; }
+  .armor-slot b { display: block; font-size: 10pt; min-height: 13pt; }
+  .armor-slot .pts { display: flex; flex-wrap: wrap; gap: 3px; min-height: 14pt; }
+  .armor-slot .pts i { font-style: normal; font-weight: 800; font-size: 9pt; padding: 0 4px; border: 1.2px solid #4a4a50; border-radius: 3px; background: linear-gradient(180deg, #f5f5f3, #e2e2df); }
+  .armor-slot .pts i.broken { opacity: .45; text-decoration: line-through; }
+  .armor-slot em { font-size: 8pt; color: #8a8590; }
   .net-rows { margin-top: 8px; display: grid; gap: 4px; }
   .net-row { display: grid; grid-template-columns: 1.1in 1fr .3in; align-items: center; gap: 8px; font-size: 9pt; }
   .net-bar { height: 8px; border: 1px solid #15121a; border-radius: 4px; overflow: hidden; } .net-bar i { display: block; height: 100%; background: #15121a; }
@@ -281,6 +292,14 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
         <div class="fine-note">${leaked ? "Network data leaked:" : "Network ratings not leaked yet."}</div>
         ${leaked ? `<div class="net-rows">${NETWORK_STATS.map(rating).join("")}${net.elimination ? `<div class="net-row"><span>Elimination</span><div class="net-bar"><i style="width:${net.elimination * 10}%"></i></div><b>${net.elimination}</b></div>` : ""}</div>` : ""}
       </div>
+    </div></section>
+
+    <section class="panel"><h2>Armor <small>hits meet Chest, then Arms &amp; Legs (△ first, then □), then Head</small></h2><div class="body armor-grid">
+      ${ARMOR_SLOTS.map((slot) => {
+        const it = worn[slot];
+        return `<div class="armor-slot"><span>${SLOT_NAMES[slot]}</span><b>${it ? `${it.color && catalogItem(it.catalogId)?.colors?.length > 1 ? `${escapeHtml(it.color)} ` : ""}${escapeHtml(it.name)}` : "&nbsp;"}</b>
+          <div class="pts">${it ? (it.points?.length ? it.points.map((pt) => `<i class="${pt.shape}${pt.broken ? " broken" : ""}">${pt.shape === "shell" ? "□" : "△"}${pt.threshold}</i>`).join("") : "<em>no armor</em>") : ""}</div></div>`;
+      }).join("")}
     </div></section>
 
     <section class="panel" style="flex:1"><h2>Notes</h2><div class="body notes"></div></section>
