@@ -14,7 +14,16 @@ The first time, Windows may ask whether Node.js can use your network. Click **Al
 
 Your phone needs to be on the **same Wi-Fi** as the PC. The black window lists an address such as `http://192.168.1.25:3000`. Type that address into your phone's browser.
 
-## Play on several devices (rooms)
+## Start a game (main menu)
+
+1. On the GM's computer, click **Host a Game**. You get a 4-letter room code and a link.
+2. Each player opens the link on their phone (same Wi-Fi), or taps **Join a Game** and types the code.
+3. Each player creates **one** character: name and icon, Race, Class, then 4 Skills. The sheet shows what each Skill reveals.
+4. The GM sees the party, can open any sheet, and can use **New character** to let a player start over.
+
+**Explore Features** on the menu opens the naked-combat duel playtest (it will be removed before the app goes public).
+
+## Duel playtest on several devices
 
 1. On the GM's screen (usually the PC), open **Settings** (top right) and click **Host room**. You get a 4-letter code and a link.
 2. On each phone, open that link (or open the Vector address and type the code under **Settings › Join room**).

@@ -118,6 +118,8 @@ async function handleApi(request, response, url) {
   room.touched = Date.now();
   const action = parts[3];
 
+  if (action === "check" && request.method === "GET") return json(response, 200, { ok: true, gm: Boolean(room.gm) });
+
   // Live stream for the GM (token) or a player (player id + name).
   if (action === "stream" && request.method === "GET") {
     const token = url.searchParams.get("token");

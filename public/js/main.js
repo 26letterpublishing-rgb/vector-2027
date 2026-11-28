@@ -17,8 +17,8 @@ import { openPrompt, closePrompt, isPromptOpen, promptKey } from "./ui/rollpromp
 import { sound } from "./ui/sound.js";
 import { ATTRIBUTE_COLORS, startAttributeTinting } from "./ui/attrcolors.js";
 import { HostRoom, GuestRoom, lanInfo } from "./net/room.js";
+import { SPRITES } from "./ui/sprites.js";
 
-const SPRITES = ["Analyst", "Anti-Network-Rebel", "Bike-Messenger", "Black-Courier", "Box-Utility-Robot", "Building-Caretaker", "Businessman", "Chaos-Engineer", "City-Puppetmaster", "Combat-Specialist", "Commuter", "Construction-Worker", "Cyborg-Reinforced-Leg", "Cyborg-Synthetic-Arm", "Data-Auditor", "Digital-Ghosts", "Draco-Prime", "Drone-Shepherd", "Female-Sprites-Transparent", "Future-Broker", "Gadgeteer", "Ghostwalker", "Grey-Female", "Grey-Formal", "Grey-Streetwear", "Grey-Workwear", "Greys-Revised", "Heavy-Service-Robot", "Investigator", "Invisible-Investigator", "Laborer", "Line-Cook", "Mechanic", "Network-Interpreter", "Night-Shift-Nurse", "Nordic-Flaxen", "Overlay-Tactician", "Pattern-Breaker", "Scientist", "Signal-Hunter", "Social-Manipulator", "Statistics-Junkies", "Street-Musician", "Surveillance-Specialist", "Tourist", "Xithx"];
 
 // Identity colours (colour / dark tint) from the Visual Design handoff.
 const IDENTITY = {
@@ -1127,7 +1127,7 @@ lanInfo().then((info) => { lan = info; renderRoomPanel(); });
 function joinLinks(code) {
   const port = lan?.port || location.port || 80;
   const hosts = lan?.addresses?.length ? lan.addresses : [location.hostname];
-  return hosts.map((h) => `http://${h}:${port}/?room=${code}`);
+  return hosts.map((h) => `http://${h}:${port}/duel.html?room=${code}`);
 }
 
 function renderRoomChip() {
@@ -1176,8 +1176,8 @@ function renderRoomPanel() {
     else if (what === "close") host.stop();
     else if (what === "join") {
       const code = $("joinCodeInput").value.toUpperCase().replace(/[^A-Z]/g, "");
-      if (code.length === 4) location.href = `/?room=${code}`;
-    } else if (what === "leave") { guest.join(null); location.href = "/"; }
+      if (code.length === 4) location.href = `duel.html?room=${code}`;
+    } else if (what === "leave") { guest.join(null); location.href = "duel.html"; }
     else if (what === "seat") { closePanels(); showJoinOverlay(); }
   }));
   box.querySelectorAll("[data-kick]").forEach((b) => b.addEventListener("click", () => host.kick(b.dataset.kick)));

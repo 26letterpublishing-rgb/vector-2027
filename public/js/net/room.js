@@ -12,6 +12,8 @@
 //   { type: "intent", action, args }         a game action for the player's own fighter
 
 const SYNC_MS = 33;
+// The duel's room is separate from the main-menu game room ("vector.host").
+const DUEL_HOST_KEY = "vector.duelHost";
 
 async function post(url, body) {
   const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -46,7 +48,7 @@ export class HostRoom {
   }
 
   async host() {
-    const saved = JSON.parse(sessionStorage.getItem("vector.host") || "null");
+    const saved = JSON.parse(sessionStorage.getItem(DUEL_HOST_KEY) || "null");
     if (saved) {
       this.code = saved.code;
       this.token = saved.token;
@@ -61,11 +63,11 @@ export class HostRoom {
   }
 
   resumeIfHosting() {
-    if (sessionStorage.getItem("vector.host")) this.host().catch(() => this.stop());
+    if (sessionStorage.getItem(DUEL_HOST_KEY)) this.host().catch(() => this.stop());
   }
 
   save() {
-    sessionStorage.setItem("vector.host", JSON.stringify({ code: this.code, token: this.token, seats: this.seats }));
+    sessionStorage.setItem(DUEL_HOST_KEY, JSON.stringify({ code: this.code, token: this.token, seats: this.seats }));
   }
 
   connect() {
@@ -83,7 +85,7 @@ export class HostRoom {
       if (source.readyState === EventSource.CLOSED && !this.unloading) {
         setTimeout(() => {
           if (this.source !== source || this.unloading) return;
-          sessionStorage.removeItem("vector.host");
+          sessionStorage.removeItem(DUEL_HOST_KEY);
           this.status = "closed";
           this.onChange();
         }, 1000);
@@ -95,7 +97,7 @@ export class HostRoom {
   stop() {
     this.source?.close();
     this.source = null;
-    sessionStorage.removeItem("vector.host");
+    sessionStorage.removeItem(DUEL_HOST_KEY);
     Object.assign(this, { code: null, token: null, players: [], seats: {}, events: [], status: "off" });
     this.onChange();
   }

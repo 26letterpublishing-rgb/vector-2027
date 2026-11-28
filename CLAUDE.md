@@ -13,6 +13,13 @@ is Codex's workspace: reading it to compare is allowed, never modify it.
 ## Layout
 - `server.js`: zero-dependency static server on 0.0.0.0:3000 (LAN access for phones),
   plus the room relay (`/api/room…`: SSE stream + POST to-players / to-gm / kick, `/api/info`).
+- `public/index.html` + `js/menu.js` + `css/menu.css`: main menu (cover art), GM lobby, player
+  character-creation wizard. `public/duel.html` + `js/main.js`: the naked-combat duel ("Explore Features").
+- `public/js/engine/creation.js`: Race/Class/4-Skill creation rules (`startingRatings`, `createCharacter`).
+- `public/js/net/lobby.js`: `LobbyHost` (GM keeps the roster, builds characters from choices) / `LobbyGuest`.
+- `public/js/ui/sheetview.js`: read-only sheet used by the menu. `ui/sprites.js`: icon list.
+- Edit files with the Edit tool or Node, not PowerShell `Get-Content`/`Set-Content`
+  (Windows PowerShell 5.1 misreads UTF-8 and garbles symbols like "·").
 - `public/js/net/room.js`: `HostRoom` (GM: authoritative, sends ~30 Hz `sync` snapshots + events)
   and `GuestRoom` (phone: applies snapshots, sends intents). In `main.js`, guest mode replaces the
   Combat action methods with intents; `handleIntent` on the GM validates seat and turn.

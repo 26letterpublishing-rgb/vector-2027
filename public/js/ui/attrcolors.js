@@ -18,7 +18,7 @@ const PATTERN = new RegExp(`\\b(${[...Object.keys(ATTRIBUTE_COLORS), ...Object.k
 
 // Where tinting applies. The map, the ring, dropdowns and the (already
 // coloured) attribute cards are left alone.
-const ROOTS = "#actionBox, #sheetBody, .vector-modal, #historyLines, #diceRollTitle, #diceRollSubtitle, #ringCaption, #gmBar";
+const ROOTS = "#actionBox, #sheetBody, .vector-modal, #historyLines, #diceRollTitle, #diceRollSubtitle, #ringCaption, #gmBar, .menu-sheet, .preview, .effects";
 const SKIP = "svg, select, option, textarea, input, script, style, .attr-tint, .character-attribute, [data-no-tint]";
 
 function tintTextNode(node) {

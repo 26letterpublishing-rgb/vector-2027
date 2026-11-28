@@ -458,6 +458,38 @@ tick loop (~2156–2213), `interruptActiveTurn()` (~1554), `addProgress` (~1895)
   playtest moves behind an **"Explore Features"** button that will be removed
   before going public. Character creation and GM tools to follow.
 
+### Main menu, game rooms and character creation (2026-11-28)
+- **Main menu** (`index.html`) uses the Vector cover art (Jason: "utilize the
+  vector cover art in the asset library"). Buttons: **Host a Game** (GM),
+  **Join a Game** (player), **Explore Features** (the naked-combat duel, now
+  `duel.html`; dashed amber "dev preview · removed before launch").
+- **Host a Game** opens a room with a 4-letter code and a join link
+  (`http://<PC address>:3000/?join=CODE`). The GM's lobby shows the party.
+- **One character per player per room.** The GM's computer builds each
+  character from the player's choices with the rules engine and keeps the
+  roster (saved in that browser, so it survives a GM refresh). The GM's
+  **New character** tool deletes a character so that player can make another.
+- **Character creation** follows "Character Sheet and Attribute Unlocks
+  r112526": Race → Class → 4 Skills (each at Level 2), no XP. Skill families
+  come from `config.js` (Poise → REA, Navigate → INT per earlier rulings).
+  Melee and Firearms first try to reveal STR / PER; if already showing, they
+  add to DEX. **Claude Code call:** they are resolved *after* the other three
+  Skills, because that's the only order that reproduces all three worked
+  examples in that document (e.g. Melee, Brawn, Firearms, Awareness →
+  STR 1, PER 1, DEX 2). This replaces "each click resolves immediately" from
+  (Missing Information follow-ups) for these two Skills only.
+  - Conflict to confirm: the doc's earlier example (Medical, Mechanics,
+    Awareness, Firearms → INT 2, PER 2) predates the parenthesis rule. Under
+    the rule it gives INT 2, PER 1, DEX 1. The build follows the rule.
+- **Icons:** any player may pick any approved icon, regardless of Race.
+- **Skill descriptions** are one-line drafts by Claude Code for Jason to review
+  (`SKILL_TEXT` in `engine/creation.js`).
+- Hidden Attributes stay hidden on the sheet (baseline 1d4 internally); HP
+  shows as "HP 20" until HTH is revealed.
+- GM tools so far: room code and links, party roster, view sheets, New
+  character, remove player, close room. Sessions, scenes, NPCs and combat with
+  the party are next (Jason to choose the order).
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

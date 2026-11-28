@@ -1,0 +1,126 @@
+// Character creation (Character Sheet and Attribute Unlocks r112526).
+//   1. Choose Race.  2. Choose Class.  3. Choose 4 Skills that define you.
+// Every chosen Skill starts at Level 2 and counts toward one Attribute:
+// the first Skill in a family reveals that Attribute at Rating 1, each more
+// one adds +1. Melee and Firearms (listed twice, in parentheses) first try to
+// reveal STR / PER; if that Attribute is already showing they add to DEX.
+// They are resolved after the other Skills, which reproduces all three worked
+// examples in the source document. No starting XP.
+import { ATTRIBUTES, SKILLS, ALL_SKILLS, CONFIG } from "./config.js";
+import { dicePoolForRating } from "./dice.js";
+import { exertionMax } from "./rules.js";
+
+export const RACES = ["Human", "Xithx", "Nordic Flaxen", "Draco Prime", "Greys"];
+export const CLASSES = Array.from({ length: 12 }, (_, i) => `Class ${i + 1}`);
+export const STARTING_SKILLS = 4;
+export const STARTING_SKILL_LEVEL = 2;
+
+// Skills listed under a second family in parentheses: they try that family
+// first, otherwise they add to their governing Attribute.
+export const TRY_FIRST = { Melee: { tries: "STR", governs: "DEX" }, Firearms: { tries: "PER", governs: "DEX" } };
+
+// The family a Skill counts toward (for every Skill except the TRY_FIRST ones).
+export function skillFamily(skill) {
+  if (TRY_FIRST[skill]) return TRY_FIRST[skill].governs;
+  return ATTRIBUTES.find((key) => SKILLS[key].includes(skill)) || null;
+}
+
+// Draft one-line descriptions (Claude Code, 2026-11-28) for Jason to review.
+export const SKILL_TEXT = {
+  "Animal Ken": "Read, calm and handle animals.",
+  Athletics: "Run, climb, jump and swim. Adds to your Move Speed.",
+  Awareness: "Notice what is around you. Lengthens your Command Window.",
+  Brawn: "Lift, push, carry and force things with raw strength.",
+  "Break Free": "Escape grabs, holds and restraints.",
+  Composure: "Steady hands under pressure: aim, balance, fine control.",
+  Computers: "Use, search and break into computer systems.",
+  Creativity: "Improvise, invent and find unusual solutions.",
+  Deceive: "Lie convincingly and mislead people.",
+  Disarm: "Knock or twist a weapon out of someone's hands.",
+  Disguise: "Change how you look to pass as someone else.",
+  Dodge: "Get out of the way of attacks. Added to Dodge rolls.",
+  Firearms: "Aim and fire guns.",
+  Gambling: "Read odds and opponents in games of chance.",
+  Incognito: "Blend into a crowd and go unnoticed.",
+  Initiative: "Think fast. Your Decision meter fills sooner.",
+  Intimidate: "Make people back down through threat or presence.",
+  Intuition: "Trust your gut; sense when something is wrong.",
+  Investigate: "Search scenes and piece clues together.",
+  Mathematics: "Calculate, estimate and work with numbers.",
+  Mechanics: "Repair, build and sabotage machines.",
+  Medical: "Treat wounds and stabilize the injured.",
+  Melee: "Fight hand to hand. Added to To-Hit and speeds up punches.",
+  Navigate: "Find your way through cities, maps and networks.",
+  Ordnance: "Handle explosives and heavy weapons.",
+  Persuade: "Convince people with reason and charm.",
+  Poise: "Recover your balance quickly after acting. Shortens Recovery.",
+  Psychology: "Understand how people think and what drives them.",
+  Resilience: "Shrug off pain, poison and exhaustion.",
+  "Resist Death": "Hold on when you should go down.",
+  "Self-Control": "Keep your nerve; resist fear and temptation.",
+  Stealth: "Move without being seen or heard.",
+  Teaching: "Pass your know-how on to others.",
+  Technology: "Understand and operate advanced devices.",
+  Thievery: "Pick locks, lift wallets and palm objects.",
+  Vehicles: "Drive and pilot vehicles.",
+};
+
+// Ratings revealed by an ordered list of Skills. Returns
+// { ratings: {ATTR: rating}, steps: [{ skill, attribute, rating, revealed }] }.
+export function startingRatings(skills) {
+  const ratings = {};
+  const steps = [];
+  const bump = (skill, attribute) => {
+    const revealed = !ratings[attribute];
+    ratings[attribute] = (ratings[attribute] || 0) + 1;
+    steps.push({ skill, attribute, rating: ratings[attribute], revealed });
+  };
+  for (const skill of skills) if (!TRY_FIRST[skill]) bump(skill, skillFamily(skill));
+  for (const skill of skills) {
+    const rule = TRY_FIRST[skill];
+    if (rule) bump(skill, ratings[rule.tries] ? rule.governs : rule.tries);
+  }
+  return { ratings, steps };
+}
+
+export function validateChoices({ name, race, className, skills, sprite }) {
+  if (!String(name || "").trim()) return "Give your character a name.";
+  if (!RACES.includes(race)) return "Choose a Race.";
+  if (!CLASSES.includes(className)) return "Choose a Class.";
+  if (!Array.isArray(skills) || skills.length !== STARTING_SKILLS) return `Choose ${STARTING_SKILLS} Skills.`;
+  if (new Set(skills).size !== skills.length) return "Each Skill can only be chosen once.";
+  if (!skills.every((s) => ALL_SKILLS.includes(s))) return "Unknown Skill.";
+  if (sprite != null && !/^[A-Za-z-]{2,40}$/.test(sprite)) return "Unknown icon.";
+  return null;
+}
+
+// Build a full character (same shape the combat engine uses) from the
+// player's choices. Hidden Attributes keep their 1d4 baseline but stay hidden.
+export function createCharacter(choices) {
+  const error = validateChoices(choices);
+  if (error) throw new Error(error);
+  return buildCharacter(choices);
+}
+
+// The same build without validation, for the live preview while choosing
+// (any number of Skills, name may be empty).
+export function buildCharacter({ id = "preview", name = "", race = null, className = null, skills = [], sprite = "Commuter", color = "#14b8a6" }) {
+  const { ratings } = startingRatings(skills);
+  const attributes = {};
+  for (const key of ATTRIBUTES) {
+    attributes[key] = { dice: dicePoolForRating(ratings[key] || 1), visible: Boolean(ratings[key]) };
+  }
+  const character = {
+    id, name: String(name).trim().slice(0, 32), team: "pc", sprite, color,
+    race, className, startingSkills: [...skills],
+    attributes,
+    skills: Object.fromEntries(skills.map((s) => [s, STARTING_SKILL_LEVEL])),
+    hp: { stability: CONFIG.stabilityMarks, core: CONFIG.coreMarks },
+    exertion: { current: 0, max: 0 },
+    xp: 0,
+    created: new Date().toISOString(),
+  };
+  character.exertion.max = exertionMax(character);
+  character.exertion.current = character.exertion.max;
+  return character;
+}

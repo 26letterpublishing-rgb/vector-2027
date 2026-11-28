@@ -1,0 +1,380 @@
+// Vector main menu: Host a Game (GM), Join a Game (player), and the
+// temporary Explore Features button (the naked-combat playtest, duel.html).
+import { RACES, CLASSES, STARTING_SKILLS, SKILL_TEXT, startingRatings, buildCharacter, validateChoices } from "./engine/creation.js";
+import { ALL_SKILLS, ATTRIBUTE_NAMES } from "./engine/config.js";
+import { LobbyHost, LobbyGuest, roomExists } from "./net/lobby.js";
+import { lanInfo } from "./net/room.js";
+import { SPRITES } from "./ui/sprites.js";
+import { sheetHTML, spriteHTML } from "./ui/sheetview.js";
+import { escapeHtml } from "./ui/history.js";
+import { startAttributeTinting } from "./ui/attrcolors.js";
+
+const $ = (id) => document.getElementById(id);
+const root = $("menu");
+const JOIN_KEY = "vector.join";
+
+function freshWizard() {
+  return { step: 0, name: "", sprite: SPRITES[Math.floor(Math.random() * SPRITES.length)], race: null, className: null, skills: [] };
+}
+
+const ui = {
+  screen: "title",
+  host: null,
+  guest: null,
+  lan: null,
+  message: "",
+  open: {},            // GM: which roster sheets are expanded
+  wizard: freshWizard(),
+  sending: false,
+};
+try {
+  const saved = JSON.parse(sessionStorage.getItem("vector.wizard") || "null");
+  if (saved && Array.isArray(saved.skills)) ui.wizard = { ...ui.wizard, ...saved };
+} catch { /* ignore */ }
+
+lanInfo().then((info) => { ui.lan = info; if (ui.screen === "gm") render(); });
+
+function savedJoin() {
+  try { return JSON.parse(sessionStorage.getItem(JOIN_KEY) || "null"); } catch { return null; }
+}
+
+function go(screen, message = "") {
+  ui.screen = screen;
+  ui.message = message;
+  render();
+  window.scrollTo({ top: 0 });
+}
+
+function render() {
+  document.body.dataset.screen = ui.screen;
+  // A half-made character survives a page refresh.
+  try { sessionStorage.setItem("vector.wizard", JSON.stringify(ui.wizard)); } catch { /* storage may be blocked */ }
+  const html = { title: titleHTML, join: joinHTML, gm: gmHTML, player: playerHTML }[ui.screen]();
+  root.innerHTML = html;
+  bind();
+}
+
+// ------------------------------------------------------------- title ----
+function titleHTML() {
+  const hosting = LobbyHost.saved();
+  const joined = savedJoin();
+  const resume = hosting
+    ? `<button class="menu-btn resume" data-go="resume-gm" type="button">Return to room ${escapeHtml(hosting.code)}<small>You are the GM</small></button>`
+    : joined
+      ? `<button class="menu-btn resume" data-go="resume-player" type="button">Rejoin room ${escapeHtml(joined.code)}<small>as ${escapeHtml(joined.name)}</small></button>`
+      : "";
+  return `<section class="title-screen">
+    <img class="cover" src="assets/cover.jpg" alt="Vector: Escape the Network" width="1024" height="1536">
+    <nav class="menu-buttons" aria-label="Main menu">
+      ${resume}
+      <button class="menu-btn primary" data-go="host" type="button">Host a Game<small>Create a room · you are the GM</small></button>
+      <button class="menu-btn" data-go="join" type="button">Join a Game<small>Enter the GM's room code</small></button>
+      <a class="menu-btn dev" href="duel.html">Explore Features<small>Naked combat playtest · dev preview</small></a>
+    </nav>
+    ${ui.message ? `<div class="menu-msg">${escapeHtml(ui.message)}</div>` : ""}
+  </section>`;
+}
+
+// -------------------------------------------------------------- join ----
+function joinHTML() {
+  const code = new URLSearchParams(location.search).get("join") || savedJoin()?.code || "";
+  const name = localStorage.getItem("vector.playerName") || "";
+  return `<section class="panel-screen narrow fade-in">
+    <button class="back-link" data-go="title" type="button">‹ Menu</button>
+    <h1>Join a Game</h1>
+    <label class="field">Your name<input id="joinName" maxlength="24" autocomplete="nickname" value="${escapeHtml(name)}" placeholder="What should the table call you?"></label>
+    <label class="field">Room code<input id="joinCode" class="code-input" maxlength="4" autocomplete="off" autocapitalize="characters" value="${escapeHtml(code.toUpperCase())}" placeholder="ABCD"></label>
+    <button class="menu-btn primary" id="joinGo" type="button">Join</button>
+    <div class="menu-msg">${escapeHtml(ui.message)}</div>
+    <p class="fine">Ask the GM for the 4-letter code. Your phone must be on the same Wi-Fi as the GM's computer.</p>
+  </section>`;
+}
+
+async function join(code, name) {
+  code = code.toUpperCase().replace(/[^A-Z]/g, "");
+  if (code.length !== 4) return go("join", "Room codes are 4 letters.");
+  if (!name) return go("join", "Enter your name.");
+  if (!(await roomExists(code))) {
+    sessionStorage.removeItem(JOIN_KEY);
+    return go("join", `There's no room ${code} on this server. Check the code with the GM.`);
+  }
+  localStorage.setItem("vector.playerName", name);
+  sessionStorage.setItem(JOIN_KEY, JSON.stringify({ code, name }));
+  ui.guest?.close();
+  ui.guest = new LobbyGuest({
+    code, name,
+    onLobby: () => { if (ui.screen === "player") renderPlayerSoft(); },
+    onCreated: () => {
+      ui.sending = false;
+      ui.message = "";
+      ui.wizard = freshWizard(); // if the GM later allows a new character, start from step 1
+      render();
+    },
+    onError: (text) => { ui.sending = false; ui.message = text; render(); },
+    onStatus: () => { if (ui.screen === "player") renderPlayerSoft(); },
+    onKicked: () => { sessionStorage.removeItem(JOIN_KEY); render(); },
+  });
+  ui.guest.connect();
+  go("player");
+}
+
+// --------------------------------------------------------------- GM -----
+async function hostGame() {
+  ui.host?.close();
+  ui.host = new LobbyHost({ onChange: () => { if (ui.screen === "gm") render(); } });
+  try {
+    await ui.host.open();
+    go("gm");
+  } catch (error) {
+    go("title", `Couldn't create a room: ${error.message}`);
+  }
+}
+
+function joinLinks(code) {
+  const port = ui.lan?.port || location.port || 80;
+  const hosts = ui.lan?.addresses?.length ? ui.lan.addresses : [location.hostname];
+  return hosts.map((h) => `http://${h}:${port}/?join=${code}`);
+}
+
+function gmHTML() {
+  const h = ui.host;
+  if (h.status === "closed") {
+    return `<section class="panel-screen narrow fade-in"><h1>Room closed</h1>
+      <p>The server was restarted, so room ${escapeHtml(h.code)} is gone. Characters made in it are still saved on this computer.</p>
+      <button class="menu-btn primary" data-go="host" type="button">Host a new room</button>
+      <button class="back-link" data-go="title" type="button">‹ Menu</button></section>`;
+  }
+  const players = h.players;
+  const roster = players.length ? players.map((p) => rosterCardHTML(p, h.characters[p.id])).join("") : `<div class="empty">No one has joined yet. Share the code or a link below.</div>`;
+  // Characters whose player isn't connected right now still belong to the room.
+  const away = Object.entries(h.characters).filter(([pid]) => !players.some((p) => p.id === pid))
+    .map(([pid, c]) => rosterCardHTML({ id: pid, name: "player away", online: false, away: true }, c)).join("");
+  const made = Object.keys(h.characters).length;
+  return `<section class="panel-screen fade-in">
+    <div class="screen-top"><button class="back-link" data-go="title" type="button">‹ Menu</button><span class="status-pill ${h.status === "live" ? "live" : "warn"}">${h.status === "live" ? "room open" : "connecting…"}</span></div>
+    <header class="room-head">
+      <div><div class="kicker">GM · room code</div><div class="big-code">${escapeHtml(h.code)}</div></div>
+      <div class="join-links"><div class="kicker">players open</div>${joinLinks(h.code).map((l) => `<code>${escapeHtml(l)}</code>`).join("")}<small>or tap Join a Game on the menu and type the code. Same Wi-Fi as this computer.</small></div>
+    </header>
+    <h2>Party <span class="count">${made} character${made === 1 ? "" : "s"} · ${players.filter((p) => p.online).length} online</span></h2>
+    <div class="roster">${roster}${away}</div>
+    <h2>GM tools</h2>
+    <div class="gm-tools">
+      <div class="tool"><b>Characters</b><small>Open a sheet to review it. <i>New character</i> deletes a player's character so they can make another (each player may have one).</small></div>
+      <a class="tool link" href="duel.html"><b>Explore Features ›</b><small>Naked combat playtest (dev preview, removed before launch).</small></a>
+      <div class="tool coming"><b>Coming next</b><small>Start a session, scenes and combat with the party's characters, NPCs, prompts and rewards. Tell me which you want first.</small></div>
+      <button class="tool danger" data-go="close-room" type="button"><b>Close room</b><small>Disconnects everyone. Saved characters stay on this computer.</small></button>
+    </div>
+  </section>`;
+}
+
+function rosterCardHTML(player, c) {
+  const status = player.away ? "" : `<span class="dot ${player.online ? "on" : ""}"></span>${escapeHtml(player.name)}${player.online ? "" : " · offline"}`;
+  if (!c) {
+    return `<article class="roster-card pending"><div class="who">${spriteHTML("Commuter", 44, "ghost")}<div><b>Creating a character…</b><small>${status}</small></div></div>
+      <div class="roster-actions"><button class="mini-btn warn" data-kick="${player.id}" type="button">Remove player</button></div></article>`;
+  }
+  const open = ui.open[player.id];
+  return `<article class="roster-card">
+    <div class="who">${spriteHTML(c.sprite, 44)}<div><b>${escapeHtml(c.name)}</b><small>${escapeHtml(c.race)} · ${escapeHtml(c.className)}</small><small>${status}</small></div></div>
+    <div class="roster-actions">
+      <button class="mini-btn" data-sheet="${player.id}" type="button">${open ? "Hide sheet" : "View sheet"}</button>
+      <button class="mini-btn" data-recreate="${player.id}" type="button">New character</button>
+      ${player.away ? "" : `<button class="mini-btn warn" data-kick="${player.id}" type="button">Remove player</button>`}
+    </div>
+    ${open ? sheetHTML(c) : ""}
+  </article>`;
+}
+
+// ------------------------------------------------------------ player ----
+function playerHTML() {
+  const g = ui.guest;
+  const top = `<div class="screen-top"><button class="back-link" data-go="leave" type="button">‹ Leave room</button><span class="status-pill ${g.status === "live" && g.gmOnline ? "live" : "warn"}" id="playerStatus">${statusText()}</span></div>`;
+  if (g.status === "kicked") {
+    return `<section class="panel-screen narrow fade-in">${top}<h1>Removed</h1><p>The GM removed you from room ${escapeHtml(g.code)}.</p><button class="menu-btn" data-go="title" type="button">Back to the menu</button></section>`;
+  }
+  const c = g.character;
+  if (c) {
+    const others = Object.entries(g.characters).filter(([pid]) => pid !== g.playerId);
+    return `<section class="panel-screen narrow fade-in">${top}
+      <div class="kicker">room ${escapeHtml(g.code)} · ${escapeHtml(g.name)}</div>
+      <div class="char-head">${spriteHTML(c.sprite, 64)}<div><h1>${escapeHtml(c.name)}</h1><small>${escapeHtml(c.race)} · ${escapeHtml(c.className)}</small></div></div>
+      ${sheetHTML(c)}
+      <div class="waiting-card"><span class="pulse-dot"></span>Waiting for the GM to start the session.</div>
+      ${others.length ? `<h2>Your party</h2><div class="party">${others.map(([, o]) => `<div class="party-member">${spriteHTML(o.sprite, 36)}<span><b>${escapeHtml(o.name)}</b><small>${escapeHtml(o.race)} · ${escapeHtml(o.className)}</small></span></div>`).join("")}</div>` : ""}
+    </section>`;
+  }
+  return `<section class="panel-screen narrow fade-in">${top}${wizardHTML()}</section>`;
+}
+
+function statusText() {
+  const g = ui.guest;
+  if (g.status === "kicked") return "removed";
+  if (g.status !== "live") return "reconnecting…";
+  return g.gmOnline ? `room ${g.code}` : "GM offline";
+}
+
+// Lobby updates shouldn't wipe a half-filled form: only re-render when
+// what's on screen depends on it.
+function renderPlayerSoft() {
+  const g = ui.guest;
+  const key = JSON.stringify([g.status, g.gmOnline, Boolean(g.character), Object.keys(g.characters).length, g.character?.created]);
+  const pill = $("playerStatus");
+  if (pill) { pill.textContent = statusText(); pill.className = `status-pill ${g.status === "live" && g.gmOnline ? "live" : "warn"}`; }
+  if (key !== ui.playerKey) { ui.playerKey = key; render(); }
+}
+
+// ----------------------------------------------------- character wizard ---
+const STEPS = ["Identity", "Race", "Class", "Skills", "Review"];
+
+function wizardHTML() {
+  const w = ui.wizard;
+  const dots = STEPS.map((s, i) => `<span class="${i === w.step ? "on" : i < w.step ? "done" : ""}">${s}</span>`).join("");
+  let body = "";
+  if (w.step === 0) {
+    body = `<h1>Create your character</h1>
+      <p class="fine">You can make <b>one</b> character in this room.</p>
+      <label class="field">Character name<input id="wName" maxlength="32" value="${escapeHtml(w.name)}" placeholder="Name"></label>
+      <div class="field-label">Icon <small>any icon, any race</small></div>
+      <div class="icon-grid">${SPRITES.map((s) => `<button type="button" class="icon-pick ${w.sprite === s ? "on" : ""}" data-sprite="${s}" title="${s.replaceAll("-", " ")}">${spriteHTML(s, 48)}</button>`).join("")}</div>`;
+  } else if (w.step === 1) {
+    body = `<h1>Choose a Race</h1><p class="fine">Race shapes who you are. It has no rules effect yet; later it adds to the Aspects you can earn.</p>
+      <div class="choice-grid">${RACES.map((r) => `<button type="button" class="choice ${w.race === r ? "on" : ""}" data-race="${r}">${escapeHtml(r)}</button>`).join("")}</div>`;
+  } else if (w.step === 2) {
+    body = `<h1>Choose a Class</h1><p class="fine">Class names are placeholders for now and have no rules effect yet.</p>
+      <div class="choice-grid">${CLASSES.map((c) => `<button type="button" class="choice ${w.className === c ? "on" : ""}" data-class="${c}">${escapeHtml(c)}</button>`).join("")}</div>`;
+  } else if (w.step === 3) {
+    const left = STARTING_SKILLS - w.skills.length;
+    body = `<h1>Choose ${STARTING_SKILLS} Skills</h1><p class="fine">The four things you can already do. Each starts at Level 2 and reveals or raises an Attribute on your sheet. ${left ? `<b>${left} to go.</b>` : "<b>All four chosen.</b>"}</p>
+      <div class="skill-grid">${ALL_SKILLS.map((s) => {
+        const i = w.skills.indexOf(s);
+        const full = i < 0 && !left;
+        return `<button type="button" class="skill-pick ${i >= 0 ? "on" : ""}" data-skill="${escapeHtml(s)}" ${full ? "disabled" : ""}>${i >= 0 ? `<span class="order">${i + 1}</span>` : ""}<b>${escapeHtml(s)}</b><small>${escapeHtml(SKILL_TEXT[s] || "")}</small></button>`;
+      }).join("")}</div>
+      ${previewHTML()}`;
+  } else {
+    const c = buildCharacter({ ...w, name: w.name || "Unnamed" });
+    const { steps } = startingRatings(w.skills);
+    const effects = steps.map((s) => `<li><b>${escapeHtml(s.skill)}</b> ${s.revealed ? "reveals" : "raises"} ${ATTRIBUTE_NAMES[s.attribute]} (${s.attribute}) ${s.revealed ? "at" : "to"} ${s.rating}</li>`).join("");
+    body = `<h1>Review</h1>
+      <div class="char-head">${spriteHTML(w.sprite, 64)}<div><h1>${escapeHtml(w.name)}</h1><small>${escapeHtml(w.race)} · ${escapeHtml(w.className)}</small></div></div>
+      ${sheetHTML(c)}
+      <ul class="effects">${effects}</ul>
+      <p class="fine">Once created, only the GM can let you start over.</p>`;
+  }
+  const error = stepError();
+  const next = w.step < STEPS.length - 1
+    ? `<button class="menu-btn primary" data-wiz="next" type="button" ${error ? "disabled" : ""}>Next</button>`
+    : `<button class="menu-btn primary" data-wiz="create" type="button" ${error || ui.sending || !ui.guest.gmOnline ? "disabled" : ""}>${ui.sending ? "Creating…" : "Create character"}</button>`;
+  return `<div class="kicker">room ${escapeHtml(ui.guest.code)} · ${escapeHtml(ui.guest.name)}</div>
+    <div class="steps">${dots}</div>
+    <div class="wizard-body fade-in">${body}</div>
+    <div class="menu-msg">${escapeHtml(ui.message || (w.step === STEPS.length - 1 && !ui.guest.gmOnline ? "Waiting for the GM's computer to connect…" : ""))}</div>
+    <div class="wizard-nav">${w.step ? `<button class="menu-btn" data-wiz="back" type="button">Back</button>` : ""}${next}</div>`;
+}
+
+// A slim bar pinned to the bottom while choosing Skills: what the picks
+// reveal so far. The full sheet is on the Review step.
+function previewHTML() {
+  const w = ui.wizard;
+  if (!w.skills.length) return `<div class="preview"><span class="kicker">your sheet</span><span class="sheet-empty">Pick a Skill to see what it reveals.</span></div>`;
+  const { ratings, steps } = startingRatings(w.skills);
+  const chips = Object.entries(ratings).map(([key, r]) => `<span class="attr-chip" title="${ATTRIBUTE_NAMES[key]}">${key} <b>${r}</b></span>`).join("");
+  const last = steps.find((s) => s.skill === w.skills[w.skills.length - 1]);
+  const lastText = last ? `${last.skill} ${last.revealed ? "reveals" : "raises"} ${ATTRIBUTE_NAMES[last.attribute]}${last.revealed ? "" : ` to ${last.rating}`}` : "";
+  return `<div class="preview"><span class="kicker">your sheet · ${w.skills.length}/${STARTING_SKILLS}</span><span class="attr-chips">${chips}</span><span class="last-effect">${escapeHtml(lastText)}</span></div>`;
+}
+
+function stepError() {
+  const w = ui.wizard;
+  if (w.step === 0) return w.name.trim() ? null : "name";
+  if (w.step === 1) return w.race ? null : "race";
+  if (w.step === 2) return w.className ? null : "class";
+  if (w.step === 3) return w.skills.length === STARTING_SKILLS ? null : "skills";
+  return validateChoices(w);
+}
+
+// ------------------------------------------------------------ events -----
+function bind() {
+  root.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => {
+    const where = b.dataset.go;
+    if (where === "host") { ui.host?.close(); LobbyHost.forget(); hostGame(); }
+    else if (where === "join") go("join");
+    else if (where === "title") go("title");
+    else if (where === "resume-gm") hostGame();
+    else if (where === "resume-player") { const s = savedJoin(); join(s.code, s.name); }
+    else if (where === "close-room") {
+      if (!confirm("Close the room? Everyone is disconnected. Characters stay saved on this computer.")) return;
+      ui.host.close();
+      go("title");
+    } else if (where === "leave") {
+      ui.guest?.close();
+      ui.guest = null;
+      sessionStorage.removeItem(JOIN_KEY);
+      go("title");
+    }
+  }));
+
+  const joinGo = $("joinGo");
+  if (joinGo) {
+    const submit = () => join($("joinCode").value, $("joinName").value.trim());
+    joinGo.addEventListener("click", submit);
+    for (const id of ["joinName", "joinCode"]) $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
+    $("joinCode").addEventListener("input", (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ""); });
+    ($("joinName").value ? $("joinCode") : $("joinName")).focus();
+  }
+
+  // GM roster tools.
+  root.querySelectorAll("[data-sheet]").forEach((b) => b.addEventListener("click", () => { ui.open[b.dataset.sheet] = !ui.open[b.dataset.sheet]; render(); }));
+  root.querySelectorAll("[data-recreate]").forEach((b) => b.addEventListener("click", () => {
+    const c = ui.host.characters[b.dataset.recreate];
+    if (confirm(`Delete ${c?.name || "this character"} so the player can create a new one? This can't be undone.`)) ui.host.deleteCharacter(b.dataset.recreate);
+  }));
+  root.querySelectorAll("[data-kick]").forEach((b) => b.addEventListener("click", () => {
+    if (confirm("Remove this player from the room? Their character (if any) stays in the party.")) ui.host.kick(b.dataset.kick);
+  }));
+
+  // Character wizard.
+  const w = ui.wizard;
+  const name = $("wName");
+  if (name) name.addEventListener("input", () => {
+    w.name = name.value;
+    const next = root.querySelector('[data-wiz="next"]');
+    if (next) next.disabled = Boolean(stepError());
+  });
+  root.querySelectorAll("[data-sprite]").forEach((b) => b.addEventListener("click", () => { w.sprite = b.dataset.sprite; render(); }));
+  root.querySelectorAll("[data-race]").forEach((b) => b.addEventListener("click", () => { w.race = b.dataset.race; render(); }));
+  root.querySelectorAll("[data-class]").forEach((b) => b.addEventListener("click", () => { w.className = b.dataset.class; render(); }));
+  root.querySelectorAll("[data-skill]").forEach((b) => b.addEventListener("click", () => {
+    const s = b.dataset.skill;
+    const i = w.skills.indexOf(s);
+    if (i >= 0) w.skills.splice(i, 1);
+    else if (w.skills.length < STARTING_SKILLS) w.skills.push(s);
+    const y = window.scrollY;
+    render();
+    window.scrollTo({ top: y });
+  }));
+  root.querySelectorAll("[data-wiz]").forEach((b) => b.addEventListener("click", () => {
+    const what = b.dataset.wiz;
+    ui.message = "";
+    if (what === "next" && !stepError()) { w.step += 1; render(); window.scrollTo({ top: 0 }); }
+    else if (what === "back") { w.step -= 1; render(); window.scrollTo({ top: 0 }); }
+    else if (what === "create" && !stepError()) {
+      ui.sending = true;
+      render();
+      ui.guest.create({ name: w.name.trim(), race: w.race, className: w.className, skills: [...w.skills], sprite: w.sprite });
+    }
+  }));
+}
+
+// ------------------------------------------------------------- start -----
+const params = new URLSearchParams(location.search);
+const joinParam = (params.get("join") || "").toUpperCase();
+if (joinParam) {
+  const name = localStorage.getItem("vector.playerName");
+  if (name) join(joinParam, name);
+  else go("join");
+} else if (LobbyHost.saved()) hostGame();          // GM refreshed the page
+else if (savedJoin()) { const s = savedJoin(); join(s.code, s.name); }
+else go("title");
+startAttributeTinting();
