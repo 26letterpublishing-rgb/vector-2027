@@ -1,0 +1,29 @@
+# Vector (Claude Code build): architecture notes
+
+Read `DECISIONS.md` first: Jason's rulings override the older handoffs in the
+parent folder. Do not modify anything outside this folder, and never read
+`../Vector 2027/` (Codex's workspace).
+
+## Source documents (parent folder, read-only)
+- Dated `.txt` files (suffix `rMMDDYYYY`) are the source of truth.
+- `01 Naked Character Combat Phaze/Deep Dives/`: Naked Combat, Missing information, ATB Speed (235-point rule).
+- `Overall Goal/AI Handoff/*.docx`: goal and visual design (handoffs may be stale).
+- `Spaceship Architect - Code Resources/`: reference only; copy behaviour, not code, unless inspected.
+
+## Layout
+- `server.js`: zero-dependency static server on 0.0.0.0:3000 (LAN access for phones).
+- `public/js/engine/`: pure, DOM-free rules. State is plain data so it can move to a server later.
+  - `config.js`: every tunable number and the data-driven action table.
+  - `dice.js`: pools (cheapest purchase path), keep-two totals.
+  - `rules.js`: derived stats, 235-point phase timing, opposed rolls with the tie order, damage and thresholds.
+  - `combat.js`: event-driven ATB and stopwatch simulation, resolution steps, Command Window expiry.
+  - `hexgrid.js`: flat-top hex geometry. Movement is in straight lines; the hex is the one under the token's centre.
+- `public/js/dice-roller.js` + `vendor/`: **the original Codex Vector dice, copied verbatim. Do not modify or replace.**
+- `public/js/ui/`: map, rings, stopwatch, history. `public/js/main.js` wires everything.
+- `tests/`: `node --test`. Worked examples from the docs plus a fuzz test of 300 random duels.
+
+## Rules of thumb
+- Commit after each small win and check diffs; never silently drop features.
+- New actions, HP layers and Aspects are data entries in `config.js`.
+- Show only real game data in decorative readouts.
+- Red is reserved for game-wide pauses; use magenta elsewhere.

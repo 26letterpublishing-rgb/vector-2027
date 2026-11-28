@@ -1,5 +1,25 @@
 # Vector — Rulings log (Claude Code)
 
+## Claude Code assumptions in build 0.1 (2026-11-28), awaiting Jason's review
+These choices were needed to make the first build playable. Each is easy to change.
+1. **Core penalty** (−1 per missing ✕) applies to Attribute Check totals (To-Hit, Dodge), not to damage rolls.
+2. **Totals never go below 0.**
+3. **Movement counts as Execution.** A moving character hit by a Punch takes ×1.5, gets −2 on Dodge,
+   stops where they are and resets Decision to 0%. Move Preparation is a fixed 0.1 s; Recovery is 0.
+4. **Move travel time** = 3 s × distance ÷ Move Speed (Spaceship Architect's 3N/M rule), measured in
+   straight-line hexes. A move ends centred on the tapped hex (or on the left/right side if it is shared).
+5. **Simultaneous Punches:** both fighters count as in Execution for the other's punch (×1.5, Dodge −2),
+   neither is interrupted, and both enter Recovery after both punches resolve. A double knockout is
+   shown as a draw.
+6. **Exertion prompt** appears before a roll only if that fighter has Exertion left. Otherwise the dice roll at once.
+7. **Damage roll** adds every STR die (not keep-two).
+8. **Tie-break dice** compare the dice left after a Recovery discard (the Exertion d12 included).
+9. **Decision while moving:** the meter stays full during a Move (Spaceship Architect), so arriving lets the
+   character act immediately, as the rules say.
+10. **Board** is 8 × 4 hexes for the duel.
+11. **Playtest clock speed** (1×/2×/5×/10× in Settings) speeds up combat time only. The Command Window
+    still counts real seconds.
+
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
