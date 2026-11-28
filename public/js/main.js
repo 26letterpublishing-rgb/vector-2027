@@ -122,6 +122,18 @@ let guest = null;
 const host = roomCode ? null : new HostRoom({
   combat, onIntent: handleIntent, onChange: () => { app.sig = ""; renderRoomPanel(); },
   onOther: (playerId, message) => { if (ENCOUNTER && message.type === "buy") fightBuy(playerId, message.cart); },
+  // The room was reopened with a new GM key (server restart / Render waking
+  // up): the lobby and a reload of this fight need the new key too.
+  onReopen: (code, token) => {
+    if (!ENCOUNTER) return;
+    ENCOUNTER.token = token;
+    try {
+      sessionStorage.setItem("vector.encounter", JSON.stringify(ENCOUNTER));
+      const lobby = JSON.parse(sessionStorage.getItem("vector.host") || "null");
+      if (lobby?.code === code) sessionStorage.setItem("vector.host", JSON.stringify({ ...lobby, token }));
+      localStorage.setItem("vector.lastHostedRoom", JSON.stringify({ code, token }));
+    } catch { /* storage may be blocked */ }
+  },
   // An encounter runs in the lobby's room, remembered apart from Explore Features' room.
   storageKey: ENCOUNTER ? "vector.encounterHost" : undefined,
 });

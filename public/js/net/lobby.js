@@ -40,6 +40,7 @@ async function post(url, body) {
 }
 
 const HOST_KEY = "vector.host";
+const LAST_HOSTED_KEY = "vector.lastHostedRoom";
 const rosterKey = (code) => `vector.roster.${code}`;
 
 export class LobbyHost {
@@ -128,15 +129,65 @@ export class LobbyHost {
     try { return JSON.parse(sessionStorage.getItem(HOST_KEY) || "null"); } catch { return null; }
   }
 
-  async open() {
-    const saved = LobbyHost.saved();
-    if (saved) Object.assign(this, { code: saved.code, token: saved.token });
-    else {
-      const { code, gmToken } = await post("/api/room", {});
-      Object.assign(this, { code, token: gmToken });
-      sessionStorage.setItem(HOST_KEY, JSON.stringify({ code, token: gmToken }));
-    }
+  // The last room this browser hosted, kept even after the browser closes, so
+  // the GM can reopen it (same code, same party) after a restart.
+  static lastHosted() {
+    try {
+      const raw = localStorage.getItem(LAST_HOSTED_KEY);
+      if (!raw) return null;
+      const last = raw.startsWith("{") ? JSON.parse(raw) : { code: raw };
+      const party = Object.values(JSON.parse(localStorage.getItem(rosterKey(last.code)) || "{}"));
+      return { code: last.code, token: last.token || null, party: party.map((c) => c.name) };
+    } catch { return null; }
+  }
+
+  remember() {
+    sessionStorage.setItem(HOST_KEY, JSON.stringify({ code: this.code, token: this.token }));
+    localStorage.setItem(LAST_HOSTED_KEY, JSON.stringify({ code: this.code, token: this.token }));
+  }
+
+  // reopenCode: this browser's last room. If it's still open on the server,
+  // step back in with the saved GM key; if the server forgot it, the stream
+  // fails and reopen() claims the same code back.
+  async open({ reopenCode = null } = {}) {
+    const last = reopenCode ? LobbyHost.lastHosted() : null;
+    const saved = reopenCode ? (last?.code === reopenCode && last.token ? { code: last.code, token: last.token } : null) : LobbyHost.saved();
+    if (saved) { Object.assign(this, { code: saved.code, token: saved.token }); this.remember(); }
+    else await this.claimRoom(reopenCode);
     this.connect();
+  }
+
+  // Get a room from the server, asking for `wanted` back. If that code went
+  // to someone else, the party (and play clock) move to the new code.
+  async claimRoom(wanted) {
+    const { code, gmToken } = await post("/api/room", wanted ? { code: wanted } : {});
+    if (wanted && code !== wanted) {
+      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`]) {
+        const value = localStorage.getItem(key(wanted));
+        if (value != null) localStorage.setItem(key(code), value);
+      }
+    }
+    Object.assign(this, { code, token: gmToken });
+    this.remember();
+    return code;
+  }
+
+  // The server forgot the room (restart, or Render waking from sleep): get
+  // the same code back and carry on. Retries while the server is waking up.
+  async reopen(attempt = 0) {
+    if (this.unloading || this.reopening) return;
+    this.reopening = true;
+    this.status = "reconnecting";
+    this.onChange();
+    try {
+      await this.claimRoom(this.code); // same code back, or a new one with the party moved over
+      this.reopening = false;
+      this.connect();
+    } catch {
+      this.reopening = false;
+      if (attempt < 40) setTimeout(() => this.reopen(attempt + 1), Math.min(5000, 1000 + attempt * 500));
+      else { this.status = "closed"; this.onChange(); }
+    }
   }
 
   // The saved party is the source of truth: read it fresh whenever this GM
@@ -236,12 +287,11 @@ export class LobbyHost {
     source.onopen = () => { this.status = "live"; this.onChange(); };
     source.onerror = () => {
       if (source.readyState !== EventSource.CLOSED || this.unloading) return;
-      // A reload also closes the stream; only give up if this page is still here.
+      // A reload also closes the stream; if this page is still here a second
+      // later, the server forgot the room: reopen it with the same code.
       setTimeout(() => {
         if (this.source !== source || this.unloading) return;
-        sessionStorage.removeItem(HOST_KEY);
-        this.status = "closed";
-        this.onChange();
+        this.reopen();
       }, 1000);
     };
     source.onmessage = (event) => this.receive(JSON.parse(event.data));
@@ -488,6 +538,9 @@ export class LobbyGuest {
       if (this.status === "kicked") return;
       this.status = source.readyState === EventSource.CLOSED ? "closed" : "connecting";
       this.handlers.onStatus?.();
+      // The room is gone for now (server restart / waking up): keep trying,
+      // the GM's screen reopens it with the same code.
+      if (source.readyState === EventSource.CLOSED) setTimeout(() => { if (this.source === source && this.status !== "kicked") this.connect(); }, 3000);
     };
     source.onmessage = (event) => this.receive(JSON.parse(event.data));
   }

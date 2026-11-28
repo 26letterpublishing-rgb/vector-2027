@@ -30,11 +30,12 @@ export function snapshotOf(state) {
 // ------------------------------------------------------------------ GM ----
 export class HostRoom {
   // onIntent(playerId, message) -> string|null (an error text for the player)
-  constructor({ combat, onIntent, onChange, onOther, storageKey = DUEL_HOST_KEY }) {
+  constructor({ combat, onIntent, onChange, onOther, onReopen, storageKey = DUEL_HOST_KEY }) {
     this.storageKey = storageKey;
     this.combat = combat;
     this.onIntent = onIntent;
     this.onOther = onOther;
+    this.onReopen = onReopen;
     this.onChange = onChange || (() => {});
     this.code = null;
     this.token = null;
@@ -98,13 +99,40 @@ export class HostRoom {
       if (source.readyState === EventSource.CLOSED && !this.unloading) {
         setTimeout(() => {
           if (this.source !== source || this.unloading) return;
-          sessionStorage.removeItem(this.storageKey);
-          this.status = "closed";
-          this.onChange();
+          this.reopen();
         }, 1000);
       }
     };
     source.onmessage = (event) => this.receive(JSON.parse(event.data));
+  }
+
+  // The server forgot the room (restart, or Render waking from sleep): ask
+  // for the same code back and carry on; the game itself lives on this page.
+  // Retries while the server wakes up; gives up only if the code was taken.
+  async reopen(attempt = 0) {
+    if (this.unloading || this.reopening || !this.code) return;
+    this.reopening = true;
+    this.status = "connecting";
+    this.onChange();
+    try {
+      const { code, gmToken } = await post("/api/room", { code: this.code });
+      this.reopening = false;
+      if (code !== this.code) {
+        // Someone else has the code now: this room really is gone.
+        sessionStorage.removeItem(this.storageKey);
+        this.status = "closed";
+        this.onChange();
+        return;
+      }
+      this.token = gmToken;
+      this.save();
+      this.onReopen?.(code, gmToken);
+      this.connect();
+    } catch {
+      this.reopening = false;
+      if (attempt < 40) setTimeout(() => this.reopen(attempt + 1), Math.min(5000, 1000 + attempt * 500));
+      else { sessionStorage.removeItem(this.storageKey); this.status = "closed"; this.onChange(); }
+    }
   }
 
   stop() {
@@ -240,6 +268,9 @@ export class GuestRoom {
       if (this.status === "kicked") return;
       this.status = source.readyState === EventSource.CLOSED ? "closed" : "connecting";
       this.handlers.onStatus?.();
+      // The room is gone for now (server restart / waking up): keep trying
+      // until the GM's screen reopens it.
+      if (source.readyState === EventSource.CLOSED) setTimeout(() => { if (this.source === source && this.status !== "kicked") this.connect(); }, 3000);
     };
     source.onmessage = (event) => this.receive(JSON.parse(event.data));
   }

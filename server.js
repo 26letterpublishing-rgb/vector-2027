@@ -108,7 +108,12 @@ async function handleApi(request, response, url) {
   }
 
   if (parts[1] === "room" && parts.length === 2 && request.method === "POST") {
-    const code = newCode();
+    // A GM can ask for a room code back (the server restarted or slept, so
+    // its rooms were forgotten): same code, same party, same invite links.
+    let wanted = "";
+    try { wanted = String((await readBody(request)).code || "").toUpperCase(); } catch { /* no body: a new code */ }
+    const reopen = /^[A-Z]{4}$/.test(wanted) && [...wanted].every((ch) => CODE_LETTERS.includes(ch)) && !rooms.has(wanted);
+    const code = reopen ? wanted : newCode();
     const room = { code, gmToken: randomBytes(16).toString("hex"), gm: null, players: new Map(), touched: Date.now() };
     rooms.set(code, room);
     return json(response, 200, { code, gmToken: room.gmToken });

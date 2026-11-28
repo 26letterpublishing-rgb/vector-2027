@@ -52,8 +52,12 @@ try {
 
 lanInfo().then((info) => { ui.lan = info; if (ui.screen === "gm") render(); });
 
+function forgetJoin() { sessionStorage.removeItem(JOIN_KEY); localStorage.removeItem(JOIN_KEY); }
+
 function savedJoin() {
-  try { return JSON.parse(sessionStorage.getItem(JOIN_KEY) || "null"); } catch { return null; }
+  // The tab's own room, else the last room this browser joined (a phone that
+  // closed its browser can still rejoin).
+  try { return JSON.parse(sessionStorage.getItem(JOIN_KEY) || localStorage.getItem(JOIN_KEY) || "null"); } catch { return null; }
 }
 
 function go(screen, message = "") {
@@ -76,11 +80,17 @@ function render() {
 function titleHTML() {
   const hosting = LobbyHost.saved();
   const joined = savedJoin();
+  // The last room this browser hosted (even after the browser was closed):
+  // reopen it with the same code and party.
+  const last = !hosting && LobbyHost.lastHosted();
+  const party = last?.party?.length ? last.party.slice(0, 4).join(", ") + (last.party.length > 4 ? "…" : "") : "";
   const resume = hosting
     ? `<button class="menu-btn resume" data-go="resume-gm" type="button">Return to room ${escapeHtml(hosting.code)}<small>You are the GM</small></button>`
     : joined
       ? `<button class="menu-btn resume" data-go="resume-player" type="button">Rejoin room ${escapeHtml(joined.code)}<small>as ${escapeHtml(joined.name)}</small></button>`
-      : "";
+      : party
+        ? `<button class="menu-btn resume" data-go="reopen-gm" data-code="${escapeHtml(last.code)}" type="button">Reopen room ${escapeHtml(last.code)}<small>You are the GM · party: ${escapeHtml(party)}</small></button>`
+        : "";
   return `<section class="title-screen">
     <img class="cover" src="assets/cover.jpg" alt="Vector: Escape the Network" width="1024" height="1536">
     <nav class="menu-buttons" aria-label="Main menu">
@@ -113,11 +123,12 @@ async function join(code, name) {
   if (code.length !== 4) return go("join", "Room codes are 4 letters.");
   if (!name) return go("join", "Enter your name.");
   if (!(await roomExists(code))) {
-    sessionStorage.removeItem(JOIN_KEY);
+    forgetJoin();
     return go("join", `There's no room ${code} on this server. Check the code with the GM.`);
   }
   savePlayerName(name);
   sessionStorage.setItem(JOIN_KEY, JSON.stringify({ code, name }));
+  localStorage.setItem(JOIN_KEY, JSON.stringify({ code, name }));
   const playerId = await claimPlayerId(); // each tab is its own player
   ui.guest?.close();
   // A player's home is the fight screen once they have a character (Jason,
@@ -139,7 +150,7 @@ async function join(code, name) {
     },
     onError: (text) => { ui.sending = false; ui.message = text; render(); },
     onStatus: () => { if (ui.screen === "player") renderPlayerSoft(); },
-    onKicked: () => { sessionStorage.removeItem(JOIN_KEY); render(); },
+    onKicked: () => { forgetJoin(); render(); },
     // The GM started a fight: go to the fight screen, seated as our character.
     onEncounter: goHome,
     // The GM accepted (the character then arrives with the lobby, which goes
@@ -152,11 +163,11 @@ async function join(code, name) {
 }
 
 // --------------------------------------------------------------- GM -----
-async function hostGame() {
+async function hostGame({ reopenCode = null } = {}) {
   ui.host?.close();
   ui.host = new LobbyHost({ onChange: () => { if (ui.screen === "gm") render(); } });
   try {
-    await ui.host.open();
+    await ui.host.open({ reopenCode });
     go("gm");
   } catch (error) {
     go("title", `Couldn't create a room: ${error.message}`);
@@ -178,7 +189,8 @@ function gmHTML() {
   if (h.status === "closed") {
     return `<section class="panel-screen narrow fade-in"><h1>Room closed</h1>
       <p>The server was restarted, so room ${escapeHtml(h.code)} is gone. Characters made in it are still saved on this computer.</p>
-      <button class="menu-btn primary" data-go="host" type="button">Host a new room</button>
+      <button class="menu-btn primary" data-go="reopen-gm" data-code="${escapeHtml(h.code)}" type="button">Reopen room ${escapeHtml(h.code)}<small>Same code, same party</small></button>
+      <button class="menu-btn" data-go="host" type="button">Host a new room<small>A new code and an empty party</small></button>
       <button class="back-link" data-go="title" type="button">‹ Menu</button></section>`;
   }
   const online = h.players.filter((p) => p.online).length;
@@ -484,6 +496,7 @@ function bind() {
     else if (where === "join") go("join");
     else if (where === "title") go("title");
     else if (where === "resume-gm") hostGame();
+    else if (where === "reopen-gm") { LobbyHost.forget(); hostGame({ reopenCode: b.dataset.code }); }
     else if (where === "take-over") ui.host.connect();
     else if (where === "resume-player") { const s = savedJoin(); join(s.code, s.name); }
     else if (where === "close-room") {
@@ -493,7 +506,7 @@ function bind() {
     } else if (where === "leave") {
       ui.guest?.close();
       ui.guest = null;
-      sessionStorage.removeItem(JOIN_KEY);
+      forgetJoin();
       go("title");
     }
   }));

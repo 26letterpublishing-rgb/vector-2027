@@ -1170,7 +1170,20 @@ drafts) off GitHub, so it was also removed from this folder's git history
 - Online, invite links use the site's own address and the "same Wi-Fi"
   wording is hidden; at home both work as before.
 - Rooms live in the server's memory: a redeploy or Render's sleep (free
-  plan, after idle) closes them. Characters stay saved in the GM's browser.
+  plan, after idle) forgets them. Jason: "Yes, fix it" (a reopened room
+  must keep its party), so:
+  - The GM's screen (lobby or mid-fight) notices and **reopens the same
+    room code** by itself, retrying while Render wakes up. The fight lives
+    in the GM's browser, so it carries on; the new GM key is saved for the
+    lobby too.
+  - Players' phones keep retrying and slide back in (same seat, same
+    character): phones keep their player id even after closing the browser.
+  - The title screen offers **Reopen room ABCD** (with the party's names)
+    even after the GM's browser was closed; it steps back into the room with
+    the saved GM key if it's still open, or claims the code back.
+  - Players' phones remember the last room too ("Rejoin room ABCD").
+  - If the code went to someone else meanwhile, the GM gets a new code and
+    the party, play clock and milestones move with it.
 
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
