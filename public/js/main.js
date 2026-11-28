@@ -1,0 +1,513 @@
+// Vector - naked combat playtest. Wires the engine to the screen.
+// One tester runs both sides: GM view controls OP Johnson (NPC), the
+// John Doe view controls John (PC). Both views share one combat.
+import { PhysicalDiceRoller } from "./dice-roller.js";
+import { CONFIG, ATTRIBUTES, ATTRIBUTE_NAMES } from "./engine/config.js";
+import { Combat, diceText, fmt } from "./engine/combat.js";
+import {
+  makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating,
+  attributeDice, corePenalty,
+} from "./engine/rules.js";
+import { createBoard, hexCenter, sameHex } from "./engine/hexgrid.js";
+import { HexMap } from "./ui/map.js";
+import { ringSVG } from "./ui/rings.js";
+import { stopwatchSVG, miniDialStyle, PHASE_COLORS } from "./ui/stopwatch.js";
+import { HistoryCard, Telemetry, clockText, escapeHtml } from "./ui/history.js";
+
+const SPRITES = ["Analyst", "Anti-Network-Rebel", "Bike-Messenger", "Black-Courier", "Box-Utility-Robot", "Building-Caretaker", "Businessman", "Chaos-Engineer", "City-Puppetmaster", "Combat-Specialist", "Commuter", "Construction-Worker", "Cyborg-Reinforced-Leg", "Cyborg-Synthetic-Arm", "Data-Auditor", "Digital-Ghosts", "Draco-Prime", "Drone-Shepherd", "Female-Sprites-Transparent", "Future-Broker", "Gadgeteer", "Ghostwalker", "Grey-Female", "Grey-Formal", "Grey-Streetwear", "Grey-Workwear", "Greys-Revised", "Heavy-Service-Robot", "Investigator", "Invisible-Investigator", "Laborer", "Line-Cook", "Mechanic", "Network-Interpreter", "Night-Shift-Nurse", "Nordic-Flaxen", "Overlay-Tactician", "Pattern-Breaker", "Scientist", "Signal-Hunter", "Social-Manipulator", "Statistics-Junkies", "Street-Musician", "Surveillance-Specialist", "Tourist", "Xithx"];
+
+// Identity colours (colour / dark tint) from the Visual Design handoff.
+const IDENTITY = {
+  john: { color: "#14b8a6", colorDark: "#0a3a35" },
+  op: { color: "#fb923c", colorDark: "#4a2a12" },
+};
+
+const $ = (id) => document.getElementById(id);
+const secureRandom = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+
+const board = createBoard({ cols: 8, rows: 4 });
+const setup = {
+  john: { name: "John Doe", team: "pc", rating: 1, sprite: "Commuter" },
+  op: { name: "OP Johnson", team: "npc", rating: 1, sprite: "Combat-Specialist" },
+};
+
+function buildFighter(id) {
+  const s = setup[id];
+  return Object.assign(makeDuelFighter({ id, name: s.name, team: s.team, rating: s.rating, sprite: s.sprite }), IDENTITY[id]);
+}
+
+const combat = new Combat({ board, fighters: [buildFighter("john"), buildFighter("op")], rng: secureRandom });
+
+const app = {
+  view: "gm",            // "gm" or "pc"
+  placing: "john",       // which fighter the GM is placing during setup
+  clockScale: 1,
+  sel: null,             // { unitId, actionId, dest }
+  rolling: false,
+  sig: "",
+  refs: {},
+  frameMs: 16.7,
+};
+
+// ---------- dice: the original Vector physical dice roller ----------
+const roller = new PhysicalDiceRoller({
+  shell: $("diceRollShell"), stage: $("diceRollStage"), title: $("diceRollTitle"), subtitle: $("diceRollSubtitle"),
+  result: $("diceRollResult"), actions: $("diceRollActions"), canvasHost: $("diceRollCanvas"),
+});
+
+function maybeStartRoll() {
+  const p = combat.state.pending;
+  if (app.rolling || p?.type !== "resolution" || !p.step.endsWith("-roll")) return;
+  const spec = combat.rollSpec();
+  if (!spec) return;
+  app.rolling = true;
+  const roller_ = combat.unit(spec.roller).character;
+  const title = `${roller_.name} · ${spec.purpose}`;
+  roller.rollPool({
+    sides: spec.sides,
+    fusion: false, // dice do not fuse yet
+    damage: Boolean(spec.damage),
+    title,
+    subtitle: combat.rollDescription(),
+    onResolved: (results) => {
+      const total = combat.rollPreview(results);
+      $("diceRollTitle").textContent = `${spec.purpose} ${total ?? ""}`;
+    },
+    onSettled: (results) => {
+      roller.stop();
+      app.rolling = false;
+      combat.submitRoll(results);
+    },
+  });
+}
+
+// ---------- map ----------
+const map = new HexMap($("map"), board, { onHexTap });
+
+function onHexTap(hex) {
+  const s = combat.state;
+  if (s.status === "setup") {
+    if (app.view !== "gm") return;
+    combat.place(app.placing, hex);
+    const other = app.placing === "john" ? "op" : "john";
+    if (!combat.unit(other).pos) app.placing = other;
+    app.sig = "";
+    return;
+  }
+  const p = s.pending;
+  if (app.sel?.actionId === "move" && p?.type === "decision" && p.unitId === app.sel.unitId) {
+    const unit = combat.unit(p.unitId);
+    if (sameHex(combat.hexOf(unit), hex)) return;
+    app.sel.dest = hexCenter(board, hex);
+    app.sel.destHex = hex;
+    app.sig = "";
+  }
+}
+
+// ---------- helpers ----------
+const controls = (unit) => (app.view === "gm" ? unit.character.team === "npc" : unit.character.team === "pc");
+const viewName = () => (app.view === "gm" ? "GM view" : "John Doe's view");
+function focusUnit() {
+  const p = combat.state.pending;
+  if (p?.type === "decision" && controls(combat.unit(p.unitId))) return combat.unit(p.unitId);
+  return app.view === "gm" ? combat.unit("op") : combat.unit("john");
+}
+const phaseLabel = { decision: "Decision", preparation: "Preparation", execution: "Execution", recovery: "Recovery", defeated: "Down" };
+
+// ---------- action box ----------
+function actionBoxSignature() {
+  const s = combat.state;
+  const p = s.pending;
+  const f = focusUnit();
+  return JSON.stringify({
+    status: s.status, view: app.view, placing: app.placing, victory: s.victory,
+    p: p && { t: p.type, u: p.unitId, s: p.step, e: p.expired, a: p.attackerId },
+    f: f && { id: f.id, ph: f.phase, a: f.action?.id, r: f.ready, d: f.defeated, w: f.awaitingResolution },
+    sel: app.sel && { a: app.sel.actionId, d: app.sel.destHex },
+    acts: p?.type === "decision" ? combat.availableActions(p.unitId).map((a) => a.id + a.enabled) : null,
+    pos: s.status === "setup" ? s.units.map((u) => Boolean(u.pos)) : null,
+    setup: s.status === "setup" ? setup : null,
+  });
+}
+
+function renderActionBox() {
+  const sig = actionBoxSignature();
+  if (sig === app.sig) return updateLive();
+  app.sig = sig;
+  app.refs = {};
+  const box = $("actionBox");
+  const s = combat.state;
+  const p = s.pending;
+  let html = "";
+  if (s.status === "setup") html = app.view === "gm" ? setupHTML() : `<div class="turn-row"><span class="prompt">waiting for the GM to begin combat</span></div><div class="status-line">Switch to <b>GM view</b> to place both fighters and click Begin Combat.</div>`;
+  else if (s.status === "ended") html = `<div class="turn-row"><span class="prompt">combat ended</span></div><div class="status-line">${app.view === "gm" ? "Reset Combat for a rematch." : "Waiting for the GM."}</div>`;
+  else if (p?.type === "decision" && controls(combat.unit(p.unitId))) html = decisionHTML(combat.unit(p.unitId));
+  else if (p?.type === "resolution" && p.step.endsWith("-exertion")) html = exertionHTML(p);
+  else html = watchHTML();
+  if (app.view === "gm" && s.status !== "setup") {
+    html += `<div class="gm-row">${s.status === "running" ? `<button class="chip-btn warn" data-gm="end" type="button">End Combat</button>` : ""}<button class="chip-btn" data-gm="reset" type="button">Reset Combat</button></div>`;
+  }
+  box.innerHTML = `<div class="fade-in">${html}</div>`;
+  bindActionBox(box);
+  updateLive();
+}
+
+function setupHTML() {
+  const card = (id) => {
+    const s = setup[id];
+    const placed = Boolean(combat.unit(id).pos);
+    const options = Array.from({ length: 16 }, (_, i) => `<option value="${i + 1}" ${s.rating === i + 1 ? "selected" : ""}>${i + 1}</option>`).join("");
+    const sprites = SPRITES.map((name) => `<option value="${name}" ${s.sprite === name ? "selected" : ""}>${name.replaceAll("-", " ")}</option>`).join("");
+    return `<div class="setup-card ${app.placing === id ? "selected" : ""}" data-place="${id}">
+      <div class="sprite-thumb"><img src="assets/sprites/${s.sprite}-256x64.png" alt=""></div>
+      <div><div class="who">${s.name} <span class="sub">${s.team === "pc" ? "PC" : "NPC"}</span></div>
+        <div class="sub">${placed ? "placed ✓" : app.placing === id ? "tap a hex to place" : "not placed"}</div>
+        <select data-sprite="${id}" aria-label="${s.name} icon">${sprites}</select></div>
+      <label class="sub">Rating<br><select data-rating="${id}" aria-label="${s.name} rating">${options}</select></label>
+    </div>`;
+  };
+  return `<div class="turn-row"><span class="prompt">set up the duel</span></div>
+    <div class="setup-grid">${card("john")}${card("op")}</div>
+    <div class="hint">Tap a fighter, then tap a hex to place them. Each Rating sets every Attribute (cheapest dice) with every Skill at 1.</div>
+    <div class="action-row"><button class="act-btn wide ${combat.canBegin() ? "selected" : ""}" data-begin type="button" ${combat.canBegin() ? "" : "disabled"}><span class="name">Begin Combat</span></button></div>`;
+}
+
+function phaseRows(timing, current = null, elapsedInPhase = 0) {
+  const order = ["preparation", "execution", "recovery"];
+  const idx = order.indexOf(current);
+  return order.map((phase, i) => {
+    const t = timing[phase];
+    const seconds = typeof t === "number" ? t : t?.seconds ?? 0;
+    const reduction = typeof t === "object" ? t.reduction : 0;
+    const cls = current ? (i < idx ? "done" : i === idx ? "now" : "") : "";
+    const dur = cls === "now" ? Math.max(0, seconds - elapsedInPhase) : seconds;
+    return `<div class="row ${cls}"><span class="sq" style="background:${PHASE_COLORS[phase]}"></span>${phaseLabel[phase]}${reduction > 0.0005 ? `<span class="mod">−${fmt(reduction, 2)}</span>` : ""}<span class="dur" data-dur="${phase}">${fmt(dur, dur < 1 ? 3 : 2)}s</span></div>`;
+  }).join("");
+}
+
+function causesLine(timing) {
+  const causes = ["preparation", "execution", "recovery"].map((phase) => timing[phase]?.causes?.join(" ")).filter(Boolean);
+  return [...new Set(causes)].join(" · ");
+}
+
+function decisionHTML(unit) {
+  const actions = combat.availableActions(unit.id);
+  if (!app.sel || app.sel.unitId !== unit.id) app.sel = { unitId: unit.id, actionId: null, dest: null, destHex: null };
+  const enabled = actions.filter((a) => a.enabled);
+  const previewId = app.sel.actionId || (enabled.some((a) => a.id === "punch") ? "punch" : "move");
+  const timing = combat.previewTiming(unit.id, previewId, app.sel.dest);
+  const name = previewId === "punch" ? "Punch" : "Move";
+  const p = combat.state.pending;
+  const buttons = actions.map((a) => {
+    if (!a.enabled) return `<button class="act-btn" type="button" disabled><span class="mini" style="background:#2a3a30"></span><span class="name">${a.label}</span><span class="time">${a.note}</span></button>`;
+    const t = combat.previewTiming(unit.id, a.id, a.id === "move" ? app.sel.dest : null);
+    const total = a.id === "move" && !app.sel.dest ? "pick hex" : `${fmt(t.total, t.total < 1 ? 2 : 1)}s`;
+    return `<button class="act-btn ${app.sel.actionId === a.id ? "selected" : ""}" type="button" data-act="${a.id}"><span class="mini" style="${miniDialStyle({ preparation: t.preparation?.seconds, execution: a.id === "move" && !app.sel.dest ? 1 : t.execution?.seconds, recovery: t.recovery?.seconds })}"></span><span class="name">${a.label}</span><span class="time">${total}</span></button>`;
+  }).join("");
+  let hint = "Tap an action to preview it, then tap it again to confirm.";
+  if (app.sel.actionId === "punch") hint = `<b>Tap Melee again</b> to punch ${combat.unit(actions.find((a) => a.id === "punch").targets[0]).character.name}.`;
+  if (app.sel.actionId === "move") hint = app.sel.dest ? `<b>Tap Move again</b> to go. Move Speed ${moveSpeed(unit.character)} = ${CONFIG.secondsPerMoveSpeed}s per ${moveSpeed(unit.character)} hex.` : "Tap a hex on the map for the destination.";
+  const swTiming = { preparation: timing.preparation?.seconds, execution: previewId === "move" && !app.sel.dest ? 1 : timing.execution?.seconds, recovery: timing.recovery?.seconds };
+  return `
+    <div class="turn-row"><span class="prompt">${escapeHtml(unit.character.name)} · choose an action</span><span class="secs" data-live="cmd">${p.commandTotal == null ? "no limit" : ""}</span></div>
+    <div class="turn-line" data-live="cmdline"><div></div></div>
+    <div class="sw-row">
+      <svg viewBox="0 -22 100 122">${stopwatchSVG({ timing: swTiming, label: name })}</svg>
+      <div class="phase-list"><div class="act">${name}${previewId === "move" && app.sel.dest ? ` · ${fmt(combat.previewTiming(unit.id, "move", app.sel.dest).execution.seconds * moveSpeed(unit.character) / CONFIG.secondsPerMoveSpeed, 1)} hex` : ""}</div>${phaseRows(timing)}<div class="causes">${causesLine(timing)}</div></div>
+    </div>
+    <div class="action-row">${buttons}</div>
+    <div class="hint">${hint}</div>`;
+}
+
+function exertionHTML(p) {
+  const rollerId = p.step === "attack-exertion" ? p.attackerId : p.targetId;
+  const unit = combat.unit(rollerId);
+  if (!controls(unit)) {
+    return `<div class="turn-row"><span class="prompt">${escapeHtml(unit.character.name)} may spend Exertion</span></div>
+      <div class="status-line">Waiting for ${unit.character.team === "pc" ? "<b>John Doe's view</b>" : "the <b>GM view</b>"} to decide before the ${p.step === "attack-exertion" ? "To-Hit" : "Dodge"} roll.</div>`;
+  }
+  const c = unit.character;
+  const purpose = p.step === "attack-exertion" ? "To-Hit" : "Dodge";
+  const other = p.step === "defense-exertion" ? `<div class="pool">Attacker rolled <b style="color:var(--amber)">${p.attack.check.total}</b>.</div>` : "";
+  return `<div class="turn-row"><span class="prompt">${escapeHtml(c.name)} · ${purpose} roll</span><span class="secs">Exertion ${c.exertion.current}/${c.exertion.max}</span></div>
+    <div class="exert">${other}<div class="pool">${escapeHtml(combat.rollDescription())}</div>
+      <div class="q">Spend 1 Exertion to add a d12 to this roll?</div>
+      <div class="btns"><button class="chip-btn go" data-exert="1" type="button">Spend · +d12</button><button class="chip-btn" data-exert="0" type="button">Roll without</button></div></div>`;
+}
+
+function watchHTML() {
+  const s = combat.state;
+  const p = s.pending;
+  const unit = focusUnit();
+  let status = "";
+  if (p?.type === "decision") {
+    const who = combat.unit(p.unitId);
+    status = `<b>${escapeHtml(who.character.name)}</b> is choosing an action. Switch to ${who.character.team === "pc" ? "<b>John Doe's view</b>" : "the <b>GM view</b>"}.`;
+  } else if (p?.type === "resolution") status = `Resolving ${escapeHtml(combat.unit(p.attackerId).character.name)}'s Punch…`;
+  if (!unit) return `<div class="status-line">${status}</div>`;
+  const c = unit.character;
+  if (unit.defeated) return `<div class="turn-row"><span class="prompt">${escapeHtml(c.name)} is down</span></div><div class="status-line">${status}</div>`;
+  if (unit.phase === "decision") {
+    return `<div class="turn-row"><span class="prompt">${escapeHtml(c.name)} · decision</span><span class="secs" data-live="atb"></span></div>
+      <div class="turn-line"><div data-live="atbbar" style="background:${c.color}"></div></div>
+      <div class="status-line">${status || `Decision fills at ${decisionSpeed(c)}%/s (REA ${attributeRating(c, "REA")} + Initiative ${c.skills.Initiative}).`}</div>`;
+  }
+  const timing = unit.action.detail;
+  const name = unit.action.id === "punch" ? "Punch" : "Move";
+  const stop = unit.action.id === "move" && controls(unit) ? `<div class="gm-row" style="justify-content:flex-start"><button class="chip-btn go" data-stop type="button">Stop here</button></div>` : "";
+  return `<div class="turn-row"><span class="prompt">${escapeHtml(c.name)} · ${name}</span><span class="secs" data-live="phase"></span></div>
+    <div class="sw-row" style="margin-top:8px">
+      <svg viewBox="0 -22 100 122" data-live="sw"></svg>
+      <div class="phase-list" data-live="rows"></div>
+    </div>${stop}
+    <div class="status-line">${status}</div>`;
+}
+
+function bindActionBox(box) {
+  box.querySelectorAll("[data-place]").forEach((n) => n.addEventListener("click", (e) => {
+    if (e.target.closest("select")) return;
+    app.placing = n.dataset.place; app.sig = "";
+  }));
+  box.querySelectorAll("[data-rating]").forEach((n) => n.addEventListener("change", () => {
+    const id = n.dataset.rating;
+    setup[id].rating = Number(n.value);
+    combat.unit(id).character = buildFighter(id);
+    app.sig = "";
+    renderSheet();
+  }));
+  box.querySelectorAll("[data-sprite]").forEach((n) => n.addEventListener("change", () => {
+    const id = n.dataset.sprite;
+    setup[id].sprite = n.value;
+    combat.unit(id).character.sprite = n.value;
+    app.sig = "";
+  }));
+  box.querySelector("[data-begin]")?.addEventListener("click", () => { combat.begin(); app.sig = ""; });
+  box.querySelectorAll("[data-act]").forEach((n) => n.addEventListener("click", () => onActionTap(n.dataset.act)));
+  box.querySelectorAll("[data-exert]").forEach((n) => n.addEventListener("click", () => { combat.chooseExertion(n.dataset.exert === "1"); app.sig = ""; }));
+  box.querySelector("[data-stop]")?.addEventListener("click", () => { combat.stopMove(focusUnit().id); app.sig = ""; });
+  box.querySelectorAll("[data-gm]").forEach((n) => n.addEventListener("click", () => {
+    if (n.dataset.gm === "end") combat.end();
+    else combat.reset();
+    app.sel = null; app.sig = "";
+  }));
+  app.refs = {
+    cmd: box.querySelector('[data-live="cmd"]'),
+    cmdline: box.querySelector('[data-live="cmdline"]'),
+    atb: box.querySelector('[data-live="atb"]'),
+    atbbar: box.querySelector('[data-live="atbbar"]'),
+    phase: box.querySelector('[data-live="phase"]'),
+    sw: box.querySelector('[data-live="sw"]'),
+    rows: box.querySelector('[data-live="rows"]'),
+  };
+}
+
+function onActionTap(actionId) {
+  const p = combat.state.pending;
+  if (p?.type !== "decision") return;
+  const unitId = p.unitId;
+  if (app.sel?.unitId === unitId && app.sel.actionId === actionId) {
+    if (actionId === "move" && !app.sel.dest) return;
+    const result = combat.choose(unitId, actionId === "move" ? { id: "move", dest: app.sel.dest } : { id: actionId });
+    if (result.ok) app.sel = null;
+  } else {
+    app.sel = { unitId, actionId, dest: null, destHex: null };
+  }
+  app.sig = "";
+}
+
+// Values that change every frame, without rebuilding the box.
+function updateLive() {
+  const r = app.refs;
+  const p = combat.state.pending;
+  if (r.cmd && p?.type === "decision" && p.commandTotal != null) {
+    r.cmd.textContent = p.expired ? "window expired · others at 0.2×" : `${p.commandRemaining.toFixed(1)}s`;
+    r.cmdline.classList.toggle("expired", p.expired);
+    r.cmdline.firstElementChild.style.transform = `scaleX(${p.expired ? 1 : (p.commandRemaining / p.commandTotal).toFixed(4)})`;
+  } else if (r.cmdline) {
+    r.cmdline.firstElementChild.style.opacity = ".25";
+  }
+  const unit = focusUnit();
+  if (!unit) return;
+  if (r.atb) {
+    r.atb.textContent = `${Math.floor(unit.atb)}%`;
+    r.atbbar.style.transform = `scaleX(${(unit.atb / CONFIG.atbThreshold).toFixed(4)})`;
+  }
+  if (r.sw && unit.action) {
+    const t = unit.action.timing;
+    const order = ["preparation", "execution", "recovery"];
+    const idx = order.indexOf(unit.phase);
+    const before = order.slice(0, Math.max(0, idx)).reduce((sum, ph) => sum + (t[ph] || 0), 0);
+    const resolving = unit.awaitingResolution || unit.finishedExecution;
+    const elapsed = resolving ? t.preparation + t.execution : before + (unit.elapsed || 0);
+    r.sw.innerHTML = stopwatchSVG({ timing: t, elapsed, label: unit.action.id === "punch" ? "Punch" : "Move" });
+    r.rows.innerHTML = `<div class="act">${resolving ? "resolving…" : phaseLabel[unit.phase] || ""}</div>${phaseRows(unit.action.detail, resolving ? "recovery" : unit.phase, resolving ? 0 : unit.elapsed)}<div class="causes">${causesLine(unit.action.detail)}</div>`;
+    r.phase.textContent = phaseLabel[unit.phase] || "";
+  }
+}
+
+// ---------- rings, clock, map ----------
+function renderRings() {
+  const units = combat.state.units;
+  const allies = units.filter((u) => u.character.team === "pc");
+  const enemies = units.filter((u) => u.character.team === "npc");
+  const a = ringSVG(allies, "allies");
+  const e = ringSVG(enemies, "enemies");
+  if (a !== app.ringA) { $("ringAllies").innerHTML = a; app.ringA = a; }
+  if (e !== app.ringE) { $("ringEnemies").innerHTML = e; app.ringE = e; }
+}
+
+function renderClock() {
+  const t = combat.state.time;
+  const label = combat.state.status === "running" ? (combat.state.pending ? "paused" : "combat") : combat.state.status;
+  $("clock").innerHTML = `<small>${label}</small>${clockText(t, true)}`;
+  $("historyClock").textContent = clockText(t);
+}
+
+function renderMap(now) {
+  const s = combat.state;
+  const p = s.pending;
+  let targets = [];
+  let dest = null;
+  let preview = null;
+  if (p?.type === "decision" && app.sel?.unitId === p.unitId) {
+    const unit = combat.unit(p.unitId);
+    if (app.sel.actionId === "punch") {
+      const punch = combat.availableActions(unit.id).find((a) => a.id === "punch");
+      targets = (punch?.targets || []).map((id) => combat.hexOf(combat.unit(id)));
+    }
+    if (app.sel.actionId === "move" && app.sel.dest) { dest = app.sel.destHex; preview = { from: unit.pos, to: app.sel.dest }; }
+  }
+  map.setHighlights({ targets, dest, placeable: s.status === "setup" && app.view === "gm", picking: app.sel?.actionId === "move" });
+  map.render(s.units, now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview });
+}
+
+// ---------- side panels ----------
+function renderSheet() {
+  const unit = app.view === "gm" ? combat.unit("op") : combat.unit("john");
+  const c = unit.character;
+  $("sheetTitle").textContent = `${c.name} · ${c.team === "pc" ? "PC" : "NPC"}`;
+  const physical = ["STR", "DEX", "HTH", "WIL"];
+  const mental = ["INT", "PER", "CHA", "REA"];
+  const card = (k) => `<div class="attr-card"><div class="k">${ATTRIBUTE_NAMES[k].toUpperCase()}</div><div class="v">${k} ${attributeRating(c, k)}</div><div class="dice">${diceText(attributeDice(c, k))}</div></div>`;
+  const marks = `${"<span class='o'>O</span>".repeat(c.hp.stability)}${"<span class='o lost'>O</span>".repeat(CONFIG.stabilityMarks - c.hp.stability)}${"<span class='x'>X</span>".repeat(c.hp.core)}${"<span class='x lost'>X</span>".repeat(CONFIG.coreMarks - c.hp.core)}`;
+  const punch = actionTiming(c, "punch");
+  $("sheetBody").innerHTML = `
+    <div class="sheet-attrs">${physical.map((k, i) => card(k) + card(mental[i])).join("")}</div>
+    <div class="vitals"><div class="marks">${marks}</div>
+      <div class="sub" style="color:var(--muted)">Threshold ${hpThreshold(c) ?? "hidden"} per mark · Core penalty −${corePenalty(c)}</div></div>
+    <div class="setting"><div>Exertion</div><div>${c.exertion.current}/${c.exertion.max}</div></div>
+    <div class="setting"><div>Decision speed<small>REA + Initiative</small></div><div>${decisionSpeed(c)}%/s</div></div>
+    <div class="setting"><div>Command Window<small>INT × 8 + Awareness × 12</small></div><div>${c.team === "pc" ? `${commandWindowSeconds(c)}s` : "GM: none"}</div></div>
+    <div class="setting"><div>Move Speed<small>ceil(DEX ÷ 2) + Athletics</small></div><div>${moveSpeed(c)}</div></div>
+    <div class="setting"><div>Punch<small>Prep · Exec · Recovery</small></div><div>${fmt(punch.preparation.seconds, 3)} · ${fmt(punch.execution.seconds, 3)} · ${fmt(punch.recovery.seconds, 3)}</div></div>
+    <div class="sub" style="color:var(--muted);margin-top:10px">Playtest fighter: every Attribute at Rating ${c.baseRating}, every Skill at 1, unarmed.</div>`;
+}
+
+function openPanel(id) {
+  closePanels();
+  if (id === "sheetPanel") renderSheet();
+  $(id).classList.add("open");
+  $("scrim").classList.add("on");
+}
+function closePanels() {
+  for (const id of ["sheetPanel", "historyPanel", "settingsPanel", "inboxPanel"]) $(id).classList.remove("open");
+  $("scrim").classList.remove("on");
+}
+$("sheetHandle").addEventListener("click", () => openPanel("sheetPanel"));
+$("historyHandle").addEventListener("click", () => openPanel("historyPanel"));
+$("settingsBtn").addEventListener("click", () => openPanel("settingsPanel"));
+$("inboxBtn").addEventListener("click", () => openPanel("inboxPanel"));
+$("scrim").addEventListener("click", closePanels);
+document.querySelectorAll("[data-close]").forEach((n) => n.addEventListener("click", closePanels));
+
+function segmented(id, onPick) {
+  const seg = $(id);
+  seg.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+    seg.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+    onPick(b.dataset.v);
+  }));
+}
+segmented("clockSpeed", (v) => { app.clockScale = Number(v); });
+segmented("reducedFx", (v) => { document.body.classList.toggle("reduced", v === "1"); });
+
+function setView(view) {
+  app.view = view;
+  app.sel = null;
+  app.sig = "";
+  $("viewGm").classList.toggle("on", view === "gm");
+  $("viewPc").classList.toggle("on", view === "pc");
+  if ($("sheetPanel").classList.contains("open")) renderSheet();
+}
+$("viewGm").addEventListener("click", () => setView("gm"));
+$("viewPc").addEventListener("click", () => setView("pc"));
+
+// ---------- history, banner, effects ----------
+const history = new HistoryCard($("historyLines"), $("fullLog"));
+const telemetry = new Telemetry($("telemetry"));
+
+combat.on((event) => {
+  if (event.type === "log") history.push(event.entry);
+  if (event.type === "damage") {
+    map.flash(event.targetId);
+    if (event.critical) map.burst(combat.unit(event.targetId).pos);
+    const ring = combat.unit(event.targetId).character.team === "pc" ? $("ringAllies") : $("ringEnemies");
+    ring.classList.remove("ring-hit"); void ring.getBoundingClientRect(); ring.classList.add("ring-hit");
+  }
+  if (event.type === "victory") showBanner(event.side);
+  if (event.type === "reset") { showBanner(null); map.springIn(); app.placing = "john"; }
+  if (["damage", "begin", "reset", "defeat"].includes(event.type) && $("sheetPanel").classList.contains("open")) renderSheet();
+  app.sig = "";
+});
+
+function showBanner(side) {
+  const banner = $("banner");
+  if (!side) { banner.classList.add("hidden"); return; }
+  const winner = combat.state.units.find((u) => !u.defeated);
+  banner.className = `banner glitch-in ${side}`;
+  banner.textContent = side === "draw" ? "double knockout" : `${winner.character.name} wins`;
+}
+
+function renderTelemetry() {
+  const s = combat.state;
+  const [j, o] = s.units;
+  const ph = (u) => (u.defeated ? "DN" : (u.ready ? "RDY" : u.phase.slice(0, 3).toUpperCase()));
+  telemetry.update(`ATB J=${j.atb.toFixed(1)} O=${o.atb.toFixed(1)} · PH ${ph(j)}/${ph(o)} · Q[${s.queue.join(",")}] · HP ${j.character.hp.stability}o${j.character.hp.core}x/${o.character.hp.stability}o${o.character.hp.core}x · FRM ${app.frameMs.toFixed(1)}ms · T ${s.time.toFixed(3)}`);
+}
+
+// ---------- logo + frame loop ----------
+function typeLogo() {
+  const logo = $("logo");
+  const word = "VECTOR";
+  let i = 0;
+  logo.innerHTML = `<span></span><span class="cursor"></span>`;
+  const step = () => {
+    logo.firstChild.textContent = word.slice(0, i);
+    if (i++ < word.length) setTimeout(step, 70 + Math.random() * 60);
+  };
+  step();
+}
+
+let last = performance.now();
+function frame(now) {
+  const dtMs = Math.min(100, now - last);
+  last = now;
+  app.frameMs = app.frameMs * 0.9 + dtMs * 0.1;
+  const dt = dtMs / 1000;
+  if (!app.rolling) combat.advance(dt, app.clockScale);
+  maybeStartRoll();
+  renderRings();
+  renderMap(now);
+  renderClock();
+  renderActionBox();
+  history.tick(dt);
+  renderTelemetry();
+  telemetry.tick(dt);
+  requestAnimationFrame(frame);
+}
+
+typeLogo();
+combat.log("VECTOR naked combat playtest. GM: place John Doe and OP Johnson, then Begin Combat.", { kind: "system" });
+requestAnimationFrame(frame);
+
+// Exposed for debugging in the browser console.
+window.vector = { combat, app, CONFIG, ATTRIBUTES };

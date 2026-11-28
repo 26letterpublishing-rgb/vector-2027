@@ -113,9 +113,26 @@ test("simultaneous Punches both resolve, even if the first one is a knockout", (
   rollThrough(combat, big);
   assert.equal(combat.unit("op").defeated, true);
   assert.equal(combat.state.pending.attackerId, "op", "OP's simultaneous punch still resolves");
+  assert.equal(combat.state.pending.targetPhase, "execution", "John is still at the end of Execution, not in Recovery");
   rollThrough(combat, big);
   assert.equal(combat.unit("john").defeated, true);
   assert.equal(combat.state.victory, "draw");
+});
+
+test("simultaneous Punches: both defend at Execution and both then enter Recovery", () => {
+  const combat = duel();
+  run(combat, 50.1);
+  combat.choose("john", { id: "punch" });
+  combat.choose("op", { id: "punch" });
+  run(combat, 0.81);
+  rollThrough(combat, { attack: [1], defense: [4], damage: [1] }); // John misses
+  const p = combat.state.pending;
+  assert.equal(p.attackerId, "op");
+  assert.equal(p.targetPhase, "execution");
+  assert.equal(combat.unit("john").phase, "execution", "John waits at the end of Execution");
+  rollThrough(combat, { attack: [1], defense: [4], damage: [1] });
+  assert.equal(combat.unit("john").phase, "recovery");
+  assert.equal(combat.unit("op").phase, "recovery");
 });
 
 test("Recovery target takes double damage and Dodge drops its highest die", () => {

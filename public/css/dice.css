@@ -1,0 +1,14 @@
+﻿/* Copied verbatim from the Codex Vector prototype (styles.css lines 6301-6310). Do not restyle. */
+.dice-roll-shell { position: fixed; inset: 0; z-index: 400; background: radial-gradient(circle at center, rgba(13,34,43,.88), rgba(0,3,6,.97)); backdrop-filter: blur(8px); }
+.dice-roll-stage { position: absolute; inset: 0; overflow: hidden; }
+.dice-roll-copy { position: absolute; z-index: 2; top: 22px; left: 50%; translate: -50% 0; display: grid; width: min(92vw, 760px); text-align: center; pointer-events: none; }
+.dice-roll-copy strong { color: white; font-size: clamp(22px, 4vw, 38px); }
+.dice-roll-copy span { color: #9db4c3; }
+.dice-roll-canvas { position: absolute; inset: 0; }
+.dice-roll-canvas canvas { width: 100% !important; height: 100% !important; }
+.dice-roll-result { position: absolute; z-index: 3; left: 50%; bottom: 92px; translate: -50% 0; color: white; font-size: 28px; }
+.dice-roll-actions { position: absolute; z-index: 4; left: 50%; bottom: 26px; translate: -50% 0; display: flex; gap: 10px; }
+.dice-roll-actions button { min-width: 150px; }
+
+/* The prototype's body font, scoped to the dice overlay so its text looks the same. */
+.dice-roll-shell { font-family: "Bahnschrift", "Rajdhani", "Segoe UI", system-ui, sans-serif; }

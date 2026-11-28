@@ -162,7 +162,7 @@ export class Combat {
   }
 
   activeUnits(skipId) {
-    return this.state.units.filter((u) => !u.defeated && u.id !== skipId && !u.awaitingResolution);
+    return this.state.units.filter((u) => !u.defeated && u.id !== skipId && !u.awaitingResolution && !u.finishedExecution);
   }
 
   progress(dt, skipId) {
@@ -417,7 +417,7 @@ export class Combat {
 
   // Phase used for Dodge modifiers and damage multipliers.
   effectivePhase(unit) {
-    if (unit.awaitingResolution) return "execution";
+    if (unit.awaitingResolution || unit.finishedExecution) return "execution";
     if (unit.action?.id === "move" && unit.phase === "recovery") return "recovery";
     return unit.phase;
   }
@@ -438,6 +438,48 @@ export class Combat {
       return { roller: attacker.id, purpose: "Damage", sides: [...attributeDice(attacker.character, "STR")], damage: true };
     }
     return null;
+  }
+
+  // What a set of dice results would total for the current roll step, so the
+  // dice overlay can show the result before it is submitted.
+  rollPreview(results) {
+    const p = this.state.pending;
+    if (p?.type !== "resolution") return null;
+    const A = this.unit(p.attackerId).character;
+    const T = this.unit(p.targetId).character;
+    if (p.step === "attack-roll") {
+      return checkTotal({ results, skill: skillLevel(A, "Melee"), modifier: ACTIONS.punch.toHitAdvantage, corePenalty: corePenalty(A) }).total;
+    }
+    if (p.step === "defense-roll") {
+      return checkTotal({
+        results, skill: skillLevel(T, "Dodge"), modifier: CONFIG.dodgeModifierByPhase[p.targetPhase] ?? 0,
+        corePenalty: corePenalty(T), discardHighest: p.targetPhase === "recovery",
+      }).total;
+    }
+    if (p.step === "damage-roll") {
+      return computeDamage({ raw: damageSum(results), strRating: attributeRating(A, "STR"), critical: p.outcome?.critical, targetPhase: p.targetPhase }).applied;
+    }
+    return null;
+  }
+
+  // Plain-language description of the current roll, for the dice overlay.
+  rollDescription() {
+    const p = this.state.pending;
+    if (p?.type !== "resolution") return "";
+    const A = this.unit(p.attackerId).character;
+    const T = this.unit(p.targetId).character;
+    const pool = (c, key, extra) => `${key} ${diceText(attributeDice(c, key))}${extra ? " + d12 Exertion" : ""}`;
+    const core = (c) => (corePenalty(c) ? ` · Core −${corePenalty(c)}` : "");
+    if (p.step === "attack-roll" || p.step === "attack-exertion") return `${pool(A, "DEX", p.attack.exertion)} · keep 2 · Melee +${skillLevel(A, "Melee")} · Punch +${ACTIONS.punch.toHitAdvantage}${core(A)}`;
+    if (p.step === "defense-roll" || p.step === "defense-exertion") {
+      const mod = CONFIG.dodgeModifierByPhase[p.targetPhase] ?? 0;
+      return `${pool(T, "REA", p.defense.exertion)} · ${p.targetPhase === "recovery" ? "drop highest, " : ""}keep 2 · Dodge +${skillLevel(T, "Dodge")} · ${p.targetPhase} ${mod >= 0 ? "+" : ""}${mod}${core(T)}`;
+    }
+    if (p.step === "damage-roll") {
+      const mult = CONFIG.damageMultiplierByPhase[p.targetPhase] ?? 1;
+      return `STR ${diceText(attributeDice(A, "STR"))} · ×${fmt(1 + 0.1 * attributeRating(A, "STR") * (attributeRating(A, "STR") - 1), 1)} STR${p.outcome?.critical ? " · ×2 critical" : ""}${mult !== 1 ? ` · ×${mult} ${p.targetPhase}` : ""}`;
+    }
+    return "";
   }
 
   // Exertion may be spent before the dice for that roll are rolled.
@@ -523,7 +565,7 @@ export class Combat {
       });
       this.emit({ type: "damage", attackerId: A.id, targetId: T.id, amount: damage.applied, critical: p.outcome.critical, before, after: { ...T.hp } });
       if (applied.defeated) this.defeat(target);
-      else if (damage.applied > 0 && ["preparation", "execution"].includes(target.phase) && !target.awaitingResolution) this.interrupt(target);
+      else if (damage.applied > 0 && ["preparation", "execution"].includes(target.phase) && !target.awaitingResolution && !target.finishedExecution) this.interrupt(target);
       this.afterAttack(attacker);
       return true;
     }
@@ -560,11 +602,21 @@ export class Combat {
 
   // The attack is finished: the attacker moves on to Recovery (even if
   // defeated by a simultaneous punch, they stay down).
+  // Attackers whose punches land at the same instant all stay at the end of
+  // Execution until every punch of that instant has resolved, then enter
+  // Recovery together.
   afterAttack(attacker, { advance = true } = {}) {
     attacker.awaitingResolution = false;
+    attacker.finishedExecution = true;
     if (this.state.pending?.type === "resolution") this.state.pending = null;
-    if (!attacker.defeated) this.enterPhase(attacker, "recovery");
     this.emit({ type: "resolved", attackerId: attacker.id });
+    if (!this.state.resolutions.length) {
+      for (const unit of this.state.units) {
+        if (!unit.finishedExecution) continue;
+        unit.finishedExecution = false;
+        if (!unit.defeated) this.enterPhase(unit, "recovery");
+      }
+    }
     if (advance) this.startNextPending();
   }
 }
@@ -574,11 +626,17 @@ function newUnit(character) {
 }
 
 function freshCombatFields() {
-  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, defeated: false };
+  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false };
 }
 
 function phaseSeconds(timing) {
   return { preparation: timing.preparation?.seconds ?? 0, execution: timing.execution?.seconds ?? 0, recovery: timing.recovery?.seconds ?? 0 };
+}
+
+export function diceText(pool) {
+  const counts = {};
+  for (const sides of pool) counts[sides] = (counts[sides] || 0) + 1;
+  return Object.entries(counts).sort((a, b) => b[0] - a[0]).map(([sides, n]) => `${n}d${sides}`).join("+");
 }
 
 export function fmt(value, digits = 2) {
@@ -592,7 +650,7 @@ function signed(value) {
 // Terminal-style roll math, e.g. "DEX+MEL=3/1~Ttwo=3+1,MEL=1,ADV=+2,CORE=-0 → 7"
 function rollMath(attr, skill, results, check, extras) {
   const parts = [`${attr}+${skill}=${results.join("/")}`];
-  if (check.discarded.length) parts.push(`DROP=${check.discarded.join("")}`);
+  if (check.discarded.length) parts.push(`,DROP=${check.discarded.join("")}`);
   parts.push(`~Ttwo=${check.kept.join("+") || "0"}`);
   const mods = [`${skill}=${check.skill}`, ...Object.entries(extras).map(([k, v]) => `${k}=${signed(v)}`)];
   if (check.corePenalty) mods.push(`CORE=-${check.corePenalty}`);
