@@ -1339,6 +1339,57 @@ drafts) off GitHub, so it was also removed from this folder's git history
   - If the code went to someone else meanwhile, the GM gets a new code and
     the party, play clock and milestones move with it.
 
+## Guns: the UltraLight Pistol (2026-11-28)
+Jason's stats: "UltraLight Pistol · Very concealable · Grey, black, pink ·
+To-Hit −3 · Range 2 · Damage 1D4 · Preparation 5 · Execution 3 · Recovery 2
+· PST · 65 Karma · 48 hours". Data lives in `config.js` `WEAPONS`.
+- Phases use DEX / PER / REA (Jason). Skills: Firearms (Prep), Firearms
+  (Exec), Poise (Recovery), on the 235-point rule.
+- Damage: 1D4 × the **PER** multiplier (same curve as Strength,
+  1 + 0.1·r·(r−1)) × critical × target phase. Armor applies as for a punch.
+- **Range** (Jason): "For every hex in between two characters, divide by
+  range and apply a -1 to hit for each. Round up." Hexes between =
+  distance − 1, so adjacent shots have no penalty.
+- **Aiming** (Jason): unlocks at PER 4 (an AIMING UNLOCKED! card). Up to 4
+  Aims. Each adds the gun's Preparation again ("the first aim click would
+  double it"), gives the gun's Aim bonus +1 (UltraLight Aim bonus: +1, so
+  +2 per Aim), and adds one PER die to the To-Hit pool, largest first.
+- **Hands** (Jason): many weapons need two hands; a one-handed gun can be
+  held two-handed for its listed bonus (UltraLight: +1 To-Hit). Only when
+  the other hand is free. A punch needs a free hand (Jason).
+- **Magazine + Reload**: magazine 7 (Jason). Reload is 6 s, either its own
+  action or tacked onto Fire Gun's Recovery; on its own it counts as
+  Recovery ("if you are hit during that period", ×2). A reload takes rounds
+  from the character's PST boxes.
+- **Holsters**: two hip holsters by default ("more can be added later with
+  clothing options"). Guns start every fight holstered (Jason). **Draw** is
+  1 s (my starting number; Jason didn't give one), either its own action
+  (Recovery, like Reload) or added to Fire Gun's Preparation.
+- One round leaves the magazine when the shot fires (end of Execution). An
+  empty gun can't Fire. Walls and closed doors block a shot; there's no
+  maximum distance.
+- Cart Mart: the pistol arrives loaded (7/7). PST ammo: "Box of 20 · 5
+  Karma · 1 hr". Ammo stacks as loose rounds. Holsters change between
+  fights only (like armor). Rounds fired and ammo loaded in an encounter
+  are written back to the party.
+- Animations: punch lunge + shockwave; gunshot recoil, muzzle flash, tracer,
+  smoke, sparks on a hit, a ricochet puff on a miss; new sounds for the
+  shot, bullet hit, ricochet, reload and draw. A thin gold sight line shows
+  while a shot is being prepared.
+
+## Display Animations tab (2026-11-28)
+Jason: "in Explore Features there's a new tab for the GM called display
+animations, where you can click various damage values to show how the
+animation looks." GM view in Explore Features only: pick who gets hit,
+tap a damage value (1 to the 1-quadrillion cap) or type any amount, choose
+which multipliers slam first (critical, phase, STR/PER), plus the old
+presets and the punch/gun attack animations. Nothing is really lost.
+
+## Phone sheet tabs (2026-11-28)
+Jason: "on phones the tabs are too low... you can't click on the equipment
+tab." On phones and short screens the open sheet's tabs start at the top
+and share the visible height, so every tab fits.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

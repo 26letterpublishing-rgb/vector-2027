@@ -346,7 +346,7 @@ button:disabled { cursor: default; }
 }
 .cabinet-tabs button {
   --tab: var(--green);
-  height: clamp(84px, calc((100vh - 200px) / 5), 150px);
+  height: clamp(84px, calc((100vh - 200px) / var(--tab-count, 5)), 150px);
   border: 1px solid color-mix(in srgb, var(--tab) 45%, #1a2620); border-right: 0; border-radius: 12px 0 0 12px;
   background: linear-gradient(90deg, color-mix(in srgb, var(--tab) 14%, #0e1512), #0e1512);
   color: color-mix(in srgb, var(--tab) 80%, #ffffff); padding: 0;
@@ -359,6 +359,8 @@ button:disabled { cursor: default; }
 .cabinet-tabs button[data-tab="actions"] { --tab: #f5a742; }
 .cabinet-tabs button[data-tab="network"] { --tab: #f7d85b; }
 .cabinet-tabs button[data-tab="equipment"] { --tab: #45d7ff; }
+.cabinet-tabs button[data-tab="animations"] { --tab: #ff6bd6; }
+.cabinet-tabs button.hidden { display: none !important; }
 .cabinet-tabs button span { writing-mode: vertical-rl; transform: rotate(180deg); }
 /* Hover: the tab pokes out further from the edge (it grows leftward and stays attached). */
 .cabinet-tabs button:hover { background: linear-gradient(90deg, color-mix(in srgb, var(--tab) 24%, #0e1512), #0e1512); margin-left: -8px; box-shadow: inset 3px 0 0 var(--tab), -4px 0 12px color-mix(in srgb, var(--tab) 30%, transparent); }
@@ -385,8 +387,8 @@ button:disabled { cursor: default; }
 @media (max-width: 700px), (max-height: 620px) {
   .cabinet.open .cabinet-tabs { margin-top: max(8px, env(safe-area-inset-top)); gap: 4px; }
   .cabinet.open .cabinet-tabs button:not(.compact-tab) {
-    height: clamp(44px, calc((100vh - 36px) / 5), 130px);
-    height: clamp(44px, calc((100dvh - 36px) / 5), 130px);
+    height: clamp(44px, calc((100vh - 36px) / var(--tab-count, 5)), 130px);
+    height: clamp(44px, calc((100dvh - 36px) / var(--tab-count, 5)), 130px);
     overflow: hidden;
   }
 }
@@ -394,8 +396,8 @@ button:disabled { cursor: default; }
   /* Short (landscape phone): closed tabs fit too, and the words shrink to fit. */
   .cabinet:not(.open) .cabinet-tabs { margin-top: max(8px, env(safe-area-inset-top)); gap: 4px; }
   .cabinet:not(.open) .cabinet-tabs button:not(.compact-tab) {
-    height: clamp(44px, calc((100vh - 36px) / 5), 130px);
-    height: clamp(44px, calc((100dvh - 36px) / 5), 130px);
+    height: clamp(44px, calc((100vh - 36px) / var(--tab-count, 5)), 130px);
+    height: clamp(44px, calc((100dvh - 36px) / var(--tab-count, 5)), 130px);
     overflow: hidden;
   }
   .cabinet-tabs button { font-size: 8.5px; letter-spacing: .06em; }
@@ -408,6 +410,7 @@ button:disabled { cursor: default; }
 .cabinet[data-tab="actions"] { --tab: #f5a742; }
 .cabinet[data-tab="network"] { --tab: #f7d85b; }
 .cabinet[data-tab="equipment"] { --tab: #45d7ff; }
+.cabinet[data-tab="animations"] { --tab: #ff6bd6; }
 .cabinet.open .cabinet-panel { border-left: 2px solid var(--tab); box-shadow: -10px 0 30px color-mix(in srgb, var(--tab) 12%, transparent); }
 .cabinet .cabinet-panel h2 { color: var(--tab); }
 .cabinet-panel {
@@ -926,3 +929,11 @@ body.reduced .dmg-mult { animation-duration: .2s; }
 .dmg-layer.still .dmg-stage.crit .dmg-num, .dmg-layer.still .dmg-stage.pump.crit .dmg-num, .dmg-layer.still .dmg-stage.crit.thump .dmg-num,
 .dmg-layer.still .dmg-mult, .dmg-layer.still .dmg-kicker, .dmg-layer.still .dmg-target { animation: none !important; }
 .dmg-layer.still .dmg-stage.tier-calm .dmg-num { -webkit-text-stroke-width: max(.5px, calc(var(--size) * .012)) !important; }
+/* Display Animations tab (GM, Explore Features). */
+.anim-intro { font-size: 12px; color: var(--muted); margin: 0 0 8px; line-height: 1.45; }
+.anim-intro b { color: #fff; }
+.anim-values { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.anim-val { font-family: var(--mono); }
+.anim-custom { display: flex; align-items: center; gap: 8px; margin: 6px 0 4px; font-size: 12px; color: var(--muted); }
+.anim-custom input { width: 150px; margin-left: 6px; background: #0b120e; color: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font-family: var(--mono); }
+.anim-seg { flex-wrap: wrap; justify-content: flex-end; }

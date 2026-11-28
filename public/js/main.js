@@ -1435,7 +1435,7 @@ function bindXpButtons(rootEl) {
 function renderSheet() {
   const c = sheetUnit().character;
   const tab = app.sheetTab || "attributes";
-  const tabNames = { attributes: "attributes", vitals: "vitals", actions: "abilities", network: "network", equipment: "equipment" };
+  const tabNames = { attributes: "attributes", vitals: "vitals", actions: "abilities", network: "network", equipment: "equipment", animations: "display animations" };
   $("sheetTitle").textContent = `${c.name} · ${c.team === "pc" ? "PC" : "NPC"} · ${tabNames[tab] || tab}`;
   document.querySelectorAll("#cabinetTabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab && $("cabinet").classList.contains("open")));
   let html = "";
@@ -1472,10 +1472,13 @@ function renderSheet() {
     html = `${networkProfileHTML(c)}${previewer}
       <div class="setting"><div>ATB Color<small>The ring around ${escapeHtml(c.name)} on the map and their slice of the Decision ring.</small></div>
         <label class="atb-color"><input type="color" data-atb-color value="${c.color}" aria-label="${escapeHtml(c.name)} ATB color"/><span style="background:${c.color}"></span></label></div>`;
+  } else if (tab === "animations" && animTabAllowed()) {
+    html = animationsHTML(c);
   } else {
     html = equipmentHTML(c);
   }
   $("sheetBody").innerHTML = `<div class="fade-in">${html}</div>`;
+  bindAnimations($("sheetBody"));
   $("sheetBody").querySelector("[data-shop]")?.addEventListener("click", openShop);
   $("sheetBody").querySelectorAll("[data-wear]").forEach((b) => b.addEventListener("click", () => changeArmor(b.dataset.slot, b.dataset.wear)));
   $("sheetBody").querySelectorAll("[data-unwear]").forEach((b) => b.addEventListener("click", () => changeArmor(b.dataset.unwear, null)));
@@ -1646,6 +1649,101 @@ const DAMAGE_PREVIEWS = [
   { label: "Trillions", raw: 160e9, critical: true, multipliers: [{ key: "phase", label: "Recovery", value: 2 }, { key: "crit", label: "Critical", value: 2 }, { key: "str", label: "Strength", value: 3 }] },
   { label: "Past the cap", raw: 9e14, critical: true, multipliers: [{ key: "phase", label: "Recovery", value: 2 }, { key: "crit", label: "Critical", value: 2 }, { key: "str", label: "Strength", value: 3 }] },
 ];
+// ---------- Display Animations (GM tab, Explore Features) ----------
+// Jason, 2026-11-28: "a new tab for the GM called display animations, where
+// you can click various damage values to show how the animation looks."
+const animTabAllowed = () => !guest && !ENCOUNTER && app.view === "gm";
+function syncAnimTab() {
+  const on = animTabAllowed();
+  $("animTab").classList.toggle("hidden", !on);
+  $("cabinetTabs").style.setProperty("--tab-count", on ? 6 : 5);
+  if (!on && app.sheetTab === "animations") { app.sheetTab = "attributes"; if ($("cabinet").classList.contains("open")) openSheet("attributes"); }
+}
+const ANIM_VALUES = [1, 3, 8, 15, 20, 45, 150, 999, 4500, 25000, 480000, 7.5e6, 3.2e9, 1.92e12, 1e15];
+const animState = { crit: false, phase: "decision", attr: "none", target: null };
+const animTarget = () => combat.unit(animState.target) || sheetUnit();
+function animationsHTML(c) {
+  const seg = (key, options) => `<div class="seg anim-seg">${options.map(([v, label]) => `<button type="button" data-anim-opt="${key}" data-v="${v}" class="${animState[key] === v ? "on" : ""}">${label}</button>`).join("")}</div>`;
+  if (!combat.unit(animState.target)) animState.target = sheetUnit().id;
+  c = animTarget().character;
+  const others = combat.state.units.filter((u) => u.id !== animTarget().id && u.pos);
+  const who = combat.state.units.map((u) => [u.id, escapeHtml(u.character.name)]);
+  return `<div class="anim-intro">Plays a sample hit on <b>${escapeHtml(c.name)}</b>, wearing their armor. Nobody loses HP or armor.</div>
+    <div class="setting"><div>Who gets hit</div>${seg("target", who)}</div>
+    <div class="equip-head">Damage</div>
+    <div class="anim-values">${ANIM_VALUES.map((v) => `<button type="button" class="chip-btn anim-val" data-anim-dmg="${v}">${v >= 1e6 ? fmtShort(v) : v.toLocaleString()}</button>`).join("")}</div>
+    <div class="anim-custom"><label>Any amount <input type="number" min="0" max="1000000000000000" step="1" value="1234" data-anim-custom aria-label="Damage amount"></label><button type="button" class="chip-btn go" data-anim-play>Play</button></div>
+    <div class="equip-head">Multipliers that slam down first</div>
+    <div class="setting"><div>Critical<small>×2</small></div>${seg("crit", [[false, "no"], [true, "yes"]])}</div>
+    <div class="setting"><div>Target's phase<small>Prep/Exec ×1.5 · Recovery ×2</small></div>${seg("phase", [["decision", "Decision"], ["execution", "Exec"], ["recovery", "Recovery"]])}</div>
+    <div class="setting"><div>Attribute<small>Strength (punch) or Perception (gun)</small></div>${seg("attr", [["none", "none"], ["STR", "STR ×2.2"], ["PER", "PER ×3"]])}</div>
+    <div class="equip-head">Damage presets</div>
+    <div class="dmg-preview-btns">${DAMAGE_PREVIEWS.map((p, i) => `<button type="button" class="chip-btn" data-anim-preset="${i}">${p.label}</button>`).join("")}</div>
+    <div class="equip-head">Attack animations</div>
+    ${others.length ? `<div class="anim-values">
+      <button type="button" class="chip-btn" data-anim-fx="punch">👊 Punch hit</button>
+      <button type="button" class="chip-btn" data-anim-fx="punch-miss">💨 Punch dodged</button>
+      <button type="button" class="chip-btn" data-anim-fx="shot">🔫 Gunshot hit</button>
+      <button type="button" class="chip-btn" data-anim-fx="shot-miss">🔫 Gunshot miss</button>
+      <button type="button" class="chip-btn" data-anim-fx="reload">Reload sound</button>
+      <button type="button" class="chip-btn" data-anim-fx="draw">Draw sound</button>
+    </div><small class="fine">${escapeHtml(others[0].character.name)} attacks ${escapeHtml(c.name)} on the map.</small>`
+    : `<small class="fine">Place the fighters on the map to see attacks.</small>`}`;
+}
+const fmtShort = (v) => (v >= 1e15 ? "1 quadrillion (cap)" : v >= 1e12 ? `${+(v / 1e12).toFixed(2)} trillion` : v >= 1e9 ? `${+(v / 1e9).toFixed(1)} billion` : `${+(v / 1e6).toFixed(1)} million`);
+// A hit of about `amount` with the chosen multipliers: the dice total is
+// worked backwards so the slams land on (about) that number.
+function animPreview(amount) {
+  const mults = [];
+  if (animState.attr === "STR") mults.push({ key: "str", label: "Strength", value: 2.2 });
+  if (animState.attr === "PER") mults.push({ key: "str", label: "Perception", value: 3 });
+  const phaseMult = CONFIG.damageMultiplierByPhase[animState.phase] ?? 1;
+  if (phaseMult !== 1) mults.push({ key: "phase", label: animState.phase.replace(/^./, (ch) => ch.toUpperCase()), value: phaseMult });
+  if (animState.crit) mults.push({ key: "crit", label: "Critical", value: 2 });
+  mults.sort((a, b) => a.value - b.value);
+  const product = mults.reduce((p, m) => p * m.value, 1);
+  const raw = Math.max(1, Math.ceil(Math.max(0, amount) / product));
+  return { label: "custom", raw, critical: animState.crit, multipliers: mults };
+}
+function bindAnimations(root) {
+  root.querySelectorAll("[data-anim-dmg]").forEach((b) => b.addEventListener("click", () => previewDamage(animTarget(), animPreview(Number(b.dataset.animDmg)))));
+  root.querySelector("[data-anim-play]")?.addEventListener("click", () => {
+    const v = Number(root.querySelector("[data-anim-custom]").value);
+    if (Number.isFinite(v) && v >= 0) previewDamage(animTarget(), animPreview(v));
+  });
+  root.querySelectorAll("[data-anim-preset]").forEach((b) => b.addEventListener("click", () => previewDamage(animTarget(), DAMAGE_PREVIEWS[Number(b.dataset.animPreset)])));
+  root.querySelectorAll("[data-anim-opt]").forEach((b) => b.addEventListener("click", () => {
+    const key = b.dataset.animOpt;
+    animState[key] = key === "crit" ? b.dataset.v === "true" : b.dataset.v;
+    renderSheet();
+  }));
+  root.querySelectorAll("[data-anim-fx]").forEach((b) => b.addEventListener("click", () => playAnimFx(b.dataset.animFx)));
+}
+// Attack animations without touching the fight: the first other fighter on
+// the map attacks the sheet's fighter.
+function playAnimFx(kind) {
+  const target = animTarget();
+  const attacker = combat.state.units.find((u) => u.id !== target.id && u.pos);
+  if (!attacker || !target.pos) return;
+  sound.unlock?.();
+  const ev = { attackerId: attacker.id, targetId: target.id, from: { ...attacker.pos }, to: { ...target.pos } };
+  if (kind === "reload") return playAttackFx({ type: "reload" });
+  if (kind === "draw") return playAttackFx({ type: "draw" });
+  if (kind.startsWith("punch")) {
+    playAttackFx({ type: "swing", ...ev });
+    setTimeout(() => {
+      if (kind === "punch") { playAttackFx({ type: "damage", ...ev, kind: "punch" }); map.flash(target.id); sound.hit({ critical: false }); }
+      else { playAttackFx({ type: "missed", ...ev, kind: "punch" }); sound.miss(); }
+    }, 120);
+    return;
+  }
+  playAttackFx({ type: "shot", ...ev });
+  setTimeout(() => {
+    if (kind === "shot") { playAttackFx({ type: "damage", ...ev, kind: "gun" }); map.flash(target.id); sound.bulletHit({ critical: false }); }
+    else playAttackFx({ type: "missed", ...ev, kind: "gun" });
+  }, 230);
+}
+
 function previewDamage(unit, p) {
   if (!unit || damageShow.active) return;
   const amount = Math.floor(capDamage(p.multipliers.reduce((v, m) => v * m.value, p.raw)) + 1e-9);
@@ -1963,6 +2061,7 @@ function openPanel(id) {
   $("scrim").classList.add("on");
 }
 document.querySelectorAll("#cabinetTabs button").forEach((b) => b.addEventListener("click", () => openSheet(b.dataset.tab)));
+syncAnimTab();
 $("settingsBtn").addEventListener("click", () => { renderSheetSetting(); openPanel("settingsPanel"); });
 
 // Settings › Character sheet: Print (US Letter, two sides), Export to a
@@ -2042,6 +2141,7 @@ function setView(view) {
   app.sel = null;
   app.sig = "";
   $("viewGm").classList.toggle("on", view === "gm");
+  syncAnimTab();
   document.querySelectorAll(".pc-pill").forEach((p) => p.classList.toggle("on", p.dataset.view === view));
   if ($("cabinet").classList.contains("open")) renderSheet();
 }
