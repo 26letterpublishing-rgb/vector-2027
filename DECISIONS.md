@@ -23,6 +23,20 @@ These choices were needed to make the first build playable. Each is easy to chan
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 (j) — Attack sounds
+- Sounds are synthesized in the browser (`public/js/ui/sound.js`) in a 16-bit
+  console style: coarse "sample-and-hold" noise, square and triangle tones, and
+  a 16-step amplitude crusher.
+- **Hit:** a swoop (rising filtered whoosh plus a square chirp), then a bash
+  0.17 s later (a square thud dropping in pitch, a triangle sub and a noise crack).
+  Critical hits add a bright second crack. The sounds play when damage is applied.
+- **Dodge or miss** (including critical fail and out of reach): the swoop alone.
+- **Custom files:** `public/assets/sounds/swoop.(wav|mp3|ogg)` and
+  `bash.(wav|mp3|ogg)` replace the built-in sounds automatically (see the README
+  in that folder).
+- Settings has a **Sound** on/off switch. Turning it on plays a sample. Browsers
+  only allow sound after the first tap or click on the page.
+
 ## 2026-11-28 (i) — Roll prompt popups (old Vector roll dialog style)
 - **Melee is one tap:** it opens a popup copied from the Codex prototype's roll
   dialog (`vectorRollDialog` styling: kicker, title, green-edged summary, glossy

@@ -14,6 +14,7 @@ import { ringSVG, rotationFor } from "./ui/rings.js";
 import { stopwatchSVG, miniDialStyle, PHASE_COLORS } from "./ui/stopwatch.js";
 import { HistoryCard, Telemetry, clockText, escapeHtml } from "./ui/history.js";
 import { openPrompt, closePrompt, isPromptOpen, promptKey } from "./ui/rollprompt.js";
+import { sound } from "./ui/sound.js";
 
 const SPRITES = ["Analyst", "Anti-Network-Rebel", "Bike-Messenger", "Black-Courier", "Box-Utility-Robot", "Building-Caretaker", "Businessman", "Chaos-Engineer", "City-Puppetmaster", "Combat-Specialist", "Commuter", "Construction-Worker", "Cyborg-Reinforced-Leg", "Cyborg-Synthetic-Arm", "Data-Auditor", "Digital-Ghosts", "Draco-Prime", "Drone-Shepherd", "Female-Sprites-Transparent", "Future-Broker", "Gadgeteer", "Ghostwalker", "Grey-Female", "Grey-Formal", "Grey-Streetwear", "Grey-Workwear", "Greys-Revised", "Heavy-Service-Robot", "Investigator", "Invisible-Investigator", "Laborer", "Line-Cook", "Mechanic", "Network-Interpreter", "Night-Shift-Nurse", "Nordic-Flaxen", "Overlay-Tactician", "Pattern-Breaker", "Scientist", "Signal-Hunter", "Social-Manipulator", "Statistics-Junkies", "Street-Musician", "Surveillance-Specialist", "Tourist", "Xithx"];
 
@@ -731,6 +732,10 @@ function segmented(id, onPick) {
 }
 segmented("clockSpeed", (v) => { app.clockScale = Number(v); });
 segmented("reducedFx", (v) => { document.body.classList.toggle("reduced", v === "1"); });
+segmented("soundToggle", (v) => {
+  sound.setEnabled(v === "1");
+  if (v === "1") { sound.unlock(); sound.hit(); } // play a sample so you know it's on
+});
 
 function setView(view) {
   app.view = view;
@@ -749,6 +754,9 @@ const telemetry = new Telemetry($("telemetry"));
 
 combat.on((event) => {
   if (event.type === "log") history.push(event.entry);
+  // Sounds: a hit plays swoop + bash back to back; a dodge or miss is just the swoop.
+  if (event.type === "damage") sound.hit({ critical: event.critical });
+  if (event.type === "log" && event.entry.kind === "miss") sound.miss();
   if (event.type === "damage") {
     map.flash(event.targetId);
     if (event.critical) map.burst(combat.unit(event.targetId).pos);
