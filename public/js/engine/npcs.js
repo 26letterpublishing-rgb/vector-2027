@@ -6,6 +6,7 @@ import { ALL_SKILLS, CONFIG } from "./config.js";
 import { makeDuelFighter, exertionMax } from "./rules.js";
 import { darkTint } from "./creation.js";
 import { playerNetworkView } from "./network.js";
+import { clampArena } from "./hexgrid.js";
 
 const KEY = "vector.npcs";
 
@@ -52,7 +53,7 @@ export function buildNpc(template, id, name = template.name) {
 //   pcs:  [{ character, playerId }] from the party
 //   npcs: [{ template, count }]
 // NPCs picked more than once are numbered ("Street Thug 1", "Street Thug 2").
-export function buildEncounter({ pcs, npcs, mode = "teams" }) {
+export function buildEncounter({ pcs, npcs, mode = "teams", arena = null }) {
   const fighters = [];
   const seats = {};
   for (const { character, playerId } of pcs) {
@@ -70,15 +71,18 @@ export function buildEncounter({ pcs, npcs, mode = "teams" }) {
       fighters.push(buildNpc(template, `npc-${template.id}-${i}`, name));
     }
   }
-  return { fighters, seats, mode: mode === "ffa" ? "ffa" : "teams" };
+  return { fighters, seats, mode: mode === "ffa" ? "ffa" : "teams", arena: clampArena(arena || {}) };
 }
 
-// Starting hexes: PCs down the left, NPCs down the right (8 x 4 board).
+// Starting hexes: PCs down the left edge, NPCs down the right, each column
+// centred top to bottom so they fit any arena size.
 export function startingHexes(fighters, board = { cols: 8, rows: 4 }) {
   const hexes = {};
   const place = (list, cols) => list.forEach((f, i) => {
-    const col = cols[Math.floor(i / board.rows) % cols.length];
-    hexes[f.id] = { col, row: i % board.rows };
+    const column = Math.floor(i / board.rows);
+    const inColumn = Math.min(board.rows, list.length - column * board.rows);
+    const top = Math.floor((board.rows - inColumn) / 2);
+    hexes[f.id] = { col: cols[column % cols.length], row: top + (i % board.rows) };
   });
   place(fighters.filter((f) => f.team === "pc"), [1, 0, 2]);
   place(fighters.filter((f) => f.team !== "pc"), [board.cols - 2, board.cols - 1, board.cols - 3]);

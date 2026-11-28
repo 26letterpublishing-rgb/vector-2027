@@ -670,3 +670,19 @@ body.reduced .dmg-num, body.reduced .dmg-num::before, body.reduced .dmg-num::aft
 .reverence-slot.filled { background: #59616d; border-color: #d7e1e7; box-shadow: inset 0 2px 4px rgba(255, 255, 255, .22), 0 0 6px rgba(194, 207, 216, .22); }
 .reverence-note { color: var(--muted); font: 11px/1.4 var(--mono); }
 @media (max-width: 600px) { .reverence-meter { grid-template-columns: repeat(10, 14px); gap: 4px; } .reverence-slot { height: 34px; } }
+/* Arena size picker (GM, setup) and the camera's helpers on the map. */
+.arena-picker { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; }
+.arena-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.arena-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: #0b1610; color: var(--text); font: 12px var(--mono); cursor: pointer; }
+.arena-opt small { color: var(--muted); font-size: 10px; }
+.arena-opt.on { border-color: var(--green, #4ade80); box-shadow: 0 0 8px rgba(74, 222, 128, .35); }
+.arena-opt.custom { cursor: default; }
+.arena-opt.custom input { width: 44px; padding: 2px 4px; border-radius: 5px; border: 1px solid var(--border); background: #07100b; color: var(--text); font: 11px var(--mono); text-align: center; }
+.arena-all { position: absolute; top: 6px; left: 6px; z-index: 3; padding: 4px 9px; border-radius: 999px; border: 1px solid rgba(74, 222, 128, .45); background: rgba(6, 14, 10, .82); color: #b6f5cf; font: 11px var(--mono); cursor: pointer; transition: opacity .3s; }
+.arena-all[aria-pressed="true"] { border-color: #4ade80; background: rgba(16, 52, 30, .9); }
+.arena-all.hidden { display: none; }
+.mini-map { position: absolute; right: 6px; bottom: 6px; z-index: 3; width: 92px; padding: 3px; border-radius: 6px; border: 1px solid rgba(74, 222, 128, .35); background: rgba(4, 9, 6, .8); pointer-events: none; animation: fadeIn .4s both; }
+.mini-map.hidden { display: none; }
+.mini-map svg { display: block; width: 100%; height: auto; }
+.mini-map .mm-arena { fill: #0d1812; stroke: #2f4236; stroke-width: 6; }
+.mini-map .mm-view { fill: rgba(74, 222, 128, .08); stroke: #4ade80; stroke-width: 6; }

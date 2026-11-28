@@ -12,7 +12,7 @@ import {
   makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating, coreMarksLost,
   attributeDice, corePenalty, exertionMax,
 } from "./engine/rules.js";
-import { createBoard, hexCenter, sameHex } from "./engine/hexgrid.js";
+import { createBoard, hexCenter, sameHex, clampArena, ARENA_PRESETS, ARENA_LIMITS, arenaPreset } from "./engine/hexgrid.js";
 import { HexMap } from "./ui/map.js";
 import { ringSVG, rotationFor, markIconSVG } from "./ui/rings.js";
 import { ratingForDice } from "./engine/dice.js";
@@ -44,8 +44,6 @@ const IDENTITY = {
 const $ = (id) => document.getElementById(id);
 const secureRandom = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 
-const board = createBoard({ cols: 8, rows: 4 });
-
 // Encounter mode: the GM started this fight from the room lobby (Encounter
 // tab) with the party's characters and NPCs from the library. Otherwise this
 // is Explore Features (John, Jane and OP Johnson).
@@ -53,6 +51,10 @@ const ENCOUNTER = (() => {
   if (!new URLSearchParams(location.search).has("encounter")) return null;
   try { return JSON.parse(sessionStorage.getItem("vector.encounter") || "null"); } catch { return null; }
 })();
+
+// The arena: the size the GM picked for this encounter (Small 8 x 4 otherwise).
+// The GM can still change it before Begin Combat; phones follow the GM's size.
+const board = createBoard(clampArena(ENCOUNTER?.arena || {}));
 
 // Explore Features fighters: two PCs (John and Jane Doe) and OP Johnson.
 const setup = ENCOUNTER
@@ -263,15 +265,41 @@ const map = new HexMap($("map"), board, { onHexTap });
 
 // Fighters start already on the map. The GM can drag them anywhere before
 // Begin Combat. Reset Combat puts them back where the last fight started.
-const DEFAULT_HEXES = ENCOUNTER
-  ? startingHexes(ENCOUNTER.fighters, board) // PCs down the left, NPCs down the right
-  : { john: { col: 1, row: 1 }, jane: { col: 3, row: 3 }, op: { col: 6, row: 1 } };
-app.startHexes = { ...DEFAULT_HEXES };
+// PCs down the left, NPCs down the right; Explore's small duel keeps its
+// original spots.
+function defaultHexes() {
+  const small = board.cols === 8 && board.rows === 4;
+  if (!ENCOUNTER && small) return { john: { col: 1, row: 1 }, jane: { col: 3, row: 3 }, op: { col: 6, row: 1 } };
+  return startingHexes(ENCOUNTER ? ENCOUNTER.fighters : FIGHTER_IDS.map((id) => ({ id, team: setup[id].team })), board);
+}
+app.startHexes = defaultHexes();
 function placeStartingHexes() {
   for (const [id, hex] of Object.entries(app.startHexes)) combat.place(id, hex);
   app.sig = "";
 }
 placeStartingHexes();
+
+// GM, before Begin Combat: resize the arena and set everyone back on their
+// starting sides.
+function setArena(arena) {
+  const next = clampArena(arena);
+  if (next.cols === board.cols && next.rows === board.rows) return;
+  if (!combat.setArena(next)) return;
+  map.rebuild();
+  app.startHexes = defaultHexes();
+  placeStartingHexes();
+  app.sig = "";
+}
+
+// Phones: take the GM's arena size from the fight state.
+function followArena() {
+  const a = combat.state.arena;
+  if (!a || (a.cols === board.cols && a.rows === board.rows)) return;
+  board.cols = a.cols;
+  board.rows = a.rows;
+  map.rebuild();
+  app.sig = "";
+}
 map.enableDrag({
   canDrag: () => app.view === "gm" && combat.state.status === "setup",
   onDrop: (unitId, hex) => { combat.place(unitId, hex); app.placing = unitId; app.sig = ""; },
@@ -409,6 +437,16 @@ function renderGmBar() {
   }));
 }
 
+// GM: arena size presets (Small is the original board) or a custom size.
+function arenaPickerHTML() {
+  const preset = arenaPreset(board);
+  const opt = (p) => `<button type="button" class="arena-opt ${preset?.id === p.id ? "on" : ""}" data-arena="${p.cols}x${p.rows}"><b>${p.label}</b><small>${p.cols} × ${p.rows}</small></button>`;
+  return `<div class="arena-picker"><span class="sub">Arena</span>
+    <div class="arena-opts">${ARENA_PRESETS.map(opt).join("")}
+      <span class="arena-opt custom ${preset ? "" : "on"}"><b>Custom</b><span><input type="number" data-arena-cols min="${ARENA_LIMITS.cols[0]}" max="${ARENA_LIMITS.cols[1]}" value="${board.cols}" aria-label="Arena width in hexes"> × <input type="number" data-arena-rows min="${ARENA_LIMITS.rows[0]}" max="${ARENA_LIMITS.rows[1]}" value="${board.rows}" aria-label="Arena height in hexes"></span></span></div>
+    <small class="sub">Bigger arenas zoom the map out; it zooms back in as fighters close in. Changing it puts everyone back on their starting side.</small></div>`;
+}
+
 function setupHTML() {
   const card = (id) => {
     const s = setup[id];
@@ -437,6 +475,7 @@ function setupHTML() {
   };
   const rules = combat.freeForAll ? "Free-for-all: everyone fights everyone. Last one standing wins." : "Party vs NPCs: the PCs win when every NPC is down.";
   return `<div class="turn-row"><span class="prompt">${ENCOUNTER ? "set up the encounter" : "set up the duel"}</span></div>
+    ${app.view === "gm" && !guest ? arenaPickerHTML() : ""}
     <div class="setup-grid">${FIGHTER_IDS.map(card).join("")}</div>
     <div class="hint">${rules}</div>
     <div class="hint">Drag a fighter on the map to move them (or tap a card, then a hex).${ENCOUNTER ? "" : " Each Rating sets every Attribute (cheapest dice) with every Skill at 1. Reverence lets a PC spend 2 to reroll."}</div>
@@ -723,6 +762,13 @@ function bindActionBox(box) {
     combat.unit(id).character.sprite = n.value;
     app.sig = "";
   }));
+  box.querySelectorAll("[data-arena]").forEach((n) => n.addEventListener("click", () => {
+    const [cols, rows] = n.dataset.arena.split("x").map(Number);
+    setArena({ cols, rows });
+  }));
+  box.querySelectorAll("[data-arena-cols], [data-arena-rows]").forEach((n) => n.addEventListener("change", () => {
+    setArena({ cols: box.querySelector("[data-arena-cols]").value, rows: box.querySelector("[data-arena-rows]").value });
+  }));
   box.querySelectorAll("[data-act]").forEach((n) => n.addEventListener("click", () => onActionTap(n.dataset.act)));
   box.querySelector("[data-stop]")?.addEventListener("click", () => { combat.stopMove(focusUnit().id); app.sig = ""; });
   // Hold needs two taps: the first arms it ("Tap again to Hold") for 3 s.
@@ -901,8 +947,21 @@ function renderMap(now) {
   }
   map.setHighlights({ targets, dest, placeable: s.status === "setup" && app.view === "gm", picking: app.sel?.actionId === "move" });
   $("map").classList.toggle("can-drag", s.status === "setup" && app.view === "gm");
-  map.render(s.units, now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview });
+  // The camera shows the whole arena while setting up, while picking where
+  // to move (so any hex can be tapped) and when "Whole arena" is on;
+  // otherwise it follows the fighters.
+  const picking = app.sel?.actionId === "move";
+  const frameAll = s.status === "setup" || picking || app.wholeArena;
+  map.render(s.units, now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll });
+  const allBtn = $("arenaAll");
+  if (allBtn) {
+    const show = map.bigArena && s.status !== "setup";
+    if (allBtn.classList.contains("hidden") === show) allBtn.classList.toggle("hidden", !show);
+    const label = app.wholeArena ? "Follow fighters" : "Whole arena";
+    if (allBtn.textContent !== label) { allBtn.textContent = label; allBtn.setAttribute("aria-pressed", String(Boolean(app.wholeArena))); }
+  }
 }
+$("arenaAll")?.addEventListener("click", () => { app.wholeArena = !app.wholeArena; });
 
 // ---------- character sheet (filing-cabinet tabs, right edge) ----------
 // Attribute colours from the Codex prototype; CHA takes Charisma's pink and
@@ -1668,6 +1727,7 @@ async function startGuest(name) {
     onFull: (msg) => {
       app.fightLive = true;
       combat.state = { ...msg.state, log: msg.log || [] };
+      followArena();
       history.clear();
       for (const entry of combat.state.log.slice(-10)) history.push(entry);
       afterRemoteState();
@@ -1681,6 +1741,7 @@ async function startGuest(name) {
       app.fightLive = true;
       const log = combat.state.log;
       combat.state = { ...msg.state, log };
+      followArena();
       for (const event of msg.events || []) {
         if (event.type === "log") { log.push(event.entry); if (log.length > 400) log.shift(); }
         combat.emit(event);

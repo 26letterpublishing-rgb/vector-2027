@@ -10,6 +10,31 @@ export function createBoard({ cols = 8, rows = 4, radius = 32, margin = 4 } = {}
   return { cols, rows, radius, margin };
 }
 
+// Arena sizes the GM can pick before a fight (Jason, 2026-11-28: "tools to
+// expand the combat area for larger arenas"). Small is the original board and
+// also the closest the camera ever zooms in, so it is the minimum size.
+export const ARENA_PRESETS = [
+  { id: "small", label: "Small", cols: 8, rows: 4 },
+  { id: "medium", label: "Medium", cols: 12, rows: 6 },
+  { id: "large", label: "Large", cols: 16, rows: 8 },
+  { id: "huge", label: "Huge", cols: 24, rows: 12 },
+];
+export const ARENA_LIMITS = { cols: [8, 32], rows: [4, 16] };
+
+export function clampArena({ cols = 8, rows = 4 } = {}) {
+  const clamp = (v, [lo, hi]) => Math.max(lo, Math.min(hi, Math.round(Number(v) || lo)));
+  return { cols: clamp(cols, ARENA_LIMITS.cols), rows: clamp(rows, ARENA_LIMITS.rows) };
+}
+
+export function arenaPreset({ cols, rows }) {
+  return ARENA_PRESETS.find((p) => p.cols === cols && p.rows === rows) || null;
+}
+
+export function arenaLabel(arena) {
+  const preset = arenaPreset(arena);
+  return `${preset ? preset.label : "Custom"} · ${arena.cols} × ${arena.rows}`;
+}
+
 export function boardSize(board) {
   const { cols, rows, radius: R, margin } = board;
   return {

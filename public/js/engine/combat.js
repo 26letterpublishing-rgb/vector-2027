@@ -42,7 +42,21 @@ export class Combat {
       victory: null,            // "pc" | "npc" | "draw"
       log: [],
       seq: 0,
+      arena: { cols: board.cols, rows: board.rows }, // shared with phones in snapshots
     };
+  }
+
+  // GM: change the arena size before a fight (setup only). The board object
+  // is shared with the map, so both see the new size. Fighters are cleared
+  // from the map; the caller places them again.
+  setArena({ cols, rows }) {
+    if (this.state.status !== "setup") return false;
+    this.board.cols = cols;
+    this.board.rows = rows;
+    this.state.arena = { cols, rows };
+    for (const unit of this.state.units) unit.pos = null;
+    this.emit({ type: "arena", cols, rows });
+    return true;
   }
 
   // ---------- events for the UI ----------

@@ -5,6 +5,7 @@ import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
 import { loadNpcs, saveNpcs, validateNpc, buildNpc } from "./engine/npcs.js";
 import { decisionFillSeconds, actionTiming, hpThreshold, exertionMax } from "./engine/rules.js";
 import { GIFT_KINDS } from "./net/lobby.js";
+import { ARENA_PRESETS, ARENA_LIMITS, clampArena, arenaPreset, arenaLabel } from "./engine/hexgrid.js";
 import { SPRITES } from "./ui/sprites.js";
 import { spriteHTML } from "./ui/sheetview.js";
 import { escapeHtml } from "./ui/history.js";
@@ -24,7 +25,7 @@ export function gmState(ui) {
     tab: sessionStorage.getItem("vector.gmTab") || "party",
     npcs: loadNpcs(),
     edit: null,                       // NPC template being edited (a copy) or null
-    enc: { pcs: null, npcs: {}, mode: "teams" }, // pcs: { playerId: bool } (null = everyone)
+    enc: { pcs: null, npcs: {}, mode: "teams", arena: { cols: 8, rows: 4 } }, // pcs: { playerId: bool } (null = everyone)
     notice: "",
   };
   return ui.gm;
@@ -109,6 +110,12 @@ function encounterHTML(ui) {
       <button type="button" class="seg-opt ${g.enc.mode === "teams" ? "on" : ""}" data-enc-mode="teams"><b>Party vs NPCs</b><small>PCs fight NPCs together</small></button>
       <button type="button" class="seg-opt ${g.enc.mode === "ffa" ? "on" : ""}" data-enc-mode="ffa"><b>Free-for-all</b><small>Everyone fights everyone</small></button>
     </div>
+    <h2>Arena <span class="count">${escapeHtml(arenaLabel(g.enc.arena))}</span></h2>
+    <div class="seg-row arena-row">
+      ${ARENA_PRESETS.map((p) => `<button type="button" class="seg-opt ${g.enc.arena.cols === p.cols && g.enc.arena.rows === p.rows ? "on" : ""}" data-enc-arena="${p.cols}x${p.rows}"><b>${p.label}</b><small>${p.cols} × ${p.rows} hexes</small></button>`).join("")}
+      <label class="seg-opt ${arenaPreset(g.enc.arena) ? "" : "on"}"><b>Custom</b><small><input type="number" data-enc-arena-cols min="${ARENA_LIMITS.cols[0]}" max="${ARENA_LIMITS.cols[1]}" value="${g.enc.arena.cols}" aria-label="Arena width"> × <input type="number" data-enc-arena-rows min="${ARENA_LIMITS.rows[0]}" max="${ARENA_LIMITS.rows[1]}" value="${g.enc.arena.rows}" aria-label="Arena height"></small></label>
+    </div>
+    <small class="fine">Bigger arenas zoom the map out; it zooms back in automatically as fighters close in. You can still change it on the fight's setup screen.</small>
     <button class="menu-btn primary start-combat" type="button" data-enc-start ${total < 2 ? "disabled" : ""}>Start Combat<small>${total} fighter${total === 1 ? "" : "s"} · every player's screen moves to the fight</small></button>
     ${why ? `<div class="menu-msg">${why}</div>` : ""}
   </div>`;
@@ -119,7 +126,7 @@ export function encounterChoice(ui) {
   const g = gmState(ui);
   const pcs = partyEntries(ui).filter(({ pid }) => (g.enc.pcs ? g.enc.pcs[pid] : true)).map(({ pid, c }) => ({ character: c, playerId: pid }));
   const npcs = g.npcs.filter((t) => g.enc.npcs[t.id]).map((t) => ({ template: t, count: g.enc.npcs[t.id] }));
-  return { pcs, npcs, mode: g.enc.mode };
+  return { pcs, npcs, mode: g.enc.mode, arena: g.enc.arena };
 }
 
 // ----------------------------------------------------------------- NPCs ----
@@ -240,6 +247,15 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
     keepScroll();
   }));
   root.querySelectorAll("[data-enc-mode]").forEach((b) => b.addEventListener("click", () => { g.enc.mode = b.dataset.encMode; keepScroll(); }));
+  root.querySelectorAll("[data-enc-arena]").forEach((b) => b.addEventListener("click", () => {
+    const [cols, rows] = b.dataset.encArena.split("x").map(Number);
+    g.enc.arena = { cols, rows };
+    keepScroll();
+  }));
+  root.querySelectorAll("[data-enc-arena-cols], [data-enc-arena-rows]").forEach((n) => n.addEventListener("change", () => {
+    g.enc.arena = clampArena({ cols: root.querySelector("[data-enc-arena-cols]").value, rows: root.querySelector("[data-enc-arena-rows]").value });
+    keepScroll();
+  }));
   root.querySelector("[data-enc-start]")?.addEventListener("click", () => startEncounter(encounterChoice(ui)));
 
   // NPCs

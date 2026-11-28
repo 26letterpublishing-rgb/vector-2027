@@ -25,6 +25,33 @@ sounds for now, and confirmed red/black for CRITICAL FAIL.
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 — Arena sizes and the auto-zoom camera
+Jason: the GM needs tools to expand the combat area for larger arenas; the map zooms out, and
+the view zooms in and out automatically as characters get closer.
+- **Arena size** (GM, before a fight). Presets: **Small 8 × 4** (the original board),
+  **Medium 12 × 6**, **Large 16 × 8**, **Huge 24 × 12**, or **Custom** (8–32 wide, 4–16 tall).
+  The GM picks it in the lobby's **Encounter** tab and can change it on the fight's setup screen
+  until Begin Combat. Explore Features has the same picker. Changing it puts everyone back on
+  their starting side: PCs down the left edge, NPCs down the right, centred top to bottom.
+- **Camera:** the map keeps its usual on-screen size and shape (the Small board's), and a bigger
+  arena is seen through it.
+  - It frames every fighter who is still standing (and a moving fighter's destination), with 2
+    hexes of room around them.
+  - It zooms out when fighters spread apart and in as they close, gliding there over about a
+    second.
+  - It never zooms in closer than the Small board, never zooms out past the whole arena, and
+    stays inside the arena's edges.
+  - A Small arena looks exactly as before.
+- **Whole arena view** during setup and **while picking where to move** (so any hex can be
+  tapped).
+- **Whole arena / Follow fighters** button at the top left of the map, on bigger arenas, for
+  anyone.
+- **Mini-map** at the bottom right whenever part of the arena is out of view. It shows each
+  fighter as a dot in their colour, with the part in view outlined. Real positions only.
+- Phones take the arena size from the GM's fight state, including changes made during setup.
+- The arena can't change during a fight. The 3D tilt pivots on the middle of the view.
+- Checked: 6 PCs and 6 NPCs all start on the board on every preset (automated test).
+
 ## 2026-11-28 — Reverence cap, REVERENCE UNLOCKED card, unlock-card scrollbar fix
 - **Reverence is capped at 10** (Jason, like Spaceship Architect). A GM award past the cap tops
   the character up to 10. The player's popup shows what they actually gained and says it is

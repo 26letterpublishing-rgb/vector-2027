@@ -309,3 +309,8 @@ body.reduced .menu-backdrop, body.reduced .cover { animation: none; }
 }
 @media (prefers-reduced-motion: reduce) { .token-preview .sprite-frame { animation: none; } }
 
+
+/* Encounter tab: arena size choices. */
+.seg-row.arena-row { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+.seg-row.arena-row .seg-opt { cursor: pointer; }
+.seg-row.arena-row input { width: 42px; padding: 2px 4px; border-radius: 5px; border: 1px solid var(--border); background: #07100b; color: var(--text); font: 11px var(--mono); text-align: center; }

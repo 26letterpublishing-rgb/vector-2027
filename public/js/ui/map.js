@@ -28,6 +28,12 @@ const TILT_DELAY_MS = 5000;   // hover (or press and hold) this long before tilt
 const TILT_IN_SECONDS = 3;    // tilting in takes this long
 const TILT_OUT_RATE = 6;      // flattening speed on release (quick)
 const FORCED_TILT_RATE = 9;   // damage show: snap into the isometric view (~0.3 s)
+// Camera (Jason, 2026-11-28): on bigger arenas the view frames every fighter
+// still standing, zooming out when they spread apart and in as they close.
+// It never zooms in closer than the Small (8 x 4) board, or out past the
+// whole arena, and it glides there (no jumps).
+const CAMERA_PAD_HEXES = 2;   // space kept around the fighters, in hexes
+const CAMERA_GLIDE_SEC = 0.45; // time constant of the glide (~1 s to settle)
 
 function el(name, attrs = {}) {
   const node = document.createElementNS(NS, name);
@@ -40,9 +46,13 @@ export class HexMap {
     this.svg = svg;
     this.board = board;
     this.onHexTap = onHexTap;
-    const { width, height } = boardSize(board);
-    svg.setAttribute("viewBox", `0 0 ${width.toFixed(1)} ${height.toFixed(1)}`);
-    this.center = { x: width / 2, y: height / 2 };
+    // The view always keeps the Small board's shape, so the page layout
+    // never changes; a bigger arena is seen through this window.
+    const base = boardSize({ ...board, cols: 8, rows: 4 });
+    this.base = { w: base.width, h: base.height, aspect: base.width / base.height };
+    this.cam = null;          // current view {x, y, w, h}, in map units
+    this.frameAll = false;    // show the whole arena instead of following
+    this.miniMap = null;
     // Everything on the ground plane lives in `world`, which is squashed
     // vertically when the map tilts.
     this.world = el("g");
@@ -69,6 +79,7 @@ export class HexMap {
     this.appliedTilt = -1;
     this.holdSince = null; // when the current hover / press-and-hold began
     this.introUntil = 0;
+    this.center = { x: this.base.w / 2, y: this.base.h / 2 };
     this.buildHexes();
     svg.addEventListener("click", (event) => this.handleTap(event));
     // GM drag: press on a character and drag it to another hex.
@@ -91,6 +102,94 @@ export class HexMap {
   }
 
   key(hex) { return `${hex.col},${hex.row}`; }
+
+  // The arena changed size (GM, before a fight): rebuild the hexes and show
+  // the whole new arena at once.
+  rebuild() {
+    this.hexLayer.replaceChildren();
+    this.hexEls.clear();
+    this.cells = [];
+    this.appliedTilt = -1;
+    this.cam = null;
+    this.buildHexes();
+  }
+
+  get arenaSize() { return boardSize(this.board); }
+
+  // Whether the arena is bigger than one screen (then the camera moves and
+  // the mini-map shows).
+  get bigArena() {
+    const { width, height } = this.arenaSize;
+    return width > this.base.w + 1 || height > this.base.h + 1;
+  }
+
+  // Where the camera wants to be: the whole arena, or the standing fighters
+  // with some room around them.
+  cameraTarget(units) {
+    const { width: W, height: H } = this.arenaSize;
+    const A = this.base.aspect;
+    const fullW = Math.max(W, H * A, this.base.w);
+    let w = fullW;
+    let cx = W / 2;
+    let cy = H / 2;
+    const points = [];
+    for (const u of units) {
+      if (!u.pos || u.defeated) continue;
+      points.push(u.pos);
+      if (u.action?.id === "move" && u.action.to) points.push(u.action.to);
+    }
+    if (!this.frameAll && this.bigArena && points.length) {
+      const pad = CAMERA_PAD_HEXES * Math.sqrt(3) * this.board.radius;
+      const xs = points.map((p) => p.x);
+      const ys = points.map((p) => p.y);
+      const minX = Math.min(...xs) - pad, maxX = Math.max(...xs) + pad;
+      const minY = Math.min(...ys) - pad, maxY = Math.max(...ys) + pad;
+      w = Math.min(fullW, Math.max(this.base.w, maxX - minX, (maxY - minY) * A));
+      cx = (minX + maxX) / 2;
+      cy = (minY + maxY) / 2;
+    }
+    const h = w / A;
+    // Keep the view inside the arena (centred where the arena is smaller).
+    cx = w >= W ? W / 2 : Math.max(w / 2, Math.min(W - w / 2, cx));
+    cy = h >= H ? H / 2 : Math.max(h / 2, Math.min(H - h / 2, cy));
+    return { x: cx - w / 2, y: cy - h / 2, w, h };
+  }
+
+  updateCamera(units, dt) {
+    const target = this.cameraTarget(units);
+    if (!this.cam) this.cam = { ...target };
+    else {
+      const k = 1 - Math.exp(-dt / CAMERA_GLIDE_SEC);
+      for (const key of ["x", "y", "w", "h"]) this.cam[key] += (target[key] - this.cam[key]) * k;
+    }
+    const c = this.cam;
+    const box = `${c.x.toFixed(1)} ${c.y.toFixed(1)} ${c.w.toFixed(1)} ${c.h.toFixed(1)}`;
+    if (box !== this.lastBox) { this.svg.setAttribute("viewBox", box); this.lastBox = box; }
+    this.center = { x: c.x + c.w / 2, y: c.y + c.h / 2 };
+  }
+
+  // A small corner map of the whole arena: where everyone is and the part
+  // in view. Only on arenas bigger than the screen. Real positions only.
+  renderMiniMap(units) {
+    const host = this.svg.parentElement;
+    if (!host) return;
+    // Only useful when part of the arena is out of view.
+    const { width: aw, height: ah } = this.arenaSize;
+    const show = this.bigArena && this.cam && (this.cam.w < aw - 8 && this.cam.h < ah - 8);
+    if (!this.miniMap) {
+      this.miniMap = document.createElement("div");
+      this.miniMap.className = "mini-map";
+      this.miniMap.setAttribute("aria-hidden", "true");
+      host.append(this.miniMap);
+    }
+    this.miniMap.classList.toggle("hidden", !show);
+    if (!show) return;
+    const { width: W, height: H } = this.arenaSize;
+    const c = this.cam;
+    const dots = units.filter((u) => u.pos).map((u) => `<circle cx="${u.pos.x.toFixed(0)}" cy="${u.pos.y.toFixed(0)}" r="${(W / 45).toFixed(1)}" fill="${u.defeated ? "#3a4a40" : u.character.color}"/>`).join("");
+    const html = `<svg viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}"><rect width="${W.toFixed(0)}" height="${H.toFixed(0)}" class="mm-arena"/>${dots}<rect class="mm-view" x="${Math.max(0, c.x).toFixed(0)}" y="${Math.max(0, c.y).toFixed(0)}" width="${Math.min(W, c.w).toFixed(0)}" height="${Math.min(H, c.h).toFixed(0)}"/></svg>`;
+    if (html !== this.lastMini) { this.miniMap.innerHTML = html; this.lastMini = html; }
+  }
 
   buildHexes() {
     // Draw back rows first so nearer hexes overlap the edges of farther ones.
@@ -153,12 +252,19 @@ export class HexMap {
     }
     // Ease the tilt so it starts and ends gently.
     const eased = this.tilt * this.tilt * (3 - 2 * this.tilt);
-    if (Math.abs(eased - this.appliedTilt) < 0.001) return;
-    this.appliedTilt = eased;
-    this.squash = 1 - (1 - TILT_SQUASH) * eased;
+    // The tilt pivots on the middle of the view, so it follows the camera.
     const { x, y } = this.center;
-    this.world.setAttribute("transform", `translate(${x} ${y}) scale(1 ${this.squash.toFixed(4)}) translate(${-x} ${-y})`);
-    const depth = (EDGE_DEPTH * eased) / this.squash; // world units, so it reads EDGE_DEPTH px on screen
+    const pivot = `${x.toFixed(1)},${y.toFixed(1)}`;
+    const tiltChanged = Math.abs(eased - this.appliedTilt) >= 0.001;
+    if (!tiltChanged && (eased === 0 || pivot === this.appliedPivot)) return;
+    this.appliedPivot = pivot;
+    this.squash = 1 - (1 - TILT_SQUASH) * eased;
+    this.world.setAttribute("transform", eased === 0 ? "" : `translate(${x} ${y}) scale(1 ${this.squash.toFixed(4)}) translate(${-x} ${-y})`);
+    if (!tiltChanged) return;
+    this.appliedTilt = eased;
+    // Edge depth in world units, so it reads EDGE_DEPTH px whatever the zoom.
+    const zoom = this.cam ? this.cam.w / this.base.w : 1;
+    const depth = (EDGE_DEPTH * eased * zoom) / this.squash;
     for (const { edge, corners } of this.cells) edge.setAttribute("points", this.edgePoints(corners, depth));
   }
 
@@ -251,8 +357,12 @@ export class HexMap {
     return token;
   }
 
-  render(units, now, { selectedId = null, preview = null } = {}) {
-    this.updateTilt(now, Math.min(0.1, (now - (this.lastRender ?? now)) / 1000));
+  render(units, now, { selectedId = null, preview = null, frameAll = false } = {}) {
+    const dt = Math.min(0.1, (now - (this.lastRender ?? now)) / 1000);
+    this.frameAll = frameAll;
+    this.updateCamera(units, dt);
+    this.updateTilt(now, dt);
+    this.renderMiniMap(units);
     this.lastRender = now;
     const upright = this.squash && this.squash !== 1 ? ` scale(1 ${(1 / this.squash).toFixed(4)})` : "";
     // Fighters can change completely (a phone joining a room's fight or
