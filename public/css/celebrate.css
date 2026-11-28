@@ -1,0 +1,107 @@
+/* Player popups: modal layer, confirm/notice cards and the NEW ATTRIBUTE
+   UNLOCKED celebration (ui/playerui.js). Loaded by the menu and the fight
+   screen. Buttons/labels inside popups are styled here too so the fight
+   screen doesn't need menu.css. */
+.modal-layer { --green: #4ade80; --green-2: #7fb895; --green-3: #b6f5cf; --muted: #9bb0a2; --text: #e4efe6; --amber: #f5a742; --border: #2a3a30; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Cascadia Mono", monospace; font: 13px/1.4 var(--mono); color: var(--text); }
+.modal-layer .kicker { color: var(--green); font-size: 10.5px; letter-spacing: .18em; text-transform: uppercase; }
+.modal-layer .fine { font-size: 12px; color: var(--muted); }
+.modal-layer .menu-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 100%;
+  padding: 13px 18px; border-radius: 12px; border: 1px solid rgba(74, 222, 128, .35); background: rgba(6, 14, 10, .78);
+  color: var(--text); font: 600 15px/1.2 var(--mono); letter-spacing: .04em; text-align: center; cursor: pointer;
+}
+.modal-layer .menu-btn.primary { border-color: var(--green); background: rgba(16, 52, 30, .85); color: var(--green-3); }
+.modal-layer .menu-btn:hover { border-color: var(--green); }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* ---------- modal layer (confirm + celebrations) ---------- */
+/* Centred when it fits; scrolls from the top when it's taller than the screen. */
+.modal-layer {
+  position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; padding: 16px;
+  background: rgba(2, 6, 4, .78); backdrop-filter: blur(5px); animation: fadeIn .18s ease-out both; overflow-y: auto; overflow-x: hidden;
+}
+.modal-layer > * { margin: auto 0; flex: none; }
+.modal-layer.closing { animation: dmgFade .18s ease-in both; }
+@keyframes dmgFade { to { opacity: 0; } }
+.pop-in { animation: popIn .28s cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes popIn { from { transform: scale(.85); opacity: 0; } }
+.confirm-card {
+  width: min(100%, 380px); display: flex; flex-direction: column; gap: 10px; padding: 20px; border-radius: 16px;
+  background: #070b09; border: 2px solid var(--attr); box-shadow: 0 0 40px color-mix(in srgb, var(--attr) 30%, transparent);
+}
+.confirm-card h2 { margin: 0; font-size: 24px; color: color-mix(in srgb, var(--attr) 45%, #fff); }
+.confirm-card p { margin: 0; color: var(--text); }
+.confirm-actions { display: flex; gap: 10px; margin-top: 6px; }
+.confirm-actions .menu-btn { align-items: center; text-align: center; }
+
+/* ---------- NEW ATTRIBUTE UNLOCKED! ---------- */
+.celebrate { position: relative; width: min(100%, 440px); display: grid; place-items: center; }
+.celebrate .rays {
+  position: absolute; left: 50%; top: 30%; width: 900px; height: 900px; margin: -450px 0 0 -450px; pointer-events: none;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--attr) 26%, transparent) 0 8deg, transparent 8deg 20deg);
+  mask-image: radial-gradient(circle, #000 0 18%, transparent 55%); -webkit-mask-image: radial-gradient(circle, #000 0 18%, transparent 55%);
+  animation: raysSpin 14s linear infinite, raysIn .6s ease-out both;
+}
+.celebrate.raised .rays { opacity: .55; }
+@keyframes raysSpin { to { transform: rotate(360deg); } }
+@keyframes raysIn { from { opacity: 0; scale: .3; } }
+.celebrate .confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.celebrate .confetti i {
+  position: absolute; left: var(--x); top: -20px; width: var(--w); height: calc(var(--w) * 1.6); background: var(--c); border-radius: 2px;
+  animation: confettiFall var(--t) cubic-bezier(.3, .6, .5, 1) var(--d) both;
+}
+@keyframes confettiFall {
+  from { transform: translateY(0) rotate(0); opacity: 1; }
+  to { transform: translateY(105vh) rotate(var(--r)); opacity: .8; }
+}
+.celebrate-card {
+  position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+  padding: 22px 20px 20px; border-radius: 20px; background: rgba(6, 10, 8, .94);
+  border: 2px solid var(--attr); box-shadow: 0 0 60px color-mix(in srgb, var(--attr) 40%, transparent), inset 0 0 30px color-mix(in srgb, var(--attr) 12%, transparent);
+  animation: cardBounce .6s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+@keyframes cardBounce { from { transform: scale(.4) rotate(-6deg); opacity: 0; } }
+.burst-title {
+  margin: 0; font: italic 900 clamp(22px, 7vw, 32px)/1.05 "Arial Black", "Segoe UI Black", Impact, sans-serif; letter-spacing: .01em;
+  color: #fff; text-shadow: 0 0 12px var(--attr), 0 3px 0 color-mix(in srgb, var(--attr) 40%, #000);
+}
+/* Gold headline that flashes white as a shine sweeps across the letters. */
+.celebrate.unlocked .burst-title { color: #ffe680; text-shadow: 0 0 14px var(--attr), 0 0 4px #fff3b0, 0 3px 0 color-mix(in srgb, var(--attr) 35%, #000); }
+.celebrate.unlocked .burst-title .word span { animation: letterHop .7s cubic-bezier(.2, 1.8, .4, 1) calc(.25s + var(--i) * .035s) both, letterBob 2.2s ease-in-out calc(1s + var(--i) * .08s) infinite, letterShine 2.6s linear calc(1s + var(--i) * .05s) infinite; }
+@keyframes letterShine { 0%, 82%, 100% { color: #ffe680; } 88% { color: #ffffff; } }
+.burst-title .word { display: inline-block; white-space: nowrap; animation: none; }
+.burst-title .word span { display: inline-block; animation: letterHop .7s cubic-bezier(.2, 1.8, .4, 1) calc(.25s + var(--i) * .035s) both, letterBob 2.2s ease-in-out calc(1s + var(--i) * .08s) infinite; }
+@keyframes letterHop { from { transform: translateY(26px) scale(.4) rotate(-12deg); opacity: 0; } }
+@keyframes letterBob { 50% { transform: translateY(-4px); } }
+.attr-title { display: flex; align-items: baseline; gap: 8px; animation: fadeIn .4s .5s both; }
+.attr-name { font: 800 26px/1 var(--mono); color: var(--attr); text-shadow: 0 0 14px color-mix(in srgb, var(--attr) 60%, transparent); }
+.attr-key { font: 700 13px/1 var(--mono); letter-spacing: .2em; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--attr); color: var(--attr); }
+.die-stage { width: 220px; height: 190px; margin: -6px 0 -10px; }
+.celebrate.raised .die-stage { width: 280px; height: 170px; }
+.attr-rating { font: 13px var(--mono); color: var(--muted); }
+.attr-rating b { color: var(--text); }
+.celebrate .tagline { margin: 4px 0 0; font: 700 15px var(--mono); color: color-mix(in srgb, var(--attr) 45%, #fff); }
+.celebrate .attr-text { margin: 0; color: var(--text); line-height: 1.5; font-size: 12.5px; }
+.affects { width: 100%; display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.affects div {
+  display: flex; justify-content: space-between; gap: 10px; padding: 7px 10px; border-radius: 8px;
+  background: color-mix(in srgb, var(--attr) 9%, #0a120e); border-left: 3px solid var(--attr); font-size: 12px; text-align: left;
+  animation: fadeIn .35s both;
+}
+.affects div:nth-child(1) { animation-delay: .7s; } .affects div:nth-child(2) { animation-delay: .82s; } .affects div:nth-child(3) { animation-delay: .94s; }
+.affects span { color: var(--muted); }
+.affects b { color: var(--text); white-space: nowrap; }
+.via { font-size: 11.5px; color: var(--muted); }
+.via b { color: var(--text); }
+.via-note { font-size: 11px; color: var(--amber); }
+.celebrate-card .menu-btn { align-items: center; text-align: center; margin-top: 6px; border-color: var(--attr); background: color-mix(in srgb, var(--attr) 22%, #06100a); color: #fff; }
+@media (prefers-reduced-motion: reduce) { .celebrate .rays, .celebrate .confetti, .burst-title .word span { animation: none; } }
+/* Phones: a more compact card so it fits on one screen. */
+@media (max-width: 480px), (max-height: 760px) {
+  .celebrate-card { padding: 16px 14px 14px; gap: 6px; }
+  .die-stage { width: 180px; height: 140px; }
+  .celebrate.raised .die-stage { width: 240px; height: 130px; }
+  .attr-name { font-size: 22px; }
+  .celebrate .attr-text { font-size: 11.5px; line-height: 1.4; }
+  .affects div { padding: 5px 9px; }
+}

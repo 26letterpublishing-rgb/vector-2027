@@ -648,6 +648,30 @@ tick loop (~2156–2213), `interruptActiveTurn()` (~1554), `addProgress` (~1895)
 - Explore Features › Settings: **Return to main menu** (in a fight:
   **Return to lobby**).
 
+### The player's home is the fight screen; spending XP (2026-11-28)
+- **After creating their character, a player's main screen is the combat
+  UI** (Jason). Between fights it shows their party on the map and ring,
+  their own sheet in the side tabs, and "waiting for the GM to start a
+  fight". GM checks, gifts and messages appear there. When the GM starts an
+  encounter it begins on the same screen; when it ends, the screen returns
+  to the party. The menu is only for joining and character creation.
+- **Spending XP** (Attributes tab of the side sheet, only between fights;
+  "spend XP between fights" during one). Rules from the Character Sheet Deep
+  Dive: add a d4 for 4 XP, or grow a die d4→d6 6, d6→d8 8, d8→d10 10 (each
+  +1 Rating; max 4 dice, d10, Rating 16; only revealed Attributes). Skills:
+  level 0→1 costs 1; then level L × a multiplier from the governing
+  Attribute's Rating A vs C (C = L−1 for L 2–3, ceil(1.5(L−1)) for L ≥ 4):
+  ×1 A≥4C, ×2 A≥3C, ×3 A≥2C, ×4 A≥C, ×7 4A≤C, ×6 2A≤C, else ×5. Matches
+  the Deep Dive's price table (tested). Learning a Skill whose family is
+  hidden reveals that Attribute (NEW ATTRIBUTE UNLOCKED). Each purchase asks
+  to confirm; the GM's computer checks and applies it; an Attribute purchase
+  shows the "<ATTRIBUTE> UP!" card.
+- Skills are priced by their governing Attribute: **Melee and Firearms are
+  both DEX** (Jason; the older Deep Dive priced Firearms by PER).
+- **Abilities tab:** numbers that come from an Attribute are shown in that
+  Attribute's colour, with the exact calculation in small text under each
+  line (e.g. ×1.2 = 1 + 0.1 × STR 2 × (STR 2 − 1)).
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

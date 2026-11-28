@@ -1,8 +1,7 @@
 // Vector main menu: Host a Game (GM), Join a Game (player), and the
 // temporary Explore Features button (the naked-combat playtest, duel.html).
 import { RACES, CLASSES, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily } from "./engine/creation.js";
-import { attributeCardData } from "./engine/attributeinfo.js";
-import { spinDice } from "./ui/die3d.js";
+import { openModal, showAttributeCard, createPlayerPopups } from "./ui/playerui.js";
 import { sound } from "./ui/sound.js";
 import { ALL_SKILLS, ATTRIBUTE_NAMES } from "./engine/config.js";
 import { LobbyHost, LobbyGuest, roomExists } from "./net/lobby.js";
@@ -15,10 +14,6 @@ import { startAttributeTinting, ATTRIBUTE_COLORS } from "./ui/attrcolors.js";
 import { gmTabBarHTML, gmTabHTML, bindGmTools } from "./gmtools.js";
 import { buildEncounter } from "./engine/npcs.js";
 import { PhysicalDiceRoller } from "./dice-roller.js";
-import { openPrompt, openPhysicalDice } from "./ui/rollprompt.js";
-import { showRollConfirm, REROLL_COST } from "./ui/rollconfirm.js";
-import { checkTotal } from "./engine/dice.js";
-import { attributeDice, skillLevel, corePenalty } from "./engine/rules.js";
 
 const $ = (id) => document.getElementById(id);
 const root = $("menu");
@@ -120,27 +115,29 @@ async function join(code, name) {
   sessionStorage.setItem(JOIN_KEY, JSON.stringify({ code, name }));
   const playerId = await claimPlayerId(); // each tab is its own player
   ui.guest?.close();
+  // A player's home is the fight screen once they have a character (Jason,
+  // 2026-11-28); the menu is only for joining and character creation.
+  const goHome = () => { if (!ui.leaving) { ui.leaving = true; location.href = `duel.html?room=${code}`; } };
+  const popups = createPlayerPopups({ getCharacter: () => ui.guest?.character, lobby: { sendCheckResult: (...a) => ui.guest.sendCheckResult(...a), spendReverence: (...a) => ui.guest.spendReverence(...a) }, getRoller: diceRoller });
   ui.guest = new LobbyGuest({
     code, name, playerId,
-    onLobby: () => { if (ui.screen === "player") renderPlayerSoft(); },
+    onLobby: () => {
+      if (ui.guest.character) return goHome();
+      if (ui.screen === "player") renderPlayerSoft();
+    },
     onCreated: () => {
       ui.sending = false;
       ui.message = "";
       ui.wizard = freshWizard(); // if the GM later allows a new character, start from step 1
-      render();
+      sessionStorage.removeItem("vector.wizard");
+      goHome();
     },
     onError: (text) => { ui.sending = false; ui.message = text; render(); },
     onStatus: () => { if (ui.screen === "player") renderPlayerSoft(); },
     onKicked: () => { sessionStorage.removeItem(JOIN_KEY); render(); },
     // The GM started a fight: go to the fight screen, seated as our character.
-    onEncounter: () => { if (!ui.leaving) { ui.leaving = true; location.href = `duel.html?room=${code}`; } },
-    // Let any unlock celebration or GM notice be dismissed first.
-    onCheck: (check) => {
-      const tryOpen = () => (document.querySelector(".modal-layer") ? setTimeout(tryOpen, 300) : openCheck(check));
-      setTimeout(tryOpen, 400);
-    },
-    onGift: (gift) => showGift(gift),
-    onMessage: (text) => showNotice("Message from the GM", text, "#4ade80"),
+    onEncounter: goHome,
+    ...popups,
   });
   ui.guest.connect();
   go("player");
@@ -375,23 +372,6 @@ function stepError() {
 }
 
 // ------------------------------------------- skill confirm + celebrations ---
-// A small modal layer shared by the confirm box and the celebration cards.
-function openModal(html, { onClose } = {}) {
-  const layer = document.createElement("div");
-  layer.className = "modal-layer";
-  layer.innerHTML = html;
-  document.body.appendChild(layer);
-  const close = () => {
-    if (!layer.isConnected) return;
-    layer.classList.add("closing");
-    document.removeEventListener("keydown", onKey);
-    setTimeout(() => { layer.remove(); onClose?.(); }, 180);
-  };
-  const onKey = (e) => { if (e.key === "Escape") close(); };
-  document.addEventListener("keydown", onKey);
-  return { layer, close };
-}
-
 function confirmSkill(skill, onYes) {
   const color = ATTRIBUTE_COLORS[skillFamily(skill)];
   const left = STARTING_SKILLS - ui.wizard.skills.length;
@@ -434,61 +414,6 @@ function celebrate(skill, before) {
   next();
 }
 
-function showAttributeCard(character, { key, unlocked, from, via }, skill, onDone) {
-  const data = attributeCardData(character, key);
-  const color = ATTRIBUTE_COLORS[key];
-  const title = unlocked ? "NEW ATTRIBUTE UNLOCKED!" : `${data.name.toUpperCase()} UP!`;
-  // Each letter hops in on its own, but words never break in the middle.
-  let i = 0;
-  const letters = title.split(" ").map((word) => `<span class="word">${[...word].map((ch) => `<span style="--i:${i++}">${escapeHtml(ch)}</span>`).join("")}</span>`).join(" ");
-  const confetti = Array.from({ length: unlocked ? 46 : 18 }, (_, i) => {
-    const colors = [color, "#ffffff", "#ffcf42", "#4ade80", "#48c8ff", "#ff7ac8"];
-    return `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * 0.6).toFixed(2)}s;--t:${(1.6 + Math.random() * 1.4).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg;--c:${colors[i % colors.length]};--w:${(5 + Math.random() * 6).toFixed(1)}px"></i>`;
-  }).join("");
-  // Melee/Firearms can shift to DEX when a later pick covers STR/PER.
-  const knockOn = via !== skill ? `<div class="via-note">Learning ${escapeHtml(skill)} moved ${escapeHtml(via)} over to ${escapeHtml(data.name)}.</div>` : "";
-  const { layer, close } = openModal(`
-    <div class="celebrate ${unlocked ? "unlocked" : "raised"}" style="--attr:${color}" role="dialog" aria-label="${escapeHtml(title)}">
-      <div class="rays" aria-hidden="true"></div>
-      <div class="confetti" aria-hidden="true">${confetti}</div>
-      <div class="celebrate-card">
-        <h2 class="burst-title">${letters}</h2>
-        <div class="attr-title"><span class="attr-name">${escapeHtml(data.name)}</span> <span class="attr-key">${key}</span></div>
-        <div class="die-stage" aria-label="${data.dice.length}d${data.dice[0]}"></div>
-        <div class="attr-rating">${unlocked ? `Rating <b>${data.rating}</b>` : `Rating <b>${from}</b> → <b>${data.rating}</b>`} · <b>${diceLabel(data.dice)}</b></div>
-        <p class="tagline">${escapeHtml(data.tagline)}</p>
-        <p class="attr-text">${escapeHtml(data.text)}</p>
-        <div class="affects">${data.affects.map(([label, value]) => `<div><span>${escapeHtml(label)}</span><b>${escapeHtml(value)}</b></div>`).join("")}</div>
-        <div class="via">${unlocked ? "Unlocked" : "Raised"} by <b>${escapeHtml(via)}</b></div>
-        ${knockOn}
-        <button class="menu-btn primary" data-ok type="button">${unlocked ? "Awesome!" : "Nice!"}</button>
-      </div>
-    </div>`, { onClose: () => { spinner.stop(); onDone(); } });
-  const spinner = spinDice(layer.querySelector(".die-stage"), data.dice, color);
-  layer.querySelector("[data-ok]").addEventListener("click", close);
-  layer.querySelector("[data-ok]").focus({ preventScroll: true });
-  if (unlocked) sound.unlockFanfare(); else sound.raiseChime();
-  if (unlocked) saveTutorial(data);
-}
-
-const diceLabel = (pool) => {
-  const counts = {};
-  for (const d of pool) counts[d] = (counts[d] || 0) + 1;
-  return Object.entries(counts).sort((a, b) => b[0] - a[0]).map(([d, n]) => `${n}D${d}`).join(" + ");
-};
-
-// Every unlock popup is kept for the inbox's "Tutorial Notifications"
-// (the doc: tutorials never delete).
-function saveTutorial(data) {
-  try {
-    const list = JSON.parse(localStorage.getItem("vector.tutorials") || "[]");
-    if (!list.some((t) => t.key === data.key)) {
-      list.push({ key: data.key, title: `${data.name} (${data.key})`, tagline: data.tagline, text: data.text, at: new Date().toISOString() });
-      localStorage.setItem("vector.tutorials", JSON.stringify(list));
-    }
-  } catch { /* storage may be blocked */ }
-}
-
 // ---------------------------------------- player: checks, gifts, messages ---
 let roller = null;
 function diceRoller() {
@@ -499,84 +424,6 @@ function diceRoller() {
   });
   return roller;
 }
-const poolText = (pool) => {
-  const n = {};
-  for (const d of pool) n[d] = (n[d] || 0) + 1;
-  return Object.entries(n).sort((a, b) => b[0] - a[0]).map(([d, k]) => `${k}d${d}`).join(" + ");
-};
-// Reverence is hidden until the GM awards the first point.
-const reverenceOf = (c) => (c?.reverenceUnlocked ? c.reverence || 0 : null);
-
-// The GM asked for a check. Roll the 3D dice or enter physical dice, confirm
-// (or spend 2 Reverence to reroll), and the result goes to the GM.
-function openCheck(check) {
-  const c = ui.guest?.character;
-  if (!c) return;
-  const pool = attributeDice(c, check.attr);
-  const skillLv = check.skill ? skillLevel(c, check.skill) : 0;
-  const total = (results) => checkTotal({ results, skill: skillLv, corePenalty: corePenalty(c) }).total;
-  const title = `${ATTRIBUTE_NAMES[check.attr]}${check.skill ? ` + ${check.skill}` : ""}`;
-  const describe = `${check.attr} ${poolText(pool)} · keep 2${check.skill ? ` · ${check.skill} +${skillLv}` : ""}${corePenalty(c) ? ` · Core −${corePenalty(c)}` : ""}`;
-  const submit = (results) => {
-    ui.guest.sendCheckResult(check.id, results);
-    const t = total(results);
-    const verdict = check.dc ? (t >= check.dc ? `Success (needed ${check.dc})` : `Failed (needed ${check.dc})`) : "Sent to the GM";
-    showNotice(`${title}: ${t}`, verdict, check.dc ? (t >= check.dc ? "#4ade80" : "#ff3fa4") : "#4ade80");
-  };
-  const reroll = (again) => { ui.guest.spendReverence(2, `reroll ${title}`); again(); };
-  const rollForMe = () => {
-    const r = diceRoller();
-    r.rollPool({
-      sides: pool, fusion: false, title: `${c.name} · ${title}`, subtitle: describe,
-      onResolved: (results) => { $("diceRollTitle").textContent = `${title} ${total(results)}`; },
-      onSettled: (results) => {
-        // Confirm only when a reroll is affordable; otherwise it goes straight in.
-        if ((reverenceOf(ui.guest.character) ?? 0) < REROLL_COST) { r.stop(); submit(results); return; }
-        showRollConfirm({
-          host: $("diceRollActions"), total: total(results), label: title, reverence: reverenceOf(ui.guest.character),
-          onConfirm: () => { r.stop(); submit(results); },
-          onReroll: () => reroll(rollForMe),
-        });
-      },
-    });
-  };
-  const physical = () => openPhysicalDice({
-    key: `check:${check.id}`, title: `${c.name} · ${title}`, subtitle: describe, sides: pool,
-    preview: (results) => `${title} ${total(results)}`,
-    describe: (results) => results.map((v, i) => `d${pool[i]} = ${v}`).join(" · "),
-    reverence: (reverenceOf(ui.guest.character) ?? 0) >= REROLL_COST ? reverenceOf(ui.guest.character) : null,
-    onReroll: () => ui.guest.spendReverence(REROLL_COST, `reroll ${title}`),
-    onSubmit: submit, onAuto: rollForMe,
-  });
-  openPrompt({
-    kind: "check", key: `check:${check.id}`, urgent: false,
-    kicker: "The GM asks for a check", title, target: check.text || "",
-    lines: [["Roll", describe], ["Difficulty", check.dc ? String(check.dc) : "open roll"]],
-    note: "Keep your two highest dice, add the Skill.",
-    confirmLabel: "Roll for Me", cancelLabel: null,
-    onConfirm: rollForMe, onPhysical: physical,
-  });
-}
-
-function showGift({ kind, amount, text }) {
-  const what = kind === "XP" ? `+${amount} XP` : kind === "Karma" ? `+${amount} Karma` : kind === "Reverence" ? `+${amount} Reverence` : `${text || kind}${amount > 1 ? ` ×${amount}` : ""}`;
-  const extra = kind === "Reverence" ? "Spend 2 Reverence to reroll any of your rolls." : kind === "Item" || kind === "Award" ? kind : "";
-  sound.raiseChime();
-  showNotice(`The GM gave you ${what}`, extra || (text ? text : ""), "#ffcf42");
-}
-
-function showNotice(title, text, color) {
-  const { layer, close } = openModal(`
-    <div class="confirm-card pop-in" style="--attr:${color}" role="dialog" aria-label="${escapeHtml(title)}">
-      <div class="kicker">${escapeHtml(ui.guest?.character?.name || "")}</div>
-      <h2>${escapeHtml(title)}</h2>
-      ${text ? `<p>${escapeHtml(text)}</p>` : ""}
-      <div class="confirm-actions"><button class="menu-btn primary" data-ok type="button">OK</button></div>
-    </div>`);
-  layer.querySelector("[data-ok]").addEventListener("click", close);
-  layer.querySelector("[data-ok]").focus();
-}
-
 // ------------------------------------------------------------ events -----
 function bind() {
   root.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => {

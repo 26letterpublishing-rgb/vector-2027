@@ -2,7 +2,8 @@
 // One tester runs both sides: GM view controls OP Johnson (NPC), the
 // John Doe view controls John (PC). Both views share one combat.
 import { PhysicalDiceRoller } from "./dice-roller.js";
-import { CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES } from "./engine/config.js";
+import { CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
+import { SKILL_TEXT } from "./engine/creation.js";
 import { Combat, diceText, fmt } from "./engine/combat.js";
 import {
   makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating,
@@ -24,6 +25,9 @@ import { playShowAudio } from "./ui/showaudio.js";
 import { diceColorsOn, setDiceColors, colorsForRoll } from "./ui/dicecolors.js";
 import { showRollConfirm, REROLL_COST } from "./ui/rollconfirm.js";
 import { startingHexes } from "./engine/npcs.js";
+import { LobbyGuest } from "./net/lobby.js";
+import { createPlayerPopups, showAttributeCard, showNotice, confirmBox } from "./ui/playerui.js";
+import { attributeOptions, skillOption } from "./engine/advancement.js";
 
 
 // Identity colours (colour / dark tint) from the Visual Design handoff.
@@ -341,8 +345,11 @@ function actionBoxSignature() {
     acts: p?.type === "decision" ? combat.availableActions(p.unitId).map((a) => a.id + a.enabled) : null,
     pos: s.status === "setup" ? s.units.map((u) => Boolean(u.pos)) : null,
     setup: s.status === "setup" ? setup : null,
+    home: atHome() ? app.homeSig : null,
   });
 }
+// A room-lobby player between fights: this screen is their home.
+const atHome = () => Boolean(guest && app.lobbyRoom && !app.fightLive && lobbyClient?.character);
 
 function renderActionBox() {
   const sig = actionBoxSignature();
@@ -353,7 +360,8 @@ function renderActionBox() {
   const s = combat.state;
   const p = s.pending;
   let html = "";
-  if (s.status === "setup") html = app.view === "gm" ? setupHTML() : `<div class="turn-row"><span class="prompt">waiting for the GM to begin combat</span></div><div class="status-line">${guest ? (guest.seat ? `You are playing <b>${escapeHtml(combat.unit(guest.seat).character.name)}</b>. The GM places the fighters and begins combat.` : "Pick a fighter to play (Settings › Room).") : "Switch to <b>GM view</b> to place the fighters and click Begin Combat."}</div>`;
+  if (atHome()) html = homeHTML();
+  else if (s.status === "setup") html = app.view === "gm" ? setupHTML() : `<div class="turn-row"><span class="prompt">waiting for the GM to begin combat</span></div><div class="status-line">${guest ? (guest.seat ? `You are playing <b>${escapeHtml(combat.unit(guest.seat).character.name)}</b>. The GM places the fighters and begins combat.` : "Pick a fighter to play (Settings › Room).") : "Switch to <b>GM view</b> to place the fighters and click Begin Combat."}</div>`;
   else if (s.status === "ended") html = `<div class="turn-row"><span class="prompt">combat ended</span></div><div class="status-line">${app.view === "gm" ? "Reset Combat for a rematch." : "Waiting for the GM."}</div>`;
   else if (p?.type === "decision" && controls(combat.unit(p.unitId))) html = decisionHTML(combat.unit(p.unitId));
   else if (p?.type === "resolution" && (p.step.endsWith("-exertion") || p.step === "damage-confirm")) html = exertionHTML(p);
@@ -686,6 +694,7 @@ function watchHTML() {
 }
 
 function bindActionBox(box) {
+  box.querySelectorAll("[data-open-sheet]").forEach((n) => n.addEventListener("click", () => openSheet(n.dataset.openSheet)));
   box.querySelectorAll("[data-place]").forEach((n) => n.addEventListener("click", (e) => {
     if (e.target.closest("select")) return;
     app.placing = n.dataset.place; app.sig = "";
@@ -910,19 +919,71 @@ function attributeHeader(key, visibleCount) {
   return ATTRIBUTE_NAMES[key];
 }
 
-function attributeCard(c, key, visibleCount) {
+// spend: { xp } when this player may spend XP on this sheet right now.
+function attributeCard(c, key, visibleCount, spend = null) {
   const pool = attributeDice(c, key);
   const rating = attributeRating(c, key);
   const atMax = rating >= 16;
-  const dice = pool.map((sides) => {
+  const options = spend ? attributeOptions(c, key) : [];
+  const buyAttrs = (o) => (spend && o && spend.xp >= o.cost
+    ? `data-buy="${o.type}" data-attr="${key}" data-index="${o.index ?? ""}" data-cost="${o.cost}" data-from="${rating}"` : "disabled");
+  const dice = pool.map((sides, index) => {
     const canUpgrade = !atMax && sides < 10;
-    return `<button type="button" class="character-die-choice${canUpgrade ? "" : " at-max"}" disabled title="${canUpgrade ? `Upgrade d${sides} to d${sides + 2}: ${sides + 2} XP` : "Maximum die"}"><svg class="character-die d${sides}" aria-hidden="true"><use href="assets/vector-dice-icons.svg#d${sides}"></use></svg><small>${canUpgrade ? `${sides + 2} XP` : "MAX"}</small></button>`;
+    const o = options.find((x) => x.type === "die-up" && x.index === index);
+    const tip = canUpgrade ? `Upgrade d${sides} to d${sides + 2}: ${sides + 2} XP` : "Maximum die";
+    return `<button type="button" class="character-die-choice${canUpgrade ? "" : " at-max"}${spend && o && spend.xp >= o.cost ? " can-buy" : ""}" ${buyAttrs(o)} title="${tip}"><svg class="character-die d${sides}" aria-hidden="true"><use href="assets/vector-dice-icons.svg#d${sides}"></use></svg><small>${canUpgrade ? `${sides + 2} XP` : "MAX"}</small></button>`;
   }).join("");
-  const addDie = pool.length < 4 ? `<button type="button" class="character-die-choice add-die" disabled title="Add d4: 4 XP"><strong>+</strong><small>4 XP</small></button>` : "";
+  const addOption = options.find((x) => x.type === "die-add");
+  const addDie = pool.length < 4 ? `<button type="button" class="character-die-choice add-die${spend && addOption && spend.xp >= addOption.cost ? " can-buy" : ""}" ${buyAttrs(addOption)} title="Add d4: 4 XP"><strong>+</strong><small>4 XP</small></button>` : "";
   return `<article class="character-attribute" style="--attribute-accent:${ATTRIBUTE_COLORS[key]}">
     <header><h3>${attributeHeader(key, visibleCount)}</h3><div class="character-attribute-rating"><strong>${rating}</strong><span>${key}</span></div></header>
     <div class="character-dice" aria-label="${ATTRIBUTE_NAMES[key]} dice pool">${dice}${addDie}</div>
   </article>`;
+}
+
+// Skills on the player's own sheet: raise one they have, or learn a new one.
+// Prices follow the Deep Dive (level × a multiplier set by the governing
+// Attribute's Rating), so a stronger Attribute makes its Skills cheaper.
+function skillsXpHTML(c, spend) {
+  const owned = ALL_SKILLS.filter((s) => (c.skills[s] || 0) > 0);
+  const row = (s) => {
+    const o = skillOption(c, s);
+    const ok = spend && spend.xp >= o.cost;
+    return `<div class="skill-xp-row"><span><b>${escapeHtml(s)}</b> <span class="lvl">${o.from}</span><small>${o.priceAttr}</small></span>
+      <button type="button" class="chip-btn ${ok ? "go" : ""}" ${ok ? `data-buy="skill" data-skill="${escapeHtml(s)}" data-cost="${o.cost}" data-from="${o.from}"` : "disabled"}>+1 · ${o.cost} XP</button></div>`;
+  };
+  const learnable = ALL_SKILLS.filter((s) => !(c.skills[s] > 0)).map((s) => ({ s, o: skillOption(c, s) }));
+  const learn = spend ? `<div class="skill-learn"><select data-learn-skill aria-label="Learn a new Skill"><option value="">Learn a new Skill…</option>${learnable.map(({ s, o }) => `<option value="${escapeHtml(s)}" ${spend.xp >= o.cost ? "" : "disabled"}>${escapeHtml(s)} (${o.priceAttr}) · ${o.cost} XP</option>`).join("")}</select></div>` : "";
+  return `<h4 class="sheet-h">Skills</h4><div class="skill-xp-list">${owned.map(row).join("")}</div>${learn}`;
+}
+
+// Tapping a buyable die/Skill asks to confirm, then the GM's computer applies it.
+function bindXpButtons(rootEl) {
+  const buy = (purchase, title, text, cost) => confirmBox({
+    kicker: `spend ${cost} XP`, title, text, yes: `Spend ${cost} XP`, no: "Not now", color: "#4ade80",
+    onYes: () => { app.purchase = purchase; lobbyClient.spendXp(purchase.send); },
+  });
+  rootEl.querySelectorAll("[data-buy]").forEach((b) => b.addEventListener("click", () => {
+    const type = b.dataset.buy;
+    const cost = Number(b.dataset.cost);
+    const from = Number(b.dataset.from);
+    if (type === "skill") {
+      const skill = b.dataset.skill;
+      buy({ skill, from, send: { type, skill } }, `${skill} ${from} → ${from + 1}`, SKILL_TEXT[skill] || "", cost);
+    } else {
+      const attr = b.dataset.attr;
+      const index = b.dataset.index === "" ? undefined : Number(b.dataset.index);
+      const what = type === "die-add" ? "add a d4" : `grow a d${attributeDice(sheetUnit().character, attr)[index]} into a d${attributeDice(sheetUnit().character, attr)[index] + 2}`;
+      buy({ attr, from, send: { type, attr, index } }, `${ATTRIBUTE_NAMES[attr]} ${from} → ${from + 1}`, `Spend ${cost} XP to ${what}.`, cost);
+    }
+  }));
+  rootEl.querySelector("[data-learn-skill]")?.addEventListener("change", (e) => {
+    const skill = e.target.value;
+    if (!skill) return;
+    const o = skillOption(sheetUnit().character, skill);
+    e.target.value = "";
+    buy({ skill, from: 0, send: { type: "skill", skill } }, `Learn ${skill}`, `${SKILL_TEXT[skill] || ""} Starts at Level 1.`, o.cost);
+  });
 }
 
 function renderSheet() {
@@ -935,8 +996,16 @@ function renderSheet() {
   if (tab === "attributes") {
     const visible = PHYSICAL.concat(MENTAL).filter((k) => c.attributes[k]?.visible);
     const rows = PHYSICAL.map((k, i) => [k, MENTAL[i]]).flat().filter((k) => c.attributes[k]?.visible);
-    html = `<div class="character-attribute-grid">${rows.map((k) => attributeCard(c, k, visible.length)).join("")}</div>
-      <div class="sub" style="color:var(--muted);margin-top:10px;font-family:var(--mono);font-size:11px">Playtest fighter: every Attribute at Rating ${c.baseRating}, every Skill at 1, unarmed. No XP to spend in the duel.</div>`;
+    // A player at home spends XP on their own sheet; in a fight it waits.
+    const mine = guest && lobbyClient?.character && c.id === lobbyClient.character.id;
+    const spend = mine && atHome() ? { xp: lobbyClient.character.xp || 0 } : null;
+    const xpLine = spend
+      ? `<div class="xp-bar"><b>${spend.xp} XP</b> to spend · tap a die to grow it (+1 Rating) or <b>+</b> to add a d4.</div>`
+      : mine ? `<div class="xp-bar locked"><b>${c.xp || 0} XP</b> · spend XP between fights.</div>` : "";
+    const footer = mine ? skillsXpHTML(c, spend)
+      : guest || ENCOUNTER ? ""
+        : `<div class="sub" style="color:var(--muted);margin-top:10px;font-family:var(--mono);font-size:11px">Playtest fighter: every Attribute at Rating ${c.baseRating}, every Skill at 1, unarmed. No XP to spend in the duel.</div>`;
+    html = `${xpLine}<div class="character-attribute-grid">${rows.map((k) => attributeCard(c, k, visible.length, spend)).join("")}</div>${footer}`;
   } else if (tab === "vitals") {
     html = vitalsHTML(c);
     app.vitalsStart = performance.now();
@@ -953,6 +1022,7 @@ function renderSheet() {
       <div class="setting"><div>Gear</div><div style="color:var(--muted)">Unarmed. No equipment.</div></div>`;
   }
   $("sheetBody").innerHTML = `<div class="fade-in">${html}</div>`;
+  bindXpButtons($("sheetBody"));
   const picker = $("sheetBody").querySelector("[data-atb-color]");
   picker?.addEventListener("input", () => {
     setAtbColor(sheetUnit().id, picker.value);
@@ -1026,22 +1096,34 @@ function phaseMathHTML(c, phase) {
   const floored = raw < min;
   const label = { preparation: "Preparation", execution: "Execution", recovery: "Recovery" }[phase];
   return `<div class="phase-math">
-    <div class="pm-head"><i style="background:${PHASE_COLORS[phase]}"></i>${label}<span>${spec.attribute} ${a} · ${spec.skill} ${s}</span><b>${fmt(final, 3)}s</b></div>
-    <div class="pm-line">points = ${pa}×(${spec.attribute} ${a} − 1) + ${ps}×(${spec.skill} ${s} − 1) = <b>${points}</b></div>
+    <div class="pm-head"><i style="background:${PHASE_COLORS[phase]}"></i>${label}<span>${spec.attribute} ${attrNum(spec.attribute, a)} · ${spec.skill} ${s}</span><b>${fmt(final, 3)}s</b></div>
+    <div class="pm-line">points = ${pa}×(${spec.attribute} ${attrNum(spec.attribute, a)} − 1) + ${ps}×(${spec.skill} ${s} − 1) = <b>${points}</b></div>
     <div class="pm-line">reduction = ${br} × ${points} ÷ ${bp} = <b>${fmt(reduction, 3)}s</b></div>
     <div class="pm-line">${fmt(spec.base, 2)}s base − ${fmt(reduction, 3)}s = ${fmt(raw, 3)}s${floored ? ` → <b>minimum ${fmt(min, 2)}s</b>` : ` → <b>${fmt(final, 3)}s</b>`}</div>
   </div>`;
 }
 
+// A number that comes from an Attribute, shown in that Attribute's colour
+// (Jason: "show those numbers in the same color as that attribute").
+const attrNum = (key, text) => `<span class="attr-num" style="color:${ATTRIBUTE_COLORS[key]}">${text}</span>`;
+
 function actionsHTML(c) {
   const punch = actionTiming(c, "punch");
   const impact = punch.preparation.seconds + punch.execution.seconds;
+  const str = attributeRating(c, "STR");
+  const dexDice = diceText(attributeDice(c, "DEX"));
+  const strDice = diceText(attributeDice(c, "STR"));
+  const melee = c.skills.Melee ?? 0;
+  const mult = 1 + 0.1 * str * (str - 1);
+  const adv = ACTIONS.punch.toHitAdvantage;
   return `
     <div class="vital"><div class="vital-head"><strong>Punch</strong><span>${fmt(punch.total, 2)}s total · lands at ${fmt(impact, 2)}s</span></div>
       <div class="punch-demo"><svg viewBox="0 -22 100 122" data-vital="punch"></svg>
         <div class="rows">
-          <div>To-Hit <b>DEX + Melee + ${ACTIONS.punch.toHitAdvantage}</b></div>
-          <div>Damage <b>STR dice × ${fmt(1 + 0.1 * attributeRating(c, "STR") * (attributeRating(c, "STR") - 1), 1)}</b></div>
+          <div>To-Hit <b>DEX ${attrNum("DEX", dexDice)} + Melee ${attrNum("DEX", melee)} + ${adv}</b>
+            <small class="calc">roll ${attrNum("DEX", dexDice)}, keep the two highest, + Melee ${attrNum("DEX", melee)} + Punch ${adv}</small></div>
+          <div>Damage <b>STR ${attrNum("STR", strDice)} × ${attrNum("STR", fmt(mult, 1))}</b>
+            <small class="calc">× ${attrNum("STR", fmt(mult, 1))} = 1 + 0.1 × STR ${attrNum("STR", str)} × (STR ${attrNum("STR", str)} − 1) = 1 + ${fmt(0.1 * str * (str - 1), 1)}. Rolled damage is multiplied, then rounded down.</small></div>
           <div>Reach <b>same or adjacent hex</b></div>
           <small>Second hand runs at real speed and pauses where the punch lands.</small></div></div>
       ${phaseMathHTML(c, "preparation")}${phaseMathHTML(c, "execution")}${phaseMathHTML(c, "recovery")}
@@ -1423,19 +1505,39 @@ function hideJoinOverlay() { $("joinOverlay").classList.add("hidden"); }
 // Replace the GM-only game actions with messages to the GM.
 async function startGuest(name) {
   const playerId = await claimPlayerId(); // this tab's own identity
+  // Between fights this screen is the player's home in the room lobby: their
+  // party on the map, GM checks/gifts/messages, and spending XP. The lobby
+  // messages arrive on the same connection as the fight's.
+  const popups = createPlayerPopups({ getCharacter: () => lobbyClient?.character, lobby: { sendCheckResult: (...a) => lobbyClient.sendCheckResult(...a), spendReverence: (...a) => lobbyClient.spendReverence(...a) }, getRoller: () => roller });
+  lobbyClient = new LobbyGuest({
+    code: roomCode, name, playerId,
+    onLobby: () => {
+      app.lobbyRoom = true;
+      if (!lobbyClient.character) { location.href = `./?join=${roomCode}`; return; } // no character yet: go make one
+      if (!app.fightLive) showPartyAtHome();
+      celebratePurchase();
+    },
+    onEncounter: () => { app.lobbyRoom = true; if (!app.fightLive) combat.log("The GM is starting a fight…", { kind: "system" }); },
+    onPurchased: (msg) => { if (app.purchase) app.purchase.result = msg; celebratePurchase(); },
+    ...popups,
+  });
   guest = new GuestRoom({
     code: roomCode, name, playerId,
+    onOther: (msg) => lobbyClient.receive(msg),
     onFull: (msg) => {
+      app.fightLive = true;
       combat.state = { ...msg.state, log: msg.log || [] };
       history.clear();
       for (const entry of combat.state.log.slice(-10)) history.push(entry);
       afterRemoteState();
       app.sig = "";
       // Reconnecting with a seat we already hold: straight back into the game.
-      if (guest.seat) hideJoinOverlay();
-      else if (!$("joinOverlay").classList.contains("hidden")) showJoinOverlay();
+      // In a room-lobby fight a player without a seat just watches.
+      if (guest.seat || app.lobbyRoom) hideJoinOverlay();
+      else showJoinOverlay();
     },
     onSync: (msg) => {
+      app.fightLive = true;
       const log = combat.state.log;
       combat.state = { ...msg.state, log };
       for (const event of msg.events || []) {
@@ -1456,12 +1558,14 @@ async function startGuest(name) {
     onError: (text) => {
       app.answeredKey = null;
       app.rolledKey = null;
-      combat.log(text, { kind: "warn" });
+      app.purchase = null;
+      if (app.lobbyRoom && !app.fightLive) showNotice("Not this time", text, "#ff3fa4");
+      else combat.log(text, { kind: "warn" });
     },
-    onStatus: () => { renderRoomPanel(); if (!$("joinOverlay").classList.contains("hidden")) showJoinOverlay(); },
+    onStatus: () => { renderRoomPanel(); if (!$("joinOverlay").classList.contains("hidden") && !app.lobbyRoom) showJoinOverlay(); },
     onKicked: () => { renderRoomPanel(); showJoinOverlay(); },
-    // Back to the room lobby with the GM (same tab, same player).
-    onEncounterOver: () => { if (!app.leaving) { app.leaving = true; location.href = `./?join=${roomCode}`; } },
+    // The fight is over: back to the party at home (a fresh start of this screen).
+    onEncounterOver: () => { if (!app.leaving) { app.leaving = true; location.reload(); } },
   });
   const send = (action, args) => { guest.intent(action, args); app.sig = ""; return { ok: true }; };
   const answered = (action, args) => { app.answeredKey = pendingKey(combat.state.pending); return send(action, args); };
@@ -1477,6 +1581,53 @@ async function startGuest(name) {
   guest.connect();
   setView(PC_IDS[0]);
   renderRoomPanel();
+}
+
+// ---------- the player's home (room lobby, between fights) ----------
+let lobbyClient = null;
+
+// The party stands in the middle of the map; this player's own character is
+// "their seat" (its sheet is in the side tabs, its slice on the ring).
+function showPartyAtHome() {
+  const me = lobbyClient.character;
+  const party = Object.values(lobbyClient.characters).map((c) => ({ ...JSON.parse(JSON.stringify(c)), team: "pc" }));
+  const home = new Combat({ board, fighters: party, rng: secureRandom });
+  party.forEach((c, i) => home.place(c.id, { col: 3 + Math.floor(i / board.rows), row: i % board.rows }));
+  combat.state = { ...home.state, log: combat.state.log };
+  guest.seat = me.id;
+  afterRemoteState();
+  app.homeSig = JSON.stringify(party.map((c) => [c.id, c.xp, c.reverence, c.skills, Object.values(c.attributes).map((a) => [a.visible, a.dice])]));
+  app.sig = "";
+  if ($("cabinet").classList.contains("open")) renderSheet();
+  hideJoinOverlay();
+}
+
+// The action box at home: waiting for the GM, the party, unspent XP.
+function homeHTML() {
+  const me = lobbyClient.character;
+  const others = Object.values(lobbyClient.characters).filter((c) => c.id !== me.id);
+  const xp = me.xp || 0;
+  return `<div class="turn-row"><span class="prompt"><span class="pulse-dot-inline"></span>waiting for the GM to start a fight</span></div>
+    <div class="status-line">You are <b>${escapeHtml(me.name)}</b>. When the GM starts a fight, it begins right here.</div>
+    ${xp ? `<div class="home-xp"><span><b>${xp} XP</b> to spend</span><button class="chip-btn go" type="button" data-open-sheet="attributes">Spend XP ›</button></div>` : ""}
+    ${others.length ? `<div class="hint">Party: ${others.map((c) => `<b>${escapeHtml(c.name)}</b>`).join(", ")}</div>` : ""}`;
+}
+
+// After the GM confirms an XP purchase, celebrate it once the new sheet arrives.
+function celebratePurchase() {
+  const p = app.purchase;
+  const me = lobbyClient?.character;
+  if (!p?.result || !me) return;
+  if (p.attr) {
+    if (attributeRating(me, p.attr) <= p.from) return; // the new sheet isn't here yet
+    app.purchase = null;
+    showAttributeCard(me, { key: p.attr, unlocked: false, from: p.from, via: `${p.result.cost} XP` }, `${p.result.cost} XP`);
+  } else {
+    if ((me.skills[p.skill] || 0) <= p.from) return;
+    app.purchase = null;
+    if (p.result.revealed) showAttributeCard(me, { key: p.result.revealed, unlocked: true, via: p.skill }, p.skill);
+    else showNotice(`${p.skill} ${p.from} → ${p.from + 1}`, `Spent ${p.result.cost} XP. ${me.xp || 0} XP left.`, "#4ade80", me.name);
+  }
 }
 
 // Keep the guest's own colours and seat-dependent UI in step with the GM.
@@ -1497,8 +1648,9 @@ if (roomCode) {
   setView(PC_IDS[0]);
   // A tab that already joined (reload) rejoins by itself; a new tab asks for a name.
   const tabName = tabPlayerName();
-  showJoinOverlay();
-  if (tabName) startGuest(tabName).then(() => showJoinOverlay());
+  // The seat picker only appears for a fight that isn't a room-lobby fight
+  // (see onFull); a room-lobby player is seated by the GM or watches.
+  if (tabName) startGuest(tabName); else showJoinOverlay();
 } else {
   // An encounter uses the lobby's room, with each player already seated as
   // their own character. Explore Features resumes its own room, if any.
@@ -1524,9 +1676,11 @@ if (ENCOUNTER) {
 
 typeLogo();
 startAttributeTinting(); // colour every Attribute mention (STR, DEX, ...) in its card colour
-combat.log(ENCOUNTER
-  ? `Encounter: ${combat.state.units.length} fighters. GM: drag fighters to any hex, then Begin Combat.`
-  : "VECTOR naked combat playtest. GM: drag fighters to any hex, then Begin Combat.", { kind: "system" });
+combat.log(roomCode
+  ? "Connected. Waiting for the GM."
+  : ENCOUNTER
+    ? `Encounter: ${combat.state.units.length} fighters. GM: drag fighters to any hex, then Begin Combat.`
+    : "VECTOR naked combat playtest. GM: drag fighters to any hex, then Begin Combat.", { kind: "system" });
 requestAnimationFrame(frame);
 
 // Exposed for debugging in the browser console.

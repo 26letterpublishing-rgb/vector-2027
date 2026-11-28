@@ -15,6 +15,7 @@ import { createCharacter, validateChoices } from "../engine/creation.js";
 import { ATTRIBUTES, ALL_SKILLS } from "../engine/config.js";
 import { checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, corePenalty } from "../engine/rules.js";
+import { buy } from "../engine/advancement.js";
 
 // Reverence (from Spaceship Architect): a player meta-currency. Spend 2 to
 // reroll a roll. It stays off a player's sheet until the GM awards the first
@@ -121,6 +122,18 @@ export class LobbyHost {
 
   fromPlayer(playerId, message) {
     if (message.type === "check-result") return this.checkResult(playerId, message);
+    if (message.type === "spend-xp") {
+      // The GM's computer checks the price and applies it (players can't fake a sheet).
+      const c = this.characters[playerId];
+      if (!c) return;
+      const result = buy(c, message.purchase || {});
+      if (!result.ok) return this.send({ type: "error", text: result.error }, playerId);
+      this.save();
+      this.send({ type: "purchased", text: result.text, cost: result.cost, revealed: result.revealed || null }, playerId);
+      this.broadcast();
+      this.onChange();
+      return;
+    }
     if (message.type === "spend-reverence") {
       const c = this.characters[playerId];
       const n = Math.floor(Number(message.amount) || 0);
@@ -241,10 +254,10 @@ export class LobbyHost {
 
 export class LobbyGuest {
   // playerId: this tab's identity (see identity.js claimPlayerId).
-  constructor({ code, name, playerId, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage }) {
+  constructor({ code, name, playerId, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased }) {
     this.code = code.toUpperCase();
     this.name = name;
-    this.handlers = { onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage };
+    this.handlers = { onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased };
     this.playerId = playerId;
     this.players = [];
     this.characters = {};
@@ -283,6 +296,7 @@ export class LobbyGuest {
     else if (msg.type === "check") this.handlers.onCheck?.(msg.check);
     else if (msg.type === "gift") this.handlers.onGift?.(msg);
     else if (msg.type === "message") this.handlers.onMessage?.(msg.text);
+    else if (msg.type === "purchased") this.handlers.onPurchased?.(msg);
     else if (msg.type === "kicked") {
       this.status = "kicked";
       this.source?.close();
@@ -292,6 +306,12 @@ export class LobbyGuest {
 
   create(choices) {
     return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "create", choices } })
+      .catch((error) => this.handlers.onError?.(error.message));
+  }
+
+  // Spend XP on an Attribute die or a Skill level (the GM's computer applies it).
+  spendXp(purchase) {
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "spend-xp", purchase } })
       .catch((error) => this.handlers.onError?.(error.message));
   }
 

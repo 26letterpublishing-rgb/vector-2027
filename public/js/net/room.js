@@ -214,10 +214,12 @@ export class HostRoom {
 // --------------------------------------------------------------- guest ----
 export class GuestRoom {
   // playerId: this tab's identity (see identity.js claimPlayerId).
-  constructor({ code, name, playerId, onFull, onSync, onSeat, onError, onStatus, onKicked, onEncounterOver }) {
+  // onOther(msg): room-lobby messages (party, checks, gifts…) for the
+  // player's home screen, which shares this one connection.
+  constructor({ code, name, playerId, onFull, onSync, onSeat, onError, onStatus, onKicked, onEncounterOver, onOther }) {
     this.code = code.toUpperCase();
     this.name = name;
-    this.handlers = { onFull, onSync, onSeat, onError, onStatus, onKicked, onEncounterOver };
+    this.handlers = { onFull, onSync, onSeat, onError, onStatus, onKicked, onEncounterOver, onOther };
     this.playerId = playerId;
     this.seat = null;
     this.seats = {};
@@ -249,13 +251,13 @@ export class GuestRoom {
     else if (msg.type === "sync") { this.gmOnline = true; this.handlers.onSync?.(msg); }
     else if (msg.type === "seat") { if (!msg.error) this.seat = msg.seat; this.handlers.onSeat?.(msg); }
     else if (msg.type === "error") this.handlers.onError?.(msg.text);
-    // The GM ended the encounter (or is already back in the room lobby).
-    else if (msg.type === "encounter-over" || msg.type === "lobby") this.handlers.onEncounterOver?.();
+    // The GM ended the encounter.
+    else if (msg.type === "encounter-over") this.handlers.onEncounterOver?.();
     else if (msg.type === "kicked") {
       this.status = "kicked";
       this.source?.close();
       this.handlers.onKicked?.();
-    }
+    } else this.handlers.onOther?.(msg);
   }
 
   send(message) {

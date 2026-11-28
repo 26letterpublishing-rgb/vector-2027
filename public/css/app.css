@@ -448,6 +448,30 @@ body.reduced *, body.reduced *::before, body.reduced *::after { animation-durati
 .room-chip.warn { border-color: var(--amber); color: var(--amber); }
 body.guest #viewGm, body.guest .gm-only, body.guest .pc-pill { display: none; }
 .setup-selects { display: flex; gap: 8px; }
+
+/* Abilities tab: Attribute-based numbers in their Attribute's colour, and the
+   exact calculation in small text underneath. */
+.attr-num { font-weight: 700; }
+.punch-demo .rows div { flex-wrap: wrap; row-gap: 1px; margin-bottom: 5px; }
+.punch-demo .rows .calc { display: block; flex-basis: 100%; color: var(--muted); font-size: 10px; line-height: 1.4; font-weight: 400; }
+
+/* ---------- player's home + spending XP on the side sheet ---------- */
+.pulse-dot-inline { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--green); margin-right: 8px; vertical-align: 1px; animation: homePulse 1.6s ease-in-out infinite; }
+@keyframes homePulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, .6); } 50% { box-shadow: 0 0 0 7px rgba(74, 222, 128, 0); } }
+.home-xp { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(74, 222, 128, .45); background: rgba(16, 52, 30, .5); }
+.home-xp b { color: var(--green-3); }
+.xp-bar { margin: 0 0 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(74, 222, 128, .5); background: rgba(16, 52, 30, .55); color: #cfe9d8; font: 11.5px var(--mono); }
+.xp-bar b { color: var(--green-3); }
+.xp-bar.locked { border-color: var(--border); background: rgba(10, 16, 13, .6); color: var(--muted); }
+.vsheet .character-die-choice.can-buy { cursor: pointer; border-color: rgba(74, 222, 128, .7); box-shadow: 0 0 10px rgba(74, 222, 128, .25); }
+.vsheet .character-die-choice.can-buy small { color: var(--green-3); }
+.vsheet .character-die-choice.can-buy:hover { transform: translateY(-1px); box-shadow: 0 0 16px rgba(74, 222, 128, .45); }
+.sheet-h { margin: 14px 0 6px; font: 600 11px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--green); }
+.skill-xp-list { display: flex; flex-direction: column; gap: 4px; }
+.skill-xp-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: rgba(10, 18, 14, .8); font: 12px var(--mono); }
+.skill-xp-row .lvl { color: var(--green); margin-left: 4px; }
+.skill-xp-row small { color: var(--muted); margin-left: 6px; font-size: 10px; }
+.skill-learn select { width: 100%; margin-top: 6px; padding: 8px; border-radius: 8px; background: #0b1610; color: var(--text); border: 1px solid var(--border); font: 12px var(--mono); }
 .join-overlay { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(4, 8, 6, .88); backdrop-filter: blur(4px); }
 .join-card { width: min(100%, 360px); display: flex; flex-direction: column; gap: 12px; background: #070b09; border: 1px solid var(--green); border-radius: 16px; padding: 20px; box-shadow: 0 0 30px rgba(74, 222, 128, .15); }
 .join-card h2 { margin: 0; color: var(--text); font-size: 20px; }

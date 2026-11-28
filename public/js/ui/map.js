@@ -255,6 +255,11 @@ export class HexMap {
     this.updateTilt(now, Math.min(0.1, (now - (this.lastRender ?? now)) / 1000));
     this.lastRender = now;
     const upright = this.squash && this.squash !== 1 ? ` scale(1 ${(1 / this.squash).toFixed(4)})` : "";
+    // Fighters can change completely (a phone joining a room's fight or
+    // party): drop tokens for anyone no longer here.
+    for (const [id, token] of this.tokens) {
+      if (!units.some((u) => u.id === id)) { token.g.remove(); this.tokens.delete(id); this.walkStart.delete(id); }
+    }
     let lines = "";
     for (const unit of units) {
       const token = this.ensureToken(unit);

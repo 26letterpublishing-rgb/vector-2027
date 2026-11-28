@@ -1,0 +1,98 @@
+// Spending XP (Character Sheet Deep Dive: "Attribute dice and EXP" and
+// "Buying a Skill level", including its 256-cell Skill price table).
+//
+// Attributes: add a d4 (4 XP), or grow one die d4→d6 (6), d6→d8 (8),
+// d8→d10 (10). Each purchase is +1 Rating; at most 4 dice, d10, Rating 16.
+// Only a revealed Attribute can be bought.
+//
+// Skills: level 0→1 costs 1 XP. For a new level L ≥ 2, C = L − 1 (L = 2, 3)
+// or ceiling(1.5 × (L − 1)) (L ≥ 4); with A the governing Attribute's
+// Rating, pay L × the first matching multiplier:
+//   A ≥ 4C ×1 · A ≥ 3C ×2 · A ≥ 2C ×3 · A ≥ C ×4 · 4A ≤ C ×7 · 2A ≤ C ×6 · else ×5
+// Learning a Skill whose family Attribute is hidden reveals that Attribute
+// at Rating 1 ("reveal ... when the character acquires a Skill governed by it").
+import { ALL_SKILLS, ATTRIBUTES } from "./config.js";
+import { attributeRating, skillLevel } from "./rules.js";
+import { ratingForDice } from "./dice.js";
+import { skillFamily } from "./creation.js";
+
+export const DIE_ADD_COST = 4;
+export const DIE_UPGRADE_COST = { 4: 6, 6: 8, 8: 10 };
+const MAX_DICE = 4;
+const MAX_RATING = 16;
+
+// Which Attribute prices a Skill: its governing Attribute. Melee and
+// Firearms are both governed by DEX (Jason, 2026-11-28; the older Deep Dive
+// priced Firearms by PER).
+export function skillPriceAttribute(skill) {
+  return skillFamily(skill);
+}
+
+export function skillPrice(newLevel, attributeRatingA) {
+  if (newLevel <= 1) return 1;
+  const A = Math.max(1, Math.min(16, attributeRatingA));
+  const C = newLevel <= 3 ? newLevel - 1 : Math.ceil(1.5 * (newLevel - 1));
+  let multiplier;
+  if (A >= 4 * C) multiplier = 1;
+  else if (A >= 3 * C) multiplier = 2;
+  else if (A >= 2 * C) multiplier = 3;
+  else if (A >= C) multiplier = 4;
+  else if (4 * A <= C) multiplier = 7;
+  else if (2 * A <= C) multiplier = 6;
+  else multiplier = 5;
+  return newLevel * multiplier;
+}
+
+// Purchases available for one Attribute right now (affordable or not).
+export function attributeOptions(character, key) {
+  const a = character.attributes[key];
+  if (!a?.visible) return [];
+  const rating = ratingForDice(a.dice);
+  if (rating >= MAX_RATING) return [];
+  const options = a.dice.map((sides, index) => (DIE_UPGRADE_COST[sides]
+    ? { type: "die-up", attr: key, index, from: sides, to: sides + 2, cost: DIE_UPGRADE_COST[sides] }
+    : null)).filter(Boolean);
+  if (a.dice.length < MAX_DICE) options.push({ type: "die-add", attr: key, cost: DIE_ADD_COST });
+  return options;
+}
+
+export function skillOption(character, skill) {
+  const level = skillLevel(character, skill);
+  const priceAttr = skillPriceAttribute(skill);
+  return { type: "skill", skill, from: level, to: level + 1, priceAttr, cost: skillPrice(level + 1, attributeRating(character, priceAttr)) };
+}
+
+export function costOf(character, purchase) {
+  if (purchase.type === "skill") return ALL_SKILLS.includes(purchase.skill) ? skillOption(character, purchase.skill).cost : null;
+  if (!ATTRIBUTES.includes(purchase.attr)) return null;
+  const match = attributeOptions(character, purchase.attr).find((o) => o.type === purchase.type && (o.type === "die-add" || o.index === purchase.index));
+  return match ? match.cost : null;
+}
+
+// Apply a purchase to a character (mutates it). Returns
+// { ok, error?, cost, text, revealed?: attributeKey }.
+export function buy(character, purchase) {
+  const cost = costOf(character, purchase);
+  if (cost == null) return { ok: false, error: "That can't be bought right now." };
+  const xp = character.xp || 0;
+  if (xp < cost) return { ok: false, error: `Needs ${cost} XP (you have ${xp}).` };
+  character.xp = xp - cost;
+  character.xpSpent = (character.xpSpent || 0) + cost;
+  if (purchase.type === "skill") {
+    const from = skillLevel(character, purchase.skill);
+    character.skills[purchase.skill] = from + 1;
+    const family = skillFamily(purchase.skill);
+    let revealed = null;
+    if (family && !character.attributes[family].visible) {
+      character.attributes[family].visible = true;
+      revealed = family;
+    }
+    return { ok: true, cost, revealed, text: `${purchase.skill} ${from} → ${from + 1}` };
+  }
+  const a = character.attributes[purchase.attr];
+  const before = ratingForDice(a.dice);
+  if (purchase.type === "die-add") a.dice = [...a.dice, 4];
+  else a.dice = a.dice.map((d, i) => (i === purchase.index ? d + 2 : d));
+  a.dice.sort((x, y) => y - x);
+  return { ok: true, cost, text: `${purchase.attr} ${before} → ${ratingForDice(a.dice)}` };
+}
