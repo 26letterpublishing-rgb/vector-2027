@@ -1155,6 +1155,23 @@ even mid-fight**.
 - Exported character files keep items (with their Cart Mart link) but not
   orders still in the air.
 
+## Online: GitHub + Render (2026-11-28)
+Jason: "I'd like help replacing the current Vector code on GitHub and making
+sure it links to Render." Answers: overwrite `main`, no backup (the old
+Codex code is still in `../Vector 2027/`); keep `doc-updates/` (rules
+drafts) off GitHub, so it was also removed from this folder's git history
+(the files stay on this computer, ignored by git).
+- GitHub: https://github.com/26letterpublishing-rgb/vector-2027 (`main`).
+  This folder's `origin` points there; `git push origin main` publishes.
+- Render: the existing web service `vector-atb`
+  (https://vector-atb.onrender.com) runs `node server.js` from the repo
+  root on `main` and redeploys on each push. Health check: `/ping` (also
+  `/healthz`).
+- Online, invite links use the site's own address and the "same Wi-Fi"
+  wording is hidden; at home both work as before.
+- Rooms live in the server's memory: a redeploy or Render's sleep (free
+  plan, after idle) closes them. Characters stay saved in the GM's browser.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed
