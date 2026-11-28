@@ -97,7 +97,7 @@ export function cleanCharacter(raw) {
     c.reverence = int(raw.reverence, 0, REVERENCE_MAX, 0);
   }
   const items = (Array.isArray(raw.items) ? raw.items : []).slice(0, 100)
-    .map((i) => ({ kind: text(i?.kind, 20) || "Item", name: text(i?.name, 80) || "Item", amount: int(i?.amount, 1, 999999, 1), ...(/^[\w-]{1,40}$/.test(i?.catalogId) ? { catalogId: i.catalogId } : {}) }));
+    .map((i) => ({ kind: text(i?.kind, 20) || "Item", name: text(i?.name, 80) || "Item", amount: int(i?.amount, 1, 999999, 1), ...(typeof i?.catalogId === "string" && /^[\w-]{1,40}$/.test(i.catalogId) ?{ catalogId: i.catalogId } : {}) }));
   if (items.length) c.items = items;
   const abilities = (Array.isArray(raw.abilities) ? raw.abilities : []).slice(0, 100)
     .map((a) => ({ name: text(a?.name, 40), milestone: int(a?.milestone, 0, 9999, 0) })).filter((a) => a.name);
