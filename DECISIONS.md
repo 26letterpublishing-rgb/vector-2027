@@ -573,6 +573,20 @@ tick loop (~2156–2213), `interruptActiveTurn()` (~1554), `addProgress` (~1895)
   reserved for game-wide pauses".
 - Jason allowed adjusting the dice roller code as long as it keeps its
   functionality: it now takes an optional colour per die.
+- Fix (2026-11-28): the Dice colors switch's "on" half was squeezed out of
+  view by the description; settings switches no longer shrink.
+
+### Physical dice (2026-11-28, Jason: "like how Codex has it")
+- Every roll window (To-Hit, Dodge, Damage) has **Enter Physical Dice** next
+  to Roll for Me. Exertion chosen in the window still applies.
+- It opens one box per die ("Die 1 · d4", Exertion d12s included, tinted
+  when Dice colors is on). Each face must be 1 to that die's size; the live
+  total uses the same rules as rolled dice (keep two, Skill, modifiers,
+  multipliers). **Use These Dice** submits; **Roll for Me Instead** throws
+  the 3D dice after all.
+- Each face is entered (not just a total), like Codex, because To-Hit and
+  Dodge keep the two highest dice and Recovery drops the highest.
+- Works for phone players too: their typed dice go to the GM like rolled ones.
 
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.

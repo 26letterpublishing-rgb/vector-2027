@@ -13,7 +13,7 @@ import { HexMap } from "./ui/map.js";
 import { ringSVG, rotationFor } from "./ui/rings.js";
 import { stopwatchSVG, miniDialStyle, PHASE_COLORS } from "./ui/stopwatch.js";
 import { HistoryCard, Telemetry, clockText, escapeHtml } from "./ui/history.js";
-import { openPrompt, closePrompt, isPromptOpen, promptKey } from "./ui/rollprompt.js";
+import { openPrompt, openPhysicalDice, closePrompt, isPromptOpen, promptKey } from "./ui/rollprompt.js";
 import { sound } from "./ui/sound.js";
 import { ATTRIBUTE_COLORS, startAttributeTinting } from "./ui/attrcolors.js";
 import { HostRoom, GuestRoom, lanInfo } from "./net/room.js";
@@ -144,6 +144,24 @@ function maybeStartRoll() {
   app.rolling = true;
   const roller_ = combat.unit(spec.roller).character;
   const title = `${roller_.name} · ${spec.purpose}`;
+  // The player chose "Enter Physical Dice": type in real dice instead.
+  if (app.physicalRoll === rollKey(p)) {
+    app.physicalRoll = null;
+    const finish = (results) => { app.rolling = false; combat.submitRoll(results); app.sig = ""; };
+    openPhysicalDice({
+      key: `physical:${rollKey(p)}`,
+      title,
+      subtitle: combat.rollDescription(),
+      sides: spec.sides,
+      colors: diceColorsOn() ? colorsForRoll(spec) : null,
+      preview: (results) => `${spec.purpose} ${combat.rollPreview(results)}`,
+      describe: (results) => results.map((v, i) => `d${spec.sides[i]} = ${v}`).join(" · "),
+      onSubmit: finish,
+      // Changed their mind: throw the 3D dice after all.
+      onAuto: () => { app.rolling = false; app.physicalRoll = null; app.rolledKey = null; },
+    });
+    return;
+  }
   roller.rollPool({
     sides: spec.sides,
     fusion: false, // dice do not fuse yet
@@ -443,7 +461,15 @@ function openDefensePrompt(p) {
     confirmLabel: "Roll for Me",
     cancelLabel: null,
     onConfirm: ({ option }) => { combat.chooseExertion(option); app.sig = ""; },
+    onPhysical: ({ option }) => { usePhysicalDice(p, "defense-roll"); combat.chooseExertion(option); app.sig = ""; },
   });
+}
+
+// "Enter Physical Dice": remember that the next roll for this attack should
+// be typed in rather than thrown on screen (see maybeStartRoll).
+const rollKey = (p, step = p.step) => `${p.attackerId}:${p.targetId}:${p.batchId}:${step}`;
+function usePhysicalDice(p, rollStep) {
+  app.physicalRoll = rollKey(p, rollStep);
 }
 
 function openToHitPrompt(p) {
@@ -468,6 +494,7 @@ function openToHitPrompt(p) {
     confirmLabel: "Roll for Me",
     cancelLabel: null,
     onConfirm: ({ option }) => { combat.chooseExertion(option); app.sig = ""; },
+    onPhysical: ({ option }) => { usePhysicalDice(p, "attack-roll"); combat.chooseExertion(option); app.sig = ""; },
   });
 }
 
@@ -494,6 +521,7 @@ function openDamagePrompt(p) {
     confirmLabel: "Roll for Me",
     cancelLabel: null,
     onConfirm: () => { combat.confirmDamageRoll(); app.sig = ""; },
+    onPhysical: () => { usePhysicalDice(p, "damage-roll"); combat.confirmDamageRoll(); app.sig = ""; },
   });
 }
 

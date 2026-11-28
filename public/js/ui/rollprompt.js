@@ -47,6 +47,7 @@ export function openPrompt(config) {
       ${targetSelect}${option}
       <div class="vector-roll-actions">
         ${config.cancelLabel ? `<button class="secondary" type="button" data-cancel>${escapeHtml(config.cancelLabel)}</button>` : ""}
+        ${config.onPhysical ? `<button class="secondary" type="button" data-physical>Enter Physical Dice</button>` : ""}
         <button class="complete" type="submit">${escapeHtml(config.confirmLabel || "Roll for Me")}</button>
       </div>
     </form>`;
@@ -78,6 +79,13 @@ export function openPrompt(config) {
     config.onConfirm?.(result);
   });
   node.querySelector("[data-cancel]")?.addEventListener("click", () => { closePrompt(); config.onCancel?.(); });
+  // Roll real dice at the table and type in each face (like Codex's
+  // "Enter Physical Dice"). Exertion chosen above still applies.
+  node.querySelector("[data-physical]")?.addEventListener("click", () => {
+    const result = { option: staged, targetId: node.querySelector("[data-target]")?.value || config.selectedTarget || null };
+    closePrompt();
+    config.onPhysical(result);
+  });
   node.addEventListener("click", (event) => {
     if (event.target === node && config.cancelLabel) { closePrompt(); config.onCancel?.(); }
   });
@@ -104,4 +112,68 @@ function exertionMeterMarkup(current, maximum, selected = 0) {
 
 export function promptKey() {
   return current?.key ?? null;
+}
+
+// Physical dice entry: one box per die ("Die 1 · d4"), a live total, then
+// "Use These Dice". "Roll for Me Instead" falls back to the 3D dice.
+// config: { title, subtitle, sides: [4, 4, 12], colors?: [css], preview(values) -> total|null,
+//           describe(values) -> text, onSubmit(values), onAuto() }
+export function openPhysicalDice(config) {
+  closePrompt();
+  const node = document.createElement("section");
+  node.className = "vector-modal urgent";
+  node.setAttribute("role", "dialog");
+  node.setAttribute("aria-modal", "true");
+  const fields = config.sides.map((sides, i) => `
+    <label class="physical-die" style="${config.colors?.[i] ? `--die:${config.colors[i]}` : ""}">
+      <span>Die ${i + 1} · d${sides}</span>
+      <input type="number" inputmode="numeric" min="1" max="${sides}" step="1" data-die="${i}" aria-label="Die ${i + 1}, d${sides}, 1 to ${sides}">
+    </label>`).join("");
+  node.innerHTML = `
+    <form class="vector-modal-panel" novalidate>
+      <header class="vector-roll-head">
+        <div><p class="eyebrow">Physical dice · game waiting</p><h2>${escapeHtml(config.title)}</h2>
+          <p class="vector-modal-target">${escapeHtml(config.subtitle || "")}</p></div>
+      </header>
+      <div class="physical-dice">${fields}</div>
+      <div class="vector-roll-summary"><div class="line"><span>Result</span><b data-total>enter every die</b></div><div class="note" data-describe>Roll your real dice, then type what each one shows.</div></div>
+      <div class="vector-roll-actions">
+        <button class="secondary" type="button" data-auto>Roll for Me Instead</button>
+        <button class="complete" type="submit" disabled>Use These Dice</button>
+      </div>
+    </form>`;
+  const inputs = [...node.querySelectorAll("[data-die]")];
+  const submit = node.querySelector("button.complete");
+  const read = () => inputs.map((input, i) => {
+    const v = Number(input.value);
+    return input.value !== "" && Number.isInteger(v) && v >= 1 && v <= config.sides[i] ? v : null;
+  });
+  const update = () => {
+    const values = read();
+    inputs.forEach((input, i) => input.classList.toggle("bad", input.value !== "" && values[i] == null));
+    const ready = values.every((v) => v != null);
+    submit.disabled = !ready;
+    node.querySelector("[data-total]").textContent = ready ? String(config.preview(values) ?? "") : "enter every die";
+    node.querySelector("[data-describe]").textContent = ready && config.describe ? config.describe(values) : "Roll your real dice, then type what each one shows.";
+  };
+  inputs.forEach((input, i) => {
+    input.addEventListener("input", () => {
+      update();
+      // Jump to the next box once a valid single-digit face is typed.
+      const v = Number(input.value);
+      if (Number.isInteger(v) && v >= 1 && v <= config.sides[i] && String(config.sides[i]).length === 1) inputs[i + 1]?.focus();
+    });
+  });
+  node.querySelector("form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const values = read();
+    if (!values.every((v) => v != null)) return;
+    closePrompt();
+    config.onSubmit(values);
+  });
+  node.querySelector("[data-auto]").addEventListener("click", () => { closePrompt(); config.onAuto(); });
+  document.body.append(node);
+  current = { node, kind: "physical", key: config.key };
+  inputs[0]?.focus({ preventScroll: true });
+  return current;
 }
