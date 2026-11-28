@@ -59,7 +59,10 @@ test("bigger damage shows bigger, but always fits the screen", () => {
   for (let i = 1; i < sizes.length; i += 1) assert.ok(sizes[i] > sizes[i - 1], sizes.join(", "));
   // "480,000" in a heavy font must still fit a phone.
   assert.ok(damageFontSize(480000, phone) * 7 * 0.66 <= phone * 0.9 + 0.01);
-  assert.ok(damageFontSize(5, phone) >= 60);
+  // 15 and under scale with their value (Jason): 1 is pathetically small.
+  assert.equal(damageFontSize(1, phone), 12);
+  assert.ok(damageFontSize(8, phone) > damageFontSize(1, phone) && damageFontSize(15, phone) > damageFontSize(8, phone));
+  assert.ok(damageFontSize(16, 1400) >= damageFontSize(15, 1400), "no jump down at 16");
 });
 
 test("safety net: absurd damage is capped and still reads", async () => {

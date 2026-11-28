@@ -1169,6 +1169,12 @@ comparison."
   burst on a critical; sound at about 45% volume with no critical sparkle.
 - **Warms up toward 20:** the outline goes from grey toward pink and a faint
   glow creeps in.
+- **15 and under: no animation, sized by value.** Jason: "have the numbers
+  appear without animation, and have them a little bit smaller equal to
+  their value. 1 damage should look pathetically small." The number, label
+  and chips just appear (no count-up, fade or pump); size grows evenly from
+  12 px at 1 to the normal calm size at 15 (about 86 px on a wide screen).
+  Explore's **Tiny** preview is exactly 1 damage.
 - **21 and up** is the usual show. A hit that starts calm and is multiplied
   past 20 switches over mid-show.
 - Explore → Vitals → Preview damage show: new **Tiny** (2) and **Early crit**

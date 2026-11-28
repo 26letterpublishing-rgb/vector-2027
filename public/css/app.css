@@ -880,4 +880,8 @@ body.reduced .dmg-mult { animation-duration: .2s; }
 .dmg-layer.calm .dmg-mult b { font-size: 16px; }
 @keyframes dmgCalmChip { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }/* Calm hits: the ring lifts a little and doesn't glow. */
 .ring-wrap.ring-showing.ring-calm { transform: scale(1.12); }
-.ring-wrap.ring-showing.ring-calm svg { filter: none; }
+.ring-wrap.ring-showing.ring-calm svg { filter: none; }/* 15 and under: no animation at all; the number, label and chips just appear. */
+.dmg-layer.still .dmg-stage .dmg-num, .dmg-layer.still .dmg-stage.pump .dmg-num, .dmg-layer.still .dmg-stage.thump .dmg-num,
+.dmg-layer.still .dmg-stage.crit .dmg-num, .dmg-layer.still .dmg-stage.pump.crit .dmg-num, .dmg-layer.still .dmg-stage.crit.thump .dmg-num,
+.dmg-layer.still .dmg-mult, .dmg-layer.still .dmg-kicker, .dmg-layer.still .dmg-target { animation: none !important; }
+.dmg-layer.still .dmg-stage.tier-calm .dmg-num { -webkit-text-stroke-width: max(.5px, calc(var(--size) * .012)) !important; }

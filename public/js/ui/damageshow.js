@@ -38,6 +38,9 @@ const fury = (amount) => Math.min(FURY_CAP, Math.log10(Math.max(1, Number.isFini
 // rainbow even on a critical, barely any flash, shake or sparks. It warms up
 // a little toward 20 (calmK 0 → 1); from 21 the usual show takes over.
 export const CALM_MAX = 20;
+// 15 and under: the number just appears (no count-up, fade or pump), sized
+// by its value (Jason, 2026-11-28).
+export const STILL_MAX = 15;
 export const calmK = (amount) => Math.max(0, Math.min(1, (amount - 1) / (CALM_MAX - 1)));
 
 export function damageTier(amount) {
@@ -112,6 +115,9 @@ export function damagePlan({ amount, before, after, critical = false, raw, multi
 
 // Font size in px: grows with the order of magnitude, capped to fit the width.
 export function damageFontSize(amount, viewportWidth) {
+  // 15 and under (Jason, 2026-11-28): smaller the smaller it is, so a hit of
+  // 1 looks pathetically small (12px), growing evenly to normal size at 15.
+  if (amount <= STILL_MAX) return 12 + (Math.max(1, amount) - 1) * ((46 + 34 * Math.log10(STILL_MAX) - 12) / (STILL_MAX - 1));
   const magnitude = fury(amount);
   const wanted = 46 + 34 * magnitude;                         // 5 -> ~70px, 500 -> ~138px, 500,000 -> ~240px
   // Width in ems, character by character (heavy italic): capitals are wider
@@ -226,6 +232,7 @@ export class DamageShow {
     // Calm (1-20): how far it has warmed up, for the outline and glow.
     const wasCalm = this.layer.classList.contains("calm");
     this.layer.classList.toggle("calm", tier === "calm");
+    this.layer.classList.toggle("still", value > 0 && value <= STILL_MAX);
     st.style.setProperty("--calm-k", calmK(value).toFixed(3));
     // Leaving calm mid-show (a multiplier took it past 20): the label wakes up too.
     if (wasCalm && tier !== "calm" && st.classList.contains("crit")) this.setLabel("crit");
@@ -334,14 +341,15 @@ export class DamageShow {
     // then each slam rolls it quickly up to the new value.
     if (this.numberEl) {
       let value;
+      // 15 and under just appear at their value: no counting.
       if (!done) {
         const k = Math.min(1, t / plan.countMs);
-        value = plan.base * (1 - Math.pow(1 - k, 3));
+        value = plan.base <= STILL_MAX ? plan.base : plan.base * (1 - Math.pow(1 - k, 3));
       } else {
         const step = plan.steps[done - 1];
         const prev = done > 1 ? plan.steps[done - 2].shown : plan.base;
         const k = Math.min(1, (t - step.at) / plan.stepCountMs);
-        value = prev + (step.shown - prev) * (1 - Math.pow(1 - k, 3));
+        value = step.shown <= STILL_MAX ? step.shown : prev + (step.shown - prev) * (1 - Math.pow(1 - k, 3));
       }
       const text = fmtNumber(value);
       if (this.numberEl.textContent !== text) { this.numberEl.textContent = text; this.numberEl.dataset.text = text; }

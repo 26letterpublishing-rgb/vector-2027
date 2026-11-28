@@ -1478,7 +1478,7 @@ setInterval(() => {
 // Explore Features: sample hits that show the multiplier slams at every size.
 const DAMAGE_PREVIEWS = [
   // Early game: calm and plain (1-20).
-  { label: "Tiny", raw: 2, critical: false, multipliers: [] },
+  { label: "Tiny", raw: 1, critical: false, multipliers: [] },
   { label: "Early crit", raw: 3, critical: true, multipliers: [{ key: "phase", label: "Execution", value: 1.5 }, { key: "crit", label: "Critical", value: 2 }] },
   { label: "Small", raw: 9, critical: false, multipliers: [{ key: "str", label: "Strength", value: 1.2 }, { key: "phase", label: "Recovery", value: 2 }] },
   { label: "Thousands", raw: 420, critical: true, multipliers: [{ key: "phase", label: "Execution", value: 1.5 }, { key: "str", label: "Strength", value: 1.6 }, { key: "crit", label: "Critical", value: 2 }] },
