@@ -684,10 +684,14 @@ tick loop (~2156–2213), `interruptActiveTurn()` (~1554), `addProgress` (~1895)
   - Core penalty, Exertion, Reverence, Decision speed (curve with numbers and
     "one more point → …"), Command Window, Move Speed: each with its exact
     calculation in Attribute colours.
-- **Open question:** Jason mentioned Threshold being based on HTH *and
-  Resilience*. No document gives Resilience a role in the Threshold (the
-  Deep Dive: "no universal derived Resilience value"), so the sheet says
-  "Resilience doesn't change the Threshold yet" until Jason decides.
+- Threshold stays HTH Rating × largest Health die (Jason: "I was wrong
+  about Resilience").
+- **NEW RULE (Jason, 2026-11-28): each level of Resilience cancels 1 point
+  of the lost-Core penalty**, never below 0. Penalty = max(0, lost ✕ −
+  Resilience). Explained in the roll window ("Resilience 1 cancels 1 of
+  that: −3 + 1 = −2") and on Vitals. "Push through the pain" (1 Exertion)
+  ignores what's left. Explore Features fighters have every Skill at 1, so
+  they have Resilience 1.
 
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.

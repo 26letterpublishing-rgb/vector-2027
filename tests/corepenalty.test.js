@@ -6,9 +6,10 @@ import { Combat } from "../public/js/engine/combat.js";
 import { makeDuelFighter } from "../public/js/engine/rules.js";
 import { createBoard } from "../public/js/engine/hexgrid.js";
 
-function atToHit({ coreLost = 3, exertion = 2 } = {}) {
+function atToHit({ coreLost = 3, exertion = 2, resilience = 0 } = {}) {
   const board = createBoard({ cols: 8, rows: 4 });
   const john = makeDuelFighter({ id: "john", name: "John Doe", team: "pc", rating: 4 });
+  john.skills.Resilience = resilience;
   const op = makeDuelFighter({ id: "op", name: "OP Johnson", team: "npc", rating: 1 });
   const c = new Combat({ board, fighters: [john, op], rng: () => 0.25 });
   c.place("john", { col: 1, row: 1 });
@@ -30,6 +31,17 @@ test("without Exertion the lost crosses cost -1 each on To-Hit", () => {
   c.submitRoll([4, 4]);
   assert.equal(c.state.pending.attack.check.corePenalty, 3);
   assert.equal(c.state.pending.attack.check.total, withPenalty);
+});
+
+test("each level of Resilience cancels 1 point of the penalty, down to 0", () => {
+  const two = atToHit({ coreLost: 3, resilience: 1 });
+  two.c.chooseExertion(0);
+  two.c.submitRoll([4, 4]);
+  assert.equal(two.c.state.pending.attack.check.corePenalty, 2);
+  const none = atToHit({ coreLost: 2, resilience: 5 });
+  none.c.chooseExertion(0);
+  none.c.submitRoll([4, 4]);
+  assert.equal(none.c.state.pending.attack.check.corePenalty, 0);
 });
 
 test("1 Exertion ignores the penalty for that roll", () => {

@@ -37,7 +37,9 @@ export function openPrompt(config) {
         <div class="core-marks" aria-label="${config.core.total - config.core.lost} of ${config.core.total} Core marks left">${Array.from({ length: config.core.total }, (_, i) =>
           `<span class="core-x ${i >= config.core.total - config.core.lost ? "lost" : ""}">✕</span>`).join("")}</div>
         <div class="core-text"><b data-core-amount>−${config.core.penalty}</b> to this ${escapeHtml(config.core.rollName)}
-          <small>You've lost ${config.core.lost} Core mark${config.core.lost === 1 ? "" : "s"} ✕. Each one is −1 on To-Hit and Dodge rolls (damage isn't affected).</small></div>
+          <small>You've lost ${config.core.lost} Core mark${config.core.lost === 1 ? "" : "s"} ✕. Each one is −1 on To-Hit and Dodge rolls (damage isn't affected).${config.core.resilience
+            ? ` Resilience ${config.core.resilience} cancels ${Math.min(config.core.resilience, config.core.lost)} of that: −${config.core.lost} + ${Math.min(config.core.resilience, config.core.lost)} = −${config.core.penalty}.`
+            : " Each level of Resilience would cancel 1 point of this."}</small></div>
         <button type="button" class="core-negate" data-core-negate aria-pressed="false" ${config.exertion?.current > 0 ? "" : "disabled"}>
           <span class="core-negate-title">${config.exertion?.current > 0 ? "Push through the pain" : "No Exertion left"}</span>
           <small>${config.exertion?.current > 0 ? `Spend 1 Exertion to ignore the −${config.core.penalty} on this roll` : "Exertion is needed to ignore the penalty"}</small>

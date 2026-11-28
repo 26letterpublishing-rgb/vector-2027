@@ -55,7 +55,7 @@ export const SKILL_TEXT = {
   Persuade: "Convince people with reason and charm.",
   Poise: "Recover your balance quickly after acting. Shortens Recovery.",
   Psychology: "Understand how people think and what drives them.",
-  Resilience: "Shrug off pain, poison and exhaustion.",
+  Resilience: "Shrug off pain and injury. Each level cancels 1 point of the penalty from lost Core marks.",
   "Resist Death": "Hold on when you should go down.",
   "Self-Control": "Keep your nerve; resist fear and temptation.",
   Stealth: "Move without being seen or heard.",

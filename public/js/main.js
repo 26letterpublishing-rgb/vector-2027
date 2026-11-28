@@ -573,7 +573,7 @@ function openDefensePrompt(p) {
 
 // Lost Core marks for a roll window: the crosses and the penalty they cause.
 function coreInfo(c, rollName) {
-  return { lost: CONFIG.coreMarks - c.hp.core, total: CONFIG.coreMarks, penalty: corePenalty(c), rollName };
+  return { lost: CONFIG.coreMarks - c.hp.core, total: CONFIG.coreMarks, penalty: corePenalty(c), resilience: c.skills?.Resilience || 0, rollName };
 }
 
 // "Enter Physical Dice": remember that the next roll for this attack should
@@ -1083,7 +1083,6 @@ function vitalsHTML(c) {
     ? `<div class="vital-head"><strong>Threshold</strong><span>${attrNum("HTH", threshold)} damage per mark</span></div>
       ${calc(`Threshold = HTH Rating ${attrNum("HTH", hth)} × largest Health die d${attrNum("HTH", largest)} = ${attrNum("HTH", threshold)}`)}
       ${calc(`A hit breaks 1 mark for every ${threshold} damage, rounded up: ${example} damage breaks ${Math.ceil(example / t)} marks. Stability ○ marks go first, then Core ✕.`)}
-      ${calc(`Resilience ${resilience} (an HTH Skill) doesn't change the Threshold yet.`)}
       ${choices.length ? `<div class="what-if">${choices.map((o) => `<span>${o.label} (${o.cost} XP) → Rating ${attrNum("HTH", o.rating)} × d${attrNum("HTH", o.largest)} = <b>${attrNum("HTH", o.threshold)}</b></span>`).join("")}</div>` : ""}`
     : `<div class="vital-head"><strong>Threshold</strong><span>1 damage per mark</span></div>
       ${calc("Health (HTH) isn't revealed yet, so every point of damage breaks one mark. Once Health is revealed, Threshold = HTH Rating × your largest Health die (4 at Rating 1).")}`;
@@ -1115,7 +1114,8 @@ function vitalsHTML(c) {
       ${calc(`${CONFIG.stabilityMarks} Stability ○ and ${CONFIG.coreMarks} Core ✕. ${lostS || lostC ? `Lost: ${lostS} ○, ${lostC} ✕.` : "None lost."} All marks come back at the start of every fight.`)}</div>
     <div class="vital">${thresholdBlock}</div>
     <div class="vital"><div class="vital-head"><strong>Core penalty</strong><span>${corePenalty(c) ? `−${corePenalty(c)}` : "none"}</span></div>
-      ${calc(`−1 on To-Hit and Dodge rolls for each lost ✕ Core mark (${lostC} lost). Damage rolls aren't affected. Spend 1 Exertion in a roll window to ignore it for that roll.`)}</div>
+      ${calc(`−1 on To-Hit and Dodge rolls for each lost ✕ Core mark, minus 1 for each level of Resilience (an HTH Skill), never below 0. Damage rolls aren't affected.`)}
+      ${calc(`Now: ${lostC} lost ✕ − Resilience ${attrNum("HTH", resilience)} = <b>−${corePenalty(c)}</b>${resilience ? ` (Resilience can cancel up to ${resilience}; each extra level cancels 1 more)` : ""}. Spend 1 Exertion in a roll window to ignore what's left for that roll.`)}</div>
     <div class="vital"><div class="vital-head"><strong>Exertion</strong><span>${c.exertion.current}/${c.exertion.max}</span></div>
       <div class="exertion-meter" aria-label="Exertion ${c.exertion.current} of ${c.exertion.max}">${exertionMeterHTML(c.exertion.current, c.exertion.max)}</div>
       ${calc(`${exertionMath}. Each point adds a d12 to a To-Hit or Dodge roll, or ignores the Core penalty. Full again at the start of every fight.`)}</div>

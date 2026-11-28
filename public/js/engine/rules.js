@@ -53,8 +53,13 @@ export function moveSpeed(character) {
   return Math.ceil(attributeRating(character, "DEX") / 2) + skillLevel(character, "Athletics");
 }
 
-export function corePenalty(character) {
+// Lost Core ✕ marks: −1 each on To-Hit and Dodge. Each level of Resilience
+// cancels 1 point of that penalty (Jason, 2026-11-28), down to 0.
+export function coreMarksLost(character) {
   return Math.max(0, CONFIG.coreMarks - character.hp.core);
+}
+export function corePenalty(character) {
+  return Math.max(0, coreMarksLost(character) - skillLevel(character, "Resilience"));
 }
 
 // The naked-combat playtest fighters: every Attribute visible at one base
