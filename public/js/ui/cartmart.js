@@ -123,7 +123,7 @@ function nav() {
 // Categories grow with the catalog (Jason, 2026-11-28): every item's
 // category (Armor, Apparel, …) and every body slot in use (Head, Chest, …)
 // becomes a category; an icon is looked up, with a cheerful default.
-const CATEGORY_ICONS = { Armor: "🛡️", Apparel: "👕", Electronics: "📱", Food: "🍔", Tools: "🔧", Medical: "🩹", Home: "🛋️", Toys: "🧸" };
+const CATEGORY_ICONS = { Armor: "🛡️", Apparel: "👕", Weapons: "🔫", Ammo: "📦", Electronics: "📱", Food: "🍔", Tools: "🔧", Medical: "🩹", Home: "🛋️", Toys: "🧸" };
 const SLOT_ICONS = { head: "⛑️", chest: "🦺", arms: "💪", legs: "🦵" };
 function categories() {
   const shop = CATALOG.filter((i) => !i.blackMarket);
@@ -161,7 +161,7 @@ function storeHTML() {
     return `<article class="cm-card">
       <div class="cm-card-art">${artOf(i, pick)}<span class="cm-prime">⚡ DronePrime</span></div>
       <h3>${escapeHtml(i.name)}</h3>
-      <div class="cm-slot">${escapeHtml(SLOT_NAMES[i.slot] || "")} <span class="cm-pts">${armorChipsHTML(i.armor)}</span></div>
+      <div class="cm-slot">${i.tag ? escapeHtml(i.tag) : escapeHtml(SLOT_NAMES[i.slot] || "")} <span class="cm-pts">${armorChipsHTML(i.armor)}</span></div>
       <div class="cm-stars">★★★★★ <small>${reviews(i.id).toLocaleString()}</small></div>
       <div class="cm-price">${i.price} <small>${escapeHtml(i.currency)}</small></div>
       <div class="cm-eta">Arrives in <b>${formatCountdown(i.deliverySeconds * 1000)}</b> by drone</div>

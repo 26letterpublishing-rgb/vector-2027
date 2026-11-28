@@ -61,6 +61,27 @@
 .vector-roll-option input { width: 18px; height: 18px; accent-color: #39e58f; }
 .vector-roll-option small { display: block; color: #91a8b8; font-weight: 600; }
 .vector-roll-option select { margin-left: auto; }
+/* Fire Gun controls: gun, Aim stepper, hands, reload. */
+.fire-controls { display: grid; gap: 8px; margin: 10px 0 0; }
+.fire-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px;
+  border: 1px solid rgba(57, 229, 143, .3); border-radius: 6px; background: rgba(57, 229, 143, .04);
+}
+.fire-row.locked { opacity: .7; border-style: dashed; }
+.fire-label { font-weight: 800; font-size: 13px; }
+.fire-label small { display: block; color: #91a8b8; font-weight: 600; font-size: 11px; }
+.fire-lock, .fire-fixed { color: #91a8b8; font-size: 12px; font-weight: 700; }
+.fire-seg { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.fire-seg button, .fire-stepper button {
+  border: 1px solid rgba(145, 168, 184, .45); background: #0e1714; color: #dceaf2; border-radius: 6px;
+  padding: 6px 10px; font-weight: 700; font-size: 12px; cursor: pointer;
+}
+.fire-seg button small { color: #91a8b8; font-weight: 600; margin-left: 4px; }
+.fire-seg button.on { border-color: #39e58f; background: rgba(57, 229, 143, .18); color: #fff; box-shadow: 0 0 10px rgba(57, 229, 143, .3); }
+.fire-seg button:disabled, .fire-stepper button:disabled { opacity: .4; cursor: default; }
+.fire-stepper { display: flex; align-items: center; gap: 10px; }
+.fire-stepper button { width: 34px; height: 34px; padding: 0; font-size: 18px; }
+.fire-stepper b { min-width: 18px; text-align: center; font-size: 20px; color: #39e58f; }
 .vector-roll-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 
 /* Confirm the result (players), or spend 2 Reverence to reroll. Sits under

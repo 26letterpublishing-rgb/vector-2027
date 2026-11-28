@@ -111,6 +111,32 @@ const DRAW = {
     <rect x="46" y="43" width="28" height="10" rx="2" fill="#f8fafc"/>
     <text x="60" y="51" text-anchor="middle" font-family="Arial Black, Arial" font-weight="900" font-size="8" fill="#111">HOT</text>
     <path d="M36 30h-6M84 30h6" stroke="${p.dark}" stroke-width="4"/>`),
+
+  // A small, very concealable pistol, side view, muzzle to the right:
+  // slide (with grip serrations and sights), frame, trigger guard, grip.
+  "ultralight-pistol": (p) => svg(p.defs, `${shadow(56, 38)}
+    <path d="M30 46h50l3 6H44l-4 6z" fill="${p.dark}"/>
+    <path d="M34 54h12l2 6h10q4 0 4 4v2q0 4-4 4h-8l-2-6h-3l-6 18q-1 3-4 3H25q-4 0-3-4l8-23q1-4 4-4z" fill="${p.fill}"/>
+    <path d="M30 58l-7 21" stroke="${p.light}" stroke-width="2.5" stroke-linecap="round" opacity=".7"/>
+    <path d="M27 64l10 3M26 68l10 3M25 72l10 3" stroke="${p.dark}" stroke-width="1.4" opacity=".55"/>
+    <path d="M47 60q0 8 6 10" fill="none" stroke="${p.dark}" stroke-width="2.5"/>
+    <path d="M50 60l1 6" stroke="#1f2937" stroke-width="2.2" stroke-linecap="round"/>
+    <rect x="28" y="30" width="62" height="17" rx="3" fill="${p.fill}"/>
+    <rect x="28" y="30" width="62" height="5" rx="2.5" fill="${p.light}" opacity=".75"/>
+    <path d="M33 37v8M36 37v8M39 37v8M42 37v8" stroke="${p.dark}" stroke-width="1.5" opacity=".7"/>
+    <rect x="58" y="38" width="12" height="5" rx="1.5" fill="${p.dark}" opacity=".8"/>
+    <rect x="30" y="27" width="4" height="4" rx="1" fill="${p.dark}"/><rect x="84" y="27" width="3" height="4" rx="1" fill="${p.dark}"/>
+    <rect x="89" y="35" width="4" height="7" rx="1.5" fill="#1f2937"/>`),
+
+  // A box of pistol rounds: cardboard box, open lid, brass rounds standing in it.
+  "ammo-pst": () => svg("", `${shadow(60, 40)}
+    <path d="M24 40h72v38H24z" fill="#c8a26b"/>
+    <path d="M24 40l10-10h72l-10 10z" fill="#e2c08e"/>
+    <path d="M96 40l10-10v38l-10 10z" fill="#9f7d4c"/>
+    ${[34, 44, 54, 64, 74, 84].map((x) => `<rect x="${x - 3}" y="22" width="7" height="14" rx="1" fill="#d4a017"/><path d="M${x - 3} 24q3.5-8 7 0z" fill="#b87333"/>`).join("")}
+    <path d="M24 40h72" stroke="#9f7d4c" stroke-width="2"/>
+    <rect x="34" y="50" width="52" height="18" rx="3" fill="#f8fafc"/>
+    <text x="60" y="63" text-anchor="middle" font-family="Arial Black, Arial" font-weight="900" font-size="12" fill="#1f2937">PST ×20</text>`),
 };
 
 // The picture for a catalog item in a colour (defaults to its first colour).
@@ -118,5 +144,5 @@ export function itemArt(item, colorName) {
   if (!item) return `<div class="cm-art cm-art-box">📦</div>`;
   const color = colorName || item.colors?.[0];
   const draw = DRAW[item.art] || (/hat$/.test(item.id) ? DRAW.cap : null);
-  return draw ? draw(paint(color)) : `<div class="cm-art cm-art-box">📦</div>`;
+  return draw ? draw(paint(color || "Grey")) : `<div class="cm-art cm-art-box">📦</div>`;
 }

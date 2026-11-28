@@ -59,8 +59,8 @@ export function openPrompt(config) {
         <div><p class="eyebrow">${config.kickerHTML ?? escapeHtml(config.kicker)}</p><h2>${escapeHtml(config.title)}</h2>
           ${config.target ? `<p class="vector-modal-target">${escapeHtml(config.target)}</p>` : ""}</div>
       </header>
-      <div class="vector-roll-summary">${lines}${config.note ? `<div class="note">${escapeHtml(config.note)}</div>` : ""}</div>
-      ${targetSelect}${core}${option}
+      ${lines || config.note ? `<div class="vector-roll-summary">${lines}${config.note ? `<div class="note">${escapeHtml(config.note)}</div>` : ""}</div>` : ""}
+      ${targetSelect}${config.extraHTML || ""}${core}${option}
       <div class="vector-roll-actions">
         ${config.cancelLabel ? `<button class="secondary" type="button" data-cancel>${escapeHtml(config.cancelLabel)}</button>` : ""}
         ${config.onPhysical ? `<button class="secondary" type="button" data-physical>Enter Physical Dice</button>` : ""}
@@ -107,6 +107,7 @@ export function openPrompt(config) {
       option: staged,
       negateCore: negate,
       targetId: node.querySelector("[data-target]")?.value || config.selectedTarget || null,
+      extra: config.readExtra?.(node) ?? null,
     };
     closePrompt();
     config.onConfirm?.(result);
@@ -124,6 +125,8 @@ export function openPrompt(config) {
   });
   document.body.append(node);
   current = { node, kind: config.kind, key: config.key };
+  // Extra controls (e.g. Fire Gun's Aim and hands) wire themselves up here.
+  config.onMount?.(node);
   node.querySelector("button.complete")?.focus({ preventScroll: true });
   return current;
 }

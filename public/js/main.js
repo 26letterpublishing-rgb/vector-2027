@@ -2,12 +2,12 @@
 // One tester runs both sides: GM view controls OP Johnson (NPC), the
 // John Doe view controls John (PC). Both views share one combat.
 import { PhysicalDiceRoller } from "./dice-roller.js";
-import { CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
+import { CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS, WEAPONS, GUN_RULES } from "./engine/config.js";
 import { SKILL_TEXT, skillFamily } from "./engine/creation.js";
 import { insightTier, MAX_TIER, INSIGHT_LEVELS } from "./engine/insight.js";
 import { NETWORK_STATS, newNetwork, randomProfile, rng, hashSeed, creditTick, playerNetworkView } from "./engine/network.js";
 import { loadClock, saveClock, clockMs, clockView, holdForFight, formatPlayTime, formatCountdown } from "./engine/playclock.js";
-import { placeOrder, deliverDue, catalogItem, wearItem, wornItems, wornArmor } from "./engine/shop.js";
+import { placeOrder, deliverDue, catalogItem, wearItem, wornItems, wornArmor, holsteredGuns, HOLSTER_SLOTS, HOLSTER_NAMES, ammoCount } from "./engine/shop.js";
 import { ARMOR_SLOTS, SLOT_NAMES, armorTrack, hitArmor } from "./engine/armor.js";
 import { openCartMart, cartMartOrderPlaced, cartMartError, cartMartRefresh, showDroneDelivery, cartMartLogoSVG, cartMartWordmark, cartMartArt, armorChipsHTML } from "./ui/cartmart.js";
 import { networkProfileHTML, startProfileFx } from "./ui/networkprofile.js";
@@ -162,6 +162,14 @@ function returnToLobby() {
       for (const item of c.items || []) {
         const mine = item.uid && (roster[playerId].items || []).find((i) => i.uid === item.uid);
         if (mine && item.points) mine.points = item.points.map((p) => ({ ...p }));
+        // Rounds fired stay fired.
+        if (mine && item.weapon) mine.mag = item.mag;
+      }
+      // Ammo loaded in the fight comes out of the roster's boxes.
+      for (const [type, n] of Object.entries(c.ammoSpent || {})) {
+        const box = (roster[playerId].items || []).find((i) => i.ammo === type && !i.uid);
+        if (box) box.amount = Math.max(0, box.amount - n);
+        if (box && !box.amount) roster[playerId].items = roster[playerId].items.filter((i) => i !== box);
       }
     }
     localStorage.setItem(key, JSON.stringify(roster));
@@ -186,8 +194,15 @@ function mirrorShop(playerId, rosterChar) {
   c.karma = rosterChar.karma;
   // Keep armor damage taken in this fight (the roster catches up at the end).
   const fightPoints = new Map((c.items || []).filter((i) => i.uid && i.points).map((i) => [i.uid, i.points]));
+  const fightMags = new Map((c.items || []).filter((i) => i.uid && i.weapon).map((i) => [i.uid, i.mag]));
   c.items = rosterChar.items ? JSON.parse(JSON.stringify(rosterChar.items)) : undefined;
-  for (const item of c.items || []) if (fightPoints.has(item.uid)) item.points = fightPoints.get(item.uid);
+  for (const item of c.items || []) {
+    if (fightPoints.has(item.uid)) item.points = fightPoints.get(item.uid);
+    if (fightMags.has(item.uid)) item.mag = fightMags.get(item.uid);
+    // Ammo already loaded this fight isn't in the box any more.
+    if (item.ammo && !item.uid) item.amount = Math.max(0, item.amount - (c.ammoSpent?.[item.ammo] || 0));
+  }
+  if (c.items) c.items = c.items.filter((i) => !(i.ammo && !i.uid && i.amount <= 0));
   c.orders = rosterChar.orders ? JSON.parse(JSON.stringify(rosterChar.orders)) : undefined;
   app.sig = "";
 }
@@ -240,10 +255,16 @@ function handleIntent(seat, { action, args = {} }) {
   if (action === "choose") {
     const choice = args.choice || {};
     if (args.unitId !== seat) error = "That is not your fighter.";
-    else if (!["punch", "move"].includes(choice.id)) error = "Unknown action.";
+    else if (!["punch", "move", "fire", "draw", "reload"].includes(choice.id)) error = "Unknown action.";
     else {
       const clean = { id: choice.id };
       if (typeof choice.targetId === "string") clean.targetId = choice.targetId;
+      if (typeof choice.gunUid === "string") clean.gunUid = choice.gunUid;
+      if (choice.id === "fire") {
+        clean.aims = Math.max(0, Math.min(GUN_RULES.maxAims, Math.floor(Number(choice.aims) || 0)));
+        clean.twoHanded = Boolean(choice.twoHanded);
+        clean.reload = Boolean(choice.reload);
+      }
       if (choice.dest && Number.isFinite(choice.dest.x) && Number.isFinite(choice.dest.y)) clean.dest = { x: choice.dest.x, y: choice.dest.y };
       error = answer(combat.choose(seat, clean));
     }
@@ -627,6 +648,9 @@ function setupHTML() {
     <div class="hint">Click <b>Begin Combat</b> above the ring when ready.</div>`;
 }
 
+const ACTION_NAMES = { punch: "Punch", move: "Move", fire: "Fire Gun", reload: "Reload", draw: "Draw" };
+const actionName = (id) => ACTION_NAMES[id] || "Action";
+
 function phaseRows(timing, current = null, elapsedInPhase = 0) {
   const order = ["preparation", "execution", "recovery"];
   const idx = order.indexOf(current);
@@ -651,7 +675,7 @@ function decisionHTML(unit) {
   const enabled = actions.filter((a) => a.enabled);
   const previewId = app.sel.actionId || (enabled.some((a) => a.id === "punch") ? "punch" : "move");
   const timing = combat.previewTiming(unit.id, previewId, app.sel.dest);
-  const name = previewId === "punch" ? "Punch" : "Move";
+  const name = actionName(previewId);
   const p = combat.state.pending;
   const buttons = actions.map((a) => {
     if (!a.enabled) return `<button class="act-btn" type="button" disabled><span class="mini" style="background:#2a3a30"></span><span class="name">${a.label}</span><span class="time">${a.note}</span></button>`;
@@ -659,8 +683,12 @@ function decisionHTML(unit) {
     const total = a.id === "move" && !app.sel.dest ? "pick hex" : `${fmt(t.total, t.total < 1 ? 2 : 1)}s`;
     return `<button class="act-btn ${app.sel.actionId === a.id ? "selected" : ""}" type="button" data-act="${a.id}"><span class="mini" style="${miniDialStyle({ preparation: t.preparation?.seconds, execution: a.id === "move" && !app.sel.dest ? 1 : t.execution?.seconds, recovery: t.recovery?.seconds })}"></span><span class="name">${a.label}</span><span class="time">${total}</span></button>`;
   }).join("");
-  let hint = "Melee opens the roll window. Move: tap it, then pick a hex.";
-  if (app.sel.actionId === "punch") hint = "Choose in the roll window.";
+  let hint = actions.some((a) => a.id === "fire" && a.enabled)
+    ? "Melee and Fire Gun open a window. Move: tap it, then pick a hex."
+    : "Melee opens the roll window. Move: tap it, then pick a hex.";
+  if (app.sel.actionId === "punch" || app.sel.actionId === "fire") hint = "Choose in the window.";
+  if (app.sel.actionId === "reload") hint = `<b>Tap Reload again</b> to reload (${GUN_RULES.reloadSeconds}s, counts as Recovery: hits on you are ×2).`;
+  if (app.sel.actionId === "draw") hint = `<b>Tap Draw again</b> to draw (${GUN_RULES.drawSeconds}s, counts as Recovery).`;
   if (app.sel.actionId === "move") {
     const plan = app.sel.plan;
     const doorHexes = plan?.doors ? plan.doors * 1.5 * moveSpeed(unit.character) / CONFIG.secondsPerMoveSpeed : 0;
@@ -741,6 +769,91 @@ function openAttackPrompt(unitId) {
   });
 }
 
+// Fire Gun (Jason, 2026-11-28): pick the target, the gun, how many times to
+// Aim (0-4, unlocked at PER 4), one or two hands, and whether to Reload after.
+// Everything below updates live as the choices change.
+function openFirePrompt(unitId) {
+  const unit = combat.unit(unitId);
+  const c = unit.character;
+  const fire = combat.availableActions(unitId).find((a) => a.id === "fire");
+  if (!fire?.enabled) return;
+  const pick = { gunUid: (fire.guns.find((g) => g.fireable) || fire.guns[0]).uid, targetId: fire.targets[0], aims: 0, twoHanded: false, reload: false };
+  const gunInfo = () => fire.guns.find((g) => g.uid === pick.gunUid);
+  const gunsHTML = fire.guns.length > 1
+    ? `<div class="fire-row"><span class="fire-label">Gun</span><div class="fire-seg" data-guns>${fire.guns.map((g) => `<button type="button" data-gun="${escapeHtml(g.uid)}" ${g.fireable ? "" : "disabled"}>${escapeHtml(g.color ? `${g.color} ` : "")}${escapeHtml(g.name)} <small>${g.mag}/${g.magazine}${g.drawn ? " · in hand" : ""}</small></button>`).join("")}</div></div>` : "";
+  const aimHTML = fire.canAim
+    ? `<div class="fire-row"><span class="fire-label">Aim<small>each: +Prep, +${gunInfo().aimBonus + GUN_RULES.aimExtraPlus} To-Hit, +1 PER die</small></span>
+        <div class="fire-stepper"><button type="button" data-aim="-1" aria-label="Aim less">−</button><b data-aims>0</b><button type="button" data-aim="1" aria-label="Aim more">+</button></div></div>`
+    : `<div class="fire-row locked"><span class="fire-label">Aim</span><span class="fire-lock">🔒 Unlocks at Perception 4</span></div>`;
+  const extraHTML = `<div class="fire-controls">
+      ${gunsHTML}${aimHTML}
+      <div class="fire-row"><span class="fire-label">Hands</span><div class="fire-seg" data-hands></div></div>
+      <div class="fire-row"><span class="fire-label">Reload after<small>+${GUN_RULES.reloadSeconds}s Recovery</small></span><div class="fire-seg" data-reload></div></div>
+    </div>
+    <div class="vector-roll-summary" data-fire-summary></div>`;
+  const update = (node) => {
+    const g = gunInfo();
+    const plan = combat.firePlan(unit, pick);
+    const hands = node.querySelector("[data-hands]");
+    if (g.hands === 2) hands.innerHTML = `<span class="fire-fixed">Two-handed weapon</span>`;
+    else hands.innerHTML = `<button type="button" data-two="0" class="${pick.twoHanded ? "" : "on"}">One hand</button><button type="button" data-two="1" class="${pick.twoHanded ? "on" : ""}" ${plan.ok && combat.canTwoHand(unit, plan.gun) ? "" : "disabled"}>Two hands <small>+${g.twoHandBonus} To-Hit</small></button>`;
+    const ammo = ammoCount(c, g.ammo);
+    node.querySelector("[data-reload]").innerHTML = `<button type="button" data-rel="0" class="${pick.reload ? "" : "on"}">No</button><button type="button" data-rel="1" class="${pick.reload ? "on" : ""}" ${ammo > 0 ? "" : "disabled"}>Yes <small>${ammo} ${g.ammo} left</small></button>`;
+    node.querySelectorAll("[data-gun]").forEach((b) => b.classList.toggle("on", b.dataset.gun === pick.gunUid));
+    const aims = node.querySelector("[data-aims]");
+    if (aims) aims.textContent = String(pick.aims);
+    const sum = node.querySelector("[data-fire-summary]");
+    if (!plan.ok) { sum.innerHTML = `<div class="note">${escapeHtml(plan.error)}</div>`; return; }
+    const pf = plan.profile;
+    const T = plan.target.character;
+    const phase = combat.effectivePhase(plan.target);
+    const dodgeMod = CONFIG.dodgeModifierByPhase[phase] ?? 0;
+    const mods = [`Gun ${pf.mods.GUN}`, pf.mods.AIM ? `Aim +${pf.mods.AIM}` : "", pf.mods.TWO ? `Two hands +${pf.mods.TWO}` : "", pf.mods.RNG ? `Range ${pf.mods.RNG} (${pf.between} hex between)` : ""].filter(Boolean).join(" · ");
+    const t = plan.timing;
+    const line = (a, b) => `<div class="line"><span>${escapeHtml(a)}</span><b>${escapeHtml(b)}</b></div>`;
+    sum.innerHTML = line("To-Hit", `DEX ${diceText(attributeDice(c, "DEX"))}${pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)}` : ""} · keep 2 + Firearms ${c.skills.Firearms || 0} · ${mods} = ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}`)
+      + line("vs Dodge", `${T.name}: REA ${diceText(attributeDice(T, "REA"))} · keep 2 + Dodge ${T.skills?.Dodge || 0} · ${PHASE_NAMES[phase] || phase} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}`)
+      + line("Damage", `${diceText(pf.damageDice)} × ${fmt(1 + 0.1 * attributeRating(c, "PER") * (attributeRating(c, "PER") - 1), 1)} PER`)
+      + line("Timing", `Prep ${fmt(t.preparation.seconds, 2)}s · Exec ${fmt(t.execution.seconds, 2)}s · Rec ${fmt(t.recovery.seconds, 2)}s = ${fmt(t.total, 1)}s`)
+      + line("Magazine", `${g.mag}/${g.magazine} ${g.ammo}${plan.draw ? " · draws from the holster (+1s)" : " · in hand"}`)
+      + `<div class="note">The shot fires ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s after you commit. You'll roll To-Hit then (and can spend Exertion).</div>`;
+  };
+  openPrompt({
+    kind: "attack",
+    key: `attack:${unitId}`,
+    kicker: "Fire Gun",
+    title: `${gunInfo().name}`,
+    target: null,
+    lines: [],
+    targets: fire.targets.map((id) => ({ id, label: combat.unit(id).character.name })),
+    selectedTarget: pick.targetId,
+    extraHTML,
+    option: null,
+    confirmLabel: "Fire!",
+    cancelLabel: "Cancel",
+    onMount: (node) => {
+      node.querySelector("[data-target]")?.addEventListener("change", (e) => { pick.targetId = e.target.value; update(node); });
+      node.querySelector(".fire-controls").addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (!b || b.disabled) return;
+        if (b.dataset.gun) { pick.gunUid = b.dataset.gun; pick.twoHanded = false; }
+        if (b.dataset.aim) pick.aims = Math.max(0, Math.min(GUN_RULES.maxAims, pick.aims + Number(b.dataset.aim)));
+        if (b.dataset.two) pick.twoHanded = b.dataset.two === "1";
+        if (b.dataset.rel) pick.reload = b.dataset.rel === "1";
+        update(node);
+      });
+      update(node);
+    },
+    onConfirm: ({ targetId }) => {
+      const result = combat.choose(unitId, { id: "fire", ...pick, targetId: targetId || pick.targetId });
+      app.sel = null;
+      app.sig = "";
+      if (result && result.ok === false) combat.log(result.error, { kind: "warn" });
+    },
+    onCancel: () => { app.sel = null; app.sig = ""; },
+  });
+}
+
 function openDefensePrompt(p) {
   const target = combat.unit(p.targetId);
   const attacker = combat.unit(p.attackerId);
@@ -788,7 +901,7 @@ function openToHitPrompt(p) {
     kind: "tohit",
     urgent: true, // red: the game is waiting for this player
     key: `tohit:${p.attackerId}:${p.targetId}:${p.batchId}`,
-    kicker: "Punch lands · roll To-Hit",
+    kicker: p.profile?.kind === "gun" ? `${p.profile.name} fires · roll To-Hit` : "Punch lands · roll To-Hit",
     title: `${A.name} → ${target.character.name}`,
     target: `${target.character.name} is in ${PHASE_NAMES[phase] || phase} (Dodge ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}${phase === "recovery" ? ", drops high die" : ""})`,
     lines: [
@@ -863,7 +976,7 @@ function watchHTML() {
   if (p?.type === "decision") {
     const who = combat.unit(p.unitId);
     status = `<b>${escapeHtml(who.character.name)}</b> is choosing an action. ${whoAnswers(who)}`;
-  } else if (p?.type === "resolution") status = `Resolving ${escapeHtml(combat.unit(p.attackerId).character.name)}'s Punch…`;
+  } else if (p?.type === "resolution") status = `Resolving ${escapeHtml(combat.unit(p.attackerId).character.name)}'s ${p.profile?.kind === "gun" ? "shot" : "Punch"}…`;
   if (!unit) return `<div class="status-line">${status}</div>`;
   const c = unit.character;
   if (unit.defeated) return `<div class="turn-row"><span class="prompt">${escapeHtml(c.name)} is down</span></div><div class="status-line">${status}</div>`;
@@ -879,7 +992,7 @@ function watchHTML() {
       <div class="status-line">${status || `Decision fills in ${fmt(100 / decisionSpeed(c), 1)}s (REA ${attributeRating(c, "REA")} + Initiative ${c.skills.Initiative}).`}</div>`;
   }
   const timing = unit.action.detail;
-  const name = unit.action.id === "punch" ? "Punch" : "Move";
+  const name = actionName(unit.action.id);
   const stop = unit.action.id === "move" && controls(unit) ? `<div class="gm-row" style="justify-content:flex-start"><button class="chip-btn go" data-stop type="button">Stop here</button></div>` : "";
   return `<div class="turn-row"><span class="prompt">${escapeHtml(c.name)} · ${name}</span><span class="secs" data-live="phase"></span></div>
     <div class="sw-row" style="margin-top:8px">
@@ -979,6 +1092,12 @@ function onActionTap(actionId) {
     openAttackPrompt(unitId);
     return;
   }
+  if (actionId === "fire") {
+    app.sel = { unitId, actionId: "fire", dest: null, destHex: null };
+    app.sig = "";
+    openFirePrompt(unitId);
+    return;
+  }
   if (app.sel?.unitId === unitId && app.sel.actionId === actionId) {
     if (actionId === "move" && !app.sel.dest) return;
     const result = combat.choose(unitId, actionId === "move" ? { id: "move", dest: app.sel.dest } : { id: actionId });
@@ -1013,7 +1132,7 @@ function updateLive() {
     const before = order.slice(0, Math.max(0, idx)).reduce((sum, ph) => sum + (t[ph] || 0), 0);
     const resolving = unit.awaitingResolution || unit.finishedExecution;
     const elapsed = resolving ? t.preparation + t.execution : before + (unit.elapsed || 0);
-    r.sw.innerHTML = stopwatchSVG({ timing: t, elapsed, label: unit.action.id === "punch" ? "Punch" : "Move" });
+    r.sw.innerHTML = stopwatchSVG({ timing: t, elapsed, label: actionName(unit.action.id) });
     r.rows.innerHTML = `<div class="act">${resolving ? "resolving…" : phaseLabel[unit.phase] || ""}</div>${phaseRows(unit.action.detail, resolving ? "recovery" : unit.phase, resolving ? 0 : unit.elapsed)}<div class="causes">${causesLine(unit.action.detail)}</div>`;
     r.phase.textContent = phaseLabel[unit.phase] || "";
   }
@@ -1433,12 +1552,27 @@ function equipmentHTML(c) {
     ? `<div class="equip-track" title="The order a hit meets your armor"><span class="equip-track-label">Hits meet:</span>${armorChipsHTML(track, { broken: true })}<span class="equip-track-then">then ○ Stability, ✕ Core</span></div>`
     : "";
   // Owned but not worn: wearables with a Wear button, then other items.
-  const spare = items.filter((i) => i.uid && !wornUids.has(i.uid));
+  // Holsters: two hips. Guns go in here to be drawn in a fight.
+  const holstered = holsteredGuns(view);
+  const holsteredUids = new Set(Object.values(holstered).map((i) => i.uid));
+  const magText = (i) => { const w = WEAPONS[i.weapon]; return w ? `${w.ammo} · ${i.mag || 0}/${w.magazine} loaded${w.hands === 2 ? " · two-handed" : ""}` : ""; };
+  const holsterRow = (slot) => {
+    const i = holstered[slot];
+    return `<div class="equip-slot ${i ? "on" : ""}"><span class="equip-slot-name">${HOLSTER_NAMES[slot]}</span>
+      ${i ? `${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${magText(i)}</small></span>
+        ${unlocked ? `<button type="button" class="chip-btn" data-unwear="${slot}">Take out</button>` : ""}`
+        : `<span class="equip-empty">empty holster</span>`}</div>`;
+  };
+  const freeHolster = HOLSTER_SLOTS.find((s) => !holstered[s]);
+  const spare = items.filter((i) => i.uid && !wornUids.has(i.uid) && !holsteredUids.has(i.uid));
   const other = items.filter((i) => !i.uid);
-  const spareRow = (i) => `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${SLOT_NAMES[i.slot]}</small><span class="cm-pts">${armorChipsHTML(i.points, { broken: true })}</span></span>
+  const spareRow = (i) => i.slot === "holster"
+    ? `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>Holster · ${magText(i)}</small></span>
+      ${unlocked && freeHolster ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${freeHolster}">Holster</button>` : ""}</div>`
+    : `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${SLOT_NAMES[i.slot]}</small><span class="cm-pts">${armorChipsHTML(i.points, { broken: true })}</span></span>
     ${unlocked ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${i.slot}">Wear</button>` : ""}</div>`;
-  const otherRow = (i) => `<div class="equip-item">${art(i)}<b>${escapeHtml(i.name)}</b><small>${i.amount > 1 ? `×${i.amount}` : ""}${i.kind && i.kind !== "Item" ? ` ${escapeHtml(i.kind)}` : ""}</small></div>`;
-  const lockNote = mine && !unlocked ? `<div class="equip-lock">🔒 Armor is locked during a fight. Change it between fights.</div>` : "";
+  const otherRow = (i) => `<div class="equip-item">${art(i)}<b>${escapeHtml(i.name)}</b><small>${i.ammo ? `${i.amount} round${i.amount === 1 ? "" : "s"}` : i.amount > 1 ? `×${i.amount}` : ""}${i.kind && i.kind !== "Item" ? ` ${escapeHtml(i.kind)}` : ""}</small></div>`;
+  const lockNote = mine && !unlocked ? `<div class="equip-lock">🔒 Armor and holsters are locked during a fight. Change them between fights.</div>` : "";
   return `<div class="setting"><div>Karma${exploreShop() ? "<small>Explore Features: each fighter starts with 100 Karma to try Cart Mart.</small>" : ""}</div><div><b>${view.karma || 0}</b></div></div>
     ${shopper ? `<button type="button" class="cm-shop-btn" data-shop>${cartMartLogoSVG(64)}<span>${cartMartWordmark()}<small>Shop Cart Mart · drone delivery to wherever you are!</small></span></button>` : ""}
     ${orders.length ? `<div class="equip-head">On the way</div>${orders.map((o) => `<div class="equip-order"><span><span class="cm-heli">🚁</span> ${o.lines.map((l) => `${l.color ? `${escapeHtml(l.color)} ` : ""}${escapeHtml(l.name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</span><span data-eta-arrive="${o.arriveAt}">…</span></div>`).join("")}` : ""}
@@ -1446,6 +1580,8 @@ function equipmentHTML(c) {
     ${lockNote}
     <div class="equip-slots">${ARMOR_SLOTS.map(slotRow).join("")}</div>
     ${orderLine}
+    <div class="equip-head">Holsters</div>
+    <div class="equip-slots">${HOLSTER_SLOTS.map(holsterRow).join("")}</div>
     ${spare.length ? `<div class="equip-head">Owned · not worn</div><div class="equip-list">${spare.map(spareRow).join("")}</div>` : ""}
     ${other.length ? `<div class="equip-head">Other items</div><div class="equip-list">${other.map(otherRow).join("")}</div>` : ""}
     ${!items.length ? `<div class="setting"><div>Gear</div><div style="color:var(--muted)">Unarmed. No equipment yet.</div></div>` : ""}`;

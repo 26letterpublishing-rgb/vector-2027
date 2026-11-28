@@ -218,6 +218,9 @@ export class Combat {
     if (n > 0) {
       g.item.mag = g.mag + n;
       box.amount -= n;
+      // Remembered so the party roster can be charged after the fight.
+      const spent = (unit.character.ammoSpent ||= {});
+      spent[g.weapon.ammo] = (spent[g.weapon.ammo] || 0) + n;
       if (box.amount <= 0) unit.character.items = unit.character.items.filter((i) => i !== box);
     }
     this.log(`${unit.character.name} reloads the ${g.weapon.name}: ${g.item.mag}/${g.weapon.magazine}${n ? "" : " (no ammo)"}.`, { kind: "action", unitId: unit.id });
@@ -572,7 +575,7 @@ export class Combat {
       const inSight = living.filter((u) => this.lineOfFire(unit, u)).sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a));
       const fireable = guns.filter((g) => this.canFire(unit, g));
       const gunInfo = guns.map((g) => ({
-        uid: g.uid, name: g.weapon.name, color: g.item.color || null, drawn: g.drawn, mag: g.mag, magazine: g.weapon.magazine,
+        uid: g.uid, weapon: g.weapon.id, name: g.weapon.name, color: g.item.color || null, aimBonus: g.weapon.aimBonus || 0, drawn: g.drawn, mag: g.mag, magazine: g.weapon.magazine,
         ammo: g.weapon.ammo, hands: g.weapon.hands || 1, fireable: this.canFire(unit, g), twoHand: this.canTwoHand(unit, g),
         twoHandBonus: g.weapon.twoHandBonus || 0, reloadable: this.needsReload(unit, g), drawable: !g.drawn && this.freeHands(unit) >= (g.weapon.hands || 1),
       }));

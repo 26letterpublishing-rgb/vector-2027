@@ -20,9 +20,12 @@ export function setDiceColors(on) {
 export function colorsForRoll(spec) {
   const total = spec.sides.length;
   const exertion = spec.exertion || 0;
+  // Aimed shots: the extra PER dice sit just before the Exertion dice.
+  const extra = spec.extra?.count || 0;
   return spec.sides.map((_, i) => {
     if (i >= total - exertion) return EXERTION_DIE_COLOR;
     if (spec.damage) return DAMAGE_DIE_COLOR;
+    if (extra && i >= total - exertion - extra) return ATTRIBUTE_COLORS[spec.extra.attribute] || "#38ff9b";
     return ATTRIBUTE_COLORS[spec.attribute] || "#38ff9b";
   });
 }
