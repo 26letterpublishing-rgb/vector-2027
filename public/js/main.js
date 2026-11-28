@@ -676,6 +676,9 @@ function renderSheet() {
   } else if (tab === "vitals") {
     html = vitalsHTML(c);
     app.vitalsStart = performance.now();
+  } else if (tab === "actions") {
+    html = actionsHTML(c);
+    app.vitalsStart = performance.now();
   } else if (tab === "network") {
     html = `<div class="setting"><div>Network Profile<small>What the Network believes it can predict about you.</small></div><div style="color:#f2c94c">Vector Score 65%</div></div>
       <div class="sub" style="color:var(--muted);margin-top:8px;font-family:var(--mono);font-size:11px">More of this profile appears as the Vector Score falls. Not used in the naked-combat duel.</div>`;
@@ -706,7 +709,6 @@ function vitalsHTML(c) {
   const fillSeconds = CONFIG.atbThreshold / Math.max(0.01, decisionSpeed(c));
   const command = commandWindowSeconds(c);
   const speed = moveSpeed(c);
-  const punch = actionTiming(c, "punch");
   // A straight row of pointy-top hexes (flat-top rotated 90°) so they line up horizontally.
   const w = Math.sqrt(3) * DEMO_HEX_R;
   const rowW = w * DEMO_HEXES + 8;
@@ -718,7 +720,6 @@ function vitalsHTML(c) {
     }).join(" ");
     return `<polygon class="mh" points="${pts}"/>`;
   }).join("");
-  const row = (phase, label) => `<div><i style="background:${PHASE_COLORS[phase]}"></i>${label}<b>${fmt(punch[phase].seconds, 3)}s</b></div>`;
   return `
     <div class="vitals"><div class="marks">${marks}</div>
       <div class="sub" style="color:var(--muted)">Threshold ${hpThreshold(c) ?? "hidden"} per mark · Core penalty −${corePenalty(c)}</div></div>
@@ -735,16 +736,50 @@ function vitalsHTML(c) {
       <svg class="move-demo" viewBox="0 0 ${rowW.toFixed(1)} ${DEMO_HEX_R * 2 + 6}">${hexes}
         <g data-vital="walker"><g transform="rotate(0)"><svg x="-14" y="-14" width="28" height="28" viewBox="0 0 64 64" overflow="hidden" data-vital="walkerFrame"><image href="assets/sprites/${c.sprite}-256x64.png" width="256" height="64" preserveAspectRatio="none"/></svg></g></g>
       </svg>
-      <small>ceil(DEX ÷ 2) + Athletics. Walking ten hexes at real speed.</small></div>
-    <div class="vital"><div class="vital-head"><strong>Punch</strong><span>${fmt(punch.total, 2)}s total</span></div>
-      <div class="punch-demo"><svg viewBox="0 -22 100 122" data-vital="punch"></svg>
-        <div class="rows">${row("preparation", "Preparation")}${row("execution", "Execution")}${row("recovery", "Recovery")}
-          <small>Second hand runs at real speed.</small></div></div></div>`;
+      <small>ceil(DEX ÷ 2) + Athletics. Walking ten hexes at real speed.</small></div>`;
 }
 
-// Runs every frame while the Vitals tab is open.
+// ---------- Actions & Abilities tab ----------
+// Each phase shows the 235-point math that produces its time.
+function phaseMathHTML(c, phase) {
+  const spec = ACTIONS.punch.phases[phase];
+  const { pointsPerAttributeLevel: pa, pointsPerSkillLevel: ps, benchmarkPoints: bp, benchmarkReduction: br, minimumSeconds: min } = CONFIG.phaseReduction;
+  const a = attributeRating(c, spec.attribute);
+  const s = c.skills[spec.skill] ?? 0;
+  const points = pa * (a - 1) + ps * Math.max(0, s - 1);
+  const reduction = (br * points) / bp;
+  const raw = spec.base - reduction;
+  const final = Math.max(min, raw);
+  const floored = raw < min;
+  const label = { preparation: "Preparation", execution: "Execution", recovery: "Recovery" }[phase];
+  return `<div class="phase-math">
+    <div class="pm-head"><i style="background:${PHASE_COLORS[phase]}"></i>${label}<span>${spec.attribute} ${a} · ${spec.skill} ${s}</span><b>${fmt(final, 3)}s</b></div>
+    <div class="pm-line">points = ${pa}×(${spec.attribute} ${a} − 1) + ${ps}×(${spec.skill} ${s} − 1) = <b>${points}</b></div>
+    <div class="pm-line">reduction = ${br} × ${points} ÷ ${bp} = <b>${fmt(reduction, 3)}s</b></div>
+    <div class="pm-line">${fmt(spec.base, 2)}s base − ${fmt(reduction, 3)}s = ${fmt(raw, 3)}s${floored ? ` → <b>minimum ${fmt(min, 2)}s</b>` : ` → <b>${fmt(final, 3)}s</b>`}</div>
+  </div>`;
+}
+
+function actionsHTML(c) {
+  const punch = actionTiming(c, "punch");
+  const impact = punch.preparation.seconds + punch.execution.seconds;
+  return `
+    <div class="vital"><div class="vital-head"><strong>Punch</strong><span>${fmt(punch.total, 2)}s total · lands at ${fmt(impact, 2)}s</span></div>
+      <div class="punch-demo"><svg viewBox="0 -22 100 122" data-vital="punch"></svg>
+        <div class="rows">
+          <div>To-Hit <b>DEX + Melee + ${ACTIONS.punch.toHitAdvantage}</b></div>
+          <div>Damage <b>STR dice × ${fmt(1 + 0.1 * attributeRating(c, "STR") * (attributeRating(c, "STR") - 1), 1)}</b></div>
+          <div>Reach <b>same or adjacent hex</b></div>
+          <small>Second hand runs at real speed and pauses where the punch lands.</small></div></div>
+      ${phaseMathHTML(c, "preparation")}${phaseMathHTML(c, "execution")}${phaseMathHTML(c, "recovery")}
+      <small>Each Attribute level above 1 is worth ${CONFIG.phaseReduction.pointsPerAttributeLevel} points and each Skill level above 1 is worth ${CONFIG.phaseReduction.pointsPerSkillLevel}. ${CONFIG.phaseReduction.benchmarkPoints} points take ${CONFIG.phaseReduction.benchmarkReduction}s off a phase. No phase goes below ${fmt(CONFIG.phaseReduction.minimumSeconds, 2)}s.</small></div>
+    <div class="vital"><div class="vital-head"><strong>Abilities</strong><span>none yet</span></div>
+      <small>Abilities are earned at the end of sessions and will be listed here.</small></div>`;
+}
+
+// Runs every frame while the Vitals or Actions & Abilities tab is open.
 function updateVitals(now) {
-  if (!$("cabinet").classList.contains("open") || app.sheetTab !== "vitals") return;
+  if (!$("cabinet").classList.contains("open") || !["vitals", "actions"].includes(app.sheetTab)) return;
   const c = sheetUnit().character;
   const t = (now - (app.vitalsStart || now)) / 1000;
   const q = (name) => document.querySelector(`[data-vital="${name}"]`);

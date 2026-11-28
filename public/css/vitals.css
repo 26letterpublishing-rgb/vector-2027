@@ -40,3 +40,12 @@
 .punch-demo .rows div { display: flex; align-items: center; gap: 6px; }
 .punch-demo .rows i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
 .punch-demo .rows b { margin-left: auto; font-weight: 600; }
+
+/* Actions & Abilities: the timing math behind each phase */
+.phase-math { margin-top: 8px; padding: 7px 9px; border-radius: 8px; background: #0d1511; border: 1px solid #1d3b2a; }
+.phase-math .pm-head { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text); font-weight: 700; }
+.phase-math .pm-head i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.phase-math .pm-head span { color: var(--muted); font-weight: 500; font-size: 10.5px; }
+.phase-math .pm-head b { margin-left: auto; color: var(--amber); }
+.phase-math .pm-line { font-family: var(--mono); font-size: 10.5px; color: #9bb0a2; margin-top: 3px; white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
+.phase-math .pm-line b { color: #e4efe6; font-weight: 600; }

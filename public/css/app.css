@@ -287,7 +287,7 @@ button:disabled { cursor: default; }
 }
 .cabinet-tabs button {
   --tab: var(--green);
-  height: clamp(84px, calc((100vh - 200px) / 4), 160px);
+  height: clamp(84px, calc((100vh - 200px) / 5), 150px);
   border: 1px solid color-mix(in srgb, var(--tab) 45%, #1a2620); border-right: 0; border-radius: 12px 0 0 12px;
   background: linear-gradient(90deg, color-mix(in srgb, var(--tab) 14%, #0e1512), #0e1512);
   color: color-mix(in srgb, var(--tab) 80%, #ffffff); padding: 0;
@@ -297,6 +297,7 @@ button:disabled { cursor: default; }
 }
 .cabinet-tabs button[data-tab="attributes"] { --tab: #ad86ff; }
 .cabinet-tabs button[data-tab="vitals"] { --tab: #fb7185; }
+.cabinet-tabs button[data-tab="actions"] { --tab: #f5a742; }
 .cabinet-tabs button[data-tab="network"] { --tab: #f7d85b; }
 .cabinet-tabs button[data-tab="equipment"] { --tab: #45d7ff; }
 .cabinet-tabs button span { writing-mode: vertical-rl; transform: rotate(180deg); }
@@ -310,6 +311,7 @@ button:disabled { cursor: default; }
 .cabinet { --tab: var(--green); }
 .cabinet[data-tab="attributes"] { --tab: #ad86ff; }
 .cabinet[data-tab="vitals"] { --tab: #fb7185; }
+.cabinet[data-tab="actions"] { --tab: #f5a742; }
 .cabinet[data-tab="network"] { --tab: #f7d85b; }
 .cabinet[data-tab="equipment"] { --tab: #45d7ff; }
 .cabinet.open .cabinet-panel { border-left: 2px solid var(--tab); box-shadow: -10px 0 30px color-mix(in srgb, var(--tab) 12%, transparent); }

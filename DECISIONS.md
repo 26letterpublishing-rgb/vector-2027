@@ -23,6 +23,15 @@ These choices were needed to make the first build playable. Each is easy to chan
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 (q) — Actions & Abilities tab
+- New character-sheet tab **Actions & Abilities** (amber `#f5a742`, between Vitals
+  and Network). There are five tabs now, each about a fifth of the screen height.
+- The **Punch** stopwatch moved here from Vitals, along with To-Hit, Damage and
+  Reach. Each phase shows its math: points = 13×(Attribute − 1) + 10×(Skill − 1),
+  reduction = 1.99 × points ÷ 235, base − reduction, and the 0.1 s minimum when it
+  applies.
+- An **Abilities** section ("none yet") is a placeholder for end-of-session abilities.
+
 ## 2026-11-28 (p) — Dice only roll on "Roll for Me"
 - **Every dice roll now waits for Roll for Me:** To-Hit, Dodge and Damage each
   get a red popup when the game needs that roll, and the dice animate only after
