@@ -94,9 +94,10 @@ function iconShape(type, color, lost = false) {
 }
 
 // An icon painted onto the curved wall at angle t (degrees) and height y.
-function paintedIcon(t, y, scale, inner) {
+// minSin: how edge-on an icon may turn before it's not drawn.
+function paintedIcon(t, y, scale, inner, minSin = 0.18) {
   const s = Math.sin(rad(t));
-  if (t <= 0 || t >= 180 || s < 0.18) return "";
+  if (t <= 0 || t >= 180 || s < minSin) return "";
   const x = CX + RX * Math.cos(rad(t));
   const m = `matrix(${f(s * scale)} ${f(-K * Math.cos(rad(t)) * scale)} 0 ${f(scale)} ${f(x)} ${f(y)})`;
   return `<g transform="${m}">${inner}</g>`;
@@ -234,28 +235,21 @@ export function ringSVG(units, { rotation = 0, raise = {}, pops = [] } = {}) {
         const intactArmor = armor.filter((p) => !p.broken);
         const marks = [...intactArmor.map((p) => p.shape), ...Array(c.hp.stability).fill("S"), ...Array(c.hp.core).fill("C")];
         const threshold = intactArmor.length ? intactArmor[0].threshold : hpThreshold(c) ?? 1;
-        // A slice facing the front centres its 10 marks. A slice off to the
-        // side keeps the same size and spacing: its marks start at the edge
-        // nearest the viewer and wrap around the curve (squeezed by the wall's
-        // turn, like the front row's ends) until they pass out of sight.
-        const facesFront = main[0] <= 90 && main[1] >= 90;
-        const rPitch = pitch;
+        // Every slice lays its 10 marks out from its own centre, the same way.
+        // A slice turned to the side just shows whichever of them are on the
+        // strip of wall facing the viewer, squeezed as the wall turns away
+        // (Jason: "It should look like it's rotated out of view").
         const rScale = scale;
-        let restAngle;
-        if (facesFront) restAngle = angleFor;
-        else if (main[1] < 90) restAngle = (j) => main[1] - rPitch / 2 - j * rPitch;   // right side: wraps away to the right
-        else restAngle = (j) => main[0] + rPitch / 2 + j * rPitch;                     // left side: wraps away to the left
-        // As many as stay on this slice and still face the viewer.
-        let count = 0;
-        while (count < 10) {
-          const t = restAngle(count);
-          if (t < main[0] || t > main[1] || Math.sin(rad(t)) < 0.18) break;
-          count += 1;
-        }
+        // Angles wrapped into 0-360 (a slice whose centre is past 180 lays its
+        // row out beyond 360; unwrapped, those marks never showed).
+        const restAngle = (j) => ((angleFor(j) % 360) + 360) % 360;
+        const onShow = (t) => t >= main[0] && t <= main[1] && Math.sin(rad(t)) >= 0.06;
+        const count = 10;
         marks.slice(0, count).forEach((type, j) => {
+          if (!onShow(restAngle(j))) return;
           const t = restAngle(j);
           const [x, y] = P(t, RX, RY, top + DEPTH / 2);
-          const painted = paintedIcon(t, y, rScale, shadowed(type, false) + (j === 0 ? `<rect x="-6" y="-6" width="12" height="12" rx="3" fill="none" stroke="#fff" stroke-width=".7"/>` : ""));
+          const painted = paintedIcon(t, y, rScale, shadowed(type, false) + (j === 0 ? `<rect x="-6" y="-6" width="12" height="12" rx="3" fill="none" stroke="#fff" stroke-width=".7"/>` : ""), 0.06);
           if (!painted) return;
           icons += painted;
           if (j === 0 && Math.sin(rad(t)) > 0.5) {
@@ -266,7 +260,7 @@ export function ringSVG(units, { rotation = 0, raise = {}, pops = [] } = {}) {
           }
         });
         const hidden = marks.slice(count);
-        const tEnd = restAngle(Math.max(0, count - 1));
+        const tEnd = restAngle(count - 1);
         if (hidden.length && tEnd > 5 && tEnd < 175) {
           const sh = hidden.filter((x) => x === "shell").length;
           const sd = hidden.filter((x) => x === "shield").length;
