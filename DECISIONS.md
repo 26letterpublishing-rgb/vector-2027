@@ -34,6 +34,9 @@ handoffs where they disagree. Newest rulings at the top of each date.
   6 = 5.2, 7 = 4.5, **8 = 4.0**, 9 = 3.6, 10 = 3.2, 11 = 2.9, 12 = 2.7, 13 = 2.5,
   14 = 2.3, 15 = 2.1, **16 = 2.0 s**.
 - Beyond the duel range it keeps speeding up: about 1.7 s at x = 20.
+- **Expected range (Jason, 2026-11-28):** Skills rarely go past Level 6, so
+  x = REA + Initiative realistically tops out around 16 + 6 = 22 (about 1.5 s).
+  Very high values are not a design concern.
 - **Hard minimum: 1.0 s** (Jason, 2026-11-28). This matches "the minimum target for
   Decision is about 1 second" in Character Sheet and Attribute Unlocks r112526.
   No 2 s minimum exists in the documents. The floor is reached around x ≈ 31.
