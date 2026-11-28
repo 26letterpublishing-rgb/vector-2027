@@ -23,6 +23,21 @@ These choices were needed to make the first build playable. Each is easy to chan
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 (k) — Pre-placed fighters, GM drag, dice sound, stopwatch pause
+- **Fighters start on the map** (John at col 1 row 1, OP at col 6 row 2).
+  In GM view during setup the GM can **drag** either one to any hex (tapping a
+  card and then a hex still works). **Reset Combat** returns them to wherever the
+  last fight began, ready to start again. (Replaces "ask the GM to choose starting
+  hexes again" from Missing information §7.) Dragging during combat isn't allowed yet.
+- **Dice roll sound:** no audio *files* exist in the old Vector or Spaceship
+  Architect code. The dice sound was synthesized in Spaceship Architect
+  `character.js` `playDiceRollSound()` (a band-passed clatter plus 8 falling square
+  "bounce" ticks) through `audio-mix.js`'s "character" bus. It is copied exactly
+  and plays at the start of every dice roll via the roller's `onRollStart` hook.
+  It's quiet compared with the punch sounds (the same level as in Spaceship Architect).
+- **Vitals Punch stopwatch:** the second hand pauses 0.5 s at the end of
+  Execution (when the punch lands), then runs through Recovery.
+
 ## 2026-11-28 (j) — Attack sounds
 - Sounds are synthesized in the browser (`public/js/ui/sound.js`) in a 16-bit
   console style: coarse "sample-and-hold" noise, square and triangle tones, and

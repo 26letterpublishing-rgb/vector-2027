@@ -190,6 +190,80 @@ class SoundBoard {
     return this.enabled && this.ctx && this.ctx.state === "running";
   }
 
+  // ----- Dice roll sound: copied from Spaceship Architect -----
+  // character.js playDiceRollSound() + scheduleTone(), played through the
+  // same "character" bus as audio-mix.js destination(): gain x4, compressor
+  // (-10 dB threshold, knee 12, ratio 8, attack 3 ms, release 180 ms) and a
+  // +/-0.95 limiter.
+  characterBus() {
+    if (this.charBus) return this.charBus;
+    const ctx = this.ctx;
+    const gain = ctx.createGain();
+    gain.gain.value = 4;
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = -10;
+    compressor.knee.value = 12;
+    compressor.ratio.value = 8;
+    compressor.attack.value = 0.003;
+    compressor.release.value = 0.18;
+    const limiter = ctx.createWaveShaper();
+    limiter.curve = Float32Array.from({ length: 4097 }, (_, i) => {
+      const x = i / 2048 - 1;
+      return Math.max(-0.95, Math.min(0.95, x));
+    });
+    gain.connect(compressor);
+    compressor.connect(limiter);
+    limiter.connect(ctx.destination);
+    this.charBus = gain;
+    return gain;
+  }
+
+  scheduleTone(frequency, start, duration, gainValue, type = "sine") {
+    const audio = this.ctx;
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    const begins = audio.currentTime + start;
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency, begins);
+    gain.gain.setValueAtTime(0.0001, begins);
+    gain.gain.exponentialRampToValueAtTime(gainValue, begins + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, begins + duration);
+    oscillator.connect(gain).connect(this.characterBus());
+    oscillator.start(begins);
+    oscillator.stop(begins + duration + 0.02);
+  }
+
+  diceRoll() {
+    if (!this.ready()) return;
+    const audio = this.ctx;
+    const duration = 0.72;
+    if (!this.diceRollNoiseBuffer || this.diceRollNoiseBuffer.sampleRate !== audio.sampleRate) {
+      const length = Math.ceil(audio.sampleRate * duration);
+      this.diceRollNoiseBuffer = audio.createBuffer(1, length, audio.sampleRate);
+      const data = this.diceRollNoiseBuffer.getChannelData(0);
+      for (let index = 0; index < length; index += 1) {
+        const progress = index / length;
+        const clatter = index % Math.max(80, Math.floor(audio.sampleRate * 0.047)) < 90 ? 1.45 : 0.58;
+        data[index] = (Math.random() * 2 - 1) * Math.pow(1 - progress, 1.45) * clatter;
+      }
+    }
+    const source = audio.createBufferSource();
+    const filter = audio.createBiquadFilter();
+    const gain = audio.createGain();
+    source.buffer = this.diceRollNoiseBuffer;
+    filter.type = "bandpass";
+    filter.frequency.value = 1450;
+    filter.Q.value = 0.7;
+    gain.gain.setValueAtTime(0.055, audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + duration);
+    source.connect(filter).connect(gain).connect(this.characterBus());
+    source.start();
+    for (let bounce = 0; bounce < 8; bounce += 1) {
+      const start = 0.045 + bounce * 0.073 + Math.random() * 0.018;
+      this.scheduleTone(1040 - bounce * 72 + Math.random() * 110, start, 0.022, 0.016 * (1 - bounce / 10), "square");
+    }
+  }
+
   // Swoop then bash, back to back.
   hit({ critical = false } = {}) {
     if (!this.ready()) return;

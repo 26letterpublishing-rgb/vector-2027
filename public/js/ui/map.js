@@ -66,6 +66,14 @@ export class HexMap {
     this.introUntil = 0;
     this.buildHexes();
     svg.addEventListener("click", (event) => this.handleTap(event));
+    // GM drag: press on a character and drag it to another hex.
+    this.drag = null;
+    this.canDrag = () => false;
+    this.onDrop = () => {};
+    svg.addEventListener("pointerdown", (e) => this.dragStart(e));
+    svg.addEventListener("pointermove", (e) => this.dragMove(e));
+    svg.addEventListener("pointerup", (e) => this.dragEnd(e));
+    svg.addEventListener("pointercancel", () => { this.drag = null; });
     // Mouse: hovering for 5 s tilts the map; leaving flattens it.
     svg.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") this.holdSince = performance.now(); });
     svg.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") this.holdSince = null; });
@@ -145,11 +153,49 @@ export class HexMap {
     for (const { edge, corners } of this.cells) edge.setAttribute("points", this.edgePoints(corners, depth));
   }
 
-  handleTap(event) {
+  toWorld(event) {
     const point = this.svg.createSVGPoint();
     point.x = event.clientX;
     point.y = event.clientY;
-    const local = point.matrixTransform(this.world.getScreenCTM().inverse());
+    return point.matrixTransform(this.world.getScreenCTM().inverse());
+  }
+
+  enableDrag({ canDrag, onDrop }) {
+    this.canDrag = canDrag;
+    this.onDrop = onDrop;
+  }
+
+  dragStart(event) {
+    const unitId = event.target.closest?.("[data-unit]")?.dataset.unit;
+    if (!unitId || !this.canDrag(unitId)) return;
+    this.drag = { unitId, pos: this.toWorld(event), moved: false, startX: event.clientX, startY: event.clientY };
+    this.holdSince = null; // dragging a character never tilts the map
+    this.svg.setPointerCapture?.(event.pointerId);
+    this.svg.classList.add("dragging");
+    event.preventDefault();
+  }
+
+  dragMove(event) {
+    if (!this.drag) return;
+    this.drag.pos = this.toWorld(event);
+    if (Math.hypot(event.clientX - this.drag.startX, event.clientY - this.drag.startY) > 4) this.drag.moved = true;
+  }
+
+  dragEnd(event) {
+    if (!this.drag) return;
+    const { unitId, moved } = this.drag;
+    const hex = hexAt(this.board, this.toWorld(event));
+    this.drag = null;
+    this.svg.classList.remove("dragging");
+    if (moved) {
+      this.suppressClick = true; // the click that follows a drag isn't a tap
+      if (inBoard(this.board, hex)) this.onDrop(unitId, hex);
+    }
+  }
+
+  handleTap(event) {
+    if (this.suppressClick) { this.suppressClick = false; return; }
+    const local = this.toWorld(event);
     const hex = hexAt(this.board, local);
     if (inBoard(this.board, hex)) this.onHexTap(hex, local);
   }
@@ -176,7 +222,7 @@ export class HexMap {
 
   ensureToken(unit) {
     if (this.tokens.has(unit.id)) return this.tokens.get(unit.id);
-    const g = el("g", { class: "token" });
+    const g = el("g", { class: "token", "data-unit": unit.id });
     const base = el("circle", { r: 14, fill: unit.character.color, class: "token-base" });
     const ring = el("circle", { r: 19, class: "token-ring", stroke: "#2a3a30" });
     const spin = el("g");
@@ -210,7 +256,10 @@ export class HexMap {
       if (!unit.pos) { token.g.setAttribute("visibility", "hidden"); continue; }
       token.g.setAttribute("visibility", "visible");
       // Characters stay upright (not squashed) when the map tilts.
-      token.g.setAttribute("transform", `translate(${unit.pos.x.toFixed(2)} ${unit.pos.y.toFixed(2)})${upright}`);
+      // While the GM drags one, it follows the pointer.
+      const shown = this.drag?.unitId === unit.id && this.drag.moved ? this.drag.pos : unit.pos;
+      token.g.setAttribute("transform", `translate(${shown.x.toFixed(2)} ${shown.y.toFixed(2)})${upright}`);
+      token.g.classList.toggle("lifted", this.drag?.unitId === unit.id && this.drag.moved);
       // Turn the shortest way round toward the engine's heading.
       const goal = unit.facing || 0;
       if (token.heading == null) token.heading = goal;

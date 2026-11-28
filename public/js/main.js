@@ -55,6 +55,8 @@ const app = {
 const roller = new PhysicalDiceRoller({
   shell: $("diceRollShell"), stage: $("diceRollStage"), title: $("diceRollTitle"), subtitle: $("diceRollSubtitle"),
   result: $("diceRollResult"), actions: $("diceRollActions"), canvasHost: $("diceRollCanvas"),
+  // Dice clatter (Spaceship Architect's dice roll sound) on every roll.
+  onRollStart: () => sound.diceRoll(),
 });
 
 function maybeStartRoll() {
@@ -85,6 +87,20 @@ function maybeStartRoll() {
 
 // ---------- map ----------
 const map = new HexMap($("map"), board, { onHexTap });
+
+// Fighters start already on the map. The GM can drag them anywhere before
+// Begin Combat. Reset Combat puts them back where the last fight started.
+const DEFAULT_HEXES = { john: { col: 1, row: 1 }, op: { col: 6, row: 2 } };
+app.startHexes = { ...DEFAULT_HEXES };
+function placeStartingHexes() {
+  for (const [id, hex] of Object.entries(app.startHexes)) combat.place(id, hex);
+  app.sig = "";
+}
+placeStartingHexes();
+map.enableDrag({
+  canDrag: () => app.view === "gm" && combat.state.status === "setup",
+  onDrop: (unitId, hex) => { combat.place(unitId, hex); app.placing = unitId; app.sig = ""; },
+});
 
 function onHexTap(hex) {
   const s = combat.state;
@@ -181,7 +197,7 @@ function setupHTML() {
   };
   return `<div class="turn-row"><span class="prompt">set up the duel</span></div>
     <div class="setup-grid">${card("john")}${card("op")}</div>
-    <div class="hint">Tap a fighter, then tap a hex to place them. Each Rating sets every Attribute (cheapest dice) with every Skill at 1.</div>
+    <div class="hint">Drag a fighter on the map to move them (or tap a card, then a hex). Each Rating sets every Attribute (cheapest dice) with every Skill at 1.</div>
     <div class="action-row"><button class="act-btn wide ${combat.canBegin() ? "selected" : ""}" data-begin type="button" ${combat.canBegin() ? "" : "disabled"}><span class="name">Begin Combat</span></button></div>`;
 }
 
@@ -532,6 +548,7 @@ function renderMap(now) {
     if (app.sel.actionId === "move" && app.sel.dest) { dest = app.sel.destHex; preview = { from: unit.pos, to: app.sel.dest }; }
   }
   map.setHighlights({ targets, dest, placeable: s.status === "setup" && app.view === "gm", picking: app.sel?.actionId === "move" });
+  $("map").classList.toggle("can-drag", s.status === "setup" && app.view === "gm");
   map.render(s.units, now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview });
 }
 
@@ -686,7 +703,12 @@ function updateVitals(now) {
   // Punch: second hand sweeps the whole action, pauses, repeats.
   const punch = actionTiming(c, "punch");
   const total = punch.total;
-  const pT = t % (total + 0.7);
+  // The hand pauses for half a second at the end of Execution (the moment
+  // the punch lands), then continues through Recovery.
+  const impactAt = punch.preparation.seconds + punch.execution.seconds;
+  const IMPACT_PAUSE = 0.5;
+  const loopT = t % (total + IMPACT_PAUSE + 0.7);
+  const pT = loopT < impactAt ? loopT : loopT < impactAt + IMPACT_PAUSE ? impactAt : loopT - IMPACT_PAUSE;
   const sw = q("punch");
   if (sw) sw.innerHTML = stopwatchSVG({
     timing: { preparation: punch.preparation.seconds, execution: punch.execution.seconds, recovery: punch.recovery.seconds },
@@ -765,7 +787,10 @@ combat.on((event) => {
   }
   if (event.type === "victory") showBanner(event.side);
   if (event.type === "paused" || event.type === "reset" || event.type === "end") $("pauseBanner").classList.toggle("hidden", !combat.state.paused);
-  if (event.type === "reset") { showBanner(null); map.springIn(); app.placing = "john"; }
+  if (event.type === "begin") {
+    for (const u of combat.state.units) if (u.pos) app.startHexes[u.id] = combat.hexOf(u);
+  }
+  if (event.type === "reset") { showBanner(null); map.springIn(); app.placing = "john"; placeStartingHexes(); }
   if (["damage", "begin", "reset", "defeat"].includes(event.type) && $("cabinet").classList.contains("open")) renderSheet();
   app.sig = "";
 });
@@ -819,7 +844,7 @@ function frame(now) {
 }
 
 typeLogo();
-combat.log("VECTOR naked combat playtest. GM: place John Doe and OP Johnson, then Begin Combat.", { kind: "system" });
+combat.log("VECTOR naked combat playtest. GM: drag fighters to any hex, then Begin Combat.", { kind: "system" });
 requestAnimationFrame(frame);
 
 // Exposed for debugging in the browser console.

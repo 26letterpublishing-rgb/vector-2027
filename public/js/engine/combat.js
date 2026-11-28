@@ -160,7 +160,7 @@ export class Combat {
       restoreFighter(unit.character);
       Object.assign(unit, freshCombatFields(), { pos: null, facing: 0 });
     }
-    this.log("Combat reset. GM: place both fighters, then Begin Combat.", { kind: "system" });
+    this.log("Combat reset. GM: drag fighters to new hexes if you like, then Begin Combat.", { kind: "system" });
     this.emit({ type: "reset" });
   }
 

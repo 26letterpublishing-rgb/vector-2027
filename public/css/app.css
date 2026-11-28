@@ -129,6 +129,9 @@ button:disabled { cursor: default; }
 .token.flash .token-base { animation: tokenFlash .4s ease-out; }
 @keyframes tokenFlash { 0% { opacity: 1; r: 22; } 100% { opacity: .35; } }
 .token.selected .token-ring { filter: drop-shadow(0 0 4px #fff); }
+.map.can-drag .token { cursor: grab; }
+.map.dragging, .map.dragging .token { cursor: grabbing; }
+.token.lifted { filter: drop-shadow(0 6px 6px rgba(0, 0, 0, .7)); opacity: .92; }
 .attack-line { stroke: var(--magenta); stroke-width: 2; stroke-dasharray: 5 4; fill: none; animation: dash .6s linear infinite; }
 .move-line { stroke: var(--green); stroke-width: 1.5; stroke-dasharray: 3 4; fill: none; opacity: .8; animation: dash .9s linear infinite; }
 @keyframes dash { to { stroke-dashoffset: -18; } }
