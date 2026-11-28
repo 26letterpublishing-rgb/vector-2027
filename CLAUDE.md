@@ -1,8 +1,9 @@
 # Vector (Claude Code build): architecture notes
 
 Read `DECISIONS.md` first: Jason's rulings override the older handoffs in the
-parent folder. Do not modify anything outside this folder. `../Vector 2027/`
-is Codex's workspace: reading it to compare is allowed, never modify it.
+parent folder. Jason (2026-11-28): "I'm giving you full access to everything
+within The 2027 Vector Folder. Codex is no longer involved." This folder is
+the working build; `../Vector 2027/` is Codex's old build.
 
 ## Source documents (parent folder, read-only)
 - Dated `.txt` files (suffix `rMMDDYYYY`) are the source of truth.

@@ -103,7 +103,8 @@ async function handleApi(request, response, url) {
   const parts = url.pathname.split("/").filter(Boolean); // ["api", ...]
 
   if (parts[1] === "info" && request.method === "GET") {
-    return json(response, 200, { port: activePort, addresses: lanAddresses() });
+    // Online (Render) there's no Wi-Fi to share: players use the site's own address.
+    return json(response, 200, { port: activePort, addresses: process.env.RENDER ? [] : lanAddresses() });
   }
 
   if (parts[1] === "room" && parts.length === 2 && request.method === "POST") {
@@ -222,6 +223,8 @@ setInterval(() => {
 async function handle(request, response) {
   try {
     const url = new URL(request.url, "http://localhost");
+    // Render's health check (the existing vector-atb service probes /ping).
+    if (url.pathname === "/ping" || url.pathname === "/healthz") return json(response, 200, { ok: true, app: "vector" });
     if (url.pathname.startsWith("/api/")) return await handleApi(request, response, url);
     let path = decodeURIComponent(url.pathname);
     if (path.endsWith("/")) path += "index.html";
