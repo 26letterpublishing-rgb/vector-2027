@@ -1,6 +1,34 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { damagePlan, damageFontSize } from "../public/js/ui/damageshow.js";
+import { damagePlan, damageFontSize, damageTier, quakeSize } from "../public/js/ui/damageshow.js";
+import { computeDamage, damageMultipliers } from "../public/js/engine/rules.js";
+
+test("multipliers slam smallest first; the last shows the applied damage", () => {
+  const damage = computeDamage({ raw: 7, strRating: 2, critical: true, targetPhase: "recovery" });
+  const mults = damageMultipliers(damage, "recovery");
+  assert.deepEqual(mults.map((m) => `${m.key}${m.value}`), ["str1.2", "phase2", "crit2"]);
+  assert.equal(mults[1].label, "Recovery");
+  const plan = damagePlan({ amount: damage.applied, raw: 7, multipliers: mults, before: { stability: 3, core: 10 }, after: { stability: 0, core: 9 } });
+  assert.deepEqual(plan.steps.map((s) => s.shown), [8, 16, damage.applied]);
+  for (let i = 1; i < plan.steps.length; i += 1) assert.ok(plan.steps[i].at > plan.steps[i - 1].at);
+  assert.ok(plan.steps[0].at > plan.countMs, "a short pause after the dice total");
+  assert.ok(plan.marksAt > plan.steps[2].at, "damage is applied after the last slam");
+});
+
+test("×1 multipliers are skipped and a plain hit has no slams", () => {
+  const damage = computeDamage({ raw: 9, strRating: 1, critical: false, targetPhase: "decision" });
+  assert.deepEqual(damageMultipliers(damage, "decision"), []);
+  const plain = damagePlan({ amount: 9, raw: 9, multipliers: [], before: { stability: 3, core: 10 }, after: { stability: 0, core: 10 } });
+  const old = damagePlan({ amount: 9, before: { stability: 3, core: 10 }, after: { stability: 0, core: 10 } });
+  assert.equal(plain.steps.length, 0);
+  assert.equal(plain.marksAt, old.marksAt);
+});
+
+test("tiers and earthquakes escalate; past a million is its own tier", () => {
+  assert.deepEqual([5, 500, 5000, 500000, 5000000].map(damageTier), ["small", "big", "huge", "mythic", "cosmic"]);
+  const q = [5, 500, 5000, 500000, 5000000].map(quakeSize);
+  for (let i = 1; i < q.length; i += 1) assert.ok(q[i] > q[i - 1], q.join(", "));
+});
 
 test("marks break Stability first (from the end), then Core", () => {
   const plan = damagePlan({ amount: 12, before: { stability: 3, core: 10 }, after: { stability: 0, core: 8 } });

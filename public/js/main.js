@@ -1215,6 +1215,10 @@ function renderSheet() {
     html = `${xpLine}<div class="character-attribute-grid">${rows.map((k) => attributeCard(c, k, visible.length, spend)).join("")}</div>${footer}`;
   } else if (tab === "vitals") {
     html = vitalsHTML(c);
+    if (!guest && !ENCOUNTER) {
+      html += `<div class="setting dmg-preview"><div>Preview damage show<small>Explore Features only: plays a pretend hit on ${escapeHtml(c.name)} (no HP is really lost).</small></div>
+        <div class="dmg-preview-btns">${DAMAGE_PREVIEWS.map((p, i) => `<button class="btn" data-dmg-preview="${i}">${p.label}</button>`).join("")}</div></div>`;
+    }
     app.vitalsStart = performance.now();
   } else if (tab === "actions") {
     html = actionsHTML(c);
@@ -1236,6 +1240,9 @@ function renderSheet() {
   $("sheetBody").innerHTML = `<div class="fade-in">${html}</div>`;
   bindXpButtons($("sheetBody"));
   startProfileFx($("sheetBody"));
+  for (const btn of $("sheetBody").querySelectorAll("[data-dmg-preview]")) {
+    btn.addEventListener("click", () => previewDamage(sheetUnit(), DAMAGE_PREVIEWS[Number(btn.dataset.dmgPreview)]));
+  }
   const preview = $("sheetBody").querySelector("[data-np-preview]");
   preview?.addEventListener("input", () => {
     c.network.vectorScore = Number(preview.value);
@@ -1250,6 +1257,24 @@ function renderSheet() {
     setAtbColor(sheetUnit().id, picker.value);
     picker.nextElementSibling.style.background = picker.value;
   });
+}
+
+// Explore Features: pretend hits that show the multiplier slams at every size.
+const DAMAGE_PREVIEWS = [
+  { label: "Small", raw: 9, critical: false, multipliers: [{ key: "str", label: "Strength", value: 1.2 }, { key: "phase", label: "Recovery", value: 2 }] },
+  { label: "Thousands", raw: 420, critical: true, multipliers: [{ key: "phase", label: "Execution", value: 1.5 }, { key: "str", label: "Strength", value: 1.6 }, { key: "crit", label: "Critical", value: 2 }] },
+  { label: "6 figures", raw: 23000, critical: true, multipliers: [{ key: "phase", label: "Recovery", value: 2 }, { key: "crit", label: "Critical", value: 2 }, { key: "str", label: "Strength", value: 2.2 }] },
+  { label: "Millions", raw: 160000, critical: true, multipliers: [{ key: "phase", label: "Recovery", value: 2 }, { key: "crit", label: "Critical", value: 2 }, { key: "str", label: "Strength", value: 3 }] },
+];
+function previewDamage(unit, p) {
+  if (!unit || damageShow.active) return;
+  const amount = Math.floor(p.multipliers.reduce((v, m) => v * m.value, p.raw) + 1e-9);
+  const before = { ...unit.hp };
+  // Small hits break a few marks; the big ones knock the fighter down.
+  const after = amount < 100
+    ? { stability: Math.max(0, before.stability - 2), core: before.stability >= 2 ? before.core : Math.max(0, before.core - 1) }
+    : { stability: 0, core: 0 };
+  damageShow.play({ type: "damage", targetId: unit.id, amount, critical: p.critical, raw: p.raw, multipliers: p.multipliers, before, after, preview: true });
 }
 
 // Explore Features fighters: a stable made-up Network ID and demo ratings

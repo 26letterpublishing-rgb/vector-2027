@@ -184,6 +184,17 @@ export function computeDamage({ raw, strRating, critical, targetPhase }) {
   return { raw, str, crit, phase, exact, applied: Math.floor(exact + 1e-9) };
 }
 
+// The multipliers of one hit, for the damage show: every one that isn't ×1,
+// smallest first, so the biggest slams down last. On a tie the critical goes
+// last (it's the more dramatic one).
+export function damageMultipliers(damage, targetPhase) {
+  const list = [];
+  if (damage.str !== 1) list.push({ key: "str", label: "Strength", value: damage.str });
+  if (damage.phase !== 1) list.push({ key: "phase", label: String(targetPhase || "").replace(/^./, (c) => c.toUpperCase()), value: damage.phase });
+  if (damage.crit !== 1) list.push({ key: "crit", label: "Critical", value: damage.crit });
+  return list.map((m, i) => ({ m, i })).sort((a, b) => a.m.value - b.m.value || a.i - b.i).map(({ m }) => m);
+}
+
 // Erase Stability then Core marks. Each mark absorbs up to its Threshold
 // from this hit; any positive remainder erases the next mark.
 // While HTH is hidden (threshold null) each point of damage erases one mark.

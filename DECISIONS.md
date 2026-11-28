@@ -997,6 +997,35 @@ tick loop (~2156–2213), `interruptActiveTurn()` (~1554), `addProgress` (~1895)
   screen), which never deletes. Cards wait their turn: never over a roll
   window, the damage show or another card.
 
+## Damage multiplier slams (Balatro-style)
+Jason (2026-11-28): "the damage number to show like it does currently for
+the rolled dice damage, then after a very short pause, the lowest multiplier
+slaps down and the number gets bigger, then the next highest multiplier
+slaps down... The last multiplier will be the largest, and then the damage
+is applied." And: "similar to Balatro. The bigger the number, the more
+animation and 'earthquake' effects. Reserve the biggest animations for
+damages at 6 figures, but have a crazy over the top animation for damage
+that exceeds 6 figures."
+- The show opens on the dice total (counted up as before). After a short
+  pause each multiplier that isn't ×1 slams down as a chip above the number
+  (Strength, the target's phase, Critical), **smallest first**; the number
+  pumps up to the new value each time. On a tie the Critical goes last.
+  Then the ring turns and the HP marks break, as before.
+- Intermediate numbers are rounded down; the last one is always the applied
+  damage. A hit with no multipliers plays exactly as before.
+- Strength's multiplier counts as one of the slams (it's a multiplier in the
+  damage formula). Easy to drop if Jason prefers.
+- The Critical's rainbow and sparkle now arrive with its slam, not at the start.
+- Each slam has its own sound (deeper boom + a "ka-ching" that rises step
+  by step) and an earthquake that grows with the number.
+- Tiers: small < 100 · big 100+ · huge 1,000+ · **mythic 100,000+** (6
+  figures: the biggest normal effects, gold shockwaves, glow, the overlay
+  itself shakes) · **cosmic 1,000,000+** (over the top: spinning rays
+  from the number, a slow colour cycle (no strobing), the number wobbles,
+  longest earthquake, a power chord and sub drop).
+- Explore Features → a fighter's Vitals tab → **Preview damage show**:
+  Small, Thousands, 6 figures, Millions (pretend hits, no HP lost).
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

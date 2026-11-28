@@ -23,7 +23,8 @@ export function playShowAudio(plan, event) {
   if (!sound.ready()) return { stop() {} };
   const ctx = sound.ctx;
   const t0 = ctx.currentTime + 0.02;
-  const m = plan.magnitude;                       // 0 .. ~6
+  // The opening slam is the dice total; the multiplier slams below are louder.
+  const m = Math.log10(Math.max(1, plan.base ?? event.amount)); // 0 .. ~7
   const crit = Boolean(event.critical);
   const zero = !(event.amount > 0);
   const ms = (x) => t0 + x / 1000;
@@ -80,6 +81,13 @@ export function playShowAudio(plan, event) {
     nodes.push(src);
   };
 
+  const steps = plan.steps || [];
+  // Critical: a bright arpeggio sparkle on top (C6 E6 G6 C7 E7) and shimmer.
+  const sparkle = (at) => {
+    [1047, 1319, 1568, 2093, 2637].forEach((f, i) => tone("square", f, f, at + 0.04 + i * 0.045, 0.14, 0.07));
+    noise("highpass", 6000, 9000, 0.7, at + 0.05, 0.55, 0.12, { attack: 0.02 });
+  };
+
   // ---- 0.00 charge: riser while the number flies in ----
   noise("bandpass", 400, 4200 + m * 500, 1.6, ms(0), 0.24, 0.22 + m * 0.03, { attack: 0.18 });
   tone("square", 180, 520 + m * 60, ms(0), 0.22, 0.04, { attack: 0.16 });
@@ -107,12 +115,31 @@ export function playShowAudio(plan, event) {
         tone("sawtooth", f * (1 + detune / 1200), f * 0.94, slam + 0.03, 1.5, 0.07, { attack: 0.08 });
       }
     }
-    if (crit) {
-      // Critical: a bright arpeggio sparkle on top (C6 E6 G6 C7 E7) and shimmer.
-      [1047, 1319, 1568, 2093, 2637].forEach((f, i) => tone("square", f, f, slam + 0.04 + i * 0.045, 0.14, 0.07));
-      noise("highpass", 6000, 9000, 0.7, slam + 0.05, 0.55, 0.12, { attack: 0.02 });
-    }
+    if (crit && !steps.some((st) => st.key === "crit")) sparkle(slam);
   }
+
+  // ---- multiplier slams: each one heavier than the last ----
+  steps.forEach((st, i) => {
+    const at = ms(st.at);
+    const sm = Math.log10(Math.max(1, st.shown));
+    const level = Math.min(1.1, 0.5 + sm * 0.09);
+    tone("sine", 150 - sm * 10, 26, at, 0.35 + sm * 0.12, 0.8 * level, { clean: true, attack: 0.004 });
+    tone("square", 300 + i * 70, 60, at, 0.2, 0.26 * level);
+    noise("lowpass", 6000, 400, 0.8, at, 0.16 + sm * 0.03, 0.5 * level);
+    // A rising "ka-ching" so each step sounds higher than the last.
+    const f = 784 * Math.pow(1.26, i);
+    tone("square", f, f, at + 0.05, 0.09, 0.06);
+    tone("square", f * 1.5, f * 1.5, at + 0.11, 0.14, 0.05);
+    if (st.shown >= 1e5) noise("lowpass", 160, 60, 1.2, at + 0.02, 1.1 + (sm - 5) * 0.6, 0.55 * level, { clean: true, attack: 0.03 });
+    if (st.shown >= 1e6) {
+      // Over a million: a huge detuned chord swells and an extra sub drop.
+      for (const [fr, detune] of [[55, 0], [82.4, 4], [110, -5], [164.8, 6], [220, -3]]) {
+        tone("sawtooth", fr * (1 + detune / 1200), fr * 0.9, at + 0.03, 2.2, 0.07, { attack: 0.1 });
+      }
+      tone("sine", 70, 20, at + 0.25, 1.4, 0.8, { clean: true, attack: 0.01 });
+    }
+    if (st.key === "crit") sparkle(at);
+  });
 
   // ---- count-up ticks, then the lock chime ----
   if (!zero) {

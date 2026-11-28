@@ -14,7 +14,7 @@
 import { CONFIG, ACTIONS, COMING_SOON_ACTIONS, PRONE_ACTIONS } from "./config.js";
 import {
   actionTiming, attributeRating, attributeDice, skillLevel, decisionSpeed, commandWindowSeconds,
-  corePenalty, hpThreshold, resolveOpposed, computeDamage, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
+  corePenalty, hpThreshold, resolveOpposed, computeDamage, damageMultipliers, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
 } from "./rules.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
@@ -856,7 +856,10 @@ export class Combat {
           `vs T${threshold ?? 1}: broke ${applied.stabilityLost} ○ ${applied.coreLost} ✕${applied.excessIgnored ? ", excess ignored" : ""} · ${T.hp.stability}○ ${T.hp.core}✕ left`,
         ],
       });
-      this.emit({ type: "damage", attackerId: A.id, targetId: T.id, amount: damage.applied, critical: p.outcome.critical, before, after: { ...T.hp } });
+      this.emit({
+        type: "damage", attackerId: A.id, targetId: T.id, amount: damage.applied, critical: p.outcome.critical, before, after: { ...T.hp },
+        raw, multipliers: damageMultipliers(damage, p.targetPhase),
+      });
       if (applied.defeated) this.defeat(target);
       else if (damage.applied > 0 && ["preparation", "execution"].includes(target.phase) && !target.awaitingResolution && !target.finishedExecution) this.interrupt(target);
       this.afterAttack(attacker);

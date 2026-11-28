@@ -1,30 +1,74 @@
 // Damage show: after damage is rolled, every screen in the room stops for a
-// moment to show it. The number slams onto the screen (bigger damage, bigger
-// number), the Decision ring spins to the character who was hit, lifts and
-// grows, and the HP marks shatter one by one. The game clock waits until it
-// is over.
+// moment to show it. The rolled dice total slams onto the screen first. Then,
+// Balatro-style, each damage multiplier slams down one after another, smallest
+// first, and the number pumps up bigger each time, with the screen shaking
+// harder as it grows. After the last (largest) multiplier the damage is
+// applied: the Decision ring spins to the character who was hit, lifts and
+// grows, and the HP marks shatter one by one. The game clock waits until it is
+// over.
 //
-// Damage spans from single digits early on to hundreds of thousands late in
-// the game, so size and fury scale with the number's order of magnitude
-// (log10), and the font is also capped so the number always fits the screen.
+// Damage spans from single digits early on to millions late in the game, so
+// size and fury scale with the number's order of magnitude (log10), and the
+// font is also capped so the number always fits the screen. Tiers:
+//   small < 100 · big 100+ · huge 1,000+ · mythic 100,000+ (6 figures, the
+//   biggest "normal" effects) · cosmic 1,000,000+ (over the top).
 
 const fmtNumber = (n) => Math.round(n).toLocaleString("en-US");
+const fmtMult = (v) => (Math.round(v * 100) / 100).toString();
+
+export function damageTier(amount) {
+  if (!(amount > 0)) return "zero";
+  if (amount >= 1e6) return "cosmic";
+  if (amount >= 1e5) return "mythic";
+  if (amount >= 1e3) return "huge";
+  if (amount >= 100) return "big";
+  return "small";
+}
+
+// Earthquake strength (px) for a number: gentle for small hits, violent for
+// 6 figures, absurd past a million.
+export function quakeSize(amount) {
+  const m = Math.log10(Math.max(1, amount));
+  return 2 + m * m * 0.9 + (amount >= 1e6 ? 14 : 0);
+}
 
 // Pure timing plan for one damage event (exported for tests).
-export function damagePlan({ amount, before, after, critical = false }, { reduced = false } = {}) {
-  const magnitude = Math.log10(Math.max(1, amount));         // 0 .. ~6
+// event.raw and event.multipliers are optional: without them the show is the
+// original single slam of the final number.
+export function damagePlan({ amount, before, after, critical = false, raw, multipliers }, { reduced = false } = {}) {
+  const magnitude = Math.log10(Math.max(1, amount));         // 0 .. ~7
   const marks = [];
   for (let i = before.stability - 1; i >= after.stability; i -= 1) marks.push({ type: "S", index: i });
   for (let i = before.core - 1; i >= after.core; i -= 1) marks.push({ type: "C", index: i });
   const speed = reduced ? 0.6 : 1;
-  const ringAt = 380 * speed;                                // ring starts turning to the target
-  const marksAt = 1050 * speed;                              // first mark breaks (ring has arrived and lifted)
+
+  // The dice total counts up first, then each multiplier slams down.
+  const base = amount > 0 && Number.isFinite(raw) && raw > 0 ? raw : amount;
+  const mults = amount > 0 ? (multipliers || []) : [];
+  const countMs = Math.min(900, 350 + Math.log10(Math.max(1, base)) * 110) * speed;
+  const steps = [];
+  let running = base;
+  let at = countMs + 320 * speed;                              // the short pause after the dice total lands
+  mults.forEach((m, i) => {
+    running *= m.value;
+    const last = i === mults.length - 1;
+    const shown = last ? amount : Math.floor(running + 1e-9);
+    steps.push({ ...m, at, shown, last });
+    // Each slam gets a little more room than the one before (bigger numbers, bigger quakes).
+    at += (560 + Math.min(260, Math.log10(Math.max(1, shown)) * 40)) * speed;
+  });
+  const lastStep = steps[steps.length - 1];
+  const lead = lastStep ? lastStep.at + (lastStep.shown >= 1e6 ? 900 : lastStep.shown >= 1e5 ? 650 : 420) * speed : 0;
+
+  const ringAt = lead + 380 * speed;                           // ring starts turning to the target
+  const marksAt = lead + 1050 * speed;                         // first mark breaks (ring has arrived and lifted)
   const interval = marks.length ? Math.max(70, Math.min(190, 1000 / marks.length)) * speed : 0;
   const marksEnd = marksAt + marks.length * interval;
   const down = after.stability + after.core === 0 && before.stability + before.core > 0;
-  const hold = (700 + Math.min(900, magnitude * 150) + (critical ? 250 : 0) + (down ? 600 : 0)) * speed;
-  const end = Math.max(2000 * speed, marksEnd + hold);
-  return { magnitude, marks, ringAt, marksAt, interval, marksEnd, down, end, countMs: Math.min(900, 350 + magnitude * 110) * speed };
+  const cosmic = amount >= 1e6;
+  const hold = (700 + Math.min(1100, magnitude * 150) + (critical ? 250 : 0) + (down ? 600 : 0) + (cosmic ? 900 : 0)) * speed;
+  const end = Math.max(lead + 2000 * speed, marksEnd + hold);
+  return { magnitude, base, steps, countMs, stepCountMs: 260 * speed, lead, marks, ringAt, marksAt, interval, marksEnd, down, end };
 }
 
 // Font size in px: grows with the order of magnitude, capped to fit the width.
@@ -75,7 +119,7 @@ export class DamageShow {
     }
     const reduced = document.body.classList.contains("reduced") || matchMedia("(prefers-reduced-motion: reduce)").matches;
     const plan = damagePlan(event, { reduced });
-    this.show = { event, plan, start: performance.now(), broken: 0, reduced, exiting: false };
+    this.show = { event, plan, start: performance.now(), broken: 0, slammed: 0, reduced, exiting: false };
     this.show.audio = this.onStart(plan, event);
     this.stage();
   }
@@ -87,6 +131,7 @@ export class DamageShow {
     this.after = [];
     this.show = null;
     this.layer.classList.remove("on");
+    this.layer.className = "dmg-layer";
     this.layer.innerHTML = "";
     this.shakeTarget?.classList.remove("dmg-shake");
   }
@@ -94,47 +139,134 @@ export class DamageShow {
   // ---- the overlay: flash, number, label, sparks ----
   stage() {
     const { event, plan, reduced } = this.show;
-    const m = plan.magnitude;
-    const tier = event.amount <= 0 ? "zero" : m >= 5 ? "mythic" : m >= 3 ? "huge" : m >= 2 ? "big" : "small";
-    const size = damageFontSize(event.amount, innerWidth);
+    const first = plan.base;
+    // A critical with its own slam waits for that slam to turn rainbow.
+    const critNow = event.critical && !plan.steps.some((st) => st.key === "crit");
+    const finalSize = damageFontSize(event.amount, innerWidth);
     // The stage's bottom edge sits just over the ring's top, so the ring (which
     // grows during the show) stays visible underneath. Never off the top.
     const rect = this.anchor();
-    const stageHeight = size * 1.05 + 52;
+    const stageHeight = finalSize * 1.1 + 62 + (plan.steps.length ? 44 : 0);
     const y = Math.max(stageHeight + 8, rect ? rect.top - 4 : innerHeight * 0.35);
-    const label = event.amount <= 0 ? "no damage" : event.critical ? `<span class="crit-rainbow">Critical hit</span>` : "damage";
+    this.stageY = y;
     this.layer.innerHTML = `
-      <div class="dmg-flash ${event.critical ? "crit" : ""}"></div>
-      <div class="dmg-stage tier-${tier} ${event.critical ? "crit" : ""}" style="--size:${size.toFixed(0)}px;--y:${y.toFixed(0)}px;--mag:${m.toFixed(2)}">
-        <div class="dmg-kicker">${label} <span class="dmg-target">→ ${escape(this.getName(event.targetId))}</span></div>
+      <div class="dmg-flash ${critNow ? "crit" : ""}"></div>
+      <div class="dmg-aura"></div>
+      <div class="dmg-stage ${critNow ? "crit" : ""}" style="--y:${y.toFixed(0)}px">
+        <div class="dmg-kicker"><span class="dmg-label"></span> <span class="dmg-target">→ ${escape(this.getName(event.targetId))}</span></div>
+        <div class="dmg-mults"></div>
         <div class="dmg-num" data-text="0">0</div>
         <div class="dmg-sparks"></div>
       </div>`;
     this.layer.classList.add("on");
     this.numberEl = this.layer.querySelector(".dmg-num");
     this.stageEl = this.layer.querySelector(".dmg-stage");
-    if (event.amount > 0) this.sparks(reduced ? 8 : Math.round(14 + m * 11), event.critical);
-    if (!reduced && this.shakeTarget) {
-      this.shakeTarget.style.setProperty("--shake", `${(3 + m * 2.6).toFixed(1)}px`);
-      this.shakeTarget.classList.remove("dmg-shake");
-      void this.shakeTarget.offsetWidth;
-      this.shakeTarget.classList.add("dmg-shake");
+    this.labelEl = this.layer.querySelector(".dmg-label");
+    this.setLabel(event.amount <= 0 ? "no damage" : critNow ? "crit" : "damage");
+    this.setValue(first);
+    if (event.amount > 0) this.sparks(reduced ? 8 : Math.round(14 + Math.log10(Math.max(1, first)) * 11), critNow, false);
+    this.quake(first);
+  }
+
+  setLabel(kind) {
+    if (!this.labelEl) return;
+    this.labelEl.innerHTML = kind === "crit" ? `<span class="crit-rainbow">Critical hit</span>` : escape(kind);
+  }
+
+  // Size, tier and fury follow the number currently on screen.
+  setValue(value) {
+    const tier = damageTier(value);
+    const m = Math.log10(Math.max(1, value));
+    const st = this.stageEl;
+    if (!st) return;
+    for (const t of ["zero", "small", "big", "huge", "mythic", "cosmic"]) st.classList.toggle(`tier-${t}`, t === tier);
+    const size = damageFontSize(value, innerWidth);
+    st.style.setProperty("--size", `${size.toFixed(0)}px`);
+    // The number's centre, for the glow and the rays behind it.
+    if (this.stageY) this.layer.style.setProperty("--ny", `${(this.stageY - size * 0.55).toFixed(0)}px`);
+    st.style.setProperty("--mag", m.toFixed(2));
+    this.layer.classList.toggle("dmg-mythic", tier === "mythic" || tier === "cosmic");
+    this.layer.classList.toggle("dmg-cosmic", tier === "cosmic");
+    this.layer.style.setProperty("--mag", m.toFixed(2));
+  }
+
+  // Shake the whole screen; harder (and longer) the bigger the number.
+  quake(value) {
+    if (this.show.reduced || !this.shakeTarget || !(value > 0)) return;
+    const px = quakeSize(value);
+    const ms = 450 + Math.min(900, Math.log10(Math.max(1, value)) * 110) + (value >= 1e6 ? 500 : 0);
+    for (const el of [this.shakeTarget, value >= 1e5 ? this.layer : null]) {
+      if (!el) continue;
+      el.style.setProperty("--shake", `${px.toFixed(1)}px`);
+      el.style.setProperty("--shake-ms", `${ms.toFixed(0)}ms`);
+      el.classList.remove("dmg-shake");
+      void el.offsetWidth;
+      el.classList.add("dmg-shake");
     }
   }
 
-  sparks(count, critical) {
+  // One multiplier slams down: its chip lands, the number pumps up bigger.
+  slam(step) {
+    const { reduced } = this.show;
+    const box = this.layer.querySelector(".dmg-mults");
+    if (box) {
+      const chip = document.createElement("span");
+      chip.className = `dmg-mult key-${step.key}${step.last ? " last" : ""}`;
+      chip.innerHTML = `<b>×${fmtMult(step.value)}</b> ${escape(step.label)}`;
+      box.appendChild(chip);
+    }
+    if (step.key === "crit") {
+      this.stageEl?.classList.add("crit");
+      this.layer.querySelector(".dmg-flash")?.classList.add("crit");
+      this.setLabel("crit");
+    }
+    this.setValue(step.shown);
+    // Re-fire the flash and the pump animation.
+    const flash = this.layer.querySelector(".dmg-flash");
+    if (flash) { flash.classList.remove("again"); void flash.offsetWidth; flash.classList.add("again"); }
+    this.stageEl?.classList.remove("pump");
+    void this.stageEl?.offsetWidth;
+    this.stageEl?.classList.add("pump");
+    if (step.shown >= 1e5) this.shockwave(step.shown >= 1e6 ? 3 : 1);
+    if (step.shown >= 1e6) this.layer.classList.add("dmg-rays");
+    const m = Math.log10(Math.max(1, step.shown));
+    this.sparks(reduced ? 6 : Math.round(10 + m * 9 + (step.shown >= 1e6 ? 40 : 0)), step.key === "crit" || this.stageEl?.classList.contains("crit"), true);
+    this.quake(step.shown);
+  }
+
+  // Expanding rings from the number (6 figures and up).
+  shockwave(count) {
+    if (this.show.reduced || !this.stageEl) return;
+    for (let i = 0; i < count; i += 1) {
+      const ring = document.createElement("i");
+      ring.className = "dmg-wave";
+      ring.style.animationDelay = `${i * 140}ms`;
+      this.stageEl.appendChild(ring);
+      setTimeout(() => ring.remove(), 1400 + i * 140);
+    }
+  }
+
+  sparks(count, critical, add) {
     const box = this.layer.querySelector(".dmg-sparks");
+    if (!box) return;
     const colors = critical ? ["#ff355e", "#ffcf42", "#44f4a2", "#48c8ff", "#c15dff"] : ["#ff3fa4", "#ffb86b", "#ffffff", "#ff7ac8"];
+    const m = Number(this.stageEl?.style.getPropertyValue("--mag")) || this.show.plan.magnitude;
     let html = "";
-    for (let i = 0; i < Math.min(count, 90); i += 1) {
+    for (let i = 0; i < Math.min(count, 120); i += 1) {
       const angle = Math.random() * Math.PI * 2;
-      const dist = 60 + Math.random() * (120 + this.show.plan.magnitude * 50);
+      const dist = 60 + Math.random() * (120 + m * 60);
       const dx = Math.cos(angle) * dist;
       const dy = Math.sin(angle) * dist * 0.75;
-      const sz = 3 + Math.random() * (5 + this.show.plan.magnitude);
+      const sz = 3 + Math.random() * (5 + m);
       html += `<i style="--dx:${dx.toFixed(0)}px;--dy:${dy.toFixed(0)}px;--s:${sz.toFixed(1)}px;--c:${colors[i % colors.length]};--d:${(Math.random() * 120).toFixed(0)}ms;--r:${(Math.random() * 720 - 360).toFixed(0)}deg"></i>`;
     }
-    box.innerHTML = html;
+    if (add) {
+      const burst = document.createElement("span");
+      burst.className = "dmg-burst";
+      burst.innerHTML = html;
+      box.appendChild(burst);
+      setTimeout(() => burst.remove(), 1300);
+    } else box.innerHTML = html;
   }
 
   // ---- called every frame by the game ----
@@ -145,11 +277,25 @@ export class DamageShow {
     const { event, plan } = s;
     const t = now - s.start;
 
-    // Count up quickly to the final number (fast slot-machine roll).
+    // Multiplier slams that are due.
+    let done = 0;
+    while (done < plan.steps.length && t >= plan.steps[done].at) done += 1;
+    while (s.slammed < done) { this.slam(plan.steps[s.slammed]); s.slammed += 1; }
+
+    // The number on screen: the dice total counts up (fast slot-machine roll),
+    // then each slam rolls it quickly up to the new value.
     if (this.numberEl) {
-      const k = Math.min(1, t / plan.countMs);
-      const eased = 1 - Math.pow(1 - k, 3);
-      const text = fmtNumber(event.amount * eased);
+      let value;
+      if (!done) {
+        const k = Math.min(1, t / plan.countMs);
+        value = plan.base * (1 - Math.pow(1 - k, 3));
+      } else {
+        const step = plan.steps[done - 1];
+        const prev = done > 1 ? plan.steps[done - 2].shown : plan.base;
+        const k = Math.min(1, (t - step.at) / plan.stepCountMs);
+        value = prev + (step.shown - prev) * (1 - Math.pow(1 - k, 3));
+      }
+      const text = fmtNumber(value);
       if (this.numberEl.textContent !== text) { this.numberEl.textContent = text; this.numberEl.dataset.text = text; }
     }
 
@@ -162,7 +308,7 @@ export class DamageShow {
       const mark = plan.marks[s.broken];
       this.onMarkBreak(mark, s.broken);
       s.broken += 1;
-      this.stageEl?.classList.remove("thump");
+      this.stageEl?.classList.remove("thump", "pump");
       void this.stageEl?.offsetWidth;
       this.stageEl?.classList.add("thump");
       if (s.broken === plan.marks.length && plan.down) this.stageEl?.classList.add("down");
@@ -178,9 +324,10 @@ export class DamageShow {
       return p >= 0 && p <= 1 ? { ...mark, unitId: event.targetId, t: p } : null;
     }).filter(Boolean);
 
-    if (!s.exiting && t > plan.end - 380) { s.exiting = true; this.stageEl?.classList.add("exit"); this.layer.querySelector(".dmg-flash")?.classList.add("out"); }
+    if (!s.exiting && t > plan.end - 380) { s.exiting = true; this.stageEl?.classList.add("exit"); this.layer.querySelector(".dmg-flash")?.classList.add("out"); this.layer.classList.add("leaving"); }
     if (t >= plan.end) {
       this.layer.classList.remove("on");
+      this.layer.className = "dmg-layer";
       this.layer.innerHTML = "";
       this.shakeTarget?.classList.remove("dmg-shake");
       this.next();
