@@ -323,6 +323,19 @@ button:disabled { cursor: default; }
   color: #fff; box-shadow: inset 4px 0 0 var(--tab), 0 0 14px color-mix(in srgb, var(--tab) 35%, transparent);
 }
 .cabinet.open .cabinet-tabs button:not(.on) { opacity: .8; }
+/* Phones: while the sheet is closed, show one thin "Character" tab instead of
+   five (they reached too far into the play area). Opening it shows all tabs. */
+.cabinet-tabs .compact-tab { display: none; }
+@media (max-width: 700px) {
+  .cabinet:not(.open) .cabinet-tabs { width: 22px; }
+  .cabinet:not(.open) .cabinet-tabs button:not(.compact-tab) { display: none; }
+  .cabinet:not(.open) .cabinet-tabs .compact-tab {
+    display: grid; --tab: #ad86ff; height: 132px; font-size: 9.5px; letter-spacing: .16em;
+    border-radius: 10px 0 0 10px;
+  }
+  .cabinet.open .cabinet-tabs .compact-tab { display: none; }
+}
+
 /* The open panel picks up its tab's colour. */
 .cabinet { --tab: var(--green); }
 .cabinet[data-tab="attributes"] { --tab: #ad86ff; }

@@ -61,9 +61,11 @@
   <!-- Character sheet: filing-cabinet tabs that pull out from the right edge. -->
   <aside class="cabinet" id="cabinet" aria-label="Character sheet">
     <nav class="cabinet-tabs" id="cabinetTabs" role="tablist">
+      <!-- Phones: one thin tab while the sheet is closed. -->
+      <button type="button" class="compact-tab" data-tab="attributes" aria-label="Open character sheet"><span>Character</span></button>
       <button type="button" role="tab" data-tab="attributes"><span>Attributes</span></button>
       <button type="button" role="tab" data-tab="vitals"><span>Vitals</span></button>
-      <button type="button" role="tab" data-tab="actions"><span>Actions &amp; Abilities</span></button>
+      <button type="button" role="tab" data-tab="actions"><span>Abilities</span></button>
       <button type="button" role="tab" data-tab="network"><span>Network</span></button>
       <button type="button" role="tab" data-tab="equipment"><span>Equipment</span></button>
     </nav>

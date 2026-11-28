@@ -25,6 +25,14 @@ sounds for now, and confirmed red/black for CRITICAL FAIL.
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 (x) — Tab rename and phone tab
+- The "Actions & Abilities" tab is now labelled just **Abilities** (the two-line
+  label had spacing problems). Its contents are unchanged.
+- **Phones (screens 700 px wide or less):** while the sheet is closed, only one thin
+  violet **Character** tab shows on the right edge (the five tabs reached too far
+  into the play area). Tapping it opens the Attributes tab, and all five tabs then
+  appear along the panel as usual. Computers keep the five tabs at all times.
+
 ## 2026-11-28 (w) — Title shows what the game is waiting for
 - During combat, whenever the clock is frozen waiting on someone, the big
   VECTOR title is replaced by a red, pulsing line: "WAITING · <NAME>" over

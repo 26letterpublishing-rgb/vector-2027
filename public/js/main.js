@@ -697,7 +697,8 @@ function attributeCard(c, key, visibleCount) {
 function renderSheet() {
   const c = sheetUnit().character;
   const tab = app.sheetTab || "attributes";
-  $("sheetTitle").textContent = `${c.name} · ${c.team === "pc" ? "PC" : "NPC"} · ${tab}`;
+  const tabNames = { attributes: "attributes", vitals: "vitals", actions: "abilities", network: "network", equipment: "equipment" };
+  $("sheetTitle").textContent = `${c.name} · ${c.team === "pc" ? "PC" : "NPC"} · ${tabNames[tab] || tab}`;
   document.querySelectorAll("#cabinetTabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab && $("cabinet").classList.contains("open")));
   let html = "";
   if (tab === "attributes") {
