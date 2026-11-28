@@ -26,6 +26,8 @@ import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRat
 // between fights).
 export const GIFT_KINDS = ["XP", "Karma", "Reverence", "Restore", "Item", "Award"];
 export const REVERENCE_MAX = 10;
+// Placeholder abilities offered at each milestone (no effect yet).
+export const MILESTONE_ABILITIES = ["Ability 1", "Ability 2", "Ability 3"];
 
 async function post(url, body) {
   const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -83,6 +85,46 @@ export class LobbyHost {
       c.network ||= newNetwork();
       c.profile ||= cleanProfile({ thumbSeed: hashSeed(c.id) });
     }
+  }
+
+  // ---- Milestones (Jason, 2026-11-28; Workflow r11262026) ----
+  // The GM presses "Milestone Complete!": every PC chooses between three
+  // abilities or XP equal to the number of milestones completed so far. The
+  // abilities are placeholders ("Ability 1/2/3", no effect yet). A choice
+  // waits on the character until the player makes it (even if offline).
+  get milestoneKey() { return `vector.milestones.${this.code}`; }
+  get milestones() { return Number(localStorage.getItem(this.milestoneKey)) || 0; }
+
+  milestoneComplete() {
+    const n = this.milestones + 1;
+    localStorage.setItem(this.milestoneKey, String(n));
+    for (const c of Object.values(this.characters)) {
+      (c.pendingMilestones ||= []).push({ n, options: [...MILESTONE_ABILITIES] });
+    }
+    this.save();
+    this.broadcast();
+    this.onChange();
+    return n;
+  }
+
+  chooseMilestone(playerId, { n, pick }) {
+    const c = this.characters[playerId];
+    const entry = c?.pendingMilestones?.find((m) => m.n === n);
+    if (!entry) return;
+    let text;
+    if (pick === "xp") {
+      c.xp = (c.xp || 0) + n;
+      text = `+${n} XP`;
+    } else if (entry.options.includes(pick)) {
+      (c.abilities ||= []).push({ name: pick, milestone: n });
+      text = pick;
+    } else return;
+    c.pendingMilestones = c.pendingMilestones.filter((m) => m !== entry);
+    if (!c.pendingMilestones.length) delete c.pendingMilestones;
+    this.save();
+    this.send({ type: "milestone-done", n, text }, playerId);
+    this.broadcast();
+    this.onChange();
   }
 
   // ---- GM Network tab ----
@@ -158,6 +200,7 @@ export class LobbyHost {
 
   fromPlayer(playerId, message) {
     if (message.type === "check-result") return this.checkResult(playerId, message);
+    if (message.type === "milestone-choice") return this.chooseMilestone(playerId, { n: Number(message.n), pick: message.pick });
     if (message.type === "spend-xp") {
       // The GM's computer checks the price and applies it (players can't fake a sheet).
       const c = this.characters[playerId];
@@ -303,10 +346,10 @@ export class LobbyHost {
 
 export class LobbyGuest {
   // playerId: this tab's identity (see identity.js claimPlayerId).
-  constructor({ code, name, playerId, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased }) {
+  constructor({ code, name, playerId, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone }) {
     this.code = code.toUpperCase();
     this.name = name;
-    this.handlers = { onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased };
+    this.handlers = { onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone };
     this.playerId = playerId;
     this.players = [];
     this.characters = {};
@@ -346,6 +389,7 @@ export class LobbyGuest {
     else if (msg.type === "gift") this.handlers.onGift?.(msg);
     else if (msg.type === "message") this.handlers.onMessage?.(msg.text);
     else if (msg.type === "purchased") this.handlers.onPurchased?.(msg);
+    else if (msg.type === "milestone-done") this.handlers.onMilestoneDone?.(msg);
     else if (msg.type === "kicked") {
       this.status = "kicked";
       this.source?.close();
@@ -369,6 +413,12 @@ export class LobbyGuest {
     const c = this.character;
     if (c && (c.reverence || 0) >= amount) c.reverence -= amount;
     return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "spend-reverence", amount, reason } })
+      .catch((error) => this.handlers.onError?.(error.message));
+  }
+
+  // Pick a milestone reward: "xp" or one of the offered abilities.
+  chooseMilestone(n, pick) {
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "milestone-choice", n, pick } })
       .catch((error) => this.handlers.onError?.(error.message));
   }
 

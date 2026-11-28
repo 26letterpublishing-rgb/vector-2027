@@ -335,3 +335,7 @@ body.reduced .menu-backdrop, body.reduced .cover { animation: none; }
 /* Encounter tab: Command Window bonus. */
 .cw-field span { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; }
 .cw-field input { width: 90px; }
+/* Milestone Complete! (GM, Prompt & Give). */
+.milestone-card { border-color: rgba(255, 207, 66, .45); }
+.milestone-btn { border-color: #ffcf42 !important; background: rgba(60, 46, 10, .85) !important; color: #ffe680 !important; font-size: 17px; }
+.milestone-btn:hover { box-shadow: 0 0 14px rgba(255, 207, 66, .45); }

@@ -271,6 +271,45 @@ export function showReverenceCard(character, onDone = () => {}) {
   saveNote({ key: "reverence-unlocked", title: "Reverence unlocked", text: `${text}\nIt maxes out at 10. You'll find it at the top of your Abilities tab.` });
 }
 
+// "MILESTONE COMPLETE!" (the GM's end-of-session award): choose one of three
+// abilities (placeholders for now) or XP equal to the milestone's number.
+// onPick(pick) with "xp" or the ability name; closing without a choice leaves
+// it waiting (onLater).
+export function showMilestoneCard(character, { n, options }, { onPick, onLater = () => {} }) {
+  const color = "#ffcf42";
+  const title = "MILESTONE COMPLETE!";
+  let k = 0;
+  const letters = title.split(" ").map((word) => `<span class="word">${[...word].map((ch) => `<span style="--i:${k++}">${escapeHtml(ch)}</span>`).join("")}</span>`).join(" ");
+  const confetti = Array.from({ length: 50 }, (_, i) => {
+    const colors = [color, "#ffffff", "#ffe680", "#4ade80", "#48c8ff", "#ff7ac8"];
+    return `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * 0.6).toFixed(2)}s;--t:${(1.6 + Math.random() * 1.4).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg;--c:${colors[i % colors.length]};--w:${(5 + Math.random() * 6).toFixed(1)}px"></i>`;
+  }).join("");
+  let picked = false;
+  const { layer, close } = openModal(`
+    <div class="celebrate unlocked milestone" style="--attr:${color}" role="dialog" aria-label="${title}">
+      <div class="rays" aria-hidden="true"></div>
+      <div class="confetti" aria-hidden="true">${confetti}</div>
+      <div class="celebrate-card">
+        <h2 class="burst-title">${letters}</h2>
+        <div class="attr-title"><span class="attr-name">Milestone ${n}</span> <span class="attr-key">reward</span></div>
+        <p class="tagline">${escapeHtml(character?.name || "You")}, choose your reward.</p>
+        <div class="milestone-choices">
+          ${options.map((name) => `<button type="button" class="milestone-choice" data-pick="${escapeHtml(name)}"><b>${escapeHtml(name)}</b><small>a new ability (details coming later)</small></button>`).join("")}
+          <div class="milestone-or">or</div>
+          <button type="button" class="milestone-choice xp" data-pick="xp"><b>+${n} XP</b><small>one XP for every milestone so far</small></button>
+        </div>
+        <p class="fine">You can close this and choose later; it waits for you.</p>
+      </div>
+    </div>`, { onClose: () => { if (!picked) onLater(); } });
+  layer.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => {
+    picked = true;
+    sound.unlockFanfare();
+    onPick(b.dataset.pick);
+    close();
+  }));
+  sound.raiseChime();
+}
+
 // A simple popup (GM message, gift, check result).
 export function showNotice(title, text, color = "#4ade80", kicker = "") {
   const { layer, close } = openModal(`

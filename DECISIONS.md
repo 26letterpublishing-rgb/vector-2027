@@ -25,6 +25,22 @@ sounds for now, and confirmed red/black for CRITICAL FAIL.
 Jason's answers to questions raised by Claude Code. These override older
 handoffs where they disagree. Newest rulings at the top of each date.
 
+## 2026-11-28 — Milestone Complete! (end-of-session award)
+Jason: the GM needs a "Milestone Complete!" button. It prompts every player to choose between
+three abilities and an XP award equal to the number of times the GM has pressed it. (Workflow
+r11262026: the abilities are placeholders "Ability 1, 2, 3" with no effect for now.)
+- **GM:** a gold **🏆 Milestone Complete!** button at the top of **Prompt & Give** (asks first).
+  - It shows how many milestones are done and lists who is still choosing.
+  - The count is kept per room on the GM's computer.
+- **Players:** a **MILESTONE COMPLETE!** card with Ability 1, Ability 2, Ability 3, or **+N XP**,
+  where N is the milestone's number (milestone 3 offers 3 XP).
+  - The choice waits on the character, so a player who is offline (or closes the card) gets it
+    later. A "Milestone N reward waiting · Choose" button sits on their home screen.
+  - Several waiting milestones are offered one after another.
+- **Applying:** the GM's computer applies the pick. XP goes to Spend XP. An ability is listed on
+  the **Abilities** tab with its milestone ("no effect yet").
+- Separate from the Network tab's "New session" button (Vector Score drop).
+
 ## 2026-11-28 — Attribute definitions: Jason's review
 - **Willpower** says what it's rolled for (holding your nerve: fear, pressure, temptation,
   pushing on), then literally "It also unlocks...." (Jason), a teaser. Its rows are the

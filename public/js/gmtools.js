@@ -199,8 +199,16 @@ function promptHTML(ui) {
     return `<div class="check-row"><span><b>${escapeHtml(k.name)}</b> · ${k.attr}${k.skill ? ` + ${escapeHtml(k.skill)}` : ""}${k.dc ? ` vs ${k.dc}` : " (open)"}${k.text ? `<small>${escapeHtml(k.text)}</small>` : ""}</span><span>${res}</span></div>`;
   }).join("");
   const noParty = !Object.keys(h.characters).length;
+  // Milestone: who still has a reward to choose.
+  const waiting = partyEntries(ui).filter(({ c }) => c.pendingMilestones?.length);
+  const nextN = h.milestones + 1;
   return `<div class="gm-panel">
     ${noParty ? `<div class="empty">Prompts and rewards go to characters. None in the party yet.</div>` : ""}
+    <section class="tool-card milestone-card"><h2>Milestone <span class="count">${h.milestones ? `${h.milestones} completed` : "none yet"}</span></h2>
+      <p class="fine">At the end of a session: every player chooses one of three abilities (placeholders for now) or <b>${nextN} XP</b>, the number of milestones completed so far.</p>
+      <button class="menu-btn primary milestone-btn" type="button" data-milestone ${noParty ? "disabled" : ""}>🏆 Milestone Complete!<small>milestone ${nextN} · every player chooses a reward</small></button>
+      ${waiting.length ? `<div class="check-list">${waiting.map(({ c }) => `<div class="check-row"><span><b>${escapeHtml(c.name)}</b></span><span class="waiting">choosing a reward (${c.pendingMilestones.map((m) => `milestone ${m.n}`).join(", ")})…</span></div>`).join("")}</div>` : ""}
+    </section>
     <section class="tool-card"><h2>Prompt a check</h2>
       <div class="form-grid">
         <label class="field">Who<select data-p="to">${recipientOptions(ui)}</select></label>
@@ -316,6 +324,14 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
       say(`${template.name} saved to your NPC library.`);
     });
   }
+
+  // Milestone Complete!
+  root.querySelector("[data-milestone]")?.addEventListener("click", () => {
+    const n = h.milestones + 1;
+    if (!confirm(`Milestone ${n} complete? Every player chooses one of three abilities or ${n} XP.`)) return;
+    h.milestoneComplete();
+    say(`Milestone ${n} complete! Every player is choosing a reward.`);
+  });
 
   // Prompt & Give & Message
   const val = (sel) => root.querySelector(sel)?.value;

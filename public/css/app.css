@@ -720,3 +720,9 @@ body.reduced .dmg-num, body.reduced .dmg-num::before, body.reduced .dmg-num::aft
 .room-preview polygon { fill: rgba(201, 214, 205, .16); stroke: #c9d6cd; stroke-width: 1.5; stroke-dasharray: 4 3; pointer-events: none; }.room-preview line { stroke: #c9d6cd; stroke-width: 3; stroke-dasharray: 6 4; stroke-linecap: round; pointer-events: none; }
 .room-preview circle { fill: #c9d6cd; pointer-events: none; }
 .wall-layer .post { fill: #c9d6cd; stroke: #0a120d; stroke-width: 1; pointer-events: none; }
+/* Milestone reward waiting (home) and earned abilities (Abilities tab). */
+.home-xp.milestone { border-color: rgba(255, 207, 66, .5); background: rgba(50, 38, 8, .55); }
+.ability-list { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 6px; }
+.ability-row { display: flex; flex-direction: column; padding: 6px 8px; border-radius: 7px; border: 1px solid rgba(255, 207, 66, .35); background: rgba(40, 30, 8, .45); }
+.ability-row b { color: #ffe680; }
+.ability-row small { color: var(--muted); }

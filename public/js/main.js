@@ -30,7 +30,7 @@ import { diceColorsOn, setDiceColors, colorsForRoll } from "./ui/dicecolors.js";
 import { showRollConfirm, REROLL_COST } from "./ui/rollconfirm.js";
 import { startingHexes } from "./engine/npcs.js";
 import { LobbyGuest } from "./net/lobby.js";
-import { createPlayerPopups, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showReverenceCard, showTutorial, loadNotes, markNotesRead } from "./ui/playerui.js";
+import { createPlayerPopups, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showReverenceCard, showMilestoneCard, showTutorial, loadNotes, markNotesRead } from "./ui/playerui.js";
 import { attributeOptions, skillOption } from "./engine/advancement.js";
 
 
@@ -805,6 +805,10 @@ function watchHTML() {
 
 function bindActionBox(box) {
   box.querySelectorAll("[data-open-sheet]").forEach((n) => n.addEventListener("click", () => openSheet(n.dataset.openSheet)));
+  box.querySelector("[data-milestone-open]")?.addEventListener("click", () => {
+    app.milestoneShown.clear();
+    checkMilestones(lobbyClient?.character);
+  });
   box.querySelectorAll("[data-place]").forEach((n) => n.addEventListener("click", (e) => {
     if (e.target.closest("select")) return;
     app.placing = n.dataset.place; app.sig = "";
@@ -1454,8 +1458,16 @@ function actionsHTML(c) {
           <small>Second hand runs at real speed and pauses where the punch lands.</small></div></div>
       ${phaseMathHTML(c, "preparation")}${phaseMathHTML(c, "execution")}${phaseMathHTML(c, "recovery")}
       ${tier >= 4 ? `<small>Each Attribute level above 1 is worth ${CONFIG.phaseReduction.pointsPerAttributeLevel} points and each Skill level above 1 is worth ${CONFIG.phaseReduction.pointsPerSkillLevel}. ${CONFIG.phaseReduction.benchmarkPoints} points take ${CONFIG.phaseReduction.benchmarkReduction}s off a phase. No phase goes below ${fmt(CONFIG.phaseReduction.minimumSeconds, 2)}s.</small>` : ""}</div>
-    <div class="vital"><div class="vital-head"><strong>Abilities</strong><span>none yet</span></div>
-      <small>Abilities are earned at the end of sessions and will be listed here.</small></div>`;
+    ${abilitiesHTML(c)}`;
+}
+
+// Abilities chosen at milestones (placeholders with no effect yet).
+function abilitiesHTML(c) {
+  const list = c.abilities || [];
+  const waiting = c.pendingMilestones?.length || 0;
+  return `<div class="vital"><div class="vital-head"><strong>Abilities</strong><span>${list.length ? `${list.length} earned` : "none yet"}</span></div>
+    ${list.length ? `<div class="ability-list">${list.map((a) => `<div class="ability-row"><b>${escapeHtml(a.name)}</b><small>Milestone ${a.milestone} · no effect yet (details coming later)</small></div>`).join("")}</div>` : ""}
+    <small>${waiting ? `🏆 ${waiting} milestone reward${waiting === 1 ? "" : "s"} waiting to be chosen. ` : ""}When the GM completes a milestone, you choose a new ability or XP.</small></div>`;
 }
 
 // Runs every frame while the Vitals or Actions & Abilities tab is open.
@@ -1846,6 +1858,10 @@ async function startGuest(name) {
     },
     onEncounter: () => { app.lobbyRoom = true; if (!app.fightLive) combat.log("The GM is starting a fight…", { kind: "system" }); },
     onPurchased: (msg) => { if (app.purchase) app.purchase.result = msg; celebratePurchase(); },
+    onMilestoneDone: (msg) => queueCard((done) => {
+      showNotice(`Milestone ${msg.n} reward`, msg.text === `+${msg.n} XP` ? `You took ${msg.text}. Spend it on the Attributes tab of your character sheet.` : `You gained ${msg.text}. It's listed on your Abilities tab (no effect yet).`, "#ffcf42", lobbyClient?.character?.name || "");
+      done();
+    }),
     ...popups,
   });
   guest = new GuestRoom({
@@ -1925,13 +1941,14 @@ function showPartyAtHome() {
   combat.state = { ...home.state, log: combat.state.log };
   guest.seat = me.id;
   afterRemoteState();
-  app.homeSig = JSON.stringify(party.map((c) => [c.id, c.xp, c.reverence, c.skills, Object.values(c.attributes).map((a) => [a.visible, a.dice])]));
+  app.homeSig = JSON.stringify(party.map((c) => [c.id, c.xp, c.reverence, c.skills, Object.values(c.attributes).map((a) => [a.visible, a.dice]), (c.pendingMilestones || []).map((m) => m.n), (c.abilities || []).length]));
   app.sig = "";
   if ($("cabinet").classList.contains("open")) renderSheet();
   hideJoinOverlay();
   checkInsight(me);
   checkExertion(me);
   checkReverence(me);
+  checkMilestones(me);
   checkTutorials(me, { inFight: false });
 }
 
@@ -1942,6 +1959,7 @@ function homeHTML() {
   const xp = me.xp || 0;
   return `<div class="turn-row"><span class="prompt"><span class="pulse-dot-inline"></span>waiting for the GM to start a fight</span></div>
     <div class="status-line">You are <b>${escapeHtml(me.name)}</b>. When the GM starts a fight, it begins right here.</div>
+    ${me.pendingMilestones?.length ? `<div class="home-xp milestone"><span>🏆 <b>Milestone ${me.pendingMilestones[0].n}</b> reward waiting</span><button class="chip-btn go" type="button" data-milestone-open>Choose ›</button></div>` : ""}
     ${xp ? `<div class="home-xp"><span><b>${xp} XP</b> to spend</span><button class="chip-btn go" type="button" data-open-sheet="attributes">Spend XP ›</button></div>` : ""}
     ${others.length ? `<div class="hint">Party: ${others.map((c) => `<b>${escapeHtml(c.name)}</b>`).join(", ")}</div>` : ""}`;
 }
@@ -2002,6 +2020,25 @@ function checkTutorials(c, { inFight }) {
   if (!inFight && (c.xp || 0) > 0) teach("tut-xp", "Spending XP",
     `Open the Attributes tab of your character sheet. Tap a die to grow it, or + to add a d4. Each purchase is +1 Rating.${tier >= 1 ? "\nSkills get pricier as their level rises, and cheaper when the Attribute that governs them is higher." : ""}`);
   // (Reverence is explained by its REVERENCE UNLOCKED card instead.)
+}
+
+// MILESTONE COMPLETE!: each reward waiting on this character gets its card
+// (one at a time). Closing it without choosing leaves it waiting; the home
+// panel has a button to reopen it.
+app.milestoneShown = new Set();
+function checkMilestones(c) {
+  for (const entry of c?.pendingMilestones || []) {
+    if (app.milestoneShown.has(entry.n)) continue;
+    app.milestoneShown.add(entry.n);
+    queueCard((done) => {
+      // Already chosen (e.g. on another device) by the time it's this card's turn?
+      if (!lobbyClient.character?.pendingMilestones?.some((m) => m.n === entry.n)) { done(); return; }
+      showMilestoneCard(lobbyClient.character, entry, {
+        onPick: (pick) => { lobbyClient.chooseMilestone(entry.n, pick); done(); },
+        onLater: () => { app.milestoneLater = true; done(); app.sig = ""; },
+      });
+    });
+  }
 }
 
 // REVERENCE UNLOCKED: once per character, after the GM's first award.
