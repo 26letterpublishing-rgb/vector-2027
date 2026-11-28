@@ -378,7 +378,7 @@ export function showDroneDelivery(orders, name = "", onDone = () => {}) {
         <h2>Your ${what} ${lines.length === 1 && lines[0].qty === 1 ? "has" : "have"} arrived! 📦</h2>
         ${art ? `<div class="cm-deliv-item">${art}</div>` : ""}
         <p>Delivered with love by <b>Cart Mart Drone #${droneNo}</b>${name ? ` to <b>${escapeHtml(name)}</b>` : ""}. ${CHEER[droneNo % CHEER.length]} ✨</p>
-        <p class="cm-deliv-fine">It's in your Equipment now. Please rate your drone ★★★★★ (it has feelings).</p>
+        <p class="cm-deliv-fine">It's in your Equipment now.<br>Please rate your drone ★★★★★ (it has feelings).</p>
         <button type="button" class="cm-buy" data-ok>Yay! 🎉</button>
       </div>
     </div>`;
