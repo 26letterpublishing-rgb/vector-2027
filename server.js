@@ -125,7 +125,13 @@ async function handleApi(request, response, url) {
     const token = url.searchParams.get("token");
     if (token) {
       if (token !== room.gmToken) return json(response, 403, { error: "Wrong GM token." });
-      if (room.gm && !room.gm.writableEnded) room.gm.end();
+      // A second GM page took over (another tab or device). Tell the old one
+      // so it stops reconnecting; otherwise the two would keep taking the
+      // room from each other every second and players' screens would flicker.
+      if (room.gm && !room.gm.writableEnded) {
+        send(room.gm, { type: "replaced" });
+        room.gm.end();
+      }
       openStream(request, response);
       room.gm = response;
       send(response, { type: "players", players: playerList(room) });

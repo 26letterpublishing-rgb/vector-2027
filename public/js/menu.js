@@ -138,6 +138,12 @@ function joinLinks(code) {
 
 function gmHTML() {
   const h = ui.host;
+  if (h.status === "replaced") {
+    return `<section class="panel-screen narrow fade-in"><h1>Room ${escapeHtml(h.code)} is open somewhere else</h1>
+      <p>This room's GM screen was opened in another tab or on another device, so this one stepped aside. Only one GM screen can run a room at a time.</p>
+      <button class="menu-btn primary" data-go="take-over" type="button">Use this tab<small>The other GM screen will step aside instead</small></button>
+      <button class="back-link" data-go="title" type="button">‹ Menu</button></section>`;
+  }
   if (h.status === "closed") {
     return `<section class="panel-screen narrow fade-in"><h1>Room closed</h1>
       <p>The server was restarted, so room ${escapeHtml(h.code)} is gone. Characters made in it are still saved on this computer.</p>
@@ -218,10 +224,19 @@ function statusText() {
 // what's on screen depends on it.
 function renderPlayerSoft() {
   const g = ui.guest;
-  const key = JSON.stringify([g.status, g.gmOnline, Boolean(g.character), Object.keys(g.characters).length, g.character?.created]);
+  // Connection blips (GM offline/online, reconnecting) only touch the status
+  // pill and the Create button; the whole form is redrawn only when what it
+  // shows really changes (kicked, character created or deleted, party size).
+  const key = JSON.stringify([g.status === "kicked", Boolean(g.character), Object.keys(g.characters).length, g.character?.created]);
   const pill = $("playerStatus");
   if (pill) { pill.textContent = statusText(); pill.className = `status-pill ${g.status === "live" && g.gmOnline ? "live" : "warn"}`; }
-  if (key !== ui.playerKey) { ui.playerKey = key; render(); }
+  if (key !== ui.playerKey) { ui.playerKey = key; render(); return; }
+  const create = root.querySelector('[data-wiz="create"]');
+  if (create) {
+    create.disabled = Boolean(stepError()) || ui.sending || !g.gmOnline;
+    const msg = root.querySelector(".wizard-nav")?.previousElementSibling;
+    if (msg?.classList.contains("menu-msg") && !ui.message) msg.textContent = g.gmOnline ? "" : "Waiting for the GM's computer to connect…";
+  }
 }
 
 // ----------------------------------------------------- character wizard ---
@@ -302,6 +317,7 @@ function bind() {
     else if (where === "join") go("join");
     else if (where === "title") go("title");
     else if (where === "resume-gm") hostGame();
+    else if (where === "take-over") ui.host.connect();
     else if (where === "resume-player") { const s = savedJoin(); join(s.code, s.name); }
     else if (where === "close-room") {
       if (!confirm("Close the room? Everyone is disconnected. Characters stay saved on this computer.")) return;

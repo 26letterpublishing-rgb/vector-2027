@@ -25,7 +25,7 @@ export class LobbyHost {
     this.token = null;
     this.players = [];
     this.characters = {};   // playerId -> character
-    this.status = "off";    // off | connecting | live | closed
+    this.status = "off";    // off | connecting | live | closed | replaced (GM'd from another tab)
     this.unloading = false;
     addEventListener("pagehide", () => { this.unloading = true; });
   }
@@ -49,6 +49,7 @@ export class LobbyHost {
   }
 
   connect() {
+    this.source?.close();
     this.status = "connecting";
     this.onChange();
     const source = new EventSource(`/api/room/${this.code}/stream?token=${encodeURIComponent(this.token)}`);
@@ -79,6 +80,13 @@ export class LobbyHost {
   }
 
   receive(msg) {
+    if (msg.type === "replaced") {
+      // This room was opened as GM somewhere else; step aside quietly.
+      this.source?.close();
+      this.status = "replaced";
+      this.onChange();
+      return;
+    }
     if (msg.type === "players") { this.players = msg.players; this.broadcast(); this.onChange(); }
     else if (msg.type === "hello") this.broadcast(msg.from);
     else if (msg.type === "from-player") this.fromPlayer(msg.from, msg.message || {});

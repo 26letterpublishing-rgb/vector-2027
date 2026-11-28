@@ -103,7 +103,13 @@ export class HostRoom {
   }
 
   receive(msg) {
-    if (msg.type === "players") {
+    if (msg.type === "replaced") {
+      // Another tab or device opened this room as GM: step aside instead of
+      // fighting over it (which made players' screens flicker).
+      this.source?.close();
+      this.status = "replaced";
+      this.onChange();
+    } else if (msg.type === "players") {
       this.players = msg.players;
       this.onChange();
     } else if (msg.type === "hello") {

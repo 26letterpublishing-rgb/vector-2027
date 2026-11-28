@@ -486,6 +486,13 @@ tick loop (~2156–2213), `interruptActiveTurn()` (~1554), `addProgress` (~1895)
   (`SKILL_TEXT` in `engine/creation.js`).
 - Hidden Attributes stay hidden on the sheet (baseline 1d4 internally); HP
   shows as "HP 20" until HTH is revealed.
+- **One GM screen per room.** Bug fix (2026-11-28, Jason saw the
+  character-creation screen "reloading every second"): when a room was open
+  as GM in two tabs (e.g. a duplicated tab), the two kept taking the room
+  from each other, and every handover redrew the players' screens. Now the
+  newest GM screen wins and the older one shows "open somewhere else" with a
+  **Use this tab** button. Players' screens also no longer redraw the form on
+  connection blips (only the status pill and Create button update).
 - GM tools so far: room code and links, party roster, view sheets, New
   character, remove player, close room. Sessions, scenes, NPCs and combat with
   the party are next (Jason to choose the order).

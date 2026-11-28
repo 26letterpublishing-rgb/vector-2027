@@ -1167,7 +1167,7 @@ function renderRoomChip() {
   } else if (host?.code) {
     const online = host.players.filter((p) => p.online).length;
     chip.className = `room-chip ${host.status === "live" ? "live" : "warn"}`;
-    chip.textContent = host.status === "closed" ? "room closed" : `room ${host.code} · ${online} phone${online === 1 ? "" : "s"}`;
+    chip.textContent = host.status === "closed" ? "room closed" : host.status === "replaced" ? "room open elsewhere" : `room ${host.code} · ${online} phone${online === 1 ? "" : "s"}`;
   } else chip.className = "room-chip hidden";
 }
 
@@ -1180,6 +1180,9 @@ function renderRoomPanel() {
     const seatName = guest.seat ? combat.unit(guest.seat)?.character.name : null;
     box.innerHTML = `<div>Room <b class="room-code">${guest.code}</b><small>You are ${escapeHtml(guest.name)}${seatName ? `, playing <b>${escapeHtml(seatName)}</b>` : ", watching"}.</small></div>
       <div class="room-actions"><button class="chip-btn" data-room="seat" type="button">Change seat</button><button class="chip-btn warn" data-room="leave" type="button">Leave room</button></div>`;
+  } else if (host.status === "replaced") {
+    box.innerHTML = `<div>Room <b class="room-code">${host.code}</b><small>This room's GM screen was opened in another tab or device, so this one stepped aside.</small></div>
+      <div class="room-actions"><button class="chip-btn go" data-room="takeover" type="button">Use this tab</button><button class="chip-btn" data-room="close" type="button">Leave it there</button></div>`;
   } else if (!host.code || host.status === "closed") {
     box.innerHTML = `<div>Play on several devices<small>${host.status === "closed" ? "The room closed (the server restarted). Host a new one." : "Host a room on this device (the GM). Phones on the same Wi-Fi join with the code."}</small></div>
       <div class="room-actions"><button class="chip-btn go" data-room="host" type="button">Host room</button></div>
@@ -1202,6 +1205,7 @@ function renderRoomPanel() {
     const what = b.dataset.room;
     if (what === "host") { host.stop(); host.host().catch((e) => combat.log(`Couldn't host a room: ${e.message}`, { kind: "warn" })); }
     else if (what === "close") host.stop();
+    else if (what === "takeover") host.connect();
     else if (what === "join") {
       const code = $("joinCodeInput").value.toUpperCase().replace(/[^A-Z]/g, "");
       if (code.length === 4) location.href = `duel.html?room=${code}`;
