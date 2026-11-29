@@ -2433,6 +2433,13 @@ CLAUDE.md). The game works the same: 235 tests pass, and every sheet tab,
 action window, roll window, Mech window and Cart Mart were checked in the
 browser.
 
+## Starting weapons re-priced (2026-11-29)
+Jason: "Can you adjust the Karma costs for the weapons already made as you
+suggested?" To sit with the new weapon proposals: UltraLight Pistol 65 → 50,
+UltraHeavy Pistol 225 → 280, Bearkiller 255 → 400, Katana Blade 300 → 350,
+Combat Rifle 450 → 400. Unchanged: My First Glock 75, M2911 175, Rocket
+Launcher 5,000. (Older prices above in this file are history.)
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

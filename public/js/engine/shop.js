@@ -42,14 +42,14 @@ const WEAR = [
 // holster (two hip holsters by default; clothing may add more later).
 // [id, name, blurb, colors, price, deliverySeconds]
 const GUNS = [
-  ["ultralight-pistol", "UltraLight Pistol", "Very concealable.", ["Grey", "Black", "Pink"], 65, 48 * HOUR],
+  ["ultralight-pistol", "UltraLight Pistol", "Very concealable.", ["Grey", "Black", "Pink"], 50, 48 * HOUR],
   ["my-first-glock", "My First Glock", "Reliable.", ["Grey", "Silver", "Black"], 75, 48 * HOUR],
   ["m2911", "M2911", "Polished metal. American made.", ["Silver", "Gold", "Light Grey"], 175, 48 * HOUR],
-  ["ultraheavy-pistol", "UltraHeavy Pistol", "Not concealable.", ["Grey", "Black", "Pink", "Gold", "Rainbow"], 225, 48 * HOUR],
-  ["bearkiller", "Bearkiller", "Scoped handcannon.", ["Black", "Brown"], 255, 48 * HOUR],
+  ["ultraheavy-pistol", "UltraHeavy Pistol", "Not concealable.", ["Grey", "Black", "Pink", "Gold", "Rainbow"], 280, 48 * HOUR],
+  ["bearkiller", "Bearkiller", "Scoped handcannon.", ["Black", "Brown"], 400, 48 * HOUR],
   // Jason's three "very unique" weapons (2026-11-28). Katana colours are the hilt's.
-  ["katana", "Katana Blade", "Made in Japan.", ["Black", "Red", "White"], 300, HOUR],
-  ["combat-rifle", "Combat Rifle", "3RB option.", ["Black", "Camo"], 450, 48 * HOUR],
+  ["katana", "Katana Blade", "Made in Japan.", ["Black", "Red", "White"], 350, HOUR],
+  ["combat-rifle", "Combat Rifle", "3RB option.", ["Black", "Camo"], 400, 48 * HOUR],
   ["rocket-launcher", "Rocket Launcher", "Obliterate your enemy!", ["Green", "Camo"], 5000, 7 * DAY],
 ];
 // A weapon's numbers for its Cart Mart card.

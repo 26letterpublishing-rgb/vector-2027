@@ -90,7 +90,7 @@ test("Fire Gun timing: Aim adds 1.5 s each, Draw adds 1 s (UltraLight Quickdraw 
 
 test("Jason's five starter pistols are in Cart Mart", () => {
   const price = (id) => catalogItem(id).price;
-  assert.deepEqual(["ultralight-pistol", "my-first-glock", "m2911", "ultraheavy-pistol", "bearkiller"].map(price), [65, 75, 175, 225, 255]);
+  assert.deepEqual(["ultralight-pistol", "my-first-glock", "m2911", "ultraheavy-pistol", "bearkiller"].map(price), [50, 75, 175, 280, 400]);
   assert.ok(["ultralight-pistol", "my-first-glock", "m2911", "ultraheavy-pistol", "bearkiller"].every((id) => catalogItem(id).deliverySeconds === 2 * 86400));
   assert.deepEqual(WEAPONS["ultraheavy-pistol"].damageDice, [8, 8]);
   assert.equal(WEAPONS.bearkiller.magazine, 3);
@@ -131,7 +131,7 @@ test("Bearkiller: Aim is skipped (no time spent) when the target is within 3 hex
 
 test("Cart Mart: the pistol arrives loaded in its own colour; PST ammo stacks as rounds", () => {
   const c = makeDuelFighter({ id: "a", name: "A", team: "pc", rating: 1 });
-  assert.equal(catalogItem("ultralight-pistol").price, 65);
+  assert.equal(catalogItem("ultralight-pistol").price, 50);
   assert.equal(catalogItem("ultralight-pistol").deliverySeconds, 48 * 3600);
   armed(c, { boxes: 2 });
   const gun = c.items.find((i) => i.weapon);

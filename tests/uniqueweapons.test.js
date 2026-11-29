@@ -39,7 +39,7 @@ function untilJohn(combat, limit = 200) {
 const maxRoll = (combat) => combat.rollSpec().sides.map((s) => s);
 
 test("shop: the three weapons, their prices, delivery and where they're carried", () => {
-  assert.deepEqual(["katana", "combat-rifle", "rocket-launcher"].map((id) => catalogItem(id).price), [300, 450, 5000]);
+  assert.deepEqual(["katana", "combat-rifle", "rocket-launcher"].map((id) => catalogItem(id).price), [350, 400, 5000]);
   assert.deepEqual(["katana", "combat-rifle", "rocket-launcher"].map((id) => catalogItem(id).slot), ["sheath", "back", "back"]);
   assert.equal(catalogItem("katana").deliverySeconds, 3600);
   assert.equal(catalogItem("rocket-launcher").deliverySeconds, 7 * 86400);
