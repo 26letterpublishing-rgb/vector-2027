@@ -85,6 +85,17 @@
 @keyframes vmHypeWiggle { from { transform: rotate(var(--tilt)) scale(1); } to { transform: rotate(calc(var(--tilt) * -1)) scale(1.08); } }
 @keyframes vmHypeOut { to { transform: rotate(var(--tilt)) scale(1.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .vm-hype { animation: vmIn .2s both; } }
+/* Confetti out of the popping balls: flies out, then flutters down. */
+.vm-confetti {
+  position: fixed; z-index: 9002; width: var(--w, 8px); height: calc(var(--w, 8px) * .45); border-radius: 1px;
+  background: var(--c); pointer-events: none; animation: vmConfetti var(--t, 1.4s) cubic-bezier(.15, .7, .4, 1) both;
+}
+@keyframes vmConfetti {
+  0% { transform: translate(-50%, -50%) rotate(0) scale(.4); opacity: 1; }
+  35% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(calc(var(--spin) * .4)) scale(1); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx) * 1.2), calc(-50% + var(--dy) + var(--fall))) rotate(var(--spin)) scale(1); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .vm-confetti { display: none; } }
 @keyframes vmIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes vmOut { to { opacity: 0; } }
 @keyframes vmSign { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.18); } }

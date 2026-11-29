@@ -1858,6 +1858,9 @@ agreed with every default I proposed, plus his changes noted below.
   balls leave the pile, the flaps swing open, and the balls roll out into
   the tray, then glow and pop. It opens in about half a second (the pile
   settles first).
+- Jason: "When the balls 'explode' can you have confetti come out?" Each
+  popping ball bursts about 46 bits of confetti (bright colours plus its own
+  colour) that fly out and flutter down. The draw lasts about 4.3 s now.
 - Jason: "add 'obnoxious' Japanese inspired text that appears after
   milestones? Like in most japanese commercials?" As the balls land, seven
   starburst captions slam in around the machine, one after another, tilted

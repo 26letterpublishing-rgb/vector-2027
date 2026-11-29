@@ -48,6 +48,22 @@ function hype(layer, t) {
   });
 }
 
+// Confetti out of a popping ball (Jason: "When the balls 'explode' can you
+// have confetti come out?"): bits fly out from (x, y) on screen and flutter down.
+const CONFETTI = ["#ffe600", "#ff2a6d", "#18e0ff", "#4ade80", "#ffffff", "#c15dff", "#ff8a00"];
+function confettiBurst(layer, x, y, ballColor, count = 46) {
+  for (let i = 0; i < count; i += 1) {
+    const bit = document.createElement("i");
+    bit.className = "vm-confetti";
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 90 + Math.random() * 170;
+    const color = i % 4 === 0 ? ballColor : CONFETTI[i % CONFETTI.length];
+    bit.style.cssText = `left:${x}px;top:${y}px;--dx:${(Math.cos(angle) * speed).toFixed(0)}px;--dy:${(Math.sin(angle) * speed - 60).toFixed(0)}px;--fall:${(120 + Math.random() * 160).toFixed(0)}px;--spin:${Math.round(Math.random() * 1080 - 540)}deg;--c:${color};--w:${(5 + Math.random() * 6).toFixed(1)}px;--t:${(1 + Math.random() * 0.8).toFixed(2)}s`;
+    layer.append(bit);
+    setTimeout(() => bit.remove(), 2000);
+  }
+}
+
 const MAX_SHOWN = 160; // a huge lottery is shown in proportion
 // The glass case inside the machine (metres, roughly): where the balls pile.
 const CASE = { x0: -0.85, x1: 0.85, y0: 1.25, y1: 2.95, z0: -0.43, z1: 0.56 };
@@ -355,7 +371,20 @@ export function openVendingMachine({ character, pool = [], drawn = null, onDone 
       hype(layer, t);
     }
   }, 1250 * t);
-  setTimeout(() => { popAt = performance.now(); layer.classList.add("pop"); sound.raiseChime(); }, 3000 * t);
-  setTimeout(close, 3700 * t);
+  setTimeout(() => {
+    popAt = performance.now();
+    layer.classList.add("pop");
+    sound.raiseChime();
+    // Confetti bursts out of each ball, where it sits on screen.
+    const rect = renderer.domElement.getBoundingClientRect();
+    for (const d of drops) {
+      const p = new THREE.Vector3();
+      d.mesh.getWorldPosition(p);
+      p.project(camera);
+      confettiBurst(layer, rect.left + ((p.x + 1) / 2) * rect.width, rect.top + ((1 - p.y) / 2) * rect.height, ballColor(d.id));
+    }
+  }, 3000 * t);
+  // A little longer, so the confetti can fall.
+  setTimeout(close, 4300 * t);
   return { close };
 }
