@@ -2570,8 +2570,13 @@ grenades either.
 ## Cart Mart weapon lottery (2026-11-29, Jason; design only, not built)
 - Every weapon has a Tier (by Karma: up to 200 / 600 / 2,000 / more), a
   Strange flag (oddball weapons are rarer) and lottery balls, like Abilities.
-- 5 session-1 starters are in Cart Mart from the start (suggested:
-  UltraLight Pistol, My First Glock, Machete, Coach Gun, Rust Bucket).
+- **Cart Mart standard weapons** (Jason): 7 starters on sale from session 1,
+  "very basic (no crazy rules at all)": M2911, UltraLight Pistol,
+  UltraHeavy Pistol, Katana Blade, Combat Rifle (all in the game already),
+  plus Compact PDW (SMG; its 3-Round Burst already exists) and Varmint Rifle
+  (a weak hunting rifle, no special rule). Not the Rust Bucket: "This is a
+  future-sci-fi game ... it would give a bad first impression." My First
+  Glock, Bearkiller and Rocket Launcher move into the lottery.
 - Each Milestone: one random weapon joins Cart Mart with a little "NEW"
   sticker. Every other Milestone, one extra "forced" weapon fills a gap:
   a type with nothing in the shop yet (not grenades/rockets), otherwise the
