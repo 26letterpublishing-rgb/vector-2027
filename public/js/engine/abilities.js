@@ -71,6 +71,54 @@ SKILL_ABILITIES.sprint = {
 };
 // Sprint (Jason, 2026-11-28).
 export const SPRINT = { prepSeconds: 2, speed: 1.8, dodge: 2 };
+
+// Damage dice Abilities (Jason approved, 2026-11-28; the "Damage Dice
+// Abilities" sheet). Balls cap at 8. `needs` (optional): owning another
+// Ability first, as words for the card and a test.
+const ownsAny = (prefix) => (c) => (c?.abilities || []).some((a) => String(a.id || "").startsWith(prefix));
+Object.assign(SKILL_ABILITIES, {
+  carnage: {
+    title: "Carnage", rating: "DEX", attr: "DEX", requires: {},
+    balls: { 6: 1, 8: 2, 10: 4, 12: 8 },
+    text: "For every 5 points your To-Hit beats the Dodge, add 1 more weapon damage die (the size of the weapon's biggest die). A rocket counts how far it beats the number it needs to land.",
+  },
+  shrapnel: {
+    title: "Shrapnel", skill: "Ordnance", attr: "PER", requires: {},
+    needs: ownsAny("explode:"), needsText: "any Dice Explosions!",
+    balls: { 4: 1, 5: 2, 6: 4, 7: 8 },
+    text: "Every die that explodes on your To-Hit roll adds 1 weapon damage die.",
+  },
+  shatterpoint: {
+    title: "Shatterpoint", skill: "Mathematics", attr: "INT", requires: {},
+    needs: ownsAny("fusion:"), needsText: "any Die Fusion",
+    balls: { 4: 1, 5: 2, 6: 4, 7: 8 },
+    text: "Every fused pair on your To-Hit roll adds 1d20 to the damage roll.",
+  },
+  "wm-melee": {
+    title: "Melee Weapon Mastery", skill: "Melee", attr: "STR", requires: {},
+    balls: { 4: 1, 5: 2, 6: 4, 7: 8 },
+    text: "Melee damage dice (a blade's, and Punch's STR dice) are one size bigger, never past d12. Dice added to a melee attack grow too.",
+  },
+  "wm-firearms": {
+    title: "Firearms Weapon Mastery", skill: "Firearms", attr: "PER", requires: {},
+    balls: { 4: 1, 5: 2, 6: 4, 7: 8 },
+    text: "Gun damage dice are one size bigger, never past d12 (not the Rocket Launcher, an Ordnance weapon). Dice added to a shot grow too.",
+  },
+  brutal: {
+    title: "Brutal Dice", rating: "STR", attr: "STR", requires: {},
+    needs: (c) => ownsAbility(c, "fusion:STR") || ownsAbility(c, "explode:STR"), needsText: "STR Die Fusion or STR Dice Explosions!",
+    balls: { 8: 1, 10: 2, 12: 4, 14: 8 },
+    text: "Your damage dice explode and fuse. A die on its max sprouts a die one size bigger into the damage; a matching pair fuses and counts double (5 + 5 → 20).",
+  },
+  cascade: {
+    title: "Critical Cascade", rating: "CHA", attr: "CHA", requires: {},
+    balls: { 6: 1, 8: 2, 10: 4, 12: 8 },
+    text: "A critical hit rolls twice as many damage dice (every die, added ones included), on top of the ×2 Critical multiplier.",
+  },
+});
+export const CARNAGE_POINTS = 5;
+// Weapon Mastery: one size bigger, but never past d12 (Jason: "Avoid having d20's the max").
+export const masteryUp = (sides) => (sides >= 12 ? sides : sides + 2);
 export const STAGGER_SECONDS = 2;
 export const MOMENTUM_PER_HEX = 0.25;
 
@@ -97,6 +145,13 @@ const CARD_RULES = {
   "mega-melee": ["Spend Exertion before melee damage", "Its own multiplier: +0.5 per point", "Stacks · Punch and blades"],
   stagger: ["Critical Melee hits stagger", "Target's stopwatch stops for 2 s", "Punch and blades"],
   poise: ["1 Poise point per 2 Composure", "Ignore a Stagger or an interrupt", "Or cancel the phase multiplier on a failed Dodge"],
+  carnage: ["+1 weapon die per 5 points you beat the Dodge", "Size of the weapon's biggest die", "Rockets: beat the number to land"],
+  shrapnel: ["Each die that explodes on To-Hit", "adds 1 weapon damage die", "Needs any Dice Explosions!"],
+  shatterpoint: ["Each fused pair on To-Hit", "adds 1d20 to the damage", "Needs any Die Fusion"],
+  "wm-melee": ["Melee damage dice one size bigger", "Blades and Punch · never past d12", "Added dice grow too"],
+  "wm-firearms": ["Gun damage dice one size bigger", "Never past d12 · not rockets", "Added dice grow too"],
+  brutal: ["Damage dice explode and fuse", "A fused pair counts double (5+5 → 20)", "Needs STR Fusion or Explosions"],
+  cascade: ["A critical hit rolls", "twice as many damage dice", "Added dice included"],
   sprint: ["2 s run-up, then ×1.8 Move Speed", "Dodge +2 while running", "Keep going during your next Recovery"],
   momentum: ["Move, then Punch or Slash next", "+0.25 damage multiplier per hex", "Up to your Move Speed · needs Athletics 3"],
 };
@@ -149,6 +204,7 @@ export function lottery(character) {
     if (ownsAbility(character, id)) continue;
     if (!Object.entries(s.requires).every(([a, r]) => attributeRating(character, a) >= r)) continue;
     if (!Object.entries(s.requiresSkills || {}).every(([k, r]) => skillLevel(character, k) >= r)) continue;
+    if (s.needs && !s.needs(character)) continue;
     const balls = ballsAt(id, s.skill ? skillLevel(character, s.skill) : attributeRating(character, s.rating));
     if (balls > 0) list.push({ id, balls });
   }
@@ -192,14 +248,22 @@ export { dieUp, rollingDice };
 //      fused die is still on screen, and can fuse and explode again.
 // `values` is the pool the check keeps its top two from (fused dice, then
 // the unfused ones); `loose` the unfused dice, [{ attr, value }].
-export function newDiceRun(sides, owners) {
-  return { values: [], loose: [], throws: [], fused: [], pending: { sides: [...sides], owners: [...owners] } };
+//
+// A damage roll can run the same way (opts.damage): with Brutal Dice
+// (opts.brutal) every damage die fuses and explodes, and a fused pair counts
+// double (5 + 5 → 20; Jason: "Double is good").
+export function newDiceRun(sides, owners, opts = {}) {
+  return { values: [], loose: [], throws: [], fused: [], damage: Boolean(opts.damage), brutal: Boolean(opts.brutal), pending: { sides: [...sides], owners: [...owners] } };
 }
+const runFuses = (run, character, attr) => (run.damage ? run.brutal : Boolean(attr) && hasAbility(character, "fusion", attr));
+const runExplodes = (run, character, attr) => (run.damage ? run.brutal : Boolean(attr) && hasAbility(character, "explode", attr));
+// What a fused pair of face v is worth: both dice (checks), doubled for damage.
+export const fusedValue = (run, v) => (run?.damage ? v * 4 : v * 2);
 
 // The unfused dice waiting in the pool that a new die of this Attribute could
 // still fuse with (for the 3D dice): [{ group: attr, value }].
 export function fusePartners(run, character) {
-  return (run?.loose || []).filter((d) => d.attr && hasAbility(character, "fusion", d.attr)).map((d) => ({ group: d.attr, value: d.value }));
+  return (run?.loose || []).filter((d) => runFuses(run, character, d.attr)).map((d) => ({ group: d.attr, value: d.value }));
 }
 
 export function addThrow(run, character, results) {
@@ -211,7 +275,7 @@ export function addThrow(run, character, results) {
     // Waiting dice first (marked -1 - their place in `loose`), then the new ones.
     const groups = new Map();
     const add = (attr, v, ref) => {
-      if (!attr || !hasAbility(character, "fusion", attr)) return;
+      if (!runFuses(run, character, attr)) return;
       const key = `${attr}:${v}`;
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(ref);
@@ -225,7 +289,7 @@ export function addThrow(run, character, results) {
         for (const r of [a, b]) (r < 0 ? usedLoose : fusedIdx).add(r < 0 ? -1 - r : r);
         const value = b >= 0 ? results[b] : results[a];
         const attr = b >= 0 ? owners[b] : owners[a];
-        run.fused.push({ attr, from: value, value: value * 2, withPool: a < 0 });
+        run.fused.push({ attr, from: value, value: fusedValue(run, value), withPool: a < 0 });
       }
     }
   }
@@ -236,7 +300,7 @@ export function addThrow(run, character, results) {
     // A die at its max still explodes when it fused (Jason: 2d6 both on 6
     // fuse into a 12, and 2d8 are added to the pool).
     const attr = owners[i];
-    if (character && attr && v === sides[i] && hasAbility(character, "explode", attr)) {
+    if (character && v === sides[i] && runExplodes(run, character, attr)) {
       next.sides.push(dieUp(sides[i]));
       next.owners.push(attr);
     }

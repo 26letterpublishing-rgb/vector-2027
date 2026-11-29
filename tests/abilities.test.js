@@ -5,7 +5,8 @@ import {
   UNIVERSAL, ballsAt, lottery, drawAbilities, abilityInfo, newDiceRun, addThrow, replayRun, checkOwners, dieUp, fusePartners,
 } from "../public/js/engine/abilities.js";
 import { rollingDice, makeDuelFighter, computeDamage, damageMultipliers, moveSpeed } from "../public/js/engine/rules.js";
-import { powerAbilityFor, poiseMax } from "../public/js/engine/abilities.js";
+import { powerAbilityFor, poiseMax, masteryUp } from "../public/js/engine/abilities.js";
+import { WEAPONS } from "../public/js/engine/config.js";
 import { dicePoolForRating } from "../public/js/engine/dice.js";
 import { ATTRIBUTES, CONFIG } from "../public/js/engine/config.js";
 import { Combat } from "../public/js/engine/combat.js";
@@ -30,7 +31,7 @@ test("the lottery holds every Ability the Ratings qualify for; owned ones leave 
   const c = withRatings({ STR: 16, DEX: 7 });
   assert.deepEqual(lottery(c), [
     { id: "fusion:STR", balls: 16 }, { id: "explode:STR", balls: 8 }, { id: "mastery:STR", balls: 2 },
-    { id: "fusion:DEX", balls: 2 }, { id: "stagger", balls: 2 },
+    { id: "fusion:DEX", balls: 2 }, { id: "stagger", balls: 2 }, { id: "carnage", balls: 1 },
   ]);
   const owned = withRatings({ STR: 16, DEX: 7 }, ["fusion:STR"]);
   assert.ok(!lottery(owned).some((e) => e.id === "fusion:STR"));
@@ -41,14 +42,14 @@ test("three different Abilities are drawn, weighted by balls; fewer when the lot
   const seq = [0, 0, 0];
   let i = 0;
   assert.deepEqual(drawAbilities(c, () => seq[i++]), ["fusion:STR", "explode:STR", "mastery:STR"]);
-  // A draw near the top lands on the last ball (Stagger, from DEX 7).
-  assert.equal(drawAbilities(c, () => 0.999, 1)[0], "stagger");
+  // A draw near the top lands on the last ball (Carnage, from DEX 7).
+  assert.equal(drawAbilities(c, () => 0.999, 1)[0], "carnage");
   assert.deepEqual(drawAbilities(withRatings({ WIL: 6 }), Math.random), ["fusion:WIL"]);
   assert.deepEqual(drawAbilities(withRatings({}), Math.random), []);
-  // Weighting: STR Fusion (16 of 30 balls) comes first about 53% of the time.
+  // Weighting: STR Fusion (16 of 31 balls) comes first about 52% of the time.
   let n = 0;
   for (let k = 0; k < 4000; k++) if (drawAbilities(c, Math.random, 1)[0] === "fusion:STR") n++;
-  assert.ok(Math.abs(n / 4000 - 16 / 30) < 0.04, `${n / 4000}`);
+  assert.ok(Math.abs(n / 4000 - 16 / 31) < 0.04, `${n / 4000}`);
 });
 
 test("Mastery! makes every die of that Attribute one size bigger (d10→d12, d12→d20)", () => {
@@ -148,11 +149,12 @@ test("in combat an exploded To-Hit throws the new dice before the Dodge", () => 
 test("Broken Vessel Shot / Mega-Power Melee: Skill balls, Attribute requirements", () => {
   const c = withRatings({ PER: 3, DEX: 3, STR: 2 });
   c.skills = { Firearms: 4, Melee: 5 };
-  assert.deepEqual(lottery(c), [{ id: "broken-vessel", balls: 4 }], "Mega-Power Melee needs STR 3");
+  const these = () => lottery(c).filter((e) => e.id === "broken-vessel" || e.id === "mega-melee");
+  assert.deepEqual(these(), [{ id: "broken-vessel", balls: 4 }], "Mega-Power Melee needs STR 3");
   c.attributes.STR.dice = dicePoolForRating(3);
-  assert.deepEqual(lottery(c), [{ id: "broken-vessel", balls: 4 }, { id: "mega-melee", balls: 16 }]);
+  assert.deepEqual(these(), [{ id: "broken-vessel", balls: 4 }, { id: "mega-melee", balls: 16 }]);
   c.skills.Firearms = 2;
-  assert.deepEqual(lottery(c).map((e) => e.id), ["mega-melee"], "Firearms 3 unlocks it");
+  assert.deepEqual(these().map((e) => e.id), ["mega-melee"], "Firearms 3 unlocks it");
   assert.equal(abilityInfo("broken-vessel").name, "Broken Vessel Shot");
   assert.equal(powerAbilityFor({ kind: "gun", rocket: true }), null, "not for rocket launchers");
   assert.equal(powerAbilityFor({ kind: "melee" }), "mega-melee");
@@ -384,6 +386,55 @@ test("Sprint: 2 s run-up, ×1.8 speed, Dodge +2 while running, then a coast duri
   assert.ok(Math.abs(u.pos.x - (hexCenter(board, { col: 9, row: 2 }).x + (moveSpeed(john) / 3) * hexW)) < 1e-6, "normal Move Speed");
   combat.coast(u, 30);
   assert.equal(u.action.coast.stopped, true, "stops at the arena edge");
+});
+
+test("damage dice Abilities: balls cap at 8, and the ones that need another Ability wait for it", () => {
+  assert.deepEqual([6, 8, 10, 12, 16].map((r) => ballsAt("carnage", r)), [1, 2, 4, 8, 8]);
+  assert.deepEqual([3, 4, 5, 6, 7, 9].map((r) => ballsAt("shrapnel", r)), [0, 1, 2, 4, 8, 8]);
+  assert.deepEqual([7, 8, 14, 16].map((r) => ballsAt("brutal", r)), [0, 1, 8, 8]);
+  const c = withRatings({ STR: 10, CHA: 12, DEX: 12 });
+  c.skills = { Ordnance: 5, Mathematics: 6, Melee: 4, Firearms: 7 };
+  const ids = () => lottery(c).map((e) => e.id);
+  assert.ok(!ids().includes("shrapnel") && !ids().includes("shatterpoint") && !ids().includes("brutal"), "need an explosion / fusion Ability first");
+  assert.ok(["carnage", "wm-melee", "wm-firearms", "cascade"].every((id) => ids().includes(id)));
+  c.abilities = [{ id: "explode:DEX", name: "x", milestone: 1 }, { id: "fusion:STR", name: "y", milestone: 2 }];
+  assert.ok(["shrapnel", "shatterpoint", "brutal"].every((id) => ids().includes(id)));
+  assert.equal(masteryUp(10), 12);
+  assert.equal(masteryUp(12), 12, "Weapon Mastery never makes a d20");
+});
+
+test("the damage dice plan: Weapon Mastery, Carnage, Shrapnel, Shatterpoint, then Critical Cascade doubles them", () => {
+  const board = createBoard({ cols: 8, rows: 5 });
+  const op = makeDuelFighter({ id: "op", name: "OP Johnson", team: "npc", rating: 3 });
+  op.abilities = ["wm-melee", "carnage", "shrapnel", "shatterpoint", "cascade"].map((id) => ({ id, name: abilityInfo(id).name, milestone: 1 }));
+  const john = makeDuelFighter({ id: "john", name: "John Doe", team: "pc", rating: 1 });
+  const combat = new Combat({ board, fighters: [op, john], rng: () => 0.25 });
+  const katana = WEAPONS.katana;
+  const p = {
+    attackerId: "op", targetId: "john", outcome: { critical: true },
+    attack: { check: { total: 45 } }, defense: { check: { total: 4 } },
+    attackStats: { exploded: 2, fused: 2 },
+    profile: combat.meleeProfile(op, katana, { twoHanded: true }),
+  };
+  const plan = combat.damageDicePlan(p);
+  // 2d10 → 2d12; +8d12 (beat by 41); +2d12; +2d20; all doubled.
+  assert.deepEqual(plan.dice, [...Array(4).fill(20), ...Array(24).fill(12)]);
+  assert.equal(plan.notes.length, 5);
+  // No critical: no doubling.
+  const plain = combat.damageDicePlan({ ...p, outcome: { critical: false } });
+  assert.equal(plain.dice.length, 14);
+});
+
+test("Brutal Dice: damage dice explode, and a fused pair counts double", () => {
+  const c = withRatings({ STR: 10 }, ["brutal"]);
+  const run = newDiceRun([8, 8, 8], ["DMG", "DMG", "DMG"], { damage: true, brutal: true });
+  addThrow(run, c, [5, 5, 8]);
+  assert.deepEqual(run.values.sort((a, b) => b - a), [20, 8], "5 + 5 → 20; the 8 stays");
+  assert.deepEqual(run.pending.sides, [10], "the 8 on a d8 sprouts a d10");
+  addThrow(run, c, [3]);
+  assert.equal(run.values.reduce((s, v) => s + v, 0), 31);
+  const none = addThrow(newDiceRun([8, 8], ["DMG", "DMG"], { damage: true, brutal: false }), c, [5, 5]);
+  assert.deepEqual(none.values, [5, 5], "without Brutal Dice nothing fuses");
 });
 
 test("saved files keep an Ability's id (its effect) and old placeholder names", () => {

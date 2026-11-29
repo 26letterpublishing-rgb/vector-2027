@@ -18,7 +18,7 @@ import {
   canAim, rangePenalty, hexesBetween, aimDice, aimModifier, gunTiming, soloGunTiming, strengthMultiplier,
   drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming, makeDuelFighter, rollingDice,
 } from "./rules.js";
-import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT } from "./abilities.js";
+import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp } from "./abilities.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear, lineOfSight, heightOf, neighbors } from "./terrain.js";
@@ -1241,10 +1241,11 @@ export class Combat {
     // Dice Explosions!: the dice that sprouted from the last throw are thrown next.
     const run = p.diceRun?.step === p.step ? p.diceRun : null;
     if (run?.pending) {
-      const roller = p.step === "attack-roll" ? attacker : target;
+      const roller = p.step === "defense-roll" ? target : attacker;
+      const purpose = p.step === "attack-roll" ? "To-Hit" : p.step === "defense-roll" ? "Dodge" : "Damage";
       return {
-        roller: roller.id, purpose: `${p.step === "attack-roll" ? "To-Hit" : "Dodge"} 💥`, sprouts: true,
-        attribute: run.pending.owners[0], exertion: 0, sides: [...run.pending.sides], owners: [...run.pending.owners],
+        roller: roller.id, purpose: `${purpose} 💥`, sprouts: true, damage: p.step === "damage-roll", brutal: run.brutal,
+        attribute: p.step === "damage-roll" ? pf.damageAttr : run.pending.owners[0], exertion: 0, sides: [...run.pending.sides], owners: [...run.pending.owners],
       };
     }
     if (p.step === "attack-roll") {
@@ -1269,8 +1270,14 @@ export class Combat {
       };
     }
     if (p.step === "damage-roll") {
-      // A punch rolls STR dice; a gun rolls its own damage dice (coloured by its Attribute).
-      return { roller: attacker.id, purpose: "Damage", attribute: pf.damageAttr, exertion: 0, sides: [...pf.damageDice], damage: true, weapon: pf.kind === "gun" ? pf.weapon : null };
+      // A punch rolls STR dice; a gun rolls its own damage dice (coloured by its
+      // Attribute). Damage dice Abilities set the dice when the roll is confirmed.
+      const sides = [...(p.damageDice || pf.damageDice)];
+      const brutal = ownsAbility(attacker.character, "brutal");
+      return {
+        roller: attacker.id, purpose: "Damage", attribute: pf.damageAttr, exertion: 0, sides, damage: true, weapon: pf.kind === "gun" ? pf.weapon : null,
+        brutal, owners: sides.map(() => "DMG"),
+      };
     }
     return null;
   }
@@ -1302,13 +1309,58 @@ export class Combat {
   // Returns the run after adding this throw (a copy when preview is true).
   checkRun(results, preview = false) {
     const p = this.state.pending;
-    const who = this.unit(p.step === "attack-roll" ? p.attackerId : p.targetId).character;
+    const who = this.unit(p.step === "defense-roll" ? p.targetId : p.attackerId).character;
     let run = p.diceRun?.step === p.step ? p.diceRun : null;
     if (!run) {
       const spec = this.rollSpec();
-      run = { ...newDiceRun(spec.sides, spec.owners), step: p.step };
+      const opts = p.step === "damage-roll" ? { damage: true, brutal: spec.brutal } : {};
+      run = { ...newDiceRun(spec.sides, spec.owners, opts), step: p.step };
     } else if (preview) run = JSON.parse(JSON.stringify(run));
     return addThrow(run, who, results);
+  }
+
+  // Brutal Dice: this damage roll is built throw by throw (explosions and fusions).
+  brutalRoll(p = this.state.pending) {
+    return p?.step === "damage-roll" && ownsAbility(this.unit(p.attackerId)?.character, "brutal");
+  }
+
+  // The damage dice for this hit, once the attacker confirms the roll:
+  // Weapon Mastery makes the weapon's dice bigger (never past d12); Carnage,
+  // Shrapnel and Shatterpoint add dice; Critical Cascade doubles them all.
+  // Returns { dice, notes }.
+  damageDicePlan(p) {
+    const A = this.unit(p.attackerId).character;
+    const pf = this.profileOf(p);
+    const melee = pf.kind === "punch" || pf.kind === "melee";
+    const gun = pf.kind === "gun" && !pf.rocket;
+    let dice = [...pf.damageDice];
+    const notes = [];
+    if ((melee && ownsAbility(A, "wm-melee")) || (gun && ownsAbility(A, "wm-firearms"))) {
+      const before = diceText(dice);
+      dice = dice.map(masteryUp);
+      if (diceText(dice) !== before) notes.push(`Weapon Mastery ${before} → ${diceText(dice)}`);
+    }
+    const big = Math.max(...dice);
+    const stats = p.attackStats || {};
+    const margin = stats.margin ?? (p.attack?.check?.total ?? 0) - (p.defense?.check?.total ?? 0);
+    if (ownsAbility(A, "carnage")) {
+      const n = Math.max(0, Math.floor(margin / CARNAGE_POINTS));
+      if (n) { dice.push(...Array(n).fill(big)); notes.push(`Carnage +${n}d${big} (beat it by ${margin})`); }
+    }
+    if (ownsAbility(A, "shrapnel") && stats.exploded) {
+      dice.push(...Array(stats.exploded).fill(big));
+      notes.push(`Shrapnel +${stats.exploded}d${big}`);
+    }
+    if (ownsAbility(A, "shatterpoint") && stats.fused) {
+      dice.push(...Array(stats.fused).fill(20));
+      notes.push(`Shatterpoint +${stats.fused}d20`);
+    }
+    if (ownsAbility(A, "cascade") && p.outcome?.critical) {
+      dice = [...dice, ...dice];
+      notes.push("Critical Cascade: dice doubled");
+    }
+    dice.sort((a, b) => b - a);
+    return { dice, notes };
   }
 
   rollPreview(results) {
@@ -1316,7 +1368,7 @@ export class Combat {
     if (p?.type !== "resolution") return null;
     const A = this.unit(p.attackerId).character;
     const T = this.unit(p.targetId)?.character; // none for a rocket (it targets a hex)
-    if (p.step === "attack-roll" || p.step === "defense-roll") results = this.checkRun(results, true).values;
+    if (p.step === "attack-roll" || p.step === "defense-roll" || this.brutalRoll(p)) results = this.checkRun(results, true).values;
     if (p.step === "attack-roll") return this.attackCheck(A, p, results).total;
     if (p.step === "defense-roll") {
       return checkTotal({
@@ -1339,7 +1391,7 @@ export class Combat {
     const T = this.unit(p.targetId)?.character; // none for a rocket (it targets a hex)
     const run = p.diceRun?.step === p.step ? p.diceRun : null;
     if (run?.pending) {
-      return `💥 Dice Explosion! ${diceText(run.pending.sides)} sprouted and ${run.pending.sides.length === 1 ? "joins" : "join"} the pool (so far: ${run.values.join(", ")}) · keep 2`;
+      return `💥 Dice Explosion! ${diceText(run.pending.sides)} sprouted and ${run.pending.sides.length === 1 ? "joins" : "join"} the ${run.damage ? "damage" : "pool"} (so far: ${run.values.join(", ")}) · ${run.damage ? "every die adds up" : "keep 2"}`;
     }
     const pool = (c, key, extra) => `${key} ${diceText(rollingDice(c, key))}${extra ? ` + ${extra}d12 Exertion` : ""}`;
     const core = (c, part) => (!corePenalty(c) ? "" : part?.negateCore ? ` · Core −${corePenalty(c)} ignored (Exertion)` : ` · Core −${corePenalty(c)}`);
@@ -1366,7 +1418,9 @@ export class Combat {
     }
     if (p.step === "damage-roll" || p.step === "damage-confirm") {
       // Only the dice: the multipliers are revealed by the damage show.
-      const dice = pf.kind === "punch" ? `STR ${diceText(attributeDice(A, "STR"))}` : `${pf.name} ${diceText(pf.damageDice)}`;
+      // After Roll for Me the damage dice Abilities have set the real dice.
+      const sides = p.step === "damage-roll" && p.damageDice ? p.damageDice : pf.damageDice;
+      const dice = pf.kind === "punch" ? `STR ${diceText(sides)}` : `${pf.name} ${diceText(sides)}`;
       const extra = p.blast ? ` · the blast hits ${p.blast.victims?.length ?? 0} ${p.blast.victims?.length === 1 ? "person" : "people"}` : "";
       return `${dice}${extra} · multipliers revealed after the roll`;
     }
@@ -1397,6 +1451,13 @@ export class Combat {
         p.damageBoost = { points: n, name: power.name };
         this.log(`${A.name}: ${power.name}! ${n} Exertion → ×${fmt(1 + n * POWER_PER_EXERTION, 1)} damage.`, { kind: "action", unitId: A.id });
       }
+    }
+    // Damage dice Abilities: set the dice this hit rolls.
+    const plan = this.damageDicePlan(p);
+    p.damageDice = plan.dice;
+    if (plan.notes.length) {
+      const A = this.unit(p.attackerId).character;
+      this.log(`${A.name}'s damage: ${diceText(plan.dice)}`, { kind: "action", unitId: A.id, detail: plan.notes });
     }
     p.step = "damage-roll";
     this.emit({ type: "pending", pending: p });
@@ -1460,19 +1521,18 @@ export class Combat {
 
     const pf = this.profileOf(p);
     const verb = pf.rocket ? "Rocket" : pf.kind === "gun" ? "Shot" : pf.kind === "melee" ? "Slash" : "Punch";
-    // The rocket's explosion: one damage roll for everyone in the blast.
-    if (p.blast && p.step === "damage-roll") return this.resolveBlast(p, results);
     // Checks: fuse matching dice (Die Fusion); dice at their max sprout bigger
     // dice (Dice Explosions!), which are thrown before the check resolves.
-    if (p.step === "attack-roll" || p.step === "defense-roll") {
+    // Brutal Dice does the same to a damage roll (a fused pair counts double).
+    if (p.step === "attack-roll" || p.step === "defense-roll" || this.brutalRoll(p)) {
       const run = this.checkRun(results);
       p.diceRun = run;
-      const who = p.step === "attack-roll" ? A : T;
+      const who = p.step === "defense-roll" ? T : A;
       const last = run.throws.length - 1;
       const fusedNow = run.fused.slice(run.fusedLogged || 0);
       run.fusedLogged = run.fused.length;
       if (fusedNow.length) {
-        this.log(`${who.name}: Die Fusion! ${fusedNow.map((f) => `${f.from}+${f.from} → ${f.value}${f.withPool ? " (with a die already in the pool)" : ""}`).join(", ")}`, { kind: "roll", unitId: who.id });
+        this.log(`${who.name}: ${run.damage ? "Brutal Dice! Fused" : "Die Fusion!"} ${fusedNow.map((f) => `${f.from}+${f.from} → ${f.value}${f.withPool ? " (with a die already in the pool)" : ""}`).join(", ")}`, { kind: "roll", unitId: who.id });
         this.emit({ type: "fusion", unitId: who.id, fused: fusedNow });
       }
       if (run.pending) {
@@ -1483,8 +1543,14 @@ export class Combat {
         return true;
       }
       results = run.values;
+      // Shrapnel and Shatterpoint count the To-Hit's explosions and fusions.
+      if (p.step === "attack-roll") {
+        p.attackStats = { exploded: run.throws.slice(1).reduce((s, t) => s + t.results.length, 0), fused: run.fused.length };
+      }
       delete p.diceRun;
     }
+    // The rocket's explosion: one damage roll for everyone in the blast.
+    if (p.blast && p.step === "damage-roll") return this.resolveBlast(p, results);
     if (p.step === "attack-roll") {
       const check = this.attackCheck(A, p, results);
       p.attack = { ...p.attack, results, check };
@@ -1691,6 +1757,8 @@ export class Combat {
     (this.state.rockets ||= []).push({
       id: ++this.state.seq, attackerId: attacker.id, hex, aimedAt: { ...p.targetHex }, critical, profile: pf,
       explodeAt: this.state.time + seconds,
+      // Carnage, Shrapnel, Shatterpoint: how the To-Hit went (a rocket's margin is over the number it needed).
+      stats: { ...(p.attackStats || {}), margin },
     });
     this.log(`Rocket in flight: ${fmt(seconds, 2)}s to land.`, { kind: "action", unitId: attacker.id });
     this.emit({ type: "rocket-flight", attackerId: attacker.id, from: { ...attacker.pos }, to, drift: steps, seconds });
@@ -1720,7 +1788,7 @@ export class Combat {
     if (!victims.length) return false;
     this.state.pending = {
       type: "resolution", attackerId: r.attackerId, targetId: null, batchId, step: "damage-confirm",
-      attack: { exertion: 0 }, defense: null, damage: null, targetPhase: null, profile: r.profile,
+      attack: { exertion: 0 }, defense: null, damage: null, targetPhase: null, profile: r.profile, attackStats: r.stats || {},
       outcome: { winner: "attacker", critical: r.critical },
       blast: { hex: r.hex, victims: victims.map((v) => ({ id: v.unit.id, distance: v.distance, share: v.share })) },
     };

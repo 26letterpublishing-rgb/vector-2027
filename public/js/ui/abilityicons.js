@@ -21,6 +21,26 @@ const ICONS = {
   // A steady figure balanced on a point, with a shield of calm.
   poise: svg(`<path d="M32 6c10 4 18 4 22 4 0 22-8 38-22 48C18 48 10 32 10 10c4 0 12 0 22-4z" fill="currentColor" fill-opacity=".14"/>
     <circle cx="32" cy="20" r="4"/><path d="M32 24v14M22 30h20M32 38l-6 10M32 38l6 10"/><path d="M20 52h24" stroke-width="2"/>`),
+  // Carnage: a pile of dice spilling out of a slash.
+  carnage: svg(`<path d="M8 50L54 8" stroke-width="4"/><rect x="10" y="28" width="14" height="14" rx="3" transform="rotate(-15 17 35)" fill="currentColor" fill-opacity=".2"/>
+    <rect x="26" y="40" width="14" height="14" rx="3" transform="rotate(12 33 47)" fill="currentColor" fill-opacity=".2"/><rect x="42" y="30" width="14" height="14" rx="3" transform="rotate(-8 49 37)" fill="currentColor" fill-opacity=".2"/>
+    <circle cx="17" cy="35" r="1.6" fill="currentColor"/><circle cx="33" cy="47" r="1.6" fill="currentColor"/><circle cx="49" cy="37" r="1.6" fill="currentColor"/>`),
+  // Shrapnel: a bursting die throwing fragments.
+  shrapnel: svg(`<path d="M32 22l9 6v10l-9 6-9-6V28z" fill="currentColor" fill-opacity=".2"/><path d="M32 8v8M32 48v8M10 32h8M46 32h8M15 15l6 6M43 43l6 6M49 15l-6 6M15 49l6-6" stroke-width="2.5"/>
+    <path d="M52 8l4 2-2 4z M8 52l4-1-1 4z M54 50l2 4-4-1z" fill="currentColor"/>`),
+  // Shatterpoint: a cracked gem with a d20 shard.
+  shatterpoint: svg(`<path d="M32 6l18 14-6 30H20L14 20z" fill="currentColor" fill-opacity=".18"/><path d="M14 20h36M32 6l-6 14 6 30M32 6l6 14-6 30"/>
+    <path d="M24 30l6 4-3 6 5 4" stroke-width="2"/><path d="M50 44l8 4-4 8-8-2z" fill="currentColor" fill-opacity=".4"/>`),
+  // Melee Weapon Mastery: a blade with an up arrow.
+  "wm-melee": svg(`<path d="M12 52L42 22l6-10-10 6-30 30z" fill="currentColor" fill-opacity=".2"/><path d="M10 44l10 10M16 48l-6 6"/><path d="M50 56V36M44 42l6-6 6 6"/>`),
+  // Firearms Weapon Mastery: a bullet with an up arrow.
+  "wm-firearms": svg(`<path d="M14 50V26c0-8 5-14 9-16 4 2 9 8 9 16v24z" fill="currentColor" fill-opacity=".2"/><path d="M12 50h22M14 42h18"/><path d="M50 56V36M44 42l6-6 6 6"/>`),
+  // Brutal Dice: a spiked die.
+  brutal: svg(`<rect x="18" y="18" width="28" height="28" rx="5" fill="currentColor" fill-opacity=".2"/><path d="M32 4l4 14h-8zM32 60l-4-14h8zM4 32l14-4v8zM60 32l-14 4v-8z" fill="currentColor"/>
+    <circle cx="26" cy="26" r="2" fill="currentColor"/><circle cx="38" cy="38" r="2" fill="currentColor"/><circle cx="32" cy="32" r="2" fill="currentColor"/>`),
+  // Critical Cascade: dice doubling under a star.
+  cascade: svg(`<path d="M32 4l3 7 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="currentColor"/><rect x="8" y="30" width="20" height="20" rx="4" fill="currentColor" fill-opacity=".2"/>
+    <rect x="36" y="30" width="20" height="20" rx="4" fill="currentColor" fill-opacity=".2"/><path d="M28 40h8M33 37l3 3-3 3" stroke-width="2.5"/><circle cx="18" cy="40" r="2" fill="currentColor"/><circle cx="46" cy="40" r="2" fill="currentColor"/>`),
   // A charging fist with speed lines and hex trail.
   momentum: svg(`<path d="M30 26h16c4 0 7 3 7 7v6c0 7-6 13-13 13h-4c-6 0-10-5-10-11v-8c0-4 2-7 4-7z" fill="currentColor" fill-opacity=".2"/>
     <path d="M36 26v-5c0-2 2-3 3.5-3s3.5 1 3.5 3v5M43 26v-4c0-2 2-3 3.5-3s3.5 1 3.5 3v8"/>

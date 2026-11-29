@@ -502,8 +502,10 @@ export class PhysicalDiceRoller {
   // carryFused: this throw follows one like that; the fused dice from it are
   // still on the table while the new dice roll in.
   // fusePartners: unfused dice already in the pool a new die may fuse with.
-  rollPool({ sides, title, subtitle, onResolved, onSettled, anchor, fusion = true, damage = false, colors = null, fuseGroups = null, holdFused = null, carryFused = false, fusePartners = [] }) {
+  // fuseValue(face) (optional): what a fused pair is worth (default: both dice).
+  rollPool({ sides, title, subtitle, onResolved, onSettled, anchor, fusion = true, damage = false, colors = null, fuseGroups = null, holdFused = null, carryFused = false, fusePartners = [], fuseValue = null }) {
     this.fuseGroups = fuseGroups;
+    this.fuseValue = fuseValue;
     this.fusePartners = fusePartners || [];
     this.holdFused = holdFused;
     this.carry = carryFused ? this.lastFused || [] : [];
@@ -757,7 +759,9 @@ export class PhysicalDiceRoller {
       return item.winningFace.value;
     });
     if (this.active.fusion) {
+      const worth = this.fuseValue;
       this.active.fusionPairs = matchingPairs(this.active.results, this.active.fuseGroups, this.active.fusePartners).map((pair) => {
+        if (worth) pair.value = worth(pair.sourceValue);
         // A die fusing with one already in the pool fuses where it landed.
         const second = this.active.dice[pair.indices[1]];
         const first = this.active.dice[pair.indices[0]] || second;

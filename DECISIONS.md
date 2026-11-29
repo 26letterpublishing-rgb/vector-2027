@@ -1820,10 +1820,30 @@ agreed with every default I proposed, plus his changes noted below.
   use Firearms.
 - Broken Vessel Shot already left rockets out.
 
-## Damage dice Abilities: proposals (2026-11-28, not built yet)
-- In the "Damage Dice Abilities" sheet for Jason's approval: Carnage,
-  Shrapnel, Shatterpoint, Melee and Firearms Weapon Mastery, Brutal Dice,
-  Critical Cascade. Jason: balls cap at 8 for these (1, 2, 4, 8).
+## Damage dice Abilities (2026-11-28, approved and built)
+Approved in the "Damage Dice Abilities" sheet. Balls cap at 8 (Jason).
+| Ability | Balls | Needs | Effect |
+|---|---|---|---|
+| Carnage | DEX 6: 1 · 8: 2 · 10: 4 · 12+: 8 | | +1 weapon damage die per 5 points the To-Hit beats the Dodge (Jason: "5 points"). Size of the weapon's biggest die. A rocket counts how far it beat the number it needed. |
+| Shrapnel | Ordnance 4: 1 · 5: 2 · 6: 4 · 7+: 8 | any Dice Explosions! | Each die that exploded on the To-Hit adds 1 weapon damage die. |
+| Shatterpoint | Mathematics 4: 1 · 5: 2 · 6: 4 · 7+: 8 | any Die Fusion | Each fused pair on the To-Hit adds 1d20 (Jason: "D20 is good"). |
+| Melee Weapon Mastery | Melee 4: 1 · 5: 2 · 6: 4 · 7+: 8 | | Melee damage dice (blades, Punch's STR dice) one size bigger, never past d12 (Jason: "Avoid having D20's the max. Rank 1 only."). |
+| Firearms Weapon Mastery | Firearms 4: 1 · 5: 2 · 6: 4 · 7+: 8 | | The same for guns, not the Rocket Launcher. No Ordnance version (Jason: the Rocket Launcher "is not supposed to scale as hard"). |
+| Brutal Dice | STR 8: 1 · 10: 2 · 12: 4 · 14+: 8 | STR Die Fusion or STR Dice Explosions! | Damage dice explode (into the damage) and fuse; a fused pair counts double, 5 + 5 → 20 (Jason: "Double is good"). |
+| Critical Cascade | CHA 6: 1 · 8: 2 · 10: 4 · 12+: 8 | | A critical rolls twice as many damage dice, added ones included (Jason: "Rolling double damage dice is good"). |
+- Order: the weapon's dice → Weapon Mastery → + Carnage, Shrapnel (the
+  weapon's biggest die after Mastery), Shatterpoint d20s → Critical Cascade
+  doubles → the roll (Brutal Dice explodes and fuses) → the multipliers.
+  The dice are set when the attacker presses Roll for Me on the damage, and
+  the history lists where each came from.
+- Claude Code's calls (open for Jason):
+  - Brutal Dice explosions follow the normal chain, so a d12 on 12 sprouts a
+    d20 (Weapon Mastery's d12 cap is about Mastery only).
+  - Carnage works for rockets as written in the sheet.
+- Live test: OP Johnson maxed, with Sprint, Momentum, Mega-Power (9 Exertion)
+  and these Abilities, slashed John: 18d12 (Mastery 2d12, Carnage +6d12,
+  Shrapnel +1d12, all doubled), with 7 Brutal fusions and an explosion, came
+  to 200 on the dice → **309,375 damage**.
 
 ## Sprint (2026-11-28)
 | Balls | Effect |

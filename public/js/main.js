@@ -423,13 +423,18 @@ function maybeStartRoll() {
     return;
   }
   // Die Fusion: only that Attribute's dice fuse (Exertion d12s never do).
-  const fuseGroups = spec.damage ? null : (spec.owners || []).map((attr) => (attr && hasAbility(roller_, "fusion", attr) ? attr : null));
+  // Brutal Dice: every damage die fuses, and a fused pair counts double.
+  const fuseGroups = spec.damage
+    ? (spec.brutal ? spec.sides.map(() => "DMG") : null)
+    : (spec.owners || []).map((attr) => (attr && hasAbility(roller_, "fusion", attr) ? attr : null));
+  const runs = !spec.damage || spec.brutal; // built throw by throw
   const throwDice = () => roller.rollPool({
     sides: spec.sides,
     fusion: Boolean(fuseGroups?.some(Boolean)),
     fuseGroups,
+    fuseValue: spec.damage && spec.brutal ? (v) => v * 4 : null,
     // Dice Explosions!: fused dice stay on the table while the new dice roll in.
-    holdFused: spec.damage ? null : (results) => Boolean(combat.checkRun(results, true).pending),
+    holdFused: runs ? (results) => Boolean(combat.checkRun(results, true).pending) : null,
     carryFused: Boolean(spec.sprouts),
     fusePartners: spec.sprouts ? fusePartners(p.diceRun, roller_) : [],
     damage: Boolean(spec.damage),
