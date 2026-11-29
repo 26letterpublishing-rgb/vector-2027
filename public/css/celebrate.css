@@ -148,11 +148,41 @@
   transition: transform .15s, box-shadow .15s;
 }
 .milestone-choice.xp:hover, .milestone-choice.xp:focus-visible { transform: translateY(-3px) scale(1.02); box-shadow: 0 0 34px rgba(74, 222, 128, .7), inset 0 0 22px rgba(74, 222, 128, .3); outline: none; }
-.milestone-choice.xp .xp-big { display: flex; align-items: baseline; justify-content: center; gap: 6px; color: #d4ffe4; font: 900 46px/1 var(--mono); letter-spacing: .02em; text-shadow: 0 0 14px rgba(74, 222, 128, .9), 0 3px 0 #0a3d22; font-variant-numeric: tabular-nums; }
-.milestone-choice.xp .xp-plus { font-size: 34px; color: #86efac; }
-.milestone-choice.xp .xp-unit { font-size: 24px; color: #86efac; }
+/* The number looks like the damage numbers (Jason: "I like the way those
+   looked"): heavy italic, coloured outline and glow, chromatic ghosts that
+   split apart as it slams in. Green instead of the damage pink. */
+.milestone-choice.xp .xp-big {
+  --size: 50px; position: relative; display: block;
+  font: italic 900 var(--size)/1 "Arial Black", "Segoe UI Black", Impact, system-ui, sans-serif;
+  letter-spacing: -.02em; color: #fff; font-variant-numeric: tabular-nums;
+  padding: 0 .12em .12em .04em; margin: 0 -.12em -.12em -.04em;
+  -webkit-text-stroke: max(1px, calc(var(--size) * .022)) #22e07a;
+  text-shadow: 0 0 calc(var(--size) * .12) rgba(46, 230, 130, .95), 0 0 calc(var(--size) * .3) rgba(46, 230, 130, .55), 0 calc(var(--size) * .05) 0 #053a1e;
+  animation: xpSlam .5s 1s cubic-bezier(.2, 1.6, .35, 1) both;
+}
+.milestone-choice.xp .xp-big::before, .milestone-choice.xp .xp-big::after {
+  content: attr(data-text); position: absolute; inset: 0; -webkit-text-stroke: 0; text-shadow: none;
+  mix-blend-mode: screen; opacity: 0; animation: xpSplit .7s 1s ease-out both;
+}
+.milestone-choice.xp .xp-big::before { color: #00e5ff; --sx: -1; }
+.milestone-choice.xp .xp-big::after { color: #b6ff3c; --sx: 1; }
 .milestone-choice.xp small { color: #9fdcb7; font-size: 11.5px; }
-.milestone-choice.xp.xp-landed .xp-big { animation: xpPop .45s cubic-bezier(.2, 1.8, .4, 1); }
+/* Landed: a gold-to-green fill and a pop, like a big damage number. */
+.milestone-choice.xp.xp-landed .xp-big {
+  background: linear-gradient(180deg, #fff 0%, #eaffa8 45%, #3ee88a 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  text-shadow: none; filter: drop-shadow(0 0 calc(var(--size) * .1) rgba(46, 230, 130, .9)) drop-shadow(0 calc(var(--size) * .05) 0 #053a1e);
+  animation: xpPop .45s cubic-bezier(.2, 1.8, .4, 1);
+}
+@keyframes xpSlam {
+  0% { transform: scale(3) rotate(-10deg); opacity: 0; filter: blur(8px); }
+  55% { transform: scale(.86) rotate(2deg); opacity: 1; filter: blur(0); }
+  75% { transform: scale(1.08) rotate(-1deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+@keyframes xpSplit {
+  0% { transform: translateX(calc(var(--sx) * var(--size) * .14)) skewX(calc(var(--sx) * -12deg)); opacity: .9; }
+  100% { transform: none; opacity: 0; }
+}
 .xp-shine { position: absolute; inset: -40% auto -40% -30%; width: 30%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .35), transparent); transform: skewX(-20deg); animation: xpShine 2.6s 1.6s ease-in-out infinite; pointer-events: none; }
 @keyframes xpRise { from { opacity: 0; transform: translateY(24px) scale(.9); } to { opacity: 1; transform: none; } }
 @keyframes xpPop { 0% { transform: scale(1); } 40% { transform: scale(1.35); text-shadow: 0 0 30px #4ade80, 0 3px 0 #0a3d22; } 100% { transform: scale(1); } }
@@ -202,8 +232,8 @@
 .or-word text { font: 900 32px "Arial Rounded MT Bold", "Arial Black", "Segoe UI Black", sans-serif; fill: #ff2414; stroke: #fff; stroke-width: 7px; stroke-linejoin: round; paint-order: stroke fill; }
 /* The swoosh's tail (its bottom tip) starts right beside "OR", arcs over
    and comes down into the XP bar. */
-.or-arrow { position: absolute; left: 66px; top: -12px; width: 120px; height: 72px; overflow: visible; }
-.or-swoosh { fill: #f01446; stroke: #fff; stroke-width: 4.5; stroke-linejoin: round; paint-order: stroke fill; transform-box: fill-box; transform-origin: 0% 70%; animation: orGrow .45s 1s both cubic-bezier(.2, 1.4, .4, 1), orNudge 1.6s 1.6s ease-in-out infinite; }
+.or-arrow { position: absolute; left: 66px; top: -20px; width: 120px; height: 76px; overflow: visible; z-index: 3; }
+.or-swoosh { fill: #f01446; stroke: #fff; stroke-width: 4.5; stroke-linejoin: round; paint-order: stroke fill; transform-box: fill-box; transform-origin: 0% 55%; animation: orGrow .45s 1s both cubic-bezier(.2, 1.4, .4, 1), orNudge 1.6s 1.6s ease-in-out infinite; }
 @keyframes orGrow { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes orWiggle { 0%, 100% { transform: rotate(-6deg) scale(1); } 50% { transform: rotate(6deg) scale(1.12); } }
 @keyframes orNudge { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(3px, 3px); } }

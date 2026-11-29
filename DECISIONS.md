@@ -1775,6 +1775,14 @@ agreed with every default I proposed, plus his changes noted below.
   beside "OR", then it arcs over and points down into the XP bar. "OR" is
   drawn as crisp vector text: a heavy rounded font, solid red (#ff2414), a
   solid white outline behind the letters, no glow or shadow.
+- Jason: "'warp' the arrow a bit … the tip [should] slightly overhang the
+  green section but still point to the exp reward." The swoosh now arcs
+  higher, and its tip points steeply down and dips just into the XP bar.
+- Jason: make "+31 XP" "look a bit more like the numbers that display for
+  damage". It uses the damage numbers' style in green: heavy italic Arial
+  Black, a coloured outline and glow, and colour ghosts (cyan and lime) that
+  split apart as it slams in. It counts up, then pops into a white-to-green
+  gradient fill when it lands.
 
 ## Level Up Endless: Abilities playtest (2026-11-28)
 - Jason: "a 'level up endless' button that starts off with a random fresh

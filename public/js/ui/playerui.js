@@ -351,9 +351,9 @@ export function showMilestoneCard(character, { n, options }, { onPick, onLater =
           }).join("")}</div>
           <div class="milestone-or" aria-hidden="true">
             <svg class="or-word" viewBox="0 0 70 40"><text x="35" y="31" text-anchor="middle">OR</text></svg>
-            <svg class="or-arrow" viewBox="0 0 110 66"><g transform="matrix(1 0 0 -1 0 62)"><path class="or-swoosh" d="M2 16 Q 40 50 74 30 L 66 22 L 98 8 L 88 42 L 80 35 Q 40 62 2 16 Z"/></g></svg>
+            <svg class="or-arrow" viewBox="0 0 110 70"><path class="or-swoosh" d="M2 40 Q 40 -6 84 36 L 94 30 L 98 66 L 66 50 L 76 44 Q 40 12 2 40 Z"/></svg>
           </div>` : `<p class="fine">No Abilities came up this time. Raising your Attributes and Skills brings Abilities into the draw.</p>`}
-          <button type="button" class="milestone-choice xp" data-pick="xp"><span class="xp-shine" aria-hidden="true"></span><b class="xp-big"><span class="xp-plus">+</span><span data-xp-count>0</span><span class="xp-unit">XP</span></b><small>one XP for every milestone so far</small></button>
+          <button type="button" class="milestone-choice xp" data-pick="xp"><span class="xp-shine" aria-hidden="true"></span><b class="xp-big" data-xp-count data-text="+0 XP">+0 XP</b><small>one XP for every milestone so far</small></button>
         </div>
         <p class="fine">You can close this and choose later; it waits for you.</p>
       </div>
@@ -374,7 +374,8 @@ export function showMilestoneCard(character, { n, options }, { onPick, onLater =
   const tick = (now) => {
     if (!count.isConnected) return;
     const t = Math.max(0, Math.min(1, (now - t0) / ms));
-    count.textContent = Math.round(n * (1 - (1 - t) ** 3)).toLocaleString();
+    const text = `+${Math.round(n * (1 - (1 - t) ** 3)).toLocaleString()} XP`;
+    if (count.textContent !== text) { count.textContent = text; count.dataset.text = text; }
     if (t < 1) requestAnimationFrame(tick);
     else { xpBtn.classList.add("xp-landed"); sound.raiseChime?.(); }
   };
