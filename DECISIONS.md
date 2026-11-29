@@ -2605,3 +2605,34 @@ grenades either.
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed
   (Jason, 2026-11-28); never modify it.
+
+## Adding the weapons to Cart Mart: the three phases (2026-11-29)
+
+Jason suggested: Phase 1 simple Tier 1, Phase 2 simple Tier 2+, Phase 3 the
+strange weapons, then "I'll let you decide the best way to go about all this.
+I would like the Explore Features Cart Mart to show all the weapons."
+
+Claude's plan (split by how much new code a weapon needs, not by price: a
+simple weapon is just numbers, so a Tier 4 simple gun costs the same work as a
+Tier 1 one):
+
+- **Phase 1: the shop machinery, the 9 standard weapons and every simple
+  ("Boring") weapon at any tier.** Weapon type, tier from Karma and the Strange
+  flag on every weapon; the weapon lottery in a campaign's Cart Mart (balls,
+  forced gap-filler, "NEW" sticker); the shared basics those guns need (the
+  shotgun spread table, the sniper pattern with prone and the −5 too-close,
+  one-round reloads, jams; Full Auto and 3-Round Burst already exist); item art
+  and gun sounds for each.
+- **Phase 2: the shared rules ("Other").** Each rule is built once, then every
+  weapon that uses it comes along: Akimbo, Both Barrels, Ambush shot, On Fire,
+  Held Aim, knockdown and recoil, line attacks, armor piercing and AP rounds,
+  grenades and throwing, walls broken by explosions, attachments (Tripod,
+  Silencer with its new audio, Scope, Extended Mag).
+- **Phase 3: the one-off Strange rules and the Really powerful headliners**
+  (Gambler's Revolver, Ricochet Special, Tranquilizer, Takedown, Marker Spotter,
+  Homing Launcher, the deployable turret, the strange melee weapons...). The
+  Exo Autocannon waits until an exo-suit exists.
+
+The lottery only draws from weapons that are built, so a campaign can start
+after Phase 1 and later weapons join the pool as they're finished. **Explore
+Features' Cart Mart shows every built weapon** (no lottery there).
