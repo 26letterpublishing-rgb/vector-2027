@@ -1,0 +1,93 @@
+// Campaign files (Jason, 2026-11-29: "Spaceship Architect has a system where
+// the GM can export campaign data locally and load later on. We should add
+// this asap."). Everything a campaign keeps in the GM's browser goes in one
+// file the GM saves on their computer:
+//   - the party (every character, with everything on it: Milestone choices
+//     still waiting, Cart Mart orders on the way, Prime, Custom Strikes...)
+//   - the play clock (saved paused), the Milestone count
+//   - the GM's NPC library and Command Window bonus
+//
+// A file is JSON: { format: "vector-campaign", version: 1, savedAt, room,
+// party: { playerId: character }, clock, milestones, npcs, settings }.
+// Loading checks it: each character is rebuilt by cleanCharacter (the same
+// safety net as character files) and keeps the room-only extras the GM's
+// own file carries.
+import { cleanCharacter } from "./charfile.js";
+import { clockMs, newClock } from "./playclock.js";
+import { validateNpc } from "./npcs.js";
+
+export const CAMPAIGN_FORMAT = "vector-campaign";
+export const CAMPAIGN_VERSION = 1;
+export const CAMPAIGN_EXTENSION = ".vector-campaign.json";
+const MAX_PARTY = 40;
+const MAX_NPCS = 200;
+
+const int = (v, lo, hi, fallback = lo) => {
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : fallback;
+};
+
+// What goes in the file. The clock is saved paused (its reading right now).
+export function campaignFile({ room = null, characters = {}, clock = null, milestones = 0, npcs = [], commandWindowBonus = 0 }, now = new Date()) {
+  const c = clock || newClock();
+  return {
+    format: CAMPAIGN_FORMAT,
+    version: CAMPAIGN_VERSION,
+    savedAt: now.toISOString(),
+    room,
+    party: JSON.parse(JSON.stringify(characters)),
+    clock: { totalMs: clockMs(c, now.getTime()), runningSince: null, session: c.session || 0, heldByFight: false },
+    milestones: int(milestones, 0, 1e6, 0),
+    npcs: JSON.parse(JSON.stringify(npcs || [])),
+    settings: { commandWindowBonus: int(commandWindowBonus, 0, 3600, 0) },
+  };
+}
+
+export function campaignFileName(room, now = new Date()) {
+  const day = now.toISOString().slice(0, 10);
+  return `vector-campaign-${room ? `${String(room).toLowerCase().replace(/[^a-z0-9]+/g, "")}-` : ""}${day}${CAMPAIGN_EXTENSION}`;
+}
+
+// One character from the file: cleanCharacter rebuilds every rules field
+// safely; anything else the GM's own save carried (room-only extras that
+// cleanCharacter leaves out, like waiting Milestone choices or orders) is
+// kept as it was.
+function restoreCharacter(raw, playerId) {
+  const clean = cleanCharacter(raw);
+  if (!clean) return null;
+  const extras = {};
+  for (const [key, value] of Object.entries(raw)) if (!(key in clean) && value !== undefined) extras[key] = value;
+  return { ...extras, ...clean, playerId };
+}
+
+// Read a file's text. Returns { ok: true, campaign, summary } or { ok: false, error }.
+export function readCampaignFile(source) {
+  let data;
+  try { data = JSON.parse(source); } catch { return { ok: false, error: "That file isn't a Vector campaign (it isn't readable)." }; }
+  if (data?.format !== CAMPAIGN_FORMAT) {
+    return { ok: false, error: data?.format === "vector-character" ? "That's a single character file. Load it under Load a character from a file." : "That file isn't a Vector campaign." };
+  }
+  if (Number(data.version) > CAMPAIGN_VERSION) return { ok: false, error: "That campaign was saved by a newer version of Vector." };
+  const party = {};
+  const skipped = [];
+  for (const [playerId, raw] of Object.entries(data.party && typeof data.party === "object" ? data.party : {}).slice(0, MAX_PARTY)) {
+    if (!/^[\w-]{1,80}$/.test(playerId)) continue;
+    const c = restoreCharacter(raw, playerId);
+    if (c) party[playerId] = c; else skipped.push(String(raw?.name || "a character"));
+  }
+  const k = data.clock || {};
+  const clock = { ...newClock(), totalMs: int(k.totalMs, 0, 1e13, 0), session: int(k.session, 0, 1e6, 0) };
+  const npcs = (Array.isArray(data.npcs) ? data.npcs : []).slice(0, MAX_NPCS)
+    .filter((t) => t && typeof t === "object" && typeof t.id === "string" && !validateNpc(t))
+    .map((t) => ({ id: t.id.slice(0, 60), name: String(t.name).trim().slice(0, 32), sprite: /^[\w-]{1,40}$/.test(t.sprite) ? t.sprite : "Commuter", color: t.color, rating: int(t.rating, 1, 16, 1), skill: int(t.skill, 0, 6, 1) }));
+  const campaign = {
+    room: typeof data.room === "string" ? data.room.slice(0, 12) : null,
+    savedAt: typeof data.savedAt === "string" ? data.savedAt : null,
+    party,
+    clock,
+    milestones: int(data.milestones, 0, 1e6, 0),
+    npcs: npcs.length ? npcs : null, // null: keep the GM's current library
+    commandWindowBonus: int(data.settings?.commandWindowBonus, 0, 3600, 0),
+  };
+  return { ok: true, campaign, skipped };
+}

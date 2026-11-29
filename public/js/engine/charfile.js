@@ -5,7 +5,7 @@
 // character }. Loading never trusts the file: every field is rebuilt from
 // known values and clamped (the GM's computer still has the final say: a
 // player's loaded file waits for the GM to accept it).
-import { ATTRIBUTES, ALL_SKILLS, CONFIG, WEAPONS, AMMO } from "./config.js";
+import { ATTRIBUTES, ALL_SKILLS, CONFIG, WEAPONS, AMMO, MECHS } from "./config.js";
 import { dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
 import { darkTint, upgradeClassName, upgradeSkills, upgradeSkillName } from "./creation.js";
@@ -125,6 +125,12 @@ export function cleanCharacter(raw) {
         const w = WEAPONS[i.weapon];
         Object.assign(item, { uid: i.uid, slot: i.slot, weapon: i.weapon, color: text(i.color, 24) || null, amount: 1 });
         if (w.magazine) item.mag = int(i.mag, 0, w.magazine, 0);
+      } else if (typeof i?.uid === "string" && /^[\w-]{1,40}$/.test(i.uid) && i.slot === "mech" && MECHS[i.mech]) {
+        // A Mech (2026-11-29): its own armor (broken points stay broken) and the rockets loaded in it.
+        Object.assign(item, { uid: i.uid, slot: "mech", mech: i.mech, color: text(i.color, 24) || null, amount: 1, rockets: int(i.rockets, 0, MECHS[i.mech].rockets, 0) });
+        item.points = (Array.isArray(i.points) ? i.points : []).slice(0, 200)
+          .filter((p) => p && (p.shape === "shell" || p.shape === "shield"))
+          .map((p) => ({ shape: p.shape, threshold: int(p.threshold, 1, 1e6, 1), ...(p.broken ? { broken: true } : {}) }));
       } else if (typeof i?.ammo === "string" && AMMO[i.ammo]) item.ammo = i.ammo;
       return item;
     });
@@ -139,6 +145,7 @@ export function cleanCharacter(raw) {
     const uid = raw.worn?.[slot];
     if (items.some((it) => it.uid && it.uid === uid && it.slot === slotFits(slot)) && !Object.values(worn).includes(uid)) worn[slot] = uid;
   }
+  if (items.some((it) => it.slot === "mech" && it.uid === raw.worn?.mech)) worn.mech = raw.worn.mech; // the Mech they pilot
   if (Object.keys(worn).length) c.worn = worn;
   const abilities = (Array.isArray(raw.abilities) ? raw.abilities : []).slice(0, 100)
     .map((a) => {

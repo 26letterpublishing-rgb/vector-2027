@@ -9,7 +9,8 @@ import { ARENA_PRESETS, ARENA_LIMITS, clampArena, arenaPreset, arenaLabel } from
 import { SPRITES } from "./ui/sprites.js";
 import { spriteHTML } from "./ui/sheetview.js";
 import { escapeHtml } from "./ui/history.js";
-import { openPrintSheet, downloadCharacter, pickCharacterFile } from "./ui/printsheet.js";
+import { openPrintSheet, downloadCharacter, pickCharacterFile, downloadJSON, pickJSONFile } from "./ui/printsheet.js";
+import { campaignFile, campaignFileName, readCampaignFile } from "./engine/campaignfile.js";
 import { clockMs, formatPlayTime } from "./engine/playclock.js";
 import { NETWORK_STATS, DEFAULT_VECTOR_SCORE, SCORE_MIN, SCORE_MAX, GIBBERISH_FROM, GIBBERISH_FULL, SLIDERS_BELOW, CLEAR_AT, SESSION_DROP, scoreLook, revealStage, CREDIT_START, CREDIT_RANGE, CREDIT_WOBBLE, CREDIT_DRAG_PER_POINT, CREDIT_KARMA_MAX, creditBand } from "./engine/network.js";
 
@@ -88,7 +89,14 @@ function settingsHTML(ui) {
         ${targets.length ? `<label class="field">Give to<select data-load-to>${targets.map((pid) => `<option value="${pid}">${escapeHtml(playerName(pid))}${h.characters[pid] ? ` (replaces ${escapeHtml(h.characters[pid].name)})` : " (no character yet)"}</option>`).join("")}</select></label>` : `<div class="empty">No players in the room yet. Once someone joins, give it to them.</div>`}
         <div class="roster-actions"><button class="mini-btn" type="button" data-load-print>View sheet</button>${targets.length ? `<button class="mini-btn go" type="button" data-load-give>Give character</button>` : ""}<button class="mini-btn warn" type="button" data-load-cancel>Cancel</button></div></div>`
     : "";
+  // Campaign files (Jason, 2026-11-29): the whole campaign in one file.
+  const campaign = `<section class="tool-card"><h2>Campaign</h2>
+      <p class="fine">Your campaign lives in this browser: the party, the play clock (Session ${h.clock?.session || 0}), ${h.milestones} Milestone${h.milestones === 1 ? "" : "s"}, your NPCs. Clearing the browser or changing computers loses it, so <b>save it to a file</b> now and then (after every session is a good habit).</p>
+      <div class="roster-actions"><button class="menu-btn primary small" type="button" data-campaign-save>Save campaign to file</button><button class="menu-btn small" type="button" data-campaign-load>Load campaign from file…</button></div>
+      <small class="fine">Loading replaces this room's party, play clock and Milestones with the file's. Players get their characters back when they join this room from the same device.</small>
+    </section>`;
   return `<div class="gm-panel">
+    ${campaign}
     ${requests.length ? `<section class="tool-card"><h2>Requests from players</h2>${requests.map((pid) => `<div class="req-who">${escapeHtml(playerName(pid))}</div>${loadRequestHTML(ui, pid)}`).join("")}</section>` : ""}
     <section class="tool-card"><h2>Character sheets</h2>
       <p class="fine"><b>Print</b> opens a two-sided US Letter (8.5 × 11) sheet ready to print or save as a PDF. <b>Export</b> saves the character to a file on this computer.</p>
@@ -336,6 +344,29 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
     pass(n * Number(sel.value), `${n} ${n === 1 ? unit.replace(/s$/, "") : unit}`);
   });
   root.querySelectorAll("[data-pass-quick]").forEach((b) => b.addEventListener("click", () => pass(Number(b.dataset.passQuick), b.dataset.label.trim())));
+
+  // Settings: the campaign file
+  root.querySelector("[data-campaign-save]")?.addEventListener("click", async () => {
+    const file = campaignFile(h.campaignData({ npcs: g.npcs, commandWindowBonus: cwBonus() }));
+    const ok = await downloadJSON(campaignFileName(h.code), JSON.stringify(file, null, 2), "Vector campaign");
+    if (ok) say(`Campaign saved: ${Object.keys(file.party).length} character${Object.keys(file.party).length === 1 ? "" : "s"}, Session ${file.clock.session}, ${file.milestones} Milestones.`);
+  });
+  root.querySelector("[data-campaign-load]")?.addEventListener("click", async () => {
+    const picked = await pickJSONFile(20 * 1024 * 1024, "That file is too big to be a Vector campaign.");
+    if (picked == null) return;
+    if (typeof picked === "object") return say(picked.error);
+    const read = readCampaignFile(picked);
+    if (!read.ok) return say(read.error);
+    const c = read.campaign;
+    const names = Object.values(c.party).map((x) => x.name);
+    const now = Object.values(h.characters).map((x) => x.name);
+    const when = c.savedAt ? new Date(c.savedAt).toLocaleString() : "an unknown date";
+    if (!confirm(`Load the campaign saved ${when}?\n\nParty: ${names.join(", ") || "nobody"}\nSession ${c.clock.session} · ${c.milestones} Milestones${c.npcs ? ` · ${c.npcs.length} NPCs` : ""}\n\nThis REPLACES this room's party${now.length ? ` (${now.join(", ")})` : ""}, play clock and Milestones. Save the current campaign first if you want to keep it.`)) return;
+    h.loadCampaign(c);
+    if (c.npcs) { g.npcs = c.npcs; saveNpcs(g.npcs); }
+    try { localStorage.setItem(CW_BONUS_KEY, String(c.commandWindowBonus)); } catch { /* storage may be blocked */ }
+    say(`Campaign loaded: ${names.length} character${names.length === 1 ? "" : "s"}, Session ${c.clock.session}.${read.skipped.length ? ` Couldn't read: ${read.skipped.join(", ")}.` : ""}`);
+  });
 
   // Settings: character files
   const meta =(pid) => ({ player: h.players.find((p) => p.id === pid)?.name || "", room: h.code });

@@ -337,6 +337,24 @@ export class LobbyHost {
     localStorage.setItem(rosterKey(this.code), JSON.stringify(this.characters));
   }
 
+  // ---- Campaign files (Jason, 2026-11-29) ----
+  // Everything this room keeps on the GM's computer, for engine/campaignfile.js.
+  campaignData({ npcs = [], commandWindowBonus = 0 } = {}) {
+    return { room: this.code, characters: this.characters, clock: this.clock, milestones: this.milestones, npcs, commandWindowBonus };
+  }
+
+  // Replace this room's campaign with one read from a file (readCampaignFile).
+  // The party, play clock (paused) and Milestone count move into this room;
+  // players get their characters back as they (re)join with the same device.
+  loadCampaign(campaign) {
+    this.characters = campaign.party;
+    this.loadRequests = {};
+    this.save();
+    localStorage.setItem(this.milestoneKey, String(campaign.milestones));
+    this.clock = { ...campaign.clock, runningSince: null };
+    this.saveClock(); // also delivers anything due, tells the players and redraws
+  }
+
   receive(msg) {
     if (msg.type === "replaced") {
       // This room was opened as GM somewhere else; step aside quietly.

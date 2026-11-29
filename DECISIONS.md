@@ -2393,6 +2393,24 @@ Sheet: https://claude.ai/artifact/9KRbHFhCnUoHFcdeUi61St (revision 16).
   Ordnance), not the same hex, and the Bearkiller's fixed close-range
   To-Hit still replaces every modifier.
 
+## Campaign files (2026-11-29, built)
+Jason: "Spaceship Architect has a system where the GM can export campaign
+data locally and load later on. We should add this asap."
+- GM lobby → Settings → **Campaign**: "Save campaign to file" and "Load
+  campaign from file…". One JSON file (`vector-campaign-<room>-<date>.vector-campaign.json`,
+  engine `engine/campaignfile.js`) holds the party (every character with its
+  room-only extras: waiting Milestone choices, Cart Mart orders, Prime,
+  Custom Strikes...), the play clock (saved paused), the Milestone count,
+  the NPC library and the Command Window bonus.
+- Loading asks first (it shows the file's party, session and Milestones),
+  then replaces this room's party, clock and Milestones. Players get their
+  characters back when they join from the same device (characters are kept
+  by each device's player id).
+- Characters are rebuilt by the same safety check as character files.
+- Found and fixed while building it: character files dropped Mechs. They now
+  keep the Mech item (armor with broken points, rockets) and which Mech is
+  worn.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

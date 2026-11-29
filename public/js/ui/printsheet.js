@@ -342,16 +342,14 @@ function showSheetOverlay(html) {
   return true;
 }
 
-// Save a character to a file on this device. Phones get the share sheet
-// ("Save to Files") when they support it.
-export async function downloadCharacter(c) {
-  const json = JSON.stringify(characterFile(c), null, 2);
-  const name = characterFileName(c);
+// Save a file on this device. Phones get the share sheet ("Save to
+// Files") when they support it. Returns false if the person cancelled.
+export async function downloadJSON(name, json, title) {
   const mobile = Boolean(navigator.userAgentData?.mobile) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
   if (mobile && typeof File === "function" && navigator.canShare) {
     const file = new File([json], name, { type: "application/json" });
     if (navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: `${c.name} (Vector character)` }); return true; }
+      try { await navigator.share({ files: [file], title }); return true; }
       catch (error) { if (error?.name === "AbortError") return false; }
     }
   }
@@ -364,20 +362,34 @@ export async function downloadCharacter(c) {
   return true;
 }
 
-// Let the user pick a character file. Resolves { ok, character } /
-// { ok: false, error }, or null if they cancelled.
-export function pickCharacterFile() {
+// Save a character to a file on this device.
+export function downloadCharacter(c) {
+  return downloadJSON(characterFileName(c), JSON.stringify(characterFile(c), null, 2), `${c.name} (Vector character)`);
+}
+
+// Let the person pick a JSON file. Resolves its text, { error }, or null if
+// they cancelled.
+export function pickJSONFile(maxBytes, tooBig) {
   return new Promise((resolve) => {
     const input = Object.assign(document.createElement("input"), { type: "file", accept: ".json,application/json", hidden: true });
     input.addEventListener("change", async () => {
       const file = input.files?.[0];
       input.remove();
       if (!file) return resolve(null);
-      if (file.size > 200 * 1024) return resolve({ ok: false, error: "That file is too big to be a Vector character." });
-      resolve(readCharacterFile(await file.text()));
+      if (file.size > maxBytes) return resolve({ error: tooBig });
+      resolve(await file.text());
     });
     input.addEventListener("cancel", () => { input.remove(); resolve(null); });
     document.body.append(input);
     input.click();
   });
+}
+
+// Let the user pick a character file. Resolves { ok, character } /
+// { ok: false, error }, or null if they cancelled.
+export async function pickCharacterFile() {
+  const picked = await pickJSONFile(200 * 1024, "That file is too big to be a Vector character.");
+  if (picked == null) return null;
+  if (typeof picked === "object") return { ok: false, error: picked.error };
+  return readCharacterFile(picked);
 }
