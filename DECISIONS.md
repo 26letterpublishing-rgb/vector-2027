@@ -1571,6 +1571,18 @@ screen, that data should be displayed at the top."
 - The Melee and Fire Gun windows open with that stopwatch and phase list at
   the top; Fire Gun's updates live as Aim, hands and Reload change.
 
+## Drawing made clear; gun picture on Fire Gun (2026-11-28)
+Jason asked whether a holstered gun's draw time is added to Preparation and
+whether Draw gets it out of the way early. Yes, both. To make it clearer:
+- The Fire Gun window has a Holster row: "+1s to Preparation · It's
+  holstered, so this shot draws it first. Use Draw on an earlier turn to
+  skip this." or "✓ In your hand · No draw time."
+- The Draw button reads "1.0s · early", and its hint says drawing early
+  means Fire Gun shots won't add draw time.
+- Jason: "the Fire Gun action should have a tiny image of the gun it's
+  referring to inside the circle." It shows the gun in hand, else the first
+  that can fire, in its own colour, above the name.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

@@ -75,6 +75,13 @@
 .fire-label { font-weight: 800; font-size: 13px; }
 .fire-label small { display: block; color: #91a8b8; font-weight: 600; font-size: 11px; }
 .fire-lock, .fire-fixed { color: #91a8b8; font-size: 12px; font-weight: 700; }
+/* Holster row: is the draw part of this shot? */
+.fire-draw { display: grid; justify-items: end; text-align: right; gap: 2px; max-width: 62%; }
+.fire-draw b { font-size: 13px; }
+.fire-draw b.holstered { color: #ffcf42; }
+.fire-draw b.in-hand { color: #4ade80; }
+.fire-draw small { color: #91a8b8; font-size: 11px; line-height: 1.35; }
+.fire-draw small b { font-size: 11px; color: #e8edf2; }
 .fire-seg { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .fire-seg button, .fire-stepper button {
   border: 1px solid rgba(145, 168, 184, .45); background: #0e1714; color: #dceaf2; border-radius: 6px;

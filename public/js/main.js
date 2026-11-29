@@ -733,11 +733,12 @@ function decisionHTML(unit) {
   const previewId = previewActionId(unit, actions);
   const p = combat.state.pending;
   const buttons = actions.map((a) => {
-    if (!a.enabled) return actButton({ name: a.label, time: a.note, dial: "background:#2a3a30", attrs: "disabled" });
+    if (!a.enabled) return actButton({ name: a.label, time: a.note, dial: "background:#2a3a30", attrs: "disabled", art: a.id === "fire" ? fireGunArt(a) : "" });
     const t = combat.previewTiming(unit.id, a.id, a.id === "move" ? app.sel.dest : null);
-    const total = a.id === "move" && !app.sel.dest ? "pick hex" : `${fmt(t.total, t.total < 1 ? 2 : 1)}s`;
+    const total = a.id === "move" && !app.sel.dest ? "pick hex" : `${fmt(t.total, t.total < 1 ? 2 : 1)}s${a.id === "draw" ? " · early" : ""}`;
     return actButton({
       cls: app.sel.actionId === a.id ? "selected" : "", attrs: `data-act="${a.id}"`, name: a.label, time: total,
+      art: a.id === "fire" ? fireGunArt(a) : "",
       dial: miniDialStyle({ preparation: t.preparation?.seconds, execution: a.id === "move" && !app.sel.dest ? 1 : t.execution?.seconds, recovery: t.recovery?.seconds }),
     });
   }).join("");
@@ -746,7 +747,7 @@ function decisionHTML(unit) {
     : "Melee opens the roll window. Move: tap it, then pick a hex.";
   if (app.sel.actionId === "punch" || app.sel.actionId === "fire") hint = "Choose in the window.";
   if (app.sel.actionId === "reload") hint = `<b>Tap Reload again</b> to reload (${fmt(combat.previewTiming(unit.id, "reload").total, 2)}s, counts as Recovery: hits on you are ×2).`;
-  if (app.sel.actionId === "draw") hint = `<b>Tap Draw again</b> to draw (${fmt(combat.previewTiming(unit.id, "draw").total, 2)}s, counts as Recovery).`;
+  if (app.sel.actionId === "draw") hint = `<b>Tap Draw again</b> to draw now (${fmt(combat.previewTiming(unit.id, "draw").total, 2)}s, counts as Recovery). Drawing early means your Fire Gun shots won't add draw time to Preparation.`;
   if (app.sel.actionId === "move") {
     const plan = app.sel.plan;
     const doorHexes = plan?.doors ? plan.doors * 1.5 * moveSpeed(unit.character) / CONFIG.secondsPerMoveSpeed : 0;
@@ -769,8 +770,15 @@ function decisionHTML(unit) {
 // One combat option (Jason, 2026-11-28): the action's name sits in the middle
 // of its little stopwatch ring, a tiny line (time or note) below it, and a
 // glowing green outline. The options wrap onto new rows as more are added.
-function actButton({ cls = "", attrs = "", name, time, dial }) {
-  return `<button class="act-btn ${cls}" type="button" ${attrs}><span class="mini" style="${dial}"><span class="name">${escapeHtml(name)}</span></span><span class="time">${escapeHtml(String(time ?? ""))}</span></button>`;
+// art: a tiny picture inside the ring (Fire Gun shows its gun, in its colour).
+function actButton({ cls = "", attrs = "", name, time, dial, art = "" }) {
+  return `<button class="act-btn ${cls} ${art ? "has-art" : ""}" type="button" ${attrs}><span class="mini" style="${dial}">${art ? `<span class="act-art">${art}</span>` : ""}<span class="name">${escapeHtml(name)}</span></span><span class="time">${escapeHtml(String(time ?? ""))}</span></button>`;
+}
+// The gun Fire Gun will use: the one in hand, else the first that can fire.
+function fireGunArt(action) {
+  const g = action?.guns?.find((x) => x.drawn && x.fireable) || action?.guns?.find((x) => x.fireable) || action?.guns?.[0];
+  const item = g && catalogItem(g.weapon);
+  return item ? cartMartArt(item, g.color || undefined) : "";
 }
 
 function exertionHTML(p) {
@@ -847,8 +855,12 @@ function openFirePrompt(unitId) {
     ? `<div class="fire-row"><span class="fire-label">Aim<small>each: +${GUN_RULES.aimSeconds}s Prep, +${gunInfo().aimBonus} To-Hit, +1 PER die</small></span>
         <div class="fire-stepper"><button type="button" data-aim="-1" aria-label="Aim less">−</button><b data-aims>0</b><button type="button" data-aim="1" aria-label="Aim more">+</button></div></div>`
     : `<div class="fire-row locked"><span class="fire-label">Aim</span><span class="fire-lock">🔒 Unlocks at Perception 4</span></div>`;
+  // Drawing (Jason, 2026-11-28: "it needs to be clearer"): a holstered gun
+  // is drawn as part of the shot, adding the draw time to Preparation.
   const extraHTML = `<div class="fire-controls">
-      ${gunsHTML}${aimHTML}
+      ${gunsHTML}
+      <div class="fire-row"><span class="fire-label">Holster</span><span class="fire-draw" data-draw-note></span></div>
+      ${aimHTML}
       <div class="fire-row"><span class="fire-label">Hands</span><div class="fire-seg" data-hands></div></div>
       <div class="fire-row"><span class="fire-label">Reload after<small>+${GUN_RULES.reloadSeconds}s Recovery</small></span><div class="fire-seg" data-reload></div></div>
     </div>
@@ -867,6 +879,10 @@ function openFirePrompt(unitId) {
       const small = aimRow.querySelector("small");
       if (small) small.textContent = plan.ok && plan.close ? "no effect up close (To-Hit is fixed)" : `each: +${GUN_RULES.aimSeconds}s Prep, +${g.aimBonus} To-Hit, +1 PER die`;
     }
+    const drawNote = node.querySelector("[data-draw-note]");
+    if (drawNote) drawNote.innerHTML = g.drawn
+      ? `<b class="in-hand">✓ In your hand</b><small>No draw time.</small>`
+      : `<b class="holstered">+${g.drawSeconds}s to Preparation</b><small>It's holstered, so this shot draws it first. Use <b>Draw</b> on an earlier turn to skip this.</small>`;
     const relSmall = node.querySelector("[data-reload]")?.closest(".fire-row")?.querySelector("small");
     if (relSmall) relSmall.textContent = `+${g.reloadSeconds}s Recovery`;
     const ammo = ammoCount(c, g.ammo);
@@ -892,7 +908,7 @@ function openFirePrompt(unitId) {
       + line("vs Dodge", `${T.name}: REA ${diceText(attributeDice(T, "REA"))} · keep 2 + Dodge ${T.skills?.Dodge || 0} · ${PHASE_NAMES[phase] || phase} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}`)
       + line("Damage", `${diceText(pf.damageDice)} × ${fmt(1 + 0.1 * attributeRating(c, "PER") * (attributeRating(c, "PER") - 1), 1)} PER`)
       + line("Timing", `Prep ${fmt(t.preparation.seconds, 2)}s · Exec ${fmt(t.execution.seconds, 2)}s · Rec ${fmt(t.recovery.seconds, 2)}s = ${fmt(t.total, 1)}s`)
-      + line("Magazine", `${g.mag}/${g.magazine} ${g.ammo}${plan.draw ? ` · draws from the holster (+${g.drawSeconds}s)` : " · in hand"}`)
+      + line("Magazine", `${g.mag}/${g.magazine} ${g.ammo}`)
       + `<div class="note">The shot fires ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s after you commit. You'll roll To-Hit then (and can spend Exertion).</div>`;
   };
   openPrompt({
