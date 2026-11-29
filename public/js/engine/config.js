@@ -250,10 +250,11 @@ export const TACKLE_RULES = { needsSkill: "Brawn", needsLevel: 2, proneMeleeDefe
 
 // Going prone on purpose (Jason, 2026-11-29): the "Prone" action unlocks at
 // DEX Rating 3 and takes 1 s (counts as Recovery). Shooting a prone target
-// from gunMinDistance hexes or farther: gunToHit. A prone shooter with a
-// sniper rifle (its ammo): sniperToHit. (Claude Code's numbers; Jason asked
-// for "slightly harder" and "helps with sniper rifles".)
-export const PRONE_RULES = { unlockDEX: 3, dropSeconds: 1, gunMinDistance: 3, gunToHit: -2, sniperAmmo: "SNP", sniperToHit: 2 };
+// from gunMinDistance hexes or farther: gunToHit (Jason approved the numbers).
+// A prone shooter's bonus is the gun's own stat, `proneToHit` (Jason: "The
+// sniper bonuses will be listed with the sniper rifles when i make stats for
+// them"); no gun has one yet.
+export const PRONE_RULES = { unlockDEX: 3, dropSeconds: 1, gunMinDistance: 3, gunToHit: -2 };
 // Options shown beside a defeated (prone) character in the same hex.
 export const PRONE_ACTIONS = ["Carry Body", "Loot"];
 

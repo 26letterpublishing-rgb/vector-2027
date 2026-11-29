@@ -1947,10 +1947,10 @@ agreed with every default I proposed, plus his changes noted below.
     Recovery).
   - Shooting a prone target from **3+ hexes**: **−2 To-Hit**. At 1–2 hexes
     there's no change.
-  - A prone shooter with a **sniper rifle** (any gun using Sniper Rifle
-    Ammo): **+2 To-Hit**. There's no sniper rifle in the shop yet, so this
-    switches on when one is added.
-  - These numbers (1 s, 3 hexes, −2, +2) are Claude Code's, open for Jason.
+  - A prone shooter gets the gun's own **`proneToHit`** stat. Jason: "don't
+    hard code a sniper bonus. The sniper bonuses will be listed with the
+    sniper rifles when i make stats for them." No gun has one yet.
+  - Jason: "Your numbers are right" (1 s to drop, 3+ hexes, −2).
 - **Unlocked cards** (Jason: "these new combat options would get their own
   'New ability unlocked' cards when their conditions are met"): TACKLE
   UNLOCKED! at Brawn 2 and PRONE UNLOCKED! at DEX 3. Each comes once per

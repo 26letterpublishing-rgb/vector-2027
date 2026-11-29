@@ -166,7 +166,10 @@ test("Prone action unlocks at DEX 3; prone targets are harder to shoot from afar
   const near = combat.gunProfile(john.character, pistol, { distance: 1, targetProne: true });
   assert.equal(far.mods.PRONE, PRONE_RULES.gunToHit);
   assert.equal(near.mods.PRONE, undefined, "up close it doesn't help");
-  const sniper = { ...pistol, ammo: PRONE_RULES.sniperAmmo };
-  assert.equal(combat.gunProfile(john.character, sniper, { distance: 2, shooterProne: true }).mods.BRACE, PRONE_RULES.sniperToHit);
+  // The prone shooter's bonus is the gun's own stat (none has one yet).
+  assert.ok(Object.values(WEAPONS).every((w) => !w.proneToHit), "no gun has a prone bonus until Jason gives one");
+  const sniper = { ...pistol, proneToHit: 3 };
+  assert.equal(combat.gunProfile(john.character, sniper, { distance: 2, shooterProne: true }).mods.BRACE, 3);
+  assert.equal(combat.gunProfile(john.character, sniper, { distance: 2 }).mods.BRACE, undefined, "only while prone");
   assert.equal(combat.gunProfile(john.character, pistol, { distance: 2, shooterProne: true }).mods.BRACE, undefined);
 });

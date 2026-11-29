@@ -947,10 +947,11 @@ export class Combat {
     const burstHit = burst && w.burst ? w.burst.toHit : 0;
     if (burstHit) mods.BURST = burstHit;
     // Prone (Jason, 2026-11-29): a prone target is harder to shoot unless
-    // you're close; a prone shooter steadies a sniper rifle.
+    // you're close; a prone shooter gets the gun's own proneToHit (sniper
+    // rifles, once Jason gives them stats).
     const lowTarget = targetProne && distance >= PRONE_RULES.gunMinDistance ? PRONE_RULES.gunToHit : 0;
     if (lowTarget) mods.PRONE = lowTarget;
-    const braced = shooterProne && w.ammo === PRONE_RULES.sniperAmmo ? PRONE_RULES.sniperToHit : 0;
+    const braced = shooterProne ? w.proneToHit || 0 : 0;
     if (braced) mods.BRACE = braced;
     return { ...base, extraDice: aimDice(character, aims), aims, range, high, burst: Boolean(burstHit), modifier: w.toHit + aim + hand - range + Math.max(0, high) + burstHit + lowTarget + braced, mods };
   }
@@ -1547,7 +1548,7 @@ export class Combat {
         if (pf.mods.HIGH) parts.push(`high ground ${signed(pf.mods.HIGH)}`);
         if (pf.mods.BURST) parts.push(`3-round burst ${signed(pf.mods.BURST)}`);
         if (pf.mods.PRONE) parts.push(`prone target ${signed(pf.mods.PRONE)}`);
-        if (pf.mods.BRACE) parts.push(`prone sniper ${signed(pf.mods.BRACE)}`);
+        if (pf.mods.BRACE) parts.push(`fired prone ${signed(pf.mods.BRACE)}`);
         const aimPool = pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)} (aim)` : "";
         const vs = pf.rocket ? ` · vs ${pf.targetNumber} to land on the hex` : "";
         return `DEX ${diceText(attributeDice(A, "DEX"))}${aimPool}${p.attack.exertion ? ` + ${p.attack.exertion}d12 Exertion` : ""} · keep 2 · ${pf.skill} +${skillLevel(A, pf.skill)} · ${parts.join(" · ")}${core(A, p.attack)}${vs}`;
