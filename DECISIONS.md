@@ -2547,6 +2547,15 @@ armor only; △ Shields still stop them (like the Pyroclastic Katana). The
 Mech's Laser Sword (built) still works the other way round: it skips
 Shields and Shells block it.
 
+## Armor piercing, final rule (2026-11-29, Jason)
+Replaces "ignores Shells only". Jason: "The first hit goes against 1 shell,
+and the remaining damage goes to Stability/Core." Answers: a piercing hit
+meets only the FIRST intact armor piece. A □ Shell absorbs it below its
+Threshold; at or above it breaks and everything left goes straight to
+Stability/Core, skipping the rest of the armor. A △ Shield works as usual
+(Shields still protect). Applies to all five: Prototype Railgun,
+Anti-Materiel .50, Thunderclap .50, Lance Rail Sniper, Pyroclastic Katana.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed
