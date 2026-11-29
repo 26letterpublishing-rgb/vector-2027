@@ -1274,7 +1274,7 @@ export class Combat {
       if (n > 0) {
         A.exertion.current -= n;
         p.damageBoost = { points: n, name: power.name };
-        this.log(`${A.name}: ${power.name}! ${n} Exertion → +${fmt(n * POWER_PER_EXERTION, 1)} to the ${this.profileOf(p).damageAttr} multiplier.`, { kind: "action", unitId: A.id });
+        this.log(`${A.name}: ${power.name}! ${n} Exertion → ×${fmt(1 + n * POWER_PER_EXERTION, 1)} damage.`, { kind: "action", unitId: A.id });
       }
     }
     p.step = "damage-roll";
@@ -1457,6 +1457,7 @@ export class Combat {
       `×${fmt(damage.str, 2)} ${pf.damageAttr}`,
       damage.crit > 1 ? `×${fmt(damage.crit, 2)} CRIT` : "",
       damage.extra > 1 ? `×${fmt(damage.extra, 2)} KATANA` : "",
+      damage.power > 1 ? `×${fmt(damage.power, 2)} ${damage.powerName === "Broken Vessel Shot" ? "VESSEL" : "MEGA"}` : "",
       damage.phase !== 1 ? `×${fmt(damage.phase, 2)} ${String(targetPhase || "").toUpperCase()}` : "",
       damage.blast != null && damage.blast !== 1 ? `×${damage.blast} BLAST` : "",
       damage.halved ? "(burst: multipliers halved)" : "",

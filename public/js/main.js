@@ -1316,11 +1316,10 @@ function openDamagePrompt(p) {
   const vs = `To-Hit ${p.attack.check.total} vs Dodge ${p.defense.check.total}`;
   // Broken Vessel Shot / Mega-Power Melee: Exertion powers up the multiplier.
   const power = combat.damagePowerFor(p);
-  const attr = p.profile?.damageAttr || "STR";
   const powerPicker = power && A.exertion.current > 0 ? {
     current: A.exertion.current, max: A.exertion.max,
-    title: power.name, sub: `Each point adds +0.5 to the ${attr} multiplier (it stacks)`,
-    readout: (n) => `+${fmt(n * 0.5, 1)} ${attr} multiplier`,
+    title: power.name, sub: "Its own damage multiplier: 1 point ×1.5, 2 points ×2, 3 points ×2.5…",
+    readout: (n) => `×${fmt(1 + n * 0.5, 1)} damage`,
   } : null;
   openPrompt({
     kind: "damage",

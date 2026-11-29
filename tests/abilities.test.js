@@ -158,14 +158,15 @@ test("Broken Vessel Shot / Mega-Power Melee: Skill balls, Attribute requirements
   assert.equal(powerAbilityFor({ kind: "melee" }), "mega-melee");
 });
 
-test("each Exertion point adds +0.5 to the multiplier (a burst halves it with the rest)", () => {
+test("each Exertion point adds +0.5 to its own multiplier, a separate slam (a burst halves it)", () => {
   const plain = computeDamage({ raw: 10, strRating: 3, targetPhase: "decision" });
   assert.equal(plain.str, 1.6);
   const two = computeDamage({ raw: 10, strRating: 3, targetPhase: "decision", boost: 1, boostName: "Mega-Power Melee" });
-  assert.equal(two.str, 2.6);
-  assert.equal(two.applied, 26);
-  assert.equal(damageMultipliers(two, "decision")[0].label, "Strength + Mega-Power Melee");
-  assert.equal(computeDamage({ raw: 10, strRating: 3, targetPhase: "decision", boost: 1, halve: true }).str, 1.8);
+  assert.equal(two.str, 1.6, "STR unchanged");
+  assert.equal(two.power, 2);
+  assert.equal(two.applied, 32, "10 × 1.6 × 2");
+  assert.deepEqual(damageMultipliers(two, "decision").map((m) => [m.label, m.value]), [["Strength", 1.6], ["Mega-Power Melee", 2]]);
+  assert.equal(computeDamage({ raw: 10, strRating: 3, targetPhase: "decision", boost: 0.5, halve: true }).power, 1.25);
 });
 
 test("in combat the Exertion is chosen at Roll for Me on the damage", () => {
@@ -196,7 +197,9 @@ test("in combat the Exertion is chosen at Roll for Me on the damage", () => {
   combat.confirmDamageRoll(2);
   assert.equal(john.exertion.current, before - 2);
   assert.deepEqual(p.damageBoost, { points: 2, name: "Mega-Power Melee" });
-  assert.equal(combat.attackDamage(john, p, 10).str, 1 + 0.1 * 3 * 2 + 1, "STR 3 ×1.6, +1.0 for 2 points");
+  const dmg = combat.attackDamage(john, p, 10);
+  assert.equal(dmg.power, 2, "2 points → its own ×2");
+  assert.equal(dmg.str, 1.6, "STR 3 stays ×1.6");
 });
 
 test("saved files keep an Ability's id (its effect) and old placeholder names", () => {

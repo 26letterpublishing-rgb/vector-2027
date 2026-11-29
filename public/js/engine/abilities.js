@@ -39,12 +39,12 @@ export const SKILL_ABILITIES = {
   "broken-vessel": {
     title: "Broken Vessel Shot", skill: "Firearms", attr: "PER", requires: { PER: 3, DEX: 3 },
     balls: { 3: 1, 4: 4, 5: 16 },
-    text: "When you're about to roll a gun's damage, spend Exertion: each point adds +0.5 to its Firearms multiplier (it stacks). Not for rocket launchers.",
+    text: "When you're about to roll a gun's damage, spend Exertion for a damage multiplier of its own: ×1.5 for 1 point, +0.5 more per point. Not for rocket launchers.",
   },
   "mega-melee": {
     title: "Mega-Power Melee", skill: "Melee", attr: "STR", requires: { STR: 3, DEX: 3 },
     balls: { 3: 1, 4: 4, 5: 16 },
-    text: "When you're about to roll Punch or melee weapon damage, spend Exertion: each point adds +0.5 to its Melee multiplier (it stacks).",
+    text: "When you're about to roll Punch or melee weapon damage, spend Exertion for a damage multiplier of its own: ×1.5 for 1 point, +0.5 more per point.",
   },
 };
 
@@ -62,8 +62,8 @@ const CARD_RULES = {
   fusion: ["Two matching {A} dice fuse into one", "Worth both added (5 + 5 → 10)", "Checks only · fuses once"],
   explode: ["A {A} die on its max sprouts a bigger die", "d4 → d6 … d12 → d20", "Joins the pool · can chain"],
   mastery: ["Every {A} die is one size bigger", "d10 → d12 · d12 → d20", "Always on"],
-  "broken-vessel": ["Spend Exertion before gun damage", "+0.5 Firearms multiplier per point", "Stacks · not rocket launchers"],
-  "mega-melee": ["Spend Exertion before melee damage", "+0.5 Melee multiplier per point", "Stacks · Punch and blades"],
+  "broken-vessel": ["Spend Exertion before gun damage", "Its own multiplier: +0.5 per point", "Stacks · not rocket launchers"],
+  "mega-melee": ["Spend Exertion before melee damage", "Its own multiplier: +0.5 per point", "Stacks · Punch and blades"],
 };
 
 export const abilityId = (kind, attr) => `${kind}:${attr}`;

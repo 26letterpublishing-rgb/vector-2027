@@ -1745,14 +1745,15 @@ agreed with every default I proposed, plus his changes noted below.
 - The Exertion picker sits in the damage prompt ("Roll for Me" on the
   damage), titled with the Ability, and only shows for the right kind of
   attack. "Level 3" for Attributes means Rating 3.
-- Claude Code's calls (open for Jason):
-  - The "Firearms multiplier" is the gun's own Attribute multiplier (PER
-    for the pistols); the "Melee multiplier" is STR. The boost is added to
-    it, so the damage show's slam reads e.g. "Strength + Mega-Power Melee ×2.6".
-  - The Combat Rifle's 3-Round Burst halves the boosted multiplier along
-    with the others (its rule halves every multiplier).
-  - Spending Exertion on damage doesn't cancel the Core penalty. That
-    penalty only affects To-Hit and Dodge.
+- Jason: the multiplier is "separate from the other multipliers that slap
+  down … it doesn't actually add to the 'STR multiplier'". It is its own
+  multiplier, ×(1 + 0.5 per point): 1 point ×1.5, 2 points ×2, 3 points ×2.5.
+  It gets its own purple slam in the damage show ("Mega-Power Melee ×2"),
+  and the history writes "×2.00 MEGA" / "×2.00 VESSEL".
+- Jason: yes, the Combat Rifle's 3-Round Burst halves it like every other
+  multiplier (1 point: ×1.25).
+- Claude Code's call: spending Exertion on damage doesn't cancel the Core
+  penalty. That penalty only affects To-Hit and Dodge.
 
 ## Ability choice as cards (2026-11-28)
 - Jason: "I'd like it to look a bit more like Mega-Bonk, or Vampire Hunters,
