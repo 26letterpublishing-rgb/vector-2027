@@ -2486,6 +2486,19 @@ Same for a silencer, which will need new audio for the gun sound."
   weapon needs a list of which attachments it takes.
 - Silencer: a new attachment; a silenced shot needs its own sound.
 
+## Gun attachments (2026-11-29, Jason; sheet only, not built)
+- "I don't want to go crazy with gun attachments. Maybe 4 max."
+- The four: Tripod, Silencer, Scope and Extended Mag. Jason: Scope = "+3
+  range, +1s prep time, +2 To-Hit"; Extended Mag "simply adds +50% mag no
+  penalty". Guns that already have a scope can't take another, and guns
+  whose magazine size balances their strengths can't take Extended Mags.
+- The weapon sheet's Guns tab has an Attachments column for every gun;
+  the Accessories tab has the four items (prices suggested: Tripod 300,
+  Silencer 250, Scope 200, Extended Mag 150) and the six guns already in
+  the game. Claude Code's call: sniper rifles count as already scoped.
+- Open: should the guns with a built-in silencer keep an edge over the
+  Silencer attachment?
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed
