@@ -18,7 +18,7 @@ import {
   canAim, rangePenalty, hexesBetween, aimDice, aimModifier, gunTiming, soloGunTiming, strengthMultiplier,
   drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming, makeDuelFighter, rollingDice,
 } from "./rules.js";
-import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax } from "./abilities.js";
+import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX } from "./abilities.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear, lineOfSight, heightOf, neighbors } from "./terrain.js";
@@ -952,7 +952,7 @@ export class Combat {
       if (!plan) return { ok: false, error: "Too steep: there's no way up there." };
       const distance = plan.total; // hexes walked + climbing
       const timing = actionTiming(unit.character, "move", { travelSeconds: travelSeconds(unit.character, distance) });
-      unit.action = { id: "move", from: { ...unit.pos }, to, destHex, distance, path: plan.points, extras: plan.extras, timing: phaseSeconds(timing), detail: timing };
+      unit.action = { id: "move", from: { ...unit.pos }, to, destHex, distance, walked: plan.length, path: plan.points, extras: plan.extras, timing: phaseSeconds(timing), detail: timing };
       unit.facing = headingDegrees(unit.pos, plan.points[1] || to);
       // Moving keeps the full Decision meter (Spaceship Architect): arriving lets the character act at once.
       // e.g. "(5.0 walked + 4 climbing + 1 door, going around)"
@@ -967,6 +967,14 @@ export class Combat {
     } else {
       return { ok: false, error: "That option is coming soon." };
     }
+    // Momentum Attack: a Punch or Slash right after a Move carries the hexes
+    // that Move covered. Any action uses up (or loses) the momentum.
+    if ((unit.action.id === "punch" || unit.action.id === "slash") && unit.momentum > 0 && ownsAbility(unit.character, "momentum")) {
+      const hexes = Math.min(unit.momentum, moveSpeed(unit.character));
+      unit.action.momentumHexes = hexes;
+      this.log(`${unit.character.name}: Momentum Attack! ${hexes} hex${hexes === 1 ? "" : "es"} of run-up → ×${fmt(1 + hexes * MOMENTUM_PER_HEX, 2)} damage.`, { kind: "action", unitId });
+    }
+    unit.momentum = 0;
     unit.ready = false;
     s.queue = s.queue.filter((id) => id !== unitId);
     s.pending = null;
@@ -981,6 +989,7 @@ export class Combat {
     const unit = this.unit(unitId);
     if (!unit || unit.action?.id !== "move" || !["preparation", "execution"].includes(unit.phase)) return false;
     this.log(`${unit.character.name} stops moving.`, { kind: "move", unitId });
+    this.recordMomentum(unit);
     this.toDecision(unit, CONFIG.atbThreshold * (CONFIG.stopMoveDecisionPercent / 100));
     this.layoutHex(this.hexOf(unit));
     this.faceNearestEnemy(unit);
@@ -999,6 +1008,20 @@ export class Combat {
       if (p.heading != null && p.segLen > 0.5) unit.facing = p.heading;
     } else unit.pos = { x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f };
     this.crossDoors(unit);
+    this.countHexes(unit);
+  }
+
+  // Momentum Attack counts the hexes a Move enters (hex steps, so a jump
+  // between two clock ticks still counts every hex passed).
+  countHexes(unit) {
+    const a = unit.action;
+    if (a?.id !== "move" || !unit.pos) return;
+    const here = hexAt(this.board, unit.pos);
+    a.lastHex ||= hexAt(this.board, a.from);
+    if (!sameHex(here, a.lastHex)) {
+      a.hexesEntered = (a.hexesEntered || 0) + hexDistance(a.lastHex, here);
+      a.lastHex = here;
+    }
   }
 
   // Walking through a closed door opens it (it stays open until Reset
@@ -1018,12 +1041,21 @@ export class Combat {
   arrive(unit) {
     unit.pos = { ...unit.action.to };
     this.crossDoors(unit);
+    this.countHexes(unit);
     const hex = unit.action.destHex;
     this.log(`${unit.character.name} arrives.`, { kind: "move", unitId: unit.id });
+    this.recordMomentum(unit);
     // Movement has no Recovery; arriving lets the character act immediately.
     this.toDecision(unit, CONFIG.atbThreshold);
     this.layoutHex(hex);
     this.faceNearestEnemy(unit);
+  }
+
+  // Momentum Attack: how many hexes the Move that's ending entered (all of
+  // it on arrival; the part walked so far if stopped or interrupted).
+  recordMomentum(unit) {
+    const a = unit.action;
+    unit.momentum = a?.id === "move" ? a.hexesEntered || 0 : 0;
   }
 
   // After moving, a character turns to the nearest standing enemy. If several
@@ -1192,7 +1224,10 @@ export class Combat {
     const boost = p.damageBoost ? { boost: p.damageBoost.points * POWER_PER_EXERTION, boostName: p.damageBoost.name } : {};
     // Poise Under Pressure spent after the Dodge: no stopwatch-phase multiplier.
     const targetPhase = p.phaseIgnored ? null : p.targetPhase;
-    return computeDamage({ raw, strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase, critExtra: pf.critExtra || 1, halve: Boolean(pf.burst), ...boost });
+    // Momentum Attack: the run-up this Punch or Slash carries.
+    const hexes = (pf.kind === "punch" || pf.kind === "melee") ? this.unit(p.attackerId)?.action?.momentumHexes || 0 : 0;
+    const momentum = hexes ? { momentum: 1 + hexes * MOMENTUM_PER_HEX, momentumHexes: hexes } : {};
+    return computeDamage({ raw, strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase, critExtra: pf.critExtra || 1, halve: Boolean(pf.burst), ...boost, ...momentum });
   }
 
   // What a set of dice results would total for the current roll step, so the
@@ -1541,6 +1576,7 @@ export class Combat {
       damage.crit > 1 ? `×${fmt(damage.crit, 2)} CRIT` : "",
       damage.extra > 1 ? `×${fmt(damage.extra, 2)} KATANA` : "",
       damage.power > 1 ? `×${fmt(damage.power, 2)} ${damage.powerName === "Broken Vessel Shot" ? "VESSEL" : "MEGA"}` : "",
+      damage.momentum > 1 ? `×${fmt(damage.momentum, 2)} MOMENTUM (${damage.momentumHexes} hex)` : "",
       damage.phase !== 1 ? `×${fmt(damage.phase, 2)} ${String(targetPhase || "").toUpperCase()}` : "",
       damage.blast != null && damage.blast !== 1 ? `×${damage.blast} BLAST` : "",
       damage.halved ? "(burst: multipliers halved)" : "",
@@ -1680,6 +1716,7 @@ export class Combat {
   interrupt(unit) {
     const wasMoving = unit.action?.id === "move";
     this.log(`${unit.character.name}'s ${wasMoving ? "move" : "action"} is interrupted! Decision → 0%`, { kind: "warn", unitId: unit.id });
+    if (wasMoving) this.recordMomentum(unit); // the hexes covered still count
     this.toDecision(unit, 0);
     if (wasMoving) { this.layoutHex(this.hexOf(unit)); this.faceNearestEnemy(unit); }
   }
@@ -1755,7 +1792,7 @@ function newUnit(character) {
 function freshCombatFields() {
   // hands: guns in hand (uids). Every fight starts with guns holstered.
   // staggerUntil: combat time a Stagger ends; poiseUsed: Poise points spent this fight.
-  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0 };
+  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0 };
 }
 
 function phaseSeconds(timing) {

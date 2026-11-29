@@ -59,7 +59,13 @@ export const SKILL_ABILITIES = {
     text: "1 Poise point per 2 levels of Composure, full again every fight. Spend one to ignore a Stagger or an interrupt, or after a failed Dodge to cancel the damage multiplier from your stopwatch phase.",
   },
 };
+SKILL_ABILITIES.momentum = {
+  title: "Momentum Attack", rating: "DEX", attr: "DEX", requires: {}, requiresSkills: { Athletics: 3 },
+  balls: { 6: 1, 8: 2, 10: 4, 12: 8, 14: 16 },
+  text: "Move, then Punch or Slash as your very next action: ×1.25 more damage for each hex that Move covered (+0.25 per hex, up to your Move Speed in hexes).",
+};
 export const STAGGER_SECONDS = 2;
+export const MOMENTUM_PER_HEX = 0.25;
 
 // Poise points a character has in a fight (before any are spent).
 export function poiseMax(character) {
@@ -84,6 +90,7 @@ const CARD_RULES = {
   "mega-melee": ["Spend Exertion before melee damage", "Its own multiplier: +0.5 per point", "Stacks · Punch and blades"],
   stagger: ["Critical Melee hits stagger", "Target's stopwatch stops for 2 s", "Punch and blades"],
   poise: ["1 Poise point per 2 Composure", "Ignore a Stagger or an interrupt", "Or cancel the phase multiplier on a failed Dodge"],
+  momentum: ["Move, then Punch or Slash next", "+0.25 damage multiplier per hex", "Up to your Move Speed · needs Athletics 3"],
 };
 
 export const abilityId = (kind, attr) => `${kind}:${attr}`;
@@ -133,6 +140,7 @@ export function lottery(character) {
   for (const [id, s] of Object.entries(SKILL_ABILITIES)) {
     if (ownsAbility(character, id)) continue;
     if (!Object.entries(s.requires).every(([a, r]) => attributeRating(character, a) >= r)) continue;
+    if (!Object.entries(s.requiresSkills || {}).every(([k, r]) => skillLevel(character, k) >= r)) continue;
     const balls = ballsAt(id, s.skill ? skillLevel(character, s.skill) : attributeRating(character, s.rating));
     if (balls > 0) list.push({ id, balls });
   }

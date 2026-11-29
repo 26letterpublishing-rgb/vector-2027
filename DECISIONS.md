@@ -1811,6 +1811,22 @@ agreed with every default I proposed, plus his changes noted below.
   focus and the split. Test run: 30 Milestones, 74% on Attributes, DEX and
   REA at 16, 7 Abilities earned (before this change: 3).
 
+## Momentum Attack (2026-11-28)
+| Requires | Balls | Effect |
+|---|---|---|
+| Athletics 3+ | DEX 6: 1 · 8: 2 · 10: 4 · 12: 8 · 14+: 16 | ×1.25 damage for each hex of run-up before a Melee attack (Punch or Slash); capped at Move Speed hexes. |
+- Jason's answers: it **adds up**: ×(1 + 0.25 per hex), so 4 hexes = ×2 and
+  13 hexes = ×4.25. It counts only when the **very last action was a Move**:
+  Move, then Punch or Slash next. Any other action in between loses it.
+- The hexes counted are the hexes the Move actually entered (step by step,
+  so going diagonally or around walls counts real hexes). A Move that's
+  stopped or interrupted counts the hexes covered so far.
+- Its own slam in the damage show: yellow, "Momentum (3 hexes) ×1.75". The
+  history notes it when the attack is chosen and in the damage maths
+  ("×1.75 MOMENTUM (3 hex)").
+- Claude Code's call: being blown back by a rocket isn't a run-up (no
+  momentum).
+
 ## Stagger and Poise Under Pressure (2026-11-28)
 | Ability | Balls | Effect |
 |---|---|---|

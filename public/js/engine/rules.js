@@ -304,16 +304,22 @@ export function capDamage(n) {
 //              damage show (Jason: "separate from the other multipliers").
 //              A burst halves it like the others.
 const halveBonus = (m) => 1 + (m - 1) / 2;
-export function computeDamage({ raw, strRating, critical, targetPhase, attr = "STR", critExtra = 1, halve = false, blast = 1, boost = 0, boostName = null }) {
+//   momentum   Momentum Attack: ×(1 + 0.25 per hex of run-up), its own slam.
+export function computeDamage({ raw, strRating, critical, targetPhase, attr = "STR", critExtra = 1, halve = false, blast = 1, boost = 0, boostName = null, momentum = 1, momentumHexes = 0 }) {
   const h = halve ? halveBonus : (m) => m;
   const str = h(strengthMultiplier(strRating));
   const power = h(1 + boost);
+  const run = h(momentum);
   const crit = h(critical ? CONFIG.criticalMultiplier : 1);
   const extra = h(critical ? critExtra : 1);
   const phase = h(CONFIG.damageMultiplierByPhase[targetPhase] ?? 1);
-  const exact = raw * str * crit * extra * phase * blast * power;
+  const exact = raw * str * crit * extra * phase * blast * power * run;
   const applied = Math.floor(capDamage(exact) + 1e-9);
-  return { raw, str, attr, crit, extra, phase, blast, halved: halve, exact, applied, capped: !(exact <= MAX_DAMAGE), ...(boost ? { power, powerName: boostName } : {}) };
+  return {
+    raw, str, attr, crit, extra, phase, blast, halved: halve, exact, applied, capped: !(exact <= MAX_DAMAGE),
+    ...(boost ? { power, powerName: boostName } : {}),
+    ...(momentum !== 1 ? { momentum: run, momentumHexes } : {}),
+  };
 }
 
 const ATTR_LABEL = { STR: "Strength", PER: "Perception", DEX: "Dexterity" };
@@ -325,6 +331,7 @@ export function damageMultipliers(damage, targetPhase) {
   const list = [];
   if (damage.str !== 1) list.push({ key: "str", label: ATTR_LABEL[damage.attr] || "Strength", value: damage.str });
   if (damage.power && damage.power !== 1) list.push({ key: "power", label: damage.powerName || "Power", value: damage.power });
+  if (damage.momentum && damage.momentum !== 1) list.push({ key: "momentum", label: `Momentum (${damage.momentumHexes} hex${damage.momentumHexes === 1 ? "" : "es"})`, value: damage.momentum });
   if (damage.phase !== 1) list.push({ key: "phase", label: String(targetPhase || "").replace(/^./, (c) => c.toUpperCase()), value: damage.phase });
   if (damage.crit !== 1) list.push({ key: "crit", label: damage.halved ? "Critical (burst)" : "Critical", value: damage.crit });
   if (damage.extra && damage.extra !== 1) list.push({ key: "edge", label: "Katana critical", value: damage.extra });

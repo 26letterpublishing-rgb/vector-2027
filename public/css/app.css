@@ -813,6 +813,8 @@ body.guest #viewGm, body.guest .gm-only, body.guest .pc-pill { display: none; }
 .dmg-mult.key-str { background: linear-gradient(180deg, #ffb35c, #d9641a); box-shadow: 0 4px 0 #4a2208, 0 0 18px rgba(255, 150, 60, .85); }
 /* Broken Vessel Shot / Mega-Power Melee: its own slam, Exertion purple. */
 .dmg-mult.key-power { background: linear-gradient(180deg, #e38bff, #8a2bd9); box-shadow: 0 4px 0 #3a0a52, 0 0 18px rgba(200, 100, 255, .85); }
+/* Momentum Attack: its own slam, speed yellow. */
+.dmg-mult.key-momentum { background: linear-gradient(180deg, #fff27a, #e0a800); color: #2a1a00; box-shadow: 0 4px 0 #4a3500, 0 0 18px rgba(255, 220, 60, .85); }
 .dmg-mult.key-phase { background: linear-gradient(180deg, #5fe9ff, #1a7fd9); box-shadow: 0 4px 0 #082a4a, 0 0 18px rgba(72, 200, 255, .85); }
 .dmg-mult.key-crit {
   background: linear-gradient(90deg, #ff355e, #ffcf42, #44f4a2, #48c8ff, #c15dff, #ff355e); background-size: 240% 100%;

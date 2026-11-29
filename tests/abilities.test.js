@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {
   UNIVERSAL, ballsAt, lottery, drawAbilities, abilityInfo, newDiceRun, addThrow, replayRun, checkOwners, dieUp, fusePartners,
 } from "../public/js/engine/abilities.js";
-import { rollingDice, makeDuelFighter, computeDamage, damageMultipliers } from "../public/js/engine/rules.js";
+import { rollingDice, makeDuelFighter, computeDamage, damageMultipliers, moveSpeed } from "../public/js/engine/rules.js";
 import { powerAbilityFor, poiseMax } from "../public/js/engine/abilities.js";
 import { dicePoolForRating } from "../public/js/engine/dice.js";
 import { ATTRIBUTES } from "../public/js/engine/config.js";
@@ -283,6 +283,53 @@ test("Poise Under Pressure: cancel the phase multiplier, then ignore the interru
   assert.equal(combat.poiseLeft(op), 0, "only 1 point was left: the interrupt is ignored, the Stagger lands");
   assert.equal(op.phase, "execution", "still walking");
   assert.ok(op.staggerUntil > combat.state.time);
+});
+
+test("Momentum Attack: DEX balls, needs Athletics 3", () => {
+  const c = withRatings({ DEX: 10 });
+  c.skills = { Athletics: 2 };
+  assert.ok(!lottery(c).some((e) => e.id === "momentum"), "Athletics 2: not yet");
+  c.skills.Athletics = 3;
+  assert.equal(lottery(c).find((e) => e.id === "momentum").balls, 4, "DEX 10 → 4 balls");
+  assert.deepEqual([5, 6, 8, 12, 14, 16].map((r) => ballsAt("momentum", r)), [0, 1, 2, 8, 16, 16]);
+  const d = computeDamage({ raw: 10, strRating: 1, targetPhase: "decision", momentum: 2, momentumHexes: 4 });
+  assert.equal(d.applied, 20);
+  assert.deepEqual(damageMultipliers(d, "decision").map((m) => [m.label, m.value]), [["Momentum (4 hexes)", 2]]);
+});
+
+test("Momentum Attack in a fight: Move 3 hexes, then Punch → ×1.75; anything in between loses it", () => {
+  const board = createBoard({ cols: 10, rows: 5 });
+  const john = makeDuelFighter({ id: "john", name: "John Doe", team: "pc", rating: 3 });
+  john.abilities = [{ id: "momentum", name: "Momentum Attack", milestone: 1 }];
+  const op = makeDuelFighter({ id: "op", name: "OP Johnson", team: "npc", rating: 1 });
+  const combat = new Combat({ board, fighters: [john, op], rng: () => 0.25 });
+  combat.place("john", { col: 1, row: 2 });
+  combat.place("op", { col: 5, row: 2 });
+  combat.begin();
+  const u = combat.unit("john");
+  const until = (pred) => {
+    for (let t = 0; t < 60 && !pred(); t += 0.05) {
+      const q = combat.state.pending;
+      if (q?.type === "decision" && q.unitId === "op") combat.choose("op", { id: "move", dest: hexCenter(board, { col: 5, row: 2 }) }) || combat.hold?.("op");
+      if (q?.type === "decision" && q.commandRemaining != null) q.commandRemaining = q.commandTotal;
+      combat.advance(0.05);
+    }
+  };
+  until(() => combat.state.pending?.type === "decision" && combat.state.pending.unitId === "john");
+  assert.equal(combat.choose("john", { id: "move", dest: hexCenter(board, { col: 4, row: 2 }) }).ok, true);
+  until(() => u.action === null && u.phase === "decision" && combat.state.pending?.unitId === "john");
+  assert.equal(u.momentum, 3, "arrived after 3 hexes");
+  assert.equal(combat.choose("john", { id: "punch", targetId: "op" }).ok, true);
+  assert.equal(u.action.momentumHexes, 3);
+  assert.equal(u.momentum, 0, "used up");
+  const p = { attackerId: "john", targetPhase: "decision", outcome: { critical: false }, profile: combat.punchProfile(john) };
+  assert.equal(combat.attackDamage(john, p, 10).momentum, 1.75);
+  // Cap: never more hexes than Move Speed.
+  u.momentum = 99;
+  combat.state.pending = { type: "decision", unitId: "john" };
+  u.ready = true; u.phase = "decision"; u.action = null;
+  combat.choose("john", { id: "punch", targetId: "op" });
+  assert.equal(u.action.momentumHexes, moveSpeed(john));
 });
 
 test("saved files keep an Ability's id (its effect) and old placeholder names", () => {

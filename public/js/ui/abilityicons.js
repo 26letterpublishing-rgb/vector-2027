@@ -21,6 +21,10 @@ const ICONS = {
   // A steady figure balanced on a point, with a shield of calm.
   poise: svg(`<path d="M32 6c10 4 18 4 22 4 0 22-8 38-22 48C18 48 10 32 10 10c4 0 12 0 22-4z" fill="currentColor" fill-opacity=".14"/>
     <circle cx="32" cy="20" r="4"/><path d="M32 24v14M22 30h20M32 38l-6 10M32 38l6 10"/><path d="M20 52h24" stroke-width="2"/>`),
+  // A charging fist with speed lines and hex trail.
+  momentum: svg(`<path d="M30 26h16c4 0 7 3 7 7v6c0 7-6 13-13 13h-4c-6 0-10-5-10-11v-8c0-4 2-7 4-7z" fill="currentColor" fill-opacity=".2"/>
+    <path d="M36 26v-5c0-2 2-3 3.5-3s3.5 1 3.5 3v5M43 26v-4c0-2 2-3 3.5-3s3.5 1 3.5 3v8"/>
+    <path d="M4 30h14M8 38h12M4 46h14" stroke-width="2.5"/><path d="M6 14l4-2.5 4 2.5v4.5l-4 2.5-4-2.5z" stroke-width="2"/>`),
   // A fist with power lines.
   "mega-melee": svg(`<path d="M18 30c0-4 3-6 6-6h18c4 0 7 3 7 7v9c0 9-7 16-16 16h-2c-8 0-13-6-13-14z" fill="currentColor" fill-opacity=".2"/>
     <path d="M24 24v-4c0-2 2-4 4-4s4 2 4 4v4M32 24v-6c0-2 2-4 4-4s4 2 4 4v6M40 24v-3c0-2 2-4 4-4s4 2 4 4v8M18 34c4 0 8 2 8 6"/>
