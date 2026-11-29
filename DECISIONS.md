@@ -2637,11 +2637,11 @@ The lottery only draws from weapons that are built, so a campaign can start
 after Phase 1 and later weapons join the pool as they're finished. **Explore
 Features' Cart Mart shows every built weapon** (no lottery there).
 
-## Combat Knife replaces the Katana as a standard weapon (2026-11-29)
+## Standard-Issue Knife replaces the Katana as a standard weapon (2026-11-29)
 
 Jason: "I changed my mind on the Katana. Let's have a basic knife instead. The
-Katana is too good for session 1." New **Combat Knife**: 40 Karma, To-Hit +1,
+Katana is too good for session 1." New **Standard-Issue Knife** (Jason picked the name): 40 Karma, To-Hit +1,
 reach 1, 1d6 × STR, one hand, 1 / 0.5 / 1.5 s, its own sheath, no special rule
 (Boring). The Katana Blade moves into the lottery (Tier 2). The standard
 weapons are still 9: UltraLight Pistol, My First Glock, M2911, UltraHeavy
-Pistol, Combat Knife, Combat Rifle, Compact PDW, Varmint Rifle, Combat Shotgun.
+Pistol, Standard-Issue Knife, Combat Rifle, Compact PDW, Varmint Rifle, Combat Shotgun.
