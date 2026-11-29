@@ -210,9 +210,13 @@ export function cartDeliveryMs(cart) {
 // Returns { ok, orders, order (the first) } or { ok: false, error }.
 // opts.fixedDeliveryMs: every package takes exactly this long (Explore
 // Features only: 5 seconds, so guns can be tried right away).
+// opts.stock: in a campaign, the weapon ids Cart Mart sells right now
+// (engine/weaponlottery.js stockIds); other weapons can't be bought yet.
 export function placeOrder(character, cart, nowMs, makeId = () => `ord-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, opts = {}) {
   const lines = cleanCart(cart);
   if (!lines.length) return { ok: false, error: "Your cart is empty." };
+  const missing = opts.stock ? lines.find((l) => catalogItem(l.id).weapon && !opts.stock.has(l.id)) : null;
+  if (missing) return { ok: false, error: `Cart Mart doesn't sell the ${catalogItem(missing.id).name} yet.` };
   const total = cartTotal(lines);
   const karma = character.karma || 0;
   if (karma < total) return { ok: false, error: `That costs ${total} Karma; you have ${karma}.` };

@@ -178,26 +178,32 @@ const MELEE_PHASES = (prep, exec, rec) => ({
   execution: { base: exec, attribute: "STR", skill: "Melee" },
   recovery: { base: rec, attribute: "REA", skill: "Composure" },
 });
+// Cart Mart's weapon lottery (Jason, 2026-11-29; engine/weaponlottery.js):
+//   type: the weapon type (Pistol, Revolver, SMG, Shotgun, Rifle, Hunting
+//     Rifle, Heavy, Sniper Rifle, Rocket Launcher, Melee, Grenade).
+//   starter: on sale in Cart Mart from session 1 (the standard weapons).
+//   strange: an oddball weapon; it gets fewer lottery balls.
+//   The tier comes from the Cart Mart price.
 export const WEAPONS = {
   // Quickdraw: drawing takes 75% less time.
-  "ultralight-pistol": pistol("ultralight-pistol", "UltraLight Pistol", {
+  "ultralight-pistol": pistol("ultralight-pistol", "UltraLight Pistol", { type: "Pistol", starter: true,
     toHit: -3, range: 2, aimBonus: 1, damageDice: [4], magazine: 7, twoHandBonus: 1, drawFactor: 0.25,
     phases: PISTOL_PHASES(2.5, 1.5, 1), special: "Quickdraw: draws 75% faster.",
   }),
-  "my-first-glock": pistol("my-first-glock", "My First Glock", {
+  "my-first-glock": pistol("my-first-glock", "My First Glock", { type: "Pistol", starter: true,
     toHit: -2, range: 3, aimBonus: 1, damageDice: [6], magazine: 10, twoHandBonus: 2, reloadFactor: 0.9,
     phases: PISTOL_PHASES(2.5, 1.5, 1), special: "Reloads 10% faster.",
   }),
   // The best all-rounder (Recovery raised from 3 to 4, price from 125 to 175).
-  m2911: pistol("m2911", "M2911", {
+  m2911: pistol("m2911", "M2911", { type: "Pistol", starter: true,
     toHit: 0, range: 5, aimBonus: 2, damageDice: [8], magazine: 12, oneHandMod: -1, twoHandBonus: 3,
     phases: PISTOL_PHASES(3, 1, 2),
   }),
-  "ultraheavy-pistol": pistol("ultraheavy-pistol", "UltraHeavy Pistol", {
+  "ultraheavy-pistol": pistol("ultraheavy-pistol", "UltraHeavy Pistol", { type: "Pistol", starter: true,
     toHit: -2, range: 7, aimBonus: 2, damageDice: [8, 8], magazine: 6, oneHandMod: -3, twoHandBonus: 1,
     phases: PISTOL_PHASES(3.5, 2, 2.5),
   }),
-  bearkiller: pistol("bearkiller", "Bearkiller", {
+  bearkiller: pistol("bearkiller", "Bearkiller", { type: "Pistol",
     toHit: -4, range: 10, aimBonus: 3, damageDice: [10, 10], magazine: 3, oneHandMod: -4, twoHandBonus: 0,
     closeRange: [1, 0, -1, -3],
     phases: PISTOL_PHASES(4, 2.5, 2.5), special: "Up close, To-Hit is fixed: same hex +1, 1 away 0, 2 away −1, 3 away −3.",
@@ -208,7 +214,7 @@ export const WEAPONS = {
   // Reach like a punch; To-Hit DEX + Melee + 2; damage 2d10 × STR, 1d10 when
   // held in one hand; a critical deals an extra ×1.25 on top of the ×2.
   katana: {
-    id: "katana", name: "Katana Blade", kind: "melee", carry: "sheath", hands: 1, oneHandMod: 0, twoHandBonus: 0,
+    id: "katana", name: "Katana Blade", type: "Melee", kind: "melee", carry: "sheath", hands: 1, oneHandMod: 0, twoHandBonus: 0,
     toHit: 2, reach: 1, damageDice: [10, 10], oneHandDice: [10], damageAttribute: "STR", critExtra: 1.25,
     phases: MELEE_PHASES(1.5, 0.5, 3.5),
     special: "One hand: 1d10 instead of 2d10. A critical hit deals an extra ×1.25.",
@@ -218,7 +224,7 @@ export const WEAPONS = {
   // their bonus, and the damage lands up to 3 times by how far the target
   // missed their Dodge (by 6+: 3 times, 2-5: twice, 0-1: once).
   "combat-rifle": {
-    id: "combat-rifle", name: "Combat Rifle", kind: "gun", carry: "back", hands: 2, oneHandMod: 0, twoHandBonus: 0,
+    id: "combat-rifle", name: "Combat Rifle", type: "Rifle", starter: true, kind: "gun", carry: "back", hands: 2, oneHandMod: 0, twoHandBonus: 0,
     toHit: 1, range: 8, aimBonus: 2, damageDice: [6], damageAttribute: "PER", ammo: "RFL", magazine: 15,
     burst: { rounds: 3, toHit: 2, recoveryFactor: 3, hitsByMargin: [[6, 3], [2, 2], [0, 1]] },
     phases: PISTOL_PHASES(4, 1, 1.5),
@@ -230,7 +236,7 @@ export const WEAPONS = {
   // reduction. It targets a hex and can't be dodged (ROCKET_RULES: the To-Hit
   // roll decides where it lands). It flies at a Rating-30 fighter's Move Speed.
   "rocket-launcher": {
-    id: "rocket-launcher", name: "Rocket Launcher", kind: "gun", carry: "back", hands: 2, oneHandMod: 0, twoHandBonus: 0,
+    id: "rocket-launcher", name: "Rocket Launcher", type: "Rocket Launcher", kind: "gun", carry: "back", hands: 2, oneHandMod: 0, twoHandBonus: 0,
     toHit: -5, range: 5, aimBonus: 1, damageDice: [12, 12, 12, 12, 12], damageAttribute: "PER", ammo: "RKT", magazine: 1,
     splash: { shares: [1, 0.75, 0.5, 0.25] },
     // Jason (2026-11-28): "Ordnance should be used for the Rocket Launcher,
