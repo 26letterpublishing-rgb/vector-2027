@@ -30,6 +30,9 @@ export const CONFIG = {
     pointsPerSkillLevel: 10,
     benchmarkPoints: 235,
     benchmarkReduction: 1.99,
+    // …off a phase this long (Punch's 2 s). Since 2026-11-28 it's a share:
+    // 235 points take 1.99 / 2 = 99.5% off any phase.
+    benchmarkBaseSeconds: 2,
     // Fastest any single phase can be. Raised from 0.01 s to 0.1 s on 2026-11-28.
     minimumSeconds: 0.1,
   },

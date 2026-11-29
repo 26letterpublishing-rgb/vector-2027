@@ -35,25 +35,20 @@ test("Recovery Dodge discards the highest die; an emptied pool totals exactly 0"
   assert.equal(single.emptied, true);
 });
 
-test("235-point rule with the 0.1 s minimum (formula from ATB Speed reduction ... .txt)", () => {
-  // Same reduction formula as the approved document; only the floor changed
-  // from 0.01 s to 0.1 s on 2026-11-28. Bases here are the document's original
-  // Punch bases (0.3 / 0.5 / 1.0) so the formula itself stays checked.
-  const table = [
-    // rating, skill, prep, exec, recovery, total
-    [4, 1, 0.100, 0.170, 0.670, 0.939], // 0.1 + 0.16974 + 0.66974
-    [8, 1, 0.100, 0.100, 0.229, 0.429],
-    [12, 1, 0.100, 0.100, 0.100, 0.300],
-    [4, 5, 0.100, 0.100, 0.331, 0.531],
-    [8, 5, 0.100, 0.100, 0.100, 0.300],
-  ];
-  for (const [rating, skill, prep, exec, rec, total] of table) {
-    close(phaseSeconds(0.3, rating, skill), prep);
-    close(phaseSeconds(0.5, rating, skill), exec);
-    close(phaseSeconds(1.0, rating, skill), rec);
-    close(phaseSeconds(0.3, rating, skill) + phaseSeconds(0.5, rating, skill) + phaseSeconds(1.0, rating, skill), total);
+test("235-point rule as a share of the phase, 0.1 s minimum (ATB Speed reduction ... .txt)", () => {
+  // The approved document: 235 points take 1.99 s off a 2 s phase. Since
+  // 2026-11-28 (Jason: "Yes, use percentages") that's 99.5% off any phase.
+  // A 2 s phase gives exactly the old numbers: 2 − 1.99 × points / 235.
+  for (const [rating, skill] of [[1, 1], [4, 1], [8, 1], [12, 1], [4, 5], [8, 5], [16, 1]]) {
+    const points = 13 * (rating - 1) + 10 * (skill - 1);
+    close(phaseSeconds(2, rating, skill), Math.max(0.1, 2 - (1.99 * points) / 235));
   }
-  close(phaseSeconds(3.0, 16, 5), 1.01, 2);
+  // Every phase shrinks by the same share: a 4 s phase stays twice a 2 s one.
+  close(phaseSeconds(4, 8, 1), 2 * phaseSeconds(2, 8, 1));
+  close(phaseSeconds(3.5, 16, 1), 3.5 * (1 - 0.995 * 195 / 235)); // UltraHeavy Prep at Rating 16
+  // At or past 235 points: 99.5% off, then the 0.1 s floor.
+  close(phaseSeconds(2, 20, 5), 0.1);
+  close(phaseSeconds(30, 20, 5), 0.15);
   const f = makeDuelFighter({ id: "a", name: "A", team: "pc", rating: 1 });
   close(actionTiming(f, "punch").total, 5.0); // Prep 2 + Exec 2 + Recovery 1
 });

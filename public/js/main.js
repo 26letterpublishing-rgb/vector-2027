@@ -14,7 +14,7 @@ import { networkProfileHTML, startProfileFx } from "./ui/networkprofile.js";
 import { Combat, diceText, fmt } from "./engine/combat.js";
 import {
   makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating, coreMarksLost,
-  attributeDice, corePenalty, exertionMax, capDamage, canAim, gunTiming, drawSecondsOf, reloadSecondsOf,
+  attributeDice, corePenalty, exertionMax, capDamage, canAim, gunTiming, drawSecondsOf, reloadSecondsOf, phaseShareOff,
 } from "./engine/rules.js";
 import { createBoard, hexCenter, sameHex, clampArena, ARENA_PRESETS, ARENA_LIMITS, arenaPreset } from "./engine/hexgrid.js";
 import { HexMap } from "./ui/map.js";
@@ -2171,11 +2171,13 @@ function feeds(...names) {
 // Each phase shows the 235-point math that produces its time.
 function phaseMathHTML(c, phase) {
   const spec = ACTIONS.punch.phases[phase];
-  const { pointsPerAttributeLevel: pa, pointsPerSkillLevel: ps, benchmarkPoints: bp, benchmarkReduction: br, minimumSeconds: min } = CONFIG.phaseReduction;
+  const { pointsPerAttributeLevel: pa, pointsPerSkillLevel: ps, benchmarkPoints: bp, minimumSeconds: min } = CONFIG.phaseReduction;
   const a = attributeRating(c, spec.attribute);
   const s = c.skills[spec.skill] ?? 0;
   const points = pa * (a - 1) + ps * Math.max(0, s - 1);
-  const reduction = (br * points) / bp;
+  // A share of the phase (2026-11-28): 235 points = 99.5% off.
+  const share = phaseShareOff(points);
+  const reduction = spec.base * share;
   const raw = spec.base - reduction;
   const final = Math.max(min, raw);
   const floored = raw < min;
@@ -2185,7 +2187,7 @@ function phaseMathHTML(c, phase) {
   return `<div class="phase-math">
     <div class="pm-head"><i style="background:${PHASE_COLORS[phase]}"></i>${label}<span>${tier >= 1 ? `${spec.attribute} ${attrNum(spec.attribute, a)} · ${spec.skill} ${s}` : ""}</span><b>${fmt(final, 3)}s</b></div>
     ${tier >= 4 ? `<div class="pm-line">points = ${pa}×(${spec.attribute} ${attrNum(spec.attribute, a)} − 1) + ${ps}×(${spec.skill} ${s} − 1) = <b>${points}</b></div>
-    <div class="pm-line">reduction = ${br} × ${points} ÷ ${bp} = <b>${fmt(reduction, 3)}s</b></div>
+    <div class="pm-line">share off = 99.5% × ${Math.min(points, bp)} ÷ ${bp} = <b>${fmt(share * 100, 1)}%</b> of ${fmt(spec.base, 2)}s = <b>${fmt(reduction, 3)}s</b></div>
     <div class="pm-line">${fmt(spec.base, 2)}s base − ${fmt(reduction, 3)}s = ${fmt(raw, 3)}s${floored ? ` → <b>minimum ${fmt(min, 2)}s</b>` : ` → <b>${fmt(final, 3)}s</b>`}</div>` : ""}
   </div>`;
 }
@@ -2231,7 +2233,7 @@ function actionsHTML(c) {
           <div>Reach <b>same or adjacent hex</b></div>
           <small>Second hand runs at real speed and pauses where the punch lands.</small></div></div>
       ${phaseMathHTML(c, "preparation")}${phaseMathHTML(c, "execution")}${phaseMathHTML(c, "recovery")}
-      ${tier >= 4 ? `<small>Each Attribute level above 1 is worth ${CONFIG.phaseReduction.pointsPerAttributeLevel} points and each Skill level above 1 is worth ${CONFIG.phaseReduction.pointsPerSkillLevel}. ${CONFIG.phaseReduction.benchmarkPoints} points take ${CONFIG.phaseReduction.benchmarkReduction}s off a phase. No phase goes below ${fmt(CONFIG.phaseReduction.minimumSeconds, 2)}s.</small>` : ""}</div>
+      ${tier >= 4 ? `<small>Each Attribute level above 1 is worth ${CONFIG.phaseReduction.pointsPerAttributeLevel} points and each Skill level above 1 is worth ${CONFIG.phaseReduction.pointsPerSkillLevel}. Every point takes the same share off every phase, Punch and guns alike: ${CONFIG.phaseReduction.benchmarkPoints} points take 99.5% off (1.99s of a 2s phase). No phase goes below ${fmt(CONFIG.phaseReduction.minimumSeconds, 2)}s.</small>` : ""}</div>
     ${weaponCardsHTML(c)}
     ${otherActionsHTML(c)}
     ${abilitiesHTML(c)}`;

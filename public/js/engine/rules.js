@@ -92,10 +92,18 @@ export function phaseReductionPoints(attribute, skill) {
   return pointsPerAttributeLevel * (attribute - 1) + pointsPerSkillLevel * Math.max(0, skill - 1);
 }
 
+// The 235-point rule as a share of the phase (Jason, 2026-11-28: "Yes, use
+// percentages"). 235 points take 1.99 s off a 2 s phase (99.5%), exactly the
+// approved Punch examples; every phase now shrinks by that same share, so
+// longer phases (guns) keep pace with short ones (Punch) as fighters level
+// up. Before, it took the same seconds off every phase.
+export function phaseShareOff(points) {
+  const { benchmarkPoints, benchmarkReduction, benchmarkBaseSeconds } = CONFIG.phaseReduction;
+  return (benchmarkReduction / benchmarkBaseSeconds) * Math.min(1, Math.max(0, points) / benchmarkPoints);
+}
 export function phaseSeconds(baseSeconds, attribute, skill) {
-  const { benchmarkPoints, benchmarkReduction, minimumSeconds } = CONFIG.phaseReduction;
   const points = phaseReductionPoints(attribute, skill);
-  return Math.max(minimumSeconds, baseSeconds - (benchmarkReduction * points) / benchmarkPoints);
+  return Math.max(CONFIG.phaseReduction.minimumSeconds, baseSeconds * (1 - phaseShareOff(points)));
 }
 
 // Phase durations for an action, in combat seconds, with the reasons.

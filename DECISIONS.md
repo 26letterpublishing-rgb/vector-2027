@@ -1592,6 +1592,27 @@ and holstered on the left hip, plus a box of 20 PST rounds. They don't count
 as Cart Mart purchases (Prime), and saved files leave them out like other
 Explore gear. Real games are untouched.
 
+## 235-point rule is now a percentage (2026-11-28)
+Jason: "The gun times still feel quite slow for when I set OP Johnson to
+level 16 ... maybe instead of tweeking the numbers for the guns, we could
+tweek the time reduction for higher level attributes." The old rule took
+the same seconds off every phase (1.99 s per 235 points), so short Punch
+phases hit the floor while longer gun phases kept their extra time (at
+Rating 16 an UltraHeavy shot took 3.8× a punch; at Rating 1, 1.6×).
+Jason: "Yes, use percentages." Now every point takes the same **share** off
+every phase: 235 points = 99.5% off (1.99 s of a 2 s phase, so the approved
+Punch examples with 2 s phases are unchanged), still never below 0.1 s.
+Rating 16 (Skills 1): Punch 0.80 → 0.87 s, M2911 1.80 → 1.05 s, UltraHeavy
+3.05 → 1.39 s, Bearkiller 4.05 → 1.57 s. Every action keeps the same speed
+relative to Punch at every level.
+
+## Abilities tab shows weapons and actions (2026-11-28)
+Jason: "When characters have new weapons and combat actions those need to
+be displayed in that tab." Each owned gun gets a card (timing, draw time,
+To-Hit with hands and range, damage, Aim per level, magazine, reload,
+holster, special rule), plus an "Other actions" card (Move, Draw, Reload,
+Hold, mid-fight armor).
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed
