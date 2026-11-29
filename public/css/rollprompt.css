@@ -21,6 +21,13 @@
   animation: vmFade .18s ease-out both;
 }
 @keyframes vmFade { from { opacity: 0; } to { opacity: 1; } }
+/* A window that leaves the map in view (Minigun: the cone shows on the map). */
+.vector-modal.see-map { background: transparent; backdrop-filter: none; place-items: end center; pointer-events: none; padding: 8px; }
+.vector-modal.see-map .vector-modal-panel { pointer-events: auto; max-height: 52vh; overflow-y: auto; padding: 14px 18px; }
+.vector-modal.see-map .prompt-timing,
+.vector-modal.see-map .vector-roll-summary .line { display: none; }
+.vector-modal.see-map .vector-roll-summary { margin: 8px 0; padding: 8px 10px; }
+.vector-modal.see-map .vector-modal-panel h2 { font-size: 1.15rem; }
 
 .vector-modal-panel {
   width: min(460px, 100%);

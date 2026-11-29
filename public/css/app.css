@@ -226,8 +226,11 @@ body.reduced .aim-arrow, body.reduced .map-zone.aiming .map { animation: none; }
    a piloted Mech's ring sits wider than a person's. */
 .fx-slash.laser .edge { stroke: rgba(34, 211, 238, .95); stroke-width: 9; filter: drop-shadow(0 0 10px #22d3ee); }
 .fx-slash.laser { transform-box: fill-box; }
-.mech-empty { opacity: .88; filter: saturate(.75); }
+.mech-empty { opacity: .9; }
 .token.in-mech .token-ring { r: 27px; }
+.minigun-cone { pointer-events: none; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.minigun-cone.ok { fill: rgba(74, 222, 128, .16); stroke: #4ade80; }
+.minigun-cone.bad { fill: rgba(255, 63, 164, .16); stroke: #ff3fa4; }
 .mech-picks { display: grid; gap: 6px; margin: 6px 0; }
 .mech-pick { display: flex; gap: 8px; align-items: center; }
 .mech-pick small { opacity: .7; }

@@ -6,7 +6,9 @@
 import { allHexes, boardSize, hexCenter, hexCorners, hexAt, inBoard, sameHex } from "../engine/hexgrid.js";
 import { PHASE_COLORS } from "./stopwatch.js";
 import { nearestWall, snapPoint } from "../engine/walls.js";
-import { mechTopDownSVG } from "./itemart.js";
+import { MECHS } from "../engine/config.js";
+// A Mech's sprite sheet name (assets/sprites/<name>-256x64.png).
+const mechSprite = (m) => MECHS[m.type]?.sprite || "Heavy-Service-Robot";
 
 const NS = "http://www.w3.org/2000/svg";
 // Sprite sheets are 4 frames of 64x64, drawn top-down facing right (east):
@@ -639,16 +641,36 @@ export class HexMap {
     for (const [id, node] of this.mechEls) if (!empty.some((m) => m.id === id)) { node.remove(); this.mechEls.delete(id); }
     for (const m of empty) {
       let node = this.mechEls.get(m.id);
-      const key = `${m.color}`;
+      const key = mechSprite(m);
       if (!node) { node = el("g", { class: "mech-empty", "data-mech": m.id }); this.mechLayer.append(node); this.mechEls.set(m.id, node); }
-      if (node.dataset.key !== key) { node.dataset.key = key; node.innerHTML = mechTopDownSVG(m.color, size); }
+      // The standing frame of the Mech's sprite sheet (like a character's).
+      if (node.dataset.key !== key) {
+        node.dataset.key = key;
+        node.innerHTML = `<svg x="${(-size / 2).toFixed(1)}" y="${(-size / 2).toFixed(1)}" width="${size.toFixed(1)}" height="${size.toFixed(1)}" viewBox="0 0 64 64" overflow="hidden"><image href="assets/sprites/${key}-256x64.png" width="256" height="64" preserveAspectRatio="none"/></svg>`;
+      }
       const upright = this.squash && this.squash !== 1 ? ` scale(1 ${(1 / this.squash).toFixed(4)})` : "";
       node.setAttribute("transform", `translate(${m.pos.x.toFixed(2)} ${(m.pos.y - this.liftAt(m.pos)).toFixed(2)})${upright} rotate(${(m.facing || 0).toFixed(1)})`);
     }
   }
 
-  render(units, now, { selectedId = null, preview = null, frameAll = false, pickAround = null, openedDoors = {}, mechs = [] } = {}) {
+  // The Minigun's 60° cone: { from, heading (deg), degrees, length, ok }.
+  renderCone(cone) {
+    const key = cone ? `${cone.from.x.toFixed(1)},${cone.from.y.toFixed(1)},${cone.heading.toFixed(1)},${cone.length.toFixed(0)},${cone.ok}` : "";
+    if (key === this.coneKey) return;
+    this.coneKey = key;
+    this.coneEl?.remove();
+    this.coneEl = null;
+    if (!cone) return;
+    const p = { x: cone.from.x, y: cone.from.y - this.liftAt(cone.from) };
+    const at = (deg) => { const r = (deg * Math.PI) / 180; return `${(p.x + Math.cos(r) * cone.length).toFixed(1)} ${(p.y + Math.sin(r) * cone.length).toFixed(1)}`; };
+    const half = cone.degrees / 2;
+    this.coneEl = el("path", { class: `minigun-cone ${cone.ok ? "ok" : "bad"}`, d: `M${p.x.toFixed(1)} ${p.y.toFixed(1)} L${at(cone.heading - half)} A${cone.length.toFixed(1)} ${cone.length.toFixed(1)} 0 0 1 ${at(cone.heading + half)} Z` });
+    this.lineLayer.after(this.coneEl);
+  }
+
+  render(units, now, { selectedId = null, preview = null, frameAll = false, pickAround = null, openedDoors = {}, mechs = [], cone = null } = {}) {
     this.renderMechs(mechs);
+    this.renderCone(cone);
     const piloting = new Map(mechs.filter((m) => m.pilotId).map((m) => [m.pilotId, m]));
     const dt = Math.min(0.1, (now - (this.lastRender ?? now)) / 1000);
     this.renderWalls(openedDoors);
@@ -675,9 +697,17 @@ export class HexMap {
     let lines = "";
     for (const unit of units) {
       const token = this.ensureToken(unit);
-      if (token.sprite !== unit.character.sprite) {
-        token.sprite = unit.character.sprite;
-        token.image.setAttribute("href", `assets/sprites/${unit.character.sprite}-256x64.png`);
+      // Piloting a Mech: the Mech's sprite sheet replaces the character's
+      // (Jason), drawn a bit bigger than the hex; it walks with the same frames.
+      const mech = piloting.get(unit.id);
+      const wanted = mech ? mechSprite(mech) : unit.character.sprite;
+      if (token.sprite !== wanted) {
+        token.sprite = wanted;
+        token.image.setAttribute("href", `assets/sprites/${wanted}-256x64.png`);
+        const s = mech ? this.board.radius * 2.25 : SPRITE;
+        for (const [k, v] of Object.entries({ x: -s / 2, y: -s / 2, width: s, height: s })) token.viewport.setAttribute(k, v.toFixed(1));
+        token.base.setAttribute("visibility", mech ? "hidden" : "visible");
+        token.g.classList.toggle("in-mech", Boolean(mech));
       }
       token.base.setAttribute("fill", unit.character.color);
       if (!unit.pos) { token.g.setAttribute("visibility", "hidden"); continue; }
@@ -700,17 +730,6 @@ export class HexMap {
       token.lastNow = now;
       token.spin.setAttribute("transform", `rotate(${token.heading.toFixed(1)})`);
       token.g.classList.toggle("selected", unit.id === selectedId);
-      // Piloting a Mech: the Mech's icon replaces the character's (Jason).
-      const mech = piloting.get(unit.id);
-      const mechKey = mech ? mech.color : null;
-      if (token.mechKey !== mechKey) {
-        token.mechKey = mechKey;
-        token.mech.innerHTML = mech ? mechTopDownSVG(mech.color, this.board.radius * 2.25) : "";
-        token.viewport.setAttribute("visibility", mech ? "hidden" : "visible");
-        token.base.setAttribute("visibility", mech ? "hidden" : "visible");
-        token.g.classList.toggle("in-mech", Boolean(mech));
-      }
-      if (mech) token.mech.setAttribute("transform", `rotate(${token.heading.toFixed(1)})`);
 
       // Sprint: still running during the next action's Recovery (the coast).
       const coasting = unit.phase === "recovery" && unit.action?.coast?.started && !unit.action.coast.stopped;
@@ -718,7 +737,8 @@ export class HexMap {
       let frame = FRAME.stand;
       // Prone (Tackle or the Prone action): lying down, still in the fight.
       token.g.classList.toggle("prone", Boolean(unit.prone) && !unit.defeated);
-      if (unit.defeated || unit.prone) frame = FRAME.prone;
+      // A Mech never goes prone (Jason): its sheet has no prone frame to use.
+      if ((unit.defeated || unit.prone) && !mech) frame = FRAME.prone;
       else if (moving) {
         // Add up the distance walked since the move began. Each step is half
         // a hex (neighbouring hex centres are sqrt(3) x radius apart) and

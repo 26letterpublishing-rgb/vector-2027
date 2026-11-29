@@ -2301,9 +2301,19 @@ combat options.
   - GM setup: a "🤖 Mech" tool parks an empty Mech on a hex (tap again to
     remove it). A fighter placed on it starts the fight inside it. Reset
     Combat puts GM Mechs back home, repaired and reloaded.
-  - On the map: the Mech's own top-down icon replaces the pilot's (a bit
-    bigger than the hex), painted in its colour. Empty Mechs sit slightly
-    dim. Its armor shows on the ring like other armor.
+  - On the map: the Mech's sprite sheet replaces the pilot's (a bit bigger
+    than the hex) and walks with the same frames. Jason: "Character icons
+    must be ai generated art using a similar pixel ratio as those made for
+    character icons. The mech icon you created sticks out too much." And:
+    "mechs can't go prone so ignore that graphic in the sprite sheet."
+    Claude Code has no image generator, so the Heavy Service Robot sprite
+    stands in (`MECHS["titan-mk1"].sprite`) until Jason supplies
+    `assets/sprites/Titan-Frame-Mk-I-256x64.png` (frames 1-3 only; frame 4
+    is never used for a Mech). The colour picked in Cart Mart doesn't show
+    on the map yet (one sheet).
+  - The Minigun window sits low with no dark backdrop, so the map shows the
+    60° cone at the ticked targets: green if they fit, pink if they don't.
+  - Its armor shows on the ring like other armor.
   - "MECH UP!" / "OUT!" callouts. The Minigun fires 10 tracers a burst, the
     Laser Sword makes a cyan slash, and Triple Rockets weave on the way.
 - Claude Code's calls (open for Jason):

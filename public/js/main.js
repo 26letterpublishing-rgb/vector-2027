@@ -1199,6 +1199,7 @@ function openMinigunPrompt(unitId) {
     key: `attack:${unitId}`,
     kicker: "Mech · Minigun",
     title: "Minigun",
+    cls: "see-map", // the cone shows on the map above
     timingHTML: swRowHTML(timing, "Minigun"),
     target: "Tick 1 to 3 targets that fit inside one 60° cone (the Mech turns to aim).",
     lines: [
@@ -1207,6 +1208,7 @@ function openMinigunPrompt(unitId) {
       ["Damage", "Each burst that hits: 5 separate 1d6 × PER hits (each meets armor on its own)"],
       ["Ammo", `${option.mag}/${w.magazine} · 10 a burst · reloads itself 60 s after it runs dry`],
     ],
+    note: `${fmt(timing.total, 1)}s · To-Hit DEX + Ordnance ${c.skills.Ordnance || 0}, +1 / +3 / +5 for 3 / 2 / 1 targets · 3 bursts, each 5 × 1d6 × PER · ${option.mag}/${w.magazine} rounds. The map shows the cone: green fits, pink doesn't.`,
     extraHTML: `<div class="mech-picks">${boxes}</div>`,
     readExtra: (node) => [...node.querySelectorAll("[data-mg]")].filter((n) => n.checked).map((n) => n.dataset.mg),
     confirmLabel: "Fire!",
@@ -1220,11 +1222,22 @@ function openMinigunPrompt(unitId) {
     },
     onCancel: () => { app.sel = null; app.sig = ""; },
   });
-  // No more than 3 ticks.
+  // No more than 3 ticks. The map shows the 60° cone the Mech would fire
+  // into, aimed at the middle of the ticked targets: green when they all
+  // fit inside it, magenta when they don't.
   const picks = [...document.querySelectorAll(".vector-modal [data-mg]")];
+  const drawCone = () => {
+    const ticked = picks.filter((x) => x.checked).map((x) => combat.unit(x.dataset.mg)).filter((u) => u?.pos);
+    if (!ticked.length) { app.cone = null; return; }
+    const mid = { x: ticked.reduce((s, u) => s + u.pos.x, 0) / ticked.length, y: ticked.reduce((s, u) => s + u.pos.y, 0) / ticked.length };
+    const far = Math.max(...ticked.map((u) => Math.hypot(u.pos.x - unit.pos.x, u.pos.y - unit.pos.y)));
+    app.cone = { from: { ...unit.pos }, heading: (Math.atan2(mid.y - unit.pos.y, mid.x - unit.pos.x) * 180) / Math.PI, degrees: w.coneDegrees, length: far + board.radius * 1.2, ok: combat.coneFits(unit, ticked) };
+  };
   picks.forEach((n) => n.addEventListener("change", () => {
     if (picks.filter((x) => x.checked).length > 3) n.checked = false;
+    drawCone();
   }));
+  drawCone();
 }
 
 // Laser Sword: someone within 2 hexes, or Dash (+3 s Preparation, fly up to
@@ -2242,7 +2255,7 @@ function renderMap(now) {
   // stay tappable); the mini-map can be tapped to look further away.
   const picking = isMoveId(app.sel?.actionId) && p?.type === "decision" ? combat.unit(p.unitId) : null;
   const frameAll = s.status === "setup" || app.wholeArena;
-  map.render(s.units, now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll, pickAround: picking?.pos || null, openedDoors: s.openedDoors || {}, mechs: s.mechs || [] });
+  map.render(s.units, now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll, pickAround: picking?.pos || null, openedDoors: s.openedDoors || {}, mechs: s.mechs || [], cone: app.sel?.actionId === "minigun" ? app.cone || null : null });
   const allBtn = $("arenaAll");
   if (allBtn) {
     const show = map.bigArena && s.status !== "setup";

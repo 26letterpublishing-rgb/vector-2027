@@ -23,7 +23,7 @@ export function closePrompt() {
 export function openPrompt(config) {
   closePrompt();
   const node = document.createElement("section");
-  node.className = `vector-modal${config.urgent ? " urgent" : ""}`;
+  node.className = `vector-modal${config.urgent ? " urgent" : ""}${config.cls ? ` ${config.cls}` : ""}`;
   node.setAttribute("role", "dialog");
   node.setAttribute("aria-modal", "true");
   const lines = (config.lines || []).map(([label, value]) => `<div class="line"><span>${escapeHtml(label)}</span><b>${escapeHtml(value)}</b></div>`).join("");
