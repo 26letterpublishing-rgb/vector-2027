@@ -28,6 +28,9 @@ const ICONS = {
   // Lock-On: a padlock inside a targeting reticle.
   "lock-on": svg(`<circle cx="32" cy="32" r="26" stroke-dasharray="6 5"/><path d="M32 2v8M32 54v8M2 32h8M54 32h8" stroke-width="2.5"/>
     <rect x="20" y="30" width="24" height="18" rx="3" fill="currentColor" fill-opacity=".3"/><path d="M25 30v-6a7 7 0 0 1 14 0v6"/><circle cx="32" cy="38" r="2.5" fill="currentColor"/><path d="M32 40v4"/>`),
+  // Custom Strikes: a fist over three slider tracks.
+  "custom-strikes": svg(`<path d="M10 44h44M10 52h44M10 60h44" stroke-width="2" opacity=".6"/><circle cx="20" cy="44" r="3" fill="currentColor"/><circle cx="40" cy="52" r="3" fill="currentColor"/><circle cx="30" cy="60" r="3" fill="currentColor"/>
+    <path d="M22 30V16a3 3 0 0 1 6 0v10M28 24v-10a3 3 0 0 1 6 0v12M34 24v-8a3 3 0 0 1 6 0v10M40 26v-4a3 3 0 0 1 6 0v8c0 6-4 8-10 8h-6c-5 0-8-3-8-8v-4" fill="currentColor" fill-opacity=".2"/>`),
   // Quick Aim I–V: a crosshair with speed lines, one per level.
   ...Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`quick-aim-${n}`, svg(`<circle cx="38" cy="32" r="16"/><circle cx="38" cy="32" r="4" fill="currentColor"/><path d="M38 10v8M38 46v8M16 32h8M52 32h8"/>
     ${Array.from({ length: n }, (_, i) => `<path d="M${4} ${18 + i * 7}h${12 - (i % 2) * 4}" stroke-width="2.5"/>`).join("")}`)])),

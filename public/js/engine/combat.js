@@ -18,7 +18,7 @@ import {
   canAim, rangePenalty, hexesBetween, aimDice, aimModifier, gunTiming, soloGunTiming, strengthMultiplier,
   drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming, makeDuelFighter, rollingDice,
 } from "./rules.js";
-import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, clampShowstopper, earlyDecisionPhases } from "./abilities.js";
+import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, clampShowstopper, earlyDecisionPhases, clampStrike, strikeEffects, isPlainStrike } from "./abilities.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear, lineOfSight, heightOf, neighbors } from "./terrain.js";
@@ -817,8 +817,9 @@ export class Combat {
       const plan = this.slashPlan(unit, opts);
       if (plan.ok) return plan.timing;
       const g = this.guns(unit).find((x) => x.weapon.kind === "melee");
-      return gunTiming(unit.character, g?.weapon || WEAPONS.katana, { draw: g ? !g.drawn : true });
+      return this.strikeTiming(gunTiming(unit.character, g?.weapon || WEAPONS.katana, { draw: g ? !g.drawn : true }), this.strikeFor(unit, opts.strike));
     }
+    if (actionId === "punch") return this.strikeTiming(actionTiming(unit.character, "punch"), this.strikeFor(unit, opts.strike));
     if (actionId === "rocket") {
       const g = this.guns(unit).find((x) => x.weapon.splash);
       const w = g?.weapon || WEAPONS["rocket-launcher"];
@@ -877,9 +878,10 @@ export class Combat {
     if (!target || !option.targets.includes(targetId)) return { ok: false, error: "No one in reach." };
     const twoHanded = Boolean(choice.twoHanded) && this.canTwoHand(unit, g);
     const draw = !g.drawn;
-    const timing = gunTiming(unit.character, g.weapon, { draw });
-    const profile = this.meleeProfile(unit.character, g.weapon, { twoHanded, high: this.heightAdvantage(unit, target) });
-    return { ok: true, gun: g, target, twoHanded, draw, timing, profile };
+    const strike = this.strikeFor(unit, choice.strike);
+    const timing = this.strikeTiming(gunTiming(unit.character, g.weapon, { draw }), strike);
+    const profile = this.withStrike(this.meleeProfile(unit.character, g.weapon, { twoHanded, high: this.heightAdvantage(unit, target) }), strike);
+    return { ok: true, gun: g, target, twoHanded, draw, timing, profile, strike };
   }
 
   // Rocket Launcher: { gunUid, targetHex: { col, row }, aims, reload }. It
@@ -978,6 +980,37 @@ export class Combat {
     };
   }
 
+  // Custom Strikes: the strike this unit may use for a choice (null when
+  // it's a plain attack, or they don't own the Ability).
+  strikeFor(unit, raw) {
+    if (!raw || !ownsAbility(unit.character, "custom-strikes")) return null;
+    const s = clampStrike(raw);
+    return isPlainStrike(s) ? null : s;
+  }
+
+  // A Punch or Slash timing stretched or squeezed by a strike.
+  strikeTiming(timing, strike) {
+    if (!strike) return timing;
+    const fx = strikeEffects(strike);
+    const out = { ...timing };
+    for (const ph of PHASES) {
+      if (!timing[ph]) continue;
+      const pct = Math.round((fx.factor[ph] - 1) * 100);
+      out[ph] = { ...timing[ph], seconds: timing[ph].seconds * fx.factor[ph], causes: [...(timing[ph].causes || []), ...(pct ? [`${strike.name || "Strike"} ${pct > 0 ? "+" : ""}${pct}%`] : [])] };
+    }
+    out.total = PHASES.reduce((sum, ph) => sum + (out[ph]?.seconds || 0), 0);
+    return out;
+  }
+
+  // A Punch or Slash profile with a strike: ±To-Hit and its damage multiplier.
+  withStrike(profile, strike) {
+    if (!strike) return profile;
+    const fx = strikeEffects(strike);
+    const mods = { ...profile.mods };
+    if (fx.toHit) mods.STRIKE = fx.toHit;
+    return { ...profile, modifier: profile.modifier + fx.toHit, mods, strike: { ...strike, damage: fx.damage, toHit: fx.toHit } };
+  }
+
   // Tackle: STR + Brawn vs DEX + Composure, no damage.
   tackleProfile(character) {
     return {
@@ -1009,11 +1042,11 @@ export class Combat {
     } else if (choice.id === "slash") {
       const plan = this.slashPlan(unit, choice);
       if (!plan.ok) return plan;
-      const { gun: g, target, twoHanded, draw, timing } = plan;
+      const { gun: g, target, twoHanded, draw, timing, strike } = plan;
       unit.facing = headingDegrees(unit.pos, target.pos);
-      unit.action = { id: "slash", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, draw, twoHanded, timing: phaseSeconds(timing), detail: timing };
+      unit.action = { id: "slash", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, draw, twoHanded, timing: phaseSeconds(timing), detail: timing, ...(strike ? { strike } : {}) };
       unit.atb = 0;
-      const extras = [draw ? "Draw" : "", twoHanded ? "two hands" : "one hand"].filter(Boolean);
+      const extras = [strike ? strikeLabel(strike) : "", draw ? "Draw" : "", twoHanded ? "two hands" : "one hand"].filter(Boolean);
       this.log(`${unit.character.name} → ${g.weapon.name} → ${target.character.name} (${extras.join(", ")})`, {
         kind: "action", unitId,
         detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s`],
@@ -1063,13 +1096,14 @@ export class Combat {
       const targetId = choice.targetId || options?.targets?.[0];
       if (!options || !options.enabled) return { ok: false, error: "Punching needs a free hand." };
       if (!options.targets.includes(targetId)) return { ok: false, error: "No target in reach." };
-      const timing = actionTiming(unit.character, "punch");
+      const strike = this.strikeFor(unit, choice.strike);
+      const timing = this.strikeTiming(actionTiming(unit.character, "punch"), strike);
       const target = this.unit(targetId);
       unit.facing = headingDegrees(unit.pos, target.pos);
       // Exertion is chosen in the To-Hit prompt when the punch lands.
-      unit.action = { id: "punch", targetId, timing: phaseSeconds(timing), detail: timing };
+      unit.action = { id: "punch", targetId, timing: phaseSeconds(timing), detail: timing, ...(strike ? { strike } : {}) };
       unit.atb = 0;
-      this.log(`${unit.character.name} → Punch → ${target.character.name}`, {
+      this.log(`${unit.character.name} → Punch → ${target.character.name}${strike ? ` (${strikeLabel(strike)})` : ""}`, {
         kind: "action", unitId,
         detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s`],
       });
@@ -1337,7 +1371,7 @@ export class Combat {
     } else if (a?.id === "slash") {
       const g = this.gun(attacker, a.gunUid);
       if (hexDistance(this.hexOf(attacker), this.hexOf(target)) > (g?.weapon.reach || 1) || !this.punchPath(attacker, target)) return finishMiss(`${target.character.name} moved out of reach`);
-      profile = this.meleeProfile(attacker.character, g.weapon, { twoHanded: a.twoHanded, high: this.heightAdvantage(attacker, target) });
+      profile = this.withStrike(this.meleeProfile(attacker.character, g.weapon, { twoHanded: a.twoHanded, high: this.heightAdvantage(attacker, target) }), a.strike || null);
       this.emit({ type: "swing", attackerId, targetId, weapon: g.weapon.id, from: { ...attacker.pos }, to: { ...target.pos } });
     } else if (a?.id === "tackle") {
       if (!sameHex(this.hexOf(attacker), this.hexOf(target))) return finishMiss(`${target.character.name} isn't on the same hex any more`);
@@ -1346,7 +1380,7 @@ export class Combat {
       this.emit({ type: "swing", attackerId, targetId, kind: "tackle", from: { ...attacker.pos }, to: { ...target.pos } });
     } else {
       if (hexDistance(this.hexOf(attacker), this.hexOf(target)) > ACTIONS.punch.reachHexes || !this.punchPath(attacker, target)) return finishMiss(`${target.character.name} moved out of reach`);
-      profile = this.punchProfile(attacker.character, this.heightAdvantage(attacker, target));
+      profile = this.withStrike(this.punchProfile(attacker.character, this.heightAdvantage(attacker, target)), a?.strike || null);
       this.emit({ type: "swing", attackerId, targetId, from: { ...attacker.pos }, to: { ...target.pos } });
     }
     attacker.facing = headingDegrees(attacker.pos, target.pos);
@@ -1442,7 +1476,9 @@ export class Combat {
     const hexes = (pf.kind === "punch" || pf.kind === "melee") ? this.unit(p.attackerId)?.action?.momentumHexes || 0 : 0;
     const momentum = hexes ? { momentum: 1 + hexes * MOMENTUM_PER_HEX, momentumHexes: hexes } : {};
     const show = p.showstopper > 1 ? { show: p.showstopper } : {};
-    return computeDamage({ raw, strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase, critExtra: pf.critExtra || 1, halve: Boolean(pf.burst), ...boost, ...momentum, ...show });
+    // Custom Strikes: the swing's own multiplier.
+    const strike = pf.strike && pf.strike.damage !== 1 ? { strike: pf.strike.damage, strikeName: pf.strike.name || "Custom Strike" } : {};
+    return computeDamage({ raw, strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase, critExtra: pf.critExtra || 1, halve: Boolean(pf.burst), ...boost, ...momentum, ...show, ...strike });
   }
 
   // What a set of dice results would total for the current roll step, so the
@@ -1554,8 +1590,9 @@ export class Combat {
         return `DEX ${diceText(attributeDice(A, "DEX"))}${aimPool}${p.attack.exertion ? ` + ${p.attack.exertion}d12 Exertion` : ""} · keep 2 · ${pf.skill} +${skillLevel(A, pf.skill)} · ${parts.join(" · ")}${core(A, p.attack)}${vs}`;
       }
       if (pf.kind === "tackle") return `${pool(A, "STR", p.attack.exertion)} · keep 2 · Brawn +${skillLevel(A, "Brawn")}${core(A, p.attack)} · no damage: it knocks people prone`;
-      if (pf.kind === "melee") return `${pool(A, "DEX", p.attack.exertion)} · keep 2 · Melee +${skillLevel(A, "Melee")} · ${pf.name} ${signed(pf.mods.BLADE)}${pf.mods?.HIGH ? ` · high ground +${pf.mods.HIGH}` : ""}${core(A, p.attack)}`;
-      return `${pool(A, "DEX", p.attack.exertion)} · keep 2 · Melee +${skillLevel(A, "Melee")} · Punch +${ACTIONS.punch.toHitAdvantage}${pf.mods?.HIGH ? ` · high ground +${pf.mods.HIGH}` : ""}${core(A, p.attack)}`;
+      const strikeBit = pf.strike ? ` · ${pf.strike.name || "Custom Strike"} ${signed(pf.strike.toHit)}${pf.strike.damage !== 1 ? `, ×${pf.strike.damage} damage` : ""}` : "";
+      if (pf.kind === "melee") return `${pool(A, "DEX", p.attack.exertion)} · keep 2 · Melee +${skillLevel(A, "Melee")} · ${pf.name} ${signed(pf.mods.BLADE)}${pf.mods?.HIGH ? ` · high ground +${pf.mods.HIGH}` : ""}${strikeBit}${core(A, p.attack)}`;
+      return `${pool(A, "DEX", p.attack.exertion)} · keep 2 · Melee +${skillLevel(A, "Melee")} · Punch +${ACTIONS.punch.toHitAdvantage}${pf.mods?.HIGH ? ` · high ground +${pf.mods.HIGH}` : ""}${strikeBit}${core(A, p.attack)}`;
     }
     if (p.step === "defense-roll" || p.step === "defense-exertion") {
       const mod = this.dodgeModifier(p);
@@ -2176,6 +2213,12 @@ let rocketPilot = null;
 export function rocketFlightSeconds(board, from, to) {
   rocketPilot ||= makeDuelFighter({ id: "rocket", name: "Rocket", team: "npc", rating: ROCKET_RULES.speedRating });
   return travelSeconds(rocketPilot, distanceInHexes(board, from, to));
+}
+
+// "Haymaker (+2/+5/+5)": a strike for the history, in its 10% steps.
+export function strikeLabel(s) {
+  const n = (v) => `${v > 0 ? "+" : ""}${v * 10}%`;
+  return `${s.name || "Custom Strike"}: wind-up ${n(s.prep)}, swing ${n(s.exec)}, follow-through ${n(s.rec)}`;
 }
 
 function exertionCount(spend, character) {

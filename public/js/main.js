@@ -16,7 +16,7 @@ import {
   makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating, coreMarksLost,
   attributeDice, corePenalty, exertionMax, capDamage, canAim, gunTiming, drawSecondsOf, reloadSecondsOf, phaseShareOff, skillLevel, aimSecondsFor,
 } from "./engine/rules.js";
-import { hasAbility, abilityInfo, fusePartners, poiseMax, STAGGER_SECONDS, drawWithLocks, SPRINT, rerollCost, ownsAbility, QUICK_CHANGE_SECONDS, lottery } from "./engine/abilities.js";
+import { hasAbility, abilityInfo, fusePartners, poiseMax, STAGGER_SECONDS, drawWithLocks, SPRINT, rerollCost, ownsAbility, QUICK_CHANGE_SECONDS, lottery, clampStrike, savedStrikes, isPlainStrike, strikeEffects, STRIKE_RULES } from "./engine/abilities.js";
 import { openVendingMachine } from "./ui/vending.js";
 // Move and Sprint pick a hex the same way.
 const isMoveId = (id) => id === "move" || id === "sprint";
@@ -325,6 +325,8 @@ function handleIntent(seat, { action, args = {} }) {
       if (typeof choice.targetId === "string") clean.targetId = choice.targetId;
       if (typeof choice.gunUid === "string") clean.gunUid = choice.gunUid;
       if (choice.id === "slash") clean.twoHanded = Boolean(choice.twoHanded);
+      // Custom Strikes: the engine re-checks the steps and the Ability.
+      if ((choice.id === "punch" || choice.id === "slash") && choice.strike && typeof choice.strike === "object") clean.strike = clampStrike(choice.strike);
       if (choice.id === "rocket") {
         const h = choice.targetHex;
         if (h && Number.isInteger(h.col) && Number.isInteger(h.row)) clean.targetHex = { col: h.col, row: h.row };
@@ -361,6 +363,10 @@ function handleIntent(seat, { action, args = {} }) {
   } else if (action === "answerSidestep") {
     const h = args.hex && Number.isInteger(args.hex.col) && Number.isInteger(args.hex.row) ? { col: args.hex.col, row: args.hex.row } : null;
     error = p?.step !== "sidestep" || p.targetId !== seat ? "That choice isn't yours." : answer(combat.answerSidestep(h));
+  } else if (action === "setStrikes") {
+    // Custom Strikes: a phone saved or deleted one of its moves.
+    if (!ownsAbility(combat.unit(seat)?.character, "custom-strikes")) error = "You don't have Custom Strikes.";
+    else setCustomStrikes(seat, Array.isArray(args.list) ? args.list : []);
   } else if (action === "spendReverence") {
     error = answer(combat.spendReverence(seat));
   } else if (action === "atbColor") {
@@ -934,6 +940,7 @@ function openAttackPrompt(unitId) {
   const core = corePenalty(c) ? ` − Core ${corePenalty(c)}` : "";
   // High ground: +1 To-Hit per level above the target (Jason, 2026-11-28).
   const high = combat.heightAdvantage(unit, target);
+  const strike = { panel: strikePanelHTML(c), pick: {} };
   openPrompt({
     kind: "attack",
     key: `attack:${unitId}`,
@@ -951,16 +958,121 @@ function openAttackPrompt(unitId) {
     targets: targets.map((u) => ({ id: u.id, label: u.character.name })),
     selectedTarget: target.id,
     option: null,
+    // Custom Strikes: sliders and saved moves change this punch.
+    extraHTML: strike.panel ? `${strike.panel}<div class="vector-roll-summary" data-strike-summary></div>` : "",
+    onMount: strike.panel ? (node) => bindStrikePanel(node, unitId, strike.pick, () => {
+      const t = combat.previewTiming(unitId, "punch", null, { strike: strike.pick.strike });
+      const top = node.querySelector("[data-prompt-timing]");
+      if (top) top.innerHTML = swRowHTML(t, strike.pick.strike?.name || "Punch");
+      const s = combat.strikeFor(unit, strike.pick.strike);
+      const fx = s ? strikeEffects(s) : null;
+      node.querySelector("[data-strike-summary]").innerHTML = fx
+        ? `<div class="line"><span>${escapeHtml(s.name || "Custom Strike")}</span><b>${fx.toHit >= 0 ? "+" : ""}${fx.toHit} To-Hit · ×${fmt(fx.damage, 1)} damage · ${fmt(t.total, 1)}s in all</b></div>`
+        : `<div class="line"><span>Normal punch</span><b>${fmt(t.total, 1)}s in all</b></div>`;
+    }) : undefined,
     confirmLabel: "Punch!",
     cancelLabel: "Cancel",
     onConfirm: ({ targetId }) => {
-      const result = combat.choose(unitId, { id: "punch", targetId });
+      const result = combat.choose(unitId, { id: "punch", targetId, ...(strike.pick.strike ? { strike: strike.pick.strike } : {}) });
       app.sel = null;
       app.sig = "";
       if (!result.ok) combat.log(result.error, { kind: "warn" });
     },
     onCancel: () => { app.sel = null; app.sig = ""; },
   });
+}
+
+// ---------- Custom Strikes (Jason, 2026-11-29) ----------
+// In the Punch and Katana windows: pick Normal or a saved move, tweak the
+// three sliders (Wind-up / Swing / Follow-through, −50%…+50% in 10% steps),
+// and save it as a named move (up to 3).
+const STRIKE_SLIDERS = [
+  ["prep", "Wind-up", "Preparation", (v) => `${v >= 0 ? "+" : ""}${v * STRIKE_RULES.toHitPerStep} To-Hit`],
+  ["exec", "Swing", "Execution", (v) => `×${fmt(1 + v * STRIKE_RULES.damagePerStep, 1)} damage`],
+  ["rec", "Follow-through", "Recovery", () => "the price of a big swing"],
+];
+function strikePanelHTML(c) {
+  if (!ownsAbility(c, "custom-strikes")) return "";
+  return `<div class="strike-panel" data-strike-panel>
+    <div class="fire-row"><span class="fire-label">Move<small>Custom Strikes</small></span><div class="fire-seg" data-strike-moves></div></div>
+    ${STRIKE_SLIDERS.map(([k, label, phase]) => `<label class="strike-row"><span class="strike-name">${label}<small>${phase}</small></span>
+      <input type="range" min="${STRIKE_RULES.minStep}" max="${STRIKE_RULES.maxStep}" step="1" value="0" data-strike="${k}" aria-label="${label}">
+      <b data-strike-out="${k}"></b></label>`).join("")}
+    <div class="strike-save"><input type="text" maxlength="${STRIKE_RULES.nameLength}" placeholder="Name this move" data-strike-name aria-label="Move name"><button type="button" class="chip-btn" data-strike-save>Save move</button></div>
+    <small class="strike-note" data-strike-note></small>
+  </div>`;
+}
+// pick.strike is kept in the 10% steps; onChange re-reads the plan.
+function bindStrikePanel(node, unitId, pick, onChange) {
+  const panel = node.querySelector("[data-strike-panel]");
+  if (!panel) return;
+  const c = () => combat.unit(unitId).character;
+  pick.strike ||= { prep: 0, exec: 0, rec: 0 };
+  const render = () => {
+    const s = clampStrike(pick.strike);
+    pick.strike = { ...pick.strike, ...s };
+    for (const [k, , , text] of STRIKE_SLIDERS) {
+      const input = panel.querySelector(`[data-strike="${k}"]`);
+      input.value = s[k];
+      panel.querySelector(`[data-strike-out="${k}"]`).textContent = `${s[k] > 0 ? "+" : ""}${s[k] * 10}% · ${text(s[k])}`;
+    }
+    const saved = savedStrikes(c());
+    const current = saved.findIndex((m) => m.name === pick.strike.name && m.prep === s.prep && m.exec === s.exec && m.rec === s.rec);
+    panel.querySelector("[data-strike-moves]").innerHTML = `<button type="button" data-move="-1" class="${isPlainStrike(s) ? "on" : ""}">Normal</button>`
+      + saved.map((m, i) => `<button type="button" data-move="${i}" class="${i === current ? "on" : ""}">${escapeHtml(m.name || `Move ${i + 1}`)}</button>`).join("");
+    const bonus = Math.max(s.prep, s.exec, 0);
+    const room = saved.length < STRIKE_RULES.maxSaved || saved.some((m) => m.name && m.name === panel.querySelector("[data-strike-name]").value.trim());
+    panel.querySelector("[data-strike-save]").disabled = !room || isPlainStrike(s);
+    panel.querySelector("[data-strike-note]").textContent = bonus > 0
+      ? `A ${bonus * 10}% bonus needs at least +${bonus * 10}% Follow-through.`
+      : `Follow-through can go below normal only while neither Wind-up nor Swing is above it.${room ? "" : ` You have ${STRIKE_RULES.maxSaved} saved moves: use the same name to replace one.`}`;
+    onChange();
+  };
+  panel.addEventListener("input", (e) => {
+    const k = e.target.dataset.strike;
+    if (k) { pick.strike = { ...pick.strike, [k]: Number(e.target.value) }; delete pick.strike.name; render(); }
+    if (e.target.matches("[data-strike-name]")) render();
+  });
+  panel.addEventListener("click", (e) => {
+    const move = e.target.closest("[data-move]");
+    if (move) {
+      const i = Number(move.dataset.move);
+      pick.strike = i < 0 ? { prep: 0, exec: 0, rec: 0 } : { ...savedStrikes(c())[i] };
+      panel.querySelector("[data-strike-name]").value = pick.strike.name || "";
+      render();
+    }
+    if (e.target.closest("[data-strike-save]")) {
+      const name = panel.querySelector("[data-strike-name]").value.trim() || `Move ${savedStrikes(c()).length + 1}`;
+      const move = clampStrike({ ...pick.strike, name });
+      const list = savedStrikes(c()).filter((m) => m.name !== name);
+      if (list.length >= STRIKE_RULES.maxSaved) return;
+      setCustomStrikes(unitId, [...list, move]);
+      pick.strike = move;
+      sound.blip(880);
+      render();
+    }
+  });
+  render();
+}
+// Save a fighter's moves on their character (and the party roster in an
+// encounter). A phone asks the GM's computer to do it.
+function setCustomStrikes(unitId, list) {
+  const clean = (Array.isArray(list) ? list : []).map(clampStrike).filter((m) => !isPlainStrike(m)).slice(0, STRIKE_RULES.maxSaved);
+  const c = combat.unit(unitId)?.character;
+  if (!c) return;
+  c.customStrikes = clean;
+  if (guest) { guest.intent("setStrikes", { list: clean }); return; }
+  if (ENCOUNTER) {
+    const playerId = ENCOUNTER.seats?.[unitId];
+    const roster = readRoster();
+    if (playerId && roster[playerId]) { roster[playerId].customStrikes = clean; writeRoster(roster); }
+  }
+}
+// The strike line for a window's summary.
+function strikeSummary(profile) {
+  const s = profile.strike;
+  if (!s) return "";
+  return `<div class="line"><span>${escapeHtml(s.name || "Custom Strike")}</span><b>${s.toHit >= 0 ? "+" : ""}${s.toHit} To-Hit · ×${fmt(s.damage, 1)} damage</b></div>`;
 }
 
 // Tackle (Jason, 2026-11-29): someone on your hex. STR + Brawn vs their
@@ -1149,6 +1261,7 @@ function openSlashPrompt(unitId) {
       <div class="fire-row"><span class="fire-label">Sheath</span><span class="fire-draw" data-draw-note></span></div>
       <div class="fire-row"><span class="fire-label">Hands</span><div class="fire-seg" data-hands></div></div>
     </div>
+    ${strikePanelHTML(c)}
     <div class="vector-roll-summary" data-fire-summary></div>`;
   const update = (node) => {
     const plan = combat.slashPlan(unit, pick);
@@ -1168,16 +1281,17 @@ function openSlashPrompt(unitId) {
     const str = attributeRating(c, "STR");
     const line = (a, b) => `<div class="line"><span>${escapeHtml(a)}</span><b>${escapeHtml(b)}</b></div>`;
     const t = plan.timing;
-    sum.innerHTML = line("To-Hit", `DEX ${diceText(attributeDice(c, "DEX"))} · keep 2 + Melee ${c.skills.Melee || 0} · Katana +${w.toHit}${plan.profile.mods.HIGH ? ` · High ground +${plan.profile.mods.HIGH}` : ""} = +${plan.profile.modifier}`)
+    const strikeBit = plan.profile.strike ? ` · ${plan.profile.strike.name || "Strike"} ${plan.profile.strike.toHit >= 0 ? "+" : ""}${plan.profile.strike.toHit}` : "";
+    sum.innerHTML = line("To-Hit", `DEX ${diceText(attributeDice(c, "DEX"))} · keep 2 + Melee ${c.skills.Melee || 0} · ${w.name} +${w.toHit}${plan.profile.mods.HIGH ? ` · High ground +${plan.profile.mods.HIGH}` : ""}${strikeBit} = ${plan.profile.modifier >= 0 ? "+" : ""}${plan.profile.modifier}`)
       + line("vs Dodge", `${T.name}: REA ${diceText(attributeDice(T, "REA"))} · keep 2 + Dodge ${T.skills?.Dodge || 0} · ${PHASE_NAMES[phase] || phase} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}`)
-      + line("Damage", `${diceText(plan.profile.damageDice)} × ${fmt(1 + 0.1 * str * (str - 1), 1)} STR · a critical adds ×${w.critExtra}`)
+      + line("Damage", `${diceText(plan.profile.damageDice)} × ${fmt(1 + 0.1 * str * (str - 1), 1)} STR${plan.profile.strike && plan.profile.strike.damage !== 1 ? ` × ${fmt(plan.profile.strike.damage, 1)} ${plan.profile.strike.name || "strike"}` : ""} · a critical adds ×${w.critExtra}`)
       + line("Timing", `Prep ${fmt(t.preparation.seconds, 2)}s · Exec ${fmt(t.execution.seconds, 2)}s · Rec ${fmt(t.recovery.seconds, 2)}s = ${fmt(t.total, 1)}s`)
       + `<div class="note">The blade lands ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s after you commit. Its long Recovery (${fmt(t.recovery.seconds, 2)}s) is when hits on you count ×2.</div>`;
   };
   openPrompt({
     kind: "attack",
     key: `attack:${unitId}`,
-    kicker: "Melee · Katana",
+    kicker: `Melee · ${w.name}`,
     title: `${blade.color ? `${blade.color} ` : ""}${w.name}`,
     timingHTML: "",
     target: option.targets.length === 1 ? `Target: ${combat.unit(option.targets[0]).character.name}` : null,
@@ -1196,6 +1310,7 @@ function openSlashPrompt(unitId) {
         if (b.dataset.two) pick.twoHanded = b.dataset.two === "1";
         update(node);
       });
+      bindStrikePanel(node, unitId, pick, () => update(node));
       update(node);
     },
     onConfirm: ({ targetId }) => {
@@ -2192,6 +2307,13 @@ function renderSheet() {
   bindXpButtons($("sheetBody"));
   // Jidōhanbaiki (Ability): tap it to look inside the machine (the Level Up
   // Endless panel shows its own character's machine).
+  // Custom Strikes: delete a saved move.
+  $("sheetBody").querySelectorAll("[data-strike-del]").forEach((b) => b.addEventListener("click", () => {
+    const unit = sheetUnit();
+    const list = savedStrikes(unit.character).filter((_, i) => i !== Number(b.dataset.strikeDel));
+    setCustomStrikes(unit.id, list);
+    renderSheet();
+  }));
   $("sheetBody").querySelectorAll("[data-machine]").forEach((b) => b.addEventListener("click", () => {
     const who = b.closest(".endless") ? app.endless?.c : c;
     if (who) openVendingMachine({ character: who, pool: lottery(who) });
@@ -2806,7 +2928,26 @@ function actionsHTML(c) {
       ${tier >= 4 ? `<small>Each Attribute level above 1 is worth ${CONFIG.phaseReduction.pointsPerAttributeLevel} points and each Skill level above 1 is worth ${CONFIG.phaseReduction.pointsPerSkillLevel}. Every point takes the same share off every phase, Punch and guns alike: ${CONFIG.phaseReduction.benchmarkPoints} points take 99.5% off (1.99s of a 2s phase). No phase goes below ${fmt(CONFIG.phaseReduction.minimumSeconds, 2)}s.</small>` : ""}</div>
     ${weaponCardsHTML(c)}
     ${otherActionsHTML(c)}
+    ${customStrikesHTML(c)}
     ${abilitiesHTML(c)}`;
+}
+
+// Custom Strikes: the saved moves (built and saved in the Punch or blade window).
+function customStrikesHTML(c) {
+  if (!ownsAbility(c, "custom-strikes")) return "";
+  const moves = savedStrikes(c);
+  const pct = (v) => `${v > 0 ? "+" : ""}${v * 10}%`;
+  const rows = moves.map((m, i) => {
+    const fx = strikeEffects(m);
+    const base = actionTiming(c, "punch");
+    const total = ["preparation", "execution", "recovery"].reduce((s, ph) => s + base[ph].seconds * fx.factor[ph], 0);
+    return `<div class="strike-saved"><span><b>${escapeHtml(m.name || `Move ${i + 1}`)}</b><small>Wind-up ${pct(m.prep)} · Swing ${pct(m.exec)} · Follow-through ${pct(m.rec)}</small></span>
+      <span class="strike-fx">${fx.toHit >= 0 ? "+" : ""}${fx.toHit} To-Hit · ×${fmt(fx.damage, 1)} dmg · Punch ${fmt(total, 1)}s</span>
+      <button type="button" class="chip-btn" data-strike-del="${i}" aria-label="Delete ${escapeHtml(m.name || "move")}">✕</button></div>`;
+  }).join("");
+  return `<div class="vital"><div class="vital-head"><strong>Custom Strikes</strong><span>${moves.length} of ${STRIKE_RULES.maxSaved} saved</span></div>
+    ${rows || `<small>No saved moves yet.</small>`}
+    <small>Build a move in the Melee (Punch) or blade window: Wind-up ±1 To-Hit per 10%, Swing ±×0.1 damage per 10%, and a big bonus needs at least as much Follow-through. Save it there with a name. It works with every melee weapon, stretching that weapon's own times.</small></div>`;
 }
 
 // Every gun the character owns gets a card on this tab (Jason, 2026-11-28:
@@ -2861,6 +3002,8 @@ function otherActionsHTML(c) {
     hasGun ? `<div>Reload <b>${GUN_RULES.reloadSeconds}s · counts as Recovery</b><small class="calc">Or tick "Reload after" when you fire to add it to that shot's Recovery.</small></div>` : "",
     `<div>Hold <b>wait at ${CONFIG.holdDecisionPercent}%</b><small class="calc">Let others act first; End Hold to choose.</small></div>`,
     `<div>Armor <b>${armorSeconds(c)}s per piece mid-fight · counts as Recovery</b><small class="calc">Put on or take off armor from the Equipment tab on your turn. Instant between fights.</small></div>`,
+    attributeRating(c, "DEX") >= PRONE_RULES.unlockDEX ? `<div>Prone <b>${PRONE_RULES.dropSeconds}s · counts as Recovery</b><small class="calc">Lie down: shots from ${PRONE_RULES.gunMinDistance}+ hexes get ${PRONE_RULES.gunToHit} To-Hit on you; Melee gets −${-TACKLE_RULES.proneMeleeDefense} to your Defense. Stand Up (${TACKLE_RULES.standSeconds}s) before moving.</small></div>` : "",
+    skillLevel(c, TACKLE_RULES.needsSkill) >= TACKLE_RULES.needsLevel ? (() => { const t = actionTiming(c, "tackle"); return `<div>Wrestle · Tackle <b>${fmt(t.total, 1)}s · STR + Brawn vs DEX + Composure</b><small class="calc">Same hex. Win: you both go prone, both interrupted. Critical: only they go down. They can spend ${TACKLE_RULES.poiseCost} Poise to cancel it.</small></div>`; })() : "",
   ].filter(Boolean).join("");
   return `<div class="vital"><div class="vital-head"><strong>Other actions</strong><span>${hasGun ? "Move · Draw · Reload · Hold" : "Move · Hold"}</span></div><div class="rows">${rows}</div></div>`;
 }

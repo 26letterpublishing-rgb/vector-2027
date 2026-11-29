@@ -1909,6 +1909,41 @@ agreed with every default I proposed, plus his changes noted below.
   vending machine's window.
 - With Lock-On too: a banned card can't stay locked (its lock goes away).
 
+## Custom Strikes (2026-11-29)
+- Jason's note: "Melee at 4 or higher: Custom melee attacks; tweek the
+  prep/exe/recovery times with little sliders that affect to-hit and damage
+  outputs."
+- Jason's answers: a Milestone Ability; saved moves *and* sliders in the
+  Melee window; "one job per phase"; Punch and Katana; Melee + DEX tables;
+  3 saved moves; the Recovery rule as suggested; named "Custom Strikes".
+- **Balls:** Melee 4: 1 · 5: 2 · 6: 4 · 7: 8 + DEX 6: 1 · 8: 2 · 10: 4. It
+  needs Melee 4 to enter the draw.
+- **The sliders** move each phase from −50% to +50% of its normal time, in
+  10% steps:
+  - **Wind-up (Preparation):** each step is ±1 To-Hit.
+  - **Swing (Execution):** each step is ±×0.1 damage (×0.5 to ×1.5), its
+    own slam in the damage show, named after the move.
+  - **Follow-through (Recovery):** at least as long (in %) as the bigger
+    bonus you bought. Swing +50% needs Follow-through +50% or more. It can
+    go below normal only while neither Wind-up nor Swing is above normal.
+    The slider moves itself up to the minimum.
+- **Examples:**
+  - Jab (−40/−20/−20): −4 To-Hit, ×0.8 damage, fast.
+  - Haymaker (+20/+50/+50): +2 To-Hit, ×1.5 damage, slow.
+- **Where:** the Punch window and every melee weapon's window (Katana now;
+  Jason: "I'll be adding way more Melee weapons"). Each strike stretches
+  that weapon's own phase times, so new melee weapons work with no extra
+  work.
+  - In the window: pick Normal or a saved move, tweak it just this once, or
+    name it and Save it.
+  - At most 3 saved moves; saving with an existing name replaces it.
+  - The Abilities tab lists the saved moves (with their effect and Punch
+    time) and has a ✕ to delete one.
+- Saved on the character (`customStrikes`). In an encounter the move goes
+  into the GM's party roster at once (a phone asks the GM's computer).
+- The Abilities tab's "Other actions" card now also lists Prone and
+  Wrestle · Tackle once they're unlocked.
+
 ## Quick Aim I–V (2026-11-29)
 | Ability | Needs | Balls |
 |---|---|---|

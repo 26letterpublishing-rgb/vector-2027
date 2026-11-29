@@ -184,6 +184,49 @@ QUICK_AIM_TABLES.forEach((t, i) => {
     text: `Each Aim takes 0.25 s less${i ? ` (on top of Quick Aim ${ROMAN[i - 1]})` : ""}: ${(1.5 - 0.25 * (i + 1)).toFixed(2)} s per Aim with ${i ? "every level so far" : "this"}.`,
   };
 });
+// Custom Strikes (Jason, 2026-11-29): build your own Punch and Katana
+// attacks with three sliders. Each phase moves −50% to +50% of its time in
+// 10% steps:
+//   Wind-up (Preparation): each step ±1 To-Hit.
+//   Swing (Execution): each step ±×0.1 damage (×0.5 to ×1.5).
+//   Follow-through (Recovery): at least as long (in steps) as the bigger
+//     bonus you bought; it can only go below normal if neither is above.
+// Up to 3 saved, named moves (character.customStrikes); the Melee window
+// can also tweak a move just this once.
+SKILL_ABILITIES["custom-strikes"] = {
+  title: "Custom Strikes", attr: "DEX", requires: {}, requiresSkills: { Melee: 4 },
+  sources: [{ skill: "Melee", balls: { 4: 1, 5: 2, 6: 4, 7: 8 } }, { rating: "DEX", balls: { 6: 1, 8: 2, 10: 4 } }],
+  text: "Build your own Punch and Katana attacks. Longer wind-up: more To-Hit. Longer swing: more damage. A big bonus needs a longer follow-through. Save up to 3 named moves, or tweak one in the Melee window.",
+};
+export const STRIKE_RULES = { minStep: -5, maxStep: 5, stepShare: 0.1, toHitPerStep: 1, damagePerStep: 0.1, maxSaved: 3, nameLength: 20 };
+
+// A valid strike: whole steps from −5 to +5, Recovery at least the bigger bonus.
+export function clampStrike(s = {}) {
+  const step = (v) => Math.max(STRIKE_RULES.minStep, Math.min(STRIKE_RULES.maxStep, Math.round(Number(v) || 0)));
+  const prep = step(s.prep);
+  const exec = step(s.exec);
+  const bonus = Math.max(prep, exec, 0);
+  const rec = Math.max(step(s.rec), bonus > 0 ? bonus : STRIKE_RULES.minStep);
+  const name = String(s.name || "").trim().slice(0, STRIKE_RULES.nameLength);
+  return { ...(name ? { name } : {}), prep, exec, rec };
+}
+
+// What a strike does: To-Hit, damage multiplier, and each phase's time factor.
+export function strikeEffects(s) {
+  const k = clampStrike(s);
+  return {
+    toHit: k.prep * STRIKE_RULES.toHitPerStep,
+    damage: Math.round((1 + k.exec * STRIKE_RULES.damagePerStep) * 100) / 100,
+    factor: { preparation: 1 + k.prep * STRIKE_RULES.stepShare, execution: 1 + k.exec * STRIKE_RULES.stepShare, recovery: 1 + k.rec * STRIKE_RULES.stepShare },
+  };
+}
+export const isPlainStrike = (s) => !s || (!s.prep && !s.exec && !s.rec);
+
+// A character's saved moves, cleaned (up to 3).
+export function savedStrikes(character) {
+  return (Array.isArray(character?.customStrikes) ? character.customStrikes : []).slice(0, STRIKE_RULES.maxSaved).map(clampStrike);
+}
+
 // Which phases fill this character's Decision meter early.
 export function earlyDecisionPhases(character) {
   if (ownsAbility(character, "anticipation-2")) return ["execution", "recovery"];
@@ -334,6 +377,7 @@ const CARD_RULES = {
   "ban-hammer": ["Smash offered Abilities (🔨)", "They leave your lottery until all others are chosen", "Up to 10 bans"],
   "lock-on": ["Lock offered Abilities (🔒)", "They stay in their slot", "Until you take or unlock them"],
   jidohanbaiki: ["See your lottery as balls", "Tap it on your Abilities tab", "Milestones drop from its chutes"],
+  "custom-strikes": ["Build your own Punch / Katana", "Wind-up ↔ To-Hit · Swing ↔ damage", "Save up to 3 named moves"],
   "quick-aim-1": ["Each Aim: −0.25 s", "1.5 s → 1.25 s per Aim", "Aim faster, shoot sooner"],
   "quick-aim-2": ["Each Aim: another −0.25 s", "1.0 s per Aim", "Needs Quick Aim I"],
   "quick-aim-3": ["Each Aim: another −0.25 s", "0.75 s per Aim", "Needs Quick Aim II"],
