@@ -1811,6 +1811,13 @@ agreed with every default I proposed, plus his changes noted below.
   focus and the split. Test run: 30 Milestones, 74% on Attributes, DEX and
   REA at 16, 7 Abilities earned (before this change: 3).
 
+## Huge dice pools stay crowded on purpose (2026-11-29)
+- Jason, after a 22-die Combat Rifle burst spilled dice over the title and off
+  the tray: "leave it. I love how the dice get so crowded that it's hard to
+  tell what's even happening." Don't cap, shrink or summarise big pools in
+  the 3D roller. The 3-Round Burst also keeps one full damage show per hit
+  (armor-blocked hits included).
+
 ## Rocket Launcher uses Ordnance (2026-11-28)
 - Jason: "Ordnance should be used for the Rocket Launcher, not Firearms."
   Its To-Hit adds Ordnance (history: "ORD"), and Ordnance speeds up its
