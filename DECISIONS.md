@@ -2351,6 +2351,33 @@ combat options.
     bought from Cart Mart arrives with 15. Its broken armor stays broken,
     like other armor.
 
+## Weapon proposals: Jason's first notes (2026-11-29, sheet only, not built)
+Sheet: https://claude.ai/artifact/9KRbHFhCnUoHFcdeUi61St (revision 16).
+- **Sniper rifles** (Jason): To-Hit "almost always in the low negatives,
+  at least -2 but sometimes as low as -20", made up by big Aim bonuses and
+  a per-gun flat bonus for firing prone. His example, the **Heavy Top
+  Sniper**: SNP, To-Hit −20, Range 30 (minimum 5), Aim +4, 4d10, Mag 6,
+  6/0.5/5 s, two hands (back strap), reload ×1, firing prone +5, and a
+  **Tripod** (only while prone, 0.5/1/0.5 s; void once you leave prone;
+  afterwards +5 To-Hit on every shot). Karma TBD (5,000 suggested).
+  The other nine rifles were redone to match (−2 to −12, Aim +3 to +5,
+  minimum ranges, prone +1 to +5; the Thunderclap and Lance have a
+  Tripod). The earlier "no Aim = always misses / left prone / −3 within 3"
+  rule was dropped from the sheet.
+- **On Fire** (Jason, from Spaceship Architect): a Fire Element weapon sets
+  Intensity 1–5 = damage ÷ 10. Every 5 s, 1d10 per Intensity goes straight
+  to Stability/Core, then Intensity −1 (−3 if prone), until 0. More fire
+  keeps it going. Mech suits and some armor stop it going straight to
+  Stability/Core. (Spaceship Architect's code keeps the higher Intensity on
+  a new hit.) Fire weapons: Flare Pistol, Dragon's Breath, Incendiary
+  grenade, new Flamethrower (new FUL fuel ammo).
+- Jason: reuse the Mech mechanics in the new weapons where they make
+  sense. Full Auto is now Minigun-style bursts; multi-target guns and cone
+  weapons use the 60° cone; the Electro-Staff is Electric.
+- Open questions are in the sheet's Design Notes (minimum range = can't
+  fire or a penalty; Tripod built in or a separate item; how fire stacks;
+  rounding; whether snipers still leave you prone).
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed
