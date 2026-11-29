@@ -99,6 +99,13 @@ test("about to act: the slice flashes faster and faster in the last 3 seconds", 
   assert.ok(first >= 1 && first <= 2, `first second: ${first}`);
   assert.ok(last >= 6, `last second: ${last}`);
 });
+test("no flashing while the meter is 75% full or less, even for a very fast fighter", async () => {
+  const { isUrgent } = await import("../public/js/ui/rings.js");
+  assert.equal(isUrgent(2, 0.5), false, "fast fighter, half full: no flash");
+  assert.equal(isUrgent(2, 0.75), false);
+  assert.equal(isUrgent(2, 0.8), true);
+  assert.equal(isUrgent(4, 0.9), false, "more than 3 s left: no flash");
+});
 test("choosing now: the slice breathes once every 1.4 s", async () => {
   const { activePulse, PULSE_SECONDS } = await import("../public/js/ui/rings.js");
   assert.equal(PULSE_SECONDS, 1.4);

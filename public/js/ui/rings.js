@@ -154,6 +154,10 @@ function shatter(type, t, seed) {
 // The flash's phase is worked out from the time left, so it speeds up smoothly
 // and holds still when the clock stops.
 export const URGENT_SECONDS = 3;
+// …but never while the meter is 75% full or less (Jason, 2026-11-28: a very
+// fast fighter would otherwise flash from the moment their meter starts).
+export const URGENT_MIN_FILL = 0.75;
+export const isUrgent = (left, fill) => left > 0 && left <= URGENT_SECONDS && fill > URGENT_MIN_FILL;
 export function urgentFlash(left) {
   const r = Math.max(0, Math.min(URGENT_SECONDS, left));
   // Frequency 7 - 2r flashes/s; integrated from 3 s down to r.

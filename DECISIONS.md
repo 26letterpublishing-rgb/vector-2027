@@ -1511,6 +1511,17 @@ the players about this too."
 - In encounters the party roster records the change, so it lasts after the
   fight.
 
+## Ring flash waits for 75% (2026-11-28)
+Jason: "sometimes the character is so fast it just flashes from the get
+go. Prevent these flashes while the ring is 75% or less full." The
+about-to-act flash needs both: 3 seconds or less left, and the Decision
+meter more than 75% full.
+
+## Fix: Explore fighters keep what they bought (2026-11-28)
+Changing a fighter's Rating or Reverence in Explore Features' setup rebuilt
+the fighter from scratch and lost their Cart Mart items, Karma and
+holsters. They now keep them.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

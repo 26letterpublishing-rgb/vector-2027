@@ -18,7 +18,7 @@ import {
 } from "./engine/rules.js";
 import { createBoard, hexCenter, sameHex, clampArena, ARENA_PRESETS, ARENA_LIMITS, arenaPreset } from "./engine/hexgrid.js";
 import { HexMap } from "./ui/map.js";
-import { ringSVG, rotationFor, markIconSVG, URGENT_SECONDS } from "./ui/rings.js";
+import { ringSVG, rotationFor, markIconSVG, isUrgent } from "./ui/rings.js";
 import { ratingForDice } from "./engine/dice.js";
 import { stopwatchSVG, miniDialStyle, PHASE_COLORS } from "./ui/stopwatch.js";
 import { HistoryCard, Telemetry, clockText, escapeHtml } from "./ui/history.js";
@@ -80,6 +80,16 @@ function buildFighter(id) {
   // Explore Features can hand PCs some Reverence to try rerolls.
   if (s.reverence > 0) Object.assign(c, { reverence: s.reverence, reverenceUnlocked: true });
   return c;
+}
+
+// Explore Features: changing a fighter's Rating or Reverence rebuilds them,
+// but what they bought stays (bug found 2026-11-28: guns bought in Cart Mart
+// vanished when the GM changed a Rating before Begin Combat).
+const GEAR_KEYS = ["items", "worn", "orders", "karma", "exploreFunded", "itemsBought", "prime", "primeGoodbye", "primeFeedback", "ammoSpent"];
+function rebuildKeepingGear(id) {
+  const old = combat.unit(id)?.character;
+  const fresh = buildFighter(id);
+  for (const key of GEAR_KEYS) if (old?.[key] !== undefined) fresh[key] = old[key];  return fresh;
 }
 
 // ATB colour (chosen in the Network tab, like Spaceship Architect's "ATB Color").
@@ -1050,14 +1060,14 @@ function bindActionBox(box) {
   box.querySelectorAll("[data-rating]").forEach((n) => n.addEventListener("change", () => {
     const id = n.dataset.rating;
     setup[id].rating = Number(n.value);
-    combat.unit(id).character = buildFighter(id);
+    combat.unit(id).character = rebuildKeepingGear(id);
     app.sig = "";
     renderSheet();
   }));
   box.querySelectorAll("[data-reverence]").forEach((n) => n.addEventListener("change", () => {
     const id = n.dataset.reverence;
     setup[id].reverence = Number(n.value);
-    combat.unit(id).character = buildFighter(id);
+    combat.unit(id).character = rebuildKeepingGear(id);
     app.sig = "";
     renderSheet();
   }));
@@ -1220,7 +1230,7 @@ function renderRings(dt, show = null) {
     for (const u of units) {
       if (u.defeated || u.phase !== "decision" || u.ready) continue;
       const left = (CONFIG.atbThreshold - u.atb) / Math.max(0.01, decisionSpeed(u.character)) / (app.clockScale || 1);
-      if (left > 0 && left <= URGENT_SECONDS) urgent[u.id] = left;
+      if (isUrgent(left, u.atb / CONFIG.atbThreshold)) urgent[u.id] = left;
     }
   }
   // The fighter choosing right now pulses while everyone waits, and their
