@@ -1846,6 +1846,18 @@ agreed with every default I proposed, plus his changes noted below.
   flaps light up), bounce in the tray, flash and pop, and the MILESTONE
   COMPLETE! cards appear. Tap to skip. Fewer than three draws drop fewer
   balls.
+- Jason: "could you make the machine look 3 dimensional? Could the balls look
+  more like a gumball machine rather than a 2D layer of balls?" The machine
+  is now a 3D scene (three.js, with cannon-es physics: the same libraries
+  the dice use, no server needed). It's a real body with depth, a lit
+  自動販売機 sign, a metal frame and glass, a lit case where the balls fall in
+  and settle into a gumball pile, a coin slot, three chutes with flaps, and
+  a tray. Each ball is a glossy sphere in its Attribute's colour with the
+  Ability's icon printed on two sides. The machine sways gently, and you can
+  drag to turn it. At a Milestone it shakes, the balls bounce, the drawn
+  balls leave the pile, the flaps swing open, and the balls roll out into
+  the tray, then glow and pop. It opens in about half a second (the pile
+  settles first).
 - Jason: "add 'obnoxious' Japanese inspired text that appears after
   milestones? Like in most japanese commercials?" As the balls land, seven
   starburst captions slam in around the machine, one after another, tilted
