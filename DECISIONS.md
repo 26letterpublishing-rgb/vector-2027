@@ -2306,11 +2306,17 @@ combat options.
     must be ai generated art using a similar pixel ratio as those made for
     character icons. The mech icon you created sticks out too much." And:
     "mechs can't go prone so ignore that graphic in the sprite sheet."
-    Claude Code has no image generator, so the Heavy Service Robot sprite
-    stands in (`MECHS["titan-mk1"].sprite`) until Jason supplies
-    `assets/sprites/Titan-Frame-Mk-I-256x64.png` (frames 1-3 only; frame 4
-    is never used for a Mech). The colour picked in Cart Mart doesn't show
-    on the map yet (one sheet).
+    Then: "Don't copy the positioning of the humanoid characters, create a
+    top-down mech graphic. Have the mech looks inspired by Armored Core."
+    Claude Code has no AI image tool, so it painted an original top-down
+    walker in code (`public/js/tools/mechsprite.js`): angular core, wedge
+    head with a single visor slit, shoulder plates, the rocket pod on the
+    left shoulder, a laser emitter on the left arm, the minigun on the
+    right arm, back boosters, and reverse-joint legs whose toes step out
+    front and back. It's rendered at the characters' 64 px a frame, one
+    sheet per Cart Mart colour (`Titan-Frame-Mk-I-<Colour>-256x64.png`:
+    standing, left step, right step, empty 4th cell). The Hugging Face or
+    Adobe connectors would let Claude Code make AI art later.
   - The Minigun window sits low with no dark backdrop, so the map shows the
     60° cone at the ticked targets: green if they fit, pink if they don't.
   - Its armor shows on the ring like other armor.

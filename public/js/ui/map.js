@@ -8,7 +8,13 @@ import { PHASE_COLORS } from "./stopwatch.js";
 import { nearestWall, snapPoint } from "../engine/walls.js";
 import { MECHS } from "../engine/config.js";
 // A Mech's sprite sheet name (assets/sprites/<name>-256x64.png).
-const mechSprite = (m) => MECHS[m.type]?.sprite || "Heavy-Service-Robot";
+// One sheet per colour; an unknown colour falls back to the first.
+const mechSprite = (m) => {
+  const def = MECHS[m.type];
+  if (!def?.sprite) return "Heavy-Service-Robot";
+  const colors = def.spriteColors || [];
+  return colors.length ? `${def.sprite}-${colors.includes(m.color) ? m.color : colors[0]}` : def.sprite;
+};
 
 const NS = "http://www.w3.org/2000/svg";
 // Sprite sheets are 4 frames of 64x64, drawn top-down facing right (east):

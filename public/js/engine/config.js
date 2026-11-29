@@ -269,10 +269,13 @@ export const MECH_RULES = {
 export const MECHS = {
   "titan-mk1": {
     id: "titan-mk1", name: "Titan Frame Mk I",
-    // Map icon: a sprite sheet like the characters' (assets/sprites/<name>-256x64.png,
-    // 4 top-down frames facing right). Jason wants AI art for it; until it
-    // exists, the Heavy Service Robot stands in (Claude Code, 2026-11-29).
-    sprite: "Heavy-Service-Robot",
+    // Map icon: one sprite sheet per colour, like the characters' sheets
+    // (assets/sprites/Titan-Frame-Mk-I-<Colour>-256x64.png: standing, left
+    // step, right step, an empty 4th cell since a Mech never goes prone).
+    // Painted top-down by public/js/tools/mechsprite.js (Jason: "create a
+    // top-down mech graphic ... inspired by Armored Core").
+    sprite: "Titan-Frame-Mk-I",
+    spriteColors: ["Grey", "Orange", "Navy", "Camo"],
     // Jason's list, hit in this order: T25 ×10, S100, T100, S50 ×10, S25 ×30.
     armor: [...Array(10).fill("25T"), "100S", "100T", ...Array(10).fill("50S"), ...Array(30).fill("25S")].join(" "),
     rockets: 15,             // carried; bought and loaded outside combat
