@@ -185,6 +185,14 @@ export function aimModifier(weapon, aims) {
   return Math.max(0, Math.floor(aims) || 0) * ((weapon.aimBonus || 0) + GUN_RULES.aimExtraPlus);
 }
 
+// Seconds one Aim adds: GUN_RULES.aimSeconds, minus 0.25 s for each Quick Aim
+// level owned (Jason, 2026-11-29; 0.25 s with all five).
+export const QUICK_AIM_STEP = 0.25;
+export function aimSecondsFor(character) {
+  const levels = (character?.abilities || []).filter((a) => /^quick-aim-[1-5]$/.test(String(a.id || ""))).length;
+  return Math.max(QUICK_AIM_STEP, GUN_RULES.aimSeconds - QUICK_AIM_STEP * levels);
+}
+
 // Fire Gun timing. Each Aim adds a flat GUN_RULES.aimSeconds to Preparation (it once repeated Preparation; one Aim doubled
 // it); drawing adds the draw time to Preparation; reloading adds the reload
 // time to Recovery.
@@ -199,8 +207,9 @@ export function gunTiming(character, weapon, { aims = 0, draw = false, reload = 
   }
   const a = Math.min(GUN_RULES.maxAims, Math.max(0, Math.floor(aims) || 0));
   if (a) {
-    timing.preparation.seconds += a * GUN_RULES.aimSeconds;
-    timing.preparation.causes.push(`Aim ×${a} +${a * GUN_RULES.aimSeconds}s`);
+    const each = aimSecondsFor(character);
+    timing.preparation.seconds += a * each;
+    timing.preparation.causes.push(`Aim ×${a} +${+(a * each).toFixed(2)}s${each < GUN_RULES.aimSeconds ? " (Quick Aim)" : ""}`);
   }
   // Combat Rifle 3-Round Burst: triple Recovery.
   if (burst && weapon.burst) {

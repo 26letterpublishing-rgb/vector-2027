@@ -625,6 +625,37 @@ test("Lock-On: the GM keeps a player's locks (one per slot) and drops the one th
   assert.deepEqual(c.lockedAbilities, { 2: "c" }, "unlocking slot 0 ends that lock");
 });
 
+test("Quick Aim I–V: PER + Firearms balls, each needs the level before", () => {
+  const c = withRatings({ PER: 6 });
+  c.skills = { Firearms: 3 };
+  const ids = () => lottery(c).map((e) => e.id).filter((id) => id.startsWith("quick-aim"));
+  assert.equal(lottery(c).find((e) => e.id === "quick-aim-1").balls, 4 + 2);
+  assert.deepEqual(ids(), ["quick-aim-1"]);
+  const top = withRatings({ PER: 16 }, ["quick-aim-1"]);
+  top.skills = { Firearms: 10 };
+  const owned = (n) => { top.abilities = Array.from({ length: n }, (_, i) => ({ id: `quick-aim-${i + 1}`, name: "x" })); };
+  for (let n = 1; n <= 4; n += 1) {
+    owned(n);
+    assert.deepEqual(lottery(top).map((e) => e.id).filter((id) => id.startsWith("quick-aim")), [`quick-aim-${n + 1}`]);
+  }
+  owned(1);
+  assert.equal(lottery(top).find((e) => e.id === "quick-aim-2").balls, 8 + 4, "PER 11+ and Firearms 6+");
+  assert.equal(abilityInfo("quick-aim-3").name, "Quick Aim III");
+});
+
+test("Quick Aim: each level takes 0.25 s off every Aim", async () => {
+  const { aimSecondsFor, gunTiming } = await import("../public/js/engine/rules.js");
+  const c = withRatings({ PER: 6, DEX: 3 });
+  const pistol = Object.values(WEAPONS).find((w) => w.kind === "gun" && !w.splash);
+  const base = gunTiming(c, pistol, { aims: 0 }).preparation.seconds;
+  assert.equal(aimSecondsFor(c), 1.5);
+  for (let n = 1; n <= 5; n += 1) {
+    c.abilities = Array.from({ length: n }, (_, i) => ({ id: `quick-aim-${i + 1}`, name: "x" }));
+    assert.equal(aimSecondsFor(c), 1.5 - 0.25 * n);
+    assert.ok(Math.abs(gunTiming(c, pistol, { aims: 4 }).preparation.seconds - base - 4 * (1.5 - 0.25 * n)) < 1e-9);
+  }
+});
+
 test("Ban Hammer: INT + Self-Control + Disarm balls", () => {
   const c = withRatings({ INT: 4 });
   c.skills = { "Self-Control": 3, Disarm: 2 };

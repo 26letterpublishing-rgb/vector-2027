@@ -14,7 +14,7 @@ import { networkProfileHTML, startProfileFx } from "./ui/networkprofile.js";
 import { Combat, diceText, fmt, rocketFlightSeconds } from "./engine/combat.js";
 import {
   makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating, coreMarksLost,
-  attributeDice, corePenalty, exertionMax, capDamage, canAim, gunTiming, drawSecondsOf, reloadSecondsOf, phaseShareOff, skillLevel,
+  attributeDice, corePenalty, exertionMax, capDamage, canAim, gunTiming, drawSecondsOf, reloadSecondsOf, phaseShareOff, skillLevel, aimSecondsFor,
 } from "./engine/rules.js";
 import { hasAbility, abilityInfo, fusePartners, poiseMax, STAGGER_SECONDS, drawWithLocks, SPRINT, rerollCost, ownsAbility, QUICK_CHANGE_SECONDS, lottery } from "./engine/abilities.js";
 import { openVendingMachine } from "./ui/vending.js";
@@ -1020,7 +1020,7 @@ function openFirePrompt(unitId) {
   const gunsHTML = fire.guns.length > 1
     ? `<div class="fire-row"><span class="fire-label">Gun</span><div class="fire-seg" data-guns>${fire.guns.map((g) => `<button type="button" data-gun="${escapeHtml(g.uid)}" ${g.fireable ? "" : "disabled"}>${escapeHtml(g.color ? `${g.color} ` : "")}${escapeHtml(g.name)} <small>${g.mag}/${g.magazine}${g.drawn ? " · in hand" : ""}</small></button>`).join("")}</div></div>` : "";
   const aimHTML = fire.canAim
-    ? `<div class="fire-row"><span class="fire-label">Aim<small>each: +${GUN_RULES.aimSeconds}s Prep, +${gunInfo().aimBonus} To-Hit, +1 PER die</small></span>
+    ? `<div class="fire-row"><span class="fire-label">Aim<small>each: +${aimSecondsFor(c)}s Prep, +${gunInfo().aimBonus} To-Hit, +1 PER die</small></span>
         <div class="fire-stepper"><button type="button" data-aim="-1" aria-label="Aim less">−</button><b data-aims>0</b><button type="button" data-aim="1" aria-label="Aim more">+</button></div></div>`
     : `<div class="fire-row locked"><span class="fire-label">Aim</span><span class="fire-lock">🔒 Unlocks at Perception 4</span></div>`;
   // Drawing (Jason, 2026-11-28: "it needs to be clearer"): a holstered gun
@@ -1053,7 +1053,7 @@ function openFirePrompt(unitId) {
     if (aimRow) {
       aimRow.classList.toggle("fixed", Boolean(plan.ok && plan.close));
       const small = aimRow.querySelector("small");
-      if (small) small.textContent = plan.ok && plan.close ? "no effect up close (To-Hit is fixed)" : `each: +${GUN_RULES.aimSeconds}s Prep, +${g.aimBonus} To-Hit, +1 PER die`;
+      if (small) small.textContent = plan.ok && plan.close ? "no effect up close (To-Hit is fixed)" : `each: +${aimSecondsFor(c)}s Prep, +${g.aimBonus} To-Hit, +1 PER die`;
     }
     // The title and the carry row follow the chosen gun.
     const title = node.querySelector(".vector-roll-head h2");
@@ -1218,7 +1218,7 @@ function openRocketPrompt(unitId, hex) {
   const launcher = option.guns.find((g) => g.fireable) || option.guns[0];
   const pick = { gunUid: launcher.uid, targetHex: { col: hex.col, row: hex.row }, aims: 0, reload: false };
   const aimHTML = option.canAim
-    ? `<div class="fire-row"><span class="fire-label">Aim<small>each: +${GUN_RULES.aimSeconds}s Prep, +${launcher.aimBonus} To-Hit, +1 PER die</small></span>
+    ? `<div class="fire-row"><span class="fire-label">Aim<small>each: +${aimSecondsFor(c)}s Prep, +${launcher.aimBonus} To-Hit, +1 PER die</small></span>
         <div class="fire-stepper"><button type="button" data-aim="-1" aria-label="Aim less">−</button><b data-aims>0</b><button type="button" data-aim="1" aria-label="Aim more">+</button></div></div>`
     : `<div class="fire-row locked"><span class="fire-label">Aim</span><span class="fire-lock">🔒 Unlocks at Perception 4</span></div>`;
   const extraHTML = `<div class="fire-controls">
@@ -2845,7 +2845,7 @@ function weaponCardsHTML(c) {
         <div>To-Hit <b>DEX ${attrNum("DEX", diceText(attributeDice(c, "DEX")))} + ${w.skill || "Firearms"} ${c.skills?.[w.skill || "Firearms"] || 0} ${signed(w.toHit)} ${w.splash ? `vs ${ROCKET_RULES.targetNumber}` : "gun"}</b><small class="calc">${hands} · −1 per ${w.range} hex${w.range === 1 ? "" : "es"} between you and the target</small></div>
         <div>Damage <b>${dice} × ${attrNum("PER", fmt(perMult, 1))} PER${w.splash ? " · blast" : ""}</b></div>
         ${w.burst ? `<div>3-Round Burst <b>+${w.burst.toHit} To-Hit · Recovery ×${w.burst.recoveryFactor}</b><small class="calc">Uses 3 rounds; multipliers keep half their bonus; hits 3 times if the Dodge misses by 6+, twice by 2-5, once by 0-1.</small></div>` : ""}
-        <div>Aim <b>+${w.aimBonus} To-Hit and +1 PER die each, +${GUN_RULES.aimSeconds}s Prep</b><small class="calc">${aims}</small></div>
+        <div>Aim <b>+${w.aimBonus} To-Hit and +1 PER die each, +${aimSecondsFor(c)}s Prep</b><small class="calc">${aims}</small></div>
         <div>Magazine <b>${item.mag ?? 0}/${w.magazine} ${escapeHtml(w.ammo)} · ${ammoCount(c, w.ammo)} spare</b><small class="calc">Reload ${reloadSecondsOf(w)}s (counts as Recovery)</small></div>
         ${special}
       </div></div>`;

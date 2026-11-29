@@ -1909,6 +1909,23 @@ agreed with every default I proposed, plus his changes noted below.
   vending machine's window.
 - With Lock-On too: a banned card can't stay locked (its lock goes away).
 
+## Quick Aim I–V (2026-11-29)
+| Ability | Needs | Balls |
+|---|---|---|
+| Quick Aim I | (none) | PER 4: 1 · 5: 2 · 6: 4 · 7: 8 + Firearms 1: 1 · 3: 2 · 5: 4 |
+| Quick Aim II | Quick Aim I | PER 8: 1 · 9: 2 · 10: 4 · 11: 8 + Firearms 2: 1 · 4: 2 · 6: 4 |
+| Quick Aim III | Quick Aim II | PER 12: 1 · 13: 2 · 14: 4 · 15: 8 + Firearms 7: 1 · 8: 2 · 9: 4 |
+| Quick Aim IV | Quick Aim III | same as III (as pasted) |
+| Quick Aim V | Quick Aim IV | same as III (as pasted) |
+- Jason: "Reduces the time it takes to AIM by 0.25 seconds", and each next
+  level takes "another 0.25 seconds". Each Aim adds 1.5 s of Preparation, so
+  with all five levels an Aim adds 0.25 s.
+- Between listed levels the lower table entry counts. For example,
+  Firearms 2 still gives Quick Aim I 1 ball, until Firearms 3.
+- The Fire Gun and Fire Rocket windows and the weapon cards show the
+  shorter Aim time. The stopwatch's cause line says "(Quick Aim)".
+- Shown as Roman numerals, like Anticipation II.
+
 ## Wrestle groups Tackle, Detain and Disarm (2026-11-29)
 - Jason: "I'd like these three actions to be bundled into a 'Wrestle'
   action in the combat menu. When you click Wrestle, the three actions will

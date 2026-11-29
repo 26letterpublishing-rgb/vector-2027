@@ -163,6 +163,27 @@ SKILL_ABILITIES["anticipation-2"] = {
   sources: [{ rating: "REA", balls: { 12: 1, 13: 2, 14: 4 } }, { skill: "Composure", balls: { 4: 1, 5: 2, 6: 4 } }],
   text: "Your Decision meter starts filling as soon as you're in Execution (and keeps filling through Recovery). Your turn begins once Recovery is over and Decision is full.",
 };
+// Quick Aim I–V (Jason, 2026-11-29): each level takes 0.25 s off every Aim
+// (1.5 s → 0.25 s with all five). Each needs the level before it.
+// (The effect is in rules.js aimSecondsFor; Jason's tables, as pasted:
+// IV and V repeat III's.)
+const QUICK_AIM_TABLES = [
+  { per: { 4: 1, 5: 2, 6: 4, 7: 8 }, fir: { 1: 1, 3: 2, 5: 4 } },
+  { per: { 8: 1, 9: 2, 10: 4, 11: 8 }, fir: { 2: 1, 4: 2, 6: 4 } },
+  { per: { 12: 1, 13: 2, 14: 4, 15: 8 }, fir: { 7: 1, 8: 2, 9: 4 } },
+  { per: { 12: 1, 13: 2, 14: 4, 15: 8 }, fir: { 7: 1, 8: 2, 9: 4 } },
+  { per: { 12: 1, 13: 2, 14: 4, 15: 8 }, fir: { 7: 1, 8: 2, 9: 4 } },
+];
+const ROMAN = ["I", "II", "III", "IV", "V"];
+QUICK_AIM_TABLES.forEach((t, i) => {
+  const prev = i ? `quick-aim-${i}` : null;
+  SKILL_ABILITIES[`quick-aim-${i + 1}`] = {
+    title: `Quick Aim ${ROMAN[i]}`, attr: "PER", requires: {},
+    ...(prev ? { needs: (c) => ownsAbility(c, prev), needsText: `Quick Aim ${ROMAN[i - 1]}` } : {}),
+    sources: [{ rating: "PER", balls: t.per }, { skill: "Firearms", balls: t.fir }],
+    text: `Each Aim takes 0.25 s less${i ? ` (on top of Quick Aim ${ROMAN[i - 1]})` : ""}: ${(1.5 - 0.25 * (i + 1)).toFixed(2)} s per Aim with ${i ? "every level so far" : "this"}.`,
+  };
+});
 // Which phases fill this character's Decision meter early.
 export function earlyDecisionPhases(character) {
   if (ownsAbility(character, "anticipation-2")) return ["execution", "recovery"];
@@ -313,6 +334,11 @@ const CARD_RULES = {
   "ban-hammer": ["Smash offered Abilities (🔨)", "They leave your lottery until all others are chosen", "Up to 10 bans"],
   "lock-on": ["Lock offered Abilities (🔒)", "They stay in their slot", "Until you take or unlock them"],
   jidohanbaiki: ["See your lottery as balls", "Tap it on your Abilities tab", "Milestones drop from its chutes"],
+  "quick-aim-1": ["Each Aim: −0.25 s", "1.5 s → 1.25 s per Aim", "Aim faster, shoot sooner"],
+  "quick-aim-2": ["Each Aim: another −0.25 s", "1.0 s per Aim", "Needs Quick Aim I"],
+  "quick-aim-3": ["Each Aim: another −0.25 s", "0.75 s per Aim", "Needs Quick Aim II"],
+  "quick-aim-4": ["Each Aim: another −0.25 s", "0.5 s per Aim", "Needs Quick Aim III"],
+  "quick-aim-5": ["Each Aim: another −0.25 s", "0.25 s per Aim", "Needs Quick Aim IV"],
   anticipation: ["Decision starts filling", "as soon as you're in Recovery", "Act the moment Recovery ends"],
   "anticipation-2": ["Decision starts filling", "already in Execution", "Needs Anticipation"],
   showstopper: ["Narrate your attack", "The GM rewards it: ×1.0 to ×1.5", "Its own damage multiplier"],

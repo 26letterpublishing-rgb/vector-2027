@@ -28,6 +28,9 @@ const ICONS = {
   // Lock-On: a padlock inside a targeting reticle.
   "lock-on": svg(`<circle cx="32" cy="32" r="26" stroke-dasharray="6 5"/><path d="M32 2v8M32 54v8M2 32h8M54 32h8" stroke-width="2.5"/>
     <rect x="20" y="30" width="24" height="18" rx="3" fill="currentColor" fill-opacity=".3"/><path d="M25 30v-6a7 7 0 0 1 14 0v6"/><circle cx="32" cy="38" r="2.5" fill="currentColor"/><path d="M32 40v4"/>`),
+  // Quick Aim I–V: a crosshair with speed lines, one per level.
+  ...Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`quick-aim-${n}`, svg(`<circle cx="38" cy="32" r="16"/><circle cx="38" cy="32" r="4" fill="currentColor"/><path d="M38 10v8M38 46v8M16 32h8M52 32h8"/>
+    ${Array.from({ length: n }, (_, i) => `<path d="M${4} ${18 + i * 7}h${12 - (i % 2) * 4}" stroke-width="2.5"/>`).join("")}`)])),
   // Ban Hammer: a big mallet over a crossed-out card.
   "ban-hammer": svg(`<rect x="8" y="30" width="26" height="30" rx="3" fill="currentColor" fill-opacity=".15"/><path d="M12 34l18 22M30 34L12 56" stroke-width="2.5"/>
     <rect x="30" y="6" width="26" height="14" rx="3" transform="rotate(35 43 13)" fill="currentColor" fill-opacity=".45"/><path d="M38 22L28 40" stroke-width="5" stroke-linecap="round"/><path d="M50 30l6 4M46 36l4 6M54 24l7 1" stroke-width="2"/>`),
