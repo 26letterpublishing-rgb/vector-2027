@@ -8,7 +8,7 @@
 import { ATTRIBUTES, ALL_SKILLS, CONFIG, WEAPONS, AMMO } from "./config.js";
 import { dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
-import { darkTint, upgradeClassName } from "./creation.js";
+import { darkTint, upgradeClassName, upgradeSkills, upgradeSkillName } from "./creation.js";
 import { ARMOR_SLOTS } from "./armor.js";
 import { abilityInfo } from "./abilities.js";
 import { CARRY_SLOTS, slotFits } from "./shop.js";
@@ -65,7 +65,7 @@ export function cleanCharacter(raw) {
     attributes[key] = { dice, visible: Boolean(a.visible) };
   }
   const skills = {};
-  for (const [skill, level] of Object.entries(raw.skills || {})) {
+  for (const [skill, level] of Object.entries(upgradeSkills(raw.skills))) {
     if (ALL_SKILLS.includes(skill)) {
       const n = int(level, 0, 99, 0);
       if (n > 0) skills[skill] = n;
@@ -88,7 +88,7 @@ export function cleanCharacter(raw) {
     colorDark: darkTint(color),
     race: text(raw.race, 40) || null,
     className: upgradeClassName(text(raw.className, 40)) || null,
-    startingSkills: (Array.isArray(raw.startingSkills) ? raw.startingSkills : []).filter((s) => ALL_SKILLS.includes(s)).slice(0, 8),
+    startingSkills: (Array.isArray(raw.startingSkills) ? raw.startingSkills : []).map(upgradeSkillName).filter((s) => ALL_SKILLS.includes(s)).slice(0, 8),
     attributes,
     skills,
     hp: {

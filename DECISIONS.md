@@ -1755,6 +1755,19 @@ agreed with every default I proposed, plus his changes noted below.
 - Claude Code's call: spending Exertion on damage doesn't cancel the Core
   penalty. That penalty only affects To-Hit and Dodge.
 
+## The Poise Skill is gone; Composure takes its place (2026-11-28)
+- Jason: "Composure is the skill name. Poise is the points name." … "If there
+  is a Poise skill, remove it."
+- Recovery's 235-point rule now uses **REA + Composure** (was REA + Poise),
+  for Punch, guns and every action that had Poise. Composure stays in the
+  DEX family, so as a starting Skill it reveals DEX (Poise revealed REA).
+  The REA family is now Dodge and Vehicles. There are 35 Skills.
+- Saved characters (files and the GM's saved party): Poise levels are
+  **added** to Composure (Jason's choice), and a starting Skill of Poise
+  becomes Composure.
+- Composure's text: "Steady hands and balance under pressure. Shortens
+  Recovery."
+
 ## Ability choice as cards (2026-11-28)
 - Jason: "I'd like it to look a bit more like Mega-Bonk, or Vampire Hunters,
   with three 'Cards' that show an icon and explain the basic rules of the

@@ -73,7 +73,7 @@ export const ACTIONS = {
     phases: {
       preparation: { base: 2.0, attribute: "DEX", skill: "Melee" },
       execution: { base: 2.0, attribute: "STR", skill: "Melee" },
-      recovery: { base: 1.0, attribute: "REA", skill: "Poise" },
+      recovery: { base: 1.0, attribute: "REA", skill: "Composure" },
     },
   },
   move: {
@@ -144,7 +144,7 @@ export const ROCKET_RULES = { targetNumber: 6, driftFarMiss: 5, speedRating: 30 
 const PISTOL_PHASES = (prep, exec, rec) => ({
   preparation: { base: prep, attribute: "DEX", skill: "Firearms" },
   execution: { base: exec, attribute: "PER", skill: "Firearms" },
-  recovery: { base: rec, attribute: "REA", skill: "Poise" },
+  recovery: { base: rec, attribute: "REA", skill: "Composure" },
 });
 // carry: where it's carried. "hip" = a hip holster (two of them), "back" =
 // on a shoulder strap across the back (one long gun), "sheath" = the
@@ -155,7 +155,7 @@ const pistol = (id, name, s) => ({
 const MELEE_PHASES = (prep, exec, rec) => ({
   preparation: { base: prep, attribute: "DEX", skill: "Melee" },
   execution: { base: exec, attribute: "STR", skill: "Melee" },
-  recovery: { base: rec, attribute: "REA", skill: "Poise" },
+  recovery: { base: rec, attribute: "REA", skill: "Composure" },
 });
 export const WEAPONS = {
   // Quickdraw: drawing takes 75% less time.
@@ -228,7 +228,7 @@ export const ATTRIBUTE_NAMES = {
   INT: "Intellect", PER: "Perception", CHA: "Charm", REA: "Reaction",
 };
 
-// 36 distinct Skills. Melee and Firearms are listed under two families but
+// 35 distinct Skills (Poise was folded into Composure, Jason 2026-11-28). Melee and Firearms are listed under two families but
 // always roll DEX.
 export const SKILLS = {
   STR: ["Brawn", "Break Free", "Melee"],
@@ -238,7 +238,7 @@ export const SKILLS = {
   INT: ["Computers", "Creativity", "Initiative", "Mathematics", "Mechanics", "Medical", "Navigate", "Ordnance", "Psychology", "Technology"],
   PER: ["Awareness", "Firearms", "Intuition", "Investigate"],
   CHA: ["Animal Ken", "Deceive", "Disguise", "Gambling", "Incognito", "Intimidate", "Persuade", "Teaching"],
-  REA: ["Dodge", "Poise", "Vehicles"],
+  REA: ["Dodge", "Vehicles"],
 };
 
 export const ALL_SKILLS = [...new Set(Object.values(SKILLS).flat())].sort();

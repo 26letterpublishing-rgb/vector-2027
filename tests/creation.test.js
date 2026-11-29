@@ -1,8 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { startingRatings, createCharacter, validateChoices, SKILL_TEXT, CLASSES, CLASS_TEXT, upgradeClassName } from "../public/js/engine/creation.js";
-import { ALL_SKILLS } from "../public/js/engine/config.js";
+import { startingRatings, createCharacter, validateChoices, SKILL_TEXT, CLASSES, CLASS_TEXT, upgradeClassName, upgradeSkills } from "../public/js/engine/creation.js";
+import { ALL_SKILLS, ACTIONS } from "../public/js/engine/config.js";
 import { cleanCharacter } from "../public/js/engine/charfile.js";
+
+test("the Poise Skill is gone: old Poise levels add to Composure, which now speeds up Recovery", () => {
+  assert.ok(!ALL_SKILLS.includes("Poise"));
+  assert.deepEqual(upgradeSkills({ Poise: 2, Composure: 3, Dodge: 2 }), { Composure: 5, Dodge: 2 });
+  assert.deepEqual(upgradeSkills({ Poise: 2 }), { Composure: 2 });
+  const old = createCharacter({ id: "p", name: "Old", race: "Human", className: "Drone Shepherd", skills: ["Brawn", "Composure", "Disarm", "Dodge"] });
+  const loaded = cleanCharacter({ ...old, skills: { ...old.skills, Poise: 2 }, startingSkills: ["Brawn", "Poise", "Disarm", "Dodge"] });
+  assert.equal(loaded.skills.Composure, 4);
+  assert.equal(loaded.skills.Poise, undefined);
+  assert.deepEqual(loaded.startingSkills, ["Brawn", "Composure", "Disarm", "Dodge"]);
+  assert.equal(ACTIONS.punch.phases.recovery.skill, "Composure");
+});
 
 test("12 named Classes, each with a one-line theme; old 'Class N' names upgrade in place", () => {
   assert.equal(CLASSES.length, 12);
@@ -38,7 +50,7 @@ test("four Skills always give four Rating points", () => {
 });
 
 test("createCharacter: Skills at Level 2, hidden Attributes stay hidden, HP 20", () => {
-  const c = createCharacter({ id: "p1", name: "Ana", race: "Human", className: "Drone Shepherd", skills: ["Medical", "Mechanics", "Dodge", "Poise"] });
+  const c = createCharacter({ id: "p1", name: "Ana", race: "Human", className: "Drone Shepherd", skills: ["Medical", "Mechanics", "Dodge", "Composure"] });
   assert.equal(c.skills.Medical, 2);
   assert.equal(c.attributes.INT.visible, true);
   assert.deepEqual(c.attributes.INT.dice, [4, 4]);

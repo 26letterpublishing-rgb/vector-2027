@@ -46,6 +46,20 @@ export function upgradeClassName(name) {
   const m = /^Class (\d{1,2})$/.exec(String(name ?? ""));
   return m && CLASSES[Number(m[1]) - 1] ? CLASSES[Number(m[1]) - 1] : name;
 }
+// Retired Skills (Jason, 2026-11-28: "If there is a Poise skill, remove
+// it"). Their levels are added to the Skill that took their place.
+export const RETIRED_SKILLS = { Poise: "Composure" };
+export function upgradeSkills(skills) {
+  const out = { ...(skills || {}) };
+  for (const [old, now] of Object.entries(RETIRED_SKILLS)) {
+    if (out[old] == null) continue;
+    const add = Math.max(0, Math.floor(Number(out[old]) || 0));
+    delete out[old];
+    if (add) out[now] = (Number(out[now]) || 0) + add;
+  }
+  return out;
+}
+export const upgradeSkillName = (s) => RETIRED_SKILLS[s] || s;
 export const STARTING_SKILLS = 4;
 export const STARTING_SKILL_LEVEL = 2;
 
@@ -66,7 +80,7 @@ export const SKILL_TEXT = {
   Awareness: "Notice what is around you. Lengthens your Command Window.",
   Brawn: "Lift, push, carry and force things with raw strength.",
   "Break Free": "Escape grabs, holds and restraints.",
-  Composure: "Steady hands under pressure: aim, balance, fine control.",
+  Composure: "Steady hands and balance under pressure. Shortens Recovery.",
   Computers: "Use, search and break into computer systems.",
   Creativity: "Improvise, invent and find unusual solutions.",
   Deceive: "Lie convincingly and mislead people.",
@@ -87,7 +101,6 @@ export const SKILL_TEXT = {
   Navigate: "Find your way through cities, maps and networks.",
   Ordnance: "Handle explosives and heavy weapons.",
   Persuade: "Convince people with reason and charm.",
-  Poise: "Recover your balance quickly after acting. Shortens Recovery.",
   Psychology: "Understand how people think and what drives them.",
   Resilience: "Shrug off pain and injury. Each level cancels 1 point of the penalty from lost Core marks.",
   "Resist Death": "Hold on when you should go down.",

@@ -7,7 +7,7 @@ import { Combat } from "../public/js/engine/combat.js";
 import { createBoard } from "../public/js/engine/hexgrid.js";
 import { attributeDice } from "../public/js/engine/rules.js";
 
-const ana = createCharacter({ id: "pc-ana", name: "Ana", race: "Human", className: "Drone Shepherd", skills: ["Melee", "Brawn", "Dodge", "Poise"], color: "#ec4899" });
+const ana = createCharacter({ id: "pc-ana", name: "Ana", race: "Human", className: "Drone Shepherd", skills: ["Melee", "Brawn", "Dodge", "Composure"], color: "#ec4899" });
 
 test("an NPC template builds a full fighter at its Rating and Skill level", () => {
   const t = { id: "thug", name: "Thug", sprite: "Laborer", color: "#f43f5e", rating: 4, skill: 2 };
