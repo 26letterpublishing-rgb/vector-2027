@@ -2556,6 +2556,15 @@ Stability/Core, skipping the rest of the armor. A △ Shield works as usual
 (Shields still protect). Applies to all five: Prototype Railgun,
 Anti-Materiel .50, Thunderclap .50, Lance Rail Sniper, Pyroclastic Katana.
 
+## Armor-Piercing Rounds (2026-11-29, Jason; sheet only)
+"Let's also have armor piercing rounds on the black market. Can be used
+for non-shotgun/rocket ammo. Applies this rule to any weapon. Rounds are
+very expensive." In the weapon sheet's Ammo tab: one AP kind per ammo
+type (PST, REV, SMG, RFL, HNT, HVY, SNP), black market only (Yomi),
+suggested 10× the normal box price. Claude Code's calls: a magazine holds
+one kind at a time (chosen when you Reload); not Fuel, Mech Rockets or
+grenades either.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed
