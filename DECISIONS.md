@@ -2500,6 +2500,22 @@ Same for a silencer, which will need new audio for the gun sound."
   to be attached. Silencers should reduce range by 1." So the attachment
   costs −1 range; built-in silencers don't.
 
+## Throwing grenades (2026-11-29, Jason's answers; sheet only, not built)
+- Range: STR Rating + Athletics hexes. Prone: half range and −2 To-Hit.
+- To-Hit: DEX + Athletics vs 6, +1 for every 2 hexes thrown. Make it and
+  it lands on the hex; a miss drifts 1 hex (2 if missed by 4+). Jason:
+  "Doubling the number lands exactly but does not count as a critical."
+- It arcs over characters and up to 1 level of high ground, but walls and
+  closed doors block it (it needs a line of sight).
+- Any number of grenades can be carried and thrown (no belt slots).
+- Throw Back: anyone on the grenade's hex or next to it, with a full
+  Decision meter; half range, same To-Hit and drift. The fuse keeps running.
+- Kept from the earlier proposal: 5 s fuse from pulling the pin, cooking
+  0–4.5 s, a drop at your feet if held too long or interrupted, 1.5/0.5/1.5 s.
+- Claude Code's suggestions to confirm when built: the phases shorten with
+  DEX + Athletics, STR + Athletics and REA + Composure; ~0.25 s flight per
+  hex; Throw Back takes 1 s Preparation.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed
