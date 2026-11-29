@@ -186,6 +186,13 @@ button:disabled { cursor: default; }
 .fx-impact.punch .ring2 { stroke: var(--magenta); stroke-width: 2; animation: shock .45s ease-out .06s forwards; }
 @keyframes impact { 0% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes shock { from { transform: scale(.4); opacity: 1; } to { transform: scale(2.4); opacity: 0; } }
+/* Stagger: dizzy stars + label while the target's stopwatch is stopped. */
+.fx-stagger { pointer-events: none; animation: staggerFade var(--ms, 2s) linear forwards; }
+.fx-stagger .stars { animation: staggerSpin .9s linear infinite; }
+.fx-stagger .stars text { fill: #ffe066; font-size: 9px; filter: drop-shadow(0 0 2px #ffcf42); }
+.fx-stagger .label { fill: #ffe066; font: 800 7px var(--mono, monospace); letter-spacing: .08em; paint-order: stroke; stroke: #1a1200; stroke-width: 2px; }
+@keyframes staggerSpin { to { transform: rotate(360deg); } }
+@keyframes staggerFade { 0% { opacity: 0; } 8% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
 .fx-dust circle { fill: #a8a29e; opacity: .6; }
 .fx-dust { animation: dust .8s ease-out forwards; }
 @keyframes dust { from { opacity: 1; } to { opacity: 0; } }

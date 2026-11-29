@@ -18,7 +18,7 @@ import {
   canAim, rangePenalty, hexesBetween, aimDice, aimModifier, gunTiming, soloGunTiming, strengthMultiplier,
   drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming, makeDuelFighter, rollingDice,
 } from "./rules.js";
-import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION } from "./abilities.js";
+import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax } from "./abilities.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear, lineOfSight, heightOf, neighbors } from "./terrain.js";
@@ -458,23 +458,41 @@ export class Combat {
   nextEventDelay(skipId) {
     let best = this.nextRocketDelay();
     for (const unit of this.activeUnits(skipId)) {
+      const frozen = this.staggerLeft(unit); // a Staggered stopwatch waits first
       if (unit.phase === "decision") {
         const speed = decisionSpeed(unit.character);
-        if (!unit.ready && !unit.hold && speed > 0) best = Math.min(best, Math.max(0, (CONFIG.atbThreshold - unit.atb) / speed));
+        if (!unit.ready && !unit.hold && speed > 0) best = Math.min(best, frozen + Math.max(0, (CONFIG.atbThreshold - unit.atb) / speed));
       } else if (PHASES.includes(unit.phase)) {
-        best = Math.min(best, Math.max(0, this.phaseDuration(unit) - unit.elapsed));
+        best = Math.min(best, frozen + Math.max(0, this.phaseDuration(unit) - unit.elapsed));
       }
     }
     return best;
+  }
+
+  // Stagger (Ability): seconds of combat time this unit's stopwatch (or
+  // Decision meter) still stands still.
+  staggerLeft(unit) {
+    return unit.staggerUntil != null ? Math.max(0, unit.staggerUntil - this.state.time) : 0;
+  }
+
+  // Stagger a unit: their stopwatch stops for STAGGER_SECONDS (stacks).
+  stagger(unit, byUnit) {
+    const from = Math.max(this.state.time, unit.staggerUntil ?? 0);
+    unit.staggerUntil = from + STAGGER_SECONDS;
+    this.log(`${unit.character.name} is Staggered! Their ${unit.phase === "decision" ? "Decision meter" : "stopwatch"} stops for ${STAGGER_SECONDS}s.`, { kind: "warn", unitId: unit.id });
+    this.emit({ type: "stagger", unitId: unit.id, byId: byUnit?.id, seconds: STAGGER_SECONDS });
   }
 
   activeUnits(skipId) {
     return this.state.units.filter((u) => !u.defeated && u.id !== skipId && !u.awaitingResolution && !u.finishedExecution);
   }
 
-  progress(dt, skipId) {
-    if (dt <= 0) return;
+  progress(dtAll, skipId) {
+    if (dtAll <= 0) return;
     for (const unit of this.activeUnits(skipId)) {
+      // A Staggered unit's time doesn't count until the Stagger ends.
+      const dt = dtAll - Math.min(dtAll, this.staggerLeft(unit));
+      if (dt <= 0) continue;
       if (unit.phase === "decision") {
         if (!unit.ready && !unit.hold) unit.atb = Math.min(CONFIG.atbThreshold, unit.atb + decisionSpeed(unit.character) * dt);
       } else if (PHASES.includes(unit.phase)) {
@@ -1172,7 +1190,9 @@ export class Combat {
   attackDamage(A, p, raw) {
     const pf = this.profileOf(p);
     const boost = p.damageBoost ? { boost: p.damageBoost.points * POWER_PER_EXERTION, boostName: p.damageBoost.name } : {};
-    return computeDamage({ raw, strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase: p.targetPhase, critExtra: pf.critExtra || 1, halve: Boolean(pf.burst), ...boost });
+    // Poise Under Pressure spent after the Dodge: no stopwatch-phase multiplier.
+    const targetPhase = p.phaseIgnored ? null : p.targetPhase;
+    return computeDamage({ raw, strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase, critExtra: pf.critExtra || 1, halve: Boolean(pf.burst), ...boost });
   }
 
   // What a set of dice results would total for the current roll step, so the
@@ -1406,6 +1426,9 @@ export class Combat {
       this.log(outcome.critical ? `${A.name} → ${verb} CRITICAL HIT` : `${A.name} → ${verb} HITS`, {
         kind: outcome.critical ? "crit" : "hit", unitId: A.id, detail: [vs + (outcome.critical ? ` · ATK ≥ 2×DEF` : "")],
       });
+      // Poise Under Pressure: after a failed Dodge the target may spend a
+      // Poise point to cancel the damage multiplier of their stopwatch phase.
+      if (this.poiseLeft(target) > 0 && (CONFIG.damageMultiplierByPhase[phase] ?? 1) > 1) p.step = "poise-dodge";
       this.emit({ type: "pending", pending: p });
       return true;
     }
@@ -1424,17 +1447,77 @@ export class Combat {
       }
       let reachedHp = false;
       for (let i = 0; i < hits && !target.defeated; i += 1) {
-        const r = this.dealDamage(attacker, target, damage, { results, raw, pf, critical: p.outcome.critical, targetPhase: p.targetPhase, label: hits > 1 ? `hit ${i + 1}/${hits}` : "" });
+        const r = this.dealDamage(attacker, target, damage, { results, raw, pf, critical: p.outcome.critical, targetPhase: p.phaseIgnored ? null : p.targetPhase, label: hits > 1 ? `hit ${i + 1}/${hits}` : "" });
         reachedHp = reachedHp || r.reachedHp;
         if (i === 0) p.damage = { results, damage, applied: r.applied, armor: r.armor };
       }
       // Only damage that reaches HP interrupts (Jason, 2026-11-28): a hit
       // the armor fully absorbs doesn't stop the target's action.
-      if (!target.defeated && reachedHp && ["preparation", "execution"].includes(target.phase) && !target.awaitingResolution && !target.finishedExecution) this.interrupt(target);
+      const offer = [];
+      if (!target.defeated && reachedHp && ["preparation", "execution"].includes(target.phase) && !target.awaitingResolution && !target.finishedExecution) offer.push("interrupt");
+      // Stagger: a critical Melee hit (Punch or blade) stops the target's stopwatch.
+      if (!target.defeated && p.outcome.critical && (pf.kind === "punch" || pf.kind === "melee") && ownsAbility(A, "stagger")) offer.push("stagger");
+      // Poise Under Pressure: the target may spend Poise to ignore them.
+      if (offer.length && this.poiseLeft(target) > 0) {
+        p.step = "poise-hit";
+        p.poiseOffer = offer;
+        this.emit({ type: "pending", pending: p });
+        return true;
+      }
+      this.landHitEffects(attacker, target, offer);
       this.afterAttack(attacker);
       return true;
     }
     return false;
+  }
+
+  // Interrupt and/or Stagger after a hit, in that order.
+  landHitEffects(attacker, target, effects) {
+    if (effects.includes("interrupt")) this.interrupt(target);
+    if (effects.includes("stagger")) this.stagger(target, attacker);
+  }
+
+  // Poise points this unit has left this fight.
+  poiseLeft(unit) {
+    return unit ? Math.max(0, poiseMax(unit.character) - (unit.poiseUsed || 0)) : 0;
+  }
+
+  // The target answers a Poise prompt.
+  //   poise-dodge: { spend: true } cancels the stopwatch-phase multiplier.
+  //   poise-hit:   { ignore: ["interrupt", "stagger"] } (1 point each).
+  answerPoise({ spend = false, ignore = [] } = {}) {
+    const p = this.state.pending;
+    if (p?.type !== "resolution" || !["poise-dodge", "poise-hit"].includes(p.step)) return { ok: false, error: "Nothing to spend Poise on." };
+    const attacker = this.unit(p.attackerId);
+    const target = this.unit(p.targetId);
+    const T = target.character;
+    if (p.step === "poise-dodge") {
+      if (spend && this.poiseLeft(target) > 0) {
+        target.poiseUsed = (target.poiseUsed || 0) + 1;
+        p.phaseIgnored = true;
+        this.log(`${T.name} spends 1 Poise: no ×${CONFIG.damageMultiplierByPhase[p.targetPhase]} for being in ${p.targetPhase}.`, { kind: "action", unitId: target.id });
+        this.emit({ type: "poise", unitId: target.id, left: this.poiseLeft(target), what: "phase" });
+      }
+      p.step = "damage-confirm";
+      this.emit({ type: "pending", pending: p });
+      return { ok: true };
+    }
+    const offer = p.poiseOffer || [];
+    const ignored = [];
+    for (const what of offer) {
+      if ((Array.isArray(ignore) ? ignore : []).includes(what) && this.poiseLeft(target) > 0) {
+        target.poiseUsed = (target.poiseUsed || 0) + 1;
+        ignored.push(what);
+      }
+    }
+    if (ignored.length) {
+      this.log(`${T.name} spends ${ignored.length} Poise: ignores the ${ignored.map((w) => (w === "interrupt" ? "interrupt" : "Stagger")).join(" and the ")}.`, { kind: "action", unitId: target.id });
+      this.emit({ type: "poise", unitId: target.id, left: this.poiseLeft(target), what: ignored.join(",") });
+    }
+    delete p.poiseOffer;
+    this.landHitEffects(attacker, target, offer.filter((w) => !ignored.includes(w)));
+    this.afterAttack(attacker);
+    return { ok: true };
   }
 
   // One hit of damage on one person: worn armor first (Chest, Arms/Legs,
@@ -1671,7 +1754,8 @@ function newUnit(character) {
 
 function freshCombatFields() {
   // hands: guns in hand (uids). Every fight starts with guns holstered.
-  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [] };
+  // staggerUntil: combat time a Stagger ends; poiseUsed: Poise points spent this fight.
+  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0 };
 }
 
 function phaseSeconds(timing) {

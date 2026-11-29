@@ -963,6 +963,18 @@ export class HexMap {
     setTimeout(() => g.remove(), 700);
   }
 
+  // Stagger (Ability): dizzy stars circle the target and "STAGGERED" floats
+  // above them for as long as their stopwatch is stopped.
+  stagger(ground, ms = 2000) {
+    const p = this.lifted(ground);
+    const g = el("g", { class: "fx-stagger", transform: `translate(${p.x.toFixed(1)} ${(p.y - 26).toFixed(1)})` });
+    g.style.setProperty("--ms", `${Math.max(600, ms)}ms`);
+    g.innerHTML = `<g class="stars">${[0, 120, 240].map((a) => `<text transform="rotate(${a}) translate(13 0)" text-anchor="middle" dominant-baseline="central">✦</text>`).join("")}</g>
+      <text class="label" y="-14" text-anchor="middle">STAGGERED</text>`;
+    this.fxLayer.append(g);
+    setTimeout(() => g.remove(), Math.max(600, ms));
+  }
+
   // A shot that misses: the round whips past the target and kicks up dust.
   ricochet(fromGround, toGround) {
     const a = this.lifted(fromGround), b = this.lifted(toGround);

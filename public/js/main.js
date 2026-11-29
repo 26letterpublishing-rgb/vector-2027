@@ -16,7 +16,7 @@ import {
   makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating, coreMarksLost,
   attributeDice, corePenalty, exertionMax, capDamage, canAim, gunTiming, drawSecondsOf, reloadSecondsOf, phaseShareOff,
 } from "./engine/rules.js";
-import { hasAbility, abilityInfo, fusePartners } from "./engine/abilities.js";
+import { hasAbility, abilityInfo, fusePartners, poiseMax, STAGGER_SECONDS } from "./engine/abilities.js";
 import { createBoard, hexCenter, sameHex, clampArena, ARENA_PRESETS, ARENA_LIMITS, arenaPreset } from "./engine/hexgrid.js";
 import { HexMap } from "./ui/map.js";
 import { ringSVG, rotationFor, markIconSVG, isUrgent } from "./ui/rings.js";
@@ -349,6 +349,8 @@ function handleIntent(seat, { action, args = {} }) {
     if (!spec || spec.roller !== seat) error = "That roll isn't yours.";
     else if (!Array.isArray(results) || results.length !== spec.sides.length || !results.every((v) => Number.isInteger(v) && v >= 1 && v <= top)) error = "Those dice don't match the roll.";
     else error = answer(combat.submitRoll(results));
+  } else if (action === "answerPoise") {
+    error = !["poise-dodge", "poise-hit"].includes(p?.step) || p.targetId !== seat ? "That choice isn't yours." : answer(combat.answerPoise({ spend: Boolean(args.spend), ignore: Array.isArray(args.ignore) ? args.ignore.filter((w) => w === "interrupt" || w === "stagger") : [] }));
   } else if (action === "spendReverence") {
     error = answer(combat.spendReverence(seat));
   } else if (action === "atbColor") {
@@ -1344,6 +1346,49 @@ function openDamagePrompt(p) {
   });
 }
 
+// Poise Under Pressure: the target chooses whether to spend a Poise point.
+function openPoisePrompt(p) {
+  const attacker = combat.unit(p.attackerId);
+  const target = combat.unit(p.targetId);
+  const T = target.character;
+  const left = combat.poiseLeft(target);
+  const pips = `${"◆".repeat(left)}${"◇".repeat(Math.max(0, poiseMax(T) - left))}`;
+  const base = {
+    kind: "poise", urgent: true,
+    key: `poise:${p.attackerId}:${p.targetId}:${p.batchId}:${p.step}`,
+    kicker: "Poise Under Pressure",
+    cancelLabel: "Keep my Poise",
+  };
+  if (p.step === "poise-dodge") {
+    const mult = CONFIG.damageMultiplierByPhase[p.targetPhase];
+    openPrompt({
+      ...base,
+      title: `${T.name}: spend 1 Poise point?`,
+      target: `${attacker.character.name}'s hit lands while you're in ${PHASES_TEXT(p.targetPhase)}.`,
+      lines: [["Phase multiplier", `×${fmt(mult, 1)} damage for being in ${PHASES_TEXT(p.targetPhase)}`], ["Poise left", `${pips} ${left}`]],
+      note: "Spend 1 Poise point and this hit's damage has no phase multiplier.",
+      confirmLabel: "Spend 1 Poise",
+      onConfirm: () => { combat.answerPoise({ spend: true }); app.sig = ""; },
+      onCancel: () => { combat.answerPoise({ spend: false }); app.sig = ""; },
+    });
+    return;
+  }
+  const offer = p.poiseOffer || [];
+  const what = { interrupt: ["Ignore the interrupt", "keep your action going (no Decision → 0%)"], stagger: ["Ignore the Stagger", `your stopwatch keeps running (no ${STAGGER_SECONDS}s stop)`] };
+  openPrompt({
+    ...base,
+    title: `${T.name}: spend Poise?`,
+    target: `${attacker.character.name}'s hit would ${offer.map((w) => (w === "interrupt" ? "interrupt your action" : `Stagger you for ${STAGGER_SECONDS}s`)).join(" and ")}.`,
+    lines: [["Poise left", `${pips} ${left}`], ["Cost", "1 Poise point each"]],
+    extraHTML: `<div class="poise-picks">${offer.map((w, i) => `<label class="vector-roll-option"><input type="checkbox" data-poise="${w}" ${i < left ? "checked" : "disabled"}> <b>${what[w][0]}</b> <small>${what[w][1]}</small></label>`).join("")}</div>`,
+    readExtra: (node) => [...node.querySelectorAll("[data-poise]:checked")].map((b) => b.dataset.poise),
+    confirmLabel: "Spend Poise",
+    onConfirm: ({ extra }) => { combat.answerPoise({ ignore: extra || [] }); app.sig = ""; },
+    onCancel: () => { combat.answerPoise({ ignore: [] }); app.sig = ""; },
+  });
+}
+const PHASES_TEXT = (phase) => PHASE_NAMES[phase] || phase;
+
 // Open, keep or close prompts to match what the game is waiting for.
 function syncPrompts() {
   const p = combat.state.pending;
@@ -1364,7 +1409,9 @@ function syncPrompts() {
     if (promptKey() !== keyFor("defense")) openDefensePrompt(p);
   } else if (p?.type === "resolution" && p.step === "damage-confirm" && controls(combat.unit(p.attackerId)) && !paused) {
     if (promptKey() !== keyFor("damage")) openDamagePrompt(p);
-  } else if (isPromptOpen("tohit") || isPromptOpen("defense") || isPromptOpen("damage")) closePrompt();
+  } else if (p?.type === "resolution" && (p.step === "poise-dodge" || p.step === "poise-hit") && controls(combat.unit(p.targetId)) && !paused) {
+    if (promptKey() !== `poise:${p.attackerId}:${p.targetId}:${p.batchId}:${p.step}`) openPoisePrompt(p);
+  } else if (isPromptOpen("tohit") || isPromptOpen("defense") || isPromptOpen("damage") || isPromptOpen("poise")) closePrompt();
 }
 
 function watchHTML() {
@@ -2807,6 +2854,8 @@ function playAttackFx(event) {
     }
   }
   if (event.type === "damage" && pos(event.targetId)) map.impact(pos(event.targetId), event.kind === "gun" ? "gun" : "punch");
+  // Stagger lasts 2 s of combat time; on screen it lasts that long at the current clock speed.
+  if (event.type === "stagger" && pos(event.unitId)) map.stagger(pos(event.unitId), (event.seconds * 1000) / Math.max(0.1, app.clockScale || 1));
   if (event.type === "reload") sound.reloadClicks();
   if (event.type === "draw") sound.drawGun();
 }
@@ -2902,6 +2951,8 @@ function waitingText() {
     "attack-exertion": [p.attackerId, "ROLL TO-HIT"],
     "defense-exertion": [p.targetId, "ROLL DODGE"],
     "damage-confirm": [p.attackerId, "ROLL DAMAGE"],
+    "poise-dodge": [p.targetId, "SPEND POISE?"],
+    "poise-hit": [p.targetId, "SPEND POISE?"],
   };
   const step = steps[p.step];
   if (step) return { main: `WAITING · ${name(step[0])}`, sub: step[1] };
@@ -3159,6 +3210,7 @@ async function startGuest(name) {
   combat.stopMove = (unitId) => send("stopMove", { unitId });
   combat.chooseExertion = (spend, opts = {}) => answered("chooseExertion", { spend, negateCore: Boolean(opts.negateCore) });
   combat.confirmDamageRoll = (spend = 0) => answered("confirmDamageRoll", { spend });
+  combat.answerPoise = (choice = {}) => answered("answerPoise", choice);
   combat.submitRoll = (results) => send("submitRoll", { results });
   combat.spendReverence = (unitId) => send("spendReverence", { unitId });
   combat.place = () => false;

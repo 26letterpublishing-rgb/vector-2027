@@ -5,7 +5,7 @@ import {
   UNIVERSAL, ballsAt, lottery, drawAbilities, abilityInfo, newDiceRun, addThrow, replayRun, checkOwners, dieUp, fusePartners,
 } from "../public/js/engine/abilities.js";
 import { rollingDice, makeDuelFighter, computeDamage, damageMultipliers } from "../public/js/engine/rules.js";
-import { powerAbilityFor } from "../public/js/engine/abilities.js";
+import { powerAbilityFor, poiseMax } from "../public/js/engine/abilities.js";
 import { dicePoolForRating } from "../public/js/engine/dice.js";
 import { ATTRIBUTES } from "../public/js/engine/config.js";
 import { Combat } from "../public/js/engine/combat.js";
@@ -30,7 +30,7 @@ test("the lottery holds every Ability the Ratings qualify for; owned ones leave 
   const c = withRatings({ STR: 16, DEX: 7 });
   assert.deepEqual(lottery(c), [
     { id: "fusion:STR", balls: 16 }, { id: "explode:STR", balls: 8 }, { id: "mastery:STR", balls: 2 },
-    { id: "fusion:DEX", balls: 2 },
+    { id: "fusion:DEX", balls: 2 }, { id: "stagger", balls: 2 },
   ]);
   const owned = withRatings({ STR: 16, DEX: 7 }, ["fusion:STR"]);
   assert.ok(!lottery(owned).some((e) => e.id === "fusion:STR"));
@@ -41,14 +41,14 @@ test("three different Abilities are drawn, weighted by balls; fewer when the lot
   const seq = [0, 0, 0];
   let i = 0;
   assert.deepEqual(drawAbilities(c, () => seq[i++]), ["fusion:STR", "explode:STR", "mastery:STR"]);
-  // A draw near the top lands on the last ball (DEX Fusion).
-  assert.equal(drawAbilities(c, () => 0.999, 1)[0], "fusion:DEX");
+  // A draw near the top lands on the last ball (Stagger, from DEX 7).
+  assert.equal(drawAbilities(c, () => 0.999, 1)[0], "stagger");
   assert.deepEqual(drawAbilities(withRatings({ WIL: 6 }), Math.random), ["fusion:WIL"]);
   assert.deepEqual(drawAbilities(withRatings({}), Math.random), []);
-  // Weighting: STR Fusion (16 of 28 balls) comes first about 57% of the time.
+  // Weighting: STR Fusion (16 of 30 balls) comes first about 53% of the time.
   let n = 0;
   for (let k = 0; k < 4000; k++) if (drawAbilities(c, Math.random, 1)[0] === "fusion:STR") n++;
-  assert.ok(Math.abs(n / 4000 - 16 / 28) < 0.04, `${n / 4000}`);
+  assert.ok(Math.abs(n / 4000 - 16 / 30) < 0.04, `${n / 4000}`);
 });
 
 test("Mastery! makes every die of that Attribute one size bigger (d10→d12, d12→d20)", () => {
@@ -200,6 +200,89 @@ test("in combat the Exertion is chosen at Roll for Me on the damage", () => {
   const dmg = combat.attackDamage(john, p, 10);
   assert.equal(dmg.power, 2, "2 points → its own ×2");
   assert.equal(dmg.str, 1.6, "STR 3 stays ×1.6");
+});
+
+test("Stagger (DEX balls) and Poise Under Pressure (Composure balls) join the lottery", () => {
+  const c = withRatings({ DEX: 8 });
+  c.skills = { Composure: 3 };
+  const ids = Object.fromEntries(lottery(c).map((e) => [e.id, e.balls]));
+  assert.equal(ids.stagger, 4, "DEX 8 → 4 balls");
+  assert.equal(ids.poise, 4, "Composure 3 → 4 balls");
+  assert.equal(ballsAt("stagger", 12), 16);
+  assert.equal(ballsAt("stagger", 3), 0);
+  assert.equal(ballsAt("poise", 5), 16);
+  assert.equal(abilityInfo("stagger").tag, "DEX Attribute");
+  assert.equal(abilityInfo("poise").name, "Poise Under Pressure");
+  const owner = withRatings({}, ["poise"]);
+  owner.skills = { Composure: 5 };
+  assert.equal(poiseMax(owner), 2, "1 Poise point per 2 levels of Composure");
+});
+
+// A punch from John (rating 3, Stagger) on OP, who is walking past.
+function staggerDuel({ johnAbilities = ["stagger"], opAbilities = [], opComposure = 0 } = {}) {
+  const board = createBoard({ cols: 8, rows: 5 });
+  const john = makeDuelFighter({ id: "john", name: "John Doe", team: "pc", rating: 3 });
+  john.abilities = johnAbilities.map((id) => ({ id, name: abilityInfo(id).name, milestone: 1 }));
+  const op = makeDuelFighter({ id: "op", name: "OP Johnson", team: "npc", rating: 1 });
+  op.abilities = opAbilities.map((id) => ({ id, name: abilityInfo(id).name, milestone: 1 }));
+  if (opComposure) op.skills.Composure = opComposure;
+  op.hp.stability = 10; op.hp.core = 10;
+  const combat = new Combat({ board, fighters: [john, op], rng: () => 0.25 });
+  combat.place("john", { col: 1, row: 1 });
+  combat.place("op", { col: 2, row: 1 });
+  combat.begin();
+  // OP starts walking first (a slow walk: still in reach, in Execution ×1.5,
+  // when the punch lands); then John punches.
+  combat.unit("op").atb = 99.9;
+  let punched = false;
+  for (let t = 0; t < 60 && combat.state.pending?.type !== "resolution"; t += 0.05) {
+    const q = combat.state.pending;
+    if (q?.type === "decision" && q.unitId === "op") {
+      combat.choose("op", { id: "move", dest: hexCenter(board, { col: 1, row: 2 }) });
+      combat.unit("op").action.timing.preparation = 0.1;
+      combat.unit("op").action.timing.execution = 60;
+    } else if (q?.type === "decision" && q.unitId === "john" && !punched) { combat.choose("john", { id: "punch", targetId: "op" }); punched = true; }
+    else if (q?.type === "decision" && q.commandRemaining != null) q.commandRemaining = q.commandTotal;
+    combat.advance(0.05);
+  }
+  const p = combat.state.pending;
+  combat.chooseExertion(false);
+  combat.submitRoll([4, 4, 4]); // To-Hit 8 + 3 + 2 = 13 vs Dodge 1 + 1 − 2 = 0: critical
+  combat.chooseExertion(false);
+  combat.submitRoll([1]);
+  return { combat, p, op: combat.unit("op") };
+}
+
+test("Stagger: a critical Punch stops the target's stopwatch for 2 s", () => {
+  const { combat, p, op } = staggerDuel();
+  assert.equal(p.outcome.critical, true);
+  combat.confirmDamageRoll();
+  combat.submitRoll([1]);
+  assert.equal(op.phase, "decision", "the hit reached HP: interrupted");
+  assert.ok(Math.abs(op.staggerUntil - combat.state.time - 2) < 1e-9);
+  const atb = op.atb;
+  combat.state.pending = null;
+  combat.advance(1.5);
+  assert.equal(op.atb, atb, "Decision meter stands still while Staggered");
+  combat.advance(1);
+  assert.ok(op.atb > atb, "and moves again once the 2 s are over");
+});
+
+test("Poise Under Pressure: cancel the phase multiplier, then ignore the interrupt and the Stagger", () => {
+  const { combat, p, op } = staggerDuel({ opAbilities: ["poise"], opComposure: 4 });
+  assert.equal(combat.poiseLeft(op), 2);
+  assert.equal(p.step, "poise-dodge", "failed Dodge in Execution (×1.5): offered");
+  combat.answerPoise({ spend: true });
+  assert.equal(p.step, "damage-confirm");
+  assert.equal(combat.attackDamage(combat.unit("john").character, p, 10).phase, 1, "no ×1.5");
+  combat.confirmDamageRoll();
+  combat.submitRoll([1]);
+  assert.equal(p.step, "poise-hit");
+  assert.deepEqual(p.poiseOffer, ["interrupt", "stagger"]);
+  combat.answerPoise({ ignore: ["interrupt", "stagger"] });
+  assert.equal(combat.poiseLeft(op), 0, "only 1 point was left: the interrupt is ignored, the Stagger lands");
+  assert.equal(op.phase, "execution", "still walking");
+  assert.ok(op.staggerUntil > combat.state.time);
 });
 
 test("saved files keep an Ability's id (its effect) and old placeholder names", () => {

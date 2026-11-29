@@ -15,6 +15,12 @@ const ICONS = {
   // A cracked vessel with a bullet through it.
   "broken-vessel": svg(`<path d="M22 10h20M24 10v8c-8 4-12 12-12 20 0 12 9 20 20 20s20-8 20-20c0-8-4-16-12-20v-8"/>
     <path d="M28 26l6 8-5 6 6 9" stroke-width="2.5"/><path d="M2 40h18M44 40h18" stroke-width="2"/><path d="M52 36l8 4-8 4z" fill="currentColor"/>`),
+  // A stopwatch with dizzy stars.
+  stagger: svg(`<circle cx="32" cy="36" r="18" fill="currentColor" fill-opacity=".15"/><path d="M28 12h8M32 12v6M32 36l-7-7"/><path d="M47 20l4-4"/>
+    <path d="M10 10l2 4 4 1-3 3 1 4-4-2-4 2 1-4-3-3 4-1z" fill="currentColor"/><path d="M52 44l1.5 3 3 .5-2 2 .5 3-3-1.5-3 1.5.5-3-2-2 3-.5z" fill="currentColor"/>`),
+  // A steady figure balanced on a point, with a shield of calm.
+  poise: svg(`<path d="M32 6c10 4 18 4 22 4 0 22-8 38-22 48C18 48 10 32 10 10c4 0 12 0 22-4z" fill="currentColor" fill-opacity=".14"/>
+    <circle cx="32" cy="20" r="4"/><path d="M32 24v14M22 30h20M32 38l-6 10M32 38l6 10"/><path d="M20 52h24" stroke-width="2"/>`),
   // A fist with power lines.
   "mega-melee": svg(`<path d="M18 30c0-4 3-6 6-6h18c4 0 7 3 7 7v9c0 9-7 16-16 16h-2c-8 0-13-6-13-14z" fill="currentColor" fill-opacity=".2"/>
     <path d="M24 24v-4c0-2 2-4 4-4s4 2 4 4v4M32 24v-6c0-2 2-4 4-4s4 2 4 4v6M40 24v-3c0-2 2-4 4-4s4 2 4 4v8M18 34c4 0 8 2 8 6"/>

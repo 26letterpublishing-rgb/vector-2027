@@ -46,7 +46,25 @@ export const SKILL_ABILITIES = {
     balls: { 3: 1, 4: 4, 5: 16 },
     text: "When you're about to roll Punch or melee weapon damage, spend Exertion for a damage multiplier of its own: ×1.5 for 1 point, +0.5 more per point.",
   },
+  // Balls by DEX Rating (`rating` instead of `skill`).
+  stagger: {
+    title: "Stagger", rating: "DEX", attr: "DEX", requires: {},
+    balls: { 4: 1, 6: 2, 8: 4, 10: 8, 12: 16 },
+    text: "Your critical Melee hits (Punch or blade) stagger the target: their stopwatch, or Decision meter, stops for 2 seconds.",
+  },
+  // Jason: "Composure is the skill name. Poise is the points name."
+  poise: {
+    title: "Poise Under Pressure", skill: "Composure", attr: "DEX", requires: {},
+    balls: { 2: 1, 3: 4, 4: 8, 5: 16 },
+    text: "1 Poise point per 2 levels of Composure, full again every fight. Spend one to ignore a Stagger or an interrupt, or after a failed Dodge to cancel the damage multiplier from your stopwatch phase.",
+  },
 };
+export const STAGGER_SECONDS = 2;
+
+// Poise points a character has in a fight (before any are spent).
+export function poiseMax(character) {
+  return ownsAbility(character, "poise") ? Math.floor(skillLevel(character, "Composure") / 2) : 0;
+}
 
 // Which of those powers up this attack's damage (rockets: none).
 export function powerAbilityFor(profile) {
@@ -64,6 +82,8 @@ const CARD_RULES = {
   mastery: ["Every {A} die is one size bigger", "d10 → d12 · d12 → d20", "Always on"],
   "broken-vessel": ["Spend Exertion before gun damage", "Its own multiplier: +0.5 per point", "Stacks · not rocket launchers"],
   "mega-melee": ["Spend Exertion before melee damage", "Its own multiplier: +0.5 per point", "Stacks · Punch and blades"],
+  stagger: ["Critical Melee hits stagger", "Target's stopwatch stops for 2 s", "Punch and blades"],
+  poise: ["1 Poise point per 2 Composure", "Ignore a Stagger or an interrupt", "Or cancel the phase multiplier on a failed Dodge"],
 };
 
 export const abilityId = (kind, attr) => `${kind}:${attr}`;
@@ -72,7 +92,7 @@ export const abilityId = (kind, attr) => `${kind}:${attr}`;
 // 1") and anything unknown come back as a plain name with no effect.
 export function abilityInfo(idOrName) {
   const s = SKILL_ABILITIES[idOrName];
-  if (s) return { id: idOrName, kind: idOrName, attr: s.attr, skill: s.skill, pool: "universal", name: s.title, text: s.text, rules: CARD_RULES[idOrName], tag: `${s.skill} Skill` };
+  if (s) return { id: idOrName, kind: idOrName, attr: s.attr, skill: s.skill, pool: "universal", name: s.title, text: s.text, rules: CARD_RULES[idOrName], tag: s.skill ? `${s.skill} Skill` : `${s.rating} Attribute` };
   const [kind, attr] = String(idOrName || "").split(":");
   const u = UNIVERSAL[kind];
   if (u && ATTRIBUTES.includes(attr)) {
@@ -113,7 +133,7 @@ export function lottery(character) {
   for (const [id, s] of Object.entries(SKILL_ABILITIES)) {
     if (ownsAbility(character, id)) continue;
     if (!Object.entries(s.requires).every(([a, r]) => attributeRating(character, a) >= r)) continue;
-    const balls = ballsAt(id, skillLevel(character, s.skill));
+    const balls = ballsAt(id, s.skill ? skillLevel(character, s.skill) : attributeRating(character, s.rating));
     if (balls > 0) list.push({ id, balls });
   }
   return list;

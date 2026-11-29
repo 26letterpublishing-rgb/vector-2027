@@ -1755,6 +1755,26 @@ agreed with every default I proposed, plus his changes noted below.
 - Claude Code's call: spending Exertion on damage doesn't cancel the Core
   penalty. That penalty only affects To-Hit and Dodge.
 
+## Stagger and Poise Under Pressure (2026-11-28)
+| Ability | Balls | Effect |
+|---|---|---|
+| Stagger | DEX 4: 1 · 6: 2 · 8: 4 · 10: 8 · 12: 16 | Your critical Melee hits (Punch or Katana) stop the target's stopwatch, or Decision meter, for 2 s of combat time. |
+| Poise Under Pressure | Composure 2: 1 · 3: 4 · 4: 8 · 5: 16 | 1 Poise point per 2 levels of Composure. Spend one to ignore a Stagger or an interrupt, or after a failed Dodge to cancel the damage multiplier of your stopwatch phase (×1.5 Preparation/Execution, ×2 Recovery). |
+- Jason's answers: Poise points are full again every fight (Begin Combat and
+  Reset Combat). The game asks each time with a small prompt that waits for
+  the target: "Spend 1 Poise" / "Keep my Poise". The name has "Poise" in it
+  because Composure is the Skill.
+- Claude Code's calls (open for Jason):
+  - A second Stagger while one is still running adds 2 s more (it stacks).
+  - Interrupted *and* Staggered: the interrupt happens first (Decision → 0%),
+    then the Decision meter stands still for 2 s. Each costs 1 Poise point
+    to ignore; the prompt has a tick box for each.
+  - "Actions that interrupt your action" = a hit that reaches HP while
+    you're in Preparation or Execution. Rocket blasts don't offer Poise yet
+    (one roll hits several people); a Command Window that runs out isn't
+    something Poise stops.
+- On the map: spinning stars and "STAGGERED" over the target for the 2 s.
+
 ## The Poise Skill is gone; Composure takes its place (2026-11-28)
 - Jason: "Composure is the skill name. Poise is the points name." … "If there
   is a Poise skill, remove it."
