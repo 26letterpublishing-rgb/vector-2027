@@ -21,6 +21,10 @@ const ICONS = {
   // A steady figure balanced on a point, with a shield of calm.
   poise: svg(`<path d="M32 6c10 4 18 4 22 4 0 22-8 38-22 48C18 48 10 32 10 10c4 0 12 0 22-4z" fill="currentColor" fill-opacity=".14"/>
     <circle cx="32" cy="20" r="4"/><path d="M32 24v14M22 30h20M32 38l-6 10M32 38l6 10"/><path d="M20 52h24" stroke-width="2"/>`),
+  // Anticipation: a pie already filling, with an eye.
+  anticipation: svg(`<circle cx="32" cy="34" r="22"/><path d="M32 34V12A22 22 0 0 1 52 42z" fill="currentColor" fill-opacity=".35"/><path d="M18 34c4-6 9-9 14-9s10 3 14 9c-4 6-9 9-14 9s-10-3-14-9z"/><circle cx="32" cy="34" r="3" fill="currentColor"/>`),
+  // Anticipation II: the pie further along, with a double chevron.
+  "anticipation-2": svg(`<circle cx="32" cy="34" r="22"/><path d="M32 34V12A22 22 0 1 1 13 45z" fill="currentColor" fill-opacity=".35"/><path d="M24 26l8 8-8 8M33 26l8 8-8 8" stroke-width="3.5"/>`),
   // Showstopper: a spotlight on a star.
   showstopper: svg(`<path d="M24 6h16l-4 10H28z" fill="currentColor" fill-opacity=".4"/><path d="M28 16L12 56h40L36 16z" fill="currentColor" fill-opacity=".12"/>
     <path d="M32 30l3 7 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="currentColor"/><path d="M10 58h44" stroke-width="2"/>`),

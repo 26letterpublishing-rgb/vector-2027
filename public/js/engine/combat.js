@@ -18,7 +18,7 @@ import {
   canAim, rangePenalty, hexesBetween, aimDice, aimModifier, gunTiming, soloGunTiming, strengthMultiplier,
   drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming, makeDuelFighter, rollingDice,
 } from "./rules.js";
-import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, clampShowstopper } from "./abilities.js";
+import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, clampShowstopper, earlyDecisionPhases } from "./abilities.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear, lineOfSight, heightOf, neighbors } from "./terrain.js";
@@ -515,6 +515,11 @@ export class Combat {
       } else if (PHASES.includes(unit.phase)) {
         unit.elapsed = Math.min(this.phaseDuration(unit), unit.elapsed + dt);
         if (unit.action?.id === "move" && unit.phase === "execution") this.updateMovePosition(unit);
+        // Anticipation (Ability): the Decision meter fills early (not on a Move,
+        // which already arrives with a full meter).
+        if (unit.action?.id !== "move" && earlyDecisionPhases(unit.character).includes(unit.phase)) {
+          unit.preFill = Math.min(CONFIG.atbThreshold, (unit.preFill || 0) + decisionSpeed(unit.character) * dt);
+        }
         if (unit.phase === "recovery" && unit.action?.coast) this.coast(unit, dt);
       }
     }
@@ -574,7 +579,10 @@ export class Combat {
         if (a?.id === "armor") this.finishArmor(unit, a);
         if (a?.id === "reload" || ((a?.id === "fire" || a?.id === "rocket") && a.reload)) this.reloadGun(unit, a.gunUid);
         if (a?.coast) this.layoutHex(this.hexOf(unit)); // Sprint coast over: settle into the hex
-        this.toDecision(unit, 0);
+        // Anticipation: the Decision meter carries what it filled meanwhile.
+        const early = Math.min(CONFIG.atbThreshold, unit.preFill || 0);
+        if (early > 0) this.log(`${unit.character.name}: Anticipation! Decision already at ${Math.round((early / CONFIG.atbThreshold) * 100)}%.`, { kind: "ready", unitId: unit.id });
+        this.toDecision(unit, early);
       }
     }
     this.startNextPending();
@@ -591,6 +599,7 @@ export class Combat {
     unit.action = null;
     unit.elapsed = 0;
     unit.atb = atb;
+    unit.preFill = 0; // Anticipation's early fill is used up (or lost to an interrupt)
     unit.ready = atb >= CONFIG.atbThreshold;
     unit.awaitingResolution = false;
     if (unit.ready && !this.state.queue.includes(unit.id)) {
@@ -2002,7 +2011,7 @@ function newUnit(character) {
 function freshCombatFields() {
   // hands: guns in hand (uids). Every fight starts with guns holstered.
   // staggerUntil: combat time a Stagger ends; poiseUsed: Poise points spent this fight.
-  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null };
+  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0 };
 }
 
 function phaseSeconds(timing) {

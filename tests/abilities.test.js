@@ -537,6 +537,41 @@ test("Showstopper: CHA + Persuade balls; the GM's ×1.0–×1.5 is its own multi
   assert.equal(combat.afterHitStep(combat.state.pending), "damage-confirm", "set: straight on to the damage");
 });
 
+test("Anticipation: Decision fills during Recovery (II: from Execution); II needs I", () => {
+  const c = withRatings({ REA: 14 });
+  c.skills = { Awareness: 5, Composure: 6 };
+  const ids = () => Object.fromEntries(lottery(c).map((e) => [e.id, e.balls]));
+  assert.equal(ids().anticipation, 4 + 4);
+  assert.equal(ids()["anticipation-2"], undefined, "needs Anticipation first");
+  c.abilities = [{ id: "anticipation", name: "Anticipation", milestone: 1 }];
+  assert.equal(ids()["anticipation-2"], 4 + 4);
+
+  const run = (ids2) => {
+    const board = createBoard({ cols: 8, rows: 5 });
+    const john = makeDuelFighter({ id: "john", name: "John Doe", team: "pc", rating: 1 });
+    john.abilities = ids2.map((id) => ({ id, name: id, milestone: 1 }));
+    const op = makeDuelFighter({ id: "op", name: "OP Johnson", team: "npc", rating: 1 });
+    const combat = new Combat({ board, fighters: [john, op], rng: () => 0.25 });
+    combat.place("john", { col: 1, row: 1 });
+    combat.place("op", { col: 6, row: 3 });
+    combat.begin();
+    const u = combat.unit("john");
+    // A Reload: all Recovery (6 s), no gun needed for the timing test.
+    u.action = { id: "reload", timing: { preparation: 0, execution: 2, recovery: 6 } };
+    u.phase = "execution"; u.elapsed = 0; u.atb = 0; u.ready = false;
+    combat.unit("op").phase = "recovery"; combat.unit("op").action = { id: "x", timing: { recovery: 999 } };
+    combat.advance(2 + 6 + 0.01);
+    return { combat, u };
+  };
+  const plain = run([]);
+  assert.ok(plain.u.atb < 1, "without it: Decision starts at 0 after Recovery");
+  const one = run(["anticipation"]);
+  const rate = 100 / 16.7; // about 6% a second at Rating 1
+  assert.ok(Math.abs(one.u.atb - 6 * rate) < 3, `Recovery's 6 s already filled ~36% (${one.u.atb})`);
+  const two = run(["anticipation", "anticipation-2"]);
+  assert.ok(Math.abs(two.u.atb - 8 * rate) < 3, `Execution + Recovery, 8 s, ~48% (${two.u.atb})`);
+});
+
 test("saved files keep an Ability's id (its effect) and old placeholder names", () => {
   const c = makeDuelFighter({ id: "pc-x", name: "X", team: "pc", rating: 3 });
   c.abilities = [{ id: "mastery:STR", name: "whatever", milestone: 2 }, { name: "Ability 1", milestone: 1 }];

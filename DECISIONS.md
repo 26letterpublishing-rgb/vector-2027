@@ -1825,6 +1825,22 @@ agreed with every default I proposed, plus his changes noted below.
 | Practice Roll | CHA 4: 1 · 5: 2 + Gambling 1: 1 · 2: 2 · 3: 4 + Mathematics 1: 1 · 2: 2 · 3: 4 | The first Reverence reroll of a **check** each session costs 1 instead of 2 (Jason: all checks: To-Hit, Dodge and the GM's checks; not damage). The GM's Begin Session makes it available again; a fight writes "used" back to the party. The reroll buttons say "Spend 1 Reverence to Reroll (Practice Roll)". |
 | Sidestep | REA 4: 1 · 5: 2 · 6: 3 + Composure 1: 1 · 2: 2 · 3: 4 | After a successful Dodge, a prompt offers a button per open neighboring hex (↑ N, ↗ NE …) or Stay. An instant hop (Jason); the stopwatch and current action carry on. Never through a wall or closed door (Jason), never more than 1 level up or down, and not offered while the dodger is walking. |
 
+## Anticipation and Anticipation II (2026-11-29; first called "Fast thinker")
+| Ability | Balls | Effect |
+|---|---|---|
+| Anticipation | REA 8: 1 · 9: 2 · 10: 4 + Awareness 3: 1 · 4: 2 · 5: 4 | The Decision meter starts filling as soon as you're in Recovery. |
+| Anticipation II (needs Anticipation) | REA 12: 1 · 13: 2 · 14: 4 + Composure 4: 1 · 5: 2 · 6: 4 | It starts filling already in Execution (and keeps filling through Recovery). |
+- Jason: "Your turn begins as soon as Recovery has ended and Decision has
+  completed." The meter fills at its normal speed during those phases;
+  when Recovery ends, Decision starts from there ("Anticipation! Decision
+  already at 36%"), and a meter that's already full means the turn starts at
+  once. Their slice of the Decision ring fills early so you can see it.
+- Claude Code's calls: a Move doesn't fill it early (a Move already arrives
+  with a full meter); an interrupt loses the early fill (Decision → 0% as
+  usual); a Stagger pauses it like the rest of their stopwatch; waiting for
+  an attack to resolve doesn't fill it.
+- Name: Jason chose "Anticipation / II".
+
 ## Showstopper (2026-11-29; first called "Narrative Advantage")
 - Balls: CHA 4: 1 · 5: 2 + Persuade 1: 2 · 2: 4.
 - The GM judges how well the attacker narrated the attack and picks **×1.0

@@ -149,6 +149,26 @@ SKILL_ABILITIES.showstopper = {
   sources: [{ rating: "CHA", balls: { 4: 1, 5: 2 } }, { skill: "Persuade", balls: { 1: 2, 2: 4 } }],
   text: "Narrate your attack well: the GM rewards it with up to ×1.5 damage (×1.0 to ×1.5, in steps of 0.1), its own multiplier.",
 };
+// Anticipation (Jason, 2026-11-29; first called "Fast thinker"): the Decision
+// meter starts filling during Recovery (II: already during Execution). The
+// turn still begins only once Recovery is over and Decision is full.
+SKILL_ABILITIES.anticipation = {
+  title: "Anticipation", attr: "REA", requires: {},
+  sources: [{ rating: "REA", balls: { 8: 1, 9: 2, 10: 4 } }, { skill: "Awareness", balls: { 3: 1, 4: 2, 5: 4 } }],
+  text: "Your Decision meter starts filling as soon as you're in Recovery. Your turn begins once Recovery is over and Decision is full.",
+};
+SKILL_ABILITIES["anticipation-2"] = {
+  title: "Anticipation II", attr: "REA", requires: {},
+  needs: (c) => ownsAbility(c, "anticipation"), needsText: "Anticipation",
+  sources: [{ rating: "REA", balls: { 12: 1, 13: 2, 14: 4 } }, { skill: "Composure", balls: { 4: 1, 5: 2, 6: 4 } }],
+  text: "Your Decision meter starts filling as soon as you're in Execution (and keeps filling through Recovery). Your turn begins once Recovery is over and Decision is full.",
+};
+// Which phases fill this character's Decision meter early.
+export function earlyDecisionPhases(character) {
+  if (ownsAbility(character, "anticipation-2")) return ["execution", "recovery"];
+  if (ownsAbility(character, "anticipation")) return ["recovery"];
+  return [];
+}
 export const SHOWSTOPPER = { min: 1, max: 1.5, step: 0.1 };
 export const clampShowstopper = (v) => Math.min(SHOWSTOPPER.max, Math.max(SHOWSTOPPER.min, Math.round((Number(v) || 1) * 10) / 10));
 export const QUICK_CHANGE_SECONDS = 5;
@@ -198,6 +218,8 @@ const CARD_RULES = {
   "mega-melee": ["Spend Exertion before melee damage", "Its own multiplier: +0.5 per point", "Stacks · Punch and blades"],
   stagger: ["Critical Melee hits stagger", "Target's stopwatch stops for 2 s", "Punch and blades"],
   poise: ["1 Poise point per 2 Composure", "Ignore a Stagger or an interrupt", "Or cancel the phase multiplier on a failed Dodge"],
+  anticipation: ["Decision starts filling", "as soon as you're in Recovery", "Act the moment Recovery ends"],
+  "anticipation-2": ["Decision starts filling", "already in Execution", "Needs Anticipation"],
   showstopper: ["Narrate your attack", "The GM rewards it: ×1.0 to ×1.5", "Its own damage multiplier"],
   "quick-change": ["Armor on or off mid-fight", "takes 5 seconds instead of 10", "Still counts as Recovery"],
   adrenaline: ["+2 Exertion at the start", "of every fight", "Never past your maximum"],

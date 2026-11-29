@@ -218,7 +218,8 @@ export function ringSVG(units, { rotation = 0, raise = {}, pops = [], urgent = {
     }
     // Rim and top face (lifted with the slice).
     let face = `<path d="${sectorPath(a, b, RX, RY, top)}" fill="${rim.fill}" stroke="${rim.stroke}" stroke-width="1.2" data-unit="${unit.id}"/>`;
-    const progress = unit.phase === "decision" ? Math.min(1, unit.atb / CONFIG.atbThreshold) : 0;
+    // Anticipation (Ability): the slice fills early, during Recovery (II: Execution).
+    const progress = unit.phase === "decision" ? Math.min(1, unit.atb / CONFIG.atbThreshold) : Math.min(1, (unit.preFill || 0) / CONFIG.atbThreshold);
     face += `<path d="${sectorPath(a, b, IRX, IRY, top)}" fill="${unit.defeated ? drained(c.colorDark, 0.45) : c.colorDark}" data-unit="${unit.id}"/>`;
     if (progress > 0 && !unit.defeated) {
       face += `<path d="${sectorPath(a, b, IRX, IRY, top)}" fill="${c.color}" fill-opacity=".85" transform="translate(${CX} ${f(CY + top)}) scale(${progress.toFixed(4)}) translate(${-CX} ${f(-(CY + top))})" data-unit="${unit.id}"/>`;
