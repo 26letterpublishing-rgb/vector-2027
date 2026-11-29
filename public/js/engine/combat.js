@@ -16,6 +16,7 @@ import {
   actionTiming, attributeRating, attributeDice, skillLevel, decisionSpeed, commandWindowSeconds,
   corePenalty, hpThreshold, resolveOpposed, computeDamage, damageMultipliers, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
   canAim, rangePenalty, hexesBetween, aimDice, aimModifier, gunTiming, soloGunTiming, strengthMultiplier,
+  drawSecondsOf, reloadSecondsOf, closeRangeToHit,
 } from "./rules.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
@@ -191,9 +192,10 @@ export class Combat {
     return g.drawn || this.freeHands(unit) >= (g.weapon.hands || 1);
   }
 
-  // A one-handed gun can be held in both hands when the other hand is free.
+  // A one-handed gun can be held in both hands when the other hand is free
+  // (even with no two-hand bonus, it avoids the one-hand penalty).
   canTwoHand(unit, g) {
-    return Boolean(g && (g.weapon.hands || 1) === 1 && g.weapon.twoHandBonus && this.handsUsed(unit, g.uid) === 0);
+    return Boolean(g && (g.weapon.hands || 1) === 1 && this.handsUsed(unit, g.uid) === 0);
   }
 
   // Shots need a clear line (no wall or closed door), at any distance.
@@ -577,7 +579,8 @@ export class Combat {
       const gunInfo = guns.map((g) => ({
         uid: g.uid, weapon: g.weapon.id, name: g.weapon.name, color: g.item.color || null, aimBonus: g.weapon.aimBonus || 0, drawn: g.drawn, mag: g.mag, magazine: g.weapon.magazine,
         ammo: g.weapon.ammo, hands: g.weapon.hands || 1, fireable: this.canFire(unit, g), twoHand: this.canTwoHand(unit, g),
-        twoHandBonus: g.weapon.twoHandBonus || 0, reloadable: this.needsReload(unit, g), drawable: !g.drawn && this.freeHands(unit) >= (g.weapon.hands || 1),
+        twoHandBonus: g.weapon.twoHandBonus || 0, oneHandMod: g.weapon.oneHandMod || 0,
+        drawSeconds: drawSecondsOf(g.weapon), reloadSeconds: reloadSecondsOf(g.weapon), reloadable: this.needsReload(unit, g), drawable: !g.drawn && this.freeHands(unit) >= (g.weapon.hands || 1),
       }));
       const empty = guns.every((g) => g.mag <= 0);
       list.push({
@@ -606,7 +609,11 @@ export class Combat {
       const g = this.guns(unit)[0];
       return gunTiming(unit.character, g?.weapon || Object.values(WEAPONS)[0], { aims: canAim(unit.character) ? opts.aims : 0, draw: g ? !g.drawn : true });
     }
-    if (actionId === "reload" || actionId === "draw") return soloGunTiming(actionId);
+    if (actionId === "reload" || actionId === "draw") {
+      const option = this.availableActions(unitId).find((a) => a.id === actionId);
+      const g = option && (opts.gunUid ? option.guns.find((x) => x.uid === opts.gunUid) : option.guns[0]);
+      return soloGunTiming(actionId, g ? WEAPONS[g.weapon] : null);
+    }
     return actionTiming(unit.character, actionId);
   }
 
@@ -623,33 +630,39 @@ export class Combat {
     const targetId = choice.targetId || fire.targets[0];
     const target = targetId && this.unit(targetId);
     if (!target || !fire.targets.includes(targetId)) return { ok: false, error: "No target in sight." };
-    const aims = canAim(unit.character) ? Math.min(GUN_RULES.maxAims, Math.max(0, Math.floor(Number(choice.aims) || 0))) : 0;
+    const distance = hexDistance(this.hexOf(unit), this.hexOf(target));
+    // Inside the Bearkiller's close range the To-Hit is fixed: aiming adds
+    // nothing, so no time is spent on it.
+    const close = closeRangeToHit(g.weapon, distance) != null;
+    const aims = canAim(unit.character) && !close ? Math.min(GUN_RULES.maxAims, Math.max(0, Math.floor(Number(choice.aims) || 0))) : 0;
     const draw = !g.drawn;
     const twoHanded = Boolean(choice.twoHanded) && this.canTwoHand(unit, g);
     // Reload after the shot: there will be room in the magazine, so only ammo matters.
     const reload = Boolean(choice.reload) && (ammoItem(unit.character, g.weapon.ammo)?.amount || 0) > 0;
     const timing = gunTiming(unit.character, g.weapon, { aims, draw, reload });
-    const distance = hexDistance(this.hexOf(unit), this.hexOf(target));
     const profile = this.gunProfile(unit.character, g.weapon, { aims, twoHanded, distance });
-    return { ok: true, gun: g, target, aims, draw, twoHanded, reload, timing, profile };
+    return { ok: true, gun: g, target, aims, draw, twoHanded, reload, timing, profile, close };
   }
 
   // Everything a roll needs to know about an attack, as plain data (it rides
-  // in the pending state to phones).
+  // in the pending state to phones). The gun's own To-Hit always applies;
+  // one hand takes the gun's one-hand modifier, two hands its two-hand bonus.
   gunProfile(character, w, { aims = 0, twoHanded = false, distance = 1 }) {
+    const base = {
+      kind: "gun", name: w.name, weapon: w.id, toHitAttr: "DEX", skill: "Firearms", skillShort: "FIR",
+      extraAttr: "PER", twoHanded, distance, between: hexesBetween(distance),
+      damageDice: [...w.damageDice], damageAttr: w.damageAttribute,
+    };
+    const fixed = closeRangeToHit(w, distance);
+    if (fixed != null) return { ...base, extraDice: [], aims: 0, range: 0, close: true, modifier: fixed, mods: { CLOSE: fixed } };
     const aim = aimModifier(w, aims);
-    const two = twoHanded ? w.twoHandBonus || 0 : 0;
+    const hand = twoHanded ? w.twoHandBonus || 0 : (w.hands || 1) === 1 ? w.oneHandMod || 0 : 0;
     const range = rangePenalty(distance, w.range);
     const mods = { GUN: w.toHit };
     if (aim) mods.AIM = aim;
-    if (two) mods.TWO = two;
+    if (hand) mods[twoHanded ? "TWO" : "ONE"] = hand;
     if (range) mods.RNG = -range;
-    return {
-      kind: "gun", name: w.name, weapon: w.id, toHitAttr: "DEX", skill: "Firearms", skillShort: "FIR",
-      extraAttr: "PER", extraDice: aimDice(character, aims), aims, twoHanded, distance, between: hexesBetween(distance), range,
-      modifier: w.toHit + aim + two - range, mods,
-      damageDice: [...w.damageDice], damageAttr: w.damageAttribute,
-    };
+    return { ...base, extraDice: aimDice(character, aims), aims, range, modifier: w.toHit + aim + hand - range, mods };
   }
 
   punchProfile(character) {
@@ -682,7 +695,7 @@ export class Combat {
       const option = this.availableActions(unitId).find((a) => a.id === choice.id);
       const g = option && (choice.gunUid ? option.guns.find((x) => x.uid === choice.gunUid) : option.guns[0]);
       if (!g) return { ok: false, error: choice.id === "reload" ? "Nothing to reload (or no ammo)." : "No gun to draw (or your hands are full)." };
-      const timing = soloGunTiming(choice.id);
+      const timing = soloGunTiming(choice.id, this.gun(unit, g.uid).weapon);
       unit.action = { id: choice.id, gunUid: g.uid, weapon: this.gun(unit, g.uid).weapon.id, timing: phaseSeconds(timing), detail: timing };
       unit.atb = 0;
       // All Recovery: a hit meanwhile counts ×2, and it can't be interrupted.
@@ -937,9 +950,10 @@ export class Combat {
     const pf = this.profileOf(p);
     if (p.step === "attack-roll" || p.step === "attack-exertion") {
       if (pf.kind === "gun") {
-        const parts = [`${pf.name} ${signed(pf.mods.GUN)}`];
+        const parts = pf.close ? [`${pf.name} up close (${pf.distance} away) ${signed(pf.mods.CLOSE)}, fixed`] : [`${pf.name} ${signed(pf.mods.GUN)}`];
         if (pf.mods.AIM) parts.push(`Aim ×${pf.aims} ${signed(pf.mods.AIM)}`);
         if (pf.mods.TWO) parts.push(`two hands ${signed(pf.mods.TWO)}`);
+        if (pf.mods.ONE) parts.push(`one hand ${signed(pf.mods.ONE)}`);
         if (pf.mods.RNG) parts.push(`range ${pf.between} hex between ${signed(pf.mods.RNG)}`);
         const aimPool = pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)} (aim)` : "";
         return `DEX ${diceText(attributeDice(A, "DEX"))}${aimPool}${p.attack.exertion ? ` + ${p.attack.exertion}d12 Exertion` : ""} · keep 2 · Firearms +${skillLevel(A, "Firearms")} · ${parts.join(" · ")}${core(A, p.attack)}`;

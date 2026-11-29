@@ -10,9 +10,9 @@ import { placeOrder, deliverDue, wearItem, holsteredGuns, ammoCount, catalogItem
 
 const PISTOL = WEAPONS["ultralight-pistol"];
 
-function armed(c, { pistols = 1, boxes = 1 } = {}) {
+function armed(c, { pistols = 1, boxes = 1, gun = "ultralight-pistol" } = {}) {
   c.karma = 1000;
-  placeOrder(c, [{ id: "ultralight-pistol", qty: pistols, color: "Pink" }, ...(boxes ? [{ id: "ammo-pst", qty: boxes }] : [])], 0);
+  placeOrder(c, [{ id: gun, qty: pistols, color: "Pink" }, ...(boxes ? [{ id: "ammo-pst", qty: boxes }] : [])], 0);
   deliverDue(c, 1e12);
   const guns = c.items.filter((i) => i.weapon);
   wearItem(c, "hip-left", guns[0].uid);
@@ -20,11 +20,11 @@ function armed(c, { pistols = 1, boxes = 1 } = {}) {
   return guns;
 }
 
-function fight({ johnRating = 4, opRating = 1, opHex = { col: 6, row: 1 }, pistols = 1, boxes = 1 } = {}) {
+function fight({ johnRating = 4, opRating = 1, opHex = { col: 6, row: 1 }, pistols = 1, boxes = 1, gun } = {}) {
   const board = createBoard({ cols: 8, rows: 5 });
   const john = makeDuelFighter({ id: "john", name: "John Doe", team: "pc", rating: johnRating });
   const op = makeDuelFighter({ id: "op", name: "OP Johnson", team: "npc", rating: opRating });
-  const guns = armed(john, { pistols, boxes });
+  const guns = armed(john, { pistols, boxes, gun });
   const combat = new Combat({ board, fighters: [john, op], rng: () => 0.25 });
   combat.place("john", { col: 1, row: 1 });
   combat.place("op", opHex);
@@ -59,9 +59,10 @@ test("range: −1 per `range` hexes between the fighters, rounded up", () => {
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map((d) => rangePenalty(d, 2)), [0, 0, 1, 1, 2, 2, 3]);
 });
 
-test("aiming: each Aim is the gun's Aim bonus +1, and adds a PER die, largest first (max 4)", () => {
+test("aiming: each Aim is the gun's Aim bonus (no extra +1), and adds a PER die, largest first (max 4)", () => {
   assert.equal(aimModifier(PISTOL, 0), 0);
-  assert.equal(aimModifier(PISTOL, 3), 6);
+  assert.equal(aimModifier(PISTOL, 3), 3);
+  assert.equal(aimModifier(WEAPONS.bearkiller, 4), 12);
   const c = makeDuelFighter({ id: "a", name: "A", team: "pc", rating: 4 });
   c.attributes.PER.dice = [8, 4, 6];
   assert.deepEqual(aimDice(c, 2), [8, 6]);
@@ -70,14 +71,59 @@ test("aiming: each Aim is the gun's Aim bonus +1, and adds a PER die, largest fi
   assert.equal(canAim(makeDuelFighter({ id: "b", name: "B", team: "pc", rating: 3 })), false, "Aim unlocks at PER 4");
 });
 
-test("Fire Gun timing: Aim repeats Preparation, Draw adds 1 s, Reload adds 6 s to Recovery", () => {
+test("Fire Gun timing: Aim repeats Preparation, Draw adds 1 s (UltraLight Quickdraw 0.25 s), Reload adds 6 s (Glock 5.4 s)", () => {
   const c = makeDuelFighter({ id: "a", name: "A", team: "pc", rating: 1 });
   const plain = gunTiming(c, PISTOL);
   assert.deepEqual([plain.preparation.seconds, plain.execution.seconds, plain.recovery.seconds], [5, 3, 2]);
   const t = gunTiming(c, PISTOL, { aims: 1, draw: true, reload: true });
-  assert.equal(t.preparation.seconds, 5 * 2 + 1);
+  assert.equal(t.preparation.seconds, 5 * 2 + 0.25);
   assert.equal(t.recovery.seconds, 2 + 6);
-  assert.equal(t.total, 11 + 3 + 8);
+  assert.equal(t.total, 10.25 + 3 + 8);
+  const g = gunTiming(c, WEAPONS["my-first-glock"], { draw: true, reload: true });
+  assert.equal(g.preparation.seconds, 5 + 1);
+  assert.equal(g.recovery.seconds, 2 + 5.4);
+  assert.equal(gunTiming(c, WEAPONS.m2911).recovery.seconds, 4, "M2911 Recovery raised to 4");
+});
+
+test("Jason's five starter pistols are in Cart Mart", () => {
+  const price = (id) => catalogItem(id).price;
+  assert.deepEqual(["ultralight-pistol", "my-first-glock", "m2911", "ultraheavy-pistol", "bearkiller"].map(price), [65, 75, 175, 225, 255]);
+  assert.ok(["ultralight-pistol", "my-first-glock", "m2911", "ultraheavy-pistol", "bearkiller"].every((id) => catalogItem(id).deliverySeconds === 2 * 86400));
+  assert.deepEqual(WEAPONS["ultraheavy-pistol"].damageDice, [8, 8]);
+  assert.equal(WEAPONS.bearkiller.magazine, 3);
+  assert.ok(catalogItem("ultraheavy-pistol").colors.includes("Rainbow"));
+  assert.ok(Object.values(WEAPONS).every((w) => w.damageAttribute === "PER" && w.hands === 1));
+});
+
+test("hands: one hand takes the gun's one-hand modifier, two hands its bonus; the gun's To-Hit always counts", () => {
+  const { combat } = fight({ gun: "m2911" });
+  const c = combat.unit("john").character;
+  const one = combat.gunProfile(c, WEAPONS.m2911, { aims: 2, twoHanded: false, distance: 1 });
+  assert.equal(one.modifier, 0 + 4 - 1, "gun 0, Aim 2×2, one hand −1");
+  const two = combat.gunProfile(c, WEAPONS.m2911, { aims: 2, twoHanded: true, distance: 1 });
+  assert.equal(two.modifier, 0 + 4 + 3);
+  const uh = combat.gunProfile(c, WEAPONS["ultraheavy-pistol"], { twoHanded: false, distance: 9 });
+  assert.equal(uh.modifier, -2 - 3 - 2, "gun −2, one hand −3, range −2 (8 between / 7)");
+});
+
+test("Bearkiller up close: To-Hit is fixed by distance, nothing else counts (not even Aim)", () => {
+  const { combat } = fight({ gun: "bearkiller" });
+  const c = combat.unit("john").character;
+  const at = (d, opts = {}) => combat.gunProfile(c, WEAPONS.bearkiller, { distance: d, aims: 4, twoHanded: false, ...opts });
+  assert.deepEqual([0, 1, 2, 3].map((d) => at(d).modifier), [1, 0, -1, -3]);
+  assert.equal(at(2).extraDice.length, 0, "no aimed PER dice up close");
+  // 4 away: back to normal: −4 gun, Aim 4×3, one hand −4, range 1 (3 between / 10).
+  assert.equal(at(4).modifier, -4 + 12 - 4 - 1);
+  assert.equal(at(4, { twoHanded: true }).modifier, -4 + 12 - 1, "two hands: no change");
+});
+
+test("Bearkiller: Aim is skipped (no time spent) when the target is within 3 hexes", () => {
+  const { combat } = fight({ gun: "bearkiller", opHex: { col: 3, row: 1 } });
+  untilPending(combat);
+  assert.equal(combat.choose("john", { id: "fire", targetId: "op", aims: 3, twoHanded: true }).ok, true);
+  const a = combat.unit("john").action;
+  assert.equal(a.aims, 0);
+  assert.equal(a.twoHanded, true, "two hands allowed with no bonus");
 });
 
 test("Cart Mart: the pistol arrives loaded in its own colour; PST ammo stacks as rounds", () => {
@@ -106,7 +152,7 @@ test("a full shot: holstered pistol, Aim ×2, two hands, 4 hexes between", () =>
   assert.equal(combat.choose("john", { id: "fire", targetId: "op", aims: 2, twoHanded: true }).ok, true);
   const a = combat.unit("john").action;
   assert.equal(a.draw, true, "holstered: the draw is added");
-  assert.ok(Math.abs(a.timing.preparation - (phaseSeconds(5, 4, 1) * 3 + 1)) < 1e-9);
+  assert.ok(Math.abs(a.timing.preparation - (phaseSeconds(5, 4, 1) * 3 + 0.25)) < 1e-9, "Quickdraw: 0.25 s");
   const p = untilPending(combat);
   assert.equal(p.type, "resolution");
   assert.deepEqual(combat.unit("john").hands, [guns[0].uid], "drawn at the end of Preparation");
@@ -116,13 +162,13 @@ test("a full shot: holstered pistol, Aim ×2, two hands, 4 hexes between", () =>
   const spec = combat.rollSpec();
   assert.equal(spec.sides.length, 4 + 2, "4 DEX dice + 2 aimed PER dice");
   assert.deepEqual(spec.extra, { attribute: "PER", count: 2 });
-  // −3 gun +4 aim +1 two hands −2 range (4 hexes between) = 0, + Firearms 1
-  assert.equal(p.profile.modifier, 0);
-  assert.equal(combat.rollPreview([4, 3, 1, 1, 2, 1]), 4 + 3 + 1);
+  // −3 gun +2 aim (2 × 1) +1 two hands −2 range (4 hexes between) = −2, + Firearms 1
+  assert.equal(p.profile.modifier, -2);
+  assert.equal(combat.rollPreview([4, 3, 1, 1, 2, 1]), 4 + 3 + 1 - 2);
   rollThrough(combat, { attack: [4, 3, 1, 1, 2, 1], defense: [1], damage: [4] });
   const dmg = events.find((e) => e.type === "damage");
-  // To-Hit 8 vs Dodge 1+1+2 = 4: a critical. 1D4 = 4 × PER 4 (2.2) × crit 2 = 17.6 → 17
-  assert.equal(dmg.amount, 17);
+  // To-Hit 6 vs Dodge 1+1+2 = 4: a hit (not a critical). 1D4 = 4 × PER 4 (2.2) = 8.8 → 8
+  assert.equal(dmg.amount, 8);
   assert.ok(dmg.multipliers.some((m) => m.label === "Perception" && Math.abs(m.value - 2.2) < 1e-9));
   assert.equal(john.items.find((i) => i.weapon).mag, 6);
 });

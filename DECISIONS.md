@@ -1451,6 +1451,35 @@ automatically) and it reduces the time for all deliveries by 75%."
   visible "cancel" to its right → the same goodbye and form.
 - The old "DronePrime" tag on every card is now "Drone" (members: "prime").
 
+## Starter pistols (2026-11-28)
+Jason's five (all PST ammo, 2 Days delivery, damage × Perception):
+
+| Gun | To-Hit | Aim | Range | Damage | Prep/Exec/Rec | Mag | 1 hand | 2 hands | Karma |
+|---|---|---|---|---|---|---|---|---|---|
+| UltraLight Pistol | −3 | +1 | 2 | 1d4 | 5/3/2 | 7 | ±0 | +1 | 65 |
+| My First Glock | −2 | +1 | 3 | 1d6 | 5/3/2 | 10 | ±0 | +2 | 75 |
+| M2911 | 0 | +2 | 5 | 1d8 | 6/2/4 | 12 | −1 | +3 | 175 |
+| UltraHeavy Pistol | −2 | +2 | 7 | 2d8 | 7/4/5 | 6 | −3 | +1 | 225 |
+| Bearkiller | −4 | +3 | 10 | 2d10 | 8/5/5 | 3 | −4 | ±0 | 255 |
+
+- After the balance review: M2911 is the best all-rounder, so it now costs
+  175 (was 125) with Recovery 4 (was 3). Bearkiller mag 3 (was 1), 255
+  Karma (was 225).
+- UltraLight: Quickdraw, draws 75% faster (0.25 s instead of 1 s).
+- Glock: reloads 10% faster (5.4 s instead of 6 s).
+- Bearkiller up close: same hex +1, 1 away 0, 2 away −1, 3 away −3. That
+  number is fixed, so nothing else counts, Aim included: no Aim bonus, no
+  aimed PER dice, and no time is spent aiming. From 4 hexes the normal
+  modifiers apply.
+- Aim: each Aim now gives just the gun's Aim bonus. Jason: "Drop the
+  standard +1 rule universally."
+- The gun's own To-Hit always applies, aimed or not (except the
+  Bearkiller's close-range rule).
+- Pistols can be held in one hand or two, with the gun's modifier for each.
+  Rifles and sniper rifles will be two-handed only.
+- New colours: Silver, Gold, Light Grey and Rainbow (a real rainbow pattern).
+  Cart Mart gun cards list the gun's stats.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

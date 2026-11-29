@@ -60,6 +60,11 @@
 .cm-price { font-size: 24px; font-weight: 800; } .cm-price small { font-size: 13px; font-weight: 700; color: #565959; }
 .cm-eta { font-size: 13px; color: #067d62; }
 .cm-blurb { margin: 0; font-size: 13px; color: #565959; }
+.cm-stats { margin: 2px 0 4px; display: grid; grid-template-columns: 1fr; gap: 1px; font-size: 12px; }
+.cm-stats div { display: flex; justify-content: space-between; gap: 4px; border-bottom: 1px dotted #e3e6e6; padding: 1px 0; }
+.cm-stats div.wide { grid-column: 1 / -1; display: block; border: 0; }
+.cm-stats dt { color: #6b7280; } .cm-stats dd { margin: 0; font-weight: 700; color: var(--cm-ink); text-align: right; }
+.cm-stats div.wide dd { text-align: left; font-weight: 600; color: #6d28d9; }
 .cm-add, .cm-buy { border: 0; border-radius: 999px; padding: 10px 14px; font-weight: 800; font-size: 14px; cursor: pointer; color: var(--cm-ink); background: linear-gradient(180deg, #c3f7e6, var(--cm-yellow)); box-shadow: 0 2px 0 #43bf98; margin-top: auto; }
 .cm-add:active, .cm-buy:active { transform: translateY(1px); box-shadow: none; }
 .cm-buy { background: linear-gradient(180deg, #ff9a85, #ff6f59); box-shadow: 0 2px 0 #d4503c; width: 100%; font-size: 16px; padding: 13px; }

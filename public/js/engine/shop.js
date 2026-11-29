@@ -43,7 +43,23 @@ const WEAR = [
 // [id, name, blurb, colors, price, deliverySeconds]
 const GUNS = [
   ["ultralight-pistol", "UltraLight Pistol", "Very concealable.", ["Grey", "Black", "Pink"], 65, 48 * HOUR],
+  ["my-first-glock", "My First Glock", "Reliable.", ["Grey", "Silver", "Black"], 75, 48 * HOUR],
+  ["m2911", "M2911", "Polished metal. American made.", ["Silver", "Gold", "Light Grey"], 175, 48 * HOUR],
+  ["ultraheavy-pistol", "UltraHeavy Pistol", "Not concealable.", ["Grey", "Black", "Pink", "Gold", "Rainbow"], 225, 48 * HOUR],
+  ["bearkiller", "Bearkiller", "Scoped handcannon.", ["Black", "Brown"], 255, 48 * HOUR],
 ];
+// A gun's numbers for its Cart Mart card.
+const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n)}`;
+function gunStats(w) {
+  const dice = Object.entries(w.damageDice.reduce((m, d) => ({ ...m, [d]: (m[d] || 0) + 1 }), {})).map(([d, n]) => `${n}d${d}`).join(" + ");
+  return [
+    ["To-Hit", signed(w.toHit)], ["Damage", `${dice} × PER`], ["Range", String(w.range)], ["Aim", `+${w.aimBonus} each`],
+    ["One hand", w.oneHandMod ? signed(w.oneHandMod) : "no change"], ["Two hands", w.twoHandBonus ? signed(w.twoHandBonus) : "no change"],
+    ["Time", `${w.phases.preparation.base} / ${w.phases.execution.base} / ${w.phases.recovery.base} s`],
+    ...(w.special ? [["Special", w.special]] : []),
+  ];
+}
+
 // Ammo boxes: [id, ammo type, rounds per box, price, deliverySeconds]
 const AMMO_BOXES = [
   ["ammo-pst", "PST", 20, 5, HOUR],
@@ -77,7 +93,8 @@ export const CATALOG = [
     const w = WEAPONS[id];
     return {
       id, name, blurb, colors, slot: "holster", armor: [], price, deliverySeconds, weapon: id,
-      tag: `${w.hands === 2 ? "Two-handed" : "One-handed"} · ${w.ammo} · Mag ${w.magazine}`,
+      tag: `${w.hands === 2 ? "Two-handed" : "One or two hands"} · ${w.ammo} · Mag ${w.magazine}`,
+      stats: gunStats(w),
       category: "Weapons", currency: "Karma", art: id, blackMarket: false,
     };
   }),
@@ -94,8 +111,12 @@ export const COLOR_HEX = {
   Red: "#e11d48", Blue: "#2563eb", Orange: "#f97316", "Bright Orange": "#ff7a00", Yellow: "#facc15", White: "#f1f5f9",
   Black: "#27272a", Grey: "#9ca3af", Camo: "#5b6b3a", "Grey Camo": "#7c8279", "Forest Green": "#2f6b3a", Brown: "#7c4a26",
   Tan: "#c8a26b", Navy: "#1e3a8a", Purple: "#7c3aed", Pink: "#ec4899", Mustard: "#d4a017",
+  Silver: "#c0c6cf", Gold: "#d4af37", "Light Grey": "#d1d5db",
+  Rainbow: "#a855f7", // the picture paints real rainbow stripes (itemart.js)
 };
 export const colorHex = (name) => COLOR_HEX[name] || "#9ca3af";
+// Colour swatches: Rainbow is a rainbow.
+export const swatchPaint = (name) => (name === "Rainbow" ? "conic-gradient(#ef4444, #f59e0b, #facc15, #22c55e, #3b82f6, #a855f7, #ef4444)" : colorHex(name));
 
 export const CART_MAX_LINES = 20;
 export const CART_MAX_QTY = 99;

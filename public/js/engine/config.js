@@ -97,30 +97,56 @@ export const AMMO = {
 export const GUN_RULES = {
   maxAims: 4,
   aimUnlockPER: 4,      // the Aim option unlocks at PER Rating 4
-  aimExtraPlus: 1,      // each Aim gives the gun's Aim bonus and +1 more
+  // Each Aim gives the gun's Aim bonus. (The extra +1 per Aim was dropped
+  // on 2026-11-28: Jason, "Drop the standard +1 rule universally.")
+  aimExtraPlus: 0,
   maxAimDice: 4,        // each Aim adds one PER die (largest first) to the To-Hit pool, up to 4
   reloadSeconds: 6,     // on its own (counts as Recovery) or added to Fire Gun's Recovery
   drawSeconds: 1,       // on its own (counts as Recovery) or added to Fire Gun's Preparation
   hands: 2,
 };
 
-// Weapon stats. Range: for every hex between the two fighters, divide by
-// range and take −1 To-Hit for each, rounding up.
+// Weapon stats (Jason's starter pistols, 2026-11-28). Range: for every hex
+// between the two fighters, divide by range and take −1 To-Hit for each,
+// rounding up. The gun's own To-Hit always applies, aimed or not.
+//   hands: 1 = may be held in one hand (oneHandMod) or, with the other hand
+//     free, in two (twoHandBonus); 2 = two hands only (rifles, sniper rifles).
+//   drawFactor / reloadFactor: multiply the standard draw / reload time.
+//   closeRange: [same hex, 1 away, 2 away, 3 away] fixed To-Hit that replaces
+//     every other modifier (Aim adds nothing there either).
+// Every pistol multiplies damage by Perception.
+const PISTOL_PHASES = (prep, exec, rec) => ({
+  preparation: { base: prep, attribute: "DEX", skill: "Firearms" },
+  execution: { base: exec, attribute: "PER", skill: "Firearms" },
+  recovery: { base: rec, attribute: "REA", skill: "Poise" },
+});
+const pistol = (id, name, s) => ({
+  id, name, kind: "gun", hands: 1, oneHandMod: 0, twoHandBonus: 0, damageAttribute: "PER", ammo: "PST", ...s,
+});
 export const WEAPONS = {
-  "ultralight-pistol": {
-    id: "ultralight-pistol", name: "UltraLight Pistol", kind: "gun",
-    toHit: -3, range: 2, aimBonus: 1,
-    // hands: 1 or 2. A one-handed gun may be held two-handed for its
-    // twoHandBonus (To-Hit) when the other hand is free.
-    hands: 1, twoHandBonus: 1,
-    damageDice: [4], damageAttribute: "PER",
-    ammo: "PST", magazine: 7,
-    phases: {
-      preparation: { base: 5, attribute: "DEX", skill: "Firearms" },
-      execution: { base: 3, attribute: "PER", skill: "Firearms" },
-      recovery: { base: 2, attribute: "REA", skill: "Poise" },
-    },
-  },
+  // Quickdraw: drawing takes 75% less time.
+  "ultralight-pistol": pistol("ultralight-pistol", "UltraLight Pistol", {
+    toHit: -3, range: 2, aimBonus: 1, damageDice: [4], magazine: 7, twoHandBonus: 1, drawFactor: 0.25,
+    phases: PISTOL_PHASES(5, 3, 2), special: "Quickdraw: draws 75% faster.",
+  }),
+  "my-first-glock": pistol("my-first-glock", "My First Glock", {
+    toHit: -2, range: 3, aimBonus: 1, damageDice: [6], magazine: 10, twoHandBonus: 2, reloadFactor: 0.9,
+    phases: PISTOL_PHASES(5, 3, 2), special: "Reloads 10% faster.",
+  }),
+  // The best all-rounder (Recovery raised from 3 to 4, price from 125 to 175).
+  m2911: pistol("m2911", "M2911", {
+    toHit: 0, range: 5, aimBonus: 2, damageDice: [8], magazine: 12, oneHandMod: -1, twoHandBonus: 3,
+    phases: PISTOL_PHASES(6, 2, 4),
+  }),
+  "ultraheavy-pistol": pistol("ultraheavy-pistol", "UltraHeavy Pistol", {
+    toHit: -2, range: 7, aimBonus: 2, damageDice: [8, 8], magazine: 6, oneHandMod: -3, twoHandBonus: 1,
+    phases: PISTOL_PHASES(7, 4, 5),
+  }),
+  bearkiller: pistol("bearkiller", "Bearkiller", {
+    toHit: -4, range: 10, aimBonus: 3, damageDice: [10, 10], magazine: 3, oneHandMod: -4, twoHandBonus: 0,
+    closeRange: [1, 0, -1, -3],
+    phases: PISTOL_PHASES(8, 5, 5), special: "Up close, To-Hit is fixed: same hex +1, 1 away 0, 2 away −1, 3 away −3.",
+  }),
 };
 
 // Same-hex options that appear in naked combat but have no rules yet.

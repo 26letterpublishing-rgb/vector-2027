@@ -20,8 +20,19 @@ function paint(colorName) {
   const base = colorHex(colorName);
   const light = colorName === "White" ? "#ffffff" : mix(base, 0.35);
   const dark = colorName === "Black" ? "#111113" : colorName === "White" ? "#cbd5e1" : mix(base, -0.35);
-  const camo = /camo/i.test(colorName || "");
   const id = `cmcamo${patternId++}`;
+  // Rainbow (Jason, 2026-11-28: "Rainbow pattern"): real rainbow stripes.
+  if (colorName === "Rainbow") {
+    const stops = ["#ef4444", "#f97316", "#facc15", "#22c55e", "#3b82f6", "#a855f7"];
+    const defs = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="0.35">${stops.map((c, i) => `<stop offset="${(i / (stops.length - 1)).toFixed(2)}" stop-color="${c}"/>`).join("")}</linearGradient></defs>`;
+    return { fill: `url(#${id})`, base, light: "#fdf4ff", dark: "#581c87", defs };
+  }
+  // Polished metals get a shine.
+  if (colorName === "Gold" || colorName === "Silver") {
+    const defs = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(base, 0.55)}"/><stop offset=".45" stop-color="${base}"/><stop offset="1" stop-color="${mix(base, -0.3)}"/></linearGradient></defs>`;
+    return { fill: `url(#${id})`, base, light: mix(base, 0.6), dark: mix(base, -0.45), defs };
+  }
+  const camo = /camo/i.test(colorName || "");
   const spots = colorName === "Grey Camo" ? ["#5f655d", "#a3a89f", "#3f433e"] : ["#3d4a26", "#8a7a4a", "#26301a"];
   const defs = camo
     ? `<defs><pattern id="${id}" width="26" height="26" patternUnits="userSpaceOnUse"><rect width="26" height="26" fill="${base}"/><path d="M2 4q6-4 10 1t-2 8q-6 2-8-3z" fill="${spots[0]}"/><path d="M15 14q7-3 9 3t-6 7q-5-1-3-10z" fill="${spots[1]}"/><path d="M4 18q4-2 6 2t-4 4q-3-2-2-6z" fill="${spots[2]}"/></pattern></defs>`
@@ -135,27 +146,12 @@ const DRAW = {
   // Redrawn 2026-11-28 (Jason: "The pistol trigger area looks way off"): a
   // round trigger guard hanging under the frame with the trigger inside it,
   // and the grip raking back from the guard's rear.
-  "ultralight-pistol": (p) => {
-    const back = (y) => 33 - (y - 48) * 0.22;   // grip's back edge at height y
-    const front = (y) => 52 - (y - 48) * 0.2;   // grip's front edge
-    return svg(p.defs, `${shadow(58, 38)}
-    <path d="M${back(48)} 48H52L${front(80)} 80H${back(80)}z" fill="${p.fill}"/>
-    <path d="M${back(52)} 52L${back(78)} 78" stroke="${p.light}" stroke-width="2.4" stroke-linecap="round" opacity=".6"/>
-    ${[56, 62, 68, 74].map((y) => `<path d="M${back(y) + 4} ${y}H${front(y) - 3}" stroke="${p.dark}" stroke-width="1.4" opacity=".5"/>`).join("")}
-    <rect x="${back(80) - 1}" y="79" width="${front(80) - back(80) + 2}" height="4.5" rx="1.5" fill="${p.dark}"/>
-    <path d="M30 42H90V49H30z" fill="${p.fill}"/>
-    <path d="M52 48v4q0 10 10 10h4q7 0 7-7v-6" fill="none" stroke="${p.fill}" stroke-width="3.6" stroke-linejoin="round"/>
-    <path d="M52 48v4q0 10 10 10h4q7 0 7-7v-6" fill="none" stroke="${p.dark}" stroke-width="1" opacity=".5"/>
-    <path d="M60 48.5q3 5 0 10" fill="none" stroke="#1f2937" stroke-width="2.6" stroke-linecap="round"/>
-    <rect x="28" y="28" width="64" height="15" rx="2.5" fill="${p.fill}"/>
-    <rect x="28" y="28" width="64" height="4.5" rx="2" fill="${p.light}" opacity=".75"/>
-    <path d="M28 43H92" stroke="${p.dark}" stroke-width="1.3"/>
-    <path d="M32 34v7M35 34v7M38 34v7M41 34v7" stroke="${p.dark}" stroke-width="1.4" opacity=".7"/>
-    <rect x="60" y="33" width="13" height="5" rx="1.5" fill="${p.dark}" opacity=".85"/>
-    <rect x="48" y="44.5" width="9" height="2.4" rx="1" fill="${p.dark}"/>
-    <rect x="30" y="25" width="4" height="3.5" rx="1" fill="${p.dark}"/><rect x="86" y="25" width="3" height="3.5" rx="1" fill="${p.dark}"/>
-    <rect x="91" y="33" width="3.5" height="7" rx="1.2" fill="#1f2937"/>`);
-  },
+  "ultralight-pistol": (p) => pistolArt(p, {}),
+  // Jason's starter pistols (2026-11-28), all built on the same side view.
+  "my-first-glock": (p) => pistolArt(p, { L: 26, R: 96, H: 16, T: 27, gripW: 20, rail: true, grooves: true, squared: true }),
+  m2911: (p) => pistolArt(p, { L: 26, R: 100, H: 13, T: 30, gripW: 18, gripBottom: 82, hammer: true, panel: "#7c4a26", bushing: true, serrations: 6 }),
+  "ultraheavy-pistol": (p) => pistolArt(p, { L: 22, R: 104, H: 20, T: 24, gripW: 23, gripFront: 54, gripBottom: 84, flutes: true, brake: true, serrations: 6 }),
+  bearkiller: (p) => pistolArt(p, { L: 20, R: 112, H: 15, T: 36, gripW: 22, gripFront: 50, gripBottom: 86, scope: true, brake: true, hammer: true, panel: "#5b3a1e" }),
 
   // A box of pistol rounds: cardboard box, open lid, brass rounds standing in it.
   "ammo-pst": () => svg("", `${shadow(60, 40)}
@@ -167,6 +163,54 @@ const DRAW = {
     <rect x="34" y="50" width="52" height="18" rx="3" fill="#f8fafc"/>
     <text x="60" y="63" text-anchor="middle" font-family="Arial Black, Arial" font-weight="900" font-size="12" fill="#1f2937">PST ×20</text>`),
 };
+
+// A pistol, side view, muzzle to the right: slide (serrations, ejection port,
+// sights), frame, a round trigger guard with the trigger inside it, and the
+// grip raking back from the guard's rear (Jason: "The pistol trigger area
+// looks way off" → redrawn 2026-11-28). The defaults are the UltraLight;
+// the options make the other guns: a longer or taller slide, an accessory
+// rail and finger grooves (Glock), a hammer, wood grip panel and barrel
+// bushing (M2911), flutes and a muzzle brake (UltraHeavy), a scope (Bearkiller).
+function pistolArt(p, o) {
+  const { L = 28, R = 92, T = 28, H = 15, gripW = 19, gripFront = 52, gripBottom = 80, rake = 0.22, serrations = 4 } = o;
+  const S = T + H;            // slide bottom
+  const F = S + 6;            // frame bottom (grip and guard hang from here)
+  const top = F - 1;
+  const back = (y) => gripFront - gripW - (y - top) * rake;
+  const front = (y) => gripFront - (y - top) * (rake - 0.02);
+  const gx = gripFront;
+  const rows = [];
+  for (let y = top + 8; y < gripBottom - 3; y += 6) rows.push(y);
+  const cx = (L + R) / 2;
+  return svg(p.defs, `${shadow(cx, (R - L) / 2 + 6)}
+    ${o.scope ? `<rect x="${cx - 26}" y="${T - 15}" width="52" height="9" rx="4.5" fill="#1f2937"/>
+      <rect x="${cx - 31}" y="${T - 17}" width="9" height="13" rx="3" fill="#111827"/><rect x="${cx + 22}" y="${T - 17}" width="9" height="13" rx="3" fill="#111827"/>
+      <ellipse cx="${cx + 31}" cy="${T - 10.5}" rx="1.6" ry="5" fill="#60a5fa"/><path d="M${cx - 20} ${T - 13}h30" stroke="#4b5563" stroke-width="1.6" stroke-linecap="round"/>
+      <rect x="${cx - 14}" y="${T - 7}" width="6" height="8" fill="#374151"/><rect x="${cx + 8}" y="${T - 7}" width="6" height="8" fill="#374151"/>` : ""}
+    <path d="M${back(top)} ${top}H${gx}L${front(gripBottom)} ${gripBottom}H${back(gripBottom)}z" fill="${p.fill}"/>
+    ${o.panel ? `<path d="M${back(top + 5) + 3} ${top + 5}H${front(top + 5) - 3}L${front(gripBottom - 5) - 3} ${gripBottom - 5}H${back(gripBottom - 5) + 3}z" fill="${o.panel}"/>
+      ${rows.map((y) => `<path d="M${back(y) + 5} ${y}H${front(y) - 5}" stroke="#2b1a0e" stroke-width="1" opacity=".45"/>`).join("")}` : `
+    <path d="M${back(top + 4)} ${top + 4}L${back(gripBottom - 2)} ${gripBottom - 2}" stroke="${p.light}" stroke-width="2.4" stroke-linecap="round" opacity=".6"/>
+    ${rows.map((y) => `<path d="M${back(y) + 4} ${y}H${front(y) - 3}" stroke="${p.dark}" stroke-width="1.4" opacity=".5"/>`).join("")}`}
+    ${o.grooves ? [0, 1, 2].map((i) => `<circle cx="${front(top + 9 + i * 7) + 0.5}" cy="${top + 9 + i * 7}" r="2" fill="${p.fill}"/>`).join("") : ""}
+    <rect x="${back(gripBottom) - 1}" y="${gripBottom - 1}" width="${front(gripBottom) - back(gripBottom) + 2}" height="4.5" rx="1.5" fill="${p.dark}"/>
+    ${o.hammer ? `<path d="M${L + 1} ${T + 3}l-6 -3q-2 -1 -1 2l3 6h4z" fill="${p.dark}"/><path d="M${back(top) + 1} ${top}q-6 0 -8 -3" stroke="${p.fill}" stroke-width="4" fill="none" stroke-linecap="round"/>` : ""}
+    <path d="M${L + 2} ${S - 1}H${R - 2}V${F}H${L + 2}z" fill="${p.fill}"/>
+    ${o.rail ? `<path d="M${R - 24} ${F - 1}h20v2.5h-20z" fill="${p.dark}"/>${[0, 1, 2, 3].map((i) => `<path d="M${R - 22 + i * 5} ${F + 1.5}v-1.5" stroke="${p.light}" stroke-width="1"/>`).join("")}` : ""}
+    <path d="M${gx} ${top}v4q0 10 10 10h4q7 0 7-7v-6" fill="none" stroke="${p.fill}" stroke-width="3.6" stroke-linejoin="round"/>
+    <path d="M${gx} ${top}v4q0 10 10 10h4q7 0 7-7v-6" fill="none" stroke="${p.dark}" stroke-width="1" opacity=".5"/>
+    <path d="M${gx + 8} ${top + 0.5}q3 5 0 10" fill="none" stroke="#1f2937" stroke-width="2.6" stroke-linecap="round"/>
+    <rect x="${L}" y="${T}" width="${R - L}" height="${H}" rx="${o.squared ? 1.5 : 2.5}" fill="${p.fill}"/>
+    <rect x="${L}" y="${T}" width="${R - L}" height="${Math.max(3.5, H * 0.3)}" rx="2" fill="${p.light}" opacity=".75"/>
+    <path d="M${L} ${S}H${R}" stroke="${p.dark}" stroke-width="1.3"/>
+    ${Array.from({ length: serrations }, (_, i) => `<path d="M${L + 4 + i * 3} ${T + 6}v${H - 8}" stroke="${p.dark}" stroke-width="1.4" opacity=".7"/>`).join("")}
+    ${o.flutes ? `<path d="M${R - 34} ${T + H * 0.55}H${R - 8}M${R - 34} ${T + H * 0.8}H${R - 8}" stroke="${p.dark}" stroke-width="1.6" stroke-linecap="round" opacity=".6"/>` : ""}
+    <rect x="${L + (R - L) * 0.5}" y="${T + 5}" width="13" height="${Math.min(6, H - 7)}" rx="1.5" fill="${p.dark}" opacity=".85"/>
+    <rect x="${gx - 4}" y="${S + 1.5}" width="9" height="2.4" rx="1" fill="${p.dark}"/>
+    ${o.scope ? "" : `<rect x="${L + 2}" y="${T - 3}" width="4" height="3.5" rx="1" fill="${p.dark}"/><rect x="${R - 6}" y="${T - 3}" width="3" height="3.5" rx="1" fill="${p.dark}"/>`}
+    ${o.bushing ? `<ellipse cx="${R - 1.5}" cy="${T + H / 2}" rx="2.2" ry="${H / 2 - 1.5}" fill="${p.dark}"/>` : ""}
+    ${o.brake ? `<rect x="${R - 1}" y="${T + 1}" width="7" height="${H - 2}" rx="1.5" fill="${p.dark}"/>${[0, 1].map((i) => `<rect x="${R + 0.5 + i * 3}" y="${T + 3}" width="1.4" height="${H - 6}" fill="#111827"/>`).join("")}` : `<rect x="${R - 1}" y="${T + 5}" width="3.5" height="${Math.min(7, H - 6)}" rx="1.2" fill="#1f2937"/>`}`);
+}
 
 // The picture for a catalog item in a colour (defaults to its first colour).
 export function itemArt(item, colorName) {

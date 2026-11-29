@@ -10,7 +10,7 @@
 //   checkout(cart)  send [{ id, qty }]; answer with cartMartOrderPlaced / cartMartError
 //   prime(action, answers)  "join" | "cancel" | "survey"; answer with cartMartPrimeDone / cartMartError
 // }
-import { CATALOG, catalogItem, cartTotal, cartPackages, deliveryLabel, colorHex, PRIME, PRIME_QUESTIONS, primeUnlocked, deliveryMs } from "../engine/shop.js";
+import { CATALOG, catalogItem, cartTotal, cartPackages, deliveryLabel, swatchPaint, PRIME, PRIME_QUESTIONS, primeUnlocked, deliveryMs } from "../engine/shop.js";
 import { formatCountdown } from "../engine/playclock.js";
 import { escapeHtml } from "./history.js";
 import { sound } from "./sound.js";
@@ -208,7 +208,8 @@ function storeHTML() {
       <div class="cm-price">${i.price} <small>${escapeHtml(i.currency)}</small></div>
       <div class="cm-eta">Arrives in ${etaHTML(i.deliverySeconds)} by drone</div>
       <p class="cm-blurb">${escapeHtml(i.blurb)}</p>
-      ${i.colors?.length > 1 ? `<div class="cm-colors" role="radiogroup" aria-label="${escapeHtml(i.name)} colour">${i.colors.map((col) => `<button type="button" class="cm-swatch ${col === pick ? "on" : ""}" style="--sw:${colorHex(col)}" data-cm="color" data-id="${i.id}" data-v="${escapeHtml(col)}" title="${escapeHtml(col)}" aria-label="${escapeHtml(col)}"></button>`).join("")}<span class="cm-color-name">${escapeHtml(pick)}</span></div>` : `<div class="cm-colors"><span class="cm-color-name">${escapeHtml(pick)}</span></div>`}
+      ${i.stats ? `<dl class="cm-stats">${i.stats.map(([k, v]) => `<div class="${k === "Special" ? "wide" : ""}"><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join("")}</dl>` : ""}
+      ${i.colors?.length > 1 ? `<div class="cm-colors" role="radiogroup" aria-label="${escapeHtml(i.name)} colour">${i.colors.map((col) => `<button type="button" class="cm-swatch ${col === pick ? "on" : ""}" style="--sw:${swatchPaint(col)}" data-cm="color" data-id="${i.id}" data-v="${escapeHtml(col)}" title="${escapeHtml(col)}" aria-label="${escapeHtml(col)}"></button>`).join("")}<span class="cm-color-name">${escapeHtml(pick)}</span></div>` : `<div class="cm-colors"><span class="cm-color-name">${escapeHtml(pick)}</span></div>`}
       <button type="button" class="cm-add" data-cm="add" data-id="${i.id}">${inCart ? `Add another (${inCart} in cart)` : "Add to Cart"}</button>
     </article>`;
   }).join("");

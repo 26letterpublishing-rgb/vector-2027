@@ -704,8 +704,8 @@ function decisionHTML(unit) {
     ? "Melee and Fire Gun open a window. Move: tap it, then pick a hex."
     : "Melee opens the roll window. Move: tap it, then pick a hex.";
   if (app.sel.actionId === "punch" || app.sel.actionId === "fire") hint = "Choose in the window.";
-  if (app.sel.actionId === "reload") hint = `<b>Tap Reload again</b> to reload (${GUN_RULES.reloadSeconds}s, counts as Recovery: hits on you are ×2).`;
-  if (app.sel.actionId === "draw") hint = `<b>Tap Draw again</b> to draw (${GUN_RULES.drawSeconds}s, counts as Recovery).`;
+  if (app.sel.actionId === "reload") hint = `<b>Tap Reload again</b> to reload (${fmt(combat.previewTiming(unit.id, "reload").total, 2)}s, counts as Recovery: hits on you are ×2).`;
+  if (app.sel.actionId === "draw") hint = `<b>Tap Draw again</b> to draw (${fmt(combat.previewTiming(unit.id, "draw").total, 2)}s, counts as Recovery).`;
   if (app.sel.actionId === "move") {
     const plan = app.sel.plan;
     const doorHexes = plan?.doors ? plan.doors * 1.5 * moveSpeed(unit.character) / CONFIG.secondsPerMoveSpeed : 0;
@@ -799,7 +799,7 @@ function openFirePrompt(unitId) {
   const gunsHTML = fire.guns.length > 1
     ? `<div class="fire-row"><span class="fire-label">Gun</span><div class="fire-seg" data-guns>${fire.guns.map((g) => `<button type="button" data-gun="${escapeHtml(g.uid)}" ${g.fireable ? "" : "disabled"}>${escapeHtml(g.color ? `${g.color} ` : "")}${escapeHtml(g.name)} <small>${g.mag}/${g.magazine}${g.drawn ? " · in hand" : ""}</small></button>`).join("")}</div></div>` : "";
   const aimHTML = fire.canAim
-    ? `<div class="fire-row"><span class="fire-label">Aim<small>each: +Prep, +${gunInfo().aimBonus + GUN_RULES.aimExtraPlus} To-Hit, +1 PER die</small></span>
+    ? `<div class="fire-row"><span class="fire-label">Aim<small>each: +Prep, +${gunInfo().aimBonus} To-Hit, +1 PER die</small></span>
         <div class="fire-stepper"><button type="button" data-aim="-1" aria-label="Aim less">−</button><b data-aims>0</b><button type="button" data-aim="1" aria-label="Aim more">+</button></div></div>`
     : `<div class="fire-row locked"><span class="fire-label">Aim</span><span class="fire-lock">🔒 Unlocks at Perception 4</span></div>`;
   const extraHTML = `<div class="fire-controls">
@@ -812,27 +812,39 @@ function openFirePrompt(unitId) {
     const g = gunInfo();
     const plan = combat.firePlan(unit, pick);
     const hands = node.querySelector("[data-hands]");
+    const signedMod = (n) => (n ? `${n > 0 ? "+" : ""}${n} To-Hit` : "no change");
     if (g.hands === 2) hands.innerHTML = `<span class="fire-fixed">Two-handed weapon</span>`;
-    else hands.innerHTML = `<button type="button" data-two="0" class="${pick.twoHanded ? "" : "on"}">One hand</button><button type="button" data-two="1" class="${pick.twoHanded ? "on" : ""}" ${plan.ok && combat.canTwoHand(unit, plan.gun) ? "" : "disabled"}>Two hands <small>+${g.twoHandBonus} To-Hit</small></button>`;
+    else hands.innerHTML = `<button type="button" data-two="0" class="${pick.twoHanded ? "" : "on"}">One hand <small>${signedMod(g.oneHandMod)}</small></button><button type="button" data-two="1" class="${pick.twoHanded ? "on" : ""}" ${plan.ok && combat.canTwoHand(unit, plan.gun) ? "" : "disabled"}>Two hands <small>${signedMod(g.twoHandBonus)}</small></button>`;
+    // Bearkiller up close: aiming does nothing there.
+    const aimRow = node.querySelector("[data-aims]")?.closest(".fire-row");
+    if (aimRow) {
+      aimRow.classList.toggle("fixed", Boolean(plan.ok && plan.close));
+      const small = aimRow.querySelector("small");
+      if (small) small.textContent = plan.ok && plan.close ? "no effect up close (To-Hit is fixed)" : `each: +Prep, +${g.aimBonus} To-Hit, +1 PER die`;
+    }
+    const relSmall = node.querySelector("[data-reload]")?.closest(".fire-row")?.querySelector("small");
+    if (relSmall) relSmall.textContent = `+${g.reloadSeconds}s Recovery`;
     const ammo = ammoCount(c, g.ammo);
     node.querySelector("[data-reload]").innerHTML = `<button type="button" data-rel="0" class="${pick.reload ? "" : "on"}">No</button><button type="button" data-rel="1" class="${pick.reload ? "on" : ""}" ${ammo > 0 ? "" : "disabled"}>Yes <small>${ammo} ${g.ammo} left</small></button>`;
     node.querySelectorAll("[data-gun]").forEach((b) => b.classList.toggle("on", b.dataset.gun === pick.gunUid));
     const aims = node.querySelector("[data-aims]");
-    if (aims) aims.textContent = String(pick.aims);
+    if (aims) aims.textContent = String(plan.ok ? plan.aims : pick.aims);
     const sum = node.querySelector("[data-fire-summary]");
     if (!plan.ok) { sum.innerHTML = `<div class="note">${escapeHtml(plan.error)}</div>`; return; }
     const pf = plan.profile;
     const T = plan.target.character;
     const phase = combat.effectivePhase(plan.target);
     const dodgeMod = CONFIG.dodgeModifierByPhase[phase] ?? 0;
-    const mods = [`Gun ${pf.mods.GUN}`, pf.mods.AIM ? `Aim +${pf.mods.AIM}` : "", pf.mods.TWO ? `Two hands +${pf.mods.TWO}` : "", pf.mods.RNG ? `Range ${pf.mods.RNG} (${pf.between} hex between)` : ""].filter(Boolean).join(" · ");
+    const mods = pf.close
+      ? `Up close (${pf.distance} away): fixed ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}, nothing else counts`
+      : [`Gun ${pf.mods.GUN}`, pf.mods.AIM ? `Aim +${pf.mods.AIM}` : "", pf.mods.TWO ? `Two hands +${pf.mods.TWO}` : "", pf.mods.ONE ? `One hand ${pf.mods.ONE}` : "", pf.mods.RNG ? `Range ${pf.mods.RNG} (${pf.between} hex between)` : ""].filter(Boolean).join(" · ");
     const t = plan.timing;
     const line = (a, b) => `<div class="line"><span>${escapeHtml(a)}</span><b>${escapeHtml(b)}</b></div>`;
     sum.innerHTML = line("To-Hit", `DEX ${diceText(attributeDice(c, "DEX"))}${pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)}` : ""} · keep 2 + Firearms ${c.skills.Firearms || 0} · ${mods} = ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}`)
       + line("vs Dodge", `${T.name}: REA ${diceText(attributeDice(T, "REA"))} · keep 2 + Dodge ${T.skills?.Dodge || 0} · ${PHASE_NAMES[phase] || phase} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}`)
       + line("Damage", `${diceText(pf.damageDice)} × ${fmt(1 + 0.1 * attributeRating(c, "PER") * (attributeRating(c, "PER") - 1), 1)} PER`)
       + line("Timing", `Prep ${fmt(t.preparation.seconds, 2)}s · Exec ${fmt(t.execution.seconds, 2)}s · Rec ${fmt(t.recovery.seconds, 2)}s = ${fmt(t.total, 1)}s`)
-      + line("Magazine", `${g.mag}/${g.magazine} ${g.ammo}${plan.draw ? " · draws from the holster (+1s)" : " · in hand"}`)
+      + line("Magazine", `${g.mag}/${g.magazine} ${g.ammo}${plan.draw ? ` · draws from the holster (+${g.drawSeconds}s)` : " · in hand"}`)
       + `<div class="note">The shot fires ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s after you commit. You'll roll To-Hit then (and can spend Exertion).</div>`;
   };
   openPrompt({

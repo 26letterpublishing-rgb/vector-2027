@@ -148,7 +148,18 @@ export function aimDice(character, aims) {
   return [...attributeDice(character, "PER")].sort((a, b) => b - a).slice(0, n);
 }
 
-// To-Hit modifier from aiming: each Aim gives the gun's Aim bonus +1.
+// A gun's own draw and reload times (Quickdraw, faster reloads).
+export const drawSecondsOf = (weapon) => Math.round(GUN_RULES.drawSeconds * (weapon?.drawFactor ?? 1) * 100) / 100;
+export const reloadSecondsOf = (weapon) => Math.round(GUN_RULES.reloadSeconds * (weapon?.reloadFactor ?? 1) * 100) / 100;
+
+// The Bearkiller's fixed To-Hit up close (null when it doesn't apply).
+export function closeRangeToHit(weapon, distance) {
+  const table = weapon?.closeRange;
+  const d = Math.round(distance);
+  return table && d >= 0 && d < table.length ? table[d] : null;
+}
+
+// To-Hit modifier from aiming: each Aim gives the gun's Aim bonus.
 export function aimModifier(weapon, aims) {
   return Math.max(0, Math.floor(aims) || 0) * ((weapon.aimBonus || 0) + GUN_RULES.aimExtraPlus);
 }
@@ -171,20 +182,20 @@ export function gunTiming(character, weapon, { aims = 0, draw = false, reload = 
     timing.preparation.causes.push(`Aim ×${a}`);
   }
   if (draw) {
-    timing.preparation.seconds += GUN_RULES.drawSeconds;
-    timing.preparation.causes.push(`Draw +${GUN_RULES.drawSeconds}s`);
+    timing.preparation.seconds += drawSecondsOf(weapon);
+    timing.preparation.causes.push(`Draw +${drawSecondsOf(weapon)}s`);
   }
   if (reload) {
-    timing.recovery.seconds += GUN_RULES.reloadSeconds;
-    timing.recovery.causes.push(`Reload +${GUN_RULES.reloadSeconds}s`);
+    timing.recovery.seconds += reloadSecondsOf(weapon);
+    timing.recovery.causes.push(`Reload +${reloadSecondsOf(weapon)}s`);
   }
   const total = timing.preparation.seconds + timing.execution.seconds + timing.recovery.seconds;
   return { ...timing, total };
 }
 
 // Draw or Reload on their own: all Recovery (hits on you count ×2).
-export function soloGunTiming(kind) {
-  const seconds = kind === "reload" ? GUN_RULES.reloadSeconds : GUN_RULES.drawSeconds;
+export function soloGunTiming(kind, weapon = null) {
+  const seconds = kind === "reload" ? reloadSecondsOf(weapon) : drawSecondsOf(weapon);
   const zero = { seconds: 0, base: 0, reduction: 0, causes: [] };
   return { preparation: { ...zero }, execution: { ...zero }, recovery: { seconds, base: seconds, reduction: 0, causes: [kind === "reload" ? "Reload" : "Draw"] }, total: seconds };
 }
