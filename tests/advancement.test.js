@@ -29,7 +29,7 @@ test("worked example: A = 16, six purchases cost 1, 2, 3, 8, 15, 18", () => {
 });
 
 function hero(xp) {
-  const c = createCharacter({ id: "p", name: "Hero", race: "Human", className: "Class 1", skills: ["Brawn", "Composure", "Disarm", "Dodge"] });
+  const c = createCharacter({ id: "p", name: "Hero", race: "Human", className: "Drone Shepherd", skills: ["Brawn", "Composure", "Disarm", "Dodge"] });
   c.xp = xp;
   return c; // STR 1 (1d4), DEX 2 (2d4), REA 1
 }

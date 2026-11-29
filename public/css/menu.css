@@ -160,6 +160,7 @@ body[data-screen="gm"] .menu-backdrop, body[data-screen="player"] .menu-backdrop
 .choice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .choice { padding: 14px 12px; border-radius: 12px; border: 1px solid var(--border); background: rgba(8, 16, 12, .85); color: var(--text); font-size: 14px; text-align: left; }
 .choice:hover { border-color: var(--green-2); }
+.choice-sub { display: block; margin-top: 5px; font-size: 11.5px; line-height: 1.35; color: var(--muted, #9fb3a8); }
 .choice.on { border-color: var(--green); background: #10261a; color: var(--green-3); box-shadow: 0 0 18px rgba(74, 222, 128, .15); }
 
 .skill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 6px; }

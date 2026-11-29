@@ -11,7 +11,7 @@
 //                { type: "check", check }            the GM asks for a roll
 //                { type: "gift", kind, amount, text } the GM gave you something
 //                { type: "message", text }           a message from the GM
-import { createCharacter, validateChoices } from "../engine/creation.js";
+import { createCharacter, validateChoices, upgradeClassName } from "../engine/creation.js";
 import { ATTRIBUTES, ALL_SKILLS } from "../engine/config.js";
 import { checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, corePenalty, restoreFighter } from "../engine/rules.js";
@@ -216,6 +216,7 @@ export class LobbyHost {
       c.network ||= newNetwork();
       c.network.creditScore ??= CREDIT_START; // characters made before the Credit Score
       c.profile ||= cleanProfile({ thumbSeed: hashSeed(c.id) });
+      if (c.className) c.className = upgradeClassName(c.className); // "Class 3" → "Statistics Junkies"
     }
   }
 

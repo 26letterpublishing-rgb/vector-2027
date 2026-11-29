@@ -1,6 +1,6 @@
 // Vector main menu: Host a Game (GM), Join a Game (player), and the
 // temporary Explore Features button (the naked-combat playtest, duel.html).
-import { RACES, CLASSES, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily } from "./engine/creation.js";
+import { RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily } from "./engine/creation.js";
 import { openModal, showAttributeCard, createPlayerPopups } from "./ui/playerui.js";
 import { sound } from "./ui/sound.js";
 import { ALL_SKILLS, ATTRIBUTE_NAMES } from "./engine/config.js";
@@ -375,8 +375,8 @@ function wizardHTML() {
     body = `<h1>Choose a Race</h1><p class="fine">Race shapes who you are. It has no rules effect yet; later it adds to the Aspects you can earn.</p>
       <div class="choice-grid">${RACES.map((r) => `<button type="button" class="choice ${w.race === r ? "on" : ""}" data-race="${r}">${escapeHtml(r)}</button>`).join("")}</div>`;
   } else if (w.step === 2) {
-    body = `<h1>Choose a Class</h1><p class="fine">Class names are placeholders for now and have no rules effect yet.</p>
-      <div class="choice-grid">${CLASSES.map((c) => `<button type="button" class="choice ${w.className === c ? "on" : ""}" data-class="${c}">${escapeHtml(c)}</button>`).join("")}</div>`;
+    body = `<h1>Choose a Class</h1><p class="fine">Your Class adds its own Abilities to the ones you may be offered after each Milestone.</p>
+      <div class="choice-grid">${CLASSES.map((c) => `<button type="button" class="choice ${w.className === c ? "on" : ""}" data-class="${c}">${escapeHtml(c)}<small class="choice-sub">${escapeHtml(CLASS_TEXT[c] || "")}</small></button>`).join("")}</div>`;
   } else if (w.step === 3) {
     const left = STARTING_SKILLS - w.skills.length;
     body = `<h1>Choose ${STARTING_SKILLS} Skills</h1><p class="fine">The four things you can already do. Each starts at Level 2 and reveals or raises an Attribute on your sheet. ${left ? `<b>${left} to go.</b>` : "<b>All four chosen.</b>"}</p>

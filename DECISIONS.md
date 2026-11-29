@@ -1679,6 +1679,25 @@ agreed with every default I proposed, plus his changes noted below.
   sits just above the map with a bouncing arrow pointing into it, the map
   glows, and there's a Cancel button. It goes away once a hex is picked.
 
+## The 12 Classes (2026-11-28)
+- Jason: "I'd like the Classes to be changed to the ones mentioned in the txt
+  files." The 12 names are from "02 Complication Phase/Races and Classes/AI
+  Handoff/VECTOR - Races and Classes Handoff.md" (the concepts Jason singled
+  out or brought back): Drone Shepherd, Surveillance Specialist, Trace Eraser,
+  Statistics Junkies, Ghostwalker, Data Auditor, Signal Hunter, Future Broker,
+  Overlay Tactician, Pattern Breaker, Chaos Engineer, Black Courier.
+- Jason: "Ghostwalker and Digital Ghost sound too similar. One should
+  represent a character with Ghost Eyes … [the other] shouldn't have the word
+  ghost in it." Ghostwalker is the class with Ghost Eyes; Digital Ghosts
+  became **Trace Eraser** (wipes away their own digital footprint).
+  Open question: Ghost Eyes reveal the secret NUL Attribute. Does a
+  Ghostwalker start with NUL revealed, or get it later?
+- Each Class shows a one-line theme under its name when you choose it.
+- Characters saved with the old "Class 1"–"Class 12" get the name in the same
+  position (Class 3 → Trace Eraser), in loaded files and the GM's saved party.
+- No rules effect yet. Each Class will add its own Abilities to the pool offered
+  at Milestones.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

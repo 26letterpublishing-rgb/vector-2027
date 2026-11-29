@@ -1,7 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { startingRatings, createCharacter, validateChoices, SKILL_TEXT } from "../public/js/engine/creation.js";
+import { startingRatings, createCharacter, validateChoices, SKILL_TEXT, CLASSES, CLASS_TEXT, upgradeClassName } from "../public/js/engine/creation.js";
 import { ALL_SKILLS } from "../public/js/engine/config.js";
+import { cleanCharacter } from "../public/js/engine/charfile.js";
+
+test("12 named Classes, each with a one-line theme; old 'Class N' names upgrade in place", () => {
+  assert.equal(CLASSES.length, 12);
+  for (const c of CLASSES) assert.ok(CLASS_TEXT[c], c);
+  assert.ok(!CLASSES.some((c) => /ghost/i.test(c) && c !== "Ghostwalker"), "only Ghostwalker says ghost");
+  assert.equal(upgradeClassName("Class 3"), "Trace Eraser");
+  assert.equal(upgradeClassName("Class 12"), "Black Courier");
+  assert.equal(upgradeClassName("Ghostwalker"), "Ghostwalker");
+  assert.equal(upgradeClassName("Class 13"), "Class 13");
+  const old = createCharacter({ id: "p", name: "Old", race: "Human", className: "Drone Shepherd", skills: ["Brawn", "Composure", "Disarm", "Dodge"] });
+  assert.equal(cleanCharacter({ ...old, className: "Class 5" }).className, "Ghostwalker");
+});
 
 // The three worked examples in "Character Sheet and Attribute Unlocks r112526".
 test("Awareness, Intuition, Investigate, Firearms -> PER 3, DEX 1", () => {
@@ -25,7 +38,7 @@ test("four Skills always give four Rating points", () => {
 });
 
 test("createCharacter: Skills at Level 2, hidden Attributes stay hidden, HP 20", () => {
-  const c = createCharacter({ id: "p1", name: "Ana", race: "Human", className: "Class 1", skills: ["Medical", "Mechanics", "Dodge", "Poise"] });
+  const c = createCharacter({ id: "p1", name: "Ana", race: "Human", className: "Drone Shepherd", skills: ["Medical", "Mechanics", "Dodge", "Poise"] });
   assert.equal(c.skills.Medical, 2);
   assert.equal(c.attributes.INT.visible, true);
   assert.deepEqual(c.attributes.INT.dice, [4, 4]);
@@ -35,13 +48,13 @@ test("createCharacter: Skills at Level 2, hidden Attributes stay hidden, HP 20",
 });
 
 test("validation", () => {
-  assert.match(validateChoices({ name: "", race: "Human", className: "Class 1", skills: [] }), /name/);
-  assert.match(validateChoices({ name: "A", race: "Human", className: "Class 1", skills: ["Dodge", "Dodge", "Melee", "Brawn"] }), /once/);
-  assert.equal(validateChoices({ name: "A", race: "Greys", className: "Class 12", skills: ["Dodge", "Stealth", "Melee", "Brawn"] }), null);
+  assert.match(validateChoices({ name: "", race: "Human", className: "Drone Shepherd", skills: [] }), /name/);
+  assert.match(validateChoices({ name: "A", race: "Human", className: "Drone Shepherd", skills: ["Dodge", "Dodge", "Melee", "Brawn"] }), /once/);
+  assert.equal(validateChoices({ name: "A", race: "Greys", className: "Black Courier", skills: ["Dodge", "Stealth", "Melee", "Brawn"] }), null);
 });
 
 test("ATB color is validated and stored with its dark tint", () => {
-  const base = { name: "A", race: "Human", className: "Class 1", skills: ["Dodge", "Stealth", "Melee", "Brawn"] };
+  const base = { name: "A", race: "Human", className: "Drone Shepherd", skills: ["Dodge", "Stealth", "Melee", "Brawn"] };
   assert.match(validateChoices({ ...base, color: "red" }), /color/);
   const c = createCharacter({ ...base, id: "p", color: "#ec4899" });
   assert.equal(c.color, "#ec4899");
@@ -51,7 +64,7 @@ test("ATB color is validated and stored with its dark tint", () => {
 test("every Attribute has a definition and live effects", async () => {
   const { ATTRIBUTE_INFO, attributeCardData } = await import("../public/js/engine/attributeinfo.js");
   const { ATTRIBUTES } = await import("../public/js/engine/config.js");
-  const c = createCharacter({ name: "A", race: "Human", className: "Class 1", skills: ["Brawn", "Composure", "Resilience", "Self-Control"], id: "p" });
+  const c = createCharacter({ name: "A", race: "Human", className: "Drone Shepherd", skills: ["Brawn", "Composure", "Resilience", "Self-Control"], id: "p" });
   for (const key of ATTRIBUTES) {
     assert.ok(ATTRIBUTE_INFO[key], key);
     const card = attributeCardData(c, key);

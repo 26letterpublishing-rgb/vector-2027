@@ -12,7 +12,40 @@ import { exertionMax } from "./rules.js";
 import { cleanProfile, newNetwork } from "./network.js";
 
 export const RACES = ["Human", "Xithx", "Nordic Flaxen", "Draco Prime", "Greys"];
-export const CLASSES = Array.from({ length: 12 }, (_, i) => `Class ${i + 1}`);
+// Classes (Jason, 2026-11-28: "I'd like the Classes to be changed to the ones
+// mentioned in the txt files"): the 12 concepts Jason singled out or brought
+// back in "02 Complication Phase/Races and Classes/AI Handoff/VECTOR - Races
+// and Classes Handoff.md". They replace the placeholders "Class 1"–"Class 12"
+// in the same order. Jason (2026-11-28): "Ghostwalker and Digital Ghost sound
+// too similar": Ghostwalker is the character with Ghost Eyes, and Digital
+// Ghosts became Trace Eraser. No mechanical effect yet; later they add to the pool of
+// Abilities offered at Milestones.
+export const CLASSES = [
+  "Drone Shepherd", "Surveillance Specialist", "Trace Eraser", "Statistics Junkies",
+  "Ghostwalker", "Data Auditor", "Signal Hunter", "Future Broker",
+  "Overlay Tactician", "Pattern Breaker", "Chaos Engineer", "Black Courier",
+];
+// One-line themes from the same handoff, shown when choosing a Class.
+export const CLASS_TEXT = {
+  "Drone Shepherd": "Tends a flock of small drones.",
+  "Surveillance Specialist": "Watches places and people over time, and learns from it.",
+  "Trace Eraser": "Wipes away their own digital footprint as they go.",
+  "Statistics Junkies": "Hooked on patterns and odds, and what a run of ordinary events might mean.",
+  Ghostwalker: "Sees the world through Ghost Eyes: grey irises with a pale blue glow.",
+  "Data Auditor": "Chases the gap between the owner on paper and whoever really holds the interest.",
+  "Signal Hunter": "Tracks the evidence of Network activity.",
+  "Future Broker": "Trades in forecasts and influence: who values a prediction, and why.",
+  "Overlay Tactician": "Reads the augmented city's overlays in tactical terms.",
+  "Pattern Breaker": "Spots coordination behind events that look independent.",
+  "Chaos Engineer": "Answers a culture of prediction with deliberate unpredictability.",
+  "Black Courier": "Moves what must cross the city out of public view.",
+};
+// Characters made before the names existed ("Class 3") get the name in the
+// same position ("Statistics Junkies"). Anything else is kept as it is.
+export function upgradeClassName(name) {
+  const m = /^Class (\d{1,2})$/.exec(String(name ?? ""));
+  return m && CLASSES[Number(m[1]) - 1] ? CLASSES[Number(m[1]) - 1] : name;
+}
 export const STARTING_SKILLS = 4;
 export const STARTING_SKILL_LEVEL = 2;
 

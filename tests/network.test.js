@@ -7,7 +7,7 @@ import {
 import { createCharacter } from "../public/js/engine/creation.js";
 
 test("PCs start at a 65% Vector Score with every rating at 0", () => {
-  const c = createCharacter({ name: "Vex", race: "Human", className: "Class 1", skills: ["Brawn", "Medical", "Dodge", "Stealth"] });
+  const c = createCharacter({ name: "Vex", race: "Human", className: "Drone Shepherd", skills: ["Brawn", "Medical", "Dodge", "Stealth"] });
   assert.equal(c.network.vectorScore, DEFAULT_VECTOR_SCORE);
   assert.deepEqual(Object.values(c.network.ratings), [0, 0, 0, 0, 0]);
   assert.equal(c.network.elimination, 0);

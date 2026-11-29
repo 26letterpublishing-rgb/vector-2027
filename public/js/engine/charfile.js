@@ -8,7 +8,7 @@
 import { ATTRIBUTES, ALL_SKILLS, CONFIG, WEAPONS, AMMO } from "./config.js";
 import { dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
-import { darkTint } from "./creation.js";
+import { darkTint, upgradeClassName } from "./creation.js";
 import { ARMOR_SLOTS } from "./armor.js";
 import { CARRY_SLOTS, slotFits } from "./shop.js";
 import { NETWORK_STATS, newNetwork, cleanProfile, clampScore, clampRating, clampCredit } from "./network.js";
@@ -86,7 +86,7 @@ export function cleanCharacter(raw) {
     color,
     colorDark: darkTint(color),
     race: text(raw.race, 40) || null,
-    className: text(raw.className, 40) || null,
+    className: upgradeClassName(text(raw.className, 40)) || null,
     startingSkills: (Array.isArray(raw.startingSkills) ? raw.startingSkills : []).filter((s) => ALL_SKILLS.includes(s)).slice(0, 8),
     attributes,
     skills,

@@ -5,7 +5,7 @@ import { createCharacter } from "../public/js/engine/creation.js";
 
 function sample() {
   const c = createCharacter({
-    id: "pc-abc12345", name: "Sable", race: "Human", className: "Class 1",
+    id: "pc-abc12345", name: "Sable", race: "Human", className: "Drone Shepherd",
     skills: ["Brawn", "Composure", "Disarm", "Dodge"], sprite: "Commuter", color: "#a855f7",
   });
   c.playerId = "player-1";
