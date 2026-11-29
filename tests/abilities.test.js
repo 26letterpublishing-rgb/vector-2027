@@ -5,7 +5,7 @@ import {
   UNIVERSAL, ballsAt, lottery, drawAbilities, abilityInfo, newDiceRun, addThrow, replayRun, checkOwners, dieUp, fusePartners,
 } from "../public/js/engine/abilities.js";
 import { rollingDice, makeDuelFighter, computeDamage, damageMultipliers, moveSpeed } from "../public/js/engine/rules.js";
-import { powerAbilityFor, poiseMax, masteryUp } from "../public/js/engine/abilities.js";
+import { powerAbilityFor, poiseMax, masteryUp, rerollCost } from "../public/js/engine/abilities.js";
 import { WEAPONS } from "../public/js/engine/config.js";
 import { dicePoolForRating } from "../public/js/engine/dice.js";
 import { ATTRIBUTES, CONFIG } from "../public/js/engine/config.js";
@@ -44,7 +44,7 @@ test("three different Abilities are drawn, weighted by balls; fewer when the lot
   assert.deepEqual(drawAbilities(c, () => seq[i++]), ["fusion:STR", "explode:STR", "mastery:STR"]);
   // A draw near the top lands on the last ball (Carnage, from DEX 7).
   assert.equal(drawAbilities(c, () => 0.999, 1)[0], "carnage");
-  assert.deepEqual(drawAbilities(withRatings({ WIL: 6 }), Math.random), ["fusion:WIL"]);
+  assert.deepEqual(drawAbilities(withRatings({ WIL: 6 }), Math.random).sort(), ["adrenaline", "fusion:WIL"]);
   assert.deepEqual(drawAbilities(withRatings({}), Math.random), []);
   // Weighting: STR Fusion (16 of 31 balls) comes first about 52% of the time.
   let n = 0;
@@ -435,6 +435,77 @@ test("Brutal Dice: damage dice explode, and a fused pair counts double", () => {
   assert.equal(run.values.reduce((s, v) => s + v, 0), 31);
   const none = addThrow(newDiceRun([8, 8], ["DMG", "DMG"], { damage: true, brutal: false }), c, [5, 5]);
   assert.deepEqual(none.values, [5, 5], "without Brutal Dice nothing fuses");
+});
+
+test("everyday Abilities: balls from several sources add up", () => {
+  const c = withRatings({ CHA: 4 });
+  c.skills = { Disguise: 3, Incognito: 1, Gambling: 2 };
+  const balls = (id) => lottery(c).find((e) => e.id === id)?.balls || 0;
+  assert.equal(balls("quick-change"), 2 + 4 + 1, "CHA 4 (2) + Disguise 3 (4) + Incognito 1 (1)");
+  assert.equal(balls("practice-roll"), 1 + 2, "CHA 4 (1) + Gambling 2 (2)");
+  assert.equal(abilityInfo("quick-change").tag, "CHA · Disguise · Incognito");
+  const none = withRatings({});
+  assert.ok(!lottery(none).some((e) => ["quick-change", "adrenaline", "practice-roll", "sidestep"].includes(e.id)));
+  const step = withRatings({ REA: 6 });
+  step.skills = { Composure: 2 };
+  assert.equal(lottery(step).find((e) => e.id === "sidestep").balls, 3 + 2);
+});
+
+test("Practice Roll: the first check reroll each session costs 1", () => {
+  const c = withRatings({}, ["practice-roll"]);
+  assert.equal(rerollCost(c), 1);
+  assert.equal(rerollCost(c, { check: false }), 2, "damage rolls aren't checks");
+  c.practiceRollSpent = true;
+  assert.equal(rerollCost(c), 2);
+  assert.equal(rerollCost(withRatings({})), 2, "without the Ability");
+});
+
+test("Quick Change halves armor time; Adrenaline adds 2 Exertion at the start (capped)", () => {
+  const board = createBoard({ cols: 8, rows: 5 });
+  const john = makeDuelFighter({ id: "john", name: "John Doe", team: "pc", rating: 6 });
+  john.abilities = [{ id: "adrenaline", name: "Adrenaline", milestone: 1 }, { id: "quick-change", name: "Quick Change", milestone: 1 }];
+  john.items = [{ kind: "Armor", name: "Vest", amount: 1, uid: "vest", slot: "chest", color: null, points: [{ shape: "shell", threshold: 3 }] }];
+  const op = makeDuelFighter({ id: "op", name: "OP Johnson", team: "npc", rating: 1 });
+  const combat = new Combat({ board, fighters: [john, op], rng: () => 0.25, carryOver: true });
+  combat.place("john", { col: 1, row: 1 });
+  combat.place("op", { col: 6, row: 3 });
+  john.exertion.current = 0;
+  combat.begin();
+  assert.equal(john.exertion.current, 2, "0 + 2");
+  for (let t = 0; t < 30 && combat.state.pending?.unitId !== "john"; t += 0.05) combat.advance(0.05);
+  assert.equal(combat.choose("john", { id: "armor", slot: "chest", uid: "vest" }).ok, true);
+  assert.equal(combat.unit("john").action.timing.recovery, 5);
+});
+
+test("Sidestep: after a Dodge, hop to an open neighboring hex, never through a wall", () => {
+  const board = createBoard({ cols: 8, rows: 5 });
+  const john = makeDuelFighter({ id: "john", name: "John Doe", team: "pc", rating: 1 });
+  const op = makeDuelFighter({ id: "op", name: "OP Johnson", team: "npc", rating: 1 });
+  op.abilities = [{ id: "sidestep", name: "Sidestep", milestone: 1 }];
+  const combat = new Combat({ board, fighters: [john, op], rng: () => 0.25 });
+  combat.place("john", { col: 1, row: 2 });
+  combat.place("op", { col: 3, row: 2 });
+  const u = combat.unit("op");
+  const all = combat.sidestepHexes(u);
+  assert.equal(all.length, 6);
+  // A wall between OP and the hex to the east: that hex isn't offered.
+  const east = all.find((h) => h.col === 4 && h.row === 2) || all.find((h) => h.col === 4);
+  const a = hexCenter(board, { col: 3, row: 2 });
+  const b = hexCenter(board, east);
+  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+  const px = (-dy / len) * 30, py = (dx / len) * 30;
+  board.walls = [{ id: "w1", type: "wall", a: { x: mid.x + px, y: mid.y + py }, b: { x: mid.x - px, y: mid.y - py } }];
+  const blocked = combat.sidestepHexes(u);
+  assert.equal(blocked.length, 5);
+  assert.ok(!blocked.some((h) => h.col === east.col && h.row === east.row), "no hopping through the wall");
+  // The hop itself.
+  combat.state.pending = { type: "resolution", step: "sidestep", attackerId: "john", targetId: "op" };
+  combat.unit("john").awaitingResolution = true;
+  const to = blocked[0];
+  assert.equal(combat.answerSidestep(to).ok, true);
+  assert.deepEqual(combat.hexOf(u), to);
+  assert.equal(combat.answerSidestep(to).ok, false, "once only");
 });
 
 test("saved files keep an Ability's id (its effect) and old placeholder names", () => {

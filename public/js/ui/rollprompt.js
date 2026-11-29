@@ -158,7 +158,10 @@ export function promptKey() {
 // Reverence (players only, once awarded) "Spend 2 Reverence to Reroll"
 // clears the boxes for a fresh physical roll.
 // config: { title, subtitle, sides: [4, 4, 12], colors?: [css], preview(values) -> total|null,
-//           describe(values) -> text, reverence?: number|null, onReroll(), onSubmit(values), onAuto() }
+//           describe(values) -> text, reverence?: number|null, cost?: () => number (Practice Roll),
+//           onReroll(), onSubmit(values), onAuto() }
+const costOf = (config) => (typeof config.cost === "function" ? config.cost() : 2);
+const rerollLabel = (have, cost) => (have >= cost ? `Spend ${cost} Reverence to Reroll${cost < 2 ? " (Practice Roll)" : ""}` : `${cost} Reverence Required`);
 export function openPhysicalDice(config) {
   closePrompt();
   const node = document.createElement("section");
@@ -179,7 +182,7 @@ export function openPhysicalDice(config) {
       <div class="physical-dice">${fields}</div>
       <div class="vector-roll-summary"><div class="line"><span>Result</span><b data-total>enter every die</b></div><div class="note" data-describe>Roll your real dice, then type what each one shows.</div></div>
       <div class="vector-roll-actions">
-        ${config.reverence != null ? `<button class="secondary reroll" type="button" data-reroll ${config.reverence >= 2 ? "" : "disabled"}>${config.reverence >= 2 ? "Spend 2 Reverence to Reroll" : "2 Reverence Required"}</button>` : ""}
+        ${config.reverence != null ? `<button class="secondary reroll" type="button" data-reroll ${config.reverence >= costOf(config) ? "" : "disabled"}>${rerollLabel(config.reverence, costOf(config))}</button>` : ""}
         <button class="secondary" type="button" data-auto>Roll for Me Instead</button>
         <button class="complete" type="submit" disabled>Confirm Result</button>
       </div>
@@ -214,17 +217,19 @@ export function openPhysicalDice(config) {
     config.onSubmit(values);
   });
   node.querySelector("[data-auto]").addEventListener("click", () => { closePrompt(); config.onAuto(); });
-  // Reverence reroll: pay 2, clear the boxes, roll the real dice again.
+  // Reverence reroll: pay 2 (1 with Practice Roll), clear the boxes, roll the real dice again.
   let reverence = config.reverence;
   const rerollButton = node.querySelector("[data-reroll]");
   rerollButton?.addEventListener("click", () => {
-    if (reverence < 2) return;
-    reverence -= 2;
+    const cost = costOf(config);
+    if (reverence < cost) return;
+    reverence -= cost;
     config.onReroll?.();
     inputs.forEach((input) => { input.value = ""; });
     update();
-    node.querySelector("[data-describe]").textContent = `2 Reverence spent. Roll all your dice again and enter the new faces. (${reverence} left)`;
-    if (reverence < 2) rerollButton.remove(); // can't afford another: no reroll offered
+    node.querySelector("[data-describe]").textContent = `${cost} Reverence spent. Roll all your dice again and enter the new faces. (${reverence} left)`;
+    if (reverence < costOf(config)) rerollButton.remove(); // can't afford another: no reroll offered
+    else rerollButton.textContent = rerollLabel(reverence, costOf(config));
     inputs[0]?.focus();
   });
   document.body.append(node);

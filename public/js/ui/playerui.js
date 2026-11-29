@@ -6,7 +6,7 @@ import { ATTRIBUTE_NAMES } from "../engine/config.js";
 import { attributeCardData } from "../engine/attributeinfo.js";
 import { checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, corePenalty, exertionMax, rollingDice } from "../engine/rules.js";
-import { newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners } from "../engine/abilities.js";
+import { newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, rerollCost } from "../engine/abilities.js";
 import { abilityIcon } from "./abilityicons.js";
 import { ATTRIBUTE_COLORS } from "./attrcolors.js";
 import { spinDice } from "./die3d.js";
@@ -453,7 +453,10 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller }) {
       addThrow(run, c, results);
       if (run.pending) again(); else submit();
     };
-    const canReroll = () => (reverenceOf(getCharacter()) ?? 0) >= REROLL_COST;
+    // Practice Roll (Ability): the first check reroll each session costs 1.
+    const cost = () => rerollCost(getCharacter());
+    const spend = () => { const n = cost(); lobby.spendReverence(n, `reroll ${title}`, n === 1); };
+    const canReroll = () => (reverenceOf(getCharacter()) ?? 0) >= cost();
     const throwTitle = () => `${c.name} · ${title}${run.throws.length ? " 💥" : ""}`;
     const rollForMe = () => {
       const r = getRoller();
@@ -468,9 +471,9 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller }) {
         onSettled: (results) => {
           if (!canReroll()) { r.stop(); take(results, rollForMe); return; }
           showRollConfirm({
-            host: $("diceRollActions"), total: total(peek(results)), label: title, reverence: reverenceOf(getCharacter()),
+            host: $("diceRollActions"), total: total(peek(results)), label: title, reverence: reverenceOf(getCharacter()), cost: cost(),
             onConfirm: () => { r.stop(); take(results, rollForMe); },
-            onReroll: () => { lobby.spendReverence(REROLL_COST, `reroll ${title}`); rollForMe(); },
+            onReroll: () => { spend(); rollForMe(); },
           });
         },
       });
@@ -482,7 +485,8 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller }) {
         preview: (results) => `${title} ${total(peek(results))}`,
         describe: (results) => results.map((v, i) => `d${sides[i]} = ${v}`).join(" · "),
         reverence: canReroll() ? reverenceOf(getCharacter()) : null,
-        onReroll: () => lobby.spendReverence(REROLL_COST, `reroll ${title}`),
+        cost,
+        onReroll: spend,
         onSubmit: (results) => take(results, physical), onAuto: rollForMe,
       });
     };

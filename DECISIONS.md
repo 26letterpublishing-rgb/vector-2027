@@ -1811,6 +1811,20 @@ agreed with every default I proposed, plus his changes noted below.
   focus and the split. Test run: 30 Milestones, 74% on Attributes, DEX and
   REA at 16, 7 Abilities earned (before this change: 3).
 
+## Everyday ("meh") Abilities (2026-11-29)
+- Jason: "it's important to have lots of 'meh' abilities in the roster.
+  Maybe not with tons of balls, but little abilities that players see often
+  at early levels." Their balls come from **several sources that add up**
+  (an Attribute and one or two Skills, each with its own table, each capped
+  at its last level). The card's tag lists the sources.
+
+| Ability | Balls | Effect |
+|---|---|---|
+| Quick Change | CHA 3: 1 · 4: 2 + Disguise 1: 1 · 2: 2 · 3: 4 + Incognito 1: 1 · 2: 2 · 3: 4 | Armor on or off mid-fight takes 5 s instead of 10 (still Recovery). The warnings and the Abilities tab say 5 for that character. |
+| Adrenaline | WIL 3: 1 · 4: 2 + Self-Control 1: 1 · 2: 2 · 3: 4 | +2 Exertion at the start of each fight, never past the maximum. (Exertion carries over between real fights, so it matters there; Explore starts everyone full.) |
+| Practice Roll | CHA 4: 1 · 5: 2 + Gambling 1: 1 · 2: 2 · 3: 4 + Mathematics 1: 1 · 2: 2 · 3: 4 | The first Reverence reroll of a **check** each session costs 1 instead of 2 (Jason: all checks: To-Hit, Dodge and the GM's checks; not damage). The GM's Begin Session makes it available again; a fight writes "used" back to the party. The reroll buttons say "Spend 1 Reverence to Reroll (Practice Roll)". |
+| Sidestep | REA 4: 1 · 5: 2 · 6: 3 + Composure 1: 1 · 2: 2 · 3: 4 | After a successful Dodge, a prompt offers a button per open neighboring hex (↑ N, ↗ NE …) or Stay. An instant hop (Jason); the stopwatch and current action carry on. Never through a wall or closed door (Jason), never more than 1 level up or down, and not offered while the dodger is walking. |
+
 ## Skill levels under the Attributes (2026-11-29)
 - Jason: "I don't see skill levels in the side panels. I think these should
   show below attributes." The Attributes tab now lists every Skill a

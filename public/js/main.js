@@ -16,7 +16,7 @@ import {
   makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating, coreMarksLost,
   attributeDice, corePenalty, exertionMax, capDamage, canAim, gunTiming, drawSecondsOf, reloadSecondsOf, phaseShareOff,
 } from "./engine/rules.js";
-import { hasAbility, abilityInfo, fusePartners, poiseMax, STAGGER_SECONDS, drawAbilities, SPRINT } from "./engine/abilities.js";
+import { hasAbility, abilityInfo, fusePartners, poiseMax, STAGGER_SECONDS, drawAbilities, SPRINT, rerollCost, ownsAbility, QUICK_CHANGE_SECONDS } from "./engine/abilities.js";
 // Move and Sprint pick a hex the same way.
 const isMoveId = (id) => id === "move" || id === "sprint";
 import { newEndless, endlessHTML, takeReward, fastForward } from "./ui/endless.js";
@@ -193,6 +193,7 @@ function returnToLobby() {
       const c = combat.unit(unitId)?.character;
       if (!c || !roster[playerId]) continue;
       if (c.reverenceUnlocked) roster[playerId].reverence = c.reverence || 0;
+      if (c.practiceRollSpent) roster[playerId].practiceRollSpent = true; // Practice Roll used this session
       // HP and Exertion carry over to the next fight (until resting exists).
       roster[playerId].hp = { ...c.hp };
       if (roster[playerId].exertion) roster[playerId].exertion.current = c.exertion.current;
@@ -354,6 +355,9 @@ function handleIntent(seat, { action, args = {} }) {
     else error = answer(combat.submitRoll(results));
   } else if (action === "answerPoise") {
     error = !["poise-dodge", "poise-hit"].includes(p?.step) || p.targetId !== seat ? "That choice isn't yours." : answer(combat.answerPoise({ spend: Boolean(args.spend), ignore: Array.isArray(args.ignore) ? args.ignore.filter((w) => w === "interrupt" || w === "stagger") : [] }));
+  } else if (action === "answerSidestep") {
+    const h = args.hex && Number.isInteger(args.hex.col) && Number.isInteger(args.hex.row) ? { col: args.hex.col, row: args.hex.row } : null;
+    error = p?.step !== "sidestep" || p.targetId !== seat ? "That choice isn't yours." : answer(combat.answerSidestep(h));
   } else if (action === "spendReverence") {
     error = answer(combat.spendReverence(seat));
   } else if (action === "atbColor") {
@@ -391,7 +395,9 @@ function maybeStartRoll() {
   // affordable). The GM's NPCs never have Reverence.
   const isPlayer = roller_.team === "pc";
   const reverence = () => (roller_.reverenceUnlocked ? roller_.reverence || 0 : null);
-  const canReroll = () => isPlayer && (reverence() ?? 0) >= REROLL_COST;
+  // Practice Roll (Ability): the first check reroll each session costs 1.
+  const cost = () => rerollCost(roller_, { check: !spec.damage });
+  const canReroll = () => isPlayer && (reverence() ?? 0) >= cost();
   let finish = (results) => { app.rolling = false; combat.submitRoll(results); app.sig = ""; };
   // The player chose "Enter Physical Dice": type in real dice instead (and
   // for any dice that explode from them).
@@ -415,6 +421,7 @@ function maybeStartRoll() {
       preview: (results) => `${spec.purpose} ${combat.rollPreview(results)}`,
       describe: (results) => results.map((v, i) => `d${spec.sides[i]} = ${v}`).join(" · "),
       reverence: canReroll() ? reverence() : null,
+      cost,
       onReroll: () => combat.spendReverence(spec.roller),
       onSubmit: finish,
       // Changed their mind: throw the 3D dice after all.
@@ -452,11 +459,13 @@ function maybeStartRoll() {
         total: combat.rollPreview(results),
         label: spec.damage ? "Rolled damage" : spec.purpose,
         reverence: reverence(),
+        cost: cost(),
         onConfirm: () => { roller.stop(); finish(results); },
         onReroll: () => {
+          const n = cost();
           const spent = combat.spendReverence(spec.roller);
           // A phone's spend goes to the GM; its own count updates with the next sync.
-          if (guest && roller_.reverence >= 2) roller_.reverence -= 2;
+          if (guest && roller_.reverence >= n) { roller_.reverence -= n; if (n === 1) roller_.practiceRollSpent = true; }
           if (spent?.ok !== false) throwDice();
         },
       });
@@ -1354,6 +1363,40 @@ function openDamagePrompt(p) {
   });
 }
 
+// Sidestep (Ability): after a successful Dodge, hop 1 hex (or stay). Only the
+// open hexes are offered: no walls, closed doors or steep climbs.
+const COMPASS = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"];
+const ARROWS = { E: "→", SE: "↘", S: "↓", SW: "↙", W: "←", NW: "↖", N: "↑", NE: "↗" };
+function openSidestepPrompt(p) {
+  const target = combat.unit(p.targetId);
+  const hexes = combat.sidestepHexes(target);
+  const options = hexes.map((h) => {
+    const to = hexCenter(board, h);
+    const deg = (Math.atan2(to.y - target.pos.y, to.x - target.pos.x) * 180) / Math.PI;
+    const dir = COMPASS[(Math.round(deg / 45) + 8) % 8];
+    return { h, dir };
+  });
+  const CLOCKWISE = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  options.sort((a, b) => CLOCKWISE.indexOf(a.dir) - CLOCKWISE.indexOf(b.dir));
+  openPrompt({
+    kind: "sidestep", urgent: true,
+    key: `sidestep:${p.attackerId}:${p.targetId}:${p.batchId}`,
+    kicker: "Sidestep",
+    title: `${target.character.name} dodges: hop 1 hex?`,
+    target: "Pick a direction, or stay where you are. Your stopwatch and action carry on.",
+    extraHTML: `<div class="sidestep-dirs">${options.map((o) => `<button type="button" class="chip-btn go" data-side="${o.h.col},${o.h.row}">${ARROWS[o.dir]} ${o.dir}</button>`).join("")}</div>`,
+    onMount: (node) => node.querySelectorAll("[data-side]").forEach((b) => b.addEventListener("click", () => {
+      const [col, row] = b.dataset.side.split(",").map(Number);
+      closePrompt();
+      combat.answerSidestep({ col, row });
+      app.sig = "";
+    })),
+    confirmLabel: "Stay",
+    cancelLabel: null,
+    onConfirm: () => { combat.answerSidestep(null); app.sig = ""; },
+  });
+}
+
 // Poise Under Pressure: the target chooses whether to spend a Poise point.
 function openPoisePrompt(p) {
   const attacker = combat.unit(p.attackerId);
@@ -1419,7 +1462,9 @@ function syncPrompts() {
     if (promptKey() !== keyFor("damage")) openDamagePrompt(p);
   } else if (p?.type === "resolution" && (p.step === "poise-dodge" || p.step === "poise-hit") && controls(combat.unit(p.targetId)) && !paused) {
     if (promptKey() !== `poise:${p.attackerId}:${p.targetId}:${p.batchId}:${p.step}`) openPoisePrompt(p);
-  } else if (isPromptOpen("tohit") || isPromptOpen("defense") || isPromptOpen("damage") || isPromptOpen("poise")) closePrompt();
+  } else if (p?.type === "resolution" && p.step === "sidestep" && controls(combat.unit(p.targetId)) && !paused) {
+    if (promptKey() !== `sidestep:${p.attackerId}:${p.targetId}:${p.batchId}`) openSidestepPrompt(p);
+  } else if (isPromptOpen("tohit") || isPromptOpen("defense") || isPromptOpen("damage") || isPromptOpen("poise") || isPromptOpen("sidestep")) closePrompt();
 }
 
 function watchHTML() {
@@ -2076,6 +2121,8 @@ function fightingUnit() {
   if (guest) return app.fightLive && guest.seat ? combat.unit(guest.seat) : null;
   return sheetUnit() || null;
 }
+// Armor mid-fight: 10 s, or 5 s with Quick Change (Ability).
+const armorSeconds = (c) => (ownsAbility(c, "quick-change") ? QUICK_CHANGE_SECONDS : ARMOR_RULES.changeSeconds);
 function changeArmor(slot, uid) {
   if (!canChangeArmor()) return;
   // Armor mid-fight: 10 s, all Recovery, on this fighter's turn (Jason,
@@ -2083,16 +2130,17 @@ function changeArmor(slot, uid) {
   const fighting = ARMOR_SLOTS.includes(slot) ? fightingUnit() : null;
   if (fighting) {
     const p = combat.state.pending;
+    const secs = armorSeconds(fighting.character);
     if (p?.type !== "decision" || p.unitId !== fighting.id) {
-      showNotice("Wait for your turn", `Putting on or taking off armor takes ${ARMOR_RULES.changeSeconds} seconds, so it's an action: do it when ${fighting.character.name}'s Decision is full.`, "#ffcf42", fighting.character.name);
+      showNotice("Wait for your turn", `Putting on or taking off armor takes ${secs} seconds, so it's an action: do it when ${fighting.character.name}'s Decision is full.`, "#ffcf42", fighting.character.name);
       return;
     }
     const item = uid && (fighting.character.items || []).find((i) => i.uid === uid);
     const worn = fighting.character.worn?.[slot] && (fighting.character.items || []).find((i) => i.uid === fighting.character.worn[slot]);
     confirmBox({
-      kicker: `${ARMOR_RULES.changeSeconds} seconds`,
+      kicker: `${secs} seconds${secs < ARMOR_RULES.changeSeconds ? " (Quick Change)" : ""}`,
       title: item ? `Put on the ${item.name}?` : `Take off the ${worn?.name || "armor"}?`,
-      text: `⚠️ This uses your turn and takes ${ARMOR_RULES.changeSeconds} seconds. It all counts as Recovery: you can't stop partway, and any hit on you meanwhile counts ×2. The armor ${item ? "protects you" : "comes off"} once the ${ARMOR_RULES.changeSeconds} seconds are up.`,
+      text: `⚠️ This uses your turn and takes ${secs} seconds. It all counts as Recovery: you can't stop partway, and any hit on you meanwhile counts ×2. The armor ${item ? "protects you" : "comes off"} once the ${secs} seconds are up.`,
       yes: item ? "Put it on" : "Take it off", no: "Not now", color: "#ffcf42",
       onYes: () => {
         const result = combat.choose(fighting.id, { id: "armor", slot, uid: uid || null });
@@ -2121,7 +2169,7 @@ function fightEquip(playerId, message) {
   const busy = gunBusyError(unit, message.slot, message.uid || null);
   if (busy) return host.toPlayers({ type: "shop-error", text: busy }, playerId);
   // Seated fighters change armor as a 10 s action, not from here.
-  if (unit && ARMOR_SLOTS.includes(message.slot)) return host.toPlayers({ type: "shop-error", text: `Armor takes ${ARMOR_RULES.changeSeconds} seconds mid-fight: do it on your turn.` }, playerId);
+  if (unit && ARMOR_SLOTS.includes(message.slot)) return host.toPlayers({ type: "shop-error", text: `Armor takes ${armorSeconds(unit.character)} seconds mid-fight: do it on your turn.` }, playerId);
   const result = wearItem(rc, message.slot, message.uid || null);
   if (!result.ok) return host.toPlayers({ type: "shop-error", text: result.error }, playerId);
   writeRoster(roster);
@@ -2186,7 +2234,7 @@ function equipmentHTML(c) {
   const otherRow = (i) => `<div class="equip-item">${art(i)}<b>${escapeHtml(i.name)}</b><small>${i.ammo ? `${i.amount} round${i.amount === 1 ? "" : "s"}` : i.amount > 1 ? `×${i.amount}` : ""}${i.kind && i.kind !== "Item" ? ` ${escapeHtml(i.kind)}` : ""}</small></div>`;
   // The warning (Jason: "There should be a warning to the players about this").
   const lockNote = mine && fightingUnit()
-    ? `<div class="equip-lock">⏱️ Mid-fight, putting armor on or taking it off takes <b>${ARMOR_RULES.changeSeconds} seconds</b> per piece. It uses your turn and counts as Recovery (hits on you are ×2). Holstering a gun is instant.</div>`
+    ? `<div class="equip-lock">⏱️ Mid-fight, putting armor on or taking it off takes <b>${armorSeconds(fightingUnit().character)} seconds</b> per piece. It uses your turn and counts as Recovery (hits on you are ×2). Holstering a gun is instant.</div>`
     : "";
   return `<div class="setting"><div>Karma${exploreShop() ? "<small>Explore Features only: every fighter has 9,999 Karma and deliveries take 5 seconds.</small>" : ""}</div><div><b>${view.karma || 0}</b></div></div>
     ${shopper ? `<button type="button" class="cm-shop-btn" data-shop>${cartMartLogoSVG(64)}<span>${cartMartWordmark()}<small>Shop Cart Mart · drone delivery to wherever you are!</small></span></button>` : ""}
@@ -2675,7 +2723,7 @@ function otherActionsHTML(c) {
     hasGun ? `<div>Draw <b>${GUN_RULES.drawSeconds}s (UltraLight 0.25s) · counts as Recovery</b><small class="calc">Get a holstered gun into your hand early, so Fire Gun skips the draw time.</small></div>` : "",
     hasGun ? `<div>Reload <b>${GUN_RULES.reloadSeconds}s · counts as Recovery</b><small class="calc">Or tick "Reload after" when you fire to add it to that shot's Recovery.</small></div>` : "",
     `<div>Hold <b>wait at ${CONFIG.holdDecisionPercent}%</b><small class="calc">Let others act first; End Hold to choose.</small></div>`,
-    `<div>Armor <b>${ARMOR_RULES.changeSeconds}s per piece mid-fight · counts as Recovery</b><small class="calc">Put on or take off armor from the Equipment tab on your turn. Instant between fights.</small></div>`,
+    `<div>Armor <b>${armorSeconds(c)}s per piece mid-fight · counts as Recovery</b><small class="calc">Put on or take off armor from the Equipment tab on your turn. Instant between fights.</small></div>`,
   ].filter(Boolean).join("");
   return `<div class="vital"><div class="vital-head"><strong>Other actions</strong><span>${hasGun ? "Move · Draw · Reload · Hold" : "Move · Hold"}</span></div><div class="rows">${rows}</div></div>`;
 }
@@ -2993,6 +3041,7 @@ function waitingText() {
     "damage-confirm": [p.attackerId, "ROLL DAMAGE"],
     "poise-dodge": [p.targetId, "SPEND POISE?"],
     "poise-hit": [p.targetId, "SPEND POISE?"],
+    sidestep: [p.targetId, "SIDESTEP?"],
   };
   const step = steps[p.step];
   if (step) return { main: `WAITING · ${name(step[0])}`, sub: step[1] };
@@ -3251,6 +3300,7 @@ async function startGuest(name) {
   combat.chooseExertion = (spend, opts = {}) => answered("chooseExertion", { spend, negateCore: Boolean(opts.negateCore) });
   combat.confirmDamageRoll = (spend = 0) => answered("confirmDamageRoll", { spend });
   combat.answerPoise = (choice = {}) => answered("answerPoise", choice);
+  combat.answerSidestep = (hex = null) => answered("answerSidestep", { hex });
   combat.submitRoll = (results) => send("submitRoll", { results });
   combat.spendReverence = (unitId) => send("spendReverence", { unitId });
   combat.place = () => false;

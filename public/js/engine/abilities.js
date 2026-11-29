@@ -116,6 +116,50 @@ Object.assign(SKILL_ABILITIES, {
     text: "A critical hit rolls twice as many damage dice (every die, added ones included), on top of the ×2 Critical multiplier.",
   },
 });
+// Small, everyday Abilities (Jason, 2026-11-29: "lots of 'meh' abilities in
+// the roster ... little abilities that players see often at early levels").
+// Their balls come from several sources that add up: `sources`, each an
+// Attribute Rating or a Skill level with its own table.
+Object.assign(SKILL_ABILITIES, {
+  "quick-change": {
+    title: "Quick Change", attr: "CHA", requires: {},
+    sources: [{ rating: "CHA", balls: { 3: 1, 4: 2 } }, { skill: "Disguise", balls: { 1: 1, 2: 2, 3: 4 } }, { skill: "Incognito", balls: { 1: 1, 2: 2, 3: 4 } }],
+    text: "Putting on or taking off armor mid-fight takes 5 seconds instead of 10.",
+  },
+  adrenaline: {
+    title: "Adrenaline", attr: "WIL", requires: {},
+    sources: [{ rating: "WIL", balls: { 3: 1, 4: 2 } }, { skill: "Self-Control", balls: { 1: 1, 2: 2, 3: 4 } }],
+    text: "Gain +2 Exertion at the start of each fight (never past your maximum).",
+  },
+  "practice-roll": {
+    title: "Practice Roll", attr: "CHA", requires: {},
+    sources: [{ rating: "CHA", balls: { 4: 1, 5: 2 } }, { skill: "Gambling", balls: { 1: 1, 2: 2, 3: 4 } }, { skill: "Mathematics", balls: { 1: 1, 2: 2, 3: 4 } }],
+    text: "The first time each session you spend Reverence to reroll a check (To-Hit, Dodge or a GM's check), it costs 1 instead of 2.",
+  },
+  sidestep: {
+    title: "Sidestep", attr: "REA", requires: {},
+    sources: [{ rating: "REA", balls: { 4: 1, 5: 2, 6: 3 } }, { skill: "Composure", balls: { 1: 1, 2: 2, 3: 4 } }],
+    text: "After you Dodge an attack, you may hop 1 hex in any direction at once. Your stopwatch and action carry on.",
+  },
+});
+export const QUICK_CHANGE_SECONDS = 5;
+export const ADRENALINE_EXERTION = 2;
+
+// Practice Roll: what a check's Reverence reroll costs this character now.
+export function rerollCost(character, { check = true } = {}) {
+  return check && ownsAbility(character, "practice-roll") && !character.practiceRollSpent ? 1 : 2;
+}
+
+// Balls from an Ability's sources (each table capped at its last level).
+function sourceBalls(character, s) {
+  return s.sources.reduce((sum, src) => {
+    const level = src.skill ? skillLevel(character, src.skill) : attributeRating(character, src.rating);
+    let n = 0;
+    for (const [r, b] of Object.entries(src.balls)) if (level >= Number(r)) n = b;
+    return sum + n;
+  }, 0);
+}
+
 export const CARNAGE_POINTS = 5;
 // Weapon Mastery: one size bigger, but never past d12 (Jason: "Avoid having d20's the max").
 export const masteryUp = (sides) => (sides >= 12 ? sides : sides + 2);
@@ -145,6 +189,10 @@ const CARD_RULES = {
   "mega-melee": ["Spend Exertion before melee damage", "Its own multiplier: +0.5 per point", "Stacks · Punch and blades"],
   stagger: ["Critical Melee hits stagger", "Target's stopwatch stops for 2 s", "Punch and blades"],
   poise: ["1 Poise point per 2 Composure", "Ignore a Stagger or an interrupt", "Or cancel the phase multiplier on a failed Dodge"],
+  "quick-change": ["Armor on or off mid-fight", "takes 5 seconds instead of 10", "Still counts as Recovery"],
+  adrenaline: ["+2 Exertion at the start", "of every fight", "Never past your maximum"],
+  "practice-roll": ["First check reroll each session", "costs 1 Reverence, not 2", "To-Hit, Dodge and GM checks"],
+  sidestep: ["After a successful Dodge", "hop 1 hex any way, at once", "Your action carries on"],
   carnage: ["+1 weapon die per 5 points you beat the Dodge", "Size of the weapon's biggest die", "Rockets: beat the number to land"],
   shrapnel: ["Each die that explodes on To-Hit", "adds 1 weapon damage die", "Needs any Dice Explosions!"],
   shatterpoint: ["Each fused pair on To-Hit", "adds 1d20 to the damage", "Needs any Die Fusion"],
@@ -162,7 +210,10 @@ export const abilityId = (kind, attr) => `${kind}:${attr}`;
 // 1") and anything unknown come back as a plain name with no effect.
 export function abilityInfo(idOrName) {
   const s = SKILL_ABILITIES[idOrName];
-  if (s) return { id: idOrName, kind: idOrName, attr: s.attr, skill: s.skill, pool: "universal", name: s.title, text: s.text, rules: CARD_RULES[idOrName], tag: s.skill ? `${s.skill} Skill` : `${s.rating} Attribute` };
+  if (s) {
+    const tag = s.sources ? s.sources.map((src) => src.skill || src.rating).join(" · ") : s.skill ? `${s.skill} Skill` : `${s.rating} Attribute`;
+    return { id: idOrName, kind: idOrName, attr: s.attr, skill: s.skill, pool: "universal", name: s.title, text: s.text, rules: CARD_RULES[idOrName], tag };
+  }
   const [kind, attr] = String(idOrName || "").split(":");
   const u = UNIVERSAL[kind];
   if (u && ATTRIBUTES.includes(attr)) {
@@ -205,7 +256,7 @@ export function lottery(character) {
     if (!Object.entries(s.requires).every(([a, r]) => attributeRating(character, a) >= r)) continue;
     if (!Object.entries(s.requiresSkills || {}).every(([k, r]) => skillLevel(character, k) >= r)) continue;
     if (s.needs && !s.needs(character)) continue;
-    const balls = ballsAt(id, s.skill ? skillLevel(character, s.skill) : attributeRating(character, s.rating));
+    const balls = s.sources ? sourceBalls(character, s) : ballsAt(id, s.skill ? skillLevel(character, s.skill) : attributeRating(character, s.rating));
     if (balls > 0) list.push({ id, balls });
   }
   return list;

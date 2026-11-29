@@ -18,7 +18,7 @@ import {
   canAim, rangePenalty, hexesBetween, aimDice, aimModifier, gunTiming, soloGunTiming, strengthMultiplier,
   drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming, makeDuelFighter, rollingDice,
 } from "./rules.js";
-import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp } from "./abilities.js";
+import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost } from "./abilities.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear, lineOfSight, heightOf, neighbors } from "./terrain.js";
@@ -309,6 +309,12 @@ export class Combat {
         c.exertion.max = exertionMax(c);
         c.exertion.current = Math.max(0, Math.min(c.exertion.current ?? c.exertion.max, c.exertion.max));
       } else restoreFighter(c);
+      // Adrenaline (Ability): +2 Exertion at the start of the fight, up to the maximum.
+      if (ownsAbility(c, "adrenaline") && c.exertion.current < c.exertion.max) {
+        const before = c.exertion.current;
+        c.exertion.current = Math.min(c.exertion.max, before + ADRENALINE_EXERTION);
+        this.log(`${c.name}: Adrenaline! +${c.exertion.current - before} Exertion (${c.exertion.current}/${c.exertion.max}).`, { kind: "action", unitId: unit.id });
+      }
       // Guns already owned start the fight holstered (free hips only).
       autoHolster(c);
       Object.assign(unit, freshCombatFields(), { pos: unit.pos, facing: unit.facing });
@@ -946,7 +952,9 @@ export class Combat {
       if (uid && (!item || item.slot !== slot)) return { ok: false, error: "That doesn't go there." };
       if (!uid && !c.worn?.[slot]) return { ok: false, error: "Nothing to take off there." };
       if (uid && c.worn?.[slot] === uid) return { ok: false, error: "You're already wearing that." };
-      const timing = recoveryOnlyTiming(ARMOR_RULES.changeSeconds, uid ? "Put on armor" : "Take off armor");
+      // Quick Change (Ability): 5 seconds instead of 10.
+      const seconds = ownsAbility(c, "quick-change") ? QUICK_CHANGE_SECONDS : ARMOR_RULES.changeSeconds;
+      const timing = recoveryOnlyTiming(seconds, uid ? "Put on armor" : "Take off armor");
       unit.action = { id: "armor", slot, uid, timing: phaseSeconds(timing), detail: timing };
       unit.atb = 0;
       startPhase = "recovery";
@@ -1492,16 +1500,19 @@ export class Combat {
   // Reverence (Spaceship Architect's meta-currency): a PC spends 2 to reroll
   // the dice they are rolling right now. PCs only (the GM/NPCs never have
   // it), and only once the GM has awarded some (reverenceUnlocked).
-  spendReverence(unitId, cost = 2) {
+  spendReverence(unitId) {
     const p = this.state.pending;
     const spec = this.rollSpec();
     const unit = this.unit(unitId);
     const c = unit?.character;
     if (!spec || spec.roller !== unitId || p?.type !== "resolution") return { ok: false, error: "There is no roll of yours to reroll." };
     if (c.team !== "pc" || !c.reverenceUnlocked) return { ok: false, error: "No Reverence." };
+    // Practice Roll (Ability): the first check reroll each session costs 1.
+    const cost = rerollCost(c, { check: !spec.damage });
     if ((c.reverence || 0) < cost) return { ok: false, error: `${cost} Reverence needed.` };
     c.reverence -= cost;
-    this.log(`${c.name} spends ${cost} Reverence to reroll ${spec.purpose}.`, { kind: "action", unitId });
+    if (cost === 1) c.practiceRollSpent = true;
+    this.log(`${c.name} spends ${cost} Reverence to reroll ${spec.purpose}${cost === 1 ? " (Practice Roll)" : ""}.`, { kind: "action", unitId });
     this.emit({ type: "reverence", unitId, left: c.reverence });
     return { ok: true };
   }
@@ -1585,6 +1596,12 @@ export class Combat {
         this.log(outcome.criticalFailure ? `${A.name} → ${verb} CRITICAL FAIL` : `${T.name} dodges.`, {
           kind: "miss", unitId: A.id, detail: [vs + (outcome.criticalFailure ? ` · DEF ≥ 2×ATK` : "")],
         });
+        // Sidestep (Ability): the dodger may hop 1 hex at once.
+        if (this.sidestepHexes(target).length) {
+          p.step = "sidestep";
+          this.emit({ type: "pending", pending: p });
+          return true;
+        }
         this.afterAttack(attacker);
         return true;
       }
@@ -1636,6 +1653,40 @@ export class Combat {
       return true;
     }
     return false;
+  }
+
+  // Sidestep (Ability): the hexes a dodger may hop to: next to them, on the
+  // map, no wall or closed door in between (Jason: it mustn't let anyone
+  // walk through walls), within 1 level of height. None while they're
+  // walking (it would fight their Move) or down.
+  sidestepHexes(unit) {
+    if (!unit?.pos || unit.defeated || !ownsAbility(unit.character, "sidestep")) return [];
+    if (unit.action?.id === "move" && ["preparation", "execution"].includes(unit.phase)) return [];
+    const here = this.hexOf(unit);
+    return neighbors(this.board, here).filter((h) => {
+      const to = hexCenter(this.board, h);
+      return levelGapOk(this.board, here, h) && punchClear(this.board, unit.pos, to, this.state.openedDoors || {});
+    });
+  }
+
+  // The dodger answers the Sidestep prompt: a hex from sidestepHexes, or null to stay.
+  answerSidestep(hex = null) {
+    const p = this.state.pending;
+    if (p?.type !== "resolution" || p.step !== "sidestep") return { ok: false, error: "No Sidestep to take." };
+    const attacker = this.unit(p.attackerId);
+    const target = this.unit(p.targetId);
+    if (hex) {
+      const ok = this.sidestepHexes(target).find((h) => sameHex(h, hex));
+      if (!ok) return { ok: false, error: "You can't Sidestep there." };
+      const from = this.hexOf(target);
+      target.pos = hexCenter(this.board, ok);
+      this.layoutHex(from);
+      this.layoutHex(ok);
+      this.log(`${target.character.name} sidesteps.`, { kind: "move", unitId: target.id });
+      this.emit({ type: "sidestep", unitId: target.id, to: { ...target.pos } });
+    }
+    this.afterAttack(attacker);
+    return { ok: true };
   }
 
   // Interrupt and/or Stagger after a hit, in that order.

@@ -615,6 +615,9 @@ body.guest #viewGm, body.guest .gm-only, body.guest .pc-pill { display: none; }
 .vsheet .character-die-choice.can-buy:hover { transform: translateY(-1px); box-shadow: 0 0 16px rgba(74, 222, 128, .45); }
 .sheet-h { margin: 14px 0 6px; font: 600 11px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--green); }
 .skill-xp-list { display: flex; flex-direction: column; gap: 4px; }
+/* Sidestep prompt: one button per open direction. */
+.sidestep-dirs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.sidestep-dirs .chip-btn { min-width: 64px; font-size: 13px; }
 /* Read-only Skill levels under the Attributes (GM, Explore, fights). */
 .skill-groups { display: grid; gap: 6px; }
 .skill-group { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 6px; align-items: start; }

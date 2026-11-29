@@ -12,7 +12,7 @@
 //                { type: "gift", kind, amount, text } the GM gave you something
 //                { type: "message", text }           a message from the GM
 import { createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName } from "../engine/creation.js";
-import { drawAbilities, abilityInfo, replayRun } from "../engine/abilities.js";
+import { drawAbilities, abilityInfo, replayRun, ownsAbility } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS } from "../engine/config.js";
 import { checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, corePenalty, restoreFighter, rollingDice } from "../engine/rules.js";
@@ -293,6 +293,7 @@ export class LobbyHost {
     for (const c of Object.values(this.characters)) {
       c.network ||= newNetwork();
       drops[c.name] = { drop: sessionDrop(c.network), credit: creditTick(c.network, c.karma) };
+      delete c.practiceRollSpent; // Practice Roll: a new session, a new cheap reroll
     }
     this.save();
     this.broadcast();
@@ -374,9 +375,14 @@ export class LobbyHost {
     }
     if (message.type === "spend-reverence") {
       const c = this.characters[playerId];
-      const n = Math.floor(Number(message.amount) || 0);
+      let n = Math.floor(Number(message.amount) || 0);
+      // Practice Roll: a 1-point reroll only once a session, and only with the Ability.
+      if (n === 1 && message.practice) {
+        if (!ownsAbility(c, "practice-roll") || c.practiceRollSpent) n = 0;
+      }
       if (c?.reverenceUnlocked && n > 0 && (c.reverence || 0) >= n) {
         c.reverence -= n;
+        if (message.practice && n === 1) c.practiceRollSpent = true;
         this.save();
         this.broadcast();
         this.onChange();
@@ -636,10 +642,11 @@ export class LobbyGuest {
   }
 
   // Spend Reverence (a reroll). Shown at once here; the GM keeps the real count.
-  spendReverence(amount, reason) {
+  // practice: Practice Roll's cheaper first reroll of the session.
+  spendReverence(amount, reason, practice = false) {
     const c = this.character;
-    if (c && (c.reverence || 0) >= amount) c.reverence -= amount;
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "spend-reverence", amount, reason } })
+    if (c && (c.reverence || 0) >= amount) { c.reverence -= amount; if (practice) c.practiceRollSpent = true; }
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "spend-reverence", amount, reason, practice } })
       .catch((error) => this.handlers.onError?.(error.message));
   }
 

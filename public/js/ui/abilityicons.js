@@ -21,6 +21,15 @@ const ICONS = {
   // A steady figure balanced on a point, with a shield of calm.
   poise: svg(`<path d="M32 6c10 4 18 4 22 4 0 22-8 38-22 48C18 48 10 32 10 10c4 0 12 0 22-4z" fill="currentColor" fill-opacity=".14"/>
     <circle cx="32" cy="20" r="4"/><path d="M32 24v14M22 30h20M32 38l-6 10M32 38l6 10"/><path d="M20 52h24" stroke-width="2"/>`),
+  // Quick Change: a vest with a fast-forward arrow.
+  "quick-change": svg(`<path d="M20 10l6 4h12l6-4 8 8-6 6v28H18V24l-6-6z" fill="currentColor" fill-opacity=".2"/><path d="M26 14l6 8 6-8"/><path d="M24 34l8 6-8 6zM34 34l8 6-8 6z" fill="currentColor"/>`),
+  // Adrenaline: a heart with a jolt through it.
+  adrenaline: svg(`<path d="M32 54C14 42 8 32 8 22c0-7 5-12 12-12 5 0 9 3 12 7 3-4 7-7 12-7 7 0 12 5 12 12 0 10-6 20-24 32z" fill="currentColor" fill-opacity=".2"/><path d="M6 32h14l5-10 7 20 6-14 4 4h16" stroke-width="3"/>`),
+  // Practice Roll: a die with a curled "again" arrow.
+  "practice-roll": svg(`<rect x="10" y="22" width="26" height="26" rx="5" fill="currentColor" fill-opacity=".2"/><circle cx="18" cy="30" r="2" fill="currentColor"/><circle cx="28" cy="40" r="2" fill="currentColor"/>
+    <path d="M40 14c8 0 14 6 14 14s-6 14-14 14"/><path d="M36 10l6 4-6 4" fill="currentColor"/>`),
+  // Sidestep: a figure hopping aside, with a dodged line.
+  sidestep: svg(`<circle cx="40" cy="14" r="5"/><path d="M40 19v14l-6 10M40 33l6 10M32 26h16"/><path d="M6 22h18M6 32h14M6 42h18" stroke-width="2" opacity=".6"/><path d="M24 50l10 0" stroke-width="2"/><path d="M14 8l-6 6 6 6" stroke-width="2.5"/>`),
   // Carnage: a pile of dice spilling out of a slash.
   carnage: svg(`<path d="M8 50L54 8" stroke-width="4"/><rect x="10" y="28" width="14" height="14" rx="3" transform="rotate(-15 17 35)" fill="currentColor" fill-opacity=".2"/>
     <rect x="26" y="40" width="14" height="14" rx="3" transform="rotate(12 33 47)" fill="currentColor" fill-opacity=".2"/><rect x="42" y="30" width="14" height="14" rx="3" transform="rotate(-8 49 37)" fill="currentColor" fill-opacity=".2"/>
