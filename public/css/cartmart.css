@@ -196,6 +196,94 @@
 }
 body.reduced .cm-deliv-drone, body.reduced .cm-deliv-box, body.reduced .cm-tether, body.reduced .cm-deliv-ding, body.reduced .cm-deliv-sparkles i { animation-duration: .01s; animation-delay: 0s; }
 
+/* ---- Cart Mart Prime (Jason, 2026-11-28): royal purple and gold. ---- */
+.cm-prime-badge { display: inline-block; margin-left: 6px; padding: 2px 8px 3px; border-radius: 999px; font: italic 900 13px/1 "Segoe UI", Arial, sans-serif; letter-spacing: .02em;
+  color: #3b0764; background: linear-gradient(180deg, #fde68a, #f59e0b); box-shadow: 0 0 10px rgba(251, 191, 36, .6); }
+.cm-prime.member { background: linear-gradient(90deg, #6d28d9, #a855f7); }
+.cm-prime-mini { display: inline-block; padding: 0 5px; border-radius: 4px; font: italic 900 10px/1.5 "Segoe UI", Arial, sans-serif; color: #3b0764; background: #fcd34d; vertical-align: 1px; }
+.cm-prime-eta { color: #6d28d9; }
+.cm-eta s, .cm-summary s { color: #9ca3af; }
+.cm-prime-word { font: 900 22px/1 "Segoe UI", Arial, sans-serif; color: #fff; letter-spacing: -.02em; white-space: nowrap; }
+.cm-prime-word b { color: var(--cm-orange); }
+.cm-prime-word i { color: #fcd34d; font-style: italic; text-shadow: 0 0 12px rgba(252, 211, 77, .7); }
+.cm-prime-word.big { font-size: 38px; }
+.cm-prime-offer { display: grid; gap: 6px; width: calc(100% - 20px); margin: 10px 10px 0; padding: 14px 16px; border: 0; border-radius: 14px; text-align: left; cursor: pointer; color: #f5f3ff;
+  background: linear-gradient(120deg, #3b0764, #6d28d9 55%, #a855f7); box-shadow: 0 0 0 2px #fcd34d, 0 8px 24px rgba(109, 40, 217, .45); font-size: 14px; animation: cmShine 3s ease-in-out infinite; }
+.cm-prime-offer b { color: #fcd34d; }
+@keyframes cmShine { 50% { box-shadow: 0 0 0 2px #fde68a, 0 8px 32px rgba(168, 85, 247, .75); } }
+.cm-prime-status { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; width: calc(100% - 20px); margin: 10px 10px 0; padding: 10px 12px; border: 0; border-radius: 12px; cursor: pointer; text-align: left;
+  background: linear-gradient(90deg, #3b0764, #6d28d9); color: #ede9fe; font-size: 13px; }
+.cm-prime-status b { color: #fcd34d; }
+.cm-pp { display: grid; gap: 14px; padding: 0 0 16px; }
+.cm-pp-hero { position: relative; overflow: hidden; display: grid; justify-items: center; gap: 4px; padding: 18px 16px 20px; text-align: center; color: #ede9fe;
+  background: radial-gradient(circle at 50% 30%, #7c3aed, #3b0764 75%); }
+.cm-pp-hero p { margin: 0; font-size: 15px; }
+.cm-pp-burst { position: absolute; inset: -50%; background: repeating-conic-gradient(rgba(252, 211, 77, .14) 0 10deg, transparent 10deg 20deg); animation: cmSpinSlow 18s linear infinite; }
+@keyframes cmSpinSlow { to { transform: rotate(360deg); } }
+.cm-pp-hero > * { position: relative; }
+.cm-pp-drone { width: 130px; animation: cmHover 1.4s ease-in-out infinite; }
+.cm-pp.welcome .cm-pp-hero { animation: cmPop .6s cubic-bezier(.2, 1.6, .4, 1) both; }
+.cm-pp-perks { list-style: none; margin: 0 10px; padding: 0; display: grid; gap: 8px; }
+.cm-pp-perks li { display: grid; grid-template-columns: 30px 1fr; gap: 2px 8px; padding: 12px; border-radius: 12px; background: #fff; font-size: 14px; color: #3b4044; }
+.cm-pp-perks li span { grid-row: span 2; font-size: 22px; }
+.cm-pp-perks li b { color: var(--cm-ink); }
+.cm-pp-examples { margin: 0 10px; padding: 12px; border-radius: 12px; background: #fff; display: grid; gap: 6px; }
+.cm-pp-examples h3 { margin: 0 0 2px; font-size: 16px; }
+.cm-pp-row { display: grid; grid-template-columns: 52px 1fr auto auto auto; align-items: center; gap: 8px; font-size: 13px; }
+.cm-pp-art .cm-art { width: 52px; }
+.cm-pp-row s { color: #9ca3af; } .cm-pp-arrow { color: #a855f7; font-weight: 900; } .cm-pp-row em { font-style: normal; font-weight: 800; color: #6d28d9; }
+.cm-pp-member { margin: 0 10px; padding: 12px; border-radius: 12px; background: #f5f3ff; color: #3b0764; font-size: 14px; text-align: center; }
+.cm-pp > .cm-buy, .cm-pp > .cm-ghost, .cm-pp > .cm-warn { width: auto; margin: 0 10px; }
+.cm-pp-join { background: linear-gradient(180deg, #fde68a, #f59e0b) !important; box-shadow: 0 3px 0 #b45309 !important; color: #3b0764 !important; }
+/* The tiny, greyed-out cancel button (Jason: "a tiny small grayed out button"). */
+.cm-fine { font-size: 9px; color: #b6babd; }
+.cm-prime-cancel { border: 0; background: none; padding: 0; font-size: 9px; color: #c4c8cb; text-decoration: underline; cursor: pointer; }
+/* "Are you sure?" */
+.cm-modal { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 16px; background: rgba(15, 17, 17, .6); backdrop-filter: blur(3px); animation: cmFade .2s ease-out both; }
+.cm-modal-card { width: min(380px, 100%); display: grid; justify-items: center; gap: 10px; padding: 20px 18px; border-radius: 20px; background: #fff; text-align: center; animation: cmPop .45s cubic-bezier(.2, 1.5, .4, 1) both; }
+.cm-modal-card h2 { margin: 0; font-size: 22px; } .cm-modal-card p { margin: 0; color: #3b4044; font-size: 14px; }
+.cm-modal-btns { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; margin-top: 6px; }
+.cm-noway { flex: 1; max-width: 240px; padding: 18px 10px; border: 0; border-radius: 999px; cursor: pointer; font: italic 900 26px/1 "Segoe UI", Arial, sans-serif; letter-spacing: .02em; color: #fff;
+  background: linear-gradient(90deg, #ff6f59, #ff3fa4, #a855f7, #3b82f6, #22c55e, #fcd34d, #ff6f59); background-size: 300% 100%;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, .25); box-shadow: 0 0 18px rgba(255, 63, 164, .8), 0 0 40px rgba(168, 85, 247, .6);
+  animation: cmNoWay .9s ease-in-out infinite, cmRainbow 2.5s linear infinite; }
+@keyframes cmNoWay { 0%, 100% { transform: scale(1); box-shadow: 0 0 18px rgba(255, 63, 164, .8), 0 0 40px rgba(168, 85, 247, .6); } 50% { transform: scale(1.09) rotate(-1.5deg); box-shadow: 0 0 30px rgba(252, 211, 77, 1), 0 0 70px rgba(255, 63, 164, .9); } }
+@keyframes cmRainbow { to { background-position: 300% 0; } }
+.cm-meek { flex: none; border: 0; background: none; padding: 4px; font-size: 10px; color: #e2e4e6; cursor: pointer; }
+.cm-meek:hover { color: #c9cccf; }
+/* The goodbye: rain, a crying drone, a letter, and the mandatory exit form. */
+.cm-body.sad { background: #e6e8ea; }
+.cm-bye { display: grid; gap: 12px; padding: 0 0 18px; }
+.cm-bye > h2 { margin: 4px 14px 0; font-size: 26px; text-align: center; color: #374151; }
+.cm-bye-lead { margin: 0 16px; text-align: center; color: #4b5563; font-size: 15px; }
+.cm-bye-sky { position: relative; height: 170px; overflow: hidden; display: grid; place-items: center; background: linear-gradient(180deg, #64748b, #94a3b8); }
+.cm-bye-sky.calm { background: linear-gradient(180deg, #475569, #64748b); }
+.cm-sad-drone { width: 130px; filter: saturate(.35); animation: cmDroop 3s ease-in-out infinite; }
+@keyframes cmDroop { 0%, 100% { transform: translateY(6px) rotate(-4deg); } 50% { transform: translateY(14px) rotate(3deg); } }
+.cm-worried { width: 110px; filter: none; animation: cmHover 1.2s ease-in-out infinite; }
+.cm-wave { animation: cmHover 2.4s ease-in-out infinite; }
+.cm-bye-heart { position: absolute; right: 22%; top: 18px; font-size: 30px; animation: cmHover 2s ease-in-out infinite; }
+.cm-rain { position: absolute; inset: 0; pointer-events: none; }
+.cm-rain i { position: absolute; top: -20px; left: var(--x); width: 2px; height: 16px; border-radius: 2px; background: rgba(219, 234, 254, .75); animation: cmRain var(--s) linear var(--d) infinite; }
+@keyframes cmRain { to { transform: translateY(210px); } }
+.cm-letter { margin: 0 10px; padding: 16px 18px; border-radius: 6px; background: #fffdf7; box-shadow: 0 2px 10px rgba(0, 0, 0, .12); font: 15px/1.5 Georgia, "Times New Roman", serif; color: #1f2937; }
+.cm-letter p { margin: 0 0 10px; } .cm-letter .cm-sign { margin: 14px 0 0; font-style: italic; }
+.cm-survey { margin: 0 10px; padding: 14px; border-radius: 12px; background: #fff; display: grid; gap: 14px; }
+.cm-survey h3 { margin: 0; font-size: 17px; } .cm-survey h3 small { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: #b91c1c; }
+.cm-survey fieldset { margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.cm-survey legend { margin-bottom: 8px; font-weight: 700; font-size: 14px; }
+.cm-opt { border: 1px solid #c7cdd1; background: #f7f8f8; border-radius: 999px; padding: 8px 12px; font-size: 13px; cursor: pointer; color: var(--cm-ink); }
+.cm-opt.on, .cm-scale button.on { background: var(--cm-navy2); border-color: var(--cm-navy2); color: #fff; }
+.cm-scale { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; width: 100%; }
+.cm-scale button { aspect-ratio: 1; min-width: 0; border: 1px solid #c7cdd1; background: #f7f8f8; border-radius: 8px; font-weight: 800; cursor: pointer; color: var(--cm-ink); padding: 0; }
+.cm-scale-ends { display: flex; justify-content: space-between; width: 100%; font-size: 11px; color: #6b7280; }
+.cm-survey textarea { width: 100%; padding: 10px; border: 1px solid #c7cdd1; border-radius: 10px; font: 14px "Segoe UI", Arial, sans-serif; resize: vertical; color: var(--cm-ink); background: #fff; }
+.cm-bye-send { background: linear-gradient(180deg, #9ca3af, #6b7280) !important; box-shadow: 0 2px 0 #4b5563 !important; color: #fff !important; }
+.cm-bye.done > .cm-buy, .cm-bye.done > .cm-ghost { width: auto; margin: 0 14px; }
+@media (prefers-reduced-motion: reduce) {
+  .cm-noway, .cm-pp-burst, .cm-rain i, .cm-sad-drone, .cm-prime-offer, .cm-pp-drone { animation: none; }
+}
+
 /* Slot + armor icons on product cards (□ Shell, △ Shield), colour swatches. */
 .cm-slot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12px; font-weight: 700; color: #3b4044; text-transform: uppercase; letter-spacing: .04em; }
 .cm-pts { display: inline-flex; flex-wrap: wrap; gap: 3px; text-transform: none; letter-spacing: 0; }

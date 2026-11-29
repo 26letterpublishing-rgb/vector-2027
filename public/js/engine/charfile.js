@@ -32,6 +32,7 @@ export function characterFile(character, now = new Date()) {
   delete c.playerId;
   delete c.pendingMilestones;
   delete c.orders; // Cart Mart deliveries in the air belong to this room's play clock
+  delete c.prime; delete c.primeGoodbye; delete c.primeFeedback; // so does Prime
   return { format: FILE_FORMAT, version: FILE_VERSION, exportedAt: now.toISOString(), character: c };
 }
 
@@ -94,6 +95,9 @@ export function cleanCharacter(raw) {
   };
   if (raw.xpSpent) c.xpSpent = int(raw.xpSpent, 0, 1e9, 0);
   if (raw.karma) c.karma = int(raw.karma, 0, 1e7, 0);
+  // Cart Mart items bought so far (Prime unlocks at 10). A Prime membership
+  // itself runs on one room's play clock, so it isn't in the file.
+  if (raw.itemsBought) c.itemsBought = int(raw.itemsBought, 0, 1e7, 0);
   if (raw.reverenceUnlocked) {
     c.reverenceUnlocked = true;
     c.reverence = int(raw.reverence, 0, REVERENCE_MAX, 0);

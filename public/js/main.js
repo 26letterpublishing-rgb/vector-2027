@@ -7,9 +7,9 @@ import { SKILL_TEXT, skillFamily } from "./engine/creation.js";
 import { insightTier, MAX_TIER, INSIGHT_LEVELS } from "./engine/insight.js";
 import { NETWORK_STATS, newNetwork, randomProfile, rng, hashSeed, creditTick, playerNetworkView } from "./engine/network.js";
 import { loadClock, saveClock, clockMs, clockView, holdForFight, formatPlayTime, formatCountdown } from "./engine/playclock.js";
-import { placeOrder, deliverDue, catalogItem, wearItem, wornItems, wornArmor, holsteredGuns, HOLSTER_SLOTS, HOLSTER_NAMES, ammoCount } from "./engine/shop.js";
+import { placeOrder, deliverDue, primeBill, primeAction, catalogItem, wearItem, wornItems, wornArmor, holsteredGuns, HOLSTER_SLOTS, HOLSTER_NAMES, ammoCount } from "./engine/shop.js";
 import { ARMOR_SLOTS, SLOT_NAMES, armorTrack, hitArmor } from "./engine/armor.js";
-import { openCartMart, cartMartOrderPlaced, cartMartError, cartMartRefresh, showDroneDelivery, cartMartLogoSVG, cartMartWordmark, cartMartArt, armorChipsHTML } from "./ui/cartmart.js";
+import { openCartMart, cartMartOrderPlaced, cartMartPrimeDone, cartMartError, cartMartRefresh, showDroneDelivery, cartMartLogoSVG, cartMartWordmark, cartMartArt, armorChipsHTML } from "./ui/cartmart.js";
 import { networkProfileHTML, startProfileFx } from "./ui/networkprofile.js";
 import { Combat, diceText, fmt } from "./engine/combat.js";
 import {
@@ -125,6 +125,7 @@ const host = roomCode ? null : new HostRoom({
   onOther: (playerId, message) => {
     if (!ENCOUNTER) return;
     if (message.type === "buy") fightBuy(playerId, message.cart);
+    if (message.type === "prime") fightPrime(playerId, message);
     // Armor is locked during a fight (Jason, 2026-11-28: between fights only).
     if (message.type === "equip") host.toPlayers({ type: "shop-error", text: "Armor can only be changed between fights." }, playerId);
   },
@@ -204,7 +205,22 @@ function mirrorShop(playerId, rosterChar) {
   }
   if (c.items) c.items = c.items.filter((i) => !(i.ammo && !i.uid && i.amount <= 0));
   c.orders = rosterChar.orders ? JSON.parse(JSON.stringify(rosterChar.orders)) : undefined;
+  // Cart Mart Prime.
+  for (const key of ["itemsBought", "prime", "primeGoodbye", "primeFeedback"]) {
+    if (rosterChar[key] === undefined) delete c[key];
+    else c[key] = JSON.parse(JSON.stringify(rosterChar[key]));
+  }
   app.sig = "";
+}
+function fightPrime(playerId, message) {
+  const roster = readRoster();
+  const c = roster[playerId];
+  if (!c) return host.toPlayers({ type: "shop-error", text: "No character found for you." }, playerId);
+  const result = primeAction(c, message, clockMs(playClock));
+  if (!result.ok) return host.toPlayers({ type: "shop-error", text: result.error }, playerId);
+  writeRoster(roster);
+  mirrorShop(playerId, c);
+  host.toPlayers({ type: "prime-done", action: message.action, character: playerViewOf(c), clock: clockView(playClock) }, playerId);
 }
 const playerViewOf = (c) => ({ ...c, network: playerNetworkView(c.network) });
 function fightBuy(playerId, cart) {
@@ -231,11 +247,12 @@ if (playClock) {
     const roster = readRoster();
     let changed = false;
     for (const [pid, c] of Object.entries(roster)) {
+      const bill = primeBill(c, clockMs(playClock));   // Prime's weekly fee
       const orders = deliverDue(c, clockMs(playClock));
-      if (!orders.length) continue;
+      if (!orders.length && !bill.charged && !bill.lapsed) continue;
       changed = true;
       mirrorShop(pid, c);
-      host.toPlayers({ type: "delivered", orders, character: playerViewOf(c) }, pid);
+      host.toPlayers(orders.length ? { type: "delivered", orders, character: playerViewOf(c) } : { type: "shop-update", character: playerViewOf(c) }, pid);
     }
     if (changed) writeRoster(roster);
     if (Date.now() - lastBeat > 5000) { lastBeat = Date.now(); host.toPlayers({ type: "clock", clock: clockView(playClock) }); }
@@ -1614,6 +1631,12 @@ function openShop() {
       if (result.ok) { cartMartOrderPlaced(result.orders); refreshEquipment(); }
       else cartMartError(result.error);
     },
+    prime: (action, answers) => {
+      if (guest) return lobbyClient.prime(action, answers);
+      const result = primeAction(shopper, { action, answers }, Date.now());
+      if (result.ok) { cartMartPrimeDone(action); refreshEquipment(); }
+      else cartMartError(result.error);
+    },
   });
 }
 function refreshEquipment() {
@@ -1631,6 +1654,8 @@ function droneArrived(orders, name) {
 setInterval(() => {
   if (!exploreShop()) return;
   for (const u of combat.state.units) {
+    const bill = primeBill(u.character, Date.now());
+    if (bill.charged || bill.lapsed) refreshEquipment();
     const done = deliverDue(u.character, Date.now());
     if (done.length) droneArrived(done, u.character.name);
   }
@@ -2462,6 +2487,8 @@ async function startGuest(name) {
     // Cart Mart: the GM's computer booked the order / said no / a drone landed.
     onOrderPlaced: (msg) => { cartMartOrderPlaced(msg.orders || msg.order); refreshEquipment(); },
     onShopError: (text) => cartMartError(text),
+    onPrimeDone: (msg) => { cartMartPrimeDone(msg.action); refreshEquipment(); },
+    onShopUpdate: () => refreshEquipment(),
     onDelivered: (msg) => droneArrived(msg.orders, msg.character?.name || lobbyClient?.character?.name || ""),
     onLoadDone: (msg) => {
       showNotice(msg.ok ? "Character loaded" : "Not loaded", msg.text, msg.ok ? "#4ade80" : "#ff3fa4", "Settings");

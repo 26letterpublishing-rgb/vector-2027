@@ -148,13 +148,94 @@ export function placeOrder(character, cart, nowMs, makeId = () => `ord-${Date.no
   if (karma < total) return { ok: false, error: `That costs ${total} Karma; you have ${karma}.` };
   character.karma = karma - total;
   const packages = cartPackages(lines);
+  const prime = Boolean(character.prime);
   const orders = packages.map((p, i) => ({
     id: packages.length > 1 ? `${makeId()}-${i + 1}` : makeId(),
     lines: p.lines.map((l) => ({ id: l.id, name: catalogItem(l.id).name, qty: l.qty, color: l.color })),
-    total: cartTotal(p.lines), placedAt: nowMs, arriveAt: nowMs + p.seconds * 1000,
+    total: cartTotal(p.lines), placedAt: nowMs, arriveAt: nowMs + deliveryMs(p.seconds, prime),
+    ...(prime ? { prime: true } : {}),
   }));
   (character.orders ||= []).push(...orders);
+  character.itemsBought = (character.itemsBought || 0) + lines.reduce((n, l) => n + l.qty, 0);
   return { ok: true, orders, order: orders[0] };
+}
+
+// ---------------------------------------------------------- Cart Mart Prime ---
+// Jason, 2026-11-28: after a player has bought 10 items, Prime shows up in the
+// app. 10 Karma per in-game week, taken automatically; every delivery takes
+// 75% less time. Not enough Karma when a week is due → removed from Prime, and
+// the next time they open the app a heartbroken corporate goodbye plus a
+// 3-question exit form. They can also cancel (a tiny grey button, then an
+// "are you sure?" with a huge "NO WAY!!!"); that shows the same goodbye.
+// character.prime = { since, paidThrough } (play clock ms) while a member.
+// character.primeGoodbye = { reason: "cancelled" | "karma", at } until the
+// exit form is sent; answers are kept in character.primeFeedback.
+export const PRIME = { unlockItems: 10, fee: 10, periodMs: WEEK * 1000, timeFactor: 0.25 };
+export const deliveryMs = (seconds, prime = false) => Math.round(seconds * 1000 * (prime ? PRIME.timeFactor : 1));
+export const primeUnlocked = (c) => Boolean(c?.prime) || (c?.itemsBought || 0) >= PRIME.unlockItems;
+
+export function primeJoin(character, nowMs) {
+  if (character.prime) return { ok: false, error: "You're already a Prime member! 💛" };
+  if (character.primeGoodbye) return { ok: false, error: "Please finish the exit form first." };
+  if (!primeUnlocked(character)) return { ok: false, error: `Prime unlocks after ${PRIME.unlockItems} items.` };
+  const karma = character.karma || 0;
+  if (karma < PRIME.fee) return { ok: false, error: `Prime costs ${PRIME.fee} Karma a week; you have ${karma}.` };
+  character.karma = karma - PRIME.fee;
+  character.prime = { since: nowMs, paidThrough: nowMs + PRIME.periodMs };
+  return { ok: true };
+}
+
+export function primeCancel(character, nowMs) {
+  if (!character.prime) return { ok: false, error: "You aren't a Prime member." };
+  delete character.prime;
+  character.primeGoodbye = { reason: "cancelled", at: nowMs };
+  return { ok: true };
+}
+
+// Take the weekly fee for every week that has come due by nowMs. Returns
+// { charged: weeks paid, lapsed: true if they were removed }.
+export function primeBill(character, nowMs) {
+  let charged = 0;
+  while (character.prime && nowMs >= character.prime.paidThrough) {
+    if ((character.karma || 0) >= PRIME.fee) {
+      character.karma -= PRIME.fee;
+      character.prime.paidThrough += PRIME.periodMs;
+      charged += 1;
+    } else {
+      const at = character.prime.paidThrough;
+      delete character.prime;
+      character.primeGoodbye = { reason: "karma", at };
+      return { charged, lapsed: true };
+    }
+  }
+  return { charged, lapsed: false };
+}
+
+export const PRIME_QUESTIONS = [
+  { id: "why", text: "What is the primary reason you are leaving Cart Mart Prime?",
+    options: ["It costs too much Karma", "I don't need my things that fast", "I ran out of Karma", "The drones make me nervous", "I prefer a slower, sadder life", "Other"] },
+  { id: "score", text: "On a scale of 1 to 10, how likely are you to recommend Cart Mart Prime to a friend, family member or drone?", scale: 10 },
+  { id: "stay", text: "Is there anything at all we could have done to make you stay? (Our drones read every word.)", free: true },
+];
+
+// The exit form. answers: { why, score, stay }. All three are required.
+export function primeSurvey(character, answers, nowMs) {
+  if (!character.primeGoodbye) return { ok: false, error: "There's no form to send." };
+  const why = PRIME_QUESTIONS[0].options.includes(answers?.why) ? answers.why : null;
+  const score = Math.round(Number(answers?.score));
+  const stay = String(answers?.stay ?? "").trim().slice(0, 500);
+  if (!why || !(score >= 1 && score <= 10) || !stay) return { ok: false, error: "Please answer all 3 questions. It's mandatory. We're sorry. 😢" };
+  character.primeFeedback = [...(character.primeFeedback || []).slice(-9), { at: nowMs, reason: character.primeGoodbye.reason, why, score, stay }];
+  delete character.primeGoodbye;
+  return { ok: true };
+}
+
+// One entry point for the GM's computer: { action: "join" | "cancel" | "survey", answers }.
+export function primeAction(character, message, nowMs) {
+  if (message?.action === "join") return primeJoin(character, nowMs);
+  if (message?.action === "cancel") return primeCancel(character, nowMs);
+  if (message?.action === "survey") return primeSurvey(character, message.answers, nowMs);
+  return { ok: false, error: "Unknown Prime action." };
 }
 
 let uidCounter = 0;

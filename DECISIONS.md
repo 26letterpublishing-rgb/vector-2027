@@ -1419,6 +1419,38 @@ Kevlar Vest 1 Day; PST ammo 1 Hour; UltraLight Pistol 2 Days.
 split into their respective times." One package (order) per delivery time,
 each with its own drone and countdown.
 
+## Cart Mart item art fixes (2026-11-28)
+Jason listed flaws; all 13 pictures were reviewed. Fixed: caps (crown now
+sits flat on a sweatband, no gap above the brim), Construction Helmet
+(brim only a little wider than the dome), Fingerless Gloves (shown empty
+with open finger tubes, a left and a right glove), pistol (round trigger
+guard with the trigger inside, grip rakes back from it), Combat Boots (a
+mirrored left/right pair), Bicycle Helmet (vents inside the shell, a
+visor), Leather Jacket (zipper stops at the hem), knee/elbow pads (grey
+sleeve so Black pads show), ammo box (rounds stand inside the box). Guns
+and ammo no longer say "Style only · no armor".
+
+## Cart Mart Prime (2026-11-28)
+Jason: "After a player purchases 10 items, Cart Mart Prime shows up as an
+option in the app. It costs 10 Karma per in-game week (taken out
+automatically) and it reduces the time for all deliveries by 75%."
+- Counts items, not checkouts (10 hats in one order unlock it). The count
+  (`itemsBought`) travels in character files; the membership doesn't (it
+  runs on one room's play clock).
+- Joining pays the first week up front. Each week after that is billed on
+  the play clock (Explore Features: the real clock).
+- Only orders placed while a member are faster; packages already flying
+  keep their time.
+- Not enough Karma when a week is due: removed, nothing taken. The next
+  time the app opens, a heartbroken corporate goodbye (rain, a sad drone, a
+  letter from "The Cart Mart Family") and a mandatory 3-question Exit
+  Experience Survey™ (reason, 1-10 recommend, what would make you stay).
+  The shop stays locked until it's sent. Answers are kept on the character.
+- A tiny grey "cancel prime membership" link at the bottom of the store →
+  "are you sure?" with a huge pulsing rainbow NO WAY!!! and a barely
+  visible "cancel" to its right → the same goodbye and form.
+- The old "DronePrime" tag on every card is now "Drone" (members: "prime").
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

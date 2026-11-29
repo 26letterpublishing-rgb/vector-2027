@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CATALOG, placeOrder, deliverDue, cleanCart, cartTotal, wearItem, wornArmor, wornItems, snapDelivery, deliveryLabel, DELIVERY_STEPS } from "../public/js/engine/shop.js";
+import { CATALOG, placeOrder, deliverDue, cleanCart, cartTotal, wearItem, wornArmor, wornItems, snapDelivery, deliveryLabel, DELIVERY_STEPS, primeUnlocked, primeJoin, primeCancel, primeBill, primeSurvey, primeAction } from "../public/js/engine/shop.js";
 import { hitArmor } from "../public/js/engine/armor.js";
 import { newClock, clockMs, beginSession, pauseClock, resumeClock, passTime, holdForFight, formatPlayTime, viewMs, clockView } from "../public/js/engine/playclock.js";
 
@@ -43,6 +43,49 @@ test("a checkout splits into one package per delivery time", () => {
   assert.equal(c.items.length, 3);
   assert.equal(deliverDue(c, 86_400_000).length, 2);
   assert.equal(c.orders, undefined);
+});
+
+test("Cart Mart Prime: unlocks at 10 items, 10 Karma a week, deliveries 75% faster", () => {
+  const WEEK_MS = 7 * 86400 * 1000;
+  const c = { karma: 300 };
+  placeOrder(c, [{ id: "hoodie", qty: 9 }], 0);
+  assert.equal(c.itemsBought, 9);
+  assert.equal(primeUnlocked(c), false);
+  assert.equal(primeJoin(c, 0).ok, false, "not yet");
+  placeOrder(c, [{ id: "blue-hat", qty: 1 }], 0);
+  assert.equal(primeUnlocked(c), true);
+  const before = c.karma;
+  assert.ok(primeAction(c, { action: "join" }, 1000).ok);
+  assert.equal(c.karma, before - 10);
+  assert.equal(c.prime.paidThrough, 1000 + WEEK_MS);
+  // A 1-day vest arrives in 6 hours.
+  const r = placeOrder(c, [{ id: "kevlar-vest", qty: 1 }], 5000);
+  assert.equal(r.order.arriveAt, 5000 + 6 * 3600 * 1000);
+  assert.ok(r.order.prime);
+  // Weekly fee, taken automatically (two weeks pass: two fees).
+  c.karma = 25;
+  assert.deepEqual(primeBill(c, 1000 + WEEK_MS - 1), { charged: 0, lapsed: false });
+  assert.deepEqual(primeBill(c, 1000 + 2 * WEEK_MS), { charged: 2, lapsed: false });
+  assert.equal(c.karma, 5);
+  // Not enough Karma for the next week: removed, and the goodbye waits.
+  assert.deepEqual(primeBill(c, 1000 + 3 * WEEK_MS), { charged: 0, lapsed: true });
+  assert.equal(c.prime, undefined);
+  assert.equal(c.primeGoodbye.reason, "karma");
+  assert.equal(c.karma, 5, "nothing taken when it can't be paid");
+  assert.equal(primeJoin(c, 0).ok, false, "the exit form comes first");
+  // The exit form: all 3 questions are required.
+  assert.equal(primeSurvey(c, { why: "I ran out of Karma", score: 3 }, 9).ok, false);
+  assert.equal(primeSurvey(c, { why: "Made up", score: 3, stay: "x" }, 9).ok, false);
+  assert.ok(primeAction(c, { action: "survey", answers: { why: "I ran out of Karma", score: "3", stay: "More Karma" } }, 9).ok);
+  assert.equal(c.primeGoodbye, undefined);
+  assert.deepEqual(c.primeFeedback.map((f) => [f.reason, f.score]), [["karma", 3]]);
+  // Cancelling shows the same goodbye.
+  c.karma = 50;
+  assert.ok(primeJoin(c, 0).ok);
+  assert.ok(primeCancel(c, 10).ok);
+  assert.equal(c.prime, undefined);
+  assert.equal(c.primeGoodbye.reason, "cancelled");
+  assert.equal(primeCancel(c, 11).ok, false);
 });
 
 test("checkout takes Karma and books a delivery; it arrives on the play clock", () => {

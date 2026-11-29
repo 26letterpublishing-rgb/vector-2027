@@ -8,8 +8,9 @@
 //   clockMs()     the play clock now (ms) or null
 //   clockRunning() whether it is running (deliveries wait while paused)
 //   checkout(cart)  send [{ id, qty }]; answer with cartMartOrderPlaced / cartMartError
+//   prime(action, answers)  "join" | "cancel" | "survey"; answer with cartMartPrimeDone / cartMartError
 // }
-import { CATALOG, catalogItem, cartTotal, cartPackages, deliveryLabel, colorHex } from "../engine/shop.js";
+import { CATALOG, catalogItem, cartTotal, cartPackages, deliveryLabel, colorHex, PRIME, PRIME_QUESTIONS, primeUnlocked, deliveryMs } from "../engine/shop.js";
 import { formatCountdown } from "../engine/playclock.js";
 import { escapeHtml } from "./history.js";
 import { sound } from "./sound.js";
@@ -53,10 +54,11 @@ export function openCartMart(adapter) {
   layer.setAttribute("role", "dialog");
   layer.setAttribute("aria-label", "Cart Mart");
   document.body.append(layer);
-  app = { layer, adapter, cart: new Map(), picks: new Map(), view: "splash", category: "All", query: "", placing: false, lastOrders: [] };
+  app = { layer, adapter, cart: new Map(), picks: new Map(), view: "splash", category: "All", query: "", placing: false, lastOrders: [], survey: {}, confirmCancel: false };
   render();
   const reduced = document.body.classList.contains("reduced") || matchMedia("(prefers-reduced-motion: reduce)").matches;
-  setTimeout(() => { if (app?.layer === layer) { app.view = "store"; render(); } }, reduced ? 350 : 1500);
+  // Removed from Prime since last time (or left mid-form): the goodbye comes first.
+  setTimeout(() => { if (app?.layer === layer) { app.view = adapter.character()?.primeGoodbye ? "goodbye" : "store"; render(); } }, reduced ? 350 : 1500);
   app.timer = setInterval(tick, 500);
   layer.addEventListener("click", onClick);
   layer.addEventListener("input", onInput);
@@ -84,6 +86,18 @@ export function cartMartOrderPlaced(orders) {
   render();
 }
 
+// The GM's computer did a Prime action.
+export function cartMartPrimeDone(action) {
+  if (!app) return;
+  app.placing = false;
+  app.confirmCancel = false;
+  if (action === "join") { app.view = "prime"; app.welcome = true; sound.unlockFanfare?.(); }
+  else if (action === "cancel") { app.view = "goodbye"; app.survey = {}; }
+  else if (action === "survey") app.view = "farewell";
+  render();
+  app.layer.querySelector(".cm-body")?.scrollTo?.(0, 0);
+}
+
 export function cartMartError(text) {
   if (!app) return;
   app.placing = false;
@@ -104,18 +118,45 @@ export function armorChipsHTML(points, { broken = false } = {}) {
   return points.map((p) => `<span class="cm-pt ${p.shape}${broken && p.broken ? " broken" : ""}" title="${p.shape === "shell" ? "Shell" : "Shield"} ${p.threshold}">${p.shape === "shell" ? "□" : "△"}${p.threshold}</span>`).join("");
 }
 
+const SAD_VIEWS = ["goodbye", "farewell"];
+const shopper = () => app.adapter.character() || {};
+const isPrime = () => Boolean(shopper().prime);
+
 function header() {
-  const c = app.adapter.character() || {};
+  const c = shopper();
+  const sad = SAD_VIEWS.includes(app.view);
   return `<header class="cm-head">
     <button type="button" class="cm-back" data-cm="close" aria-label="Back to Vector">‹</button>
-    <div class="cm-brand">${cartMartLogoSVG(46)}${cartMartWordmark()}</div>
-    <button type="button" class="cm-cart-btn" data-cm="view" data-v="cart" aria-label="Cart, ${cartCount()} items">🛒<span class="cm-badge ${cartCount() ? "" : "empty"}">${cartCount()}</span></button>
+    <div class="cm-brand">${cartMartLogoSVG(46)}${cartMartWordmark()}${isPrime() ? `<span class="cm-prime-badge">prime</span>` : ""}</div>
+    ${sad ? "" : `<button type="button" class="cm-cart-btn" data-cm="view" data-v="cart" aria-label="Cart, ${cartCount()} items">🛒<span class="cm-badge ${cartCount() ? "" : "empty"}">${cartCount()}</span></button>`}
   </header>
-  <div class="cm-search"><input type="search" placeholder="Search Cart Mart" value="${escapeHtml(app.query)}" data-cm-search aria-label="Search Cart Mart"></div>
+  ${sad ? "" : `<div class="cm-search"><input type="search" placeholder="Search Cart Mart" value="${escapeHtml(app.query)}" data-cm-search aria-label="Search Cart Mart"></div>`}
   <div class="cm-deliver">📍 Deliver to <b>${escapeHtml(c.name || "you")}</b> · wherever you are! <span class="cm-karma">✦ ${c.karma || 0} Karma</span></div>`;
 }
 
+// "8 sec", "1 min 15 sec", "6 hr", "1 day 18 hr": a delivery time in words.
+export function humanTime(sec) {
+  sec = Math.round(sec);
+  const parts = [[86400, "day"], [3600, "hr"], [60, "min"], [1, "sec"]];
+  const out = [];
+  for (const [n, name] of parts) {
+    if (sec >= n || (n === 1 && !out.length)) {
+      const v = Math.floor(sec / n);
+      out.push(`${v} ${name}${name === "day" && v !== 1 ? "s" : ""}`);
+      sec -= v * n;
+    }
+    if (out.length === 2) break;
+  }
+  return out.filter((p) => !p.startsWith("0 ") || out.length === 1).join(" ");
+}
+// An item's delivery time; Prime members see the normal time struck through.
+function etaHTML(seconds) {
+  if (!isPrime()) return `<b>${deliveryLabel(seconds)}</b>`;
+  return `<s>${deliveryLabel(seconds)}</s> <b class="cm-prime-eta">${humanTime(deliveryMs(seconds, true) / 1000)}</b> <span class="cm-prime-mini">prime</span>`;
+}
+
 function nav() {
+  if (SAD_VIEWS.includes(app.view)) return "";
   const tab = (v, icon, label) => `<button type="button" class="${app.view === v ? "on" : ""}" data-cm="view" data-v="${v}"><span>${icon}</span>${label}</button>`;
   const orders = (app.adapter.character()?.orders || []).length;
   return `<nav class="cm-nav">${tab("store", "🏠", "Home")}${tab("orders", '<span class="cm-heli">🚁</span>', `Orders${orders ? ` (${orders})` : ""}`)}${tab("cart", "🛒", `Cart${cartCount() ? ` (${cartCount()})` : ""}`)}</nav>`;
@@ -160,23 +201,27 @@ function storeHTML() {
     const pick = pickOf(i);
     const inCart = app.cart.get(`${i.id}|${pick}`) || 0;
     return `<article class="cm-card">
-      <div class="cm-card-art">${artOf(i, pick)}<span class="cm-prime">⚡ DronePrime</span></div>
+      <div class="cm-card-art">${artOf(i, pick)}<span class="cm-prime ${isPrime() ? "member" : ""}">${isPrime() ? "✦ prime" : "⚡ Drone"}</span></div>
       <h3>${escapeHtml(i.name)}</h3>
-      <div class="cm-slot">${i.tag ? escapeHtml(i.tag) : escapeHtml(SLOT_NAMES[i.slot] || "")} <span class="cm-pts">${armorChipsHTML(i.armor)}</span></div>
+      <div class="cm-slot">${i.tag ? escapeHtml(i.tag) : escapeHtml(SLOT_NAMES[i.slot] || "")} ${i.slot && i.slot !== "holster" ? `<span class="cm-pts">${armorChipsHTML(i.armor)}</span>` : ""}</div>
       <div class="cm-stars">★★★★★ <small>${reviews(i.id).toLocaleString()}</small></div>
       <div class="cm-price">${i.price} <small>${escapeHtml(i.currency)}</small></div>
-      <div class="cm-eta">Arrives in <b>${deliveryLabel(i.deliverySeconds)}</b> by drone</div>
+      <div class="cm-eta">Arrives in ${etaHTML(i.deliverySeconds)} by drone</div>
       <p class="cm-blurb">${escapeHtml(i.blurb)}</p>
       ${i.colors?.length > 1 ? `<div class="cm-colors" role="radiogroup" aria-label="${escapeHtml(i.name)} colour">${i.colors.map((col) => `<button type="button" class="cm-swatch ${col === pick ? "on" : ""}" style="--sw:${colorHex(col)}" data-cm="color" data-id="${i.id}" data-v="${escapeHtml(col)}" title="${escapeHtml(col)}" aria-label="${escapeHtml(col)}"></button>`).join("")}<span class="cm-color-name">${escapeHtml(pick)}</span></div>` : `<div class="cm-colors"><span class="cm-color-name">${escapeHtml(pick)}</span></div>`}
       <button type="button" class="cm-add" data-cm="add" data-id="${i.id}">${inCart ? `Add another (${inCart} in cart)` : "Add to Cart"}</button>
     </article>`;
   }).join("");
   const browsing = current.key === "All" && !q;
-  return `${browsing ? `<section class="cm-hero"><b>Happy Everything Days!</b><span>Drone delivery so fast, it's basically a hug. 🤗</span></section>${categoryTiles()}` : ""}
+  const c = shopper();
+  const offer = browsing && !c.prime && !c.primeGoodbye && primeUnlocked(c);
+  return `${offer ? `<button type="button" class="cm-prime-offer" data-cm="view" data-v="prime"><span class="cm-prime-word">cart<b>mart</b> <i>prime</i></span><span>✨ You've unlocked Prime! Every delivery <b>75% faster</b>. Tap to learn more ›</span></button>` : ""}
+    ${browsing ? `<section class="cm-hero"><b>Happy Everything Days!</b><span>Drone delivery so fast, it's basically a hug. 🤗</span></section>${categoryTiles()}` : ""}
     <div class="cm-chips">${cats.map((c) => `<button type="button" class="${current.key === c.key ? "on" : ""}" data-cm="cat" data-v="${escapeHtml(c.key)}">${c.icon} ${escapeHtml(c.name)}</button>`).join("")}</div>
     <h2 class="cm-title cm-list-title">${q ? `Results for “${escapeHtml(app.query.trim())}”` : current.key === "All" ? "All items" : `${current.icon} ${escapeHtml(current.name)}`} <small>${items.length} item${items.length === 1 ? "" : "s"}</small></h2>
     <div class="cm-grid">${cards || `<p class="cm-empty">No results. Our search drones are sad! 🥺</p>`}</div>
-    <p class="cm-legal">Cart Mart delivers every legal item. Prices in Karma. Smiles included at no extra cost.™</p>`;
+    <p class="cm-legal">Cart Mart delivers every legal item. Prices in Karma. Smiles included at no extra cost.™</p>
+    ${c.prime ? `<p class="cm-legal cm-fine">Cart Mart Prime renews automatically every week for ${PRIME.fee} Karma. <button type="button" class="cm-prime-cancel" data-cm="prime-ask">cancel prime membership</button></p>` : ""}`;
 }
 
 function cartHTML() {
@@ -189,7 +234,7 @@ function cartHTML() {
   return `<h2 class="cm-title">Shopping Cart</h2>
     <div class="cm-lines">${lines.map(({ id, qty, color, key }) => {
       const i = catalogItem(id);
-      return `<div class="cm-line"><div class="cm-line-art">${artOf(i, color)}</div><div class="cm-line-info"><b>${escapeHtml(i.name)}</b><small>${escapeHtml(color || "")} · ${i.price} ${escapeHtml(i.currency)} each · ⚡ DronePrime</small>
+      return `<div class="cm-line"><div class="cm-line-art">${artOf(i, color)}</div><div class="cm-line-info"><b>${escapeHtml(i.name)}</b><small>${escapeHtml(color || "")} · ${i.price} ${escapeHtml(i.currency)} each · ${isPrime() ? "✦ Prime drone" : "⚡ Drone delivery"}</small>
         <div class="cm-qty"><button type="button" data-cm="qty" data-key="${escapeHtml(key)}" data-d="-1" aria-label="One fewer">−</button><span>${qty}</span><button type="button" data-cm="qty" data-key="${escapeHtml(key)}" data-d="1" aria-label="One more">+</button><button type="button" class="cm-remove" data-cm="remove" data-key="${escapeHtml(key)}">Remove</button></div></div></div>`;
     }).join("")}</div>
     <div class="cm-summary">
@@ -197,8 +242,8 @@ function cartHTML() {
       <div><span>Drone delivery</span><b class="free">FREE 🎉</b></div>
       <div><span>Your Karma</span><b>${c.karma || 0}</b></div>
       ${packages.length > 1
-        ? `<div><span>Ships in</span><b>${packages.length} packages</b></div>${packages.map((p) => `<div class="cm-pkg"><span>🚁 ${p.lines.map((l) => `${escapeHtml(catalogItem(l.id).name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</span><b>${deliveryLabel(p.seconds)}</b></div>`).join("")}<small class="cm-pkg-note">Times are play time.</small>`
-        : `<div><span>Arrives in</span><b>${deliveryLabel(packages[0].seconds)} of play time</b></div>`}
+        ? `<div><span>Ships in</span><b>${packages.length} packages</b></div>${packages.map((p) => `<div class="cm-pkg"><span>🚁 ${p.lines.map((l) => `${escapeHtml(catalogItem(l.id).name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</span><span>${etaHTML(p.seconds)}</span></div>`).join("")}<small class="cm-pkg-note">Times are play time.</small>`
+        : `<div><span>Arrives in</span><span>${etaHTML(packages[0].seconds)} <small>of play time</small></span></div>`}
       ${app.adapter.clockRunning() ? "" : `<p class="cm-warn">The play clock is paused, so the drone waits on the launch pad until the GM resumes it.</p>`}
       ${short ? `<p class="cm-warn">You need ${total - (c.karma || 0)} more Karma.</p>` : ""}
       ${app.error ? `<p class="cm-warn">${escapeHtml(app.error)}</p>` : ""}
@@ -206,11 +251,18 @@ function cartHTML() {
     </div>`;
 }
 
+// Prime members: when the next weekly fee comes out.
+function primeStatusHTML() {
+  const p = shopper().prime;
+  if (!p) return "";
+  return `<button type="button" class="cm-prime-status" data-cm="view" data-v="prime"><span class="cm-prime-badge">prime</span> Member · next ${PRIME.fee} Karma <b data-prime-due="${p.paidThrough}">…</b></button>`;
+}
+
 function ordersHTML() {
   const orders = [...(app.adapter.character()?.orders || [])].sort((a, b) => a.arriveAt - b.arriveAt);
-  if (!orders.length) return `<div class="cm-empty-cart">${droneSVG("cm-idle-drone")}<h2>No orders on the way</h2><p>Our drones are bored. Give them something to do!</p><button type="button" class="cm-buy" data-cm="view" data-v="store">Shop now</button></div>`;
-  return `<h2 class="cm-title">Your Orders</h2>${orders.map((o) => `<article class="cm-order">
-      <div class="cm-order-head"><b>${o.lines.map((l) => `${l.color ? `${escapeHtml(l.color)} ` : ""}${escapeHtml(l.name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</b><span class="cm-order-eta" data-arrive="${o.arriveAt}" data-placed="${o.placedAt}">…</span></div>
+  if (!orders.length) return `${primeStatusHTML()}<div class="cm-empty-cart">${droneSVG("cm-idle-drone")}<h2>No orders on the way</h2><p>Our drones are bored. Give them something to do!</p><button type="button" class="cm-buy" data-cm="view" data-v="store">Shop now</button></div>`;
+  return `${primeStatusHTML()}<h2 class="cm-title">Your Orders</h2>${orders.map((o) => `<article class="cm-order">
+      <div class="cm-order-head"><b>${o.prime ? `<span class="cm-prime-mini">prime</span> ` : ""}${o.lines.map((l) => `${l.color ? `${escapeHtml(l.color)} ` : ""}${escapeHtml(l.name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</b><span class="cm-order-eta" data-arrive="${o.arriveAt}" data-placed="${o.placedAt}">…</span></div>
       <div class="cm-track"><i data-progress="${o.id}"></i><span class="cm-track-dot"></span><span class="cm-track-drone"><span class="cm-heli">🚁</span></span></div>
       <div class="cm-steps"><span data-step="0">Ordered</span><span data-step="1">Packed with joy</span><span data-step="2">In the air</span><span data-step="3">Delivered</span></div>
     </article>`).join("")}`;
@@ -229,6 +281,101 @@ function placedHTML() {
   </div>`;
 }
 
+// ------------------------------------------------------------- Prime ---
+// The sales page (and, for members, the membership page).
+function primeHTML() {
+  const c = shopper();
+  const vest = CATALOG.find((i) => i.id === "kevlar-vest") || CATALOG[0];
+  const examples = [CATALOG.find((i) => i.id === "red-hat"), CATALOG.find((i) => i.id === "combat-boots"), vest].filter(Boolean);
+  const exampleRows = examples.map((i) => `<div class="cm-pp-row"><span class="cm-pp-art">${artOf(i)}</span><b>${escapeHtml(i.name)}</b><s>${deliveryLabel(i.deliverySeconds)}</s><span class="cm-pp-arrow">→</span><em>${humanTime(deliveryMs(i.deliverySeconds, true) / 1000)}</em></div>`).join("");
+  const member = Boolean(c.prime);
+  return `<section class="cm-pp ${app.welcome ? "welcome" : ""}">
+    <div class="cm-pp-hero">
+      <div class="cm-pp-burst"></div>
+      ${droneSVG("cm-pp-drone", true)}
+      <div class="cm-prime-word big">cart<b>mart</b> <i>prime</i></div>
+      <p>${member ? (app.welcome ? "Welcome to the family! 🎉💛" : "You're a Prime member. Life is good. ✨") : "Because waiting is for other people.™"}</p>
+    </div>
+    <ul class="cm-pp-perks">
+      <li><span>⚡</span><b>Every delivery 75% faster.</b> Our fastest drones, now even faster. They've been training.</li>
+      <li><span>✦</span><b>Only ${PRIME.fee} Karma a week.</b> Taken out automatically, so you never have to think about it ever again.</li>
+      <li><span>💛</span><b>An exclusive feeling of superiority</b> while you watch other people's drones crawl across the sky.</li>
+    </ul>
+    <div class="cm-pp-examples"><h3>See the difference</h3>${exampleRows}</div>
+    ${member
+      ? `<div class="cm-pp-member"><span class="cm-prime-badge">prime</span> Next ${PRIME.fee} Karma <b data-prime-due="${c.prime.paidThrough}">…</b> of play time</div>
+         <button type="button" class="cm-buy" data-cm="view" data-v="store">Start shopping faster</button>`
+      : `${(c.karma || 0) < PRIME.fee ? `<p class="cm-warn">Prime needs ${PRIME.fee} Karma for the first week; you have ${c.karma || 0}.</p>` : ""}
+         ${app.error ? `<p class="cm-warn">${escapeHtml(app.error)}</p>` : ""}
+         <button type="button" class="cm-buy cm-pp-join" data-cm="prime-join" ${app.placing || (c.karma || 0) < PRIME.fee ? "disabled" : ""}>${app.placing ? "Rolling out the red carpet…" : `Start my Prime · ${PRIME.fee} Karma / week`}</button>
+         <button type="button" class="cm-ghost" data-cm="view" data-v="store">Maybe later (we'll be right here)</button>`}
+    <p class="cm-legal">Billed every in-game week on the play clock. If your Karma runs out, Prime ends and we will be very, very sad about it.</p>
+  </section>`;
+}
+
+// "Are you sure?" A huge, glowing NO WAY!!! next to a barely visible cancel.
+function cancelModalHTML() {
+  return `<div class="cm-modal" role="alertdialog" aria-label="Cancel Cart Mart Prime?">
+    <div class="cm-modal-card">
+      ${droneSVG("cm-sad-drone cm-worried")}
+      <h2>Wait… are you sure? 🥺</h2>
+      <p>If you cancel Cart Mart Prime you'll lose <b>75% faster deliveries</b>, your <b>exclusive feeling of superiority</b>, and the friendship of every drone who ever carried your things.</p>
+      <div class="cm-modal-btns">
+        <button type="button" class="cm-noway" data-cm="prime-keep">NO WAY!!!</button>
+        <button type="button" class="cm-meek" data-cm="prime-cancel" ${app.placing ? "disabled" : ""}>cancel</button>
+      </div>
+      ${app.error ? `<p class="cm-warn">${escapeHtml(app.error)}</p>` : ""}
+    </div>
+  </div>`;
+}
+
+// The heartbroken corporate goodbye, then the mandatory exit form.
+function goodbyeHTML() {
+  const g = shopper().primeGoodbye || { reason: "cancelled" };
+  const s = app.survey;
+  const [q1, q2, q3] = PRIME_QUESTIONS;
+  const lead = g.reason === "karma"
+    ? `We tried to collect your weekly <b>${PRIME.fee} Karma</b>, but your Karma balance was, regrettably, <i>insufficient</i>. Our billing drone has been informed. It took it hard.`
+    : `Your Cart Mart Prime membership has been cancelled, effective immediately. "Effective immediately" are the two saddest words in our entire corporate vocabulary.`;
+  const tears = Array.from({ length: 14 }, (_, i) => `<i style="--x:${(i * 7.3) % 100}%;--d:${((i * 0.37) % 1.6).toFixed(2)}s;--s:${(1.1 + ((i * 0.29) % 0.9)).toFixed(2)}s"></i>`).join("");
+  return `<section class="cm-bye">
+    <div class="cm-bye-sky"><div class="cm-rain">${tears}</div>${droneSVG("cm-sad-drone")}<span class="cm-bye-heart">💔</span></div>
+    <h2>We're so sorry to see you go.</h2>
+    <p class="cm-bye-lead">${g.reason === "karma" ? "Your Cart Mart Prime membership has ended. " : ""}${lead}</p>
+    <article class="cm-letter">
+      <p>Dear Valued Former Prime Member,</p>
+      <p>On behalf of everyone here at Cart Mart: the executives, the warehouse associates, the cheerful robots who pack your boxes and all 40,000 of our delivery drones, we want you to know that <b>this hurts</b>.</p>
+      <p>Since the news broke, our drones have been flying at half speed in your honour. Our CEO was seen staring out of a rainy window for an unusually long time. The cake in the break room has gone uneaten. Someone in Accounting wrote a poem. It isn't very good, but it came from the heart.</p>
+      <p>We know we're not perfect. But we were perfect <i>together</i>.</p>
+      <p>Before you go, please complete this short, <b>mandatory</b> Exit Experience Survey™. Your feedback helps us understand exactly what we did wrong, so we can cry about it more efficiently.</p>
+      <p class="cm-sign">With heavy hearts and slightly slower drones,<br><b>The Cart Mart Family</b> 💔</p>
+    </article>
+    <form class="cm-survey" onsubmit="return false">
+      <h3>Exit Experience Survey™ <small>3 questions · all required</small></h3>
+      <fieldset><legend>1. ${escapeHtml(q1.text)}</legend>
+        ${q1.options.map((o) => `<button type="button" class="cm-opt ${s.why === o ? "on" : ""}" data-cm="survey-why" data-v="${escapeHtml(o)}">${escapeHtml(o)}</button>`).join("")}</fieldset>
+      <fieldset><legend>2. ${escapeHtml(q2.text)}</legend>
+        <div class="cm-scale">${Array.from({ length: q2.scale }, (_, i) => i + 1).map((n) => `<button type="button" class="${Number(s.score) === n ? "on" : ""}" data-cm="survey-score" data-v="${n}">${n}</button>`).join("")}</div>
+        <div class="cm-scale-ends"><span>Not likely 😢</span><span>Extremely likely 🥰</span></div></fieldset>
+      <fieldset><legend>3. ${escapeHtml(q3.text)}</legend>
+        <textarea data-survey="stay" maxlength="500" rows="3" placeholder="Please be gentle.">${escapeHtml(s.stay || "")}</textarea></fieldset>
+      ${app.error ? `<p class="cm-warn">${escapeHtml(app.error)}</p>` : ""}
+      <button type="button" class="cm-buy cm-bye-send" data-cm="survey-send" ${app.placing ? "disabled" : ""}>${app.placing ? "Delivering your feedback to a sad drone…" : "Submit and leave forever 😢"}</button>
+    </form>
+  </section>`;
+}
+
+function farewellHTML() {
+  return `<section class="cm-bye done">
+    <div class="cm-bye-sky calm">${droneSVG("cm-sad-drone cm-wave")}<span class="cm-bye-heart">🕯️</span></div>
+    <h2>Thank you for your feedback.</h2>
+    <p class="cm-bye-lead">It has been printed onto a very small tissue and handed to the drone it concerns. Your answers will be read aloud at our next all-hands meeting, during the moment of silence.</p>
+    <p class="cm-bye-lead">You can rejoin Cart Mart Prime at any time. We'll leave the light on. 🕯️</p>
+    <button type="button" class="cm-buy" data-cm="view" data-v="store">Back to shopping (the slow way)</button>
+    <button type="button" class="cm-ghost" data-cm="view" data-v="prime">Rejoin Prime 💛</button>
+  </section>`;
+}
+
 function render() {
   if (!app) return;
   const { layer } = app;
@@ -236,9 +383,11 @@ function render() {
     layer.innerHTML = `<div class="cm-splash">${cartMartLogoSVG(180)}${cartMartWordmark()}<p>Everything. Delivered. Joyfully!™</p></div>`;
     return;
   }
+  // The exit form can't be skipped: until it's sent, the goodbye is all there is.
+  if (shopper().primeGoodbye) app.view = "goodbye";
   const scroll = layer.querySelector(".cm-body")?.scrollTop || 0;
-  const body = { store: storeHTML, cart: cartHTML, orders: ordersHTML, placed: placedHTML }[app.view]();
-  layer.innerHTML = `${header()}<main class="cm-body">${body}</main>${nav()}`;
+  const body = { store: storeHTML, cart: cartHTML, orders: ordersHTML, placed: placedHTML, prime: primeHTML, goodbye: goodbyeHTML, farewell: farewellHTML }[app.view]();
+  layer.innerHTML = `${header()}<main class="cm-body ${SAD_VIEWS.includes(app.view) ? "sad" : ""}">${body}</main>${nav()}${app.confirmCancel ? cancelModalHTML() : ""}`;
   layer.querySelector(".cm-body").scrollTop = scroll;
   tick();
 }
@@ -247,6 +396,10 @@ function render() {
 function tick() {
   if (!app) return;
   const now = app.adapter.clockMs();
+  for (const el of app.layer.querySelectorAll("[data-prime-due]")) {
+    const left = now == null ? null : Number(el.dataset.primeDue) - now;
+    el.textContent = left == null ? "soon" : left <= 0 ? "now" : `in ${formatCountdown(left)}`;
+  }
   for (const el of app.layer.querySelectorAll("[data-arrive]")) {
     const left = now == null ? null : Number(el.dataset.arrive) - now;
     el.textContent = left == null ? "waiting for the GM" : left <= 0 ? "Arriving now! 🎉" : `arrives in ${formatCountdown(left)}${app.adapter.clockRunning() ? "" : " (clock paused)"}`;
@@ -284,7 +437,29 @@ function onClick(event) {
   const what = b.dataset.cm;
   app.error = "";
   if (what === "close") return closeCartMart();
-  if (what === "view") { app.view = b.dataset.v; return render(); }
+  if (what === "view") { app.view = b.dataset.v; app.welcome = false; render(); app.layer.querySelector(".cm-body")?.scrollTo?.(0, 0); return; }
+  // ---- Prime ----
+  if (what === "prime-join") {
+    if (app.placing) return;
+    app.placing = true; render();
+    return app.adapter.prime("join");
+  }
+  if (what === "prime-ask") { app.confirmCancel = true; return render(); }
+  if (what === "prime-keep") { app.confirmCancel = false; sound.raiseChime?.(); return render(); }
+  if (what === "prime-cancel") {
+    if (app.placing) return;
+    app.placing = true; render();
+    return app.adapter.prime("cancel");
+  }
+  if (what === "survey-why") { app.survey.why = b.dataset.v; return render(); }
+  if (what === "survey-score") { app.survey.score = Number(b.dataset.v); return render(); }
+  if (what === "survey-send") {
+    const s = app.survey;
+    if (!s.why || !s.score || !String(s.stay || "").trim()) { app.error = "Please answer all 3 questions. It's mandatory. We're sorry. 😢"; return render(); }
+    if (app.placing) return;
+    app.placing = true; render();
+    return app.adapter.prime("survey", { why: s.why, score: s.score, stay: s.stay });
+  }
   if (what === "cat") {
     app.category = b.dataset.v;
     render();
@@ -316,6 +491,7 @@ function onClick(event) {
 }
 
 function onInput(event) {
+  if (app && event.target.matches("[data-survey]")) { app.survey[event.target.dataset.survey] = event.target.value; return; }
   if (!app || !event.target.matches("[data-cm-search]")) return;
   app.query = event.target.value;
   app.view = "store";
