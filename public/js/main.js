@@ -14,7 +14,7 @@ import { networkProfileHTML, startProfileFx } from "./ui/networkprofile.js";
 import { Combat, diceText, fmt } from "./engine/combat.js";
 import {
   makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating, coreMarksLost,
-  attributeDice, corePenalty, exertionMax, capDamage, canAim,
+  attributeDice, corePenalty, exertionMax, capDamage, canAim, gunTiming, drawSecondsOf, reloadSecondsOf,
 } from "./engine/rules.js";
 import { createBoard, hexCenter, sameHex, clampArena, ARENA_PRESETS, ARENA_LIMITS, arenaPreset } from "./engine/hexgrid.js";
 import { HexMap } from "./ui/map.js";
@@ -2232,7 +2232,49 @@ function actionsHTML(c) {
           <small>Second hand runs at real speed and pauses where the punch lands.</small></div></div>
       ${phaseMathHTML(c, "preparation")}${phaseMathHTML(c, "execution")}${phaseMathHTML(c, "recovery")}
       ${tier >= 4 ? `<small>Each Attribute level above 1 is worth ${CONFIG.phaseReduction.pointsPerAttributeLevel} points and each Skill level above 1 is worth ${CONFIG.phaseReduction.pointsPerSkillLevel}. ${CONFIG.phaseReduction.benchmarkPoints} points take ${CONFIG.phaseReduction.benchmarkReduction}s off a phase. No phase goes below ${fmt(CONFIG.phaseReduction.minimumSeconds, 2)}s.</small>` : ""}</div>
+    ${weaponCardsHTML(c)}
+    ${otherActionsHTML(c)}
     ${abilitiesHTML(c)}`;
+}
+
+// Every gun the character owns gets a card on this tab (Jason, 2026-11-28:
+// "When characters have new weapons and combat actions those need to be
+// displayed in that tab").
+function weaponCardsHTML(c) {
+  const guns = (c.items || []).filter((i) => i.uid && i.weapon && WEAPONS[i.weapon]);
+  const holsters = holsteredGuns(c);
+  const where = (uid) => { const slot = HOLSTER_SLOTS.find((s) => holsters[s]?.uid === uid); return slot ? `holstered · ${HOLSTER_NAMES[slot].toLowerCase()}` : "in your bag (holster it to use it)"; };
+  const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n)}`;
+  const per = attributeRating(c, "PER");
+  const perMult = 1 + 0.1 * per * (per - 1);
+  return guns.map((item) => {
+    const w = WEAPONS[item.weapon];
+    const t = gunTiming(c, w);
+    const aims = canAim(c) ? [1, 2, 3, 4].map((a) => `×${a} ${fmt(gunTiming(c, w, { aims: a }).total, 1)}s`).join(" · ") : `unlocks at Perception ${GUN_RULES.aimUnlockPER}`;
+    const dice = Object.entries(w.damageDice.reduce((m, d) => ({ ...m, [d]: (m[d] || 0) + 1 }), {})).map(([d, n]) => `${n}d${d}`).join(" + ");
+    return `<div class="vital weapon-card"><div class="vital-head"><strong>${cartMartArt(catalogItem(item.weapon), item.color || undefined)}Fire Gun · ${escapeHtml(item.color ? `${item.color} ` : "")}${escapeHtml(w.name)}</strong><span>${fmt(t.total, 2)}s · lands at ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s</span></div>
+      <div class="rows">
+        <div>Timing <b>Prep ${fmt(t.preparation.seconds, 2)}s · Exec ${fmt(t.execution.seconds, 2)}s · Rec ${fmt(t.recovery.seconds, 2)}s</b><small class="calc">From the holster: +${drawSecondsOf(w)}s Preparation (or Draw it first).</small></div>
+        <div>To-Hit <b>DEX ${attrNum("DEX", diceText(attributeDice(c, "DEX")))} + Firearms ${c.skills?.Firearms || 0} ${signed(w.toHit)} gun</b><small class="calc">One hand ${w.oneHandMod ? signed(w.oneHandMod) : "no change"} · two hands ${w.twoHandBonus ? signed(w.twoHandBonus) : "no change"} · −1 per ${w.range} hex${w.range === 1 ? "" : "es"} between you and the target</small></div>
+        <div>Damage <b>${dice} × ${attrNum("PER", fmt(perMult, 1))} PER</b></div>
+        <div>Aim <b>+${w.aimBonus} To-Hit and +1 PER die each, +${GUN_RULES.aimSeconds}s Prep</b><small class="calc">${aims}</small></div>
+        <div>Magazine <b>${item.mag ?? 0}/${w.magazine} ${escapeHtml(w.ammo)} · ${ammoCount(c, w.ammo)} spare</b><small class="calc">Reload ${reloadSecondsOf(w)}s (counts as Recovery) · ${where(item.uid)}</small></div>
+        ${w.special ? `<div>Special <b>${escapeHtml(w.special)}</b></div>` : ""}
+      </div></div>`;
+  }).join("");
+}
+
+// The other combat options and what they cost.
+function otherActionsHTML(c) {
+  const hasGun = (c.items || []).some((i) => i.weapon && WEAPONS[i.weapon]);
+  const rows = [
+    `<div>Move <b>Move Speed ${moveSpeed(c)}</b><small class="calc">${CONFIG.secondsPerMoveSpeed}s per ${moveSpeed(c)} hexes, in a straight line or around walls.</small></div>`,
+    hasGun ? `<div>Draw <b>${GUN_RULES.drawSeconds}s (UltraLight 0.25s) · counts as Recovery</b><small class="calc">Get a holstered gun into your hand early, so Fire Gun skips the draw time.</small></div>` : "",
+    hasGun ? `<div>Reload <b>${GUN_RULES.reloadSeconds}s · counts as Recovery</b><small class="calc">Or tick "Reload after" when you fire to add it to that shot's Recovery.</small></div>` : "",
+    `<div>Hold <b>wait at ${CONFIG.holdDecisionPercent}%</b><small class="calc">Let others act first; End Hold to choose.</small></div>`,
+    `<div>Armor <b>${ARMOR_RULES.changeSeconds}s per piece mid-fight · counts as Recovery</b><small class="calc">Put on or take off armor from the Equipment tab on your turn. Instant between fights.</small></div>`,
+  ].filter(Boolean).join("");
+  return `<div class="vital"><div class="vital-head"><strong>Other actions</strong><span>${hasGun ? "Move · Draw · Reload · Hold" : "Move · Hold"}</span></div><div class="rows">${rows}</div></div>`;
 }
 
 // Abilities chosen at milestones (placeholders with no effect yet).

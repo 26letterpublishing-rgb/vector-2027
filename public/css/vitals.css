@@ -40,6 +40,13 @@
 .punch-demo .rows div { display: flex; align-items: center; gap: 6px; }
 .punch-demo .rows i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
 .punch-demo .rows b { margin-left: auto; font-weight: 600; }
+/* Weapon cards and other actions on the Abilities tab. */
+.vital > .rows { font-size: 11.5px; color: var(--text); margin-top: 6px; }
+.vital > .rows > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 6px; margin-bottom: 6px; }
+.vital > .rows b { margin-left: auto; font-weight: 600; text-align: right; }
+.vital > .rows .calc { display: block; flex-basis: 100%; color: var(--muted); font-size: 10px; line-height: 1.4; }
+.weapon-card .vital-head strong { display: flex; align-items: center; gap: 6px; }
+.weapon-card .vital-head .cm-art { width: 34px; flex: none; }
 
 /* Actions & Abilities: the timing math behind each phase */
 .phase-math { margin-top: 8px; padding: 7px 9px; border-radius: 8px; background: #0d1511; border: 1px solid #1d3b2a; }
