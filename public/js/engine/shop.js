@@ -51,6 +51,36 @@ const GUNS = [
   ["katana", "Katana Blade", "Made in Japan.", ["Black", "Red", "White"], 350, HOUR],
   ["combat-rifle", "Combat Rifle", "3RB option.", ["Black", "Camo"], 400, 48 * HOUR],
   ["rocket-launcher", "Rocket Launcher", "Obliterate your enemy!", ["Green", "Camo"], 5000, 7 * DAY],
+  // Phase 1 of the weapon sheet (2026-11-29): prices from Jason's sheet;
+  // blurbs, colours and delivery times are Claude Code's.
+  ["standard-knife", "Standard-Issue Knife", "Cheap, quick, always there.", ["Black", "Tan", "Forest Green"], 40, HOUR],
+  ["compact-pdw", "Compact PDW", "The all-round SMG.", ["Black", "Tan", "Grey"], 300, 48 * HOUR],
+  ["varmint-rifle", "Varmint Rifle", "Reliable long shots.", ["Brown", "Black"], 250, 48 * HOUR],
+  ["combat-shotgun", "Combat Shotgun", "Standard issue. Just reliable.", ["Black", "Tan", "Camo"], 250, 48 * HOUR],
+  ["officer-9", "Officer 9", "The honest police sidearm.", ["Black", "Grey", "Navy"], 120, 48 * HOUR],
+  ["buzzsaw-machine-pistol", "Buzzsaw Machine Pistol", "Point-blank shredder.", ["Black", "Orange", "Grey"], 190, 48 * HOUR],
+  ["snub-nose-38", ".38 Snub Nose", "A cheap backup gun.", ["Silver", "Black"], 90, 48 * HOUR],
+  ["moonclip-model", "Moonclip Model", "The practical revolver.", ["Silver", "Black", "Gold"], 230, 48 * HOUR],
+  ["seven-shot-nagant", "Seven-Shot Nagant", "A sharpshooter's revolver.", ["Grey", "Black"], 200, 48 * HOUR],
+  ["sprayer-mini-smg", "Sprayer Mini-SMG", "Hose a doorway.", ["Black", "Grey", "Pink"], 180, 48 * HOUR],
+  ["recoil-free-kriss", "Recoil-Free Kriss", "Full Auto without the kick.", ["Black", "Tan", "White"], 450, 48 * HOUR],
+  ["stubby-bullpup", "Stubby Bullpup", "A long gun in a pistol's spot.", ["Black", "Grey", "Camo"], 240, 48 * HOUR],
+  ["brrrt-2000-knockoff", "Brrrt-2000 Knockoff", "Full Auto for pocket change.", ["Grey", "Yellow", "Black"], 80, 48 * HOUR],
+  ["pump-shotgun", "Pump Shotgun", "The classic shotgun.", ["Black", "Brown", "Camo"], 260, 48 * HOUR],
+  ["sawed-off", "Sawed-Off", "A shotgun you can hide.", ["Brown", "Black"], 140, 48 * HOUR],
+  ["slug-gun", "Slug Gun", "A shotgun that reaches.", ["Black", "Forest Green"], 300, 48 * HOUR],
+  ["lever-action-shotgun", "Lever-Action Shotgun", "Spin it, fire again.", ["Brown", "Black"], 330, 48 * HOUR],
+  ["service-bolt-action", "Service Bolt-Action", "Long-range starter rifle.", ["Brown", "Forest Green"], 300, 48 * HOUR],
+  ["battle-rifle", "Battle Rifle", "Hits harder than the Combat Rifle.", ["Black", "Tan", "Camo"], 600, 48 * HOUR],
+  ["carbine", "Carbine", "Moves and shoots.", ["Black", "Tan"], 380, 48 * HOUR],
+  ["bullpup-rifle", "Bullpup Rifle", "The indoor rifle.", ["Black", "Grey", "Tan"], 520, 48 * HOUR],
+  ["brush-gun-lever-rifle", "Brush Gun Lever Rifle", "Cheap and fast.", ["Brown", "Black"], 180, 48 * HOUR],
+  ["rust-bucket", "Rust Bucket", "It (usually) fires.", ["Brown", "Grey"], 120, 48 * HOUR],
+  ["hunting-rifle-3006", "Hunting Rifle .30-06", "Big damage at long range.", ["Brown", "Camo"], 400, 48 * HOUR],
+  ["lever-action-4570", "Lever-Action .45-70", "Fast follow-up shots.", ["Brown", "Black"], 450, 48 * HOUR],
+  ["longbow-sniper", "Longbow Sniper", "The standard sniper rifle.", ["Black", "Tan", "Camo"], 1500, 72 * HOUR],
+  ["old-faithful", "Old Faithful", "The cheapest way into sniping.", ["Brown", "Forest Green"], 900, 72 * HOUR],
+  ["machete", "Machete", "Fast, cheap, useful.", ["Black", "Forest Green", "Orange"], 120, HOUR],
 ];
 // A weapon's numbers for its Cart Mart card.
 const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n)}`;
@@ -75,6 +105,12 @@ function gunStats(w) {
 const AMMO_BOXES = [
   ["ammo-pst", "PST", 20, 5, HOUR],
   ["ammo-rfl", "RFL", 30, 10, HOUR],
+  // New ammo (Jason's sheet, Ammo tab).
+  ["ammo-rev", "REV", 12, 6, HOUR],
+  ["ammo-smg", "SMG", 50, 10, HOUR],
+  ["ammo-shl", "SHL", 12, 8, HOUR],
+  ["ammo-hnt", "HNT", 10, 12, HOUR],
+  ["ammo-snp", "SNP", 5, 20, HOUR],
   ["ammo-rkt", "RKT", 1, 250, DAY],
   // Mech rockets (Claude Code's suggestion, 2026-11-29): 80 Karma each.
   ["ammo-mrk", "MRK", 1, 80, DAY],

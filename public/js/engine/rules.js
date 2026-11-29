@@ -221,7 +221,7 @@ export function aimSecondsFor(character) {
 // Fire Gun timing. Each Aim adds a flat GUN_RULES.aimSeconds to Preparation (it once repeated Preparation; one Aim doubled
 // it); drawing adds the draw time to Preparation; reloading adds the reload
 // time to Recovery.
-export function gunTiming(character, weapon, { aims = 0, draw = false, reload = false, burst = false } = {}) {
+export function gunTiming(character, weapon, { aims = 0, draw = false, reload = false, burst = false, auto = false } = {}) {
   const timing = {};
   for (const phase of ["preparation", "execution", "recovery"]) {
     const spec = weapon.phases[phase];
@@ -240,6 +240,11 @@ export function gunTiming(character, weapon, { aims = 0, draw = false, reload = 
   if (burst && weapon.burst) {
     timing.recovery.seconds *= weapon.burst.recoveryFactor;
     timing.recovery.causes.push(`Burst ×${weapon.burst.recoveryFactor}`);
+  }
+  // Full Auto (Minigun-style bursts): usually triple Recovery.
+  if (auto && weapon.auto && (weapon.auto.recoveryFactor || 1) !== 1) {
+    timing.recovery.seconds *= weapon.auto.recoveryFactor;
+    timing.recovery.causes.push(`Full Auto ×${weapon.auto.recoveryFactor}`);
   }
   if (draw) {
     timing.preparation.seconds += drawSecondsOf(weapon);

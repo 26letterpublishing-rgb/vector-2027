@@ -194,7 +194,7 @@ export class Combat {
 
   // Can this gun be fired (drawing it first if it's holstered)?
   canFire(unit, g) {
-    if (!g || g.weapon.kind !== "gun" || g.mag <= 0) return false;
+    if (!g || g.weapon.kind !== "gun" || g.mag <= 0 || g.item.jammed) return false;
     return g.drawn || this.freeHands(unit) >= (g.weapon.hands || 1);
   }
   // A melee weapon (Katana) in hand, or with a hand free to draw it.
@@ -241,6 +241,11 @@ export class Combat {
   reloadGun(unit, uid) {
     const g = this.gun(unit, uid);
     if (!g) return 0;
+    // A jammed gun: reloading clears it.
+    if (g.item.jammed) {
+      delete g.item.jammed;
+      this.log(`${unit.character.name} clears the jam in the ${g.weapon.name}.`, { kind: "action", unitId: unit.id });
+    }
     const box = ammoItem(unit.character, g.weapon.ammo);
     const n = Math.min(g.weapon.magazine - g.mag, box?.amount || 0);
     if (n > 0) {
@@ -258,6 +263,7 @@ export class Combat {
 
   needsReload(unit, g) {
     if (g.weapon.kind !== "gun") return false;
+    if (g.item.jammed) return true;
     return g.mag < g.weapon.magazine && (ammoItem(unit.character, g.weapon.ammo)?.amount || 0) > 0;
   }
 
@@ -1184,6 +1190,7 @@ export class Combat {
     const g = choice.gunUid ? this.gun(unit, choice.gunUid) : this.guns(unit).find((x) => this.canFire(unit, x) && !x.weapon.splash);
     if (!g || g.weapon.kind !== "gun") return { ok: false, error: "That gun isn't in your holster." };
     if (g.weapon.splash) return { ok: false, error: "Rockets are fired at a hex (Fire Rocket)." };
+    if (g.item.jammed) return { ok: false, error: `The ${g.weapon.name} is jammed. Reload to clear it.` };
     if (g.mag <= 0) return { ok: false, error: `The ${g.weapon.name} is empty. Reload first.` };
     if (!this.canFire(unit, g)) return { ok: false, error: "Your hands are full." };
     const targetId = choice.targetId || fire.targets[0];
@@ -1193,16 +1200,18 @@ export class Combat {
     // Inside the Bearkiller's close range the To-Hit is fixed: aiming adds
     // nothing, so no time is spent on it.
     const close = closeRangeToHit(g.weapon, distance) != null;
-    const aims = canAim(unit.character) && !close ? Math.min(GUN_RULES.maxAims, Math.max(0, Math.floor(Number(choice.aims) || 0))) : 0;
+    // Full Auto (Minigun-style bursts): needs a burst's rounds; no Aim.
+    const auto = Boolean(choice.auto) && Boolean(g.weapon.auto) && g.mag >= g.weapon.auto.rounds;
+    const aims = canAim(unit.character) && !close && !auto ? Math.min(GUN_RULES.maxAims, Math.max(0, Math.floor(Number(choice.aims) || 0))) : 0;
     const draw = !g.drawn;
     const twoHanded = Boolean(choice.twoHanded) && this.canTwoHand(unit, g);
     // Reload after the shot: there will be room in the magazine, so only ammo matters.
     const reload = Boolean(choice.reload) && (ammoItem(unit.character, g.weapon.ammo)?.amount || 0) > 0;
     // Combat Rifle 3-Round Burst: needs 3 rounds in the magazine.
-    const burst = Boolean(choice.burst) && Boolean(g.weapon.burst) && g.mag >= g.weapon.burst.rounds;
-    const timing = gunTiming(unit.character, g.weapon, { aims, draw, reload, burst });
+    const burst = !auto && Boolean(choice.burst) && Boolean(g.weapon.burst) && g.mag >= g.weapon.burst.rounds;
+    const timing = gunTiming(unit.character, g.weapon, { aims, draw, reload, burst, auto });
     const profile = this.gunProfile(unit.character, g.weapon, { aims, twoHanded, distance, high: this.heightAdvantage(unit, target), burst, targetProne: Boolean(target.prone), shooterProne: Boolean(unit.prone) });
-    return { ok: true, gun: g, target, aims, draw, twoHanded, reload, burst, timing, profile, close };
+    return { ok: true, gun: g, target, aims, draw, twoHanded, reload, burst, auto, timing, profile, close };
   }
 
   // Katana (melee weapon): { gunUid, targetId, twoHanded }. Two hands need
@@ -1279,8 +1288,16 @@ export class Combat {
     if (fixed != null) return { ...base, extraDice: [], aims: 0, range: 0, close: true, modifier: fixed, mods: { CLOSE: fixed } };
     const aim = aimModifier(w, aims);
     const hand = twoHanded ? w.twoHandBonus || 0 : (w.hands || 1) === 1 ? w.oneHandMod || 0 : 0;
-    const range = rangePenalty(distance, w.range);
+    // Shotgun spread (Jason, 2026-11-29): no range penalty; the dice and a
+    // To-Hit bonus come from the table by distance (the last row is "or more").
+    const row = w.spread ? w.spread[Math.min(Math.max(0, Math.round(distance)), w.spread.length - 1)] : null;
+    if (row) base.damageDice = [...row.dice];
+    const range = row ? 0 : rangePenalty(distance, w.range);
     const mods = { GUN: w.toHit };
+    if (row?.toHit) mods.SPREAD = row.toHit;
+    // Sniper rifles: a flat −5 against anyone closer than the minimum range.
+    const tooClose = w.minRange && Math.round(distance) < w.minRange ? GUN_RULES.tooCloseToHit : 0;
+    if (tooClose) mods.CLOSE = tooClose;
     if (aim) mods.AIM = aim;
     if (hand) mods[twoHanded ? "TWO" : "ONE"] = hand;
     if (range) mods.RNG = -range;
@@ -1299,7 +1316,7 @@ export class Combat {
     // against a target exactly 1 hex away (not rockets, not Mech weapons).
     const point = Math.round(distance) === 1 && !w.splash && (w.skill || "Firearms") === "Firearms" ? GUN_RULES.pointBlankToHit : 0;
     if (point) mods.POINT = point;
-    return { ...base, extraDice: aimDice(character, aims), aims, range, high, burst: Boolean(burstHit), modifier: w.toHit + aim + hand - range + Math.max(0, high) + burstHit + lowTarget + braced + point, mods };
+    return { ...base, extraDice: aimDice(character, aims), aims, range, high, burst: Boolean(burstHit), modifier: w.toHit + aim + hand - range + Math.max(0, high) + burstHit + lowTarget + braced + point + (row?.toHit || 0) + tooClose, mods };
   }
 
   // Katana: To-Hit DEX + Melee + the blade's +2 (+ high ground); damage its
@@ -1440,11 +1457,13 @@ export class Combat {
     } else if (choice.id === "fire") {
       const plan = this.firePlan(unit, choice);
       if (!plan.ok) return plan;
-      const { gun: g, target, aims, draw, twoHanded, reload, burst, timing } = plan;
+      const { gun: g, target, aims, draw, twoHanded, reload, burst, auto, timing } = plan;
       unit.facing = headingDegrees(unit.pos, target.pos);
-      unit.action = { id: "fire", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, aims, draw, twoHanded, reload, burst, timing: phaseSeconds(timing), detail: timing };
+      // Full Auto: Execution is several bursts, each its own To-Hit (like the Mech's Minigun).
+      const bursts = auto ? { auto: true, bursts: g.weapon.auto.bursts, burstIndex: 0, burstTargets: Array(g.weapon.auto.bursts).fill(target.id) } : {};
+      unit.action = { id: "fire", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, aims, draw, twoHanded, reload, burst, ...bursts, timing: phaseSeconds(timing), detail: timing };
       unit.atb = 0;
-      const extras = [burst ? "3-Round Burst" : "", draw ? "Draw" : "", aims ? `Aim ×${aims}` : "", twoHanded ? "two-handed" : "", reload ? "Reload" : ""].filter(Boolean);
+      const extras = [auto ? `Full Auto, ${g.weapon.auto.bursts} bursts` : "", burst ? "3-Round Burst" : "", draw ? "Draw" : "", aims ? `Aim ×${aims}` : "", twoHanded ? "two-handed" : "", reload ? "Reload" : ""].filter(Boolean);
       this.log(`${unit.character.name} → Fire ${g.weapon.name} → ${target.character.name}${extras.length ? ` (${extras.join(", ")})` : ""}`, {
         kind: "action", unitId,
         detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s · ${g.mag}/${g.weapon.magazine} in the magazine`],
@@ -1843,11 +1862,15 @@ export class Combat {
       const sight = this.sightTo(attacker, target);
       if (!sight.clear) return finishMiss(`no line of sight to ${target.character.name} (${sight.reason === "height" ? "high ground in the way" : "a wall in the way"})`);
       if (!g || g.mag <= 0) return finishMiss("the gun is empty");
-      // The shot is fired: one round leaves the magazine (three for a burst).
+      if (g.item.jammed) return finishMiss(`the ${g.weapon.name} is jammed`);
+      // The shot is fired: one round leaves the magazine (three for a burst,
+      // a Full Auto burst's own number).
       const burst = Boolean(a.burst && g.weapon.burst && g.mag >= g.weapon.burst.rounds);
-      g.item.mag = g.mag - (burst ? g.weapon.burst.rounds : 1);
+      const auto = Boolean(a.auto && g.weapon.auto);
+      g.item.mag = Math.max(0, g.mag - (auto ? g.weapon.auto.rounds : burst ? g.weapon.burst.rounds : 1));
       profile = this.gunProfile(attacker.character, g.weapon, { aims: a.aims, twoHanded: a.twoHanded, distance: hexDistance(this.hexOf(attacker), this.hexOf(target)), high: this.heightAdvantage(attacker, target), burst, targetProne: Boolean(target.prone), shooterProne: Boolean(attacker.prone) });
-      this.emit({ type: "shot", attackerId, targetId, uid: g.uid, weapon: g.weapon.id, mag: g.item.mag, burst, from: { ...attacker.pos }, to: { ...target.pos } });
+      if (auto) profile = { ...profile, auto: true, burstNo: (a.burstIndex || 0) + 1, bursts: a.bursts };
+      this.emit({ type: "shot", attackerId, targetId, uid: g.uid, weapon: g.weapon.id, mag: g.item.mag, burst: burst || auto, from: { ...attacker.pos }, to: { ...target.pos } });
     } else if (a?.id === "slash") {
       const g = this.gun(attacker, a.gunUid);
       if (hexDistance(this.hexOf(attacker), this.hexOf(target)) > (g?.weapon.reach || 1) || !this.punchPath(attacker, target)) return finishMiss(`${target.character.name} moved out of reach`);
@@ -2076,6 +2099,9 @@ export class Combat {
         if (pf.mods.PRONE) parts.push(`prone target ${signed(pf.mods.PRONE)}`);
         if (pf.mods.BRACE) parts.push(`fired prone ${signed(pf.mods.BRACE)}`);
         if (pf.mods.POINT) parts.push(`point blank (1 hex) ${signed(pf.mods.POINT)}`);
+        if (pf.mods.SPREAD) parts.push(`spread (${pf.distance} away) ${signed(pf.mods.SPREAD)}`);
+        if (pf.mods.CLOSE && !pf.close) parts.push(`too close (minimum range) ${signed(pf.mods.CLOSE)}`);
+        if (pf.auto) parts.push(`Full Auto burst ${pf.burstNo}/${pf.bursts}`);
         const aimPool = pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)} (aim)` : "";
         const vs = pf.rocket ? ` · vs ${pf.targetNumber} to land on the hex` : "";
         return `DEX ${diceText(attributeDice(A, "DEX"))}${aimPool}${p.attack.exertion ? ` + ${p.attack.exertion}d12 Exertion` : ""} · keep 2 · ${pf.skill} +${skillLevel(A, pf.skill)} · ${parts.join(" · ")}${core(A, p.attack)}${vs}`;
@@ -2232,6 +2258,7 @@ export class Combat {
     if (p.step === "attack-roll") {
       const check = this.attackCheck(A, p, results);
       p.attack = { ...p.attack, results, check };
+      if (pf.kind === "gun" && !pf.rocket && !pf.mech) this.checkJam(attacker, check);
       // Rocket: no Dodge. Where does it land?
       if (pf.rocket) return pf.volley ? this.launchVolley(attacker, p, check) : this.launchRocket(attacker, p, check);
       // A Mech can't Dodge: a fixed number instead.
@@ -2788,11 +2815,34 @@ export class Combat {
       return;
     }
     attacker.finishedExecution = !interrupted;
+    // Sniper rifles (Jason, 2026-11-29): firing one leaves you prone.
+    if (!interrupted && a?.id === "fire" && WEAPONS[a.weapon]?.leavesProne && !attacker.prone && !attacker.defeated && !this.inMech(attacker)) {
+      attacker.prone = true;
+      this.log(`${attacker.character.name} is left prone by the ${WEAPONS[a.weapon].name}.`, { kind: "move", unitId: attacker.id });
+      this.emit({ type: "prone", unitId: attacker.id, prone: true });
+    }
     if (interrupted) { this.state.queue = this.state.queue.filter((id) => id !== attacker.id); this.toDecision(attacker, 0); }
     if (this.state.pending?.type === "resolution") this.state.pending = null;
     this.emit({ type: "resolved", attackerId: attacker.id });
     this.moveFinishedToRecovery();
     if (advance) this.startNextPending();
+  }
+
+  // Jams (Jason's sheet, 2026-11-29): jam "any1" = a 1 among the two kept
+  // To-Hit dice; "double1" = both kept dice show 1. The shot still goes off;
+  // then the gun is stuck (any Full Auto bursts left are lost) until a Reload.
+  checkJam(attacker, check) {
+    const a = attacker.action;
+    const g = a?.gunUid ? this.gun(attacker, a.gunUid) : null;
+    const rule = g?.weapon.jam;
+    if (!rule) return false;
+    const ones = (check.kept || []).filter((v) => v === 1).length;
+    if (!(rule === "double1" ? ones >= 2 : ones >= 1)) return false;
+    g.item.jammed = true;
+    if (a.bursts > 1) a.bursts = (a.burstIndex || 0) + 1;
+    this.log(`${attacker.character.name}'s ${g.weapon.name} JAMS! Reload to clear it.`, { kind: "warn", unitId: attacker.id });
+    this.emit({ type: "jam", unitId: attacker.id, uid: g.uid });
+    return true;
   }
 
   moveFinishedToRecovery() {

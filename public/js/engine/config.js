@@ -132,6 +132,9 @@ export const GUN_RULES = {
   // Point blank (Jason, 2026-11-29): +2 To-Hit for a Firearms gun against a
   // target exactly 1 hex away.
   pointBlankToHit: 2,
+  // Sniper rifles (Jason, 2026-11-29): flat −5 against anyone closer than
+  // the rifle's minimum range.
+  tooCloseToHit: -5,
 };
 
 // Armor mid-fight (Jason, 2026-11-28): "putting on or taking off armor
@@ -178,6 +181,22 @@ const MELEE_PHASES = (prep, exec, rec) => ({
   execution: { base: exec, attribute: "STR", skill: "Melee" },
   recovery: { base: rec, attribute: "REA", skill: "Composure" },
 });
+// Long guns: two hands, on the back strap, damage × PER.
+const gun = (id, name, s) => ({
+  id, name, kind: "gun", carry: "back", hands: 2, oneHandMod: 0, twoHandBonus: 0, damageAttribute: "PER", ...s,
+});
+// Blades: one hand (no change in two), reach 1, own sheath, damage × STR.
+const blade = (id, name, s) => ({
+  id, name, kind: "melee", carry: "sheath", hands: 1, oneHandMod: 0, twoHandBonus: 0, reach: 1, damageAttribute: "STR", ...s,
+});
+// Shotgun spread (Jason's sheet): by distance, the damage dice and a To-Hit
+// bonus; no range penalty. The last row is "that far or more".
+const SHOTGUN_SPREAD = [
+  { dice: [8, 8, 8, 8], toHit: 0 }, { dice: [8, 8, 8], toHit: 1 }, { dice: [8, 8], toHit: 2 }, { dice: [8], toHit: 3 }, { dice: [4], toHit: 3 },
+];
+const SPREAD_TEXT = "Spread: same hex 4d8 · 1 away 3d8 +1 · 2 away 2d8 +2 · 3 away 1d8 +3 · 4+ away 1d4 +3 (no range penalty).";
+// The Combat Rifle's 3-Round Burst (see "combat-rifle").
+const THREE_ROUND_BURST = { rounds: 3, toHit: 2, recoveryFactor: 3, hitsByMargin: [[6, 3], [2, 2], [0, 1]] };
 // Cart Mart's weapon lottery (Jason, 2026-11-29; engine/weaponlottery.js):
 //   type: the weapon type (Pistol, Revolver, SMG, Shotgun, Rifle, Hunting
 //     Rifle, Heavy, Sniper Rifle, Rocket Launcher, Melee, Grenade).
@@ -245,6 +264,142 @@ export const WEAPONS = {
     phases: PISTOL_PHASES(15, 3, 5, "Ordnance"),
     special: "Fired at a hex, can't be dodged; a miss drifts. Blast: same hex full damage, −25% per hex out to 3 hexes, pushing people back.",
   },
+
+  // ---- Phase 1 of the weapon sheet (2026-11-29): the standard weapons and
+  // every simple weapon. Numbers from Jason's weapon sheet (Guns / Melee).
+  // The standard weapons (Jason): on sale in Cart Mart from session 1.
+  "standard-knife": blade("standard-knife", "Standard-Issue Knife", {
+    type: "Melee", starter: true, toHit: 1, damageDice: [6], phases: MELEE_PHASES(1, 0.5, 1.5),
+  }),
+  "compact-pdw": gun("compact-pdw", "Compact PDW", {
+    type: "SMG", starter: true, ammo: "SMG", toHit: 0, range: 4, aimBonus: 1, damageDice: [6], magazine: 25,
+    burst: { ...THREE_ROUND_BURST }, phases: PISTOL_PHASES(2, 0.5, 1),
+    special: "3-Round Burst, like the Combat Rifle.",
+  }),
+  "varmint-rifle": gun("varmint-rifle", "Varmint Rifle", {
+    type: "Hunting Rifle", starter: true, ammo: "HNT", toHit: 2, range: 14, aimBonus: 2, damageDice: [8], magazine: 6,
+    phases: PISTOL_PHASES(4, 1, 2),
+  }),
+  "combat-shotgun": gun("combat-shotgun", "Combat Shotgun", {
+    type: "Shotgun", starter: true, ammo: "SHL", toHit: 0, range: 0, aimBonus: 1, spread: SHOTGUN_SPREAD, damageDice: SHOTGUN_SPREAD[0].dice, magazine: 8,
+    phases: PISTOL_PHASES(2.5, 1, 2), special: SPREAD_TEXT,
+  }),
+
+  // Pistols.
+  "officer-9": pistol("officer-9", "Officer 9", {
+    type: "Pistol", toHit: 0, range: 4, aimBonus: 1, damageDice: [6], magazine: 15, twoHandBonus: 1,
+    phases: PISTOL_PHASES(2.5, 1.2, 1.5),
+  }),
+  "buzzsaw-machine-pistol": pistol("buzzsaw-machine-pistol", "Buzzsaw Machine Pistol", {
+    type: "Pistol", toHit: -3, range: 2, aimBonus: 0, damageDice: [4], magazine: 20, twoHandBonus: 2,
+    auto: { bursts: 3, rounds: 2, recoveryFactor: 3 }, phases: PISTOL_PHASES(2, 0.5, 1),
+    special: "Full Auto: 3 bursts of 2 rounds, each its own To-Hit; no Aim; triple Recovery.",
+  }),
+  // Revolvers: reloaded one round at a time (slow).
+  "snub-nose-38": pistol("snub-nose-38", ".38 Snub Nose", {
+    type: "Revolver", ammo: "REV", toHit: -1, range: 2, aimBonus: 1, damageDice: [6], magazine: 5, twoHandBonus: 1,
+    reloadFactor: 5, drawFactor: 0.5, phases: PISTOL_PHASES(2, 1, 1),
+    special: "Never jams. Draws 50% faster. Reloads one round at a time (×5).",
+  }),
+  "moonclip-model": pistol("moonclip-model", "Moonclip Model", {
+    type: "Revolver", ammo: "REV", toHit: 0, range: 5, aimBonus: 2, damageDice: [8], magazine: 6, twoHandBonus: 2,
+    phases: PISTOL_PHASES(3, 1, 2), special: "Moon Clips: reloads at normal speed, unlike other revolvers.",
+  }),
+  "seven-shot-nagant": pistol("seven-shot-nagant", "Seven-Shot Nagant", {
+    type: "Revolver", ammo: "REV", toHit: 1, range: 6, aimBonus: 3, damageDice: [6], magazine: 7, twoHandBonus: 2,
+    reloadFactor: 7, phases: PISTOL_PHASES(3, 1, 2),
+    special: "The best Aim of any revolver. Each chamber is emptied and filled one by one (×7).",
+  }),
+  // SMGs.
+  "sprayer-mini-smg": pistol("sprayer-mini-smg", "Sprayer Mini-SMG", {
+    type: "SMG", ammo: "SMG", toHit: -2, range: 3, aimBonus: 0, damageDice: [4], magazine: 30, twoHandBonus: 2,
+    auto: { bursts: 3, rounds: 3, recoveryFactor: 3 }, phases: PISTOL_PHASES(2, 0.5, 1),
+    special: "Full Auto: 3 bursts of 3 rounds, each its own To-Hit; no Aim; triple Recovery.",
+  }),
+  "recoil-free-kriss": gun("recoil-free-kriss", "Recoil-Free Kriss", {
+    type: "SMG", ammo: "SMG", toHit: 1, range: 4, aimBonus: 1, damageDice: [6], magazine: 25,
+    auto: { bursts: 3, rounds: 5, recoveryFactor: 1 }, phases: PISTOL_PHASES(2, 0.5, 1),
+    special: "Full Auto: 3 bursts of 5 rounds (15 in all), each its own To-Hit; no Aim. Recoil Buffer: Recovery isn't tripled.",
+  }),
+  "stubby-bullpup": gun("stubby-bullpup", "Stubby Bullpup", {
+    type: "SMG", ammo: "SMG", carry: "hip", toHit: 0, range: 3, aimBonus: 1, damageDice: [6], magazine: 20,
+    reloadFactor: 1.5, phases: PISTOL_PHASES(2, 0.5, 1), special: "Compact: fits a hip holster, though it needs two hands.",
+  }),
+  "brrrt-2000-knockoff": pistol("brrrt-2000-knockoff", "Brrrt-2000 Knockoff", {
+    type: "SMG", ammo: "SMG", toHit: -3, range: 3, aimBonus: 0, damageDice: [6], magazine: 30, twoHandBonus: 1,
+    auto: { bursts: 3, rounds: 3, recoveryFactor: 3 }, jam: "any1", phases: PISTOL_PHASES(2, 0.5, 1),
+    special: "Full Auto: 3 bursts of 3 rounds; no Aim; triple Recovery. Jams on any 1 among the kept To-Hit dice: Reload to clear it.",
+  }),
+  // Shotguns: the spread table (no range penalty).
+  "pump-shotgun": gun("pump-shotgun", "Pump Shotgun", {
+    type: "Shotgun", ammo: "SHL", toHit: 0, range: 0, aimBonus: 1, spread: SHOTGUN_SPREAD, damageDice: SHOTGUN_SPREAD[0].dice, magazine: 6,
+    reloadFactor: 2, phases: PISTOL_PHASES(3, 1, 3.5), special: `${SPREAD_TEXT} Pump: +1 s Recovery (in the 3.5 s). Shells load one at a time (×2).`,
+  }),
+  "sawed-off": pistol("sawed-off", "Sawed-Off", {
+    type: "Shotgun", ammo: "SHL", toHit: 0, range: 0, aimBonus: 0, magazine: 2,
+    spread: [{ dice: [8, 8, 8, 8, 8], toHit: 0 }, { dice: [8, 8], toHit: 0 }, { dice: [4], toHit: 0 }], damageDice: [8, 8, 8, 8, 8],
+    phases: PISTOL_PHASES(2, 1, 1.5), special: "Steep Spread: same hex 5d8 · 1 away 2d8 · 2+ away 1d4. Fits a hip holster.",
+  }),
+  "slug-gun": gun("slug-gun", "Slug Gun", {
+    type: "Shotgun", ammo: "SHL", toHit: -1, range: 6, aimBonus: 2, damageDice: [10, 10], magazine: 5,
+    reloadFactor: 2, phases: PISTOL_PHASES(3, 1, 2.5), special: "Slugs: no spread. Range like a rifle.",
+  }),
+  "lever-action-shotgun": gun("lever-action-shotgun", "Lever-Action Shotgun", {
+    type: "Shotgun", ammo: "SHL", toHit: 0, range: 0, aimBonus: 1, spread: SHOTGUN_SPREAD, damageDice: SHOTGUN_SPREAD[0].dice, magazine: 5,
+    reloadFactor: 3, phases: PISTOL_PHASES(2.5, 1, 1), special: `${SPREAD_TEXT} Spin-Cock: only 1 s Recovery. Reloads ×3.`,
+  }),
+  // Rifles.
+  "service-bolt-action": gun("service-bolt-action", "Service Bolt-Action", {
+    type: "Rifle", ammo: "RFL", toHit: 1, range: 10, aimBonus: 3, damageDice: [8], magazine: 5,
+    phases: PISTOL_PHASES(4, 1, 3), special: "Steady: the best Aim of any cheap rifle.",
+  }),
+  "battle-rifle": gun("battle-rifle", "Battle Rifle", {
+    type: "Rifle", ammo: "RFL", toHit: 0, range: 9, aimBonus: 2, damageDice: [10], magazine: 20,
+    burst: { ...THREE_ROUND_BURST, recoveryFactor: 4 }, phases: PISTOL_PHASES(4, 1, 1.5),
+    special: "3-Round Burst; heavy recoil makes a burst quadruple Recovery.",
+  }),
+  carbine: gun("carbine", "Carbine", {
+    type: "Rifle", ammo: "RFL", hands: 1, oneHandMod: -3, toHit: 1, range: 6, aimBonus: 2, damageDice: [6], magazine: 30,
+    phases: PISTOL_PHASES(3, 1, 1), special: "Light: the only rifle you can fire one-handed (−3).",
+  }),
+  "bullpup-rifle": gun("bullpup-rifle", "Bullpup Rifle", {
+    type: "Rifle", ammo: "RFL", toHit: 2, range: 8, aimBonus: 2, damageDice: [6], magazine: 30,
+    reloadFactor: 1.5, phases: PISTOL_PHASES(3.5, 1, 1.5), special: "Compact: no penalty on your own hex. Reloads 50% slower.",
+  }),
+  "brush-gun-lever-rifle": gun("brush-gun-lever-rifle", "Brush Gun Lever Rifle", {
+    type: "Rifle", ammo: "RFL", toHit: 0, range: 7, aimBonus: 2, damageDice: [8], magazine: 8,
+    reloadFactor: 5, phases: PISTOL_PHASES(3, 1, 1), special: "Spin-Cock: Recovery only 1 s. Loaded one round at a time (×5).",
+  }),
+  "rust-bucket": gun("rust-bucket", "Rust Bucket", {
+    type: "Rifle", ammo: "RFL", toHit: -2, range: 8, aimBonus: 1, damageDice: [8], magazine: 5, jam: "double1",
+    phases: PISTOL_PHASES(4, 1, 2), special: "Dirt cheap. Jams when both kept To-Hit dice show 1: Reload to clear it.",
+  }),
+  // Hunting rifles.
+  "hunting-rifle-3006": gun("hunting-rifle-3006", "Hunting Rifle .30-06", {
+    type: "Hunting Rifle", ammo: "HNT", toHit: 0, range: 12, aimBonus: 3, damageDice: [8, 8], magazine: 4,
+    phases: PISTOL_PHASES(5, 1, 2.5), special: "Scoped: the standard hunting rifle.",
+  }),
+  "lever-action-4570": gun("lever-action-4570", "Lever-Action .45-70", {
+    type: "Hunting Rifle", ammo: "HNT", toHit: 0, range: 8, aimBonus: 2, damageDice: [8, 8], magazine: 6,
+    reloadFactor: 5, phases: PISTOL_PHASES(4, 1, 1), special: "Spin-Cock: Recovery only 1 s. One round at a time (×5).",
+  }),
+  // Sniper rifles (Jason's pattern): low To-Hit, big Aim, a bonus fired
+  // prone, a flat −5 closer than the minimum range, and firing one leaves you prone.
+  "longbow-sniper": gun("longbow-sniper", "Longbow Sniper", {
+    type: "Sniper Rifle", ammo: "SNP", toHit: -6, range: 20, minRange: 3, aimBonus: 4, damageDice: [12, 12, 12], magazine: 5,
+    proneToHit: 3, leavesProne: true, phases: PISTOL_PHASES(6, 1, 4),
+    special: "Prone +3. −5 To-Hit within 3 hexes. Firing leaves you prone.",
+  }),
+  "old-faithful": gun("old-faithful", "Old Faithful", {
+    type: "Sniper Rifle", ammo: "SNP", toHit: -4, range: 18, minRange: 3, aimBonus: 3, damageDice: [10, 10, 10], magazine: 4,
+    proneToHit: 2, leavesProne: true, phases: PISTOL_PHASES(6, 1, 5),
+    special: "Prone +2. −5 To-Hit within 3 hexes. Firing leaves you prone.",
+  }),
+  // Melee.
+  machete: blade("machete", "Machete", {
+    type: "Melee", toHit: 1, damageDice: [6, 6], critExtra: 1.5, disarmResist: 5, phases: MELEE_PHASES(1, 0.5, 2),
+    special: "A critical hit deals an extra ×1.5. Disarm attempts against you get −5 (once Disarm is built).",
+  }),
 };
 
 // ---------- Mechs (Jason, 2026-11-29) ----------
