@@ -1921,6 +1921,20 @@ function skillsXpHTML(c, spend) {
   return `<h4 class="sheet-h">Skills</h4><div class="skill-xp-list">${owned.map(row).join("")}</div>${learn}`;
 }
 
+// Skill levels for anyone looking at a sheet that isn't their own to spend on
+// (the GM, Explore Features, a fight). Jason, 2026-11-29: "I don't see skill
+// levels in the side panels. I think these should show below attributes."
+// Grouped by governing Attribute, in its colour.
+function skillsListHTML(c) {
+  const owned = ALL_SKILLS.filter((s) => (c.skills?.[s] || 0) > 0);
+  if (!owned.length) return `<h4 class="sheet-h">Skills</h4><div class="sub" style="color:var(--muted)">No Skills yet.</div>`;
+  const groups = ATTRIBUTES.map((k) => ({ k, skills: owned.filter((s) => skillFamily(s) === k).sort() })).filter((g) => g.skills.length);
+  return `<h4 class="sheet-h">Skills</h4><div class="skill-groups">${groups.map((g) => `<div class="skill-group" style="--attr:${ATTRIBUTE_COLORS[g.k]}">
+      <span class="skill-group-attr">${g.k}</span>
+      <span class="skill-chips">${g.skills.map((s) => `<span class="skill-chip" title="${escapeHtml(SKILL_TEXT[s] || "")}">${escapeHtml(s)} <b>${c.skills[s]}</b></span>`).join("")}</span>
+    </div>`).join("")}</div>`;
+}
+
 // Tapping a buyable die/Skill asks to confirm, then the GM's computer applies it.
 function bindXpButtons(rootEl) {
   const buy = (purchase, title, text, cost) => confirmBox({
@@ -1967,8 +1981,8 @@ function renderSheet() {
       ? `<div class="xp-bar"><b>${spend.xp} XP</b> to spend · tap a die to grow it (+1 Rating) or <b>+</b> to add a d4.</div>`
       : mine ? `<div class="xp-bar locked"><b>${c.xp || 0} XP</b> · spend XP between fights.</div>` : "";
     const footer = mine ? skillsXpHTML(c, spend)
-      : guest || ENCOUNTER ? ""
-        : `<div class="sub" style="color:var(--muted);margin-top:10px;font-family:var(--mono);font-size:11px">Playtest fighter: every Attribute at Rating ${c.baseRating}, every Skill at 1, unarmed. No XP to spend in the duel.</div>`;
+      : guest || ENCOUNTER ? skillsListHTML(c)
+        : `${skillsListHTML(c)}<div class="sub" style="color:var(--muted);margin-top:10px;font-family:var(--mono);font-size:11px">Playtest fighter: no XP to spend in the duel.</div>`;
     html = `${xpLine}<div class="character-attribute-grid">${rows.map((k) => attributeCard(c, k, visible.length, spend)).join("")}</div>${footer}`;
   } else if (tab === "vitals") {
     html = vitalsHTML(c);

@@ -1811,6 +1811,14 @@ agreed with every default I proposed, plus his changes noted below.
   focus and the split. Test run: 30 Milestones, 74% on Attributes, DEX and
   REA at 16, 7 Abilities earned (before this change: 3).
 
+## Skill levels under the Attributes (2026-11-29)
+- Jason: "I don't see skill levels in the side panels. I think these should
+  show below attributes." The Attributes tab now lists every Skill a
+  character has, with its level, below the Attribute cards: grouped by the
+  governing Attribute and in its colour (hover for the Skill's description).
+  This is for the GM's view, Explore Features and fights. A player on their
+  own sheet still gets the XP list (buy a level, learn a new Skill).
+
 ## Huge dice pools stay crowded on purpose (2026-11-29)
 - Jason, after a 22-die Combat Rifle burst spilled dice over the title and off
   the tray: "leave it. I love how the dice get so crowded that it's hard to
