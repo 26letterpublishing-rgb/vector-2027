@@ -342,7 +342,7 @@ export class LobbyHost {
     if (message.type === "buy") return this.buy(playerId, message.cart);
     if (message.type === "prime") return this.prime(playerId, message);
     if (message.type === "equip") {
-      // Wearing armor: between fights only (this lobby only runs between fights).
+      // Wearing armor or holstering a gun (mid-fight, the fight screen handles it).
       const c = this.characters[playerId];
       if (!c) return;
       const result = wearItem(c, message.slot, message.uid || null);

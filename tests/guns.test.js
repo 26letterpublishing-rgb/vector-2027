@@ -231,6 +231,57 @@ test("hands: two drawn pistols leave no hand free to punch; one gun can't be two
   assert.equal(u.action.draw, false, "already in hand");
 });
 
+test("a gun delivered mid-fight can be holstered, drawn and fired in that fight", () => {
+  const { combat } = fight({ opHex: { col: 3, row: 1 } });
+  const john = combat.unit("john").character;
+  // Start the fight with nothing in the holsters.
+  delete john.worn["hip-left"];
+  untilPending(combat);
+  assert.equal(combat.state.status, "running");
+  assert.ok(!combat.availableActions("john").some((a) => a.id === "fire"));
+  // Mid-fight, the drone drops off a Glock; John holsters it.
+  john.karma = 1000;
+  placeOrder(john, [{ id: "my-first-glock", qty: 1 }], 0);
+  deliverDue(john, 1e12);
+  const glock = john.items.find((i) => i.weapon === "my-first-glock");
+  assert.ok(wearItem(john, "hip-right", glock.uid).ok);
+  const acts = combat.availableActions("john");
+  assert.ok(acts.find((a) => a.id === "draw"), "Draw is offered");
+  assert.ok(acts.find((a) => a.id === "fire").enabled, "Fire Gun works");
+  assert.equal(combat.choose("john", { id: "fire", targetId: "op", gunUid: glock.uid }).ok, true);
+});
+
+test("armor mid-fight: putting it on or taking it off is a 10 s action, all Recovery; it changes when the 10 s end", () => {
+  const { combat } = fight({ opHex: { col: 6, row: 3 } });
+  const john = combat.unit("john").character;
+  john.karma = 1000;
+  placeOrder(john, [{ id: "kevlar-vest", qty: 1 }], 0);
+  deliverDue(john, 1e12);
+  const vest = john.items.find((i) => i.catalogId === "kevlar-vest");
+  untilPending(combat);
+  assert.equal(combat.choose("john", { id: "armor", slot: "head", uid: vest.uid }).ok, false, "a vest isn't a hat");
+  assert.equal(combat.choose("john", { id: "armor", slot: "chest", uid: vest.uid }).ok, true);
+  const u = combat.unit("john");
+  assert.equal(u.phase, "recovery");
+  assert.equal(u.action.timing.recovery, 10);
+  // Combat time, with OP holding whenever it's their turn.
+  const run = (secs) => {
+    for (let t = 0; t < secs; t += 0.05) {
+      if (combat.state.pending?.unitId === "op") combat.hold("op");
+      combat.advance(0.05);
+    }
+  };
+  run(9.9);
+  assert.equal(john.worn?.chest, undefined, "not on yet");
+  run(0.2);
+  assert.equal(john.worn.chest, vest.uid, "on after 10 s");
+  // Taking it off is another 10 s.
+  assert.equal(untilPending(combat).unitId, "john");
+  assert.equal(combat.choose("john", { id: "armor", slot: "chest" }).ok, true);
+  run(10.1);
+  assert.equal(john.worn.chest, undefined);
+});
+
 test("an empty gun can't fire", () => {
   const { combat, guns } = fight({ boxes: 0 });
   guns[0].mag = 0;

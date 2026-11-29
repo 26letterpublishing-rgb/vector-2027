@@ -11,19 +11,19 @@
 //   attack that needs rolls (state.pending.type === "resolution").
 //   Combat time is frozen while anything is pending, except that a PC whose
 //   Command Window expired lets everyone else run at 0.2x speed.
-import { CONFIG, ACTIONS, COMING_SOON_ACTIONS, PRONE_ACTIONS, WEAPONS, GUN_RULES } from "./config.js";
+import { CONFIG, ACTIONS, COMING_SOON_ACTIONS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES } from "./config.js";
 import {
   actionTiming, attributeRating, attributeDice, skillLevel, decisionSpeed, commandWindowSeconds,
   corePenalty, hpThreshold, resolveOpposed, computeDamage, damageMultipliers, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
   canAim, rangePenalty, hexesBetween, aimDice, aimModifier, gunTiming, soloGunTiming, strengthMultiplier,
-  drawSecondsOf, reloadSecondsOf, closeRangeToHit,
+  drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming,
 } from "./rules.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear } from "./terrain.js";
 import { DOOR_SECONDS, hasWalls, crossings, addWall, removeWall, cutOpening, addRoom } from "./walls.js";
-import { armorTrack, hitArmor } from "./armor.js";
-import { wornArmor, holsteredGuns, ammoItem } from "./shop.js";
+import { armorTrack, hitArmor, ARMOR_SLOTS } from "./armor.js";
+import { wornArmor, holsteredGuns, ammoItem, wearItem } from "./shop.js";
 
 const EPS = 1e-9;
 const PHASES = ["preparation", "execution", "recovery"];
@@ -209,6 +209,18 @@ export class Combat {
     const g = this.gun(unit, uid);
     this.log(`${unit.character.name} draws the ${g?.weapon.name || "gun"}.`, { kind: "action", unitId: unit.id });
     this.emit({ type: "draw", unitId: unit.id, uid });
+  }
+
+  // Putting armor on / taking it off mid-fight: done when its 10 s end.
+  finishArmor(unit, a) {
+    const c = unit.character;
+    const before = c.worn?.[a.slot] ? (c.items || []).find((i) => i.uid === c.worn[a.slot]) : null;
+    const result = wearItem(c, a.slot, a.uid || null);
+    const item = a.uid ? (c.items || []).find((i) => i.uid === a.uid) : null;
+    const text = !result.ok ? `${c.name} couldn't change armor: ${result.error}`
+      : item ? `${c.name} puts on the ${item.name}.` : `${c.name} takes off the ${before?.name || "armor"}.`;
+    this.log(text, { kind: "action", unitId: unit.id });
+    if (result.ok) this.emit({ type: "armor", unitId: unit.id, slot: a.slot, uid: a.uid || null });
   }
 
   // Fill the magazine from the character's loose rounds of that ammo type.
@@ -489,6 +501,7 @@ export class Combat {
         // interrupted, so they always complete).
         const a = unit.action;
         if (a?.id === "draw") this.drawGun(unit, a.gunUid);
+        if (a?.id === "armor") this.finishArmor(unit, a);
         if (a?.id === "reload" || (a?.id === "fire" && a.reload)) this.reloadGun(unit, a.gunUid);
         this.toDecision(unit, 0);
       }
@@ -701,6 +714,22 @@ export class Combat {
       // All Recovery: a hit meanwhile counts ×2, and it can't be interrupted.
       startPhase = "recovery";
       this.log(`${unit.character.name} → ${choice.id === "reload" ? "Reload" : "Draw"} ${g.name}`, { kind: "action", unitId, detail: [`REC ${fmt(timing.total, 1)}s (counts as Recovery)`] });
+    } else if (choice.id === "armor") {
+      // Put on (uid) or take off (no uid) one piece of armor: 10 s, all Recovery.
+      const c = unit.character;
+      const slot = choice.slot;
+      const uid = choice.uid || null;
+      if (!ARMOR_SLOTS.includes(slot)) return { ok: false, error: "No such armor slot." };
+      const item = uid && (c.items || []).find((i) => i.uid === uid);
+      if (uid && (!item || item.slot !== slot)) return { ok: false, error: "That doesn't go there." };
+      if (!uid && !c.worn?.[slot]) return { ok: false, error: "Nothing to take off there." };
+      if (uid && c.worn?.[slot] === uid) return { ok: false, error: "You're already wearing that." };
+      const timing = recoveryOnlyTiming(ARMOR_RULES.changeSeconds, uid ? "Put on armor" : "Take off armor");
+      unit.action = { id: "armor", slot, uid, timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      startPhase = "recovery";
+      const worn = c.worn?.[slot] && (c.items || []).find((i) => i.uid === c.worn[slot]);
+      this.log(`${c.name} → ${uid ? `Put on ${item.name}` : `Take off ${worn?.name || "armor"}`}`, { kind: "action", unitId, detail: [`REC ${fmt(timing.total, 1)}s (counts as Recovery)`] });
     } else if (choice.id === "punch") {
       const options = this.availableActions(unitId).find((a) => a.id === "punch");
       const targetId = choice.targetId || options?.targets?.[0];

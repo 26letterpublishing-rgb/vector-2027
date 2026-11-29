@@ -2,7 +2,7 @@
 // One tester runs both sides: GM view controls OP Johnson (NPC), the
 // John Doe view controls John (PC). Both views share one combat.
 import { PhysicalDiceRoller } from "./dice-roller.js";
-import { CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS, WEAPONS, GUN_RULES } from "./engine/config.js";
+import { CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS, WEAPONS, GUN_RULES, ARMOR_RULES } from "./engine/config.js";
 import { SKILL_TEXT, skillFamily } from "./engine/creation.js";
 import { insightTier, MAX_TIER, INSIGHT_LEVELS } from "./engine/insight.js";
 import { NETWORK_STATS, newNetwork, randomProfile, rng, hashSeed, creditTick, playerNetworkView } from "./engine/network.js";
@@ -126,8 +126,8 @@ const host = roomCode ? null : new HostRoom({
     if (!ENCOUNTER) return;
     if (message.type === "buy") fightBuy(playerId, message.cart);
     if (message.type === "prime") fightPrime(playerId, message);
-    // Armor is locked during a fight (Jason, 2026-11-28: between fights only).
-    if (message.type === "equip") host.toPlayers({ type: "shop-error", text: "Armor can only be changed between fights." }, playerId);
+    // Armor and holsters can change mid-fight (Jason, 2026-11-28).
+    if (message.type === "equip") fightEquip(playerId, message);
   },
   // The room was reopened with a new GM key (server restart / Render waking
   // up): the lobby and a reload of this fight need the new key too.
@@ -205,6 +205,8 @@ function mirrorShop(playerId, rosterChar) {
   }
   if (c.items) c.items = c.items.filter((i) => !(i.ammo && !i.uid && i.amount <= 0));
   c.orders = rosterChar.orders ? JSON.parse(JSON.stringify(rosterChar.orders)) : undefined;
+  // What's worn and holstered (it can change mid-fight).
+  c.worn = rosterChar.worn ? { ...rosterChar.worn } : undefined;
   // Cart Mart Prime.
   for (const key of ["itemsBought", "prime", "primeGoodbye", "primeFeedback"]) {
     if (rosterChar[key] === undefined) delete c[key];
@@ -272,9 +274,13 @@ function handleIntent(seat, { action, args = {} }) {
   if (action === "choose") {
     const choice = args.choice || {};
     if (args.unitId !== seat) error = "That is not your fighter.";
-    else if (!["punch", "move", "fire", "draw", "reload"].includes(choice.id)) error = "Unknown action.";
+    else if (!["punch", "move", "fire", "draw", "reload", "armor"].includes(choice.id)) error = "Unknown action.";
     else {
       const clean = { id: choice.id };
+      if (choice.id === "armor") {
+        if (typeof choice.slot === "string") clean.slot = choice.slot;
+        if (typeof choice.uid === "string") clean.uid = choice.uid;
+      }
       if (typeof choice.targetId === "string") clean.targetId = choice.targetId;
       if (typeof choice.gunUid === "string") clean.gunUid = choice.gunUid;
       if (choice.id === "fire") {
@@ -1334,6 +1340,23 @@ map.onCut = (id, point, type) => { if (combat.cutWall(id, point, type)) sound.bl
 map.onErase = (id) => { if (combat.eraseWall(id)) sound.blip?.(330); };
 combat.on((event) => {
   if (event.type === "terrain") { map.refreshTerrain(); app.sig = ""; }
+  // Armor put on / taken off mid-fight: the party roster records it too.
+  if (event.type === "armor") {
+    sound.blip?.(520);
+    if (ENCOUNTER && host) {
+      const pid = ENCOUNTER.seats?.[event.unitId];
+      const roster = pid ? readRoster() : null;
+      const fighter = combat.unit(event.unitId)?.character;
+      if (roster?.[pid] && fighter) {
+        roster[pid].worn = { ...(roster[pid].worn || {}), ...Object.fromEntries(ARMOR_SLOTS.map((s) => [s, fighter.worn?.[s]])) };
+        for (const s of ARMOR_SLOTS) if (!roster[pid].worn[s]) delete roster[pid].worn[s];
+        writeRoster(roster);
+        host.toPlayers({ type: "shop-update", character: playerViewOf(roster[pid]) }, pid);
+      }
+    }
+    app.sig = "";
+    if ($("cabinet").classList.contains("open") && app.sheetTab === "equipment") renderSheet();
+  }
   if (event.type === "door") sound.blip?.(300);
 });
 
@@ -1556,13 +1579,74 @@ function myShopper(c) {
   }
   return exploreShop() ? c : null;
 }
-// Armor can be changed between fights only (Jason, 2026-11-28).
-const canChangeArmor = () => (guest ? atHome() : exploreShop() ? combat.state.status !== "running" : false);
+// Armor and holsters can be changed any time, mid-fight too (Jason,
+// 2026-11-28, changing the earlier between-fights rule: "If guns are
+// delivered mid fight, the character should be able to draw them and use
+// them in that fight. It's silly but that's a very Vector feel."). The one
+// limit: a gun in a hand, or the one this fighter's action is using, stays put.
+const canChangeArmor = () => (guest ? Boolean(lobbyClient) : exploreShop());
+function gunBusyError(unit, slot, uid) {
+  if (!unit) return null;
+  const busy = (u) => u && ((unit.hands || []).includes(u) || unit.action?.gunUid === u);
+  return busy(unit.character.worn?.[slot]) || busy(uid) ? "That gun is in use right now (in a hand or mid-shot)." : null;
+}
+// The fighter whose sheet this is, when they're in a running fight.
+function fightingUnit() {
+  if (combat.state.status !== "running") return null;
+  if (guest) return app.fightLive && guest.seat ? combat.unit(guest.seat) : null;
+  return sheetUnit() || null;
+}
 function changeArmor(slot, uid) {
   if (!canChangeArmor()) return;
+  // Armor mid-fight: 10 s, all Recovery, on this fighter's turn (Jason,
+  // 2026-11-28). Holsters stay instant.
+  const fighting = ARMOR_SLOTS.includes(slot) ? fightingUnit() : null;
+  if (fighting) {
+    const p = combat.state.pending;
+    if (p?.type !== "decision" || p.unitId !== fighting.id) {
+      showNotice("Wait for your turn", `Putting on or taking off armor takes ${ARMOR_RULES.changeSeconds} seconds, so it's an action: do it when ${fighting.character.name}'s Decision is full.`, "#ffcf42", fighting.character.name);
+      return;
+    }
+    const item = uid && (fighting.character.items || []).find((i) => i.uid === uid);
+    const worn = fighting.character.worn?.[slot] && (fighting.character.items || []).find((i) => i.uid === fighting.character.worn[slot]);
+    confirmBox({
+      kicker: `${ARMOR_RULES.changeSeconds} seconds`,
+      title: item ? `Put on the ${item.name}?` : `Take off the ${worn?.name || "armor"}?`,
+      text: `⚠️ This uses your turn and takes ${ARMOR_RULES.changeSeconds} seconds. It all counts as Recovery: you can't stop partway, and any hit on you meanwhile counts ×2. The armor ${item ? "protects you" : "comes off"} once the ${ARMOR_RULES.changeSeconds} seconds are up.`,
+      yes: item ? "Put it on" : "Take it off", no: "Not now", color: "#ffcf42",
+      onYes: () => {
+        const result = combat.choose(fighting.id, { id: "armor", slot, uid: uid || null });
+        if (result && result.ok === false) showNotice("Couldn't change armor", result.error, "#ff3fa4");
+        app.sel = null; app.sig = "";
+        if ($("cabinet").classList.contains("open")) renderSheet();
+      },
+    });
+    return;
+  }
   if (guest) { lobbyClient.equip(slot, uid); return; }
-  const c = sheetUnit()?.character;
+  const unit = sheetUnit();
+  const c = unit?.character;
+  const busy = gunBusyError(unit, slot, uid);
+  if (busy) { combat.log(busy, { kind: "warn" }); return; }
   if (c && wearItem(c, slot, uid).ok) { app.sig = ""; renderSheet(); }
+}
+// Encounter (GM side): a player changes armor or holsters mid-fight. The
+// party roster is the record; the seated fighter gets the change at once.
+function fightEquip(playerId, message) {
+  const roster = readRoster();
+  const rc = roster[playerId];
+  if (!rc) return host.toPlayers({ type: "shop-error", text: "No character found for you." }, playerId);
+  const unitId = Object.keys(ENCOUNTER.seats || {}).find((u) => ENCOUNTER.seats[u] === playerId);
+  const unit = unitId && combat.unit(unitId);
+  const busy = gunBusyError(unit, message.slot, message.uid || null);
+  if (busy) return host.toPlayers({ type: "shop-error", text: busy }, playerId);
+  // Seated fighters change armor as a 10 s action, not from here.
+  if (unit && ARMOR_SLOTS.includes(message.slot)) return host.toPlayers({ type: "shop-error", text: `Armor takes ${ARMOR_RULES.changeSeconds} seconds mid-fight: do it on your turn.` }, playerId);
+  const result = wearItem(rc, message.slot, message.uid || null);
+  if (!result.ok) return host.toPlayers({ type: "shop-error", text: result.error }, playerId);
+  writeRoster(roster);
+  mirrorShop(playerId, rc);
+  host.toPlayers({ type: "shop-update", character: playerViewOf(rc) }, playerId);
 }
 function shopClockMs() {
   if (guest) return lobbyClient?.clockMs ?? null;
@@ -1598,11 +1682,14 @@ function equipmentHTML(c) {
   const holstered = holsteredGuns(view);
   const holsteredUids = new Set(Object.values(holstered).map((i) => i.uid));
   const magText = (i) => { const w = WEAPONS[i.weapon]; return w ? `${w.ammo} · ${i.mag || 0}/${w.magazine} loaded${w.hands === 2 ? " · two-handed" : ""}` : ""; };
+  // Mid-fight, a gun in a hand (or being fired) can't be taken out.
+  const fighter = combat.state.units.find((u) => u.character === c || (c?.id && u.character?.id === c.id));
+  const inUse = (uid) => Boolean(fighter && ((fighter.hands || []).includes(uid) || fighter.action?.gunUid === uid));
   const holsterRow = (slot) => {
     const i = holstered[slot];
     return `<div class="equip-slot ${i ? "on" : ""}"><span class="equip-slot-name">${HOLSTER_NAMES[slot]}</span>
-      ${i ? `${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${magText(i)}</small></span>
-        ${unlocked ? `<button type="button" class="chip-btn" data-unwear="${slot}">Take out</button>` : ""}`
+      ${i ? `${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${magText(i)}${inUse(i.uid) ? " · in hand" : ""}</small></span>
+        ${unlocked && !inUse(i.uid) ? `<button type="button" class="chip-btn" data-unwear="${slot}">Take out</button>` : ""}`
         : `<span class="equip-empty">empty holster</span>`}</div>`;
   };
   const freeHolster = HOLSTER_SLOTS.find((s) => !holstered[s]);
@@ -1614,7 +1701,10 @@ function equipmentHTML(c) {
     : `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${SLOT_NAMES[i.slot]}</small><span class="cm-pts">${armorChipsHTML(i.points, { broken: true })}</span></span>
     ${unlocked ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${i.slot}">Wear</button>` : ""}</div>`;
   const otherRow = (i) => `<div class="equip-item">${art(i)}<b>${escapeHtml(i.name)}</b><small>${i.ammo ? `${i.amount} round${i.amount === 1 ? "" : "s"}` : i.amount > 1 ? `×${i.amount}` : ""}${i.kind && i.kind !== "Item" ? ` ${escapeHtml(i.kind)}` : ""}</small></div>`;
-  const lockNote = mine && !unlocked ? `<div class="equip-lock">🔒 Armor and holsters are locked during a fight. Change them between fights.</div>` : "";
+  // The warning (Jason: "There should be a warning to the players about this").
+  const lockNote = mine && fightingUnit()
+    ? `<div class="equip-lock">⏱️ Mid-fight, putting armor on or taking it off takes <b>${ARMOR_RULES.changeSeconds} seconds</b> per piece. It uses your turn and counts as Recovery (hits on you are ×2). Holstering a gun is instant.</div>`
+    : "";
   return `<div class="setting"><div>Karma${exploreShop() ? "<small>Explore Features only: every fighter has 9,999 Karma and deliveries take 5 seconds.</small>" : ""}</div><div><b>${view.karma || 0}</b></div></div>
     ${shopper ? `<button type="button" class="cm-shop-btn" data-shop>${cartMartLogoSVG(64)}<span>${cartMartWordmark()}<small>Shop Cart Mart · drone delivery to wherever you are!</small></span></button>` : ""}
     ${orders.length ? `<div class="equip-head">On the way</div>${orders.map((o) => `<div class="equip-order"><span><span class="cm-heli">🚁</span> ${o.lines.map((l) => `${l.color ? `${escapeHtml(l.color)} ` : ""}${escapeHtml(l.name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</span><span data-eta-arrive="${o.arriveAt}">…</span></div>`).join("")}` : ""}

@@ -106,6 +106,12 @@ export const GUN_RULES = {
   hands: 2,
 };
 
+// Armor mid-fight (Jason, 2026-11-28): "putting on or taking off armor
+// should take 10 seconds each." It's a turn's action, all Recovery (like
+// Reload), and the piece goes on / comes off when the 10 seconds end.
+// Between fights it's instant.
+export const ARMOR_RULES = { changeSeconds: 10 };
+
 // Weapon stats (Jason's starter pistols, 2026-11-28). Range: for every hex
 // between the two fighters, divide by range and take −1 To-Hit for each,
 // rounding up. The gun's own To-Hit always applies, aimed or not.

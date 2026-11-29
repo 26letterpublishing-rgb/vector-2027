@@ -196,8 +196,12 @@ export function gunTiming(character, weapon, { aims = 0, draw = false, reload = 
 // Draw or Reload on their own: all Recovery (hits on you count ×2).
 export function soloGunTiming(kind, weapon = null) {
   const seconds = kind === "reload" ? reloadSecondsOf(weapon) : drawSecondsOf(weapon);
+  return recoveryOnlyTiming(seconds, kind === "reload" ? "Reload" : "Draw");
+}
+// An action that is all Recovery (Draw, Reload, putting armor on or off).
+export function recoveryOnlyTiming(seconds, cause) {
   const zero = { seconds: 0, base: 0, reduction: 0, causes: [] };
-  return { preparation: { ...zero }, execution: { ...zero }, recovery: { seconds, base: seconds, reduction: 0, causes: [kind === "reload" ? "Reload" : "Draw"] }, total: seconds };
+  return { preparation: { ...zero }, execution: { ...zero }, recovery: { seconds, base: seconds, reduction: 0, causes: [cause] }, total: seconds };
 }
 
 export function travelSeconds(character, distanceHexes) {

@@ -1264,7 +1264,8 @@ Jason's answers:
 - **Chest and Head** keep the item's listed order ("5S 1T 3T 7S").
 - **Broken armor stays broken until repaired** (a repair system comes later;
   the GM's Restore doesn't fix it).
-- **Equip between fights only** (Equipment tab); locked during a fight.
+- ~~Equip between fights only~~ → replaced 2026-11-28: see "Armor and
+  holsters mid-fight".
 - Engine: `engine/armor.js` (parse, order, resolve a hit), tested.
 - **Starter items** (Jason's list, early game, all cover every attack):
   Bicycle Helmet (head 10S, 8 Karma, 52 s), Knee Pads (legs 3S 3S, 4, 37 s),
@@ -1490,6 +1491,25 @@ Explore Features and should not in any way affect real games."
 - Real games (room lobby, encounters, players' phones) never use this.
 - Saving an Explore character to a file leaves out the free Karma and
   everything bought with it, so none of it can reach a real game.
+
+## Armor and holsters mid-fight (2026-11-28)
+Jason changed the "locked during a fight" rule: "If guns are delivered mid
+fight, the character should be able to draw them and use them in that
+fight. It's silly but that's a very Vector feel." Then: "putting on or
+taking off armor should take 10 seconds each. There should be a warning to
+the players about this too."
+- **Holsters:** instant, any time, mid-fight too. A gun holstered mid-fight
+  can be drawn and fired in that fight. The one exception: a gun that's in
+  a hand, or being used for the current action, can't be taken out.
+- **Armor mid-fight:** putting on or taking off one piece is an action on
+  that fighter's turn: 10 seconds, all Recovery (like Reload: it can't be
+  interrupted, and hits meanwhile count ×2). The piece changes when the 10
+  seconds end. Between fights it's still instant.
+- **Warnings:** the Equipment tab shows the 10-second rule during a fight,
+  tapping Wear or Take off asks for confirmation with the details, and
+  trying it outside your turn says to wait for your Decision.
+- In encounters the party roster records the change, so it lasts after the
+  fight.
 
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
