@@ -2440,6 +2440,23 @@ UltraHeavy Pistol 225 → 280, Bearkiller 255 → 400, Katana Blade 300 → 350,
 Combat Rifle 450 → 400. Unchanged: My First Glock 75, M2911 175, Rocket
 Launcher 5,000. (Older prices above in this file are history.)
 
+## End-game direction (2026-11-29, Jason; plans, nothing built)
+- About 8 end-game "famous/infamous" weapons with Balatro-style multipliers
+  on multipliers, insane prices, black market only (the Gambler's Revolver
+  is the one exception, sold normally). Final bosses with insane Thresholds
+  and dozens of △ Shields; inspiration Brotato and Expedition 33 ("every
+  attack kills in one hit, and it all comes down to how many Shields").
+- Gambler's Revolver (Jason's reading): each shot rolls 1d6; on a 6 that
+  shot's PER multiplier is ×1.1. It doesn't stack.
+- Damage past the 1-quadrillion cap: Jason agrees to "e" numbers (1.2e45,
+  Balatro-style): "Adding an e in the damage would be a memorable moment
+  for players." To build with the first famous weapon.
+- Black market: like Cart Mart but unlocked through roleplay; it should
+  feel like the dark web, talking in code to a dealer who might be shady and
+  cheat you out of your money. "Maybe the Black Market only uses Yomi (the
+  normal currency)". Yomi is the game's normal currency; Cart Mart uses
+  Karma for now.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed
