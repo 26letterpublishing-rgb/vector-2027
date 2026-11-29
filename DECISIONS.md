@@ -2516,6 +2516,30 @@ Same for a silencer, which will need new audio for the gun sound."
   DEX + Athletics, STR + Athletics and REA + Composure; ~0.25 s flight per
   hex; Throw Back takes 1 s Preparation.
 
+## Jason's weapon review, final pass (2026-11-29; sheet only, not built)
+Jason's own edits (sheet revision 74), then his answers:
+- Monomolecular Wire → **Pyroclastic Katana** (4d12, Fire Element). It
+  ignores only □ Shell armor ("Revise this so it only ignores Shell
+  armor"); "The fire damage does not ignore shields". Anyone hit: −2
+  To-Hit for the rest of the fight, once (no stacking). +2 to your defense
+  rolls only while you hold it.
+- Rocket Hammer 4d20. Machete: criticals ×1.5 extra, Disarm against you −5.
+- Bullwhip: 3d6, double at exactly 3 hexes, +10 per 6 rolled, half damage
+  to Shields (halved before the Threshold check). Price 150 ("On paper it
+  looks good but in practice it will be sloppy").
+- Riot Shield: a front-only △ Shield (Threshold 35); when it breaks the
+  weapon is broken until repaired.
+- **Repairs** (Jason: "as simple as possible"): pay 25% of the item's price
+  and click Repair; a Cart Mart drone takes it instantly and a new one
+  arrives from Cart Mart as if just bought.
+- Spear: can be thrown at a person (grenade throw rules, To-Hit vs Dodge,
+  normal 2d8 × STR). It lands on their hex with its own graphic on the
+  map; anyone on that hex (enemies too) can "Grab Spear" (1 s).
+- Flashbang: interrupts like a normal interrupt (Preparation/Execution).
+- Sticky Bomb: throwing it back needs REA + Awareness vs 16 and costs 0.5 s.
+- Prototype Railgun: blows a hole in every wall along its line ("Lets go
+  crazy and all in the line").
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed
