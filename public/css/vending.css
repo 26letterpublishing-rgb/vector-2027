@@ -55,6 +55,28 @@
 .vm-layer.rattle .vm-ball { animation: vmJitter .12s linear infinite; }
 .vm-note { margin: 0; text-align: center; font-size: 11px; color: #3b4756; }
 .vm-close { justify-self: center; }
+/* Japanese TV-commercial hype bursts (Jason: "obnoxious"): starbursts with a
+   thick outline, big Japanese, small romaji + English, slammed in at a tilt. */
+.vm-hype {
+  position: fixed; z-index: 9001; display: grid; place-items: center; gap: 2px;
+  padding: 22px 26px; pointer-events: none; transform: rotate(var(--tilt, 0deg));
+  clip-path: polygon(50% 0%, 61% 14%, 79% 6%, 79% 24%, 98% 26%, 88% 42%, 100% 56%, 84% 64%, 90% 82%, 71% 80%, 64% 98%, 50% 86%, 36% 98%, 29% 80%, 10% 82%, 16% 64%, 0% 56%, 12% 42%, 2% 26%, 21% 24%, 21% 6%, 39% 14%);
+  background: #ffe600; animation: vmHype .42s cubic-bezier(.2, 1.9, .4, 1) both, vmHypeWiggle .5s .42s ease-in-out infinite alternate;
+}
+.vm-hype.tone1 { background: #ff2a6d; }
+.vm-hype.tone2 { background: #18e0ff; }
+.vm-hype-jp {
+  font: 900 clamp(22px, 6vw, 34px)/1 "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif; letter-spacing: .02em;
+  color: #fff; -webkit-text-stroke: 6px #d1001c; paint-order: stroke fill; text-shadow: 3px 4px 0 #2a0008;
+}
+.vm-hype.tone1 .vm-hype-jp { -webkit-text-stroke-color: #3a0090; }
+.vm-hype.tone2 .vm-hype-jp { -webkit-text-stroke-color: #002a8a; }
+.vm-hype-en { font: 900 9px/1 var(--mono, monospace); letter-spacing: .14em; color: #10161e; }
+.vm-layer.pop .vm-hype { animation: vmHypeOut .5s ease-in both; }
+@keyframes vmHype { 0% { transform: rotate(var(--tilt)) scale(3); opacity: 0; } 60% { transform: rotate(var(--tilt)) scale(.85); opacity: 1; } 100% { transform: rotate(var(--tilt)) scale(1); } }
+@keyframes vmHypeWiggle { from { transform: rotate(var(--tilt)) scale(1); } to { transform: rotate(calc(var(--tilt) * -1)) scale(1.08); } }
+@keyframes vmHypeOut { to { transform: rotate(var(--tilt)) scale(1.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .vm-hype { animation: vmIn .2s both; } }
 @keyframes vmIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes vmOut { to { opacity: 0; } }
 @keyframes vmSign { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.18); } }

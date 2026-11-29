@@ -13,6 +13,36 @@ import { sound } from "./sound.js";
 import { escapeHtml } from "./history.js";
 
 const W = 300, H = 250; // the glass window, in SVG units
+
+// Jason: "obnoxious" Japanese TV-commercial text after the draw. Each burst
+// pops in somewhere around the machine: the Japanese big, romaji + English small.
+const HYPE = [
+  ["大当たり！", "ŌATARI · JACKPOT!"],
+  ["今だけ！", "IMA DAKE · ONLY NOW!"],
+  ["激アツ！", "GEKIATSU · SUPER HOT!"],
+  ["新発売！", "SHIN HATSUBAI · NEW!"],
+  ["おめでとう！", "OMEDETŌ · CONGRATS!"],
+  ["限定！", "GENTEI · LIMITED!"],
+  ["最高！", "SAIKŌ · THE BEST!"],
+];
+// Where the bursts land, around the machine (% of the screen), and their tilt.
+const SPOTS = [[8, 14, -12], [70, 10, 10], [4, 52, 8], [74, 48, -9], [12, 80, -6], [66, 82, 12], [38, 4, -4]];
+function hype(layer, t) {
+  const order = [...HYPE.keys()].sort(() => Math.random() - 0.5);
+  order.forEach((k, i) => {
+    setTimeout(() => {
+      if (!layer.isConnected) return;
+      const [jp, en] = HYPE[k];
+      const [x, y, tilt] = SPOTS[i % SPOTS.length];
+      const b = document.createElement("div");
+      b.className = `vm-hype tone${i % 3}`;
+      b.style.cssText = `left:${x}%;top:${y}%;--tilt:${tilt}deg`;
+      b.innerHTML = `<span class="vm-hype-jp">${jp}</span><span class="vm-hype-en">${en}</span>`;
+      layer.append(b);
+      sound.blip(700 + i * 90);
+    }, (i * 230) * t);
+  });
+}
 const MAX_SHOWN = 160;  // a huge lottery is shown in proportion
 
 function ballColor(id) {
@@ -121,8 +151,11 @@ export function openVendingMachine({ character, pool = [], drawn = null, onDone 
     });
     [0, 1, 2].forEach((i) => layer.querySelector(`[data-chute="${i}"]`)?.classList.toggle("open", i < drawn.length));
     if (drawn.length) { sound.blip(330); setTimeout(() => sound.blip(262), 120); setTimeout(() => sound.blip(392), 240); }
+    // The TV-commercial hype starts as the balls land.
+    if (drawn.length) hype(layer, t);
   }, 1250 * t);
-  setTimeout(() => { layer.classList.add("pop"); sound.raiseChime(); }, 2500 * t);
-  setTimeout(close, 3100 * t);
+  // A little longer than before, so the hype can land.
+  setTimeout(() => { layer.classList.add("pop"); sound.raiseChime(); }, 3000 * t);
+  setTimeout(close, 3700 * t);
   return { close };
 }

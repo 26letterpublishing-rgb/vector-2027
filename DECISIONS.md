@@ -1846,6 +1846,14 @@ agreed with every default I proposed, plus his changes noted below.
   flaps light up), bounce in the tray, flash and pop, and the MILESTONE
   COMPLETE! cards appear. Tap to skip. Fewer than three draws drop fewer
   balls.
+- Jason: "add 'obnoxious' Japanese inspired text that appears after
+  milestones? Like in most japanese commercials?" As the balls land, seven
+  starburst captions slam in around the machine, one after another, tilted
+  and wiggling, in yellow, pink and cyan with thick outlines: 大当たり！
+  (Jackpot!), 今だけ！ (Only now!), 激アツ！ (Super hot!), 新発売！ (New!),
+  おめでとう！ (Congrats!), 限定！ (Limited!), 最高！ (The best!), each with
+  its romaji and English underneath, and a blip each. The draw lasts about
+  3.7 s now so they can land. For now it's part of the Jidōhanbaiki draw.
 
 ## Anticipation and Anticipation II (2026-11-29; first called "Fast thinker")
 | Ability | Balls | Effect |
