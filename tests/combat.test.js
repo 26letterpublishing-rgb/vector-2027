@@ -56,8 +56,8 @@ test("Melee shows only when a target is in the same or an adjacent hex", () => {
   assert.deepEqual(far.availableActions("john").map((a) => a.id), ["move"]);
   const same = duel({ opHex: { col: 1, row: 1 } });
   const labels = same.availableActions("john").map((a) => `${a.label}:${a.enabled}`);
-  // Tackle is real now (Brawn 2 only), so it isn't a "coming soon" button.
-  assert.deepEqual(labels, ["Move:true", "Melee:true", "Detain:false"]);
+  // Tackle, Detain and Disarm (the Wrestle moves) appear only once unlocked.
+  assert.deepEqual(labels, ["Move:true", "Melee:true"]);
 });
 
 test("a Punch resolves after Preparation + Execution and applies damage", () => {

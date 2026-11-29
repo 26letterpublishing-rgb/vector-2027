@@ -11,7 +11,7 @@
 //   attack that needs rolls (state.pending.type === "resolution").
 //   Combat time is frozen while anything is pending, except that a PC whose
 //   Command Window expired lets everyone else run at 0.2x speed.
-import { CONFIG, ACTIONS, COMING_SOON_ACTIONS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES } from "./config.js";
+import { CONFIG, ACTIONS, WRESTLE_NEEDS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES } from "./config.js";
 import {
   actionTiming, attributeRating, attributeDice, skillLevel, decisionSpeed, commandWindowSeconds,
   corePenalty, hpThreshold, resolveOpposed, computeDamage, damageMultipliers, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
@@ -764,12 +764,20 @@ export class Combat {
     }
     // Prone (DEX 3): lie down on purpose (sniping, ducking gunfire).
     if (!unit.prone && this.canGoProne(unit)) list.push({ id: "prone", label: "Prone", enabled: true });
+    // Wrestle (Jason, 2026-11-29): Tackle, Detain and Disarm sit together
+    // under one Wrestle button (group: "wrestle"), each once it's unlocked.
     // Tackle (needs Brawn 2): someone standing on your hex.
     if (sameHexLiving && this.canTackle(unit)) {
       const targets = this.tackleTargets(unit);
-      list.push({ id: "tackle", label: "Tackle", enabled: targets.length > 0, note: targets.length ? undefined : "already prone", targets: targets.map((u) => u.id) });
+      list.push({ id: "tackle", label: "Tackle", group: "wrestle", enabled: targets.length > 0, note: targets.length ? undefined : "already prone", targets: targets.map((u) => u.id) });
     }
-    if (sameHexLiving) for (const label of COMING_SOON_ACTIONS) list.push({ id: label.toLowerCase(), label, enabled: false, note: "coming soon" });
+    // Detain (Break Free 2) and Disarm (Thievery 2, someone holding a
+    // weapon): rules from Jason, not built yet.
+    if (sameHexLiving) {
+      const sameHexOthers = living.filter((u) => sameHex(here, this.hexOf(u)));
+      if (skillLevel(unit.character, WRESTLE_NEEDS.detain.skill) >= WRESTLE_NEEDS.detain.level) list.push({ id: "detain", label: "Detain", group: "wrestle", enabled: false, note: "coming soon" });
+      if (skillLevel(unit.character, WRESTLE_NEEDS.disarm.skill) >= WRESTLE_NEEDS.disarm.level && sameHexOthers.some((u) => this.guns(u).length)) list.push({ id: "disarm", label: "Disarm", group: "wrestle", enabled: false, note: "coming soon" });
+    }
     if (sameHexProne) for (const label of PRONE_ACTIONS) list.push({ id: label.toLowerCase().replace(" ", "-"), label, enabled: false, note: "coming soon" });
     return list;
   }

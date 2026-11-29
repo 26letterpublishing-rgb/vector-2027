@@ -1909,6 +1909,24 @@ agreed with every default I proposed, plus his changes noted below.
   vending machine's window.
 - With Lock-On too: a banned card can't stay locked (its lock goes away).
 
+## Wrestle groups Tackle, Detain and Disarm (2026-11-29)
+- Jason: "I'd like these three actions to be bundled into a 'Wrestle'
+  action in the combat menu. When you click Wrestle, the three actions will
+  appear as they are unlocked. This will help reduce too many options
+  appearing in combat."
+- One **Wrestle** button appears when someone is on your hex and you've
+  unlocked at least one of the three. It shows "N of M ready" (purple when
+  any is ready). Tap it and the menu shows only the Wrestle moves, plus a
+  **Back** button (and Hold).
+- **Each move appears once it's unlocked:**
+  - Tackle: Brawn 2.
+  - Detain: Break Free 2. It's "coming soon" until it's built.
+  - Disarm: Thievery 2, and only when someone on your hex carries a weapon.
+    Also "coming soon" until it's built.
+- The old "Detain · coming soon" button that everyone saw on a shared hex
+  is gone.
+- Prone and Stand Up stay in the main menu (they aren't Wrestle moves).
+
 ## Tackle and Prone are built (2026-11-29)
 - **Tackle** works as written below: a "Tackle" button when you have
   Brawn 2 and someone is standing on your hex. It opens a window like

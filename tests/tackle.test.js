@@ -77,6 +77,17 @@ test("Tackle appears only with Brawn 2, on a shared hex, timed 2.5/2.5/3 before 
   assert.ok(timing.total < 8, "shortened like Punch");
 });
 
+test("Wrestle groups Tackle, Detain and Disarm, each once unlocked", () => {
+  const { combat, john } = duel();
+  untilJohnDecides(combat);
+  const wrestle = () => combat.availableActions("john").filter((a) => a.group === "wrestle").map((a) => a.id);
+  assert.deepEqual(wrestle(), ["tackle"], "Brawn 2 only: Tackle");
+  john.character.skills["Break Free"] = 2;
+  assert.deepEqual(wrestle(), ["tackle", "detain"], "Break Free 2 adds Detain (coming soon)");
+  john.character.skills.Thievery = 2;
+  assert.deepEqual(wrestle(), ["tackle", "detain"], "Disarm needs the target to carry a weapon");
+});
+
 test("Tackle success: both are interrupted and go prone", () => {
   const { combat, john, op } = duel();
   const p = tackleTo(combat, 3, 2);

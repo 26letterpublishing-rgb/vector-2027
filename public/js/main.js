@@ -820,6 +820,7 @@ function previewActionId(unit, actions) {
   const ok = (id) => id && actions.some((a) => a.id === id && a.enabled);
   if (app.hoverAct?.unitId === unit.id && ok(app.hoverAct.actionId)) return app.hoverAct.actionId;
   if (ok(app.sel?.actionId)) return app.sel.actionId;
+  if (app.sel?.actionId === "wrestle" && ok("tackle")) return "tackle"; // the Wrestle moves are showing
   if (app.lastAct?.unitId === unit.id && ok(app.lastAct.actionId)) return app.lastAct.actionId;
   return ok("punch") ? "punch" : ok("slash") ? "slash" : "move";
 }
@@ -835,7 +836,16 @@ function decisionHTML(unit) {
   if (!app.sel || app.sel.unitId !== unit.id) app.sel = { unitId: unit.id, actionId: null, dest: null, destHex: null };
   const previewId = previewActionId(unit, actions);
   const p = combat.state.pending;
-  const buttons = actions.map((a) => {
+  // Wrestle (Jason, 2026-11-29): Tackle, Detain and Disarm hide behind one
+  // Wrestle button to keep the menu short. Tapping it shows them (and Back).
+  const wrestling = actions.filter((a) => a.group === "wrestle");
+  const wrestleOpen = app.sel.actionId === "wrestle" && wrestling.length > 0;
+  const shown = wrestleOpen ? wrestling : actions.filter((a) => a.group !== "wrestle");
+  const wrestleButton = !wrestleOpen && wrestling.length
+    ? actButton({ attrs: `data-act="wrestle" title="${escapeHtml(wrestling.map((a) => a.label).join(" · "))}"`, name: "Wrestle", time: `${wrestling.filter((a) => a.enabled).length} of ${wrestling.length} ready`, dial: wrestling.some((a) => a.enabled) ? "background:#c77dff" : "background:#2a3a30" })
+    : "";
+  const backButton = wrestleOpen ? actButton({ attrs: `data-act="wrestle-back"`, name: "Back", time: "all actions", dial: "background:#2a3a30" }) : "";
+  const buttons = shown.map((a) => {
     if (!a.enabled) return actButton({ name: a.label, time: a.note, dial: "background:#2a3a30", attrs: "disabled", art: ["fire", "rocket", "slash"].includes(a.id) ? fireGunArt(a) : "" });
     const t = combat.previewTiming(unit.id, a.id, isMoveId(a.id) ? app.sel.dest : null);
     const total = isMoveId(a.id) && (!app.sel.dest || app.sel.actionId !== a.id) ? "pick hex" : `${fmt(t.total, t.total < 1 ? 2 : 1)}s${a.id === "draw" ? " · early" : ""}`;
@@ -844,7 +854,7 @@ function decisionHTML(unit) {
       art: ["fire", "rocket", "slash"].includes(a.id) ? fireGunArt(a) : "",
       dial: miniDialStyle({ preparation: t.preparation?.seconds, execution: isMoveId(a.id) && !app.sel.dest ? 1 : t.execution?.seconds, recovery: t.recovery?.seconds }),
     });
-  }).join("");
+  }).join("") + wrestleButton + backButton;
   let hint = actions.some((a) => a.id === "fire" && a.enabled)
     ? "Melee and Fire Gun open a window. Move: tap it, then pick a hex."
     : "Melee opens the roll window. Move: tap it, then pick a hex.";
@@ -852,6 +862,7 @@ function decisionHTML(unit) {
   const unseen = actions.find((a) => a.id === "fire")?.unseen || [];
   if (unseen.length) hint += ` <span class="los-note">🚫 No line of sight to ${unseen.map((u) => `<b>${escapeHtml(combat.unit(u.id).character.name)}</b> (${u.reason === "height" ? "high ground in the way" : "wall in the way"})`).join(", ")}.</span>`;
   if (["punch", "fire", "slash", "tackle"].includes(app.sel.actionId)) hint = "Choose in the window.";
+  if (wrestleOpen) hint = "Wrestle: grapple someone on your hex. New moves appear here as you unlock them. <b>Back</b> returns to all actions.";
   if (unit.prone && !app.sel.actionId) hint = `You're <b>prone</b>: −${-TACKLE_RULES.proneMeleeDefense} Defense vs Melee, harder to shoot from ${PRONE_RULES.gunMinDistance}+ hexes. Stand Up (${TACKLE_RULES.standSeconds}s) before moving.`;
   if (app.sel.actionId === "stand") hint = `<b>Tap Stand Up again</b> to get up (${fmt(TACKLE_RULES.standSeconds, 1)}s, counts as Recovery: hits on you are ×2).`;
   if (app.sel.actionId === "prone") hint = `<b>Tap Prone again</b> to lie down (${fmt(PRONE_RULES.dropSeconds, 1)}s, counts as Recovery). Prone: shots from ${PRONE_RULES.gunMinDistance}+ hexes get ${PRONE_RULES.gunToHit} To-Hit against you, a sniper rifle gets +${PRONE_RULES.sniperToHit}, but Melee gets −${-TACKLE_RULES.proneMeleeDefense} Defense and you must Stand Up to move.`;
@@ -1722,6 +1733,12 @@ function onActionTap(actionId) {
     app.sel = { unitId, actionId: "fire", dest: null, destHex: null };
     app.sig = "";
     openFirePrompt(unitId);
+    return;
+  }
+  // Wrestle: open or close its group of moves.
+  if (actionId === "wrestle" || actionId === "wrestle-back") {
+    app.sel = { unitId, actionId: actionId === "wrestle" ? "wrestle" : null, dest: null, destHex: null };
+    app.sig = "";
     return;
   }
   // Tackle: opens its window straight away, like a punch.

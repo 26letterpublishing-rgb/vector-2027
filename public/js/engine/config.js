@@ -238,8 +238,10 @@ export const WEAPONS = {
   },
 };
 
-// Same-hex options that appear in naked combat but have no rules yet.
-export const COMING_SOON_ACTIONS = ["Detain"];
+// The Wrestle actions' requirements (Jason, 2026-11-29). Tackle's is in
+// TACKLE_RULES. Detain and Disarm aren't built yet: they show as "coming
+// soon" inside Wrestle once unlocked.
+export const WRESTLE_NEEDS = { detain: { skill: "Break Free", level: 2 }, disarm: { skill: "Thievery", level: 2 } };
 
 // Tackle and being knocked prone (Jason, 2026-11-29). Prone: −4 Defense
 // against Melee; you can still act, but you Stand Up (1 s) before moving.
