@@ -975,6 +975,58 @@ export class HexMap {
     setTimeout(() => puff.remove(), 900);
   }
 
+  // Katana: a bright curved slash across the target.
+  slash(fromGround, toGround) {
+    const a = this.lifted(fromGround), b = this.lifted(toGround);
+    const angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+    const g = el("g", { class: "fx-slash", transform: `translate(${b.x.toFixed(1)} ${b.y.toFixed(1)}) rotate(${(angle + 90).toFixed(1)})` });
+    g.innerHTML = `<path d="M-22,-6 Q0,-22 22,-6" class="edge"/><path d="M-18,-4 Q0,-16 18,-4" class="core"/>`;
+    this.fxLayer.append(g);
+    setTimeout(() => g.remove(), 520);
+  }
+
+  // Rocket: a projectile with a smoke trail flies from the launcher to where
+  // it lands, over `ms` milliseconds (its flight time).
+  rocket(fromGround, toGround, ms = 400) {
+    const a = this.lifted(fromGround), b = this.lifted(toGround);
+    const angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+    const g = el("g", { class: "fx-rocket" });
+    g.innerHTML = `<polygon points="-9,-3 6,-3 12,0 6,3 -9,3" fill="#5b6b3a"/><polygon points="6,-3 12,0 6,3" fill="#dc2626"/><polygon points="-9,-3 -14,-7 -12,0 -14,7 -9,3" fill="#fbbf24" class="flame"/>`;
+    this.fxLayer.append(g);
+    const start = performance.now();
+    let lastPuff = 0;
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / Math.max(60, ms));
+      const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
+      g.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${angle.toFixed(1)})`);
+      if (now - lastPuff > 35) {
+        lastPuff = now;
+        const puff = el("circle", { class: "fx-smoke trail", cx: x.toFixed(1), cy: y.toFixed(1), r: 4 });
+        this.fxLayer.insertBefore(puff, g);
+        setTimeout(() => puff.remove(), 900);
+      }
+      if (t < 1) requestAnimationFrame(step); else g.remove();
+    };
+    requestAnimationFrame(step);
+  }
+
+  // The rocket explodes: a fireball that swells out to the blast's reach
+  // (3 hexes), a shockwave ring and smoke.
+  explosion(ground, reachHexes = 3) {
+    const p = this.lifted(ground);
+    const reach = Math.sqrt(3) * this.board.radius * (reachHexes + 0.5);
+    const g = el("g", { class: "fx-explosion", transform: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})` });
+    g.style.setProperty("--reach", (reach / 20).toFixed(2));
+    g.innerHTML = `<circle class="wave" r="20"/><circle class="ball" r="20"/><circle class="core" r="12"/>`
+      + Array.from({ length: 10 }, (_, i) => {
+        const ang = (Math.PI * 2 * i) / 10 + Math.random() * 0.5;
+        const d = reach * (0.35 + Math.random() * 0.4);
+        return `<circle class="puff" r="${(8 + Math.random() * 8).toFixed(1)}" cx="${(Math.cos(ang) * d).toFixed(1)}" cy="${(Math.sin(ang) * d).toFixed(1)}" style="animation-delay:${(Math.random() * 120).toFixed(0)}ms"/>`;
+      }).join("");
+    this.fxLayer.append(g);
+    setTimeout(() => g.remove(), 1600);
+  }
+
   // A burst icon marks a critical hit on the target (no numbers on the map).
   burst(ground) {
     const pos = { x: ground.x, y: ground.y - this.liftAt(ground) };

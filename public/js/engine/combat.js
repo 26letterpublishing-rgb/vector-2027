@@ -595,9 +595,12 @@ export class Combat {
     const sameHexLiving = living.some((u) => sameHex(here, this.hexOf(u)));
     const sameHexProne = this.others(unitId).some((u) => u.defeated && u.pos && sameHex(here, this.hexOf(u)));
     const list = [{ id: "move", label: "Move", enabled: true }];
-    // A punch needs a free hand (Jason, 2026-11-28).
+    // A punch needs a free hand (Jason, 2026-11-28). A character carrying a
+    // Katana doesn't punch: their Melee is the Katana's Slash instead (Jason:
+    // "it takes the place of Melee (punch)").
     const handFree = this.freeHands(unit) >= 1;
-    if (inReach.length) list.push(handFree
+    const hasBlade = this.guns(unit).some((g) => g.weapon.kind === "melee");
+    if (inReach.length && !hasBlade) list.push(handFree
       ? { id: "punch", label: "Melee", enabled: true, targets: inReach.map((u) => u.id) }
       : { id: "punch", label: "Melee", enabled: false, note: "hands full", targets: [] });
     // Carried weapons: guns aimed at a character (Fire Gun), the Rocket
@@ -636,7 +639,7 @@ export class Combat {
       if (blades.length) {
         const usable = blades.filter((g) => this.canWield(unit, g));
         list.push({
-          id: "slash", label: blades[0].weapon.name.replace(/ Blade$/, ""), enabled: usable.length > 0 && inReach.length > 0,
+          id: "slash", label: "Slash", enabled: usable.length > 0 && inReach.length > 0,
           note: !usable.length ? "hands full" : !inReach.length ? "no one in reach" : undefined,
           targets: inReach.map((u) => u.id), guns: blades.map(info),
         });

@@ -2,16 +2,16 @@
 // One tester runs both sides: GM view controls OP Johnson (NPC), the
 // John Doe view controls John (PC). Both views share one combat.
 import { PhysicalDiceRoller } from "./dice-roller.js";
-import { CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS, WEAPONS, GUN_RULES, ARMOR_RULES } from "./engine/config.js";
+import { CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES } from "./engine/config.js";
 import { SKILL_TEXT, skillFamily } from "./engine/creation.js";
 import { insightTier, MAX_TIER, INSIGHT_LEVELS } from "./engine/insight.js";
 import { NETWORK_STATS, newNetwork, randomProfile, rng, hashSeed, creditTick, playerNetworkView } from "./engine/network.js";
 import { loadClock, saveClock, clockMs, clockView, holdForFight, formatPlayTime, formatCountdown } from "./engine/playclock.js";
-import { placeOrder, deliverDue, primeBill, primeAction, catalogItem, wearItem, wornItems, wornArmor, holsteredGuns, HOLSTER_SLOTS, HOLSTER_NAMES, ammoCount } from "./engine/shop.js";
+import { placeOrder, deliverDue, primeBill, primeAction, catalogItem, wearItem, wornItems, wornArmor, holsteredGuns, HOLSTER_SLOTS, CARRY_SLOTS, slotFits, HOLSTER_NAMES, ammoCount, diceLabel } from "./engine/shop.js";
 import { ARMOR_SLOTS, SLOT_NAMES, armorTrack, hitArmor } from "./engine/armor.js";
 import { openCartMart, cartMartOrderPlaced, cartMartPrimeDone, cartMartError, cartMartRefresh, showDroneDelivery, cartMartLogoSVG, cartMartWordmark, cartMartArt, armorChipsHTML } from "./ui/cartmart.js";
 import { networkProfileHTML, startProfileFx } from "./ui/networkprofile.js";
-import { Combat, diceText, fmt } from "./engine/combat.js";
+import { Combat, diceText, fmt, rocketFlightSeconds } from "./engine/combat.js";
 import {
   makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating, coreMarksLost,
   attributeDice, corePenalty, exertionMax, capDamage, canAim, gunTiming, drawSecondsOf, reloadSecondsOf, phaseShareOff,
@@ -307,7 +307,7 @@ function handleIntent(seat, { action, args = {} }) {
   if (action === "choose") {
     const choice = args.choice || {};
     if (args.unitId !== seat) error = "That is not your fighter.";
-    else if (!["punch", "move", "fire", "draw", "reload", "armor"].includes(choice.id)) error = "Unknown action.";
+    else if (!["punch", "move", "fire", "draw", "reload", "armor", "slash", "rocket"].includes(choice.id)) error = "Unknown action.";
     else {
       const clean = { id: choice.id };
       if (choice.id === "armor") {
@@ -316,7 +316,15 @@ function handleIntent(seat, { action, args = {} }) {
       }
       if (typeof choice.targetId === "string") clean.targetId = choice.targetId;
       if (typeof choice.gunUid === "string") clean.gunUid = choice.gunUid;
+      if (choice.id === "slash") clean.twoHanded = Boolean(choice.twoHanded);
+      if (choice.id === "rocket") {
+        const h = choice.targetHex;
+        if (h && Number.isInteger(h.col) && Number.isInteger(h.row)) clean.targetHex = { col: h.col, row: h.row };
+        clean.aims = Math.max(0, Math.min(GUN_RULES.maxAims, Math.floor(Number(choice.aims) || 0)));
+        clean.reload = Boolean(choice.reload);
+      }
       if (choice.id === "fire") {
+        clean.burst = Boolean(choice.burst);
         clean.aims = Math.max(0, Math.min(GUN_RULES.maxAims, Math.floor(Number(choice.aims) || 0)));
         clean.twoHanded = Boolean(choice.twoHanded);
         clean.reload = Boolean(choice.reload);
@@ -494,6 +502,16 @@ function onHexTap(hex) {
     return;
   }
   const p = s.pending;
+  // Fire Rocket: the tapped hex is the target (Jason: it targets hexes).
+  if (app.sel?.actionId === "rocket" && p?.type === "decision" && p.unitId === app.sel.unitId) {
+    const unit = combat.unit(p.unitId);
+    const plan = combat.rocketPlan(unit, { targetHex: hex });
+    if (!plan.ok) { combat.log(plan.error, { kind: "warn", unitId: unit.id }); app.sig = ""; return; }
+    app.sel.destHex = hex;
+    app.sig = "";
+    openRocketPrompt(p.unitId, hex);
+    return;
+  }
   if (app.sel?.actionId === "move" && p?.type === "decision" && p.unitId === app.sel.unitId) {
     const unit = combat.unit(p.unitId);
     if (sameHex(combat.hexOf(unit), hex)) return;
@@ -704,7 +722,7 @@ function setupHTML() {
     <div class="hint">Click <b>Begin Combat</b> above the ring when ready.</div>`;
 }
 
-const ACTION_NAMES = { punch: "Punch", move: "Move", fire: "Fire Gun", reload: "Reload", draw: "Draw" };
+const ACTION_NAMES = { punch: "Punch", move: "Move", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor" };
 const actionName = (id) => ACTION_NAMES[id] || "Action";
 
 function phaseRows(timing, current = null, elapsedInPhase = 0) {
@@ -741,7 +759,7 @@ function previewActionId(unit, actions) {
   if (app.hoverAct?.unitId === unit.id && ok(app.hoverAct.actionId)) return app.hoverAct.actionId;
   if (ok(app.sel?.actionId)) return app.sel.actionId;
   if (app.lastAct?.unitId === unit.id && ok(app.lastAct.actionId)) return app.lastAct.actionId;
-  return actions.some((a) => a.id === "punch" && a.enabled) ? "punch" : "move";
+  return ok("punch") ? "punch" : ok("slash") ? "slash" : "move";
 }
 function previewRowHTML(unit, actionId) {
   const timing = combat.previewTiming(unit.id, actionId, actionId === "move" ? app.sel?.dest : null);
@@ -756,12 +774,12 @@ function decisionHTML(unit) {
   const previewId = previewActionId(unit, actions);
   const p = combat.state.pending;
   const buttons = actions.map((a) => {
-    if (!a.enabled) return actButton({ name: a.label, time: a.note, dial: "background:#2a3a30", attrs: "disabled", art: a.id === "fire" ? fireGunArt(a) : "" });
+    if (!a.enabled) return actButton({ name: a.label, time: a.note, dial: "background:#2a3a30", attrs: "disabled", art: ["fire", "rocket", "slash"].includes(a.id) ? fireGunArt(a) : "" });
     const t = combat.previewTiming(unit.id, a.id, a.id === "move" ? app.sel.dest : null);
     const total = a.id === "move" && !app.sel.dest ? "pick hex" : `${fmt(t.total, t.total < 1 ? 2 : 1)}s${a.id === "draw" ? " · early" : ""}`;
     return actButton({
       cls: app.sel.actionId === a.id ? "selected" : "", attrs: `data-act="${a.id}"`, name: a.label, time: total,
-      art: a.id === "fire" ? fireGunArt(a) : "",
+      art: ["fire", "rocket", "slash"].includes(a.id) ? fireGunArt(a) : "",
       dial: miniDialStyle({ preparation: t.preparation?.seconds, execution: a.id === "move" && !app.sel.dest ? 1 : t.execution?.seconds, recovery: t.recovery?.seconds }),
     });
   }).join("");
@@ -771,7 +789,8 @@ function decisionHTML(unit) {
   // Line of sight: say who can't be shot, and why.
   const unseen = actions.find((a) => a.id === "fire")?.unseen || [];
   if (unseen.length) hint += ` <span class="los-note">🚫 No line of sight to ${unseen.map((u) => `<b>${escapeHtml(combat.unit(u.id).character.name)}</b> (${u.reason === "height" ? "high ground in the way" : "wall in the way"})`).join(", ")}.</span>`;
-  if (app.sel.actionId === "punch" || app.sel.actionId === "fire") hint = "Choose in the window.";
+  if (["punch", "fire", "slash"].includes(app.sel.actionId)) hint = "Choose in the window.";
+  if (app.sel.actionId === "rocket") hint = "<b>Tap a hex on the map</b> to fire the rocket at (one you can see). The blast reaches 3 hexes around it.";
   if (app.sel.actionId === "reload") hint = `<b>Tap Reload again</b> to reload (${fmt(combat.previewTiming(unit.id, "reload").total, 2)}s, counts as Recovery: hits on you are ×2).`;
   if (app.sel.actionId === "draw") hint = `<b>Tap Draw again</b> to draw now (${fmt(combat.previewTiming(unit.id, "draw").total, 2)}s, counts as Recovery). Drawing early means your Fire Gun shots won't add draw time to Preparation.`;
   if (app.sel.actionId === "move") {
@@ -889,6 +908,7 @@ function openFirePrompt(unitId) {
       ${gunsHTML}
       <div class="fire-row"><span class="fire-label">Holster</span><span class="fire-draw" data-draw-note></span></div>
       ${aimHTML}
+      <div class="fire-row" data-burst-row hidden><span class="fire-label">3-Round Burst<small>3 rounds · +2 To-Hit · Recovery ×3 · multipliers halved · hits 1-3 times</small></span><div class="fire-seg" data-burst></div></div>
       <div class="fire-row"><span class="fire-label">Hands</span><div class="fire-seg" data-hands></div></div>
       <div class="fire-row"><span class="fire-label">Reload after<small>+${GUN_RULES.reloadSeconds}s Recovery</small></span><div class="fire-seg" data-reload></div></div>
     </div>
@@ -897,8 +917,15 @@ function openFirePrompt(unitId) {
     const g = gunInfo();
     const plan = combat.firePlan(unit, pick);
     const hands = node.querySelector("[data-hands]");
+    // Combat Rifle: the 3-Round Burst switch (needs 3 rounds in the magazine).
+    const burstRow = node.querySelector("[data-burst-row]");
+    burstRow.hidden = !g.burst;
+    if (g.burst) {
+      if (!g.canBurst) pick.burst = false;
+      node.querySelector("[data-burst]").innerHTML = `<button type="button" data-bst="0" class="${pick.burst ? "" : "on"}">Single</button><button type="button" data-bst="1" class="${pick.burst ? "on" : ""}" ${g.canBurst ? "" : "disabled"}>Burst${g.canBurst ? "" : " <small>needs 3 rounds</small>"}</button>`;
+    } else pick.burst = false;
     const signedMod = (n) => (n ? `${n > 0 ? "+" : ""}${n} To-Hit` : "no change");
-    if (g.hands === 2) hands.innerHTML = `<span class="fire-fixed">Two-handed weapon</span>`;
+    if (g.hands === 2) hands.innerHTML = `<span class="fire-fixed">Two hands only</span>`;
     else hands.innerHTML = `<button type="button" data-two="0" class="${pick.twoHanded ? "" : "on"}">One hand <small>${signedMod(g.oneHandMod)}</small></button><button type="button" data-two="1" class="${pick.twoHanded ? "on" : ""}" ${plan.ok && combat.canTwoHand(unit, plan.gun) ? "" : "disabled"}>Two hands <small>${signedMod(g.twoHandBonus)}</small></button>`;
     // Bearkiller up close: aiming does nothing there.
     const aimRow = node.querySelector("[data-aims]")?.closest(".fire-row");
@@ -922,21 +949,22 @@ function openFirePrompt(unitId) {
     if (!plan.ok) { sum.innerHTML = `<div class="note">${escapeHtml(plan.error)}</div>`; return; }
     // The stopwatch at the top follows the choices (Aim, Draw, Reload).
     const top = node.querySelector("[data-prompt-timing]");
-    if (top) top.innerHTML = swRowHTML(plan.timing, `Fire Gun${plan.aims ? ` · Aim ×${plan.aims}` : ""}`);
+    if (top) top.innerHTML = swRowHTML(plan.timing, `Fire Gun${plan.burst ? " · Burst" : ""}${plan.aims ? ` · Aim ×${plan.aims}` : ""}`);
     const pf = plan.profile;
     const T = plan.target.character;
     const phase = combat.effectivePhase(plan.target);
     const dodgeMod = CONFIG.dodgeModifierByPhase[phase] ?? 0;
     const mods = pf.close
       ? `Up close (${pf.distance} away): fixed ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}, nothing else counts`
-      : [`Gun ${pf.mods.GUN}`, pf.mods.AIM ? `Aim +${pf.mods.AIM}` : "", pf.mods.TWO ? `Two hands +${pf.mods.TWO}` : "", pf.mods.ONE ? `One hand ${pf.mods.ONE}` : "", pf.mods.RNG ? `Range ${pf.mods.RNG} (${pf.between} hex between)` : "", pf.mods.HIGH ? `High ground +${pf.mods.HIGH}` : ""].filter(Boolean).join(" · ");
+      : [`Gun ${pf.mods.GUN}`, pf.mods.AIM ? `Aim +${pf.mods.AIM}` : "", pf.mods.TWO ? `Two hands +${pf.mods.TWO}` : "", pf.mods.ONE ? `One hand ${pf.mods.ONE}` : "", pf.mods.RNG ? `Range ${pf.mods.RNG} (${pf.between} hex between)` : "", pf.mods.HIGH ? `High ground +${pf.mods.HIGH}` : "", pf.mods.BURST ? `Burst +${pf.mods.BURST}` : ""].filter(Boolean).join(" · ");
     const t = plan.timing;
     const line = (a, b) => `<div class="line"><span>${escapeHtml(a)}</span><b>${escapeHtml(b)}</b></div>`;
     sum.innerHTML = line("To-Hit", `DEX ${diceText(attributeDice(c, "DEX"))}${pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)}` : ""} · keep 2 + Firearms ${c.skills.Firearms || 0} · ${mods} = ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}`)
       + line("vs Dodge", `${T.name}: REA ${diceText(attributeDice(T, "REA"))} · keep 2 + Dodge ${T.skills?.Dodge || 0} · ${PHASE_NAMES[phase] || phase} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}`)
       + line("Damage", `${diceText(pf.damageDice)} × ${fmt(1 + 0.1 * attributeRating(c, "PER") * (attributeRating(c, "PER") - 1), 1)} PER`)
       + line("Timing", `Prep ${fmt(t.preparation.seconds, 2)}s · Exec ${fmt(t.execution.seconds, 2)}s · Rec ${fmt(t.recovery.seconds, 2)}s = ${fmt(t.total, 1)}s`)
-      + line("Magazine", `${g.mag}/${g.magazine} ${g.ammo}`)
+      + line("Magazine", `${g.mag}/${g.magazine} ${g.ammo}${plan.burst ? " · uses 3" : ""}`)
+      + (plan.burst ? line("Burst", "Multipliers keep half their bonus. Misses their Dodge by 6+: 3 hits · 2-5: 2 hits · 0-1: 1 hit") : "")
       + `<div class="note">The shot fires ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s after you commit. You'll roll To-Hit then (and can spend Exertion).</div>`;
   };
   openPrompt({
@@ -964,12 +992,168 @@ function openFirePrompt(unitId) {
         if (b.dataset.aim) pick.aims = Math.max(0, Math.min(GUN_RULES.maxAims, pick.aims + Number(b.dataset.aim)));
         if (b.dataset.two) pick.twoHanded = b.dataset.two === "1";
         if (b.dataset.rel) pick.reload = b.dataset.rel === "1";
+        if (b.dataset.bst) pick.burst = b.dataset.bst === "1";
         update(node);
       });
       update(node);
     },
     onConfirm: ({ targetId }) => {
       const result = combat.choose(unitId, { id: "fire", ...pick, targetId: targetId || pick.targetId });
+      app.sel = null;
+      app.sig = "";
+      if (result && result.ok === false) combat.log(result.error, { kind: "warn" });
+    },
+    onCancel: () => { app.sel = null; app.sig = ""; },
+  });
+}
+
+// Katana (Jason's melee weapon, 2026-11-28): pick the target and one or two
+// hands (one hand rolls 1d10 instead of 2d10). Drawn from its sheath as
+// part of the swing if it isn't in hand already.
+function openSlashPrompt(unitId) {
+  const unit = combat.unit(unitId);
+  const c = unit.character;
+  const option = combat.availableActions(unitId).find((a) => a.id === "slash");
+  if (!option?.enabled) return;
+  const blade = option.guns.find((g) => g.drawn) || option.guns[0];
+  const pick = { gunUid: blade.uid, targetId: option.targets[0], twoHanded: combat.canTwoHand(unit, combat.gun(unit, blade.uid)) };
+  const w = WEAPONS[blade.weapon];
+  const extraHTML = `<div class="fire-controls">
+      <div class="fire-row"><span class="fire-label">Sheath</span><span class="fire-draw" data-draw-note></span></div>
+      <div class="fire-row"><span class="fire-label">Hands</span><div class="fire-seg" data-hands></div></div>
+    </div>
+    <div class="vector-roll-summary" data-fire-summary></div>`;
+  const update = (node) => {
+    const plan = combat.slashPlan(unit, pick);
+    const canTwo = combat.canTwoHand(unit, combat.gun(unit, pick.gunUid));
+    if (!canTwo) pick.twoHanded = false;
+    node.querySelector("[data-hands]").innerHTML = `<button type="button" data-two="0" class="${pick.twoHanded ? "" : "on"}">One hand <small>${diceText(w.oneHandDice || w.damageDice)}</small></button><button type="button" data-two="1" class="${pick.twoHanded ? "on" : ""}" ${canTwo ? "" : "disabled"}>Two hands <small>${diceText(w.damageDice)}</small></button>`;
+    node.querySelector("[data-draw-note]").innerHTML = blade.drawn
+      ? `<b class="in-hand">✓ In your hand</b><small>No draw time.</small>`
+      : `<b class="holstered">+${blade.drawSeconds}s to Preparation</b><small>It's sheathed, so this swing draws it first. Use <b>Draw</b> on an earlier turn to skip this.</small>`;
+    const sum = node.querySelector("[data-fire-summary]");
+    if (!plan.ok) { sum.innerHTML = `<div class="note">${escapeHtml(plan.error)}</div>`; return; }
+    const top = node.querySelector("[data-prompt-timing]");
+    if (top) top.innerHTML = swRowHTML(plan.timing, w.name);
+    const T = plan.target.character;
+    const phase = combat.effectivePhase(plan.target);
+    const dodgeMod = CONFIG.dodgeModifierByPhase[phase] ?? 0;
+    const str = attributeRating(c, "STR");
+    const line = (a, b) => `<div class="line"><span>${escapeHtml(a)}</span><b>${escapeHtml(b)}</b></div>`;
+    const t = plan.timing;
+    sum.innerHTML = line("To-Hit", `DEX ${diceText(attributeDice(c, "DEX"))} · keep 2 + Melee ${c.skills.Melee || 0} · Katana +${w.toHit}${plan.profile.mods.HIGH ? ` · High ground +${plan.profile.mods.HIGH}` : ""} = +${plan.profile.modifier}`)
+      + line("vs Dodge", `${T.name}: REA ${diceText(attributeDice(T, "REA"))} · keep 2 + Dodge ${T.skills?.Dodge || 0} · ${PHASE_NAMES[phase] || phase} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}`)
+      + line("Damage", `${diceText(plan.profile.damageDice)} × ${fmt(1 + 0.1 * str * (str - 1), 1)} STR · a critical adds ×${w.critExtra}`)
+      + line("Timing", `Prep ${fmt(t.preparation.seconds, 2)}s · Exec ${fmt(t.execution.seconds, 2)}s · Rec ${fmt(t.recovery.seconds, 2)}s = ${fmt(t.total, 1)}s`)
+      + `<div class="note">The blade lands ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s after you commit. Its long Recovery (${fmt(t.recovery.seconds, 2)}s) is when hits on you count ×2.</div>`;
+  };
+  openPrompt({
+    kind: "attack",
+    key: `attack:${unitId}`,
+    kicker: "Melee · Katana",
+    title: `${blade.color ? `${blade.color} ` : ""}${w.name}`,
+    timingHTML: "",
+    target: option.targets.length === 1 ? `Target: ${combat.unit(option.targets[0]).character.name}` : null,
+    lines: [],
+    targets: option.targets.map((id) => ({ id, label: combat.unit(id).character.name })),
+    selectedTarget: pick.targetId,
+    extraHTML,
+    option: null,
+    confirmLabel: "Strike!",
+    cancelLabel: "Cancel",
+    onMount: (node) => {
+      node.querySelector("[data-target]")?.addEventListener("change", (e) => { pick.targetId = e.target.value; update(node); });
+      node.querySelector(".fire-controls").addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (!b || b.disabled) return;
+        if (b.dataset.two) pick.twoHanded = b.dataset.two === "1";
+        update(node);
+      });
+      update(node);
+    },
+    onConfirm: ({ targetId }) => {
+      const result = combat.choose(unitId, { id: "slash", ...pick, targetId: targetId || pick.targetId });
+      app.sel = null;
+      app.sig = "";
+      if (result && result.ok === false) combat.log(result.error, { kind: "warn" });
+    },
+    onCancel: () => { app.sel = null; app.sig = ""; },
+  });
+}
+
+// Rocket Launcher (2026-11-28): first tap Fire Rocket, then a hex on the map;
+// this window then shows who the blast would catch, Aim and Reload after.
+function openRocketPrompt(unitId, hex) {
+  const unit = combat.unit(unitId);
+  const c = unit.character;
+  const option = combat.availableActions(unitId).find((a) => a.id === "rocket");
+  if (!option?.enabled) return;
+  const launcher = option.guns.find((g) => g.fireable) || option.guns[0];
+  const pick = { gunUid: launcher.uid, targetHex: { col: hex.col, row: hex.row }, aims: 0, reload: false };
+  const aimHTML = option.canAim
+    ? `<div class="fire-row"><span class="fire-label">Aim<small>each: +${GUN_RULES.aimSeconds}s Prep, +${launcher.aimBonus} To-Hit, +1 PER die</small></span>
+        <div class="fire-stepper"><button type="button" data-aim="-1" aria-label="Aim less">−</button><b data-aims>0</b><button type="button" data-aim="1" aria-label="Aim more">+</button></div></div>`
+    : `<div class="fire-row locked"><span class="fire-label">Aim</span><span class="fire-lock">🔒 Unlocks at Perception 4</span></div>`;
+  const extraHTML = `<div class="fire-controls">
+      <div class="fire-row"><span class="fire-label">Back strap</span><span class="fire-draw" data-draw-note></span></div>
+      ${aimHTML}
+      <div class="fire-row"><span class="fire-label">Reload after<small>+${launcher.reloadSeconds}s Recovery</small></span><div class="fire-seg" data-reload></div></div>
+    </div>
+    <div class="vector-roll-summary" data-fire-summary></div>`;
+  const update = (node) => {
+    const plan = combat.rocketPlan(unit, pick);
+    node.querySelector("[data-draw-note]").innerHTML = launcher.drawn
+      ? `<b class="in-hand">✓ In your hands</b><small>No draw time.</small>`
+      : `<b class="holstered">+${launcher.drawSeconds}s to Preparation</b><small>It's on your back, so this shot draws it first.</small>`;
+    const ammo = ammoCount(c, launcher.ammo);
+    node.querySelector("[data-reload]").innerHTML = `<button type="button" data-rel="0" class="${pick.reload ? "" : "on"}">No</button><button type="button" data-rel="1" class="${pick.reload ? "on" : ""}" ${ammo > 0 ? "" : "disabled"}>Yes <small>${ammo} left</small></button>`;
+    const aims = node.querySelector("[data-aims]");
+    if (aims) aims.textContent = String(plan.ok ? plan.aims : pick.aims);
+    const sum = node.querySelector("[data-fire-summary]");
+    if (!plan.ok) { sum.innerHTML = `<div class="note">${escapeHtml(plan.error)}</div>`; return; }
+    const top = node.querySelector("[data-prompt-timing]");
+    if (top) top.innerHTML = swRowHTML(plan.timing, `Fire Rocket${plan.aims ? ` · Aim ×${plan.aims}` : ""}`);
+    const pf = plan.profile;
+    const per = attributeRating(c, "PER");
+    const line = (a, b) => `<div class="line"><span>${escapeHtml(a)}</span><b>${escapeHtml(b)}</b></div>`;
+    const t = plan.timing;
+    const flight = rocketFlightSeconds(board, unit.pos, hexCenter(board, pick.targetHex));
+    const mods = [`Launcher ${pf.mods.GUN}`, pf.mods.AIM ? `Aim +${pf.mods.AIM}` : "", pf.mods.RNG ? `Range ${pf.mods.RNG}` : "", pf.mods.HIGH ? `High ground +${pf.mods.HIGH}` : ""].filter(Boolean).join(" · ");
+    const caught = plan.inBlast.length
+      ? plan.inBlast.map((v) => `${combat.unit(v.id).character.name}${v.id === unitId ? " (you!)" : ""} ${Math.round(v.share * 100)}%`).join(" · ")
+      : "no one right now";
+    sum.innerHTML = line("To-Hit", `DEX ${diceText(attributeDice(c, "DEX"))}${pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)}` : ""} · keep 2 + Firearms ${c.skills.Firearms || 0} · ${mods} = ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}`)
+      + line("Needs", `${pf.targetNumber}+ to land on the hex (no Dodge). Miss: drifts 1 hex (2 if you miss by ${ROCKET_RULES.driftFarMiss}+). ${pf.targetNumber * 2}+: critical ×2`)
+      + line("Damage", `${diceText(pf.damageDice)} × ${fmt(1 + 0.1 * per * (per - 1), 1)} PER, rolled once for the whole blast`)
+      + line("Blast now", caught)
+      + line("Blast", "same hex 100% · 1 hex 75% · 2 hexes 50% · 3 hexes 25%, pushed back 1 hex per 25% less")
+      + line("Flight", `${fmt(flight, 2)}s after the To-Hit roll (people can move in or out meanwhile)`)
+      + line("Timing", `Prep ${fmt(t.preparation.seconds, 2)}s · Exec ${fmt(t.execution.seconds, 2)}s · Rec ${fmt(t.recovery.seconds, 2)}s = ${fmt(t.total, 1)}s`);
+  };
+  openPrompt({
+    kind: "attack",
+    key: `attack:${unitId}`,
+    kicker: "Fire Rocket",
+    title: `${launcher.color ? `${launcher.color} ` : ""}${launcher.name}`,
+    timingHTML: "",
+    target: `Target: hex ${hex.col + 1}, ${hex.row + 1}`,
+    lines: [],
+    extraHTML,
+    option: null,
+    confirmLabel: "Fire!",
+    cancelLabel: "Cancel",
+    onMount: (node) => {
+      node.querySelector(".fire-controls").addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (!b || b.disabled) return;
+        if (b.dataset.aim) pick.aims = Math.max(0, Math.min(GUN_RULES.maxAims, pick.aims + Number(b.dataset.aim)));
+        if (b.dataset.rel) pick.reload = b.dataset.rel === "1";
+        update(node);
+      });
+      update(node);
+    },
+    onConfirm: () => {
+      const result = combat.choose(unitId, { id: "rocket", ...pick });
       app.sel = null;
       app.sig = "";
       if (result && result.ok === false) combat.log(result.error, { kind: "warn" });
@@ -1019,13 +1203,32 @@ function openToHitPrompt(p) {
   const attacker = combat.unit(p.attackerId);
   const target = combat.unit(p.targetId);
   const A = attacker.character;
+  // Rocket: no target to Dodge; the roll decides where it lands.
+  if (p.profile?.rocket) {
+    const need = p.profile.targetNumber;
+    openPrompt({
+      kind: "tohit", urgent: true,
+      key: `tohit:${p.attackerId}:${p.targetId}:${p.batchId}`,
+      kicker: `${p.profile.name} fires · roll To-Hit`,
+      title: `${A.name} → hex ${p.targetHex.col + 1}, ${p.targetHex.row + 1}`,
+      target: `No Dodge. ${need}+ lands on the hex · ${need * 2}+ is a critical · a miss drifts 1 hex (2 if you miss by ${ROCKET_RULES.driftFarMiss}+)`,
+      lines: [["To-Hit", combat.rollDescription()]],
+      note: "The rocket then flies to where it lands, and explodes.",
+      exertion: A.exertion.max > 0 ? { current: A.exertion.current, max: A.exertion.max } : null,
+      core: coreInfo(A, "To-Hit roll"),
+      confirmLabel: "Roll for Me", cancelLabel: null,
+      onConfirm: ({ option, negateCore }) => { combat.chooseExertion(option, { negateCore }); app.sig = ""; },
+      onPhysical: ({ option, negateCore }) => { usePhysicalDice(p, "attack-roll"); combat.chooseExertion(option, { negateCore }); app.sig = ""; },
+    });
+    return;
+  }
   const phase = p.targetPhase;
   const dodgeMod = CONFIG.dodgeModifierByPhase[phase] ?? 0;
   openPrompt({
     kind: "tohit",
     urgent: true, // red: the game is waiting for this player
     key: `tohit:${p.attackerId}:${p.targetId}:${p.batchId}`,
-    kicker: p.profile?.kind === "gun" ? `${p.profile.name} fires · roll To-Hit` : "Punch lands · roll To-Hit",
+    kicker: p.profile?.kind === "gun" ? `${p.profile.name} fires${p.profile.burst ? " a burst" : ""} · roll To-Hit` : p.profile?.kind === "melee" ? `${p.profile.name} slashes · roll To-Hit` : "Punch lands · roll To-Hit",
     title: `${A.name} → ${target.character.name}`,
     target: `${target.character.name} is in ${PHASE_NAMES[phase] || phase} (Dodge ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}${phase === "recovery" ? ", drops high die" : ""})`,
     lines: [
@@ -1046,6 +1249,24 @@ function openDamagePrompt(p) {
   const attacker = combat.unit(p.attackerId);
   const target = combat.unit(p.targetId);
   const A = attacker.character;
+  // The rocket exploded: one damage roll for everyone in the blast.
+  if (p.blast) {
+    const who = p.blast.victims.map((v) => `${combat.unit(v.id).character.name} ${Math.round(v.share * 100)}%${v.distance ? ` (${v.distance} hex${v.distance === 1 ? "" : "es"} away)` : " (same hex)"}`).join(" · ");
+    openPrompt({
+      kind: "damage", urgent: true,
+      key: `damage:${p.attackerId}:${p.targetId}:${p.batchId}`,
+      kicker: p.outcome.critical ? "Critical blast · roll damage" : "Blast · roll damage",
+      kickerHTML: p.outcome.critical ? `<span class="crit-rainbow">Critical blast</span> · roll damage` : null,
+      title: `💥 ${A.name}'s rocket explodes`,
+      target: `Caught: ${who}`,
+      lines: [["Damage", combat.rollDescription()]],
+      note: "One roll for the whole blast; each person takes their share, and anyone not in the centre is blown back.",
+      option: null, confirmLabel: "Roll for Me", cancelLabel: null,
+      onConfirm: () => { combat.confirmDamageRoll(); app.sig = ""; },
+      onPhysical: () => { usePhysicalDice(p, "damage-roll"); combat.confirmDamageRoll(); app.sig = ""; },
+    });
+    return;
+  }
   const vs = `To-Hit ${p.attack.check.total} vs Dodge ${p.defense.check.total}`;
   openPrompt({
     kind: "damage",
@@ -1241,6 +1462,19 @@ function onActionTap(actionId) {
     app.sel = { unitId, actionId: "fire", dest: null, destHex: null };
     app.sig = "";
     openFirePrompt(unitId);
+    return;
+  }
+  // Slash (Katana): opens its window straight away, like a punch.
+  if (actionId === "slash") {
+    app.sel = { unitId, actionId: "slash", dest: null, destHex: null };
+    app.sig = "";
+    openSlashPrompt(unitId);
+    return;
+  }
+  // Fire Rocket: tap it, then tap the hex to fire at.
+  if (actionId === "rocket") {
+    app.sel = { unitId, actionId: "rocket", dest: null, destHex: null };
+    app.sig = "";
     return;
   }
   if (app.sel?.unitId === unitId && app.sel.actionId === actionId) {
@@ -1804,7 +2038,7 @@ function equipmentHTML(c) {
   // Holsters: two hips. Guns go in here to be drawn in a fight.
   const holstered = holsteredGuns(view);
   const holsteredUids = new Set(Object.values(holstered).map((i) => i.uid));
-  const magText = (i) => { const w = WEAPONS[i.weapon]; return w ? `${w.ammo} · ${i.mag || 0}/${w.magazine} loaded${w.hands === 2 ? " · two-handed" : ""}` : ""; };
+  const magText = (i) => { const w = WEAPONS[i.weapon]; return !w ? "" : w.kind === "melee" ? `Melee · ${w.hands === 2 ? "two hands" : "one or two hands"}` : `${w.ammo} · ${i.mag || 0}/${w.magazine} loaded${w.hands === 2 ? " · two hands" : ""}`; };
   // Mid-fight, a gun in a hand (or being fired) can't be taken out.
   const fighter = combat.state.units.find((u) => u.character === c || (c?.id && u.character?.id === c.id));
   const inUse = (uid) => Boolean(fighter && ((fighter.hands || []).includes(uid) || fighter.action?.gunUid === uid));
@@ -1813,14 +2047,17 @@ function equipmentHTML(c) {
     return `<div class="equip-slot ${i ? "on" : ""}"><span class="equip-slot-name">${HOLSTER_NAMES[slot]}</span>
       ${i ? `${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${magText(i)}${inUse(i.uid) ? " · in hand" : ""}</small></span>
         ${unlocked && !inUse(i.uid) ? `<button type="button" class="chip-btn" data-unwear="${slot}">Take out</button>` : ""}`
-        : `<span class="equip-empty">empty holster</span>`}</div>`;
+        : `<span class="equip-empty">${slot === "back" ? "empty strap" : slot === "sheath" ? "empty sheath" : "empty holster"}</span>`}</div>`;
   };
-  const freeHolster = HOLSTER_SLOTS.find((s) => !holstered[s]);
+  // Where a weapon would go: a free hip for pistols, the back strap for long
+  // guns, the sheath for the katana.
+  const freeSlotFor = (i) => CARRY_SLOTS.find((s) => slotFits(s) === i.slot && !holstered[s]);
   const spare = items.filter((i) => i.uid && !wornUids.has(i.uid) && !holsteredUids.has(i.uid));
   const other = items.filter((i) => !i.uid);
-  const spareRow = (i) => i.slot === "holster"
-    ? `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>Holster · ${magText(i)}</small></span>
-      ${unlocked && freeHolster ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${freeHolster}">Holster</button>` : ""}</div>`
+  const CARRY_WORD = { holster: "Holster", back: "Sling on back", sheath: "Sheathe" };
+  const spareRow = (i) => CARRY_WORD[i.slot]
+    ? `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${{ holster: "Hip holster", back: "Back strap", sheath: "Sheath" }[i.slot]} · ${magText(i)}</small></span>
+      ${unlocked && freeSlotFor(i) ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${freeSlotFor(i)}">${CARRY_WORD[i.slot]}</button>` : ""}</div>`
     : `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${SLOT_NAMES[i.slot]}</small><span class="cm-pts">${armorChipsHTML(i.points, { broken: true })}</span></span>
     ${unlocked ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${i.slot}">Wear</button>` : ""}</div>`;
   const otherRow = (i) => `<div class="equip-item">${art(i)}<b>${escapeHtml(i.name)}</b><small>${i.ammo ? `${i.amount} round${i.amount === 1 ? "" : "s"}` : i.amount > 1 ? `×${i.amount}` : ""}${i.kind && i.kind !== "Item" ? ` ${escapeHtml(i.kind)}` : ""}</small></div>`;
@@ -1836,7 +2073,7 @@ function equipmentHTML(c) {
     <div class="equip-slots">${ARMOR_SLOTS.map(slotRow).join("")}</div>
     ${orderLine}
     <div class="equip-head">Holsters</div>
-    <div class="equip-slots">${HOLSTER_SLOTS.map(holsterRow).join("")}</div>
+    <div class="equip-slots">${CARRY_SLOTS.map(holsterRow).join("")}</div>
     ${spare.length ? `<div class="equip-head">Owned · not worn</div><div class="equip-list">${spare.map(spareRow).join("")}</div>` : ""}
     ${other.length ? `<div class="equip-head">Other items</div><div class="equip-list">${other.map(otherRow).join("")}</div>` : ""}
     ${!items.length ? `<div class="setting"><div>Gear</div><div style="color:var(--muted)">Unarmed. No equipment yet.</div></div>` : ""}`;
@@ -2252,23 +2489,39 @@ function actionsHTML(c) {
 function weaponCardsHTML(c) {
   const guns = (c.items || []).filter((i) => i.uid && i.weapon && WEAPONS[i.weapon]);
   const holsters = holsteredGuns(c);
-  const where = (uid) => { const slot = HOLSTER_SLOTS.find((s) => holsters[s]?.uid === uid); return slot ? `holstered · ${HOLSTER_NAMES[slot].toLowerCase()}` : "in your bag (holster it to use it)"; };
+  const where = (uid) => { const slot = CARRY_SLOTS.find((s) => holsters[s]?.uid === uid); return slot ? `carried · ${HOLSTER_NAMES[slot].toLowerCase()}` : "in your bag (put it on to use it)"; };
   const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n)}`;
   const per = attributeRating(c, "PER");
   const perMult = 1 + 0.1 * per * (per - 1);
+  const str = attributeRating(c, "STR");
+  const strMult = 1 + 0.1 * str * (str - 1);
   return guns.map((item) => {
     const w = WEAPONS[item.weapon];
     const t = gunTiming(c, w);
     const aims = canAim(c) ? [1, 2, 3, 4].map((a) => `×${a} ${fmt(gunTiming(c, w, { aims: a }).total, 1)}s`).join(" · ") : `unlocks at Perception ${GUN_RULES.aimUnlockPER}`;
-    const dice = Object.entries(w.damageDice.reduce((m, d) => ({ ...m, [d]: (m[d] || 0) + 1 }), {})).map(([d, n]) => `${n}d${d}`).join(" + ");
-    return `<div class="vital weapon-card"><div class="vital-head"><strong>${cartMartArt(catalogItem(item.weapon), item.color || undefined)}Fire Gun · ${escapeHtml(item.color ? `${item.color} ` : "")}${escapeHtml(w.name)}</strong><span>${fmt(t.total, 2)}s · lands at ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s</span></div>
-      <div class="rows">
-        <div>Timing <b>Prep ${fmt(t.preparation.seconds, 2)}s · Exec ${fmt(t.execution.seconds, 2)}s · Rec ${fmt(t.recovery.seconds, 2)}s</b><small class="calc">From the holster: +${drawSecondsOf(w)}s Preparation (or Draw it first).</small></div>
-        <div>To-Hit <b>DEX ${attrNum("DEX", diceText(attributeDice(c, "DEX")))} + Firearms ${c.skills?.Firearms || 0} ${signed(w.toHit)} gun</b><small class="calc">One hand ${w.oneHandMod ? signed(w.oneHandMod) : "no change"} · two hands ${w.twoHandBonus ? signed(w.twoHandBonus) : "no change"} · −1 per ${w.range} hex${w.range === 1 ? "" : "es"} between you and the target</small></div>
-        <div>Damage <b>${dice} × ${attrNum("PER", fmt(perMult, 1))} PER</b></div>
+    const dice = diceLabel(w.damageDice);
+    const pic = cartMartArt(catalogItem(item.weapon), item.color || undefined);
+    const name = `${escapeHtml(item.color ? `${item.color} ` : "")}${escapeHtml(w.name)}`;
+    const timing = `<div>Timing <b>Prep ${fmt(t.preparation.seconds, 2)}s · Exec ${fmt(t.execution.seconds, 2)}s · Rec ${fmt(t.recovery.seconds, 2)}s</b><small class="calc">Not in hand yet: +${drawSecondsOf(w)}s Preparation to draw it (or Draw it first) · ${where(item.uid)}.</small></div>`;
+    const special = w.special ? `<div>Special <b>${escapeHtml(w.special)}</b></div>` : "";
+    // The Katana: Slash takes the place of Punch.
+    if (w.kind === "melee") {
+      return `<div class="vital weapon-card"><div class="vital-head"><strong>${pic}Slash · ${name}</strong><span>${fmt(t.total, 2)}s · lands at ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s</span></div>
+        <div class="rows">${timing}
+          <div>To-Hit <b>DEX ${attrNum("DEX", diceText(attributeDice(c, "DEX")))} + Melee ${c.skills?.Melee || 0} ${signed(w.toHit)}</b><small class="calc">Reach: adjacent hexes, within 1 level. Carrying it replaces Punch.</small></div>
+          <div>Damage <b>${dice} × ${attrNum("STR", fmt(strMult, 1))} STR (two hands)</b><small class="calc">One hand: ${diceLabel(w.oneHandDice || w.damageDice)}. A critical adds ×${w.critExtra} on top of the ×2.</small></div>
+          ${special}</div></div>`;
+    }
+    const action = w.splash ? "Fire Rocket" : "Fire Gun";
+    const hands = w.hands === 2 ? "Two hands only" : `One hand ${w.oneHandMod ? signed(w.oneHandMod) : "no change"} · two hands ${w.twoHandBonus ? signed(w.twoHandBonus) : "no change"}`;
+    return `<div class="vital weapon-card"><div class="vital-head"><strong>${pic}${action} · ${name}</strong><span>${fmt(t.total, 2)}s · lands at ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s</span></div>
+      <div class="rows">${timing}
+        <div>To-Hit <b>DEX ${attrNum("DEX", diceText(attributeDice(c, "DEX")))} + Firearms ${c.skills?.Firearms || 0} ${signed(w.toHit)} ${w.splash ? `vs ${ROCKET_RULES.targetNumber}` : "gun"}</b><small class="calc">${hands} · −1 per ${w.range} hex${w.range === 1 ? "" : "es"} between you and the target</small></div>
+        <div>Damage <b>${dice} × ${attrNum("PER", fmt(perMult, 1))} PER${w.splash ? " · blast" : ""}</b></div>
+        ${w.burst ? `<div>3-Round Burst <b>+${w.burst.toHit} To-Hit · Recovery ×${w.burst.recoveryFactor}</b><small class="calc">Uses 3 rounds; multipliers keep half their bonus; hits 3 times if the Dodge misses by 6+, twice by 2-5, once by 0-1.</small></div>` : ""}
         <div>Aim <b>+${w.aimBonus} To-Hit and +1 PER die each, +${GUN_RULES.aimSeconds}s Prep</b><small class="calc">${aims}</small></div>
-        <div>Magazine <b>${item.mag ?? 0}/${w.magazine} ${escapeHtml(w.ammo)} · ${ammoCount(c, w.ammo)} spare</b><small class="calc">Reload ${reloadSecondsOf(w)}s (counts as Recovery) · ${where(item.uid)}</small></div>
-        ${w.special ? `<div>Special <b>${escapeHtml(w.special)}</b></div>` : ""}
+        <div>Magazine <b>${item.mag ?? 0}/${w.magazine} ${escapeHtml(w.ammo)} · ${ammoCount(c, w.ammo)} spare</b><small class="calc">Reload ${reloadSecondsOf(w)}s (counts as Recovery)</small></div>
+        ${special}
       </div></div>`;
   }).join("");
 }
@@ -2464,13 +2717,27 @@ const telemetry = new Telemetry($("telemetry"));
 //   damage  a hit lands: shockwave (punch) or sparks (gun)
 function playAttackFx(event) {
   const pos = (id) => combat.unit(id)?.pos;
-  if (event.type === "swing" && event.from && event.to) map.lunge(event.attackerId, event.to, 10);
+  if (event.type === "swing" && event.from && event.to) {
+    map.lunge(event.attackerId, event.to, 10);
+    // Katana: a bright slash and a "schwing".
+    if (event.weapon && WEAPONS[event.weapon]?.kind === "melee") { map.slash(event.from, event.to); sound.katanaSlash(); }
+  }
   if (event.type === "shot" && event.from && event.to) {
     map.lunge(event.attackerId, event.to, -5, 180); // recoil
-    map.shot(event.from, event.to);
-    sound.gunshot();
+    if (event.burst) {
+      // Combat Rifle 3-Round Burst: three tracers, three cracks.
+      [0, 85, 170].forEach((d) => setTimeout(() => map.shot(event.from, event.to), d));
+      sound.rifleBurst();
+    } else {
+      map.shot(event.from, event.to);
+      sound.gunshot();
+    }
     app.lastShot = { from: event.from, to: event.to };
   }
+  // Rocket Launcher: launch, flight (as long as its real flight time), boom.
+  if (event.type === "rocket-fire" && event.from) { map.lunge(event.attackerId, event.to, -8, 260); sound.rocketLaunch(); }
+  if (event.type === "rocket-flight") map.rocket(event.from, event.to, (event.seconds * 1000) / Math.max(0.1, app.clockScale || 1));
+  if (event.type === "explosion") { map.explosion(event.at, 3); sound.explosion(); }
   if (event.type === "missed") {
     app.lastMissWasGun = event.kind === "gun";
     if (event.kind === "gun") {

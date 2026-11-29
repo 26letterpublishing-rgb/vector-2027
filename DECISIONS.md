@@ -1637,6 +1637,39 @@ layer covers everything as before; once the ring turns to the target and the
 marks start breaking, it drops behind the ring, so the ring keeps its own
 colours.
 
+## Three unique weapons: Katana, Combat Rifle, Rocket Launcher (2026-11-28)
+Jason's challenge ("three very unique weapons to see how well you do"). He
+agreed with every default I proposed, plus his changes noted below.
+
+| Weapon | To-Hit | Aim | Range | Damage | Prep/Exec/Rec | Ammo · Mag | Hands | Karma | Delivery |
+|---|---|---|---|---|---|---|---|---|---|
+| Katana Blade | +2 | — | adjacent | 2d10 × STR | 1.5/0.5/3.5 | — | 1 or 2 | 300 | 1 Hour |
+| Combat Rifle | +1 | +2 | 8 | 1d6 × PER | 4/1/1.5 | RFL · 15 | two only | 450 | 2 Days |
+| Rocket Launcher | −5 | +1 | 5 | 5d12 × PER | 15/3/5 | RKT · 1 | two only | 5000 | 1 Week |
+
+- **Carry** (Jason): the Rifle and Launcher sling on a back strap (one long
+  gun); the Katana has its own sheath on the hip that doesn't use a holster.
+  Begin Combat fills free carry slots on its own.
+- **Katana:** phases DEX/STR/REA with Melee/Poise (like Punch); one hand
+  rolls 1d10, two hands 2d10; a critical deals an extra ×1.25 on top of
+  the ×2. Jason: carrying a Katana "takes the place of Melee (punch)": no
+  Punch, the Melee button says **Slash**.
+- **Combat Rifle 3-Round Burst** (a switch in Fire Gun, needs 3 rounds):
+  uses 3 rounds, **+2 To-Hit** (Jason changed it from +3), triple Recovery,
+  every multiplier keeps half its bonus (×2 → ×1.5), damage rolled once and
+  landing as separate hits: Dodge missed by 6+ → 3, by 2-5 → 2, by 0-1 → 1.
+- **Rocket Launcher** (Jason: "You can't dodge it, and it targets hexes
+  instead of characters. Height does not matter for pushback."): tap Fire
+  Rocket, then a hex you can see. To-Hit vs 6: make it and it lands there;
+  miss and it drifts 1 hex (2 if missed by 5+); 12+ is a critical. It flies
+  at the Move Speed of a fighter with every Attribute at 30 (Jason, instead
+  of a flat 0.25 s), and combat time runs meanwhile. The blast hits everyone
+  (the shooter too): same hex 100%, 1 hex 75%, 2 hexes 50%, 3 hexes 25%, one
+  damage roll, each person's own phase multiplier; anyone not in the centre
+  is pushed straight back 1 hex per 25% (walls and the edge stop them; a
+  push stops a move).
+- Ammo: Rifle Ammo 30 for 10 Karma (1 Hour), Rockets 1 for 250 Karma (1 Day).
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

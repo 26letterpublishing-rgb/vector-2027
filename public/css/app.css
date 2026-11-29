@@ -190,6 +190,23 @@ button:disabled { cursor: default; }
 .fx-dust { animation: dust .8s ease-out forwards; }
 @keyframes dust { from { opacity: 1; } to { opacity: 0; } }
 .fx-dust circle { transform-box: fill-box; transform-origin: center; animation: smoke .8s ease-out forwards; }
+/* Katana slash, rocket flight and the explosion (2026-11-28). */
+.fx-slash path { fill: none; stroke-linecap: round; }
+.fx-slash .edge { stroke: rgba(186, 230, 253, .85); stroke-width: 6; filter: drop-shadow(0 0 6px #7dd3fc); }
+.fx-slash .core { stroke: #fff; stroke-width: 2.4; }
+.fx-slash { animation: slashFx .5s ease-out forwards; }
+@keyframes slashFx { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+.fx-rocket .flame { animation: flicker .08s linear infinite alternate; }
+@keyframes flicker { to { opacity: .55; } }
+.fx-smoke.trail { fill: #9ca3af; opacity: .55; }
+.fx-explosion .ball { fill: #f97316; opacity: .9; transform-box: fill-box; transform-origin: center; animation: boomBall .9s cubic-bezier(.1, .8, .3, 1) forwards; }
+.fx-explosion .core { fill: #fff7c2; transform-box: fill-box; transform-origin: center; animation: boomCore .5s ease-out forwards; }
+.fx-explosion .wave { fill: none; stroke: #fde68a; stroke-width: 4; transform-box: fill-box; transform-origin: center; animation: boomWave .7s ease-out forwards; }
+.fx-explosion .puff { fill: #57534e; opacity: 0; transform-box: fill-box; transform-origin: center; animation: boomPuff 1.4s ease-out forwards; }
+@keyframes boomBall { 0% { transform: scale(.2); opacity: 1; } 60% { opacity: .85; } 100% { transform: scale(var(--reach)); opacity: 0; } }
+@keyframes boomCore { 0% { transform: scale(.3); opacity: 1; } 100% { transform: scale(2.4); opacity: 0; } }
+@keyframes boomWave { 0% { transform: scale(.3); opacity: 1; } 100% { transform: scale(calc(var(--reach) * 1.15)); opacity: 0; } }
+@keyframes boomPuff { 0% { opacity: 0; transform: scale(.4); } 25% { opacity: .75; } 100% { opacity: 0; transform: scale(1.8) translateY(-8px); } }
 .edge-handle {
   position: absolute; top: 50%; translate: 0 -50%; width: 30px; height: 64px; z-index: 5;
   background: var(--panel); border: 1px solid var(--border); color: var(--muted); padding: 0;

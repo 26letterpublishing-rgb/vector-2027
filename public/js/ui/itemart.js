@@ -162,6 +162,70 @@ const DRAW = {
     <path d="M24 40h72l10-10" fill="none" stroke="#e2c08e" stroke-width="2"/>
     <rect x="34" y="50" width="52" height="18" rx="3" fill="#f8fafc"/>
     <text x="60" y="63" text-anchor="middle" font-family="Arial Black, Arial" font-weight="900" font-size="12" fill="#1f2937">PST ×20</text>`),
+
+  // ---- Jason's three "very unique" weapons (2026-11-28) ----
+  // Katana: a long, gently curved steel blade; the colour is the wrapped hilt
+  // (diamond-pattern wrap) with a gold guard between them.
+  katana: (p) => svg(p.defs, `${shadow(60, 50)}
+    <path d="M40 44Q78 40 114 26q-2 5-8 8Q74 50 40 52z" fill="#d7dde5"/>
+    <path d="M40 44Q78 40 114 26q-2 5-8 8" fill="none" stroke="#ffffff" stroke-width="1.4" opacity=".9"/>
+    <path d="M44 50Q76 46 104 36" fill="none" stroke="#9aa4b2" stroke-width="1.1" opacity=".8"/>
+    <rect x="34" y="42" width="7" height="12" rx="1.5" fill="#c9a227"/>
+    <ellipse cx="34" cy="48" rx="3" ry="11" fill="#d4af37"/>
+    <path d="M8 45h25v7H8q-3 0-3-3.5T8 45z" fill="${p.fill}"/>
+    ${[11, 17, 23, 29].map((x) => `<path d="M${x - 3} 45l3 3.5-3 3.5M${x} 45l-3 3.5 3 3.5" stroke="${p.light}" stroke-width="1" fill="none" opacity=".8"/>`).join("")}
+    <rect x="4" y="44.5" width="4" height="8" rx="1.5" fill="#c9a227"/>`),
+
+  // Combat Rifle: stock, receiver, curved magazine, rail and sight, long
+  // barrel with a muzzle brake. Side view, muzzle to the right.
+  "combat-rifle": (p) => svg(p.defs, `${shadow(60, 52)}
+    <path d="M6 38h22l6 4v12l-6 2H10q-4 0-4-4z" fill="${p.fill}"/>
+    <path d="M28 34h48v16H28z" fill="${p.fill}"/>
+    <path d="M28 34h48v4H28z" fill="${p.light}" opacity=".6"/>
+    <path d="M76 38h30v6H76z" fill="${p.dark}"/>
+    <rect x="104" y="36.5" width="10" height="9" rx="1.5" fill="#1f2937"/><path d="M107 37v8M110 37v8" stroke="#4b5563" stroke-width="1"/>
+    <path d="M30 30h40v4H30z" fill="#1f2937"/>${[34, 40, 46, 52, 58, 64].map((x) => `<path d="M${x} 30v4" stroke="#4b5563" stroke-width="1"/>`).join("")}
+    <rect x="44" y="24" width="14" height="6" rx="2" fill="#111827"/><circle cx="58" cy="27" r="2" fill="#60a5fa"/>
+    <path d="M52 50h10l4 22q1 4-3 4h-6q-3 0-3-3z" fill="${p.dark}"/>
+    <path d="M38 50h8l-3 16q-1 3-4 3h-3q-3 0-2-3z" fill="${p.fill}"/>
+    <path d="M46 50q1 7 6 8" fill="none" stroke="${p.fill}" stroke-width="2.5"/>
+    <path d="M48 50.5q2 3 0 6" fill="none" stroke="#1f2937" stroke-width="2" stroke-linecap="round"/>
+    <path d="M78 44h20v4H78z" fill="${p.fill}"/>`),
+
+  // Rocket Launcher: a long tube with a flared muzzle, the rocket's warhead
+  // peeking out the front, a sight box, grip and trigger under it.
+  "rocket-launcher": (p) => svg(p.defs, `${shadow(60, 54)}
+    <rect x="10" y="34" width="92" height="16" rx="3" fill="${p.fill}"/>
+    <rect x="10" y="34" width="92" height="4.5" rx="2" fill="${p.light}" opacity=".55"/>
+    <path d="M102 31h8v22h-8z" fill="${p.dark}"/>
+    <path d="M110 34l6 4v8l-6 4z" fill="#b91c1c"/><path d="M110 38l5 3-5 3z" fill="#ef4444"/>
+    <path d="M4 32h8v20H4z" fill="${p.dark}"/>
+    <rect x="22" y="31" width="10" height="22" rx="2" fill="${p.dark}" opacity=".85"/>
+    <rect x="80" y="31" width="10" height="22" rx="2" fill="${p.dark}" opacity=".85"/>
+    <rect x="46" y="24" width="16" height="9" rx="2" fill="#111827"/><rect x="58" y="26" width="5" height="5" rx="1" fill="#facc15" opacity=".8"/>
+    <path d="M50 50h10l3 20q0 4-4 4h-5q-3 0-3-3z" fill="${p.dark}"/>
+    <path d="M38 50q0 9 8 10" fill="none" stroke="${p.dark}" stroke-width="2.5"/>
+    <path d="M42 50.5q2 3 0 6" fill="none" stroke="#1f2937" stroke-width="2" stroke-linecap="round"/>
+    <path d="M66 50h10l2 12q0 3-3 3h-6q-3 0-3-3z" fill="${p.fill}"/>`),
+
+  // Rifle Ammo: a box of 30 long rounds.
+  "ammo-rfl": () => svg("", `${shadow(60, 40)}
+    <path d="M24 40l10-10h72l-10 10z" fill="#4b5320"/>
+    ${[34, 42, 50, 58, 66, 74, 82, 90].map((x) => `<path d="M${x - 2.5} 22q2.5-10 5 0z" fill="#b87333"/><rect x="${x - 2.5}" y="22" width="5" height="19" rx="0.6" fill="#d4a017"/>`).join("")}
+    <path d="M24 40h72v38H24z" fill="#6b7a3a"/>
+    <path d="M96 40l10-10v38l-10 10z" fill="#4b5320"/>
+    <rect x="34" y="50" width="52" height="18" rx="3" fill="#f8fafc"/>
+    <text x="60" y="63" text-anchor="middle" font-family="Arial Black, Arial" font-weight="900" font-size="12" fill="#1f2937">RFL ×30</text>`),
+
+  // Rockets: one rocket, red warhead, olive body, fins.
+  "ammo-rkt": () => svg("", `${shadow(60, 46)}
+    <path d="M24 38h60v14H24z" fill="#5b6b3a"/>
+    <path d="M24 38h60v4H24z" fill="#7d8f52"/>
+    <path d="M84 38q22 2 26 7q-4 5-26 7z" fill="#b91c1c"/><path d="M86 41q16 1 20 4" fill="none" stroke="#fca5a5" stroke-width="1.6"/>
+    <path d="M24 38l-12-8v10z M24 52l-12 8v-10z" fill="#3f4a28"/>
+    <rect x="8" y="40" width="16" height="10" rx="2" fill="#374151"/>
+    <rect x="44" y="40.5" width="22" height="9" rx="2" fill="#facc15"/>
+    <text x="55" y="48" text-anchor="middle" font-family="Arial Black, Arial" font-weight="900" font-size="6.5" fill="#1f2937">RKT</text>`),
 };
 
 // A pistol, side view, muzzle to the right: slide (serrations, ejection port,

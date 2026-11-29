@@ -437,6 +437,60 @@ class SoundBoard {
     this.gunNoise(t + 0.075, { type: "bandpass", freq: 3200, q: 4, gain: 0.28, dur: 0.02 });
   }
 
+  // Combat Rifle 3-Round Burst: three sharp cracks in quick succession.
+  rifleBurst() {
+    if (!this.ready()) return;
+    [0, 0.085, 0.17].forEach((d) => setTimeout(() => this.gunshot(), d * 1000));
+  }
+
+  // Rocket launch: a deep thump and a roaring whoosh that trails off.
+  rocketLaunch() {
+    if (!this.ready()) return;
+    const t = this.ctx.currentTime + 0.01;
+    this.gunBus();
+    this.gunNoise(t, { type: "lowpass", freq: 900, to: 200, gain: 0.9, attack: 0.004, dur: 0.35, verb: 0.6 });
+    this.gunNoise(t + 0.03, { type: "bandpass", freq: 600, to: 2600, q: 0.8, gain: 0.6, attack: 0.05, dur: 0.6, verb: 0.4 });
+  }
+
+  // The rocket explodes: a big crack, a long rumbling boom and debris.
+  explosion() {
+    if (!this.ready()) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime + 0.01;
+    this.gunBus();
+    this.gunNoise(t, { type: "highpass", freq: 1500, gain: 1.0, dur: 0.06, verb: 0.8 });
+    this.gunNoise(t, { type: "lowpass", freq: 2500, to: 120, gain: 1.0, attack: 0.003, dur: 1.4, verb: 1 });
+    const o = ctx.createOscillator();
+    o.type = "sine";
+    o.frequency.setValueAtTime(90, t);
+    o.frequency.exponentialRampToValueAtTime(28, t + 0.9);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(0.0001, t);
+    og.gain.exponentialRampToValueAtTime(1.2, t + 0.01);
+    og.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+    o.connect(og).connect(this.gunBus());
+    o.start(t); o.stop(t + 1.2);
+    [0.25, 0.4, 0.55].forEach((d) => this.gunNoise(t + d, { type: "bandpass", freq: 3000 + Math.random() * 2000, q: 3, gain: 0.25, dur: 0.05 }));
+  }
+
+  // Katana: a bright "schwing" through the air.
+  katanaSlash() {
+    if (!this.ready()) return;
+    const t = this.ctx.currentTime + 0.01;
+    this.gunBus();
+    this.gunNoise(t, { type: "bandpass", freq: 1800, to: 7000, q: 4, gain: 0.5, attack: 0.04, dur: 0.22 });
+    const o = this.ctx.createOscillator();
+    o.type = "triangle";
+    o.frequency.setValueAtTime(2600, t + 0.06);
+    o.frequency.exponentialRampToValueAtTime(3400, t + 0.3);
+    const og = this.ctx.createGain();
+    og.gain.setValueAtTime(0.0001, t);
+    og.gain.exponentialRampToValueAtTime(0.12, t + 0.08);
+    og.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+    o.connect(og).connect(this.gunBus());
+    o.start(t); o.stop(t + 0.55);
+  }
+
   // A bullet strikes: a quick dull thwack.
   bulletHit({ critical = false } = {}) {
     if (!this.ready()) return;
