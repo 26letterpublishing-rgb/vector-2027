@@ -2458,6 +2458,15 @@ Launcher 5,000. (Older prices above in this file are history.)
   normal currency)". Yomi is the game's normal currency; Cart Mart uses
   Karma for now.
 
+## Explosions destroy walls (2026-11-29, Jason; sheet only, not built)
+Jason: "If we are adding rules for the Door Kicker to destroy walls, let's
+apply those rules to explosions as well." In the weapon sheet: wherever
+something explodes, doors and wall sections on the edges of that hex are
+destroyed (about one hex wide), until Reset Combat. Every blast counts
+(Rocket Launcher, Homing Launcher, Triple Rockets, the Two-Way Grenade
+Rifle's grenade, Frag, Impact, Sticky, Cluster, Concussion); not Flashbang,
+Smoke or Incendiary. Open: should big blasts break walls 1 hex out too?
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed
