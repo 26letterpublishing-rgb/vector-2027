@@ -2540,6 +2540,13 @@ Jason's own edits (sheet revision 74), then his answers:
 - Prototype Railgun: blows a hole in every wall along its line ("Lets go
   crazy and all in the line").
 
+## Armor piercing = Shells only (2026-11-29, Jason)
+"Yes, let's have these ignore shell armor only": the Prototype Railgun,
+Anti-Materiel .50, Thunderclap .50 and Lance Rail Sniper now ignore □ Shell
+armor only; △ Shields still stop them (like the Pyroclastic Katana). The
+Mech's Laser Sword (built) still works the other way round: it skips
+Shields and Shells block it.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed
