@@ -212,9 +212,7 @@ export const WEAPONS = {
     id: "rocket-launcher", name: "Rocket Launcher", kind: "gun", carry: "back", hands: 2, oneHandMod: 0, twoHandBonus: 0,
     toHit: -5, range: 5, aimBonus: 1, damageDice: [12, 12, 12, 12, 12], damageAttribute: "PER", ammo: "RKT", magazine: 1,
     splash: { shares: [1, 0.75, 0.5, 0.25] },
-    // Tripled on 2026-11-28 (Jason: "I think these need to actually be
-    // tripled!"): was 15 / 3 / 5.
-    phases: PISTOL_PHASES(45, 9, 15),
+    phases: PISTOL_PHASES(15, 3, 5),
     special: "Fired at a hex, can't be dodged; a miss drifts. Blast: same hex full damage, −25% per hex out to 3 hexes, pushing people back.",
   },
 };
