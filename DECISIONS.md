@@ -1769,6 +1769,12 @@ agreed with every default I proposed, plus his changes noted below.
   tapered, filled **magenta swoosh with a white outline**, drawn by Claude
   Code in that style (not copied). It pops in from its tail, then nudges
   toward the XP bar. **"OR" is red with a white outline**, bigger.
+- Jason: "Tint the arrow more redish … The bottom tip of the arrow should be
+  almost touching the word OR … [OR] looks muddy … crisp solid colors."
+  The swoosh is now red-magenta (#f01446) with no glow. Its tail starts
+  beside "OR", then it arcs over and points down into the XP bar. "OR" is
+  drawn as crisp vector text: a heavy rounded font, solid red (#ff2414), a
+  solid white outline behind the letters, no glow or shadow.
 
 ## Level Up Endless: Abilities playtest (2026-11-28)
 - Jason: "a 'level up endless' button that starts off with a random fresh

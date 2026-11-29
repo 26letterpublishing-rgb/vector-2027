@@ -349,8 +349,9 @@ export function showMilestoneCard(character, { n, options }, { onPick, onLater =
               <ul class="ability-pick-rules">${(a.rules || [a.text]).map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>
             </button>`;
           }).join("")}</div>
-          <div class="milestone-or" aria-hidden="true"><span class="or-word">OR</span>
-            <svg class="or-arrow" viewBox="0 0 110 66"><g transform="translate(4 4) rotate(30 50 25)"><path class="or-swoosh" d="M2 16 Q 40 50 74 30 L 66 22 L 98 8 L 88 42 L 80 35 Q 40 62 2 16 Z"/></g></svg>
+          <div class="milestone-or" aria-hidden="true">
+            <svg class="or-word" viewBox="0 0 70 40"><text x="35" y="31" text-anchor="middle">OR</text></svg>
+            <svg class="or-arrow" viewBox="0 0 110 66"><g transform="matrix(1 0 0 -1 0 62)"><path class="or-swoosh" d="M2 16 Q 40 50 74 30 L 66 22 L 98 8 L 88 42 L 80 35 Q 40 62 2 16 Z"/></g></svg>
           </div>` : `<p class="fine">No Abilities came up this time. Raising your Attributes and Skills brings Abilities into the draw.</p>`}
           <button type="button" class="milestone-choice xp" data-pick="xp"><span class="xp-shine" aria-hidden="true"></span><b class="xp-big"><span class="xp-plus">+</span><span data-xp-count>0</span><span class="xp-unit">XP</span></b><small>one XP for every milestone so far</small></button>
         </div>

@@ -197,9 +197,13 @@
 .milestone-choices > .milestone-or { position: relative; align-self: flex-start; width: 190px; height: 62px; margin: -2px 0 -18px 6px; letter-spacing: 0; text-transform: none; z-index: 2; pointer-events: none; animation: fadeIn .4s .95s both; }
 /* Jason: "OR" in red with a white stroke; a magenta swoosh arrow with a
    white stroke (tapered, filled). */
-.or-word { position: absolute; left: 0; top: 6px; color: #ff2d3d; font: 900 34px/1 var(--mono); -webkit-text-stroke: 5px #fff; paint-order: stroke fill; text-shadow: 0 0 12px rgba(255, 45, 61, .6), 0 3px 0 rgba(0, 0, 0, .5); animation: orWiggle 1.6s 1.2s ease-in-out infinite; transform-origin: 50% 60%; }
-.or-arrow { position: absolute; left: 58px; top: 2px; width: 120px; height: 72px; overflow: visible; }
-.or-swoosh { fill: #ff2bd6; stroke: #fff; stroke-width: 4.5; stroke-linejoin: round; paint-order: stroke fill; filter: drop-shadow(0 0 6px rgba(255, 43, 214, .75)); transform-box: fill-box; transform-origin: 0% 30%; animation: orGrow .45s 1s both cubic-bezier(.2, 1.4, .4, 1), orNudge 1.6s 1.6s ease-in-out infinite; }
+/* Crisp solid colours, no glow (Jason: the stroke looked "muddy"). */
+.or-word { position: absolute; left: 0; top: 4px; width: 70px; height: 40px; overflow: visible; animation: orWiggle 1.6s 1.2s ease-in-out infinite; transform-origin: 50% 60%; }
+.or-word text { font: 900 32px "Arial Rounded MT Bold", "Arial Black", "Segoe UI Black", sans-serif; fill: #ff2414; stroke: #fff; stroke-width: 7px; stroke-linejoin: round; paint-order: stroke fill; }
+/* The swoosh's tail (its bottom tip) starts right beside "OR", arcs over
+   and comes down into the XP bar. */
+.or-arrow { position: absolute; left: 66px; top: -12px; width: 120px; height: 72px; overflow: visible; }
+.or-swoosh { fill: #f01446; stroke: #fff; stroke-width: 4.5; stroke-linejoin: round; paint-order: stroke fill; transform-box: fill-box; transform-origin: 0% 70%; animation: orGrow .45s 1s both cubic-bezier(.2, 1.4, .4, 1), orNudge 1.6s 1.6s ease-in-out infinite; }
 @keyframes orGrow { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes orWiggle { 0%, 100% { transform: rotate(-6deg) scale(1); } 50% { transform: rotate(6deg) scale(1.12); } }
 @keyframes orNudge { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(3px, 3px); } }
