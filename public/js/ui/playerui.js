@@ -348,8 +348,11 @@ export function showMilestoneCard(character, { n, options }, { onPick, onLater =
               <b class="ability-pick-name">${escapeHtml(a.name)}</b>
               <ul class="ability-pick-rules">${(a.rules || [a.text]).map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>
             </button>`;
-          }).join("")}</div><div class="milestone-or">or</div>` : `<p class="fine">No Abilities came up this time. Raising your Attributes and Skills brings Abilities into the draw.</p>`}
-          <button type="button" class="milestone-choice xp" data-pick="xp"><b>+${n} XP</b><small>one XP for every milestone so far</small></button>
+          }).join("")}</div>
+          <div class="milestone-or" aria-hidden="true"><span class="or-word">OR</span>
+            <svg class="or-arrow" viewBox="0 0 120 70"><path class="or-arrow-line" d="M100 6 C 128 22, 112 58, 78 46 C 58 39, 56 22, 72 22 C 86 22, 82 46, 52 60"/><path class="or-arrow-head" d="M60 50 L50 61 L64 64"/></svg>
+          </div>` : `<p class="fine">No Abilities came up this time. Raising your Attributes and Skills brings Abilities into the draw.</p>`}
+          <button type="button" class="milestone-choice xp" data-pick="xp"><span class="xp-shine" aria-hidden="true"></span><b class="xp-big"><span class="xp-plus">+</span><span data-xp-count>0</span><span class="xp-unit">XP</span></b><small>one XP for every milestone so far</small></button>
         </div>
         <p class="fine">You can close this and choose later; it waits for you.</p>
       </div>
@@ -361,6 +364,20 @@ export function showMilestoneCard(character, { n, options }, { onPick, onLater =
     close();
   }));
   sound.raiseChime();
+  // The XP reward counts up (big), then pops, once the cards have landed.
+  const count = layer.querySelector("[data-xp-count]");
+  const xpBtn = layer.querySelector(".milestone-choice.xp");
+  const delay = options.length ? 900 : 500;
+  const ms = Math.min(1400, 500 + n * 40);
+  const t0 = performance.now() + delay;
+  const tick = (now) => {
+    if (!count.isConnected) return;
+    const t = Math.max(0, Math.min(1, (now - t0) / ms));
+    count.textContent = Math.round(n * (1 - (1 - t) ** 3)).toLocaleString();
+    if (t < 1) requestAnimationFrame(tick);
+    else { xpBtn.classList.add("xp-landed"); sound.raiseChime?.(); }
+  };
+  requestAnimationFrame(tick);
 }
 
 // A simple popup (GM message, gift, check result).

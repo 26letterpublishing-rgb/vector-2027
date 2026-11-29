@@ -1755,6 +1755,17 @@ agreed with every default I proposed, plus his changes noted below.
 - Claude Code's call: spending Exertion on damage doesn't cancel the Core
   penalty. That penalty only affects To-Hit and Dodge.
 
+## Milestone XP reward made eye-catching (2026-11-28)
+- Jason: "Center the experience bonus in the green bar, have it animate with
+  big numbers. Instead of a tiny 'OR' have the 'OR' on the [left] side,
+  animated, with a curled red arrow pointing to the exp reward. I want the
+  exp to feel as satisfying as the ability unlocks."
+- The XP bar rises in after the cards. "+N XP" is big and centred, counts up
+  from 0, then pops, and a shine sweeps across the bar. A wiggling red "OR"
+  sits on the left, and a curled red arrow draws itself down into the bar.
+- Red is used here because Jason asked for it (the general rule keeps red
+  for game-wide pauses).
+
 ## Level Up Endless: Abilities playtest (2026-11-28)
 - Jason: "a 'level up endless' button that starts off with a random fresh
   character, and there's a button that says 'Milestone' … so I can keep
