@@ -966,7 +966,10 @@ export class Combat {
         corePenalty: this.rollPenalty(T, p.defense), discardHighest: p.targetPhase === "recovery",
       }).total;
     }
-    if (p.step === "damage-roll") return this.attackDamage(A, p, damageSum(results)).applied;
+    // Damage: just the dice (Jason, 2026-11-28: knowing the final number
+    // before the damage show "spoils the excitement"; the show reveals the
+    // multipliers).
+    if (p.step === "damage-roll") return damageSum(results);
     return null;
   }
 
@@ -996,10 +999,9 @@ export class Combat {
       return `${pool(T, "REA", p.defense.exertion)} · ${p.targetPhase === "recovery" ? "drop highest, " : ""}keep 2 · Dodge +${skillLevel(T, "Dodge")} · ${p.targetPhase} ${mod >= 0 ? "+" : ""}${mod}${core(T, p.defense)}`;
     }
     if (p.step === "damage-roll" || p.step === "damage-confirm") {
-      const mult = CONFIG.damageMultiplierByPhase[p.targetPhase] ?? 1;
-      const at = pf.damageAttr;
+      // Only the dice: the multipliers are revealed by the damage show.
       const dice = pf.kind === "gun" ? `${pf.name} ${diceText(pf.damageDice)}` : `STR ${diceText(attributeDice(A, "STR"))}`;
-      return `${dice} · ×${fmt(strengthMultiplier(attributeRating(A, at)), 1)} ${at}${p.outcome?.critical ? " · ×2 critical" : ""}${mult !== 1 ? ` · ×${mult} ${p.targetPhase}` : ""}`;
+      return `${dice} · multipliers revealed after the roll`;
     }
     return "";
   }

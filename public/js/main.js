@@ -391,7 +391,7 @@ function maybeStartRoll() {
       showRollConfirm({
         host: $("diceRollActions"),
         total: combat.rollPreview(results),
-        label: spec.purpose,
+        label: spec.damage ? "Rolled damage" : spec.purpose,
         reverence: reverence(),
         onConfirm: () => { roller.stop(); finish(results); },
         onReroll: () => {
@@ -986,12 +986,12 @@ function openDamagePrompt(p) {
     // CRITICAL HIT gets the rainbow treatment.
     kickerHTML: p.outcome.critical ? `<span class="crit-rainbow">Critical hit</span> · roll damage` : null,
     title: `${A.name} → ${target.character.name}`,
-    target: p.outcome.critical ? `${vs} · double damage` : vs,
+    target: vs,
     lines: [
       ["Damage", combat.rollDescription()],
       ["Target", `${target.character.name} · ${PHASE_NAMES[p.targetPhase] || p.targetPhase}`],
     ],
-    note: "Damage is rounded down once after every multiplier.",
+    note: "You confirm the dice; the multipliers slam down in the damage show.",
     option: null,
     confirmLabel: "Roll for Me",
     cancelLabel: null,

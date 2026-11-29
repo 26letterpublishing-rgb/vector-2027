@@ -300,6 +300,24 @@ test("armor mid-fight: putting it on or taking it off is a 10 s action, all Reco
   assert.equal(john.worn.chest, undefined);
 });
 
+test("damage confirm shows only the rolled dice; the multipliers stay a surprise for the damage show", () => {
+  const { combat } = fight({ opHex: { col: 2, row: 1 } });
+  untilPending(combat);
+  combat.choose("john", { id: "fire", targetId: "op" });
+  untilPending(combat);
+  const p = () => combat.state.pending;
+  if (p().step === "attack-exertion") combat.chooseExertion(false);
+  combat.submitRoll([4, 4, 4, 4]);
+  if (p()?.step === "defense-exertion") combat.chooseExertion(false);
+  combat.submitRoll([1]);
+  if (p()?.step === "damage-confirm") {
+    assert.ok(!/×/.test(combat.rollDescription()), "no multipliers before the roll");
+    combat.confirmDamageRoll();
+  }
+  assert.equal(p().step, "damage-roll");
+  assert.equal(combat.rollPreview([3]), 3, "just the dice, not × PER × crit");
+});
+
 test("an empty gun can't fire", () => {
   const { combat, guns } = fight({ boxes: 0 });
   guns[0].mag = 0;

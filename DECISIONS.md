@@ -1534,6 +1534,15 @@ holsters. They now keep them.
   outline that pulses (the chosen one glows steady; Hold's "tap again" stays
   amber).
 
+## Damage stays a surprise until the show (2026-11-28)
+Jason: the damage "confirm result" "should only confirm the rolled damage,
+so that the cool animation reveals the multipliers to the player. It kind
+of spoils the excitement when the player knows the damage before it's
+animated." The confirmation, the dice screen's title and Enter Physical Dice
+now show only the dice total ("Rolled damage"). Before the roll, the damage
+window lists just the dice ("multipliers revealed after the roll"); it no
+longer spells out ×PER, ×2 critical, ×phase or "double damage".
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed
