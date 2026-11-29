@@ -1457,11 +1457,20 @@ Jason's five (all PST ammo, 2 Days delivery, damage × Perception):
 
 | Gun | To-Hit | Aim | Range | Damage | Prep/Exec/Rec | Mag | 1 hand | 2 hands | Karma |
 |---|---|---|---|---|---|---|---|---|---|
-| UltraLight Pistol | −3 | +1 | 2 | 1d4 | 5/3/2 | 7 | ±0 | +1 | 65 |
-| My First Glock | −2 | +1 | 3 | 1d6 | 5/3/2 | 10 | ±0 | +2 | 75 |
-| M2911 | 0 | +2 | 5 | 1d8 | 6/2/4 | 12 | −1 | +3 | 175 |
-| UltraHeavy Pistol | −2 | +2 | 7 | 2d8 | 7/4/5 | 6 | −3 | +1 | 225 |
-| Bearkiller | −4 | +3 | 10 | 2d10 | 8/5/5 | 3 | −4 | ±0 | 255 |
+| UltraLight Pistol | −3 | +1 | 2 | 1d4 | 2.5/1.5/1 | 7 | ±0 | +1 | 65 |
+| My First Glock | −2 | +1 | 3 | 1d6 | 2.5/1.5/1 | 10 | ±0 | +2 | 75 |
+| M2911 | 0 | +2 | 5 | 1d8 | 3/1/2 | 12 | −1 | +3 | 175 |
+| UltraHeavy Pistol | −2 | +2 | 7 | 2d8 | 3.5/2/2.5 | 6 | −3 | +1 | 225 |
+| Bearkiller | −4 | +3 | 10 | 2d10 | 4/2.5/2.5 | 3 | −4 | ±0 | 255 |
+
+- **Times halved and Aim made a flat 1.5 s (2026-11-28).** Jason: "Firing
+  a gun feels painfully slow. In my test OP johnson was able to run around
+  and kill both John and Jane with melee attacks before they got off two
+  shots." An unaimed M2911 took 12 s against a 5 s punch, and each Aim
+  repeated the whole Preparation (Aim ×4 = 36 s). Jason picked both fixes:
+  every pistol's times halved (the table above), and each Aim now adds
+  1.5 s of Preparation. M2911: 6 / 7.5 / 9 / 10.5 / 12 s for Aim 0-4.
+  Unaimed: UltraLight 5 s, Glock 5 s, UltraHeavy 8 s, Bearkiller 9 s.
 
 - After the balance review: M2911 is the best all-rounder, so it now costs
   175 (was 125) with Recovery 4 (was 3). Bearkiller mag 3 (was 1), 255

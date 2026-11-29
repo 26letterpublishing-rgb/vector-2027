@@ -825,7 +825,7 @@ function openFirePrompt(unitId) {
   const gunsHTML = fire.guns.length > 1
     ? `<div class="fire-row"><span class="fire-label">Gun</span><div class="fire-seg" data-guns>${fire.guns.map((g) => `<button type="button" data-gun="${escapeHtml(g.uid)}" ${g.fireable ? "" : "disabled"}>${escapeHtml(g.color ? `${g.color} ` : "")}${escapeHtml(g.name)} <small>${g.mag}/${g.magazine}${g.drawn ? " · in hand" : ""}</small></button>`).join("")}</div></div>` : "";
   const aimHTML = fire.canAim
-    ? `<div class="fire-row"><span class="fire-label">Aim<small>each: +Prep, +${gunInfo().aimBonus} To-Hit, +1 PER die</small></span>
+    ? `<div class="fire-row"><span class="fire-label">Aim<small>each: +${GUN_RULES.aimSeconds}s Prep, +${gunInfo().aimBonus} To-Hit, +1 PER die</small></span>
         <div class="fire-stepper"><button type="button" data-aim="-1" aria-label="Aim less">−</button><b data-aims>0</b><button type="button" data-aim="1" aria-label="Aim more">+</button></div></div>`
     : `<div class="fire-row locked"><span class="fire-label">Aim</span><span class="fire-lock">🔒 Unlocks at Perception 4</span></div>`;
   const extraHTML = `<div class="fire-controls">
@@ -846,7 +846,7 @@ function openFirePrompt(unitId) {
     if (aimRow) {
       aimRow.classList.toggle("fixed", Boolean(plan.ok && plan.close));
       const small = aimRow.querySelector("small");
-      if (small) small.textContent = plan.ok && plan.close ? "no effect up close (To-Hit is fixed)" : `each: +Prep, +${g.aimBonus} To-Hit, +1 PER die`;
+      if (small) small.textContent = plan.ok && plan.close ? "no effect up close (To-Hit is fixed)" : `each: +${GUN_RULES.aimSeconds}s Prep, +${g.aimBonus} To-Hit, +1 PER die`;
     }
     const relSmall = node.querySelector("[data-reload]")?.closest(".fire-row")?.querySelector("small");
     if (relSmall) relSmall.textContent = `+${g.reloadSeconds}s Recovery`;

@@ -101,6 +101,9 @@ export const GUN_RULES = {
   // on 2026-11-28: Jason, "Drop the standard +1 rule universally.")
   aimExtraPlus: 0,
   maxAimDice: 4,        // each Aim adds one PER die (largest first) to the To-Hit pool, up to 4
+  // Each Aim adds a flat 1.5 s to Preparation (2026-11-28; it used to repeat
+  // the gun's whole Preparation, so Aim ×4 on an M2911 took 36 s).
+  aimSeconds: 1.5,
   reloadSeconds: 6,     // on its own (counts as Recovery) or added to Fire Gun's Recovery
   drawSeconds: 1,       // on its own (counts as Recovery) or added to Fire Gun's Preparation
   hands: 2,
@@ -112,6 +115,8 @@ export const GUN_RULES = {
 // Between fights it's instant.
 export const ARMOR_RULES = { changeSeconds: 10 };
 
+// Pistol phase times were halved on 2026-11-28 (Jason: "Firing a gun feels
+// painfully slow"; an unaimed M2911 took 12 s against a 5 s punch).
 // Weapon stats (Jason's starter pistols, 2026-11-28). Range: for every hex
 // between the two fighters, divide by range and take −1 To-Hit for each,
 // rounding up. The gun's own To-Hit always applies, aimed or not.
@@ -133,25 +138,25 @@ export const WEAPONS = {
   // Quickdraw: drawing takes 75% less time.
   "ultralight-pistol": pistol("ultralight-pistol", "UltraLight Pistol", {
     toHit: -3, range: 2, aimBonus: 1, damageDice: [4], magazine: 7, twoHandBonus: 1, drawFactor: 0.25,
-    phases: PISTOL_PHASES(5, 3, 2), special: "Quickdraw: draws 75% faster.",
+    phases: PISTOL_PHASES(2.5, 1.5, 1), special: "Quickdraw: draws 75% faster.",
   }),
   "my-first-glock": pistol("my-first-glock", "My First Glock", {
     toHit: -2, range: 3, aimBonus: 1, damageDice: [6], magazine: 10, twoHandBonus: 2, reloadFactor: 0.9,
-    phases: PISTOL_PHASES(5, 3, 2), special: "Reloads 10% faster.",
+    phases: PISTOL_PHASES(2.5, 1.5, 1), special: "Reloads 10% faster.",
   }),
   // The best all-rounder (Recovery raised from 3 to 4, price from 125 to 175).
   m2911: pistol("m2911", "M2911", {
     toHit: 0, range: 5, aimBonus: 2, damageDice: [8], magazine: 12, oneHandMod: -1, twoHandBonus: 3,
-    phases: PISTOL_PHASES(6, 2, 4),
+    phases: PISTOL_PHASES(3, 1, 2),
   }),
   "ultraheavy-pistol": pistol("ultraheavy-pistol", "UltraHeavy Pistol", {
     toHit: -2, range: 7, aimBonus: 2, damageDice: [8, 8], magazine: 6, oneHandMod: -3, twoHandBonus: 1,
-    phases: PISTOL_PHASES(7, 4, 5),
+    phases: PISTOL_PHASES(3.5, 2, 2.5),
   }),
   bearkiller: pistol("bearkiller", "Bearkiller", {
     toHit: -4, range: 10, aimBonus: 3, damageDice: [10, 10], magazine: 3, oneHandMod: -4, twoHandBonus: 0,
     closeRange: [1, 0, -1, -3],
-    phases: PISTOL_PHASES(8, 5, 5), special: "Up close, To-Hit is fixed: same hex +1, 1 away 0, 2 away −1, 3 away −3.",
+    phases: PISTOL_PHASES(4, 2.5, 2.5), special: "Up close, To-Hit is fixed: same hex +1, 1 away 0, 2 away −1, 3 away −3.",
   }),
 };
 

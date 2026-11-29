@@ -71,18 +71,21 @@ test("aiming: each Aim is the gun's Aim bonus (no extra +1), and adds a PER die,
   assert.equal(canAim(makeDuelFighter({ id: "b", name: "B", team: "pc", rating: 3 })), false, "Aim unlocks at PER 4");
 });
 
-test("Fire Gun timing: Aim repeats Preparation, Draw adds 1 s (UltraLight Quickdraw 0.25 s), Reload adds 6 s (Glock 5.4 s)", () => {
+test("Fire Gun timing: Aim adds 1.5 s each, Draw adds 1 s (UltraLight Quickdraw 0.25 s), Reload adds 6 s (Glock 5.4 s)", () => {
   const c = makeDuelFighter({ id: "a", name: "A", team: "pc", rating: 1 });
   const plain = gunTiming(c, PISTOL);
-  assert.deepEqual([plain.preparation.seconds, plain.execution.seconds, plain.recovery.seconds], [5, 3, 2]);
+  assert.deepEqual([plain.preparation.seconds, plain.execution.seconds, plain.recovery.seconds], [2.5, 1.5, 1]);
   const t = gunTiming(c, PISTOL, { aims: 1, draw: true, reload: true });
-  assert.equal(t.preparation.seconds, 5 * 2 + 0.25);
-  assert.equal(t.recovery.seconds, 2 + 6);
-  assert.equal(t.total, 10.25 + 3 + 8);
+  assert.equal(t.preparation.seconds, 2.5 + 1.5 + 0.25);
+  assert.equal(t.recovery.seconds, 1 + 6);
+  assert.equal(t.total, 4.25 + 1.5 + 7);
   const g = gunTiming(c, WEAPONS["my-first-glock"], { draw: true, reload: true });
-  assert.equal(g.preparation.seconds, 5 + 1);
-  assert.equal(g.recovery.seconds, 2 + 5.4);
-  assert.equal(gunTiming(c, WEAPONS.m2911).recovery.seconds, 4, "M2911 Recovery raised to 4");
+  assert.equal(g.preparation.seconds, 2.5 + 1);
+  assert.equal(g.recovery.seconds, 1 + 5.4);
+  // Jason, 2026-11-28 ("Firing a gun feels painfully slow"): times halved,
+  // Aim a flat 1.5 s. M2911: 6, 7.5, 9, 10.5, 12 s.
+  assert.deepEqual([0, 1, 2, 3, 4].map((a) => gunTiming(c, WEAPONS.m2911, { aims: a }).total), [6, 7.5, 9, 10.5, 12]);
+  assert.deepEqual(["ultralight-pistol", "my-first-glock", "ultraheavy-pistol", "bearkiller"].map((id) => gunTiming(c, WEAPONS[id]).total), [5, 5, 8, 9]);
 });
 
 test("Jason's five starter pistols are in Cart Mart", () => {
@@ -152,7 +155,7 @@ test("a full shot: holstered pistol, Aim ×2, two hands, 4 hexes between", () =>
   assert.equal(combat.choose("john", { id: "fire", targetId: "op", aims: 2, twoHanded: true }).ok, true);
   const a = combat.unit("john").action;
   assert.equal(a.draw, true, "holstered: the draw is added");
-  assert.ok(Math.abs(a.timing.preparation - (phaseSeconds(5, 4, 1) * 3 + 0.25)) < 1e-9, "Quickdraw: 0.25 s");
+  assert.ok(Math.abs(a.timing.preparation - (phaseSeconds(2.5, 4, 1) + 2 * 1.5 + 0.25)) < 1e-9, "Aim ×2 = +3 s, Quickdraw 0.25 s");
   const p = untilPending(combat);
   assert.equal(p.type, "resolution");
   assert.deepEqual(combat.unit("john").hands, [guns[0].uid], "drawn at the end of Preparation");

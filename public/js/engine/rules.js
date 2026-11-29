@@ -164,7 +164,7 @@ export function aimModifier(weapon, aims) {
   return Math.max(0, Math.floor(aims) || 0) * ((weapon.aimBonus || 0) + GUN_RULES.aimExtraPlus);
 }
 
-// Fire Gun timing. Each Aim adds the gun's Preparation again (one Aim doubles
+// Fire Gun timing. Each Aim adds a flat GUN_RULES.aimSeconds to Preparation (it once repeated Preparation; one Aim doubled
 // it); drawing adds the draw time to Preparation; reloading adds the reload
 // time to Recovery.
 export function gunTiming(character, weapon, { aims = 0, draw = false, reload = false } = {}) {
@@ -178,8 +178,8 @@ export function gunTiming(character, weapon, { aims = 0, draw = false, reload = 
   }
   const a = Math.min(GUN_RULES.maxAims, Math.max(0, Math.floor(aims) || 0));
   if (a) {
-    timing.preparation.seconds *= 1 + a;
-    timing.preparation.causes.push(`Aim ×${a}`);
+    timing.preparation.seconds += a * GUN_RULES.aimSeconds;
+    timing.preparation.causes.push(`Aim ×${a} +${a * GUN_RULES.aimSeconds}s`);
   }
   if (draw) {
     timing.preparation.seconds += drawSecondsOf(weapon);

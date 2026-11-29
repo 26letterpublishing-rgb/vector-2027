@@ -282,7 +282,7 @@ export function showAimingCard(character, onDone = () => {}) {
     const colors = [color, "#ffffff", "#ffe680", "#38bdf8", "#4ade80"];
     return `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * 0.6).toFixed(2)}s;--t:${(1.6 + Math.random() * 1.4).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg;--c:${colors[i % colors.length]};--w:${(5 + Math.random() * 6).toFixed(1)}px"></i>`;
   }).join("");
-  const text = "Take your time and make the shot count. When you Fire Gun, choose to Aim up to 4 times. Each Aim adds the gun's Preparation time again, gives the gun's Aim bonus +1 To-Hit, and adds one of your Perception dice (largest first) to the To-Hit roll.";
+  const text = "Take your time and make the shot count. When you Fire Gun, choose to Aim up to 4 times. Each Aim adds 1.5 seconds of Preparation, gives the gun's Aim bonus To-Hit, and adds one of your Perception dice (largest first) to the To-Hit roll.";
   const { layer, close } = openModal(`
     <div class="celebrate unlocked aiming" style="--attr:${color}" role="dialog" aria-label="${title}">
       <div class="rays" aria-hidden="true"></div>
@@ -300,7 +300,7 @@ export function showAimingCard(character, onDone = () => {}) {
         <p class="tagline">Steady. Breathe. Squeeze.</p>
         <p class="attr-text">${escapeHtml(text)}</p>
         <div class="affects">
-          <div><span>Each Aim</span><b>+Preparation · +Aim bonus +1 · +1 PER die</b></div>
+          <div><span>Each Aim</span><b>+1.5s Preparation · +Aim bonus · +1 PER die</b></div>
           <div><span>UltraLight Pistol</span><b>+2 To-Hit per Aim</b></div>
           <div><span>Maximum</span><b>4 Aims (4 extra dice)</b></div>
         </div>
