@@ -2447,7 +2447,8 @@ Launcher 5,000. (Older prices above in this file are history.)
   and dozens of △ Shields; inspiration Brotato and Expedition 33 ("every
   attack kills in one hit, and it all comes down to how many Shields").
 - Gambler's Revolver (Jason's reading): each shot rolls 1d6; on a 6 that
-  shot's PER multiplier is ×1.1. It doesn't stack.
+  shot's PER multiplier is ×1.1. It doesn't stack. Then (Jason): "let's
+  split the difference. A 6 gives x1.25" (it was weaker than a plain gun).
 - Damage past the 1-quadrillion cap: Jason agrees to "e" numbers (1.2e45,
   Balatro-style): "Adding an e in the damage would be a memorable moment
   for players." To build with the first famous weapon.
