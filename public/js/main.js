@@ -934,10 +934,16 @@ function openFirePrompt(unitId) {
       const small = aimRow.querySelector("small");
       if (small) small.textContent = plan.ok && plan.close ? "no effect up close (To-Hit is fixed)" : `each: +${GUN_RULES.aimSeconds}s Prep, +${g.aimBonus} To-Hit, +1 PER die`;
     }
+    // The title and the carry row follow the chosen gun.
+    const title = node.querySelector(".vector-roll-head h2");
+    if (title) title.textContent = `${g.color ? `${g.color} ` : ""}${g.name}`;
+    const onBack = WEAPONS[g.weapon]?.carry === "back";
+    const carryLabel = node.querySelector("[data-draw-note]")?.closest(".fire-row")?.querySelector(".fire-label");
+    if (carryLabel) carryLabel.textContent = onBack ? "Back strap" : "Holster";
     const drawNote = node.querySelector("[data-draw-note]");
     if (drawNote) drawNote.innerHTML = g.drawn
-      ? `<b class="in-hand">✓ In your hand</b><small>No draw time.</small>`
-      : `<b class="holstered">+${g.drawSeconds}s to Preparation</b><small>It's holstered, so this shot draws it first. Use <b>Draw</b> on an earlier turn to skip this.</small>`;
+      ? `<b class="in-hand">✓ In your hand${g.hands === 2 ? "s" : ""}</b><small>No draw time.</small>`
+      : `<b class="holstered">+${g.drawSeconds}s to Preparation</b><small>It's ${onBack ? "on your back" : "holstered"}, so this shot draws it first. Use <b>Draw</b> on an earlier turn to skip this.</small>`;
     const relSmall = node.querySelector("[data-reload]")?.closest(".fire-row")?.querySelector("small");
     if (relSmall) relSmall.textContent = `+${g.reloadSeconds}s Recovery`;
     const ammo = ammoCount(c, g.ammo);
