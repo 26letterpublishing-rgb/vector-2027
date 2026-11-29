@@ -241,12 +241,12 @@ export function bansFrom(character, options, bans, pick) {
 // A Milestone's three offers with Lock-On: locked slots keep their Ability
 // (character.lockedAbilities = { slot: id }), the others are drawn.
 // Returns { options: [id], locked: [slot index] }.
-export function drawWithLocks(character, rng = Math.random, n = 3) {
+// exclude: ids waiting in earlier, unanswered Milestones (not offered twice).
+export function drawWithLocks(character, rng = Math.random, n = 3, exclude = []) {
   const locks = ownsAbility(character, "lock-on") ? character.lockedAbilities || {} : {};
-  const keep = Object.entries(locks).filter(([, id]) => id && !ownsAbility(character, id) && abilityInfo(id).kind);
+  const keep = Object.entries(locks).filter(([, id]) => id && !ownsAbility(character, id) && !exclude.includes(id) && abilityInfo(id).kind);
   const lockedIds = keep.map(([, id]) => id);
-  const shadow = { ...character, abilities: [...(character.abilities || []), ...lockedIds.map((id) => ({ id, name: id }))] };
-  const fresh = drawAbilities(shadow, rng, n);
+  const fresh = drawAbilities(character, rng, n, [...lockedIds, ...exclude]);
   const options = [];
   const locked = [];
   for (let slot = 0; slot < n; slot += 1) {
@@ -427,8 +427,12 @@ function fullLottery(character) {
 }
 
 // Draw up to n different Abilities, each draw weighted by balls.
-export function drawAbilities(character, rng = Math.random, n = 3) {
-  const pool = lottery(character);
+// exclude: ids already showing elsewhere (locked, or waiting in an unanswered
+// Milestone). They stay out of this draw but do NOT count as owned, so an
+// Ability that needs one of them (Quick Aim II, Anticipation II) can't sneak in.
+export function drawAbilities(character, rng = Math.random, n = 3, exclude = []) {
+  const skip = new Set(exclude);
+  const pool = lottery(character).filter((e) => !skip.has(e.id));
   const picks = [];
   while (picks.length < n && pool.length) {
     const total = pool.reduce((s, e) => s + e.balls, 0);

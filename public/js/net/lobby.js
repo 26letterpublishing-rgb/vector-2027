@@ -236,10 +236,11 @@ export class LobbyHost {
     localStorage.setItem(this.milestoneKey, String(n));
     for (const c of Object.values(this.characters)) {
       // Not offered twice: Abilities waiting in an earlier, unanswered milestone stay out.
+      // (Left out of the draw, but not counted as owned: an Ability that
+      // needs one of them, like Quick Aim II, can't be offered yet.)
       const waiting = (c.pendingMilestones || []).flatMap((m) => m.options);
-      const shadow = { ...c, abilities: [...(c.abilities || []), ...waiting.map((id) => ({ id, name: id }))] };
       // Lock-On: locked Abilities keep their slot.
-      const { options, locked } = drawWithLocks(shadow, rng);
+      const { options, locked } = drawWithLocks(c, rng, 3, waiting);
       (c.pendingMilestones ||= []).push(locked.length ? { n, options, locked } : { n, options });
     }
     this.save();

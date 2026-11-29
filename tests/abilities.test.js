@@ -643,6 +643,30 @@ test("Quick Aim I–V: PER + Firearms balls, each needs the level before", () =>
   assert.equal(abilityInfo("quick-aim-3").name, "Quick Aim III");
 });
 
+test("a locked or waiting Ability never unlocks the next level early (no Quick Aim I + II together)", async () => {
+  const { drawWithLocks } = await import("../public/js/engine/abilities.js");
+  const c = withRatings({ PER: 16 }, ["lock-on"]);
+  c.skills = { Firearms: 10 };
+  const hasNext = (ids) => ids.includes("quick-aim-2");
+  // Lock-On: Quick Aim I locked in a slot.
+  c.lockedAbilities = { 0: "quick-aim-1" };
+  for (let i = 0; i < 300; i += 1) {
+    const { options } = drawWithLocks(c);
+    assert.equal(options[0], "quick-aim-1");
+    assert.ok(!hasNext(options), "Quick Aim II needs Quick Aim I owned, not just locked");
+  }
+  // Two unanswered Milestones: Quick Aim I waiting in the first one.
+  delete c.lockedAbilities;
+  for (let i = 0; i < 300; i += 1) {
+    const { options } = drawWithLocks(c, Math.random, 3, ["quick-aim-1"]);
+    assert.ok(!options.includes("quick-aim-1"), "not offered twice");
+    assert.ok(!hasNext(options), "and Quick Aim II can't come up yet");
+  }
+  // A lock already showing in a waiting Milestone isn't repeated in the next one.
+  c.lockedAbilities = { 1: "quick-aim-1" };
+  assert.ok(!drawWithLocks(c, Math.random, 3, ["quick-aim-1"]).options.includes("quick-aim-1"));
+});
+
 test("Quick Aim: each level takes 0.25 s off every Aim", async () => {
   const { aimSecondsFor, gunTiming } = await import("../public/js/engine/rules.js");
   const c = withRatings({ PER: 6, DEX: 3 });

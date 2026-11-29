@@ -1925,6 +1925,16 @@ agreed with every default I proposed, plus his changes noted below.
 - The Fire Gun and Fire Rocket windows and the weapon cards show the
   shorter Aim time. The stopwatch's cause line says "(Quick Aim)".
 - Shown as Roman numerals, like Anticipation II.
+- Jason: "it's impossible to see two Quick Aim Abilities in one Milestone,
+  right?" True for a normal draw. Two cases broke it, and both are fixed.
+  - **Lock-On:** a locked Quick Aim I let Quick Aim II into the same
+    Milestone.
+  - **Two Milestones waiting at once:** Quick Aim I waiting in the first let
+    the second offer Quick Aim II.
+  - Locked and waiting cards are still kept out of the fresh draws so
+    they're not offered twice. They no longer count as owned, so a "needs"
+    Ability (Quick Aim II–V, Anticipation II) appears only once you really
+    own the level before it.
 
 ## Wrestle groups Tackle, Detain and Disarm (2026-11-29)
 - Jason: "I'd like these three actions to be bundled into a 'Wrestle'
