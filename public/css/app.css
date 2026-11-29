@@ -998,6 +998,23 @@ body.reduced .dmg-mult { animation-duration: .2s; }
 .dmg-layer.still .dmg-mult, .dmg-layer.still .dmg-kicker, .dmg-layer.still .dmg-target { animation: none !important; }
 .dmg-layer.still .dmg-stage.tier-calm .dmg-num { -webkit-text-stroke-width: max(.5px, calc(var(--size) * .012)) !important; }
 /* Display Animations tab (GM, Explore Features). */
+/* Level Up Endless (Abilities playtest) */
+.endless { display: grid; gap: 8px; margin-bottom: 14px; padding: 10px; border: 1px solid rgba(255, 207, 66, .35); border-radius: 10px; background: rgba(40, 30, 8, .35); }
+.endless-head b { color: #ffe680; font-size: 15px; }
+.endless-head small { color: var(--muted); }
+.endless-attrs { display: flex; flex-wrap: wrap; gap: 4px; }
+.endless-attr { padding: 2px 7px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--a) 55%, transparent); color: var(--a); font: 600 11px var(--mono); }
+.endless-attr b { color: #fff; }
+.endless-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.endless-pool { display: grid; gap: 4px; }
+.endless-ball { display: grid; grid-template-columns: 22px minmax(0, 1fr) 70px auto; align-items: center; gap: 6px; font: 500 11px var(--mono); }
+.endless-ball-icon { color: var(--ab); width: 22px; height: 22px; }
+.endless-ball-icon svg { width: 22px; height: 22px; }
+.endless-ball-name { color: var(--ab); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.endless-ball-bar { height: 7px; border-radius: 4px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.endless-ball-bar i { display: block; height: 100%; background: var(--ab); box-shadow: 0 0 6px var(--ab); }
+.endless-ball-n { color: var(--muted); white-space: nowrap; }
+.endless-log { display: grid; gap: 2px; max-height: 160px; overflow: auto; font: 11px/1.35 var(--mono); color: #cfe0d6; }
 .anim-intro { font-size: 12px; color: var(--muted); margin: 0 0 8px; line-height: 1.45; }
 .anim-intro b { color: #fff; }
 .anim-values { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }

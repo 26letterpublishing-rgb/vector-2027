@@ -16,7 +16,8 @@ import {
   makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating, coreMarksLost,
   attributeDice, corePenalty, exertionMax, capDamage, canAim, gunTiming, drawSecondsOf, reloadSecondsOf, phaseShareOff,
 } from "./engine/rules.js";
-import { hasAbility, abilityInfo, fusePartners, poiseMax, STAGGER_SECONDS } from "./engine/abilities.js";
+import { hasAbility, abilityInfo, fusePartners, poiseMax, STAGGER_SECONDS, drawAbilities } from "./engine/abilities.js";
+import { newEndless, endlessHTML, takeReward, fastForward } from "./ui/endless.js";
 import { createBoard, hexCenter, sameHex, clampArena, ARENA_PRESETS, ARENA_LIMITS, arenaPreset } from "./engine/hexgrid.js";
 import { HexMap } from "./ui/map.js";
 import { ringSVG, rotationFor, markIconSVG, isUrgent } from "./ui/rings.js";
@@ -2268,7 +2269,9 @@ function animationsHTML(c) {
   c = animTarget().character;
   const others = combat.state.units.filter((u) => u.id !== animTarget().id && u.pos);
   const who = combat.state.units.map((u) => [u.id, escapeHtml(u.character.name)]);
-  return `<div class="anim-intro">Plays a sample hit on <b>${escapeHtml(c.name)}</b>, wearing their armor. Nobody loses HP or armor.</div>
+  return `<div class="equip-head">Level Up Endless <small>Abilities playtest</small></div>
+    ${endlessHTML(app.endless, abilitiesHTML)}
+    <div class="anim-intro">Plays a sample hit on <b>${escapeHtml(c.name)}</b>, wearing their armor. Nobody loses HP or armor.</div>
     <div class="setting"><div>Who gets hit</div>${seg("target", who)}</div>
     <div class="equip-head">Damage</div>
     <div class="anim-values">${ANIM_VALUES.map((v) => `<button type="button" class="chip-btn anim-val" data-anim-dmg="${v}">${v >= 1e6 ? fmtShort(v) : v.toLocaleString()}</button>`).join("")}</div>
@@ -2318,6 +2321,22 @@ function bindAnimations(root) {
     renderSheet();
   }));
   root.querySelectorAll("[data-anim-fx]").forEach((b) => b.addEventListener("click", () => playAnimFx(b.dataset.animFx)));
+  // Level Up Endless (Abilities playtest).
+  root.querySelectorAll("[data-endless]").forEach((b) => b.addEventListener("click", () => {
+    const what = b.dataset.endless;
+    if (what === "start") app.endless = newEndless();
+    else if (what === "stop") app.endless = null;
+    else if (what === "ten" && app.endless) fastForward(app.endless, 10);
+    else if (what === "milestone" && app.endless) {
+      const state = app.endless;
+      const n = ++state.n;
+      showMilestoneCard(state.c, { n, options: drawAbilities(state.c) }, {
+        onPick: (pick) => { takeReward(state, n, pick); renderSheet(); },
+        onLater: () => { state.n -= 1; renderSheet(); }, // closed without choosing: try again
+      });
+    }
+    renderSheet();
+  }));
 }
 // Attack animations without touching the fight: the first other fighter on
 // the map attacks the sheet's fighter.

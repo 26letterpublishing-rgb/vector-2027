@@ -1755,6 +1755,26 @@ agreed with every default I proposed, plus his changes noted below.
 - Claude Code's call: spending Exertion on damage doesn't cancel the Core
   penalty. That penalty only affects To-Hit and Dodge.
 
+## Level Up Endless: Abilities playtest (2026-11-28)
+- Jason: "a 'level up endless' button that starts off with a random fresh
+  character, and there's a button that says 'Milestone' … so I can keep
+  looking at how the pool of abilities look over time." It's at the top of
+  Explore Features' Display Animations tab (GM only).
+- 🏆 Level Up Endless makes a random fresh character (random name, Race,
+  Class and 4 starting Skills). **🏆 Milestone N** shows the real MILESTONE
+  COMPLETE! cards drawn from their lottery. Picking the XP spends it all at
+  once on random upgrades at real prices, so the character keeps growing.
+  **×10** runs ten Milestones in a row, each picking at random. There are
+  also New character and Close buttons.
+- The panel shows the Ratings and Skills, **the whole lottery** (every
+  Ability with its balls and chance), the Abilities earned (the same cards
+  as the Abilities tab), and a history. It never touches the fight or a
+  saved character.
+- Jason: "each new ability … will need to be displayed in the Abilities tab
+  for all characters." It is: every Ability a character takes is a card on
+  their Abilities tab, in the Attribute's colour.
+- With fewer than three Abilities drawn, the cards are centred.
+
 ## Stagger and Poise Under Pressure (2026-11-28)
 | Ability | Balls | Effect |
 |---|---|---|
