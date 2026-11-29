@@ -145,10 +145,35 @@ export class DamageShow {
     this.queue = [];
     this.show = null;
     this.after = [];                   // callbacks to run once the stage is clear
+    // Two layers (Jason, 2026-11-28: the flare should show "behind" the
+    // ring "so that the ring is showing its standard colors"): the back one
+    // (flash, glow, rays, the cosmic tint) sits under the ring; the front one
+    // (number, multipliers, sparks) stays on top of everything.
+    this.back = document.createElement("div");
+    this.back.className = "dmg-layer dmg-back";
+    this.back.setAttribute("aria-hidden", "true");
+    document.body.appendChild(this.back);
     this.layer = document.createElement("div");
-    this.layer.className = "dmg-layer";
+    this.layer.className = "dmg-layer dmg-front";
     this.layer.setAttribute("aria-live", "assertive");
     document.body.appendChild(this.layer);
+  }
+
+  // The back layer follows the front one's state (tier classes, --ny, --mag…).
+  // "applying": damage is being applied (the ring has turned to the target);
+  // only then does the flare drop behind the ring (Jason: "This is only for
+  // when damage is applied"). Before that it covers everything, as before.
+  syncBack() {
+    const cls = this.layer.className.replace("dmg-front", "dmg-back") + (this.show?.applying ? " applying" : "");
+    if (this.back.className !== cls) this.back.className = cls;
+    if (this.back.style.cssText !== this.layer.style.cssText) this.back.style.cssText = this.layer.style.cssText;
+  }
+
+  clearLayers() {
+    this.layer.className = "dmg-layer dmg-front";
+    this.layer.innerHTML = "";
+    this.back.className = "dmg-layer dmg-back";
+    this.back.innerHTML = "";
   }
 
   get active() { return Boolean(this.show) || this.queue.length > 0; }
@@ -185,9 +210,7 @@ export class DamageShow {
     this.queue = [];
     this.after = [];
     this.show = null;
-    this.layer.classList.remove("on");
-    this.layer.className = "dmg-layer";
-    this.layer.innerHTML = "";
+    this.clearLayers();
     this.shakeTarget?.classList.remove("dmg-shake");
   }
 
@@ -204,9 +227,10 @@ export class DamageShow {
     const stageHeight = finalSize * 1.1 + 62 + (plan.steps.length ? 44 : 0);
     const y = Math.max(stageHeight + 8, rect ? rect.top - 4 : innerHeight * 0.35);
     this.stageY = y;
-    this.layer.innerHTML = `
+    this.back.innerHTML = `
       <div class="dmg-flash ${critNow ? "crit" : ""}"></div>
-      <div class="dmg-aura"></div>
+      <div class="dmg-aura"></div>`;
+    this.layer.innerHTML = `
       <div class="dmg-stage ${critNow ? "crit" : ""}" style="--y:${y.toFixed(0)}px">
         <div class="dmg-kicker"><span class="dmg-label"></span> <span class="dmg-target">→ ${escape(this.getName(event.targetId))}</span></div>
         <div class="dmg-mults"></div>
@@ -214,6 +238,7 @@ export class DamageShow {
         <div class="dmg-sparks"></div>
       </div>`;
     this.layer.classList.add("on");
+    this.syncBack();
     this.numberEl = this.layer.querySelector(".dmg-num");
     this.stageEl = this.layer.querySelector(".dmg-stage");
     this.labelEl = this.layer.querySelector(".dmg-label");
@@ -282,11 +307,11 @@ export class DamageShow {
     this.setValue(step.shown);
     if (step.key === "crit") {
       this.stageEl?.classList.add("crit");
-      this.layer.querySelector(".dmg-flash")?.classList.add("crit");
+      this.back.querySelector(".dmg-flash")?.classList.add("crit");
       this.setLabel("crit");
     }
     // Re-fire the flash and the pump animation.
-    const flash = this.layer.querySelector(".dmg-flash");
+    const flash = this.back.querySelector(".dmg-flash");
     if (flash) { flash.classList.remove("again"); void flash.offsetWidth; flash.classList.add("again"); }
     this.stageEl?.classList.remove("pump");
     void this.stageEl?.offsetWidth;
@@ -442,11 +467,11 @@ export class DamageShow {
       return p >= 0 && p <= 1 ? { ...mark, unitId: event.targetId, t: p } : null;
     }).filter(Boolean);
 
-    if (!s.exiting && t > plan.end - 380) { s.exiting = true; this.stageEl?.classList.add("exit"); this.layer.querySelector(".dmg-flash")?.classList.add("out"); this.layer.classList.add("leaving"); }
+    if (!s.exiting && t > plan.end - 380) { s.exiting = true; this.stageEl?.classList.add("exit"); this.back.querySelector(".dmg-flash")?.classList.add("out"); this.layer.classList.add("leaving"); }
+    s.applying = t >= plan.ringAt;
+    this.syncBack();
     if (t >= plan.end) {
-      this.layer.classList.remove("on");
-      this.layer.className = "dmg-layer";
-      this.layer.innerHTML = "";
+      this.clearLayers();
       this.shakeTarget?.classList.remove("dmg-shake");
       this.next();
       return this.show ? this.frame(now) : null;

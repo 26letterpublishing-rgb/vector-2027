@@ -1627,6 +1627,16 @@ Hold, mid-fight armor).
   at most). No penalty for attacking upward. The Bearkiller's fixed
   close-range To-Hit ignores it, as it ignores every other modifier.
 
+## Damage flare goes behind the ring while damage is applied (2026-11-28)
+Jason: "while damage is being applied ... the 'flare' effect can show
+'behind' it so that the ring is showing it's standard colors", then: "This
+is only for when damage is applied." The damage show now has two layers:
+the flash, glow, rays and cosmic tint in a back layer, the number,
+multipliers and sparks in front. While the multipliers slam down the back
+layer covers everything as before; once the ring turns to the target and the
+marks start breaking, it drops behind the ring, so the ring keeps its own
+colours.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed
