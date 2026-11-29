@@ -2411,6 +2411,20 @@ data locally and load later on. We should add this asap."
   keep the Mech item (armor with broken points, rockets) and which Mech is
   worn.
 
+## Auto-roll (2026-11-29, built)
+Jason: "An auto-roll / skip unless I have a choice is a great idea. It's
+okay for combat to feel slow if the fights end fast." ... "The auto-roll
+should be tucked away in Player Settings as a toggle."
+- Fight screen ⚙ Settings → **Auto-roll** (off by default, saved per
+  device; `ui/autoroll.js`). With it on, the To-Hit, Dodge and damage
+  windows of the fighters this device plays are skipped and the dice roll
+  on their own, spending no Exertion.
+- A window still opens when there's a real choice: Exertion left to spend
+  (To-Hit, Dodge), a damage power-up with Exertion to feed it, the GM's
+  Showstopper slider, Poise, Sidestep, and a Reverence reroll.
+- Claude Code's call (open for Jason): having Exertion counts as a choice,
+  so characters with Exertion still see their To-Hit and Dodge windows.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

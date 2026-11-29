@@ -39,6 +39,7 @@ import { SPRITES } from "./ui/sprites.js";
 import { DamageShow } from "./ui/damageshow.js";
 import { playShowAudio } from "./ui/showaudio.js";
 import { diceColorsOn, setDiceColors, colorsForRoll } from "./ui/dicecolors.js";
+import { autoRollOn, setAutoRoll, rollWindowHasChoice } from "./ui/autoroll.js";
 import { showRollConfirm, REROLL_COST } from "./ui/rollconfirm.js";
 import { startingHexes } from "./engine/npcs.js";
 import { LobbyGuest } from "./net/lobby.js";
@@ -1848,12 +1849,20 @@ function syncPrompts() {
     if (p?.type !== "decision" || `attack:${p.unitId}` !== key || !controls(combat.unit(p.unitId)) || paused) closePrompt();
   }
   const keyFor = (kind) => `${kind}:${p.attackerId}:${p.targetId}:${p.batchId}`;
+  // Auto-roll (Settings): skip a roll window that has nothing to choose in it.
+  const autoSkip = (kind, roller, extra, act) => {
+    if (!autoRollOn() || rollWindowHasChoice(kind, roller, extra)) return false;
+    const key = `${keyFor(kind)}:${p.step}:${p.rollRound ?? ""}`;
+    if (app.autoRolledKey !== key) { app.autoRolledKey = key; if (isPromptOpen()) closePrompt(); act(); app.sig = ""; }
+    return true;
+  };
   if (p?.type === "resolution" && p.step === "attack-exertion" && controls(combat.unit(p.attackerId)) && !paused) {
-    if (promptKey() !== keyFor("tohit")) openToHitPrompt(p);
+    if (!autoSkip("tohit", combat.unit(p.attackerId).character, {}, () => combat.chooseExertion(0)) && promptKey() !== keyFor("tohit")) openToHitPrompt(p);
   } else if (p?.type === "resolution" && p.step === "defense-exertion" && controls(combat.unit(p.targetId)) && !paused) {
-    if (promptKey() !== keyFor("defense")) openDefensePrompt(p);
+    const showstopper = !guest && combat.hasShowstopper(p) && p.showstopper == null;
+    if (!autoSkip("defense", combat.unit(p.targetId).character, { showstopper }, () => combat.chooseExertion(0)) && promptKey() !== keyFor("defense")) openDefensePrompt(p);
   } else if (p?.type === "resolution" && p.step === "damage-confirm" && controls(combat.unit(p.attackerId)) && !paused) {
-    if (promptKey() !== keyFor("damage")) openDamagePrompt(p);
+    if (!autoSkip("damage", combat.unit(p.attackerId).character, { power: !p.blast && Boolean(combat.damagePowerFor(p)) }, () => combat.confirmDamageRoll(0)) && promptKey() !== keyFor("damage")) openDamagePrompt(p);
   } else if (p?.type === "resolution" && ["poise-dodge", "poise-hit", "poise-tackle"].includes(p.step) && controls(combat.unit(p.targetId)) && !paused) {
     if (promptKey() !== `poise:${p.attackerId}:${p.targetId}:${p.batchId}:${p.step}`) openPoisePrompt(p);
   } else if (p?.type === "resolution" && p.step === "showstopper" && !guest && !paused) {
@@ -3371,6 +3380,8 @@ segmented("clockSpeed", (v) => { app.clockScale = Number(v); });
 // Dice colors: remembered on this device, off by default.
 $("diceColors").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === (diceColorsOn() ? "1" : "0")));
 segmented("diceColors", (v) => setDiceColors(v === "1"));
+$("autoRoll").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === (autoRollOn() ? "1" : "0")));
+segmented("autoRoll", (v) => { setAutoRoll(v === "1"); app.autoRolledKey = null; });
 segmented("reducedFx", (v) => { document.body.classList.toggle("reduced", v === "1"); });
 segmented("soundToggle", (v) => {
   sound.setEnabled(v === "1");
