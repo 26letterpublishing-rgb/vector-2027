@@ -1765,6 +1765,10 @@ agreed with every default I proposed, plus his changes noted below.
   sits on the left, and a curled red arrow draws itself down into the bar.
 - Red is used here because Jason asked for it (the general rule keeps red
   for game-wide pauses).
+- Jason (with a stock arrow image as the idea): the curled arrow is now a
+  tapered, filled **magenta swoosh with a white outline**, drawn by Claude
+  Code in that style (not copied). It pops in from its tail, then nudges
+  toward the XP bar. **"OR" is red with a white outline**, bigger.
 
 ## Level Up Endless: Abilities playtest (2026-11-28)
 - Jason: "a 'level up endless' button that starts off with a random fresh

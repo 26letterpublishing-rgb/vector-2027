@@ -350,7 +350,7 @@ export function showMilestoneCard(character, { n, options }, { onPick, onLater =
             </button>`;
           }).join("")}</div>
           <div class="milestone-or" aria-hidden="true"><span class="or-word">OR</span>
-            <svg class="or-arrow" viewBox="0 0 120 70"><path class="or-arrow-line" d="M100 6 C 128 22, 112 58, 78 46 C 58 39, 56 22, 72 22 C 86 22, 82 46, 52 60"/><path class="or-arrow-head" d="M60 50 L50 61 L64 64"/></svg>
+            <svg class="or-arrow" viewBox="0 0 110 66"><g transform="translate(4 4) rotate(30 50 25)"><path class="or-swoosh" d="M2 16 Q 40 50 74 30 L 66 22 L 98 8 L 88 42 L 80 35 Q 40 62 2 16 Z"/></g></svg>
           </div>` : `<p class="fine">No Abilities came up this time. Raising your Attributes and Skills brings Abilities into the draw.</p>`}
           <button type="button" class="milestone-choice xp" data-pick="xp"><span class="xp-shine" aria-hidden="true"></span><b class="xp-big"><span class="xp-plus">+</span><span data-xp-count>0</span><span class="xp-unit">XP</span></b><small>one XP for every milestone so far</small></button>
         </div>
