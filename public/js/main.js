@@ -940,7 +940,9 @@ function openFirePrompt(unitId) {
     kicker: "Fire Gun",
     title: `${gunInfo().name}`,
     timingHTML: "", // filled in by update() with the live timing
-    target: null,
+    // One target: it's chosen for you, but the window still names it
+    // (Jason, 2026-11-28). Several: a Target picker shows instead.
+    target: fire.targets.length === 1 ? `Target: ${combat.unit(fire.targets[0]).character.name}` : null,
     lines: [],
     targets: fire.targets.map((id) => ({ id, label: combat.unit(id).character.name })),
     selectedTarget: pick.targetId,
