@@ -1,0 +1,170 @@
+// Insight cards, tutorials, Milestone and unlock cards (players only).
+// Split out of main.js (2026-11-29) so each part of the fight screen is its
+// own smaller file; the code itself is unchanged.
+import { PRONE_RULES, TACKLE_RULES } from "../engine/config.js";
+import { INSIGHT_LEVELS, insightTier } from "../engine/insight.js";
+import { attributeRating, canAim, coreMarksLost, exertionMax, skillLevel } from "../engine/rules.js";
+import { escapeHtml } from "../ui/history.js";
+import { loadNotes, showActionUnlockCard, showAimingCard, showAttributeCard, showExertionCard, showInsightCard, showMilestoneCard, showNotice, showReverenceCard, showTutorial } from "../ui/playerui.js";
+import { isPromptOpen } from "../ui/rollprompt.js";
+import { $, app, combat, damageShow, lobbyClient, map, ring } from "../main.js";
+// ---------- Insight cards and tutorials (players only) ----------
+// Cards wait their turn: never on top of a roll window, the damage show, a
+// dice roll or another card.
+export function queueCard(show) { app.cardQueue.push(show); }
+export function runCardQueue() {
+  if (!app.cardQueue.length || app.cardOpen || document.querySelector(".modal-layer") || isPromptOpen() || damageShow.active || app.rolling) return;
+  app.cardOpen = true;
+  app.cardQueue.shift()(() => { app.cardOpen = false; renderInbox(); });
+}
+
+// A character whose INT reaches 2, 3, 4, 6 or 8 gets an INSIGHT UNLOCKED card
+// for each new layer (once per character, remembered on this device).
+export function checkInsight(c) {
+  if (!c) return;
+  const key = `vector.insight.${c.id}`;
+  const seen = Number(localStorage.getItem(key) || 0);
+  const tier = insightTier(c);
+  for (const level of INSIGHT_LEVELS) if (level.tier > seen && level.tier <= tier) queueCard((done) => showInsightCard(c, level, done));
+  if (tier > seen) localStorage.setItem(key, String(tier));
+}
+
+// EXERTION UNLOCKED: once per character, the first time it has Exertion
+// (Willpower revealed, at creation or later).
+export function checkExertion(c) {
+  if (!c || !(exertionMax(c) > 0)) return;
+  const key = `vector.exertionUnlocked.${c.id}`;
+  if (localStorage.getItem(key)) return;
+  localStorage.setItem(key, "1");
+  const shown = { ...c, exertion: { ...c.exertion, max: exertionMax(c) } };
+  // Usually already shown straight after the Willpower card (at creation or
+  // on an XP purchase); then it's in the inbox and isn't repeated.
+  const alreadySeen = () => loadNotes().some((n) => n.key === "exertion-unlocked");
+  if (alreadySeen()) return;
+  queueCard((done) => (alreadySeen() ? done() : showExertionCard(shown, { showSource: insightTier(c) >= 1 }, done)));
+}
+
+// Short tutorials the first time something matters (kept in the inbox).
+// The extra "why" sentences follow the character's Insight tier.
+export function teach(key, title, text) {
+  if (loadNotes().some((n) => n.key === key) || app.taught?.has(key)) return;
+  (app.taught ||= new Set()).add(key);
+  queueCard((done) => showTutorial({ key, title, text }, done));
+}
+export function checkTutorials(c, { inFight }) {
+  if (!c) return;
+  const tier = insightTier(c);
+  if (inFight) teach("tut-fight", "Fights run in real time",
+    "Your slice of the ring fills up. When it's full, choose an action before your Command Window runs out.\nEvery action has Preparation, Execution and Recovery. A punch lands at the end of Execution, and the clock waits for every roll.");
+  if (coreMarksLost(c) > 0) teach("tut-core", "Lost Core marks hurt your rolls",
+    `Each lost ✕ Core mark is −1 on your To-Hit and Dodge rolls (not damage).${tier >= 1 ? " Each level of Resilience cancels 1 point of it." : ""}\nPush through the pain: spending any Exertion on a roll also ignores what's left of it for that roll. Lost marks stay lost until you rest.`);
+  if (c.exertion?.max && c.exertion.current < c.exertion.max) teach("tut-exertion", "Exertion",
+    `Each point of Exertion adds a d12 to a To-Hit or Dodge roll, or ignores the Core penalty.${tier >= 1 ? " Your maximum comes from Willpower." : ""}\nSpent Exertion stays spent from fight to fight until you rest.`);
+  if (!inFight && (c.xp || 0) > 0) teach("tut-xp", "Spending XP",
+    `Open the Stats tab of your character sheet. Tap a die to grow it, or + to add a d4. Each purchase is +1 Rating.${tier >= 1 ? "\nSkills get pricier as their level rises, and cheaper when the Attribute that governs them is higher." : ""}`);
+  // (Reverence is explained by its REVERENCE UNLOCKED card instead.)
+}
+
+// MILESTONE COMPLETE!: each reward waiting on this character gets its card
+// (one at a time). Closing it without choosing leaves it waiting; the home
+// panel has a button to reopen it.
+export function checkMilestones(c) {
+  for (const entry of c?.pendingMilestones || []) {
+    if (app.milestoneShown.has(entry.n)) continue;
+    app.milestoneShown.add(entry.n);
+    queueCard((done) => {
+      // Already chosen (e.g. on another device) by the time it's this card's turn?
+      if (!lobbyClient.character?.pendingMilestones?.some((m) => m.n === entry.n)) { done(); return; }
+      showMilestoneCard(lobbyClient.character, entry, {
+        onPick: (pick, marks) => { lobbyClient.chooseMilestone(entry.n, pick, marks); done(); },
+        onLater: () => { app.milestoneLater = true; done(); app.sig = ""; },
+      });
+    });
+  }
+}
+
+// REVERENCE UNLOCKED: once per character, after the GM's first award.
+export function checkReverence(c) {
+  if (!c?.reverenceUnlocked) return;
+  const key = `vector.reverenceUnlocked.${c.id}`;
+  if (localStorage.getItem(key)) return;
+  localStorage.setItem(key, "1");
+  const shown = { ...c };
+  queueCard((done) => showReverenceCard(shown, done));
+}
+
+// AIMING UNLOCKED: once per character, when Perception reaches 4.
+export function checkAiming(c) {
+  if (!c || !canAim(c)) return;
+  const key = `vector.aimingUnlocked.${c.id}`;
+  if (localStorage.getItem(key)) return;
+  localStorage.setItem(key, "1");
+  queueCard((done) => showAimingCard({ ...c }, done));
+}
+
+// New combat options (Jason, 2026-11-29): TACKLE UNLOCKED at Brawn 2,
+// PRONE UNLOCKED at DEX 3. Once per character each, like Aiming.
+export const UNLOCK_ART = {
+  tackle: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="14" r="5"/><path d="M20 20l12 8 14 2M32 28l-6 12-10 4M40 30l4 12"/><path d="M8 54h48" stroke-width="2"/><path d="M42 40c4 2 8 6 10 12" stroke-dasharray="3 4"/><circle cx="50" cy="44" r="4" fill="currentColor" fill-opacity=".3"/></svg>`,
+  prone: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="40" r="5"/><path d="M17 42h22l8 4M26 42l4 -6h10M34 36h20" /><path d="M54 36l4-2" stroke-width="2"/><path d="M6 50h52" stroke-width="2"/><path d="M44 18c4-4 10-4 14 0M48 22c2-2 4-2 6 0" stroke-width="2"/></svg>`,
+};
+export function checkActionUnlocks(c) {
+  if (!c) return;
+  const cards = [
+    {
+      ok: skillLevel(c, TACKLE_RULES.needsSkill) >= TACKLE_RULES.needsLevel, key: "tackle-unlocked",
+      info: {
+        key: "tackle-unlocked", title: "TACKLE UNLOCKED!", name: "Tackle", req: `Brawn ${TACKLE_RULES.needsLevel}`, attr: "STR", art: UNLOCK_ART.tackle,
+        tagline: "Hit the deck. Take them with you.",
+        text: `When you share a hex with someone, you can Tackle them: STR + Brawn against their DEX + Composure. Win and you both go prone and both your actions are interrupted. Double them and only they go down. If they double you, you go down. They can spend ${TACKLE_RULES.poiseCost} Poise to cancel it.`,
+        affects: [["Timing", "2.5s Prep · 2.5s Exec · 3s Rec (shortened like Punch)"], ["Prone", `−${-TACKLE_RULES.proneMeleeDefense} Defense vs Melee · Stand Up (${TACKLE_RULES.standSeconds}s) to move`], ["Damage", "None"]],
+        button: "Bring it!",
+      },
+    },
+    {
+      ok: attributeRating(c, "DEX") >= PRONE_RULES.unlockDEX, key: "prone-unlocked",
+      info: {
+        key: "prone-unlocked", title: "PRONE UNLOCKED!", name: "Prone", req: `DEX ${PRONE_RULES.unlockDEX}`, attr: "DEX", art: UNLOCK_ART.prone,
+        tagline: "Get low. Stay steady.",
+        text: `Lie down on purpose in ${PRONE_RULES.dropSeconds} second. Shots from ${PRONE_RULES.gunMinDistance} or more hexes away get ${PRONE_RULES.gunToHit} To-Hit against you, and some guns (like sniper rifles) get a bonus when fired from the ground. Melee attacks get an easier time (−${-TACKLE_RULES.proneMeleeDefense} to your Defense), and you Stand Up (${TACKLE_RULES.standSeconds}s) before moving.`,
+        affects: [["Get down", `${PRONE_RULES.dropSeconds}s (counts as Recovery)`], ["Guns from afar", `${PRONE_RULES.gunToHit} To-Hit on you at ${PRONE_RULES.gunMinDistance}+ hexes`], ["Sniper rifles", "a bonus from the ground (on the gun's stats)"]],
+        button: "Hit the dirt!",
+      },
+    },
+  ];
+  for (const card of cards) {
+    if (!card.ok) continue;
+    const key = `vector.${card.key}.${c.id}`;
+    if (localStorage.getItem(key)) continue;
+    localStorage.setItem(key, "1");
+    queueCard((done) => showActionUnlockCard({ ...c }, card.info, done));
+  }
+}
+
+// The inbox (top-left): Tutorial Notifications, newest first. They never delete.
+export function renderInbox() {
+  const notes = loadNotes();
+  $("inboxDot")?.classList.toggle("hidden", !notes.some((n) => n.unread));
+  const body = $("inboxBody");
+  if (!body) return;
+  body.innerHTML = notes.length
+    ? notes.slice().reverse().map((n) => `<details class="inbox-note ${n.unread ? "unread" : ""}"><summary>${escapeHtml(n.title)}</summary>${n.tagline ? `<p class="tagline">${escapeHtml(n.tagline)}</p>` : ""}${String(n.text).split("\n").map((p) => `<p>${escapeHtml(p)}</p>`).join("")}</details>`).join("")
+    : `<small>Nothing yet. Rule explanations will collect here as you unlock them.</small>`;
+}
+
+// After the GM confirms an XP purchase, celebrate it once the new sheet arrives.
+export function celebratePurchase() {
+  const p = app.purchase;
+  const me = lobbyClient?.character;
+  if (!p?.result || !me) return;
+  if (p.attr) {
+    if (attributeRating(me, p.attr) <= p.from) return; // the new sheet isn't here yet
+    app.purchase = null;
+    showAttributeCard(me, { key: p.attr, unlocked: false, from: p.from, via: `${p.result.cost} XP` }, `${p.result.cost} XP`);
+  } else {
+    if ((me.skills[p.skill] || 0) <= p.from) return;
+    app.purchase = null;
+    if (p.result.revealed) showAttributeCard(me, { key: p.result.revealed, unlocked: true, via: p.skill }, p.skill);
+    else showNotice(`${p.skill} ${p.from} → ${p.from + 1}`, `Spent ${p.result.cost} XP. ${me.xp || 0} XP left.`, "#4ade80", me.name);
+  }
+}

@@ -1,0 +1,260 @@
+// The Equipment tab and Cart Mart: wearing, holsters, the Mech slot, orders, Explore Features' shopping.
+// Split out of main.js (2026-11-29) so each part of the fight screen is its
+// own smaller file; the code itself is unchanged.
+import { QUICK_CHANGE_SECONDS, ownsAbility } from "../engine/abilities.js";
+import { ARMOR_SLOTS, SLOT_NAMES, armorTrack } from "../engine/armor.js";
+import { Combat } from "../engine/combat.js";
+import { ARMOR_RULES, WEAPONS } from "../engine/config.js";
+import { clockMs, formatCountdown } from "../engine/playclock.js";
+import { CARRY_SLOTS, HOLSTER_NAMES, catalogItem, deliverDue, holsteredGuns, placeOrder, primeAction, primeBill, slotFits, wearItem, wornArmor, wornItems } from "../engine/shop.js";
+import { armorChipsHTML, cartMartArt, cartMartError, cartMartLogoSVG, cartMartOrderPlaced, cartMartPrimeDone, cartMartRefresh, cartMartWordmark, openCartMart, showDroneDelivery } from "../ui/cartmart.js";
+import { escapeHtml } from "../ui/history.js";
+import { confirmBox, showNotice } from "../ui/playerui.js";
+import { sound } from "../ui/sound.js";
+import { renderSheet, sheetUnit } from "./sheet.js";
+import { $, ENCOUNTER, app, combat, guest, host, lobbyClient, map, mirrorShop, playClock, playerViewOf, readRoster, writeRoster } from "../main.js";
+// ---------- Equipment tab and Cart Mart ----------
+// A player shops for their own character (the GM's computer runs the order).
+// Explore Features: each fighter starts with 100 Karma to try Cart Mart, and
+// deliveries run on the real clock, so the whole thing can be tried alone.
+export const exploreShop = () => !guest && !ENCOUNTER;
+// Explore Features only (Jason, 2026-11-28: "to test guns"): every fighter
+// has 9,999 Karma and every delivery takes 5 seconds. Real games (lobby,
+// encounters, players' phones) never come through here.
+export const EXPLORE_KARMA = 9999;
+export const EXPLORE_DELIVERY_MS = 5000;
+export function exploreFund(c) {
+  if (!c || !exploreShop() || c.exploreFunded) return;
+  c.karma = EXPLORE_KARMA;
+  c.exploreFunded = true;
+}
+export function myShopper(c) {
+  if (guest) {
+    const me = lobbyClient?.character;
+    if (!me || (c && c.id !== me.id)) return null;
+    // Mid-fight the fighter is the up-to-date copy (armor broken this fight).
+    return app.fightLive && c ? c : me;
+  }
+  return exploreShop() ? c : null;
+}
+// Armor and holsters can be changed any time, mid-fight too (Jason,
+// 2026-11-28, changing the earlier between-fights rule: "If guns are
+// delivered mid fight, the character should be able to draw them and use
+// them in that fight. It's silly but that's a very Vector feel."). The one
+// limit: a gun in a hand, or the one this fighter's action is using, stays put.
+export const canChangeArmor = () => (guest ? Boolean(lobbyClient) : exploreShop());
+export function gunBusyError(unit, slot, uid) {
+  if (!unit) return null;
+  const busy = (u) => u && ((unit.hands || []).includes(u) || unit.action?.gunUid === u);
+  return busy(unit.character.worn?.[slot]) || busy(uid) ? "That gun is in use right now (in a hand or mid-shot)." : null;
+}
+// The fighter whose sheet this is, when they're in a running fight.
+export function fightingUnit() {
+  if (combat.state.status !== "running") return null;
+  if (guest) return app.fightLive && guest.seat ? combat.unit(guest.seat) : null;
+  return sheetUnit() || null;
+}
+// Armor mid-fight: 10 s, or 5 s with Quick Change (Ability).
+export const armorSeconds = (c) => (ownsAbility(c, "quick-change") ? QUICK_CHANGE_SECONDS : ARMOR_RULES.changeSeconds);
+export function changeArmor(slot, uid) {
+  if (!canChangeArmor()) return;
+  // A Mech is climbed into (Enter Mech), not put on, during a fight.
+  if (slot === "mech" && fightingUnit()) {
+    showNotice("Mid-fight", "During a fight, use Enter Mech (next to an empty Mech) and Exit Mech. The Mech you wear here is the one you start the next fight in.", "#ffcf42");
+    return;
+  }
+  // Armor mid-fight: 10 s, all Recovery, on this fighter's turn (Jason,
+  // 2026-11-28). Holsters stay instant.
+  const fighting = ARMOR_SLOTS.includes(slot) ? fightingUnit() : null;
+  if (fighting) {
+    const p = combat.state.pending;
+    const secs = armorSeconds(fighting.character);
+    if (p?.type !== "decision" || p.unitId !== fighting.id) {
+      showNotice("Wait for your turn", `Putting on or taking off armor takes ${secs} seconds, so it's an action: do it when ${fighting.character.name}'s Decision is full.`, "#ffcf42", fighting.character.name);
+      return;
+    }
+    const item = uid && (fighting.character.items || []).find((i) => i.uid === uid);
+    const worn = fighting.character.worn?.[slot] && (fighting.character.items || []).find((i) => i.uid === fighting.character.worn[slot]);
+    confirmBox({
+      kicker: `${secs} seconds${secs < ARMOR_RULES.changeSeconds ? " (Quick Change)" : ""}`,
+      title: item ? `Put on the ${item.name}?` : `Take off the ${worn?.name || "armor"}?`,
+      text: `⚠️ This uses your turn and takes ${secs} seconds. It all counts as Recovery: you can't stop partway, and any hit on you meanwhile counts ×2. The armor ${item ? "protects you" : "comes off"} once the ${secs} seconds are up.`,
+      yes: item ? "Put it on" : "Take it off", no: "Not now", color: "#ffcf42",
+      onYes: () => {
+        const result = combat.choose(fighting.id, { id: "armor", slot, uid: uid || null });
+        if (result && result.ok === false) showNotice("Couldn't change armor", result.error, "#ff3fa4");
+        app.sel = null; app.sig = "";
+        if ($("cabinet").classList.contains("open")) renderSheet();
+      },
+    });
+    return;
+  }
+  if (guest) { lobbyClient.equip(slot, uid); return; }
+  const unit = sheetUnit();
+  const c = unit?.character;
+  const busy = gunBusyError(unit, slot, uid);
+  if (busy) { combat.log(busy, { kind: "warn" }); return; }
+  if (c && wearItem(c, slot, uid).ok) { app.sig = ""; renderSheet(); }
+}
+// Encounter (GM side): a player changes armor or holsters mid-fight. The
+// party roster is the record; the seated fighter gets the change at once.
+export function fightEquip(playerId, message) {
+  const roster = readRoster();
+  const rc = roster[playerId];
+  if (!rc) return host.toPlayers({ type: "shop-error", text: "No character found for you." }, playerId);
+  const unitId = Object.keys(ENCOUNTER.seats || {}).find((u) => ENCOUNTER.seats[u] === playerId);
+  const unit = unitId && combat.unit(unitId);
+  const busy = gunBusyError(unit, message.slot, message.uid || null);
+  if (busy) return host.toPlayers({ type: "shop-error", text: busy }, playerId);
+  // Seated fighters change armor as a 10 s action, not from here.
+  if (unit && ARMOR_SLOTS.includes(message.slot)) return host.toPlayers({ type: "shop-error", text: `Armor takes ${armorSeconds(unit.character)} seconds mid-fight: do it on your turn.` }, playerId);
+  const result = wearItem(rc, message.slot, message.uid || null);
+  if (!result.ok) return host.toPlayers({ type: "shop-error", text: result.error }, playerId);
+  writeRoster(roster);
+  mirrorShop(playerId, rc);
+  host.toPlayers({ type: "shop-update", character: playerViewOf(rc) }, playerId);
+}
+export function shopClockMs() {
+  if (guest) return lobbyClient?.clockMs ?? null;
+  if (playClock) return clockMs(playClock);
+  return Date.now();
+}
+// A Mech item's line: armor left and rockets loaded.
+export function mechText(i) {
+  const pts = i.points || [];
+  const intact = pts.filter((p) => !p.broken).length;
+  return `Mech · armor ${intact}/${pts.length} · ${i.rockets ?? 0}/15 rockets (Mech Rockets load at Begin Combat)`;
+}
+
+export function equipmentHTML(c) {
+  const shopper = myShopper(c);
+  const view = shopper || c;
+  if (shopper && exploreShop()) exploreFund(shopper);
+  const items = view.items || [];
+  const orders = [...(view.orders || [])].sort((a, b) => a.arriveAt - b.arriveAt);
+  const mine = Boolean(shopper);
+  const unlocked = mine && canChangeArmor();
+  const art = (i) => { const cat = i.catalogId && catalogItem(i.catalogId); return cat ? cartMartArt(cat, i.color) : "<span>📦</span>"; };
+  const label = (i) => `${i.color && catalogItem(i.catalogId)?.colors?.length > 1 ? `${escapeHtml(i.color)} ` : ""}${escapeHtml(i.name)}`;
+  const worn = wornItems(view);
+  const wornUids = new Set(Object.values(worn).map((i) => i.uid));
+  // Wearing: the four slots. Bought armor has to be put on here.
+  const slotRow = (slot) => {
+    const i = worn[slot];
+    return `<div class="equip-slot ${i ? "on" : ""}"><span class="equip-slot-name">${SLOT_NAMES[slot]}</span>
+      ${i ? `${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><span class="cm-pts">${armorChipsHTML(i.points, { broken: true })}</span></span>
+        ${unlocked ? `<button type="button" class="chip-btn" data-unwear="${slot}">Take off</button>` : ""}`
+        : `<span class="equip-empty">nothing worn</span>`}</div>`;
+  };
+  const track = armorTrack(wornArmor(view));
+  const orderLine = track.length
+    ? `<div class="equip-track" title="The order a hit meets your armor"><span class="equip-track-label">Hits meet:</span>${armorChipsHTML(track, { broken: true })}<span class="equip-track-then">then ○ Stability, ✕ Core</span></div>`
+    : "";
+  // Owned but not worn: wearables with a Wear button, then other items.
+  // Holsters: two hips. Guns go in here to be drawn in a fight.
+  const holstered = holsteredGuns(view);
+  const holsteredUids = new Set(Object.values(holstered).map((i) => i.uid));
+  const magText = (i) => { const w = WEAPONS[i.weapon]; return !w ? "" : w.kind === "melee" ? `Melee · ${w.hands === 2 ? "two hands" : "one or two hands"}` : `${w.ammo} · ${i.mag || 0}/${w.magazine} loaded${w.hands === 2 ? " · two hands" : ""}`; };
+  // Mid-fight, a gun in a hand (or being fired) can't be taken out.
+  const fighter = combat.state.units.find((u) => u.character === c || (c?.id && u.character?.id === c.id));
+  const inUse = (uid) => Boolean(fighter && ((fighter.hands || []).includes(uid) || fighter.action?.gunUid === uid));
+  const holsterRow = (slot) => {
+    const i = holstered[slot];
+    return `<div class="equip-slot ${i ? "on" : ""}"><span class="equip-slot-name">${HOLSTER_NAMES[slot]}</span>
+      ${i ? `${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${magText(i)}${inUse(i.uid) ? " · in hand" : ""}</small></span>
+        ${unlocked && !inUse(i.uid) ? `<button type="button" class="chip-btn" data-unwear="${slot}">Take out</button>` : ""}`
+        : `<span class="equip-empty">${slot === "back" ? "empty strap" : slot === "sheath" ? "empty sheath" : "empty holster"}</span>`}</div>`;
+  };
+  // Where a weapon would go: a free hip for pistols, the back strap for long
+  // guns, the sheath for the katana.
+  const freeSlotFor = (i) => CARRY_SLOTS.find((s) => slotFits(s) === i.slot && !holstered[s]);
+  const spare = items.filter((i) => i.uid && !wornUids.has(i.uid) && !holsteredUids.has(i.uid) && i.uid !== view.worn?.mech);
+  const other = items.filter((i) => !i.uid);
+  const CARRY_WORD = { holster: "Holster", back: "Sling on back", sheath: "Sheathe" };
+  const spareRow = (i) => CARRY_WORD[i.slot]
+    ? `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${{ holster: "Hip holster", back: "Back strap", sheath: "Sheath" }[i.slot]} · ${magText(i)}</small></span>
+      ${unlocked && freeSlotFor(i) ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${freeSlotFor(i)}">${CARRY_WORD[i.slot]}</button>` : ""}</div>`
+    : `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${i.mech ? mechText(i) : SLOT_NAMES[i.slot]}</small>${i.mech ? "" : `<span class="cm-pts">${armorChipsHTML(i.points, { broken: true })}</span>`}</span>
+    ${unlocked ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${i.slot}">${i.mech ? "Pilot" : "Wear"}</button>` : ""}</div>`;
+  // Mech (Jason, 2026-11-29): the one you wear is the one you start a fight in.
+  const mechItem = items.find((i) => i.uid && i.uid === view.worn?.mech);
+  const mechRow = `<div class="equip-slot ${mechItem ? "on" : ""}"><span class="equip-slot-name">Mech</span>
+    ${mechItem ? `${art(mechItem)}<span class="equip-slot-item"><b>${label(mechItem)}</b><small>${mechText(mechItem)}</small></span>
+      ${unlocked ? `<button type="button" class="chip-btn" data-unwear="mech">Park it</button>` : ""}` : `<span class="equip-empty">no Mech</span>`}</div>`;
+  const otherRow = (i) => `<div class="equip-item">${art(i)}<b>${escapeHtml(i.name)}</b><small>${i.ammo ? `${i.amount} round${i.amount === 1 ? "" : "s"}` : i.amount > 1 ? `×${i.amount}` : ""}${i.kind && i.kind !== "Item" ? ` ${escapeHtml(i.kind)}` : ""}</small></div>`;
+  // The warning (Jason: "There should be a warning to the players about this").
+  const lockNote = mine && fightingUnit()
+    ? `<div class="equip-lock">⏱️ Mid-fight, putting armor on or taking it off takes <b>${armorSeconds(fightingUnit().character)} seconds</b> per piece. It uses your turn and counts as Recovery (hits on you are ×2). Holstering a gun is instant.</div>`
+    : "";
+  return `<div class="setting"><div>Karma${exploreShop() ? "<small>Explore Features only: every fighter has 9,999 Karma and deliveries take 5 seconds.</small>" : ""}</div><div><b>${view.karma || 0}</b></div></div>
+    ${shopper ? `<button type="button" class="cm-shop-btn" data-shop>${cartMartLogoSVG(64)}<span>${cartMartWordmark()}<small>Shop Cart Mart · drone delivery to wherever you are!</small></span></button>` : ""}
+    ${orders.length ? `<div class="equip-head">On the way</div>${orders.map((o) => `<div class="equip-order"><span><span class="cm-heli">🚁</span> ${o.lines.map((l) => `${l.color ? `${escapeHtml(l.color)} ` : ""}${escapeHtml(l.name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</span><span data-eta-arrive="${o.arriveAt}">…</span></div>`).join("")}` : ""}
+    <div class="equip-head">Wearing</div>
+    ${lockNote}
+    <div class="equip-slots">${ARMOR_SLOTS.map(slotRow).join("")}</div>
+    ${orderLine}
+    <div class="equip-head">Holsters</div>
+    <div class="equip-slots">${CARRY_SLOTS.map(holsterRow).join("")}</div>
+    ${items.some((i) => i.mech) ? `<div class="equip-head">Mech</div><div class="equip-slots">${mechRow}</div>` : ""}
+    ${spare.length ? `<div class="equip-head">Owned · not worn</div><div class="equip-list">${spare.map(spareRow).join("")}</div>` : ""}
+    ${other.length ? `<div class="equip-head">Other items</div><div class="equip-list">${other.map(otherRow).join("")}</div>` : ""}
+    ${!items.length ? `<div class="setting"><div>Gear</div><div style="color:var(--muted)">Unarmed. No equipment yet.</div></div>` : ""}`;
+}
+// Live delivery countdowns on the Equipment tab.
+setInterval(() => {
+  const els = document.querySelectorAll("#sheetBody [data-eta-arrive]");
+  if (!els.length) return;
+  const now = shopClockMs();
+  const running = guest ? lobbyClient?.clock?.running : playClock ? playClock.runningSince != null : true;
+  for (const el of els) {
+    const left = now == null ? null : Number(el.dataset.etaArrive) - now;
+    el.textContent = left == null ? "waiting for the GM" : left <= 0 ? "arriving!" : `${formatCountdown(left)}${running ? "" : " · clock paused"}`;
+  }
+}, 500);
+export function openShop() {
+  const c = sheetUnit()?.character;
+  const shopper = myShopper(c);
+  if (!shopper) return;
+  exploreFund(shopper);
+  openCartMart({
+    character: () => (guest ? lobbyClient?.character : shopper),
+    fixedDeliverySeconds: exploreShop() ? EXPLORE_DELIVERY_MS / 1000 : null,
+    clockMs: shopClockMs,
+    clockRunning: () => (guest ? Boolean(lobbyClient?.clock?.running) : true),
+    checkout: (cart) => {
+      if (guest) return lobbyClient.buy(cart);
+      const result = placeOrder(shopper, cart, Date.now(), undefined, { fixedDeliveryMs: EXPLORE_DELIVERY_MS });
+      if (result.ok) { cartMartOrderPlaced(result.orders); refreshEquipment(); }
+      else cartMartError(result.error);
+    },
+    prime: (action, answers) => {
+      if (guest) return lobbyClient.prime(action, answers);
+      const result = primeAction(shopper, { action, answers }, Date.now());
+      if (result.ok) { cartMartPrimeDone(action); refreshEquipment(); }
+      else cartMartError(result.error);
+    },
+  });
+}
+export function refreshEquipment() {
+  app.sig = "";
+  if ($("cabinet").classList.contains("open") && app.sheetTab === "equipment") renderSheet();
+  cartMartRefresh();
+}
+// A delivery: the drone card shows right away, even mid-fight (Jason, 2026-11-28).
+export function droneArrived(orders, name) {
+  sound.unlock?.();
+  showDroneDelivery(orders, name);
+  refreshEquipment();
+}
+// Explore Features: deliver orders on the real clock.
+setInterval(() => {
+  if (!exploreShop()) return;
+  for (const u of combat.state.units) {
+    const bill = primeBill(u.character, Date.now());
+    if (bill.charged || bill.lapsed) refreshEquipment();
+    const done = deliverDue(u.character, Date.now());
+    if (done.length) droneArrived(done, u.character.name);
+  }
+}, 1000);
+
+// Explore Features: sample hits that show the multiplier slams at every size.

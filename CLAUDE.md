@@ -39,6 +39,13 @@ the working build; `../Vector 2027/` is Codex's old build.
   to adjust that code, just keep the functionality." Only small additive changes so far (optional
   per-die `colors` in `rollPool` → `tintVisual`). Don't change how rolls look or behave by default.
 - `public/js/ui/`: map, rings, stopwatch, history. `public/js/main.js` wires everything.
+- `public/js/fight/` (split out of main.js on 2026-11-29, code unchanged): `actionwindows.js`
+  (Melee/Fire Gun/Slash/Rocket/Tackle/Mech windows, Custom Strikes), `rollwindows.js` (To-Hit,
+  Dodge, damage, Poise, Sidestep, Showstopper, `syncPrompts`, Auto-roll), `sheet.js`,
+  `equipment.js`, `vitals.js`, `actionstab.js`, `animtab.js`, `cards.js`. They import the shared
+  fight-screen objects (`combat`, `app`, `board`, `map`, `guest`, `$`...) from `../main.js`
+  (exported there). Only functions may use those at load time; code that runs when a module
+  loads must stay in main.js (e.g. `app.cardQueue = []`).
 - `tests/`: `node --test`. Worked examples from the docs plus a fuzz test of 300 random duels.
 
 ## Rules of thumb

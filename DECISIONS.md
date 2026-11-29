@@ -2425,6 +2425,14 @@ should be tucked away in Player Settings as a toggle."
 - Claude Code's call (open for Jason): having Exertion counts as a choice,
   so characters with Exertion still see their To-Hit and Dodge windows.
 
+## main.js split into smaller files (2026-11-29)
+Jason: "Go ahead and do all that in your suggested order" (campaign file,
+auto-roll, then tidying the code). main.js went from ~4,100 lines to
+~2,150; eight sections moved word for word into `public/js/fight/` (see
+CLAUDE.md). The game works the same: 235 tests pass, and every sheet tab,
+action window, roll window, Mech window and Cart Mart were checked in the
+browser.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

@@ -1,0 +1,180 @@
+// The Actions & Abilities tab: phase maths, weapons, Custom Strikes, Abilities.
+// Split out of main.js (2026-11-29) so each part of the fight screen is its
+// own smaller file; the code itself is unchanged.
+import { STRIKE_RULES, abilityInfo, ownsAbility, savedStrikes, strikeEffects } from "../engine/abilities.js";
+import { diceText, fmt } from "../engine/combat.js";
+import { ACTIONS, CONFIG, GUN_RULES, PRONE_RULES, ROCKET_RULES, TACKLE_RULES, WEAPONS } from "../engine/config.js";
+import { actionTiming, aimSecondsFor, attributeDice, attributeRating, canAim, drawSecondsOf, gunTiming, moveSpeed, phaseShareOff, reloadSecondsOf, skillLevel } from "../engine/rules.js";
+import { CARRY_SLOTS, HOLSTER_NAMES, ammoCount, catalogItem, diceLabel, holsteredGuns } from "../engine/shop.js";
+import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
+import { cartMartArt } from "../ui/cartmart.js";
+import { escapeHtml } from "../ui/history.js";
+import { REROLL_COST } from "../ui/rollconfirm.js";
+import { PHASE_COLORS } from "../ui/stopwatch.js";
+import { armorSeconds } from "./equipment.js";
+import { calc, feeds, viewerTier } from "./vitals.js";
+import { $, combat, map } from "../main.js";
+// ---------- Actions & Abilities tab ----------
+// Each phase shows the 235-point math that produces its time.
+export function phaseMathHTML(c, phase) {
+  const spec = ACTIONS.punch.phases[phase];
+  const { pointsPerAttributeLevel: pa, pointsPerSkillLevel: ps, benchmarkPoints: bp, minimumSeconds: min } = CONFIG.phaseReduction;
+  const a = attributeRating(c, spec.attribute);
+  const s = c.skills[spec.skill] ?? 0;
+  const points = pa * (a - 1) + ps * Math.max(0, s - 1);
+  // A share of the phase (2026-11-28): 235 points = 99.5% off.
+  const share = phaseShareOff(points);
+  const reduction = spec.base * share;
+  const raw = spec.base - reduction;
+  const final = Math.max(min, raw);
+  const floored = raw < min;
+  const label = { preparation: "Preparation", execution: "Execution", recovery: "Recovery" }[phase];
+  const tier = viewerTier(c);
+  // INT 2 shows what drives each phase; INT 6 the full point math.
+  return `<div class="phase-math">
+    <div class="pm-head"><i style="background:${PHASE_COLORS[phase]}"></i>${label}<span>${tier >= 1 ? `${spec.attribute} ${attrNum(spec.attribute, a)} · ${spec.skill} ${s}` : ""}</span><b>${fmt(final, 3)}s</b></div>
+    ${tier >= 4 ? `<div class="pm-line">points = ${pa}×(${spec.attribute} ${attrNum(spec.attribute, a)} − 1) + ${ps}×(${spec.skill} ${s} − 1) = <b>${points}</b></div>
+    <div class="pm-line">share off = 99.5% × ${Math.min(points, bp)} ÷ ${bp} = <b>${fmt(share * 100, 1)}%</b> of ${fmt(spec.base, 2)}s = <b>${fmt(reduction, 3)}s</b></div>
+    <div class="pm-line">${fmt(spec.base, 2)}s base − ${fmt(reduction, 3)}s = ${fmt(raw, 3)}s${floored ? ` → <b>minimum ${fmt(min, 2)}s</b>` : ` → <b>${fmt(final, 3)}s</b>`}</div>` : ""}
+  </div>`;
+}
+
+// A number that comes from an Attribute, shown in that Attribute's colour
+// (Jason: "show those numbers in the same color as that attribute").
+export const attrNum = (key, text) => `<span class="attr-num" style="color:${ATTRIBUTE_COLORS[key]}">${text}</span>`;
+
+// Reverence, as Spaceship Architect shows it: a heading with the count and a
+// row of 10 slots. Only once the GM has awarded the first point.
+export function reverenceCardHTML(c) {
+  if (!c.reverenceUnlocked) return "";
+  const r = c.reverence || 0;
+  const slots = Array.from({ length: 10 }, (_, i) => `<span class="reverence-slot ${i < r ? "filled" : ""}"></span>`).join("");
+  return `<div class="reverence-card" aria-label="Reverence ${r}">
+    <div class="reverence-heading"><span>Reverence</span><strong>${r}</strong></div>
+    <div class="reverence-meter" aria-hidden="true">${slots}</div>
+    <small class="reverence-note">Spend ${REROLL_COST} to reroll all the dice of a roll (Exertion dice too). ${r >= REROLL_COST ? "You can reroll." : `You need ${REROLL_COST} to reroll.`} Only the GM awards it.</small>
+  </div>`;
+}
+
+export function actionsHTML(c) {
+  const punch = actionTiming(c, "punch");
+  const impact = punch.preparation.seconds + punch.execution.seconds;
+  const str = attributeRating(c, "STR");
+  const dexDice = diceText(attributeDice(c, "DEX"));
+  const strDice = diceText(attributeDice(c, "STR"));
+  const melee = c.skills.Melee ?? 0;
+  const mult = 1 + 0.1 * str * (str - 1);
+  const adv = ACTIONS.punch.toHitAdvantage;
+  const tier = viewerTier(c);
+  // Values always; how they're worked out at INT 3; the multiplier and
+  // timing formulas at INT 6.
+  return `${reverenceCardHTML(c)}
+    <div class="vital"><div class="vital-head"><strong>Punch</strong><span>${fmt(punch.total, 2)}s total · lands at ${fmt(impact, 2)}s</span></div>
+      <div class="punch-demo"><svg viewBox="0 -22 100 122" data-vital="punch"></svg>
+        <div class="rows">
+          <div>To-Hit <b>DEX ${attrNum("DEX", dexDice)} + Melee ${attrNum("DEX", melee)} + ${adv}</b>
+            ${tier >= 2 ? `<small class="calc">roll ${attrNum("DEX", dexDice)}, keep the two highest, + Melee ${attrNum("DEX", melee)} + Punch ${adv}</small>` : ""}</div>
+          <div>Damage <b>STR ${attrNum("STR", strDice)} × ${attrNum("STR", fmt(mult, 1))}</b>
+            ${tier >= 4 ? `<small class="calc">× ${attrNum("STR", fmt(mult, 1))} = 1 + 0.1 × STR ${attrNum("STR", str)} × (STR ${attrNum("STR", str)} − 1) = 1 + ${fmt(0.1 * str * (str - 1), 1)}. Rolled damage is multiplied, then rounded down.</small>`
+              : tier >= 1 ? `<small class="calc">${feeds("STR")}: more Strength, bigger multiplier.</small>` : ""}</div>
+          <div>Reach <b>same or adjacent hex</b></div>
+          <small>Second hand runs at real speed and pauses where the punch lands.</small></div></div>
+      ${phaseMathHTML(c, "preparation")}${phaseMathHTML(c, "execution")}${phaseMathHTML(c, "recovery")}
+      ${tier >= 4 ? `<small>Each Attribute level above 1 is worth ${CONFIG.phaseReduction.pointsPerAttributeLevel} points and each Skill level above 1 is worth ${CONFIG.phaseReduction.pointsPerSkillLevel}. Every point takes the same share off every phase, Punch and guns alike: ${CONFIG.phaseReduction.benchmarkPoints} points take 99.5% off (1.99s of a 2s phase). No phase goes below ${fmt(CONFIG.phaseReduction.minimumSeconds, 2)}s.</small>` : ""}</div>
+    ${weaponCardsHTML(c)}
+    ${otherActionsHTML(c)}
+    ${customStrikesHTML(c)}
+    ${abilitiesHTML(c)}`;
+}
+
+// Custom Strikes: the saved moves (built and saved in the Punch or blade window).
+export function customStrikesHTML(c) {
+  if (!ownsAbility(c, "custom-strikes")) return "";
+  const moves = savedStrikes(c);
+  const pct = (v) => `${v > 0 ? "+" : ""}${v * 10}%`;
+  const rows = moves.map((m, i) => {
+    const fx = strikeEffects(m);
+    const base = actionTiming(c, "punch");
+    const total = ["preparation", "execution", "recovery"].reduce((s, ph) => s + base[ph].seconds * fx.factor[ph], 0);
+    return `<div class="strike-saved"><span><b>${escapeHtml(m.name || `Move ${i + 1}`)}</b><small>Wind-up ${pct(m.prep)} · Swing ${pct(m.exec)} · Follow-through ${pct(m.rec)}</small></span>
+      <span class="strike-fx">${fx.toHit >= 0 ? "+" : ""}${fx.toHit} To-Hit · ×${fmt(fx.damage, 1)} dmg · Punch ${fmt(total, 1)}s</span>
+      <button type="button" class="chip-btn" data-strike-del="${i}" aria-label="Delete ${escapeHtml(m.name || "move")}">✕</button></div>`;
+  }).join("");
+  return `<div class="vital"><div class="vital-head"><strong>Custom Strikes</strong><span>${moves.length} of ${STRIKE_RULES.maxSaved} saved</span></div>
+    ${rows || `<small>No saved moves yet.</small>`}
+    <small>Build a move in the Melee (Punch) or blade window: Wind-up ±1 To-Hit per 10%, Swing ±×0.1 damage per 10%, and a big bonus needs at least as much Follow-through. Save it there with a name. It works with every melee weapon, stretching that weapon's own times.</small></div>`;
+}
+
+// Every gun the character owns gets a card on this tab (Jason, 2026-11-28:
+// "When characters have new weapons and combat actions those need to be
+// displayed in that tab").
+export function weaponCardsHTML(c) {
+  const guns = (c.items || []).filter((i) => i.uid && i.weapon && WEAPONS[i.weapon]);
+  const holsters = holsteredGuns(c);
+  const where = (uid) => { const slot = CARRY_SLOTS.find((s) => holsters[s]?.uid === uid); return slot ? `carried · ${HOLSTER_NAMES[slot].toLowerCase()}` : "in your bag (put it on to use it)"; };
+  const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n)}`;
+  const per = attributeRating(c, "PER");
+  const perMult = 1 + 0.1 * per * (per - 1);
+  const str = attributeRating(c, "STR");
+  const strMult = 1 + 0.1 * str * (str - 1);
+  return guns.map((item) => {
+    const w = WEAPONS[item.weapon];
+    const t = gunTiming(c, w);
+    const aims = canAim(c) ? [1, 2, 3, 4].map((a) => `×${a} ${fmt(gunTiming(c, w, { aims: a }).total, 1)}s`).join(" · ") : `unlocks at Perception ${GUN_RULES.aimUnlockPER}`;
+    const dice = diceLabel(w.damageDice);
+    const pic = cartMartArt(catalogItem(item.weapon), item.color || undefined);
+    const name = `${escapeHtml(item.color ? `${item.color} ` : "")}${escapeHtml(w.name)}`;
+    const timing = `<div>Timing <b>Prep ${fmt(t.preparation.seconds, 2)}s · Exec ${fmt(t.execution.seconds, 2)}s · Rec ${fmt(t.recovery.seconds, 2)}s</b><small class="calc">Not in hand yet: +${drawSecondsOf(w)}s Preparation to draw it (or Draw it first) · ${where(item.uid)}.</small></div>`;
+    const special = w.special ? `<div>Special <b>${escapeHtml(w.special)}</b></div>` : "";
+    // The Katana: Slash takes the place of Punch.
+    if (w.kind === "melee") {
+      return `<div class="vital weapon-card"><div class="vital-head"><strong>${pic}Slash · ${name}</strong><span>${fmt(t.total, 2)}s · lands at ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s</span></div>
+        <div class="rows">${timing}
+          <div>To-Hit <b>DEX ${attrNum("DEX", diceText(attributeDice(c, "DEX")))} + Melee ${c.skills?.Melee || 0} ${signed(w.toHit)}</b><small class="calc">Reach: adjacent hexes, within 1 level. Carrying it replaces Punch.</small></div>
+          <div>Damage <b>${dice} × ${attrNum("STR", fmt(strMult, 1))} STR (two hands)</b><small class="calc">One hand: ${diceLabel(w.oneHandDice || w.damageDice)}. A critical adds ×${w.critExtra} on top of the ×2.</small></div>
+          ${special}</div></div>`;
+    }
+    const action = w.splash ? "Fire Rocket" : "Fire Gun";
+    const hands = w.hands === 2 ? "Two hands only" : `One hand ${w.oneHandMod ? signed(w.oneHandMod) : "no change"} · two hands ${w.twoHandBonus ? signed(w.twoHandBonus) : "no change"}`;
+    return `<div class="vital weapon-card"><div class="vital-head"><strong>${pic}${action} · ${name}</strong><span>${fmt(t.total, 2)}s · lands at ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s</span></div>
+      <div class="rows">${timing}
+        <div>To-Hit <b>DEX ${attrNum("DEX", diceText(attributeDice(c, "DEX")))} + ${w.skill || "Firearms"} ${c.skills?.[w.skill || "Firearms"] || 0} ${signed(w.toHit)} ${w.splash ? `vs ${ROCKET_RULES.targetNumber}` : "gun"}</b><small class="calc">${hands} · −1 per ${w.range} hex${w.range === 1 ? "" : "es"} between you and the target</small></div>
+        <div>Damage <b>${dice} × ${attrNum("PER", fmt(perMult, 1))} PER${w.splash ? " · blast" : ""}</b></div>
+        ${w.burst ? `<div>3-Round Burst <b>+${w.burst.toHit} To-Hit · Recovery ×${w.burst.recoveryFactor}</b><small class="calc">Uses 3 rounds; multipliers keep half their bonus; hits 3 times if the Dodge misses by 6+, twice by 2-5, once by 0-1.</small></div>` : ""}
+        <div>Aim <b>+${w.aimBonus} To-Hit and +1 PER die each, +${aimSecondsFor(c)}s Prep</b><small class="calc">${aims}</small></div>
+        <div>Magazine <b>${item.mag ?? 0}/${w.magazine} ${escapeHtml(w.ammo)} · ${ammoCount(c, w.ammo)} spare</b><small class="calc">Reload ${reloadSecondsOf(w)}s (counts as Recovery)</small></div>
+        ${special}
+      </div></div>`;
+  }).join("");
+}
+
+// The other combat options and what they cost.
+export function otherActionsHTML(c) {
+  const hasGun = (c.items || []).some((i) => i.weapon && WEAPONS[i.weapon]);
+  const rows = [
+    `<div>Move <b>Move Speed ${moveSpeed(c)}</b><small class="calc">${CONFIG.secondsPerMoveSpeed}s per ${moveSpeed(c)} hexes, in a straight line or around walls.</small></div>`,
+    hasGun ? `<div>Draw <b>${GUN_RULES.drawSeconds}s (UltraLight 0.25s) · counts as Recovery</b><small class="calc">Get a holstered gun into your hand early, so Fire Gun skips the draw time.</small></div>` : "",
+    hasGun ? `<div>Reload <b>${GUN_RULES.reloadSeconds}s · counts as Recovery</b><small class="calc">Or tick "Reload after" when you fire to add it to that shot's Recovery.</small></div>` : "",
+    `<div>Hold <b>wait at ${CONFIG.holdDecisionPercent}%</b><small class="calc">Let others act first; End Hold to choose.</small></div>`,
+    `<div>Armor <b>${armorSeconds(c)}s per piece mid-fight · counts as Recovery</b><small class="calc">Put on or take off armor from the Equipment tab on your turn. Instant between fights.</small></div>`,
+    attributeRating(c, "DEX") >= PRONE_RULES.unlockDEX ? `<div>Prone <b>${PRONE_RULES.dropSeconds}s · counts as Recovery</b><small class="calc">Lie down: shots from ${PRONE_RULES.gunMinDistance}+ hexes get ${PRONE_RULES.gunToHit} To-Hit on you; Melee gets −${-TACKLE_RULES.proneMeleeDefense} to your Defense. Stand Up (${TACKLE_RULES.standSeconds}s) before moving.</small></div>` : "",
+    skillLevel(c, TACKLE_RULES.needsSkill) >= TACKLE_RULES.needsLevel ? (() => { const t = actionTiming(c, "tackle"); return `<div>Wrestle · Tackle <b>${fmt(t.total, 1)}s · STR + Brawn vs DEX + Composure</b><small class="calc">Same hex. Win: you both go prone, both interrupted. Critical: only they go down. They can spend ${TACKLE_RULES.poiseCost} Poise to cancel it.</small></div>`; })() : "",
+  ].filter(Boolean).join("");
+  return `<div class="vital"><div class="vital-head"><strong>Other actions</strong><span>${hasGun ? "Move · Draw · Reload · Hold" : "Move · Hold"}</span></div><div class="rows">${rows}</div></div>`;
+}
+
+// Abilities chosen at milestones, each as a card in its Attribute's colour.
+export function abilitiesHTML(c) {
+  const list = c.abilities || [];
+  const waiting = c.pendingMilestones?.length || 0;
+  const card = (a) => {
+    const info = abilityInfo(a.id || a.name);
+    const color = ATTRIBUTE_COLORS[info.attr] || "#9fb3a8";
+    // Jidōhanbaiki: the card is a button that opens the machine.
+    const machine = info.kind === "jidohanbaiki";
+    return `<${machine ? `button type="button" data-machine` : "div"} class="ability-row ability-card${machine ? " ability-machine" : ""}" style="--ab:${color}"><b>${escapeHtml(info.kind ? info.name : a.name)}${machine ? " · tap to look inside" : ""}</b><small>${escapeHtml(info.text)}</small><small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small></${machine ? "button" : "div"}>`;
+  };
+  return `<div class="vital"><div class="vital-head"><strong>Abilities</strong><span>${list.length ? `${list.length} earned` : "none yet"}</span></div>
+    ${list.length ? `<div class="ability-list">${list.map(card).join("")}</div>` : ""}
+    <small>${waiting ? `🏆 ${waiting} milestone reward${waiting === 1 ? "" : "s"} waiting to be chosen. ` : ""}When the GM completes a milestone, you choose a new ability or XP.</small></div>`;
+}
