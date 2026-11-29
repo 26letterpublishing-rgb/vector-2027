@@ -2469,6 +2469,16 @@ Smoke or Incendiary. Jason: "Big blasts reach 1 out": blasts that reach 3
 hexes (Rocket Launcher, Homing Launcher, Frag Grenade; Claude Code's
 definition of "big") also break walls and doors around every hex 1 away.
 
+## On Fire: Intensity and armor (2026-11-29, Jason)
+- Intensity comes from the total damage rolled, before armor: "So if 41
+  damage hit a triangle, the target would still take 4D10 5 seconds later
+  (applied to the triangle again if it wasn't shattered)".
+- So each 5 s burn is a normal hit that meets armor first (a Shield that
+  survived takes it again), then Stability/Core. This replaces "straight to
+  Stability/Core"; Mech armor now takes the burn simply by being armor.
+- Also agreed: the Tranquilizer dart deals 1d4 (not × PER) and only
+  sedates if that damage gets through armor; Mechs are immune.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed
