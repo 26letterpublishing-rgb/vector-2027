@@ -5,7 +5,7 @@ import {
   UNIVERSAL, ballsAt, lottery, drawAbilities, abilityInfo, newDiceRun, addThrow, replayRun, checkOwners, dieUp, fusePartners,
 } from "../public/js/engine/abilities.js";
 import { rollingDice, makeDuelFighter, computeDamage, damageMultipliers, moveSpeed } from "../public/js/engine/rules.js";
-import { powerAbilityFor, poiseMax, masteryUp, rerollCost } from "../public/js/engine/abilities.js";
+import { powerAbilityFor, poiseMax, masteryUp, rerollCost, clampShowstopper } from "../public/js/engine/abilities.js";
 import { WEAPONS } from "../public/js/engine/config.js";
 import { dicePoolForRating } from "../public/js/engine/dice.js";
 import { ATTRIBUTES, CONFIG } from "../public/js/engine/config.js";
@@ -506,6 +506,35 @@ test("Sidestep: after a Dodge, hop to an open neighboring hex, never through a w
   assert.equal(combat.answerSidestep(to).ok, true);
   assert.deepEqual(combat.hexOf(u), to);
   assert.equal(combat.answerSidestep(to).ok, false, "once only");
+});
+
+test("Showstopper: CHA + Persuade balls; the GM's ×1.0–×1.5 is its own multiplier", () => {
+  const c = withRatings({ CHA: 5 });
+  c.skills = { Persuade: 2 };
+  assert.equal(lottery(c).find((e) => e.id === "showstopper").balls, 2 + 4);
+  assert.equal(clampShowstopper(1.37), 1.4);
+  assert.equal(clampShowstopper(3), 1.5);
+  assert.equal(clampShowstopper(0.2), 1);
+  const d = computeDamage({ raw: 10, strRating: 1, targetPhase: "decision", show: 1.4 });
+  assert.equal(d.applied, 14);
+  assert.deepEqual(damageMultipliers(d, "decision").map((m) => [m.label, m.value]), [["Showstopper", 1.4]]);
+
+  // In a fight: set in the Dodge window, or the GM gets a step of its own.
+  const board = createBoard({ cols: 8, rows: 5 });
+  const john = makeDuelFighter({ id: "john", name: "John Doe", team: "pc", rating: 3 });
+  john.abilities = [{ id: "showstopper", name: "Showstopper", milestone: 1 }];
+  const op = makeDuelFighter({ id: "op", name: "OP Johnson", team: "npc", rating: 1 });
+  const combat = new Combat({ board, fighters: [john, op], rng: () => 0.25 });
+  combat.place("john", { col: 1, row: 1 });
+  combat.place("op", { col: 2, row: 1 });
+  combat.begin();
+  const p = { type: "resolution", attackerId: "john", targetId: "op" };
+  assert.equal(combat.afterHitStep(p), "showstopper", "not set yet: the GM's own step");
+  combat.state.pending = { ...p, step: "showstopper" };
+  assert.equal(combat.setShowstopper(1.3).ok, true);
+  assert.equal(combat.state.pending.step, "damage-confirm");
+  assert.equal(combat.state.pending.showstopper, 1.3);
+  assert.equal(combat.afterHitStep(combat.state.pending), "damage-confirm", "set: straight on to the damage");
 });
 
 test("saved files keep an Ability's id (its effect) and old placeholder names", () => {

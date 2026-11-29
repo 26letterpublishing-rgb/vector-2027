@@ -1825,6 +1825,19 @@ agreed with every default I proposed, plus his changes noted below.
 | Practice Roll | CHA 4: 1 · 5: 2 + Gambling 1: 1 · 2: 2 · 3: 4 + Mathematics 1: 1 · 2: 2 · 3: 4 | The first Reverence reroll of a **check** each session costs 1 instead of 2 (Jason: all checks: To-Hit, Dodge and the GM's checks; not damage). The GM's Begin Session makes it available again; a fight writes "used" back to the party. The reroll buttons say "Spend 1 Reverence to Reroll (Practice Roll)". |
 | Sidestep | REA 4: 1 · 5: 2 · 6: 3 + Composure 1: 1 · 2: 2 · 3: 4 | After a successful Dodge, a prompt offers a button per open neighboring hex (↑ N, ↗ NE …) or Stay. An instant hop (Jason); the stopwatch and current action carry on. Never through a wall or closed door (Jason), never more than 1 level up or down, and not offered while the dodger is walking. |
 
+## Showstopper (2026-11-29; first called "Narrative Advantage")
+- Balls: CHA 4: 1 · 5: 2 + Persuade 1: 2 · 2: 4.
+- The GM judges how well the attacker narrated the attack and picks **×1.0
+  to ×1.5** (Jason: steps of 0.1). It's its own damage multiplier with its
+  own slam ("Showstopper ×1.4", history "×1.40 SHOWSTOPPER"). A burst halves
+  it like the other multipliers.
+- Jason asked whether defense is rolled second: yes (To-Hit, then the Dodge
+  window, then damage). So when the GM rolls an NPC's Dodge, the slider is
+  in that Dodge window (GM's screen only). When there's no GM Dodge window
+  (a player's character defends on their own device, or a rocket), the GM
+  gets a small "Showstopper" popup right before the damage roll.
+- Name: Jason chose "Showstopper".
+
 ## Skill levels under the Attributes (2026-11-29)
 - Jason: "I don't see skill levels in the side panels. I think these should
   show below attributes." The Attributes tab now lists every Skill a

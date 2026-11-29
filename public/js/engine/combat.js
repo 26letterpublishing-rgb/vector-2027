@@ -18,7 +18,7 @@ import {
   canAim, rangePenalty, hexesBetween, aimDice, aimModifier, gunTiming, soloGunTiming, strengthMultiplier,
   drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming, makeDuelFighter, rollingDice,
 } from "./rules.js";
-import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost } from "./abilities.js";
+import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, clampShowstopper } from "./abilities.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear, lineOfSight, heightOf, neighbors } from "./terrain.js";
@@ -1308,7 +1308,8 @@ export class Combat {
     // Momentum Attack: the run-up this Punch or Slash carries.
     const hexes = (pf.kind === "punch" || pf.kind === "melee") ? this.unit(p.attackerId)?.action?.momentumHexes || 0 : 0;
     const momentum = hexes ? { momentum: 1 + hexes * MOMENTUM_PER_HEX, momentumHexes: hexes } : {};
-    return computeDamage({ raw, strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase, critExtra: pf.critExtra || 1, halve: Boolean(pf.burst), ...boost, ...momentum });
+    const show = p.showstopper > 1 ? { show: p.showstopper } : {};
+    return computeDamage({ raw, strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase, critExtra: pf.critExtra || 1, halve: Boolean(pf.burst), ...boost, ...momentum, ...show });
   }
 
   // What a set of dice results would total for the current roll step, so the
@@ -1605,8 +1606,9 @@ export class Combat {
         this.afterAttack(attacker);
         return true;
       }
-      // The attacker confirms the damage roll (Roll for Me) before the dice roll.
-      p.step = "damage-confirm";
+      // The attacker confirms the damage roll (Roll for Me) before the dice roll
+      // (after the GM's Showstopper call, if it wasn't made in the Dodge window).
+      p.step = this.afterHitStep(p);
       this.log(outcome.critical ? `${A.name} → ${verb} CRITICAL HIT` : `${A.name} → ${verb} HITS`, {
         kind: outcome.critical ? "crit" : "hit", unitId: A.id, detail: [vs + (outcome.critical ? ` · ATK ≥ 2×DEF` : "")],
       });
@@ -1653,6 +1655,26 @@ export class Combat {
       return true;
     }
     return false;
+  }
+
+  // Showstopper (Ability): the GM's ×1.0–×1.5 for a well-narrated attack.
+  // Set from the GM's Dodge window when there is one; otherwise the GM gets
+  // a "showstopper" step of its own before the damage.
+  hasShowstopper(p = this.state.pending) {
+    return ownsAbility(this.unit(p?.attackerId)?.character, "showstopper");
+  }
+  afterHitStep(p) {
+    return this.hasShowstopper(p) && p.showstopper == null ? "showstopper" : "damage-confirm";
+  }
+  setShowstopper(value) {
+    const p = this.state.pending;
+    if (p?.type !== "resolution" || !this.hasShowstopper(p)) return { ok: false, error: "No Showstopper here." };
+    p.showstopper = clampShowstopper(value);
+    if (p.step === "showstopper") p.step = "damage-confirm";
+    const A = this.unit(p.attackerId).character;
+    this.log(`GM: Showstopper ×${fmt(p.showstopper, 1)} for ${A.name}'s attack.`, { kind: "action", unitId: A.id });
+    this.emit({ type: "pending", pending: p });
+    return { ok: true };
   }
 
   // Sidestep (Ability): the hexes a dodger may hop to: next to them, on the
@@ -1716,7 +1738,7 @@ export class Combat {
         this.log(`${T.name} spends 1 Poise: no ×${CONFIG.damageMultiplierByPhase[p.targetPhase]} for being in ${p.targetPhase}.`, { kind: "action", unitId: target.id });
         this.emit({ type: "poise", unitId: target.id, left: this.poiseLeft(target), what: "phase" });
       }
-      p.step = "damage-confirm";
+      p.step = this.afterHitStep(p);
       this.emit({ type: "pending", pending: p });
       return { ok: true };
     }
@@ -1760,6 +1782,7 @@ export class Combat {
       damage.extra > 1 ? `×${fmt(damage.extra, 2)} KATANA` : "",
       damage.power > 1 ? `×${fmt(damage.power, 2)} ${damage.powerName === "Broken Vessel Shot" ? "VESSEL" : "MEGA"}` : "",
       damage.momentum > 1 ? `×${fmt(damage.momentum, 2)} MOMENTUM (${damage.momentumHexes} hex)` : "",
+      damage.show > 1 ? `×${fmt(damage.show, 2)} SHOWSTOPPER` : "",
       damage.phase !== 1 ? `×${fmt(damage.phase, 2)} ${String(targetPhase || "").toUpperCase()}` : "",
       damage.blast != null && damage.blast !== 1 ? `×${damage.blast} BLAST` : "",
       damage.halved ? "(burst: multipliers halved)" : "",
@@ -1843,6 +1866,8 @@ export class Combat {
       outcome: { winner: "attacker", critical: r.critical },
       blast: { hex: r.hex, victims: victims.map((v) => ({ id: v.unit.id, distance: v.distance, share: v.share })) },
     };
+    // Showstopper: a rocket has no Dodge window, so the GM gets the step.
+    this.state.pending.step = this.afterHitStep(this.state.pending);
     this.emit({ type: "pending", pending: this.state.pending });
     return true;
   }
@@ -1857,7 +1882,7 @@ export class Combat {
       const unit = this.unit(v.id);
       if (!unit || unit.defeated) continue;
       const phase = this.effectivePhase(unit);
-      const damage = computeDamage({ raw, strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: phase, blast: v.share });
+      const damage = computeDamage({ raw, strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: phase, blast: v.share, ...(p.showstopper > 1 ? { show: p.showstopper } : {}) });
       const r = this.dealDamage(attacker, unit, damage, { results, raw, pf, critical: p.outcome.critical, targetPhase: phase, label: v.distance ? `blast, ${v.distance} hex${v.distance === 1 ? "" : "es"} away` : "blast, same hex" });
       // Pushed back 1 hex per 25% the damage was reduced (height doesn't matter).
       if (!unit.defeated && v.distance > 0) this.pushBack(unit, center, v.distance, attacker);

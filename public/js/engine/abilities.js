@@ -142,6 +142,15 @@ Object.assign(SKILL_ABILITIES, {
     text: "After you Dodge an attack, you may hop 1 hex in any direction at once. Your stopwatch and action carry on.",
   },
 });
+// Showstopper (Jason, 2026-11-29; first called "Narrative Advantage"): the
+// GM rewards a well-narrated attack with ×1.0 to ×1.5 damage.
+SKILL_ABILITIES.showstopper = {
+  title: "Showstopper", attr: "CHA", requires: {},
+  sources: [{ rating: "CHA", balls: { 4: 1, 5: 2 } }, { skill: "Persuade", balls: { 1: 2, 2: 4 } }],
+  text: "Narrate your attack well: the GM rewards it with up to ×1.5 damage (×1.0 to ×1.5, in steps of 0.1), its own multiplier.",
+};
+export const SHOWSTOPPER = { min: 1, max: 1.5, step: 0.1 };
+export const clampShowstopper = (v) => Math.min(SHOWSTOPPER.max, Math.max(SHOWSTOPPER.min, Math.round((Number(v) || 1) * 10) / 10));
 export const QUICK_CHANGE_SECONDS = 5;
 export const ADRENALINE_EXERTION = 2;
 
@@ -189,6 +198,7 @@ const CARD_RULES = {
   "mega-melee": ["Spend Exertion before melee damage", "Its own multiplier: +0.5 per point", "Stacks · Punch and blades"],
   stagger: ["Critical Melee hits stagger", "Target's stopwatch stops for 2 s", "Punch and blades"],
   poise: ["1 Poise point per 2 Composure", "Ignore a Stagger or an interrupt", "Or cancel the phase multiplier on a failed Dodge"],
+  showstopper: ["Narrate your attack", "The GM rewards it: ×1.0 to ×1.5", "Its own damage multiplier"],
   "quick-change": ["Armor on or off mid-fight", "takes 5 seconds instead of 10", "Still counts as Recovery"],
   adrenaline: ["+2 Exertion at the start", "of every fight", "Never past your maximum"],
   "practice-roll": ["First check reroll each session", "costs 1 Reverence, not 2", "To-Hit, Dodge and GM checks"],

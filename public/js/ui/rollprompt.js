@@ -114,7 +114,7 @@ export function openPrompt(config) {
   // Roll real dice at the table and type in each face (like Codex's
   // "Enter Physical Dice"). Exertion chosen above still applies.
   node.querySelector("[data-physical]")?.addEventListener("click", () => {
-    const result = { option: staged, negateCore: negate, targetId: node.querySelector("[data-target]")?.value || config.selectedTarget || null };
+    const result = { option: staged, negateCore: negate, targetId: node.querySelector("[data-target]")?.value || config.selectedTarget || null, extra: config.readExtra?.(node) ?? null };
     closePrompt();
     config.onPhysical(result);
   });

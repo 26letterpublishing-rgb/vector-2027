@@ -21,6 +21,9 @@ const ICONS = {
   // A steady figure balanced on a point, with a shield of calm.
   poise: svg(`<path d="M32 6c10 4 18 4 22 4 0 22-8 38-22 48C18 48 10 32 10 10c4 0 12 0 22-4z" fill="currentColor" fill-opacity=".14"/>
     <circle cx="32" cy="20" r="4"/><path d="M32 24v14M22 30h20M32 38l-6 10M32 38l6 10"/><path d="M20 52h24" stroke-width="2"/>`),
+  // Showstopper: a spotlight on a star.
+  showstopper: svg(`<path d="M24 6h16l-4 10H28z" fill="currentColor" fill-opacity=".4"/><path d="M28 16L12 56h40L36 16z" fill="currentColor" fill-opacity=".12"/>
+    <path d="M32 30l3 7 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="currentColor"/><path d="M10 58h44" stroke-width="2"/>`),
   // Quick Change: a vest with a fast-forward arrow.
   "quick-change": svg(`<path d="M20 10l6 4h12l6-4 8 8-6 6v28H18V24l-6-6z" fill="currentColor" fill-opacity=".2"/><path d="M26 14l6 8 6-8"/><path d="M24 34l8 6-8 6zM34 34l8 6-8 6z" fill="currentColor"/>`),
   // Adrenaline: a heart with a jolt through it.

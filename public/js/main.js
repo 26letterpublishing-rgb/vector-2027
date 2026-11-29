@@ -1231,6 +1231,9 @@ function openDefensePrompt(p) {
   const target = combat.unit(p.targetId);
   const attacker = combat.unit(p.attackerId);
   const T = target.character;
+  // Showstopper: the GM judges the attacker's narration here (GM's screen only).
+  const show = !guest && combat.hasShowstopper(p) && p.showstopper == null;
+  const setShow = (extra) => { if (show) combat.setShowstopper(extra ?? 1); };
   openPrompt({
     kind: "defense",
     urgent: true, // red: the game is waiting for this player
@@ -1243,12 +1246,45 @@ function openDefensePrompt(p) {
       ["Phase", PHASE_NAMES[p.targetPhase] || p.targetPhase],
     ],
     note: "Beat the To-Hit to dodge. Double it and the attacker critically fails.",
+    extraHTML: show ? showstopperSliderHTML(attacker.character) : "",
+    readExtra: show ? readShowstopper : undefined,
     exertion: T.exertion.max > 0 ? { current: T.exertion.current, max: T.exertion.max } : null,
     core: coreInfo(T, "Dodge roll"),
     confirmLabel: "Roll for Me",
     cancelLabel: null,
-    onConfirm: ({ option, negateCore }) => { combat.chooseExertion(option, { negateCore }); app.sig = ""; },
-    onPhysical: ({ option, negateCore }) => { usePhysicalDice(p, "defense-roll"); combat.chooseExertion(option, { negateCore }); app.sig = ""; },
+    onMount: show ? bindShowstopperSlider : undefined,
+    onConfirm: ({ option, negateCore, extra }) => { setShow(extra); combat.chooseExertion(option, { negateCore }); app.sig = ""; },
+    onPhysical: ({ option, negateCore, extra }) => { setShow(extra); usePhysicalDice(p, "defense-roll"); combat.chooseExertion(option, { negateCore }); app.sig = ""; },
+  });
+}
+
+// Showstopper: the GM's slider, ×1.0 to ×1.5 in steps of 0.1.
+function showstopperSliderHTML(A) {
+  return `<div class="showstopper-block"><div class="skill-control-heading"><div><span>Showstopper</span><small>How well did ${escapeHtml(A.name)} narrate the attack? Bonus damage if it hits.</small></div><strong data-show-readout>×1.0</strong></div>
+    <input type="range" min="1" max="1.5" step="0.1" value="1" data-show aria-label="Showstopper multiplier"></div>`;
+}
+function readShowstopper(node) { return Number(node.querySelector("[data-show]")?.value || 1); }
+function bindShowstopperSlider(node) {
+  const input = node.querySelector("[data-show]");
+  input?.addEventListener("input", () => { node.querySelector("[data-show-readout]").textContent = `×${Number(input.value).toFixed(1)}`; });
+}
+
+// Showstopper with no GM Dodge window (a player's character defends, or a
+// rocket): the GM gets this popup before the damage.
+function openShowstopperPrompt(p) {
+  const A = combat.unit(p.attackerId).character;
+  openPrompt({
+    kind: "showstopper", urgent: true,
+    key: `showstopper:${p.attackerId}:${p.targetId}:${p.batchId}`,
+    kicker: "GM · Showstopper",
+    title: `${A.name} hits: how good was the narration?`,
+    target: "Pick a bonus for the damage. ×1.0 is no bonus.",
+    extraHTML: showstopperSliderHTML(A),
+    readExtra: readShowstopper,
+    onMount: bindShowstopperSlider,
+    confirmLabel: "Set the bonus",
+    cancelLabel: null,
+    onConfirm: ({ extra }) => { combat.setShowstopper(extra ?? 1); app.sig = ""; },
   });
 }
 
@@ -1462,9 +1498,11 @@ function syncPrompts() {
     if (promptKey() !== keyFor("damage")) openDamagePrompt(p);
   } else if (p?.type === "resolution" && (p.step === "poise-dodge" || p.step === "poise-hit") && controls(combat.unit(p.targetId)) && !paused) {
     if (promptKey() !== `poise:${p.attackerId}:${p.targetId}:${p.batchId}:${p.step}`) openPoisePrompt(p);
+  } else if (p?.type === "resolution" && p.step === "showstopper" && !guest && !paused) {
+    if (promptKey() !== `showstopper:${p.attackerId}:${p.targetId}:${p.batchId}`) openShowstopperPrompt(p);
   } else if (p?.type === "resolution" && p.step === "sidestep" && controls(combat.unit(p.targetId)) && !paused) {
     if (promptKey() !== `sidestep:${p.attackerId}:${p.targetId}:${p.batchId}`) openSidestepPrompt(p);
-  } else if (isPromptOpen("tohit") || isPromptOpen("defense") || isPromptOpen("damage") || isPromptOpen("poise") || isPromptOpen("sidestep")) closePrompt();
+  } else if (isPromptOpen("tohit") || isPromptOpen("defense") || isPromptOpen("damage") || isPromptOpen("poise") || isPromptOpen("sidestep") || isPromptOpen("showstopper")) closePrompt();
 }
 
 function watchHTML() {
@@ -3043,6 +3081,7 @@ function waitingText() {
     "poise-hit": [p.targetId, "SPEND POISE?"],
     sidestep: [p.targetId, "SIDESTEP?"],
   };
+  if (p.step === "showstopper") return { main: "WAITING · GM", sub: "SHOWSTOPPER" };
   const step = steps[p.step];
   if (step) return { main: `WAITING · ${name(step[0])}`, sub: step[1] };
   // Dice being rolled on another device.
