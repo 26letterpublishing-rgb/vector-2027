@@ -20,6 +20,7 @@ import { buy } from "../engine/advancement.js";
 import { cleanCharacter } from "../engine/charfile.js";
 import { CLOCK_KEY, newClock, loadClock, saveClock, clockMs, clockView, viewMs, isRunning, beginSession, pauseClock, resumeClock, passTime } from "../engine/playclock.js";
 import { placeOrder, deliverDue, wearItem, primeBill, primeAction } from "../engine/shop.js";
+import { drawWeapons, stockKey, readStock, shopView } from "../engine/weaponlottery.js";
 import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRating, sessionDrop, playerNetworkView, CREDIT_START, clampCredit, creditTick } from "../engine/network.js";
 
 // Reverence (from Spaceship Architect): a player meta-currency. Spend 2 to
@@ -97,7 +98,13 @@ export class LobbyHost {
 
   // ---- Cart Mart ----
   // The view of a character a player's device gets.
-  playerView(c) { return { ...c, network: playerNetworkView(c.network) }; }
+  // shopStock / shopNew: the weapons this campaign's Cart Mart sells, and
+  // the ones the latest Milestone added (the "NEW" sticker).
+  playerView(c) { return { ...c, network: playerNetworkView(c.network), ...shopView(this.weaponStock) }; }
+
+  // Cart Mart's weapon lottery (engine/weaponlottery.js): one stock per room.
+  get weaponStock() { return readStock(localStorage, this.code); }
+  set weaponStock(stock) { localStorage.setItem(stockKey(this.code), JSON.stringify(stock)); }
 
   deliverAll() {
     const now = this.clockNow;
@@ -129,7 +136,7 @@ export class LobbyHost {
   buy(playerId, cart) {
     const c = this.characters[playerId];
     if (!c) return this.send({ type: "shop-error", text: "Make a character first." }, playerId);
-    const result = placeOrder(c, cart, this.clockNow);
+    const result = placeOrder(c, cart, this.clockNow, undefined, { stock: new Set(shopView(this.weaponStock).shopStock) });
     if (!result.ok) return this.send({ type: "shop-error", text: result.error }, playerId);
     this.save();
     this.send({ type: "order-placed", order: result.order, orders: result.orders, character: this.playerView(c), clock: clockView(this.clock) }, playerId);
@@ -176,7 +183,7 @@ export class LobbyHost {
   async claimRoom(wanted) {
     const { code, gmToken } = await post("/api/room", wanted ? { code: wanted } : {});
     if (wanted && code !== wanted) {
-      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`]) {
+      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, stockKey]) {
         const value = localStorage.getItem(key(wanted));
         if (value != null) localStorage.setItem(key(code), value);
       }
@@ -234,6 +241,14 @@ export class LobbyHost {
   milestoneComplete(rng = Math.random) {
     const n = this.milestones + 1;
     localStorage.setItem(this.milestoneKey, String(n));
+    // Cart Mart's weapon lottery: new weapons join the shop.
+    const draw = drawWeapons(this.weaponStock, n, { rng });
+    this.weaponStock = draw.stock;
+    this.newWeapons = draw.picks;
+    if (draw.picks.length) {
+      const text = `🛒 New at Cart Mart: ${draw.picks.map((p) => p.name).join(" and ")}!`;
+      for (const p of this.players) this.send({ type: "message", text }, p.id);
+    }
     for (const c of Object.values(this.characters)) {
       // Not offered twice: Abilities waiting in an earlier, unanswered milestone stay out.
       // (Left out of the draw, but not counted as owned: an Ability that
@@ -340,7 +355,7 @@ export class LobbyHost {
   // ---- Campaign files (Jason, 2026-11-29) ----
   // Everything this room keeps on the GM's computer, for engine/campaignfile.js.
   campaignData({ npcs = [], commandWindowBonus = 0 } = {}) {
-    return { room: this.code, characters: this.characters, clock: this.clock, milestones: this.milestones, npcs, commandWindowBonus };
+    return { room: this.code, characters: this.characters, clock: this.clock, milestones: this.milestones, npcs, commandWindowBonus, weaponStock: this.weaponStock };
   }
 
   // Replace this room's campaign with one read from a file (readCampaignFile).
@@ -351,6 +366,7 @@ export class LobbyHost {
     this.loadRequests = {};
     this.save();
     localStorage.setItem(this.milestoneKey, String(campaign.milestones));
+    this.weaponStock = campaign.weaponStock;
     this.clock = { ...campaign.clock, runningSince: null };
     this.saveClock(); // also delivers anything due, tells the players and redraws
   }

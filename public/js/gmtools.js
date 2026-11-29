@@ -488,7 +488,8 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
     const n = h.milestones + 1;
     if (!confirm(`Milestone ${n} complete? Every player chooses one of three abilities or ${n} XP.`)) return;
     h.milestoneComplete();
-    say(`Milestone ${n} complete! Every player is choosing a reward.`);
+    const fresh = (h.newWeapons || []).map((p) => `${p.name}${p.forced ? " (gap filler)" : ""}`);
+    say(`Milestone ${n} complete! Every player is choosing a reward.${fresh.length ? ` New at Cart Mart: ${fresh.join(", ")}.` : ""}`);
   });
 
   // Prompt & Give & Message

@@ -219,6 +219,11 @@ export function openShop() {
   openCartMart({
     character: () => (guest ? lobbyClient?.character : shopper),
     fixedDeliverySeconds: exploreShop() ? EXPLORE_DELIVERY_MS / 1000 : null,
+    // Campaign: the weapons the lottery has put on sale. Explore Features: all.
+    stock: () => {
+      const c = guest ? lobbyClient?.character : null;
+      return Array.isArray(c?.shopStock) ? { ids: new Set(c.shopStock), fresh: new Set(c.shopNew || []) } : null;
+    },
     clockMs: shopClockMs,
     clockRunning: () => (guest ? Boolean(lobbyClient?.clock?.running) : true),
     checkout: (cart) => {

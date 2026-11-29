@@ -9,6 +9,7 @@ import { NETWORK_STATS, newNetwork, randomProfile, rng, hashSeed, creditTick, pl
 import { loadClock, saveClock, clockMs, clockView, holdForFight, formatPlayTime, formatCountdown } from "./engine/playclock.js";
 import { placeOrder, deliverDue, primeBill, primeAction, catalogItem, wearItem, wornItems, wornArmor, holsteredGuns, HOLSTER_SLOTS, CARRY_SLOTS, slotFits, HOLSTER_NAMES, ammoCount, diceLabel } from "./engine/shop.js";
 import { ARMOR_SLOTS, SLOT_NAMES, armorTrack, hitArmor } from "./engine/armor.js";
+import { readStock, shopView } from "./engine/weaponlottery.js";
 import { openCartMart, cartMartOrderPlaced, cartMartPrimeDone, cartMartError, cartMartRefresh, showDroneDelivery, cartMartLogoSVG, cartMartWordmark, cartMartArt, armorChipsHTML } from "./ui/cartmart.js";
 import { networkProfileHTML, startProfileFx } from "./ui/networkprofile.js";
 import { Combat, diceText, fmt, rocketFlightSeconds } from "./engine/combat.js";
@@ -276,12 +277,15 @@ function fightPrime(playerId, message) {
   mirrorShop(playerId, c);
   host.toPlayers({ type: "prime-done", action: message.action, character: playerViewOf(c), clock: clockView(playClock) }, playerId);
 }
-export const playerViewOf = (c) => ({ ...c, network: playerNetworkView(c.network) });
+// In an encounter the room's Cart Mart stock (weapon lottery) rides along.
+const roomStock = () => (ENCOUNTER?.code ? readStock(localStorage, ENCOUNTER.code) : null);
+export const playerViewOf = (c) => ({ ...c, network: playerNetworkView(c.network), ...(roomStock() ? shopView(roomStock()) : {}) });
 function fightBuy(playerId, cart) {
   const roster = readRoster();
   const c = roster[playerId];
   if (!c) return host.toPlayers({ type: "shop-error", text: "No character found for you." }, playerId);
-  const result = placeOrder(c, cart, clockMs(playClock));
+  const stock = roomStock();
+  const result = placeOrder(c, cart, clockMs(playClock), undefined, stock ? { stock: new Set(shopView(stock).shopStock) } : {});
   if (!result.ok) return host.toPlayers({ type: "shop-error", text: result.error }, playerId);
   writeRoster(roster);
   mirrorShop(playerId, c);

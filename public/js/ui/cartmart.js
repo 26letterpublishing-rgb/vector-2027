@@ -9,6 +9,8 @@
 //   clockRunning() whether it is running (deliveries wait while paused)
 //   checkout(cart)  send [{ id, qty }]; answer with cartMartOrderPlaced / cartMartError
 //   prime(action, answers)  "join" | "cancel" | "survey"; answer with cartMartPrimeDone / cartMartError
+//   stock()       in a campaign: { ids, fresh } (weapon ids on sale, and the
+//                 ones with a "NEW" sticker); null = every weapon (Explore Features)
 // }
 import { CATALOG, catalogItem, cartTotal, cartPackages, deliveryLabel, swatchPaint, PRIME, PRIME_QUESTIONS, primeUnlocked, deliveryMs } from "../engine/shop.js";
 import { formatCountdown } from "../engine/playclock.js";
@@ -170,8 +172,15 @@ function nav() {
 // becomes a category; an icon is looked up, with a cheerful default.
 const CATEGORY_ICONS = { Armor: "🛡️", Apparel: "👕", Weapons: "🔫", Ammo: "📦", Electronics: "📱", Food: "🍔", Tools: "🔧", Medical: "🩹", Home: "🛋️", Toys: "🧸" };
 const SLOT_ICONS = { head: "⛑️", chest: "🦺", arms: "💪", legs: "🦵" };
+// What this shop sells: everything, except weapons the campaign's lottery
+// hasn't added yet.
+function shopItems() {
+  const stock = app.adapter.stock?.();
+  return CATALOG.filter((i) => !i.blackMarket && (!i.weapon || !stock?.ids || stock.ids.has(i.id)));
+}
+const isNew = (item) => Boolean(item.weapon && app.adapter.stock?.()?.fresh?.has(item.id));
 function categories() {
-  const shop = CATALOG.filter((i) => !i.blackMarket);
+  const shop = shopItems();
   const byType = [...new Set(shop.map((i) => i.category))].map((name) => ({ key: `cat:${name}`, name, icon: CATEGORY_ICONS[name] || "🛍️", items: shop.filter((i) => i.category === name) }));
   const bySlot = ["head", "chest", "arms", "legs"].filter((s) => shop.some((i) => i.slot === s))
     .map((s) => ({ key: `slot:${s}`, name: SLOT_NAMES[s], icon: SLOT_ICONS[s], items: shop.filter((i) => i.slot === s) }));
@@ -199,12 +208,12 @@ function storeHTML() {
   const cats = [all, ...byType, ...bySlot];
   const current = cats.find((c) => c.key === app.category) || all;
   const q = app.query.trim().toLowerCase();
-  const items = CATALOG.filter((i) => !i.blackMarket && inCategory(i, current.key) && (!q || `${i.name} ${i.category} ${SLOT_NAMES[i.slot] || ""} ${i.blurb}`.toLowerCase().includes(q)));
+  const items = shopItems().filter((i) => inCategory(i, current.key) && (!q || `${i.name} ${i.category} ${SLOT_NAMES[i.slot] || ""} ${i.blurb}`.toLowerCase().includes(q)));
   const cards = items.map((i) => {
     const pick = pickOf(i);
     const inCart = app.cart.get(`${i.id}|${pick}`) || 0;
     return `<article class="cm-card">
-      <div class="cm-card-art">${artOf(i, pick)}<span class="cm-prime ${isPrime() ? "member" : ""}">${isPrime() ? "✦ prime" : "⚡ Drone"}</span></div>
+      <div class="cm-card-art">${artOf(i, pick)}${isNew(i) ? `<span class="cm-new">NEW!</span>` : ""}<span class="cm-prime ${isPrime() ? "member" : ""}">${isPrime() ? "✦ prime" : "⚡ Drone"}</span></div>
       <h3>${escapeHtml(i.name)}</h3>
       <div class="cm-slot">${i.tag ? escapeHtml(i.tag) : escapeHtml(SLOT_NAMES[i.slot] || "")} ${i.slot && i.slot !== "holster" ? `<span class="cm-pts">${armorChipsHTML(i.armor)}</span>` : ""}</div>
       <div class="cm-stars">★★★★★ <small>${reviews(i.id).toLocaleString()}</small></div>

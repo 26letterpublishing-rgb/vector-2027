@@ -331,4 +331,5 @@ body.reduced .cm-deliv-drone, body.reduced .cm-deliv-box, body.reduced .cm-tethe
 .cm-tile-icon { position: absolute; top: 6px; left: 8px; font-size: 15px; }
 .cm-tile b { font-size: 13px; } .cm-tile small { font-size: 11px; color: #565959; }
 .cm-list-title { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; }
-.cm-list-title small { font-size: 12px; font-weight: 600; color: #565959; }
+.cm-list-title small { font-size: 12px; font-weight: 600; color: #565959; }/* Weapon lottery: a weapon the latest Milestone added. */
+.cm-new { position: absolute; right: 6px; top: 6px; padding: 2px 8px; border-radius: 999px; background: #ffd23f; color: #5a3b00; font: 900 11px Arial, sans-serif; letter-spacing: .04em; transform: rotate(6deg); box-shadow: 0 1px 3px rgba(0,0,0,.25); }

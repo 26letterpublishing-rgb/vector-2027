@@ -56,6 +56,16 @@ export function lotteryBalls({ tier, strange }, m) {
 
 export const freshStock = () => ({ milestone: 0, added: [] });
 
+// Where the GM's computer keeps a room's stock (localStorage), and what a
+// player's device is told about it (on their character view).
+export const stockKey = (code) => `vector.weaponStock.${code}`;
+export function readStock(storage, code) {
+  try { return cleanStock(JSON.parse(storage.getItem(stockKey(code)) || "null")); } catch { return freshStock(); }
+}
+export function shopView(stock) {
+  return { shopStock: [...stockIds(stock)], shopNew: [...newIds(stock)] };
+}
+
 // A stock read from storage or a file, cleaned up.
 export function cleanStock(raw) {
   const stock = freshStock();

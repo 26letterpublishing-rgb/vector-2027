@@ -94,3 +94,13 @@ test("a campaign's Cart Mart only sells weapons in stock", () => {
   // Explore Features (no stock): everything.
   assert.equal(placeOrder(c, [{ id: "bearkiller", qty: 1 }], 0, () => "z").ok, true);
 });
+
+test("the campaign file keeps the weapon stock (old files start with the standard weapons)", async () => {
+  const { campaignFile, readCampaignFile } = await import("../public/js/engine/campaignfile.js");
+  const stock = { milestone: 2, added: [{ id: "bearkiller", n: 1 }, { id: "katana", n: 2, forced: true }] };
+  const back = readCampaignFile(JSON.stringify(campaignFile({ weaponStock: stock }))).campaign;
+  assert.deepEqual(back.weaponStock, stock);
+  const old = campaignFile({});
+  delete old.weaponStock;
+  assert.deepEqual(readCampaignFile(JSON.stringify(old)).campaign.weaponStock, freshStock());
+});
