@@ -2245,6 +2245,52 @@ Approved in the "Damage Dice Abilities" sheet. Balls cap at 8 (Jason).
 - Ability cards on the Abilities tab use their Attribute's colour. Old
   placeholder "Ability 1" picks stay as they are (no effect).
 
+## Mech (2026-11-29, rules agreed, not built yet)
+Jason's notes plus his answers. Something you "wear" that replaces your
+combat options.
+- **Getting one:** Mechs have their own character icons. Equip one before a
+  fight, or the GM places one as a set piece in the arena. Bought from Cart
+  Mart or placed by the GM. **Anyone** can climb into an empty Mech.
+- **Enter Mech / Exit Mech:** 3/3/3 s each.
+- **Board:** 1 hex, but it fills the whole hex (drawn a bit bigger than the
+  hex). No one else can stand on its hex.
+- **Pilot at 0 HP:** stays inside; the Mech just stops.
+- **Armor:** in front of the pilot's own armor, in the listed order:
+  T25 ×10, S100 ×1, T100 ×1, S50 ×10, S25 ×30 (T = △ Shield, S = □ Shell).
+  When it's all broken, hits go to the pilot's worn armor, then HP.
+- **Can't Dodge.** Attacks on it roll To-Hit vs **10 + the pilot's
+  Ordnance**.
+- **Move Speed 1** while inside.
+- **Only Mech actions** (plus Move, Hold, Exit Mech). Every Mech weapon uses
+  **Ordnance** (To-Hit and phase speed). Damage is still ×PER (guns, rockets)
+  or ×STR (sword).
+- **Speed:** on Mech actions only (not Enter/Exit), the pilot keeps only ¼
+  of their 235-point phase reduction.
+- **Electric damage** (no sources yet; build the rule): against a Mech ×2
+  damage and a 2 s Stagger (Poise can ignore it as normal).
+- **Triple Rockets:** 3/2/1 s, range 7, one To-Hit (adds Ordnance) vs 6. Each of
+  3 rockets lands on a random hex 0–3 from the target hex; a failed To-Hit
+  first moves the target hex to a random one 2–4 away. Each rocket deals
+  2d12 × PER ÷ 3: centre 100%, 1 hex 50% (pushed back 1 hex), nothing
+  further. Blasts are separate, so overlaps stack. Rack of 3 volleys (9
+  rockets); after a volley, 7 s later the next volley loads in the
+  background (other actions allowed). The Mech carries 15 rockets, bought
+  and loaded outside combat; it starts each fight with them.
+- **Minigun:** 1–3 targets in a 60° cone in front, range 7, line of sight.
+  2.5 s Prep, three 0.5 s Execution bursts, 3 s Recovery. To-Hit +1 for 3
+  targets, +3 for 2, +5 for 1. No Aim. Each burst rolls its own To-Hit vs
+  that target's Dodge; a hit lands 5 separate 1d6 × PER hits (each meets
+  armor on its own). Bursts: 3 targets → one each; 2 targets → 1st, 2nd,
+  1st; 1 target → all three. 10 rounds per burst, magazine 150. At 0, it
+  reloads in the background for 60 s (no spare ammo needed).
+- **Laser Sword:** 1.5/0.5/3.5 s (the Katana's), +5 To-Hit, reach 2 hexes,
+  6d8 × STR, skips every △ Shield (□ Shells still block). Dash option: +3 s
+  Prep, pick a hex up to 5 away and fly there, then pick a target within 2
+  hexes of the landing; +4 To-Hit and double damage dice.
+- **Rocket Feet:** a Move to a hex you pick: 3 s Prep, Move Speed 10, 3 s
+  Recovery. Walls block it as normal.
+- Name, Karma price and delivery: Claude Code to suggest.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed
