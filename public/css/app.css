@@ -222,6 +222,16 @@ body.reduced .aim-arrow, body.reduced .map-zone.aiming .map { animation: none; }
 .fx-slash { animation: slashFx .5s ease-out forwards; }
 @keyframes slashFx { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
 .fx-rocket .flame { animation: flicker .08s linear infinite alternate; }
+/* Mechs (2026-11-29): the Laser Sword's cyan arc; empty Mechs sit a little dim;
+   a piloted Mech's ring sits wider than a person's. */
+.fx-slash.laser .edge { stroke: rgba(34, 211, 238, .95); stroke-width: 9; filter: drop-shadow(0 0 10px #22d3ee); }
+.fx-slash.laser { transform-box: fill-box; }
+.mech-empty { opacity: .88; filter: saturate(.75); }
+.token.in-mech .token-ring { r: 27px; }
+.mech-picks { display: grid; gap: 6px; margin: 6px 0; }
+.mech-pick { display: flex; gap: 8px; align-items: center; }
+.mech-pick small { opacity: .7; }
+.mech-dash-btn { width: 100%; margin: 6px 0; padding: 8px; border-radius: 10px; }
 @keyframes flicker { to { opacity: .55; } }
 .fx-smoke.trail { fill: #9ca3af; opacity: .55; }
 .fx-explosion .ball { fill: #f97316; opacity: .9; transform-box: fill-box; transform-origin: center; animation: boomBall .9s cubic-bezier(.1, .8, .3, 1) forwards; }

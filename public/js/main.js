@@ -2,7 +2,7 @@
 // One tester runs both sides: GM view controls OP Johnson (NPC), the
 // John Doe view controls John (PC). Both views share one combat.
 import { PhysicalDiceRoller } from "./dice-roller.js";
-import { CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES } from "./engine/config.js";
+import { CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECH_WEAPONS } from "./engine/config.js";
 import { SKILL_TEXT, skillFamily } from "./engine/creation.js";
 import { insightTier, MAX_TIER, INSIGHT_LEVELS } from "./engine/insight.js";
 import { NETWORK_STATS, newNetwork, randomProfile, rng, hashSeed, creditTick, playerNetworkView } from "./engine/network.js";
@@ -19,9 +19,11 @@ import {
 import { hasAbility, abilityInfo, fusePartners, poiseMax, STAGGER_SECONDS, drawWithLocks, SPRINT, rerollCost, ownsAbility, QUICK_CHANGE_SECONDS, lottery, clampStrike, savedStrikes, isPlainStrike, strikeEffects, STRIKE_RULES } from "./engine/abilities.js";
 import { openVendingMachine } from "./ui/vending.js";
 // Move and Sprint pick a hex the same way.
-const isMoveId = (id) => id === "move" || id === "sprint";
+const isMoveId = (id) => id === "move" || id === "sprint" || id === "rocket-feet";
+// Mech actions that pick a hex on the map first (Triple Rockets, a Laser Sword dash).
+const isHexPickId = (id) => id === "rocket" || id === "mech-rockets" || id === "laser-dash";
 import { newEndless, endlessHTML, takeReward, fastForward } from "./ui/endless.js";
-import { createBoard, hexCenter, sameHex, clampArena, ARENA_PRESETS, ARENA_LIMITS, arenaPreset } from "./engine/hexgrid.js";
+import { createBoard, hexCenter, sameHex, hexDistance, clampArena, ARENA_PRESETS, ARENA_LIMITS, arenaPreset } from "./engine/hexgrid.js";
 import { HexMap } from "./ui/map.js";
 import { ringSVG, rotationFor, markIconSVG, isUrgent } from "./ui/rings.js";
 import { ratingForDice } from "./engine/dice.js";
@@ -315,9 +317,15 @@ function handleIntent(seat, { action, args = {} }) {
   if (action === "choose") {
     const choice = args.choice || {};
     if (args.unitId !== seat) error = "That is not your fighter.";
-    else if (!["punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "stand", "prone"].includes(choice.id)) error = "Unknown action.";
+    else if (!["punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet"].includes(choice.id)) error = "Unknown action.";
     else {
       const clean = { id: choice.id };
+      // Mech actions (the engine re-checks everything).
+      const hexArg = (h) => (h && Number.isInteger(h.col) && Number.isInteger(h.row) ? { col: h.col, row: h.row } : null);
+      if (choice.id === "mech-enter" && typeof choice.mechId === "string") clean.mechId = choice.mechId;
+      if (choice.id === "mech-rockets" && hexArg(choice.targetHex)) clean.targetHex = hexArg(choice.targetHex);
+      if (choice.id === "laser" && hexArg(choice.dashHex)) clean.dashHex = hexArg(choice.dashHex);
+      if (choice.id === "minigun" && Array.isArray(choice.targets)) clean.targets = choice.targets.filter((t) => typeof t === "string").slice(0, 3);
       if (choice.id === "armor") {
         if (typeof choice.slot === "string") clean.slot = choice.slot;
         if (typeof choice.uid === "string") clean.uid = choice.uid;
@@ -540,6 +548,13 @@ function onHexTap(hex) {
   const s = combat.state;
   if (s.status === "setup") {
     if (app.view !== "gm") return;
+    // GM tool: put an empty Mech on a hex (tap it again to take it away).
+    if (app.tool === "mech") {
+      const here = combat.mechAt(hex);
+      if (here) combat.removeMech(here.id); else combat.placeMech(hex, { color: app.mechColor || "Grey" });
+      app.sig = "";
+      return;
+    }
     combat.place(app.placing, hex);
     // Then move on to the next fighter that isn't on the map yet.
     const next = FIGHTER_IDS.find((id) => !combat.unit(id).pos);
@@ -558,6 +573,25 @@ function onHexTap(hex) {
     openRocketPrompt(p.unitId, hex);
     return;
   }
+  // Mech: Triple Rockets. Tap a hex, then tap it again (Confirm) to fire.
+  if (app.sel?.actionId === "mech-rockets" && p?.type === "decision" && p.unitId === app.sel.unitId) {
+    if (app.sel.destHex && sameHex(app.sel.destHex, hex)) {
+      const result = combat.choose(p.unitId, { id: "mech-rockets", targetHex: { col: hex.col, row: hex.row } });
+      if (!result.ok) combat.log(result.error, { kind: "warn", unitId: p.unitId });
+      else app.sel = null;
+    } else app.sel = { ...app.sel, destHex: hex };
+    app.sig = "";
+    return;
+  }
+  // Mech: the Laser Sword's dash. Tap where to land, then pick the target.
+  if (app.sel?.actionId === "laser-dash" && p?.type === "decision" && p.unitId === app.sel.unitId) {
+    const why = combat.dashOk(combat.unit(p.unitId), hex);
+    if (why) { combat.log(why, { kind: "warn", unitId: p.unitId }); app.sig = ""; return; }
+    app.sel = { ...app.sel, destHex: hex };
+    app.sig = "";
+    openLaserPrompt(p.unitId, hex);
+    return;
+  }
   if (isMoveId(app.sel?.actionId) && p?.type === "decision" && p.unitId === app.sel.unitId) {
     const unit = combat.unit(p.unitId);
     if (sameHex(combat.hexOf(unit), hex)) return;
@@ -570,7 +604,9 @@ function onHexTap(hex) {
     }
     // Heights: find the route (around walls if needed). A hex that can't be
     // reached is refused.
-    const plan = combat.planMoveFor(unit, hex);
+    const blocked = combat.hexBlockedFor(unit, hex);
+    if (blocked) { combat.log(`${unit.character.name} can't stop there: ${blocked}.`, { kind: "warn", unitId: unit.id }); app.sig = ""; return; }
+    const plan = combat.planMoveFor(unit, hex, app.sel.actionId === "rocket-feet");
     if (!plan) {
       combat.log(`${unit.character.name} can't get there: it's walled off or too steep${(unit.character.skills?.Athletics || 0) < 3 ? " (a 3-level climb needs Athletics 3)" : ""}.`, { kind: "warn", unitId: unit.id });
       app.sig = "";
@@ -663,14 +699,21 @@ function renderAimCallout() {
   if (!zone) return;
   let tip = $("aimCallout");
   const p = combat.state.pending;
-  const aiming = app.sel?.actionId === "rocket" && p?.type === "decision" && p.unitId === app.sel.unitId && !isPromptOpen();
+  const aiming = isHexPickId(app.sel?.actionId) && p?.type === "decision" && p.unitId === app.sel.unitId && !isPromptOpen();
   zone.classList.toggle("aiming", aiming);
   if (!aiming) { tip?.remove(); return; }
+  const text = {
+    rocket: "to fire the rocket there (one you can see · the blast reaches 3 hexes)",
+    "mech-rockets": app.sel.destHex ? "then tap it again (Confirm) to fire 3 rockets" : "to fire 3 rockets there (each lands up to 3 hexes from it)",
+    "laser-dash": "to dash there (up to 5 hexes), then pick who to strike",
+  }[app.sel.actionId];
+  if (tip && tip.dataset.for !== `${app.sel.actionId}:${Boolean(app.sel.destHex)}`) { tip.remove(); tip = null; }
   if (!tip) {
     tip = document.createElement("div");
     tip.id = "aimCallout";
     tip.className = "aim-callout";
-    tip.innerHTML = `<div class="aim-bubble"><b>🎯 Now tap a hex on the map</b><span>to fire the rocket there (one you can see · the blast reaches 3 hexes)</span><button type="button" data-aim-cancel>Cancel</button></div><div class="aim-arrow">⬇</div>`;
+    tip.dataset.for = `${app.sel.actionId}:${Boolean(app.sel.destHex)}`;
+    tip.innerHTML = `<div class="aim-bubble"><b>🎯 Now tap a hex on the map</b><span>${text}</span><button type="button" data-aim-cancel>Cancel</button></div><div class="aim-arrow">⬇</div>`;
     tip.querySelector("[data-aim-cancel]").addEventListener("click", () => { app.sel = null; app.sig = ""; });
     zone.appendChild(tip);
   }
@@ -734,6 +777,7 @@ const TOOL_HELP = {
   doorway: "Click on a wall to cut an open doorway there: a gap anyone can walk through.",
   room: "Drag from one corner to the opposite corner: four straight walls go all the way round (a house). Then click a wall with Door or Doorway.",
   erase: "Click or drag across walls, doors or doorways to remove them.",
+  mech: "Tap a hex to park an empty Titan Frame Mk I there (tap it again to take it away). Anyone next to it can climb in; a fighter placed on it starts the fight inside.",
 };
 function terrainToolsHTML() {
   const raised = Object.keys(board.heights || {}).length;
@@ -751,6 +795,8 @@ function terrainToolsHTML() {
     <span class="sub">Walls <small>${wallSummary}</small></span>
     <div class="arena-opts">${opt("wall", "▬ Wall", "drag a line")}${opt("room", "⌂ Room", "drag a box")}${opt("door", "▯ Door", "click a wall")}${opt("doorway", "▭ Doorway", "click a wall")}${opt("erase", "✕ Erase", "click / drag")}
       <button type="button" class="arena-opt" data-clear-walls ${walls.length ? "" : "disabled"}><b>Clear walls</b><small>remove all</small></button></div>
+    <span class="sub">Set pieces <small>${(combat.state.mechs || []).length} Mech${(combat.state.mechs || []).length === 1 ? "" : "s"}</small></span>
+    <div class="arena-opts">${opt("mech", "🤖 Mech", "tap a hex")}</div>
     <div class="arena-opts">${opt("", "Off", "place fighters")}</div>
     <small class="sub">${tool ? TOOL_HELP[tool] + " " : ""}Climbing 1 level is free, 2 levels +4 move, 3 levels +8 move and Athletics 3; 4 is a wall. Walls block moves and punches; moves go around them. Punches reach only within 1 level.</small></div>`;
 }
@@ -790,7 +836,7 @@ function setupHTML() {
     <div class="hint">Click <b>Begin Combat</b> above the ring when ready.</div>`;
 }
 
-const ACTION_NAMES = { punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor", tackle: "Tackle", stand: "Stand Up", prone: "Prone" };
+const ACTION_NAMES = { punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor", tackle: "Tackle", stand: "Stand Up", prone: "Prone", "mech-enter": "Enter Mech", "mech-exit": "Exit Mech", "mech-rockets": "Triple Rockets", minigun: "Minigun", laser: "Laser Sword", "rocket-feet": "Rocket Feet" };
 const actionName = (id) => ACTION_NAMES[id] || "Action";
 
 function phaseRows(timing, current = null, elapsedInPhase = 0) {
@@ -833,7 +879,7 @@ function previewActionId(unit, actions) {
 function previewRowHTML(unit, actionId) {
   const timing = combat.previewTiming(unit.id, actionId, isMoveId(actionId) ? app.sel?.dest : null);
   const dest = isMoveId(actionId) && app.sel?.dest;
-  const extra = dest ? ` · ${fmt(timing.execution.seconds * moveSpeed(unit.character) / CONFIG.secondsPerMoveSpeed, 1)} hex` : "";
+  const extra = dest ? ` · ${fmt(timing.execution.seconds * combat.moveSpeedOf(unit, actionId === "rocket-feet") / CONFIG.secondsPerMoveSpeed, 1)} hex` : "";
   return swRowHTML(timing, actionName(actionId), { moveNoDest: isMoveId(actionId) && !dest, extra });
 }
 
@@ -873,16 +919,30 @@ function decisionHTML(unit) {
   if (app.sel.actionId === "stand") hint = `<b>Tap Stand Up again</b> to get up (${fmt(TACKLE_RULES.standSeconds, 1)}s, counts as Recovery: hits on you are ×2).`;
   if (app.sel.actionId === "prone") hint = `<b>Tap Prone again</b> to lie down (${fmt(PRONE_RULES.dropSeconds, 1)}s, counts as Recovery). Prone: shots from ${PRONE_RULES.gunMinDistance}+ hexes get ${PRONE_RULES.gunToHit} To-Hit against you, some guns (like sniper rifles) shoot better from the ground, but Melee gets −${-TACKLE_RULES.proneMeleeDefense} Defense and you must Stand Up to move.`;
   if (app.sel.actionId === "rocket") hint = "<b>Tap a hex on the map</b> to fire the rocket at (one you can see). The blast reaches 3 hexes around it.";
+  // Inside a Mech (Jason, 2026-11-29).
+  const mech = combat.mechOf(unit);
+  if (mech && !app.sel.actionId) {
+    const rk = actions.find((a) => a.id === "mech-rockets");
+    const mg = actions.find((a) => a.id === "minigun");
+    hint = `🤖 <b>${escapeHtml(mech.name)}</b> · can't Dodge (attacks need ${combat.mechDefense(unit)}) · Move Speed 1 · Rockets ${rk.rack} in the rack + ${rk.spare} spare${mech.rackReloadAt != null ? " (loading…)" : ""} · Minigun ${mg.mag}/150${mech.magReloadAt != null ? " (reloading…)" : ""}`;
+  }
+  if (app.sel.actionId === "mech-rockets") hint = app.sel.destHex
+    ? "<b>Tap the green Confirm hex</b> (or Triple Rockets again) to fire. Each of the 3 rockets lands up to 3 hexes from it."
+    : "<b>Tap a hex on the map</b> to fire 3 rockets at (one you can see). Each lands up to 3 hexes from it: 2d12 × PER ÷ 3, centre 100%, 1 hex 50%.";
+  if (app.sel.actionId === "laser-dash") hint = "<b>Tap where to land</b> (up to 5 hexes, a hex you can see). Then pick someone within 2 hexes of it.";
+  if (app.sel.actionId === "mech-enter") hint = `<b>Tap Enter Mech again</b> to climb in (${fmt(combat.previewTiming(unit.id, "mech-enter").total, 1)}s).`;
+  if (app.sel.actionId === "mech-exit") hint = `<b>Tap Exit Mech again</b> to climb out onto a free hex next to it (${fmt(combat.previewTiming(unit.id, "mech-exit").total, 1)}s).`;
   if (app.sel.actionId === "reload") hint = `<b>Tap Reload again</b> to reload (${fmt(combat.previewTiming(unit.id, "reload").total, 2)}s, counts as Recovery: hits on you are ×2).`;
   if (app.sel.actionId === "draw") hint = `<b>Tap Draw again</b> to draw now (${fmt(combat.previewTiming(unit.id, "draw").total, 2)}s, counts as Recovery). Drawing early means your Fire Gun shots won't add draw time to Preparation.`;
   if (isMoveId(app.sel.actionId)) {
     const plan = app.sel.plan;
-    const doorHexes = plan?.doors ? plan.doors * 1.5 * moveSpeed(unit.character) / CONFIG.secondsPerMoveSpeed : 0;
+    const doorHexes = plan?.doors ? plan.doors * 1.5 * combat.moveSpeedOf(unit, app.sel.actionId === "rocket-feet") / CONFIG.secondsPerMoveSpeed : 0;
     const climbing = plan ? Math.max(0, plan.extra - doorHexes) : 0;
     const climb = (climbing > 0.05 ? ` Includes <b>+${fmt(climbing, 0)} climbing</b> (2 levels up +4, 3 up +8).` : "")
       + (plan?.doors ? ` Opens <b>${plan.doors} door${plan.doors === 1 ? "" : "s"}</b>: +${fmt(plan.doors * 1.5, 1)}s.` : "");
     const around = plan?.routed ? " The route goes around walls or steep ground." : "";
-    hint = app.sel.dest ? `<b>Tap the green Confirm hex</b> (or Move again) to go. Move Speed ${moveSpeed(unit.character)} = ${CONFIG.secondsPerMoveSpeed}s per ${moveSpeed(unit.character)} hex.${climb}${around}` : "Tap a hex on the map for the destination.";
+    const spd = combat.moveSpeedOf(unit, app.sel.actionId === "rocket-feet");
+    hint = app.sel.dest ? `<b>Tap the green Confirm hex</b> (or ${actionName(app.sel.actionId)} again) to go. Move Speed ${spd} = ${CONFIG.secondsPerMoveSpeed}s per ${spd} hex.${climb}${around}` : `Tap a hex on the map for the destination.${app.sel.actionId === "rocket-feet" ? " Rocket Feet: Move Speed 10, +3 s Preparation, +3 s Recovery." : ""}`;
   }
   return `
     <div class="turn-row"><span class="prompt">${escapeHtml(unit.character.name)} · choose an action</span><span class="secs" data-live="cmd">${p.commandTotal == null ? "no limit" : ""}</span></div>
@@ -1116,6 +1176,97 @@ function openTacklePrompt(unitId) {
       if (!result.ok) combat.log(result.error, { kind: "warn" });
     },
     onCancel: () => { app.sel = null; app.sig = ""; },
+  });
+}
+
+// ---------- Mech windows (Jason, 2026-11-29) ----------
+// Minigun: tick 1 to 3 targets in the 60° cone. The order you tick them is
+// the burst order (2 targets: 1st, 2nd, 1st).
+function openMinigunPrompt(unitId) {
+  const unit = combat.unit(unitId);
+  const c = unit.character;
+  const option = combat.availableActions(unitId).find((a) => a.id === "minigun");
+  if (!option?.enabled) { app.sel = null; app.sig = ""; return; }
+  const w = MECH_WEAPONS["mech-minigun"];
+  const timing = combat.previewTiming(unitId, "minigun");
+  const boxes = option.targets.map((id, i) => {
+    const u = combat.unit(id);
+    const d = hexDistance(combat.hexOf(unit), combat.hexOf(u));
+    return `<label class="vector-roll-option mech-pick"><input type="checkbox" data-mg="${escapeHtml(id)}" ${i === 0 ? "checked" : ""}> ${escapeHtml(u.character.name)} <small>${d} hex${d === 1 ? "" : "es"} away${combat.inMech(u) ? " · in a Mech (no Dodge)" : ""}</small></label>`;
+  }).join("");
+  openPrompt({
+    kind: "attack",
+    key: `attack:${unitId}`,
+    kicker: "Mech · Minigun",
+    title: "Minigun",
+    timingHTML: swRowHTML(timing, "Minigun"),
+    target: "Tick 1 to 3 targets that fit inside one 60° cone (the Mech turns to aim).",
+    lines: [
+      ["To-Hit", `DEX ${diceText(attributeDice(c, "DEX"))} · keep 2 + Ordnance ${c.skills.Ordnance || 0} · 3 targets +1 · 2 targets +3 · 1 target +5 · no Aim`],
+      ["Bursts", "Three 0.5 s bursts, each its own To-Hit vs Dodge (3 targets: one each · 2: 1st, 2nd, 1st · 1: all three)"],
+      ["Damage", "Each burst that hits: 5 separate 1d6 × PER hits (each meets armor on its own)"],
+      ["Ammo", `${option.mag}/${w.magazine} · 10 a burst · reloads itself 60 s after it runs dry`],
+    ],
+    extraHTML: `<div class="mech-picks">${boxes}</div>`,
+    readExtra: (node) => [...node.querySelectorAll("[data-mg]")].filter((n) => n.checked).map((n) => n.dataset.mg),
+    confirmLabel: "Fire!",
+    cancelLabel: "Cancel",
+    onConfirm: ({ extra }) => {
+      const targets = (extra || []).slice(0, 3);
+      const result = combat.choose(unitId, { id: "minigun", targets });
+      app.sel = null;
+      app.sig = "";
+      if (!result.ok) combat.log(result.error, { kind: "warn" });
+    },
+    onCancel: () => { app.sel = null; app.sig = ""; },
+  });
+  // No more than 3 ticks.
+  const picks = [...document.querySelectorAll(".vector-modal [data-mg]")];
+  picks.forEach((n) => n.addEventListener("change", () => {
+    if (picks.filter((x) => x.checked).length > 3) n.checked = false;
+  }));
+}
+
+// Laser Sword: someone within 2 hexes, or Dash (+3 s Preparation, fly up to
+// 5 hexes, +4 To-Hit, double damage dice). dashHex: where the dash lands.
+function openLaserPrompt(unitId, dashHex) {
+  const unit = combat.unit(unitId);
+  const c = unit.character;
+  const w = MECH_WEAPONS["mech-sword"];
+  const from = dashHex || combat.hexOf(unit);
+  const reach = combat.swordTargets(unit, from);
+  const timing = combat.previewTiming(unitId, "laser", null, { dashHex });
+  const dmg = `${dashHex ? 12 : 6}d8 × STR`;
+  openPrompt({
+    kind: "attack",
+    key: `attack:${unitId}`,
+    kicker: dashHex ? "Mech · Laser Sword · Dash" : "Mech · Laser Sword",
+    title: reach.length ? `Laser Sword → ${reach[0].character.name}` : "Laser Sword",
+    timingHTML: swRowHTML(timing, dashHex ? "Laser Sword · Dash" : "Laser Sword"),
+    target: reach.length ? `Reach: 2 hexes${dashHex ? ` from where you land (hex ${dashHex.col + 1},${dashHex.row + 1})` : ""}.` : dashHex ? "No one within 2 hexes of that landing spot. Pick another." : "No one within 2 hexes. Dash to reach farther.",
+    lines: [
+      ["To-Hit", `DEX ${diceText(attributeDice(c, "DEX"))} · keep 2 + Ordnance ${c.skills.Ordnance || 0} + ${w.toHit}${dashHex ? ` + Dash ${w.dash.toHit}` : ""}`],
+      ["Damage", `${dmg} · skips every △ Shield (□ Shells still block)`],
+      ["Dash", dashHex ? `+${w.dash.seconds} s Preparation flying there, +${w.dash.toHit} To-Hit, double damage dice` : `+${w.dash.seconds} s Preparation: fly up to ${w.dash.hexes} hexes, then strike: +${w.dash.toHit} To-Hit and double damage dice`],
+    ],
+    targets: reach.map((u) => ({ id: u.id, label: u.character.name })),
+    selectedTarget: reach[0]?.id || null,
+    extraHTML: `<button type="button" class="secondary mech-dash-btn" data-dash>${dashHex ? "↺ Pick another landing hex" : "🚀 Dash (pick a hex)"}</button>`,
+    confirmLabel: reach.length ? "Strike!" : "OK",
+    cancelLabel: "Cancel",
+    onConfirm: ({ targetId }) => {
+      if (!reach.length) { app.sel = null; app.sig = ""; return; }
+      const result = combat.choose(unitId, { id: "laser", targetId, ...(dashHex ? { dashHex: { col: dashHex.col, row: dashHex.row } } : {}) });
+      app.sel = null;
+      app.sig = "";
+      if (!result.ok) combat.log(result.error, { kind: "warn" });
+    },
+    onCancel: () => { app.sel = null; app.sig = ""; },
+  });
+  document.querySelector(".vector-modal [data-dash]")?.addEventListener("click", () => {
+    closePrompt();
+    app.sel = { unitId, actionId: "laser-dash", dest: null, destHex: null };
+    app.sig = "";
   });
 }
 
@@ -1870,6 +2021,34 @@ function onActionTap(actionId) {
     openSlashPrompt(unitId);
     return;
   }
+  // Mech: the Minigun and the Laser Sword open their windows; Triple
+  // Rockets picks a hex on the map.
+  if (actionId === "minigun") {
+    app.sel = { unitId, actionId: "minigun", dest: null, destHex: null };
+    app.sig = "";
+    openMinigunPrompt(unitId);
+    return;
+  }
+  if (actionId === "laser") {
+    app.sel = { unitId, actionId: "laser", dest: null, destHex: null };
+    app.sig = "";
+    openLaserPrompt(unitId, null);
+    return;
+  }
+  if (actionId === "mech-rockets" && app.sel?.actionId !== "mech-rockets") {
+    app.sel = { unitId, actionId: "mech-rockets", dest: null, destHex: null };
+    app.sig = "";
+    return;
+  }
+  if (actionId === "mech-rockets") {
+    // Tapping the button again fires at the picked hex.
+    if (app.sel.destHex) {
+      const result = combat.choose(unitId, { id: "mech-rockets", targetHex: { col: app.sel.destHex.col, row: app.sel.destHex.row } });
+      if (result.ok) app.sel = null; else combat.log(result.error, { kind: "warn", unitId });
+    }
+    app.sig = "";
+    return;
+  }
   // Fire Rocket: tap it, then tap the hex to fire at.
   if (actionId === "rocket") {
     app.sel = { unitId, actionId: "rocket", dest: null, destHex: null };
@@ -2043,8 +2222,15 @@ function renderMap(now) {
       // The preview follows the planned route (around walls, if any).
       preview = { points: app.sel.plan ? [unit.pos, ...app.sel.plan.points.slice(1)] : [unit.pos, app.sel.dest] };
     }
+    // Mech: Triple Rockets' picked hex (tap again to fire) and the reach of
+    // the Laser Sword / the Minigun's cone targets.
+    if (app.sel.actionId === "mech-rockets" && app.sel.destHex) dest = app.sel.destHex;
+    if (app.sel.actionId === "minigun" || app.sel.actionId === "laser") {
+      const a = combat.availableActions(unit.id).find((x) => x.id === app.sel.actionId);
+      targets = (a?.targets || []).map((id) => combat.hexOf(combat.unit(id)));
+    }
   }
-  map.setHighlights({ targets, dest, placeable: s.status === "setup" && app.view === "gm", picking: isMoveId(app.sel?.actionId) });
+  map.setHighlights({ targets, dest, placeable: s.status === "setup" && app.view === "gm", picking: isMoveId(app.sel?.actionId) || ["mech-rockets", "laser-dash"].includes(app.sel?.actionId) });
   // Map brushes: only the GM, only before Begin Combat (terrain: 3D arenas only).
   const brush = s.status === "setup" && app.view === "gm" && !guest ? TOOL_BRUSH[app.tool] || null : null;
   map.brush = brush && !(brush.kind === "terrain" && map.flat) ? brush : null;
@@ -2056,7 +2242,7 @@ function renderMap(now) {
   // stay tappable); the mini-map can be tapped to look further away.
   const picking = isMoveId(app.sel?.actionId) && p?.type === "decision" ? combat.unit(p.unitId) : null;
   const frameAll = s.status === "setup" || app.wholeArena;
-  map.render(s.units, now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll, pickAround: picking?.pos || null, openedDoors: s.openedDoors || {} });
+  map.render(s.units, now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll, pickAround: picking?.pos || null, openedDoors: s.openedDoors || {}, mechs: s.mechs || [] });
   const allBtn = $("arenaAll");
   if (allBtn) {
     const show = map.bigArena && s.status !== "setup";
@@ -2383,6 +2569,11 @@ function fightingUnit() {
 const armorSeconds = (c) => (ownsAbility(c, "quick-change") ? QUICK_CHANGE_SECONDS : ARMOR_RULES.changeSeconds);
 function changeArmor(slot, uid) {
   if (!canChangeArmor()) return;
+  // A Mech is climbed into (Enter Mech), not put on, during a fight.
+  if (slot === "mech" && fightingUnit()) {
+    showNotice("Mid-fight", "During a fight, use Enter Mech (next to an empty Mech) and Exit Mech. The Mech you wear here is the one you start the next fight in.", "#ffcf42");
+    return;
+  }
   // Armor mid-fight: 10 s, all Recovery, on this fighter's turn (Jason,
   // 2026-11-28). Holsters stay instant.
   const fighting = ARMOR_SLOTS.includes(slot) ? fightingUnit() : null;
@@ -2439,6 +2630,13 @@ function shopClockMs() {
   if (playClock) return clockMs(playClock);
   return Date.now();
 }
+// A Mech item's line: armor left and rockets loaded.
+function mechText(i) {
+  const pts = i.points || [];
+  const intact = pts.filter((p) => !p.broken).length;
+  return `Mech · armor ${intact}/${pts.length} · ${i.rockets ?? 0}/15 rockets (Mech Rockets load at Begin Combat)`;
+}
+
 function equipmentHTML(c) {
   const shopper = myShopper(c);
   const view = shopper || c;
@@ -2481,14 +2679,19 @@ function equipmentHTML(c) {
   // Where a weapon would go: a free hip for pistols, the back strap for long
   // guns, the sheath for the katana.
   const freeSlotFor = (i) => CARRY_SLOTS.find((s) => slotFits(s) === i.slot && !holstered[s]);
-  const spare = items.filter((i) => i.uid && !wornUids.has(i.uid) && !holsteredUids.has(i.uid));
+  const spare = items.filter((i) => i.uid && !wornUids.has(i.uid) && !holsteredUids.has(i.uid) && i.uid !== view.worn?.mech);
   const other = items.filter((i) => !i.uid);
   const CARRY_WORD = { holster: "Holster", back: "Sling on back", sheath: "Sheathe" };
   const spareRow = (i) => CARRY_WORD[i.slot]
     ? `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${{ holster: "Hip holster", back: "Back strap", sheath: "Sheath" }[i.slot]} · ${magText(i)}</small></span>
       ${unlocked && freeSlotFor(i) ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${freeSlotFor(i)}">${CARRY_WORD[i.slot]}</button>` : ""}</div>`
-    : `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${SLOT_NAMES[i.slot]}</small><span class="cm-pts">${armorChipsHTML(i.points, { broken: true })}</span></span>
-    ${unlocked ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${i.slot}">Wear</button>` : ""}</div>`;
+    : `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${i.mech ? mechText(i) : SLOT_NAMES[i.slot]}</small>${i.mech ? "" : `<span class="cm-pts">${armorChipsHTML(i.points, { broken: true })}</span>`}</span>
+    ${unlocked ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${i.slot}">${i.mech ? "Pilot" : "Wear"}</button>` : ""}</div>`;
+  // Mech (Jason, 2026-11-29): the one you wear is the one you start a fight in.
+  const mechItem = items.find((i) => i.uid && i.uid === view.worn?.mech);
+  const mechRow = `<div class="equip-slot ${mechItem ? "on" : ""}"><span class="equip-slot-name">Mech</span>
+    ${mechItem ? `${art(mechItem)}<span class="equip-slot-item"><b>${label(mechItem)}</b><small>${mechText(mechItem)}</small></span>
+      ${unlocked ? `<button type="button" class="chip-btn" data-unwear="mech">Park it</button>` : ""}` : `<span class="equip-empty">no Mech</span>`}</div>`;
   const otherRow = (i) => `<div class="equip-item">${art(i)}<b>${escapeHtml(i.name)}</b><small>${i.ammo ? `${i.amount} round${i.amount === 1 ? "" : "s"}` : i.amount > 1 ? `×${i.amount}` : ""}${i.kind && i.kind !== "Item" ? ` ${escapeHtml(i.kind)}` : ""}</small></div>`;
   // The warning (Jason: "There should be a warning to the players about this").
   const lockNote = mine && fightingUnit()
@@ -2503,6 +2706,7 @@ function equipmentHTML(c) {
     ${orderLine}
     <div class="equip-head">Holsters</div>
     <div class="equip-slots">${CARRY_SLOTS.map(holsterRow).join("")}</div>
+    ${items.some((i) => i.mech) ? `<div class="equip-head">Mech</div><div class="equip-slots">${mechRow}</div>` : ""}
     ${spare.length ? `<div class="equip-head">Owned · not worn</div><div class="equip-list">${spare.map(spareRow).join("")}</div>` : ""}
     ${other.length ? `<div class="equip-head">Other items</div><div class="equip-list">${other.map(otherRow).join("")}</div>` : ""}
     ${!items.length ? `<div class="setting"><div>Gear</div><div style="color:var(--muted)">Unarmed. No equipment yet.</div></div>` : ""}`;
@@ -3195,12 +3399,17 @@ function playAttackFx(event) {
   const pos = (id) => combat.unit(id)?.pos;
   if (event.type === "swing" && event.from && event.to) {
     map.lunge(event.attackerId, event.to, 10);
-    // Katana: a bright slash and a "schwing".
-    if (event.weapon && WEAPONS[event.weapon]?.kind === "melee") { map.slash(event.from, event.to); sound.katanaSlash(); }
+    // Katana (and the Mech's Laser Sword): a bright slash and a "schwing".
+    if (event.weapon && (WEAPONS[event.weapon]?.kind === "melee" || event.laser)) { map.slash(event.from, event.to, { laser: Boolean(event.laser) }); sound.katanaSlash(); }
   }
   if (event.type === "shot" && event.from && event.to) {
     map.lunge(event.attackerId, event.to, -5, 180); // recoil
-    if (event.burst) {
+    if (event.minigun) {
+      // Mech Minigun: a stream of 10 tracers.
+      Array.from({ length: 10 }, (_, i) => i * 45).forEach((d) => setTimeout(() => map.shot(event.from, event.to), d));
+      sound.rifleBurst();
+      setTimeout(() => sound.rifleBurst(), 220);
+    } else if (event.burst) {
       // Combat Rifle 3-Round Burst: three tracers, three cracks.
       [0, 85, 170].forEach((d) => setTimeout(() => map.shot(event.from, event.to), d));
       sound.rifleBurst();
@@ -3212,8 +3421,10 @@ function playAttackFx(event) {
   }
   // Rocket Launcher: launch, flight (as long as its real flight time), boom.
   if (event.type === "rocket-fire" && event.from) { map.lunge(event.attackerId, event.to, -8, 260); sound.rocketLaunch(); }
-  if (event.type === "rocket-flight") map.rocket(event.from, event.to, (event.seconds * 1000) / Math.max(0.1, app.clockScale || 1));
-  if (event.type === "explosion") { map.explosion(event.at, 3); sound.explosion(); }
+  if (event.type === "rocket-flight") map.rocket(event.from, event.to, (event.seconds * 1000) / Math.max(0.1, app.clockScale || 1), { zigzag: Boolean(event.zigzag) });
+  if (event.type === "explosion") { map.explosion(event.at, event.reach ?? 3); sound.explosion(); }
+  // Mech: climbing in or out.
+  if (event.type === "mech" && pos(event.unitId)) map.callout(pos(event.unitId), event.inside ? "MECH UP!" : "OUT!", 1100);
   if (event.type === "missed") {
     app.lastMissWasGun = event.kind === "gun";
     if (event.kind === "gun") {

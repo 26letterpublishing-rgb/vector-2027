@@ -226,7 +226,54 @@ const DRAW = {
     <rect x="8" y="40" width="16" height="10" rx="2" fill="#374151"/>
     <rect x="44" y="40.5" width="22" height="9" rx="2" fill="#facc15"/>
     <text x="55" y="48" text-anchor="middle" font-family="Arial Black, Arial" font-weight="900" font-size="6.5" fill="#1f2937">RKT</text>`),
+
+  // Mech Rockets: three stubby rockets in a pod clip.
+  "ammo-mrk": () => svg("", `${shadow(60, 44)}
+    ${[30, 46, 62].map((y) => `<path d="M26 ${y}h56v11H26z" fill="#4b5563"/><path d="M82 ${y}q16 1 20 5.5q-4 4.5-20 5.5z" fill="#ea580c"/><path d="M26 ${y}l-9-5v7z M26 ${y + 11}l-9 5v-7z" fill="#374151"/>`).join("")}
+    <rect x="40" y="26" width="10" height="51" rx="2" fill="#1f2937"/><rect x="62" y="26" width="6" height="51" rx="2" fill="#1f2937"/>
+    <rect x="70" y="47" width="18" height="9" rx="2" fill="#facc15"/>
+    <text x="79" y="54" text-anchor="middle" font-family="Arial Black, Arial" font-weight="900" font-size="6" fill="#1f2937">MRK</text>`),
+
+  // Titan Frame Mk I: a front view of the walker. Rocket pod on its left
+  // shoulder, minigun on its right arm, the laser sword's hilt at its hip.
+  "titan-mk1": (p) => svg(p.defs, `${shadow(60, 40)}
+    <path d="M42 56l-6 22h12l4-20z M78 56l6 22H72l-4-20z" fill="${p.dark}"/>
+    <rect x="30" y="76" width="22" height="6" rx="2" fill="#1f2937"/><rect x="68" y="76" width="22" height="6" rx="2" fill="#1f2937"/>
+    <rect x="38" y="24" width="44" height="36" rx="6" fill="${p.fill}"/>
+    <rect x="38" y="24" width="44" height="8" rx="4" fill="${p.light}" opacity=".6"/>
+    <path d="M48 30h24l-3 12H51z" fill="#0ea5e9"/><path d="M50 32h10l-2 6h-7z" fill="#bae6fd" opacity=".8"/>
+    <rect x="44" y="46" width="32" height="8" rx="2" fill="${p.dark}" opacity=".7"/>
+    ${[48, 56, 64].map((x) => `<rect x="${x}" y="48" width="5" height="4" rx="1" fill="#facc15" opacity=".8"/>`).join("")}
+    <rect x="18" y="14" width="20" height="20" rx="3" fill="${p.dark}"/>
+    ${[0, 1, 2].map((i) => `<circle cx="${23 + i * 5}" cy="20" r="2.2" fill="#ea580c"/><circle cx="${23 + i * 5}" cy="28" r="2.2" fill="#ea580c"/>`).join("")}
+    <rect x="82" y="30" width="12" height="22" rx="3" fill="${p.dark}"/>
+    <rect x="88" y="50" width="8" height="18" rx="2" fill="#374151"/>
+    ${[0, 1, 2].map((i) => `<rect x="${88.5 + i * 2.5}" y="66" width="1.6" height="8" fill="#111827"/>`).join("")}
+    <rect x="26" y="36" width="12" height="20" rx="3" fill="${p.dark}"/>
+    <rect x="22" y="54" width="6" height="12" rx="1.5" fill="#1f2937"/>
+    <path d="M25 66v14" stroke="#22d3ee" stroke-width="3" stroke-linecap="round" opacity=".9"/>
+    <path d="M25 66v14" stroke="#ecfeff" stroke-width="1" stroke-linecap="round"/>`),
 };
+
+// The Mech on the map: top-down, facing east like the character sprites,
+// centred on 0,0 and `size` map units across. Its colour is the owner's pick.
+export function mechTopDownSVG(colorName, size = 64) {
+  const p = paint(colorName || "Grey");
+  const k = size / 64;
+  return `${p.defs}<g transform="scale(${k.toFixed(3)})">
+    <ellipse cx="0" cy="3" rx="30" ry="27" fill="rgba(0,0,0,.28)"/>
+    <rect x="-16" y="-30" width="22" height="12" rx="4" fill="#1f2937"/><rect x="-16" y="18" width="22" height="12" rx="4" fill="#1f2937"/>
+    <rect x="-20" y="-22" width="36" height="44" rx="9" fill="${p.fill}" stroke="${p.dark}" stroke-width="2"/>
+    <rect x="-17" y="-19" width="30" height="9" rx="4" fill="${p.light}" opacity=".45"/>
+    <path d="M2 -9h12q5 9 0 18H2z" fill="#0ea5e9"/><path d="M4 -6h6q2 3 0 6H4z" fill="#bae6fd" opacity=".85"/>
+    <rect x="-14" y="-34" width="20" height="13" rx="3" fill="${p.dark}"/>
+    ${[0, 1, 2].map((i) => `<circle cx="${-9 + i * 6}" cy="-27.5" r="2.4" fill="#ea580c"/>`).join("")}
+    <rect x="-6" y="21" width="16" height="12" rx="3" fill="${p.dark}"/>
+    <rect x="8" y="24" width="22" height="6" rx="2" fill="#374151"/>
+    ${[0, 1, 2].map((i) => `<rect x="28" y="${24.6 + i * 1.8}" width="6" height="1.1" fill="#111827"/>`).join("")}
+    <path d="M-22 -14h-4v-10" stroke="#22d3ee" stroke-width="3" stroke-linecap="round" fill="none" opacity=".85"/>
+  </g>`;
+}
 
 // A pistol, side view, muzzle to the right: slide (serrations, ejection port,
 // sights), frame, a round trigger guard with the trigger inside it, and the

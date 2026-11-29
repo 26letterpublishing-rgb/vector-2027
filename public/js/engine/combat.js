@@ -366,6 +366,7 @@ export class Combat {
     const m = this.mechOf(unit);
     if (!m) return;
     m.pos = hexCenter(this.board, this.hexOf(unit));
+    m.facing = unit.facing || 0; // it stays facing the way it was
     m.pilotId = null;
     unit.mechId = null;
     delete unit.character.mechArmor;
@@ -398,9 +399,12 @@ export class Combat {
     return moveSpeed(unit.character);
   }
 
-  // Inside the 60° cone in front of the Mech?
-  inCone(unit, target, degrees = MECH_WEAPONS["mech-minigun"].coneDegrees) {
-    return turnBetween(unit.facing || 0, headingDegrees(unit.pos, target.pos)) <= degrees / 2 + 1e-6;
+  // The Minigun's 60° cone (Claude Code's reading, open for Jason): the Mech
+  // turns to aim, so any targets in sight will do as long as they all fit
+  // inside one 60° cone from the Mech (no two more than 60° apart).
+  coneFits(unit, targets, degrees = MECH_WEAPONS["mech-minigun"].coneDegrees) {
+    const headings = targets.map((t) => headingDegrees(unit.pos, t.pos));
+    return headings.every((a, i) => headings.every((b, j) => j <= i || turnBetween(a, b) <= degrees + 1e-6));
   }
 
   // Background reloads (Triple Rockets' rack, the Minigun's magazine).
@@ -464,13 +468,13 @@ export class Combat {
     const living = this.others(unit.id).filter((u) => !u.defeated && u.pos);
     const R = MECH_WEAPONS["mech-rockets"];
     const G = MECH_WEAPONS["mech-minigun"];
-    const inCone = living.filter((u) => this.inCone(unit, u) && this.lineOfFire(unit, u)).sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a));
+    const inCone = living.filter((u) => this.lineOfFire(unit, u)).sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a));
     const swordTargets = this.swordTargets(unit, this.hexOf(unit));
     return [
       { id: "move", label: "Move", enabled: true, mech: true },
       { id: "rocket-feet", label: "Rocket Feet", enabled: true, mech: true },
       { id: "mech-rockets", label: "Triple Rockets", enabled: m.rack > 0, note: m.rack > 0 ? undefined : m.rackReloadAt != null ? "loading" : "no rockets", rack: m.rack, spare: m.spare, mech: true },
-      { id: "minigun", label: "Minigun", enabled: m.mag >= G.roundsPerBurst && inCone.length > 0, note: m.mag < G.roundsPerBurst ? "reloading" : !inCone.length ? "no one in the cone" : undefined, targets: inCone.map((u) => u.id), mag: m.mag, mech: true },
+      { id: "minigun", label: "Minigun", enabled: m.mag >= G.roundsPerBurst && inCone.length > 0, note: m.mag < G.roundsPerBurst ? "reloading" : !inCone.length ? "no one in sight" : undefined, targets: inCone.map((u) => u.id), mag: m.mag, mech: true },
       { id: "laser", label: "Laser Sword", enabled: true, targets: swordTargets.map((u) => u.id), mech: true, note: swordTargets.length ? undefined : "dash to reach" },
       { id: "mech-exit", label: "Exit Mech", enabled: Boolean(this.freeNeighbor(unit, this.hexOf(unit))), note: this.freeNeighbor(unit, this.hexOf(unit)) ? undefined : "no room to climb out", mech: true },
     ];
@@ -1403,7 +1407,8 @@ export class Combat {
       const ids = [...new Set((Array.isArray(choice.targets) ? choice.targets : [choice.targetId]).filter((id) => typeof id === "string"))].slice(0, 3);
       if (m.mag < w.roundsPerBurst) return { ok: false, error: "The Minigun is reloading." };
       if (!ids.length) return { ok: false, error: "Pick 1 to 3 targets in the cone." };
-      if (!ids.every((id) => option.targets.includes(id))) return { ok: false, error: "Every target must be in the 60° cone in front of the Mech, in sight." };
+      if (!ids.every((id) => option.targets.includes(id))) return { ok: false, error: "Every target must be in sight." };
+      if (!this.coneFits(unit, ids.map((id) => this.unit(id)))) return { ok: false, error: `Those targets don't fit in one ${w.coneDegrees}° cone: pick ones closer together.` };
       // The bursts: 3 targets one each; 2 targets 1st, 2nd, 1st; 1 target all three.
       const bursts = ids.length === 3 ? ids : ids.length === 2 ? [ids[0], ids[1], ids[0]] : [ids[0], ids[0], ids[0]];
       const timing = this.mechActionTiming(unit, "minigun");
@@ -2650,7 +2655,7 @@ export class Combat {
   beginBlast(r, batchId) {
     const victims = this.blastVictims(r.hex, weaponById(r.profile.weapon));
     const center = hexCenter(this.board, r.hex);
-    this.emit({ type: "explosion", attackerId: r.attackerId, at: center, hex: r.hex, critical: r.critical });
+    this.emit({ type: "explosion", attackerId: r.attackerId, at: center, hex: r.hex, critical: r.critical, reach: r.profile.volley ? 1 : 3 });
     this.log(`BOOM! The rocket explodes${victims.length ? `, catching ${victims.map((v) => v.unit.character.name).join(", ")}` : " (no one in the blast)"}.`, { kind: r.critical ? "crit" : "hit", unitId: r.attackerId });
     if (!victims.length) return false;
     this.state.pending = {

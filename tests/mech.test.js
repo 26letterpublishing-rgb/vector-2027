@@ -149,6 +149,19 @@ test("Minigun: 1-3 targets in the 60° cone, 3 bursts of 10 rounds, 5 separate 1
   untilDecides(combat, "john");
 });
 
+test("Minigun: targets must fit in one 60° cone", () => {
+  const board = createBoard({ cols: 10, rows: 6 });
+  const fighters = ["a", "b", "c"].map((id) => makeDuelFighter({ id, name: id, team: id === "a" ? "pc" : "npc", rating: 1 }));
+  const combat = new Combat({ board, fighters, rng: () => 0.25 });
+  combat.place("a", { col: 4, row: 3 });
+  combat.place("b", { col: 7, row: 3 }); // east
+  combat.place("c", { col: 1, row: 3 }); // west
+  combat.begin();
+  const [a, b, c] = ["a", "b", "c"].map((id) => combat.unit(id));
+  assert.equal(combat.coneFits(a, [b]), true);
+  assert.equal(combat.coneFits(a, [b, c]), false, "opposite sides");
+});
+
 test("Minigun damage: each die lands as its own hit", () => {
   const { combat, john, op } = setup();
   untilDecides(combat, "john");

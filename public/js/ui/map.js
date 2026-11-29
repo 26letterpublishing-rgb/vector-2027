@@ -6,6 +6,7 @@
 import { allHexes, boardSize, hexCenter, hexCorners, hexAt, inBoard, sameHex } from "../engine/hexgrid.js";
 import { PHASE_COLORS } from "./stopwatch.js";
 import { nearestWall, snapPoint } from "../engine/walls.js";
+import { mechTopDownSVG } from "./itemart.js";
 
 const NS = "http://www.w3.org/2000/svg";
 // Sprite sheets are 4 frames of 64x64, drawn top-down facing right (east):
@@ -74,10 +75,12 @@ export class HexMap {
     this.labelLayer = el("g");
     this.lineLayer = el("g");
     this.tokenLayer = el("g");
+    this.mechLayer = el("g", { class: "mech-layer" }); // empty Mechs (set pieces, or left behind)
+    this.mechEls = new Map();
     this.fxLayer = el("g");
     this.wallLayer = el("g", { class: "wall-layer" });
     this.roomLayer = el("g", { class: "room-preview" });
-    this.world.append(this.hexLayer, this.roomLayer, this.wallLayer, this.watchLayer, this.labelLayer, this.lineLayer, this.tokenLayer, this.fxLayer);
+    this.world.append(this.hexLayer, this.roomLayer, this.wallLayer, this.watchLayer, this.labelLayer, this.lineLayer, this.mechLayer, this.tokenLayer, this.fxLayer);
     // Shading for the blocks' lower edges: lit at the top, dark at the bottom.
     const defs = el("defs");
     defs.innerHTML = `<linearGradient id="hexEdgeShade" x1="0" y1="0" x2="0" y2="1">
@@ -609,6 +612,7 @@ export class HexMap {
   ensureToken(unit) {
     if (this.tokens.has(unit.id)) return this.tokens.get(unit.id);
     const g = el("g", { class: "token", "data-unit": unit.id });
+    const mech = el("g", { class: "token-mech" }); // a Mech the character pilots (turns with them)
     const base = el("circle", { r: 14, fill: unit.character.color, class: "token-base" });
     const ring = el("circle", { r: 19, class: "token-ring", stroke: "#2a3a30" });
     const watch = el("g", { class: "token-watch" }); // the ring as a stopwatch while acting
@@ -618,17 +622,34 @@ export class HexMap {
     image.setAttribute("preserveAspectRatio", "none");
     viewport.append(image);
     spin.append(viewport);
-    g.append(base, ring, watch, spin);
+    g.append(mech, base, ring, watch, spin);
     g.style.opacity = "0";
     g.style.transition = "opacity .4s";
     this.tokenLayer.append(g);
-    const token = { g, base, ring, watch, spin, viewport, image, sprite: unit.character.sprite };
+    const token = { g, mech, base, ring, watch, spin, viewport, image, sprite: unit.character.sprite, mechKey: null };
     this.tokens.set(unit.id, token);
     requestAnimationFrame(() => { g.style.opacity = "1"; });
     return token;
   }
 
-  render(units, now, { selectedId = null, preview = null, frameAll = false, pickAround = null, openedDoors = {} } = {}) {
+  // Empty Mechs on the map (piloted ones are drawn in their pilot's token).
+  renderMechs(mechs) {
+    const size = this.board.radius * 2.25; // a bit bigger than its hex (Jason)
+    const empty = mechs.filter((m) => !m.pilotId && m.pos);
+    for (const [id, node] of this.mechEls) if (!empty.some((m) => m.id === id)) { node.remove(); this.mechEls.delete(id); }
+    for (const m of empty) {
+      let node = this.mechEls.get(m.id);
+      const key = `${m.color}`;
+      if (!node) { node = el("g", { class: "mech-empty", "data-mech": m.id }); this.mechLayer.append(node); this.mechEls.set(m.id, node); }
+      if (node.dataset.key !== key) { node.dataset.key = key; node.innerHTML = mechTopDownSVG(m.color, size); }
+      const upright = this.squash && this.squash !== 1 ? ` scale(1 ${(1 / this.squash).toFixed(4)})` : "";
+      node.setAttribute("transform", `translate(${m.pos.x.toFixed(2)} ${(m.pos.y - this.liftAt(m.pos)).toFixed(2)})${upright} rotate(${(m.facing || 0).toFixed(1)})`);
+    }
+  }
+
+  render(units, now, { selectedId = null, preview = null, frameAll = false, pickAround = null, openedDoors = {}, mechs = [] } = {}) {
+    this.renderMechs(mechs);
+    const piloting = new Map(mechs.filter((m) => m.pilotId).map((m) => [m.pilotId, m]));
     const dt = Math.min(0.1, (now - (this.lastRender ?? now)) / 1000);
     this.renderWalls(openedDoors);
     this.frameAll = frameAll;
@@ -679,6 +700,17 @@ export class HexMap {
       token.lastNow = now;
       token.spin.setAttribute("transform", `rotate(${token.heading.toFixed(1)})`);
       token.g.classList.toggle("selected", unit.id === selectedId);
+      // Piloting a Mech: the Mech's icon replaces the character's (Jason).
+      const mech = piloting.get(unit.id);
+      const mechKey = mech ? mech.color : null;
+      if (token.mechKey !== mechKey) {
+        token.mechKey = mechKey;
+        token.mech.innerHTML = mech ? mechTopDownSVG(mech.color, this.board.radius * 2.25) : "";
+        token.viewport.setAttribute("visibility", mech ? "hidden" : "visible");
+        token.base.setAttribute("visibility", mech ? "hidden" : "visible");
+        token.g.classList.toggle("in-mech", Boolean(mech));
+      }
+      if (mech) token.mech.setAttribute("transform", `rotate(${token.heading.toFixed(1)})`);
 
       // Sprint: still running during the next action's Recovery (the coast).
       const coasting = unit.phase === "recovery" && unit.action?.coast?.started && !unit.action.coast.stopped;
@@ -716,9 +748,9 @@ export class HexMap {
 
       // Dashed magenta attack line while a punch is in progress.
       // A gun shows a thin gold sight line instead.
-      if (["punch", "fire", "tackle"].includes(unit.action?.id) && ["preparation", "execution"].includes(unit.phase) || unit.awaitingResolution) {
+      if (["punch", "fire", "tackle", "minigun", "laser"].includes(unit.action?.id) && ["preparation", "execution"].includes(unit.phase) || unit.awaitingResolution) {
         const target = units.find((u) => u.id === unit.action?.targetId);
-        if (target?.pos) lines += `<line class="${unit.action?.id === "fire" ? "sight-line" : "attack-line"}" x1="${unit.pos.x.toFixed(1)}" y1="${(unit.pos.y - this.liftAt(unit.pos)).toFixed(1)}" x2="${target.pos.x.toFixed(1)}" y2="${(target.pos.y - this.liftAt(target.pos)).toFixed(1)}"/>`;
+        if (target?.pos) lines += `<line class="${["fire", "minigun"].includes(unit.action?.id) ? "sight-line" : "attack-line"}" x1="${unit.pos.x.toFixed(1)}" y1="${(unit.pos.y - this.liftAt(unit.pos)).toFixed(1)}" x2="${target.pos.x.toFixed(1)}" y2="${(target.pos.y - this.liftAt(target.pos)).toFixed(1)}"/>`;
       }
       if (unit.action?.id === "move" && (moving || unit.phase === "preparation")) {
         // The rest of the route: from here through the remaining corners.
@@ -1003,10 +1035,10 @@ export class HexMap {
   }
 
   // Katana: a bright curved slash across the target.
-  slash(fromGround, toGround) {
+  slash(fromGround, toGround, { laser = false } = {}) {
     const a = this.lifted(fromGround), b = this.lifted(toGround);
     const angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
-    const g = el("g", { class: "fx-slash", transform: `translate(${b.x.toFixed(1)} ${b.y.toFixed(1)}) rotate(${(angle + 90).toFixed(1)})` });
+    const g = el("g", { class: `fx-slash${laser ? " laser" : ""}`, transform: `translate(${b.x.toFixed(1)} ${b.y.toFixed(1)}) rotate(${(angle + 90).toFixed(1)})` });
     g.innerHTML = `<path d="M-22,-6 Q0,-22 22,-6" class="edge"/><path d="M-18,-4 Q0,-16 18,-4" class="core"/>`;
     this.fxLayer.append(g);
     setTimeout(() => g.remove(), 520);
@@ -1014,17 +1046,29 @@ export class HexMap {
 
   // Rocket: a projectile with a smoke trail flies from the launcher to where
   // it lands, over `ms` milliseconds (its flight time).
-  rocket(fromGround, toGround, ms = 400) {
+  // zigzag (Triple Rockets, Jason): small rockets that weave side to side.
+  rocket(fromGround, toGround, ms = 400, { zigzag = false } = {}) {
     const a = this.lifted(fromGround), b = this.lifted(toGround);
-    const angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
-    const g = el("g", { class: "fx-rocket" });
-    g.innerHTML = `<polygon points="-9,-3 6,-3 12,0 6,3 -9,3" fill="#5b6b3a"/><polygon points="6,-3 12,0 6,3" fill="#dc2626"/><polygon points="-9,-3 -14,-7 -12,0 -14,7 -9,3" fill="#fbbf24" class="flame"/>`;
+    const baseAngle = Math.atan2(b.y - a.y, b.x - a.x);
+    const nx = -Math.sin(baseAngle), ny = Math.cos(baseAngle); // sideways
+    const phase = Math.random() * Math.PI * 2;
+    const weave = (t) => (zigzag ? Math.sin(t * Math.PI * 5 + phase) * 11 * Math.sin(t * Math.PI) : 0);
+    const g = el("g", { class: `fx-rocket${zigzag ? " small" : ""}` });
+    g.innerHTML = zigzag
+      ? `<polygon points="-6,-2 4,-2 8,0 4,2 -6,2" fill="#4b5563"/><polygon points="4,-2 8,0 4,2" fill="#ea580c"/><polygon points="-6,-2 -10,-5 -8,0 -10,5 -6,2" fill="#fbbf24" class="flame"/>`
+      : `<polygon points="-9,-3 6,-3 12,0 6,3 -9,3" fill="#5b6b3a"/><polygon points="6,-3 12,0 6,3" fill="#dc2626"/><polygon points="-9,-3 -14,-7 -12,0 -14,7 -9,3" fill="#fbbf24" class="flame"/>`;
     this.fxLayer.append(g);
     const start = performance.now();
     let lastPuff = 0;
     const step = (now) => {
       const t = Math.min(1, (now - start) / Math.max(60, ms));
-      const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
+      const w = weave(t);
+      const x = a.x + (b.x - a.x) * t + nx * w, y = a.y + (b.y - a.y) * t + ny * w;
+      // Point the way it's actually going (the weave turns it).
+      const dt = 0.01;
+      const w2 = weave(Math.min(1, t + dt));
+      const ahead = { x: a.x + (b.x - a.x) * Math.min(1, t + dt) + nx * w2, y: a.y + (b.y - a.y) * Math.min(1, t + dt) + ny * w2 };
+      const angle = t < 1 && zigzag ? (Math.atan2(ahead.y - y, ahead.x - x) * 180) / Math.PI : (baseAngle * 180) / Math.PI;
       g.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${angle.toFixed(1)})`);
       if (now - lastPuff > 35) {
         lastPuff = now;

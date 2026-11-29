@@ -2245,7 +2245,7 @@ Approved in the "Damage Dice Abilities" sheet. Balls cap at 8 (Jason).
 - Ability cards on the Abilities tab use their Attribute's colour. Old
   placeholder "Ability 1" picks stay as they are (no effect).
 
-## Mech (2026-11-29, rules agreed, not built yet)
+## Mech (2026-11-29, built)
 Jason's notes plus his answers. Something you "wear" that replaces your
 combat options.
 - **Getting one:** Mechs have their own character icons. Equip one before a
@@ -2290,6 +2290,50 @@ combat options.
 - **Rocket Feet:** a Move to a hex you pick: 3 s Prep, Move Speed 10, 3 s
   Recovery. Walls block it as normal.
 - Name, Karma price and delivery: Claude Code to suggest.
+- **Built** (Jason: "Yes, build it"). Engine `engine/combat.js` "Mechs"
+  section, data in `config.js` (MECHS, MECH_WEAPONS, MECH_RULES), tests in
+  `tests/mech.test.js`.
+  - Cart Mart: **Titan Frame Mk I**, 25,000 Karma, 2 Weeks, colours Grey,
+    Camo, Orange, Navy (category "Mechs"). **Mech Rockets (MRK)** 80 Karma
+    each, 1 Day. Both are Claude Code's suggestions.
+  - Equipment tab: a "Mech" slot ("Pilot" / "Park it"). The worn Mech is
+    the one you start the next fight in. Mid-fight, use Enter/Exit Mech.
+  - GM setup: a "🤖 Mech" tool parks an empty Mech on a hex (tap again to
+    remove it). A fighter placed on it starts the fight inside it. Reset
+    Combat puts GM Mechs back home, repaired and reloaded.
+  - On the map: the Mech's own top-down icon replaces the pilot's (a bit
+    bigger than the hex), painted in its colour. Empty Mechs sit slightly
+    dim. Its armor shows on the ring like other armor.
+  - "MECH UP!" / "OUT!" callouts. The Minigun fires 10 tracers a burst, the
+    Laser Sword makes a cyan slash, and Triple Rockets weave on the way.
+- Claude Code's calls (open for Jason):
+  - **Minigun cone:** the Mech turns to aim, so it can shoot anyone in
+    sight, as long as all its targets fit inside one 60° cone (no two more
+    than 60° apart). The other reading, "only what's already in front of
+    it", would leave the Minigun unable to fire at anyone behind.
+  - **Range 7** (Minigun, Triple Rockets) works like every other gun:
+    −1 To-Hit per 7 hexes between. It is not a maximum range.
+  - Enter/Exit phases are shortened by DEX + Vehicles (Preparation,
+    Execution) and REA + Composure (Recovery). The pilot climbs in or out
+    when Execution ends.
+  - Mech weapon phases: DEX/PER (STR for the sword) + Ordnance, Recovery
+    REA + Composure, at ¼ strength.
+  - Rocket Feet: like a Move, the Decision meter is full once its 3 s
+    Recovery ends.
+  - A Mech is too heavy to be blown back by blasts. A blast's push, a
+    Sprint coast and a Sidestep stop at a Mech's hex.
+  - Moves can pass through a Mech's hex; they just can't stop there.
+  - Empty Mechs can't be targeted, and blasts don't hurt them.
+  - Weapon Mastery doesn't apply to Mech weapons (they use Ordnance).
+    Carnage, Critical Cascade etc. do.
+  - Attacks on a Mech: To-Hit ≥ 10 + Ordnance hits; double that is a
+    critical; half or less is a critical fail. The pilot's phase still
+    multiplies damage, and Poise works as usual.
+  - Triple Rockets: each rocket explodes on its own and gets its own
+    damage roll (three damage windows per volley).
+  - Mech Rockets load from the pilot's MRK ammo at Begin Combat. A Mech
+    bought from Cart Mart arrives with 15. Its broken armor stays broken,
+    like other armor.
 
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
