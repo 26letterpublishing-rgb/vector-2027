@@ -263,7 +263,7 @@ function promptHTML(ui) {
   return `<div class="gm-panel">
     ${noParty ? `<div class="empty">Prompts and rewards go to characters. None in the party yet.</div>` : ""}
     <section class="tool-card milestone-card"><h2>Milestone <span class="count">${h.milestones ? `${h.milestones} completed` : "none yet"}</span></h2>
-      <p class="fine">At the end of a session: every player chooses one of three abilities (placeholders for now) or <b>${nextN} XP</b>, the number of milestones completed so far.</p>
+      <p class="fine">At the end of a session: every player chooses one of up to three Abilities drawn at random from their own lottery (weighted by their Attributes) or <b>${nextN} XP</b>, the number of milestones completed so far.</p>
       <button class="menu-btn primary milestone-btn" type="button" data-milestone ${noParty ? "disabled" : ""}>🏆 Milestone Complete!<small>milestone ${nextN} · every player chooses a reward</small></button>
       ${waiting.length ? `<div class="check-list">${waiting.map(({ c }) => `<div class="check-row"><span><b>${escapeHtml(c.name)}</b></span><span class="waiting">choosing a reward (${c.pendingMilestones.map((m) => `milestone ${m.n}`).join(", ")})…</span></div>`).join("")}</div>` : ""}
     </section>

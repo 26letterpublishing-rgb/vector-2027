@@ -153,7 +153,20 @@ export function rangePenalty(distance, range) {
 // The PER dice that aiming adds to the To-Hit pool: one per Aim, largest first.
 export function aimDice(character, aims) {
   const n = Math.min(GUN_RULES.maxAimDice, Math.max(0, Math.floor(aims) || 0));
-  return [...attributeDice(character, "PER")].sort((a, b) => b - a).slice(0, n);
+  return rollingDice(character, "PER").sort((a, b) => b - a).slice(0, n);
+}
+
+// One die size up: d4→d6→d8→d10→d12→d20 (a d20 stays a d20).
+export function dieUp(sides) {
+  return sides >= 12 ? 20 : sides + 2;
+}
+
+// The dice an Attribute actually rolls: the "(Attribute) Mastery!" Ability
+// (engine/abilities.js) makes each one a size bigger.
+export function rollingDice(character, attr) {
+  const dice = attributeDice(character, attr);
+  const mastered = (character?.abilities || []).some((a) => (a.id || a.name) === `mastery:${attr}`);
+  return mastered ? dice.map(dieUp) : [...dice];
 }
 
 // A gun's own draw and reload times (Quickdraw, faster reloads).

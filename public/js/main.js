@@ -16,6 +16,7 @@ import {
   makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating, coreMarksLost,
   attributeDice, corePenalty, exertionMax, capDamage, canAim, gunTiming, drawSecondsOf, reloadSecondsOf, phaseShareOff,
 } from "./engine/rules.js";
+import { hasAbility, abilityInfo } from "./engine/abilities.js";
 import { createBoard, hexCenter, sameHex, clampArena, ARENA_PRESETS, ARENA_LIMITS, arenaPreset } from "./engine/hexgrid.js";
 import { HexMap } from "./ui/map.js";
 import { ringSVG, rotationFor, markIconSVG, isUrgent } from "./ui/rings.js";
@@ -294,7 +295,7 @@ if (playClock) {
   }, 1000);
 }
 
-const pendingKey = (p) => (p ?`${p.type}:${p.step || ""}:${p.unitId || ""}:${p.attackerId || ""}:${p.targetId || ""}:${p.batchId ?? ""}` : "");
+const pendingKey = (p) => (p ?`${p.type}:${p.step || ""}:${p.unitId || ""}:${p.attackerId || ""}:${p.targetId || ""}:${p.batchId ?? ""}:${p.rollRound ?? ""}` : "");
 // The phone player sitting in this fighter's seat (GM side), if connected.
 const remotePlayer = (unitId) => host?.remotePlayer(unitId) || null;
 
@@ -386,10 +387,20 @@ function maybeStartRoll() {
   const isPlayer = roller_.team === "pc";
   const reverence = () => (roller_.reverenceUnlocked ? roller_.reverence || 0 : null);
   const canReroll = () => isPlayer && (reverence() ?? 0) >= REROLL_COST;
-  const finish = (results) => { app.rolling = false; combat.submitRoll(results); app.sig = ""; };
-  // The player chose "Enter Physical Dice": type in real dice instead.
+  let finish = (results) => { app.rolling = false; combat.submitRoll(results); app.sig = ""; };
+  // The player chose "Enter Physical Dice": type in real dice instead (and
+  // for any dice that explode from them).
   if (app.physicalRoll === rollKey(p)) {
     app.physicalRoll = null;
+    const finishPhysical = finish;
+    const key = rollKey(p);
+    // (Set before submitting: the next throw can start as soon as it's submitted.)
+    finish = (results) => {
+      app.physicalRoll = key;
+      finishPhysical(results);
+      const next = combat.state.pending;
+      if (!(next?.diceRun?.pending && rollKey(next) === key) && app.physicalRoll === key) app.physicalRoll = null;
+    };
     openPhysicalDice({
       key: `physical:${rollKey(p)}`,
       title,
@@ -406,9 +417,12 @@ function maybeStartRoll() {
     });
     return;
   }
+  // Die Fusion: only that Attribute's dice fuse (Exertion d12s never do).
+  const fuseGroups = spec.damage ? null : (spec.owners || []).map((attr) => (attr && hasAbility(roller_, "fusion", attr) ? attr : null));
   const throwDice = () => roller.rollPool({
     sides: spec.sides,
-    fusion: false, // dice do not fuse yet
+    fusion: Boolean(fuseGroups?.some(Boolean)),
+    fuseGroups,
     damage: Boolean(spec.damage),
     colors: diceColorsOn() ? colorsForRoll(spec) : null, // Settings > Dice colors
     title,
@@ -2567,12 +2581,17 @@ function otherActionsHTML(c) {
   return `<div class="vital"><div class="vital-head"><strong>Other actions</strong><span>${hasGun ? "Move · Draw · Reload · Hold" : "Move · Hold"}</span></div><div class="rows">${rows}</div></div>`;
 }
 
-// Abilities chosen at milestones (placeholders with no effect yet).
+// Abilities chosen at milestones, each as a card in its Attribute's colour.
 function abilitiesHTML(c) {
   const list = c.abilities || [];
   const waiting = c.pendingMilestones?.length || 0;
+  const card = (a) => {
+    const info = abilityInfo(a.id || a.name);
+    const color = ATTRIBUTE_COLORS[info.attr] || "#9fb3a8";
+    return `<div class="ability-row ability-card" style="--ab:${color}"><b>${escapeHtml(info.kind ? info.name : a.name)}</b><small>${escapeHtml(info.text)}</small><small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small></div>`;
+  };
   return `<div class="vital"><div class="vital-head"><strong>Abilities</strong><span>${list.length ? `${list.length} earned` : "none yet"}</span></div>
-    ${list.length ? `<div class="ability-list">${list.map((a) => `<div class="ability-row"><b>${escapeHtml(a.name)}</b><small>Milestone ${a.milestone} · no effect yet (details coming later)</small></div>`).join("")}</div>` : ""}
+    ${list.length ? `<div class="ability-list">${list.map(card).join("")}</div>` : ""}
     <small>${waiting ? `🏆 ${waiting} milestone reward${waiting === 1 ? "" : "s"} waiting to be chosen. ` : ""}When the GM completes a milestone, you choose a new ability or XP.</small></div>`;
 }
 
@@ -3055,7 +3074,7 @@ async function startGuest(name) {
     onEncounter: () => { app.lobbyRoom = true; if (!app.fightLive) combat.log("The GM is starting a fight…", { kind: "system" }); },
     onPurchased: (msg) => { if (app.purchase) app.purchase.result = msg; celebratePurchase(); },
     onMilestoneDone: (msg) => queueCard((done) => {
-      showNotice(`Milestone ${msg.n} reward`, msg.text === `+${msg.n} XP` ? `You took ${msg.text}. Spend it on the Attributes tab of your character sheet.` : `You gained ${msg.text}. It's listed on your Abilities tab (no effect yet).`, "#ffcf42", lobbyClient?.character?.name || "");
+      showNotice(`Milestone ${msg.n} reward`, msg.text === `+${msg.n} XP` ? `You took ${msg.text}. Spend it on the Attributes tab of your character sheet.` : `You gained ${msg.text}. It's on your Abilities tab and works from your next roll.`, "#ffcf42", lobbyClient?.character?.name || "");
       done();
     }),
     // A character loaded from a file: the GM accepted (it arrives with the

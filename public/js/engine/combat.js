@@ -16,8 +16,9 @@ import {
   actionTiming, attributeRating, attributeDice, skillLevel, decisionSpeed, commandWindowSeconds,
   corePenalty, hpThreshold, resolveOpposed, computeDamage, damageMultipliers, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
   canAim, rangePenalty, hexesBetween, aimDice, aimModifier, gunTiming, soloGunTiming, strengthMultiplier,
-  drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming, makeDuelFighter,
+  drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming, makeDuelFighter, rollingDice,
 } from "./rules.js";
+import { newDiceRun, addThrow, checkOwners } from "./abilities.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear, lineOfSight, heightOf, neighbors } from "./terrain.js";
@@ -836,7 +837,7 @@ export class Combat {
     return {
       kind: "punch", name: "Punch", toHitAttr: "DEX", skill: "Melee", skillShort: "MEL", extraAttr: null, extraDice: [],
       modifier: adv + up, mods: up ? { ADV: adv, HIGH: up } : { ADV: adv }, high: up,
-      damageDice: [...attributeDice(character, "STR")], damageAttr: "STR",
+      damageDice: rollingDice(character, "STR"), damageAttr: "STR",
     };
   }
 
@@ -1121,19 +1122,35 @@ export class Combat {
     const attacker = this.unit(p.attackerId);
     const target = this.unit(p.targetId);
     const pf = p.profile || this.punchProfile(attacker.character);
+    // Dice Explosions!: the dice that sprouted from the last throw are thrown next.
+    const run = p.diceRun?.step === p.step ? p.diceRun : null;
+    if (run?.pending) {
+      const roller = p.step === "attack-roll" ? attacker : target;
+      return {
+        roller: roller.id, purpose: `${p.step === "attack-roll" ? "To-Hit" : "Dodge"} 💥`, sprouts: true,
+        attribute: run.pending.owners[0], exertion: 0, sides: [...run.pending.sides], owners: [...run.pending.owners],
+      };
+    }
     if (p.step === "attack-roll") {
       const exertion = p.attack.exertion || 0;
       // Aiming adds PER dice after the DEX dice (extra: how many, and whose).
       const extra = pf.extraDice || [];
+      const own = rollingDice(attacker.character, pf.toHitAttr);
+      const extraSpec = extra.length ? { attribute: pf.extraAttr, count: extra.length } : null;
       return {
         roller: attacker.id, purpose: "To-Hit", attribute: pf.toHitAttr, exertion,
-        extra: extra.length ? { attribute: pf.extraAttr, count: extra.length } : null,
-        sides: [...attributeDice(attacker.character, pf.toHitAttr), ...extra, ...Array(exertion).fill(CONFIG.exertion.dieSides)],
+        extra: extraSpec,
+        sides: [...own, ...extra, ...Array(exertion).fill(CONFIG.exertion.dieSides)],
+        owners: checkOwners({ attribute: pf.toHitAttr, count: own.length, extra: extraSpec, exertion }),
       };
     }
     if (p.step === "defense-roll") {
       const exertion = p.defense.exertion || 0;
-      return { roller: target.id, purpose: "Dodge", attribute: "REA", exertion, sides: [...attributeDice(target.character, "REA"), ...Array(exertion).fill(CONFIG.exertion.dieSides)] };
+      const own = rollingDice(target.character, "REA");
+      return {
+        roller: target.id, purpose: "Dodge", attribute: "REA", exertion, sides: [...own, ...Array(exertion).fill(CONFIG.exertion.dieSides)],
+        owners: checkOwners({ attribute: "REA", count: own.length, exertion }),
+      };
     }
     if (p.step === "damage-roll") {
       // A punch rolls STR dice; a gun rolls its own damage dice (coloured by its Attribute).
@@ -1159,11 +1176,25 @@ export class Combat {
 
   // What a set of dice results would total for the current roll step, so the
   // dice overlay can show the result before it is submitted.
+  // Die Fusion / Dice Explosions!: a check's pool is built throw by throw.
+  // Returns the run after adding this throw (a copy when preview is true).
+  checkRun(results, preview = false) {
+    const p = this.state.pending;
+    const who = this.unit(p.step === "attack-roll" ? p.attackerId : p.targetId).character;
+    let run = p.diceRun?.step === p.step ? p.diceRun : null;
+    if (!run) {
+      const spec = this.rollSpec();
+      run = { ...newDiceRun(spec.sides, spec.owners), step: p.step };
+    } else if (preview) run = JSON.parse(JSON.stringify(run));
+    return addThrow(run, who, results);
+  }
+
   rollPreview(results) {
     const p = this.state.pending;
     if (p?.type !== "resolution") return null;
     const A = this.unit(p.attackerId).character;
     const T = this.unit(p.targetId)?.character; // none for a rocket (it targets a hex)
+    if (p.step === "attack-roll" || p.step === "defense-roll") results = this.checkRun(results, true).values;
     if (p.step === "attack-roll") return this.attackCheck(A, p, results).total;
     if (p.step === "defense-roll") {
       return checkTotal({
@@ -1184,7 +1215,11 @@ export class Combat {
     if (p?.type !== "resolution") return "";
     const A = this.unit(p.attackerId).character;
     const T = this.unit(p.targetId)?.character; // none for a rocket (it targets a hex)
-    const pool = (c, key, extra) => `${key} ${diceText(attributeDice(c, key))}${extra ? ` + ${extra}d12 Exertion` : ""}`;
+    const run = p.diceRun?.step === p.step ? p.diceRun : null;
+    if (run?.pending) {
+      return `💥 Dice Explosion! ${diceText(run.pending.sides)} sprouted and ${run.pending.sides.length === 1 ? "joins" : "join"} the pool (so far: ${run.values.join(", ")}) · keep 2`;
+    }
+    const pool = (c, key, extra) => `${key} ${diceText(rollingDice(c, key))}${extra ? ` + ${extra}d12 Exertion` : ""}`;
     const core = (c, part) => (!corePenalty(c) ? "" : part?.negateCore ? ` · Core −${corePenalty(c)} ignored (Exertion)` : ` · Core −${corePenalty(c)}`);
     const pf = this.profileOf(p);
     if (p.step === "attack-roll" || p.step === "attack-exertion") {
@@ -1284,6 +1319,29 @@ export class Combat {
     const verb = pf.rocket ? "Rocket" : pf.kind === "gun" ? "Shot" : pf.kind === "melee" ? "Slash" : "Punch";
     // The rocket's explosion: one damage roll for everyone in the blast.
     if (p.blast && p.step === "damage-roll") return this.resolveBlast(p, results);
+    // Checks: fuse matching dice (Die Fusion); dice at their max sprout bigger
+    // dice (Dice Explosions!), which are thrown before the check resolves.
+    if (p.step === "attack-roll" || p.step === "defense-roll") {
+      const run = this.checkRun(results);
+      p.diceRun = run;
+      const who = p.step === "attack-roll" ? A : T;
+      const last = run.throws.length - 1;
+      const fusedNow = run.fused.slice(run.fusedLogged || 0);
+      run.fusedLogged = run.fused.length;
+      if (fusedNow.length) {
+        this.log(`${who.name}: Die Fusion! ${fusedNow.map((f) => `${f.from}+${f.from} → ${f.value}`).join(", ")}`, { kind: "roll", unitId: who.id });
+        this.emit({ type: "fusion", unitId: who.id, fused: fusedNow });
+      }
+      if (run.pending) {
+        p.rollRound = (p.rollRound || 0) + 1;
+        this.log(`${who.name}: Dice Explosion! ${run.pending.sides.map((s) => `d${s}`).join(" + ")} sprout${run.pending.sides.length === 1 ? "s" : ""}.`, { kind: "roll", unitId: who.id, detail: [`max rolled: ${run.throws[last].sides.map((s, i) => (run.throws[last].results[i] === s ? `d${s}=${s}` : null)).filter(Boolean).join(" · ")}`] });
+        this.emit({ type: "explosion", unitId: who.id, sides: run.pending.sides });
+        this.emit({ type: "pending", pending: p });
+        return true;
+      }
+      results = run.values;
+      delete p.diceRun;
+    }
     if (p.step === "attack-roll") {
       const check = this.attackCheck(A, p, results);
       p.attack = { ...p.attack, results, check };

@@ -1698,6 +1698,49 @@ agreed with every default I proposed, plus his changes noted below.
 - No rules effect yet. Each Class will add its own Abilities to the pool offered
   at Milestones.
 
+## Abilities: the Milestone lottery and the universal dice Abilities (2026-11-28)
+- **Lottery.** At Milestone Complete! each character draws up to 3 different
+  Abilities from their own lottery ("balls", from "Character Sheet and
+  Attribute Unlocks r112526"). Each Ability puts in balls by Attribute Rating,
+  and more balls mean a better chance. An Ability you own leaves the lottery
+  (Jason). So does one still waiting in an unanswered Milestone. The pick or
+  the XP works as before.
+- Jason: the pool "is going to be pretty lopsided until we get a decent
+  quantity of abilities." A character with no Attribute at 6+ has no balls
+  yet: the card says no Abilities came up and offers the XP.
+- Jason: the lottery "starts off as a background mechanic." A later Ability
+  will show a gumball machine of the whole pool: balls colour-coded or with
+  icons, but no rules shown until one is picked. Until then players only see
+  the three drawn. The ball counts are kept as data (`lottery()` in
+  `engine/abilities.js`) for that view.
+- **Universal Abilities**, one of each per Attribute (24 in all):
+
+  | Ability | Balls by Rating | Effect |
+  |---|---|---|
+  | (Attribute) Die Fusion | 6: 1 · 7: 2 · 8: 4 · 9: 8 · 10+: 16 | Matching dice fuse in pairs into one die worth both (two 5s → 10). Like Spaceship Architect: once; a fused die never fuses again. |
+  | (Attribute) Dice Explosions! | 13: 1 · 14: 2 · 15: 4 · 16: 8 | A die showing its max sprouts a die one size bigger (d4→d6 … d12→d20, max d20). The new die is thrown and joins the pool (keep the top two). It can explode again. |
+  | (Attribute) Mastery! | 15: 1 · 16: 2 | Every die rolled for that Attribute is one size bigger (d10→d12, d12→d20). |
+
+- Jason's answers: Fusion and Explosions work on **Attribute checks only**,
+  not damage. Each die belongs to its Attribute: Aim's PER dice follow PER's
+  Abilities, and Exertion d12s never fuse or explode.
+- Claude Code's calls (open for Jason):
+  - Each throw is settled on its own: fuse first, then explode the rest.
+    A fused pair doesn't explode, and dice from different throws don't fuse
+    with each other. This keeps the 3D dice matching the rules (the fusion
+    animation plays inside one throw).
+  - Mastery! also makes Punch damage bigger (it rolls the STR dice) and
+    the PER dice Aim adds. Weapon damage dice aren't Attribute dice, so they
+    don't change.
+  - Mastery! doesn't change the Rating (the Rating still comes from the
+    bought dice).
+- Works in fights (To-Hit and Dodge, including "Enter Physical Dice", which
+  asks for the exploded dice too) and in GM-prompted checks. The GM's computer
+  replays a phone's throws to check them. Each explosion and fusion is
+  written in the history.
+- Ability cards on the Abilities tab use their Attribute's colour. Old
+  placeholder "Ability 1" picks stay as they are (no effect).
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

@@ -12,9 +12,10 @@
 //                { type: "gift", kind, amount, text } the GM gave you something
 //                { type: "message", text }           a message from the GM
 import { createCharacter, validateChoices, upgradeClassName } from "../engine/creation.js";
+import { drawAbilities, abilityInfo, replayRun } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS } from "../engine/config.js";
 import { checkTotal } from "../engine/dice.js";
-import { attributeDice, skillLevel, corePenalty, restoreFighter } from "../engine/rules.js";
+import { attributeDice, skillLevel, corePenalty, restoreFighter, rollingDice } from "../engine/rules.js";
 import { buy } from "../engine/advancement.js";
 import { cleanCharacter } from "../engine/charfile.js";
 import { CLOCK_KEY, newClock, loadClock, saveClock, clockMs, clockView, viewMs, isRunning, beginSession, pauseClock, resumeClock, passTime } from "../engine/playclock.js";
@@ -29,8 +30,6 @@ import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRat
 // between fights).
 export const GIFT_KINDS = ["XP", "Karma", "Reverence", "Restore", "Item", "Award"];
 export const REVERENCE_MAX = 10;
-// Placeholder abilities offered at each milestone (no effect yet).
-export const MILESTONE_ABILITIES = ["Ability 1", "Ability 2", "Ability 3"];
 
 async function post(url, body) {
   const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -223,16 +222,21 @@ export class LobbyHost {
   // ---- Milestones (Jason, 2026-11-28; Workflow r11262026) ----
   // The GM presses "Milestone Complete!": every PC chooses between three
   // abilities or XP equal to the number of milestones completed so far. The
-  // abilities are placeholders ("Ability 1/2/3", no effect yet). A choice
-  // waits on the character until the player makes it (even if offline).
+  // three are drawn from the character's hidden lottery (engine/abilities.js)
+  // when the GM presses the button; there may be fewer (or none) while few
+  // Abilities exist. A choice waits on the character until the player makes
+  // it (even if offline).
   get milestoneKey() { return `vector.milestones.${this.code}`; }
   get milestones() { return Number(localStorage.getItem(this.milestoneKey)) || 0; }
 
-  milestoneComplete() {
+  milestoneComplete(rng = Math.random) {
     const n = this.milestones + 1;
     localStorage.setItem(this.milestoneKey, String(n));
     for (const c of Object.values(this.characters)) {
-      (c.pendingMilestones ||= []).push({ n, options: [...MILESTONE_ABILITIES] });
+      // Not offered twice: Abilities waiting in an earlier, unanswered milestone stay out.
+      const waiting = (c.pendingMilestones || []).flatMap((m) => m.options);
+      const shadow = { ...c, abilities: [...(c.abilities || []), ...waiting.map((id) => ({ id, name: id }))] };
+      (c.pendingMilestones ||= []).push({ n, options: drawAbilities(shadow, rng) });
     }
     this.save();
     this.broadcast();
@@ -249,8 +253,9 @@ export class LobbyHost {
       c.xp = (c.xp || 0) + n;
       text = `+${n} XP`;
     } else if (entry.options.includes(pick)) {
-      (c.abilities ||= []).push({ name: pick, milestone: n });
-      text = pick;
+      const info = abilityInfo(pick);
+      (c.abilities ||= []).push(info.kind ? { id: info.id, name: info.name, milestone: n } : { name: pick, milestone: n });
+      text = info.name;
     } else return;
     c.pendingMilestones = c.pendingMilestones.filter((m) => m !== entry);
     if (!c.pendingMilestones.length) delete c.pendingMilestones;
@@ -474,12 +479,16 @@ export class LobbyHost {
     return list.length;
   }
 
-  checkResult(playerId, { id, results }) {
+  checkResult(playerId, { id, results, throws }) {
     const entry = this.checks?.find((c) => c.id === id && c.playerId === playerId && c.status === "waiting");
     const character = this.characters[playerId];
     if (!entry || !character) return;
-    const pool = attributeDice(character, entry.attr);
-    if (!Array.isArray(results) || results.length !== pool.length || !results.every((v, i) => Number.isInteger(v) && v >= 1 && v <= pool[i])) return;
+    // The phone sends every throw; replaying them here checks the dice and
+    // applies Die Fusion / Dice Explosions! the same way.
+    const pool = rollingDice(character, entry.attr);
+    const run = replayRun(character, pool, pool.map(() => entry.attr), Array.isArray(throws) ? throws : [results]);
+    if (!run) return;
+    results = run.values;
     const check = checkTotal({ results, skill: entry.skill ? skillLevel(character, entry.skill) : 0, corePenalty: corePenalty(character) });
     Object.assign(entry, { status: "done", results, total: check.total, success: entry.dc ? check.total >= entry.dc : null });
     this.onChange();
@@ -664,8 +673,8 @@ export class LobbyGuest {
       .catch((error) => { this.loadPending = null; this.handlers.onError?.(error.message); });
   }
 
-  sendCheckResult(id, results) {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "check-result", id, results } })
+  sendCheckResult(id, results, throws = null) {
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "check-result", id, results, throws } })
       .catch((error) => this.handlers.onError?.(error.message));
   }
 }

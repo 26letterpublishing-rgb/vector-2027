@@ -941,6 +941,9 @@ body.reduced .dmg-mult { animation-duration: .2s; }
 .ability-row { display: flex; flex-direction: column; padding: 6px 8px; border-radius: 7px; border: 1px solid rgba(255, 207, 66, .35); background: rgba(40, 30, 8, .45); }
 .ability-row b { color: #ffe680; }
 .ability-row small { color: var(--muted); }
+.ability-card { gap: 2px; border-color: color-mix(in srgb, var(--ab) 55%, transparent); background: color-mix(in srgb, var(--ab) 12%, rgba(6, 10, 8, .7)); box-shadow: inset 3px 0 0 var(--ab); }
+.ability-card b { color: var(--ab); }
+.ability-card .ability-meta { font-size: 10.5px; opacity: .75; text-transform: capitalize; }
 /* Settings › Character sheet. */
 .sheet-setting { flex-wrap: wrap; gap: 8px; }
 .sheet-setting small + small { color: #45d7ff; }

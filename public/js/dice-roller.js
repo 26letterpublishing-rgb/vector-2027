@@ -325,14 +325,19 @@ function visualFor(spec) {
   return polyVisual(spec.sides, spec);
 }
 
-function matchingPairs(results) {
+// fuseGroups (optional, Vector Abilities): one key per die; only dice with the
+// same key fuse, and a null key never fuses. Without it every die can fuse.
+function matchingPairs(results, fuseGroups = null) {
   const groups = new Map();
   results.forEach((value, index) => {
-    if (!groups.has(value)) groups.set(value, []);
-    groups.get(value).push(index);
+    const group = fuseGroups ? fuseGroups[index] : "";
+    if (group == null) return;
+    const key = `${group}:${value}`;
+    if (!groups.has(key)) groups.set(key, { value, indices: [] });
+    groups.get(key).indices.push(index);
   });
   const pairs = [];
-  groups.forEach((indices, value) => {
+  groups.forEach(({ value, indices }) => {
     for (let offset = 0; offset + 1 < indices.length; offset += 2) {
       pairs.push({ indices: [indices[offset], indices[offset + 1]], sourceValue: value, value: value * 2 });
     }
@@ -471,7 +476,8 @@ export class PhysicalDiceRoller {
 
   // colors (optional): one CSS colour per die to tint it (Settings > Dice
   // colours). Without it the dice look exactly as before.
-  rollPool({ sides, title, subtitle, onResolved, onSettled, anchor, fusion = true, damage = false, colors = null }) {
+  rollPool({ sides, title, subtitle, onResolved, onSettled, anchor, fusion = true, damage = false, colors = null, fuseGroups = null }) {
+    this.fuseGroups = fuseGroups;
     const palette = {
       4: { color: 0x3f1955, accent: "#eac5ff" },
       6: { color: 0x18354e, accent: "#b9f4ff" },
@@ -588,6 +594,7 @@ export class PhysicalDiceRoller {
       results: null,
       fusion,
       pool,
+      fuseGroups: pool ? this.fuseGroups || null : null,
       fusionPairs: [],
       fusedVisuals: [],
     };
@@ -677,7 +684,7 @@ export class PhysicalDiceRoller {
       return item.winningFace.value;
     });
     if (this.active.fusion) {
-      this.active.fusionPairs = matchingPairs(this.active.results).map((pair) => {
+      this.active.fusionPairs = matchingPairs(this.active.results, this.active.fuseGroups).map((pair) => {
         const first = this.active.dice[pair.indices[0]];
         const second = this.active.dice[pair.indices[1]];
         const midpoint = first.visual.group.position.clone().add(second.visual.group.position).multiplyScalar(0.5);

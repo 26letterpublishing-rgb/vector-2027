@@ -10,6 +10,7 @@ import { dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
 import { darkTint, upgradeClassName } from "./creation.js";
 import { ARMOR_SLOTS } from "./armor.js";
+import { abilityInfo } from "./abilities.js";
 import { CARRY_SLOTS, slotFits } from "./shop.js";
 import { NETWORK_STATS, newNetwork, cleanProfile, clampScore, clampRating, clampCredit } from "./network.js";
 
@@ -140,7 +141,13 @@ export function cleanCharacter(raw) {
   }
   if (Object.keys(worn).length) c.worn = worn;
   const abilities = (Array.isArray(raw.abilities) ? raw.abilities : []).slice(0, 100)
-    .map((a) => ({ name: text(a?.name, 40), milestone: int(a?.milestone, 0, 9999, 0) })).filter((a) => a.name);
+    .map((a) => {
+      const info = abilityInfo(a?.id);
+      // Known Abilities keep their id (that's what gives them their effect).
+      return info.kind
+        ? { id: info.id, name: info.name, milestone: int(a?.milestone, 0, 9999, 0) }
+        : { name: text(a?.name, 40), milestone: int(a?.milestone, 0, 9999, 0) };
+    }).filter((a) => a.name);
   if (abilities.length) c.abilities = abilities;
   c.exertion.max = exertionMax(c);
   c.exertion.current = int(raw.exertion?.current, 0, c.exertion.max, c.exertion.max);

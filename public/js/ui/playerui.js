@@ -5,7 +5,8 @@
 import { ATTRIBUTE_NAMES } from "../engine/config.js";
 import { attributeCardData } from "../engine/attributeinfo.js";
 import { checkTotal } from "../engine/dice.js";
-import { attributeDice, skillLevel, corePenalty, exertionMax } from "../engine/rules.js";
+import { attributeDice, skillLevel, corePenalty, exertionMax, rollingDice } from "../engine/rules.js";
+import { newDiceRun, addThrow, hasAbility, abilityInfo } from "../engine/abilities.js";
 import { ATTRIBUTE_COLORS } from "./attrcolors.js";
 import { spinDice } from "./die3d.js";
 import { sound } from "./sound.js";
@@ -313,8 +314,9 @@ export function showAimingCard(character, onDone = () => {}) {
   saveNote({ key: "aiming-unlocked", title: "Aiming unlocked", text: `${text}\nYou'll find it in the Fire Gun window.` });
 }
 
-// "MILESTONE COMPLETE!" (the GM's end-of-session award): choose one of three
-// abilities (placeholders for now) or XP equal to the milestone's number.
+// "MILESTONE COMPLETE!" (the GM's end-of-session award): choose one of up to
+// three Abilities drawn from the hidden lottery, or XP equal to the
+// milestone's number. Only the drawn Abilities are shown, never the lottery.
 // onPick(pick) with "xp" or the ability name; closing without a choice leaves
 // it waiting (onLater).
 export function showMilestoneCard(character, { n, options }, { onPick, onLater = () => {} }) {
@@ -336,8 +338,8 @@ export function showMilestoneCard(character, { n, options }, { onPick, onLater =
         <div class="attr-title"><span class="attr-name">Milestone ${n}</span> <span class="attr-key">reward</span></div>
         <p class="tagline">${escapeHtml(character?.name || "You")}, choose your reward.</p>
         <div class="milestone-choices">
-          ${options.map((name) => `<button type="button" class="milestone-choice" data-pick="${escapeHtml(name)}"><b>${escapeHtml(name)}</b><small>a new ability (details coming later)</small></button>`).join("")}
-          <div class="milestone-or">or</div>
+          ${options.map((id) => { const a = abilityInfo(id); return `<button type="button" class="milestone-choice" data-pick="${escapeHtml(id)}"><b>${escapeHtml(a.name)}</b><small>${escapeHtml(a.text)}</small></button>`; }).join("")}
+          ${options.length ? `<div class="milestone-or">or</div>` : `<p class="fine">No Abilities came up this time. Raising your Attributes brings Abilities into the draw.</p>`}
           <button type="button" class="milestone-choice xp" data-pick="xp"><b>+${n} XP</b><small>one XP for every milestone so far</small></button>
         </div>
         <p class="fine">You can close this and choose later; it waits for you.</p>
@@ -403,41 +405,56 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller }) {
   function openCheck(check) {
     const c = getCharacter();
     if (!c) return;
-    const pool = attributeDice(c, check.attr);
+    const pool = rollingDice(c, check.attr); // Mastery! makes them bigger
     const skillLv = check.skill ? skillLevel(c, check.skill) : 0;
-    const total = (results) => checkTotal({ results, skill: skillLv, corePenalty: corePenalty(c) }).total;
+    const total = (values) => checkTotal({ results: values, skill: skillLv, corePenalty: corePenalty(c) }).total;
     const title = `${ATTRIBUTE_NAMES[check.attr]}${check.skill ? ` + ${check.skill}` : ""}`;
     const describe = `${check.attr} ${poolText(pool)} · keep 2${check.skill ? ` · ${check.skill} +${skillLv}` : ""}${corePenalty(c) ? ` · Core −${corePenalty(c)}` : ""}`;
-    const submit = (results) => {
-      lobby.sendCheckResult(check.id, results);
-      const t = total(results);
+    // Die Fusion and Dice Explosions! build the pool throw by throw.
+    let run = newDiceRun(pool, pool.map(() => check.attr));
+    const fuses = hasAbility(c, "fusion", check.attr);
+    const peek = (results) => addThrow(JSON.parse(JSON.stringify(run)), c, results).values;
+    const submit = () => {
+      lobby.sendCheckResult(check.id, run.values, run.throws.map((t) => t.results));
+      const t = total(run.values);
       const verdict = check.dc ? (t >= check.dc ? `Success (needed ${check.dc})` : `Failed (needed ${check.dc})`) : "Sent to the GM";
       showNotice(`${title}: ${t}`, verdict, check.dc ? (t >= check.dc ? "#4ade80" : "#ff3fa4") : "#4ade80", c.name);
     };
+    // One throw is settled: keep it, then throw any dice that exploded.
+    const take = (results, again) => {
+      addThrow(run, c, results);
+      if (run.pending) again(); else submit();
+    };
     const canReroll = () => (reverenceOf(getCharacter()) ?? 0) >= REROLL_COST;
+    const throwTitle = () => `${c.name} · ${title}${run.throws.length ? " 💥" : ""}`;
     const rollForMe = () => {
       const r = getRoller();
+      const sides = run.pending.sides;
       r.rollPool({
-        sides: pool, fusion: false, title: `${c.name} · ${title}`, subtitle: describe,
-        onResolved: (results) => { $("diceRollTitle").textContent = `${title} ${total(results)}`; },
+        sides, fusion: fuses, fuseGroups: fuses ? sides.map(() => check.attr) : null, title: throwTitle(),
+        subtitle: run.throws.length ? `Dice Explosion! ${poolText(sides)} sprouted` : describe,
+        onResolved: (results) => { $("diceRollTitle").textContent = `${title} ${total(peek(results))}`; },
         onSettled: (results) => {
-          if (!canReroll()) { r.stop(); submit(results); return; }
+          if (!canReroll()) { r.stop(); take(results, rollForMe); return; }
           showRollConfirm({
-            host: $("diceRollActions"), total: total(results), label: title, reverence: reverenceOf(getCharacter()),
-            onConfirm: () => { r.stop(); submit(results); },
+            host: $("diceRollActions"), total: total(peek(results)), label: title, reverence: reverenceOf(getCharacter()),
+            onConfirm: () => { r.stop(); take(results, rollForMe); },
             onReroll: () => { lobby.spendReverence(REROLL_COST, `reroll ${title}`); rollForMe(); },
           });
         },
       });
     };
-    const physical = () => openPhysicalDice({
-      key: `check:${check.id}`, title: `${c.name} · ${title}`, subtitle: describe, sides: pool,
-      preview: (results) => `${title} ${total(results)}`,
-      describe: (results) => results.map((v, i) => `d${pool[i]} = ${v}`).join(" · "),
-      reverence: canReroll() ? reverenceOf(getCharacter()) : null,
-      onReroll: () => lobby.spendReverence(REROLL_COST, `reroll ${title}`),
-      onSubmit: submit, onAuto: rollForMe,
-    });
+    const physical = () => {
+      const sides = run.pending.sides;
+      openPhysicalDice({
+        key: `check:${check.id}:${run.throws.length}`, title: throwTitle(), subtitle: run.throws.length ? `Dice Explosion! Roll ${poolText(sides)}` : describe, sides,
+        preview: (results) => `${title} ${total(peek(results))}`,
+        describe: (results) => results.map((v, i) => `d${sides[i]} = ${v}`).join(" · "),
+        reverence: canReroll() ? reverenceOf(getCharacter()) : null,
+        onReroll: () => lobby.spendReverence(REROLL_COST, `reroll ${title}`),
+        onSubmit: (results) => take(results, physical), onAuto: rollForMe,
+      });
+    };
     openPrompt({
       kind: "check", key: `check:${check.id}`, urgent: false,
       kicker: "The GM asks for a check", title, target: check.text || "",
