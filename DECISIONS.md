@@ -2377,7 +2377,8 @@ Sheet: https://claude.ai/artifact/9KRbHFhCnUoHFcdeUi61St (revision 16).
 - Jason's answers (sheet revision 17):
   1. Minimum range is a To-Hit penalty "that gets worse as the target is
      closer"; for sniper rifles "a -5 modifier to characters too close".
-     Written in the sheet as −5 per hex inside the minimum (to confirm).
+     Jason then chose "Flat −5": −5 To-Hit against anyone closer than
+     the rifle's minimum range, however close.
   2. The Tripod is a separate item (Accessories tab, 300 Karma
      suggested), attached to or taken off a sniper rifle out of combat.
   3. Fire Intensity adds together (max 5); the 5 s timer doesn't restart.
