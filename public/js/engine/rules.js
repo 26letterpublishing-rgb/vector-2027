@@ -299,16 +299,19 @@ export function capDamage(n) {
 //   halve      Combat Rifle 3-Round Burst: every multiplier keeps half its
 //              bonus (×2 → ×1.5, ×2.2 → ×1.6, ×1.5 → ×1.25)
 //   blast      Rocket Launcher: this person's share of the blast (1, .75, .5, .25)
+//   boost      Broken Vessel Shot / Mega-Power Melee: +0.5 per Exertion point,
+//              added to the Firearms / Melee multiplier (halved by a burst
+//              like the rest of it)
 const halveBonus = (m) => 1 + (m - 1) / 2;
-export function computeDamage({ raw, strRating, critical, targetPhase, attr = "STR", critExtra = 1, halve = false, blast = 1 }) {
+export function computeDamage({ raw, strRating, critical, targetPhase, attr = "STR", critExtra = 1, halve = false, blast = 1, boost = 0, boostName = null }) {
   const h = halve ? halveBonus : (m) => m;
-  const str = h(strengthMultiplier(strRating));
+  const str = h(strengthMultiplier(strRating) + boost);
   const crit = h(critical ? CONFIG.criticalMultiplier : 1);
   const extra = h(critical ? critExtra : 1);
   const phase = h(CONFIG.damageMultiplierByPhase[targetPhase] ?? 1);
   const exact = raw * str * crit * extra * phase * blast;
   const applied = Math.floor(capDamage(exact) + 1e-9);
-  return { raw, str, attr, crit, extra, phase, blast, halved: halve, exact, applied, capped: !(exact <= MAX_DAMAGE) };
+  return { raw, str, attr, crit, extra, phase, blast, halved: halve, exact, applied, capped: !(exact <= MAX_DAMAGE), ...(boost ? { boost, boostName } : {}) };
 }
 
 const ATTR_LABEL = { STR: "Strength", PER: "Perception", DEX: "Dexterity" };
@@ -318,7 +321,7 @@ const ATTR_LABEL = { STR: "Strength", PER: "Perception", DEX: "Dexterity" };
 // last (it's the more dramatic one).
 export function damageMultipliers(damage, targetPhase) {
   const list = [];
-  if (damage.str !== 1) list.push({ key: "str", label: ATTR_LABEL[damage.attr] || "Strength", value: damage.str });
+  if (damage.str !== 1) list.push({ key: "str", label: `${ATTR_LABEL[damage.attr] || "Strength"}${damage.boost ? ` + ${damage.boostName || "boost"}` : ""}`, value: damage.str });
   if (damage.phase !== 1) list.push({ key: "phase", label: String(targetPhase || "").replace(/^./, (c) => c.toUpperCase()), value: damage.phase });
   if (damage.crit !== 1) list.push({ key: "crit", label: damage.halved ? "Critical (burst)" : "Critical", value: damage.crit });
   if (damage.extra && damage.extra !== 1) list.push({ key: "edge", label: "Katana critical", value: damage.extra });

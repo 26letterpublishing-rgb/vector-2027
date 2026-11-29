@@ -7,6 +7,7 @@ import { attributeCardData } from "../engine/attributeinfo.js";
 import { checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, corePenalty, exertionMax, rollingDice } from "../engine/rules.js";
 import { newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners } from "../engine/abilities.js";
+import { abilityIcon } from "./abilityicons.js";
 import { ATTRIBUTE_COLORS } from "./attrcolors.js";
 import { spinDice } from "./die3d.js";
 import { sound } from "./sound.js";
@@ -330,7 +331,7 @@ export function showMilestoneCard(character, { n, options }, { onPick, onLater =
   }).join("");
   let picked = false;
   const { layer, close } = openModal(`
-    <div class="celebrate unlocked milestone" style="--attr:${color}" role="dialog" aria-label="${title}">
+    <div class="celebrate unlocked milestone${options.length ? " has-cards" : ""}" style="--attr:${color}" role="dialog" aria-label="${title}">
       <div class="rays" aria-hidden="true"></div>
       <div class="confetti" aria-hidden="true">${confetti}</div>
       <div class="celebrate-card">
@@ -338,8 +339,16 @@ export function showMilestoneCard(character, { n, options }, { onPick, onLater =
         <div class="attr-title"><span class="attr-name">Milestone ${n}</span> <span class="attr-key">reward</span></div>
         <p class="tagline">${escapeHtml(character?.name || "You")}, choose your reward.</p>
         <div class="milestone-choices">
-          ${options.map((id) => { const a = abilityInfo(id); return `<button type="button" class="milestone-choice" data-pick="${escapeHtml(id)}"><b>${escapeHtml(a.name)}</b><small>${escapeHtml(a.text)}</small></button>`; }).join("")}
-          ${options.length ? `<div class="milestone-or">or</div>` : `<p class="fine">No Abilities came up this time. Raising your Attributes brings Abilities into the draw.</p>`}
+          ${options.length ? `<div class="ability-cards">${options.map((id, i) => {
+            const a = abilityInfo(id);
+            const color = ATTRIBUTE_COLORS[a.attr] || "#ffcf42";
+            return `<button type="button" class="ability-pick" data-pick="${escapeHtml(id)}" style="--ab:${color};--i:${i}" title="${escapeHtml(a.text)}">
+              <span class="ability-pick-tag">${escapeHtml(a.tag || "Ability")}</span>
+              <span class="ability-pick-icon">${abilityIcon(a.kind)}</span>
+              <b class="ability-pick-name">${escapeHtml(a.name)}</b>
+              <ul class="ability-pick-rules">${(a.rules || [a.text]).map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>
+            </button>`;
+          }).join("")}</div><div class="milestone-or">or</div>` : `<p class="fine">No Abilities came up this time. Raising your Attributes and Skills brings Abilities into the draw.</p>`}
           <button type="button" class="milestone-choice xp" data-pick="xp"><b>+${n} XP</b><small>one XP for every milestone so far</small></button>
         </div>
         <p class="fine">You can close this and choose later; it waits for you.</p>

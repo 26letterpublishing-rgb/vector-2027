@@ -1737,6 +1737,32 @@ agreed with every default I proposed, plus his changes noted below.
     the new dice in order. On screen, the new die turns into the fused die
     where it landed. The history says "(with a die already in the pool)".
 
+## Skill Abilities: Broken Vessel Shot, Mega-Power Melee (2026-11-28)
+| Ability | Requires | Balls by Skill | Effect |
+|---|---|---|---|
+| Broken Vessel Shot | PER 3+ and DEX 3+ | Firearms 3: 1 · 4: 4 · 5+: 16 | Spend Exertion just before rolling a gun's damage: +0.5 to its Firearms multiplier per point (stacks). Not for rocket launchers. |
+| Mega-Power Melee | STR 3+ and DEX 3+ | Melee 3: 1 · 4: 4 · 5+: 16 | Same for Punch and melee weapons (Katana): +0.5 to the Melee multiplier per point. |
+- The Exertion picker sits in the damage prompt ("Roll for Me" on the
+  damage), titled with the Ability, and only shows for the right kind of
+  attack. "Level 3" for Attributes means Rating 3.
+- Claude Code's calls (open for Jason):
+  - The "Firearms multiplier" is the gun's own Attribute multiplier (PER
+    for the pistols); the "Melee multiplier" is STR. The boost is added to
+    it, so the damage show's slam reads e.g. "Strength + Mega-Power Melee ×2.6".
+  - The Combat Rifle's 3-Round Burst halves the boosted multiplier along
+    with the others (its rule halves every multiplier).
+  - Spending Exertion on damage doesn't cancel the Core penalty. That
+    penalty only affects To-Hit and Dodge.
+
+## Ability choice as cards (2026-11-28)
+- Jason: "I'd like it to look a bit more like Mega-Bonk, or Vampire Hunters,
+  with three 'Cards' that show an icon and explain the basic rules of the
+  ability." The Milestone screen now deals three cards side by side (stacked
+  on phones). Each card has a tag (e.g. "STR Attribute", "Firearms Skill"),
+  an icon, the name, and three short rule lines, in the Attribute's colour.
+  The XP choice sits below. Icons are simple line drawings, one per kind of
+  Ability (`ui/abilityicons.js`).
+
 ## Dice fade without the milky flash (2026-11-28)
 - Jason: "as the die settles, the background lines fade out, but then they
   fade in". At the end of each roll the dice faded from fully solid, not

@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import {
   UNIVERSAL, ballsAt, lottery, drawAbilities, abilityInfo, newDiceRun, addThrow, replayRun, checkOwners, dieUp, fusePartners,
 } from "../public/js/engine/abilities.js";
-import { rollingDice, makeDuelFighter } from "../public/js/engine/rules.js";
+import { rollingDice, makeDuelFighter, computeDamage, damageMultipliers } from "../public/js/engine/rules.js";
+import { powerAbilityFor } from "../public/js/engine/abilities.js";
 import { dicePoolForRating } from "../public/js/engine/dice.js";
 import { ATTRIBUTES } from "../public/js/engine/config.js";
 import { Combat } from "../public/js/engine/combat.js";
@@ -142,6 +143,60 @@ test("in combat an exploded To-Hit throws the new dice before the Dodge", () => 
   assert.equal(p.attack.check.total, 4 + 3 + 1 + 2, "keep the top two of d4=4 and d6=3, + Melee 1 + Punch 2");
   assert.equal(p.step, "defense-exertion");
   assert.equal(p.diceRun, undefined);
+});
+
+test("Broken Vessel Shot / Mega-Power Melee: Skill balls, Attribute requirements", () => {
+  const c = withRatings({ PER: 3, DEX: 3, STR: 2 });
+  c.skills = { Firearms: 4, Melee: 5 };
+  assert.deepEqual(lottery(c), [{ id: "broken-vessel", balls: 4 }], "Mega-Power Melee needs STR 3");
+  c.attributes.STR.dice = dicePoolForRating(3);
+  assert.deepEqual(lottery(c), [{ id: "broken-vessel", balls: 4 }, { id: "mega-melee", balls: 16 }]);
+  c.skills.Firearms = 2;
+  assert.deepEqual(lottery(c).map((e) => e.id), ["mega-melee"], "Firearms 3 unlocks it");
+  assert.equal(abilityInfo("broken-vessel").name, "Broken Vessel Shot");
+  assert.equal(powerAbilityFor({ kind: "gun", rocket: true }), null, "not for rocket launchers");
+  assert.equal(powerAbilityFor({ kind: "melee" }), "mega-melee");
+});
+
+test("each Exertion point adds +0.5 to the multiplier (a burst halves it with the rest)", () => {
+  const plain = computeDamage({ raw: 10, strRating: 3, targetPhase: "decision" });
+  assert.equal(plain.str, 1.6);
+  const two = computeDamage({ raw: 10, strRating: 3, targetPhase: "decision", boost: 1, boostName: "Mega-Power Melee" });
+  assert.equal(two.str, 2.6);
+  assert.equal(two.applied, 26);
+  assert.equal(damageMultipliers(two, "decision")[0].label, "Strength + Mega-Power Melee");
+  assert.equal(computeDamage({ raw: 10, strRating: 3, targetPhase: "decision", boost: 1, halve: true }).str, 1.8);
+});
+
+test("in combat the Exertion is chosen at Roll for Me on the damage", () => {
+  const board = createBoard({ cols: 8, rows: 5 });
+  const john = makeDuelFighter({ id: "john", name: "John Doe", team: "pc", rating: 3 });
+  john.abilities = [{ id: "mega-melee", name: "Mega-Power Melee", milestone: 1 }];
+  const op = makeDuelFighter({ id: "op", name: "OP Johnson", team: "npc", rating: 1 });
+  const combat = new Combat({ board, fighters: [john, op], rng: () => 0.25 });
+  combat.place("john", { col: 1, row: 1 });
+  combat.place("op", { col: 2, row: 1 });
+  combat.begin();
+  for (let t = 0; t < 30 && combat.state.pending?.unitId !== "john"; t += 0.05) combat.advance(0.05);
+  assert.equal(combat.choose("john", { id: "punch" }).ok, true);
+  for (let t = 0; t < 30 && combat.state.pending?.type !== "resolution"; t += 0.05) {
+    const q = combat.state.pending;
+    if (q?.type === "decision" && q.unitId === "op") combat.choose("op", { id: "move", dest: hexCenter(board, { col: 2, row: 2 }) });
+    if (q?.type === "decision" && q.commandRemaining != null) q.commandRemaining = q.commandTotal;
+    combat.advance(0.05);
+  }
+  const p = combat.state.pending;
+  combat.chooseExertion(false);
+  combat.submitRoll([4, 4, 4]);
+  combat.chooseExertion(false);
+  combat.submitRoll([1]);
+  assert.equal(p.step, "damage-confirm");
+  assert.equal(combat.damagePowerFor().name, "Mega-Power Melee");
+  const before = john.exertion.current;
+  combat.confirmDamageRoll(2);
+  assert.equal(john.exertion.current, before - 2);
+  assert.deepEqual(p.damageBoost, { points: 2, name: "Mega-Power Melee" });
+  assert.equal(combat.attackDamage(john, p, 10).str, 1 + 0.1 * 3 * 2 + 1, "STR 3 ×1.6, +1.0 for 2 points");
 });
 
 test("saved files keep an Ability's id (its effect) and old placeholder names", () => {

@@ -49,7 +49,7 @@ export function openPrompt(config) {
   const option = config.exertion
     ? `<div class="skill-exertion-block">
         <div class="skill-control-heading">
-          <div><span>Exertion Boost</span><small>Each point adds 1D12 to this roll</small></div>
+          <div><span>${escapeHtml(config.exertion.title || "Exertion Boost")}</span><small>${escapeHtml(config.exertion.sub || "Each point adds 1D12 to this roll")}</small></div>
           <strong data-exertion-readout>None selected</strong>
         </div>
         <div class="exertion-meter selectable" data-exertion-meter aria-label="Select Exertion to spend"></div>
@@ -81,7 +81,7 @@ export function openPrompt(config) {
     const block = node.querySelector(".core-penalty-block");
     const pushing = Boolean(block && staged > 0);
     const parts = [];
-    if (staged) parts.push(`+${staged}D12`);
+    if (staged) parts.push(config.exertion.readout ? config.exertion.readout(staged) : `+${staged}D12`);
     if (pushing) parts.push("penalty ignored");
     node.querySelector("[data-exertion-readout]").textContent = parts.length ? parts.join(" · ") : "None selected";
     if (block) {

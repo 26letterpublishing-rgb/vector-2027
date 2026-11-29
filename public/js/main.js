@@ -341,7 +341,7 @@ function handleIntent(seat, { action, args = {} }) {
     const spend = typeof args.spend === "number" ? Math.max(0, Math.floor(args.spend)) : Boolean(args.spend);
     error = who !== seat ? "That roll isn't yours." : answer(combat.chooseExertion(spend, { negateCore: Boolean(args.negateCore) }));
   } else if (action === "confirmDamageRoll") {
-    error = p?.step !== "damage-confirm" || p.attackerId !== seat ? "That roll isn't yours." : answer(combat.confirmDamageRoll());
+    error = p?.step !== "damage-confirm" || p.attackerId !== seat ? "That roll isn't yours." : answer(combat.confirmDamageRoll(Math.max(0, Math.floor(Number(args.spend) || 0))));
   } else if (action === "submitRoll") {
     const spec = combat.rollSpec();
     const results = args.results;
@@ -1314,6 +1314,14 @@ function openDamagePrompt(p) {
     return;
   }
   const vs = `To-Hit ${p.attack.check.total} vs Dodge ${p.defense.check.total}`;
+  // Broken Vessel Shot / Mega-Power Melee: Exertion powers up the multiplier.
+  const power = combat.damagePowerFor(p);
+  const attr = p.profile?.damageAttr || "STR";
+  const powerPicker = power && A.exertion.current > 0 ? {
+    current: A.exertion.current, max: A.exertion.max,
+    title: power.name, sub: `Each point adds +0.5 to the ${attr} multiplier (it stacks)`,
+    readout: (n) => `+${fmt(n * 0.5, 1)} ${attr} multiplier`,
+  } : null;
   openPrompt({
     kind: "damage",
     urgent: true, // red: the game is waiting for this player
@@ -1329,10 +1337,11 @@ function openDamagePrompt(p) {
     ],
     note: "You confirm the dice; the multipliers slam down in the damage show.",
     option: null,
+    exertion: powerPicker,
     confirmLabel: "Roll for Me",
     cancelLabel: null,
-    onConfirm: () => { combat.confirmDamageRoll(); app.sig = ""; },
-    onPhysical: () => { usePhysicalDice(p, "damage-roll"); combat.confirmDamageRoll(); app.sig = ""; },
+    onConfirm: ({ option } = {}) => { combat.confirmDamageRoll(option || 0); app.sig = ""; },
+    onPhysical: ({ option } = {}) => { usePhysicalDice(p, "damage-roll"); combat.confirmDamageRoll(option || 0); app.sig = ""; },
   });
 }
 
@@ -3150,7 +3159,7 @@ async function startGuest(name) {
   combat.resumeHold = (unitId) => send("resumeHold", { unitId });
   combat.stopMove = (unitId) => send("stopMove", { unitId });
   combat.chooseExertion = (spend, opts = {}) => answered("chooseExertion", { spend, negateCore: Boolean(opts.negateCore) });
-  combat.confirmDamageRoll = () => answered("confirmDamageRoll", {});
+  combat.confirmDamageRoll = (spend = 0) => answered("confirmDamageRoll", { spend });
   combat.submitRoll = (results) => send("submitRoll", { results });
   combat.spendReverence = (unitId) => send("spendReverence", { unitId });
   combat.place = () => false;

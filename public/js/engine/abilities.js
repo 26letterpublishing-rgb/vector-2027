@@ -8,7 +8,7 @@
 //
 // Pure functions only: no randomness except through the rng passed in.
 import { ATTRIBUTES } from "./config.js";
-import { attributeRating, dieUp, rollingDice } from "./rules.js";
+import { attributeRating, skillLevel, dieUp, rollingDice } from "./rules.js";
 
 // The universal Abilities: one of each per Attribute. balls[rating] = how many
 // balls it has at that Attribute Rating (ratings above the last listed keep
@@ -31,15 +31,52 @@ export const UNIVERSAL = {
   },
 };
 
+// Universal Abilities that come from a Skill (Jason, 2026-11-28). Balls by
+// Skill level; `requires` is the Attribute Ratings needed to be in the draw
+// at all. `attr` colours its card (the multiplier it powers up).
+export const POWER_PER_EXERTION = 0.5;
+export const SKILL_ABILITIES = {
+  "broken-vessel": {
+    title: "Broken Vessel Shot", skill: "Firearms", attr: "PER", requires: { PER: 3, DEX: 3 },
+    balls: { 3: 1, 4: 4, 5: 16 },
+    text: "When you're about to roll a gun's damage, spend Exertion: each point adds +0.5 to its Firearms multiplier (it stacks). Not for rocket launchers.",
+  },
+  "mega-melee": {
+    title: "Mega-Power Melee", skill: "Melee", attr: "STR", requires: { STR: 3, DEX: 3 },
+    balls: { 3: 1, 4: 4, 5: 16 },
+    text: "When you're about to roll Punch or melee weapon damage, spend Exertion: each point adds +0.5 to its Melee multiplier (it stacks).",
+  },
+};
+
+// Which of those powers up this attack's damage (rockets: none).
+export function powerAbilityFor(profile) {
+  if (!profile || profile.rocket) return null;
+  if (profile.kind === "gun") return "broken-vessel";
+  if (profile.kind === "punch" || profile.kind === "melee") return "mega-melee";
+  return null;
+}
+
+// The basic rules in three short lines, for the Milestone cards ({A} = the
+// Attribute).
+const CARD_RULES = {
+  fusion: ["Two matching {A} dice fuse into one", "Worth both added (5 + 5 → 10)", "Checks only · fuses once"],
+  explode: ["A {A} die on its max sprouts a bigger die", "d4 → d6 … d12 → d20", "Joins the pool · can chain"],
+  mastery: ["Every {A} die is one size bigger", "d10 → d12 · d12 → d20", "Always on"],
+  "broken-vessel": ["Spend Exertion before gun damage", "+0.5 Firearms multiplier per point", "Stacks · not rocket launchers"],
+  "mega-melee": ["Spend Exertion before melee damage", "+0.5 Melee multiplier per point", "Stacks · Punch and blades"],
+};
+
 export const abilityId = (kind, attr) => `${kind}:${attr}`;
 
 // Name, text and Attribute of an Ability id. Old placeholder names ("Ability
 // 1") and anything unknown come back as a plain name with no effect.
 export function abilityInfo(idOrName) {
+  const s = SKILL_ABILITIES[idOrName];
+  if (s) return { id: idOrName, kind: idOrName, attr: s.attr, skill: s.skill, pool: "universal", name: s.title, text: s.text, rules: CARD_RULES[idOrName], tag: `${s.skill} Skill` };
   const [kind, attr] = String(idOrName || "").split(":");
   const u = UNIVERSAL[kind];
   if (u && ATTRIBUTES.includes(attr)) {
-    return { id: idOrName, kind, attr, pool: "universal", name: `${attr} ${u.title}`, text: u.text };
+    return { id: idOrName, kind, attr, pool: "universal", name: `${attr} ${u.title}`, text: u.text, rules: CARD_RULES[kind].map((r) => r.replace("{A}", attr)), tag: `${attr} Attribute` };
   }
   return { id: idOrName, kind: null, attr: null, pool: null, name: String(idOrName || "Ability"), text: "No effect yet." };
 }
@@ -52,9 +89,10 @@ export function hasAbility(character, kind, attr) {
   return ownsAbility(character, abilityId(kind, attr));
 }
 
-// How many balls an Ability has at a Rating.
+// How many balls an Ability has at a Rating (or, for a Skill Ability, a
+// Skill level).
 export function ballsAt(kind, rating) {
-  const table = UNIVERSAL[kind]?.balls || {};
+  const table = (UNIVERSAL[kind] || SKILL_ABILITIES[kind])?.balls || {};
   let n = 0;
   for (const [r, b] of Object.entries(table)) if (rating >= Number(r)) n = b;
   return n;
@@ -71,6 +109,12 @@ export function lottery(character) {
       const balls = ballsAt(kind, rating);
       if (balls > 0 && !ownsAbility(character, id)) list.push({ id, balls });
     }
+  }
+  for (const [id, s] of Object.entries(SKILL_ABILITIES)) {
+    if (ownsAbility(character, id)) continue;
+    if (!Object.entries(s.requires).every(([a, r]) => attributeRating(character, a) >= r)) continue;
+    const balls = ballsAt(id, skillLevel(character, s.skill));
+    if (balls > 0) list.push({ id, balls });
   }
   return list;
 }

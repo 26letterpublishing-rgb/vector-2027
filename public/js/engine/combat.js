@@ -18,7 +18,7 @@ import {
   canAim, rangePenalty, hexesBetween, aimDice, aimModifier, gunTiming, soloGunTiming, strengthMultiplier,
   drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming, makeDuelFighter, rollingDice,
 } from "./rules.js";
-import { newDiceRun, addThrow, checkOwners } from "./abilities.js";
+import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION } from "./abilities.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear, lineOfSight, heightOf, neighbors } from "./terrain.js";
@@ -1171,7 +1171,8 @@ export class Combat {
 
   attackDamage(A, p, raw) {
     const pf = this.profileOf(p);
-    return computeDamage({ raw, strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase: p.targetPhase, critExtra: pf.critExtra || 1, halve: Boolean(pf.burst) });
+    const boost = p.damageBoost ? { boost: p.damageBoost.points * POWER_PER_EXERTION, boostName: p.damageBoost.name } : {};
+    return computeDamage({ raw, strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase: p.targetPhase, critExtra: pf.critExtra || 1, halve: Boolean(pf.burst), ...boost });
   }
 
   // What a set of dice results would total for the current roll step, so the
@@ -1251,10 +1252,31 @@ export class Combat {
     return "";
   }
 
-  // The attacker clicked Roll for Me on the damage prompt.
-  confirmDamageRoll() {
+  // Broken Vessel Shot / Mega-Power Melee: the Ability this attack's damage
+  // can be powered up with (Exertion chosen just before the damage roll).
+  damagePowerFor(p = this.state.pending) {
+    if (p?.type !== "resolution" || p.blast) return null;
+    const A = this.unit(p.attackerId).character;
+    const pf = this.profileOf(p);
+    const id = powerAbilityFor(pf);
+    return id && ownsAbility(A, id) ? abilityInfo(id) : null;
+  }
+
+  // The attacker clicked Roll for Me on the damage prompt. `spend`: Exertion
+  // for Broken Vessel Shot / Mega-Power Melee (+0.5 multiplier per point).
+  confirmDamageRoll(spend = 0) {
     const p = this.state.pending;
     if (p?.type !== "resolution" || p.step !== "damage-confirm") return false;
+    const power = this.damagePowerFor(p);
+    if (power) {
+      const A = this.unit(p.attackerId).character;
+      const n = exertionCount(spend, A);
+      if (n > 0) {
+        A.exertion.current -= n;
+        p.damageBoost = { points: n, name: power.name };
+        this.log(`${A.name}: ${power.name}! ${n} Exertion → +${fmt(n * POWER_PER_EXERTION, 1)} to the ${this.profileOf(p).damageAttr} multiplier.`, { kind: "action", unitId: A.id });
+      }
+    }
     p.step = "damage-roll";
     this.emit({ type: "pending", pending: p });
     return true;
