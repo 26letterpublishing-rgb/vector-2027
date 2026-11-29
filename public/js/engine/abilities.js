@@ -169,6 +169,15 @@ export function earlyDecisionPhases(character) {
   if (ownsAbility(character, "anticipation")) return ["recovery"];
   return [];
 }
+// Jidōhanbaiki (Jason, 2026-11-29): the vending machine. Tap it on the
+// Abilities tab to see your lottery as balls (colour and icon only: no names
+// or rules until one is drawn); at a Milestone, three balls drop out of its
+// three chutes before the cards appear.
+SKILL_ABILITIES.jidohanbaiki = {
+  title: "Jidōhanbaiki", attr: "INT", requires: {},
+  sources: [{ rating: "INT", balls: { 6: 1, 8: 2, 10: 4, 12: 8 } }, { skill: "Gambling", balls: { 3: 1, 4: 2, 5: 4 } }],
+  text: "Tap this Ability on your Abilities tab to look inside the machine: every ball in your lottery, by colour and icon. At a Milestone, your three draws drop out of its chutes.",
+};
 export const SHOWSTOPPER = { min: 1, max: 1.5, step: 0.1 };
 export const clampShowstopper = (v) => Math.min(SHOWSTOPPER.max, Math.max(SHOWSTOPPER.min, Math.round((Number(v) || 1) * 10) / 10));
 export const QUICK_CHANGE_SECONDS = 5;
@@ -218,6 +227,7 @@ const CARD_RULES = {
   "mega-melee": ["Spend Exertion before melee damage", "Its own multiplier: +0.5 per point", "Stacks · Punch and blades"],
   stagger: ["Critical Melee hits stagger", "Target's stopwatch stops for 2 s", "Punch and blades"],
   poise: ["1 Poise point per 2 Composure", "Ignore a Stagger or an interrupt", "Or cancel the phase multiplier on a failed Dodge"],
+  jidohanbaiki: ["See your lottery as balls", "Tap it on your Abilities tab", "Milestones drop from its chutes"],
   anticipation: ["Decision starts filling", "as soon as you're in Recovery", "Act the moment Recovery ends"],
   "anticipation-2": ["Decision starts filling", "already in Execution", "Needs Anticipation"],
   showstopper: ["Narrate your attack", "The GM rewards it: ×1.0 to ×1.5", "Its own damage multiplier"],

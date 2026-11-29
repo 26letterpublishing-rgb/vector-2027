@@ -1825,6 +1825,28 @@ agreed with every default I proposed, plus his changes noted below.
 | Practice Roll | CHA 4: 1 · 5: 2 + Gambling 1: 1 · 2: 2 · 3: 4 + Mathematics 1: 1 · 2: 2 · 3: 4 | The first Reverence reroll of a **check** each session costs 1 instead of 2 (Jason: all checks: To-Hit, Dodge and the GM's checks; not damage). The GM's Begin Session makes it available again; a fight writes "used" back to the party. The reroll buttons say "Spend 1 Reverence to Reroll (Practice Roll)". |
 | Sidestep | REA 4: 1 · 5: 2 · 6: 3 + Composure 1: 1 · 2: 2 · 3: 4 | After a successful Dodge, a prompt offers a button per open neighboring hex (↑ N, ↗ NE …) or Stay. An instant hop (Jason); the stopwatch and current action carry on. Never through a wall or closed door (Jason), never more than 1 level up or down, and not offered while the dodger is walking. |
 
+## Jidōhanbaiki, the vending machine (2026-11-29)
+- Balls: INT 6: 1 · 8: 2 · 10: 4 · 12: 8 + Gambling 3: 1 · 4: 2 · 5: 4.
+- Jason: "In your ability tab, you can click this Ability to see a preview of
+  your pool of ability options. When you reach a Milestone, a new animation
+  shows three balls coming out of the machine (machine has three holes balls
+  come from at once)."
+- The machine is a Japanese street vending machine: a glowing red
+  自動販売機 / JIDŌHANBAIKI sign, a glass window, a coin slot, three chutes
+  over a tray (`ui/vending.js`, `css/vending.css`).
+- **Preview:** its card on the Abilities tab is a button ("tap to look
+  inside"). The window holds every ball in the current lottery, packed from
+  the bottom, each in its Attribute's colour with the Ability's icon,
+  bobbing gently. No names or rules (Jason, earlier: "no rules are revealed
+  until they are picked"). Tapping a ball only jiggles it. A count shows
+  "125 balls · 23 Abilities". Very big lotteries are shown in proportion
+  (up to 160 balls on the glass). It works in Level Up Endless too.
+- **Milestone:** an owner first sees the machine rattle, then the three drawn
+  balls leave the glass and drop out of the three chutes at once (their
+  flaps light up), bounce in the tray, flash and pop, and the MILESTONE
+  COMPLETE! cards appear. Tap to skip. Fewer than three draws drop fewer
+  balls.
+
 ## Anticipation and Anticipation II (2026-11-29; first called "Fast thinker")
 | Ability | Balls | Effect |
 |---|---|---|

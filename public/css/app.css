@@ -968,6 +968,8 @@ body.reduced .dmg-mult { animation-duration: .2s; }
 .ability-row small { color: var(--muted); }
 .ability-card { gap: 2px; border-color: color-mix(in srgb, var(--ab) 55%, transparent); background: color-mix(in srgb, var(--ab) 12%, rgba(6, 10, 8, .7)); box-shadow: inset 3px 0 0 var(--ab); }
 .ability-card b { color: var(--ab); }
+button.ability-machine { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+button.ability-machine:hover { box-shadow: inset 3px 0 0 var(--ab), 0 0 14px color-mix(in srgb, var(--ab) 50%, transparent); }
 .ability-card .ability-meta { font-size: 10.5px; opacity: .75; text-transform: capitalize; }
 /* Settings › Character sheet. */
 .sheet-setting { flex-wrap: wrap; gap: 8px; }

@@ -21,6 +21,10 @@ const ICONS = {
   // A steady figure balanced on a point, with a shield of calm.
   poise: svg(`<path d="M32 6c10 4 18 4 22 4 0 22-8 38-22 48C18 48 10 32 10 10c4 0 12 0 22-4z" fill="currentColor" fill-opacity=".14"/>
     <circle cx="32" cy="20" r="4"/><path d="M32 24v14M22 30h20M32 38l-6 10M32 38l6 10"/><path d="M20 52h24" stroke-width="2"/>`),
+  // Jidōhanbaiki: a vending machine full of balls, three chutes.
+  jidohanbaiki: svg(`<rect x="14" y="4" width="36" height="56" rx="5" fill="currentColor" fill-opacity=".15"/><rect x="18" y="12" width="28" height="24" rx="3"/>
+    <circle cx="24" cy="30" r="3" fill="currentColor"/><circle cx="32" cy="31" r="3" fill="currentColor"/><circle cx="40" cy="30" r="3" fill="currentColor"/><circle cx="28" cy="24" r="3" fill="currentColor"/><circle cx="36" cy="24" r="3" fill="currentColor"/><circle cx="32" cy="18" r="3" fill="currentColor"/>
+    <path d="M18 8h28" stroke-width="2.5"/><path d="M19 44h6M29 44h6M39 44h6" stroke-width="4"/><path d="M18 52h28" stroke-width="2"/>`),
   // Anticipation: a pie already filling, with an eye.
   anticipation: svg(`<circle cx="32" cy="34" r="22"/><path d="M32 34V12A22 22 0 0 1 52 42z" fill="currentColor" fill-opacity=".35"/><path d="M18 34c4-6 9-9 14-9s10 3 14 9c-4 6-9 9-14 9s-10-3-14-9z"/><circle cx="32" cy="34" r="3" fill="currentColor"/>`),
   // Anticipation II: the pie further along, with a double chevron.

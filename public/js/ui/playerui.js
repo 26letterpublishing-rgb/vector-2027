@@ -6,7 +6,8 @@ import { ATTRIBUTE_NAMES } from "../engine/config.js";
 import { attributeCardData } from "../engine/attributeinfo.js";
 import { checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, corePenalty, exertionMax, rollingDice } from "../engine/rules.js";
-import { newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, rerollCost } from "../engine/abilities.js";
+import { newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, rerollCost, ownsAbility, lottery } from "../engine/abilities.js";
+import { openVendingMachine } from "./vending.js";
 import { abilityIcon } from "./abilityicons.js";
 import { ATTRIBUTE_COLORS } from "./attrcolors.js";
 import { spinDice } from "./die3d.js";
@@ -320,7 +321,16 @@ export function showAimingCard(character, onDone = () => {}) {
 // milestone's number. Only the drawn Abilities are shown, never the lottery.
 // onPick(pick) with "xp" or the ability name; closing without a choice leaves
 // it waiting (onLater).
-export function showMilestoneCard(character, { n, options }, { onPick, onLater = () => {} }) {
+export function showMilestoneCard(character, entry, handlers) {
+  // Jidōhanbaiki (Ability): the draws drop out of the vending machine first.
+  if (ownsAbility(character, "jidohanbaiki") && entry.options?.length) {
+    openVendingMachine({ character, pool: lottery(character).concat(entry.options.filter((id) => !lottery(character).some((e) => e.id === id)).map((id) => ({ id, balls: 1 }))), drawn: entry.options, onDone: () => milestoneCards(character, entry, handlers) });
+    return;
+  }
+  milestoneCards(character, entry, handlers);
+}
+
+function milestoneCards(character, { n, options }, { onPick, onLater = () => {} }) {
   const color = "#ffcf42";
   const title = "MILESTONE COMPLETE!";
   let k = 0;

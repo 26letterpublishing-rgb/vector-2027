@@ -1,0 +1,70 @@
+/* Jidōhanbaiki: the vending machine that holds the Ability lottery.
+   A Japanese street vending machine: a glowing sign, a glass window of
+   balls, a coin slot, and three chutes over a tray. */
+.vm-layer {
+  position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: radial-gradient(ellipse at 50% 40%, rgba(20, 30, 60, .55), rgba(2, 4, 8, .88));
+  animation: vmIn .3s ease-out both;
+}
+.vm-layer.closing { animation: vmOut .22s ease-in both; }
+.vm {
+  position: relative; width: min(340px, 92vw); display: grid; gap: 10px; padding: 14px 14px 16px;
+  border-radius: 22px 22px 14px 14px;
+  background: linear-gradient(180deg, #e8eef6 0%, #c9d3df 55%, #aab6c4 100%);
+  box-shadow: 0 0 0 3px #f4f7fb inset, 0 0 0 1px #6b7a8c, 0 26px 60px rgba(0, 0, 0, .6), 0 0 60px rgba(120, 190, 255, .18);
+  color: #10161e; font-family: var(--mono, monospace);
+}
+.vm-sign {
+  display: grid; place-items: center; gap: 2px; padding: 8px 10px; border-radius: 12px;
+  background: linear-gradient(180deg, #ff3b5c, #c8102e); color: #fff;
+  box-shadow: 0 0 18px rgba(255, 59, 92, .55), 0 0 0 2px #7a0a1c inset;
+  text-shadow: 0 0 8px rgba(255, 255, 255, .6);
+  animation: vmSign 2.4s ease-in-out infinite;
+}
+.vm-kanji { font: 900 26px/1 "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif; letter-spacing: .12em; }
+.vm-roman { font: 700 10px/1 var(--mono, monospace); letter-spacing: .34em; opacity: .9; }
+.vm-window {
+  position: relative; height: 250px; border-radius: 12px; overflow: hidden;
+  background: linear-gradient(180deg, #0c1622, #142436);
+  box-shadow: 0 0 0 4px #5d6b7c, 0 0 0 6px #e8eef6, inset 0 0 30px rgba(0, 0, 0, .7);
+}
+.vm-window svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.vm-glare { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, rgba(255, 255, 255, .22) 0%, rgba(255, 255, 255, 0) 32%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, .08) 100%); }
+.vm-empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: #9fb3c8; font-size: 12px; }
+.vm-ball { transform-box: fill-box; transform-origin: center; animation: vmBob 2.6s ease-in-out var(--d, 0s) infinite alternate; cursor: default; }
+.vm-layer.preview .vm-ball { cursor: pointer; }
+.vm-ball.poke { animation: vmPoke .45s cubic-bezier(.2, 1.6, .4, 1); }
+.vm-ball.gone { opacity: 0; transition: opacity .2s; }
+.vm-panel { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 10px; background: #1b2430; color: #cfe3f5; font-size: 11px; }
+.vm-count b { color: #fff; }
+.vm-slot { width: 30px; height: 30px; border-radius: 8px; background: #0d131b; display: grid; place-items: center; box-shadow: inset 0 2px 4px rgba(0, 0, 0, .8); }
+.vm-slot span { width: 4px; height: 18px; border-radius: 2px; background: #000; box-shadow: 0 0 0 1px #3c4a5a; }
+.vm-chutes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.vm-chute { height: 30px; border-radius: 10px 10px 4px 4px; background: #0d131b; box-shadow: inset 0 3px 8px rgba(0, 0, 0, .9), 0 0 0 2px #6b7a8c; display: grid; place-items: end center; overflow: hidden; }
+.vm-chute span { width: 70%; height: 8px; margin-bottom: 4px; border-radius: 4px; background: #39475a; transition: transform .25s; transform-origin: top; }
+.vm-chute.open span { transform: scaleY(.2); background: #ffcf42; box-shadow: 0 0 10px #ffcf42; }
+.vm-tray { position: relative; height: 64px; border-radius: 6px 6px 14px 14px; background: linear-gradient(180deg, #2a3442, #121820); box-shadow: inset 0 4px 10px rgba(0, 0, 0, .8); }
+.vm-drop {
+  position: absolute; top: -40px; left: calc((100% - 20px) / 3 * var(--i) + 10px * var(--i) + (100% - 20px) / 6 - 26px);
+  width: 52px; height: 52px; animation: vmDrop .9s cubic-bezier(.3, .2, .4, 1) both;
+}
+.vm-drop svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, .6)); }
+.vm-layer.pop .vm-drop { animation: vmPop .55s ease-in both; }
+.vm-layer.rattle .vm { animation: vmRattle .09s linear infinite; }
+.vm-layer.rattle .vm-ball { animation: vmJitter .12s linear infinite; }
+.vm-note { margin: 0; text-align: center; font-size: 11px; color: #3b4756; }
+.vm-close { justify-self: center; }
+@keyframes vmIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vmOut { to { opacity: 0; } }
+@keyframes vmSign { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.18); } }
+@keyframes vmBob { from { transform: translateY(0); } to { transform: translateY(-1.5px); } }
+@keyframes vmPoke { 0% { transform: scale(1); } 40% { transform: scale(1.25) rotate(-12deg); } 100% { transform: scale(1); } }
+@keyframes vmJitter { 0% { transform: translate(0, 0); } 25% { transform: translate(-1.5px, 1px); } 50% { transform: translate(1.5px, -1px); } 75% { transform: translate(-1px, -1.5px); } 100% { transform: translate(0, 0); } }
+@keyframes vmRattle { 0% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(-2px, 1px) rotate(-.6deg); } 50% { transform: translate(2px, -1px) rotate(.6deg); } 75% { transform: translate(-1px, -1px) rotate(-.3deg); } 100% { transform: translate(0, 0) rotate(0); } }
+@keyframes vmDrop { 0% { transform: translateY(-20px) scale(.6); opacity: 0; } 30% { opacity: 1; } 60% { transform: translateY(40px) scale(1); } 75% { transform: translateY(26px) scale(1.04, .96); } 88% { transform: translateY(40px); } 100% { transform: translateY(36px) rotate(25deg); } }
+@keyframes vmPop { 0% { transform: translateY(36px) scale(1); filter: brightness(1); } 50% { transform: translateY(20px) scale(1.5); filter: brightness(1.8); } 100% { transform: translateY(-60px) scale(2.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .vm-ball, .vm-sign { animation: none; }
+  .vm-layer.rattle .vm, .vm-layer.rattle .vm-ball { animation: none; }
+}

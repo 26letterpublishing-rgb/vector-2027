@@ -572,6 +572,14 @@ test("Anticipation: Decision fills during Recovery (II: from Execution); II need
   assert.ok(Math.abs(two.u.atb - 8 * rate) < 3, `Execution + Recovery, 8 s, ~48% (${two.u.atb})`);
 });
 
+test("Jidōhanbaiki: INT + Gambling balls", () => {
+  const c = withRatings({ INT: 10 });
+  c.skills = { Gambling: 5 };
+  assert.equal(lottery(c).find((e) => e.id === "jidohanbaiki").balls, 4 + 4);
+  assert.equal(abilityInfo("jidohanbaiki").name, "Jidōhanbaiki");
+  assert.equal(abilityInfo("jidohanbaiki").tag, "INT · Gambling");
+});
+
 test("saved files keep an Ability's id (its effect) and old placeholder names", () => {
   const c = makeDuelFighter({ id: "pc-x", name: "X", team: "pc", rating: 3 });
   c.abilities = [{ id: "mastery:STR", name: "whatever", milestone: 2 }, { name: "Ability 1", milestone: 1 }];

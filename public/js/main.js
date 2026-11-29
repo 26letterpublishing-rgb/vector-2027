@@ -16,7 +16,8 @@ import {
   makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating, coreMarksLost,
   attributeDice, corePenalty, exertionMax, capDamage, canAim, gunTiming, drawSecondsOf, reloadSecondsOf, phaseShareOff,
 } from "./engine/rules.js";
-import { hasAbility, abilityInfo, fusePartners, poiseMax, STAGGER_SECONDS, drawAbilities, SPRINT, rerollCost, ownsAbility, QUICK_CHANGE_SECONDS } from "./engine/abilities.js";
+import { hasAbility, abilityInfo, fusePartners, poiseMax, STAGGER_SECONDS, drawAbilities, SPRINT, rerollCost, ownsAbility, QUICK_CHANGE_SECONDS, lottery } from "./engine/abilities.js";
+import { openVendingMachine } from "./ui/vending.js";
 // Move and Sprint pick a hex the same way.
 const isMoveId = (id) => id === "move" || id === "sprint";
 import { newEndless, endlessHTML, takeReward, fastForward } from "./ui/endless.js";
@@ -2098,6 +2099,12 @@ function renderSheet() {
   $("sheetBody").querySelectorAll("[data-wear]").forEach((b) => b.addEventListener("click", () => changeArmor(b.dataset.slot, b.dataset.wear)));
   $("sheetBody").querySelectorAll("[data-unwear]").forEach((b) => b.addEventListener("click", () => changeArmor(b.dataset.unwear, null)));
   bindXpButtons($("sheetBody"));
+  // Jidōhanbaiki (Ability): tap it to look inside the machine (the Level Up
+  // Endless panel shows its own character's machine).
+  $("sheetBody").querySelectorAll("[data-machine]").forEach((b) => b.addEventListener("click", () => {
+    const who = b.closest(".endless") ? app.endless?.c : c;
+    if (who) openVendingMachine({ character: who, pool: lottery(who) });
+  }));
   startProfileFx($("sheetBody"));
   for (const btn of $("sheetBody").querySelectorAll("[data-dmg-preview]")) {
     btn.addEventListener("click", () => previewDamage(sheetUnit(), DAMAGE_PREVIEWS[Number(btn.dataset.dmgPreview)]));
@@ -2773,7 +2780,9 @@ function abilitiesHTML(c) {
   const card = (a) => {
     const info = abilityInfo(a.id || a.name);
     const color = ATTRIBUTE_COLORS[info.attr] || "#9fb3a8";
-    return `<div class="ability-row ability-card" style="--ab:${color}"><b>${escapeHtml(info.kind ? info.name : a.name)}</b><small>${escapeHtml(info.text)}</small><small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small></div>`;
+    // Jidōhanbaiki: the card is a button that opens the machine.
+    const machine = info.kind === "jidohanbaiki";
+    return `<${machine ? `button type="button" data-machine` : "div"} class="ability-row ability-card${machine ? " ability-machine" : ""}" style="--ab:${color}"><b>${escapeHtml(info.kind ? info.name : a.name)}${machine ? " · tap to look inside" : ""}</b><small>${escapeHtml(info.text)}</small><small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small></${machine ? "button" : "div"}>`;
   };
   return `<div class="vital"><div class="vital-head"><strong>Abilities</strong><span>${list.length ? `${list.length} earned` : "none yet"}</span></div>
     ${list.length ? `<div class="ability-list">${list.map(card).join("")}</div>` : ""}
