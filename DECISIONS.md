@@ -2465,7 +2465,9 @@ something explodes, doors and wall sections on the edges of that hex are
 destroyed (about one hex wide), until Reset Combat. Every blast counts
 (Rocket Launcher, Homing Launcher, Triple Rockets, the Two-Way Grenade
 Rifle's grenade, Frag, Impact, Sticky, Cluster, Concussion); not Flashbang,
-Smoke or Incendiary. Open: should big blasts break walls 1 hex out too?
+Smoke or Incendiary. Jason: "Big blasts reach 1 out": blasts that reach 3
+hexes (Rocket Launcher, Homing Launcher, Frag Grenade; Claude Code's
+definition of "big") also break walls and doors around every hex 1 away.
 
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
