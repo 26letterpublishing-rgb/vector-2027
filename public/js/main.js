@@ -16,7 +16,9 @@ import {
   makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating, coreMarksLost,
   attributeDice, corePenalty, exertionMax, capDamage, canAim, gunTiming, drawSecondsOf, reloadSecondsOf, phaseShareOff,
 } from "./engine/rules.js";
-import { hasAbility, abilityInfo, fusePartners, poiseMax, STAGGER_SECONDS, drawAbilities } from "./engine/abilities.js";
+import { hasAbility, abilityInfo, fusePartners, poiseMax, STAGGER_SECONDS, drawAbilities, SPRINT } from "./engine/abilities.js";
+// Move and Sprint pick a hex the same way.
+const isMoveId = (id) => id === "move" || id === "sprint";
 import { newEndless, endlessHTML, takeReward, fastForward } from "./ui/endless.js";
 import { createBoard, hexCenter, sameHex, clampArena, ARENA_PRESETS, ARENA_LIMITS, arenaPreset } from "./engine/hexgrid.js";
 import { HexMap } from "./ui/map.js";
@@ -309,7 +311,7 @@ function handleIntent(seat, { action, args = {} }) {
   if (action === "choose") {
     const choice = args.choice || {};
     if (args.unitId !== seat) error = "That is not your fighter.";
-    else if (!["punch", "move", "fire", "draw", "reload", "armor", "slash", "rocket"].includes(choice.id)) error = "Unknown action.";
+    else if (!["punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket"].includes(choice.id)) error = "Unknown action.";
     else {
       const clean = { id: choice.id };
       if (choice.id === "armor") {
@@ -533,12 +535,12 @@ function onHexTap(hex) {
     openRocketPrompt(p.unitId, hex);
     return;
   }
-  if (app.sel?.actionId === "move" && p?.type === "decision" && p.unitId === app.sel.unitId) {
+  if (isMoveId(app.sel?.actionId) && p?.type === "decision" && p.unitId === app.sel.unitId) {
     const unit = combat.unit(p.unitId);
     if (sameHex(combat.hexOf(unit), hex)) return;
     // Tapping the chosen (light green "Confirm") hex again confirms the move.
     if (app.sel.destHex && sameHex(app.sel.destHex, hex)) {
-      const result = combat.choose(p.unitId, { id: "move", dest: app.sel.dest });
+      const result = combat.choose(p.unitId, { id: app.sel.actionId, dest: app.sel.dest });
       if (result.ok) app.sel = null;
       app.sig = "";
       return;
@@ -765,7 +767,7 @@ function setupHTML() {
     <div class="hint">Click <b>Begin Combat</b> above the ring when ready.</div>`;
 }
 
-const ACTION_NAMES = { punch: "Punch", move: "Move", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor" };
+const ACTION_NAMES = { punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor" };
 const actionName = (id) => ACTION_NAMES[id] || "Action";
 
 function phaseRows(timing, current = null, elapsedInPhase = 0) {
@@ -805,10 +807,10 @@ function previewActionId(unit, actions) {
   return ok("punch") ? "punch" : ok("slash") ? "slash" : "move";
 }
 function previewRowHTML(unit, actionId) {
-  const timing = combat.previewTiming(unit.id, actionId, actionId === "move" ? app.sel?.dest : null);
-  const dest = actionId === "move" && app.sel?.dest;
+  const timing = combat.previewTiming(unit.id, actionId, isMoveId(actionId) ? app.sel?.dest : null);
+  const dest = isMoveId(actionId) && app.sel?.dest;
   const extra = dest ? ` · ${fmt(timing.execution.seconds * moveSpeed(unit.character) / CONFIG.secondsPerMoveSpeed, 1)} hex` : "";
-  return swRowHTML(timing, actionName(actionId), { moveNoDest: actionId === "move" && !dest, extra });
+  return swRowHTML(timing, actionName(actionId), { moveNoDest: isMoveId(actionId) && !dest, extra });
 }
 
 function decisionHTML(unit) {
@@ -818,12 +820,12 @@ function decisionHTML(unit) {
   const p = combat.state.pending;
   const buttons = actions.map((a) => {
     if (!a.enabled) return actButton({ name: a.label, time: a.note, dial: "background:#2a3a30", attrs: "disabled", art: ["fire", "rocket", "slash"].includes(a.id) ? fireGunArt(a) : "" });
-    const t = combat.previewTiming(unit.id, a.id, a.id === "move" ? app.sel.dest : null);
-    const total = a.id === "move" && !app.sel.dest ? "pick hex" : `${fmt(t.total, t.total < 1 ? 2 : 1)}s${a.id === "draw" ? " · early" : ""}`;
+    const t = combat.previewTiming(unit.id, a.id, isMoveId(a.id) ? app.sel.dest : null);
+    const total = isMoveId(a.id) && (!app.sel.dest || app.sel.actionId !== a.id) ? "pick hex" : `${fmt(t.total, t.total < 1 ? 2 : 1)}s${a.id === "draw" ? " · early" : ""}`;
     return actButton({
       cls: app.sel.actionId === a.id ? "selected" : "", attrs: `data-act="${a.id}"`, name: a.label, time: total,
       art: ["fire", "rocket", "slash"].includes(a.id) ? fireGunArt(a) : "",
-      dial: miniDialStyle({ preparation: t.preparation?.seconds, execution: a.id === "move" && !app.sel.dest ? 1 : t.execution?.seconds, recovery: t.recovery?.seconds }),
+      dial: miniDialStyle({ preparation: t.preparation?.seconds, execution: isMoveId(a.id) && !app.sel.dest ? 1 : t.execution?.seconds, recovery: t.recovery?.seconds }),
     });
   }).join("");
   let hint = actions.some((a) => a.id === "fire" && a.enabled)
@@ -836,7 +838,7 @@ function decisionHTML(unit) {
   if (app.sel.actionId === "rocket") hint = "<b>Tap a hex on the map</b> to fire the rocket at (one you can see). The blast reaches 3 hexes around it.";
   if (app.sel.actionId === "reload") hint = `<b>Tap Reload again</b> to reload (${fmt(combat.previewTiming(unit.id, "reload").total, 2)}s, counts as Recovery: hits on you are ×2).`;
   if (app.sel.actionId === "draw") hint = `<b>Tap Draw again</b> to draw now (${fmt(combat.previewTiming(unit.id, "draw").total, 2)}s, counts as Recovery). Drawing early means your Fire Gun shots won't add draw time to Preparation.`;
-  if (app.sel.actionId === "move") {
+  if (isMoveId(app.sel.actionId)) {
     const plan = app.sel.plan;
     const doorHexes = plan?.doors ? plan.doors * 1.5 * moveSpeed(unit.character) / CONFIG.secondsPerMoveSpeed : 0;
     const climbing = plan ? Math.max(0, plan.extra - doorHexes) : 0;
@@ -896,7 +898,7 @@ function openAttackPrompt(unitId) {
   const timing = actionTiming(c, "punch");
   const strMult = 1 + 0.1 * attributeRating(c, "STR") * (attributeRating(c, "STR") - 1);
   const phase = combat.effectivePhase(target);
-  const dodgeMod = CONFIG.dodgeModifierByPhase[phase] ?? 0;
+  const dodgeMod = (CONFIG.dodgeModifierByPhase[phase] ?? 0) + (combat.sprinting(target, phase) ? SPRINT.dodge : 0); // Sprint: +2 while running
   const core = corePenalty(c) ? ` − Core ${corePenalty(c)}` : "";
   // High ground: +1 To-Hit per level above the target (Jason, 2026-11-28).
   const high = combat.heightAdvantage(unit, target);
@@ -1002,7 +1004,7 @@ function openFirePrompt(unitId) {
     const pf = plan.profile;
     const T = plan.target.character;
     const phase = combat.effectivePhase(plan.target);
-    const dodgeMod = CONFIG.dodgeModifierByPhase[phase] ?? 0;
+    const dodgeMod = (CONFIG.dodgeModifierByPhase[phase] ?? 0) + (combat.sprinting(plan.target, phase) ? SPRINT.dodge : 0); // Sprint: +2 while running
     const mods = pf.close
       ? `Up close (${pf.distance} away): fixed ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}, nothing else counts`
       : [`Gun ${pf.mods.GUN}`, pf.mods.AIM ? `Aim +${pf.mods.AIM}` : "", pf.mods.TWO ? `Two hands +${pf.mods.TWO}` : "", pf.mods.ONE ? `One hand ${pf.mods.ONE}` : "", pf.mods.RNG ? `Range ${pf.mods.RNG} (${pf.between} hex between)` : "", pf.mods.HIGH ? `High ground +${pf.mods.HIGH}` : "", pf.mods.BURST ? `Burst +${pf.mods.BURST}` : ""].filter(Boolean).join(" · ");
@@ -1086,7 +1088,7 @@ function openSlashPrompt(unitId) {
     if (top) top.innerHTML = swRowHTML(plan.timing, w.name);
     const T = plan.target.character;
     const phase = combat.effectivePhase(plan.target);
-    const dodgeMod = CONFIG.dodgeModifierByPhase[phase] ?? 0;
+    const dodgeMod = (CONFIG.dodgeModifierByPhase[phase] ?? 0) + (combat.sprinting(plan.target, phase) ? SPRINT.dodge : 0); // Sprint: +2 while running
     const str = attributeRating(c, "STR");
     const line = (a, b) => `<div class="line"><span>${escapeHtml(a)}</span><b>${escapeHtml(b)}</b></div>`;
     const t = plan.timing;
@@ -1272,7 +1274,7 @@ function openToHitPrompt(p) {
     return;
   }
   const phase = p.targetPhase;
-  const dodgeMod = CONFIG.dodgeModifierByPhase[phase] ?? 0;
+  const dodgeMod = (CONFIG.dodgeModifierByPhase[phase] ?? 0) + (combat.sprinting(target, phase) ? SPRINT.dodge : 0); // Sprint: +2 while running
   openPrompt({
     kind: "tohit",
     urgent: true, // red: the game is waiting for this player
@@ -1439,7 +1441,7 @@ function watchHTML() {
       <div class="status-line">${status || `Decision fills in ${fmt(100 / decisionSpeed(c), 1)}s (REA ${attributeRating(c, "REA")} + Initiative ${c.skills.Initiative}).`}</div>`;
   }
   const timing = unit.action.detail;
-  const name = actionName(unit.action.id);
+  const name = actionName(unit.action.sprint ? "sprint" : unit.action.id);
   const stop = unit.action.id === "move" && controls(unit) ? `<div class="gm-row" style="justify-content:flex-start"><button class="chip-btn go" data-stop type="button">Stop here</button></div>` : "";
   return `<div class="turn-row"><span class="prompt">${escapeHtml(c.name)} · ${name}</span><span class="secs" data-live="phase"></span></div>
     <div class="sw-row" style="margin-top:8px">
@@ -1580,8 +1582,8 @@ function onActionTap(actionId) {
     return;
   }
   if (app.sel?.unitId === unitId && app.sel.actionId === actionId) {
-    if (actionId === "move" && !app.sel.dest) return;
-    const result = combat.choose(unitId, actionId === "move" ? { id: "move", dest: app.sel.dest } : { id: actionId });
+    if (isMoveId(actionId) && !app.sel.dest) return;
+    const result = combat.choose(unitId, isMoveId(actionId) ? { id: actionId, dest: app.sel.dest } : { id: actionId });
     if (result.ok) app.sel = null;
   } else {
     app.sel = { unitId, actionId, dest: null, destHex: null };
@@ -1613,7 +1615,7 @@ function updateLive() {
     const before = order.slice(0, Math.max(0, idx)).reduce((sum, ph) => sum + (t[ph] || 0), 0);
     const resolving = unit.awaitingResolution || unit.finishedExecution;
     const elapsed = resolving ? t.preparation + t.execution : before + (unit.elapsed || 0);
-    r.sw.innerHTML = stopwatchSVG({ timing: t, elapsed, label: actionName(unit.action.id) });
+    r.sw.innerHTML = stopwatchSVG({ timing: t, elapsed, label: actionName(unit.action.sprint ? "sprint" : unit.action.id) });
     r.rows.innerHTML = `<div class="act">${resolving ? "resolving…" : phaseLabel[unit.phase] || ""}</div>${phaseRows(unit.action.detail, resolving ? "recovery" : unit.phase, resolving ? 0 : unit.elapsed)}<div class="causes">${causesLine(unit.action.detail)}</div>`;
     r.phase.textContent = phaseLabel[unit.phase] || "";
   }
@@ -1741,13 +1743,13 @@ function renderMap(now) {
       const punch = combat.availableActions(unit.id).find((a) => a.id === "punch");
       targets = (punch?.targets || []).map((id) => combat.hexOf(combat.unit(id)));
     }
-    if (app.sel.actionId === "move" && app.sel.dest) {
+    if (isMoveId(app.sel.actionId) && app.sel.dest) {
       dest = app.sel.destHex;
       // The preview follows the planned route (around walls, if any).
       preview = { points: app.sel.plan ? [unit.pos, ...app.sel.plan.points.slice(1)] : [unit.pos, app.sel.dest] };
     }
   }
-  map.setHighlights({ targets, dest, placeable: s.status === "setup" && app.view === "gm", picking: app.sel?.actionId === "move" });
+  map.setHighlights({ targets, dest, placeable: s.status === "setup" && app.view === "gm", picking: isMoveId(app.sel?.actionId) });
   // Map brushes: only the GM, only before Begin Combat (terrain: 3D arenas only).
   const brush = s.status === "setup" && app.view === "gm" && !guest ? TOOL_BRUSH[app.tool] || null : null;
   map.brush = brush && !(brush.kind === "terrain" && map.flat) ? brush : null;
@@ -1757,7 +1759,7 @@ function renderMap(now) {
   // otherwise it follows the fighters.
   // Picking a move frames the mover (up to 3x out on big arenas, so hexes
   // stay tappable); the mini-map can be tapped to look further away.
-  const picking = app.sel?.actionId === "move" && p?.type === "decision" ? combat.unit(p.unitId) : null;
+  const picking = isMoveId(app.sel?.actionId) && p?.type === "decision" ? combat.unit(p.unitId) : null;
   const frameAll = s.status === "setup" || app.wholeArena;
   map.render(s.units, now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll, pickAround: picking?.pos || null, openedDoors: s.openedDoors || {} });
   const allBtn = $("arenaAll");

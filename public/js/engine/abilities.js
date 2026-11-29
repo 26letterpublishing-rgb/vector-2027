@@ -64,6 +64,13 @@ SKILL_ABILITIES.momentum = {
   balls: { 6: 1, 8: 2, 10: 4, 12: 8, 14: 16 },
   text: "Move, then Punch or Slash as your very next action: ×1.25 more damage for each hex that Move covered (+0.25 per hex, up to your Move Speed in hexes).",
 };
+SKILL_ABILITIES.sprint = {
+  title: "Sprint", skill: "Athletics", attr: "HTH", requires: {},
+  balls: { 3: 1, 4: 2, 5: 4, 6: 8 },
+  text: "A Sprint button next to Move: a 2 s run-up, then ×1.8 Move Speed, with +2 to Dodge while running. During your next action's Recovery you keep going the same way at your normal Move Speed.",
+};
+// Sprint (Jason, 2026-11-28).
+export const SPRINT = { prepSeconds: 2, speed: 1.8, dodge: 2 };
 export const STAGGER_SECONDS = 2;
 export const MOMENTUM_PER_HEX = 0.25;
 
@@ -90,6 +97,7 @@ const CARD_RULES = {
   "mega-melee": ["Spend Exertion before melee damage", "Its own multiplier: +0.5 per point", "Stacks · Punch and blades"],
   stagger: ["Critical Melee hits stagger", "Target's stopwatch stops for 2 s", "Punch and blades"],
   poise: ["1 Poise point per 2 Composure", "Ignore a Stagger or an interrupt", "Or cancel the phase multiplier on a failed Dodge"],
+  sprint: ["2 s run-up, then ×1.8 Move Speed", "Dodge +2 while running", "Keep going during your next Recovery"],
   momentum: ["Move, then Punch or Slash next", "+0.25 damage multiplier per hex", "Up to your Move Speed · needs Athletics 3"],
 };
 

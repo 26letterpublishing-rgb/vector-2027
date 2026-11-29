@@ -18,7 +18,7 @@ import {
   canAim, rangePenalty, hexesBetween, aimDice, aimModifier, gunTiming, soloGunTiming, strengthMultiplier,
   drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming, makeDuelFighter, rollingDice,
 } from "./rules.js";
-import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX } from "./abilities.js";
+import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT } from "./abilities.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear, lineOfSight, heightOf, neighbors } from "./terrain.js";
@@ -469,6 +469,17 @@ export class Combat {
     return best;
   }
 
+  // Sprint (Ability): +2 to Dodge while actually running (the sprint's Execution).
+  sprinting(unit, phase = unit?.phase) {
+    return Boolean(unit?.action?.id === "move" && unit.action.sprint && phase === "execution");
+  }
+
+  // The Dodge modifier for the pending attack: the target's phase, plus Sprint.
+  dodgeModifier(p = this.state.pending) {
+    const target = this.unit(p?.targetId);
+    return (CONFIG.dodgeModifierByPhase[p?.targetPhase] ?? 0) + (this.sprinting(target, p?.targetPhase) ? SPRINT.dodge : 0);
+  }
+
   // Stagger (Ability): seconds of combat time this unit's stopwatch (or
   // Decision meter) still stands still.
   staggerLeft(unit) {
@@ -498,6 +509,7 @@ export class Combat {
       } else if (PHASES.includes(unit.phase)) {
         unit.elapsed = Math.min(this.phaseDuration(unit), unit.elapsed + dt);
         if (unit.action?.id === "move" && unit.phase === "execution") this.updateMovePosition(unit);
+        if (unit.phase === "recovery" && unit.action?.coast) this.coast(unit, dt);
       }
     }
   }
@@ -555,6 +567,7 @@ export class Combat {
         if (a?.id === "draw") this.drawGun(unit, a.gunUid);
         if (a?.id === "armor") this.finishArmor(unit, a);
         if (a?.id === "reload" || ((a?.id === "fire" || a?.id === "rocket") && a.reload)) this.reloadGun(unit, a.gunUid);
+        if (a?.coast) this.layoutHex(this.hexOf(unit)); // Sprint coast over: settle into the hex
         this.toDecision(unit, 0);
       }
     }
@@ -632,6 +645,8 @@ export class Combat {
     const sameHexLiving = living.some((u) => sameHex(here, this.hexOf(u)));
     const sameHexProne = this.others(unitId).some((u) => u.defeated && u.pos && sameHex(here, this.hexOf(u)));
     const list = [{ id: "move", label: "Move", enabled: true }];
+    // Sprint (Ability): a Move with a 2 s run-up, ×1.8 Move Speed.
+    if (ownsAbility(unit.character, "sprint")) list.push({ id: "sprint", label: "Sprint", enabled: true });
     // A punch needs a free hand (Jason, 2026-11-28). A character carrying a
     // Katana doesn't punch: their Melee is the Katana's Slash instead (Jason:
     // "it takes the place of Melee (punch)").
@@ -690,12 +705,22 @@ export class Combat {
     return list;
   }
 
+  // A Move's timing. Sprint: 2 s Preparation, travel at ×1.8 Move Speed, no Recovery.
+  moveTiming(unit, distance, sprint = false) {
+    const travel = travelSeconds(unit.character, distance) / (sprint ? SPRINT.speed : 1);
+    const timing = actionTiming(unit.character, "move", { travelSeconds: travel });
+    if (!sprint) return timing;
+    const prep = { seconds: SPRINT.prepSeconds, base: SPRINT.prepSeconds, reduction: 0, causes: ["Sprint run-up"] };
+    const execution = { ...timing.execution, causes: [...(timing.execution.causes || []), `Sprint ×${SPRINT.speed}`] };
+    return { ...timing, preparation: prep, execution, total: prep.seconds + execution.seconds + (timing.recovery?.seconds || 0) };
+  }
+
   previewTiming(unitId, actionId, dest = null, opts = {}) {
     const unit = this.unit(unitId);
-    if (actionId === "move") {
+    if (actionId === "move" || actionId === "sprint") {
       const plan = dest ? this.planMoveFor(unit, hexAt(this.board, dest)) : null;
       const distance = plan ? plan.total : dest ? distanceInHexes(this.board, unit.pos, dest) : 1;
-      return actionTiming(unit.character, "move", { travelSeconds: travelSeconds(unit.character, distance) });
+      return this.moveTiming(unit, distance, actionId === "sprint");
     }
     if (actionId === "fire") {
       const plan = this.firePlan(unit, opts);
@@ -942,7 +967,9 @@ export class Combat {
         kind: "action", unitId,
         detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s`],
       });
-    } else if (choice.id === "move") {
+    } else if (choice.id === "move" || choice.id === "sprint") {
+      const sprint = choice.id === "sprint" || Boolean(choice.sprint);
+      if (sprint && !ownsAbility(unit.character, "sprint")) return { ok: false, error: "Sprint is an Ability you don't have." };
       const dest = choice.dest;
       const destHex = dest && hexAt(this.board, dest);
       if (!destHex || !inBoard(this.board, destHex)) return { ok: false, error: "Choose a hex on the map." };
@@ -951,8 +978,8 @@ export class Combat {
       const plan = this.planMoveFor(unit, destHex);
       if (!plan) return { ok: false, error: "Too steep: there's no way up there." };
       const distance = plan.total; // hexes walked + climbing
-      const timing = actionTiming(unit.character, "move", { travelSeconds: travelSeconds(unit.character, distance) });
-      unit.action = { id: "move", from: { ...unit.pos }, to, destHex, distance, walked: plan.length, path: plan.points, extras: plan.extras, timing: phaseSeconds(timing), detail: timing };
+      const timing = this.moveTiming(unit, distance, sprint);
+      unit.action = { id: "move", sprint, from: { ...unit.pos }, to, destHex, distance, walked: plan.length, path: plan.points, extras: plan.extras, timing: phaseSeconds(timing), detail: timing };
       unit.facing = headingDegrees(unit.pos, plan.points[1] || to);
       // Moving keeps the full Decision meter (Spaceship Architect): arriving lets the character act at once.
       // e.g. "(5.0 walked + 4 climbing + 1 door, going around)"
@@ -960,9 +987,11 @@ export class Combat {
       const climbing = Math.max(0, plan.extra - doorHexes);
       const parts = [climbing > 0.05 ? `${fmt(climbing, 0)} climbing` : "", plan.doors ? `${plan.doors} door${plan.doors === 1 ? "" : "s"} (+${fmt(plan.doors * DOOR_SECONDS, 1)}s)` : ""].filter(Boolean);
       const climb = parts.length ? ` (${fmt(plan.length, 1)} walked + ${parts.join(" + ")}${plan.routed ? ", going around" : ""})` : plan.routed ? " (going around)" : "";
-      this.log(`${unit.character.name} → Move ${fmt(distance, 1)} hex${climb}`, {
+      this.log(`${unit.character.name} → ${sprint ? "Sprint" : "Move"} ${fmt(distance, 1)} hex${climb}`, {
         kind: "action", unitId,
-        detail: [`MOVE SPD ${moveSpeed(unit.character)} · ${CONFIG.secondsPerMoveSpeed}s per ${moveSpeed(unit.character)} hex · TRAVEL ${fmt(timing.execution.seconds)}s`],
+        detail: [sprint
+          ? `SPRINT: PREP ${fmt(SPRINT.prepSeconds)}s run-up · MOVE SPD ${moveSpeed(unit.character)} ×${SPRINT.speed} · TRAVEL ${fmt(timing.execution.seconds)}s · Dodge +${SPRINT.dodge} while running`
+          : `MOVE SPD ${moveSpeed(unit.character)} · ${CONFIG.secondsPerMoveSpeed}s per ${moveSpeed(unit.character)} hex · TRAVEL ${fmt(timing.execution.seconds)}s`],
       });
     } else {
       return { ok: false, error: "That option is coming soon." };
@@ -975,6 +1004,9 @@ export class Combat {
       this.log(`${unit.character.name}: Momentum Attack! ${hexes} hex${hexes === 1 ? "" : "es"} of run-up → ×${fmt(1 + hexes * MOMENTUM_PER_HEX, 2)} damage.`, { kind: "action", unitId });
     }
     unit.momentum = 0;
+    // Sprint: the action right after a Sprint carries the run into its Recovery.
+    if (unit.coast && unit.action.id !== "move") unit.action.coast = { ...unit.coast };
+    unit.coast = null;
     unit.ready = false;
     s.queue = s.queue.filter((id) => id !== unitId);
     s.pending = null;
@@ -1053,9 +1085,43 @@ export class Combat {
 
   // Momentum Attack: how many hexes the Move that's ending entered (all of
   // it on arrival; the part walked so far if stopped or interrupted).
+  // Sprint: remember the way they were running, for the next action's coast.
   recordMomentum(unit) {
     const a = unit.action;
     unit.momentum = a?.id === "move" ? a.hexesEntered || 0 : 0;
+    unit.coast = a?.id === "move" && a.sprint ? { heading: unit.facing || 0 } : null;
+  }
+
+  // Sprint: during the Recovery of the action after a Sprint, the character
+  // keeps going the way they were running, at their normal Move Speed
+  // (Jason). Walls, closed doors and the arena edge stop them.
+  coast(unit, dt) {
+    const c = unit.action.coast;
+    if (c.stopped || !unit.pos) return;
+    if (!c.started) {
+      c.started = true;
+      this.log(`${unit.character.name} keeps running (Sprint).`, { kind: "move", unitId: unit.id });
+    }
+    const hexWidth = SQRT3 * this.board.radius;
+    const perSecond = (moveSpeed(unit.character) / CONFIG.secondsPerMoveSpeed) * hexWidth;
+    const rad = (c.heading * Math.PI) / 180;
+    let left = perSecond * dt;
+    const stepMax = hexWidth / 4; // small steps, so no wall or edge is skipped
+    while (left > 1e-6) {
+      const d = Math.min(stepMax, left);
+      const next = { x: unit.pos.x + Math.cos(rad) * d, y: unit.pos.y + Math.sin(rad) * d };
+      const hex = hexAt(this.board, next);
+      const hit = !hex || !inBoard(this.board, hex) ? "the edge"
+        : hasWalls(this.board) && (() => { const cr = crossings(this.board, unit.pos, next, this.state.openedDoors || {}); return cr.blocked ? "a wall" : cr.doors.length ? "a door" : null; })();
+      if (hit) {
+        c.stopped = true;
+        this.log(`${unit.character.name} stops at ${hit}.`, { kind: "move", unitId: unit.id });
+        this.layoutHex(this.hexOf(unit));
+        return;
+      }
+      unit.pos = next;
+      left -= d;
+    }
   }
 
   // After moving, a character turns to the nearest standing enemy. If several
@@ -1254,7 +1320,7 @@ export class Combat {
     if (p.step === "attack-roll") return this.attackCheck(A, p, results).total;
     if (p.step === "defense-roll") {
       return checkTotal({
-        results, skill: skillLevel(T, "Dodge"), modifier: CONFIG.dodgeModifierByPhase[p.targetPhase] ?? 0,
+        results, skill: skillLevel(T, "Dodge"), modifier: this.dodgeModifier(p),
         corePenalty: this.rollPenalty(T, p.defense), discardHighest: p.targetPhase === "recovery",
       }).total;
     }
@@ -1295,7 +1361,7 @@ export class Combat {
       return `${pool(A, "DEX", p.attack.exertion)} · keep 2 · Melee +${skillLevel(A, "Melee")} · Punch +${ACTIONS.punch.toHitAdvantage}${pf.mods?.HIGH ? ` · high ground +${pf.mods.HIGH}` : ""}${core(A, p.attack)}`;
     }
     if (p.step === "defense-roll" || p.step === "defense-exertion") {
-      const mod = CONFIG.dodgeModifierByPhase[p.targetPhase] ?? 0;
+      const mod = this.dodgeModifier(p);
       return `${pool(T, "REA", p.defense.exertion)} · ${p.targetPhase === "recovery" ? "drop highest, " : ""}keep 2 · Dodge +${skillLevel(T, "Dodge")} · ${p.targetPhase} ${mod >= 0 ? "+" : ""}${mod}${core(T, p.defense)}`;
     }
     if (p.step === "damage-roll" || p.step === "damage-confirm") {
@@ -1434,7 +1500,7 @@ export class Combat {
     if (p.step === "defense-roll") {
       const phase = p.targetPhase;
       const check = checkTotal({
-        results, skill: skillLevel(T, "Dodge"), modifier: CONFIG.dodgeModifierByPhase[phase] ?? 0,
+        results, skill: skillLevel(T, "Dodge"), modifier: this.dodgeModifier(p),
         corePenalty: this.rollPenalty(T, p.defense), discardHighest: phase === "recovery",
       });
       p.defense = { ...p.defense, results, check };
@@ -1444,8 +1510,8 @@ export class Combat {
         () => this.rng() < 0.5,
       );
       p.outcome = outcome;
-      this.log(`${T.name} Dodge ${check.total} (${phase.toUpperCase()} ${signed(CONFIG.dodgeModifierByPhase[phase] ?? 0)}${phase === "recovery" ? ", drop high die" : ""})`, {
-        kind: "roll", unitId: T.id, detail: [rollMath("REA", "DDG", results, check, { PHS: CONFIG.dodgeModifierByPhase[phase] ?? 0 }, p.defense.negateCore)],
+      this.log(`${T.name} Dodge ${check.total} (${phase.toUpperCase()} ${signed(CONFIG.dodgeModifierByPhase[phase] ?? 0)}${this.sprinting(target, phase) ? ` · SPRINT +${SPRINT.dodge}` : ""}${phase === "recovery" ? ", drop high die" : ""})`, {
+        kind: "roll", unitId: T.id, detail: [rollMath("REA", "DDG", results, check, { PHS: CONFIG.dodgeModifierByPhase[phase] ?? 0, ...(this.sprinting(target, phase) ? { SPR: SPRINT.dodge } : {}) }, p.defense.negateCore)],
       });
       const vs = `ATK ${p.attack.check.total} vs DEF ${check.total}${outcome.tieStep ? ` · tie → ${outcome.tieStep}` : ""}`;
       if (outcome.winner === "defender") {
@@ -1792,7 +1858,7 @@ function newUnit(character) {
 function freshCombatFields() {
   // hands: guns in hand (uids). Every fight starts with guns holstered.
   // staggerUntil: combat time a Stagger ends; poiseUsed: Poise points spent this fight.
-  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0 };
+  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null };
 }
 
 function phaseSeconds(timing) {

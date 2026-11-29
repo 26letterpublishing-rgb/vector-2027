@@ -7,7 +7,7 @@ import {
 import { rollingDice, makeDuelFighter, computeDamage, damageMultipliers, moveSpeed } from "../public/js/engine/rules.js";
 import { powerAbilityFor, poiseMax } from "../public/js/engine/abilities.js";
 import { dicePoolForRating } from "../public/js/engine/dice.js";
-import { ATTRIBUTES } from "../public/js/engine/config.js";
+import { ATTRIBUTES, CONFIG } from "../public/js/engine/config.js";
 import { Combat } from "../public/js/engine/combat.js";
 import { createBoard, hexCenter } from "../public/js/engine/hexgrid.js";
 import { cleanCharacter } from "../public/js/engine/charfile.js";
@@ -330,6 +330,60 @@ test("Momentum Attack in a fight: Move 3 hexes, then Punch → ×1.75; anything 
   u.ready = true; u.phase = "decision"; u.action = null;
   combat.choose("john", { id: "punch", targetId: "op" });
   assert.equal(u.action.momentumHexes, moveSpeed(john));
+});
+
+test("Sprint: 2 s run-up, ×1.8 speed, Dodge +2 while running, then a coast during the next Recovery", () => {
+  const c = withRatings({});
+  c.skills = { Athletics: 4 };
+  assert.equal(lottery(c).find((e) => e.id === "sprint").balls, 2, "Athletics 4 → 2 balls");
+  assert.equal(ballsAt("sprint", 6), 8);
+
+  const board = createBoard({ cols: 12, rows: 5 });
+  const john = makeDuelFighter({ id: "john", name: "John Doe", team: "pc", rating: 3 });
+  john.abilities = [{ id: "sprint", name: "Sprint", milestone: 1 }];
+  const op = makeDuelFighter({ id: "op", name: "OP Johnson", team: "npc", rating: 1 });
+  const combat = new Combat({ board, fighters: [john, op], rng: () => 0.25 });
+  combat.place("john", { col: 1, row: 2 });
+  combat.place("op", { col: 6, row: 2 });
+  combat.begin();
+  const u = combat.unit("john");
+  assert.ok(combat.availableActions("john").some((a) => a.id === "sprint"));
+  assert.ok(!combat.availableActions("op").some((a) => a.id === "sprint"), "only with the Ability");
+  const walk = combat.previewTiming("john", "move", hexCenter(board, { col: 5, row: 2 }));
+  const run = combat.previewTiming("john", "sprint", hexCenter(board, { col: 5, row: 2 }));
+  assert.equal(run.preparation.seconds, 2);
+  assert.ok(Math.abs(run.execution.seconds - walk.execution.seconds / 1.8) < 1e-9);
+  assert.equal(run.recovery?.seconds || 0, 0);
+
+  for (let t = 0; t < 30 && combat.state.pending?.unitId !== "john"; t += 0.05) combat.advance(0.05);
+  assert.equal(combat.choose("john", { id: "sprint", dest: hexCenter(board, { col: 5, row: 2 }) }).ok, true);
+  assert.equal(u.action.sprint, true);
+  // Dodge +2 only while running (Execution).
+  assert.equal(combat.sprinting(u, "preparation"), false);
+  assert.equal(combat.sprinting(u, "execution"), true);
+  assert.equal(combat.dodgeModifier({ targetId: "john", targetPhase: "execution" }), CONFIG.dodgeModifierByPhase.execution + 2);
+  for (let t = 0; t < 30 && !(u.phase === "decision" && u.action === null); t += 0.05) {
+    const q = combat.state.pending;
+    if (q?.type === "decision" && q.unitId === "op") combat.choose("op", { id: "move", dest: hexCenter(board, { col: 6, row: 3 }) });
+    if (q?.type === "decision" && q.commandRemaining != null) q.commandRemaining = q.commandTotal;
+    combat.advance(0.05);
+  }
+  assert.ok(u.coast, "arrived from a Sprint: a coast is waiting");
+  // A Move as the next action uses the coast up (a Move has no Recovery).
+  u.coast = { heading: 0 };
+  combat.state.pending = { type: "decision", unitId: "john" };
+  u.ready = true;
+  combat.choose("john", { id: "move", dest: hexCenter(board, { col: 4, row: 1 }) });
+  assert.equal(u.action.coast, undefined, "a Move after a Sprint doesn't coast (no Recovery)");
+  assert.equal(u.coast, null);
+  // Coast directly: a Recovery with a coast heading moves at normal Move Speed and stops at the edge.
+  u.action = { id: "draw", timing: { preparation: 0, execution: 0, recovery: 30 }, coast: { heading: 0 } };
+  u.phase = "recovery"; u.elapsed = 0; u.pos = hexCenter(board, { col: 9, row: 2 });
+  combat.coast(u, 1);
+  const hexW = Math.sqrt(3) * board.radius;
+  assert.ok(Math.abs(u.pos.x - (hexCenter(board, { col: 9, row: 2 }).x + (moveSpeed(john) / 3) * hexW)) < 1e-6, "normal Move Speed");
+  combat.coast(u, 30);
+  assert.equal(u.action.coast.stopped, true, "stops at the arena edge");
 });
 
 test("saved files keep an Ability's id (its effect) and old placeholder names", () => {

@@ -680,7 +680,9 @@ export class HexMap {
       token.spin.setAttribute("transform", `rotate(${token.heading.toFixed(1)})`);
       token.g.classList.toggle("selected", unit.id === selectedId);
 
-      const moving = unit.action?.id === "move" && unit.phase === "execution";
+      // Sprint: still running during the next action's Recovery (the coast).
+      const coasting = unit.phase === "recovery" && unit.action?.coast?.started && !unit.action.coast.stopped;
+      const moving = (unit.action?.id === "move" && unit.phase === "execution") || coasting;
       let frame = FRAME.stand;
       if (unit.defeated) frame = FRAME.prone;
       else if (moving) {
@@ -716,7 +718,7 @@ export class HexMap {
         const target = units.find((u) => u.id === unit.action?.targetId);
         if (target?.pos) lines += `<line class="${unit.action?.id === "fire" ? "sight-line" : "attack-line"}" x1="${unit.pos.x.toFixed(1)}" y1="${(unit.pos.y - this.liftAt(unit.pos)).toFixed(1)}" x2="${target.pos.x.toFixed(1)}" y2="${(target.pos.y - this.liftAt(target.pos)).toFixed(1)}"/>`;
       }
-      if (moving || (unit.action?.id === "move" && unit.phase === "preparation")) {
+      if (unit.action?.id === "move" && (moving || unit.phase === "preparation")) {
         // The rest of the route: from here through the remaining corners.
         const path = unit.action.path || [unit.action.from, unit.action.to];
         lines += this.routeLine([unit.pos, ...this.remainingCorners(path, unit.pos)]);

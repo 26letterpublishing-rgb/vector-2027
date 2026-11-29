@@ -1811,6 +1811,30 @@ agreed with every default I proposed, plus his changes noted below.
   focus and the split. Test run: 30 Milestones, 74% on Attributes, DEX and
   REA at 16, 7 Abilities earned (before this change: 3).
 
+## Sprint (2026-11-28)
+| Balls | Effect |
+|---|---|
+| Athletics 3: 1 · 4: 2 · 5: 4 · 6+: 8 | A **Sprint** button next to Move: a 2 s Preparation (run-up), then travel at ×1.8 Move Speed, no Recovery. |
+- Jason's answers:
+  - **Dodge +2 only while actually running**, during the sprint's Execution.
+    It shows in the Dodge roll ("SPRINT +2"/"SPR") and in the attack
+    windows' "vs Dodge" lines.
+  - **The coast:** during the Recovery of the very next action after a Sprint
+    (e.g. a Punch), the character keeps going the way they were running at
+    their **normal Move Speed**. Walls, closed doors and the arena edge stop
+    them. On the map they keep walking, and the history says "keeps running
+    (Sprint)" and "stops at a wall/door/the edge".
+- Claude Code's calls (open for Jason):
+  - A Move or Sprint as the next action uses the coast up (a Move has no
+    Recovery). A stopped or interrupted Sprint still leaves the coast for
+    the next action, in the direction they were heading.
+  - Other characters and high ground don't stop the coast (Jason picked
+    walls and the edge only), so a coast can carry someone up a level.
+  - A Sprint counts as a Move for Momentum Attack.
+  - A Stagger also pauses the coast (it stops their stopwatch).
+- Tested live: Sprint 3.5 hexes (2 s run-up + 2.89 s at Move Speed 2), then
+  a Punch; during its 1 s Recovery John kept going 2/3 of a hex.
+
 ## Momentum Attack (2026-11-28)
 | Requires | Balls | Effect |
 |---|---|---|
