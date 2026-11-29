@@ -1583,6 +1583,15 @@ whether Draw gets it out of the way early. Yes, both. To make it clearer:
   referring to inside the circle." It shows the gun in hand, else the first
   that can fire, in its own colour, above the name.
 
+## Explore fighters start armed (2026-11-28)
+Jason: "Can you give all three characters in Explore Features different
+guns? I don't care which ones. I'm sick of buying them every playtest."
+Explore Features only: John Doe has a Silver M2911, Jane Doe a Pink
+UltraLight Pistol and OP Johnson a Rainbow UltraHeavy Pistol, each loaded
+and holstered on the left hip, plus a box of 20 PST rounds. They don't count
+as Cart Mart purchases (Prime), and saved files leave them out like other
+Explore gear. Real games are untouched.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

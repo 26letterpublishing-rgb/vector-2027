@@ -79,7 +79,30 @@ function buildFighter(id) {
   const c = Object.assign(makeDuelFighter({ id, name: s.name, team: s.team, rating: s.rating, sprite: s.sprite }), IDENTITY[id]);
   // Explore Features can hand PCs some Reverence to try rerolls.
   if (s.reverence > 0) Object.assign(c, { reverence: s.reverence, reverenceUnlocked: true });
+  giveExploreGun(c, EXPLORE_GUNS[id]);
   return c;
+}
+
+// Explore Features only (Jason, 2026-11-28: "I'm sick of buying them every
+// playtest"): each sample fighter starts with a different gun, holstered on
+// the left hip, and a box of its ammo. Explore's 9,999 Karma comes with it.
+// Nothing here reaches a real game: encounters build fighters from the
+// party, and charfile.js leaves Explore gear out of saved files.
+const EXPLORE_GUNS = {
+  john: { id: "m2911", color: "Silver" },
+  jane: { id: "ultralight-pistol", color: "Pink" },
+  op: { id: "ultraheavy-pistol", color: "Rainbow" },
+};
+function giveExploreGun(c, gun) {
+  if (!gun || !catalogItem(gun.id)) return;
+  c.karma = 1e6;
+  placeOrder(c, [{ id: gun.id, qty: 1, color: gun.color }, { id: `ammo-${WEAPONS[gun.id].ammo.toLowerCase()}`, qty: 1 }], 0, undefined, { fixedDeliveryMs: 0 });
+  deliverDue(c, 0);
+  delete c.itemsBought; // a gift, not a purchase (Prime counts purchases)
+  const item = c.items.find((i) => i.weapon === gun.id);
+  if (item) wearItem(c, "hip-left", item.uid);
+  c.karma = 9999; // Explore Features' Karma (EXPLORE_KARMA, defined further down)
+  c.exploreFunded = true;
 }
 
 // Explore Features: changing a fighter's Rating or Reverence rebuilds them,
