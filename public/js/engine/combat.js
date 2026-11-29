@@ -11,7 +11,7 @@
 //   attack that needs rolls (state.pending.type === "resolution").
 //   Combat time is frozen while anything is pending, except that a PC whose
 //   Command Window expired lets everyone else run at 0.2x speed.
-import { CONFIG, ACTIONS, COMING_SOON_ACTIONS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES } from "./config.js";
+import { CONFIG, ACTIONS, COMING_SOON_ACTIONS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES } from "./config.js";
 import {
   actionTiming, attributeRating, attributeDice, skillLevel, decisionSpeed, commandWindowSeconds,
   corePenalty, hpThreshold, resolveOpposed, computeDamage, damageMultipliers, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
@@ -483,7 +483,41 @@ export class Combat {
   // The Dodge modifier for the pending attack: the target's phase, plus Sprint.
   dodgeModifier(p = this.state.pending) {
     const target = this.unit(p?.targetId);
-    return (CONFIG.dodgeModifierByPhase[p?.targetPhase] ?? 0) + (this.sprinting(target, p?.targetPhase) ? SPRINT.dodge : 0);
+    return (CONFIG.dodgeModifierByPhase[p?.targetPhase] ?? 0) + (this.sprinting(target, p?.targetPhase) ? SPRINT.dodge : 0) + this.proneModifier(p);
+  }
+
+  // Prone (Tackle): −4 Defense against Melee (Punch, Slash).
+  proneModifier(p = this.state.pending) {
+    const target = this.unit(p?.targetId);
+    const kind = p?.profile?.kind || "punch";
+    return target?.prone && (kind === "punch" || kind === "melee") ? TACKLE_RULES.proneMeleeDefense : 0;
+  }
+
+  // The defence a pending attack is rolled against (Tackle: DEX + Composure).
+  defenseOf(p = this.state.pending) {
+    return p?.profile?.defense || { attribute: "REA", skill: "Dodge", short: "DDG" };
+  }
+
+  // Tackle needs Brawn 2 (Jason).
+  canTackle(unit) {
+    return skillLevel(unit.character, TACKLE_RULES.needsSkill) >= TACKLE_RULES.needsLevel;
+  }
+
+  // The Prone action unlocks at DEX Rating 3 (Jason).
+  canGoProne(unit) {
+    return attributeRating(unit.character, "DEX") >= PRONE_RULES.unlockDEX;
+  }
+
+  // Knock a character down (Tackle). `interrupt`: their action is cancelled too.
+  knockProne(unit, { interrupt = false } = {}) {
+    if (!unit || unit.defeated) return;
+    unit.prone = true;
+    if (interrupt && !unit.awaitingResolution && !unit.finishedExecution) {
+      this.state.queue = this.state.queue.filter((id) => id !== unit.id);
+      this.interrupt(unit);
+    }
+    this.log(`${unit.character.name} is knocked prone! (−${-TACKLE_RULES.proneMeleeDefense} Defense vs Melee; Stand Up before moving)`, { kind: "warn", unitId: unit.id });
+    this.emit({ type: "prone", unitId: unit.id, prone: true });
   }
 
   // Stagger (Ability): seconds of combat time this unit's stopwatch (or
@@ -577,6 +611,16 @@ export class Combat {
         const a = unit.action;
         if (a?.id === "draw") this.drawGun(unit, a.gunUid);
         if (a?.id === "armor") this.finishArmor(unit, a);
+        if (a?.id === "prone" && !unit.prone) {
+          unit.prone = true;
+          this.log(`${unit.character.name} lies prone.`, { kind: "move", unitId: unit.id });
+          this.emit({ type: "prone", unitId: unit.id, prone: true });
+        }
+        if (a?.id === "stand" && unit.prone) {
+          unit.prone = false;
+          this.log(`${unit.character.name} is back on their feet.`, { kind: "move", unitId: unit.id });
+          this.emit({ type: "prone", unitId: unit.id, prone: false });
+        }
         if (a?.id === "reload" || ((a?.id === "fire" || a?.id === "rocket") && a.reload)) this.reloadGun(unit, a.gunUid);
         if (a?.coast) this.layoutHex(this.hexOf(unit)); // Sprint coast over: settle into the hex
         // Anticipation: the Decision meter carries what it filled meanwhile.
@@ -659,9 +703,12 @@ export class Combat {
       .sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a));
     const sameHexLiving = living.some((u) => sameHex(here, this.hexOf(u)));
     const sameHexProne = this.others(unitId).some((u) => u.defeated && u.pos && sameHex(here, this.hexOf(u)));
-    const list = [{ id: "move", label: "Move", enabled: true }];
+    // Prone (Tackle): Stand Up (1 s) before moving.
+    const list = unit.prone
+      ? [{ id: "stand", label: "Stand Up", enabled: true }, { id: "move", label: "Move", enabled: false, note: "stand up first" }]
+      : [{ id: "move", label: "Move", enabled: true }];
     // Sprint (Ability): a Move with a 2 s run-up, ×1.8 Move Speed.
-    if (ownsAbility(unit.character, "sprint")) list.push({ id: "sprint", label: "Sprint", enabled: true });
+    if (ownsAbility(unit.character, "sprint")) list.push(unit.prone ? { id: "sprint", label: "Sprint", enabled: false, note: "stand up first" } : { id: "sprint", label: "Sprint", enabled: true });
     // A punch needs a free hand (Jason, 2026-11-28). A character carrying a
     // Katana doesn't punch: their Melee is the Katana's Slash instead (Jason:
     // "it takes the place of Melee (punch)").
@@ -715,9 +762,24 @@ export class Combat {
       if (all.some((g) => g.reloadable)) list.push({ id: "reload", label: "Reload", enabled: true, guns: all.filter((g) => g.reloadable) });
       if (all.some((g) => g.drawable)) list.push({ id: "draw", label: "Draw", enabled: true, guns: all.filter((g) => g.drawable) });
     }
+    // Prone (DEX 3): lie down on purpose (sniping, ducking gunfire).
+    if (!unit.prone && this.canGoProne(unit)) list.push({ id: "prone", label: "Prone", enabled: true });
+    // Tackle (needs Brawn 2): someone standing on your hex.
+    if (sameHexLiving && this.canTackle(unit)) {
+      const targets = this.tackleTargets(unit);
+      list.push({ id: "tackle", label: "Tackle", enabled: targets.length > 0, note: targets.length ? undefined : "already prone", targets: targets.map((u) => u.id) });
+    }
     if (sameHexLiving) for (const label of COMING_SOON_ACTIONS) list.push({ id: label.toLowerCase(), label, enabled: false, note: "coming soon" });
     if (sameHexProne) for (const label of PRONE_ACTIONS) list.push({ id: label.toLowerCase().replace(" ", "-"), label, enabled: false, note: "coming soon" });
     return list;
+  }
+
+  // Who this unit can Tackle: living, on the same hex, not already prone.
+  // Enemies first.
+  tackleTargets(unit) {
+    const here = this.hexOf(unit);
+    return this.others(unit.id).filter((u) => !u.defeated && u.pos && !u.prone && sameHex(here, this.hexOf(u)))
+      .sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a));
   }
 
   // A Move's timing. Sprint: 2 s Preparation, travel at ×1.8 Move Speed, no Recovery.
@@ -754,6 +816,8 @@ export class Combat {
       const w = g?.weapon || WEAPONS["rocket-launcher"];
       return gunTiming(unit.character, w, { aims: canAim(unit.character) ? opts.aims : 0, draw: g ? !g.drawn : true, reload: Boolean(opts.reload) });
     }
+    if (actionId === "stand") return recoveryOnlyTiming(TACKLE_RULES.standSeconds, "Stand Up");
+    if (actionId === "prone") return recoveryOnlyTiming(PRONE_RULES.dropSeconds, "Go prone");
     if (actionId === "reload" || actionId === "draw") {
       const option = this.availableActions(unitId).find((a) => a.id === actionId);
       const g = option && (opts.gunUid ? option.guns.find((x) => x.uid === opts.gunUid) : option.guns[0]);
@@ -788,7 +852,7 @@ export class Combat {
     // Combat Rifle 3-Round Burst: needs 3 rounds in the magazine.
     const burst = Boolean(choice.burst) && Boolean(g.weapon.burst) && g.mag >= g.weapon.burst.rounds;
     const timing = gunTiming(unit.character, g.weapon, { aims, draw, reload, burst });
-    const profile = this.gunProfile(unit.character, g.weapon, { aims, twoHanded, distance, high: this.heightAdvantage(unit, target), burst });
+    const profile = this.gunProfile(unit.character, g.weapon, { aims, twoHanded, distance, high: this.heightAdvantage(unit, target), burst, targetProne: Boolean(target.prone), shooterProne: Boolean(unit.prone) });
     return { ok: true, gun: g, target, aims, draw, twoHanded, reload, burst, timing, profile, close };
   }
 
@@ -855,7 +919,7 @@ export class Combat {
   // one hand takes the gun's one-hand modifier, two hands its two-hand bonus.
   // high: levels the shooter stands above the target (+1 To-Hit each); the
   // Bearkiller's fixed close-range To-Hit ignores it like everything else.
-  gunProfile(character, w, { aims = 0, twoHanded = false, distance = 1, high = 0, burst = false }) {
+  gunProfile(character, w, { aims = 0, twoHanded = false, distance = 1, high = 0, burst = false, targetProne = false, shooterProne = false }) {
     const base = {
       kind: "gun", name: w.name, weapon: w.id, toHitAttr: "DEX", skill: w.skill || "Firearms", skillShort: w.skill === "Ordnance" ? "ORD" : "FIR",
       extraAttr: "PER", twoHanded, distance, between: hexesBetween(distance),
@@ -874,7 +938,13 @@ export class Combat {
     // Combat Rifle 3-Round Burst: +2 To-Hit (Jason changed it from +3).
     const burstHit = burst && w.burst ? w.burst.toHit : 0;
     if (burstHit) mods.BURST = burstHit;
-    return { ...base, extraDice: aimDice(character, aims), aims, range, high, burst: Boolean(burstHit), modifier: w.toHit + aim + hand - range + Math.max(0, high) + burstHit, mods };
+    // Prone (Jason, 2026-11-29): a prone target is harder to shoot unless
+    // you're close; a prone shooter steadies a sniper rifle.
+    const lowTarget = targetProne && distance >= PRONE_RULES.gunMinDistance ? PRONE_RULES.gunToHit : 0;
+    if (lowTarget) mods.PRONE = lowTarget;
+    const braced = shooterProne && w.ammo === PRONE_RULES.sniperAmmo ? PRONE_RULES.sniperToHit : 0;
+    if (braced) mods.BRACE = braced;
+    return { ...base, extraDice: aimDice(character, aims), aims, range, high, burst: Boolean(burstHit), modifier: w.toHit + aim + hand - range + Math.max(0, high) + burstHit + lowTarget + braced, mods };
   }
 
   // Katana: To-Hit DEX + Melee + the blade's +2 (+ high ground); damage its
@@ -896,6 +966,16 @@ export class Combat {
       kind: "punch", name: "Punch", toHitAttr: "DEX", skill: "Melee", skillShort: "MEL", extraAttr: null, extraDice: [],
       modifier: adv + up, mods: up ? { ADV: adv, HIGH: up } : { ADV: adv }, high: up,
       damageDice: rollingDice(character, "STR"), damageAttr: "STR",
+    };
+  }
+
+  // Tackle: STR + Brawn vs DEX + Composure, no damage.
+  tackleProfile(character) {
+    return {
+      kind: "tackle", name: "Tackle", toHitAttr: "STR", skill: "Brawn", skillShort: "BRN", extraAttr: null, extraDice: [],
+      modifier: 0, mods: {}, high: 0, noDamage: true,
+      defense: { attribute: "DEX", skill: "Composure", short: "CMP" },
+      damageDice: [], damageAttr: "STR",
     };
   }
 
@@ -984,7 +1064,36 @@ export class Combat {
         kind: "action", unitId,
         detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s`],
       });
+    } else if (choice.id === "tackle") {
+      const option = this.availableActions(unitId).find((a) => a.id === "tackle");
+      const targetId = choice.targetId || option?.targets?.[0];
+      if (!option) return { ok: false, error: this.canTackle(unit) ? "Tackle needs someone on your hex." : "Tackle needs Brawn 2." };
+      if (!option.targets.includes(targetId)) return { ok: false, error: "No one on your hex to tackle." };
+      const timing = actionTiming(unit.character, "tackle");
+      const target = this.unit(targetId);
+      unit.action = { id: "tackle", targetId, timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      this.log(`${unit.character.name} → Tackle → ${target.character.name}`, {
+        kind: "action", unitId,
+        detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s`],
+      });
+    } else if (choice.id === "prone") {
+      if (unit.prone) return { ok: false, error: "You're already prone." };
+      if (!this.canGoProne(unit)) return { ok: false, error: `Prone unlocks at Dexterity ${PRONE_RULES.unlockDEX}.` };
+      const timing = recoveryOnlyTiming(PRONE_RULES.dropSeconds, "Go prone");
+      unit.action = { id: "prone", timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      startPhase = "recovery";
+      this.log(`${unit.character.name} → Prone`, { kind: "action", unitId, detail: [`REC ${fmt(timing.total, 1)}s (counts as Recovery)`] });
+    } else if (choice.id === "stand") {
+      if (!unit.prone) return { ok: false, error: "You're already standing." };
+      const timing = recoveryOnlyTiming(TACKLE_RULES.standSeconds, "Stand Up");
+      unit.action = { id: "stand", timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      startPhase = "recovery";
+      this.log(`${unit.character.name} → Stand Up`, { kind: "action", unitId, detail: [`REC ${fmt(timing.total, 1)}s (counts as Recovery)`] });
     } else if (choice.id === "move" || choice.id === "sprint") {
+      if (unit.prone) return { ok: false, error: "Stand Up before moving." };
       const sprint = choice.id === "sprint" || Boolean(choice.sprint);
       if (sprint && !ownsAbility(unit.character, "sprint")) return { ok: false, error: "Sprint is an Ability you don't have." };
       const dest = choice.dest;
@@ -1178,7 +1287,7 @@ export class Combat {
     const name = attacker.character.name;
     const a = attacker.action;
     const isGun = a?.id === "fire";
-    const verb = a?.id === "rocket" ? "Rocket" : isGun ? "Shot" : a?.id === "slash" ? "Slash" : "Punch";
+    const verb = a?.id === "rocket" ? "Rocket" : isGun ? "Shot" : a?.id === "slash" ? "Slash" : a?.id === "tackle" ? "Tackle" : "Punch";
     const finishMiss = (why) => {
       this.log(`${name} → ${verb} MISSES — ${why}.`, { kind: "miss", unitId: attackerId, detail: ["Full Recovery still applies."] });
       this.afterAttack(attacker, { advance: false });
@@ -1214,13 +1323,18 @@ export class Combat {
       // The shot is fired: one round leaves the magazine (three for a burst).
       const burst = Boolean(a.burst && g.weapon.burst && g.mag >= g.weapon.burst.rounds);
       g.item.mag = g.mag - (burst ? g.weapon.burst.rounds : 1);
-      profile = this.gunProfile(attacker.character, g.weapon, { aims: a.aims, twoHanded: a.twoHanded, distance: hexDistance(this.hexOf(attacker), this.hexOf(target)), high: this.heightAdvantage(attacker, target), burst });
+      profile = this.gunProfile(attacker.character, g.weapon, { aims: a.aims, twoHanded: a.twoHanded, distance: hexDistance(this.hexOf(attacker), this.hexOf(target)), high: this.heightAdvantage(attacker, target), burst, targetProne: Boolean(target.prone), shooterProne: Boolean(attacker.prone) });
       this.emit({ type: "shot", attackerId, targetId, uid: g.uid, weapon: g.weapon.id, mag: g.item.mag, burst, from: { ...attacker.pos }, to: { ...target.pos } });
     } else if (a?.id === "slash") {
       const g = this.gun(attacker, a.gunUid);
       if (hexDistance(this.hexOf(attacker), this.hexOf(target)) > (g?.weapon.reach || 1) || !this.punchPath(attacker, target)) return finishMiss(`${target.character.name} moved out of reach`);
       profile = this.meleeProfile(attacker.character, g.weapon, { twoHanded: a.twoHanded, high: this.heightAdvantage(attacker, target) });
       this.emit({ type: "swing", attackerId, targetId, weapon: g.weapon.id, from: { ...attacker.pos }, to: { ...target.pos } });
+    } else if (a?.id === "tackle") {
+      if (!sameHex(this.hexOf(attacker), this.hexOf(target))) return finishMiss(`${target.character.name} isn't on the same hex any more`);
+      if (target.prone) return finishMiss(`${target.character.name} is already on the ground`);
+      profile = this.tackleProfile(attacker.character);
+      this.emit({ type: "swing", attackerId, targetId, kind: "tackle", from: { ...attacker.pos }, to: { ...target.pos } });
     } else {
       if (hexDistance(this.hexOf(attacker), this.hexOf(target)) > ACTIONS.punch.reachHexes || !this.punchPath(attacker, target)) return finishMiss(`${target.character.name} moved out of reach`);
       profile = this.punchProfile(attacker.character, this.heightAdvantage(attacker, target));
@@ -1280,10 +1394,11 @@ export class Combat {
     }
     if (p.step === "defense-roll") {
       const exertion = p.defense.exertion || 0;
-      const own = rollingDice(target.character, "REA");
+      const def = this.defenseOf(p);
+      const own = rollingDice(target.character, def.attribute);
       return {
-        roller: target.id, purpose: "Dodge", attribute: "REA", exertion, sides: [...own, ...Array(exertion).fill(CONFIG.exertion.dieSides)],
-        owners: checkOwners({ attribute: "REA", count: own.length, exertion }),
+        roller: target.id, purpose: def.skill === "Dodge" ? "Dodge" : "Defense", attribute: def.attribute, exertion, sides: [...own, ...Array(exertion).fill(CONFIG.exertion.dieSides)],
+        owners: checkOwners({ attribute: def.attribute, count: own.length, exertion }),
       };
     }
     if (p.step === "damage-roll") {
@@ -1390,7 +1505,7 @@ export class Combat {
     if (p.step === "attack-roll") return this.attackCheck(A, p, results).total;
     if (p.step === "defense-roll") {
       return checkTotal({
-        results, skill: skillLevel(T, "Dodge"), modifier: this.dodgeModifier(p),
+        results, skill: skillLevel(T, this.defenseOf(p).skill), modifier: this.dodgeModifier(p),
         corePenalty: this.rollPenalty(T, p.defense), discardHighest: p.targetPhase === "recovery",
       }).total;
     }
@@ -1427,12 +1542,15 @@ export class Combat {
         const vs = pf.rocket ? ` · vs ${pf.targetNumber} to land on the hex` : "";
         return `DEX ${diceText(attributeDice(A, "DEX"))}${aimPool}${p.attack.exertion ? ` + ${p.attack.exertion}d12 Exertion` : ""} · keep 2 · ${pf.skill} +${skillLevel(A, pf.skill)} · ${parts.join(" · ")}${core(A, p.attack)}${vs}`;
       }
+      if (pf.kind === "tackle") return `${pool(A, "STR", p.attack.exertion)} · keep 2 · Brawn +${skillLevel(A, "Brawn")}${core(A, p.attack)} · no damage: it knocks people prone`;
       if (pf.kind === "melee") return `${pool(A, "DEX", p.attack.exertion)} · keep 2 · Melee +${skillLevel(A, "Melee")} · ${pf.name} ${signed(pf.mods.BLADE)}${pf.mods?.HIGH ? ` · high ground +${pf.mods.HIGH}` : ""}${core(A, p.attack)}`;
       return `${pool(A, "DEX", p.attack.exertion)} · keep 2 · Melee +${skillLevel(A, "Melee")} · Punch +${ACTIONS.punch.toHitAdvantage}${pf.mods?.HIGH ? ` · high ground +${pf.mods.HIGH}` : ""}${core(A, p.attack)}`;
     }
     if (p.step === "defense-roll" || p.step === "defense-exertion") {
       const mod = this.dodgeModifier(p);
-      return `${pool(T, "REA", p.defense.exertion)} · ${p.targetPhase === "recovery" ? "drop highest, " : ""}keep 2 · Dodge +${skillLevel(T, "Dodge")} · ${p.targetPhase} ${mod >= 0 ? "+" : ""}${mod}${core(T, p.defense)}`;
+      const def = this.defenseOf(p);
+      const prone = this.proneModifier(p) ? ` (prone ${this.proneModifier(p)})` : "";
+      return `${pool(T, def.attribute, p.defense.exertion)} · ${p.targetPhase === "recovery" ? "drop highest, " : ""}keep 2 · ${def.skill} +${skillLevel(T, def.skill)} · ${p.targetPhase} ${mod >= 0 ? "+" : ""}${mod}${prone}${core(T, p.defense)}`;
     }
     if (p.step === "damage-roll" || p.step === "damage-confirm") {
       // Only the dice: the multipliers are revealed by the damage show.
@@ -1541,7 +1659,7 @@ export class Combat {
     const T = target?.character; // none for a rocket
 
     const pf = this.profileOf(p);
-    const verb = pf.rocket ? "Rocket" : pf.kind === "gun" ? "Shot" : pf.kind === "melee" ? "Slash" : "Punch";
+    const verb = pf.rocket ? "Rocket" : pf.kind === "gun" ? "Shot" : pf.kind === "melee" ? "Slash" : pf.kind === "tackle" ? "Tackle" : "Punch";
     // Checks: fuse matching dice (Die Fusion); dice at their max sprout bigger
     // dice (Dice Explosions!), which are thrown before the check resolves.
     // Brutal Dice does the same to a damage roll (a fused pair counts double).
@@ -1586,21 +1704,26 @@ export class Combat {
 
     if (p.step === "defense-roll") {
       const phase = p.targetPhase;
+      const def = this.defenseOf(p);
+      const prone = this.proneModifier(p);
       const check = checkTotal({
-        results, skill: skillLevel(T, "Dodge"), modifier: this.dodgeModifier(p),
+        results, skill: skillLevel(T, def.skill), modifier: this.dodgeModifier(p),
         corePenalty: this.rollPenalty(T, p.defense), discardHighest: phase === "recovery",
       });
       p.defense = { ...p.defense, results, check };
       const outcome = resolveOpposed(
         { total: p.attack.check.total, isPC: A.team === "pc", attributeRating: attributeRating(A, pf.toHitAttr), skillLevel: skillLevel(A, pf.skill), dice: p.attack.check.remaining, cha: attributeRating(A, "CHA") },
-        { total: check.total, isPC: T.team === "pc", attributeRating: attributeRating(T, "REA"), skillLevel: skillLevel(T, "Dodge"), dice: check.remaining, cha: attributeRating(T, "CHA") },
+        { total: check.total, isPC: T.team === "pc", attributeRating: attributeRating(T, def.attribute), skillLevel: skillLevel(T, def.skill), dice: check.remaining, cha: attributeRating(T, "CHA") },
         () => this.rng() < 0.5,
       );
       p.outcome = outcome;
-      this.log(`${T.name} Dodge ${check.total} (${phase.toUpperCase()} ${signed(CONFIG.dodgeModifierByPhase[phase] ?? 0)}${this.sprinting(target, phase) ? ` · SPRINT +${SPRINT.dodge}` : ""}${phase === "recovery" ? ", drop high die" : ""})`, {
-        kind: "roll", unitId: T.id, detail: [rollMath("REA", "DDG", results, check, { PHS: CONFIG.dodgeModifierByPhase[phase] ?? 0, ...(this.sprinting(target, phase) ? { SPR: SPRINT.dodge } : {}) }, p.defense.negateCore)],
+      this.log(`${T.name} ${def.skill === "Dodge" ? "Dodge" : `${def.attribute} + ${def.skill}`} ${check.total} (${phase.toUpperCase()} ${signed(CONFIG.dodgeModifierByPhase[phase] ?? 0)}${this.sprinting(target, phase) ? ` · SPRINT +${SPRINT.dodge}` : ""}${prone ? ` · PRONE ${prone}` : ""}${phase === "recovery" ? ", drop high die" : ""})`, {
+        kind: "roll", unitId: T.id, detail: [rollMath(def.attribute, def.short || "DDG", results, check, { PHS: CONFIG.dodgeModifierByPhase[phase] ?? 0, ...(this.sprinting(target, phase) ? { SPR: SPRINT.dodge } : {}), ...(prone ? { PRN: prone } : {}) }, p.defense.negateCore)],
       });
       const vs = `ATK ${p.attack.check.total} vs DEF ${check.total}${outcome.tieStep ? ` · tie → ${outcome.tieStep}` : ""}`;
+      // Tackle: no damage. Success puts both down (a critical: only the
+      // target); a critical fail puts the tackler down. 2 Poise cancels it.
+      if (pf.kind === "tackle") return this.tackleOutcome(attacker, target, outcome, vs);
       if (outcome.winner === "defender") {
         this.emit({ type: "missed", attackerId: A.id, targetId: T.id, kind: pf.kind });
         this.log(outcome.criticalFailure ? `${A.name} → ${verb} CRITICAL FAIL` : `${T.name} dodges.`, {
@@ -1721,6 +1844,39 @@ export class Combat {
   }
 
   // Interrupt and/or Stagger after a hit, in that order.
+  tackleOutcome(attacker, target, outcome, vs) {
+    const p = this.state.pending;
+    const A = attacker.character;
+    const T = target.character;
+    if (outcome.winner === "defender") {
+      this.emit({ type: "missed", attackerId: A.id, targetId: T.id, kind: "tackle" });
+      this.log(outcome.criticalFailure ? `${A.name} → Tackle CRITICAL FAIL` : `${T.name} stays on their feet.`, { kind: "miss", unitId: A.id, detail: [vs + (outcome.criticalFailure ? " · DEF ≥ 2×ATK" : "")] });
+      if (outcome.criticalFailure) this.knockProne(attacker);
+      this.afterAttack(attacker);
+      return true;
+    }
+    this.log(outcome.critical ? `${A.name} → Tackle CRITICAL! Only ${T.name} goes down.` : `${A.name} → Tackle lands! Both go down.`, { kind: outcome.critical ? "crit" : "hit", unitId: A.id, detail: [vs + (outcome.critical ? " · ATK ≥ 2×DEF" : "")] });
+    if (this.poiseLeft(target) >= TACKLE_RULES.poiseCost) {
+      p.step = "poise-tackle";
+      this.emit({ type: "pending", pending: p });
+      return true;
+    }
+    this.landTackle(attacker, target, outcome.critical);
+    return true;
+  }
+
+  // The Tackle lands: the target is interrupted and prone; on a normal success
+  // the tackler goes down (and is interrupted) too.
+  landTackle(attacker, target, critical) {
+    this.emit({ type: "tackled", attackerId: attacker.id, targetId: target.id, critical });
+    this.knockProne(target, { interrupt: true });
+    if (critical) { this.afterAttack(attacker); return; }
+    attacker.prone = true;
+    this.log(`${attacker.character.name} goes down too! Their action is interrupted. Decision → 0%`, { kind: "warn", unitId: attacker.id });
+    this.emit({ type: "prone", unitId: attacker.id, prone: true });
+    this.afterAttack(attacker, { interrupted: true });
+  }
+
   landHitEffects(attacker, target, effects) {
     if (effects.includes("interrupt")) this.interrupt(target);
     if (effects.includes("stagger")) this.stagger(target, attacker);
@@ -1736,10 +1892,20 @@ export class Combat {
   //   poise-hit:   { ignore: ["interrupt", "stagger"] } (1 point each).
   answerPoise({ spend = false, ignore = [] } = {}) {
     const p = this.state.pending;
-    if (p?.type !== "resolution" || !["poise-dodge", "poise-hit"].includes(p.step)) return { ok: false, error: "Nothing to spend Poise on." };
+    if (p?.type !== "resolution" || !["poise-dodge", "poise-hit", "poise-tackle"].includes(p.step)) return { ok: false, error: "Nothing to spend Poise on." };
     const attacker = this.unit(p.attackerId);
     const target = this.unit(p.targetId);
     const T = target.character;
+    // Tackle: 2 Poise cancels it (Jason).
+    if (p.step === "poise-tackle") {
+      if (spend && this.poiseLeft(target) >= TACKLE_RULES.poiseCost) {
+        target.poiseUsed = (target.poiseUsed || 0) + TACKLE_RULES.poiseCost;
+        this.log(`${T.name} spends ${TACKLE_RULES.poiseCost} Poise and keeps their footing: the Tackle is cancelled.`, { kind: "action", unitId: target.id });
+        this.emit({ type: "poise", unitId: target.id, left: this.poiseLeft(target), what: "tackle" });
+        this.afterAttack(attacker);
+      } else this.landTackle(attacker, target, p.outcome?.critical);
+      return { ok: true };
+    }
     if (p.step === "poise-dodge") {
       if (spend && this.poiseLeft(target) > 0) {
         target.poiseUsed = (target.poiseUsed || 0) + 1;
@@ -1974,9 +2140,11 @@ export class Combat {
   // Attackers whose punches land at the same instant all stay at the end of
   // Execution until every punch of that instant has resolved, then enter
   // Recovery together.
-  afterAttack(attacker, { advance = true } = {}) {
+  // interrupted (Tackle): the attacker skips Recovery and starts over at 0%.
+  afterAttack(attacker, { advance = true, interrupted = false } = {}) {
     attacker.awaitingResolution = false;
-    attacker.finishedExecution = true;
+    attacker.finishedExecution = !interrupted;
+    if (interrupted) { this.state.queue = this.state.queue.filter((id) => id !== attacker.id); this.toDecision(attacker, 0); }
     if (this.state.pending?.type === "resolution") this.state.pending = null;
     this.emit({ type: "resolved", attackerId: attacker.id });
     if (!this.state.resolutions.length) {
@@ -2011,7 +2179,7 @@ function newUnit(character) {
 function freshCombatFields() {
   // hands: guns in hand (uids). Every fight starts with guns holstered.
   // staggerUntil: combat time a Stagger ends; poiseUsed: Poise points spent this fight.
-  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0 };
+  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false };
 }
 
 function phaseSeconds(timing) {

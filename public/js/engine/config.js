@@ -76,6 +76,24 @@ export const ACTIONS = {
       recovery: { base: 1.0, attribute: "REA", skill: "Composure" },
     },
   },
+  // Tackle (Jason, 2026-11-29): same hex only. STR + Brawn (Vector has no
+  // Wrestle skill) vs the target's DEX + Composure. Phases 2.5/2.5/3 s,
+  // shortened by the same stats as Punch. No damage: it puts people prone.
+  tackle: {
+    id: "tackle",
+    name: "Tackle",
+    button: "Tackle",
+    kind: "attack",
+    reachHexes: 0,
+    toHitAdvantage: 0,
+    toHit: { attribute: "STR", skill: "Brawn" },
+    defense: { attribute: "DEX", skill: "Composure" },
+    phases: {
+      preparation: { base: 2.5, attribute: "DEX", skill: "Melee" },
+      execution: { base: 2.5, attribute: "STR", skill: "Melee" },
+      recovery: { base: 3.0, attribute: "REA", skill: "Composure" },
+    },
+  },
   move: {
     id: "move",
     name: "Move",
@@ -221,7 +239,19 @@ export const WEAPONS = {
 };
 
 // Same-hex options that appear in naked combat but have no rules yet.
-export const COMING_SOON_ACTIONS = ["Detain", "Tackle"];
+export const COMING_SOON_ACTIONS = ["Detain"];
+
+// Tackle and being knocked prone (Jason, 2026-11-29). Prone: −4 Defense
+// against Melee; you can still act, but you Stand Up (1 s) before moving.
+// The target may spend 2 Poise after a Tackle lands to cancel it.
+export const TACKLE_RULES = { needsSkill: "Brawn", needsLevel: 2, proneMeleeDefense: -4, standSeconds: 1, poiseCost: 2 };
+
+// Going prone on purpose (Jason, 2026-11-29): the "Prone" action unlocks at
+// DEX Rating 3 and takes 1 s (counts as Recovery). Shooting a prone target
+// from gunMinDistance hexes or farther: gunToHit. A prone shooter with a
+// sniper rifle (its ammo): sniperToHit. (Claude Code's numbers; Jason asked
+// for "slightly harder" and "helps with sniper rifles".)
+export const PRONE_RULES = { unlockDEX: 3, dropSeconds: 1, gunMinDistance: 3, gunToHit: -2, sniperAmmo: "SNP", sniperToHit: 2 };
 // Options shown beside a defeated (prone) character in the same hex.
 export const PRONE_ACTIONS = ["Carry Body", "Loot"];
 
