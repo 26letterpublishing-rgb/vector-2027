@@ -14,6 +14,8 @@ export function closePrompt() {
   current = null;
 }
 
+// config.timingHTML: the action's stopwatch and phases, shown at the top
+// (Melee / Fire Gun; Fire Gun refreshes it as Aim etc. change).
 // config: { kind, kicker, title, target, lines: [[label, value]], note,
 //           option: { label, sub, checked } | null,
 //           targets: [{ id, label }] | null, selectedTarget,
@@ -58,6 +60,7 @@ export function openPrompt(config) {
         <div><p class="eyebrow">${config.kickerHTML ?? escapeHtml(config.kicker)}</p><h2>${escapeHtml(config.title)}</h2>
           ${config.target ? `<p class="vector-modal-target">${escapeHtml(config.target)}</p>` : ""}</div>
       </header>
+      ${config.timingHTML != null ? `<div class="sw-row prompt-timing" data-prompt-timing>${config.timingHTML}</div>` : ""}
       ${lines || config.note ? `<div class="vector-roll-summary">${lines}${config.note ? `<div class="note">${escapeHtml(config.note)}</div>` : ""}</div>` : ""}
       ${targetSelect}${config.extraHTML || ""}${core}${option}
       <div class="vector-roll-actions">

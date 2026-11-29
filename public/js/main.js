@@ -702,13 +702,35 @@ function causesLine(timing) {
   return [...new Set(causes)].join(" · ");
 }
 
+// The big stopwatch and its phase list for one action's timing (the top of
+// the action box, and the top of the Melee / Fire Gun windows).
+function swRowHTML(timing, name, { moveNoDest = false, extra = "" } = {}) {
+  const swTiming = { preparation: timing.preparation?.seconds, execution: moveNoDest ? 1 : timing.execution?.seconds, recovery: timing.recovery?.seconds };
+  return `<svg viewBox="0 -22 100 122">${stopwatchSVG({ timing: swTiming, label: name })}</svg>
+    <div class="phase-list"><div class="act">${escapeHtml(name)}${extra}</div>${phaseRows(timing)}<div class="causes">${causesLine(timing)}</div></div>`;
+}
+
+// Which action the top of the action box shows (Jason, 2026-11-28): the one
+// under the pointer, else the one being chosen, else the last one picked
+// (e.g. Fire Gun after its window was cancelled), else Melee or Move.
+function previewActionId(unit, actions) {
+  const ok = (id) => id && actions.some((a) => a.id === id && a.enabled);
+  if (app.hoverAct?.unitId === unit.id && ok(app.hoverAct.actionId)) return app.hoverAct.actionId;
+  if (ok(app.sel?.actionId)) return app.sel.actionId;
+  if (app.lastAct?.unitId === unit.id && ok(app.lastAct.actionId)) return app.lastAct.actionId;
+  return actions.some((a) => a.id === "punch" && a.enabled) ? "punch" : "move";
+}
+function previewRowHTML(unit, actionId) {
+  const timing = combat.previewTiming(unit.id, actionId, actionId === "move" ? app.sel?.dest : null);
+  const dest = actionId === "move" && app.sel?.dest;
+  const extra = dest ? ` · ${fmt(timing.execution.seconds * moveSpeed(unit.character) / CONFIG.secondsPerMoveSpeed, 1)} hex` : "";
+  return swRowHTML(timing, actionName(actionId), { moveNoDest: actionId === "move" && !dest, extra });
+}
+
 function decisionHTML(unit) {
   const actions = combat.availableActions(unit.id);
   if (!app.sel || app.sel.unitId !== unit.id) app.sel = { unitId: unit.id, actionId: null, dest: null, destHex: null };
-  const enabled = actions.filter((a) => a.enabled);
-  const previewId = app.sel.actionId || (enabled.some((a) => a.id === "punch") ? "punch" : "move");
-  const timing = combat.previewTiming(unit.id, previewId, app.sel.dest);
-  const name = actionName(previewId);
+  const previewId = previewActionId(unit, actions);
   const p = combat.state.pending;
   const buttons = actions.map((a) => {
     if (!a.enabled) return actButton({ name: a.label, time: a.note, dial: "background:#2a3a30", attrs: "disabled" });
@@ -734,14 +756,10 @@ function decisionHTML(unit) {
     const around = plan?.routed ? " The route goes around walls or steep ground." : "";
     hint = app.sel.dest ? `<b>Tap the green Confirm hex</b> (or Move again) to go. Move Speed ${moveSpeed(unit.character)} = ${CONFIG.secondsPerMoveSpeed}s per ${moveSpeed(unit.character)} hex.${climb}${around}` : "Tap a hex on the map for the destination.";
   }
-  const swTiming = { preparation: timing.preparation?.seconds, execution: previewId === "move" && !app.sel.dest ? 1 : timing.execution?.seconds, recovery: timing.recovery?.seconds };
   return `
     <div class="turn-row"><span class="prompt">${escapeHtml(unit.character.name)} · choose an action</span><span class="secs" data-live="cmd">${p.commandTotal == null ? "no limit" : ""}</span></div>
     <div class="turn-line" data-live="cmdline"><div></div></div>
-    <div class="sw-row">
-      <svg viewBox="0 -22 100 122">${stopwatchSVG({ timing: swTiming, label: name })}</svg>
-      <div class="phase-list"><div class="act">${name}${previewId === "move" && app.sel.dest ? ` · ${fmt(combat.previewTiming(unit.id, "move", app.sel.dest).execution.seconds * moveSpeed(unit.character) / CONFIG.secondsPerMoveSpeed, 1)} hex` : ""}</div>${phaseRows(timing)}<div class="causes">${causesLine(timing)}</div></div>
-    </div>
+    <div class="sw-row" data-preview-row data-unit="${escapeHtml(unit.id)}" data-shown="${previewId}">${previewRowHTML(unit, previewId)}</div>
     <div class="action-row">${buttons}${app.holdArmed
       ? actButton({ cls: "hold-armed", attrs: `data-hold title="Tap again to Hold"`, name: "Tap again", time: "to Hold", dial: "background:#f5a742" })
       : actButton({ attrs: `data-hold title="Wait at ${CONFIG.holdDecisionPercent}% and let others act"`, name: "Hold", time: `wait at ${CONFIG.holdDecisionPercent}%`, dial: "background:#2a3a30" })}</div>
@@ -789,6 +807,7 @@ function openAttackPrompt(unitId) {
     key: `attack:${unitId}`,
     kicker: "Melee Attack",
     title: `Punch → ${T.name}`,
+    timingHTML: swRowHTML(timing, "Punch"),
     target: `Target: ${T.name} · now in ${PHASE_NAMES[phase] || phase} (Dodge ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}${phase === "recovery" ? ", drops high die" : ""})`,
     lines: [
       ["To-Hit", `DEX ${diceText(attributeDice(c, "DEX"))} · keep 2 + Melee ${c.skills.Melee} + Punch +${ACTIONS.punch.toHitAdvantage}${core}`],
@@ -857,6 +876,9 @@ function openFirePrompt(unitId) {
     if (aims) aims.textContent = String(plan.ok ? plan.aims : pick.aims);
     const sum = node.querySelector("[data-fire-summary]");
     if (!plan.ok) { sum.innerHTML = `<div class="note">${escapeHtml(plan.error)}</div>`; return; }
+    // The stopwatch at the top follows the choices (Aim, Draw, Reload).
+    const top = node.querySelector("[data-prompt-timing]");
+    if (top) top.innerHTML = swRowHTML(plan.timing, `Fire Gun${plan.aims ? ` · Aim ×${plan.aims}` : ""}`);
     const pf = plan.profile;
     const T = plan.target.character;
     const phase = combat.effectivePhase(plan.target);
@@ -878,6 +900,7 @@ function openFirePrompt(unitId) {
     key: `attack:${unitId}`,
     kicker: "Fire Gun",
     title: `${gunInfo().name}`,
+    timingHTML: "", // filled in by update() with the live timing
     target: null,
     lines: [],
     targets: fire.targets.map((id) => ({ id, label: combat.unit(id).character.name })),
@@ -1102,6 +1125,24 @@ function bindActionBox(box) {
     setArena({ cols: box.querySelector("[data-arena-cols]").value, rows: box.querySelector("[data-arena-rows]").value });
   }));
   box.querySelectorAll("[data-act]").forEach((n) => n.addEventListener("click", () => onActionTap(n.dataset.act)));
+  // Hovering an option shows its timing at the top; leaving puts it back.
+  const row = box.querySelector("[data-preview-row]");
+  const showPreview = () => {
+    const unit = row && combat.unit(row.dataset.unit);
+    if (!unit) return;
+    const id = previewActionId(unit, combat.availableActions(unit.id));
+    if (row.dataset.shown === id) return;
+    row.dataset.shown = id;
+    row.innerHTML = previewRowHTML(unit, id);
+  };
+  box.querySelectorAll("[data-act]").forEach((n) => {
+    n.addEventListener("pointerenter", (e) => {
+      if (e.pointerType === "touch") return; // phones: a tap chooses
+      app.hoverAct = { unitId: row?.dataset.unit, actionId: n.dataset.act };
+      showPreview();
+    });
+    n.addEventListener("pointerleave", () => { app.hoverAct = null; showPreview(); });
+  });
   box.querySelector("[data-stop]")?.addEventListener("click", () => { combat.stopMove(focusUnit().id); app.sig = ""; });
   // Hold needs two taps: the first arms it ("Tap again to Hold") for 3 s.
   box.querySelector("[data-hold]")?.addEventListener("click", () => {
@@ -1140,6 +1181,9 @@ function onActionTap(actionId) {
   const p = combat.state.pending;
   if (p?.type !== "decision") return;
   const unitId = p.unitId;
+  // Remembered, so the top keeps showing it after a cancel (Jason, 2026-11-28).
+  app.lastAct = { unitId, actionId };
+  app.hoverAct = null;
   // Melee opens the roll prompt straight away (one tap).
   if (actionId === "punch") {
     app.sel = { unitId, actionId: "punch", dest: null, destHex: null };

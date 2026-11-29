@@ -1560,6 +1560,17 @@ also cancels the lost-Core penalty for that roll, at no extra cost.** Each
 point still adds 1d12. The separate button is gone; the penalty box turns
 gold and shows ±0 as soon as a point is picked.
 
+## Action preview follows the player (2026-11-28)
+Jason: "hovering over other actions [should] change that to the hovered
+action, and if you click on an action and then cancel it it would show you
+that action instead. Also, when any action is clicked, at the confirmation
+screen, that data should be displayed at the top."
+- The big stopwatch at the top of the action box shows the hovered option
+  (mouse only; on phones a tap chooses), else the one being chosen, else
+  the last one picked (it stays after Cancel), else Melee or Move.
+- The Melee and Fire Gun windows open with that stopwatch and phase list at
+  the top; Fire Gun's updates live as Aim, hands and Reload change.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed
