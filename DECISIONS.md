@@ -1390,6 +1390,35 @@ Jason: "on phones the tabs are too low... you can't click on the equipment
 tab." On phones and short screens the open sheet's tabs start at the top
 and share the visible height, so every tab fits.
 
+## Damage show polish (2026-11-28)
+- Jason: "the damage number will need to be moved/reduced as the damage is
+  applied because it covers up the circles/crosses." Just before armor and
+  HP marks break, the number shrinks and moves above the ring (below it if
+  there's no room).
+- Jason: "At insane levels the numbers should get so big it doesn't fit all
+  the way on the screen." Up to 100,000 the number fits; past it each order
+  of magnitude spills 20% further past the screen edges (a million 1.2× the
+  width, the 1-quadrillion cap 3×).
+- Jason: "damage that exceeds 1 million removes HP icons much faster."
+  Over 1,000,000, armor and HP marks break about three times faster.
+
+## Pistol sound (2026-11-28)
+Jason: "It should be much louder and sound more like a pistol." Rebuilt on
+its own loud channel (not the retro sound-chip filter): a sharp crack, the
+muzzle blast, a low thump, two slide clicks and a short room echo.
+
+## Cart Mart delivery steps and packages (2026-11-28)
+Jason set the only delivery times: 30 Seconds, 1/2/5/20/30/45 Minutes,
+1/2/5/12 Hours, 1/2/3 Days, 1/2 Weeks, 1 Month. Every item's time snaps to
+the nearest step; a tie (the Red Hat's 45 s) goes to the longer step (my
+choice). Current items: Red Hat and Bicycle Helmet 1 Minute; Hoodie, Blue
+Hat, Fingerless Gloves, Knee Pads, Elbow Pads 30 Seconds;
+Leather Jacket and Construction Helmet 5 Minutes; Combat Boots 5 Hours;
+Kevlar Vest 1 Day; PST ammo 1 Hour; UltraLight Pistol 2 Days.
+"When multiple items are purchased, after checkout, the deliveries will be
+split into their respective times." One package (order) per delivery time,
+each with its own drone and countdown.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

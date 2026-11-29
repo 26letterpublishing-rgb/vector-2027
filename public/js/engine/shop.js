@@ -49,6 +49,22 @@ const AMMO_BOXES = [
   ["ammo-pst", "PST", 20, 5, HOUR],
 ];
 
+// Delivery times come in set steps (Jason, 2026-11-28). Every item's listed
+// time snaps to the nearest step (a tie goes to the longer one).
+const WEEK = 7 * DAY;
+export const DELIVERY_STEPS = [
+  [30, "30 Seconds"], [MIN, "1 Minute"], [2 * MIN, "2 Minutes"], [5 * MIN, "5 Minutes"], [20 * MIN, "20 Minutes"],
+  [30 * MIN, "30 Minutes"], [45 * MIN, "45 Minutes"], [HOUR, "1 Hour"], [2 * HOUR, "2 Hours"], [5 * HOUR, "5 Hours"],
+  [12 * HOUR, "12 Hours"], [DAY, "1 Day"], [2 * DAY, "2 Days"], [3 * DAY, "3 Days"], [WEEK, "1 Week"],
+  [2 * WEEK, "2 Weeks"], [30 * DAY, "1 Month"],
+];
+export function snapDelivery(seconds) {
+  let best = DELIVERY_STEPS[0][0];
+  for (const [s] of DELIVERY_STEPS) if (Math.abs(s - seconds) <= Math.abs(best - seconds)) best = s;
+  return best;
+}
+export const deliveryLabel = (seconds) => (DELIVERY_STEPS.find(([s]) => s === seconds) || [0, `${seconds}s`])[1];
+
 export const HOLSTER_SLOTS = ["hip-left", "hip-right"];
 export const HOLSTER_NAMES = { "hip-left": "Left hip", "hip-right": "Right hip" };
 
@@ -71,6 +87,7 @@ export const CATALOG = [
     category: "Ammo", currency: "Karma", art: id, blackMarket: false,
   })),
 ];
+for (const item of CATALOG) item.deliverySeconds = snapDelivery(item.deliverySeconds);
 
 // Colour names → paint for the item pictures.
 export const COLOR_HEX = {
@@ -104,12 +121,25 @@ export function cartTotal(cart) {
   return cleanCart(cart).reduce((sum, l) => sum + catalogItem(l.id).price * l.qty, 0);
 }
 
-// One delivery per checkout: it arrives when the slowest item would.
-export function cartDeliveryMs(cart) {
-  return Math.max(0, ...cleanCart(cart).map((l) => catalogItem(l.id).deliverySeconds * 1000));
+// A checkout splits into packages, one per delivery time (Jason,
+// 2026-11-28): [{ seconds, lines }], soonest first.
+export function cartPackages(cart) {
+  const groups = new Map();
+  for (const l of cleanCart(cart)) {
+    const s = catalogItem(l.id).deliverySeconds;
+    if (!groups.has(s)) groups.set(s, []);
+    groups.get(s).push(l);
+  }
+  return [...groups].sort((a, b) => a[0] - b[0]).map(([seconds, lines]) => ({ seconds, lines }));
 }
 
-// Place an order (mutates the character). Returns { ok, order } or { ok: false, error }.
+// When the last package lands.
+export function cartDeliveryMs(cart) {
+  return Math.max(0, ...cartPackages(cart).map((p) => p.seconds * 1000));
+}
+
+// Place an order (mutates the character). One order per package.
+// Returns { ok, orders, order (the first) } or { ok: false, error }.
 export function placeOrder(character, cart, nowMs, makeId = () => `ord-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`) {
   const lines = cleanCart(cart);
   if (!lines.length) return { ok: false, error: "Your cart is empty." };
@@ -117,13 +147,14 @@ export function placeOrder(character, cart, nowMs, makeId = () => `ord-${Date.no
   const karma = character.karma || 0;
   if (karma < total) return { ok: false, error: `That costs ${total} Karma; you have ${karma}.` };
   character.karma = karma - total;
-  const order = {
-    id: makeId(),
-    lines: lines.map((l) => ({ id: l.id, name: catalogItem(l.id).name, qty: l.qty, color: l.color })),
-    total, placedAt: nowMs, arriveAt: nowMs + cartDeliveryMs(lines),
-  };
-  (character.orders ||= []).push(order);
-  return { ok: true, order };
+  const packages = cartPackages(lines);
+  const orders = packages.map((p, i) => ({
+    id: packages.length > 1 ? `${makeId()}-${i + 1}` : makeId(),
+    lines: p.lines.map((l) => ({ id: l.id, name: catalogItem(l.id).name, qty: l.qty, color: l.color })),
+    total: cartTotal(p.lines), placedAt: nowMs, arriveAt: nowMs + p.seconds * 1000,
+  }));
+  (character.orders ||= []).push(...orders);
+  return { ok: true, orders, order: orders[0] };
 }
 
 let uidCounter = 0;

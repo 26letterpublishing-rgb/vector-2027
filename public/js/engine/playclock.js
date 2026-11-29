@@ -81,9 +81,10 @@ export function formatPlayTime(ms) {
   return `${m}m ${pad(sec)}s`;
 }
 
-// Short countdown for deliveries: "0:45", "12:03", "3h 04m".
+// Short countdown for deliveries: "0:45", "12:03", "3h 04m", "2d 05h".
 export function formatCountdown(ms) {
   const s = Math.ceil(Math.max(0, ms) / 1000);
+  if (s >= 86400) return `${Math.floor(s / 86400)}d ${String(Math.floor((s % 86400) / 3600)).padStart(2, "0")}h`;
   if (s >= 3600) return `${Math.floor(s / 3600)}h ${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}m`;
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }

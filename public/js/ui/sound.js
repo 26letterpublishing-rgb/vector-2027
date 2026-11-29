@@ -351,13 +351,90 @@ class SoundBoard {
     o.stop(when + dur + 0.02);
   }
 
-  // The pistol fires: a sharp crack over a short low boom.
+  // ----- Pistol (rebuilt 2026-11-28: Jason wanted it much louder and more
+  // like a real pistol). It skips the retro "crusher" and gets its own loud
+  // bus: driven into soft clipping, then a hard limiter, plus a short room
+  // echo. Clean white noise here, not the console-style held noise.
+  whiteNoise() {
+    if (this.white) return this.white;
+    const length = this.ctx.sampleRate;
+    const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i += 1) data[i] = Math.random() * 2 - 1;
+    return (this.white = buffer);
+  }
+
+  gunBus() {
+    if (this.gunIn) return this.gunIn;
+    const ctx = this.ctx;
+    const drive = ctx.createGain();
+    drive.gain.value = 2.4;
+    const clip = ctx.createWaveShaper();
+    clip.curve = Float32Array.from({ length: 4097 }, (_, i) => Math.tanh((i / 2048 - 1) * 2.2));
+    clip.oversample = "2x";
+    const limit = this.outputLimiter(ctx);
+    const out = ctx.createGain();
+    out.gain.value = this.volume / 0.7; // full volume at the default setting
+    drive.connect(clip).connect(limit).connect(out).connect(ctx.destination);
+    // Room echo: a short decaying noise impulse.
+    const len = Math.floor(ctx.sampleRate * 0.7);
+    const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch += 1) {
+      const d = ir.getChannelData(ch);
+      for (let i = 0; i < len; i += 1) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+    }
+    const verb = ctx.createConvolver();
+    verb.buffer = ir;
+    const verbGain = ctx.createGain();
+    verbGain.gain.value = 0.32;
+    const send = ctx.createGain();
+    send.connect(verb).connect(verbGain).connect(drive);
+    this.gunSend = send;
+    return (this.gunIn = drive);
+  }
+
+  gunNoise(when, { type, freq, to = null, q = 0.7, gain, attack = 0.001, dur, verb = 0 }) {
+    const ctx = this.ctx;
+    const src = ctx.createBufferSource();
+    src.buffer = this.whiteNoise();
+    const f = ctx.createBiquadFilter();
+    f.type = type; f.Q.value = q;
+    f.frequency.setValueAtTime(freq, when);
+    if (to) f.frequency.exponentialRampToValueAtTime(to, when + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(gain, when + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    src.connect(f).connect(g).connect(this.gunBus());
+    if (verb) { const s = ctx.createGain(); s.gain.value = verb; g.connect(s).connect(this.gunSend); }
+    src.start(when, Math.random() * 0.5);
+    src.stop(when + dur + 0.02);
+  }
+
+  // The pistol fires: a supersonic crack, the muzzle blast, a heavy low
+  // thump, the slide snapping back, and the shot echoing off the room.
   gunshot() {
     if (!this.ready()) return;
-    const t = this.ctx.currentTime + 0.01;
-    this.noiseHit(t, { type: "highpass", freq: 900, gain: 0.95, dur: 0.09 });
-    this.noiseHit(t, { type: "lowpass", freq: 1600, to: 200, gain: 0.8, dur: 0.32 });
-    this.sweep(t, 160, 38, 0.22, 0.5, "triangle");
+    const ctx = this.ctx;
+    const t = ctx.currentTime + 0.01;
+    this.gunBus();
+    this.gunNoise(t, { type: "highpass", freq: 2500, gain: 1.0, dur: 0.035, verb: 0.6 });
+    this.gunNoise(t, { type: "lowpass", freq: 5000, to: 350, gain: 1.0, attack: 0.002, dur: 0.22, verb: 1 });
+    this.gunNoise(t + 0.004, { type: "bandpass", freq: 900, q: 0.9, gain: 0.7, dur: 0.12, verb: 0.5 });
+    // Low thump you feel more than hear.
+    const o = ctx.createOscillator();
+    o.type = "sine";
+    o.frequency.setValueAtTime(170, t);
+    o.frequency.exponentialRampToValueAtTime(42, t + 0.16);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(0.0001, t);
+    og.gain.exponentialRampToValueAtTime(1.1, t + 0.003);
+    og.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    o.connect(og).connect(this.gunBus());
+    o.start(t); o.stop(t + 0.25);
+    // Slide cycling: two metal clicks.
+    this.gunNoise(t + 0.045, { type: "bandpass", freq: 4200, q: 4, gain: 0.35, dur: 0.018 });
+    this.gunNoise(t + 0.075, { type: "bandpass", freq: 3200, q: 4, gain: 0.28, dur: 0.02 });
   }
 
   // A bullet strikes: a quick dull thwack.

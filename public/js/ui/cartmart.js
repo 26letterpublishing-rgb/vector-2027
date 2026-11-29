@@ -9,7 +9,7 @@
 //   clockRunning() whether it is running (deliveries wait while paused)
 //   checkout(cart)  send [{ id, qty }]; answer with cartMartOrderPlaced / cartMartError
 // }
-import { CATALOG, catalogItem, cartTotal, cartDeliveryMs, colorHex } from "../engine/shop.js";
+import { CATALOG, catalogItem, cartTotal, cartPackages, deliveryLabel, colorHex } from "../engine/shop.js";
 import { formatCountdown } from "../engine/playclock.js";
 import { escapeHtml } from "./history.js";
 import { sound } from "./sound.js";
@@ -53,7 +53,7 @@ export function openCartMart(adapter) {
   layer.setAttribute("role", "dialog");
   layer.setAttribute("aria-label", "Cart Mart");
   document.body.append(layer);
-  app = { layer, adapter, cart: new Map(), picks: new Map(), view: "splash", category: "All", query: "", placing: false, lastOrder: null };
+  app = { layer, adapter, cart: new Map(), picks: new Map(), view: "splash", category: "All", query: "", placing: false, lastOrders: [] };
   render();
   const reduced = document.body.classList.contains("reduced") || matchMedia("(prefers-reduced-motion: reduce)").matches;
   setTimeout(() => { if (app?.layer === layer) { app.view = "store"; render(); } }, reduced ? 350 : 1500);
@@ -74,11 +74,12 @@ export function closeCartMart() {
 export const cartMartOpen = () => Boolean(app);
 
 // The GM's computer booked the order.
-export function cartMartOrderPlaced(order) {
+// orders: the packages of one checkout (an array), or a single order.
+export function cartMartOrderPlaced(orders) {
   if (!app) return;
   app.placing = false;
   app.cart.clear();
-  app.lastOrder = order;
+  app.lastOrders = (Array.isArray(orders) ? orders : [orders]).filter(Boolean);
   app.view = "placed";
   render();
 }
@@ -164,7 +165,7 @@ function storeHTML() {
       <div class="cm-slot">${i.tag ? escapeHtml(i.tag) : escapeHtml(SLOT_NAMES[i.slot] || "")} <span class="cm-pts">${armorChipsHTML(i.armor)}</span></div>
       <div class="cm-stars">★★★★★ <small>${reviews(i.id).toLocaleString()}</small></div>
       <div class="cm-price">${i.price} <small>${escapeHtml(i.currency)}</small></div>
-      <div class="cm-eta">Arrives in <b>${formatCountdown(i.deliverySeconds * 1000)}</b> by drone</div>
+      <div class="cm-eta">Arrives in <b>${deliveryLabel(i.deliverySeconds)}</b> by drone</div>
       <p class="cm-blurb">${escapeHtml(i.blurb)}</p>
       ${i.colors?.length > 1 ? `<div class="cm-colors" role="radiogroup" aria-label="${escapeHtml(i.name)} colour">${i.colors.map((col) => `<button type="button" class="cm-swatch ${col === pick ? "on" : ""}" style="--sw:${colorHex(col)}" data-cm="color" data-id="${i.id}" data-v="${escapeHtml(col)}" title="${escapeHtml(col)}" aria-label="${escapeHtml(col)}"></button>`).join("")}<span class="cm-color-name">${escapeHtml(pick)}</span></div>` : `<div class="cm-colors"><span class="cm-color-name">${escapeHtml(pick)}</span></div>`}
       <button type="button" class="cm-add" data-cm="add" data-id="${i.id}">${inCart ? `Add another (${inCart} in cart)` : "Add to Cart"}</button>
@@ -184,7 +185,7 @@ function cartHTML() {
   if (!lines.length) return `<div class="cm-empty-cart">${cartMartLogoSVG(110)}<h2>Your cart is empty!</h2><p>Every empty cart is a happy cart waiting to happen.</p><button type="button" class="cm-buy" data-cm="view" data-v="store">Start shopping</button></div>`;
   const total = cartTotal(lines);
   const short = total > (c.karma || 0);
-  const eta = cartDeliveryMs(lines);
+  const packages = cartPackages(lines);
   return `<h2 class="cm-title">Shopping Cart</h2>
     <div class="cm-lines">${lines.map(({ id, qty, color, key }) => {
       const i = catalogItem(id);
@@ -195,7 +196,9 @@ function cartHTML() {
       <div><span>Subtotal (${cartCount()} item${cartCount() === 1 ? "" : "s"})</span><b>${total} Karma</b></div>
       <div><span>Drone delivery</span><b class="free">FREE 🎉</b></div>
       <div><span>Your Karma</span><b>${c.karma || 0}</b></div>
-      <div><span>Arrives in</span><b>${formatCountdown(eta)} of play time</b></div>
+      ${packages.length > 1
+        ? `<div><span>Ships in</span><b>${packages.length} packages</b></div>${packages.map((p) => `<div class="cm-pkg"><span>🚁 ${p.lines.map((l) => `${escapeHtml(catalogItem(l.id).name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</span><b>${deliveryLabel(p.seconds)}</b></div>`).join("")}<small class="cm-pkg-note">Times are play time.</small>`
+        : `<div><span>Arrives in</span><b>${deliveryLabel(packages[0].seconds)} of play time</b></div>`}
       ${app.adapter.clockRunning() ? "" : `<p class="cm-warn">The play clock is paused, so the drone waits on the launch pad until the GM resumes it.</p>`}
       ${short ? `<p class="cm-warn">You need ${total - (c.karma || 0)} more Karma.</p>` : ""}
       ${app.error ? `<p class="cm-warn">${escapeHtml(app.error)}</p>` : ""}
@@ -214,12 +217,14 @@ function ordersHTML() {
 }
 
 function placedHTML() {
-  const o = app.lastOrder;
+  const list = app.lastOrders || [];
+  const names = list.flatMap((o) => o.lines.map((l) => escapeHtml(l.name)));
+  const many = list.length > 1;
   return `<div class="cm-placed">
     <div class="cm-placed-sky">${droneSVG("cm-takeoff", true)}</div>
     <h2>Order placed! 🎉</h2>
-    <p>Thank you for choosing happiness! Your ${o ? o.lines.map((l) => escapeHtml(l.name)).join(", ") : "order"} is being lovingly packed by a team of very cheerful robots.</p>
-    ${o ? `<div class="cm-placed-eta"><span class="cm-heli">🚁</span> <b class="cm-order-eta" data-arrive="${o.arriveAt}" data-placed="${o.placedAt}">arrives in ${formatCountdown(o.arriveAt - o.placedAt)}</b></div>` : ""}
+    <p>Thank you for choosing happiness! Your ${names.length ? names.join(", ") : "order"} ${names.length > 1 ? "are" : "is"} being lovingly packed by a team of very cheerful robots.${many ? ` They ship in ${list.length} packages, each on its own drone.` : ""}</p>
+    ${list.map((o) => `<div class="cm-placed-eta"><span class="cm-heli">🚁</span> ${many ? `<span class="cm-pkg-items">${o.lines.map((l) => `${escapeHtml(l.name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</span> ` : ""}<b class="cm-order-eta" data-arrive="${o.arriveAt}" data-placed="${o.placedAt}">arrives in ${formatCountdown(o.arriveAt - o.placedAt)}</b></div>`).join("")}
     <div class="cm-placed-btns"><button type="button" class="cm-buy" data-cm="view" data-v="orders">Track my drone</button><button type="button" class="cm-ghost" data-cm="view" data-v="store">Keep shopping</button></div>
   </div>`;
 }

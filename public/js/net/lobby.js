@@ -118,7 +118,7 @@ export class LobbyHost {
     const result = placeOrder(c, cart, this.clockNow);
     if (!result.ok) return this.send({ type: "shop-error", text: result.error }, playerId);
     this.save();
-    this.send({ type: "order-placed", order: result.order, character: this.playerView(c), clock: clockView(this.clock) }, playerId);
+    this.send({ type: "order-placed", order: result.order, orders: result.orders, character: this.playerView(c), clock: clockView(this.clock) }, playerId);
     this.broadcast();
     this.onChange();
   }

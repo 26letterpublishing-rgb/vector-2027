@@ -215,7 +215,7 @@ function fightBuy(playerId, cart) {
   if (!result.ok) return host.toPlayers({ type: "shop-error", text: result.error }, playerId);
   writeRoster(roster);
   mirrorShop(playerId, c);
-  host.toPlayers({ type: "order-placed", order: result.order, character: playerViewOf(c), clock: clockView(playClock) }, playerId);
+  host.toPlayers({ type: "order-placed", order: result.order, orders: result.orders, character: playerViewOf(c), clock: clockView(playClock) }, playerId);
 }
 if (playClock) {
   let lastHeld = null;
@@ -1611,7 +1611,7 @@ function openShop() {
     checkout: (cart) => {
       if (guest) return lobbyClient.buy(cart);
       const result = placeOrder(shopper, cart, Date.now());
-      if (result.ok) { cartMartOrderPlaced(result.order); refreshEquipment(); }
+      if (result.ok) { cartMartOrderPlaced(result.orders); refreshEquipment(); }
       else cartMartError(result.error);
     },
   });
@@ -2460,7 +2460,7 @@ async function startGuest(name) {
     // A character loaded from a file: the GM accepted (it arrives with the
     // next lobby update) or declined.
     // Cart Mart: the GM's computer booked the order / said no / a drone landed.
-    onOrderPlaced: (msg) => { cartMartOrderPlaced(msg.order); refreshEquipment(); },
+    onOrderPlaced: (msg) => { cartMartOrderPlaced(msg.orders || msg.order); refreshEquipment(); },
     onShopError: (text) => cartMartError(text),
     onDelivered: (msg) => droneArrived(msg.orders, msg.character?.name || lobbyClient?.character?.name || ""),
     onLoadDone: (msg) => {

@@ -1,15 +1,48 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CATALOG, placeOrder, deliverDue, cleanCart, cartTotal, wearItem, wornArmor, wornItems } from "../public/js/engine/shop.js";
+import { CATALOG, placeOrder, deliverDue, cleanCart, cartTotal, wearItem, wornArmor, wornItems, snapDelivery, deliveryLabel, DELIVERY_STEPS } from "../public/js/engine/shop.js";
 import { hitArmor } from "../public/js/engine/armor.js";
 import { newClock, clockMs, beginSession, pauseClock, resumeClock, passTime, holdForFight, formatPlayTime, viewMs, clockView } from "../public/js/engine/playclock.js";
 
-test("the Red Hat: 2 Karma, 45 seconds, not black market", () => {
+test("the Red Hat: 2 Karma, 45 seconds (snaps to 1 Minute), not black market", () => {
   const hat = CATALOG.find((i) => i.id === "red-hat");
   assert.equal(hat.price, 2);
   assert.equal(hat.currency, "Karma");
-  assert.equal(hat.deliverySeconds, 45);
+  assert.equal(hat.deliverySeconds, 60);
   assert.equal(hat.blackMarket, false);
+});
+
+test("delivery times snap to Jason's set steps", () => {
+  assert.equal(snapDelivery(8), 30);
+  assert.equal(snapDelivery(40), 30);
+  assert.equal(snapDelivery(45), 60, "a tie goes to the longer step");
+  assert.equal(snapDelivery(10 * 60), 5 * 60);
+  assert.equal(snapDelivery(13 * 60), 20 * 60);
+  assert.equal(snapDelivery(48 * 3600), 2 * 86400);
+  assert.equal(snapDelivery(999 * 86400), 30 * 86400);
+  assert.equal(deliveryLabel(7 * 86400), "1 Week");
+  for (const i of CATALOG) assert.ok(DELIVERY_STEPS.some(([s]) => s === i.deliverySeconds), i.id);
+  assert.equal(CATALOG.find((i) => i.id === "leather-jacket").deliverySeconds, 5 * 60);
+  assert.equal(CATALOG.find((i) => i.id === "kevlar-vest").deliverySeconds, 86400);
+});
+
+test("a checkout splits into one package per delivery time", () => {
+  const c = { karma: 200 };
+  const r = placeOrder(c, [
+    { id: "kevlar-vest", qty: 1 }, { id: "red-hat", qty: 1 }, { id: "blue-hat", qty: 2 }, { id: "hoodie", qty: 1 },
+  ], 0, () => "o");
+  assert.ok(r.ok);
+  // Hoodie 8s → 30s; both hats 12s/45s → 30s / 1 min; vest 1 day.
+  assert.deepEqual(r.orders.map((o) => [o.arriveAt / 1000, o.lines.map((l) => l.id).join()]),
+    [[30, "blue-hat,hoodie"], [60, "red-hat"], [86400, "kevlar-vest"]]);
+  assert.equal(r.orders.reduce((s, o) => s + o.total, 0), 53 + 2 + 6 + 7);
+  assert.equal(c.karma, 200 - 68);
+  assert.equal(c.orders.length, 3);
+  assert.equal(new Set(r.orders.map((o) => o.id)).size, 3);
+  assert.equal(deliverDue(c, 30_000).length, 1);
+  assert.equal(c.items.length, 3);
+  assert.equal(deliverDue(c, 86_400_000).length, 2);
+  assert.equal(c.orders, undefined);
 });
 
 test("checkout takes Karma and books a delivery; it arrives on the play clock", () => {
@@ -17,9 +50,10 @@ test("checkout takes Karma and books a delivery; it arrives on the play clock", 
   const r = placeOrder(c, [{ id: "red-hat", qty: 2 }], 10_000, () => "o1");
   assert.ok(r.ok);
   assert.equal(c.karma, 1);
-  assert.equal(r.order.arriveAt, 55_000);
-  assert.deepEqual(deliverDue(c, 54_999), []);
-  const done = deliverDue(c, 55_000);
+  assert.equal(r.order.arriveAt, 70_000);
+  assert.equal(r.orders.length, 1);
+  assert.deepEqual(deliverDue(c, 69_999), []);
+  const done = deliverDue(c, 70_000);
   assert.equal(done.length, 1);
   // Hats are head-slot wearables now: one item each, with their own colour.
   assert.equal(c.items.length, 2);

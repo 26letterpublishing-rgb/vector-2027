@@ -101,10 +101,13 @@ export function damagePlan({ amount, before, after, critical = false, raw, multi
   // Armor breaks first, one piece at a time (a Shield shatters, a Shell
   // cracks), then the HP marks (Jason, 2026-11-28).
   const armorMarks = (armor?.broke || []).map((p) => ({ shape: p.shape, threshold: p.threshold }));
+  // Over a million (Jason, 2026-11-28): armor and HP marks rip away much
+  // faster, about three times the usual pace.
+  const rush = amount > 1e6;
   const armorAt = lead + 1050 * speed;
-  const armorInterval = 300 * speed;
-  const marksAt = armorAt + (armorMarks.length ? armorMarks.length * armorInterval + 150 * speed : 0); // first HP mark breaks
-  const interval = marks.length ? Math.max(70, Math.min(190, 1000 / marks.length)) * speed : 0;
+  const armorInterval = (rush ? 110 : 300) * speed;
+  const marksAt = armorAt + (armorMarks.length ? armorMarks.length * armorInterval + (rush ? 60 : 150) * speed : 0); // first HP mark breaks
+  const interval = marks.length ? (rush ? Math.max(22, Math.min(60, 330 / marks.length)) : Math.max(70, Math.min(190, 1000 / marks.length))) * speed : 0;
   const marksEnd = marksAt + marks.length * interval;
   const down = after.stability + after.core === 0 && before.stability + before.core > 0;
   const cosmic = amount >= 1e6;
@@ -124,7 +127,12 @@ export function damageFontSize(amount, viewportWidth) {
   // than digits, commas and spaces narrower. Plus a little for the italic lean.
   const width = [...fmtNumber(amount)].reduce((w, ch) => w + (/[0-9]/.test(ch) ? 0.68 : /[,.]/.test(ch) ? 0.36 : ch === " " ? 0.3 : /[MW]/.test(ch) ? 1.0 : 0.82), 0.15);
   const fits = (viewportWidth * 0.88) / width;
-  return Math.max(24, Math.min(wanted, fits));
+  // Past 100,000 the number stops shrinking to fit (Jason, 2026-11-28: "At
+  // insane levels the numbers should get so big it doesn't fit all the way
+  // on the screen"). Each order of magnitude spills 20% further past the
+  // edges: a million is 1.2× the screen's width, a quadrillion 3×.
+  const spill = 1 + 0.2 * Math.max(0, Math.log10(Math.max(1, Number.isFinite(amount) ? amount : 1)) - 5);
+  return Math.max(24, Math.min(wanted, fits)) * spill;
 }
 
 export class DamageShow {

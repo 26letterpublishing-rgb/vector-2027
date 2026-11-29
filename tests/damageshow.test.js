@@ -53,12 +53,16 @@ test("all 20 marks break inside about a second", () => {
   assert.ok(plan.end < 5000, `show lasts ${plan.end} ms`);
 });
 
-test("bigger damage shows bigger, but always fits the screen", () => {
+test("bigger damage shows bigger; fits the screen up to 100,000, then spills past it", () => {
   const phone = 375;
   const sizes = [5, 60, 900, 25000, 480000].map((d) => damageFontSize(d, 1400));
   for (let i = 1; i < sizes.length; i += 1) assert.ok(sizes[i] > sizes[i - 1], sizes.join(", "));
-  // "480,000" in a heavy font must still fit a phone.
-  assert.ok(damageFontSize(480000, phone) * 7 * 0.66 <= phone * 0.9 + 0.01);
+  // "100,000" in a heavy font must still fit a phone.
+  assert.ok(damageFontSize(100000, phone) * (6 * 0.68 + 0.36 + 0.15) <= phone * 0.9 + 0.01);
+  // Insane numbers (Jason): too big for the screen, and growing from a million up.
+  const huge = [1e6, 1e7, 1e9, 1e12, 1e15].map((d) => damageFontSize(d, phone));
+  for (let i = 1; i < huge.length; i += 1) assert.ok(huge[i] >= huge[i - 1] * 0.97, huge.join(", "));
+  assert.ok(damageFontSize(1e15, phone) * (3 * 0.68 + 0.36 + 0.3 + 11 * 0.82) > phone * 2.5);
   // 15 and under scale with their value (Jason): 1 is pathetically small.
   assert.equal(damageFontSize(1, phone), 12);
   assert.ok(damageFontSize(8, phone) > damageFontSize(1, phone) && damageFontSize(15, phone) > damageFontSize(8, phone));
@@ -80,8 +84,10 @@ test("safety net: absurd damage is capped and still reads", async () => {
   assert.ok(quakeSize(1e15) <= 64);
   const plan = damagePlan({ amount: 1e15, raw: 1e14, multipliers: [{ value: 10 }], before: { stability: 10, core: 10 }, after: { stability: 0, core: 0 } });
   assert.ok(Number.isFinite(plan.end) && plan.end < 15000, `show lasts ${plan.end} ms`);
-  // "1.00 QUADRILLION" (wide capitals) still fits a phone.
-  assert.ok(damageFontSize(1e15, 375) * (3 * 0.68 + 0.36 + 0.3 + 11 * 0.82) <= 375 * 0.9);
+  // Over a million, HP marks rip away about three times faster.
+  const slow = damagePlan({ amount: 900000, before: { stability: 10, core: 10 }, after: { stability: 0, core: 0 } });
+  const fast = damagePlan({ amount: 2e6, before: { stability: 10, core: 10 }, after: { stability: 0, core: 0 } });
+  assert.ok(fast.interval * 2.5 <= slow.interval, `${fast.interval} vs ${slow.interval}`);
 });
 test("about to act: the slice flashes faster and faster in the last 3 seconds", async () => {
   const { urgentFlash, URGENT_SECONDS } = await import("../public/js/ui/rings.js");
