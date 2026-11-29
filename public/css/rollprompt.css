@@ -112,18 +112,11 @@
 .core-text { color: #f3d6dc; font-size: 13px; }
 .core-text b { color: #ff7a93; font-size: 18px; margin-right: 4px; transition: color .2s; }
 .core-text small { display: block; color: #b99aa1; font-size: 11px; margin-top: 2px; line-height: 1.4; }
-.vector-modal .core-negate {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 9px 12px; border-radius: 10px; text-align: left;
-  background: rgba(10, 6, 8, .7); border: 1.5px dashed rgba(255, 207, 66, .6); color: #ffe7a3; cursor: pointer;
-}
-/* A flat toggle, not one of the glossy pill buttons. */
-.vector-modal .core-negate { min-height: 0; box-shadow: none; text-shadow: none; font-weight: 400; }
-.vector-modal .core-negate::before { content: none; }
-.vector-modal .core-negate .core-negate-title { font-weight: 700; font-size: 13px; }
-.vector-modal .core-negate small { color: #d9c48a; font-size: 11px; }
-.vector-modal .core-negate.on { border-style: solid; border-color: #ffcf42; background: rgba(255, 207, 66, .16); box-shadow: 0 0 14px rgba(255, 207, 66, .3); }
-.vector-modal .core-negate.on .core-negate-title::before { content: "✓ "; }
-.vector-modal .core-negate:disabled { opacity: .5; cursor: default; border-color: rgba(255, 255, 255, .2); color: #aaa; }
+/* Spending any Exertion below ignores the penalty (no separate button). */
+.core-negate-note { padding: 8px 10px; border-radius: 10px; border: 1.5px dashed rgba(255, 207, 66, .6); background: rgba(10, 6, 8, .7); color: #ffe7a3; font-size: 12px; line-height: 1.4; }
+.core-negate-note b { color: #ffcf42; }
+.core-penalty-block.negated .core-negate-note { border-style: solid; border-color: #ffcf42; background: rgba(255, 207, 66, .14); box-shadow: 0 0 14px rgba(255, 207, 66, .25); }
+.core-penalty-block.negated .core-negate-note b::before { content: "✓ "; }
 .core-penalty-block.negated { background: rgba(255, 207, 66, .07); border-color: rgba(255, 207, 66, .45); }
 .core-penalty-block.negated .core-text b { color: #ffcf42; }
 .core-penalty-block.negated .core-x.lost::after { background: #ffcf42; box-shadow: 0 0 4px #ffcf42; }

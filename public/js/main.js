@@ -2043,7 +2043,7 @@ function vitalsHTML(c) {
       ${calc(`${CONFIG.stabilityMarks} Stability ○ and ${CONFIG.coreMarks} Core ✕. ${lostS || lostC ? `Lost: ${lostS} ○, ${lostC} ✕.` : "None lost."} Lost marks stay lost from fight to fight until you rest.`)}</div>
     <div class="vital">${thresholdBlock}</div>
     <div class="vital"><div class="vital-head"><strong>Core penalty</strong><span>${corePenalty(c) ? `−${corePenalty(c)}` : "none"}</span></div>
-      ${calc(`Lost ✕ Core marks make your To-Hit and Dodge rolls worse (damage rolls aren't affected). Spend 1 Exertion in a roll window to ignore it for that roll.${at(1, ` ${feeds("Resilience")} cancels some of it.`)}`)}
+      ${calc(`Lost ✕ Core marks make your To-Hit and Dodge rolls worse (damage rolls aren't affected). Spending any Exertion on a roll also ignores it for that roll.${at(1, ` ${feeds("Resilience")} cancels some of it.`)}`)}
       ${at(2, calc(`−1 for each lost ✕, minus 1 for each level of Resilience, never below 0. Now: ${lostC} lost ✕ − Resilience ${attrNum("HTH", resilience)} = <b>−${corePenalty(c)}</b>.`))}</div>
     <div class="vital"><div class="vital-head"><strong>Exertion</strong><span>${c.exertion.current}/${c.exertion.max}</span></div>
       <div class="exertion-meter" aria-label="Exertion ${c.exertion.current} of ${c.exertion.max}">${exertionMeterHTML(c.exertion.current, c.exertion.max)}</div>
@@ -2794,7 +2794,7 @@ function checkTutorials(c, { inFight }) {
   if (inFight) teach("tut-fight", "Fights run in real time",
     "Your slice of the ring fills up. When it's full, choose an action before your Command Window runs out.\nEvery action has Preparation, Execution and Recovery. A punch lands at the end of Execution, and the clock waits for every roll.");
   if (coreMarksLost(c) > 0) teach("tut-core", "Lost Core marks hurt your rolls",
-    `Each lost ✕ Core mark is −1 on your To-Hit and Dodge rolls (not damage).${tier >= 1 ? " Each level of Resilience cancels 1 point of it." : ""}\nIn a roll window, Push through the pain spends 1 Exertion to ignore what's left for that roll. Lost marks stay lost until you rest.`);
+    `Each lost ✕ Core mark is −1 on your To-Hit and Dodge rolls (not damage).${tier >= 1 ? " Each level of Resilience cancels 1 point of it." : ""}\nPush through the pain: spending any Exertion on a roll also ignores what's left of it for that roll. Lost marks stay lost until you rest.`);
   if (c.exertion?.max && c.exertion.current < c.exertion.max) teach("tut-exertion", "Exertion",
     `Each point of Exertion adds a d12 to a To-Hit or Dodge roll, or ignores the Core penalty.${tier >= 1 ? " Your maximum comes from Willpower." : ""}\nSpent Exertion stays spent from fight to fight until you rest.`);
   if (!inFight && (c.xp || 0) > 0) teach("tut-xp", "Spending XP",

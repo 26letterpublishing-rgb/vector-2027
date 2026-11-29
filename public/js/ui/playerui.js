@@ -204,7 +204,7 @@ export function showExertionCard(character, { showSource = false } = {}, onDone 
     const colors = [color, "#ffffff", "#ffe680", "#fb923c", "#4ade80"];
     return `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * 0.6).toFixed(2)}s;--t:${(1.6 + Math.random() * 1.4).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg;--c:${colors[i % colors.length]};--w:${(5 + Math.random() * 6).toFixed(1)}px"></i>`;
   }).join("");
-  const text = "Dig deep when it counts. Spend a point of Exertion to add a d12 to a To-Hit or Dodge roll, or to push through the pain and ignore the penalty from lost Core marks for one roll.";
+  const text = "Dig deep when it counts. Spend a point of Exertion to add a d12 to a To-Hit or Dodge roll. Spending any Exertion on a roll also pushes through the pain: the penalty from lost Core marks is ignored for that roll.";
   let spinner = null;
   const { layer, close } = openModal(`
     <div class="celebrate unlocked exertion" style="--attr:${color}" role="dialog" aria-label="${title}">

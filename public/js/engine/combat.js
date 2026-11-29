@@ -1015,11 +1015,11 @@ export class Combat {
     return true;
   }
 
-  // Exertion may be spent before the dice for that roll are rolled:
-  //   spend       Exertion Boost: each point adds 1d12 to the roll
-  //   negateCore  spend 1 Exertion to ignore the lost-Core-mark penalty on
-  //               this roll (Jason, 2026-11-28). Paid first; the boost gets
-  //               whatever Exertion is left.
+  // Exertion may be spent before the dice for that roll are rolled. Each
+  // point adds 1d12 (Exertion Boost), and spending any Exertion on the roll
+  // also ignores the lost-Core-mark penalty for it, at no extra cost (Jason,
+  // 2026-11-28: "Any spend cancels it too"; it used to cost its own point).
+  //   negateCore  (older callers) asks for at least 1 point.
   chooseExertion(spend, { negateCore = false } = {}) {
     const p = this.state.pending;
     if (p?.type !== "resolution") return false;
@@ -1030,14 +1030,12 @@ export class Combat {
     else return false;
     const c = roller.character;
     const penalty = corePenalty(c);
-    part.negateCore = Boolean(negateCore && penalty > 0 && c.exertion.current >= 1);
-    if (part.negateCore) {
-      c.exertion.current -= 1;
-      this.log(`${c.name} pushes through the pain: 1 Exertion ignores the −${penalty} Core penalty.`, { kind: "action", unitId: roller.id });
-    }
-    const n = exertionCount(spend, c);
+    let n = exertionCount(spend, c);
+    if (negateCore && penalty > 0 && n === 0) n = exertionCount(1, c);
     c.exertion.current -= n;
     part.exertion = n;
+    part.negateCore = penalty > 0 && n > 0;
+    if (part.negateCore) this.log(`${c.name} pushes through the pain: spending Exertion ignores the −${penalty} Core penalty.`, { kind: "action", unitId: roller.id });
     this.emit({ type: "pending", pending: p });
     return true;
   }

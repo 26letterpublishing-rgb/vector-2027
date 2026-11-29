@@ -29,8 +29,8 @@ export function openPrompt(config) {
     ? `<label class="vector-roll-option">Target<select data-target>${config.targets.map((t) => `<option value="${escapeHtml(t.id)}" ${t.id === config.selectedTarget ? "selected" : ""}>${escapeHtml(t.label)}</option>`).join("")}</select></label>` : "";
   // Exertion picker copied from Spaceship Architect's roll window
   // ("Exertion Boost" block + selectable exertion meter).
-  // Lost Core marks: show the crosses, explain the penalty, and offer to
-  // spend 1 Exertion to ignore it on this roll.
+  // Lost Core marks: show the crosses and explain the penalty; spending any
+  // Exertion on this roll ignores it.
   // config.core = { lost, total, penalty, rollName }
   const core = config.core && config.core.penalty > 0
     ? `<div class="core-penalty-block">
@@ -40,10 +40,9 @@ export function openPrompt(config) {
           <small>You've lost ${config.core.lost} Core mark${config.core.lost === 1 ? "" : "s"} ✕. Each one is −1 on To-Hit and Dodge rolls (damage isn't affected).${config.core.resilience
             ? ` Resilience ${config.core.resilience} cancels ${Math.min(config.core.resilience, config.core.lost)} of that: −${config.core.lost} + ${Math.min(config.core.resilience, config.core.lost)} = −${config.core.penalty}.`
             : " Each level of Resilience would cancel 1 point of this."}</small></div>
-        <button type="button" class="core-negate" data-core-negate aria-pressed="false" ${config.exertion?.current > 0 ? "" : "disabled"}>
-          <span class="core-negate-title">${config.exertion?.current > 0 ? "Push through the pain" : "No Exertion left"}</span>
-          <small>${config.exertion?.current > 0 ? `Spend 1 Exertion to ignore the −${config.core.penalty} on this roll` : "Exertion is needed to ignore the penalty"}</small>
-        </button>
+        <div class="core-negate-note" data-core-note>${config.exertion?.current > 0
+          ? `<b>Push through the pain:</b> spend any Exertion below and the −${config.core.penalty} is ignored on this roll (each point still adds 1D12).`
+          : "No Exertion left to push through the pain."}</div>
       </div>` : "";
   const option = config.exertion
     ? `<div class="skill-exertion-block">
@@ -68,34 +67,30 @@ export function openPrompt(config) {
       </div>
     </form>`;
   // Stage Exertion by tapping capsules (tap the same one again to unstage).
-  // "Push through the pain" reserves one point, so the Boost can use the rest.
+  // Spending any Exertion also ignores the Core penalty (Jason, 2026-11-28),
+  // so the penalty box shows ±0 as soon as a point is picked.
   let staged = 0;
-  let negate = false;
+  const negate = false; // the engine works it out from the spend
   const meter = node.querySelector("[data-exertion-meter]");
   const renderMeter = () => {
     if (!meter) return;
-    meter.innerHTML = exertionMeterMarkup(config.exertion.current, config.exertion.max, staged, negate ? 1 : 0);
+    meter.innerHTML = exertionMeterMarkup(config.exertion.current, config.exertion.max, staged, 0);
+    const block = node.querySelector(".core-penalty-block");
+    const pushing = Boolean(block && staged > 0);
     const parts = [];
-    if (negate) parts.push("1 to ignore penalty");
     if (staged) parts.push(`+${staged}D12`);
+    if (pushing) parts.push("penalty ignored");
     node.querySelector("[data-exertion-readout]").textContent = parts.length ? parts.join(" · ") : "None selected";
+    if (block) {
+      block.classList.toggle("negated", pushing);
+      node.querySelector("[data-core-amount]").textContent = pushing ? "±0" : `−${config.core.penalty}`;
+    }
   };
   meter?.addEventListener("click", (event) => {
     const unit = event.target.closest("[data-exertion-spend]");
     if (!unit) return;
     const spend = Number(unit.dataset.exertionSpend);
     staged = staged === spend ? 0 : spend;
-    renderMeter();
-  });
-  const negateButton = node.querySelector("[data-core-negate]");
-  negateButton?.addEventListener("click", () => {
-    negate = !negate;
-    // Keep the Boost within what's left after the reserved point.
-    if (negate) staged = Math.min(staged, Math.max(0, config.exertion.current - 1));
-    negateButton.setAttribute("aria-pressed", String(negate));
-    negateButton.classList.toggle("on", negate);
-    node.querySelector(".core-penalty-block").classList.toggle("negated", negate);
-    node.querySelector("[data-core-amount]").textContent = negate ? "±0" : `−${config.core.penalty}`;
     renderMeter();
   });
   renderMeter();

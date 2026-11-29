@@ -44,20 +44,32 @@ test("each level of Resilience cancels 1 point of the penalty, down to 0", () =>
   assert.equal(none.c.state.pending.attack.check.corePenalty, 0);
 });
 
-test("1 Exertion ignores the penalty for that roll", () => {
+test("spending any Exertion (a Boost) also ignores the penalty, at no extra cost", () => {
+  // Jason, 2026-11-28: "I spent a point of exertion while I had -7 to a roll
+  // but it still applied the penalty." → any spend cancels it too.
   const { c, john } = atToHit({ coreLost: 3, exertion: 2 });
-  c.chooseExertion(0, { negateCore: true });
-  assert.equal(john.exertion.current, 1);
-  c.submitRoll([4, 4]);
+  c.chooseExertion(1);
+  assert.equal(john.exertion.current, 1, "only the 1 point spent");
+  assert.equal(c.state.pending.attack.exertion, 1, "still +1d12");
+  assert.equal(c.state.pending.attack.negateCore, true);
+  c.submitRoll([4, 4, 1]);
   assert.equal(c.state.pending.attack.check.corePenalty, 0);
 });
 
-test("ignoring the penalty and a Boost share the Exertion pool", () => {
+test("a bigger Boost: every point is a d12, and the penalty is gone", () => {
   const { c, john } = atToHit({ coreLost: 2, exertion: 2 });
-  c.chooseExertion(5, { negateCore: true }); // wants 5 d12s but only 1 point is left after negating
+  c.chooseExertion(5); // wants 5, has 2
   assert.equal(c.state.pending.attack.negateCore, true);
-  assert.equal(c.state.pending.attack.exertion, 1);
+  assert.equal(c.state.pending.attack.exertion, 2);
   assert.equal(john.exertion.current, 0);
+});
+
+test("older callers asking only to negate spend 1 point (which is also a d12)", () => {
+  const { c, john } = atToHit({ coreLost: 3, exertion: 2 });
+  c.chooseExertion(0, { negateCore: true });
+  assert.equal(john.exertion.current, 1);
+  assert.equal(c.state.pending.attack.exertion, 1);
+  assert.equal(c.state.pending.attack.negateCore, true);
 });
 
 test("no Exertion left: the penalty stays", () => {

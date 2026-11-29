@@ -885,7 +885,7 @@ tick loop (~2156–2213), `interruptActiveTurn()` (~1554), `addProgress` (~1895)
   roll window shows their 10 ✕ marks (lost ones struck out) and explains the
   penalty: "−3 to this To-Hit roll. You've lost 3 Core marks ✕. Each one is
   −1 on To-Hit and Dodge rolls (damage isn't affected)."
-- **NEW RULE (Jason): spend 1 Exertion to negate the lost-Core penalty** for
+- (Replaced 2026-11-28, see "Exertion cancels the Core penalty".) **NEW RULE (Jason): spend 1 Exertion to negate the lost-Core penalty** for
   that one roll ("Push through the pain"). It shares the Exertion pool with
   Exertion Boost (the negating point is paid first; the Boost can use what
   is left). No penalty or no Exertion: nothing is spent. Logged in the
@@ -1542,6 +1542,14 @@ animated." The confirmation, the dice screen's title and Enter Physical Dice
 now show only the dice total ("Rolled damage"). Before the roll, the damage
 window lists just the dice ("multipliers revealed after the roll"); it no
 longer spells out ×PER, ×2 critical, ×phase or "double damage".
+
+## Exertion cancels the Core penalty (2026-11-28)
+Jason: "I spent a point of exertion while I had -7 to a roll but it still
+applied the penalty." (He'd used the Boost; the penalty needed the separate
+"Push through the pain" button.) His pick: **any Exertion spent on a roll
+also cancels the lost-Core penalty for that roll, at no extra cost.** Each
+point still adds 1d12. The separate button is gone; the penalty box turns
+gold and shows ±0 as soon as a point is picked.
 
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
