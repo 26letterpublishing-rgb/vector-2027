@@ -684,7 +684,9 @@ export class HexMap {
       const coasting = unit.phase === "recovery" && unit.action?.coast?.started && !unit.action.coast.stopped;
       const moving = (unit.action?.id === "move" && unit.phase === "execution") || coasting;
       let frame = FRAME.stand;
-      if (unit.defeated) frame = FRAME.prone;
+      // Prone (Tackle or the Prone action): lying down, still in the fight.
+      token.g.classList.toggle("prone", Boolean(unit.prone) && !unit.defeated);
+      if (unit.defeated || unit.prone) frame = FRAME.prone;
       else if (moving) {
         // Add up the distance walked since the move began. Each step is half
         // a hex (neighbouring hex centres are sqrt(3) x radius apart) and
@@ -714,7 +716,7 @@ export class HexMap {
 
       // Dashed magenta attack line while a punch is in progress.
       // A gun shows a thin gold sight line instead.
-      if (["punch", "fire"].includes(unit.action?.id) && ["preparation", "execution"].includes(unit.phase) || unit.awaitingResolution) {
+      if (["punch", "fire", "tackle"].includes(unit.action?.id) && ["preparation", "execution"].includes(unit.phase) || unit.awaitingResolution) {
         const target = units.find((u) => u.id === unit.action?.targetId);
         if (target?.pos) lines += `<line class="${unit.action?.id === "fire" ? "sight-line" : "attack-line"}" x1="${unit.pos.x.toFixed(1)}" y1="${(unit.pos.y - this.liftAt(unit.pos)).toFixed(1)}" x2="${target.pos.x.toFixed(1)}" y2="${(target.pos.y - this.liftAt(target.pos)).toFixed(1)}"/>`;
       }
@@ -975,6 +977,17 @@ export class HexMap {
       <text class="label" y="-14" text-anchor="middle">STAGGERED</text>`;
     this.fxLayer.append(g);
     setTimeout(() => g.remove(), Math.max(600, ms));
+  }
+
+  // A word floating up over a fighter (e.g. "TACKLED!"), in the Stagger style.
+  callout(ground, text, ms = 1400) {
+    const p = this.lifted(ground);
+    const g = el("g", { class: "fx-stagger fx-callout", transform: `translate(${p.x.toFixed(1)} ${(p.y - 26).toFixed(1)})` });
+    g.style.setProperty("--ms", `${ms}ms`);
+    g.innerHTML = `<text class="label" y="-14" text-anchor="middle"></text>`;
+    g.querySelector("text").textContent = text;
+    this.fxLayer.append(g);
+    setTimeout(() => g.remove(), ms);
   }
 
   // A shot that misses: the round whips past the target and kicks up dust.

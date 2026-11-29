@@ -2,7 +2,7 @@
 // One tester runs both sides: GM view controls OP Johnson (NPC), the
 // John Doe view controls John (PC). Both views share one combat.
 import { PhysicalDiceRoller } from "./dice-roller.js";
-import { CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES } from "./engine/config.js";
+import { CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES } from "./engine/config.js";
 import { SKILL_TEXT, skillFamily } from "./engine/creation.js";
 import { insightTier, MAX_TIER, INSIGHT_LEVELS } from "./engine/insight.js";
 import { NETWORK_STATS, newNetwork, randomProfile, rng, hashSeed, creditTick, playerNetworkView } from "./engine/network.js";
@@ -14,7 +14,7 @@ import { networkProfileHTML, startProfileFx } from "./ui/networkprofile.js";
 import { Combat, diceText, fmt, rocketFlightSeconds } from "./engine/combat.js";
 import {
   makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating, coreMarksLost,
-  attributeDice, corePenalty, exertionMax, capDamage, canAim, gunTiming, drawSecondsOf, reloadSecondsOf, phaseShareOff,
+  attributeDice, corePenalty, exertionMax, capDamage, canAim, gunTiming, drawSecondsOf, reloadSecondsOf, phaseShareOff, skillLevel,
 } from "./engine/rules.js";
 import { hasAbility, abilityInfo, fusePartners, poiseMax, STAGGER_SECONDS, drawWithLocks, SPRINT, rerollCost, ownsAbility, QUICK_CHANGE_SECONDS, lottery } from "./engine/abilities.js";
 import { openVendingMachine } from "./ui/vending.js";
@@ -40,7 +40,7 @@ import { diceColorsOn, setDiceColors, colorsForRoll } from "./ui/dicecolors.js";
 import { showRollConfirm, REROLL_COST } from "./ui/rollconfirm.js";
 import { startingHexes } from "./engine/npcs.js";
 import { LobbyGuest } from "./net/lobby.js";
-import { createPlayerPopups, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showReverenceCard, showAimingCard, showMilestoneCard, showTutorial, loadNotes, markNotesRead } from "./ui/playerui.js";
+import { createPlayerPopups, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showReverenceCard, showAimingCard, showActionUnlockCard, showMilestoneCard, showTutorial, loadNotes, markNotesRead } from "./ui/playerui.js";
 import { attributeOptions, skillOption } from "./engine/advancement.js";
 
 
@@ -139,6 +139,8 @@ function setAtbColor(id, color) {
 // Encounters carry HP and Exertion over from earlier fights (Jason: only
 // resting refills them, coming later); the Explore duel starts fresh.
 const combat = new Combat({ board, fighters: FIGHTER_IDS.map(buildFighter), rng: secureRandom, freeForAll: ENCOUNTER ? ENCOUNTER.mode === "ffa" : true, carryOver: Boolean(ENCOUNTER) });
+// Testing aid: on this computer only, duel.html?debug exposes the fight to the browser console.
+if (["localhost", "127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).has("debug")) window.vectorDebug = { combat };
 
 const app = {
   view: "gm",            // "gm", or the id of the PC whose view this is ("john", "jane")
@@ -313,7 +315,7 @@ function handleIntent(seat, { action, args = {} }) {
   if (action === "choose") {
     const choice = args.choice || {};
     if (args.unitId !== seat) error = "That is not your fighter.";
-    else if (!["punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket"].includes(choice.id)) error = "Unknown action.";
+    else if (!["punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "stand", "prone"].includes(choice.id)) error = "Unknown action.";
     else {
       const clean = { id: choice.id };
       if (choice.id === "armor") {
@@ -355,7 +357,7 @@ function handleIntent(seat, { action, args = {} }) {
     else if (!Array.isArray(results) || results.length !== spec.sides.length || !results.every((v) => Number.isInteger(v) && v >= 1 && v <= top)) error = "Those dice don't match the roll.";
     else error = answer(combat.submitRoll(results));
   } else if (action === "answerPoise") {
-    error = !["poise-dodge", "poise-hit"].includes(p?.step) || p.targetId !== seat ? "That choice isn't yours." : answer(combat.answerPoise({ spend: Boolean(args.spend), ignore: Array.isArray(args.ignore) ? args.ignore.filter((w) => w === "interrupt" || w === "stagger") : [] }));
+    error = !["poise-dodge", "poise-hit", "poise-tackle"].includes(p?.step) || p.targetId !== seat ? "That choice isn't yours." : answer(combat.answerPoise({ spend: Boolean(args.spend), ignore: Array.isArray(args.ignore) ? args.ignore.filter((w) => w === "interrupt" || w === "stagger") : [] }));
   } else if (action === "answerSidestep") {
     const h = args.hex && Number.isInteger(args.hex.col) && Number.isInteger(args.hex.row) ? { col: args.hex.col, row: args.hex.row } : null;
     error = p?.step !== "sidestep" || p.targetId !== seat ? "That choice isn't yours." : answer(combat.answerSidestep(h));
@@ -782,7 +784,7 @@ function setupHTML() {
     <div class="hint">Click <b>Begin Combat</b> above the ring when ready.</div>`;
 }
 
-const ACTION_NAMES = { punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor" };
+const ACTION_NAMES = { punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor", tackle: "Tackle", stand: "Stand Up", prone: "Prone" };
 const actionName = (id) => ACTION_NAMES[id] || "Action";
 
 function phaseRows(timing, current = null, elapsedInPhase = 0) {
@@ -849,7 +851,10 @@ function decisionHTML(unit) {
   // Line of sight: say who can't be shot, and why.
   const unseen = actions.find((a) => a.id === "fire")?.unseen || [];
   if (unseen.length) hint += ` <span class="los-note">🚫 No line of sight to ${unseen.map((u) => `<b>${escapeHtml(combat.unit(u.id).character.name)}</b> (${u.reason === "height" ? "high ground in the way" : "wall in the way"})`).join(", ")}.</span>`;
-  if (["punch", "fire", "slash"].includes(app.sel.actionId)) hint = "Choose in the window.";
+  if (["punch", "fire", "slash", "tackle"].includes(app.sel.actionId)) hint = "Choose in the window.";
+  if (unit.prone && !app.sel.actionId) hint = `You're <b>prone</b>: −${-TACKLE_RULES.proneMeleeDefense} Defense vs Melee, harder to shoot from ${PRONE_RULES.gunMinDistance}+ hexes. Stand Up (${TACKLE_RULES.standSeconds}s) before moving.`;
+  if (app.sel.actionId === "stand") hint = `<b>Tap Stand Up again</b> to get up (${fmt(TACKLE_RULES.standSeconds, 1)}s, counts as Recovery: hits on you are ×2).`;
+  if (app.sel.actionId === "prone") hint = `<b>Tap Prone again</b> to lie down (${fmt(PRONE_RULES.dropSeconds, 1)}s, counts as Recovery). Prone: shots from ${PRONE_RULES.gunMinDistance}+ hexes get ${PRONE_RULES.gunToHit} To-Hit against you, a sniper rifle gets +${PRONE_RULES.sniperToHit}, but Melee gets −${-TACKLE_RULES.proneMeleeDefense} Defense and you must Stand Up to move.`;
   if (app.sel.actionId === "rocket") hint = "<b>Tap a hex on the map</b> to fire the rocket at (one you can see). The blast reaches 3 hexes around it.";
   if (app.sel.actionId === "reload") hint = `<b>Tap Reload again</b> to reload (${fmt(combat.previewTiming(unit.id, "reload").total, 2)}s, counts as Recovery: hits on you are ×2).`;
   if (app.sel.actionId === "draw") hint = `<b>Tap Draw again</b> to draw now (${fmt(combat.previewTiming(unit.id, "draw").total, 2)}s, counts as Recovery). Drawing early means your Fire Gun shots won't add draw time to Preparation.`;
@@ -889,7 +894,8 @@ function fireGunArt(action) {
 function exertionHTML(p) {
   const attackerRolls = p.step === "attack-exertion" || p.step === "damage-confirm";
   const unit = combat.unit(attackerRolls ? p.attackerId : p.targetId);
-  const what = p.step === "damage-confirm" ? "damage" : p.step === "attack-exertion" ? "To-Hit" : "Dodge";
+  const tackle = p.profile?.kind === "tackle";
+  const what = p.step === "damage-confirm" ? "damage" : p.step === "attack-exertion" ? (tackle ? "Tackle" : "To-Hit") : (tackle ? "DEX + Composure" : "Dodge");
   if (!controls(unit)) {
     return `<div class="turn-row"><span class="prompt" style="color:#ff6b62">${escapeHtml(unit.character.name)} must roll ${what}</span></div>
       <div class="status-line">Game waiting. ${whoAnswers(unit)}</div>`;
@@ -938,6 +944,50 @@ function openAttackPrompt(unitId) {
     cancelLabel: "Cancel",
     onConfirm: ({ targetId }) => {
       const result = combat.choose(unitId, { id: "punch", targetId });
+      app.sel = null;
+      app.sig = "";
+      if (!result.ok) combat.log(result.error, { kind: "warn" });
+    },
+    onCancel: () => { app.sel = null; app.sig = ""; },
+  });
+}
+
+// Tackle (Jason, 2026-11-29): someone on your hex. STR + Brawn vs their
+// DEX + Composure; no damage, it knocks people prone.
+function openTacklePrompt(unitId) {
+  const unit = combat.unit(unitId);
+  const c = unit.character;
+  const option = combat.availableActions(unitId).find((a) => a.id === "tackle");
+  if (!option?.enabled) return;
+  const targets = option.targets.map((id) => combat.unit(id));
+  const target = targets[0];
+  const T = target.character;
+  const timing = actionTiming(c, "tackle");
+  const phase = combat.effectivePhase(target);
+  const mod = (CONFIG.dodgeModifierByPhase[phase] ?? 0) + (combat.sprinting(target, phase) ? SPRINT.dodge : 0);
+  openPrompt({
+    kind: "attack",
+    key: `attack:${unitId}`,
+    kicker: "Tackle",
+    title: `Tackle → ${T.name}`,
+    timingHTML: swRowHTML(timing, "Tackle"),
+    target: `Target: ${T.name} · now in ${PHASE_NAMES[phase] || phase} (${mod >= 0 ? "+" : ""}${mod}${phase === "recovery" ? ", drops high die" : ""})`,
+    lines: [
+      ["Tackle", `STR ${diceText(attributeDice(c, "STR"))} · keep 2 + Brawn ${c.skills.Brawn || 0}`],
+      ["vs", `DEX ${diceText(attributeDice(T, "DEX"))} · keep 2 + Composure ${T.skills.Composure || 0}`],
+      ["Win", "You both go prone, and both actions are interrupted"],
+      ["Critical", "Only they go prone (and are interrupted)"],
+      ["Critical fail", "You go prone"],
+      ["Prone", `−${-TACKLE_RULES.proneMeleeDefense} Defense vs Melee · Stand Up (${TACKLE_RULES.standSeconds}s) before moving`],
+    ],
+    note: `They can spend ${TACKLE_RULES.poiseCost} Poise to cancel a Tackle that lands. No damage.`,
+    targets: targets.map((u) => ({ id: u.id, label: u.character.name })),
+    selectedTarget: target.id,
+    option: null,
+    confirmLabel: "Tackle!",
+    cancelLabel: "Cancel",
+    onConfirm: ({ targetId }) => {
+      const result = combat.choose(unitId, { id: "tackle", targetId });
       app.sel = null;
       app.sig = "";
       if (!result.ok) combat.log(result.error, { kind: "warn" });
@@ -1022,7 +1072,7 @@ function openFirePrompt(unitId) {
     const dodgeMod = (CONFIG.dodgeModifierByPhase[phase] ?? 0) + (combat.sprinting(plan.target, phase) ? SPRINT.dodge : 0); // Sprint: +2 while running
     const mods = pf.close
       ? `Up close (${pf.distance} away): fixed ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}, nothing else counts`
-      : [`Gun ${pf.mods.GUN}`, pf.mods.AIM ? `Aim +${pf.mods.AIM}` : "", pf.mods.TWO ? `Two hands +${pf.mods.TWO}` : "", pf.mods.ONE ? `One hand ${pf.mods.ONE}` : "", pf.mods.RNG ? `Range ${pf.mods.RNG} (${pf.between} hex between)` : "", pf.mods.HIGH ? `High ground +${pf.mods.HIGH}` : "", pf.mods.BURST ? `Burst +${pf.mods.BURST}` : ""].filter(Boolean).join(" · ");
+      : [`Gun ${pf.mods.GUN}`, pf.mods.AIM ? `Aim +${pf.mods.AIM}` : "", pf.mods.TWO ? `Two hands +${pf.mods.TWO}` : "", pf.mods.ONE ? `One hand ${pf.mods.ONE}` : "", pf.mods.RNG ? `Range ${pf.mods.RNG} (${pf.between} hex between)` : "", pf.mods.HIGH ? `High ground +${pf.mods.HIGH}` : "", pf.mods.BURST ? `Burst +${pf.mods.BURST}` : "", pf.mods.PRONE ? `Prone target ${pf.mods.PRONE}` : "", pf.mods.BRACE ? `Prone sniper +${pf.mods.BRACE}` : ""].filter(Boolean).join(" · ");
     const t = plan.timing;
     const line = (a, b) => `<div class="line"><span>${escapeHtml(a)}</span><b>${escapeHtml(b)}</b></div>`;
     sum.innerHTML = line("To-Hit", `DEX ${diceText(attributeDice(c, "DEX"))}${pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)}` : ""} · keep 2 + Firearms ${c.skills.Firearms || 0} · ${mods} = ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}`)
@@ -1241,12 +1291,12 @@ function openDefensePrompt(p) {
     key: `defense:${p.attackerId}:${p.targetId}:${p.batchId}`,
     kicker: "Defend now · game waiting",
     title: `${T.name} defends`,
-    target: `${attacker.character.name} rolled To-Hit ${p.attack.check.total}`,
+    target: p.profile?.kind === "tackle" ? `${attacker.character.name} tries to Tackle you: ${p.attack.check.total}` : `${attacker.character.name} rolled To-Hit ${p.attack.check.total}`,
     lines: [
-      ["Dodge", combat.rollDescription()],
-      ["Phase", PHASE_NAMES[p.targetPhase] || p.targetPhase],
+      [combat.defenseOf(p).skill === "Dodge" ? "Dodge" : `${combat.defenseOf(p).attribute} + ${combat.defenseOf(p).skill}`, combat.rollDescription()],
+      ["Phase", `${PHASE_NAMES[p.targetPhase] || p.targetPhase}${target.prone ? " · prone (−4 vs Melee)" : ""}`],
     ],
-    note: "Beat the To-Hit to dodge. Double it and the attacker critically fails.",
+    note: p.profile?.kind === "tackle" ? "Beat the Tackle to stay on your feet. Double it and the tackler falls instead." : "Beat the To-Hit to dodge. Double it and the attacker critically fails.",
     extraHTML: show ? showstopperSliderHTML(attacker.character) : "",
     readExtra: show ? readShowstopper : undefined,
     exertion: T.exertion.max > 0 ? { current: T.exertion.current, max: T.exertion.max } : null,
@@ -1325,19 +1375,22 @@ function openToHitPrompt(p) {
     return;
   }
   const phase = p.targetPhase;
-  const dodgeMod = (CONFIG.dodgeModifierByPhase[phase] ?? 0) + (combat.sprinting(target, phase) ? SPRINT.dodge : 0); // Sprint: +2 while running
+  const dodgeMod = combat.dodgeModifier(p); // phase, Sprint (+2 while running), prone (−4 vs Melee)
+  const def = combat.defenseOf(p);
+  const tackle = p.profile?.kind === "tackle";
+  const defName = def.skill === "Dodge" ? "Dodge" : `${def.attribute} + ${def.skill}`;
   openPrompt({
     kind: "tohit",
     urgent: true, // red: the game is waiting for this player
     key: `tohit:${p.attackerId}:${p.targetId}:${p.batchId}`,
-    kicker: p.profile?.kind === "gun" ? `${p.profile.name} fires${p.profile.burst ? " a burst" : ""} · roll To-Hit` : p.profile?.kind === "melee" ? `${p.profile.name} slashes · roll To-Hit` : "Punch lands · roll To-Hit",
+    kicker: tackle ? "Tackle · roll STR + Brawn" : p.profile?.kind === "gun" ? `${p.profile.name} fires${p.profile.burst ? " a burst" : ""} · roll To-Hit` : p.profile?.kind === "melee" ? `${p.profile.name} slashes · roll To-Hit` : "Punch lands · roll To-Hit",
     title: `${A.name} → ${target.character.name}`,
-    target: `${target.character.name} is in ${PHASE_NAMES[phase] || phase} (Dodge ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}${phase === "recovery" ? ", drops high die" : ""})`,
+    target: `${target.character.name} is in ${PHASE_NAMES[phase] || phase}${target.prone ? " and prone" : ""} (${defName} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}${phase === "recovery" ? ", drops high die" : ""})`,
     lines: [
-      ["To-Hit", combat.rollDescription()],
-      ["vs Dodge", `REA ${diceText(attributeDice(target.character, "REA"))} · keep 2 + Dodge ${target.character.skills.Dodge}`],
+      [tackle ? "Tackle" : "To-Hit", combat.rollDescription()],
+      [`vs ${defName}`, `${def.attribute} ${diceText(attributeDice(target.character, def.attribute))} · keep 2 + ${def.skill} ${target.character.skills[def.skill] || 0}`],
     ],
-    note: "Beat their Dodge to hit. Double it for a critical hit.",
+    note: tackle ? "Beat them and you both go down (prone). Double them and only they go down. If they double you, you go down." : "Beat their Dodge to hit. Double it for a critical hit.",
     exertion: A.exertion.max > 0 ? { current: A.exertion.current, max: A.exertion.max } : null,
     core: coreInfo(A, "To-Hit roll"),
     confirmLabel: "Roll for Me",
@@ -1447,6 +1500,20 @@ function openPoisePrompt(p) {
     kicker: "Poise Under Pressure",
     cancelLabel: "Keep my Poise",
   };
+  if (p.step === "poise-tackle") {
+    const cost = TACKLE_RULES.poiseCost;
+    openPrompt({
+      ...base,
+      title: `${T.name}: spend ${cost} Poise?`,
+      target: `${attacker.character.name}'s Tackle lands: ${p.outcome?.critical ? "you go down" : "you both go down"} and your action is interrupted.`,
+      lines: [["Poise left", `${pips} ${left}`], ["Cost", `${cost} Poise points`]],
+      note: `Spend ${cost} Poise to keep your footing: the Tackle is cancelled.`,
+      confirmLabel: `Spend ${cost} Poise`,
+      onConfirm: () => { combat.answerPoise({ spend: true }); app.sig = ""; },
+      onCancel: () => { combat.answerPoise({ spend: false }); app.sig = ""; },
+    });
+    return;
+  }
   if (p.step === "poise-dodge") {
     const mult = CONFIG.damageMultiplierByPhase[p.targetPhase];
     openPrompt({
@@ -1497,7 +1564,7 @@ function syncPrompts() {
     if (promptKey() !== keyFor("defense")) openDefensePrompt(p);
   } else if (p?.type === "resolution" && p.step === "damage-confirm" && controls(combat.unit(p.attackerId)) && !paused) {
     if (promptKey() !== keyFor("damage")) openDamagePrompt(p);
-  } else if (p?.type === "resolution" && (p.step === "poise-dodge" || p.step === "poise-hit") && controls(combat.unit(p.targetId)) && !paused) {
+  } else if (p?.type === "resolution" && ["poise-dodge", "poise-hit", "poise-tackle"].includes(p.step) && controls(combat.unit(p.targetId)) && !paused) {
     if (promptKey() !== `poise:${p.attackerId}:${p.targetId}:${p.batchId}:${p.step}`) openPoisePrompt(p);
   } else if (p?.type === "resolution" && p.step === "showstopper" && !guest && !paused) {
     if (promptKey() !== `showstopper:${p.attackerId}:${p.targetId}:${p.batchId}`) openShowstopperPrompt(p);
@@ -1655,6 +1722,13 @@ function onActionTap(actionId) {
     app.sel = { unitId, actionId: "fire", dest: null, destHex: null };
     app.sig = "";
     openFirePrompt(unitId);
+    return;
+  }
+  // Tackle: opens its window straight away, like a punch.
+  if (actionId === "tackle") {
+    app.sel = { unitId, actionId: "tackle", dest: null, destHex: null };
+    app.sig = "";
+    openTacklePrompt(unitId);
     return;
   }
   // Slash (Katana): opens its window straight away, like a punch.
@@ -2994,6 +3068,9 @@ function playAttackFx(event) {
   if (event.type === "stagger" && pos(event.unitId)) map.stagger(pos(event.unitId), (event.seconds * 1000) / Math.max(0.1, app.clockScale || 1));
   if (event.type === "reload") sound.reloadClicks();
   if (event.type === "draw") sound.drawGun();
+  // Tackle: a thud and "TACKLED!"; falling or getting up says so too.
+  if (event.type === "tackled" && pos(event.targetId)) { map.impact(pos(event.targetId), "punch"); map.callout(pos(event.targetId), "TACKLED!"); sound.hit({ critical: Boolean(event.critical) }); }
+  if (event.type === "prone" && pos(event.unitId) && !event.prone) map.callout(pos(event.unitId), "UP!", 900);
 }
 
 const damageShow = new DamageShow({
@@ -3089,6 +3166,7 @@ function waitingText() {
     "damage-confirm": [p.attackerId, "ROLL DAMAGE"],
     "poise-dodge": [p.targetId, "SPEND POISE?"],
     "poise-hit": [p.targetId, "SPEND POISE?"],
+    "poise-tackle": [p.targetId, "SPEND 2 POISE?"],
     sidestep: [p.targetId, "SIDESTEP?"],
   };
   if (p.step === "showstopper") return { main: "WAITING · GM", sub: "SHOWSTOPPER" };
@@ -3379,6 +3457,7 @@ function showPartyAtHome() {
   checkExertion(me);
   checkReverence(me);
   checkAiming(me);
+  checkActionUnlocks(me);
   checkMilestones(me);
   checkTutorials(me, { inFight: false });
 }
@@ -3489,6 +3568,45 @@ function checkAiming(c) {
   if (localStorage.getItem(key)) return;
   localStorage.setItem(key, "1");
   queueCard((done) => showAimingCard({ ...c }, done));
+}
+
+// New combat options (Jason, 2026-11-29): TACKLE UNLOCKED at Brawn 2,
+// PRONE UNLOCKED at DEX 3. Once per character each, like Aiming.
+const UNLOCK_ART = {
+  tackle: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="14" r="5"/><path d="M20 20l12 8 14 2M32 28l-6 12-10 4M40 30l4 12"/><path d="M8 54h48" stroke-width="2"/><path d="M42 40c4 2 8 6 10 12" stroke-dasharray="3 4"/><circle cx="50" cy="44" r="4" fill="currentColor" fill-opacity=".3"/></svg>`,
+  prone: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="40" r="5"/><path d="M17 42h22l8 4M26 42l4 -6h10M34 36h20" /><path d="M54 36l4-2" stroke-width="2"/><path d="M6 50h52" stroke-width="2"/><path d="M44 18c4-4 10-4 14 0M48 22c2-2 4-2 6 0" stroke-width="2"/></svg>`,
+};
+function checkActionUnlocks(c) {
+  if (!c) return;
+  const cards = [
+    {
+      ok: skillLevel(c, TACKLE_RULES.needsSkill) >= TACKLE_RULES.needsLevel, key: "tackle-unlocked",
+      info: {
+        key: "tackle-unlocked", title: "TACKLE UNLOCKED!", name: "Tackle", req: `Brawn ${TACKLE_RULES.needsLevel}`, attr: "STR", art: UNLOCK_ART.tackle,
+        tagline: "Hit the deck. Take them with you.",
+        text: `When you share a hex with someone, you can Tackle them: STR + Brawn against their DEX + Composure. Win and you both go prone and both your actions are interrupted. Double them and only they go down. If they double you, you go down. They can spend ${TACKLE_RULES.poiseCost} Poise to cancel it.`,
+        affects: [["Timing", "2.5s Prep · 2.5s Exec · 3s Rec (shortened like Punch)"], ["Prone", `−${-TACKLE_RULES.proneMeleeDefense} Defense vs Melee · Stand Up (${TACKLE_RULES.standSeconds}s) to move`], ["Damage", "None"]],
+        button: "Bring it!",
+      },
+    },
+    {
+      ok: attributeRating(c, "DEX") >= PRONE_RULES.unlockDEX, key: "prone-unlocked",
+      info: {
+        key: "prone-unlocked", title: "PRONE UNLOCKED!", name: "Prone", req: `DEX ${PRONE_RULES.unlockDEX}`, attr: "DEX", art: UNLOCK_ART.prone,
+        tagline: "Get low. Stay steady.",
+        text: `Lie down on purpose in ${PRONE_RULES.dropSeconds} second. Shots from ${PRONE_RULES.gunMinDistance} or more hexes away get ${PRONE_RULES.gunToHit} To-Hit against you, and a sniper rifle fired from the ground gets +${PRONE_RULES.sniperToHit} To-Hit. Melee attacks get an easier time (−${-TACKLE_RULES.proneMeleeDefense} to your Defense), and you Stand Up (${TACKLE_RULES.standSeconds}s) before moving.`,
+        affects: [["Get down", `${PRONE_RULES.dropSeconds}s (counts as Recovery)`], ["Guns from afar", `${PRONE_RULES.gunToHit} To-Hit on you at ${PRONE_RULES.gunMinDistance}+ hexes`], ["Sniper rifle", `+${PRONE_RULES.sniperToHit} To-Hit while prone`]],
+        button: "Hit the dirt!",
+      },
+    },
+  ];
+  for (const card of cards) {
+    if (!card.ok) continue;
+    const key = `vector.${card.key}.${c.id}`;
+    if (localStorage.getItem(key)) continue;
+    localStorage.setItem(key, "1");
+    queueCard((done) => showActionUnlockCard({ ...c }, card.info, done));
+  }
 }
 
 // The inbox (top-left): Tutorial Notifications, newest first. They never delete.

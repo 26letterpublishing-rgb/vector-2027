@@ -316,6 +316,37 @@ export function showAimingCard(character, onDone = () => {}) {
   saveNote({ key: "aiming-unlocked", title: "Aiming unlocked", text: `${text}\nYou'll find it in the Fire Gun window.` });
 }
 
+// "TACKLE UNLOCKED!" / "PRONE UNLOCKED!" (Jason, 2026-11-29): new combat
+// options get their own card when their condition is met, like Aiming.
+//   info = { key, title, name, req, attr, tagline, text, affects: [[label, value]], button, art }
+export function showActionUnlockCard(character, info, onDone = () => {}) {
+  const color = ATTRIBUTE_COLORS[info.attr] || "#ffcf42";
+  let n = 0;
+  const letters = info.title.split(" ").map((word) => `<span class="word">${[...word].map((ch) => `<span style="--i:${n++}">${escapeHtml(ch)}</span>`).join("")}</span>`).join(" ");
+  const confetti = Array.from({ length: 44 }, (_, i) => {
+    const colors = [color, "#ffffff", "#ffe680", "#38bdf8", "#4ade80"];
+    return `<i style="--x:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * 0.6).toFixed(2)}s;--t:${(1.6 + Math.random() * 1.4).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg;--c:${colors[i % colors.length]};--w:${(5 + Math.random() * 6).toFixed(1)}px"></i>`;
+  }).join("");
+  const { layer, close } = openModal(`
+    <div class="celebrate unlocked action-unlock" style="--attr:${color}" role="dialog" aria-label="${escapeHtml(info.title)}">
+      <div class="rays" aria-hidden="true"></div>
+      <div class="confetti" aria-hidden="true">${confetti}</div>
+      <div class="celebrate-card">
+        <h2 class="burst-title">${letters}</h2>
+        <div class="attr-title"><span class="attr-name">${escapeHtml(info.name)}</span> <span class="attr-key">${escapeHtml(info.req)}</span></div>
+        <div class="unlock-art" aria-hidden="true">${info.art || ""}</div>
+        <p class="tagline">${escapeHtml(info.tagline)}</p>
+        <p class="attr-text">${escapeHtml(info.text)}</p>
+        <div class="affects">${info.affects.map(([k, v]) => `<div><span>${escapeHtml(k)}</span><b>${escapeHtml(v)}</b></div>`).join("")}</div>
+        <button class="menu-btn primary" data-ok type="button">${escapeHtml(info.button)}</button>
+      </div>
+    </div>`, { onClose: onDone });
+  layer.querySelector("[data-ok]").addEventListener("click", close);
+  layer.querySelector("[data-ok]").focus({ preventScroll: true });
+  sound.unlockFanfare();
+  saveNote({ key: info.key, title: `${info.name} unlocked`, text: `${info.text}\nYou'll find it in your combat options.` });
+}
+
 // "MILESTONE COMPLETE!" (the GM's end-of-session award): choose one of up to
 // three Abilities drawn from the hidden lottery, or XP equal to the
 // milestone's number. Only the drawn Abilities are shown, never the lottery.

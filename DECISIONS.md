@@ -1909,6 +1909,39 @@ agreed with every default I proposed, plus his changes noted below.
   vending machine's window.
 - With Lock-On too: a banned card can't stay locked (its lock goes away).
 
+## Tackle and Prone are built (2026-11-29)
+- **Tackle** works as written below: a "Tackle" button when you have
+  Brawn 2 and someone is standing on your hex. It opens a window like
+  Punch, then the rolls are STR + Brawn vs DEX + Composure.
+  - The 2-Poise question comes up after a Tackle lands, if the target has 2
+    Poise left.
+  - On the map, "TACKLED!" pops up with a thud. Prone fighters show their
+    lying-down picture with a dashed ring.
+- **Stand Up**: replaces Move while you're prone (Move and Sprint are greyed
+  out, "stand up first"). It takes 1 s and counts as Recovery, like Draw (a
+  hit meanwhile is ×2). Claude Code's call.
+- Jason: "at Dex level 3, add a new ability you can unlock simply called
+  'Prone'. Some characters would want to go prone in combat, because being
+  prone helps with sniper rifles. Also ... a simple rule that makes it
+  slightly harder to hit prone characters with firearms as long as the
+  distance is not too close."
+  - **Prone** button from DEX Rating 3: lie down in 1 s (counts as
+    Recovery).
+  - Shooting a prone target from **3+ hexes**: **−2 To-Hit**. At 1–2 hexes
+    there's no change.
+  - A prone shooter with a **sniper rifle** (any gun using Sniper Rifle
+    Ammo): **+2 To-Hit**. There's no sniper rifle in the shop yet, so this
+    switches on when one is added.
+  - These numbers (1 s, 3 hexes, −2, +2) are Claude Code's, open for Jason.
+- **Unlocked cards** (Jason: "these new combat options would get their own
+  'New ability unlocked' cards when their conditions are met"): TACKLE
+  UNLOCKED! at Brawn 2 and PRONE UNLOCKED! at DEX 3. Each comes once per
+  character, like AIMING UNLOCKED!, and is saved to the inbox.
+- Fixed along the way: the vending machine's stylesheet reused the
+  animation name `vmPop` from the roll windows. Since then, every roll window
+  on the duel page opened invisible. The vending machine's copy is now
+  `vendPop`.
+
 ## Disarm, Tackle and Detain: Jason's rules (2026-11-29, not built yet)
 Spaceship Architect had no rules for these (only a "Grapple" button the GM
 resolved by hand), so Jason gave them from memory and answered questions.

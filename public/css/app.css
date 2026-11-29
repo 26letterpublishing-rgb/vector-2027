@@ -164,6 +164,8 @@ button:disabled { cursor: default; }
 @keyframes ringReady { 50% { stroke-opacity: .65; } }
 .map.can-drag .token { cursor: grab; }
 .map.dragging, .map.dragging .token { cursor: grabbing; }
+/* Prone (Tackle / Prone action): lying down but still fighting. */
+.token.prone .token-ring { stroke-dasharray: 5 3; }
 .token.lifted { filter: drop-shadow(0 6px 6px rgba(0, 0, 0, .7)); opacity: .92; }
 .attack-line { stroke: var(--magenta); stroke-width: 2; stroke-dasharray: 5 4; fill: none; animation: dash .6s linear infinite; }
 .move-line { stroke: var(--green); stroke-width: 1.5; stroke-dasharray: 3 4; fill: none; opacity: .8; animation: dash .9s linear infinite; }

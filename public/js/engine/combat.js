@@ -1538,6 +1538,8 @@ export class Combat {
         if (pf.mods.RNG) parts.push(`range ${pf.between} hex between ${signed(pf.mods.RNG)}`);
         if (pf.mods.HIGH) parts.push(`high ground ${signed(pf.mods.HIGH)}`);
         if (pf.mods.BURST) parts.push(`3-round burst ${signed(pf.mods.BURST)}`);
+        if (pf.mods.PRONE) parts.push(`prone target ${signed(pf.mods.PRONE)}`);
+        if (pf.mods.BRACE) parts.push(`prone sniper ${signed(pf.mods.BRACE)}`);
         const aimPool = pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)} (aim)` : "";
         const vs = pf.rocket ? ` · vs ${pf.targetNumber} to land on the hex` : "";
         return `DEX ${diceText(attributeDice(A, "DEX"))}${aimPool}${p.attack.exertion ? ` + ${p.attack.exertion}d12 Exertion` : ""} · keep 2 · ${pf.skill} +${skillLevel(A, pf.skill)} · ${parts.join(" · ")}${core(A, p.attack)}${vs}`;
@@ -1697,7 +1699,7 @@ export class Combat {
       if (pf.rocket) return this.launchRocket(attacker, p, check);
       // The defender is always prompted before their Dodge (they may spend Exertion).
       p.step = "defense-exertion";
-      this.log(`${A.name} To-Hit ${check.total}`, { kind: "roll", unitId: A.id, detail: [rollMath(pf.extraDice.length ? "DEX+PER" : "DEX", pf.skillShort, results, check, pf.mods, p.attack.negateCore)] });
+      this.log(`${A.name} ${pf.kind === "tackle" ? "Tackle" : "To-Hit"} ${check.total}`, { kind: "roll", unitId: A.id, detail: [rollMath(pf.extraDice.length ? "DEX+PER" : pf.toHitAttr, pf.skillShort, results, check, pf.mods, p.attack.negateCore)] });
       this.emit({ type: "pending", pending: p });
       return true;
     }

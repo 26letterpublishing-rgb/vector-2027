@@ -284,6 +284,10 @@
 @keyframes orNudge { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(3px, 3px); } }
 .milestone-or { text-align: center; color: var(--muted); font-size: 11px; letter-spacing: .2em; text-transform: uppercase; }
 /* AIMING UNLOCKED: the crosshair drifts in and settles on the bullseye. */
+/* Tackle / Prone unlocked: the picture drops in and settles. */
+.unlock-art svg { width: 120px; height: 120px; display: block; margin: 8px auto 4px; color: var(--attr); filter: drop-shadow(0 0 10px var(--attr)); animation: unlockDrop .7s cubic-bezier(.2, 1.6, .4, 1) .3s both; }
+@keyframes unlockDrop { from { transform: translateY(-30px) rotate(-12deg) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .unlock-art svg { animation: none; } }
 .aim-scope { width: 120px; height: 120px; display: block; margin: 8px auto 4px; filter: drop-shadow(0 0 10px var(--attr)); }
 .aim-scope .aim-cross { animation: aimSettle 2.6s cubic-bezier(.3, .9, .3, 1) .3s both, aimBreathe 2.4s ease-in-out 2.9s infinite; }
 @keyframes aimSettle { 0% { transform: translate(34px, -26px); opacity: 0; } 30% { opacity: 1; } 60% { transform: translate(-8px, 6px); } 100% { transform: translate(0, 0); } }
