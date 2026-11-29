@@ -102,10 +102,12 @@ export { dieUp, rollingDice };
 // Each throw of the dice is settled on its own:
 //   1. Matching dice of an Attribute with Die Fusion fuse in pairs into one
 //      die worth both (like Spaceship Architect: once; a fused die never fuses
-//      again and doesn't explode).
-//   2. Every other die showing its max, of an Attribute with Dice Explosions!,
-//      sprouts a die one size bigger. The sprouted dice are thrown next, and
-//      can fuse among themselves and explode again.
+//      again).
+//   2. Every die showing its max, of an Attribute with Dice Explosions!,
+//      sprouts a die one size bigger, fused or not (Jason: two d6s on 6 fuse
+//      into a 12 and add 2d8). The sprouted dice are thrown next, while the
+//      fused die is still on screen, and can fuse among themselves and
+//      explode again.
 // `values` is the pool the check keeps its top two from.
 export function newDiceRun(sides, owners) {
   return { values: [], throws: [], fused: [], pending: { sides: [...sides], owners: [...owners] } };
@@ -133,8 +135,9 @@ export function addThrow(run, character, results) {
   }
   const next = { sides: [], owners: [] };
   results.forEach((v, i) => {
-    if (fusedIdx.has(i)) return;
-    run.values.push(v);
+    if (!fusedIdx.has(i)) run.values.push(v);
+    // A die at its max still explodes when it fused (Jason: 2d6 both on 6
+    // fuse into a 12, and 2d8 are added to the pool).
     const attr = owners[i];
     if (character && attr && v === sides[i] && hasAbility(character, "explode", attr)) {
       next.sides.push(dieUp(sides[i]));

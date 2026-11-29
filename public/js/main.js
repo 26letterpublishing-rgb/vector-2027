@@ -423,6 +423,9 @@ function maybeStartRoll() {
     sides: spec.sides,
     fusion: Boolean(fuseGroups?.some(Boolean)),
     fuseGroups,
+    // Dice Explosions!: fused dice stay on the table while the new dice roll in.
+    holdFused: spec.damage ? null : (results) => Boolean(combat.checkRun(results, true).pending),
+    carryFused: Boolean(spec.sprouts),
     damage: Boolean(spec.damage),
     colors: diceColorsOn() ? colorsForRoll(spec) : null, // Settings > Dice colors
     title,

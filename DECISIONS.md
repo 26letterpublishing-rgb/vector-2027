@@ -1725,10 +1725,15 @@ agreed with every default I proposed, plus his changes noted below.
   not damage. Each die belongs to its Attribute: Aim's PER dice follow PER's
   Abilities, and Exertion d12s never fuse or explode.
 - Claude Code's calls (open for Jason):
-  - Each throw is settled on its own: fuse first, then explode the rest.
-    A fused pair doesn't explode, and dice from different throws don't fuse
-    with each other. This keeps the 3D dice matching the rules (the fusion
-    animation plays inside one throw).
+  - Jason: "If 2D6 both roll a 6, the two dice would fuse and use the same
+    Spaceship Architect animation. Then while that is still on screen, 2D8
+    would be added to the pool." So fusing and exploding both happen: the
+    pair fuses into a 12 *and* each 6 sprouts a d8. The fused die stays lit
+    on the table while the new dice roll in, and stays for any later
+    explosions too.
+  - Claude Code's call (still open): dice from different throws don't fuse
+    with each other (a 3 from the first throw and a 3 on a sprouted d8 stay
+    separate). This keeps the fusion animation inside one throw.
   - Mastery! also makes Punch damage bigger (it rolls the STR dice) and
     the PER dice Aim adds. Weapon damage dice aren't Attribute dice, so they
     don't change.

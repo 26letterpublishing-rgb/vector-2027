@@ -81,13 +81,16 @@ test("Dice Explosions!: a max die sprouts one size bigger, joins the pool, and c
   assert.equal(replayRun(c, [10, 8, 12], ["REA", "REA", null], [[11, 3, 12]]), null, "an impossible die is refused");
 });
 
-test("fused dice don't explode; Aim's PER dice follow PER's Abilities", () => {
+test("fused max dice still explode (2d6 on 6 → a 12, plus 2d8); Aim's PER dice follow PER", () => {
   const c = withRatings({ DEX: 16, PER: 16 }, ["fusion:DEX", "explode:DEX", "explode:PER"]);
+  const jason = addThrow(newDiceRun([6, 6], ["DEX", "DEX"]), c, [6, 6]);
+  assert.deepEqual(jason.values, [12]);
+  assert.deepEqual(jason.pending, { sides: [8, 8], owners: ["DEX", "DEX"] });
   const owners = checkOwners({ attribute: "DEX", count: 2, extra: { attribute: "PER", count: 1 }, exertion: 1 });
   assert.deepEqual(owners, ["DEX", "DEX", "PER", null]);
   const run = addThrow(newDiceRun([10, 10, 10, 12], owners), c, [10, 10, 10, 12]);
   assert.deepEqual(run.values.sort((a, b) => b - a), [20, 12, 10]);
-  assert.deepEqual(run.pending, { sides: [12], owners: ["PER"] });
+  assert.deepEqual(run.pending, { sides: [12, 12, 12], owners: ["DEX", "DEX", "PER"] });
 });
 
 test("in combat an exploded To-Hit throws the new dice before the Dodge", () => {

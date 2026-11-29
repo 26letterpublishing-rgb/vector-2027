@@ -432,6 +432,8 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller }) {
       const sides = run.pending.sides;
       r.rollPool({
         sides, fusion: fuses, fuseGroups: fuses ? sides.map(() => check.attr) : null, title: throwTitle(),
+        holdFused: (results) => Boolean(addThrow(JSON.parse(JSON.stringify(run)), c, results).pending),
+        carryFused: run.throws.length > 0,
         subtitle: run.throws.length ? `Dice Explosion! ${poolText(sides)} sprouted` : describe,
         onResolved: (results) => { $("diceRollTitle").textContent = `${title} ${total(peek(results))}`; },
         onSettled: (results) => {

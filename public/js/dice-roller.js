@@ -476,8 +476,15 @@ export class PhysicalDiceRoller {
 
   // colors (optional): one CSS colour per die to tint it (Settings > Dice
   // colours). Without it the dice look exactly as before.
-  rollPool({ sides, title, subtitle, onResolved, onSettled, anchor, fusion = true, damage = false, colors = null, fuseGroups = null }) {
+  // holdFused(results) (optional): true when more dice will be thrown after
+  // this one (Dice Explosions!), so fused dice stay lit instead of fading.
+  // carryFused: this throw follows one like that; the fused dice from it are
+  // still on the table while the new dice roll in.
+  rollPool({ sides, title, subtitle, onResolved, onSettled, anchor, fusion = true, damage = false, colors = null, fuseGroups = null, holdFused = null, carryFused = false }) {
     this.fuseGroups = fuseGroups;
+    this.holdFused = holdFused;
+    this.carry = carryFused ? this.lastFused || [] : [];
+    this.lastFused = [];
     const palette = {
       4: { color: 0x3f1955, accent: "#eac5ff" },
       6: { color: 0x18354e, accent: "#b9f4ff" },
@@ -595,9 +602,21 @@ export class PhysicalDiceRoller {
       fusion,
       pool,
       fuseGroups: pool ? this.fuseGroups || null : null,
+      holdFused: pool ? this.holdFused || null : null,
+      hold: false,
       fusionPairs: [],
       fusedVisuals: [],
+      carried: [],
     };
+    // Fused dice from the throw before stay where they were.
+    for (const item of pool ? this.carry || [] : []) {
+      const visual = fusedResultVisual(item.value);
+      visual.group.position.copy(item.position);
+      this.scene.add(visual.group);
+      this.active.fusedVisuals.push(visual);
+      this.active.carried.push({ ...item, visual });
+    }
+    if (!pool) this.carry = [];
     this.startedAt = performance.now();
     this.settleStart = 0;
     this.lastTime = performance.now();
@@ -650,6 +669,20 @@ export class PhysicalDiceRoller {
     }
 
     if (!this.active || !this.renderer || !this.scene || !this.camera) return;
+    // Carried fused dice keep spinning and shimmering; they fade with the
+    // rest of this throw unless still more dice are coming.
+    for (const item of this.active.carried || []) {
+      const v = item.visual;
+      v.group.rotation.y += 0.055;
+      const t = time - this.startedAt;
+      v.material.color.setHSL((t / 850) % 1, 0.88, 0.58);
+      v.material.emissive.setHSL((t / 850 + 0.16) % 1, 0.92, 0.42);
+      const age = this.active.resolved ? time - this.active.resolvedAt : 0;
+      if (age > 1380 && !this.active.hold) {
+        const opacity = Math.max(0, 1 - (age - 1380) / 420);
+        v.group.traverse((child) => { if (child.material) { child.material.transparent = true; child.material.opacity = opacity; } });
+      }
+    }
     this.renderer.render(this.scene, this.camera);
     if (this.active) this.frame = requestAnimationFrame((nextTime) => this.tick(nextTime));
   }
@@ -697,6 +730,16 @@ export class PhysicalDiceRoller {
         };
       });
     }
+    try {
+      this.active.hold = Boolean(this.active.holdFused?.(this.active.results));
+    } catch {
+      this.active.hold = false;
+    }
+    // What a following throw keeps on the table: the carried dice and these.
+    this.lastFused = [
+      ...this.active.carried.map(({ value, position }) => ({ value, position })),
+      ...this.active.fusionPairs.map((pair) => ({ value: pair.value, position: pair.midpoint.clone() })),
+    ];
     try {
       this.active.onResolved?.(this.active.results);
     } catch {
@@ -757,7 +800,7 @@ export class PhysicalDiceRoller {
         pair.visual.material.color.setHSL((birth / 850) % 1, 0.88, 0.58);
         pair.visual.material.emissive.setHSL((birth / 850 + 0.16) % 1, 0.92, 0.42);
         pair.visual.group.rotation.y += 0.055;
-        if (age > 1380) {
+        if (age > 1380 && !this.active.hold) {
           const opacity = Math.max(0, 1 - (age - 1380) / 420);
           pair.visual.group.traverse((child) => {
             if (child.material) {
