@@ -2560,8 +2560,10 @@ Anti-Materiel .50, Thunderclap .50, Lance Rail Sniper, Pyroclastic Katana.
 "Let's also have armor piercing rounds on the black market. Can be used
 for non-shotgun/rocket ammo. Applies this rule to any weapon. Rounds are
 very expensive." In the weapon sheet's Ammo tab: one AP kind per ammo
-type (PST, REV, SMG, RFL, HNT, HVY, SNP), black market only (Yomi),
-suggested 10× the normal box price. Claude Code's calls: a magazine holds
+type (PST, REV, SMG, RFL, HNT, HVY, SNP), black market only (Yomi).
+Jason: "Ammo should cost 10x, and you get half (or less) rounds. These
+should be very expensive." So a box is 10× the normal box's price with
+half its rounds (rounded down): 20× the price per round. Claude Code's calls: a magazine holds
 one kind at a time (chosen when you Reload); not Fuel, Mech Rockets or
 grenades either.
 
