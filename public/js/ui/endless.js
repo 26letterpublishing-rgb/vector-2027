@@ -27,21 +27,40 @@ export function newEndless() {
     if (!skills.includes(s)) skills.push(s);
   }
   const c = createCharacter({ id: "endless", name: pick(NAMES), race: pick(RACES), className: pick(CLASSES), skills });
-  return { c, n: 0, log: [`Fresh ${c.race} ${c.className}: ${skills.join(", ")}.`] };
+  // Like a focused player: two Attributes the character already shows.
+  const shown = ATTRIBUTES.filter((k) => c.attributes[k].visible).sort(() => Math.random() - 0.5);
+  const focus = shown.slice(0, 2);
+  return { c, n: 0, focus, spent: { attr: 0, skill: 0 }, log: [`Fresh ${c.race} ${c.className}: ${skills.join(", ")}. Focus: ${focus.join(" and ")}.`] };
 }
 
-// Spend all the XP on random affordable upgrades.
+// Spend all the XP like a focused player (Jason: "focus around 75% of XP on
+// attributes"): about 75% of all XP spent goes to Attributes, mostly the two
+// focus Attributes; the rest to Skills, mostly in those Attributes' families.
+// Anything else only when nothing focused is affordable.
+export const ATTRIBUTE_SHARE = 0.75;
 export function spendXp(state) {
   const c = state.c;
+  state.spent ||= { attr: 0, skill: 0 };
+  const focus = state.focus || [];
   const bought = [];
+  const affordable = (list) => list.filter((o) => o.cost <= (c.xp || 0));
   for (let guard = 0; guard < 200; guard += 1) {
-    const options = [
-      ...ATTRIBUTES.flatMap((k) => attributeOptions(c, k)),
-      ...ALL_SKILLS.map((s) => skillOption(c, s)),
-    ].filter((o) => o.cost <= (c.xp || 0));
-    if (!options.length) break;
-    const r = buy(c, pick(options));
+    const attrs = affordable(ATTRIBUTES.flatMap((k) => attributeOptions(c, k)));
+    const skills = affordable(ALL_SKILLS.map((s) => skillOption(c, s)));
+    if (!attrs.length && !skills.length) break;
+    const total = state.spent.attr + state.spent.skill;
+    const wantAttr = state.spent.attr <= ATTRIBUTE_SHARE * total;
+    const focused = (list, isAttr) => {
+      const mine = list.filter((o) => (isAttr ? focus.includes(o.attr) : focus.includes(o.priceAttr)));
+      return mine.length && Math.random() < 0.85 ? mine : list;
+    };
+    let choice;
+    if (wantAttr && attrs.length) choice = pick(focused(attrs, true));
+    else if (skills.length) choice = pick(focused(skills, false));
+    else choice = pick(focused(attrs, true));
+    const r = buy(c, choice);
     if (!r.ok) break;
+    if (choice.type === "skill") state.spent.skill += r.cost; else state.spent.attr += r.cost;
     bought.push(r.text + (r.revealed ? ` (${r.revealed} revealed)` : ""));
   }
   return bought;
@@ -91,6 +110,7 @@ export function endlessHTML(state, abilitiesHTML) {
   }).join("");
   return `<div class="endless">
     <div class="endless-head"><b>${escapeHtml(c.name)}</b> <small>${escapeHtml(c.race)} · ${escapeHtml(c.className)} · Milestone ${state.n} · ${c.xp || 0} XP left</small></div>
+    <small class="fine">XP focus: ${(state.focus || []).join(" and ") || "none"} · spent ${state.spent?.attr || 0} XP on Attributes, ${state.spent?.skill || 0} on Skills${state.spent && state.spent.attr + state.spent.skill ? ` (${Math.round((100 * state.spent.attr) / (state.spent.attr + state.spent.skill))}% Attributes)` : ""}</small>
     <div class="endless-attrs">${attrs}</div>
     <small class="fine">${skills}</small>
     <div class="endless-btns">

@@ -1785,6 +1785,13 @@ agreed with every default I proposed, plus his changes noted below.
   for all characters." It is: every Ability a character takes is a card on
   their Abilities tab, in the Attribute's colour.
 - With fewer than three Abilities drawn, the cards are centred.
+- Jason: "focus around 75% of XP on attributes." XP is now spent like a
+  focused player. About 75% goes to Attributes, mostly two focus Attributes
+  picked at the start from those the character shows. The rest goes to
+  Skills, mostly in those two Attributes' families. Other options are bought
+  now and then, or when nothing focused is affordable. The panel shows the
+  focus and the split. Test run: 30 Milestones, 74% on Attributes, DEX and
+  REA at 16, 7 Abilities earned (before this change: 3).
 
 ## Stagger and Poise Under Pressure (2026-11-28)
 | Ability | Balls | Effect |
