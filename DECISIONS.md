@@ -1909,6 +1909,41 @@ agreed with every default I proposed, plus his changes noted below.
   vending machine's window.
 - With Lock-On too: a banned card can't stay locked (its lock goes away).
 
+## Disarm, Tackle and Detain: Jason's rules (2026-11-29, not built yet)
+Spaceship Architect had no rules for these (only a "Grapple" button the GM
+resolved by hand), so Jason gave them from memory and answered questions.
+- **All three:** only when both characters are on the **same hex**. Phases
+  2.5 s Preparation / 2.5 s Execution / 3 s Recovery, shortened by the
+  235-point rule with the same stats as Punch. Vector has no Wrestle skill:
+  **Brawn** stands in for it.
+- **Disarm** (needs **Thievery 2**): DEX + Disarm vs the target's REA + Dodge
+  + the higher of Composure or Break Free, **+2**. Only a **critical**
+  (double their total) works. Then you take their weapon **into your hands**.
+- **Tackle** (needs **Brawn 2**): STR + Brawn vs the target's DEX + Composure
+  (the usual stopwatch modifiers on Dodge apply).
+  - Success: both characters are interrupted and both go **prone**.
+  - Critical: only the target is interrupted and goes prone.
+  - Critical fail: only the tackler goes prone.
+  - After the Tackle lands, the target may spend **2 Poise** to cancel it.
+  - **Prone:** −4 Defense against Melee attacks. You can still punch and
+    shoot from the ground, but you can't move until you Stand Up (1 s).
+- **Detain** (needs **Break Free 2**): DEX + Brawn vs the target's DEX +
+  Dodge. If that succeeds, STR + Brawn vs the target's STR + Break Free.
+  - If that also succeeds, neither character can do anything else.
+  - Each time the target's Decision meter fills, the second contest is rolled
+    again. The hold breaks the first time the holder loses.
+  - The holder can **let go at any time** (a Release button).
+  - Anyone else attacking the pair attacks both: neither can dodge, and the
+    damage is split **25% to the holder, 75% to the held** character.
+- Claude Code's calls (open for Jason):
+  - Disarm only appears when the target is holding a weapon, so not in Naked
+    Combat.
+  - Starting a Detain interrupts the target's action.
+  - Detain's rolls use the usual stopwatch modifiers on Dodge.
+  - Ties follow the usual tie order.
+  - Prone characters still dodge everything else normally.
+  - A successful Disarm doesn't interrupt the target.
+
 ## Anticipation and Anticipation II (2026-11-29; first called "Fast thinker")
 | Ability | Balls | Effect |
 |---|---|---|
