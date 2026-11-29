@@ -1743,6 +1743,12 @@ agreed with every default I proposed, plus his changes noted below.
   from their own see-through glass (0.22). So the glass turned milky for a
   moment and hid the lines behind it. Each part of a die now fades from its
   own opacity. (dice-roller.js: small change, same look otherwise.)
+- Jason: "The intent is that it looks like 'glass' as it's being rolled, but
+  as it settles, the lines you normally wouldn't be able to see if it were
+  solid would vanish." The milky flash had been doing that by accident.
+  Now, once a die settles, an invisible solid copy of its body hides the
+  lines on its far side. They stay hidden while it turns face-up and fades.
+  While rolling it's still see-through glass. This works for every die shape.
   - Mastery! also makes Punch damage bigger (it rolls the STR dice) and
     the PER dice Aim adds. Weapon damage dice aren't Attribute dice, so they
     don't change.

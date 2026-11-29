@@ -595,6 +595,24 @@ export class PhysicalDiceRoller {
           child.receiveShadow = true;
         }
       });
+      // Glass while it rolls; once it settles, the lines on its far side
+      // vanish as if it were solid (Jason). An invisible copy of the body
+      // writes depth only, so lines behind its front faces are hidden while
+      // the edges on its surface (pushed just in front) still show.
+      if (VECTOR_DICE) {
+        visual.depthMasks = [];
+        const bodies = [];
+        visual.group.traverse((child) => { if (child.isMesh && child.material?.isMeshPhysicalMaterial) bodies.push(child); });
+        for (const glass of bodies) {
+          const mask = new THREE.Mesh(glass.geometry, new THREE.MeshBasicMaterial({
+            colorWrite: false, depthWrite: true, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2,
+          }));
+          mask.visible = false;
+          mask.renderOrder = -1;
+          glass.add(mask);
+          visual.depthMasks.push(mask);
+        }
+      }
       this.scene.add(visual.group);
       const body = new CANNON.Body({
         mass: 1,
@@ -732,6 +750,7 @@ export class PhysicalDiceRoller {
       item.settlePosition = item.visual.group.position.clone();
       item.targetPosition = item.settlePosition.clone();
       item.targetPosition.y = Math.max(item.targetPosition.y, 0.82);
+      for (const mask of item.visual.depthMasks || []) mask.visible = true; // settled: hide the far-side lines
       item.body.type = CANNON.Body.STATIC;
       item.body.velocity.setZero();
       item.body.angularVelocity.setZero();
