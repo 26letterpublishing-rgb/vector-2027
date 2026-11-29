@@ -2577,7 +2577,7 @@ grenades either.
   (a weak hunting rifle, no special rule), and a new **Combat Shotgun**
   (Jason: "We will need a shotgun ... lets make one"): 250 Karma, SHL, To-Hit
   +1, spread table only, 8-shell box magazine, 2.5/1/2 s, two hands, reload
-  ×1. That makes 8 standard weapons. Not the Rust Bucket: "This is a
+  ×1. Jason also added **My First Glock** ("should be a starter weapon too. I'm okay if there's more than 5"). That makes 9 standard weapons. Not the Rust Bucket: "This is a
   future-sci-fi game ... it would give a bad first impression." My First
   Glock, Bearkiller and Rocket Launcher move into the lottery.
 - Each Milestone: one random weapon joins Cart Mart with a little "NEW"
