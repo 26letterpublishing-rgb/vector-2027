@@ -2567,6 +2567,32 @@ half its rounds (rounded down): 20× the price per round. Claude Code's calls: a
 one kind at a time (chosen when you Reload); not Fuel, Mech Rockets or
 grenades either.
 
+## Cart Mart weapon lottery (2026-11-29, Jason; design only, not built)
+- Every weapon has a Tier (by Karma: up to 200 / 600 / 2,000 / more), a
+  Strange flag (oddball weapons are rarer) and lottery balls, like Abilities.
+- 5 session-1 starters are in Cart Mart from the start (suggested:
+  UltraLight Pistol, My First Glock, Machete, Coach Gun, Rust Bucket).
+- Each Milestone: one random weapon joins Cart Mart with a little "NEW"
+  sticker. Every other Milestone, one extra "forced" weapon fills a gap:
+  a type with nothing in the shop yet (not grenades/rockets), otherwise the
+  type with the fewest weapons. Jason plans an Ability that draws 2
+  weapons per Milestone instead of 1.
+- Balls: Tier 1 starts at 25 (strange 16), −1 per Milestone, −2 after
+  Milestone 4, minimum 1 ("I'm okay with tier 1 weapons slowly getting
+  weird with time"). Tier 2 opens at Milestone 3, Tier 3 at 6, Tier 4 at
+  9: a normal weapon gets 1 ball then +1 per Milestone (max 16); a strange
+  one gets its first ball one Milestone later, then +1 every other
+  Milestone (max 8). Rejected: −3 balls per same-type weapon in the shop.
+- The weapon sheet's Shop Ranking tab lists all weapons with tier (worked
+  out from Karma), Strange flag and starters, plus a type × tier grid.
+- To even out the types (Jason): re-priced Phantom 1,900, Nightjar 1,700,
+  Marker Spotter 550, Hand Cannon 600, Sprayer Mini-SMG 180, Brush Gun 180;
+  added Tier 4 Sovereign Auto-Mag, Tempest SMG, Cerberus Triple-Barrel,
+  Thunder Maul and Masterwork Nodachi. The black market's end-game weapons
+  fill the remaining Tier 4 gaps. **Remind Jason of the gaps (revolver,
+  hunting rifle, grenade at Tier 4, and the rest) when we design black
+  market weapons.**
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed
