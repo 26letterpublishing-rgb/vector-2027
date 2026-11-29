@@ -1645,7 +1645,7 @@ agreed with every default I proposed, plus his changes noted below.
 |---|---|---|---|---|---|---|---|---|---|
 | Katana Blade | +2 | — | adjacent | 2d10 × STR | 1.5/0.5/3.5 | — | 1 or 2 | 300 | 1 Hour |
 | Combat Rifle | +1 | +2 | 8 | 1d6 × PER | 4/1/1.5 | RFL · 15 | two only | 450 | 2 Days |
-| Rocket Launcher | −5 | +1 | 5 | 5d12 × PER | 15/3/5 | RKT · 1 | two only | 5000 | 1 Week |
+| Rocket Launcher | −5 | +1 | 5 | 5d12 × PER | 45/9/15 (tripled from 15/3/5, Jason 2026-11-28) | RKT · 1 | two only | 5000 | 1 Week |
 
 - **Carry** (Jason): the Rifle and Launcher sling on a back strap (one long
   gun); the Katana has its own sheath on the hip that doesn't use a holster.
