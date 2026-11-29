@@ -1818,6 +1818,10 @@ agreed with every default I proposed, plus his changes noted below.
   governing Attribute and in its colour (hover for the Skill's description).
   This is for the GM's view, Explore Features and fights. A player on their
   own sheet still gets the XP list (buy a level, learn a new Skill).
+- Jason: "Yes, Stats." The tab is now **Stats** (sheet title "… · stats"),
+  and the help texts say "the Stats tab". The phones' single closed-sheet
+  tab still reads "Character"; the printed sheet's Attributes panel keeps
+  its name.
 
 ## Huge dice pools stay crowded on purpose (2026-11-29)
 - Jason, after a 22-die Combat Rifle burst spilled dice over the title and off

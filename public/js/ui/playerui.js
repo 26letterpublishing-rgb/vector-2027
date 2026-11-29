@@ -500,7 +500,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller }) {
     const what = kind === "XP" ? `+${amount} XP` : kind === "Karma" ? `+${amount} Karma` : kind === "Reverence" ? `+${amount} Reverence` : kind === "Restore" ? "a full restore" : `${text || kind}${amount > 1 ? ` ×${amount}` : ""}`;
     const extra = kind === "Restore" ? `Your HP and Exertion are full again.${text ? ` ${text}` : ""}`
       : kind === "Reverence" ? `Spend 2 Reverence to reroll any of your rolls.${text ? ` ${text}` : ""}`
-      : kind === "XP" ? "Spend XP on the Attributes tab of your character sheet." : kind === "Item" || kind === "Award" ? kind : "";
+      : kind === "XP" ? "Spend XP on the Stats tab of your character sheet." : kind === "Item" || kind === "Award" ? kind : "";
     sound.raiseChime();
     showNotice(`The GM gave you ${what}`, extra || text || "", "#ffcf42", getCharacter()?.name || "");
   }

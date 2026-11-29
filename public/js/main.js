@@ -1967,7 +1967,7 @@ function bindXpButtons(rootEl) {
 function renderSheet() {
   const c = sheetUnit().character;
   const tab = app.sheetTab || "attributes";
-  const tabNames = { attributes: "attributes", vitals: "vitals", actions: "abilities", network: "network", equipment: "equipment", animations: "display animations" };
+  const tabNames = { attributes: "stats", vitals: "vitals", actions: "abilities", network: "network", equipment: "equipment", animations: "display animations" };
   $("sheetTitle").textContent = `${c.name} · ${c.team === "pc" ? "PC" : "NPC"} · ${tabNames[tab] || tab}`;
   document.querySelectorAll("#cabinetTabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab && $("cabinet").classList.contains("open")));
   let html = "";
@@ -3177,7 +3177,7 @@ async function startGuest(name) {
     onEncounter: () => { app.lobbyRoom = true; if (!app.fightLive) combat.log("The GM is starting a fight…", { kind: "system" }); },
     onPurchased: (msg) => { if (app.purchase) app.purchase.result = msg; celebratePurchase(); },
     onMilestoneDone: (msg) => queueCard((done) => {
-      showNotice(`Milestone ${msg.n} reward`, msg.text === `+${msg.n} XP` ? `You took ${msg.text}. Spend it on the Attributes tab of your character sheet.` : `You gained ${msg.text}. It's on your Abilities tab and works from your next roll.`, "#ffcf42", lobbyClient?.character?.name || "");
+      showNotice(`Milestone ${msg.n} reward`, msg.text === `+${msg.n} XP` ? `You took ${msg.text}. Spend it on the Stats tab of your character sheet.` : `You gained ${msg.text}. It's on your Abilities tab and works from your next roll.`, "#ffcf42", lobbyClient?.character?.name || "");
       done();
     }),
     // A character loaded from a file: the GM accepted (it arrives with the
@@ -3350,7 +3350,7 @@ function checkTutorials(c, { inFight }) {
   if (c.exertion?.max && c.exertion.current < c.exertion.max) teach("tut-exertion", "Exertion",
     `Each point of Exertion adds a d12 to a To-Hit or Dodge roll, or ignores the Core penalty.${tier >= 1 ? " Your maximum comes from Willpower." : ""}\nSpent Exertion stays spent from fight to fight until you rest.`);
   if (!inFight && (c.xp || 0) > 0) teach("tut-xp", "Spending XP",
-    `Open the Attributes tab of your character sheet. Tap a die to grow it, or + to add a d4. Each purchase is +1 Rating.${tier >= 1 ? "\nSkills get pricier as their level rises, and cheaper when the Attribute that governs them is higher." : ""}`);
+    `Open the Stats tab of your character sheet. Tap a die to grow it, or + to add a d4. Each purchase is +1 Rating.${tier >= 1 ? "\nSkills get pricier as their level rises, and cheaper when the Attribute that governs them is higher." : ""}`);
   // (Reverence is explained by its REVERENCE UNLOCKED card instead.)
 }
 
