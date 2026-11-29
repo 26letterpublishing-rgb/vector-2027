@@ -165,8 +165,8 @@ SKILL_ABILITIES["anticipation-2"] = {
 };
 // Quick Aim I–V (Jason, 2026-11-29): each level takes 0.25 s off every Aim
 // (1.5 s → 0.25 s with all five). Each needs the level before it.
-// (The effect is in rules.js aimSecondsFor; Jason's tables, as pasted:
-// IV and V repeat III's.)
+// (The effect is in rules.js aimSecondsFor. IV and V repeat III's table on
+// purpose: Jason, "Keep as pasted".)
 const QUICK_AIM_TABLES = [
   { per: { 4: 1, 5: 2, 6: 4, 7: 8 }, fir: { 1: 1, 3: 2, 5: 4 } },
   { per: { 8: 1, 9: 2, 10: 4, 11: 8 }, fir: { 2: 1, 4: 2, 6: 4 } },

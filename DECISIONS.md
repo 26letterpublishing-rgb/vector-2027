@@ -1915,8 +1915,8 @@ agreed with every default I proposed, plus his changes noted below.
 | Quick Aim I | (none) | PER 4: 1 · 5: 2 · 6: 4 · 7: 8 + Firearms 1: 1 · 3: 2 · 5: 4 |
 | Quick Aim II | Quick Aim I | PER 8: 1 · 9: 2 · 10: 4 · 11: 8 + Firearms 2: 1 · 4: 2 · 6: 4 |
 | Quick Aim III | Quick Aim II | PER 12: 1 · 13: 2 · 14: 4 · 15: 8 + Firearms 7: 1 · 8: 2 · 9: 4 |
-| Quick Aim IV | Quick Aim III | same as III (as pasted) |
-| Quick Aim V | Quick Aim IV | same as III (as pasted) |
+| Quick Aim IV | Quick Aim III | same as III (Jason: "Keep as pasted") |
+| Quick Aim V | Quick Aim IV | same as III (Jason: "Keep as pasted") |
 - Jason: "Reduces the time it takes to AIM by 0.25 seconds", and each next
   level takes "another 0.25 seconds". Each Aim adds 1.5 s of Preparation, so
   with all five levels an Aim adds 0.25 s.
