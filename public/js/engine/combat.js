@@ -313,6 +313,13 @@ export class Combat {
       Object.assign(unit, freshCombatFields(), { pos: unit.pos, facing: unit.facing });
       // Remember the start, so Reset Combat (a rematch) can put it back.
       unit.startVitals = { hp: { ...c.hp }, exertion: c.exertion.current };
+      // …and the ammo: every magazine and every spare round (Jason, 2026-11-28:
+      // "When you click reset combat, reset all the ammo as well").
+      unit.startAmmo = {
+        mags: Object.fromEntries((c.items || []).filter((i) => i.uid && i.weapon).map((i) => [i.uid, i.mag])),
+        boxes: (c.items || []).filter((i) => i.ammo && !i.uid).map((i) => ({ ...i })),
+        spent: c.ammoSpent ? { ...c.ammoSpent } : null,
+      };
       if (c.hp.core <= 0) unit.defeated = true; // already down from an earlier fight
     }
     for (const unit of s.units) this.faceNearestEnemy(unit);
@@ -376,6 +383,16 @@ export class Combat {
     this.emit({ type: "end" });
   }
 
+  // Put magazines and spare rounds back to how they were at Begin Combat.
+  restoreAmmo(unit) {
+    const start = unit.startAmmo;
+    if (!start) return;
+    const c = unit.character;
+    for (const item of c.items || []) if (item.uid && item.uid in start.mags) item.mag = start.mags[item.uid];
+    c.items = [...(c.items || []).filter((i) => !(i.ammo && !i.uid)), ...start.boxes.map((b) => ({ ...b }))];
+    if (start.spent) c.ammoSpent = { ...start.spent }; else delete c.ammoSpent;
+  }
+
   reset() {
     const s = this.state;
     s.status = "setup";
@@ -394,9 +411,10 @@ export class Combat {
         unit.character.hp = { ...start.hp };
         unit.character.exertion.current = start.exertion;
       } else restoreFighter(unit.character);
+      this.restoreAmmo(unit);
       Object.assign(unit, freshCombatFields(), { pos: null, facing: 0 });
     }
-    this.log("Combat reset. GM: drag fighters to new hexes if you like, then Begin Combat.", { kind: "system" });
+    this.log("Combat reset (HP, Exertion and ammo back to how the fight began). GM: drag fighters to new hexes if you like, then Begin Combat.", { kind: "system" });
     this.emit({ type: "reset" });
   }
 

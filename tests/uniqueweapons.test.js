@@ -171,6 +171,22 @@ test("Rocket: fired at a hex, no Dodge, flies at a Rating-30 runner's speed, the
   if (!jane.defeated) assert.notDeepEqual(jane.pos, janeBefore, "Jane is blown back");
 });
 
+test("Reset Combat puts every magazine and spare round back as the fight began", () => {
+  const { combat, john } = setup({ weapon: "combat-rifle", ammo: "ammo-rfl", others: [["op", { col: 4, row: 1 }]] });
+  const rifle = john.items.find((i) => i.weapon === "combat-rifle");
+  const box = () => john.items.find((i) => i.ammo === "RFL" && !i.uid)?.amount || 0;
+  assert.equal(rifle.mag, 15);
+  assert.equal(box(), 60);
+  rifle.mag = 4;                        // rounds fired…
+  combat.reloadGun(combat.unit("john"), rifle.uid); // …and a reload from the box
+  assert.equal(rifle.mag, 15);
+  assert.equal(box(), 49);
+  combat.reset();
+  assert.equal(rifle.mag, 15);
+  assert.equal(box(), 60, "spare rounds back");
+  assert.equal(john.ammoSpent, undefined);
+});
+
 test("Rocket: a miss drifts 1 hex (2 if missed by 5+)", () => {
   const { combat, john } = setup({ weapon: "rocket-launcher", ammo: "ammo-rkt", john: { col: 1, row: 2 }, others: [["op", { col: 6, row: 2 }]] });
   john.skills.Firearms = 1;

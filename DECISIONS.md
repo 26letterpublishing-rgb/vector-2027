@@ -1670,6 +1670,15 @@ agreed with every default I proposed, plus his changes noted below.
   push stops a move).
 - Ammo: Rifle Ammo 30 for 10 Karma (1 Hour), Rockets 1 for 250 Karma (1 Day).
 
+## Reset Combat restores ammo; Fire Rocket callout (2026-11-28)
+- Jason: "When you click reset combat, reset all the ammo as well." Begin
+  Combat remembers every magazine and every spare round; Reset Combat puts
+  them back (with HP and Exertion, as before).
+- Jason: Fire Rocket "needs to be way more obvious that the next step is to
+  click on a hex on the map." A pink callout ("🎯 Now tap a hex on the map")
+  sits just above the map with a bouncing arrow pointing into it, the map
+  glows, and there's a Cancel button. It goes away once a hex is picked.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

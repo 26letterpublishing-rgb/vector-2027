@@ -605,7 +605,29 @@ function renderActionBox() {
   box.innerHTML = `<div class="fade-in">${html}</div>`;
   bindActionBox(box);
   renderGmBar();
+  renderAimCallout();
   updateLive();
+}
+
+// Fire Rocket (Jason, 2026-11-28: "it needs to be way more obvious that the
+// next step is to click on a hex on the map"): a big callout over the map
+// with a bouncing arrow, until a hex is picked or the choice is cancelled.
+function renderAimCallout() {
+  const zone = document.querySelector(".map-zone");
+  if (!zone) return;
+  let tip = $("aimCallout");
+  const p = combat.state.pending;
+  const aiming = app.sel?.actionId === "rocket" && p?.type === "decision" && p.unitId === app.sel.unitId && !isPromptOpen();
+  zone.classList.toggle("aiming", aiming);
+  if (!aiming) { tip?.remove(); return; }
+  if (!tip) {
+    tip = document.createElement("div");
+    tip.id = "aimCallout";
+    tip.className = "aim-callout";
+    tip.innerHTML = `<div class="aim-bubble"><b>🎯 Now tap a hex on the map</b><span>to fire the rocket there (one you can see · the blast reaches 3 hexes)</span><button type="button" data-aim-cancel>Cancel</button></div><div class="aim-arrow">⬇</div>`;
+    tip.querySelector("[data-aim-cancel]").addEventListener("click", () => { app.sel = null; app.sig = ""; });
+    zone.appendChild(tip);
+  }
 }
 
 // GM combat controls live in a bar just above the Decision ring (GM view only).
