@@ -1811,6 +1811,20 @@ agreed with every default I proposed, plus his changes noted below.
   focus and the split. Test run: 30 Milestones, 74% on Attributes, DEX and
   REA at 16, 7 Abilities earned (before this change: 3).
 
+## Rocket Launcher uses Ordnance (2026-11-28)
+- Jason: "Ordnance should be used for the Rocket Launcher, not Firearms."
+  Its To-Hit adds Ordnance (history: "ORD"), and Ordnance speeds up its
+  Preparation and Execution in the 235-point rule, where Firearms did. Every
+  window and the Abilities tab name the weapon's own Skill. Ordnance's text
+  now says it fires the Rocket Launcher. Pistols and the Combat Rifle still
+  use Firearms.
+- Broken Vessel Shot already left rockets out.
+
+## Damage dice Abilities: proposals (2026-11-28, not built yet)
+- In the "Damage Dice Abilities" sheet for Jason's approval: Carnage,
+  Shrapnel, Shatterpoint, Melee and Firearms Weapon Mastery, Brutal Dice,
+  Critical Cascade. Jason: balls cap at 8 for these (1, 2, 4, 8).
+
 ## Sprint (2026-11-28)
 | Balls | Effect |
 |---|---|

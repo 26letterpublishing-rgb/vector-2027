@@ -141,9 +141,9 @@ export const ROCKET_RULES = { targetNumber: 6, driftFarMiss: 5, speedRating: 30 
 //   closeRange: [same hex, 1 away, 2 away, 3 away] fixed To-Hit that replaces
 //     every other modifier (Aim adds nothing there either).
 // Every pistol multiplies damage by Perception.
-const PISTOL_PHASES = (prep, exec, rec) => ({
-  preparation: { base: prep, attribute: "DEX", skill: "Firearms" },
-  execution: { base: exec, attribute: "PER", skill: "Firearms" },
+const PISTOL_PHASES = (prep, exec, rec, skill = "Firearms") => ({
+  preparation: { base: prep, attribute: "DEX", skill },
+  execution: { base: exec, attribute: "PER", skill },
   recovery: { base: rec, attribute: "REA", skill: "Composure" },
 });
 // carry: where it's carried. "hip" = a hip holster (two of them), "back" =
@@ -212,7 +212,10 @@ export const WEAPONS = {
     id: "rocket-launcher", name: "Rocket Launcher", kind: "gun", carry: "back", hands: 2, oneHandMod: 0, twoHandBonus: 0,
     toHit: -5, range: 5, aimBonus: 1, damageDice: [12, 12, 12, 12, 12], damageAttribute: "PER", ammo: "RKT", magazine: 1,
     splash: { shares: [1, 0.75, 0.5, 0.25] },
-    phases: PISTOL_PHASES(15, 3, 5),
+    // Jason (2026-11-28): "Ordnance should be used for the Rocket Launcher,
+    // not Firearms": its To-Hit and its Prep/Execution speed use Ordnance.
+    skill: "Ordnance",
+    phases: PISTOL_PHASES(15, 3, 5, "Ordnance"),
     special: "Fired at a hex, can't be dodged; a miss drifts. Blast: same hex full damage, −25% per hex out to 3 hexes, pushing people back.",
   },
 };

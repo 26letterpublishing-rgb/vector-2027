@@ -139,11 +139,12 @@ test("Rocket: fired at a hex, no Dodge, flies at a Rating-30 runner's speed, the
     weapon: "rocket-launcher", ammo: "ammo-rkt",
     john: { col: 1, row: 2 }, others: [["op", { col: 5, row: 2 }], ["jane", { col: 6, row: 2 }]],
   });
-  john.skills.Firearms = 12; // land it on the hex
+  john.skills.Ordnance = 12; // land it on the hex (the Rocket Launcher uses Ordnance, not Firearms)
   untilJohn(combat);
   const option = combat.availableActions("john").find((a) => a.id === "rocket");
   assert.ok(option.enabled);
   assert.equal(combat.choose("john", { id: "rocket", targetHex: { col: 5, row: 2 } }).ok, true);
+  assert.equal(combat.unit("john").action.profile?.skill ?? combat.gunProfile(john, WEAPONS["rocket-launcher"], {}).skill, "Ordnance");
   const events = [];
   combat.on((e) => events.push(e));
   const p = untilJohn(combat);

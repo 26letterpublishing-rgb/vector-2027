@@ -842,7 +842,7 @@ export class Combat {
   // Bearkiller's fixed close-range To-Hit ignores it like everything else.
   gunProfile(character, w, { aims = 0, twoHanded = false, distance = 1, high = 0, burst = false }) {
     const base = {
-      kind: "gun", name: w.name, weapon: w.id, toHitAttr: "DEX", skill: "Firearms", skillShort: "FIR",
+      kind: "gun", name: w.name, weapon: w.id, toHitAttr: "DEX", skill: w.skill || "Firearms", skillShort: w.skill === "Ordnance" ? "ORD" : "FIR",
       extraAttr: "PER", twoHanded, distance, between: hexesBetween(distance),
       damageDice: [...w.damageDice], damageAttr: w.damageAttribute,
     };
@@ -1355,7 +1355,7 @@ export class Combat {
         if (pf.mods.BURST) parts.push(`3-round burst ${signed(pf.mods.BURST)}`);
         const aimPool = pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)} (aim)` : "";
         const vs = pf.rocket ? ` · vs ${pf.targetNumber} to land on the hex` : "";
-        return `DEX ${diceText(attributeDice(A, "DEX"))}${aimPool}${p.attack.exertion ? ` + ${p.attack.exertion}d12 Exertion` : ""} · keep 2 · Firearms +${skillLevel(A, "Firearms")} · ${parts.join(" · ")}${core(A, p.attack)}${vs}`;
+        return `DEX ${diceText(attributeDice(A, "DEX"))}${aimPool}${p.attack.exertion ? ` + ${p.attack.exertion}d12 Exertion` : ""} · keep 2 · ${pf.skill} +${skillLevel(A, pf.skill)} · ${parts.join(" · ")}${core(A, p.attack)}${vs}`;
       }
       if (pf.kind === "melee") return `${pool(A, "DEX", p.attack.exertion)} · keep 2 · Melee +${skillLevel(A, "Melee")} · ${pf.name} ${signed(pf.mods.BLADE)}${pf.mods?.HIGH ? ` · high ground +${pf.mods.HIGH}` : ""}${core(A, p.attack)}`;
       return `${pool(A, "DEX", p.attack.exertion)} · keep 2 · Melee +${skillLevel(A, "Melee")} · Punch +${ACTIONS.punch.toHitAdvantage}${pf.mods?.HIGH ? ` · high ground +${pf.mods.HIGH}` : ""}${core(A, p.attack)}`;

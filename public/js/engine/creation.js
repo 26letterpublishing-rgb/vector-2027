@@ -99,7 +99,7 @@ export const SKILL_TEXT = {
   Medical: "Treat wounds and stabilize the injured.",
   Melee: "Fight hand to hand. Added to To-Hit and speeds up punches.",
   Navigate: "Find your way through cities, maps and networks.",
-  Ordnance: "Handle explosives and heavy weapons.",
+  Ordnance: "Handle explosives and heavy weapons. Aims and fires the Rocket Launcher.",
   Persuade: "Convince people with reason and charm.",
   Psychology: "Understand how people think and what drives them.",
   Resilience: "Shrug off pain and injury. Each level cancels 1 point of the penalty from lost Core marks.",
