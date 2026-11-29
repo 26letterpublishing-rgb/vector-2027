@@ -2496,8 +2496,9 @@ Same for a silencer, which will need new audio for the gun sound."
   the Accessories tab has the four items (prices suggested: Tripod 300,
   Silencer 250, Scope 200, Extended Mag 150) and the six guns already in
   the game. Claude Code's call: sniper rifles count as already scoped.
-- Open: should the guns with a built-in silencer keep an edge over the
-  Silencer attachment?
+- Jason: "The hushpuppy and whisper can remain, just don't allow a silencer
+  to be attached. Silencers should reduce range by 1." So the attachment
+  costs −1 range; built-in silencers don't.
 
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
