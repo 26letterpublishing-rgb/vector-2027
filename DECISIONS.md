@@ -1522,6 +1522,18 @@ Changing a fighter's Rating or Reverence in Explore Features' setup rebuilt
 the fighter from scratch and lost their Cart Mart items, Karma and
 holsters. They now keep them.
 
+## Guns start fights holstered; new combat option buttons (2026-11-28)
+- Jason: holstering before drawing should "only occur when weapons are
+  obtained mid-combat." At Begin Combat, guns a fighter owns go into their
+  free hip holsters on their own (a third gun stays in the bag). Only a gun
+  that arrives mid-fight needs holstering by hand. In encounters the party
+  roster records it.
+- Combat options wrap onto new rows as the game adds more, and are never cut
+  off at the sides. Each button is the action's little stopwatch ring with
+  its name in the middle, a tiny line below (time or note), and a green
+  outline that pulses (the chosen one glows steady; Hold's "tap again" stays
+  amber).
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

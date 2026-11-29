@@ -314,6 +314,21 @@ export function wearItem(character, slot, uid) {
   return { ok: true };
 }
 
+// At the start of a fight, guns the character owns go into free holsters on
+// their own (Jason, 2026-11-28: holstering by hand is only for guns that
+// arrive mid-fight). Returns the uids holstered.
+export function autoHolster(character) {
+  const done = [];
+  const worn = Object.values(character.worn || {});
+  for (const item of character.items || []) {
+    if (!item.uid || !item.weapon || !WEAPONS[item.weapon] || worn.includes(item.uid)) continue;
+    const free = HOLSTER_SLOTS.find((s) => !character.worn?.[s]);
+    if (!free) break;
+    if (wearItem(character, free, item.uid).ok) { done.push(item.uid); worn.push(item.uid); }
+  }
+  return done;
+}
+
 // Holstered guns, by holster slot.
 export function holsteredGuns(character) {
   const out = {};

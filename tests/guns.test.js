@@ -231,6 +231,24 @@ test("hands: two drawn pistols leave no hand free to punch; one gun can't be two
   assert.equal(u.action.draw, false, "already in hand");
 });
 
+test("guns owned before the fight start it holstered (free hips only); no manual holstering needed", () => {
+  const board = createBoard({ cols: 8, rows: 5 });
+  const john = makeDuelFighter({ id: "john", name: "John Doe", team: "pc", rating: 4 });
+  const op = makeDuelFighter({ id: "op", name: "OP Johnson", team: "npc", rating: 1 });
+  john.karma = 1000;
+  placeOrder(john, [{ id: "my-first-glock", qty: 3 }], 0);
+  deliverDue(john, 1e12);
+  assert.equal(Object.keys(john.worn || {}).length, 0, "delivered, not holstered yet");
+  const combat = new Combat({ board, fighters: [john, op], rng: () => 0.25 });
+  combat.place("john", { col: 1, row: 1 });
+  combat.place("op", { col: 6, row: 1 });
+  combat.begin();
+  assert.ok(john.worn["hip-left"] && john.worn["hip-right"], "two hips filled");
+  assert.equal(john.items.filter((i) => Object.values(john.worn).includes(i.uid)).length, 2, "the third stays in the bag");
+  untilPending(combat);
+  assert.ok(combat.availableActions("john").find((a) => a.id === "fire").enabled);
+});
+
 test("a gun delivered mid-fight can be holstered, drawn and fired in that fight", () => {
   const { combat } = fight({ opHex: { col: 3, row: 1 } });
   const john = combat.unit("john").character;

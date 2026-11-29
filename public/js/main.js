@@ -711,10 +711,13 @@ function decisionHTML(unit) {
   const name = actionName(previewId);
   const p = combat.state.pending;
   const buttons = actions.map((a) => {
-    if (!a.enabled) return `<button class="act-btn" type="button" disabled><span class="mini" style="background:#2a3a30"></span><span class="name">${a.label}</span><span class="time">${a.note}</span></button>`;
+    if (!a.enabled) return actButton({ name: a.label, time: a.note, dial: "background:#2a3a30", attrs: "disabled" });
     const t = combat.previewTiming(unit.id, a.id, a.id === "move" ? app.sel.dest : null);
     const total = a.id === "move" && !app.sel.dest ? "pick hex" : `${fmt(t.total, t.total < 1 ? 2 : 1)}s`;
-    return `<button class="act-btn ${app.sel.actionId === a.id ? "selected" : ""}" type="button" data-act="${a.id}"><span class="mini" style="${miniDialStyle({ preparation: t.preparation?.seconds, execution: a.id === "move" && !app.sel.dest ? 1 : t.execution?.seconds, recovery: t.recovery?.seconds })}"></span><span class="name">${a.label}</span><span class="time">${total}</span></button>`;
+    return actButton({
+      cls: app.sel.actionId === a.id ? "selected" : "", attrs: `data-act="${a.id}"`, name: a.label, time: total,
+      dial: miniDialStyle({ preparation: t.preparation?.seconds, execution: a.id === "move" && !app.sel.dest ? 1 : t.execution?.seconds, recovery: t.recovery?.seconds }),
+    });
   }).join("");
   let hint = actions.some((a) => a.id === "fire" && a.enabled)
     ? "Melee and Fire Gun open a window. Move: tap it, then pick a hex."
@@ -740,9 +743,16 @@ function decisionHTML(unit) {
       <div class="phase-list"><div class="act">${name}${previewId === "move" && app.sel.dest ? ` · ${fmt(combat.previewTiming(unit.id, "move", app.sel.dest).execution.seconds * moveSpeed(unit.character) / CONFIG.secondsPerMoveSpeed, 1)} hex` : ""}</div>${phaseRows(timing)}<div class="causes">${causesLine(timing)}</div></div>
     </div>
     <div class="action-row">${buttons}${app.holdArmed
-      ? `<button class="act-btn hold-armed" type="button" data-hold title="Tap again to Hold"><span class="mini" style="background:#f5a742"></span><span class="name">Tap again</span><span class="time">to Hold</span></button>`
-      : `<button class="act-btn" type="button" data-hold title="Wait at ${CONFIG.holdDecisionPercent}% and let others act"><span class="mini" style="background:#2a3a30"></span><span class="name">Hold</span><span class="time">wait at ${CONFIG.holdDecisionPercent}%</span></button>`}</div>
+      ? actButton({ cls: "hold-armed", attrs: `data-hold title="Tap again to Hold"`, name: "Tap again", time: "to Hold", dial: "background:#f5a742" })
+      : actButton({ attrs: `data-hold title="Wait at ${CONFIG.holdDecisionPercent}% and let others act"`, name: "Hold", time: `wait at ${CONFIG.holdDecisionPercent}%`, dial: "background:#2a3a30" })}</div>
     <div class="hint">${hint}</div>`;
+}
+
+// One combat option (Jason, 2026-11-28): the action's name sits in the middle
+// of its little stopwatch ring, a tiny line (time or note) below it, and a
+// glowing green outline. The options wrap onto new rows as more are added.
+function actButton({ cls = "", attrs = "", name, time, dial }) {
+  return `<button class="act-btn ${cls}" type="button" ${attrs}><span class="mini" style="${dial}"><span class="name">${escapeHtml(name)}</span></span><span class="time">${escapeHtml(String(time ?? ""))}</span></button>`;
 }
 
 function exertionHTML(p) {
@@ -1350,6 +1360,19 @@ map.onCut = (id, point, type) => { if (combat.cutWall(id, point, type)) sound.bl
 map.onErase = (id) => { if (combat.eraseWall(id)) sound.blip?.(330); };
 combat.on((event) => {
   if (event.type === "terrain") { map.refreshTerrain(); app.sig = ""; }
+  // Begin Combat holsters owned guns on its own: the party roster records it
+  // (so a mid-fight delivery doesn't undo it).
+  if (event.type === "begin" && ENCOUNTER && host) {
+    const roster = readRoster();
+    let changed = false;
+    for (const [unitId, pid] of Object.entries(ENCOUNTER.seats || {})) {
+      const fighter = combat.unit(unitId)?.character;
+      if (!fighter || !roster[pid]) continue;
+      roster[pid].worn = fighter.worn ? { ...fighter.worn } : undefined;
+      changed = true;
+    }
+    if (changed) writeRoster(roster);
+  }
   // Armor put on / taken off mid-fight: the party roster records it too.
   if (event.type === "armor") {
     sound.blip?.(520);

@@ -23,7 +23,7 @@ import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headi
 import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear } from "./terrain.js";
 import { DOOR_SECONDS, hasWalls, crossings, addWall, removeWall, cutOpening, addRoom } from "./walls.js";
 import { armorTrack, hitArmor, ARMOR_SLOTS } from "./armor.js";
-import { wornArmor, holsteredGuns, ammoItem, wearItem } from "./shop.js";
+import { wornArmor, holsteredGuns, ammoItem, wearItem, autoHolster } from "./shop.js";
 
 const EPS = 1e-9;
 const PHASES = ["preparation", "execution", "recovery"];
@@ -297,6 +297,8 @@ export class Combat {
         c.exertion.max = exertionMax(c);
         c.exertion.current = Math.max(0, Math.min(c.exertion.current ?? c.exertion.max, c.exertion.max));
       } else restoreFighter(c);
+      // Guns already owned start the fight holstered (free hips only).
+      autoHolster(c);
       Object.assign(unit, freshCombatFields(), { pos: unit.pos, facing: unit.facing });
       // Remember the start, so Reset Combat (a rematch) can put it back.
       unit.startVitals = { hp: { ...c.hp }, exertion: c.exertion.current };
