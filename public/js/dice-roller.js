@@ -327,8 +327,15 @@ function visualFor(spec) {
 
 // fuseGroups (optional, Vector Abilities): one key per die; only dice with the
 // same key fuse, and a null key never fuses. Without it every die can fuse.
-function matchingPairs(results, fuseGroups = null) {
+// partners (optional): unfused dice from an earlier throw, [{ group, value }].
+// A new die can pair with one (index -1 - its place); two partners never pair.
+function matchingPairs(results, fuseGroups = null, partners = []) {
   const groups = new Map();
+  partners.forEach(({ group, value }, j) => {
+    const key = `${group}:${value}`;
+    if (!groups.has(key)) groups.set(key, { value, indices: [] });
+    groups.get(key).indices.push(-1 - j);
+  });
   results.forEach((value, index) => {
     const group = fuseGroups ? fuseGroups[index] : "";
     if (group == null) return;
@@ -339,10 +346,24 @@ function matchingPairs(results, fuseGroups = null) {
   const pairs = [];
   groups.forEach(({ value, indices }) => {
     for (let offset = 0; offset + 1 < indices.length; offset += 2) {
+      if (indices[offset] < 0 && indices[offset + 1] < 0) continue;
       pairs.push({ indices: [indices[offset], indices[offset + 1]], sourceValue: value, value: value * 2 });
     }
   });
   return pairs;
+}
+
+// Fade a die out from how see-through each part already is (the glass body
+// starts at 0.22). Fading every part from 1 made the glass turn solid and
+// milky for a moment, hiding the lines behind it, before it faded.
+function fadeGroup(group, amount) {
+  group.traverse((child) => {
+    const m = child.material;
+    if (!m) return;
+    m.userData.baseOpacity ??= m.opacity;
+    m.transparent = true;
+    m.opacity = m.userData.baseOpacity * amount;
+  });
 }
 
 function fusedResultVisual(value) {
@@ -480,8 +501,10 @@ export class PhysicalDiceRoller {
   // this one (Dice Explosions!), so fused dice stay lit instead of fading.
   // carryFused: this throw follows one like that; the fused dice from it are
   // still on the table while the new dice roll in.
-  rollPool({ sides, title, subtitle, onResolved, onSettled, anchor, fusion = true, damage = false, colors = null, fuseGroups = null, holdFused = null, carryFused = false }) {
+  // fusePartners: unfused dice already in the pool a new die may fuse with.
+  rollPool({ sides, title, subtitle, onResolved, onSettled, anchor, fusion = true, damage = false, colors = null, fuseGroups = null, holdFused = null, carryFused = false, fusePartners = [] }) {
     this.fuseGroups = fuseGroups;
+    this.fusePartners = fusePartners || [];
     this.holdFused = holdFused;
     this.carry = carryFused ? this.lastFused || [] : [];
     this.lastFused = [];
@@ -602,6 +625,7 @@ export class PhysicalDiceRoller {
       fusion,
       pool,
       fuseGroups: pool ? this.fuseGroups || null : null,
+      fusePartners: pool ? this.fusePartners || [] : [],
       holdFused: pool ? this.holdFused || null : null,
       hold: false,
       fusionPairs: [],
@@ -678,10 +702,7 @@ export class PhysicalDiceRoller {
       v.material.color.setHSL((t / 850) % 1, 0.88, 0.58);
       v.material.emissive.setHSL((t / 850 + 0.16) % 1, 0.92, 0.42);
       const age = this.active.resolved ? time - this.active.resolvedAt : 0;
-      if (age > 1380 && !this.active.hold) {
-        const opacity = Math.max(0, 1 - (age - 1380) / 420);
-        v.group.traverse((child) => { if (child.material) { child.material.transparent = true; child.material.opacity = opacity; } });
-      }
+      if (age > 1380 && !this.active.hold) fadeGroup(v.group, Math.max(0, 1 - (age - 1380) / 420));
     }
     this.renderer.render(this.scene, this.camera);
     if (this.active) this.frame = requestAnimationFrame((nextTime) => this.tick(nextTime));
@@ -717,9 +738,10 @@ export class PhysicalDiceRoller {
       return item.winningFace.value;
     });
     if (this.active.fusion) {
-      this.active.fusionPairs = matchingPairs(this.active.results, this.active.fuseGroups).map((pair) => {
-        const first = this.active.dice[pair.indices[0]];
+      this.active.fusionPairs = matchingPairs(this.active.results, this.active.fuseGroups, this.active.fusePartners).map((pair) => {
+        // A die fusing with one already in the pool fuses where it landed.
         const second = this.active.dice[pair.indices[1]];
+        const first = this.active.dice[pair.indices[0]] || second;
         const midpoint = first.visual.group.position.clone().add(second.visual.group.position).multiplyScalar(0.5);
         midpoint.y = Math.max(0.82, midpoint.y + 0.5);
         return {
@@ -760,15 +782,7 @@ export class PhysicalDiceRoller {
       const pulse = 1 + Math.sin(age / 85) * 0.12;
       item.winningFace.label.scale.setScalar(VECTOR_DICE&&!topTwo.has(index)?1:age < 1350 ? 1.16 * pulse : 1.08);
       item.winningFace.label.material.blending = THREE.AdditiveBlending;
-      if (age > 1420) {
-        const opacity = Math.max(0, 1 - (age - 1420) / 360);
-        item.visual.group.traverse((child) => {
-          if (child.material) {
-            child.material.transparent = true;
-            child.material.opacity = opacity;
-          }
-        });
-      }
+      if (age > 1420) fadeGroup(item.visual.group, Math.max(0, 1 - (age - 1420) / 360));
     }
 
     for (const pair of this.active.fusionPairs) {
@@ -776,6 +790,7 @@ export class PhysicalDiceRoller {
       const eased = 1 - (1 - progress) ** 3;
       pair.indices.forEach((diceIndex, pairIndex) => {
         const item = this.active.dice[diceIndex];
+        if (!item) return; // the partner already in the pool isn't on the table
         if (age < 430) {
           item.visual.group.visible = true;
           item.visual.group.position.lerpVectors(pair.starts[pairIndex], pair.midpoint, eased);
@@ -800,15 +815,7 @@ export class PhysicalDiceRoller {
         pair.visual.material.color.setHSL((birth / 850) % 1, 0.88, 0.58);
         pair.visual.material.emissive.setHSL((birth / 850 + 0.16) % 1, 0.92, 0.42);
         pair.visual.group.rotation.y += 0.055;
-        if (age > 1380 && !this.active.hold) {
-          const opacity = Math.max(0, 1 - (age - 1380) / 420);
-          pair.visual.group.traverse((child) => {
-            if (child.material) {
-              child.material.transparent = true;
-              child.material.opacity = opacity;
-            }
-          });
-        }
+        if (age > 1380 && !this.active.hold) fadeGroup(pair.visual.group, Math.max(0, 1 - (age - 1380) / 420));
       }
     }
 

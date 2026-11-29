@@ -1329,7 +1329,7 @@ export class Combat {
       const fusedNow = run.fused.slice(run.fusedLogged || 0);
       run.fusedLogged = run.fused.length;
       if (fusedNow.length) {
-        this.log(`${who.name}: Die Fusion! ${fusedNow.map((f) => `${f.from}+${f.from} → ${f.value}`).join(", ")}`, { kind: "roll", unitId: who.id });
+        this.log(`${who.name}: Die Fusion! ${fusedNow.map((f) => `${f.from}+${f.from} → ${f.value}${f.withPool ? " (with a die already in the pool)" : ""}`).join(", ")}`, { kind: "roll", unitId: who.id });
         this.emit({ type: "fusion", unitId: who.id, fused: fusedNow });
       }
       if (run.pending) {

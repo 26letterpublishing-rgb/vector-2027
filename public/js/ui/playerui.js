@@ -6,7 +6,7 @@ import { ATTRIBUTE_NAMES } from "../engine/config.js";
 import { attributeCardData } from "../engine/attributeinfo.js";
 import { checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, corePenalty, exertionMax, rollingDice } from "../engine/rules.js";
-import { newDiceRun, addThrow, hasAbility, abilityInfo } from "../engine/abilities.js";
+import { newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners } from "../engine/abilities.js";
 import { ATTRIBUTE_COLORS } from "./attrcolors.js";
 import { spinDice } from "./die3d.js";
 import { sound } from "./sound.js";
@@ -434,6 +434,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller }) {
         sides, fusion: fuses, fuseGroups: fuses ? sides.map(() => check.attr) : null, title: throwTitle(),
         holdFused: (results) => Boolean(addThrow(JSON.parse(JSON.stringify(run)), c, results).pending),
         carryFused: run.throws.length > 0,
+        fusePartners: fusePartners(run, c),
         subtitle: run.throws.length ? `Dice Explosion! ${poolText(sides)} sprouted` : describe,
         onResolved: (results) => { $("diceRollTitle").textContent = `${title} ${total(peek(results))}`; },
         onSettled: (results) => {

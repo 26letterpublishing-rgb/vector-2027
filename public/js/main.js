@@ -16,7 +16,7 @@ import {
   makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating, coreMarksLost,
   attributeDice, corePenalty, exertionMax, capDamage, canAim, gunTiming, drawSecondsOf, reloadSecondsOf, phaseShareOff,
 } from "./engine/rules.js";
-import { hasAbility, abilityInfo } from "./engine/abilities.js";
+import { hasAbility, abilityInfo, fusePartners } from "./engine/abilities.js";
 import { createBoard, hexCenter, sameHex, clampArena, ARENA_PRESETS, ARENA_LIMITS, arenaPreset } from "./engine/hexgrid.js";
 import { HexMap } from "./ui/map.js";
 import { ringSVG, rotationFor, markIconSVG, isUrgent } from "./ui/rings.js";
@@ -426,6 +426,7 @@ function maybeStartRoll() {
     // Dice Explosions!: fused dice stay on the table while the new dice roll in.
     holdFused: spec.damage ? null : (results) => Boolean(combat.checkRun(results, true).pending),
     carryFused: Boolean(spec.sprouts),
+    fusePartners: spec.sprouts ? fusePartners(p.diceRun, roller_) : [],
     damage: Boolean(spec.damage),
     colors: diceColorsOn() ? colorsForRoll(spec) : null, // Settings > Dice colors
     title,

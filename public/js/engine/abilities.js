@@ -99,43 +99,60 @@ export { dieUp, rollingDice };
 // (Jason: checks only, not damage). `owners` names the Attribute each die
 // belongs to (null for an Exertion d12, which never fuses or explodes).
 //
-// Each throw of the dice is settled on its own:
+// Each throw of the dice is settled as it lands:
 //   1. Matching dice of an Attribute with Die Fusion fuse in pairs into one
 //      die worth both (like Spaceship Architect: once; a fused die never fuses
-//      again).
+//      again). A newly thrown die can also fuse with a die already in the
+//      pool that hasn't fused (Jason: "sprouted dice can fuse with other dice
+//      in the pool that are not fused to other dice"). Waiting dice pair
+//      first, then the new dice in order.
 //   2. Every die showing its max, of an Attribute with Dice Explosions!,
 //      sprouts a die one size bigger, fused or not (Jason: two d6s on 6 fuse
 //      into a 12 and add 2d8). The sprouted dice are thrown next, while the
-//      fused die is still on screen, and can fuse among themselves and
-//      explode again.
-// `values` is the pool the check keeps its top two from.
+//      fused die is still on screen, and can fuse and explode again.
+// `values` is the pool the check keeps its top two from (fused dice, then
+// the unfused ones); `loose` the unfused dice, [{ attr, value }].
 export function newDiceRun(sides, owners) {
-  return { values: [], throws: [], fused: [], pending: { sides: [...sides], owners: [...owners] } };
+  return { values: [], loose: [], throws: [], fused: [], pending: { sides: [...sides], owners: [...owners] } };
+}
+
+// The unfused dice waiting in the pool that a new die of this Attribute could
+// still fuse with (for the 3D dice): [{ group: attr, value }].
+export function fusePartners(run, character) {
+  return (run?.loose || []).filter((d) => d.attr && hasAbility(character, "fusion", d.attr)).map((d) => ({ group: d.attr, value: d.value }));
 }
 
 export function addThrow(run, character, results) {
   const { sides, owners } = run.pending;
+  run.loose ||= [];
   const fusedIdx = new Set();
+  const usedLoose = new Set();
   if (character) {
+    // Waiting dice first (marked -1 - their place in `loose`), then the new ones.
     const groups = new Map();
-    results.forEach((v, i) => {
-      const attr = owners[i];
+    const add = (attr, v, ref) => {
       if (!attr || !hasAbility(character, "fusion", attr)) return;
       const key = `${attr}:${v}`;
       if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(i);
-    });
-    for (const idx of groups.values()) {
-      for (let k = 0; k + 1 < idx.length; k += 2) {
-        fusedIdx.add(idx[k]); fusedIdx.add(idx[k + 1]);
-        run.fused.push({ attr: owners[idx[k]], from: results[idx[k]], value: results[idx[k]] * 2 });
-        run.values.push(results[idx[k]] * 2);
+      groups.get(key).push(ref);
+    };
+    run.loose.forEach((d, j) => add(d.attr, d.value, -1 - j));
+    results.forEach((v, i) => add(owners[i], v, i));
+    for (const refs of groups.values()) {
+      for (let k = 0; k + 1 < refs.length; k += 2) {
+        const [a, b] = [refs[k], refs[k + 1]];
+        if (a < 0 && b < 0) continue; // two waiting dice never match (they'd have fused already)
+        for (const r of [a, b]) (r < 0 ? usedLoose : fusedIdx).add(r < 0 ? -1 - r : r);
+        const value = b >= 0 ? results[b] : results[a];
+        const attr = b >= 0 ? owners[b] : owners[a];
+        run.fused.push({ attr, from: value, value: value * 2, withPool: a < 0 });
       }
     }
   }
+  run.loose = run.loose.filter((_, j) => !usedLoose.has(j));
   const next = { sides: [], owners: [] };
   results.forEach((v, i) => {
-    if (!fusedIdx.has(i)) run.values.push(v);
+    if (!fusedIdx.has(i)) run.loose.push({ attr: owners[i], value: v });
     // A die at its max still explodes when it fused (Jason: 2d6 both on 6
     // fuse into a 12, and 2d8 are added to the pool).
     const attr = owners[i];
@@ -145,6 +162,7 @@ export function addThrow(run, character, results) {
     }
   });
   run.throws.push({ sides: [...sides], results: [...results] });
+  run.values = [...run.fused.map((f) => f.value), ...run.loose.map((d) => d.value)];
   run.pending = next.sides.length ? next : null;
   return run;
 }

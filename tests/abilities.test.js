@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  UNIVERSAL, ballsAt, lottery, drawAbilities, abilityInfo, newDiceRun, addThrow, replayRun, checkOwners, dieUp,
+  UNIVERSAL, ballsAt, lottery, drawAbilities, abilityInfo, newDiceRun, addThrow, replayRun, checkOwners, dieUp, fusePartners,
 } from "../public/js/engine/abilities.js";
 import { rollingDice, makeDuelFighter } from "../public/js/engine/rules.js";
 import { dicePoolForRating } from "../public/js/engine/dice.js";
@@ -79,6 +79,23 @@ test("Dice Explosions!: a max die sprouts one size bigger, joins the pool, and c
   assert.ok(replayRun(c, [10, 8, 12], ["REA", "REA", null], [[10, 3, 12], [12], [7]]));
   assert.equal(replayRun(c, [10, 8, 12], ["REA", "REA", null], [[10, 3, 12]]), null, "unfinished explosions are refused");
   assert.equal(replayRun(c, [10, 8, 12], ["REA", "REA", null], [[11, 3, 12]]), null, "an impossible die is refused");
+});
+
+test("a sprouted die fuses with an unfused die already in the pool", () => {
+  const c = withRatings({ DEX: 16 }, ["fusion:DEX", "explode:DEX"]);
+  const run = newDiceRun([6, 6, 12], ["DEX", "DEX", null]);
+  addThrow(run, c, [3, 6, 3]);
+  assert.deepEqual(run.pending.sides, [8]);
+  assert.deepEqual(run.values, [3, 6, 3], "the Exertion 3 never fuses");
+  assert.deepEqual(fusePartners(run, c), [{ group: "DEX", value: 3 }, { group: "DEX", value: 6 }]);
+  addThrow(run, c, [3]);
+  assert.deepEqual(run.values.sort((a, b) => b - a), [6, 6, 3], "d6 3 + sprouted d8 3 → 6; the d6 6 and Exertion 3 stay");
+  assert.equal(run.fused[0].withPool, true);
+  // A fused die is out: only one waiting die of a value can take a new match.
+  const r2 = newDiceRun([6, 6, 6], ["DEX", "DEX", "DEX"]);
+  addThrow(r2, c, [6, 6, 2]);
+  addThrow(r2, c, [2, 2]);
+  assert.deepEqual(r2.values.sort((a, b) => b - a), [12, 4, 2], "6+6 → 12; the 2 waiting pairs with the first new 2; the last 2 stays");
 });
 
 test("fused max dice still explode (2d6 on 6 → a 12, plus 2d8); Aim's PER dice follow PER", () => {

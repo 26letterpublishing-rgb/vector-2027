@@ -1731,9 +1731,18 @@ agreed with every default I proposed, plus his changes noted below.
     pair fuses into a 12 *and* each 6 sprouts a d8. The fused die stays lit
     on the table while the new dice roll in, and stays for any later
     explosions too.
-  - Claude Code's call (still open): dice from different throws don't fuse
-    with each other (a 3 from the first throw and a 3 on a sprouted d8 stay
-    separate). This keeps the fusion animation inside one throw.
+  - Jason: "sprouted dice can fuse with other dice in the pool that are not
+    fused to other dice." A 3 left over from the first throw and a 3 on a
+    sprouted d8 fuse into a 6. The dice waiting in the pool pair first, then
+    the new dice in order. On screen, the new die turns into the fused die
+    where it landed. The history says "(with a die already in the pool)".
+
+## Dice fade without the milky flash (2026-11-28)
+- Jason: "as the die settles, the background lines fade out, but then they
+  fade in". At the end of each roll the dice faded from fully solid, not
+  from their own see-through glass (0.22). So the glass turned milky for a
+  moment and hid the lines behind it. Each part of a die now fades from its
+  own opacity. (dice-roller.js: small change, same look otherwise.)
   - Mastery! also makes Punch damage bigger (it rolls the STR dice) and
     the PER dice Aim adds. Weapon damage dice aren't Attribute dice, so they
     don't change.
