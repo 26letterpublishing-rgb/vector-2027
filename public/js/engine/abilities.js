@@ -178,6 +178,45 @@ SKILL_ABILITIES.jidohanbaiki = {
   sources: [{ rating: "INT", balls: { 6: 1, 8: 2, 10: 4, 12: 8 } }, { skill: "Gambling", balls: { 3: 1, 4: 2, 5: 4 } }],
   text: "Tap this Ability on your Abilities tab to look inside the machine: every ball in your lottery, by colour and icon. At a Milestone, your three draws drop out of its chutes.",
 };
+// Lock-On (Jason, 2026-11-29): lock offered Abilities at a Milestone; each
+// stays in its slot at every Milestone until it's taken or unlocked (up to
+// three, one per slot: Jason).
+SKILL_ABILITIES["lock-on"] = {
+  title: "Lock-On", attr: "INT", requires: {},
+  sources: [{ rating: "INT", balls: { 4: 1, 5: 2, 6: 4, 7: 8 } }, { skill: "Mechanics", balls: { 2: 1, 3: 2, 4: 4 } }],
+  text: "At a Milestone, lock any of the offered Abilities (🔒). Each stays in its slot at every Milestone until you take it or unlock it.",
+};
+
+// A Milestone's three offers with Lock-On: locked slots keep their Ability
+// (character.lockedAbilities = { slot: id }), the others are drawn.
+// Returns { options: [id], locked: [slot index] }.
+export function drawWithLocks(character, rng = Math.random, n = 3) {
+  const locks = ownsAbility(character, "lock-on") ? character.lockedAbilities || {} : {};
+  const keep = Object.entries(locks).filter(([, id]) => id && !ownsAbility(character, id) && abilityInfo(id).kind);
+  const lockedIds = keep.map(([, id]) => id);
+  const shadow = { ...character, abilities: [...(character.abilities || []), ...lockedIds.map((id) => ({ id, name: id }))] };
+  const fresh = drawAbilities(shadow, rng, n);
+  const options = [];
+  const locked = [];
+  for (let slot = 0; slot < n; slot += 1) {
+    const mine = keep.find(([s]) => Number(s) === slot);
+    if (mine) { locked.push(options.length); options.push(mine[1]); }
+    else if (fresh.length) options.push(fresh.shift());
+  }
+  return { options, locked };
+}
+
+// The locks a player leaves after a Milestone: the slots they locked
+// (up to one per slot), minus the Ability they took.
+export function locksFrom(options, slots, pick) {
+  const out = {};
+  for (const s of Array.isArray(slots) ? slots : []) {
+    const slot = Number(s);
+    const id = options?.[slot];
+    if (Number.isInteger(slot) && id && id !== pick) out[slot] = id;
+  }
+  return out;
+}
 export const SHOWSTOPPER = { min: 1, max: 1.5, step: 0.1 };
 export const clampShowstopper = (v) => Math.min(SHOWSTOPPER.max, Math.max(SHOWSTOPPER.min, Math.round((Number(v) || 1) * 10) / 10));
 export const QUICK_CHANGE_SECONDS = 5;
@@ -227,6 +266,7 @@ const CARD_RULES = {
   "mega-melee": ["Spend Exertion before melee damage", "Its own multiplier: +0.5 per point", "Stacks · Punch and blades"],
   stagger: ["Critical Melee hits stagger", "Target's stopwatch stops for 2 s", "Punch and blades"],
   poise: ["1 Poise point per 2 Composure", "Ignore a Stagger or an interrupt", "Or cancel the phase multiplier on a failed Dodge"],
+  "lock-on": ["Lock offered Abilities (🔒)", "They stay in their slot", "Until you take or unlock them"],
   jidohanbaiki: ["See your lottery as balls", "Tap it on your Abilities tab", "Milestones drop from its chutes"],
   anticipation: ["Decision starts filling", "as soon as you're in Recovery", "Act the moment Recovery ends"],
   "anticipation-2": ["Decision starts filling", "already in Execution", "Needs Anticipation"],

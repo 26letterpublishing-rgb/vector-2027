@@ -16,7 +16,7 @@ import {
   makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating, coreMarksLost,
   attributeDice, corePenalty, exertionMax, capDamage, canAim, gunTiming, drawSecondsOf, reloadSecondsOf, phaseShareOff,
 } from "./engine/rules.js";
-import { hasAbility, abilityInfo, fusePartners, poiseMax, STAGGER_SECONDS, drawAbilities, SPRINT, rerollCost, ownsAbility, QUICK_CHANGE_SECONDS, lottery } from "./engine/abilities.js";
+import { hasAbility, abilityInfo, fusePartners, poiseMax, STAGGER_SECONDS, drawWithLocks, SPRINT, rerollCost, ownsAbility, QUICK_CHANGE_SECONDS, lottery } from "./engine/abilities.js";
 import { openVendingMachine } from "./ui/vending.js";
 // Move and Sprint pick a hex the same way.
 const isMoveId = (id) => id === "move" || id === "sprint";
@@ -2444,8 +2444,9 @@ function bindAnimations(root) {
     else if (what === "milestone" && app.endless) {
       const state = app.endless;
       const n = ++state.n;
-      showMilestoneCard(state.c, { n, options: drawAbilities(state.c) }, {
-        onPick: (pick) => { takeReward(state, n, pick); renderSheet(); },
+      const drawn = drawWithLocks(state.c);
+      showMilestoneCard(state.c, { n, ...drawn }, {
+        onPick: (pick, locks) => { takeReward(state, n, pick, { options: drawn.options, locks }); renderSheet(); },
         onLater: () => { state.n -= 1; renderSheet(); }, // closed without choosing: try again
       });
     }
@@ -3464,7 +3465,7 @@ function checkMilestones(c) {
       // Already chosen (e.g. on another device) by the time it's this card's turn?
       if (!lobbyClient.character?.pendingMilestones?.some((m) => m.n === entry.n)) { done(); return; }
       showMilestoneCard(lobbyClient.character, entry, {
-        onPick: (pick) => { lobbyClient.chooseMilestone(entry.n, pick); done(); },
+        onPick: (pick, locks) => { lobbyClient.chooseMilestone(entry.n, pick, locks); done(); },
         onLater: () => { app.milestoneLater = true; done(); app.sig = ""; },
       });
     });

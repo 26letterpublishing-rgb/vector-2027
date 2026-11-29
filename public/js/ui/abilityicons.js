@@ -25,6 +25,9 @@ const ICONS = {
   jidohanbaiki: svg(`<rect x="14" y="4" width="36" height="56" rx="5" fill="currentColor" fill-opacity=".15"/><rect x="18" y="12" width="28" height="24" rx="3"/>
     <circle cx="24" cy="30" r="3" fill="currentColor"/><circle cx="32" cy="31" r="3" fill="currentColor"/><circle cx="40" cy="30" r="3" fill="currentColor"/><circle cx="28" cy="24" r="3" fill="currentColor"/><circle cx="36" cy="24" r="3" fill="currentColor"/><circle cx="32" cy="18" r="3" fill="currentColor"/>
     <path d="M18 8h28" stroke-width="2.5"/><path d="M19 44h6M29 44h6M39 44h6" stroke-width="4"/><path d="M18 52h28" stroke-width="2"/>`),
+  // Lock-On: a padlock inside a targeting reticle.
+  "lock-on": svg(`<circle cx="32" cy="32" r="26" stroke-dasharray="6 5"/><path d="M32 2v8M32 54v8M2 32h8M54 32h8" stroke-width="2.5"/>
+    <rect x="20" y="30" width="24" height="18" rx="3" fill="currentColor" fill-opacity=".3"/><path d="M25 30v-6a7 7 0 0 1 14 0v6"/><circle cx="32" cy="38" r="2.5" fill="currentColor"/><path d="M32 40v4"/>`),
   // Anticipation: a pie already filling, with an eye.
   anticipation: svg(`<circle cx="32" cy="34" r="22"/><path d="M32 34V12A22 22 0 0 1 52 42z" fill="currentColor" fill-opacity=".35"/><path d="M18 34c4-6 9-9 14-9s10 3 14 9c-4 6-9 9-14 9s-10-3-14-9z"/><circle cx="32" cy="34" r="3" fill="currentColor"/>`),
   // Anticipation II: the pie further along, with a double chevron.

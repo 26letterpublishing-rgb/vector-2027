@@ -330,7 +330,10 @@ export function showMilestoneCard(character, entry, handlers) {
   milestoneCards(character, entry, handlers);
 }
 
-function milestoneCards(character, { n, options }, { onPick, onLater = () => {} }) {
+function milestoneCards(character, { n, options, locked = [] }, { onPick, onLater = () => {} }) {
+  // Lock-On (Ability): a 🔒 on each card keeps it in its slot next Milestone.
+  const canLock = ownsAbility(character, "lock-on");
+  const locks = new Set(canLock ? locked : []);
   const color = "#ffcf42";
   const title = "MILESTONE COMPLETE!";
   let k = 0;
@@ -352,7 +355,9 @@ function milestoneCards(character, { n, options }, { onPick, onLater = () => {} 
           ${options.length ? `<div class="ability-cards">${options.map((id, i) => {
             const a = abilityInfo(id);
             const color = ATTRIBUTE_COLORS[a.attr] || "#ffcf42";
-            return `<button type="button" class="ability-pick" data-pick="${escapeHtml(id)}" style="--ab:${color};--i:${i}" title="${escapeHtml(a.text)}">
+            const on = locks.has(i);
+            return `<button type="button" class="ability-pick${on ? " locked" : ""}" data-pick="${escapeHtml(id)}" style="--ab:${color};--i:${i}" title="${escapeHtml(a.text)}">
+              ${canLock ? `<span class="ability-lock" role="switch" tabindex="0" data-lock="${i}" aria-checked="${on}" aria-label="Lock ${escapeHtml(a.name)} for next Milestone" title="Lock-On: keep this card in its slot">${on ? "🔒" : "🔓"}</span>` : ""}
               <span class="ability-pick-tag">${escapeHtml(a.tag || "Ability")}</span>
               <span class="ability-pick-icon">${abilityIcon(a.kind)}</span>
               <b class="ability-pick-name">${escapeHtml(a.name)}</b>
@@ -368,10 +373,25 @@ function milestoneCards(character, { n, options }, { onPick, onLater = () => {} 
         <p class="fine">You can close this and choose later; it waits for you.</p>
       </div>
     </div>`, { onClose: () => { if (!picked) onLater(); } });
+  layer.querySelectorAll("[data-lock]").forEach((el) => {
+    const toggle = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const i = Number(el.dataset.lock);
+      if (locks.has(i)) locks.delete(i); else locks.add(i);
+      const on = locks.has(i);
+      el.textContent = on ? "🔒" : "🔓";
+      el.setAttribute("aria-checked", String(on));
+      el.closest(".ability-pick").classList.toggle("locked", on);
+      sound.blip?.(on ? 660 : 440);
+    };
+    el.addEventListener("click", toggle);
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") toggle(e); });
+  });
   layer.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => {
     picked = true;
     sound.unlockFanfare();
-    onPick(b.dataset.pick);
+    onPick(b.dataset.pick, [...locks]);
     close();
   }));
   sound.raiseChime();

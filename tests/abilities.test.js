@@ -580,6 +580,51 @@ test("Jidōhanbaiki: INT + Gambling balls", () => {
   assert.equal(abilityInfo("jidohanbaiki").tag, "INT · Gambling");
 });
 
+test("Lock-On: INT + Mechanics balls", () => {
+  const c = withRatings({ INT: 6 });
+  c.skills = { Mechanics: 3 };
+  assert.equal(lottery(c).find((e) => e.id === "lock-on").balls, 4 + 2);
+  const top = withRatings({ INT: 12 });
+  top.skills = { Mechanics: 6 };
+  assert.equal(lottery(top).find((e) => e.id === "lock-on").balls, 8 + 4);
+  assert.equal(abilityInfo("lock-on").tag, "INT · Mechanics");
+});
+
+test("Lock-On: locked Abilities keep their slot; the rest are drawn without them", async () => {
+  const { drawWithLocks, locksFrom } = await import("../public/js/engine/abilities.js");
+  const c = withRatings({ INT: 16, STR: 16, AGI: 16, END: 16 }, ["lock-on"]);
+  c.skills = { Mechanics: 4, Gambling: 5 };
+  c.lockedAbilities = { 1: "jidohanbaiki" };
+  for (let i = 0; i < 30; i += 1) {
+    const { options, locked } = drawWithLocks(c);
+    assert.equal(options[1], "jidohanbaiki");
+    assert.deepEqual(locked, [1]);
+    assert.equal(new Set(options).size, options.length, "no Ability twice");
+  }
+  // Without Lock-On the locks do nothing.
+  const plain = { ...c, abilities: [] };
+  assert.deepEqual(drawWithLocks(plain, () => 0.5).locked, []);
+  // Taking a locked Ability ends its lock; the others stay.
+  assert.deepEqual(locksFrom(["a", "b", "c"], [0, 2], "c"), { 0: "a" });
+  assert.deepEqual(locksFrom(["a", "b", "c"], [5, "x"], "xp"), {});
+});
+
+test("Lock-On: the GM keeps a player's locks (one per slot) and drops the one they took", async () => {
+  const { LobbyHost } = await import("../public/js/net/lobby.js");
+  const store = {};
+  globalThis.localStorage ??= { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+  const host = Object.create(LobbyHost.prototype);
+  const c = withRatings({ INT: 10 }, ["lock-on"]);
+  host.characters = { p1: c };
+  host.save = () => {}; host.send = () => {}; host.broadcast = () => {}; host.onChange = () => {};
+  c.pendingMilestones = [{ n: 1, options: ["a", "b", "c"] }];
+  host.chooseMilestone("p1", { n: 1, pick: "xp", locks: [0, 2] });
+  assert.deepEqual(c.lockedAbilities, { 0: "a", 2: "c" });
+  c.pendingMilestones = [{ n: 2, options: ["a", "d", "c"], locked: [0, 2] }];
+  host.chooseMilestone("p1", { n: 2, pick: "xp", locks: [2] });
+  assert.deepEqual(c.lockedAbilities, { 2: "c" }, "unlocking slot 0 ends that lock");
+});
+
 test("saved files keep an Ability's id (its effect) and old placeholder names", () => {
   const c = makeDuelFighter({ id: "pc-x", name: "X", team: "pc", rating: 3 });
   c.abilities = [{ id: "mastery:STR", name: "whatever", milestone: 2 }, { name: "Ability 1", milestone: 1 }];

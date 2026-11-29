@@ -12,7 +12,7 @@
 //                { type: "gift", kind, amount, text } the GM gave you something
 //                { type: "message", text }           a message from the GM
 import { createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName } from "../engine/creation.js";
-import { drawAbilities, abilityInfo, replayRun, ownsAbility } from "../engine/abilities.js";
+import { drawWithLocks, locksFrom, abilityInfo, replayRun, ownsAbility } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS } from "../engine/config.js";
 import { checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, corePenalty, restoreFighter, rollingDice } from "../engine/rules.js";
@@ -238,7 +238,9 @@ export class LobbyHost {
       // Not offered twice: Abilities waiting in an earlier, unanswered milestone stay out.
       const waiting = (c.pendingMilestones || []).flatMap((m) => m.options);
       const shadow = { ...c, abilities: [...(c.abilities || []), ...waiting.map((id) => ({ id, name: id }))] };
-      (c.pendingMilestones ||= []).push({ n, options: drawAbilities(shadow, rng) });
+      // Lock-On: locked Abilities keep their slot.
+      const { options, locked } = drawWithLocks(shadow, rng);
+      (c.pendingMilestones ||= []).push(locked.length ? { n, options, locked } : { n, options });
     }
     this.save();
     this.broadcast();
@@ -246,10 +248,15 @@ export class LobbyHost {
     return n;
   }
 
-  chooseMilestone(playerId, { n, pick }) {
+  chooseMilestone(playerId, { n, pick, locks }) {
     const c = this.characters[playerId];
     const entry = c?.pendingMilestones?.find((m) => m.n === n);
     if (!entry) return;
+    if (pick !== "xp" && !entry.options.includes(pick)) return;
+    if (ownsAbility(c, "lock-on")) {
+      c.lockedAbilities = locksFrom(entry.options, locks, pick);
+      if (!Object.keys(c.lockedAbilities).length) delete c.lockedAbilities;
+    }
     let text;
     if (pick === "xp") {
       c.xp = (c.xp || 0) + n;
@@ -347,7 +354,7 @@ export class LobbyHost {
 
   fromPlayer(playerId, message) {
     if (message.type === "check-result") return this.checkResult(playerId, message);
-    if (message.type === "milestone-choice") return this.chooseMilestone(playerId, { n: Number(message.n), pick: message.pick });
+    if (message.type === "milestone-choice") return this.chooseMilestone(playerId, { n: Number(message.n), pick: message.pick, locks: message.locks });
     if (message.type === "buy") return this.buy(playerId, message.cart);
     if (message.type === "prime") return this.prime(playerId, message);
     if (message.type === "equip") {
@@ -651,8 +658,8 @@ export class LobbyGuest {
   }
 
   // Pick a milestone reward: "xp" or one of the offered abilities.
-  chooseMilestone(n, pick) {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "milestone-choice", n, pick } })
+  chooseMilestone(n, pick, locks = []) {
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "milestone-choice", n, pick, locks } })
       .catch((error) => this.handlers.onError?.(error.message));
   }
 

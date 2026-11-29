@@ -12,7 +12,7 @@ import { ATTRIBUTES, ALL_SKILLS, ATTRIBUTE_NAMES } from "../engine/config.js";
 import { RACES, CLASSES, STARTING_SKILLS, createCharacter } from "../engine/creation.js";
 import { attributeOptions, skillOption, buy } from "../engine/advancement.js";
 import { attributeRating, skillLevel } from "../engine/rules.js";
-import { lottery, drawAbilities, abilityInfo } from "../engine/abilities.js";
+import { lottery, drawWithLocks, locksFrom, ownsAbility, abilityInfo } from "../engine/abilities.js";
 import { ATTRIBUTE_COLORS } from "./attrcolors.js";
 import { abilityIcon } from "./abilityicons.js";
 import { escapeHtml } from "./history.js";
@@ -67,8 +67,13 @@ export function spendXp(state) {
 }
 
 // One Milestone's reward. pickId: an Ability id or "xp".
-export function takeReward(state, n, pickId) {
+// With Lock-On, options + locks (slot indices) set the locks for next time.
+export function takeReward(state, n, pickId, { options, locks } = {}) {
   const c = state.c;
+  if (options && ownsAbility(c, "lock-on")) {
+    c.lockedAbilities = locksFrom(options, locks, pickId);
+    if (!Object.keys(c.lockedAbilities).length) delete c.lockedAbilities;
+  }
   if (pickId === "xp") {
     c.xp = (c.xp || 0) + n;
     const bought = spendXp(state);
@@ -85,8 +90,9 @@ export function takeReward(state, n, pickId) {
 export function fastForward(state, times = 10) {
   for (let i = 0; i < times; i += 1) {
     const n = ++state.n;
-    const options = drawAbilities(state.c);
-    takeReward(state, n, pick([...options, "xp"]));
+    // Locks stay put until their Ability is taken.
+    const { options, locked } = drawWithLocks(state.c);
+    takeReward(state, n, pick([...options, "xp"]), { options, locks: locked });
   }
 }
 

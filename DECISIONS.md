@@ -1870,6 +1870,23 @@ agreed with every default I proposed, plus his changes noted below.
   its romaji and English underneath, and a blip each. The draw lasts about
   3.7 s now so they can land. For now it's part of the Jidōhanbaiki draw.
 
+## Lock-On (2026-11-29)
+- Balls: INT 4: 1 · 5: 2 · 6: 4 · 7: 8 + Mechanics 2: 1 · 3: 2 · 4: 4.
+- Jason: "You can now lock an ability after a Milestone. That ability will
+  remain locked at that slot until unlocked or chosen at a milestone."
+- Jason: the name stays "Lock-On". Up to three locks, one per slot.
+- With Lock-On, each Milestone card has a padlock (🔓/🔒) in its corner.
+  Tapping the padlock locks or unlocks that card without choosing it. A
+  locked card gets a gold frame. Then you choose your reward as usual (an
+  Ability or the XP).
+- At the next Milestone, each locked Ability is back in the same slot (it
+  starts locked). The other slots are drawn as usual, and a locked Ability is
+  never drawn twice. A lock ends when you take that Ability or unlock it;
+  otherwise it carries on, Milestone after Milestone.
+- The GM's computer keeps the locks (`lockedAbilities` on the character) and
+  checks them against the cards it offered. Level Up Endless keeps locks too:
+  ×10 leaves them in place until their Ability is picked.
+
 ## Anticipation and Anticipation II (2026-11-29; first called "Fast thinker")
 | Ability | Balls | Effect |
 |---|---|---|
