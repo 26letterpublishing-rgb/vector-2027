@@ -88,6 +88,20 @@ test("Cart Mart Prime: unlocks at 10 items, 10 Karma a week, deliveries 75% fast
   assert.equal(primeCancel(c, 11).ok, false);
 });
 
+test("Explore Features only: 5-second deliveries are opt-in, and free Karma never leaves in a file", async () => {
+  const { characterFile } = await import("../public/js/engine/charfile.js");
+  const real = { karma: 300 };
+  assert.equal(placeOrder(real, [{ id: "kevlar-vest", qty: 1 }], 0).order.arriveAt, 86400 * 1000, "real games: the normal time");
+  const explore = { name: "John", karma: 9999, exploreFunded: true, items: [{ kind: "Item", name: "Lucky coin", amount: 1 }] };
+  const r = placeOrder(explore, [{ id: "bearkiller", qty: 1 }, { id: "red-hat", qty: 1 }], 1000, undefined, { fixedDeliveryMs: 5000 });
+  assert.ok(r.orders.every((o) => o.arriveAt === 6000));
+  deliverDue(explore, 6000);
+  const saved = characterFile(explore).character;
+  assert.equal(saved.karma, undefined);
+  assert.equal(saved.exploreFunded, undefined);
+  assert.deepEqual(saved.items.map((i) => i.name), ["Lucky coin"], "Cart Mart buys stay in Explore Features");
+});
+
 test("checkout takes Karma and books a delivery; it arrives on the play clock", () => {
   const c = { karma: 5 };
   const r = placeOrder(c, [{ id: "red-hat", qty: 2 }], 10_000, () => "o1");

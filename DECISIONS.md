@@ -1480,6 +1480,17 @@ Jason's five (all PST ammo, 2 Days delivery, damage × Perception):
 - New colours: Silver, Gold, Light Grey and Rainbow (a real rainbow pattern).
   Cart Mart gun cards list the gun's stats.
 
+## Explore Features: 9,999 Karma, 5-second deliveries (2026-11-28)
+Jason: "As an exclusive feature to Explore Features, I want all characters
+to have 9,999 Karma, and deliveries only take 5 seconds. This is ONLY for
+Explore Features and should not in any way affect real games."
+- Each Explore fighter is given 9,999 Karma once (it goes down as they
+  shop) and every package arrives 5 seconds after checkout. Cart Mart shows
+  the normal time struck through next to "5 sec · explore".
+- Real games (room lobby, encounters, players' phones) never use this.
+- Saving an Explore character to a file leaves out the free Karma and
+  everything bought with it, so none of it can reach a real game.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed

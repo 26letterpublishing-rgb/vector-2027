@@ -151,6 +151,9 @@ export function humanTime(sec) {
 }
 // An item's delivery time; Prime members see the normal time struck through.
 function etaHTML(seconds) {
+  // Explore Features: every delivery takes the same few seconds.
+  const fixed = app.adapter.fixedDeliverySeconds;
+  if (fixed) return `<s>${deliveryLabel(seconds)}</s> <b class="cm-prime-eta">${humanTime(fixed)}</b> <span class="cm-prime-mini">explore</span>`;
   if (!isPrime()) return `<b>${deliveryLabel(seconds)}</b>`;
   return `<s>${deliveryLabel(seconds)}</s> <b class="cm-prime-eta">${humanTime(deliveryMs(seconds, true) / 1000)}</b> <span class="cm-prime-mini">prime</span>`;
 }

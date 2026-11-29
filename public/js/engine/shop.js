@@ -161,7 +161,9 @@ export function cartDeliveryMs(cart) {
 
 // Place an order (mutates the character). One order per package.
 // Returns { ok, orders, order (the first) } or { ok: false, error }.
-export function placeOrder(character, cart, nowMs, makeId = () => `ord-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`) {
+// opts.fixedDeliveryMs: every package takes exactly this long (Explore
+// Features only: 5 seconds, so guns can be tried right away).
+export function placeOrder(character, cart, nowMs, makeId = () => `ord-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, opts = {}) {
   const lines = cleanCart(cart);
   if (!lines.length) return { ok: false, error: "Your cart is empty." };
   const total = cartTotal(lines);
@@ -173,7 +175,7 @@ export function placeOrder(character, cart, nowMs, makeId = () => `ord-${Date.no
   const orders = packages.map((p, i) => ({
     id: packages.length > 1 ? `${makeId()}-${i + 1}` : makeId(),
     lines: p.lines.map((l) => ({ id: l.id, name: catalogItem(l.id).name, qty: l.qty, color: l.color })),
-    total: cartTotal(p.lines), placedAt: nowMs, arriveAt: nowMs + deliveryMs(p.seconds, prime),
+    total: cartTotal(p.lines), placedAt: nowMs, arriveAt: nowMs + (opts.fixedDeliveryMs ?? deliveryMs(p.seconds, prime)),
     ...(prime ? { prime: true } : {}),
   }));
   (character.orders ||= []).push(...orders);

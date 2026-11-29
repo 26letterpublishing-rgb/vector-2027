@@ -1537,6 +1537,16 @@ function renderSheet() {
 // Explore Features: each fighter starts with 100 Karma to try Cart Mart, and
 // deliveries run on the real clock, so the whole thing can be tried alone.
 const exploreShop = () => !guest && !ENCOUNTER;
+// Explore Features only (Jason, 2026-11-28: "to test guns"): every fighter
+// has 9,999 Karma and every delivery takes 5 seconds. Real games (lobby,
+// encounters, players' phones) never come through here.
+const EXPLORE_KARMA = 9999;
+const EXPLORE_DELIVERY_MS = 5000;
+function exploreFund(c) {
+  if (!c || !exploreShop() || c.exploreFunded) return;
+  c.karma = EXPLORE_KARMA;
+  c.exploreFunded = true;
+}
 function myShopper(c) {
   if (guest) {
     const me = lobbyClient?.character;
@@ -1562,7 +1572,7 @@ function shopClockMs() {
 function equipmentHTML(c) {
   const shopper = myShopper(c);
   const view = shopper || c;
-  if (shopper && exploreShop()) shopper.karma ??= 100;
+  if (shopper && exploreShop()) exploreFund(shopper);
   const items = view.items || [];
   const orders = [...(view.orders || [])].sort((a, b) => a.arriveAt - b.arriveAt);
   const mine = Boolean(shopper);
@@ -1605,7 +1615,7 @@ function equipmentHTML(c) {
     ${unlocked ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${i.slot}">Wear</button>` : ""}</div>`;
   const otherRow = (i) => `<div class="equip-item">${art(i)}<b>${escapeHtml(i.name)}</b><small>${i.ammo ? `${i.amount} round${i.amount === 1 ? "" : "s"}` : i.amount > 1 ? `×${i.amount}` : ""}${i.kind && i.kind !== "Item" ? ` ${escapeHtml(i.kind)}` : ""}</small></div>`;
   const lockNote = mine && !unlocked ? `<div class="equip-lock">🔒 Armor and holsters are locked during a fight. Change them between fights.</div>` : "";
-  return `<div class="setting"><div>Karma${exploreShop() ? "<small>Explore Features: each fighter starts with 100 Karma to try Cart Mart.</small>" : ""}</div><div><b>${view.karma || 0}</b></div></div>
+  return `<div class="setting"><div>Karma${exploreShop() ? "<small>Explore Features only: every fighter has 9,999 Karma and deliveries take 5 seconds.</small>" : ""}</div><div><b>${view.karma || 0}</b></div></div>
     ${shopper ? `<button type="button" class="cm-shop-btn" data-shop>${cartMartLogoSVG(64)}<span>${cartMartWordmark()}<small>Shop Cart Mart · drone delivery to wherever you are!</small></span></button>` : ""}
     ${orders.length ? `<div class="equip-head">On the way</div>${orders.map((o) => `<div class="equip-order"><span><span class="cm-heli">🚁</span> ${o.lines.map((l) => `${l.color ? `${escapeHtml(l.color)} ` : ""}${escapeHtml(l.name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</span><span data-eta-arrive="${o.arriveAt}">…</span></div>`).join("")}` : ""}
     <div class="equip-head">Wearing</div>
@@ -1633,13 +1643,15 @@ function openShop() {
   const c = sheetUnit()?.character;
   const shopper = myShopper(c);
   if (!shopper) return;
+  exploreFund(shopper);
   openCartMart({
     character: () => (guest ? lobbyClient?.character : shopper),
+    fixedDeliverySeconds: exploreShop() ? EXPLORE_DELIVERY_MS / 1000 : null,
     clockMs: shopClockMs,
     clockRunning: () => (guest ? Boolean(lobbyClient?.clock?.running) : true),
     checkout: (cart) => {
       if (guest) return lobbyClient.buy(cart);
-      const result = placeOrder(shopper, cart, Date.now());
+      const result = placeOrder(shopper, cart, Date.now(), undefined, { fixedDeliveryMs: EXPLORE_DELIVERY_MS });
       if (result.ok) { cartMartOrderPlaced(result.orders); refreshEquipment(); }
       else cartMartError(result.error);
     },

@@ -33,6 +33,13 @@ export function characterFile(character, now = new Date()) {
   delete c.pendingMilestones;
   delete c.orders; // Cart Mart deliveries in the air belong to this room's play clock
   delete c.prime; delete c.primeGoodbye; delete c.primeFeedback; // so does Prime
+  // Explore Features' free 9,999 Karma, and everything bought with it,
+  // never leaves Explore Features (Jason, 2026-11-28).
+  if (c.exploreFunded) {
+    delete c.exploreFunded; delete c.karma; delete c.itemsBought; delete c.worn; delete c.ammoSpent;
+    c.items = (c.items || []).filter((i) => !i.catalogId && !i.ammo);
+    if (!c.items.length) delete c.items;
+  }
   return { format: FILE_FORMAT, version: FILE_VERSION, exportedAt: now.toISOString(), character: c };
 }
 
