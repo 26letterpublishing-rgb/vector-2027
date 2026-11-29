@@ -625,6 +625,44 @@ test("Lock-On: the GM keeps a player's locks (one per slot) and drops the one th
   assert.deepEqual(c.lockedAbilities, { 2: "c" }, "unlocking slot 0 ends that lock");
 });
 
+test("Ban Hammer: INT + Self-Control + Disarm balls", () => {
+  const c = withRatings({ INT: 4 });
+  c.skills = { "Self-Control": 3, Disarm: 2 };
+  assert.equal(lottery(c).find((e) => e.id === "ban-hammer").balls, 2 + 2 + 1);
+  assert.equal(abilityInfo("ban-hammer").tag, "INT · Self-Control · Disarm");
+});
+
+test("Ban Hammer: banned Abilities leave the lottery until nothing else is left", () => {
+  const c = withRatings({ INT: 16 });
+  const ids = lottery(c).map((e) => e.id);
+  c.bannedAbilities = [ids[0], ids[1]];
+  const after = lottery(c).map((e) => e.id);
+  assert.ok(!after.includes(ids[0]) && !after.includes(ids[1]));
+  assert.equal(after.length, ids.length - 2);
+  // Take every other Ability: the banned ones come back.
+  c.abilities = ids.slice(2).map((id) => ({ id, name: id }));
+  assert.deepEqual(lottery(c).map((e) => e.id).sort(), [ids[0], ids[1]].sort());
+});
+
+test("Ban Hammer: bans add up to 10 at most, never the pick; a banned card loses its lock", async () => {
+  const { applyMilestoneMarks, bansLeft, BAN_LIMIT } = await import("../public/js/engine/abilities.js");
+  const c = withRatings({}, ["ban-hammer", "lock-on"]);
+  applyMilestoneMarks(c, ["a", "b", "c"], "b", { bans: ["a", "b", "z"], locks: [0, 2] });
+  assert.deepEqual(c.bannedAbilities, ["a"], "only offered cards, never the one taken");
+  assert.deepEqual(c.lockedAbilities, { 2: "c" }, "the banned card's lock is dropped");
+  c.bannedAbilities = Array.from({ length: 9 }, (_, i) => `x${i}`);
+  applyMilestoneMarks(c, ["d", "e", "f"], "xp", { bans: ["d", "e", "f"] });
+  assert.equal(c.bannedAbilities.length, BAN_LIMIT);
+  assert.equal(bansLeft(c), 0);
+  // Taking a banned Ability later (once it's back) frees its ban.
+  c.abilities.push({ id: "x0", name: "x0" });
+  assert.equal(bansLeft(c), 1);
+  // Without Ban Hammer, bans are ignored.
+  const plain = withRatings({});
+  applyMilestoneMarks(plain, ["a"], "xp", { bans: ["a"] });
+  assert.equal(plain.bannedAbilities, undefined);
+});
+
 test("saved files keep an Ability's id (its effect) and old placeholder names", () => {
   const c = makeDuelFighter({ id: "pc-x", name: "X", team: "pc", rating: 3 });
   c.abilities = [{ id: "mastery:STR", name: "whatever", milestone: 2 }, { name: "Ability 1", milestone: 1 }];

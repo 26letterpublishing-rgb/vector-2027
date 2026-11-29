@@ -221,6 +221,38 @@
 .ability-lock:hover, .ability-lock:focus-visible { filter: none; transform: scale(1.12); outline: none; }
 .ability-pick.locked .ability-lock { filter: none; background: #ffcf42; border-color: #fff3c4; box-shadow: 0 0 14px rgba(255, 207, 66, .8); animation: lockSnap .35s cubic-bezier(.2, 1.8, .4, 1); }
 .ability-pick.locked { border-color: #ffcf42; box-shadow: 0 0 0 2px rgba(255, 207, 66, .35) inset, 0 0 22px rgba(255, 207, 66, .35), 0 10px 24px rgba(0, 0, 0, .5); }
+/* Ban Hammer: a hammer in the other corner; a banned card is cracked, grey
+   and stamped BANNED, and can't be taken. */
+.ability-ban {
+  position: absolute; top: 24px; left: 6px; z-index: 2; display: grid; place-items: center;
+  width: 34px; height: 34px; border-radius: 10px; font-size: 18px; line-height: 1; cursor: pointer;
+  background: rgba(0, 0, 0, .55); border: 1px solid color-mix(in srgb, var(--ab) 45%, transparent);
+  filter: grayscale(.7) opacity(.75); transition: transform .15s, filter .15s, background .15s;
+}
+.ability-ban:hover, .ability-ban:focus-visible { filter: none; transform: rotate(-20deg) scale(1.12); outline: none; }
+.ability-banned-stamp {
+  position: absolute; top: 46%; left: 50%; z-index: 3; translate: -50% -50%; rotate: -18deg; display: none;
+  padding: 4px 12px; border: 3px solid #ff3bd4; border-radius: 6px; color: #ff3bd4; background: rgba(10, 0, 10, .6);
+  font: 900 22px/1 var(--mono); letter-spacing: .12em; pointer-events: none; text-shadow: 0 0 10px rgba(255, 59, 212, .7);
+}
+.ability-pick.banned { cursor: not-allowed; border-color: #5a4a58; background: repeating-linear-gradient(135deg, #120d12 0 10px, #0b080b 10px 20px); box-shadow: none; }
+.ability-pick.banned:hover, .ability-pick.banned:focus-visible { transform: none; box-shadow: none; }
+.ability-pick.banned > :not(.ability-ban):not(.ability-banned-stamp) { filter: grayscale(1) brightness(.45); }
+.ability-pick.banned .ability-ban { filter: none; background: #ff3bd4; border-color: #ffd0f4; }
+.ability-pick.banned .ability-banned-stamp { display: block; animation: banStamp .3s cubic-bezier(.2, 1.8, .4, 1) both; }
+.ability-pick.banned .ability-lock { visibility: hidden; }
+.ability-pick.smash { animation: banSmash .4s ease-out both; }
+@keyframes banSmash { 0% { transform: translateY(0); } 20% { transform: translateY(10px) scale(.94, .9); } 45% { transform: translate(-6px, 0) rotate(-2deg); } 65% { transform: translate(5px, 0) rotate(1.5deg); } 100% { transform: none; } }
+@keyframes banStamp { from { scale: 2.4; opacity: 0; } to { scale: 1; opacity: 1; } }
+.ability-ban.spent { opacity: .3; cursor: not-allowed; }
+.ability-ban.spent:hover { transform: none; filter: grayscale(.7) opacity(.75); }
+.ban-count { margin: 0; color: #ff9ee9; }
+@media (max-width: 560px) {
+  .ability-pick:has(.ability-lock), .ability-pick:has(.ability-ban) { padding-right: 42px; }
+  .ability-pick:has(.ability-lock):has(.ability-ban) { padding-right: 78px; }
+  .ability-pick:has(.ability-ban):not(:has(.ability-lock)) .ability-ban { right: 6px; }
+}
+@media (max-width: 560px) { .ability-ban { top: 50%; translate: 0 -50%; left: auto; right: 42px; width: 30px; height: 30px; font-size: 16px; } }
 @keyframes lockSnap { 0% { transform: scale(1.5) rotate(-14deg); } 100% { transform: none; } }
 @media (max-width: 560px) { .ability-lock { top: 50%; translate: 0 -50%; right: 6px; width: 30px; height: 30px; font-size: 16px; } }
 @keyframes abilityDeal { from { opacity: 0; transform: translateY(40px) rotateY(80deg) scale(.85); } to { opacity: 1; transform: none; } }

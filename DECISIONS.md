@@ -1887,6 +1887,28 @@ agreed with every default I proposed, plus his changes noted below.
   checks them against the cards it offered. Level Up Endless keeps locks too:
   ×10 leaves them in place until their Ability is picked.
 
+## Ban Hammer (2026-11-29)
+- Balls: INT 3: 1 · 4: 2 · 5: 4 + Self-Control 2: 1 · 3: 2 · 4: 4 +
+  Disarm 2: 1 · 3: 2 · 4: 4.
+- Jason: "You can now ban an ability you don't want that comes up during a
+  Milestone. That ability will remain banned until all other abilities have
+  been chosen."
+- Jason's answers: a banned card's slot stays empty this time (no new card is
+  drawn), and you can ban any number of the offered cards.
+- Jason: "Lets limit it to 10 bans max. Just to prevent any future
+  shenanigans." At most 10 Abilities are banned at once. The card shows
+  "🔨 Bans left: N of 10", and the hammer greys out at 0. If a banned
+  Ability comes back and you take it, its ban is freed.
+- With Ban Hammer, each Milestone card has a 🔨 in its corner. Tapping it
+  smashes the card: it shakes, goes grey and is stamped BANNED, and it can't
+  be taken. Tap the hammer again to undo before you choose. Bans are saved
+  when you choose your reward (an Ability or the XP).
+- "Until all other abilities have been chosen": banned Abilities stay out of
+  the lottery while anything else is in it. Once every other Ability in your
+  lottery has been taken, the banned ones come back. They also leave the
+  vending machine's window.
+- With Lock-On too: a banned card can't stay locked (its lock goes away).
+
 ## Anticipation and Anticipation II (2026-11-29; first called "Fast thinker")
 | Ability | Balls | Effect |
 |---|---|---|

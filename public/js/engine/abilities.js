@@ -187,6 +187,36 @@ SKILL_ABILITIES["lock-on"] = {
   text: "At a Milestone, lock any of the offered Abilities (🔒). Each stays in its slot at every Milestone until you take it or unlock it.",
 };
 
+// Ban Hammer (Jason, 2026-11-29): ban any offered Abilities at a Milestone
+// (any number: Jason). A banned card's slot stays empty this time (Jason),
+// and it stays out of the lottery until nothing else is left.
+SKILL_ABILITIES["ban-hammer"] = {
+  title: "Ban Hammer", attr: "INT", requires: {},
+  sources: [
+    { rating: "INT", balls: { 3: 1, 4: 2, 5: 4 } },
+    { skill: "Self-Control", balls: { 2: 1, 3: 2, 4: 4 } },
+    { skill: "Disarm", balls: { 2: 1, 3: 2, 4: 4 } },
+  ],
+  text: "At a Milestone, smash any offered Abilities you don't want (🔨), up to 10 bans in all. They leave your lottery until every other Ability has been chosen.",
+};
+
+// Jason: "Lets limit it to 10 bans max." Banned Abilities you later take
+// (once they're back) free their ban.
+export const BAN_LIMIT = 10;
+export const activeBans = (character) => (character?.bannedAbilities || []).filter((id) => !ownsAbility(character, id));
+export const bansLeft = (character) => Math.max(0, BAN_LIMIT - activeBans(character).length);
+
+// The bans a player adds after a Milestone: offered Abilities only, never
+// the one they took, at most BAN_LIMIT in all. Returns the new ban list.
+export function bansFrom(character, options, bans, pick) {
+  const out = activeBans(character).filter((id) => id !== pick);
+  for (const id of Array.isArray(bans) ? bans : []) {
+    if (out.length >= BAN_LIMIT) break;
+    if (options?.includes(id) && id !== pick && !out.includes(id)) out.push(id);
+  }
+  return out;
+}
+
 // A Milestone's three offers with Lock-On: locked slots keep their Ability
 // (character.lockedAbilities = { slot: id }), the others are drawn.
 // Returns { options: [id], locked: [slot index] }.
@@ -204,6 +234,20 @@ export function drawWithLocks(character, rng = Math.random, n = 3) {
     else if (fresh.length) options.push(fresh.shift());
   }
   return { options, locked };
+}
+
+// After a Milestone choice: save the player's bans (Ban Hammer) and locks
+// (Lock-On) on the character. Bans first; a banned card can't stay locked.
+export function applyMilestoneMarks(c, options, pick, { locks, bans } = {}) {
+  if (ownsAbility(c, "ban-hammer")) {
+    c.bannedAbilities = bansFrom(c, options, bans, pick);
+    if (!c.bannedAbilities.length) delete c.bannedAbilities;
+  }
+  if (ownsAbility(c, "lock-on")) {
+    const banned = new Set(c.bannedAbilities || []);
+    c.lockedAbilities = Object.fromEntries(Object.entries(locksFrom(options, locks, pick)).filter(([, id]) => !banned.has(id)));
+    if (!Object.keys(c.lockedAbilities).length) delete c.lockedAbilities;
+  }
 }
 
 // The locks a player leaves after a Milestone: the slots they locked
@@ -266,6 +310,7 @@ const CARD_RULES = {
   "mega-melee": ["Spend Exertion before melee damage", "Its own multiplier: +0.5 per point", "Stacks · Punch and blades"],
   stagger: ["Critical Melee hits stagger", "Target's stopwatch stops for 2 s", "Punch and blades"],
   poise: ["1 Poise point per 2 Composure", "Ignore a Stagger or an interrupt", "Or cancel the phase multiplier on a failed Dodge"],
+  "ban-hammer": ["Smash offered Abilities (🔨)", "They leave your lottery until all others are chosen", "Up to 10 bans"],
   "lock-on": ["Lock offered Abilities (🔒)", "They stay in their slot", "Until you take or unlock them"],
   jidohanbaiki: ["See your lottery as balls", "Tap it on your Abilities tab", "Milestones drop from its chutes"],
   anticipation: ["Decision starts filling", "as soon as you're in Recovery", "Act the moment Recovery ends"],
@@ -323,7 +368,18 @@ export function ballsAt(kind, rating) {
 
 // Every Ability in this character's lottery right now: [{ id, balls }].
 // (Race and Class pools join here once they have Abilities.)
+// Ban Hammer: banned Abilities (character.bannedAbilities) stay out until
+// nothing else is left in the lottery (Jason: "until all other abilities
+// have been chosen").
 export function lottery(character) {
+  const all = fullLottery(character);
+  const banned = new Set(character?.bannedAbilities || []);
+  if (!banned.size) return all;
+  const open = all.filter((e) => !banned.has(e.id));
+  return open.length ? open : all;
+}
+
+function fullLottery(character) {
   const list = [];
   for (const attr of ATTRIBUTES) {
     const rating = attributeRating(character, attr);

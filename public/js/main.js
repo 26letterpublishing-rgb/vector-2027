@@ -2446,7 +2446,7 @@ function bindAnimations(root) {
       const n = ++state.n;
       const drawn = drawWithLocks(state.c);
       showMilestoneCard(state.c, { n, ...drawn }, {
-        onPick: (pick, locks) => { takeReward(state, n, pick, { options: drawn.options, locks }); renderSheet(); },
+        onPick: (pick, marks) => { takeReward(state, n, pick, { options: drawn.options, ...marks }); renderSheet(); },
         onLater: () => { state.n -= 1; renderSheet(); }, // closed without choosing: try again
       });
     }
@@ -3465,7 +3465,7 @@ function checkMilestones(c) {
       // Already chosen (e.g. on another device) by the time it's this card's turn?
       if (!lobbyClient.character?.pendingMilestones?.some((m) => m.n === entry.n)) { done(); return; }
       showMilestoneCard(lobbyClient.character, entry, {
-        onPick: (pick, locks) => { lobbyClient.chooseMilestone(entry.n, pick, locks); done(); },
+        onPick: (pick, marks) => { lobbyClient.chooseMilestone(entry.n, pick, marks); done(); },
         onLater: () => { app.milestoneLater = true; done(); app.sig = ""; },
       });
     });

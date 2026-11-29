@@ -6,7 +6,7 @@ import { ATTRIBUTE_NAMES } from "../engine/config.js";
 import { attributeCardData } from "../engine/attributeinfo.js";
 import { checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, corePenalty, exertionMax, rollingDice } from "../engine/rules.js";
-import { newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, rerollCost, ownsAbility, lottery } from "../engine/abilities.js";
+import { newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT } from "../engine/abilities.js";
 import { openVendingMachine } from "./vending.js";
 import { abilityIcon } from "./abilityicons.js";
 import { ATTRIBUTE_COLORS } from "./attrcolors.js";
@@ -334,6 +334,11 @@ function milestoneCards(character, { n, options, locked = [] }, { onPick, onLate
   // Lock-On (Ability): a 🔒 on each card keeps it in its slot next Milestone.
   const canLock = ownsAbility(character, "lock-on");
   const locks = new Set(canLock ? locked : []);
+  // Ban Hammer (Ability): a 🔨 smashes a card; it can't be taken and leaves
+  // the lottery. Tap again to undo before choosing.
+  const canBan = ownsAbility(character, "ban-hammer");
+  const bans = new Set();
+  const banRoom = canBan ? bansLeft(character) : 0;
   const color = "#ffcf42";
   const title = "MILESTONE COMPLETE!";
   let k = 0;
@@ -358,6 +363,7 @@ function milestoneCards(character, { n, options, locked = [] }, { onPick, onLate
             const on = locks.has(i);
             return `<button type="button" class="ability-pick${on ? " locked" : ""}" data-pick="${escapeHtml(id)}" style="--ab:${color};--i:${i}" title="${escapeHtml(a.text)}">
               ${canLock ? `<span class="ability-lock" role="switch" tabindex="0" data-lock="${i}" aria-checked="${on}" aria-label="Lock ${escapeHtml(a.name)} for next Milestone" title="Lock-On: keep this card in its slot">${on ? "🔒" : "🔓"}</span>` : ""}
+              ${canBan ? `<span class="ability-ban" role="switch" tabindex="0" data-ban="${escapeHtml(id)}" aria-checked="false" aria-label="Ban ${escapeHtml(a.name)}" title="Ban Hammer: smash this card">🔨</span><span class="ability-banned-stamp" aria-hidden="true">BANNED</span>` : ""}
               <span class="ability-pick-tag">${escapeHtml(a.tag || "Ability")}</span>
               <span class="ability-pick-icon">${abilityIcon(a.kind)}</span>
               <b class="ability-pick-name">${escapeHtml(a.name)}</b>
@@ -370,28 +376,67 @@ function milestoneCards(character, { n, options, locked = [] }, { onPick, onLate
           </div>` : `<p class="fine">No Abilities came up this time. Raising your Attributes and Skills brings Abilities into the draw.</p>`}
           <button type="button" class="milestone-choice xp" data-pick="xp"><span class="xp-shine" aria-hidden="true"></span><b class="xp-big" data-xp-count data-text="+0 XP">+0 XP</b><small>one XP for every milestone so far</small></button>
         </div>
+        ${canBan && options.length ? `<p class="fine ban-count" data-ban-count></p>` : ""}
         <p class="fine">You can close this and choose later; it waits for you.</p>
       </div>
     </div>`, { onClose: () => { if (!picked) onLater(); } });
+  const banCount = layer.querySelector("[data-ban-count]");
+  const showBans = () => {
+    const left = banRoom - bans.size;
+    if (banCount) banCount.textContent = `🔨 Bans left: ${left} of ${BAN_LIMIT}`;
+    layer.querySelectorAll("[data-ban]").forEach((el) => {
+      const off = left <= 0 && !bans.has(el.dataset.ban);
+      el.classList.toggle("spent", off);
+      el.setAttribute("aria-disabled", String(off));
+    });
+  };
+  showBans();
   layer.querySelectorAll("[data-lock]").forEach((el) => {
     const toggle = (e) => {
       e.preventDefault();
       e.stopPropagation();
       const i = Number(el.dataset.lock);
+      if (el.closest(".ability-pick").classList.contains("banned")) return;
       if (locks.has(i)) locks.delete(i); else locks.add(i);
-      const on = locks.has(i);
-      el.textContent = on ? "🔒" : "🔓";
+      setLock(el, locks.has(i));
+      sound.blip?.(locks.has(i) ? 660 : 440);
+    };
+    el.addEventListener("click", toggle);
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") toggle(e); });
+  });
+  function setLock(el, on) {
+    el.textContent = on ? "🔒" : "🔓";
+    el.setAttribute("aria-checked", String(on));
+    el.closest(".ability-pick").classList.toggle("locked", on);
+  }
+  layer.querySelectorAll("[data-ban]").forEach((el) => {
+    const toggle = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const id = el.dataset.ban;
+      const card = el.closest(".ability-pick");
+      if (bans.has(id)) bans.delete(id);
+      else if (bans.size < banRoom) bans.add(id);
+      else { sound.blip?.(200); return; }
+      showBans();
+      const on = bans.has(id);
       el.setAttribute("aria-checked", String(on));
-      el.closest(".ability-pick").classList.toggle("locked", on);
-      sound.blip?.(on ? 660 : 440);
+      card.classList.toggle("banned", on);
+      card.setAttribute("aria-disabled", String(on));
+      // A banned card can't stay locked.
+      const lock = card.querySelector("[data-lock]");
+      if (on && lock) { locks.delete(Number(lock.dataset.lock)); setLock(lock, false); }
+      if (on) { card.classList.remove("smash"); void card.offsetWidth; card.classList.add("smash"); sound.hit({ critical: true }); }
+      else sound.blip?.(520);
     };
     el.addEventListener("click", toggle);
     el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") toggle(e); });
   });
   layer.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => {
+    if (b.classList.contains("banned")) return;
     picked = true;
     sound.unlockFanfare();
-    onPick(b.dataset.pick, [...locks]);
+    onPick(b.dataset.pick, { locks: [...locks], bans: [...bans] });
     close();
   }));
   sound.raiseChime();
