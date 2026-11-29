@@ -175,7 +175,7 @@ export function aimModifier(weapon, aims) {
 // Fire Gun timing. Each Aim adds a flat GUN_RULES.aimSeconds to Preparation (it once repeated Preparation; one Aim doubled
 // it); drawing adds the draw time to Preparation; reloading adds the reload
 // time to Recovery.
-export function gunTiming(character, weapon, { aims = 0, draw = false, reload = false } = {}) {
+export function gunTiming(character, weapon, { aims = 0, draw = false, reload = false, burst = false } = {}) {
   const timing = {};
   for (const phase of ["preparation", "execution", "recovery"]) {
     const spec = weapon.phases[phase];
@@ -188,6 +188,11 @@ export function gunTiming(character, weapon, { aims = 0, draw = false, reload = 
   if (a) {
     timing.preparation.seconds += a * GUN_RULES.aimSeconds;
     timing.preparation.causes.push(`Aim ×${a} +${a * GUN_RULES.aimSeconds}s`);
+  }
+  // Combat Rifle 3-Round Burst: triple Recovery.
+  if (burst && weapon.burst) {
+    timing.recovery.seconds *= weapon.burst.recoveryFactor;
+    timing.recovery.causes.push(`Burst ×${weapon.burst.recoveryFactor}`);
   }
   if (draw) {
     timing.preparation.seconds += drawSecondsOf(weapon);
@@ -276,13 +281,21 @@ export function capDamage(n) {
 // The multiplier is STR for a punch; a gun uses its own Attribute (PER for
 // the UltraLight Pistol), on the same 1 + 0.1·r·(r−1) curve. `str` keeps that
 // multiplier's value whichever Attribute it is; `attr` names it.
-export function computeDamage({ raw, strRating, critical, targetPhase, attr = "STR" }) {
-  const str = strengthMultiplier(strRating);
-  const crit = critical ? CONFIG.criticalMultiplier : 1;
-  const phase = CONFIG.damageMultiplierByPhase[targetPhase] ?? 1;
-  const exact = raw * str * crit * phase;
+// Weapon extras (Jason's three weapons, 2026-11-28):
+//   critExtra  a critical's extra multiplier (Katana ×1.25, on top of the ×2)
+//   halve      Combat Rifle 3-Round Burst: every multiplier keeps half its
+//              bonus (×2 → ×1.5, ×2.2 → ×1.6, ×1.5 → ×1.25)
+//   blast      Rocket Launcher: this person's share of the blast (1, .75, .5, .25)
+const halveBonus = (m) => 1 + (m - 1) / 2;
+export function computeDamage({ raw, strRating, critical, targetPhase, attr = "STR", critExtra = 1, halve = false, blast = 1 }) {
+  const h = halve ? halveBonus : (m) => m;
+  const str = h(strengthMultiplier(strRating));
+  const crit = h(critical ? CONFIG.criticalMultiplier : 1);
+  const extra = h(critical ? critExtra : 1);
+  const phase = h(CONFIG.damageMultiplierByPhase[targetPhase] ?? 1);
+  const exact = raw * str * crit * extra * phase * blast;
   const applied = Math.floor(capDamage(exact) + 1e-9);
-  return { raw, str, attr, crit, phase, exact, applied, capped: !(exact <= MAX_DAMAGE) };
+  return { raw, str, attr, crit, extra, phase, blast, halved: halve, exact, applied, capped: !(exact <= MAX_DAMAGE) };
 }
 
 const ATTR_LABEL = { STR: "Strength", PER: "Perception", DEX: "Dexterity" };
@@ -294,7 +307,9 @@ export function damageMultipliers(damage, targetPhase) {
   const list = [];
   if (damage.str !== 1) list.push({ key: "str", label: ATTR_LABEL[damage.attr] || "Strength", value: damage.str });
   if (damage.phase !== 1) list.push({ key: "phase", label: String(targetPhase || "").replace(/^./, (c) => c.toUpperCase()), value: damage.phase });
-  if (damage.crit !== 1) list.push({ key: "crit", label: "Critical", value: damage.crit });
+  if (damage.crit !== 1) list.push({ key: "crit", label: damage.halved ? "Critical (burst)" : "Critical", value: damage.crit });
+  if (damage.extra && damage.extra !== 1) list.push({ key: "edge", label: "Katana critical", value: damage.extra });
+  if (damage.blast != null && damage.blast !== 1) list.push({ key: "blast", label: "Blast", value: damage.blast });
   return list.map((m, i) => ({ m, i })).sort((a, b) => a.m.value - b.m.value || a.i - b.i).map(({ m }) => m);
 }
 

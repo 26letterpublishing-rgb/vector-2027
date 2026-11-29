@@ -11,16 +11,16 @@
 //   attack that needs rolls (state.pending.type === "resolution").
 //   Combat time is frozen while anything is pending, except that a PC whose
 //   Command Window expired lets everyone else run at 0.2x speed.
-import { CONFIG, ACTIONS, COMING_SOON_ACTIONS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES } from "./config.js";
+import { CONFIG, ACTIONS, COMING_SOON_ACTIONS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES } from "./config.js";
 import {
   actionTiming, attributeRating, attributeDice, skillLevel, decisionSpeed, commandWindowSeconds,
   corePenalty, hpThreshold, resolveOpposed, computeDamage, damageMultipliers, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
   canAim, rangePenalty, hexesBetween, aimDice, aimModifier, gunTiming, soloGunTiming, strengthMultiplier,
-  drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming,
+  drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming, makeDuelFighter,
 } from "./rules.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
-import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear, lineOfSight, heightOf } from "./terrain.js";
+import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear, lineOfSight, heightOf, neighbors } from "./terrain.js";
 import { DOOR_SECONDS, hasWalls, crossings, addWall, removeWall, cutOpening, addRoom } from "./walls.js";
 import { armorTrack, hitArmor, ARMOR_SLOTS } from "./armor.js";
 import { wornArmor, holsteredGuns, ammoItem, wearItem, autoHolster } from "./shop.js";
@@ -47,6 +47,7 @@ export class Combat {
       units: fighters.map((character) => newUnit(character)),
       queue: [],                // ready units waiting to decide, in order
       resolutions: [],          // attacks waiting to be rolled, in order
+      rockets: [],              // rockets in flight: { hex, explodeAt, … }
       pending: null,            // what the game is waiting on
       victory: null,            // "pc" | "npc" | "draw"
       log: [],
@@ -188,8 +189,12 @@ export class Combat {
 
   // Can this gun be fired (drawing it first if it's holstered)?
   canFire(unit, g) {
-    if (!g || g.mag <= 0) return false;
+    if (!g || g.weapon.kind !== "gun" || g.mag <= 0) return false;
     return g.drawn || this.freeHands(unit) >= (g.weapon.hands || 1);
+  }
+  // A melee weapon (Katana) in hand, or with a hand free to draw it.
+  canWield(unit, g) {
+    return Boolean(g && g.weapon.kind === "melee" && (g.drawn || this.freeHands(unit) >= (g.weapon.hands || 1)));
   }
 
   // A one-handed gun can be held in both hands when the other hand is free
@@ -247,6 +252,7 @@ export class Combat {
   }
 
   needsReload(unit, g) {
+    if (g.weapon.kind !== "gun") return false;
     return g.mag < g.weapon.magazine && (ammoItem(unit.character, g.weapon.ammo)?.amount || 0) > 0;
   }
 
@@ -290,6 +296,7 @@ export class Combat {
     s.time = 0;
     s.queue = [];
     s.resolutions = [];
+    s.rockets = [];
     s.pending = null;
     s.victory = null;
     for (const unit of s.units) {
@@ -377,6 +384,7 @@ export class Combat {
     s.openedDoors = {}; // a rematch: every door the GM placed is closed again
     s.queue = [];
     s.resolutions = [];
+    s.rockets = [];
     s.pending = null;
     s.victory = null;
     for (const unit of s.units) {
@@ -422,13 +430,14 @@ export class Combat {
       dt -= step;
       const due = this.dueUnits(skipId);
       if (skipId && this.state.pending?.expired) this.interruptExpired();
+      this.takeDueRockets(); // rockets that land now explode first
       this.processBatch(due);
       if (this.state.pending) break;
     }
   }
 
   nextEventDelay(skipId) {
-    let best = Infinity;
+    let best = this.nextRocketDelay();
     for (const unit of this.activeUnits(skipId)) {
       if (unit.phase === "decision") {
         const speed = decisionSpeed(unit.character);
@@ -492,8 +501,8 @@ export class Combat {
         this.state.queue.push(unit.id);
         this.log(`${unit.character.name}: Decision 100%.`, { kind: "ready", unitId: unit.id });
       } else if (unit.phase === "preparation") {
-        // Fire Gun with Draw: the gun is in hand once Preparation ends.
-        if (unit.action.id === "fire" && unit.action.draw) this.drawGun(unit, unit.action.gunUid);
+        // Fire Gun / Fire Rocket / Katana with Draw: in hand once Preparation ends.
+        if (["fire", "rocket", "slash"].includes(unit.action.id) && unit.action.draw) this.drawGun(unit, unit.action.gunUid);
         this.enterPhase(unit, "execution");
         if (unit.action.id === "move") this.log(`${unit.character.name} starts moving.`, { kind: "move", unitId: unit.id });
       } else if (unit.phase === "execution") {
@@ -508,7 +517,7 @@ export class Combat {
         const a = unit.action;
         if (a?.id === "draw") this.drawGun(unit, a.gunUid);
         if (a?.id === "armor") this.finishArmor(unit, a);
-        if (a?.id === "reload" || (a?.id === "fire" && a.reload)) this.reloadGun(unit, a.gunUid);
+        if (a?.id === "reload" || ((a?.id === "fire" || a?.id === "rocket") && a.reload)) this.reloadGun(unit, a.gunUid);
         this.toDecision(unit, 0);
       }
     }
@@ -591,26 +600,50 @@ export class Combat {
     if (inReach.length) list.push(handFree
       ? { id: "punch", label: "Melee", enabled: true, targets: inReach.map((u) => u.id) }
       : { id: "punch", label: "Melee", enabled: false, note: "hands full", targets: [] });
-    const guns = this.guns(unit);
-    if (guns.length) {
-      const inSight = living.filter((u) => this.lineOfFire(unit, u)).sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a));
-      const fireable = guns.filter((g) => this.canFire(unit, g));
-      const gunInfo = guns.map((g) => ({
-        uid: g.uid, weapon: g.weapon.id, name: g.weapon.name, color: g.item.color || null, aimBonus: g.weapon.aimBonus || 0, drawn: g.drawn, mag: g.mag, magazine: g.weapon.magazine,
+    // Carried weapons: guns aimed at a character (Fire Gun), the Rocket
+    // Launcher aimed at a hex (Fire Rocket), and the Katana (melee).
+    const weapons = this.guns(unit);
+    if (weapons.length) {
+      const info = (g) => ({
+        uid: g.uid, weapon: g.weapon.id, kind: g.weapon.kind, name: g.weapon.name, color: g.item.color || null, aimBonus: g.weapon.aimBonus || 0, drawn: g.drawn, mag: g.mag, magazine: g.weapon.magazine,
         ammo: g.weapon.ammo, hands: g.weapon.hands || 1, fireable: this.canFire(unit, g), twoHand: this.canTwoHand(unit, g),
-        twoHandBonus: g.weapon.twoHandBonus || 0, oneHandMod: g.weapon.oneHandMod || 0,
+        twoHandBonus: g.weapon.twoHandBonus || 0, oneHandMod: g.weapon.oneHandMod || 0, burst: Boolean(g.weapon.burst), canBurst: Boolean(g.weapon.burst) && g.mag >= g.weapon.burst.rounds,
         drawSeconds: drawSecondsOf(g.weapon), reloadSeconds: reloadSecondsOf(g.weapon), reloadable: this.needsReload(unit, g), drawable: !g.drawn && this.freeHands(unit) >= (g.weapon.hands || 1),
-      }));
-      const empty = guns.every((g) => g.mag <= 0);
+      });
+      const guns = weapons.filter((g) => g.weapon.kind === "gun" && !g.weapon.splash);
+      const rockets = weapons.filter((g) => g.weapon.kind === "gun" && g.weapon.splash);
+      const blades = weapons.filter((g) => g.weapon.kind === "melee");
+      const inSight = living.filter((u) => this.lineOfFire(unit, u)).sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a));
       // Who can't be seen, and why (for the hint under the options).
       const unseen = living.filter((u) => !inSight.includes(u)).map((u) => ({ id: u.id, reason: this.sightTo(unit, u).reason }));
-      list.push({
-        id: "fire", label: "Fire Gun", enabled: fireable.length > 0 && inSight.length > 0,
-        note: !fireable.length ? (empty ? "empty" : "hands full") : !inSight.length ? "no line of sight" : undefined,
-        targets: inSight.map((u) => u.id), unseen, guns: gunInfo, canAim: canAim(unit.character), maxAims: GUN_RULES.maxAims,
-      });
-      if (gunInfo.some((g) => g.reloadable)) list.push({ id: "reload", label: "Reload", enabled: true, guns: gunInfo.filter((g) => g.reloadable) });
-      if (gunInfo.some((g) => g.drawable)) list.push({ id: "draw", label: "Draw", enabled: true, guns: gunInfo.filter((g) => g.drawable) });
+      if (guns.length) {
+        const fireable = guns.filter((g) => this.canFire(unit, g));
+        const empty = guns.every((g) => g.mag <= 0);
+        list.push({
+          id: "fire", label: "Fire Gun", enabled: fireable.length > 0 && inSight.length > 0,
+          note: !fireable.length ? (empty ? "empty" : "hands full") : !inSight.length ? "no line of sight" : undefined,
+          targets: inSight.map((u) => u.id), unseen, guns: guns.map(info), canAim: canAim(unit.character), maxAims: GUN_RULES.maxAims,
+        });
+      }
+      if (rockets.length) {
+        const ready = rockets.filter((g) => this.canFire(unit, g));
+        list.push({
+          id: "rocket", label: "Fire Rocket", enabled: ready.length > 0,
+          note: ready.length ? undefined : rockets.every((g) => g.mag <= 0) ? "no rocket loaded" : "hands full",
+          guns: rockets.map(info), canAim: canAim(unit.character), maxAims: GUN_RULES.maxAims,
+        });
+      }
+      if (blades.length) {
+        const usable = blades.filter((g) => this.canWield(unit, g));
+        list.push({
+          id: "slash", label: blades[0].weapon.name.replace(/ Blade$/, ""), enabled: usable.length > 0 && inReach.length > 0,
+          note: !usable.length ? "hands full" : !inReach.length ? "no one in reach" : undefined,
+          targets: inReach.map((u) => u.id), guns: blades.map(info),
+        });
+      }
+      const all = weapons.map(info);
+      if (all.some((g) => g.reloadable)) list.push({ id: "reload", label: "Reload", enabled: true, guns: all.filter((g) => g.reloadable) });
+      if (all.some((g) => g.drawable)) list.push({ id: "draw", label: "Draw", enabled: true, guns: all.filter((g) => g.drawable) });
     }
     if (sameHexLiving) for (const label of COMING_SOON_ACTIONS) list.push({ id: label.toLowerCase(), label, enabled: false, note: "coming soon" });
     if (sameHexProne) for (const label of PRONE_ACTIONS) list.push({ id: label.toLowerCase().replace(" ", "-"), label, enabled: false, note: "coming soon" });
@@ -627,8 +660,19 @@ export class Combat {
     if (actionId === "fire") {
       const plan = this.firePlan(unit, opts);
       if (plan.ok) return plan.timing;
-      const g = this.guns(unit)[0];
+      const g = this.guns(unit).find((x) => x.weapon.kind === "gun" && !x.weapon.splash);
       return gunTiming(unit.character, g?.weapon || Object.values(WEAPONS)[0], { aims: canAim(unit.character) ? opts.aims : 0, draw: g ? !g.drawn : true });
+    }
+    if (actionId === "slash") {
+      const plan = this.slashPlan(unit, opts);
+      if (plan.ok) return plan.timing;
+      const g = this.guns(unit).find((x) => x.weapon.kind === "melee");
+      return gunTiming(unit.character, g?.weapon || WEAPONS.katana, { draw: g ? !g.drawn : true });
+    }
+    if (actionId === "rocket") {
+      const g = this.guns(unit).find((x) => x.weapon.splash);
+      const w = g?.weapon || WEAPONS["rocket-launcher"];
+      return gunTiming(unit.character, w, { aims: canAim(unit.character) ? opts.aims : 0, draw: g ? !g.drawn : true, reload: Boolean(opts.reload) });
     }
     if (actionId === "reload" || actionId === "draw") {
       const option = this.availableActions(unitId).find((a) => a.id === actionId);
@@ -644,8 +688,9 @@ export class Combat {
   firePlan(unit, choice = {}) {
     const fire = this.availableActions(unit.id).find((a) => a.id === "fire");
     if (!fire) return { ok: false, error: "You have no gun in a holster." };
-    const g = choice.gunUid ? this.gun(unit, choice.gunUid) : this.guns(unit).find((x) => this.canFire(unit, x));
-    if (!g) return { ok: false, error: "That gun isn't in your holster." };
+    const g = choice.gunUid ? this.gun(unit, choice.gunUid) : this.guns(unit).find((x) => this.canFire(unit, x) && !x.weapon.splash);
+    if (!g || g.weapon.kind !== "gun") return { ok: false, error: "That gun isn't in your holster." };
+    if (g.weapon.splash) return { ok: false, error: "Rockets are fired at a hex (Fire Rocket)." };
     if (g.mag <= 0) return { ok: false, error: `The ${g.weapon.name} is empty. Reload first.` };
     if (!this.canFire(unit, g)) return { ok: false, error: "Your hands are full." };
     const targetId = choice.targetId || fire.targets[0];
@@ -660,9 +705,62 @@ export class Combat {
     const twoHanded = Boolean(choice.twoHanded) && this.canTwoHand(unit, g);
     // Reload after the shot: there will be room in the magazine, so only ammo matters.
     const reload = Boolean(choice.reload) && (ammoItem(unit.character, g.weapon.ammo)?.amount || 0) > 0;
+    // Combat Rifle 3-Round Burst: needs 3 rounds in the magazine.
+    const burst = Boolean(choice.burst) && Boolean(g.weapon.burst) && g.mag >= g.weapon.burst.rounds;
+    const timing = gunTiming(unit.character, g.weapon, { aims, draw, reload, burst });
+    const profile = this.gunProfile(unit.character, g.weapon, { aims, twoHanded, distance, high: this.heightAdvantage(unit, target), burst });
+    return { ok: true, gun: g, target, aims, draw, twoHanded, reload, burst, timing, profile, close };
+  }
+
+  // Katana (melee weapon): { gunUid, targetId, twoHanded }. Two hands need
+  // the other hand free; one hand rolls 1d10 instead of 2d10.
+  slashPlan(unit, choice = {}) {
+    const option = this.availableActions(unit.id).find((a) => a.id === "slash");
+    if (!option) return { ok: false, error: "You have no blade in a sheath." };
+    const g = choice.gunUid ? this.gun(unit, choice.gunUid) : this.guns(unit).find((x) => this.canWield(unit, x));
+    if (!g || g.weapon.kind !== "melee") return { ok: false, error: "That blade isn't in its sheath." };
+    if (!this.canWield(unit, g)) return { ok: false, error: "Your hands are full." };
+    const targetId = choice.targetId || option.targets[0];
+    const target = targetId && this.unit(targetId);
+    if (!target || !option.targets.includes(targetId)) return { ok: false, error: "No one in reach." };
+    const twoHanded = Boolean(choice.twoHanded) && this.canTwoHand(unit, g);
+    const draw = !g.drawn;
+    const timing = gunTiming(unit.character, g.weapon, { draw });
+    const profile = this.meleeProfile(unit.character, g.weapon, { twoHanded, high: this.heightAdvantage(unit, target) });
+    return { ok: true, gun: g, target, twoHanded, draw, timing, profile };
+  }
+
+  // Rocket Launcher: { gunUid, targetHex: { col, row }, aims, reload }. It
+  // targets a hex the shooter can see (Jason, 2026-11-28), not a character.
+  rocketPlan(unit, choice = {}) {
+    const option = this.availableActions(unit.id).find((a) => a.id === "rocket");
+    if (!option) return { ok: false, error: "You have no rocket launcher on your back." };
+    const g = choice.gunUid ? this.gun(unit, choice.gunUid) : this.guns(unit).find((x) => x.weapon.splash && this.canFire(unit, x));
+    if (!g || !g.weapon.splash) return { ok: false, error: "That isn't a rocket launcher." };
+    if (g.mag <= 0) return { ok: false, error: "No rocket loaded. Reload first." };
+    if (!this.canFire(unit, g)) return { ok: false, error: "Your hands are full." };
+    const hex = choice.targetHex;
+    if (!hex || !inBoard(this.board, hex)) return { ok: false, error: "Pick a hex to fire at." };
+    const sight = lineOfSight(this.board, unit.pos, hexCenter(this.board, hex), this.state.openedDoors || {});
+    if (!sight.clear) return { ok: false, error: `You can't see that hex (${sight.reason === "height" ? "high ground in the way" : "a wall in the way"}).` };
+    const distance = hexDistance(this.hexOf(unit), hex);
+    const aims = canAim(unit.character) ? Math.min(GUN_RULES.maxAims, Math.max(0, Math.floor(Number(choice.aims) || 0))) : 0;
+    const draw = !g.drawn;
+    const reload = Boolean(choice.reload) && (ammoItem(unit.character, g.weapon.ammo)?.amount || 0) > 0;
     const timing = gunTiming(unit.character, g.weapon, { aims, draw, reload });
-    const profile = this.gunProfile(unit.character, g.weapon, { aims, twoHanded, distance, high: this.heightAdvantage(unit, target) });
-    return { ok: true, gun: g, target, aims, draw, twoHanded, reload, timing, profile, close };
+    const high = Math.max(0, heightOf(this.board, this.hexOf(unit)) - heightOf(this.board, hex));
+    const profile = { ...this.gunProfile(unit.character, g.weapon, { aims, distance, high }), rocket: true, targetNumber: ROCKET_RULES.targetNumber };
+    return { ok: true, gun: g, targetHex: { col: hex.col, row: hex.row }, aims, draw, reload, timing, profile, inBlast: this.blastVictims(hex).map((v) => ({ id: v.unit.id, share: v.share })) };
+  }
+
+  // Who a blast centred on `hex` would hit right now, and their share.
+  // shift: +1 when the rocket drifted (unused) or for future rules.
+  blastVictims(hex, w = Object.values(WEAPONS).find((x) => x.splash)) {
+    const shares = w?.splash?.shares || [1];
+    return this.state.units.filter((u) => !u.defeated && u.pos).map((u) => {
+      const d = hexDistance(this.hexOf(u), hex);
+      return d < shares.length ? { unit: u, distance: d, share: shares[d] } : null;
+    }).filter(Boolean);
   }
 
   // High ground (Jason, 2026-11-28): "+1 per level of height the attacker is
@@ -677,7 +775,7 @@ export class Combat {
   // one hand takes the gun's one-hand modifier, two hands its two-hand bonus.
   // high: levels the shooter stands above the target (+1 To-Hit each); the
   // Bearkiller's fixed close-range To-Hit ignores it like everything else.
-  gunProfile(character, w, { aims = 0, twoHanded = false, distance = 1, high = 0 }) {
+  gunProfile(character, w, { aims = 0, twoHanded = false, distance = 1, high = 0, burst = false }) {
     const base = {
       kind: "gun", name: w.name, weapon: w.id, toHitAttr: "DEX", skill: "Firearms", skillShort: "FIR",
       extraAttr: "PER", twoHanded, distance, between: hexesBetween(distance),
@@ -693,7 +791,22 @@ export class Combat {
     if (hand) mods[twoHanded ? "TWO" : "ONE"] = hand;
     if (range) mods.RNG = -range;
     if (high > 0) mods.HIGH = high;
-    return { ...base, extraDice: aimDice(character, aims), aims, range, high, modifier: w.toHit + aim + hand - range + Math.max(0, high), mods };
+    // Combat Rifle 3-Round Burst: +2 To-Hit (Jason changed it from +3).
+    const burstHit = burst && w.burst ? w.burst.toHit : 0;
+    if (burstHit) mods.BURST = burstHit;
+    return { ...base, extraDice: aimDice(character, aims), aims, range, high, burst: Boolean(burstHit), modifier: w.toHit + aim + hand - range + Math.max(0, high) + burstHit, mods };
+  }
+
+  // Katana: To-Hit DEX + Melee + the blade's +2 (+ high ground); damage its
+  // dice (1d10 in one hand, 2d10 in two) × STR; a critical adds ×1.25.
+  meleeProfile(character, w, { twoHanded = false, high = 0 } = {}) {
+    const up = Math.max(0, high);
+    const dice = twoHanded || !w.oneHandDice ? w.damageDice : w.oneHandDice;
+    return {
+      kind: "melee", name: w.name, weapon: w.id, toHitAttr: "DEX", skill: "Melee", skillShort: "MEL", extraAttr: null, extraDice: [],
+      twoHanded, modifier: w.toHit + up, mods: up ? { BLADE: w.toHit, HIGH: up } : { BLADE: w.toHit }, high: up,
+      damageDice: [...dice], damageAttr: w.damageAttribute, critExtra: w.critExtra || 1,
+    };
   }
 
   punchProfile(character, high = 0) {
@@ -715,14 +828,38 @@ export class Combat {
     if (choice.id === "fire") {
       const plan = this.firePlan(unit, choice);
       if (!plan.ok) return plan;
-      const { gun: g, target, aims, draw, twoHanded, reload, timing } = plan;
+      const { gun: g, target, aims, draw, twoHanded, reload, burst, timing } = plan;
       unit.facing = headingDegrees(unit.pos, target.pos);
-      unit.action = { id: "fire", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, aims, draw, twoHanded, reload, timing: phaseSeconds(timing), detail: timing };
+      unit.action = { id: "fire", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, aims, draw, twoHanded, reload, burst, timing: phaseSeconds(timing), detail: timing };
       unit.atb = 0;
-      const extras = [draw ? "Draw" : "", aims ? `Aim ×${aims}` : "", twoHanded ? "two-handed" : "", reload ? "Reload" : ""].filter(Boolean);
+      const extras = [burst ? "3-Round Burst" : "", draw ? "Draw" : "", aims ? `Aim ×${aims}` : "", twoHanded ? "two-handed" : "", reload ? "Reload" : ""].filter(Boolean);
       this.log(`${unit.character.name} → Fire ${g.weapon.name} → ${target.character.name}${extras.length ? ` (${extras.join(", ")})` : ""}`, {
         kind: "action", unitId,
         detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s · ${g.mag}/${g.weapon.magazine} in the magazine`],
+      });
+    } else if (choice.id === "slash") {
+      const plan = this.slashPlan(unit, choice);
+      if (!plan.ok) return plan;
+      const { gun: g, target, twoHanded, draw, timing } = plan;
+      unit.facing = headingDegrees(unit.pos, target.pos);
+      unit.action = { id: "slash", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, draw, twoHanded, timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      const extras = [draw ? "Draw" : "", twoHanded ? "two hands" : "one hand"].filter(Boolean);
+      this.log(`${unit.character.name} → ${g.weapon.name} → ${target.character.name} (${extras.join(", ")})`, {
+        kind: "action", unitId,
+        detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s`],
+      });
+    } else if (choice.id === "rocket") {
+      const plan = this.rocketPlan(unit, choice);
+      if (!plan.ok) return plan;
+      const { gun: g, targetHex, aims, draw, reload, timing } = plan;
+      unit.facing = headingDegrees(unit.pos, hexCenter(this.board, targetHex));
+      unit.action = { id: "rocket", targetHex, gunUid: g.uid, weapon: g.weapon.id, aims, draw, reload, timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      const extras = [draw ? "Draw" : "", aims ? `Aim ×${aims}` : "", reload ? "Reload" : ""].filter(Boolean);
+      this.log(`${unit.character.name} → Fire ${g.weapon.name} → hex ${targetHex.col + 1},${targetHex.row + 1}${extras.length ? ` (${extras.join(", ")})` : ""}`, {
+        kind: "action", unitId,
+        detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s`],
       });
     } else if (choice.id === "reload" || choice.id === "draw") {
       const option = this.availableActions(unitId).find((a) => a.id === choice.id);
@@ -878,18 +1015,39 @@ export class Combat {
   }
 
   // ---------- attack resolution ----------
-  beginResolution({ attackerId, targetId, batchId }) {
+  beginResolution({ attackerId, targetId, batchId, blast }) {
+    // A rocket in flight reaching its hex: the explosion (no Dodge).
+    if (blast) return this.beginBlast(blast, batchId);
     const attacker = this.unit(attackerId);
     const target = this.unit(targetId);
     const name = attacker.character.name;
     const a = attacker.action;
     const isGun = a?.id === "fire";
-    const verb = isGun ? "Shot" : "Punch";
+    const verb = a?.id === "rocket" ? "Rocket" : isGun ? "Shot" : a?.id === "slash" ? "Slash" : "Punch";
     const finishMiss = (why) => {
       this.log(`${name} → ${verb} MISSES — ${why}.`, { kind: "miss", unitId: attackerId, detail: ["Full Recovery still applies."] });
       this.afterAttack(attacker, { advance: false });
       return false;
     };
+    // Fire Rocket: aimed at a hex, so there's no target to lose.
+    if (a?.id === "rocket") {
+      const g = this.gun(attacker, a.gunUid);
+      const center = hexCenter(this.board, a.targetHex);
+      const sight = lineOfSight(this.board, attacker.pos, center, this.state.openedDoors || {});
+      if (!sight.clear) return finishMiss(`no line of sight to that hex (${sight.reason === "height" ? "high ground in the way" : "a wall in the way"})`);
+      if (!g || g.mag <= 0) return finishMiss("no rocket loaded");
+      g.item.mag = g.mag - 1;
+      const high = Math.max(0, heightOf(this.board, this.hexOf(attacker)) - heightOf(this.board, a.targetHex));
+      const profile = { ...this.gunProfile(attacker.character, g.weapon, { aims: a.aims, distance: hexDistance(this.hexOf(attacker), a.targetHex), high }), rocket: true, targetNumber: ROCKET_RULES.targetNumber };
+      attacker.facing = headingDegrees(attacker.pos, center);
+      this.emit({ type: "rocket-fire", attackerId, uid: g.uid, weapon: g.weapon.id, from: { ...attacker.pos }, to: center });
+      this.state.pending = {
+        type: "resolution", attackerId, targetId: null, targetHex: { ...a.targetHex }, batchId,
+        step: "attack-exertion", attack: { exertion: 0 }, defense: { exertion: 0 }, damage: null, targetPhase: null, profile,
+      };
+      this.emit({ type: "pending", pending: this.state.pending });
+      return true;
+    }
     if (!target || target.defeated) return finishMiss(`${target?.character.name || "target"} is already down`);
     let profile;
     if (isGun) {
@@ -898,10 +1056,16 @@ export class Combat {
       const sight = this.sightTo(attacker, target);
       if (!sight.clear) return finishMiss(`no line of sight to ${target.character.name} (${sight.reason === "height" ? "high ground in the way" : "a wall in the way"})`);
       if (!g || g.mag <= 0) return finishMiss("the gun is empty");
-      // The shot is fired: one round leaves the magazine.
-      g.item.mag = g.mag - 1;
-      profile = this.gunProfile(attacker.character, g.weapon, { aims: a.aims, twoHanded: a.twoHanded, distance: hexDistance(this.hexOf(attacker), this.hexOf(target)), high: this.heightAdvantage(attacker, target) });
-      this.emit({ type: "shot", attackerId, targetId, uid: g.uid, weapon: g.weapon.id, mag: g.item.mag, from: { ...attacker.pos }, to: { ...target.pos } });
+      // The shot is fired: one round leaves the magazine (three for a burst).
+      const burst = Boolean(a.burst && g.weapon.burst && g.mag >= g.weapon.burst.rounds);
+      g.item.mag = g.mag - (burst ? g.weapon.burst.rounds : 1);
+      profile = this.gunProfile(attacker.character, g.weapon, { aims: a.aims, twoHanded: a.twoHanded, distance: hexDistance(this.hexOf(attacker), this.hexOf(target)), high: this.heightAdvantage(attacker, target), burst });
+      this.emit({ type: "shot", attackerId, targetId, uid: g.uid, weapon: g.weapon.id, mag: g.item.mag, burst, from: { ...attacker.pos }, to: { ...target.pos } });
+    } else if (a?.id === "slash") {
+      const g = this.gun(attacker, a.gunUid);
+      if (hexDistance(this.hexOf(attacker), this.hexOf(target)) > (g?.weapon.reach || 1) || !this.punchPath(attacker, target)) return finishMiss(`${target.character.name} moved out of reach`);
+      profile = this.meleeProfile(attacker.character, g.weapon, { twoHanded: a.twoHanded, high: this.heightAdvantage(attacker, target) });
+      this.emit({ type: "swing", attackerId, targetId, weapon: g.weapon.id, from: { ...attacker.pos }, to: { ...target.pos } });
     } else {
       if (hexDistance(this.hexOf(attacker), this.hexOf(target)) > ACTIONS.punch.reachHexes || !this.punchPath(attacker, target)) return finishMiss(`${target.character.name} moved out of reach`);
       profile = this.punchProfile(attacker.character, this.heightAdvantage(attacker, target));
@@ -969,7 +1133,7 @@ export class Combat {
 
   attackDamage(A, p, raw) {
     const pf = this.profileOf(p);
-    return computeDamage({ raw, strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase: p.targetPhase });
+    return computeDamage({ raw, strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase: p.targetPhase, critExtra: pf.critExtra || 1, halve: Boolean(pf.burst) });
   }
 
   // What a set of dice results would total for the current roll step, so the
@@ -978,7 +1142,7 @@ export class Combat {
     const p = this.state.pending;
     if (p?.type !== "resolution") return null;
     const A = this.unit(p.attackerId).character;
-    const T = this.unit(p.targetId).character;
+    const T = this.unit(p.targetId)?.character; // none for a rocket (it targets a hex)
     if (p.step === "attack-roll") return this.attackCheck(A, p, results).total;
     if (p.step === "defense-roll") {
       return checkTotal({
@@ -998,7 +1162,7 @@ export class Combat {
     const p = this.state.pending;
     if (p?.type !== "resolution") return "";
     const A = this.unit(p.attackerId).character;
-    const T = this.unit(p.targetId).character;
+    const T = this.unit(p.targetId)?.character; // none for a rocket (it targets a hex)
     const pool = (c, key, extra) => `${key} ${diceText(attributeDice(c, key))}${extra ? ` + ${extra}d12 Exertion` : ""}`;
     const core = (c, part) => (!corePenalty(c) ? "" : part?.negateCore ? ` · Core −${corePenalty(c)} ignored (Exertion)` : ` · Core −${corePenalty(c)}`);
     const pf = this.profileOf(p);
@@ -1010,9 +1174,12 @@ export class Combat {
         if (pf.mods.ONE) parts.push(`one hand ${signed(pf.mods.ONE)}`);
         if (pf.mods.RNG) parts.push(`range ${pf.between} hex between ${signed(pf.mods.RNG)}`);
         if (pf.mods.HIGH) parts.push(`high ground ${signed(pf.mods.HIGH)}`);
+        if (pf.mods.BURST) parts.push(`3-round burst ${signed(pf.mods.BURST)}`);
         const aimPool = pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)} (aim)` : "";
-        return `DEX ${diceText(attributeDice(A, "DEX"))}${aimPool}${p.attack.exertion ? ` + ${p.attack.exertion}d12 Exertion` : ""} · keep 2 · Firearms +${skillLevel(A, "Firearms")} · ${parts.join(" · ")}${core(A, p.attack)}`;
+        const vs = pf.rocket ? ` · vs ${pf.targetNumber} to land on the hex` : "";
+        return `DEX ${diceText(attributeDice(A, "DEX"))}${aimPool}${p.attack.exertion ? ` + ${p.attack.exertion}d12 Exertion` : ""} · keep 2 · Firearms +${skillLevel(A, "Firearms")} · ${parts.join(" · ")}${core(A, p.attack)}${vs}`;
       }
+      if (pf.kind === "melee") return `${pool(A, "DEX", p.attack.exertion)} · keep 2 · Melee +${skillLevel(A, "Melee")} · ${pf.name} ${signed(pf.mods.BLADE)}${pf.mods?.HIGH ? ` · high ground +${pf.mods.HIGH}` : ""}${core(A, p.attack)}`;
       return `${pool(A, "DEX", p.attack.exertion)} · keep 2 · Melee +${skillLevel(A, "Melee")} · Punch +${ACTIONS.punch.toHitAdvantage}${pf.mods?.HIGH ? ` · high ground +${pf.mods.HIGH}` : ""}${core(A, p.attack)}`;
     }
     if (p.step === "defense-roll" || p.step === "defense-exertion") {
@@ -1021,8 +1188,9 @@ export class Combat {
     }
     if (p.step === "damage-roll" || p.step === "damage-confirm") {
       // Only the dice: the multipliers are revealed by the damage show.
-      const dice = pf.kind === "gun" ? `${pf.name} ${diceText(pf.damageDice)}` : `STR ${diceText(attributeDice(A, "STR"))}`;
-      return `${dice} · multipliers revealed after the roll`;
+      const dice = pf.kind === "punch" ? `STR ${diceText(attributeDice(A, "STR"))}` : `${pf.name} ${diceText(pf.damageDice)}`;
+      const extra = p.blast ? ` · the blast hits ${p.blast.victims?.length ?? 0} ${p.blast.victims?.length === 1 ? "person" : "people"}` : "";
+      return `${dice}${extra} · multipliers revealed after the roll`;
     }
     return "";
   }
@@ -1089,13 +1257,17 @@ export class Combat {
     const attacker = this.unit(p.attackerId);
     const target = this.unit(p.targetId);
     const A = attacker.character;
-    const T = target.character;
+    const T = target?.character; // none for a rocket
 
     const pf = this.profileOf(p);
-    const verb = pf.kind === "gun" ? "Shot" : "Punch";
+    const verb = pf.rocket ? "Rocket" : pf.kind === "gun" ? "Shot" : pf.kind === "melee" ? "Slash" : "Punch";
+    // The rocket's explosion: one damage roll for everyone in the blast.
+    if (p.blast && p.step === "damage-roll") return this.resolveBlast(p, results);
     if (p.step === "attack-roll") {
       const check = this.attackCheck(A, p, results);
       p.attack = { ...p.attack, results, check };
+      // Rocket: no Dodge. Where does it land?
+      if (pf.rocket) return this.launchRocket(attacker, p, check);
       // The defender is always prompted before their Dodge (they may spend Exertion).
       p.step = "defense-exertion";
       this.log(`${A.name} To-Hit ${check.total}`, { kind: "roll", unitId: A.id, detail: [rollMath(pf.extraDice.length ? "DEX+PER" : "DEX", pf.skillShort, results, check, pf.mods, p.attack.negateCore)] });
@@ -1140,40 +1312,184 @@ export class Combat {
     if (p.step === "damage-roll") {
       const raw = damageSum(results);
       const damage = this.attackDamage(A, p, raw);
-      const threshold = hpThreshold(T);
-      const before = { ...T.hp };
-      // Worn armor first (Chest, Arms/Legs, Head), then Stability and Core.
-      // A hit marks the armor's own points broken; they stay broken.
-      const armorBefore = armorTrack(wornArmor(T)).map((pt) => ({ ...pt }));
-      const armor = hitArmor(wornArmor(T), damage.applied);
-      const applied = applyDamage(T.hp, armor.remaining, threshold);
-      T.hp = applied.hp;
-      p.damage = { results, damage, applied, armor };
-      const armorLine = armorBefore.some((pt) => !pt.broken)
-        ? `Armor: ${armor.broke.length ? `broke ${armor.broke.map((pt) => `${pt.shape === "shell" ? "□" : "△"}${pt.threshold}`).join(" ")}` : "nothing broke"}${armor.stoppedBy && !armor.remaining ? ` · ${armor.stoppedBy.shape === "shell" ? "□" : "△"}${armor.stoppedBy.threshold} stopped the hit` : ""} · ${armor.remaining} got through`
-        : null;
-      this.log(`${A.name} → ${T.name} ${damage.applied.toLocaleString()} dmg`, {
-        kind: p.outcome.critical ? "crit" : "hit", unitId: A.id,
-        detail: [
-          `${pf.kind === "gun" ? "DMG" : "STR"} ${results.join("+")}=${raw} ×${fmt(damage.str, 1)} ${pf.damageAttr}${damage.crit > 1 ? " ×2 CRIT" : ""}${damage.phase !== 1 ? ` ×${damage.phase} ${p.targetPhase.toUpperCase()}` : ""} = ${fmt(damage.exact, 2)} → ${damage.applied}`,
-          ...(armorLine ? [armorLine] : []),
-          `vs T${threshold ?? 1}: broke ${applied.stabilityLost} ○ ${applied.coreLost} ✕${applied.excessIgnored ? ", excess ignored" : ""} · ${T.hp.stability}○ ${T.hp.core}✕ left`,
-        ],
-      });
-      this.emit({
-        type: "damage", attackerId: A.id, targetId: T.id, amount: damage.applied, critical: p.outcome.critical, before, after: { ...T.hp },
-        raw, multipliers: damageMultipliers(damage, p.targetPhase), kind: pf.kind,
-        // What the armor did (for the damage show).
-        armor: armorBefore.length ? { before: armorBefore, broke: armor.broke.map((pt) => ({ slot: pt.slot, index: pt.index, shape: pt.shape, threshold: pt.threshold })), through: armor.remaining } : null,
-      });
-      if (applied.defeated) this.defeat(target);
+      // Combat Rifle 3-Round Burst: how far the target missed their Dodge
+      // decides how many times the damage lands (6+: 3, 2-5: 2, 0-1: 1).
+      let hits = 1;
+      if (pf.burst) {
+        const margin = p.attack.check.total - (p.defense?.check?.total ?? 0);
+        const w = WEAPONS[pf.weapon];
+        hits = (w?.burst?.hitsByMargin || [[0, 1]]).find(([at]) => margin >= at)?.[1] || 1;
+        this.log(`3-Round Burst: missed the Dodge by ${margin} → ${hits} hit${hits === 1 ? "" : "s"} land${hits === 1 ? "s" : ""}.`, { kind: "action", unitId: A.id });
+      }
+      let reachedHp = false;
+      for (let i = 0; i < hits && !target.defeated; i += 1) {
+        const r = this.dealDamage(attacker, target, damage, { results, raw, pf, critical: p.outcome.critical, targetPhase: p.targetPhase, label: hits > 1 ? `hit ${i + 1}/${hits}` : "" });
+        reachedHp = reachedHp || r.reachedHp;
+        if (i === 0) p.damage = { results, damage, applied: r.applied, armor: r.armor };
+      }
       // Only damage that reaches HP interrupts (Jason, 2026-11-28): a hit
       // the armor fully absorbs doesn't stop the target's action.
-      else if (armor.remaining > 0 && ["preparation", "execution"].includes(target.phase) && !target.awaitingResolution && !target.finishedExecution) this.interrupt(target);
+      if (!target.defeated && reachedHp && ["preparation", "execution"].includes(target.phase) && !target.awaitingResolution && !target.finishedExecution) this.interrupt(target);
       this.afterAttack(attacker);
       return true;
     }
     return false;
+  }
+
+  // One hit of damage on one person: worn armor first (Chest, Arms/Legs,
+  // Head), then Stability and Core. A hit marks the armor's own points
+  // broken; they stay broken. Logs it, starts the damage show, and downs
+  // the target if that was the last mark. Returns { applied, armor, reachedHp }.
+  dealDamage(attacker, target, damage, { results, raw, pf, critical, targetPhase, label = "" }) {
+    const A = attacker.character;
+    const T = target.character;
+    const threshold = hpThreshold(T);
+    const before = { ...T.hp };
+    const armorBefore = armorTrack(wornArmor(T)).map((pt) => ({ ...pt }));
+    const armor = hitArmor(wornArmor(T), damage.applied);
+    const applied = applyDamage(T.hp, armor.remaining, threshold);
+    T.hp = applied.hp;
+    const armorLine = armorBefore.some((pt) => !pt.broken)
+      ? `Armor: ${armor.broke.length ? `broke ${armor.broke.map((pt) => `${pt.shape === "shell" ? "□" : "△"}${pt.threshold}`).join(" ")}` : "nothing broke"}${armor.stoppedBy && !armor.remaining ? ` · ${armor.stoppedBy.shape === "shell" ? "□" : "△"}${armor.stoppedBy.threshold} stopped the hit` : ""} · ${armor.remaining} got through`
+      : null;
+    const mult = [
+      `×${fmt(damage.str, 2)} ${pf.damageAttr}`,
+      damage.crit > 1 ? `×${fmt(damage.crit, 2)} CRIT` : "",
+      damage.extra > 1 ? `×${fmt(damage.extra, 2)} KATANA` : "",
+      damage.phase !== 1 ? `×${fmt(damage.phase, 2)} ${String(targetPhase || "").toUpperCase()}` : "",
+      damage.blast != null && damage.blast !== 1 ? `×${damage.blast} BLAST` : "",
+      damage.halved ? "(burst: multipliers halved)" : "",
+    ].filter(Boolean).join(" ");
+    this.log(`${A.name} → ${T.name} ${damage.applied.toLocaleString()} dmg${label ? ` (${label})` : ""}`, {
+      kind: critical ? "crit" : "hit", unitId: A.id,
+      detail: [
+        `${pf.kind === "punch" ? "STR" : "DMG"} ${results.join("+")}=${raw} ${mult} = ${fmt(damage.exact, 2)} → ${damage.applied}`,
+        ...(armorLine ? [armorLine] : []),
+        `vs T${threshold ?? 1}: broke ${applied.stabilityLost} ○ ${applied.coreLost} ✕${applied.excessIgnored ? ", excess ignored" : ""} · ${T.hp.stability}○ ${T.hp.core}✕ left`,
+      ],
+    });
+    this.emit({
+      type: "damage", attackerId: A.id, targetId: T.id, amount: damage.applied, critical, before, after: { ...T.hp },
+      raw, multipliers: damageMultipliers(damage, targetPhase), kind: pf.kind,
+      // What the armor did (for the damage show).
+      armor: armorBefore.length ? { before: armorBefore, broke: armor.broke.map((pt) => ({ slot: pt.slot, index: pt.index, shape: pt.shape, threshold: pt.threshold })), through: armor.remaining } : null,
+    });
+    if (applied.defeated) this.defeat(target);
+    return { applied, armor, reachedHp: armor.remaining > 0 };
+  }
+
+  // ---------- Rocket Launcher ----------
+  // The To-Hit roll is against a fixed number (no Dodge): make it and the
+  // rocket lands on the chosen hex; miss and it drifts 1 hex in a random
+  // direction (2 if missed by 5+). Double the number: a critical. It then
+  // flies for the weapon's flight time (combat time keeps running: people
+  // can move into or out of the blast) before it explodes.
+  launchRocket(attacker, p, check) {
+    const pf = this.profileOf(p);
+    const A = attacker.character;
+    const need = pf.targetNumber;
+    const margin = check.total - need;
+    const critical = check.total >= need * 2;
+    const steps = margin >= 0 ? 0 : -margin >= ROCKET_RULES.driftFarMiss ? 2 : 1;
+    let hex = { ...p.targetHex };
+    for (let i = 0; i < steps; i += 1) {
+      const options = neighbors(this.board, hex);
+      if (!options.length) break;
+      hex = options[Math.floor(this.rng() * options.length) % options.length];
+    }
+    this.log(`${A.name} To-Hit ${check.total} vs ${need}`, { kind: "roll", unitId: A.id, detail: [rollMath(pf.extraDice.length ? "DEX+PER" : "DEX", pf.skillShort, p.attack.results, check, pf.mods, p.attack.negateCore)] });
+    this.log(steps ? `The rocket drifts ${steps} hex${steps === 1 ? "" : "es"} off target!` : critical ? "Direct hit: CRITICAL!" : "The rocket flies true.", { kind: critical ? "crit" : steps ? "warn" : "hit", unitId: A.id });
+    const to = hexCenter(this.board, hex);
+    const seconds = rocketFlightSeconds(this.board, attacker.pos, to);
+    (this.state.rockets ||= []).push({
+      id: ++this.state.seq, attackerId: attacker.id, hex, aimedAt: { ...p.targetHex }, critical, profile: pf,
+      explodeAt: this.state.time + seconds,
+    });
+    this.log(`Rocket in flight: ${fmt(seconds, 2)}s to land.`, { kind: "action", unitId: attacker.id });
+    this.emit({ type: "rocket-flight", attackerId: attacker.id, from: { ...attacker.pos }, to, drift: steps, seconds });
+    this.afterAttack(attacker);
+    return true;
+  }
+
+  // Rockets whose flight ends within the next `dt` seconds.
+  nextRocketDelay() {
+    let best = Infinity;
+    for (const r of this.state.rockets || []) best = Math.min(best, Math.max(0, r.explodeAt - this.state.time));
+    return best;
+  }
+  takeDueRockets() {
+    const due = (this.state.rockets || []).filter((r) => r.explodeAt <= this.state.time + EPS);
+    if (!due.length) return;
+    this.state.rockets = this.state.rockets.filter((r) => !due.includes(r));
+    for (const r of due) this.state.resolutions.push({ blast: r, batchId: ++this.state.seq });
+  }
+
+  // The rocket explodes: the shooter rolls the damage once for everyone.
+  beginBlast(r, batchId) {
+    const victims = this.blastVictims(r.hex, WEAPONS[r.profile.weapon]);
+    const center = hexCenter(this.board, r.hex);
+    this.emit({ type: "explosion", attackerId: r.attackerId, at: center, hex: r.hex, critical: r.critical });
+    this.log(`BOOM! The rocket explodes${victims.length ? `, catching ${victims.map((v) => v.unit.character.name).join(", ")}` : " (no one in the blast)"}.`, { kind: r.critical ? "crit" : "hit", unitId: r.attackerId });
+    if (!victims.length) return false;
+    this.state.pending = {
+      type: "resolution", attackerId: r.attackerId, targetId: null, batchId, step: "damage-confirm",
+      attack: { exertion: 0 }, defense: null, damage: null, targetPhase: null, profile: r.profile,
+      outcome: { winner: "attacker", critical: r.critical },
+      blast: { hex: r.hex, victims: victims.map((v) => ({ id: v.unit.id, distance: v.distance, share: v.share })) },
+    };
+    this.emit({ type: "pending", pending: this.state.pending });
+    return true;
+  }
+
+  resolveBlast(p, results) {
+    const attacker = this.unit(p.attackerId);
+    const A = attacker.character;
+    const pf = this.profileOf(p);
+    const raw = damageSum(results);
+    const center = hexCenter(this.board, p.blast.hex);
+    for (const v of p.blast.victims) {
+      const unit = this.unit(v.id);
+      if (!unit || unit.defeated) continue;
+      const phase = this.effectivePhase(unit);
+      const damage = computeDamage({ raw, strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: phase, blast: v.share });
+      const r = this.dealDamage(attacker, unit, damage, { results, raw, pf, critical: p.outcome.critical, targetPhase: phase, label: v.distance ? `blast, ${v.distance} hex${v.distance === 1 ? "" : "es"} away` : "blast, same hex" });
+      // Pushed back 1 hex per 25% the damage was reduced (height doesn't matter).
+      if (!unit.defeated && v.distance > 0) this.pushBack(unit, center, v.distance, attacker);
+      if (!unit.defeated && r.reachedHp && ["preparation", "execution"].includes(unit.phase) && !unit.awaitingResolution && !unit.finishedExecution) this.interrupt(unit);
+    }
+    this.state.pending = null;
+    this.emit({ type: "resolved", attackerId: attacker.id });
+    this.startNextPending();
+    return true;
+  }
+
+  // Push a person `steps` hexes straight away from a point. Walls (and closed
+  // doors) and the arena's edge stop them early.
+  pushBack(unit, from, steps, attacker) {
+    let dx = unit.pos.x - from.x;
+    let dy = unit.pos.y - from.y;
+    let len = Math.hypot(dx, dy);
+    if (len < 1e-6) { dx = from.x - attacker.pos.x; dy = from.y - attacker.pos.y; len = Math.hypot(dx, dy) || 1; }
+    const stride = SQRT3 * this.board.radius;
+    const start = { ...unit.pos };
+    const startHex = this.hexOf(unit);
+    let moved = 0;
+    for (let i = 0; i < steps; i += 1) {
+      const next = { x: unit.pos.x + (dx / len) * stride, y: unit.pos.y + (dy / len) * stride };
+      const hex = hexAt(this.board, next);
+      if (!hex || !inBoard(this.board, hex)) break;
+      const center = hexCenter(this.board, hex);
+      if (!punchClear(this.board, unit.pos, center, this.state.openedDoors || {})) break;
+      unit.pos = center;
+      moved += 1;
+    }
+    if (!moved) return;
+    // A push stops a move in progress.
+    if (unit.action?.id === "move" && ["preparation", "execution"].includes(unit.phase)) this.toDecision(unit, 0);
+    this.layoutHex(startHex);
+    this.layoutHex(this.hexOf(unit));
+    this.log(`${unit.character.name} is blown back ${moved} hex${moved === 1 ? "" : "es"}.`, { kind: "move", unitId: unit.id });
+    this.emit({ type: "pushed", unitId: unit.id, from: start, to: { ...unit.pos }, hexes: moved });
   }
 
   interrupt(unit) {
@@ -1234,6 +1550,14 @@ export class Combat {
 }
 
 // How many Exertion points to spend: true = 1, a number = that many, capped at what the character has.
+// A rocket flies at the Move Speed of a fighter with every Attribute at
+// ROCKET_RULES.speedRating (Skills 1), so its flight time grows with distance.
+let rocketPilot = null;
+export function rocketFlightSeconds(board, from, to) {
+  rocketPilot ||= makeDuelFighter({ id: "rocket", name: "Rocket", team: "npc", rating: ROCKET_RULES.speedRating });
+  return travelSeconds(rocketPilot, distanceInHexes(board, from, to));
+}
+
 function exertionCount(spend, character) {
   const wanted = spend === true ? 1 : Math.max(0, Math.floor(Number(spend) || 0));
   return Math.min(wanted, character.exertion.current);

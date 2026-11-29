@@ -95,6 +95,7 @@ export const ACTIONS = {
 export const AMMO = {
   PST: "Pistol Ammo", REV: "Revolver Ammo", SMG: "SMG Ammo", SHL: "Shotgun Shells",
   RFL: "Rifle Ammo", HNT: "Hunting Rifle Ammo", HVY: "Heavy Ammo", SNP: "Sniper Rifle Ammo",
+  RKT: "Rockets",
 };
 
 export const GUN_RULES = {
@@ -118,6 +119,17 @@ export const GUN_RULES = {
 // Between fights it's instant.
 export const ARMOR_RULES = { changeSeconds: 10 };
 
+// Rocket Launcher (Jason, 2026-11-28): it targets a hex and can't be dodged.
+// Its To-Hit roll is against a fixed number: make it and it lands on the
+// chosen hex; miss and it drifts 1 hex in a random direction (2 hexes if you
+// missed by 5 or more); double the number for a critical (×2 damage).
+// Flight (Jason, 2026-11-28, replacing a flat 0.25 s: "The rocket speed
+// should be as fast as a character with like 30 in all attributes ... Larger
+// maps will need this distinction"): it travels at the Move Speed of a
+// fighter with every Attribute at speedRating (Skills 1), so longer shots
+// take longer to land.
+export const ROCKET_RULES = { targetNumber: 6, driftFarMiss: 5, speedRating: 30 };
+
 // Pistol phase times were halved on 2026-11-28 (Jason: "Firing a gun feels
 // painfully slow"; an unaimed M2911 took 12 s against a 5 s punch).
 // Weapon stats (Jason's starter pistols, 2026-11-28). Range: for every hex
@@ -134,8 +146,16 @@ const PISTOL_PHASES = (prep, exec, rec) => ({
   execution: { base: exec, attribute: "PER", skill: "Firearms" },
   recovery: { base: rec, attribute: "REA", skill: "Poise" },
 });
+// carry: where it's carried. "hip" = a hip holster (two of them), "back" =
+// on a shoulder strap across the back (one long gun), "sheath" = the
+// katana's own sheath on the hip, which doesn't use up a holster.
 const pistol = (id, name, s) => ({
-  id, name, kind: "gun", hands: 1, oneHandMod: 0, twoHandBonus: 0, damageAttribute: "PER", ammo: "PST", ...s,
+  id, name, kind: "gun", carry: "hip", hands: 1, oneHandMod: 0, twoHandBonus: 0, damageAttribute: "PER", ammo: "PST", ...s,
+});
+const MELEE_PHASES = (prep, exec, rec) => ({
+  preparation: { base: prep, attribute: "DEX", skill: "Melee" },
+  execution: { base: exec, attribute: "STR", skill: "Melee" },
+  recovery: { base: rec, attribute: "REA", skill: "Poise" },
 });
 export const WEAPONS = {
   // Quickdraw: drawing takes 75% less time.
@@ -161,6 +181,40 @@ export const WEAPONS = {
     closeRange: [1, 0, -1, -3],
     phases: PISTOL_PHASES(4, 2.5, 2.5), special: "Up close, To-Hit is fixed: same hex +1, 1 away 0, 2 away −1, 3 away −3.",
   }),
+
+  // ---- Jason's three "very unique" weapons (2026-11-28) ----
+  // Katana: a melee weapon in its own sheath (a free carry: no holster used).
+  // Reach like a punch; To-Hit DEX + Melee + 2; damage 2d10 × STR, 1d10 when
+  // held in one hand; a critical deals an extra ×1.25 on top of the ×2.
+  katana: {
+    id: "katana", name: "Katana Blade", kind: "melee", carry: "sheath", hands: 1, oneHandMod: 0, twoHandBonus: 0,
+    toHit: 2, reach: 1, damageDice: [10, 10], oneHandDice: [10], damageAttribute: "STR", critExtra: 1.25,
+    phases: MELEE_PHASES(1.5, 0.5, 3.5),
+    special: "One hand: 1d10 instead of 2d10. A critical hit deals an extra ×1.25.",
+  },
+  // Combat Rifle: two hands only, on the back strap. 3-Round Burst option
+  // (burst): uses 3 rounds, +2 To-Hit, triple Recovery, multipliers keep half
+  // their bonus, and the damage lands up to 3 times by how far the target
+  // missed their Dodge (by 6+: 3 times, 2-5: twice, 0-1: once).
+  "combat-rifle": {
+    id: "combat-rifle", name: "Combat Rifle", kind: "gun", carry: "back", hands: 2, oneHandMod: 0, twoHandBonus: 0,
+    toHit: 1, range: 8, aimBonus: 2, damageDice: [6], damageAttribute: "PER", ammo: "RFL", magazine: 15,
+    burst: { rounds: 3, toHit: 2, recoveryFactor: 3, hitsByMargin: [[6, 3], [2, 2], [0, 1]] },
+    phases: PISTOL_PHASES(4, 1, 1.5),
+    special: "3-Round Burst: 3 rounds, +2 To-Hit, triple Recovery, multipliers halved; lands 1-3 times by how badly the Dodge missed.",
+  },
+  // Rocket Launcher: two hands only, on the back strap, one rocket per load.
+  // The blast hits everyone near the target: same hex full damage, 1 hex
+  // −25%, 2 hexes −50%, 3 hexes −75%, and pushes them 1 hex away per 25% of
+  // reduction. It targets a hex and can't be dodged (ROCKET_RULES: the To-Hit
+  // roll decides where it lands). It flies at a Rating-30 fighter's Move Speed.
+  "rocket-launcher": {
+    id: "rocket-launcher", name: "Rocket Launcher", kind: "gun", carry: "back", hands: 2, oneHandMod: 0, twoHandBonus: 0,
+    toHit: -5, range: 5, aimBonus: 1, damageDice: [12, 12, 12, 12, 12], damageAttribute: "PER", ammo: "RKT", magazine: 1,
+    splash: { shares: [1, 0.75, 0.5, 0.25] },
+    phases: PISTOL_PHASES(15, 3, 5),
+    special: "Fired at a hex, can't be dodged; a miss drifts. Blast: same hex full damage, −25% per hex out to 3 hexes, pushing people back.",
+  },
 };
 
 // Same-hex options that appear in naked combat but have no rules yet.

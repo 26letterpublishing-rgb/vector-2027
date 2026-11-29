@@ -47,22 +47,35 @@ const GUNS = [
   ["m2911", "M2911", "Polished metal. American made.", ["Silver", "Gold", "Light Grey"], 175, 48 * HOUR],
   ["ultraheavy-pistol", "UltraHeavy Pistol", "Not concealable.", ["Grey", "Black", "Pink", "Gold", "Rainbow"], 225, 48 * HOUR],
   ["bearkiller", "Bearkiller", "Scoped handcannon.", ["Black", "Brown"], 255, 48 * HOUR],
+  // Jason's three "very unique" weapons (2026-11-28). Katana colours are the hilt's.
+  ["katana", "Katana Blade", "Made in Japan.", ["Black", "Red", "White"], 300, HOUR],
+  ["combat-rifle", "Combat Rifle", "3RB option.", ["Black", "Camo"], 450, 48 * HOUR],
+  ["rocket-launcher", "Rocket Launcher", "Obliterate your enemy!", ["Green", "Camo"], 5000, 7 * DAY],
 ];
-// A gun's numbers for its Cart Mart card.
+// A weapon's numbers for its Cart Mart card.
 const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n)}`;
+export const diceLabel = (dice) => Object.entries(dice.reduce((m, d) => ({ ...m, [d]: (m[d] || 0) + 1 }), {})).map(([d, n]) => `${n}d${d}`).join(" + ");
 function gunStats(w) {
-  const dice = Object.entries(w.damageDice.reduce((m, d) => ({ ...m, [d]: (m[d] || 0) + 1 }), {})).map(([d, n]) => `${n}d${d}`).join(" + ");
+  const time = ["Time", `${w.phases.preparation.base} / ${w.phases.execution.base} / ${w.phases.recovery.base} s`];
+  const special = w.special ? [["Special", w.special]] : [];
+  if (w.kind === "melee") {
+    return [
+      ["To-Hit", signed(w.toHit)], ["Damage", `${diceLabel(w.damageDice)} × ${w.damageAttribute}`], ["Reach", "adjacent hexes"],
+      ["One hand", w.oneHandDice ? `${diceLabel(w.oneHandDice)} damage` : "no change"], ["Two hands", "no change"], time, ...special,
+    ];
+  }
   return [
-    ["To-Hit", signed(w.toHit)], ["Damage", `${dice} × PER`], ["Range", String(w.range)], ["Aim", `+${w.aimBonus} each`],
-    ["One hand", w.oneHandMod ? signed(w.oneHandMod) : "no change"], ["Two hands", w.twoHandBonus ? signed(w.twoHandBonus) : "no change"],
-    ["Time", `${w.phases.preparation.base} / ${w.phases.execution.base} / ${w.phases.recovery.base} s`],
-    ...(w.special ? [["Special", w.special]] : []),
+    ["To-Hit", signed(w.toHit)], ["Damage", `${diceLabel(w.damageDice)} × ${w.damageAttribute}`], ["Range", String(w.range)], ["Aim", `+${w.aimBonus} each`],
+    ...(w.hands === 2 ? [["Hands", "two hands only"]] : [["One hand", w.oneHandMod ? signed(w.oneHandMod) : "no change"], ["Two hands", w.twoHandBonus ? signed(w.twoHandBonus) : "no change"]]),
+    time, ...special,
   ];
 }
 
 // Ammo boxes: [id, ammo type, rounds per box, price, deliverySeconds]
 const AMMO_BOXES = [
   ["ammo-pst", "PST", 20, 5, HOUR],
+  ["ammo-rfl", "RFL", 30, 10, HOUR],
+  ["ammo-rkt", "RKT", 1, 250, DAY],
 ];
 
 // Delivery times come in set steps (Jason, 2026-11-28). Every item's listed
@@ -82,7 +95,14 @@ export function snapDelivery(seconds) {
 export const deliveryLabel = (seconds) => (DELIVERY_STEPS.find(([s]) => s === seconds) || [0, `${seconds}s`])[1];
 
 export const HOLSTER_SLOTS = ["hip-left", "hip-right"];
-export const HOLSTER_NAMES = { "hip-left": "Left hip", "hip-right": "Right hip" };
+// Where weapons are carried (Jason, 2026-11-28): two hip holsters (pistols),
+// a shoulder strap on the back (one long gun: Combat Rifle, Rocket Launcher)
+// and the katana's own sheath on the hip (a free carry: no holster used).
+// item.slot says which kind of place it fits: "holster", "back" or "sheath".
+export const CARRY_SLOTS = ["hip-left", "hip-right", "back", "sheath"];
+export const HOLSTER_NAMES = { "hip-left": "Left hip", "hip-right": "Right hip", back: "Back strap", sheath: "Sheath" };
+export const slotFits = (slot) => (HOLSTER_SLOTS.includes(slot) ? "holster" : slot);
+const CARRY_KIND = { hip: "holster", back: "back", sheath: "sheath" };
 
 export const CATALOG = [
   ...WEAR.map(([id, name, blurb, colors, slot, armor, price, deliverySeconds]) => ({
@@ -91,16 +111,17 @@ export const CATALOG = [
   })),
   ...GUNS.map(([id, name, blurb, colors, price, deliverySeconds]) => {
     const w = WEAPONS[id];
+    const where = { hip: "Hip holster", back: "Back strap", sheath: "Own sheath" }[w.carry || "hip"];
     return {
-      id, name, blurb, colors, slot: "holster", armor: [], price, deliverySeconds, weapon: id,
-      tag: `${w.hands === 2 ? "Two-handed" : "One or two hands"} · ${w.ammo} · Mag ${w.magazine}`,
+      id, name, blurb, colors, slot: CARRY_KIND[w.carry || "hip"], armor: [], price, deliverySeconds, weapon: id,
+      tag: `${w.hands === 2 ? "Two hands only" : "One or two hands"} · ${w.ammo ? `${w.ammo} · Mag ${w.magazine}` : "Melee"} · ${where}`,
       stats: gunStats(w),
       category: "Weapons", currency: "Karma", art: id, blackMarket: false,
     };
   }),
   ...AMMO_BOXES.map(([id, type, rounds, price, deliverySeconds]) => ({
-    id, name: `${AMMO[type]} (${type})`, blurb: `A box of ${rounds} rounds.`, colors: [], armor: [], price, deliverySeconds,
-    ammo: type, rounds, tag: `Box of ${rounds}`,
+    id, name: `${AMMO[type]} (${type})`, blurb: rounds === 1 ? `One ${AMMO[type].replace(/s$/, "").toLowerCase()}.` : `A box of ${rounds} rounds.`, colors: [], armor: [], price, deliverySeconds,
+    ammo: type, rounds, tag: rounds === 1 ? "Single" : `Box of ${rounds}`,
     category: "Ammo", currency: "Karma", art: id, blackMarket: false,
   })),
 ];
@@ -112,6 +133,7 @@ export const COLOR_HEX = {
   Black: "#27272a", Grey: "#9ca3af", Camo: "#5b6b3a", "Grey Camo": "#7c8279", "Forest Green": "#2f6b3a", Brown: "#7c4a26",
   Tan: "#c8a26b", Navy: "#1e3a8a", Purple: "#7c3aed", Pink: "#ec4899", Mustard: "#d4a017",
   Silver: "#c0c6cf", Gold: "#d4af37", "Light Grey": "#d1d5db",
+  Green: "#3f8f3a",
   Rainbow: "#a855f7", // the picture paints real rainbow stripes (itemart.js)
 };
 export const colorHex = (name) => COLOR_HEX[name] || "#9ca3af";
@@ -279,7 +301,7 @@ export function deliverDue(character, nowMs, makeUid = newUid) {
         // Wearables: one each, with their own colour and armor.
         for (let i = 0; i < line.qty; i += 1) {
           const item = { uid: makeUid(), kind: "Item", catalogId: line.id, name: line.name, color: line.color || cat.colors?.[0] || null, slot: cat.slot, amount: 1, points: cat.armor.map((p) => ({ ...p })) };
-          if (cat.weapon) { item.weapon = cat.weapon; item.mag = WEAPONS[cat.weapon].magazine; delete item.points; }
+          if (cat.weapon) { item.weapon = cat.weapon; if (WEAPONS[cat.weapon].magazine) item.mag = WEAPONS[cat.weapon].magazine; delete item.points; }
           items.push(item);
         }
       } else if (cat?.ammo) {
@@ -300,39 +322,42 @@ export function deliverDue(character, nowMs, makeUid = newUid) {
 // ------------------------------------------------------------- wearing ---
 // Put a wearable on (uid) or take a slot off (uid null). Between fights only:
 // the caller checks that. Returns { ok } or { ok: false, error }.
-// Holster slots take guns (item.slot "holster").
+// Carry slots take weapons: hips take "holster" items (pistols), the back
+// strap "back" items (long guns), the sheath "sheath" items (the katana).
+const FITS_NAME = { holster: "a hip holster", back: "the back strap", sheath: "a sheath" };
 export function wearItem(character, slot, uid) {
-  const holster = HOLSTER_SLOTS.includes(slot);
-  if (!ARMOR_SLOTS.includes(slot) && !holster) return { ok: false, error: "No such slot." };
+  const carry = CARRY_SLOTS.includes(slot);
+  if (!ARMOR_SLOTS.includes(slot) && !carry) return { ok: false, error: "No such slot." };
   character.worn ||= {};
   if (!uid) { delete character.worn[slot]; return { ok: true }; }
   const item = (character.items || []).find((i) => i.uid === uid);
   if (!item) return { ok: false, error: "You don't have that." };
-  if (holster ? item.slot !== "holster" : item.slot !== slot) return { ok: false, error: item.slot === "holster" ? "That goes in a holster." : `That goes on your ${item.slot}.` };
-  for (const s of [...ARMOR_SLOTS, ...HOLSTER_SLOTS]) if (character.worn[s] === uid) delete character.worn[s];
+  const wants = carry ? slotFits(slot) : slot;
+  if (item.slot !== wants) return { ok: false, error: FITS_NAME[item.slot] ? `That goes in ${FITS_NAME[item.slot]}.` : `That goes on your ${item.slot}.` };
+  for (const s of [...ARMOR_SLOTS, ...CARRY_SLOTS]) if (character.worn[s] === uid) delete character.worn[s];
   character.worn[slot] = uid;
   return { ok: true };
 }
 
-// At the start of a fight, guns the character owns go into free holsters on
-// their own (Jason, 2026-11-28: holstering by hand is only for guns that
-// arrive mid-fight). Returns the uids holstered.
+// At the start of a fight, weapons the character owns go into free carry
+// slots on their own (Jason, 2026-11-28: holstering by hand is only for
+// weapons that arrive mid-fight). Returns the uids carried.
 export function autoHolster(character) {
   const done = [];
   const worn = Object.values(character.worn || {});
   for (const item of character.items || []) {
     if (!item.uid || !item.weapon || !WEAPONS[item.weapon] || worn.includes(item.uid)) continue;
-    const free = HOLSTER_SLOTS.find((s) => !character.worn?.[s]);
-    if (!free) break;
+    const free = CARRY_SLOTS.find((s) => slotFits(s) === item.slot && !character.worn?.[s]);
+    if (!free) continue;
     if (wearItem(character, free, item.uid).ok) { done.push(item.uid); worn.push(item.uid); }
   }
   return done;
 }
 
-// Holstered guns, by holster slot.
+// Carried weapons (holsters, back strap, sheath), by slot.
 export function holsteredGuns(character) {
   const out = {};
-  for (const slot of HOLSTER_SLOTS) {
+  for (const slot of CARRY_SLOTS) {
     const uid = character.worn?.[slot];
     const item = uid && (character.items || []).find((i) => i.uid === uid && i.weapon && WEAPONS[i.weapon]);
     if (item) out[slot] = item;

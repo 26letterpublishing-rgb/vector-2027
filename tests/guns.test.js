@@ -95,7 +95,7 @@ test("Jason's five starter pistols are in Cart Mart", () => {
   assert.deepEqual(WEAPONS["ultraheavy-pistol"].damageDice, [8, 8]);
   assert.equal(WEAPONS.bearkiller.magazine, 3);
   assert.ok(catalogItem("ultraheavy-pistol").colors.includes("Rainbow"));
-  assert.ok(Object.values(WEAPONS).every((w) => w.damageAttribute === "PER" && w.hands === 1));
+  assert.ok(["ultralight-pistol", "my-first-glock", "m2911", "ultraheavy-pistol", "bearkiller"].map((id) => WEAPONS[id]).every((w) => w.damageAttribute === "PER" && w.hands === 1 && w.carry === "hip"));
 });
 
 test("hands: one hand takes the gun's one-hand modifier, two hands its bonus; the gun's To-Hit always counts", () => {
