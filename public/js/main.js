@@ -768,6 +768,9 @@ function decisionHTML(unit) {
   let hint = actions.some((a) => a.id === "fire" && a.enabled)
     ? "Melee and Fire Gun open a window. Move: tap it, then pick a hex."
     : "Melee opens the roll window. Move: tap it, then pick a hex.";
+  // Line of sight: say who can't be shot, and why.
+  const unseen = actions.find((a) => a.id === "fire")?.unseen || [];
+  if (unseen.length) hint += ` <span class="los-note">🚫 No line of sight to ${unseen.map((u) => `<b>${escapeHtml(combat.unit(u.id).character.name)}</b> (${u.reason === "height" ? "high ground in the way" : "wall in the way"})`).join(", ")}.</span>`;
   if (app.sel.actionId === "punch" || app.sel.actionId === "fire") hint = "Choose in the window.";
   if (app.sel.actionId === "reload") hint = `<b>Tap Reload again</b> to reload (${fmt(combat.previewTiming(unit.id, "reload").total, 2)}s, counts as Recovery: hits on you are ×2).`;
   if (app.sel.actionId === "draw") hint = `<b>Tap Draw again</b> to draw now (${fmt(combat.previewTiming(unit.id, "draw").total, 2)}s, counts as Recovery). Drawing early means your Fire Gun shots won't add draw time to Preparation.`;
@@ -833,6 +836,8 @@ function openAttackPrompt(unitId) {
   const phase = combat.effectivePhase(target);
   const dodgeMod = CONFIG.dodgeModifierByPhase[phase] ?? 0;
   const core = corePenalty(c) ? ` − Core ${corePenalty(c)}` : "";
+  // High ground: +1 To-Hit per level above the target (Jason, 2026-11-28).
+  const high = combat.heightAdvantage(unit, target);
   openPrompt({
     kind: "attack",
     key: `attack:${unitId}`,
@@ -841,7 +846,7 @@ function openAttackPrompt(unitId) {
     timingHTML: swRowHTML(timing, "Punch"),
     target: `Target: ${T.name} · now in ${PHASE_NAMES[phase] || phase} (Dodge ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}${phase === "recovery" ? ", drops high die" : ""})`,
     lines: [
-      ["To-Hit", `DEX ${diceText(attributeDice(c, "DEX"))} · keep 2 + Melee ${c.skills.Melee} + Punch +${ACTIONS.punch.toHitAdvantage}${core}`],
+      ["To-Hit", `DEX ${diceText(attributeDice(c, "DEX"))} · keep 2 + Melee ${c.skills.Melee} + Punch +${ACTIONS.punch.toHitAdvantage}${high ? ` + High ground +${high}` : ""}${core}`],
       ["vs Dodge", `REA ${diceText(attributeDice(T, "REA"))} · keep 2 + Dodge ${T.skills.Dodge}`],
       ["Damage", `STR ${diceText(attributeDice(c, "STR"))} × ${fmt(strMult, 1)}`],
       ["Timing", `Prep ${fmt(timing.preparation.seconds, 2)}s · Exec ${fmt(timing.execution.seconds, 2)}s · Rec ${fmt(timing.recovery.seconds, 2)}s`],
@@ -924,7 +929,7 @@ function openFirePrompt(unitId) {
     const dodgeMod = CONFIG.dodgeModifierByPhase[phase] ?? 0;
     const mods = pf.close
       ? `Up close (${pf.distance} away): fixed ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}, nothing else counts`
-      : [`Gun ${pf.mods.GUN}`, pf.mods.AIM ? `Aim +${pf.mods.AIM}` : "", pf.mods.TWO ? `Two hands +${pf.mods.TWO}` : "", pf.mods.ONE ? `One hand ${pf.mods.ONE}` : "", pf.mods.RNG ? `Range ${pf.mods.RNG} (${pf.between} hex between)` : ""].filter(Boolean).join(" · ");
+      : [`Gun ${pf.mods.GUN}`, pf.mods.AIM ? `Aim +${pf.mods.AIM}` : "", pf.mods.TWO ? `Two hands +${pf.mods.TWO}` : "", pf.mods.ONE ? `One hand ${pf.mods.ONE}` : "", pf.mods.RNG ? `Range ${pf.mods.RNG} (${pf.between} hex between)` : "", pf.mods.HIGH ? `High ground +${pf.mods.HIGH}` : ""].filter(Boolean).join(" · ");
     const t = plan.timing;
     const line = (a, b) => `<div class="line"><span>${escapeHtml(a)}</span><b>${escapeHtml(b)}</b></div>`;
     sum.innerHTML = line("To-Hit", `DEX ${diceText(attributeDice(c, "DEX"))}${pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)}` : ""} · keep 2 + Firearms ${c.skills.Firearms || 0} · ${mods} = ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}`)

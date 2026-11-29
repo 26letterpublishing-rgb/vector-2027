@@ -191,3 +191,29 @@ export function punchClear(board, p, q, opened = {}) {
   const c = crossings(board, p, q, opened);
   return !c.blocked && !c.doors.length;
 }
+
+// Line of sight (Jason, 2026-11-28): "Hexes that are 2 or more higher than
+// the shooter act as walls. Walls also block line of sight." The straight
+// line from the shooter to the target is blocked by a wall or closed door,
+// or by any hex it passes through (not the shooter's or the target's own)
+// that stands SIGHT_BLOCK_LEVELS or more above the shooter's hex.
+// Returns { clear, reason: null | "wall" | "height", hex }.
+export const SIGHT_BLOCK_LEVELS = 2;
+export function lineOfSight(board, p, q, opened = {}) {
+  if (!p || !q) return { clear: true, reason: null, hex: null };
+  if (!punchClear(board, p, q, opened)) return { clear: false, reason: "wall", hex: null };
+  if (!hasTerrain(board)) return { clear: true, reason: null, hex: null };
+  const from = hexAt(board, p);
+  const to = hexAt(board, q);
+  const tooHigh = heightOf(board, from) + SIGHT_BLOCK_LEVELS;
+  const same = (a, b) => a && b && a.col === b.col && a.row === b.row;
+  // Walk the line in small steps (a quarter of a hex's radius).
+  const steps = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / (board.radius * 0.25)));
+  for (let i = 1; i < steps; i += 1) {
+    const t = i / steps;
+    const hex = hexAt(board, { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
+    if (!hex || same(hex, from) || same(hex, to)) continue;
+    if (heightOf(board, hex) >= tooHigh) return { clear: false, reason: "height", hex };
+  }
+  return { clear: true, reason: null, hex: null };
+}

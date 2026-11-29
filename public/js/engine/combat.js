@@ -20,7 +20,7 @@ import {
 } from "./rules.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
-import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear } from "./terrain.js";
+import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear, lineOfSight, heightOf } from "./terrain.js";
 import { DOOR_SECONDS, hasWalls, crossings, addWall, removeWall, cutOpening, addRoom } from "./walls.js";
 import { armorTrack, hitArmor, ARMOR_SLOTS } from "./armor.js";
 import { wornArmor, holsteredGuns, ammoItem, wearItem, autoHolster } from "./shop.js";
@@ -198,9 +198,13 @@ export class Combat {
     return Boolean(g && (g.weapon.hands || 1) === 1 && this.handsUsed(unit, g.uid) === 0);
   }
 
-  // Shots need a clear line (no wall or closed door), at any distance.
+  // Shots need line of sight, at any distance: no wall or closed door, and
+  // no hex in between 2+ levels above the shooter (terrain.js lineOfSight).
+  sightTo(attacker, target) {
+    return lineOfSight(this.board, attacker.pos, target.pos, this.state.openedDoors || {});
+  }
   lineOfFire(attacker, target) {
-    return punchClear(this.board, attacker.pos, target.pos, this.state.openedDoors || {});
+    return this.sightTo(attacker, target).clear;
   }
 
   drawGun(unit, uid) {
@@ -598,10 +602,12 @@ export class Combat {
         drawSeconds: drawSecondsOf(g.weapon), reloadSeconds: reloadSecondsOf(g.weapon), reloadable: this.needsReload(unit, g), drawable: !g.drawn && this.freeHands(unit) >= (g.weapon.hands || 1),
       }));
       const empty = guns.every((g) => g.mag <= 0);
+      // Who can't be seen, and why (for the hint under the options).
+      const unseen = living.filter((u) => !inSight.includes(u)).map((u) => ({ id: u.id, reason: this.sightTo(unit, u).reason }));
       list.push({
         id: "fire", label: "Fire Gun", enabled: fireable.length > 0 && inSight.length > 0,
-        note: !fireable.length ? (empty ? "empty" : "hands full") : !inSight.length ? "no line of fire" : undefined,
-        targets: inSight.map((u) => u.id), guns: gunInfo, canAim: canAim(unit.character), maxAims: GUN_RULES.maxAims,
+        note: !fireable.length ? (empty ? "empty" : "hands full") : !inSight.length ? "no line of sight" : undefined,
+        targets: inSight.map((u) => u.id), unseen, guns: gunInfo, canAim: canAim(unit.character), maxAims: GUN_RULES.maxAims,
       });
       if (gunInfo.some((g) => g.reloadable)) list.push({ id: "reload", label: "Reload", enabled: true, guns: gunInfo.filter((g) => g.reloadable) });
       if (gunInfo.some((g) => g.drawable)) list.push({ id: "draw", label: "Draw", enabled: true, guns: gunInfo.filter((g) => g.drawable) });
@@ -655,14 +661,23 @@ export class Combat {
     // Reload after the shot: there will be room in the magazine, so only ammo matters.
     const reload = Boolean(choice.reload) && (ammoItem(unit.character, g.weapon.ammo)?.amount || 0) > 0;
     const timing = gunTiming(unit.character, g.weapon, { aims, draw, reload });
-    const profile = this.gunProfile(unit.character, g.weapon, { aims, twoHanded, distance });
+    const profile = this.gunProfile(unit.character, g.weapon, { aims, twoHanded, distance, high: this.heightAdvantage(unit, target) });
     return { ok: true, gun: g, target, aims, draw, twoHanded, reload, timing, profile, close };
+  }
+
+  // High ground (Jason, 2026-11-28): "+1 per level of height the attacker is
+  // against targets lower than them", guns and Melee alike.
+  heightAdvantage(attacker, target) {
+    if (!attacker?.pos || !target?.pos) return 0;
+    return Math.max(0, heightOf(this.board, this.hexOf(attacker)) - heightOf(this.board, this.hexOf(target)));
   }
 
   // Everything a roll needs to know about an attack, as plain data (it rides
   // in the pending state to phones). The gun's own To-Hit always applies;
   // one hand takes the gun's one-hand modifier, two hands its two-hand bonus.
-  gunProfile(character, w, { aims = 0, twoHanded = false, distance = 1 }) {
+  // high: levels the shooter stands above the target (+1 To-Hit each); the
+  // Bearkiller's fixed close-range To-Hit ignores it like everything else.
+  gunProfile(character, w, { aims = 0, twoHanded = false, distance = 1, high = 0 }) {
     const base = {
       kind: "gun", name: w.name, weapon: w.id, toHitAttr: "DEX", skill: "Firearms", skillShort: "FIR",
       extraAttr: "PER", twoHanded, distance, between: hexesBetween(distance),
@@ -677,13 +692,16 @@ export class Combat {
     if (aim) mods.AIM = aim;
     if (hand) mods[twoHanded ? "TWO" : "ONE"] = hand;
     if (range) mods.RNG = -range;
-    return { ...base, extraDice: aimDice(character, aims), aims, range, modifier: w.toHit + aim + hand - range, mods };
+    if (high > 0) mods.HIGH = high;
+    return { ...base, extraDice: aimDice(character, aims), aims, range, high, modifier: w.toHit + aim + hand - range + Math.max(0, high), mods };
   }
 
-  punchProfile(character) {
+  punchProfile(character, high = 0) {
+    const adv = ACTIONS.punch.toHitAdvantage;
+    const up = Math.max(0, high);
     return {
       kind: "punch", name: "Punch", toHitAttr: "DEX", skill: "Melee", skillShort: "MEL", extraAttr: null, extraDice: [],
-      modifier: ACTIONS.punch.toHitAdvantage, mods: { ADV: ACTIONS.punch.toHitAdvantage },
+      modifier: adv + up, mods: up ? { ADV: adv, HIGH: up } : { ADV: adv }, high: up,
       damageDice: [...attributeDice(character, "STR")], damageAttr: "STR",
     };
   }
@@ -876,15 +894,17 @@ export class Combat {
     let profile;
     if (isGun) {
       const g = this.gun(attacker, a.gunUid);
-      if (!this.lineOfFire(attacker, target)) return finishMiss(`no line of fire to ${target.character.name}`);
+      // The target may have moved out of sight while the shot was prepared.
+      const sight = this.sightTo(attacker, target);
+      if (!sight.clear) return finishMiss(`no line of sight to ${target.character.name} (${sight.reason === "height" ? "high ground in the way" : "a wall in the way"})`);
       if (!g || g.mag <= 0) return finishMiss("the gun is empty");
       // The shot is fired: one round leaves the magazine.
       g.item.mag = g.mag - 1;
-      profile = this.gunProfile(attacker.character, g.weapon, { aims: a.aims, twoHanded: a.twoHanded, distance: hexDistance(this.hexOf(attacker), this.hexOf(target)) });
+      profile = this.gunProfile(attacker.character, g.weapon, { aims: a.aims, twoHanded: a.twoHanded, distance: hexDistance(this.hexOf(attacker), this.hexOf(target)), high: this.heightAdvantage(attacker, target) });
       this.emit({ type: "shot", attackerId, targetId, uid: g.uid, weapon: g.weapon.id, mag: g.item.mag, from: { ...attacker.pos }, to: { ...target.pos } });
     } else {
       if (hexDistance(this.hexOf(attacker), this.hexOf(target)) > ACTIONS.punch.reachHexes || !this.punchPath(attacker, target)) return finishMiss(`${target.character.name} moved out of reach`);
-      profile = this.punchProfile(attacker.character);
+      profile = this.punchProfile(attacker.character, this.heightAdvantage(attacker, target));
       this.emit({ type: "swing", attackerId, targetId, from: { ...attacker.pos }, to: { ...target.pos } });
     }
     attacker.facing = headingDegrees(attacker.pos, target.pos);
@@ -989,10 +1009,11 @@ export class Combat {
         if (pf.mods.TWO) parts.push(`two hands ${signed(pf.mods.TWO)}`);
         if (pf.mods.ONE) parts.push(`one hand ${signed(pf.mods.ONE)}`);
         if (pf.mods.RNG) parts.push(`range ${pf.between} hex between ${signed(pf.mods.RNG)}`);
+        if (pf.mods.HIGH) parts.push(`high ground ${signed(pf.mods.HIGH)}`);
         const aimPool = pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)} (aim)` : "";
         return `DEX ${diceText(attributeDice(A, "DEX"))}${aimPool}${p.attack.exertion ? ` + ${p.attack.exertion}d12 Exertion` : ""} · keep 2 · Firearms +${skillLevel(A, "Firearms")} · ${parts.join(" · ")}${core(A, p.attack)}`;
       }
-      return `${pool(A, "DEX", p.attack.exertion)} · keep 2 · Melee +${skillLevel(A, "Melee")} · Punch +${ACTIONS.punch.toHitAdvantage}${core(A, p.attack)}`;
+      return `${pool(A, "DEX", p.attack.exertion)} · keep 2 · Melee +${skillLevel(A, "Melee")} · Punch +${ACTIONS.punch.toHitAdvantage}${pf.mods?.HIGH ? ` · high ground +${pf.mods.HIGH}` : ""}${core(A, p.attack)}`;
     }
     if (p.step === "defense-roll" || p.step === "defense-exertion") {
       const mod = CONFIG.dodgeModifierByPhase[p.targetPhase] ?? 0;

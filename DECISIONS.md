@@ -1613,6 +1613,20 @@ To-Hit with hands and range, damage, Aim per level, magazine, reload,
 holster, special rule), plus an "Other actions" card (Move, Draw, Reload,
 Hold, mid-fight armor).
 
+## Line of sight and high ground (2026-11-28)
+- Jason: "Hexes that are 2 or more higher than the shooter act as walls.
+  Walls also block line of sight." A shot needs a straight line from the
+  shooter to the target with no wall or closed door, and no hex along it
+  (not the shooter's or target's own) 2+ levels above the shooter's hex.
+  Unseen targets can't be picked; the hint under the options says who and
+  why ("high ground in the way" / "wall in the way"). If the target moves
+  out of sight before the shot, it doesn't fire.
+- Jason: "a standard To-Hit bonus of +1 per level of height the attacker is
+  against targets lower than them. This would include Melee attacks that
+  can reach the distance." Guns and Punch (a punch reaches 1 level, so +1
+  at most). No penalty for attacking upward. The Bearkiller's fixed
+  close-range To-Hit ignores it, as it ignores every other modifier.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed
