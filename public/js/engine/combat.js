@@ -11,20 +11,21 @@
 //   attack that needs rolls (state.pending.type === "resolution").
 //   Combat time is frozen while anything is pending, except that a PC whose
 //   Command Window expired lets everyone else run at 0.2x speed.
-import { CONFIG, ACTIONS, WRESTLE_NEEDS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES } from "./config.js";
+import { CONFIG, ACTIONS, WRESTLE_NEEDS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECHS, MECH_WEAPONS, MECH_RULES, weaponById } from "./config.js";
 import {
   actionTiming, attributeRating, attributeDice, skillLevel, decisionSpeed, commandWindowSeconds,
   corePenalty, hpThreshold, resolveOpposed, computeDamage, damageMultipliers, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
   canAim, rangePenalty, hexesBetween, aimDice, aimModifier, gunTiming, soloGunTiming, strengthMultiplier,
-  drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming, makeDuelFighter, rollingDice,
+  drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming, makeDuelFighter, rollingDice, mechTiming,
 } from "./rules.js";
+import { parseArmor } from "./armor.js";
 import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, clampShowstopper, earlyDecisionPhases, clampStrike, strikeEffects, isPlainStrike } from "./abilities.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear, lineOfSight, heightOf, neighbors } from "./terrain.js";
 import { DOOR_SECONDS, hasWalls, crossings, addWall, removeWall, cutOpening, addRoom } from "./walls.js";
 import { armorTrack, hitArmor, ARMOR_SLOTS } from "./armor.js";
-import { wornArmor, holsteredGuns, ammoItem, wearItem, autoHolster } from "./shop.js";
+import { wornArmor, holsteredGuns, ammoItem, wearItem, autoHolster, wornMech, loadMechRockets } from "./shop.js";
 
 const EPS = 1e-9;
 const PHASES = ["preparation", "execution", "recovery"];
@@ -49,6 +50,9 @@ export class Combat {
       queue: [],                // ready units waiting to decide, in order
       resolutions: [],          // attacks waiting to be rolled, in order
       rockets: [],              // rockets in flight: { hex, explodeAt, … }
+      // Mechs on the map (see "Mechs" below): GM set pieces (placed: true)
+      // and the ones characters wear (made at Begin Combat).
+      mechs: [],
       pending: null,            // what the game is waiting on
       victory: null,            // "pc" | "npc" | "draw"
       log: [],
@@ -159,8 +163,8 @@ export class Combat {
 
   // A move's route and cost (null = can't get there: too steep or walled off).
   // A closed door costs 1.5 s, expressed in hexes at this mover's speed.
-  planMoveFor(unit, destHex) {
-    const doorHexes = DOOR_SECONDS * moveSpeed(unit.character) / CONFIG.secondsPerMoveSpeed;
+  planMoveFor(unit, destHex, rocketFeet = false) {
+    const doorHexes = DOOR_SECONDS * this.moveSpeedOf(unit, rocketFeet) / CONFIG.secondsPerMoveSpeed;
     return planMove(this.board, unit.pos, destHex, skillLevel(unit.character, "Athletics"), { opened: this.state.openedDoors || {}, doorHexes });
   }
 
@@ -257,6 +261,288 @@ export class Combat {
     return g.mag < g.weapon.magazine && (ammoItem(unit.character, g.weapon.ammo)?.amount || 0) > 0;
   }
 
+  // ---------- Mechs (Jason, 2026-11-29) ----------
+  // A Mech is plain data in state.mechs:
+  //   { id, type, name, color, placed, home, pos, pilotId, ownerId, itemUid,
+  //     points (its armor; an owned Mech's are the item's own, so damage
+  //     stays), rack, spare (rockets), rackReloadAt, mag, magReloadAt }
+  // While piloted it sits wherever its pilot is (mechPos).
+  newMech(type, { pos, color = null, placed = false, item = null, ownerId = null }) {
+    const def = MECHS[type];
+    const rockets = item ? Math.max(0, item.rockets ?? def.rockets) : def.rockets;
+    const rackMax = MECH_WEAPONS["mech-rockets"].rackVolleys * MECH_WEAPONS["mech-rockets"].perVolley;
+    if (item && !Array.isArray(item.points)) item.points = parseArmor(def.armor);
+    return {
+      id: placed ? `mech-${++this.state.seq}` : `mech-${ownerId}`, type, name: item?.name || def.name, color: item?.color || color || "Grey",
+      placed, home: placed ? { ...pos } : null, pos: { ...pos }, pilotId: null, ownerId, itemUid: item?.uid || null,
+      points: item ? item.points : parseArmor(def.armor),
+      rack: Math.min(rackMax, rockets), spare: Math.max(0, rockets - rackMax), rackReloadAt: null,
+      mag: MECH_WEAPONS["mech-minigun"].magazine, magReloadAt: null,
+    };
+  }
+
+  // GM, setup only: put an empty Mech on a hex as a set piece. A fighter
+  // placed on its hex starts the fight inside it.
+  placeMech(hex, { type = "titan-mk1", color = null } = {}) {
+    if (this.state.status !== "setup" || !inBoard(this.board, hex) || !MECHS[type]) return null;
+    if (this.mechAt(hex)) return null;
+    const m = this.newMech(type, { pos: hexCenter(this.board, hex), color, placed: true });
+    this.state.mechs.push(m);
+    this.emit({ type: "mech-placed", mechId: m.id });
+    return m.id;
+  }
+  removeMech(mechId) {
+    if (this.state.status !== "setup") return false;
+    const before = this.state.mechs.length;
+    this.state.mechs = this.state.mechs.filter((m) => m.id !== mechId);
+    return this.state.mechs.length < before;
+  }
+
+  mech(id) { return (this.state.mechs || []).find((m) => m.id === id) || null; }
+  mechOf(unit) { return unit?.mechId ? this.mech(unit.mechId) : null; }
+  inMech(unit) { return Boolean(this.mechOf(unit)); }
+  mechPos(m) { const pilot = m.pilotId && this.unit(m.pilotId); return pilot?.pos ? pilot.pos : m.pos; }
+  mechHex(m) { return hexAt(this.board, this.mechPos(m)); }
+  mechAt(hex) { return (this.state.mechs || []).find((m) => sameHex(this.mechHex(m), hex)) || null; }
+
+  // A hex nobody else may enter: a Mech fills its hex (Jason). For a Mech
+  // itself, any hex with someone on it is taken too.
+  hexBlockedFor(unit, hex) {
+    const m = this.mechAt(hex);
+    if (m && m.id !== unit.mechId) return "a Mech fills that hex";
+    if (this.inMech(unit) && this.state.units.some((u) => u.id !== unit.id && u.pos && sameHex(this.hexOf(u), hex))) return "someone is standing there";
+    return null;
+  }
+
+  // Begin Combat: worn Mechs come in with their pilots; a fighter standing
+  // on a GM's Mech starts inside it.
+  setUpMechs() {
+    const s = this.state;
+    s.mechs = (s.mechs || []).filter((m) => m.placed);
+    for (const m of s.mechs) Object.assign(m, { pilotId: null, pos: { ...m.home }, rackReloadAt: null, magReloadAt: null });
+    for (const unit of s.units) {
+      const item = wornMech(unit.character);
+      if (!item || !unit.pos || unit.defeated) continue;
+      const hex = this.hexOf(unit);
+      if (this.mechAt(hex)) continue; // standing on a GM's Mech: they take that one
+      const m = this.newMech(item.mech, { pos: hexCenter(this.board, hex), item, ownerId: unit.id });
+      s.mechs.push(m);
+    }
+    for (const unit of s.units) {
+      if (!unit.pos || unit.defeated) continue;
+      const m = this.mechAt(this.hexOf(unit));
+      if (m && !m.pilotId) this.boardMech(unit, m, { quiet: true });
+    }
+    // Anyone else left on a Mech's hex steps off it.
+    for (const m of s.mechs) {
+      for (const u of s.units) if (u.pos && u.id !== m.pilotId && sameHex(this.hexOf(u), this.mechHex(m))) {
+        const free = this.freeNeighbor(u, this.mechHex(m));
+        if (free) { u.pos = hexCenter(this.board, free); this.layoutHex(free); }
+      }
+    }
+  }
+
+  // Reset Combat: worn Mechs go back to their owners; the GM's go home,
+  // repaired and reloaded (they're set pieces).
+  resetMechs() {
+    const s = this.state;
+    s.mechs = (s.mechs || []).filter((m) => m.placed).map((m) => ({ ...this.newMech(m.type, { pos: m.home, color: m.color, placed: true }), id: m.id }));
+  }
+
+  // The pilot climbs in.
+  boardMech(unit, m, { quiet = false } = {}) {
+    const hex = this.mechHex(m);
+    m.pilotId = unit.id;
+    unit.mechId = m.id;
+    unit.prone = false;
+    unit.character.mechArmor = m.points;
+    unit.pos = hexCenter(this.board, hex);
+    if (!quiet) this.log(`${unit.character.name} climbs into the ${m.name}.`, { kind: "action", unitId: unit.id });
+    this.emit({ type: "mech", unitId: unit.id, mechId: m.id, inside: true });
+  }
+
+  // The pilot climbs out onto `hex` (a free hex next to the Mech).
+  leaveMech(unit, hex) {
+    const m = this.mechOf(unit);
+    if (!m) return;
+    m.pos = hexCenter(this.board, this.hexOf(unit));
+    m.pilotId = null;
+    unit.mechId = null;
+    delete unit.character.mechArmor;
+    unit.pos = hexCenter(this.board, hex);
+    this.layoutHex(hex);
+    this.log(`${unit.character.name} climbs out of the ${m.name}.`, { kind: "action", unitId: unit.id });
+    this.emit({ type: "mech", unitId: unit.id, mechId: m.id, inside: false });
+  }
+
+  // A free hex next to `from` this unit can step onto (no Mech, no one
+  // there if they're leaving a Mech, within 1 level, no wall between).
+  freeNeighbor(unit, from, prefer = null) {
+    const ok = (h) => inBoard(this.board, h) && !this.mechAt(h) && !this.state.units.some((u) => u.id !== unit.id && u.pos && !u.defeated && sameHex(this.hexOf(u), h))
+      && levelGapOk(this.board, from, h) && punchClear(this.board, hexCenter(this.board, from), hexCenter(this.board, h), this.state.openedDoors || {});
+    if (prefer && hexDistance(from, prefer) === 1 && ok(prefer)) return prefer;
+    return neighbors(this.board, from).find(ok) || null;
+  }
+
+  // Empty Mechs this unit can climb into: on a hex next to them, within 1
+  // level, no wall between.
+  enterableMechs(unit) {
+    if (!unit.pos || this.inMech(unit)) return [];
+    const here = this.hexOf(unit);
+    return (this.state.mechs || []).filter((m) => !m.pilotId && hexDistance(here, this.mechHex(m)) <= 1 && levelGapOk(this.board, here, this.mechHex(m)) && punchClear(this.board, unit.pos, this.mechPos(m), this.state.openedDoors || {}));
+  }
+
+  // Move Speed: 1 in a Mech, 10 on Rocket Feet.
+  moveSpeedOf(unit, rocketFeet = false) {
+    if (this.inMech(unit)) return rocketFeet ? MECH_RULES.rocketFeet.speed : MECH_RULES.moveSpeed;
+    return moveSpeed(unit.character);
+  }
+
+  // Inside the 60° cone in front of the Mech?
+  inCone(unit, target, degrees = MECH_WEAPONS["mech-minigun"].coneDegrees) {
+    return turnBetween(unit.facing || 0, headingDegrees(unit.pos, target.pos)) <= degrees / 2 + 1e-6;
+  }
+
+  // Background reloads (Triple Rockets' rack, the Minigun's magazine).
+  nextMechDelay() {
+    let best = Infinity;
+    for (const m of this.state.mechs || []) for (const at of [m.rackReloadAt, m.magReloadAt]) if (at != null) best = Math.min(best, Math.max(0, at - this.state.time));
+    return best;
+  }
+  tickMechs() {
+    const t = this.state.time + EPS;
+    const R = MECH_WEAPONS["mech-rockets"];
+    for (const m of this.state.mechs || []) {
+      if (m.rackReloadAt != null && m.rackReloadAt <= t) {
+        m.rackReloadAt = null;
+        const n = Math.min(R.perVolley, m.spare, R.rackVolleys * R.perVolley - m.rack);
+        if (n > 0) {
+          m.rack += n;
+          m.spare -= n;
+          this.log(`${m.name}: a rocket volley loads (${m.rack} in the rack, ${m.spare} spare).`, { kind: "action", unitId: m.pilotId });
+        }
+        this.scheduleRackReload(m);
+      }
+      if (m.magReloadAt != null && m.magReloadAt <= t) {
+        m.magReloadAt = null;
+        m.mag = MECH_WEAPONS["mech-minigun"].magazine;
+        this.log(`${m.name}: the Minigun has reloaded (${m.mag}).`, { kind: "action", unitId: m.pilotId });
+      }
+    }
+  }
+  scheduleRackReload(m) {
+    const R = MECH_WEAPONS["mech-rockets"];
+    if (m.rackReloadAt == null && m.spare > 0 && m.rack < R.rackVolleys * R.perVolley) m.rackReloadAt = this.state.time + R.reloadSeconds;
+  }
+  // An owned Mech's item keeps its rockets.
+  saveMechRockets(m) {
+    const owner = m.ownerId && this.unit(m.ownerId);
+    const item = owner && (owner.character.items || []).find((i) => i.uid === m.itemUid);
+    if (item) item.rockets = m.rack + m.spare;
+  }
+
+  // Timings of the Mech's actions (¼ of the pilot's speed-up).
+  mechActionTiming(unit, id, opts = {}) {
+    const c = unit.character;
+    const kept = MECH_RULES.reductionKept;
+    if (id === "mech-enter" || id === "mech-exit") return mechTiming(c, MECH_RULES.enterPhases);
+    if (id === "mech-rockets") return mechTiming(c, MECH_WEAPONS["mech-rockets"].phases, { kept });
+    if (id === "minigun") {
+      const w = MECH_WEAPONS["mech-minigun"];
+      return mechTiming(c, w.phases, { kept, bursts: w.bursts });
+    }
+    if (id === "laser") {
+      const w = MECH_WEAPONS["mech-sword"];
+      return mechTiming(c, w.phases, { kept, ...(opts.dashHex ? { prep: w.dash.seconds, prepCause: "Dash" } : {}) });
+    }
+    return null;
+  }
+
+  // The Mech's own action list (plus Hold in the UI).
+  mechActions(unit) {
+    const m = this.mechOf(unit);
+    const living = this.others(unit.id).filter((u) => !u.defeated && u.pos);
+    const R = MECH_WEAPONS["mech-rockets"];
+    const G = MECH_WEAPONS["mech-minigun"];
+    const inCone = living.filter((u) => this.inCone(unit, u) && this.lineOfFire(unit, u)).sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a));
+    const swordTargets = this.swordTargets(unit, this.hexOf(unit));
+    return [
+      { id: "move", label: "Move", enabled: true, mech: true },
+      { id: "rocket-feet", label: "Rocket Feet", enabled: true, mech: true },
+      { id: "mech-rockets", label: "Triple Rockets", enabled: m.rack > 0, note: m.rack > 0 ? undefined : m.rackReloadAt != null ? "loading" : "no rockets", rack: m.rack, spare: m.spare, mech: true },
+      { id: "minigun", label: "Minigun", enabled: m.mag >= G.roundsPerBurst && inCone.length > 0, note: m.mag < G.roundsPerBurst ? "reloading" : !inCone.length ? "no one in the cone" : undefined, targets: inCone.map((u) => u.id), mag: m.mag, mech: true },
+      { id: "laser", label: "Laser Sword", enabled: true, targets: swordTargets.map((u) => u.id), mech: true, note: swordTargets.length ? undefined : "dash to reach" },
+      { id: "mech-exit", label: "Exit Mech", enabled: Boolean(this.freeNeighbor(unit, this.hexOf(unit))), note: this.freeNeighbor(unit, this.hexOf(unit)) ? undefined : "no room to climb out", mech: true },
+    ];
+  }
+
+  // Who the Laser Sword reaches from `hex`: 2 hexes, within 1 level, no wall.
+  swordTargets(unit, hex) {
+    const from = hexCenter(this.board, hex);
+    return this.others(unit.id).filter((u) => !u.defeated && u.pos && hexDistance(hex, this.hexOf(u)) <= MECH_WEAPONS["mech-sword"].reach
+      && levelGapOk(this.board, hex, this.hexOf(u)) && punchClear(this.board, from, u.pos, this.state.openedDoors || {}))
+      .sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a));
+  }
+
+  // Where a Laser Sword dash may land: up to 5 hexes, a hex the Mech can see
+  // and stand on.
+  dashOk(unit, hex) {
+    const d = MECH_WEAPONS["mech-sword"].dash;
+    if (!hex || !inBoard(this.board, hex)) return "Pick a hex on the map.";
+    const dist = hexDistance(this.hexOf(unit), hex);
+    if (dist > d.hexes) return `The dash reaches ${d.hexes} hexes.`;
+    if (dist > 0 && this.hexBlockedFor(unit, hex)) return `You can't land there: ${this.hexBlockedFor(unit, hex)}.`;
+    if (dist > 0 && !lineOfSight(this.board, unit.pos, hexCenter(this.board, hex), this.state.openedDoors || {}).clear) return "Something is in the way.";
+    return null;
+  }
+
+  // The Mech's attack profiles (plain data, like gunProfile).
+  mechRocketProfile(character, distance, high) {
+    const w = MECH_WEAPONS["mech-rockets"];
+    const range = rangePenalty(distance, w.range);
+    const mods = {};
+    if (range) mods.RNG = -range;
+    if (high > 0) mods.HIGH = high;
+    return {
+      kind: "gun", mech: true, name: w.name, weapon: w.id, toHitAttr: "DEX", skill: "Ordnance", skillShort: "ORD", extraAttr: null, extraDice: [],
+      distance, between: hexesBetween(distance), range, high, modifier: -range + Math.max(0, high), mods,
+      damageDice: [...w.damageDice], damageAttr: w.damageAttribute, rocket: true, volley: true, targetNumber: w.targetNumber,
+    };
+  }
+  minigunProfile(character, { targets = 1, distance = 1, high = 0, targetProne = false } = {}) {
+    const w = MECH_WEAPONS["mech-minigun"];
+    const base = w.toHitByTargets[Math.max(1, Math.min(3, targets))];
+    const range = rangePenalty(distance, w.range);
+    const low = targetProne && distance >= PRONE_RULES.gunMinDistance ? PRONE_RULES.gunToHit : 0;
+    const mods = { GUN: base };
+    if (range) mods.RNG = -range;
+    if (high > 0) mods.HIGH = high;
+    if (low) mods.PRONE = low;
+    return {
+      kind: "gun", mech: true, name: w.name, weapon: w.id, toHitAttr: "DEX", skill: "Ordnance", skillShort: "ORD", extraAttr: null, extraDice: [],
+      distance, between: hexesBetween(distance), aims: 0, range, high, modifier: base - range + Math.max(0, high) + low, mods,
+      damageDice: [...w.damageDice], damageAttr: w.damageAttribute, separateHits: true, targets,
+    };
+  }
+  swordProfile(character, { dash = false, high = 0 } = {}) {
+    const w = MECH_WEAPONS["mech-sword"];
+    const up = Math.max(0, high);
+    const mods = { BLADE: w.toHit };
+    if (dash) mods.DASH = w.dash.toHit;
+    if (up) mods.HIGH = up;
+    const dice = dash ? Array.from({ length: w.dash.diceFactor }, () => w.damageDice).flat() : [...w.damageDice];
+    return {
+      kind: "melee", mech: true, name: w.name, weapon: w.id, toHitAttr: "DEX", skill: "Ordnance", skillShort: "ORD", extraAttr: null, extraDice: [],
+      modifier: w.toHit + (dash ? w.dash.toHit : 0) + up, mods, high: up, dash,
+      damageDice: dice, damageAttr: w.damageAttribute, ignoresShields: true,
+    };
+  }
+
+  // What an attack on a Mech must reach: 10 + the pilot's Ordnance.
+  mechDefense(target) {
+    return MECH_RULES.defenseBase + skillLevel(target.character, MECH_RULES.defenseSkill);
+  }
+
   // ---------- events for the UI ----------
   on(listener) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
   emit(event) { for (const listener of this.listeners) listener(event); }
@@ -322,13 +608,18 @@ export class Combat {
       unit.startVitals = { hp: { ...c.hp }, exertion: c.exertion.current };
       // …and the ammo: every magazine and every spare round (Jason, 2026-11-28:
       // "When you click reset combat, reset all the ammo as well").
+      // Mech Rockets are loaded outside combat: Begin Combat tops a worn Mech up.
+      const mechItem = wornMech(c);
+      if (mechItem) loadMechRockets(c, mechItem);
       unit.startAmmo = {
         mags: Object.fromEntries((c.items || []).filter((i) => i.uid && i.weapon).map((i) => [i.uid, i.mag])),
+        mechRockets: Object.fromEntries((c.items || []).filter((i) => i.uid && i.mech).map((i) => [i.uid, i.rockets || 0])),
         boxes: (c.items || []).filter((i) => i.ammo && !i.uid).map((i) => ({ ...i })),
         spent: c.ammoSpent ? { ...c.ammoSpent } : null,
       };
       if (c.hp.core <= 0) unit.defeated = true; // already down from an earlier fight
     }
+    this.setUpMechs();
     for (const unit of s.units) this.faceNearestEnemy(unit);
     this.log("COMBAT BEGINS. Decision meters start at 0%.", { kind: "system" });
     this.emit({ type: "begin" });
@@ -386,6 +677,8 @@ export class Combat {
     this.state.status = "ended";
     this.state.paused = false;
     this.state.pending = null;
+    // The fight is over: the pilot's sheet goes back to their own armor.
+    for (const unit of this.state.units) delete unit.character.mechArmor;
     this.log("GM ended combat.", { kind: "system" });
     this.emit({ type: "end" });
   }
@@ -396,6 +689,7 @@ export class Combat {
     if (!start) return;
     const c = unit.character;
     for (const item of c.items || []) if (item.uid && item.uid in start.mags) item.mag = start.mags[item.uid];
+    for (const item of c.items || []) if (item.uid && start.mechRockets && item.uid in start.mechRockets) item.rockets = start.mechRockets[item.uid];
     c.items = [...(c.items || []).filter((i) => !(i.ammo && !i.uid)), ...start.boxes.map((b) => ({ ...b }))];
     if (start.spent) c.ammoSpent = { ...start.spent }; else delete c.ammoSpent;
   }
@@ -419,8 +713,10 @@ export class Combat {
         unit.character.exertion.current = start.exertion;
       } else restoreFighter(unit.character);
       this.restoreAmmo(unit);
+      delete unit.character.mechArmor;
       Object.assign(unit, freshCombatFields(), { pos: null, facing: 0 });
     }
+    this.resetMechs();
     this.log("Combat reset (HP, Exertion and ammo back to how the fight began). GM: drag fighters to new hexes if you like, then Begin Combat.", { kind: "system" });
     this.emit({ type: "reset" });
   }
@@ -453,6 +749,7 @@ export class Combat {
       this.progress(step, skipId);
       s.time += step;
       dt -= step;
+      this.tickMechs(); // background reloads that finish now
       const due = this.dueUnits(skipId);
       if (skipId && this.state.pending?.expired) this.interruptExpired();
       this.takeDueRockets(); // rockets that land now explode first
@@ -462,7 +759,7 @@ export class Combat {
   }
 
   nextEventDelay(skipId) {
-    let best = this.nextRocketDelay();
+    let best = Math.min(this.nextRocketDelay(), this.nextMechDelay());
     for (const unit of this.activeUnits(skipId)) {
       const frozen = this.staggerLeft(unit); // a Staggered stopwatch waits first
       if (unit.phase === "decision") {
@@ -549,6 +846,7 @@ export class Combat {
       } else if (PHASES.includes(unit.phase)) {
         unit.elapsed = Math.min(this.phaseDuration(unit), unit.elapsed + dt);
         if (unit.action?.id === "move" && unit.phase === "execution") this.updateMovePosition(unit);
+        if (unit.action?.dash && unit.phase === "preparation") this.updateDash(unit);
         // Anticipation (Ability): the Decision meter fills early (not on a Move,
         // which already arrives with a full meter).
         if (unit.action?.id !== "move" && earlyDecisionPhases(unit.character).includes(unit.phase)) {
@@ -568,7 +866,23 @@ export class Combat {
   }
 
   phaseDuration(unit) {
-    return unit.action?.timing?.[unit.phase] ?? 0;
+    const a = unit.action;
+    // Minigun: Execution is three bursts; each ends a resolution of its own.
+    if (a?.bursts > 1 && unit.phase === "execution") return (a.timing.execution / a.bursts) * ((a.burstIndex || 0) + 1);
+    return a?.timing?.[unit.phase] ?? 0;
+  }
+
+  // Laser Sword dash: the Mech flies to its landing hex during the extra
+  // seconds at the start of Preparation.
+  updateDash(unit) {
+    const d = unit.action.dash;
+    const f = Math.min(1, unit.elapsed / Math.max(0.01, d.seconds));
+    unit.pos = { x: d.from.x + (d.to.x - d.from.x) * f, y: d.from.y + (d.to.y - d.from.y) * f };
+    if (f >= 1 && !d.landed) {
+      d.landed = true;
+      this.layoutHex(hexAt(this.board, d.to));
+      this.log(`${unit.character.name}'s Mech lands from its dash.`, { kind: "move", unitId: unit.id });
+    }
   }
 
   // Simultaneous events: PC first, then shorter Execution, shorter
@@ -601,7 +915,10 @@ export class Combat {
         if (unit.action.id === "move") this.log(`${unit.character.name} starts moving.`, { kind: "move", unitId: unit.id });
       } else if (unit.phase === "execution") {
         if (unit.action.id === "move") this.arrive(unit);
-        else {
+        else if (unit.action.id === "mech-enter" || unit.action.id === "mech-exit") {
+          this.finishMechStep(unit);
+          if (!unit.defeated && unit.phase === "execution") this.enterPhase(unit, "recovery");
+        } else {
           unit.awaitingResolution = true;
           this.state.resolutions.push({ attackerId: unit.id, targetId: unit.action.targetId, batchId });
         }
@@ -623,6 +940,8 @@ export class Combat {
         }
         if (a?.id === "reload" || ((a?.id === "fire" || a?.id === "rocket") && a.reload)) this.reloadGun(unit, a.gunUid);
         if (a?.coast) this.layoutHex(this.hexOf(unit)); // Sprint coast over: settle into the hex
+        // Rocket Feet: a Move with a Recovery; afterwards they may act at once, like any Move.
+        if (a?.rocketFeet) { this.toDecision(unit, CONFIG.atbThreshold); continue; }
         // Anticipation: the Decision meter carries what it filled meanwhile.
         const early = Math.min(CONFIG.atbThreshold, unit.preFill || 0);
         if (early > 0) this.log(`${unit.character.name}: Anticipation! Decision already at ${Math.round((early / CONFIG.atbThreshold) * 100)}%.`, { kind: "ready", unitId: unit.id });
@@ -695,6 +1014,8 @@ export class Combat {
   availableActions(unitId) {
     const unit = this.unit(unitId);
     if (!unit || unit.defeated) return [];
+    // Inside a Mech: only its actions (Jason).
+    if (this.inMech(unit)) return this.mechActions(unit);
     const here = this.hexOf(unit);
     const living = this.others(unitId).filter((u) => !u.defeated && u.pos);
     // Enemies first (the default target); allies stay targetable on purpose.
@@ -779,6 +1100,9 @@ export class Combat {
       if (skillLevel(unit.character, WRESTLE_NEEDS.disarm.skill) >= WRESTLE_NEEDS.disarm.level && sameHexOthers.some((u) => this.guns(u).length)) list.push({ id: "disarm", label: "Disarm", group: "wrestle", enabled: false, note: "coming soon" });
     }
     if (sameHexProne) for (const label of PRONE_ACTIONS) list.push({ id: label.toLowerCase().replace(" ", "-"), label, enabled: false, note: "coming soon" });
+    // An empty Mech next to you: climb in (anyone can, Jason).
+    const mechs = this.enterableMechs(unit);
+    if (mechs.length) list.push({ id: "mech-enter", label: "Enter Mech", enabled: !unit.prone, note: unit.prone ? "stand up first" : undefined, mechs: mechs.map((m) => m.id) });
     return list;
   }
 
@@ -791,9 +1115,18 @@ export class Combat {
   }
 
   // A Move's timing. Sprint: 2 s Preparation, travel at ×1.8 Move Speed, no Recovery.
-  moveTiming(unit, distance, sprint = false) {
-    const travel = travelSeconds(unit.character, distance) / (sprint ? SPRINT.speed : 1);
+  moveTiming(unit, distance, sprint = false, rocketFeet = false) {
+    // Mechs move at their own speed (1, or 10 on Rocket Feet).
+    const speed = this.moveSpeedOf(unit, rocketFeet);
+    const travel = (CONFIG.secondsPerMoveSpeed * distance) / Math.max(0.1, speed) / (sprint ? SPRINT.speed : 1);
     const timing = actionTiming(unit.character, "move", { travelSeconds: travel });
+    if (this.inMech(unit)) timing.execution.causes = [`${rocketFeet ? "Rocket Feet" : "Mech"} Move Speed ${speed}`];
+    if (rocketFeet) {
+      const rf = MECH_RULES.rocketFeet;
+      const prep = { ...timing.preparation, seconds: timing.preparation.seconds + rf.prepSeconds, causes: [...(timing.preparation.causes || []), `Rocket Feet +${rf.prepSeconds}s`] };
+      const recovery = { seconds: rf.recoverySeconds, base: rf.recoverySeconds, reduction: 0, causes: [`Rocket Feet +${rf.recoverySeconds}s`] };
+      return { ...timing, preparation: prep, recovery, total: prep.seconds + timing.execution.seconds + recovery.seconds };
+    }
     if (!sprint) return timing;
     const prep = { seconds: SPRINT.prepSeconds, base: SPRINT.prepSeconds, reduction: 0, causes: ["Sprint run-up"] };
     const execution = { ...timing.execution, causes: [...(timing.execution.causes || []), `Sprint ×${SPRINT.speed}`] };
@@ -802,11 +1135,14 @@ export class Combat {
 
   previewTiming(unitId, actionId, dest = null, opts = {}) {
     const unit = this.unit(unitId);
-    if (actionId === "move" || actionId === "sprint") {
-      const plan = dest ? this.planMoveFor(unit, hexAt(this.board, dest)) : null;
+    if (actionId === "move" || actionId === "sprint" || actionId === "rocket-feet") {
+      const feet = actionId === "rocket-feet";
+      const plan = dest ? this.planMoveFor(unit, hexAt(this.board, dest), feet) : null;
       const distance = plan ? plan.total : dest ? distanceInHexes(this.board, unit.pos, dest) : 1;
-      return this.moveTiming(unit, distance, actionId === "sprint");
+      return this.moveTiming(unit, distance, actionId === "sprint", feet);
     }
+    const mechTimingNow = this.mechActionTiming(unit, actionId, opts);
+    if (mechTimingNow) return mechTimingNow;
     if (actionId === "fire") {
       const plan = this.firePlan(unit, opts);
       if (plan.ok) return plan.timing;
@@ -1027,7 +1363,72 @@ export class Combat {
     if (s.paused) return { ok: false, error: "The GM has paused the game." };
     if (s.status !== "running" || s.pending?.type !== "decision" || s.pending.unitId !== unitId) return { ok: false, error: "Not this character's decision." };
     let startPhase = "preparation";
-    if (choice.id === "fire") {
+    // Inside a Mech only its actions work (Jason).
+    const MECH_IDS = ["move", "rocket-feet", "mech-rockets", "minigun", "laser", "mech-exit"];
+    if (this.inMech(unit) && !MECH_IDS.includes(choice.id)) return { ok: false, error: "Inside a Mech you can only use the Mech's actions." };
+    if (!this.inMech(unit) && MECH_IDS.slice(1).includes(choice.id)) return { ok: false, error: "That's a Mech action: climb into a Mech first." };
+    const timed = (timing) => `PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s`;
+    if (choice.id === "mech-enter") {
+      const m = this.enterableMechs(unit).find((x) => !choice.mechId || x.id === choice.mechId);
+      if (!m) return { ok: false, error: "There's no empty Mech next to you." };
+      if (unit.prone) return { ok: false, error: "Stand Up first." };
+      const timing = this.mechActionTiming(unit, "mech-enter");
+      unit.action = { id: "mech-enter", mechId: m.id, timing: phaseSeconds(timing), detail: timing };
+      unit.facing = headingDegrees(unit.pos, this.mechPos(m));
+      unit.atb = 0;
+      this.log(`${unit.character.name} → Enter Mech (${m.name})`, { kind: "action", unitId, detail: [timed(timing)] });
+    } else if (choice.id === "mech-exit") {
+      if (!this.freeNeighbor(unit, this.hexOf(unit))) return { ok: false, error: "There's no free hex next to the Mech to climb out onto." };
+      const timing = this.mechActionTiming(unit, "mech-exit");
+      const dest = choice.dest && Number.isInteger(choice.dest.col) ? { col: choice.dest.col, row: choice.dest.row } : null;
+      unit.action = { id: "mech-exit", dest, timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      this.log(`${unit.character.name} → Exit Mech`, { kind: "action", unitId, detail: [timed(timing)] });
+    } else if (choice.id === "mech-rockets") {
+      const m = this.mechOf(unit);
+      const hex = choice.targetHex;
+      if (m.rack <= 0) return { ok: false, error: m.rackReloadAt != null ? "The next volley is still loading." : "No rockets left." };
+      if (!hex || !inBoard(this.board, hex)) return { ok: false, error: "Pick a hex to fire at." };
+      const sight = lineOfSight(this.board, unit.pos, hexCenter(this.board, hex), this.state.openedDoors || {});
+      if (!sight.clear) return { ok: false, error: `You can't see that hex (${sight.reason === "height" ? "high ground in the way" : "a wall in the way"}).` };
+      const timing = this.mechActionTiming(unit, "mech-rockets");
+      unit.facing = headingDegrees(unit.pos, hexCenter(this.board, hex));
+      unit.action = { id: "mech-rockets", targetHex: { col: hex.col, row: hex.row }, timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      this.log(`${unit.character.name} → Triple Rockets → hex ${hex.col + 1},${hex.row + 1}`, { kind: "action", unitId, detail: [`${timed(timing)} · ${m.rack} in the rack`] });
+    } else if (choice.id === "minigun") {
+      const m = this.mechOf(unit);
+      const w = MECH_WEAPONS["mech-minigun"];
+      const option = this.mechActions(unit).find((a) => a.id === "minigun");
+      const ids = [...new Set((Array.isArray(choice.targets) ? choice.targets : [choice.targetId]).filter((id) => typeof id === "string"))].slice(0, 3);
+      if (m.mag < w.roundsPerBurst) return { ok: false, error: "The Minigun is reloading." };
+      if (!ids.length) return { ok: false, error: "Pick 1 to 3 targets in the cone." };
+      if (!ids.every((id) => option.targets.includes(id))) return { ok: false, error: "Every target must be in the 60° cone in front of the Mech, in sight." };
+      // The bursts: 3 targets one each; 2 targets 1st, 2nd, 1st; 1 target all three.
+      const bursts = ids.length === 3 ? ids : ids.length === 2 ? [ids[0], ids[1], ids[0]] : [ids[0], ids[0], ids[0]];
+      const timing = this.mechActionTiming(unit, "minigun");
+      const targets = ids.map((id) => this.unit(id));
+      const mid = { x: targets.reduce((s, u) => s + u.pos.x, 0) / targets.length, y: targets.reduce((s, u) => s + u.pos.y, 0) / targets.length };
+      unit.facing = headingDegrees(unit.pos, mid);
+      unit.action = { id: "minigun", targetId: bursts[0], targets: ids, burstTargets: bursts, bursts: w.bursts, burstIndex: 0, timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      this.log(`${unit.character.name} → Minigun → ${targets.map((u) => u.character.name).join(", ")} (To-Hit ${signed(w.toHitByTargets[ids.length])})`, { kind: "action", unitId, detail: [`${timed(timing)} · ${m.mag}/${w.magazine} rounds`] });
+    } else if (choice.id === "laser") {
+      const w = MECH_WEAPONS["mech-sword"];
+      const dashHex = choice.dashHex && Number.isInteger(choice.dashHex.col) ? { col: choice.dashHex.col, row: choice.dashHex.row } : null;
+      if (dashHex) { const why = this.dashOk(unit, dashHex); if (why) return { ok: false, error: why }; }
+      const from = dashHex || this.hexOf(unit);
+      const reach = this.swordTargets(unit, from);
+      const targetId = choice.targetId || reach[0]?.id;
+      if (!targetId || !reach.some((u) => u.id === targetId)) return { ok: false, error: dashHex ? "No one within 2 hexes of where you'd land." : "No one within 2 hexes (dash to reach farther)." };
+      const target = this.unit(targetId);
+      const timing = this.mechActionTiming(unit, "laser", { dashHex });
+      const dash = dashHex && !sameHex(dashHex, this.hexOf(unit)) ? { from: { ...unit.pos }, to: hexCenter(this.board, dashHex), hex: dashHex, seconds: w.dash.seconds } : null;
+      unit.facing = headingDegrees(dash ? dash.to : unit.pos, target.pos);
+      unit.action = { id: "laser", targetId, dashing: Boolean(dashHex), ...(dash ? { dash } : {}), timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      this.log(`${unit.character.name} → Laser Sword → ${target.character.name}${dashHex ? ` (Dash to hex ${dashHex.col + 1},${dashHex.row + 1}: +${w.dash.toHit} To-Hit, double damage dice)` : ""}`, { kind: "action", unitId, detail: [timed(timing)] });
+    } else if (choice.id === "fire") {
       const plan = this.firePlan(unit, choice);
       if (!plan.ok) return plan;
       const { gun: g, target, aims, draw, twoHanded, reload, burst, timing } = plan;
@@ -1135,32 +1536,38 @@ export class Combat {
       unit.atb = 0;
       startPhase = "recovery";
       this.log(`${unit.character.name} → Stand Up`, { kind: "action", unitId, detail: [`REC ${fmt(timing.total, 1)}s (counts as Recovery)`] });
-    } else if (choice.id === "move" || choice.id === "sprint") {
+    } else if (choice.id === "move" || choice.id === "sprint" || choice.id === "rocket-feet") {
       if (unit.prone) return { ok: false, error: "Stand Up before moving." };
-      const sprint = choice.id === "sprint" || Boolean(choice.sprint);
-      if (sprint && !ownsAbility(unit.character, "sprint")) return { ok: false, error: "Sprint is an Ability you don't have." };
+      const rocketFeet = choice.id === "rocket-feet";
+      const sprint = !rocketFeet && (choice.id === "sprint" || Boolean(choice.sprint));
+      if (sprint && (this.inMech(unit) || !ownsAbility(unit.character, "sprint"))) return { ok: false, error: this.inMech(unit) ? "A Mech can't Sprint." : "Sprint is an Ability you don't have." };
       const dest = choice.dest;
       const destHex = dest && hexAt(this.board, dest);
       if (!destHex || !inBoard(this.board, destHex)) return { ok: false, error: "Choose a hex on the map." };
       const to = hexCenter(this.board, destHex);
       if (distanceInHexes(this.board, unit.pos, to) < 0.05) return { ok: false, error: "Already there." };
-      const plan = this.planMoveFor(unit, destHex);
+      const blocked = this.hexBlockedFor(unit, destHex);
+      if (blocked) return { ok: false, error: `You can't stop there: ${blocked}.` };
+      const plan = this.planMoveFor(unit, destHex, rocketFeet);
       if (!plan) return { ok: false, error: "Too steep: there's no way up there." };
       const distance = plan.total; // hexes walked + climbing
-      const timing = this.moveTiming(unit, distance, sprint);
-      unit.action = { id: "move", sprint, from: { ...unit.pos }, to, destHex, distance, walked: plan.length, path: plan.points, extras: plan.extras, timing: phaseSeconds(timing), detail: timing };
+      const timing = this.moveTiming(unit, distance, sprint, rocketFeet);
+      unit.action = { id: "move", sprint, ...(rocketFeet ? { rocketFeet: true } : {}), from: { ...unit.pos }, to, destHex, distance, walked: plan.length, path: plan.points, extras: plan.extras, timing: phaseSeconds(timing), detail: timing };
       unit.facing = headingDegrees(unit.pos, plan.points[1] || to);
       // Moving keeps the full Decision meter (Spaceship Architect): arriving lets the character act at once.
       // e.g. "(5.0 walked + 4 climbing + 1 door, going around)"
-      const doorHexes = plan.doors ? plan.doors * DOOR_SECONDS * moveSpeed(unit.character) / CONFIG.secondsPerMoveSpeed : 0;
+      const spd = this.moveSpeedOf(unit, rocketFeet);
+      const doorHexes = plan.doors ? plan.doors * DOOR_SECONDS * spd / CONFIG.secondsPerMoveSpeed : 0;
       const climbing = Math.max(0, plan.extra - doorHexes);
       const parts = [climbing > 0.05 ? `${fmt(climbing, 0)} climbing` : "", plan.doors ? `${plan.doors} door${plan.doors === 1 ? "" : "s"} (+${fmt(plan.doors * DOOR_SECONDS, 1)}s)` : ""].filter(Boolean);
       const climb = parts.length ? ` (${fmt(plan.length, 1)} walked + ${parts.join(" + ")}${plan.routed ? ", going around" : ""})` : plan.routed ? " (going around)" : "";
-      this.log(`${unit.character.name} → ${sprint ? "Sprint" : "Move"} ${fmt(distance, 1)} hex${climb}`, {
+      this.log(`${unit.character.name} → ${rocketFeet ? "Rocket Feet" : sprint ? "Sprint" : "Move"} ${fmt(distance, 1)} hex${climb}`, {
         kind: "action", unitId,
-        detail: [sprint
-          ? `SPRINT: PREP ${fmt(SPRINT.prepSeconds)}s run-up · MOVE SPD ${moveSpeed(unit.character)} ×${SPRINT.speed} · TRAVEL ${fmt(timing.execution.seconds)}s · Dodge +${SPRINT.dodge} while running`
-          : `MOVE SPD ${moveSpeed(unit.character)} · ${CONFIG.secondsPerMoveSpeed}s per ${moveSpeed(unit.character)} hex · TRAVEL ${fmt(timing.execution.seconds)}s`],
+        detail: [rocketFeet
+          ? `ROCKET FEET: PREP ${fmt(timing.preparation.seconds)}s · MOVE SPD ${spd} · TRAVEL ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s`
+          : sprint
+            ? `SPRINT: PREP ${fmt(SPRINT.prepSeconds)}s run-up · MOVE SPD ${spd} ×${SPRINT.speed} · TRAVEL ${fmt(timing.execution.seconds)}s · Dodge +${SPRINT.dodge} while running`
+            : `MOVE SPD ${spd} · ${CONFIG.secondsPerMoveSpeed}s per ${spd} hex · TRAVEL ${fmt(timing.execution.seconds)}s`],
       });
     } else {
       return { ok: false, error: "That option is coming soon." };
@@ -1246,9 +1653,31 @@ export class Combat {
     const hex = unit.action.destHex;
     this.log(`${unit.character.name} arrives.`, { kind: "move", unitId: unit.id });
     this.recordMomentum(unit);
+    this.layoutHex(hex);
+    this.faceNearestEnemy(unit);
+    // Rocket Feet lands into its 3 s Recovery.
+    if (unit.action.rocketFeet) { this.enterPhase(unit, "recovery"); return; }
     // Movement has no Recovery; arriving lets the character act immediately.
     this.toDecision(unit, CONFIG.atbThreshold);
-    this.layoutHex(hex);
+  }
+
+  // Enter / Exit Mech: done when Execution ends.
+  finishMechStep(unit) {
+    const a = unit.action;
+    if (a.id === "mech-enter") {
+      const m = this.mech(a.mechId);
+      if (!m || m.pilotId) { this.log(`${unit.character.name} can't get in: ${m ? "someone else got there first" : "the Mech is gone"}.`, { kind: "warn", unitId: unit.id }); return; }
+      if (hexDistance(this.hexOf(unit), this.mechHex(m)) > 1) { this.log(`${unit.character.name} is too far from the Mech to climb in.`, { kind: "warn", unitId: unit.id }); return; }
+      const from = this.hexOf(unit);
+      this.boardMech(unit, m);
+      this.layoutHex(from);
+      this.faceNearestEnemy(unit);
+      return;
+    }
+    const here = this.hexOf(unit);
+    const out = this.freeNeighbor(unit, here, a.dest || null);
+    if (!out) { this.log(`${unit.character.name} can't climb out: there's no free hex next to the Mech.`, { kind: "warn", unitId: unit.id }); return; }
+    this.leaveMech(unit, out);
     this.faceNearestEnemy(unit);
   }
 
@@ -1281,6 +1710,7 @@ export class Combat {
       const next = { x: unit.pos.x + Math.cos(rad) * d, y: unit.pos.y + Math.sin(rad) * d };
       const hex = hexAt(this.board, next);
       const hit = !hex || !inBoard(this.board, hex) ? "the edge"
+        : this.mechAt(hex) && !sameHex(hex, this.hexOf(unit)) ? "a Mech"
         : hasWalls(this.board) && (() => { const cr = crossings(this.board, unit.pos, next, this.state.openedDoors || {}); return cr.blocked ? "a wall" : cr.doors.length ? "a door" : null; })();
       if (hit) {
         c.stopped = true;
@@ -1330,12 +1760,35 @@ export class Combat {
     const name = attacker.character.name;
     const a = attacker.action;
     const isGun = a?.id === "fire";
-    const verb = a?.id === "rocket" ? "Rocket" : isGun ? "Shot" : a?.id === "slash" ? "Slash" : a?.id === "tackle" ? "Tackle" : "Punch";
+    const verb = { rocket: "Rocket", "mech-rockets": "Triple Rockets", minigun: "Minigun burst", laser: "Laser Sword", slash: "Slash", tackle: "Tackle" }[a?.id] || (isGun ? "Shot" : "Punch");
     const finishMiss = (why) => {
       this.log(`${name} → ${verb} MISSES — ${why}.`, { kind: "miss", unitId: attackerId, detail: ["Full Recovery still applies."] });
       this.afterAttack(attacker, { advance: false });
       return false;
     };
+    // Mech: Triple Rockets (a hex, like Fire Rocket).
+    if (a?.id === "mech-rockets") {
+      const m = this.mechOf(attacker);
+      const center = hexCenter(this.board, a.targetHex);
+      const sight = lineOfSight(this.board, attacker.pos, center, this.state.openedDoors || {});
+      if (!sight.clear) return finishMiss(`no line of sight to that hex (${sight.reason === "height" ? "high ground in the way" : "a wall in the way"})`);
+      if (!m || m.rack <= 0) return finishMiss("no rockets in the rack");
+      const R = MECH_WEAPONS["mech-rockets"];
+      const n = Math.min(R.perVolley, m.rack);
+      m.rack -= n;
+      this.saveMechRockets(m);
+      this.scheduleRackReload(m);
+      const high = Math.max(0, heightOf(this.board, this.hexOf(attacker)) - heightOf(this.board, a.targetHex));
+      const profile = { ...this.mechRocketProfile(attacker.character, hexDistance(this.hexOf(attacker), a.targetHex), high), count: n };
+      attacker.facing = headingDegrees(attacker.pos, center);
+      this.emit({ type: "rocket-fire", attackerId, weapon: R.id, from: { ...attacker.pos }, to: center, count: n });
+      this.state.pending = {
+        type: "resolution", attackerId, targetId: null, targetHex: { ...a.targetHex }, batchId,
+        step: "attack-exertion", attack: { exertion: 0 }, defense: { exertion: 0 }, damage: null, targetPhase: null, profile,
+      };
+      this.emit({ type: "pending", pending: this.state.pending });
+      return true;
+    }
     // Fire Rocket: aimed at a hex, so there's no target to lose.
     if (a?.id === "rocket") {
       const g = this.gun(attacker, a.gunUid);
@@ -1357,7 +1810,25 @@ export class Combat {
     }
     if (!target || target.defeated) return finishMiss(`${target?.character.name || "target"} is already down`);
     let profile;
-    if (isGun) {
+    if (a?.id === "minigun") {
+      const m = this.mechOf(attacker);
+      const w = MECH_WEAPONS["mech-minigun"];
+      const sight = this.sightTo(attacker, target);
+      if (!sight.clear) return finishMiss(`no line of sight to ${target.character.name}`);
+      if (!m || m.mag < w.roundsPerBurst) return finishMiss("the Minigun is out of rounds");
+      m.mag -= w.roundsPerBurst;
+      if (m.mag < w.roundsPerBurst && m.magReloadAt == null) {
+        m.magReloadAt = this.state.time + w.reloadSeconds;
+        this.log(`${m.name}: the Minigun is empty and reloads itself (${w.reloadSeconds}s).`, { kind: "action", unitId: attackerId });
+      }
+      const distance = hexDistance(this.hexOf(attacker), this.hexOf(target));
+      profile = { ...this.minigunProfile(attacker.character, { targets: a.targets.length, distance, high: this.heightAdvantage(attacker, target), targetProne: Boolean(target.prone) }), burstNo: (a.burstIndex || 0) + 1, bursts: a.bursts };
+      this.emit({ type: "shot", attackerId, targetId, weapon: w.id, mag: m.mag, burst: true, minigun: true, from: { ...attacker.pos }, to: { ...target.pos } });
+    } else if (a?.id === "laser") {
+      if (hexDistance(this.hexOf(attacker), this.hexOf(target)) > MECH_WEAPONS["mech-sword"].reach || !levelGapOk(this.board, this.hexOf(attacker), this.hexOf(target)) || !punchClear(this.board, attacker.pos, target.pos, this.state.openedDoors || {})) return finishMiss(`${target.character.name} moved out of reach`);
+      profile = this.swordProfile(attacker.character, { dash: Boolean(a.dashing), high: this.heightAdvantage(attacker, target) });
+      this.emit({ type: "swing", attackerId, targetId, weapon: "mech-sword", laser: true, from: { ...attacker.pos }, to: { ...target.pos } });
+    } else if (isGun) {
       const g = this.gun(attacker, a.gunUid);
       // The target may have moved out of sight while the shot was prepared.
       const sight = this.sightTo(attacker, target);
@@ -1478,7 +1949,9 @@ export class Combat {
     const show = p.showstopper > 1 ? { show: p.showstopper } : {};
     // Custom Strikes: the swing's own multiplier.
     const strike = pf.strike && pf.strike.damage !== 1 ? { strike: pf.strike.damage, strikeName: pf.strike.name || "Custom Strike" } : {};
-    return computeDamage({ raw, strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase, critExtra: pf.critExtra || 1, halve: Boolean(pf.burst), ...boost, ...momentum, ...show, ...strike });
+    // Electric damage against a Mech: ×2 (Jason). No weapon is Electric yet.
+    const zap = pf.electric && this.inMech(this.unit(p.targetId)) ? { electric: MECH_RULES.electricMultiplier } : {};
+    return computeDamage({ raw, strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase, critExtra: pf.critExtra || 1, halve: Boolean(pf.burst) && !pf.mech, ...boost, ...momentum, ...show, ...strike, ...zap });
   }
 
   // What a set of dice results would total for the current roll step, so the
@@ -1509,8 +1982,9 @@ export class Combat {
   damageDicePlan(p) {
     const A = this.unit(p.attackerId).character;
     const pf = this.profileOf(p);
-    const melee = pf.kind === "punch" || pf.kind === "melee";
-    const gun = pf.kind === "gun" && !pf.rocket;
+    // Weapon Mastery is for Melee and Firearms weapons, not a Mech's (Ordnance).
+    const melee = (pf.kind === "punch" || pf.kind === "melee") && !pf.mech;
+    const gun = pf.kind === "gun" && !pf.rocket && !pf.mech;
     let dice = [...pf.damageDice];
     const notes = [];
     if ((melee && ownsAbility(A, "wm-melee")) || (gun && ownsAbility(A, "wm-firearms"))) {
@@ -1575,6 +2049,13 @@ export class Combat {
     const core = (c, part) => (!corePenalty(c) ? "" : part?.negateCore ? ` · Core −${corePenalty(c)} ignored (Exertion)` : ` · Core −${corePenalty(c)}`);
     const pf = this.profileOf(p);
     if (p.step === "attack-roll" || p.step === "attack-exertion") {
+      if (pf.mech) {
+        const bits = Object.entries(pf.mods || {}).map(([k, v]) => `${{ GUN: pf.name, BLADE: pf.name, DASH: "dash", RNG: `range ${pf.between} hex between`, HIGH: "high ground", PRONE: "prone target" }[k] || k} ${signed(v)}`);
+        const vsT = this.unit(p.targetId);
+        const vs = pf.rocket ? ` · vs ${pf.targetNumber} (a miss veers 2-4 hexes)` : vsT && this.inMech(vsT) ? ` · vs ${this.mechDefense(vsT)} (a Mech can't Dodge)` : "";
+        const burst = pf.burstNo ? ` · burst ${pf.burstNo}/${pf.bursts}` : "";
+        return `DEX ${diceText(rollingDice(A, "DEX"))}${p.attack.exertion ? ` + ${p.attack.exertion}d12 Exertion` : ""} · keep 2 · Ordnance +${skillLevel(A, "Ordnance")}${bits.length ? ` · ${bits.join(" · ")}` : ""}${burst}${core(A, p.attack)}${vs}`;
+      }
       if (pf.kind === "gun") {
         const parts = pf.close ? [`${pf.name} up close (${pf.distance} away) ${signed(pf.mods.CLOSE)}, fixed`] : [`${pf.name} ${signed(pf.mods.GUN)}`];
         if (pf.mods.AIM) parts.push(`Aim ×${pf.aims} ${signed(pf.mods.AIM)}`);
@@ -1742,7 +2223,9 @@ export class Combat {
       const check = this.attackCheck(A, p, results);
       p.attack = { ...p.attack, results, check };
       // Rocket: no Dodge. Where does it land?
-      if (pf.rocket) return this.launchRocket(attacker, p, check);
+      if (pf.rocket) return pf.volley ? this.launchVolley(attacker, p, check) : this.launchRocket(attacker, p, check);
+      // A Mech can't Dodge: a fixed number instead.
+      if (target && this.inMech(target) && pf.kind !== "tackle") return this.resolveVsMech(attacker, target, p, pf, check);
       // The defender is always prompted before their Dodge (they may spend Exertion).
       p.step = "defense-exertion";
       this.log(`${A.name} ${pf.kind === "tackle" ? "Tackle" : "To-Hit"} ${check.total}`, { kind: "roll", unitId: A.id, detail: [rollMath(pf.extraDice.length ? "DEX+PER" : pf.toHitAttr, pf.skillShort, results, check, pf.mods, p.attack.negateCore)] });
@@ -1772,6 +2255,34 @@ export class Combat {
       // Tackle: no damage. Success puts both down (a critical: only the
       // target); a critical fail puts the tackler down. 2 Poise cancels it.
       if (pf.kind === "tackle") return this.tackleOutcome(attacker, target, outcome, vs);
+      return this.afterOutcome(attacker, target, p, pf, outcome, vs);
+    }
+
+    if (p.step === "damage-roll") return this.landDamage(attacker, target, p, pf, results);
+    return false;
+  }
+
+  // A Mech can't Dodge (Jason): the To-Hit must reach 10 + the pilot's
+  // Ordnance. Double it for a critical; half of it or less is a critical fail.
+  resolveVsMech(attacker, target, p, pf, check) {
+    const need = this.mechDefense(target);
+    const total = check.total;
+    const outcome = { winner: total >= need ? "attacker" : "defender", tieStep: null, critical: total >= need * 2, criticalFailure: total * 2 <= need };
+    p.defense = { exertion: 0, results: [], check: { total: need, remaining: [] }, fixed: true };
+    p.outcome = outcome;
+    const A = attacker.character;
+    this.log(`${A.name} To-Hit ${total} vs ${target.character.name}'s Mech ${need} (10 + Ordnance ${skillLevel(target.character, MECH_RULES.defenseSkill)}: a Mech can't Dodge)`, { kind: "roll", unitId: A.id, detail: [rollMath(pf.extraDice.length ? "DEX+PER" : pf.toHitAttr, pf.skillShort, p.attack.results, check, pf.mods, p.attack.negateCore)] });
+    return this.afterOutcome(attacker, target, p, pf, outcome, `ATK ${total} vs MECH ${need}`);
+  }
+
+  // After the To-Hit and the Dodge (or a Mech's fixed number): a miss, or a
+  // hit on its way to the damage roll.
+  afterOutcome(attacker, target, p, pf, outcome, vs) {
+    const A = attacker.character;
+    const T = target.character;
+    const phase = p.targetPhase;
+    const verb = pf.rocket ? "Rocket" : pf.mech ? pf.name : pf.kind === "gun" ? "Shot" : pf.kind === "melee" ? "Slash" : "Punch";
+    {
       if (outcome.winner === "defender") {
         this.emit({ type: "missed", attackerId: A.id, targetId: T.id, kind: pf.kind });
         this.log(outcome.criticalFailure ? `${A.name} → ${verb} CRITICAL FAIL` : `${T.name} dodges.`, {
@@ -1798,43 +2309,57 @@ export class Combat {
       this.emit({ type: "pending", pending: p });
       return true;
     }
+  }
 
-    if (p.step === "damage-roll") {
-      const raw = damageSum(results);
-      const damage = this.attackDamage(A, p, raw);
-      // Combat Rifle 3-Round Burst: how far the target missed their Dodge
-      // decides how many times the damage lands (6+: 3, 2-5: 2, 0-1: 1).
-      let hits = 1;
-      if (pf.burst) {
-        const margin = p.attack.check.total - (p.defense?.check?.total ?? 0);
-        const w = WEAPONS[pf.weapon];
-        hits = (w?.burst?.hitsByMargin || [[0, 1]]).find(([at]) => margin >= at)?.[1] || 1;
-        this.log(`3-Round Burst: missed the Dodge by ${margin} → ${hits} hit${hits === 1 ? "" : "s"} land${hits === 1 ? "s" : ""}.`, { kind: "action", unitId: A.id });
-      }
-      let reachedHp = false;
+  // The damage dice are in: deal the hit(s).
+  landDamage(attacker, target, p, pf, results) {
+    const A = attacker.character;
+    const raw = damageSum(results);
+    const damage = this.attackDamage(A, p, raw);
+    // Combat Rifle 3-Round Burst: how far the target missed their Dodge
+    // decides how many times the damage lands (6+: 3, 2-5: 2, 0-1: 1).
+    let hits = 1;
+    if (pf.burst && !pf.mech) {
+      const margin = p.attack.check.total - (p.defense?.check?.total ?? 0);
+      const w = WEAPONS[pf.weapon];
+      hits = (w?.burst?.hitsByMargin || [[0, 1]]).find(([at]) => margin >= at)?.[1] || 1;
+      this.log(`3-Round Burst: missed the Dodge by ${margin} → ${hits} hit${hits === 1 ? "" : "s"} land${hits === 1 ? "s" : ""}.`, { kind: "action", unitId: A.id });
+    }
+    const opts = { results, raw, pf, critical: p.outcome.critical, targetPhase: p.phaseIgnored ? null : p.targetPhase };
+    let reachedHp = false;
+    if (pf.separateHits) {
+      // Minigun: every die is its own hit (each meets the armor on its own).
+      results.forEach((value, i) => {
+        if (target.defeated) return;
+        const r = this.dealDamage(attacker, target, this.attackDamage(A, p, value), { ...opts, results: [value], raw: value, label: `round ${i + 1}/${results.length}` });
+        reachedHp = reachedHp || r.reachedHp;
+        if (i === 0) p.damage = { results, damage, applied: r.applied, armor: r.armor };
+      });
+    } else {
       for (let i = 0; i < hits && !target.defeated; i += 1) {
-        const r = this.dealDamage(attacker, target, damage, { results, raw, pf, critical: p.outcome.critical, targetPhase: p.phaseIgnored ? null : p.targetPhase, label: hits > 1 ? `hit ${i + 1}/${hits}` : "" });
+        const r = this.dealDamage(attacker, target, damage, { ...opts, label: hits > 1 ? `hit ${i + 1}/${hits}` : "" });
         reachedHp = reachedHp || r.reachedHp;
         if (i === 0) p.damage = { results, damage, applied: r.applied, armor: r.armor };
       }
-      // Only damage that reaches HP interrupts (Jason, 2026-11-28): a hit
-      // the armor fully absorbs doesn't stop the target's action.
-      const offer = [];
-      if (!target.defeated && reachedHp && ["preparation", "execution"].includes(target.phase) && !target.awaitingResolution && !target.finishedExecution) offer.push("interrupt");
-      // Stagger: a critical Melee hit (Punch or blade) stops the target's stopwatch.
-      if (!target.defeated && p.outcome.critical && (pf.kind === "punch" || pf.kind === "melee") && ownsAbility(A, "stagger")) offer.push("stagger");
-      // Poise Under Pressure: the target may spend Poise to ignore them.
-      if (offer.length && this.poiseLeft(target) > 0) {
-        p.step = "poise-hit";
-        p.poiseOffer = offer;
-        this.emit({ type: "pending", pending: p });
-        return true;
-      }
-      this.landHitEffects(attacker, target, offer);
-      this.afterAttack(attacker);
+    }
+    // Only damage that reaches HP interrupts (Jason, 2026-11-28): a hit
+    // the armor fully absorbs doesn't stop the target's action.
+    const offer = [];
+    if (!target.defeated && reachedHp && ["preparation", "execution"].includes(target.phase) && !target.awaitingResolution && !target.finishedExecution) offer.push("interrupt");
+    // Stagger: a critical Melee hit (Punch or blade) stops the target's stopwatch.
+    // Electric damage always Staggers a Mech (Jason).
+    const staggers = (p.outcome.critical && (pf.kind === "punch" || pf.kind === "melee") && ownsAbility(A, "stagger")) || (pf.electric && this.inMech(target));
+    if (!target.defeated && staggers) offer.push("stagger");
+    // Poise Under Pressure: the target may spend Poise to ignore them.
+    if (offer.length && this.poiseLeft(target) > 0) {
+      p.step = "poise-hit";
+      p.poiseOffer = offer;
+      this.emit({ type: "pending", pending: p });
       return true;
     }
-    return false;
+    this.landHitEffects(attacker, target, offer);
+    this.afterAttack(attacker);
+    return true;
   }
 
   // Showstopper (Ability): the GM's ×1.0–×1.5 for a well-narrated attack.
@@ -1862,12 +2387,12 @@ export class Combat {
   // walk through walls), within 1 level of height. None while they're
   // walking (it would fight their Move) or down.
   sidestepHexes(unit) {
-    if (!unit?.pos || unit.defeated || !ownsAbility(unit.character, "sidestep")) return [];
+    if (!unit?.pos || unit.defeated || !ownsAbility(unit.character, "sidestep") || this.inMech(unit)) return [];
     if (unit.action?.id === "move" && ["preparation", "execution"].includes(unit.phase)) return [];
     const here = this.hexOf(unit);
     return neighbors(this.board, here).filter((h) => {
       const to = hexCenter(this.board, h);
-      return levelGapOk(this.board, here, h) && punchClear(this.board, unit.pos, to, this.state.openedDoors || {});
+      return !this.mechAt(h) && levelGapOk(this.board, here, h) && punchClear(this.board, unit.pos, to, this.state.openedDoors || {});
     });
   }
 
@@ -1993,7 +2518,8 @@ export class Combat {
     const threshold = hpThreshold(T);
     const before = { ...T.hp };
     const armorBefore = armorTrack(wornArmor(T)).map((pt) => ({ ...pt }));
-    const armor = hitArmor(wornArmor(T), damage.applied);
+    // Laser Sword: skips every △ Shield (□ Shells still block it).
+    const armor = hitArmor(wornArmor(T), damage.applied, pf.ignoresShields ? (pt) => pt.shape !== "shield" : undefined);
     const applied = applyDamage(T.hp, armor.remaining, threshold);
     T.hp = applied.hp;
     const armorLine = armorBefore.some((pt) => !pt.broken)
@@ -2008,6 +2534,8 @@ export class Combat {
       damage.show > 1 ? `×${fmt(damage.show, 2)} SHOWSTOPPER` : "",
       damage.phase !== 1 ? `×${fmt(damage.phase, 2)} ${String(targetPhase || "").toUpperCase()}` : "",
       damage.blast != null && damage.blast !== 1 ? `×${damage.blast} BLAST` : "",
+      damage.share && damage.share !== 1 ? `×${fmt(damage.share, 2)} ${String(damage.shareName || "SHARE").toUpperCase()}` : "",
+      damage.electric && damage.electric !== 1 ? `×${damage.electric} ELECTRIC` : "",
       damage.halved ? "(burst: multipliers halved)" : "",
     ].filter(Boolean).join(" ");
     this.log(`${A.name} → ${T.name} ${damage.applied.toLocaleString()} dmg${label ? ` (${label})` : ""}`, {
@@ -2063,6 +2591,48 @@ export class Combat {
     return true;
   }
 
+  // Triple Rockets (Jason): one To-Hit vs 6. A miss first moves the target
+  // hex to a random one 2-4 hexes away; then each rocket lands on a random
+  // hex 0-3 hexes from it. Each explodes on its own (its own damage roll).
+  hexesWithin(center, min, max) {
+    const out = [];
+    for (let col = 0; col < this.board.cols; col += 1) for (let row = 0; row < this.board.rows; row += 1) {
+      const d = hexDistance(center, { col, row });
+      if (d >= min && d <= max) out.push({ col, row });
+    }
+    return out;
+  }
+  pickHex(list, fallback) {
+    return list.length ? list[Math.floor(this.rng() * list.length) % list.length] : fallback;
+  }
+  launchVolley(attacker, p, check) {
+    const pf = this.profileOf(p);
+    const w = MECH_WEAPONS["mech-rockets"];
+    const A = attacker.character;
+    const need = pf.targetNumber;
+    const hit = check.total >= need;
+    const critical = check.total >= need * 2;
+    let center = { ...p.targetHex };
+    if (!hit) center = this.pickHex(this.hexesWithin(center, w.missShift[0], w.missShift[1]), center);
+    this.log(`${A.name} To-Hit ${check.total} vs ${need}`, { kind: "roll", unitId: A.id, detail: [rollMath("DEX", pf.skillShort, p.attack.results, check, pf.mods, p.attack.negateCore)] });
+    this.log(hit ? (critical ? "Triple Rockets: CRITICAL!" : "Triple Rockets fly at the target.") : `Triple Rockets miss: they veer toward hex ${center.col + 1},${center.row + 1}!`, { kind: critical ? "crit" : hit ? "hit" : "warn", unitId: A.id });
+    const spots = this.hexesWithin(center, 0, w.scatter);
+    for (let i = 0; i < (pf.count || w.perVolley); i += 1) {
+      const hex = this.pickHex(spots, center);
+      const to = hexCenter(this.board, hex);
+      const seconds = rocketFlightSeconds(this.board, attacker.pos, to);
+      this.state.rockets.push({
+        id: ++this.state.seq, attackerId: attacker.id, hex, aimedAt: { ...p.targetHex }, critical, profile: pf,
+        explodeAt: this.state.time + seconds + i * 0.15, // a little apart, like a ripple of rockets
+        stats: { ...(p.attackStats || {}), margin: check.total - need }, volley: i + 1,
+      });
+      this.emit({ type: "rocket-flight", attackerId: attacker.id, from: { ...attacker.pos }, to, drift: 0, seconds: seconds + i * 0.15, zigzag: true });
+    }
+    this.log(`${pf.count || w.perVolley} rockets in flight.`, { kind: "action", unitId: attacker.id });
+    this.afterAttack(attacker);
+    return true;
+  }
+
   // Rockets whose flight ends within the next `dt` seconds.
   nextRocketDelay() {
     let best = Infinity;
@@ -2078,7 +2648,7 @@ export class Combat {
 
   // The rocket explodes: the shooter rolls the damage once for everyone.
   beginBlast(r, batchId) {
-    const victims = this.blastVictims(r.hex, WEAPONS[r.profile.weapon]);
+    const victims = this.blastVictims(r.hex, weaponById(r.profile.weapon));
     const center = hexCenter(this.board, r.hex);
     this.emit({ type: "explosion", attackerId: r.attackerId, at: center, hex: r.hex, critical: r.critical });
     this.log(`BOOM! The rocket explodes${victims.length ? `, catching ${victims.map((v) => v.unit.character.name).join(", ")}` : " (no one in the blast)"}.`, { kind: r.critical ? "crit" : "hit", unitId: r.attackerId });
@@ -2105,7 +2675,8 @@ export class Combat {
       const unit = this.unit(v.id);
       if (!unit || unit.defeated) continue;
       const phase = this.effectivePhase(unit);
-      const damage = computeDamage({ raw, strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: phase, blast: v.share, ...(p.showstopper > 1 ? { show: p.showstopper } : {}) });
+      const share = pf.volley ? { share: MECH_WEAPONS["mech-rockets"].share, shareName: "Triple Rockets ÷3" } : {};
+      const damage = computeDamage({ raw, strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: phase, blast: v.share, ...(p.showstopper > 1 ? { show: p.showstopper } : {}), ...share });
       const r = this.dealDamage(attacker, unit, damage, { results, raw, pf, critical: p.outcome.critical, targetPhase: phase, label: v.distance ? `blast, ${v.distance} hex${v.distance === 1 ? "" : "es"} away` : "blast, same hex" });
       // Pushed back 1 hex per 25% the damage was reduced (height doesn't matter).
       if (!unit.defeated && v.distance > 0) this.pushBack(unit, center, v.distance, attacker);
@@ -2120,6 +2691,8 @@ export class Combat {
   // Push a person `steps` hexes straight away from a point. Walls (and closed
   // doors) and the arena's edge stop them early.
   pushBack(unit, from, steps, attacker) {
+    // Claude Code's call: a Mech is too heavy to be blown back.
+    if (this.inMech(unit)) return;
     let dx = unit.pos.x - from.x;
     let dy = unit.pos.y - from.y;
     let len = Math.hypot(dx, dy);
@@ -2134,6 +2707,7 @@ export class Combat {
       if (!hex || !inBoard(this.board, hex)) break;
       const center = hexCenter(this.board, hex);
       if (!punchClear(this.board, unit.pos, center, this.state.openedDoors || {})) break;
+      if (this.mechAt(hex)) break; // a Mech's hex stops them
       unit.pos = center;
       moved += 1;
     }
@@ -2191,18 +2765,33 @@ export class Combat {
   // interrupted (Tackle): the attacker skips Recovery and starts over at 0%.
   afterAttack(attacker, { advance = true, interrupted = false } = {}) {
     attacker.awaitingResolution = false;
+    // Minigun: more bursts to fire. Execution carries on (its clock isn't reset).
+    const a = attacker.action;
+    if (!interrupted && !attacker.defeated && a?.bursts > 1 && (a.burstIndex || 0) < a.bursts - 1 && attacker.phase === "execution") {
+      a.burstIndex = (a.burstIndex || 0) + 1;
+      a.targetId = a.burstTargets[a.burstIndex];
+      attacker.finishedExecution = false;
+      if (this.state.pending?.type === "resolution") this.state.pending = null;
+      this.emit({ type: "resolved", attackerId: attacker.id });
+      this.moveFinishedToRecovery();
+      if (advance) this.startNextPending();
+      return;
+    }
     attacker.finishedExecution = !interrupted;
     if (interrupted) { this.state.queue = this.state.queue.filter((id) => id !== attacker.id); this.toDecision(attacker, 0); }
     if (this.state.pending?.type === "resolution") this.state.pending = null;
     this.emit({ type: "resolved", attackerId: attacker.id });
-    if (!this.state.resolutions.length) {
-      for (const unit of this.state.units) {
-        if (!unit.finishedExecution) continue;
-        unit.finishedExecution = false;
-        if (!unit.defeated) this.enterPhase(unit, "recovery");
-      }
-    }
+    this.moveFinishedToRecovery();
     if (advance) this.startNextPending();
+  }
+
+  moveFinishedToRecovery() {
+    if (this.state.resolutions.length) return;
+    for (const unit of this.state.units) {
+      if (!unit.finishedExecution) continue;
+      unit.finishedExecution = false;
+      if (!unit.defeated) this.enterPhase(unit, "recovery");
+    }
   }
 }
 
@@ -2233,7 +2822,7 @@ function newUnit(character) {
 function freshCombatFields() {
   // hands: guns in hand (uids). Every fight starts with guns holstered.
   // staggerUntil: combat time a Stagger ends; poiseUsed: Poise points spent this fight.
-  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false };
+  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false, mechId: null };
 }
 
 function phaseSeconds(timing) {

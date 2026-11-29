@@ -113,7 +113,7 @@ export const ACTIONS = {
 export const AMMO = {
   PST: "Pistol Ammo", REV: "Revolver Ammo", SMG: "SMG Ammo", SHL: "Shotgun Shells",
   RFL: "Rifle Ammo", HNT: "Hunting Rifle Ammo", HVY: "Heavy Ammo", SNP: "Sniper Rifle Ammo",
-  RKT: "Rockets",
+  RKT: "Rockets", MRK: "Mech Rockets",
 };
 
 export const GUN_RULES = {
@@ -237,6 +237,81 @@ export const WEAPONS = {
     special: "Fired at a hex, can't be dodged; a miss drifts. Blast: same hex full damage, −25% per hex out to 3 hexes, pushing people back.",
   },
 };
+
+// ---------- Mechs (Jason, 2026-11-29) ----------
+// Something you "wear": inside one, a pilot has only the Mech's actions
+// (plus Move, Hold and Exit Mech). It fills its hex (no one else can stand
+// there), can't Dodge (attacks roll To-Hit vs 10 + the pilot's Ordnance),
+// moves at Move Speed 1 and its armor sits in front of the pilot's own.
+// Every Mech weapon uses Ordnance. On Mech actions the pilot keeps only ¼
+// of their 235-point phase reduction (Enter/Exit use their full speed).
+const MECH_PHASES = (prep, exec, rec) => ({
+  preparation: { base: prep, attribute: "DEX", skill: "Ordnance" },
+  execution: { base: exec, attribute: "PER", skill: "Ordnance" },
+  recovery: { base: rec, attribute: "REA", skill: "Composure" },
+});
+export const MECH_RULES = {
+  moveSpeed: 1,
+  defenseBase: 10,          // + the pilot's Ordnance
+  defenseSkill: "Ordnance",
+  reductionKept: 0.25,      // "75% less efficient"
+  electricMultiplier: 2,    // Electric damage against a Mech: ×2 and a Stagger
+  // Enter / Exit Mech: 3/3/3 s (Jason). Claude Code's call: shortened by
+  // DEX + Vehicles (Preparation, Execution) and REA + Composure (Recovery).
+  enterPhases: {
+    preparation: { base: 3, attribute: "DEX", skill: "Vehicles" },
+    execution: { base: 3, attribute: "DEX", skill: "Vehicles" },
+    recovery: { base: 3, attribute: "REA", skill: "Composure" },
+  },
+  // Rocket Feet: a Move at Move Speed 10, +3 s Preparation and +3 s Recovery.
+  rocketFeet: { speed: 10, prepSeconds: 3, recoverySeconds: 3 },
+};
+export const MECHS = {
+  "titan-mk1": {
+    id: "titan-mk1", name: "Titan Frame Mk I",
+    // Jason's list, hit in this order: T25 ×10, S100, T100, S50 ×10, S25 ×30.
+    armor: [...Array(10).fill("25T"), "100S", "100T", ...Array(10).fill("50S"), ...Array(30).fill("25S")].join(" "),
+    rockets: 15,             // carried; bought and loaded outside combat
+    weapons: ["mech-rockets", "mech-minigun", "mech-sword"],
+  },
+};
+// The Mech's weapons. kind "mech" keeps them out of holsters and Cart Mart.
+export const MECH_WEAPONS = {
+  // Triple Rockets: one To-Hit vs 6; each of 3 rockets lands 0-3 hexes from
+  // the target hex (a miss first moves the target hex 2-4 away). Each: 2d12
+  // × PER ÷ 3; centre 100%, 1 hex 50% (pushed 1 hex). A rack of 3 volleys;
+  // 7 s after a volley the next one loads from the Mech's rockets.
+  "mech-rockets": {
+    id: "mech-rockets", name: "Triple Rockets", kind: "mech", skill: "Ordnance", toHit: 0, range: 7, aimBonus: 0,
+    damageDice: [12, 12], damageAttribute: "PER", perVolley: 3, share: 1 / 3, rackVolleys: 3, reloadSeconds: 7,
+    scatter: 3, missShift: [2, 4], targetNumber: 6,
+    splash: { shares: [1, 0.5] },
+    phases: MECH_PHASES(3, 2, 1),
+  },
+  // Minigun: 1-3 targets in a 60° cone, three 0.5 s bursts. To-Hit +1 (3
+  // targets), +3 (2), +5 (1); no Aim. Each burst: its own To-Hit vs Dodge,
+  // then 5 separate 1d6 × PER hits. 10 rounds a burst, 150 in the magazine,
+  // reloads itself 60 s after it runs dry.
+  "mech-minigun": {
+    id: "mech-minigun", name: "Minigun", kind: "mech", skill: "Ordnance", range: 7, aimBonus: 0,
+    toHitByTargets: { 1: 5, 2: 3, 3: 1 }, coneDegrees: 60, bursts: 3, roundsPerBurst: 10, magazine: 150, reloadSeconds: 60,
+    damageDice: [6, 6, 6, 6, 6], separateHits: true, damageAttribute: "PER",
+    phases: MECH_PHASES(2.5, 0.5, 3),
+  },
+  // Laser Sword: reach 2, +5, 6d8 × STR, skips every △ Shield. Dash: +3 s
+  // Preparation flying up to 5 hexes, then +4 To-Hit and double damage dice.
+  "mech-sword": {
+    id: "mech-sword", name: "Laser Sword", kind: "mech", skill: "Ordnance", toHit: 5, reach: 2,
+    damageDice: [8, 8, 8, 8, 8, 8], damageAttribute: "STR", ignoresShields: true,
+    dash: { seconds: 3, hexes: 5, toHit: 4, diceFactor: 2 },
+    phases: {
+      preparation: { base: 1.5, attribute: "DEX", skill: "Ordnance" },
+      execution: { base: 0.5, attribute: "STR", skill: "Ordnance" },
+      recovery: { base: 3.5, attribute: "REA", skill: "Composure" },
+    },
+  },
+};
+export const weaponById = (id) => WEAPONS[id] || MECH_WEAPONS[id] || null;
 
 // The Wrestle actions' requirements (Jason, 2026-11-29). Tackle's is in
 // TACKLE_RULES. Detain and Disarm aren't built yet: they show as "coming

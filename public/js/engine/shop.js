@@ -17,7 +17,7 @@
 // Ammo stacks as rounds: { kind: "Item", catalogId: "ammo-pst", name, ammo: "PST", amount: rounds }.
 // Holstered guns: character.worn["hip-left" | "hip-right"] = uid.
 import { parseArmor, ARMOR_SLOTS } from "./armor.js";
-import { WEAPONS, AMMO } from "./config.js";
+import { WEAPONS, AMMO, MECHS } from "./config.js";
 
 // Jason's starter list (early game), 2026-11-28. armor: Chest/Head as listed,
 // Arms/Legs combine (see armor.js).
@@ -76,7 +76,27 @@ const AMMO_BOXES = [
   ["ammo-pst", "PST", 20, 5, HOUR],
   ["ammo-rfl", "RFL", 30, 10, HOUR],
   ["ammo-rkt", "RKT", 1, 250, DAY],
+  // Mech rockets (Claude Code's suggestion, 2026-11-29): 80 Karma each.
+  ["ammo-mrk", "MRK", 1, 80, DAY],
 ];
+
+// Mechs (Jason, 2026-11-29; name, price and delivery are Claude Code's
+// suggestions): worn in their own "mech" slot. A worn Mech is the pilot's
+// at Begin Combat. [id, name, blurb, colors, price, deliverySeconds]
+const MECH_ITEMS = [
+  ["titan-mk1", "Titan Frame Mk I", "Walk softly. Carry a laser sword.", ["Grey", "Camo", "Orange", "Navy"], 25000, 14 * DAY],
+];
+function mechStats(m) {
+  const pts = parseArmor(m.armor);
+  return [
+    ["Armor", `${pts.filter((p) => p.shape === "shield").length} △ Shields · ${pts.filter((p) => p.shape === "shell").length} □ Shells (in front of yours)`],
+    ["Defense", "Can't Dodge: attacks need 10 + your Ordnance"],
+    ["Move", "Move Speed 1 · Rocket Feet: Speed 10 (+3 s Prep, +3 s Recovery)"],
+    ["Weapons", "Triple Rockets · Minigun · Laser Sword (all Ordnance)"],
+    ["Rockets", `Carries ${m.rockets} (Mech Rockets, loaded before a fight)`],
+    ["Weakness", "Electric damage ×2 and Staggers · actions only ¼ faster from your stats"],
+  ];
+}
 
 // Delivery times come in set steps (Jason, 2026-11-28). Every item's listed
 // time snaps to the nearest step (a tie goes to the longer one).
@@ -119,6 +139,11 @@ export const CATALOG = [
       category: "Weapons", currency: "Karma", art: id, blackMarket: false,
     };
   }),
+  ...MECH_ITEMS.map(([id, name, blurb, colors, price, deliverySeconds]) => ({
+    id, name, blurb, colors, slot: "mech", armor: parseArmor(MECHS[id].armor), price, deliverySeconds, mech: id,
+    tag: "Mech · fills its hex · you climb in", stats: mechStats(MECHS[id]),
+    category: "Mechs", currency: "Karma", art: id, blackMarket: false,
+  })),
   ...AMMO_BOXES.map(([id, type, rounds, price, deliverySeconds]) => ({
     id, name: `${AMMO[type]} (${type})`, blurb: rounds === 1 ? `One ${AMMO[type].replace(/s$/, "").toLowerCase()}.` : `A box of ${rounds} rounds.`, colors: [], armor: [], price, deliverySeconds,
     ammo: type, rounds, tag: rounds === 1 ? "Single" : `Box of ${rounds}`,
@@ -302,6 +327,7 @@ export function deliverDue(character, nowMs, makeUid = newUid) {
         for (let i = 0; i < line.qty; i += 1) {
           const item = { uid: makeUid(), kind: "Item", catalogId: line.id, name: line.name, color: line.color || cat.colors?.[0] || null, slot: cat.slot, amount: 1, points: cat.armor.map((p) => ({ ...p })) };
           if (cat.weapon) { item.weapon = cat.weapon; if (WEAPONS[cat.weapon].magazine) item.mag = WEAPONS[cat.weapon].magazine; delete item.points; }
+          if (cat.mech) { item.mech = cat.mech; item.rockets = MECHS[cat.mech].rockets; } // arrives loaded
           items.push(item);
         }
       } else if (cat?.ammo) {
@@ -327,14 +353,14 @@ export function deliverDue(character, nowMs, makeUid = newUid) {
 const FITS_NAME = { holster: "a hip holster", back: "the back strap", sheath: "a sheath" };
 export function wearItem(character, slot, uid) {
   const carry = CARRY_SLOTS.includes(slot);
-  if (!ARMOR_SLOTS.includes(slot) && !carry) return { ok: false, error: "No such slot." };
+  if (!ARMOR_SLOTS.includes(slot) && !carry && slot !== "mech") return { ok: false, error: "No such slot." };
   character.worn ||= {};
   if (!uid) { delete character.worn[slot]; return { ok: true }; }
   const item = (character.items || []).find((i) => i.uid === uid);
   if (!item) return { ok: false, error: "You don't have that." };
   const wants = carry ? slotFits(slot) : slot;
   if (item.slot !== wants) return { ok: false, error: FITS_NAME[item.slot] ? `That goes in ${FITS_NAME[item.slot]}.` : `That goes on your ${item.slot}.` };
-  for (const s of [...ARMOR_SLOTS, ...CARRY_SLOTS]) if (character.worn[s] === uid) delete character.worn[s];
+  for (const s of [...ARMOR_SLOTS, ...CARRY_SLOTS, "mech"]) if (character.worn[s] === uid) delete character.worn[s];
   character.worn[slot] = uid;
   return { ok: true };
 }
@@ -365,6 +391,26 @@ export function holsteredGuns(character) {
   return out;
 }
 
+// The Mech this character wears (their "mech" slot), if any.
+export function wornMech(character) {
+  const uid = character?.worn?.mech;
+  return (uid && (character.items || []).find((i) => i.uid === uid && i.mech && MECHS[i.mech])) || null;
+}
+
+// Load Mech Rockets (MRK) into a Mech item, up to what it carries. Done
+// outside combat (Begin Combat tops it up). Returns how many went in.
+export function loadMechRockets(character, item) {
+  const m = item && MECHS[item.mech];
+  const box = ammoItem(character, "MRK");
+  if (!m || !box) return 0;
+  const n = Math.min(m.rockets - (item.rockets || 0), box.amount || 0);
+  if (n <= 0) return 0;
+  item.rockets = (item.rockets || 0) + n;
+  box.amount -= n;
+  if (box.amount <= 0) character.items = character.items.filter((i) => i !== box);
+  return n;
+}
+
 // Loose rounds of an ammo type the character carries.
 export function ammoItem(character, type) {
   return (character.items || []).find((i) => i.ammo === type && !i.uid) || null;
@@ -384,8 +430,11 @@ export function wornItems(character) {
 
 // The worn armor as armor.js wants it: { slot: points } (the item's own
 // points, so a hit marks them broken on the item itself).
+// A pilot inside a Mech (combat.js sets character.mechArmor to the Mech's
+// own points) meets the Mech's armor first.
 export function wornArmor(character) {
   const out = {};
+  if (character?.mechArmor?.length) out.mech = character.mechArmor;
   for (const [slot, item] of Object.entries(wornItems(character))) if (item.points?.length) out[slot] = item.points;
   return out;
 }

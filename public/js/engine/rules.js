@@ -101,9 +101,34 @@ export function phaseShareOff(points) {
   const { benchmarkPoints, benchmarkReduction, benchmarkBaseSeconds } = CONFIG.phaseReduction;
   return (benchmarkReduction / benchmarkBaseSeconds) * Math.min(1, Math.max(0, points) / benchmarkPoints);
 }
-export function phaseSeconds(baseSeconds, attribute, skill) {
+// kept: how much of the reduction applies (a Mech's actions keep ¼ of it).
+export function phaseSeconds(baseSeconds, attribute, skill, kept = 1) {
   const points = phaseReductionPoints(attribute, skill);
-  return Math.max(CONFIG.phaseReduction.minimumSeconds, baseSeconds * (1 - phaseShareOff(points)));
+  return Math.max(CONFIG.phaseReduction.minimumSeconds, baseSeconds * (1 - phaseShareOff(points) * kept));
+}
+
+// A Mech action's phases (MECH_WEAPONS / MECH_RULES.enterPhases): the
+// 235-point rule at `kept` strength. extra: { prep, rec } seconds added
+// (Laser Sword dash, Rocket Feet), with the cause to show.
+export function mechTiming(character, phases, { kept = 1, prep = 0, prepCause = "", rec = 0, recCause = "", bursts = 1 } = {}) {
+  const timing = {};
+  for (const phase of ["preparation", "execution", "recovery"]) {
+    const spec = phases[phase];
+    const attribute = attributeRating(character, spec.attribute);
+    const skill = skillLevel(character, spec.skill);
+    const seconds = phaseSeconds(spec.base, attribute, skill, kept);
+    timing[phase] = { seconds, base: spec.base, reduction: spec.base - seconds, causes: [`${spec.attribute} ${attribute}`, `${spec.skill} ${skill}`, ...(kept < 1 ? [`Mech ×${kept} speed-up`] : [])] };
+  }
+  if (bursts > 1) {
+    timing.execution.seconds *= bursts;
+    timing.execution.base *= bursts;
+    timing.execution.reduction *= bursts;
+    timing.execution.causes.push(`${bursts} bursts`);
+  }
+  if (prep) { timing.preparation.seconds += prep; timing.preparation.causes.push(`${prepCause} +${prep}s`); }
+  if (rec) { timing.recovery.seconds += rec; timing.recovery.causes.push(`${recCause} +${rec}s`); }
+  const total = timing.preparation.seconds + timing.execution.seconds + timing.recovery.seconds;
+  return { ...timing, total };
 }
 
 // Phase durations for an action, in combat seconds, with the reasons.
@@ -315,7 +340,9 @@ export function capDamage(n) {
 const halveBonus = (m) => 1 + (m - 1) / 2;
 //   momentum   Momentum Attack: ×(1 + 0.25 per hex of run-up), its own slam.
 //   show       Showstopper: the GM's ×1.0–×1.5 for a well-narrated attack, its own slam.
-export function computeDamage({ raw, strRating, critical, targetPhase, attr = "STR", critExtra = 1, halve = false, blast = 1, boost = 0, boostName = null, momentum = 1, momentumHexes = 0, show = 1, strike = 1, strikeName = null }) {
+//   share      Triple Rockets: each rocket deals ÷3 (×1/3), its own slam.
+//   electric   Electric damage against a Mech: ×2, its own slam.
+export function computeDamage({ raw, strRating, critical, targetPhase, attr = "STR", critExtra = 1, halve = false, blast = 1, boost = 0, boostName = null, momentum = 1, momentumHexes = 0, show = 1, strike = 1, strikeName = null, share = 1, shareName = null, electric = 1 }) {
   const h = halve ? halveBonus : (m) => m;
   const str = h(strengthMultiplier(strRating));
   const power = h(1 + boost);
@@ -326,10 +353,12 @@ export function computeDamage({ raw, strRating, critical, targetPhase, attr = "S
   const crit = h(critical ? CONFIG.criticalMultiplier : 1);
   const extra = h(critical ? critExtra : 1);
   const phase = h(CONFIG.damageMultiplierByPhase[targetPhase] ?? 1);
-  const exact = raw * str * crit * extra * phase * blast * power * run * flair * swing;
+  const exact = raw * str * crit * extra * phase * blast * power * run * flair * swing * share * electric;
   const applied = Math.floor(capDamage(exact) + 1e-9);
   return {
     raw, str, attr, crit, extra, phase, blast, halved: halve, exact, applied, capped: !(exact <= MAX_DAMAGE),
+    ...(share !== 1 ? { share, shareName } : {}),
+    ...(electric !== 1 ? { electric } : {}),
     ...(boost ? { power, powerName: boostName } : {}),
     ...(momentum !== 1 ? { momentum: run, momentumHexes } : {}),
     ...(show !== 1 ? { show: flair } : {}),
@@ -353,6 +382,8 @@ export function damageMultipliers(damage, targetPhase) {
   if (damage.crit !== 1) list.push({ key: "crit", label: damage.halved ? "Critical (burst)" : "Critical", value: damage.crit });
   if (damage.extra && damage.extra !== 1) list.push({ key: "edge", label: "Katana critical", value: damage.extra });
   if (damage.blast != null && damage.blast !== 1) list.push({ key: "blast", label: "Blast", value: damage.blast });
+  if (damage.share && damage.share !== 1) list.push({ key: "share", label: damage.shareName || "Share", value: damage.share });
+  if (damage.electric && damage.electric !== 1) list.push({ key: "electric", label: "Electric vs Mech", value: damage.electric });
   return list.map((m, i) => ({ m, i })).sort((a, b) => a.m.value - b.m.value || a.i - b.i).map(({ m }) => m);
 }
 

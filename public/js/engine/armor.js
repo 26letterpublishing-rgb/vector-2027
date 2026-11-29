@@ -45,6 +45,8 @@ export function armorTrack(worn = {}) {
   const limbs = [...tag("arms"), ...tag("legs")];
   const strongest = (a, b) => b.threshold - a.threshold; // stable: arms before legs on a tie
   return [
+    // A Mech's armor sits in front of everything, in its listed order.
+    ...tag("mech"),
     ...tag("chest"),
     ...limbs.filter((p) => p.shape === "shield").sort(strongest),
     ...limbs.filter((p) => p.shape === "shell").sort(strongest),
