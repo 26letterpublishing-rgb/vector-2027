@@ -129,6 +129,9 @@ export const GUN_RULES = {
   reloadSeconds: 6,     // on its own (counts as Recovery) or added to Fire Gun's Recovery
   drawSeconds: 1,       // on its own (counts as Recovery) or added to Fire Gun's Preparation
   hands: 2,
+  // Point blank (Jason, 2026-11-29): +2 To-Hit for a Firearms gun against a
+  // target exactly 1 hex away.
+  pointBlankToHit: 2,
 };
 
 // Armor mid-fight (Jason, 2026-11-28): "putting on or taking off armor

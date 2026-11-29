@@ -1359,7 +1359,7 @@ function openFirePrompt(unitId) {
     const dodgeMod = (CONFIG.dodgeModifierByPhase[phase] ?? 0) + (combat.sprinting(plan.target, phase) ? SPRINT.dodge : 0); // Sprint: +2 while running
     const mods = pf.close
       ? `Up close (${pf.distance} away): fixed ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}, nothing else counts`
-      : [`Gun ${pf.mods.GUN}`, pf.mods.AIM ? `Aim +${pf.mods.AIM}` : "", pf.mods.TWO ? `Two hands +${pf.mods.TWO}` : "", pf.mods.ONE ? `One hand ${pf.mods.ONE}` : "", pf.mods.RNG ? `Range ${pf.mods.RNG} (${pf.between} hex between)` : "", pf.mods.HIGH ? `High ground +${pf.mods.HIGH}` : "", pf.mods.BURST ? `Burst +${pf.mods.BURST}` : "", pf.mods.PRONE ? `Prone target ${pf.mods.PRONE}` : "", pf.mods.BRACE ? `Fired prone +${pf.mods.BRACE}` : ""].filter(Boolean).join(" · ");
+      : [`Gun ${pf.mods.GUN}`, pf.mods.AIM ? `Aim +${pf.mods.AIM}` : "", pf.mods.TWO ? `Two hands +${pf.mods.TWO}` : "", pf.mods.ONE ? `One hand ${pf.mods.ONE}` : "", pf.mods.RNG ? `Range ${pf.mods.RNG} (${pf.between} hex between)` : "", pf.mods.HIGH ? `High ground +${pf.mods.HIGH}` : "", pf.mods.BURST ? `Burst +${pf.mods.BURST}` : "", pf.mods.PRONE ? `Prone target ${pf.mods.PRONE}` : "", pf.mods.BRACE ? `Fired prone +${pf.mods.BRACE}` : "", pf.mods.POINT ? `Point blank +${pf.mods.POINT}` : ""].filter(Boolean).join(" · ");
     const t = plan.timing;
     const line = (a, b) => `<div class="line"><span>${escapeHtml(a)}</span><b>${escapeHtml(b)}</b></div>`;
     sum.innerHTML = line("To-Hit", `DEX ${diceText(attributeDice(c, "DEX"))}${pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)}` : ""} · keep 2 + Firearms ${c.skills.Firearms || 0} · ${mods} = ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}`)

@@ -2374,9 +2374,23 @@ Sheet: https://claude.ai/artifact/9KRbHFhCnUoHFcdeUi61St (revision 16).
 - Jason: reuse the Mech mechanics in the new weapons where they make
   sense. Full Auto is now Minigun-style bursts; multi-target guns and cone
   weapons use the 60° cone; the Electro-Staff is Electric.
-- Open questions are in the sheet's Design Notes (minimum range = can't
-  fire or a penalty; Tripod built in or a separate item; how fire stacks;
-  rounding; whether snipers still leave you prone).
+- Jason's answers (sheet revision 17):
+  1. Minimum range is a To-Hit penalty "that gets worse as the target is
+     closer"; for sniper rifles "a -5 modifier to characters too close".
+     Written in the sheet as −5 per hex inside the minimum (to confirm).
+  2. The Tripod is a separate item (Accessories tab, 300 Karma
+     suggested), attached to or taken off a sniper rifle out of combat.
+  3. Fire Intensity adds together (max 5); the 5 s timer doesn't restart.
+  4. Intensity = damage ÷ 10, rounded down.
+  5. Sniper rifles leave you prone after firing (the Shortstop Bullpup is
+     the exception, as its own special rule).
+- **Point blank, built** (Jason: "a universal bonus for firearms. If a
+  target is exactly 1 hex away, add a +2 to hit bonus"): +2 To-Hit for any
+  gun that uses Firearms against a target exactly 1 hex away
+  (`GUN_RULES.pointBlankToHit`, "POINT" in the roll maths and windows).
+  Claude Code's calls: not the Rocket Launcher or Mech weapons (they use
+  Ordnance), not the same hex, and the Bearkiller's fixed close-range
+  To-Hit still replaces every modifier.
 
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.

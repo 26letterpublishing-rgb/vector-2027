@@ -1295,7 +1295,11 @@ export class Combat {
     if (lowTarget) mods.PRONE = lowTarget;
     const braced = shooterProne ? w.proneToHit || 0 : 0;
     if (braced) mods.BRACE = braced;
-    return { ...base, extraDice: aimDice(character, aims), aims, range, high, burst: Boolean(burstHit), modifier: w.toHit + aim + hand - range + Math.max(0, high) + burstHit + lowTarget + braced, mods };
+    // Point blank (Jason, 2026-11-29): every Firearms gun gets +2 To-Hit
+    // against a target exactly 1 hex away (not rockets, not Mech weapons).
+    const point = Math.round(distance) === 1 && !w.splash && (w.skill || "Firearms") === "Firearms" ? GUN_RULES.pointBlankToHit : 0;
+    if (point) mods.POINT = point;
+    return { ...base, extraDice: aimDice(character, aims), aims, range, high, burst: Boolean(burstHit), modifier: w.toHit + aim + hand - range + Math.max(0, high) + burstHit + lowTarget + braced + point, mods };
   }
 
   // Katana: To-Hit DEX + Melee + the blade's +2 (+ high ground); damage its
@@ -2071,6 +2075,7 @@ export class Combat {
         if (pf.mods.BURST) parts.push(`3-round burst ${signed(pf.mods.BURST)}`);
         if (pf.mods.PRONE) parts.push(`prone target ${signed(pf.mods.PRONE)}`);
         if (pf.mods.BRACE) parts.push(`fired prone ${signed(pf.mods.BRACE)}`);
+        if (pf.mods.POINT) parts.push(`point blank (1 hex) ${signed(pf.mods.POINT)}`);
         const aimPool = pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)} (aim)` : "";
         const vs = pf.rocket ? ` · vs ${pf.targetNumber} to land on the hex` : "";
         return `DEX ${diceText(attributeDice(A, "DEX"))}${aimPool}${p.attack.exertion ? ` + ${p.attack.exertion}d12 Exertion` : ""} · keep 2 · ${pf.skill} +${skillLevel(A, pf.skill)} · ${parts.join(" · ")}${core(A, p.attack)}${vs}`;

@@ -102,9 +102,9 @@ test("hands: one hand takes the gun's one-hand modifier, two hands its bonus; th
   const { combat } = fight({ gun: "m2911" });
   const c = combat.unit("john").character;
   const one = combat.gunProfile(c, WEAPONS.m2911, { aims: 2, twoHanded: false, distance: 1 });
-  assert.equal(one.modifier, 0 + 4 - 1, "gun 0, Aim 2×2, one hand −1");
+  assert.equal(one.modifier, 0 + 4 - 1 + 2, "gun 0, Aim 2×2, one hand −1, point blank +2");
   const two = combat.gunProfile(c, WEAPONS.m2911, { aims: 2, twoHanded: true, distance: 1 });
-  assert.equal(two.modifier, 0 + 4 + 3);
+  assert.equal(two.modifier, 0 + 4 + 3 + 2);
   const uh = combat.gunProfile(c, WEAPONS["ultraheavy-pistol"], { twoHanded: false, distance: 9 });
   assert.equal(uh.modifier, -2 - 3 - 2, "gun −2, one hand −3, range −2 (8 between / 7)");
 });

@@ -76,8 +76,8 @@ test("high ground adds to a gun's To-Hit, but not to the Bearkiller's fixed clos
   const { WEAPONS } = await import("../public/js/engine/config.js");
   const c = new Combat({ board: createBoard({ cols: 8, rows: 4 }), fighters: [makeDuelFighter({ id: "a", name: "A", team: "pc", rating: 1 })], rng: () => 0.25 });
   const ch = c.unit("a").character;
-  // M2911 ±0, two hands +3, adjacent (no range penalty), high ground +2.
-  assert.equal(c.gunProfile(ch, WEAPONS.m2911, { distance: 1, twoHanded: true, high: 2 }).modifier, 0 + 3 + 2);
+  // M2911 ±0, two hands +3, adjacent (no range penalty, point blank +2), high ground +2.
+  assert.equal(c.gunProfile(ch, WEAPONS.m2911, { distance: 1, twoHanded: true, high: 2 }).modifier, 0 + 3 + 2 + 2);
   assert.equal(c.gunProfile(ch, WEAPONS.m2911, { distance: 1, twoHanded: true, high: 2 }).mods.HIGH, 2);
   assert.equal(c.gunProfile(ch, WEAPONS.m2911, { distance: 1, twoHanded: true, high: 0 }).mods.HIGH, undefined);
   assert.equal(c.gunProfile(ch, WEAPONS.bearkiller, { distance: 2, high: 3 }).modifier, -1, "fixed −1 at 2 away");
