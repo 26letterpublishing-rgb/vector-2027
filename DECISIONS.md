@@ -2479,6 +2479,13 @@ definition of "big") also break walls and doors around every hex 1 away.
 - Also agreed: the Tranquilizer dart deals 1d4 (not × PER) and only
   sedates if that damage gets through armor; Mechs are immune.
 
+## For later: attachments (Jason, 2026-11-29)
+"Note for later: Create tripod, and designate what weapons can attach it.
+Same for a silencer, which will need new audio for the gun sound."
+- Tripod: an attachment item (Accessories tab in the weapon sheet); each
+  weapon needs a list of which attachments it takes.
+- Silencer: a new attachment; a silenced shot needs its own sound.
+
 ## Working rules for Claude Code
 - Store all work in `Claude Code Vector 2027/`. Do not modify files elsewhere.
 - `Vector 2027/` is Codex's workspace: reading it to compare is allowed
