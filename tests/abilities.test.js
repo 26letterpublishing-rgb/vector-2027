@@ -44,7 +44,7 @@ test("three different Abilities are drawn, weighted by balls; fewer when the lot
   assert.deepEqual(drawAbilities(c, () => seq[i++]), ["fusion:STR", "explode:STR", "mastery:STR"]);
   // A draw near the top lands on the last ball (Carnage, from DEX 7).
   assert.equal(drawAbilities(c, () => 0.999, 1)[0], "carnage");
-  assert.deepEqual(drawAbilities(withRatings({ WIL: 6 }), Math.random).sort(), ["adrenaline", "fusion:WIL"]);
+  assert.deepEqual(drawAbilities(withRatings({ WIL: 6 }), Math.random).sort(), ["adrenaline", "energy", "fusion:WIL"]);
   assert.deepEqual(drawAbilities(withRatings({}), Math.random), []);
   // Weighting: STR Fusion (16 of 31 balls) comes first about 52% of the time.
   let n = 0;

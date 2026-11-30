@@ -79,3 +79,19 @@ test("the GM approves a rest: time passes and EVERY player rests; other rest req
   assert.ok(h.sent.some((m) => m.to === "p2" && /You rested 8 hours/.test(m.text)));
   assert.equal(h.inbox.filter((e) => e.request?.status === "pending").length, 0);
 });
+
+test("Energy and Energy 2: +1 Max Exertion each; Energy 2 needs Energy", async () => {
+  const { lottery, abilityInfo } = await import("../public/js/engine/abilities.js");
+  const c = withWil(make("En"), [4, 4, 4, 4]); // WIL 4: 2 Exertion
+  assert.equal(exertionMax(c), 2);
+  assert.equal(abilityInfo("energy").name, "Energy");
+  const ids = (x) => lottery(x).map((e) => e.id);
+  assert.ok(ids(c).includes("energy"), "WIL 4 puts Energy in the draw");
+  assert.ok(!ids(c).includes("energy-2"), "Energy 2 waits for Energy");
+  c.abilities = [{ id: "energy", name: "Energy" }];
+  assert.equal(exertionMax(c), 3);
+  c.attributes.WIL.dice = [4, 4, 4, 4, 4].slice(0, 4).map(() => 6).concat([]); // WIL 5+
+  assert.ok(ids(c).includes("energy-2"));
+  c.abilities.push({ id: "energy-2", name: "Energy 2" });
+  assert.equal(exertionMax(c), Math.floor(attributeRating(c, "WIL") / 2) + 2);
+});

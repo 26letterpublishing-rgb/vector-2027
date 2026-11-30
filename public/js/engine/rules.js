@@ -29,7 +29,11 @@ export function hpThreshold(character) {
 export function exertionMax(character) {
   const wil = character.attributes.WIL;
   if (!wil || !wil.visible) return 0;
-  return CONFIG.exertion.base + Math.floor(ratingForDice(wil.dice) / CONFIG.exertion.perWillpower);
+  // Energy and Energy 2 (Abilities): +1 each. (Checked by id here: rules.js
+  // can't import abilities.js, which imports it.)
+  const owns = (id) => (character.abilities || []).some((a) => (a.id || a.name) === id);
+  const energy = (owns("energy") ? 1 : 0) + (owns("energy-2") ? 1 : 0);
+  return CONFIG.exertion.base + Math.floor(ratingForDice(wil.dice) / CONFIG.exertion.perWillpower) + energy;
 }
 
 // Seconds for the Decision meter to fill from 0% to 100%.

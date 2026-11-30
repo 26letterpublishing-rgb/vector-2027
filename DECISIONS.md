@@ -2982,3 +2982,15 @@ will be able to request a rest. That will add an inbox notification with
   "Unlocks … at Willpower 2" until then. The Explore Features fighters start
   at Rating 1, so they have no Exertion unless their Rating is raised.
   Rules in engine/rest.js (REST_RULES).
+
+## Energy and Energy 2 (2026-11-29, Jason)
+Two universal Abilities; Jason renamed "Energy 1" to "Energy".
+| Ability | Balls | Effect |
+|---|---|---|
+| Energy | WIL 4: 1 · 5: 2 · 6: 4 · 7: 8 + Self-Control 1: 1 + Athletics 1: 1 + Brawn 1: 1 | +1 Max Exertion |
+| Energy 2 (needs Energy) | WIL 5: 1 · 6: 2 · 7: 4 · 8: 8 + Self-Control 2: 1 + Athletics 2: 1 + Brawn 2: 1 | +1 Max Exertion |
+- The ball tables keep their top value above the last level listed (WIL 9
+  still gives Energy 2 its 8 balls), like every other Ability.
+- The new point can be used at once (it doesn't wait for a rest).
+- Exertion only exists once Willpower is found, so a character who draws
+  Energy through a Skill before then gets its point when Willpower shows up.

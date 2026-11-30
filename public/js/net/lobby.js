@@ -15,7 +15,7 @@ import { createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgr
 import { drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS } from "../engine/config.js";
 import { checkTotal } from "../engine/dice.js";
-import { attributeDice, skillLevel, corePenalty, restoreFighter, rollingDice } from "../engine/rules.js";
+import { attributeDice, skillLevel, corePenalty, restoreFighter, rollingDice, exertionMax } from "../engine/rules.js";
 import { buy } from "../engine/advancement.js";
 import { cleanCharacter } from "../engine/charfile.js";
 import { CLOCK_KEY, newClock, loadClock, saveClock, clockMs, clockView, viewMs, isRunning, beginSession, pauseClock, resumeClock, passTime } from "../engine/playclock.js";
@@ -374,6 +374,11 @@ export class LobbyHost {
       const info = abilityInfo(pick);
       (c.abilities ||= []).push(info.kind ? { id: info.id, name: info.name, milestone: n } : { name: pick, milestone: n });
       text = info.name;
+      // Energy: the new point of Exertion is there to use straight away.
+      if (c.exertion && exertionMax(c) > c.exertion.max) {
+        c.exertion.current = (c.exertion.current || 0) + exertionMax(c) - c.exertion.max;
+        c.exertion.max = exertionMax(c);
+      }
     } else return;
     c.pendingMilestones = c.pendingMilestones.filter((m) => m !== entry);
     if (!c.pendingMilestones.length) delete c.pendingMilestones;

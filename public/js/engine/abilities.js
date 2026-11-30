@@ -142,6 +142,19 @@ Object.assign(SKILL_ABILITIES, {
     text: "After you Dodge an attack, you may hop 1 hex in any direction at once. Your stopwatch and action carry on.",
   },
 });
+// Energy and Energy 2 (Jason, 2026-11-29; "Energy 1" renamed "Energy"):
+// +1 Max Exertion each (rules.js exertionMax). Energy 2 needs Energy.
+SKILL_ABILITIES.energy = {
+  title: "Energy", attr: "WIL", requires: {},
+  sources: [{ rating: "WIL", balls: { 4: 1, 5: 2, 6: 4, 7: 8 } }, { skill: "Self-Control", balls: { 1: 1 } }, { skill: "Athletics", balls: { 1: 1 } }, { skill: "Brawn", balls: { 1: 1 } }],
+  text: "Gain +1 Max Exertion.",
+};
+SKILL_ABILITIES["energy-2"] = {
+  title: "Energy 2", attr: "WIL", requires: {},
+  needs: (c) => ownsAbility(c, "energy"), needsText: "Energy",
+  sources: [{ rating: "WIL", balls: { 5: 1, 6: 2, 7: 4, 8: 8 } }, { skill: "Self-Control", balls: { 2: 1 } }, { skill: "Athletics", balls: { 2: 1 } }, { skill: "Brawn", balls: { 2: 1 } }],
+  text: "Gain another +1 Max Exertion.",
+};
 // Showstopper (Jason, 2026-11-29; first called "Narrative Advantage"): the
 // GM rewards a well-narrated attack with ×1.0 to ×1.5 damage.
 SKILL_ABILITIES.showstopper = {
@@ -388,6 +401,8 @@ const CARD_RULES = {
   showstopper: ["Narrate your attack", "The GM rewards it: ×1.0 to ×1.5", "Its own damage multiplier"],
   "quick-change": ["Armor on or off mid-fight", "takes 5 seconds instead of 10", "Still counts as Recovery"],
   adrenaline: ["+2 Exertion at the start", "of every fight", "Never past your maximum"],
+  energy: ["+1 Max Exertion", "Refills when you rest", "One more d12 to spend"],
+  "energy-2": ["Another +1 Max Exertion", "Refills when you rest", "Needs Energy"],
   "practice-roll": ["First check reroll each session", "costs 1 Reverence, not 2", "To-Hit, Dodge and GM checks"],
   sidestep: ["After a successful Dodge", "hop 1 hex any way, at once", "Your action carries on"],
   carnage: ["+1 weapon die per 5 points you beat the Dodge", "Size of the weapon's biggest die", "Rockets: beat the number to land"],
