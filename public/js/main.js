@@ -54,7 +54,7 @@ import { renderSheet, sheetUnit } from "./fight/sheet.js";
 import { EXPLORE_KARMA, droneArrived, fightEquip, refreshEquipment } from "./fight/equipment.js";
 import { syncAnimTab } from "./fight/animtab.js";
 import { DEMO_HEXES, DEMO_HEX_R } from "./fight/vitals.js";
-import { celebratePurchase, checkActionUnlocks, checkAiming, checkExertion, checkInsight, checkMilestones, checkReverence, checkTutorials, queueCard, renderInbox, runCardQueue, teach } from "./fight/cards.js";
+import { checkRevealedAttributes, celebratePurchase, checkActionUnlocks, checkAiming, checkExertion, checkInsight, checkMilestones, checkReverence, checkTutorials, queueCard, renderInbox, runCardQueue, teach } from "./fight/cards.js";
 
 
 // Identity colours (colour / dark tint) from the Visual Design handoff.
@@ -2169,6 +2169,8 @@ async function startGuest(name) {
     onLobby: () => {
       app.lobbyRoom = true;
       if (!lobbyClient.character) { location.href = `./?join=${roomCode}`; return; } // no character yet: go make one
+      // An Attribute the GM revealed (a check): its unlock card, even mid-fight.
+      checkRevealedAttributes(lobbyClient.character);
       if (!app.fightLive) showPartyAtHome();
       celebratePurchase();
       cartMartRefresh();
@@ -2199,6 +2201,12 @@ async function startGuest(name) {
       popups.onMessage(text, msg);
     },
     onError: (text) => { app.purchase = null; showNotice("Not this time", text, "#ff3fa4"); },
+    // A check on a hidden Attribute reveals it: its unlock card comes first,
+    // then the check (Jason, 2026-11-30).
+    onCheck: (check) => {
+      const wait = () => (app.cardQueue.length || app.cardOpen ? setTimeout(wait, 300) : popups.onCheck(check));
+      setTimeout(wait, 700);
+    },
   });
   guest = new GuestRoom({
     code: roomCode, name, playerId,

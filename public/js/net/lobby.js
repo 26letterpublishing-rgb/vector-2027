@@ -669,6 +669,7 @@ export class LobbyHost {
     if (!ATTRIBUTES.includes(attr) || (skill && !ALL_SKILLS.includes(skill))) return 0;
     const list = this.targets(to);
     this.checks ||= [];
+    const outgoing = [];
     for (const pid of list) {
       const c = this.characters[pid];
       if (!c.attributes[attr].visible) c.attributes[attr].visible = true;
@@ -678,11 +679,13 @@ export class LobbyHost {
       const pool = rollingDice(c, attr);
       const check = { id: `chk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, attr, skill, dc: Math.max(0, Math.floor(dc) || 0), text: String(text).slice(0, 200), pool, ...(self ? { self: true } : {}) };
       this.checks.unshift({ ...check, playerId: pid, name: c.name, status: "waiting", sentAt: Date.now(), ...(keywordId ? { keywordId } : {}) });
-      this.send({ type: "check", check }, pid);
+      outgoing.push([check, pid]);
     }
     this.checks = this.checks.slice(0, 30);
     this.save();
+    // The updated sheet (a revealed Attribute) goes first, then the check.
     this.broadcast();
+    for (const [check, pid] of outgoing) this.send({ type: "check", check }, pid);
     this.onChange();
     return list.length;
   }

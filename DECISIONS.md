@@ -3187,3 +3187,12 @@ cheap):
 Items added to the cart stay there when Cart Mart closes (and through a page
 reload), on that device, one cart per character. Anything Cart Mart no longer
 sells is dropped when it reopens. Placing the order empties it as before.
+
+## Attribute revealed by a GM check (2026-11-30, Jason)
+"The GM sent an int check request, but i didn't see the new attribute
+unlocked card." The card only existed on the menu page, not on a player's
+home screen. Now the home screen (and a fight) shows NEW ATTRIBUTE UNLOCKED!
+for any Attribute that appears outside an XP purchase, once per character on
+that device, before the check opens (the GM's computer now sends the updated
+sheet before the check). An Attribute counts as seen only once its card has
+been shown, so a reveal that was missed still gets its card.

@@ -2,6 +2,7 @@
 // Split out of main.js (2026-11-29) so each part of the fight screen is its
 // own smaller file; the code itself is unchanged.
 import { CONFIG, PRONE_RULES, TACKLE_RULES } from "../engine/config.js";
+import { startingRatings } from "../engine/creation.js";
 import { INSIGHT_LEVELS, insightTier } from "../engine/insight.js";
 import { attributeRating, canAim, coreMarksLost, exertionMax, skillLevel } from "../engine/rules.js";
 import { escapeHtml } from "../ui/history.js";
@@ -38,6 +39,40 @@ function tapToOpen() {
     runCardQueue();
   });
   document.body.appendChild(btn);
+}
+
+// An Attribute the GM revealed with a check (or any other way outside an XP
+// purchase): its NEW ATTRIBUTE UNLOCKED card, once (Jason, 2026-11-30: "the GM
+// sent an int check request, but i didn't see the new attribute unlocked
+// card"). Remembered per character on this device; the first time, the
+// Attributes their starting Skills revealed count as seen (creation showed
+// those), so a reveal that was missed still gets its card.
+export function checkRevealedAttributes(c) {
+  if (!c?.attributes) return;
+  const key = `vector.seenAttrs.${c.id}`;
+  const visible = Object.keys(c.attributes).filter((k) => c.attributes[k].visible);
+  let seen = null;
+  try { seen = JSON.parse(localStorage.getItem(key) || "null"); } catch { seen = null; }
+  if (!Array.isArray(seen)) {
+    const start = c.startingSkills?.length ? startingRatings(c.startingSkills).ratings : null;
+    seen = start ? Object.keys(start).filter((k) => start[k]) : visible;
+  }
+  app.attrQueued ||= new Set();
+  const fresh = visible.filter((k) => !seen.includes(k) && !app.attrQueued.has(`${c.id}:${k}`));
+  if (!fresh.length) return;
+  // Marked seen when the card is actually shown (a reload before then keeps it).
+  const markSeen = (k) => {
+    let now = [];
+    try { now = JSON.parse(localStorage.getItem(key) || "null"); } catch { now = null; }
+    const list = new Set([...(Array.isArray(now) ? now : seen), k]);
+    try { localStorage.setItem(key, JSON.stringify([...list])); } catch { /* ignore */ }
+  };
+  // An XP purchase shows its own card (celebratePurchase).
+  if (app.purchase) { fresh.forEach(markSeen); return; }
+  for (const k of fresh) {
+    app.attrQueued.add(`${c.id}:${k}`);
+    queueCard((done) => { markSeen(k); showAttributeCard(lobbyClient?.character || c, { key: k, unlocked: true, via: "the GM's check" }, "the GM's check", done); });
+  }
 }
 
 // A character whose INT reaches 2, 3, 4, 6 or 8 gets an INSIGHT UNLOCKED card
