@@ -776,17 +776,20 @@ button.skill-chip.on { background: color-mix(in srgb, var(--attr) 25%, transpare
   position: relative;
   font: italic 900 var(--size)/1 "Arial Black", "Segoe UI Black", Impact, system-ui, sans-serif;
   letter-spacing: -.02em; color: #fff;
-  /* Room below the line (commas hang down) and to the right (italics lean
-     out), so the rainbow / gold fill covers every glyph completely; the
-     negative margins keep the layout where it was. */
-  padding: 0 .12em .22em .04em; margin: 0 -.12em -.22em -.04em;
+  /* Room all round (commas hang down, italics lean out right, and the glow
+     reaches about .3em), so the fill and the glow are never cut off: phones
+     (Safari) clip an animated, filtered element at its box (Jason,
+     2026-11-30: "damage values have tiny crop on right side"). The negative
+     margins keep the layout where it was. */
+  padding: .3em .4em .4em .3em; margin: -.3em -.4em -.4em -.3em;
+  background-origin: content-box; /* gradient fills line up with the digits, not the padding */
   -webkit-text-stroke: max(1px, calc(var(--size) * .022)) #ff3fa4;
   text-shadow: 0 0 calc(var(--size) * .12) rgba(255, 63, 164, .95), 0 0 calc(var(--size) * .3) rgba(255, 63, 164, .6), 0 calc(var(--size) * .05) 0 #4a0a2c;
   animation: dmgSlam .42s cubic-bezier(.2, 1.6, .35, 1) both, dmgJitter .09s linear .42s 8;
 }
 /* Chromatic ghost layers that split apart on impact. */
 .dmg-num::before, .dmg-num::after {
-  content: attr(data-text); position: absolute; inset: 0; -webkit-text-stroke: 0; text-shadow: none;
+  content: attr(data-text); position: absolute; inset: 0; padding: inherit; -webkit-text-stroke: 0; text-shadow: none;
   mix-blend-mode: screen; opacity: .75; animation: dmgSplit .6s ease-out both;
 }
 .dmg-num::before { color: #00e5ff; --sx: -1; }
