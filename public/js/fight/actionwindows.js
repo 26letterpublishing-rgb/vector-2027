@@ -719,6 +719,7 @@ export function openThrowPrompt(unitId, hex, back = false) {
       + line("Needs", `${pf.targetNumber}+ to land on the hex (6, +1 per 2 hexes: ${plan.distance} away). Miss: it bounces 1 hex (2 if you miss by ${GRENADE_RULES.driftFarMiss}+).`)
       + line("Range", `${plan.range} hex${plan.range === 1 ? "" : "es"}${back ? " (half, throwing it back)" : ""} · it arcs over people`)
       + (g.damageDice.length ? line("Damage", `${diceText(g.damageDice)} × ${fmt(1 + 0.1 * str * (str - 1), 1)} STR, rolled once for the whole blast`) : "")
+      + (plan.stickTo ? line("Sticks to", `${combat.unit(plan.stickTo).character.name} (To-Hit vs their Dodge; it goes off 5 s after it sticks)`) : "")
       + line("Blast now", caught)
       + line("Effect", g.text)
       + line("Fuse", g.impact ? "None: it explodes the moment it lands" : `${fmt(fuseLeft, 1)}s from ${back ? "now" : "the pin"} · it lands about ${fmt(lands, 1)}s after you commit${lands >= fuseLeft ? " (it will go off before it lands!)" : `, then ${fmt(fuseLeft - lands, 1)}s until it explodes`}`)

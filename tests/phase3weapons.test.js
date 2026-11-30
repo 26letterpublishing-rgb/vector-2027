@@ -283,3 +283,34 @@ test("Tranquilizer sedates then puts to sleep; Marker tags; Phantom and Briefcas
   assert.equal(lp.grape, true);
   assert.deepEqual(lp.profile.damageDice, [8, 8], "1 away: 2d8");
 });
+
+test("Smoke blocks sight; Sticky Bomb is thrown at a person; the Spear is thrown and grabbed", async () => {
+  const s = setup({ op: { col: 5, row: 1 } });
+  const john = s.combat.unit("john");
+  const op = s.combat.unit("op");
+  assert.equal(s.combat.sightTo(john, op).clear, true);
+  s.combat.state.smoke = [{ hexes: [{ col: 3, row: 1 }], until: s.combat.state.time + 20 }];
+  assert.equal(s.combat.sightTo(john, op).reason, "smoke");
+  // Sticky Bomb: needs a person on the hex.
+  const k = setup({ op: { col: 3, row: 1 } });
+  give(k.john, [{ id: "sticky-bomb", qty: 1 }]);
+  untilJohn(k.combat);
+  assert.equal(k.combat.throwPlan(k.combat.unit("john"), { grenade: "sticky-bomb", targetHex: { col: 2, row: 3 } }).ok, false);
+  assert.equal(k.combat.throwPlan(k.combat.unit("john"), { grenade: "sticky-bomb", targetHex: { col: 3, row: 1 } }).stickTo, "op");
+  // Spear: throw it; it lies on their hex; they grab it.
+  const p = setup({ weapon: "spear", op: { col: 3, row: 1 }, rating: 5 });
+  untilJohn(p.combat);
+  assert.ok(p.combat.availableActions("john").find((a) => a.id === "throw-spear")?.enabled);
+  assert.equal(p.combat.choose("john", { id: "throw-spear", targetId: "op" }).ok, true);
+  for (let i = 0; i < 400 && !(p.combat.state.loose || []).length; i++) {
+    const q = p.combat.state.pending;
+    if (q?.type === "decision") p.combat.hold(q.unitId);
+    else if (q?.step?.endsWith("exertion")) p.combat.chooseExertion(false);
+    else if (!q) p.combat.advance(0.05);
+    else break;
+  }
+  assert.equal(p.combat.state.loose.length, 1, "it lands on their hex");
+  assert.equal(p.combat.guns(p.combat.unit("john")).length, 0, "no longer carried");
+  p.combat.grabSpear(p.combat.unit("op"));
+  assert.ok(p.combat.unit("op").character.items.some((i) => i.weapon === "spear"), "OP has it now");
+});

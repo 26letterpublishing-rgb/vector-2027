@@ -332,7 +332,7 @@ function handleIntent(seat, { action, args = {} }) {
   if (action === "choose") {
     const choice = args.choice || {};
     if (args.unitId !== seat) error = "That is not your fighter.";
-    else if (!["punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach", "deploy", "pack-up"].includes(choice.id)) error = "Unknown action.";
+    else if (!["punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach", "deploy", "pack-up", "throw-spear", "grab"].includes(choice.id)) error = "Unknown action.";
     else {
       const clean = { id: choice.id };
       // Mech actions (the engine re-checks everything).
@@ -1441,7 +1441,7 @@ function renderMap(now) {
   // stay tappable); the mini-map can be tapped to look further away.
   const picking = isMoveId(app.sel?.actionId) && p?.type === "decision" ? combat.unit(p.unitId) : null;
   const frameAll = s.status === "setup" || app.wholeArena;
-  map.render(s.units, now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll, pickAround: picking?.pos || null, openedDoors: s.openedDoors || {}, mechs: s.mechs || [], grenades: (s.rockets || []).filter((r) => r.grenade && !r.held && r.landAt != null && r.landAt <= s.time), burning: s.burning || [], cone: ["minigun", "fire"].includes(app.sel?.actionId) ? app.cone || null : null });
+  map.render(s.units, now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll, pickAround: picking?.pos || null, openedDoors: s.openedDoors || {}, mechs: s.mechs || [], grenades: (s.rockets || []).filter((r) => r.grenade && !r.held && !r.follow && r.landAt != null && r.landAt <= s.time), burning: s.burning || [], smoke: (s.smoke || []).filter((c) => c.until > s.time), loose: s.loose || [], cone: ["minigun", "fire"].includes(app.sel?.actionId) ? app.cone || null : null });
   const allBtn = $("arenaAll");
   if (allBtn) {
     const show = map.bigArena && s.status !== "setup";
@@ -1730,6 +1730,7 @@ export function playAttackFx(event) {
   if (event.type === "explosion") { map.explosion(event.at, event.reach ?? 3); sound.explosion(); if (event.flash) map.callout(event.at, "FLASH!", 900); }
   // Grenades: the throw, a dropped grenade, a wall blown open.
   if (event.type === "throw" && event.from) map.lunge(event.attackerId, event.to, 6, 220);
+  if (event.type === "grab" && pos(event.unitId)) map.callout(pos(event.unitId), "GOT IT!", 900);
   if (event.type === "grenade-drop" && pos(event.unitId)) map.callout(pos(event.unitId), "DROPPED IT!", 1100);
   if (event.type === "breach" && event.at) map.callout(event.at, "WALL DOWN!", 1100);
   // Mech: climbing in or out.

@@ -2789,3 +2789,66 @@ Jason: "Keep going."
 weapons (Punt Gun, Flamethrower: one roll against everyone in the cone),
 Spin-Up (Lawnmower Minigun), Deploy (Mounted Heavy MG, Gatling Crank), Lucky
 (Family Heirloom), Skyshot Flak (airburst at a hex), and every Strange weapon.
+
+## Phase 3: the strange and really powerful weapons (2026-11-29, built)
+
+Jason: "Start Phase 3." Every weapon on the sheet is now in the game except
+two (below). New rules, with Claude Code's calls marked:
+- **Batch A:** Heavy Top Sniper (Jason's: 5,000), Sovereign Auto-Mag (Double
+  Tap: two shots a Fire Gun; −3 below DEX 6), Twin Fang (two shots), Tempest
+  SMG (Walking Fire: each burst that hits gives the next +1; split 3; no Full
+  Auto on your next action), Swarm Smart-SMG (split 3; −4 without Computers 2),
+  Cerberus (three barrels at once, up close; prone below STR 6), The Last Word
+  (the 6th round of a full cylinder +3d10), Gambler's Revolver (d6: 1 misfire,
+  6 ×1.25), Lock-Step Smartgun (first 2 Aims free; double 1s lock it up),
+  Featherweight Magnum (a critical fail breaks it), Family Heirloom (Lucky: a
+  free "🍀 Lucky reroll" button once per fight), Masterwork Nodachi (reach 2,
+  Iaido +3 and no draw time, −2 Dodge in its Recovery).
+- **Repairs** (Design Notes): a 🔧 Repair button on anything broken (armor
+  with broken points, a broken gun, a broken Riot Shield), between fights:
+  25% of the price; the drone swaps it for a new one (normal delivery).
+- **Batch B, melee:** Sledgehammer (Ground Pound: everyone on the target's
+  hex, one roll; a critical knocks them prone), Spear (reach 2, −2 on your own
+  hex), Chainsaw (Grinding 1-3 hits by the Dodge margin; 10 uses of fuel a
+  fight; 5 s draw), Bullwhip (reach 3, ×2 at exactly 3 hexes, +10 per 6, half
+  vs Shields), Twin Daggers (two stabs at −1, Backstab ×2 from behind),
+  Riot Shield & Baton (+3 Dodge vs guns from the front, a front △ Shield 35
+  that breaks the item until repaired), Electro-Staff (Stun 1 s / 3 s crit,
+  Poise can ignore it; 8 charges then a 1d6 stick), Rocket Hammer (a 2-hex
+  Momentum on every swing; burns a Rocket), Pyroclastic Katana (piercing,
+  fire, −2 To-Hit on whoever it hits for the fight, +2 Dodge while held, a
+  critical fail cuts you), Thunder Maul (Shockwave: half to everyone next to
+  the target and a push; Electric; needs STR 8 to wield; −2 Move Speed).
+  "One roll" attacks (Ground Pound, cones, the rail) roll To-Hit and damage
+  once; each person rolls their own Dodge.
+- **Batch C:** Punt Gun (cone 4 hexes) and Flamethrower (cone 3, fire; a
+  critical hit on you hits the tank: On Fire 5), with the cone drawn on the
+  map; new FUL fuel ammo (20 for 15); Prototype Railgun (everyone in its line,
+  holes in every wall it crosses, 3 rounds a shot); Skyshot Flak Gun (Airburst
+  at a hex, nothing within 2 hexes); Homing Launcher (tap a hex with a person:
+  they Dodge at −4; a hit follows them at half speed); Door Kicker (Breach: a
+  hex next to you, its walls and doors blown open).
+- **Batch D:** Deploy / Pack Up (Mounted Heavy MG 10 s, Gatling Crank 5 s:
+  fires only set up, no moving meanwhile; the Gatling's Recovery uses STR +
+  Brawn), Lawnmower Minigun (Spin-Up: 0.5 s Preparation while you keep
+  firing it; needs STR 6; Move Speed halved).
+- **Batch E:** Tranquilizer (a dart through the armor: half-speed Decision
+  meter 30 s; a second: asleep, out of the fight), Marker Spotter (tagged:
+  the shooter's allies +2 for 10 s), Phantom (Claude Code's reading of
+  "hasn't seen you": your first shot at someone more than 10 hexes away can't
+  be Dodged), Gold-Plated Showpiece (everyone who sees you draw it: −1 Dodge
+  against it), Dueling Pistol Pair (+3 against someone aiming or firing at
+  you; both hips), Ricochet Special (Bank Shot at someone you can't see if a
+  wall is within 2 hexes of both, −3; a critical fail hits you), Briefcase SMG
+  and Takedown Rifle carried in a new **Bag** slot (Briefcase: its first shot
+  of a fight can't be Dodged; Takedown: 6 s to assemble, done as its draw
+  every time, Claude Code's simplification), LeMat (Grapeshot barrel once per
+  load; Claude Code's call: it uses no Shotgun Shells), Smoke Grenade (no line
+  of sight through its hexes for 20 s), Sticky Bomb (thrown at a person: To-Hit
+  vs Dodge; stuck, it goes off 5 s later; to throw it back they first pass
+  REA + Awareness vs 16, which the game rolls for them; a failed try costs
+  0.5 s), throwing the Spear (it lands on their hex, marked 🔱; Grab Spear 1 s
+  for anyone there; back with its owner at the next fight).
+
+**Not built:** the Two-Way Grenade Rifle (question for Jason: what ammo and
+price for its 40 mm grenades?) and the Exo Autocannon (needs an exo-suit).

@@ -222,6 +222,8 @@ export const GRENADES = {
   incendiary: { id: "incendiary", name: "Incendiary", kind: "grenade", type: "Grenade", damageDice: [6, 6], damageAttribute: "STR", splash: { shares: BLAST(2) }, fire: true, burnSeconds: 10, noPush: true, text: "2d6 × STR, blast 2 hexes. Everyone caught is set On Fire; the hexes burn for 10 s (anyone standing in one catches fire, Intensity 1)." },
   flashbang: { id: "flashbang", name: "Flashbang", kind: "grenade", type: "Grenade", damageDice: [], damageAttribute: "STR", splash: { shares: BLAST(2) }, flash: { seconds: 5, toHit: -4 }, text: "No damage. Everyone within 2 hexes: Decision meter to 0, actions in Preparation or Execution interrupted, −4 To-Hit for 5 s. You too, if you're close." },
   "cluster-grenade": { id: "cluster-grenade", name: "Cluster Grenade", kind: "grenade", type: "Grenade", damageDice: [10, 10], damageAttribute: "STR", splash: { shares: BLAST(1) }, cluster: { bomblets: 4, spread: 2 }, breach: true, text: "Splits into 4 bomblets that land on random hexes within 2; each 2d10 × STR with its own 1-hex blast." },
+  "smoke-grenade": { id: "smoke-grenade", name: "Smoke Grenade", kind: "grenade", type: "Grenade", strange: true, damageDice: [], damageAttribute: "STR", splash: { shares: BLAST(2) }, smoke: { seconds: 20 }, text: "No damage. Blocks line of sight through every hex within 2 of it for 20 s (yours too)." },
+  "sticky-bomb": { id: "sticky-bomb", name: "Sticky Bomb", kind: "grenade", type: "Grenade", strange: true, damageDice: [10, 10, 10, 10], damageAttribute: "STR", splash: { shares: BLAST(1) }, sticky: { fuse: 5, check: 16, pullSeconds: 0.5 }, breach: true, text: "4d10 × STR, blast 1 hex. Thrown at a person (To-Hit vs their Dodge): it sticks and explodes 5 s later. To pull it off and throw it back they need REA + Awareness vs 16 (0.5 s)." },
   "concussion-grenade": { id: "concussion-grenade", name: "Concussion Grenade", kind: "grenade", type: "Grenade", damageDice: [10], damageAttribute: "STR", splash: { shares: BLAST(2) }, concussion: { push: 2 }, breach: true, text: "1d10 × STR, blast 2 hexes. Pushes everyone 2 hexes out and knocks them prone." },
 };
 
@@ -707,7 +709,8 @@ export const WEAPONS = {
   }),
   spear: blade("spear", "Spear", {
     type: "Melee", carry: "back", toHit: 1, reach: 2, damageDice: [8, 8], oneHandDice: [8], sameHexToHit: -2, phases: MELEE_PHASES(1.5, 0.5, 2.5),
-    special: "Long Reach: hits 2 hexes away. −2 To-Hit against someone on your own hex. (Throwing it comes with the next batch.)",
+    throwable: true,
+    special: "Long Reach: hits 2 hexes away. −2 To-Hit against someone on your own hex. Throw: grenade range (STR + Athletics), To-Hit DEX + Athletics vs their Dodge, 2d8 × STR; it lands on their hex, where anyone can Grab Spear (1 s).",
   }),
   chainsaw: blade("chainsaw", "Chainsaw", {
     type: "Melee", strange: true, hands: 2, carry: "back", toHit: 0, damageDice: [10, 10], grind: [[6, 3], [2, 2], [0, 1]], fuel: 10, drawFactor: 5,

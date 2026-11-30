@@ -1080,3 +1080,7 @@ button.ability-machine:hover { box-shadow: inset 3px 0 0 var(--ab), 0 0 14px col
 /* Gun attachments on the Equipment tab (2026-11-29). */
 .equip-attach { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 3px; }
 .equip-attach small { width: 100%; opacity: .8; }
+
+/* Smoke Grenade clouds and a spear lying on the ground (2026-11-29). */
+.smoke-hex { fill: rgba(200, 205, 210, .55); stroke: none; pointer-events: none; }
+.spear-mark { animation: none; filter: drop-shadow(0 0 3px rgba(255, 255, 255, .7)); }

@@ -695,14 +695,25 @@ export class HexMap {
   }
 
   // Live grenades lying on the map (💣) and hexes burning from an Incendiary.
-  renderGrenades(grenades, burning) {
-    const key = `${grenades.map((g) => `${g.id}:${g.hex.col},${g.hex.row}`).join(";")}#${burning.map((b) => b.hexes.map((h) => `${h.col},${h.row}`).join(",")).join(";")}`;
+  renderGrenades(grenades, burning, smoke = [], loose = []) {
+    const key = `${grenades.map((g) => `${g.id}:${g.hex.col},${g.hex.row}`).join(";")}#${burning.map((b) => b.hexes.map((h) => `${h.col},${h.row}`).join(",")).join(";")}#${smoke.length}#${loose.map((l) => `${l.id}:${l.hex.col},${l.hex.row}`).join(";")}`;
     if (key === this.grenadeKey) return;
     this.grenadeKey = key;
     this.grenadeEl?.remove();
     this.grenadeEl = null;
-    if (!grenades.length && !burning.length) return;
+    if (!grenades.length && !burning.length && !smoke.length && !loose.length) return;
     const g = el("g", { class: "grenade-layer" });
+    // Smoke clouds (Smoke Grenade) and spears lying on the ground.
+    for (const c of smoke) for (const h of c.hexes) {
+      const p = this.lifted(hexCenter(this.board, h));
+      g.append(el("circle", { class: "smoke-hex", cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: (this.board.radius * 0.95).toFixed(1) }));
+    }
+    for (const l of loose) {
+      const p = this.lifted(hexCenter(this.board, l.hex));
+      const t = el("text", { class: "grenade-mark spear-mark", x: (p.x - this.board.radius * 0.55).toFixed(1), y: (p.y + this.board.radius * 0.5).toFixed(1) });
+      t.textContent = "🔱";
+      g.append(t);
+    }
     for (const b of burning) for (const h of b.hexes) {
       const c = this.lifted(hexCenter(this.board, h));
       g.append(el("circle", { class: "burning-hex", cx: c.x.toFixed(1), cy: c.y.toFixed(1), r: (this.board.radius * 0.78).toFixed(1) }));
@@ -717,10 +728,10 @@ export class HexMap {
     this.grenadeEl = g;
   }
 
-  render(units, now, { selectedId = null, preview = null, frameAll = false, pickAround = null, openedDoors = {}, mechs = [], cone = null, grenades = [], burning = [] } = {}) {
+  render(units, now, { selectedId = null, preview = null, frameAll = false, pickAround = null, openedDoors = {}, mechs = [], cone = null, grenades = [], burning = [], smoke = [], loose = [] } = {}) {
     this.renderMechs(mechs);
     this.renderCone(cone);
-    this.renderGrenades(grenades, burning);
+    this.renderGrenades(grenades, burning, smoke, loose);
     const piloting = new Map(mechs.filter((m) => m.pilotId).map((m) => [m.pilotId, m]));
     const dt = Math.min(0.1, (now - (this.lastRender ?? now)) / 1000);
     this.renderWalls(openedDoors);

@@ -202,6 +202,8 @@ const GRENADE_ITEMS = [
   ["flashbang", 90, HOUR, ["White"]],
   ["cluster-grenade", 400, HOUR, ["Black"]],
   ["concussion-grenade", 140, HOUR, ["Navy"]],
+  ["smoke-grenade", 60, HOUR, ["Grey"]],
+  ["sticky-bomb", 250, HOUR, ["Green"]],
 ];
 // Ammo boxes: [id, ammo type, rounds per box, price, deliverySeconds]
 const AMMO_BOXES = [
@@ -557,7 +559,7 @@ export function holsteredGuns(character) {
   const out = {};
   for (const slot of CARRY_SLOTS) {
     const uid = character.worn?.[slot];
-    const item = uid && (character.items || []).find((i) => i.uid === uid && i.weapon && WEAPONS[i.weapon]);
+    const item = uid && (character.items || []).find((i) => i.uid === uid && i.weapon && WEAPONS[i.weapon] && !i.thrown);
     // An Akimbo pair sits in both hips but is one weapon.
     if (item && !Object.values(out).includes(item)) out[slot] = item;
   }

@@ -218,7 +218,14 @@ export class Combat {
   // no hex in between 2+ levels above the shooter (terrain.js lineOfSight).
   sightTo(attacker, target, w = null) {
     const opened = this.state.openedDoors || {};
-    return lineOfSight(this.board, attacker.pos, target.pos, w?.throughWalls ? { ...opened, throughWalls: true } : opened);
+    const sight = lineOfSight(this.board, attacker.pos, target.pos, w?.throughWalls ? { ...opened, throughWalls: true } : opened);
+    // Smoke Grenade: no line of sight through (or into) its hexes.
+    const smoke = (this.state.smoke || []).filter((c) => c.until > this.state.time);
+    if (sight.clear && smoke.length && attacker.pos && target.pos) {
+      const path = straightHexes(this.board, attacker.pos, target.pos);
+      if (path.some((h) => smoke.some((c) => c.hexes.some((x) => sameHex(x, h))))) return { clear: false, reason: "smoke", hex: null };
+    }
+    return sight;
   }
   lineOfFire(attacker, target) {
     return this.sightTo(attacker, target).clear;
@@ -759,6 +766,10 @@ export class Combat {
     s.resolutions = [];
     s.rockets = [];
     s.burning = [];
+    s.smoke = [];
+    s.loose = [];
+    // A Spear thrown last fight is back with its owner.
+    for (const unit of s.units) for (const i of unit.character.items || []) delete i.thrown;
     s.pending = null;
     s.victory = null;
     for (const unit of s.units) {
@@ -879,6 +890,10 @@ export class Combat {
     s.resolutions = [];
     s.rockets = [];
     s.burning = [];
+    s.smoke = [];
+    s.loose = [];
+    // A Spear thrown last fight is back with its owner.
+    for (const unit of s.units) for (const i of unit.character.items || []) delete i.thrown;
     s.pending = null;
     s.victory = null;
     for (const unit of s.units) {
@@ -1121,6 +1136,7 @@ export class Combat {
         if (a?.id === "draw") this.drawGun(unit, a.gunUid);
         // Deploy: set up (and in hand); Pack Up: free to move again.
         if (a?.id === "deploy") { unit.deployedUid = a.gunUid; this.drawGun(unit, a.gunUid); this.log(`${unit.character.name}'s ${this.gun(unit, a.gunUid)?.weapon.name} is set up.`, { kind: "action", unitId: unit.id }); }
+        if (a?.id === "grab") this.grabSpear(unit);
         if (a?.id === "pack-up") { unit.deployedUid = null; this.log(`${unit.character.name} packs up.`, { kind: "action", unitId: unit.id }); }
         if (a?.id === "armor") this.finishArmor(unit, a);
         if (a?.id === "prone" && !unit.prone) {
@@ -1300,6 +1316,15 @@ export class Combat {
     if (Object.keys(nades).length) list.push({ id: "throw", label: "Throw Grenade", enabled: handFree, note: handFree ? undefined : "hands full", grenades: Object.entries(nades).map(([id, count]) => ({ id, name: GRENADES[id].name, count })), range: this.throwRange(unit) });
     const live = this.throwBackable(unit);
     if (live.length) list.push({ id: "throw-back", label: "Throw It Back", enabled: handFree, note: handFree ? undefined : "hands full", grenades: live.map((r) => ({ recId: r.id, id: r.grenade, name: GRENADES[r.grenade].name, left: Math.max(0, r.explodeAt - this.state.time) })), range: this.throwRange(unit, true) });
+    // Throw Spear, and Grab Spear for one lying on your hex.
+    const spear = this.guns(unit).find((g) => g.weapon.throwable);
+    if (spear) {
+      const range = this.throwRange(unit);
+      const targets = living.filter((u) => hexDistance(here, this.hexOf(u)) <= range && this.sightTo(unit, u).clear).map((u) => u.id);
+      list.push({ id: "throw-spear", label: "Throw Spear", enabled: targets.length > 0 && this.canWield(unit, spear), note: targets.length ? undefined : "no one in range", targets, range });
+    }
+    const loose = (this.state.loose || []).filter((l) => sameHex(l.hex, here));
+    if (loose.length) list.push({ id: "grab", label: "Grab Spear", enabled: this.freeHands(unit) >= 1, note: this.freeHands(unit) >= 1 ? undefined : "hands full", loose: loose.map((l) => l.id) });
     // Breach (Door Kicker): blow open a wall or door next to you.
     if (this.guns(unit).some((g) => g.weapon.breacher)) list.push({ id: "breach", label: "Breach", enabled: this.guns(unit).some((g) => g.weapon.breacher && this.canFire(unit, g)) });
     // Tripod: while prone, set it up on a gun that has one.
@@ -1383,6 +1408,8 @@ export class Combat {
       const w = g?.weapon || WEAPONS["rocket-launcher"];
       return gunTiming(unit.character, w, { aims: canAim(unit.character) ? opts.aims : 0, draw: g ? !g.drawn : true, reload: Boolean(opts.reload) });
     }
+    if (actionId === "throw-spear") return this.grenadeTiming(unit, {});
+    if (actionId === "grab") return recoveryOnlyTiming(1, "Grab Spear");
     if (actionId === "deploy" || actionId === "pack-up") {
       const g = actionId === "deploy" ? this.guns(unit).find((x) => x.weapon.deploy) : this.gun(unit, unit.deployedUid);
       return recoveryOnlyTiming(g?.weapon.deploy || 10, actionId === "deploy" ? "Deploy" : "Pack Up");
@@ -1538,10 +1565,10 @@ export class Combat {
   throwBackable(unit) {
     const here = this.hexOf(unit);
     if (!here) return [];
-    return this.liveGrenades().filter((r) => !r.held && !GRENADES[r.grenade].impact && r.landAt != null && r.landAt <= this.state.time + EPS && hexDistance(r.hex, here) <= 1);
+    return this.liveGrenades().filter((r) => !r.held && !GRENADES[r.grenade].impact && r.landAt != null && r.landAt <= this.state.time + EPS && (r.stuck ? r.stuck === unit.id : hexDistance(r.follow ? this.hexOf(this.unit(r.follow)) : r.hex, here) <= 1));
   }
-  grenadeTiming(unit, { back = false, cook = 0 } = {}) {
-    const phases = { ...GRENADE_RULES.phases, preparation: { ...GRENADE_RULES.phases.preparation, base: back ? GRENADE_RULES.throwBackPrep : GRENADE_RULES.phases.preparation.base } };
+  grenadeTiming(unit, { back = false, cook = 0, prep = null } = {}) {
+    const phases = { ...GRENADE_RULES.phases, preparation: { ...GRENADE_RULES.phases.preparation, base: prep ?? (back ? GRENADE_RULES.throwBackPrep : GRENADE_RULES.phases.preparation.base) } };
     const timing = gunTiming(unit.character, { phases });
     if (cook > 0) {
       timing.preparation.seconds += cook;
@@ -1586,7 +1613,11 @@ export class Combat {
     const cook = back || g.impact ? 0 : Math.max(0, Math.min(GRENADE_RULES.maxCook, Math.round((Number(choice.cook) || 0) * 2) / 2));
     const timing = this.grenadeTiming(unit, { back, cook });
     const profile = this.grenadeProfile(unit, g, distance);
-    return { ok: true, back, rec, grenade: g, targetHex: { col: hex.col, row: hex.row }, distance, range, cook, timing, profile, inBlast: this.blastVictims(hex, g).map((v) => ({ id: v.unit.id, share: v.share })) };
+    // Sticky Bomb: thrown at a person on that hex.
+    const stickTo = g.sticky && !back ? this.others(unit.id).find((u) => !u.defeated && u.pos && sameHex(this.hexOf(u), hex)) : null;
+    if (g.sticky && !back && !stickTo) return { ok: false, error: "A Sticky Bomb is thrown at a person: pick a hex with someone on it." };
+    if (stickTo) profile.stickTo = stickTo.id;
+    return { ok: true, back, rec, grenade: g, stickTo: stickTo?.id || null, targetHex: { col: hex.col, row: hex.row }, distance, range, cook, timing, profile, inBlast: this.blastVictims(hex, g).map((v) => ({ id: v.unit.id, share: v.share })) };
   }
   // Dropped at your feet: interrupted (or downed) while holding a live grenade.
   dropGrenade(unit) {
@@ -1951,6 +1982,23 @@ export class Combat {
         kind: "action", unitId,
         detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s`],
       });
+    } else if (choice.id === "throw-spear") {
+      const opt = this.availableActions(unitId).find((a) => a.id === "throw-spear");
+      const target = this.unit(choice.targetId || opt?.targets?.[0]);
+      if (!opt?.enabled || !target || !opt.targets.includes(target.id)) return { ok: false, error: "No one in throwing range." };
+      const g = this.guns(unit).find((x) => x.weapon.throwable);
+      const timing = this.grenadeTiming(unit, {});
+      unit.facing = headingDegrees(unit.pos, target.pos);
+      unit.action = { id: "throw-spear", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      this.log(`${unit.character.name} → Throw Spear → ${target.character.name}`, { kind: "action", unitId, detail: [timed(timing)] });
+    } else if (choice.id === "grab") {
+      if (!(this.state.loose || []).some((l) => sameHex(l.hex, this.hexOf(unit)))) return { ok: false, error: "Nothing to grab here." };
+      const timing = recoveryOnlyTiming(1, "Grab Spear");
+      unit.action = { id: "grab", timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      startPhase = "recovery";
+      this.log(`${unit.character.name} → Grab Spear`, { kind: "action", unitId, detail: [timed(timing)] });
     } else if (choice.id === "deploy" || choice.id === "pack-up") {
       const g = choice.id === "deploy" ? this.guns(unit).find((x) => x.weapon.deploy && (!choice.gunUid || x.uid === choice.gunUid)) : this.gun(unit, unit.deployedUid);
       if (!g) return { ok: false, error: choice.id === "deploy" ? "Nothing to set up." : "Nothing is set up." };
@@ -1981,23 +2029,38 @@ export class Combat {
       const g = plan.grenade;
       let rec = plan.rec;
       if (back) {
-        rec.held = unit.id;
-        rec.hex = { ...this.hexOf(unit) };
-        rec.landAt = null;
+        // Stuck to you (Sticky Bomb): REA + Awareness vs 16 to pull it off first.
+        if (rec.stuck === unit.id) {
+          const dice = rollingDice(unit.character, "REA").map((s) => 1 + Math.floor(this.rng() * s)).sort((x, y) => y - x);
+          const total = (dice[0] || 0) + (dice[1] || 0) + skillLevel(unit.character, "Awareness");
+          const need = g.sticky.check;
+          this.log(`${unit.character.name} tries to pull the Sticky Bomb off: REA ${dice.join("+")} keep 2 + Awareness ${skillLevel(unit.character, "Awareness")} = ${total} vs ${need}`, { kind: "roll", unitId });
+          if (total < need) {
+            const t = recoveryOnlyTiming(g.sticky.pullSeconds, "Pull it off (failed)");
+            unit.action = { id: "pull-fail", timing: phaseSeconds(t), detail: t };
+            unit.atb = 0;
+            startPhase = "recovery";
+            this.log("It won't come off!", { kind: "warn", unitId });
+            rec = null;
+          } else { rec.stuck = null; rec.follow = null; this.log("Pulled off!", { kind: "action", unitId }); }
+        }
+        if (rec) { rec.held = unit.id; rec.hex = { ...this.hexOf(unit) }; rec.landAt = null; }
       } else {
         // Pulling the pin starts the fuse (an Impact Grenade has none).
         useGrenade(unit.character, g.id);
         rec = { id: ++s.seq, grenade: g.id, attackerId: unit.id, hex: { ...this.hexOf(unit) }, held: unit.id, landAt: null, explodeAt: g.impact ? Infinity : s.time + GRENADE_RULES.fuse, critical: false, profile: plan.profile };
         (s.rockets ||= []).push(rec);
       }
+      if (!rec) { /* the pull failed: the action above stands */ } else {
       unit.facing = headingDegrees(unit.pos, hexCenter(this.board, plan.targetHex));
-      unit.action = { id: choice.id, targetHex: plan.targetHex, grenadeRec: rec.id, grenade: g.id, cook: plan.cook, timing: phaseSeconds(plan.timing), detail: plan.timing };
+      unit.action = { id: choice.id, targetHex: plan.targetHex, grenadeRec: rec.id, grenade: g.id, cook: plan.cook, stickTo: plan.stickTo, timing: phaseSeconds(plan.timing), detail: plan.timing };
       unit.atb = 0;
       const fuseLeft = rec.explodeAt - s.time;
       this.log(`${unit.character.name} → ${back ? "throws back" : "Throw"} ${g.name} → hex ${plan.targetHex.col + 1},${plan.targetHex.row + 1}${plan.cook ? ` (cooking ${plan.cook}s)` : ""}`, {
         kind: "action", unitId,
         detail: [`${timed(plan.timing)} · needs ${plan.profile.targetNumber}+${g.impact ? " · explodes on impact" : ` · fuse ${fmt(fuseLeft, 1)}s left`}`],
       });
+      }
     } else if (choice.id === "rocket") {
       const plan = this.rocketPlan(unit, choice);
       if (!plan.ok) return plan;
@@ -2354,10 +2417,12 @@ export class Combat {
       const sight = lineOfSight(this.board, attacker.pos, center, this.state.openedDoors || {});
       if (!sight.clear) { this.dropGrenade(attacker); return finishMiss("no clear throw to that hex any more"); }
       const profile = this.grenadeProfile(attacker, GRENADES[rec.grenade], hexDistance(this.hexOf(attacker), a.targetHex));
+      const stuck = a.stickTo && !this.unit(a.stickTo)?.defeated ? this.unit(a.stickTo) : null;
+      if (stuck) profile.stickTo = stuck.id;
       attacker.facing = headingDegrees(attacker.pos, center);
       this.emit({ type: "throw", attackerId, from: { ...attacker.pos }, to: center });
       this.state.pending = {
-        type: "resolution", attackerId, targetId: null, targetHex: { ...a.targetHex }, batchId, grenadeRec: rec.id,
+        type: "resolution", attackerId, targetId: stuck ? stuck.id : null, targetHex: { ...a.targetHex }, batchId, grenadeRec: rec.id, ...(stuck ? { targetPhase: this.effectivePhase(stuck) } : {}),
         step: "attack-exertion", attack: { exertion: 0 }, defense: { exertion: 0 }, damage: null, targetPhase: null, profile,
       };
       this.emit({ type: "pending", pending: this.state.pending });
@@ -2399,6 +2464,17 @@ export class Combat {
       const distance = hexDistance(this.hexOf(attacker), this.hexOf(target));
       profile = { ...this.minigunProfile(attacker.character, { targets: a.targets.length, distance, high: this.heightAdvantage(attacker, target), targetProne: Boolean(target.prone) }), burstNo: (a.burstIndex || 0) + 1, bursts: a.bursts };
       this.emit({ type: "shot", attackerId, targetId, weapon: w.id, mag: m.mag, burst: true, minigun: true, from: { ...attacker.pos }, to: { ...target.pos } });
+    } else if (a?.id === "throw-spear") {
+      // The Spear leaves your hands and lands on their hex, hit or miss.
+      const g = this.gun(attacker, a.gunUid);
+      if (!g) return finishMiss("the spear isn't in hand any more");
+      if (hexDistance(this.hexOf(attacker), this.hexOf(target)) > this.throwRange(attacker) || !this.sightTo(attacker, target).clear) return finishMiss(`${target.character.name} is out of throwing range`);
+      profile = this.thrownSpearProfile(attacker, g.weapon);
+      for (const s of Object.keys(attacker.character.worn || {})) if (attacker.character.worn[s] === g.uid) delete attacker.character.worn[s];
+      attacker.hands = (attacker.hands || []).filter((u) => u !== g.uid);
+      g.item.thrown = true;
+      (this.state.loose ||= []).push({ id: ++this.state.seq, uid: g.uid, ownerId: attacker.id, hex: { ...this.hexOf(target) } });
+      this.emit({ type: "rocket-flight", attackerId, from: { ...attacker.pos }, to: { ...target.pos }, seconds: 0.25, spear: true });
     } else if (a?.id === "laser") {
       if (hexDistance(this.hexOf(attacker), this.hexOf(target)) > MECH_WEAPONS["mech-sword"].reach || !levelGapOk(this.board, this.hexOf(attacker), this.hexOf(target)) || !punchClear(this.board, attacker.pos, target.pos, this.state.openedDoors || {})) return finishMiss(`${target.character.name} moved out of reach`);
       profile = this.swordProfile(attacker.character, { dash: Boolean(a.dashing), high: this.heightAdvantage(attacker, target) });
@@ -2908,7 +2984,7 @@ export class Combat {
         return this.afterOutcome(attacker, target, p, pf, outcome, `ATK ${check.total} · ambush: no Dodge`);
       }
       // Grenade: no Dodge either. Where does it land?
-      if (pf.kind === "grenade") return this.launchGrenade(attacker, p, check);
+      if (pf.kind === "grenade" && !pf.stickTo) return this.launchGrenade(attacker, p, check);
       // Rocket: no Dodge. Where does it land? (A Homing rocket's target may Dodge.)
       if (pf.rocket && !pf.lockOn) return pf.volley ? this.launchVolley(attacker, p, check) : this.launchRocket(attacker, p, check);
       // A Mech can't Dodge: a fixed number instead.
@@ -2969,6 +3045,7 @@ export class Combat {
   // hit on its way to the damage roll.
   afterOutcome(attacker, target, p, pf, outcome, vs) {
     if (pf.lockOn) return this.homingOutcome(attacker, target, p, pf, outcome, vs);
+    if (pf.stickTo) return this.stickyOutcome(attacker, target, p, pf, outcome, vs);
     const A = attacker.character;
     const T = target.character;
     const phase = p.targetPhase;
@@ -3350,6 +3427,53 @@ export class Combat {
     return { applied, armor, reachedHp: armor.remaining > 0 };
   }
 
+  // A thrown Spear: DEX + Athletics vs their Dodge, its two-hand damage × STR.
+  thrownSpearProfile(unit, w) {
+    const prone = unit.prone ? GRENADE_RULES.proneToHit : 0;
+    return {
+      kind: "melee", name: "Thrown Spear", weapon: w.id, toHitAttr: "DEX", skill: "Athletics", skillShort: "ATH", extraAttr: null, extraDice: [],
+      modifier: prone, mods: prone ? { PRONE: prone } : {}, high: 0, damageDice: [...w.damageDice], damageAttr: "STR", critExtra: 1, thrown: true,
+    };
+  }
+  // Grab Spear: the spear on your hex is yours now (it goes on your back if there's room).
+  grabSpear(unit) {
+    const here = this.hexOf(unit);
+    const l = (this.state.loose || []).find((x) => sameHex(x.hex, here));
+    if (!l) return;
+    this.state.loose = this.state.loose.filter((x) => x !== l);
+    const owner = this.unit(l.ownerId);
+    const item = (owner?.character.items || []).find((i) => i.uid === l.uid);
+    if (!item) return;
+    delete item.thrown;
+    if (owner !== unit) {
+      owner.character.items = owner.character.items.filter((i) => i !== item);
+      (unit.character.items ||= []).push(item);
+    }
+    autoHolster(unit.character);
+    this.log(`${unit.character.name} grabs the ${item.name}${owner !== unit ? ` (it was ${owner.character.name}'s)` : ""}.`, { kind: "action", unitId: unit.id });
+    this.emit({ type: "grab", unitId: unit.id, uid: item.uid });
+  }
+
+  // Sticky Bomb: it sticks (explodes 5 s later, wherever they go) or, Dodged,
+  // lands on their hex with its fuse still burning.
+  stickyOutcome(attacker, target, p, pf, outcome, vs) {
+    const rec = (this.state.rockets || []).find((r) => r.id === p.grenadeRec);
+    const g = GRENADES[pf.grenade];
+    const hit = outcome.winner === "attacker";
+    this.log(hit ? `The Sticky Bomb sticks to ${target.character.name}! It goes off in ${g.sticky.fuse}s.` : `${target.character.name} dodges the Sticky Bomb: it lands at their feet.`, { kind: hit ? "crit" : "warn", unitId: attacker.id, detail: [vs] });
+    if (rec) {
+      rec.held = null;
+      rec.hex = { ...this.hexOf(target) };
+      rec.attackerId = attacker.id;
+      rec.profile = { ...pf, stickTo: undefined };
+      rec.landAt = this.state.time + 0.3;
+      if (hit) { rec.follow = target.id; rec.stuck = target.id; rec.explodeAt = this.state.time + g.sticky.fuse; }
+      this.emit({ type: "rocket-flight", attackerId: attacker.id, from: { ...attacker.pos }, to: hexCenter(this.board, rec.hex), seconds: 0.3, grenade: g.id });
+    }
+    this.afterAttack(attacker);
+    return true;
+  }
+
   // Homing Launcher: Dodged, the rocket loses the lock and explodes next to
   // them; not Dodged, it follows them at half speed and explodes on them.
   homingOutcome(attacker, target, p, pf, outcome, vs) {
@@ -3478,6 +3602,14 @@ export class Combat {
         const hex = this.pickHex(spots, r.hex);
         this.state.rockets.push({ id: ++this.state.seq, grenade: g.id, bomblet: true, attackerId: r.attackerId, hex, held: null, landAt: this.state.time, explodeAt: this.state.time + 0.2 + i * 0.15, critical: false, profile: r.profile });
       }
+      return false;
+    }
+    // Smoke Grenade: a cloud that blocks sight.
+    if (g?.smoke) {
+      const hexes = this.hexesWithin(r.hex, 0, g.splash.shares.length - 1);
+      (this.state.smoke ||= []).push({ hexes, until: this.state.time + g.smoke.seconds });
+      this.emit({ type: "explosion", attackerId: r.attackerId, at: hexCenter(this.board, r.hex), hex: r.hex, reach: 0, smoke: true });
+      this.log(`The Smoke Grenade pops: a thick cloud for ${g.smoke.seconds}s.`, { kind: "action", unitId: r.attackerId });
       return false;
     }
     // Incendiary: the hexes burn for a while.
