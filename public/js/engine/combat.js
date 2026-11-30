@@ -2794,6 +2794,75 @@ export class Combat {
     return out;
   }
 
+  // What a player rolling by hand needs to know: the dice, the rules that
+  // apply, and every modifier with their sum (which matches what the game
+  // itself adds). { dice, rules: [text], mods: [[label, value]], sum, damage }.
+  manualGuide(spec = this.rollSpec()) {
+    const p = this.state.pending;
+    if (!spec || p?.type !== "resolution") return null;
+    const pf = this.profileOf(p);
+    const A = this.unit(p.attackerId)?.character;
+    const T = this.unit(p.targetId)?.character;
+    const who = this.unit(spec.roller)?.character;
+    // The dice, grouped: "1d4 DEX + 1d12 Exertion".
+    const groups = [];
+    (spec.sides || []).forEach((s, i) => {
+      const owner = spec.owners?.[i];
+      const label = spec.damage ? (spec.attribute ? `${spec.attribute} damage` : "damage") : owner || (s === CONFIG.exertion.dieSides ? "Exertion" : "");
+      const g = groups.find((x) => x.label === label && x.sides === s);
+      if (g) g.n += 1; else groups.push({ label, sides: s, n: 1 });
+    });
+    const dice = groups.map((g) => `${g.n}d${g.sides}${g.label ? ` ${g.label}` : ""}`).join(" + ");
+    const rules = [];
+    const mods = [];
+    const owners = new Set((spec.owners || []).filter(Boolean));
+    const abilityRules = () => {
+      for (const attr of owners) {
+        if (ownsAbility(who, `explode:${attr}`)) rules.push(`Dice Explosions! (${attr}): ${abilityInfo(`explode:${attr}`).text}`);
+        if (ownsAbility(who, `fusion:${attr}`)) rules.push(`Die Fusion (${attr}): ${abilityInfo(`fusion:${attr}`).text}`);
+      }
+    };
+    if (p.step === "damage-roll") {
+      rules.push("Add up every die.");
+      if (this.brutalRoll(p)) rules.push("Brutal Dice: your damage dice explode and fuse, and a fused pair counts double (5+5 → 20).");
+      rules.push("The game applies the damage multipliers after you enter your total.");
+      return { dice, rules, mods, sum: 0, damage: true };
+    }
+    const LABEL = { GUN: pf.name, BLADE: pf.name, ADV: pf.kind === "punch" ? "Punch" : "Advantage", AIM: "Aim", TWO: "Two hands", ONE: "One hand", RNG: "Range", HIGH: "High ground", BURST: "3-round burst", PRONE: "Prone target", BRACE: "Bracing", POINT: "Point blank", SAME: "Same hex", BOTH: "Both barrels", TRIPOD: "Tripod", FAN: "Fan the hammer", SKILL: "Missing Skill", WEAK: "Too weak for it", WALK: "Walking fire", BANK: "Bank shot", DUEL: "Duel", TAG: "Tagged", NOON: "High noon", SPREAD: "Spread", CLOSE: "Range", DASH: "Dash" };
+    if (p.step === "attack-roll") {
+      rules.push("Keep your two highest dice.");
+      abilityRules();
+      mods.push([pf.skill, skillLevel(A, pf.skill)]);
+      let named = 0;
+      for (const [k, v] of Object.entries(pf.mods || {})) { if (!v) continue; mods.push([LABEL[k] || k, v]); named += v; }
+      if (pf.modifier - named) mods.push(["Other", pf.modifier - named]);
+      const unit = this.unit(p.attackerId);
+      const flash = (unit?.flashUntil || 0) > this.state.time ? GRENADES.flashbang.flash.toHit : 0;
+      if (flash) mods.push(["Flashbang", flash]);
+      if (unit?.cursed) mods.push(["Curse", unit.cursed]);
+      const core = this.rollPenalty(A, p.attack);
+      if (core) mods.push(["Core penalty", -core]);
+    } else if (p.step === "defense-roll") {
+      const def = this.defenseOf(p);
+      if (p.targetPhase === "recovery") rules.push("Caught in Recovery: set your highest die aside first.");
+      rules.push("Keep your two highest dice.");
+      abilityRules();
+      mods.push([def.skill, skillLevel(T, def.skill)]);
+      const target = this.unit(p.targetId);
+      const phase = CONFIG.dodgeModifierByPhase[p.targetPhase] ?? 0;
+      const sprint = this.sprinting(target, p.targetPhase) ? SPRINT.dodge : 0;
+      const prone = this.proneModifier(p);
+      if (phase) mods.push([`${p.targetPhase[0].toUpperCase()}${p.targetPhase.slice(1)}`, phase]);
+      if (sprint) mods.push(["Sprint", sprint]);
+      if (prone) mods.push(["Prone", prone]);
+      const other = this.dodgeModifier(p) - phase - sprint - prone;
+      if (other) mods.push(["Other", other]);
+      const core = this.rollPenalty(T, p.defense);
+      if (core) mods.push(["Core penalty", -core]);
+    }
+    return { dice, rules, mods, sum: mods.reduce((s, [, v]) => s + v, 0), damage: false };
+  }
+
   // A typed result (physical dice, all the math done by the player). To-Hit
   // and Dodge: the roll's final total. Damage: the damage dice added up (the
   // game still applies the multipliers it shows afterwards).

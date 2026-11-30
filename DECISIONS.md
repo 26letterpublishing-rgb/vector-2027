@@ -3267,3 +3267,12 @@ rerolls still work.
   that jams on 1s → "1s among your two kept dice", a weapon's bonus for sixes
   → "6s rolled" (`rollExtras` in combat.js). The per-die window is no longer
   used.
+- "Enter Physical Dice" is now **Roll Manually** (Jason, 2026-11-30). Its screen
+  says what to roll (e.g. "1d4 DEX + 1d12 Exertion"), the rules that apply
+  (keep your two highest; caught in Recovery: set the highest aside first;
+  the character's own Dice Explosions! / Die Fusion / Brutal Dice), every
+  modifier by name (Skill, Punch, Aim, range, phase, Core penalty…) and their
+  sum ("Add to your two dice: +3"). For damage: add up every die; the game
+  applies the multipliers. The sum always matches what the game itself adds
+  (anything unnamed shows as "Other"). Checks show the same (dice, keep two,
+  Skill, Core penalty).

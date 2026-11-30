@@ -528,7 +528,7 @@ export function maybeStartRoll() {
     // Only ask for each die when the game reads the faces (Jason, 2026-11-30).
     if (!combat.rollNeedsDice(spec)) {
       openManualTotal({
-        key: `physical:${rollKey(p)}`, title, subtitle: combat.rollDescription(),
+        key: `physical:${rollKey(p)}`, title, subtitle: combat.rollDescription(), guide: combat.manualGuide(spec),
         note: spec.damage ? "Roll your damage dice and add them up (Brutal Dice included). The game applies the multipliers." : "Roll your real dice and do all the math, Dice Explosions! and Die Fusion included, then type your final result.",
         extras: combat.rollExtras(spec),
         reverence: canReroll() ? reverence() : null, cost, onReroll: () => combat.spendReverence(spec.roller),

@@ -65,7 +65,7 @@ export function openPrompt(config) {
       ${targetSelect}${config.extraHTML || ""}${core}${option}
       <div class="vector-roll-actions">
         ${config.cancelLabel ? `<button class="secondary" type="button" data-cancel>${escapeHtml(config.cancelLabel)}</button>` : ""}
-        ${config.onPhysical ? `<button class="secondary" type="button" data-physical>Enter Physical Dice</button>` : ""}
+        ${config.onPhysical ? `<button class="secondary" type="button" data-physical>Roll Manually</button>` : ""}
         <button class="complete" type="submit">${escapeHtml(config.confirmLabel || "Roll for Me")}</button>
       </div>
     </form>`;
@@ -165,6 +165,17 @@ const rerollLabel = (have, cost) => (have >= cost ? `Spend ${cost} Reverence to 
 // One box: the player rolled real dice and did all the math themselves
 // (keep two, add the Skill, explosions...). config: { key, title, subtitle,
 // reverence, cost, onReroll, onSubmit(total), onAuto }.
+// The "how to roll" box: dice, rules, modifiers and their sum.
+const signedNum = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "±0");
+function guideHTML(g) {
+  return `<div class="manual-guide">
+    <div class="mg-row"><span>Roll</span><b>${escapeHtml(g.dice)}</b></div>
+    ${g.rules.length ? `<ul class="mg-rules">${g.rules.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>` : ""}
+    ${g.damage ? "" : `<div class="mg-row"><span>Modifiers</span><b>${g.mods.length ? g.mods.map(([l, v]) => `${escapeHtml(l)} ${signedNum(v)}`).join(" · ") : "none"}</b></div>
+    <div class="mg-row mg-sum"><span>Add to your two dice</span><b>${signedNum(g.sum)}</b></div>`}
+  </div>`;
+}
+
 export function openManualTotal(config) {
   closePrompt();
   const node = document.createElement("section");
@@ -174,9 +185,10 @@ export function openManualTotal(config) {
   node.innerHTML = `
     <form class="vector-modal-panel" novalidate>
       <header class="vector-roll-head">
-        <div><p class="eyebrow">Physical dice · game waiting</p><h2>${escapeHtml(config.title)}</h2>
-          <p class="vector-modal-target">${escapeHtml(config.subtitle || "")}</p></div>
+        <div><p class="eyebrow">Roll manually · game waiting</p><h2>${escapeHtml(config.title)}</h2>
+          ${config.guide ? "" : `<p class="vector-modal-target">${escapeHtml(config.subtitle || "")}</p>`}</div>
       </header>
+      ${config.guide ? guideHTML(config.guide) : ""}
       <label class="physical-die manual-total"><span>Your result</span>
         <input type="number" inputmode="numeric" min="0" max="9999" step="1" data-total-input aria-label="Your final result"></label>
       ${(config.extras || []).map((e) => `<label class="physical-die manual-extra"><span>${escapeHtml(e.label)}</span>

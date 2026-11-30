@@ -631,6 +631,13 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller }) {
     // Physical dice: the player does all the math and types one number.
     const physical = () => openManualTotal({
       key: `check:${check.id}:manual`, title: `${c.name} · ${title}`, subtitle: describe,
+      // How to roll: dice, rules, modifiers and their sum (Jason, 2026-11-30).
+      guide: {
+        dice: `${poolText(pool)} ${check.attr}`,
+        rules: ["Keep your two highest dice.", ...(hasAbility(c, "explode", check.attr) ? [`Dice Explosions! (${check.attr}): ${abilityInfo(`explode:${check.attr}`).text}`] : []), ...(fuses ? [`Die Fusion (${check.attr}): ${abilityInfo(`fusion:${check.attr}`).text}`] : [])],
+        mods: [...(check.skill ? [[check.skill, skillLv]] : []), ...(corePenalty(c) ? [["Core penalty", -corePenalty(c)]] : [])],
+        sum: skillLv - corePenalty(c),
+      },
       reverence: canReroll() ? reverenceOf(getCharacter()) : null, cost, onReroll: spend,
       onSubmit: (t) => {
         lobby.sendCheckResult(check.id, null, null, t);
