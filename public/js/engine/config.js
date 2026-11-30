@@ -698,6 +698,54 @@ export const WEAPONS = {
     type: "Melee", hands: 2, carry: "back", toHit: 2, reach: 2, damageDice: [12, 12, 12, 12], iaido: 3, recoveryDodge: -2, phases: MELEE_PHASES(2, 0.5, 3),
     special: "Long Reach: hits 2 hexes away. Iaido: drawing and striking in the same Slash costs no draw time and gets +3 To-Hit. Two hands only; −2 Dodge during its Recovery.",
   }),
+  // ---- Phase 3, batch B: melee (2026-11-29) ----
+  sledgehammer: blade("sledgehammer", "Sledgehammer", {
+    type: "Melee", hands: 2, carry: "back", toHit: -2, damageDice: [12, 12, 12], groundPound: true, critProne: true, minAttr: { attr: "STR", rating: 4, toHit: -4 },
+    phases: MELEE_PHASES(3.5, 1.5, 4),
+    special: "Ground Pound: hits everyone on the target's hex with one roll; a critical knocks them prone. Very slow. Below STR 4: −4 To-Hit.",
+  }),
+  spear: blade("spear", "Spear", {
+    type: "Melee", carry: "back", toHit: 1, reach: 2, damageDice: [8, 8], oneHandDice: [8], sameHexToHit: -2, phases: MELEE_PHASES(1.5, 0.5, 2.5),
+    special: "Long Reach: hits 2 hexes away. −2 To-Hit against someone on your own hex. (Throwing it comes with the next batch.)",
+  }),
+  chainsaw: blade("chainsaw", "Chainsaw", {
+    type: "Melee", strange: true, hands: 2, carry: "back", toHit: 0, damageDice: [10, 10], grind: [[6, 3], [2, 2], [0, 1]], fuel: 10, drawFactor: 5,
+    phases: MELEE_PHASES(2, 1, 3),
+    special: "Grinding: the damage lands 1-3 times by how badly the Dodge missed. 10 uses of fuel per fight. Rev-up: drawing it takes 5 s.",
+  }),
+  bullwhip: blade("bullwhip", "Bullwhip", {
+    type: "Melee", strange: true, toHit: 2, reach: 3, damageDice: [6, 6, 6], sixBonus: 10, exactReach: { hexes: 3, multiplier: 2 }, shieldHalf: true,
+    phases: MELEE_PHASES(1.5, 0.5, 1.5),
+    special: "Reach 3. Double damage at exactly 3 hexes. +10 damage for every 6 rolled. Half damage against Shields.",
+  }),
+  "twin-daggers": blade("twin-daggers", "Twin Daggers", {
+    type: "Melee", hands: 2, toHit: 1, damageDice: [8], flurry: { stabs: 2, toHit: -1 }, backstab: 2, phases: MELEE_PHASES(1, 0.5, 2),
+    special: "Flurry: two stabs per Slash, each its own To-Hit at −1. Backstab: ×2 against someone facing away from you. Both hands.",
+  }),
+  "riot-shield": blade("riot-shield", "Riot Shield & Baton", {
+    type: "Melee", hands: 2, carry: "back", toHit: 0, damageDice: [6], critProne: true, riotShield: { threshold: 35 }, phases: MELEE_PHASES(1.5, 0.5, 1.5),
+    special: "Shield: +3 Dodge against guns fired from in front of you, and a △ Shield (Threshold 35) against attacks from in front. If it breaks, it's broken until repaired. Shield Bash: a critical knocks the target prone.",
+  }),
+  "electro-staff": blade("electro-staff", "Electro-Staff", {
+    type: "Melee", strange: true, carry: "back", toHit: 1, reach: 2, damageDice: [8, 8], oneHandDice: [8], electric: true, stun: { seconds: 1, critical: 3 },
+    charges: 8, flatDice: [6], phases: MELEE_PHASES(1.5, 0.5, 2),
+    special: "Stun: a hit stops the target's stopwatch for 1 s (3 s on a critical). Electric: ×2 and a Stagger against a Mech. 8 charges per fight, then a plain stick (1d6). Reach 2.",
+  }),
+  "rocket-hammer": blade("rocket-hammer", "Rocket Hammer", {
+    type: "Melee", strange: true, hands: 2, carry: "back", toHit: -1, damageDice: [20, 20, 20, 20], rocketBoost: 2, ammoPerSwing: "RKT",
+    phases: MELEE_PHASES(2.5, 0.5, 4),
+    special: "Rocket Boost: every swing counts as a 2-hex Momentum Attack, even standing still. Each swing burns 1 Rocket.",
+  }),
+  "pyroclastic-katana": blade("pyroclastic-katana", "Pyroclastic Katana", {
+    type: "Melee", strange: true, hands: 2, toHit: 0, damageDice: [12, 12, 12, 12], piercing: true, fire: true, curse: -2, heldDefense: true, critFailSelf: true,
+    phases: MELEE_PHASES(1.5, 0.5, 2.5),
+    special: "Piercing. Fire Element. Anyone it hits gets −2 To-Hit for the rest of the fight. +2 to your defense while you hold it. A critical fail cuts YOU for the full damage.",
+  }),
+  "thunder-maul": blade("thunder-maul", "Thunder Maul", {
+    type: "Melee", strange: true, hands: 2, carry: "back", toHit: -2, damageDice: [12, 12, 12, 12, 12], shockwave: 0.5, electric: true, needSTR: 8, moveMod: -2,
+    phases: MELEE_PHASES(3, 1, 4),
+    special: "Shockwave: a hit also deals half damage (same roll) to everyone else within 1 hex of the target and pushes them 1 hex away. Electric. Needs STR 8. −2 Move Speed while carried.",
+  }),
   machete: blade("machete", "Machete", {
     type: "Melee", toHit: 1, damageDice: [6, 6], critExtra: 1.5, disarmResist: 5, phases: MELEE_PHASES(1, 0.5, 2),
     special: "A critical hit deals an extra ×1.5. Disarm attempts against you get −5 (once Disarm is built).",

@@ -67,7 +67,9 @@ export function resolveArmorHit(track, damage, covers = () => true, opts = {}) {
   for (const p of track) {
     if (!left) break;
     if (p.broken || !covers(p)) continue;
-    if (left < p.threshold) { stoppedBy = p; left = 0; break; }        // absorbed, stays intact
+    // Bullwhip: half damage against Shields (halved before the Threshold).
+    const vs = opts.shieldHalf && p.shape === "shield" ? left / 2 : left;
+    if (vs < p.threshold) { stoppedBy = p; left = 0; break; }          // absorbed, stays intact
     broke.push(p);
     if (p.shape === "shield") { stoppedBy = p; left = 0; break; }      // breaks, stops the hit
     left -= p.threshold;                                               // Shell: the excess carries on

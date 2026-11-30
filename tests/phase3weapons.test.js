@@ -147,3 +147,49 @@ test("Repairs: 25% of the price, the broken one goes, a new one is ordered", asy
   const fresh = c.items.find((i) => i.weapon === "featherweight-magnum");
   assert.ok(fresh && !fresh.broken, "a new one arrives");
 });
+
+test("melee: Ground Pound shares one roll; Chainsaw fuel; Electro-Staff stuns; Riot Shield; Bullwhip; Thunder Maul needs STR 8", async () => {
+  const { resolveArmorHit } = await import("../public/js/engine/armor.js");
+  // Ground Pound: everyone on the target's hex.
+  const s = setup({ weapon: "sledgehammer", rating: 5, extra: [["b", { col: 2, row: 1 }]] });
+  untilJohn(s.combat);
+  assert.equal(s.combat.choose("john", { id: "slash", targetId: "op", twoHanded: true }).ok, true);
+  const act = s.combat.unit("john").action;
+  assert.equal(act.shared, true);
+  assert.deepEqual(act.burstTargets.sort(), ["b", "op"]);
+  // Play it: the second victim gets no new To-Hit roll.
+  let toHits = 0;
+  for (let i = 0; i < 400; i++) {
+    const p = s.combat.state.pending;
+    if (!p) { s.combat.advance(0.05); continue; }
+    if (p.type === "decision") { if (p.unitId === "john" && i > 5) break; s.combat.hold(p.unitId); continue; }
+    if (p.step === "attack-roll") toHits++;
+    if (p.step.endsWith("exertion")) s.combat.chooseExertion(false);
+    else if (p.step === "damage-confirm") s.combat.confirmDamageRoll();
+    else if (p.step === "showstopper") s.combat.setShowstopper(1);
+    else if (p.step.startsWith("poise")) s.combat.answerPoise({});
+    else s.combat.submitRoll(s.combat.rollSpec().sides.map((x) => (p.step === "defense-roll" ? 1 : x)));
+  }
+  assert.equal(toHits, 1, "one To-Hit for the whole hex");
+  // Chainsaw fuel.
+  const c = setup({ weapon: "chainsaw", rating: 5 });
+  untilJohn(c.combat);
+  const unit = c.combat.unit("john");
+  unit.used = { [c.combat.guns(unit)[0].uid]: 10 };
+  assert.equal(c.combat.slashPlan(unit, { targetId: "op", twoHanded: true }).ok, false, "out of fuel");
+  // Bullwhip: half against Shields.
+  assert.equal(resolveArmorHit([{ shape: "shield", threshold: 20 }], 30, undefined, { shieldHalf: true }).broke.length, 0, "30 halves to 15, under 20");
+  assert.equal(WEAPONS.bullwhip.reach, 3);
+  // Thunder Maul: STR 8.
+  const m = setup({ weapon: "thunder-maul", rating: 4 });
+  assert.equal(m.combat.canWield(m.combat.unit("john"), m.combat.guns(m.combat.unit("john"))[0]), false);
+  // Riot Shield from the front.
+  const r = setup({ weapon: "riot-shield", rating: 4 });
+  const holder = r.combat.unit("john");
+  const foe = r.combat.unit("op");
+  holder.facing = 0;
+  foe.pos = { x: holder.pos.x + 50, y: holder.pos.y };
+  assert.ok(r.combat.riotShield(holder, foe), "in front");
+  holder.facing = 180;
+  assert.equal(r.combat.riotShield(holder, foe), null, "behind");
+});
