@@ -237,7 +237,7 @@ const ATTACHMENT_WHERE = {
   silencer: "Most pistols, SMGs, rifles, hunting and sniper rifles (not shotguns, most revolvers, heavy guns, or guns already suppressed)",
   scope: "Rifles, hunting rifles, the Slug Gun and the heavy-hitting pistols and revolvers (not guns already scoped)",
   "extended-mag": "Guns with a box magazine whose size isn't part of their balance",
-  tripod: "Sniper rifles (and some machine guns later)",
+  tripod: "Sniper rifles",
 };
 // Brass Knuckles (Jason's sheet, Melee tab): carried in a pocket.
 const POCKET_WEAPONS = [
@@ -506,7 +506,7 @@ export const primeUnlocked = (c) => Boolean(c?.prime) || (c?.itemsBought || 0) >
 export function primeJoin(character, nowMs) {
   if (character.prime) return { ok: false, error: "You're already a Prime member! 💛" };
   if (character.primeGoodbye) return { ok: false, error: "Please finish the exit form first." };
-  if (!primeUnlocked(character)) return { ok: false, error: `Prime unlocks after ${PRIME.unlockItems} items.` };
+  if (!primeUnlocked(character)) return { ok: false, error: "Cart Mart Prime isn't available." };
   const karma = character.karma || 0;
   if (karma < PRIME.fee) return { ok: false, error: `Prime costs ${PRIME.fee} Karma a week; you have ${karma}.` };
   character.karma = karma - PRIME.fee;

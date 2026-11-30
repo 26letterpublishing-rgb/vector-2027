@@ -914,7 +914,7 @@ export class Combat {
     const unit = this.unit(unitId);
     if (s.paused) return { ok: false, error: "The GM has paused the game." };
     if (s.pending?.type !== "decision" || s.pending.unitId !== unitId) return { ok: false, error: "Hold is available on your turn." };
-    if (unit.character.holdLocked) return { ok: false, error: "Hold unlocks after your first Milestone." };
+    if (unit.character.holdLocked) return { ok: false, error: "You can't Hold." };
     unit.hold = { commandRemaining: s.pending.expired ? 0 : s.pending.commandRemaining };
     unit.ready = false;
     unit.atb = CONFIG.atbThreshold * (CONFIG.holdDecisionPercent / 100);
@@ -1421,10 +1421,10 @@ export class Combat {
     // weapon): rules from Jason, not built yet.
     if (sameHexLiving) {
       const sameHexOthers = living.filter((u) => sameHex(here, this.hexOf(u)));
-      if (skillLevel(unit.character, WRESTLE_NEEDS.detain.skill) >= WRESTLE_NEEDS.detain.level) list.push({ id: "detain", label: "Detain", group: "wrestle", enabled: false, note: "coming soon" });
-      if (skillLevel(unit.character, WRESTLE_NEEDS.disarm.skill) >= WRESTLE_NEEDS.disarm.level && sameHexOthers.some((u) => this.guns(u).length)) list.push({ id: "disarm", label: "Disarm", group: "wrestle", enabled: false, note: "coming soon" });
+      // (Not listed until they're built: no "coming soon" hints. Jason, 2026-11-30.)
+      void sameHexOthers;
     }
-    if (sameHexProne) for (const label of PRONE_ACTIONS) list.push({ id: label.toLowerCase().replace(" ", "-"), label, enabled: false, note: "coming soon" });
+    void sameHexProne;
     // An empty Mech next to you: climb in (anyone can, Jason).
     const mechs = this.enterableMechs(unit);
     if (mechs.length) list.push({ id: "mech-enter", label: "Enter Mech", enabled: !unit.prone, note: unit.prone ? "stand up first" : undefined, mechs: mechs.map((m) => m.id) });
@@ -2210,7 +2210,7 @@ export class Combat {
       });
     } else if (choice.id === "prone") {
       if (unit.prone) return { ok: false, error: "You're already prone." };
-      if (!this.canGoProne(unit)) return { ok: false, error: `Prone unlocks at Dexterity ${PRONE_RULES.unlockDEX}.` };
+      if (!this.canGoProne(unit)) return { ok: false, error: "You can't go prone." };
       const timing = recoveryOnlyTiming(PRONE_RULES.dropSeconds, "Go prone");
       unit.action = { id: "prone", timing: phaseSeconds(timing), detail: timing };
       unit.atb = 0;

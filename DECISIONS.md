@@ -3218,3 +3218,25 @@ in similar characters so you can read what it's saying by 10%."
   plainly at **10%** (was 6%; CLEAR_AT).
 - Until **18%** the meters and numbers jump to random levels; from 18% they
   show the true ratings (TRUE_VALUES_AT).
+
+## Reveal only what's relevant (2026-11-30, Jason)
+"The line 'none of your abilities use it yet' goes against my intent on
+revealing information only when it's relevant." Player-facing text no longer
+hints at future Abilities, says "yet", or tells a player what they can't do
+yet. Removed or reworded:
+- Skill info: "None of your Abilities use it yet." (the line only shows when
+  an owned Ability uses the Skill).
+- Fire Gun / blade windows: "🔒 Aim · Unlocks at Perception 4" (no Aim row until
+  Aim is unlocked); the weapon card's "unlocks at Perception 4".
+- Willpower card: "It also unlocks…." and "Unlocks … at Willpower 2" only when
+  the Exertion card follows; Intellect card: no "over time, lets you see more
+  of how the rules work" / "Rule details shown: more as INT grows".
+- In-fight action list: no greyed-out "coming soon" Detain, Disarm, Carry
+  Body or Loot (they appear once built).
+- Abilities box: no "none yet"; empty Milestone draw: no "Raising your
+  Attributes and Skills brings Abilities into the draw."
+- Inbox: "No notes." (was "Rule explanations will collect here as you unlock
+  them."); Tripod: no "(and some machine guns later)"; errors "Hold unlocks
+  after your first Milestone" / "Prone unlocks at Dexterity 3" / "Prime
+  unlocks after 10 items" now just say it isn't possible.
+Keep this rule for all new text.

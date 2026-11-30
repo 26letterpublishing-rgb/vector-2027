@@ -137,7 +137,7 @@ function skillInfoHTML(c, s) {
   const hue = ATTRIBUTE_COLORS[skillFamily(s)];
   return `<div class="skill-info fade-in" style="--attr:${hue}">
     <p>${escapeHtml(SKILL_TEXT[s] || "")}</p>
-    <p class="skill-info-abilities">${list.length ? `<b>Your Abilities that use it:</b> ${list.map(escapeHtml).join(", ")}` : "None of your Abilities use it yet."}</p>
+    ${list.length ? `<p class="skill-info-abilities"><b>Your Abilities that use it:</b> ${list.map(escapeHtml).join(", ")}</p>` : ""}
     ${mode ? `<small>Tap ${escapeHtml(s)} again for a self-check${mode === "gm" ? " (the GM sees the result)" : ""}.</small>` : ""}</div>`;
 }
 

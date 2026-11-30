@@ -327,7 +327,7 @@ export function openFirePrompt(unitId) {
   const aimHTML = fire.canAim
     ? `<div class="fire-row"><span class="fire-label">Aim<small>each: +${aimSecondsFor(c)}s Prep, +${gunInfo().aimBonus} To-Hit, +1 PER die</small></span>
         <div class="fire-stepper"><button type="button" data-aim="-1" aria-label="Aim less">−</button><b data-aims>0</b><button type="button" data-aim="1" aria-label="Aim more">+</button></div></div>`
-    : `<div class="fire-row locked"><span class="fire-label">Aim</span><span class="fire-lock">🔒 Unlocks at Perception 4</span></div>`;
+    : ""; // no Aim yet: nothing shown (no hint of what's to come)
   // Drawing (Jason, 2026-11-28: "it needs to be clearer"): a holstered gun
   // is drawn as part of the shot, adding the draw time to Preparation.
   const extraHTML = `<div class="fire-controls">
@@ -605,7 +605,7 @@ export function openRocketPrompt(unitId, hex) {
   const aimHTML = option.canAim
     ? `<div class="fire-row"><span class="fire-label">Aim<small>each: +${aimSecondsFor(c)}s Prep, +${launcher.aimBonus} To-Hit, +1 PER die</small></span>
         <div class="fire-stepper"><button type="button" data-aim="-1" aria-label="Aim less">−</button><b data-aims>0</b><button type="button" data-aim="1" aria-label="Aim more">+</button></div></div>`
-    : `<div class="fire-row locked"><span class="fire-label">Aim</span><span class="fire-lock">🔒 Unlocks at Perception 4</span></div>`;
+    : ""; // no Aim yet: nothing shown (no hint of what's to come)
   const extraHTML = `<div class="fire-controls">
       <div class="fire-row"><span class="fire-label">Back strap</span><span class="fire-draw" data-draw-note></span></div>
       ${aimHTML}

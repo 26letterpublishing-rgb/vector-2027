@@ -419,7 +419,7 @@ function milestoneCards(character, { n, options, locked = [] }, { onPick, onLate
           <div class="milestone-or" aria-hidden="true">
             <svg class="or-word" viewBox="0 0 70 40"><text x="35" y="31" text-anchor="middle">OR</text></svg>
             <svg class="or-arrow" viewBox="0 0 110 70"><path class="or-swoosh" d="M2 40 Q 40 -6 84 36 L 94 30 L 98 66 L 66 50 L 76 44 Q 40 12 2 40 Z"/></svg>
-          </div>` : `<p class="fine">No Abilities came up this time. Raising your Attributes and Skills brings Abilities into the draw.</p>`}
+          </div>` : `<p class="fine">No Abilities came up this time.</p>`}
           <button type="button" class="milestone-choice xp" data-pick="xp"><span class="xp-shine" aria-hidden="true"></span><b class="xp-big" data-xp-count data-text="+0 XP">+0 XP</b><small>one XP for every milestone so far</small></button>
         </div>
         ${canBan && options.length ? `<p class="fine ban-count" data-ban-count></p>` : ""}

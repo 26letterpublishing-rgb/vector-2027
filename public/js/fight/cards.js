@@ -239,7 +239,7 @@ export function renderInbox() {
   if (!body) return;
   body.innerHTML = notes.length
     ? notes.slice().reverse().map((n) => `<details class="inbox-note ${n.unread ? "unread" : ""}"><summary>${escapeHtml(n.title)}</summary>${n.tagline ? `<p class="tagline">${escapeHtml(n.tagline)}</p>` : ""}${String(n.text).split("\n").map((p) => `<p>${escapeHtml(p)}</p>`).join("")}</details>`).join("")
-    : `<small>Nothing yet. Rule explanations will collect here as you unlock them.</small>`;
+    : `<small>No notes.</small>`;
 }
 
 // After the GM confirms an XP purchase, celebrate it once the new sheet arrives.

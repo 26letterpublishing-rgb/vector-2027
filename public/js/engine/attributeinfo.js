@@ -48,19 +48,19 @@ export const ATTRIBUTE_INFO = {
     tagline: "Grit.",
     // Jason, 2026-11-28: say what WIL is rolled for, then that it unlocks
     // Exertion (whose own EXERTION UNLOCKED card follows this one).
-    text: "Willpower is rolled to hold your nerve: resisting fear, pressure and temptation, and pushing on when your body wants to quit. It also unlocks....",
+    // "It also unlocks...." only when EXERTION UNLOCKED follows this card.
+    text: (c) => `Willpower is rolled to hold your nerve: resisting fear, pressure and temptation, and pushing on when your body wants to quit.${exertionMax(c) > 0 ? " It also unlocks...." : ""}`,
     affects: (c) => [
       ["Willpower roll", dice(attributeDice(c, "WIL"))],
       // revealed by the EXERTION UNLOCKED card that follows (from WIL 2)
-      ["Unlocks", exertionMax(c) > 0 ? "…" : `… at Willpower ${CONFIG.exertion.perWillpower}`],
+      ...(exertionMax(c) > 0 ? [["Unlocks", "…"]] : []),
     ],
   },
   INT: {
     tagline: "Quick thinking and know-how.",
-    text: "Intellect gives you longer to choose on your turn (your Command Window) and, over time, lets you see more of how the rules work.",
+    text: "Intellect gives you longer to choose on your turn (your Command Window).",
     affects: (c) => [
       ["Command Window", `${Math.round(commandWindowSeconds(c))} s`],
-      ["Rule details shown", "more as INT grows"],
     ],
   },
   PER: {
@@ -97,7 +97,7 @@ export function attributeCardData(character, key) {
     rating: attributeRating(character, key),
     dice: attributeDice(character, key),
     tagline: info.tagline,
-    text: info.text,
+    text: typeof info.text === "function" ? info.text(character) : info.text,
     affects: info.affects(character),
   };
 }

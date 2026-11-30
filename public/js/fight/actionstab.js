@@ -136,7 +136,7 @@ export function weaponCardsHTML(c) {
   return guns.map((item) => {
     const w = WEAPONS[item.weapon];
     const t = gunTiming(c, w);
-    const aims = canAim(c) ? [1, 2, 3, 4].map((a) => `×${a} ${fmt(gunTiming(c, w, { aims: a }).total, 1)}s`).join(" · ") : `unlocks at Perception ${GUN_RULES.aimUnlockPER}`;
+    const aims = canAim(c) ? [1, 2, 3, 4].map((a) => `×${a} ${fmt(gunTiming(c, w, { aims: a }).total, 1)}s`).join(" · ") : "";
     const dice = diceLabel(w.damageDice);
     const pic = cartMartArt(catalogItem(item.weapon), item.color || undefined);
     const name = `${escapeHtml(item.color ? `${item.color} ` : "")}${escapeHtml(w.name)}`;
@@ -212,7 +212,7 @@ export function abilitiesHTML(c) {
     const machine = info.kind === "jidohanbaiki";
     return `<${machine ? `button type="button" data-machine` : "div"} class="ability-row ability-card${machine ? " ability-machine" : ""}" style="--ab:${color}"><b>${escapeHtml(info.kind ? info.name : a.name)}${machine ? " · tap to look inside" : ""}</b><small>${escapeHtml(info.text)}</small><small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small></${machine ? "button" : "div"}>`;
   };
-  return `<div class="vital"><div class="vital-head"><strong>Abilities</strong><span>${list.length ? `${list.length} earned` : "none yet"}</span></div>
+  return `<div class="vital"><div class="vital-head"><strong>Abilities</strong><span>${list.length ? `${list.length} earned` : ""}</span></div>
     ${list.length ? `<div class="ability-list">${list.map(card).join("")}</div>` : ""}
     <small>${waiting ? `🏆 ${waiting} milestone reward${waiting === 1 ? "" : "s"} waiting to be chosen. ` : ""}When the GM completes a milestone, you choose a new ability or XP.</small></div>`;
 }
