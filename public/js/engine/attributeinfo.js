@@ -58,9 +58,11 @@ export const ATTRIBUTE_INFO = {
   },
   INT: {
     tagline: "Quick thinking and know-how.",
-    text: "Intellect gives you longer to choose on your turn (your Command Window).",
+    // Kept on purpose (Jason, 2026-11-30): the one hint of more to come.
+    text: "Intellect gives you longer to choose on your turn (your Command Window) and, over time, lets you see more of how the rules work.",
     affects: (c) => [
       ["Command Window", `${Math.round(commandWindowSeconds(c))} s`],
+      ["Rule details shown", "more as INT grows"],
     ],
   },
   PER: {

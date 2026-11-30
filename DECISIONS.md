@@ -3229,8 +3229,8 @@ yet. Removed or reworded:
 - Fire Gun / blade windows: "🔒 Aim · Unlocks at Perception 4" (no Aim row until
   Aim is unlocked); the weapon card's "unlocks at Perception 4".
 - Willpower card: "It also unlocks…." and "Unlocks … at Willpower 2" only when
-  the Exertion card follows; Intellect card: no "over time, lets you see more
-  of how the rules work" / "Rule details shown: more as INT grows".
+  the Exertion card follows. Exception kept on purpose (Jason: "this is the only one i wanted to keep"): the Intellect card still says "over time, lets you see more
+  of how the rules work" and "Rule details shown: more as INT grows".
 - In-fight action list: no greyed-out "coming soon" Detain, Disarm, Carry
   Body or Loot (they appear once built).
 - Abilities box: no "none yet"; empty Milestone draw: no "Raising your
