@@ -136,11 +136,11 @@ export function vitalsHTML(c) {
       <div class="vital-meter fill"><div data-vital="decision"></div><span class="readout" data-vital="decisionText"></span></div>
       ${calc(`How long until you can act again. Shown at real speed.${at(1, ` ${feeds("REA", "Initiative")}`)}${at(3, ` One more point of REA or Initiative → ${fmt(nextFill, 2)}s.`)}`)}
       ${at(5, calc(`fill = ${scale} × (REA ${attrNum("REA", rea)} + Initiative ${attrNum("INT", init)} + ${offset})<sup>−${power}</sup> = ${fmt(fillSeconds, 2)}s, never under ${fmt(minimumSeconds, 1)}s.`))}</div>` : "";
-  const commandBox = shows("command") ? `<div class="vital"><div class="vital-head"><strong>Command Window</strong><span>${c.team === "pc" ? `${command}s to choose` : "GM: no limit"}</span></div>
+  const commandBox = shows("command") ? `<div class="vital"><div class="vital-head"><strong>Command Window</strong><span>${c.team === "pc" ? `${command}s to choose` : "no time limit"}</span></div>
       ${c.team === "pc" ? `<div class="vital-meter drain"><div data-vital="command"></div><span class="readout" data-vital="commandText"></span></div>` : ""}
       ${calc(c.team === "pc"
-        ? `Your time to choose on your turn. If it runs out, everyone else starts moving again at 0.2× speed, and at the next event you lose your turn. Shown at real speed.${at(1, ` ${feeds("INT", "Awareness")}`)}`
-        : "Only player characters have a Command Window. The GM's NPCs wait as long as the GM needs.")}
+        ? `When your Decision meter fills, the fight freezes and this timer starts. It is how long you have, in real seconds, to pick your action. Pick in time and the fight carries on from where it stopped. If the timer runs out, the fight starts moving again at ${CONFIG.expiredCommandSlowdown}× speed; you can still pick until the next thing happens in the fight, and then your turn is lost and your Decision meter starts over. Holding saves the time you have left for when you resume.${at(1, ` ${feeds("INT", "Awareness")}`)}`
+        : "When this character's Decision meter fills, the fight freezes while the GM picks their action. There is no timer: the fight waits as long as the GM needs.")}
       ${c.team === "pc" && cwBonus ? calc(`Includes the GM's bonus: +${cwBonus}s for every PC.`) : ""}
       ${c.team === "pc" ? at(2, calc(`INT ${attrNum("INT", intR)} × ${CONFIG.commandWindow.attributeWeight} + Awareness ${attrNum("PER", aware)} × ${CONFIG.commandWindow.skillWeight}${cwBonus ? ` + GM bonus ${cwBonus}` : ""} = ${command}s.`)) : ""}</div>` : "";
   const moveText = shows("moveText");
