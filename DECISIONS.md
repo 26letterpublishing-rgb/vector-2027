@@ -3259,3 +3259,11 @@ rerolls still work.
   Dice, or a weapon's bonus for sixes (`rollNeedsDice` in combat.js). A typed
   To-Hit/Dodge has no dice for the rare "highest die" tie-break, so a tie
   that gets that far goes to Charm, then a coin flip.
+- Players also work out Dice Explosions!, Die Fusion and Brutal Dice
+  themselves (Jason, 2026-11-30: "only abilities that need that information
+  will ask for those extra numbers"). Physical dice in a fight are always one
+  "Your result" box, plus a small box only when a rule uses a count:
+  Shrapnel → "Dice that exploded", Shatterpoint → "Pairs that fused", a gun
+  that jams on 1s → "1s among your two kept dice", a weapon's bonus for sixes
+  → "6s rolled" (`rollExtras` in combat.js). The per-die window is no longer
+  used.

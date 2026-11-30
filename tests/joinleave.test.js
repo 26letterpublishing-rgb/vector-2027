@@ -79,8 +79,10 @@ test("physical dice in a fight: one typed number unless the faces matter", () =>
   assert.equal(combat.submitTotal(30), true);
   assert.equal(p.attack.check.total, 30);
   assert.equal(p.attack.check.typed, true);
-  // With Dice Explosions! on DEX, the faces matter.
-  john.abilities = [{ id: "explode:DEX", name: "DEX Dice Explosions!" }];
+  // Players work out Explosions and Fusions; Shrapnel asks how many dice exploded.
+  john.abilities = [{ id: "explode:DEX", name: "DEX Dice Explosions!" }, { id: "shrapnel", name: "Shrapnel" }];
   assert.equal(combat.state.pending?.type, "resolution");
-  assert.equal(combat.rollNeedsDice({ roller: "john", owners: ["DEX"] }), true);
+  assert.equal(combat.rollNeedsDice({ roller: "john", owners: ["DEX"] }), false);
+  combat.state.pending.step = "attack-roll";
+  assert.deepEqual(combat.rollExtras({ roller: "john", owners: ["DEX"] }).map((e) => e.key), ["exploded"]);
 });

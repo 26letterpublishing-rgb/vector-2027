@@ -2767,45 +2767,53 @@ export class Combat {
   }
 
   // Brutal Dice: this damage roll is built throw by throw (explosions and fusions).
-  // Does this roll need each die's face? Only when something reads the faces:
-  // Dice Explosions! or Die Fusion on those dice, a gun that jams on 1s,
-  // Brutal Dice, or a weapon's bonus for sixes. Otherwise one typed number
-  // will do (physical dice, the player does the math).
+  // Physical dice: the player works everything out, Dice Explosions! and Die
+  // Fusion included, and types one number (Jason, 2026-11-30). The game never
+  // needs each die; it only asks for a count a rule actually uses
+  // (rollExtras). Kept for the per-die window, which nothing opens now.
   rollNeedsDice(spec = this.rollSpec()) {
+    return !spec || this.state.pending?.type !== "resolution";
+  }
+
+  // The extra numbers a typed roll needs, only when a rule uses them:
+  // Shrapnel (dice that exploded), Shatterpoint (pairs that fused), a gun that
+  // jams on 1s (1s among the two kept dice), a weapon's bonus for sixes.
+  rollExtras(spec = this.rollSpec()) {
     const p = this.state.pending;
-    if (!spec || p?.type !== "resolution") return true;
-    if (spec.sprouts) return true;
-    if (p.step === "damage-roll") return this.brutalRoll(p) || Boolean(this.profileOf(p).sixBonus);
+    const out = [];
+    if (!spec || p?.type !== "resolution") return out;
     const who = this.unit(spec.roller)?.character;
-    for (const attr of new Set((spec.owners || []).filter(Boolean))) {
-      if (ownsAbility(who, `explode:${attr}`) || ownsAbility(who, `fusion:${attr}`)) return true;
-    }
     if (p.step === "attack-roll") {
+      if (ownsAbility(who, "shrapnel")) out.push({ key: "exploded", label: "Dice that exploded", max: 40 });
+      if (ownsAbility(who, "shatterpoint")) out.push({ key: "fused", label: "Pairs that fused", max: 20 });
       const a = this.unit(p.attackerId)?.action;
       const g = a?.gunUid ? this.gun(this.unit(p.attackerId), a.gunUid) : null;
-      if (g?.weapon?.jam) return true;
+      if (g?.weapon?.jam) out.push({ key: "ones", label: "1s among your two kept dice", max: 2 });
     }
-    return false;
+    if (p.step === "damage-roll" && this.profileOf(p).sixBonus) out.push({ key: "sixes", label: "6s rolled", max: 40 });
+    return out;
   }
 
   // A typed result (physical dice, all the math done by the player). To-Hit
   // and Dodge: the roll's final total. Damage: the damage dice added up (the
   // game still applies the multipliers it shows afterwards).
-  submitTotal(total) {
+  submitTotal(total, extras = {}) {
     const p = this.state.pending;
     if (p?.type !== "resolution" || !["attack-roll", "defense-roll", "damage-roll"].includes(p.step)) return false;
-    if (this.rollNeedsDice()) return false;
     const t = Math.floor(Number(total));
     if (!Number.isFinite(t) || t < 0 || t > 1e9) return false;
-    if (p.step === "damage-roll") return this.submitRoll([t]);
-    p.typedTotal = { step: p.step, total: t };
-    const ok = this.submitRoll([]);
+    const x = {};
+    for (const e of this.rollExtras()) x[e.key] = Math.max(0, Math.min(e.max, Math.floor(Number(extras?.[e.key]) || 0)));
+    p.typedTotal = { step: p.step, total: t, ...x };
+    if (p.step === "attack-roll") p.attackStats = { exploded: x.exploded || 0, fused: x.fused || 0 };
+    const ok = this.submitRoll(p.step === "damage-roll" ? [t] : []);
     delete p.typedTotal;
     return ok;
   }
   typedCheck(p, step) {
     const t = p.typedTotal?.step === step ? p.typedTotal.total : null;
-    return t == null ? null : { total: t, kept: [], discarded: [], remaining: [], keptSum: t, skill: 0, modifier: 0, corePenalty: 0, emptied: false, typed: true };
+    // (kept: only the 1s a jamming gun asks about)
+    return t == null ? null : { total: t, kept: Array(p.typedTotal.ones || 0).fill(1), discarded: [], remaining: [], keptSum: t, skill: 0, modifier: 0, corePenalty: 0, emptied: false, typed: true };
   }
 
   brutalRoll(p = this.state.pending) {
@@ -3063,7 +3071,7 @@ export class Combat {
     // Checks: fuse matching dice (Die Fusion); dice at their max sprout bigger
     // dice (Dice Explosions!), which are thrown before the check resolves.
     // Brutal Dice does the same to a damage roll (a fused pair counts double).
-    if (!p.typedTotal && (p.step === "attack-roll" || p.step === "defense-roll" || this.brutalRoll(p))) {
+    if (!p.typedTotal && (p.step === "attack-roll" || p.step === "defense-roll" || this.brutalRoll(p))) { // (typed: the player worked it out)
       const run = this.checkRun(results);
       p.diceRun = run;
       const who = p.step === "defense-roll" ? T : A;
@@ -3220,7 +3228,7 @@ export class Combat {
     const A = attacker.character;
     // Bullwhip: +10 damage for every 6 rolled; double at exactly 3 hexes.
     if (pf.sixBonus) {
-      const sixes = results.filter((v) => v === 6).length;
+      const sixes = p.typedTotal?.step === "damage-roll" ? p.typedTotal.sixes || 0 : results.filter((v) => v === 6).length;
       if (sixes) { results = [...results, ...Array(sixes).fill(pf.sixBonus)]; this.log(`Crack! ${sixes} six${sixes === 1 ? "" : "es"}: +${sixes * pf.sixBonus} damage.`, { kind: "action", unitId: A.id }); }
     }
     if (pf.exactReach && hexDistance(this.hexOf(attacker), this.hexOf(target)) === pf.exactReach.hexes) p.exactShare = pf.exactReach.multiplier;

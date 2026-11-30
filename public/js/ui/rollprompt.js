@@ -179,6 +179,8 @@ export function openManualTotal(config) {
       </header>
       <label class="physical-die manual-total"><span>Your result</span>
         <input type="number" inputmode="numeric" min="0" max="9999" step="1" data-total-input aria-label="Your final result"></label>
+      ${(config.extras || []).map((e) => `<label class="physical-die manual-extra"><span>${escapeHtml(e.label)}</span>
+        <input type="number" inputmode="numeric" min="0" max="${e.max}" step="1" value="0" data-extra="${escapeHtml(e.key)}" aria-label="${escapeHtml(e.label)}"></label>`).join("")}
       <div class="vector-roll-summary"><div class="note" data-describe>${escapeHtml(config.note || "Roll your real dice, do all the math yourself, then type your final result.")}</div></div>
       <div class="vector-roll-actions">
         ${config.reverence != null ? `<button class="secondary reroll" type="button" data-reroll ${config.reverence >= costOf(config) ? "" : "disabled"}>${rerollLabel(config.reverence, costOf(config))}</button>` : ""}
@@ -194,8 +196,9 @@ export function openManualTotal(config) {
     event.preventDefault();
     const v = read();
     if (v == null) return;
+    const extras = Object.fromEntries([...node.querySelectorAll("[data-extra]")].map((el) => [el.dataset.extra, Math.max(0, Math.floor(Number(el.value) || 0))]));
     closePrompt();
-    config.onSubmit(v);
+    config.onSubmit(v, extras);
   });
   node.querySelector("[data-auto]").addEventListener("click", () => { closePrompt(); config.onAuto(); });
   let reverence = config.reverence;
@@ -206,6 +209,7 @@ export function openManualTotal(config) {
     reverence -= cost;
     config.onReroll?.();
     input.value = "";
+    node.querySelectorAll("[data-extra]").forEach((el) => { el.value = "0"; });
     submit.disabled = true;
     node.querySelector("[data-describe]").textContent = `${cost} Reverence spent. Roll your dice again and type the new result. (${reverence} left)`;
     if (reverence < costOf(config)) rerollButton.remove();

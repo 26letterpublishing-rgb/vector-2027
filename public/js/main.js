@@ -452,8 +452,7 @@ function handleIntent(seat, { action, args = {} }) {
   } else if (action === "submitTotal") {
     const spec = combat.rollSpec();
     if (!spec || spec.roller !== seat) error = "That roll isn't yours.";
-    else if (combat.rollNeedsDice(spec)) error = "This roll needs each die.";
-    else error = answer(combat.submitTotal(args.total));
+    else error = answer(combat.submitTotal(args.total, args.extras && typeof args.extras === "object" ? args.extras : {}));
   } else if (action === "submitRoll") {
     const spec = combat.rollSpec();
     const results = args.results;
@@ -530,9 +529,10 @@ export function maybeStartRoll() {
     if (!combat.rollNeedsDice(spec)) {
       openManualTotal({
         key: `physical:${rollKey(p)}`, title, subtitle: combat.rollDescription(),
-        note: spec.damage ? "Roll your damage dice and add them up. The game applies the multipliers." : "Roll your real dice, do all the math (keep the two highest, add the rest), then type your final result.",
+        note: spec.damage ? "Roll your damage dice and add them up (Brutal Dice included). The game applies the multipliers." : "Roll your real dice and do all the math, Dice Explosions! and Die Fusion included, then type your final result.",
+        extras: combat.rollExtras(spec),
         reverence: canReroll() ? reverence() : null, cost, onReroll: () => combat.spendReverence(spec.roller),
-        onSubmit: (total) => { app.rolling = false; app.physicalRoll = null; combat.submitTotal(total); app.sig = ""; },
+        onSubmit: (total, extras) => { app.rolling = false; app.physicalRoll = null; combat.submitTotal(total, extras); app.sig = ""; },
         onAuto: () => { app.rolling = false; app.physicalRoll = null; app.rolledKey = null; },
       });
       return;
@@ -2281,7 +2281,7 @@ async function startGuest(name) {
   combat.answerPoise = (choice = {}) => answered("answerPoise", choice);
   combat.answerSidestep = (hex = null) => answered("answerSidestep", { hex });
   combat.submitRoll = (results) => send("submitRoll", { results });
-  combat.submitTotal = (total) => send("submitTotal", { total });
+  combat.submitTotal = (total, extras = {}) => send("submitTotal", { total, extras });
   combat.spendReverence = (unitId) => send("spendReverence", { unitId });
   combat.useLucky = (unitId) => { const u = combat.unit(unitId); if (u) u.luckyUsed = true; return send("useLucky", { unitId }); };
   combat.place = () => false;
