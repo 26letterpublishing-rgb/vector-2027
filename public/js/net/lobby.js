@@ -26,12 +26,21 @@ const storyKey = (code) => `vector.story.${code}`;
 const inboxKey = (code) => `vector.inbox.${code}`;
 import { inboxEntry, cleanInbox, addToInbox, unreadCount } from "../engine/inbox.js";
 import { skillFamily } from "../engine/creation.js";
+import { REST_RULES, canRest, restText, applyRest, restSummary } from "../engine/rest.js";
 
 // Requests a player can send to the GM's inbox (approve / deny). Each action:
 // { label, approve(host, playerId, request) → text sent back to the player }.
 // Empty until resting exists (Jason, 2026-11-29: "players will be able to
 // request a rest ... Approving it will auto-pass time").
-export const REQUEST_ACTIONS = {};
+export const REQUEST_ACTIONS = {
+  // Rest (Jason, 2026-11-29): approving it passes the time and rests EVERY
+  // player character (engine/rest.js).
+  rest: {
+    check: (host, playerId, message) => (REST_RULES.hours.includes(Number(message.hours)) && canRest(host.characters[playerId]) ? { hours: Number(message.hours) } : null),
+    label: ({ hours }) => `Rest for ${hours} hour${hours === 1 ? "" : "s"} (everyone: ${restText(hours)})`,
+    approve: (host, playerId, request) => host.rest(request.hours),
+  },
+};
 import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRating, sessionDrop, playerNetworkView, CREDIT_START, clampCredit, creditTick } from "../engine/network.js";
 
 // Reverence (from Spaceship Architect): a player meta-currency. Spend 2 to
@@ -143,6 +152,22 @@ export class LobbyHost {
     try { localStorage.setItem(inboxKey(this.code), JSON.stringify(list)); } catch { /* storage full or blocked */ }
   }
   get inboxUnread() { return unreadCount(this.inbox); }
+
+  // A rest for the whole party: the time passes, then every player character
+  // rests (engine/rest.js). Other players' waiting rest requests are answered by it.
+  rest(hours) {
+    const lines = [];
+    for (const [pid, c] of Object.entries(this.characters)) {
+      const got = applyRest(c, hours);
+      lines.push(`${c.name}: ${restSummary(got)}`);
+      this.send({ type: "message", from: "gm", text: `You rested ${hours} hour${hours === 1 ? "" : "s"}: ${restSummary(got)}.` }, pid);
+    }
+    for (const e of this.inbox) if (e.request?.action === "rest" && e.request.status === "pending") { e.request.status = "approved"; e.unread = false; }
+    this.save();
+    this.passTime(hours * 3600000, `the party rests for ${hours} hour${hours === 1 ? "" : "s"}`);
+    this.toInbox({ from: "gm", fromName: "GM", to: "all", toName: "Everyone", text: `Rest, ${hours} h. ${lines.join(" · ")}` });
+    return "";
+  }
   toInbox(fields) {
     const entry = inboxEntry(fields);
     this.inbox = addToInbox(this.inbox, entry);
@@ -479,8 +504,13 @@ export class LobbyHost {
     if (message.type === "request") {
       const action = REQUEST_ACTIONS[message.action];
       if (!action || !this.characters[playerId]) return;
-      if (this.inbox.some((e) => e.from === playerId && e.request?.action === message.action && e.request.status === "pending")) return;
-      this.toInbox({ kind: "request", from: playerId, fromName: this.nameOf(playerId), to: "gm", toName: "GM", text: String(message.text || ""), request: { action: message.action, label: action.label } });
+      // The action checks what was asked (e.g. which rest); null = refused.
+      const extra = action.check ? action.check(this, playerId, message) : {};
+      if (!extra) return;
+      // One waiting request of a kind per player: a new one replaces it.
+      this.inbox = this.inbox.filter((e) => !(e.from === playerId && e.request?.action === message.action && e.request.status === "pending"));
+      const label = typeof action.label === "function" ? action.label(extra) : action.label;
+      this.toInbox({ kind: "request", from: playerId, fromName: this.nameOf(playerId), to: "gm", toName: "GM", text: String(message.text || ""), request: { action: message.action, label, ...extra } });
       return;
     }
     if (message.type === "milestone-choice") return this.chooseMilestone(playerId, { n: Number(message.n), pick: message.pick, locks: message.locks, bans: message.bans });
@@ -854,8 +884,8 @@ export class LobbyGuest {
       .catch((error) => this.handlers.onError?.(error.message));
   }
 
-  request(action, text = "") {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "request", action, text } });
+  request(action, fields = {}) {
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { ...fields, type: "request", action } });
   }
 
   sendCheckResult(id, results, throws = null) {

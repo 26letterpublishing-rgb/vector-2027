@@ -977,6 +977,9 @@ export const PRONE_ACTIONS = ["Carry Body", "Loot"];
 // vitals tab shows too much information for a character of INT1"). Below
 // these, the box (or its text) isn't shown. The GM and Explore Features see
 // everything.
+// The Exertion box itself shows as soon as the character has Exertion (it
+// comes with Willpower); INT 3 adds its numbers and text (Jason, 2026-11-29:
+// "INT unlocks the metadata (small text)").
 export const SHEET_REVEAL = { moveText: 3, exertion: 3, decision: 4, command: 4, hpText: 5 };
 
 export const ATTRIBUTES = ["STR", "DEX", "HTH", "WIL", "INT", "PER", "CHA", "REA"];

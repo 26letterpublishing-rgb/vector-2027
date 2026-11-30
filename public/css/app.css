@@ -623,6 +623,13 @@ body.guest #viewGm, body.guest .gm-only, body.guest .pc-pill { display: none; }
 .inbox-msg.mine { align-self: flex-end; border-color: rgba(69, 215, 255, .45); }
 .inbox-msg.theirs { align-self: flex-start; border-color: rgba(74, 222, 128, .45); }
 .inbox-msg.unread small::after { content: " · new"; color: var(--green); }
+/* Rest */
+.rest-btn { margin-top: 8px; font-size: 11px; padding: 3px 12px; border-color: rgba(125, 211, 252, .55); color: #bae6fd; }
+.rest-hours { display: flex; gap: 6px; flex-wrap: wrap; }
+.rest-hour { flex: 1; min-width: 52px; padding: 8px 0; border-radius: 8px; border: 1px solid rgba(125, 211, 252, .4); background: rgba(8, 20, 30, .8); color: var(--text); font: 600 14px var(--mono); cursor: pointer; }
+.rest-hour.on { background: rgba(125, 211, 252, .22); border-color: #7dd3fc; color: #fff; }
+.rest-what { font-size: 13px; }
+.rest-note { color: var(--muted); font-size: 11px; }
 .inbox-compose { display: flex; gap: 6px; align-items: stretch; margin-bottom: 12px; }
 .inbox-compose textarea { flex: 1; min-width: 0; resize: vertical; font: inherit; font-size: 12px; color: var(--text); background: rgba(0, 0, 0, .35); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
 

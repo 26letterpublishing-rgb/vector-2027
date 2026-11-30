@@ -10,7 +10,8 @@ import { attributeDice, attributeRating, corePenalty, rollingDice, skillLevel } 
 import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
 import { escapeHtml } from "../ui/history.js";
 import { networkProfileHTML, startProfileFx } from "../ui/networkprofile.js";
-import { confirmBox, showNotice } from "../ui/playerui.js";
+import { confirmBox, showNotice, showRestPicker } from "../ui/playerui.js";
+import { REST_RULES, restText } from "../engine/rest.js";
 import { openVendingMachine } from "../ui/vending.js";
 import { actionsHTML, attrNum } from "./actionstab.js";
 import { setCustomStrikes } from "./actionwindows.js";
@@ -248,6 +249,17 @@ export function renderSheet() {
   $("sheetBody").querySelector("[data-shop]")?.addEventListener("click", openShop);
   $("sheetBody").querySelectorAll("[data-wear]").forEach((b) => b.addEventListener("click", () => changeArmor(b.dataset.slot, b.dataset.wear)));
   $("sheetBody").querySelectorAll("[data-unwear]").forEach((b) => b.addEventListener("click", () => changeArmor(b.dataset.unwear, null)));
+  // Rest: pick the hours, the request goes to the GM's inbox.
+  $("sheetBody").querySelector("[data-rest]")?.addEventListener("click", () => {
+    if (app.fightLive) { showNotice("Not during a fight", "You can ask the GM for a rest once the fight is over.", "#ff3fa4"); return; }
+    showRestPicker({
+      hours: REST_RULES.hours,
+      describe: (h) => `Everyone in the party: ${restText(h)}.`,
+      onPick: (hours) => lobbyClient.request("rest", { hours })
+        .then(() => showNotice("Rest requested", `Your request to rest ${hours} hour${hours === 1 ? "" : "s"} is in the GM's inbox.`, "#7dd3fc"))
+        .catch(() => showNotice("Not sent", "The GM's computer isn't reachable right now. Try again in a moment.", "#ff3fa4")),
+    });
+  });
   // HP: tap to show (or hide) Threshold and Core penalty.
   const hpBox = $("sheetBody").querySelector("[data-hp-toggle]");
   const toggleHp = () => { app.hpOpen = !app.hpOpen; renderSheet(); };

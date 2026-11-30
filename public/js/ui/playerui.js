@@ -517,6 +517,34 @@ export function showNotice(title, text, color = "#4ade80", kicker = "") {
 }
 
 // Ask yes/no in the same card style. onYes runs after a yes.
+// Rest (Jason, 2026-11-29): "rest for X hours?", 1, 4, 6 or 8; the request
+// goes to the GM for approval.
+export function showRestPicker({ hours, describe, onPick }) {
+  let pick = hours[0];
+  const { layer, close } = openModal(`
+    <div class="confirm-card rest-card pop-in" style="--attr:#7dd3fc" role="dialog" aria-label="Rest">
+      <div class="kicker">rest</div>
+      <h2>Rest for <span data-rest-n>${pick}</span> hour<span data-rest-s>${pick === 1 ? "" : "s"}</span>?</h2>
+      <div class="rest-hours" role="radiogroup" aria-label="Hours of rest">${hours.map((h) => `<button type="button" role="radio" class="rest-hour ${h === pick ? "on" : ""}" data-rest-h="${h}" aria-checked="${h === pick}">${h} h</button>`).join("")}</div>
+      <p class="rest-what" data-rest-what>${escapeHtml(describe(pick))}</p>
+      <small class="rest-note">Request will be sent to the GM for approval.</small>
+      <div class="confirm-actions">
+        <button class="menu-btn" data-answer="no" type="button">Not now</button>
+        <button class="menu-btn primary" data-answer="yes" type="button">Send request</button>
+      </div>
+    </div>`);
+  layer.addEventListener("click", (e) => { if (e.target === layer) close(); });
+  layer.querySelectorAll("[data-rest-h]").forEach((b) => b.addEventListener("click", () => {
+    pick = Number(b.dataset.restH);
+    layer.querySelectorAll("[data-rest-h]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", String(x === b)); });
+    layer.querySelector("[data-rest-n]").textContent = pick;
+    layer.querySelector("[data-rest-s]").textContent = pick === 1 ? "" : "s";
+    layer.querySelector("[data-rest-what]").textContent = describe(pick);
+  }));
+  layer.querySelector('[data-answer="no"]').addEventListener("click", close);
+  layer.querySelector('[data-answer="yes"]').addEventListener("click", () => { close(); onPick(pick); });
+}
+
 export function confirmBox({ kicker = "", title, text = "", yes = "Yes", no = "Not now", color = "#4ade80", onYes }) {
   const { layer, close } = openModal(`
     <div class="confirm-card pop-in" style="--attr:${color}" role="dialog" aria-label="${escapeHtml(title)}">

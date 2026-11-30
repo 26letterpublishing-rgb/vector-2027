@@ -2954,5 +2954,27 @@ will be able to request a rest. That will add an inbox notification with
   sender. Saved per room on the GM's computer (not in campaign files).
 - Players write to the GM from the inbox on their phone (top left), above
   Tutorial Notifications. GM messages are kept there too.
-- Requests (approve / deny) are ready but no request exists yet. Resting
-  will be the first: approving it will pass time.
+- Requests (approve / deny): the first one is Rest (below).
+
+## Rest (2026-11-29, Jason)
+- A small **Rest** button sits under the Exertion meter on the player's own
+  Vitals tab. It opens "Rest for X hours?" with 1, 4, 6 or 8 hours, and the
+  small text "Request will be sent to the GM for approval." The request goes
+  to the GM's Inbox with Approve / Deny. Not during a fight.
+- Unlocks at **Willpower 4** (Jason: "Willpower 4 unlocks.").
+- When the GM approves, the time passes on the play clock and **every**
+  player character rests (not only the one who asked). Other players'
+  waiting rest requests count as answered.
+  - 1 hour: Exertion restored.
+  - 4 hours: Exertion restored, +5 HP.
+  - 6 hours: Exertion restored, + HP equal to the HTH Rating.
+  - 8 hours: Exertion restored, HP full.
+  - HP means Stability ○ and Core ✕ marks only (not armor). Core heals
+    first, then Stability. Lost marks never heal on their own after a fight.
+- Exertion box (Jason's correction): it shows as soon as the character has
+  Exertion (it comes with Willpower), at any INT. INT 3 only adds its
+  numbers and small text ("INT unlocks the metadata (small text)").
+- Max Exertion (Naked Combat.txt, in the code since 2026-11-28): 1 + WIL
+  Rating ÷ 2, rounded down; 9 at most. So WIL 1 = 1, WIL 2 = 2, WIL 4 = 3.
+  Jason asked whether it is "just WIL/2 rounded down"; waiting on his answer.
+  Rules in engine/rest.js (REST_RULES).

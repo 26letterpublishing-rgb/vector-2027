@@ -8,7 +8,8 @@ import { ATTRIBUTES, CONFIG, SHEET_REVEAL } from "../engine/config.js";
 import { skillFamily } from "../engine/creation.js";
 import { ratingForDice } from "../engine/dice.js";
 import { MAX_TIER, insightTier } from "../engine/insight.js";
-import { attributeDice, attributeRating, commandWindowSeconds, corePenalty, decisionSpeed, hpThreshold, moveSpeed } from "../engine/rules.js";
+import { attributeDice, attributeRating, commandWindowSeconds, corePenalty, decisionSpeed, exertionMax, hpThreshold, moveSpeed } from "../engine/rules.js";
+import { canRest } from "../engine/rest.js";
 import { wornArmor } from "../engine/shop.js";
 import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
 import { armorChipsHTML } from "../ui/cartmart.js";
@@ -122,9 +123,14 @@ export function vitalsHTML(c) {
       <div class="marks">${marks}</div>
       <div class="hp-more">${hpMore}</div>${app.hpOpen ? "" : `<small class="hp-more-hint">tap for more</small>`}</div>`
     : `<div class="vital"><div class="vital-head"><strong>HP</strong></div><div class="marks">${marks}</div></div>`;
-  const exertionBox = shows("exertion") ? `<div class="vital"><div class="vital-head"><strong>Exertion</strong><span>${c.exertion.current}/${c.exertion.max}</span></div>
+  // Exertion shows once the character has some (it comes with Willpower);
+  // INT 3 adds its numbers and text. Rest sits under it (Willpower 4, the
+  // player's own sheet in a game room).
+  const restBtn = canRest(c) && guest && lobbyClient?.character && c.id === lobbyClient.character.id
+    ? `<button type="button" class="chip-btn rest-btn" data-rest>Rest</button>` : "";
+  const exertionBox = exertionMax(c) > 0 ? `<div class="vital"><div class="vital-head"><strong>Exertion</strong>${shows("exertion") ? `<span>${c.exertion.current}/${c.exertion.max}</span>` : ""}</div>
       <div class="exertion-meter" aria-label="Exertion ${c.exertion.current} of ${c.exertion.max}">${exertionMeterHTML(c.exertion.current, c.exertion.max)}</div>
-      ${calc(`${exertionMath}Each point adds a d12 to a To-Hit or Dodge roll, or ignores the Core penalty. Spent Exertion stays spent until you rest.`)}</div>` : "";
+      ${shows("exertion") ? calc(`${exertionMath}Each point adds a d12 to a To-Hit or Dodge roll, or ignores the Core penalty. Spent Exertion stays spent until you rest.`) : ""}${restBtn}</div>` : "";
   const decisionBox = shows("decision") ? `<div class="vital"><div class="vital-head"><strong>Decision speed</strong><span>fills in ${fmt(fillSeconds, 1)}s</span></div>
       <div class="vital-meter fill"><div data-vital="decision"></div><span class="readout" data-vital="decisionText"></span></div>
       ${calc(`How long until you can act again. Shown at real speed.${at(1, ` ${feeds("REA", "Initiative")}`)}${at(3, ` One more point of REA or Initiative → ${fmt(nextFill, 2)}s.`)}`)}
