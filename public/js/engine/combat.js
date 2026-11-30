@@ -1841,7 +1841,7 @@ export class Combat {
       unit.action = { id: "slash", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, draw, twoHanded, iaido, ...swings,
         ...(g.weapon.rocketBoost ? { momentumHexes: Math.max(unit.momentum || 0, g.weapon.rocketBoost) } : {}), timing: phaseSeconds(timing), detail: timing, ...(strike ? { strike } : {}) };
       unit.atb = 0;
-      const extras = [strike ? strikeLabel(strike) : "", draw ? "Draw" : "", twoHanded ? "two hands" : "one hand"].filter(Boolean);
+      const extras = [strike ? strikeLabel(strike) : "", draw ? "Draw" : "", twoHanded || (g.weapon.hands || 1) === 2 ? "two hands" : "one hand"].filter(Boolean);
       this.log(`${unit.character.name} → ${g.weapon.name} → ${target.character.name} (${extras.join(", ")})`, {
         kind: "action", unitId,
         detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s`],
