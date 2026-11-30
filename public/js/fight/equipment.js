@@ -265,7 +265,7 @@ export function equipmentHTML(c) {
     ${items.some((i) => i.mech) ? `<div class="equip-head">Mech</div><div class="equip-slots">${mechRow}</div>` : ""}
     ${spare.length ? `<div class="equip-head">Owned · not worn</div><div class="equip-list">${spare.map(spareRow).join("")}</div>` : ""}
     ${other.length ? `<div class="equip-head">Other items</div><div class="equip-list">${other.map(otherRow).join("")}</div>` : ""}
-    ${!items.length ? `<div class="setting"><div>Gear</div><div style="color:var(--muted)">Unarmed. No equipment yet.</div></div>` : ""}`;
+    `;
 }
 // Live delivery countdowns on the Equipment tab.
 setInterval(() => {

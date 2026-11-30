@@ -3029,3 +3029,16 @@ code, so the same problems):
    page comes back.
 3. Sound is now started on every kind of tap (touchend and click too, which
    is what Safari counts).
+
+## Unlock cards on phones (2026-11-29, Jason)
+- The Tackle card was cut off on the right: its long Timing line was set
+  never to wrap. Card rows now wrap, and nothing on a card can push it past
+  the screen edge.
+- It also had no sound: it opened as the page loaded, before any tap, and
+  phones only play sound after one. Unlock and tutorial cards now wait behind
+  a glowing "🎉 Something new! Tap to open" button until the first tap (only
+  while sound is on and not yet started), so their fanfare plays.
+- Equipment: the "Gear: Unarmed. No equipment yet." line is gone; the tab
+  shows items once there are some.
+- Character creation: "Choose 4 Skills" is followed by a big magenta 0/4 …
+  3/4, which becomes a Next button once all four are picked.

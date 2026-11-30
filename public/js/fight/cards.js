@@ -7,6 +7,7 @@ import { attributeRating, canAim, coreMarksLost, exertionMax, skillLevel } from 
 import { escapeHtml } from "../ui/history.js";
 import { loadMessages, markMessagesRead, saveMessage, loadNotes, showActionUnlockCard, showAimingCard, showAttributeCard, showExertionCard, showInsightCard, showMilestoneCard, showNotice, showReverenceCard, showTutorial } from "../ui/playerui.js";
 import { isPromptOpen } from "../ui/rollprompt.js";
+import { sound } from "../ui/sound.js";
 import { $, app, combat, damageShow, lobbyClient, map, ring } from "../main.js";
 // ---------- Insight cards and tutorials (players only) ----------
 // Cards wait their turn: never on top of a roll window, the damage show, a
@@ -14,8 +15,29 @@ import { $, app, combat, damageShow, lobbyClient, map, ring } from "../main.js";
 export function queueCard(show) { app.cardQueue.push(show); }
 export function runCardQueue() {
   if (!app.cardQueue.length || app.cardOpen || document.querySelector(".modal-layer") || isPromptOpen() || damageShow.active || app.rolling) return;
+  // Phones only allow sound after a tap on the page (Jason, 2026-11-29: the
+  // Tackle card right after creating a character had no sound). Until then,
+  // a "tap to open" banner holds the cards, so the tap starts the sound and
+  // the fanfare plays.
+  if (sound.enabled && sound.ctx?.state !== "running") { tapToOpen(); return; }
+  document.querySelector(".tap-to-open")?.remove();
   app.cardOpen = true;
   app.cardQueue.shift()(() => { app.cardOpen = false; renderInbox(); });
+}
+
+function tapToOpen() {
+  if (document.querySelector(".tap-to-open")) return;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "tap-to-open";
+  btn.innerHTML = "🎉 <b>Something new!</b> Tap to open";
+  btn.addEventListener("click", async () => {
+    sound.unlock();
+    try { await sound.ctx?.resume(); } catch { /* keep going without sound */ }
+    btn.remove();
+    runCardQueue();
+  });
+  document.body.appendChild(btn);
 }
 
 // A character whose INT reaches 2, 3, 4, 6 or 8 gets an INSIGHT UNLOCKED card
