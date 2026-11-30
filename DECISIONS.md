@@ -3365,3 +3365,9 @@ rerolls still work.
   Yellow, Green, Light Grey) are gone from the shop; guns already owned in
   them keep them. Blades, the Brass Knuckles and armour are unchanged.
 - Gold and Silver are shiny: stronger light and shade and a diagonal gloss.
+- Codex redrew 8 of the 10 blocked items (Rocket Launcher, Lever-Action
+  Shotgun, Coach Gun, Hand Cannon, Featherweight Magnum, Takedown Rifle,
+  Light Machine Gun, Drum Auto-Shotgun): 182 of 184 now have pictures.
+  Hushpuppy and Brass Knuckles were blocked again and keep their drawn
+  pictures. Jason asked to try Hugging Face for them; its image tools are
+  switched off for this connection ("gradio=none"), so nothing was made.

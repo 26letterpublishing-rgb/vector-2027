@@ -17,9 +17,9 @@ test("every listed picture is a file and a Cart Mart item", () => {
 
 test("a picture shows as an image; a missing one keeps the drawing", () => {
   const glock = CATALOG.find((i) => i.art === "my-first-glock");
-  const rocket = CATALOG.find((i) => i.art === "rocket-launcher");
+  const rocket = CATALOG.find((i) => i.art === "hushpuppy");
   assert.match(itemArt(glock, "Grey"), /<img class="cm-art cm-art-img" src="assets\/items\/my-first-glock\.png"/);
-  assert.ok(!ITEM_PICTURES.has("rocket-launcher"));
+  assert.ok(!ITEM_PICTURES.has("hushpuppy"));
   assert.match(itemArt(rocket), /^<svg/);
 });
 
