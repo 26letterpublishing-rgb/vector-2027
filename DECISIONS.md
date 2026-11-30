@@ -3249,3 +3249,13 @@ result", under the roll's description (e.g. "CHA 4d4 · keep 2 · Deceive +2").
 The GM's computer takes that number as the total (it can't be checked against
 dice) and marks it "(typed)" in the Rolls strip and the Inbox. Reverence
 rerolls still work.
+- Fights too (Jason: "The game should only ever require more than one die
+  result if it actually needs it"): To-Hit, Dodge and damage with physical
+  dice ask for one number. To-Hit and Dodge: the roll's final total (keep the
+  two highest, add the Skill and modifiers, drop the high die in Recovery).
+  Damage: the damage dice added up (the game applies the multipliers it
+  shows). Each die is asked for only when the game reads the faces: Dice
+  Explosions! or Die Fusion on those dice, a gun that jams on 1s, Brutal
+  Dice, or a weapon's bonus for sixes (`rollNeedsDice` in combat.js). A typed
+  To-Hit/Dodge has no dice for the rare "highest die" tie-break, so a tie
+  that gets that far goes to Charm, then a coin flip.

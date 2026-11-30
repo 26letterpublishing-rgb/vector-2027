@@ -31,7 +31,7 @@ import { ratingForDice } from "./engine/dice.js";
 import { stopwatchSVG, miniDialStyle, PHASE_COLORS } from "./ui/stopwatch.js";
 import { HistoryCard, Telemetry, clockText, escapeHtml } from "./ui/history.js";
 import { openPrintSheet, downloadCharacter, pickCharacterFile } from "./ui/printsheet.js";
-import { openPrompt, openPhysicalDice, closePrompt, isPromptOpen, promptKey } from "./ui/rollprompt.js";
+import { openPrompt, openPhysicalDice, openManualTotal, closePrompt, isPromptOpen, promptKey } from "./ui/rollprompt.js";
 import { sound } from "./ui/sound.js";
 import { ATTRIBUTE_COLORS, startAttributeTinting } from "./ui/attrcolors.js";
 import { HostRoom, GuestRoom, lanInfo, joinOrigins, sameWifiNote } from "./net/room.js";
@@ -449,6 +449,11 @@ function handleIntent(seat, { action, args = {} }) {
     error = who !== seat ? "That roll isn't yours." : answer(combat.chooseExertion(spend, { negateCore: Boolean(args.negateCore) }));
   } else if (action === "confirmDamageRoll") {
     error = p?.step !== "damage-confirm" || p.attackerId !== seat ? "That roll isn't yours." : answer(combat.confirmDamageRoll(Math.max(0, Math.floor(Number(args.spend) || 0))));
+  } else if (action === "submitTotal") {
+    const spec = combat.rollSpec();
+    if (!spec || spec.roller !== seat) error = "That roll isn't yours.";
+    else if (combat.rollNeedsDice(spec)) error = "This roll needs each die.";
+    else error = answer(combat.submitTotal(args.total));
   } else if (action === "submitRoll") {
     const spec = combat.rollSpec();
     const results = args.results;
@@ -521,6 +526,17 @@ export function maybeStartRoll() {
       const next = combat.state.pending;
       if (!(next?.diceRun?.pending && rollKey(next) === key) && app.physicalRoll === key) app.physicalRoll = null;
     };
+    // Only ask for each die when the game reads the faces (Jason, 2026-11-30).
+    if (!combat.rollNeedsDice(spec)) {
+      openManualTotal({
+        key: `physical:${rollKey(p)}`, title, subtitle: combat.rollDescription(),
+        note: spec.damage ? "Roll your damage dice and add them up. The game applies the multipliers." : "Roll your real dice, do all the math (keep the two highest, add the rest), then type your final result.",
+        reverence: canReroll() ? reverence() : null, cost, onReroll: () => combat.spendReverence(spec.roller),
+        onSubmit: (total) => { app.rolling = false; app.physicalRoll = null; combat.submitTotal(total); app.sig = ""; },
+        onAuto: () => { app.rolling = false; app.physicalRoll = null; app.rolledKey = null; },
+      });
+      return;
+    }
     openPhysicalDice({
       key: `physical:${rollKey(p)}`,
       title,
@@ -2265,6 +2281,7 @@ async function startGuest(name) {
   combat.answerPoise = (choice = {}) => answered("answerPoise", choice);
   combat.answerSidestep = (hex = null) => answered("answerSidestep", { hex });
   combat.submitRoll = (results) => send("submitRoll", { results });
+  combat.submitTotal = (total) => send("submitTotal", { total });
   combat.spendReverence = (unitId) => send("spendReverence", { unitId });
   combat.useLucky = (unitId) => { const u = combat.unit(unitId); if (u) u.luckyUsed = true; return send("useLucky", { unitId }); };
   combat.place = () => false;

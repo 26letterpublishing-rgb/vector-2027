@@ -56,3 +56,31 @@ test("before Begin Combat, leaving just removes them", () => {
   assert.equal(c.leave("b").ok, true);
   assert.equal(c.state.units.length, 1);
 });
+
+test("physical dice in a fight: one typed number unless the faces matter", () => {
+  const board = createBoard({ cols: 8, rows: 5 });
+  const john = makeDuelFighter({ id: "john", name: "John", team: "pc", rating: 2 });
+  const op = makeDuelFighter({ id: "op", name: "OP", team: "npc", rating: 1 });
+  const combat = new Combat({ board, fighters: [john, op], rng: () => 0.5 });
+  combat.place("john", { col: 1, row: 1 });
+  combat.place("op", { col: 2, row: 1 });
+  combat.begin();
+  for (let t = 0; t < 30 && combat.state.pending?.unitId !== "john"; t += 0.05) combat.advance(0.05);
+  assert.equal(combat.choose("john", { id: "punch" }).ok, true);
+  for (let t = 0; t < 30 && combat.state.pending?.type !== "resolution"; t += 0.05) {
+    const q = combat.state.pending;
+    if (q?.type === "decision" && q.unitId === "op") combat.choose("op", { id: "hold" });
+    combat.advance(0.05);
+  }
+  const p = combat.state.pending;
+  combat.chooseExertion(false);
+  assert.equal(p.step, "attack-roll");
+  assert.equal(combat.rollNeedsDice(), false, "a plain Punch: the total is enough");
+  assert.equal(combat.submitTotal(30), true);
+  assert.equal(p.attack.check.total, 30);
+  assert.equal(p.attack.check.typed, true);
+  // With Dice Explosions! on DEX, the faces matter.
+  john.abilities = [{ id: "explode:DEX", name: "DEX Dice Explosions!" }];
+  assert.equal(combat.state.pending?.type, "resolution");
+  assert.equal(combat.rollNeedsDice({ roller: "john", owners: ["DEX"] }), true);
+});

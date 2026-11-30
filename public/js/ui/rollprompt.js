@@ -179,7 +179,7 @@ export function openManualTotal(config) {
       </header>
       <label class="physical-die manual-total"><span>Your result</span>
         <input type="number" inputmode="numeric" min="0" max="9999" step="1" data-total-input aria-label="Your final result"></label>
-      <div class="vector-roll-summary"><div class="note" data-describe>Roll your real dice, do all the math yourself, then type your final result.</div></div>
+      <div class="vector-roll-summary"><div class="note" data-describe>${escapeHtml(config.note || "Roll your real dice, do all the math yourself, then type your final result.")}</div></div>
       <div class="vector-roll-actions">
         ${config.reverence != null ? `<button class="secondary reroll" type="button" data-reroll ${config.reverence >= costOf(config) ? "" : "disabled"}>${rerollLabel(config.reverence, costOf(config))}</button>` : ""}
         <button class="secondary" type="button" data-auto>Roll for Me Instead</button>

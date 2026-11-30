@@ -2722,6 +2722,8 @@ export class Combat {
   }
 
   attackCheck(A, p, results) {
+    const typed = this.typedCheck(p, "attack-roll");
+    if (typed) return typed;
     const pf = this.profileOf(p);
     // Flashbang: −4 To-Hit for 5 s.
     const flashed = ((this.unit(p.attackerId)?.flashUntil || 0) > this.state.time ? GRENADES.flashbang.flash.toHit : 0) + (this.unit(p.attackerId)?.cursed || 0);
@@ -2765,6 +2767,47 @@ export class Combat {
   }
 
   // Brutal Dice: this damage roll is built throw by throw (explosions and fusions).
+  // Does this roll need each die's face? Only when something reads the faces:
+  // Dice Explosions! or Die Fusion on those dice, a gun that jams on 1s,
+  // Brutal Dice, or a weapon's bonus for sixes. Otherwise one typed number
+  // will do (physical dice, the player does the math).
+  rollNeedsDice(spec = this.rollSpec()) {
+    const p = this.state.pending;
+    if (!spec || p?.type !== "resolution") return true;
+    if (spec.sprouts) return true;
+    if (p.step === "damage-roll") return this.brutalRoll(p) || Boolean(this.profileOf(p).sixBonus);
+    const who = this.unit(spec.roller)?.character;
+    for (const attr of new Set((spec.owners || []).filter(Boolean))) {
+      if (ownsAbility(who, `explode:${attr}`) || ownsAbility(who, `fusion:${attr}`)) return true;
+    }
+    if (p.step === "attack-roll") {
+      const a = this.unit(p.attackerId)?.action;
+      const g = a?.gunUid ? this.gun(this.unit(p.attackerId), a.gunUid) : null;
+      if (g?.weapon?.jam) return true;
+    }
+    return false;
+  }
+
+  // A typed result (physical dice, all the math done by the player). To-Hit
+  // and Dodge: the roll's final total. Damage: the damage dice added up (the
+  // game still applies the multipliers it shows afterwards).
+  submitTotal(total) {
+    const p = this.state.pending;
+    if (p?.type !== "resolution" || !["attack-roll", "defense-roll", "damage-roll"].includes(p.step)) return false;
+    if (this.rollNeedsDice()) return false;
+    const t = Math.floor(Number(total));
+    if (!Number.isFinite(t) || t < 0 || t > 1e9) return false;
+    if (p.step === "damage-roll") return this.submitRoll([t]);
+    p.typedTotal = { step: p.step, total: t };
+    const ok = this.submitRoll([]);
+    delete p.typedTotal;
+    return ok;
+  }
+  typedCheck(p, step) {
+    const t = p.typedTotal?.step === step ? p.typedTotal.total : null;
+    return t == null ? null : { total: t, kept: [], discarded: [], remaining: [], keptSum: t, skill: 0, modifier: 0, corePenalty: 0, emptied: false, typed: true };
+  }
+
   brutalRoll(p = this.state.pending) {
     return p?.step === "damage-roll" && ownsAbility(this.unit(p.attackerId)?.character, "brutal");
   }
@@ -3020,7 +3063,7 @@ export class Combat {
     // Checks: fuse matching dice (Die Fusion); dice at their max sprout bigger
     // dice (Dice Explosions!), which are thrown before the check resolves.
     // Brutal Dice does the same to a damage roll (a fused pair counts double).
-    if (p.step === "attack-roll" || p.step === "defense-roll" || this.brutalRoll(p)) {
+    if (!p.typedTotal && (p.step === "attack-roll" || p.step === "defense-roll" || this.brutalRoll(p))) {
       const run = this.checkRun(results);
       p.diceRun = run;
       const who = p.step === "defense-roll" ? T : A;
@@ -3078,7 +3121,7 @@ export class Combat {
       const phase = p.targetPhase;
       const def = this.defenseOf(p);
       const prone = this.proneModifier(p);
-      const check = checkTotal({
+      const check = this.typedCheck(p, "defense-roll") || checkTotal({
         results, skill: skillLevel(T, def.skill), modifier: this.dodgeModifier(p),
         corePenalty: this.rollPenalty(T, p.defense), discardHighest: phase === "recovery",
       });
