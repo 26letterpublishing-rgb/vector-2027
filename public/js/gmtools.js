@@ -44,9 +44,25 @@ export function gmTabBarHTML(ui) {
   return `<nav class="gm-tabs" role="tablist">${GM_TABS.map(([id, label]) => `<button type="button" role="tab" class="gm-tab ${g.tab === id ? "on" : ""}" data-gm-tab="${id}" aria-selected="${g.tab === id}">${label}</button>`).join("")}</nav>`;
 }
 
+// Rolls the GM asked for: who's still rolling and how each one went, on
+// every tab (Jason, 2026-11-29: "it doesn't give the GM feedback on how the
+// requested roll went").
+export function rollsStripHTML(ui) {
+  const list = (ui.host.checks || []).slice(0, 8);
+  if (!list.length) return "";
+  const fresh = (k) => k.doneAt && Date.now() - k.doneAt < 8000;
+  const row = (k) => {
+    const what = `${k.attr}${k.skill ? ` + ${escapeHtml(k.skill)}` : ""}${k.dc ? ` vs ${k.dc}` : ""}`;
+    const res = k.status === "waiting" ? `<span class="waiting">rolling…</span>`
+      : `<b class="roll-total">${k.total}</b>${k.success == null ? ` <span class="roll-open">open roll</span>` : k.success ? ` <span class="pass">✓ success${k.rewarded ? " · reward sent" : ""}</span>` : ` <span class="fail">✗ failed</span>`}${k.unchecked ? ` <small title="The dice didn't match what the GM's screen expected">(unverified)</small>` : ""}`;
+    return `<div class="roll-chip ${k.status === "waiting" ? "is-waiting" : k.success === false ? "is-fail" : k.success ? "is-pass" : "is-open"} ${fresh(k) ? "fresh" : ""}"><span><b>${escapeHtml(k.name)}</b> · ${what}${k.text ? ` <small>${escapeHtml(k.text)}</small>` : ""}</span><span>${res}</span></div>`;
+  };
+  return `<section class="rolls-strip" aria-label="Requested rolls"><div class="rolls-head"><b>Rolls</b><button type="button" class="mini-btn" data-clear-rolls>Clear</button></div>${list.map(row).join("")}</section>`;
+}
+
 export function gmTabHTML(ui, { partyHTML }) {
   const g = gmState(ui);
-  const notice = g.notice ? `<div class="gm-notice fade-in">${escapeHtml(g.notice)}</div>` : "";
+  const notice = (g.notice ? `<div class="gm-notice fade-in">${escapeHtml(g.notice)}</div>` : "") + rollsStripHTML(ui);
   if (g.tab === "encounter") return notice + encounterHTML(ui);
   if (g.tab === "npcs") return notice + npcsHTML(ui);
   if (g.tab === "prompt") return notice + promptHTML(ui);
@@ -320,6 +336,7 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
   const say = (text) => { g.notice = text; render(); setTimeout(() => { if (g.notice === text) { g.notice = ""; render(); } }, 3200); };
   const keepScroll = () => { const y = window.scrollY; render(); window.scrollTo({ top: y }); };
 
+  root.querySelector("[data-clear-rolls]")?.addEventListener("click", () => { h.checks = (h.checks || []).filter((k) => k.status === "waiting"); render(); });
   root.querySelectorAll("[data-gm-tab]").forEach((b) => b.addEventListener("click", () => {
     g.tab = b.dataset.gmTab;
     sessionStorage.setItem("vector.gmTab", g.tab);

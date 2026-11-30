@@ -21,6 +21,8 @@ import { cleanCharacter } from "../engine/charfile.js";
 import { CLOCK_KEY, newClock, loadClock, saveClock, clockMs, clockView, viewMs, isRunning, beginSession, pauseClock, resumeClock, passTime } from "../engine/playclock.js";
 import { placeOrder, deliverDue, wearItem, primeBill, primeAction, attachTo, detachFrom, repairItem } from "../engine/shop.js";
 import { drawWeapons, stockKey, readStock, shopView } from "../engine/weaponlottery.js";
+import { cleanStory, findKeyword } from "../engine/story.js";
+const storyKey = (code) => `vector.story.${code}`;
 import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRating, sessionDrop, playerNetworkView, CREDIT_START, clampCredit, creditTick } from "../engine/network.js";
 
 // Reverence (from Spaceship Architect): a player meta-currency. Spend 2 to
@@ -101,6 +103,21 @@ export class LobbyHost {
   // shopStock / shopNew: the weapons this campaign's Cart Mart sells, and
   // the ones the latest Milestone added (the "NEW" sticker).
   playerView(c) { return { ...c, network: playerNetworkView(c.network), ...shopView(this.weaponStock) }; }
+
+  // The Story Console (engine/story.js): chapters, Keywords, Quick Checks. One per room.
+  get story() {
+    if (!this._story || this._storyCode !== this.code) {
+      try { this._story = cleanStory(JSON.parse(localStorage.getItem(storyKey(this.code)) || "null")); } catch { this._story = cleanStory(null); }
+      this._storyCode = this.code;
+    }
+    return this._story;
+  }
+  set story(s) {
+    this._story = cleanStory(s);
+    this._storyCode = this.code;
+    try { localStorage.setItem(storyKey(this.code), JSON.stringify(this._story)); } catch { /* storage full or blocked */ }
+  }
+  saveStory() { this.story = this._story || this.story; }
 
   // Cart Mart's weapon lottery (engine/weaponlottery.js): one stock per room.
   get weaponStock() { return readStock(localStorage, this.code); }
@@ -183,7 +200,7 @@ export class LobbyHost {
   async claimRoom(wanted) {
     const { code, gmToken } = await post("/api/room", wanted ? { code: wanted } : {});
     if (wanted && code !== wanted) {
-      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, stockKey]) {
+      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, stockKey, storyKey]) {
         const value = localStorage.getItem(key(wanted));
         if (value != null) localStorage.setItem(key(code), value);
       }
@@ -355,7 +372,7 @@ export class LobbyHost {
   // ---- Campaign files (Jason, 2026-11-29) ----
   // Everything this room keeps on the GM's computer, for engine/campaignfile.js.
   campaignData({ npcs = [], commandWindowBonus = 0 } = {}) {
-    return { room: this.code, characters: this.characters, clock: this.clock, milestones: this.milestones, npcs, commandWindowBonus, weaponStock: this.weaponStock };
+    return { room: this.code, characters: this.characters, clock: this.clock, milestones: this.milestones, npcs, commandWindowBonus, weaponStock: this.weaponStock, story: this.story };
   }
 
   // Replace this room's campaign with one read from a file (readCampaignFile).
@@ -367,6 +384,7 @@ export class LobbyHost {
     this.save();
     localStorage.setItem(this.milestoneKey, String(campaign.milestones));
     this.weaponStock = campaign.weaponStock;
+    if (campaign.story) this.story = campaign.story;
     this.clock = { ...campaign.clock, runningSince: null };
     this.saveClock(); // also delivers anything due, tells the players and redraws
   }
@@ -510,15 +528,20 @@ export class LobbyHost {
   // Ask for an Attribute (+ Skill) check. A hidden Attribute is revealed at
   // Rating 1 first ("reveal a hidden Attribute when the GM calls for a roll
   // using it"). dc 0 = an open roll.
-  sendCheck(to, { attr, skill = "", dc = 0, text = "" }) {
+  // keywordId: a Keyword check; beating the Difficulty earns its reward.
+  sendCheck(to, { attr, skill = "", dc = 0, text = "", keywordId = null }) {
     if (!ATTRIBUTES.includes(attr) || (skill && !ALL_SKILLS.includes(skill))) return 0;
     const list = this.targets(to);
     this.checks ||= [];
     for (const pid of list) {
       const c = this.characters[pid];
       if (!c.attributes[attr].visible) c.attributes[attr].visible = true;
-      const check = { id: `chk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, attr, skill, dc: Math.max(0, Math.floor(dc) || 0), text: String(text).slice(0, 200) };
-      this.checks.unshift({ ...check, playerId: pid, name: c.name, status: "waiting" });
+      // The exact dice go with the check (Jason, 2026-11-29: a check on a
+      // hidden Attribute could reach the phone before the reveal did, so it
+      // rolled other dice and the GM threw the result away).
+      const pool = rollingDice(c, attr);
+      const check = { id: `chk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, attr, skill, dc: Math.max(0, Math.floor(dc) || 0), text: String(text).slice(0, 200), pool };
+      this.checks.unshift({ ...check, playerId: pid, name: c.name, status: "waiting", sentAt: Date.now(), ...(keywordId ? { keywordId } : {}) });
       this.send({ type: "check", check }, pid);
     }
     this.checks = this.checks.slice(0, 30);
@@ -534,13 +557,30 @@ export class LobbyHost {
     if (!entry || !character) return;
     // The phone sends every throw; replaying them here checks the dice and
     // applies Die Fusion / Dice Explosions! the same way.
-    const pool = rollingDice(character, entry.attr);
+    const pool = Array.isArray(entry.pool) && entry.pool.length ? entry.pool : rollingDice(character, entry.attr);
     const run = replayRun(character, pool, pool.map(() => entry.attr), Array.isArray(throws) ? throws : [results]);
-    if (!run) return;
-    results = run.values;
+    // Dice that don't match the pool: keep the result anyway (marked), rather
+    // than leaving the GM waiting forever.
+    if (run) results = run.values;
+    else if (Array.isArray(results) && results.length && results.every((v) => Number.isInteger(v) && v >= 1 && v <= 100)) entry.unchecked = true;
+    else return;
     const check = checkTotal({ results, skill: entry.skill ? skillLevel(character, entry.skill) : 0, corePenalty: corePenalty(character) });
-    Object.assign(entry, { status: "done", results, total: check.total, success: entry.dc ? check.total >= entry.dc : null });
+    Object.assign(entry, { status: "done", results, total: check.total, success: entry.dc ? check.total >= entry.dc : null, doneAt: Date.now() });
+    // A Keyword check that succeeded: its reward goes to that player only.
+    const kw = entry.keywordId && this.story.keywords.find((k) => k.id === entry.keywordId);
+    if (kw && entry.success) {
+      entry.rewarded = true;
+      if (kw.reward.kind === "message") this.send({ type: "message", text: `🔑 ${kw.reward.text || kw.keyword}` }, playerId);
+      else this.give(playerId, kw.reward.kind, kw.reward.amount, kw.reward.text);
+    }
     this.onChange();
+  }
+
+  // Send a Keyword's check (by name or id) to someone (or "all").
+  sendKeyword(to, nameOrId, text = "") {
+    const kw = this.story.keywords.find((k) => k.id === nameOrId) || findKeyword(this.story, nameOrId);
+    if (!kw) return 0;
+    return this.sendCheck(to, { attr: kw.attr, skill: kw.skill, dc: kw.dc, text: text || kw.keyword, keywordId: kw.id });
   }
 
   // Give a reward: XP and Karma add up; an Item or Award is noted on the sheet.

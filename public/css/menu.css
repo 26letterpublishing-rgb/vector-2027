@@ -365,3 +365,16 @@ body.reduced .menu-backdrop, body.reduced .cover { animation: none; }
 .pass-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pass-row input { width: 80px; } .pass-row select { min-width: 110px; }
 .pass-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+/* The GM's Rolls strip (2026-11-29): every requested check and how it went. */
+.rolls-strip { margin: 0 0 12px; padding: 8px 10px; border: 1px solid rgba(94, 224, 200, .25); border-radius: 10px; background: rgba(8, 20, 18, .55); }
+.rolls-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; opacity: .85; }
+.roll-chip { display: flex; justify-content: space-between; gap: 10px; padding: 5px 8px; margin-top: 4px; border-radius: 7px; font-size: 14px; background: rgba(255, 255, 255, .04); border-left: 3px solid #64748b; }
+.roll-chip small { opacity: .7; }
+.roll-chip.is-waiting { border-left-color: #facc15; }
+.roll-chip.is-pass { border-left-color: #4ade80; }
+.roll-chip.is-fail { border-left-color: #ff3fa4; }
+.roll-chip.is-open { border-left-color: #38bdf8; }
+.roll-chip .pass { color: #4ade80; } .roll-chip .fail { color: #ff3fa4; } .roll-chip .roll-open { color: #38bdf8; }
+.roll-chip .roll-total { font-size: 16px; }
+.roll-chip.fresh { animation: roll-flash 1.2s ease-out 2; }
+@keyframes roll-flash { 0% { background: rgba(94, 224, 200, .35); } 100% { background: rgba(255, 255, 255, .04); } }

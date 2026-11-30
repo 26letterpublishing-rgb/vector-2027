@@ -1,0 +1,170 @@
+// The GM's Story Console (Jason, 2026-11-29; Spaceship Architect's Script
+// tab, Keywords and Quick Check, without SA's ship content or switches).
+//
+// A story is plain data kept by the GM's computer (one per room) and saved in
+// campaign files:
+//   chapters: [{ id, name, text }]   the GM's notes; check chips live in the text
+//   active: chapter id
+//   keywords: [{ id, keyword, attr, skill, dc, reward }]   a check with a reward
+//     reward: { kind: "message" | "XP" | "Karma" | "Reverence" | "Item" | "Award", amount, text }
+//   quick: { all: [...], <playerId>: [...] }   Quick Check buttons
+//     each: { id, name, attr, skill, dc }
+//   sent: { <chip key>: true }   chips already sent (marked in the script)
+//
+// Chips in the text (written between double colons):
+//   ::PER + Awareness / 14::   a check (Attribute, optional Skill, optional Difficulty)
+//   ::Keyword:SPOT CROWN::      sends that keyword's check
+import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./config.js";
+
+export const STORY_FORMAT = "vector-story";
+export const STORY_VERSION = 1;
+export const STORY_EXTENSION = ".vector-story.json";
+export const STORY_LIMITS = { chapters: 100, text: 50000, keywords: 250, quickPerColumn: 10, name: 40 };
+export const REWARD_KINDS = ["message", "XP", "Karma", "Reverence", "Item", "Award"];
+
+const uid = (prefix) => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+const int = (v, lo, hi, fallback = lo) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : fallback; };
+const text = (v, max) => String(v ?? "").slice(0, max);
+
+// Attribute by short name or full name ("PER" or "Perception").
+export function attrOf(word) {
+  const w = String(word || "").trim().toLowerCase();
+  return ATTRIBUTES.find((a) => a.toLowerCase() === w || ATTRIBUTE_NAMES[a].toLowerCase() === w) || null;
+}
+const skillOf = (word) => ALL_SKILLS.find((s) => s.toLowerCase() === String(word || "").trim().toLowerCase()) || null;
+
+// The default Quick Check buttons (Spaceship Architect's set, in Vector's Skills).
+export function defaultQuick() {
+  return {
+    all: [
+      { id: "q-awareness", name: "Awareness", attr: "PER", skill: "Awareness", dc: 0 },
+      { id: "q-athletics", name: "Athletics", attr: "HTH", skill: "Athletics", dc: 0 },
+      { id: "q-selfcontrol", name: "Self-Control", attr: "WIL", skill: "Self-Control", dc: 0 },
+      { id: "q-persuade", name: "Persuade", attr: "CHA", skill: "Persuade", dc: 0 },
+      { id: "q-computers", name: "Computers", attr: "INT", skill: "Computers", dc: 0 },
+    ],
+  };
+}
+
+export function freshStory() {
+  const id = uid("ch");
+  return { chapters: [{ id, name: "Chapter 1", text: "" }], active: id, keywords: [], quick: defaultQuick(), sent: {} };
+}
+
+function cleanCheck(raw) {
+  const attr = attrOf(raw?.attr);
+  if (!attr) return null;
+  const skill = skillOf(raw?.skill) || "";
+  return { attr, skill, dc: int(raw?.dc, 0, 9999, 0) };
+}
+function cleanKeyword(raw) {
+  const check = cleanCheck(raw);
+  const keyword = text(raw?.keyword, STORY_LIMITS.name).trim().replace(/::/g, "");
+  if (!check || !keyword) return null;
+  const r = raw.reward || {};
+  const kind = REWARD_KINDS.includes(r.kind) ? r.kind : "message";
+  return { id: typeof raw.id === "string" ? raw.id.slice(0, 40) : uid("kw"), keyword, ...check, reward: { kind, amount: int(r.amount, 1, 999999, 1), text: text(r.text, 400) } };
+}
+function cleanQuick(raw) {
+  const check = cleanCheck(raw);
+  if (!check) return null;
+  return { id: typeof raw.id === "string" ? raw.id.slice(0, 40) : uid("q"), name: text(raw.name, 24).trim() || raw.skill || raw.attr, ...check };
+}
+
+// A story read from storage or a file, cleaned up.
+export function cleanStory(raw) {
+  if (!raw || typeof raw !== "object") return freshStory();
+  const chapters = (Array.isArray(raw.chapters) ? raw.chapters : []).slice(0, STORY_LIMITS.chapters)
+    .filter((c) => c && typeof c === "object")
+    .map((c) => ({ id: typeof c.id === "string" ? c.id.slice(0, 40) : uid("ch"), name: text(c.name, STORY_LIMITS.name).trim() || "Chapter", text: text(c.text, STORY_LIMITS.text) }));
+  if (!chapters.length) return { ...freshStory(), keywords: (raw.keywords || []).map(cleanKeyword).filter(Boolean) };
+  const keywords = (Array.isArray(raw.keywords) ? raw.keywords : []).slice(0, STORY_LIMITS.keywords).map(cleanKeyword).filter(Boolean);
+  const quick = {};
+  for (const [col, list] of Object.entries(raw.quick && typeof raw.quick === "object" ? raw.quick : defaultQuick())) {
+    if (!/^[\w-]{1,80}$/.test(col) || !Array.isArray(list)) continue;
+    quick[col] = list.slice(0, STORY_LIMITS.quickPerColumn).map(cleanQuick).filter(Boolean);
+  }
+  quick.all ||= [];
+  const sent = {};
+  for (const [k, v] of Object.entries(raw.sent && typeof raw.sent === "object" ? raw.sent : {})) if (v && k.length <= 120) sent[k] = true;
+  const active = chapters.some((c) => c.id === raw.active) ? raw.active : chapters[0].id;
+  return { chapters, active, keywords, quick, sent };
+}
+
+// ---- chips ----
+const CHIP = /::([\s\S]*?)::/g;
+// What a chip says: { type: "check", attr, skill, dc } or { type: "keyword", keyword } or null.
+export function parseChip(body) {
+  const s = String(body || "").trim();
+  const kw = s.match(/^keyword\s*:\s*(.+)$/i);
+  if (kw) return { type: "keyword", keyword: kw[1].trim() };
+  const m = s.match(/^([A-Za-z]+)\s*(?:\+\s*([A-Za-z -]+?))?\s*(?:\/\s*(\d+))?$/);
+  if (!m) return null;
+  const attr = attrOf(m[1]);
+  if (!attr) return null;
+  const skill = m[2] ? skillOf(m[2]) : "";
+  if (m[2] && !skill) return null;
+  return { type: "check", attr, skill: skill || "", dc: m[3] ? int(m[3], 0, 9999, 0) : 0 };
+}
+export const checkChip = ({ attr, skill, dc }) => `::${attr}${skill ? ` + ${skill}` : ""}${dc ? ` / ${dc}` : ""}::`;
+export const keywordChip = (keyword) => `::Keyword:${keyword}::`;
+
+// The chapter's text split into pieces: { text } and { chip, raw, key, index }.
+// key: what marks a chip as sent (chapter id + its place among the chips).
+export function scriptPieces(chapter) {
+  const out = [];
+  const src = String(chapter?.text || "");
+  let last = 0;
+  let index = 0;
+  for (const m of src.matchAll(CHIP)) {
+    if (m.index > last) out.push({ text: src.slice(last, m.index) });
+    const chip = parseChip(m[1]);
+    out.push(chip ? { chip, raw: m[0], key: `${chapter.id}#${index}`, index } : { text: m[0], bad: true });
+    if (chip) index += 1;
+    last = m.index + m[0].length;
+  }
+  if (last < src.length) out.push({ text: src.slice(last) });
+  return out;
+}
+
+export const findKeyword = (story, name) => (story?.keywords || []).find((k) => k.keyword.toLowerCase() === String(name || "").trim().toLowerCase()) || null;
+
+// ---- story files ----
+export function storyFile(story, now = new Date()) {
+  const s = cleanStory(story);
+  return { format: STORY_FORMAT, version: STORY_VERSION, savedAt: now.toISOString(), chapters: s.chapters, keywords: s.keywords };
+}
+export function storyFileName(name, now = new Date()) {
+  return `vector-story-${String(name || "story").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "story"}-${now.toISOString().slice(0, 10)}${STORY_EXTENSION}`;
+}
+export function readStoryFile(source) {
+  let data;
+  try { data = JSON.parse(source); } catch { return { ok: false, error: "That file isn't a Vector story (it isn't readable)." }; }
+  if (data?.format !== STORY_FORMAT) return { ok: false, error: "That file isn't a Vector story." };
+  if (Number(data.version) > STORY_VERSION) return { ok: false, error: "That story was saved by a newer version of Vector." };
+  const s = cleanStory({ chapters: data.chapters, keywords: data.keywords, quick: { all: [] } });
+  return { ok: true, chapters: s.chapters, keywords: s.keywords };
+}
+// Add a loaded story's chapters and keywords to this one. A keyword whose
+// name is taken gets a new name (" 2", " 3" …), and the script's chips that
+// call it are changed to match.
+export function mergeStory(story, loaded) {
+  const out = cleanStory(story);
+  const renames = {};
+  for (const k of loaded.keywords || []) {
+    let name = k.keyword;
+    for (let n = 2; findKeyword(out, name); n += 1) name = `${k.keyword} ${n}`;
+    if (name !== k.keyword) renames[k.keyword.toLowerCase()] = name;
+    if (out.keywords.length < STORY_LIMITS.keywords) out.keywords.push({ ...k, id: uid("kw"), keyword: name });
+  }
+  for (const c of loaded.chapters || []) {
+    if (out.chapters.length >= STORY_LIMITS.chapters) break;
+    const fixed = String(c.text).replace(CHIP, (whole, body) => {
+      const chip = parseChip(body);
+      const to = chip?.type === "keyword" ? renames[chip.keyword.toLowerCase()] : null;
+      return to ? keywordChip(to) : whole;
+    });
+    out.chapters.push({ id: uid("ch"), name: c.name, text: fixed });
+  }
+  return { story: out, renamed: Object.keys(renames).length };
+}

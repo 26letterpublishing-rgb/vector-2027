@@ -539,7 +539,8 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller }) {
   function openCheck(check) {
     const c = getCharacter();
     if (!c) return;
-    const pool = rollingDice(c, check.attr); // Mastery! makes them bigger
+    // The GM sends the exact dice (Mastery! makes them bigger); older GMs don't.
+    const pool = Array.isArray(check.pool) && check.pool.length ? check.pool : rollingDice(c, check.attr);
     const skillLv = check.skill ? skillLevel(c, check.skill) : 0;
     const total = (values) => checkTotal({ results: values, skill: skillLv, corePenalty: corePenalty(c) }).total;
     const title = `${ATTRIBUTE_NAMES[check.attr]}${check.skill ? ` + ${check.skill}` : ""}`;
