@@ -172,7 +172,7 @@ export const ATTACHMENT_FITS = {
   "service-bolt-action": [S, SC, E], "battle-rifle": [S, SC, E], carbine: [S, SC, E], "marksman-dmr": [S, SC, E], "bullpup-rifle": [S, SC, E], "brush-gun-lever-rifle": [S, SC], "rust-bucket": [S, SC, E], "whisper-rifle": [SC, E],
   "hunting-rifle-3006": [S, E], "big-game-458": [S, SC], "lever-action-4570": [S, SC], "varmint-rifle": [S, SC, E], "elk-hunter": [S, SC, E], "ghillie-stalker": [E],
   "hand-cannon": [SC], "big-iron": [SC], "anti-materiel-50": [T, SC], "squad-automatic": [T, E],
-  "thunderclap-50": [T], "lance-rail-sniper": [T],
+  "thunderclap-50": [T], "lance-rail-sniper": [T], "light-machine-gun": [T],
   "longbow-sniper": [T, S, E], "rattler-semi-auto": [T, S, E], "nightjar-suppressed": [T, E], "old-faithful": [T, S, E], "shortstop-bullpup": [T, S, E],
 };
 // A gun with its attachments on: a copy of its stats, changed.
@@ -609,6 +609,22 @@ export const WEAPONS = {
     type: "Heavy", ammo: "HVY", toHit: -2, range: 20, aimBonus: 3, damageDice: [12, 12, 12, 12], magazine: 5,
     piercing: true, throughWalls: true, standingKick: true, phases: PISTOL_PHASES(6, 1, 4),
     special: "Piercing, and it shoots through walls. Fire it prone: standing, the recoil throws you 1 hex back and prone.",
+  }),
+  // Suppressing Fire and split Full Auto.
+  "chicago-typewriter": gun("chicago-typewriter", "Chicago Typewriter", {
+    type: "SMG", ammo: "SMG", toHit: -2, range: 4, aimBonus: 0, damageDice: [6], magazine: 50,
+    suppress: { rounds: 10, length: 3 }, reloadFactor: 3, phases: PISTOL_PHASES(3, 0.5, 1.5),
+    special: "Suppressing Fire: spray a 3-hex line toward the target; everyone in it must Dodge, each failed Dodge one hit (10 rounds). The drum takes 3× as long to reload.",
+  }),
+  "light-machine-gun": gun("light-machine-gun", "Light Machine Gun", {
+    type: "Heavy", ammo: "HVY", toHit: -2, range: 8, aimBonus: 1, damageDice: [8], magazine: 100,
+    auto: { bursts: 3, rounds: 4, recoveryFactor: 3 }, split: 2, suppress: { rounds: 12, length: 3 }, brace: -4, moveMod: -2, reloadFactor: 3, phases: PISTOL_PHASES(4, 0.5, 2),
+    special: "Full Auto: 3 bursts of 4, split between up to 2 targets in one 60° cone. Suppressing Fire (3-hex line, 12 rounds). −4 To-Hit unless prone. −2 Move Speed while carried.",
+  }),
+  "drum-auto-shotgun": gun("drum-auto-shotgun", "Drum Auto-Shotgun", {
+    type: "Shotgun", ammo: "SHL", toHit: 0, range: 0, aimBonus: 0, spread: SHOTGUN_SPREAD, damageDice: SHOTGUN_SPREAD[0].dice, magazine: 20,
+    auto: { bursts: 3, rounds: 1, recoveryFactor: 3 }, moveMod: -1, reloadFactor: 3, phases: PISTOL_PHASES(3, 0.5, 2),
+    special: `${SPREAD_TEXT} Full Auto: 3 bursts of 1 shell, each its own To-Hit and spread damage. −1 Move Speed while carried.`,
   }),
   // Heavy guns that only need rules already built.
   "squad-automatic": gun("squad-automatic", "Squad Automatic", {

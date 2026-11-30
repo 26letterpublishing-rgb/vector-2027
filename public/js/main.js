@@ -369,6 +369,8 @@ function handleIntent(seat, { action, args = {} }) {
         clean.auto = Boolean(choice.auto);
         clean.both = Boolean(choice.both);
         clean.fan = Boolean(choice.fan);
+        clean.suppress = Boolean(choice.suppress);
+        if (Array.isArray(choice.targetIds)) clean.targetIds = choice.targetIds.filter((id) => typeof id === "string").slice(0, 3);
         clean.aims = Math.max(0, Math.min(GUN_RULES.maxAims, Math.floor(Number(choice.aims) || 0)));
         clean.twoHanded = Boolean(choice.twoHanded);
         clean.reload = Boolean(choice.reload);

@@ -220,6 +220,9 @@ const DRAW = {
   "lance-rail-sniper": (p) => longGunArt(p, { L: 2, R: 118, Y: 38, body: 40, stock: "skeleton", mag: "box", scope: true, bipod: true, rail: true }),
   "anti-materiel-50": (p) => longGunArt(p, { L: 2, R: 118, Y: 38, body: 38, stock: "solid", mag: "box", bolt: true, bipod: true, brake: true, fat: true }),
   "squad-automatic": (p) => longGunArt(p, { L: 4, R: 116, Y: 36, body: 38, stock: "solid", mag: "drum", rail: true, bipod: true }),
+  "chicago-typewriter": (p) => longGunArt(p, { L: 6, R: 108, Y: 36, body: 30, stock: "wood", mag: "drum", grip: true, wood: true, fore: true }),
+  "light-machine-gun": (p) => longGunArt(p, { L: 2, R: 118, Y: 36, body: 40, stock: "solid", mag: "box", rail: true, bipod: true, brake: true }),
+  "drum-auto-shotgun": (p) => longGunArt(p, { L: 6, R: 112, Y: 36, body: 34, stock: "solid", mag: "drum", fat: true, rail: true }),
   "elephant-cannon": (p) => longGunArt(p, { L: 4, R: 116, Y: 36, body: 30, stock: "wood", mag: "none", bolt: true, grip: false, wood: true, fat: true, brake: true }),
   "brass-knuckles": (p) => svg(p.defs, `${shadow(60, 36)}<rect x="24" y="30" width="72" height="22" rx="10" fill="${p.fill}"/>${[34, 50, 66, 82].map((x) => `<circle cx="${x}" cy="41" r="6.5" fill="#0f172a" opacity=".85"/>`).join("")}<path d="M30 52q30 26 60 0" fill="none" stroke="${p.fill}" stroke-width="9" stroke-linecap="round"/><rect x="24" y="30" width="72" height="6" rx="3" fill="${p.light}" opacity=".6"/>`),
   // Gun attachments (2026-11-29).

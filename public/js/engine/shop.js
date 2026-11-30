@@ -108,6 +108,9 @@ const GUNS = [
   ["lance-rail-sniper", "Lance Rail Sniper", "The best sniper rifle.", ["Black", "White"], 8000, 7 * DAY],
   ["anti-materiel-50", "Anti-Materiel .50", "Shoots through cover.", ["Black", "Tan"], 2500, 7 * DAY],
   ["squad-automatic", "Squad Automatic", "The flexible machine gun.", ["Black", "Camo"], 1500, 72 * HOUR],
+  ["chicago-typewriter", "Chicago Typewriter", "Controls a whole hallway.", ["Black", "Brown"], 380, 48 * HOUR],
+  ["light-machine-gun", "Light Machine Gun", "Holds a corridor alone.", ["Black", "Camo", "Tan"], 1200, 72 * HOUR],
+  ["drum-auto-shotgun", "Drum Auto-Shotgun", "Ends close fights.", ["Black", "Camo"], 900, 72 * HOUR],
   ["elephant-cannon", "Elephant Cannon", "One shot, one kill.", ["Brown", "Black"], 2000, 72 * HOUR],
 ];
 // A weapon's numbers for its Cart Mart card.

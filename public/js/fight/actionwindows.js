@@ -335,6 +335,8 @@ export function openFirePrompt(unitId) {
       <div class="fire-row"><span class="fire-label">Holster</span><span class="fire-draw" data-draw-note></span></div>
       ${aimHTML}
       <div class="fire-row" data-burst-row hidden><span class="fire-label">3-Round Burst<small>3 rounds · +2 To-Hit · Recovery ×3 · multipliers halved · hits 1-3 times</small></span><div class="fire-seg" data-burst></div></div>
+      <div class="fire-row" data-supp-row hidden><span class="fire-label">Suppressing Fire<small data-supp-note></small></span><div class="fire-seg" data-supp></div></div>
+      <div class="fire-row" data-split-row hidden><span class="fire-label">Split Full Auto<small>a 2nd target in the same 60° cone: bursts go 1st, 2nd, 1st</small></span><div class="fire-seg" data-split></div></div>
       <div class="fire-row" data-fan-row hidden><span class="fire-label">Fan the Hammer<small data-fan-note></small></span><div class="fire-seg" data-fan></div></div>
       <div class="fire-row" data-both-row hidden><span class="fire-label">Both Barrels<small data-both-note></small></span><div class="fire-seg" data-both></div></div>
       <div class="fire-row" data-auto-row hidden><span class="fire-label">Full Auto<small data-auto-note></small></span><div class="fire-seg" data-auto></div></div>
@@ -361,6 +363,24 @@ export function openFirePrompt(unitId) {
       node.querySelector("[data-auto-note]").textContent = `${g.auto.bursts} bursts of ${g.auto.rounds} · each its own To-Hit · no Aim${g.auto.recoveryFactor > 1 ? ` · Recovery ×${g.auto.recoveryFactor}` : ""}`;
       node.querySelector("[data-auto]").innerHTML = `<button type="button" data-fa="0" class="${pick.auto ? "" : "on"}">Single</button><button type="button" data-fa="1" class="${pick.auto ? "on" : ""}" ${g.canAuto ? "" : "disabled"}>Full Auto${g.canAuto ? "" : ` <small>needs ${g.auto.rounds} rounds</small>`}</button>`;
     } else pick.auto = false;
+    // Suppressing Fire: everyone in the 3-hex line toward the target.
+    const suppRow = node.querySelector("[data-supp-row]");
+    suppRow.hidden = !g.suppress;
+    if (g.suppress) {
+      if (g.mag < g.suppress.rounds) pick.suppress = false;
+      const line = plan.ok && plan.suppress ? plan.suppress.ids.map((id) => combat.unit(id).character.name).join(", ") : "";
+      node.querySelector("[data-supp-note]").textContent = `${g.suppress.rounds} rounds · a ${g.suppress.length}-hex line toward the target · each person Dodges; each miss is one hit${line ? ` · in the line: ${line}` : ""}`;
+      node.querySelector("[data-supp]").innerHTML = `<button type="button" data-sp="0" class="${pick.suppress ? "" : "on"}">Aimed</button><button type="button" data-sp="1" class="${pick.suppress ? "on" : ""}" ${g.mag >= g.suppress.rounds ? "" : "disabled"}>Suppress</button>`;
+    } else pick.suppress = false;
+    // Split Full Auto: a second target (only when Full Auto is on).
+    const splitRow = node.querySelector("[data-split-row]");
+    const others = fire.targets.filter((id) => id !== pick.targetId);
+    splitRow.hidden = !(g.split && pick.auto && others.length);
+    if (!splitRow.hidden) {
+      if (pick.second && !others.includes(pick.second)) pick.second = null;
+      node.querySelector("[data-split]").innerHTML = `<button type="button" data-sec="" class="${pick.second ? "" : "on"}">No</button>${others.map((id) => `<button type="button" data-sec="${escapeHtml(id)}" class="${pick.second === id ? "on" : ""}">${escapeHtml(combat.unit(id).character.name)}</button>`).join("")}`;
+    }
+    pick.targetIds = pick.auto && pick.second ? [pick.targetId, pick.second] : undefined;
     // Fan the Hammer (Peacemaker): empty the cylinder.
     const fanRow = node.querySelector("[data-fan-row]");
     fanRow.hidden = !g.fan;
@@ -410,14 +430,14 @@ export function openFirePrompt(unitId) {
     if (!plan.ok) { sum.innerHTML = `<div class="note">${escapeHtml(plan.error)}</div>`; return; }
     // The stopwatch at the top follows the choices (Aim, Draw, Reload).
     const top = node.querySelector("[data-prompt-timing]");
-    if (top) top.innerHTML = swRowHTML(plan.timing, `Fire Gun${plan.burst ? " · Burst" : ""}${plan.auto ? " · Full Auto" : ""}${plan.both ? " · Both Barrels" : ""}${plan.aims ? ` · Aim ×${plan.aims}` : ""}`);
+    if (top) top.innerHTML = swRowHTML(plan.timing, `Fire Gun${plan.burst ? " · Burst" : ""}${plan.auto ? " · Full Auto" : ""}${plan.both ? " · Both Barrels" : ""}${plan.fan ? " · Fan the Hammer" : ""}${plan.suppress ? " · Suppressing Fire" : ""}${plan.aims ? ` · Aim ×${plan.aims}` : ""}`);
     const pf = plan.profile;
     const T = plan.target.character;
     const phase = combat.effectivePhase(plan.target);
     const dodgeMod = (CONFIG.dodgeModifierByPhase[phase] ?? 0) + (combat.sprinting(plan.target, phase) ? SPRINT.dodge : 0); // Sprint: +2 while running
     const mods = pf.close
       ? `Up close (${pf.distance} away): fixed ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}, nothing else counts`
-      : [`Gun ${pf.mods.GUN}`, pf.mods.AIM ? `Aim +${pf.mods.AIM}` : "", pf.mods.TWO ? `Two hands +${pf.mods.TWO}` : "", pf.mods.ONE ? `One hand ${pf.mods.ONE}` : "", pf.mods.RNG ? `Range ${pf.mods.RNG} (${pf.between} hex between)` : "", pf.mods.HIGH ? `High ground +${pf.mods.HIGH}` : "", pf.mods.BURST ? `Burst +${pf.mods.BURST}` : "", pf.mods.PRONE ? `Prone target ${pf.mods.PRONE}` : "", pf.mods.BRACE ? `Fired prone +${pf.mods.BRACE}` : "", pf.mods.POINT ? `Point blank +${pf.mods.POINT}` : "", pf.mods.SPREAD ? `Spread +${pf.mods.SPREAD}` : "", pf.mods.CLOSE ? `Too close ${pf.mods.CLOSE}` : "", pf.mods.SAME ? `Same hex ${pf.mods.SAME}` : "", pf.mods.BOTH ? `Both barrels ${pf.mods.BOTH}` : "", pf.mods.FAN ? `Fan ${pf.mods.FAN}` : "", pf.mods.NOON ? `High Noon +${pf.mods.NOON}` : "", pf.mods.TRIPOD ? `Tripod +${pf.mods.TRIPOD}` : ""].filter(Boolean).join(" · ");
+      : [`Gun ${pf.mods.GUN}`, pf.mods.AIM ? `Aim +${pf.mods.AIM}` : "", pf.mods.TWO ? `Two hands +${pf.mods.TWO}` : "", pf.mods.ONE ? `One hand ${pf.mods.ONE}` : "", pf.mods.RNG ? `Range ${pf.mods.RNG} (${pf.between} hex between)` : "", pf.mods.HIGH ? `High ground +${pf.mods.HIGH}` : "", pf.mods.BURST ? `Burst +${pf.mods.BURST}` : "", pf.mods.PRONE ? `Prone target ${pf.mods.PRONE}` : "", pf.mods.BRACE ? (pf.mods.BRACE > 0 ? `Fired prone +${pf.mods.BRACE}` : `Not braced ${pf.mods.BRACE} (fire it prone)`) : "", pf.mods.POINT ? `Point blank +${pf.mods.POINT}` : "", pf.mods.SPREAD ? `Spread +${pf.mods.SPREAD}` : "", pf.mods.CLOSE ? `Too close ${pf.mods.CLOSE}` : "", pf.mods.SAME ? `Same hex ${pf.mods.SAME}` : "", pf.mods.BOTH ? `Both barrels ${pf.mods.BOTH}` : "", pf.mods.FAN ? `Fan ${pf.mods.FAN}` : "", pf.mods.NOON ? `High Noon +${pf.mods.NOON}` : "", pf.mods.TRIPOD ? `Tripod +${pf.mods.TRIPOD}` : ""].filter(Boolean).join(" · ");
     const t = plan.timing;
     const line = (a, b) => `<div class="line"><span>${escapeHtml(a)}</span><b>${escapeHtml(b)}</b></div>`;
     sum.innerHTML = line("To-Hit", `DEX ${diceText(attributeDice(c, "DEX"))}${pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)}` : ""} · keep 2 + Firearms ${c.skills.Firearms || 0} · ${mods} = ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}`)
@@ -461,6 +481,8 @@ export function openFirePrompt(unitId) {
         if (b.dataset.rel) pick.reload = b.dataset.rel === "1";
         if (b.dataset.bst) pick.burst = b.dataset.bst === "1";
         if (b.dataset.bb) pick.both = b.dataset.bb === "1";
+        if (b.dataset.sp) { pick.suppress = b.dataset.sp === "1"; if (pick.suppress) { pick.auto = false; pick.aims = 0; } }
+        if (b.dataset.sec !== undefined) pick.second = b.dataset.sec || null;
         if (b.dataset.fn) { pick.fan = b.dataset.fn === "1"; if (pick.fan) pick.aims = 0; }
         if (b.dataset.fa) { pick.auto = b.dataset.fa === "1"; if (pick.auto) pick.aims = 0; }
         update(node);

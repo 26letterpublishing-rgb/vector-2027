@@ -210,3 +210,34 @@ test("the Lance Rail Sniper shoots through walls and uses 2 rounds a shot", asyn
   for (let i = 0; i < 200 && combat.state.pending?.step !== "attack-exertion"; i++) combat.advance(0.1);
   assert.equal(combat.guns(unit)[0].item.mag, 1, "3 − 2");
 });
+
+test("Suppressing Fire hits the 3-hex line; split Full Auto shares bursts; the LMG needs bracing and slows you", async () => {
+  const { moveSpeed } = await import("../public/js/engine/rules.js");
+  const board = createBoard({ cols: 14, rows: 6 });
+  const john = makeDuelFighter({ id: "john", name: "John", team: "pc", rating: 5 });
+  const a = makeDuelFighter({ id: "a", name: "A", team: "npc", rating: 1 });
+  const b = makeDuelFighter({ id: "b", name: "B", team: "npc", rating: 1 });
+  const far = makeDuelFighter({ id: "far", name: "Far", team: "npc", rating: 1 });
+  john.karma = 1e6;
+  const speed = moveSpeed(john);
+  placeOrder(john, [{ id: "light-machine-gun", qty: 1 }, { id: "ammo-hvy", qty: 3 }], 0);
+  deliverDue(john, 1e12);
+  const combat = new Combat({ board, fighters: [john, a, b, far], rng: () => 0.5, freeForAll: true });
+  combat.place("john", { col: 1, row: 2 });
+  combat.place("a", { col: 2, row: 2 });
+  combat.place("b", { col: 3, row: 2 });
+  combat.place("far", { col: 7, row: 2 });
+  combat.begin();
+  assert.equal(moveSpeed(combat.unit("john").character), speed - 2, "−2 Move Speed while carried");
+  untilJohn(combat);
+  const unit = combat.unit("john");
+  const sup = combat.firePlan(unit, { targetId: "b", suppress: true });
+  assert.deepEqual(sup.suppress.ids.sort(), ["a", "b"], "the 3-hex line, not the one far away");
+  assert.equal(sup.profile.mods.BRACE, -4, "standing: not braced");
+  unit.prone = true;
+  assert.equal(combat.firePlan(unit, { targetId: "b" }).profile.mods.BRACE, undefined);
+  const split = combat.firePlan(unit, { targetId: "a", auto: true, targetIds: ["a", "b"] });
+  assert.deepEqual(split.split, ["a", "b"]);
+  assert.equal(combat.choose("john", { id: "fire", targetId: "a", auto: true, targetIds: ["a", "b"] }).ok, true);
+  assert.deepEqual(unit.action.burstTargets, ["a", "b", "a"]);
+});

@@ -1,6 +1,6 @@
 // Vector rules: derived stats, stopwatch timing, opposed rolls, damage.
 // Pure functions only. Every number comes from CONFIG or the character.
-import { CONFIG, ACTIONS, ATTRIBUTES, ALL_SKILLS, GUN_RULES } from "./config.js";
+import { CONFIG, ACTIONS, ATTRIBUTES, ALL_SKILLS, GUN_RULES, WEAPONS } from "./config.js";
 import { dicePoolForRating, largestDie, ratingForDice } from "./dice.js";
 
 // ---------- Characters ----------------------------------------------------
@@ -50,7 +50,13 @@ export function commandWindowSeconds(character) {
 }
 
 export function moveSpeed(character) {
-  return Math.ceil(attributeRating(character, "DEX") / 2) + skillLevel(character, "Athletics");
+  return Math.max(1, Math.ceil(attributeRating(character, "DEX") / 2) + skillLevel(character, "Athletics") + carrySpeedMod(character));
+}
+// Heavy guns slow you down while carried (holstered or on your back): the
+// Light Machine Gun −2, the Drum Auto-Shotgun −1 (Jason's sheet).
+export function carrySpeedMod(character) {
+  const carried = new Set(Object.values(character?.worn || {}));
+  return (character?.items || []).filter((i) => i.uid && carried.has(i.uid) && WEAPONS[i.weapon]?.moveMod).reduce((n, i) => n + WEAPONS[i.weapon].moveMod, 0);
 }
 
 // Lost Core ✕ marks: −1 each on To-Hit and Dodge. Each level of Resilience

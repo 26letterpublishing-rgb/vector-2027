@@ -23,6 +23,7 @@ import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilit
 import { checkTotal, damageSum } from "./dice.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear, lineOfSight, heightOf, neighbors } from "./terrain.js";
+import { straightHexes } from "./terrain.js";
 import { DOOR_SECONDS, hasWalls, crossings, addWall, removeWall, cutOpening, addRoom, nearestWall } from "./walls.js";
 import { armorTrack, hitArmor, ARMOR_SLOTS } from "./armor.js";
 import { wornArmor, holsteredGuns, ammoItem, wearItem, autoHolster, wornMech, loadMechRockets, grenadesOf, useGrenade } from "./shop.js";
@@ -420,6 +421,21 @@ export class Combat {
   coneFits(unit, targets, degrees = MECH_WEAPONS["mech-minigun"].coneDegrees) {
     const headings = targets.map((t) => headingDegrees(unit.pos, t.pos));
     return headings.every((a, i) => headings.every((b, j) => j <= i || turnBetween(a, b) <= degrees + 1e-6));
+  }
+
+  // Suppressing Fire's line: the 3 hexes from the shooter toward the target;
+  // everyone standing in them (that the gun can see) is shot at.
+  suppressLine(unit, target, w) {
+    const from = unit.pos;
+    const dx = target.pos.x - from.x, dy = target.pos.y - from.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const reach = SQRT3 * this.board.radius * w.suppress.length;
+    const far = { x: from.x + (dx / len) * reach, y: from.y + (dy / len) * reach };
+    const here = this.hexOf(unit);
+    const hexes = straightHexes(this.board, from, far).filter((h) => inBoard(this.board, h) && !sameHex(h, here)).slice(0, w.suppress.length);
+    const ids = this.others(unit.id).filter((u) => !u.defeated && u.pos && hexes.some((h) => sameHex(h, this.hexOf(u))) && this.sightTo(unit, u, w).clear).map((u) => u.id);
+    if (!ids.includes(target.id) && hexes.some((h) => sameHex(h, this.hexOf(target)))) ids.unshift(target.id);
+    return ids.length ? { hexes, ids } : null;
   }
 
   // ---------- On Fire (FIRE_RULES) ----------
@@ -1136,7 +1152,7 @@ export class Combat {
         twoHandBonus: g.weapon.twoHandBonus || 0, oneHandMod: g.weapon.oneHandMod || 0, burst: Boolean(g.weapon.burst), canBurst: Boolean(g.weapon.burst) && g.mag >= g.weapon.burst.rounds,
         auto: g.weapon.auto ? { ...g.weapon.auto } : null, canAuto: Boolean(g.weapon.auto) && g.mag >= g.weapon.auto.rounds, jammed: Boolean(g.item.jammed),
         fan: g.weapon.fan ? { ...g.weapon.fan } : null, highNoon: g.weapon.highNoon || 0,
-        both: g.weapon.both ? { ...g.weapon.both } : null, canBoth: Boolean(g.weapon.both) && g.mag >= 2, volley: g.weapon.volley ? { ...g.weapon.volley } : null, noAim: Boolean(g.weapon.noAim),
+        both: g.weapon.both ? { ...g.weapon.both } : null, split: g.weapon.split || 0, suppress: g.weapon.suppress ? { ...g.weapon.suppress } : null, canBoth: Boolean(g.weapon.both) && g.mag >= 2, volley: g.weapon.volley ? { ...g.weapon.volley } : null, noAim: Boolean(g.weapon.noAim),
         drawSeconds: drawSecondsOf(g.weapon), reloadSeconds: reloadSecondsOf(g.weapon, this.reloadRounds(unit, g)), reloadable: this.needsReload(unit, g), drawable: !g.drawn && this.freeHands(unit) >= (g.weapon.hands || 1),
       });
       const guns = weapons.filter((g) => g.weapon.kind === "gun" && !g.weapon.splash);
@@ -1299,13 +1315,26 @@ export class Combat {
     const close = closeRangeToHit(g.weapon, distance) != null;
     // Full Auto (Minigun-style bursts): needs a burst's rounds; no Aim.
     const auto = Boolean(choice.auto) && Boolean(g.weapon.auto) && g.mag >= g.weapon.auto.rounds;
+    // Full Auto split (Light Machine Gun): the bursts are shared between up to
+    // w.split targets that fit in one 60° cone (1st, 2nd, 1st), like the Minigun.
+    let split = null;
+    if (auto && g.weapon.split && Array.isArray(choice.targetIds) && choice.targetIds.length > 1) {
+      const ids = [...new Set([target.id, ...choice.targetIds])].slice(0, g.weapon.split);
+      if (ids.some((id) => !fire.targets.includes(id))) return { ok: false, error: "One of those targets isn't in sight." };
+      if (!this.coneFits(unit, ids.map((id) => this.unit(id)))) return { ok: false, error: "Those targets don't fit in one 60° cone: pick ones closer together." };
+      split = ids;
+    }
+    // Suppressing Fire (Chicago Typewriter, Light Machine Gun): a 3-hex line
+    // toward the target; everyone in it must Dodge, each failed Dodge one hit.
+    const suppress = !auto && Boolean(choice.suppress) && Boolean(g.weapon.suppress) && g.mag >= g.weapon.suppress.rounds ? this.suppressLine(unit, target, g.weapon) : null;
+    if (choice.suppress && g.weapon.suppress && !suppress) return { ok: false, error: g.mag < g.weapon.suppress.rounds ? `Suppressing Fire needs ${g.weapon.suppress.rounds} rounds.` : `No one is in the ${g.weapon.suppress.length}-hex line toward ${target.character.name}: they're too far.` };
     // Fan the Hammer (Peacemaker): empty the cylinder, every round its own To-Hit at −4.
-    const fan = !auto && Boolean(choice.fan) && Boolean(g.weapon.fan) && g.mag >= 2;
+    const fan = !auto && !suppress && Boolean(choice.fan) && Boolean(g.weapon.fan) && g.mag >= 2;
     // Both Barrels: both rounds at once (some only up close).
     const both = Boolean(choice.both) && Boolean(g.weapon.both) && g.mag >= 2 && (g.weapon.both.maxDistance == null || distance <= g.weapon.both.maxDistance);
     // Held Aim: Aims from the last shot at this target, if you haven't moved.
     const held = g.weapon.heldAim && unit.heldAim && unit.heldAim.uid === g.uid && unit.heldAim.targetId === target.id && sameHex(unit.heldAim.hex, this.hexOf(unit)) ? unit.heldAim.aims : 0;
-    const aims = canAim(unit.character) && !close && !auto && !fan && !g.weapon.noAim ? Math.min(GUN_RULES.maxAims - held, GUN_RULES.maxAims, Math.max(0, Math.floor(Number(choice.aims) || 0))) : 0;
+    const aims = canAim(unit.character) && !close && !auto && !fan && !suppress && !g.weapon.noAim ? Math.min(GUN_RULES.maxAims - held, GUN_RULES.maxAims, Math.max(0, Math.floor(Number(choice.aims) || 0))) : 0;
     const draw = !g.drawn;
     // High Noon (Big Iron): drawing and firing at once costs no draw time, +2 To-Hit.
     const noon = draw && Boolean(g.weapon.highNoon);
@@ -1314,8 +1343,8 @@ export class Combat {
     const reload = Boolean(choice.reload) && (ammoItem(unit.character, g.weapon.ammo)?.amount || 0) > 0;
     // Combat Rifle 3-Round Burst: needs 3 rounds in the magazine.
     const burst = !auto && Boolean(choice.burst) && Boolean(g.weapon.burst) && g.mag >= g.weapon.burst.rounds;
-    const used = fan ? g.mag : auto ? g.weapon.auto.rounds : burst ? g.weapon.burst.rounds : both ? 2 : g.weapon.roundsPerShot || 1;
-    const timing = gunTiming(unit.character, g.weapon, { aims, draw: draw && !noon, reload, burst, auto, fan, reloadRounds: this.reloadRounds(unit, g, used) });
+    const used = suppress ? g.weapon.suppress.rounds : fan ? g.mag : auto ? g.weapon.auto.rounds : burst ? g.weapon.burst.rounds : both ? 2 : g.weapon.roundsPerShot || 1;
+    const timing = gunTiming(unit.character, g.weapon, { aims, draw: draw && !noon, reload, burst, auto: auto || Boolean(suppress), fan, reloadRounds: this.reloadRounds(unit, g, used) });
     // Overheats (Whisper SMG): two Full Autos in a row add Recovery.
     if (auto && g.weapon.overheat && unit.lastAutoUid === g.uid) {
       timing.recovery.seconds += g.weapon.overheat;
@@ -1323,7 +1352,7 @@ export class Combat {
       timing.total += g.weapon.overheat;
     }
     const profile = this.gunProfile(unit.character, g.weapon, { aims: aims + held, twoHanded, distance, high: this.heightAdvantage(unit, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(unit.prone), tripod: unit.tripodUid === g.uid, fan, noon });
-    return { ok: true, gun: g, target, aims, heldAims: held, draw, twoHanded, reload, burst, auto, both, fan, noon, timing, profile, close };
+    return { ok: true, gun: g, target, aims, heldAims: held, draw, twoHanded, reload, burst, auto, both, fan, noon, split, suppress, timing, profile, close };
   }
 
   // Katana (melee weapon): { gunUid, targetId, twoHanded }. Two hands need
@@ -1580,6 +1609,9 @@ export class Combat {
     // Both Barrels: both rounds at once; the damage is rolled twice (two hits).
     const bothHit = both && w.both ? w.both.toHit || 0 : 0;
     if (bothHit) mods.BOTH = bothHit;
+    // Braced (Light Machine Gun): prone (or on a Tripod), or −4 To-Hit.
+    const unbraced = w.brace && !shooterProne ? w.brace : 0;
+    if (unbraced) mods.BRACE = unbraced;
     // Tripod: set up while prone, +5 To-Hit with that gun.
     const steady = tripod && shooterProne && w.tripod ? ATTACHMENTS.tripod.toHit : 0;
     if (steady) mods.TRIPOD = steady;
@@ -1590,7 +1622,7 @@ export class Combat {
     if (both && w.both) { base.damageDice = [...base.damageDice, ...base.damageDice]; base.splitHits = 2; }
     // Weapon effects carried to the hit (On Fire, Suppressed, knockback...).
     for (const key of ["fire", "ambush", "knockback", "critProne", "knockdown", "nonLethal", "piercing"]) if (w[key]) base[key] = w[key];
-    return { ...base, extraDice: aimDice(character, aims), aims, range, high, burst: Boolean(burstHit), modifier: bothHit + steady + fanHit + noonHit + w.toHit + aim + hand - range + Math.max(0, high) + burstHit + lowTarget + braced + point + (row?.toHit || 0) + tooClose + crowded, mods };
+    return { ...base, extraDice: aimDice(character, aims), aims, range, high, burst: Boolean(burstHit), modifier: bothHit + steady + fanHit + noonHit + unbraced + w.toHit + aim + hand - range + Math.max(0, high) + burstHit + lowTarget + braced + point + (row?.toHit || 0) + tooClose + crowded, mods };
   }
 
   // Katana: To-Hit DEX + Melee + the blade's +2 (+ high ground); damage its
@@ -1732,16 +1764,18 @@ export class Combat {
     } else if (choice.id === "fire") {
       const plan = this.firePlan(unit, choice);
       if (!plan.ok) return plan;
-      const { gun: g, target, aims, heldAims, draw, twoHanded, reload, burst, auto, both, fan, noon, timing } = plan;
+      const { gun: g, target, aims, heldAims, draw, twoHanded, reload, burst, auto, both, fan, noon, split, suppress, timing } = plan;
       unit.facing = headingDegrees(unit.pos, target.pos);
       // Full Auto: Execution is several bursts, each its own To-Hit (like the
       // Mech's Minigun). Akimbo pairs always fire a volley the same way.
-      const v = auto ? g.weapon.auto : fan ? { bursts: g.mag, rounds: 1 } : g.weapon.volley;
-      const bursts = v ? { auto: true, bursts: v.bursts, burstIndex: 0, burstTargets: Array(v.bursts).fill(target.id) } : {};
+      const v = suppress ? { bursts: suppress.ids.length } : auto ? g.weapon.auto : fan ? { bursts: g.mag, rounds: 1 } : g.weapon.volley;
+      // Who each burst goes at: split (1st, 2nd, 1st …), the line, or one target.
+      const order = suppress ? suppress.ids : split ? Array.from({ length: v.bursts }, (_, i) => split[i % split.length]) : Array(v?.bursts || 0).fill(target.id);
+      const bursts = v ? { auto: true, bursts: v.bursts, burstIndex: 0, burstTargets: order, ...(suppress ? { suppress: true } : {}), ...(split ? { targets: split } : {}) } : {};
       unit.action = { id: "fire", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, aims, heldAims, draw, twoHanded, reload, burst, both, fan, noon, ...bursts, timing: phaseSeconds(timing), detail: timing };
       unit.lastAutoUid = auto ? g.uid : null;
       unit.atb = 0;
-      const extras = [fan ? `Fan the Hammer, ${g.mag} shots` : "", noon ? "High Noon" : "", auto ? `Full Auto, ${g.weapon.auto.bursts} bursts` : g.weapon.volley ? `Akimbo, ${g.weapon.volley.bursts} shots` : "", both ? "Both Barrels" : "", heldAims ? `Held Aim ×${heldAims}` : "", burst ? "3-Round Burst" : "", draw ? "Draw" : "", aims ? `Aim ×${aims}` : "", twoHanded ? "two-handed" : "", reload ? "Reload" : ""].filter(Boolean);
+      const extras = [suppress ? `Suppressing Fire at ${suppress.ids.map((id) => this.unit(id).character.name).join(", ")}` : "", split ? `Full Auto split ${split.map((id) => this.unit(id).character.name).join(" / ")}` : "", fan ? `Fan the Hammer, ${g.mag} shots` : "", noon ? "High Noon" : "", auto ? `Full Auto, ${g.weapon.auto.bursts} bursts` : g.weapon.volley ? `Akimbo, ${g.weapon.volley.bursts} shots` : "", both ? "Both Barrels" : "", heldAims ? `Held Aim ×${heldAims}` : "", burst ? "3-Round Burst" : "", draw ? "Draw" : "", aims ? `Aim ×${aims}` : "", twoHanded ? "two-handed" : "", reload ? "Reload" : ""].filter(Boolean);
       this.log(`${unit.character.name} → Fire ${g.weapon.name} → ${target.character.name}${extras.length ? ` (${extras.join(", ")})` : ""}`, {
         kind: "action", unitId,
         detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s · ${g.mag}/${g.weapon.magazine} in the magazine`],
@@ -2200,7 +2234,7 @@ export class Combat {
       // The shot is fired: one round leaves the magazine (three for a burst,
       // a Full Auto burst's own number).
       const burst = Boolean(a.burst && g.weapon.burst && g.mag >= g.weapon.burst.rounds);
-      const v = a.fan ? { rounds: 1 } : a.auto ? (g.weapon.auto && !g.weapon.volley ? g.weapon.auto : g.weapon.volley || g.weapon.auto) : null;
+      const v = a.suppress ? { rounds: (a.burstIndex || 0) === 0 ? g.weapon.suppress.rounds : 0 } : a.fan ? { rounds: 1 } : a.auto ? (g.weapon.auto && !g.weapon.volley ? g.weapon.auto : g.weapon.volley || g.weapon.auto) : null;
       const auto = Boolean(v);
       const both = Boolean(a.both && g.weapon.both && g.mag >= 2);
       g.item.mag = Math.max(0, g.mag - (auto ? v.rounds : burst ? g.weapon.burst.rounds : both ? 2 : g.weapon.roundsPerShot || 1));
@@ -2435,7 +2469,7 @@ export class Combat {
         if (pf.mods.HIGH) parts.push(`high ground ${signed(pf.mods.HIGH)}`);
         if (pf.mods.BURST) parts.push(`3-round burst ${signed(pf.mods.BURST)}`);
         if (pf.mods.PRONE) parts.push(`prone target ${signed(pf.mods.PRONE)}`);
-        if (pf.mods.BRACE) parts.push(`fired prone ${signed(pf.mods.BRACE)}`);
+        if (pf.mods.BRACE) parts.push(`${pf.mods.BRACE > 0 ? "fired prone" : "not braced (fire it prone)"} ${signed(pf.mods.BRACE)}`);
         if (pf.mods.POINT) parts.push(`point blank (1 hex) ${signed(pf.mods.POINT)}`);
         if (pf.mods.SAME) parts.push(`same hex ${signed(pf.mods.SAME)}`);
         if (pf.mods.BOTH) parts.push(`both barrels ${signed(pf.mods.BOTH)}`);
