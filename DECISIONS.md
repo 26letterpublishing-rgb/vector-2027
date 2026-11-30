@@ -3335,3 +3335,21 @@ rerolls still work.
   Shortcut, Afterburner…) are "just placeholders. actual class abilities
   will be heavily roleplay based." They are not in the game. Shorthand
   chart: `../Class and Race Ability Chart.jpg`.
+
+## Cart Mart pictures from Marketplace Art (2026-11-30)
+- Codex drew the shop pictures from "Sprite List for Codex.md" into
+  `../Marketplace Art/` (512 × 512, with `Marketplace Art Status.csv`).
+  174 of 184 were made. 10 were blocked by its image generator and keep
+  their drawn picture: Rocket Launcher, Lever-Action Shotgun, Coach Gun,
+  Hushpuppy, Hand Cannon, Featherweight Magnum, Takedown Rifle, Light
+  Machine Gun, Drum Auto-Shotgun, Brass Knuckles.
+- Jason: "yes" (connect them). The game uses 256 × 256 copies in
+  `public/assets/items/<art id>.png` (7.6 MB); `ui/itempictures.js` lists
+  them. Adding a picture = drop the file in and add its id to the list.
+- Colour choices tint only the picture's grey and black parts, so wood
+  stocks, coloured trim and the dark outline stay as drawn. The picture's
+  average grey becomes exactly the chosen colour; Camo gets spots, Rainbow
+  stripes. Worked out once per item and colour in the browser and cached.
+  Items with no colour choice (ammo, everyday items) show the picture as is.
+- Earlier Codex said 47 guns would be blank cases; the final set has real
+  guns (checked by eye: My First Glock, Chicago Typewriter, M2911...).

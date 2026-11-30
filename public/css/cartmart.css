@@ -335,6 +335,10 @@ body.reduced .cm-deliv-drone, body.reduced .cm-deliv-box, body.reduced .cm-tethe
 .cm-new { position: absolute; right: 6px; top: 6px; padding: 2px 8px; border-radius: 999px; background: #ffd23f; color: #5a3b00; font: 900 11px Arial, sans-serif; letter-spacing: .04em; transform: rotate(6deg); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
 /* Everyday items: emoji pictures */
 .cm-art-emoji { display: grid; place-items: center; font-size: 56px; line-height: 1; }
+/* Real item pictures (assets/items/): square, kept whole inside each slot. */
+img.cm-art-img { display: block; height: auto; aspect-ratio: 1; object-fit: contain; margin: 0 auto; transition: opacity .15s; }
+.cm-card-art img.cm-art-img { width: auto; height: 110px; max-width: 78%; }
+img.cm-art-img.tinting { opacity: 0; }
 /* Everything / Personalized */
 .cm-personal { display: flex; gap: 0; margin: 0 10px 8px; border: 2px solid var(--cm-navy2); border-radius: 999px; overflow: hidden; width: max-content; }
 .cm-personal button { border: 0; background: #fff; color: var(--cm-navy2); font-weight: 800; padding: 6px 16px; cursor: pointer; }

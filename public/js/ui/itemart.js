@@ -3,6 +3,99 @@
 // base colour, a darker shade for edges and a lighter one for shine, worked
 // out from the colour. Camo colours get camo spots.
 import { colorHex } from "../engine/shop.js";
+import { ITEM_PICTURES } from "./itempictures.js";
+
+// ---------- Real pictures (Marketplace Art, 2026-11-30) ----------
+// An item with a picture in assets/items/ shows it; anything else keeps its
+// drawn SVG below. Colour choices tint only the picture's grey and black
+// parts (Jason's plan: "gray-metal bodies so the game tints only the gray
+// parts"), so wood stocks, coloured trim and the dark outline stay as drawn.
+// The tint is worked out once per item and colour in a canvas and cached.
+const PICTURE_DIR = "assets/items/";
+const tinted = new Map(); // "art|Colour" -> data URL, "pending" or "failed"
+
+function rgbOf(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function hslRgb(h, s, l) {
+  const k = (n) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return [f(0) * 255, f(8) * 255, f(4) * 255];
+}
+// The colour a pixel at (x, y) becomes, before shading.
+function targetAt(colorName, x, y, size) {
+  if (colorName === "Rainbow") return hslRgb((x / size) * 300, 0.85, 0.55);
+  const base = rgbOf(colorHex(colorName));
+  if (!/camo/i.test(colorName)) return base;
+  const spots = colorName === "Grey Camo" ? ["#5f655d", "#a3a89f", "#3f433e"] : ["#3d4a26", "#8a7a4a", "#26301a"];
+  const v = Math.sin(x * 0.09 + Math.sin(y * 0.05) * 2.2) + Math.sin(y * 0.08 + Math.sin(x * 0.06) * 2.4);
+  return v > 1.1 ? rgbOf(spots[0]) : v < -1.2 ? rgbOf(spots[2]) : v > 0.4 && v < 0.7 ? rgbOf(spots[1]) : base;
+}
+
+function tintPicture(src, colorName) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const size = img.naturalWidth || 256;
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = size;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, size, size);
+      const data = ctx.getImageData(0, 0, size, size);
+      const p = data.data;
+      const lum = (i) => (0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]) / 255;
+      const greyish = (i) => p[i + 3] > 40 && Math.max(p[i], p[i + 1], p[i + 2]) - Math.min(p[i], p[i + 1], p[i + 2]) < 30 && lum(i) > 0.1;
+      // The picture's average grey becomes exactly the chosen colour.
+      let sum = 0, count = 0;
+      for (let i = 0; i < p.length; i += 4) if (greyish(i)) { sum += lum(i); count += 1; }
+      const ref = count ? Math.min(0.85, Math.max(0.15, sum / count)) : 0.5;
+      for (let i = 0; i < p.length; i += 4) {
+        if (!greyish(i)) continue;
+        const L = lum(i);
+        const px = (i / 4) % size;
+        const t = targetAt(colorName, px, Math.floor(i / 4 / size), size);
+        for (let c = 0; c < 3; c += 1) {
+          p[i + c] = L <= ref ? t[c] * (L / ref) : t[c] + (255 - t[c]) * ((L - ref) / (1 - ref));
+        }
+      }
+      ctx.putImageData(data, 0, 0);
+      resolve(canvas.toDataURL("image/png"));
+    };
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+function startTint(key, src, colorName) {
+  if (tinted.has(key) || typeof document === "undefined") return;
+  tinted.set(key, "pending");
+  const show = (url) => {
+    for (const el of document.querySelectorAll("img[data-tint-key]")) {
+      if (el.dataset.tintKey !== key) continue;
+      if (url) el.src = url;
+      el.classList.remove("tinting");
+    }
+  };
+  tintPicture(src, colorName)
+    .then((url) => { tinted.set(key, url); show(url); })
+    .catch(() => { tinted.set(key, "failed"); show(null); });
+}
+
+function pictureHTML(item, colorName) {
+  const src = `${PICTURE_DIR}${item.art}.png`;
+  const tag = (url, extra = "") => `<img class="cm-art cm-art-img${extra}" src="${url}" alt="" draggable="false" decoding="async"`;
+  const color = item.colors?.length ? colorName || item.colors[0] : null;
+  if (!color || typeof document === "undefined") return `${tag(src)}>`;
+  const key = `${item.art}|${color}`;
+  const done = tinted.get(key);
+  if (done && done.startsWith("data:")) return `${tag(done)}>`;
+  if (done === "failed") return `${tag(src)}>`;
+  startTint(key, src, color);
+  return `${tag(src, " tinting")} data-tint-key="${key.replace(/"/g, "")}">`;
+}
+export const hasPicture = (item) => Boolean(item && ITEM_PICTURES.has(item.art));
 
 function mix(hex, amount) {
   // amount > 0 lightens toward white, < 0 darkens toward black
@@ -574,6 +667,7 @@ function grenadeArt({ body, dark, shape = "egg", band = null, label = "", grid =
 // The picture for a catalog item in a colour (defaults to its first colour).
 export function itemArt(item, colorName) {
   if (!item) return `<div class="cm-art cm-art-box">📦</div>`;
+  if (hasPicture(item)) return pictureHTML(item, colorName);
   const color = colorName || item.colors?.[0];
   // Everyday items: an emoji picture for now (Jason plans real art later).
   if (item.emoji && !DRAW[item.art]) return `<div class="cm-art cm-art-emoji" aria-hidden="true">${item.emoji}</div>`;
