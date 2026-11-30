@@ -81,6 +81,7 @@ export function actionsHTML(c) {
           <small>Second hand runs at real speed and pauses where the punch lands.</small></div></div>
       ${phaseMathHTML(c, "preparation")}${phaseMathHTML(c, "execution")}${phaseMathHTML(c, "recovery")}
       ${tier >= 4 ? `<small>Each Attribute level above 1 is worth ${CONFIG.phaseReduction.pointsPerAttributeLevel} points and each Skill level above 1 is worth ${CONFIG.phaseReduction.pointsPerSkillLevel}. Every point takes the same share off every phase, Punch and guns alike: ${CONFIG.phaseReduction.benchmarkPoints} points take 99.5% off (1.99s of a 2s phase). No phase goes below ${fmt(CONFIG.phaseReduction.minimumSeconds, 2)}s.</small>` : ""}</div>
+    ${moveCardHTML(c)}
     ${weaponCardsHTML(c)}
     ${otherActionsHTML(c)}
     ${customStrikesHTML(c)}
@@ -148,25 +149,42 @@ export function weaponCardsHTML(c) {
   }).join("");
 }
 
-// The other combat options and what they cost.
+// Move (Jason, 2026-11-29): its own card with a stopwatch, like Punch.
+export function moveCardHTML(c) {
+  const speed = moveSpeed(c);
+  const perHex = CONFIG.secondsPerMoveSpeed / speed;
+  return `<div class="vital"><div class="vital-head"><strong>Move</strong><span>${fmt(perHex, 2)}s per hex</span></div>
+      <div class="punch-demo"><svg viewBox="0 -22 100 122" data-vital="move"></svg>
+        <div class="rows">
+          <div>Move Speed <b>${speed}</b></div>
+          <div>One hex <b>${fmt(perHex, 2)}s</b></div>
+          <small>Tap Move, then a hex: in a straight line or around walls. The stopwatch shows one hex.</small></div></div></div>`;
+}
+
+// The other combat options and what they cost. Only what this character can
+// actually do (Jason, 2026-11-29): Hold after the first Milestone, Armor once
+// they own some, Draw and Reload with a gun, Prone and Tackle when unlocked.
 export function otherActionsHTML(c) {
   const hasGun = (c.items || []).some((i) => i.weapon && WEAPONS[i.weapon]);
+  const hasArmor = (c.items || []).some((i) => i.uid && Array.isArray(i.points) && i.points.length && !i.weapon && !i.mech);
   const rows = [
-    `<div>Move <b>Move Speed ${moveSpeed(c)}</b><small class="calc">${CONFIG.secondsPerMoveSpeed}s per ${moveSpeed(c)} hexes, in a straight line or around walls.</small></div>`,
     hasGun ? `<div>Draw <b>${GUN_RULES.drawSeconds}s (UltraLight 0.25s) · counts as Recovery</b><small class="calc">Get a holstered gun into your hand early, so Fire Gun skips the draw time.</small></div>` : "",
     hasGun ? `<div>Reload <b>${GUN_RULES.reloadSeconds}s · counts as Recovery</b><small class="calc">Or tick "Reload after" when you fire to add it to that shot's Recovery.</small></div>` : "",
-    `<div>Hold <b>wait at ${CONFIG.holdDecisionPercent}%</b><small class="calc">Let others act first; End Hold to choose.</small></div>`,
-    `<div>Armor <b>${armorSeconds(c)}s per piece mid-fight · counts as Recovery</b><small class="calc">Put on or take off armor from the Equipment tab on your turn. Instant between fights.</small></div>`,
+    c.holdLocked ? "" : `<div>Hold <b>wait at ${CONFIG.holdDecisionPercent}%</b><small class="calc">Let others act first; End Hold to choose.</small></div>`,
+    hasArmor ? `<div>Armor <b>${armorSeconds(c)}s per piece mid-fight · counts as Recovery</b><small class="calc">Put on or take off armor from the Equipment tab on your turn. Instant between fights.</small></div>` : "",
     attributeRating(c, "DEX") >= PRONE_RULES.unlockDEX ? `<div>Prone <b>${PRONE_RULES.dropSeconds}s · counts as Recovery</b><small class="calc">Lie down: shots from ${PRONE_RULES.gunMinDistance}+ hexes get ${PRONE_RULES.gunToHit} To-Hit on you; Melee gets −${-TACKLE_RULES.proneMeleeDefense} to your Defense. Stand Up (${TACKLE_RULES.standSeconds}s) before moving.</small></div>` : "",
     skillLevel(c, TACKLE_RULES.needsSkill) >= TACKLE_RULES.needsLevel ? (() => { const t = actionTiming(c, "tackle"); return `<div>Wrestle · Tackle <b>${fmt(t.total, 1)}s · STR + Brawn vs DEX + Composure</b><small class="calc">Same hex. Win: you both go prone, both interrupted. Critical: only they go down. They can spend ${TACKLE_RULES.poiseCost} Poise to cancel it.</small></div>`; })() : "",
-  ].filter(Boolean).join("");
-  return `<div class="vital"><div class="vital-head"><strong>Other actions</strong><span>${hasGun ? "Move · Draw · Reload · Hold" : "Move · Hold"}</span></div><div class="rows">${rows}</div></div>`;
+  ].filter(Boolean);
+  if (!rows.length) return "";
+  return `<div class="vital"><div class="vital-head"><strong>Other actions</strong></div><div class="rows">${rows.join("")}</div></div>`;
 }
 
 // Abilities chosen at milestones, each as a card in its Attribute's colour.
 export function abilitiesHTML(c) {
   const list = c.abilities || [];
   const waiting = c.pendingMilestones?.length || 0;
+  // Not shown until there's an Ability (or a Milestone reward to choose).
+  if (!list.length && !waiting) return "";
   const card = (a) => {
     const info = abilityInfo(a.id || a.name);
     const color = ATTRIBUTE_COLORS[info.attr] || "#9fb3a8";

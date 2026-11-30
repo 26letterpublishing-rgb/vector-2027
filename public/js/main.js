@@ -1008,7 +1008,7 @@ function decisionHTML(unit) {
     <div class="turn-row"><span class="prompt">${escapeHtml(unit.character.name)} · choose an action</span><span class="secs" data-live="cmd">${p.commandTotal == null ? "no limit" : ""}</span></div>
     <div class="turn-line" data-live="cmdline"><div></div></div>
     <div class="sw-row" data-preview-row data-unit="${escapeHtml(unit.id)}" data-shown="${previewId}">${previewRowHTML(unit, previewId)}</div>
-    <div class="action-row">${buttons}${app.holdArmed
+    <div class="action-row">${buttons}${unit.character.holdLocked ? "" : app.holdArmed
       ? actButton({ cls: "hold-armed", attrs: `data-hold title="Tap again to Hold"`, name: "Tap again", time: "to Hold", dial: "background:#f5a742" })
       : actButton({ attrs: `data-hold title="Wait at ${CONFIG.holdDecisionPercent}% and let others act"`, name: "Hold", time: `wait at ${CONFIG.holdDecisionPercent}%`, dial: "background:#2a3a30" })}</div>
     <div class="hint">${hint}</div>`;
@@ -1558,6 +1558,14 @@ function updateVitals(now) {
   const frame = walking ? [0, 2, 0, 1][Math.floor((mT * 1000) / 250) % 4] : 0;
   q("walker")?.setAttribute("transform", `translate(${x.toFixed(1)} ${DEMO_HEX_R + 3})`);
   q("walkerFrame")?.setAttribute("viewBox", `${64 * frame} 0 64 64`);
+  // Move: one hex, then a pause, repeating.
+  const mv = q("move");
+  if (mv) {
+    const hex = CONFIG.secondsPerMoveSpeed / Math.max(0.1, moveSpeed(c));
+    const prep = ACTIONS.move.phases.preparation.base;
+    const mLoop = t % (prep + hex + 0.7);
+    mv.innerHTML = stopwatchSVG({ timing: { preparation: prep, execution: hex, recovery: 0 }, elapsed: Math.min(prep + hex, mLoop), label: "MOVE", wipe: false });
+  }
   // Punch: second hand sweeps the whole action, pauses, repeats.
   const punch = actionTiming(c, "punch");
   const total = punch.total;

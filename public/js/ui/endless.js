@@ -27,6 +27,7 @@ export function newEndless() {
     if (!skills.includes(s)) skills.push(s);
   }
   const c = createCharacter({ id: "endless", name: pick(NAMES), race: pick(RACES), className: pick(CLASSES), skills });
+  delete c.holdLocked; // Hold waits for a Milestone only in a campaign
   // Like a focused player: two Attributes the character already shows.
   const shown = ATTRIBUTES.filter((k) => c.attributes[k].visible).sort(() => Math.random() - 0.5);
   const focus = shown.slice(0, 2);

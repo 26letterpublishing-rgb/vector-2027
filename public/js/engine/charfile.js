@@ -143,6 +143,8 @@ export function cleanCharacter(raw) {
       return item;
     });
   if (items.length) c.items = items;
+  if (raw.holdLocked) c.holdLocked = true;
+  if (Number.isInteger(raw.holdUnlockedAt)) c.holdUnlockedAt = raw.holdUnlockedAt;
   // What's worn: only real wearables, each in its own slot.
   const worn = {};
   for (const slot of ARMOR_SLOTS) {

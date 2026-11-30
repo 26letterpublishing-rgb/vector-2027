@@ -183,6 +183,11 @@ export function renderSheet() {
   $("sheetBody").querySelector("[data-shop]")?.addEventListener("click", openShop);
   $("sheetBody").querySelectorAll("[data-wear]").forEach((b) => b.addEventListener("click", () => changeArmor(b.dataset.slot, b.dataset.wear)));
   $("sheetBody").querySelectorAll("[data-unwear]").forEach((b) => b.addEventListener("click", () => changeArmor(b.dataset.unwear, null)));
+  // HP: tap to show (or hide) Threshold and Core penalty.
+  const hpBox = $("sheetBody").querySelector("[data-hp-toggle]");
+  const toggleHp = () => { app.hpOpen = !app.hpOpen; renderSheet(); };
+  hpBox?.addEventListener("click", toggleHp);
+  hpBox?.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleHp(); } });
   $("sheetBody").querySelectorAll("[data-repair]").forEach((b) => b.addEventListener("click", () => repairGear(b.dataset.repair)));
   $("sheetBody").querySelectorAll("[data-attach]").forEach((b) => b.addEventListener("click", () => changeAttachment(b.dataset.attach, b.dataset.att, false)));
   $("sheetBody").querySelectorAll("[data-detach]").forEach((b) => b.addEventListener("click", () => changeAttachment(b.dataset.detach, b.dataset.att, true)));

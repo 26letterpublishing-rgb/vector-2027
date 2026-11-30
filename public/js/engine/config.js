@@ -973,6 +973,12 @@ export const PRONE_RULES = { unlockDEX: 3, dropSeconds: 1, gunMinDistance: 3, gu
 // Options shown beside a defeated (prone) character in the same hex.
 export const PRONE_ACTIONS = ["Carry Body", "Loot"];
 
+// What a player's own sheet shows by INT Rating (Jason, 2026-11-29: "the
+// vitals tab shows too much information for a character of INT1"). Below
+// these, the box (or its text) isn't shown. The GM and Explore Features see
+// everything.
+export const SHEET_REVEAL = { moveText: 3, exertion: 3, decision: 4, command: 4, hpText: 5 };
+
 export const ATTRIBUTES = ["STR", "DEX", "HTH", "WIL", "INT", "PER", "CHA", "REA"];
 export const ATTRIBUTE_NAMES = {
   STR: "Strength", DEX: "Dexterity", HTH: "Health", WIL: "Willpower",

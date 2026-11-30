@@ -267,6 +267,8 @@ export class LobbyHost {
       for (const p of this.players) this.send({ type: "message", text }, p.id);
     }
     for (const c of Object.values(this.characters)) {
+      // The first Milestone unlocks Hold (its unlock card shows on the phone).
+      if (c.holdLocked) { delete c.holdLocked; c.holdUnlockedAt = n; }
       // Not offered twice: Abilities waiting in an earlier, unanswered milestone stay out.
       // (Left out of the draw, but not counted as owned: an Ability that
       // needs one of them, like Quick Aim II, can't be offered yet.)

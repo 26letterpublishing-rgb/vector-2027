@@ -4,7 +4,7 @@
 import { attributeOptions } from "../engine/advancement.js";
 import { armorTrack } from "../engine/armor.js";
 import { fmt } from "../engine/combat.js";
-import { ATTRIBUTES, CONFIG } from "../engine/config.js";
+import { ATTRIBUTES, CONFIG, SHEET_REVEAL } from "../engine/config.js";
 import { skillFamily } from "../engine/creation.js";
 import { ratingForDice } from "../engine/dice.js";
 import { MAX_TIER, insightTier } from "../engine/insight.js";
@@ -14,7 +14,7 @@ import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
 import { armorChipsHTML } from "../ui/cartmart.js";
 import { markIconSVG } from "../ui/rings.js";
 import { attrNum } from "./actionstab.js";
-import { $, combat, guest, lobbyClient, map } from "../main.js";
+import { $, app, combat, guest, lobbyClient, map } from "../main.js";
 // ---------- Vitals tab: live demonstrations at the character's real timings ----------
 export const DEMO_HEX_R = 17;
 export const DEMO_HEXES = 10;
@@ -103,36 +103,57 @@ export function vitalsHTML(c) {
   const armorBlock = armor.length
     ? `<div class="vital"><div class="vital-head"><strong>Armor</strong><span>${armorIntact} of ${armor.length} intact</span></div>
       <div class="armor-track">${armorChipsHTML(armor, { broken: true })}</div>
-      ${calc("Hits meet your armor first: Chest, then Arms and Legs (Shields △ first, then Shells □), then Head. □ Shell: a hit below its number is absorbed; at or above, it breaks and the rest carries on. △ Shield: at or above, it breaks and stops the rest of the hit. Broken armor stays broken until repaired.")}</div>`
+      ${viewerInt(c) >= SHEET_REVEAL.hpText ? calc("Hits meet your armor first: Chest, then Arms and Legs (Shields △ first, then Shells □), then Head. □ Shell: a hit below its number is absorbed; at or above, it breaks and the rest carries on. △ Shield: at or above, it breaks and stops the rest of the hit. Broken armor stays broken until repaired.") : ""}</div>`
     : "";
-  return `${armorBlock}
-    <div class="vital"><div class="vital-head"><strong>HP</strong><span>${c.hp.stability} ○ · ${c.hp.core} ✕</span></div>
-      <div class="marks">${marks}</div>
-      ${calc(`${CONFIG.stabilityMarks} Stability ○ and ${CONFIG.coreMarks} Core ✕. ${lostS || lostC ? `Lost: ${lostS} ○, ${lostC} ✕.` : "None lost."} Lost marks stay lost from fight to fight until you rest.`)}</div>
-    <div class="vital">${thresholdBlock}</div>
-    <div class="vital"><div class="vital-head"><strong>Core penalty</strong><span>${corePenalty(c) ? `−${corePenalty(c)}` : "none"}</span></div>
+  // INT reveals the sheet (SHEET_REVEAL; Jason, 2026-11-29): a low-INT player
+  // sees the HP marks, Move and little else. The GM and Explore see it all.
+  const int = viewerInt(c);
+  const shows = (key) => int >= SHEET_REVEAL[key];
+  // HP: Threshold and Core penalty live here, behind a tap (the text fades
+  // out after 2 lines until it's opened).
+  const thresholdText = thresholdBlock.replace(/^\s*<div class="vital-head">[\s\S]*?<\/div>/, "");
+  const hpMore = `${calc(`${CONFIG.stabilityMarks} Stability ○ and ${CONFIG.coreMarks} Core ✕. ${lostS || lostC ? `Lost: ${lostS} ○, ${lostC} ✕.` : "None lost."} Lost marks stay lost from fight to fight until you rest.`)}
+      <div class="hp-sub"><b>Threshold</b> <span>${hthShown ? `${attrNum("HTH", threshold)} damage per mark` : "1 damage per mark"}</span></div>${thresholdText}
+      <div class="hp-sub"><b>Core penalty</b> <span>${corePenalty(c) ? `−${corePenalty(c)}` : "none"}</span></div>
       ${calc(`Lost ✕ Core marks make your To-Hit and Dodge rolls worse (damage rolls aren't affected). Spending any Exertion on a roll also ignores it for that roll.${at(1, ` ${feeds("Resilience")} cancels some of it.`)}`)}
-      ${at(2, calc(`−1 for each lost ✕, minus 1 for each level of Resilience, never below 0. Now: ${lostC} lost ✕ − Resilience ${attrNum("HTH", resilience)} = <b>−${corePenalty(c)}</b>.`))}</div>
-    <div class="vital"><div class="vital-head"><strong>Exertion</strong><span>${c.exertion.current}/${c.exertion.max}</span></div>
+      ${at(2, calc(`−1 for each lost ✕, minus 1 for each level of Resilience, never below 0. Now: ${lostC} lost ✕ − Resilience ${attrNum("HTH", resilience)} = <b>−${corePenalty(c)}</b>.`))}`;
+  const hpBox = shows("hpText")
+    ? `<div class="vital hp-vital ${app.hpOpen ? "open" : ""}" data-hp-toggle role="button" tabindex="0" aria-expanded="${Boolean(app.hpOpen)}"><div class="vital-head"><strong>HP</strong><span>${c.hp.stability} ○ · ${c.hp.core} ✕</span></div>
+      <div class="marks">${marks}</div>
+      <div class="hp-more">${hpMore}</div>${app.hpOpen ? "" : `<small class="hp-more-hint">tap for more</small>`}</div>`
+    : `<div class="vital"><div class="vital-head"><strong>HP</strong></div><div class="marks">${marks}</div></div>`;
+  const exertionBox = shows("exertion") ? `<div class="vital"><div class="vital-head"><strong>Exertion</strong><span>${c.exertion.current}/${c.exertion.max}</span></div>
       <div class="exertion-meter" aria-label="Exertion ${c.exertion.current} of ${c.exertion.max}">${exertionMeterHTML(c.exertion.current, c.exertion.max)}</div>
-      ${calc(`${exertionMath}Each point adds a d12 to a To-Hit or Dodge roll, or ignores the Core penalty. Spent Exertion stays spent until you rest.`)}</div>
-    <div class="vital"><div class="vital-head"><strong>Decision speed</strong><span>fills in ${fmt(fillSeconds, 1)}s</span></div>
+      ${calc(`${exertionMath}Each point adds a d12 to a To-Hit or Dodge roll, or ignores the Core penalty. Spent Exertion stays spent until you rest.`)}</div>` : "";
+  const decisionBox = shows("decision") ? `<div class="vital"><div class="vital-head"><strong>Decision speed</strong><span>fills in ${fmt(fillSeconds, 1)}s</span></div>
       <div class="vital-meter fill"><div data-vital="decision"></div><span class="readout" data-vital="decisionText"></span></div>
       ${calc(`How long until you can act again. Shown at real speed.${at(1, ` ${feeds("REA", "Initiative")}`)}${at(3, ` One more point of REA or Initiative → ${fmt(nextFill, 2)}s.`)}`)}
-      ${at(5, calc(`fill = ${scale} × (REA ${attrNum("REA", rea)} + Initiative ${attrNum("INT", init)} + ${offset})<sup>−${power}</sup> = ${fmt(fillSeconds, 2)}s, never under ${fmt(minimumSeconds, 1)}s.`))}</div>
-    <div class="vital"><div class="vital-head"><strong>Command Window</strong><span>${c.team === "pc" ? `${command}s to choose` : "GM: no limit"}</span></div>
+      ${at(5, calc(`fill = ${scale} × (REA ${attrNum("REA", rea)} + Initiative ${attrNum("INT", init)} + ${offset})<sup>−${power}</sup> = ${fmt(fillSeconds, 2)}s, never under ${fmt(minimumSeconds, 1)}s.`))}</div>` : "";
+  const commandBox = shows("command") ? `<div class="vital"><div class="vital-head"><strong>Command Window</strong><span>${c.team === "pc" ? `${command}s to choose` : "GM: no limit"}</span></div>
       ${c.team === "pc" ? `<div class="vital-meter drain"><div data-vital="command"></div><span class="readout" data-vital="commandText"></span></div>` : ""}
       ${calc(c.team === "pc"
         ? `Your time to choose on your turn. If it runs out, everyone else starts moving again at 0.2× speed, and at the next event you lose your turn. Shown at real speed.${at(1, ` ${feeds("INT", "Awareness")}`)}`
         : "Only player characters have a Command Window. The GM's NPCs wait as long as the GM needs.")}
       ${c.team === "pc" && cwBonus ? calc(`Includes the GM's bonus: +${cwBonus}s for every PC.`) : ""}
-      ${c.team === "pc" ? at(2, calc(`INT ${attrNum("INT", intR)} × ${CONFIG.commandWindow.attributeWeight} + Awareness ${attrNum("PER", aware)} × ${CONFIG.commandWindow.skillWeight}${cwBonus ? ` + GM bonus ${cwBonus}` : ""} = ${command}s.`)) : ""}</div>
-    <div class="vital"><div class="vital-head"><strong>Move Speed ${speed}</strong><span>${fmt(CONFIG.secondsPerMoveSpeed / speed, 2)}s per hex</span></div>
+      ${c.team === "pc" ? at(2, calc(`INT ${attrNum("INT", intR)} × ${CONFIG.commandWindow.attributeWeight} + Awareness ${attrNum("PER", aware)} × ${CONFIG.commandWindow.skillWeight}${cwBonus ? ` + GM bonus ${cwBonus}` : ""} = ${command}s.`)) : ""}</div>` : "";
+  const moveText = shows("moveText");
+  return `${armorBlock}
+    ${hpBox}
+    ${exertionBox}
+    ${decisionBox}
+    ${commandBox}
+    <div class="vital"><div class="vital-head"><strong>Move Speed${moveText ? ` ${speed}` : ""}</strong>${moveText ? `<span>${fmt(CONFIG.secondsPerMoveSpeed / speed, 2)}s per hex</span>` : ""}</div>
       <svg class="move-demo" viewBox="0 0 ${rowW.toFixed(1)} ${DEMO_HEX_R * 2 + 6}">${hexes}
         <g data-vital="walker"><g transform="rotate(0)"><svg x="-14" y="-14" width="28" height="28" viewBox="0 0 64 64" overflow="hidden" data-vital="walkerFrame"><image href="assets/sprites/${c.sprite}-256x64.png" width="256" height="64" preserveAspectRatio="none"/></svg></g></g>
       </svg>
-      ${calc(`Walking ten hexes at real speed.${at(1, ` ${feeds("DEX", "Athletics")}`)}`)}
-      ${at(2, calc(`ceil(DEX ${attrNum("DEX", dex)} ÷ 2) + Athletics ${attrNum("HTH", ath)} = ${speed}. A hex takes ${CONFIG.secondsPerMoveSpeed} ÷ ${speed} = ${fmt(CONFIG.secondsPerMoveSpeed / speed, 2)}s.`))}</div>`;
+      ${moveText ? calc(`Walking ten hexes at real speed.${at(1, ` ${feeds("DEX", "Athletics")}`)}`) : ""}
+      ${moveText ? at(2, calc(`ceil(DEX ${attrNum("DEX", dex)} ÷ 2) + Athletics ${attrNum("HTH", ath)} = ${speed}. A hex takes ${CONFIG.secondsPerMoveSpeed} ÷ ${speed} = ${fmt(CONFIG.secondsPerMoveSpeed / speed, 2)}s.`)) : ""}</div>`;
+}
+
+// The INT the sheet counts for its viewer: a player's own character's INT
+// (0 while hidden) on their own phone; everything (99) for the GM and Explore.
+export function viewerInt(c) {
+  return guest && lobbyClient?.character && c.id === lobbyClient.character.id ? (c.attributes.INT?.visible ? attributeRating(c, "INT") : 0) : 99;
 }
 
 // How much of the system's math a sheet shows (engine/insight.js). A phone

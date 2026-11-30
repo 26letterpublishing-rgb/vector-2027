@@ -849,6 +849,7 @@ export class Combat {
     const unit = this.unit(unitId);
     if (s.paused) return { ok: false, error: "The GM has paused the game." };
     if (s.pending?.type !== "decision" || s.pending.unitId !== unitId) return { ok: false, error: "Hold is available on your turn." };
+    if (unit.character.holdLocked) return { ok: false, error: "Hold unlocks after your first Milestone." };
     unit.hold = { commandRemaining: s.pending.expired ? 0 : s.pending.commandRemaining };
     unit.ready = false;
     unit.atb = CONFIG.atbThreshold * (CONFIG.holdDecisionPercent / 100);

@@ -155,7 +155,9 @@ export function darkTint(hex) {
 export function createCharacter(choices) {
   const error = validateChoices(choices);
   if (error) throw new Error(error);
-  return buildCharacter(choices);
+  // Hold unlocks after the first Milestone (Jason, 2026-11-29). Characters
+  // made before that rule (and the GM's NPCs) keep it.
+  return { ...buildCharacter(choices), holdLocked: true };
 }
 
 // The same build without validation, for the live preview while choosing

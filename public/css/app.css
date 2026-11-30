@@ -1084,3 +1084,12 @@ button.ability-machine:hover { box-shadow: inset 3px 0 0 var(--ab), 0 0 14px col
 /* Smoke Grenade clouds and a spear lying on the ground (2026-11-29). */
 .smoke-hex { fill: rgba(200, 205, 210, .55); stroke: none; pointer-events: none; }
 .spear-mark { animation: none; filter: drop-shadow(0 0 3px rgba(255, 255, 255, .7)); }
+
+/* HP box (2026-11-29): Threshold and Core penalty behind a tap; the text
+   fades out after 2 lines until it's opened. */
+.hp-vital { cursor: pointer; }
+.hp-vital .hp-more { max-height: 2.9em; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent); mask-image: linear-gradient(to bottom, #000 35%, transparent); }
+.hp-vital.open .hp-more { max-height: none; -webkit-mask-image: none; mask-image: none; }
+.hp-more-hint { display: block; text-align: right; opacity: .6; font-size: 11px; margin-top: 2px; }
+.hp-sub { display: flex; justify-content: space-between; margin-top: 8px; font-size: 13px; }
+.hp-sub span { color: #4ade80; }

@@ -1,7 +1,7 @@
 // Insight cards, tutorials, Milestone and unlock cards (players only).
 // Split out of main.js (2026-11-29) so each part of the fight screen is its
 // own smaller file; the code itself is unchanged.
-import { PRONE_RULES, TACKLE_RULES } from "../engine/config.js";
+import { CONFIG, PRONE_RULES, TACKLE_RULES } from "../engine/config.js";
 import { INSIGHT_LEVELS, insightTier } from "../engine/insight.js";
 import { attributeRating, canAim, coreMarksLost, exertionMax, skillLevel } from "../engine/rules.js";
 import { escapeHtml } from "../ui/history.js";
@@ -105,12 +105,24 @@ export function checkAiming(c) {
 // New combat options (Jason, 2026-11-29): TACKLE UNLOCKED at Brawn 2,
 // PRONE UNLOCKED at DEX 3. Once per character each, like Aiming.
 export const UNLOCK_ART = {
+  hold: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="34" r="20"/><path d="M32 34V22M32 34l8 6"/><path d="M26 8h12M32 8v6"/><rect x="24" y="52" width="6" height="8" rx="1" fill="currentColor" fill-opacity=".35"/><rect x="34" y="52" width="6" height="8" rx="1" fill="currentColor" fill-opacity=".35"/></svg>`,
   tackle: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="14" r="5"/><path d="M20 20l12 8 14 2M32 28l-6 12-10 4M40 30l4 12"/><path d="M8 54h48" stroke-width="2"/><path d="M42 40c4 2 8 6 10 12" stroke-dasharray="3 4"/><circle cx="50" cy="44" r="4" fill="currentColor" fill-opacity=".3"/></svg>`,
   prone: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="40" r="5"/><path d="M17 42h22l8 4M26 42l4 -6h10M34 36h20" /><path d="M54 36l4-2" stroke-width="2"/><path d="M6 50h52" stroke-width="2"/><path d="M44 18c4-4 10-4 14 0M48 22c2-2 4-2 6 0" stroke-width="2"/></svg>`,
 };
 export function checkActionUnlocks(c) {
   if (!c) return;
   const cards = [
+    {
+      // Hold (Jason, 2026-11-29): new characters earn it at their first Milestone.
+      ok: Boolean(c.holdUnlockedAt) && !c.holdLocked, key: "hold-unlocked",
+      info: {
+        key: "hold-unlocked", title: "HOLD UNLOCKED!", name: "Hold", req: "your first Milestone", attr: "REA", art: UNLOCK_ART.hold,
+        tagline: "Patience is a weapon.",
+        text: `When your Decision meter is full, you can Hold instead of acting: you wait at ${CONFIG.holdDecisionPercent}% and let everyone else go first. End the Hold whenever you're ready to choose.`,
+        affects: [["Waits at", `${CONFIG.holdDecisionPercent}% Decision`], ["Ends", "when you choose End Hold"], ["Good for", "letting an ally go first, or watching what the enemy does"]],
+        button: "I'll wait.",
+      },
+    },
     {
       ok: skillLevel(c, TACKLE_RULES.needsSkill) >= TACKLE_RULES.needsLevel, key: "tackle-unlocked",
       info: {
