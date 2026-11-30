@@ -138,6 +138,15 @@ const GUNS = [
   ["mounted-heavy-mg", "Mounted Heavy MG", "A turret you carry.", ["Black", "Camo"], 3000, 7 * DAY],
   ["gatling-crank", "Gatling Crank", "For strong characters with poor reflexes.", ["Brown", "Gold"], 900, 72 * HOUR],
   ["lawnmower-minigun", "Lawnmower Minigun", "The biggest damage over time in the game.", ["Black", "Red", "Camo"], 6000, 7 * DAY],
+  ["tranquilizer-rifle", "Tranquilizer Rifle", "Takes people alive.", ["Green", "Black"], 350, 48 * HOUR],
+  ["marker-spotter-rifle", "Marker Spotter Rifle", "Support sniper for a team.", ["Orange", "Black"], 550, 48 * HOUR],
+  ["phantom", "Phantom", "For the patient ghost.", ["Black", "Grey Camo"], 1900, 72 * HOUR],
+  ["gold-plated-showpiece", "Gold-Plated Showpiece", "For the flashy rich character.", ["Gold"], 600, 48 * HOUR],
+  ["dueling-pistol-pair", "Dueling Pistol Pair", "Wins the quick-draw standoff.", ["Silver", "Brown"], 180, 48 * HOUR],
+  ["ricochet-special", "Ricochet Special", "Shoot around corners.", ["Silver", "Black"], 140, 48 * HOUR],
+  ["briefcase-smg", "Briefcase SMG", "The spy's favorite.", ["Black", "Brown"], 260, 48 * HOUR],
+  ["takedown-rifle", "Takedown Rifle", "Smuggle a rifle anywhere.", ["Black", "Tan"], 520, 48 * HOUR],
+  ["lemat-grapeshot", "LeMat Grapeshot", "A revolver with an emergency shotgun.", ["Silver", "Brown"], 300, 48 * HOUR],
   ["masterwork-nodachi", "Masterwork Nodachi", "The swordsman's end-game blade.", ["Black", "Red", "White"], 2800, 7 * DAY],
   ["chicago-typewriter", "Chicago Typewriter", "Controls a whole hallway.", ["Black", "Brown"], 380, 48 * HOUR],
   ["light-machine-gun", "Light Machine Gun", "Holds a corridor alone.", ["Black", "Camo", "Tan"], 1200, 72 * HOUR],
@@ -250,10 +259,10 @@ export const HOLSTER_SLOTS = ["hip-left", "hip-right"];
 // a shoulder strap on the back (one long gun: Combat Rifle, Rocket Launcher)
 // and the katana's own sheath on the hip (a free carry: no holster used).
 // item.slot says which kind of place it fits: "holster", "back" or "sheath".
-export const CARRY_SLOTS = ["hip-left", "hip-right", "back", "sheath"];
-export const HOLSTER_NAMES = { "hip-left": "Left hip", "hip-right": "Right hip", back: "Back strap", sheath: "Sheath" };
+export const CARRY_SLOTS = ["hip-left", "hip-right", "back", "sheath", "bag"];
+export const HOLSTER_NAMES = { "hip-left": "Left hip", "hip-right": "Right hip", back: "Back strap", sheath: "Sheath", bag: "Bag" };
 export const slotFits = (slot) => (HOLSTER_SLOTS.includes(slot) ? "holster" : slot);
-const CARRY_KIND = { hip: "holster", back: "back", sheath: "sheath" };
+const CARRY_KIND = { hip: "holster", back: "back", sheath: "sheath", bag: "bag" };
 
 export const CATALOG = [
   ...WEAR.map(([id, name, blurb, colors, slot, armor, price, deliverySeconds]) => ({
@@ -262,7 +271,7 @@ export const CATALOG = [
   })),
   ...GUNS.map(([id, name, blurb, colors, price, deliverySeconds]) => {
     const w = WEAPONS[id];
-    const where = { hip: "Hip holster", back: "Back strap", sheath: "Own sheath" }[w.carry || "hip"];
+    const where = { hip: "Hip holster", back: "Back strap", sheath: "Own sheath", bag: "Carried as a bag" }[w.carry || "hip"];
     return {
       id, name, blurb, colors, slot: CARRY_KIND[w.carry || "hip"], armor: [], price, deliverySeconds, weapon: id,
       tag: `${w.hands === 2 ? "Two hands only" : "One or two hands"} · ${w.ammo ? `${w.ammo} · Mag ${w.magazine}` : "Melee"} · ${where}`,

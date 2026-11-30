@@ -120,7 +120,7 @@ export function cleanCharacter(raw) {
         item.points = (Array.isArray(i.points) ? i.points : []).slice(0, 20)
           .filter((p) => p && (p.shape === "shell" || p.shape === "shield"))
           .map((p) => ({ shape: p.shape, threshold: int(p.threshold, 1, 1e6, 1), ...(p.broken ? { broken: true } : {}) }));
-      } else if (typeof i?.uid === "string" && /^[\w-]{1,40}$/.test(i.uid) && ["holster", "back", "sheath"].includes(i.slot) && WEAPONS[i.weapon]) {
+      } else if (typeof i?.uid === "string" && /^[\w-]{1,40}$/.test(i.uid) && ["holster", "back", "sheath", "bag"].includes(i.slot) && WEAPONS[i.weapon]) {
         // Weapons: their own id, colour and (guns) the rounds left in the magazine.
         const w = WEAPONS[i.weapon];
         Object.assign(item, { uid: i.uid, slot: i.slot, weapon: i.weapon, color: text(i.color, 24) || null, amount: 1 });

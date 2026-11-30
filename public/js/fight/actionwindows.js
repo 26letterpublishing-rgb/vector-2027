@@ -337,6 +337,7 @@ export function openFirePrompt(unitId) {
       <div class="fire-row" data-burst-row hidden><span class="fire-label">3-Round Burst<small>3 rounds · +2 To-Hit · Recovery ×3 · multipliers halved · hits 1-3 times</small></span><div class="fire-seg" data-burst></div></div>
       <div class="fire-row" data-supp-row hidden><span class="fire-label">Suppressing Fire<small data-supp-note></small></span><div class="fire-seg" data-supp></div></div>
       <div class="fire-row" data-split-row hidden><span class="fire-label">Split Full Auto<small>a 2nd target in the same 60° cone: bursts go 1st, 2nd, 1st</small></span><div class="fire-seg" data-split></div></div>
+      <div class="fire-row" data-grape-row hidden><span class="fire-label">Grapeshot Barrel<small>once per load: a shotgun blast (3d8 same hex, then less)</small></span><div class="fire-seg" data-grape></div></div>
       <div class="fire-row" data-fan-row hidden><span class="fire-label">Fan the Hammer<small data-fan-note></small></span><div class="fire-seg" data-fan></div></div>
       <div class="fire-row" data-both-row hidden><span class="fire-label">Both Barrels<small data-both-note></small></span><div class="fire-seg" data-both></div></div>
       <div class="fire-row" data-auto-row hidden><span class="fire-label">Full Auto<small data-auto-note></small></span><div class="fire-seg" data-auto></div></div>
@@ -387,6 +388,13 @@ export function openFirePrompt(unitId) {
       node.querySelector("[data-split]").innerHTML = `<button type="button" data-sec="" class="${pick.second ? "" : "on"}">No</button>${others.map((id) => `<button type="button" data-sec="${escapeHtml(id)}" class="${pick.second === id ? "on" : ""}">${escapeHtml(combat.unit(id).character.name)}</button>`).join("")}`;
     }
     pick.targetIds = pick.auto && pick.second ? [pick.targetId, pick.second] : undefined;
+    // LeMat: the grapeshot barrel.
+    const grapeRow = node.querySelector("[data-grape-row]");
+    grapeRow.hidden = g.grape == null;
+    if (g.grape != null) {
+      if (!g.grape) pick.grape = false;
+      node.querySelector("[data-grape]").innerHTML = `<button type="button" data-gp="0" class="${pick.grape ? "" : "on"}">Revolver</button><button type="button" data-gp="1" class="${pick.grape ? "on" : ""}" ${g.grape ? "" : "disabled"}>Grapeshot${g.grape ? "" : " <small>used: Reload</small>"}</button>`;
+    }
     // Fan the Hammer (Peacemaker): empty the cylinder.
     const fanRow = node.querySelector("[data-fan-row]");
     fanRow.hidden = !g.fan;
@@ -456,6 +464,7 @@ export function openFirePrompt(unitId) {
       + (WEAPONS[g.weapon]?.leavesProne ? line("Prone", "Firing it leaves you prone") : "")
       + (plan.heldAims ? line("Held Aim", `×${plan.heldAims} kept from your last shot at ${T.name} (no time)`) : "")
       + (g.volley ? line("Akimbo", `${g.volley.bursts} shots, each its own To-Hit; ${g.volley.rounds} round${g.volley.rounds === 1 ? "" : "s"} each`) : "")
+      + (plan.bank ? line("Bank Shot", "You can't see them: the shot bounces off a wall (−3). A critical fail hits you.") : "")
       + (plan.group ? line(WEAPONS[g.weapon]?.cone ? "Cone" : "Rail line", `One To-Hit and one damage roll against ${plan.group.map((id) => combat.unit(id).character.name).join(", ")}: each Dodges on their own`) : "")
       + (plan.both ? line("Both Barrels", "Two hits, each rolled on its own and meeting armor on its own") : "")
       + (plan.burst ? line("Burst", "Multipliers keep half their bonus. Misses their Dodge by 6+: 3 hits · 2-5: 2 hits · 0-1: 1 hit") : "")
@@ -488,6 +497,7 @@ export function openFirePrompt(unitId) {
         if (b.dataset.rel) pick.reload = b.dataset.rel === "1";
         if (b.dataset.bst) pick.burst = b.dataset.bst === "1";
         if (b.dataset.bb) pick.both = b.dataset.bb === "1";
+        if (b.dataset.gp) pick.grape = b.dataset.gp === "1";
         if (b.dataset.sp) { pick.suppress = b.dataset.sp === "1"; if (pick.suppress) { pick.auto = false; pick.aims = 0; } }
         if (b.dataset.sec !== undefined) pick.second = b.dataset.sec || null;
         if (b.dataset.fn) { pick.fan = b.dataset.fn === "1"; if (pick.fan) pick.aims = 0; }

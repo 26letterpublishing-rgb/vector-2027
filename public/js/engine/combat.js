@@ -228,6 +228,11 @@ export class Combat {
     unit.hands ||= [];
     if (!unit.hands.includes(uid)) unit.hands.push(uid);
     const g = this.gun(unit, uid);
+    if (g?.weapon.intimidating && unit.pos) {
+      const awed = this.others(unit.id).filter((u) => !u.defeated && u.pos && this.sightTo(u, unit).clear);
+      for (const u of awed) if (!(u.intimidatedBy ||= []).includes(unit.id)) u.intimidatedBy.push(unit.id);
+      if (awed.length) this.log(`The ${g.weapon.name} gleams: ${awed.map((u) => u.character.name).join(", ")} get ${g.weapon.intimidating} Dodge against it.`, { kind: "action", unitId: unit.id });
+    }
     this.log(`${unit.character.name} draws the ${g?.weapon.name || "gun"}.`, { kind: "action", unitId: unit.id });
     this.emit({ type: "draw", unitId: unit.id, uid });
   }
@@ -266,6 +271,7 @@ export class Combat {
       if (box.amount <= 0) unit.character.items = unit.character.items.filter((i) => i !== box);
     }
     g.item.fired = g.item.mag === g.weapon.magazine ? 0 : null; // The Last Word counts from a full cylinder
+    if (g.weapon.grape) delete g.item.grape; // LeMat: the grapeshot barrel is loaded again
     this.log(`${unit.character.name} reloads the ${g.weapon.name}: ${g.item.mag}/${g.weapon.magazine}${n ? "" : " (no ammo)"}.`, { kind: "action", unitId: unit.id });
     this.emit({ type: "reload", unitId: unit.id, uid, mag: g.item.mag });
     return n;
@@ -501,6 +507,17 @@ export class Combat {
     const g = this.guns(target).find((x) => x.weapon.riotShield && !x.item.broken);
     if (!g || target.facing == null) return null;
     return turnBetween(target.facing, headingDegrees(target.pos, attacker.pos)) <= 60 ? g : null;
+  }
+
+  // Decision meter speed (sedated by a Tranquilizer dart: half).
+  fillSpeed(unit) {
+    return decisionSpeed(unit.character) * ((unit.sedatedUntil || 0) > this.state.time ? WEAPONS["tranquilizer-rifle"].sedate.factor : 1);
+  }
+  // Bank Shot (Ricochet Special): a wall within 2 hexes of both of you.
+  bankShot(unit, target, w) {
+    if (!w?.bankShot) return false;
+    const r = SQRT3 * this.board.radius * w.bankShot.hexes;
+    return Boolean(nearestWall(this.board, unit.pos, r) && nearestWall(this.board, target.pos, r));
   }
 
   // ---------- On Fire (FIRE_RULES) ----------
@@ -923,7 +940,7 @@ export class Combat {
     for (const unit of this.activeUnits(skipId)) {
       const frozen = this.staggerLeft(unit); // a Staggered stopwatch waits first
       if (unit.phase === "decision") {
-        const speed = decisionSpeed(unit.character);
+        const speed = this.fillSpeed(unit);
         if (!unit.ready && !unit.hold && speed > 0) best = Math.min(best, frozen + Math.max(0, (CONFIG.atbThreshold - unit.atb) / speed));
       } else if (PHASES.includes(unit.phase)) {
         best = Math.min(best, frozen + Math.max(0, this.phaseDuration(unit) - unit.elapsed));
@@ -941,6 +958,7 @@ export class Combat {
   dodgeModifier(p = this.state.pending) {
     const target = this.unit(p?.targetId);
     return (CONFIG.dodgeModifierByPhase[p?.targetPhase] ?? 0) + (this.sprinting(target, p?.targetPhase) ? SPRINT.dodge : 0) + this.proneModifier(p) + (target?.recoilDodge || 0) + (p?.profile?.lockOn?.dodge || 0)
+      + (p?.profile?.intimidating && (target?.intimidatedBy || []).includes(p.attackerId) ? p.profile.intimidating : 0)
       + (p?.profile?.kind === "gun" && this.riotShield(target, this.unit(p.attackerId)) ? 3 : 0)
       + (this.guns(target || { character: {} }).some((g) => g.drawn && g.weapon.heldDefense) ? 2 : 0) + (p?.targetPhase === "recovery" ? WEAPONS[target?.action?.weapon]?.recoveryDodge || 0 : 0);
   }
@@ -1004,7 +1022,7 @@ export class Combat {
       const dt = dtAll - Math.min(dtAll, this.staggerLeft(unit));
       if (dt <= 0) continue;
       if (unit.phase === "decision") {
-        if (!unit.ready && !unit.hold) unit.atb = Math.min(CONFIG.atbThreshold, unit.atb + decisionSpeed(unit.character) * dt);
+        if (!unit.ready && !unit.hold) unit.atb = Math.min(CONFIG.atbThreshold, unit.atb + this.fillSpeed(unit) * dt);
       } else if (PHASES.includes(unit.phase)) {
         unit.elapsed = Math.min(this.phaseDuration(unit), unit.elapsed + dt);
         if (unit.action?.id === "move" && unit.phase === "execution") this.updateMovePosition(unit);
@@ -1012,7 +1030,7 @@ export class Combat {
         // Anticipation (Ability): the Decision meter fills early (not on a Move,
         // which already arrives with a full meter).
         if (unit.action?.id !== "move" && earlyDecisionPhases(unit.character).includes(unit.phase)) {
-          unit.preFill = Math.min(CONFIG.atbThreshold, (unit.preFill || 0) + decisionSpeed(unit.character) * dt);
+          unit.preFill = Math.min(CONFIG.atbThreshold, (unit.preFill || 0) + this.fillSpeed(unit) * dt);
         }
         if (unit.phase === "recovery" && unit.action?.coast) this.coast(unit, dt);
       }
@@ -1231,7 +1249,7 @@ export class Combat {
         ammo: g.weapon.ammo, hands: g.weapon.hands || 1, fireable: this.canFire(unit, g), twoHand: this.canTwoHand(unit, g),
         twoHandBonus: g.weapon.twoHandBonus || 0, oneHandMod: g.weapon.oneHandMod || 0, burst: Boolean(g.weapon.burst), canBurst: Boolean(g.weapon.burst) && g.mag >= g.weapon.burst.rounds,
         auto: g.weapon.auto ? { ...g.weapon.auto } : null, canAuto: Boolean(g.weapon.auto) && g.mag >= g.weapon.auto.rounds, jammed: Boolean(g.item.jammed),
-        fan: g.weapon.fan ? { ...g.weapon.fan } : null, highNoon: g.weapon.highNoon || 0,
+        fan: g.weapon.fan ? { ...g.weapon.fan } : null, highNoon: g.weapon.highNoon || 0, grape: g.weapon.grape ? g.item.grape !== false : null,
         both: g.weapon.both ? { ...g.weapon.both } : null, split: g.weapon.split || 0, suppress: g.weapon.suppress ? { ...g.weapon.suppress } : null, canBoth: Boolean(g.weapon.both) && g.mag >= (g.weapon.both?.count || 2), volley: g.weapon.volley ? { ...g.weapon.volley } : null, noAim: Boolean(g.weapon.noAim),
         drawSeconds: drawSecondsOf(g.weapon), reloadSeconds: reloadSecondsOf(g.weapon, this.reloadRounds(unit, g)), reloadable: this.needsReload(unit, g), drawable: !g.drawn && this.freeHands(unit) >= (g.weapon.hands || 1),
       });
@@ -1240,7 +1258,8 @@ export class Combat {
       const blades = weapons.filter((g) => g.weapon.kind === "melee");
       // A gun that shoots through walls sees through them too.
       const pierceWalls = guns.find((g) => g.weapon.throughWalls)?.weapon || null;
-      const inSight = living.filter((u) => this.lineOfFire(unit, u) || (pierceWalls && this.sightTo(unit, u, pierceWalls).clear)).sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a));
+      const banker = guns.find((g) => g.weapon.bankShot)?.weapon || null;
+      const inSight = living.filter((u) => this.lineOfFire(unit, u) || (pierceWalls && this.sightTo(unit, u, pierceWalls).clear) || (banker && this.bankShot(unit, u, banker))).sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a));
       // Who can't be seen, and why (for the hint under the options).
       const unseen = living.filter((u) => !inSight.includes(u)).map((u) => ({ id: u.id, reason: this.sightTo(unit, u).reason }));
       if (guns.length) {
@@ -1401,7 +1420,8 @@ export class Combat {
     const targetId = choice.targetId || fire.targets[0];
     const target = targetId && this.unit(targetId);
     if (!target || !fire.targets.includes(targetId)) return { ok: false, error: "No target in sight." };
-    if (!this.sightTo(unit, target, g.weapon).clear) return { ok: false, error: `The ${g.weapon.name} can't see ${target.character.name} (a wall in the way).` };
+    const bank = !this.sightTo(unit, target, g.weapon).clear && this.bankShot(unit, target, g.weapon);
+    if (!bank && !this.sightTo(unit, target, g.weapon).clear) return { ok: false, error: `The ${g.weapon.name} can't see ${target.character.name} (a wall in the way).` };
     const distance = hexDistance(this.hexOf(unit), this.hexOf(target));
     // Inside the Bearkiller's close range the To-Hit is fixed: aiming adds
     // nothing, so no time is spent on it.
@@ -1450,8 +1470,8 @@ export class Combat {
       timing.recovery.causes.push(`Overheat +${g.weapon.overheat}s`);
       timing.total += g.weapon.overheat;
     }
-    const profile = this.gunProfile(unit.character, g.weapon, { aims: aims + held, twoHanded, distance, high: this.heightAdvantage(unit, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(unit.prone), tripod: unit.tripodUid === g.uid, fan, noon });
-    return { ok: true, gun: g, target, aims, heldAims: held, draw, twoHanded, reload, burst, auto, both, fan, noon, split, suppress, group, timing, profile, close };
+    const profile = this.gunProfile(unit.character, g.weapon, { aims: aims + held, twoHanded, distance, high: this.heightAdvantage(unit, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(unit.prone), tripod: unit.tripodUid === g.uid, fan, noon, bank, grape: Boolean(choice.grape) && Boolean(g.weapon.grape) && g.item.grape !== false });
+    return { ok: true, bank, grape: Boolean(choice.grape) && Boolean(g.weapon.grape) && g.item.grape !== false, gun: g, target, aims, heldAims: held, draw, twoHanded, reload, burst, auto, both, fan, noon, split, suppress, group, timing, profile, close };
   }
 
   // Katana (melee weapon): { gunUid, targetId, twoHanded }. Two hands need
@@ -1671,7 +1691,8 @@ export class Combat {
   // one hand takes the gun's one-hand modifier, two hands its two-hand bonus.
   // high: levels the shooter stands above the target (+1 To-Hit each); the
   // Bearkiller's fixed close-range To-Hit ignores it like everything else.
-  gunProfile(character, w, { aims = 0, twoHanded = false, distance = 1, high = 0, burst = false, both = false, targetProne = false, shooterProne = false, tripod = false, fan = false, noon = false }) {
+  gunProfile(character, w, { aims = 0, twoHanded = false, distance = 1, high = 0, burst = false, both = false, targetProne = false, shooterProne = false, tripod = false, fan = false, noon = false, bank = false, grape = false }) {
+    if (grape && w.grape) w = { ...w, spread: w.grape };
     const base = {
       kind: "gun", name: w.name, weapon: w.id, toHitAttr: "DEX", skill: w.skill || "Firearms", skillShort: w.skill === "Ordnance" ? "ORD" : "FIR",
       extraAttr: "PER", twoHanded, distance, between: hexesBetween(distance),
@@ -1726,6 +1747,8 @@ export class Combat {
     // Braced (Light Machine Gun): prone (or on a Tripod), or −4 To-Hit.
     const unbraced = w.brace && !shooterProne ? w.brace : 0;
     if (unbraced) mods.BRACE = unbraced;
+    const banked = bank && w.bankShot ? w.bankShot.toHit : 0;
+    if (banked) mods.BANK = banked;
     // Tripod: set up while prone, +5 To-Hit with that gun.
     const steady = tripod && shooterProne && w.tripod ? ATTACHMENTS.tripod.toHit : 0;
     if (steady) mods.TRIPOD = steady;
@@ -1735,8 +1758,8 @@ export class Combat {
     if (noonHit) mods.NOON = noonHit;
     if (both && w.both) { const n = w.both.count || 2; base.damageDice = Array.from({ length: n }, () => base.damageDice).flat(); base.splitHits = n; }
     // Weapon effects carried to the hit (On Fire, Suppressed, knockback...).
-    for (const key of ["fire", "ambush", "knockback", "critProne", "knockdown", "nonLethal", "piercing"]) if (w[key]) base[key] = w[key];
-    return { ...base, extraDice: aimDice(character, aims), aims, range, high, burst: Boolean(burstHit), modifier: bothHit + steady + fanHit + noonHit + unbraced + unskilled + weak + w.toHit + aim + hand - range + Math.max(0, high) + burstHit + lowTarget + braced + point + (row?.toHit || 0) + tooClose + crowded, mods };
+    for (const key of ["fire", "ambush", "knockback", "critProne", "knockdown", "nonLethal", "piercing", "sedate", "tag", "noMult", "intimidating"]) if (w[key]) base[key] = w[key];
+    return { ...base, extraDice: aimDice(character, aims), aims, range, high, burst: Boolean(burstHit), modifier: bothHit + steady + fanHit + noonHit + unbraced + unskilled + weak + banked + w.toHit + aim + hand - range + Math.max(0, high) + burstHit + lowTarget + braced + point + (row?.toHit || 0) + tooClose + crowded, mods };
   }
 
   // Katana: To-Hit DEX + Melee + the blade's +2 (+ high ground); damage its
@@ -1901,7 +1924,7 @@ export class Combat {
       // Who each burst goes at: split (1st, 2nd, 1st …), the line, or one target.
       const order = group || (suppress ? suppress.ids : split ? Array.from({ length: v.bursts }, (_, i) => split[i % split.length]) : Array(v?.bursts || 0).fill(target.id));
       const bursts = v ? { auto: !group, bursts: v.bursts, burstIndex: 0, burstTargets: order, ...(group ? { shared: true, group: true } : {}), ...(suppress ? { suppress: true } : {}), ...(split ? { targets: split } : {}) } : {};
-      unit.action = { id: "fire", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, aims, heldAims, draw, twoHanded, reload, burst, both, fan, noon, ...bursts, timing: phaseSeconds(timing), detail: timing };
+      unit.action = { id: "fire", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, aims, heldAims, draw, twoHanded, reload, burst, both, fan, noon, bank: plan.bank, grape: plan.grape, ...bursts, timing: phaseSeconds(timing), detail: timing };
       unit.lastAutoUid = auto ? g.uid : null;
       unit.atb = 0;
       const extras = [group ? `${g.weapon.cone ? "Cone" : "Rail line"}: ${group.map((id) => this.unit(id).character.name).join(", ")}` : "", suppress ? `Suppressing Fire at ${suppress.ids.map((id) => this.unit(id).character.name).join(", ")}` : "", split ? `Full Auto split ${split.map((id) => this.unit(id).character.name).join(" / ")}` : "", fan ? `Fan the Hammer, ${g.mag} shots` : "", noon ? "High Noon" : "", auto ? `Full Auto, ${g.weapon.auto.bursts} bursts` : g.weapon.volley ? `Akimbo, ${g.weapon.volley.bursts} shots` : "", both ? "Both Barrels" : "", heldAims ? `Held Aim ×${heldAims}` : "", burst ? "3-Round Burst" : "", draw ? "Draw" : "", aims ? `Aim ×${aims}` : "", twoHanded ? "two-handed" : "", reload ? "Reload" : ""].filter(Boolean);
@@ -2384,7 +2407,7 @@ export class Combat {
       const g = this.gun(attacker, a.gunUid);
       // The target may have moved out of sight while the shot was prepared.
       const sight = this.sightTo(attacker, target, g?.weapon);
-      if (!sight.clear) return finishMiss(`no line of sight to ${target.character.name} (${sight.reason === "height" ? "high ground in the way" : "a wall in the way"})`);
+      if (!sight.clear && !(a.bank && this.bankShot(attacker, target, g?.weapon))) return finishMiss(`no line of sight to ${target.character.name} (${sight.reason === "height" ? "high ground in the way" : "a wall in the way"})`);
       if (!g || g.mag <= 0) return finishMiss("the gun is empty");
       if (g.item.jammed) return finishMiss(`the ${g.weapon.name} is jammed`);
       if (g.item.broken) return finishMiss(`the ${g.weapon.name} is broken`);
@@ -2408,7 +2431,19 @@ export class Combat {
       const auto = Boolean(v);
       const both = Boolean(a.both && g.weapon.both && g.mag >= (g.weapon.both.count || 2));
       g.item.mag = Math.max(0, g.mag - (auto ? v.rounds : burst ? g.weapon.burst.rounds : both ? g.weapon.both.count || 2 : g.weapon.roundsPerShot || 1));
-      profile = this.gunProfile(attacker.character, g.weapon, { aims: (a.aims || 0) + (a.heldAims || 0), twoHanded: a.twoHanded, distance: hexDistance(this.hexOf(attacker), this.hexOf(target)), high: this.heightAdvantage(attacker, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(attacker.prone), tripod: attacker.tripodUid === g.uid, fan: Boolean(a.fan), noon: Boolean(a.noon) });
+      profile = this.gunProfile(attacker.character, g.weapon, { aims: (a.aims || 0) + (a.heldAims || 0), twoHanded: a.twoHanded, distance: hexDistance(this.hexOf(attacker), this.hexOf(target)), high: this.heightAdvantage(attacker, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(attacker.prone), tripod: attacker.tripodUid === g.uid, fan: Boolean(a.fan), noon: Boolean(a.noon), bank: Boolean(a.bank), grape: Boolean(a.grape) && g.item.grape !== false });
+      // LeMat: the grapeshot barrel is spent until the next Reload.
+      if (a.grape && g.weapon.grape) g.item.grape = false;
+      // Gentleman's Duel: +3 against someone aiming or firing at you right now.
+      if (g.weapon.duel && target.action?.id === "fire" && target.action.targetId === attacker.id && ["preparation", "execution"].includes(target.phase)) profile = { ...profile, modifier: profile.modifier + g.weapon.duel, mods: { ...profile.mods, DUEL: g.weapon.duel } };
+      // Marker Spotter tag: allies of the tagger get +2.
+      if ((target.taggedUntil || 0) > this.state.time && target.taggedTeam === attacker.character.team && target.taggedBy !== attacker.id) profile = { ...profile, modifier: profile.modifier + 2, mods: { ...profile.mods, TAG: 2 } };
+      // No Dodge: the Briefcase SMG's first shot of a fight; the Phantom's
+      // first shot at someone more than 10 hexes away.
+      const firstAt = !(attacker.shotAt || []).includes(target.id);
+      if ((g.weapon.disguised && !(attacker.used?.[g.uid])) || (g.weapon.unseen && firstAt && hexDistance(this.hexOf(attacker), this.hexOf(target)) > g.weapon.unseen)) profile = { ...profile, ambush: true, ambushAlways: true };
+      if (g.weapon.disguised) (attacker.used ||= {})[g.uid] = (attacker.used[g.uid] || 0) + 1;
+      (attacker.shotAt ||= []).push(target.id);
       if (auto && !a.group) profile = { ...profile, auto: true, burstNo: (a.burstIndex || 0) + 1, bursts: a.bursts };
       // The Railgun's first shot blows a hole in every wall along its line.
       if (g.weapon.railLine && (a.burstIndex || 0) === 0) this.railBreach(attacker, target, g.weapon);
@@ -2556,7 +2591,7 @@ export class Combat {
     if (pf.lucky) Object.assign(zap, { share: pf.lucky, shareName: "Lucky 6" });
     if (p.exactShare) Object.assign(zap, { share: p.exactShare, shareName: "Whip crack, 3 hexes" });
     if (p.backstabShare) Object.assign(zap, { share: (zap.share || 1) * p.backstabShare, shareName: "Backstab" });
-    return computeDamage({ raw, strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase, critExtra: pf.critExtra || 1, halve: Boolean(pf.burst) && !pf.mech, ...boost, ...momentum, ...show, ...strike, ...zap });
+    return computeDamage({ raw, strRating: pf.noMult ? 1 : attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase, critExtra: pf.critExtra || 1, halve: Boolean(pf.burst) && !pf.mech, ...boost, ...momentum, ...show, ...strike, ...zap });
   }
 
   // What a set of dice results would total for the current roll step, so the
@@ -2679,6 +2714,9 @@ export class Combat {
         if (pf.mods.SKILL) parts.push(`needs ${WEAPONS[pf.weapon]?.needSkill?.skill} ${WEAPONS[pf.weapon]?.needSkill?.level} ${signed(pf.mods.SKILL)}`);
         if (pf.mods.WEAK) parts.push(`below ${WEAPONS[pf.weapon]?.minAttr?.attr} ${WEAPONS[pf.weapon]?.minAttr?.rating} ${signed(pf.mods.WEAK)}`);
         if (pf.mods.WALK) parts.push(`walking fire ${signed(pf.mods.WALK)}`);
+        if (pf.mods.BANK) parts.push(`bank shot ${signed(pf.mods.BANK)}`);
+        if (pf.mods.DUEL) parts.push(`gentleman's duel ${signed(pf.mods.DUEL)}`);
+        if (pf.mods.TAG) parts.push(`tagged ${signed(pf.mods.TAG)}`);
         if (pf.mods.NOON) parts.push(`high noon ${signed(pf.mods.NOON)}`);
         if (pf.mods.SPREAD) parts.push(`spread (${pf.distance} away) ${signed(pf.mods.SPREAD)}`);
         if (pf.mods.CLOSE && !pf.close) parts.push(`too close (minimum range) ${signed(pf.mods.CLOSE)}`);
@@ -2862,7 +2900,7 @@ export class Combat {
       if (attacker.action?.shared && !attacker.action.sharedAttack) attacker.action.sharedAttack = { ...p.attack };
       // Suppressed (Ambush shot): someone whose Decision meter hasn't filled
       // yet this fight never saw it coming: no Dodge.
-      if (pf.ambush && target && !target.filledOnce && !this.inMech(target)) {
+      if (pf.ambush && target && (!target.filledOnce || pf.ambushAlways) && !this.inMech(target)) {
         const outcome = { winner: "attacker", tieStep: null, critical: false, criticalFailure: false };
         p.defense = { exertion: 0, results: [], check: { total: 0, remaining: [] }, fixed: true };
         p.outcome = outcome;
@@ -2940,12 +2978,12 @@ export class Combat {
         this.emit({ type: "missed", attackerId: A.id, targetId: T.id, kind: pf.kind });
         const cfw = pf.kind === "gun" ? WEAPONS[pf.weapon] : null;
         if (outcome.criticalFailure && cfw?.critFailFire) this.setOnFire(attacker, cfw.critFailFire, attacker.id);
-        // Pyroclastic Katana: a critical fail cuts you for the full damage.
-        const cmw = pf.kind === "melee" ? WEAPONS[pf.weapon] : null;
+        // Pyroclastic Katana / Ricochet Special: a critical fail hits you for the full damage.
+        const cmw = pf.kind === "melee" || pf.kind === "gun" ? WEAPONS[pf.weapon] : null;
         if (outcome.criticalFailure && cmw?.critFailSelf) {
           const raw = pf.damageDice.reduce((sum, s) => sum + 1 + Math.floor(this.rng() * s), 0);
           const self = computeDamage({ raw, strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: false, targetPhase: null });
-          this.log(`Critical fail: ${A.name} cuts themself with the ${cmw.name}!`, { kind: "crit", unitId: A.id });
+          this.log(pf.kind === "gun" ? `Critical fail: the ${cmw.name}'s bullet comes back and hits ${A.name}!` : `Critical fail: ${A.name} cuts themself with the ${cmw.name}!`, { kind: "crit", unitId: A.id });
           this.dealDamage(attacker, attacker, self, { results: [raw], raw, pf, critical: false, targetPhase: null, label: "own blade" });
         }
         // Fragile (Featherweight Magnum): a critical fail breaks it until it's repaired.
@@ -3052,6 +3090,24 @@ export class Combat {
         this.dealDamage(attacker, u, half, { ...opts, label: "shockwave" });
         if (!u.defeated) this.pushBack(u, target.pos, 1, attacker);
       }
+    }
+    // Tranquilizer: a dart through the armor sedates; a second puts them to sleep.
+    if (pf.sedate && reachedHp && !target.defeated && !this.inMech(target)) {
+      if ((target.sedatedUntil || 0) > this.state.time) {
+        this.log(`${target.character.name} falls asleep!`, { kind: "crit", unitId: target.id });
+        target.asleep = true;
+        this.defeat(target);
+      } else {
+        target.sedatedUntil = this.state.time + pf.sedate.seconds;
+        this.log(`${target.character.name} is sedated: their Decision meter fills at half speed for ${pf.sedate.seconds}s.`, { kind: "warn", unitId: target.id });
+      }
+    }
+    // Marker Spotter: tagged for the shooter's allies.
+    if (pf.tag && !target.defeated) {
+      target.taggedUntil = this.state.time + pf.tag.seconds;
+      target.taggedTeam = A.team;
+      target.taggedBy = attacker.id;
+      this.log(`${target.character.name} is TAGGED: ${A.name}'s allies get +${pf.tag.toHit} To-Hit against them for ${pf.tag.seconds}s.`, { kind: "action", unitId: target.id });
     }
     // Pyroclastic Katana: −2 To-Hit for the rest of the fight (once).
     if (pf.curse && !target.defeated && !target.cursed) { target.cursed = pf.curse; this.log(`${target.character.name} is scorched: ${pf.curse} To-Hit for the rest of the fight.`, { kind: "warn", unitId: target.id }); }
@@ -3659,7 +3715,7 @@ function freshCombatFields() {
   // fire: On Fire; filledOnce: their Decision meter has filled this fight
   // (Suppressed guns); heldAim: Aims kept for the next shot; recoilPrep /
   // recoilDodge: a big gun's kick on the next action.
-  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false, mechId: null, fire: null, filledOnce: false, heldAim: null, recoilPrep: 0, recoilDodge: 0, lastAutoUid: null, flashUntil: 0, tripodUid: null, luckyUsed: false, used: {}, cursed: 0, deployedUid: null, spunUid: null };
+  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false, mechId: null, fire: null, filledOnce: false, heldAim: null, recoilPrep: 0, recoilDodge: 0, lastAutoUid: null, flashUntil: 0, tripodUid: null, luckyUsed: false, used: {}, cursed: 0, deployedUid: null, spunUid: null, sedatedUntil: 0, taggedUntil: 0, taggedTeam: null, intimidatedBy: [], shotAt: [] };
 }
 
 function phaseSeconds(timing) {

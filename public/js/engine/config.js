@@ -175,6 +175,7 @@ export const ATTACHMENT_FITS = {
   "thunderclap-50": [T], "lance-rail-sniper": [T], "light-machine-gun": [T],
   "heavy-top-sniper": [T, S, E], "sovereign-auto-mag": [S, SC], "twin-fang": [T, S], "tempest-smg": [S, E], "swarm-smart-smg": [S, E],
   "lock-step-smartgun": [S, E], "featherweight-magnum": [SC], "family-heirloom": [S, SC],
+  "tranquilizer-rifle": [S, SC], "marker-spotter-rifle": [T, S, E], phantom: [T, S, E], "gold-plated-showpiece": [S, E], "ricochet-special": [S, E], "takedown-rifle": [S, SC, E], "briefcase-smg": [E],
   "longbow-sniper": [T, S, E], "rattler-semi-auto": [T, S, E], "nightjar-suppressed": [T, E], "old-faithful": [T, S, E], "shortstop-bullpup": [T, S, E],
 };
 // A gun with its attachments on: a copy of its stats, changed.
@@ -801,6 +802,52 @@ export const WEAPONS = {
     type: "Heavy", ammo: "HVY", toHit: -4, range: 6, aimBonus: 0, damageDice: [8], magazine: 300,
     auto: { bursts: 5, rounds: 4, recoveryFactor: 1 }, split: 3, spinUp: 0.5, needSTR: 6, moveFactor: 0.5, reloadFactor: 5, phases: PISTOL_PHASES(4, 0.5, 1),
     special: "Spin-Up: once spun up, each next Fire Gun has 0.5 s Preparation while you keep firing. Full Auto: 5 bursts of 4 split among up to 3 targets in one 60° cone. Needs STR 6. Move Speed halved while carried.",
+  }),
+  // ---- Phase 3, batch E1 (2026-11-29) ----
+  "tranquilizer-rifle": gun("tranquilizer-rifle", "Tranquilizer Rifle", {
+    type: "Hunting Rifle", strange: true, ammo: "HNT", toHit: 1, range: 10, aimBonus: 2, damageDice: [4], magazine: 1, noMult: true,
+    sedate: { seconds: 30, factor: 0.5 }, phases: PISTOL_PHASES(4, 1, 2),
+    special: "Sedate: if a dart gets through armor to Stability/Core, the target's Decision meter fills at half speed for 30 s; a second dart that gets through puts them to sleep. 1d4, not × PER. Armor stops it; Mechs are immune.",
+  }),
+  "marker-spotter-rifle": gun("marker-spotter-rifle", "Marker Spotter Rifle", {
+    type: "Sniper Rifle", strange: true, ammo: "SNP", toHit: -3, range: 20, minRange: 2, aimBonus: 4, damageDice: [10], magazine: 5,
+    proneToHit: 2, leavesProne: true, tag: { toHit: 2, seconds: 10 }, phases: PISTOL_PHASES(5, 1, 2),
+    special: "Tag: a hit marks the target; your allies get +2 To-Hit against them for 10 s. Prone +2. −5 within 2 hexes. Firing leaves you prone.",
+  }),
+  phantom: gun("phantom", "Phantom", {
+    type: "Sniper Rifle", ammo: "SNP", toHit: -8, range: 20, minRange: 4, aimBonus: 5, damageDice: [12, 12, 12], magazine: 5,
+    proneToHit: 4, leavesProne: true, unseen: 10, phases: PISTOL_PHASES(8, 1, 4),
+    special: "Unseen: your first shot at someone more than 10 hexes away can't be Dodged. Prone +4. −5 within 4 hexes. Firing leaves you prone.",
+  }),
+  "gold-plated-showpiece": pistol("gold-plated-showpiece", "Gold-Plated Showpiece", {
+    type: "Pistol", strange: true, toHit: 1, range: 5, aimBonus: 2, damageDice: [8], magazine: 8, twoHandBonus: 2,
+    intimidating: -1, phases: PISTOL_PHASES(2.5, 1, 1.5),
+    special: "Intimidating: anyone who can see you draw it gets −1 Dodge against it for the rest of the fight. (Disarm attempts against you get +4, once Disarm is built.)",
+  }),
+  "dueling-pistol-pair": pistol("dueling-pistol-pair", "Dueling Pistol Pair", {
+    type: "Revolver", strange: true, ammo: "REV", oneAtATime: true, bothHips: true, toHit: 2, range: 4, aimBonus: 2, damageDice: [8, 8], magazine: 2,
+    duel: 3, reloadFactor: 5, phases: PISTOL_PHASES(3, 1, 2),
+    special: "Gentleman's Duel: +3 To-Hit against someone who is aiming or firing at you right now. One shot each, then a very slow reload. Takes both hip holsters.",
+  }),
+  "ricochet-special": pistol("ricochet-special", "Ricochet Special", {
+    type: "Pistol", strange: true, toHit: -2, range: 4, aimBonus: 1, damageDice: [6], magazine: 10, twoHandBonus: 1,
+    bankShot: { toHit: -3, hexes: 2 }, critFailSelf: true, phases: PISTOL_PHASES(2.5, 1.5, 1),
+    special: "Bank Shot: shoot someone you can't see if a wall is within 2 hexes of both of you, at −3. On a critical fail the bullet comes back and hits YOU.",
+  }),
+  "briefcase-smg": gun("briefcase-smg", "Briefcase SMG", {
+    type: "SMG", strange: true, ammo: "SMG", carry: "bag", toHit: -1, range: 3, aimBonus: 0, damageDice: [6], magazine: 30,
+    disguised: true, drawFactor: 3, phases: PISTOL_PHASES(2, 0.5, 1),
+    special: "Disguised: carried as a bag (no holster); its first shot of a fight can't be Dodged. Unfolding it takes 3 s (draw ×3).",
+  }),
+  "takedown-rifle": gun("takedown-rifle", "Takedown Rifle", {
+    type: "Hunting Rifle", strange: true, ammo: "HNT", carry: "bag", toHit: 0, range: 10, aimBonus: 3, damageDice: [8, 8], magazine: 4,
+    drawFactor: 6, phases: PISTOL_PHASES(5, 1, 2.5),
+    special: "Takedown: travels in pieces in your bag (no back strap). Assembling it takes 6 s (its draw).",
+  }),
+  "lemat-grapeshot": pistol("lemat-grapeshot", "LeMat Grapeshot", {
+    type: "Revolver", strange: true, ammo: "REV", oneAtATime: true, toHit: -1, range: 4, aimBonus: 1, damageDice: [8], magazine: 9, twoHandBonus: 2,
+    grape: [{ dice: [8, 8, 8], toHit: 0 }, { dice: [8, 8], toHit: 1 }, { dice: [8], toHit: 2 }, { dice: [4], toHit: 3 }], reloadFactor: 5, phases: PISTOL_PHASES(3, 1, 2),
+    special: "Grapeshot Barrel: once per load, fire a shotgun blast instead (spread: 3d8 same hex, 2d8 +1, 1d8 +2, then 1d4 +3). Nine chambers loaded one by one.",
   }),
   machete: blade("machete", "Machete", {
     type: "Melee", toHit: 1, damageDice: [6, 6], critExtra: 1.5, disarmResist: 5, phases: MELEE_PHASES(1, 0.5, 2),

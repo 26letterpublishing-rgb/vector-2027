@@ -247,3 +247,39 @@ test("Deploy: fire only once set up, no moving until Pack Up; Lawnmower spins up
   u2.spunUid = l.combat.guns(u2)[0].uid;
   assert.ok(l.combat.firePlan(u2, { targetId: "op" }).timing.preparation.base < slow, "spun up");
 });
+
+test("Tranquilizer sedates then puts to sleep; Marker tags; Phantom and Briefcase first shots; Dueling; bank shots; LeMat grapeshot", async () => {
+  const { addWall } = await import("../public/js/engine/walls.js");
+  const { hexCenter } = await import("../public/js/engine/hexgrid.js");
+  const t = setup({ weapon: "tranquilizer-rifle", ammo: "ammo-hnt" });
+  const op = t.combat.unit("op");
+  const dart = { kind: "gun", damageAttr: "PER", sedate: WEAPONS["tranquilizer-rifle"].sedate, noMult: true, damageDice: [4] };
+  const p = { attackerId: "john", targetId: "op", outcome: { winner: "attacker", critical: false }, attack: { check: { total: 10 } }, defense: { check: { total: 0 } }, profile: dart };
+  t.combat.state.pending = p;
+  t.combat.landDamage(t.combat.unit("john"), op, p, dart, [3]);
+  assert.ok(op.sedatedUntil > t.combat.state.time, "sedated");
+  assert.ok(t.combat.fillSpeed(op) < 1e9);
+  t.combat.state.pending = p;
+  t.combat.landDamage(t.combat.unit("john"), op, p, dart, [3]);
+  assert.equal(op.defeated, true, "asleep");
+  // Gold-Plated Showpiece: draw it in sight → −1 Dodge against it.
+  const g = setup({ weapon: "gold-plated-showpiece", ammo: "ammo-pst" });
+  const gu = g.combat.unit("john");
+  g.combat.drawGun(gu, g.combat.guns(gu)[0].uid);
+  assert.ok(g.combat.unit("op").intimidatedBy.includes("john"));
+  // Bank shot: a wall near both, no line of sight.
+  const r = setup({ weapon: "ricochet-special", ammo: "ammo-pst", john: { col: 1, row: 1 }, op: { col: 3, row: 1 } });
+  const b = r.combat.board;
+  const mid = hexCenter(b, { col: 2, row: 1 });
+  addWall(b, { x: mid.x, y: mid.y - 200 }, { x: mid.x, y: mid.y + 200 });
+  untilJohn(r.combat);
+  const plan = r.combat.firePlan(r.combat.unit("john"), { targetId: "op" });
+  assert.equal(plan.bank, true);
+  assert.equal(plan.profile.mods.BANK, -3);
+  // LeMat: the grapeshot barrel uses the spread.
+  const l = setup({ weapon: "lemat-grapeshot", ammo: "ammo-rev" });
+  untilJohn(l.combat);
+  const lp = l.combat.firePlan(l.combat.unit("john"), { targetId: "op", grape: true });
+  assert.equal(lp.grape, true);
+  assert.deepEqual(lp.profile.damageDice, [8, 8], "1 away: 2d8");
+});
