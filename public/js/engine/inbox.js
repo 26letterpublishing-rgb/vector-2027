@@ -25,7 +25,7 @@ export function inboxEntry({ kind = "message", from, fromName = "", to, toName =
     unread: unread ?? from !== "gm",
   };
   if (request) e.request = { action: str(request.action, 40), label: str(request.label, 120), status: ["approved", "denied"].includes(request.status) ? request.status : "pending", ...(Number.isFinite(Number(request.hours)) && request.hours != null ? { hours: Number(request.hours) } : {}) };
-  if (check) e.check = { attr: str(check.attr, 4), skill: str(check.skill, 40), total: Number(check.total) || 0, results: Array.isArray(check.results) ? check.results.slice(0, 12).map(Number) : [], ...(check.unchecked ? { unchecked: true } : {}) };
+  if (check) e.check = { attr: str(check.attr, 4), skill: str(check.skill, 40), total: Number(check.total) || 0, results: Array.isArray(check.results) ? check.results.slice(0, 12).map(Number) : [], ...(check.unchecked ? { unchecked: true } : {}), ...(check.typed ? { typed: true } : {}) };
   return e;
 }
 

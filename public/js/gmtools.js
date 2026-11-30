@@ -74,7 +74,7 @@ export function rollsStripHTML(ui) {
   const row = (k) => {
     const what = `${k.attr}${k.skill ? ` + ${escapeHtml(k.skill)}` : ""}${k.dc ? ` vs ${k.dc}` : ""}`;
     const res = k.status === "waiting" ? `<span class="waiting">rolling…</span>`
-      : `<b class="roll-total">${k.total}</b>${k.success == null ? ` <span class="roll-open">open roll</span>` : k.success ? ` <span class="pass">✓ success${k.rewarded ? " · reward sent" : ""}</span>` : ` <span class="fail">✗ failed</span>`}${k.unchecked ? ` <small title="The dice didn't match what the GM's screen expected">(unverified)</small>` : ""}`;
+      : `<b class="roll-total">${k.total}</b>${k.success == null ? ` <span class="roll-open">open roll</span>` : k.success ? ` <span class="pass">✓ success${k.rewarded ? " · reward sent" : ""}</span>` : ` <span class="fail">✗ failed</span>`}${k.unchecked ? ` <small title="The dice didn't match what the GM's screen expected">(unverified)</small>` : ""}${k.typed ? ` <small title="Physical dice: the player did the math and typed the result">(typed)</small>` : ""}`;
     return `<div class="roll-chip ${k.status === "waiting" ? "is-waiting" : k.success === false ? "is-fail" : k.success ? "is-pass" : "is-open"} ${fresh(k) ? "fresh" : ""}"><span><b>${escapeHtml(k.name)}</b> · ${what}${k.text ? ` <small>${escapeHtml(k.text)}</small>` : ""}</span><span>${res}</span></div>`;
   };
   return `<section class="rolls-strip" aria-label="Requested rolls"><div class="rolls-head"><b>Rolls</b><button type="button" class="mini-btn" data-clear-rolls>Clear</button></div>${list.map(row).join("")}</section>`;
@@ -312,7 +312,7 @@ function inboxHTML(ui, g) {
     let tag = "message";
     if (e.kind === "self-check" && e.check) {
       tag = "self-check";
-      body = `<p>Rolled <b>${e.check.attr} + ${escapeHtml(e.check.skill)}</b>: <b class="roll-total">${e.check.total}</b> <small>(dice ${e.check.results.join(", ")})</small>${e.check.unchecked ? ` <small title="The dice didn't match what your screen expected">(unverified)</small>` : ""}</p>${e.text && e.text !== "Self-check" ? `<p>${escapeHtml(e.text)}</p>` : ""}`;
+      body = `<p>Rolled <b>${e.check.attr} + ${escapeHtml(e.check.skill)}</b>: <b class="roll-total">${e.check.total}</b> <small>${e.check.typed ? "(typed by the player)" : `(dice ${e.check.results.join(", ")})`}</small>${e.check.unchecked ? ` <small title="The dice didn't match what your screen expected">(unverified)</small>` : ""}</p>${e.text && e.text !== "Self-check" ? `<p>${escapeHtml(e.text)}</p>` : ""}`;
     } else if (e.kind === "request" && e.request) {
       tag = "request";
       const r = e.request;

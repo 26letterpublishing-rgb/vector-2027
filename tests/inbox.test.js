@@ -111,3 +111,18 @@ test("stored inboxes are cleaned", () => {
   assert.equal(back.kind, "message");
   assert.equal(back.unread, true);
 });
+
+test("a typed result (physical dice, all the math by hand) is taken as the total, marked typed", () => {
+  const { h, c } = host();
+  h.sendCheck("p1", { attr: "CHA", dc: 10 });
+  const sent = h.sent.find((m) => m.type === "check");
+  h.checkResult("p1", { id: sent.check.id, total: 12 });
+  assert.equal(h.checks[0].total, 12);
+  assert.equal(h.checks[0].typed, true);
+  assert.equal(h.checks[0].success, true);
+  h.sendCheck("p1", { attr: "CHA" });
+  const again = h.sent.filter((m) => m.type === "check").at(-1);
+  h.checkResult("p1", { id: again.check.id, total: "nope" });
+  assert.equal(h.checks[0].status, "waiting", "not a number: ignored");
+  void c;
+});

@@ -3240,3 +3240,12 @@ yet. Removed or reworded:
   after your first Milestone" / "Prone unlocks at Dexterity 3" / "Prime
   unlocks after 10 items" now just say it isn't possible.
 Keep this rule for all new text.
+
+## Physical dice: one number (2026-11-30, Jason)
+"When a player enters a manual result, they are doing ALL the calculations
+manually. So they would only enter one number." For checks (GM checks,
+Keyword checks, self-checks), Enter Physical Dice now shows one box, "Your
+result", under the roll's description (e.g. "CHA 4d4 · keep 2 · Deceive +2").
+The GM's computer takes that number as the total (it can't be checked against
+dice) and marks it "(typed)" in the Rolls strip and the Inbox. Reverence
+rerolls still work.

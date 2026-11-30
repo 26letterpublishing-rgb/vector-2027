@@ -13,7 +13,7 @@ import { ATTRIBUTE_COLORS } from "./attrcolors.js";
 import { spinDice } from "./die3d.js";
 import { sound } from "./sound.js";
 import { escapeHtml } from "./history.js";
-import { openPrompt, openPhysicalDice } from "./rollprompt.js";
+import { openPrompt, openPhysicalDice, openManualTotal } from "./rollprompt.js";
 import { showRollConfirm, REROLL_COST } from "./rollconfirm.js";
 
 export function openModal(html, { onClose } = {}) {
@@ -628,7 +628,18 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller }) {
         },
       });
     };
-    const physical = () => {
+    // Physical dice: the player does all the math and types one number.
+    const physical = () => openManualTotal({
+      key: `check:${check.id}:manual`, title: `${c.name} · ${title}`, subtitle: describe,
+      reverence: canReroll() ? reverenceOf(getCharacter()) : null, cost, onReroll: spend,
+      onSubmit: (t) => {
+        lobby.sendCheckResult(check.id, null, null, t);
+        const verdict = check.dc ? (t >= check.dc ? `Success (needed ${check.dc})` : `Failed (needed ${check.dc})`) : "Sent to the GM";
+        showNotice(`${title}: ${t}`, verdict, check.dc ? (t >= check.dc ? "#4ade80" : "#ff3fa4") : "#4ade80", c.name);
+      },
+      onAuto: rollForMe,
+    });
+    const physicalDice = () => {
       const sides = run.pending.sides;
       openPhysicalDice({
         key: `check:${check.id}:${run.throws.length}`, title: throwTitle(), subtitle: run.throws.length ? `Dice Explosion! Roll ${poolText(sides)}` : describe, sides,

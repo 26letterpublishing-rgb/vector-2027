@@ -162,6 +162,62 @@ export function promptKey() {
 //           onReroll(), onSubmit(values), onAuto() }
 const costOf = (config) => (typeof config.cost === "function" ? config.cost() : 2);
 const rerollLabel = (have, cost) => (have >= cost ? `Spend ${cost} Reverence to Reroll${cost < 2 ? " (Practice Roll)" : ""}` : `${cost} Reverence Required`);
+// One box: the player rolled real dice and did all the math themselves
+// (keep two, add the Skill, explosions...). config: { key, title, subtitle,
+// reverence, cost, onReroll, onSubmit(total), onAuto }.
+export function openManualTotal(config) {
+  closePrompt();
+  const node = document.createElement("section");
+  node.className = "vector-modal urgent";
+  node.setAttribute("role", "dialog");
+  node.setAttribute("aria-modal", "true");
+  node.innerHTML = `
+    <form class="vector-modal-panel" novalidate>
+      <header class="vector-roll-head">
+        <div><p class="eyebrow">Physical dice · game waiting</p><h2>${escapeHtml(config.title)}</h2>
+          <p class="vector-modal-target">${escapeHtml(config.subtitle || "")}</p></div>
+      </header>
+      <label class="physical-die manual-total"><span>Your result</span>
+        <input type="number" inputmode="numeric" min="0" max="9999" step="1" data-total-input aria-label="Your final result"></label>
+      <div class="vector-roll-summary"><div class="note" data-describe>Roll your real dice, do all the math yourself, then type your final result.</div></div>
+      <div class="vector-roll-actions">
+        ${config.reverence != null ? `<button class="secondary reroll" type="button" data-reroll ${config.reverence >= costOf(config) ? "" : "disabled"}>${rerollLabel(config.reverence, costOf(config))}</button>` : ""}
+        <button class="secondary" type="button" data-auto>Roll for Me Instead</button>
+        <button class="complete" type="submit" disabled>Confirm Result</button>
+      </div>
+    </form>`;
+  const input = node.querySelector("[data-total-input]");
+  const submit = node.querySelector("button.complete");
+  const read = () => { const v = Number(input.value); return input.value !== "" && Number.isInteger(v) && v >= 0 && v <= 9999 ? v : null; };
+  input.addEventListener("input", () => { input.classList.toggle("bad", input.value !== "" && read() == null); submit.disabled = read() == null; });
+  node.querySelector("form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const v = read();
+    if (v == null) return;
+    closePrompt();
+    config.onSubmit(v);
+  });
+  node.querySelector("[data-auto]").addEventListener("click", () => { closePrompt(); config.onAuto(); });
+  let reverence = config.reverence;
+  const rerollButton = node.querySelector("[data-reroll]");
+  rerollButton?.addEventListener("click", () => {
+    const cost = costOf(config);
+    if (reverence < cost) return;
+    reverence -= cost;
+    config.onReroll?.();
+    input.value = "";
+    submit.disabled = true;
+    node.querySelector("[data-describe]").textContent = `${cost} Reverence spent. Roll your dice again and type the new result. (${reverence} left)`;
+    if (reverence < costOf(config)) rerollButton.remove();
+    else rerollButton.textContent = rerollLabel(reverence, costOf(config));
+    input.focus();
+  });
+  document.body.append(node);
+  current = { node, kind: "physical", key: config.key };
+  input.focus({ preventScroll: true });
+  return current;
+}
+
 export function openPhysicalDice(config) {
   closePrompt();
   const node = document.createElement("section");

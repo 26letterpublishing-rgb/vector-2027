@@ -687,10 +687,19 @@ export class LobbyHost {
     return list.length;
   }
 
-  checkResult(playerId, { id, results, throws }) {
+  checkResult(playerId, { id, results, throws, total }) {
     const entry = this.checks?.find((c) => c.id === id && c.playerId === playerId && c.status === "waiting");
     const character = this.characters[playerId];
     if (!entry || !character) return;
+    // Physical dice: the player did all the math and sent one number (Jason,
+    // 2026-11-30); it can't be checked against dice, so it's marked "typed".
+    if (total != null) {
+      const t = Math.floor(Number(total));
+      if (!Number.isFinite(t) || t < 0 || t > 9999) return;
+      Object.assign(entry, { status: "done", results: [], typed: true, total: t, success: entry.dc ? t >= entry.dc : null, doneAt: Date.now() });
+      this.afterCheck(playerId, entry, character);
+      return;
+    }
     // The phone sends every throw; replaying them here checks the dice and
     // applies Die Fusion / Dice Explosions! the same way.
     const pool = Array.isArray(entry.pool) && entry.pool.length ? entry.pool : rollingDice(character, entry.attr);
@@ -702,6 +711,11 @@ export class LobbyHost {
     else return;
     const check = checkTotal({ results, skill: entry.skill ? skillLevel(character, entry.skill) : 0, corePenalty: corePenalty(character) });
     Object.assign(entry, { status: "done", results, total: check.total, success: entry.dc ? check.total >= entry.dc : null, doneAt: Date.now() });
+    this.afterCheck(playerId, entry, character);
+  }
+
+  // A check is in: the self-check's inbox note, a Keyword's reward.
+  afterCheck(playerId, entry, character) {
     if (entry.self) this.toInbox({ kind: "self-check", from: playerId, fromName: character.name, to: "gm", toName: "GM", text: entry.text, check: entry });
     // A Keyword check that succeeded: its reward goes to that player only.
     const kw = entry.keywordId && this.story.keywords.find((k) => k.id === entry.keywordId);
@@ -915,8 +929,9 @@ export class LobbyGuest {
     return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { ...fields, type: "request", action } });
   }
 
-  sendCheckResult(id, results, throws = null) {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "check-result", id, results, throws } })
+  // total: a result the player worked out by hand (physical dice).
+  sendCheckResult(id, results, throws = null, total = null) {
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "check-result", id, results, throws, ...(total != null ? { total } : {}) } })
       .catch((error) => this.handlers.onError?.(error.message));
   }
 }
