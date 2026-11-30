@@ -17,7 +17,7 @@
 // Ammo stacks as rounds: { kind: "Item", catalogId: "ammo-pst", name, ammo: "PST", amount: rounds }.
 // Holstered guns: character.worn["hip-left" | "hip-right"] = uid.
 import { parseArmor, ARMOR_SLOTS } from "./armor.js";
-import { WEAPONS, AMMO, MECHS } from "./config.js";
+import { WEAPONS, AMMO, MECHS, GRENADES } from "./config.js";
 
 // Jason's starter list (early game), 2026-11-28. armor: Chest/Head as listed,
 // Arms/Legs combine (see armor.js).
@@ -126,6 +126,15 @@ function gunStats(w) {
   ];
 }
 
+// Grenades: [id, price, deliverySeconds, colours] (prices from Jason's sheet).
+const GRENADE_ITEMS = [
+  ["frag-grenade", 120, HOUR, ["Forest Green"]],
+  ["impact-grenade", 200, HOUR, ["Red"]],
+  ["incendiary", 160, HOUR, ["Orange"]],
+  ["flashbang", 90, HOUR, ["White"]],
+  ["cluster-grenade", 400, HOUR, ["Black"]],
+  ["concussion-grenade", 140, HOUR, ["Navy"]],
+];
 // Ammo boxes: [id, ammo type, rounds per box, price, deliverySeconds]
 const AMMO_BOXES = [
   ["ammo-pst", "PST", 20, 5, HOUR],
@@ -206,6 +215,12 @@ export const CATALOG = [
     tag: "Mech · fills its hex · you climb in", stats: mechStats(MECHS[id]),
     category: "Mechs", currency: "Karma", art: id, blackMarket: false,
   })),
+  // Grenades (2026-11-29): bought one at a time, carried in any number.
+  ...GRENADE_ITEMS.map(([id, price, deliverySeconds, colors]) => ({
+    id, name: GRENADES[id].name, blurb: GRENADES[id].text, colors, armor: [], price, deliverySeconds, grenade: id, tag: "Thrown · carry any number",
+    stats: [["Damage", GRENADES[id].damageDice.length ? `${diceLabel(GRENADES[id].damageDice)} × STR (the thrower's)` : "none"], ["Blast", `${GRENADES[id].splash.shares.length - 1} hex${GRENADES[id].splash.shares.length === 2 ? "" : "es"}`], ["Throw", "STR + Athletics hexes · To-Hit DEX + Athletics vs 6, +1 per 2 hexes"], ["Special", GRENADES[id].text]],
+    category: "Grenades", currency: "Karma", art: id, blackMarket: false,
+  })),
   ...AMMO_BOXES.map(([id, type, rounds, price, deliverySeconds]) => ({
     id, name: `${AMMO[type]} (${type})`, blurb: rounds === 1 ? `One ${AMMO[type].replace(/s$/, "").toLowerCase()}.` : `A box of ${rounds} rounds.`, colors: [], armor: [], price, deliverySeconds,
     ammo: type, rounds, tag: rounds === 1 ? "Single" : `Box of ${rounds}`,
@@ -277,7 +292,7 @@ export function cartDeliveryMs(cart) {
 export function placeOrder(character, cart, nowMs, makeId = () => `ord-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, opts = {}) {
   const lines = cleanCart(cart);
   if (!lines.length) return { ok: false, error: "Your cart is empty." };
-  const missing = opts.stock ? lines.find((l) => catalogItem(l.id).weapon && !opts.stock.has(l.id)) : null;
+  const missing = opts.stock ? lines.find((l) => (catalogItem(l.id).weapon || catalogItem(l.id).grenade) && !opts.stock.has(l.id)) : null;
   if (missing) return { ok: false, error: `Cart Mart doesn't sell the ${catalogItem(missing.id).name} yet.` };
   const total = cartTotal(lines);
   const karma = character.karma || 0;
@@ -404,7 +419,7 @@ export function deliverDue(character, nowMs, makeUid = newUid) {
       } else {
         const have = items.find((i) => i.catalogId === line.id && !i.uid);
         if (have) have.amount = (have.amount || 1) + line.qty;
-        else items.push({ kind: "Item", catalogId: line.id, name: line.name, amount: line.qty });
+        else items.push({ kind: "Item", catalogId: line.id, name: line.name, amount: line.qty, ...(cat?.grenade ? { grenade: cat.grenade } : {}) });
       }
     }
   }
@@ -490,6 +505,20 @@ export function ammoItem(character, type) {
   return (character.items || []).find((i) => i.ammo === type && !i.uid) || null;
 }
 export const ammoCount = (character, type) => ammoItem(character, type)?.amount || 0;
+// Grenades carried: { id: count }.
+export function grenadesOf(character) {
+  const out = {};
+  for (const i of character?.items || []) if (i.grenade && GRENADES[i.grenade] && !i.uid && i.amount > 0) out[i.grenade] = (out[i.grenade] || 0) + i.amount;
+  return out;
+}
+// Take one grenade from the stack (false if there's none).
+export function useGrenade(character, id) {
+  const stack = (character?.items || []).find((i) => i.grenade === id && !i.uid && i.amount > 0);
+  if (!stack) return false;
+  stack.amount -= 1;
+  if (stack.amount <= 0) character.items = character.items.filter((i) => i !== stack);
+  return true;
+}
 
 // The worn items, by slot.
 export function wornItems(character) {

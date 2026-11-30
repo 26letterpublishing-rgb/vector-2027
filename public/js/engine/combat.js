@@ -11,7 +11,7 @@
 //   attack that needs rolls (state.pending.type === "resolution").
 //   Combat time is frozen while anything is pending, except that a PC whose
 //   Command Window expired lets everyone else run at 0.2x speed.
-import { CONFIG, ACTIONS, WRESTLE_NEEDS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECHS, MECH_WEAPONS, MECH_RULES, FIRE_RULES, weaponById } from "./config.js";
+import { CONFIG, ACTIONS, WRESTLE_NEEDS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECHS, MECH_WEAPONS, MECH_RULES, FIRE_RULES, GRENADES, GRENADE_RULES, weaponById } from "./config.js";
 import {
   actionTiming, attributeRating, attributeDice, skillLevel, decisionSpeed, commandWindowSeconds,
   corePenalty, hpThreshold, resolveOpposed, computeDamage, damageMultipliers, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
@@ -23,9 +23,9 @@ import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilit
 import { checkTotal, damageSum } from "./dice.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear, lineOfSight, heightOf, neighbors } from "./terrain.js";
-import { DOOR_SECONDS, hasWalls, crossings, addWall, removeWall, cutOpening, addRoom } from "./walls.js";
+import { DOOR_SECONDS, hasWalls, crossings, addWall, removeWall, cutOpening, addRoom, nearestWall } from "./walls.js";
 import { armorTrack, hitArmor, ARMOR_SLOTS } from "./armor.js";
-import { wornArmor, holsteredGuns, ammoItem, wearItem, autoHolster, wornMech, loadMechRockets } from "./shop.js";
+import { wornArmor, holsteredGuns, ammoItem, wearItem, autoHolster, wornMech, loadMechRockets, grenadesOf, useGrenade } from "./shop.js";
 
 const EPS = 1e-9;
 const PHASES = ["preparation", "execution", "recovery"];
@@ -425,11 +425,19 @@ export class Combat {
   }
   nextFireDelay() {
     let best = Infinity;
+    // Burning hexes (Incendiary): look every half second while they burn.
+    this.state.burning = (this.state.burning || []).filter((b) => b.until > this.state.time + EPS);
+    if (this.state.burning.length) best = 0.5 - ((this.state.time + EPS) % 0.5);
     for (const u of this.state.units) if (u.fire && !u.defeated) best = Math.min(best, Math.max(0, u.fire.nextAt - this.state.time));
     return best;
   }
   tickFire() {
     const t = this.state.time + EPS;
+    // Anyone standing in a burning hex catches fire (Intensity 1).
+    for (const b of this.state.burning || []) {
+      if (b.until <= t) continue;
+      for (const u of this.state.units) if (!u.defeated && u.pos && !u.fire && b.hexes.some((h) => sameHex(h, this.hexOf(u)))) this.setOnFire(u, 1, b.sourceId);
+    }
     for (const unit of this.state.units) {
       const f = unit.fire;
       if (!f || unit.defeated || f.nextAt > t) continue;
@@ -643,6 +651,7 @@ export class Combat {
     s.queue = [];
     s.resolutions = [];
     s.rockets = [];
+    s.burning = [];
     s.pending = null;
     s.victory = null;
     for (const unit of s.units) {
@@ -762,6 +771,7 @@ export class Combat {
     s.queue = [];
     s.resolutions = [];
     s.rockets = [];
+    s.burning = [];
     s.pending = null;
     s.victory = null;
     for (const unit of s.units) {
@@ -1146,6 +1156,12 @@ export class Combat {
       if (all.some((g) => g.reloadable)) list.push({ id: "reload", label: "Reload", enabled: true, guns: all.filter((g) => g.reloadable) });
       if (all.some((g) => g.drawable)) list.push({ id: "draw", label: "Draw", enabled: true, guns: all.filter((g) => g.drawable) });
     }
+    // Grenades (Jason, 2026-11-29): throw any you carry, at a hex; a live
+    // one on or next to your hex can be thrown back.
+    const nades = grenadesOf(unit.character);
+    if (Object.keys(nades).length) list.push({ id: "throw", label: "Throw Grenade", enabled: handFree, note: handFree ? undefined : "hands full", grenades: Object.entries(nades).map(([id, count]) => ({ id, name: GRENADES[id].name, count })), range: this.throwRange(unit) });
+    const live = this.throwBackable(unit);
+    if (live.length) list.push({ id: "throw-back", label: "Throw It Back", enabled: handFree, note: handFree ? undefined : "hands full", grenades: live.map((r) => ({ recId: r.id, id: r.grenade, name: GRENADES[r.grenade].name, left: Math.max(0, r.explodeAt - this.state.time) })), range: this.throwRange(unit, true) });
     // Prone (DEX 3): lie down on purpose (sniping, ducking gunfire).
     if (!unit.prone && this.canGoProne(unit)) list.push({ id: "prone", label: "Prone", enabled: true });
     // Wrestle (Jason, 2026-11-29): Tackle, Detain and Disarm sit together
@@ -1224,6 +1240,7 @@ export class Combat {
       const w = g?.weapon || WEAPONS["rocket-launcher"];
       return gunTiming(unit.character, w, { aims: canAim(unit.character) ? opts.aims : 0, draw: g ? !g.drawn : true, reload: Boolean(opts.reload) });
     }
+    if (actionId === "throw" || actionId === "throw-back") return this.grenadeTiming(unit, { back: actionId === "throw-back", cook: opts.cook || 0 });
     if (actionId === "stand") return recoveryOnlyTiming(TACKLE_RULES.standSeconds, "Stand Up");
     if (actionId === "prone") return recoveryOnlyTiming(PRONE_RULES.dropSeconds, "Go prone");
     if (actionId === "reload" || actionId === "draw") {
@@ -1317,6 +1334,150 @@ export class Combat {
     const high = Math.max(0, heightOf(this.board, this.hexOf(unit)) - heightOf(this.board, hex));
     const profile = { ...this.gunProfile(unit.character, g.weapon, { aims, distance, high }), rocket: true, targetNumber: ROCKET_RULES.targetNumber };
     return { ok: true, gun: g, targetHex: { col: hex.col, row: hex.row }, aims, draw, reload, timing, profile, inBlast: this.blastVictims(hex).map((v) => ({ id: v.unit.id, share: v.share })) };
+  }
+
+  // ---------- Grenades (GRENADE_RULES, GRENADES) ----------
+  // A live grenade is a record in state.rockets with grenade: its id, held:
+  // who holds it (null once thrown or dropped), hex, landAt, explodeAt.
+  throwRange(unit, back = false) {
+    let n = attributeRating(unit.character, "STR") + skillLevel(unit.character, "Athletics");
+    if (unit.prone) n = Math.floor(n / 2);
+    if (back) n = Math.floor(n / 2);
+    return Math.max(1, n);
+  }
+  liveGrenades() { return (this.state.rockets || []).filter((r) => r.grenade && !r.bomblet); }
+  throwBackable(unit) {
+    const here = this.hexOf(unit);
+    if (!here) return [];
+    return this.liveGrenades().filter((r) => !r.held && !GRENADES[r.grenade].impact && r.landAt != null && r.landAt <= this.state.time + EPS && hexDistance(r.hex, here) <= 1);
+  }
+  grenadeTiming(unit, { back = false, cook = 0 } = {}) {
+    const phases = { ...GRENADE_RULES.phases, preparation: { ...GRENADE_RULES.phases.preparation, base: back ? GRENADE_RULES.throwBackPrep : GRENADE_RULES.phases.preparation.base } };
+    const timing = gunTiming(unit.character, { phases });
+    if (cook > 0) {
+      timing.preparation.seconds += cook;
+      timing.preparation.causes.push(`Cook +${cook}s`);
+      timing.total += cook;
+    }
+    return timing;
+  }
+  grenadeProfile(unit, g, distance) {
+    const prone = unit.prone ? GRENADE_RULES.proneToHit : 0;
+    const need = GRENADE_RULES.targetNumber + Math.floor(distance / GRENADE_RULES.perHexes);
+    return {
+      kind: "grenade", grenade: g.id, weapon: g.id, name: g.name, toHitAttr: "DEX", skill: "Athletics", skillShort: "ATH", extraAttr: null, extraDice: [],
+      distance, modifier: prone, mods: prone ? { PRONE: prone } : {}, targetNumber: need,
+      damageDice: [...g.damageDice], damageAttr: g.damageAttribute, critExtra: 1,
+      ...(g.fire ? { fire: true } : {}), ...(g.concussion ? { concussion: g.concussion } : {}), ...(g.noPush ? { noPush: true } : {}),
+    };
+  }
+  // choice: { grenade, targetHex, cook } (or { recId, targetHex } to throw one back).
+  throwPlan(unit, choice = {}) {
+    const back = Boolean(choice.back);
+    if (this.freeHands(unit) < 1) return { ok: false, error: "You need a free hand to throw." };
+    let rec = null;
+    let g;
+    if (back) {
+      rec = this.throwBackable(unit).find((r) => !choice.recId || r.id === choice.recId);
+      if (!rec) return { ok: false, error: "There's no grenade you can reach." };
+      g = GRENADES[rec.grenade];
+    } else {
+      const have = grenadesOf(unit.character);
+      const id = choice.grenade && have[choice.grenade] ? choice.grenade : Object.keys(have)[0];
+      if (!id) return { ok: false, error: "You have no grenades." };
+      g = GRENADES[id];
+    }
+    const hex = choice.targetHex;
+    if (!hex || !inBoard(this.board, hex)) return { ok: false, error: "Pick a hex to throw at." };
+    const distance = hexDistance(this.hexOf(unit), hex);
+    const range = this.throwRange(unit, back);
+    if (distance > range) return { ok: false, error: `Too far: you can throw ${range} hex${range === 1 ? "" : "es"}${back ? " (half range, throwing it back)" : ""}.` };
+    const sight = lineOfSight(this.board, unit.pos, hexCenter(this.board, hex), this.state.openedDoors || {});
+    if (!sight.clear) return { ok: false, error: `You can't throw there (${sight.reason === "height" ? "high ground in the way" : "a wall in the way"}).` };
+    const cook = back || g.impact ? 0 : Math.max(0, Math.min(GRENADE_RULES.maxCook, Math.round((Number(choice.cook) || 0) * 2) / 2));
+    const timing = this.grenadeTiming(unit, { back, cook });
+    const profile = this.grenadeProfile(unit, g, distance);
+    return { ok: true, back, rec, grenade: g, targetHex: { col: hex.col, row: hex.row }, distance, range, cook, timing, profile, inBlast: this.blastVictims(hex, g).map((v) => ({ id: v.unit.id, share: v.share })) };
+  }
+  // Dropped at your feet: interrupted (or downed) while holding a live grenade.
+  dropGrenade(unit) {
+    for (const r of this.liveGrenades()) {
+      if (r.held !== unit.id) continue;
+      r.held = null;
+      r.hex = { ...this.hexOf(unit) };
+      r.landAt = this.state.time;
+      if (GRENADES[r.grenade].impact) r.explodeAt = this.state.time;
+      this.log(`${unit.character.name} drops the ${GRENADES[r.grenade].name} at their feet!`, { kind: "warn", unitId: unit.id });
+      this.emit({ type: "grenade-drop", unitId: unit.id, hex: r.hex });
+    }
+  }
+  // The throw lands (or drifts). Impact Grenades explode on landing.
+  launchGrenade(attacker, p, check) {
+    const pf = this.profileOf(p);
+    const A = attacker.character;
+    const g = GRENADES[pf.grenade];
+    const rec = (this.state.rockets || []).find((r) => r.id === p.grenadeRec);
+    const need = pf.targetNumber;
+    const margin = check.total - need;
+    let hex = { ...p.targetHex };
+    let steps = margin >= 0 ? 0 : -margin >= GRENADE_RULES.driftFarMiss ? 2 : 1;
+    // Impact Grenade: a critical fail lands it on your own hex.
+    if (g.impact && check.total * 2 <= need) { hex = { ...this.hexOf(attacker) }; steps = 0; }
+    for (let i = 0; i < steps; i += 1) {
+      const options = neighbors(this.board, hex);
+      if (!options.length) break;
+      hex = options[Math.floor(this.rng() * options.length) % options.length];
+    }
+    this.log(`${A.name} throws: ${check.total} vs ${need}`, { kind: "roll", unitId: A.id, detail: [rollMath("DEX", pf.skillShort, p.attack.results, check, pf.mods, p.attack.negateCore)] });
+    const own = sameHex(hex, this.hexOf(attacker));
+    this.log(steps ? `The ${g.name} bounces ${steps} hex${steps === 1 ? "" : "es"} off target!` : own && g.impact && !sameHex(hex, p.targetHex) ? `Critical fail: the ${g.name} lands at ${A.name}'s own feet!` : check.total >= need * 2 ? "A perfect throw: right on the mark." : "Right on target.", { kind: steps || own ? "warn" : "hit", unitId: A.id });
+    if (rec) {
+      const seconds = Math.max(0.1, GRENADE_RULES.flightPerHex * hexDistance(this.hexOf(attacker), hex));
+      rec.held = null;
+      rec.hex = hex;
+      rec.landAt = this.state.time + seconds;
+      rec.attackerId = attacker.id;
+      rec.profile = pf;
+      if (g.impact) rec.explodeAt = rec.landAt;
+      const left = rec.explodeAt - this.state.time;
+      this.log(g.impact ? `It lands in ${fmt(seconds, 2)}s and explodes on impact.` : `It lands in ${fmt(seconds, 2)}s; the fuse has ${fmt(Math.max(0, left), 1)}s left.`, { kind: "action", unitId: A.id });
+      this.emit({ type: "rocket-flight", attackerId: attacker.id, from: { ...attacker.pos }, to: hexCenter(this.board, hex), drift: steps, seconds, grenade: g.id });
+    }
+    this.afterAttack(attacker);
+    return true;
+  }
+  // Explosions blow holes in walls and doors (Jason): the hex's edges; big
+  // blasts (Rocket Launcher, Frag Grenade) one hex further.
+  breachWalls(hex, big) {
+    const center = hexCenter(this.board, hex);
+    const r = this.board.radius * (big ? 2.75 : 1.05);
+    const near = nearestWall(this.board, center, r);
+    if (!near) return;
+    const opened = (this.state.openedDoors ||= {});
+    opened[`~b${++this.state.seq}`] = { x: +center.x.toFixed(1), y: +center.y.toFixed(1), r: +r.toFixed(1) };
+    this.log("The blast blows a hole in the wall!", { kind: "warn" });
+    this.emit({ type: "breach", at: center, r });
+  }
+  // Flashbang: Decision meters to 0, actions in Preparation or Execution
+  // interrupted, −4 To-Hit for 5 s. No damage.
+  flashbang(r) {
+    const g = GRENADES[r.grenade];
+    const victims = this.blastVictims(r.hex, g);
+    const center = hexCenter(this.board, r.hex);
+    this.emit({ type: "explosion", attackerId: r.attackerId, at: center, hex: r.hex, reach: g.splash.shares.length - 1, flash: true });
+    this.log(`FLASH! The Flashbang goes off${victims.length ? `: ${victims.map((v) => v.unit.character.name).join(", ")} ${victims.length === 1 ? "is" : "are"} blinded` : " (no one close enough)"}.`, { kind: "hit", unitId: r.attackerId });
+    for (const { unit } of victims) {
+      unit.flashUntil = this.state.time + g.flash.seconds;
+      if (["preparation", "execution"].includes(unit.phase) && !unit.awaitingResolution && !unit.finishedExecution) this.interrupt(unit);
+      else if (unit.phase === "decision") {
+        unit.atb = 0;
+        unit.preFill = 0;
+        unit.ready = false;
+        unit.hold = null;
+        this.state.queue = this.state.queue.filter((id) => id !== unit.id);
+      }
+      this.log(`${unit.character.name}: Decision meter → 0%, −${-g.flash.toHit} To-Hit for ${g.flash.seconds}s.`, { kind: "warn", unitId: unit.id });
+    }
   }
 
   // Who a blast centred on `hex` would hit right now, and their share.
@@ -1556,6 +1717,30 @@ export class Combat {
       this.log(`${unit.character.name} → ${g.weapon.name} → ${target.character.name} (${extras.join(", ")})`, {
         kind: "action", unitId,
         detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s`],
+      });
+    } else if (choice.id === "throw" || choice.id === "throw-back") {
+      const back = choice.id === "throw-back";
+      const plan = this.throwPlan(unit, { ...choice, back });
+      if (!plan.ok) return plan;
+      const g = plan.grenade;
+      let rec = plan.rec;
+      if (back) {
+        rec.held = unit.id;
+        rec.hex = { ...this.hexOf(unit) };
+        rec.landAt = null;
+      } else {
+        // Pulling the pin starts the fuse (an Impact Grenade has none).
+        useGrenade(unit.character, g.id);
+        rec = { id: ++s.seq, grenade: g.id, attackerId: unit.id, hex: { ...this.hexOf(unit) }, held: unit.id, landAt: null, explodeAt: g.impact ? Infinity : s.time + GRENADE_RULES.fuse, critical: false, profile: plan.profile };
+        (s.rockets ||= []).push(rec);
+      }
+      unit.facing = headingDegrees(unit.pos, hexCenter(this.board, plan.targetHex));
+      unit.action = { id: choice.id, targetHex: plan.targetHex, grenadeRec: rec.id, grenade: g.id, cook: plan.cook, timing: phaseSeconds(plan.timing), detail: plan.timing };
+      unit.atb = 0;
+      const fuseLeft = rec.explodeAt - s.time;
+      this.log(`${unit.character.name} → ${back ? "throws back" : "Throw"} ${g.name} → hex ${plan.targetHex.col + 1},${plan.targetHex.row + 1}${plan.cook ? ` (cooking ${plan.cook}s)` : ""}`, {
+        kind: "action", unitId,
+        detail: [`${timed(plan.timing)} · needs ${plan.profile.targetNumber}+${g.impact ? " · explodes on impact" : ` · fuse ${fmt(fuseLeft, 1)}s left`}`],
       });
     } else if (choice.id === "rocket") {
       const plan = this.rocketPlan(unit, choice);
@@ -1901,6 +2086,23 @@ export class Combat {
       this.emit({ type: "pending", pending: this.state.pending });
       return true;
     }
+    // Throw Grenade: aimed at a hex too.
+    if (a?.id === "throw" || a?.id === "throw-back") {
+      const rec = (this.state.rockets || []).find((r) => r.id === a.grenadeRec);
+      if (!rec || rec.held !== attacker.id) return finishMiss("the grenade already went off");
+      const center = hexCenter(this.board, a.targetHex);
+      const sight = lineOfSight(this.board, attacker.pos, center, this.state.openedDoors || {});
+      if (!sight.clear) { this.dropGrenade(attacker); return finishMiss("no clear throw to that hex any more"); }
+      const profile = this.grenadeProfile(attacker, GRENADES[rec.grenade], hexDistance(this.hexOf(attacker), a.targetHex));
+      attacker.facing = headingDegrees(attacker.pos, center);
+      this.emit({ type: "throw", attackerId, from: { ...attacker.pos }, to: center });
+      this.state.pending = {
+        type: "resolution", attackerId, targetId: null, targetHex: { ...a.targetHex }, batchId, grenadeRec: rec.id,
+        step: "attack-exertion", attack: { exertion: 0 }, defense: { exertion: 0 }, damage: null, targetPhase: null, profile,
+      };
+      this.emit({ type: "pending", pending: this.state.pending });
+      return true;
+    }
     // Fire Rocket: aimed at a hex, so there's no target to lose.
     if (a?.id === "rocket") {
       const g = this.gun(attacker, a.gunUid);
@@ -2053,7 +2255,9 @@ export class Combat {
 
   attackCheck(A, p, results) {
     const pf = this.profileOf(p);
-    return checkTotal({ results, skill: skillLevel(A, pf.skill), modifier: pf.modifier, corePenalty: this.rollPenalty(A, p.attack) });
+    // Flashbang: −4 To-Hit for 5 s.
+    const flashed = (this.unit(p.attackerId)?.flashUntil || 0) > this.state.time ? GRENADES.flashbang.flash.toHit : 0;
+    return checkTotal({ results, skill: skillLevel(A, pf.skill), modifier: pf.modifier + flashed, corePenalty: this.rollPenalty(A, p.attack) });
   }
 
   attackDamage(A, p, raw) {
@@ -2194,6 +2398,7 @@ export class Combat {
         const vs = pf.rocket ? ` · vs ${pf.targetNumber} to land on the hex` : "";
         return `DEX ${diceText(attributeDice(A, "DEX"))}${aimPool}${p.attack.exertion ? ` + ${p.attack.exertion}d12 Exertion` : ""} · keep 2 · ${pf.skill} +${skillLevel(A, pf.skill)} · ${parts.join(" · ")}${core(A, p.attack)}${vs}`;
       }
+      if (pf.kind === "grenade") return `${pool(A, "DEX", p.attack.exertion)} · keep 2 · Athletics +${skillLevel(A, "Athletics")}${pf.mods.PRONE ? ` · prone ${signed(pf.mods.PRONE)}` : ""}${(attacker.flashUntil || 0) > this.state.time ? " · flashbanged −4" : ""}${core(A, p.attack)} · vs ${pf.targetNumber} to land on the hex`;
       if (pf.kind === "tackle") return `${pool(A, "STR", p.attack.exertion)} · keep 2 · Brawn +${skillLevel(A, "Brawn")}${core(A, p.attack)} · no damage: it knocks people prone`;
       const strikeBit = pf.strike ? ` · ${pf.strike.name || "Custom Strike"} ${signed(pf.strike.toHit)}${pf.strike.damage !== 1 ? `, ×${pf.strike.damage} damage` : ""}` : "";
       if (pf.kind === "melee") return `${pool(A, "DEX", p.attack.exertion)} · keep 2 · Melee +${skillLevel(A, "Melee")} · ${pf.name} ${signed(pf.mods.BLADE)}${pf.mods?.HIGH ? ` · high ground +${pf.mods.HIGH}` : ""}${strikeBit}${core(A, p.attack)}`;
@@ -2356,6 +2561,8 @@ export class Combat {
         this.log(`${A.name} To-Hit ${check.total}: Suppressed! ${target.character.name} hasn't seen the fight yet and can't Dodge.`, { kind: "roll", unitId: A.id, detail: [rollMath(pf.extraDice.length ? "DEX+PER" : pf.toHitAttr, pf.skillShort, results, check, pf.mods, p.attack.negateCore)] });
         return this.afterOutcome(attacker, target, p, pf, outcome, `ATK ${check.total} · ambush: no Dodge`);
       }
+      // Grenade: no Dodge either. Where does it land?
+      if (pf.kind === "grenade") return this.launchGrenade(attacker, p, check);
       // Rocket: no Dodge. Where does it land?
       if (pf.rocket) return pf.volley ? this.launchVolley(attacker, p, check) : this.launchRocket(attacker, p, check);
       // A Mech can't Dodge: a fixed number instead.
@@ -2808,10 +3015,38 @@ export class Combat {
 
   // The rocket explodes: the shooter rolls the damage once for everyone.
   beginBlast(r, batchId) {
+    const g = r.grenade ? GRENADES[r.grenade] : null;
+    if (g && r.held) {
+      // It went off in someone's hand.
+      const holder = this.unit(r.held);
+      if (holder?.pos) r.hex = { ...this.hexOf(holder) };
+      if (holder) this.log(`The ${g.name} goes off in ${holder.character.name}'s hand!`, { kind: "crit", unitId: holder.id });
+      r.held = null;
+    }
+    // Walls: every blast with force blows a hole (not Flashbang or Incendiary).
+    if (g ? g.breach : true) this.breachWalls(r.hex, g ? Boolean(g.bigBlast) : !r.profile.volley);
+    if (g?.flash) { this.flashbang(r); return false; }
+    if (g?.cluster && !r.bomblet) {
+      // Cluster Grenade: 4 bomblets on random hexes within 2, each its own blast.
+      const spots = this.hexesWithin(r.hex, 0, g.cluster.spread);
+      this.emit({ type: "explosion", attackerId: r.attackerId, at: hexCenter(this.board, r.hex), hex: r.hex, reach: 0 });
+      this.log(`The Cluster Grenade bursts into ${g.cluster.bomblets} bomblets!`, { kind: "hit", unitId: r.attackerId });
+      for (let i = 0; i < g.cluster.bomblets; i += 1) {
+        const hex = this.pickHex(spots, r.hex);
+        this.state.rockets.push({ id: ++this.state.seq, grenade: g.id, bomblet: true, attackerId: r.attackerId, hex, held: null, landAt: this.state.time, explodeAt: this.state.time + 0.2 + i * 0.15, critical: false, profile: r.profile });
+      }
+      return false;
+    }
+    // Incendiary: the hexes burn for a while.
+    if (g?.burnSeconds) {
+      const hexes = this.hexesWithin(r.hex, 0, g.splash.shares.length - 1);
+      (this.state.burning ||= []).push({ hexes, until: this.state.time + g.burnSeconds, sourceId: r.attackerId });
+      this.emit({ type: "burning", hexes, seconds: g.burnSeconds });
+    }
     const victims = this.blastVictims(r.hex, weaponById(r.profile.weapon));
     const center = hexCenter(this.board, r.hex);
-    this.emit({ type: "explosion", attackerId: r.attackerId, at: center, hex: r.hex, critical: r.critical, reach: r.profile.volley ? 1 : 3 });
-    this.log(`BOOM! The rocket explodes${victims.length ? `, catching ${victims.map((v) => v.unit.character.name).join(", ")}` : " (no one in the blast)"}.`, { kind: r.critical ? "crit" : "hit", unitId: r.attackerId });
+    this.emit({ type: "explosion", attackerId: r.attackerId, at: center, hex: r.hex, critical: r.critical, reach: g ? g.splash.shares.length - 1 : r.profile.volley ? 1 : 3 });
+    this.log(`BOOM! The ${g ? (r.bomblet ? "bomblet" : g.name) : "rocket"} explodes${victims.length ? `, catching ${victims.map((v) => v.unit.character.name).join(", ")}` : " (no one in the blast)"}.`, { kind: r.critical ? "crit" : "hit", unitId: r.attackerId });
     if (!victims.length) return false;
     this.state.pending = {
       type: "resolution", attackerId: r.attackerId, targetId: null, batchId, step: "damage-confirm",
@@ -2838,8 +3073,12 @@ export class Combat {
       const share = pf.volley ? { share: MECH_WEAPONS["mech-rockets"].share, shareName: "Triple Rockets ÷3" } : {};
       const damage = computeDamage({ raw, strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: phase, blast: v.share, ...(p.showstopper > 1 ? { show: p.showstopper } : {}), ...share });
       const r = this.dealDamage(attacker, unit, damage, { results, raw, pf, critical: p.outcome.critical, targetPhase: phase, label: v.distance ? `blast, ${v.distance} hex${v.distance === 1 ? "" : "es"} away` : "blast, same hex" });
-      // Pushed back 1 hex per 25% the damage was reduced (height doesn't matter).
-      if (!unit.defeated && v.distance > 0) this.pushBack(unit, center, v.distance, attacker);
+      // Grenades: On Fire (Incendiary), or pushed 2 hexes and knocked prone (Concussion).
+      if (pf.fire && !unit.defeated) this.setOnFire(unit, Math.max(1, Math.floor(damage.applied / FIRE_RULES.perDamage)), attacker.id);
+      if (pf.concussion && !unit.defeated) {
+        this.pushBack(unit, center, pf.concussion.push, attacker);
+        if (!unit.prone) this.knockProne(unit);
+      } else if (!pf.noPush && !unit.defeated && v.distance > 0) this.pushBack(unit, center, v.distance, attacker); // pushed back 1 hex per 25% the damage was reduced
       if (!unit.defeated && r.reachedHp && ["preparation", "execution"].includes(unit.phase) && !unit.awaitingResolution && !unit.finishedExecution) this.interrupt(unit);
     }
     this.state.pending = null;
@@ -2881,6 +3120,7 @@ export class Combat {
   }
 
   interrupt(unit) {
+    this.dropGrenade(unit);
     const wasMoving = unit.action?.id === "move";
     this.log(`${unit.character.name}'s ${wasMoving ? "move" : "action"} is interrupted! Decision → 0%`, { kind: "warn", unitId: unit.id });
     if (wasMoving) this.recordMomentum(unit); // the hexes covered still count
@@ -2889,6 +3129,7 @@ export class Combat {
   }
 
   defeat(unit) {
+    this.dropGrenade(unit);
     unit.defeated = true;
     unit.phase = "defeated";
     unit.action = null;
@@ -3023,7 +3264,7 @@ function freshCombatFields() {
   // fire: On Fire; filledOnce: their Decision meter has filled this fight
   // (Suppressed guns); heldAim: Aims kept for the next shot; recoilPrep /
   // recoilDodge: a big gun's kick on the next action.
-  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false, mechId: null, fire: null, filledOnce: false, heldAim: null, recoilPrep: 0, recoilDodge: 0, lastAutoUid: null };
+  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false, mechId: null, fire: null, filledOnce: false, heldAim: null, recoilPrep: 0, recoilDodge: 0, lastAutoUid: null, flashUntil: 0 };
 }
 
 function phaseSeconds(timing) {

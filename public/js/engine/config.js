@@ -146,6 +146,38 @@ export const GUN_RULES = {
 // Between fights it's instant.
 export const ARMOR_RULES = { changeSeconds: 10 };
 
+// Throwing grenades (Jason, 2026-11-29; Design Notes "Grenades: throwing",
+// "the fuse", "damage and blast"). Range: STR Rating + Athletics hexes
+// (prone: half). To-Hit: DEX + Athletics vs 6, +1 per 2 hexes thrown (prone
+// −2). Miss: drifts 1 hex (2 if missed by 4+). Double the number: lands
+// exactly (not a critical). Timing 1.5 / 0.5 / 1.5 s (DEX + Athletics, STR +
+// Athletics, REA + Composure). Pulling the pin starts a 5 s fuse; cooking
+// holds it up to 4.5 s first. It flies 0.25 s per hex. Anyone on or next to
+// a landed grenade with a full Decision meter can throw it back: 1 s
+// Preparation, half their range. Damage × the thrower's STR; the blast is
+// the rocket's (100 / 75 / 50 / 25% by distance, pushing people back).
+export const GRENADE_RULES = {
+  phases: {
+    preparation: { base: 1.5, attribute: "DEX", skill: "Athletics" },
+    execution: { base: 0.5, attribute: "STR", skill: "Athletics" },
+    recovery: { base: 1.5, attribute: "REA", skill: "Composure" },
+  },
+  throwBackPrep: 1, fuse: 5, maxCook: 4.5, flightPerHex: 0.25,
+  targetNumber: 6, perHexes: 2, proneToHit: -2, driftFarMiss: 4,
+};
+// A blast reaching N hexes: 100% / 75% / 50% / 25%.
+const BLAST = (n) => [1, 0.75, 0.5, 0.25].slice(0, n + 1);
+// Grenades (the weapon sheet's Grenades tab). bigBlast: also breaks walls one
+// hex out. Smoke Grenade and Sticky Bomb (strange rules) come in Phase 3.
+export const GRENADES = {
+  "frag-grenade": { id: "frag-grenade", name: "Frag Grenade", kind: "grenade", type: "Grenade", damageDice: [10, 10, 10], damageAttribute: "STR", splash: { shares: BLAST(3) }, breach: true, bigBlast: true, text: "3d10 × STR, blast 3 hexes, pushes people back." },
+  "impact-grenade": { id: "impact-grenade", name: "Impact Grenade", kind: "grenade", type: "Grenade", damageDice: [10, 10], damageAttribute: "STR", splash: { shares: BLAST(2) }, breach: true, impact: true, text: "2d10 × STR, blast 2 hexes. No fuse: it explodes when it lands (can't be cooked or thrown back). A critical fail lands it on your own hex." },
+  incendiary: { id: "incendiary", name: "Incendiary", kind: "grenade", type: "Grenade", damageDice: [6, 6], damageAttribute: "STR", splash: { shares: BLAST(2) }, fire: true, burnSeconds: 10, noPush: true, text: "2d6 × STR, blast 2 hexes. Everyone caught is set On Fire; the hexes burn for 10 s (anyone standing in one catches fire, Intensity 1)." },
+  flashbang: { id: "flashbang", name: "Flashbang", kind: "grenade", type: "Grenade", damageDice: [], damageAttribute: "STR", splash: { shares: BLAST(2) }, flash: { seconds: 5, toHit: -4 }, text: "No damage. Everyone within 2 hexes: Decision meter to 0, actions in Preparation or Execution interrupted, −4 To-Hit for 5 s. You too, if you're close." },
+  "cluster-grenade": { id: "cluster-grenade", name: "Cluster Grenade", kind: "grenade", type: "Grenade", damageDice: [10, 10], damageAttribute: "STR", splash: { shares: BLAST(1) }, cluster: { bomblets: 4, spread: 2 }, breach: true, text: "Splits into 4 bomblets that land on random hexes within 2; each 2d10 × STR with its own 1-hex blast." },
+  "concussion-grenade": { id: "concussion-grenade", name: "Concussion Grenade", kind: "grenade", type: "Grenade", damageDice: [10], damageAttribute: "STR", splash: { shares: BLAST(2) }, concussion: { push: 2 }, breach: true, text: "1d10 × STR, blast 2 hexes. Pushes everyone 2 hexes out and knocks them prone." },
+};
+
 // On Fire (Jason, 2026-11-29, from Spaceship Architect): Intensity = the
 // total damage of the hit (before armor) ÷ 10, rounded down, 1 to 5. Every
 // 5 s the fire deals 1d10 per Intensity as a normal hit (armor first, then
@@ -592,7 +624,7 @@ export const MECH_WEAPONS = {
     },
   },
 };
-export const weaponById = (id) => WEAPONS[id] || MECH_WEAPONS[id] || null;
+export const weaponById = (id) => WEAPONS[id] || MECH_WEAPONS[id] || GRENADES[id] || null;
 
 // The Wrestle actions' requirements (Jason, 2026-11-29). Tackle's is in
 // TACKLE_RULES. Detain and Disarm aren't built yet: they show as "coming

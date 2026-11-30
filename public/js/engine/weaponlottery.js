@@ -18,7 +18,7 @@
 //
 // The stock is plain data kept by the GM's computer (one per room):
 //   { milestone: the last Milestone drawn for, added: [{ id, n, forced }] }
-import { WEAPONS } from "./config.js";
+import { WEAPONS, GRENADES } from "./config.js";
 import { CATALOG } from "./shop.js";
 
 export const WEAPON_TYPES = ["Pistol", "Revolver", "SMG", "Shotgun", "Rifle", "Hunting Rifle", "Heavy", "Sniper Rifle", "Rocket Launcher", "Melee", "Grenade"];
@@ -36,8 +36,8 @@ export const tierOf = (karma) => 1 + LOTTERY.tierPrices.filter((p) => karma > p)
 
 // Every Cart Mart weapon with what the lottery needs to know.
 export function lotteryWeapons(catalog = CATALOG) {
-  return catalog.filter((i) => i.weapon && WEAPONS[i.weapon] && !i.blackMarket).map((i) => {
-    const w = WEAPONS[i.weapon];
+  return catalog.filter((i) => ((i.weapon && WEAPONS[i.weapon]) || (i.grenade && GRENADES[i.grenade])) && !i.blackMarket).map((i) => {
+    const w = WEAPONS[i.weapon] || GRENADES[i.grenade];
     return { id: i.id, name: i.name, price: i.price, type: w.type || "Other", tier: tierOf(i.price), strange: Boolean(w.strange), starter: Boolean(w.starter) };
   });
 }

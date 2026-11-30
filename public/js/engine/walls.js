@@ -35,11 +35,22 @@ export function segmentsCross(p1, p2, q1, q2) {
 
 // What a straight path from p to q runs into: blocked (by a wall) and the
 // closed doors it passes through (their ids).
+// Explosions (Jason, 2026-11-29) blow holes in walls: opened["~b<n>"] =
+// { x, y, r }, a circle where walls and doors no longer block.
+export const breachesOf = (opened = {}) => Object.values(opened).filter((v) => v && typeof v === "object" && Number.isFinite(v.r));
+function crossPoint(p, q, a, b) {
+  const d = (q.x - p.x) * (b.y - a.y) - (q.y - p.y) * (b.x - a.x);
+  if (Math.abs(d) < 1e-9) return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+  const t = ((a.x - p.x) * (b.y - a.y) - (a.y - p.y) * (b.x - a.x)) / d;
+  return { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t };
+}
 export function crossings(board, p, q, opened = {}) {
   const doors = [];
+  const holes = breachesOf(opened);
   for (const w of wallsOf(board)) {
     if (w.type === "open" || (w.type === "door" && opened[w.id])) continue;
     if (!segmentsCross(p, q, w.a, w.b)) continue;
+    if (holes.length) { const c = crossPoint(p, q, w.a, w.b); if (holes.some((h) => Math.hypot(c.x - h.x, c.y - h.y) <= h.r)) continue; }
     if (w.type === "wall") return { blocked: true, doors };
     doors.push(w.id);
   }

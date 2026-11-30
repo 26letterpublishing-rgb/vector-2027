@@ -170,15 +170,15 @@ function nav() {
 // Categories grow with the catalog (Jason, 2026-11-28): every item's
 // category (Armor, Apparel, …) and every body slot in use (Head, Chest, …)
 // becomes a category; an icon is looked up, with a cheerful default.
-const CATEGORY_ICONS = { Armor: "🛡️", Apparel: "👕", Weapons: "🔫", Ammo: "📦", Electronics: "📱", Food: "🍔", Tools: "🔧", Medical: "🩹", Home: "🛋️", Toys: "🧸" };
+const CATEGORY_ICONS = { Armor: "🛡️", Apparel: "👕", Weapons: "🔫", Grenades: "💣", Ammo: "📦", Electronics: "📱", Food: "🍔", Tools: "🔧", Medical: "🩹", Home: "🛋️", Toys: "🧸" };
 const SLOT_ICONS = { head: "⛑️", chest: "🦺", arms: "💪", legs: "🦵" };
 // What this shop sells: everything, except weapons the campaign's lottery
 // hasn't added yet.
 function shopItems() {
   const stock = app.adapter.stock?.();
-  return CATALOG.filter((i) => !i.blackMarket && (!i.weapon || !stock?.ids || stock.ids.has(i.id)));
+  return CATALOG.filter((i) => !i.blackMarket && (!(i.weapon || i.grenade) || !stock?.ids || stock.ids.has(i.id)));
 }
-const isNew = (item) => Boolean(item.weapon && app.adapter.stock?.()?.fresh?.has(item.id));
+const isNew = (item) => Boolean((item.weapon || item.grenade) && app.adapter.stock?.()?.fresh?.has(item.id));
 function categories() {
   const shop = shopItems();
   const byType = [...new Set(shop.map((i) => i.category))].map((name) => ({ key: `cat:${name}`, name, icon: CATEGORY_ICONS[name] || "🛍️", items: shop.filter((i) => i.category === name) }));
