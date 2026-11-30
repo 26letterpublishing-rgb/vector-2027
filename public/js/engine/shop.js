@@ -420,6 +420,9 @@ export function placeOrder(character, cart, nowMs, makeId = () => `ord-${Date.no
   }));
   (character.orders ||= []).push(...orders);
   character.itemsBought = (character.itemsBought || 0) + lines.reduce((n, l) => n + l.qty, 0);
+  // Ammo bought once isn't "NEW" any more.
+  const ammoTypes = lines.map((l) => catalogItem(l.id)?.ammo).filter(Boolean);
+  if (ammoTypes.length) character.boughtAmmo = [...new Set([...(character.boughtAmmo || []), ...ammoTypes])];
   return { ok: true, orders, order: orders[0] };
 }
 
@@ -615,6 +618,16 @@ export function loadMechRockets(character, item) {
 // Loose rounds of an ammo type the character carries.
 export function ammoItem(character, type) {
   return (character.items || []).find((i) => i.ammo === type && !i.uid) || null;
+}
+// Ammo is NEW in Cart Mart once the character has bought a gun that uses it,
+// until they buy some of that ammo (Jason, 2026-11-29).
+export function ammoIsNew(item, character) {
+  if (!item?.ammo || !character) return false;
+  if ((character.boughtAmmo || []).includes(item.ammo) || ammoItem(character, item.ammo)) return false;
+  const ordered = (character.orders || []).flatMap((o) => o.lines || []).map((l) => catalogItem(l.id)).filter(Boolean);
+  if (ordered.some((i) => i.ammo === item.ammo)) return false;
+  const guns = [...(character.items || []).filter((i) => i.weapon).map((i) => i.weapon), ...ordered.filter((i) => i.weapon).map((i) => i.weapon)];
+  return item.ammo === "MRK" ? (character.items || []).some((i) => i.mech) || ordered.some((i) => i.mech) : guns.some((g) => WEAPONS[g]?.ammo === item.ammo);
 }
 export const ammoCount = (character, type) => ammoItem(character, type)?.amount || 0;
 // ---- Gun attachments ----

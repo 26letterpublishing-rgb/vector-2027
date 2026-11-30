@@ -23,3 +23,16 @@ test("no ammo, attachments, rockets or Mech until they make sense", () => {
   const r = placeOrder(c, [{ id: "ammo-rkt", qty: 1 }], 0, undefined, { stock });
   assert.equal(r.ok, false);
 });
+
+test("ammo is NEW after buying a gun that uses it, until the ammo is bought", async () => {
+  const { ammoIsNew } = await import("../public/js/engine/shop.js");
+  const c = { karma: 100000, items: [] };
+  const pst = catalogItem("ammo-pst");
+  assert.equal(ammoIsNew(pst, c), false, "no gun, nothing new");
+  placeOrder(c, [{ id: "my-first-glock", qty: 1 }], 0, undefined, { stock });
+  assert.equal(ammoIsNew(pst, c), true);
+  assert.equal(ammoIsNew(catalogItem("ammo-rfl"), c), false);
+  placeOrder(c, [{ id: "ammo-pst", qty: 1 }], 0, undefined, { stock });
+  assert.equal(ammoIsNew(pst, c), false, "bought once: not new any more");
+  assert.deepEqual(c.boughtAmmo, ["PST"]);
+});

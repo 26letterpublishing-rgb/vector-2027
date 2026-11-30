@@ -3056,3 +3056,6 @@ computer checks orders with the same rule):
 - Mechs: not in Cart Mart. Jason: "Mechs will be on the Black Market" (not
   built yet).
 - Explore Features still sells everything, for trying things out.
+- Ammo gets Cart Mart's **NEW!** sticker once the character buys a gun that
+  uses it, until they buy some of that ammo (Jason, 2026-11-29). Kept on the
+  character as `boughtAmmo`.

@@ -12,7 +12,7 @@
 //   stock()       in a campaign: { ids, fresh } (weapon ids on sale, and the
 //                 ones with a "NEW" sticker); null = every weapon (Explore Features)
 // }
-import { CATALOG, cartMartSells, isLotteryItem, catalogItem, cartTotal, cartPackages, deliveryLabel, swatchPaint, PRIME, PRIME_QUESTIONS, primeUnlocked, deliveryMs } from "../engine/shop.js";
+import { CATALOG, ammoIsNew, cartMartSells, isLotteryItem, catalogItem, cartTotal, cartPackages, deliveryLabel, swatchPaint, PRIME, PRIME_QUESTIONS, primeUnlocked, deliveryMs } from "../engine/shop.js";
 import { formatCountdown } from "../engine/playclock.js";
 import { escapeHtml } from "./history.js";
 import { sound } from "./sound.js";
@@ -178,7 +178,7 @@ function shopItems() {
   const stock = app.adapter.stock?.();
   return CATALOG.filter((i) => cartMartSells(i, stock?.ids || null, app.adapter.character?.()));
 }
-const isNew = (item) => Boolean(isLotteryItem(item) && app.adapter.stock?.()?.fresh?.has(item.id));
+const isNew = (item) => Boolean((isLotteryItem(item) && app.adapter.stock?.()?.fresh?.has(item.id)) || (item.ammo && app.adapter.stock?.() && ammoIsNew(item, app.adapter.character?.())));
 function categories() {
   const shop = shopItems();
   const byType = [...new Set(shop.map((i) => i.category))].map((name) => ({ key: `cat:${name}`, name, icon: CATEGORY_ICONS[name] || "🛍️", items: shop.filter((i) => i.category === name) }));

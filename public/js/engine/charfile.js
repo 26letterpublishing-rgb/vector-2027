@@ -37,7 +37,7 @@ export function characterFile(character, now = new Date()) {
   // Explore Features' free 9,999 Karma, and everything bought with it,
   // never leaves Explore Features (Jason, 2026-11-28).
   if (c.exploreFunded) {
-    delete c.exploreFunded; delete c.karma; delete c.itemsBought; delete c.worn; delete c.ammoSpent;
+    delete c.exploreFunded; delete c.karma; delete c.itemsBought; delete c.boughtAmmo; delete c.worn; delete c.ammoSpent;
     c.items = (c.items || []).filter((i) => !i.catalogId && !i.ammo);
     if (!c.items.length) delete c.items;
   }
@@ -106,6 +106,7 @@ export function cleanCharacter(raw) {
   // Cart Mart items bought so far (Prime unlocks at 10). A Prime membership
   // itself runs on one room's play clock, so it isn't in the file.
   if (raw.itemsBought) c.itemsBought = int(raw.itemsBought, 0, 1e7, 0);
+  if (Array.isArray(raw.boughtAmmo)) { const types = raw.boughtAmmo.filter((t) => typeof t === "string" && /^[A-Z]{2,4}$/.test(t)).slice(0, 30); if (types.length) c.boughtAmmo = types; }
   if (raw.reverenceUnlocked) {
     c.reverenceUnlocked = true;
     c.reverence = int(raw.reverence, 0, REVERENCE_MAX, 0);
