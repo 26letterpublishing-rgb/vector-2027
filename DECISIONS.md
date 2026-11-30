@@ -3381,3 +3381,8 @@ rerolls still work.
   Race that gets real Abilities (`CLASS_ABILITIES` / `RACE_ABILITIES`) drops
   its placeholders. Placeholders taken by players stay on their sheets (ids
   `ph:class:<class>:<n>`) until swapped for real ones.
+- Jason: "i need them to be blank like 'ability 2 common'". Placeholders are
+  now named "Ability <n> <Tier>" (numbered within the tier: Ability 1–5
+  Common, Ability 1–5 Rare, …) with no text. The card tag still says where
+  it comes from ("Ghostwalker Class"). Cards skip the empty text line. Ids
+  are unchanged, so any already taken are renamed too.

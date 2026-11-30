@@ -116,7 +116,7 @@ export function endlessHTML(state, abilitiesHTML) {
   const rows = pool.map((e) => {
     const a = abilityInfo(e.id);
     const color = abilityColor(a);
-    return `<div class="endless-ball" style="--ab:${color}"><span class="endless-ball-icon">${abilityIcon(a.kind)}</span><span class="endless-ball-name">${escapeHtml(a.name)}${a.tier ? ` <small>· ${TIER_WORD[a.tier]}</small>` : ""}</span>
+    return `<div class="endless-ball" style="--ab:${color}"><span class="endless-ball-icon">${abilityIcon(a.kind)}</span><span class="endless-ball-name">${escapeHtml(a.name)}${a.tier && !a.name.endsWith(TIER_WORD[a.tier]) ? ` <small>· ${TIER_WORD[a.tier]}</small>` : ""}</span>
       <span class="endless-ball-bar"><i style="width:${((e.balls / total) * 100).toFixed(1)}%"></i></span><span class="endless-ball-n">${e.balls} ball${e.balls === 1 ? "" : "s"} · ${((e.balls / total) * 100).toFixed(0)}%</span></div>`;
   }).join("");
   return `<div class="endless">

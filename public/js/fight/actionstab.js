@@ -210,7 +210,7 @@ export function abilitiesHTML(c) {
     const color = ATTRIBUTE_COLORS[info.attr] || "#9fb3a8";
     // Jidōhanbaiki: the card is a button that opens the machine.
     const machine = info.kind === "jidohanbaiki";
-    return `<${machine ? `button type="button" data-machine` : "div"} class="ability-row ability-card${machine ? " ability-machine" : ""}" style="--ab:${color}"><b>${escapeHtml(info.kind ? info.name : a.name)}${machine ? " · tap to look inside" : ""}</b><small>${escapeHtml(info.text)}</small><small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small></${machine ? "button" : "div"}>`;
+    return `<${machine ? `button type="button" data-machine` : "div"} class="ability-row ability-card${machine ? " ability-machine" : ""}" style="--ab:${color}"><b>${escapeHtml(info.kind ? info.name : a.name)}${machine ? " · tap to look inside" : ""}</b>${info.text ? `<small>${escapeHtml(info.text)}</small>` : ""}<small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small></${machine ? "button" : "div"}>`;
   };
   return `<div class="vital"><div class="vital-head"><strong>Abilities</strong><span>${list.length ? `${list.length} earned` : ""}</span></div>
     ${list.length ? `<div class="ability-list">${list.map(card).join("")}</div>` : ""}

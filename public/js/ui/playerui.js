@@ -413,7 +413,7 @@ function milestoneCards(character, { n, options, locked = [] }, { onPick, onLate
               <span class="ability-pick-tag">${escapeHtml(a.tag || "Ability")}</span>
               <span class="ability-pick-icon">${abilityIcon(a.kind)}</span>
               <b class="ability-pick-name">${escapeHtml(a.name)}</b>
-              <ul class="ability-pick-rules">${(a.rules || [a.text]).map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>
+              ${(a.rules || [a.text]).filter(Boolean).length ? `<ul class="ability-pick-rules">${(a.rules || [a.text]).filter(Boolean).map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>` : ""}
             </button>`;
           }).join("")}</div>
           <div class="milestone-or" aria-hidden="true">

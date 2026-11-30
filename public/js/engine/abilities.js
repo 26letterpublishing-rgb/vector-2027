@@ -489,8 +489,8 @@ export function heritageBalls(e, character = null) {
 // races and classes and add them to the app"): every Class and Race without
 // real Abilities gets the planned tier sizes, in campaigns too, with no
 // effect. A Class or Race with real Abilities uses those instead. Level Up
-// Endless can switch them off (character.testPools === false). Names leave
-// the tier out (players don't see tiers); Level Up Endless shows it.
+// Endless can switch them off (character.testPools === false). They are
+// blank: "Ability 2 Common", numbered within their tier, no text.
 // Powerful ones: some chained to a Common, the rest at an Attribute Rating of 8.
 export const PLACEHOLDER_POOLS = {
   class: { common: 5, rare: 5, mid: 5, power: 5, chained: 3 },
@@ -507,7 +507,7 @@ function placeholderPool(kind, name) {
   for (const tier of TIERS) {
     for (let i = 0; i < size[tier]; i += 1) {
       n += 1;
-      const e = { id: base + n, tier, title: `${name} Ability ${n}`, attr: null, text: "Placeholder Ability: no effect." };
+      const e = { id: base + n, tier, title: `Ability ${i + 1} ${TIER_WORD[tier]}`, attr: null, text: "" }; // blank (Jason: "blank like ability 2 common")
       if (tier === "power") {
         if (i < size.chained) e.needs = base + (i + 1); // the matching Common
         else e.rating = { [ATTRIBUTES[(seed + i * 3) % ATTRIBUTES.length]]: 8 };

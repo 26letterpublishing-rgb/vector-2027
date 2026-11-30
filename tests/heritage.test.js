@@ -85,10 +85,10 @@ test("real Class and Race Abilities: tier balls, a per-Ability override, names k
 });
 
 test("placeholder names read back from their ids", () => {
-  assert.equal(abilityInfo("ph:class:drone-shepherd:1").name, "Drone Shepherd Ability 1");
+  assert.equal(abilityInfo("ph:class:drone-shepherd:1").name, "Ability 1 Common");
   assert.equal(abilityInfo("ph:class:drone-shepherd:1").tag, "Drone Shepherd Class");
   assert.equal(abilityInfo("ph:class:drone-shepherd:13").tier, "mid");
-  assert.equal(abilityInfo("ph:race:nordic-flaxen:15").name, "Nordic Flaxen Ability 15");
+  assert.equal(abilityInfo("ph:race:nordic-flaxen:15").name, "Ability 4 Powerful");
   assert.equal(abilityInfo("ph:race:nordic-flaxen:16").kind, null);
 });
 
