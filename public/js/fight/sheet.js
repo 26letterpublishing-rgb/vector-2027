@@ -1,22 +1,23 @@
 // The character sheet (filing-cabinet tabs on the right edge): Stats, XP spending.
 // Split out of main.js (2026-11-29) so each part of the fight screen is its
 // own smaller file; the code itself is unchanged.
-import { lottery, savedStrikes } from "../engine/abilities.js";
+import { SKILL_ABILITIES, abilityInfo, lottery, savedStrikes } from "../engine/abilities.js";
+import { checkTotal } from "../engine/dice.js";
 import { attributeOptions, skillOption } from "../engine/advancement.js";
 import { ALL_SKILLS, ATTRIBUTES, ATTRIBUTE_NAMES } from "../engine/config.js";
 import { SKILL_TEXT, skillFamily } from "../engine/creation.js";
-import { attributeDice, attributeRating } from "../engine/rules.js";
+import { attributeDice, attributeRating, corePenalty, rollingDice, skillLevel } from "../engine/rules.js";
 import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
 import { escapeHtml } from "../ui/history.js";
 import { networkProfileHTML, startProfileFx } from "../ui/networkprofile.js";
-import { confirmBox } from "../ui/playerui.js";
+import { confirmBox, showNotice } from "../ui/playerui.js";
 import { openVendingMachine } from "../ui/vending.js";
 import { actionsHTML, attrNum } from "./actionstab.js";
 import { setCustomStrikes } from "./actionwindows.js";
 import { DAMAGE_PREVIEWS, animTabAllowed, animationsHTML, bindAnimations, demoNetwork, previewDamage } from "./animtab.js";
 import { changeArmor, changeAttachment, equipmentHTML, openShop, repairGear } from "./equipment.js";
 import { viewerTier, vitalsHTML } from "./vitals.js";
-import { $, ENCOUNTER, app, atHome, combat, guest, lobbyClient, map, ring, setAtbColor, viewUnitId } from "../main.js";
+import { $, ENCOUNTER, app, atHome, combat, guest, lobbyClient, map, ring, roller, setAtbColor, viewUnitId } from "../main.js";
 // ---------- character sheet (filing-cabinet tabs, right edge) ----------
 // Attribute colours from the Codex prototype; CHA takes Charisma's pink and
 // REA takes Luck's amber (the old sheet had Luck and Charisma instead).
@@ -71,8 +72,8 @@ export function skillsXpHTML(c, spend) {
     // INT 8: the exact price formula.
     const deal = tier >= 3 ? `<span class="deal ${d.label === "Efficient" ? "good" : d.label === "Expensive" ? "meh" : "bad"}">${d.label}</span>` : "";
     const formula = tier >= 5 && d.C != null ? `<small class="price-math">level ${o.to} × ${d.multiplier} = ${o.cost}: ${o.priceAttr} ${attrNum(o.priceAttr, d.A)} vs C ${d.C} (${d.rule})</small>` : "";
-    return `<div class="skill-xp-row"${hue(s)}><span><b>${escapeHtml(s)}</b> <span class="lvl">${o.from}</span>${tier >= 1 ? `<small>${o.priceAttr}</small>` : ""}${deal}${formula}</span>
-      <button type="button" class="chip-btn ${ok ? "go" : ""}" ${ok ? `data-buy="skill" data-skill="${escapeHtml(s)}" data-cost="${o.cost}" data-from="${o.from}"` : "disabled"}>+1 · ${o.cost} XP</button></div>`;
+    return `<div class="skill-xp-row"${hue(s)}><span>${skillNameButton(s, `<b>${escapeHtml(s)}</b>`)} <span class="lvl">${o.from}</span>${tier >= 1 ? `<small>${o.priceAttr}</small>` : ""}${deal}${formula}</span>
+      <button type="button" class="chip-btn ${ok ? "go" : ""}" ${ok ? `data-buy="skill" data-skill="${escapeHtml(s)}" data-cost="${o.cost}" data-from="${o.from}"` : "disabled"}>+1 · ${o.cost} XP</button></div>${skillInfoHTML(c, s)}`;
   };
   const tier = viewerTier(c);
   // Jason, 2026-11-28: Skills take their Attribute's colour from INT 3 (tier 2).
@@ -100,8 +101,72 @@ export function skillsListHTML(c) {
   const groups = ATTRIBUTES.map((k) => ({ k, skills: owned.filter((s) => skillFamily(s) === k).sort() })).filter((g) => g.skills.length);
   return `<h4 class="sheet-h">Skills</h4><div class="skill-groups">${groups.map((g) => `<div class="skill-group" style="--attr:${ATTRIBUTE_COLORS[g.k]}">
       <span class="skill-group-attr">${g.k}</span>
-      <span class="skill-chips">${g.skills.map((s) => `<span class="skill-chip" title="${escapeHtml(SKILL_TEXT[s] || "")}">${escapeHtml(s)} <b>${c.skills[s]}</b></span>`).join("")}</span>
-    </div>`).join("")}</div>`;
+      <span class="skill-chips">${g.skills.map((s) => skillNameButton(s, `${escapeHtml(s)} <b>${c.skills[s]}</b>`, "skill-chip")).join("")}</span>
+    </div>${g.skills.map((s) => skillInfoHTML(c, s)).join("")}`).join("")}</div>`;
+}
+
+// ---- Skill info (Jason, 2026-11-29): "hovering (or clicking) a skill to show
+// it's definition and what owned abilities it affects. Clicking the skill
+// again will offer the player a self-imposed check, which will then send to
+// the GM automatically as an inbox notification."
+function skillNameButton(s, inner, cls = "skill-name") {
+  return `<button type="button" class="${cls}${app.skillInfo === s ? " on" : ""}" data-skill-info="${escapeHtml(s)}" title="${escapeHtml(SKILL_TEXT[s] || "")}" aria-expanded="${app.skillInfo === s}">${inner}</button>`;
+}
+
+// The owned Abilities a Skill feeds (its own Skill Ability, a lottery source, or named in the text).
+export function skillAbilities(c, s) {
+  const word = new RegExp(`\\b${s.replace(/[-]/g, "\\-")}\\b`);
+  return (c.abilities || []).map((a) => abilityInfo(a.id || a.name))
+    .filter((info) => info.skill === s || (SKILL_ABILITIES[info.id]?.sources || []).some((x) => x.skill === s) || word.test(info.text || ""))
+    .map((info) => info.name);
+}
+
+// Who can roll a self-check from this sheet: the player on their own
+// character (it goes to the GM), or anyone in Explore Features (rolled here).
+function selfCheckMode(c) {
+  if (guest && lobbyClient?.character && c.id === lobbyClient.character.id) return "gm";
+  return !guest && !ENCOUNTER ? "local" : null;
+}
+
+function skillInfoHTML(c, s) {
+  if (app.skillInfo !== s) return "";
+  const list = skillAbilities(c, s);
+  const mode = selfCheckMode(c);
+  const hue = ATTRIBUTE_COLORS[skillFamily(s)];
+  return `<div class="skill-info fade-in" style="--attr:${hue}">
+    <p>${escapeHtml(SKILL_TEXT[s] || "")}</p>
+    <p class="skill-info-abilities">${list.length ? `<b>Your Abilities that use it:</b> ${list.map(escapeHtml).join(", ")}` : "None of your Abilities use it yet."}</p>
+    ${mode ? `<small>Tap ${escapeHtml(s)} again for a self-check${mode === "gm" ? " (the GM sees the result)" : ""}.</small>` : ""}</div>`;
+}
+
+// Tap once: show the info. Tap again: offer the self-check.
+export function bindSkillInfo(rootEl, c) {
+  rootEl.querySelectorAll("[data-skill-info]").forEach((b) => b.addEventListener("click", () => {
+    const s = b.dataset.skillInfo;
+    if (app.skillInfo !== s) { app.skillInfo = s; renderSheet(); return; }
+    const mode = selfCheckMode(c);
+    if (!mode) { app.skillInfo = null; renderSheet(); return; }
+    const attr = skillFamily(s);
+    confirmBox({
+      kicker: "self-check", title: `Roll ${s}?`,
+      text: mode === "gm" ? `Roll your ${s} on your own, without the GM asking. The result goes to the GM's inbox.` : `Roll ${attr} + ${s} here (Explore Features: no GM).`,
+      yes: "Roll it", no: "Not now", color: hue(attr),
+      onYes: () => (mode === "gm" ? lobbyClient.selfCheck(s) : localSelfCheck(c, s, attr)),
+    });
+  }));
+}
+const hue = (attr) => ATTRIBUTE_COLORS[attr] || "#4ade80";
+
+function localSelfCheck(c, s, attr) {
+  const sides = rollingDice(c, attr);
+  roller.rollPool({
+    sides, title: `${c.name} · ${attr} + ${s}`,
+    onSettled: (results) => {
+      roller.stop();
+      const r = checkTotal({ results, skill: skillLevel(c, s), corePenalty: corePenalty(c) });
+      showNotice(`${s}: ${r.total}`, `${attr} dice ${results.join(", ")} · keep the two highest, + ${s} ${skillLevel(c, s)}.`, hue(attr), c.name);
+    },
+  });
 }
 
 // Tapping a buyable die/Skill asks to confirm, then the GM's computer applies it.
@@ -192,6 +257,7 @@ export function renderSheet() {
   $("sheetBody").querySelectorAll("[data-attach]").forEach((b) => b.addEventListener("click", () => changeAttachment(b.dataset.attach, b.dataset.att, false)));
   $("sheetBody").querySelectorAll("[data-detach]").forEach((b) => b.addEventListener("click", () => changeAttachment(b.dataset.detach, b.dataset.att, true)));
   bindXpButtons($("sheetBody"));
+  bindSkillInfo($("sheetBody"), c);
   // Jidōhanbaiki (Ability): tap it to look inside the machine (the Level Up
   // Endless panel shows its own character's machine).
   // Custom Strikes: delete a saved move.

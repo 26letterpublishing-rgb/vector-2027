@@ -54,7 +54,9 @@ test("a self-check comes back to the player as a check, and its result lands in 
   assert.ok(sent?.check.self, "the check is marked as the player's own");
   assert.equal(sent.check.attr, skillFamily("Awareness"));
   h.fromPlayer("p1", { type: "self-check", skill: "Awareness" });
-  assert.equal(h.sent.filter((m) => m.type === "check").length, 1, "one at a time");
+  assert.equal(h.checks.filter((k) => k.self && k.status === "waiting").length, 1, "a new one replaces the one still waiting");
+  const sentAgain = h.sent.filter((m) => m.type === "check").at(-1);
+  sent.check = sentAgain.check;
   const run = newDiceRun(sent.check.pool, sent.check.pool.map(() => sent.check.attr));
   addThrow(run, c, sent.check.pool.map(() => 1));
   h.checkResult("p1", { id: sent.check.id, results: run.values, throws: run.throws.map((t) => t.results) });
@@ -64,7 +66,7 @@ test("a self-check comes back to the player as a check, and its result lands in 
   assert.equal(entry.check.total, h.checks[0].total);
   // Not a Skill they have, or a hidden Attribute: no check.
   h.fromPlayer("p1", { type: "self-check", skill: "Gambling" });
-  assert.equal(h.sent.filter((m) => m.type === "check").length, 1);
+  assert.equal(h.sent.filter((m) => m.type === "check").length, 2);
 });
 
 test("a self-check on a Skill whose Attribute is still hidden is refused with a reason", () => {

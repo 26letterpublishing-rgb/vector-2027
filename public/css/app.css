@@ -649,6 +649,15 @@ body.guest #viewGm, body.guest .gm-only, body.guest .pc-pill { display: none; }
 .skill-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .skill-chip { padding: 2px 7px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--attr) 45%, transparent); background: color-mix(in srgb, var(--attr) 10%, transparent); color: var(--text); font: 500 11px/16px var(--mono); }
 .skill-chip b { color: var(--attr); }
+button.skill-chip { cursor: pointer; }
+button.skill-chip.on { background: color-mix(in srgb, var(--attr) 25%, transparent); border-color: var(--attr); }
+.skill-name { all: unset; cursor: pointer; border-bottom: 1px dotted color-mix(in srgb, var(--attr, var(--green)) 60%, transparent); }
+.skill-name:focus-visible, button.skill-chip:focus-visible { outline: 2px solid var(--attr, var(--green)); outline-offset: 2px; }
+.skill-name.on { border-bottom-style: solid; }
+.skill-info { margin: 4px 0 6px; padding: 7px 9px; border-radius: 8px; border-left: 3px solid var(--attr, var(--green)); background: color-mix(in srgb, var(--attr, var(--green)) 7%, #08120d); font-size: 12px; }
+.skill-info p { margin: 0 0 4px; color: var(--text); line-height: 1.4; }
+.skill-info .skill-info-abilities { color: var(--muted); }
+.skill-info small { color: color-mix(in srgb, var(--attr, var(--green)) 70%, #fff); }
 .skill-xp-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: rgba(10, 18, 14, .8); font: 12px var(--mono); }
 /* Owned Skills wear their governing Attribute's colour (outline + name). */
 .skill-xp-row[style*="--attr"] { border: 1.5px solid color-mix(in srgb, var(--attr) 60%, transparent); background: color-mix(in srgb, var(--attr) 8%, #08120d); }

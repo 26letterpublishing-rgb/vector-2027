@@ -2901,7 +2901,7 @@ never built. Jason: SA's "switch" keywords are **not** coming to Vector.
   Reputation, Drama Cards, recharging items, and loading galaxies or shops
   from the script.
 
-## To do later: sheet info grows with INT (2026-11-29, Jason; not built)
+## Sheet info grows with INT (2026-11-29, Jason; built 2026-11-29)
 Jason (made a new INT 1 character): "the vitals tab shows too much information
 for a character of INT1 ... deal with this later."
 - **Vitals tab at low INT:** no small grey explanation text, no Threshold or
@@ -2916,10 +2916,43 @@ for a character of INT1 ... deal with this later."
   - Hold unlocks after the first Milestone, with its own unlock card.
   - The Abilities box doesn't show until the character has an Ability.
   - The Armor line doesn't show until they own armor.
-  - Jason: "I don't think starting characters can wrestle/tackle." Today
-    Tackle unlocks at Brawn 2, which a starting Skill gives. To confirm with
-    Jason when this is built.
+  - Jason: "I don't think starting characters can wrestle/tackle." Tackle
+    unlocks at Brawn 2, which a starting Skill gives; Jason had picked Brawn 2
+    ("Oh you're right i picked Brawn 2"), so Tackle stays as it is.
 - **Equipment tab:** a weapon slot doesn't show until something could go in it.
 - **Skills:** hovering or clicking a Skill shows its definition and which owned
   Abilities it affects. Clicking it again offers a self-imposed check whose
   result goes to the GM automatically as an inbox notification.
+
+How it was built (Jason's answers, 2026-11-29):
+- The INT levels are `SHEET_REVEAL` in config.js. Below INT 5 the HP box
+  shows the marks only; at INT 5 it shows "tap for more" and opens to the
+  HP text, Threshold and Core penalty. The GM and Explore Features see
+  everything ("GM sees all").
+- Hold: "New PCs only." Characters made from now on start without Hold; the
+  first Milestone unlocks it with a "HOLD UNLOCKED!" card. Older characters
+  (and NPCs) keep it.
+- Move: "Keep Punch, add Move." The Abilities tab starts with a Move card
+  and its own stopwatch (one hex), next to Punch.
+- Equipment: a holster slot shows only when it holds something or the
+  character owns a weapon that fits it.
+- Skills: tap a Skill (or hover on a computer) to see what it does and which
+  of the character's Abilities use it. Tap it again for a self-check: the
+  GM's computer sends the check back (so the dice are checked like any
+  other), and the result goes to the GM's inbox and Rolls strip. A self-check
+  on a Skill whose Attribute is still hidden is refused (it never reveals an
+  Attribute). In Explore Features it's rolled on the spot.
+
+## GM inbox (2026-11-29, Jason)
+"I didn't see the GM had no inbox. That needs to be added. The GM can also
+send and receive messages through it. Later on when we add rest, players
+will be able to request a rest. That will add an inbox notification with
+'approve/deny'. Approving it will auto-pass time."
+- The GM lobby has an **Inbox** tab with a count of new items. It holds
+  messages from players, the GM's own messages (also the ones sent from
+  Prompt & Give), players' self-checks, and requests. Reply picks the
+  sender. Saved per room on the GM's computer (not in campaign files).
+- Players write to the GM from the inbox on their phone (top left), above
+  Tutorial Notifications. GM messages are kept there too.
+- Requests (approve / deny) are ready but no request exists yet. Resting
+  will be the first: approving it will pass time.
