@@ -55,6 +55,16 @@ export async function claimPlayerId() {
   return id;
 }
 
+// A brand-new identity for this tab ("Join as new player"): the old one is
+// left to its character in the room.
+export function freshPlayerId() {
+  claimed = newId();
+  openChannel();
+  sessionStorage.setItem(SESSION_KEY, claimed);
+  localStorage.setItem(LAST_KEY, claimed);
+  return claimed;
+}
+
 // This tab's player name: the tab's own, else the browser's last one.
 export function tabPlayerName() {
   return sessionStorage.getItem("vector.playerName") || "";

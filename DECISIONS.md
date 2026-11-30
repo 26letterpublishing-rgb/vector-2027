@@ -3113,3 +3113,14 @@ computer checks it, engine/shop.js `sellItem` / `discardItem`).
 - A stack (cards, attachments) goes one at a time; ammo goes as the whole
   stack of loose rounds (sold at half the price of those rounds). A gun's
   attachments come off and stay with you.
+
+## Character creation and joining (2026-11-30, Jason)
+- "Choose a Race" and "Choose a Class" get the same extra **Next** button by
+  the heading as Skills, once a choice is made.
+- The steps at the top can be tapped to go back and change an earlier
+  choice, or forward again to a step already reached (as long as every step
+  before it is still complete).
+- **Join as new player:** on Join a Game, when this device already plays a
+  character in that room, a second button starts a new player there (a new
+  identity for this tab; it asks first). The old character stays in the
+  party.

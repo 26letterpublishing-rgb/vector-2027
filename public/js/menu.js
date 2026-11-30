@@ -6,7 +6,7 @@ import { sound } from "./ui/sound.js";
 import { ALL_SKILLS, ATTRIBUTE_NAMES } from "./engine/config.js";
 import { LobbyHost, LobbyGuest, roomExists } from "./net/lobby.js";
 import { lanInfo, joinOrigins, sameWifiNote } from "./net/room.js";
-import { claimPlayerId, tabPlayerName, lastPlayerName, savePlayerName } from "./net/identity.js";
+import { claimPlayerId, freshPlayerId, tabPlayerName, lastPlayerName, savePlayerName } from "./net/identity.js";
 import { SPRITES } from "./ui/sprites.js";
 import { sheetHTML, spriteHTML } from "./ui/sheetview.js";
 import { escapeHtml } from "./ui/history.js";
@@ -123,12 +123,13 @@ function joinHTML() {
     <label class="field">Your name<input id="joinName" maxlength="24" autocomplete="nickname" value="${escapeHtml(name)}" placeholder="What should the table call you?"></label>
     <label class="field">Room code<input id="joinCode" class="code-input" maxlength="4" autocomplete="off" autocapitalize="characters" value="${escapeHtml(code.toUpperCase())}" placeholder="ABCD"></label>
     <button class="menu-btn primary" id="joinGo" type="button">Join</button>
+    <button class="menu-btn" id="joinNew" type="button" ${savedJoin()?.code === code.toUpperCase() && code ? "" : `style="display:none"`}>Join as new player<small>This device already plays a character in room <b data-linked-code>${escapeHtml(savedJoin()?.code || "")}</b>. Start a new character instead; the old one stays in the party.</small></button>
     <div class="menu-msg">${escapeHtml(ui.message)}</div>
     <p class="fine">Ask the GM for the 4-letter code. ${sameWifiNote("Your phone must be on the same Wi-Fi as the GM's computer.")}</p>
   </section>`;
 }
 
-async function join(code, name) {
+async function join(code, name, { fresh = false } = {}) {
   code = code.toUpperCase().replace(/[^A-Z]/g, "");
   if (code.length !== 4) return go("join", "Room codes are 4 letters.");
   if (!name) return go("join", "Enter your name.");
@@ -139,6 +140,9 @@ async function join(code, name) {
   savePlayerName(name);
   sessionStorage.setItem(JOIN_KEY, JSON.stringify({ code, name }));
   localStorage.setItem(JOIN_KEY, JSON.stringify({ code, name }));
+  // "Join as new player": a fresh identity, so this tab makes a new character
+  // instead of picking up the one this browser already has in the room.
+  if (fresh) { freshPlayerId(); sessionStorage.removeItem("vector.wizard"); ui.wizard = freshWizard(); }
   const playerId = await claimPlayerId(); // each tab is its own player
   ui.guest?.close();
   // A player's home is the fight screen once they have a character (Jason,
@@ -370,7 +374,11 @@ function networkIdHTML() {
 
 function wizardHTML() {
   const w = ui.wizard;
-  const dots = STEPS.map((s, i) => `<span class="${i === w.step ? "on" : i < w.step ? "done" : ""}">${s}</span>`).join("");
+  const dots = STEPS.map((s, i) => (canJumpTo(i)
+    ? `<button type="button" class="${i < w.step ? "done" : "reached"}" data-wiz-step="${i}" title="Go to ${s}">${s}</button>`
+    : `<span class="${i === w.step ? "on" : i < w.step ? "done" : ""}">${s}</span>`)).join("");
+  // The heading's Next (Jason: "the redundant NEXT button"), once the step is done.
+  const headNext = (title, count = "") => `<div class="skill-head"><h1>${title}</h1>${stepError() ? count : `<button class="menu-btn primary skill-next" data-wiz="next" type="button">Next</button>`}</div>`;
   let body = "";
   if (w.step === 0) {
     const custom = !ATB_SWATCHES.includes(w.color);
@@ -393,10 +401,10 @@ function wizardHTML() {
         ? `<span class="pulse-dot"></span>Waiting for the GM to accept <b>${escapeHtml(ui.guest.loadPending)}</b>…`
         : `<span>Already have a character? Bring it in from a file saved with <b>Export</b>. The GM accepts it first.</span><button class="mini-btn" type="button" data-wiz="load" ${ui.guest.gmOnline ? "" : "disabled"}>Load from file…</button>`}</div>`;
   } else if (w.step === 1) {
-    body = `<h1>Choose a Race</h1><p class="fine">Race shapes who you are. It has no rules effect yet; later it adds to the Aspects you can earn.</p>
+    body = `${headNext("Choose a Race")}<p class="fine">Race shapes who you are. It has no rules effect yet; later it adds to the Aspects you can earn.</p>
       <div class="choice-grid">${RACES.map((r) => `<button type="button" class="choice ${w.race === r ? "on" : ""}" data-race="${r}">${escapeHtml(r)}</button>`).join("")}</div>`;
   } else if (w.step === 2) {
-    body = `<h1>Choose a Class</h1><p class="fine">Your Class adds its own Abilities to the ones you may be offered after each Milestone.</p>
+    body = `${headNext("Choose a Class")}<p class="fine">Your Class adds its own Abilities to the ones you may be offered after each Milestone.</p>
       <div class="choice-grid">${CLASSES.map((c) => `<button type="button" class="choice ${w.className === c ? "on" : ""}" data-class="${c}">${escapeHtml(c)}<small class="choice-sub">${escapeHtml(CLASS_TEXT[c] || "")}</small></button>`).join("")}</div>`;
   } else if (w.step === 3) {
     const left = STARTING_SKILLS - w.skills.length;
@@ -449,14 +457,25 @@ function previewHTML() {
   return `<div class="preview"><span class="kicker">your sheet · ${w.skills.length}/${STARTING_SKILLS}</span><span class="attr-chips">${chips}</span><span class="last-effect">${escapeHtml(lastText)}</span></div>`;
 }
 
-function stepError() {
+function stepError(step = ui.wizard.step) {
   const w = ui.wizard;
-  if (w.step === 0) return w.name.trim() ? null : "name";
-  if (w.step === 1) return w.race ? null : "race";
-  if (w.step === 2) return w.className ? null : "class";
-  if (w.step === 3) return w.skills.length === STARTING_SKILLS ? null : "skills";
-  if (w.step === ID_STEP) return null;
+  if (step === 0) return w.name.trim() ? null : "name";
+  if (step === 1) return w.race ? null : "race";
+  if (step === 2) return w.className ? null : "class";
+  if (step === 3) return w.skills.length === STARTING_SKILLS ? null : "skills";
+  if (step === ID_STEP) return null;
   return validateChoices(w);
+}
+// A step at the top can be tapped (Jason, 2026-11-30: "so they can change
+// their minds"): any earlier step, or a later one already reached when every
+// step before it is still complete.
+function canJumpTo(i) {
+  const w = ui.wizard;
+  if (i === w.step) return false;
+  if (i < w.step) return true;
+  if (i > (w.maxStep || 0)) return false;
+  for (let s = 0; s < i; s += 1) if (stepError(s)) return false;
+  return true;
 }
 
 // ------------------------------------------- skill confirm + celebrations ---
@@ -539,6 +558,11 @@ function bind() {
   if (joinGo) {
     const submit = () => join($("joinCode").value, $("joinName").value.trim());
     joinGo.addEventListener("click", submit);
+    $("joinNew")?.addEventListener("click", () => {
+      if (confirm("Join as a new player? You'll make a new character. Your other character stays in the party, and this device won't play it any more.")) join($("joinCode").value, $("joinName").value.trim(), { fresh: true });
+    });
+    // Only for the room this device is linked to.
+    $("joinCode").addEventListener("input", () => { $("joinNew").style.display = savedJoin()?.code && $("joinCode").value === savedJoin().code ? "" : "none"; });
     for (const id of ["joinName", "joinCode"]) $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
     $("joinCode").addEventListener("input", (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ""); });
     ($("joinName").value ? $("joinCode") : $("joinName")).focus();
@@ -607,10 +631,19 @@ function bind() {
       celebrate(s, before);
     });
   }));
+  root.querySelectorAll("[data-wiz-step]").forEach((b) => b.addEventListener("click", () => {
+    const i = Number(b.dataset.wizStep);
+    if (!canJumpTo(i)) return;
+    w.maxStep = Math.max(w.maxStep || 0, w.step);
+    w.step = i;
+    ui.message = "";
+    render();
+    window.scrollTo({ top: 0 });
+  }));
   root.querySelectorAll("[data-wiz]").forEach((b) => b.addEventListener("click", () => {
     const what = b.dataset.wiz;
     ui.message = "";
-    if (what === "next" && !stepError()) { w.step += 1; render(); window.scrollTo({ top: 0 }); }
+    if (what === "next" && !stepError()) { w.step += 1; w.maxStep = Math.max(w.maxStep || 0, w.step); render(); window.scrollTo({ top: 0 }); }
     else if (what === "back") { w.step -= 1; render(); window.scrollTo({ top: 0 }); }
     else if (what === "create" && !stepError()) {
       ui.sending = true;
