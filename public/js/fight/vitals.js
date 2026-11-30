@@ -122,7 +122,8 @@ export function vitalsHTML(c) {
     ? `<div class="vital hp-vital ${app.hpOpen ? "open" : ""}" data-hp-toggle role="button" tabindex="0" aria-expanded="${Boolean(app.hpOpen)}"><div class="vital-head"><strong>HP</strong><span>${c.hp.stability} ○ · ${c.hp.core} ✕</span></div>
       <div class="marks">${marks}</div>
       <div class="hp-more">${hpMore}</div>${app.hpOpen ? "" : `<small class="hp-more-hint">tap for more</small>`}</div>`
-    : `<div class="vital"><div class="vital-head"><strong>HP</strong></div><div class="marks">${marks}</div></div>`;
+    // Low INT: the marks, plus the Threshold once Health is unlocked (Jason, 2026-11-30).
+    : `<div class="vital"><div class="vital-head"><strong>HP</strong></div><div class="marks">${marks}</div>${hthShown ? `<div class="hp-sub"><b>Threshold</b> <span>${attrNum("HTH", threshold)}</span></div>` : ""}</div>`;
   // Exertion shows once the character has some (it comes with Willpower);
   // INT 3 adds its numbers and text. Rest sits under it (Willpower 4, the
   // player's own sheet in a game room).
@@ -156,17 +157,25 @@ export function vitalsHTML(c) {
       ${moveText ? at(2, calc(`ceil(DEX ${attrNum("DEX", dex)} ÷ 2) + Athletics ${attrNum("HTH", ath)} = ${speed}. A hex takes ${CONFIG.secondsPerMoveSpeed} ÷ ${speed} = ${fmt(CONFIG.secondsPerMoveSpeed / speed, 2)}s.`)) : ""}</div>`;
 }
 
+// Is this the viewer's own character? On a player's device: their lobby
+// character, or (right after a reload mid-fight, before the lobby data
+// arrives) the fighter they're seated as.
+export function ownSheet(c) {
+  if (!guest || !c) return false;
+  return lobbyClient?.character ? c.id === lobbyClient.character.id : c.id === guest.seat;
+}
+
 // The INT the sheet counts for its viewer: a player's own character's INT
 // (0 while hidden) on their own phone; everything (99) for the GM and Explore.
 export function viewerInt(c) {
-  return guest && lobbyClient?.character && c.id === lobbyClient.character.id ? (c.attributes.INT?.visible ? attributeRating(c, "INT") : 0) : 99;
+  return ownSheet(c) ? (c.attributes.INT?.visible ? attributeRating(c, "INT") : 0) : 99;
 }
 
 // How much of the system's math a sheet shows (engine/insight.js). A phone
 // player sees what their own character's INT reveals; the GM and Explore
 // Features see everything.
 export function viewerTier(c) {
-  return guest && lobbyClient?.character && c.id === lobbyClient.character.id ? insightTier(c) : MAX_TIER;
+  return ownSheet(c) ? insightTier(c) : MAX_TIER;
 }
 
 // "← HTH + Resilience": what feeds a value, each in its Attribute's colour

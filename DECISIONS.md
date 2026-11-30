@@ -3201,3 +3201,9 @@ been shown, so a reveal that was missed still gets its card.
   NEW! sticker in Cart Mart; the GM's screen still notes what was added.
 - No "Milestone N reward · You gained …" notice after a player picks their
   Milestone reward (Jason, 2026-11-30: "we don't need these").
+- Vitals at low INT (Jason, 2026-11-30): once Health is unlocked, the HP box
+  shows "Threshold N" under the marks at any INT (the full HP text still
+  waits for INT 5).
+- Fixed: right after a player reloaded mid-fight, their own sheet showed
+  everything (as if the GM were looking) until the lobby data arrived; the
+  fighter they're seated as now counts as their own.
