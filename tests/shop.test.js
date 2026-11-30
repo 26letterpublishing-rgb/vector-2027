@@ -139,7 +139,7 @@ test("Jason's starter armor list is in Cart Mart", () => {
   assert.equal(pts("kevlar-vest"), "3T 25S 15S 10S 1T");
   assert.equal(get("kevlar-vest").price, 53);
   assert.equal(get("kevlar-vest").deliverySeconds, 86400);
-  assert.equal(pts("combat-boots"), "10T 20S");
+  assert.equal(pts("combat-boots"), "8S 6S"); // nerfed 2026-11-30
   assert.equal(get("combat-boots").slot, "legs");
   assert.equal(get("hoodie").colors.length, 8);
   assert.equal(get("blue-hat").armor.length, 0);
@@ -184,4 +184,15 @@ test("play clock: begin, pause, resume, pass time, fights hold it", () => {
   assert.equal(beginSession(k, 60_000), 2);
   assert.equal(formatPlayTime((6 * 3600 + 22 * 60 + 18) * 1000), "6h 22m 18s");
   assert.equal(viewMs(clockView(k, 61_000), 61_000, 63_000), 69_000);
+});
+
+test("rebalanced armor: owned Construction Helmets and Combat Boots get the new numbers", async () => {
+  const { refreshArmorStats, catalogItem } = await import("../public/js/engine/shop.js");
+  const c = { items: [
+    { uid: "a", catalogId: "construction-helmet", points: [{ shape: "shield", threshold: 20, broken: true }] },
+    { uid: "b", catalogId: "bicycle-helmet", points: catalogItem("bicycle-helmet").armor.map((p) => ({ ...p })) },
+  ] };
+  assert.equal(refreshArmorStats(c), 1);
+  assert.deepEqual(c.items[0].points, [{ shape: "shell", threshold: 12 }]);
+  assert.equal(refreshArmorStats(c), 0, "only once");
 });

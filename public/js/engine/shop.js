@@ -27,10 +27,10 @@ const WEAR = [
   ["knee-pads", "Knee Pads", "Basic knee protection for cyclists.", ["Black", "White", "Orange", "Grey"], "legs", "3S 3S", 4, 37],
   ["elbow-pads", "Elbow Pads", "Basic elbow protection for cyclists.", ["Black", "White", "Orange", "Grey"], "arms", "4S 4S", 6, 40],
   ["leather-jacket", "Leather Jacket", "Not actual leather.", ["Black"], "chest", "10S 8S 5S 5S", 18, 12 * MIN],
-  ["construction-helmet", "Construction Helmet", "OSHA approved.", ["Bright Orange", "Yellow", "White"], "head", "20T", 20, 10 * MIN],
+  ["construction-helmet", "Construction Helmet", "OSHA approved.", ["Bright Orange", "Yellow", "White"], "head", "12S", 20, 10 * MIN], // was 20T (Jason, 2026-11-30: too good)
   ["kevlar-vest", "Kevlar Vest", "Official Vest of HOT Agents.", ["Black", "Grey", "Camo", "Grey Camo"], "chest", "3T 25S 15S 10S 1T", 53, DAY],
   ["fingerless-gloves", "Fingerless Gloves", "Everyone's wearing them!", ["Black", "Grey", "Red", "Blue", "White", "Camo"], "arms", "2S 2S", 5, 12],
-  ["combat-boots", "Combat Boots", "Steel toe for the working man.", ["Black", "Forest Green", "Brown", "Tan"], "legs", "10T 20S", 37, 5 * HOUR],
+  ["combat-boots", "Combat Boots", "Steel toe for the working man.", ["Black", "Forest Green", "Brown", "Tan"], "legs", "8S 6S", 37, 5 * HOUR], // was 10T 20S (Jason, 2026-11-30: too good)
   // "At least 8 colors"
   ["hoodie", "Hoodie", "Great style for hackers and suspicious characters!", ["Black", "Grey", "Navy", "Red", "Forest Green", "Purple", "Pink", "Mustard"], "chest", "5S 5S 2S", 7, 8],
   ["blue-hat", "Blue Hat", "This one is blue!", ["Blue"], "head", "", 3, 12],
@@ -791,6 +791,21 @@ export function discardItem(character, ref) {
   if (isInUse(character, item)) return { ok: false, error: `Take the ${item.name} off first.` };
   takeOne(character, item);
   return { ok: true, name: item.name };
+}
+
+// When Cart Mart armor is rebalanced (2026-11-30: Construction Helmet and
+// Combat Boots nerfed), pieces characters already own get the new numbers
+// too, as new. Returns how many changed.
+export function refreshArmorStats(character) {
+  let changed = 0;
+  const sig = (points) => (points || []).map((p) => `${p.threshold}${p.shape}`).join(" ");
+  for (const item of character?.items || []) {
+    const cat = item.points && !item.weapon && !item.mech && catalogItem(item.catalogId);
+    if (!cat?.armor?.length || sig(item.points) === sig(cat.armor)) continue;
+    item.points = cat.armor.map((p) => ({ ...p }));
+    changed += 1;
+  }
+  return changed;
 }
 
 export function repairItem(character, uid, nowMs, opts = {}) {

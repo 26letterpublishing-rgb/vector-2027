@@ -19,7 +19,7 @@ import { attributeDice, skillLevel, corePenalty, restoreFighter, rollingDice, ex
 import { buy } from "../engine/advancement.js";
 import { cleanCharacter } from "../engine/charfile.js";
 import { gameDate, isBirthday, cleanStartDate, CLOCK_KEY, newClock, loadClock, saveClock, clockMs, clockView, viewMs, isRunning, beginSession, pauseClock, resumeClock, passTime } from "../engine/playclock.js";
-import { sellItem, discardItem, BIRTHDAY_DISCOUNT, placeOrder, deliverDue, wearItem, primeBill, primeAction, attachTo, detachFrom, repairItem } from "../engine/shop.js";
+import { refreshArmorStats, sellItem, discardItem, BIRTHDAY_DISCOUNT, placeOrder, deliverDue, wearItem, primeBill, primeAction, attachTo, detachFrom, repairItem } from "../engine/shop.js";
 import { drawWeapons, stockKey, readStock, shopView } from "../engine/weaponlottery.js";
 import { cleanStory, findKeyword } from "../engine/story.js";
 const storyKey = (code) => `vector.story.${code}`;
@@ -337,6 +337,7 @@ export class LobbyHost {
       c.network.creditScore ??= CREDIT_START; // characters made before the Credit Score
       c.profile ||= cleanProfile({ thumbSeed: hashSeed(c.id) });
       if (c.className) c.className = upgradeClassName(c.className); // "Class 3" → "Trace Eraser"
+      refreshArmorStats(c); // rebalanced armor: owned pieces get the new numbers
       if (c.skills?.Poise != null) c.skills = upgradeSkills(c.skills); // Poise levels → Composure
       if (c.startingSkills?.includes("Poise")) c.startingSkills = c.startingSkills.map(upgradeSkillName);
     }

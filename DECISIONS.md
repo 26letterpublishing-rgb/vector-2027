@@ -3173,3 +3173,12 @@ quiet brief tick sound."
   open tab is already doing it; it says why instead. A new tab no longer
   turns itself into a player another tab is playing. The Newbie Room's
   player tab is never remembered as this browser's player.
+
+## Armor nerf (2026-11-30, Jason)
+"I don't want every pc to be running around with a construction helmet. The
+combat boots are a bit too good too." Jason picked option A (weaker, still
+cheap):
+- Construction Helmet: △20 → □12 (still 20 Karma, 10 minutes).
+- Combat Boots: △10 □20 → □8 □6 (still 37 Karma, 5 hours).
+- Pieces characters already own get the new numbers too (as new) the next
+  time the GM's lobby loads the party (`refreshArmorStats`).
