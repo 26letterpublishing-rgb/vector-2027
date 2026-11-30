@@ -58,8 +58,11 @@ test("derived stats for the duel fighters", () => {
   const high = makeDuelFighter({ id: "b", name: "B", team: "npc", rating: 16 });
   assert.equal(hpThreshold(low), 4);
   assert.equal(hpThreshold(high), 160, "HTH 16 makes each mark soak 160");
-  assert.equal(exertionMax(low), 1);
-  assert.equal(exertionMax(high), 9, "max Exertion is 9");
+  // Jason, 2026-11-29: WIL ÷ 2, rounded down.
+  assert.equal(exertionMax(low), 0, "WIL 1: no Exertion yet");
+  assert.equal(exertionMax(makeDuelFighter({ id: "w", name: "W", team: "pc", rating: 2 })), 1);
+  assert.equal(exertionMax(makeDuelFighter({ id: "w", name: "W", team: "pc", rating: 4 })), 2);
+  assert.equal(exertionMax(high), 8, "max Exertion is 8");
   assert.ok(Math.abs(100 / decisionSpeed(low) - 16.7) < 0.05, "Rating 1 fills in about 16.7 s");
   const r8 = makeDuelFighter({ id: "c", name: "C", team: "pc", rating: 8 });
   assert.ok(Math.abs((100 / decisionSpeed(r8)) / (100 / decisionSpeed(high)) - 2) < 0.01, "Rating 8 takes twice as long as Rating 16");

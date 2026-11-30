@@ -2974,7 +2974,11 @@ will be able to request a rest. That will add an inbox notification with
 - Exertion box (Jason's correction): it shows as soon as the character has
   Exertion (it comes with Willpower), at any INT. INT 3 only adds its
   numbers and small text ("INT unlocks the metadata (small text)").
-- Max Exertion (Naked Combat.txt, in the code since 2026-11-28): 1 + WIL
-  Rating ÷ 2, rounded down; 9 at most. So WIL 1 = 1, WIL 2 = 2, WIL 4 = 3.
-  Jason asked whether it is "just WIL/2 rounded down"; waiting on his answer.
+- **Max Exertion is now WIL ÷ 2, rounded down** (Jason: "Change to WIL ÷ 2").
+  It was 1 + WIL ÷ 2 (Naked Combat.txt says "1, plus every 2 levels of
+  Willpower"; that doc needs the same update). So WIL 1 = 0 (no Exertion
+  yet), WIL 2 = 1, WIL 4 = 2, WIL 16 = 8 at most. Exertion and its
+  EXERTION UNLOCKED card now arrive at WIL 2; the Willpower card says
+  "Unlocks … at Willpower 2" until then. The Explore Features fighters start
+  at Rating 1, so they have no Exertion unless their Rating is raised.
   Rules in engine/rest.js (REST_RULES).

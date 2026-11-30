@@ -175,6 +175,7 @@ test("in combat the Exertion is chosen at Roll for Me on the damage", () => {
   const board = createBoard({ cols: 8, rows: 5 });
   const john = makeDuelFighter({ id: "john", name: "John Doe", team: "pc", rating: 3 });
   john.abilities = [{ id: "mega-melee", name: "Mega-Power Melee", milestone: 1 }];
+  john.attributes.WIL.dice = [4, 4, 4, 4]; // WIL 4: 2 Exertion to spend
   const op = makeDuelFighter({ id: "op", name: "OP Johnson", team: "npc", rating: 1 });
   const combat = new Combat({ board, fighters: [john, op], rng: () => 0.25 });
   combat.place("john", { col: 1, row: 1 });

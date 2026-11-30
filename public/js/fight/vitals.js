@@ -77,7 +77,7 @@ export function vitalsHTML(c) {
     : `<div class="vital-head"><strong>Threshold</strong><span>1 damage per mark</span></div>
       ${calc("Every point of damage breaks one mark. Stability ○ marks break first, then Core ✕.")}`;
   const exertionMath = c.attributes.WIL?.visible
-    ? tier >= 2 ? `1 + WIL Rating ${attrNum("WIL", attributeRating(c, "WIL"))} ÷ ${CONFIG.exertion.perWillpower}, rounded down = ${attrNum("WIL", c.exertion.max)}. ` : at(1, `${feeds("WIL")}. `)
+    ? tier >= 2 ? `${CONFIG.exertion.base ? `${CONFIG.exertion.base} + ` : ""}WIL Rating ${attrNum("WIL", attributeRating(c, "WIL"))} ÷ ${CONFIG.exertion.perWillpower}, rounded down = ${attrNum("WIL", c.exertion.max)}. ` : at(1, `${feeds("WIL")}. `)
     : "You don't have Exertion yet: it comes with Willpower. ";
   const rea = attributeRating(c, "REA");
   const init = c.skills.Initiative || 0;

@@ -62,6 +62,10 @@ test("Melee shows only when a target is in the same or an adjacent hex", () => {
 
 test("a Punch resolves after Preparation + Execution and applies damage", () => {
   const combat = duel();
+  // WIL 2 gives John 1 Exertion (WIL ÷ 2).
+  const jw = combat.unit("john").character;
+  jw.attributes.WIL = { dice: [4, 4], visible: true };
+  jw.exertion = { max: 1, current: 1 };
   run(combat, 16.8);
   assert.equal(combat.choose("john", { id: "punch" }).ok, true);
   assert.equal(combat.state.pending.unitId, "op");
@@ -252,6 +256,7 @@ test("characters face where they walk, then turn to the nearest enemy", () => {
 test("Reset Combat restores HP and Exertion and asks for new placement", () => {
   const combat = duel();
   combat.unit("op").character.hp = { stability: 0, core: 3 };
+  combat.unit("john").character.attributes.WIL = { dice: [4, 4], visible: true }; // WIL 2: 1 Exertion
   combat.unit("john").character.exertion.current = 0;
   combat.reset();
   assert.equal(combat.state.status, "setup");

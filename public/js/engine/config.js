@@ -43,8 +43,9 @@ export const CONFIG = {
   // Stopping a move early leaves Decision at 99%.
   stopMoveDecisionPercent: 99,
 
-  // Exertion maximum = base + floor(WIL / perWillpower).
-  exertion: { base: 1, perWillpower: 2, dieSides: 12 },
+  // Exertion maximum = base + floor(WIL / perWillpower). Jason, 2026-11-29:
+  // WIL ÷ 2, rounded down (was 1 + WIL ÷ 2): Exertion starts at WIL 2.
+  exertion: { base: 0, perWillpower: 2, dieSides: 12 },
 
   // Stability and Core marks for a standard character.
   stabilityMarks: 10,
