@@ -12,7 +12,7 @@ import { ATTRIBUTES, ALL_SKILLS, ATTRIBUTE_NAMES } from "../engine/config.js";
 import { RACES, CLASSES, STARTING_SKILLS, createCharacter } from "../engine/creation.js";
 import { attributeOptions, skillOption, buy } from "../engine/advancement.js";
 import { attributeRating, skillLevel } from "../engine/rules.js";
-import { lottery, drawWithLocks, applyMilestoneMarks, abilityInfo } from "../engine/abilities.js";
+import { lottery, drawWithLocks, applyMilestoneMarks, abilityInfo, TIER_WORD } from "../engine/abilities.js";
 import { ATTRIBUTE_COLORS, POOL_COLORS, abilityColor } from "./attrcolors.js";
 import { abilityIcon } from "./abilityicons.js";
 import { escapeHtml } from "./history.js";
@@ -116,7 +116,7 @@ export function endlessHTML(state, abilitiesHTML) {
   const rows = pool.map((e) => {
     const a = abilityInfo(e.id);
     const color = abilityColor(a);
-    return `<div class="endless-ball" style="--ab:${color}"><span class="endless-ball-icon">${abilityIcon(a.kind)}</span><span class="endless-ball-name">${escapeHtml(a.name)}</span>
+    return `<div class="endless-ball" style="--ab:${color}"><span class="endless-ball-icon">${abilityIcon(a.kind)}</span><span class="endless-ball-name">${escapeHtml(a.name)}${a.tier ? ` <small>· ${TIER_WORD[a.tier]}</small>` : ""}</span>
       <span class="endless-ball-bar"><i style="width:${((e.balls / total) * 100).toFixed(1)}%"></i></span><span class="endless-ball-n">${e.balls} ball${e.balls === 1 ? "" : "s"} · ${((e.balls / total) * 100).toFixed(0)}%</span></div>`;
   }).join("");
   return `<div class="endless">
@@ -128,7 +128,7 @@ export function endlessHTML(state, abilitiesHTML) {
       <button type="button" class="chip-btn go" data-endless="milestone">🏆 Milestone ${state.n + 1}</button>
       <button type="button" class="chip-btn" data-endless="ten">×10 (random picks)</button>
       <button type="button" class="chip-btn" data-endless="start">New character</button>
-      <button type="button" class="chip-btn" data-endless="pools" aria-pressed="${Boolean(c.testPools)}">Placeholder Class & Race: ${c.testPools ? "On" : "Off"}</button>
+      <button type="button" class="chip-btn" data-endless="pools" aria-pressed="${c.testPools !== false}">Placeholder Class & Race: ${c.testPools !== false ? "On" : "Off"}</button>
       <button type="button" class="chip-btn" data-endless="stop">Close</button>
     </div>
     <div class="equip-head">The lottery now <small>${pool.length} Abilit${pool.length === 1 ? "y" : "ies"} · ${total} balls · players never see this</small></div>

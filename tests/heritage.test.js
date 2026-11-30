@@ -13,8 +13,10 @@ const heritage = (c) => lottery(c).filter((e) => ["class", "race"].includes(abil
 const balls = (c, pool) => lottery(c).filter((e) => abilityInfo(e.id).pool === pool).reduce((s, e) => s + e.balls, 0);
 const own = (c, ids) => { c.abilities = [...(c.abilities || []), ...ids.map((id) => ({ id, name: abilityInfo(id).name }))]; };
 
-test("no Class or Race Abilities in a campaign until real ones are written", () => {
-  assert.equal(heritage(fresh()).length, 0);
+test("placeholder Class and Race Abilities are in every campaign character's pool; Level Up Endless can switch them off", () => {
+  assert.equal(heritagePools(fresh()).length, 35);
+  assert.equal(heritage(fresh()).length, 17); // open from the start: 5 + 5 Class, 4 + 3 Race
+  assert.equal(heritage(fresh({ testPools: false })).length, 0);
 });
 
 test("tier balls: Class 4 / 2 / 2 / 1, Race 2 / 1 / 1 / 1", () => {
@@ -83,9 +85,10 @@ test("real Class and Race Abilities: tier balls, a per-Ability override, names k
 });
 
 test("placeholder names read back from their ids", () => {
-  assert.equal(abilityInfo("ph:class:drone-shepherd:1").name, "Drone Shepherd Class · Common 1");
-  assert.equal(abilityInfo("ph:class:drone-shepherd:13").name, "Drone Shepherd Class · Mid-game 3");
-  assert.equal(abilityInfo("ph:race:nordic-flaxen:15").name, "Nordic Flaxen Race · Powerful 4");
+  assert.equal(abilityInfo("ph:class:drone-shepherd:1").name, "Drone Shepherd Ability 1");
+  assert.equal(abilityInfo("ph:class:drone-shepherd:1").tag, "Drone Shepherd Class");
+  assert.equal(abilityInfo("ph:class:drone-shepherd:13").tier, "mid");
+  assert.equal(abilityInfo("ph:race:nordic-flaxen:15").name, "Nordic Flaxen Ability 15");
   assert.equal(abilityInfo("ph:race:nordic-flaxen:16").kind, null);
 });
 

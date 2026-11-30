@@ -3371,3 +3371,13 @@ rerolls still work.
   Hushpuppy and Brass Knuckles were blocked again and keep their drawn
   pictures. Jason asked to try Hugging Face for them; its image tools are
   switched off for this connection ("gradio=none"), so nothing was made.
+- **Placeholders in the app** (Jason, 2026-11-30: "create placeholder
+  abilities for races and classes and add them to the app"). Every Class (20)
+  and Race (15) now has placeholder Abilities in real campaigns too, using
+  the four tiers: "Black Courier Ability 7", "Xithx Ability 3", text
+  "Placeholder Ability: no effect.", card tag "Black Courier Class" /
+  "Xithx Race". Names leave the tier out (players don't see tiers); Level Up
+  Endless shows it next to the name and can still switch them off. A Class or
+  Race that gets real Abilities (`CLASS_ABILITIES` / `RACE_ABILITIES`) drops
+  its placeholders. Placeholders taken by players stay on their sheets (ids
+  `ph:class:<class>:<n>`) until swapped for real ones.

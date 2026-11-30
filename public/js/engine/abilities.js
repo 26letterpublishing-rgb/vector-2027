@@ -485,19 +485,21 @@ export function heritageBalls(e, character = null) {
   return faded ? Math.max(1, Math.floor(base / 2)) : base;
 }
 
-// Placeholders for Level Up Endless only (character.testPools): the planned
-// tier sizes, so the split can be watched before the real Abilities are
-// written. They never reach a campaign. Powerful ones: some chained to a
-// Common, the rest at an Attribute Rating of 8.
+// Placeholder Abilities (Jason, 2026-11-30: "create placeholder abilities for
+// races and classes and add them to the app"): every Class and Race without
+// real Abilities gets the planned tier sizes, in campaigns too, with no
+// effect. A Class or Race with real Abilities uses those instead. Level Up
+// Endless can switch them off (character.testPools === false). Names leave
+// the tier out (players don't see tiers); Level Up Endless shows it.
+// Powerful ones: some chained to a Common, the rest at an Attribute Rating of 8.
 export const PLACEHOLDER_POOLS = {
   class: { common: 5, rare: 5, mid: 5, power: 5, chained: 3 },
   race: { common: 4, rare: 3, mid: 4, power: 4, chained: 2 },
 };
-const TIER_WORD = { common: "Common", rare: "Rare", mid: "Mid-game", power: "Powerful" };
+export const TIER_WORD = { common: "Common", rare: "Rare", mid: "Mid-game", power: "Powerful" };
 const slug = (name) => String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-");
 function placeholderPool(kind, name) {
   const size = PLACEHOLDER_POOLS[kind];
-  const word = kind === "class" ? "Class" : "Race";
   const base = `ph:${kind}:${slug(name)}:`;
   const seed = [...String(name)].reduce((s, ch) => s + ch.charCodeAt(0), 0);
   const list = [];
@@ -505,7 +507,7 @@ function placeholderPool(kind, name) {
   for (const tier of TIERS) {
     for (let i = 0; i < size[tier]; i += 1) {
       n += 1;
-      const e = { id: base + n, tier, title: `${name} ${word} · ${TIER_WORD[tier]} ${i + 1}`, attr: null, text: "Placeholder (Level Up Endless only): no effect." };
+      const e = { id: base + n, tier, title: `${name} Ability ${n}`, attr: null, text: "Placeholder Ability: no effect." };
       if (tier === "power") {
         if (i < size.chained) e.needs = base + (i + 1); // the matching Common
         else e.rating = { [ATTRIBUTES[(seed + i * 3) % ATTRIBUTES.length]]: 8 };
@@ -521,8 +523,9 @@ export function heritagePools(character) {
   const out = [];
   const add = (kind, name, real) => {
     if (!name) return;
-    for (const e of real[name] || []) out.push({ tier: "common", ...e, pool: kind });
-    if (character?.testPools) for (const e of placeholderPool(kind, name)) out.push({ ...e, pool: kind });
+    const mine = real[name] || [];
+    for (const e of mine) out.push({ tier: "common", ...e, pool: kind });
+    if (!mine.length && character?.testPools !== false) for (const e of placeholderPool(kind, name)) out.push({ ...e, pool: kind });
   };
   add("class", character?.className, CLASS_ABILITIES);
   add("race", character?.race, RACE_ABILITIES);
@@ -549,7 +552,7 @@ function heritageInfo(id) {
   if (m) {
     const name = (m[1] === "class" ? CLASSES : RACES).find((x) => slug(x) === m[2]);
     const e = name && placeholderPool(m[1], name).find((x) => x.id === id);
-    if (e) return { id, kind: id, attr: null, pool: m[1], tier: e.tier, name: e.title, text: e.text, tag: `${name} ${m[1] === "class" ? "Class" : "Race"} (placeholder)` };
+    if (e) return { id, kind: id, attr: null, pool: m[1], tier: e.tier, name: e.title, text: e.text, tag: `${name} ${m[1] === "class" ? "Class" : "Race"}` };
   }
   return null;
 }

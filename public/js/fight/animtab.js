@@ -102,7 +102,7 @@ export function bindAnimations(root) {
     const what = b.dataset.endless;
     if (what === "start") app.endless = newEndless();
     else if (what === "stop") app.endless = null;
-    else if (what === "pools" && app.endless) app.endless.c.testPools = !app.endless.c.testPools;
+    else if (what === "pools" && app.endless) app.endless.c.testPools = app.endless.c.testPools === false;
     else if (what === "ten" && app.endless) fastForward(app.endless, 10);
     else if (what === "milestone" && app.endless) {
       const state = app.endless;
