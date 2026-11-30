@@ -72,8 +72,17 @@ function render() {
   // A half-made character survives a page refresh.
   try { sessionStorage.setItem("vector.wizard", JSON.stringify(ui.wizard)); } catch { /* storage may be blocked */ }
   const html = { title: titleHTML, join: joinHTML, gm: gmHTML, player: playerHTML }[ui.screen]();
+  // A box marked data-keep (the Story Console's editor) keeps its focus,
+  // cursor and scroll through the redraw.
+  const active = document.activeElement;
+  const keep = active?.dataset?.keep ? { key: active.dataset.keep, start: active.selectionStart, end: active.selectionEnd, scroll: active.scrollTop } : null;
+  document.querySelectorAll("body > .qc-dock").forEach((n) => n.remove()); // the GM's Quick Check panel (gmstory.js)
   root.innerHTML = html;
   bind();
+  if (keep) {
+    const el = root.querySelector(`[data-keep="${keep.key}"]`);
+    if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(keep.start, keep.end); } catch { /* not a text box */ } el.scrollTop = keep.scroll; }
+  }
 }
 
 // ------------------------------------------------------------- title ----
@@ -564,6 +573,8 @@ function bind() {
     if (i >= 0) { w.skills.splice(i, 1); keepScroll(); return; } // un-picking needs no confirmation
     if (w.skills.length >= STARTING_SKILLS) return;
     confirmSkill(s, () => {
+      // A second "Yes" (double tap, or two windows stacked up) mustn't add it twice.
+      if (w.skills.includes(s) || w.skills.length >= STARTING_SKILLS) return;
       const before = startingRatings(w.skills).ratings;
       w.skills.push(s);
       keepScroll();

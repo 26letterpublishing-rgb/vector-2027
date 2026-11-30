@@ -2861,3 +2861,42 @@ underbarrel launcher shows as **Fire Grenade**: tap a hex, To-Hit vs 6 like a
 rocket, 2d10 × PER, blast 1 hex, and it blows holes in walls. One grenade
 loaded; its reload is 10 s. The only weapon left unbuilt is the Exo
 Autocannon (it needs an exo-suit).
+
+## Story Console, Keywords, Quick Check, and checks reaching the GM (2026-11-29, built)
+
+Jason: "I don't see the Script tab for the GM. Did we not add the Story Console
+or Keywords yet? I'm also not seeing the quick prompt." The Workflow doc
+(r11262026) asked for Spaceship Architect's Story Console "almost moved over
+directly", the Campaign Timer, and Prompt/Give with quick check. These were
+never built. Jason: SA's "switch" keywords are **not** coming to Vector.
+- **Script tab** (GM lobby, after Party): the **Story Console**. Chapters
+  (+ Chapter, Rename, Delete), **Write** (a text editor that saves as you type;
+  Insert check / Insert Keyword builders) and **Run** (your notes with
+  clickable chips). Checks are written `::PER + Awareness / 14::` (short or
+  full Attribute name, optional Skill, optional Difficulty); Keywords
+  `::Keyword:NAME::`. A chip sends to "All PCs" or one PC (Send to); sent chips
+  get a ✓ and ask before sending twice. The story is saved per room and in
+  campaign files.
+- **Keywords**: a check with a reward. Whoever beats its Difficulty gets a
+  private message (🔑) or a Give (XP, Karma, Reverence, Item, Award); failing
+  gets nothing. Renaming a Keyword renames its chips.
+- **Story files** (`.vector-story.json`): save a story's chapters and Keywords;
+  loading one adds them to the current story (clashing Keyword names get " 2"
+  and their chips follow).
+- **Quick Check**: a floating 🎲 button on every GM tab opens a panel with an
+  Everyone column and one per PC, up to 10 one-click checks each (their own
+  Difficulty box, × to remove), plus Add button / Send now. Defaults:
+  Awareness, Athletics, Self-Control, Persuade, Computers (SA's set in
+  Vector's Skills). It lives in the GM lobby, where checks are run.
+- **Checks reach the GM** (Jason: "it doesn't give the GM feedback on how the
+  requested roll went"): a **Rolls** strip on every GM tab lists each requested
+  check, rolling… or the total with ✓ success / ✗ failed (and "reward sent"),
+  flashing when it arrives. Fixed a bug: a check on a hidden Attribute could
+  reach the phone before the reveal, the phone rolled different dice, and the
+  GM's screen silently threw the result away. The dice now travel with the
+  check, and a roll that still doesn't match is kept (marked "unverified").
+- Also fixed: the character wizard could take the same Skill twice (a double
+  "Yes"), leaving Create greyed out with no explanation.
+- Left out (Spaceship Architect only): ship credits, Minerals, Libraries,
+  Reputation, Drama Cards, recharging items, and loading galaxies or shops
+  from the script.

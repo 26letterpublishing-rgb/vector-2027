@@ -1,0 +1,304 @@
+// The GM's Story Console (Jason, 2026-11-29: Spaceship Architect's Script
+// tab, Keywords and Quick Check, without SA's ship content or switches).
+// The data and its rules live in engine/story.js; this file draws the Script
+// tab and the floating Quick Check panel and wires their buttons. Everything
+// goes through ui.host (LobbyHost): its story is saved per room and in
+// campaign files.
+import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
+import { escapeHtml } from "./ui/history.js";
+import { downloadJSON, pickJSONFile } from "./ui/printsheet.js";
+import { scriptPieces, checkChip, keywordChip, findKeyword, REWARD_KINDS, STORY_LIMITS, storyFile, storyFileName, readStoryFile, mergeStory } from "./engine/story.js";
+
+const attrOptions = (sel) => ATTRIBUTES.map((a) => `<option value="${a}" ${a === sel ? "selected" : ""}>${a} · ${ATTRIBUTE_NAMES[a]}</option>`).join("");
+const skillOptions = (sel) => `<option value="">No Skill</option>${ALL_SKILLS.map((s) => `<option ${s === sel ? "selected" : ""}>${escapeHtml(s)}</option>`).join("")}`;
+const checkText = (k) => `${k.attr}${k.skill ? ` + ${escapeHtml(k.skill)}` : ""}${k.dc ? ` vs ${k.dc}` : " (open)"}`;
+const REWARD_NAMES = { message: "Private message", XP: "XP", Karma: "Karma", Reverence: "Reverence", Item: "Item", Award: "Award" };
+const party = (ui) => Object.entries(ui.host.characters || {}).map(([pid, c]) => ({ pid, c }));
+
+function chapterOf(story) {
+  return story.chapters.find((c) => c.id === story.active) || story.chapters[0];
+}
+
+// ------------------------------------------------------------ Script tab ---
+export function scriptHTML(ui, g) {
+  const h = ui.host;
+  const story = h.story;
+  const ch = chapterOf(story);
+  g.story ||= { mode: "run", to: "all", kwEdit: null };
+  const st = g.story;
+  const tabs = story.chapters.map((c) => `<button type="button" class="story-ch ${c.id === ch.id ? "on" : ""}" data-ch="${escapeHtml(c.id)}">${escapeHtml(c.name)}</button>`).join("");
+  const to = `<label class="story-to">Send to <select data-story-to><option value="all">All PCs</option>${party(ui).map(({ pid, c }) => `<option value="${pid}" ${st.to === pid ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}</select></label>`;
+  // Run: the chapter as text with clickable check chips.
+  const run = () => {
+    const pieces = scriptPieces(ch);
+    if (!ch.text.trim()) return `<p class="fine">This chapter is empty. Switch to <b>Write</b> to add your notes and checks.</p>`;
+    return `<div class="story-run">${pieces.map((p) => {
+      if (!p.chip) return `<span class="${p.bad ? "story-bad" : ""}">${escapeHtml(p.text)}</span>`;
+      const sent = story.sent[p.key];
+      if (p.chip.type === "keyword") {
+        const kw = findKeyword(story, p.chip.keyword);
+        return `<button type="button" class="story-chip keyword ${sent ? "sent" : ""} ${kw ? "" : "missing"}" data-chip="${p.key}" title="${kw ? `${escapeHtml(kw.keyword)}: ${checkText(kw)}, reward: ${REWARD_NAMES[kw.reward.kind]}` : "No Keyword with that name yet"}">🔑 ${escapeHtml(p.chip.keyword)}${kw ? ` · ${checkText(kw)}` : " · missing"}${sent ? " ✓" : ""}</button>`;
+      }
+      return `<button type="button" class="story-chip ${sent ? "sent" : ""}" data-chip="${p.key}">🎲 ${checkText(p.chip)}${sent ? " ✓" : ""}</button>`;
+    }).join("")}</div>`;
+  };
+  // Write: the editor, plus builders that insert chips where the cursor is.
+  const write = `<textarea class="story-text" data-story-text data-keep="story-text" rows="16" maxlength="${STORY_LIMITS.text}" placeholder="Your notes for this chapter. Checks go between double colons, like ::PER + Awareness / 14::">${escapeHtml(ch.text)}</textarea>
+    <div class="story-insert">
+      <select data-ins="attr" aria-label="Attribute">${attrOptions(st.insAttr || "PER")}</select>
+      <select data-ins="skill" aria-label="Skill">${skillOptions(st.insSkill || "")}</select>
+      <input data-ins="dc" type="number" min="0" max="9999" value="${st.insDc ?? 12}" aria-label="Difficulty" title="Difficulty (0 = open roll)">
+      <button type="button" class="mini-btn go" data-insert-check>Insert check</button>
+      ${story.keywords.length ? `<select data-ins="kw" aria-label="Keyword">${story.keywords.map((k) => `<option>${escapeHtml(k.keyword)}</option>`).join("")}</select><button type="button" class="mini-btn go" data-insert-keyword>Insert Keyword</button>` : ""}
+    </div>
+    <small class="fine">Checks look like <code>::PER + Awareness / 14::</code> (Attribute, optional Skill, optional Difficulty). Keywords look like <code>::Keyword:VAULT::</code>. Switch to <b>Run</b> to click them during play.</small>`;
+  // Keywords: saved checks with a reward on success.
+  const editing = st.kwEdit ? story.keywords.find((k) => k.id === st.kwEdit) : null;
+  const kw = editing || { keyword: "", attr: "PER", skill: "", dc: 12, reward: { kind: "message", amount: 1, text: "" } };
+  const kwRows = story.keywords.map((k) => `<div class="check-row"><span><b>🔑 ${escapeHtml(k.keyword)}</b> · ${checkText(k)}<small>Success: ${REWARD_NAMES[k.reward.kind]}${k.reward.kind === "message" ? ` "${escapeHtml(k.reward.text.slice(0, 60))}"` : ` ${k.reward.kind === "Item" || k.reward.kind === "Award" ? escapeHtml(k.reward.text || k.reward.kind) : k.reward.amount}`}</small></span>
+    <span class="roster-actions"><button type="button" class="mini-btn go" data-kw-send="${k.id}">Send</button><button type="button" class="mini-btn" data-kw-edit="${k.id}">Edit</button><button type="button" class="mini-btn warn" data-kw-del="${k.id}">Delete</button></span></div>`).join("");
+  return `<div class="gm-panel">
+    <section class="tool-card story-console"><h2>Story Console <span class="count">${story.chapters.length} chapter${story.chapters.length === 1 ? "" : "s"}</span></h2>
+      <div class="story-bar">${tabs}<button type="button" class="mini-btn" data-ch-add>+ Chapter</button></div>
+      <div class="story-tools">
+        <div class="seg"><button type="button" class="${st.mode === "write" ? "on" : ""}" data-story-mode="write">Write</button><button type="button" class="${st.mode === "run" ? "on" : ""}" data-story-mode="run">Run</button></div>
+        ${to}
+        <span class="story-ch-tools"><button type="button" class="mini-btn" data-ch-rename>Rename</button><button type="button" class="mini-btn warn" data-ch-delete ${story.chapters.length < 2 ? "disabled" : ""}>Delete chapter</button></span>
+      </div>
+      ${st.mode === "write" ? write : run()}
+      <div class="story-files"><button type="button" class="mini-btn" data-story-save>Save story to file</button><button type="button" class="mini-btn" data-story-load>Load story from file…</button>${Object.keys(story.sent).length ? `<button type="button" class="mini-btn" data-story-unsend>Unmark sent checks</button>` : ""}
+        <small class="fine">Story files hold your chapters and Keywords, to prep adventures ahead or reuse them. Loading one adds its chapters to this story. Your story is also saved in campaign files.</small></div>
+    </section>
+    <section class="tool-card"><h2>Keywords <span class="count">checks with a reward</span></h2>
+      <p class="fine">A Keyword is a check with a reward: whoever beats its Difficulty gets a private message or a reward (XP, Karma, Reverence, an Item or Award). Failing gets nothing. Put it in your script as <code>::Keyword:NAME::</code> or send it from here.</p>
+      ${kwRows ? `<div class="check-list">${kwRows}</div>` : ""}
+      <div class="form-grid">
+        <label class="field">Keyword<input data-kw="keyword" maxlength="${STORY_LIMITS.name}" value="${escapeHtml(kw.keyword)}" placeholder="e.g. SPOT CROWN"></label>
+        <label class="field">Attribute<select data-kw="attr">${attrOptions(kw.attr)}</select></label>
+        <label class="field">Skill<select data-kw="skill">${skillOptions(kw.skill)}</select></label>
+        <label class="field">Difficulty<input data-kw="dc" type="number" min="1" max="9999" value="${kw.dc || 12}"></label>
+        <label class="field">On success<select data-kw="kind">${REWARD_KINDS.map((k) => `<option value="${k}" ${kw.reward.kind === k ? "selected" : ""}>${REWARD_NAMES[k]}</option>`).join("")}</select></label>
+        <label class="field">Amount <small>XP, Karma, Reverence</small><input data-kw="amount" type="number" min="1" max="999999" value="${kw.reward.amount || 1}"></label>
+      </div>
+      <label class="field">Message, or the Item / Award's name<input data-kw="text" maxlength="400" value="${escapeHtml(kw.reward.text || "")}" placeholder="e.g. You notice the crown is a fake."></label>
+      <div class="roster-actions"><button type="button" class="menu-btn primary small" data-kw-save>${editing ? "Save changes" : "Save Keyword"}</button>${editing ? `<button type="button" class="mini-btn" data-kw-cancel>Cancel</button>` : ""}</div>
+    </section>
+  </div>`;
+}
+
+export function bindScript(root, ui, g, { render, say }) {
+  const h = ui.host;
+  const st = g.story;
+  const story = () => h.story;
+  const save = () => h.saveStory();
+  const ch = () => chapterOf(story());
+  const val = (sel) => root.querySelector(sel)?.value;
+  root.querySelectorAll("[data-ch]").forEach((b) => b.addEventListener("click", () => { story().active = b.dataset.ch; save(); render(); }));
+  root.querySelector("[data-ch-add]")?.addEventListener("click", () => {
+    const s = story();
+    if (s.chapters.length >= STORY_LIMITS.chapters) return say(`${STORY_LIMITS.chapters} chapters at most.`);
+    const id = `ch-${Date.now().toString(36)}`;
+    s.chapters.push({ id, name: `Chapter ${s.chapters.length + 1}`, text: "" });
+    s.active = id;
+    st.mode = "write";
+    save();
+    render();
+  });
+  root.querySelector("[data-ch-rename]")?.addEventListener("click", () => {
+    const name = prompt("Chapter name", ch().name);
+    if (name == null || !name.trim()) return;
+    ch().name = name.trim().slice(0, STORY_LIMITS.name);
+    save();
+    render();
+  });
+  root.querySelector("[data-ch-delete]")?.addEventListener("click", () => {
+    const s = story();
+    if (s.chapters.length < 2) return;
+    if (!confirm(`Delete the chapter "${ch().name}" and everything in it?`)) return;
+    s.chapters = s.chapters.filter((c) => c.id !== s.active);
+    s.active = s.chapters[0].id;
+    save();
+    render();
+  });
+  root.querySelectorAll("[data-story-mode]").forEach((b) => b.addEventListener("click", () => { st.mode = b.dataset.storyMode; render(); }));
+  root.querySelector("[data-story-to]")?.addEventListener("change", (e) => { st.to = e.target.value; });
+  // Typing saves as you go (without redrawing, so the cursor stays put).
+  const area = root.querySelector("[data-story-text]");
+  let timer = null;
+  area?.addEventListener("input", () => {
+    ch().text = area.value;
+    clearTimeout(timer);
+    timer = setTimeout(save, 400);
+  });
+  area?.addEventListener("blur", save);
+  const insert = (chip) => {
+    if (!area) return;
+    const at = area.selectionStart ?? area.value.length;
+    const end = area.selectionEnd ?? at;
+    const pad = at > 0 && !/\s$/.test(area.value.slice(0, at)) ? " " : "";
+    area.value = `${area.value.slice(0, at)}${pad}${chip} ${area.value.slice(end)}`;
+    ch().text = area.value;
+    save();
+    const pos = at + pad.length + chip.length + 1;
+    area.focus();
+    area.setSelectionRange(pos, pos);
+  };
+  root.querySelectorAll("[data-ins]").forEach((el) => el.addEventListener("change", () => {
+    st.insAttr = val('[data-ins="attr"]');
+    st.insSkill = val('[data-ins="skill"]');
+    st.insDc = Number(val('[data-ins="dc"]')) || 0;
+  }));
+  root.querySelector("[data-insert-check]")?.addEventListener("click", () => insert(checkChip({ attr: val('[data-ins="attr"]'), skill: val('[data-ins="skill"]'), dc: Number(val('[data-ins="dc"]')) || 0 })));
+  root.querySelector("[data-insert-keyword]")?.addEventListener("click", () => insert(keywordChip(val('[data-ins="kw"]'))));
+  // Run: click a chip to send it.
+  root.querySelectorAll("[data-chip]").forEach((b) => b.addEventListener("click", () => {
+    const piece = scriptPieces(ch()).find((p) => p.key === b.dataset.chip);
+    if (!piece) return;
+    if (story().sent[piece.key] && !confirm("You already sent this one. Send it again?")) return;
+    const to = st.to || "all";
+    let n;
+    if (piece.chip.type === "keyword") {
+      if (!findKeyword(story(), piece.chip.keyword)) return say(`There's no Keyword named "${piece.chip.keyword}" yet. Add it under Keywords.`);
+      n = h.sendKeyword(to, piece.chip.keyword);
+    } else n = h.sendCheck(to, { attr: piece.chip.attr, skill: piece.chip.skill, dc: piece.chip.dc, text: ch().name });
+    if (!n) return say("Nobody to send it to.");
+    story().sent[piece.key] = true;
+    save();
+    say(`Check sent to ${n} character${n === 1 ? "" : "s"}. The results show under Rolls.`);
+  }));
+  root.querySelector("[data-story-unsend]")?.addEventListener("click", () => { story().sent = {}; save(); render(); });
+  // Story files.
+  root.querySelector("[data-story-save]")?.addEventListener("click", async () => {
+    const file = storyFile(story());
+    const ok = await downloadJSON(storyFileName(ch().name), JSON.stringify(file, null, 2), "Vector story");
+    if (ok) say(`Story saved: ${file.chapters.length} chapter${file.chapters.length === 1 ? "" : "s"}, ${file.keywords.length} Keyword${file.keywords.length === 1 ? "" : "s"}.`);
+  });
+  root.querySelector("[data-story-load]")?.addEventListener("click", async () => {
+    const picked = await pickJSONFile(5 * 1024 * 1024, "That file is too big to be a Vector story.");
+    if (picked == null) return;
+    if (typeof picked === "object") return say(picked.error);
+    const read = readStoryFile(picked);
+    if (!read.ok) return say(read.error);
+    const { story: merged, renamed } = mergeStory(story(), read);
+    h.story = merged;
+    say(`Story loaded: ${read.chapters.length} chapter${read.chapters.length === 1 ? "" : "s"} and ${read.keywords.length} Keyword${read.keywords.length === 1 ? "" : "s"} added.${renamed ? ` ${renamed} Keyword${renamed === 1 ? " was" : "s were"} renamed so names don't clash.` : ""}`);
+  });
+  // Keywords.
+  root.querySelector("[data-kw-save]")?.addEventListener("click", () => {
+    const name = String(val('[data-kw="keyword"]') || "").trim().replace(/::/g, "");
+    if (!name) return say("Give the Keyword a name.");
+    const dc = Number(val('[data-kw="dc"]')) || 0;
+    if (dc < 1) return say("A Keyword needs a Difficulty (its reward is for beating it).");
+    const s = story();
+    const clash = findKeyword(s, name);
+    if (clash && clash.id !== st.kwEdit) return say(`There's already a Keyword named "${clash.keyword}".`);
+    const entry = { id: st.kwEdit || `kw-${Date.now().toString(36)}`, keyword: name.slice(0, STORY_LIMITS.name), attr: val('[data-kw="attr"]'), skill: val('[data-kw="skill"]') || "", dc,
+      reward: { kind: val('[data-kw="kind"]'), amount: Number(val('[data-kw="amount"]')) || 1, text: String(val('[data-kw="text"]') || "").slice(0, 400) } };
+    if (entry.reward.kind === "message" && !entry.reward.text.trim()) return say("Write the message they get on a success.");
+    const old = st.kwEdit && s.keywords.find((k) => k.id === st.kwEdit);
+    if (old) {
+      // Renaming a Keyword renames the chips in the script that call it.
+      if (old.keyword !== entry.keyword) for (const c of s.chapters) c.text = c.text.split(keywordChip(old.keyword)).join(keywordChip(entry.keyword));
+      Object.assign(old, entry);
+    } else s.keywords.push(entry);
+    st.kwEdit = null;
+    save();
+    say(`Keyword ${entry.keyword} saved.`);
+  });
+  root.querySelector("[data-kw-cancel]")?.addEventListener("click", () => { st.kwEdit = null; render(); });
+  root.querySelectorAll("[data-kw-edit]").forEach((b) => b.addEventListener("click", () => { st.kwEdit = b.dataset.kwEdit; render(); }));
+  root.querySelectorAll("[data-kw-del]").forEach((b) => b.addEventListener("click", () => {
+    const k = story().keywords.find((x) => x.id === b.dataset.kwDel);
+    if (!k || !confirm(`Delete the Keyword ${k.keyword}?`)) return;
+    story().keywords = story().keywords.filter((x) => x !== k);
+    save();
+    render();
+  }));
+  root.querySelectorAll("[data-kw-send]").forEach((b) => b.addEventListener("click", () => {
+    const n = h.sendKeyword(st.to || "all", b.dataset.kwSend);
+    say(n ? `Keyword check sent to ${n} character${n === 1 ? "" : "s"}.` : "Nobody to send it to.");
+  }));
+}
+
+// ------------------------------------------------------- Quick Check ---
+// A floating panel on every GM tab: a column for Everyone and one per PC, each
+// with up to 10 one-click checks (their own Difficulty box).
+export function quickCheckHTML(ui, g) {
+  const h = ui.host;
+  g.qc ||= { open: false, attr: "PER", skill: "Awareness", dc: 0, name: "", col: "all" };
+  const qc = g.qc;
+  const toggle = `<button type="button" class="qc-toggle ${qc.open ? "on" : ""}" data-qc-toggle>🎲 Quick Check</button>`;
+  if (!qc.open) return toggle;
+  const story = h.story;
+  const cols = [{ id: "all", name: "Everyone" }, ...party(ui).map(({ pid, c }) => ({ id: pid, name: c.name }))];
+  const column = (col) => `<div class="qc-col"><b>${escapeHtml(col.name)}</b>${(story.quick[col.id] || []).map((q) => `<div class="qc-row"><button type="button" class="qc-send" data-qc-send="${escapeHtml(col.id)}|${q.id}" title="${checkText(q)}">${escapeHtml(q.name)}</button><input type="number" min="0" max="9999" value="${q.dc}" data-qc-dc="${escapeHtml(col.id)}|${q.id}" aria-label="Difficulty for ${escapeHtml(q.name)}" title="Difficulty (0 = open roll)"><button type="button" class="qc-del" data-qc-del="${escapeHtml(col.id)}|${q.id}" aria-label="Remove ${escapeHtml(q.name)}">×</button></div>`).join("") || `<small class="fine">No checks yet.</small>`}</div>`;
+  return `${toggle}<section class="qc-panel" aria-label="Quick Check">
+    <div class="qc-cols">${cols.map(column).join("")}</div>
+    <div class="qc-compose">
+      <select data-qc="attr" aria-label="Attribute">${attrOptions(qc.attr)}</select>
+      <select data-qc="skill" aria-label="Skill">${skillOptions(qc.skill)}</select>
+      <input data-qc="dc" type="number" min="0" max="9999" value="${qc.dc}" aria-label="Difficulty" title="Difficulty (0 = open roll)">
+      <input data-qc="name" maxlength="24" value="${escapeHtml(qc.name)}" placeholder="Button name" aria-label="Button name">
+      <select data-qc="col" aria-label="Column">${cols.map((c) => `<option value="${escapeHtml(c.id)}" ${qc.col === c.id ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}</select>
+      <button type="button" class="mini-btn go" data-qc-add>Add button</button>
+      <button type="button" class="mini-btn" data-qc-now>Send now</button>
+    </div>
+    <small class="fine">Click a button to send that check (Everyone's column goes to every PC). Results show under Rolls.</small>
+  </section>`;
+}
+
+export function bindQuickCheck(root, ui, g, { render, say }) {
+  const h = ui.host;
+  const qc = g.qc;
+  const story = () => h.story;
+  const find = (key) => { const [col, id] = key.split("|"); return { col, q: (story().quick[col] || []).find((x) => x.id === id) }; };
+  root.querySelector("[data-qc-toggle]")?.addEventListener("click", () => { qc.open = !qc.open; render(); });
+  // The panel (it moves to the page body below, so read from it directly).
+  const panel = root.querySelector(".qc-dock") || root;
+  const read = () => {
+    qc.attr = panel.querySelector('[data-qc="attr"]')?.value || qc.attr;
+    qc.skill = panel.querySelector('[data-qc="skill"]')?.value ?? qc.skill;
+    qc.dc = Number(panel.querySelector('[data-qc="dc"]')?.value) || 0;
+    qc.name = panel.querySelector('[data-qc="name"]')?.value || "";
+    qc.col = panel.querySelector('[data-qc="col"]')?.value || "all";
+  };
+  root.querySelectorAll("[data-qc]").forEach((el) => el.addEventListener("change", read));
+  root.querySelectorAll("[data-qc-send]").forEach((b) => b.addEventListener("click", () => {
+    const { col, q } = find(b.dataset.qcSend);
+    if (!q) return;
+    const n = h.sendCheck(col, { attr: q.attr, skill: q.skill, dc: q.dc, text: q.name });
+    say(n ? `${q.name} check sent to ${n} character${n === 1 ? "" : "s"}.` : "Nobody to send it to.");
+  }));
+  root.querySelectorAll("[data-qc-dc]").forEach((el) => el.addEventListener("change", () => {
+    const { q } = find(el.dataset.qcDc);
+    if (!q) return;
+    q.dc = Math.max(0, Math.min(9999, Math.floor(Number(el.value)) || 0));
+    h.saveStory();
+  }));
+  root.querySelectorAll("[data-qc-del]").forEach((b) => b.addEventListener("click", () => {
+    const { col, q } = find(b.dataset.qcDel);
+    if (!q) return;
+    story().quick[col] = story().quick[col].filter((x) => x !== q);
+    h.saveStory();
+    render();
+  }));
+  root.querySelector("[data-qc-add]")?.addEventListener("click", () => {
+    read();
+    const list = (story().quick[qc.col] ||= []);
+    if (list.length >= STORY_LIMITS.quickPerColumn) return say(`${STORY_LIMITS.quickPerColumn} buttons per column at most.`);
+    list.push({ id: `q-${Date.now().toString(36)}`, name: (qc.name || qc.skill || qc.attr).slice(0, 24), attr: qc.attr, skill: qc.skill || "", dc: qc.dc });
+    qc.name = "";
+    h.saveStory();
+    render();
+  });
+  root.querySelector("[data-qc-now]")?.addEventListener("click", () => {
+    read();
+    const n = h.sendCheck(qc.col, { attr: qc.attr, skill: qc.skill || "", dc: qc.dc, text: qc.name });
+    say(n ? `Check sent to ${n} character${n === 1 ? "" : "s"}.` : "Nobody to send it to.");
+  });
+  // The panel floats over the page: once its buttons are wired, lift it out
+  // of the GM screen (whose fade-in leaves a transform that would pin it to
+  // the page instead). menu.js removes it on the next redraw.
+  const dock = root.querySelector(".qc-dock");
+  if (dock) document.body.append(dock);
+}

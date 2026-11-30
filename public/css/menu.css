@@ -378,3 +378,40 @@ body.reduced .menu-backdrop, body.reduced .cover { animation: none; }
 .roll-chip .roll-total { font-size: 16px; }
 .roll-chip.fresh { animation: roll-flash 1.2s ease-out 2; }
 @keyframes roll-flash { 0% { background: rgba(94, 224, 200, .35); } 100% { background: rgba(255, 255, 255, .04); } }
+
+/* The Story Console (Script tab) and Quick Check (2026-11-29). */
+.story-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
+.story-ch { padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(94, 224, 200, .3); background: transparent; color: inherit; cursor: pointer; }
+.story-ch.on { background: rgba(94, 224, 200, .2); border-color: #5ee0c8; }
+.story-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
+.story-tools .seg { display: inline-flex; border: 1px solid rgba(94, 224, 200, .35); border-radius: 8px; overflow: hidden; }
+.story-tools .seg button { padding: 5px 14px; background: transparent; border: 0; color: inherit; cursor: pointer; }
+.story-tools .seg button.on { background: rgba(94, 224, 200, .25); }
+.story-to select { margin-left: 6px; }
+.story-ch-tools { margin-left: auto; display: inline-flex; gap: 6px; }
+.story-text { width: 100%; box-sizing: border-box; min-height: 260px; font: 15px/1.55 ui-monospace, Consolas, monospace; padding: 10px; border-radius: 8px; background: rgba(0, 0, 0, .35); color: inherit; border: 1px solid rgba(255, 255, 255, .15); resize: vertical; }
+.story-insert { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; align-items: center; }
+.story-insert input[type=number] { width: 70px; }
+.story-run { white-space: pre-wrap; line-height: 1.9; font-size: 16px; padding: 10px; border-radius: 8px; background: rgba(0, 0, 0, .25); }
+.story-chip { display: inline-block; margin: 0 2px; padding: 1px 10px; border-radius: 999px; border: 1px solid #5ee0c8; background: rgba(94, 224, 200, .16); color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.story-chip:hover { background: rgba(94, 224, 200, .32); }
+.story-chip.keyword { border-color: #facc15; background: rgba(250, 204, 21, .14); }
+.story-chip.missing { border-style: dashed; opacity: .7; }
+.story-chip.sent { opacity: .55; }
+.story-bad { text-decoration: underline wavy #ff3fa4; }
+.story-files { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
+.story-files small { width: 100%; }
+.qc-dock { position: fixed; right: 16px; bottom: 16px; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: min(760px, calc(100vw - 32px)); }
+.qc-toggle { order: 2; padding: 10px 16px; border-radius: 999px; border: 1px solid #5ee0c8; background: #0d2a26; color: #e6fffa; font-weight: 700; cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, .4); }
+.qc-toggle.on { background: #1d5c52; }
+.qc-panel { order: 1; padding: 12px; border-radius: 12px; border: 1px solid rgba(94, 224, 200, .4); background: #0b1b19; box-shadow: 0 8px 28px rgba(0, 0, 0, .55); max-height: 70vh; overflow: auto; }
+.qc-cols { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 6px; }
+.qc-col { min-width: 150px; display: flex; flex-direction: column; gap: 5px; }
+.qc-row { display: flex; gap: 4px; align-items: center; }
+.qc-send { flex: 1; padding: 5px 8px; border-radius: 7px; border: 1px solid rgba(94, 224, 200, .35); background: rgba(94, 224, 200, .12); color: inherit; cursor: pointer; text-align: left; }
+.qc-row input { width: 52px; }
+.qc-del { border: 0; background: transparent; color: #ff3fa4; cursor: pointer; font-size: 16px; }
+.qc-compose { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+.qc-compose input[type=number] { width: 64px; }
+.qc-compose input[data-qc="name"] { width: 120px; }
+@media (max-width: 600px) { .qc-dock { right: 8px; bottom: 8px; } .story-ch-tools { margin-left: 0; } }

@@ -1,4 +1,5 @@
-// GM tools in the room lobby, as tabs: Party, Encounter, NPCs, Prompt & Give, Network, Settings.
+// GM tools in the room lobby, as tabs: Party, Script, Encounter, NPCs, Prompt & Give, Network, Settings
+// (the Script tab and the floating Quick Check panel are in gmstory.js).
 // menu.js owns the screen; this module renders the tab contents and wires
 // their buttons. Everything the GM does goes through ui.host (LobbyHost).
 import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
@@ -11,6 +12,7 @@ import { spriteHTML } from "./ui/sheetview.js";
 import { escapeHtml } from "./ui/history.js";
 import { openPrintSheet, downloadCharacter, pickCharacterFile, downloadJSON, pickJSONFile } from "./ui/printsheet.js";
 import { campaignFile, campaignFileName, readCampaignFile } from "./engine/campaignfile.js";
+import { scriptHTML, bindScript, quickCheckHTML, bindQuickCheck } from "./gmstory.js";
 import { clockMs, formatPlayTime } from "./engine/playclock.js";
 import { NETWORK_STATS, DEFAULT_VECTOR_SCORE, SCORE_MIN, SCORE_MAX, GIBBERISH_FROM, GIBBERISH_FULL, SLIDERS_BELOW, CLEAR_AT, SESSION_DROP, scoreLook, revealStage, CREDIT_START, CREDIT_RANGE, CREDIT_WOBBLE, CREDIT_DRAG_PER_POINT, CREDIT_KARMA_MAX, creditBand } from "./engine/network.js";
 
@@ -20,6 +22,7 @@ const creditArrowHTML = (d) => (d > 0 ? `<span class="credit-delta up">▲${d}</
 
 export const GM_TABS = [
   ["party", "Party"],
+  ["script", "Script"],
   ["encounter", "Encounter"],
   ["npcs", "NPCs"],
   ["prompt", "Prompt & Give"],
@@ -62,7 +65,8 @@ export function rollsStripHTML(ui) {
 
 export function gmTabHTML(ui, { partyHTML }) {
   const g = gmState(ui);
-  const notice = (g.notice ? `<div class="gm-notice fade-in">${escapeHtml(g.notice)}</div>` : "") + rollsStripHTML(ui);
+  const notice = (g.notice ? `<div class="gm-notice fade-in">${escapeHtml(g.notice)}</div>` : "") + rollsStripHTML(ui) + `<div class="qc-dock">${quickCheckHTML(ui, g)}</div>`;
+  if (g.tab === "script") return notice + scriptHTML(ui, g);
   if (g.tab === "encounter") return notice + encounterHTML(ui);
   if (g.tab === "npcs") return notice + npcsHTML(ui);
   if (g.tab === "prompt") return notice + promptHTML(ui);
@@ -336,6 +340,9 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
   const say = (text) => { g.notice = text; render(); setTimeout(() => { if (g.notice === text) { g.notice = ""; render(); } }, 3200); };
   const keepScroll = () => { const y = window.scrollY; render(); window.scrollTo({ top: y }); };
 
+  // The Story Console (Script tab) and the Quick Check panel (gmstory.js).
+  if (g.tab === "script") bindScript(root, ui, g, { render, say });
+  bindQuickCheck(root, ui, g, { render, say });
   root.querySelector("[data-clear-rolls]")?.addEventListener("click", () => { h.checks = (h.checks || []).filter((k) => k.status === "waiting"); render(); });
   root.querySelectorAll("[data-gm-tab]").forEach((b) => b.addEventListener("click", () => {
     g.tab = b.dataset.gmTab;

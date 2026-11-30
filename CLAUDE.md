@@ -16,7 +16,8 @@ the working build; `../Vector 2027/` is Codex's old build.
   plus the room relay (`/api/room…`: SSE stream + POST to-players / to-gm / kick, `/api/info`).
 - `public/index.html` + `js/menu.js` + `css/menu.css`: main menu (cover art), GM lobby, player
   character-creation wizard. `public/duel.html` + `js/main.js`: the naked-combat duel ("Explore Features").
-- `public/js/gmtools.js`: GM lobby tabs (Party, Encounter, NPCs, Prompt & Give).
+- `public/js/gmtools.js`: GM lobby tabs (Party, Script, Encounter, NPCs, Prompt & Give, Network, Settings) and the Rolls strip.
+- `public/js/gmstory.js` + `engine/story.js`: the Story Console (Script tab: chapters, check chips, Keywords, story files) and the Quick Check panel; the story lives on LobbyHost (`h.story`, per room, in campaign files).
 - `public/js/engine/npcs.js`: NPC library + `buildEncounter`/`startingHexes`. An encounter is handed to
   `duel.html?encounter=1` via sessionStorage `vector.encounter` ({code, token, fighters, seats, mode});
   main.js then runs in ENCOUNTER mode in the lobby's room (HostRoom.useRoom, storageKey vector.encounterHost).
