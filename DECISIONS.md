@@ -3073,7 +3073,8 @@ computer checks orders with the same rule):
   screen and on phones, and is kept in campaign files.
 - **Birthdays:** players pick a month and day when they create a character
   (filled in at random to start; no year). It shows on the Network tab.
-  Characters made before this have none.
+  Characters made before this have none. The Cart Mart treat is a surprise:
+  nothing on the sheet or in character creation hints at it (Jason).
 - **Birthday discount:** on the character's birthday (in-game date), Cart
   Mart opens with a birthday banner and everything is **10% off**, rounded up
   so even a cheap item gets something off (Claude Code suggested 10%; Jason:

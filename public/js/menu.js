@@ -514,10 +514,10 @@ function wizardHTML() {
         <label class="swatch custom ${custom ? "on" : ""}" style="--c:${escapeHtml(w.color)}" title="Any color"><input type="color" id="wColor" value="${escapeHtml(w.color)}" aria-label="Pick any color"><span>+</span></label></div>
       <div class="color-preview" style="--c:${escapeHtml(w.color)}"><span class="ring"></span><span class="pie"></span><b>${escapeHtml(w.name || "Your character")}</b></div>
       ${(() => {
-        // Birthday (Jason, 2026-11-30): Cart Mart has a treat on the day.
+        // Birthday (Jason, 2026-11-30). Cart Mart's birthday treat is a surprise: never hinted at.
         const b = cleanBirthday(w.birthday) || (w.birthday = randomBirthday());
         const days = new Date(Date.UTC(2084, b.month, 0)).getUTCDate(); // 2084 is a leap year: Feb 29 allowed
-        return `<div class="field-label">Birthday <small>no year needed · Cart Mart has a treat on the day</small></div>
+        return `<div class="field-label">Birthday <small>no year needed</small></div>
           <div class="birthday-row"><select id="wBMonth" aria-label="Birthday month">${MONTHS.map((m, i) => `<option value="${i + 1}" ${b.month === i + 1 ? "selected" : ""}>${m}</option>`).join("")}</select>
           <select id="wBDay" aria-label="Birthday day">${Array.from({ length: days }, (_, i) => `<option value="${i + 1}" ${b.day === i + 1 ? "selected" : ""}>${i + 1}</option>`).join("")}</select></div>`;
       })()}
