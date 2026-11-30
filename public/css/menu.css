@@ -401,17 +401,17 @@ body.reduced .menu-backdrop, body.reduced .cover { animation: none; }
 .story-bad { text-decoration: underline wavy #ff3fa4; }
 .story-files { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
 .story-files small { width: 100%; }
-.qc-dock { position: fixed; right: 16px; bottom: 16px; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: min(760px, calc(100vw - 32px)); }
-.qc-toggle { order: 2; padding: 10px 16px; border-radius: 999px; border: 1px solid #5ee0c8; background: #0d2a26; color: #e6fffa; font-weight: 700; cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, .4); }
-.qc-toggle.on { background: #1d5c52; }
-.qc-panel { order: 1; padding: 12px; border-radius: 12px; border: 1px solid rgba(94, 224, 200, .4); background: #0b1b19; box-shadow: 0 8px 28px rgba(0, 0, 0, .55); max-height: 70vh; overflow: auto; }
+.qc-dock { position: fixed; left: 16px; bottom: 16px; z-index: 40; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: min(760px, calc(100vw - 32px)); }
+.qc-toggle { order: 2; padding: 10px 16px; border-radius: 999px; border: 1px solid #ff3fa4; background: #3a0d26; color: #ffe3f1; font-weight: 700; cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, .4); }
+.qc-toggle.on { background: #7a1550; }
+.qc-panel { order: 1; padding: 12px; border-radius: 12px; border: 1px solid rgba(255, 63, 164, .55); background: #1d0b16; box-shadow: 0 8px 28px rgba(0, 0, 0, .55); max-height: 70vh; overflow: auto; }
 .qc-cols { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 6px; }
 .qc-col { min-width: 150px; display: flex; flex-direction: column; gap: 5px; }
 .qc-row { display: flex; gap: 4px; align-items: center; }
-.qc-send { flex: 1; padding: 5px 8px; border-radius: 7px; border: 1px solid rgba(94, 224, 200, .35); background: rgba(94, 224, 200, .12); color: inherit; cursor: pointer; text-align: left; }
+.qc-send { flex: 1; padding: 5px 8px; border-radius: 7px; border: 1px solid rgba(255, 63, 164, .45); background: rgba(255, 63, 164, .14); color: inherit; cursor: pointer; text-align: left; }
 .qc-row input { width: 52px; }
-.qc-del { border: 0; background: transparent; color: #ff3fa4; cursor: pointer; font-size: 16px; }
+.qc-del { border: 0; background: transparent; color: #ff8cc6; cursor: pointer; font-size: 16px; }
 .qc-compose { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
 .qc-compose input[type=number] { width: 64px; }
 .qc-compose input[data-qc="name"] { width: 120px; }
-@media (max-width: 600px) { .qc-dock { right: 8px; bottom: 8px; } .story-ch-tools { margin-left: 0; } }
+@media (max-width: 600px) { .qc-dock { left: 8px; bottom: 8px; } .story-ch-tools { margin-left: 0; } }
