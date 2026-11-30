@@ -36,8 +36,8 @@ export const tierOf = (karma) => 1 + LOTTERY.tierPrices.filter((p) => karma > p)
 
 // Every Cart Mart weapon with what the lottery needs to know.
 export function lotteryWeapons(catalog = CATALOG) {
-  return catalog.filter((i) => ((i.weapon && WEAPONS[i.weapon]) || (i.grenade && GRENADES[i.grenade])) && !i.blackMarket).map((i) => {
-    const w = WEAPONS[i.weapon] || GRENADES[i.grenade];
+  return catalog.filter((i) => ((i.weapon && WEAPONS[i.weapon]) || (i.grenade && GRENADES[i.grenade]) || i.lottery) && !i.blackMarket).map((i) => {
+    const w = WEAPONS[i.weapon] || GRENADES[i.grenade] || i.lottery;
     return { id: i.id, name: i.name, price: i.price, type: w.type || "Other", tier: tierOf(i.price), strange: Boolean(w.strange), starter: Boolean(w.starter) };
   });
 }

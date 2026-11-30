@@ -137,6 +137,7 @@ export function cleanCharacter(raw) {
       } else if (typeof i?.ammo === "string" && AMMO[i.ammo]) item.ammo = i.ammo;
       else if (typeof i?.grenade === "string" && GRENADES[i.grenade]) item.grenade = i.grenade;
       else if (typeof i?.attachment === "string" && ATTACHMENTS[i.attachment]) item.attachment = i.attachment;
+      else if (i?.knuckles) item.knuckles = true;
       return item;
     });
   if (items.length) c.items = items;

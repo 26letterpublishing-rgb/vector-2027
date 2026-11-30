@@ -149,3 +149,64 @@ test("recoil: the Nitro's next Preparation is longer; the Big Game .458 costs Do
   op.recoilDodge = -2;
   assert.equal(combat.dodgeModifier({ targetId: "op", targetPhase: "decision", profile: { kind: "gun" } }), 2 - 2);
 });
+
+test("armor piercing: only the first piece; past a broken Shell straight to Stability/Core; Shields still stop it", async () => {
+  const { resolveArmorHit } = await import("../public/js/engine/armor.js");
+  const track = [{ shape: "shell", threshold: 10 }, { shape: "shell", threshold: 10 }, { shape: "shield", threshold: 50 }];
+  assert.equal(resolveArmorHit(track, 40).remaining, 0, "normally the Shield stops it");
+  const p = resolveArmorHit(track, 40, undefined, { piercing: true });
+  assert.equal(p.remaining, 30, "breaks the first Shell, the rest goes straight through");
+  assert.equal(p.broke.length, 1);
+  assert.equal(resolveArmorHit(track, 8, undefined, { piercing: true }).remaining, 0, "below the Threshold the Shell absorbs it");
+  const shieldFirst = [{ shape: "shield", threshold: 20 }, { shape: "shell", threshold: 5 }];
+  assert.equal(resolveArmorHit(shieldFirst, 40, undefined, { piercing: true }).remaining, 0, "a Shield works as usual");
+  assert.equal(profile("thunderclap-50", { distance: 8 }).piercing, true);
+});
+
+test("Fan the Hammer, High Noon, one-round reloads, Brass Knuckles", async () => {
+  const { reloadSecondsOf } = await import("../public/js/engine/rules.js");
+  const peace = WEAPONS["peacemaker-six-shooter"];
+  assert.equal(reloadSecondsOf(peace), 30, "a full cylinder: ×5");
+  assert.equal(reloadSecondsOf(peace, 2), 10, "two rounds: a third of it");
+  assert.equal(reloadSecondsOf(WEAPONS["moonclip-model"], 2), 6, "moon clips: always the normal time");
+
+  const { combat } = setup({ weapon: "peacemaker-six-shooter", ammo: "ammo-rev" });
+  untilJohn(combat);
+  const plan = combat.firePlan(combat.unit("john"), { targetId: "op", fan: true, aims: 2 });
+  assert.equal(plan.fan, true);
+  assert.equal(plan.aims, 0);
+  assert.equal(plan.profile.mods.FAN, -4);
+  assert.equal(combat.choose("john", { id: "fire", targetId: "op", fan: true }).ok, true);
+  assert.equal(combat.unit("john").action.bursts, 6, "every round in the cylinder");
+
+  const big = setup({ weapon: "big-iron", ammo: "ammo-rev" });
+  untilJohn(big.combat);
+  const noon = big.combat.firePlan(big.combat.unit("john"), { targetId: "op" });
+  assert.equal(noon.noon, true);
+  assert.equal(noon.profile.mods.NOON, 2);
+  assert.ok(!noon.timing.preparation.causes.some((c) => /Draw/.test(c)), "no draw time");
+
+  const k = setup();
+  const before = k.combat.punchProfile(k.john).damageDice;
+  k.john.items = [...(k.john.items || []), { kind: "Item", catalogId: "brass-knuckles", name: "Brass Knuckles", amount: 1, knuckles: true }];
+  const after = k.combat.punchProfile(k.john).damageDice;
+  assert.deepEqual(after, before.map((s) => ({ 4: 6, 6: 8, 8: 10, 10: 12, 12: 20, 20: 20 })[s]));
+});
+
+test("the Lance Rail Sniper shoots through walls and uses 2 rounds a shot", async () => {
+  const { addWall } = await import("../public/js/engine/walls.js");
+  const { hexCenter } = await import("../public/js/engine/hexgrid.js");
+  const { combat } = setup({ weapon: "lance-rail-sniper", ammo: "ammo-snp", op: { col: 8, row: 1 }, rating: 6 });
+  const b = combat.board;
+  const c = hexCenter(b, { col: 4, row: 0 });
+  addWall(b, { x: c.x + b.radius, y: c.y - 60 }, { x: c.x + b.radius, y: c.y + 400 });
+  untilJohn(combat);
+  const unit = combat.unit("john");
+  assert.equal(combat.sightTo(unit, combat.unit("op")).clear, false, "a wall in the way");
+  assert.equal(combat.availableActions("john").find((a) => a.id === "fire").targets.includes("op"), true);
+  const plan = combat.firePlan(unit, { targetId: "op" });
+  assert.equal(plan.ok, true);
+  assert.equal(combat.choose("john", { id: "fire", targetId: "op" }).ok, true);
+  for (let i = 0; i < 200 && combat.state.pending?.step !== "attack-exertion"; i++) combat.advance(0.1);
+  assert.equal(combat.guns(unit)[0].item.mag, 1, "3 − 2");
+});

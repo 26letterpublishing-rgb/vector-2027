@@ -171,7 +171,8 @@ export const ATTACHMENT_FITS = {
   "slug-gun": [SC], "combat-shotgun": [E],
   "service-bolt-action": [S, SC, E], "battle-rifle": [S, SC, E], carbine: [S, SC, E], "marksman-dmr": [S, SC, E], "bullpup-rifle": [S, SC, E], "brush-gun-lever-rifle": [S, SC], "rust-bucket": [S, SC, E], "whisper-rifle": [SC, E],
   "hunting-rifle-3006": [S, E], "big-game-458": [S, SC], "lever-action-4570": [S, SC], "varmint-rifle": [S, SC, E], "elk-hunter": [S, SC, E], "ghillie-stalker": [E],
-  "hand-cannon": [SC],
+  "hand-cannon": [SC], "big-iron": [SC], "anti-materiel-50": [T, SC], "squad-automatic": [T, E],
+  "thunderclap-50": [T], "lance-rail-sniper": [T],
   "longbow-sniper": [T, S, E], "rattler-semi-auto": [T, S, E], "nightjar-suppressed": [T, E], "old-faithful": [T, S, E], "shortstop-bullpup": [T, S, E],
 };
 // A gun with its attachments on: a copy of its stats, changed.
@@ -381,7 +382,7 @@ export const WEAPONS = {
     special: "Full Auto: 3 bursts of 2 rounds, each its own To-Hit; no Aim; triple Recovery.",
   }),
   // Revolvers: reloaded one round at a time (slow).
-  "snub-nose-38": pistol("snub-nose-38", ".38 Snub Nose", {
+  "snub-nose-38": pistol("snub-nose-38", ".38 Snub Nose", { oneAtATime: true,
     type: "Revolver", ammo: "REV", toHit: -1, range: 2, aimBonus: 1, damageDice: [6], magazine: 5, twoHandBonus: 1,
     reloadFactor: 5, drawFactor: 0.5, phases: PISTOL_PHASES(2, 1, 1),
     special: "Never jams. Draws 50% faster. Reloads one round at a time (×5).",
@@ -390,7 +391,7 @@ export const WEAPONS = {
     type: "Revolver", ammo: "REV", toHit: 0, range: 5, aimBonus: 2, damageDice: [8], magazine: 6, twoHandBonus: 2,
     phases: PISTOL_PHASES(3, 1, 2), special: "Moon Clips: reloads at normal speed, unlike other revolvers.",
   }),
-  "seven-shot-nagant": pistol("seven-shot-nagant", "Seven-Shot Nagant", {
+  "seven-shot-nagant": pistol("seven-shot-nagant", "Seven-Shot Nagant", { oneAtATime: true,
     type: "Revolver", ammo: "REV", toHit: 1, range: 6, aimBonus: 3, damageDice: [6], magazine: 7, twoHandBonus: 2,
     reloadFactor: 7, phases: PISTOL_PHASES(3, 1, 2),
     special: "The best Aim of any revolver. Each chamber is emptied and filled one by one (×7).",
@@ -562,7 +563,7 @@ export const WEAPONS = {
     bipod: { braced: 3, standing: -2 }, phases: PISTOL_PHASES(5, 1, 2.5), special: "Bipod: +3 To-Hit while prone or on high ground; −2 standing anywhere else.",
   }),
   // Knockback, knockdown and recoil.
-  "nitro-express-600": pistol("nitro-express-600", ".600 Nitro Express", {
+  "nitro-express-600": pistol("nitro-express-600", ".600 Nitro Express", { oneAtATime: true,
     type: "Revolver", ammo: "REV", toHit: -3, range: 6, aimBonus: 2, damageDice: [10, 10, 10], magazine: 5, oneHandMod: -5, twoHandBonus: 1,
     knockback: 1, critProne: true, recoilPrep: 2, reloadFactor: 5, phases: PISTOL_PHASES(3.5, 2, 3),
     special: "Knockback: a hit pushes the target 1 hex away; a critical knocks them prone. Recoil: your next action's Preparation is 2 s longer.",
@@ -580,6 +581,45 @@ export const WEAPONS = {
   "hand-cannon": pistol("hand-cannon", "Hand Cannon", {
     type: "Heavy", ammo: "HVY", toHit: -4, range: 4, aimBonus: 1, damageDice: [10, 10, 10], magazine: 3, oneHandMod: -3,
     proneBelowSTR: 5, phases: PISTOL_PHASES(3, 1.5, 3), special: "Pistol Grip: a heavy round from a hip holster. Below STR 5, firing it knocks YOU prone.",
+  }),
+  // Phase 2, batch 3 (2026-11-29).
+  // Revolvers: Fan the Hammer, High Noon.
+  "peacemaker-six-shooter": pistol("peacemaker-six-shooter", "Peacemaker Six-Shooter", {
+    type: "Revolver", ammo: "REV", oneAtATime: true, toHit: 0, range: 5, aimBonus: 2, damageDice: [8], magazine: 6, twoHandBonus: 2,
+    fan: { toHit: -4, recoveryFactor: 2 }, reloadFactor: 5, phases: PISTOL_PHASES(3, 1, 2),
+    special: "Fan the Hammer: empty the cylinder at one target, every round its own To-Hit at −4; Recovery ×2. Reloads one round at a time.",
+  }),
+  "big-iron": pistol("big-iron", "Big Iron", {
+    type: "Revolver", ammo: "REV", oneAtATime: true, toHit: -1, range: 7, aimBonus: 2, damageDice: [8, 8], magazine: 6, oneHandMod: -2, twoHandBonus: 2,
+    highNoon: 2, reloadFactor: 5, phases: PISTOL_PHASES(3, 1.5, 2),
+    special: "High Noon: draw and fire in the same Fire Gun for +2 To-Hit, and the draw costs no time. Reloads one round at a time.",
+  }),
+  // Armor piercing (Design Notes): the hit meets only the first intact armor piece.
+  "thunderclap-50": gun("thunderclap-50", "Thunderclap .50", {
+    type: "Sniper Rifle", ammo: "SNP", toHit: -12, range: 22, minRange: 5, aimBonus: 5, damageDice: [12, 12, 12, 12, 12], magazine: 3,
+    proneToHit: 5, leavesProne: true, piercing: true, phases: PISTOL_PHASES(7, 1, 5),
+    special: "Prone +5. −5 within 5 hexes. Piercing: meets only the first armor piece; past a broken Shell, straight to Stability/Core. Firing leaves you prone.",
+  }),
+  "lance-rail-sniper": gun("lance-rail-sniper", "Lance Rail Sniper", {
+    type: "Sniper Rifle", ammo: "SNP", toHit: -10, range: 30, minRange: 4, aimBonus: 5, damageDice: [12, 12, 12, 12], magazine: 3,
+    proneToHit: 4, leavesProne: true, piercing: true, throughWalls: true, roundsPerShot: 2, phases: PISTOL_PHASES(10, 1, 4),
+    special: "Prone +4. −5 within 4 hexes. Piercing, and it shoots through walls. 10 s charge; each shot uses 2 rounds. Firing leaves you prone.",
+  }),
+  "anti-materiel-50": gun("anti-materiel-50", "Anti-Materiel .50", {
+    type: "Heavy", ammo: "HVY", toHit: -2, range: 20, aimBonus: 3, damageDice: [12, 12, 12, 12], magazine: 5,
+    piercing: true, throughWalls: true, standingKick: true, phases: PISTOL_PHASES(6, 1, 4),
+    special: "Piercing, and it shoots through walls. Fire it prone: standing, the recoil throws you 1 hex back and prone.",
+  }),
+  // Heavy guns that only need rules already built.
+  "squad-automatic": gun("squad-automatic", "Squad Automatic", {
+    type: "Heavy", ammo: "HVY", toHit: -1, range: 10, aimBonus: 1, damageDice: [10], magazine: 60,
+    burst: { ...THREE_ROUND_BURST }, auto: { bursts: 3, rounds: 4, recoveryFactor: 3 }, reloadFactor: 2, phases: PISTOL_PHASES(4, 0.5, 2),
+    special: "3-Round Burst, and Full Auto: 3 bursts of 4 rounds. Reloads take twice as long.",
+  }),
+  "elephant-cannon": gun("elephant-cannon", "Elephant Cannon", {
+    type: "Heavy", ammo: "HVY", toHit: -2, range: 8, aimBonus: 2, damageDice: [10, 10, 10, 10, 10], magazine: 1,
+    leavesProne: true, reloadFactor: 2.5, phases: PISTOL_PHASES(5, 2, 5),
+    special: "One Shot: the biggest single hit of any carried gun. Firing it always leaves you prone. 15 s reload.",
   }),
   machete: blade("machete", "Machete", {
     type: "Melee", toHit: 1, damageDice: [6, 6], critExtra: 1.5, disarmResist: 5, phases: MELEE_PHASES(1, 0.5, 2),

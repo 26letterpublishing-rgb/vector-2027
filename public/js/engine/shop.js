@@ -102,6 +102,13 @@ const GUNS = [
   ["big-game-458", "Big Game .458", "Stops anything that charges you.", ["Brown", "Black"], 900, 48 * HOUR],
   ["beanbag-riot-gun", "Beanbag Riot Gun", "Arrests, not funerals.", ["Orange", "Yellow", "Black"], 150, 48 * HOUR],
   ["hand-cannon", "Hand Cannon", "Rifle damage from a pistol.", ["Silver", "Black"], 600, 48 * HOUR],
+  ["peacemaker-six-shooter", "Peacemaker Six-Shooter", "Steady, and a gamble when you fan it.", ["Silver", "Black", "Gold"], 150, 48 * HOUR],
+  ["big-iron", "Big Iron", "Duels at range.", ["Silver", "Black"], 280, 48 * HOUR],
+  ["thunderclap-50", "Thunderclap .50", "The biggest single shot in the game.", ["Black", "Tan"], 4000, 7 * DAY],
+  ["lance-rail-sniper", "Lance Rail Sniper", "The best sniper rifle.", ["Black", "White"], 8000, 7 * DAY],
+  ["anti-materiel-50", "Anti-Materiel .50", "Shoots through cover.", ["Black", "Tan"], 2500, 7 * DAY],
+  ["squad-automatic", "Squad Automatic", "The flexible machine gun.", ["Black", "Camo"], 1500, 72 * HOUR],
+  ["elephant-cannon", "Elephant Cannon", "One shot, one kill.", ["Brown", "Black"], 2000, 72 * HOUR],
 ];
 // A weapon's numbers for its Cart Mart card.
 const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n)}`;
@@ -140,6 +147,10 @@ const ATTACHMENT_WHERE = {
   "extended-mag": "Guns with a box magazine whose size isn't part of their balance",
   tripod: "Sniper rifles (and some machine guns later)",
 };
+// Brass Knuckles (Jason's sheet, Melee tab): carried in a pocket.
+const POCKET_WEAPONS = [
+  { id: "brass-knuckles", name: "Brass Knuckles", price: 50, blurb: "A cheap upgrade for brawlers.", knuckles: true, lottery: { type: "Melee", strange: false } },
+];
 // Grenades: [id, price, deliverySeconds, colours] (prices from Jason's sheet).
 const GRENADE_ITEMS = [
   ["frag-grenade", 120, HOUR, ["Forest Green"]],
@@ -235,6 +246,12 @@ export const CATALOG = [
     stats: [["Damage", GRENADES[id].damageDice.length ? `${diceLabel(GRENADES[id].damageDice)} × STR (the thrower's)` : "none"], ["Blast", `${GRENADES[id].splash.shares.length - 1} hex${GRENADES[id].splash.shares.length === 2 ? "" : "es"}`], ["Throw", "STR + Athletics hexes · To-Hit DEX + Athletics vs 6, +1 per 2 hexes"], ["Special", GRENADES[id].text]],
     category: "Grenades", currency: "Karma", art: id, blackMarket: false,
   })),
+  ...POCKET_WEAPONS.map((w) => ({
+    id: w.id, name: w.name, blurb: w.blurb, colors: ["Gold", "Silver", "Black"], armor: [], price: w.price, deliverySeconds: HOUR, knuckles: true, lottery: w.lottery,
+    tag: "Melee · in your pocket · you still punch unarmed",
+    stats: [["Damage", "Your Punch dice, each one size bigger (d4 → d6 …)"], ["Hands", "no hand used: Custom Strikes and Momentum still work"]],
+    category: "Weapons", currency: "Karma", art: w.id, blackMarket: false,
+  })),
   // Gun attachments (2026-11-29): always on sale (not part of the weapon lottery).
   ...Object.values(ATTACHMENTS).map((a) => ({
     id: `att-${a.id}`, name: a.name, blurb: ATTACHMENT_BLURB[a.id], colors: ["Black"], armor: [], price: a.price, deliverySeconds: 48 * HOUR, attachment: a.id,
@@ -266,6 +283,8 @@ export const swatchPaint = (name) => (name === "Rainbow" ? "conic-gradient(#ef44
 export const CART_MAX_LINES = 20;
 export const CART_MAX_QTY = 99;
 
+// Weapons, grenades and pocket weapons are sold through the weapon lottery.
+export const isLotteryItem = (i) => Boolean(i && (i.weapon || i.grenade || i.lottery));
 export const catalogItem = (id) => CATALOG.find((i) => i.id === id && !i.blackMarket) || null;
 const colorOf = (item, color) => (item.colors?.includes(color) ? color : item.colors?.[0] || null);
 
@@ -313,7 +332,7 @@ export function cartDeliveryMs(cart) {
 export function placeOrder(character, cart, nowMs, makeId = () => `ord-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, opts = {}) {
   const lines = cleanCart(cart);
   if (!lines.length) return { ok: false, error: "Your cart is empty." };
-  const missing = opts.stock ? lines.find((l) => (catalogItem(l.id).weapon || catalogItem(l.id).grenade) && !opts.stock.has(l.id)) : null;
+  const missing = opts.stock ? lines.find((l) => isLotteryItem(catalogItem(l.id)) && !opts.stock.has(l.id)) : null;
   if (missing) return { ok: false, error: `Cart Mart doesn't sell the ${catalogItem(missing.id).name} yet.` };
   const total = cartTotal(lines);
   const karma = character.karma || 0;
@@ -440,7 +459,7 @@ export function deliverDue(character, nowMs, makeUid = newUid) {
       } else {
         const have = items.find((i) => i.catalogId === line.id && !i.uid);
         if (have) have.amount = (have.amount || 1) + line.qty;
-        else items.push({ kind: "Item", catalogId: line.id, name: line.name, amount: line.qty, ...(cat?.grenade ? { grenade: cat.grenade } : {}), ...(cat?.attachment ? { attachment: cat.attachment } : {}) });
+        else items.push({ kind: "Item", catalogId: line.id, name: line.name, amount: line.qty, ...(cat?.grenade ? { grenade: cat.grenade } : {}), ...(cat?.attachment ? { attachment: cat.attachment } : {}), ...(cat?.knuckles ? { knuckles: true } : {}) });
       }
     }
   }

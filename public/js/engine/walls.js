@@ -45,6 +45,8 @@ function crossPoint(p, q, a, b) {
   return { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t };
 }
 export function crossings(board, p, q, opened = {}) {
+  // A gun that shoots through walls (Anti-Materiel .50, Lance Rail Sniper).
+  if (opened.throughWalls) return { blocked: false, doors: [] };
   const doors = [];
   const holes = breachesOf(opened);
   for (const w of wallsOf(board)) {

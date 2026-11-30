@@ -211,8 +211,9 @@ export class Combat {
 
   // Shots need line of sight, at any distance: no wall or closed door, and
   // no hex in between 2+ levels above the shooter (terrain.js lineOfSight).
-  sightTo(attacker, target) {
-    return lineOfSight(this.board, attacker.pos, target.pos, this.state.openedDoors || {});
+  sightTo(attacker, target, w = null) {
+    const opened = this.state.openedDoors || {};
+    return lineOfSight(this.board, attacker.pos, target.pos, w?.throughWalls ? { ...opened, throughWalls: true } : opened);
   }
   lineOfFire(attacker, target) {
     return this.sightTo(attacker, target).clear;
@@ -239,6 +240,8 @@ export class Combat {
   }
 
   // Fill the magazine from the character's loose rounds of that ammo type.
+  // (Revolvers load one round at a time: the Reload's time was set by how
+  // many rounds go in.)
   reloadGun(unit, uid) {
     const g = this.gun(unit, uid);
     if (!g) return 0;
@@ -260,6 +263,11 @@ export class Combat {
     this.log(`${unit.character.name} reloads the ${g.weapon.name}: ${g.item.mag}/${g.weapon.magazine}${n ? "" : " (no ammo)"}.`, { kind: "action", unitId: unit.id });
     this.emit({ type: "reload", unitId: unit.id, uid, mag: g.item.mag });
     return n;
+  }
+
+  // Rounds a Reload would load now (`used` more leave the magazine first).
+  reloadRounds(unit, g, used = 0) {
+    return Math.min(g.weapon.magazine - Math.max(0, g.mag - used), ammoItem(unit.character, g.weapon.ammo)?.amount || 0);
   }
 
   needsReload(unit, g) {
@@ -1127,13 +1135,16 @@ export class Combat {
         ammo: g.weapon.ammo, hands: g.weapon.hands || 1, fireable: this.canFire(unit, g), twoHand: this.canTwoHand(unit, g),
         twoHandBonus: g.weapon.twoHandBonus || 0, oneHandMod: g.weapon.oneHandMod || 0, burst: Boolean(g.weapon.burst), canBurst: Boolean(g.weapon.burst) && g.mag >= g.weapon.burst.rounds,
         auto: g.weapon.auto ? { ...g.weapon.auto } : null, canAuto: Boolean(g.weapon.auto) && g.mag >= g.weapon.auto.rounds, jammed: Boolean(g.item.jammed),
+        fan: g.weapon.fan ? { ...g.weapon.fan } : null, highNoon: g.weapon.highNoon || 0,
         both: g.weapon.both ? { ...g.weapon.both } : null, canBoth: Boolean(g.weapon.both) && g.mag >= 2, volley: g.weapon.volley ? { ...g.weapon.volley } : null, noAim: Boolean(g.weapon.noAim),
-        drawSeconds: drawSecondsOf(g.weapon), reloadSeconds: reloadSecondsOf(g.weapon), reloadable: this.needsReload(unit, g), drawable: !g.drawn && this.freeHands(unit) >= (g.weapon.hands || 1),
+        drawSeconds: drawSecondsOf(g.weapon), reloadSeconds: reloadSecondsOf(g.weapon, this.reloadRounds(unit, g)), reloadable: this.needsReload(unit, g), drawable: !g.drawn && this.freeHands(unit) >= (g.weapon.hands || 1),
       });
       const guns = weapons.filter((g) => g.weapon.kind === "gun" && !g.weapon.splash);
       const rockets = weapons.filter((g) => g.weapon.kind === "gun" && g.weapon.splash);
       const blades = weapons.filter((g) => g.weapon.kind === "melee");
-      const inSight = living.filter((u) => this.lineOfFire(unit, u)).sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a));
+      // A gun that shoots through walls sees through them too.
+      const pierceWalls = guns.find((g) => g.weapon.throughWalls)?.weapon || null;
+      const inSight = living.filter((u) => this.lineOfFire(unit, u) || (pierceWalls && this.sightTo(unit, u, pierceWalls).clear)).sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a));
       // Who can't be seen, and why (for the hint under the options).
       const unseen = living.filter((u) => !inSight.includes(u)).map((u) => ({ id: u.id, reason: this.sightTo(unit, u).reason }));
       if (guns.length) {
@@ -1259,7 +1270,8 @@ export class Combat {
     if (actionId === "reload" || actionId === "draw") {
       const option = this.availableActions(unitId).find((a) => a.id === actionId);
       const g = option && (opts.gunUid ? option.guns.find((x) => x.uid === opts.gunUid) : option.guns[0]);
-      return soloGunTiming(actionId, g ? WEAPONS[g.weapon] : null);
+      const real = g && this.gun(unit, g.uid);
+      return soloGunTiming(actionId, real ? real.weapon : g ? WEAPONS[g.weapon] : null, real ? this.reloadRounds(unit, real) : null);
     }
     return actionTiming(unit.character, actionId);
   }
@@ -1274,37 +1286,44 @@ export class Combat {
     if (!g || g.weapon.kind !== "gun") return { ok: false, error: "That gun isn't in your holster." };
     if (g.weapon.splash) return { ok: false, error: "Rockets are fired at a hex (Fire Rocket)." };
     if (g.item.jammed) return { ok: false, error: `The ${g.weapon.name} is jammed. Reload to clear it.` };
+    if (g.mag < (g.weapon.roundsPerShot || 1)) return { ok: false, error: `The ${g.weapon.name} needs ${g.weapon.roundsPerShot} rounds a shot. Reload first.` };
     if (g.mag <= 0) return { ok: false, error: `The ${g.weapon.name} is empty. Reload first.` };
     if (!this.canFire(unit, g)) return { ok: false, error: "Your hands are full." };
     const targetId = choice.targetId || fire.targets[0];
     const target = targetId && this.unit(targetId);
     if (!target || !fire.targets.includes(targetId)) return { ok: false, error: "No target in sight." };
+    if (!this.sightTo(unit, target, g.weapon).clear) return { ok: false, error: `The ${g.weapon.name} can't see ${target.character.name} (a wall in the way).` };
     const distance = hexDistance(this.hexOf(unit), this.hexOf(target));
     // Inside the Bearkiller's close range the To-Hit is fixed: aiming adds
     // nothing, so no time is spent on it.
     const close = closeRangeToHit(g.weapon, distance) != null;
     // Full Auto (Minigun-style bursts): needs a burst's rounds; no Aim.
     const auto = Boolean(choice.auto) && Boolean(g.weapon.auto) && g.mag >= g.weapon.auto.rounds;
+    // Fan the Hammer (Peacemaker): empty the cylinder, every round its own To-Hit at −4.
+    const fan = !auto && Boolean(choice.fan) && Boolean(g.weapon.fan) && g.mag >= 2;
     // Both Barrels: both rounds at once (some only up close).
     const both = Boolean(choice.both) && Boolean(g.weapon.both) && g.mag >= 2 && (g.weapon.both.maxDistance == null || distance <= g.weapon.both.maxDistance);
     // Held Aim: Aims from the last shot at this target, if you haven't moved.
     const held = g.weapon.heldAim && unit.heldAim && unit.heldAim.uid === g.uid && unit.heldAim.targetId === target.id && sameHex(unit.heldAim.hex, this.hexOf(unit)) ? unit.heldAim.aims : 0;
-    const aims = canAim(unit.character) && !close && !auto && !g.weapon.noAim ? Math.min(GUN_RULES.maxAims - held, GUN_RULES.maxAims, Math.max(0, Math.floor(Number(choice.aims) || 0))) : 0;
+    const aims = canAim(unit.character) && !close && !auto && !fan && !g.weapon.noAim ? Math.min(GUN_RULES.maxAims - held, GUN_RULES.maxAims, Math.max(0, Math.floor(Number(choice.aims) || 0))) : 0;
     const draw = !g.drawn;
+    // High Noon (Big Iron): drawing and firing at once costs no draw time, +2 To-Hit.
+    const noon = draw && Boolean(g.weapon.highNoon);
     const twoHanded = Boolean(choice.twoHanded) && this.canTwoHand(unit, g);
     // Reload after the shot: there will be room in the magazine, so only ammo matters.
     const reload = Boolean(choice.reload) && (ammoItem(unit.character, g.weapon.ammo)?.amount || 0) > 0;
     // Combat Rifle 3-Round Burst: needs 3 rounds in the magazine.
     const burst = !auto && Boolean(choice.burst) && Boolean(g.weapon.burst) && g.mag >= g.weapon.burst.rounds;
-    const timing = gunTiming(unit.character, g.weapon, { aims, draw, reload, burst, auto });
+    const used = fan ? g.mag : auto ? g.weapon.auto.rounds : burst ? g.weapon.burst.rounds : both ? 2 : g.weapon.roundsPerShot || 1;
+    const timing = gunTiming(unit.character, g.weapon, { aims, draw: draw && !noon, reload, burst, auto, fan, reloadRounds: this.reloadRounds(unit, g, used) });
     // Overheats (Whisper SMG): two Full Autos in a row add Recovery.
     if (auto && g.weapon.overheat && unit.lastAutoUid === g.uid) {
       timing.recovery.seconds += g.weapon.overheat;
       timing.recovery.causes.push(`Overheat +${g.weapon.overheat}s`);
       timing.total += g.weapon.overheat;
     }
-    const profile = this.gunProfile(unit.character, g.weapon, { aims: aims + held, twoHanded, distance, high: this.heightAdvantage(unit, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(unit.prone), tripod: unit.tripodUid === g.uid });
-    return { ok: true, gun: g, target, aims, heldAims: held, draw, twoHanded, reload, burst, auto, both, timing, profile, close };
+    const profile = this.gunProfile(unit.character, g.weapon, { aims: aims + held, twoHanded, distance, high: this.heightAdvantage(unit, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(unit.prone), tripod: unit.tripodUid === g.uid, fan, noon });
+    return { ok: true, gun: g, target, aims, heldAims: held, draw, twoHanded, reload, burst, auto, both, fan, noon, timing, profile, close };
   }
 
   // Katana (melee weapon): { gunUid, targetId, twoHanded }. Two hands need
@@ -1515,7 +1534,7 @@ export class Combat {
   // one hand takes the gun's one-hand modifier, two hands its two-hand bonus.
   // high: levels the shooter stands above the target (+1 To-Hit each); the
   // Bearkiller's fixed close-range To-Hit ignores it like everything else.
-  gunProfile(character, w, { aims = 0, twoHanded = false, distance = 1, high = 0, burst = false, both = false, targetProne = false, shooterProne = false, tripod = false }) {
+  gunProfile(character, w, { aims = 0, twoHanded = false, distance = 1, high = 0, burst = false, both = false, targetProne = false, shooterProne = false, tripod = false, fan = false, noon = false }) {
     const base = {
       kind: "gun", name: w.name, weapon: w.id, toHitAttr: "DEX", skill: w.skill || "Firearms", skillShort: w.skill === "Ordnance" ? "ORD" : "FIR",
       extraAttr: "PER", twoHanded, distance, between: hexesBetween(distance),
@@ -1564,10 +1583,14 @@ export class Combat {
     // Tripod: set up while prone, +5 To-Hit with that gun.
     const steady = tripod && shooterProne && w.tripod ? ATTACHMENTS.tripod.toHit : 0;
     if (steady) mods.TRIPOD = steady;
+    const fanHit = fan && w.fan ? w.fan.toHit : 0;
+    if (fanHit) mods.FAN = fanHit;
+    const noonHit = noon && w.highNoon ? w.highNoon : 0;
+    if (noonHit) mods.NOON = noonHit;
     if (both && w.both) { base.damageDice = [...base.damageDice, ...base.damageDice]; base.splitHits = 2; }
     // Weapon effects carried to the hit (On Fire, Suppressed, knockback...).
-    for (const key of ["fire", "ambush", "knockback", "critProne", "knockdown", "nonLethal"]) if (w[key]) base[key] = w[key];
-    return { ...base, extraDice: aimDice(character, aims), aims, range, high, burst: Boolean(burstHit), modifier: bothHit + steady + w.toHit + aim + hand - range + Math.max(0, high) + burstHit + lowTarget + braced + point + (row?.toHit || 0) + tooClose + crowded, mods };
+    for (const key of ["fire", "ambush", "knockback", "critProne", "knockdown", "nonLethal", "piercing"]) if (w[key]) base[key] = w[key];
+    return { ...base, extraDice: aimDice(character, aims), aims, range, high, burst: Boolean(burstHit), modifier: bothHit + steady + fanHit + noonHit + w.toHit + aim + hand - range + Math.max(0, high) + burstHit + lowTarget + braced + point + (row?.toHit || 0) + tooClose + crowded, mods };
   }
 
   // Katana: To-Hit DEX + Melee + the blade's +2 (+ high ground); damage its
@@ -1588,7 +1611,8 @@ export class Combat {
     return {
       kind: "punch", name: "Punch", toHitAttr: "DEX", skill: "Melee", skillShort: "MEL", extraAttr: null, extraDice: [],
       modifier: adv + up, mods: up ? { ADV: adv, HIGH: up } : { ADV: adv }, high: up,
-      damageDice: rollingDice(character, "STR"), damageAttr: "STR",
+      // Brass Knuckles (in your pocket): every Punch die one size bigger.
+      damageDice: knucklesOn(character) ? rollingDice(character, "STR").map(biggerDie) : rollingDice(character, "STR"), damageAttr: "STR",
     };
   }
 
@@ -1708,16 +1732,16 @@ export class Combat {
     } else if (choice.id === "fire") {
       const plan = this.firePlan(unit, choice);
       if (!plan.ok) return plan;
-      const { gun: g, target, aims, heldAims, draw, twoHanded, reload, burst, auto, both, timing } = plan;
+      const { gun: g, target, aims, heldAims, draw, twoHanded, reload, burst, auto, both, fan, noon, timing } = plan;
       unit.facing = headingDegrees(unit.pos, target.pos);
       // Full Auto: Execution is several bursts, each its own To-Hit (like the
       // Mech's Minigun). Akimbo pairs always fire a volley the same way.
-      const v = auto ? g.weapon.auto : g.weapon.volley;
+      const v = auto ? g.weapon.auto : fan ? { bursts: g.mag, rounds: 1 } : g.weapon.volley;
       const bursts = v ? { auto: true, bursts: v.bursts, burstIndex: 0, burstTargets: Array(v.bursts).fill(target.id) } : {};
-      unit.action = { id: "fire", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, aims, heldAims, draw, twoHanded, reload, burst, both, ...bursts, timing: phaseSeconds(timing), detail: timing };
+      unit.action = { id: "fire", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, aims, heldAims, draw, twoHanded, reload, burst, both, fan, noon, ...bursts, timing: phaseSeconds(timing), detail: timing };
       unit.lastAutoUid = auto ? g.uid : null;
       unit.atb = 0;
-      const extras = [auto ? `Full Auto, ${g.weapon.auto.bursts} bursts` : g.weapon.volley ? `Akimbo, ${g.weapon.volley.bursts} shots` : "", both ? "Both Barrels" : "", heldAims ? `Held Aim ×${heldAims}` : "", burst ? "3-Round Burst" : "", draw ? "Draw" : "", aims ? `Aim ×${aims}` : "", twoHanded ? "two-handed" : "", reload ? "Reload" : ""].filter(Boolean);
+      const extras = [fan ? `Fan the Hammer, ${g.mag} shots` : "", noon ? "High Noon" : "", auto ? `Full Auto, ${g.weapon.auto.bursts} bursts` : g.weapon.volley ? `Akimbo, ${g.weapon.volley.bursts} shots` : "", both ? "Both Barrels" : "", heldAims ? `Held Aim ×${heldAims}` : "", burst ? "3-Round Burst" : "", draw ? "Draw" : "", aims ? `Aim ×${aims}` : "", twoHanded ? "two-handed" : "", reload ? "Reload" : ""].filter(Boolean);
       this.log(`${unit.character.name} → Fire ${g.weapon.name} → ${target.character.name}${extras.length ? ` (${extras.join(", ")})` : ""}`, {
         kind: "action", unitId,
         detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s · ${g.mag}/${g.weapon.magazine} in the magazine`],
@@ -1782,7 +1806,7 @@ export class Combat {
       const option = this.availableActions(unitId).find((a) => a.id === choice.id);
       const g = option && (choice.gunUid ? option.guns.find((x) => x.uid === choice.gunUid) : option.guns[0]);
       if (!g) return { ok: false, error: choice.id === "reload" ? "Nothing to reload (or no ammo)." : "No gun to draw (or your hands are full)." };
-      const timing = soloGunTiming(choice.id, this.gun(unit, g.uid).weapon);
+      const timing = soloGunTiming(choice.id, this.gun(unit, g.uid).weapon, this.reloadRounds(unit, this.gun(unit, g.uid)));
       unit.action = { id: choice.id, gunUid: g.uid, weapon: this.gun(unit, g.uid).weapon.id, timing: phaseSeconds(timing), detail: timing };
       unit.atb = 0;
       // All Recovery: a hit meanwhile counts ×2, and it can't be interrupted.
@@ -2169,18 +2193,18 @@ export class Combat {
     } else if (isGun) {
       const g = this.gun(attacker, a.gunUid);
       // The target may have moved out of sight while the shot was prepared.
-      const sight = this.sightTo(attacker, target);
+      const sight = this.sightTo(attacker, target, g?.weapon);
       if (!sight.clear) return finishMiss(`no line of sight to ${target.character.name} (${sight.reason === "height" ? "high ground in the way" : "a wall in the way"})`);
       if (!g || g.mag <= 0) return finishMiss("the gun is empty");
       if (g.item.jammed) return finishMiss(`the ${g.weapon.name} is jammed`);
       // The shot is fired: one round leaves the magazine (three for a burst,
       // a Full Auto burst's own number).
       const burst = Boolean(a.burst && g.weapon.burst && g.mag >= g.weapon.burst.rounds);
-      const v = a.auto ? (g.weapon.auto && !g.weapon.volley ? g.weapon.auto : g.weapon.volley || g.weapon.auto) : null;
+      const v = a.fan ? { rounds: 1 } : a.auto ? (g.weapon.auto && !g.weapon.volley ? g.weapon.auto : g.weapon.volley || g.weapon.auto) : null;
       const auto = Boolean(v);
       const both = Boolean(a.both && g.weapon.both && g.mag >= 2);
-      g.item.mag = Math.max(0, g.mag - (auto ? v.rounds : burst ? g.weapon.burst.rounds : both ? 2 : 1));
-      profile = this.gunProfile(attacker.character, g.weapon, { aims: (a.aims || 0) + (a.heldAims || 0), twoHanded: a.twoHanded, distance: hexDistance(this.hexOf(attacker), this.hexOf(target)), high: this.heightAdvantage(attacker, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(attacker.prone), tripod: attacker.tripodUid === g.uid });
+      g.item.mag = Math.max(0, g.mag - (auto ? v.rounds : burst ? g.weapon.burst.rounds : both ? 2 : g.weapon.roundsPerShot || 1));
+      profile = this.gunProfile(attacker.character, g.weapon, { aims: (a.aims || 0) + (a.heldAims || 0), twoHanded: a.twoHanded, distance: hexDistance(this.hexOf(attacker), this.hexOf(target)), high: this.heightAdvantage(attacker, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(attacker.prone), tripod: attacker.tripodUid === g.uid, fan: Boolean(a.fan), noon: Boolean(a.noon) });
       if (auto) profile = { ...profile, auto: true, burstNo: (a.burstIndex || 0) + 1, bursts: a.bursts };
       this.emit({ type: "shot", attackerId, targetId, uid: g.uid, weapon: g.weapon.id, mag: g.item.mag, burst: burst || auto, quiet: Boolean(g.weapon.ambush), from: { ...attacker.pos }, to: { ...target.pos } });
     } else if (a?.id === "slash") {
@@ -2416,6 +2440,8 @@ export class Combat {
         if (pf.mods.SAME) parts.push(`same hex ${signed(pf.mods.SAME)}`);
         if (pf.mods.BOTH) parts.push(`both barrels ${signed(pf.mods.BOTH)}`);
         if (pf.mods.TRIPOD) parts.push(`tripod ${signed(pf.mods.TRIPOD)}`);
+        if (pf.mods.FAN) parts.push(`fan the hammer ${signed(pf.mods.FAN)}`);
+        if (pf.mods.NOON) parts.push(`high noon ${signed(pf.mods.NOON)}`);
         if (pf.mods.SPREAD) parts.push(`spread (${pf.distance} away) ${signed(pf.mods.SPREAD)}`);
         if (pf.mods.CLOSE && !pf.close) parts.push(`too close (minimum range) ${signed(pf.mods.CLOSE)}`);
         if (pf.auto) parts.push(`Full Auto burst ${pf.burstNo}/${pf.bursts}`);
@@ -2905,7 +2931,7 @@ export class Combat {
     const before = { ...T.hp };
     const armorBefore = armorTrack(wornArmor(T)).map((pt) => ({ ...pt }));
     // Laser Sword: skips every △ Shield (□ Shells still block it).
-    const armor = hitArmor(wornArmor(T), damage.applied, pf.ignoresShields ? (pt) => pt.shape !== "shield" : undefined);
+    const armor = hitArmor(wornArmor(T), damage.applied, pf.ignoresShields ? (pt) => pt.shape !== "shield" : undefined, { piercing: Boolean(pf.piercing) });
     const applied = applyDamage(T.hp, armor.remaining, threshold);
     // Non-lethal (Beanbag Riot Gun): it can't take anyone below 1 Core mark.
     if (pf.nonLethal && applied.hp.core < 1 && T.hp.core >= 1) {
@@ -3212,6 +3238,14 @@ export class Combat {
       // Recoil: the next action's Preparation is longer, or −Dodge until it.
       if (fw?.recoilPrep) attacker.recoilPrep = fw.recoilPrep;
       if (fw?.recoilDodge) attacker.recoilDodge = fw.recoilDodge;
+      // Anti-Materiel .50 fired standing: thrown 1 hex back and prone.
+      if (fw?.standingKick && !attacker.prone && !attacker.defeated && !this.inMech(attacker)) {
+        const tgt = this.unit(a.targetId);
+        if (tgt?.pos) this.pushBack(attacker, tgt.pos, 1, tgt);
+        attacker.prone = true;
+        this.log(`${attacker.character.name} fired the ${fw.name} standing: the recoil throws them back and down!`, { kind: "warn", unitId: attacker.id });
+        this.emit({ type: "prone", unitId: attacker.id, prone: true });
+      }
       // The Hand Cannon throws a weak shooter to the ground.
       if (fw?.proneBelowSTR && attributeRating(attacker.character, "STR") < fw.proneBelowSTR && !attacker.prone && !attacker.defeated && !this.inMech(attacker)) {
         attacker.prone = true;
@@ -3320,3 +3354,10 @@ function rollMath(attr, skill, results, check, extras, coreNegated = false) {
   else if (coreNegated) mods.push("CORE=0(EXR)");
   return `${parts.join("")},${mods.join(",")} → ${check.total}${check.emptied ? " (no dice left)" : ""}`;
 }
+
+// Brass Knuckles (Jason's sheet): carried in a pocket, they make every Punch
+// die one size bigger (d4 → d6 → d8 → d10 → d12 → d20) and you still punch
+// unarmed.
+const DIE_STEPS = [4, 6, 8, 10, 12, 20];
+function biggerDie(sides) { const i = DIE_STEPS.indexOf(sides); return i >= 0 && i < DIE_STEPS.length - 1 ? DIE_STEPS[i + 1] : sides; }
+function knucklesOn(character) { return (character?.items || []).some((i) => i.knuckles && i.amount > 0); }

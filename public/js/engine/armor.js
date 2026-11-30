@@ -57,7 +57,10 @@ export function armorTrack(worn = {}) {
 // One hit against the track. Returns { remaining, broke: [point], stoppedBy }
 // where remaining is the damage that goes on to Stability and Core.
 // covers(point) can leave a point out (an attack it doesn't protect against).
-export function resolveArmorHit(track, damage, covers = () => true) {
+// opts.piercing (Jason, 2026-11-29): the hit meets only the first intact
+// piece. A Shell it breaks lets everything left go straight to Stability /
+// Core, skipping the rest of the armor; a Shield works as usual.
+export function resolveArmorHit(track, damage, covers = () => true, opts = {}) {
   let left = Math.max(0, Math.floor(Number(damage) || 0));
   const broke = [];
   let stoppedBy = null;
@@ -68,14 +71,15 @@ export function resolveArmorHit(track, damage, covers = () => true) {
     broke.push(p);
     if (p.shape === "shield") { stoppedBy = p; left = 0; break; }      // breaks, stops the hit
     left -= p.threshold;                                               // Shell: the excess carries on
+    if (opts.piercing) break;                                          // piercing: past the first Shell, straight through
   }
   return { remaining: left, broke, stoppedBy };
 }
 
 // Apply a hit to worn armor (mutates `worn`, marking broken points).
-export function hitArmor(worn, damage, covers) {
+export function hitArmor(worn, damage, covers, opts = {}) {
   const track = armorTrack(worn);
-  const result = resolveArmorHit(track, damage, covers);
+  const result = resolveArmorHit(track, damage, covers, opts);
   for (const p of result.broke) worn[p.slot][p.index].broken = true;
   return result;
 }

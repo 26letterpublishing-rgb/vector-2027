@@ -366,6 +366,9 @@ function handleIntent(seat, { action, args = {} }) {
       }
       if (choice.id === "fire") {
         clean.burst = Boolean(choice.burst);
+        clean.auto = Boolean(choice.auto);
+        clean.both = Boolean(choice.both);
+        clean.fan = Boolean(choice.fan);
         clean.aims = Math.max(0, Math.min(GUN_RULES.maxAims, Math.floor(Number(choice.aims) || 0)));
         clean.twoHanded = Boolean(choice.twoHanded);
         clean.reload = Boolean(choice.reload);

@@ -196,7 +196,13 @@ export function rollingDice(character, attr) {
 
 // A gun's own draw and reload times (Quickdraw, faster reloads).
 export const drawSecondsOf = (weapon) => Math.round(GUN_RULES.drawSeconds * (weapon?.drawFactor ?? 1) * 100) / 100;
-export const reloadSecondsOf = (weapon) => Math.round(GUN_RULES.reloadSeconds * (weapon?.reloadFactor ?? 1) * 100) / 100;
+// Revolvers load one round at a time (Jason's design notes): with `rounds`
+// given, only those rounds' share of the full reload (at least one round).
+export const reloadSecondsOf = (weapon, rounds = null) => {
+  const full = GUN_RULES.reloadSeconds * (weapon?.reloadFactor ?? 1);
+  const part = weapon?.oneAtATime && rounds != null && weapon.magazine ? full * Math.max(1, Math.min(weapon.magazine, rounds)) / weapon.magazine : full;
+  return Math.round(part * 100) / 100;
+};
 
 // The Bearkiller's fixed To-Hit up close (null when it doesn't apply).
 export function closeRangeToHit(weapon, distance) {
@@ -221,7 +227,7 @@ export function aimSecondsFor(character) {
 // Fire Gun timing. Each Aim adds a flat GUN_RULES.aimSeconds to Preparation (it once repeated Preparation; one Aim doubled
 // it); drawing adds the draw time to Preparation; reloading adds the reload
 // time to Recovery.
-export function gunTiming(character, weapon, { aims = 0, draw = false, reload = false, burst = false, auto = false } = {}) {
+export function gunTiming(character, weapon, { aims = 0, draw = false, reload = false, burst = false, auto = false, fan = false, reloadRounds = null } = {}) {
   const timing = {};
   for (const phase of ["preparation", "execution", "recovery"]) {
     const spec = weapon.phases[phase];
@@ -246,21 +252,26 @@ export function gunTiming(character, weapon, { aims = 0, draw = false, reload = 
     timing.recovery.seconds *= weapon.auto.recoveryFactor;
     timing.recovery.causes.push(`Full Auto ×${weapon.auto.recoveryFactor}`);
   }
+  // Fan the Hammer: Recovery ×2.
+  if (fan && weapon.fan) {
+    timing.recovery.seconds *= weapon.fan.recoveryFactor;
+    timing.recovery.causes.push(`Fan the Hammer ×${weapon.fan.recoveryFactor}`);
+  }
   if (draw) {
     timing.preparation.seconds += drawSecondsOf(weapon);
     timing.preparation.causes.push(`Draw +${drawSecondsOf(weapon)}s`);
   }
   if (reload) {
-    timing.recovery.seconds += reloadSecondsOf(weapon);
-    timing.recovery.causes.push(`Reload +${reloadSecondsOf(weapon)}s`);
+    timing.recovery.seconds += reloadSecondsOf(weapon, reloadRounds);
+    timing.recovery.causes.push(`Reload +${reloadSecondsOf(weapon, reloadRounds)}s`);
   }
   const total = timing.preparation.seconds + timing.execution.seconds + timing.recovery.seconds;
   return { ...timing, total };
 }
 
 // Draw or Reload on their own: all Recovery (hits on you count ×2).
-export function soloGunTiming(kind, weapon = null) {
-  const seconds = kind === "reload" ? reloadSecondsOf(weapon) : drawSecondsOf(weapon);
+export function soloGunTiming(kind, weapon = null, rounds = null) {
+  const seconds = kind === "reload" ? reloadSecondsOf(weapon, rounds) : drawSecondsOf(weapon);
   return recoveryOnlyTiming(seconds, kind === "reload" ? "Reload" : "Draw");
 }
 // An action that is all Recovery (Draw, Reload, putting armor on or off).
