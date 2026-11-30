@@ -252,8 +252,13 @@ export function equipmentHTML(c) {
     ${lockNote}
     <div class="equip-slots">${ARMOR_SLOTS.map(slotRow).join("")}</div>
     ${orderLine}
-    <div class="equip-head">Holsters</div>
-    <div class="equip-slots">${CARRY_SLOTS.map(holsterRow).join("")}</div>
+    ${(() => {
+      // A carry slot shows only once something could go in it (Jason,
+      // 2026-11-29): something's in it, or a weapon you own fits it.
+      const fits = new Set(items.filter((i) => i.uid && i.weapon && !i.thrown).map((i) => i.slot));
+      const shown = CARRY_SLOTS.filter((s) => holstered[s] || fits.has(slotFits(s)));
+      return shown.length ? `<div class="equip-head">Holsters</div><div class="equip-slots">${shown.map(holsterRow).join("")}</div>` : "";
+    })()}
     ${items.some((i) => i.mech) ? `<div class="equip-head">Mech</div><div class="equip-slots">${mechRow}</div>` : ""}
     ${spare.length ? `<div class="equip-head">Owned · not worn</div><div class="equip-list">${spare.map(spareRow).join("")}</div>` : ""}
     ${other.length ? `<div class="equip-head">Other items</div><div class="equip-list">${other.map(otherRow).join("")}</div>` : ""}
