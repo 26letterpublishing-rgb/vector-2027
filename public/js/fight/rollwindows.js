@@ -263,11 +263,11 @@ export function openPoisePrompt(p) {
     return;
   }
   const offer = p.poiseOffer || [];
-  const what = { interrupt: ["Ignore the interrupt", "keep your action going (no Decision → 0%)"], stagger: ["Ignore the Stagger", `your stopwatch keeps running (no ${STAGGER_SECONDS}s stop)`] };
+  const what = { interrupt: ["Ignore the interrupt", "keep your action going (no Decision → 0%)"], stagger: ["Ignore the Stagger", `your stopwatch keeps running (no ${STAGGER_SECONDS}s stop)`], knockdown: ["Stay on your feet", "don't get knocked prone"] };
   openPrompt({
     ...base,
     title: `${T.name}: spend Poise?`,
-    target: `${attacker.character.name}'s hit would ${offer.map((w) => (w === "interrupt" ? "interrupt your action" : `Stagger you for ${STAGGER_SECONDS}s`)).join(" and ")}.`,
+    target: `${attacker.character.name}'s hit would ${offer.map((w) => (w === "interrupt" ? "interrupt your action" : w === "knockdown" ? "knock you prone" : `Stagger you for ${STAGGER_SECONDS}s`)).join(" and ")}.`,
     lines: [["Poise left", `${pips} ${left}`], ["Cost", "1 Poise point each"]],
     extraHTML: `<div class="poise-picks">${offer.map((w, i) => `<label class="vector-roll-option"><input type="checkbox" data-poise="${w}" ${i < left ? "checked" : "disabled"}> <b>${what[w][0]}</b> <small>${what[w][1]}</small></label>`).join("")}</div>`,
     readExtra: (node) => [...node.querySelectorAll("[data-poise]:checked")].map((b) => b.dataset.poise),

@@ -146,6 +146,13 @@ export const GUN_RULES = {
 // Between fights it's instant.
 export const ARMOR_RULES = { changeSeconds: 10 };
 
+// On Fire (Jason, 2026-11-29, from Spaceship Architect): Intensity = the
+// total damage of the hit (before armor) ÷ 10, rounded down, 1 to 5. Every
+// 5 s the fire deals 1d10 per Intensity as a normal hit (armor first, then
+// Stability/Core), then Intensity −1 (−3 if prone) until 0. A new fire hit
+// adds its Intensity (max 5) and doesn't restart the 5 s count.
+export const FIRE_RULES = { tickSeconds: 5, perDamage: 10, max: 5, die: 10, drop: 1, dropProne: 3 };
+
 // Rocket Launcher (Jason, 2026-11-28): it targets a hex and can't be dodged.
 // Its To-Hit roll is against a fixed number: make it and it lands on the
 // chosen hex; miss and it drifts 1 hex in a random direction (2 hexes if you
@@ -399,6 +406,106 @@ export const WEAPONS = {
     special: "Prone +2. −5 To-Hit within 3 hexes. Firing leaves you prone.",
   }),
   // Melee.
+  // ---- Phase 2 (2026-11-29): weapons that share a rule ----
+  // Both Barrels: both rounds at once, the damage rolled twice.
+  "pocket-derringer": pistol("pocket-derringer", "Pocket Derringer", {
+    type: "Pistol", toHit: 1, range: 1, aimBonus: 0, damageDice: [4], magazine: 2,
+    both: { toHit: -2 }, phases: PISTOL_PHASES(1.5, 1, 1), special: "Both Barrels: fire both rounds at once at −2: the damage is rolled twice.",
+  }),
+  "coach-gun": gun("coach-gun", "Coach Gun", {
+    type: "Shotgun", ammo: "SHL", toHit: 0, range: 0, aimBonus: 0, spread: SHOTGUN_SPREAD, damageDice: SHOTGUN_SPREAD[0].dice, magazine: 2,
+    both: { toHit: 0, maxDistance: 1 }, phases: PISTOL_PHASES(2.5, 1, 2), special: `${SPREAD_TEXT} Both Barrels: both shells at once (same hex or 1 away): the damage is rolled twice.`,
+  }),
+  "safari-double-rifle": gun("safari-double-rifle", "Safari Double Rifle", {
+    type: "Hunting Rifle", ammo: "HNT", toHit: 1, range: 6, aimBonus: 2, damageDice: [10, 10, 10], magazine: 2,
+    both: { toHit: 0 }, phases: PISTOL_PHASES(4, 1, 3), special: "Both Barrels (or just one): both rounds at once, the damage rolled twice.",
+  }),
+  // Akimbo pairs: one gun per hand, both hip holsters; every shot is a
+  // volley, each gun its own To-Hit. No Aim.
+  "officer-9-akimbo-pair": pistol("officer-9-akimbo-pair", "Officer 9 Akimbo Pair", {
+    type: "Pistol", hands: 2, bothHips: true, noAim: true, toHit: -2, range: 4, aimBonus: 0, damageDice: [6], magazine: 30,
+    volley: { bursts: 2, rounds: 1 }, reloadFactor: 1.5, phases: PISTOL_PHASES(3, 1.2, 2),
+    special: "Akimbo: both guns fire, two To-Hit rolls (each at −2). 15 + 15 rounds. Takes both hip holsters and both hands. Can't Aim.",
+  }),
+  "micro-uzi-pair": pistol("micro-uzi-pair", "Micro Uzi Pair", {
+    type: "SMG", ammo: "SMG", hands: 2, bothHips: true, noAim: true, toHit: -3, range: 3, aimBonus: 0, damageDice: [4], magazine: 40,
+    volley: { bursts: 6, rounds: 3 }, reloadFactor: 1.5, phases: PISTOL_PHASES(2, 0.5, 1.5),
+    special: "Akimbo Full Auto: each gun fires 3 bursts (6 bursts of 3 rounds), each its own To-Hit. 20 + 20 rounds. Both hip holsters, both hands, can't Aim.",
+  }),
+  // Fire Element: a hit sets the target On Fire (FIRE_RULES).
+  "flare-pistol": pistol("flare-pistol", "Flare Pistol", {
+    type: "Pistol", strange: true, toHit: -1, range: 6, aimBonus: 1, damageDice: [4], magazine: 1,
+    fire: true, reloadFactor: 1.5, phases: PISTOL_PHASES(2, 1, 1), special: "Fire Element: a hit sets the target On Fire. One shot per load.",
+  }),
+  "dragons-breath": gun("dragons-breath", "Dragon's Breath", {
+    type: "Shotgun", strange: true, ammo: "SHL", toHit: 0, range: 0, aimBonus: 0, spread: SHOTGUN_SPREAD, damageDice: SHOTGUN_SPREAD[0].dice, magazine: 5,
+    fire: true, critFailFire: 2, reloadFactor: 2, phases: PISTOL_PHASES(3, 1, 2.5),
+    special: `${SPREAD_TEXT} Fire Element: every hit sets the target On Fire. A critical fail sets YOU On Fire (Intensity 2).`,
+  }),
+  // Suppressed (Ambush shot): someone whose Decision meter hasn't filled yet
+  // this fight can't Dodge it.
+  hushpuppy: pistol("hushpuppy", "Hushpuppy", {
+    type: "Pistol", toHit: -1, range: 3, aimBonus: 1, damageDice: [6], magazine: 8, twoHandBonus: 1,
+    ambush: true, reloadFactor: 1.5, phases: PISTOL_PHASES(2.5, 1.5, 1),
+    special: "Suppressed: a shot at someone whose Decision meter hasn't filled yet this fight can't be Dodged. Reloads 50% slower.",
+  }),
+  "whisper-smg": pistol("whisper-smg", "Whisper SMG", {
+    type: "SMG", ammo: "SMG", toHit: -1, range: 4, aimBonus: 1, damageDice: [6], magazine: 30, twoHandBonus: 2,
+    ambush: true, auto: { bursts: 3, rounds: 3, recoveryFactor: 3 }, overheat: 3, phases: PISTOL_PHASES(2, 0.5, 1),
+    special: "Suppressed (no Dodge for someone who hasn't filled their Decision meter yet). Full Auto: 3 bursts of 3. Overheats: two Full Autos in a row add 3 s Recovery.",
+  }),
+  "whisper-rifle": gun("whisper-rifle", "Whisper Rifle", {
+    type: "Rifle", ammo: "RFL", toHit: 0, range: 8, aimBonus: 2, damageDice: [8], magazine: 10,
+    ambush: true, subsonic: 8, phases: PISTOL_PHASES(4, 1, 1.5),
+    special: "Suppressed (no Dodge for someone who hasn't filled their Decision meter yet). Subsonic: the range penalty doubles past 8 hexes.",
+  }),
+  "ghillie-stalker": gun("ghillie-stalker", "Ghillie Stalker", {
+    type: "Hunting Rifle", ammo: "HNT", toHit: 1, range: 16, aimBonus: 4, damageDice: [10, 10], magazine: 5,
+    ambush: true, phases: PISTOL_PHASES(7, 1, 3), special: "Suppressed and Scoped: no Dodge for someone who hasn't filled their Decision meter yet.",
+  }),
+  "nightjar-suppressed": gun("nightjar-suppressed", "Nightjar Suppressed", {
+    type: "Sniper Rifle", ammo: "SNP", toHit: -5, range: 14, minRange: 2, aimBonus: 4, damageDice: [10, 10, 10], magazine: 5,
+    proneToHit: 3, leavesProne: true, ambush: true, phases: PISTOL_PHASES(6, 1, 3),
+    special: "Prone +3. −5 within 2 hexes. Suppressed: no Dodge for someone who hasn't filled their Decision meter yet. Firing leaves you prone.",
+  }),
+  // Held Aim: Aims carry over to the next shot at the same target if you haven't moved.
+  "marksman-dmr": gun("marksman-dmr", "Marksman DMR", {
+    type: "Rifle", ammo: "RFL", toHit: 1, range: 12, aimBonus: 3, damageDice: [10], magazine: 10,
+    heldAim: true, phases: PISTOL_PHASES(5, 1, 0.5), special: "Held Aim: your Aims carry over to your next shot at the same target if you haven't moved.",
+  }),
+  "rattler-semi-auto": gun("rattler-semi-auto", "Rattler Semi-Auto", {
+    type: "Sniper Rifle", ammo: "SNP", toHit: -4, range: 18, minRange: 2, aimBonus: 3, damageDice: [12, 12], magazine: 10,
+    proneToHit: 2, leavesProne: true, heldAim: true, phases: PISTOL_PHASES(5, 1, 2),
+    special: "Prone +2. −5 within 2 hexes. Held Aim: Aims carry over to the next shot at the same target if you haven't moved. Firing leaves you prone.",
+  }),
+  "shortstop-bullpup": gun("shortstop-bullpup", "Shortstop Bullpup", {
+    type: "Sniper Rifle", ammo: "SNP", toHit: -2, range: 12, aimBonus: 3, damageDice: [10, 10, 10], magazine: 5,
+    proneToHit: 1, phases: PISTOL_PHASES(5, 1, 3), special: "Prone +1. No minimum range, and firing doesn't leave you prone: snipe on the move.",
+  }),
+  "elk-hunter": gun("elk-hunter", "Elk Hunter (bipod)", {
+    type: "Hunting Rifle", ammo: "HNT", toHit: 1, range: 14, aimBonus: 3, damageDice: [10, 10], magazine: 4,
+    bipod: { braced: 3, standing: -2 }, phases: PISTOL_PHASES(5, 1, 2.5), special: "Bipod: +3 To-Hit while prone or on high ground; −2 standing anywhere else.",
+  }),
+  // Knockback, knockdown and recoil.
+  "nitro-express-600": pistol("nitro-express-600", ".600 Nitro Express", {
+    type: "Revolver", ammo: "REV", toHit: -3, range: 6, aimBonus: 2, damageDice: [10, 10, 10], magazine: 5, oneHandMod: -5, twoHandBonus: 1,
+    knockback: 1, critProne: true, recoilPrep: 2, reloadFactor: 5, phases: PISTOL_PHASES(3.5, 2, 3),
+    special: "Knockback: a hit pushes the target 1 hex away; a critical knocks them prone. Recoil: your next action's Preparation is 2 s longer.",
+  }),
+  "big-game-458": gun("big-game-458", "Big Game .458", {
+    type: "Hunting Rifle", ammo: "HNT", toHit: -1, range: 10, aimBonus: 3, damageDice: [10, 10, 10], magazine: 2,
+    critProne: true, recoilDodge: -2, phases: PISTOL_PHASES(5, 1.5, 3),
+    special: "Stopping Power: a critical knocks the target prone. Recoil: −2 Dodge until your next action.",
+  }),
+  "beanbag-riot-gun": gun("beanbag-riot-gun", "Beanbag Riot Gun", {
+    type: "Shotgun", ammo: "SHL", toHit: 1, range: 4, aimBonus: 1, damageDice: [8], magazine: 5,
+    knockdown: true, nonLethal: true, reloadFactor: 2, phases: PISTOL_PHASES(3, 1, 2),
+    special: "Knockdown: a hit knocks the target prone (1 Poise to stay up). Non-lethal: can't take anyone below 1 Core mark.",
+  }),
+  "hand-cannon": pistol("hand-cannon", "Hand Cannon", {
+    type: "Heavy", ammo: "HVY", toHit: -4, range: 4, aimBonus: 1, damageDice: [10, 10, 10], magazine: 3, oneHandMod: -3,
+    proneBelowSTR: 5, phases: PISTOL_PHASES(3, 1.5, 3), special: "Pistol Grip: a heavy round from a hip holster. Below STR 5, firing it knocks YOU prone.",
+  }),
   machete: blade("machete", "Machete", {
     type: "Melee", toHit: 1, damageDice: [6, 6], critExtra: 1.5, disarmResist: 5, phases: MELEE_PHASES(1, 0.5, 2),
     special: "A critical hit deals an extra ×1.5. Disarm attempts against you get −5 (once Disarm is built).",

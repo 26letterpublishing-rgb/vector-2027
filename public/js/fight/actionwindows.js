@@ -335,6 +335,7 @@ export function openFirePrompt(unitId) {
       <div class="fire-row"><span class="fire-label">Holster</span><span class="fire-draw" data-draw-note></span></div>
       ${aimHTML}
       <div class="fire-row" data-burst-row hidden><span class="fire-label">3-Round Burst<small>3 rounds · +2 To-Hit · Recovery ×3 · multipliers halved · hits 1-3 times</small></span><div class="fire-seg" data-burst></div></div>
+      <div class="fire-row" data-both-row hidden><span class="fire-label">Both Barrels<small data-both-note></small></span><div class="fire-seg" data-both></div></div>
       <div class="fire-row" data-auto-row hidden><span class="fire-label">Full Auto<small data-auto-note></small></span><div class="fire-seg" data-auto></div></div>
       <div class="fire-row"><span class="fire-label">Hands</span><div class="fire-seg" data-hands></div></div>
       <div class="fire-row"><span class="fire-label">Reload after<small>+${GUN_RULES.reloadSeconds}s Recovery</small></span><div class="fire-seg" data-reload></div></div>
@@ -359,6 +360,15 @@ export function openFirePrompt(unitId) {
       node.querySelector("[data-auto-note]").textContent = `${g.auto.bursts} bursts of ${g.auto.rounds} · each its own To-Hit · no Aim${g.auto.recoveryFactor > 1 ? ` · Recovery ×${g.auto.recoveryFactor}` : ""}`;
       node.querySelector("[data-auto]").innerHTML = `<button type="button" data-fa="0" class="${pick.auto ? "" : "on"}">Single</button><button type="button" data-fa="1" class="${pick.auto ? "on" : ""}" ${g.canAuto ? "" : "disabled"}>Full Auto${g.canAuto ? "" : ` <small>needs ${g.auto.rounds} rounds</small>`}</button>`;
     } else pick.auto = false;
+    // Both Barrels (Derringer, Coach Gun, Safari Double Rifle).
+    const bothRow = node.querySelector("[data-both-row]");
+    bothRow.hidden = !g.both;
+    if (g.both) {
+      const near = g.both.maxDistance == null || !plan.ok || plan.profile.distance <= g.both.maxDistance;
+      if (!g.canBoth || !near) pick.both = false;
+      node.querySelector("[data-both-note]").textContent = `2 rounds · damage rolled twice${g.both.toHit ? ` · ${g.both.toHit} To-Hit` : ""}${g.both.maxDistance != null ? ` · ${g.both.maxDistance === 0 ? "same hex" : `up to ${g.both.maxDistance} hex`} only` : ""}`;
+      node.querySelector("[data-both]").innerHTML = `<button type="button" data-bb="0" class="${pick.both ? "" : "on"}">One</button><button type="button" data-bb="1" class="${pick.both ? "on" : ""}" ${g.canBoth && near ? "" : "disabled"}>Both${!g.canBoth ? " <small>needs 2 rounds</small>" : !near ? " <small>too far</small>" : ""}</button>`;
+    } else pick.both = false;
     const signedMod = (n) => (n ? `${n > 0 ? "+" : ""}${n} To-Hit` : "no change");
     if (g.hands === 2) hands.innerHTML = `<span class="fire-fixed">Two hands only</span>`;
     else hands.innerHTML = `<button type="button" data-two="0" class="${pick.twoHanded ? "" : "on"}">One hand <small>${signedMod(g.oneHandMod)}</small></button><button type="button" data-two="1" class="${pick.twoHanded ? "on" : ""}" ${plan.ok && combat.canTwoHand(unit, plan.gun) ? "" : "disabled"}>Two hands <small>${signedMod(g.twoHandBonus)}</small></button>`;
@@ -390,14 +400,14 @@ export function openFirePrompt(unitId) {
     if (!plan.ok) { sum.innerHTML = `<div class="note">${escapeHtml(plan.error)}</div>`; return; }
     // The stopwatch at the top follows the choices (Aim, Draw, Reload).
     const top = node.querySelector("[data-prompt-timing]");
-    if (top) top.innerHTML = swRowHTML(plan.timing, `Fire Gun${plan.burst ? " · Burst" : ""}${plan.auto ? " · Full Auto" : ""}${plan.aims ? ` · Aim ×${plan.aims}` : ""}`);
+    if (top) top.innerHTML = swRowHTML(plan.timing, `Fire Gun${plan.burst ? " · Burst" : ""}${plan.auto ? " · Full Auto" : ""}${plan.both ? " · Both Barrels" : ""}${plan.aims ? ` · Aim ×${plan.aims}` : ""}`);
     const pf = plan.profile;
     const T = plan.target.character;
     const phase = combat.effectivePhase(plan.target);
     const dodgeMod = (CONFIG.dodgeModifierByPhase[phase] ?? 0) + (combat.sprinting(plan.target, phase) ? SPRINT.dodge : 0); // Sprint: +2 while running
     const mods = pf.close
       ? `Up close (${pf.distance} away): fixed ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}, nothing else counts`
-      : [`Gun ${pf.mods.GUN}`, pf.mods.AIM ? `Aim +${pf.mods.AIM}` : "", pf.mods.TWO ? `Two hands +${pf.mods.TWO}` : "", pf.mods.ONE ? `One hand ${pf.mods.ONE}` : "", pf.mods.RNG ? `Range ${pf.mods.RNG} (${pf.between} hex between)` : "", pf.mods.HIGH ? `High ground +${pf.mods.HIGH}` : "", pf.mods.BURST ? `Burst +${pf.mods.BURST}` : "", pf.mods.PRONE ? `Prone target ${pf.mods.PRONE}` : "", pf.mods.BRACE ? `Fired prone +${pf.mods.BRACE}` : "", pf.mods.POINT ? `Point blank +${pf.mods.POINT}` : "", pf.mods.SPREAD ? `Spread +${pf.mods.SPREAD}` : "", pf.mods.CLOSE ? `Too close ${pf.mods.CLOSE}` : "", pf.mods.SAME ? `Same hex ${pf.mods.SAME}` : ""].filter(Boolean).join(" · ");
+      : [`Gun ${pf.mods.GUN}`, pf.mods.AIM ? `Aim +${pf.mods.AIM}` : "", pf.mods.TWO ? `Two hands +${pf.mods.TWO}` : "", pf.mods.ONE ? `One hand ${pf.mods.ONE}` : "", pf.mods.RNG ? `Range ${pf.mods.RNG} (${pf.between} hex between)` : "", pf.mods.HIGH ? `High ground +${pf.mods.HIGH}` : "", pf.mods.BURST ? `Burst +${pf.mods.BURST}` : "", pf.mods.PRONE ? `Prone target ${pf.mods.PRONE}` : "", pf.mods.BRACE ? `Fired prone +${pf.mods.BRACE}` : "", pf.mods.POINT ? `Point blank +${pf.mods.POINT}` : "", pf.mods.SPREAD ? `Spread +${pf.mods.SPREAD}` : "", pf.mods.CLOSE ? `Too close ${pf.mods.CLOSE}` : "", pf.mods.SAME ? `Same hex ${pf.mods.SAME}` : "", pf.mods.BOTH ? `Both barrels ${pf.mods.BOTH}` : ""].filter(Boolean).join(" · ");
     const t = plan.timing;
     const line = (a, b) => `<div class="line"><span>${escapeHtml(a)}</span><b>${escapeHtml(b)}</b></div>`;
     sum.innerHTML = line("To-Hit", `DEX ${diceText(attributeDice(c, "DEX"))}${pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)}` : ""} · keep 2 + Firearms ${c.skills.Firearms || 0} · ${mods} = ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}`)
@@ -408,6 +418,9 @@ export function openFirePrompt(unitId) {
       + (plan.auto ? line("Full Auto", `${g.auto.bursts} bursts, each its own To-Hit vs Dodge; every burst that hits deals the full damage`) : "")
       + (WEAPONS[g.weapon]?.jam ? line("Jams", WEAPONS[g.weapon].jam === "double1" ? "if both kept To-Hit dice show 1 (Reload clears it)" : "on any 1 among the kept To-Hit dice (Reload clears it)") : "")
       + (WEAPONS[g.weapon]?.leavesProne ? line("Prone", "Firing it leaves you prone") : "")
+      + (plan.heldAims ? line("Held Aim", `×${plan.heldAims} kept from your last shot at ${T.name} (no time)`) : "")
+      + (g.volley ? line("Akimbo", `${g.volley.bursts} shots, each its own To-Hit; ${g.volley.rounds} round${g.volley.rounds === 1 ? "" : "s"} each`) : "")
+      + (plan.both ? line("Both Barrels", "Two hits, each rolled on its own and meeting armor on its own") : "")
       + (plan.burst ? line("Burst", "Multipliers keep half their bonus. Misses their Dodge by 6+: 3 hits · 2-5: 2 hits · 0-1: 1 hit") : "")
       + `<div class="note">The shot fires ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s after you commit. You'll roll To-Hit then (and can spend Exertion).</div>`;
   };
@@ -437,6 +450,7 @@ export function openFirePrompt(unitId) {
         if (b.dataset.two) pick.twoHanded = b.dataset.two === "1";
         if (b.dataset.rel) pick.reload = b.dataset.rel === "1";
         if (b.dataset.bst) pick.burst = b.dataset.bst === "1";
+        if (b.dataset.bb) pick.both = b.dataset.bb === "1";
         if (b.dataset.fa) { pick.auto = b.dataset.fa === "1"; if (pick.auto) pick.aims = 0; }
         update(node);
       });

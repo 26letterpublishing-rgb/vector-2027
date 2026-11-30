@@ -11,7 +11,7 @@
 //   attack that needs rolls (state.pending.type === "resolution").
 //   Combat time is frozen while anything is pending, except that a PC whose
 //   Command Window expired lets everyone else run at 0.2x speed.
-import { CONFIG, ACTIONS, WRESTLE_NEEDS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECHS, MECH_WEAPONS, MECH_RULES, weaponById } from "./config.js";
+import { CONFIG, ACTIONS, WRESTLE_NEEDS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECHS, MECH_WEAPONS, MECH_RULES, FIRE_RULES, weaponById } from "./config.js";
 import {
   actionTiming, attributeRating, attributeDice, skillLevel, decisionSpeed, commandWindowSeconds,
   corePenalty, hpThreshold, resolveOpposed, computeDamage, damageMultipliers, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
@@ -413,6 +413,55 @@ export class Combat {
     return headings.every((a, i) => headings.every((b, j) => j <= i || turnBetween(a, b) <= degrees + 1e-6));
   }
 
+  // ---------- On Fire (FIRE_RULES) ----------
+  // unit.fire = { intensity, nextAt, sourceId } while burning.
+  setOnFire(unit, intensity, sourceId = null) {
+    if (!unit || unit.defeated || intensity <= 0) return;
+    const add = Math.min(FIRE_RULES.max, Math.floor(intensity));
+    if (unit.fire) unit.fire.intensity = Math.min(FIRE_RULES.max, unit.fire.intensity + add);
+    else unit.fire = { intensity: add, nextAt: this.state.time + FIRE_RULES.tickSeconds, sourceId };
+    this.log(`${unit.character.name} is ON FIRE! Intensity ${unit.fire.intensity}: ${unit.fire.intensity}d${FIRE_RULES.die} every ${FIRE_RULES.tickSeconds}s (prone: it dies down faster).`, { kind: "warn", unitId: unit.id });
+    this.emit({ type: "fire", unitId: unit.id, intensity: unit.fire.intensity });
+  }
+  nextFireDelay() {
+    let best = Infinity;
+    for (const u of this.state.units) if (u.fire && !u.defeated) best = Math.min(best, Math.max(0, u.fire.nextAt - this.state.time));
+    return best;
+  }
+  tickFire() {
+    const t = this.state.time + EPS;
+    for (const unit of this.state.units) {
+      const f = unit.fire;
+      if (!f || unit.defeated || f.nextAt > t) continue;
+      const results = Array.from({ length: f.intensity }, () => 1 + Math.floor(this.rng() * FIRE_RULES.die));
+      const amount = results.reduce((a, b) => a + b, 0);
+      const T = unit.character;
+      const before = { ...T.hp };
+      const armorBefore = armorTrack(wornArmor(T)).map((pt) => ({ ...pt }));
+      const armor = hitArmor(wornArmor(T), amount);
+      const applied = applyDamage(T.hp, armor.remaining, hpThreshold(T));
+      T.hp = applied.hp;
+      this.log(`${T.name} burns: ${amount} fire damage (${f.intensity}d${FIRE_RULES.die}: ${results.join("+")})`, {
+        kind: "hit", unitId: unit.id,
+        detail: [`${armorBefore.some((pt) => !pt.broken) ? `Armor: ${armor.broke.length ? `broke ${armor.broke.map((pt) => `${pt.shape === "shell" ? "□" : "△"}${pt.threshold}`).join(" ")}` : "nothing broke"} · ${armor.remaining} got through · ` : ""}vs T${hpThreshold(T) ?? 1}: broke ${applied.stabilityLost} ○ ${applied.coreLost} ✕ · ${T.hp.stability}○ ${T.hp.core}✕ left`],
+      });
+      this.emit({
+        type: "damage", attackerId: f.sourceId || unit.id, targetId: unit.id, amount, critical: false, before, after: { ...T.hp }, raw: amount, multipliers: [], kind: "fire",
+        armor: armorBefore.length ? { before: armorBefore, broke: armor.broke.map((pt) => ({ slot: pt.slot, index: pt.index, shape: pt.shape, threshold: pt.threshold })), through: armor.remaining } : null,
+      });
+      if (applied.defeated) { this.defeat(unit); unit.fire = null; continue; }
+      f.intensity -= unit.prone ? FIRE_RULES.dropProne : FIRE_RULES.drop;
+      if (f.intensity <= 0) {
+        unit.fire = null;
+        this.log(`${T.name}'s fire goes out.`, { kind: "action", unitId: unit.id });
+        this.emit({ type: "fire", unitId: unit.id, intensity: 0 });
+      } else {
+        f.nextAt += FIRE_RULES.tickSeconds;
+        this.emit({ type: "fire", unitId: unit.id, intensity: f.intensity });
+      }
+    }
+  }
+
   // Background reloads (Triple Rockets' rack, the Minigun's magazine).
   nextMechDelay() {
     let best = Infinity;
@@ -760,6 +809,7 @@ export class Combat {
       s.time += step;
       dt -= step;
       this.tickMechs(); // background reloads that finish now
+      this.tickFire(); // people On Fire burn
       const due = this.dueUnits(skipId);
       if (skipId && this.state.pending?.expired) this.interruptExpired();
       this.takeDueRockets(); // rockets that land now explode first
@@ -769,7 +819,7 @@ export class Combat {
   }
 
   nextEventDelay(skipId) {
-    let best = Math.min(this.nextRocketDelay(), this.nextMechDelay());
+    let best = Math.min(this.nextRocketDelay(), this.nextMechDelay(), this.nextFireDelay());
     for (const unit of this.activeUnits(skipId)) {
       const frozen = this.staggerLeft(unit); // a Staggered stopwatch waits first
       if (unit.phase === "decision") {
@@ -790,7 +840,7 @@ export class Combat {
   // The Dodge modifier for the pending attack: the target's phase, plus Sprint.
   dodgeModifier(p = this.state.pending) {
     const target = this.unit(p?.targetId);
-    return (CONFIG.dodgeModifierByPhase[p?.targetPhase] ?? 0) + (this.sprinting(target, p?.targetPhase) ? SPRINT.dodge : 0) + this.proneModifier(p);
+    return (CONFIG.dodgeModifierByPhase[p?.targetPhase] ?? 0) + (this.sprinting(target, p?.targetPhase) ? SPRINT.dodge : 0) + this.proneModifier(p) + (target?.recoilDodge || 0);
   }
 
   // Prone (Tackle): −4 Defense against Melee (Punch, Slash).
@@ -915,6 +965,7 @@ export class Combat {
       if (unit.defeated) continue;
       if (unit.phase === "decision") {
         unit.ready = true;
+        unit.filledOnce = true; // Suppressed guns: they've seen the fight now
         unit.atb = CONFIG.atbThreshold;
         this.state.queue.push(unit.id);
         this.log(`${unit.character.name}: Decision 100%.`, { kind: "ready", unitId: unit.id });
@@ -1057,6 +1108,7 @@ export class Combat {
         ammo: g.weapon.ammo, hands: g.weapon.hands || 1, fireable: this.canFire(unit, g), twoHand: this.canTwoHand(unit, g),
         twoHandBonus: g.weapon.twoHandBonus || 0, oneHandMod: g.weapon.oneHandMod || 0, burst: Boolean(g.weapon.burst), canBurst: Boolean(g.weapon.burst) && g.mag >= g.weapon.burst.rounds,
         auto: g.weapon.auto ? { ...g.weapon.auto } : null, canAuto: Boolean(g.weapon.auto) && g.mag >= g.weapon.auto.rounds, jammed: Boolean(g.item.jammed),
+        both: g.weapon.both ? { ...g.weapon.both } : null, canBoth: Boolean(g.weapon.both) && g.mag >= 2, volley: g.weapon.volley ? { ...g.weapon.volley } : null, noAim: Boolean(g.weapon.noAim),
         drawSeconds: drawSecondsOf(g.weapon), reloadSeconds: reloadSecondsOf(g.weapon), reloadable: this.needsReload(unit, g), drawable: !g.drawn && this.freeHands(unit) >= (g.weapon.hands || 1),
       });
       const guns = weapons.filter((g) => g.weapon.kind === "gun" && !g.weapon.splash);
@@ -1203,7 +1255,11 @@ export class Combat {
     const close = closeRangeToHit(g.weapon, distance) != null;
     // Full Auto (Minigun-style bursts): needs a burst's rounds; no Aim.
     const auto = Boolean(choice.auto) && Boolean(g.weapon.auto) && g.mag >= g.weapon.auto.rounds;
-    const aims = canAim(unit.character) && !close && !auto ? Math.min(GUN_RULES.maxAims, Math.max(0, Math.floor(Number(choice.aims) || 0))) : 0;
+    // Both Barrels: both rounds at once (some only up close).
+    const both = Boolean(choice.both) && Boolean(g.weapon.both) && g.mag >= 2 && (g.weapon.both.maxDistance == null || distance <= g.weapon.both.maxDistance);
+    // Held Aim: Aims from the last shot at this target, if you haven't moved.
+    const held = g.weapon.heldAim && unit.heldAim && unit.heldAim.uid === g.uid && unit.heldAim.targetId === target.id && sameHex(unit.heldAim.hex, this.hexOf(unit)) ? unit.heldAim.aims : 0;
+    const aims = canAim(unit.character) && !close && !auto && !g.weapon.noAim ? Math.min(GUN_RULES.maxAims - held, GUN_RULES.maxAims, Math.max(0, Math.floor(Number(choice.aims) || 0))) : 0;
     const draw = !g.drawn;
     const twoHanded = Boolean(choice.twoHanded) && this.canTwoHand(unit, g);
     // Reload after the shot: there will be room in the magazine, so only ammo matters.
@@ -1211,8 +1267,14 @@ export class Combat {
     // Combat Rifle 3-Round Burst: needs 3 rounds in the magazine.
     const burst = !auto && Boolean(choice.burst) && Boolean(g.weapon.burst) && g.mag >= g.weapon.burst.rounds;
     const timing = gunTiming(unit.character, g.weapon, { aims, draw, reload, burst, auto });
-    const profile = this.gunProfile(unit.character, g.weapon, { aims, twoHanded, distance, high: this.heightAdvantage(unit, target), burst, targetProne: Boolean(target.prone), shooterProne: Boolean(unit.prone) });
-    return { ok: true, gun: g, target, aims, draw, twoHanded, reload, burst, auto, timing, profile, close };
+    // Overheats (Whisper SMG): two Full Autos in a row add Recovery.
+    if (auto && g.weapon.overheat && unit.lastAutoUid === g.uid) {
+      timing.recovery.seconds += g.weapon.overheat;
+      timing.recovery.causes.push(`Overheat +${g.weapon.overheat}s`);
+      timing.total += g.weapon.overheat;
+    }
+    const profile = this.gunProfile(unit.character, g.weapon, { aims: aims + held, twoHanded, distance, high: this.heightAdvantage(unit, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(unit.prone) });
+    return { ok: true, gun: g, target, aims, heldAims: held, draw, twoHanded, reload, burst, auto, both, timing, profile, close };
   }
 
   // Katana (melee weapon): { gunUid, targetId, twoHanded }. Two hands need
@@ -1279,7 +1341,7 @@ export class Combat {
   // one hand takes the gun's one-hand modifier, two hands its two-hand bonus.
   // high: levels the shooter stands above the target (+1 To-Hit each); the
   // Bearkiller's fixed close-range To-Hit ignores it like everything else.
-  gunProfile(character, w, { aims = 0, twoHanded = false, distance = 1, high = 0, burst = false, targetProne = false, shooterProne = false }) {
+  gunProfile(character, w, { aims = 0, twoHanded = false, distance = 1, high = 0, burst = false, both = false, targetProne = false, shooterProne = false }) {
     const base = {
       kind: "gun", name: w.name, weapon: w.id, toHitAttr: "DEX", skill: w.skill || "Firearms", skillShort: w.skill === "Ordnance" ? "ORD" : "FIR",
       extraAttr: "PER", twoHanded, distance, between: hexesBetween(distance),
@@ -1293,7 +1355,8 @@ export class Combat {
     // To-Hit bonus come from the table by distance (the last row is "or more").
     const row = w.spread ? w.spread[Math.min(Math.max(0, Math.round(distance)), w.spread.length - 1)] : null;
     if (row) base.damageDice = [...row.dice];
-    const range = row ? 0 : rangePenalty(distance, w.range);
+    // Subsonic (Whisper Rifle): the range penalty doubles past that many hexes.
+    const range = row ? 0 : rangePenalty(distance, w.range) * (w.subsonic && distance > w.subsonic ? 2 : 1);
     const mods = { GUN: w.toHit };
     if (row?.toHit) mods.SPREAD = row.toHit;
     // Sniper rifles: a flat −5 against anyone closer than the minimum range.
@@ -1311,7 +1374,8 @@ export class Combat {
     // rifles, once Jason gives them stats).
     const lowTarget = targetProne && distance >= PRONE_RULES.gunMinDistance ? PRONE_RULES.gunToHit : 0;
     if (lowTarget) mods.PRONE = lowTarget;
-    const braced = shooterProne ? w.proneToHit || 0 : 0;
+    // Bipod (Elk Hunter): +3 prone or on high ground, −2 standing elsewhere.
+    const braced = w.bipod ? (shooterProne || high > 0 ? w.bipod.braced : w.bipod.standing) : shooterProne ? w.proneToHit || 0 : 0;
     if (braced) mods.BRACE = braced;
     // Point blank (Jason, 2026-11-29): every Firearms gun gets +2 To-Hit
     // against a target exactly 1 hex away (not rockets, not Mech weapons).
@@ -1320,7 +1384,13 @@ export class Combat {
     // Same hex: −1 for a Firearms gun (not the Bullpup Rifle).
     const crowded = Math.round(distance) === 0 && !w.splash && !w.sameHexOk && (w.skill || "Firearms") === "Firearms" ? GUN_RULES.sameHexToHit : 0;
     if (crowded) mods.SAME = crowded;
-    return { ...base, extraDice: aimDice(character, aims), aims, range, high, burst: Boolean(burstHit), modifier: w.toHit + aim + hand - range + Math.max(0, high) + burstHit + lowTarget + braced + point + (row?.toHit || 0) + tooClose + crowded, mods };
+    // Both Barrels: both rounds at once; the damage is rolled twice (two hits).
+    const bothHit = both && w.both ? w.both.toHit || 0 : 0;
+    if (bothHit) mods.BOTH = bothHit;
+    if (both && w.both) { base.damageDice = [...base.damageDice, ...base.damageDice]; base.splitHits = 2; }
+    // Weapon effects carried to the hit (On Fire, Suppressed, knockback...).
+    for (const key of ["fire", "ambush", "knockback", "critProne", "knockdown", "nonLethal"]) if (w[key]) base[key] = w[key];
+    return { ...base, extraDice: aimDice(character, aims), aims, range, high, burst: Boolean(burstHit), modifier: bothHit + w.toHit + aim + hand - range + Math.max(0, high) + burstHit + lowTarget + braced + point + (row?.toHit || 0) + tooClose + crowded, mods };
   }
 
   // Katana: To-Hit DEX + Melee + the blade's +2 (+ high ground); damage its
@@ -1461,13 +1531,16 @@ export class Combat {
     } else if (choice.id === "fire") {
       const plan = this.firePlan(unit, choice);
       if (!plan.ok) return plan;
-      const { gun: g, target, aims, draw, twoHanded, reload, burst, auto, timing } = plan;
+      const { gun: g, target, aims, heldAims, draw, twoHanded, reload, burst, auto, both, timing } = plan;
       unit.facing = headingDegrees(unit.pos, target.pos);
-      // Full Auto: Execution is several bursts, each its own To-Hit (like the Mech's Minigun).
-      const bursts = auto ? { auto: true, bursts: g.weapon.auto.bursts, burstIndex: 0, burstTargets: Array(g.weapon.auto.bursts).fill(target.id) } : {};
-      unit.action = { id: "fire", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, aims, draw, twoHanded, reload, burst, ...bursts, timing: phaseSeconds(timing), detail: timing };
+      // Full Auto: Execution is several bursts, each its own To-Hit (like the
+      // Mech's Minigun). Akimbo pairs always fire a volley the same way.
+      const v = auto ? g.weapon.auto : g.weapon.volley;
+      const bursts = v ? { auto: true, bursts: v.bursts, burstIndex: 0, burstTargets: Array(v.bursts).fill(target.id) } : {};
+      unit.action = { id: "fire", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, aims, heldAims, draw, twoHanded, reload, burst, both, ...bursts, timing: phaseSeconds(timing), detail: timing };
+      unit.lastAutoUid = auto ? g.uid : null;
       unit.atb = 0;
-      const extras = [auto ? `Full Auto, ${g.weapon.auto.bursts} bursts` : "", burst ? "3-Round Burst" : "", draw ? "Draw" : "", aims ? `Aim ×${aims}` : "", twoHanded ? "two-handed" : "", reload ? "Reload" : ""].filter(Boolean);
+      const extras = [auto ? `Full Auto, ${g.weapon.auto.bursts} bursts` : g.weapon.volley ? `Akimbo, ${g.weapon.volley.bursts} shots` : "", both ? "Both Barrels" : "", heldAims ? `Held Aim ×${heldAims}` : "", burst ? "3-Round Burst" : "", draw ? "Draw" : "", aims ? `Aim ×${aims}` : "", twoHanded ? "two-handed" : "", reload ? "Reload" : ""].filter(Boolean);
       this.log(`${unit.character.name} → Fire ${g.weapon.name} → ${target.character.name}${extras.length ? ` (${extras.join(", ")})` : ""}`, {
         kind: "action", unitId,
         detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s · ${g.mag}/${g.weapon.magazine} in the magazine`],
@@ -1615,6 +1688,13 @@ export class Combat {
     // Sprint: the action right after a Sprint carries the run into its Recovery.
     if (unit.coast && unit.action.id !== "move") unit.action.coast = { ...unit.coast };
     unit.coast = null;
+    // Recoil (.600 Nitro Express): this action's Preparation is longer.
+    if (unit.recoilPrep && startPhase === "preparation" && unit.action?.timing) {
+      unit.action.timing.preparation += unit.recoilPrep;
+      this.log(`${unit.character.name}: recoil from the last shot, +${unit.recoilPrep}s Preparation.`, { kind: "action", unitId });
+    }
+    unit.recoilPrep = 0;
+    unit.recoilDodge = 0;
     unit.ready = false;
     s.queue = s.queue.filter((id) => id !== unitId);
     s.pending = null;
@@ -1870,9 +1950,11 @@ export class Combat {
       // The shot is fired: one round leaves the magazine (three for a burst,
       // a Full Auto burst's own number).
       const burst = Boolean(a.burst && g.weapon.burst && g.mag >= g.weapon.burst.rounds);
-      const auto = Boolean(a.auto && g.weapon.auto);
-      g.item.mag = Math.max(0, g.mag - (auto ? g.weapon.auto.rounds : burst ? g.weapon.burst.rounds : 1));
-      profile = this.gunProfile(attacker.character, g.weapon, { aims: a.aims, twoHanded: a.twoHanded, distance: hexDistance(this.hexOf(attacker), this.hexOf(target)), high: this.heightAdvantage(attacker, target), burst, targetProne: Boolean(target.prone), shooterProne: Boolean(attacker.prone) });
+      const v = a.auto ? (g.weapon.auto && !g.weapon.volley ? g.weapon.auto : g.weapon.volley || g.weapon.auto) : null;
+      const auto = Boolean(v);
+      const both = Boolean(a.both && g.weapon.both && g.mag >= 2);
+      g.item.mag = Math.max(0, g.mag - (auto ? v.rounds : burst ? g.weapon.burst.rounds : both ? 2 : 1));
+      profile = this.gunProfile(attacker.character, g.weapon, { aims: (a.aims || 0) + (a.heldAims || 0), twoHanded: a.twoHanded, distance: hexDistance(this.hexOf(attacker), this.hexOf(target)), high: this.heightAdvantage(attacker, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(attacker.prone) });
       if (auto) profile = { ...profile, auto: true, burstNo: (a.burstIndex || 0) + 1, bursts: a.bursts };
       this.emit({ type: "shot", attackerId, targetId, uid: g.uid, weapon: g.weapon.id, mag: g.item.mag, burst: burst || auto, from: { ...attacker.pos }, to: { ...target.pos } });
     } else if (a?.id === "slash") {
@@ -2104,6 +2186,7 @@ export class Combat {
         if (pf.mods.BRACE) parts.push(`fired prone ${signed(pf.mods.BRACE)}`);
         if (pf.mods.POINT) parts.push(`point blank (1 hex) ${signed(pf.mods.POINT)}`);
         if (pf.mods.SAME) parts.push(`same hex ${signed(pf.mods.SAME)}`);
+        if (pf.mods.BOTH) parts.push(`both barrels ${signed(pf.mods.BOTH)}`);
         if (pf.mods.SPREAD) parts.push(`spread (${pf.distance} away) ${signed(pf.mods.SPREAD)}`);
         if (pf.mods.CLOSE && !pf.close) parts.push(`too close (minimum range) ${signed(pf.mods.CLOSE)}`);
         if (pf.auto) parts.push(`Full Auto burst ${pf.burstNo}/${pf.bursts}`);
@@ -2264,6 +2347,15 @@ export class Combat {
       const check = this.attackCheck(A, p, results);
       p.attack = { ...p.attack, results, check };
       if (pf.kind === "gun" && !pf.rocket && !pf.mech) this.checkJam(attacker, check);
+      // Suppressed (Ambush shot): someone whose Decision meter hasn't filled
+      // yet this fight never saw it coming: no Dodge.
+      if (pf.ambush && target && !target.filledOnce && !this.inMech(target)) {
+        const outcome = { winner: "attacker", tieStep: null, critical: false, criticalFailure: false };
+        p.defense = { exertion: 0, results: [], check: { total: 0, remaining: [] }, fixed: true };
+        p.outcome = outcome;
+        this.log(`${A.name} To-Hit ${check.total}: Suppressed! ${target.character.name} hasn't seen the fight yet and can't Dodge.`, { kind: "roll", unitId: A.id, detail: [rollMath(pf.extraDice.length ? "DEX+PER" : pf.toHitAttr, pf.skillShort, results, check, pf.mods, p.attack.negateCore)] });
+        return this.afterOutcome(attacker, target, p, pf, outcome, `ATK ${check.total} · ambush: no Dodge`);
+      }
       // Rocket: no Dodge. Where does it land?
       if (pf.rocket) return pf.volley ? this.launchVolley(attacker, p, check) : this.launchRocket(attacker, p, check);
       // A Mech can't Dodge: a fixed number instead.
@@ -2327,6 +2419,8 @@ export class Combat {
     {
       if (outcome.winner === "defender") {
         this.emit({ type: "missed", attackerId: A.id, targetId: T.id, kind: pf.kind });
+        const cfw = pf.kind === "gun" ? WEAPONS[pf.weapon] : null;
+        if (outcome.criticalFailure && cfw?.critFailFire) this.setOnFire(attacker, cfw.critFailFire, attacker.id);
         this.log(outcome.criticalFailure ? `${A.name} → ${verb} CRITICAL FAIL` : `${T.name} dodges.`, {
           kind: "miss", unitId: A.id, detail: [vs + (outcome.criticalFailure ? ` · DEF ≥ 2×ATK` : "")],
         });
@@ -2369,7 +2463,17 @@ export class Combat {
     }
     const opts = { results, raw, pf, critical: p.outcome.critical, targetPhase: p.phaseIgnored ? null : p.targetPhase };
     let reachedHp = false;
-    if (pf.separateHits) {
+    if (pf.splitHits > 1) {
+      // Both Barrels: the dice split into equal hits, each meeting the armor on its own.
+      const each = Math.max(1, Math.floor(results.length / pf.splitHits));
+      for (let i = 0; i < pf.splitHits && !target.defeated; i += 1) {
+        const part = results.slice(i * each, (i + 1) * each);
+        const sub = damageSum(part);
+        const r = this.dealDamage(attacker, target, this.attackDamage(A, p, sub), { ...opts, results: part, raw: sub, label: `barrel ${i + 1}/${pf.splitHits}` });
+        reachedHp = reachedHp || r.reachedHp;
+        if (i === 0) p.damage = { results, damage, applied: r.applied, armor: r.armor };
+      }
+    } else if (pf.separateHits) {
       // Minigun: every die is its own hit (each meets the armor on its own).
       results.forEach((value, i) => {
         if (target.defeated) return;
@@ -2384,9 +2488,16 @@ export class Combat {
         if (i === 0) p.damage = { results, damage, applied: r.applied, armor: r.armor };
       }
     }
+    // On Fire: the hit's total damage (before armor) ÷ 10, at least 1.
+    if (pf.fire && !target.defeated) this.setOnFire(target, Math.max(1, Math.floor(damage.applied / FIRE_RULES.perDamage)), attacker.id);
+    // Knockback (.600 Nitro Express): pushed away; a critical knocks them prone.
+    if (pf.knockback && !target.defeated) this.pushBack(target, attacker.pos, pf.knockback, attacker);
+    if (pf.critProne && p.outcome.critical && !target.defeated && !target.prone) this.knockProne(target);
     // Only damage that reaches HP interrupts (Jason, 2026-11-28): a hit
     // the armor fully absorbs doesn't stop the target's action.
     const offer = [];
+    // Knockdown (Beanbag Riot Gun): every hit knocks them prone (1 Poise to stay up).
+    if (pf.knockdown && !target.defeated && !target.prone && !this.inMech(target)) offer.push("knockdown");
     if (!target.defeated && reachedHp && ["preparation", "execution"].includes(target.phase) && !target.awaitingResolution && !target.finishedExecution) offer.push("interrupt");
     // Stagger: a critical Melee hit (Punch or blade) stops the target's stopwatch.
     // Electric damage always Staggers a Mech (Jason).
@@ -2495,6 +2606,7 @@ export class Combat {
   landHitEffects(attacker, target, effects) {
     if (effects.includes("interrupt")) this.interrupt(target);
     if (effects.includes("stagger")) this.stagger(target, attacker);
+    if (effects.includes("knockdown")) this.knockProne(target);
   }
 
   // Poise points this unit has left this fight.
@@ -2541,7 +2653,7 @@ export class Combat {
       }
     }
     if (ignored.length) {
-      this.log(`${T.name} spends ${ignored.length} Poise: ignores the ${ignored.map((w) => (w === "interrupt" ? "interrupt" : "Stagger")).join(" and the ")}.`, { kind: "action", unitId: target.id });
+      this.log(`${T.name} spends ${ignored.length} Poise: ignores the ${ignored.map((w) => (w === "interrupt" ? "interrupt" : w === "knockdown" ? "knockdown" : "Stagger")).join(" and the ")}.`, { kind: "action", unitId: target.id });
       this.emit({ type: "poise", unitId: target.id, left: this.poiseLeft(target), what: ignored.join(",") });
     }
     delete p.poiseOffer;
@@ -2563,6 +2675,12 @@ export class Combat {
     // Laser Sword: skips every △ Shield (□ Shells still block it).
     const armor = hitArmor(wornArmor(T), damage.applied, pf.ignoresShields ? (pt) => pt.shape !== "shield" : undefined);
     const applied = applyDamage(T.hp, armor.remaining, threshold);
+    // Non-lethal (Beanbag Riot Gun): it can't take anyone below 1 Core mark.
+    if (pf.nonLethal && applied.hp.core < 1 && T.hp.core >= 1) {
+      applied.coreLost -= 1 - applied.hp.core;
+      applied.hp = { ...applied.hp, core: 1 };
+      applied.defeated = false;
+    }
     T.hp = applied.hp;
     const armorLine = armorBefore.some((pt) => !pt.broken)
       ? `Armor: ${armor.broke.length ? `broke ${armor.broke.map((pt) => `${pt.shape === "shell" ? "□" : "△"}${pt.threshold}`).join(" ")}` : "nothing broke"}${armor.stoppedBy && !armor.remaining ? ` · ${armor.stoppedBy.shape === "shell" ? "□" : "△"}${armor.stoppedBy.threshold} stopped the hit` : ""} · ${armor.remaining} got through`
@@ -2820,6 +2938,21 @@ export class Combat {
       return;
     }
     attacker.finishedExecution = !interrupted;
+    // Held Aim (Marksman DMR, Rattler): the Aims stay for the next shot at
+    // the same target, if you don't move.
+    if (!interrupted && a?.id === "fire") {
+      const fw = WEAPONS[a.weapon];
+      attacker.heldAim = fw?.heldAim ? { uid: a.gunUid, targetId: a.targetId, aims: Math.min(GUN_RULES.maxAims, (a.aims || 0) + (a.heldAims || 0)), hex: { ...this.hexOf(attacker) } } : null;
+      // Recoil: the next action's Preparation is longer, or −Dodge until it.
+      if (fw?.recoilPrep) attacker.recoilPrep = fw.recoilPrep;
+      if (fw?.recoilDodge) attacker.recoilDodge = fw.recoilDodge;
+      // The Hand Cannon throws a weak shooter to the ground.
+      if (fw?.proneBelowSTR && attributeRating(attacker.character, "STR") < fw.proneBelowSTR && !attacker.prone && !attacker.defeated && !this.inMech(attacker)) {
+        attacker.prone = true;
+        this.log(`${attacker.character.name} is knocked flat by the ${fw.name}'s kick (STR below ${fw.proneBelowSTR}).`, { kind: "warn", unitId: attacker.id });
+        this.emit({ type: "prone", unitId: attacker.id, prone: true });
+      }
+    }
     // Sniper rifles (Jason, 2026-11-29): firing one leaves you prone.
     if (!interrupted && a?.id === "fire" && WEAPONS[a.weapon]?.leavesProne && !attacker.prone && !attacker.defeated && !this.inMech(attacker)) {
       attacker.prone = true;
@@ -2887,7 +3020,10 @@ function newUnit(character) {
 function freshCombatFields() {
   // hands: guns in hand (uids). Every fight starts with guns holstered.
   // staggerUntil: combat time a Stagger ends; poiseUsed: Poise points spent this fight.
-  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false, mechId: null };
+  // fire: On Fire; filledOnce: their Decision meter has filled this fight
+  // (Suppressed guns); heldAim: Aims kept for the next shot; recoilPrep /
+  // recoilDodge: a big gun's kick on the next action.
+  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false, mechId: null, fire: null, filledOnce: false, heldAim: null, recoilPrep: 0, recoilDodge: 0, lastAutoUid: null };
 }
 
 function phaseSeconds(timing) {

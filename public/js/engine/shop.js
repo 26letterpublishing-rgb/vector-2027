@@ -81,6 +81,27 @@ const GUNS = [
   ["longbow-sniper", "Longbow Sniper", "The standard sniper rifle.", ["Black", "Tan", "Camo"], 1500, 72 * HOUR],
   ["old-faithful", "Old Faithful", "The cheapest way into sniping.", ["Brown", "Forest Green"], 900, 72 * HOUR],
   ["machete", "Machete", "Fast, cheap, useful.", ["Black", "Forest Green", "Orange"], 120, HOUR],
+  // Phase 2 (2026-11-29).
+  ["pocket-derringer", "Pocket Derringer", "Fits anywhere.", ["Silver", "Gold", "Black"], 40, 48 * HOUR],
+  ["coach-gun", "Coach Gun", "Two barrels of bad news.", ["Brown", "Black"], 180, 48 * HOUR],
+  ["safari-double-rifle", "Safari Double Rifle", "The most damage in one turn from a rifle.", ["Brown", "Black"], 1100, 72 * HOUR],
+  ["officer-9-akimbo-pair", "Officer 9 Akimbo Pair", "Two chances to hit every turn.", ["Black", "Grey", "Navy"], 260, 48 * HOUR],
+  ["micro-uzi-pair", "Micro Uzi Pair", "The loudest option.", ["Black", "Grey"], 360, 48 * HOUR],
+  ["flare-pistol", "Flare Pistol", "Keep them burning while you run.", ["Orange", "Red", "Yellow"], 55, 48 * HOUR],
+  ["dragons-breath", "Dragon's Breath", "Fire and fear.", ["Black", "Red"], 420, 48 * HOUR],
+  ["hushpuppy", "Hushpuppy", "Assassins open fights with it.", ["Black", "Grey"], 160, 48 * HOUR],
+  ["whisper-smg", "Whisper SMG", "Quiet room-clearing.", ["Black", "Grey"], 340, 48 * HOUR],
+  ["whisper-rifle", "Whisper Rifle", "A silent opener at range.", ["Black", "Forest Green"], 680, 48 * HOUR],
+  ["ghillie-stalker", "Ghillie Stalker", "The best hunting rifle.", ["Camo", "Forest Green", "Tan"], 1300, 72 * HOUR],
+  ["nightjar-suppressed", "Nightjar Suppressed", "The silent killer.", ["Black", "Grey"], 1700, 72 * HOUR],
+  ["marksman-dmr", "Marksman DMR", "Picks people off turn after turn.", ["Black", "Tan", "Camo"], 750, 48 * HOUR],
+  ["rattler-semi-auto", "Rattler Semi-Auto", "Fires again and again once set up.", ["Black", "Tan"], 2200, 72 * HOUR],
+  ["shortstop-bullpup", "Shortstop Bullpup", "Snipe on the move.", ["Black", "Grey", "Tan"], 1800, 72 * HOUR],
+  ["elk-hunter", "Elk Hunter (bipod)", "For patient shooters.", ["Brown", "Camo"], 700, 48 * HOUR],
+  ["nitro-express-600", ".600 Nitro Express", "Turns Perception into a wrecking ball.", ["Silver", "Black"], 520, 48 * HOUR],
+  ["big-game-458", "Big Game .458", "Stops anything that charges you.", ["Brown", "Black"], 900, 48 * HOUR],
+  ["beanbag-riot-gun", "Beanbag Riot Gun", "Arrests, not funerals.", ["Orange", "Yellow", "Black"], 150, 48 * HOUR],
+  ["hand-cannon", "Hand Cannon", "Rifle damage from a pistol.", ["Silver", "Black"], 600, 48 * HOUR],
 ];
 // A weapon's numbers for its Cart Mart card.
 const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n)}`;
@@ -115,6 +136,7 @@ const AMMO_BOXES = [
   ["ammo-shl", "SHL", 12, 8, HOUR],
   ["ammo-hnt", "HNT", 10, 12, HOUR],
   ["ammo-snp", "SNP", 5, 20, HOUR],
+  ["ammo-hvy", "HVY", 30, 25, HOUR],
   ["ammo-rkt", "RKT", 1, 250, DAY],
   // Mech rockets (Claude Code's suggestion, 2026-11-29): 80 Karma each.
   ["ammo-mrk", "MRK", 1, 80, DAY],
@@ -404,8 +426,15 @@ export function wearItem(character, slot, uid) {
   if (!item) return { ok: false, error: "You don't have that." };
   const wants = carry ? slotFits(slot) : slot;
   if (item.slot !== wants) return { ok: false, error: FITS_NAME[item.slot] ? `That goes in ${FITS_NAME[item.slot]}.` : `That goes on your ${item.slot}.` };
+  // Akimbo pairs (Jason's sheet): one gun per hand, so both hip holsters.
+  const pair = Boolean(item.weapon && WEAPONS[item.weapon]?.bothHips) && HOLSTER_SLOTS.includes(slot);
+  if (pair && HOLSTER_SLOTS.some((s) => character.worn[s] && character.worn[s] !== uid)) return { ok: false, error: "The pair needs both hip holsters free." };
+  // Putting something in a hip that holds a pair takes the whole pair out.
+  const there = character.worn[slot] && (character.items || []).find((i) => i.uid === character.worn[slot]);
+  if (there && there.uid !== uid && there.weapon && WEAPONS[there.weapon]?.bothHips) for (const s of HOLSTER_SLOTS) delete character.worn[s];
   for (const s of [...ARMOR_SLOTS, ...CARRY_SLOTS, "mech"]) if (character.worn[s] === uid) delete character.worn[s];
-  character.worn[slot] = uid;
+  if (pair) for (const s of HOLSTER_SLOTS) character.worn[s] = uid;
+  else character.worn[slot] = uid;
   return { ok: true };
 }
 
@@ -417,7 +446,7 @@ export function autoHolster(character) {
   const worn = Object.values(character.worn || {});
   for (const item of character.items || []) {
     if (!item.uid || !item.weapon || !WEAPONS[item.weapon] || worn.includes(item.uid)) continue;
-    const free = CARRY_SLOTS.find((s) => slotFits(s) === item.slot && !character.worn?.[s]);
+    const free = CARRY_SLOTS.find((s) => slotFits(s) === item.slot && !character.worn?.[s] && (!WEAPONS[item.weapon].bothHips || HOLSTER_SLOTS.every((h) => !character.worn?.[h])));
     if (!free) continue;
     if (wearItem(character, free, item.uid).ok) { done.push(item.uid); worn.push(item.uid); }
   }
@@ -430,7 +459,8 @@ export function holsteredGuns(character) {
   for (const slot of CARRY_SLOTS) {
     const uid = character.worn?.[slot];
     const item = uid && (character.items || []).find((i) => i.uid === uid && i.weapon && WEAPONS[i.weapon]);
-    if (item) out[slot] = item;
+    // An Akimbo pair sits in both hips but is one weapon.
+    if (item && !Object.values(out).includes(item)) out[slot] = item;
   }
   return out;
 }
