@@ -2992,5 +2992,5 @@ Two universal Abilities; Jason renamed "Energy 1" to "Energy".
 - The ball tables keep their top value above the last level listed (WIL 9
   still gives Energy 2 its 8 balls), like every other Ability.
 - The new point can be used at once (it doesn't wait for a rest).
-- Exertion only exists once Willpower is found, so a character who draws
-  Energy through a Skill before then gets its point when Willpower shows up.
+- Neither is in the draw until the character has found Willpower (Jason:
+  "Wait for Willpower"), even with the Skills that give it balls.

@@ -146,12 +146,14 @@ Object.assign(SKILL_ABILITIES, {
 // +1 Max Exertion each (rules.js exertionMax). Energy 2 needs Energy.
 SKILL_ABILITIES.energy = {
   title: "Energy", attr: "WIL", requires: {},
+  // Not in the draw until Willpower (and so Exertion) is found (Jason: "Wait for Willpower").
+  needs: (c) => Boolean(c?.attributes?.WIL?.visible), needsText: "Willpower",
   sources: [{ rating: "WIL", balls: { 4: 1, 5: 2, 6: 4, 7: 8 } }, { skill: "Self-Control", balls: { 1: 1 } }, { skill: "Athletics", balls: { 1: 1 } }, { skill: "Brawn", balls: { 1: 1 } }],
   text: "Gain +1 Max Exertion.",
 };
 SKILL_ABILITIES["energy-2"] = {
   title: "Energy 2", attr: "WIL", requires: {},
-  needs: (c) => ownsAbility(c, "energy"), needsText: "Energy",
+  needs: (c) => ownsAbility(c, "energy") && Boolean(c?.attributes?.WIL?.visible), needsText: "Energy",
   sources: [{ rating: "WIL", balls: { 5: 1, 6: 2, 7: 4, 8: 8 } }, { skill: "Self-Control", balls: { 2: 1 } }, { skill: "Athletics", balls: { 2: 1 } }, { skill: "Brawn", balls: { 2: 1 } }],
   text: "Gain another +1 Max Exertion.",
 };

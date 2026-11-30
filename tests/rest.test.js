@@ -88,6 +88,10 @@ test("Energy and Energy 2: +1 Max Exertion each; Energy 2 needs Energy", async (
   const ids = (x) => lottery(x).map((e) => e.id);
   assert.ok(ids(c).includes("energy"), "WIL 4 puts Energy in the draw");
   assert.ok(!ids(c).includes("energy-2"), "Energy 2 waits for Energy");
+  const noWil = make("NoWil");
+  noWil.skills.Athletics = 1;
+  noWil.attributes.WIL.visible = false;
+  assert.ok(!ids(noWil).includes("energy"), "not in the draw until Willpower is found");
   c.abilities = [{ id: "energy", name: "Energy" }];
   assert.equal(exertionMax(c), 3);
   c.attributes.WIL.dice = [4, 4, 4, 4, 4].slice(0, 4).map(() => 6).concat([]); // WIL 5+
