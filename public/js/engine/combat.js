@@ -11,7 +11,7 @@
 //   attack that needs rolls (state.pending.type === "resolution").
 //   Combat time is frozen while anything is pending, except that a PC whose
 //   Command Window expired lets everyone else run at 0.2x speed.
-import { CONFIG, ACTIONS, WRESTLE_NEEDS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECHS, MECH_WEAPONS, MECH_RULES, FIRE_RULES, GRENADES, GRENADE_RULES, weaponById } from "./config.js";
+import { CONFIG, ACTIONS, WRESTLE_NEEDS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECHS, MECH_WEAPONS, MECH_RULES, FIRE_RULES, GRENADES, GRENADE_RULES, ATTACHMENTS, withAttachments, weaponById } from "./config.js";
 import {
   actionTiming, attributeRating, attributeDice, skillLevel, decisionSpeed, commandWindowSeconds,
   corePenalty, hpThreshold, resolveOpposed, computeDamage, damageMultipliers, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
@@ -179,7 +179,8 @@ export class Combat {
   // the guns in hand; a two-handed gun fills both hands.
   guns(unit) {
     return Object.entries(holsteredGuns(unit.character)).map(([holster, item]) => {
-      const w = WEAPONS[item.weapon];
+      // Attachments (Silencer, Scope, Extended Mag, Tripod) change the gun's stats.
+      const w = withAttachments(WEAPONS[item.weapon], item.attachments);
       return { uid: item.uid, holster, item, weapon: w, drawn: (unit.hands || []).includes(item.uid), mag: item.mag || 0 };
     });
   }
@@ -986,7 +987,14 @@ export class Combat {
         if (unit.action.id === "move") this.log(`${unit.character.name} starts moving.`, { kind: "move", unitId: unit.id });
       } else if (unit.phase === "execution") {
         if (unit.action.id === "move") this.arrive(unit);
-        else if (unit.action.id === "mech-enter" || unit.action.id === "mech-exit") {
+        else if (unit.action.id === "tripod") {
+          // The Tripod is up: +5 To-Hit with that gun while they stay prone.
+          if (unit.prone) {
+            unit.tripodUid = unit.action.gunUid;
+            this.log(`${unit.character.name}'s Tripod is set up: +${ATTACHMENTS.tripod.toHit} To-Hit while prone.`, { kind: "action", unitId: unit.id });
+          }
+          this.enterPhase(unit, "recovery");
+        } else if (unit.action.id === "mech-enter" || unit.action.id === "mech-exit") {
           this.finishMechStep(unit);
           if (!unit.defeated && unit.phase === "execution") this.enterPhase(unit, "recovery");
         } else {
@@ -1006,6 +1014,7 @@ export class Combat {
         }
         if (a?.id === "stand" && unit.prone) {
           unit.prone = false;
+          unit.tripodUid = null; // standing up voids the Tripod
           this.log(`${unit.character.name} is back on their feet.`, { kind: "move", unitId: unit.id });
           this.emit({ type: "prone", unitId: unit.id, prone: false });
         }
@@ -1162,6 +1171,9 @@ export class Combat {
     if (Object.keys(nades).length) list.push({ id: "throw", label: "Throw Grenade", enabled: handFree, note: handFree ? undefined : "hands full", grenades: Object.entries(nades).map(([id, count]) => ({ id, name: GRENADES[id].name, count })), range: this.throwRange(unit) });
     const live = this.throwBackable(unit);
     if (live.length) list.push({ id: "throw-back", label: "Throw It Back", enabled: handFree, note: handFree ? undefined : "hands full", grenades: live.map((r) => ({ recId: r.id, id: r.grenade, name: GRENADES[r.grenade].name, left: Math.max(0, r.explodeAt - this.state.time) })), range: this.throwRange(unit, true) });
+    // Tripod: while prone, set it up on a gun that has one.
+    const tripods = unit.prone ? this.guns(unit).filter((g) => g.weapon.tripod && unit.tripodUid !== g.uid) : [];
+    if (tripods.length) list.push({ id: "tripod", label: "Set Up Tripod", enabled: true, guns: tripods.map((g) => ({ uid: g.uid, name: g.weapon.name })) });
     // Prone (DEX 3): lie down on purpose (sniping, ducking gunfire).
     if (!unit.prone && this.canGoProne(unit)) list.push({ id: "prone", label: "Prone", enabled: true });
     // Wrestle (Jason, 2026-11-29): Tackle, Detain and Disarm sit together
@@ -1240,6 +1252,7 @@ export class Combat {
       const w = g?.weapon || WEAPONS["rocket-launcher"];
       return gunTiming(unit.character, w, { aims: canAim(unit.character) ? opts.aims : 0, draw: g ? !g.drawn : true, reload: Boolean(opts.reload) });
     }
+    if (actionId === "tripod") return gunTiming(unit.character, { phases: ATTACHMENTS.tripod.phases });
     if (actionId === "throw" || actionId === "throw-back") return this.grenadeTiming(unit, { back: actionId === "throw-back", cook: opts.cook || 0 });
     if (actionId === "stand") return recoveryOnlyTiming(TACKLE_RULES.standSeconds, "Stand Up");
     if (actionId === "prone") return recoveryOnlyTiming(PRONE_RULES.dropSeconds, "Go prone");
@@ -1290,7 +1303,7 @@ export class Combat {
       timing.recovery.causes.push(`Overheat +${g.weapon.overheat}s`);
       timing.total += g.weapon.overheat;
     }
-    const profile = this.gunProfile(unit.character, g.weapon, { aims: aims + held, twoHanded, distance, high: this.heightAdvantage(unit, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(unit.prone) });
+    const profile = this.gunProfile(unit.character, g.weapon, { aims: aims + held, twoHanded, distance, high: this.heightAdvantage(unit, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(unit.prone), tripod: unit.tripodUid === g.uid });
     return { ok: true, gun: g, target, aims, heldAims: held, draw, twoHanded, reload, burst, auto, both, timing, profile, close };
   }
 
@@ -1502,7 +1515,7 @@ export class Combat {
   // one hand takes the gun's one-hand modifier, two hands its two-hand bonus.
   // high: levels the shooter stands above the target (+1 To-Hit each); the
   // Bearkiller's fixed close-range To-Hit ignores it like everything else.
-  gunProfile(character, w, { aims = 0, twoHanded = false, distance = 1, high = 0, burst = false, both = false, targetProne = false, shooterProne = false }) {
+  gunProfile(character, w, { aims = 0, twoHanded = false, distance = 1, high = 0, burst = false, both = false, targetProne = false, shooterProne = false, tripod = false }) {
     const base = {
       kind: "gun", name: w.name, weapon: w.id, toHitAttr: "DEX", skill: w.skill || "Firearms", skillShort: w.skill === "Ordnance" ? "ORD" : "FIR",
       extraAttr: "PER", twoHanded, distance, between: hexesBetween(distance),
@@ -1548,10 +1561,13 @@ export class Combat {
     // Both Barrels: both rounds at once; the damage is rolled twice (two hits).
     const bothHit = both && w.both ? w.both.toHit || 0 : 0;
     if (bothHit) mods.BOTH = bothHit;
+    // Tripod: set up while prone, +5 To-Hit with that gun.
+    const steady = tripod && shooterProne && w.tripod ? ATTACHMENTS.tripod.toHit : 0;
+    if (steady) mods.TRIPOD = steady;
     if (both && w.both) { base.damageDice = [...base.damageDice, ...base.damageDice]; base.splitHits = 2; }
     // Weapon effects carried to the hit (On Fire, Suppressed, knockback...).
     for (const key of ["fire", "ambush", "knockback", "critProne", "knockdown", "nonLethal"]) if (w[key]) base[key] = w[key];
-    return { ...base, extraDice: aimDice(character, aims), aims, range, high, burst: Boolean(burstHit), modifier: bothHit + w.toHit + aim + hand - range + Math.max(0, high) + burstHit + lowTarget + braced + point + (row?.toHit || 0) + tooClose + crowded, mods };
+    return { ...base, extraDice: aimDice(character, aims), aims, range, high, burst: Boolean(burstHit), modifier: bothHit + steady + w.toHit + aim + hand - range + Math.max(0, high) + burstHit + lowTarget + braced + point + (row?.toHit || 0) + tooClose + crowded, mods };
   }
 
   // Katana: To-Hit DEX + Melee + the blade's +2 (+ high ground); damage its
@@ -1718,6 +1734,14 @@ export class Combat {
         kind: "action", unitId,
         detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s`],
       });
+    } else if (choice.id === "tripod") {
+      const g = this.guns(unit).find((x) => x.weapon.tripod && unit.tripodUid !== x.uid && (!choice.gunUid || x.uid === choice.gunUid));
+      if (!unit.prone) return { ok: false, error: "A Tripod goes up only while you're prone." };
+      if (!g) return { ok: false, error: "No gun with a Tripod to set up." };
+      const timing = gunTiming(unit.character, { phases: ATTACHMENTS.tripod.phases });
+      unit.action = { id: "tripod", gunUid: g.uid, timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      this.log(`${unit.character.name} → Set Up Tripod (${g.weapon.name})`, { kind: "action", unitId, detail: [timed(timing)] });
     } else if (choice.id === "throw" || choice.id === "throw-back") {
       const back = choice.id === "throw-back";
       const plan = this.throwPlan(unit, { ...choice, back });
@@ -2156,9 +2180,9 @@ export class Combat {
       const auto = Boolean(v);
       const both = Boolean(a.both && g.weapon.both && g.mag >= 2);
       g.item.mag = Math.max(0, g.mag - (auto ? v.rounds : burst ? g.weapon.burst.rounds : both ? 2 : 1));
-      profile = this.gunProfile(attacker.character, g.weapon, { aims: (a.aims || 0) + (a.heldAims || 0), twoHanded: a.twoHanded, distance: hexDistance(this.hexOf(attacker), this.hexOf(target)), high: this.heightAdvantage(attacker, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(attacker.prone) });
+      profile = this.gunProfile(attacker.character, g.weapon, { aims: (a.aims || 0) + (a.heldAims || 0), twoHanded: a.twoHanded, distance: hexDistance(this.hexOf(attacker), this.hexOf(target)), high: this.heightAdvantage(attacker, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(attacker.prone), tripod: attacker.tripodUid === g.uid });
       if (auto) profile = { ...profile, auto: true, burstNo: (a.burstIndex || 0) + 1, bursts: a.bursts };
-      this.emit({ type: "shot", attackerId, targetId, uid: g.uid, weapon: g.weapon.id, mag: g.item.mag, burst: burst || auto, from: { ...attacker.pos }, to: { ...target.pos } });
+      this.emit({ type: "shot", attackerId, targetId, uid: g.uid, weapon: g.weapon.id, mag: g.item.mag, burst: burst || auto, quiet: Boolean(g.weapon.ambush), from: { ...attacker.pos }, to: { ...target.pos } });
     } else if (a?.id === "slash") {
       const g = this.gun(attacker, a.gunUid);
       if (hexDistance(this.hexOf(attacker), this.hexOf(target)) > (g?.weapon.reach || 1) || !this.punchPath(attacker, target)) return finishMiss(`${target.character.name} moved out of reach`);
@@ -2391,6 +2415,7 @@ export class Combat {
         if (pf.mods.POINT) parts.push(`point blank (1 hex) ${signed(pf.mods.POINT)}`);
         if (pf.mods.SAME) parts.push(`same hex ${signed(pf.mods.SAME)}`);
         if (pf.mods.BOTH) parts.push(`both barrels ${signed(pf.mods.BOTH)}`);
+        if (pf.mods.TRIPOD) parts.push(`tripod ${signed(pf.mods.TRIPOD)}`);
         if (pf.mods.SPREAD) parts.push(`spread (${pf.distance} away) ${signed(pf.mods.SPREAD)}`);
         if (pf.mods.CLOSE && !pf.close) parts.push(`too close (minimum range) ${signed(pf.mods.CLOSE)}`);
         if (pf.auto) parts.push(`Full Auto burst ${pf.burstNo}/${pf.bursts}`);
@@ -3264,7 +3289,7 @@ function freshCombatFields() {
   // fire: On Fire; filledOnce: their Decision meter has filled this fight
   // (Suppressed guns); heldAim: Aims kept for the next shot; recoilPrep /
   // recoilDodge: a big gun's kick on the next action.
-  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false, mechId: null, fire: null, filledOnce: false, heldAim: null, recoilPrep: 0, recoilDodge: 0, lastAutoUid: null, flashUntil: 0 };
+  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false, mechId: null, fire: null, filledOnce: false, heldAim: null, recoilPrep: 0, recoilDodge: 0, lastAutoUid: null, flashUntil: 0, tripodUid: null };
 }
 
 function phaseSeconds(timing) {

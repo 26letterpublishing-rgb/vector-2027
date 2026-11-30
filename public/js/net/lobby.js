@@ -19,7 +19,7 @@ import { attributeDice, skillLevel, corePenalty, restoreFighter, rollingDice } f
 import { buy } from "../engine/advancement.js";
 import { cleanCharacter } from "../engine/charfile.js";
 import { CLOCK_KEY, newClock, loadClock, saveClock, clockMs, clockView, viewMs, isRunning, beginSession, pauseClock, resumeClock, passTime } from "../engine/playclock.js";
-import { placeOrder, deliverDue, wearItem, primeBill, primeAction } from "../engine/shop.js";
+import { placeOrder, deliverDue, wearItem, primeBill, primeAction, attachTo, detachFrom } from "../engine/shop.js";
 import { drawWeapons, stockKey, readStock, shopView } from "../engine/weaponlottery.js";
 import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRating, sessionDrop, playerNetworkView, CREDIT_START, clampCredit, creditTick } from "../engine/network.js";
 
@@ -393,7 +393,9 @@ export class LobbyHost {
       // Wearing armor or holstering a gun (mid-fight, the fight screen handles it).
       const c = this.characters[playerId];
       if (!c) return;
-      const result = wearItem(c, message.slot, message.uid || null);
+      // Gun attachments (between fights).
+      const a = message.attach;
+      const result = a ? (a.remove ? detachFrom(c, a.uid, a.id) : attachTo(c, a.uid, a.id)) : wearItem(c, message.slot, message.uid || null);
       if (!result.ok) return this.send({ type: "shop-error", text: result.error }, playerId);
       this.save();
       this.broadcast();
@@ -696,8 +698,8 @@ export class LobbyGuest {
   }
 
   // Put on (uid) or take off (null) a wearable. Between fights only.
-  equip(slot, uid) {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "equip", slot, uid } })
+  equip(slot, uid, extra = {}) {
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "equip", slot, uid, ...extra } })
       .catch((error) => this.handlers.onShopError?.(error.message));
   }
 

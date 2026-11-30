@@ -2695,3 +2695,58 @@ Jason: "Let's have a minor -1 to hit with firearms on same hex." Every gun
 that uses Firearms gets −1 against someone on your own hex
 (`GUN_RULES.sameHexToHit`), shown as "same hex". Not the Rocket Launcher or
 Mech weapons (Ordnance). The Bullpup Rifle's Compact rule skips it.
+
+## Phase 2 so far: shared weapon rules (2026-11-29, built)
+
+Jason: "Begin Phase 2." Built, each rule once, with every weapon that uses it:
+- **On Fire** (`FIRE_RULES`, Design Notes): Intensity = the hit's damage
+  before armor ÷ 10 (at least 1, max 5); every 5 s 1d10 per Intensity meets
+  armor then Stability/Core; then −1 (−3 prone); more fire adds without
+  restarting the count. Flare Pistol, Dragon's Breath (a critical fail sets you
+  On Fire at 2), Incendiary. Claude Code's call: a burn doesn't interrupt.
+- **Suppressed (Ambush)**: no Dodge for someone whose Decision meter hasn't
+  filled yet this fight. Hushpuppy, Whisper SMG (Full Auto; two in a row add
+  3 s Recovery), Whisper Rifle (range penalty doubles past 8), Ghillie
+  Stalker, Nightjar, and any gun with a Silencer.
+- **Held Aim**: Aims carry to the next shot at the same target if you haven't
+  moved. Marksman DMR, Rattler.
+- **Both Barrels**: both rounds, the damage rolled twice (two hits). Pocket
+  Derringer (−2), Coach Gun (same hex or 1 away), Safari Double Rifle.
+- **Akimbo pairs**: both hip holsters, both hands, no Aim; every shot is a
+  volley, each gun its own To-Hit. Officer 9 Akimbo Pair (2 shots), Micro Uzi
+  Pair (6 bursts of 3, Claude Code's number of rounds per burst).
+- **Knockback / knockdown / recoil / non-lethal**: .600 Nitro (push 1, a
+  critical knocks prone, +2 s Preparation next action), Big Game .458 (a
+  critical knocks prone, −2 Dodge until your next action), Beanbag Riot Gun
+  (knocks prone, 1 Poise to stay up; can't take anyone below 1 Core), Hand
+  Cannon (below STR 5 it knocks you prone). Elk Hunter's bipod (+3 prone or on
+  high ground, −2 otherwise). Shortstop Bullpup (no minimum range, not left prone).
+- **Grenades and throwing** (Design Notes rules): Throw Grenade (tap a hex;
+  STR + Athletics range, DEX + Athletics vs 6 +1 per 2 hexes, prone half range
+  and −2; a miss bounces 1-2 hexes), a 5 s fuse from the pin, cooking up to
+  4.5 s, dropped at your feet if interrupted while holding it, Throw It Back
+  (on or next to it, Decision full, 1 s Preparation, half range). Frag (blast
+  3), Impact (no fuse; a critical fail lands it on your hex), Incendiary (On
+  Fire; its hexes burn 10 s: anyone standing in one catches fire), Flashbang
+  (Decision meters to 0, interrupts, −4 To-Hit 5 s), Cluster (4 bomblets within
+  2 hexes), Concussion (push 2, prone). Grenades are in the weapon lottery
+  (type Grenade). Smoke Grenade and Sticky Bomb (strange rules) wait for
+  Phase 3. Claude Code's call: the Incendiary's "spreads to the next hex"
+  isn't built; standing in a burning hex sets you on fire instead.
+- **Explosions blow holes in walls** (Jason): every blast with force (rockets,
+  Triple Rockets, Frag, Impact, Cluster bomblets, Concussion) opens the walls
+  and doors around its hex; big blasts (Rocket Launcher, Frag) one hex
+  further. Kept with the opened doors, so Reset Combat closes them again.
+- **Gun attachments** (Accessories tab): Silencer 250 (−1 range, Suppressed,
+  a new quiet "thwip" sound), Scope 200 (+3 range, +2 To-Hit, +1 s
+  Preparation), Extended Mag 150 (+50% magazine), Tripod 300 (Set Up Tripod
+  0.5/1/0.5 s while prone, +5 To-Hit until you stand). Bought at Cart Mart
+  (always on sale), put on or taken off a gun from the Equipment tab between
+  fights, 4 per gun, only where the Guns tab's Attachments column allows.
+- 20 more weapons, an HVY ammo box (30 for 25), and pictures for everything.
+
+**Still to do in Phase 2:** line attacks (Chicago Typewriter, Light Machine
+Gun), cone weapons (Punt Gun, Flamethrower, the machine guns that split bursts),
+armor piercing and AP rounds (the rounds wait for the black market), Brass
+Knuckles, and the one-weapon rules that are close to shared (Fan the Hammer,
+High Noon, revolvers stopping a reload part-way, Spin-Up, Deploy, Lucky).

@@ -17,7 +17,7 @@
 // Ammo stacks as rounds: { kind: "Item", catalogId: "ammo-pst", name, ammo: "PST", amount: rounds }.
 // Holstered guns: character.worn["hip-left" | "hip-right"] = uid.
 import { parseArmor, ARMOR_SLOTS } from "./armor.js";
-import { WEAPONS, AMMO, MECHS, GRENADES } from "./config.js";
+import { WEAPONS, AMMO, MECHS, GRENADES, ATTACHMENTS, ATTACHMENT_FITS, MAX_ATTACHMENTS, withAttachments } from "./config.js";
 
 // Jason's starter list (early game), 2026-11-28. armor: Chest/Head as listed,
 // Arms/Legs combine (see armor.js).
@@ -126,6 +126,20 @@ function gunStats(w) {
   ];
 }
 
+// Attachment listings (the sheet's Accessories tab).
+const ATTACHMENT_BLURB = { silencer: "Shhh.", scope: "See them before they see you.", "extended-mag": "More rounds, same gun.", tripod: "Rock steady on the ground." };
+const ATTACHMENT_EFFECT = {
+  silencer: "Quiet shots: no Dodge for someone who hasn't filled their Decision meter yet this fight. −1 range.",
+  scope: "+3 range, +2 To-Hit, +1 s Preparation on every shot.",
+  "extended-mag": "+50% magazine (rounded down), no penalty.",
+  tripod: "Set Up Tripod (0.5 / 1 / 0.5 s) while prone: +5 To-Hit with that gun until you stand up.",
+};
+const ATTACHMENT_WHERE = {
+  silencer: "Most pistols, SMGs, rifles, hunting and sniper rifles (not shotguns, most revolvers, heavy guns, or guns already suppressed)",
+  scope: "Rifles, hunting rifles, the Slug Gun and the heavy-hitting pistols and revolvers (not guns already scoped)",
+  "extended-mag": "Guns with a box magazine whose size isn't part of their balance",
+  tripod: "Sniper rifles (and some machine guns later)",
+};
 // Grenades: [id, price, deliverySeconds, colours] (prices from Jason's sheet).
 const GRENADE_ITEMS = [
   ["frag-grenade", 120, HOUR, ["Forest Green"]],
@@ -220,6 +234,13 @@ export const CATALOG = [
     id, name: GRENADES[id].name, blurb: GRENADES[id].text, colors, armor: [], price, deliverySeconds, grenade: id, tag: "Thrown · carry any number",
     stats: [["Damage", GRENADES[id].damageDice.length ? `${diceLabel(GRENADES[id].damageDice)} × STR (the thrower's)` : "none"], ["Blast", `${GRENADES[id].splash.shares.length - 1} hex${GRENADES[id].splash.shares.length === 2 ? "" : "es"}`], ["Throw", "STR + Athletics hexes · To-Hit DEX + Athletics vs 6, +1 per 2 hexes"], ["Special", GRENADES[id].text]],
     category: "Grenades", currency: "Karma", art: id, blackMarket: false,
+  })),
+  // Gun attachments (2026-11-29): always on sale (not part of the weapon lottery).
+  ...Object.values(ATTACHMENTS).map((a) => ({
+    id: `att-${a.id}`, name: a.name, blurb: ATTACHMENT_BLURB[a.id], colors: ["Black"], armor: [], price: a.price, deliverySeconds: 48 * HOUR, attachment: a.id,
+    tag: `Gun attachment · fits ${Object.values(ATTACHMENT_FITS).filter((l) => l.includes(a.id)).length} guns`,
+    stats: [["Effect", ATTACHMENT_EFFECT[a.id]], ["Fits", ATTACHMENT_WHERE[a.id]], ["Attach", "Equipment tab, between fights · 4 per gun at most"]],
+    category: "Attachments", currency: "Karma", art: `att-${a.id}`, blackMarket: false,
   })),
   ...AMMO_BOXES.map(([id, type, rounds, price, deliverySeconds]) => ({
     id, name: `${AMMO[type]} (${type})`, blurb: rounds === 1 ? `One ${AMMO[type].replace(/s$/, "").toLowerCase()}.` : `A box of ${rounds} rounds.`, colors: [], armor: [], price, deliverySeconds,
@@ -419,7 +440,7 @@ export function deliverDue(character, nowMs, makeUid = newUid) {
       } else {
         const have = items.find((i) => i.catalogId === line.id && !i.uid);
         if (have) have.amount = (have.amount || 1) + line.qty;
-        else items.push({ kind: "Item", catalogId: line.id, name: line.name, amount: line.qty, ...(cat?.grenade ? { grenade: cat.grenade } : {}) });
+        else items.push({ kind: "Item", catalogId: line.id, name: line.name, amount: line.qty, ...(cat?.grenade ? { grenade: cat.grenade } : {}), ...(cat?.attachment ? { attachment: cat.attachment } : {}) });
       }
     }
   }
@@ -505,6 +526,51 @@ export function ammoItem(character, type) {
   return (character.items || []).find((i) => i.ammo === type && !i.uid) || null;
 }
 export const ammoCount = (character, type) => ammoItem(character, type)?.amount || 0;
+// ---- Gun attachments ----
+// A gun item's stats with its attachments on.
+export const gunStatsOf = (item) => withAttachments(WEAPONS[item?.weapon], item?.attachments);
+// Loose attachments owned: { id: count }.
+export function attachmentsOf(character) {
+  const out = {};
+  for (const i of character?.items || []) if (i.attachment && ATTACHMENTS[i.attachment] && !i.uid && i.amount > 0) out[i.attachment] = (out[i.attachment] || 0) + i.amount;
+  return out;
+}
+// Put an attachment you own on a gun (between fights). Returns { ok } or { ok: false, error }.
+export function attachTo(character, gunUid, id) {
+  const gun = (character?.items || []).find((i) => i.uid === gunUid && i.weapon);
+  if (!gun) return { ok: false, error: "That gun isn't yours." };
+  if (!ATTACHMENTS[id]) return { ok: false, error: "No such attachment." };
+  if (!(ATTACHMENT_FITS[gun.weapon] || []).includes(id)) return { ok: false, error: `The ${WEAPONS[gun.weapon].name} can't take a ${ATTACHMENTS[id].name}.` };
+  const on = gun.attachments || [];
+  if (on.includes(id)) return { ok: false, error: `It already has a ${ATTACHMENTS[id].name}.` };
+  if (on.length >= MAX_ATTACHMENTS) return { ok: false, error: `${MAX_ATTACHMENTS} attachments at most.` };
+  const stack = character.items.find((i) => i.attachment === id && !i.uid && i.amount > 0);
+  if (!stack) return { ok: false, error: `You don't have a ${ATTACHMENTS[id].name}.` };
+  stack.amount -= 1;
+  if (stack.amount <= 0) character.items = character.items.filter((i) => i !== stack);
+  gun.attachments = [...on, id];
+  return { ok: true };
+}
+// Take it off: it goes back with your items (an Extended Mag's extra rounds go back to your spare ammo).
+export function detachFrom(character, gunUid, id) {
+  const gun = (character?.items || []).find((i) => i.uid === gunUid && i.weapon);
+  if (!gun?.attachments?.includes(id)) return { ok: false, error: "That isn't attached." };
+  gun.attachments = gun.attachments.filter((a) => a !== id);
+  if (!gun.attachments.length) delete gun.attachments;
+  const cap = gunStatsOf(gun).magazine;
+  if (cap != null && (gun.mag || 0) > cap) {
+    const extra = gun.mag - cap;
+    gun.mag = cap;
+    const box = ammoItem(character, WEAPONS[gun.weapon].ammo);
+    if (box) box.amount += extra;
+    else character.items.push({ kind: "Item", catalogId: `ammo-${WEAPONS[gun.weapon].ammo.toLowerCase()}`, name: AMMO[WEAPONS[gun.weapon].ammo], ammo: WEAPONS[gun.weapon].ammo, amount: extra });
+  }
+  const stack = character.items.find((i) => i.attachment === id && !i.uid);
+  if (stack) stack.amount += 1;
+  else character.items.push({ kind: "Item", catalogId: `att-${id}`, name: ATTACHMENTS[id].name, amount: 1, attachment: id });
+  return { ok: true };
+}
+
 // Grenades carried: { id: count }.
 export function grenadesOf(character) {
   const out = {};

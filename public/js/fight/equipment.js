@@ -4,9 +4,9 @@
 import { QUICK_CHANGE_SECONDS, ownsAbility } from "../engine/abilities.js";
 import { ARMOR_SLOTS, SLOT_NAMES, armorTrack } from "../engine/armor.js";
 import { Combat } from "../engine/combat.js";
-import { ARMOR_RULES, WEAPONS } from "../engine/config.js";
+import { ARMOR_RULES, ATTACHMENTS, ATTACHMENT_FITS, MAX_ATTACHMENTS, WEAPONS } from "../engine/config.js";
 import { clockMs, formatCountdown } from "../engine/playclock.js";
-import { CARRY_SLOTS, HOLSTER_NAMES, catalogItem, deliverDue, holsteredGuns, placeOrder, primeAction, primeBill, slotFits, wearItem, wornArmor, wornItems } from "../engine/shop.js";
+import { CARRY_SLOTS, HOLSTER_NAMES, attachTo, attachmentsOf, catalogItem, deliverDue, detachFrom, gunStatsOf, holsteredGuns, placeOrder, primeAction, primeBill, slotFits, wearItem, wornArmor, wornItems } from "../engine/shop.js";
 import { armorChipsHTML, cartMartArt, cartMartError, cartMartLogoSVG, cartMartOrderPlaced, cartMartPrimeDone, cartMartRefresh, cartMartWordmark, openCartMart, showDroneDelivery } from "../ui/cartmart.js";
 import { escapeHtml } from "../ui/history.js";
 import { confirmBox, showNotice } from "../ui/playerui.js";
@@ -96,6 +96,18 @@ export function changeArmor(slot, uid) {
   if (busy) { combat.log(busy, { kind: "warn" }); return; }
   if (c && wearItem(c, slot, uid).ok) { app.sig = ""; renderSheet(); }
 }
+// Gun attachments: on or off between fights (Jason: "attached to or taken
+// off ... out of combat").
+export function changeAttachment(uid, id, remove = false) {
+  if (!canChangeArmor()) return;
+  if (fightingUnit()) { showNotice("Between fights", "Attachments go on or come off between fights.", "#ffcf42"); return; }
+  if (guest) { lobbyClient.equip(null, null, { attach: { uid, id, remove: Boolean(remove) } }); return; }
+  const c = sheetUnit()?.character;
+  const result = c ? (remove ? detachFrom(c, uid, id) : attachTo(c, uid, id)) : { ok: false, error: "No character." };
+  if (!result.ok) { showNotice("Couldn't do that", result.error, "#ff3fa4"); return; }
+  app.sig = "";
+  renderSheet();
+}
 // Encounter (GM side): a player changes armor or holsters mid-fight. The
 // party roster is the record; the seated fighter gets the change at once.
 export function fightEquip(playerId, message) {
@@ -104,6 +116,16 @@ export function fightEquip(playerId, message) {
   if (!rc) return host.toPlayers({ type: "shop-error", text: "No character found for you." }, playerId);
   const unitId = Object.keys(ENCOUNTER.seats || {}).find((u) => ENCOUNTER.seats[u] === playerId);
   const unit = unitId && combat.unit(unitId);
+  // Attachments: between fights only.
+  if (message.attach) {
+    if (unit && combat.state.status === "running") return host.toPlayers({ type: "shop-error", text: "Attachments go on or come off between fights." }, playerId);
+    const a = message.attach;
+    const r = a.remove ? detachFrom(rc, a.uid, a.id) : attachTo(rc, a.uid, a.id);
+    if (!r.ok) return host.toPlayers({ type: "shop-error", text: r.error }, playerId);
+    writeRoster(roster);
+    mirrorShop(playerId, rc);
+    return host.toPlayers({ type: "shop-update", character: playerViewOf(rc) }, playerId);
+  }
   const busy = gunBusyError(unit, message.slot, message.uid || null);
   if (busy) return host.toPlayers({ type: "shop-error", text: busy }, playerId);
   // Seated fighters change armor as a 10 s action, not from here.
@@ -154,14 +176,29 @@ export function equipmentHTML(c) {
   // Holsters: two hips. Guns go in here to be drawn in a fight.
   const holstered = holsteredGuns(view);
   const holsteredUids = new Set(Object.values(holstered).map((i) => i.uid));
-  const magText = (i) => { const w = WEAPONS[i.weapon]; return !w ? "" : w.kind === "melee" ? `Melee · ${w.hands === 2 ? "two hands" : "one or two hands"}` : `${w.ammo} · ${i.mag || 0}/${w.magazine} loaded${w.hands === 2 ? " · two hands" : ""}`; };
+  const magText = (i) => { const w = gunStatsOf(i); return !w ? "" : w.kind === "melee" ? `Melee · ${w.hands === 2 ? "two hands" : "one or two hands"}` : `${w.ammo} · ${i.mag || 0}/${w.magazine} loaded${w.hands === 2 ? " · two hands" : ""}`; };
+  // Gun attachments (2026-11-29): what's on, and buttons to add or remove
+  // one (between fights only).
+  const owned = attachmentsOf(view);
+  const between = !fightingUnit();
+  const attHTML = (i) => {
+    const fits = ATTACHMENT_FITS[i.weapon] || [];
+    if (!fits.length) return "";
+    const on = i.attachments || [];
+    const name = (a) => ATTACHMENTS[a].name;
+    const buttons = unlocked && between
+      ? on.map((a) => `<button type="button" class="chip-btn" data-detach="${escapeHtml(i.uid)}" data-att="${a}">− ${name(a)}</button>`).join("")
+        + fits.filter((a) => !on.includes(a) && owned[a] && on.length < MAX_ATTACHMENTS).map((a) => `<button type="button" class="chip-btn go" data-attach="${escapeHtml(i.uid)}" data-att="${a}">+ ${name(a)}</button>`).join("")
+      : "";
+    return `<div class="equip-attach"><small>🔧 ${on.length ? on.map(name).join(", ") : "no attachments"} · takes ${fits.map(name).join(", ")}</small>${buttons}</div>`;
+  };
   // Mid-fight, a gun in a hand (or being fired) can't be taken out.
   const fighter = combat.state.units.find((u) => u.character === c || (c?.id && u.character?.id === c.id));
   const inUse = (uid) => Boolean(fighter && ((fighter.hands || []).includes(uid) || fighter.action?.gunUid === uid));
   const holsterRow = (slot) => {
     const i = holstered[slot];
     return `<div class="equip-slot ${i ? "on" : ""}"><span class="equip-slot-name">${HOLSTER_NAMES[slot]}</span>
-      ${i ? `${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${magText(i)}${inUse(i.uid) ? " · in hand" : ""}</small></span>
+      ${i ? `${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${magText(i)}${inUse(i.uid) ? " · in hand" : ""}</small>${attHTML(i)}</span>
         ${unlocked && !inUse(i.uid) ? `<button type="button" class="chip-btn" data-unwear="${slot}">Take out</button>` : ""}`
         : `<span class="equip-empty">${slot === "back" ? "empty strap" : slot === "sheath" ? "empty sheath" : "empty holster"}</span>`}</div>`;
   };
@@ -172,7 +209,7 @@ export function equipmentHTML(c) {
   const other = items.filter((i) => !i.uid);
   const CARRY_WORD = { holster: "Holster", back: "Sling on back", sheath: "Sheathe" };
   const spareRow = (i) => CARRY_WORD[i.slot]
-    ? `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${{ holster: "Hip holster", back: "Back strap", sheath: "Sheath" }[i.slot]} · ${magText(i)}</small></span>
+    ? `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${{ holster: "Hip holster", back: "Back strap", sheath: "Sheath" }[i.slot]} · ${magText(i)}</small>${attHTML(i)}</span>
       ${unlocked && freeSlotFor(i) ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${freeSlotFor(i)}">${CARRY_WORD[i.slot]}</button>` : ""}</div>`
     : `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${i.mech ? mechText(i) : SLOT_NAMES[i.slot]}</small>${i.mech ? "" : `<span class="cm-pts">${armorChipsHTML(i.points, { broken: true })}</span>`}</span>
     ${unlocked ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${i.slot}">${i.mech ? "Pilot" : "Wear"}</button>` : ""}</div>`;

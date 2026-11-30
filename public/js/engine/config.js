@@ -146,6 +146,49 @@ export const GUN_RULES = {
 // Between fights it's instant.
 export const ARMOR_RULES = { changeSeconds: 10 };
 
+// Gun attachments (Jason, 2026-11-29; the sheet's Accessories tab): bought
+// at Cart Mart, put on or taken off a gun between fights, 4 at most per gun.
+//   Silencer: −1 range; Suppressed (no Dodge for someone whose Decision
+//     meter hasn't filled yet this fight); a quiet shot.
+//   Scope: +3 range, +2 To-Hit, +1 s Preparation.
+//   Extended Mag: +50% magazine (rounded down).
+//   Tripod: Set Up Tripod (0.5 / 1 / 0.5 s, only while prone), then +5
+//     To-Hit with that gun until you stop being prone.
+export const ATTACHMENTS = {
+  silencer: { id: "silencer", name: "Silencer", price: 250, range: -1 },
+  scope: { id: "scope", name: "Scope", price: 200, range: 3, toHit: 2, prepSeconds: 1 },
+  "extended-mag": { id: "extended-mag", name: "Extended Mag", price: 150, magazine: 1.5 },
+  tripod: { id: "tripod", name: "Tripod", price: 300, toHit: 5, phases: { preparation: { base: 0.5, attribute: "DEX", skill: "Firearms" }, execution: { base: 1, attribute: "PER", skill: "Firearms" }, recovery: { base: 0.5, attribute: "REA", skill: "Composure" } } },
+};
+export const MAX_ATTACHMENTS = 4;
+// Which attachments each gun takes (the Guns tab's Attachments column).
+const S = "silencer", SC = "scope", E = "extended-mag", T = "tripod";
+export const ATTACHMENT_FITS = {
+  "ultralight-pistol": [S, E], "my-first-glock": [S, E], m2911: [S, E], "ultraheavy-pistol": [SC], "combat-rifle": [S, SC, E],
+  "officer-9": [S, E], hushpuppy: [E], "buzzsaw-machine-pistol": [S, E], "officer-9-akimbo-pair": [E],
+  "nitro-express-600": [SC], "seven-shot-nagant": [S],
+  "sprayer-mini-smg": [S, E], "compact-pdw": [S, E], "whisper-smg": [E], "recoil-free-kriss": [S, E], "micro-uzi-pair": [E], "stubby-bullpup": [S, E], "brrrt-2000-knockoff": [S, E],
+  "slug-gun": [SC], "combat-shotgun": [E],
+  "service-bolt-action": [S, SC, E], "battle-rifle": [S, SC, E], carbine: [S, SC, E], "marksman-dmr": [S, SC, E], "bullpup-rifle": [S, SC, E], "brush-gun-lever-rifle": [S, SC], "rust-bucket": [S, SC, E], "whisper-rifle": [SC, E],
+  "hunting-rifle-3006": [S, E], "big-game-458": [S, SC], "lever-action-4570": [S, SC], "varmint-rifle": [S, SC, E], "elk-hunter": [S, SC, E], "ghillie-stalker": [E],
+  "hand-cannon": [SC],
+  "longbow-sniper": [T, S, E], "rattler-semi-auto": [T, S, E], "nightjar-suppressed": [T, E], "old-faithful": [T, S, E], "shortstop-bullpup": [T, S, E],
+};
+// A gun with its attachments on: a copy of its stats, changed.
+export function withAttachments(w, list) {
+  if (!w || !Array.isArray(list) || !list.length) return w;
+  const out = { ...w, phases: { ...w.phases }, attached: [...list] };
+  for (const id of list) {
+    const a = ATTACHMENTS[id];
+    if (!a) continue;
+    if (id === "silencer") { out.range = Math.max(1, (out.range || 1) + a.range); out.ambush = true; out.silenced = true; }
+    if (id === "scope") { if (!out.spread) out.range = (out.range || 0) + a.range; out.toHit = (out.toHit || 0) + a.toHit; out.phases.preparation = { ...out.phases.preparation, base: out.phases.preparation.base + a.prepSeconds }; }
+    if (id === "extended-mag" && out.magazine) out.magazine = Math.floor(out.magazine * a.magazine);
+    if (id === "tripod") out.tripod = true;
+  }
+  return out;
+}
+
 // Throwing grenades (Jason, 2026-11-29; Design Notes "Grenades: throwing",
 // "the fuse", "damage and blast"). Range: STR Rating + Athletics hexes
 // (prone: half). To-Hit: DEX + Athletics vs 6, +1 per 2 hexes thrown (prone

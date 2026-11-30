@@ -332,7 +332,7 @@ function handleIntent(seat, { action, args = {} }) {
   if (action === "choose") {
     const choice = args.choice || {};
     if (args.unitId !== seat) error = "That is not your fighter.";
-    else if (!["punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back"].includes(choice.id)) error = "Unknown action.";
+    else if (!["punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod"].includes(choice.id)) error = "Unknown action.";
     else {
       const clean = { id: choice.id };
       // Mech actions (the engine re-checks everything).
@@ -955,6 +955,7 @@ function decisionHTML(unit) {
   if (app.sel.actionId === "stand") hint = `<b>Tap Stand Up again</b> to get up (${fmt(TACKLE_RULES.standSeconds, 1)}s, counts as Recovery: hits on you are ×2).`;
   if (app.sel.actionId === "prone") hint = `<b>Tap Prone again</b> to lie down (${fmt(PRONE_RULES.dropSeconds, 1)}s, counts as Recovery). Prone: shots from ${PRONE_RULES.gunMinDistance}+ hexes get ${PRONE_RULES.gunToHit} To-Hit against you, some guns (like sniper rifles) shoot better from the ground, but Melee gets −${-TACKLE_RULES.proneMeleeDefense} Defense and you must Stand Up to move.`;
   if (app.sel.actionId === "rocket") hint = "<b>Tap a hex on the map</b> to fire the rocket at (one you can see). The blast reaches 3 hexes around it.";
+  if (app.sel.actionId === "tripod") hint = `<b>Tap Set Up Tripod again</b> to set it up (it stays up while you're prone: +5 To-Hit with that gun).`;
   if (app.sel.actionId === "throw") hint = `<b>Tap a hex on the map</b> to throw a grenade at (up to ${actions.find((a) => a.id === "throw")?.range ?? "?"} hexes, one you can see). It arcs over people.`;
   if (app.sel.actionId === "throw-back") hint = `<b>Tap a hex on the map</b> to throw the grenade back to (up to ${actions.find((a) => a.id === "throw-back")?.range ?? "?"} hexes). Hurry: the fuse is still burning.`;
   // Inside a Mech (Jason, 2026-11-29).
@@ -1694,10 +1695,11 @@ export function playAttackFx(event) {
       const w = WEAPONS[event.weapon];
       const rounds = w?.auto ? w.auto.rounds : 3;
       Array.from({ length: rounds }, (_, i) => i * 85).forEach((d) => setTimeout(() => map.shot(event.from, event.to), d));
-      sound.rifleBurst(gunSound(w), rounds);
+      sound.rifleBurst(event.quiet ? "silenced" : gunSound(w), rounds);
     } else {
       map.shot(event.from, event.to);
-      sound.gunshot(gunSound(WEAPONS[event.weapon]));
+      // Silencer or a built-in suppressor: the quiet "thwip".
+      sound.gunshot(event.quiet ? "silenced" : gunSound(WEAPONS[event.weapon]));
     }
     app.lastShot = { from: event.from, to: event.to };
   }

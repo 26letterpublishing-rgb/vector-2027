@@ -128,3 +128,51 @@ test("explosions blow a hole in a wall (cleared by Reset Combat)", () => {
   assert.equal(crossings(board, far[0], far[1], combat.state.openedDoors).blocked, true, "the rest of the wall stands");
   assert.ok(wallId);
 });
+
+test("attachments: bought, put on a gun (4 at most, only ones that fit), and they change the gun", async () => {
+  const { attachTo, detachFrom, gunStatsOf, attachmentsOf } = await import("../public/js/engine/shop.js");
+  const { WEAPONS } = await import("../public/js/engine/config.js");
+  const c = makeDuelFighter({ id: "a", name: "A", team: "pc", rating: 3 });
+  c.karma = 1e6;
+  placeOrder(c, [{ id: "m2911", qty: 1 }, { id: "longbow-sniper", qty: 1 }, { id: "att-silencer", qty: 1 }, { id: "att-extended-mag", qty: 1 }, { id: "att-scope", qty: 1 }, { id: "att-tripod", qty: 1 }], 0);
+  deliverDue(c, 1e12);
+  const m = c.items.find((i) => i.weapon === "m2911");
+  const sniper = c.items.find((i) => i.weapon === "longbow-sniper");
+  assert.equal(attachTo(c, m.uid, "scope").ok, false, "the M2911 can't take a Scope");
+  assert.equal(attachTo(c, m.uid, "silencer").ok, true);
+  assert.equal(attachTo(c, m.uid, "extended-mag").ok, true);
+  const w = gunStatsOf(m);
+  assert.equal(w.range, WEAPONS.m2911.range - 1);
+  assert.equal(w.ambush, true);
+  assert.equal(w.magazine, Math.floor(WEAPONS.m2911.magazine * 1.5));
+  m.mag = w.magazine;
+  assert.equal(detachFrom(c, m.uid, "extended-mag").ok, true);
+  assert.equal(m.mag, WEAPONS.m2911.magazine, "extra rounds go back to spare ammo");
+  assert.equal(attachmentsOf(c)["extended-mag"], 1);
+  assert.equal(attachTo(c, sniper.uid, "tripod").ok, true);
+  assert.equal(gunStatsOf(sniper).tripod, true);
+});
+
+test("Set Up Tripod: only while prone, then +5 To-Hit until you stand", () => {
+  const board = createBoard({ cols: 14, rows: 6 });
+  const john = makeDuelFighter({ id: "john", name: "John", team: "pc", rating: 4 });
+  john.karma = 1e6;
+  placeOrder(john, [{ id: "longbow-sniper", qty: 1 }, { id: "att-tripod", qty: 1 }, { id: "ammo-snp", qty: 2 }], 0);
+  deliverDue(john, 1e12);
+  return import("../public/js/engine/shop.js").then(({ attachTo }) => {
+    attachTo(john, john.items.find((i) => i.weapon === "longbow-sniper").uid, "tripod");
+    const combat = new Combat({ board, fighters: [john, makeDuelFighter({ id: "op", name: "OP", team: "npc", rating: 1 })], rng: () => 0.5, freeForAll: true });
+    combat.place("john", { col: 1, row: 2 });
+    combat.place("op", { col: 9, row: 2 });
+    combat.begin();
+    untilJohn(combat);
+    const unit = combat.unit("john");
+    assert.equal(combat.availableActions("john").some((a) => a.id === "tripod"), false, "standing: no");
+    unit.prone = true;
+    assert.equal(combat.choose("john", { id: "tripod" }).ok, true);
+    playOut(combat, 4);
+    assert.equal(unit.tripodUid, combat.guns(unit)[0].uid);
+    const g = combat.guns(unit)[0];
+    assert.equal(combat.gunProfile(john, g.weapon, { distance: 8, shooterProne: true, tripod: true }).mods.TRIPOD, 5);
+  });
+});

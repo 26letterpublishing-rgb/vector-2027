@@ -214,6 +214,11 @@ const DRAW = {
   "beanbag-riot-gun": (p) => longGunArt(p, { L: 6, R: 112, Y: 36, body: 28, stock: "solid", mag: "tube", fat: true, pump: true }),
   "hand-cannon": (p) => pistolArt(p, { L: 18, R: 110, H: 20, T: 26, gripW: 23, gripFront: 52, gripBottom: 86, brake: true, flutes: true, serrations: 6 }),
   "ammo-hvy": () => ammoBox("HVY ×30", "#3f3f46", "#52525b"),
+  // Gun attachments (2026-11-29).
+  "att-silencer": () => svg("", `${shadow(60, 40)}<rect x="22" y="38" width="76" height="16" rx="7" fill="#27272a"/><rect x="22" y="38" width="76" height="5" rx="3" fill="#52525b"/>${[34, 46, 58, 70, 82].map((x) => `<path d="M${x} 39v14" stroke="#18181b" stroke-width="1.6"/>`).join("")}<rect x="14" y="41" width="9" height="10" rx="2" fill="#71717a"/>`),
+  "att-scope": () => svg("", `${shadow(60, 40)}<rect x="24" y="36" width="72" height="14" rx="7" fill="#1f2937"/><rect x="16" y="32" width="14" height="22" rx="5" fill="#111827"/><rect x="90" y="32" width="14" height="22" rx="5" fill="#111827"/><ellipse cx="104" cy="43" rx="2.5" ry="8" fill="#60a5fa"/><rect x="44" y="50" width="8" height="10" fill="#374151"/><rect x="68" y="50" width="8" height="10" fill="#374151"/><rect x="56" y="28" width="8" height="8" rx="2" fill="#374151"/>`),
+  "att-extended-mag": () => svg("", `${shadow(60, 26)}<path d="M48 14h22l6 62q0 4-4 4H52q-4 0-4-4z" fill="#27272a"/><path d="M50 14h6l2 64h-6z" fill="#52525b"/><rect x="50" y="10" width="18" height="6" rx="1" fill="#d4a017"/>`),
+  "att-tripod": () => svg("", `${shadow(60, 40)}<rect x="50" y="22" width="20" height="10" rx="3" fill="#1f2937"/><path d="M60 32L30 78M60 32l30 46M60 32v46" stroke="#374151" stroke-width="4" stroke-linecap="round"/><circle cx="60" cy="32" r="5" fill="#111827"/>`),
   // Grenades (2026-11-29).
   "frag-grenade": () => grenadeArt({ body: "#4d5d2f", dark: "#2f3a1c", shape: "egg", grid: true }),
   "impact-grenade": () => grenadeArt({ body: "#b91c1c", dark: "#7f1d1d", shape: "egg", band: "#fbbf24", label: "IMPACT" }),

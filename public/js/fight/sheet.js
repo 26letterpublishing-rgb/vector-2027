@@ -14,7 +14,7 @@ import { openVendingMachine } from "../ui/vending.js";
 import { actionsHTML, attrNum } from "./actionstab.js";
 import { setCustomStrikes } from "./actionwindows.js";
 import { DAMAGE_PREVIEWS, animTabAllowed, animationsHTML, bindAnimations, demoNetwork, previewDamage } from "./animtab.js";
-import { changeArmor, equipmentHTML, openShop } from "./equipment.js";
+import { changeArmor, changeAttachment, equipmentHTML, openShop } from "./equipment.js";
 import { viewerTier, vitalsHTML } from "./vitals.js";
 import { $, ENCOUNTER, app, atHome, combat, guest, lobbyClient, map, ring, setAtbColor, viewUnitId } from "../main.js";
 // ---------- character sheet (filing-cabinet tabs, right edge) ----------
@@ -183,6 +183,8 @@ export function renderSheet() {
   $("sheetBody").querySelector("[data-shop]")?.addEventListener("click", openShop);
   $("sheetBody").querySelectorAll("[data-wear]").forEach((b) => b.addEventListener("click", () => changeArmor(b.dataset.slot, b.dataset.wear)));
   $("sheetBody").querySelectorAll("[data-unwear]").forEach((b) => b.addEventListener("click", () => changeArmor(b.dataset.unwear, null)));
+  $("sheetBody").querySelectorAll("[data-attach]").forEach((b) => b.addEventListener("click", () => changeAttachment(b.dataset.attach, b.dataset.att, false)));
+  $("sheetBody").querySelectorAll("[data-detach]").forEach((b) => b.addEventListener("click", () => changeAttachment(b.dataset.detach, b.dataset.att, true)));
   bindXpButtons($("sheetBody"));
   // Jidōhanbaiki (Ability): tap it to look inside the machine (the Level Up
   // Endless panel shows its own character's machine).

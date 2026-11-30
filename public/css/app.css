@@ -1076,3 +1076,7 @@ button.ability-machine:hover { box-shadow: inset 3px 0 0 var(--ab), 0 0 14px col
 @keyframes grenade-tick { from { opacity: .7; } to { opacity: 1; } }
 .burning-hex { fill: rgba(255, 110, 20, .28); stroke: rgba(255, 170, 60, .7); stroke-width: 1.5; pointer-events: none; animation: grenade-tick .7s ease-in-out infinite alternate; }
 .rubble { fill: #6b6258; stroke: #2b2622; stroke-width: 1; }
+
+/* Gun attachments on the Equipment tab (2026-11-29). */
+.equip-attach { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 3px; }
+.equip-attach small { width: 100%; opacity: .8; }

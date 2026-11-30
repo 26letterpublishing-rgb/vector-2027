@@ -5,7 +5,7 @@
 // character }. Loading never trusts the file: every field is rebuilt from
 // known values and clamped (the GM's computer still has the final say: a
 // player's loaded file waits for the GM to accept it).
-import { ATTRIBUTES, ALL_SKILLS, CONFIG, WEAPONS, AMMO, MECHS, GRENADES } from "./config.js";
+import { ATTRIBUTES, ALL_SKILLS, CONFIG, WEAPONS, AMMO, MECHS, GRENADES, ATTACHMENTS, ATTACHMENT_FITS, MAX_ATTACHMENTS, withAttachments } from "./config.js";
 import { dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
 import { darkTint, upgradeClassName, upgradeSkills, upgradeSkillName } from "./creation.js";
@@ -124,7 +124,10 @@ export function cleanCharacter(raw) {
         // Weapons: their own id, colour and (guns) the rounds left in the magazine.
         const w = WEAPONS[i.weapon];
         Object.assign(item, { uid: i.uid, slot: i.slot, weapon: i.weapon, color: text(i.color, 24) || null, amount: 1 });
-        if (w.magazine) item.mag = int(i.mag, 0, w.magazine, 0);
+        // Attachments: only ones that fit, each once, 4 at most.
+        const on = [...new Set(Array.isArray(i.attachments) ? i.attachments : [])].filter((a) => ATTACHMENTS[a] && (ATTACHMENT_FITS[i.weapon] || []).includes(a)).slice(0, MAX_ATTACHMENTS);
+        if (on.length) item.attachments = on;
+        if (w.magazine) item.mag = int(i.mag, 0, withAttachments(w, on).magazine, 0);
       } else if (typeof i?.uid === "string" && /^[\w-]{1,40}$/.test(i.uid) && i.slot === "mech" && MECHS[i.mech]) {
         // A Mech (2026-11-29): its own armor (broken points stay broken) and the rockets loaded in it.
         Object.assign(item, { uid: i.uid, slot: "mech", mech: i.mech, color: text(i.color, 24) || null, amount: 1, rockets: int(i.rockets, 0, MECHS[i.mech].rockets, 0) });
@@ -133,6 +136,7 @@ export function cleanCharacter(raw) {
           .map((p) => ({ shape: p.shape, threshold: int(p.threshold, 1, 1e6, 1), ...(p.broken ? { broken: true } : {}) }));
       } else if (typeof i?.ammo === "string" && AMMO[i.ammo]) item.ammo = i.ammo;
       else if (typeof i?.grenade === "string" && GRENADES[i.grenade]) item.grenade = i.grenade;
+      else if (typeof i?.attachment === "string" && ATTACHMENTS[i.attachment]) item.attachment = i.attachment;
       return item;
     });
   if (items.length) c.items = items;

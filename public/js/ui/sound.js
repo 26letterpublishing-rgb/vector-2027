@@ -24,6 +24,8 @@ const GUN_SOUNDS = {
   smg: { crack: 3200, crackGain: 0.85, blast: 0.14, blastTo: 500, body: 1200, thump: 200, thumpGain: 0.7, verb: 0.7, click: 0.03 },
   rifle: { crack: 2200, crackGain: 1.0, blast: 0.26, blastTo: 300, body: 800, thump: 150, thumpGain: 1.1, verb: 1, click: 0.05 },
   shotgun: { crack: 1400, crackGain: 0.8, blast: 0.4, blastTo: 160, body: 500, thump: 110, thumpGain: 1.4, verb: 1.2, click: 0.32 },
+  // A silenced shot (Silencer, Hushpuppy, Whisper guns): a soft cough and the action cycling.
+  silenced: { crack: 5200, crackGain: 0.18, blast: 0.07, blastTo: 900, body: 1600, thump: 260, thumpGain: 0.2, verb: 0.15, click: 0.03 },
   sniper: { crack: 1800, crackGain: 1.2, blast: 0.55, blastTo: 140, body: 650, thump: 95, thumpGain: 1.5, verb: 1.6, click: 0.5 },
 };
 class SoundBoard {
