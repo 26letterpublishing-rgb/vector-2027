@@ -89,6 +89,25 @@ export function openToHitPrompt(p) {
   const attacker = combat.unit(p.attackerId);
   const target = combat.unit(p.targetId);
   const A = attacker.character;
+  // Grenade: no Dodge either; the roll decides where it lands.
+  if (p.profile?.kind === "grenade") {
+    const need = p.profile.targetNumber;
+    openPrompt({
+      kind: "tohit", urgent: true,
+      key: `tohit:${p.attackerId}:${p.targetId}:${p.batchId}`,
+      kicker: `${p.profile.name} · roll to throw`,
+      title: `${A.name} → hex ${p.targetHex.col + 1}, ${p.targetHex.row + 1}`,
+      target: `No Dodge. ${need}+ lands on the hex · a miss bounces 1 hex (2 if you miss by 4+)`,
+      lines: [["Throw", combat.rollDescription()]],
+      note: "It lands, then goes off when the fuse runs out (an Impact Grenade goes off as it lands).",
+      exertion: A.exertion.max > 0 ? { current: A.exertion.current, max: A.exertion.max } : null,
+      core: coreInfo(A, "throw"),
+      confirmLabel: "Roll for Me", cancelLabel: null,
+      onConfirm: ({ option, negateCore }) => { combat.chooseExertion(option, { negateCore }); app.sig = ""; },
+      onPhysical: ({ option, negateCore }) => { usePhysicalDice(p, "attack-roll"); combat.chooseExertion(option, { negateCore }); app.sig = ""; },
+    });
+    return;
+  }
   // Rocket: no target to Dodge; the roll decides where it lands.
   if (p.profile?.rocket) {
     const need = p.profile.targetNumber;
@@ -146,7 +165,7 @@ export function openDamagePrompt(p) {
       key: `damage:${p.attackerId}:${p.targetId}:${p.batchId}`,
       kicker: p.outcome.critical ? "Critical blast · roll damage" : "Blast · roll damage",
       kickerHTML: p.outcome.critical ? `<span class="crit-rainbow">Critical blast</span> · roll damage` : null,
-      title: `💥 ${A.name}'s rocket explodes`,
+      title: `💥 ${A.name}'s ${p.profile?.kind === "grenade" ? p.profile.name : "rocket"} explodes`,
       target: `Caught: ${who}`,
       lines: [["Damage", combat.rollDescription()]],
       note: "One roll for the whole blast; each person takes their share, and anyone not in the centre is blown back.",

@@ -3,7 +3,7 @@
 // own smaller file; the code itself is unchanged.
 import { SPRINT, STRIKE_RULES, clampStrike, isPlainStrike, ownsAbility, savedStrikes, strikeEffects } from "../engine/abilities.js";
 import { Combat, diceText, fmt, rocketFlightSeconds } from "../engine/combat.js";
-import { ACTIONS, CONFIG, GUN_RULES, MECH_WEAPONS, ROCKET_RULES, TACKLE_RULES, WEAPONS } from "../engine/config.js";
+import { ACTIONS, CONFIG, GRENADES, GRENADE_RULES, GUN_RULES, MECH_WEAPONS, ROCKET_RULES, TACKLE_RULES, WEAPONS } from "../engine/config.js";
 import { hexCenter, hexDistance } from "../engine/hexgrid.js";
 import { actionTiming, aimSecondsFor, attributeDice, attributeRating, canAim, corePenalty } from "../engine/rules.js";
 import { ammoCount } from "../engine/shop.js";
@@ -616,6 +616,89 @@ export function openRocketPrompt(unitId, hex) {
     },
     onConfirm: () => {
       const result = combat.choose(unitId, { id: "rocket", ...pick });
+      app.sel = null;
+      app.sig = "";
+      if (result && result.ok === false) combat.log(result.error, { kind: "warn" });
+    },
+    onCancel: () => { app.sel = null; app.sig = ""; },
+  });
+}
+
+// Throw Grenade (Jason, 2026-11-29): pick which grenade and how long to cook
+// it (hold it after pulling the pin, so it explodes sooner after it lands).
+// Throw It Back: the grenade on or next to you, half your range, no cooking.
+export function openThrowPrompt(unitId, hex, back = false) {
+  const unit = combat.unit(unitId);
+  const c = unit.character;
+  const option = combat.availableActions(unitId).find((a) => a.id === (back ? "throw-back" : "throw"));
+  if (!option?.enabled) return;
+  const pick = { grenade: option.grenades[0].id, recId: option.grenades[0].recId, targetHex: { col: hex.col, row: hex.row }, cook: 0 };
+  const choiceHTML = back
+    ? (option.grenades.length > 1 ? `<div class="fire-row"><span class="fire-label">Grenade</span><div class="fire-seg" data-nades>${option.grenades.map((g) => `<button type="button" data-rec="${g.recId}">${escapeHtml(g.name)} <small>${fmt(g.left, 1)}s left</small></button>`).join("")}</div></div>` : "")
+    : `<div class="fire-row"><span class="fire-label">Grenade</span><div class="fire-seg" data-nades>${option.grenades.map((g) => `<button type="button" data-nade="${escapeHtml(g.id)}">${escapeHtml(g.name)} <small>×${g.count}</small></button>`).join("")}</div></div>`;
+  const extraHTML = `<div class="fire-controls">
+      ${choiceHTML}
+      ${back ? "" : `<div class="fire-row" data-cook-row><span class="fire-label">Cook it<small>hold it after pulling the pin: it goes off sooner after it lands, harder to throw back. Hold too long and it goes off in your hand.</small></span>
+        <div class="fire-stepper"><button type="button" data-cook="-0.5" aria-label="Cook less">−</button><b data-cooks>0s</b><button type="button" data-cook="0.5" aria-label="Cook more">+</button></div></div>`}
+    </div>
+    <div class="vector-roll-summary" data-fire-summary></div>`;
+  const update = (node) => {
+    const plan = combat.throwPlan(unit, { ...pick, back });
+    node.querySelectorAll("[data-nade]").forEach((b) => b.classList.toggle("on", b.dataset.nade === pick.grenade));
+    node.querySelectorAll("[data-rec]").forEach((b) => b.classList.toggle("on", Number(b.dataset.rec) === pick.recId));
+    const g = GRENADES[back ? option.grenades.find((x) => x.recId === pick.recId)?.id : pick.grenade];
+    const cookRow = node.querySelector("[data-cook-row]");
+    if (cookRow) cookRow.hidden = Boolean(g?.impact);
+    const cooks = node.querySelector("[data-cooks]");
+    if (cooks) cooks.textContent = `${fmt(plan.ok ? plan.cook : pick.cook, 1)}s`;
+    const title = node.querySelector(".vector-roll-head h2");
+    if (title && g) title.textContent = g.name;
+    const sum = node.querySelector("[data-fire-summary]");
+    if (!plan.ok) { sum.innerHTML = `<div class="note">${escapeHtml(plan.error)}</div>`; return; }
+    const top = node.querySelector("[data-prompt-timing]");
+    if (top) top.innerHTML = swRowHTML(plan.timing, `${back ? "Throw It Back" : "Throw Grenade"}${plan.cook ? ` · cook ${fmt(plan.cook, 1)}s` : ""}`);
+    const pf = plan.profile;
+    const t = plan.timing;
+    const line = (a, b) => `<div class="line"><span>${escapeHtml(a)}</span><b>${escapeHtml(b)}</b></div>`;
+    const str = attributeRating(c, "STR");
+    const flight = GRENADE_RULES.flightPerHex * plan.distance;
+    const lands = t.preparation.seconds + t.execution.seconds + flight;
+    const fuseLeft = back ? option.grenades.find((x) => x.recId === pick.recId)?.left ?? 0 : GRENADE_RULES.fuse;
+    const caught = plan.inBlast.length ? plan.inBlast.map((v) => `${combat.unit(v.id).character.name}${v.id === unitId ? " (you!)" : ""} ${Math.round(v.share * 100)}%`).join(" · ") : "no one right now";
+    sum.innerHTML = line("To-Hit", `DEX ${diceText(attributeDice(c, "DEX"))} · keep 2 + Athletics ${c.skills.Athletics || 0}${pf.mods.PRONE ? ` · prone ${pf.mods.PRONE}` : ""}`)
+      + line("Needs", `${pf.targetNumber}+ to land on the hex (6, +1 per 2 hexes: ${plan.distance} away). Miss: it bounces 1 hex (2 if you miss by ${GRENADE_RULES.driftFarMiss}+).`)
+      + line("Range", `${plan.range} hex${plan.range === 1 ? "" : "es"}${back ? " (half, throwing it back)" : ""} · it arcs over people`)
+      + (g.damageDice.length ? line("Damage", `${diceText(g.damageDice)} × ${fmt(1 + 0.1 * str * (str - 1), 1)} STR, rolled once for the whole blast`) : "")
+      + line("Blast now", caught)
+      + line("Effect", g.text)
+      + line("Fuse", g.impact ? "None: it explodes the moment it lands" : `${fmt(fuseLeft, 1)}s from ${back ? "now" : "the pin"} · it lands about ${fmt(lands, 1)}s after you commit${lands >= fuseLeft ? " (it will go off before it lands!)" : `, then ${fmt(fuseLeft - lands, 1)}s until it explodes`}`)
+      + line("Timing", `Prep ${fmt(t.preparation.seconds, 2)}s · Exec ${fmt(t.execution.seconds, 2)}s · Rec ${fmt(t.recovery.seconds, 2)}s = ${fmt(t.total, 1)}s`);
+  };
+  openPrompt({
+    kind: "attack",
+    key: `attack:${unitId}`,
+    kicker: back ? "Throw It Back" : "Throw Grenade",
+    title: back ? option.grenades[0].name : option.grenades[0].name,
+    timingHTML: "",
+    target: `Target: hex ${hex.col + 1}, ${hex.row + 1}`,
+    lines: [],
+    extraHTML,
+    option: null,
+    confirmLabel: back ? "Throw it back!" : "Throw!",
+    cancelLabel: "Cancel",
+    onMount: (node) => {
+      node.querySelector(".fire-controls").addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (!b || b.disabled) return;
+        if (b.dataset.nade) pick.grenade = b.dataset.nade;
+        if (b.dataset.rec) pick.recId = Number(b.dataset.rec);
+        if (b.dataset.cook) pick.cook = Math.max(0, Math.min(GRENADE_RULES.maxCook, pick.cook + Number(b.dataset.cook)));
+        update(node);
+      });
+      update(node);
+    },
+    onConfirm: () => {
+      const result = combat.choose(unitId, { id: back ? "throw-back" : "throw", ...pick });
       app.sel = null;
       app.sig = "";
       if (result && result.ok === false) combat.log(result.error, { kind: "warn" });

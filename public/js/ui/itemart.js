@@ -214,6 +214,13 @@ const DRAW = {
   "beanbag-riot-gun": (p) => longGunArt(p, { L: 6, R: 112, Y: 36, body: 28, stock: "solid", mag: "tube", fat: true, pump: true }),
   "hand-cannon": (p) => pistolArt(p, { L: 18, R: 110, H: 20, T: 26, gripW: 23, gripFront: 52, gripBottom: 86, brake: true, flutes: true, serrations: 6 }),
   "ammo-hvy": () => ammoBox("HVY ×30", "#3f3f46", "#52525b"),
+  // Grenades (2026-11-29).
+  "frag-grenade": () => grenadeArt({ body: "#4d5d2f", dark: "#2f3a1c", shape: "egg", grid: true }),
+  "impact-grenade": () => grenadeArt({ body: "#b91c1c", dark: "#7f1d1d", shape: "egg", band: "#fbbf24", label: "IMPACT" }),
+  incendiary: () => grenadeArt({ body: "#ea580c", dark: "#9a3412", shape: "can", band: "#111827", label: "🔥" }),
+  flashbang: () => grenadeArt({ body: "#e5e7eb", dark: "#9ca3af", shape: "can", band: "#2563eb", holes: true }),
+  "cluster-grenade": () => grenadeArt({ body: "#27272a", dark: "#09090b", shape: "egg", band: "#facc15", cluster: true }),
+  "concussion-grenade": () => grenadeArt({ body: "#1e3a8a", dark: "#172554", shape: "can", band: "#e5e7eb", label: "CONC" }),
   machete: (p) => bladeArt(p, { length: 66, wide: 11, clip: false }),
   "ammo-rev": () => ammoBox("REV ×12", "#5b3a1e", "#7c4a26"),
   "ammo-smg": () => ammoBox("SMG ×50", "#1f2937", "#374151"),
@@ -482,6 +489,24 @@ function bladeArt(p, { length = 52, wide = 8, clip = true } = {}) {
     <rect x="${hx}" y="${y - 5}" width="${bx - hx - 4}" height="11" rx="4" fill="${p.fill}"/>
     ${[0, 1, 2, 3].map((i) => `<path d="M${hx + 5 + i * 6} ${y - 4}v9" stroke="${p.dark}" stroke-width="1.4" opacity=".6"/>`).join("")}
     <circle cx="${hx + 3}" cy="${y + 0.5}" r="2" fill="#9aa4b2"/>`);
+}
+
+// A grenade: an egg (frag) or a can (incendiary, flash, concussion) with
+// its spoon, pin and ring, and a coloured band or label.
+function grenadeArt({ body, dark, shape = "egg", band = null, label = "", grid = false, holes = false, cluster = false }) {
+  const can = shape === "can";
+  const bodySvg = can
+    ? `<rect x="44" y="34" width="32" height="44" rx="6" fill="${body}"/><rect x="44" y="34" width="9" height="44" rx="4" fill="#fff" opacity=".18"/>`
+    : `<ellipse cx="60" cy="58" rx="19" ry="23" fill="${body}"/><ellipse cx="53" cy="50" rx="5" ry="9" fill="#fff" opacity=".18"/>`;
+  const gridSvg = grid ? [44, 52, 60, 68].map((y) => `<path d="M43 ${y}h34" stroke="${dark}" stroke-width="1.6" opacity=".7"/>`).join("") + [50, 60, 70].map((x) => `<path d="M${x} 37v42" stroke="${dark}" stroke-width="1.6" opacity=".7"/>`).join("") : "";
+  const bandSvg = band ? `<rect x="${can ? 44 : 42}" y="${can ? 50 : 54}" width="${can ? 32 : 36}" height="7" fill="${band}"/>` : "";
+  const holeSvg = holes ? [40, 52, 64].map((y) => [52, 60, 68].map((x) => `<circle cx="${x}" cy="${y + 6}" r="1.8" fill="${dark}"/>`).join("")).join("") : "";
+  const clusterSvg = cluster ? [[52, 66], [60, 70], [68, 66]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.4" fill="#facc15" opacity=".85"/>`).join("") : "";
+  const labelSvg = label ? `<text x="60" y="${can ? 70 : 72}" text-anchor="middle" font-family="Arial Black, Arial" font-weight="900" font-size="${label.length > 2 ? 6 : 10}" fill="#fff">${label}</text>` : "";
+  return svg("", `${shadow(60, 22)}${bodySvg}${gridSvg}${bandSvg}${holeSvg}${clusterSvg}${labelSvg}
+    <rect x="53" y="26" width="14" height="10" rx="2" fill="#6b7280"/>
+    <path d="M67 28q12 2 12 20" fill="none" stroke="#9ca3af" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="48" cy="26" r="6" fill="none" stroke="#d4af37" stroke-width="2"/><path d="M53 29h4" stroke="#d4af37" stroke-width="2"/>`);
 }
 
 // The picture for a catalog item in a colour (defaults to its first colour).

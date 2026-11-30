@@ -535,6 +535,26 @@ export class HexMap {
       const p = { x: w.a.x, y: w.a.y - this.liftAt(w.a) };
       const q = { x: w.b.x, y: w.b.y - this.liftAt(w.b) };
       const at = (t) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
+      // Explosions blow holes: the wall is drawn around them, with rubble at the edges.
+      const holes = Object.values(opened).filter((v) => v && typeof v === "object" && Number.isFinite(v.r));
+      if (holes.length && w.type !== "open") {
+        let pieces = [[0, 1]];
+        const dx = w.b.x - w.a.x, dy = w.b.y - w.a.y;
+        const aa = dx * dx + dy * dy;
+        for (const h of holes) {
+          const fx = w.a.x - h.x, fy = w.a.y - h.y;
+          const bb = 2 * (fx * dx + fy * dy), cc = fx * fx + fy * fy - h.r * h.r;
+          const disc = bb * bb - 4 * aa * cc;
+          if (disc <= 0) continue;
+          const t1 = (-bb - Math.sqrt(disc)) / (2 * aa), t2 = (-bb + Math.sqrt(disc)) / (2 * aa);
+          pieces = pieces.flatMap(([s, e]) => (t2 <= s || t1 >= e ? [[s, e]] : [[s, Math.max(s, t1)], [Math.min(e, t2), e]].filter(([x, y]) => y - x > 0.001)));
+          for (const t of [t1, t2]) if (t > 0 && t < 1) { const r = at(t); svg += `<circle class="rubble" cx="${r.x.toFixed(1)}" cy="${r.y.toFixed(1)}" r="3.6"/>`; }
+        }
+        if (pieces.length !== 1 || pieces[0][0] !== 0 || pieces[0][1] !== 1) {
+          for (const [s, e] of pieces) svg += line(w.type === "door" ? "door" : "wall", at(s), at(e));
+          continue;
+        }
+      }
       if (w.type === "wall") svg += line("wall", p, q);
       else if (w.type === "open") svg += `<circle class="post" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.2"/><circle class="post" cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="3.2"/>`; // a gap between posts
       else if (w.type === "door" && opened[w.id]) {
@@ -674,9 +694,33 @@ export class HexMap {
     this.lineLayer.after(this.coneEl);
   }
 
-  render(units, now, { selectedId = null, preview = null, frameAll = false, pickAround = null, openedDoors = {}, mechs = [], cone = null } = {}) {
+  // Live grenades lying on the map (💣) and hexes burning from an Incendiary.
+  renderGrenades(grenades, burning) {
+    const key = `${grenades.map((g) => `${g.id}:${g.hex.col},${g.hex.row}`).join(";")}#${burning.map((b) => b.hexes.map((h) => `${h.col},${h.row}`).join(",")).join(";")}`;
+    if (key === this.grenadeKey) return;
+    this.grenadeKey = key;
+    this.grenadeEl?.remove();
+    this.grenadeEl = null;
+    if (!grenades.length && !burning.length) return;
+    const g = el("g", { class: "grenade-layer" });
+    for (const b of burning) for (const h of b.hexes) {
+      const c = this.lifted(hexCenter(this.board, h));
+      g.append(el("circle", { class: "burning-hex", cx: c.x.toFixed(1), cy: c.y.toFixed(1), r: (this.board.radius * 0.78).toFixed(1) }));
+    }
+    grenades.forEach((n, i) => {
+      const c = this.lifted(hexCenter(this.board, n.hex));
+      const t = el("text", { class: "grenade-mark", x: (c.x + this.board.radius * 0.45 + i * 3).toFixed(1), y: (c.y + this.board.radius * 0.5).toFixed(1) });
+      t.textContent = "💣";
+      g.append(t);
+    });
+    this.lineLayer.after(g);
+    this.grenadeEl = g;
+  }
+
+  render(units, now, { selectedId = null, preview = null, frameAll = false, pickAround = null, openedDoors = {}, mechs = [], cone = null, grenades = [], burning = [] } = {}) {
     this.renderMechs(mechs);
     this.renderCone(cone);
+    this.renderGrenades(grenades, burning);
     const piloting = new Map(mechs.filter((m) => m.pilotId).map((m) => [m.pilotId, m]));
     const dt = Math.min(0.1, (now - (this.lastRender ?? now)) / 1000);
     this.renderWalls(openedDoors);
