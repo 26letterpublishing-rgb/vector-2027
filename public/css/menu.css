@@ -435,3 +435,9 @@ body.reduced .menu-backdrop, body.reduced .cover { animation: none; }
 .qc-compose input[type=number] { width: 64px; }
 .qc-compose input[data-qc="name"] { width: 120px; }
 @media (max-width: 600px) { .qc-dock { left: 8px; bottom: 8px; } .story-ch-tools { margin-left: 0; } }
+
+/* Character creation, Skills step: the count after the heading (Jason, 2026-11-29). */
+.skill-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.skill-head h1 { margin: 0; }
+.skill-count { font: 800 30px/1 var(--mono); color: #ff3fa4; text-shadow: 0 0 12px rgba(255, 63, 164, .55); }
+.skill-head .skill-next { width: auto; padding: 8px 22px; }

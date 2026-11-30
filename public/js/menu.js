@@ -388,7 +388,10 @@ function wizardHTML() {
       <div class="choice-grid">${CLASSES.map((c) => `<button type="button" class="choice ${w.className === c ? "on" : ""}" data-class="${c}">${escapeHtml(c)}<small class="choice-sub">${escapeHtml(CLASS_TEXT[c] || "")}</small></button>`).join("")}</div>`;
   } else if (w.step === 3) {
     const left = STARTING_SKILLS - w.skills.length;
-    body = `<h1>Choose ${STARTING_SKILLS} Skills</h1><p class="fine">The four things you can already do. Each starts at Level 2 and reveals or raises an Attribute on your sheet. ${left ? `<b>${left} to go.</b>` : "<b>All four chosen.</b>"}</p>
+    // The count right after the heading, big and magenta; once all four are
+    // picked it becomes a second Next button (Jason, 2026-11-29).
+    const count = left ? `<span class="skill-count" aria-live="polite">${w.skills.length}/${STARTING_SKILLS}</span>` : `<button class="menu-btn primary skill-next" data-wiz="next" type="button">Next</button>`;
+    body = `<div class="skill-head"><h1>Choose ${STARTING_SKILLS} Skills</h1>${count}</div><p class="fine">The four things you can already do. Each starts at Level 2 and reveals or raises an Attribute on your sheet.</p>
       <div class="skill-grid">${ALL_SKILLS.map((s) => {
         const i = w.skills.indexOf(s);
         const full = i < 0 && !left;
