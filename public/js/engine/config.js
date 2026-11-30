@@ -135,6 +135,9 @@ export const GUN_RULES = {
   // Sniper rifles (Jason, 2026-11-29): flat −5 against anyone closer than
   // the rifle's minimum range.
   tooCloseToHit: -5,
+  // Same hex (Jason, 2026-11-29: "a minor -1 to hit with firearms on same
+  // hex"). A gun with sameHexOk (the Bullpup Rifle) skips it.
+  sameHexToHit: -1,
 };
 
 // Armor mid-fight (Jason, 2026-11-28): "putting on or taking off armor
@@ -364,7 +367,7 @@ export const WEAPONS = {
   }),
   "bullpup-rifle": gun("bullpup-rifle", "Bullpup Rifle", {
     type: "Rifle", ammo: "RFL", toHit: 2, range: 8, aimBonus: 2, damageDice: [6], magazine: 30,
-    reloadFactor: 1.5, phases: PISTOL_PHASES(3.5, 1, 1.5), special: "Compact: no penalty on your own hex. Reloads 50% slower.",
+    reloadFactor: 1.5, sameHexOk: true, phases: PISTOL_PHASES(3.5, 1, 1.5), special: "Compact: no −1 for firing at someone on your own hex. Reloads 50% slower.",
   }),
   "brush-gun-lever-rifle": gun("brush-gun-lever-rifle", "Brush Gun Lever Rifle", {
     type: "Rifle", ammo: "RFL", toHit: 0, range: 7, aimBonus: 2, damageDice: [8], magazine: 8,

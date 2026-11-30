@@ -1317,7 +1317,10 @@ export class Combat {
     // against a target exactly 1 hex away (not rockets, not Mech weapons).
     const point = Math.round(distance) === 1 && !w.splash && (w.skill || "Firearms") === "Firearms" ? GUN_RULES.pointBlankToHit : 0;
     if (point) mods.POINT = point;
-    return { ...base, extraDice: aimDice(character, aims), aims, range, high, burst: Boolean(burstHit), modifier: w.toHit + aim + hand - range + Math.max(0, high) + burstHit + lowTarget + braced + point + (row?.toHit || 0) + tooClose, mods };
+    // Same hex: −1 for a Firearms gun (not the Bullpup Rifle).
+    const crowded = Math.round(distance) === 0 && !w.splash && !w.sameHexOk && (w.skill || "Firearms") === "Firearms" ? GUN_RULES.sameHexToHit : 0;
+    if (crowded) mods.SAME = crowded;
+    return { ...base, extraDice: aimDice(character, aims), aims, range, high, burst: Boolean(burstHit), modifier: w.toHit + aim + hand - range + Math.max(0, high) + burstHit + lowTarget + braced + point + (row?.toHit || 0) + tooClose + crowded, mods };
   }
 
   // Katana: To-Hit DEX + Melee + the blade's +2 (+ high ground); damage its
@@ -2100,6 +2103,7 @@ export class Combat {
         if (pf.mods.PRONE) parts.push(`prone target ${signed(pf.mods.PRONE)}`);
         if (pf.mods.BRACE) parts.push(`fired prone ${signed(pf.mods.BRACE)}`);
         if (pf.mods.POINT) parts.push(`point blank (1 hex) ${signed(pf.mods.POINT)}`);
+        if (pf.mods.SAME) parts.push(`same hex ${signed(pf.mods.SAME)}`);
         if (pf.mods.SPREAD) parts.push(`spread (${pf.distance} away) ${signed(pf.mods.SPREAD)}`);
         if (pf.mods.CLOSE && !pf.close) parts.push(`too close (minimum range) ${signed(pf.mods.CLOSE)}`);
         if (pf.auto) parts.push(`Full Auto burst ${pf.burstNo}/${pf.bursts}`);

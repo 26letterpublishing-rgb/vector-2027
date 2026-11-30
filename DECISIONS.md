@@ -2689,3 +2689,9 @@ Jason: "Yes, start Phase 1."
   waits for Disarm. The Moonclip's "reloading needs your other hand free" isn't
   enforced. The Bullpup Rifle's "no penalty on your own hex" does nothing
   yet: guns have no same-hex penalty (question for Jason).
+
+## Same hex: −1 To-Hit for firearms (2026-11-29, Jason)
+Jason: "Let's have a minor -1 to hit with firearms on same hex." Every gun
+that uses Firearms gets −1 against someone on your own hex
+(`GUN_RULES.sameHexToHit`), shown as "same hex". Not the Rocket Launcher or
+Mech weapons (Ordnance). The Bullpup Rifle's Compact rule skips it.

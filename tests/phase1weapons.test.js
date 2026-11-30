@@ -135,3 +135,10 @@ test("the Standard-Issue Knife and the Machete are sheathed blades", () => {
   assert.deepEqual(WEAPONS["standard-knife"].damageDice, [6]);
   assert.equal(WEAPONS.machete.critExtra, 1.5);
 });
+
+test("same hex: −1 To-Hit for firearms, except the Bullpup Rifle", () => {
+  assert.equal(profile("m2911", { distance: 0 }).mods.SAME, -1);
+  assert.equal(profile("m2911", { distance: 1 }).mods.SAME, undefined);
+  assert.equal(profile("bullpup-rifle", { distance: 0 }).mods.SAME, undefined);
+  assert.equal(profile("rocket-launcher", { distance: 0 }).mods.SAME, undefined);
+});
