@@ -88,3 +88,21 @@ test("placeholder names read back from their ids", () => {
   assert.equal(abilityInfo("ph:race:nordic-flaxen:15").name, "Nordic Flaxen Race · Powerful 4");
   assert.equal(abilityInfo("ph:race:nordic-flaxen:16").kind, null);
 });
+
+test("Commons halve when the Mid-game tier opens (Class 4 -> 2, Race 2 -> 1); Rares keep theirs", () => {
+  const c = fresh({ testPools: true });
+  const pools = heritagePools(c);
+  const tierOf = (pool, tier) => pools.filter((e) => e.pool === pool && e.tier === tier);
+  const ballsOf = (id) => lottery(c).find((e) => e.id === id)?.balls;
+  const [cc, rc] = [tierOf("class", "common"), tierOf("race", "common")];
+  const [cr, rr] = [tierOf("class", "rare"), tierOf("race", "rare")];
+  own(c, cr.slice(0, 3).map((e) => e.id));
+  assert.equal(ballsOf(cc[0].id), 4);
+  own(c, [cr[3].id]); // 4 Class owned: the Class Mid-game opens
+  assert.equal(ballsOf(cc[0].id), 2);
+  assert.equal(ballsOf(cr[4].id), 2);
+  assert.equal(ballsOf(rc[0].id), 2); // Race counts its own
+  own(c, rr.slice(0, 2).map((e) => e.id)); // 2 Race owned
+  assert.equal(ballsOf(rc[0].id), 1);
+  assert.equal(ballsOf(rr[2].id), 1);
+});

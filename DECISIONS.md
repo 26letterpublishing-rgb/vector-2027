@@ -3325,3 +3325,9 @@ rerolls still work.
   Placeholders in Level Up Endless are named by tier ("Drone Shepherd Class ·
   Mid-game 3"); Powerful ones are chained to a Common (3 Class, 2 Race) or
   need an Attribute Rating of 8.
+- **Commons fade** (Jason, same day: weaker ones should "loose balls after 8
+  so that they become more rare later on"; answers: timed by the Mid-game
+  unlock, not Milestone 8; only the Common tier). When a pool's Mid-game opens
+  (4 Class / 2 Race Abilities owned), its Commons halve: Class 4 → 2 balls,
+  Race 2 → 1. Rares keep theirs. Each pool counts its own (Race Abilities
+  don't fade Class Commons). Never below 1 ball (`heritageBalls`).

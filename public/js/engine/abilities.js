@@ -457,7 +457,7 @@ export function hasAbility(character, kind, attr) {
 // bit more rare, 5 that wouldn't show up until around milestone 10, and 5
 // that are powerful but unlocked through chains or attribute ratings"):
 //
-//   tier     Class: n x balls   Race: n x balls   joins the lottery
+//   tier     Class: n x balls   Race: n x balls   joins the lottery (Commons halve when the Mid-game opens)
 //   common       5 x 4              4 x 2          from the start
 //   rare         5 x 2              3 x 1          from the start
 //   mid          5 x 2              4 x 1          once you own 4 Class (2 Race) Abilities
@@ -475,7 +475,15 @@ export const TIER_BALLS = { class: { common: 4, rare: 2, mid: 2, power: 1 }, rac
 export const MID_OPENS = { class: 4, race: 2 }; // owned Abilities of that pool
 export const CLASS_ABILITIES = {};
 export const RACE_ABILITIES = {};
-export const heritageBalls = (e) => e.balls ?? TIER_BALLS[e.pool]?.[e.tier || "common"] ?? 1;
+// Commons halve once the Mid-game tier opens (Jason, 2026-11-30: weaker
+// ones "loose balls after 8 so that they become more rare later on"; timed
+// by the Mid-game unlock, not the Milestone count; only Common). Class 4 -> 2,
+// Race 2 -> 1; never below 1.
+export function heritageBalls(e, character = null) {
+  const base = e.balls ?? TIER_BALLS[e.pool]?.[e.tier || "common"] ?? 1;
+  const faded = (e.tier || "common") === "common" && character && ownedFromPool(character, e.pool) >= MID_OPENS[e.pool];
+  return faded ? Math.max(1, Math.floor(base / 2)) : base;
+}
 
 // Placeholders for Level Up Endless only (character.testPools): the planned
 // tier sizes, so the split can be watched before the real Abilities are
@@ -584,7 +592,7 @@ function fullLottery(character) {
     if (balls > 0) list.push({ id, balls });
   }
   for (const e of heritagePools(character)) {
-    if (!ownsAbility(character, e.id) && heritageOpen(character, e)) list.push({ id: e.id, balls: heritageBalls(e) });
+    if (!ownsAbility(character, e.id) && heritageOpen(character, e)) list.push({ id: e.id, balls: heritageBalls(e, character) });
   }
   return list;
 }
