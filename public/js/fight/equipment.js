@@ -6,7 +6,7 @@ import { ARMOR_SLOTS, SLOT_NAMES, armorTrack } from "../engine/armor.js";
 import { Combat } from "../engine/combat.js";
 import { ARMOR_RULES, ATTACHMENTS, ATTACHMENT_FITS, MAX_ATTACHMENTS, WEAPONS } from "../engine/config.js";
 import { clockMs, formatCountdown } from "../engine/playclock.js";
-import { CARRY_SLOTS, HOLSTER_NAMES, attachTo, attachmentsOf, catalogItem, deliverDue, detachFrom, gunStatsOf, holsteredGuns, placeOrder, primeAction, primeBill, slotFits, wearItem, wornArmor, wornItems } from "../engine/shop.js";
+import { CARRY_SLOTS, HOLSTER_NAMES, needsRepair, repairCost, repairItem, attachTo, attachmentsOf, catalogItem, deliverDue, detachFrom, gunStatsOf, holsteredGuns, placeOrder, primeAction, primeBill, slotFits, wearItem, wornArmor, wornItems } from "../engine/shop.js";
 import { armorChipsHTML, cartMartArt, cartMartError, cartMartLogoSVG, cartMartOrderPlaced, cartMartPrimeDone, cartMartRefresh, cartMartWordmark, openCartMart, showDroneDelivery } from "../ui/cartmart.js";
 import { escapeHtml } from "../ui/history.js";
 import { confirmBox, showNotice } from "../ui/playerui.js";
@@ -96,6 +96,17 @@ export function changeArmor(slot, uid) {
   if (busy) { combat.log(busy, { kind: "warn" }); return; }
   if (c && wearItem(c, slot, uid).ok) { app.sig = ""; renderSheet(); }
 }
+// Repairs (Jason): pay 25%, a drone swaps it for a new one (normal delivery).
+export function repairGear(uid) {
+  if (!canChangeArmor()) return;
+  if (fightingUnit()) { showNotice("Between fights", "Repairs happen between fights.", "#ffcf42"); return; }
+  if (guest) { lobbyClient.equip(null, null, { repair: uid }); return; }
+  const c = sheetUnit()?.character;
+  const result = c ? repairItem(c, uid, shopClockMs() ?? Date.now(), exploreShop() ? { fixedDeliveryMs: EXPLORE_DELIVERY_MS } : {}) : { ok: false, error: "No character." };
+  if (!result.ok) { showNotice("Couldn't repair it", result.error, "#ff3fa4"); return; }
+  showNotice("Repair ordered", `A Cart Mart drone took it away. A new one is on its way (${result.cost} Karma).`, "#3ee0b8");
+  refreshEquipment();
+}
 // Gun attachments: on or off between fights (Jason: "attached to or taken
 // off ... out of combat").
 export function changeAttachment(uid, id, remove = false) {
@@ -116,6 +127,15 @@ export function fightEquip(playerId, message) {
   if (!rc) return host.toPlayers({ type: "shop-error", text: "No character found for you." }, playerId);
   const unitId = Object.keys(ENCOUNTER.seats || {}).find((u) => ENCOUNTER.seats[u] === playerId);
   const unit = unitId && combat.unit(unitId);
+  // Repairs: between fights only.
+  if (message.repair) {
+    if (unit && combat.state.status === "running") return host.toPlayers({ type: "shop-error", text: "Repairs happen between fights." }, playerId);
+    const r = repairItem(rc, message.repair, clockMs(playClock));
+    if (!r.ok) return host.toPlayers({ type: "shop-error", text: r.error }, playerId);
+    writeRoster(roster);
+    mirrorShop(playerId, rc);
+    return host.toPlayers({ type: "shop-update", character: playerViewOf(rc) }, playerId);
+  }
   // Attachments: between fights only.
   if (message.attach) {
     if (unit && combat.state.status === "running") return host.toPlayers({ type: "shop-error", text: "Attachments go on or come off between fights." }, playerId);
@@ -165,7 +185,7 @@ export function equipmentHTML(c) {
     const i = worn[slot];
     return `<div class="equip-slot ${i ? "on" : ""}"><span class="equip-slot-name">${SLOT_NAMES[slot]}</span>
       ${i ? `${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><span class="cm-pts">${armorChipsHTML(i.points, { broken: true })}</span></span>
-        ${unlocked ? `<button type="button" class="chip-btn" data-unwear="${slot}">Take off</button>` : ""}`
+        ${unlocked ? `<button type="button" class="chip-btn" data-unwear="${slot}">Take off</button>` : ""}${i ? repairBtn(i) : ""}`
         : `<span class="equip-empty">nothing worn</span>`}</div>`;
   };
   const track = armorTrack(wornArmor(view));
@@ -176,7 +196,9 @@ export function equipmentHTML(c) {
   // Holsters: two hips. Guns go in here to be drawn in a fight.
   const holstered = holsteredGuns(view);
   const holsteredUids = new Set(Object.values(holstered).map((i) => i.uid));
-  const magText = (i) => { const w = gunStatsOf(i); return !w ? "" : w.kind === "melee" ? `Melee · ${w.hands === 2 ? "two hands" : "one or two hands"}` : `${w.ammo} · ${i.mag || 0}/${w.magazine} loaded${w.hands === 2 ? " · two hands" : ""}`; };
+  const magText = (i) => { const w = gunStatsOf(i); return !w ? "" : `${i.broken ? "⚠️ BROKEN · " : ""}${w.kind === "melee" ? `Melee · ${w.hands === 2 ? "two hands" : "one or two hands"}` : `${w.ammo} · ${i.mag || 0}/${w.magazine} loaded${w.hands === 2 ? " · two hands" : ""}`}`; };
+  // Repairs: a Repair button on anything broken (between fights).
+  const repairBtn = (i) => (unlocked && !fightingUnit() && needsRepair(i) ? `<button type="button" class="chip-btn repair" data-repair="${escapeHtml(i.uid)}" title="A drone takes it away; a new one arrives like a fresh order">🔧 Repair · ${repairCost(i)} Karma</button>` : "");
   // Gun attachments (2026-11-29): what's on, and buttons to add or remove
   // one (between fights only).
   const owned = attachmentsOf(view);
@@ -199,7 +221,7 @@ export function equipmentHTML(c) {
     const i = holstered[slot];
     return `<div class="equip-slot ${i ? "on" : ""}"><span class="equip-slot-name">${HOLSTER_NAMES[slot]}</span>
       ${i ? `${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${magText(i)}${inUse(i.uid) ? " · in hand" : ""}</small>${attHTML(i)}</span>
-        ${unlocked && !inUse(i.uid) ? `<button type="button" class="chip-btn" data-unwear="${slot}">Take out</button>` : ""}`
+        ${unlocked && !inUse(i.uid) ? `<button type="button" class="chip-btn" data-unwear="${slot}">Take out</button>` : ""}${repairBtn(i)}`
         : `<span class="equip-empty">${slot === "back" ? "empty strap" : slot === "sheath" ? "empty sheath" : "empty holster"}</span>`}</div>`;
   };
   // Where a weapon would go: a free hip for pistols, the back strap for long
@@ -210,9 +232,9 @@ export function equipmentHTML(c) {
   const CARRY_WORD = { holster: "Holster", back: "Sling on back", sheath: "Sheathe" };
   const spareRow = (i) => CARRY_WORD[i.slot]
     ? `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${{ holster: "Hip holster", back: "Back strap", sheath: "Sheath" }[i.slot]} · ${magText(i)}</small>${attHTML(i)}</span>
-      ${unlocked && freeSlotFor(i) ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${freeSlotFor(i)}">${CARRY_WORD[i.slot]}</button>` : ""}</div>`
+      ${unlocked && freeSlotFor(i) ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${freeSlotFor(i)}">${CARRY_WORD[i.slot]}</button>` : ""}${repairBtn(i)}</div>`
     : `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${i.mech ? mechText(i) : SLOT_NAMES[i.slot]}</small>${i.mech ? "" : `<span class="cm-pts">${armorChipsHTML(i.points, { broken: true })}</span>`}</span>
-    ${unlocked ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${i.slot}">${i.mech ? "Pilot" : "Wear"}</button>` : ""}</div>`;
+    ${unlocked ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${i.slot}">${i.mech ? "Pilot" : "Wear"}</button>` : ""}${repairBtn(i)}</div>`;
   // Mech (Jason, 2026-11-29): the one you wear is the one you start a fight in.
   const mechItem = items.find((i) => i.uid && i.uid === view.worn?.mech);
   const mechRow = `<div class="equip-slot ${mechItem ? "on" : ""}"><span class="equip-slot-name">Mech</span>

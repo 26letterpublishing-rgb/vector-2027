@@ -128,3 +128,22 @@ test("Masterwork Nodachi: reach 2, Iaido +3 and no draw time", () => {
   assert.equal(plan.profile.mods.IAIDO, 3);
   assert.ok(!plan.timing.preparation.causes.some((c) => /Draw/.test(c)));
 });
+
+test("Repairs: 25% of the price, the broken one goes, a new one is ordered", async () => {
+  const { repairItem, needsRepair } = await import("../public/js/engine/shop.js");
+  const c = makeDuelFighter({ id: "a", name: "A", team: "pc", rating: 3 });
+  give(c, [{ id: "featherweight-magnum", qty: 1 }, { id: "kevlar-vest", qty: 1 }]);
+  const gun = c.items.find((i) => i.weapon === "featherweight-magnum");
+  c.karma = 1000;
+  assert.equal(repairItem(c, gun.uid, 0).ok, false, "not broken");
+  gun.broken = true;
+  assert.equal(needsRepair(gun), true);
+  const r = repairItem(c, gun.uid, 0);
+  assert.equal(r.ok, true);
+  assert.equal(r.cost, 80, "25% of 320");
+  assert.equal(c.karma, 920);
+  assert.ok(!c.items.includes(gun));
+  deliverDue(c, 1e12);
+  const fresh = c.items.find((i) => i.weapon === "featherweight-magnum");
+  assert.ok(fresh && !fresh.broken, "a new one arrives");
+});

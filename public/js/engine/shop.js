@@ -605,6 +605,37 @@ export function detachFrom(character, gunUid, id) {
   return { ok: true };
 }
 
+// ---- Repairs ----
+export const REPAIR_SHARE = 0.25;
+export const needsRepair = (item) => Boolean(item?.uid && (item.broken || (item.points || []).some((p) => p.broken)));
+export const repairCost = (item) => { const cat = item && catalogItem(item.catalogId); return cat ? Math.ceil(cat.price * REPAIR_SHARE) : null; };
+export function repairItem(character, uid, nowMs, opts = {}) {
+  const item = (character?.items || []).find((i) => i.uid === uid);
+  const cat = item && catalogItem(item.catalogId);
+  if (!item || !cat) return { ok: false, error: "That can't be repaired." };
+  if (!needsRepair(item)) return { ok: false, error: `The ${item.name} isn't broken.` };
+  const cost = repairCost(item);
+  if ((character.karma || 0) < cost) return { ok: false, error: `A repair costs ${cost} Karma; you have ${character.karma || 0}.` };
+  character.karma -= cost;
+  for (const s of Object.keys(character.worn || {})) if (character.worn[s] === uid) delete character.worn[s];
+  // Attachments come off and go back with your items.
+  for (const a of item.attachments || []) {
+    const stack = character.items.find((i) => i.attachment === a && !i.uid);
+    if (stack) stack.amount += 1;
+    else character.items.push({ kind: "Item", catalogId: `att-${a}`, name: ATTACHMENTS[a].name, amount: 1, attachment: a });
+  }
+  character.items = character.items.filter((i) => i !== item);
+  const prime = Boolean(character.prime);
+  const order = {
+    id: `rep-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+    lines: [{ id: cat.id, name: cat.name, qty: 1, color: item.color || null }],
+    total: cost, placedAt: nowMs, arriveAt: nowMs + (opts.fixedDeliveryMs ?? deliveryMs(cat.deliverySeconds, prime)), repair: true,
+    ...(prime ? { prime: true } : {}),
+  };
+  (character.orders ||= []).push(order);
+  return { ok: true, order, cost };
+}
+
 // Grenades carried: { id: count }.
 export function grenadesOf(character) {
   const out = {};
