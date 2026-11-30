@@ -8,7 +8,7 @@ import { checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, corePenalty, exertionMax, rollingDice } from "../engine/rules.js";
 import { newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT } from "../engine/abilities.js";
 import { openVendingMachine } from "./vending.js";
-import { abilityIcon } from "./abilityicons.js";
+import { abilityIcon, cardIcon } from "./abilityicons.js";
 import { ATTRIBUTE_COLORS, abilityColor } from "./attrcolors.js";
 import { spinDice } from "./die3d.js";
 import { sound } from "./sound.js";
@@ -132,7 +132,7 @@ export function showInsightCard(character, level, onDone = () => {}) {
       <div class="confetti" aria-hidden="true">${confetti}</div>
       <div class="celebrate-card">
         <h2 class="burst-title">${letters}</h2>
-        <div class="brain-stage">${BRAIN_SVG}</div>
+        <div class="brain-stage">${cardIcon("unlock-insight", color, BRAIN_SVG)}</div>
         <div class="attr-title"><span class="attr-name">${escapeHtml(level.name)}</span> <span class="attr-key">INT ${level.int}</span></div>
         <p class="attr-text">${escapeHtml(level.text)}</p>
         <p class="tagline">Look for it on your character sheet.</p>
@@ -308,13 +308,13 @@ export function showAimingCard(character, onDone = () => {}) {
       <div class="celebrate-card">
         <h2 class="burst-title">${letters}</h2>
         <div class="attr-title"><span class="attr-name">Aim</span> <span class="attr-key">PER 4</span></div>
-        <svg class="aim-scope" viewBox="-60 -60 120 120" aria-hidden="true">
+        ${cardIcon("unlock-aiming", color, `<svg class="aim-scope" viewBox="-60 -60 120 120" aria-hidden="true">
           <circle r="44" fill="none" stroke="${color}" stroke-width="2" opacity=".35"/>
           <circle r="28" fill="none" stroke="${color}" stroke-width="2" opacity=".55"/>
           <circle r="12" fill="${color}" opacity=".85"/><circle r="5" fill="#fff"/>
           <g class="aim-cross"><circle r="20" fill="none" stroke="#fff" stroke-width="2.5"/>
             <path d="M0-34V-10M0 10V34M-34 0H-10M10 0H34" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></g>
-        </svg>
+        </svg>`)}
         <p class="tagline">Steady. Breathe. Squeeze.</p>
         <p class="attr-text">${escapeHtml(text)}</p>
         <div class="affects">
@@ -349,7 +349,7 @@ export function showActionUnlockCard(character, info, onDone = () => {}) {
       <div class="celebrate-card">
         <h2 class="burst-title">${letters}</h2>
         <div class="attr-title"><span class="attr-name">${escapeHtml(info.name)}</span> <span class="attr-key">${escapeHtml(info.req)}</span></div>
-        <div class="unlock-art" aria-hidden="true">${info.art || ""}</div>
+        <div class="unlock-art" aria-hidden="true">${cardIcon(info.icon, color, info.art || "")}</div>
         <p class="tagline">${escapeHtml(info.tagline)}</p>
         <p class="attr-text">${escapeHtml(info.text)}</p>
         <div class="affects">${info.affects.map(([k, v]) => `<div><span>${escapeHtml(k)}</span><b>${escapeHtml(v)}</b></div>`).join("")}</div>

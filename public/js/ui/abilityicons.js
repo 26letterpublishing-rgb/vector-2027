@@ -109,3 +109,12 @@ export function abilityIcon(kind, { color = null, rainbow = false, sheen = false
   const glint = sheen && rainbow;
   return `<span class="ab-icon${glint ? " ab-sheen" : ""}"${glint ? ` style="-webkit-mask-image:url('${url}');mask-image:url('${url}')"` : ""} aria-hidden="true">${img}</span>`;
 }
+
+// Unlock cards (Hold, Tackle, Prone, Aiming, Insight) use the same 16-bit
+// look (Jason, 2026-11-30: "i wanted all 'cards' icons to use the 16 bit
+// graphics format"): a greyscale PNG in assets/icons/ tinted in the card's
+// colour. Until its PNG exists, the card keeps its drawing (fallback).
+export function cardIcon(name, color, fallback = "") {
+  if (!ICON_PNGS.has(name)) return fallback;
+  return `<span class="card-icon" aria-hidden="true">${tintedImageHTML(`assets/icons/${name}.png`, color, "ab-icon-img")}</span>`;
+}

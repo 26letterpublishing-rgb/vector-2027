@@ -43,3 +43,9 @@ test("16-bit Ability icons: every icon is a file; unknown kinds use the default"
   assert.doesNotMatch(abilityIcon("ph:class:drone-shepherd:1", { rainbow: true }), /ab-sheen/);
   assert.doesNotMatch(abilityIcon("fusion", { color: "#ff6673", sheen: true }), /ab-sheen/);
 });
+
+test("unlock cards use a 16-bit picture once it exists, else their drawing", async () => {
+  const { cardIcon } = await import("../public/js/ui/abilityicons.js");
+  assert.equal(cardIcon("unlock-not-drawn-yet", "#fff", "<svg/>"), "<svg/>");
+  assert.match(cardIcon("_default", "#fff", "<svg/>"), /card-icon[\s\S]*assets\/icons\/_default\.png/);
+});

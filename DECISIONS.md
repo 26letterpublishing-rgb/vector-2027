@@ -3412,3 +3412,6 @@ rerolls still work.
   tint. No-Attribute icons are tinted Rainbow everywhere, but only Milestone
   cards animate them (the rainbow cycles round every 3 s plus the glint).
   Level Up Endless and the gumball machine show them still.
+
+## Unlock cards use 16-bit pictures too (2026-11-30)
+Jason: "i meant i wanted all 'cards' icons to use the 16 bit graphics format". The HOLD, TACKLE, PRONE, AIMING and INSIGHT UNLOCKED! cards show a greyscale PNG from `assets/icons/` (`unlock-hold`, `unlock-tackle`, `unlock-prone`, `unlock-aiming`, `unlock-insight`), tinted in the card's colour like the Ability icons (`cardIcon` in abilityicons.js). Until a picture exists the card keeps its drawing. The Attribute and Exertion cards (spinning 3D dice) and the Reverence card (its meter) have no icon to replace. The list for Codex is in `Ability Icons/Ability Icon List for Codex.md`.

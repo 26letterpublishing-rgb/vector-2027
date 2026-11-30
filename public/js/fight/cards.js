@@ -173,7 +173,7 @@ export function checkActionUnlocks(c) {
       // Hold (Jason, 2026-11-29): new characters earn it at their first Milestone.
       ok: Boolean(c.holdUnlockedAt) && !c.holdLocked, key: "hold-unlocked",
       info: {
-        key: "hold-unlocked", title: "HOLD UNLOCKED!", name: "Hold", req: "your first Milestone", attr: "REA", art: UNLOCK_ART.hold,
+        key: "hold-unlocked", title: "HOLD UNLOCKED!", name: "Hold", req: "your first Milestone", attr: "REA", art: UNLOCK_ART.hold, icon: "unlock-hold",
         tagline: "Patience is a weapon.",
         text: `When your Decision meter is full, you can Hold instead of acting: you wait at ${CONFIG.holdDecisionPercent}% and let everyone else go first. End the Hold whenever you're ready to choose.`,
         affects: [["Waits at", `${CONFIG.holdDecisionPercent}% Decision`], ["Ends", "when you choose End Hold"], ["Good for", "letting an ally go first, or watching what the enemy does"]],
@@ -183,7 +183,7 @@ export function checkActionUnlocks(c) {
     {
       ok: skillLevel(c, TACKLE_RULES.needsSkill) >= TACKLE_RULES.needsLevel, key: "tackle-unlocked",
       info: {
-        key: "tackle-unlocked", title: "TACKLE UNLOCKED!", name: "Tackle", req: `Brawn ${TACKLE_RULES.needsLevel}`, attr: "STR", art: UNLOCK_ART.tackle,
+        key: "tackle-unlocked", title: "TACKLE UNLOCKED!", name: "Tackle", req: `Brawn ${TACKLE_RULES.needsLevel}`, attr: "STR", art: UNLOCK_ART.tackle, icon: "unlock-tackle",
         tagline: "Hit the deck. Take them with you.",
         text: `When you share a hex with someone, you can Tackle them: STR + Brawn against their DEX + Composure. Win and you both go prone and both your actions are interrupted. Double them and only they go down. If they double you, you go down. They can spend ${TACKLE_RULES.poiseCost} Poise to cancel it.`,
         affects: [["Timing", "2.5s Prep · 2.5s Exec · 3s Rec (shortened like Punch)"], ["Prone", `−${-TACKLE_RULES.proneMeleeDefense} Defense vs Melee · Stand Up (${TACKLE_RULES.standSeconds}s) to move`], ["Damage", "None"]],
@@ -193,7 +193,7 @@ export function checkActionUnlocks(c) {
     {
       ok: attributeRating(c, "DEX") >= PRONE_RULES.unlockDEX, key: "prone-unlocked",
       info: {
-        key: "prone-unlocked", title: "PRONE UNLOCKED!", name: "Prone", req: `DEX ${PRONE_RULES.unlockDEX}`, attr: "DEX", art: UNLOCK_ART.prone,
+        key: "prone-unlocked", title: "PRONE UNLOCKED!", name: "Prone", req: `DEX ${PRONE_RULES.unlockDEX}`, attr: "DEX", art: UNLOCK_ART.prone, icon: "unlock-prone",
         tagline: "Get low. Stay steady.",
         text: `Lie down on purpose in ${PRONE_RULES.dropSeconds} second. Shots from ${PRONE_RULES.gunMinDistance} or more hexes away get ${PRONE_RULES.gunToHit} To-Hit against you, and some guns (like sniper rifles) get a bonus when fired from the ground. Melee attacks get an easier time (−${-TACKLE_RULES.proneMeleeDefense} to your Defense), and you Stand Up (${TACKLE_RULES.standSeconds}s) before moving.`,
         affects: [["Get down", `${PRONE_RULES.dropSeconds}s (counts as Recovery)`], ["Guns from afar", `${PRONE_RULES.gunToHit} To-Hit on you at ${PRONE_RULES.gunMinDistance}+ hexes`], ["Sniper rifles", "a bonus from the ground (on the gun's stats)"]],
