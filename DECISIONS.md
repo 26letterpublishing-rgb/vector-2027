@@ -3207,3 +3207,14 @@ been shown, so a reveal that was missed still gets its card.
 - Fixed: right after a player reloaded mid-fight, their own sheet showed
   everything (as if the GM were looking) until the lobby data arrived; the
   fighter they're seated as now counts as their own.
+
+## Network Profile meters reveal (2026-11-30, Jason)
+"At Vector level 25% the text for finance and all that is still very
+readable ... I'd like the meters to show random levels and by 18% show true
+values. I'd like the glitchy text to be unreadable at 25%, and slowly bring
+in similar characters so you can read what it's saying by 10%."
+- The meters still appear just below 25%. Their labels and meanings start
+  fully scrambled, then look-alike characters (Fin@nc3) come in, and they read
+  plainly at **10%** (was 6%; CLEAR_AT).
+- Until **18%** the meters and numbers jump to random levels; from 18% they
+  show the true ratings (TRUE_VALUES_AT).

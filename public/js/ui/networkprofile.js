@@ -4,7 +4,7 @@
 // Used by the creation wizard (ID step preview) and the sheet's Network tab.
 import {
   NETWORK_STATS, ELIMINATION, ID_FIELDS, ANOMALY_BELOW, revealStage, scoreLook, decodeFraction,
-  encodeMeaning, meaningOf, junk, hashSeed, rng, inkColor, gibberishLines, CREDIT_START, creditBand,
+  encodeMeaning, meaningOf, junk, hashSeed, rng, inkColor, gibberishLines, CREDIT_START, creditBand, textClarity, scrambleText, TRUE_VALUES_AT,
 } from "../engine/network.js";
 import { escapeHtml } from "./history.js";
 
@@ -115,13 +115,20 @@ export function networkProfileHTML(c) {
     const list = [...NETWORK_STATS];
     if (net.elimination > 0) list.push(ELIMINATION);
     const decoded = decodeFraction(score);
+    // Jason, 2026-11-30: the text is unreadable at 25% and reads by 10%; the
+    // meters jump around at random until 18%, then show the true ratings.
+    const clarity = textClarity(score);
+    const fake = score > TRUE_VALUES_AT;
     influence = list.map((s) => {
       const value = s.key === "elimination" ? net.elimination : net.ratings?.[s.key] ?? 0;
-      const text = encodeMeaning(meaningOf(s.key, value), hashSeed(`${s.key}:${value}:${seed}`), decoded);
+      const shown = fake ? Math.floor(Math.random() * 11) : value;
+      const meaning = fake ? meaningOf(s.key, shown) : meaningOf(s.key, value);
+      const text = scrambleText(encodeMeaning(meaning, hashSeed(`${s.key}:${value}:${seed}`), decoded), clarity, hashSeed(`${s.key}:m:${score}`));
+      const label = scrambleText(s.label, clarity, hashSeed(`${s.key}:l:${score}`));
       return `<div class="np-stat ${s.key === "elimination" ? "elim" : ""}">
-        <div class="np-stat-head"><b data-glitch="inf">${s.label}</b><span class="np-val" data-glitch="inf">${value}</span></div>
-        <div class="np-slider" style="--v:${value / 10}"><i></i>${Array.from({ length: 11 }, () => "<u></u>").join("")}</div>
-        <div class="np-meaning ${decoded >= 1 ? "plain" : ""}" data-glitch="inf">${escapeHtml(text)}</div></div>`;
+        <div class="np-stat-head"><b data-glitch="inf">${escapeHtml(label)}</b><span class="np-val" data-glitch="inf" ${fake ? "data-fake-val" : ""}>${shown}</span></div>
+        <div class="np-slider" style="--v:${shown / 10}" ${fake ? "data-fake-meter" : ""}><i></i>${Array.from({ length: 11 }, () => "<u></u>").join("")}</div>
+        <div class="np-meaning ${clarity >= 1 && decoded >= 1 ? "plain" : ""}" data-glitch="inf">${escapeHtml(text)}</div></div>`;
     }).join("");
   }
   const scoreCaption = score >= ANOMALY_BELOW
@@ -162,6 +169,15 @@ export function startProfileFx(rootEl) {
     if (!card.isConnected) { clearInterval(timer); return; }
     tick += 1;
     if (!calm || tick % 8 === 0) for (const el of junkEls) el.textContent = junk(Number(el.dataset.junk));
+    // Meters that haven't settled yet (above 18%) jump to random levels.
+    if (tick % (calm ? 12 : 5) === 0) {
+      for (const el of card.querySelectorAll("[data-fake-meter]")) {
+        const v = Math.floor(Math.random() * 11);
+        el.style.setProperty("--v", v / 10);
+        const num = el.previousElementSibling?.querySelector("[data-fake-val]");
+        if (num) { num.textContent = v; originals.set(num, String(v)); }
+      }
+    }
     if (calm || (!look.glitch && !look.infGlitch)) return;
     // Put back anything glitched last time.
     for (const el of glitchEls) {

@@ -22,11 +22,24 @@ test("ratings bleed through as the Vector Score falls", () => {
   assert.deepEqual([50, 49, 45, 40, 35, 31, 30, 26].map(gibberishLines), [0, 1, 2, 3, 4, 4, 5, 5]);
   assert.equal(revealStage(25), "gibberish");
   assert.equal(revealStage(24), "sliders");
-  assert.equal(revealStage(7), "sliders");
-  assert.equal(revealStage(6), "plain");
+  // Jason, 2026-11-30: readable by 10% (was 6%).
+  assert.equal(revealStage(11), "sliders");
+  assert.equal(revealStage(10), "plain");
   assert.equal(decodeFraction(25), 0);
-  assert.ok(decodeFraction(15) > 0.4 && decodeFraction(15) < 0.6);
-  assert.equal(decodeFraction(6), 1);
+  assert.ok(decodeFraction(17.5) > 0.4 && decodeFraction(17.5) < 0.6);
+  assert.equal(decodeFraction(10), 1);
+});
+
+test("meter text: unreadable at 25%, look-alike characters coming in, plain by 10%", async () => {
+  const { textClarity, scrambleText } = await import("../public/js/engine/network.js");
+  assert.equal(textClarity(25), 0);
+  assert.equal(textClarity(10), 1);
+  const at25 = scrambleText("Finance", textClarity(24.9), 7);
+  assert.equal([...at25].filter((ch, i) => ch === "Finance"[i]).length <= 1, true, at25);
+  assert.equal(scrambleText("Finance", 1, 7), "Finance");
+  const mid = scrambleText("Punctuality", 0.6, 3);
+  assert.notEqual(mid, "Punctuality");
+  assert.equal(scrambleText("Punctuality", 0.6, 3), mid, "stable for a seed");
 });
 
 test("score look changes gradually; fast flash only below 1%", () => {

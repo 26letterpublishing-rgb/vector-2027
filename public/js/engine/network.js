@@ -27,7 +27,8 @@ export const ANOMALY_BELOW = 40;    // an anomaly, a "Vector"
 export const GIBBERISH_FROM = 50;   // unreadable data lines appear one by one...
 export const GIBBERISH_FULL = 30;   // ...until all five show (Jason, 2026-11-28)
 export const SLIDERS_BELOW = 25;    // the meters appear (Jason: around 25%)
-export const CLEAR_AT = 6;          // influence data fully readable, no glitches (Jason: by around 6%)
+export const CLEAR_AT = 10;         // influence text fully readable, no glitches (Jason, 2026-11-30: "by 10%"; was 6%)
+export const TRUE_VALUES_AT = 18;   // the meters show random levels until here, then the true ratings (Jason, 2026-11-30)
 export const SESSION_DROP = [3, 5]; // % lost each session
 
 export const NETWORK_STATS = [
@@ -125,7 +126,7 @@ export function gibberishLines(score) {
 }
 
 // How much of an encoded meaning reads as plain words: none at 25%, rising
-// steadily to all of it at 6%.
+// steadily to all of it at 10%.
 export function decodeFraction(score) {
   if (score <= CLEAR_AT) return 1;
   if (score >= SLIDERS_BELOW) return 0;
@@ -165,7 +166,7 @@ export function profileGlitch(score) {
 //   glitch    the profile's letters and numbers: from 59% (about one every
 //             30 s), building slowly to 35%, then growing steadily
 //   infGlitch the leaked influence data: full when the meters appear (25%),
-//             calming to none at 6%
+//             calming to none at 10%
 //   degrade   pink tint, 8-bit thumbprint, grid: creeps in from 25%,
 //             complete at -10%
 export function scoreLook(score) {
@@ -177,6 +178,33 @@ export function scoreLook(score) {
   const infGlitch = score < SLIDERS_BELOW ? clamp01((score - CLEAR_AT) / (SLIDERS_BELOW - CLEAR_AT)) : 0;
   const degrade = score < SLIDERS_BELOW ? clamp01((SLIDERS_BELOW - score) / 35) : 0;
   return { color, pulse, glitch, infGlitch, degrade, flashing: score < 1 };
+}
+
+// How readable the meters' text is (labels and meanings): 0 at 25% (every
+// character scrambled), 1 at 10% (Jason, 2026-11-30).
+export function textClarity(score) {
+  if (score <= CLEAR_AT) return 1;
+  if (score >= SLIDERS_BELOW) return 0;
+  return (SLIDERS_BELOW - score) / (SLIDERS_BELOW - CLEAR_AT);
+}
+// Characters that look like the real ones ("similar characters").
+const LOOKALIKE = {
+  a: "@4αà", b: "68ß", c: "(¢ç", d: "ð∂", e: "3€ε", f: "ƒ", g: "96", h: "#ħ", i: "1!|í", j: "ʝ", k: "κ", l: "1|ℓ", m: "ʍ", n: "ηñ", o: "0°ø", p: "ρþ", q: "9", r: "®я", s: "5$§", t: "7+†", u: "µυ", v: "ν", w: "ω", x: "×χ", y: "¥γ", z: "2ž",
+};
+// Scramble text for a clarity (0-1): each character is junk, then a look-alike,
+// then itself as clarity rises. Stable for a seed, so it doesn't flicker.
+export function scrambleText(text, clarity, seed = 1) {
+  if (clarity >= 1) return text;
+  const random = rng(seed);
+  const band = Math.min(clarity, 1 - clarity); // look-alikes peak half way
+  return [...String(text)].map((ch) => {
+    const r = random();
+    if (ch === " ") return ch;
+    if (r < clarity - band / 2) return ch;
+    const look = LOOKALIKE[ch.toLowerCase()];
+    if (r < clarity + band / 2 && look) { const k = look[Math.floor(random() * look.length)]; return ch === ch.toUpperCase() ? k.toUpperCase() : k; }
+    return JUNK[Math.floor(random() * JUNK.length)];
+  }).join("");
 }
 
 // ------------------------------------------------------------- gibberish ---
