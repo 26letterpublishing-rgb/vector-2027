@@ -742,6 +742,57 @@ export function detachFrom(character, gunUid, id) {
 export const REPAIR_SHARE = 0.25;
 export const needsRepair = (item) => Boolean(item?.uid && (item.broken || (item.points || []).some((p) => p.broken)));
 export const repairCost = (item) => { const cat = item && catalogItem(item.catalogId); return cat ? Math.ceil(cat.price * REPAIR_SHARE) : null; };
+// ---- Sell and Discard (Jason, 2026-11-30): "Selling an item sells it for
+// half value, but it also costs 25 Karma ... If you discard it just removes
+// it from your inventory." Only items you aren't wearing or carrying, between
+// fights. ref: an item's uid, or the catalog id of a stack (one from the
+// stack; ammo goes as the whole stack of loose rounds).
+export const SELL_FEE = 25;
+function ownedItem(character, ref) {
+  const items = character?.items || [];
+  return items.find((i) => i.uid && i.uid === ref) || items.find((i) => !i.uid && i.catalogId === ref) || null;
+}
+// Half the Cart Mart price (ammo: half the price of the rounds you have);
+// null for things Cart Mart never sold (the GM's gifts).
+export function sellValue(item) {
+  const cat = item && catalogItem(item.catalogId);
+  if (!cat) return null;
+  if (item.ammo) return Math.floor((cat.price * (item.amount || 0)) / (cat.rounds || 1) / 2);
+  return Math.floor(cat.price / 2);
+}
+// What selling pays after the fee (0 or less: no profit, so no sale).
+export const sellProfit = (item) => (sellValue(item) == null ? null : sellValue(item) - SELL_FEE);
+const isInUse = (character, item) => Boolean(item.uid && Object.values(character.worn || {}).includes(item.uid));
+function takeOne(character, item) {
+  // A gun's attachments go back with your items.
+  for (const a of item.attachments || []) {
+    const stack = character.items.find((i) => i.attachment === a && !i.uid);
+    if (stack) stack.amount += 1;
+    else character.items.push({ kind: "Item", catalogId: `att-${a}`, name: ATTACHMENTS[a].name, amount: 1, attachment: a });
+  }
+  if (!item.uid && !item.ammo && (item.amount || 1) > 1) item.amount -= 1;
+  else character.items = character.items.filter((i) => i !== item);
+  if (!character.items.length) delete character.items;
+}
+export function sellItem(character, ref) {
+  const item = ownedItem(character, ref);
+  if (!item) return { ok: false, error: "You don't have that." };
+  if (isInUse(character, item)) return { ok: false, error: `Take the ${item.name} off first.` };
+  const profit = sellProfit(item);
+  if (profit == null) return { ok: false, error: `Cart Mart doesn't buy the ${item.name}.` };
+  if (profit <= 0) return { ok: false, error: `Selling the ${item.name} wouldn't make a profit (the fee is ${SELL_FEE} Karma).` };
+  takeOne(character, item);
+  character.karma = (character.karma || 0) + profit;
+  return { ok: true, name: item.name, karma: profit };
+}
+export function discardItem(character, ref) {
+  const item = ownedItem(character, ref);
+  if (!item) return { ok: false, error: "You don't have that." };
+  if (isInUse(character, item)) return { ok: false, error: `Take the ${item.name} off first.` };
+  takeOne(character, item);
+  return { ok: true, name: item.name };
+}
+
 export function repairItem(character, uid, nowMs, opts = {}) {
   const item = (character?.items || []).find((i) => i.uid === uid);
   const cat = item && catalogItem(item.catalogId);

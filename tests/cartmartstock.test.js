@@ -54,3 +54,34 @@ test("everyday items: ~4 in each of 10 categories, cheap, fast, no game use", as
   assert.equal(hasGameUse(catalogItem("kevlar-vest")), true);
   assert.equal(hasGameUse(catalogItem("ammo-pst")), true);
 });
+
+test("sell for half price minus a 25 Karma fee (no sale without profit); discard removes", async () => {
+  const { sellItem, discardItem, sellProfit, deliverDue, SELL_FEE } = await import("../public/js/engine/shop.js");
+  assert.equal(SELL_FEE, 25);
+  const c = { karma: 100000, items: [] };
+  placeOrder(c, [{ id: "my-first-glock", qty: 1 }, { id: "ev-playing-cards", qty: 3 }, { id: "ammo-pst", qty: 2 }], 0, undefined, {});
+  deliverDue(c, 1e15);
+  const glock = c.items.find((i) => i.weapon);
+  const price = catalogItem("my-first-glock").price;
+  const before = c.karma;
+  assert.equal(sellProfit(glock), Math.floor(price / 2) - 25);
+  const cards = c.items.find((i) => i.catalogId === "ev-playing-cards");
+  assert.equal(sellProfit(cards), 1 - 25, "cheap things make no profit");
+  assert.equal(sellItem(c, "ev-playing-cards").ok, false);
+  // Discard one card from the stack of 3.
+  assert.equal(discardItem(c, "ev-playing-cards").ok, true);
+  assert.equal(cards.amount, 2);
+  // Ammo: the whole stack of rounds.
+  assert.equal(discardItem(c, "ammo-pst").ok, true);
+  assert.equal(c.items.some((i) => i.ammo), false);
+  // A worn / holstered item can't go.
+  c.worn = { "hip-left": glock.uid };
+  assert.equal(sellItem(c, glock.uid).ok, false);
+  delete c.worn["hip-left"];
+  const r = sellItem(c, glock.uid);
+  if (sellProfit({ catalogId: "my-first-glock" }) > 0) {
+    assert.equal(r.ok, true);
+    assert.equal(c.karma, before + Math.floor(price / 2) - 25);
+    assert.equal(c.items.some((i) => i.weapon), false);
+  } else assert.equal(r.ok, false);
+});

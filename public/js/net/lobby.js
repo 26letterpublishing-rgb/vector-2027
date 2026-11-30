@@ -19,7 +19,7 @@ import { attributeDice, skillLevel, corePenalty, restoreFighter, rollingDice, ex
 import { buy } from "../engine/advancement.js";
 import { cleanCharacter } from "../engine/charfile.js";
 import { gameDate, isBirthday, cleanStartDate, CLOCK_KEY, newClock, loadClock, saveClock, clockMs, clockView, viewMs, isRunning, beginSession, pauseClock, resumeClock, passTime } from "../engine/playclock.js";
-import { BIRTHDAY_DISCOUNT, placeOrder, deliverDue, wearItem, primeBill, primeAction, attachTo, detachFrom, repairItem } from "../engine/shop.js";
+import { sellItem, discardItem, BIRTHDAY_DISCOUNT, placeOrder, deliverDue, wearItem, primeBill, primeAction, attachTo, detachFrom, repairItem } from "../engine/shop.js";
 import { drawWeapons, stockKey, readStock, shopView } from "../engine/weaponlottery.js";
 import { cleanStory, findKeyword } from "../engine/story.js";
 const storyKey = (code) => `vector.story.${code}`;
@@ -536,7 +536,8 @@ export class LobbyHost {
       if (!c) return;
       // Gun attachments (between fights).
       const a = message.attach;
-      const result = message.repair ? repairItem(c, message.repair, this.clockNow) : a ? (a.remove ? detachFrom(c, a.uid, a.id) : attachTo(c, a.uid, a.id)) : wearItem(c, message.slot, message.uid || null);
+      const result = message.sell ? sellItem(c, message.sell) : message.discard ? discardItem(c, message.discard)
+        : message.repair ? repairItem(c, message.repair, this.clockNow) : a ? (a.remove ? detachFrom(c, a.uid, a.id) : attachTo(c, a.uid, a.id)) : wearItem(c, message.slot, message.uid || null);
       if (!result.ok) return this.send({ type: "shop-error", text: result.error }, playerId);
       this.save();
       this.broadcast();

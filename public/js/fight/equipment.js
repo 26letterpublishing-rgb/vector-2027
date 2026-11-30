@@ -6,7 +6,7 @@ import { ARMOR_SLOTS, SLOT_NAMES, armorTrack } from "../engine/armor.js";
 import { Combat } from "../engine/combat.js";
 import { ARMOR_RULES, ATTACHMENTS, ATTACHMENT_FITS, MAX_ATTACHMENTS, WEAPONS } from "../engine/config.js";
 import { clockMs, formatCountdown, gameDate, isBirthday } from "../engine/playclock.js";
-import { CARRY_SLOTS, HOLSTER_NAMES, needsRepair, repairCost, repairItem, attachTo, attachmentsOf, catalogItem, deliverDue, detachFrom, gunStatsOf, holsteredGuns, placeOrder, primeAction, primeBill, slotFits, wearItem, wornArmor, wornItems } from "../engine/shop.js";
+import { SELL_FEE, discardItem, sellItem, sellProfit, sellValue, CARRY_SLOTS, HOLSTER_NAMES, needsRepair, repairCost, repairItem, attachTo, attachmentsOf, catalogItem, deliverDue, detachFrom, gunStatsOf, holsteredGuns, placeOrder, primeAction, primeBill, slotFits, wearItem, wornArmor, wornItems } from "../engine/shop.js";
 import { armorChipsHTML, cartMartArt, cartMartError, cartMartLogoSVG, cartMartOrderPlaced, cartMartPrimeDone, cartMartRefresh, cartMartWordmark, openCartMart, showDroneDelivery } from "../ui/cartmart.js";
 import { escapeHtml } from "../ui/history.js";
 import { confirmBox, showNotice } from "../ui/playerui.js";
@@ -107,6 +107,34 @@ export function repairGear(uid) {
   showNotice("Repair ordered", `A Cart Mart drone took it away. A new one is on its way (${result.cost} Karma).`, "#3ee0b8");
   refreshEquipment();
 }
+// Sell (half price, minus the fee) or Discard an item you own (between fights).
+export function sellGear(ref, discard = false) {
+  if (!canChangeArmor()) return;
+  if (fightingUnit()) { showNotice("Between fights", "Sell or discard things between fights.", "#ffcf42"); return; }
+  const c = guest ? lobbyClient?.character : sheetUnit()?.character;
+  const item = (c?.items || []).find((i) => (i.uid && i.uid === ref) || (!i.uid && i.catalogId === ref));
+  if (!item) return;
+  const one = item.ammo ? `${item.amount} ${item.name}` : item.name;
+  const go = () => {
+    if (guest) { lobbyClient.equip(null, null, discard ? { discard: ref } : { sell: ref }); return; }
+    const r = discard ? discardItem(c, ref) : sellItem(c, ref);
+    if (!r.ok) { showNotice("Couldn't do that", r.error, "#ff3fa4"); return; }
+    if (!discard) sound.raiseChime?.();
+    refreshEquipment();
+  };
+  // Two prompts (Jason, 2026-11-30: "so you don't accidently discard your
+  // rocket launcher"); the second waits for the first to close.
+  const again = (opts) => setTimeout(() => confirmBox(opts), 250);
+  if (discard) {
+    confirmBox({ kicker: "discard", title: `Throw away the ${one}?`, text: "It's gone for good. You get nothing back.", yes: "Discard", no: "Keep it", color: "#ff3fa4",
+      onYes: () => again({ kicker: "are you sure?", title: `Really throw away the ${one}?`, text: "This can't be undone.", yes: "Yes, throw it away", no: "No, keep it", color: "#ff3fa4", onYes: go }) });
+  } else {
+    const value = sellValue(item);
+    confirmBox({ kicker: "sell", title: `Sell the ${one}?`, text: `Half its price is ${value} Karma, minus Cart Mart's ${SELL_FEE} Karma fee: you get ${value - SELL_FEE} Karma.`, yes: `Sell for ${value - SELL_FEE} Karma`, no: "Keep it", color: "#4ade80",
+      onYes: () => again({ kicker: "are you sure?", title: `Really sell the ${one}?`, text: "A drone takes it away. You can't buy it back at this price.", yes: "Yes, sell it", no: "No, keep it", color: "#4ade80", onYes: go }) });
+  }
+}
+
 // Gun attachments: on or off between fights (Jason: "attached to or taken
 // off ... out of combat").
 export function changeAttachment(uid, id, remove = false) {
@@ -131,6 +159,15 @@ export function fightEquip(playerId, message) {
   if (message.repair) {
     if (unit && combat.state.status === "running") return host.toPlayers({ type: "shop-error", text: "Repairs happen between fights." }, playerId);
     const r = repairItem(rc, message.repair, clockMs(playClock));
+    if (!r.ok) return host.toPlayers({ type: "shop-error", text: r.error }, playerId);
+    writeRoster(roster);
+    mirrorShop(playerId, rc);
+    return host.toPlayers({ type: "shop-update", character: playerViewOf(rc) }, playerId);
+  }
+  // Sell and Discard: between fights only.
+  if (message.sell || message.discard) {
+    if (unit && combat.state.status === "running") return host.toPlayers({ type: "shop-error", text: "Sell or discard things between fights." }, playerId);
+    const r = message.sell ? sellItem(rc, message.sell) : discardItem(rc, message.discard);
     if (!r.ok) return host.toPlayers({ type: "shop-error", text: r.error }, playerId);
     writeRoster(roster);
     mirrorShop(playerId, rc);
@@ -230,17 +267,28 @@ export function equipmentHTML(c) {
   const spare = items.filter((i) => i.uid && !wornUids.has(i.uid) && !holsteredUids.has(i.uid) && i.uid !== view.worn?.mech);
   const other = items.filter((i) => !i.uid);
   const CARRY_WORD = { holster: "Holster", back: "Sling on back", sheath: "Sheathe", bag: "Carry" };
+  // Sell (greyed out with "(no profit)" when the fee eats it) and Discard.
+  const sellButtons = (i) => {
+    if (!unlocked || !between) return "";
+    const ref = escapeHtml(i.uid || i.catalogId || "");
+    if (!ref) return "";
+    const profit = sellProfit(i);
+    const sell = profit == null ? ""
+      : profit > 0 ? `<button type="button" class="chip-btn sell" data-sell="${ref}" title="Half price, minus the ${SELL_FEE} Karma fee">Sell · +${profit}</button>`
+        : `<span class="sell-off"><button type="button" class="chip-btn sell" disabled>Sell</button><small>(no profit)</small></span>`;
+    return `<span class="equip-sell">${sell}<button type="button" class="chip-btn discard" data-discard="${ref}">Discard</button></span>`;
+  };
   const spareRow = (i) => CARRY_WORD[i.slot]
     ? `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${{ holster: "Hip holster", back: "Back strap", sheath: "Sheath", bag: "Bag" }[i.slot]} · ${magText(i)}</small>${attHTML(i)}</span>
-      ${unlocked && freeSlotFor(i) ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${freeSlotFor(i)}">${CARRY_WORD[i.slot]}</button>` : ""}${repairBtn(i)}</div>`
+      ${unlocked && freeSlotFor(i) ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${freeSlotFor(i)}">${CARRY_WORD[i.slot]}</button>` : ""}${repairBtn(i)}${sellButtons(i)}</div>`
     : `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${i.mech ? mechText(i) : SLOT_NAMES[i.slot]}</small>${i.mech ? "" : `<span class="cm-pts">${armorChipsHTML(i.points, { broken: true })}</span>`}</span>
-    ${unlocked ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${i.slot}">${i.mech ? "Pilot" : "Wear"}</button>` : ""}${repairBtn(i)}</div>`;
+    ${unlocked ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${i.slot}">${i.mech ? "Pilot" : "Wear"}</button>` : ""}${repairBtn(i)}${sellButtons(i)}</div>`;
   // Mech (Jason, 2026-11-29): the one you wear is the one you start a fight in.
   const mechItem = items.find((i) => i.uid && i.uid === view.worn?.mech);
   const mechRow = `<div class="equip-slot ${mechItem ? "on" : ""}"><span class="equip-slot-name">Mech</span>
     ${mechItem ? `${art(mechItem)}<span class="equip-slot-item"><b>${label(mechItem)}</b><small>${mechText(mechItem)}</small></span>
       ${unlocked ? `<button type="button" class="chip-btn" data-unwear="mech">Park it</button>` : ""}` : `<span class="equip-empty">no Mech</span>`}</div>`;
-  const otherRow = (i) => `<div class="equip-item">${art(i)}<b>${escapeHtml(i.name)}</b><small>${i.ammo ? `${i.amount} round${i.amount === 1 ? "" : "s"}` : i.amount > 1 ? `×${i.amount}` : ""}${i.kind && i.kind !== "Item" ? ` ${escapeHtml(i.kind)}` : ""}</small></div>`;
+  const otherRow = (i) => `<div class="equip-item">${art(i)}<b>${escapeHtml(i.name)}</b><small>${i.ammo ? `${i.amount} round${i.amount === 1 ? "" : "s"}` : i.amount > 1 ? `×${i.amount}` : ""}${i.kind && i.kind !== "Item" ? ` ${escapeHtml(i.kind)}` : ""}</small>${sellButtons(i)}</div>`;
   // The warning (Jason: "There should be a warning to the players about this").
   const lockNote = mine && fightingUnit()
     ? `<div class="equip-lock">⏱️ Mid-fight, putting armor on or taking it off takes <b>${armorSeconds(fightingUnit().character)} seconds</b> per piece. It uses your turn and counts as Recovery (hits on you are ×2). Holstering a gun is instant.</div>`

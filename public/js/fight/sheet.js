@@ -17,7 +17,7 @@ import { openVendingMachine } from "../ui/vending.js";
 import { actionsHTML, attrNum } from "./actionstab.js";
 import { setCustomStrikes } from "./actionwindows.js";
 import { DAMAGE_PREVIEWS, animTabAllowed, animationsHTML, bindAnimations, demoNetwork, previewDamage } from "./animtab.js";
-import { changeArmor, changeAttachment, equipmentHTML, openShop, repairGear } from "./equipment.js";
+import { changeArmor, changeAttachment, equipmentHTML, openShop, repairGear, sellGear } from "./equipment.js";
 import { viewerTier, vitalsHTML } from "./vitals.js";
 import { $, ENCOUNTER, app, atHome, combat, guest, lobbyClient, map, ring, roller, setAtbColor, viewUnitId } from "../main.js";
 // ---------- character sheet (filing-cabinet tabs, right edge) ----------
@@ -270,6 +270,8 @@ export function renderSheet() {
   hpBox?.addEventListener("click", toggleHp);
   hpBox?.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleHp(); } });
   $("sheetBody").querySelectorAll("[data-repair]").forEach((b) => b.addEventListener("click", () => repairGear(b.dataset.repair)));
+  $("sheetBody").querySelectorAll("[data-sell]").forEach((b) => b.addEventListener("click", () => sellGear(b.dataset.sell)));
+  $("sheetBody").querySelectorAll("[data-discard]").forEach((b) => b.addEventListener("click", () => sellGear(b.dataset.discard, true)));
   $("sheetBody").querySelectorAll("[data-attach]").forEach((b) => b.addEventListener("click", () => changeAttachment(b.dataset.attach, b.dataset.att, false)));
   $("sheetBody").querySelectorAll("[data-detach]").forEach((b) => b.addEventListener("click", () => changeAttachment(b.dataset.detach, b.dataset.att, true)));
   bindXpButtons($("sheetBody"));

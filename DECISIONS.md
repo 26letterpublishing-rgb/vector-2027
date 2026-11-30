@@ -3099,3 +3099,17 @@ category."
   grenades, attachments, ammo and Mechs.
 - Left out on purpose (Jason, 2026-11-30): Gun Cleaning Kit, First Aid Kit and
   Defibrillator (they would look like they repair guns or heal people).
+
+## Sell and Discard (2026-11-30, Jason)
+On the Equipment tab (not in Cart Mart), every owned item that isn't worn or
+carried has **Sell** and **Discard** buttons (between fights; the GM's
+computer checks it, engine/shop.js `sellItem` / `discardItem`).
+- Sell pays half the Cart Mart price minus a **25 Karma** fee. If that's 0 or
+  less, Sell is greyed out with "(no profit)" under it. Things Cart Mart never
+  sold (the GM's gifts) can only be discarded.
+- Discard just removes it.
+- Both ask twice (Jason: "so you don't accidently discard your rocket
+  launcher").
+- A stack (cards, attachments) goes one at a time; ammo goes as the whole
+  stack of loose rounds (sold at half the price of those rounds). A gun's
+  attachments come off and stay with you.
