@@ -2900,3 +2900,26 @@ never built. Jason: SA's "switch" keywords are **not** coming to Vector.
 - Left out (Spaceship Architect only): ship credits, Minerals, Libraries,
   Reputation, Drama Cards, recharging items, and loading galaxies or shops
   from the script.
+
+## To do later: sheet info grows with INT (2026-11-29, Jason; not built)
+Jason (made a new INT 1 character): "the vitals tab shows too much information
+for a character of INT1 ... deal with this later."
+- **Vitals tab at low INT:** no small grey explanation text, no Threshold or
+  Core penalty boxes, no green summary text in each box's top right.
+  - Threshold and Core text move into the HP section, shown only after it's
+    clicked (the text fades out after 2 lines, hinting there's more).
+  - Unlocks by INT: Move Speed text and Exertion at INT 3; Decision speed
+    and Command Window at INT 4; all the HP text at INT 5.
+- **Actions tab** (Jason called it Abilities; his screenshot is the Actions
+  tab's "Other actions" box):
+  - Only Move shows for a starting character, with its own stopwatch graphic.
+  - Hold unlocks after the first Milestone, with its own unlock card.
+  - The Abilities box doesn't show until the character has an Ability.
+  - The Armor line doesn't show until they own armor.
+  - Jason: "I don't think starting characters can wrestle/tackle." Today
+    Tackle unlocks at Brawn 2, which a starting Skill gives. To confirm with
+    Jason when this is built.
+- **Equipment tab:** a weapon slot doesn't show until something could go in it.
+- **Skills:** hovering or clicking a Skill shows its definition and which owned
+  Abilities it affects. Clicking it again offers a self-imposed check whose
+  result goes to the GM automatically as an inbox notification.
