@@ -3076,5 +3076,5 @@ computer checks orders with the same rule):
   Characters made before this have none.
 - **Birthday discount:** on the character's birthday (in-game date), Cart
   Mart opens with a birthday banner and everything is **10% off**, rounded up
-  so even a cheap item gets something off (10% was Claude Code's suggestion;
-  Jason didn't name a number). The GM's computer applies it to the order.
+  so even a cheap item gets something off (Claude Code suggested 10%; Jason:
+  "Keep 10%"). The GM's computer applies it to the order.
