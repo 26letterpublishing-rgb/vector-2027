@@ -2750,3 +2750,42 @@ Gun), cone weapons (Punt Gun, Flamethrower, the machine guns that split bursts),
 armor piercing and AP rounds (the rounds wait for the black market), Brass
 Knuckles, and the one-weapon rules that are close to shared (Fan the Hammer,
 High Noon, revolvers stopping a reload part-way, Spin-Up, Deploy, Lucky).
+
+## Phase 2, finished: the rest of the shared rules (2026-11-29, built)
+
+Jason: "Keep going."
+- **Armor piercing** (Design Notes, final rule): a piercing hit meets only
+  the first intact armor piece; a Shell it breaks lets the rest go straight
+  to Stability/Core; a Shield works as usual. Thunderclap .50, Lance Rail
+  Sniper, Anti-Materiel .50. (Armor-Piercing Rounds wait for the black market.)
+- **Shooting through walls**: Lance Rail Sniper and Anti-Materiel .50 see and
+  shoot through walls. The Lance uses 2 rounds a shot. The Anti-Materiel fired
+  standing throws you 1 hex back and prone.
+- **Revolvers load one round at a time** (Design Notes): a Reload's time is
+  only the share for the rounds that go in (two rounds of six: a third of the
+  full ×5). The Moonclip Model reloads normally. Claude Code's call: "stop
+  part-way" happens by itself, since you only pay for what's missing; there's
+  no separate "load just 2" button.
+- **Fan the Hammer** (Peacemaker): empty the cylinder, every round its own
+  To-Hit at −4, no Aim, Recovery ×2. **High Noon** (Big Iron): drawing as part
+  of the shot costs no time and gives +2 To-Hit.
+- **Brass Knuckles** (50, in the lottery as Melee): carried in a pocket; every
+  Punch die one size bigger (d4 → d6 → d8 → d10 → d12 → d20); still unarmed.
+- **Suppressing Fire** (Chicago Typewriter 10 rounds, Light Machine Gun 12;
+  the round counts are Claude Code's): everyone in the 3-hex line toward the
+  target is shot at, each with their own To-Hit vs Dodge.
+- **Split Full Auto** (Light Machine Gun): the 3 bursts go 1st, 2nd, 1st
+  between two targets in one 60° cone (the Minigun's rule).
+- **Bracing**: the Light Machine Gun is −4 To-Hit unless you're prone.
+  **Heavy guns slow you** while carried: LMG −2, Drum Auto-Shotgun −1.
+- More weapons: Peacemaker, Big Iron, Thunderclap .50, Lance Rail Sniper,
+  Anti-Materiel .50, Squad Automatic (3-Round Burst and Full Auto), Elephant
+  Cannon (always leaves you prone, 15 s reload), Chicago Typewriter, Light
+  Machine Gun, Drum Auto-Shotgun. Tripods fit the LMG, Squad Automatic,
+  Anti-Materiel, Thunderclap and Lance.
+- Fixed: players on phones couldn't send Full Auto or Both Barrels.
+
+**Left for Phase 3** (one-of-a-kind or "really powerful" rules): the cone
+weapons (Punt Gun, Flamethrower: one roll against everyone in the cone),
+Spin-Up (Lawnmower Minigun), Deploy (Mounted Heavy MG, Gatling Crank), Lucky
+(Family Heirloom), Skyshot Flak (airburst at a hex), and every Strange weapon.
