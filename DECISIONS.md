@@ -3418,3 +3418,6 @@ Jason: "i meant i wanted all 'cards' icons to use the 16 bit graphics format". T
 
 ## Rainbow sheen = one colour, rainbow sweep every 3 seconds (2026-11-30)
 Jason: "Graphics should look like one primary color, and every 3 seconds animate with the rainbow effect." Every Ability icon is tinted one colour (its Attribute's, or the Class/Race colour for Abilities with no Attribute), in the Abilities tab, Level Up Endless and the gumball balls too. On Milestone cards, an Ability with no Attribute gets the sheen: every 3 seconds a rainbow band sweeps across the icon, then it rests in its colour.
+
+## XP purchase with no answer from the GM (bug, 2026-11-30)
+Jason: "I try to purchase brawn with 1 xp and nothing happens" (Newbie Room on a phone). The GM's computer applies every XP purchase. When the GM tab is in the background on a phone, the phone pauses it, so the purchase never got an answer and the player saw nothing. Now, if no answer comes within 8 seconds, the player gets "No answer from the GM: nothing was spent yet", with a hint to bring the GM's tab back up. A late answer still goes through. The purchase rules themselves were fine (Brawn for 1 XP, revealing Strength, works).

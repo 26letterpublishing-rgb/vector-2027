@@ -175,7 +175,18 @@ function localSelfCheck(c, s, attr) {
 export function bindXpButtons(rootEl) {
   const buy = (purchase, title, text, cost) => confirmBox({
     kicker: `spend ${cost} XP`, title, text, yes: `Spend ${cost} XP`, no: "Not now", color: "#4ade80",
-    onYes: () => { app.purchase = purchase; lobbyClient.spendXp(purchase.send); },
+    onYes: () => {
+      app.purchase = purchase;
+      lobbyClient.spendXp(purchase.send);
+      // The GM's computer applies the purchase. If its screen is asleep (e.g.
+      // the GM tab is in the background on a phone, which the phone pauses),
+      // no answer comes: say so instead of doing nothing (bug, 2026-11-30).
+      // A late answer still goes through as normal.
+      setTimeout(() => {
+        if (app.purchase !== purchase || purchase.result) return;
+        showNotice("No answer from the GM", "Nothing was spent yet: the GM's screen hasn't answered. If the GM's tab is in the background or the screen is asleep, bring it back up, then try again.", "#ff3fa4");
+      }, 8000);
+    },
   });
   rootEl.querySelectorAll("[data-buy]").forEach((b) => b.addEventListener("click", () => {
     const type = b.dataset.buy;
