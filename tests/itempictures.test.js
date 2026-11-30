@@ -22,3 +22,14 @@ test("a picture shows as an image; a missing one keeps the drawing", () => {
   assert.ok(!ITEM_PICTURES.has("rocket-launcher"));
   assert.match(itemArt(rocket), /^<svg/);
 });
+
+test("every gun offers the same 13 colours; its own first colour stays the default", async () => {
+  const { GUN_COLORS } = await import("../public/js/engine/shop.js");
+  const { WEAPONS } = await import("../public/js/engine/config.js");
+  assert.equal(GUN_COLORS.length, 13);
+  const guns = CATALOG.filter((i) => i.weapon && WEAPONS[i.weapon]?.ammo);
+  assert.ok(guns.length > 80);
+  for (const g of guns) assert.deepEqual([...g.colors].sort(), [...GUN_COLORS].sort(), g.name);
+  assert.equal(CATALOG.find((i) => i.id === "m2911").colors[0], "Silver");
+  assert.deepEqual(CATALOG.find((i) => i.id === "katana").colors, ["Black", "Red", "White"]); // blades unchanged
+});

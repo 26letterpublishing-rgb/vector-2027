@@ -3353,3 +3353,15 @@ rerolls still work.
   Items with no colour choice (ammo, everyday items) show the picture as is.
 - Earlier Codex said 47 guns would be blank cases; the final set has real
   guns (checked by eye: My First Glock, Chicago Typewriter, M2911...).
+- **Same colours for every gun** (Jason: "apply color tints as a separate
+  layer, so that we dont bloat the app with billions of png files ... allow
+  8 colors for all guns, plus two camo versions, a shiney gold and shiney
+  silver option, and a rainbow option"). The tint was already a layer worked
+  out in the browser: one picture per gun, no extra files. `GUN_COLORS`:
+  Black, Grey, White, Red, Blue, Forest Green, Tan, Pink (the 8, Claude's
+  pick), Camo, Grey Camo, Gold, Silver, Rainbow. Every gun (anything that
+  takes ammo) offers all 13; its old first colour stays the default when it's
+  in the list, otherwise Black. Old one-off gun colours (Brown, Navy, Orange,
+  Yellow, Green, Light Grey) are gone from the shop; guns already owned in
+  them keep them. Blades, the Brass Knuckles and armour are unchanged.
+- Gold and Silver are shiny: stronger light and shade and a diagonal gloss.

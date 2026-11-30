@@ -317,6 +317,14 @@ export const HOLSTER_NAMES = { "hip-left": "Left hip", "hip-right": "Right hip",
 export const slotFits = (slot) => (HOLSTER_SLOTS.includes(slot) ? "holster" : slot);
 const CARRY_KIND = { hip: "holster", back: "back", sheath: "sheath", bag: "bag" };
 
+// Every gun comes in the same colours (Jason, 2026-11-30: "8 colors for all
+// guns, plus two camo versions, a shiney gold and shiney silver option, and a
+// rainbow option"). One picture per gun; the colour is a tint worked out in
+// the browser (itemart.js), so this adds no image files. The gun's own first
+// colour stays its default.
+export const GUN_COLORS = ["Black", "Grey", "White", "Red", "Blue", "Forest Green", "Tan", "Pink", "Camo", "Grey Camo", "Gold", "Silver", "Rainbow"];
+const gunColors = (own) => [...new Set([own?.[0], ...GUN_COLORS].filter((c) => GUN_COLORS.includes(c)))];
+
 export const CATALOG = [
   ...WEAR.map(([id, name, blurb, colors, slot, armor, price, deliverySeconds]) => ({
     id, name, blurb, colors, slot, armor: parseArmor(armor), price, deliverySeconds,
@@ -326,7 +334,7 @@ export const CATALOG = [
     const w = WEAPONS[id];
     const where = { hip: "Hip holster", back: "Back strap", sheath: "Own sheath", bag: "Carried as a bag" }[w.carry || "hip"];
     return {
-      id, name, blurb, colors, slot: CARRY_KIND[w.carry || "hip"], armor: [], price, deliverySeconds, weapon: id,
+      id, name, blurb, colors: w.ammo ? gunColors(colors) : colors, slot: CARRY_KIND[w.carry || "hip"], armor: [], price, deliverySeconds, weapon: id,
       tag: `${w.hands === 2 ? "Two hands only" : "One or two hands"} · ${w.ammo ? `${w.ammo} · Mag ${w.magazine}` : "Melee"} · ${where}`,
       stats: gunStats(w),
       category: "Weapons", currency: "Karma", art: id, blackMarket: false,

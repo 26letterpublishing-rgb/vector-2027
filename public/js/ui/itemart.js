@@ -51,11 +51,20 @@ function tintPicture(src, colorName) {
       let sum = 0, count = 0;
       for (let i = 0; i < p.length; i += 4) if (greyish(i)) { sum += lum(i); count += 1; }
       const ref = count ? Math.min(0.85, Math.max(0.15, sum / count)) : 0.5;
+      // Shiny Gold and Silver (Jason, 2026-11-30): stronger light and shade,
+      // plus a soft diagonal gloss across the metal.
+      const shiny = colorName === "Gold" || colorName === "Silver";
       for (let i = 0; i < p.length; i += 4) {
         if (!greyish(i)) continue;
-        const L = lum(i);
+        let L = lum(i);
         const px = (i / 4) % size;
-        const t = targetAt(colorName, px, Math.floor(i / 4 / size), size);
+        const py = Math.floor(i / 4 / size);
+        if (shiny) {
+          const d = (L - ref) * 1.6;
+          const gloss = Math.exp(-(((px - py * 0.7 - size * 0.32) / (size * 0.09)) ** 2)) * 0.35;
+          L = Math.min(0.98, Math.max(0.02, ref + d + gloss));
+        }
+        const t = targetAt(colorName, px, py, size);
         for (let c = 0; c < 3; c += 1) {
           p[i + c] = L <= ref ? t[c] * (L / ref) : t[c] + (255 - t[c]) * ((L - ref) / (1 - ref));
         }
