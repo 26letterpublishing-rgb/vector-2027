@@ -8,6 +8,7 @@ import { decisionFillSeconds, actionTiming, hpThreshold, exertionMax } from "./e
 import { GIFT_KINDS } from "./net/lobby.js";
 import { ARENA_PRESETS, ARENA_LIMITS, clampArena, arenaPreset, arenaLabel } from "./engine/hexgrid.js";
 import { SPRITES } from "./ui/sprites.js";
+import { RACES, NPC_ONLY_RACES } from "./engine/creation.js";
 import { spriteHTML } from "./ui/sheetview.js";
 import { escapeHtml } from "./ui/history.js";
 import { sound } from "./ui/sound.js";
@@ -255,7 +256,7 @@ function npcsHTML(ui) {
   const g = gmState(ui);
   if (g.edit) return npcEditorHTML(g.edit);
   const list = g.npcs.map((t) => `<article class="npc-card" style="--c:${escapeHtml(t.color)}">
-      <div class="who">${spriteHTML(t.sprite, 44)}<div><b>${escapeHtml(t.name)}</b><small>Rating ${t.rating} · every Skill at ${t.skill}</small><small>${escapeHtml(npcSummary(t))}</small></div></div>
+      <div class="who">${spriteHTML(t.sprite, 44)}<div><b>${escapeHtml(t.name)}</b><small>${t.race ? `${escapeHtml(t.race)} · ` : ""}Rating ${t.rating} · every Skill at ${t.skill}</small><small>${escapeHtml(npcSummary(t))}</small></div></div>
       <div class="roster-actions">
         <button class="mini-btn" type="button" data-npc-edit="${t.id}">Edit</button>
         <button class="mini-btn" type="button" data-npc-copy="${t.id}">Duplicate</button>
@@ -284,6 +285,7 @@ function npcEditorHTML(t) {
     <label class="field">Name<input data-npc-field="name" maxlength="32" value="${escapeHtml(t.name)}" placeholder="e.g. Street Thug"></label>
     <div class="form-grid">
       <label class="field">Rating <small>sets every Attribute</small><select data-npc-field="rating">${Array.from({ length: 16 }, (_, i) => `<option value="${i + 1}" ${t.rating === i + 1 ? "selected" : ""}>${i + 1}</option>`).join("")}</select></label>
+      <label class="field">Race <small>optional</small><select data-npc-field="race"><option value="" ${t.race ? "" : "selected"}>None</option>${RACES.map((r) => `<option value="${r}" ${t.race === r ? "selected" : ""}>${r}${NPC_ONLY_RACES.includes(r) ? " (NPC only)" : ""}</option>`).join("")}</select></label>
       <label class="field">Skill level <small>every Skill</small><select data-npc-field="skill">${Array.from({ length: 7 }, (_, i) => `<option value="${i}" ${t.skill === i ? "selected" : ""}>${i}</option>`).join("")}</select></label>
     </div>
     <div class="npc-preview">Every Attribute: <b>${diceText}</b> · ${escapeHtml(npcSummary(t))}</div>

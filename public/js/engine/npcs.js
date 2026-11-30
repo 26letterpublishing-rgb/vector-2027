@@ -4,7 +4,7 @@
 // level for every Skill. The library is saved in the GM's browser.
 import { ALL_SKILLS, CONFIG } from "./config.js";
 import { makeDuelFighter, exertionMax } from "./rules.js";
-import { darkTint } from "./creation.js";
+import { darkTint, RACES } from "./creation.js";
 import { playerNetworkView } from "./network.js";
 import { clampArena } from "./hexgrid.js";
 
@@ -33,6 +33,7 @@ export function validateNpc(t) {
   if (!(t.rating >= 1 && t.rating <= 16)) return "Rating is 1 to 16.";
   if (!(t.skill >= 0 && t.skill <= 6)) return "Skill level is 0 to 6.";
   if (!/^#[0-9a-fA-F]{6}$/.test(t.color || "")) return "Pick an ATB color.";
+  if (t.race && !RACES.includes(t.race)) return "Unknown Race.";
   return null;
 }
 
@@ -43,6 +44,7 @@ export function buildNpc(template, id, name = template.name) {
   c.color = template.color;
   c.colorDark = darkTint(template.color);
   c.npcTemplate = template.id;
+  if (template.race) c.race = template.race; // optional; Xithx are NPC-only
   c.exertion.max = exertionMax(c);
   c.exertion.current = c.exertion.max;
   c.hp = { stability: CONFIG.stabilityMarks, core: CONFIG.coreMarks };

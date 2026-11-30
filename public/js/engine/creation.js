@@ -12,6 +12,12 @@ import { exertionMax } from "./rules.js";
 import { cleanProfile, newNetwork } from "./network.js";
 
 export const RACES = ["Human", "Xithx", "Nordic Flaxen", "Draco Prime", "Greys"];
+// Xithx are NPCs only (Jason, 2026-11-30: "maybe they should simply be an
+// unplayable race" ... "yes, and yes"): fewer than ten are on Earth, so
+// players choose from the other four; the GM can still make Xithx NPCs. A
+// character saved as Xithx before this keeps working.
+export const NPC_ONLY_RACES = ["Xithx"];
+export const PLAYABLE_RACES = RACES.filter((r) => !NPC_ONLY_RACES.includes(r));
 // Classes (Jason, 2026-11-28: "I'd like the Classes to be changed to the ones
 // mentioned in the txt files"): the 12 concepts Jason singled out or brought
 // back in "02 Complication Phase/Races and Classes/AI Handoff/VECTOR - Races
@@ -167,7 +173,7 @@ export function newbieSkills(rng = Math.random) {
 
 export function validateChoices({ name, race, className, skills, sprite, color, birthday }) {
   if (!String(name || "").trim()) return "Give your character a name.";
-  if (!RACES.includes(race)) return "Choose a Race.";
+  if (!PLAYABLE_RACES.includes(race)) return "Choose a Race.";
   if (!CLASSES.includes(className)) return "Choose a Class.";
   if (!Array.isArray(skills) || skills.length !== STARTING_SKILLS) return `Choose ${STARTING_SKILLS} Skills.`;
   if (new Set(skills).size !== skills.length) return "Each Skill can only be chosen once.";

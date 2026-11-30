@@ -1,6 +1,6 @@
 // Vector main menu: Host a Game (GM), Join a Game (player), and the
 // temporary Explore Features button (the naked-combat playtest, duel.html).
-import { RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily, cleanBirthday, randomBirthday, createCharacter, newbieSkills } from "./engine/creation.js";
+import { PLAYABLE_RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily, cleanBirthday, randomBirthday, createCharacter, newbieSkills } from "./engine/creation.js";
 import { openModal, showAttributeCard, createPlayerPopups } from "./ui/playerui.js";
 import { sound } from "./ui/sound.js";
 import { ALL_SKILLS, ATTRIBUTE_NAMES } from "./engine/config.js";
@@ -115,7 +115,7 @@ async function startNewbieRoom() {
   await hostGame();
   const h = ui.host;
   if (!h?.code) return;
-  const race = pickOne(RACES);
+  const race = pickOne(PLAYABLE_RACES);
   const c = createCharacter({
     id: `pc-${pid.slice(0, 8)}`, name: `${pickOne(NEWBIE_NAMES)} (Newbie)`.slice(0, 32), race, className: pickOne(CLASSES), skills: newbieSkills(),
     sprite: pickOne(SPRITES), color: pickOne(ATB_SWATCHES), profile: randomProfile(race), birthday: randomBirthday(),
@@ -526,7 +526,7 @@ function wizardHTML() {
         : `<span>Already have a character? Bring it in from a file saved with <b>Export</b>. The GM accepts it first.</span><button class="mini-btn" type="button" data-wiz="load" ${ui.guest.gmOnline ? "" : "disabled"}>Load from file…</button>`}</div>`;
   } else if (w.step === 1) {
     body = `${headNext("Choose a Race")}<p class="fine">Race shapes who you are. It has no rules effect yet; later it adds to the Aspects you can earn.</p>
-      <div class="choice-grid">${RACES.map((r) => `<button type="button" class="choice ${w.race === r ? "on" : ""}" data-race="${r}">${escapeHtml(r)}</button>`).join("")}</div>`;
+      <div class="choice-grid">${PLAYABLE_RACES.map((r) => `<button type="button" class="choice ${w.race === r ? "on" : ""}" data-race="${r}">${escapeHtml(r)}</button>`).join("")}</div>`;
   } else if (w.step === 2) {
     body = `${headNext("Choose a Class")}<p class="fine">Your Class adds its own Abilities to the ones you may be offered after each Milestone.</p>
       <div class="choice-grid">${CLASSES.map((c) => `<button type="button" class="choice ${w.className === c ? "on" : ""}" data-class="${c}">${escapeHtml(c)}<small class="choice-sub">${escapeHtml(CLASS_TEXT[c] || "")}</small></button>`).join("")}</div>`;

@@ -9,7 +9,7 @@
 // The lottery is shown here in full (players never see it; a later Ability
 // will show it as a gumball machine).
 import { ATTRIBUTES, ALL_SKILLS, ATTRIBUTE_NAMES } from "../engine/config.js";
-import { RACES, CLASSES, STARTING_SKILLS, createCharacter } from "../engine/creation.js";
+import { PLAYABLE_RACES, CLASSES, STARTING_SKILLS, createCharacter } from "../engine/creation.js";
 import { attributeOptions, skillOption, buy } from "../engine/advancement.js";
 import { attributeRating, skillLevel } from "../engine/rules.js";
 import { lottery, drawWithLocks, applyMilestoneMarks, abilityInfo, TIER_WORD } from "../engine/abilities.js";
@@ -26,7 +26,7 @@ export function newEndless() {
     const s = pick(ALL_SKILLS);
     if (!skills.includes(s)) skills.push(s);
   }
-  const c = createCharacter({ id: "endless", name: pick(NAMES), race: pick(RACES), className: pick(CLASSES), skills });
+  const c = createCharacter({ id: "endless", name: pick(NAMES), race: pick(PLAYABLE_RACES), className: pick(CLASSES), skills });
   delete c.holdLocked; // Hold waits for a Milestone only in a campaign
   // Placeholder Class and Race pools (Jason, 2026-11-30), switchable here.
   c.testPools = true;
