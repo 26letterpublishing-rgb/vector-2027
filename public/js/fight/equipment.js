@@ -245,12 +245,15 @@ export function equipmentHTML(c) {
   const lockNote = mine && fightingUnit()
     ? `<div class="equip-lock">⏱️ Mid-fight, putting armor on or taking it off takes <b>${armorSeconds(fightingUnit().character)} seconds</b> per piece. It uses your turn and counts as Recovery (hits on you are ×2). Holstering a gun is instant.</div>`
     : "";
-  return `<div class="setting"><div>Karma${exploreShop() ? "<small>Explore Features only: every fighter has 9,999 Karma and deliveries take 5 seconds.</small>" : ""}</div><div><b>${view.karma || 0}</b></div></div>
+  // Armor (Jason, 2026-11-29): the Wearing slots wait until there is armor.
+  const hasArmor = items.some((i) => i.uid && Array.isArray(i.points) && i.points.length && !i.weapon && !i.mech) || ARMOR_SLOTS.some((s) => worn[s]);
+  // Karma, big and green at the top (Jason, 2026-11-29).
+  return `<div class="karma-hero" aria-label="Karma ${view.karma || 0}"><span class="karma-label">Karma</span><b class="karma-value">${(view.karma || 0).toLocaleString()}</b>${exploreShop() ? "<small>Explore Features only: every fighter has 9,999 Karma and deliveries take 5 seconds.</small>" : ""}</div>
     ${shopper ? `<button type="button" class="cm-shop-btn" data-shop>${cartMartLogoSVG(64)}<span>${cartMartWordmark()}<small>Shop Cart Mart · drone delivery to wherever you are!</small></span></button>` : ""}
     ${orders.length ? `<div class="equip-head">On the way</div>${orders.map((o) => `<div class="equip-order"><span><span class="cm-heli">🚁</span> ${o.lines.map((l) => `${l.color ? `${escapeHtml(l.color)} ` : ""}${escapeHtml(l.name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</span><span data-eta-arrive="${o.arriveAt}">…</span></div>`).join("")}` : ""}
-    <div class="equip-head">Wearing</div>
+    ${hasArmor ? `<div class="equip-head">Wearing</div>
     ${lockNote}
-    <div class="equip-slots">${ARMOR_SLOTS.map(slotRow).join("")}</div>
+    <div class="equip-slots">${ARMOR_SLOTS.map(slotRow).join("")}</div>` : ""}
     ${orderLine}
     ${(() => {
       // A carry slot shows only once something could go in it (Jason,

@@ -3,7 +3,8 @@
 // own smaller file; the code itself is unchanged.
 import { STRIKE_RULES, abilityInfo, ownsAbility, savedStrikes, strikeEffects } from "../engine/abilities.js";
 import { diceText, fmt } from "../engine/combat.js";
-import { ACTIONS, CONFIG, GUN_RULES, PRONE_RULES, ROCKET_RULES, TACKLE_RULES, WEAPONS } from "../engine/config.js";
+import { ABILITIES_REVEAL, ACTIONS, CONFIG, GUN_RULES, PRONE_RULES, ROCKET_RULES, TACKLE_RULES, WEAPONS } from "../engine/config.js";
+import { MAX_TIER } from "../engine/insight.js";
 import { actionTiming, aimSecondsFor, attributeDice, attributeRating, canAim, drawSecondsOf, gunTiming, moveSpeed, phaseShareOff, reloadSecondsOf, skillLevel } from "../engine/rules.js";
 import { CARRY_SLOTS, HOLSTER_NAMES, ammoCount, catalogItem, diceLabel, holsteredGuns } from "../engine/shop.js";
 import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
@@ -12,7 +13,21 @@ import { escapeHtml } from "../ui/history.js";
 import { REROLL_COST } from "../ui/rollconfirm.js";
 import { PHASE_COLORS } from "../ui/stopwatch.js";
 import { armorSeconds } from "./equipment.js";
-import { calc, feeds, viewerTier } from "./vitals.js";
+import { calc, feeds, viewerInt, viewerTier } from "./vitals.js";
+
+// What this tab shows the viewer (ABILITIES_REVEAL): reveal(c).times etc.
+// At INT 4 every formula shows (the rest of the sheet waits for Insight).
+function reveal(c) {
+  const int = viewerInt(c);
+  return { times: int >= ABILITIES_REVEAL.times, rows: int >= ABILITIES_REVEAL.rows, all: int >= ABILITIES_REVEAL.all, tier: int >= ABILITIES_REVEAL.all ? MAX_TIER : viewerTier(c) };
+}
+// Below INT 4: no small explanation text; below INT 2: no numbers either.
+function trimmed(c, html) {
+  const r = reveal(c);
+  let out = r.all ? html : html.replace(/<small class="calc">[\s\S]*?<\/small>/g, "");
+  if (!r.times) out = out.replace(/<b>[\s\S]*?<\/b>/g, "");
+  return out;
+}
 import { $, combat, map } from "../main.js";
 // ---------- Actions & Abilities tab ----------
 // Each phase shows the 235-point math that produces its time.
@@ -29,7 +44,7 @@ export function phaseMathHTML(c, phase) {
   const final = Math.max(min, raw);
   const floored = raw < min;
   const label = { preparation: "Preparation", execution: "Execution", recovery: "Recovery" }[phase];
-  const tier = viewerTier(c);
+  const tier = reveal(c).tier;
   // INT 2 shows what drives each phase; INT 6 the full point math.
   return `<div class="phase-math">
     <div class="pm-head"><i style="background:${PHASE_COLORS[phase]}"></i>${label}<span>${tier >= 1 ? `${spec.attribute} ${attrNum(spec.attribute, a)} · ${spec.skill} ${s}` : ""}</span><b>${fmt(final, 3)}s</b></div>
@@ -65,21 +80,21 @@ export function actionsHTML(c) {
   const melee = c.skills.Melee ?? 0;
   const mult = 1 + 0.1 * str * (str - 1);
   const adv = ACTIONS.punch.toHitAdvantage;
-  const tier = viewerTier(c);
-  // Values always; how they're worked out at INT 3; the multiplier and
-  // timing formulas at INT 6.
+  const r = reveal(c);
+  const tier = r.tier;
+  // INT 1 the stopwatch; INT 2 the times; INT 3 To-Hit, Damage, Reach; INT 4
+  // every formula (ABILITIES_REVEAL).
   return `${reverenceCardHTML(c)}
-    <div class="vital"><div class="vital-head"><strong>Punch</strong><span>${fmt(punch.total, 2)}s total · lands at ${fmt(impact, 2)}s</span></div>
+    <div class="vital"><div class="vital-head"><strong>Punch</strong>${r.times ? `<span>${fmt(punch.total, 2)}s total · lands at ${fmt(impact, 2)}s</span>` : ""}</div>
       <div class="punch-demo"><svg viewBox="0 -22 100 122" data-vital="punch"></svg>
-        <div class="rows">
+        ${r.rows ? `<div class="rows">
           <div>To-Hit <b>DEX ${attrNum("DEX", dexDice)} + Melee ${attrNum("DEX", melee)} + ${adv}</b>
-            ${tier >= 2 ? `<small class="calc">roll ${attrNum("DEX", dexDice)}, keep the two highest, + Melee ${attrNum("DEX", melee)} + Punch ${adv}</small>` : ""}</div>
+            ${r.all ? `<small class="calc">roll ${attrNum("DEX", dexDice)}, keep the two highest, + Melee ${attrNum("DEX", melee)} + Punch ${adv}</small>` : ""}</div>
           <div>Damage <b>STR ${attrNum("STR", strDice)} × ${attrNum("STR", fmt(mult, 1))}</b>
-            ${tier >= 4 ? `<small class="calc">× ${attrNum("STR", fmt(mult, 1))} = 1 + 0.1 × STR ${attrNum("STR", str)} × (STR ${attrNum("STR", str)} − 1) = 1 + ${fmt(0.1 * str * (str - 1), 1)}. Rolled damage is multiplied, then rounded down.</small>`
-              : tier >= 1 ? `<small class="calc">${feeds("STR")}: more Strength, bigger multiplier.</small>` : ""}</div>
+            ${r.all ? `<small class="calc">× ${attrNum("STR", fmt(mult, 1))} = 1 + 0.1 × STR ${attrNum("STR", str)} × (STR ${attrNum("STR", str)} − 1) = 1 + ${fmt(0.1 * str * (str - 1), 1)}. Rolled damage is multiplied, then rounded down.</small>` : ""}</div>
           <div>Reach <b>same or adjacent hex</b></div>
-          <small>Second hand runs at real speed and pauses where the punch lands.</small></div></div>
-      ${phaseMathHTML(c, "preparation")}${phaseMathHTML(c, "execution")}${phaseMathHTML(c, "recovery")}
+          ${r.all ? `<small>Second hand runs at real speed and pauses where the punch lands.</small>` : ""}</div>` : ""}</div>
+      ${r.times ? `${phaseMathHTML(c, "preparation")}${phaseMathHTML(c, "execution")}${phaseMathHTML(c, "recovery")}` : ""}
       ${tier >= 4 ? `<small>Each Attribute level above 1 is worth ${CONFIG.phaseReduction.pointsPerAttributeLevel} points and each Skill level above 1 is worth ${CONFIG.phaseReduction.pointsPerSkillLevel}. Every point takes the same share off every phase, Punch and guns alike: ${CONFIG.phaseReduction.benchmarkPoints} points take 99.5% off (1.99s of a 2s phase). No phase goes below ${fmt(CONFIG.phaseReduction.minimumSeconds, 2)}s.</small>` : ""}</div>
     ${moveCardHTML(c)}
     ${weaponCardsHTML(c)}
@@ -128,16 +143,20 @@ export function weaponCardsHTML(c) {
     const timing = `<div>Timing <b>Prep ${fmt(t.preparation.seconds, 2)}s · Exec ${fmt(t.execution.seconds, 2)}s · Rec ${fmt(t.recovery.seconds, 2)}s</b><small class="calc">Not in hand yet: +${drawSecondsOf(w)}s Preparation to draw it (or Draw it first) · ${where(item.uid)}.</small></div>`;
     const special = w.special ? `<div>Special <b>${escapeHtml(w.special)}</b></div>` : "";
     // The Katana: Slash takes the place of Punch.
+    const rv = reveal(c);
+    const head = (title) => `<div class="vital-head"><strong>${pic}${title}</strong>${rv.times ? `<span>${fmt(t.total, 2)}s · lands at ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s</span>` : ""}</div>`;
+    // INT 1-2: the weapon's name (and its times at INT 2); its rows at INT 3.
+    if (!rv.rows) return `<div class="vital weapon-card">${head(w.kind === "melee" ? `Slash · ${name}` : `${w.splash ? "Fire Rocket" : "Fire Gun"} · ${name}`)}</div>`;
     if (w.kind === "melee") {
-      return `<div class="vital weapon-card"><div class="vital-head"><strong>${pic}Slash · ${name}</strong><span>${fmt(t.total, 2)}s · lands at ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s</span></div>
+      return trimmed(c, `<div class="vital weapon-card"><div class="vital-head"><strong>${pic}Slash · ${name}</strong><span>${fmt(t.total, 2)}s · lands at ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s</span></div>
         <div class="rows">${timing}
           <div>To-Hit <b>DEX ${attrNum("DEX", diceText(attributeDice(c, "DEX")))} + Melee ${c.skills?.Melee || 0} ${signed(w.toHit)}</b><small class="calc">Reach: adjacent hexes, within 1 level. Carrying it replaces Punch.</small></div>
           <div>Damage <b>${dice} × ${attrNum("STR", fmt(strMult, 1))} STR (two hands)</b><small class="calc">One hand: ${diceLabel(w.oneHandDice || w.damageDice)}. A critical adds ×${w.critExtra} on top of the ×2.</small></div>
-          ${special}</div></div>`;
+          ${special}</div></div>`);
     }
     const action = w.splash ? "Fire Rocket" : "Fire Gun";
     const hands = w.hands === 2 ? "Two hands only" : `One hand ${w.oneHandMod ? signed(w.oneHandMod) : "no change"} · two hands ${w.twoHandBonus ? signed(w.twoHandBonus) : "no change"}`;
-    return `<div class="vital weapon-card"><div class="vital-head"><strong>${pic}${action} · ${name}</strong><span>${fmt(t.total, 2)}s · lands at ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s</span></div>
+    return trimmed(c, `<div class="vital weapon-card"><div class="vital-head"><strong>${pic}${action} · ${name}</strong><span>${fmt(t.total, 2)}s · lands at ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s</span></div>
       <div class="rows">${timing}
         <div>To-Hit <b>DEX ${attrNum("DEX", diceText(attributeDice(c, "DEX")))} + ${w.skill || "Firearms"} ${c.skills?.[w.skill || "Firearms"] || 0} ${signed(w.toHit)} ${w.splash ? `vs ${ROCKET_RULES.targetNumber}` : "gun"}</b><small class="calc">${hands} · −1 per ${w.range} hex${w.range === 1 ? "" : "es"} between you and the target</small></div>
         <div>Damage <b>${dice} × ${attrNum("PER", fmt(perMult, 1))} PER${w.splash ? " · blast" : ""}</b></div>
@@ -145,7 +164,7 @@ export function weaponCardsHTML(c) {
         <div>Aim <b>+${w.aimBonus} To-Hit and +1 PER die each, +${aimSecondsFor(c)}s Prep</b><small class="calc">${aims}</small></div>
         <div>Magazine <b>${item.mag ?? 0}/${w.magazine} ${escapeHtml(w.ammo)} · ${ammoCount(c, w.ammo)} spare</b><small class="calc">Reload ${reloadSecondsOf(w)}s (counts as Recovery)</small></div>
         ${special}
-      </div></div>`;
+      </div></div>`);
   }).join("");
 }
 
@@ -153,12 +172,13 @@ export function weaponCardsHTML(c) {
 export function moveCardHTML(c) {
   const speed = moveSpeed(c);
   const perHex = CONFIG.secondsPerMoveSpeed / speed;
-  return `<div class="vital"><div class="vital-head"><strong>Move</strong><span>${fmt(perHex, 2)}s per hex</span></div>
+  const r = reveal(c);
+  return `<div class="vital"><div class="vital-head"><strong>Move</strong>${r.times ? `<span>${fmt(perHex, 2)}s per hex</span>` : ""}</div>
       <div class="punch-demo"><svg viewBox="0 -22 100 122" data-vital="move"></svg>
-        <div class="rows">
+        ${r.rows ? `<div class="rows">
           <div>Move Speed <b>${speed}</b></div>
           <div>One hex <b>${fmt(perHex, 2)}s</b></div>
-          <small>Tap Move, then a hex: in a straight line or around walls. The stopwatch shows one hex.</small></div></div></div>`;
+          ${r.all ? `<small>Tap Move, then a hex: in a straight line or around walls. The stopwatch shows one hex.</small>` : ""}</div>` : ""}</div></div>`;
 }
 
 // The other combat options and what they cost. Only what this character can
@@ -176,7 +196,7 @@ export function otherActionsHTML(c) {
     skillLevel(c, TACKLE_RULES.needsSkill) >= TACKLE_RULES.needsLevel ? (() => { const t = actionTiming(c, "tackle"); return `<div>Wrestle · Tackle <b>${fmt(t.total, 1)}s · STR + Brawn vs DEX + Composure</b><small class="calc">Same hex. Win: you both go prone, both interrupted. Critical: only they go down. They can spend ${TACKLE_RULES.poiseCost} Poise to cancel it.</small></div>`; })() : "",
   ].filter(Boolean);
   if (!rows.length) return "";
-  return `<div class="vital"><div class="vital-head"><strong>Other actions</strong></div><div class="rows">${rows.join("")}</div></div>`;
+  return trimmed(c, `<div class="vital"><div class="vital-head"><strong>Other actions</strong></div><div class="rows">${rows.join("")}</div></div>`);
 }
 
 // Abilities chosen at milestones, each as a card in its Attribute's colour.

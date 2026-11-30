@@ -982,6 +982,11 @@ export const PRONE_ACTIONS = ["Carry Body", "Loot"];
 // comes with Willpower); INT 3 adds its numbers and text (Jason, 2026-11-29:
 // "INT unlocks the metadata (small text)").
 export const SHEET_REVEAL = { moveText: 3, exertion: 3, decision: 4, command: 4, hpText: 5 };
+// The Abilities tab (Jason, 2026-11-29: "INT1 would only show the stopwatch,
+// with the words Punch and Move ... by INT4 all the data would be shown"):
+// INT 1 names and stopwatches; INT 2 the times; INT 3 To-Hit, Damage and
+// the other rows; INT 4 every explanation and formula.
+export const ABILITIES_REVEAL = { times: 2, rows: 3, all: 4 };
 
 export const ATTRIBUTES = ["STR", "DEX", "HTH", "WIL", "INT", "PER", "CHA", "REA"];
 export const ATTRIBUTE_NAMES = {

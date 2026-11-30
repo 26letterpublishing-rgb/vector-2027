@@ -623,6 +623,14 @@ body.guest #viewGm, body.guest .gm-only, body.guest .pc-pill { display: none; }
 .inbox-msg.mine { align-self: flex-end; border-color: rgba(69, 215, 255, .45); }
 .inbox-msg.theirs { align-self: flex-start; border-color: rgba(74, 222, 128, .45); }
 .inbox-msg.unread small::after { content: " · new"; color: var(--green); }
+/* Karma at the top of the Equipment tab */
+.karma-hero { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 2px 0 14px; text-align: center; }
+.karma-label { font: 700 12px var(--mono); letter-spacing: .3em; text-transform: uppercase; color: #86efac; }
+.karma-value { font: 800 44px/1 var(--mono); color: #4ade80; text-shadow: 0 0 10px rgba(74, 222, 128, .75), 0 0 28px rgba(74, 222, 128, .4); animation: karmaGlow 2.4s ease-in-out infinite; }
+.karma-hero small { color: var(--muted); font-size: 10.5px; max-width: 34ch; }
+@keyframes karmaGlow { 0%, 100% { text-shadow: 0 0 10px rgba(74, 222, 128, .75), 0 0 28px rgba(74, 222, 128, .4); } 50% { text-shadow: 0 0 16px rgba(74, 222, 128, .95), 0 0 44px rgba(74, 222, 128, .6); } }
+body.reduced .karma-value { animation: none; }
+@media (prefers-reduced-motion: reduce) { .karma-value { animation: none; } }
 /* Rest */
 .rest-btn { margin-top: 8px; font-size: 11px; padding: 3px 12px; border-color: rgba(125, 211, 252, .55); color: #bae6fd; }
 .rest-hours { display: flex; gap: 6px; flex-wrap: wrap; }

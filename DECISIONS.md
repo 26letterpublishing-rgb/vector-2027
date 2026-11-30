@@ -2997,3 +2997,20 @@ Two universal Abilities; Jason renamed "Energy 1" to "Energy".
 - Abilities with levels use Roman numerals (Jason, 2026-11-29): Energy II,
   like Quick Aim I–V and Anticipation II. The first level of Energy and
   Anticipation has no numeral.
+
+## A fresh character's sheet (2026-11-29, Jason)
+- **Stats tab:** nothing about spending shows until the character has XP:
+  no "XP to spend" bar, no "Learn a new Skill…", no "+" next to the dice,
+  no XP prices under the dice, no "+1 · XP" button on Skills.
+- **Equipment tab:** the Wearing slots wait until the character owns armor.
+  Karma sits centered at the top in big glowing green letters.
+- **Abilities tab grows with INT** (`ABILITIES_REVEAL` in config.js; Jason:
+  "INT1 would only show the stopwatch, with the words Punch and Move ... by
+  INT4 all the data would be shown"):
+  - INT 1: each card's name and stopwatch (Punch, Move; a weapon's name;
+    Other actions by name).
+  - INT 2: the times (total, when it lands, each phase, per hex).
+  - INT 3: To-Hit, Damage, Reach, Move Speed and each weapon's rows.
+  - INT 4: every explanation and formula, including the 235-point math
+    (which the rest of the sheet still keeps for INT 6 Insight).
+  - The Abilities box (earned Abilities) always shows what each one does.

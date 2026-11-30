@@ -50,10 +50,10 @@ export function attributeCard(c, key, visibleCount, spend = null) {
     const canUpgrade = !atMax && sides < 10;
     const o = options.find((x) => x.type === "die-up" && x.index === index);
     const tip = canUpgrade ? `Upgrade d${sides} to d${sides + 2}: ${sides + 2} XP` : "Maximum die";
-    return `<button type="button" class="character-die-choice${canUpgrade ? "" : " at-max"}${spend && o && spend.xp >= o.cost ? " can-buy" : ""}" ${buyAttrs(o)} title="${tip}"><svg class="character-die d${sides}" aria-hidden="true"><use href="assets/vector-dice-icons.svg#d${sides}"></use></svg><small>${canUpgrade ? `${sides + 2} XP` : "MAX"}</small></button>`;
+    return `<button type="button" class="character-die-choice${canUpgrade ? "" : " at-max"}${spend && o && spend.xp >= o.cost ? " can-buy" : ""}" ${buyAttrs(o)} title="${spend ? tip : `d${sides}`}"><svg class="character-die d${sides}" aria-hidden="true"><use href="assets/vector-dice-icons.svg#d${sides}"></use></svg>${spend ? `<small>${canUpgrade ? `${sides + 2} XP` : "MAX"}</small>` : ""}</button>`;
   }).join("");
   const addOption = options.find((x) => x.type === "die-add");
-  const addDie = pool.length < 4 ? `<button type="button" class="character-die-choice add-die${spend && addOption && spend.xp >= addOption.cost ? " can-buy" : ""}" ${buyAttrs(addOption)} title="Add d4: 4 XP"><strong>+</strong><small>4 XP</small></button>` : "";
+  const addDie = spend && pool.length < 4 ? `<button type="button" class="character-die-choice add-die${spend && addOption && spend.xp >= addOption.cost ? " can-buy" : ""}" ${buyAttrs(addOption)} title="Add d4: 4 XP"><strong>+</strong><small>4 XP</small></button>` : "";
   return `<article class="character-attribute" style="--attribute-accent:${ATTRIBUTE_COLORS[key]}">
     <header><h3>${attributeHeader(key, visibleCount)}</h3><div class="character-attribute-rating"><strong>${rating}</strong><span>${key}</span></div></header>
     <div class="character-dice" aria-label="${ATTRIBUTE_NAMES[key]} dice pool">${dice}${addDie}</div>
@@ -74,7 +74,7 @@ export function skillsXpHTML(c, spend) {
     const deal = tier >= 3 ? `<span class="deal ${d.label === "Efficient" ? "good" : d.label === "Expensive" ? "meh" : "bad"}">${d.label}</span>` : "";
     const formula = tier >= 5 && d.C != null ? `<small class="price-math">level ${o.to} × ${d.multiplier} = ${o.cost}: ${o.priceAttr} ${attrNum(o.priceAttr, d.A)} vs C ${d.C} (${d.rule})</small>` : "";
     return `<div class="skill-xp-row"${hue(s)}><span>${skillNameButton(s, `<b>${escapeHtml(s)}</b>`)} <span class="lvl">${o.from}</span>${tier >= 1 ? `<small>${o.priceAttr}</small>` : ""}${deal}${formula}</span>
-      <button type="button" class="chip-btn ${ok ? "go" : ""}" ${ok ? `data-buy="skill" data-skill="${escapeHtml(s)}" data-cost="${o.cost}" data-from="${o.from}"` : "disabled"}>+1 · ${o.cost} XP</button></div>${skillInfoHTML(c, s)}`;
+      ${spend ? `<button type="button" class="chip-btn ${ok ? "go" : ""}" ${ok ? `data-buy="skill" data-skill="${escapeHtml(s)}" data-cost="${o.cost}" data-from="${o.from}"` : "disabled"}>+1 · ${o.cost} XP</button>` : ""}</div>${skillInfoHTML(c, s)}`;
   };
   const tier = viewerTier(c);
   // Jason, 2026-11-28: Skills take their Attribute's colour from INT 3 (tier 2).
@@ -211,10 +211,12 @@ export function renderSheet() {
     const rows = PHYSICAL.map((k, i) => [k, MENTAL[i]]).flat().filter((k) => c.attributes[k]?.visible);
     // A player at home spends XP on their own sheet; in a fight it waits.
     const mine = guest && lobbyClient?.character && c.id === lobbyClient.character.id;
-    const spend = mine && atHome() ? { xp: lobbyClient.character.xp || 0 } : null;
+    // Nothing about spending shows until there is XP to spend (Jason, 2026-11-29).
+    const xp = mine ? lobbyClient.character.xp || 0 : 0;
+    const spend = mine && atHome() && xp > 0 ? { xp } : null;
     const xpLine = spend
       ? `<div class="xp-bar"><b>${spend.xp} XP</b> to spend · tap a die to grow it (+1 Rating) or <b>+</b> to add a d4.</div>`
-      : mine ? `<div class="xp-bar locked"><b>${c.xp || 0} XP</b> · spend XP between fights.</div>` : "";
+      : mine && xp > 0 ? `<div class="xp-bar locked"><b>${xp} XP</b> · spend XP between fights.</div>` : "";
     const footer = mine ? skillsXpHTML(c, spend)
       : guest || ENCOUNTER ? skillsListHTML(c)
         : `${skillsListHTML(c)}<div class="sub" style="color:var(--muted);margin-top:10px;font-family:var(--mono);font-size:11px">Playtest fighter: no XP to spend in the duel.</div>`;
