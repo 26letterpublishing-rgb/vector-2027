@@ -3303,3 +3303,25 @@ rerolls still work.
   On/Off button, and a Class / Race / Other split by balls above the lottery.
   Class balls are white, Race balls bronze (also in the gumball machine).
   Placeholders never reach a campaign (`character.testPools`).
+- **Four tiers** (Jason, same day: "5 class abilities with the most weight, 5
+  that are a bit more rare, 5 that wouldn't show up until around milestone
+  10, and 5 that are powerful but unlocked through chains or attribute
+  ratings"). This replaces the flat 2 / 1 balls above:
+
+  | Tier | Class: n × balls | Race: n × balls | Joins the lottery |
+  |---|---|---|---|
+  | Common | 5 × 4 | 4 × 2 | from the start |
+  | Rare | 5 × 2 | 3 × 1 | from the start |
+  | Mid-game | 5 × 2 | 4 × 1 | once you own 4 Class (2 Race) Abilities |
+  | Powerful | 5 × 1 | 4 × 1 | a chain (`needs`) and/or an Attribute Rating |
+
+  From the start: 30 Class balls to 11 Race (73% Class). Owning 4 Class
+  Abilities typically happens around Milestone 9 (7 to 11 in a 500-character
+  test), so the mid tier refills the pool as the Commons run out, with no
+  Milestone counter. Jason: "these numbers should work, because if we add a
+  bunch more abilities, we could add more balls" (`TIER_BALLS`, `MID_OPENS`,
+  or `balls` on one Ability).
+- Data: `{ id, tier, title, attr, text, needs?, rating?, balls? }`.
+  Placeholders in Level Up Endless are named by tier ("Drone Shepherd Class ·
+  Mid-game 3"); Powerful ones are chained to a Common (3 Class, 2 Race) or
+  need an Attribute Rating of 8.
