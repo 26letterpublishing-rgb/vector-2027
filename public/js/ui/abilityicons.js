@@ -83,6 +83,23 @@ const ICONS = {
     <path d="M6 14l6 5M4 26h7M10 4l5 7" stroke-width="2.5"/>`),
 };
 
-export function abilityIcon(kind) {
-  return ICONS[kind] || svg(`<circle cx="32" cy="32" r="20"/><path d="M32 22v14M32 42v1"/>`);
+// 16-bit icons (Codex, 2026-11-30): greyscale PNGs in assets/icons/, coloured
+// in the page to match the Ability's Attribute (Jason: "recolor them based off
+// of any related attributes when possible"). The colour is currentColor: a
+// mask in the icon's shape, with the greyscale art multiplied on top, so the
+// outline stays dark and the light parts take the colour. An Ability with no
+// Attribute (the Class and Race placeholders) gets the animated rainbow sheen
+// instead (Jason: "a new type of 'rainbow sheen' that animates every 3
+// seconds or so"). The line drawings above are the fallback for a kind with
+// no PNG.
+export const ICON_PNGS = new Set(["_default","adrenaline","anticipation","anticipation-2","ban-hammer","broken-vessel","brutal","carnage","cascade","custom-strikes","energy","explode","fusion","jidohanbaiki","lock-on","mastery","mega-melee","momentum","poise","practice-roll","quick-aim-1","quick-aim-2","quick-aim-3","quick-aim-4","quick-aim-5","quick-change","shatterpoint","showstopper","shrapnel","sidestep","sprint","stagger","wm-firearms","wm-melee"]);
+const PNG_ALIAS = { "energy-2": "energy" };
+export function abilityIconURL(kind) {
+  const name = ICON_PNGS.has(kind) ? kind : PNG_ALIAS[kind] || (ICONS[kind] ? null : "_default");
+  return name ? `assets/icons/${name}.png` : null;
+}
+export function abilityIcon(kind, { rainbow = false } = {}) {
+  const url = abilityIconURL(kind);
+  if (!url) return ICONS[kind];
+  return `<span class="ab-icon${rainbow ? " ab-rainbow" : ""}" style="-webkit-mask-image:url('${url}');mask-image:url('${url}')" aria-hidden="true"><img src="${url}" alt="" draggable="false"></span>`;
 }

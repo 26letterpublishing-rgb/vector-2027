@@ -33,3 +33,12 @@ test("every gun offers the same 13 colours; its own first colour stays the defau
   assert.equal(CATALOG.find((i) => i.id === "m2911").colors[0], "Silver");
   assert.deepEqual(CATALOG.find((i) => i.id === "katana").colors, ["Black", "Red", "White"]); // blades unchanged
 });
+
+test("16-bit Ability icons: every icon is a file; unknown kinds use the default", async () => {
+  const { ICON_PNGS, abilityIconURL, abilityIcon } = await import("../public/js/ui/abilityicons.js");
+  for (const k of ICON_PNGS) assert.ok(existsSync(new URL(`../public/assets/icons/${k}.png`, import.meta.url)), `${k}.png missing`);
+  assert.equal(abilityIconURL("energy-2"), "assets/icons/energy.png");
+  assert.equal(abilityIconURL("ph:class:drone-shepherd:1"), "assets/icons/_default.png");
+  assert.match(abilityIcon("ph:class:drone-shepherd:1", { rainbow: true }), /class="ab-icon ab-rainbow"/);
+  assert.doesNotMatch(abilityIcon("fusion"), /ab-rainbow/);
+});

@@ -3386,3 +3386,21 @@ rerolls still work.
   Common, Ability 1–5 Rare, …) with no text. The card tag still says where
   it comes from ("Ghostwalker Class"). Cards skip the empty text line. Ids
   are unchanged, so any already taken are renamed too.
+
+## 16-bit Ability icons (2026-11-30)
+- Codex redrew the Ability icons from "Ability Icons/Ability Icon List for
+  Codex.md": 34 greyscale 128 × 128 PNGs in `../Ability Icons/16-bit PNG/`,
+  including new `sprint` and `energy` (Energy II uses it). The game uses them
+  from `public/assets/icons/`; the old line drawings stay as a fallback.
+- Jason: "recolor them based off of any related attributes when possible".
+  Each icon takes its Ability's Attribute colour (Die Fusion STR is red, Quick
+  Aim is PER yellow...): the icon's shape filled with the colour, the
+  greyscale art multiplied on top, so outlines stay dark. Milestone cards,
+  Level Up Endless and the gumball machine balls all use it.
+- Jason: "create a new type of 'rainbow sheen' that animates every 3 seconds
+  or so". An Ability with no Attribute (today: the Class and Race
+  placeholders) gets it: a full rainbow drifting across the icon on a
+  3-second loop, with a white glint sweeping over it once per loop. Real
+  Class/Race Abilities given an Attribute will take that colour instead.
+  Phones set to reduce motion see it still. The gumball balls show a still
+  rainbow (they're painted once).

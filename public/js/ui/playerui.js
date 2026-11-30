@@ -9,7 +9,7 @@ import { attributeDice, skillLevel, corePenalty, exertionMax, rollingDice } from
 import { newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT } from "../engine/abilities.js";
 import { openVendingMachine } from "./vending.js";
 import { abilityIcon } from "./abilityicons.js";
-import { ATTRIBUTE_COLORS } from "./attrcolors.js";
+import { ATTRIBUTE_COLORS, abilityColor } from "./attrcolors.js";
 import { spinDice } from "./die3d.js";
 import { sound } from "./sound.js";
 import { escapeHtml } from "./history.js";
@@ -405,13 +405,13 @@ function milestoneCards(character, { n, options, locked = [] }, { onPick, onLate
         <div class="milestone-choices">
           ${options.length ? `<div class="ability-cards">${options.map((id, i) => {
             const a = abilityInfo(id);
-            const color = ATTRIBUTE_COLORS[a.attr] || "#ffcf42";
+            const color = abilityColor(a);
             const on = locks.has(i);
             return `<button type="button" class="ability-pick${on ? " locked" : ""}" data-pick="${escapeHtml(id)}" style="--ab:${color};--i:${i}" title="${escapeHtml(a.text)}">
               ${canLock ? `<span class="ability-lock" role="switch" tabindex="0" data-lock="${i}" aria-checked="${on}" aria-label="Lock ${escapeHtml(a.name)} for next Milestone" title="Lock-On: keep this card in its slot">${on ? "🔒" : "🔓"}</span>` : ""}
               ${canBan ? `<span class="ability-ban" role="switch" tabindex="0" data-ban="${escapeHtml(id)}" aria-checked="false" aria-label="Ban ${escapeHtml(a.name)}" title="Ban Hammer: smash this card">🔨</span><span class="ability-banned-stamp" aria-hidden="true">BANNED</span>` : ""}
               <span class="ability-pick-tag">${escapeHtml(a.tag || "Ability")}</span>
-              <span class="ability-pick-icon">${abilityIcon(a.kind)}</span>
+              <span class="ability-pick-icon">${abilityIcon(a.kind, { rainbow: !a.attr })}</span>
               <b class="ability-pick-name">${escapeHtml(a.name)}</b>
               ${(a.rules || [a.text]).filter(Boolean).length ? `<ul class="ability-pick-rules">${(a.rules || [a.text]).filter(Boolean).map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>` : ""}
             </button>`;
