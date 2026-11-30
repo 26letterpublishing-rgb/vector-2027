@@ -13,7 +13,7 @@ import { RACES, CLASSES, STARTING_SKILLS, createCharacter } from "../engine/crea
 import { attributeOptions, skillOption, buy } from "../engine/advancement.js";
 import { attributeRating, skillLevel } from "../engine/rules.js";
 import { lottery, drawWithLocks, applyMilestoneMarks, abilityInfo } from "../engine/abilities.js";
-import { ATTRIBUTE_COLORS } from "./attrcolors.js";
+import { ATTRIBUTE_COLORS, POOL_COLORS, abilityColor } from "./attrcolors.js";
 import { abilityIcon } from "./abilityicons.js";
 import { escapeHtml } from "./history.js";
 
@@ -28,6 +28,8 @@ export function newEndless() {
   }
   const c = createCharacter({ id: "endless", name: pick(NAMES), race: pick(RACES), className: pick(CLASSES), skills });
   delete c.holdLocked; // Hold waits for a Milestone only in a campaign
+  // Placeholder Class and Race pools (Jason, 2026-11-30), switchable here.
+  c.testPools = true;
   // Like a focused player: two Attributes the character already shows.
   const shown = ATTRIBUTES.filter((k) => c.attributes[k].visible).sort(() => Math.random() - 0.5);
   const focus = shown.slice(0, 2);
@@ -106,9 +108,14 @@ export function endlessHTML(state, abilitiesHTML) {
     .map((k) => `<span class="endless-attr" style="--a:${ATTRIBUTE_COLORS[k]}" title="${ATTRIBUTE_NAMES[k]}">${k} <b>${attributeRating(c, k)}</b></span>`).join("");
   const skills = Object.keys(c.skills || {}).filter((s) => skillLevel(c, s) > 0).sort()
     .map((s) => `${escapeHtml(s)} ${skillLevel(c, s)}`).join(" · ");
+  // Class / Race / everything else, by balls.
+  const ballsIn = (which) => pool.filter((e) => (abilityInfo(e.id).pool === which) === true).reduce((s, e) => s + e.balls, 0);
+  const cls = ballsIn("class");
+  const race = ballsIn("race");
+  const split = [["Class", cls, POOL_COLORS.class], ["Race", race, POOL_COLORS.race], ["Other", total - cls - race, "#ffcf42"]];
   const rows = pool.map((e) => {
     const a = abilityInfo(e.id);
-    const color = ATTRIBUTE_COLORS[a.attr] || "#ffcf42";
+    const color = abilityColor(a);
     return `<div class="endless-ball" style="--ab:${color}"><span class="endless-ball-icon">${abilityIcon(a.kind)}</span><span class="endless-ball-name">${escapeHtml(a.name)}</span>
       <span class="endless-ball-bar"><i style="width:${((e.balls / total) * 100).toFixed(1)}%"></i></span><span class="endless-ball-n">${e.balls} ball${e.balls === 1 ? "" : "s"} · ${((e.balls / total) * 100).toFixed(0)}%</span></div>`;
   }).join("");
@@ -121,9 +128,11 @@ export function endlessHTML(state, abilitiesHTML) {
       <button type="button" class="chip-btn go" data-endless="milestone">🏆 Milestone ${state.n + 1}</button>
       <button type="button" class="chip-btn" data-endless="ten">×10 (random picks)</button>
       <button type="button" class="chip-btn" data-endless="start">New character</button>
+      <button type="button" class="chip-btn" data-endless="pools" aria-pressed="${Boolean(c.testPools)}">Placeholder Class & Race: ${c.testPools ? "On" : "Off"}</button>
       <button type="button" class="chip-btn" data-endless="stop">Close</button>
     </div>
     <div class="equip-head">The lottery now <small>${pool.length} Abilit${pool.length === 1 ? "y" : "ies"} · ${total} balls · players never see this</small></div>
+    ${total ? `<div class="endless-split">${split.map(([label, n, color]) => `<span style="--ab:${color}"><i></i>${label} <b>${Math.round((100 * n) / total)}%</b> <small>${n} ball${n === 1 ? "" : "s"}</small></span>`).join("")}</div>` : ""}
     ${pool.length ? `<div class="endless-pool">${rows}</div>` : `<small class="fine">Empty: no Attribute or Skill is high enough yet. Take the XP to grow.</small>`}
     ${abilitiesHTML(c)}
     <div class="equip-head">History</div>

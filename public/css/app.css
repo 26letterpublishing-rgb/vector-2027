@@ -660,6 +660,11 @@ body.reduced .karma-value { animation: none; }
 .manual-guide .mg-row b { text-align: right; }
 .manual-guide .mg-sum b { font-size: 16px; color: var(--green-3, #bbf7d0); }
 .manual-guide .mg-rules { margin: 0; padding-left: 18px; color: var(--text); font-size: 12px; line-height: 1.4; }
+/* Level Up Endless: Class / Race / Other split */
+.endless-split { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 2px 0 8px; font-size: 13px; }
+.endless-split span { display: inline-flex; align-items: center; gap: 5px; }
+.endless-split i { width: 10px; height: 10px; border-radius: 50%; background: var(--ab); box-shadow: 0 0 6px var(--ab); }
+.endless-split small { color: var(--muted); }
 /* Rest */
 .rest-btn { margin-top: 8px; font-size: 11px; padding: 3px 12px; border-color: rgba(125, 211, 252, .55); color: #bae6fd; }
 .rest-hours { display: flex; gap: 6px; flex-wrap: wrap; }

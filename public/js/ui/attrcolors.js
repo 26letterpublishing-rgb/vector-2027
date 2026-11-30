@@ -9,6 +9,11 @@ export const ATTRIBUTE_COLORS = {
   INT: "#ad86ff", PER: "#f7d85b", CHA: "#ff82bd", REA: "#f3b75c",
 };
 
+// Class and Race Abilities have no Attribute: their own ball colours.
+export const POOL_COLORS = { class: "#f1f5f9", race: "#c08457" };
+// An Ability's ball colour (info from abilityInfo).
+export const abilityColor = (info) => POOL_COLORS[info?.pool] || ATTRIBUTE_COLORS[info?.attr] || "#ffcf42";
+
 const FULL_NAMES = {
   Strength: "STR", Dexterity: "DEX", Health: "HTH", Willpower: "WIL",
   Intellect: "INT", Perception: "PER", Charm: "CHA", Reaction: "REA",

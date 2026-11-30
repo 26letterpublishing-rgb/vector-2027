@@ -8,6 +8,7 @@
 //
 // Pure functions only: no randomness except through the rng passed in.
 import { ATTRIBUTES } from "./config.js";
+import { CLASSES, RACES } from "./creation.js";
 import { attributeRating, skillLevel, dieUp, rollingDice } from "./rules.js";
 
 // The universal Abilities: one of each per Attribute. balls[rating] = how many
@@ -433,6 +434,8 @@ export function abilityInfo(idOrName) {
   if (u && ATTRIBUTES.includes(attr)) {
     return { id: idOrName, kind, attr, pool: "universal", name: `${attr} ${u.title}`, text: u.text, rules: CARD_RULES[kind].map((r) => r.replace("{A}", attr)), tag: `${attr} Attribute` };
   }
+  const h = heritageInfo(idOrName);
+  if (h) return h;
   return { id: idOrName, kind: null, attr: null, pool: null, name: String(idOrName || "Ability"), text: "No effect yet." };
 }
 
@@ -446,6 +449,76 @@ export function hasAbility(character, kind, attr) {
 
 // How many balls an Ability has at a Rating (or, for a Skill Ability, a
 // Skill level).
+// ---------- Class and Race Abilities (Jason, 2026-11-30) ----------
+// "75% of the new abilities to show are class and 25% are race. These
+// abilities will take up the bulk of early session abilities." About 20
+// Class and 15 Race Abilities each, "about 25% will show up later".
+// Every Class Ability has 2 balls and every Race Ability 1, flat (they never
+// grow): 16 early Class x 2 = 32 balls, 11 early Race x 1 = 11 balls, so 74%
+// Class. The general Abilities double (1, 2, 4, 8, 16) as Attributes and
+// Skills rise, so they catch up over the Milestones: the drop-off comes from
+// the balls alone.
+// A "later" Ability joins the lottery once its gate is met (Jason: "some of
+// each"): `needs` (owning another Ability, a chain) and/or `rating`
+// ({ DEX: 8 }: Attribute Ratings).
+// CLASS_ABILITIES["Drone Shepherd"] = [{ id, title, attr, text, needs?, rating? }].
+export const HERITAGE_BALLS = { class: 2, race: 1 };
+export const CLASS_ABILITIES = {};
+export const RACE_ABILITIES = {};
+
+// Placeholders for Level Up Endless only (character.testPools): the planned
+// sizes, so the split can be watched before the real Abilities are written.
+// They never reach a campaign.
+export const PLACEHOLDER_POOLS = { class: { early: 16, chain: 2, rating: 2 }, race: { early: 11, chain: 2, rating: 2 } };
+const slug = (name) => String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-");
+function placeholderPool(kind, name) {
+  const size = PLACEHOLDER_POOLS[kind];
+  const word = kind === "class" ? "Class" : "Race";
+  const base = `ph:${kind}:${slug(name)}:`;
+  const list = [];
+  for (let n = 1; n <= size.early; n += 1) list.push({ id: base + n, n });
+  for (let i = 0; i < size.chain; i += 1) list.push({ id: base + (size.early + i + 1), n: size.early + i + 1, needs: base + (i + 1) });
+  const seed = [...String(name)].reduce((s, ch) => s + ch.charCodeAt(0), 0);
+  for (let i = 0; i < size.rating; i += 1) {
+    const n = size.early + size.chain + i + 1;
+    list.push({ id: base + n, n, rating: { [ATTRIBUTES[(seed + i * 3) % ATTRIBUTES.length]]: 8 } });
+  }
+  return list.map((e) => ({ ...e, title: `${name} ${word} Ability ${e.n}`, attr: null, text: "Placeholder (Level Up Endless only): no effect." }));
+}
+
+// The Class and Race Abilities a character's lottery draws from.
+export function heritagePools(character) {
+  const out = [];
+  const add = (kind, name, real) => {
+    if (!name) return;
+    for (const e of real[name] || []) out.push({ ...e, pool: kind });
+    if (character?.testPools) for (const e of placeholderPool(kind, name)) out.push({ ...e, pool: kind });
+  };
+  add("class", character?.className, CLASS_ABILITIES);
+  add("race", character?.race, RACE_ABILITIES);
+  return out;
+}
+
+// Is a later Ability's gate met?
+export const heritageOpen = (character, e) => (!e.needs || ownsAbility(character, e.needs))
+  && Object.entries(e.rating || {}).every(([a, r]) => attributeRating(character, a) >= r);
+
+function heritageInfo(id) {
+  for (const [kind, table] of [["class", CLASS_ABILITIES], ["race", RACE_ABILITIES]]) {
+    for (const [name, list] of Object.entries(table)) {
+      const e = list.find((x) => x.id === id);
+      if (e) return { id, kind: id, attr: e.attr || null, pool: kind, name: e.title, text: e.text, rules: e.rules, tag: `${name} ${kind === "class" ? "Class" : "Race"}` };
+    }
+  }
+  const m = /^ph:(class|race):([a-z0-9-]+):(\d+)$/.exec(String(id || ""));
+  if (m) {
+    const name = (m[1] === "class" ? CLASSES : RACES).find((x) => slug(x) === m[2]);
+    const e = name && placeholderPool(m[1], name).find((x) => x.id === id);
+    if (e) return { id, kind: id, attr: null, pool: m[1], name: e.title, text: e.text, tag: `${name} ${m[1] === "class" ? "Class" : "Race"} (placeholder)` };
+  }
+  return null;
+}
+
 export function ballsAt(kind, rating) {
   const table = (UNIVERSAL[kind] || SKILL_ABILITIES[kind])?.balls || {};
   let n = 0;
@@ -454,7 +527,6 @@ export function ballsAt(kind, rating) {
 }
 
 // Every Ability in this character's lottery right now: [{ id, balls }].
-// (Race and Class pools join here once they have Abilities.)
 // Ban Hammer: banned Abilities (character.bannedAbilities) stay out until
 // nothing else is left in the lottery (Jason: "until all other abilities
 // have been chosen").
@@ -483,6 +555,9 @@ function fullLottery(character) {
     if (s.needs && !s.needs(character)) continue;
     const balls = s.sources ? sourceBalls(character, s) : ballsAt(id, s.skill ? skillLevel(character, s.skill) : attributeRating(character, s.rating));
     if (balls > 0) list.push({ id, balls });
+  }
+  for (const e of heritagePools(character)) {
+    if (!ownsAbility(character, e.id) && heritageOpen(character, e)) list.push({ id: e.id, balls: HERITAGE_BALLS[e.pool] });
   }
   return list;
 }

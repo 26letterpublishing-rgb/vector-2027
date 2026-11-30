@@ -14,7 +14,7 @@
 import * as THREE from "../vendor/three.module.min.js";
 import * as CANNON from "../vendor/cannon-es.js";
 import { abilityInfo } from "../engine/abilities.js";
-import { ATTRIBUTE_COLORS } from "./attrcolors.js";
+import { ATTRIBUTE_COLORS, abilityColor } from "./attrcolors.js";
 import { abilityIcon } from "./abilityicons.js";
 import { sound } from "./sound.js";
 
@@ -69,7 +69,7 @@ const MAX_SHOWN = 160; // a huge lottery is shown in proportion
 const CASE = { x0: -0.85, x1: 0.85, y0: 1.25, y1: 2.95, z0: -0.43, z1: 0.56 };
 const CHUTE_X = [-0.6, -0.17, 0.26]; // the coin slot sits to the right
 
-const ballColor = (id) => ATTRIBUTE_COLORS[abilityInfo(id).attr] || "#ffcf42";
+const ballColor = (id) => abilityColor(abilityInfo(id));
 
 // A ball's skin: its colour all round, the Ability's icon printed on two
 // sides. The icon loads a moment later (it's an SVG drawn into the canvas).

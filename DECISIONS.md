@@ -3276,3 +3276,30 @@ rerolls still work.
   applies the multipliers. The sum always matches what the game itself adds
   (anything unnamed shows as "Other"). Checks show the same (dice, keep two,
   Skill, Core penalty).
+
+## Class and Race Abilities in the Milestone lottery (2026-11-30)
+- Jason: "75% of the new abilities to show are class and 25% are race. These
+  abilities will take up the bulk of early session abilities." They should
+  "drop off slightly around milestone 8, but not artificially, just via the
+  number of balls in the pool," sticking to the 1 2 4 8 16 32 system.
+- Jason's guesstimate: about 20 Class and 15 Race Abilities each, "about 25%
+  will show up later". Later ones: "some of each": a chain (owning an earlier
+  Ability, like Quick Aim II) or an Attribute Rating.
+- **Balls are flat:** every Class Ability has 2 balls, every Race Ability 1
+  (`HERITAGE_BALLS`). With 16 early Class (32 balls) and 11 early Race (11
+  balls) that is 74% Class. Later ones join with the same balls once their
+  gate (`needs` and/or `rating`) is met. An owned one leaves the lottery.
+- **The drop-off** comes from the general Abilities, whose balls double
+  (1, 2, 4, 8, 16) as Attributes and Skills rise, so they catch up with the
+  flat Class and Race balls. A simulation (400 characters) showed that with
+  35 Abilities the pool can't run out by Milestone 8 (one pick per
+  Milestone), and today's general pool is only about 3 balls by then: more
+  general Abilities that start at lower Ratings are needed for the drop-off.
+- Data: `CLASS_ABILITIES["Drone Shepherd"] = [{ id, title, attr, text, needs?, rating? }]`
+  and `RACE_ABILITIES` in `engine/abilities.js`, empty until Jason writes
+  them, so campaigns are unchanged.
+- **Level Up Endless** gets placeholder pools (20 Class, 15 Race per
+  character: 16/11 early, 2 chained, 2 at an Attribute Rating of 8) with an
+  On/Off button, and a Class / Race / Other split by balls above the lottery.
+  Class balls are white, Race balls bronze (also in the gumball machine).
+  Placeholders never reach a campaign (`character.testPools`).
