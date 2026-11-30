@@ -334,6 +334,27 @@ export const CART_MAX_QTY = 99;
 
 // Weapons, grenades and pocket weapons are sold through the weapon lottery.
 export const isLotteryItem = (i) => Boolean(i && (i.weapon || i.grenade || i.lottery));
+// What Cart Mart sells in a campaign (Jason, 2026-11-29: "There's too many
+// things in Cart Mart for the start"). stock: the weapon ids the lottery has
+// put on sale (null = Explore Features, which sells everything).
+// - Weapons, grenades, pocket weapons: only once the lottery adds them.
+// - Ammo and gun attachments: only for a gun you own (or have on order).
+// - Mechs: not in Cart Mart; they will be sold on the Black Market.
+export function cartMartSells(item, stock, character = null) {
+  if (!item || item.blackMarket) return false;
+  if (!stock) return true;
+  if (item.mech) return false;
+  if (isLotteryItem(item)) return stock.has(item.id);
+  if (item.ammo || item.attachment) {
+    // Guns the character owns or has on the way (a drone is bringing it).
+    const ordered = (character?.orders || []).flatMap((o) => o.lines || []).map((l) => catalogItem(l.id)).filter(Boolean);
+    const guns = new Set([...(character?.items || []).filter((i) => i.weapon).map((i) => i.weapon), ...ordered.filter((i) => i.weapon).map((i) => i.weapon)]);
+    if (item.ammo === "MRK") return (character?.items || []).some((i) => i.mech) || ordered.some((i) => i.mech);
+    if (item.ammo) return [...guns].some((g) => WEAPONS[g]?.ammo === item.ammo);
+    return [...guns].some((g) => (ATTACHMENT_FITS[g] || []).includes(item.attachment));
+  }
+  return true;
+}
 export const catalogItem = (id) => CATALOG.find((i) => i.id === id && !i.blackMarket) || null;
 const colorOf = (item, color) => (item.colors?.includes(color) ? color : item.colors?.[0] || null);
 
@@ -381,7 +402,9 @@ export function cartDeliveryMs(cart) {
 export function placeOrder(character, cart, nowMs, makeId = () => `ord-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, opts = {}) {
   const lines = cleanCart(cart);
   if (!lines.length) return { ok: false, error: "Your cart is empty." };
-  const missing = opts.stock ? lines.find((l) => isLotteryItem(catalogItem(l.id)) && !opts.stock.has(l.id)) : null;
+  // (A gun in this same cart counts too: its ammo can ride along.)
+  const withCart = { ...character, orders: [...(character.orders || []), { lines }] };
+  const missing = opts.stock ? lines.find((l) => !cartMartSells(catalogItem(l.id), opts.stock, withCart)) : null;
   if (missing) return { ok: false, error: `Cart Mart doesn't sell the ${catalogItem(missing.id).name} yet.` };
   const total = cartTotal(lines);
   const karma = character.karma || 0;

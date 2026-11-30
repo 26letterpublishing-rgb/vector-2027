@@ -12,7 +12,7 @@
 //   stock()       in a campaign: { ids, fresh } (weapon ids on sale, and the
 //                 ones with a "NEW" sticker); null = every weapon (Explore Features)
 // }
-import { CATALOG, isLotteryItem, catalogItem, cartTotal, cartPackages, deliveryLabel, swatchPaint, PRIME, PRIME_QUESTIONS, primeUnlocked, deliveryMs } from "../engine/shop.js";
+import { CATALOG, cartMartSells, isLotteryItem, catalogItem, cartTotal, cartPackages, deliveryLabel, swatchPaint, PRIME, PRIME_QUESTIONS, primeUnlocked, deliveryMs } from "../engine/shop.js";
 import { formatCountdown } from "../engine/playclock.js";
 import { escapeHtml } from "./history.js";
 import { sound } from "./sound.js";
@@ -176,7 +176,7 @@ const SLOT_ICONS = { head: "⛑️", chest: "🦺", arms: "💪", legs: "🦵" }
 // hasn't added yet.
 function shopItems() {
   const stock = app.adapter.stock?.();
-  return CATALOG.filter((i) => !i.blackMarket && (!isLotteryItem(i) || !stock?.ids || stock.ids.has(i.id)));
+  return CATALOG.filter((i) => cartMartSells(i, stock?.ids || null, app.adapter.character?.()));
 }
 const isNew = (item) => Boolean(isLotteryItem(item) && app.adapter.stock?.()?.fresh?.has(item.id));
 function categories() {

@@ -3042,3 +3042,17 @@ code, so the same problems):
   shows items once there are some.
 - Character creation: "Choose 4 Skills" is followed by a big magenta 0/4 …
   3/4, which becomes a Next button once all four are picked.
+
+## What Cart Mart sells at the start (2026-11-29, Jason)
+"There's too many things in Cart Mart for the start. The mech, ammo,
+silencer, Scope, Extended mag, tripod, and rockets should not be available
+that early." In a campaign (`cartMartSells` in engine/shop.js; the GM's
+computer checks orders with the same rule):
+- Weapons, grenades and pocket weapons: once the weapon lottery adds them
+  (unchanged).
+- Ammo (rockets included) and gun attachments (Silencer, Scope, Extended
+  Mag, Tripod…): only for a gun the character owns or has on its way. Ammo
+  can also go in the same cart as its gun. Mech rockets: only with a Mech.
+- Mechs: not in Cart Mart. Jason: "Mechs will be on the Black Market" (not
+  built yet).
+- Explore Features still sells everything, for trying things out.
