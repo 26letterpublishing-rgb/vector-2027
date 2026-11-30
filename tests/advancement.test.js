@@ -70,3 +70,20 @@ test("raising a creation Skill from 2 to 3 is priced by its Attribute", () => {
   // Composure is DEX-governed; DEX 2 → level 3 costs 12.
   assert.equal(skillOption(c, "Composure").cost, 12);
 });
+
+test("the same purchase sent twice applies once (Jason, 2026-11-30: 'it suddenly raised it twice')", () => {
+  const c = createCharacter({ id: "p", name: "Hero", race: "Human", className: "Drone Shepherd", skills: ["Brawn", "Composure", "Disarm", "Dodge"] });
+  c.xp = 20;
+  const learn = { type: "skill", skill: "Stealth", from: 0 };
+  assert.equal(buy(c, learn).ok, true);
+  const again = buy(c, learn);
+  assert.equal(again.ok, false);
+  assert.equal(again.stale, true);
+  assert.equal(c.skills.Stealth, 1);
+  assert.equal(c.xp, 19);
+  const rating = attributeRating(c, "STR");
+  const add = { type: "die-add", attr: "STR", from: rating };
+  assert.equal(buy(c, add).ok, true);
+  assert.equal(buy(c, add).stale, true);
+  assert.equal(attributeRating(c, "STR"), rating + 1);
+});

@@ -80,7 +80,14 @@ export function costOf(character, purchase) {
 
 // Apply a purchase to a character (mutates it). Returns
 // { ok, error?, cost, text, revealed?: attributeKey }.
+// purchase.from (optional): the Skill level or Attribute Rating the player saw
+// when buying. If the sheet has moved on since (the same purchase sent twice),
+// nothing happens: { ok: false, stale: true }.
 export function buy(character, purchase) {
+  if (purchase.from != null) {
+    const now = purchase.type === "skill" ? skillLevel(character, purchase.skill) : attributeRating(character, purchase.attr);
+    if (now !== Number(purchase.from)) return { ok: false, stale: true, error: "That was already bought." };
+  }
   const cost = costOf(character, purchase);
   if (cost == null) return { ok: false, error: "That can't be bought right now." };
   const xp = character.xp || 0;

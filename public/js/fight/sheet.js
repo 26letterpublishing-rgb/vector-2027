@@ -177,7 +177,9 @@ export function bindXpButtons(rootEl) {
     kicker: `spend ${cost} XP`, title, text, yes: `Spend ${cost} XP`, no: "Not now", color: "#4ade80",
     onYes: () => {
       app.purchase = purchase;
-      lobbyClient.spendXp(purchase.send);
+      // from: the level/Rating it was bought at, so a repeat (a double tap, or
+      // taps that waited while the GM's screen was paused) applies only once.
+      lobbyClient.spendXp({ ...purchase.send, from: purchase.from });
       // The GM's computer applies the purchase. If its screen is asleep (e.g.
       // the GM tab is in the background on a phone, which the phone pauses),
       // no answer comes: say so instead of doing nothing (bug, 2026-11-30).

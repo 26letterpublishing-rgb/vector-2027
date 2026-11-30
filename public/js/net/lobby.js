@@ -558,6 +558,7 @@ export class LobbyHost {
       const c = this.characters[playerId];
       if (!c) return;
       const result = buy(c, message.purchase || {});
+      if (result.stale) return; // a repeat of a purchase already made
       if (!result.ok) return this.send({ type: "error", text: result.error }, playerId);
       this.save();
       this.send({ type: "purchased", text: result.text, cost: result.cost, revealed: result.revealed || null }, playerId);
