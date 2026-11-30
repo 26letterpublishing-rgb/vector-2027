@@ -10,6 +10,7 @@ import { ARENA_PRESETS, ARENA_LIMITS, clampArena, arenaPreset, arenaLabel } from
 import { SPRITES } from "./ui/sprites.js";
 import { spriteHTML } from "./ui/sheetview.js";
 import { escapeHtml } from "./ui/history.js";
+import { sound } from "./ui/sound.js";
 import { openPrintSheet, downloadCharacter, pickCharacterFile, downloadJSON, pickJSONFile } from "./ui/printsheet.js";
 import { campaignFile, campaignFileName, readCampaignFile } from "./engine/campaignfile.js";
 import { scriptHTML, bindScript, quickCheckHTML, bindQuickCheck } from "./gmstory.js";
@@ -30,6 +31,19 @@ export const GM_TABS = [
   ["network", "Network"],
   ["settings", "Settings"],
 ];
+// GM interface sounds (Jason, 2026-11-30): a quiet tick when changing tabs,
+// a soft click on other buttons. On by default; Settings turns them off.
+const GM_CLICKS_KEY = "vector.gmClicks";
+export const gmClicksOn = () => { try { return localStorage.getItem(GM_CLICKS_KEY) !== "0"; } catch { return true; } };
+if (typeof document !== "undefined") {
+  document.addEventListener("click", (e) => {
+    if (!gmClicksOn() || !document.querySelector(".gm-tabs")) return; // the GM screen only
+    const b = e.target.closest?.("button");
+    if (!b || b.disabled || b.matches("[data-gm-clicks]")) return;
+    if (b.matches("[data-gm-tab]")) sound.uiTick(); else sound.uiClick();
+  });
+}
+
 const ATB_SWATCHES = ["#fb923c", "#f43f5e", "#ef4444", "#facc15", "#a3e635", "#38bdf8", "#a855f7", "#ec4899", "#e2e8f0", "#14b8a6"];
 
 export function gmState(ui) {
@@ -118,6 +132,10 @@ function settingsHTML(ui) {
       <p class="fine">Your campaign lives in this browser: the party, the play clock (Session ${h.clock?.session || 0}), ${h.milestones} Milestone${h.milestones === 1 ? "" : "s"}, your NPCs. Clearing the browser or changing computers loses it, so <b>save it to a file</b> now and then (after every session is a good habit).</p>
       <div class="roster-actions"><button class="menu-btn primary small" type="button" data-campaign-save>Save campaign to file</button><button class="menu-btn small" type="button" data-campaign-load>Load campaign from file…</button></div>
       <small class="fine">Loading replaces this room's party, play clock and Milestones with the file's. Players get their characters back when they join this room from the same device.</small>
+    </section>
+    <section class="tool-card"><h2>Interface sounds</h2>
+      <p class="fine">A quiet tick when you change tabs and a soft click on other buttons, on this computer.</p>
+      <div class="roster-actions"><button type="button" class="mini-btn ${gmClicksOn() ? "go" : ""}" data-gm-clicks="1" aria-pressed="${gmClicksOn()}">On</button><button type="button" class="mini-btn ${gmClicksOn() ? "" : "go"}" data-gm-clicks="0" aria-pressed="${!gmClicksOn()}">Off</button></div>
     </section>
     <section class="tool-card"><h2>Calendar <span class="count">today: ${formatGameDate(gameDate(h.clock.startDate, clockMs(h.clock)))}</span></h2>
       <p class="fine">The campaign's first day. The in-game date counts from it with the play clock (Pass time and resting move it too). Characters' birthdays follow this calendar.</p>
@@ -589,6 +607,12 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
     });
   } else g.freshInbox = null;
 
+  // Settings: interface sounds on or off.
+  root.querySelectorAll("[data-gm-clicks]").forEach((b) => b.addEventListener("click", () => {
+    try { localStorage.setItem(GM_CLICKS_KEY, b.dataset.gmClicks); } catch { /* storage blocked */ }
+    if (b.dataset.gmClicks === "1") sound.uiToggle(true);
+    render();
+  }));
   // Settings: the campaign's start date.
   root.querySelector("[data-start-date]")?.addEventListener("change", (e) => {
     const set = h.setStartDate(e.target.value);

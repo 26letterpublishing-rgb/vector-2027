@@ -368,10 +368,12 @@ body.reduced .menu-backdrop, body.reduced .cover { animation: none; }
 /* Character files (GM Settings tab, Party cards, creation step 1). */
 .sheet-rows { display: grid; gap: 6px; margin-top: 8px; }
 .sheet-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 10px; }
-.sheet-row > span { flex: 1; min-width: 0; display: grid; }
+.sheet-row > span:not(.sprite-frame) { flex: 1; min-width: 0; display: grid; }
+/* The icon keeps its size (it was stretched into a tall smear, Jason 2026-11-30). */
+.sheet-row > .sprite-frame, .load-draft > .sprite-frame, .load-request > .sprite-frame { flex: none; }
 .sheet-row small, .load-draft small, .load-request small { color: var(--muted); font-size: 12px; }
 .load-draft { display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: center; padding: 10px; border: 1px solid #c4b5fd; border-radius: 12px; background: rgba(196, 181, 253, .06); }
-.load-draft > span { display: grid; }
+.load-draft > span:not(.sprite-frame) { display: grid; }
 .load-draft .field, .load-draft .roster-actions, .load-draft .empty { grid-column: 1 / -1; margin: 0; }
 .load-draft select { width: 100%; }
 .load-request { margin-top: 8px; padding: 9px 10px; border: 1px solid #45d7ff; border-radius: 10px; background: rgba(69, 215, 255, .07); display: grid; gap: 3px; }

@@ -3124,3 +3124,14 @@ computer checks it, engine/shop.js `sellItem` / `discardItem`).
   character in that room, a second button starts a new player there (a new
   identity for this tab; it asks first). The old character stays in the
   party.
+
+## GM interface sounds (2026-11-30, Jason)
+"Can we add non-intrusive sounds for when the GM clicks things? Add an
+option to turn it off in the settings. Clicking a different tab should be a
+quiet brief tick sound."
+- On the GM screen: a quiet brief tick when changing tabs, a soft click on
+  any other button (ui/sound.js `uiTick` / `uiClick`; clean tones, no grit).
+- Settings → Interface sounds: On / Off, remembered on that computer (on by
+  default).
+- Also fixed: the character icon in Settings → Character sheets was
+  stretched into a tall smear.

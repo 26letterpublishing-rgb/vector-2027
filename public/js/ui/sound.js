@@ -363,6 +363,29 @@ class SoundBoard {
     this.scheduleTone(196, 0.09, 0.3, 0.07, "triangle");
   }
 
+  // The GM screen's quiet interface sounds (Jason, 2026-11-30: "non-intrusive
+  // sounds for when the GM clicks things ... Clicking a different tab should be
+  // a quiet brief tick"). Clean tones straight to the output, no grit.
+  uiTone(freq, dur, gain, type = "sine", toFreq = null) {
+    if (!this.ready()) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime + 0.005;
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (toFreq) osc.frequency.exponentialRampToValueAtTime(toFreq, t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g).connect(this.master);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  }
+  uiTick() { this.uiTone(2600, 0.03, 0.035, "sine", 1900); }       // changing tabs
+  uiClick() { this.uiTone(1200, 0.045, 0.04, "triangle", 900); }   // any other button
+  uiToggle(on) { this.uiTone(on ? 880 : 620, 0.06, 0.035, "sine", on ? 1180 : 460); } // a switch
+
   // Small UI blip (a choice confirmed).
   blip(pitch = 880) {
     if (!this.ready()) return;
