@@ -1,12 +1,13 @@
 // Vector main menu: Host a Game (GM), Join a Game (player), and the
 // temporary Explore Features button (the naked-combat playtest, duel.html).
-import { RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily, cleanBirthday, randomBirthday } from "./engine/creation.js";
+import { RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily, cleanBirthday, randomBirthday, createCharacter, newbieSkills } from "./engine/creation.js";
 import { openModal, showAttributeCard, createPlayerPopups } from "./ui/playerui.js";
 import { sound } from "./ui/sound.js";
 import { ALL_SKILLS, ATTRIBUTE_NAMES } from "./engine/config.js";
 import { LobbyHost, LobbyGuest, roomExists } from "./net/lobby.js";
 import { lanInfo, joinOrigins, sameWifiNote } from "./net/room.js";
-import { claimPlayerId, freshPlayerId, tabPlayerName, lastPlayerName, savePlayerName } from "./net/identity.js";
+import { answerAsGm, gmElsewhere } from "./net/gmpresence.js";
+import { lastPlayerInUse, adoptPlayerId, claimPlayerId, freshPlayerId, tabPlayerName, lastPlayerName, savePlayerName } from "./net/identity.js";
 import { SPRITES } from "./ui/sprites.js";
 import { sheetHTML, spriteHTML } from "./ui/sheetview.js";
 import { escapeHtml } from "./ui/history.js";
@@ -72,7 +73,7 @@ function render() {
   document.body.dataset.screen = ui.screen;
   // A half-made character survives a page refresh.
   try { sessionStorage.setItem("vector.wizard", JSON.stringify(ui.wizard)); } catch { /* storage may be blocked */ }
-  const html = { title: titleHTML, join: joinHTML, gm: gmHTML, player: playerHTML }[ui.screen]();
+  const html = { title: titleHTML, join: joinHTML, gm: gmHTML, player: playerHTML, explore: exploreHTML, newbieWait: newbieWaitHTML }[ui.screen]();
   // A box marked data-keep (the Story Console's editor) keeps its focus,
   // cursor and scroll through the redraw.
   const active = document.activeElement;
@@ -86,6 +87,65 @@ function render() {
   }
 }
 
+// ------------------------------------------------- Explore / Newbie Room --
+// Jason, 2026-11-30: "an option for Explore Features where I can test a 'new'
+// game with 1 fresh new character with only a few things unlocked."
+function exploreHTML() {
+  return `<section class="panel-screen narrow fade-in">
+    <button class="back-link" data-go="title" type="button">‹ Menu</button>
+    <h1>Explore Features</h1>
+    <a class="menu-btn primary" href="duel.html">Explore Features<small>The sandbox: John, Jane and OP Johnson, 9,999 Karma, everything on sale</small></a>
+    <button class="menu-btn" data-go="newbie" type="button">Newbie Room<small>A fresh campaign: this tab is the GM, a second tab plays one brand-new random character</small></button>
+    <p class="fine">The Newbie Room is a real room, just like a new game: Cart Mart starts with only the starting weapons, the character has 0 XP and 0 Karma, and the sheet only shows what their INT allows. Keep both tabs open side by side.</p>
+    ${ui.message ? `<div class="menu-msg">${escapeHtml(ui.message)}</div>` : ""}
+  </section>`;
+}
+function newbieWaitHTML() {
+  return `<section class="panel-screen narrow fade-in"><h1>Newbie Room</h1><p>Waiting for the GM tab to open the room…</p><div class="menu-msg">${escapeHtml(ui.message)}</div></section>`;
+}
+const NEWBIE_NAMES = ["Sam", "Alex", "Riley", "Jordan", "Casey", "Morgan", "Taylor", "Quinn", "Jamie", "Avery", "Robin", "Drew"];
+const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
+// GM tab: make a new room and the character, then offer a link that opens
+// the player tab (a clicked link always opens; "noopener" gives the new tab
+// its own fresh memory, so it can't think it's the GM).
+async function startNewbieRoom() {
+  const pid = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
+  ui.host?.close();
+  LobbyHost.forget();
+  await hostGame();
+  const h = ui.host;
+  if (!h?.code) return;
+  const race = pickOne(RACES);
+  const c = createCharacter({
+    id: `pc-${pid.slice(0, 8)}`, name: `${pickOne(NEWBIE_NAMES)} (Newbie)`.slice(0, 32), race, className: pickOne(CLASSES), skills: newbieSkills(),
+    sprite: pickOne(SPRITES), color: pickOne(ATB_SWATCHES), profile: randomProfile(race), birthday: randomBirthday(),
+  });
+  c.playerId = pid;
+  h.characters[pid] = c;
+  h.save();
+  h.broadcast();
+  ui.newbieLink = `./?newbie=${pid}&code=${h.code}`;
+  try { sessionStorage.setItem("vector.newbieLink", JSON.stringify({ code: h.code, link: ui.newbieLink })); } catch { /* storage blocked */ }
+  render();
+}
+// The GM tab's reminder, until the player tab has joined.
+function newbieBannerHTML(h) {
+  let saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem("vector.newbieLink") || "null"); } catch { /* ignore */ }
+  if (!saved || saved.code !== h.code) return "";
+  const joined = h.players.some((p) => p.online);
+  return `<div class="newbie-banner"><b>Newbie Room</b><span>${joined ? "The player tab is in. Put the two tabs side by side." : "Open the player tab, then put the two tabs side by side."}</span><a class="mini-btn go" href="${escapeHtml(saved.link)}" target="_blank" rel="noopener">Open the player tab ↗</a></div>`;
+}
+// Player tab: become that player and join the room once the GM tab has it.
+function startNewbiePlayer(pid, code) {
+  code = String(code || "").toUpperCase().replace(/[^A-Z]/g, "");
+  if (!code) { ui.message = "Open this from the GM tab's Newbie Room link."; return go("newbieWait"); }
+  adoptPlayerId(pid);
+  sessionStorage.setItem("vector.playerName", "Newbie Player");
+  history.replaceState(null, "", `./?join=${code}`);
+  join(code, "Newbie Player", { remember: false });
+}
+
 // ------------------------------------------------------------- title ----
 function titleHTML() {
   const hosting = LobbyHost.saved();
@@ -94,7 +154,24 @@ function titleHTML() {
   // reopen it with the same code and party.
   const last = !hosting && LobbyHost.lastHosted();
   const party = last?.party?.length ? last.party.slice(0, 4).join(", ") + (last.party.length > 4 ? "…" : "") : "";
-  const resume = hosting
+  // Another tab is already the GM of that room: don't offer to take it over
+  // (that pushed the other tab out). Checked just after the menu shows.
+  const gmCode = (hosting || last)?.code;
+  if (gmCode && ui.gmCheckFor !== gmCode) {
+    ui.gmCheckFor = gmCode;
+    gmElsewhere(gmCode).then((busy) => { ui.gmBusy = busy ? gmCode : null; if (ui.screen === "title" && busy) render(); });
+  }
+  const busyNote = gmCode && ui.gmBusy === gmCode ? `<div class="menu-msg">Room ${escapeHtml(gmCode)} is open as GM in another tab.</div>` : "";
+  // …and the same for the player this browser remembers.
+  if (joined && !sessionStorage.getItem(JOIN_KEY) && ui.playerCheckDone !== joined.code) {
+    ui.playerCheckDone = joined.code;
+    lastPlayerInUse().then((busy) => { ui.playerBusy = busy; if (ui.screen === "title" && busy) render(); });
+  }
+  const playerNote = joined && ui.playerBusy ? `<div class="menu-msg">${escapeHtml(joined.name)} is playing in room ${escapeHtml(joined.code)} in another tab. Join a Game to play someone else.</div>` : "";
+  const resume = hosting && busyNote ? busyNote
+    : !hosting && joined && playerNote ? playerNote
+    : !hosting && !joined && busyNote ? busyNote
+    : hosting
     ? `<button class="menu-btn resume" data-go="resume-gm" type="button">Return to room ${escapeHtml(hosting.code)}<small>You are the GM</small></button>`
     : joined
       ? `<button class="menu-btn resume" data-go="resume-player" type="button">Rejoin room ${escapeHtml(joined.code)}<small>as ${escapeHtml(joined.name)}</small></button>`
@@ -107,7 +184,7 @@ function titleHTML() {
       ${resume}
       <button class="menu-btn primary" data-go="host" type="button">Host a Game<small>Create a room · you are the GM</small></button>
       <button class="menu-btn" data-go="join" type="button">Join a Game<small>Enter the GM's room code</small></button>
-      <a class="menu-btn dev" href="duel.html">Explore Features<small>Naked combat playtest · dev preview</small></a>
+      <button class="menu-btn dev" data-go="explore" type="button">Explore Features<small>Playtest sandbox or a Newbie Room · dev preview</small></button>
     </nav>
     ${ui.message ? `<div class="menu-msg">${escapeHtml(ui.message)}</div>` : ""}
   </section>`;
@@ -129,7 +206,7 @@ function joinHTML() {
   </section>`;
 }
 
-async function join(code, name, { fresh = false } = {}) {
+async function join(code, name, { fresh = false, remember = true } = {}) {
   code = code.toUpperCase().replace(/[^A-Z]/g, "");
   if (code.length !== 4) return go("join", "Room codes are 4 letters.");
   if (!name) return go("join", "Enter your name.");
@@ -137,9 +214,9 @@ async function join(code, name, { fresh = false } = {}) {
     forgetJoin();
     return go("join", `There's no room ${code} on this server. Check the code with the GM.`);
   }
-  savePlayerName(name);
+  if (remember) savePlayerName(name); else sessionStorage.setItem("vector.playerName", name);
   sessionStorage.setItem(JOIN_KEY, JSON.stringify({ code, name }));
-  localStorage.setItem(JOIN_KEY, JSON.stringify({ code, name }));
+  if (remember) localStorage.setItem(JOIN_KEY, JSON.stringify({ code, name })); // (a Newbie Room tab isn't remembered)
   // "Join as new player": a fresh identity, so this tab makes a new character
   // instead of picking up the one this browser already has in the room.
   if (fresh) { freshPlayerId(); sessionStorage.removeItem("vector.wizard"); ui.wizard = freshWizard(); }
@@ -215,6 +292,7 @@ function gmHTML() {
       <div class="join-links"><div class="kicker">players open</div>${joinLinks(h.code).map((l) => `<code>${escapeHtml(l)}</code>`).join("")}<small>or Join a Game on the menu with the code.${sameWifiNote(" Same Wi-Fi as this computer.")}</small></div>
     </header>
     ${ui.embedded ? fightBannerHTML() : playClockBarHTML(h)}
+    ${ui.embedded ? "" : newbieBannerHTML(h)}
     ${gmTabBarHTML(ui)}
     <div class="gm-tab-body" data-gm-body="${escapeHtml(ui.gm?.tab || "party")}">${gmTabHTML(ui, { partyHTML })}</div>
   </section>`;
@@ -583,6 +661,8 @@ function bind() {
     const where = b.dataset.go;
     if (where === "host") { ui.host?.close(); LobbyHost.forget(); hostGame(); }
     else if (where === "join") go("join");
+    else if (where === "explore") go("explore");
+    else if (where === "newbie") startNewbieRoom();
     else if (where === "title") go("title");
     else if (where === "resume-gm") hostGame();
     else if (where === "reopen-gm") { LobbyHost.forget(); hostGame({ reopenCode: b.dataset.code }); }
@@ -728,12 +808,16 @@ function bind() {
   }));
 }
 
+// This tab answers "I'm the GM" while it runs a room (not inside a fight's GM Menu).
+answerAsGm(() => (ui.host && !ui.embedded && ui.host.status === "live" ? ui.host.code : null));
+
 // ------------------------------------------------------------- start -----
 const params = new URLSearchParams(location.search);
 const joinParam = (params.get("join") || "").toUpperCase();
 // The GM Menu inside a running fight (duel.html shows this page on top).
 const EMBEDDED = params.has("embedded") && window.parent !== window;
 if (EMBEDDED) startEmbedded();
+else if (params.get("newbie")) startNewbiePlayer(params.get("newbie"), params.get("code"));
 else if (joinParam) {
   // Rejoin straight away only if this tab joined before (a reload); a new
   // tab shows the join form, prefilled, so it can be a different person.
@@ -741,6 +825,12 @@ else if (joinParam) {
   if (name) join(joinParam, name);
   else go("join");
 } else if (LobbyHost.saved()) hostGame();          // GM refreshed the page
-else if (savedJoin()) { const s = savedJoin(); join(s.code, s.name); }
+else if (savedJoin()) {
+  const s = savedJoin();
+  // A reload of this tab rejoins; a new tab only rejoins if no other open tab
+  // is already playing that player (otherwise it's someone new: the menu).
+  if (sessionStorage.getItem("vector.join")) join(s.code, s.name);
+  else lastPlayerInUse().then((busy) => (busy ? go("title") : join(s.code, s.name)));
+}
 else go("title");
 startAttributeTinting();

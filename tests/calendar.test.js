@@ -48,3 +48,15 @@ test("the birthday discount: 10% off, rounded up", () => {
   assert.equal(r.ok, true);
   assert.equal(c.karma, 1000 - 90, "100 Karma of ammo for 90");
 });
+
+test("Newbie Room character: 4 Skills that reveal as little as possible and unlock nothing", async () => {
+  const { newbieSkills, startingRatings } = await import("../public/js/engine/creation.js");
+  for (let i = 0; i < 20; i++) {
+    const skills = newbieSkills();
+    assert.equal(new Set(skills).size, 4);
+    assert.ok(!skills.includes("Brawn"));
+    const { ratings } = startingRatings(skills);
+    assert.equal(Object.values(ratings).filter(Boolean).length, 1, "one Attribute");
+    assert.ok(!(ratings.INT >= 2) && !(ratings.WIL >= 2));
+  }
+});

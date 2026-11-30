@@ -142,6 +142,29 @@ export function randomBirthday(rng = Math.random) {
   return { month, day: 1 + Math.floor(rng() * (month === 2 ? 28 : MONTH_DAYS[month - 1])) };
 }
 
+// The Newbie Room's character: 4 starting Skills that reveal as few
+// Attributes as possible and unlock nothing extra (no Tackle, Prone, Aim,
+// Exertion or Insight). Every such set is 4 Charm Skills; one at random.
+let newbieSets = null;
+export function newbieSkills(rng = Math.random) {
+  if (!newbieSets) {
+    let best = Infinity;
+    newbieSets = [];
+    const S = ALL_SKILLS;
+    for (let a = 0; a < S.length; a++) for (let b = a + 1; b < S.length; b++) for (let c = b + 1; c < S.length; c++) for (let d = c + 1; d < S.length; d++) {
+      const skills = [S[a], S[b], S[c], S[d]];
+      if (skills.includes("Brawn")) continue; // Brawn 2 unlocks Tackle
+      const { ratings } = startingRatings(skills);
+      const r = (k) => ratings[k] || 0;
+      if (r("DEX") >= 3 || r("PER") >= 3 || r("WIL") >= 2 || r("INT") >= 2) continue; // Prone, Aim, Exertion, Insight
+      const score = Object.values(ratings).filter(Boolean).length;
+      if (score < best) { best = score; newbieSets = []; }
+      if (score === best) newbieSets.push(skills);
+    }
+  }
+  return [...newbieSets[Math.floor(rng() * newbieSets.length)]];
+}
+
 export function validateChoices({ name, race, className, skills, sprite, color, birthday }) {
   if (!String(name || "").trim()) return "Give your character a name.";
   if (!RACES.includes(race)) return "Choose a Race.";

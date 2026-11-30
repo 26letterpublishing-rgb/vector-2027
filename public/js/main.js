@@ -43,6 +43,7 @@ import { diceColorsOn, setDiceColors, colorsForRoll } from "./ui/dicecolors.js";
 import { autoRollOn, setAutoRoll, rollWindowHasChoice } from "./ui/autoroll.js";
 import { showRollConfirm, REROLL_COST } from "./ui/rollconfirm.js";
 import { startingHexes, loadNpcs, buildNpc, buildEncounter } from "./engine/npcs.js";
+import { answerAsGm } from "./net/gmpresence.js";
 import { LobbyGuest } from "./net/lobby.js";
 import { createPlayerPopups, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showReverenceCard, showAimingCard, showActionUnlockCard, showMilestoneCard, showTutorial, loadNotes, markNotesRead, saveMessage, markMessagesRead } from "./ui/playerui.js";
 import { attributeOptions, skillOption } from "./engine/advancement.js";
@@ -200,6 +201,9 @@ export const host = roomCode ? null : new HostRoom({
   // An encounter runs in the lobby's room, remembered apart from Explore Features' room.
   storageKey: ENCOUNTER ? "vector.encounterHost" : undefined,
 });
+
+// The fight tab is the room's GM: other tabs ask before reopening it (net/gmpresence.js).
+if (ENCOUNTER && !roomCode) answerAsGm(() => ENCOUNTER.code);
 
 // ---- The GM Menu over the fight (Jason, 2026-11-30). The GM menu page is
 // loaded in a frame on top of the fight, from the start, so players'

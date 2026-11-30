@@ -25,6 +25,7 @@ the working build; `../Vector 2027/` is Codex's old build.
 - `public/js/ui/rollconfirm.js`: Confirm / "Spend 2 Reverence to Reroll" row (only when a reroll is affordable).
 - `public/js/engine/creation.js`: Race/Class/4-Skill creation rules (`startingRatings`, `createCharacter`).
 - `public/js/net/lobby.js`: `LobbyHost` (GM keeps the roster, builds characters from choices) / `LobbyGuest`.
+- `public/js/net/gmpresence.js`: tabs on one computer ask "who is the GM of ABCD?" before offering to reopen a room (BroadcastChannel). The fight page (encounter GM) loads the GM menu (`index.html?embedded=1`, LobbyHost.attachEmbedded: never connects) in a hidden frame: ⇦ GM Menu shows it; unhandled player messages are forwarded to it.
 - `public/js/ui/cartmartbanners.js`: Cart Mart's rotating banners. `engine/playclock.js` also holds the in-game date (`startDate`, `gameDate`, `isBirthday`).
 - `public/js/engine/weaponlottery.js`: Cart Mart's weapon lottery (tiers, balls, Milestone draws, the room's stock;
   the GM's LobbyHost keeps it, players see it as `shopStock`/`shopNew` on their character view).

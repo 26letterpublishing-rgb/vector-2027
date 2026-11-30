@@ -43,6 +43,11 @@ function inUseElsewhere(id) {
   });
 }
 
+// Is this browser's remembered player already being played in another open tab?
+export function lastPlayerInUse() {
+  return inUseElsewhere(localStorage.getItem(LAST_KEY));
+}
+
 // Resolve (once per page) the id this tab plays as.
 export async function claimPlayerId() {
   if (claimed) return claimed;
@@ -62,6 +67,15 @@ export function freshPlayerId() {
   openChannel();
   sessionStorage.setItem(SESSION_KEY, claimed);
   localStorage.setItem(LAST_KEY, claimed);
+  return claimed;
+}
+
+// The Newbie Room's player tab plays as the id the GM tab made for it (this
+// tab only: the browser's remembered player isn't touched).
+export function adoptPlayerId(id) {
+  claimed = String(id).replace(/[^a-f0-9]/gi, "").slice(0, 40) || newId();
+  openChannel();
+  sessionStorage.setItem(SESSION_KEY, claimed);
   return claimed;
 }
 

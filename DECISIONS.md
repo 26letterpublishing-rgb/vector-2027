@@ -3135,3 +3135,40 @@ quiet brief tick sound."
   default).
 - Also fixed: the character icon in Settings → Character sheets was
   stretched into a tall smear.
+
+## GM Menu mid-fight, adding/removing fighters, Newbie Room (2026-11-30, Jason)
+- **GM Menu over a running fight:** "a small 'Exit to GM Menu' ... when the GM
+  clicks the Encounter tab it returns them to the combat interface." The GM's
+  fight bar has **⇦ GM Menu**: the whole GM menu opens on top and the fight
+  keeps running underneath. Its Encounter tab (or "Back to the fight") goes
+  back. The GM menu is loaded with the fight, so players' lobby messages are
+  handled even while it's hidden; before this, checks rolled, Milestone
+  choices, messages to the GM, self-checks, rest requests and XP/Reverence
+  spending were silently lost during fights.
+  - Mid-fight the GM can give XP, Karma, Reverence, Items and Awards (seated
+    fighters get them at once), send checks and messages, use the Inbox, and
+    press Milestone Complete.
+  - Milestones mid-fight: "unlock after combat is over only. You can't get
+    new abilities mid combat." Players choose their reward once they're back
+    home after the fight.
+  - Waiting for the fight's end (the GM is told why): the play clock (Begin
+    Session, Pause, Pass time), the calendar, Restore gifts, approving rests,
+    loading a campaign, starting another fight, leaving the room.
+- **Add or remove fighters mid-fight** ("+ Fighter" / "− Fighter" on the GM
+  bar): party characters not in the fight, anyone who left, or an NPC from
+  the library; the GM taps the hex they arrive on (empty Decision meter). A
+  removed fighter is taken off the map and counts as out; if one side is
+  gone, the other wins. They can be brought back.
+- **Newbie Room** (Explore Features → Newbie Room): a real new room, so it
+  acts exactly like a fresh campaign (Jason: "I don't want the Cart mart full
+  or the data showing prematurely"). This tab is the GM; its banner's link
+  opens the player tab, which plays one fresh random character: random name,
+  Race, Class, icon and birthday, 0 XP, 0 Karma, and 4 starting Skills
+  chosen to reveal as little as possible and unlock nothing (no Tackle,
+  Prone, Aim, Exertion or Insight). The only such sets are 4 Charm Skills
+  (Charm 4, every other Attribute hidden); one is picked at random.
+- **Tabs no longer fight over the GM role** (the "restore" problem): a tab
+  only offers to reopen a room as GM, or rejoin as a player, when no other
+  open tab is already doing it; it says why instead. A new tab no longer
+  turns itself into a player another tab is playing. The Newbie Room's
+  player tab is never remembered as this browser's player.
