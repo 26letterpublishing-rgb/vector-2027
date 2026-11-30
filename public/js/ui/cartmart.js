@@ -71,6 +71,7 @@ export function openCartMart(adapter) {
   const birthday = Boolean(adapter.birthday?.());
   const who = adapter.character()?.name || "";
   app = { layer, adapter, birthday, banner: birthday ? { title: `Happy Birthday${who ? `, ${who}` : ""}!`, text: `${Math.round(BIRTHDAY_DISCOUNT * 100)}% off everything today. We've known it was coming for years. 🎂`, index: -1, birthday: true } : pickBanner(), cart: new Map(), picks: new Map(), view: "splash", category: "All", query: "", placing: false, lastOrders: [], survey: {}, confirmCancel: false };
+  loadCart();
   render();
   const reduced = document.body.classList.contains("reduced") || matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Removed from Prime since last time (or left mid-form): the goodbye comes first.
@@ -409,8 +410,33 @@ function farewellHTML() {
   </section>`;
 }
 
+// The cart stays put when Cart Mart closes (Jason, 2026-11-30), on this
+// device, one cart per character.
+const cartKey = () => { const id = app?.adapter.character?.()?.id; return id ? `vector.cart.${id}` : null; };
+function saveCart() {
+  const key = cartKey();
+  if (!key) return;
+  try {
+    if (app.cart.size) localStorage.setItem(key, JSON.stringify([...app.cart]));
+    else localStorage.removeItem(key);
+  } catch { /* storage blocked */ }
+}
+// Only what Cart Mart still sells comes back.
+function loadCart() {
+  const key = cartKey();
+  if (!key) return;
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem(key) || "[]"); } catch { saved = []; }
+  const sells = new Set(shopItems().map((i) => i.id));
+  for (const [k, qty] of Array.isArray(saved) ? saved : []) {
+    const id = String(k).split("|")[0];
+    if (sells.has(id) && Number(qty) > 0) app.cart.set(String(k), Math.min(99, Math.floor(Number(qty))));
+  }
+}
+
 function render() {
   if (!app) return;
+  saveCart();
   const { layer } = app;
   if (app.view === "splash") {
     layer.innerHTML = `<div class="cm-splash">${cartMartLogoSVG(180)}${cartMartWordmark()}<p>Everything. Delivered. Joyfully!™</p></div>`;

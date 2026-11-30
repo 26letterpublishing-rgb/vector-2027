@@ -3182,3 +3182,8 @@ cheap):
 - Combat Boots: △10 □20 → □8 □6 (still 37 Karma, 5 hours).
 - Pieces characters already own get the new numbers too (as new) the next
   time the GM's lobby loads the party (`refreshArmorStats`).
+
+## Cart Mart remembers the cart (2026-11-30, Jason)
+Items added to the cart stay there when Cart Mart closes (and through a page
+reload), on that device, one cart per character. Anything Cart Mart no longer
+sells is dropped when it reopens. Placing the order empties it as before.
