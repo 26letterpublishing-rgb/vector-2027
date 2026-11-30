@@ -12,7 +12,40 @@
 export const CLOCK_KEY = (code) => `vector.clock.${code}`;
 
 export function newClock() {
-  return { totalMs: 0, runningSince: null, session: 0, heldByFight: false };
+  return { totalMs: 0, runningSince: null, session: 0, heldByFight: false, startDate: DEFAULT_START_DATE };
+}
+
+// ---- The in-game date (Jason, 2026-11-30): campaigns start on Jan 1, 2082
+// (the GM can change it in Settings); the play clock counts from there, so
+// passing time and resting move the date too.
+export const DEFAULT_START_DATE = "2082-01-01";
+export function cleanStartDate(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
+  if (!m) return DEFAULT_START_DATE;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && +m[1] >= 1900 && +m[1] <= 9999 ? iso : DEFAULT_START_DATE;
+}
+// The in-game date and time after playMs of play.
+export function gameDate(startDate, playMs) {
+  const [y, mo, d] = cleanStartDate(startDate).split("-").map(Number);
+  return new Date(Date.UTC(y, mo - 1, d) + Math.max(0, playMs || 0));
+}
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+// "Sun, Jan 1, 2082"
+export function formatGameDate(date) {
+  return `${DAYS[date.getUTCDay()]}, ${MONTHS[date.getUTCMonth()].slice(0, 3)} ${date.getUTCDate()}, ${date.getUTCFullYear()}`;
+}
+// A birthday is { month: 1-12, day: 1-31 }. Feb 29 birthdays count on Feb 28 in other years.
+export function isBirthday(birthday, date) {
+  if (!birthday?.month || !birthday?.day) return false;
+  const m = date.getUTCMonth() + 1;
+  const d = date.getUTCDate();
+  if (birthday.month === 2 && birthday.day === 29 && m === 2 && d === 28) {
+    const y = date.getUTCFullYear();
+    return !(y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0));
+  }
+  return m === birthday.month && d === birthday.day;
 }
 
 export function clockMs(clock, now = Date.now()) {
@@ -59,7 +92,7 @@ export function holdForFight(clock, paused, now = Date.now()) {
 
 // What players are sent: the reading at sending time and whether it runs.
 export function clockView(clock, now = Date.now()) {
-  return { ms: clockMs(clock, now), running: isRunning(clock), session: clock?.session || 0 };
+  return { ms: clockMs(clock, now), running: isRunning(clock), session: clock?.session || 0, startDate: cleanStartDate(clock?.startDate) };
 }
 
 // A player's local reading of a view received at `receivedAt`.

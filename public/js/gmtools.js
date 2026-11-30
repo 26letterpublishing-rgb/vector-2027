@@ -13,7 +13,7 @@ import { escapeHtml } from "./ui/history.js";
 import { openPrintSheet, downloadCharacter, pickCharacterFile, downloadJSON, pickJSONFile } from "./ui/printsheet.js";
 import { campaignFile, campaignFileName, readCampaignFile } from "./engine/campaignfile.js";
 import { scriptHTML, bindScript, quickCheckHTML, bindQuickCheck } from "./gmstory.js";
-import { clockMs, formatPlayTime } from "./engine/playclock.js";
+import { clockMs, formatPlayTime, cleanStartDate, formatGameDate, gameDate } from "./engine/playclock.js";
 import { NETWORK_STATS, DEFAULT_VECTOR_SCORE, SCORE_MIN, SCORE_MAX, GIBBERISH_FROM, GIBBERISH_FULL, SLIDERS_BELOW, CLEAR_AT, SESSION_DROP, scoreLook, revealStage, CREDIT_START, CREDIT_RANGE, CREDIT_WOBBLE, CREDIT_DRAG_PER_POINT, CREDIT_KARMA_MAX, creditBand } from "./engine/network.js";
 
 const creditChangeText = (d) => (d > 0 ? `▲${d}` : d < 0 ? `▼${-d}` : "no change");
@@ -118,6 +118,10 @@ function settingsHTML(ui) {
       <p class="fine">Your campaign lives in this browser: the party, the play clock (Session ${h.clock?.session || 0}), ${h.milestones} Milestone${h.milestones === 1 ? "" : "s"}, your NPCs. Clearing the browser or changing computers loses it, so <b>save it to a file</b> now and then (after every session is a good habit).</p>
       <div class="roster-actions"><button class="menu-btn primary small" type="button" data-campaign-save>Save campaign to file</button><button class="menu-btn small" type="button" data-campaign-load>Load campaign from file…</button></div>
       <small class="fine">Loading replaces this room's party, play clock and Milestones with the file's. Players get their characters back when they join this room from the same device.</small>
+    </section>
+    <section class="tool-card"><h2>Calendar <span class="count">today: ${formatGameDate(gameDate(h.clock.startDate, clockMs(h.clock)))}</span></h2>
+      <p class="fine">The campaign's first day. The in-game date counts from it with the play clock (Pass time and resting move it too). Characters' birthdays follow this calendar.</p>
+      <label class="field">Campaign starts on<input type="date" data-start-date value="${cleanStartDate(h.clock.startDate)}" min="1900-01-01" max="9999-12-31"></label>
     </section>`;
   return `<div class="gm-panel">
     ${campaign}
@@ -584,6 +588,12 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
       if (confirm("Clear the inbox? Requests still waiting for an answer stay.")) { g.freshInbox = null; h.clearInbox(); }
     });
   } else g.freshInbox = null;
+
+  // Settings: the campaign's start date.
+  root.querySelector("[data-start-date]")?.addEventListener("change", (e) => {
+    const set = h.setStartDate(e.target.value);
+    say(`The campaign now starts on ${formatGameDate(gameDate(set, 0))}.`);
+  });
 
   // Prompt & Give & Message
   const val = (sel) => root.querySelector(sel)?.value;

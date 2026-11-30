@@ -3059,3 +3059,22 @@ computer checks orders with the same rule):
 - Ammo gets Cart Mart's **NEW!** sticker once the character buys a gun that
   uses it, until they buy some of that ammo (Jason, 2026-11-29). Kept on the
   character as `boughtAmmo`.
+
+## Cart Mart banners, the in-game date, birthdays (2026-11-30, Jason)
+- **Banners:** the banner at the top of Cart Mart changes every time the shop
+  opens, never the same one twice in a row (ui/cartmartbanners.js, 36
+  banners). Claude Code wrote 30 after reading the lore; Jason cut 4 ("Leave
+  It in the Retrieval Safe!", "Free Returns!*", "Every Package Has a
+  Witness.", "Is It Covered by Insurance?") and added 10 of his own
+  ("404 error" gets fresh gibberish each time and a grey glitchy look).
+- **In-game date:** campaigns start on **Jan 1, 2082**; the GM can change the
+  start in Settings → Calendar. The play clock counts from it, so Pass time
+  and resting move the date. It shows next to the play clock on the GM's
+  screen and on phones, and is kept in campaign files.
+- **Birthdays:** players pick a month and day when they create a character
+  (filled in at random to start; no year). It shows on the Network tab.
+  Characters made before this have none.
+- **Birthday discount:** on the character's birthday (in-game date), Cart
+  Mart opens with a birthday banner and everything is **10% off**, rounded up
+  so even a cheap item gets something off (10% was Claude Code's suggestion;
+  Jason didn't name a number). The GM's computer applies it to the order.

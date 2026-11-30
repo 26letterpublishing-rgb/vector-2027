@@ -5,7 +5,7 @@ import { QUICK_CHANGE_SECONDS, ownsAbility } from "../engine/abilities.js";
 import { ARMOR_SLOTS, SLOT_NAMES, armorTrack } from "../engine/armor.js";
 import { Combat } from "../engine/combat.js";
 import { ARMOR_RULES, ATTACHMENTS, ATTACHMENT_FITS, MAX_ATTACHMENTS, WEAPONS } from "../engine/config.js";
-import { clockMs, formatCountdown } from "../engine/playclock.js";
+import { clockMs, formatCountdown, gameDate, isBirthday } from "../engine/playclock.js";
 import { CARRY_SLOTS, HOLSTER_NAMES, needsRepair, repairCost, repairItem, attachTo, attachmentsOf, catalogItem, deliverDue, detachFrom, gunStatsOf, holsteredGuns, placeOrder, primeAction, primeBill, slotFits, wearItem, wornArmor, wornItems } from "../engine/shop.js";
 import { armorChipsHTML, cartMartArt, cartMartError, cartMartLogoSVG, cartMartOrderPlaced, cartMartPrimeDone, cartMartRefresh, cartMartWordmark, openCartMart, showDroneDelivery } from "../ui/cartmart.js";
 import { escapeHtml } from "../ui/history.js";
@@ -292,6 +292,12 @@ export function openShop() {
       return Array.isArray(c?.shopStock) ? { ids: new Set(c.shopStock), fresh: new Set(c.shopNew || []) } : null;
     },
     clockMs: shopClockMs,
+    // Is it the shopper's birthday (in-game date)? Only in a game room.
+    birthday: () => {
+      const c = guest ? lobbyClient?.character : null;
+      const ms = shopClockMs();
+      return Boolean(c?.birthday && lobbyClient?.clock && ms != null && isBirthday(c.birthday, gameDate(lobbyClient.clock.startDate, ms)));
+    },
     clockRunning: () => (guest ? Boolean(lobbyClient?.clock?.running) : true),
     checkout: (cart) => {
       if (guest) return lobbyClient.buy(cart);

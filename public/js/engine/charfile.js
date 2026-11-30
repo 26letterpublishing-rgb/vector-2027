@@ -8,7 +8,7 @@
 import { ATTRIBUTES, ALL_SKILLS, CONFIG, WEAPONS, AMMO, MECHS, GRENADES, ATTACHMENTS, ATTACHMENT_FITS, MAX_ATTACHMENTS, withAttachments } from "./config.js";
 import { dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
-import { darkTint, upgradeClassName, upgradeSkills, upgradeSkillName } from "./creation.js";
+import { cleanBirthday, darkTint, upgradeClassName, upgradeSkills, upgradeSkillName } from "./creation.js";
 import { ARMOR_SLOTS } from "./armor.js";
 import { abilityInfo } from "./abilities.js";
 import { CARRY_SLOTS, slotFits } from "./shop.js";
@@ -106,6 +106,7 @@ export function cleanCharacter(raw) {
   // Cart Mart items bought so far (Prime unlocks at 10). A Prime membership
   // itself runs on one room's play clock, so it isn't in the file.
   if (raw.itemsBought) c.itemsBought = int(raw.itemsBought, 0, 1e7, 0);
+  if (cleanBirthday(raw.birthday)) c.birthday = cleanBirthday(raw.birthday);
   if (Array.isArray(raw.boughtAmmo)) { const types = raw.boughtAmmo.filter((t) => typeof t === "string" && /^[A-Z]{2,4}$/.test(t)).slice(0, 30); if (types.length) c.boughtAmmo = types; }
   if (raw.reverenceUnlocked) {
     c.reverenceUnlocked = true;

@@ -130,7 +130,19 @@ export function startingRatings(skills) {
   return { ratings, steps };
 }
 
-export function validateChoices({ name, race, className, skills, sprite, color }) {
+// A birthday is { month: 1-12, day: 1-31 } (no year); null if it isn't a real date.
+const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+export function cleanBirthday(b) {
+  const month = Math.floor(Number(b?.month));
+  const day = Math.floor(Number(b?.day));
+  return month >= 1 && month <= 12 && day >= 1 && day <= MONTH_DAYS[month - 1] ? { month, day } : null;
+}
+export function randomBirthday(rng = Math.random) {
+  const month = 1 + Math.floor(rng() * 12);
+  return { month, day: 1 + Math.floor(rng() * (month === 2 ? 28 : MONTH_DAYS[month - 1])) };
+}
+
+export function validateChoices({ name, race, className, skills, sprite, color, birthday }) {
   if (!String(name || "").trim()) return "Give your character a name.";
   if (!RACES.includes(race)) return "Choose a Race.";
   if (!CLASSES.includes(className)) return "Choose a Class.";
@@ -139,6 +151,7 @@ export function validateChoices({ name, race, className, skills, sprite, color }
   if (!skills.every((s) => ALL_SKILLS.includes(s))) return "Unknown Skill.";
   if (sprite != null && !/^[A-Za-z-]{2,40}$/.test(sprite)) return "Unknown icon.";
   if (color != null && !/^#[0-9a-fA-F]{6}$/.test(color)) return "Pick an ATB color.";
+  if (birthday != null && !cleanBirthday(birthday)) return "That birthday isn't a real date.";
   return null;
 }
 
@@ -162,7 +175,7 @@ export function createCharacter(choices) {
 
 // The same build without validation, for the live preview while choosing
 // (any number of Skills, name may be empty).
-export function buildCharacter({ id = "preview", name = "", race = null, className = null, skills = [], sprite = "Commuter", color = "#14b8a6", profile = null }) {
+export function buildCharacter({ id = "preview", name = "", race = null, className = null, skills = [], sprite = "Commuter", color = "#14b8a6", profile = null, birthday = null }) {
   const { ratings } = startingRatings(skills);
   const attributes = {};
   for (const key of ATTRIBUTES) {
@@ -170,6 +183,7 @@ export function buildCharacter({ id = "preview", name = "", race = null, classNa
   }
   const character = {
     id, name: String(name).trim().slice(0, 32), team: "pc", sprite, color, colorDark: darkTint(color),
+    ...(cleanBirthday(birthday) ? { birthday: cleanBirthday(birthday) } : {}),
     race, className, startingSkills: [...skills],
     attributes,
     skills: Object.fromEntries(skills.map((s) => [s, STARTING_SKILL_LEVEL])),

@@ -3,6 +3,7 @@
 // own smaller file; the code itself is unchanged.
 import { SKILL_ABILITIES, abilityInfo, lottery, savedStrikes } from "../engine/abilities.js";
 import { checkTotal } from "../engine/dice.js";
+import { MONTHS } from "../engine/playclock.js";
 import { attributeOptions, skillOption } from "../engine/advancement.js";
 import { ALL_SKILLS, ATTRIBUTES, ATTRIBUTE_NAMES } from "../engine/config.js";
 import { SKILL_TEXT, skillFamily } from "../engine/creation.js";
@@ -240,7 +241,8 @@ export function renderSheet() {
         <input type="range" min="-10" max="65" step="1" value="${c.network.vectorScore}" data-np-preview aria-label="Preview Vector Score"><b class="np-preview-num">${c.network.vectorScore}%</b></div>` : "";
     html = `${networkProfileHTML(c)}${previewer}
       <div class="setting"><div>ATB Color<small>The ring around ${escapeHtml(c.name)} on the map and their slice of the Decision ring.</small></div>
-        <label class="atb-color"><input type="color" data-atb-color value="${c.color}" aria-label="${escapeHtml(c.name)} ATB color"/><span style="background:${c.color}"></span></label></div>`;
+        <label class="atb-color"><input type="color" data-atb-color value="${c.color}" aria-label="${escapeHtml(c.name)} ATB color"/><span style="background:${c.color}"></span></label></div>
+      ${c.birthday ? `<div class="setting"><div>Birthday<small>Cart Mart has a birthday treat on the day (in-game date).</small></div><b>${MONTHS[c.birthday.month - 1]} ${c.birthday.day}</b></div>` : ""}`;
   } else if (tab === "animations" && animTabAllowed()) {
     html = animationsHTML(c);
   } else {

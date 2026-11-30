@@ -382,6 +382,7 @@ body.reduced .menu-backdrop, body.reduced .cover { animation: none; }
 .play-clock-bar .pc-label { font: 700 11px var(--mono, monospace); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .play-clock-bar .pc-time { font: 800 18px var(--mono, monospace); color: #ffb84d; min-width: 9ch; }
 .play-clock-bar .pc-status { font-size: 12px; color: var(--muted); flex: 1; }
+.play-clock-bar .pc-date { font: 600 13px var(--mono, monospace); color: #ffd9a8; }
 .pass-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pass-row input { width: 80px; } .pass-row select { min-width: 110px; }
 .pass-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -441,3 +442,7 @@ body.reduced .menu-backdrop, body.reduced .cover { animation: none; }
 .skill-head h1 { margin: 0; }
 .skill-count { font: 800 30px/1 var(--mono); color: #ff3fa4; text-shadow: 0 0 12px rgba(255, 63, 164, .55); }
 .skill-head .skill-next { width: auto; padding: 8px 22px; }
+/* Character creation: birthday (Jason, 2026-11-30) */
+.birthday-row { display: flex; gap: 8px; margin: 4px 0 12px; }
+.birthday-row select { flex: 1; min-width: 0; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--border); background: rgba(6, 14, 10, .78); color: var(--text); font: 600 14px var(--mono, monospace); }
+.birthday-row select:last-child { flex: 0 0 5.5em; }

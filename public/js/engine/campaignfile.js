@@ -13,7 +13,7 @@
 // safety net as character files) and keeps the room-only extras the GM's
 // own file carries.
 import { cleanCharacter } from "./charfile.js";
-import { clockMs, newClock } from "./playclock.js";
+import { cleanStartDate, clockMs, newClock } from "./playclock.js";
 import { validateNpc } from "./npcs.js";
 
 export const CAMPAIGN_FORMAT = "vector-campaign";
@@ -38,7 +38,7 @@ export function campaignFile({ room = null, characters = {}, clock = null, miles
     savedAt: now.toISOString(),
     room,
     party: JSON.parse(JSON.stringify(characters)),
-    clock: { totalMs: clockMs(c, now.getTime()), runningSince: null, session: c.session || 0, heldByFight: false },
+    clock: { totalMs: clockMs(c, now.getTime()), runningSince: null, session: c.session || 0, heldByFight: false, startDate: cleanStartDate(c.startDate) },
     milestones: int(milestones, 0, 1e6, 0),
     // Cart Mart's weapon lottery: which weapons the Milestones have added.
     weaponStock: cleanStock(weaponStock),
@@ -82,7 +82,7 @@ export function readCampaignFile(source) {
     if (c) party[playerId] = c; else skipped.push(String(raw?.name || "a character"));
   }
   const k = data.clock || {};
-  const clock = { ...newClock(), totalMs: int(k.totalMs, 0, 1e13, 0), session: int(k.session, 0, 1e6, 0) };
+  const clock = { ...newClock(), totalMs: int(k.totalMs, 0, 1e13, 0), session: int(k.session, 0, 1e6, 0), startDate: cleanStartDate(k.startDate) };
   const npcs = (Array.isArray(data.npcs) ? data.npcs : []).slice(0, MAX_NPCS)
     .filter((t) => t && typeof t === "object" && typeof t.id === "string" && !validateNpc(t))
     .map((t) => ({ id: t.id.slice(0, 60), name: String(t.name).trim().slice(0, 32), sprite: /^[\w-]{1,40}$/.test(t.sprite) ? t.sprite : "Commuter", color: t.color, rating: int(t.rating, 1, 16, 1), skill: int(t.skill, 0, 6, 1) }));

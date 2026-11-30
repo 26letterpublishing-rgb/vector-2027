@@ -1042,6 +1042,7 @@ button.ability-machine:hover { box-shadow: inset 3px 0 0 var(--ab), 0 0 14px col
 /* Total play time beside the combat clock (rooms only). */
 .play-clock { color: #ffb84d; }
 .play-clock.stopped { opacity: .55; }
+.play-clock .game-date { display: block; font-size: 10px; color: #ffd9a8; letter-spacing: .02em; }
 .play-clock.stopped small::after { content: " · paused"; }
 
 /* ---- Calm tier: early-game damage 1-20 (Jason, 2026-11-28: "much calmer,

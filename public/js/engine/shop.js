@@ -372,6 +372,11 @@ export function cleanCart(cart) {
   return [...out.values()];
 }
 
+// On a character's birthday (in-game date), everything is cheaper (Jason,
+// 2026-11-30; 10% is Claude Code's suggestion). The discount is rounded up, so even a cheap item gets something off.
+export const BIRTHDAY_DISCOUNT = 0.1;
+export const discountedTotal = (total, discount = 0) => Math.max(0, total - Math.ceil(total * Math.max(0, Math.min(1, discount || 0))));
+
 export function cartTotal(cart) {
   return cleanCart(cart).reduce((sum, l) => sum + catalogItem(l.id).price * l.qty, 0);
 }
@@ -406,7 +411,7 @@ export function placeOrder(character, cart, nowMs, makeId = () => `ord-${Date.no
   const withCart = { ...character, orders: [...(character.orders || []), { lines }] };
   const missing = opts.stock ? lines.find((l) => !cartMartSells(catalogItem(l.id), opts.stock, withCart)) : null;
   if (missing) return { ok: false, error: `Cart Mart doesn't sell the ${catalogItem(missing.id).name} yet.` };
-  const total = cartTotal(lines);
+  const total = discountedTotal(cartTotal(lines), opts.discount);
   const karma = character.karma || 0;
   if (karma < total) return { ok: false, error: `That costs ${total} Karma; you have ${karma}.` };
   character.karma = karma - total;
@@ -415,7 +420,7 @@ export function placeOrder(character, cart, nowMs, makeId = () => `ord-${Date.no
   const orders = packages.map((p, i) => ({
     id: packages.length > 1 ? `${makeId()}-${i + 1}` : makeId(),
     lines: p.lines.map((l) => ({ id: l.id, name: catalogItem(l.id).name, qty: l.qty, color: l.color })),
-    total: cartTotal(p.lines), placedAt: nowMs, arriveAt: nowMs + (opts.fixedDeliveryMs ?? deliveryMs(p.seconds, prime)),
+    total: discountedTotal(cartTotal(p.lines), opts.discount), placedAt: nowMs, arriveAt: nowMs + (opts.fixedDeliveryMs ?? deliveryMs(p.seconds, prime)),
     ...(prime ? { prime: true } : {}),
   }));
   (character.orders ||= []).push(...orders);

@@ -6,8 +6,8 @@ import { CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS, WEAPONS, GUN_
 import { SKILL_TEXT, skillFamily } from "./engine/creation.js";
 import { insightTier, MAX_TIER, INSIGHT_LEVELS } from "./engine/insight.js";
 import { NETWORK_STATS, newNetwork, randomProfile, rng, hashSeed, creditTick, playerNetworkView } from "./engine/network.js";
-import { loadClock, saveClock, clockMs, clockView, holdForFight, formatPlayTime, formatCountdown } from "./engine/playclock.js";
-import { placeOrder, deliverDue, primeBill, primeAction, catalogItem, wearItem, wornItems, wornArmor, holsteredGuns, HOLSTER_SLOTS, CARRY_SLOTS, slotFits, HOLSTER_NAMES, ammoCount, diceLabel } from "./engine/shop.js";
+import { loadClock, saveClock, clockMs, clockView, holdForFight, formatPlayTime, formatCountdown, formatGameDate, gameDate, isBirthday } from "./engine/playclock.js";
+import { BIRTHDAY_DISCOUNT, placeOrder, deliverDue, primeBill, primeAction, catalogItem, wearItem, wornItems, wornArmor, holsteredGuns, HOLSTER_SLOTS, CARRY_SLOTS, slotFits, HOLSTER_NAMES, ammoCount, diceLabel } from "./engine/shop.js";
 import { ARMOR_SLOTS, SLOT_NAMES, armorTrack, hitArmor } from "./engine/armor.js";
 import { readStock, shopView } from "./engine/weaponlottery.js";
 import { openCartMart, cartMartOrderPlaced, cartMartPrimeDone, cartMartError, cartMartRefresh, showDroneDelivery, cartMartLogoSVG, cartMartWordmark, cartMartArt, armorChipsHTML } from "./ui/cartmart.js";
@@ -287,7 +287,8 @@ function fightBuy(playerId, cart) {
   const c = roster[playerId];
   if (!c) return host.toPlayers({ type: "shop-error", text: "No character found for you." }, playerId);
   const stock = roomStock();
-  const result = placeOrder(c, cart, clockMs(playClock), undefined, stock ? { stock: new Set(shopView(stock).shopStock) } : {});
+  const discount = playClock && isBirthday(c.birthday, gameDate(playClock.startDate, clockMs(playClock))) ? BIRTHDAY_DISCOUNT : 0;
+  const result = placeOrder(c, cart, clockMs(playClock), undefined, stock ? { stock: new Set(shopView(stock).shopStock), discount } : { discount });
   if (!result.ok) return host.toPlayers({ type: "shop-error", text: result.error }, playerId);
   writeRoster(roster);
   mirrorShop(playerId, c);
@@ -1399,6 +1400,10 @@ function renderClock() {
   if (playMs != null) {
     const text = formatPlayTime(playMs);
     if ($("playClockText").textContent !== text) $("playClockText").textContent = text;
+    // The in-game date (Jason, 2026-11-30).
+    const start = playClock ? playClock.startDate : lobbyClient?.clock?.startDate;
+    const day = formatGameDate(gameDate(start, playMs));
+    if ($("gameDateText").textContent !== day) $("gameDateText").textContent = day;
     const running = playClock ? playClock.runningSince != null : Boolean(lobbyClient?.clock?.running);
     box.classList.toggle("stopped", !running);
   }

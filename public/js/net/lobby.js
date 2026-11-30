@@ -18,8 +18,8 @@ import { checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, corePenalty, restoreFighter, rollingDice, exertionMax } from "../engine/rules.js";
 import { buy } from "../engine/advancement.js";
 import { cleanCharacter } from "../engine/charfile.js";
-import { CLOCK_KEY, newClock, loadClock, saveClock, clockMs, clockView, viewMs, isRunning, beginSession, pauseClock, resumeClock, passTime } from "../engine/playclock.js";
-import { placeOrder, deliverDue, wearItem, primeBill, primeAction, attachTo, detachFrom, repairItem } from "../engine/shop.js";
+import { gameDate, isBirthday, cleanStartDate, CLOCK_KEY, newClock, loadClock, saveClock, clockMs, clockView, viewMs, isRunning, beginSession, pauseClock, resumeClock, passTime } from "../engine/playclock.js";
+import { BIRTHDAY_DISCOUNT, placeOrder, deliverDue, wearItem, primeBill, primeAction, attachTo, detachFrom, repairItem } from "../engine/shop.js";
 import { drawWeapons, stockKey, readStock, shopView } from "../engine/weaponlottery.js";
 import { cleanStory, findKeyword } from "../engine/story.js";
 const storyKey = (code) => `vector.story.${code}`;
@@ -103,6 +103,13 @@ export class LobbyHost {
     const drops = this.newSession();
     this.saveClock();
     return { session, drops };
+  }
+
+  // The in-game date the campaign starts on (Settings).
+  setStartDate(iso) {
+    this.clock.startDate = cleanStartDate(iso);
+    this.saveClock();
+    return this.clock.startDate;
   }
 
   toggleClock() {
@@ -230,7 +237,9 @@ export class LobbyHost {
   buy(playerId, cart) {
     const c = this.characters[playerId];
     if (!c) return this.send({ type: "shop-error", text: "Make a character first." }, playerId);
-    const result = placeOrder(c, cart, this.clockNow, undefined, { stock: new Set(shopView(this.weaponStock).shopStock) });
+    // Their birthday (the in-game date): the birthday discount.
+    const discount = isBirthday(c.birthday, gameDate(this.clock.startDate, this.clockNow)) ? BIRTHDAY_DISCOUNT : 0;
+    const result = placeOrder(c, cart, this.clockNow, undefined, { stock: new Set(shopView(this.weaponStock).shopStock), discount });
     if (!result.ok) return this.send({ type: "shop-error", text: result.error }, playerId);
     this.save();
     this.send({ type: "order-placed", order: result.order, orders: result.orders, character: this.playerView(c), clock: clockView(this.clock) }, playerId);

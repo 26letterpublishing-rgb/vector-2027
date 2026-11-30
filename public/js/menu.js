@@ -1,6 +1,6 @@
 // Vector main menu: Host a Game (GM), Join a Game (player), and the
 // temporary Explore Features button (the naked-combat playtest, duel.html).
-import { RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily } from "./engine/creation.js";
+import { RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily, cleanBirthday, randomBirthday } from "./engine/creation.js";
 import { openModal, showAttributeCard, createPlayerPopups } from "./ui/playerui.js";
 import { sound } from "./ui/sound.js";
 import { ALL_SKILLS, ATTRIBUTE_NAMES } from "./engine/config.js";
@@ -13,7 +13,7 @@ import { escapeHtml } from "./ui/history.js";
 import { startAttributeTinting, ATTRIBUTE_COLORS } from "./ui/attrcolors.js";
 import { gmTabBarHTML, gmTabHTML, bindGmTools, loadRequestHTML } from "./gmtools.js";
 import { pickCharacterFile } from "./ui/printsheet.js";
-import { clockMs, isRunning, formatPlayTime } from "./engine/playclock.js";
+import { clockMs, isRunning, formatPlayTime, formatGameDate, gameDate, MONTHS } from "./engine/playclock.js";
 import { buildEncounter } from "./engine/npcs.js";
 import { PhysicalDiceRoller } from "./dice-roller.js";
 import { ID_FIELDS, SILHOUETTES, randomProfile, randomIdValue } from "./engine/network.js";
@@ -31,6 +31,7 @@ function freshWizard() {
   return {
     step: 0, name: "", color: ATB_SWATCHES[Math.floor(Math.random() * ATB_SWATCHES.length)],
     sprite: SPRITES[Math.floor(Math.random() * SPRITES.length)], race: null, className: null, skills: [],
+    birthday: randomBirthday(), // filled in at random; the player can change it
     profile: null, // Network ID, filled with random values on that step
   };
 }
@@ -224,6 +225,7 @@ function playClockBarHTML(h) {
   return `<div class="play-clock-bar ${running ? "running" : ""}">
     <span class="pc-label">${k.session ? `Session ${k.session}` : "Play time"}</span>
     <b class="pc-time" data-play-clock>${formatPlayTime(clockMs(k))}</b>
+    <span class="pc-date" data-game-date>${formatGameDate(gameDate(k.startDate, clockMs(k)))}</span>
     <span class="pc-status">${status}</span>
     ${k.session ? `<button class="mini-btn" type="button" data-clock-toggle>${running ? "⏸ Pause" : "▶ Resume"}</button>` : ""}
     <button class="mini-btn go" type="button" data-clock-begin>Begin Session ${k.session + 1}</button>
@@ -232,6 +234,8 @@ function playClockBarHTML(h) {
 setInterval(() => {
   const el = document.querySelector("[data-play-clock]");
   if (el && ui.host) el.textContent = formatPlayTime(clockMs(ui.host.clock));
+  const date = document.querySelector("[data-game-date]");
+  if (date && ui.host) { const t = formatGameDate(gameDate(ui.host.clock.startDate, clockMs(ui.host.clock))); if (date.textContent !== t) date.textContent = t; }
 }, 500);
 
 // Party tab: players, their characters, and room housekeeping.
@@ -377,6 +381,14 @@ function wizardHTML() {
       <div class="swatches">${ATB_SWATCHES.map((c) => `<button type="button" class="swatch ${w.color === c ? "on" : ""}" data-color="${c}" style="--c:${c}" aria-label="Color ${c}"></button>`).join("")}
         <label class="swatch custom ${custom ? "on" : ""}" style="--c:${escapeHtml(w.color)}" title="Any color"><input type="color" id="wColor" value="${escapeHtml(w.color)}" aria-label="Pick any color"><span>+</span></label></div>
       <div class="color-preview" style="--c:${escapeHtml(w.color)}"><span class="ring"></span><span class="pie"></span><b>${escapeHtml(w.name || "Your character")}</b></div>
+      ${(() => {
+        // Birthday (Jason, 2026-11-30): Cart Mart has a treat on the day.
+        const b = cleanBirthday(w.birthday) || (w.birthday = randomBirthday());
+        const days = new Date(Date.UTC(2084, b.month, 0)).getUTCDate(); // 2084 is a leap year: Feb 29 allowed
+        return `<div class="field-label">Birthday <small>no year needed · Cart Mart has a treat on the day</small></div>
+          <div class="birthday-row"><select id="wBMonth" aria-label="Birthday month">${MONTHS.map((m, i) => `<option value="${i + 1}" ${b.month === i + 1 ? "selected" : ""}>${m}</option>`).join("")}</select>
+          <select id="wBDay" aria-label="Birthday day">${Array.from({ length: days }, (_, i) => `<option value="${i + 1}" ${b.day === i + 1 ? "selected" : ""}>${i + 1}</option>`).join("")}</select></div>`;
+      })()}
       <div class="load-saved">${ui.guest.loadPending
         ? `<span class="pulse-dot"></span>Waiting for the GM to accept <b>${escapeHtml(ui.guest.loadPending)}</b>…`
         : `<span>Already have a character? Bring it in from a file saved with <b>Export</b>. The GM accepts it first.</span><button class="mini-btn" type="button" data-wiz="load" ${ui.guest.gmOnline ? "" : "disabled"}>Load from file…</button>`}</div>`;
@@ -547,6 +559,17 @@ function bind() {
 
   // Character wizard.
   const w = ui.wizard;
+  // Birthday: changing the month keeps the day inside it.
+  const bMonth = $("wBMonth");
+  const bDay = $("wBDay");
+  const setBirthday = () => {
+    const month = Number(bMonth.value);
+    const max = new Date(Date.UTC(2084, month, 0)).getUTCDate();
+    w.birthday = { month, day: Math.min(Number(bDay.value), max) };
+    if (bDay.options.length !== max) render();
+  };
+  bMonth?.addEventListener("change", setBirthday);
+  bDay?.addEventListener("change", setBirthday);
   const name = $("wName");
   if (name) name.addEventListener("input", () => {
     w.name = name.value;
@@ -592,7 +615,7 @@ function bind() {
     else if (what === "create" && !stepError()) {
       ui.sending = true;
       render();
-      ui.guest.create({ name: w.name.trim(), race: w.race, className: w.className, skills: [...w.skills], sprite: w.sprite, color: w.color, profile: w.profile || randomProfile(w.race) });
+      ui.guest.create({ name: w.name.trim(), race: w.race, className: w.className, skills: [...w.skills], sprite: w.sprite, color: w.color, profile: w.profile || randomProfile(w.race), birthday: cleanBirthday(w.birthday) });
     } else if (what === "load") {
       pickCharacterFile().then((result) => {
         if (!result) return;

@@ -12,10 +12,11 @@
 //   stock()       in a campaign: { ids, fresh } (weapon ids on sale, and the
 //                 ones with a "NEW" sticker); null = every weapon (Explore Features)
 // }
-import { CATALOG, ammoIsNew, cartMartSells, isLotteryItem, catalogItem, cartTotal, cartPackages, deliveryLabel, swatchPaint, PRIME, PRIME_QUESTIONS, primeUnlocked, deliveryMs } from "../engine/shop.js";
+import { BIRTHDAY_DISCOUNT, discountedTotal, CATALOG, ammoIsNew, cartMartSells, isLotteryItem, catalogItem, cartTotal, cartPackages, deliveryLabel, swatchPaint, PRIME, PRIME_QUESTIONS, primeUnlocked, deliveryMs } from "../engine/shop.js";
 import { formatCountdown } from "../engine/playclock.js";
 import { escapeHtml } from "./history.js";
 import { sound } from "./sound.js";
+import { CART_MART_BANNERS, pickBanner } from "./cartmartbanners.js";
 import { itemArt } from "./itemart.js";
 import { SLOT_NAMES } from "../engine/armor.js";
 
@@ -49,6 +50,16 @@ export const cartMartArt = artOf;
 const reviews = (id) => 1000 + ([...id].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) % 90000);
 
 // ------------------------------------------------------------ the app ---
+// The banner at the top: a new one each time Cart Mart opens (cartmartbanners.js),
+// in one of a few cheerful colours.
+const HERO_COLORS = ["#ff7a59, #ff6f59 45%, #ffb199", "#2563eb, #3b82f6 45%, #7dd3fc", "#7c3aed, #a855f7 45%, #f0abfc", "#059669, #10b981 45%, #a7f3d0", "#ea580c, #f59e0b 45%, #fde68a", "#db2777, #ec4899 45%, #fbcfe8"];
+function heroHTML() {
+  const b = app.banner;
+  const glitch = b.index === CART_MART_BANNERS.findIndex(([t]) => t === "404 error");
+  if (b.birthday) return `<section class="cm-hero birthday"><b>${escapeHtml(b.title)}</b><span>${escapeHtml(b.text)}</span></section>`;
+  return `<section class="cm-hero${glitch ? " glitch" : ""}" style="background:linear-gradient(120deg, ${HERO_COLORS[b.index % HERO_COLORS.length]})"><b>${escapeHtml(b.title)}</b><span>${escapeHtml(b.text)}</span></section>`;
+}
+
 export function openCartMart(adapter) {
   closeCartMart();
   const layer = document.createElement("div");
@@ -56,7 +67,10 @@ export function openCartMart(adapter) {
   layer.setAttribute("role", "dialog");
   layer.setAttribute("aria-label", "Cart Mart");
   document.body.append(layer);
-  app = { layer, adapter, cart: new Map(), picks: new Map(), view: "splash", category: "All", query: "", placing: false, lastOrders: [], survey: {}, confirmCancel: false };
+  // On the shopper's birthday, the birthday banner instead.
+  const birthday = Boolean(adapter.birthday?.());
+  const who = adapter.character()?.name || "";
+  app = { layer, adapter, birthday, banner: birthday ? { title: `Happy Birthday${who ? `, ${who}` : ""}!`, text: `${Math.round(BIRTHDAY_DISCOUNT * 100)}% off everything today. We've known it was coming for years. 🎂`, index: -1, birthday: true } : pickBanner(), cart: new Map(), picks: new Map(), view: "splash", category: "All", query: "", placing: false, lastOrders: [], survey: {}, confirmCancel: false };
   render();
   const reduced = document.body.classList.contains("reduced") || matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Removed from Prime since last time (or left mid-form): the goodbye comes first.
@@ -229,7 +243,7 @@ function storeHTML() {
   const c = shopper();
   const offer = browsing && !c.prime && !c.primeGoodbye && primeUnlocked(c);
   return `${offer ? `<button type="button" class="cm-prime-offer" data-cm="view" data-v="prime"><span class="cm-prime-word">cart<b>mart</b> <i>prime</i></span><span>✨ You've unlocked Prime! Every delivery <b>75% faster</b>. Tap to learn more ›</span></button>` : ""}
-    ${browsing ? `<section class="cm-hero"><b>Happy Everything Days!</b><span>Drone delivery so fast, it's basically a hug. 🤗</span></section>${categoryTiles()}` : ""}
+    ${browsing ? `${heroHTML()}${categoryTiles()}` : ""}
     <div class="cm-chips">${cats.map((c) => `<button type="button" class="${current.key === c.key ? "on" : ""}" data-cm="cat" data-v="${escapeHtml(c.key)}">${c.icon} ${escapeHtml(c.name)}</button>`).join("")}</div>
     <h2 class="cm-title cm-list-title">${q ? `Results for “${escapeHtml(app.query.trim())}”` : current.key === "All" ? "All items" : `${current.icon} ${escapeHtml(current.name)}`} <small>${items.length} item${items.length === 1 ? "" : "s"}</small></h2>
     <div class="cm-grid">${cards || `<p class="cm-empty">No results. Our search drones are sad! 🥺</p>`}</div>
@@ -241,7 +255,8 @@ function cartHTML() {
   const c = app.adapter.character() || {};
   const lines = cartLines();
   if (!lines.length) return `<div class="cm-empty-cart">${cartMartLogoSVG(110)}<h2>Your cart is empty!</h2><p>Every empty cart is a happy cart waiting to happen.</p><button type="button" class="cm-buy" data-cm="view" data-v="store">Start shopping</button></div>`;
-  const total = cartTotal(lines);
+  const subtotal = cartTotal(lines);
+  const total = discountedTotal(subtotal, app.birthday ? BIRTHDAY_DISCOUNT : 0);
   const short = total > (c.karma || 0);
   const packages = cartPackages(lines);
   return `<h2 class="cm-title">Shopping Cart</h2>
@@ -251,7 +266,8 @@ function cartHTML() {
         <div class="cm-qty"><button type="button" data-cm="qty" data-key="${escapeHtml(key)}" data-d="-1" aria-label="One fewer">−</button><span>${qty}</span><button type="button" data-cm="qty" data-key="${escapeHtml(key)}" data-d="1" aria-label="One more">+</button><button type="button" class="cm-remove" data-cm="remove" data-key="${escapeHtml(key)}">Remove</button></div></div></div>`;
     }).join("")}</div>
     <div class="cm-summary">
-      <div><span>Subtotal (${cartCount()} item${cartCount() === 1 ? "" : "s"})</span><b>${total} Karma</b></div>
+      <div><span>Subtotal (${cartCount()} item${cartCount() === 1 ? "" : "s"})</span><b>${subtotal} Karma</b></div>
+      ${total < subtotal ? `<div class="cm-bday-line"><span>🎂 Birthday discount</span><b>−${subtotal - total} Karma</b></div>` : ""}
       <div><span>Drone delivery</span><b class="free">FREE 🎉</b></div>
       <div><span>Your Karma</span><b>${c.karma || 0}</b></div>
       ${packages.length > 1
