@@ -323,7 +323,7 @@ export function openFirePrompt(unitId) {
   const pick = { gunUid: (fire.guns.find((g) => g.fireable) || fire.guns[0]).uid, targetId: fire.targets[0], aims: 0, twoHanded: false, reload: false };
   const gunInfo = () => fire.guns.find((g) => g.uid === pick.gunUid);
   const gunsHTML = fire.guns.length > 1
-    ? `<div class="fire-row"><span class="fire-label">Gun</span><div class="fire-seg" data-guns>${fire.guns.map((g) => `<button type="button" data-gun="${escapeHtml(g.uid)}" ${g.fireable ? "" : "disabled"}>${escapeHtml(g.color ? `${g.color} ` : "")}${escapeHtml(g.name)} <small>${g.mag}/${g.magazine}${g.drawn ? " · in hand" : ""}</small></button>`).join("")}</div></div>` : "";
+    ? `<div class="fire-row"><span class="fire-label">Gun</span><div class="fire-seg" data-guns>${fire.guns.map((g) => `<button type="button" data-gun="${escapeHtml(g.uid)}" ${g.fireable ? "" : "disabled"}>${escapeHtml(g.color ? `${g.color} ` : "")}${escapeHtml(g.name)} <small>${g.jammed ? "JAMMED" : `${g.mag}/${g.magazine}`}${g.drawn ? " · in hand" : ""}</small></button>`).join("")}</div></div>` : "";
   const aimHTML = fire.canAim
     ? `<div class="fire-row"><span class="fire-label">Aim<small>each: +${aimSecondsFor(c)}s Prep, +${gunInfo().aimBonus} To-Hit, +1 PER die</small></span>
         <div class="fire-stepper"><button type="button" data-aim="-1" aria-label="Aim less">−</button><b data-aims>0</b><button type="button" data-aim="1" aria-label="Aim more">+</button></div></div>`
@@ -335,6 +335,7 @@ export function openFirePrompt(unitId) {
       <div class="fire-row"><span class="fire-label">Holster</span><span class="fire-draw" data-draw-note></span></div>
       ${aimHTML}
       <div class="fire-row" data-burst-row hidden><span class="fire-label">3-Round Burst<small>3 rounds · +2 To-Hit · Recovery ×3 · multipliers halved · hits 1-3 times</small></span><div class="fire-seg" data-burst></div></div>
+      <div class="fire-row" data-auto-row hidden><span class="fire-label">Full Auto<small data-auto-note></small></span><div class="fire-seg" data-auto></div></div>
       <div class="fire-row"><span class="fire-label">Hands</span><div class="fire-seg" data-hands></div></div>
       <div class="fire-row"><span class="fire-label">Reload after<small>+${GUN_RULES.reloadSeconds}s Recovery</small></span><div class="fire-seg" data-reload></div></div>
     </div>
@@ -350,6 +351,14 @@ export function openFirePrompt(unitId) {
       if (!g.canBurst) pick.burst = false;
       node.querySelector("[data-burst]").innerHTML = `<button type="button" data-bst="0" class="${pick.burst ? "" : "on"}">Single</button><button type="button" data-bst="1" class="${pick.burst ? "on" : ""}" ${g.canBurst ? "" : "disabled"}>Burst${g.canBurst ? "" : " <small>needs 3 rounds</small>"}</button>`;
     } else pick.burst = false;
+    // Full Auto (Minigun-style bursts, 2026-11-29): each burst its own To-Hit; no Aim.
+    const autoRow = node.querySelector("[data-auto-row]");
+    autoRow.hidden = !g.auto;
+    if (g.auto) {
+      if (!g.canAuto) pick.auto = false;
+      node.querySelector("[data-auto-note]").textContent = `${g.auto.bursts} bursts of ${g.auto.rounds} · each its own To-Hit · no Aim${g.auto.recoveryFactor > 1 ? ` · Recovery ×${g.auto.recoveryFactor}` : ""}`;
+      node.querySelector("[data-auto]").innerHTML = `<button type="button" data-fa="0" class="${pick.auto ? "" : "on"}">Single</button><button type="button" data-fa="1" class="${pick.auto ? "on" : ""}" ${g.canAuto ? "" : "disabled"}>Full Auto${g.canAuto ? "" : ` <small>needs ${g.auto.rounds} rounds</small>`}</button>`;
+    } else pick.auto = false;
     const signedMod = (n) => (n ? `${n > 0 ? "+" : ""}${n} To-Hit` : "no change");
     if (g.hands === 2) hands.innerHTML = `<span class="fire-fixed">Two hands only</span>`;
     else hands.innerHTML = `<button type="button" data-two="0" class="${pick.twoHanded ? "" : "on"}">One hand <small>${signedMod(g.oneHandMod)}</small></button><button type="button" data-two="1" class="${pick.twoHanded ? "on" : ""}" ${plan.ok && combat.canTwoHand(unit, plan.gun) ? "" : "disabled"}>Two hands <small>${signedMod(g.twoHandBonus)}</small></button>`;
@@ -381,21 +390,24 @@ export function openFirePrompt(unitId) {
     if (!plan.ok) { sum.innerHTML = `<div class="note">${escapeHtml(plan.error)}</div>`; return; }
     // The stopwatch at the top follows the choices (Aim, Draw, Reload).
     const top = node.querySelector("[data-prompt-timing]");
-    if (top) top.innerHTML = swRowHTML(plan.timing, `Fire Gun${plan.burst ? " · Burst" : ""}${plan.aims ? ` · Aim ×${plan.aims}` : ""}`);
+    if (top) top.innerHTML = swRowHTML(plan.timing, `Fire Gun${plan.burst ? " · Burst" : ""}${plan.auto ? " · Full Auto" : ""}${plan.aims ? ` · Aim ×${plan.aims}` : ""}`);
     const pf = plan.profile;
     const T = plan.target.character;
     const phase = combat.effectivePhase(plan.target);
     const dodgeMod = (CONFIG.dodgeModifierByPhase[phase] ?? 0) + (combat.sprinting(plan.target, phase) ? SPRINT.dodge : 0); // Sprint: +2 while running
     const mods = pf.close
       ? `Up close (${pf.distance} away): fixed ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}, nothing else counts`
-      : [`Gun ${pf.mods.GUN}`, pf.mods.AIM ? `Aim +${pf.mods.AIM}` : "", pf.mods.TWO ? `Two hands +${pf.mods.TWO}` : "", pf.mods.ONE ? `One hand ${pf.mods.ONE}` : "", pf.mods.RNG ? `Range ${pf.mods.RNG} (${pf.between} hex between)` : "", pf.mods.HIGH ? `High ground +${pf.mods.HIGH}` : "", pf.mods.BURST ? `Burst +${pf.mods.BURST}` : "", pf.mods.PRONE ? `Prone target ${pf.mods.PRONE}` : "", pf.mods.BRACE ? `Fired prone +${pf.mods.BRACE}` : "", pf.mods.POINT ? `Point blank +${pf.mods.POINT}` : ""].filter(Boolean).join(" · ");
+      : [`Gun ${pf.mods.GUN}`, pf.mods.AIM ? `Aim +${pf.mods.AIM}` : "", pf.mods.TWO ? `Two hands +${pf.mods.TWO}` : "", pf.mods.ONE ? `One hand ${pf.mods.ONE}` : "", pf.mods.RNG ? `Range ${pf.mods.RNG} (${pf.between} hex between)` : "", pf.mods.HIGH ? `High ground +${pf.mods.HIGH}` : "", pf.mods.BURST ? `Burst +${pf.mods.BURST}` : "", pf.mods.PRONE ? `Prone target ${pf.mods.PRONE}` : "", pf.mods.BRACE ? `Fired prone +${pf.mods.BRACE}` : "", pf.mods.POINT ? `Point blank +${pf.mods.POINT}` : "", pf.mods.SPREAD ? `Spread +${pf.mods.SPREAD}` : "", pf.mods.CLOSE ? `Too close ${pf.mods.CLOSE}` : ""].filter(Boolean).join(" · ");
     const t = plan.timing;
     const line = (a, b) => `<div class="line"><span>${escapeHtml(a)}</span><b>${escapeHtml(b)}</b></div>`;
     sum.innerHTML = line("To-Hit", `DEX ${diceText(attributeDice(c, "DEX"))}${pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)}` : ""} · keep 2 + Firearms ${c.skills.Firearms || 0} · ${mods} = ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}`)
       + line("vs Dodge", `${T.name}: REA ${diceText(attributeDice(T, "REA"))} · keep 2 + Dodge ${T.skills?.Dodge || 0} · ${PHASE_NAMES[phase] || phase} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}`)
       + line("Damage", `${diceText(pf.damageDice)} × ${fmt(1 + 0.1 * attributeRating(c, "PER") * (attributeRating(c, "PER") - 1), 1)} PER`)
       + line("Timing", `Prep ${fmt(t.preparation.seconds, 2)}s · Exec ${fmt(t.execution.seconds, 2)}s · Rec ${fmt(t.recovery.seconds, 2)}s = ${fmt(t.total, 1)}s`)
-      + line("Magazine", `${g.mag}/${g.magazine} ${g.ammo}${plan.burst ? " · uses 3" : ""}`)
+      + line("Magazine", `${g.mag}/${g.magazine} ${g.ammo}${plan.burst ? " · uses 3" : plan.auto ? ` · uses ${g.auto.bursts * g.auto.rounds} (${g.auto.rounds} a burst)` : ""}`)
+      + (plan.auto ? line("Full Auto", `${g.auto.bursts} bursts, each its own To-Hit vs Dodge; every burst that hits deals the full damage`) : "")
+      + (WEAPONS[g.weapon]?.jam ? line("Jams", WEAPONS[g.weapon].jam === "double1" ? "if both kept To-Hit dice show 1 (Reload clears it)" : "on any 1 among the kept To-Hit dice (Reload clears it)") : "")
+      + (WEAPONS[g.weapon]?.leavesProne ? line("Prone", "Firing it leaves you prone") : "")
       + (plan.burst ? line("Burst", "Multipliers keep half their bonus. Misses their Dodge by 6+: 3 hits · 2-5: 2 hits · 0-1: 1 hit") : "")
       + `<div class="note">The shot fires ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s after you commit. You'll roll To-Hit then (and can spend Exertion).</div>`;
   };
@@ -425,6 +437,7 @@ export function openFirePrompt(unitId) {
         if (b.dataset.two) pick.twoHanded = b.dataset.two === "1";
         if (b.dataset.rel) pick.reload = b.dataset.rel === "1";
         if (b.dataset.bst) pick.burst = b.dataset.bst === "1";
+        if (b.dataset.fa) { pick.auto = b.dataset.fa === "1"; if (pick.auto) pick.aims = 0; }
         update(node);
       });
       update(node);

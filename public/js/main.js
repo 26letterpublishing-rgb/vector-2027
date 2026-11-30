@@ -277,6 +277,8 @@ function fightPrime(playerId, message) {
   mirrorShop(playerId, c);
   host.toPlayers({ type: "prime-done", action: message.action, character: playerViewOf(c), clock: clockView(playClock) }, playerId);
 }
+// Which gunshot a weapon makes (ui/sound.js GUN_SOUNDS).
+const gunSound = (w) => (!w ? "pistol" : w.type === "Shotgun" ? "shotgun" : w.type === "Sniper Rifle" ? "sniper" : w.type === "SMG" ? "smg" : ["Rifle", "Hunting Rifle", "Heavy"].includes(w.type) ? "rifle" : "pistol");
 // In an encounter the room's Cart Mart stock (weapon lottery) rides along.
 const roomStock = () => (ENCOUNTER?.code ? readStock(localStorage, ENCOUNTER.code) : null);
 export const playerViewOf = (c) => ({ ...c, network: playerNetworkView(c.network), ...(roomStock() ? shopView(roomStock()) : {}) });
@@ -1658,12 +1660,15 @@ export function playAttackFx(event) {
       sound.rifleBurst();
       setTimeout(() => sound.rifleBurst(), 220);
     } else if (event.burst) {
-      // Combat Rifle 3-Round Burst: three tracers, three cracks.
-      [0, 85, 170].forEach((d) => setTimeout(() => map.shot(event.from, event.to), d));
-      sound.rifleBurst();
+      // Combat Rifle 3-Round Burst: three tracers, three cracks (Full Auto:
+      // one per round in the burst).
+      const w = WEAPONS[event.weapon];
+      const rounds = w?.auto ? w.auto.rounds : 3;
+      Array.from({ length: rounds }, (_, i) => i * 85).forEach((d) => setTimeout(() => map.shot(event.from, event.to), d));
+      sound.rifleBurst(gunSound(w), rounds);
     } else {
       map.shot(event.from, event.to);
-      sound.gunshot();
+      sound.gunshot(gunSound(WEAPONS[event.weapon]));
     }
     app.lastShot = { from: event.from, to: event.to };
   }
@@ -1686,6 +1691,7 @@ export function playAttackFx(event) {
   // Stagger lasts 2 s of combat time; on screen it lasts that long at the current clock speed.
   if (event.type === "stagger" && pos(event.unitId)) map.stagger(pos(event.unitId), (event.seconds * 1000) / Math.max(0.1, app.clockScale || 1));
   if (event.type === "reload") sound.reloadClicks();
+  if (event.type === "jam") { if (pos(event.unitId)) map.callout(pos(event.unitId), "JAMMED!", 1100); sound.jamClick(); }
   if (event.type === "draw") sound.drawGun();
   // Tackle: a thud and "TACKLED!"; falling or getting up says so too.
   if (event.type === "tackled" && pos(event.targetId)) { map.impact(pos(event.targetId), "punch"); map.callout(pos(event.targetId), "TACKLED!"); sound.hit({ critical: Boolean(event.critical) }); }

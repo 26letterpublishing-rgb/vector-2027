@@ -1056,6 +1056,7 @@ export class Combat {
         uid: g.uid, weapon: g.weapon.id, kind: g.weapon.kind, name: g.weapon.name, color: g.item.color || null, aimBonus: g.weapon.aimBonus || 0, drawn: g.drawn, mag: g.mag, magazine: g.weapon.magazine,
         ammo: g.weapon.ammo, hands: g.weapon.hands || 1, fireable: this.canFire(unit, g), twoHand: this.canTwoHand(unit, g),
         twoHandBonus: g.weapon.twoHandBonus || 0, oneHandMod: g.weapon.oneHandMod || 0, burst: Boolean(g.weapon.burst), canBurst: Boolean(g.weapon.burst) && g.mag >= g.weapon.burst.rounds,
+        auto: g.weapon.auto ? { ...g.weapon.auto } : null, canAuto: Boolean(g.weapon.auto) && g.mag >= g.weapon.auto.rounds, jammed: Boolean(g.item.jammed),
         drawSeconds: drawSecondsOf(g.weapon), reloadSeconds: reloadSecondsOf(g.weapon), reloadable: this.needsReload(unit, g), drawable: !g.drawn && this.freeHands(unit) >= (g.weapon.hands || 1),
       });
       const guns = weapons.filter((g) => g.weapon.kind === "gun" && !g.weapon.splash);

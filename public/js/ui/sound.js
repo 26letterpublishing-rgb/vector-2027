@@ -16,6 +16,16 @@ const BASH_DELAY = 0.17; // seconds between the swoop and the bash
 // (raised on 2026-11-28 because the original was quiet next to the punch sounds).
 const DICE_VOLUME = 4;
 
+// Gunshot sounds by weapon (2026-11-29). crack: the supersonic snap's
+// filter; blast/blastTo: how long the muzzle blast rings and how low it
+// falls; thump: the low thump's pitch; click: when the action cycles.
+const GUN_SOUNDS = {
+  pistol: { crack: 2500, crackGain: 1.0, blast: 0.22, blastTo: 350, body: 900, thump: 170, thumpGain: 1.1, verb: 1, click: 0.045 },
+  smg: { crack: 3200, crackGain: 0.85, blast: 0.14, blastTo: 500, body: 1200, thump: 200, thumpGain: 0.7, verb: 0.7, click: 0.03 },
+  rifle: { crack: 2200, crackGain: 1.0, blast: 0.26, blastTo: 300, body: 800, thump: 150, thumpGain: 1.1, verb: 1, click: 0.05 },
+  shotgun: { crack: 1400, crackGain: 0.8, blast: 0.4, blastTo: 160, body: 500, thump: 110, thumpGain: 1.4, verb: 1.2, click: 0.32 },
+  sniper: { crack: 1800, crackGain: 1.2, blast: 0.55, blastTo: 140, body: 650, thump: 95, thumpGain: 1.5, verb: 1.6, click: 0.5 },
+};
 class SoundBoard {
   constructor() {
     this.ctx = null;
@@ -413,34 +423,48 @@ class SoundBoard {
 
   // The pistol fires: a supersonic crack, the muzzle blast, a heavy low
   // thump, the slide snapping back, and the shot echoing off the room.
-  gunshot() {
+  // kind (2026-11-29, the Phase 1 weapons): "pistol" (default), "smg" (a
+  // lighter, snappier crack), "rifle", "shotgun" (a deep boom and a pump
+  // rack), "sniper" (a huge crack with a long echo).
+  gunshot(kind = "pistol") {
     if (!this.ready()) return;
     const ctx = this.ctx;
     const t = ctx.currentTime + 0.01;
+    const k = GUN_SOUNDS[kind] || GUN_SOUNDS.pistol;
     this.gunBus();
-    this.gunNoise(t, { type: "highpass", freq: 2500, gain: 1.0, dur: 0.035, verb: 0.6 });
-    this.gunNoise(t, { type: "lowpass", freq: 5000, to: 350, gain: 1.0, attack: 0.002, dur: 0.22, verb: 1 });
-    this.gunNoise(t + 0.004, { type: "bandpass", freq: 900, q: 0.9, gain: 0.7, dur: 0.12, verb: 0.5 });
+    this.gunNoise(t, { type: "highpass", freq: k.crack, gain: k.crackGain, dur: 0.035, verb: 0.6 });
+    this.gunNoise(t, { type: "lowpass", freq: 5000, to: k.blastTo, gain: 1.0, attack: 0.002, dur: k.blast, verb: k.verb });
+    this.gunNoise(t + 0.004, { type: "bandpass", freq: k.body, q: 0.9, gain: 0.7, dur: 0.12, verb: 0.5 });
     // Low thump you feel more than hear.
     const o = ctx.createOscillator();
     o.type = "sine";
-    o.frequency.setValueAtTime(170, t);
-    o.frequency.exponentialRampToValueAtTime(42, t + 0.16);
+    o.frequency.setValueAtTime(k.thump, t);
+    o.frequency.exponentialRampToValueAtTime(k.thump / 4, t + 0.16);
     const og = ctx.createGain();
     og.gain.setValueAtTime(0.0001, t);
-    og.gain.exponentialRampToValueAtTime(1.1, t + 0.003);
-    og.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    og.gain.exponentialRampToValueAtTime(k.thumpGain, t + 0.003);
+    og.gain.exponentialRampToValueAtTime(0.0001, t + k.blast);
     o.connect(og).connect(this.gunBus());
-    o.start(t); o.stop(t + 0.25);
-    // Slide cycling: two metal clicks.
-    this.gunNoise(t + 0.045, { type: "bandpass", freq: 4200, q: 4, gain: 0.35, dur: 0.018 });
-    this.gunNoise(t + 0.075, { type: "bandpass", freq: 3200, q: 4, gain: 0.28, dur: 0.02 });
+    o.start(t); o.stop(t + k.blast + 0.03);
+    // The action cycling: two metal clicks (a shotgun's pump is slower).
+    this.gunNoise(t + k.click, { type: "bandpass", freq: 4200, q: 4, gain: 0.35, dur: 0.018 });
+    this.gunNoise(t + k.click * 1.7, { type: "bandpass", freq: 3200, q: 4, gain: 0.28, dur: 0.02 });
+  }
+
+  // A jammed gun: a dull click and a rattle.
+  jamClick() {
+    if (!this.ready()) return;
+    const t = this.ctx.currentTime + 0.01;
+    this.gunBus();
+    this.gunNoise(t, { type: "bandpass", freq: 2600, q: 5, gain: 0.45, dur: 0.02 });
+    this.gunNoise(t + 0.09, { type: "bandpass", freq: 1500, q: 3, gain: 0.3, dur: 0.05 });
   }
 
   // Combat Rifle 3-Round Burst: three sharp cracks in quick succession.
-  rifleBurst() {
+  // (Full Auto: one crack per round in the burst.)
+  rifleBurst(kind = "rifle", rounds = 3) {
     if (!this.ready()) return;
-    [0, 0.085, 0.17].forEach((d) => setTimeout(() => this.gunshot(), d * 1000));
+    Array.from({ length: rounds }, (_, i) => i * 0.085).forEach((d) => setTimeout(() => this.gunshot(kind), d * 1000));
   }
 
   // Rocket launch: a deep thump and a roaring whoosh that trails off.

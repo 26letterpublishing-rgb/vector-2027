@@ -43,6 +43,17 @@ function paint(colorName) {
 const shadow = (cx = 60, w = 44) => `<ellipse cx="${cx}" cy="82" rx="${w}" ry="5" fill="rgba(0,0,0,.13)"/>`;
 const svg = (defs, body) => `<svg viewBox="0 0 120 90" class="cm-art" aria-hidden="true">${defs}${body}</svg>`;
 
+// An ammo box with rounds standing in the open top (shells: red, fatter).
+const ammoBox = (label, dark, base, shells = false) => svg("", `${shadow(60, 40)}
+    <path d="M24 40l10-10h72l-10 10z" fill="${dark}"/>
+    ${(shells ? [38, 50, 62, 74, 86] : [36, 46, 56, 66, 76, 86]).map((x) => shells
+      ? `<rect x="${x - 4.5}" y="22" width="9" height="19" rx="1.2" fill="#dc2626"/><rect x="${x - 4.5}" y="35" width="9" height="6" fill="#d4a017"/>`
+      : `<path d="M${x - 3} 25q3.5-9 7 0z" fill="#b87333"/><rect x="${x - 3}" y="25" width="7" height="16" rx="0.8" fill="#d4a017"/>`).join("")}
+    <path d="M24 40h72v38H24z" fill="${base}"/>
+    <path d="M96 40l10-10v38l-10 10z" fill="${dark}"/>
+    <rect x="34" y="50" width="52" height="18" rx="3" fill="#f8fafc"/>
+    <text x="60" y="63" text-anchor="middle" font-family="Arial Black, Arial" font-weight="900" font-size="11" fill="#1f2937">${label}</text>`);
+
 const DRAW = {
   // Ball caps (Red Hat, Blue Hat): crown, button, seams, brim.
   // Redrawn 2026-11-28 (Jason: "The hats have a gap between the brim and the
@@ -152,6 +163,41 @@ const DRAW = {
   m2911: (p) => pistolArt(p, { L: 26, R: 100, H: 13, T: 30, gripW: 18, gripBottom: 82, hammer: true, panel: "#7c4a26", bushing: true, serrations: 6 }),
   "ultraheavy-pistol": (p) => pistolArt(p, { L: 22, R: 104, H: 20, T: 24, gripW: 23, gripFront: 54, gripBottom: 84, flutes: true, brake: true, serrations: 6 }),
   bearkiller: (p) => pistolArt(p, { L: 20, R: 112, H: 15, T: 36, gripW: 22, gripFront: 50, gripBottom: 86, scope: true, brake: true, hammer: true, panel: "#5b3a1e" }),
+
+  // ---- Phase 1 weapons (2026-11-29) ----
+  "officer-9": (p) => pistolArt(p, { L: 24, R: 98, H: 14, T: 29, gripW: 19, rail: true, serrations: 5 }),
+  "buzzsaw-machine-pistol": (p) => pistolArt(p, { L: 24, R: 100, H: 16, T: 26, gripW: 19, gripBottom: 84, rail: true, brake: true, squared: true }),
+  "snub-nose-38": (p) => revolverArt(p, { L: 36, R: 90, barrel: 12 }),
+  "moonclip-model": (p) => revolverArt(p, { L: 28, R: 100, barrel: 30 }),
+  "seven-shot-nagant": (p) => revolverArt(p, { L: 26, R: 104, barrel: 38, grip: "#3f2a16" }),
+  "sprayer-mini-smg": (p) => longGunArt(p, { L: 28, R: 96, Y: 36, body: 30, stock: "none", mag: "box", fore: false }),
+  "compact-pdw": (p) => longGunArt(p, { L: 14, R: 104, Y: 36, body: 34, stock: "skeleton", mag: "box", rail: true }),
+  "recoil-free-kriss": (p) => longGunArt(p, { L: 12, R: 106, Y: 34, body: 38, stock: "skeleton", mag: "box", rail: true, brake: true }),
+  "stubby-bullpup": (p) => longGunArt(p, { L: 22, R: 98, Y: 36, body: 40, stock: "stub", mag: "box", rail: true }),
+  "brrrt-2000-knockoff": (p) => longGunArt(p, { L: 26, R: 98, Y: 36, body: 30, stock: "none", mag: "curved", fore: false }),
+  "combat-shotgun": (p) => longGunArt(p, { L: 6, R: 114, Y: 36, body: 32, stock: "solid", mag: "box", fat: true, rail: true }),
+  "pump-shotgun": (p) => longGunArt(p, { L: 6, R: 114, Y: 36, body: 28, stock: "wood", mag: "tube", fat: true, pump: true, grip: false, wood: true }),
+  "sawed-off": (p) => longGunArt(p, { L: 24, R: 92, Y: 36, body: 18, stock: "stub", mag: "none", double: true, fat: true, grip: true, wood: true }),
+  "slug-gun": (p) => longGunArt(p, { L: 6, R: 114, Y: 36, body: 30, stock: "solid", mag: "tube", fat: true, pump: true, scope: true }),
+  "lever-action-shotgun": (p) => longGunArt(p, { L: 6, R: 112, Y: 36, body: 28, stock: "wood", mag: "tube", fat: true, lever: true, grip: false, wood: true }),
+  "service-bolt-action": (p) => longGunArt(p, { L: 4, R: 116, Y: 36, body: 30, stock: "wood", mag: "none", bolt: true, grip: false, wood: true }),
+  "battle-rifle": (p) => longGunArt(p, { L: 4, R: 116, Y: 36, body: 36, stock: "solid", mag: "box", rail: true, brake: true }),
+  carbine: (p) => longGunArt(p, { L: 12, R: 104, Y: 36, body: 32, stock: "skeleton", mag: "curved", rail: true }),
+  "bullpup-rifle": (p) => longGunArt(p, { L: 12, R: 108, Y: 34, body: 46, stock: "stub", mag: "box", rail: true }),
+  "brush-gun-lever-rifle": (p) => longGunArt(p, { L: 6, R: 112, Y: 36, body: 26, stock: "wood", mag: "tube", lever: true, grip: false, wood: true }),
+  "rust-bucket": (p) => longGunArt(p, { L: 4, R: 114, Y: 36, body: 28, stock: "wood", mag: "box", bolt: true, grip: false, wood: true }),
+  "varmint-rifle": (p) => longGunArt(p, { L: 4, R: 116, Y: 36, body: 28, stock: "wood", mag: "none", bolt: true, scope: true, grip: false, wood: true }),
+  "hunting-rifle-3006": (p) => longGunArt(p, { L: 4, R: 116, Y: 36, body: 30, stock: "wood", mag: "none", bolt: true, scope: true, grip: false, wood: true }),
+  "lever-action-4570": (p) => longGunArt(p, { L: 6, R: 114, Y: 36, body: 28, stock: "wood", mag: "tube", lever: true, scope: true, grip: false, wood: true }),
+  "longbow-sniper": (p) => longGunArt(p, { L: 2, R: 118, Y: 38, body: 34, stock: "solid", mag: "box", bolt: true, scope: true, bipod: true, brake: true }),
+  "old-faithful": (p) => longGunArt(p, { L: 2, R: 118, Y: 38, body: 32, stock: "wood", mag: "none", bolt: true, scope: true, grip: false, wood: true }),
+  "standard-knife": (p) => bladeArt(p, { length: 40, wide: 8 }),
+  machete: (p) => bladeArt(p, { length: 66, wide: 11, clip: false }),
+  "ammo-rev": () => ammoBox("REV ×12", "#5b3a1e", "#7c4a26"),
+  "ammo-smg": () => ammoBox("SMG ×50", "#1f2937", "#374151"),
+  "ammo-shl": () => ammoBox("SHL ×12", "#7f1d1d", "#b91c1c", true),
+  "ammo-hnt": () => ammoBox("HNT ×10", "#3f4a28", "#5b6b3a"),
+  "ammo-snp": () => ammoBox("SNP ×5", "#1e3a8a", "#2563eb"),
 
   // A box of pistol rounds: cardboard box, open lid, brass rounds standing in it.
   "ammo-pst": () => svg("", `${shadow(60, 40)}
@@ -321,6 +367,99 @@ function pistolArt(p, o) {
     ${o.scope ? "" : `<rect x="${L + 2}" y="${T - 3}" width="4" height="3.5" rx="1" fill="${p.dark}"/><rect x="${R - 6}" y="${T - 3}" width="3" height="3.5" rx="1" fill="${p.dark}"/>`}
     ${o.bushing ? `<ellipse cx="${R - 1.5}" cy="${T + H / 2}" rx="2.2" ry="${H / 2 - 1.5}" fill="${p.dark}"/>` : ""}
     ${o.brake ? `<rect x="${R - 1}" y="${T + 1}" width="7" height="${H - 2}" rx="1.5" fill="${p.dark}"/>${[0, 1].map((i) => `<rect x="${R + 0.5 + i * 3}" y="${T + 3}" width="1.4" height="${H - 6}" fill="#111827"/>`).join("")}` : `<rect x="${R - 1}" y="${T + 5}" width="3.5" height="${Math.min(7, H - 6)}" rx="1.2" fill="#1f2937"/>`}`);
+}
+
+// A long gun, side view, muzzle to the right (2026-11-29, the Phase 1
+// weapons). One drawing with options, like pistolArt:
+//   L/R: butt and muzzle x · body: receiver length · stock: "solid" |
+//   "wood" | "skeleton" | "stub" | "none" · mag: "box" | "curved" | "tube" |
+//   "drum" | "none" · grip: pistol grip (default) or false for a straight
+//   wooden wrist · pump · lever · bolt · scope · bipod · double (two barrels,
+//   side by side) · fat (a shotgun's wide barrel) · rail · brake · wood: the
+//   stock and furniture in brown whatever the colour.
+function longGunArt(p, o) {
+  const { L = 8, R = 112, Y = 36, body = 34, stock = "solid", mag = "box", grip = true } = o;
+  const H = 12;                       // receiver height
+  const rx = o.stock === "none" || o.stock === "stub" ? L + 6 : L + 26; // receiver start
+  const re = rx + body;               // receiver end
+  const bh = o.fat ? 6 : 4;           // barrel height
+  const by = Y + 2;                   // barrel top
+  const wood = o.wood ? "#7c4a26" : p.fill;
+  const woodDark = o.wood ? "#5b3a1e" : p.dark;
+  const cx = (L + R) / 2;
+  const parts = [];
+  // Stock.
+  if (stock === "solid") parts.push(`<path d="M${L} ${Y}h${rx - L - 4}l4 3v9l-4 3H${L + 4}q-4 0-4-4z" fill="${wood}"/><path d="M${L} ${Y}h${rx - L - 4}" stroke="${o.wood ? "#a0673a" : p.light}" stroke-width="2" opacity=".6"/>`);
+  if (stock === "wood") parts.push(`<path d="M${L} ${Y + 1}q${(rx - L) / 2} 2 ${rx - L} 2v8q-${(rx - L) / 2} 4 -${rx - L} 8q-3 0-3-3v-12q0-3 3-3z" fill="${wood}"/><path d="M${L + 3} ${Y + 4}q${(rx - L) / 2} 2 ${rx - L - 6} 2" stroke="#a0673a" stroke-width="1.6" fill="none" opacity=".7"/>`);
+  if (stock === "skeleton") parts.push(`<path d="M${L} ${Y}h${rx - L}v3H${L + 4}v9h${rx - L - 4}v3H${L}z" fill="${p.dark}"/><rect x="${L}" y="${Y}" width="4" height="15" rx="1.5" fill="${p.dark}"/>`);
+  if (stock === "stub") parts.push(`<rect x="${L}" y="${Y + 1}" width="7" height="11" rx="2" fill="${p.dark}"/>`);
+  // Barrel(s).
+  parts.push(`<rect x="${re - 2}" y="${by}" width="${R - re}" height="${bh}" rx="1" fill="${o.wood ? "#4b5563" : p.dark}"/>`);
+  if (o.double) parts.push(`<rect x="${re - 2}" y="${by + bh}" width="${R - re}" height="${bh}" rx="1" fill="#374151"/>`);
+  if (o.brake) parts.push(`<rect x="${R - 8}" y="${by - 1.5}" width="9" height="${bh + 3}" rx="1.5" fill="#1f2937"/><path d="M${R - 5} ${by - 1}v${bh + 2}M${R - 2} ${by - 1}v${bh + 2}" stroke="#4b5563" stroke-width="1"/>`);
+  else parts.push(`<rect x="${R - 2}" y="${by - 1}" width="3" height="${bh + 2 + (o.double ? bh : 0)}" rx="1" fill="#1f2937"/>`);
+  // Tube magazine under the barrel (shotguns, lever guns).
+  if (mag === "tube") parts.push(`<rect x="${re - 2}" y="${by + bh + (o.double ? bh : 0) + 1}" width="${(R - re) * 0.75}" height="3.5" rx="1.5" fill="${p.dark}" opacity=".9"/>`);
+  // Fore-end / pump.
+  if (o.pump) parts.push(`<rect x="${re + 6}" y="${by + bh}" width="${(R - re) * 0.36}" height="7" rx="2" fill="${wood}"/>${[0, 1, 2, 3].map((i) => `<path d="M${re + 9 + i * 4} ${by + bh + 1}v5" stroke="${woodDark}" stroke-width="1.2"/>`).join("")}`);
+  else if (o.fore !== false) parts.push(`<rect x="${re - 2}" y="${Y + 1}" width="${Math.min(26, (R - re) * 0.45)}" height="${H - 2}" rx="2" fill="${wood}"/>`);
+  // Receiver.
+  parts.push(`<rect x="${rx}" y="${Y - 2}" width="${body}" height="${H + 2}" rx="2" fill="${p.fill}"/><rect x="${rx}" y="${Y - 2}" width="${body}" height="3.5" rx="1.5" fill="${p.light}" opacity=".6"/>`);
+  parts.push(`<rect x="${rx + body * 0.45}" y="${Y + 1}" width="${Math.max(6, body * 0.25)}" height="4" rx="1" fill="${p.dark}" opacity=".8"/>`);
+  if (o.rail) parts.push(`<path d="M${rx + 2} ${Y - 5}h${body - 4}v3H${rx + 2}z" fill="#1f2937"/>${Array.from({ length: Math.floor((body - 4) / 6) }, (_, i) => `<path d="M${rx + 5 + i * 6} ${Y - 5}v3" stroke="#4b5563" stroke-width="1"/>`).join("")}`);
+  else if (!o.scope) parts.push(`<rect x="${R - 6}" y="${by - 3}" width="3" height="3" rx="0.5" fill="${p.dark}"/><rect x="${rx + 3}" y="${Y - 5}" width="4" height="3" rx="0.5" fill="${p.dark}"/>`);
+  // Scope.
+  if (o.scope) parts.push(`<rect x="${rx + body / 2 - 18}" y="${Y - 13}" width="36" height="7" rx="3.5" fill="#1f2937"/><rect x="${rx + body / 2 - 22}" y="${Y - 15}" width="7" height="11" rx="2.5" fill="#111827"/><rect x="${rx + body / 2 + 15}" y="${Y - 15}" width="7" height="11" rx="2.5" fill="#111827"/><ellipse cx="${rx + body / 2 + 22}" cy="${Y - 9.5}" rx="1.3" ry="4" fill="#60a5fa"/><rect x="${rx + body / 2 - 8}" y="${Y - 6}" width="4" height="5" fill="#374151"/><rect x="${rx + body / 2 + 4}" y="${Y - 6}" width="4" height="5" fill="#374151"/>`);
+  // Bolt handle.
+  if (o.bolt) parts.push(`<path d="M${rx + body - 8} ${Y + 4}l5 6" stroke="#374151" stroke-width="2.4" stroke-linecap="round"/><circle cx="${rx + body - 3}" cy="${Y + 10.5}" r="2.4" fill="#374151"/>`);
+  // Magazine.
+  const mx = rx + body * 0.62;
+  if (mag === "box") parts.push(`<path d="M${mx} ${Y + H}h9v14q0 2-2 2h-5q-2 0-2-2z" fill="${p.dark}"/>`);
+  if (mag === "curved") parts.push(`<path d="M${mx} ${Y + H}h9l4 18q0 3-3 3h-5q-2 0-3-2z" fill="${p.dark}"/>`);
+  if (mag === "drum") parts.push(`<circle cx="${mx + 5}" cy="${Y + H + 9}" r="9" fill="${p.dark}"/><circle cx="${mx + 5}" cy="${Y + H + 9}" r="4" fill="#1f2937"/>`);
+  // Grip and trigger.
+  const gx = rx + body * 0.22;
+  if (grip) parts.push(`<path d="M${gx} ${Y + H}h9l-3 16q-1 3-4 3h-3q-3 0-2-3z" fill="${wood}"/>`);
+  else parts.push(`<path d="M${rx - 4} ${Y + H - 2}q6 6 ${gx - rx + 6} 2" stroke="${wood}" stroke-width="5" fill="none"/>`);
+  parts.push(`<path d="M${gx + 9} ${Y + H}q1 7 6 8" fill="none" stroke="${p.fill}" stroke-width="2.4"/><path d="M${gx + 11} ${Y + H + 0.5}q2 3 0 6" fill="none" stroke="#1f2937" stroke-width="2" stroke-linecap="round"/>`);
+  // Lever loop.
+  if (o.lever) parts.push(`<path d="M${gx + 2} ${Y + H}q-2 12 8 12h6q4 0 4-5" fill="none" stroke="${p.dark}" stroke-width="2.6"/>`);
+  // Bipod.
+  if (o.bipod) parts.push(`<path d="M${R - 22} ${by + bh}l-6 20M${R - 22} ${by + bh}l6 20" stroke="#374151" stroke-width="2.2" stroke-linecap="round"/>`);
+  return svg(p.defs, `${shadow(cx, (R - L) / 2)}${parts.join("")}`);
+}
+
+// A revolver, side view: barrel, the cylinder with its flutes, a hammer and
+// a curved grip.
+function revolverArt(p, o) {
+  const { L = 30, R = 98, barrel = 30, T = 32 } = o;
+  const cyl = L + 14;
+  const parts = [];
+  parts.push(`<path d="M${L + 2} ${T + 10}h18l-2 6q-2 16 -8 22q-3 3-7 1q-5-3-4-8q2-10 3-21z" fill="${o.grip || "#5b3a1e"}"/>`);
+  parts.push(`<path d="M${L + 6} ${T + 18}q-1 8 -2 14" stroke="#2b1a0e" stroke-width="1.2" opacity=".5"/>`);
+  parts.push(`<rect x="${L}" y="${T}" width="${cyl - L + 22}" height="12" rx="2.5" fill="${p.fill}"/>`);
+  parts.push(`<rect x="${cyl}" y="${T - 2}" width="20" height="16" rx="4" fill="${p.dark}"/>${[0, 1, 2].map((i) => `<path d="M${cyl + 3} ${T + 1.5 + i * 4.5}h14" stroke="${p.light}" stroke-width="1.4" opacity=".55"/>`).join("")}`);
+  parts.push(`<rect x="${cyl + 20}" y="${T + 1}" width="${Math.min(R - cyl - 20, barrel)}" height="6" rx="1.5" fill="${p.fill}"/><rect x="${cyl + 20}" y="${T + 1}" width="${Math.min(R - cyl - 20, barrel)}" height="2" rx="1" fill="${p.light}" opacity=".7"/>`);
+  parts.push(`<rect x="${cyl + 18 + Math.min(R - cyl - 20, barrel)}" y="${T - 2}" width="3" height="3" fill="${p.dark}"/>`);
+  parts.push(`<path d="M${L + 1} ${T + 2}l-6 -5q-2 -1 -1 2l3 6z" fill="${p.dark}"/>`);
+  parts.push(`<path d="M${L + 18} ${T + 12}v3q0 8 8 8h2q5 0 5-5v-6" fill="none" stroke="${p.fill}" stroke-width="3" stroke-linejoin="round"/><path d="M${L + 23} ${T + 12.5}q3 4 0 8" fill="none" stroke="#1f2937" stroke-width="2.2" stroke-linecap="round"/>`);
+  return svg(p.defs, `${shadow((L + R) / 2, 34)}${parts.join("")}`);
+}
+
+// A blade: a straight knife or a long machete; the colour is the handle.
+function bladeArt(p, { length = 52, wide = 8, clip = true } = {}) {
+  const hx = 18;
+  const bx = hx + 30;
+  const tip = bx + length;
+  const y = 44;
+  return svg(p.defs, `${shadow(60, (tip - hx) / 2)}
+    <path d="M${bx} ${y - wide / 2}H${tip - 12}${clip ? `l12 ${wide / 2 + 1}` : `q12 ${wide / 2} 12 ${wide / 2 + 1}`}l-14 ${wide / 2 + 2}H${bx}z" fill="#d7dde5"/>
+    <path d="M${bx} ${y + wide / 2}H${tip - 14}" stroke="#9aa4b2" stroke-width="1.2"/>
+    <path d="M${bx + 2} ${y - wide / 2 + 1.5}H${tip - 14}" stroke="#fff" stroke-width="1.3" opacity=".9"/>
+    <rect x="${bx - 4}" y="${y - wide / 2 - 4}" width="5" height="${wide + 9}" rx="1.5" fill="#374151"/>
+    <rect x="${hx}" y="${y - 5}" width="${bx - hx - 4}" height="11" rx="4" fill="${p.fill}"/>
+    ${[0, 1, 2, 3].map((i) => `<path d="M${hx + 5 + i * 6} ${y - 4}v9" stroke="${p.dark}" stroke-width="1.4" opacity=".6"/>`).join("")}
+    <circle cx="${hx + 3}" cy="${y + 0.5}" r="2" fill="#9aa4b2"/>`);
 }
 
 // The picture for a catalog item in a colour (defaults to its first colour).
