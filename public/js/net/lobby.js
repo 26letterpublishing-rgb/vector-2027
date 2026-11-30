@@ -360,10 +360,7 @@ export class LobbyHost {
     const draw = drawWeapons(this.weaponStock, n, { rng });
     this.weaponStock = draw.stock;
     this.newWeapons = draw.picks;
-    if (draw.picks.length) {
-      const text = `🛒 New at Cart Mart: ${draw.picks.map((p) => p.name).join(" and ")}!`;
-      for (const p of this.players) this.send({ type: "message", text }, p.id);
-    }
+    // Players aren't told (Jason, 2026-11-30): they find the NEW! sticker in Cart Mart.
     for (const c of Object.values(this.characters)) {
       // The first Milestone unlocks Hold (its unlock card shows on the phone).
       if (c.holdLocked) { delete c.holdLocked; c.holdUnlockedAt = n; }

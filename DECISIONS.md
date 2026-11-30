@@ -3196,3 +3196,6 @@ for any Attribute that appears outside an XP purchase, once per character on
 that device, before the check opens (the GM's computer now sends the updated
 sheet before the check). An Attribute counts as seen only once its card has
 been shown, so a reveal that was missed still gets its card.
+- New items in Cart Mart (Milestone weapon draws): players get no message
+  any more (Jason, 2026-11-30: "do not notify the players"). They find the
+  NEW! sticker in Cart Mart; the GM's screen still notes what was added.
