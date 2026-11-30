@@ -39,6 +39,7 @@ test("16-bit Ability icons: every icon is a file; unknown kinds use the default"
   for (const k of ICON_PNGS) assert.ok(existsSync(new URL(`../public/assets/icons/${k}.png`, import.meta.url)), `${k}.png missing`);
   assert.equal(abilityIconURL("energy-2"), "assets/icons/energy.png");
   assert.equal(abilityIconURL("ph:class:drone-shepherd:1"), "assets/icons/_default.png");
-  assert.match(abilityIcon("ph:class:drone-shepherd:1", { rainbow: true }), /class="ab-icon ab-rainbow"/);
-  assert.doesNotMatch(abilityIcon("fusion"), /ab-rainbow/);
+  assert.match(abilityIcon("ph:class:drone-shepherd:1", { rainbow: true, sheen: true }), /class="ab-icon ab-sheen"/);
+  assert.doesNotMatch(abilityIcon("ph:class:drone-shepherd:1", { rainbow: true }), /ab-sheen/);
+  assert.doesNotMatch(abilityIcon("fusion", { color: "#ff6673", sheen: true }), /ab-sheen/);
 });

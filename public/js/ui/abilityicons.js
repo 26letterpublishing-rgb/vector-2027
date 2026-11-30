@@ -83,23 +83,29 @@ const ICONS = {
     <path d="M6 14l6 5M4 26h7M10 4l5 7" stroke-width="2.5"/>`),
 };
 
-// 16-bit icons (Codex, 2026-11-30): greyscale PNGs in assets/icons/, coloured
-// in the page to match the Ability's Attribute (Jason: "recolor them based off
-// of any related attributes when possible"). The colour is currentColor: a
-// mask in the icon's shape, with the greyscale art multiplied on top, so the
-// outline stays dark and the light parts take the colour. An Ability with no
-// Attribute (the Class and Race placeholders) gets the animated rainbow sheen
-// instead (Jason: "a new type of 'rainbow sheen' that animates every 3
-// seconds or so"). The line drawings above are the fallback for a kind with
-// no PNG.
+// 16-bit icons (Codex, 2026-11-30): greyscale PNGs in assets/icons/, tinted
+// in the Ability's Attribute colour (Jason: "recolor them based off of any
+// related attributes when possible ... by recolor i mean tint like you did for
+// the weapons"): the same tint as Cart Mart's guns (itemart.js), so the
+// icon's mid grey becomes the colour, with its light and dark shades kept.
+// An Ability with no Attribute (the Class and Race placeholders) is tinted
+// Rainbow; on a Milestone card it also gets the animated rainbow sheen (Jason:
+// "a new type of 'rainbow sheen' that animates every 3 seconds or so ... only
+// for the ability card"). The line drawings above are the fallback for a kind
+// with no PNG.
+import { tintedImageHTML } from "./itemart.js";
 export const ICON_PNGS = new Set(["_default","adrenaline","anticipation","anticipation-2","ban-hammer","broken-vessel","brutal","carnage","cascade","custom-strikes","energy","explode","fusion","jidohanbaiki","lock-on","mastery","mega-melee","momentum","poise","practice-roll","quick-aim-1","quick-aim-2","quick-aim-3","quick-aim-4","quick-aim-5","quick-change","shatterpoint","showstopper","shrapnel","sidestep","sprint","stagger","wm-firearms","wm-melee"]);
 const PNG_ALIAS = { "energy-2": "energy" };
 export function abilityIconURL(kind) {
   const name = ICON_PNGS.has(kind) ? kind : PNG_ALIAS[kind] || (ICONS[kind] ? null : "_default");
   return name ? `assets/icons/${name}.png` : null;
 }
-export function abilityIcon(kind, { rainbow = false } = {}) {
+// color: the Ability's colour (hex). rainbow: no Attribute. sheen: animate it
+// (Milestone cards only).
+export function abilityIcon(kind, { color = null, rainbow = false, sheen = false } = {}) {
   const url = abilityIconURL(kind);
   if (!url) return ICONS[kind];
-  return `<span class="ab-icon${rainbow ? " ab-rainbow" : ""}" style="-webkit-mask-image:url('${url}');mask-image:url('${url}')" aria-hidden="true"><img src="${url}" alt="" draggable="false"></span>`;
+  const img = tintedImageHTML(url, rainbow ? "Rainbow" : color, "ab-icon-img");
+  const glint = sheen && rainbow;
+  return `<span class="ab-icon${glint ? " ab-sheen" : ""}"${glint ? ` style="-webkit-mask-image:url('${url}');mask-image:url('${url}')"` : ""} aria-hidden="true">${img}</span>`;
 }

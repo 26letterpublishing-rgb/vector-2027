@@ -211,7 +211,7 @@
 .ability-pick-icon { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%; color: var(--ab); background: radial-gradient(circle, color-mix(in srgb, var(--ab) 26%, transparent) 0%, transparent 70%); border: 1px solid color-mix(in srgb, var(--ab) 40%, transparent); }
 .ability-pick-icon svg { width: 52px; height: 52px; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ab) 70%, transparent)); }
 .ability-pick-icon .ab-icon { width: 56px; height: 56px; }
-.ability-pick:hover .ability-pick-icon svg, .ability-pick:hover .ability-pick-icon .ab-icon:not(.ab-rainbow) { animation: abilityBob 1s ease-in-out infinite alternate; }
+.ability-pick:hover .ability-pick-icon svg, .ability-pick:hover .ability-pick-icon .ab-icon:not(.ab-sheen) { animation: abilityBob 1s ease-in-out infinite alternate; }
 .ability-pick-name { color: var(--ab); font: 700 15px/1.15 var(--mono); }
 .ability-pick-rules { list-style: none; margin: 0; padding: 8px 0 0; border-top: 1px solid color-mix(in srgb, var(--ab) 25%, transparent); width: 100%; display: grid; gap: 6px; color: #d6e4dc; font-size: 11.5px; line-height: 1.3; }
 .ability-pick-rules li::before { content: "◆ "; color: var(--ab); font-size: 9px; }

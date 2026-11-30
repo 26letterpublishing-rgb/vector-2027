@@ -3404,3 +3404,11 @@ rerolls still work.
   Class/Race Abilities given an Attribute will take that colour instead.
   Phones set to reduce motion see it still. The gumball balls show a still
   rainbow (they're painted once).
+- Jason: "by recolor i mean tint like you did for the weapons" and "the
+  rainbow sheen effect is only for the ability card btw. not the abilities
+  tab". Icons now use Cart Mart's gun tint (`tintPicture` in itemart.js: the
+  icon's average grey becomes the Attribute colour, lighter and darker
+  shades kept), cached per icon and colour; the gumball balls use the same
+  tint. No-Attribute icons are tinted Rainbow everywhere, but only Milestone
+  cards animate them (the rainbow cycles round every 3 s plus the glint).
+  Level Up Endless and the gumball machine show them still.

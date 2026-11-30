@@ -411,7 +411,7 @@ function milestoneCards(character, { n, options, locked = [] }, { onPick, onLate
               ${canLock ? `<span class="ability-lock" role="switch" tabindex="0" data-lock="${i}" aria-checked="${on}" aria-label="Lock ${escapeHtml(a.name)} for next Milestone" title="Lock-On: keep this card in its slot">${on ? "🔒" : "🔓"}</span>` : ""}
               ${canBan ? `<span class="ability-ban" role="switch" tabindex="0" data-ban="${escapeHtml(id)}" aria-checked="false" aria-label="Ban ${escapeHtml(a.name)}" title="Ban Hammer: smash this card">🔨</span><span class="ability-banned-stamp" aria-hidden="true">BANNED</span>` : ""}
               <span class="ability-pick-tag">${escapeHtml(a.tag || "Ability")}</span>
-              <span class="ability-pick-icon">${abilityIcon(a.kind, { rainbow: !a.attr })}</span>
+              <span class="ability-pick-icon">${abilityIcon(a.kind, { color, rainbow: !a.attr, sheen: true })}</span>
               <b class="ability-pick-name">${escapeHtml(a.name)}</b>
               ${(a.rules || [a.text]).filter(Boolean).length ? `<ul class="ability-pick-rules">${(a.rules || [a.text]).filter(Boolean).map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>` : ""}
             </button>`;

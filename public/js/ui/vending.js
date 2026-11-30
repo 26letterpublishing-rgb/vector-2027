@@ -16,6 +16,7 @@ import * as CANNON from "../vendor/cannon-es.js";
 import { abilityInfo } from "../engine/abilities.js";
 import { ATTRIBUTE_COLORS, abilityColor } from "./attrcolors.js";
 import { abilityIcon, abilityIconURL } from "./abilityicons.js";
+import { tintPicture } from "./itemart.js";
 import { sound } from "./sound.js";
 
 // Jason: "obnoxious" Japanese TV-commercial text after the draw. Each burst
@@ -85,30 +86,13 @@ function ballSkin(id) {
   texture.colorSpace = THREE.SRGBColorSpace;
   const info = abilityInfo(id);
   const png = abilityIconURL(info.kind);
-  // 16-bit icon: tinted in the ball's colour (rainbow with no Attribute) on a
-  // white disc; the line drawing (dark) when there is no PNG.
-  const tinted = (img) => {
-    const c = document.createElement("canvas");
-    c.width = c.height = 56;
-    const t = c.getContext("2d");
-    t.drawImage(img, 0, 0, 56, 56);
-    t.globalCompositeOperation = "multiply";
-    if (info.attr) t.fillStyle = ballColor(id);
-    else {
-      const rb = t.createLinearGradient(0, 0, 56, 56);
-      ["#ef4444", "#f97316", "#facc15", "#22c55e", "#3b82f6", "#a855f7"].forEach((col, i) => rb.addColorStop(i / 5, col));
-      t.fillStyle = rb;
-    }
-    t.fillRect(0, 0, 56, 56);
-    t.globalCompositeOperation = "destination-in";
-    t.drawImage(img, 0, 0, 56, 56);
-    return c;
-  };
+  // 16-bit icon: tinted like Cart Mart's guns in the ball's colour (Rainbow
+  // with no Attribute) on a white disc; the line drawing (dark) with no PNG.
   const svg = png ? null : abilityIcon(info.kind)
     .replace("<svg ", `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" color="#0b0f14" `);
   const img = new Image();
   img.onload = () => {
-    const art = png ? tinted(img) : img;
+    const art = img;
     for (const cx of [64, 192]) {
       g.fillStyle = "rgba(255,255,255,.88)";
       g.beginPath(); g.arc(cx, 64, 34, 0, Math.PI * 2); g.fill();
@@ -116,7 +100,8 @@ function ballSkin(id) {
     }
     texture.needsUpdate = true;
   };
-  img.src = png || `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  if (png) tintPicture(png, info.attr ? ballColor(id) : "Rainbow").then((url) => { img.src = url; }).catch(() => { img.src = png; });
+  else img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   skinCache.set(id, texture);
   return texture;
 }

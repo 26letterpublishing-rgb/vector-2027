@@ -27,14 +27,15 @@ function hslRgb(h, s, l) {
 // The colour a pixel at (x, y) becomes, before shading.
 function targetAt(colorName, x, y, size) {
   if (colorName === "Rainbow") return hslRgb((x / size) * 300, 0.85, 0.55);
-  const base = rgbOf(colorHex(colorName));
+  const base = rgbOf(String(colorName).startsWith("#") ? colorName : colorHex(colorName));
   if (!/camo/i.test(colorName)) return base;
   const spots = colorName === "Grey Camo" ? ["#5f655d", "#a3a89f", "#3f433e"] : ["#3d4a26", "#8a7a4a", "#26301a"];
   const v = Math.sin(x * 0.09 + Math.sin(y * 0.05) * 2.2) + Math.sin(y * 0.08 + Math.sin(x * 0.06) * 2.4);
   return v > 1.1 ? rgbOf(spots[0]) : v < -1.2 ? rgbOf(spots[2]) : v > 0.4 && v < 0.7 ? rgbOf(spots[1]) : base;
 }
 
-function tintPicture(src, colorName) {
+// colorName: a Cart Mart colour name ("Gold", "Rainbow", "Camo"...) or a hex.
+export function tintPicture(src, colorName) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
@@ -92,17 +93,22 @@ function startTint(key, src, colorName) {
     .catch(() => { tinted.set(key, "failed"); show(null); });
 }
 
-function pictureHTML(item, colorName) {
-  const src = `${PICTURE_DIR}${item.art}.png`;
-  const tag = (url, extra = "") => `<img class="cm-art cm-art-img${extra}" src="${url}" alt="" draggable="false" decoding="async"`;
-  const color = item.colors?.length ? colorName || item.colors[0] : null;
+// An <img> of a greyscale picture tinted in a colour (cached; shown once the
+// tint is ready). Used by Cart Mart and the Ability icons.
+export function tintedImageHTML(src, color, className = "") {
+  const tag = (url, extra = "") => `<img class="${className}${extra}" src="${url}" alt="" draggable="false" decoding="async"`;
   if (!color || typeof document === "undefined") return `${tag(src)}>`;
-  const key = `${item.art}|${color}`;
+  const key = `${src}|${color}`;
   const done = tinted.get(key);
   if (done && done.startsWith("data:")) return `${tag(done)}>`;
   if (done === "failed") return `${tag(src)}>`;
   startTint(key, src, color);
   return `${tag(src, " tinting")} data-tint-key="${key.replace(/"/g, "")}">`;
+}
+
+function pictureHTML(item, colorName) {
+  const color = item.colors?.length ? colorName || item.colors[0] : null;
+  return tintedImageHTML(`${PICTURE_DIR}${item.art}.png`, color, "cm-art cm-art-img");
 }
 export const hasPicture = (item) => Boolean(item && ITEM_PICTURES.has(item.art));
 
