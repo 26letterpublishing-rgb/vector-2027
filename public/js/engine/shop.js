@@ -38,6 +38,54 @@ const WEAR = [
   ["red-hat", "Red Hat", "A bright red cap. Bold, breezy, unmistakably you!", ["Red"], "head", "", 2, 45],
 ];
 
+// Everyday items (Jason, 2026-11-30): "random stuff ... Non-combat stuff like
+// toys and gifts. These will cost low Karma but would add a ton of flavor."
+// About 4 per category; drones bring them in seconds, heavy things in about
+// an hour. Names and blurbs by Claude Code, based on Jason's SCP 2e list.
+// [id, name, blurb, picture (emoji), category, Karma, delivery seconds]
+const EVERYDAY = [
+  ["ev-playing-cards", "Playing Cards", "52 cards, 2 jokers, 0 instructions.", "🃏", "Toys and Games", 2, 15],
+  ["ev-squirt-gun", "Super Squirt Gun", "Not a weapon. Please stop asking our drones.", "💦", "Toys and Games", 6, 20],
+  ["ev-rc-car", "Remote-Controlled Car", "Drives itself back to the store if you lose interest.", "🏎️", "Toys and Games", 14, 30],
+  ["ev-fireworks", "Fireworks", "Celebrate nothing in particular! District permits sold separately.", "🎆", "Toys and Games", 9, 45],
+  ["ev-rations", "Rations (one day)", "Nutritionally complete. Emotionally incomplete.", "🥫", "Groceries", 3, 15],
+  ["ev-noodles", "Instant Noodles (12-pack)", "Just add water. Water sold separately.", "🍜", "Groceries", 4, 15],
+  ["ev-salt", "Bag of Salt", "For cooking, roads, or whatever you're into.", "🧂", "Groceries", 1, 10],
+  ["ev-liquor", "Bottle of Liquor", "Age checked by your phone. Your phone says yes.", "🍾", "Groceries", 12, 20],
+  ["ev-toolbox", "Toolbox (110 pieces)", "Heavy. Our strongest drone is on it.", "🧰", "Home Improvement", 15, HOUR],
+  ["ev-wrench", "Wrench", "Fits most bolts. Fits all hands.", "🔧", "Home Improvement", 5, 20],
+  ["ev-spray-paint", "Spray Paint", "Perfect for murals of apartments that haven't been built yet.", "🎨", "Home Improvement", 4, 15],
+  ["ev-extinguisher", "Fire Extinguisher", "Not responsible for fires started by other Cart Mart products.", "🧯", "Home Improvement", 18, HOUR],
+  ["ev-notebook", "Notebook", "Paper! Nobody can read it but you. Probably.", "📓", "Books", 2, 10],
+  ["ev-crime-boss", "Crime Boss: The Novel", "The hit show, now with fewer pictures. Season 4 spoilers inside.", "📕", "Books", 5, 15],
+  ["ev-cookbook", "100 Ways to Love Rations", "A cookbook for the realistic chef.", "📗", "Books", 7, 20],
+  ["ev-karma-and-you", "Your Karma and You", "The self-help classic. Reading it earns no Karma.", "📘", "Books", 9, 15],
+  ["ev-flashlight", "Flashlight", "Bright, light, and only a little smart.", "🔦", "Electronics", 4, 15],
+  ["ev-radio", "AM/FM Radio", "Every Paramedia station! Only Paramedia stations.", "📻", "Electronics", 8, 20],
+  ["ev-video-camera", "Video Camera", "Records in 8K. Uploads automatically. Can't be turned off.", "📹", "Electronics", 22, 30],
+  ["ev-laser-pointer", "Laser Pointer", "Keeps cats busy. Keeps drones curious.", "🔴", "Electronics", 3, 10],
+  ["ev-goldfish", "Goldfish", "Delivered in a sealed bag by a very careful drone.", "🐠", "Pets", 6, 30],
+  ["ev-chew-toy", "Squeaky Chew Toy", "Squeaks at a pitch only your downstairs neighbor can hear.", "🦴", "Pets", 2, 10],
+  ["ev-pet-food", "Pet Food (40 lb bag)", "Heavy. Your pet will wait. Your pet will not wait quietly.", "🐾", "Pets", 9, HOUR],
+  ["ev-cat-tree", "Cat Tree", "Your cat will sit in the box it came in.", "🐈", "Pets", 20, HOUR],
+  ["ev-nail-polish", "Simpology Nail Polish", "86 Microbots of speed! Removal treatments sold separately.", "💅", "Beauty & Health", 25, 30],
+  ["ev-sunglasses", "Sunglasses", "Look mysterious to every camera in the district.", "🕶️", "Beauty & Health", 6, 15],
+  ["ev-toothbrush", "Toothbrush", "Bristles approved by your dental insurer, probably.", "🪥", "Beauty & Health", 1, 10],
+  ["ev-sunscreen", "Sunscreen", "SPF 2082.", "🧴", "Beauty & Health", 3, 10],
+  ["ev-car-battery", "Car Battery", "Heavy. Please be home. Please be strong.", "🔋", "Automotive", 25, HOUR],
+  ["ev-tire", "Spare Tire", "Rolls itself to your door. Not really. It's heavy.", "🛞", "Automotive", 30, HOUR],
+  ["ev-air-freshener", "Air Freshener", "New Car Scent, for the car you lease.", "🌲", "Automotive", 1, 10],
+  ["ev-roadside-kit", "Roadside Emergency Kit", "Cones, a flare, and a number that puts you on hold.", "🚧", "Automotive", 12, 30],
+  ["ev-led-fingertips", "LED Fingertips", "Glow in 16 million colors. Installed at your nearest LifeLease clinic, queue not included.", "💡", "Cybernetics", 15, 30],
+  ["ev-chrome-tooth", "Chrome Tooth", "One shiny tooth. Bite responsibly.", "🦷", "Cybernetics", 12, 20],
+  ["ev-port-caps", "Implant Port Dust Caps", "Keep lint out of your hardware. Pack of 10.", "🔌", "Cybernetics", 4, 10],
+  ["ev-forearm-case", "Forearm Phone Holster", "Your required phone, now required in your arm.", "📱", "Cybernetics", 20, 30],
+  ["ev-tent", "Tent (2 person)", "Sets up in seconds. Packs away never.", "⛺", "Outdoors", 22, HOUR],
+  ["ev-compass", "Compass", "Points north. Your phone already knew that.", "🧭", "Outdoors", 4, 15],
+  ["ev-umbrella", "Umbrella", "Keeps the rain off. Keeps drones off, sometimes.", "☂️", "Outdoors", 5, 15],
+  ["ev-bug-spray", "Insect Repellent", "Works on bugs. Results on drones may vary.", "🦟", "Outdoors", 3, 10],
+];
+
 // Guns (Jason, 2026-11-28): stats live in config.js WEAPONS. A gun goes in a
 // holster (two hip holsters by default; clothing may add more later).
 // [id, name, blurb, colors, price, deliverySeconds]
@@ -257,7 +305,7 @@ export function snapDelivery(seconds) {
   for (const [s] of DELIVERY_STEPS) if (Math.abs(s - seconds) <= Math.abs(best - seconds)) best = s;
   return best;
 }
-export const deliveryLabel = (seconds) => (DELIVERY_STEPS.find(([s]) => s === seconds) || [0, `${seconds}s`])[1];
+export const deliveryLabel = (seconds) => (DELIVERY_STEPS.find(([s]) => s === seconds) || [0, seconds < 60 ? `${seconds} Seconds` : `${seconds}s`])[1];
 
 export const HOLSTER_SLOTS = ["hip-left", "hip-right"];
 // Where weapons are carried (Jason, 2026-11-28): two hip holsters (pistols),
@@ -308,13 +356,23 @@ export const CATALOG = [
     stats: [["Effect", ATTACHMENT_EFFECT[a.id]], ["Fits", ATTACHMENT_WHERE[a.id]], ["Attach", "Equipment tab, between fights · 4 per gun at most"]],
     category: "Attachments", currency: "Karma", art: `att-${a.id}`, blackMarket: false,
   })),
+  // Everyday items (2026-11-30): no game effect, just flavor.
+  ...EVERYDAY.map(([id, name, blurb, emoji, category, price, deliverySeconds]) => ({
+    id, name, blurb, colors: [], armor: [], price, deliverySeconds, emoji, flavor: true, tag: category,
+    category, currency: "Karma", art: id, blackMarket: false,
+  })),
   ...AMMO_BOXES.map(([id, type, rounds, price, deliverySeconds]) => ({
     id, name: `${AMMO[type]} (${type})`, blurb: rounds === 1 ? `One ${AMMO[type].replace(/s$/, "").toLowerCase()}.` : `A box of ${rounds} rounds.`, colors: [], armor: [], price, deliverySeconds,
     ammo: type, rounds, tag: rounds === 1 ? "Single" : `Box of ${rounds}`,
     category: "Ammo", currency: "Karma", art: id, blackMarket: false,
   })),
 ];
-for (const item of CATALOG) item.deliverySeconds = snapDelivery(item.deliverySeconds);
+for (const item of CATALOG) if (!item.flavor) item.deliverySeconds = snapDelivery(item.deliverySeconds);
+
+// Items with a use in the game (armor, weapons, grenades, attachments, ammo,
+// Mechs). Everything else (hats, toys, groceries...) is flavor; Cart Mart's
+// "Personalized" toggle hides it (Jason, 2026-11-30).
+export const hasGameUse = (i) => Boolean(i && (i.armor?.length || i.weapon || i.grenade || i.knuckles || i.attachment || i.ammo || i.mech));
 
 // Colour names → paint for the item pictures.
 export const COLOR_HEX = {

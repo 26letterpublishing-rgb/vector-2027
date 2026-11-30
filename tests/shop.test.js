@@ -21,7 +21,9 @@ test("delivery times snap to Jason's set steps", () => {
   assert.equal(snapDelivery(48 * 3600), 2 * 86400);
   assert.equal(snapDelivery(999 * 86400), 30 * 86400);
   assert.equal(deliveryLabel(7 * 86400), "1 Week");
-  for (const i of CATALOG) assert.ok(DELIVERY_STEPS.some(([s]) => s === i.deliverySeconds), i.id);
+  // Everyday items (2026-11-30) keep their own seconds; everything else uses the steps.
+  for (const i of CATALOG) if (!i.flavor) assert.ok(DELIVERY_STEPS.some(([s]) => s === i.deliverySeconds), i.id);
+  assert.equal(deliveryLabel(15), "15 Seconds");
   assert.equal(CATALOG.find((i) => i.id === "leather-jacket").deliverySeconds, 5 * 60);
   assert.equal(CATALOG.find((i) => i.id === "kevlar-vest").deliverySeconds, 86400);
 });

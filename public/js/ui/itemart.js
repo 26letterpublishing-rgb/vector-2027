@@ -575,6 +575,8 @@ function grenadeArt({ body, dark, shape = "egg", band = null, label = "", grid =
 export function itemArt(item, colorName) {
   if (!item) return `<div class="cm-art cm-art-box">📦</div>`;
   const color = colorName || item.colors?.[0];
+  // Everyday items: an emoji picture for now (Jason plans real art later).
+  if (item.emoji && !DRAW[item.art]) return `<div class="cm-art cm-art-emoji" aria-hidden="true">${item.emoji}</div>`;
   const draw = DRAW[item.art] || (/hat$/.test(item.id) ? DRAW.cap : null);
   return draw ? draw(paint(color || "Grey")) : `<div class="cm-art cm-art-box">📦</div>`;
 }

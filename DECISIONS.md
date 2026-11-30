@@ -3078,3 +3078,22 @@ computer checks orders with the same rule):
   Mart opens with a birthday banner and everything is **10% off**, rounded up
   so even a cheap item gets something off (Claude Code suggested 10%; Jason:
   "Keep 10%"). The GM's computer applies it to the order.
+
+## Cart Mart everyday items (2026-11-30, Jason)
+"I want to start adding random stuff to Cart Mart as well. Non-combat stuff
+like toys and gifts. These will cost low Karma but would add a ton of flavor
+to the game. Delivery times should be very short, in the seconds, unless the
+item is very heavy, then like an hour or so. I want around 4 items per
+category."
+- 40 items, 4 in each of: Toys and Games, Groceries, Home Improvement,
+  Books, Electronics, Pets, Beauty & Health, Automotive, Cybernetics,
+  Outdoors (`EVERYDAY` in engine/shop.js). Names and blurbs by Claude Code,
+  based on Jason's SCP 2e item list; 1–30 Karma; 10–45 seconds, heavy ones
+  (toolbox, fire extinguisher, pet food, cat tree, car battery, tire, tent)
+  1 hour. On sale from the start. Pictures are emoji for now.
+- They have no game effect; once delivered they sit under "Other items" on
+  the Equipment tab.
+- **Everything / Personalized** toggle at the top of Cart Mart (remembered on
+  the device): Personalized hides every item with no use in the game (these,
+  the Red and Blue Hats, armorless apparel) and shows armor, weapons,
+  grenades, attachments, ammo and Mechs.

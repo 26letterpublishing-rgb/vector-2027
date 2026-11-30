@@ -12,7 +12,7 @@
 //   stock()       in a campaign: { ids, fresh } (weapon ids on sale, and the
 //                 ones with a "NEW" sticker); null = every weapon (Explore Features)
 // }
-import { BIRTHDAY_DISCOUNT, discountedTotal, CATALOG, ammoIsNew, cartMartSells, isLotteryItem, catalogItem, cartTotal, cartPackages, deliveryLabel, swatchPaint, PRIME, PRIME_QUESTIONS, primeUnlocked, deliveryMs } from "../engine/shop.js";
+import { BIRTHDAY_DISCOUNT, discountedTotal, hasGameUse, CATALOG, ammoIsNew, cartMartSells, isLotteryItem, catalogItem, cartTotal, cartPackages, deliveryLabel, swatchPaint, PRIME, PRIME_QUESTIONS, primeUnlocked, deliveryMs } from "../engine/shop.js";
 import { formatCountdown } from "../engine/playclock.js";
 import { escapeHtml } from "./history.js";
 import { sound } from "./sound.js";
@@ -184,13 +184,17 @@ function nav() {
 // Categories grow with the catalog (Jason, 2026-11-28): every item's
 // category (Armor, Apparel, …) and every body slot in use (Head, Chest, …)
 // becomes a category; an icon is looked up, with a cheerful default.
-const CATEGORY_ICONS = { Armor: "🛡️", Apparel: "👕", Weapons: "🔫", Grenades: "💣", Ammo: "📦", Electronics: "📱", Food: "🍔", Tools: "🔧", Medical: "🩹", Home: "🛋️", Toys: "🧸" };
+const CATEGORY_ICONS = { Armor: "🛡️", Apparel: "👕", Weapons: "🔫", Grenades: "💣", Ammo: "📦", Electronics: "📱", Food: "🍔", Tools: "🔧", Medical: "🩹", Home: "🛋️", Toys: "🧸",
+  "Toys and Games": "🧸", Groceries: "🛒", "Home Improvement": "🔨", Books: "📚", Pets: "🐶", "Beauty & Health": "💄", Automotive: "🚗", Cybernetics: "🦾", Outdoors: "🏕️", Attachments: "🔭", Mechs: "🤖" };
+// "Everything" or "Personalized" (only items with a use in the game). Remembered on this device.
+const PERSONAL_KEY = "vector.cmPersonalized";
+const personalized = () => { try { return localStorage.getItem(PERSONAL_KEY) === "1"; } catch { return false; } };
 const SLOT_ICONS = { head: "⛑️", chest: "🦺", arms: "💪", legs: "🦵" };
 // What this shop sells: everything, except weapons the campaign's lottery
 // hasn't added yet.
 function shopItems() {
   const stock = app.adapter.stock?.();
-  return CATALOG.filter((i) => cartMartSells(i, stock?.ids || null, app.adapter.character?.()));
+  return CATALOG.filter((i) => cartMartSells(i, stock?.ids || null, app.adapter.character?.()) && (!personalized() || hasGameUse(i)));
 }
 const isNew = (item) => Boolean((isLotteryItem(item) && app.adapter.stock?.()?.fresh?.has(item.id)) || (item.ammo && app.adapter.stock?.() && ammoIsNew(item, app.adapter.character?.())));
 function categories() {
@@ -243,7 +247,7 @@ function storeHTML() {
   const c = shopper();
   const offer = browsing && !c.prime && !c.primeGoodbye && primeUnlocked(c);
   return `${offer ? `<button type="button" class="cm-prime-offer" data-cm="view" data-v="prime"><span class="cm-prime-word">cart<b>mart</b> <i>prime</i></span><span>✨ You've unlocked Prime! Every delivery <b>75% faster</b>. Tap to learn more ›</span></button>` : ""}
-    ${browsing ? `${heroHTML()}${categoryTiles()}` : ""}
+    ${browsing ? `${heroHTML()}<div class="cm-personal" role="radiogroup" aria-label="Show items"><button type="button" role="radio" aria-checked="${!personalized()}" class="${personalized() ? "" : "on"}" data-cm="personal" data-v="0">Everything</button><button type="button" role="radio" aria-checked="${personalized()}" class="${personalized() ? "on" : ""}" data-cm="personal" data-v="1">Personalized</button></div>${categoryTiles()}` : ""}
     <div class="cm-chips">${cats.map((c) => `<button type="button" class="${current.key === c.key ? "on" : ""}" data-cm="cat" data-v="${escapeHtml(c.key)}">${c.icon} ${escapeHtml(c.name)}</button>`).join("")}</div>
     <h2 class="cm-title cm-list-title">${q ? `Results for “${escapeHtml(app.query.trim())}”` : current.key === "All" ? "All items" : `${current.icon} ${escapeHtml(current.name)}`} <small>${items.length} item${items.length === 1 ? "" : "s"}</small></h2>
     <div class="cm-grid">${cards || `<p class="cm-empty">No results. Our search drones are sad! 🥺</p>`}</div>
@@ -488,6 +492,11 @@ function onClick(event) {
     if (app.placing) return;
     app.placing = true; render();
     return app.adapter.prime("survey", { why: s.why, score: s.score, stay: s.stay });
+  }
+  if (what === "personal") {
+    try { localStorage.setItem(PERSONAL_KEY, b.dataset.v); } catch { /* storage blocked */ }
+    app.category = "All"; // the current category may have no items left
+    return render();
   }
   if (what === "cat") {
     app.category = b.dataset.v;

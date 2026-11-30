@@ -36,3 +36,21 @@ test("ammo is NEW after buying a gun that uses it, until the ammo is bought", as
   assert.equal(ammoIsNew(pst, c), false, "bought once: not new any more");
   assert.deepEqual(c.boughtAmmo, ["PST"]);
 });
+
+test("everyday items: ~4 in each of 10 categories, cheap, fast, no game use", async () => {
+  const { hasGameUse } = await import("../public/js/engine/shop.js");
+  const cats = ["Toys and Games", "Groceries", "Home Improvement", "Books", "Electronics", "Pets", "Beauty & Health", "Automotive", "Cybernetics", "Outdoors"];
+  for (const cat of cats) {
+    const items = CATALOG.filter((i) => i.flavor && i.category === cat);
+    assert.ok(items.length >= 4, cat);
+    for (const i of items) {
+      assert.equal(hasGameUse(i), false, i.id);
+      assert.ok(i.price <= 30, i.id);
+      assert.ok(i.deliverySeconds <= 3600, i.id);
+      assert.equal(cartMartSells(i, stock, {}), true, "on sale from the start");
+    }
+  }
+  assert.equal(hasGameUse(catalogItem("red-hat")), false, "the hats are flavor too");
+  assert.equal(hasGameUse(catalogItem("kevlar-vest")), true);
+  assert.equal(hasGameUse(catalogItem("ammo-pst")), true);
+});
