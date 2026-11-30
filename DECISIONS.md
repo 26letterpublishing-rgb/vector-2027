@@ -3331,3 +3331,7 @@ rerolls still work.
   (4 Class / 2 Race Abilities owned), its Commons halve: Class 4 → 2 balls,
   Race 2 → 1. Rares keep theirs. Each pool counts its own (Race Abilities
   don't fade Class Commons). Never below 1 ball (`heritageBalls`).
+- Jason: the Black Courier Abilities drafted as an example (Light Feet,
+  Shortcut, Afterburner…) are "just placeholders. actual class abilities
+  will be heavily roleplay based." They are not in the game. Shorthand
+  chart: `../Class and Race Ability Chart.jpg`.
