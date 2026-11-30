@@ -3097,3 +3097,5 @@ category."
   the device): Personalized hides every item with no use in the game (these,
   the Red and Blue Hats, armorless apparel) and shows armor, weapons,
   grenades, attachments, ammo and Mechs.
+- Left out on purpose (Jason, 2026-11-30): Gun Cleaning Kit, First Aid Kit and
+  Defibrillator (they would look like they repair guns or heal people).
