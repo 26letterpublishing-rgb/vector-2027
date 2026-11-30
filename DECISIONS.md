@@ -2645,3 +2645,47 @@ reach 1, 1d6 × STR, one hand, 1 / 0.5 / 1.5 s, its own sheath, no special rule
 (Boring). The Katana Blade moves into the lottery (Tier 2). The standard
 weapons are still 9: UltraLight Pistol, My First Glock, M2911, UltraHeavy
 Pistol, Standard-Issue Knife, Combat Rifle, Compact PDW, Varmint Rifle, Combat Shotgun.
+
+## Phase 1 built: the weapon lottery and the simple weapons (2026-11-29)
+
+Jason: "Yes, start Phase 1."
+- **Weapon lottery** (`engine/weaponlottery.js`), exactly the rules in
+  "Cart Mart weapon lottery" above: tiers by price, balls, one random weapon
+  per Milestone plus a forced gap-filler every other Milestone (a tie between
+  equally empty types is settled at random). Only built weapons are in the
+  draw. The GM's computer keeps one stock per room
+  (`vector.weaponStock.<room>`), saved in campaign files (`weaponStock`; older
+  files start with the standard weapons). "Milestone Complete!" draws, tells
+  the GM which weapons joined, and messages the players "🛒 New at Cart Mart:
+  …". Players' Cart Mart only lists weapons in stock; the ones the latest
+  Milestone added wear a yellow **NEW!** sticker; checkout refuses anything
+  not in stock. **Explore Features' Cart Mart shows every weapon.**
+- **New weapons (28):** the standard weapons Standard-Issue Knife, Compact
+  PDW, Varmint Rifle, Combat Shotgun, and every simple ("Boring") weapon:
+  Officer 9, Buzzsaw Machine Pistol, .38 Snub Nose, Moonclip Model,
+  Seven-Shot Nagant, Sprayer Mini-SMG, Recoil-Free Kriss, Stubby Bullpup,
+  Brrrt-2000 Knockoff, Pump Shotgun, Sawed-Off, Slug Gun, Lever-Action
+  Shotgun, Service Bolt-Action, Battle Rifle, Carbine, Bullpup Rifle, Brush
+  Gun Lever Rifle, Rust Bucket, Hunting Rifle .30-06, Lever-Action .45-70,
+  Longbow Sniper, Old Faithful, Machete. Numbers are the sheet's. New ammo
+  boxes from the Ammo tab: REV 12 for 6, SMG 50 for 10, SHL 12 for 8, HNT 10
+  for 12, SNP 5 for 20.
+- **Shared rules built:** shotgun spread (dice and To-Hit by distance, no
+  range penalty); sniper rifles' flat −5 inside the minimum range, their
+  prone bonus, and being left prone after firing; **Full Auto for people**
+  (the Minigun's bursts: each burst its own To-Hit, no Aim, rounds per burst,
+  Recovery ×3 except the Kriss); **jams** (Brrrt: any 1 among the kept To-Hit
+  dice; Rust Bucket: both kept dice 1; the shot still goes off, the gun is
+  stuck, any Full Auto bursts left are lost, and a Reload clears it, with a
+  "JAMMED!" callout).
+- Claude Code's calls: the Pump Shotgun's "+1 s Recovery per shot" is baked
+  into its Recovery (3.5 s). Revolvers and lever guns that load one round at
+  a time just take their full reload time (×5, ×7); stopping part-way isn't
+  built. Gunshots now sound different for pistols, SMGs, rifles, shotguns
+  and sniper rifles. The Cart Mart pictures are drawn in code (one long-gun
+  drawing with options, a revolver, a blade).
+- **Left for later:** Brass Knuckles (they change the Punch itself, so they
+  need an "unarmed weapon" slot: Phase 2). The Machete's −5 against Disarm
+  waits for Disarm. The Moonclip's "reloading needs your other hand free" isn't
+  enforced. The Bullpup Rifle's "no penalty on your own hex" does nothing
+  yet: guns have no same-hex penalty (question for Jason).

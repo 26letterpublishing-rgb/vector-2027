@@ -95,7 +95,11 @@ function gunStats(w) {
     ];
   }
   return [
-    ["To-Hit", signed(w.toHit)], ["Damage", `${diceLabel(w.damageDice)} × ${w.damageAttribute}`], ["Range", String(w.range)], ["Aim", `+${w.aimBonus} each`],
+    ["To-Hit", signed(w.toHit)],
+    // Shotgun spread: the dice fall off with distance, and there's no range penalty.
+    ["Damage", w.spread ? `${diceLabel(w.spread[0].dice)} close → ${diceLabel(w.spread[w.spread.length - 1].dice)} far, × ${w.damageAttribute}` : `${diceLabel(w.damageDice)} × ${w.damageAttribute}`],
+    ["Range", w.spread ? "spread (no range penalty)" : w.minRange ? `${w.range} (min ${w.minRange})` : String(w.range)],
+    ["Aim", `+${w.aimBonus} each`],
     ...(w.hands === 2 ? [["Hands", "two hands only"]] : [["One hand", w.oneHandMod ? signed(w.oneHandMod) : "no change"], ["Two hands", w.twoHandBonus ? signed(w.twoHandBonus) : "no change"]]),
     time, ...special,
   ];

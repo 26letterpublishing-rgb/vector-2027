@@ -256,3 +256,4 @@
 @media (max-width: 520px) {
   .vector-roll-actions { display: grid; grid-template-columns: 1fr 1fr; }
 }
+.fire-row[hidden] { display: none; }
