@@ -8,7 +8,7 @@ import { LobbyHost, LobbyGuest, roomExists } from "./net/lobby.js";
 import { lanInfo, joinOrigins, sameWifiNote } from "./net/room.js";
 import { answerAsGm, gmElsewhere } from "./net/gmpresence.js";
 import { lastPlayerInUse, adoptPlayerId, claimPlayerId, freshPlayerId, tabPlayerName, lastPlayerName, savePlayerName } from "./net/identity.js";
-import { SPRITES } from "./ui/sprites.js";
+import { PC_SPRITES as SPRITES } from "./ui/sprites.js";
 import { sheetHTML, spriteHTML } from "./ui/sheetview.js";
 import { escapeHtml } from "./ui/history.js";
 import { startAttributeTinting, ATTRIBUTE_COLORS } from "./ui/attrcolors.js";

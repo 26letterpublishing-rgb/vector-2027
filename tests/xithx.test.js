@@ -20,3 +20,10 @@ test("the GM can make a Xithx NPC; a Race is optional", () => {
   assert.equal(validateNpc({ ...t, race: "" }), null);
   assert.equal(validateNpc({ ...t, race: "Bugbear" }), "Unknown Race.");
 });
+
+test("players can't pick the Xithx icon; NPCs still can", async () => {
+  const { SPRITES, PC_SPRITES } = await import("../public/js/ui/sprites.js");
+  assert.ok(SPRITES.includes("Xithx"));
+  assert.ok(!PC_SPRITES.includes("Xithx"));
+  assert.equal(PC_SPRITES.length, SPRITES.length - 1);
+});
