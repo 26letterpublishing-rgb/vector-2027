@@ -3014,3 +3014,18 @@ Two universal Abilities; Jason renamed "Energy 1" to "Energy".
   - INT 4: every explanation and formula, including the 235-point math
     (which the rest of the sheet still keeps for INT 6 Insight).
   - The Abilities box (earned Abilities) always shows what each one does.
+
+## Phone and iPad sound (2026-11-29)
+Jason: "I never hear the audio play even when it's not muted. My wife uses an
+ipad and it played audio like once." Causes (Spaceship Architect has the same
+code, so the same problems):
+1. The iPhone's Ring/Silent switch mutes web sound. Fix: ask for "playback"
+   sound like a video (navigator.audioSession, Safari 17+); on older iOS a
+   silent looping sound does the same. Side effect: like a video, the game
+   pauses music playing in another app.
+2. After a call, a locked screen or switching apps, iOS marks the sound
+   "interrupted", and the old code only restarted it from "suspended", so it
+   stayed off for good. Fix: restart from either, on the next tap or when the
+   page comes back.
+3. Sound is now started on every kind of tap (touchend and click too, which
+   is what Safari counts).

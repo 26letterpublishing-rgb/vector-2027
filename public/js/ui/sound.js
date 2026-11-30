@@ -35,14 +35,57 @@ class SoundBoard {
     this.volume = 0.7;
     this.custom = {};
     this.noise = null;
+    // Phones and iPads (2026-11-29: "I never hear the audio play"):
+    // - iOS only lets sound start inside a real tap, which Safari counts on
+    //   touchend / click (not always touchstart), so listen to all of them.
+    // - iOS stops the sound ("interrupted", not "suspended") after a call,
+    //   a locked screen or switching apps; resume from either on the next tap
+    //   or when the page comes back.
+    // - The iPhone's Ring/Silent switch mutes web sound by default. Ask for
+    //   "playback" sound like a video (navigator.audioSession, Safari 17+);
+    //   on older iOS, a silent looping <audio> does the same.
     const unlock = () => this.unlock();
-    for (const type of ["pointerdown", "keydown", "touchstart"]) window.addEventListener(type, unlock, { passive: true });
+    for (const type of ["pointerdown", "pointerup", "touchstart", "touchend", "click", "keydown"]) window.addEventListener(type, unlock, { passive: true, capture: true });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") { this.wake(); this.keepAlive?.play().catch(() => {}); }
+      else this.keepAlive?.pause();
+    });
+  }
+
+  // Resume a context the browser paused or iOS interrupted.
+  wake() {
+    if (this.ctx && this.ctx.state !== "running" && this.ctx.state !== "closed") this.ctx.resume().catch(() => {});
+  }
+
+  // Older iOS: a silent, looping media element switches the page to
+  // "playback" sound, so the Ring/Silent switch doesn't mute the game.
+  startKeepAlive() {
+    if (this.keepAlive) { if (this.keepAlive.paused && document.visibilityState === "visible") this.keepAlive.play().catch(() => {}); return; }
+    if ("audioSession" in navigator || !/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent) || !("ontouchend" in document)) return;
+    const rate = 8000;
+    const samples = rate / 2;
+    const bytes = new Uint8Array(44 + samples);
+    const view = new DataView(bytes.buffer);
+    const text = (at, s) => [...s].forEach((ch, i) => view.setUint8(at + i, ch.charCodeAt(0)));
+    text(0, "RIFF"); view.setUint32(4, 36 + samples, true); text(8, "WAVEfmt ");
+    view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+    view.setUint32(24, rate, true); view.setUint32(28, rate, true); view.setUint16(32, 1, true); view.setUint16(34, 8, true);
+    text(36, "data"); view.setUint32(40, samples, true);
+    bytes.fill(128, 44); // 8-bit silence
+    const el = document.createElement("audio");
+    el.src = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+    el.loop = true;
+    el.setAttribute("playsinline", "");
+    el.setAttribute("x-webkit-airplay", "deny");
+    el.play().catch(() => {});
+    this.keepAlive = el;
   }
 
   unlock() {
     if (!this.ctx) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return;
+      try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch { /* not allowed */ }
       this.ctx = new Ctx();
       this.master = this.ctx.createGain();
       this.master.gain.value = this.volume;
@@ -51,7 +94,8 @@ class SoundBoard {
       this.crusher.connect(this.master);
       this.loadCustom();
     }
-    if (this.ctx.state === "suspended") this.ctx.resume();
+    this.startKeepAlive();
+    this.wake();
   }
 
   setEnabled(on) { this.enabled = on; }
