@@ -42,7 +42,7 @@ import { playShowAudio } from "./ui/showaudio.js";
 import { diceColorsOn, setDiceColors, colorsForRoll } from "./ui/dicecolors.js";
 import { autoRollOn, setAutoRoll, rollWindowHasChoice } from "./ui/autoroll.js";
 import { showRollConfirm, REROLL_COST } from "./ui/rollconfirm.js";
-import { startingHexes } from "./engine/npcs.js";
+import { startingHexes, loadNpcs, buildNpc, buildEncounter } from "./engine/npcs.js";
 import { LobbyGuest } from "./net/lobby.js";
 import { createPlayerPopups, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showReverenceCard, showAimingCard, showActionUnlockCard, showMilestoneCard, showTutorial, loadNotes, markNotesRead, saveMessage, markMessagesRead } from "./ui/playerui.js";
 import { attributeOptions, skillOption } from "./engine/advancement.js";
@@ -582,6 +582,15 @@ map.enableDrag({
 
 function onHexTap(hex) {
   const s = combat.state;
+  // GM adding a fighter mid-fight: this hex is where they arrive.
+  if (app.adding && app.view === "gm" && s.status !== "setup") {
+    const add = app.adding;
+    const r = combat.join(add.build(), hex);
+    if (!r.ok) { combat.log(r.error, { kind: "warn" }); return; }
+    if (add.playerId && host) { host.seats[r.unitId] = add.playerId; host.save?.(); host.lastSync = 0; }
+    app.adding = null; app.sig = ""; renderGmBar();
+    return;
+  }
   if (s.status === "setup") {
     if (app.view !== "gm") return;
     // GM tool: put an empty Mech on a hex (tap it again to take it away).
@@ -777,6 +786,42 @@ function renderAimCallout() {
   }
 }
 
+// Who the GM can bring into a running fight: party characters who aren't in
+// it (encounters), anyone who left, and the GM's NPC library.
+function joinCandidates() {
+  const units = combat.state.units;
+  const inFight = (id) => units.some((u) => u.id === id && !u.left);
+  const list = [];
+  for (const u of units) if (u.left) list.push({ label: u.character.name, kind: u.character.team === "pc" ? "PC" : "NPC", build: () => u.character, playerId: host?.seats?.[u.id] || null });
+  if (ENCOUNTER) {
+    for (const [playerId, c] of Object.entries(readRoster())) {
+      if (inFight(c.id) || units.some((u) => u.id === c.id)) continue;
+      list.push({ label: c.name, kind: "PC", playerId, build: () => buildEncounter({ pcs: [{ character: readRoster()[playerId] || c, playerId }], npcs: [] }).fighters[0] });
+    }
+  }
+  for (const t of loadNpcs()) {
+    list.push({ label: t.name, kind: "NPC", build: () => {
+      let k = 1;
+      while (units.some((u) => u.id === `npc-${t.id}-${k}`)) k += 1;
+      const taken = units.some((u) => u.character.name === t.name);
+      return buildNpc(t, `npc-${t.id}-${k}`, taken || k > 1 ? `${t.name} ${k}` : t.name);
+    } });
+  }
+  return list;
+}
+function fighterMenuHTML() {
+  if (app.adding) return `<span class="gm-hint">Tap a hex for <b>${escapeHtml(app.adding.label)}</b></span><button class="chip-btn" data-gm="cancel-add" type="button">Cancel</button>`;
+  if (app.fighterMenu === "add") {
+    const list = joinCandidates();
+    return `<div class="gm-fighter-menu">${list.length ? list.map((c, i) => `<button class="chip-btn go" data-gm="pick-add" data-i="${i}" type="button">${escapeHtml(c.label)} <small>${c.kind}</small></button>`).join("") : `<span class="gm-hint">Nobody else to add. Make NPCs in the lobby's NPCs tab.</span>`}</div>`;
+  }
+  if (app.fighterMenu === "remove") {
+    const here = combat.state.units.filter((u) => !u.left);
+    return `<div class="gm-fighter-menu">${here.map((u) => `<button class="chip-btn warn" data-gm="pick-remove" data-unit="${escapeHtml(u.id)}" type="button">${escapeHtml(u.character.name)}</button>`).join("")}</div>`;
+  }
+  return "";
+}
+
 // GM combat controls live in a bar just above the Decision ring (GM view only).
 function renderGmBar() {
   const bar = $("gmBar");
@@ -791,7 +836,10 @@ function renderGmBar() {
       ? `<button class="chip-btn go pulse-attention" data-gm="resume" type="button">▶ Resume Game</button>`
       : `<button class="chip-btn" data-gm="pause" type="button">❚❚ Pause</button>`}
       <button class="chip-btn warn" data-gm="end" type="button">■ End Combat</button>
-      <button class="chip-btn" data-gm="reset" type="button">↺ Reset Combat</button>`;
+      <button class="chip-btn" data-gm="reset" type="button">↺ Reset Combat</button>
+      <button class="chip-btn ${app.fighterMenu === "add" ? "go" : ""}" data-gm="add" type="button">+ Fighter</button>
+      <button class="chip-btn ${app.fighterMenu === "remove" ? "warn" : ""}" data-gm="remove" type="button">− Fighter</button>`;
+    html += fighterMenuHTML();
   } else {
     html = `<button class="chip-btn" data-gm="reset" type="button">↺ Reset Combat</button>`;
   }
@@ -801,6 +849,21 @@ function renderGmBar() {
   bar.querySelectorAll("[data-gm]").forEach((n) => n.addEventListener("click", () => {
     const action = n.dataset.gm;
     if (action === "lobby") return returnToLobby();
+    if (action === "add" || action === "remove") { app.fighterMenu = app.fighterMenu === action ? null : action; app.adding = null; app.sig = ""; renderGmBar(); return; }
+    if (action === "cancel-add") { app.adding = null; app.fighterMenu = null; app.sig = ""; renderGmBar(); return; }
+    if (action === "pick-add") {
+      const cand = joinCandidates()[Number(n.dataset.i)];
+      if (cand) { app.adding = cand; app.fighterMenu = null; }
+      app.sig = ""; renderGmBar(); return;
+    }
+    if (action === "pick-remove") {
+      const unit = combat.unit(n.dataset.unit);
+      if (unit && confirm(`Take ${unit.character.name} out of the fight? You can add them back later.`)) {
+        const r = combat.leave(unit.id);
+        if (!r.ok) combat.log(r.error, { kind: "warn" });
+      }
+      app.fighterMenu = null; app.sig = ""; renderGmBar(); return;
+    }
     if (action === "begin") combat.begin();
     else if (action === "pause") combat.pause();
     else if (action === "resume") combat.resume();

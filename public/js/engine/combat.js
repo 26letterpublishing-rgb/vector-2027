@@ -824,6 +824,71 @@ export class Combat {
     return true;
   }
 
+  // ---- Fighters joining or leaving mid-fight (Jason, 2026-11-30: "it needs
+  // to be possible for the GM to add or remove characters mid combat").
+  // A newcomer lands on a hex with an empty Decision meter, set up like at
+  // Begin Combat (without a Mech). Someone who leaves is taken off the map and
+  // out of every count (as if down), and can be brought back later.
+  join(character, hex) {
+    const s = this.state;
+    if (!inBoard(this.board, hex)) return { ok: false, error: "Pick a hex on the map." };
+    let unit = s.units.find((u) => u.id === character.id);
+    if (unit && !unit.left) return { ok: false, error: `${unit.character.name} is already in the fight.` };
+    if (unit) { unit.character = character; Object.assign(unit, freshCombatFields()); delete unit.left; }
+    else { unit = newUnit(character); s.units.push(unit); }
+    unit.pos = hexCenter(this.board, hex);
+    if (s.status !== "setup") {
+      const c = unit.character;
+      if (this.carryOver) {
+        c.exertion.max = exertionMax(c);
+        c.exertion.current = Math.max(0, Math.min(c.exertion.current ?? c.exertion.max, c.exertion.max));
+      } else restoreFighter(c);
+      for (const i of c.items || []) delete i.thrown;
+      autoHolster(c);
+      unit.startVitals = { hp: { ...c.hp }, exertion: c.exertion.current };
+      unit.startAmmo = {
+        mags: Object.fromEntries((c.items || []).filter((i) => i.uid && i.weapon).map((i) => [i.uid, i.mag])),
+        mechRockets: {},
+        boxes: (c.items || []).filter((i) => i.ammo && !i.uid).map((i) => ({ ...i })),
+        spent: c.ammoSpent ? { ...c.ammoSpent } : null,
+      };
+      if (c.hp.core <= 0) unit.defeated = true;
+      this.faceNearestEnemy(unit);
+    }
+    this.layoutHex(hex);
+    if (s.status === "running") this.updateVictory();
+    this.log(`${unit.character.name} joins the fight.`, { kind: "system", unitId: unit.id });
+    this.emit({ type: "joined", unitId: unit.id });
+    return { ok: true, unitId: unit.id };
+  }
+
+  leave(unitId) {
+    const s = this.state;
+    const unit = this.unit(unitId);
+    if (!unit || unit.left) return { ok: false, error: "They aren't in the fight." };
+    // Before the fight starts, they simply go.
+    if (s.status === "setup") {
+      s.units = s.units.filter((u) => u !== unit);
+      this.emit({ type: "left", unitId });
+      return { ok: true };
+    }
+    const hex = unit.pos ? this.hexOf(unit) : null;
+    // Out of the Mech they were piloting (it stays on the map, empty).
+    const mech = unit.mechId && (s.mechs || []).find((m) => m.id === unit.mechId);
+    if (mech) mech.pilotId = null;
+    Object.assign(unit, { left: true, defeated: true, pos: null, action: null, hold: null, ready: false, awaitingResolution: false, finishedExecution: false, mechId: null });
+    s.queue = s.queue.filter((id) => id !== unitId);
+    // Attacks they were making, or rolls waiting on them, are dropped.
+    const involves = (x) => x && JSON.stringify(x).includes(`"${unitId}"`);
+    s.resolutions = s.resolutions.filter((r) => !involves(r));
+    if (involves(s.pending)) s.pending = null;
+    if (hex) this.layoutHex(hex);
+    this.log(`${unit.character.name} leaves the fight.`, { kind: "system" });
+    this.emit({ type: "left", unitId });
+    if (s.status === "running") this.updateVictory();
+    return { ok: true };
+  }
+
   // GM Pause stops everything: the combat clock and any Command Window.
   pause() {
     if (this.state.status !== "running" || this.state.paused) return false;
@@ -3727,8 +3792,13 @@ export class Combat {
     this.state.queue = this.state.queue.filter((id) => id !== unit.id);
     this.log(`${unit.character.name} is down.`, { kind: "defeat", unitId: unit.id });
     this.emit({ type: "defeat", unitId: unit.id });
-    // A victory banner appears when one side is down; the clock keeps running
-    // until the GM clicks End Combat. Simultaneous knockouts become a draw.
+    this.updateVictory();
+  }
+
+  // A victory banner appears when one side is down; the clock keeps running
+  // until the GM clicks End Combat. Simultaneous knockouts become a draw.
+  // (Also after someone joins or leaves mid-fight.)
+  updateVictory() {
     let victory;
     if (this.freeForAll) {
       // Free-for-all: the last one standing wins (victory = their unit id).
