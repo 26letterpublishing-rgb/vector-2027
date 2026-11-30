@@ -782,6 +782,26 @@ export const WEAPONS = {
     spread: [{ dice: [8, 8, 8], toHit: 0 }, { dice: [8], toHit: 0 }, { dice: [4], toHit: 0 }], damageDice: [8, 8, 8], breacher: true, reloadFactor: 2, phases: PISTOL_PHASES(2.5, 1, 2),
     special: "Breaching Rounds: Breach blows open a door or a 1-hex wall section next to you. Spread: same hex 3d8, 1 away 1d8. −2 To-Hit against people.",
   }),
+  // ---- Phase 3, batch D (2026-11-29) ----
+  // Deploy: set it up on your hex (Deploy action); it only fires set up, and
+  // you can't move until you Pack Up (same time).
+  "mounted-heavy-mg": gun("mounted-heavy-mg", "Mounted Heavy MG", {
+    type: "Heavy", ammo: "HVY", toHit: -3, range: 15, aimBonus: 1, damageDice: [12], magazine: 100,
+    auto: { bursts: 5, rounds: 4, recoveryFactor: 1 }, split: 3, deploy: 10, reloadFactor: 3, phases: PISTOL_PHASES(1, 0.5, 1),
+    special: "Deploy (10 s) on your hex; then Full Auto in any direction: 5 bursts of 4 split among up to 3 targets in one 60° cone. You can't move while it's set up; Pack Up takes 10 s.",
+  }),
+  "gatling-crank": gun("gatling-crank", "Gatling Crank", {
+    type: "Heavy", strange: true, ammo: "HVY", toHit: -2, range: 8, aimBonus: 0, damageDice: [8], magazine: 60,
+    auto: { bursts: 4, rounds: 4, recoveryFactor: 1 }, deploy: 5, reloadFactor: 3,
+    phases: { ...PISTOL_PHASES(4, 0.5, 2), recovery: { base: 2, attribute: "STR", skill: "Brawn" } },
+    special: "Hand-Cranked: Full Auto, 4 bursts of 4; its Recovery is shortened by STR + Brawn instead of REA + Composure. Deploy (5 s) before firing.",
+  }),
+  // Spin-Up: once spun up, every next Fire Gun has 0.5 s Preparation while you keep firing.
+  "lawnmower-minigun": gun("lawnmower-minigun", "Lawnmower Minigun", {
+    type: "Heavy", ammo: "HVY", toHit: -4, range: 6, aimBonus: 0, damageDice: [8], magazine: 300,
+    auto: { bursts: 5, rounds: 4, recoveryFactor: 1 }, split: 3, spinUp: 0.5, needSTR: 6, moveFactor: 0.5, reloadFactor: 5, phases: PISTOL_PHASES(4, 0.5, 1),
+    special: "Spin-Up: once spun up, each next Fire Gun has 0.5 s Preparation while you keep firing. Full Auto: 5 bursts of 4 split among up to 3 targets in one 60° cone. Needs STR 6. Move Speed halved while carried.",
+  }),
   machete: blade("machete", "Machete", {
     type: "Melee", toHit: 1, damageDice: [6, 6], critExtra: 1.5, disarmResist: 5, phases: MELEE_PHASES(1, 0.5, 2),
     special: "A critical hit deals an extra ×1.5. Disarm attempts against you get −5 (once Disarm is built).",

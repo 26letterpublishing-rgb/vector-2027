@@ -226,3 +226,24 @@ test("cones, the rail line, airburst minimum, Homing lock-on, Breach", async () 
   assert.equal(d.combat.breachPlan(d.combat.unit("john"), { targetHex: { col: 5, row: 1 } }).ok, false, "too far");
   assert.equal(d.combat.choose("john", { id: "breach", targetHex: { col: 2, row: 1 } }).ok, true);
 });
+
+test("Deploy: fire only once set up, no moving until Pack Up; Lawnmower spins up and halves your speed", async () => {
+  const { moveSpeed } = await import("../public/js/engine/rules.js");
+  const d = setup({ weapon: "mounted-heavy-mg", ammo: "ammo-hvy", rating: 5, op: { col: 5, row: 1 } });
+  untilJohn(d.combat);
+  const unit = d.combat.unit("john");
+  assert.equal(d.combat.firePlan(unit, { targetId: "op" }).ok, false, "set it up first");
+  assert.equal(d.combat.choose("john", { id: "deploy" }).ok, true);
+  for (let i = 0; i < 400 && !unit.deployedUid; i++) { const p = d.combat.state.pending; if (p?.type === "decision" && p.unitId !== "john") d.combat.hold(p.unitId); else if (!p) d.combat.advance(0.1); else break; }
+  assert.ok(unit.deployedUid);
+  untilJohn(d.combat);
+  assert.equal(d.combat.availableActions("john").find((a) => a.id === "move").enabled, false, "can't move");
+  assert.equal(d.combat.firePlan(unit, { targetId: "op" }).ok, true);
+  const l = setup({ weapon: "lawnmower-minigun", ammo: "ammo-hvy", rating: 6, op: { col: 4, row: 1 } });
+  assert.ok(moveSpeed(l.john) <= Math.floor((Math.ceil(6 / 2) + 6) / 2) + 1, "halved");
+  untilJohn(l.combat);
+  const u2 = l.combat.unit("john");
+  const slow = l.combat.firePlan(u2, { targetId: "op" }).timing.preparation.base;
+  u2.spunUid = l.combat.guns(u2)[0].uid;
+  assert.ok(l.combat.firePlan(u2, { targetId: "op" }).timing.preparation.base < slow, "spun up");
+});

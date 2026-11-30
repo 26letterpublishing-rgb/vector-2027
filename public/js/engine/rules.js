@@ -50,7 +50,11 @@ export function commandWindowSeconds(character) {
 }
 
 export function moveSpeed(character) {
-  return Math.max(1, Math.ceil(attributeRating(character, "DEX") / 2) + skillLevel(character, "Athletics") + carrySpeedMod(character));
+  const base = Math.ceil(attributeRating(character, "DEX") / 2) + skillLevel(character, "Athletics") + carrySpeedMod(character);
+  // Lawnmower Minigun: Move Speed halved while carried.
+  const carried = new Set(Object.values(character?.worn || {}));
+  const halve = (character?.items || []).some((i) => i.uid && carried.has(i.uid) && WEAPONS[i.weapon]?.moveFactor);
+  return Math.max(1, halve ? Math.floor(base / 2) : base);
 }
 // Heavy guns slow you down while carried (holstered or on your back): the
 // Light Machine Gun −2, the Drum Auto-Shotgun −1 (Jason's sheet).

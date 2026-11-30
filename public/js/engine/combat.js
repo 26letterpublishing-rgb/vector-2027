@@ -1101,6 +1101,9 @@ export class Combat {
         // interrupted, so they always complete).
         const a = unit.action;
         if (a?.id === "draw") this.drawGun(unit, a.gunUid);
+        // Deploy: set up (and in hand); Pack Up: free to move again.
+        if (a?.id === "deploy") { unit.deployedUid = a.gunUid; this.drawGun(unit, a.gunUid); this.log(`${unit.character.name}'s ${this.gun(unit, a.gunUid)?.weapon.name} is set up.`, { kind: "action", unitId: unit.id }); }
+        if (a?.id === "pack-up") { unit.deployedUid = null; this.log(`${unit.character.name} packs up.`, { kind: "action", unitId: unit.id }); }
         if (a?.id === "armor") this.finishArmor(unit, a);
         if (a?.id === "prone" && !unit.prone) {
           unit.prone = true;
@@ -1203,9 +1206,14 @@ export class Combat {
     // Prone (Tackle): Stand Up (1 s) before moving.
     const list = unit.prone
       ? [{ id: "stand", label: "Stand Up", enabled: true }, { id: "move", label: "Move", enabled: false, note: "stand up first" }]
+      : unit.deployedUid ? [{ id: "move", label: "Move", enabled: false, note: "pack up first" }]
       : [{ id: "move", label: "Move", enabled: true }];
+    // Deploy / Pack Up (Mounted Heavy MG, Gatling Crank).
+    const deployable = this.guns(unit).filter((g) => g.weapon.deploy);
+    if (unit.deployedUid) list.push({ id: "pack-up", label: "Pack Up", enabled: true });
+    else if (deployable.length) list.push({ id: "deploy", label: "Deploy", enabled: !unit.prone || true, guns: deployable.map((g) => ({ uid: g.uid, name: g.weapon.name, seconds: g.weapon.deploy })) });
     // Sprint (Ability): a Move with a 2 s run-up, ×1.8 Move Speed.
-    if (ownsAbility(unit.character, "sprint")) list.push(unit.prone ? { id: "sprint", label: "Sprint", enabled: false, note: "stand up first" } : { id: "sprint", label: "Sprint", enabled: true });
+    if (ownsAbility(unit.character, "sprint")) list.push(unit.prone || unit.deployedUid ? { id: "sprint", label: "Sprint", enabled: false, note: unit.prone ? "stand up first" : "pack up first" } : { id: "sprint", label: "Sprint", enabled: true });
     // A punch needs a free hand (Jason, 2026-11-28). A character carrying a
     // Katana doesn't punch: their Melee is the Katana's Slash instead (Jason:
     // "it takes the place of Melee (punch)").
@@ -1356,6 +1364,10 @@ export class Combat {
       const w = g?.weapon || WEAPONS["rocket-launcher"];
       return gunTiming(unit.character, w, { aims: canAim(unit.character) ? opts.aims : 0, draw: g ? !g.drawn : true, reload: Boolean(opts.reload) });
     }
+    if (actionId === "deploy" || actionId === "pack-up") {
+      const g = actionId === "deploy" ? this.guns(unit).find((x) => x.weapon.deploy) : this.gun(unit, unit.deployedUid);
+      return recoveryOnlyTiming(g?.weapon.deploy || 10, actionId === "deploy" ? "Deploy" : "Pack Up");
+    }
     if (actionId === "breach") { const g = this.guns(unit).find((x) => x.weapon.breacher); return gunTiming(unit.character, g?.weapon || WEAPONS["door-kicker"], { draw: g ? !g.drawn : true }); }
     if (actionId === "tripod") return gunTiming(unit.character, { phases: ATTACHMENTS.tripod.phases });
     if (actionId === "throw" || actionId === "throw-back") return this.grenadeTiming(unit, { back: actionId === "throw-back", cook: opts.cook || 0 });
@@ -1380,6 +1392,8 @@ export class Combat {
     if (!g || g.weapon.kind !== "gun") return { ok: false, error: "That gun isn't in your holster." };
     if (g.weapon.splash) return { ok: false, error: "That one is fired at a hex (Fire Rocket / Airburst)." };
     if (g.item.broken) return { ok: false, error: `The ${g.weapon.name} is broken. Repair it between fights.` };
+    if (g.weapon.deploy && unit.deployedUid !== g.uid) return { ok: false, error: `Set the ${g.weapon.name} up first (Deploy).` };
+    if (g.weapon.needSTR && attributeRating(unit.character, "STR") < g.weapon.needSTR) return { ok: false, error: `The ${g.weapon.name} needs STR ${g.weapon.needSTR}.` };
     if (g.item.jammed) return { ok: false, error: `The ${g.weapon.name} is jammed. Reload to clear it.` };
     if (g.mag < (g.weapon.roundsPerShot || 1)) return { ok: false, error: `The ${g.weapon.name} needs ${g.weapon.roundsPerShot} rounds a shot. Reload first.` };
     if (g.mag <= 0) return { ok: false, error: `The ${g.weapon.name} is empty. Reload first.` };
@@ -1425,8 +1439,11 @@ export class Combat {
     const reload = Boolean(choice.reload) && (ammoItem(unit.character, g.weapon.ammo)?.amount || 0) > 0;
     // Combat Rifle 3-Round Burst: needs 3 rounds in the magazine.
     const burst = !auto && Boolean(choice.burst) && Boolean(g.weapon.burst) && g.mag >= g.weapon.burst.rounds;
+    // Spin-Up (Lawnmower): spun up from the last shot, Preparation is short.
+    const spun = g.weapon.spinUp && unit.spunUid === g.uid;
     const used = suppress ? g.weapon.suppress.rounds : fan ? g.mag : auto ? g.weapon.auto.rounds : burst ? g.weapon.burst.rounds : both ? g.weapon.both.count || 2 : g.weapon.roundsPerShot || 1;
-    const timing = gunTiming(unit.character, g.weapon, { aims, draw: draw && !noon, reload, burst, auto: auto || Boolean(suppress), fan, reloadRounds: this.reloadRounds(unit, g, used) });
+    const timing = gunTiming(unit.character, spun ? { ...g.weapon, phases: { ...g.weapon.phases, preparation: { ...g.weapon.phases.preparation, base: g.weapon.spinUp } } } : g.weapon, { aims, draw: draw && !noon, reload, burst, auto: auto || Boolean(suppress), fan, reloadRounds: this.reloadRounds(unit, g, used) });
+    if (spun) timing.preparation.causes.push("spun up");
     // Overheats (Whisper SMG): two Full Autos in a row add Recovery.
     if (auto && g.weapon.overheat && unit.lastAutoUid === g.uid) {
       timing.recovery.seconds += g.weapon.overheat;
@@ -1911,6 +1928,15 @@ export class Combat {
         kind: "action", unitId,
         detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s`],
       });
+    } else if (choice.id === "deploy" || choice.id === "pack-up") {
+      const g = choice.id === "deploy" ? this.guns(unit).find((x) => x.weapon.deploy && (!choice.gunUid || x.uid === choice.gunUid)) : this.gun(unit, unit.deployedUid);
+      if (!g) return { ok: false, error: choice.id === "deploy" ? "Nothing to set up." : "Nothing is set up." };
+      if (choice.id === "deploy" && unit.deployedUid) return { ok: false, error: "Something is already set up." };
+      const timing = recoveryOnlyTiming(g.weapon.deploy, choice.id === "deploy" ? "Deploy" : "Pack Up");
+      unit.action = { id: choice.id, gunUid: g.uid, timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      startPhase = "recovery";
+      this.log(`${unit.character.name} → ${choice.id === "deploy" ? "Deploy" : "Pack Up"} the ${g.weapon.name} (${g.weapon.deploy}s)`, { kind: "action", unitId, detail: [timed(timing)] });
     } else if (choice.id === "breach") {
       const plan = this.breachPlan(unit, choice);
       if (!plan.ok) return plan;
@@ -2035,6 +2061,7 @@ export class Combat {
       this.log(`${unit.character.name} → Stand Up`, { kind: "action", unitId, detail: [`REC ${fmt(timing.total, 1)}s (counts as Recovery)`] });
     } else if (choice.id === "move" || choice.id === "sprint" || choice.id === "rocket-feet") {
       if (unit.prone) return { ok: false, error: "Stand Up before moving." };
+      if (unit.deployedUid) return { ok: false, error: "Pack Up before moving." };
       const rocketFeet = choice.id === "rocket-feet";
       const sprint = !rocketFeet && (choice.id === "sprint" || Boolean(choice.sprint));
       if (sprint && (this.inMech(unit) || !ownsAbility(unit.character, "sprint"))) return { ok: false, error: this.inMech(unit) ? "A Mech can't Sprint." : "Sprint is an Ability you don't have." };
@@ -2080,6 +2107,9 @@ export class Combat {
     // Sprint: the action right after a Sprint carries the run into its Recovery.
     if (unit.coast && unit.action.id !== "move") unit.action.coast = { ...unit.coast };
     unit.coast = null;
+    // Spin-Up holds only while you keep firing the same gun.
+    if (!(unit.action?.id === "fire" && WEAPONS[unit.action.weapon]?.spinUp)) unit.spunUid = null;
+    else unit.spunUid = unit.action.gunUid;
     // Recoil (.600 Nitro Express): this action's Preparation is longer.
     if (unit.recoilPrep && startPhase === "preparation" && unit.action?.timing) {
       unit.action.timing.preparation += unit.recoilPrep;
@@ -3629,7 +3659,7 @@ function freshCombatFields() {
   // fire: On Fire; filledOnce: their Decision meter has filled this fight
   // (Suppressed guns); heldAim: Aims kept for the next shot; recoilPrep /
   // recoilDodge: a big gun's kick on the next action.
-  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false, mechId: null, fire: null, filledOnce: false, heldAim: null, recoilPrep: 0, recoilDodge: 0, lastAutoUid: null, flashUntil: 0, tripodUid: null, luckyUsed: false, used: {}, cursed: 0 };
+  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false, mechId: null, fire: null, filledOnce: false, heldAim: null, recoilPrep: 0, recoilDodge: 0, lastAutoUid: null, flashUntil: 0, tripodUid: null, luckyUsed: false, used: {}, cursed: 0, deployedUid: null, spunUid: null };
 }
 
 function phaseSeconds(timing) {
