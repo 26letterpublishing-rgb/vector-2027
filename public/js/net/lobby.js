@@ -270,6 +270,17 @@ export class LobbyHost {
     localStorage.setItem(LAST_HOSTED_KEY, JSON.stringify({ code: this.code, token: this.token }));
   }
 
+  // Inside the fight screen's GM Menu: the fight page holds the room's
+  // connection (a second GM connection would push it out), so this copy only
+  // sends; players' messages reach it from the fight page.
+  attachEmbedded() {
+    const saved = LobbyHost.saved();
+    if (!saved) return false;
+    Object.assign(this, { code: saved.code, token: saved.token, embedded: true, status: "embedded" });
+    this.loadRoster();
+    return true;
+  }
+
   // reopenCode: this browser's last room. If it's still open on the server,
   // step back in with the saved GM key; if the server forgot it, the stream
   // fails and reopen() claims the same code back.

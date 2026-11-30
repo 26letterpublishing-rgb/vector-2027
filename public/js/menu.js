@@ -209,12 +209,12 @@ function gmHTML() {
   }
   const online = h.players.filter((p) => p.online).length;
   return `<section class="panel-screen fade-in">
-    <div class="screen-top"><button class="back-link" data-go="title" type="button">‹ Menu</button><span class="status-pill ${h.status === "live" ? "live" : "warn"}">${h.status === "live" ? `room open · ${online} online` : "connecting…"}</span></div>
+    <div class="screen-top"><button class="back-link" data-go="title" type="button">‹ Menu</button><span class="status-pill ${h.status === "live" || h.embedded ? "live" : "warn"}">${h.embedded ? `fight running · ${online} online` : h.status === "live" ? `room open · ${online} online` : "connecting…"}</span></div>
     <header class="room-head compact">
       <div><div class="kicker">GM · room code</div><div class="big-code">${escapeHtml(h.code)}</div></div>
       <div class="join-links"><div class="kicker">players open</div>${joinLinks(h.code).map((l) => `<code>${escapeHtml(l)}</code>`).join("")}<small>or Join a Game on the menu with the code.${sameWifiNote(" Same Wi-Fi as this computer.")}</small></div>
     </header>
-    ${playClockBarHTML(h)}
+    ${ui.embedded ? fightBannerHTML() : playClockBarHTML(h)}
     ${gmTabBarHTML(ui)}
     <div class="gm-tab-body" data-gm-body="${escapeHtml(ui.gm?.tab || "party")}">${gmTabHTML(ui, { partyHTML })}</div>
   </section>`;
@@ -222,6 +222,52 @@ function gmHTML() {
 
 // The play clock: total play time across sessions (Begin Session, Pause /
 // Resume, like Spaceship Architect). Pass time is in Prompt & Give.
+// ---- The GM Menu over a running fight (Jason, 2026-11-30: "a small 'Exit to
+// GM Menu' ... when the GM clicks the Encounter tab it returns them to the
+// combat interface"). Things that would clash with the fight wait for its end.
+const FIGHT_LOCKED = [
+  ["[data-clock-begin], [data-clock-toggle], [data-pass-time], [data-pass-quick]", "The play clock runs from the fight screen. Change it after the fight."],
+  ["[data-enc-start]", "A fight is already running."],
+  ["[data-campaign-load]", "Load a campaign after the fight."],
+  ['[data-go="close-room"], [data-go="title"], [data-go="take-over"]', "Leave the room from the fight screen (End Combat, then Back to lobby)."],
+  ["[data-inbox-approve]", "Approve rests after the fight."],
+];
+function backToFight() { window.parent.postMessage({ type: "close-gm-menu" }, location.origin); }
+function startEmbedded() {
+  document.body.classList.add("embedded");
+  ui.embedded = true;
+  ui.host = new LobbyHost({ onChange: () => { if (ui.screen === "gm") render(); } });
+  if (!ui.host.attachEmbedded()) { document.body.innerHTML = "<p style='padding:20px'>No room to show.</p>"; return; }
+  // Open on the Party tab (the Encounter tab is the way back to the fight).
+  if ((sessionStorage.getItem("vector.gmTab") || "party") === "encounter") sessionStorage.setItem("vector.gmTab", "party");
+  go("gm");
+  // Players' messages and who's online come from the fight page.
+  addEventListener("message", (e) => {
+    if (e.origin !== location.origin || !e.data) return;
+    if (e.data.type === "from-player") ui.host.fromPlayer(e.data.from, e.data.message || {});
+    else if (e.data.type === "players") { ui.host.players = e.data.players || []; if (ui.screen === "gm") render(); }
+    else if (e.data.type === "shown") { ui.host.loadRoster(); if (ui.gm?.tab === "encounter") ui.gm.tab = "party"; render(); }
+  });
+  window.parent.postMessage({ type: "gm-menu-ready" }, location.origin);
+  document.addEventListener("click", (e) => {
+    if (e.target.closest('[data-gm-tab="encounter"], [data-back-to-fight]')) { e.preventDefault(); e.stopImmediatePropagation(); backToFight(); return; }
+    // A Restore gift waits for the fight's end (HP live in the fight).
+    const give = e.target.closest("[data-give]");
+    if (give && document.querySelector('[data-g="kind"]')?.value === "Restore") return lockSay(e, "Give Restore after the fight (HP are changing in it).");
+    for (const [sel, text] of FIGHT_LOCKED) if (e.target.closest(sel)) return lockSay(e, text);
+  }, true);
+  document.addEventListener("change", (e) => { if (e.target.matches("[data-start-date]")) { lockSay(e, "Change the calendar after the fight."); render(); } }, true);
+}
+function lockSay(e, text) {
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  ui.gm.notice = text;
+  render();
+}
+function fightBannerHTML() {
+  return `<div class="fight-banner"><span>⚔ A fight is running</span><button class="mini-btn go" type="button" data-back-to-fight>Back to the fight</button></div>`;
+}
+
 function playClockBarHTML(h) {
   const k = h.clock;
   const running = isRunning(k);
@@ -685,7 +731,10 @@ function bind() {
 // ------------------------------------------------------------- start -----
 const params = new URLSearchParams(location.search);
 const joinParam = (params.get("join") || "").toUpperCase();
-if (joinParam) {
+// The GM Menu inside a running fight (duel.html shows this page on top).
+const EMBEDDED = params.has("embedded") && window.parent !== window;
+if (EMBEDDED) startEmbedded();
+else if (joinParam) {
   // Rejoin straight away only if this tab joined before (a reload); a new
   // tab shows the join form, prefilled, so it can be a different person.
   const name = tabPlayerName();

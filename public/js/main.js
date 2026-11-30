@@ -173,13 +173,17 @@ export const app = {
 const roomCode = (new URLSearchParams(location.search).get("room") || "").toUpperCase().replace(/[^A-Z]/g, "");
 export let guest = null;
 export const host = roomCode ? null : new HostRoom({
-  combat, onIntent: handleIntent, onChange: () => { app.sig = ""; renderRoomPanel(); },
+  combat, onIntent: handleIntent, onChange: () => { app.sig = ""; renderRoomPanel(); if (gmMenuReady) toGmMenu({ type: "players", players: host.players }); },
   onOther: (playerId, message) => {
     if (!ENCOUNTER) return;
     if (message.type === "buy") fightBuy(playerId, message.cart);
     if (message.type === "prime") fightPrime(playerId, message);
     // Armor and holsters can change mid-fight (Jason, 2026-11-28).
     if (message.type === "equip") fightEquip(playerId, message);
+    // Everything else (checks rolled, Milestone choices, messages to the GM,
+    // self-checks, rest requests, XP and Reverence) goes to the GM Menu's
+    // lobby, which runs alongside the fight.
+    else if (!["buy", "prime"].includes(message.type)) toGmMenu({ type: "from-player", from: playerId, message });
   },
   // The room was reopened with a new GM key (server restart / Render waking
   // up): the lobby and a reload of this fight need the new key too.
@@ -196,6 +200,58 @@ export const host = roomCode ? null : new HostRoom({
   // An encounter runs in the lobby's room, remembered apart from Explore Features' room.
   storageKey: ENCOUNTER ? "vector.encounterHost" : undefined,
 });
+
+// ---- The GM Menu over the fight (Jason, 2026-11-30). The GM menu page is
+// loaded in a frame on top of the fight, from the start, so players'
+// lobby messages are handled even while it's hidden. The fight keeps running.
+var gmMenuFrame = null; // var: the room callbacks above may ask before this line runs
+var gmMenuReady = false;
+var gmMenuQueue = [];
+function toGmMenu(msg) {
+  if (gmMenuReady && gmMenuFrame?.contentWindow) gmMenuFrame.contentWindow.postMessage(msg, location.origin);
+  else gmMenuQueue.push(msg);
+}
+function setUpGmMenu() {
+  if (!ENCOUNTER || roomCode || gmMenuFrame) return;
+  const layer = document.createElement("div");
+  layer.className = "gm-menu-layer hidden";
+  layer.innerHTML = `<iframe title="GM Menu" src="./?embedded=1"></iframe>`;
+  document.body.append(layer);
+  gmMenuFrame = layer.querySelector("iframe");
+  addEventListener("message", (e) => {
+    if (e.origin !== location.origin || e.source !== gmMenuFrame.contentWindow) return;
+    if (e.data?.type === "gm-menu-ready") {
+      gmMenuReady = true;
+      toGmMenu({ type: "players", players: host.players });
+      while (gmMenuQueue.length) toGmMenu(gmMenuQueue.shift());
+    } else if (e.data?.type === "close-gm-menu") closeGmMenu();
+  });
+  // Gifts from the GM Menu (XP, Karma, Reverence...) reach the seated fighters.
+  addEventListener("storage", (e) => {
+    if (e.key !== rosterKeyOf()) return;
+    const roster = readRoster();
+    for (const [unitId, playerId] of Object.entries(ENCOUNTER.seats || host.seats || {})) {
+      const c = combat.unit(unitId)?.character;
+      const rc = roster[playerId];
+      if (!c || !rc) continue;
+      for (const key of ["xp", "reverence", "reverenceUnlocked", "abilities", "pendingMilestones"]) if (rc[key] !== undefined) c[key] = JSON.parse(JSON.stringify(rc[key]));
+      mirrorShop(playerId, rc);
+    }
+    app.sig = "";
+  });
+}
+export function openGmMenu() {
+  setUpGmMenu();
+  toGmMenu({ type: "shown" });
+  toGmMenu({ type: "players", players: host.players });
+  gmMenuFrame.parentElement.classList.remove("hidden");
+  document.body.classList.add("gm-menu-open");
+}
+function closeGmMenu() {
+  gmMenuFrame?.parentElement.classList.add("hidden");
+  document.body.classList.remove("gm-menu-open");
+  app.sig = "";
+}
 
 // Encounter: end the fight and take everyone back to the room lobby. Reverence
 // spent in the fight is written back to the party roster on this computer.
@@ -843,12 +899,15 @@ function renderGmBar() {
   } else {
     html = `<button class="chip-btn" data-gm="reset" type="button">↺ Reset Combat</button>`;
   }
+  // The GM Menu, on top of the fight (it keeps running).
+  if (ENCOUNTER && !guest) html = `<button class="chip-btn gm-menu-btn" data-gm="gm-menu" type="button" title="The GM menu: Milestones, checks, gifts, the Inbox. The fight keeps running.">⇦ GM Menu</button>` + html;
   // An encounter always offers the way back to the room lobby.
   if (ENCOUNTER) html += `<button class="chip-btn ${s.status === "ended" || s.victory ? "go pulse-attention" : ""}" data-gm="lobby" type="button">↩ Back to lobby</button>`;
   bar.innerHTML = `<span class="gm-label">gm</span>${html}`;
   bar.querySelectorAll("[data-gm]").forEach((n) => n.addEventListener("click", () => {
     const action = n.dataset.gm;
     if (action === "lobby") return returnToLobby();
+    if (action === "gm-menu") return openGmMenu();
     if (action === "add" || action === "remove") { app.fighterMenu = app.fighterMenu === action ? null : action; app.adding = null; app.sig = ""; renderGmBar(); return; }
     if (action === "cancel-add") { app.adding = null; app.fighterMenu = null; app.sig = ""; renderGmBar(); return; }
     if (action === "pick-add") {
@@ -2271,7 +2330,7 @@ if (roomCode) {
 } else {
   // An encounter uses the lobby's room, with each player already seated as
   // their own character. Explore Features resumes its own room, if any.
-  if (ENCOUNTER) host.useRoom({ code: ENCOUNTER.code, token: ENCOUNTER.token, seats: ENCOUNTER.seats });
+  if (ENCOUNTER) { host.useRoom({ code: ENCOUNTER.code, token: ENCOUNTER.token, seats: ENCOUNTER.seats }); setUpGmMenu(); }
   else host.resumeIfHosting();
   // Keep phones updated even while the GM's tab is in the background
   // (browsers stop animation frames there, but phone answers still arrive).

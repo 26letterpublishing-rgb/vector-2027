@@ -448,6 +448,10 @@ body.reduced .menu-backdrop, body.reduced .cover { animation: none; }
 .skill-head h1 { margin: 0; }
 .skill-count { font: 800 30px/1 var(--mono); color: #ff3fa4; text-shadow: 0 0 12px rgba(255, 63, 164, .55); }
 .skill-head .skill-next { width: auto; padding: 8px 22px; }
+/* The GM Menu inside a running fight */
+.fight-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 12px; padding: 8px 12px; border: 1px solid rgba(255, 63, 164, .55); border-radius: 12px; background: rgba(255, 63, 164, .08); color: #ffc2e3; font-weight: 700; }
+body.embedded .screen-top .back-link { display: none; }
+
 /* Character creation: birthday (Jason, 2026-11-30) */
 .birthday-row { display: flex; gap: 8px; margin: 4px 0 12px; }
 .birthday-row select { flex: 1; min-width: 0; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--border); background: rgba(6, 14, 10, .78); color: var(--text); font: 600 14px var(--mono, monospace); }
