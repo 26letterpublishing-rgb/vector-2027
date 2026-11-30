@@ -1,4 +1,4 @@
-// GM tools in the room lobby, as tabs: Party, Script, Encounter, NPCs, Prompt & Give, Network, Settings
+// GM tools in the room lobby, as tabs: Party, Inbox, Script, Encounter, NPCs, Prompt & Give, Network, Settings
 // (the Script tab and the floating Quick Check panel are in gmstory.js).
 // menu.js owns the screen; this module renders the tab contents and wires
 // their buttons. Everything the GM does goes through ui.host (LobbyHost).
@@ -22,6 +22,7 @@ const creditArrowHTML = (d) => (d > 0 ? `<span class="credit-delta up">▲${d}</
 
 export const GM_TABS = [
   ["party", "Party"],
+  ["inbox", "Inbox"],
   ["script", "Script"],
   ["encounter", "Encounter"],
   ["npcs", "NPCs"],
@@ -44,7 +45,9 @@ export function gmState(ui) {
 
 export function gmTabBarHTML(ui) {
   const g = gmState(ui);
-  return `<nav class="gm-tabs" role="tablist">${GM_TABS.map(([id, label]) => `<button type="button" role="tab" class="gm-tab ${g.tab === id ? "on" : ""}" data-gm-tab="${id}" aria-selected="${g.tab === id}">${label}</button>`).join("")}</nav>`;
+  const unread = ui.host?.inboxUnread || 0;
+  const badge = (id) => (id === "inbox" && unread ? ` <span class="gm-badge" aria-label="${unread} new">${unread}</span>` : "");
+  return `<nav class="gm-tabs" role="tablist">${GM_TABS.map(([id, label]) => `<button type="button" role="tab" class="gm-tab ${g.tab === id ? "on" : ""}" data-gm-tab="${id}" aria-selected="${g.tab === id}">${label}${badge(id)}</button>`).join("")}</nav>`;
 }
 
 // Rolls the GM asked for: who's still rolling and how each one went, on
@@ -66,6 +69,7 @@ export function rollsStripHTML(ui) {
 export function gmTabHTML(ui, { partyHTML }) {
   const g = gmState(ui);
   const notice = (g.notice ? `<div class="gm-notice fade-in">${escapeHtml(g.notice)}</div>` : "") + rollsStripHTML(ui) + `<div class="qc-dock">${quickCheckHTML(ui, g)}</div>`;
+  if (g.tab === "inbox") return notice + inboxHTML(ui, g);
   if (g.tab === "script") return notice + scriptHTML(ui, g);
   if (g.tab === "encounter") return notice + encounterHTML(ui);
   if (g.tab === "npcs") return notice + npcsHTML(ui);
@@ -269,6 +273,47 @@ function npcEditorHTML(t) {
     ${error ? `<div class="menu-msg">${escapeHtml(error)}</div>` : ""}
     <div class="wizard-nav"><button class="menu-btn" type="button" data-npc-cancel>Cancel</button><button class="menu-btn primary" type="button" data-npc-save ${error ? "disabled" : ""}>Save NPC</button></div>
   </div>`;
+}
+
+// --------------------------------------------------------------- Inbox -----
+// Jason, 2026-11-29: "The GM can also send and receive messages through it."
+// Messages both ways, players' self-checks, and requests (approve / deny).
+const inboxTime = (at) => new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+function inboxHTML(ui, g) {
+  const h = ui.host;
+  const list = h.inbox.slice().reverse();
+  const fresh = (e) => e.unread || g.freshInbox?.has(e.id);
+  const row = (e) => {
+    const who = e.from === "gm" ? `You → ${escapeHtml(e.toName || "Everyone")}` : `${escapeHtml(e.fromName)}`;
+    let body = e.text ? `<p>${escapeHtml(e.text)}</p>` : "";
+    let tag = "message";
+    if (e.kind === "self-check" && e.check) {
+      tag = "self-check";
+      body = `<p>Rolled <b>${e.check.attr} + ${escapeHtml(e.check.skill)}</b>: <b class="roll-total">${e.check.total}</b> <small>(dice ${e.check.results.join(", ")})</small>${e.check.unchecked ? ` <small title="The dice didn't match what your screen expected">(unverified)</small>` : ""}</p>${e.text && e.text !== "Self-check" ? `<p>${escapeHtml(e.text)}</p>` : ""}`;
+    } else if (e.kind === "request" && e.request) {
+      tag = "request";
+      const r = e.request;
+      body = `<p>Asks: <b>${escapeHtml(r.label)}</b></p>${e.text ? `<p>${escapeHtml(e.text)}</p>` : ""}${r.status === "pending"
+        ? `<div class="inbox-actions"><button type="button" class="mini-btn go" data-inbox-approve="${e.id}">Approve</button><button type="button" class="mini-btn" data-inbox-deny="${e.id}">Deny</button></div>`
+        : `<p class="inbox-status ${r.status}">${r.status === "approved" ? "✓ Approved" : "✗ Denied"}</p>`}`;
+    }
+    return `<article class="inbox-entry ${e.from === "gm" ? "sent" : "got"} ${tag} ${fresh(e) ? "fresh" : ""}">
+      <header><b>${who}</b><span class="inbox-tag">${tag}</span><time>${inboxTime(e.at)}</time></header>${body}
+      ${e.from !== "gm" && e.kind !== "request" ? `<button type="button" class="mini-btn" data-inbox-reply="${escapeHtml(e.from)}">Reply</button>` : ""}</article>`;
+  };
+  const noParty = !Object.keys(h.characters).length;
+  return `<div class="gm-panel">
+    <section class="tool-card inbox-card"><h2>Inbox <span class="count">${list.length ? `${list.length} item${list.length === 1 ? "" : "s"}` : "empty"}</span></h2>
+      <p class="fine">Messages from players, the self-checks they roll on their own Skills, and their requests to approve or deny.</p>
+      <div class="inbox-send">
+        <select data-ib="to" aria-label="Send to">${recipientOptions(ui)}</select>
+        <textarea data-ib="text" data-keep="inbox-text" rows="2" maxlength="400" placeholder="Write a message…" aria-label="Message"></textarea>
+        <button type="button" class="menu-btn primary" data-inbox-send ${noParty ? "disabled" : ""}>Send</button>
+      </div>
+      <div class="inbox-list">${list.length ? list.map(row).join("") : `<div class="empty">Nothing yet. When a player writes to you or rolls a self-check, it shows up here.</div>`}</div>
+      ${list.length ? `<button type="button" class="mini-btn" data-inbox-clear>Clear inbox</button>` : ""}
+    </section></div>`;
 }
 
 // ------------------------------------------------------ Prompt & Give -----
@@ -515,6 +560,30 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
     const fresh = (h.newWeapons || []).map((p) => `${p.name}${p.forced ? " (gap filler)" : ""}`);
     say(`Milestone ${n} complete! Every player is choosing a reward.${fresh.length ? ` New at Cart Mart: ${fresh.join(", ")}.` : ""}`);
   });
+
+  // Inbox: opening it marks everything read (still highlighted this visit).
+  if (g.tab === "inbox") {
+    if (h.inboxUnread) {
+      g.freshInbox = new Set([...(g.freshInbox || []), ...h.inbox.filter((e) => e.unread).map((e) => e.id)]);
+      setTimeout(() => h.markInboxRead(), 0);
+    }
+    root.querySelector("[data-inbox-send]")?.addEventListener("click", () => {
+      const area = root.querySelector('[data-ib="text"]');
+      const n = h.message(root.querySelector('[data-ib="to"]').value, area.value);
+      if (n) area.value = "";
+      say(n ? "Message sent." : "Type a message first.");
+    });
+    root.querySelectorAll("[data-inbox-reply]").forEach((b) => b.addEventListener("click", () => {
+      const sel = root.querySelector('[data-ib="to"]');
+      if ([...sel.options].some((o) => o.value === b.dataset.inboxReply)) sel.value = b.dataset.inboxReply;
+      root.querySelector('[data-ib="text"]').focus();
+    }));
+    root.querySelectorAll("[data-inbox-approve]").forEach((b) => b.addEventListener("click", () => h.resolveRequest(b.dataset.inboxApprove, true)));
+    root.querySelectorAll("[data-inbox-deny]").forEach((b) => b.addEventListener("click", () => h.resolveRequest(b.dataset.inboxDeny, false)));
+    root.querySelector("[data-inbox-clear]")?.addEventListener("click", () => {
+      if (confirm("Clear the inbox? Requests still waiting for an answer stay.")) { g.freshInbox = null; h.clearInbox(); }
+    });
+  } else g.freshInbox = null;
 
   // Prompt & Give & Message
   const val = (sel) => root.querySelector(sel)?.value;

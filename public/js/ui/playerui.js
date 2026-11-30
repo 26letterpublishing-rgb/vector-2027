@@ -52,6 +52,21 @@ export function saveNote({ key, title, tagline = "", text }) {
 export function loadNotes() {
   try { return JSON.parse(localStorage.getItem("vector.tutorials") || "[]"); } catch { return []; }
 }
+// Messages with the GM (Jason, 2026-11-29), kept on this device per room.
+const messagesKey = (room) => `vector.messages.${room}`;
+export function loadMessages(room) {
+  try { return JSON.parse(localStorage.getItem(messagesKey(room)) || "[]"); } catch { return []; }
+}
+export function saveMessage(room, { from, text }) {
+  try {
+    const list = loadMessages(room);
+    list.push({ from, text: String(text).slice(0, 400), at: new Date().toISOString(), unread: from !== "me" });
+    localStorage.setItem(messagesKey(room), JSON.stringify(list.slice(-100)));
+  } catch { /* storage may be blocked */ }
+}
+export function markMessagesRead(room) {
+  try { localStorage.setItem(messagesKey(room), JSON.stringify(loadMessages(room).map((m) => ({ ...m, unread: false })))); } catch { /* ignore */ }
+}
 export function markNotesRead() {
   try { localStorage.setItem("vector.tutorials", JSON.stringify(loadNotes().map((n) => ({ ...n, unread: false })))); } catch { /* ignore */ }
 }
@@ -599,7 +614,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller }) {
     };
     openPrompt({
       kind: "check", key: `check:${check.id}`, urgent: false,
-      kicker: "The GM asks for a check", title, target: check.text || "",
+      kicker: check.self ? "Your self-check · the GM sees the result" : "The GM asks for a check", title, target: check.self ? "" : check.text || "",
       lines: [["Roll", describe], ["Difficulty", check.dc ? String(check.dc) : "open roll"]],
       note: "Keep your two highest dice, add the Skill.",
       confirmLabel: "Roll for Me", cancelLabel: null,

@@ -44,7 +44,7 @@ import { autoRollOn, setAutoRoll, rollWindowHasChoice } from "./ui/autoroll.js";
 import { showRollConfirm, REROLL_COST } from "./ui/rollconfirm.js";
 import { startingHexes } from "./engine/npcs.js";
 import { LobbyGuest } from "./net/lobby.js";
-import { createPlayerPopups, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showReverenceCard, showAimingCard, showActionUnlockCard, showMilestoneCard, showTutorial, loadNotes, markNotesRead } from "./ui/playerui.js";
+import { createPlayerPopups, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showReverenceCard, showAimingCard, showActionUnlockCard, showMilestoneCard, showTutorial, loadNotes, markNotesRead, saveMessage, markMessagesRead } from "./ui/playerui.js";
 import { attributeOptions, skillOption } from "./engine/advancement.js";
 // Parts of the fight screen in their own files (public/js/fight/).
 import { openAttackPrompt, openFirePrompt, openLaserPrompt, openMinigunPrompt, openRocketPrompt, openSlashPrompt, openTacklePrompt, openThrowPrompt, setCustomStrikes } from "./fight/actionwindows.js";
@@ -1650,7 +1650,7 @@ function renderSheetSetting() {
     });
   });
 }
-$("inboxBtn").addEventListener("click", () => { renderInbox(); openPanel("inboxPanel"); markNotesRead(); $("inboxDot")?.classList.add("hidden"); });
+$("inboxBtn").addEventListener("click", () => { renderInbox(); openPanel("inboxPanel"); markNotesRead(); if (lobbyClient) markMessagesRead(lobbyClient.code); $("inboxDot")?.classList.add("hidden"); });
 $("scrim").addEventListener("click", closePanels);
 document.querySelectorAll("[data-close]").forEach((n) => n.addEventListener("click", closePanels));
 
@@ -2061,6 +2061,13 @@ async function startGuest(name) {
       if ($("settingsPanel").classList.contains("open")) renderSheetSetting();
     },
     ...popups,
+    // Messages from the GM are kept in the inbox too.
+    onMessage: (text, msg) => {
+      saveMessage(roomCode, { from: "gm", text });
+      if ($("inboxPanel").classList.contains("open")) { renderInbox(); markMessagesRead(roomCode); } else renderInbox();
+      popups.onMessage(text, msg);
+    },
+    onError: (text) => { app.purchase = null; showNotice("Not this time", text, "#ff3fa4"); },
   });
   guest = new GuestRoom({
     code: roomCode, name, playerId,

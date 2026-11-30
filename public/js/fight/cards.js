@@ -5,7 +5,7 @@ import { CONFIG, PRONE_RULES, TACKLE_RULES } from "../engine/config.js";
 import { INSIGHT_LEVELS, insightTier } from "../engine/insight.js";
 import { attributeRating, canAim, coreMarksLost, exertionMax, skillLevel } from "../engine/rules.js";
 import { escapeHtml } from "../ui/history.js";
-import { loadNotes, showActionUnlockCard, showAimingCard, showAttributeCard, showExertionCard, showInsightCard, showMilestoneCard, showNotice, showReverenceCard, showTutorial } from "../ui/playerui.js";
+import { loadMessages, markMessagesRead, saveMessage, loadNotes, showActionUnlockCard, showAimingCard, showAttributeCard, showExertionCard, showInsightCard, showMilestoneCard, showNotice, showReverenceCard, showTutorial } from "../ui/playerui.js";
 import { isPromptOpen } from "../ui/rollprompt.js";
 import { $, app, combat, damageShow, lobbyClient, map, ring } from "../main.js";
 // ---------- Insight cards and tutorials (players only) ----------
@@ -156,7 +156,28 @@ export function checkActionUnlocks(c) {
 // The inbox (top-left): Tutorial Notifications, newest first. They never delete.
 export function renderInbox() {
   const notes = loadNotes();
-  $("inboxDot")?.classList.toggle("hidden", !notes.some((n) => n.unread));
+  const room = lobbyClient?.code;
+  const messages = room ? loadMessages(room) : [];
+  $("inboxDot")?.classList.toggle("hidden", !notes.some((n) => n.unread) && !messages.some((m) => m.unread));
+  // Messages with the GM (only in a game room).
+  const box = $("inboxMessages");
+  if (box) {
+    box.innerHTML = room ? `<div class="inbox-head">Messages with the GM</div>
+      <div class="inbox-thread">${messages.length ? messages.slice(-30).map((m) => `<div class="inbox-msg ${m.from === "me" ? "mine" : "theirs"} ${m.unread ? "unread" : ""}"><small>${m.from === "me" ? "You" : "GM"}</small>${escapeHtml(m.text)}</div>`).join("") : `<small>No messages yet.</small>`}</div>
+      <form class="inbox-compose" data-inbox-send><textarea rows="2" maxlength="400" placeholder="Write to the GM…" aria-label="Message to the GM"></textarea><button type="submit" class="chip-btn go">Send</button></form>` : "";
+    const form = box.querySelector("[data-inbox-send]");
+    form?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const area = form.querySelector("textarea");
+      const text = area.value.trim();
+      if (!text) return;
+      area.disabled = true;
+      lobbyClient.messageGm(text).then(() => { saveMessage(room, { from: "me", text }); renderInbox(); })
+        .catch(() => { area.disabled = false; showNotice("Not sent", "The GM's computer isn't reachable right now. Try again in a moment.", "#ff3fa4"); });
+    });
+    const thread = box.querySelector(".inbox-thread");
+    if (thread) thread.scrollTop = thread.scrollHeight;
+  }
   const body = $("inboxBody");
   if (!body) return;
   body.innerHTML = notes.length

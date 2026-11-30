@@ -23,6 +23,15 @@ import { placeOrder, deliverDue, wearItem, primeBill, primeAction, attachTo, det
 import { drawWeapons, stockKey, readStock, shopView } from "../engine/weaponlottery.js";
 import { cleanStory, findKeyword } from "../engine/story.js";
 const storyKey = (code) => `vector.story.${code}`;
+const inboxKey = (code) => `vector.inbox.${code}`;
+import { inboxEntry, cleanInbox, addToInbox, unreadCount } from "../engine/inbox.js";
+import { skillFamily } from "../engine/creation.js";
+
+// Requests a player can send to the GM's inbox (approve / deny). Each action:
+// { label, approve(host, playerId, request) → text sent back to the player }.
+// Empty until resting exists (Jason, 2026-11-29: "players will be able to
+// request a rest ... Approving it will auto-pass time").
+export const REQUEST_ACTIONS = {};
 import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRating, sessionDrop, playerNetworkView, CREDIT_START, clampCredit, creditTick } from "../engine/network.js";
 
 // Reverence (from Spaceship Architect): a player meta-currency. Spend 2 to
@@ -119,6 +128,49 @@ export class LobbyHost {
   }
   saveStory() { this.story = this._story || this.story; }
 
+  // ---- The GM's inbox (engine/inbox.js): messages both ways, players'
+  // self-checks, and requests to approve or deny. One per room.
+  get inbox() {
+    if (!this._inbox || this._inboxCode !== this.code) {
+      try { this._inbox = cleanInbox(JSON.parse(localStorage.getItem(inboxKey(this.code)) || "[]")); } catch { this._inbox = []; }
+      this._inboxCode = this.code;
+    }
+    return this._inbox;
+  }
+  set inbox(list) {
+    this._inbox = list;
+    this._inboxCode = this.code;
+    try { localStorage.setItem(inboxKey(this.code), JSON.stringify(list)); } catch { /* storage full or blocked */ }
+  }
+  get inboxUnread() { return unreadCount(this.inbox); }
+  toInbox(fields) {
+    const entry = inboxEntry(fields);
+    this.inbox = addToInbox(this.inbox, entry);
+    this.onChange();
+    return entry;
+  }
+  markInboxRead() {
+    if (!this.inboxUnread) return;
+    this.inbox = this.inbox.map((e) => ({ ...e, unread: false }));
+    this.onChange();
+  }
+  clearInbox() { this.inbox = this.inbox.filter((e) => e.request?.status === "pending"); this.onChange(); }
+  nameOf(pid) { return this.characters[pid]?.name || this.players.find((p) => p.id === pid)?.name || "Player"; }
+
+  // Approve or deny a player's request.
+  resolveRequest(id, approve) {
+    const entry = this.inbox.find((e) => e.id === id && e.request?.status === "pending");
+    if (!entry) return false;
+    const action = REQUEST_ACTIONS[entry.request.action];
+    const extra = approve && action ? action.approve(this, entry.from, entry.request) : "";
+    entry.request.status = approve ? "approved" : "denied";
+    entry.unread = false;
+    this.inbox = [...this.inbox];
+    this.send({ type: "message", from: "gm", text: `The GM ${approve ? "approved" : "denied"} your request: ${entry.request.label}.${extra ? ` ${extra}` : ""}` }, entry.from);
+    this.onChange();
+    return true;
+  }
+
   // Cart Mart's weapon lottery (engine/weaponlottery.js): one stock per room.
   get weaponStock() { return readStock(localStorage, this.code); }
   set weaponStock(stock) { localStorage.setItem(stockKey(this.code), JSON.stringify(stock)); }
@@ -200,7 +252,7 @@ export class LobbyHost {
   async claimRoom(wanted) {
     const { code, gmToken } = await post("/api/room", wanted ? { code: wanted } : {});
     if (wanted && code !== wanted) {
-      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, stockKey, storyKey]) {
+      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, stockKey, storyKey, inboxKey]) {
         const value = localStorage.getItem(key(wanted));
         if (value != null) localStorage.setItem(key(code), value);
       }
@@ -406,6 +458,30 @@ export class LobbyHost {
 
   fromPlayer(playerId, message) {
     if (message.type === "check-result") return this.checkResult(playerId, message);
+    if (message.type === "gm-message") {
+      const text = String(message.text || "").trim();
+      if (text) this.toInbox({ from: playerId, fromName: this.nameOf(playerId), to: "gm", toName: "GM", text });
+      return;
+    }
+    if (message.type === "self-check") {
+      // A player's own check on one of their Skills (Jason, 2026-11-29):
+      // the GM's computer sends it back like any check, so the dice are
+      // checked here, and the result lands in the GM's inbox.
+      const c = this.characters[playerId];
+      const skill = String(message.skill || "");
+      if (!c || !ALL_SKILLS.includes(skill) || !(c.skills?.[skill] > 0)) return;
+      const attr = skillFamily(skill);
+      if (!c.attributes[attr]?.visible) return this.send({ type: "error", text: `${skill} rolls with an Attribute you haven't found yet. Ask the GM for this check.` }, playerId);
+      if ((this.checks || []).some((k) => k.self && k.playerId === playerId && k.status === "waiting")) return;
+      return this.sendCheck(playerId, { attr, skill, text: String(message.text || "Self-check").slice(0, 120), self: true });
+    }
+    if (message.type === "request") {
+      const action = REQUEST_ACTIONS[message.action];
+      if (!action || !this.characters[playerId]) return;
+      if (this.inbox.some((e) => e.from === playerId && e.request?.action === message.action && e.request.status === "pending")) return;
+      this.toInbox({ kind: "request", from: playerId, fromName: this.nameOf(playerId), to: "gm", toName: "GM", text: String(message.text || ""), request: { action: message.action, label: action.label } });
+      return;
+    }
     if (message.type === "milestone-choice") return this.chooseMilestone(playerId, { n: Number(message.n), pick: message.pick, locks: message.locks, bans: message.bans });
     if (message.type === "buy") return this.buy(playerId, message.cart);
     if (message.type === "prime") return this.prime(playerId, message);
@@ -531,7 +607,7 @@ export class LobbyHost {
   // Rating 1 first ("reveal a hidden Attribute when the GM calls for a roll
   // using it"). dc 0 = an open roll.
   // keywordId: a Keyword check; beating the Difficulty earns its reward.
-  sendCheck(to, { attr, skill = "", dc = 0, text = "", keywordId = null }) {
+  sendCheck(to, { attr, skill = "", dc = 0, text = "", keywordId = null, self = false }) {
     if (!ATTRIBUTES.includes(attr) || (skill && !ALL_SKILLS.includes(skill))) return 0;
     const list = this.targets(to);
     this.checks ||= [];
@@ -542,7 +618,7 @@ export class LobbyHost {
       // hidden Attribute could reach the phone before the reveal did, so it
       // rolled other dice and the GM threw the result away).
       const pool = rollingDice(c, attr);
-      const check = { id: `chk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, attr, skill, dc: Math.max(0, Math.floor(dc) || 0), text: String(text).slice(0, 200), pool };
+      const check = { id: `chk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, attr, skill, dc: Math.max(0, Math.floor(dc) || 0), text: String(text).slice(0, 200), pool, ...(self ? { self: true } : {}) };
       this.checks.unshift({ ...check, playerId: pid, name: c.name, status: "waiting", sentAt: Date.now(), ...(keywordId ? { keywordId } : {}) });
       this.send({ type: "check", check }, pid);
     }
@@ -568,6 +644,7 @@ export class LobbyHost {
     else return;
     const check = checkTotal({ results, skill: entry.skill ? skillLevel(character, entry.skill) : 0, corePenalty: corePenalty(character) });
     Object.assign(entry, { status: "done", results, total: check.total, success: entry.dc ? check.total >= entry.dc : null, doneAt: Date.now() });
+    if (entry.self) this.toInbox({ kind: "self-check", from: playerId, fromName: character.name, to: "gm", toName: "GM", text: entry.text, check: entry });
     // A Keyword check that succeeded: its reward goes to that player only.
     const kw = entry.keywordId && this.story.keywords.find((k) => k.id === entry.keywordId);
     if (kw && entry.success) {
@@ -620,7 +697,8 @@ export class LobbyHost {
     const clean = String(text || "").trim().slice(0, 400);
     if (!clean) return 0;
     const ids = to === "all" ? this.players.map((p) => p.id) : [to];
-    for (const pid of ids) this.send({ type: "message", text: clean }, pid);
+    for (const pid of ids) this.send({ type: "message", text: clean, from: "gm" }, pid);
+    if (ids.length) this.toInbox({ from: "gm", fromName: "GM", to, toName: to === "all" ? "Everyone" : this.nameOf(to), text: clean });
     return ids.length;
   }
 
@@ -702,7 +780,7 @@ export class LobbyGuest {
     else if (msg.type === "encounter-start" || msg.type === "full" || msg.type === "sync") this.handlers.onEncounter?.();
     else if (msg.type === "check") this.handlers.onCheck?.(msg.check);
     else if (msg.type === "gift") this.handlers.onGift?.(msg);
-    else if (msg.type === "message") this.handlers.onMessage?.(msg.text);
+    else if (msg.type === "message") this.handlers.onMessage?.(msg.text, msg);
     else if (msg.type === "purchased") this.handlers.onPurchased?.(msg);
     else if (msg.type === "milestone-done") this.handlers.onMilestoneDone?.(msg);
     else if (msg.type === "load-done") { this.loadPending = null; this.handlers.onLoadDone?.(msg); }
@@ -763,6 +841,20 @@ export class LobbyGuest {
     this.loadPending = character.name;
     return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "load-character", character } })
       .catch((error) => { this.loadPending = null; this.handlers.onError?.(error.message); });
+  }
+
+  // The inbox: a message to the GM, a self-check on a Skill, a request.
+  messageGm(text) {
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "gm-message", text: String(text).slice(0, 400) } });
+  }
+
+  selfCheck(skill, text = "") {
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "self-check", skill, text } })
+      .catch((error) => this.handlers.onError?.(error.message));
+  }
+
+  request(action, text = "") {
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "request", action, text } });
   }
 
   sendCheckResult(id, results, throws = null) {
