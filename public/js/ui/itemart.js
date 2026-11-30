@@ -250,6 +250,8 @@ const DRAW = {
   "homing-launcher": (p) => DRAW["rocket-launcher"](p).replace("</svg>", '<circle cx="54" cy="22" r="5" fill="none" stroke="#ef4444" stroke-width="2"/><path d="M54 15v14M47 22h14" stroke="#ef4444" stroke-width="1.5"/></svg>'),
   "door-kicker": (p) => longGunArt(p, { L: 12, R: 104, Y: 36, body: 28, stock: "stub", mag: "tube", fat: true, pump: true, brake: true }),
   "ammo-ful": () => ammoBox("FUL ×20", "#7f1d1d", "#b91c1c"),
+  "ammo-gl": () => ammoBox("40mm ×3", "#365314", "#4d7c0f", true),
+  "two-way-grenade-rifle": (p) => longGunArt(p, { L: 4, R: 116, Y: 34, body: 36, stock: "solid", mag: "curved", rail: true }).replace("</svg>", '<rect x="58" y="49" width="42" height="7" rx="3" fill="#374151"/></svg>'),
   "mounted-heavy-mg": (p) => longGunArt(p, { L: 8, R: 118, Y: 30, body: 40, stock: "none", mag: "box", fat: true, brake: true, fore: false }).replace("</svg>", '<path d="M50 46l-14 30M50 46l14 30M50 46v30" stroke="#374151" stroke-width="3" stroke-linecap="round"/></svg>'),
   "gatling-crank": (p) => longGunArt(p, { L: 8, R: 116, Y: 34, body: 32, stock: "none", mag: "box", double: true, fat: true, fore: false, wood: true }).replace("</svg>", '<circle cx="30" cy="40" r="6" fill="none" stroke="#9ca3af" stroke-width="2.5"/><path d="M30 40h-10" stroke="#9ca3af" stroke-width="2.5"/></svg>'),
   "lawnmower-minigun": (p) => longGunArt(p, { L: 10, R: 116, Y: 34, body: 36, stock: "none", mag: "drum", double: true, fat: true }),

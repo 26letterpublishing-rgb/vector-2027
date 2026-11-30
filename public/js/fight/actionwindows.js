@@ -645,7 +645,7 @@ export function openRocketPrompt(unitId, hex) {
   openPrompt({
     kind: "attack",
     key: `attack:${unitId}`,
-    kicker: "Fire Rocket",
+    kicker: WEAPONS[launcher.weapon]?.hexLabel || "Fire Rocket",
     title: `${launcher.color ? `${launcher.color} ` : ""}${launcher.name}`,
     timingHTML: "",
     target: `Target: hex ${hex.col + 1}, ${hex.row + 1}`,

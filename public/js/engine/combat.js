@@ -180,17 +180,27 @@ export class Combat {
   // Guns start every fight in their holsters. unit.hands lists the uids of
   // the guns in hand; a two-handed gun fills both hands.
   guns(unit) {
-    return Object.entries(holsteredGuns(unit.character)).map(([holster, item]) => {
+    const out = [];
+    for (const [holster, item] of Object.entries(holsteredGuns(unit.character))) {
       // Attachments (Silencer, Scope, Extended Mag, Tripod) change the gun's stats.
       const w = withAttachments(WEAPONS[item.weapon], item.attachments);
-      return { uid: item.uid, holster, item, weapon: w, drawn: (unit.hands || []).includes(item.uid), mag: item.mag || 0 };
-    });
+      const drawn = (unit.hands || []).includes(item.uid);
+      out.push({ uid: item.uid, holster, item, weapon: w, drawn, mag: item.mag || 0 });
+      // An underbarrel launcher (Two-Way Grenade Rifle): its own magazine (mag2).
+      if (w.underbarrel) {
+        const gl = WEAPONS[w.underbarrel];
+        if (item.mag2 == null) item.mag2 = gl.magazine;
+        const view = { get uid() { return item.uid; }, get mag() { return item.mag2; }, set mag(v) { item.mag2 = v; }, get jammed() { return false; }, get broken() { return item.broken; } };
+        out.push({ uid: `${item.uid}:gl`, holster, item: view, weapon: gl, drawn, mag: item.mag2 || 0, launcher: true });
+      }
+    }
+    return out;
   }
 
   gun(unit, uid) { return this.guns(unit).find((g) => g.uid === uid) || null; }
 
   handsUsed(unit, exceptUid = null) {
-    return this.guns(unit).filter((g) => g.drawn && g.uid !== exceptUid).reduce((n, g) => n + (g.weapon.hands || 1), 0);
+    return this.guns(unit).filter((g) => g.drawn && !g.launcher && g.uid !== exceptUid).reduce((n, g) => n + (g.weapon.hands || 1), 0);
   }
 
   freeHands(unit) { return Math.max(0, GUN_RULES.hands - this.handsUsed(unit)); }
@@ -198,7 +208,8 @@ export class Combat {
   // Can this gun be fired (drawing it first if it's holstered)?
   canFire(unit, g) {
     if (!g || g.weapon.kind !== "gun" || g.mag <= 0 || g.item.jammed || g.item.broken) return false;
-    return g.drawn || this.freeHands(unit) >= (g.weapon.hands || 1);
+    // An underbarrel launcher needs its rifle's hands.
+    return g.drawn || this.freeHands(unit) >= (g.launcher ? WEAPONS[g.weapon.parent].hands : g.weapon.hands || 1);
   }
   // A melee weapon (Katana) in hand, or with a hand free to draw it.
   canWield(unit, g) {
@@ -232,6 +243,7 @@ export class Combat {
   }
 
   drawGun(unit, uid) {
+    uid = String(uid).replace(/:gl$/, "");
     unit.hands ||= [];
     if (!unit.hands.includes(uid)) unit.hands.push(uid);
     const g = this.gun(unit, uid);
@@ -1290,7 +1302,7 @@ export class Combat {
       if (rockets.length) {
         const ready = rockets.filter((g) => this.canFire(unit, g));
         list.push({
-          id: "rocket", label: rockets.every((g) => g.weapon.ammo === "RKT") ? "Fire Rocket" : rockets.every((g) => g.weapon.ammo !== "RKT") ? "Airburst" : "Fire at Hex", enabled: ready.length > 0,
+          id: "rocket", label: new Set(rockets.map((g) => g.weapon.hexLabel || "Fire Rocket")).size === 1 ? rockets[0].weapon.hexLabel || "Fire Rocket" : "Fire at Hex", enabled: ready.length > 0,
           note: ready.length ? undefined : rockets.every((g) => g.mag <= 0) ? "no rocket loaded" : "hands full",
           guns: rockets.map(info), canAim: canAim(unit.character), maxAims: GUN_RULES.maxAims,
         });

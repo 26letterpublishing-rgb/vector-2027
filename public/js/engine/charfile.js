@@ -127,7 +127,8 @@ export function cleanCharacter(raw) {
         // Attachments: only ones that fit, each once, 4 at most.
         const on = [...new Set(Array.isArray(i.attachments) ? i.attachments : [])].filter((a) => ATTACHMENTS[a] && (ATTACHMENT_FITS[i.weapon] || []).includes(a)).slice(0, MAX_ATTACHMENTS);
         if (on.length) item.attachments = on;
-        if (i.broken) item.broken = true; // Fragile guns, the Riot Shield: until repaired
+        if (i.broken) item.broken = true;
+        if (w.underbarrel && i.mag2 != null) item.mag2 = int(i.mag2, 0, WEAPONS[w.underbarrel].magazine, 0); // Fragile guns, the Riot Shield: until repaired
         if (w.magazine) item.mag = int(i.mag, 0, withAttachments(w, on).magazine, 0);
       } else if (typeof i?.uid === "string" && /^[\w-]{1,40}$/.test(i.uid) && i.slot === "mech" && MECHS[i.mech]) {
         // A Mech (2026-11-29): its own armor (broken points stay broken) and the rockets loaded in it.

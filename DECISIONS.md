@@ -2852,3 +2852,12 @@ two (below). New rules, with Claude Code's calls marked:
 
 **Not built:** the Two-Way Grenade Rifle (question for Jason: what ammo and
 price for its 40 mm grenades?) and the Exo Autocannon (needs an exo-suit).
+
+## Two-Way Grenade Rifle (2026-11-29, built)
+Jason asked Claude Code to pick the 40 mm grenades' price: **40 mm Grenades
+(GL), a box of 3 for 150 Karma** (50 each: between a Frag Grenade's 120 for a
+bigger blast and a Rocket's 250). The rifle fires normally (RFL); its
+underbarrel launcher shows as **Fire Grenade**: tap a hex, To-Hit vs 6 like a
+rocket, 2d10 × PER, blast 1 hex, and it blows holes in walls. One grenade
+loaded; its reload is 10 s. The only weapon left unbuilt is the Exo
+Autocannon (it needs an exo-suit).

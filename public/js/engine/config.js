@@ -113,7 +113,7 @@ export const ACTIONS = {
 export const AMMO = {
   PST: "Pistol Ammo", REV: "Revolver Ammo", SMG: "SMG Ammo", SHL: "Shotgun Shells",
   RFL: "Rifle Ammo", HNT: "Hunting Rifle Ammo", HVY: "Heavy Ammo", SNP: "Sniper Rifle Ammo",
-  RKT: "Rockets", MRK: "Mech Rockets", FUL: "Fuel Canisters",
+  RKT: "Rockets", MRK: "Mech Rockets", FUL: "Fuel Canisters", GL: "40 mm Grenades",
 };
 
 export const GUN_RULES = {
@@ -175,7 +175,7 @@ export const ATTACHMENT_FITS = {
   "thunderclap-50": [T], "lance-rail-sniper": [T], "light-machine-gun": [T],
   "heavy-top-sniper": [T, S, E], "sovereign-auto-mag": [S, SC], "twin-fang": [T, S], "tempest-smg": [S, E], "swarm-smart-smg": [S, E],
   "lock-step-smartgun": [S, E], "featherweight-magnum": [SC], "family-heirloom": [S, SC],
-  "tranquilizer-rifle": [S, SC], "marker-spotter-rifle": [T, S, E], phantom: [T, S, E], "gold-plated-showpiece": [S, E], "ricochet-special": [S, E], "takedown-rifle": [S, SC, E], "briefcase-smg": [E],
+  "tranquilizer-rifle": [S, SC], "two-way-grenade-rifle": [S, SC, E], "marker-spotter-rifle": [T, S, E], phantom: [T, S, E], "gold-plated-showpiece": [S, E], "ricochet-special": [S, E], "takedown-rifle": [S, SC, E], "briefcase-smg": [E],
   "longbow-sniper": [T, S, E], "rattler-semi-auto": [T, S, E], "nightjar-suppressed": [T, E], "old-faithful": [T, S, E], "shortstop-bullpup": [T, S, E],
 };
 // A gun with its attachments on: a copy of its stats, changed.
@@ -771,7 +771,7 @@ export const WEAPONS = {
   // Fired at a hex like a small rocket.
   "skyshot-flak-gun": gun("skyshot-flak-gun", "Skyshot Flak Gun", {
     type: "Heavy", ammo: "HVY", toHit: -2, range: 12, aimBonus: 2, damageDice: [10], magazine: 8,
-    splash: { shares: [1] }, noBreach: true, minHex: 3, phases: PISTOL_PHASES(4, 1, 2),
+    splash: { shares: [1] }, noBreach: true, minHex: 3, hexLabel: "Airburst", phases: PISTOL_PHASES(4, 1, 2),
     special: "Airburst: aimed at a hex; hits everyone on that hex (no Dodge, like a small rocket). Can't hit anything within 2 hexes of you.",
   }),
   "homing-launcher": {
@@ -852,6 +852,19 @@ export const WEAPONS = {
     grape: [{ dice: [8, 8, 8], toHit: 0 }, { dice: [8, 8], toHit: 1 }, { dice: [8], toHit: 2 }, { dice: [4], toHit: 3 }], reloadFactor: 5, phases: PISTOL_PHASES(3, 1, 2),
     special: "Grapeshot Barrel: once per load, fire a shotgun blast instead (spread: 3d8 same hex, 2d8 +1, 1d8 +2, then 1d4 +3). Nine chambers loaded one by one.",
   }),
+  // ---- The Two-Way Grenade Rifle (2026-11-29; ammo price Claude Code's) ----
+  "two-way-grenade-rifle": gun("two-way-grenade-rifle", "Two-Way Grenade Rifle", {
+    type: "Rifle", strange: true, ammo: "RFL", toHit: 0, range: 8, aimBonus: 2, damageDice: [6], magazine: 30,
+    underbarrel: "two-way-gl", phases: PISTOL_PHASES(4, 1, 1.5),
+    special: "Underbarrel Launcher: Fire Grenade at a hex like a small rocket (2d10 × PER, blast 1 hex, no Dodge). 1 grenade loaded; its reload is 10 s. Uses 40 mm Grenades.",
+  }),
+  // Its launcher, as a gun of its own (the game shows it under Fire Grenade).
+  "two-way-gl": {
+    id: "two-way-gl", name: "40 mm Launcher", type: "Rifle", kind: "gun", carry: "back", hands: 0, oneHandMod: 0, twoHandBonus: 0,
+    toHit: 0, range: 8, aimBonus: 2, damageDice: [10, 10], damageAttribute: "PER", ammo: "GL", magazine: 1,
+    splash: { shares: [1, 0.75] }, hexLabel: "Fire Grenade", parent: "two-way-grenade-rifle", reloadFactor: 10 / 6, phases: PISTOL_PHASES(4, 1, 1.5),
+    special: "The Two-Way Grenade Rifle's underbarrel launcher.",
+  },
   machete: blade("machete", "Machete", {
     type: "Melee", toHit: 1, damageDice: [6, 6], critExtra: 1.5, disarmResist: 5, phases: MELEE_PHASES(1, 0.5, 2),
     special: "A critical hit deals an extra ×1.5. Disarm attempts against you get −5 (once Disarm is built).",

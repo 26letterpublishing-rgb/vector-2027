@@ -314,3 +314,27 @@ test("Smoke blocks sight; Sticky Bomb is thrown at a person; the Spear is thrown
   p.combat.grabSpear(p.combat.unit("op"));
   assert.ok(p.combat.unit("op").character.items.some((i) => i.weapon === "spear"), "OP has it now");
 });
+
+test("Two-Way Grenade Rifle: the rifle fires as usual; Fire Grenade launches a 40 mm grenade at a hex", () => {
+  const { combat, john } = setup({ weapon: "two-way-grenade-rifle", ammo: "ammo-rfl", op: { col: 5, row: 1 }, rating: 5 });
+  give(john, [{ id: "ammo-gl", qty: 1 }]);
+  untilJohn(combat);
+  const unit = combat.unit("john");
+  const acts = combat.availableActions("john");
+  assert.ok(acts.find((a) => a.id === "fire").enabled);
+  const gl = acts.find((a) => a.id === "rocket");
+  assert.equal(gl.label, "Fire Grenade");
+  const plan = combat.rocketPlan(unit, { targetHex: { col: 5, row: 1 } });
+  assert.equal(plan.ok, true);
+  assert.deepEqual(plan.profile.damageDice, [10, 10]);
+  assert.equal(combat.handsUsed(unit), 0);
+  assert.equal(combat.choose("john", { id: "rocket", targetHex: { col: 5, row: 1 } }).ok, true);
+  for (let i = 0; i < 400 && combat.state.pending?.step !== "attack-exertion"; i++) {
+    const p = combat.state.pending;
+    if (p?.type === "decision") combat.hold(p.unitId); else combat.advance(0.05);
+  }
+  const item = unit.character.items.find((i) => i.weapon === "two-way-grenade-rifle");
+  assert.equal(item.mag2, 0, "the grenade is fired");
+  assert.equal(item.mag, 30, "the rifle's magazine is untouched");
+  assert.equal(combat.handsUsed(unit), 2, "the rifle is in both hands now");
+});

@@ -147,6 +147,7 @@ const GUNS = [
   ["briefcase-smg", "Briefcase SMG", "The spy's favorite.", ["Black", "Brown"], 260, 48 * HOUR],
   ["takedown-rifle", "Takedown Rifle", "Smuggle a rifle anywhere.", ["Black", "Tan"], 520, 48 * HOUR],
   ["lemat-grapeshot", "LeMat Grapeshot", "A revolver with an emergency shotgun.", ["Silver", "Brown"], 300, 48 * HOUR],
+  ["two-way-grenade-rifle", "Two-Way Grenade Rifle", "A rifle with an answer to crowds.", ["Black", "Camo"], 1400, 72 * HOUR],
   ["masterwork-nodachi", "Masterwork Nodachi", "The swordsman's end-game blade.", ["Black", "Red", "White"], 2800, 7 * DAY],
   ["chicago-typewriter", "Chicago Typewriter", "Controls a whole hallway.", ["Black", "Brown"], 380, 48 * HOUR],
   ["light-machine-gun", "Light Machine Gun", "Holds a corridor alone.", ["Black", "Camo", "Tan"], 1200, 72 * HOUR],
@@ -217,6 +218,8 @@ const AMMO_BOXES = [
   ["ammo-snp", "SNP", 5, 20, HOUR],
   ["ammo-hvy", "HVY", 30, 25, HOUR],
   ["ammo-ful", "FUL", 20, 15, HOUR],
+  // 40 mm grenades for the Two-Way Grenade Rifle (Claude Code's price: 50 each).
+  ["ammo-gl", "GL", 3, 150, HOUR],
   ["ammo-rkt", "RKT", 1, 250, DAY],
   // Mech rockets (Claude Code's suggestion, 2026-11-29): 80 Karma each.
   ["ammo-mrk", "MRK", 1, 80, DAY],
