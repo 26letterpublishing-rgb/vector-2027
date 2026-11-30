@@ -1,0 +1,130 @@
+// Phase 3 weapons (2026-11-29): the strange and really powerful ones.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Combat } from "../public/js/engine/combat.js";
+import { makeDuelFighter, gunTiming } from "../public/js/engine/rules.js";
+import { createBoard } from "../public/js/engine/hexgrid.js";
+import { WEAPONS } from "../public/js/engine/config.js";
+import { placeOrder, deliverDue } from "../public/js/engine/shop.js";
+
+function give(c, lines) {
+  c.karma = 1e6;
+  placeOrder(c, lines, 0);
+  deliverDue(c, 1e12);
+}
+function setup({ weapon, ammo, john = { col: 1, row: 1 }, op = { col: 2, row: 1 }, rating = 4, rng = () => 0.5, extra = [] } = {}) {
+  const board = createBoard({ cols: 20, rows: 6 });
+  const fighters = [makeDuelFighter({ id: "john", name: "John", team: "pc", rating }), makeDuelFighter({ id: "op", name: "OP", team: "npc", rating: 1 })];
+  for (const [id, hex] of extra) fighters.push(makeDuelFighter({ id, name: id.toUpperCase(), team: "npc", rating: 1 }));
+  if (weapon) give(fighters[0], [{ id: weapon, qty: 1 }, ...(ammo ? [{ id: ammo, qty: 3 }] : [])]);
+  const combat = new Combat({ board, fighters, rng, freeForAll: true });
+  combat.place("john", john);
+  combat.place("op", op);
+  for (const [id, hex] of extra) combat.place(id, hex);
+  combat.begin();
+  return { combat, john: fighters[0] };
+}
+function untilJohn(combat, limit = 400) {
+  for (let t = 0; t < limit; t += 0.05) {
+    const p = combat.state.pending;
+    if (p?.type === "decision" && p.unitId !== "john") { combat.hold(p.unitId); continue; }
+    if (p) return p;
+    combat.advance(0.05);
+  }
+  return combat.state.pending;
+}
+const profile = (id, opts, rating = 3) => {
+  const { combat, john } = setup({ rating });
+  return combat.gunProfile(john, WEAPONS[id], opts);
+};
+
+test("Sovereign Auto-Mag: two shots a Fire Gun; below DEX 6 −3", () => {
+  assert.equal(profile("sovereign-auto-mag", { distance: 2 }, 3).mods.WEAK, -3);
+  assert.equal(profile("sovereign-auto-mag", { distance: 2 }, 6).mods.WEAK, undefined);
+  const { combat } = setup({ weapon: "sovereign-auto-mag", ammo: "ammo-pst" });
+  untilJohn(combat);
+  assert.equal(combat.choose("john", { id: "fire", targetId: "op" }).ok, true);
+  assert.equal(combat.unit("john").action.bursts, 2);
+});
+
+test("Swarm Smart-SMG needs Computers 2; Tempest splits among 3 and overheats", () => {
+  assert.equal(profile("swarm-smart-smg", { distance: 2 }).mods.SKILL, -4);
+  const { combat } = setup({ weapon: "tempest-smg", ammo: "ammo-smg", extra: [["b", { col: 3, row: 1 }], ["c", { col: 4, row: 1 }]] });
+  untilJohn(combat);
+  const unit = combat.unit("john");
+  assert.equal(combat.choose("john", { id: "fire", targetId: "op", auto: true, targetIds: ["op", "b", "c"] }).ok, true);
+  assert.deepEqual(unit.action.burstTargets, ["op", "b", "c", "op"]);
+  unit.lastAutoUid = unit.action.gunUid;
+  assert.equal(combat.firePlan(unit, { targetId: "op", auto: true }).ok, false, "overheated: no Full Auto next");
+});
+
+test("Cerberus: three barrels, three hits, up close", () => {
+  const p = profile("cerberus-triple-barrel", { distance: 1, both: true });
+  assert.equal(p.splitHits, 3);
+  assert.deepEqual(p.damageDice, [8, 8, 8, 8, 8, 8, 8, 8, 8]);
+});
+
+test("Lock-Step: the first 2 Aims cost no time; Featherweight breaks on a critical fail", () => {
+  const c = makeDuelFighter({ id: "a", name: "A", team: "pc", rating: 5 });
+  const plain = gunTiming(c, WEAPONS["lock-step-smartgun"], {}).preparation.seconds;
+  assert.equal(gunTiming(c, WEAPONS["lock-step-smartgun"], { aims: 2 }).preparation.seconds, plain);
+  assert.ok(gunTiming(c, WEAPONS["lock-step-smartgun"], { aims: 3 }).preparation.seconds > plain);
+  assert.equal(WEAPONS["featherweight-magnum"].fragile, true);
+  const { combat } = setup({ weapon: "featherweight-magnum", ammo: "ammo-pst" });
+  const unit = combat.unit("john");
+  const g = combat.guns(unit)[0];
+  g.item.broken = true;
+  assert.equal(combat.canFire(unit, g), false, "broken until repaired");
+});
+
+test("Gambler's Revolver: a 1 misfires", () => {
+  const { combat } = setup({ weapon: "gamblers-revolver", ammo: "ammo-rev", rng: () => 0 });
+  untilJohn(combat);
+  combat.choose("john", { id: "fire", targetId: "op" });
+  const before = combat.guns(combat.unit("john"))[0].mag;
+  for (let i = 0; i < 400 && !combat.state.log.some((l) => /misfire/.test(l.text || "")); i++) {
+    const p = combat.state.pending;
+    if (p?.type === "decision") combat.hold(p.unitId); else combat.advance(0.05);
+  }
+  assert.ok(combat.state.log.some((l) => /misfire/.test(l.text || "")));
+  assert.equal(combat.guns(combat.unit("john"))[0].mag, before - 1);
+});
+
+test("The Last Word: the 6th round of a full cylinder gets +3d10", () => {
+  const { combat } = setup({ weapon: "the-last-word", ammo: "ammo-rev" });
+  const g = combat.guns(combat.unit("john"))[0];
+  g.item.fired = 5;
+  untilJohn(combat);
+  combat.choose("john", { id: "fire", targetId: "op" });
+  for (let i = 0; i < 400 && combat.state.pending?.step !== "attack-exertion"; i++) {
+    const p = combat.state.pending;
+    if (p?.type === "decision") combat.hold(p.unitId); else combat.advance(0.05);
+  }
+  assert.deepEqual(combat.state.pending.profile.damageDice, [10, 10, 10, 10, 10]);
+});
+
+test("Family Heirloom: one free To-Hit reroll a fight", () => {
+  const { combat } = setup({ weapon: "family-heirloom", ammo: "ammo-hnt" });
+  untilJohn(combat);
+  combat.choose("john", { id: "fire", targetId: "op" });
+  for (let i = 0; i < 400 && combat.state.pending?.step !== "attack-roll"; i++) {
+    const p = combat.state.pending;
+    if (p?.type === "decision") combat.hold(p.unitId);
+    else if (p?.step === "attack-exertion") combat.chooseExertion(false);
+    else combat.advance(0.05);
+  }
+  assert.equal(combat.luckyAvailable("john"), true);
+  assert.equal(combat.useLucky("john").ok, true);
+  assert.equal(combat.luckyAvailable("john"), false);
+});
+
+test("Masterwork Nodachi: reach 2, Iaido +3 and no draw time", () => {
+  const { combat } = setup({ weapon: "masterwork-nodachi", op: { col: 3, row: 1 } });
+  untilJohn(combat);
+  const slash = combat.availableActions("john").find((a) => a.id === "slash");
+  assert.ok(slash.targets.includes("op"), "2 hexes away is in reach");
+  const plan = combat.slashPlan(combat.unit("john"), { targetId: "op", twoHanded: true });
+  assert.equal(plan.iaido, true);
+  assert.equal(plan.profile.mods.IAIDO, 3);
+  assert.ok(!plan.timing.preparation.causes.some((c) => /Draw/.test(c)));
+});

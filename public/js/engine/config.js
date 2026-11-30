@@ -173,6 +173,8 @@ export const ATTACHMENT_FITS = {
   "hunting-rifle-3006": [S, E], "big-game-458": [S, SC], "lever-action-4570": [S, SC], "varmint-rifle": [S, SC, E], "elk-hunter": [S, SC, E], "ghillie-stalker": [E],
   "hand-cannon": [SC], "big-iron": [SC], "anti-materiel-50": [T, SC], "squad-automatic": [T, E],
   "thunderclap-50": [T], "lance-rail-sniper": [T], "light-machine-gun": [T],
+  "heavy-top-sniper": [T, S, E], "sovereign-auto-mag": [S, SC], "twin-fang": [T, S], "tempest-smg": [S, E], "swarm-smart-smg": [S, E],
+  "lock-step-smartgun": [S, E], "featherweight-magnum": [SC], "family-heirloom": [S, SC],
   "longbow-sniper": [T, S, E], "rattler-semi-auto": [T, S, E], "nightjar-suppressed": [T, E], "old-faithful": [T, S, E], "shortstop-bullpup": [T, S, E],
 };
 // A gun with its attachments on: a copy of its stats, changed.
@@ -636,6 +638,65 @@ export const WEAPONS = {
     type: "Heavy", ammo: "HVY", toHit: -2, range: 8, aimBonus: 2, damageDice: [10, 10, 10, 10, 10], magazine: 1,
     leavesProne: true, reloadFactor: 2.5, phases: PISTOL_PHASES(5, 2, 5),
     special: "One Shot: the biggest single hit of any carried gun. Firing it always leaves you prone. 15 s reload.",
+  }),
+  // ---- Phase 3, batch A (2026-11-29) ----
+  "heavy-top-sniper": gun("heavy-top-sniper", "Heavy Top Sniper", {
+    type: "Sniper Rifle", ammo: "SNP", toHit: -20, range: 30, minRange: 5, aimBonus: 4, damageDice: [10, 10, 10, 10], magazine: 6,
+    proneToHit: 5, leavesProne: true, phases: PISTOL_PHASES(6, 0.5, 5),
+    special: "Jason's extreme sniper. Prone +5. −5 within 5 hexes. Firing leaves you prone. With 4 Aims, prone and a Tripod: +6 To-Hit for 4d10 a shot.",
+  }),
+  "sovereign-auto-mag": pistol("sovereign-auto-mag", "Sovereign Auto-Mag", {
+    type: "Pistol", toHit: 1, range: 7, aimBonus: 2, damageDice: [8, 8, 8], magazine: 8, twoHandBonus: 2,
+    volley: { bursts: 2, rounds: 1 }, minAttr: { attr: "DEX", rating: 6, toHit: -3 }, phases: PISTOL_PHASES(2, 1, 1),
+    special: "Double Tap: every Fire Gun fires 2 rounds, each its own To-Hit and its own hit. Below DEX 6 it kicks too hard: −3 To-Hit.",
+  }),
+  "twin-fang": gun("twin-fang", "Twin Fang", {
+    type: "Sniper Rifle", strange: true, ammo: "SNP", toHit: -7, range: 16, minRange: 3, aimBonus: 4, damageDice: [12, 12], magazine: 4,
+    volley: { bursts: 2, rounds: 1 }, proneToHit: 3, leavesProne: true, phases: PISTOL_PHASES(7, 1, 4),
+    special: "Twin Barrels: two shots in one, each its own To-Hit. Prone +3. −5 within 3 hexes. Firing leaves you prone.",
+  }),
+  "tempest-smg": gun("tempest-smg", "Tempest SMG", {
+    type: "SMG", ammo: "SMG", toHit: 1, range: 5, aimBonus: 1, damageDice: [8], magazine: 60,
+    auto: { bursts: 4, rounds: 5, recoveryFactor: 3 }, split: 3, walking: true, overheatLock: true, phases: PISTOL_PHASES(2, 0.5, 1),
+    special: "Walking Fire: Full Auto, 4 bursts of 5 split among up to 3 targets in one 60° cone; every burst that hits gives the next +1 To-Hit. Overheats: no Full Auto on your next action.",
+  }),
+  "swarm-smart-smg": gun("swarm-smart-smg", "Swarm Smart-SMG", {
+    type: "SMG", strange: true, ammo: "SMG", toHit: 2, range: 5, aimBonus: 2, damageDice: [4], magazine: 40,
+    auto: { bursts: 3, rounds: 4, recoveryFactor: 3 }, split: 3, needSkill: { skill: "Computers", level: 2, toHit: -4 }, phases: PISTOL_PHASES(2, 0.5, 1),
+    special: "Target Splitting: Full Auto, 3 bursts of 4 split among up to 3 targets in one 60° cone (3 targets one each · 2 targets 1st, 2nd, 1st). Needs Computers 2, or −4 To-Hit.",
+  }),
+  "cerberus-triple-barrel": gun("cerberus-triple-barrel", "Cerberus Triple-Barrel", {
+    type: "Shotgun", strange: true, ammo: "SHL", toHit: 0, range: 0, aimBonus: 0, spread: SHOTGUN_SPREAD, damageDice: SHOTGUN_SPREAD[0].dice, magazine: 3,
+    both: { count: 3, toHit: 0, maxDistance: 1 }, proneBelowSTR: 6, phases: PISTOL_PHASES(3, 1, 3),
+    special: `${SPREAD_TEXT} Three Barrels: all three shells at once (same hex or 1 away), the spread damage three times. Below STR 6 the recoil knocks you prone.`,
+  }),
+  "the-last-word": pistol("the-last-word", "The Last Word", {
+    type: "Revolver", ammo: "REV", oneAtATime: true, toHit: 2, range: 8, aimBonus: 3, damageDice: [10, 10], magazine: 6, twoHandBonus: 2,
+    finalRound: [10, 10, 10], reloadFactor: 5, phases: PISTOL_PHASES(3, 1, 2),
+    special: "Final Round: the 6th round of a full cylinder deals +3d10. Reloads one round at a time.",
+  }),
+  "gamblers-revolver": pistol("gamblers-revolver", "Gambler's Revolver", {
+    type: "Revolver", strange: true, ammo: "REV", oneAtATime: true, toHit: 0, range: 5, aimBonus: 1, damageDice: [8], magazine: 6, twoHandBonus: 2,
+    gamble: { lucky: 1.25 }, reloadFactor: 5, phases: PISTOL_PHASES(3, 1, 2),
+    special: "Lucky Chamber: a d6 with every shot. 6: ×1.25 damage. 1: misfire, no shot, the round is lost.",
+  }),
+  "lock-step-smartgun": pistol("lock-step-smartgun", "Lock-Step Smartgun", {
+    type: "Pistol", strange: true, toHit: 3, range: 6, aimBonus: 3, damageDice: [6], magazine: 12, twoHandBonus: 1,
+    freeAims: 2, jam: "double1", phases: PISTOL_PHASES(2.5, 1, 1),
+    special: "Self-Aiming: the first 2 Aims add no time. Glitch: if both kept To-Hit dice show 1 it locks up: Reload to reboot it.",
+  }),
+  "featherweight-magnum": pistol("featherweight-magnum", "Featherweight Magnum", {
+    type: "Pistol", toHit: -1, range: 6, aimBonus: 2, damageDice: [6, 6], magazine: 6,
+    fragile: true, phases: PISTOL_PHASES(2, 1, 1),
+    special: "Recoil-Free: no one-hand penalty on a big-bore gun. Fragile: a critical fail breaks it until repaired.",
+  }),
+  "family-heirloom": gun("family-heirloom", "Family Heirloom", {
+    type: "Hunting Rifle", ammo: "HNT", toHit: -1, range: 10, aimBonus: 2, damageDice: [8, 8], magazine: 1,
+    lucky: true, phases: PISTOL_PHASES(4, 1, 2), special: "Lucky: once per fight, reroll one To-Hit for free. Single shot.",
+  }),
+  "masterwork-nodachi": blade("masterwork-nodachi", "Masterwork Nodachi", {
+    type: "Melee", hands: 2, carry: "back", toHit: 2, reach: 2, damageDice: [12, 12, 12, 12], iaido: 3, recoveryDodge: -2, phases: MELEE_PHASES(2, 0.5, 3),
+    special: "Long Reach: hits 2 hexes away. Iaido: drawing and striking in the same Slash costs no draw time and gets +3 To-Hit. Two hands only; −2 Dodge during its Recovery.",
   }),
   machete: blade("machete", "Machete", {
     type: "Melee", toHit: 1, damageDice: [6, 6], critExtra: 1.5, disarmResist: 5, phases: MELEE_PHASES(1, 0.5, 2),

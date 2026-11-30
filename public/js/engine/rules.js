@@ -242,7 +242,8 @@ export function gunTiming(character, weapon, { aims = 0, draw = false, reload = 
     const one = phaseSeconds(spec.base, attribute, skill);
     timing[phase] = { seconds: one, base: spec.base, reduction: spec.base - one, causes: [`${spec.attribute} ${attribute}`, `${spec.skill} ${skill}`] };
   }
-  const a = Math.min(GUN_RULES.maxAims, Math.max(0, Math.floor(aims) || 0));
+  // Self-Aiming (Lock-Step Smartgun): the first Aims cost no time.
+  const a = Math.max(0, Math.min(GUN_RULES.maxAims, Math.max(0, Math.floor(aims) || 0)) - (weapon.freeAims || 0));
   if (a) {
     const each = aimSecondsFor(character);
     timing.preparation.seconds += a * each;

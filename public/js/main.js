@@ -403,6 +403,8 @@ function handleIntent(seat, { action, args = {} }) {
     // Custom Strikes: a phone saved or deleted one of its moves.
     if (!ownsAbility(combat.unit(seat)?.character, "custom-strikes")) error = "You don't have Custom Strikes.";
     else setCustomStrikes(seat, Array.isArray(args.list) ? args.list : []);
+  } else if (action === "useLucky") {
+    error = answer(combat.useLucky(seat));
   } else if (action === "spendReverence") {
     error = answer(combat.spendReverence(seat));
   } else if (action === "atbColor") {
@@ -498,13 +500,17 @@ export function maybeStartRoll() {
       $("diceRollTitle").textContent = `${spec.purpose} ${total ?? ""}`;
     },
     onSettled: (results) => {
-      if (!canReroll()) { roller.stop(); finish(results); return; }
+      // Lucky (Family Heirloom): a free To-Hit reroll once per fight.
+      const lucky = combat.luckyAvailable(spec.roller);
+      if (!canReroll() && !lucky) { roller.stop(); finish(results); return; }
       showRollConfirm({
         host: $("diceRollActions"),
         total: combat.rollPreview(results),
         label: spec.damage ? "Rolled damage" : spec.purpose,
-        reverence: reverence(),
+        reverence: canReroll() ? reverence() : null,
         cost: cost(),
+        lucky,
+        onLucky: () => { const r = combat.useLucky(spec.roller); if (r?.ok !== false) throwDice(); },
         onConfirm: () => { roller.stop(); finish(results); },
         onReroll: () => {
           const n = cost();
@@ -2097,6 +2103,7 @@ async function startGuest(name) {
   combat.answerSidestep = (hex = null) => answered("answerSidestep", { hex });
   combat.submitRoll = (results) => send("submitRoll", { results });
   combat.spendReverence = (unitId) => send("spendReverence", { unitId });
+  combat.useLucky = (unitId) => { const u = combat.unit(unitId); if (u) u.luckyUsed = true; return send("useLucky", { unitId }); };
   combat.place = () => false;
   guest.connect();
   setView(PC_IDS[0]);
