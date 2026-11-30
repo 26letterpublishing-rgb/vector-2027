@@ -2177,10 +2177,8 @@ async function startGuest(name) {
     },
     onEncounter: () => { app.lobbyRoom = true; if (!app.fightLive) combat.log("The GM is starting a fight…", { kind: "system" }); },
     onPurchased: (msg) => { if (app.purchase) app.purchase.result = msg; celebratePurchase(); },
-    onMilestoneDone: (msg) => queueCard((done) => {
-      showNotice(`Milestone ${msg.n} reward`, msg.text === `+${msg.n} XP` ? `You took ${msg.text}. Spend it on the Stats tab of your character sheet.` : `You gained ${msg.text}. It's on your Abilities tab and works from your next roll.`, "#ffcf42", lobbyClient?.character?.name || "");
-      done();
-    }),
+    // No "Milestone N reward" notice after picking (Jason, 2026-11-30: "we don't
+    // need these"): the player just chose it on the Milestone card.
     // A character loaded from a file: the GM accepted (it arrives with the
     // next lobby update) or declined.
     // Cart Mart: the GM's computer booked the order / said no / a drone landed.
