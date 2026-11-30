@@ -2910,8 +2910,8 @@ for a character of INT1 ... deal with this later."
     clicked (the text fades out after 2 lines, hinting there's more).
   - Unlocks by INT: Move Speed text and Exertion at INT 3; Decision speed
     and Command Window at INT 4; all the HP text at INT 5.
-- **Actions tab** (Jason called it Abilities; his screenshot is the Actions
-  tab's "Other actions" box):
+- **Abilities tab** (its "Other actions" box; inside the code the tab is
+  called "actions", fight/actionstab.js):
   - Only Move shows for a starting character, with its own stopwatch graphic.
   - Hold unlocks after the first Milestone, with its own unlock card.
   - The Abilities box doesn't show until the character has an Ability.
