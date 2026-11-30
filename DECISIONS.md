@@ -3415,3 +3415,6 @@ rerolls still work.
 
 ## Unlock cards use 16-bit pictures too (2026-11-30)
 Jason: "i meant i wanted all 'cards' icons to use the 16 bit graphics format". The HOLD, TACKLE, PRONE, AIMING and INSIGHT UNLOCKED! cards show a greyscale PNG from `assets/icons/` (`unlock-hold`, `unlock-tackle`, `unlock-prone`, `unlock-aiming`, `unlock-insight`), tinted in the card's colour like the Ability icons (`cardIcon` in abilityicons.js). Until a picture exists the card keeps its drawing. The Attribute and Exertion cards (spinning 3D dice) and the Reverence card (its meter) have no icon to replace. The list for Codex is in `Ability Icons/Ability Icon List for Codex.md`.
+
+## Rainbow sheen = one colour, rainbow sweep every 3 seconds (2026-11-30)
+Jason: "Graphics should look like one primary color, and every 3 seconds animate with the rainbow effect." Every Ability icon is tinted one colour (its Attribute's, or the Class/Race colour for Abilities with no Attribute), in the Abilities tab, Level Up Endless and the gumball balls too. On Milestone cards, an Ability with no Attribute gets the sheen: every 3 seconds a rainbow band sweeps across the icon, then it rests in its colour.

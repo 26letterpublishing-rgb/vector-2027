@@ -673,11 +673,13 @@ body.reduced .karma-value { animation: none; }
 /* Rainbow sheen (Milestone cards, no Attribute): the rainbow drifts round
    every 3 seconds and a white glint sweeps across once per loop. */
 .ab-sheen { -webkit-mask-position: center; mask-position: center; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
-.ab-sheen .ab-icon-img { animation: abRainbow 3s linear infinite; }
-.ab-sheen::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, .9) 50%, transparent 62%) 0 0 / 250% 100% no-repeat; mix-blend-mode: screen; animation: abSheen 3s ease-in-out infinite; }
-@keyframes abRainbow { to { filter: hue-rotate(360deg); } }
-@keyframes abSheen { 0%, 60% { background-position: 150% 0; } 100% { background-position: -150% 0; } }
-@media (prefers-reduced-motion: reduce) { .ab-sheen .ab-icon-img, .ab-sheen::after { animation: none; } }
+/* Every 3 seconds a rainbow band sweeps across the one-colour icon (it
+   recolours, keeping the light and dark shades), then it rests. */
+.ab-sheen::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 34%, #ef4444 38%, #f97316 42%, #facc15 46%, #22c55e 50%, #3b82f6 54%, #a855f7 58%, #ec4899 62%, transparent 66%) 0 0 / 300% 100% no-repeat;
+  mix-blend-mode: color; animation: abSheen 3s ease-in-out infinite; }
+@keyframes abSheen { 0%, 55% { background-position: 100% 0; } 100% { background-position: 0% 0; } }
+@media (prefers-reduced-motion: reduce) { .ab-sheen::after { animation: none; opacity: 0; } }
 .endless-ball-icon .ab-icon { width: 22px; height: 22px; }
 /* Rest */
 .rest-btn { margin-top: 8px; font-size: 11px; padding: 3px 12px; border-color: rgba(125, 211, 252, .55); color: #bae6fd; }

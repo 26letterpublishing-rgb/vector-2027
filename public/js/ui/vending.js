@@ -100,7 +100,7 @@ function ballSkin(id) {
     }
     texture.needsUpdate = true;
   };
-  if (png) tintPicture(png, info.attr ? ballColor(id) : "Rainbow").then((url) => { img.src = url; }).catch(() => { img.src = png; });
+  if (png) tintPicture(png, ballColor(id)).then((url) => { img.src = url; }).catch(() => { img.src = png; });
   else img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   skinCache.set(id, texture);
   return texture;

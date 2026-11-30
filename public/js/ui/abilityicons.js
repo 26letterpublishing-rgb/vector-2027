@@ -105,7 +105,10 @@ export function abilityIconURL(kind) {
 export function abilityIcon(kind, { color = null, rainbow = false, sheen = false } = {}) {
   const url = abilityIconURL(kind);
   if (!url) return ICONS[kind];
-  const img = tintedImageHTML(url, rainbow ? "Rainbow" : color, "ab-icon-img");
+  // Jason (2026-11-30): "Graphics should look like one primary color, and
+  // every 3 seconds animate with the rainbow effect": always one colour; the
+  // rainbow only sweeps across it (the sheen, Milestone cards).
+  const img = tintedImageHTML(url, color || "#f1f5f9", "ab-icon-img");
   const glint = sheen && rainbow;
   return `<span class="ab-icon${glint ? " ab-sheen" : ""}"${glint ? ` style="-webkit-mask-image:url('${url}');mask-image:url('${url}')"` : ""} aria-hidden="true">${img}</span>`;
 }
