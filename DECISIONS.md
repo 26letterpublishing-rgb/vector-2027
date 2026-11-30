@@ -2983,14 +2983,17 @@ will be able to request a rest. That will add an inbox notification with
   at Rating 1, so they have no Exertion unless their Rating is raised.
   Rules in engine/rest.js (REST_RULES).
 
-## Energy and Energy 2 (2026-11-29, Jason)
+## Energy and Energy II (2026-11-29, Jason)
 Two universal Abilities; Jason renamed "Energy 1" to "Energy".
 | Ability | Balls | Effect |
 |---|---|---|
 | Energy | WIL 4: 1 · 5: 2 · 6: 4 · 7: 8 + Self-Control 1: 1 + Athletics 1: 1 + Brawn 1: 1 | +1 Max Exertion |
-| Energy 2 (needs Energy) | WIL 5: 1 · 6: 2 · 7: 4 · 8: 8 + Self-Control 2: 1 + Athletics 2: 1 + Brawn 2: 1 | +1 Max Exertion |
+| Energy II (needs Energy) | WIL 5: 1 · 6: 2 · 7: 4 · 8: 8 + Self-Control 2: 1 + Athletics 2: 1 + Brawn 2: 1 | +1 Max Exertion |
 - The ball tables keep their top value above the last level listed (WIL 9
-  still gives Energy 2 its 8 balls), like every other Ability.
+  still gives Energy II its 8 balls), like every other Ability.
 - The new point can be used at once (it doesn't wait for a rest).
 - Neither is in the draw until the character has found Willpower (Jason:
   "Wait for Willpower"), even with the Skills that give it balls.
+- Abilities with levels use Roman numerals (Jason, 2026-11-29): Energy II,
+  like Quick Aim I–V and Anticipation II. The first level of Energy and
+  Anticipation has no numeral.

@@ -29,7 +29,7 @@ export function hpThreshold(character) {
 export function exertionMax(character) {
   const wil = character.attributes.WIL;
   if (!wil || !wil.visible) return 0;
-  // Energy and Energy 2 (Abilities): +1 each. (Checked by id here: rules.js
+  // Energy and Energy II (Abilities): +1 each. (Checked by id here: rules.js
   // can't import abilities.js, which imports it.)
   const owns = (id) => (character.abilities || []).some((a) => (a.id || a.name) === id);
   const energy = (owns("energy") ? 1 : 0) + (owns("energy-2") ? 1 : 0);

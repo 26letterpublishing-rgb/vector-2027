@@ -142,8 +142,8 @@ Object.assign(SKILL_ABILITIES, {
     text: "After you Dodge an attack, you may hop 1 hex in any direction at once. Your stopwatch and action carry on.",
   },
 });
-// Energy and Energy 2 (Jason, 2026-11-29; "Energy 1" renamed "Energy"):
-// +1 Max Exertion each (rules.js exertionMax). Energy 2 needs Energy.
+// Energy and Energy II (Jason, 2026-11-29; "Energy 1" renamed "Energy"):
+// +1 Max Exertion each (rules.js exertionMax). Energy II needs Energy.
 SKILL_ABILITIES.energy = {
   title: "Energy", attr: "WIL", requires: {},
   // Not in the draw until Willpower (and so Exertion) is found (Jason: "Wait for Willpower").
@@ -152,7 +152,7 @@ SKILL_ABILITIES.energy = {
   text: "Gain +1 Max Exertion.",
 };
 SKILL_ABILITIES["energy-2"] = {
-  title: "Energy 2", attr: "WIL", requires: {},
+  title: "Energy II", attr: "WIL", requires: {},
   needs: (c) => ownsAbility(c, "energy") && Boolean(c?.attributes?.WIL?.visible), needsText: "Energy",
   sources: [{ rating: "WIL", balls: { 5: 1, 6: 2, 7: 4, 8: 8 } }, { skill: "Self-Control", balls: { 2: 1 } }, { skill: "Athletics", balls: { 2: 1 } }, { skill: "Brawn", balls: { 2: 1 } }],
   text: "Gain another +1 Max Exertion.",
