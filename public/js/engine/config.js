@@ -113,7 +113,7 @@ export const ACTIONS = {
 export const AMMO = {
   PST: "Pistol Ammo", REV: "Revolver Ammo", SMG: "SMG Ammo", SHL: "Shotgun Shells",
   RFL: "Rifle Ammo", HNT: "Hunting Rifle Ammo", HVY: "Heavy Ammo", SNP: "Sniper Rifle Ammo",
-  RKT: "Rockets", MRK: "Mech Rockets",
+  RKT: "Rockets", MRK: "Mech Rockets", FUL: "Fuel Canisters",
 };
 
 export const GUN_RULES = {
@@ -745,6 +745,42 @@ export const WEAPONS = {
     type: "Melee", strange: true, hands: 2, carry: "back", toHit: -2, damageDice: [12, 12, 12, 12, 12], shockwave: 0.5, electric: true, needSTR: 8, moveMod: -2,
     phases: MELEE_PHASES(3, 1, 4),
     special: "Shockwave: a hit also deals half damage (same roll) to everyone else within 1 hex of the target and pushes them 1 hex away. Electric. Needs STR 8. −2 Move Speed while carried.",
+  }),
+  // ---- Phase 3, batch C (2026-11-29) ----
+  // Cones: everyone in a 60° cone toward the target, one roll (the Minigun's cone).
+  "punt-gun": gun("punt-gun", "Punt Gun", {
+    type: "Shotgun", strange: true, ammo: "SHL", toHit: 0, range: 0, aimBonus: 0, damageDice: [12, 12, 12, 12, 12, 12], magazine: 1,
+    cone: { hexes: 4, degrees: 60 }, reloadFactor: 20 / 6, phases: PISTOL_PHASES(6, 2, 6),
+    special: "Cone: hits everyone in a 60° cone up to 4 hexes away with one roll (each Dodges on their own). One shell; 20 s to reload.",
+  }),
+  flamethrower: gun("flamethrower", "Flamethrower", {
+    type: "Heavy", strange: true, ammo: "FUL", toHit: 2, range: 0, aimBonus: 0, damageDice: [10, 10], magazine: 20,
+    cone: { hexes: 3, degrees: 60 }, fire: true, tankBurst: 5, reloadFactor: 2, phases: PISTOL_PHASES(3, 1, 2),
+    special: "Cone: everyone in a 60° cone up to 3 hexes, one damage roll, each Dodges. Fire Element. Any critical hit against you hits the tank: you're set On Fire at Intensity 5.",
+  }),
+  // A straight line, and every wall in it.
+  "prototype-railgun": gun("prototype-railgun", "Prototype Railgun", {
+    type: "Rifle", strange: true, ammo: "RFL", toHit: 2, range: 15, aimBonus: 3, damageDice: [12, 12], magazine: 3,
+    piercing: true, throughWalls: true, railLine: true, roundsPerShot: 3, reloadFactor: 2, phases: PISTOL_PHASES(10, 1, 3),
+    special: "Piercing. Hits everyone in a straight line (one roll) and blows a hole in every wall and door along it. 10 s charge; uses 3 rounds a shot.",
+  }),
+  // Fired at a hex like a small rocket.
+  "skyshot-flak-gun": gun("skyshot-flak-gun", "Skyshot Flak Gun", {
+    type: "Heavy", ammo: "HVY", toHit: -2, range: 12, aimBonus: 2, damageDice: [10], magazine: 8,
+    splash: { shares: [1] }, noBreach: true, minHex: 3, phases: PISTOL_PHASES(4, 1, 2),
+    special: "Airburst: aimed at a hex; hits everyone on that hex (no Dodge, like a small rocket). Can't hit anything within 2 hexes of you.",
+  }),
+  "homing-launcher": {
+    id: "homing-launcher", name: "Homing Launcher", type: "Rocket Launcher", strange: true, kind: "gun", carry: "back", hands: 2, oneHandMod: 0, twoHandBonus: 0,
+    toHit: 0, range: 5, aimBonus: 1, damageDice: [12, 12, 12, 12], damageAttribute: "PER", ammo: "RKT", magazine: 1,
+    splash: { shares: [1, 0.75, 0.5, 0.25] }, lockOn: { dodge: -4, speed: 0.5 }, skill: "Ordnance", phases: PISTOL_PHASES(12, 3, 5, "Ordnance"),
+    special: "Lock-On: tap a hex with a person on it. They may Dodge at −4; if not, the rocket follows them and explodes on them. It flies at half speed.",
+  },
+  // Breaching rounds.
+  "door-kicker": gun("door-kicker", "Door Kicker", {
+    type: "Shotgun", strange: true, ammo: "SHL", toHit: -2, range: 0, aimBonus: 0, magazine: 4,
+    spread: [{ dice: [8, 8, 8], toHit: 0 }, { dice: [8], toHit: 0 }, { dice: [4], toHit: 0 }], damageDice: [8, 8, 8], breacher: true, reloadFactor: 2, phases: PISTOL_PHASES(2.5, 1, 2),
+    special: "Breaching Rounds: Breach blows open a door or a 1-hex wall section next to you. Spread: same hex 3d8, 1 away 1d8. −2 To-Hit against people.",
   }),
   machete: blade("machete", "Machete", {
     type: "Melee", toHit: 1, damageDice: [6, 6], critExtra: 1.5, disarmResist: 5, phases: MELEE_PHASES(1, 0.5, 2),

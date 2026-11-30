@@ -363,6 +363,12 @@ export function openFirePrompt(unitId) {
       node.querySelector("[data-auto-note]").textContent = `${g.auto.bursts} bursts of ${g.auto.rounds} · each its own To-Hit · no Aim${g.auto.recoveryFactor > 1 ? ` · Recovery ×${g.auto.recoveryFactor}` : ""}`;
       node.querySelector("[data-auto]").innerHTML = `<button type="button" data-fa="0" class="${pick.auto ? "" : "on"}">Single</button><button type="button" data-fa="1" class="${pick.auto ? "on" : ""}" ${g.canAuto ? "" : "disabled"}>Full Auto${g.canAuto ? "" : ` <small>needs ${g.auto.rounds} rounds</small>`}</button>`;
     } else pick.auto = false;
+    // Cones (Punt Gun, Flamethrower): drawn on the map, with who's in it.
+    const cw = WEAPONS[g.weapon];
+    if (cw?.cone && plan.ok) {
+      const len = Math.sqrt(3) * board.radius * (cw.cone.hexes + 0.5);
+      app.cone = { from: { ...unit.pos }, heading: (Math.atan2(plan.target.pos.y - unit.pos.y, plan.target.pos.x - unit.pos.x) * 180) / Math.PI, degrees: cw.cone.degrees, length: len, ok: true };
+    } else app.cone = null;
     // Suppressing Fire: everyone in the 3-hex line toward the target.
     const suppRow = node.querySelector("[data-supp-row]");
     suppRow.hidden = !g.suppress;
@@ -450,6 +456,7 @@ export function openFirePrompt(unitId) {
       + (WEAPONS[g.weapon]?.leavesProne ? line("Prone", "Firing it leaves you prone") : "")
       + (plan.heldAims ? line("Held Aim", `×${plan.heldAims} kept from your last shot at ${T.name} (no time)`) : "")
       + (g.volley ? line("Akimbo", `${g.volley.bursts} shots, each its own To-Hit; ${g.volley.rounds} round${g.volley.rounds === 1 ? "" : "s"} each`) : "")
+      + (plan.group ? line(WEAPONS[g.weapon]?.cone ? "Cone" : "Rail line", `One To-Hit and one damage roll against ${plan.group.map((id) => combat.unit(id).character.name).join(", ")}: each Dodges on their own`) : "")
       + (plan.both ? line("Both Barrels", "Two hits, each rolled on its own and meeting armor on its own") : "")
       + (plan.burst ? line("Burst", "Multipliers keep half their bonus. Misses their Dodge by 6+: 3 hits · 2-5: 2 hits · 0-1: 1 hit") : "")
       + `<div class="note">The shot fires ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s after you commit. You'll roll To-Hit then (and can spend Exertion).</div>`;

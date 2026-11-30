@@ -193,3 +193,36 @@ test("melee: Ground Pound shares one roll; Chainsaw fuel; Electro-Staff stuns; R
   holder.facing = 180;
   assert.equal(r.combat.riotShield(holder, foe), null, "behind");
 });
+
+test("cones, the rail line, airburst minimum, Homing lock-on, Breach", async () => {
+  // Punt Gun: everyone in the 60° cone within 4 hexes, one roll.
+  const p = setup({ weapon: "punt-gun", ammo: "ammo-shl", john: { col: 1, row: 2 }, op: { col: 3, row: 2 }, extra: [["b", { col: 4, row: 2 }], ["side", { col: 1, row: 5 }], ["far", { col: 9, row: 2 }]] });
+  untilJohn(p.combat);
+  const plan = p.combat.firePlan(p.combat.unit("john"), { targetId: "op" });
+  assert.equal(plan.error, undefined);
+  assert.deepEqual(plan.group.sort(), ["b", "op"], "in the cone; not the one beside you or too far");
+  assert.equal(p.combat.choose("john", { id: "fire", targetId: "op" }).ok, true);
+  assert.equal(p.combat.unit("john").action.shared, true);
+  // Railgun: the whole line.
+  const r = setup({ weapon: "prototype-railgun", ammo: "ammo-rfl", john: { col: 1, row: 2 }, op: { col: 3, row: 2 }, rating: 6, extra: [["b", { col: 7, row: 2 }], ["c", { col: 5, row: 4 }]] });
+  untilJohn(r.combat);
+  assert.deepEqual(r.combat.firePlan(r.combat.unit("john"), { targetId: "op" }).group, ["op", "b"]);
+  // Skyshot: nothing within 2 hexes.
+  const s = setup({ weapon: "skyshot-flak-gun", ammo: "ammo-hvy", rating: 5 });
+  untilJohn(s.combat);
+  assert.equal(s.combat.rocketPlan(s.combat.unit("john"), { targetHex: { col: 3, row: 1 } }).ok, false);
+  assert.equal(s.combat.rocketPlan(s.combat.unit("john"), { targetHex: { col: 5, row: 1 } }).ok, true);
+  // Homing: must lock on to a person; they Dodge at −4.
+  const h = setup({ weapon: "homing-launcher", ammo: "ammo-rkt", op: { col: 4, row: 1 }, rating: 5 });
+  untilJohn(h.combat);
+  assert.equal(h.combat.rocketPlan(h.combat.unit("john"), { targetHex: { col: 5, row: 3 } }).ok, false, "no one there");
+  const hp = h.combat.rocketPlan(h.combat.unit("john"), { targetHex: { col: 4, row: 1 } });
+  assert.equal(hp.lockId, "op");
+  assert.equal(hp.profile.lockOn.dodge, -4);
+  // Door Kicker: Breach a hex next to you.
+  const d = setup({ weapon: "door-kicker", ammo: "ammo-shl" });
+  untilJohn(d.combat);
+  assert.ok(d.combat.availableActions("john").some((a) => a.id === "breach"));
+  assert.equal(d.combat.breachPlan(d.combat.unit("john"), { targetHex: { col: 5, row: 1 } }).ok, false, "too far");
+  assert.equal(d.combat.choose("john", { id: "breach", targetHex: { col: 2, row: 1 } }).ok, true);
+});

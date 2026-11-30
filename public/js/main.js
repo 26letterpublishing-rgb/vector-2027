@@ -22,7 +22,7 @@ import { openVendingMachine } from "./ui/vending.js";
 // Move and Sprint pick a hex the same way.
 const isMoveId = (id) => id === "move" || id === "sprint" || id === "rocket-feet";
 // Mech actions that pick a hex on the map first (Triple Rockets, a Laser Sword dash).
-const isHexPickId = (id) => id === "rocket" || id === "mech-rockets" || id === "laser-dash" || id === "throw" || id === "throw-back";
+const isHexPickId = (id) => id === "breach" || id === "rocket" || id === "mech-rockets" || id === "laser-dash" || id === "throw" || id === "throw-back";
 import { newEndless, endlessHTML, takeReward, fastForward } from "./ui/endless.js";
 import { createBoard, hexCenter, sameHex, hexDistance, clampArena, ARENA_PRESETS, ARENA_LIMITS, arenaPreset } from "./engine/hexgrid.js";
 import { HexMap } from "./ui/map.js";
@@ -332,7 +332,7 @@ function handleIntent(seat, { action, args = {} }) {
   if (action === "choose") {
     const choice = args.choice || {};
     if (args.unitId !== seat) error = "That is not your fighter.";
-    else if (!["punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod"].includes(choice.id)) error = "Unknown action.";
+    else if (!["punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach"].includes(choice.id)) error = "Unknown action.";
     else {
       const clean = { id: choice.id };
       // Mech actions (the engine re-checks everything).
@@ -358,7 +358,7 @@ function handleIntent(seat, { action, args = {} }) {
         if (Number.isInteger(choice.recId)) clean.recId = choice.recId;
         clean.cook = Math.max(0, Math.min(5, Number(choice.cook) || 0));
       }
-      if (choice.id === "rocket") {
+      if (choice.id === "rocket" || choice.id === "breach") {
         const h = choice.targetHex;
         if (h && Number.isInteger(h.col) && Number.isInteger(h.row)) clean.targetHex = { col: h.col, row: h.row };
         clean.aims = Math.max(0, Math.min(GUN_RULES.maxAims, Math.floor(Number(choice.aims) || 0)));
@@ -597,6 +597,14 @@ function onHexTap(hex) {
     return;
   }
   const p = s.pending;
+  // Breach (Door Kicker): the tapped hex's walls and doors are blown open.
+  if (app.sel?.actionId === "breach" && p?.type === "decision" && p.unitId === app.sel.unitId) {
+    const result = combat.choose(p.unitId, { id: "breach", targetHex: { col: hex.col, row: hex.row } });
+    if (!result.ok) combat.log(result.error, { kind: "warn", unitId: p.unitId });
+    else app.sel = null;
+    app.sig = "";
+    return;
+  }
   // Throw Grenade / Throw It Back: the tapped hex is where it should land.
   if ((app.sel?.actionId === "throw" || app.sel?.actionId === "throw-back") && p?.type === "decision" && p.unitId === app.sel.unitId) {
     const unit = combat.unit(p.unitId);
@@ -750,6 +758,7 @@ function renderAimCallout() {
   const text = {
     rocket: "to fire the rocket there (one you can see · the blast reaches 3 hexes)",
     throw: "to throw the grenade there (in range, one you can see)",
+    breach: "next to you: the Door Kicker blows open the walls and doors around it",
     "throw-back": "to throw it back there (half your range)",
     "mech-rockets": app.sel.destHex ? "then tap it again (Confirm) to fire 3 rockets" : "to fire 3 rockets there (each lands up to 3 hexes from it)",
     "laser-dash": "to dash there (up to 5 hexes), then pick who to strike",
@@ -1232,8 +1241,8 @@ function onActionTap(actionId) {
     app.sig = "";
     return;
   }
-  // Throw Grenade / Throw It Back: tap it, then tap the hex.
-  if (actionId === "throw" || actionId === "throw-back") {
+  // Throw Grenade / Throw It Back / Breach: tap it, then tap the hex.
+  if (actionId === "throw" || actionId === "throw-back" || actionId === "breach") {
     app.sel = { unitId, actionId, dest: null, destHex: null };
     app.sig = "";
     return;
@@ -1431,7 +1440,7 @@ function renderMap(now) {
   // stay tappable); the mini-map can be tapped to look further away.
   const picking = isMoveId(app.sel?.actionId) && p?.type === "decision" ? combat.unit(p.unitId) : null;
   const frameAll = s.status === "setup" || app.wholeArena;
-  map.render(s.units, now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll, pickAround: picking?.pos || null, openedDoors: s.openedDoors || {}, mechs: s.mechs || [], grenades: (s.rockets || []).filter((r) => r.grenade && !r.held && r.landAt != null && r.landAt <= s.time), burning: s.burning || [], cone: app.sel?.actionId === "minigun" ? app.cone || null : null });
+  map.render(s.units, now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll, pickAround: picking?.pos || null, openedDoors: s.openedDoors || {}, mechs: s.mechs || [], grenades: (s.rockets || []).filter((r) => r.grenade && !r.held && r.landAt != null && r.landAt <= s.time), burning: s.burning || [], cone: ["minigun", "fire"].includes(app.sel?.actionId) ? app.cone || null : null });
   const allBtn = $("arenaAll");
   if (allBtn) {
     const show = map.bigArena && s.status !== "setup";
