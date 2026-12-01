@@ -27,7 +27,7 @@ export const PLAYABLE_RACES = RACES.filter((r) => !NPC_ONLY_RACES.includes(r));
 // Ghosts became Trace Eraser. No mechanical effect yet; later they add to the pool of
 // Abilities offered at Milestones.
 export const CLASSES = [
-  "Drone Shepherd", "Surveillance Specialist", "Trace Eraser", "Statistics Junkies",
+  "Drone Shepherd", "Surveillance Specialist", "Trace Eraser", "Statistics Junkie",
   "Ghostwalker", "Data Auditor", "Signal Hunter", "Future Broker",
   "Overlay Tactician", "Pattern Breaker", "Chaos Engineer", "Black Courier",
 ];
@@ -36,7 +36,7 @@ export const CLASS_TEXT = {
   "Drone Shepherd": "Tends a flock of small drones.",
   "Surveillance Specialist": "Watches places and people over time, and learns from it.",
   "Trace Eraser": "Wipes away their own digital footprint as they go.",
-  "Statistics Junkies": "Hooked on patterns and odds, and what a run of ordinary events might mean.",
+  "Statistics Junkie": "Hooked on patterns and odds, and what a run of ordinary events might mean.",
   Ghostwalker: "Sees the world through Ghost Eyes: grey irises with a pale blue glow.",
   "Data Auditor": "Chases the gap between the owner on paper and whoever really holds the interest.",
   "Signal Hunter": "Tracks the evidence of Network activity.",
@@ -47,8 +47,12 @@ export const CLASS_TEXT = {
   "Black Courier": "Moves what must cross the city out of public view.",
 };
 // Characters made before the names existed ("Class 3") get the name in the
-// same position ("Statistics Junkies"). Anything else is kept as it is.
+// same position ("Statistics Junkie"). "Statistics Junkies" became
+// "Statistics Junkie" (Jason, 2026-11-30, so it reads "a professional
+// Statistics Junkie"). Anything else is kept as it is.
+const RENAMED_CLASSES = { "Statistics Junkies": "Statistics Junkie" };
 export function upgradeClassName(name) {
+  if (RENAMED_CLASSES[name]) return RENAMED_CLASSES[name];
   const m = /^Class (\d{1,2})$/.exec(String(name ?? ""));
   return m && CLASSES[Number(m[1]) - 1] ? CLASSES[Number(m[1]) - 1] : name;
 }

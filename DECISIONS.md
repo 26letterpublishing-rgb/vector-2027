@@ -3438,3 +3438,7 @@ rounded up is the formula."
 - Prompt a check fills in the default every time. Quick Check's Difficulty box shows the default until
   the GM types their own. Saved Quick Check buttons keep their own Difficulty. 0 is still an open roll.
 - Code: `defaultDifficulty()` in `engine/story.js`.
+
+## 2026-11-30 — "Statistics Junkies" is now "Statistics Junkie"
+Jason: yes, rename it, so the backstory's "a professional Statistics Junkie" reads right. Characters
+saved with the old name are renamed when they load (`upgradeClassName` in `engine/creation.js`).
