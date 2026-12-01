@@ -406,8 +406,11 @@ export class LobbyHost {
       // needs one of them, like Quick Aim II, can't be offered yet.)
       const waiting = (c.pendingMilestones || []).flatMap((m) => m.options);
       // Lock-On: locked Abilities keep their slot.
+      // Guard Up's balls go down Milestone by Milestone (milestonesSeen).
+      c.milestonesSeen = n - 1;
       const { options, locked } = drawWithLocks(c, rng, 3, waiting);
       (c.pendingMilestones ||= []).push(locked.length ? { n, options, locked } : { n, options });
+      c.milestonesSeen = n;
     }
     this.save();
     this.broadcast();

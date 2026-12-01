@@ -240,6 +240,24 @@ export function openSidestepPrompt(p) {
   });
 }
 
+// Counterattack (Ability, a buff to Guard Up): a melee attack against you
+// critically failed while you guard. Strike back, or keep guarding.
+export function openCounterPrompt(p) {
+  const target = combat.unit(p.targetId);
+  const attacker = combat.unit(p.attackerId);
+  openPrompt({
+    kind: "counter", urgent: true,
+    key: `counter:${p.attackerId}:${p.targetId}:${p.batchId}`,
+    kicker: "Counterattack",
+    title: `${attacker.character.name} critically failed! Counterattack?`,
+    target: "Guard Up ends and you act now. Start with a melee attack and time freezes for everyone else for 3 seconds: attack as much as you can, but you can't move.",
+    confirmLabel: "Counterattack!",
+    cancelLabel: "Keep Guarding",
+    onConfirm: () => { combat.answerCounter(true); app.sig = ""; },
+    onCancel: () => { combat.answerCounter(false); app.sig = ""; },
+  });
+}
+
 // Poise Under Pressure: the target chooses whether to spend a Poise point.
 export function openPoisePrompt(p) {
   const attacker = combat.unit(p.attackerId);
@@ -329,7 +347,9 @@ export function syncPrompts() {
     if (promptKey() !== `poise:${p.attackerId}:${p.targetId}:${p.batchId}:${p.step}`) openPoisePrompt(p);
   } else if (p?.type === "resolution" && p.step === "showstopper" && !guest && !paused) {
     if (promptKey() !== `showstopper:${p.attackerId}:${p.targetId}:${p.batchId}`) openShowstopperPrompt(p);
+  } else if (p?.type === "resolution" && p.step === "counter" && controls(combat.unit(p.targetId)) && !paused) {
+    if (promptKey() !== `counter:${p.attackerId}:${p.targetId}:${p.batchId}`) openCounterPrompt(p);
   } else if (p?.type === "resolution" && p.step === "sidestep" && controls(combat.unit(p.targetId)) && !paused) {
     if (promptKey() !== `sidestep:${p.attackerId}:${p.targetId}:${p.batchId}`) openSidestepPrompt(p);
-  } else if (isPromptOpen("tohit") || isPromptOpen("defense") || isPromptOpen("damage") || isPromptOpen("poise") || isPromptOpen("sidestep") || isPromptOpen("showstopper")) closePrompt();
+  } else if (isPromptOpen("tohit") || isPromptOpen("defense") || isPromptOpen("damage") || isPromptOpen("poise") || isPromptOpen("sidestep") || isPromptOpen("counter") || isPromptOpen("showstopper")) closePrompt();
 }

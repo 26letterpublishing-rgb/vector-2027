@@ -51,6 +51,10 @@ const ICONS = {
   // Practice Roll: a die with a curled "again" arrow.
   "practice-roll": svg(`<rect x="10" y="22" width="26" height="26" rx="5" fill="currentColor" fill-opacity=".2"/><circle cx="18" cy="30" r="2" fill="currentColor"/><circle cx="28" cy="40" r="2" fill="currentColor"/>
     <path d="M40 14c8 0 14 6 14 14s-6 14-14 14"/><path d="M36 10l6 4-6 4" fill="currentColor"/>`),
+  // Guard Up: a raised shield.
+  "guard-up": svg(`<path d="M32 6l20 7v15c0 13-9 22-20 28C21 50 12 41 12 28V13z" fill="currentColor" fill-opacity=".2"/><path d="M32 6l20 7v15c0 13-9 22-20 28C21 50 12 41 12 28V13z"/><path d="M32 14v34M20 24h24" stroke-width="2" opacity=".7"/>`),
+  // Counterattack: a shield with a stopped clock and a strike coming off it.
+  counterattack: svg(`<path d="M24 10l16 6v12c0 10-7 17-16 22C15 45 8 38 8 28V16z" fill="currentColor" fill-opacity=".2"/><circle cx="24" cy="28" r="8"/><path d="M24 23v5l3 3" stroke-width="2"/><path d="M40 40l16-16M48 24h8v8" stroke-width="3"/>`),
   // Sidestep: a figure hopping aside, with a dodged line.
   sidestep: svg(`<circle cx="40" cy="14" r="5"/><path d="M40 19v14l-6 10M40 33l6 10M32 26h16"/><path d="M6 22h18M6 32h14M6 42h18" stroke-width="2" opacity=".6"/><path d="M24 50l10 0" stroke-width="2"/><path d="M14 8l-6 6 6 6" stroke-width="2.5"/>`),
   // Carnage: a pile of dice spilling out of a slash.

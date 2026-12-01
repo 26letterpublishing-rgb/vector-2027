@@ -3732,3 +3732,24 @@ Jason's design. Jason confirmed Claude Code's assumptions (marked *): "your assu
   starts, two slow, deep clock ticks play with a descending boom, and the battle map loses about 70%
   of its colour, except the counterattacker, who stays in full colour. *Colour comes back when the
   freeze ends, with a subtle sound of time speeding up again (Jason). *The sounds are made in code by `ui/sound.js` (our own, not copied from the game).
+
+## 2026-12-01 — Guard Up and Counterattack are built
+Jason: "go ahead and add it all now". Built as agreed above. Claude Code's calls are marked *.
+- **Guard Up** is a button among the actions. Tap it twice, like Prone. A "GUARD UP!" callout
+  shows on the map. The bonus shows in the Dodge roll as "Guard Up +N".
+- *While guarding, Execution's −2 Dodge doesn't apply. Guarding is all you're doing, and with the
+  −2 a low-Dodge guard would defend worse than someone just waiting (+2 in Decision).
+- *"Melee" means Punch (and its Custom Strikes) and blade Slashes. Tackle, Detain and Disarm
+  neither trigger a Counterattack nor start the freeze.
+- *The Counterattack prompt comes before Sidestep. If you still have Sidestep you can hop after it.
+- *During the freeze, only fighters' ATB stops (Decision meters and stopwatches). Fire, rockets
+  already in the air and Mech reloads carry on.
+- *Anyone else who is ready waits in line until the freeze ends.
+- *Holding gives up the freeze.
+- Note: a starting character's Punch takes 2 s + 2 s to land, so it lands after the 3 s freeze.
+  Faster characters (or Custom Strikes) get more out of it.
+- **Freeze effect:** the map greys about 70% and the counterattacker glows in full colour. Two slow
+  clock ticks play over a falling boom (`sound.timeFreeze`), then a soft rising whoosh as time flows
+  again (`sound.timeResume`).
+- Lottery: `milestonesSeen` on the character counts the Milestones drawn, so Guard Up's balls go
+  down. Characters made before this start at 32 and are corrected at their next Milestone.

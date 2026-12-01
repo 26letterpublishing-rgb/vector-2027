@@ -1181,3 +1181,10 @@ button.ability-machine:hover { box-shadow: inset 3px 0 0 var(--ab), 0 0 14px col
 .hp-more-hint { display: block; text-align: right; opacity: .6; font-size: 11px; margin-top: 2px; }
 .hp-sub { display: flex; justify-content: space-between; margin-top: 8px; font-size: 13px; }
 .hp-sub span { color: #4ade80; }
+
+/* Counterattack's time freeze (Jason, 2026-12-01): about 70% of the colour
+   drains from the map, except the one striking back. */
+.map-world > g, .token-layer > g { transition: filter .45s ease; }
+svg.time-frozen .map-world > g:not(.token-layer),
+svg.time-frozen .token-layer > g:not(.freeze-owner) { filter: saturate(.3) brightness(.92); }
+svg.time-frozen .token-layer > g.freeze-owner { filter: drop-shadow(0 0 6px rgba(255, 255, 255, .55)); }

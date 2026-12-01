@@ -11,7 +11,7 @@
 //   attack that needs rolls (state.pending.type === "resolution").
 //   Combat time is frozen while anything is pending, except that a PC whose
 //   Command Window expired lets everyone else run at 0.2x speed.
-import { CARRY_RULES, LOOT_RULES, DETAIN_RULES, DISARM_RULES, CONFIG, ACTIONS, WRESTLE_NEEDS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECHS, MECH_WEAPONS, MECH_RULES, FIRE_RULES, GRENADES, GRENADE_RULES, ATTACHMENTS, withAttachments, weaponById } from "./config.js";
+import { GUARD_RULES, COUNTER_RULES, CARRY_RULES, LOOT_RULES, DETAIN_RULES, DISARM_RULES, CONFIG, ACTIONS, WRESTLE_NEEDS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECHS, MECH_WEAPONS, MECH_RULES, FIRE_RULES, GRENADES, GRENADE_RULES, ATTACHMENTS, withAttachments, weaponById } from "./config.js";
 import {
   actionTiming, attributeRating, attributeDice, skillLevel, skillForRolls, gearSkillNames, decisionSpeed, commandWindowSeconds,
   corePenalty, hpThreshold, resolveOpposed, computeDamage, damageMultipliers, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
@@ -790,6 +790,7 @@ export class Combat {
     s.burning = [];
     s.smoke = [];
     s.loose = [];
+    s.freeze = null; // Counterattack's time freeze
     // A Spear thrown last fight is back with its owner.
     for (const unit of s.units) for (const i of unit.character.items || []) delete i.thrown;
     s.pending = null;
@@ -926,6 +927,7 @@ export class Combat {
     if (s.pending?.type !== "decision" || s.pending.unitId !== unitId) return { ok: false, error: "Hold is available on your turn." };
     if (unit.character.holdLocked) return { ok: false, error: "You can't Hold." };
     unit.hold = { commandRemaining: s.pending.expired ? 0 : s.pending.commandRemaining };
+    unit.counterReady = false; // Holding gives up a Counterattack's freeze
     unit.ready = false;
     unit.atb = CONFIG.atbThreshold * (CONFIG.holdDecisionPercent / 100);
     s.queue = s.queue.filter((id) => id !== unitId);
@@ -980,6 +982,7 @@ export class Combat {
     s.burning = [];
     s.smoke = [];
     s.loose = [];
+    s.freeze = null;
     // A Spear thrown last fight is back with its owner.
     for (const unit of s.units) for (const i of unit.character.items || []) delete i.thrown;
     s.pending = null;
@@ -1029,6 +1032,7 @@ export class Combat {
       this.syncCarried();
       s.time += step;
       dt -= step;
+      if (s.freeze && s.time >= s.freeze.until - EPS) this.endFreeze();
       this.tickMechs(); // background reloads that finish now
       this.tickFire(); // people On Fire burn
       const due = this.dueUnits(skipId);
@@ -1040,7 +1044,7 @@ export class Combat {
   }
 
   nextEventDelay(skipId) {
-    let best = Math.min(this.nextRocketDelay(), this.nextMechDelay(), this.nextFireDelay());
+    let best = Math.min(this.nextRocketDelay(), this.nextMechDelay(), this.nextFireDelay(), this.state.freeze ? Math.max(0, this.state.freeze.until - this.state.time) : Infinity);
     for (const unit of this.activeUnits(skipId)) {
       const frozen = this.staggerLeft(unit); // a Staggered stopwatch waits first
       if (unit.phase === "decision") {
@@ -1061,11 +1065,96 @@ export class Combat {
   // The Dodge modifier for the pending attack: the target's phase, plus Sprint.
   dodgeModifier(p = this.state.pending) {
     const target = this.unit(p?.targetId);
-    return (CONFIG.dodgeModifierByPhase[p?.targetPhase] ?? 0) + (this.sprinting(target, p?.targetPhase) ? SPRINT.dodge : 0) + this.proneModifier(p) + (target?.recoilDodge || 0) + (p?.profile?.lockOn?.dodge || 0)
+    return this.phaseDodge(p) + this.guardBonus(target) + (this.sprinting(target, p?.targetPhase) ? SPRINT.dodge : 0) + this.proneModifier(p) + (target?.recoilDodge || 0) + (p?.profile?.lockOn?.dodge || 0)
       + (p?.profile?.intimidating && (target?.intimidatedBy || []).includes(p.attackerId) ? p.profile.intimidating : 0)
       + (p?.profile?.defense?.bonus || 0)
       + (p?.profile?.kind === "gun" && this.riotShield(target, this.unit(p.attackerId)) ? 3 : 0)
       + (this.guns(target || { character: {} }).some((g) => g.drawn && g.weapon.heldDefense) ? 2 : 0) + (p?.targetPhase === "recovery" ? WEAPONS[target?.action?.weapon]?.recoveryDodge || 0 : 0);
+  }
+
+  // The stopwatch-phase part of a defense roll. Guarding (Guard Up) is all
+  // you're doing, so its Execution has no −2 (Claude Code's call).
+  phaseDodge(p = this.state.pending) {
+    return this.guarding(this.unit(p?.targetId), "execution") ? 0 : CONFIG.dodgeModifierByPhase[p?.targetPhase] ?? 0;
+  }
+
+  // ---- Guard Up and Counterattack (Jason, 2026-12-01) ----
+  // In Guard Up (its Preparation or Execution; phase: just that one).
+  guarding(unit, phase = null) {
+    return Boolean(unit && !unit.defeated && unit.action?.id === "guard-up" && (phase ? unit.phase === phase : ["preparation", "execution"].includes(unit.phase)));
+  }
+  // Guard Up's bonus right now: (Dodge x 2) + 3, full for 1 s, then −1 every 0.5 s.
+  guardBonus(unit) {
+    if (!this.guarding(unit, "execution")) return 0;
+    const g = GUARD_RULES;
+    const full = skillLevel(unit.character, "Dodge") * g.perDodge + g.flat;
+    const drops = unit.elapsed > g.fullSeconds ? Math.floor((unit.elapsed - g.fullSeconds) / g.dropEvery + 1e-9) : 0;
+    return Math.max(0, full - drops);
+  }
+  // For the attack windows' Dodge preview: Guard Up's bonus, minus the
+  // Execution −2 it doesn't get.
+  guardShift(unit, phase) {
+    return phase === "execution" && this.guarding(unit, "execution") ? this.guardBonus(unit) - (CONFIG.dodgeModifierByPhase.execution ?? 0) : 0;
+  }
+  guardTiming() {
+    const g = GUARD_RULES;
+    const part = (seconds) => ({ seconds, base: seconds, reduction: 0, causes: seconds ? ["Guard Up (fixed)"] : [] });
+    return { preparation: part(g.prepSeconds), execution: part(g.execSeconds), recovery: part(g.recoverySeconds), total: g.prepSeconds + g.execSeconds + g.recoverySeconds };
+  }
+  // Knocked down, pushed back or Detained: Guard Up ends early.
+  endGuard(unit, why) {
+    if (!this.guarding(unit)) return;
+    this.log(`${unit.character.name}'s Guard Up ends (${why}).`, { kind: "warn", unitId: unit.id });
+    this.state.queue = this.state.queue.filter((id) => id !== unit.id);
+    this.toDecision(unit, 0);
+    this.emit({ type: "guard", unitId: unit.id, on: false });
+  }
+  // Counterattack is offered: a melee attack against someone in Guard Up's
+  // Execution critically fails, and it isn't itself a counterattack.
+  counterOffered(attacker, target, pf, outcome) {
+    return Boolean(outcome?.criticalFailure && COUNTER_RULES.meleeKinds.includes(pf.kind) && ownsAbility(target.character, "counterattack")
+      && this.guarding(target, "execution") && this.state.freeze?.unitId !== attacker.id && !attacker.counterReady);
+  }
+  // The guard answers: true = Counterattack (Guard Up ends, they act now),
+  // false = Keep Guarding.
+  answerCounter(accept) {
+    const p = this.state.pending;
+    if (p?.type !== "resolution" || p.step !== "counter") return { ok: false, error: "No Counterattack to take." };
+    const attacker = this.unit(p.attackerId);
+    const target = this.unit(p.targetId);
+    if (accept) {
+      this.log(`${target.character.name}: COUNTERATTACK! Guard Up ends and they act at once. Start with a melee attack to freeze time for ${COUNTER_RULES.freezeSeconds}s.`, { kind: "crit", unitId: target.id });
+      this.toDecision(target, CONFIG.atbThreshold);
+      target.counterReady = true;
+      // They go first.
+      this.state.queue = [target.id, ...this.state.queue.filter((id) => id !== target.id)];
+      this.emit({ type: "counter", unitId: target.id, attackerId: attacker.id });
+    } else this.log(`${target.character.name} keeps guarding.`, { kind: "action", unitId: target.id });
+    if (this.sidestepHexes(target).length) {
+      p.step = "sidestep";
+      this.emit({ type: "pending", pending: p });
+      return { ok: true };
+    }
+    this.afterAttack(attacker);
+    return { ok: true };
+  }
+  // The counterattacker started with a melee attack: everyone else's ATB stops.
+  startFreeze(unit) {
+    this.state.freeze = { unitId: unit.id, until: this.state.time + COUNTER_RULES.freezeSeconds };
+    this.log(`Time freezes for everyone but ${unit.character.name} (${COUNTER_RULES.freezeSeconds}s). They can attack, but not move.`, { kind: "crit", unitId: unit.id });
+    this.emit({ type: "freeze", unitId: unit.id, seconds: COUNTER_RULES.freezeSeconds });
+  }
+  endFreeze() {
+    const f = this.state.freeze;
+    if (!f) return;
+    this.state.freeze = null;
+    this.log("Time flows again.", { kind: "action", unitId: f.unitId });
+    this.emit({ type: "freeze-end", unitId: f.unitId });
+  }
+  // Frozen by someone's Counterattack (seconds left), or 0.
+  frozenLeft(unit) {
+    const f = this.state.freeze;
+    return f && unit && f.unitId !== unit.id ? Math.max(0, f.until - this.state.time) : 0;
   }
 
   // Prone (Tackle): −4 Defense against Melee (Punch, Slash).
@@ -1099,6 +1188,7 @@ export class Combat {
       this.state.queue = this.state.queue.filter((id) => id !== unit.id);
       this.interrupt(unit);
     }
+    this.endGuard(unit, "knocked down");
     this.log(`${unit.character.name} is knocked prone! (−${-TACKLE_RULES.proneMeleeDefense} Defense vs Melee; Stand Up before moving)`, { kind: "warn", unitId: unit.id });
     this.emit({ type: "prone", unitId: unit.id, prone: true });
   }
@@ -1106,7 +1196,8 @@ export class Combat {
   // Stagger (Ability): seconds of combat time this unit's stopwatch (or
   // Decision meter) still stands still.
   staggerLeft(unit) {
-    return unit.staggerUntil != null ? Math.max(0, unit.staggerUntil - this.state.time) : 0;
+    const stagger = unit.staggerUntil != null ? Math.max(0, unit.staggerUntil - this.state.time) : 0;
+    return Math.max(stagger, this.frozenLeft(unit)); // Counterattack's freeze stops it too
   }
 
   // Stagger a unit: their stopwatch stops for STAGGER_SECONDS (stacks).
@@ -1213,6 +1304,10 @@ export class Combat {
             this.log(`${unit.character.name}'s Tripod is set up: +${ATTACHMENTS.tripod.toHit} To-Hit while prone.`, { kind: "action", unitId: unit.id });
           }
           this.enterPhase(unit, "recovery");
+        } else if (unit.action.id === "guard-up") {
+          this.log(`${unit.character.name} lowers their guard.`, { kind: "action", unitId: unit.id });
+          this.emit({ type: "guard", unitId: unit.id, on: false });
+          this.enterPhase(unit, "recovery"); // 0 s: their Decision meter starts right away
         } else if (unit.action.id === "mech-enter" || unit.action.id === "mech-exit") {
           this.finishMechStep(unit);
           if (!unit.defeated && unit.phase === "execution") this.enterPhase(unit, "recovery");
@@ -1286,8 +1381,11 @@ export class Combat {
       if (this.beginResolution(next)) return;
     }
     while (s.queue.length) {
-      const unit = this.unit(s.queue[0]);
-      if (!unit || unit.defeated || !unit.ready) { s.queue.shift(); continue; }
+      // Counterattack's freeze: anyone else who is ready waits in the queue.
+      const at = s.freeze ? s.queue.findIndex((id) => !this.frozenLeft(this.unit(id))) : 0;
+      if (at < 0) break;
+      const unit = this.unit(s.queue[at]);
+      if (!unit || unit.defeated || !unit.ready) { s.queue.splice(at, 1); continue; }
       const commandSeconds = this.commandWindowFor(unit.character);
       // A character returning from Hold keeps the Command Window time they had left.
       const carried = unit.commandCarry != null && commandSeconds != null ? Math.min(commandSeconds, unit.commandCarry) : commandSeconds;
@@ -1458,9 +1556,13 @@ export class Combat {
       const lootable = bodies.filter((u) => this.lootable(u).length);
       if (lootable.length) list.push({ id: "loot", label: "Loot", enabled: true, targets: lootable.map((u) => u.id) });
     }
+    // Guard Up (Ability).
+    if (ownsAbility(unit.character, "guard-up")) list.push({ id: "guard-up", label: "Guard Up", enabled: true, bonus: skillLevel(unit.character, "Dodge") * GUARD_RULES.perDodge + GUARD_RULES.flat });
     // An empty Mech next to you: climb in (anyone can, Jason).
     const mechs = this.enterableMechs(unit);
     if (mechs.length) list.push({ id: "mech-enter", label: "Enter Mech", enabled: !unit.prone, note: unit.prone ? "stand up first" : undefined, mechs: mechs.map((m) => m.id) });
+    // Counterattack's freeze: you can't move while time is frozen (Jason).
+    if (this.state.freeze?.unitId === unit.id) return list.map((a) => (["move", "sprint", "mech-enter"].includes(a.id) ? { ...a, enabled: false, note: "time is frozen" } : a));
     return list;
   }
 
@@ -1532,6 +1634,7 @@ export class Combat {
     if (actionId === "tripod") return gunTiming(unit.character, { phases: ATTACHMENTS.tripod.phases });
     if (actionId === "throw" || actionId === "throw-back") return this.grenadeTiming(unit, { back: actionId === "throw-back", cook: opts.cook || 0 });
     if (actionId === "stand") return recoveryOnlyTiming(TACKLE_RULES.standSeconds, "Stand Up");
+    if (actionId === "guard-up") return this.guardTiming();
     if (actionId === "prone") return recoveryOnlyTiming(PRONE_RULES.dropSeconds, "Go prone");
     // Detain and Disarm: Tackle's phases. Break Free: a near-instant roll.
     if (actionId === "detain" || actionId === "disarm") return actionTiming(unit.character, "tackle");
@@ -2308,6 +2411,14 @@ export class Combat {
       unit.atb = 0;
       startPhase = "recovery";
       this.log(`${unit.character.name} → Prone`, { kind: "action", unitId, detail: [`REC ${fmt(timing.total, 1)}s (counts as Recovery)`] });
+    } else if (choice.id === "guard-up") {
+      if (!ownsAbility(unit.character, "guard-up")) return { ok: false, error: "Guard Up is an Ability you don't have." };
+      const timing = this.guardTiming();
+      unit.action = { id: "guard-up", timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      const full = skillLevel(unit.character, "Dodge") * GUARD_RULES.perDodge + GUARD_RULES.flat;
+      this.log(`${unit.character.name} → Guard Up (+${full} Defense, then −1 every ${GUARD_RULES.dropEvery}s)`, { kind: "action", unitId, detail: [timed(timing)] });
+      this.emit({ type: "guard", unitId, on: true });
     } else if (choice.id === "stand") {
       if (!unit.prone) return { ok: false, error: "You're already standing." };
       const timing = recoveryOnlyTiming(TACKLE_RULES.standSeconds, "Stand Up");
@@ -2316,6 +2427,7 @@ export class Combat {
       startPhase = "recovery";
       this.log(`${unit.character.name} → Stand Up`, { kind: "action", unitId, detail: [`REC ${fmt(timing.total, 1)}s (counts as Recovery)`] });
     } else if (choice.id === "move" || choice.id === "sprint" || choice.id === "rocket-feet") {
+      if (s.freeze?.unitId === unitId) return { ok: false, error: "You can't move while time is frozen." };
       if (unit.prone) return { ok: false, error: "Stand Up before moving." };
       if (unit.deployedUid) return { ok: false, error: "Pack Up before moving." };
       const rocketFeet = choice.id === "rocket-feet";
@@ -2351,6 +2463,11 @@ export class Combat {
       });
     } else {
       return { ok: false, error: "That option is coming soon." };
+    }
+    // Counterattack: starting with a melee attack freezes everyone else.
+    if (unit.counterReady) {
+      unit.counterReady = false;
+      if (COUNTER_RULES.meleeActions.includes(unit.action.id)) this.startFreeze(unit);
     }
     // Momentum Attack: a Punch or Slash right after a Move carries the hexes
     // that Move covered. Any action uses up (or loses) the momentum.
@@ -2960,13 +3077,15 @@ export class Combat {
       abilityRules();
       mods.push([def.skill, skillLevel(T, def.skill)]);
       const target = this.unit(p.targetId);
-      const phase = CONFIG.dodgeModifierByPhase[p.targetPhase] ?? 0;
+      const phase = this.phaseDodge(p);
       const sprint = this.sprinting(target, p.targetPhase) ? SPRINT.dodge : 0;
       const prone = this.proneModifier(p);
+      const guard = this.guardBonus(target);
       if (phase) mods.push([`${p.targetPhase[0].toUpperCase()}${p.targetPhase.slice(1)}`, phase]);
+      if (guard) mods.push(["Guard Up", guard]);
       if (sprint) mods.push(["Sprint", sprint]);
       if (prone) mods.push(["Prone", prone]);
-      const other = this.dodgeModifier(p) - phase - sprint - prone;
+      const other = this.dodgeModifier(p) - phase - sprint - prone - guard;
       if (other) mods.push(["Other", other]);
       const core = this.rollPenalty(T, p.defense);
       if (core) mods.push(["Core penalty", -core]);
@@ -3120,7 +3239,9 @@ export class Combat {
       const mod = this.dodgeModifier(p);
       const def = this.defenseOf(p);
       const prone = this.proneModifier(p) ? ` (prone ${this.proneModifier(p)})` : "";
-      return `${pool(T, def.attribute, p.defense.exertion)} · ${p.targetPhase === "recovery" ? "drop highest, " : ""}keep 2 · ${def.skill} +${skillLevel(T, def.skill)} · ${p.targetPhase} ${mod >= 0 ? "+" : ""}${mod}${prone}${core(T, p.defense)}`;
+      const guard = this.guardBonus(this.unit(p.targetId));
+      const rest = mod - guard;
+      return `${pool(T, def.attribute, p.defense.exertion)} · ${p.targetPhase === "recovery" ? "drop highest, " : ""}keep 2 · ${def.skill} +${skillLevel(T, def.skill)} · ${p.targetPhase} ${rest >= 0 ? "+" : ""}${rest}${guard ? ` · Guard Up +${guard}` : ""}${prone}${core(T, p.defense)}`;
     }
     if (p.step === "damage-roll" || p.step === "damage-confirm") {
       // Only the dice: the multipliers are revealed by the damage show.
@@ -3329,8 +3450,9 @@ export class Combat {
         () => this.rng() < 0.5,
       );
       p.outcome = outcome;
-      this.log(`${T.name} ${def.skill === "Dodge" ? "Dodge" : `${def.attribute} + ${def.skill}`} ${check.total} (${phase.toUpperCase()} ${signed(CONFIG.dodgeModifierByPhase[phase] ?? 0)}${this.sprinting(target, phase) ? ` · SPRINT +${SPRINT.dodge}` : ""}${prone ? ` · PRONE ${prone}` : ""}${phase === "recovery" ? ", drop high die" : ""})`, {
-        kind: "roll", unitId: T.id, detail: [rollMath(def.attribute, def.short || "DDG", results, check, { PHS: CONFIG.dodgeModifierByPhase[phase] ?? 0, ...(this.sprinting(target, phase) ? { SPR: SPRINT.dodge } : {}), ...(prone ? { PRN: prone } : {}) }, p.defense.negateCore)],
+      const guard = this.guardBonus(target);
+      this.log(`${T.name} ${def.skill === "Dodge" ? "Dodge" : `${def.attribute} + ${def.skill}`} ${check.total} (${phase.toUpperCase()} ${signed(this.phaseDodge(p))}${guard ? ` · GUARD UP +${guard}` : ""}${this.sprinting(target, phase) ? ` · SPRINT +${SPRINT.dodge}` : ""}${prone ? ` · PRONE ${prone}` : ""}${phase === "recovery" ? ", drop high die" : ""})`, {
+        kind: "roll", unitId: T.id, detail: [rollMath(def.attribute, def.short || "DDG", results, check, { PHS: this.phaseDodge(p), ...(guard ? { GRD: guard } : {}), ...(this.sprinting(target, phase) ? { SPR: SPRINT.dodge } : {}), ...(prone ? { PRN: prone } : {}) }, p.defense.negateCore)],
       });
       const vs = `ATK ${p.attack.check.total} vs DEF ${check.total}${outcome.tieStep ? ` · tie → ${outcome.tieStep}` : ""}`;
       // Tackle: no damage. Success puts both down (a critical: only the
@@ -3392,6 +3514,12 @@ export class Combat {
         this.log(outcome.criticalFailure ? `${A.name} → ${verb} CRITICAL FAIL` : `${T.name} dodges.`, {
           kind: "miss", unitId: A.id, detail: [vs + (outcome.criticalFailure ? ` · DEF ≥ 2×ATK` : "")],
         });
+        // Counterattack (Ability, a buff to Guard Up): offered first.
+        if (this.counterOffered(attacker, target, pf, outcome)) {
+          p.step = "counter";
+          this.emit({ type: "pending", pending: p });
+          return true;
+        }
         // Sidestep (Ability): the dodger may hop 1 hex at once.
         if (this.sidestepHexes(target).length) {
           p.step = "sidestep";
@@ -4229,6 +4357,7 @@ export class Combat {
       moved += 1;
     }
     if (!moved) return;
+    this.endGuard(unit, "pushed back");
     // A push stops a move in progress.
     if (unit.action?.id === "move" && ["preparation", "execution"].includes(unit.phase)) this.toDecision(unit, 0);
     this.layoutHex(startHex);

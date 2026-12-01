@@ -158,6 +158,25 @@ SKILL_ABILITIES["energy-2"] = {
   sources: [{ rating: "WIL", balls: { 5: 1, 6: 2, 7: 4, 8: 8 } }, { skill: "Self-Control", balls: { 2: 1 } }, { skill: "Athletics", balls: { 2: 1 } }, { skill: "Brawn", balls: { 2: 1 } }],
   text: "Gain another +1 Max Exertion.",
 };
+// Guard Up (Jason, 2026-12-01; first called "Defense"): a combat action,
+// 0.1 s Preparation, 5 s Execution, no Recovery (combat.js guardBonus). In
+// every lottery from the start: 32 balls at the first Milestone, 2 fewer each
+// Milestone after that, never below 6. character.milestonesSeen = Milestones
+// already drawn, so the next draw is Milestone milestonesSeen + 1.
+export const GUARD_BALLS = { first: 32, perMilestone: 2, min: 6 };
+export const guardBallsAt = (milestone) => Math.max(GUARD_BALLS.min, GUARD_BALLS.first - GUARD_BALLS.perMilestone * (Math.max(1, milestone) - 1));
+SKILL_ABILITIES["guard-up"] = {
+  title: "Guard Up", attr: "REA", requires: {},
+  ballsFor: (c) => guardBallsAt((c?.milestonesSeen || 0) + 1), tagText: "Every character",
+  text: "A combat action: 0.1 s to raise your guard, then for 5 s add (Dodge × 2) + 3 to every defense roll. Full for 1 s, then −1 every 0.5 s. You can't do anything else while guarding; no Recovery afterwards. Being knocked down, pushed back or Detained ends it.",
+};
+// Counterattack (Jason): a buff to Guard Up. Needs Guard Up.
+SKILL_ABILITIES.counterattack = {
+  title: "Counterattack", attr: "REA", requires: {},
+  needs: (c) => ownsAbility(c, "guard-up"), needsText: "Guard Up",
+  sources: [{ skill: "Dodge", balls: { 1: 1, 2: 2, 3: 4, 4: 8, 5: 16, 6: 32 } }, { rating: "DEX", balls: { 10: 1, 11: 2, 12: 4, 13: 8, 14: 16 } }],
+  text: "While you Guard Up, a melee attack against you that critically fails lets you strike back: Guard Up ends and you act at once. Start with a melee attack and time freezes for everyone else for 3 s. Attack as much as you can meanwhile, but you can't move.",
+};
 // Showstopper (Jason, 2026-11-29; first called "Narrative Advantage"): the
 // GM rewards a well-narrated attack with ×1.0 to ×1.5 damage.
 SKILL_ABILITIES.showstopper = {
@@ -408,6 +427,8 @@ const CARD_RULES = {
   "energy-2": ["Another +1 Max Exertion", "Refills when you rest", "Needs Energy"],
   "practice-roll": ["First check reroll each session", "costs 1 Reverence, not 2", "To-Hit, Dodge and GM checks"],
   sidestep: ["After a successful Dodge", "hop 1 hex any way, at once", "Your action carries on"],
+  "guard-up": ["0.1 s, then 5 s of guarding", "+(Dodge × 2) + 3 to every defense", "−1 every 0.5 s after the first second"],
+  counterattack: ["Guarding, and a melee attack crit-fails?", "Strike back: time freezes 3 s", "Attack, but you can't move · needs Guard Up"],
   carnage: ["+1 weapon die per 5 points you beat the Dodge", "Size of the weapon's biggest die", "Rockets: beat the number to land"],
   shrapnel: ["Each die that explodes on To-Hit", "adds 1 weapon damage die", "Needs any Dice Explosions!"],
   shatterpoint: ["Each fused pair on To-Hit", "adds 1d20 to the damage", "Needs any Die Fusion"],
@@ -426,7 +447,7 @@ export const abilityId = (kind, attr) => `${kind}:${attr}`;
 export function abilityInfo(idOrName) {
   const s = SKILL_ABILITIES[idOrName];
   if (s) {
-    const tag = s.sources ? s.sources.map((src) => src.skill || src.rating).join(" · ") : s.skill ? `${s.skill} Skill` : `${s.rating} Attribute`;
+    const tag = s.tagText || (s.sources ? s.sources.map((src) => src.skill || src.rating).join(" · ") : s.skill ? `${s.skill} Skill` : `${s.rating} Attribute`);
     return { id: idOrName, kind: idOrName, attr: s.attr, skill: s.skill, pool: "universal", name: s.title, text: s.text, rules: CARD_RULES[idOrName], tag };
   }
   const [kind, attr] = String(idOrName || "").split(":");
@@ -591,7 +612,7 @@ function fullLottery(character) {
     if (!Object.entries(s.requires).every(([a, r]) => attributeRating(character, a) >= r)) continue;
     if (!Object.entries(s.requiresSkills || {}).every(([k, r]) => skillLevel(character, k) >= r)) continue;
     if (s.needs && !s.needs(character)) continue;
-    const balls = s.sources ? sourceBalls(character, s) : ballsAt(id, s.skill ? skillLevel(character, s.skill) : attributeRating(character, s.rating));
+    const balls = s.ballsFor ? s.ballsFor(character) : s.sources ? sourceBalls(character, s) : ballsAt(id, s.skill ? skillLevel(character, s.skill) : attributeRating(character, s.rating));
     if (balls > 0) list.push({ id, balls });
   }
   for (const e of heritagePools(character)) {

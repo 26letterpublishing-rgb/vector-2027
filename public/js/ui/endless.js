@@ -73,6 +73,7 @@ export function spendXp(state) {
 // With Lock-On, options + locks (slot indices) set the locks for next time.
 export function takeReward(state, n, pickId, { options, locks, bans } = {}) {
   const c = state.c;
+  c.milestonesSeen = n; // Guard Up's balls go down Milestone by Milestone
   if (options) applyMilestoneMarks(c, options, pickId, { locks, bans });
   if (pickId === "xp") {
     c.xp = (c.xp || 0) + n;
@@ -90,6 +91,7 @@ export function takeReward(state, n, pickId, { options, locks, bans } = {}) {
 export function fastForward(state, times = 10) {
   for (let i = 0; i < times; i += 1) {
     const n = ++state.n;
+    state.c.milestonesSeen = n - 1;
     // Locks stay put until their Ability is taken.
     const { options, locked } = drawWithLocks(state.c);
     takeReward(state, n, pick([...options, "xp"]), { options, locks: locked });

@@ -393,7 +393,7 @@ function handleIntent(seat, { action, args = {} }) {
   if (action === "choose") {
     const choice = args.choice || {};
     if (args.unitId !== seat) error = "That is not your fighter.";
-    else if (!["punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "detain", "disarm", "break-free", "keep-hold", "release", "carry", "put-down", "loot", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach", "deploy", "pack-up", "throw-spear", "grab"].includes(choice.id)) error = "Unknown action.";
+    else if (!["punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "detain", "disarm", "break-free", "keep-hold", "release", "carry", "put-down", "loot", "guard-up", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach", "deploy", "pack-up", "throw-spear", "grab"].includes(choice.id)) error = "Unknown action.";
     else {
       const clean = { id: choice.id };
       // Mech actions (the engine re-checks everything).
@@ -463,6 +463,8 @@ function handleIntent(seat, { action, args = {} }) {
     else error = answer(combat.submitRoll(results));
   } else if (action === "answerPoise") {
     error = !["poise-dodge", "poise-hit", "poise-tackle"].includes(p?.step) || p.targetId !== seat ? "That choice isn't yours." : answer(combat.answerPoise({ spend: Boolean(args.spend), ignore: Array.isArray(args.ignore) ? args.ignore.filter((w) => w === "interrupt" || w === "stagger") : [] }));
+  } else if (action === "answerCounter") {
+    error = p?.step !== "counter" || p.targetId !== seat ? "That choice isn't yours." : answer(combat.answerCounter(Boolean(args.accept)));
   } else if (action === "answerSidestep") {
     const h = args.hex && Number.isInteger(args.hex.col) && Number.isInteger(args.hex.row) ? { col: args.hex.col, row: args.hex.row } : null;
     error = p?.step !== "sidestep" || p.targetId !== seat ? "That choice isn't yours." : answer(combat.answerSidestep(h));
@@ -1037,7 +1039,7 @@ function setupHTML() {
     <div class="hint">Click <b>Begin Combat</b> above the ring when ready.</div>`;
 }
 
-const ACTION_NAMES = { carry: "Carry Body", "put-down": "Put Down", loot: "Loot", detain: "Detain", disarm: "Disarm", "break-free": "Break Free", "keep-hold": "Keep Holding", release: "Release", punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor", tackle: "Tackle", stand: "Stand Up", prone: "Prone", "mech-enter": "Enter Mech", "mech-exit": "Exit Mech", "mech-rockets": "Triple Rockets", minigun: "Minigun", laser: "Laser Sword", "rocket-feet": "Rocket Feet" };
+const ACTION_NAMES = { "guard-up": "Guard Up", carry: "Carry Body", "put-down": "Put Down", loot: "Loot", detain: "Detain", disarm: "Disarm", "break-free": "Break Free", "keep-hold": "Keep Holding", release: "Release", punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor", tackle: "Tackle", stand: "Stand Up", prone: "Prone", "mech-enter": "Enter Mech", "mech-exit": "Exit Mech", "mech-rockets": "Triple Rockets", minigun: "Minigun", laser: "Laser Sword", "rocket-feet": "Rocket Feet" };
 const actionName = (id) => ACTION_NAMES[id] || "Action";
 
 function phaseRows(timing, current = null, elapsedInPhase = 0) {
@@ -1122,6 +1124,8 @@ function decisionHTML(unit) {
   if (app.sel.actionId === "carry") hint = `<b>Tap Carry Body again</b> to pick them up (${fmt(CARRY_RULES.pickUpSeconds, 1)}s, counts as Recovery). While carrying you can only Move, at half speed, or Put Down.`;
   if (app.sel.actionId === "put-down") hint = `<b>Tap Put Down again</b> to set them down here (${fmt(CARRY_RULES.putDownSeconds, 1)}s, counts as Recovery).`;
   if (app.sel.actionId === "loot") hint = `<b>Tap Loot again</b> to take the weapons in their hands, on their shoulders or in a sheath or bag (${fmt(LOOT_RULES.seconds, 1)}s, counts as Recovery). They go into your inventory.`;
+  if (app.sel.actionId === "guard-up") hint = `<b>Tap Guard Up again</b> to raise your guard: 0.1s, then for 5s every defense roll gets +${actions.find((a) => a.id === "guard-up")?.bonus ?? "?"} (full for 1s, then −1 every 0.5s). You can't do anything else meanwhile; no Recovery afterwards.`;
+  if (combat.state.freeze?.unitId === unit.id && !app.sel.actionId) hint = "⏱ <b>Time is frozen</b> for everyone else: attack as much as you can. You can't move until it ends.";
   if (app.sel.actionId === "stand") hint = `<b>Tap Stand Up again</b> to get up (${fmt(TACKLE_RULES.standSeconds, 1)}s, counts as Recovery: hits on you are ×2).`;
   if (app.sel.actionId === "prone") hint = `<b>Tap Prone again</b> to lie down (${fmt(PRONE_RULES.dropSeconds, 1)}s, counts as Recovery). Prone: shots from ${PRONE_RULES.gunMinDistance}+ hexes get ${PRONE_RULES.gunToHit} To-Hit against you, some guns (like sniper rifles) shoot better from the ground, but Melee gets −${-TACKLE_RULES.proneMeleeDefense} Defense and you must Stand Up to move.`;
   if (app.sel.actionId === "rocket") hint = "<b>Tap a hex on the map</b> to fire the rocket at (one you can see). The blast reaches 3 hexes around it.";
@@ -1618,7 +1622,7 @@ function renderMap(now) {
   // stay tappable); the mini-map can be tapped to look further away.
   const picking = isMoveId(app.sel?.actionId) && p?.type === "decision" ? combat.unit(p.unitId) : null;
   const frameAll = s.status === "setup" || app.wholeArena;
-  map.render(s.units, now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll, pickAround: picking?.pos || null, openedDoors: s.openedDoors || {}, mechs: s.mechs || [], grenades: (s.rockets || []).filter((r) => r.grenade && !r.held && !r.follow && r.landAt != null && r.landAt <= s.time), burning: s.burning || [], smoke: (s.smoke || []).filter((c) => c.until > s.time), loose: s.loose || [], cone: ["minigun", "fire"].includes(app.sel?.actionId) ? app.cone || null : null });
+  map.render(s.units, now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll, pickAround: picking?.pos || null, openedDoors: s.openedDoors || {}, mechs: s.mechs || [], grenades: (s.rockets || []).filter((r) => r.grenade && !r.held && !r.follow && r.landAt != null && r.landAt <= s.time), burning: s.burning || [], smoke: (s.smoke || []).filter((c) => c.until > s.time), loose: s.loose || [], frozenId: s.freeze?.unitId || null, cone: ["minigun", "fire"].includes(app.sel?.actionId) ? app.cone || null : null });
   const allBtn = $("arenaAll");
   if (allBtn) {
     const show = map.bigArena && s.status !== "setup";
@@ -1943,6 +1947,11 @@ export function playAttackFx(event) {
   if (event.type === "disarmed" && pos(event.targetId)) { map.callout(pos(event.targetId), "DISARMED!", 1200); sound.hit({ critical: true }); }
   if (event.type === "detained" && pos(event.heldId)) { map.impact(pos(event.heldId), "punch"); map.callout(pos(event.heldId), "HELD!", 1200); sound.hit({ critical: false }); }
   if (event.type === "detain-end" && pos(event.heldId)) map.callout(pos(event.heldId), "FREE!", 900);
+  // Guard Up and Counterattack (Jason, 2026-12-01).
+  if (event.type === "guard" && event.on && pos(event.unitId)) map.callout(pos(event.unitId), "GUARD UP!", 900);
+  if (event.type === "counter" && pos(event.unitId)) map.callout(pos(event.unitId), "COUNTER!", 1100);
+  if (event.type === "freeze") sound.timeFreeze();
+  if (event.type === "freeze-end") sound.timeResume();
   // Tackle: a thud and "TACKLED!"; falling or getting up says so too.
   if (event.type === "tackled" && pos(event.targetId)) { map.impact(pos(event.targetId), "punch"); map.callout(pos(event.targetId), "TACKLED!"); sound.hit({ critical: Boolean(event.critical) }); }
   if (event.type === "prone" && pos(event.unitId) && !event.prone) map.callout(pos(event.unitId), "UP!", 900);
@@ -2043,6 +2052,7 @@ function waitingText() {
     "poise-hit": [p.targetId, "SPEND POISE?"],
     "poise-tackle": [p.targetId, "SPEND 2 POISE?"],
     sidestep: [p.targetId, "SIDESTEP?"],
+    counter: [p.targetId, "COUNTERATTACK?"],
   };
   if (p.step === "showstopper") return { main: "WAITING · GM", sub: "SHOWSTOPPER" };
   const step = steps[p.step];
@@ -2335,6 +2345,7 @@ async function startGuest(name) {
   combat.confirmDamageRoll = (spend = 0) => answered("confirmDamageRoll", { spend });
   combat.answerPoise = (choice = {}) => answered("answerPoise", choice);
   combat.answerSidestep = (hex = null) => answered("answerSidestep", { hex });
+  combat.answerCounter = (accept) => answered("answerCounter", { accept: Boolean(accept) });
   combat.submitRoll = (results) => send("submitRoll", { results });
   combat.submitTotal = (total, extras = {}) => send("submitTotal", { total, extras });
   combat.spendReverence = (unitId) => send("spendReverence", { unitId });

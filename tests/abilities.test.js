@@ -27,25 +27,26 @@ test("balls follow Jason's tables (Fusion 6–10, Explosions 13–16, Mastery 15
 });
 
 test("the lottery holds every Ability the Ratings qualify for; owned ones leave it", () => {
-  assert.deepEqual(lottery(withRatings({})), [], "a new character has no balls yet");
-  const c = withRatings({ STR: 16, DEX: 7 });
+  // Guard Up (2026-12-01) is in every lottery from the start; the rest come from Ratings.
+  assert.deepEqual(lottery(withRatings({})), [{ id: "guard-up", balls: 32 }], "a new character: only Guard Up");
+  const c = withRatings({ STR: 16, DEX: 7 }, ["guard-up"]);
   assert.deepEqual(lottery(c), [
     { id: "fusion:STR", balls: 16 }, { id: "explode:STR", balls: 8 }, { id: "mastery:STR", balls: 2 },
     { id: "fusion:DEX", balls: 2 }, { id: "stagger", balls: 2 }, { id: "carnage", balls: 1 },
   ]);
-  const owned = withRatings({ STR: 16, DEX: 7 }, ["fusion:STR"]);
+  const owned = withRatings({ STR: 16, DEX: 7 }, ["fusion:STR", "guard-up"]);
   assert.ok(!lottery(owned).some((e) => e.id === "fusion:STR"));
 });
 
 test("three different Abilities are drawn, weighted by balls; fewer when the lottery is small", () => {
-  const c = withRatings({ STR: 16, DEX: 7 });
+  const c = withRatings({ STR: 16, DEX: 7 }, ["guard-up"]);
   const seq = [0, 0, 0];
   let i = 0;
   assert.deepEqual(drawAbilities(c, () => seq[i++]), ["fusion:STR", "explode:STR", "mastery:STR"]);
   // A draw near the top lands on the last ball (Carnage, from DEX 7).
   assert.equal(drawAbilities(c, () => 0.999, 1)[0], "carnage");
-  assert.deepEqual(drawAbilities(withRatings({ WIL: 6 }), Math.random).sort(), ["adrenaline", "energy", "fusion:WIL"]);
-  assert.deepEqual(drawAbilities(withRatings({}), Math.random), []);
+  assert.deepEqual(drawAbilities(withRatings({ WIL: 6 }, ["guard-up"]), Math.random).sort(), ["adrenaline", "energy", "fusion:WIL"]);
+  assert.deepEqual(drawAbilities(withRatings({}, ["guard-up"]), Math.random), []);
   // Weighting: STR Fusion (16 of 31 balls) comes first about 52% of the time.
   let n = 0;
   for (let k = 0; k < 4000; k++) if (drawAbilities(c, Math.random, 1)[0] === "fusion:STR") n++;

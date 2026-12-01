@@ -642,6 +642,67 @@ class SoundBoard {
     this.noiseHit(t, { type: "bandpass", freq: 1200, to: 4200, q: 2, gain: 0.35, dur: 0.18 });
     this.scheduleTone(1900, 0.17, 0.04, 0.03, "square");
   }
+
+  // ----- Counterattack (Jason, 2026-12-01: "a slowed down grandfather clock
+  // tick twice, along with a descending boom"; made here, not copied) -----
+  // One slow, deep tick: a woody knock plus a low ringing body.
+  clockTick(when, pitch = 1) {
+    const ctx = this.ctx;
+    this.gunNoise(when, { type: "bandpass", freq: 900 * pitch, to: 420 * pitch, q: 6, gain: 0.55, attack: 0.002, dur: 0.16, verb: 0.9 });
+    const o = ctx.createOscillator();
+    o.type = "triangle";
+    o.frequency.setValueAtTime(240 * pitch, when);
+    o.frequency.exponentialRampToValueAtTime(150 * pitch, when + 0.5);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(0.5, when + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.6);
+    const send = ctx.createGain();
+    send.gain.value = 0.8;
+    o.connect(g).connect(this.gunBus());
+    g.connect(send).connect(this.gunSend);
+    o.start(when); o.stop(when + 0.65);
+  }
+
+  // Time freezes: two slow ticks (tick... tock) over a boom that falls away.
+  timeFreeze() {
+    if (!this.ready()) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime + 0.02;
+    this.gunBus();
+    this.clockTick(t, 1);
+    this.clockTick(t + 0.85, 0.82);
+    const o = ctx.createOscillator();
+    o.type = "sine";
+    o.frequency.setValueAtTime(140, t);
+    o.frequency.exponentialRampToValueAtTime(32, t + 1.8);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(0.0001, t);
+    og.gain.exponentialRampToValueAtTime(0.9, t + 0.03);
+    og.gain.exponentialRampToValueAtTime(0.0001, t + 2);
+    o.connect(og).connect(this.gunBus());
+    o.start(t); o.stop(t + 2.05);
+    this.gunNoise(t, { type: "lowpass", freq: 1400, to: 60, gain: 0.45, attack: 0.02, dur: 1.8, verb: 0.7 });
+  }
+
+  // Time speeds back up: a quiet, rising whoosh.
+  timeResume() {
+    if (!this.ready()) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime + 0.01;
+    this.gunBus();
+    this.gunNoise(t, { type: "bandpass", freq: 250, to: 5000, q: 1.4, gain: 0.22, attack: 0.45, dur: 0.6, verb: 0.3 });
+    const o = ctx.createOscillator();
+    o.type = "sine";
+    o.frequency.setValueAtTime(70, t);
+    o.frequency.exponentialRampToValueAtTime(520, t + 0.55);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(0.0001, t);
+    og.gain.exponentialRampToValueAtTime(0.12, t + 0.45);
+    og.gain.exponentialRampToValueAtTime(0.0001, t + 0.62);
+    o.connect(og).connect(this.gunBus());
+    o.start(t); o.stop(t + 0.65);
+  }
 }
 
 export const sound = new SoundBoard();

@@ -978,6 +978,15 @@ export const WRESTLE_NEEDS = { detain: { skill: "Break Free", level: 2 }, disarm
 export const CARRY_RULES = { speedShare: 0.5, pickUpSeconds: 1, putDownSeconds: 1 };
 export const LOOT_RULES = { seconds: 2, slots: ["back", "sheath", "bag"] };
 export const DETAIN_RULES = { holderShare: 0.25, heldShare: 0.75, breakFreeSeconds: 0.1 };
+// Guard Up (Jason, 2026-12-01): fixed phases (the 235-point rule doesn't
+// touch them). During Execution: +(Dodge x 2) + 3 to every defense roll,
+// full for 1 s, then -1 every 0.5 s. Knocked down, pushed or Detained ends it.
+export const GUARD_RULES = { prepSeconds: 0.1, execSeconds: 5, recoverySeconds: 0, perDodge: 2, flat: 3, fullSeconds: 1, dropEvery: 0.5 };
+// Counterattack (Jason): a buff to Guard Up. A melee attack that critically
+// fails against you while you guard: Guard Up ends, you act at once, and if
+// you start with a melee attack everyone else's ATB freezes for 3 s (you
+// can't move until it ends).
+export const COUNTER_RULES = { freezeSeconds: 3, meleeActions: ["punch", "slash"], meleeKinds: ["punch", "melee"] };
 export const DISARM_RULES = { defenseBonus: 2 };
 export const TACKLE_RULES = { needsSkill: "Brawn", needsLevel: 2, proneMeleeDefense: -4, standSeconds: 1, poiseCost: 2 };
 

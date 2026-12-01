@@ -25,7 +25,7 @@ export function openAttackPrompt(unitId) {
   const timing = actionTiming(c, "punch");
   const strMult = 1 + 0.1 * attributeRating(c, "STR") * (attributeRating(c, "STR") - 1);
   const phase = combat.effectivePhase(target);
-  const dodgeMod = (CONFIG.dodgeModifierByPhase[phase] ?? 0) + (combat.sprinting(target, phase) ? SPRINT.dodge : 0); // Sprint: +2 while running
+  const dodgeMod = (CONFIG.dodgeModifierByPhase[phase] ?? 0) + (combat.sprinting(target, phase) ? SPRINT.dodge : 0) + combat.guardShift(target, phase); // Sprint: +2 while running
   const core = corePenalty(c) ? ` − Core ${corePenalty(c)}` : "";
   // High ground: +1 To-Hit per level above the target (Jason, 2026-11-28).
   const high = combat.heightAdvantage(unit, target);
@@ -176,7 +176,7 @@ export function openTacklePrompt(unitId) {
   const T = target.character;
   const timing = actionTiming(c, "tackle");
   const phase = combat.effectivePhase(target);
-  const mod = (CONFIG.dodgeModifierByPhase[phase] ?? 0) + (combat.sprinting(target, phase) ? SPRINT.dodge : 0);
+  const mod = (CONFIG.dodgeModifierByPhase[phase] ?? 0) + (combat.sprinting(target, phase) ? SPRINT.dodge : 0) + combat.guardShift(target, phase);
   openPrompt({
     kind: "attack",
     key: `attack:${unitId}`,
@@ -219,7 +219,7 @@ export function openWrestlePrompt(unitId, kind) {
   const T = target.character;
   const timing = actionTiming(c, "tackle");
   const phase = combat.effectivePhase(target);
-  const mod = (CONFIG.dodgeModifierByPhase[phase] ?? 0) + (combat.sprinting(target, phase) ? SPRINT.dodge : 0);
+  const mod = (CONFIG.dodgeModifierByPhase[phase] ?? 0) + (combat.sprinting(target, phase) ? SPRINT.dodge : 0) + combat.guardShift(target, phase);
   const lv = (who, s) => who.skills?.[s] || 0;
   const name = kind === "detain" ? "Detain" : "Disarm";
   const g = kind === "disarm" ? combat.heldWeapon(target) : null;
@@ -503,7 +503,7 @@ export function openFirePrompt(unitId) {
     const pf = plan.profile;
     const T = plan.target.character;
     const phase = combat.effectivePhase(plan.target);
-    const dodgeMod = (CONFIG.dodgeModifierByPhase[phase] ?? 0) + (combat.sprinting(plan.target, phase) ? SPRINT.dodge : 0); // Sprint: +2 while running
+    const dodgeMod = (CONFIG.dodgeModifierByPhase[phase] ?? 0) + (combat.sprinting(plan.target, phase) ? SPRINT.dodge : 0) + combat.guardShift(plan.target, phase); // Sprint: +2 while running
     const mods = pf.close
       ? `Up close (${pf.distance} away): fixed ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}, nothing else counts`
       : [`Gun ${pf.mods.GUN}`, pf.mods.AIM ? `Aim +${pf.mods.AIM}` : "", pf.mods.TWO ? `Two hands +${pf.mods.TWO}` : "", pf.mods.ONE ? `One hand ${pf.mods.ONE}` : "", pf.mods.RNG ? `Range ${pf.mods.RNG} (${pf.between} hex between)` : "", pf.mods.HIGH ? `High ground +${pf.mods.HIGH}` : "", pf.mods.BURST ? `Burst +${pf.mods.BURST}` : "", pf.mods.PRONE ? `Prone target ${pf.mods.PRONE}` : "", pf.mods.BRACE ? (pf.mods.BRACE > 0 ? `Fired prone +${pf.mods.BRACE}` : `Not braced ${pf.mods.BRACE} (fire it prone)`) : "", pf.mods.POINT ? `Point blank +${pf.mods.POINT}` : "", pf.mods.SPREAD ? `Spread +${pf.mods.SPREAD}` : "", pf.mods.CLOSE ? `Too close ${pf.mods.CLOSE}` : "", pf.mods.SAME ? `Same hex ${pf.mods.SAME}` : "", pf.mods.BOTH ? `Both barrels ${pf.mods.BOTH}` : "", pf.mods.FAN ? `Fan ${pf.mods.FAN}` : "", pf.mods.NOON ? `High Noon +${pf.mods.NOON}` : "", pf.mods.TRIPOD ? `Tripod +${pf.mods.TRIPOD}` : ""].filter(Boolean).join(" · ");
@@ -602,7 +602,7 @@ export function openSlashPrompt(unitId) {
     if (top) top.innerHTML = swRowHTML(plan.timing, w.name);
     const T = plan.target.character;
     const phase = combat.effectivePhase(plan.target);
-    const dodgeMod = (CONFIG.dodgeModifierByPhase[phase] ?? 0) + (combat.sprinting(plan.target, phase) ? SPRINT.dodge : 0); // Sprint: +2 while running
+    const dodgeMod = (CONFIG.dodgeModifierByPhase[phase] ?? 0) + (combat.sprinting(plan.target, phase) ? SPRINT.dodge : 0) + combat.guardShift(plan.target, phase); // Sprint: +2 while running
     const str = attributeRating(c, "STR");
     const line = (a, b) => `<div class="line"><span>${escapeHtml(a)}</span><b>${escapeHtml(b)}</b></div>`;
     const t = plan.timing;

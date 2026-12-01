@@ -107,6 +107,7 @@ export function bindAnimations(root) {
     else if (what === "milestone" && app.endless) {
       const state = app.endless;
       const n = ++state.n;
+      state.c.milestonesSeen = n - 1;
       const drawn = drawWithLocks(state.c);
       showMilestoneCard(state.c, { n, ...drawn }, {
         onPick: (pick, marks) => { takeReward(state, n, pick, { options: drawn.options, ...marks }); renderSheet(); },

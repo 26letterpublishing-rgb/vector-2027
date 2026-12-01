@@ -95,12 +95,12 @@ export class HexMap {
     this.miniMap = null;
     // Everything on the ground plane lives in `world`, which is squashed
     // vertically when the map tilts.
-    this.world = el("g");
+    this.world = el("g", { class: "map-world" });
     this.hexLayer = el("g");
     this.watchLayer = el("g", { class: "hex-watches" });
     this.labelLayer = el("g");
     this.lineLayer = el("g");
-    this.tokenLayer = el("g");
+    this.tokenLayer = el("g", { class: "token-layer" });
     this.mechLayer = el("g", { class: "mech-layer" }); // empty Mechs (set pieces, or left behind)
     this.mechEls = new Map();
     this.fxLayer = el("g");
@@ -754,7 +754,10 @@ export class HexMap {
     this.grenadeEl = g;
   }
 
-  render(units, now, { selectedId = null, preview = null, frameAll = false, pickAround = null, openedDoors = {}, mechs = [], cone = null, grenades = [], burning = [], smoke = [], loose = [] } = {}) {
+  render(units, now, { selectedId = null, preview = null, frameAll = false, pickAround = null, openedDoors = {}, mechs = [], cone = null, grenades = [], burning = [], smoke = [], loose = [], frozenId = null } = {}) {
+    // Counterattack's freeze: the map loses most of its colour, except the
+    // one striking back (Jason: like Bayonetta's slow-down).
+    this.svg.classList.toggle("time-frozen", Boolean(frozenId));
     this.renderMechs(mechs);
     this.renderCone(cone);
     this.renderGrenades(grenades, burning, smoke, loose);
@@ -817,6 +820,7 @@ export class HexMap {
       token.lastNow = now;
       token.spin.setAttribute("transform", `rotate(${token.heading.toFixed(1)})`);
       token.g.classList.toggle("selected", unit.id === selectedId);
+      token.g.classList.toggle("freeze-owner", unit.id === frozenId);
 
       // Sprint: still running during the next action's Recovery (the coast).
       const coasting = unit.phase === "recovery" && unit.action?.coast?.started && !unit.action.coast.stopped;
