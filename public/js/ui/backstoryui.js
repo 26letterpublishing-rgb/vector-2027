@@ -72,7 +72,7 @@ export function storyPageHTML(w, setup) {
   } else if (page === "lost") {
     const never = a.lostAge === null && w.lostNever;
     body = q("How old were you when you lost touch with your parent" + (a.mother && a.father ? "s" : "") + "?",
-      `<div class="bs-row"><input class="bs-input bs-num" type="number" min="0" max="${a.age || AGE_MAX}" data-bs-num="lostAge" value="${a.lostAge ?? ""}" placeholder="Age">
+      `<div class="bs-row"><input class="bs-input bs-num" type="number" min="0" max="${a.age || AGE_MAX}" data-bs-num="lostAge" data-keep="bs-lostAge" value="${a.lostAge ?? ""}" placeholder="Age">
         <button type="button" class="choice ${never ? "on" : ""}" data-bs-never>Never: we're still in touch</button></div>`)
       + (a.lostAge !== null && a.lostAge >= 0 ? q("Why?", pick("lostWhy", lostWhyFor(a.lostAge), a.lostWhy)) : "");
   } else if (page === "young") {
@@ -128,8 +128,14 @@ export function bindStory(root, w, { onChange, onSkill }) {
   root.querySelectorAll("[data-bs-num]").forEach((input) => input.addEventListener("input", () => {
     const n = input.value === "" ? null : Math.floor(Number(input.value));
     a[input.dataset.bsNum] = Number.isFinite(n) ? n : null;
-    // Typing an age undoes "Never".
-    if (input.dataset.bsNum === "lostAge" && w.lostNever) { w.lostNever = false; root.querySelector("[data-bs-never]")?.classList.remove("on"); }
+    // Typing an age undoes "Never", and the reasons for that age appear
+    // straight away (the box keeps its cursor through the redraw).
+    if (input.dataset.bsNum === "lostAge") {
+      w.lostNever = false;
+      if (a.lostWhy && !lostWhyFor(a.lostAge ?? 0).some((x) => x.id === a.lostWhy)) a.lostWhy = null;
+      onChange(true);
+      return;
+    }
     onChange(false);
   }));
   root.querySelector("[data-bs-never]")?.addEventListener("click", () => {
