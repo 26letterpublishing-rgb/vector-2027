@@ -3711,7 +3711,7 @@ Jason's idea, then his answers to Claude Code's questions. Jason: don't code it 
 - Being knocked down, pushed back or Detained ends it early.
 
 ## 2026-12-01 — Counterattack, rules agreed, not built yet
-Jason's design. Claude Code's assumptions (not yet confirmed) are marked *.
+Jason's design. Jason confirmed Claude Code's assumptions (marked *): "your assumptions are correct".
 - **Lottery:** needs **Guard Up**. Balls add up from two sources: Dodge 1: 1 · 2: 2 · 3: 4 · 4: 8 ·
   5: 16 · 6+: 32, plus DEX 10: 1 · 11: 2 · 12: 4 · 13: 8 · 14+: 16 (Jason: "i meant 16 balls").
 - It **isn't an action. It's a buff to Guard Up** (Jason).
@@ -3731,4 +3731,4 @@ Jason's design. Claude Code's assumptions (not yet confirmed) are marked *.
 - **Freeze effect (Jason, inspired by Bayonetta's perfect-dodge slow-down):** when the 3 s freeze
   starts, two slow, deep clock ticks play with a descending boom, and the battle map loses about 70%
   of its colour, except the counterattacker, who stays in full colour. *Colour comes back when the
-  freeze ends. *The sounds are made in code by `ui/sound.js` (our own, not copied from the game).
+  freeze ends, with a subtle sound of time speeding up again (Jason). *The sounds are made in code by `ui/sound.js` (our own, not copied from the game).
