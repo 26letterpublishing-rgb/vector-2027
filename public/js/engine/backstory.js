@@ -22,7 +22,19 @@ export const AGE_MAX = 70;
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
-const opts = (list) => list.map(([id, label]) => ({ id, label }));
+// Short notes on the world's terms (Jason, 2026-11-30: "add small text ...
+// giving a general description ... for players who haven't played Vector
+// before"). Shown under an answer once it's picked, or under a question.
+export const LORE = {
+  vectorScore: "Your Vector Score: how well the Network can predict what you'll do. Most people are very predictable. Employers, landlords and banks all check it, so a drop can cost you a job, a flat or a loan.",
+  network: "The Network: a social networking app that organizes small tasks to cause big impact through AI algorithms. Now almost everyone uses it, and it's how they earn Karma, the currency everyone spends.",
+  karma: "Karma: the currency everyone uses. You earn it through the Network and spend it on almost everything.",
+  vector: "A Vector: someone the Network can't predict well. To its algorithms, an anomaly.",
+  debtPrison: "Debt Prison: owing money is a crime. A negative balance means corporate prison, unless you lease yourself out as unpaid labour.",
+  labourLease: "A labour lease: working for a corporation without pay to clear a debt, one month for every 1,000 Karma owed.",
+  lifeleace: "Lifeleace: the health company that patches you up, and then owns a piece of you until the bill is paid.",
+};
+const opts = (list) => list.map(([id, label, lore]) => ({ id, label, ...(lore ? { lore } : {}) }));
 export const SEXES = ["Male", "Female", "Other"];
 export const RAISED_BY = opts([["grandmother", "Grandmother"], ["grandfather", "Grandfather"], ["foster", "Foster homes"], ["facility", "A state care facility"], ["self", "Nobody: you raised yourself"]]);
 export const KIDS = opts([["adventuresome", "Adventuresome"], ["oddball", "Oddball / Class Clown"], ["popular", "Popular"], ["quiet", "Quiet"]]);
@@ -31,8 +43,8 @@ export const FRIENDS = opts([["none", "None"], ["one", "One good friend"], ["cre
 export const LOST_WHY = [
   { id: "died", label: "They died", from: 0 },
   { id: "gone", label: "They were simply gone one day", from: 0 },
-  { id: "debt", label: "They were sentenced to Debt Prison", from: 0 },
-  { id: "leased", label: "They leased themselves to a corporation and never came back", from: 0 },
+  { id: "debt", label: "They were sentenced to Debt Prison", from: 0, lore: "debtPrison" },
+  { id: "leased", label: "They leased themselves to a corporation and never came back", from: 0, lore: "labourLease" },
   { id: "ran", label: "You ran away", from: 13 },
   { id: "care", label: "You were taken into care", from: 13 },
   { id: "moved", label: "You moved out and the calls stopped", from: 18 },
@@ -40,7 +52,7 @@ export const LOST_WHY = [
 ];
 export const lostWhyFor = (age) => LOST_WHY.filter((w) => age >= w.from);
 export const JOB_END = {
-  fired: opts([["score", "Your Vector Score dropped"], ["automation", "Replaced by automation"], ["boss", "You told the boss what you really thought"], ["blame", "Something went missing and you got the blame"]]),
+  fired: opts([["score", "Your Vector Score dropped", "vectorScore"], ["automation", "Replaced by automation"], ["boss", "You told the boss what you really thought"], ["blame", "Something went missing and you got the blame"]]),
   quit: opts([["burnout", "Burned out"], ["unpaid", "The pay never came"], ["better", "Something better came along"], ["hurt", "Got hurt on the job"]]),
 };
 export const ROUGH = opts([["couch", "Couch-surfing"], ["car", "Living in your car"], ["collectors", "Collectors at the door"], ["crowd", "A bad crowd"], ["loss", "Losing someone close"]]);
@@ -123,9 +135,9 @@ export const SKILL_JOBS = {
 export const jobFor = (skill) => SKILL_JOBS[skill] || `someone who got paid for ${skill}`;
 
 // ---- "How you got here": the follow-up questions for each start ----
-const choice = (key, label, list) => ({ key, label, type: "choice", options: opts(list) });
+const choice = (key, label, list, lore = null) => ({ key, label, type: "choice", options: opts(list), ...(lore ? { lore } : {}) });
 const typed = (key, label, placeholder = "") => ({ key, label, type: "text", placeholder });
-const LEASED = choice("leased", "Where were you leased?", [["mine", "A mine"], ["chemical", "A chemical plant"], ["demolition", "A demolition crew"], ["trial", "A drug trial"], ["warehouse", "A warehouse with no windows"]]);
+const LEASED = choice("leased", "Where were you leased?", [["mine", "A mine"], ["chemical", "A chemical plant"], ["demolition", "A demolition crew"], ["trial", "A drug trial"], ["warehouse", "A warehouse with no windows"]], "labourLease");
 export function followUps(meetup, kid) {
   if (meetup === "debt") {
     const first = {
@@ -133,23 +145,23 @@ export function followUps(meetup, kid) {
         choice("f1", "What did you break?", [["finger", "A finger"], ["arm", "An arm"], ["leg", "A leg"], ["ribs", "Two ribs"], ["papercut", "A papercut that got infected"]]),
         choice("f2", "Doing what?", [["roofs", "Rooftop running"], ["dare", "A dare"], ["race", "A street race"], ["climb", "Climbing something you shouldn't have"]]),
       ],
-      oddball: [choice("f1", "What do you think tanked your Score?", [["post", "A joke post"], ["neighbour", "A neighbour's report"], ["name", "Someone with your name"], ["unknown", "No idea at all"]])],
+      oddball: [choice("f1", "What do you think tanked your Vector Score?", [["post", "A joke post"], ["neighbour", "A neighbour's report"], ["name", "Someone with your name"], ["unknown", "No idea at all"]], "vectorScore")],
       popular: [
         typed("f1", "Your friend's name?", "The one with the sure thing"),
-        choice("f2", "What was the sure thing?", [["investment", "A Karma investment"], ["startup", "A startup"], ["bet", "A \"guaranteed\" bet"]]),
+        choice("f2", "What was the sure thing?", [["investment", "A Karma investment", "karma"], ["startup", "A startup"], ["bet", "A \"guaranteed\" bet"]]),
       ],
-      quiet: [choice("f1", "How did you find out?", [["declined", "Your card was declined at the store"], ["collector", "A collector at your door"], ["score", "Your Score crashed"], ["spam", "An email in your spam folder"]])],
+      quiet: [choice("f1", "How did you find out?", [["declined", "Your card was declined at the store"], ["collector", "A collector at your door"], ["score", "Your Vector Score crashed", "vectorScore"], ["spam", "An email in your spam folder"]])],
     }[kid] || [];
     return [...first, LEASED];
   }
   if (meetup === "blackmarket") {
-    if (kid === "adventuresome") return [choice("f1", "Where did you find the flier?", [["bus", "Pinned to a bus stop"], ["door", "Slipped under your door"], ["game", "Posted in a game's chat"], ["graffiti", "Graffiti only you could read"]])];
+    if (kid === "adventuresome") return [choice("f1", "Where did you find the flier?", [["bus", "Pinned to a bus stop"], ["door", "Slipped under your door"], ["game", "Posted in a game's chat"], ["graffiti", "Graffiti only you could read"]], "vector")];
     if (kid === "popular") return [typed("f1", "Who was your connection?", "Their name"), choice("f2", "How do you know them?", [["friend", "Old friend"], ["ex", "An ex"], ["cousin", "A cousin"], ["regular", "A regular at work"]])];
-    return [choice("f1", "How did they find you?", [["score", "They knew your Score before you did"], ["followed", "They'd followed you for weeks"], ["inbox", "A message appeared in your Network inbox"]])];
+    return [choice("f1", "How did they find you?", [["score", "They knew your Vector Score before you did", "vectorScore"], ["followed", "They'd followed you for weeks"], ["inbox", "A message appeared in your Network inbox", "network"]])];
   }
-  if (meetup === "agency") return [choice("f1", "What did they promise you?", [["pay", "Steady pay"], ["score", "A clean Score"], ["protection", "Protection"], ["answers", "Answers about what you are"]])];
+  if (meetup === "agency") return [choice("f1", "What did they promise you?", [["pay", "Steady pay"], ["score", "A clean Vector Score", "vectorScore"], ["protection", "Protection"], ["answers", "Answers about what you are", "vector"]])];
   if (meetup === "corporate") return [choice("f1", "Why did you say yes?", [["money", "The money"], ["debt", "They'd clear your debt"], ["curious", "Curiosity"], ["noask", "They didn't really ask"]])];
-  if (meetup === "kizmet") return [choice("f1", "What did you do when the invitation came?", [["went", "Went straight away"], ["ignored", "Ignored it, and it came again"], ["told", "Told no one"], ["asked", "Asked a friend first"]])];
+  if (meetup === "kizmet") return [choice("f1", "What did you do when the Network's invitation came?", [["went", "Went straight away"], ["ignored", "Ignored it, and it came again"], ["told", "Told no one"], ["asked", "Asked a friend first"]], "network")];
   return [];
 }
 
@@ -364,14 +376,14 @@ function howText(a, setup) {
     } else if (k === "oddball") {
       const why = { post: "Maybe it was that joke you posted.", neighbour: "Maybe it was your neighbour, the one who reports everyone.", name: `Maybe it was the other ${a.name} across town, the one with the warrants.`, unknown: "You never did find out why." }[a.f1] || "";
       start = [`On ${at(9, 0, 1)}, your Vector Score dropped 140 points overnight. Nobody could tell you why. ${why}`,
-        `The job offers dried up first. Then your employer "restructured" you out. On ${at(6, 0, 2)} rent came due on an empty account, and the bank charged you 35 Karma for having no money. Then 35 more for being overdrawn. Then 35 more for the letter telling you about it. Every fee pushed your Score lower, and every drop made the next job harder to get. Soon you owed more than you'd earned in your life.`];
+        `The job offers dried up first. Then your employer "restructured" you out. On ${at(6, 0, 2)} rent came due on an empty account, and the bank charged you 35 Karma for having no money. Then 35 more for being overdrawn. Then 35 more for the letter telling you about it. Every fee pushed your Vector Score lower, and every drop made the next job harder to get. Soon you owed more than you'd earned in your life.`];
     } else if (k === "popular") {
       const thing = { investment: "a Karma investment", startup: "a startup", bet: "a \"guaranteed\" bet" }[a.f2] || "a sure thing";
       const friend = a.f1 || "A friend";
       start = [`On ${at(8, 0, 1)}, ${friend} showed up with a sure thing: ${thing} that couldn't lose. You believed in it so much that you got six friends in too, and co-signed the loans to make it happen. That's what friends do.`,
         `On ${at(6, 0, 2)}, the app went dark. So did ${friend}'s number. The loans were in your name, all of them, and the people you'd brought in stopped answering your calls. You'd never been alone before. You were about to find out how expensive it was.`];
     } else {
-      const found = { declined: "your card was declined at the store, with a line of people behind you", collector: "a collector knocked on your door and said your name like it was a debt", score: "your Score crashed overnight and your landlord asked if everything was all right", spam: "you found the notice in your spam folder" }[a.f1] || "the notice finally reached you";
+      const found = { declined: "your card was declined at the store, with a line of people behind you", collector: "a collector knocked on your door and said your name like it was a debt", score: "your Vector Score crashed overnight and your landlord asked if everything was all right", spam: "you found the notice in your spam folder" }[a.f1] || "the notice finally reached you";
       start = [`You never took out a loan. On ${at(7, 0, 1)}, the bank's system decided you had: 30,000 Karma, flagged "unauthorized," with a 100 Karma charge for every day it stayed unpaid. The notices went to an address you'd left years ago.`,
         `You found out on ${at(3, 0, 2)}, when ${found}. By then the balance read −60,762 Karma. The woman at the branch was very sympathetic. She was also paid on commission, and there's no commission on helping someone with negative income.`];
     }
@@ -402,7 +414,7 @@ function howText(a, setup) {
       popular: `A friend at the agency put your name forward. On ${at(1, 0, 1)}, a recruiter with a very good smile asked whether you'd ever wondered why you were different.`,
       quiet: `On ${at(1, 0, 1)}, you applied for a desk job: filing, no customers, nobody bothering you. The screening took four hours. When it was over, they told you that you were a Vector.`,
     }[k];
-    const promise = { pay: "steady pay, the first in years", score: "a clean Score", protection: "protection", answers: "answers about what you are" }[a.f1] || "a future";
+    const promise = { pay: "steady pay, the first in years", score: "a clean Vector Score", protection: "protection", answers: "answers about what you are" }[a.f1] || "a future";
     return [start, `They promised you ${promise}. ${R} would explain everything at ${meet}.`];
   }
   if (setup.meetup === "corporate") {

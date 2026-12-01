@@ -11,7 +11,7 @@
 //   locked: true,
 // }
 import { PLAYABLE_RACES } from "./creation.js";
-import { CATALOG, catalogItem, deliverDue } from "./shop.js";
+import { CATALOG, catalogItem, deliverDue, hasGameUse } from "./shop.js";
 import { tierOf } from "./weaponlottery.js";
 
 export const setupKey = (code) => `vector.setup.${code}`;
@@ -32,8 +32,10 @@ export const DEFAULT_SESSION_TIME = "20:00";
 export const SETUP_LIMITS = { karma: 999999, xp: 9999, reverence: 10, text: 40 };
 
 // Starting gear: Tier 1 Cart Mart items only (Jason: "Limit Starting Gear
-// ticks to Tier 1 Cart Mart items only"): up to 200 Karma, no Mechs.
-export const startingGearItems = () => CATALOG.filter((i) => !i.blackMarket && !i.mech && tierOf(i.price) === 1);
+// ticks to Tier 1 Cart Mart items only"): up to 200 Karma, no Mechs, and
+// only things with a use in the game (Jason: "eliminate all items that don't
+// have game mechanics, like books and stuff").
+export const startingGearItems = () => CATALOG.filter((i) => !i.blackMarket && !i.mech && hasGameUse(i) && tierOf(i.price) === 1);
 
 export function newSetup() {
   return {

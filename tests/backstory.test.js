@@ -91,12 +91,12 @@ test("the GM's setup: cleaned, checked, Tier 1 gear only", () => {
 
 test("a new character gets the starting Karma, XP, Reverence and gear", () => {
   const c = createCharacter({ name: "Test", race: "Human", className: "Ghostwalker", skills: ["Stealth", "Vehicles", "Computers", "Gambling"] });
-  applyStart(c, cleanSetup({ ...setup, karma: 50, xp: 3, reverence: 2, gear: ["hoodie", "ev-flashlight"] }));
+  applyStart(c, cleanSetup({ ...setup, karma: 50, xp: 3, reverence: 2, gear: ["hoodie", "knee-pads", "ev-flashlight"] }));
   assert.equal(c.karma, 50);
   assert.equal(c.xp, 3);
   assert.equal(c.reverence, 2);
   assert.ok(c.reverenceUnlocked);
-  assert.deepEqual(c.items.map((i) => i.name), ["Hoodie", "Flashlight"]);
+  assert.deepEqual(c.items.map((i) => i.name), ["Hoodie", "Knee Pads"]); // no flavor items
   assert.ok(!c.orders);
 });
 
@@ -109,4 +109,19 @@ test("campaign files keep the setup and characters keep their backstory", () => 
   assert.equal(back.campaign.setup.recruiter, "Vash Okoro");
   assert.equal(back.campaign.party.p1.backstory, "Line one.\n\nLine two.");
   assert.equal(readCampaignFile(JSON.stringify({ ...file, setup: undefined })).campaign.setup, null);
+});
+
+test("lore notes: every term the answers use is explained, and Vector Score is spelled out", async () => {
+  const { LORE, JOB_END: J } = await import("../public/js/engine/backstory.js");
+  const all = [];
+  for (const m of ["debt", "blackmarket", "agency", "corporate", "kizmet"]) for (const k of ["adventuresome", "oddball", "popular", "quiet"]) for (const q of followUps(m, k)) { if (q.lore) all.push(q.lore); for (const o of q.options || []) { assert.doesNotMatch(o.label, /(?<!Vector )Score/); if (o.lore) all.push(o.lore); } }
+  all.push(J.fired[0].lore, ...lostWhyFor(30).filter((w) => w.lore).map((w) => w.lore));
+  for (const id of all) assert.ok(LORE[id], id);
+  assert.ok(all.includes("network") && all.includes("vectorScore") && all.includes("debtPrison"));
+  assert.doesNotMatch(LORE.vectorScore, /65/);
+});
+
+test("starting gear only lists items with a game use", () => {
+  for (const i of startingGearItems()) assert.ok(i.armor?.length || i.weapon || i.grenade || i.knuckles || i.attachment || i.ammo, i.name);
+  assert.ok(!startingGearItems().some((i) => i.category === "Books"));
 });

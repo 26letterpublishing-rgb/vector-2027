@@ -4,7 +4,7 @@
 // professional…" (the Class step comes next).
 import {
   PAGES, AGE_MIN, AGE_MAX, SEXES, RAISED_BY, KIDS, FRIENDS, lostWhyFor, JOB_END, ROUGH, followUps,
-  suggestedSkills, knewParent, pageError, writeBackstory, jobFor,
+  suggestedSkills, knewParent, pageError, writeBackstory, jobFor, LORE,
 } from "../engine/backstory.js";
 import { ALL_SKILLS } from "../engine/config.js";
 import { SKILL_TEXT, skillFamily } from "../engine/creation.js";
@@ -24,8 +24,14 @@ export function storyPageError(page, w, setup) {
   return pageError(page, w.answers, setup);
 }
 
-const pick = (key, list, value) => `<div class="bs-choices">${list.map((o) => `<button type="button" class="choice ${value === o.id ? "on" : ""}" data-bs-pick="${key}" data-value="${escapeHtml(o.id)}">${escapeHtml(o.label)}</button>`).join("")}</div>`;
-const q = (label, html, note = "") => `<div class="bs-q"><div class="bs-label">${label}${note ? ` <small>${note}</small>` : ""}</div>${html}</div>`;
+// A choice's lore note shows under the choices once it's picked.
+const loreNote = (id) => (LORE[id] ? `<p class="bs-lore">${escapeHtml(LORE[id])}</p>` : "");
+const pick = (key, list, value) => {
+  const chosen = list.find((o) => o.id === value);
+  return `<div class="bs-choices">${list.map((o) => `<button type="button" class="choice ${value === o.id ? "on" : ""}" data-bs-pick="${key}" data-value="${escapeHtml(o.id)}">${escapeHtml(o.label)}</button>`).join("")}</div>${chosen?.lore ? loreNote(chosen.lore) : ""}`;
+};
+// lore: a note under the question itself (it names a term from the world).
+const q = (label, html, note = "", lore = null) => `<div class="bs-q"><div class="bs-label">${label}${note ? ` <small>${note}</small>` : ""}</div>${lore ? loreNote(lore) : ""}${html}</div>`;
 const textBox = (key, value, placeholder = "", max = 32) => `<input class="bs-input" data-bs-text="${key}" maxlength="${max}" value="${escapeHtml(value || "")}" placeholder="${escapeHtml(placeholder)}">`;
 
 function skillPicker(n, a) {
@@ -66,9 +72,9 @@ export function storyPageHTML(w, setup) {
   } else if (page === "lost") {
     const never = a.lostAge === null && w.lostNever;
     body = q("How old were you when you lost touch with your parent" + (a.mother && a.father ? "s" : "") + "?",
-      `<div class="bs-row"><input class="bs-input bs-num" type="number" min="0" max="${a.age || AGE_MAX}" data-bs-num="lostAge" value="${a.lostAge ?? ""}" placeholder="Age" ${never ? "disabled" : ""}>
+      `<div class="bs-row"><input class="bs-input bs-num" type="number" min="0" max="${a.age || AGE_MAX}" data-bs-num="lostAge" value="${a.lostAge ?? ""}" placeholder="Age">
         <button type="button" class="choice ${never ? "on" : ""}" data-bs-never>Never: we're still in touch</button></div>`)
-      + (a.lostAge !== null && a.lostAge >= 0 ? q("Why?", pick("lostWhy", lostWhyFor(a.lostAge).map((x) => ({ id: x.id, label: x.label })), a.lostWhy)) : "");
+      + (a.lostAge !== null && a.lostAge >= 0 ? q("Why?", pick("lostWhy", lostWhyFor(a.lostAge), a.lostWhy)) : "");
   } else if (page === "young") {
     body = q("Your first real job used…", skillPicker(2, a), "Skill 2 of 4")
       + q("What did people at work start calling you?", textBox("nickname", a.nickname, "Your nickname", 40), "your Alias on the Network")
@@ -80,7 +86,7 @@ export function storyPageHTML(w, setup) {
       + q("What became your hobby?", skillPicker(4, a), "Skill 4 of 4");
   } else if (page === "how") {
     const list = followUps(setup.meetup, a.kid);
-    body = list.map((f) => q(f.label, f.type === "text" ? textBox(f.key, a[f.key], f.placeholder) : pick(f.key, f.options, a[f.key]))).join("");
+    body = list.map((f) => q(f.label, f.type === "text" ? textBox(f.key, a[f.key], f.placeholder) : pick(f.key, f.options, a[f.key]), "", f.lore)).join("");
   } else {
     const text = writeBackstory(a, setup);
     body = `<div class="bs-story">${text.split("\n\n").map((p) => `<p>${escapeHtml(p)}</p>`).join("")}</div>
@@ -122,6 +128,8 @@ export function bindStory(root, w, { onChange, onSkill }) {
   root.querySelectorAll("[data-bs-num]").forEach((input) => input.addEventListener("input", () => {
     const n = input.value === "" ? null : Math.floor(Number(input.value));
     a[input.dataset.bsNum] = Number.isFinite(n) ? n : null;
+    // Typing an age undoes "Never".
+    if (input.dataset.bsNum === "lostAge" && w.lostNever) { w.lostNever = false; root.querySelector("[data-bs-never]")?.classList.remove("on"); }
     onChange(false);
   }));
   root.querySelector("[data-bs-never]")?.addEventListener("click", () => {

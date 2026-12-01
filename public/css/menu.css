@@ -509,3 +509,5 @@ body.embedded .screen-top .back-link { display: none; }
 .bs-story p { margin: 0 0 10px; line-height: 1.55; font-size: 14px; }
 .bs-story p:last-child { margin-bottom: 0; }
 .bs-next-line { font-size: 17px; font-style: italic; color: var(--green-3); margin-top: 14px; }
+.bs-lore { margin: 8px 0 0; padding: 8px 10px; border-left: 3px solid #48c8ff; border-radius: 0 8px 8px 0; background: rgba(72, 200, 255, .07); color: #b9dcea; font-size: 12px; line-height: 1.45; }
+.bs-label + .bs-lore { margin: 0 0 8px; }

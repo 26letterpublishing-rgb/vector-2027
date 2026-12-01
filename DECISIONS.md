@@ -3483,3 +3483,18 @@ Reverence, Aiming, Hold/Tackle/Prone) was shared. The second character could get
 ATTRIBUTE UNLOCKED!" card, or miss a real one. Jason: "Yes, fix it." The memory now also uses when the
 character was made (`seenKey` in `fight/cards.js`). Older memories still count for the character that
 first used them on that device.
+
+### Backstory follow-ups (2026-11-30, after Jason's first try)
+- **How the party meets:** one tap chooses it and shows its paragraph (was: tap to read, tap again).
+- **Starting gear:** only items with a game use (armor, weapons, grenades, attachments, ammo); no books,
+  toys, hats or other flavor items.
+- **Attribute cards:** with the backstory questions, the NEW ATTRIBUTE UNLOCKED cards no longer pop up
+  while picking Skills ("jolting"). A second after the home screen appears, each starting Attribute
+  gets its card, ahead of anything they unlock (like Insight), then the backstory note. The normal
+  4-Skill creation is unchanged.
+- **Changing answers:** "Never: we're still in touch" no longer locks the age box; typing an age undoes
+  it. Answers can be changed until Next (and Back still returns to earlier pages).
+- **Lore notes:** answers that name a part of the world get a short note under them once picked (or
+  under the question): Vector Score, the Network, Karma, a Vector, Debt Prison, a labour lease. Option
+  text says "Vector Score" in full ("They knew your Vector Score before you did", "Your Vector Score
+  crashed", "A clean Vector Score"). The Vector Score note doesn't mention the starting 65%.

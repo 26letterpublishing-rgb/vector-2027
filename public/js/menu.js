@@ -549,7 +549,7 @@ function colorHTML(w, label) {
 
 function wizardHTML() {
   const w = ui.wizard;
-  if (!roomSetup()) return `<div class="kicker">room ${escapeHtml(ui.guest.code)} · ${escapeHtml(ui.guest.name)}</div><div class="waiting-card"><span class="pulse-dot"></span>The GM is still setting up the campaign. Character creation opens as soon as they're done.</div>`;
+  if (!roomSetup()) return `<div class="kicker">room ${escapeHtml(ui.guest.code)} · ${escapeHtml(ui.guest.name)}</div><div class="waiting-card"><span class="pulse-dot"></span>${ui.guest.gmOnline ? "The GM is still setting up the campaign. Character creation opens as soon as they're done." : "Waiting for the GM's computer to connect…"}</div>`;
   if (w.step >= stepList().length) w.step = stepList().length - 1;
   const STEPS = stepList().map(([, label]) => label);
   const id = stepId();
@@ -858,7 +858,7 @@ function bind() {
       render();
       if (storyMode()) {
         storyProfile(w);
-        try { sessionStorage.setItem("vector.backstoryNote", "1"); } catch { /* storage blocked */ }
+        try { sessionStorage.setItem("vector.backstoryNote", "1"); sessionStorage.setItem("vector.startCards", "1"); } catch { /* storage blocked */ }
         ui.guest.create({ race: w.race, className: w.className, sprite: w.sprite, color: w.color, profile: w.profile, answers: { ...w.answers, lostAge: w.lostNever ? null : w.answers.lostAge } });
       } else ui.guest.create({ name: w.name.trim(), race: w.race, className: w.className, skills: [...w.skills], sprite: w.sprite, color: w.color, profile: w.profile || randomProfile(w.race), birthday: cleanBirthday(w.birthday) });
     } else if (what === "load") {
@@ -887,7 +887,8 @@ function bind() {
         const bad = Boolean(stepError());
         root.querySelectorAll('[data-wiz="next"]').forEach((b) => { b.disabled = bad; });
       },
-      onSkill: (skill, beforeSkills) => celebrate(skill, startingRatings(beforeSkills).ratings),
+      // No Attribute cards mid-story (Jason: "jolting"): they show on the home
+      // screen once the character is made (fight/cards.js queueStartingCards).
     });
   }
 

@@ -15,7 +15,7 @@ import { $, app, combat, damageShow, lobbyClient, map, ring } from "../main.js";
 // dice roll or another card.
 export function queueCard(show) { app.cardQueue.push(show); }
 export function runCardQueue() {
-  if (!app.cardQueue.length || app.cardOpen || document.querySelector(".modal-layer") || isPromptOpen() || damageShow.active || app.rolling) return;
+  if (!app.cardQueue.length || app.cardOpen || app.holdCards || document.querySelector(".modal-layer") || isPromptOpen() || damageShow.active || app.rolling) return;
   // Phones only allow sound after a tap on the page (Jason, 2026-11-29: the
   // Tackle card right after creating a character had no sound). Until then,
   // a "tap to open" banner holds the cards, so the tap starts the sound and
@@ -94,6 +94,22 @@ export function checkRevealedAttributes(c) {
     app.attrQueued.add(`${c.id}:${k}`);
     queueCard((done) => { markSeen(k); showAttributeCard(lobbyClient?.character || c, { key: k, unlocked: true, via: "the GM's check" }, "the GM's check", done); });
   }
+}
+
+// Made with the backstory questions: the starting Attributes' NEW ATTRIBUTE
+// UNLOCKED cards wait for the home screen (Jason, 2026-11-30: showing them
+// during creation "is jolting"). One card per Attribute, in Skill order.
+export function queueStartingCards(c) {
+  if (!c?.startingSkills?.length) return;
+  const { steps } = startingRatings(c.startingSkills);
+  const cards = [];
+  for (const s of steps.filter((x) => x.revealed)) {
+    app.attrQueued ||= new Set();
+    app.attrQueued.add(`${c.id}:${s.attribute}`);
+    cards.push((done) => showAttributeCard(lobbyClient?.character || c, { key: s.attribute, unlocked: true, via: s.skill }, s.skill, done));
+  }
+  // Ahead of anything they unlock (Insight, Exertion...), queued meanwhile.
+  app.cardQueue.unshift(...cards);
 }
 
 // A character whose INT reaches 2, 3, 4, 6 or 8 gets an INSIGHT UNLOCKED card

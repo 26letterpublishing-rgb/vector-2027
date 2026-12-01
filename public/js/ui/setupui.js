@@ -14,7 +14,7 @@ const usesStory = (d) => d.backstory !== "unused";
 const skipped = (d, i) => !usesStory(d) && (i === 2 || i === 3);
 
 function state(ui) {
-  ui.setup ||= { draft: newSetup(), page: 0, peek: null, names: null };
+  ui.setup ||= { draft: newSetup(), page: 0, names: null };
   return ui.setup;
 }
 const meetupOf = (id) => MEETUPS.find((m) => m.id === id);
@@ -62,10 +62,10 @@ export function setupHTML(ui) {
       <div class="choice-grid">${PLAYABLE_RACES.map((r) => `<button type="button" class="choice ${d.races.includes(r) ? "on" : ""}" data-su-race="${escapeHtml(r)}">${d.races.includes(r) ? "✓ " : ""}${escapeHtml(r)}</button>`).join("")}</div>`;
   } else if (p === 2) {
     body = `<h1>How does the party meet?</h1>
-      <p class="fine">Tap one to read about it. Tap it again to choose it.</p>
+      <p class="fine">Tap one to choose it and read about it.</p>
       <div class="su-meetups">${MEETUPS.map((m) => {
-        const open = s.peek === m.id || d.meetup === m.id;
-        return `<button type="button" class="choice su-meetup ${d.meetup === m.id ? "on" : ""} ${open ? "open" : ""}" data-su-meetup="${m.id}"><b>${d.meetup === m.id ? "✓ " : ""}${escapeHtml(m.label)}</b>${open ? `<small class="choice-sub">${escapeHtml(m.text)}</small>${d.meetup === m.id ? "" : `<span class="su-tap">Tap again to choose</span>`}` : ""}</button>`;
+        const open = d.meetup === m.id;
+        return `<button type="button" class="choice su-meetup ${open ? "on open" : ""}" data-su-meetup="${m.id}"><b>${open ? "✓ " : ""}${escapeHtml(m.label)}</b>${open ? `<small class="choice-sub">${escapeHtml(m.text)}</small>` : ""}</button>`;
       }).join("")}</div>`;
   } else if (p === 3) {
     const ai = d.meetup === "kizmet";
@@ -144,12 +144,9 @@ export function bindSetup(root, ui, { render }) {
   }));
   root.querySelectorAll("[data-su-meetup]").forEach((b) => b.addEventListener("click", () => {
     const id = b.dataset.suMeetup;
-    if (s.peek === id || d.meetup === id) {
-      // A different start needs a name from its own list (people vs AIs).
-      if (d.meetup !== id && (d.meetup === "kizmet") !== (id === "kizmet")) { d.recruiter = ""; s.names = null; }
-      d.meetup = id;
-    }
-    s.peek = id;
+    // A different start needs a name from its own list (people vs AIs).
+    if (d.meetup !== id && (d.meetup === "kizmet") !== (id === "kizmet")) { d.recruiter = ""; s.names = null; }
+    d.meetup = id;
     redraw();
   }));
   root.querySelectorAll("[data-su-name]").forEach((b) => b.addEventListener("click", () => { d.recruiter = b.dataset.suName; redraw(); }));

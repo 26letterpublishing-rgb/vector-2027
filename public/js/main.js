@@ -54,7 +54,7 @@ import { renderSheet, sheetUnit } from "./fight/sheet.js";
 import { EXPLORE_KARMA, droneArrived, fightEquip, refreshEquipment } from "./fight/equipment.js";
 import { syncAnimTab } from "./fight/animtab.js";
 import { DEMO_HEXES, DEMO_HEX_R } from "./fight/vitals.js";
-import { checkRevealedAttributes, celebratePurchase, checkActionUnlocks, checkAiming, checkExertion, checkInsight, checkMilestones, checkReverence, checkTutorials, queueCard, renderInbox, runCardQueue, teach } from "./fight/cards.js";
+import { queueStartingCards, checkRevealedAttributes, celebratePurchase, checkActionUnlocks, checkAiming, checkExertion, checkInsight, checkMilestones, checkReverence, checkTutorials, queueCard, renderInbox, runCardQueue, teach } from "./fight/cards.js";
 
 
 // Identity colours (colour / dark tint) from the Visual Design handoff.
@@ -2185,10 +2185,23 @@ async function startGuest(name) {
     onLobby: () => {
       app.lobbyRoom = true;
       if (!lobbyClient.character) { location.href = `./?join=${roomCode}`; return; } // no character yet: go make one
-      // Just made with the backstory questions: say where the backstory lives.
-      if (sessionStorage.getItem("vector.backstoryNote")) {
+      // Just made with the backstory questions: a second on the home screen,
+      // then the starting Attributes' cards, then where the backstory lives.
+      if (sessionStorage.getItem("vector.backstoryNote") || sessionStorage.getItem("vector.startCards")) {
+        const cards = sessionStorage.getItem("vector.startCards");
         sessionStorage.removeItem("vector.backstoryNote");
-        if (lobbyClient.character.backstory) showNotice("Your backstory", "Your backstory is saved on your Network Profile (your sheet's Network tab). You can change or add to it any time.", "#4ade80", "Welcome");
+        sessionStorage.removeItem("vector.startCards");
+        const c0 = lobbyClient.character;
+        app.holdCards = true; // the other cards wait for these
+        setTimeout(() => {
+          app.holdCards = false;
+          if (cards) queueStartingCards(c0);
+          if (c0.backstory) queueCard((done) => {
+            showNotice("Your backstory", "Your backstory is saved on your Network Profile (your sheet's Network tab). You can change or add to it any time.", "#4ade80", "Welcome");
+            const wait = setInterval(() => { if (!document.querySelector(".modal-layer")) { clearInterval(wait); done(); } }, 300);
+          });
+          runCardQueue();
+        }, 1000);
       }
       // An Attribute the GM revealed (a check): its unlock card, even mid-fight.
       checkRevealedAttributes(lobbyClient.character);
