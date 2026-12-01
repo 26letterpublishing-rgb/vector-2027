@@ -3835,6 +3835,5 @@ Jason: "before you code anything wait for my approval."
   Eye, Yomi coin, dead drop (a crate on a parachute) and drop point (a map pin). The drafts are in
   `03 Other Resources/Black Market Art/`.
 - **Red (Jason):** "Its the year 2081 ... it can display 'red' as well as green." Rare icons and
-  text on the Black Market can be red. Then (Jason: "too much red"): the skull is green with **4–6 red
-  pixels**, placed for the art, not at random (Jason): a red pupil in each eye socket and a red
-  tear running down from the right eye, 5 in all, and **0–2 random characters per line** of text are red. This is a Black Market-only exception to "red is reserved for game-wide pauses".
+  text on the Black Market can be red. Then (Jason: "too much red"): the skull is green except its **eyes, which are pure red and
+  angry** (slanting down toward the nose, 10 pixels; Jason: "thats the only red for that graphic"), and **0–2 random characters per line** of text are red. This is a Black Market-only exception to "red is reserved for game-wide pauses".
