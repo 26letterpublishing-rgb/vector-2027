@@ -3806,3 +3806,21 @@ approved Claude Code's section names ("Perfect! you read my mind").
   shows a "Look inside" button.
 - Sections and names stay open or shut while the screen redraws. The section list is in
   abilities.js `ABILITY_SECTIONS` / `abilitySection`. *Anything that fits nowhere goes in "Other".
+
+## 2026-12-01 — Black Market: design so far (not built)
+Jason: "before you code anything wait for my approval."
+- **Look:** a bare-minimum old IBM-style terminal. A very dark green screen with animated
+  imperfections, green-only 8-bit graphics and green text, lots of /-()[]+ and odd symbols, and
+  most letters swapped for lookalike characters that are still readable. An item is a few green
+  pixels plus its price and stats in text.
+- **Works like Cart Mart**, but you pay in **Yomi**. After an order:
+  1. The GM gets an inbox message and enters a drop **time and location**.
+  2. The PC gets that info **1d20 minutes later**. The GM rolls manually or the app rolls.
+  3. When the player gets the message, the GM gets an inbox message with **Received**.
+  4. When the GM taps it, the item goes into the player's inventory.
+- **Yomi** can only be given by the GM. Getting some for the first time shows a **Yomi count**, in
+  IBM green text, near the bottom of the Equipment tab.
+- **For sale for now:** Ghost Eyes only, as a placeholder with no game mechanics yet.
+- **Unlock:** Computers 6 opens the Black Market "for now? Might change later."
+- To decide later: whether the 1d20 is game-clock or real minutes; whether the dealer can scam
+  you; prices and how Yomi compares to Karma.
