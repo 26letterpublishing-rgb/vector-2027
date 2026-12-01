@@ -607,7 +607,10 @@ function wizardHTML() {
     const left = STARTING_SKILLS - w.skills.length;
     // The count right after the heading, big and magenta; once all four are
     // picked it becomes a second Next button (Jason, 2026-11-29).
-    const count = `<span class="skill-count" aria-live="polite">${w.skills.length}/${STARTING_SKILLS}</span>`;
+    // The Skill list is long: once all four are picked, a Next sits right of
+    // the 4/4 (Jason, 2026-11-30: "I asked earlier to have a redundant 'Next'
+    // button to the right of the 4/4").
+    const count = `<span class="skill-count" aria-live="polite">${w.skills.length}/${STARTING_SKILLS}</span>${left ? "" : `<button class="menu-btn primary skill-next" data-wiz="next" type="button">Next</button>`}`;
     body = `<div class="skill-head"><h1>Choose ${STARTING_SKILLS} Skills</h1>${count}</div><p class="fine">The four things you can already do. Each starts at Level 2 and reveals or raises an Attribute on your sheet.</p>
       <div class="skill-grid">${ALL_SKILLS.map((s) => {
         const i = w.skills.indexOf(s);

@@ -3581,3 +3581,7 @@ Jason: "I want lot's of 'Next's but I don't want multiple buttons ... for 95% of
   your race twice"): in an Optional room, a player who picks Race and then "Skip them" goes on to Name &
   Color, Class, Skills, Network ID and Icon, without a second Race step. Back on the first of those
   returns to the "Answer the questions / Skip them" choice.
+- **Skills keeps its Next by the 4/4** (Jason, 2026-11-30: "I asked earlier to have a redundant 'Next'
+  button to the right of the 4/4. It's gone now"): the normal creation's Skills step shows a Next right
+  of the count once all four are picked (the list is long). This is the one exception to "one Next per
+  screen"; Race and Class keep a single Next.
