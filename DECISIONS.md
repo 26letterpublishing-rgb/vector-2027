@@ -3748,6 +3748,7 @@ Jason: "go ahead and add it all now". Built as agreed above. Claude Code's calls
 - *Holding gives up the freeze.
 - Note: a starting character's Punch takes 2 s + 2 s to land, so it lands after the 3 s freeze.
   Faster characters (or Custom Strikes) get more out of it.
+  Jason: "keep it at 3. its just supposed to be a time bonus, not an automatic counter."
 - **Freeze effect:** the map greys about 70% and the counterattacker glows in full colour. Two slow
   clock ticks play over a falling boom (`sound.timeFreeze`), then a soft rising whoosh as time flows
   again (`sound.timeResume`).
