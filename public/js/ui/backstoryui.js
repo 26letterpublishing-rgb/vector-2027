@@ -41,7 +41,7 @@ function skillPicker(n, a) {
   const btn = (s) => `<button type="button" class="skill-pick ${a[key] === s ? "on" : ""}" style="--attr:${ATTRIBUTE_COLORS[skillFamily(s)]}" data-bs-skill="${n}" data-value="${escapeHtml(s)}" ${others.has(s) ? "disabled" : ""}>${a[key] === s ? `<span class="order">✓</span>` : ""}<b>${escapeHtml(s)}</b><small>${escapeHtml(others.has(s) ? "Already one of your Skills" : SKILL_TEXT[s] || "")}</small></button>`;
   const job = (n === 2 || n === 3) && a[key] ? `<div class="bs-job">Job: ${escapeHtml(jobFor(a[key]))}</div>` : "";
   return `${suggested.length ? `<div class="bs-sub">Suggested</div><div class="skill-grid">${suggested.map(btn).join("")}</div>` : ""}
-    <details class="bs-all" ${a[key] && !suggested.includes(a[key]) ? "open" : ""}><summary>Every Skill</summary><div class="skill-grid">${ALL_SKILLS.filter((s) => !suggested.includes(s)).map(btn).join("")}</div></details>${job}`;
+    <details class="bs-all" ${a[key] && !suggested.includes(a[key]) ? "open" : ""}><summary><span class="bs-all-text">Every Skill</span></summary><div class="skill-grid">${ALL_SKILLS.filter((s) => !suggested.includes(s)).map(btn).join("")}</div></details>${job}`;
 }
 
 export function storyPageHTML(w, setup) {

@@ -3525,3 +3525,7 @@ little bit longer of explanations." Picking a Race shows a few sentences about i
 populations" and disclosure history (GM-only details, like hybrids moved off-world, left out). The old
 line "It has no rules effect yet; later it adds to the Aspects you can earn" was removed (it hinted at
 future features).
+- **"Every Skill" sheen** (Jason, 2026-11-30: "after 5 seconds, have it animate with a rainbow sheen
+  effect. Then repeat that every 10 seconds"): the closed "Every Skill" drop-downs in the backstory
+  questions get a rainbow sweep across their words (1.4 s), first at 5 s, then every 10 s. Nothing
+  else about them changed; it stops while a drop-down is open.
