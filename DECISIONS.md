@@ -3630,3 +3630,8 @@ aim bubble, 🤖 in the Mech hint, 💥 in the explosion roll title.
   `spear-thrown-source.png`; `public/assets/items/spear-thrown.png`). On the combat map a thrown spear
   now shows it, with the tip on the middle of its hex, in place of the Cart Mart Spear picture. Cart
   Mart keeps its own Spear picture.
+- **Frag Grenade picture** (Jason, 2026-12-01: "And here's a grenade" … "Frag Grenade only"): a green
+  frag grenade with a cyan light, supplied as a 64 × 64 PNG (`../Marketplace Art/frag-grenade-source.png`).
+  Enlarged with every pixel kept sharp to 512 (`../Marketplace Art/frag-grenade.png`; Codex's old one
+  kept as `frag-grenade-old.png`) and 256 (`public/assets/items/`). It's the Frag Grenade's picture in
+  Cart Mart and on the combat map; the other grenade types keep their own.
