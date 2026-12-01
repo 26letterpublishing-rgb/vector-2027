@@ -21,7 +21,7 @@ import { ID_FIELDS, SILHOUETTES, randomProfile, randomIdValue } from "./engine/n
 import { networkProfileHTML, silhouetteSVG } from "./ui/networkprofile.js";
 import { setupHTML, bindSetup } from "./ui/setupui.js";
 import { classicSetup } from "./engine/roomsetup.js";
-import { storyPageHTML, bindStory, storyPages, storyPageError } from "./ui/backstoryui.js";
+import { storyPageHTML, bindStory, storyPages, storyPageError, stepsHidden } from "./ui/backstoryui.js";
 import { cleanAnswers, answersError, answerSkills, knewParent } from "./engine/backstory.js";
 
 const $ = (id) => document.getElementById(id);
@@ -622,7 +622,10 @@ function wizardHTML() {
       <p class="fine">Once created, only the GM can let you start over.</p>`;
   }
   const error = stepError();
-  const next = w.step < STEPS.length - 1
+  // A story page still opening its questions has its own Next under the open
+  // question: no second (greyed) Next at the bottom (Jason, 2026-11-30).
+  const midPage = id === "story" && w.mode !== "classic" && stepsHidden(storyPages(w.answers)[Math.min(w.storyPage || 0, storyPages(w.answers).length - 1)], w, roomSetup()) > 0;
+  const next = midPage ? "" : w.step < STEPS.length - 1
     ? `<button class="menu-btn primary" data-wiz="next" type="button" ${error ? "disabled" : ""}>Next</button>`
     : `<button class="menu-btn primary" data-wiz="create" type="button" ${error || ui.sending || !ui.guest.gmOnline ? "disabled" : ""}>${ui.sending ? "Creating…" : "Create character"}</button>`;
   return `<div class="kicker">room ${escapeHtml(ui.guest.code)} · ${escapeHtml(ui.guest.name)}</div>

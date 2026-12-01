@@ -3536,3 +3536,7 @@ future features).
   creation style), a bouncing red arrow points at the "Something new! Tap to open" button on the home
   screen until it's tapped. Red is Jason's explicit choice here (red is otherwise kept for game-wide
   pauses).
+- **No double Next** (Jason, 2026-11-30: "Found a redundant 'next' here ... Several, actually"): while a
+  backstory page still has questions to open, only the Next under the open question shows; the bottom
+  Next appears once the last question is open. (The Next by the Race, Class and Skills headings, from
+  Jason's earlier request, is unchanged.)
