@@ -141,6 +141,38 @@ ${asking
   s.out.innerHTML = `${dimSome(glyph("> listing available transactions..."))}
 ${dimSome(`¥ΘΜΙ :: ${yomi}`)}
 ${s.error ? `<span class="bm-err">${esc(glyph(s.error))}</span>\n` : ""}${items}${orders.length ? `\n${dimSome(glyph("> open orders"))}\n${orders.map((o) => `${dimSome(`[${glyph(o.name)}]`)} ${dimSome(status[o.status] || "")}${o.status === "told" ? `\n   ${esc(o.drop.time)} :: ${esc(o.drop.place)}` : ""}`).join("\n")}` : ""}`;
+  typeOut(s.out);
+}
+
+// Every screen types itself out like the intro (Jason, 2026-12-01): the
+// screen is built, emptied, then its text comes back a character at a time,
+// with pictures and boxes appearing as the typing reaches them.
+let typing = 0;
+async function typeOut(root, speed = 9) {
+  const run = ++typing;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const steps = [];
+  const walk = (node) => {
+    for (const child of [...node.childNodes]) {
+      if (child.nodeType === 3) { if (child.nodeValue) { steps.push({ text: child, full: child.nodeValue }); child.nodeValue = ""; } }
+      else if (child.nodeType === 1) {
+        if (child.matches("img, canvas, .bm-item")) { steps.push({ show: child }); child.style.visibility = "hidden"; }
+        walk(child);
+      }
+    }
+  };
+  walk(root);
+  let n = 0;
+  for (const st of steps) {
+    if (run !== typing || !bm) return;
+    if (st.show) { st.show.style.visibility = ""; continue; }
+    for (const ch of [...st.full]) {
+      if (run !== typing || !bm) { st.text.nodeValue = st.full; return; }
+      st.text.nodeValue += ch;
+      if (ch.trim() && n++ % 2 === 0) sound.terminalTink?.();
+      if (ch.trim()) await sleep(speed);
+    }
+  }
 }
 
 function onClick(e) {

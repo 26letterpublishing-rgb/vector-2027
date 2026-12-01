@@ -3874,3 +3874,7 @@ css/blackmarket.css). Claude Code's calls are marked *.
   in Black Market green: "No names. No refunds. No Karma." It points them to the Equipment tab.
   Confirmed: the Black Market lives on the same tab as Cart Mart (the Equipment tab); Cart Mart's
   button is near the top, the Yomi count and Black Market near the bottom.
+- **Sound and typing (Jason):** the intro "was too quiet": a high **tink** plays per typed character.
+  Then: every Black Market screen types itself out like the intro (the item list, the pay prompt,
+  order updates), with a tink on every other character; pictures and boxes appear as the typing
+  reaches them.
