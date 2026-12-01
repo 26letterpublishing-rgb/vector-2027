@@ -3678,3 +3678,21 @@ Wrestle button with Tackle, with these answers:
   - It ends when someone lets go or breaks free, either is down, or either is knocked loose (pushed).
   - **Map (Jason):** both on the same hex, the holder just behind facing the held character, who faces
     out, away from the holder. "HELD!", "FREE!" and "DISARMED!" pop up on the map.
+
+## 2026-12-01 — Carry Body and Loot are built
+Jason: "Carry body will allow you to move at half speed with a body. It's coded in spaceship architect
+if that helps at all. Loot should allow players to only loot guns that the character is holding, and it
+will simply put those items into their inventory. You can't loot armor, karma, or other items. Just
+things in hands and shoulders, or special non-holstered weapons like the Katana." (He went to bed:
+"don't ask me any questions, just use your best judgement".) Claude Code's calls are marked *.
+- Both show when someone is **down** on your hex (Spaceship Architect also carried only people at 0 HP).
+- **Carry Body:** pick them up (*1 s, counts as Recovery). While carrying, your only actions are
+  **Move, at half Move Speed**, and **Put Down** (*1 s, counts as Recovery), plus Hold. The body moves
+  with you. *You drop it if you're knocked prone, pushed, go down, or get caught in a Detain (either
+  side). *Someone already being carried can't be picked up by a second person.
+- **Loot:** *2 s, counts as Recovery, takes everything lootable at once: weapons in their **hands**,
+  on the **back strap** (shoulders), in a **sheath** (Katana) or a **bag** (Briefcase SMG). Not a
+  pistol left in its hip holster, not armor, Karma, ammo or any other item. The weapons go into the
+  looter's **inventory** (not equipped), as Jason said; they keep them after the fight, like a grabbed
+  spear.
+- Map: "PICKED UP!", "PUT DOWN" and "LOOTED!" pop up.

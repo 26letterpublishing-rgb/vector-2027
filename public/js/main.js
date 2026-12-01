@@ -2,7 +2,7 @@
 // One tester runs both sides: GM view controls OP Johnson (NPC), the
 // John Doe view controls John (PC). Both views share one combat.
 import { PhysicalDiceRoller } from "./dice-roller.js";
-import { CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECH_WEAPONS } from "./engine/config.js";
+import { CARRY_RULES, LOOT_RULES, CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECH_WEAPONS } from "./engine/config.js";
 import { SKILL_TEXT, skillFamily } from "./engine/creation.js";
 import { insightTier, MAX_TIER, INSIGHT_LEVELS } from "./engine/insight.js";
 import { NETWORK_STATS, newNetwork, randomProfile, rng, hashSeed, creditTick, playerNetworkView } from "./engine/network.js";
@@ -393,7 +393,7 @@ function handleIntent(seat, { action, args = {} }) {
   if (action === "choose") {
     const choice = args.choice || {};
     if (args.unitId !== seat) error = "That is not your fighter.";
-    else if (!["punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "detain", "disarm", "break-free", "keep-hold", "release", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach", "deploy", "pack-up", "throw-spear", "grab"].includes(choice.id)) error = "Unknown action.";
+    else if (!["punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "detain", "disarm", "break-free", "keep-hold", "release", "carry", "put-down", "loot", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach", "deploy", "pack-up", "throw-spear", "grab"].includes(choice.id)) error = "Unknown action.";
     else {
       const clean = { id: choice.id };
       // Mech actions (the engine re-checks everything).
@@ -1037,7 +1037,7 @@ function setupHTML() {
     <div class="hint">Click <b>Begin Combat</b> above the ring when ready.</div>`;
 }
 
-const ACTION_NAMES = { detain: "Detain", disarm: "Disarm", "break-free": "Break Free", "keep-hold": "Keep Holding", release: "Release", punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor", tackle: "Tackle", stand: "Stand Up", prone: "Prone", "mech-enter": "Enter Mech", "mech-exit": "Exit Mech", "mech-rockets": "Triple Rockets", minigun: "Minigun", laser: "Laser Sword", "rocket-feet": "Rocket Feet" };
+const ACTION_NAMES = { carry: "Carry Body", "put-down": "Put Down", loot: "Loot", detain: "Detain", disarm: "Disarm", "break-free": "Break Free", "keep-hold": "Keep Holding", release: "Release", punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor", tackle: "Tackle", stand: "Stand Up", prone: "Prone", "mech-enter": "Enter Mech", "mech-exit": "Exit Mech", "mech-rockets": "Triple Rockets", minigun: "Minigun", laser: "Laser Sword", "rocket-feet": "Rocket Feet" };
 const actionName = (id) => ACTION_NAMES[id] || "Action";
 
 function phaseRows(timing, current = null, elapsedInPhase = 0) {
@@ -1119,6 +1119,9 @@ function decisionHTML(unit) {
   if (["punch", "fire", "slash", "tackle"].includes(app.sel.actionId)) hint = "Choose in the window.";
   if (wrestleOpen) hint = "Wrestle: grapple someone on your hex. New moves appear here as you unlock them. <b>Back</b> returns to all actions.";
   if (unit.prone && !app.sel.actionId) hint = `You're <b>prone</b>: −${-TACKLE_RULES.proneMeleeDefense} Defense vs Melee, harder to shoot from ${PRONE_RULES.gunMinDistance}+ hexes. Stand Up (${TACKLE_RULES.standSeconds}s) before moving.`;
+  if (app.sel.actionId === "carry") hint = `<b>Tap Carry Body again</b> to pick them up (${fmt(CARRY_RULES.pickUpSeconds, 1)}s, counts as Recovery). While carrying you can only Move, at half speed, or Put Down.`;
+  if (app.sel.actionId === "put-down") hint = `<b>Tap Put Down again</b> to set them down here (${fmt(CARRY_RULES.putDownSeconds, 1)}s, counts as Recovery).`;
+  if (app.sel.actionId === "loot") hint = `<b>Tap Loot again</b> to take the weapons in their hands, on their shoulders or in a sheath or bag (${fmt(LOOT_RULES.seconds, 1)}s, counts as Recovery). They go into your inventory.`;
   if (app.sel.actionId === "stand") hint = `<b>Tap Stand Up again</b> to get up (${fmt(TACKLE_RULES.standSeconds, 1)}s, counts as Recovery: hits on you are ×2).`;
   if (app.sel.actionId === "prone") hint = `<b>Tap Prone again</b> to lie down (${fmt(PRONE_RULES.dropSeconds, 1)}s, counts as Recovery). Prone: shots from ${PRONE_RULES.gunMinDistance}+ hexes get ${PRONE_RULES.gunToHit} To-Hit against you, some guns (like sniper rifles) shoot better from the ground, but Melee gets −${-TACKLE_RULES.proneMeleeDefense} Defense and you must Stand Up to move.`;
   if (app.sel.actionId === "rocket") hint = "<b>Tap a hex on the map</b> to fire the rocket at (one you can see). The blast reaches 3 hexes around it.";
@@ -1152,6 +1155,7 @@ function decisionHTML(unit) {
   }
   // Detain (Jason): "neither character can do anything else".
   if (unit.detainedBy) hint = `You're held by <b>${escapeHtml(combat.unit(unit.detainedBy)?.character.name || "")}</b>. <b>Break Free</b> is your only move: STR + Break Free vs their STR + Brawn.`;
+  if (unit.carrying && !app.sel.actionId) hint = `You're carrying <b>${escapeHtml(combat.unit(unit.carrying)?.character.name || "")}</b>: Move at half speed, or Put Down.`;
   if (unit.detaining) hint = `You're holding <b>${escapeHtml(combat.unit(unit.detaining)?.character.name || "")}</b>. <b>Keep Holding</b>, or <b>Release</b> them and choose another action.`;
   return `
     <div class="turn-row"><span class="prompt">${escapeHtml(unit.character.name)} · choose an action</span><span class="secs" data-live="cmd">${p.commandTotal == null ? "no limit" : ""}</span></div>
@@ -1934,6 +1938,8 @@ export function playAttackFx(event) {
   if (event.type === "jam") { if (pos(event.unitId)) map.callout(pos(event.unitId), "JAMMED!", 1100); sound.jamClick(); }
   if (event.type === "draw") sound.drawGun();
   // Disarm and Detain (Jason, 2026-11-29).
+  if (event.type === "carry" && pos(event.unitId)) map.callout(pos(event.unitId), event.carrying ? "PICKED UP!" : "PUT DOWN", 900);
+  if (event.type === "loot" && pos(event.unitId) && event.items?.length) map.callout(pos(event.unitId), "LOOTED!", 1000);
   if (event.type === "disarmed" && pos(event.targetId)) { map.callout(pos(event.targetId), "DISARMED!", 1200); sound.hit({ critical: true }); }
   if (event.type === "detained" && pos(event.heldId)) { map.impact(pos(event.heldId), "punch"); map.callout(pos(event.heldId), "HELD!", 1200); sound.hit({ critical: false }); }
   if (event.type === "detain-end" && pos(event.heldId)) map.callout(pos(event.heldId), "FREE!", 900);

@@ -11,7 +11,7 @@
 //   attack that needs rolls (state.pending.type === "resolution").
 //   Combat time is frozen while anything is pending, except that a PC whose
 //   Command Window expired lets everyone else run at 0.2x speed.
-import { DETAIN_RULES, DISARM_RULES, CONFIG, ACTIONS, WRESTLE_NEEDS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECHS, MECH_WEAPONS, MECH_RULES, FIRE_RULES, GRENADES, GRENADE_RULES, ATTACHMENTS, withAttachments, weaponById } from "./config.js";
+import { CARRY_RULES, LOOT_RULES, DETAIN_RULES, DISARM_RULES, CONFIG, ACTIONS, WRESTLE_NEEDS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECHS, MECH_WEAPONS, MECH_RULES, FIRE_RULES, GRENADES, GRENADE_RULES, ATTACHMENTS, withAttachments, weaponById } from "./config.js";
 import {
   actionTiming, attributeRating, attributeDice, skillLevel, skillForRolls, gearSkillNames, decisionSpeed, commandWindowSeconds,
   corePenalty, hpThreshold, resolveOpposed, computeDamage, damageMultipliers, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
@@ -442,7 +442,17 @@ export class Combat {
   // Move Speed: 1 in a Mech, 10 on Rocket Feet.
   moveSpeedOf(unit, rocketFeet = false) {
     if (this.inMech(unit)) return rocketFeet ? MECH_RULES.rocketFeet.speed : MECH_RULES.moveSpeed;
-    return moveSpeed(unit.character);
+    // Carry Body: half speed with a body (Jason).
+    return moveSpeed(unit.character) * (unit.carrying ? CARRY_RULES.speedShare : 1);
+  }
+  // A carried body goes wherever its carrier goes.
+  syncCarried() {
+    for (const u of this.state.units) {
+      if (!u.carrying) continue;
+      const body = this.unit(u.carrying);
+      if (!body || !u.pos) { u.carrying = null; continue; }
+      body.pos = { x: u.pos.x, y: u.pos.y + 0.5 };
+    }
   }
 
   // The Minigun's 60° cone (Claude Code's reading, open for Jason): the Mech
@@ -1013,9 +1023,10 @@ export class Combat {
     let dt = realSeconds * clockScale * (skipId ? CONFIG.expiredCommandSlowdown : 1);
     for (let guard = 0; guard < 64 && dt > 0; guard += 1) {
       const next = this.nextEventDelay(skipId);
-      if (next > dt) { this.progress(dt, skipId); s.time += dt; break; }
+      if (next > dt) { this.progress(dt, skipId); this.syncCarried(); s.time += dt; break; }
       const step = Math.max(next, 0);
       this.progress(step, skipId);
+      this.syncCarried();
       s.time += step;
       dt -= step;
       this.tickMechs(); // background reloads that finish now
@@ -1082,6 +1093,7 @@ export class Combat {
   // Knock a character down (Tackle). `interrupt`: their action is cancelled too.
   knockProne(unit, { interrupt = false } = {}) {
     if (!unit || unit.defeated) return;
+    if (unit.carrying) this.dropBody(unit, `${unit.character.name} falls`);
     unit.prone = true;
     if (interrupt && !unit.awaitingResolution && !unit.finishedExecution) {
       this.state.queue = this.state.queue.filter((id) => id !== unit.id);
@@ -1216,6 +1228,9 @@ export class Combat {
         // Deploy: set up (and in hand); Pack Up: free to move again.
         if (a?.id === "deploy") { unit.deployedUid = a.gunUid; this.drawGun(unit, a.gunUid); this.log(`${unit.character.name}'s ${this.gun(unit, a.gunUid)?.weapon.name} is set up.`, { kind: "action", unitId: unit.id }); }
         if (a?.id === "grab") this.grabSpear(unit);
+        if (a?.id === "carry") this.pickUpBody(unit, a.targetId);
+        if (a?.id === "put-down") this.putDownBody(unit);
+        if (a?.id === "loot") this.lootBody(unit, a.targetId);
         if (a?.id === "pack-up") { unit.deployedUid = null; this.log(`${unit.character.name} packs up.`, { kind: "action", unitId: unit.id }); }
         if (a?.id === "armor") this.finishArmor(unit, a);
         if (a?.id === "prone" && !unit.prone) {
@@ -1310,6 +1325,8 @@ export class Combat {
     // Detain (Jason): "neither character can do anything else".
     if (unit.detainedBy) return [{ id: "break-free", label: "Break Free", enabled: true, targets: [unit.detainedBy] }];
     if (unit.detaining) return [{ id: "keep-hold", label: "Keep Holding", enabled: true }, { id: "release", label: "Release", enabled: true }];
+    // Carry Body: your hands are full of them. Move (half speed) or Put Down.
+    if (unit.carrying) return [{ id: "move", label: "Move", enabled: true }, { id: "put-down", label: "Put Down", enabled: true, targets: [unit.carrying] }];
     const here = this.hexOf(unit);
     const living = this.others(unitId).filter((u) => !u.defeated && u.pos);
     // Enemies first (the default target); allies stay targetable on purpose.
@@ -1434,7 +1451,13 @@ export class Combat {
         if (targets.length) list.push({ id: "disarm", label: "Disarm", group: "wrestle", enabled: true, targets: targets.map((u) => u.id) });
       }
     }
-    void sameHexProne;
+    // Carry Body and Loot: someone down on your hex.
+    if (sameHexProne) {
+      const bodies = this.others(unitId).filter((u) => u.defeated && u.pos && !u.carriedBy && sameHex(here, this.hexOf(u)));
+      if (bodies.length) list.push({ id: "carry", label: "Carry Body", enabled: !unit.prone, note: unit.prone ? "stand up first" : undefined, targets: bodies.map((u) => u.id) });
+      const lootable = bodies.filter((u) => this.lootable(u).length);
+      if (lootable.length) list.push({ id: "loot", label: "Loot", enabled: true, targets: lootable.map((u) => u.id) });
+    }
     // An empty Mech next to you: climb in (anyone can, Jason).
     const mechs = this.enterableMechs(unit);
     if (mechs.length) list.push({ id: "mech-enter", label: "Enter Mech", enabled: !unit.prone, note: unit.prone ? "stand up first" : undefined, mechs: mechs.map((m) => m.id) });
@@ -1498,6 +1521,9 @@ export class Combat {
     }
     if (actionId === "throw-spear") return this.grenadeTiming(unit, {});
     if (actionId === "grab") return recoveryOnlyTiming(1, "Grab Spear");
+    if (actionId === "carry") return recoveryOnlyTiming(CARRY_RULES.pickUpSeconds, "Pick up");
+    if (actionId === "put-down") return recoveryOnlyTiming(CARRY_RULES.putDownSeconds, "Put down");
+    if (actionId === "loot") return recoveryOnlyTiming(LOOT_RULES.seconds, "Loot");
     if (actionId === "deploy" || actionId === "pack-up") {
       const g = actionId === "deploy" ? this.guns(unit).find((x) => x.weapon.deploy) : this.gun(unit, unit.deployedUid);
       return recoveryOnlyTiming(g?.weapon.deploy || 10, actionId === "deploy" ? "Deploy" : "Pack Up");
@@ -2084,6 +2110,23 @@ export class Combat {
       unit.action = { id: "throw-spear", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, timing: phaseSeconds(timing), detail: timing };
       unit.atb = 0;
       this.log(`${unit.character.name} → Throw Spear → ${target.character.name}`, { kind: "action", unitId, detail: [timed(timing)] });
+    } else if (choice.id === "carry" || choice.id === "loot") {
+      const option = this.availableActions(unitId).find((a) => a.id === choice.id);
+      const targetId = choice.targetId || option?.targets?.[0];
+      if (!option?.enabled || !option.targets.includes(targetId)) return { ok: false, error: choice.id === "carry" ? "No one down on your hex to carry." : "Nothing to loot here." };
+      const seconds = choice.id === "carry" ? CARRY_RULES.pickUpSeconds : LOOT_RULES.seconds;
+      const timing = recoveryOnlyTiming(seconds, choice.id === "carry" ? "Pick up" : "Loot");
+      unit.action = { id: choice.id, targetId, timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      startPhase = "recovery";
+      this.log(`${unit.character.name} → ${choice.id === "carry" ? "Carry Body" : "Loot"} → ${this.unit(targetId).character.name}`, { kind: "action", unitId, detail: [timed(timing)] });
+    } else if (choice.id === "put-down") {
+      if (!unit.carrying) return { ok: false, error: "You aren't carrying anyone." };
+      const timing = recoveryOnlyTiming(CARRY_RULES.putDownSeconds, "Put down");
+      unit.action = { id: "put-down", timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      startPhase = "recovery";
+      this.log(`${unit.character.name} → Put Down`, { kind: "action", unitId, detail: [timed(timing)] });
     } else if (choice.id === "grab") {
       if (!(this.state.loose || []).some((l) => sameHex(l.hex, this.hexOf(unit)))) return { ok: false, error: "Nothing to grab here." };
       const timing = recoveryOnlyTiming(1, "Grab Spear");
@@ -2489,7 +2532,7 @@ export class Combat {
   // and right sides.
   layoutHex(hex) {
     if (!hex) return;
-    const resting = this.state.units.filter((u) => u.pos && sameHex(this.hexOf(u), hex)
+    const resting = this.state.units.filter((u) => u.pos && sameHex(this.hexOf(u), hex) && !u.carriedBy
       && !(u.action?.id === "move" && ["preparation", "execution"].includes(u.phase)));
     const center = hexCenter(this.board, hex);
     const spread = this.board.radius * 0.45;
@@ -2500,6 +2543,7 @@ export class Combat {
       u.pos = { x: center.x + offset, y: center.y };
     });
     for (const u of resting) if (u.detaining) this.facePair(u);
+    this.syncCarried();
   }
 
   // ---------- attack resolution ----------
@@ -3559,6 +3603,59 @@ export class Combat {
     return { ok: true };
   }
 
+  // ---- Carry Body and Loot (Jason, 2026-12-01) ----
+  pickUpBody(unit, bodyId) {
+    const body = this.unit(bodyId);
+    if (!body?.defeated || body.carriedBy || !sameHex(this.hexOf(unit), this.hexOf(body)) || unit.defeated) {
+      this.log(`${unit.character.name} can't pick them up any more.`, { kind: "warn", unitId: unit.id });
+      return;
+    }
+    unit.carrying = body.id;
+    body.carriedBy = unit.id;
+    this.syncCarried();
+    this.layoutHex(this.hexOf(unit));
+    this.log(`${unit.character.name} picks up ${body.character.name}: Move at half speed, or Put Down.`, { kind: "action", unitId: unit.id });
+    this.emit({ type: "carry", unitId: unit.id, bodyId: body.id, carrying: true });
+  }
+  putDownBody(unit) {
+    if (!unit.carrying) return;
+    this.dropBody(unit, `${unit.character.name} puts ${this.unit(unit.carrying)?.character.name} down`);
+  }
+  dropBody(unit, why) {
+    const body = this.unit(unit.carrying);
+    unit.carrying = null;
+    if (!body) return;
+    body.carriedBy = null;
+    if (unit.pos) body.pos = { ...unit.pos };
+    if (body.pos) this.layoutHex(this.hexOf(body));
+    this.log(`${why}.`, { kind: "action", unitId: unit.id });
+    this.emit({ type: "carry", unitId: unit.id, bodyId: body.id, carrying: false });
+  }
+  // What can be looted from someone who is down (Jason): weapons in their
+  // hands and on their shoulders, and weapons carried outside a holster (a
+  // Katana's sheath, a bag). Not hip holsters, armor, Karma or other items.
+  lootable(body) {
+    return this.guns(body).filter((g) => !g.launcher && (g.drawn || LOOT_RULES.slots.includes(g.holster)));
+  }
+  lootBody(unit, bodyId) {
+    const body = this.unit(bodyId);
+    if (!body || !sameHex(this.hexOf(unit), this.hexOf(body))) { this.log(`${unit.character.name} can't reach them any more.`, { kind: "warn", unitId: unit.id }); return; }
+    const taken = [];
+    for (const g of this.lootable(body)) {
+      const item = (body.character.items || []).find((i) => i.uid === g.uid);
+      if (!item || taken.includes(item)) continue;
+      body.hands = (body.hands || []).filter((u) => u !== item.uid);
+      for (const s of Object.keys(body.character.worn || {})) if (body.character.worn[s] === item.uid) delete body.character.worn[s];
+      if (body.deployedUid === item.uid) body.deployedUid = null;
+      body.character.items = body.character.items.filter((i) => i !== item);
+      // "It will simply put those items into their inventory" (not equipped).
+      (unit.character.items ||= []).push(item);
+      taken.push(item);
+    }
+    this.log(taken.length ? `${unit.character.name} loots ${body.character.name}: ${taken.map((i) => i.name).join(", ")} (into their inventory).` : `${unit.character.name} finds nothing to take.`, { kind: "action", unitId: unit.id });
+    this.emit({ type: "loot", unitId: unit.id, bodyId, items: taken.map((i) => i.name) });
+  }
+
   // ---- Disarm and Detain (Jason, 2026-11-29) ----
   // The weapon someone is holding (drawn), if any.
   heldWeapon(unit) {
@@ -3673,6 +3770,8 @@ export class Combat {
     return true;
   }
   startDetain(holder, held) {
+    if (held.carrying) this.dropBody(held, `${held.character.name} is grabbed`);
+    if (holder.carrying) this.dropBody(holder, `${holder.character.name} needs both hands`);
     holder.detaining = held.id;
     held.detainedBy = holder.id;
     // Only a Detain that lands interrupts (Jason).
@@ -4110,6 +4209,7 @@ export class Combat {
     // Claude Code's call: a Mech is too heavy to be blown back.
     if (this.inMech(unit)) return;
     if (unit.detainedBy || unit.detaining) this.endDetain(unit, `${unit.character.name} is knocked loose`);
+    if (unit.carrying) this.dropBody(unit, `${unit.character.name} is knocked back`);
     let dx = unit.pos.x - from.x;
     let dy = unit.pos.y - from.y;
     let len = Math.hypot(dx, dy);
@@ -4147,6 +4247,7 @@ export class Combat {
   }
 
   defeat(unit) {
+    if (unit.carrying) this.dropBody(unit, `${unit.character.name} goes down`);
     if (unit.detainedBy || unit.detaining) this.endDetain(unit, `${unit.character.name} is down`);
     this.dropGrenade(unit);
     unit.defeated = true;

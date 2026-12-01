@@ -967,6 +967,16 @@ export const WRESTLE_NEEDS = { detain: { skill: "Break Free", level: 2 }, disarm
 // the defender adds the higher of Composure or Break Free, +2; only a
 // critical takes the weapon. Break Free rolls straight away (a near-instant
 // action) each time the held character's Decision meter fills.
+// Carry Body and Loot (Jason, 2026-12-01): "Carry body will allow you to
+// move at half speed with a body" (Spaceship Architect's "carry": pick up
+// someone who is down on your square, they travel with you, put them down).
+// "Loot should allow players to only loot guns that the character is
+// holding, and it will simply put those items into their inventory. You
+// can't loot armor, karma, or other items. Just things in hands and
+// shoulders, or special non-holstered weapons like the Katana."
+// Times are Claude Code's (Jason asleep): each counts as Recovery.
+export const CARRY_RULES = { speedShare: 0.5, pickUpSeconds: 1, putDownSeconds: 1 };
+export const LOOT_RULES = { seconds: 2, slots: ["back", "sheath", "bag"] };
 export const DETAIN_RULES = { holderShare: 0.25, heldShare: 0.75, breakFreeSeconds: 0.1 };
 export const DISARM_RULES = { defenseBonus: 2 };
 export const TACKLE_RULES = { needsSkill: "Brawn", needsLevel: 2, proneMeleeDefense: -4, standSeconds: 1, poiseCost: 2 };
