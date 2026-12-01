@@ -3,7 +3,7 @@
 // own smaller file; the code itself is unchanged.
 import { SPRINT, STRIKE_RULES, clampStrike, isPlainStrike, ownsAbility, savedStrikes, strikeEffects } from "../engine/abilities.js";
 import { Combat, diceText, fmt, rocketFlightSeconds } from "../engine/combat.js";
-import { ACTIONS, CONFIG, GRENADES, GRENADE_RULES, GUN_RULES, MECH_WEAPONS, ROCKET_RULES, TACKLE_RULES, WEAPONS } from "../engine/config.js";
+import { ACTIONS, CONFIG, DETAIN_RULES, DISARM_RULES, GRENADES, GRENADE_RULES, GUN_RULES, MECH_WEAPONS, ROCKET_RULES, TACKLE_RULES, WEAPONS } from "../engine/config.js";
 import { hexCenter, hexDistance } from "../engine/hexgrid.js";
 import { actionTiming, aimSecondsFor, attributeDice, attributeRating, canAim, corePenalty } from "../engine/rules.js";
 import { ammoCount } from "../engine/shop.js";
@@ -200,6 +200,61 @@ export function openTacklePrompt(unitId) {
     cancelLabel: "Cancel",
     onConfirm: ({ targetId }) => {
       const result = combat.choose(unitId, { id: "tackle", targetId });
+      app.sel = null;
+      app.sig = "";
+      if (!result.ok) combat.log(result.error, { kind: "warn" });
+    },
+    onCancel: () => { app.sel = null; app.sig = ""; },
+  });
+}
+
+// Detain and Disarm (Jason, 2026-11-29): someone on your hex, Tackle's timing.
+export function openWrestlePrompt(unitId, kind) {
+  const unit = combat.unit(unitId);
+  const c = unit.character;
+  const option = combat.availableActions(unitId).find((a) => a.id === kind);
+  if (!option?.enabled) return;
+  const targets = option.targets.map((id) => combat.unit(id));
+  const target = targets[0];
+  const T = target.character;
+  const timing = actionTiming(c, "tackle");
+  const phase = combat.effectivePhase(target);
+  const mod = (CONFIG.dodgeModifierByPhase[phase] ?? 0) + (combat.sprinting(target, phase) ? SPRINT.dodge : 0);
+  const lv = (who, s) => who.skills?.[s] || 0;
+  const name = kind === "detain" ? "Detain" : "Disarm";
+  const g = kind === "disarm" ? combat.heldWeapon(target) : null;
+  const grip = Math.max(lv(T, "Composure"), lv(T, "Break Free")) + DISARM_RULES.defenseBonus;
+  const ease = g ? (g.weapon.disarmEase || 0) - (g.weapon.disarmResist || 0) : 0;
+  const lines = kind === "detain" ? [
+    ["1. Grab", `DEX ${diceText(attributeDice(c, "DEX"))} · keep 2 + Brawn ${lv(c, "Brawn")}`],
+    ["vs", `DEX ${diceText(attributeDice(T, "DEX"))} · keep 2 + Dodge ${lv(T, "Dodge")}`],
+    ["2. Hold", `STR ${diceText(attributeDice(c, "STR"))} · keep 2 + Brawn ${lv(c, "Brawn")}`],
+    ["vs", `STR ${diceText(attributeDice(T, "STR"))} · keep 2 + Break Free ${lv(T, "Break Free")}`],
+    ["Win both", "They're held: their action is interrupted and they can only try to Break Free (rolled each time their Decision meter fills)"],
+    ["While holding", "You can only Keep Holding or Release (any time)"],
+    ["Other attackers", `Hit you both: no Dodge, ${DETAIN_RULES.holderShare * 100}% to you, ${DETAIN_RULES.heldShare * 100}% to them`],
+  ] : [
+    ["Disarm", `DEX ${diceText(attributeDice(c, "DEX"))} · keep 2 + Disarm ${lv(c, "Disarm")}${ease ? ` ${ease > 0 ? "+" : ""}${ease} (${escapeHtml(g.weapon.name)})` : ""}`],
+    ["vs", `REA ${diceText(attributeDice(T, "REA"))} · keep 2 + Dodge ${lv(T, "Dodge")} + ${grip} (the higher of Composure or Break Free, +${DISARM_RULES.defenseBonus})`],
+    ["Critical", `You take their ${escapeHtml(g?.weapon.name || "weapon")} into your hands (double their total)`],
+    ["Anything less", "They keep it"],
+  ];
+  openPrompt({
+    kind: "attack",
+    key: `attack:${unitId}`,
+    kicker: name,
+    title: `${name} → ${T.name}`,
+    timingHTML: swRowHTML(timing, name),
+    target: `Target: ${T.name} · now in ${PHASE_NAMES[phase] || phase} (${mod >= 0 ? "+" : ""}${mod}${phase === "recovery" ? ", drops high die" : ""})`,
+    lines,
+    note: "No damage.",
+    targets: targets.map((u) => ({ id: u.id, label: u.character.name })),
+    selectedTarget: target.id,
+    option: null,
+    confirmLabel: `${name}!`,
+    cancelLabel: "Cancel",
+    onConfirm: ({ targetId }) => {
+      const result = combat.choose(unitId, { id: kind, targetId });
       app.sel = null;
       app.sig = "";
       if (!result.ok) combat.log(result.error, { kind: "warn" });

@@ -3,7 +3,7 @@
 // own smaller file; the code itself is unchanged.
 import { STRIKE_RULES, abilityInfo, ownsAbility, savedStrikes, strikeEffects } from "../engine/abilities.js";
 import { diceText, fmt } from "../engine/combat.js";
-import { ABILITIES_REVEAL, ACTIONS, CONFIG, GUN_RULES, PRONE_RULES, ROCKET_RULES, TACKLE_RULES, WEAPONS } from "../engine/config.js";
+import { ABILITIES_REVEAL, ACTIONS, CONFIG, DETAIN_RULES, DISARM_RULES, GUN_RULES, PRONE_RULES, ROCKET_RULES, TACKLE_RULES, WEAPONS, WRESTLE_NEEDS } from "../engine/config.js";
 import { MAX_TIER } from "../engine/insight.js";
 import { actionTiming, aimSecondsFor, attributeDice, attributeRating, canAim, drawSecondsOf, gunTiming, moveSpeed, phaseShareOff, reloadSecondsOf, skillLevel } from "../engine/rules.js";
 import { CARRY_SLOTS, HOLSTER_NAMES, ammoCount, catalogItem, diceLabel, holsteredGuns } from "../engine/shop.js";
@@ -194,6 +194,8 @@ export function otherActionsHTML(c) {
     hasArmor ? `<div>Armor <b>${armorSeconds(c)}s per piece mid-fight · counts as Recovery</b><small class="calc">Put on or take off armor from the Equipment tab on your turn. Instant between fights.</small></div>` : "",
     attributeRating(c, "DEX") >= PRONE_RULES.unlockDEX ? `<div>Prone <b>${PRONE_RULES.dropSeconds}s · counts as Recovery</b><small class="calc">Lie down: shots from ${PRONE_RULES.gunMinDistance}+ hexes get ${PRONE_RULES.gunToHit} To-Hit on you; Melee gets −${-TACKLE_RULES.proneMeleeDefense} to your Defense. Stand Up (${TACKLE_RULES.standSeconds}s) before moving.</small></div>` : "",
     skillLevel(c, TACKLE_RULES.needsSkill) >= TACKLE_RULES.needsLevel ? (() => { const t = actionTiming(c, "tackle"); return `<div>Wrestle · Tackle <b>${fmt(t.total, 1)}s · STR + Brawn vs DEX + Composure</b><small class="calc">Same hex. Win: you both go prone, both interrupted. Critical: only they go down. They can spend ${TACKLE_RULES.poiseCost} Poise to cancel it.</small></div>`; })() : "",
+    skillLevel(c, WRESTLE_NEEDS.detain.skill) >= WRESTLE_NEEDS.detain.level ? (() => { const t = actionTiming(c, "tackle"); return `<div>Wrestle · Detain <b>${fmt(t.total, 1)}s · DEX + Brawn vs DEX + Dodge, then STR + Brawn vs STR + Break Free</b><small class="calc">Same hex. Win both and they're held: they can only try to Break Free; you can Keep Holding or Release. Anyone else's attacks hit you both (no Dodge, ${DETAIN_RULES.holderShare * 100}% you / ${DETAIN_RULES.heldShare * 100}% them).</small></div>`; })() : "",
+    skillLevel(c, WRESTLE_NEEDS.disarm.skill) >= WRESTLE_NEEDS.disarm.level ? (() => { const t = actionTiming(c, "tackle"); return `<div>Wrestle · Disarm <b>${fmt(t.total, 1)}s · DEX + Disarm vs REA + Dodge + (Composure or Break Free) + ${DISARM_RULES.defenseBonus}</b><small class="calc">Same hex, someone holding a weapon. Only a critical (double their total) takes it, into your hands.</small></div>`; })() : "",
   ].filter(Boolean);
   if (!rows.length) return "";
   return trimmed(c, `<div class="vital"><div class="vital-head"><strong>Other actions</strong></div><div class="rows">${rows.join("")}</div></div>`);

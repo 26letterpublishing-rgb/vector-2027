@@ -3654,3 +3654,27 @@ aim bubble, 🤖 in the Mech hint, 💥 in the explosion roll title.
   with Yomi (the normal currency).
 - **Making it an app** is the final step, just before Vector goes public.
 - Dropped: the old `doc-updates/Drafts for review.html` review (the game has moved on since).
+
+## 2026-12-01 — Disarm and Detain are built
+Jason: "Go ahead and create these actions now." Built from his 2026-11-29 rules (above), under the
+Wrestle button with Tackle, with these answers:
+- **Unlocks:** Detain at Break Free 2, Disarm at Thievery 2 (some starting characters will have them;
+  Jason: "I just wanted to make sure that not 'Every' character starts with them").
+- **Timing:** both use Tackle's phases (2.5 s / 2.5 s / 3 s, shortened like Punch).
+- **Disarm** (only shows when someone on your hex is holding a weapon): DEX + Disarm vs REA + Dodge +
+  the higher of Composure or Break Free, +2 (usual Dodge modifiers apply). Only a critical (double their
+  total) works: their weapon goes into your hands (onto your belt if your hands are full) and is yours
+  now, like a grabbed spear. A successful Disarm doesn't interrupt. The Gold-Plated Showpiece is +4 to
+  Disarm and the Machete −5 (their "once Disarm is built" notes are gone).
+- **Detain:** 1) DEX + Brawn vs DEX + Dodge, then 2) STR + Brawn vs STR + Break Free. Only a Detain
+  that lands interrupts the target (Jason). Then:
+  - The **held** character's only action is **Break Free** (a near-instant roll each time their
+    Decision meter fills): their STR + Break Free vs the holder's STR + Brawn; winning ends the hold.
+    They can't move (Jason confirmed).
+  - The **holder** can **Keep Holding** or **Release** on their turn, or Release any time with the
+    "Release …" button under their action. Releasing on their turn costs nothing: the turn carries on.
+  - Neither can Hold (wait at 99%) while in a Detain.
+  - **Anyone else's attacks** on either of them can't be Dodged and split **25% holder / 75% held**.
+  - It ends when someone lets go or breaks free, either is down, or either is knocked loose (pushed).
+  - **Map (Jason):** both on the same hex, the holder just behind facing the held character, who faces
+    out, away from the holder. "HELD!", "FREE!" and "DISARMED!" pop up on the map.

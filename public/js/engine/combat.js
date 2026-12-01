@@ -11,7 +11,7 @@
 //   attack that needs rolls (state.pending.type === "resolution").
 //   Combat time is frozen while anything is pending, except that a PC whose
 //   Command Window expired lets everyone else run at 0.2x speed.
-import { CONFIG, ACTIONS, WRESTLE_NEEDS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECHS, MECH_WEAPONS, MECH_RULES, FIRE_RULES, GRENADES, GRENADE_RULES, ATTACHMENTS, withAttachments, weaponById } from "./config.js";
+import { DETAIN_RULES, DISARM_RULES, CONFIG, ACTIONS, WRESTLE_NEEDS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECHS, MECH_WEAPONS, MECH_RULES, FIRE_RULES, GRENADES, GRENADE_RULES, ATTACHMENTS, withAttachments, weaponById } from "./config.js";
 import {
   actionTiming, attributeRating, attributeDice, skillLevel, skillForRolls, gearSkillNames, decisionSpeed, commandWindowSeconds,
   corePenalty, hpThreshold, resolveOpposed, computeDamage, damageMultipliers, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
@@ -1052,6 +1052,7 @@ export class Combat {
     const target = this.unit(p?.targetId);
     return (CONFIG.dodgeModifierByPhase[p?.targetPhase] ?? 0) + (this.sprinting(target, p?.targetPhase) ? SPRINT.dodge : 0) + this.proneModifier(p) + (target?.recoilDodge || 0) + (p?.profile?.lockOn?.dodge || 0)
       + (p?.profile?.intimidating && (target?.intimidatedBy || []).includes(p.attackerId) ? p.profile.intimidating : 0)
+      + (p?.profile?.defense?.bonus || 0)
       + (p?.profile?.kind === "gun" && this.riotShield(target, this.unit(p.attackerId)) ? 3 : 0)
       + (this.guns(target || { character: {} }).some((g) => g.drawn && g.weapon.heldDefense) ? 2 : 0) + (p?.targetPhase === "recovery" ? WEAPONS[target?.action?.weapon]?.recoveryDodge || 0 : 0);
   }
@@ -1306,6 +1307,9 @@ export class Combat {
     if (!unit || unit.defeated) return [];
     // Inside a Mech: only its actions (Jason).
     if (this.inMech(unit)) return this.mechActions(unit);
+    // Detain (Jason): "neither character can do anything else".
+    if (unit.detainedBy) return [{ id: "break-free", label: "Break Free", enabled: true, targets: [unit.detainedBy] }];
+    if (unit.detaining) return [{ id: "keep-hold", label: "Keep Holding", enabled: true }, { id: "release", label: "Release", enabled: true }];
     const here = this.hexOf(unit);
     const living = this.others(unitId).filter((u) => !u.defeated && u.pos);
     // Enemies first (the default target); allies stay targetable on purpose.
@@ -1417,12 +1421,18 @@ export class Combat {
       const targets = this.tackleTargets(unit);
       list.push({ id: "tackle", label: "Tackle", group: "wrestle", enabled: targets.length > 0, note: targets.length ? undefined : "already prone", targets: targets.map((u) => u.id) });
     }
-    // Detain (Break Free 2) and Disarm (Thievery 2, someone holding a
-    // weapon): rules from Jason, not built yet.
+    // Detain (Break Free 2) and Disarm (Thievery 2, someone on your hex
+    // holding a weapon).
     if (sameHexLiving) {
-      const sameHexOthers = living.filter((u) => sameHex(here, this.hexOf(u)));
-      // (Not listed until they're built: no "coming soon" hints. Jason, 2026-11-30.)
-      void sameHexOthers;
+      const sameHexOthers = living.filter((u) => sameHex(here, this.hexOf(u)) && !this.inMech(u));
+      if (skillLevel(unit.character, WRESTLE_NEEDS.detain.skill) >= WRESTLE_NEEDS.detain.level) {
+        const targets = sameHexOthers.filter((u) => !u.detainedBy && !u.detaining).sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a));
+        if (sameHexOthers.length) list.push({ id: "detain", label: "Detain", group: "wrestle", enabled: targets.length > 0, note: targets.length ? undefined : "already held", targets: targets.map((u) => u.id) });
+      }
+      if (skillLevel(unit.character, WRESTLE_NEEDS.disarm.skill) >= WRESTLE_NEEDS.disarm.level) {
+        const targets = sameHexOthers.filter((u) => this.heldWeapon(u)).sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a));
+        if (targets.length) list.push({ id: "disarm", label: "Disarm", group: "wrestle", enabled: true, targets: targets.map((u) => u.id) });
+      }
     }
     void sameHexProne;
     // An empty Mech next to you: climb in (anyone can, Jason).
@@ -1497,6 +1507,10 @@ export class Combat {
     if (actionId === "throw" || actionId === "throw-back") return this.grenadeTiming(unit, { back: actionId === "throw-back", cook: opts.cook || 0 });
     if (actionId === "stand") return recoveryOnlyTiming(TACKLE_RULES.standSeconds, "Stand Up");
     if (actionId === "prone") return recoveryOnlyTiming(PRONE_RULES.dropSeconds, "Go prone");
+    // Detain and Disarm: Tackle's phases. Break Free: a near-instant roll.
+    if (actionId === "detain" || actionId === "disarm") return actionTiming(unit.character, "tackle");
+    if (actionId === "break-free") return recoveryOnlyTiming(DETAIN_RULES.breakFreeSeconds, "Break Free");
+    if (actionId === "keep-hold" || actionId === "release") return recoveryOnlyTiming(0, actionId === "release" ? "Release" : "Keep Holding");
     if (actionId === "reload" || actionId === "draw") {
       const option = this.availableActions(unitId).find((a) => a.id === actionId);
       const g = option && (opts.gunUid ? option.guns.find((x) => x.uid === opts.gunUid) : option.guns[0]);
@@ -2208,6 +2222,41 @@ export class Combat {
         kind: "action", unitId,
         detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s`],
       });
+    } else if (choice.id === "detain" || choice.id === "disarm") {
+      const option = this.availableActions(unitId).find((a) => a.id === choice.id);
+      const targetId = choice.targetId || option?.targets?.[0];
+      const what = choice.id === "detain" ? "Detain" : "Disarm";
+      if (!option?.enabled) return { ok: false, error: `${what} needs someone on your hex${choice.id === "disarm" ? " holding a weapon" : ""}.` };
+      if (!option.targets.includes(targetId)) return { ok: false, error: `No one on your hex to ${what.toLowerCase()}.` };
+      // Same phases as Tackle (Jason: "All three ... 2.5 s / 2.5 s / 3 s").
+      const timing = actionTiming(unit.character, "tackle");
+      const target = this.unit(targetId);
+      unit.action = { id: choice.id, targetId, timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      this.log(`${unit.character.name} → ${what} → ${target.character.name}`, { kind: "action", unitId, detail: [timed(timing)] });
+    } else if (choice.id === "break-free") {
+      const holder = this.unit(unit.detainedBy);
+      if (!holder) return { ok: false, error: "No one is holding you." };
+      const z = { seconds: 0, base: 0, reduction: 0, causes: [] };
+      const timing = { preparation: { ...z }, execution: { ...z, seconds: DETAIN_RULES.breakFreeSeconds, base: DETAIN_RULES.breakFreeSeconds, causes: ["Break Free"] }, recovery: { ...z }, total: DETAIN_RULES.breakFreeSeconds };
+      unit.action = { id: "break-free", targetId: holder.id, timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      this.log(`${unit.character.name} → Break Free (from ${holder.character.name})`, { kind: "action", unitId });
+    } else if (choice.id === "keep-hold" || choice.id === "release") {
+      if (!unit.detaining) return { ok: false, error: "You aren't holding anyone." };
+      if (choice.id === "release") {
+        // Letting go costs nothing: the turn carries on with every action back.
+        this.releaseDetain(unitId);
+        this.emit({ type: "pending", pending: s.pending });
+        return { ok: true };
+      }
+      this.log(`${unit.character.name} keeps holding ${this.unit(unit.detaining)?.character.name}.`, { kind: "action", unitId });
+      s.queue = s.queue.filter((id) => id !== unitId);
+      s.pending = null;
+      this.toDecision(unit, 0);
+      this.startNextPending();
+      this.emit({ type: "chosen", unitId, choice });
+      return { ok: true };
     } else if (choice.id === "prone") {
       if (unit.prone) return { ok: false, error: "You're already prone." };
       if (!this.canGoProne(unit)) return { ok: false, error: "You can't go prone." };
@@ -2424,6 +2473,7 @@ export class Combat {
   // After moving, a character turns to the nearest standing enemy. If several
   // are equally near, they turn to the one needing the least rotation.
   faceNearestEnemy(unit) {
+    if (unit.detainedBy || unit.detaining) { this.facePair(unit); return; }
     const enemies = this.state.units.filter((u) => u.id !== unit.id && this.isEnemy(unit, u) && !u.defeated && u.pos);
     if (!enemies.length || !unit.pos) return;
     const scored = enemies.map((e) => ({
@@ -2443,10 +2493,13 @@ export class Combat {
       && !(u.action?.id === "move" && ["preparation", "execution"].includes(u.phase)));
     const center = hexCenter(this.board, hex);
     const spread = this.board.radius * 0.45;
+    // Detain: the holder just left of the one they hold.
+    resting.sort((a, b) => (a.detaining && a.detaining === b.id ? -1 : b.detaining && b.detaining === a.id ? 1 : 0));
     resting.forEach((u, index) => {
       const offset = resting.length === 1 ? 0 : (index - (resting.length - 1) / 2) * (spread * 2 / Math.max(1, resting.length - 1));
       u.pos = { x: center.x + offset, y: center.y };
     });
+    for (const u of resting) if (u.detaining) this.facePair(u);
   }
 
   // ---------- attack resolution ----------
@@ -2458,7 +2511,7 @@ export class Combat {
     const name = attacker.character.name;
     const a = attacker.action;
     const isGun = a?.id === "fire";
-    const verb = { rocket: "Rocket", "mech-rockets": "Triple Rockets", minigun: "Minigun burst", laser: "Laser Sword", slash: "Slash", tackle: "Tackle" }[a?.id] || (isGun ? "Shot" : "Punch");
+    const verb = { rocket: "Rocket", "mech-rockets": "Triple Rockets", minigun: "Minigun burst", laser: "Laser Sword", slash: "Slash", tackle: "Tackle", detain: "Detain", disarm: "Disarm", "break-free": "Break Free" }[a?.id] || (isGun ? "Shot" : "Punch");
     const finishMiss = (why) => {
       this.log(`${name} → ${verb} MISSES — ${why}.`, { kind: "miss", unitId: attackerId, detail: ["Full Recovery still applies."] });
       this.afterAttack(attacker, { advance: false });
@@ -2629,6 +2682,19 @@ export class Combat {
         if (box) { box.amount -= 1; if (box.amount <= 0) attacker.character.items = attacker.character.items.filter((i) => i !== box); }
       }
       this.emit({ type: "swing", attackerId, targetId, weapon: g.weapon.id, from: { ...attacker.pos }, to: { ...target.pos } });
+    } else if (a?.id === "disarm") {
+      if (!sameHex(this.hexOf(attacker), this.hexOf(target))) return finishMiss(`${target.character.name} isn't on the same hex any more`);
+      if (!this.heldWeapon(target)) return finishMiss(`${target.character.name} isn't holding a weapon any more`);
+      profile = this.disarmProfile(attacker, target);
+      this.emit({ type: "swing", attackerId, targetId, kind: "tackle", from: { ...attacker.pos }, to: { ...target.pos } });
+    } else if (a?.id === "detain") {
+      if (!sameHex(this.hexOf(attacker), this.hexOf(target))) return finishMiss(`${target.character.name} isn't on the same hex any more`);
+      if (target.detainedBy || target.detaining) return finishMiss(`${target.character.name} is already in a hold`);
+      profile = this.detainProfile(1);
+      this.emit({ type: "swing", attackerId, targetId, kind: "tackle", from: { ...attacker.pos }, to: { ...target.pos } });
+    } else if (a?.id === "break-free") {
+      if (attacker.detainedBy !== target?.id) return finishMiss("the hold is already broken");
+      profile = this.breakFreeProfile();
     } else if (a?.id === "tackle") {
       if (!sameHex(this.hexOf(attacker), this.hexOf(target))) return finishMiss(`${target.character.name} isn't on the same hex any more`);
       if (target.prone) return finishMiss(`${target.character.name} is already on the ground`);
@@ -2639,7 +2705,7 @@ export class Combat {
       profile = this.withStrike(this.punchProfile(attacker.character, this.heightAdvantage(attacker, target)), a?.strike || null);
       this.emit({ type: "swing", attackerId, targetId, from: { ...attacker.pos }, to: { ...target.pos } });
     }
-    attacker.facing = headingDegrees(attacker.pos, target.pos);
+    if (!attacker.detainedBy && !attacker.detaining) attacker.facing = headingDegrees(attacker.pos, target.pos);
     // The attacker is prompted (Roll for Me, optional Exertion) before the To-Hit dice roll.
     // One roll for several people (Ground Pound, cones): after the first, the
     // same To-Hit goes straight against each one's Dodge.
@@ -2747,6 +2813,7 @@ export class Combat {
     if (pf.lucky) Object.assign(zap, { share: pf.lucky, shareName: "Lucky 6" });
     if (p.exactShare) Object.assign(zap, { share: p.exactShare, shareName: "Whip crack, 3 hexes" });
     if (p.backstabShare) Object.assign(zap, { share: (zap.share || 1) * p.backstabShare, shareName: "Backstab" });
+    if (p.pairShare) Object.assign(zap, { share: (zap.share || 1) * p.pairShare, shareName: p.pairShare === DETAIN_RULES.heldShare ? "Detain: held 75%" : "Detain: holder 25%" });
     return computeDamage({ raw, strRating: pf.noMult ? 1 : attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase, critExtra: pf.critExtra || 1, halve: Boolean(pf.burst) && !pf.mech, ...boost, ...momentum, ...show, ...strike, ...zap });
   }
 
@@ -3181,6 +3248,15 @@ export class Combat {
         this.log(`${A.name} To-Hit ${check.total}: Suppressed! ${target.character.name} hasn't seen the fight yet and can't Dodge.`, { kind: "roll", unitId: A.id, detail: [rollMath(pf.extraDice.length ? "DEX+PER" : pf.toHitAttr, pf.skillShort, results, check, pf.mods, p.attack.negateCore)] });
         return this.afterOutcome(attacker, target, p, pf, outcome, `ATK ${check.total} · ambush: no Dodge`);
       }
+      // Detain (Jason): anyone else attacking the pair attacks both, and
+      // neither can Dodge.
+      if (target && !pf.wrestle && pf.kind !== "grenade" && !pf.rocket && this.detainPair(target) && !this.detainPair(target).includes(attacker)) {
+        const outcome = { winner: "attacker", tieStep: null, critical: false, criticalFailure: false };
+        p.defense = { exertion: 0, results: [], check: { total: 0, remaining: [] }, fixed: true };
+        p.outcome = outcome;
+        this.log(`${A.name} To-Hit ${check.total}: ${target.character.name} is caught in a Detain and can't Dodge.`, { kind: "roll", unitId: A.id, detail: [rollMath(pf.extraDice.length ? "DEX+PER" : pf.toHitAttr, pf.skillShort, results, check, pf.mods, p.attack.negateCore)] });
+        return this.afterOutcome(attacker, target, p, pf, outcome, `ATK ${check.total} · held: no Dodge`);
+      }
       // Grenade: no Dodge either. Where does it land?
       if (pf.kind === "grenade" && !pf.stickTo) return this.launchGrenade(attacker, p, check);
       // Rocket: no Dodge. Where does it land? (A Homing rocket's target may Dodge.)
@@ -3189,7 +3265,7 @@ export class Combat {
       if (target && this.inMech(target) && pf.kind !== "tackle") return this.resolveVsMech(attacker, target, p, pf, check);
       // The defender is always prompted before their Dodge (they may spend Exertion).
       p.step = "defense-exertion";
-      this.log(`${A.name} ${pf.kind === "tackle" ? "Tackle" : "To-Hit"} ${check.total}`, { kind: "roll", unitId: A.id, detail: [rollMath(pf.extraDice.length ? "DEX+PER" : pf.toHitAttr, pf.skillShort, results, check, pf.mods, p.attack.negateCore)] });
+      this.log(`${A.name} ${pf.kind === "tackle" || pf.wrestle ? pf.name : "To-Hit"} ${check.total}`, { kind: "roll", unitId: A.id, detail: [rollMath(pf.extraDice.length ? "DEX+PER" : pf.toHitAttr, pf.skillShort, results, check, pf.mods, p.attack.negateCore)] });
       this.emit({ type: "pending", pending: p });
       return true;
     }
@@ -3216,6 +3292,9 @@ export class Combat {
       // Tackle: no damage. Success puts both down (a critical: only the
       // target); a critical fail puts the tackler down. 2 Poise cancels it.
       if (pf.kind === "tackle") return this.tackleOutcome(attacker, target, outcome, vs);
+      if (pf.kind === "disarm") return this.disarmOutcome(attacker, target, outcome, vs);
+      if (pf.kind === "detain") return this.detainOutcome(attacker, target, outcome, vs);
+      if (pf.kind === "break-free") return this.breakFreeOutcome(attacker, target, outcome, vs);
       return this.afterOutcome(attacker, target, p, pf, outcome, vs);
     }
 
@@ -3344,6 +3423,17 @@ export class Combat {
         reachedHp = reachedHp || r.reachedHp;
         if (i === 0) p.damage = { results, damage, applied: r.applied, armor: r.armor };
       });
+    } else if (this.detainPair(target) && !this.detainPair(target).includes(attacker)) {
+      // Detain (Jason): the hit lands on both, 25% to the holder, 75% to the held.
+      const [holder, held] = this.detainPair(target);
+      for (let i = 0; i < hits; i += 1) {
+        for (const [u, share] of [[held, DETAIN_RULES.heldShare], [holder, DETAIN_RULES.holderShare]]) {
+          if (u.defeated) continue;
+          const part = this.attackDamage(A, { ...p, pairShare: share, targetPhase: this.effectivePhase(u) }, raw);
+          const r = this.dealDamage(attacker, u, part, { ...opts, label: `${u === held ? "held" : "holder"}${hits > 1 ? ` · hit ${i + 1}/${hits}` : ""}` });
+          if (u === target) { reachedHp = reachedHp || r.reachedHp; if (i === 0) p.damage = { results, damage: part, applied: r.applied, armor: r.armor }; }
+        }
+      }
     } else {
       for (let i = 0; i < hits && !target.defeated; i += 1) {
         const r = this.dealDamage(attacker, target, damage, { ...opts, label: hits > 1 ? `hit ${i + 1}/${hits}` : "" });
@@ -3467,6 +3557,160 @@ export class Combat {
     }
     this.afterAttack(attacker);
     return { ok: true };
+  }
+
+  // ---- Disarm and Detain (Jason, 2026-11-29) ----
+  // The weapon someone is holding (drawn), if any.
+  heldWeapon(unit) {
+    return this.guns(unit).find((g) => g.drawn && !g.launcher) || null;
+  }
+  // [holder, held] when this unit is in a Detain, else null.
+  detainPair(unit) {
+    if (!unit) return null;
+    if (unit.detaining) { const held = this.unit(unit.detaining); return held ? [unit, held] : null; }
+    if (unit.detainedBy) { const holder = this.unit(unit.detainedBy); return holder ? [holder, unit] : null; }
+    return null;
+  }
+  // Facing (Jason): the holder faces the one they hold; the held one faces out.
+  facePair(unit) {
+    const pair = this.detainPair(unit);
+    if (!pair) return;
+    const [holder, held] = pair;
+    if (!holder.pos || !held.pos) return;
+    const d = Math.hypot(held.pos.x - holder.pos.x, held.pos.y - holder.pos.y) > 1e-6 ? headingDegrees(holder.pos, held.pos) : 0;
+    holder.facing = d;
+    held.facing = d;
+  }
+  // Disarm: DEX + Disarm vs REA + Dodge + the higher of Composure or Break Free, +2.
+  disarmProfile(attacker, target) {
+    const g = this.heldWeapon(target);
+    const T = target.character;
+    const ease = (g?.weapon.disarmEase || 0) - (g?.weapon.disarmResist || 0);
+    const grip = Math.max(skillLevel(T, "Composure"), skillLevel(T, "Break Free")) + DISARM_RULES.defenseBonus;
+    return {
+      kind: "disarm", wrestle: true, name: "Disarm", toHitAttr: "DEX", skill: "Disarm", skillShort: "DSM", extraAttr: null, extraDice: [],
+      modifier: ease, mods: ease ? { GRIP: ease } : {}, high: 0, noDamage: true, gunUid: g?.uid || null, weaponName: g?.weapon.name || "weapon",
+      defense: { attribute: "REA", skill: "Dodge", short: "DDG", bonus: grip },
+      damageDice: [], damageAttr: "DEX",
+    };
+  }
+  // Detain: 1) DEX + Brawn vs DEX + Dodge, then 2) STR + Brawn vs STR + Break Free.
+  detainProfile(stage) {
+    return {
+      kind: "detain", wrestle: true, stage, name: stage === 1 ? "Detain" : "Detain (hold)", toHitAttr: stage === 1 ? "DEX" : "STR", skill: "Brawn", skillShort: "BRN", extraAttr: null, extraDice: [],
+      modifier: 0, mods: {}, high: 0, noDamage: true,
+      defense: stage === 1 ? { attribute: "DEX", skill: "Dodge", short: "DDG" } : { attribute: "STR", skill: "Break Free", short: "BRK" },
+      damageDice: [], damageAttr: "STR",
+    };
+  }
+  // Break Free: the held one's STR + Break Free vs the holder's STR + Brawn.
+  breakFreeProfile() {
+    return {
+      kind: "break-free", wrestle: true, name: "Break Free", toHitAttr: "STR", skill: "Break Free", skillShort: "BRK", extraAttr: null, extraDice: [],
+      modifier: 0, mods: {}, high: 0, noDamage: true,
+      defense: { attribute: "STR", skill: "Brawn", short: "BRN" },
+      damageDice: [], damageAttr: "STR",
+    };
+  }
+  disarmOutcome(attacker, target, outcome, vs) {
+    const p = this.state.pending;
+    const A = attacker.character;
+    const T = target.character;
+    // Only a critical (double their total) takes the weapon (Jason).
+    if (outcome.winner === "attacker" && outcome.critical) {
+      this.log(`${A.name} → Disarm CRITICAL! ${A.name} takes ${T.name}'s ${p.profile.weaponName}.`, { kind: "crit", unitId: A.id, detail: [vs + " · ATK ≥ 2×DEF"] });
+      this.takeWeapon(attacker, target, p.profile.gunUid);
+    } else {
+      this.emit({ type: "missed", attackerId: A.id, targetId: T.id, kind: "tackle" });
+      this.log(outcome.winner === "attacker" ? `${T.name} keeps hold of the ${p.profile.weaponName} (Disarm needs a critical: double their total).` : `${T.name} keeps hold of the ${p.profile.weaponName}.`, { kind: "miss", unitId: A.id, detail: [vs] });
+    }
+    this.afterAttack(attacker);
+    return true;
+  }
+  // The weapon goes from their hands into yours (or onto your belt if your hands are full).
+  takeWeapon(attacker, target, uid) {
+    const item = (target.character.items || []).find((i) => i.uid === uid);
+    if (!item) return;
+    target.hands = (target.hands || []).filter((u) => u !== uid);
+    for (const s of Object.keys(target.character.worn || {})) if (target.character.worn[s] === uid) delete target.character.worn[s];
+    if (target.deployedUid === uid) target.deployedUid = null;
+    if (target.tripodUid === uid) target.tripodUid = null;
+    target.character.items = target.character.items.filter((i) => i !== item);
+    (attacker.character.items ||= []).push(item);
+    autoHolster(attacker.character);
+    const g = this.gun(attacker, uid);
+    const inHand = Boolean(g) && this.freeHands(attacker) >= (g.weapon.hands || 1);
+    if (inHand) this.drawGun(attacker, uid);
+    this.log(`${attacker.character.name} ${inHand ? "now holds" : g ? "stows" : "pockets"} the ${item.name}.`, { kind: "action", unitId: attacker.id });
+    this.emit({ type: "disarmed", attackerId: attacker.id, targetId: target.id, uid });
+  }
+  detainOutcome(attacker, target, outcome, vs) {
+    const p = this.state.pending;
+    const A = attacker.character;
+    const T = target.character;
+    if (outcome.winner === "defender") {
+      this.emit({ type: "missed", attackerId: A.id, targetId: T.id, kind: "tackle" });
+      this.log(p.profile.stage === 1 ? `${T.name} slips the grab.` : `${T.name} shrugs off the hold.`, { kind: "miss", unitId: A.id, detail: [vs] });
+      this.afterAttack(attacker);
+      return true;
+    }
+    if (p.profile.stage === 1) {
+      // Got a grip: now the strength contest.
+      this.log(`${A.name} grabs ${T.name}! Now STR + Brawn vs STR + Break Free.`, { kind: "hit", unitId: A.id, detail: [vs] });
+      p.profile = this.detainProfile(2);
+      p.step = "attack-exertion";
+      p.attack = { exertion: 0 };
+      p.defense = { exertion: 0 };
+      p.outcome = null;
+      delete p.diceRun;
+      delete p.typedTotal;
+      this.emit({ type: "pending", pending: p });
+      return true;
+    }
+    this.log(`${A.name} has ${T.name} in a Detain!`, { kind: "crit", unitId: A.id, detail: [vs] });
+    this.startDetain(attacker, target);
+    this.afterAttack(attacker);
+    return true;
+  }
+  startDetain(holder, held) {
+    holder.detaining = held.id;
+    held.detainedBy = holder.id;
+    // Only a Detain that lands interrupts (Jason).
+    if (["preparation", "execution"].includes(held.phase) && !held.awaitingResolution && !held.finishedExecution) {
+      this.state.queue = this.state.queue.filter((id) => id !== held.id);
+      this.interrupt(held);
+    }
+    this.layoutHex(this.hexOf(held));
+    this.log(`${held.character.name} is held: they can only try to Break Free. Anyone else's attacks hit both of them (no Dodge; 25% ${holder.character.name}, 75% ${held.character.name}).`, { kind: "warn", unitId: held.id });
+    this.emit({ type: "detained", holderId: holder.id, heldId: held.id });
+  }
+  // The hold ends (let go, broken, someone down or knocked loose).
+  endDetain(unit, why) {
+    const pair = this.detainPair(unit);
+    if (!pair) return;
+    const [holder, held] = pair;
+    holder.detaining = null;
+    held.detainedBy = null;
+    this.log(`${why}: the Detain ends.`, { kind: "action", unitId: held.id });
+    this.emit({ type: "detain-end", holderId: holder.id, heldId: held.id });
+    if (holder.pos) this.layoutHex(this.hexOf(holder));
+    for (const u of [holder, held]) if (!u.defeated) this.faceNearestEnemy(u);
+  }
+  // Release (Jason: "The holder can let go at any time").
+  releaseDetain(unitId) {
+    const unit = this.unit(unitId);
+    if (!unit?.detaining) return { ok: false, error: "You aren't holding anyone." };
+    this.endDetain(unit, `${unit.character.name} lets go`);
+    return { ok: true };
+  }
+  breakFreeOutcome(attacker, target, outcome, vs) {
+    const A = attacker.character;
+    if (outcome.winner === "attacker") {
+      this.log(`${A.name} breaks free!`, { kind: "hit", unitId: A.id, detail: [vs] });
+      this.endDetain(attacker, `${A.name} breaks free`);
+    } else this.log(`${target.character.name} keeps ${A.name} held.`, { kind: "miss", unitId: A.id, detail: [vs] });
+    this.afterAttack(attacker);
+    return true;
   }
 
   // Interrupt and/or Stagger after a hit, in that order.
@@ -3865,6 +4109,7 @@ export class Combat {
   pushBack(unit, from, steps, attacker) {
     // Claude Code's call: a Mech is too heavy to be blown back.
     if (this.inMech(unit)) return;
+    if (unit.detainedBy || unit.detaining) this.endDetain(unit, `${unit.character.name} is knocked loose`);
     let dx = unit.pos.x - from.x;
     let dy = unit.pos.y - from.y;
     let len = Math.hypot(dx, dy);
@@ -3902,6 +4147,7 @@ export class Combat {
   }
 
   defeat(unit) {
+    if (unit.detainedBy || unit.detaining) this.endDetain(unit, `${unit.character.name} is down`);
     this.dropGrenade(unit);
     unit.defeated = true;
     unit.phase = "defeated";

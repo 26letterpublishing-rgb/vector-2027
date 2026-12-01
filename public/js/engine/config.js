@@ -825,8 +825,8 @@ export const WEAPONS = {
   }),
   "gold-plated-showpiece": pistol("gold-plated-showpiece", "Gold-Plated Showpiece", {
     type: "Pistol", strange: true, toHit: 1, range: 5, aimBonus: 2, damageDice: [8], magazine: 8, twoHandBonus: 2,
-    intimidating: -1, phases: PISTOL_PHASES(2.5, 1, 1.5),
-    special: "Intimidating: anyone who can see you draw it gets −1 Dodge against it for the rest of the fight. (Disarm attempts against you get +4, once Disarm is built.)",
+    intimidating: -1, disarmEase: 4, phases: PISTOL_PHASES(2.5, 1, 1.5),
+    special: "Intimidating: anyone who can see you draw it gets −1 Dodge against it for the rest of the fight. Disarm attempts against you get +4.",
   }),
   "dueling-pistol-pair": pistol("dueling-pistol-pair", "Dueling Pistol Pair", {
     type: "Revolver", strange: true, ammo: "REV", oneAtATime: true, bothHips: true, toHit: 2, range: 4, aimBonus: 2, damageDice: [8, 8], magazine: 2,
@@ -868,7 +868,7 @@ export const WEAPONS = {
   },
   machete: blade("machete", "Machete", {
     type: "Melee", toHit: 1, damageDice: [6, 6], critExtra: 1.5, disarmResist: 5, phases: MELEE_PHASES(1, 0.5, 2),
-    special: "A critical hit deals an extra ×1.5. Disarm attempts against you get −5 (once Disarm is built).",
+    special: "A critical hit deals an extra ×1.5. Disarm attempts against you get −5.",
   }),
 };
 
@@ -955,13 +955,20 @@ export const MECH_WEAPONS = {
 export const weaponById = (id) => WEAPONS[id] || MECH_WEAPONS[id] || GRENADES[id] || null;
 
 // The Wrestle actions' requirements (Jason, 2026-11-29). Tackle's is in
-// TACKLE_RULES. Detain and Disarm aren't built yet: they show as "coming
+// TACKLE_RULES. Detain and Disarm (built 2026-12-01): see DETAIN_RULES. They showed as "coming
 // soon" inside Wrestle once unlocked.
 export const WRESTLE_NEEDS = { detain: { skill: "Break Free", level: 2 }, disarm: { skill: "Thievery", level: 2 } };
 
 // Tackle and being knocked prone (Jason, 2026-11-29). Prone: −4 Defense
 // against Melee; you can still act, but you Stand Up (1 s) before moving.
 // The target may spend 2 Poise after a Tackle lands to cancel it.
+// Detain and Disarm (Jason, 2026-11-29). Detain: anyone else attacking the
+// pair hits both, neither can Dodge, damage 25% holder / 75% held. Disarm:
+// the defender adds the higher of Composure or Break Free, +2; only a
+// critical takes the weapon. Break Free rolls straight away (a near-instant
+// action) each time the held character's Decision meter fills.
+export const DETAIN_RULES = { holderShare: 0.25, heldShare: 0.75, breakFreeSeconds: 0.1 };
+export const DISARM_RULES = { defenseBonus: 2 };
 export const TACKLE_RULES = { needsSkill: "Brawn", needsLevel: 2, proneMeleeDefense: -4, standSeconds: 1, poiseCost: 2 };
 
 // Going prone on purpose (Jason, 2026-11-29): the "Prone" action unlocks at

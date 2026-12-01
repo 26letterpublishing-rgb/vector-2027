@@ -48,7 +48,7 @@ import { LobbyGuest } from "./net/lobby.js";
 import { createPlayerPopups, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showReverenceCard, showAimingCard, showActionUnlockCard, showMilestoneCard, showTutorial, loadNotes, markNotesRead, saveMessage, markMessagesRead } from "./ui/playerui.js";
 import { attributeOptions, skillOption } from "./engine/advancement.js";
 // Parts of the fight screen in their own files (public/js/fight/).
-import { openAttackPrompt, openFirePrompt, openLaserPrompt, openMinigunPrompt, openRocketPrompt, openSlashPrompt, openTacklePrompt, openThrowPrompt, setCustomStrikes } from "./fight/actionwindows.js";
+import { openWrestlePrompt, openAttackPrompt, openFirePrompt, openLaserPrompt, openMinigunPrompt, openRocketPrompt, openSlashPrompt, openTacklePrompt, openThrowPrompt, setCustomStrikes } from "./fight/actionwindows.js";
 import { rollKey, syncPrompts } from "./fight/rollwindows.js";
 import { renderSheet, sheetUnit } from "./fight/sheet.js";
 import { EXPLORE_KARMA, droneArrived, fightEquip, refreshEquipment } from "./fight/equipment.js";
@@ -393,7 +393,7 @@ function handleIntent(seat, { action, args = {} }) {
   if (action === "choose") {
     const choice = args.choice || {};
     if (args.unitId !== seat) error = "That is not your fighter.";
-    else if (!["punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach", "deploy", "pack-up", "throw-spear", "grab"].includes(choice.id)) error = "Unknown action.";
+    else if (!["punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "detain", "disarm", "break-free", "keep-hold", "release", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach", "deploy", "pack-up", "throw-spear", "grab"].includes(choice.id)) error = "Unknown action.";
     else {
       const clean = { id: choice.id };
       // Mech actions (the engine re-checks everything).
@@ -442,6 +442,7 @@ function handleIntent(seat, { action, args = {} }) {
     }
   } else if (action === "hold") error = answer(combat.hold(seat));
   else if (action === "resumeHold") error = answer(combat.resumeHold(seat));
+  else if (action === "releaseDetain") error = answer(combat.releaseDetain(seat));
   else if (action === "stopMove") error = answer(combat.stopMove(seat));
   else if (action === "chooseExertion") {
     const who = p?.step === "attack-exertion" ? p.attackerId : p?.step === "defense-exertion" ? p.targetId : null;
@@ -1036,7 +1037,7 @@ function setupHTML() {
     <div class="hint">Click <b>Begin Combat</b> above the ring when ready.</div>`;
 }
 
-const ACTION_NAMES = { punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor", tackle: "Tackle", stand: "Stand Up", prone: "Prone", "mech-enter": "Enter Mech", "mech-exit": "Exit Mech", "mech-rockets": "Triple Rockets", minigun: "Minigun", laser: "Laser Sword", "rocket-feet": "Rocket Feet" };
+const ACTION_NAMES = { detain: "Detain", disarm: "Disarm", "break-free": "Break Free", "keep-hold": "Keep Holding", release: "Release", punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor", tackle: "Tackle", stand: "Stand Up", prone: "Prone", "mech-enter": "Enter Mech", "mech-exit": "Exit Mech", "mech-rockets": "Triple Rockets", minigun: "Minigun", laser: "Laser Sword", "rocket-feet": "Rocket Feet" };
 const actionName = (id) => ACTION_NAMES[id] || "Action";
 
 function phaseRows(timing, current = null, elapsedInPhase = 0) {
@@ -1074,6 +1075,8 @@ function previewActionId(unit, actions) {
   if (ok(app.sel?.actionId)) return app.sel.actionId;
   if (app.sel?.actionId === "wrestle" && ok("tackle")) return "tackle"; // the Wrestle moves are showing
   if (app.lastAct?.unitId === unit.id && ok(app.lastAct.actionId)) return app.lastAct.actionId;
+  // Held or holding (Detain): their own moves only.
+  if (unit.detainedBy || unit.detaining) return actions.find((a) => a.enabled)?.id || "break-free";
   return ok("punch") ? "punch" : ok("slash") ? "slash" : "move";
 }
 function previewRowHTML(unit, actionId) {
@@ -1147,11 +1150,14 @@ function decisionHTML(unit) {
     const spd = combat.moveSpeedOf(unit, app.sel.actionId === "rocket-feet");
     hint = app.sel.dest ? `<b>Tap the green Confirm hex</b> (or ${actionName(app.sel.actionId)} again) to go. Move Speed ${spd} = ${CONFIG.secondsPerMoveSpeed}s per ${spd} hex.${climb}${around}` : `Tap a hex on the map for the destination.${app.sel.actionId === "rocket-feet" ? " Rocket Feet: Move Speed 10, +3 s Preparation, +3 s Recovery." : ""}`;
   }
+  // Detain (Jason): "neither character can do anything else".
+  if (unit.detainedBy) hint = `You're held by <b>${escapeHtml(combat.unit(unit.detainedBy)?.character.name || "")}</b>. <b>Break Free</b> is your only move: STR + Break Free vs their STR + Brawn.`;
+  if (unit.detaining) hint = `You're holding <b>${escapeHtml(combat.unit(unit.detaining)?.character.name || "")}</b>. <b>Keep Holding</b>, or <b>Release</b> them and choose another action.`;
   return `
     <div class="turn-row"><span class="prompt">${escapeHtml(unit.character.name)} · choose an action</span><span class="secs" data-live="cmd">${p.commandTotal == null ? "no limit" : ""}</span></div>
     <div class="turn-line" data-live="cmdline"><div></div></div>
     <div class="sw-row" data-preview-row data-unit="${escapeHtml(unit.id)}" data-shown="${previewId}">${previewRowHTML(unit, previewId)}</div>
-    <div class="action-row">${buttons}${unit.character.holdLocked ? "" : app.holdArmed
+    <div class="action-row">${buttons}${unit.character.holdLocked || unit.detainedBy || unit.detaining ? "" : app.holdArmed
       ? actButton({ cls: "hold-armed", attrs: `data-hold title="Tap again to Hold"`, name: "Tap again", time: "to Hold", dial: "background:#f5a742" })
       : actButton({ attrs: `data-hold title="Wait at ${CONFIG.holdDecisionPercent}% and let others act"`, name: "Hold", time: `wait at ${CONFIG.holdDecisionPercent}%`, dial: "background:#2a3a30" })}</div>
     <div class="hint">${hint}</div>`;
@@ -1174,8 +1180,9 @@ function fireGunArt(action) {
 function exertionHTML(p) {
   const attackerRolls = p.step === "attack-exertion" || p.step === "damage-confirm";
   const unit = combat.unit(attackerRolls ? p.attackerId : p.targetId);
-  const tackle = p.profile?.kind === "tackle";
-  const what = p.step === "damage-confirm" ? "damage" : p.step === "attack-exertion" ? (tackle ? "Tackle" : "To-Hit") : (tackle ? "DEX + Composure" : "Dodge");
+  const tackle = p.profile?.kind === "tackle" || p.profile?.wrestle;
+  const def = combat.defenseOf(p);
+  const what = p.step === "damage-confirm" ? "damage" : p.step === "attack-exertion" ? (tackle ? p.profile.name : "To-Hit") : (def.skill === "Dodge" ? "Dodge" : `${def.attribute} + ${def.skill}`);
   if (!controls(unit)) {
     return `<div class="turn-row"><span class="prompt" style="color:#ff6b62">${escapeHtml(unit.character.name)} must roll ${what}</span></div>
       <div class="status-line">Game waiting. ${whoAnswers(unit)}</div>`;
@@ -1197,6 +1204,9 @@ function watchHTML() {
   } else if (p?.type === "resolution") status = `Resolving ${escapeHtml(combat.unit(p.attackerId).character.name)}'s ${p.profile?.kind === "gun" ? "shot" : "Punch"}…`;
   if (!unit) return `<div class="status-line">${status}</div>`;
   const c = unit.character;
+  if (unit.detaining && controls(unit) && !(p?.type === "decision" && p.unitId === unit.id)) {
+    status = `<button class="chip-btn go" data-release-hold type="button">Release ${escapeHtml(combat.unit(unit.detaining)?.character.name || "")}</button> ${status || "Holding: they can only try to Break Free."}`;
+  }
   if (unit.defeated) return `<div class="turn-row"><span class="prompt">${escapeHtml(c.name)} is down</span></div><div class="status-line">${status}</div>`;
   if (unit.hold) {
     const resume = controls(unit) ? `<div class="gm-row" style="justify-content:flex-start"><button class="chip-btn go" data-resume-hold type="button">▶ End Hold</button></div>` : "";
@@ -1301,6 +1311,7 @@ function bindActionBox(box) {
   // Tapping any other action cancels an armed Hold.
   box.querySelectorAll("[data-act]").forEach((n) => n.addEventListener("click", () => { if (app.holdArmed) { disarmHold(); app.sig = ""; } }, true));
   box.querySelector("[data-resume-hold]")?.addEventListener("click", () => { combat.resumeHold(focusUnit().id); app.sig = ""; });
+  box.querySelector("[data-release-hold]")?.addEventListener("click", () => { const r = combat.releaseDetain(focusUnit().id); if (r?.ok === false) combat.log(r.error, { kind: "warn" }); app.sig = ""; });
   app.refs = {
     cmd: box.querySelector('[data-live="cmd"]'),
     cmdline: box.querySelector('[data-live="cmdline"]'),
@@ -1341,6 +1352,21 @@ function onActionTap(actionId) {
   if (actionId === "wrestle" || actionId === "wrestle-back") {
     app.sel = { unitId, actionId: actionId === "wrestle" ? "wrestle" : null, dest: null, destHex: null };
     app.sig = "";
+    return;
+  }
+  // Detain and Disarm: their windows, like Tackle.
+  if (actionId === "detain" || actionId === "disarm") {
+    app.sel = { unitId, actionId, dest: null, destHex: null };
+    app.sig = "";
+    openWrestlePrompt(unitId, actionId);
+    return;
+  }
+  // Held or holding: one tap.
+  if (actionId === "break-free" || actionId === "keep-hold" || actionId === "release") {
+    const result = combat.choose(unitId, { id: actionId });
+    app.sel = null;
+    app.sig = "";
+    if (result?.ok === false) combat.log(result.error, { kind: "warn" });
     return;
   }
   // Tackle: opens its window straight away, like a punch.
@@ -1907,6 +1933,10 @@ export function playAttackFx(event) {
   if (event.type === "fire" && pos(event.unitId)) map.callout(pos(event.unitId), event.intensity ? `🔥 ON FIRE ${event.intensity}` : "FIRE OUT", 1000);
   if (event.type === "jam") { if (pos(event.unitId)) map.callout(pos(event.unitId), "JAMMED!", 1100); sound.jamClick(); }
   if (event.type === "draw") sound.drawGun();
+  // Disarm and Detain (Jason, 2026-11-29).
+  if (event.type === "disarmed" && pos(event.targetId)) { map.callout(pos(event.targetId), "DISARMED!", 1200); sound.hit({ critical: true }); }
+  if (event.type === "detained" && pos(event.heldId)) { map.impact(pos(event.heldId), "punch"); map.callout(pos(event.heldId), "HELD!", 1200); sound.hit({ critical: false }); }
+  if (event.type === "detain-end" && pos(event.heldId)) map.callout(pos(event.heldId), "FREE!", 900);
   // Tackle: a thud and "TACKLED!"; falling or getting up says so too.
   if (event.type === "tackled" && pos(event.targetId)) { map.impact(pos(event.targetId), "punch"); map.callout(pos(event.targetId), "TACKLED!"); sound.hit({ critical: Boolean(event.critical) }); }
   if (event.type === "prone" && pos(event.unitId) && !event.prone) map.callout(pos(event.unitId), "UP!", 900);
@@ -2293,6 +2323,7 @@ async function startGuest(name) {
   combat.choose = (unitId, choice) => answered("choose", { unitId, choice });
   combat.hold = (unitId) => answered("hold", { unitId });
   combat.resumeHold = (unitId) => send("resumeHold", { unitId });
+  combat.releaseDetain = (unitId) => send("releaseDetain", { unitId });
   combat.stopMove = (unitId) => send("stopMove", { unitId });
   combat.chooseExertion = (spend, opts = {}) => answered("chooseExertion", { spend, negateCore: Boolean(opts.negateCore) });
   combat.confirmDamageRoll = (spend = 0) => answered("confirmDamageRoll", { spend });
