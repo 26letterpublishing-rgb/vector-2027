@@ -3839,4 +3839,6 @@ Jason: "before you code anything wait for my approval."
   angry** (slanting down toward the nose, 10 pixels; Jason: "thats the only red for that graphic"),
   Every Black Market picture gets red the same way, one deliberate accent and not too much
   (Jason): the Ghost Eye's iris, the Y on the Yomi coin, a strap round the dead-drop crate, and the
-  target ring in the drop-point pin. and **0–2 random characters per line** of text are red. This is a Black Market-only exception to "red is reserved for game-wide pauses".
+  target ring in the drop-point pin. and 0–2 random characters per line of text
+  were red. Then (Jason: "changed my mind on text red"): those **0–2 characters per line are a
+  slightly darker green** instead. Text is never red. This is a Black Market-only exception to "red is reserved for game-wide pauses".
