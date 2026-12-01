@@ -59,9 +59,9 @@ export function storyPageHTML(w, setup) {
   } else if (page === "family") {
     const yn = (key) => `<div class="bs-choices">${[[true, "Yes"], [false, "No"]].map(([v, l]) => `<button type="button" class="choice ${a[key] === v ? "on" : ""}" data-bs-yn="${key}" data-value="${v}">${l}</button>`).join("")}</div>`;
     const namer = a.mother && a.father ? "your parents" : a.mother ? "your mother" : a.father ? "your father"
-      : { grandmother: "your grandmother", grandfather: "your grandfather", foster: "your first foster home", facility: "the facility", self: "nobody you remember" }[a.raisedBy];
+      : { grandmother: "your grandmother", grandfather: "your grandfather", foster: "your first foster home", facility: "the facility", corporation: "the corporation", lab: "the lab", self: "nobody you remember" }[a.raisedBy];
     const nameQ = a.mother || a.father ? `What did ${namer} name you?`
-      : a.raisedBy === "facility" ? "What did the facility put on your file?" : a.raisedBy === "self" ? "What name do you go by?" : a.raisedBy ? `What did ${namer} name you?` : "What name were you given?";
+      : a.raisedBy === "facility" ? "What did the facility put on your file?" : a.raisedBy === "corporation" ? "What name did the corporation's HR give you?" : a.raisedBy === "lab" ? "What name did the lab write on your file?" : a.raisedBy === "self" ? "What name do you go by?" : a.raisedBy ? `What did ${namer} name you?` : "What name were you given?";
     body = q("Did you know your mother?", yn("mother")) + q("Did you know your father?", yn("father"))
       + (a.mother === false && a.father === false ? q("Who raised you?", pick("raisedBy", RAISED_BY, a.raisedBy)) : "")
       + q(nameQ, textBox("name", a.name, "First and last name"), "your character's name");

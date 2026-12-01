@@ -3507,3 +3507,6 @@ first used them on that device.
   Program for Vectors", "Underground Hackers was putting together a Vector Squad", "Vector Finders
   called", "Cart Mart was starting a new Vector division", "You'd been chosen by Algorithm #49998".
 - The health company is spelled **LifeLease** in the story, as Cart Mart already spells it.
+- **Who raised you?** gains **A corporation** and **A lab** (Jason, 2026-11-30: "Raised by Corporation,
+  Raised in a Lab"). The corporation's HR picks the name from an approved list; the lab calls you
+  "Subject ###" until someone writes your name on your file.

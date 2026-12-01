@@ -36,7 +36,7 @@ export const LORE = {
 };
 const opts = (list) => list.map(([id, label, lore]) => ({ id, label, ...(lore ? { lore } : {}) }));
 export const SEXES = ["Male", "Female", "Other"];
-export const RAISED_BY = opts([["grandmother", "Grandmother"], ["grandfather", "Grandfather"], ["foster", "Foster homes"], ["facility", "A state care facility"], ["self", "Nobody: you raised yourself"]]);
+export const RAISED_BY = opts([["grandmother", "Grandmother"], ["grandfather", "Grandfather"], ["foster", "Foster homes"], ["facility", "A state care facility"], ["corporation", "A corporation"], ["lab", "A lab"], ["self", "Nobody: you raised yourself"]]);
 export const KIDS = opts([["adventuresome", "Adventuresome"], ["oddball", "Oddball / Class Clown"], ["popular", "Popular"], ["quiet", "Quiet"]]);
 export const FRIENDS = opts([["none", "None"], ["one", "One good friend"], ["crew", "A small crew"], ["everyone", "Everyone knew you"]]);
 // Why you lost touch: `from` is the youngest age it's offered at.
@@ -293,6 +293,9 @@ function openingText(a, born) {
     grandfather: `You were born on ${born}. You never knew your parents. Your grandfather named you ${a.name} and raised you in a flat that always smelled of something cooking.`,
     foster: `You were born on ${born}. The first foster home named you ${a.name}. By the fifth, you'd stopped unpacking.`,
     facility: `You were born on ${born}. The facility put ${a.name} on your file, beside a number you learned to answer to first.`,
+    // Jason, 2026-11-30: "Raised by Corporation, Raised in a Lab".
+    corporation: `You were born on ${born}. You never knew your parents. A corporation raised you in its company dormitory, between the cafeteria and the training rooms, and HR picked ${a.name} from a list of approved names. Your first contract was signed before you could read it.`,
+    lab: `You were born on ${born}, or at least that's the date on your chart. You never knew your parents. You grew up in a lab, where people in white coats called you Subject ${100 + (a.seed % 900)} until someone finally wrote ${a.name} at the top of your file. Nobody ever told you what the tests were for.`,
     self: `You were born on ${born}. Nobody remembers who named you ${a.name}. You kept it anyway. It was the one thing no one could take.`,
   }[a.raisedBy] || `You were born on ${born}, and they named you ${a.name}.`;
 }
