@@ -1904,7 +1904,7 @@ export class Combat {
     return {
       kind: "punch", name: "Punch", toHitAttr: "DEX", skill: "Melee", skillShort: "MEL", extraAttr: null, extraDice: [],
       modifier: adv + up, mods: up ? { ADV: adv, HIGH: up } : { ADV: adv }, high: up,
-      // Brass Knuckles (in your pocket): every Punch die one size bigger.
+      // Third-Eye Knuckles (in your pocket): every Punch die one size bigger.
       damageDice: knucklesOn(character) ? rollingDice(character, "STR").map(biggerDie) : rollingDice(character, "STR"), damageAttr: "STR",
     };
   }
@@ -4082,7 +4082,7 @@ function rollMath(attr, skill, results, check, extras, coreNegated = false) {
   return `${parts.join("")},${mods.join(",")} → ${check.total}${check.emptied ? " (no dice left)" : ""}`;
 }
 
-// Brass Knuckles (Jason's sheet): carried in a pocket, they make every Punch
+// Third-Eye Knuckles (Jason's sheet; first called Brass Knuckles): carried in a pocket, they make every Punch
 // die one size bigger (d4 → d6 → d8 → d10 → d12 → d20) and you still punch
 // unarmed.
 const DIE_STEPS = [4, 6, 8, 10, 12, 20];

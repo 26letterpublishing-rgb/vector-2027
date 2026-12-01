@@ -12,7 +12,7 @@ import { cleanBackstory } from "./backstory.js";
 import { cleanBirthday, darkTint, upgradeClassName, upgradeSkills, upgradeSkillName } from "./creation.js";
 import { ARMOR_SLOTS } from "./armor.js";
 import { abilityInfo } from "./abilities.js";
-import { CARRY_SLOTS, slotFits } from "./shop.js";
+import { CARRY_SLOTS, slotFits, RENAMED_ITEMS } from "./shop.js";
 import { NETWORK_STATS, newNetwork, cleanProfile, clampScore, clampRating, clampCredit } from "./network.js";
 
 export const FILE_FORMAT = "vector-character";
@@ -119,6 +119,7 @@ export function cleanCharacter(raw) {
     .map((i) => {
       const item = { kind: text(i?.kind, 20) || "Item", name: text(i?.name, 80) || "Item", amount: int(i?.amount, 1, 999999, 1) };
       if (typeof i?.catalogId === "string" && /^[\w-]{1,40}$/.test(i.catalogId)) item.catalogId = i.catalogId;
+      if (RENAMED_ITEMS[item.catalogId]) item.name = RENAMED_ITEMS[item.catalogId]; // e.g. Brass → Third-Eye Knuckles
       // Wearables: their own id, colour, slot and armor points (broken or not).
       if (typeof i?.uid === "string" && /^[\w-]{1,40}$/.test(i.uid) && ARMOR_SLOTS.includes(i.slot)) {
         Object.assign(item, { uid: i.uid, slot: i.slot, color: text(i.color, 24) || null, amount: 1 });

@@ -74,5 +74,19 @@ test("Brass Knuckles add +1 to Awareness rolls while carried, and nothing else",
   assert.equal(skillForRolls(c, "Awareness"), 3);
   assert.equal(gearSkillBonus(c, "Stealth"), 0);
   assert.equal(commandWindowSeconds(c), before); // Jason: "just add +1 to awareness rolls"
-  assert.equal(gearSkillNames(c, "Awareness"), "+1 Brass Knuckles");
+  assert.equal(gearSkillNames(c, "Awareness"), "+1 Third-Eye Knuckles");
+});
+
+test("Brass Knuckles are now Third-Eye Knuckles, including pairs already owned", async () => {
+  const { catalogItem, refreshArmorStats } = await import("../public/js/engine/shop.js");
+  const { cleanCharacter } = await import("../public/js/engine/charfile.js");
+  const { createCharacter } = await import("../public/js/engine/creation.js");
+  assert.equal(catalogItem("brass-knuckles").name, "Third-Eye Knuckles");
+  assert.equal(catalogItem("brass-knuckles").price, 58);
+  const c = createCharacter({ name: "Old", race: "Human", className: "Ghostwalker", skills: ["Awareness", "Stealth", "Computers", "Brawn"] });
+  c.items = [{ kind: "Item", catalogId: "brass-knuckles", name: "Brass Knuckles", amount: 1, knuckles: true }];
+  refreshArmorStats(c); // a GM's saved party
+  assert.equal(c.items[0].name, "Third-Eye Knuckles");
+  c.items[0].name = "Brass Knuckles";
+  assert.equal(cleanCharacter(c).items[0].name, "Third-Eye Knuckles"); // a character file
 });

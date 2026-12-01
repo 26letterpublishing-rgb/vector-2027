@@ -3621,3 +3621,7 @@ aim bubble, 🤖 in the Mech hint, 💥 in the explosion roll title.
   lists it, and the blurb adds "The eye never blinks." (`GEAR_SKILL_BONUSES` / `skillForRolls` in
   `engine/rules.js`.)
 - **Price:** 50 → 58 Karma (Jason: "about 15%"). Still Tier 1.
+- **Renamed: Third-Eye Knuckles** (Jason: "rename them to something else too" … "Third-Eye Knuckles
+  sounds good"). The Cart Mart name and the roll breakdown ("+1 Third-Eye Knuckles") use it, and pairs
+  already owned take the new name when a room or a character file loads (`RENAMED_ITEMS` in
+  `engine/shop.js`). The id stays `brass-knuckles` (picture, saved characters, the lottery).

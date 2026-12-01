@@ -239,9 +239,10 @@ const ATTACHMENT_WHERE = {
   "extended-mag": "Guns with a box magazine whose size isn't part of their balance",
   tripod: "Sniper rifles",
 };
-// Brass Knuckles (Jason's sheet, Melee tab): carried in a pocket.
+// Third-Eye Knuckles (Jason's sheet, Melee tab; first "Brass Knuckles", renamed
+// 2026-12-01 when its picture came out with an eye in it): carried in a pocket.
 const POCKET_WEAPONS = [
-  { id: "brass-knuckles", name: "Brass Knuckles", price: 58, blurb: "A cheap upgrade for brawlers. The eye never blinks.", knuckles: true, lottery: { type: "Melee", strange: false } },
+  { id: "brass-knuckles", name: "Third-Eye Knuckles", price: 58, blurb: "A cheap upgrade for brawlers. The eye never blinks.", knuckles: true, lottery: { type: "Melee", strange: false } },
 ];
 // Grenades: [id, price, deliverySeconds, colours] (prices from Jason's sheet).
 const GRENADE_ITEMS = [
@@ -804,10 +805,13 @@ export function discardItem(character, ref) {
 // When Cart Mart armor is rebalanced (2026-11-30: Construction Helmet and
 // Combat Boots nerfed), pieces characters already own get the new numbers
 // too, as new. Returns how many changed.
+// Items renamed after they went on sale: pieces already owned take the new name.
+export const RENAMED_ITEMS = { "brass-knuckles": "Third-Eye Knuckles" };
 export function refreshArmorStats(character) {
   let changed = 0;
   const sig = (points) => (points || []).map((p) => `${p.threshold}${p.shape}`).join(" ");
   for (const item of character?.items || []) {
+    if (RENAMED_ITEMS[item.catalogId] && item.name !== RENAMED_ITEMS[item.catalogId]) { item.name = RENAMED_ITEMS[item.catalogId]; changed += 1; }
     const cat = item.points && !item.weapon && !item.mech && catalogItem(item.catalogId);
     if (!cat?.armor?.length || sig(item.points) === sig(cat.armor)) continue;
     item.points = cat.armor.map((p) => ({ ...p }));

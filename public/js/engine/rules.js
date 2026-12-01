@@ -24,14 +24,14 @@ export function skillLevel(character, name) {
 // rolls?"). Only rolls of that Skill: nothing else (Command Window, XP
 // prices, the sheet) changes.
 export const GEAR_SKILL_BONUSES = [
-  { skill: "Awareness", bonus: 1, name: "Brass Knuckles", has: (i) => i.knuckles && (i.amount ?? 1) > 0 },
+  { skill: "Awareness", bonus: 1, name: "Third-Eye Knuckles", has: (i) => i.knuckles && (i.amount ?? 1) > 0 },
 ];
 export function gearSkillBonus(character, name) {
   let n = 0;
   for (const g of GEAR_SKILL_BONUSES) if (g.skill === name && (character?.items || []).some(g.has)) n += g.bonus;
   return n;
 }
-// What adds it, for the roll's breakdown: "+1 Brass Knuckles".
+// What adds it, for the roll's breakdown: "+1 Third-Eye Knuckles".
 export function gearSkillNames(character, name) {
   return GEAR_SKILL_BONUSES.filter((g) => g.skill === name && (character?.items || []).some(g.has)).map((g) => `+${g.bonus} ${g.name}`).join(", ");
 }
