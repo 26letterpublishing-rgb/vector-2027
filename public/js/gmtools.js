@@ -15,6 +15,7 @@ import { sound } from "./ui/sound.js";
 import { openPrintSheet, downloadCharacter, pickCharacterFile, downloadJSON, pickJSONFile } from "./ui/printsheet.js";
 import { campaignFile, campaignFileName, readCampaignFile } from "./engine/campaignfile.js";
 import { scriptHTML, bindScript, quickCheckHTML, bindQuickCheck } from "./gmstory.js";
+import { defaultDifficulty } from "./engine/story.js";
 import { clockMs, formatPlayTime, cleanStartDate, formatGameDate, gameDate } from "./engine/playclock.js";
 import { TRUE_VALUES_AT, NETWORK_STATS, DEFAULT_VECTOR_SCORE, SCORE_MIN, SCORE_MAX, GIBBERISH_FROM, GIBBERISH_FULL, SLIDERS_BELOW, CLEAR_AT, SESSION_DROP, scoreLook, revealStage, CREDIT_START, CREDIT_RANGE, CREDIT_WOBBLE, CREDIT_DRAG_PER_POINT, CREDIT_KARMA_MAX, creditBand } from "./engine/network.js";
 
@@ -378,7 +379,7 @@ function promptHTML(ui) {
         <label class="field">Who<select data-p="to">${recipientOptions(ui)}</select></label>
         <label class="field">Attribute<select data-p="attr">${ATTRIBUTES.map((a) => `<option value="${a}">${a} · ${ATTRIBUTE_NAMES[a]}</option>`).join("")}</select></label>
         <label class="field">Skill<select data-p="skill"><option value="">None</option>${ALL_SKILLS.map((s) => `<option>${escapeHtml(s)}</option>`).join("")}</select></label>
-        <label class="field">Difficulty <small>0 = open roll</small><input data-p="dc" type="number" min="0" max="9999" value="0"></label>
+        <label class="field">Difficulty <small>0 = open roll · default ${defaultDifficulty(h.milestones)}</small><input data-p="dc" type="number" min="0" max="9999" value="${defaultDifficulty(h.milestones)}"></label>
       </div>
       <label class="field">What are they trying? <input data-p="text" maxlength="200" placeholder="e.g. Spot the drone tailing you"></label>
       <small class="fine">A hidden Attribute is revealed (Rating 1) when you ask for it, and the player sees it unlock.</small>

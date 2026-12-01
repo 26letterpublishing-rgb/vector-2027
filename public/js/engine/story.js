@@ -106,6 +106,17 @@ export function parseChip(body) {
   if (m[2] && !skill) return null;
   return { type: "check", attr, skill: skill || "", dc: m[3] ? int(m[3], 0, 9999, 0) : 0 };
 }
+// The GM's default Difficulty (Jason, 2026-11-30): 3 in session 1, about 4
+// after Milestone 2, and 13 at Milestone 42, when a player who took XP at
+// every Milestone (1 + 2 + ... + 42 = 903 XP) has every Attribute at 4d10
+// (859 to 868 XP from any starting character). 3 + Milestones ÷ 4.2,
+// rounded up.
+export const DIFFICULTY_BASE = 3;
+export const DIFFICULTY_PER = 4.2;
+export function defaultDifficulty(milestones) {
+  const m = Math.max(0, Math.floor(Number(milestones) || 0));
+  return Math.ceil(DIFFICULTY_BASE + m / DIFFICULTY_PER - 1e-9);
+}
 export const checkChip = ({ attr, skill, dc }) => `::${attr}${skill ? ` + ${skill}` : ""}${dc ? ` / ${dc}` : ""}::`;
 export const keywordChip = (keyword) => `::Keyword:${keyword}::`;
 

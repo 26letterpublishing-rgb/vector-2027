@@ -7,7 +7,7 @@
 import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
 import { escapeHtml } from "./ui/history.js";
 import { downloadJSON, pickJSONFile } from "./ui/printsheet.js";
-import { scriptPieces, checkChip, keywordChip, findKeyword, REWARD_KINDS, STORY_LIMITS, storyFile, storyFileName, readStoryFile, mergeStory } from "./engine/story.js";
+import { defaultDifficulty, scriptPieces, checkChip, keywordChip, findKeyword, REWARD_KINDS, STORY_LIMITS, storyFile, storyFileName, readStoryFile, mergeStory } from "./engine/story.js";
 
 const attrOptions = (sel) => ATTRIBUTES.map((a) => `<option value="${a}" ${a === sel ? "selected" : ""}>${a} · ${ATTRIBUTE_NAMES[a]}</option>`).join("");
 const skillOptions = (sel) => `<option value="">No Skill</option>${ALL_SKILLS.map((s) => `<option ${s === sel ? "selected" : ""}>${escapeHtml(s)}</option>`).join("")}`;
@@ -225,7 +225,8 @@ export function bindScript(root, ui, g, { render, say }) {
 // with up to 10 one-click checks (their own Difficulty box).
 export function quickCheckHTML(ui, g) {
   const h = ui.host;
-  g.qc ||= { open: false, attr: "PER", skill: "Awareness", dc: 0, name: "", col: "all" };
+  // dc null = the default Difficulty for the Milestone count, until the GM types one.
+  g.qc ||= { open: false, attr: "PER", skill: "Awareness", dc: null, name: "", col: "all" };
   const qc = g.qc;
   const toggle = `<button type="button" class="qc-toggle ${qc.open ? "on" : ""}" data-qc-toggle>🎲 Quick Check</button>`;
   if (!qc.open) return toggle;
@@ -237,7 +238,7 @@ export function quickCheckHTML(ui, g) {
     <div class="qc-compose">
       <select data-qc="attr" aria-label="Attribute">${attrOptions(qc.attr)}</select>
       <select data-qc="skill" aria-label="Skill">${skillOptions(qc.skill)}</select>
-      <input data-qc="dc" type="number" min="0" max="9999" value="${qc.dc}" aria-label="Difficulty" title="Difficulty (0 = open roll)">
+      <input data-qc="dc" type="number" min="0" max="9999" value="${qc.dc ?? defaultDifficulty(h.milestones)}" aria-label="Difficulty" title="Difficulty (0 = open roll; default ${defaultDifficulty(h.milestones)} at ${h.milestones} Milestone${h.milestones === 1 ? "" : "s"})">
       <input data-qc="name" maxlength="24" value="${escapeHtml(qc.name)}" placeholder="Button name" aria-label="Button name">
       <select data-qc="col" aria-label="Column">${cols.map((c) => `<option value="${escapeHtml(c.id)}" ${qc.col === c.id ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}</select>
       <button type="button" class="mini-btn go" data-qc-add>Add button</button>
@@ -258,11 +259,12 @@ export function bindQuickCheck(root, ui, g, { render, say }) {
   const read = () => {
     qc.attr = panel.querySelector('[data-qc="attr"]')?.value || qc.attr;
     qc.skill = panel.querySelector('[data-qc="skill"]')?.value ?? qc.skill;
-    qc.dc = Number(panel.querySelector('[data-qc="dc"]')?.value) || 0;
     qc.name = panel.querySelector('[data-qc="name"]')?.value || "";
     qc.col = panel.querySelector('[data-qc="col"]')?.value || "all";
   };
   root.querySelectorAll("[data-qc]").forEach((el) => el.addEventListener("change", read));
+  panel.querySelector('[data-qc="dc"]')?.addEventListener("change", (e) => { qc.dc = Math.max(0, Math.min(9999, Math.floor(Number(e.target.value)) || 0)); });
+  const dc = () => qc.dc ?? defaultDifficulty(h.milestones);
   root.querySelectorAll("[data-qc-send]").forEach((b) => b.addEventListener("click", () => {
     const { col, q } = find(b.dataset.qcSend);
     if (!q) return;
@@ -286,14 +288,14 @@ export function bindQuickCheck(root, ui, g, { render, say }) {
     read();
     const list = (story().quick[qc.col] ||= []);
     if (list.length >= STORY_LIMITS.quickPerColumn) return say(`${STORY_LIMITS.quickPerColumn} buttons per column at most.`);
-    list.push({ id: `q-${Date.now().toString(36)}`, name: (qc.name || qc.skill || qc.attr).slice(0, 24), attr: qc.attr, skill: qc.skill || "", dc: qc.dc });
+    list.push({ id: `q-${Date.now().toString(36)}`, name: (qc.name || qc.skill || qc.attr).slice(0, 24), attr: qc.attr, skill: qc.skill || "", dc: dc() });
     qc.name = "";
     h.saveStory();
     render();
   });
   root.querySelector("[data-qc-now]")?.addEventListener("click", () => {
     read();
-    const n = h.sendCheck(qc.col, { attr: qc.attr, skill: qc.skill || "", dc: qc.dc, text: qc.name });
+    const n = h.sendCheck(qc.col, { attr: qc.attr, skill: qc.skill || "", dc: dc(), text: qc.name });
     say(n ? `Check sent to ${n} character${n === 1 ? "" : "s"}.` : "Nobody to send it to.");
   });
   // The panel floats over the page: once its buttons are wired, lift it out

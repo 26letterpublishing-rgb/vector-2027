@@ -3426,3 +3426,17 @@ Follow-up (same day): "i went to a different tab and came back and it suddenly r
 ## Xithx are NPCs only (2026-11-30)
 Jason: "im thinking maybe they should simply be an unplayable race", then "yes, and yes" (remove it from character creation; the GM can make Xithx NPCs). The lore says fewer than ten Xithx are on Earth, so players choose from Human, Nordic Flaxen, Draco Prime and Greys (`PLAYABLE_RACES`; the Newbie Room and Level Up Endless draw from these too). NPCs get an optional Race in the NPC editor, any of the five, with Xithx marked "(NPC only)". A character saved as Xithx before this still loads and plays.
 Follow-up: "also remove the top down xithx inspired icon from pc selection". The Xithx character icon is left out of the player's icon choices (`PC_SPRITES`) and the Newbie Room's random pick. The GM's NPC editor and Explore Features' fighter setup still offer it.
+
+## 2026-11-30 — Default Difficulty rises with Milestones
+Jason: the GM's default Difficulty in Prompt a check and Quick Check should be 3 in session 1, around 4
+after Milestone 2, and 13 at the Milestone where a player who only ever took XP has maxed their stats;
+then a simple "Milestones / x" formula.
+- **Maxed stats:** every Attribute at 4d10 (Rating 16). From any legal starting character that costs
+  859 to 868 XP (revealing hidden Attributes with a 1 XP Skill included).
+- **XP-only player:** Milestone N gives N XP, so 1 + 2 + … + 42 = 903 XP. Milestone 41 (861 XP) is
+  short for almost every build, so **Milestone 42 = Difficulty 13**.
+- **Formula:** Default Difficulty = **3 + Milestones ÷ 4.2, rounded up**. Milestone 0 → 3, 1–4 → 4,
+  5–8 → 5, … 42 → 13, then it keeps climbing (43 → 14).
+- Prompt a check fills in the default every time. Quick Check's Difficulty box shows the default until
+  the GM types their own. Saved Quick Check buttons keep their own Difficulty. 0 is still an open roll.
+- Code: `defaultDifficulty()` in `engine/story.js`.
