@@ -11,6 +11,7 @@ import { BIRTHDAY_DISCOUNT, placeOrder, deliverDue, primeBill, primeAction, cata
 import { ARMOR_SLOTS, SLOT_NAMES, armorTrack, hitArmor } from "./engine/armor.js";
 import { readStock, shopView } from "./engine/weaponlottery.js";
 import { openCartMart, cartMartOrderPlaced, cartMartPrimeDone, cartMartError, cartMartRefresh, showDroneDelivery, cartMartLogoSVG, cartMartWordmark, cartMartArt, armorChipsHTML } from "./ui/cartmart.js";
+import { blackMarketError, blackMarketRefresh } from "./ui/blackmarket.js";
 import { networkProfileHTML, startProfileFx } from "./ui/networkprofile.js";
 import { Combat, diceText, fmt, rocketFlightSeconds } from "./engine/combat.js";
 import {
@@ -2270,9 +2271,9 @@ async function startGuest(name) {
     // next lobby update) or declined.
     // Cart Mart: the GM's computer booked the order / said no / a drone landed.
     onOrderPlaced: (msg) => { cartMartOrderPlaced(msg.orders || msg.order); refreshEquipment(); },
-    onShopError: (text) => cartMartError(text),
+    onShopError: (text) => { cartMartError(text); blackMarketError(text); },
     onPrimeDone: (msg) => { cartMartPrimeDone(msg.action); refreshEquipment(); },
-    onShopUpdate: () => refreshEquipment(),
+    onShopUpdate: () => { refreshEquipment(); blackMarketRefresh(); },
     onDelivered: (msg) => droneArrived(msg.orders, msg.character?.name || lobbyClient?.character?.name || ""),
     onLoadDone: (msg) => {
       showNotice(msg.ok ? "Character loaded" : "Not loaded", msg.text, msg.ok ? "#4ade80" : "#ff3fa4", "Settings");

@@ -1,0 +1,32 @@
+/* The Black Market terminal (Jason, 2026-12-01): a dark green IBM-style
+   screen, green text and 8-bit pictures; red only in the dealer's pictures. */
+.bm-app { position: fixed; inset: 0; z-index: 185; background: #020d05; color: #3ce15f; font-family: "VT323", "Courier New", monospace;
+  animation: bmIn .25s steps(4) both; overflow-y: auto; }
+.bm-app.closing { animation: bmOut .2s steps(3) both; }
+@keyframes bmIn { from { opacity: 0; filter: brightness(3); } to { opacity: 1; } }
+@keyframes bmOut { to { opacity: 0; transform: scaleY(.02); } }
+.bm-screen { position: relative; min-height: 100%; box-sizing: border-box; background: #031a0a; animation: bmFlick 6s infinite;
+  padding-block: max(18px, env(safe-area-inset-top, 0px)) 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.bm-screen::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2; background: repeating-linear-gradient(to bottom, rgba(0,0,0,.28) 0 1px, transparent 1px 3px); }
+.bm-screen::after { content: ""; position: fixed; left: 0; right: 0; height: 60px; top: -60px; pointer-events: none; z-index: 2; background: rgba(60,225,95,.07); animation: bmRoll 7s linear infinite; }
+@keyframes bmRoll { to { top: 110%; } }
+@keyframes bmFlick { 0%,96%,100% { opacity: 1 } 97% { opacity: .82 } 98% { opacity: .95 } }
+.bm-out { margin: 0; font: inherit; font-size: clamp(15px, 4.2vw, 21px); line-height: 1.15; white-space: pre-wrap; overflow-wrap: anywhere; text-shadow: 0 0 6px rgba(60,225,95,.35); }
+.bm-d { color: #22963e; }
+.bm-err { color: #22963e; }
+.bm-x { position: fixed; top: max(10px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); z-index: 3; background: none; border: 0; color: #3ce15f; font: inherit; font-size: 20px; cursor: pointer; }
+.bm-yes { font: inherit; font-weight: bold; font-size: 1.2em; color: #3ce15f; background: none; border: 0; padding: 0 .2em; cursor: pointer; text-decoration: underline; text-shadow: 0 0 10px rgba(60,225,95,.8); animation: bmPulse 1s steps(2) infinite; }
+.bm-btn { font: inherit; color: #3ce15f; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+.bm-btn[disabled] { color: #22963e; text-decoration: none; cursor: default; }
+.bm-yes:focus-visible, .bm-btn:focus-visible, .bm-x:focus-visible { outline: 1px dashed #3ce15f; }
+@keyframes bmPulse { 50% { opacity: .55 } }
+.bm-cur::after { content: "█"; animation: bmPulse .8s steps(2) infinite; }
+.bm-skullrow { display: flex; justify-content: center; align-items: flex-start; gap: 14px; margin: 6px 0; }
+.bm-nz { white-space: pre; line-height: 19px; font-size: 17px; }
+.bm-skull { image-rendering: pixelated; max-width: 45vw; height: auto; filter: drop-shadow(0 0 4px rgba(60,225,95,.35)); }
+.bm-item { display: flex; gap: 12px; align-items: flex-start; border: 1px dashed #22963e; padding: 8px; margin: 10px 0; }
+.bm-art { image-rendering: pixelated; width: 72px; height: auto; flex: none; }
+/* The Equipment tab: the Yomi count and the way in. */
+.yomi-line { font-family: "VT323", "Courier New", monospace; color: #3ce15f; background: #031a0a; border: 1px solid #1c5a2b; border-radius: 6px; padding: 6px 10px; margin-top: 10px; font-size: 19px; letter-spacing: .04em; text-shadow: 0 0 6px rgba(60,225,95,.35); }
+.bm-open { display: block; width: 100%; margin-top: 6px; font-family: "VT323", "Courier New", monospace; font-size: 20px; color: #3ce15f; background: #031a0a; border: 1px solid #1c5a2b; border-radius: 6px; padding: 8px 10px; text-align: left; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .bm-screen, .bm-screen::after, .bm-yes, .bm-cur::after, .bm-app { animation: none; } }

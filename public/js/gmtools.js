@@ -6,6 +6,7 @@ import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
 import { loadNpcs, saveNpcs, validateNpc, buildNpc } from "./engine/npcs.js";
 import { decisionFillSeconds, actionTiming, hpThreshold, exertionMax } from "./engine/rules.js";
 import { GIFT_KINDS } from "./net/lobby.js";
+import { BM_RULES, rollTellMinutes } from "./engine/blackmarket.js";
 import { ARENA_PRESETS, ARENA_LIMITS, clampArena, arenaPreset, arenaLabel } from "./engine/hexgrid.js";
 import { SPRITES } from "./ui/sprites.js";
 import { RACES, NPC_ONLY_RACES } from "./engine/creation.js";
@@ -316,6 +317,19 @@ function inboxHTML(ui, g) {
     if (e.kind === "self-check" && e.check) {
       tag = "self-check";
       body = `<p>Rolled <b>${e.check.attr} + ${escapeHtml(e.check.skill)}</b>: <b class="roll-total">${e.check.total}</b> <small>${e.check.typed ? "(typed by the player)" : `(dice ${e.check.results.join(", ")})`}</small>${e.check.unchecked ? ` <small title="The dice didn't match what your screen expected">(unverified)</small>` : ""}</p>${e.text && e.text !== "Self-check" ? `<p>${escapeHtml(e.text)}</p>` : ""}`;
+    } else if (e.kind === "drop" && e.drop) {
+      // Black Market (Jason, 2026-12-01): set the drop, then mark it received.
+      tag = "black market";
+      const d = e.drop;
+      body = `<p>${escapeHtml(e.text)}</p>${d.stage === "schedule"
+        ? `<div class="bm-drop-form" data-drop-form="${e.id}">
+            <label class="field">Drop time<input data-drop="time" maxlength="60" placeholder="e.g. 11:40 PM tonight"></label>
+            <label class="field">Drop place<input data-drop="place" maxlength="120" placeholder="e.g. Locker 17, Union Station"></label>
+            <label class="field">Player hears in (play-clock minutes, 1d${BM_RULES.tellDie})<span class="bm-roll"><input data-drop="minutes" type="number" min="1" max="${BM_RULES.tellDie}" placeholder="1–${BM_RULES.tellDie}"><button type="button" class="mini-btn" data-drop-roll>Roll d${BM_RULES.tellDie}</button></span></label>
+            <div class="inbox-actions"><button type="button" class="mini-btn go" data-drop-send="${e.id}">Set the drop</button></div></div>`
+        : d.stage === "receive"
+          ? `<div class="inbox-actions"><button type="button" class="mini-btn go" data-drop-received="${e.id}">Received</button></div>`
+          : d.time ? `<p class="inbox-status approved">✓ Drop set: ${escapeHtml(d.time)}, ${escapeHtml(d.place)} · they hear in ${d.minutes} min</p>` : `<p class="inbox-status approved">✓ Received: in their inventory</p>`}`;
     } else if (e.kind === "request" && e.request) {
       tag = "request";
       const r = e.request;
@@ -325,7 +339,7 @@ function inboxHTML(ui, g) {
     }
     return `<article class="inbox-entry ${e.from === "gm" ? "sent" : "got"} ${tag} ${fresh(e) ? "fresh" : ""}">
       <header><b>${who}</b><span class="inbox-tag">${tag}</span><time>${inboxTime(e.at)}</time></header>${body}
-      ${e.from !== "gm" && e.kind !== "request" ? `<button type="button" class="mini-btn" data-inbox-reply="${escapeHtml(e.from)}">Reply</button>` : ""}</article>`;
+      ${e.from !== "gm" && e.kind !== "request" && e.kind !== "drop" ? `<button type="button" class="mini-btn" data-inbox-reply="${escapeHtml(e.from)}">Reply</button>` : ""}</article>`;
   };
   const noParty = !Object.keys(h.characters).length;
   return `<div class="gm-panel">
@@ -395,6 +409,15 @@ function promptHTML(ui) {
       </div>
       <button class="menu-btn primary small" type="button" data-give ${noParty ? "disabled" : ""}>Give</button>
     </section>
+    ${(() => {
+      // Black Market (Jason, 2026-12-01): (PCs × 25) points, each PC worth Computers × Milestones.
+      const pool = h.bmPool;
+      if (noParty) return "";
+      return `<section class="tool-card"><h2>Black Market <span class="count">${h.bmUnlocked ? "open for every player" : `${pool.points} / ${pool.target} points`}</span></h2>
+        <p class="fine">${h.bmUnlocked ? "Players shop it from their Equipment tab with Yomi (give Yomi above)." : `Opens for everyone at ${pool.target} points (${Object.keys(h.characters).length} PCs × ${BM_RULES.pointsPerPc}). Each PC is worth Computers × Milestones completed (${pool.milestones}).`}</p>
+        ${h.bmUnlocked ? "" : `<div class="check-list">${pool.perPc.map((p) => `<div class="check-row"><span><b>${escapeHtml(p.name)}</b> · Computers ${p.computers}</span><span>${p.points}</span></div>`).join("")}</div>`}
+      </section>`;
+    })()}
     <section class="tool-card"><h2>Message</h2>
       <label class="field">Who<select data-m="to"><option value="all">Everyone in the room</option>${partyEntries(ui).map(({ pid, c }) => `<option value="${pid}">${escapeHtml(c.name)}</option>`).join("")}</select></label>
       <label class="field">Message<input data-m="text" maxlength="400" placeholder="Pops up on their screen"></label>
@@ -602,6 +625,19 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
       const sel = root.querySelector('[data-ib="to"]');
       if ([...sel.options].some((o) => o.value === b.dataset.inboxReply)) sel.value = b.dataset.inboxReply;
       root.querySelector('[data-ib="text"]').focus();
+    }));
+    // Black Market drops.
+    root.querySelectorAll("[data-drop-roll]").forEach((b) => b.addEventListener("click", () => {
+      b.closest("[data-drop-form]").querySelector('[data-drop="minutes"]').value = rollTellMinutes();
+    }));
+    root.querySelectorAll("[data-drop-send]").forEach((b) => b.addEventListener("click", () => {
+      const form = b.closest("[data-drop-form]");
+      const v = (k) => form.querySelector(`[data-drop="${k}"]`).value;
+      const error = h.bmSchedule(b.dataset.dropSend, { time: v("time"), place: v("place"), minutes: v("minutes") });
+      say(error || "Drop set. The player hears about it when the minutes are up on the play clock.");
+    }));
+    root.querySelectorAll("[data-drop-received]").forEach((b) => b.addEventListener("click", () => {
+      say(h.bmReceive(b.dataset.dropReceived) ? "Received: it's in their inventory." : "That drop is gone.");
     }));
     root.querySelectorAll("[data-inbox-approve]").forEach((b) => b.addEventListener("click", () => h.resolveRequest(b.dataset.inboxApprove, true)));
     root.querySelectorAll("[data-inbox-deny]").forEach((b) => b.addEventListener("click", () => h.resolveRequest(b.dataset.inboxDeny, false)));

@@ -9,6 +9,8 @@ import { clockMs, formatCountdown, gameDate, isBirthday } from "../engine/playcl
 import { SELL_FEE, discardItem, sellItem, sellProfit, sellValue, CARRY_SLOTS, HOLSTER_NAMES, needsRepair, repairCost, repairItem, attachTo, attachmentsOf, catalogItem, deliverDue, detachFrom, gunStatsOf, holsteredGuns, placeOrder, primeAction, primeBill, slotFits, wearItem, wornArmor, wornItems } from "../engine/shop.js";
 import { armorChipsHTML, cartMartArt, cartMartError, cartMartLogoSVG, cartMartOrderPlaced, cartMartPrimeDone, cartMartRefresh, cartMartWordmark, openCartMart, showDroneDelivery } from "../ui/cartmart.js";
 import { escapeHtml } from "../ui/history.js";
+import { BM_RULES, placeBmOrder, scheduleDrop, dueDrops, receiveBmOrder, glyph } from "../engine/blackmarket.js";
+import { openBlackMarket, blackMarketRefresh, blackMarketError } from "../ui/blackmarket.js";
 import { confirmBox, showNotice } from "../ui/playerui.js";
 import { sound } from "../ui/sound.js";
 import { renderSheet, sheetUnit } from "./sheet.js";
@@ -24,7 +26,10 @@ export const exploreShop = () => !guest && !ENCOUNTER;
 export const EXPLORE_KARMA = 9999;
 export const EXPLORE_DELIVERY_MS = 5000;
 export function exploreFund(c) {
-  if (!c || !exploreShop() || c.exploreFunded) return;
+  if (!c || !exploreShop()) return;
+  // Explore Features: some Yomi to try the Black Market with (also for fighters funded before it existed).
+  if (!c.yomiUnlocked) { c.yomi = BM_RULES.exploreYomi; c.yomiUnlocked = true; }
+  if (c.exploreFunded) return;
   c.karma = EXPLORE_KARMA;
   c.exploreFunded = true;
 }
@@ -313,8 +318,47 @@ export function equipmentHTML(c) {
     ${items.some((i) => i.mech) ? `<div class="equip-head">Mech</div><div class="equip-slots">${mechRow}</div>` : ""}
     ${spare.length ? `<div class="equip-head">Owned · not worn</div><div class="equip-list">${spare.map(spareRow).join("")}</div>` : ""}
     ${other.length ? `<div class="equip-head">Other items</div><div class="equip-list">${other.map(otherRow).join("")}</div>` : ""}
+    ${blackMarketHTML(view, shopper)}
     `;
 }
+// Near the bottom (Jason, 2026-12-01): the Yomi count, in IBM green, once the
+// GM has given some; and the Black Market, once the party has unlocked it.
+const bmOpenFor = (view) => (guest ? Boolean(lobbyClient?.character?.blackMarket) : exploreShop()) && Boolean(view);
+function blackMarketHTML(view, shopper) {
+  const yomi = view?.yomiUnlocked ? `<div class="yomi-line" aria-label="Yomi ${view.yomi || 0}">¥ΘΜΙ :: ${(view.yomi || 0).toLocaleString()}</div>` : "";
+  const door = shopper && bmOpenFor(view) ? `<button type="button" class="bm-open" data-blackmarket>░▒▓ ßĿΛСҜ МΛЯҜΣΓ ▓▒░ <small>${glyph("connect")}</small></button>` : "";
+  return yomi + door;
+}
+export function openBlackMarketFor() {
+  const c = sheetUnit()?.character;
+  const shopper = myShopper(c);
+  if (!shopper) return;
+  exploreFund(shopper);
+  openBlackMarket({
+    character: () => (guest ? lobbyClient?.character : shopper),
+    buy: (itemId) => {
+      if (guest) return lobbyClient.bmBuy(itemId);
+      const result = placeBmOrder(shopper, itemId, Date.now());
+      if (result.ok) { blackMarketRefresh(); refreshEquipment(); } else blackMarketError(result.error);
+    },
+  });
+}
+// Explore Features: no GM, so the dealer drops it 5 seconds later, somewhere close.
+setInterval(() => {
+  if (!exploreShop()) return;
+  for (const u of combat.state.units) {
+    const now = Date.now();
+    for (const o of (u.character.bmOrders || []).filter((x) => x.status === "placed" && now - x.placedAt >= BM_RULES.exploreTellMs)) {
+      scheduleDrop(o, { time: "now", place: "the dumpster behind you", minutes: 1 }, now - 60000);
+      dueDrops(u.character, now);
+      receiveBmOrder(u.character, o);
+      sound.raiseChime?.();
+      showNotice(`ßĿΛСҜ МΛЯҜΣΓ :: ${o.name}`, "Explore Features: dropped in the dumpster behind you. It's in your inventory.", "#3ce15f", u.character.name);
+      blackMarketRefresh();
+      refreshEquipment();
+    }
+  }
+}, 1000);
 // Live delivery countdowns on the Equipment tab.
 setInterval(() => {
   const els = document.querySelectorAll("#sheetBody [data-eta-arrive]");

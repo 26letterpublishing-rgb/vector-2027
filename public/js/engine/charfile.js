@@ -34,11 +34,12 @@ export function characterFile(character, now = new Date()) {
   delete c.playerId;
   delete c.pendingMilestones;
   delete c.orders; // Cart Mart deliveries in the air belong to this room's play clock
+  delete c.bmOrders; // so do Black Market drops
   delete c.prime; delete c.primeGoodbye; delete c.primeFeedback; // so does Prime
   // Explore Features' free 9,999 Karma, and everything bought with it,
   // never leaves Explore Features (Jason, 2026-11-28).
   if (c.exploreFunded) {
-    delete c.exploreFunded; delete c.karma; delete c.itemsBought; delete c.boughtAmmo; delete c.worn; delete c.ammoSpent;
+    delete c.exploreFunded; delete c.karma; delete c.yomi; delete c.yomiUnlocked; delete c.itemsBought; delete c.boughtAmmo; delete c.worn; delete c.ammoSpent;
     c.items = (c.items || []).filter((i) => !i.catalogId && !i.ammo);
     if (!c.items.length) delete c.items;
   }
@@ -111,6 +112,8 @@ export function cleanCharacter(raw) {
   // The backstory (Network Profile), written from the backstory questions or by the player.
   if (raw.backstory) c.backstory = cleanBackstory(raw.backstory);
   if (Array.isArray(raw.boughtAmmo)) { const types = raw.boughtAmmo.filter((t) => typeof t === "string" && /^[A-Z]{2,4}$/.test(t)).slice(0, 30); if (types.length) c.boughtAmmo = types; }
+  // Yomi (Black Market): only the GM gives it.
+  if (raw.yomiUnlocked) { c.yomiUnlocked = true; c.yomi = int(raw.yomi, 0, 1e6, 0); }
   if (raw.reverenceUnlocked) {
     c.reverenceUnlocked = true;
     c.reverence = int(raw.reverence, 0, REVERENCE_MAX, 0);

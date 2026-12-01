@@ -27,6 +27,7 @@ import { cleanAnswers, answersError, answerSkills, writeBackstory, classLine, cl
 const storyKey = (code) => `vector.story.${code}`;
 const inboxKey = (code) => `vector.inbox.${code}`;
 import { inboxEntry, cleanInbox, addToInbox, unreadCount } from "../engine/inbox.js";
+import { BM_RULES, bmItem, bmPool, bmReached, giveYomi, placeBmOrder, bmOrder, scheduleDrop, dueDrops, receiveBmOrder, glyph } from "../engine/blackmarket.js";
 import { skillFamily } from "../engine/creation.js";
 import { REST_RULES, canRest, restText, applyRest, restSummary } from "../engine/rest.js";
 
@@ -51,7 +52,7 @@ import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRat
 // "Restore" (HP and Exertion to full) is the GM's stand-in until resting
 // exists (Jason, 2026-11-28: resting will refill them; they carry over
 // between fights).
-export const GIFT_KINDS = ["XP", "Karma", "Reverence", "Restore", "Item", "Award"];
+export const GIFT_KINDS = ["XP", "Karma", "Yomi", "Reverence", "Restore", "Item", "Award"];
 export const REVERENCE_MAX = 10;
 
 async function post(url, body) {
@@ -164,7 +165,78 @@ export class LobbyHost {
   // The view of a character a player's device gets.
   // shopStock / shopNew: the weapons this campaign's Cart Mart sells, and
   // the ones the latest Milestone added (the "NEW" sticker).
-  playerView(c) { return { ...c, network: playerNetworkView(c.network), ...shopView(this.weaponStock) }; }
+  playerView(c) { return { ...c, network: playerNetworkView(c.network), ...shopView(this.weaponStock), blackMarket: this.bmUnlocked }; }
+
+  // ---- The Black Market (Jason, 2026-12-01; engine/blackmarket.js) ----
+  get bmKey() { return `vector.blackmarket.${this.code}`; }
+  get bmUnlocked() { return localStorage.getItem(this.bmKey) === "1"; }
+  set bmUnlocked(on) { if (on) localStorage.setItem(this.bmKey, "1"); else localStorage.removeItem(this.bmKey); }
+  get bmPool() { return bmPool(this.characters, this.milestones); }
+  // Opens for good once the party's points reach the target.
+  checkBlackMarket() {
+    if (this.bmUnlocked || !bmReached(this.bmPool)) return false;
+    this.bmUnlocked = true;
+    for (const pid of Object.keys(this.characters)) this.send({ type: "message", from: "gm", text: `${glyph("a new link has opened.")} ßĿΛСҜ МΛЯҜΣΓ :: ${glyph("online")}. (The Black Market is on your Equipment tab.)` }, pid);
+    this.toInbox({ from: "gm", fromName: "GM", to: "all", toName: "Everyone", text: "The Black Market is now open for every player." });
+    return true;
+  }
+  bmBuy(playerId, itemId) {
+    const c = this.characters[playerId];
+    if (!c) return this.send({ type: "shop-error", text: "Make a character first." }, playerId);
+    if (!this.bmUnlocked) return this.send({ type: "shop-error", text: "No connection." }, playerId);
+    const result = placeBmOrder(c, itemId, this.clockNow);
+    if (!result.ok) return this.send({ type: "shop-error", text: result.error }, playerId);
+    this.toInbox({ kind: "drop", from: playerId, fromName: this.nameOf(playerId), to: "gm", toName: "GM", text: `Black Market order: ${result.order.name} (¥${result.order.price} Yomi). Set the drop.`, drop: { playerId, orderId: result.order.id, item: result.order.name, stage: "schedule" } });
+    this.save();
+    this.send({ type: "shop-update", character: this.playerView(c) }, playerId);
+    this.broadcast();
+    this.onChange();
+  }
+  // The GM sets the drop's time and place, and in how many minutes (1d20) the player hears.
+  bmSchedule(entryId, fields) {
+    const entry = this.inbox.find((e) => e.id === entryId && e.drop?.stage === "schedule");
+    const c = entry && this.characters[entry.drop.playerId];
+    const order = bmOrder(c, entry?.drop.orderId);
+    if (!order) return "That order is gone.";
+    const result = scheduleDrop(order, fields, this.clockNow);
+    if (!result.ok) return result.error;
+    Object.assign(entry.drop, { stage: "done", time: order.drop.time, place: order.drop.place, minutes: order.minutes });
+    entry.unread = false;
+    this.inbox = [...this.inbox];
+    this.save();
+    this.onChange();
+    return "";
+  }
+  // The GM marks a told drop received: the item goes into the inventory.
+  bmReceive(entryId) {
+    const entry = this.inbox.find((e) => e.id === entryId && e.drop?.stage === "receive");
+    const c = entry && this.characters[entry.drop.playerId];
+    const order = bmOrder(c, entry?.drop.orderId);
+    if (!order) return false;
+    if (!receiveBmOrder(c, order).ok) return false;
+    entry.drop.stage = "done";
+    entry.unread = false;
+    this.inbox = [...this.inbox];
+    this.save();
+    this.send({ type: "gift", kind: "Item", amount: 1, text: order.name }, entry.drop.playerId);
+    this.send({ type: "shop-update", character: this.playerView(c) }, entry.drop.playerId);
+    this.broadcast();
+    this.onChange();
+    return true;
+  }
+  // Drops whose 1d20 minutes are up: tell the player, then ask the GM to mark it received.
+  tellDrops(now) {
+    let any = false;
+    for (const [pid, c] of Object.entries(this.characters)) {
+      for (const o of dueDrops(c, now)) {
+        any = true;
+        this.send({ type: "message", from: "gm", text: `ßĿΛСҜ МΛЯҜΣΓ :: ${glyph("drop")} :: ${o.name}: ${o.drop.time}, ${o.drop.place}.` }, pid);
+        this.send({ type: "shop-update", character: this.playerView(c) }, pid);
+        this.toInbox({ kind: "drop", from: pid, fromName: this.nameOf(pid), to: "gm", toName: "GM", text: `${this.nameOf(pid)} now knows the drop for ${o.name}: ${o.drop.time}, ${o.drop.place}. Mark it received when they pick it up.`, drop: { playerId: pid, orderId: o.id, item: o.name, stage: "receive" } });
+      }
+    }
+    return any;
+  }
 
   // The Story Console (engine/story.js): chapters, Keywords, Quick Checks. One per room.
   get story() {
@@ -223,7 +295,7 @@ export class LobbyHost {
     this.inbox = this.inbox.map((e) => ({ ...e, unread: false }));
     this.onChange();
   }
-  clearInbox() { this.inbox = this.inbox.filter((e) => e.request?.status === "pending"); this.onChange(); }
+  clearInbox() { this.inbox = this.inbox.filter((e) => e.request?.status === "pending" || ["schedule", "receive"].includes(e.drop?.stage)); this.onChange(); }
   nameOf(pid) { return this.characters[pid]?.name || this.players.find((p) => p.id === pid)?.name || "Player"; }
 
   // Approve or deny a player's request.
@@ -246,7 +318,7 @@ export class LobbyHost {
 
   deliverAll() {
     const now = this.clockNow;
-    let any = false;
+    let any = this.tellDrops(now);
     for (const [pid, c] of Object.entries(this.characters)) {
       // Cart Mart Prime's weekly fee comes out automatically.
       const bill = primeBill(c, now);
@@ -514,7 +586,7 @@ export class LobbyHost {
   // ---- Campaign files (Jason, 2026-11-29) ----
   // Everything this room keeps on the GM's computer, for engine/campaignfile.js.
   campaignData({ npcs = [], commandWindowBonus = 0 } = {}) {
-    return { room: this.code, characters: this.characters, clock: this.clock, milestones: this.milestones, npcs, commandWindowBonus, weaponStock: this.weaponStock, story: this.story, setup: this.setup };
+    return { room: this.code, characters: this.characters, clock: this.clock, milestones: this.milestones, npcs, commandWindowBonus, weaponStock: this.weaponStock, story: this.story, setup: this.setup, blackMarket: this.bmUnlocked };
   }
 
   // Replace this room's campaign with one read from a file (readCampaignFile).
@@ -526,6 +598,7 @@ export class LobbyHost {
     this.save();
     localStorage.setItem(this.milestoneKey, String(campaign.milestones));
     this.weaponStock = campaign.weaponStock;
+    this.bmUnlocked = Boolean(campaign.blackMarket);
     if (campaign.story) this.story = campaign.story;
     if (campaign.setup) this.setup = { ...campaign.setup, locked: true };
     this.clock = { ...campaign.clock, runningSince: null };
@@ -579,6 +652,7 @@ export class LobbyHost {
     }
     if (message.type === "milestone-choice") return this.chooseMilestone(playerId, { n: Number(message.n), pick: message.pick, locks: message.locks, bans: message.bans });
     if (message.type === "buy") return this.buy(playerId, message.cart);
+    if (message.type === "bm-buy") return this.bmBuy(playerId, String(message.itemId || ""));
     if (message.type === "prime") return this.prime(playerId, message);
     if (message.type === "equip") {
       // Wearing armor or holstering a gun (mid-fight, the fight screen handles it).
@@ -805,6 +879,7 @@ export class LobbyHost {
       let amount = n, text = note;
       if (kind === "XP") c.xp = (c.xp || 0) + n;
       else if (kind === "Karma") c.karma = (c.karma || 0) + n;
+      else if (kind === "Yomi") giveYomi(c, n);
       else if (kind === "Reverence") {
         // Capped at 10, like Spaceship Architect (Jason, 2026-11-28).
         const before = Math.min(REVERENCE_MAX, c.reverence || 0);
@@ -845,6 +920,7 @@ export class LobbyHost {
 
   broadcast(to) {
     if (!this.code) return;
+    this.checkBlackMarket();
     // Players' devices never receive Network ratings that haven't bled through yet.
     const characters = Object.fromEntries(Object.entries(this.characters).map(([pid, c]) => [pid, this.playerView(c)]));
     this.send({ type: "lobby", players: this.players, characters, clock: clockView(this.clock), setup: this.setup }, to);
@@ -966,6 +1042,12 @@ export class LobbyGuest {
     this.buying = true;
     return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "buy", cart } })
       .catch((error) => { this.buying = false; this.handlers.onShopError?.(error.message); });
+  }
+
+  // Black Market: order one item (the GM's computer takes the Yomi).
+  bmBuy(itemId) {
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "bm-buy", itemId } })
+      .catch((error) => this.handlers.onShopError?.(error.message));
   }
 
   // Cart Mart Prime: action "join" | "cancel" | "survey" (with answers).

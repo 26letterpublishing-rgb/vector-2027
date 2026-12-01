@@ -9,11 +9,11 @@
 // from / to: a playerId or "gm" ("all" for a message to everyone).
 export const INBOX_MAX = 200;
 export const INBOX_TEXT_MAX = 400;
-export const INBOX_KINDS = ["message", "self-check", "request"];
+export const INBOX_KINDS = ["message", "self-check", "request", "drop"];
 
 const str = (v, n) => String(v ?? "").slice(0, n);
 
-export function inboxEntry({ kind = "message", from, fromName = "", to, toName = "", text = "", request = null, check = null, unread }) {
+export function inboxEntry({ kind = "message", from, fromName = "", to, toName = "", text = "", request = null, check = null, drop = null, unread }) {
   const e = {
     id: `ib-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
     at: Date.now(),
@@ -25,6 +25,9 @@ export function inboxEntry({ kind = "message", from, fromName = "", to, toName =
     unread: unread ?? from !== "gm",
   };
   if (request) e.request = { action: str(request.action, 40), label: str(request.label, 120), status: ["approved", "denied"].includes(request.status) ? request.status : "pending", ...(Number.isFinite(Number(request.hours)) && request.hours != null ? { hours: Number(request.hours) } : {}) };
+  // A Black Market order (engine/blackmarket.js): stage "schedule" (the GM
+  // sets the drop) → "done"; stage "receive" (the player was told) → "done".
+  if (drop) e.drop = { playerId: str(drop.playerId, 60), orderId: str(drop.orderId, 40), item: str(drop.item, 60), stage: ["schedule", "receive", "done"].includes(drop.stage) ? drop.stage : "done", ...(drop.time ? { time: str(drop.time, 60), place: str(drop.place, 120), minutes: Number(drop.minutes) || 0 } : {}) };
   if (check) e.check = { attr: str(check.attr, 4), skill: str(check.skill, 40), total: Number(check.total) || 0, results: Array.isArray(check.results) ? check.results.slice(0, 12).map(Number) : [], ...(check.unchecked ? { unchecked: true } : {}), ...(check.typed ? { typed: true } : {}) };
   return e;
 }

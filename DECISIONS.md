@@ -3848,3 +3848,24 @@ Jason: "before you code anything wait for my approval."
   Tapping the Y opens the list of items for sale. The skull is drawn as true square pixels, exactly
   like the pixel art, centred between two columns of ASCII noise (Jason: "Lock it in"). Mockup:
   `03 Other Resources/Black Market Art/black-market-boot.html`.
+
+## 2026-12-01 — Black Market built
+Jason's last details: the 1d20 minutes are play-clock minutes, like Cart Mart; Ghost Eyes cost
+**25 Yomi**; no scams yet. Built as designed above (engine/blackmarket.js, ui/blackmarket.js,
+css/blackmarket.css). Claude Code's calls are marked *.
+- **GM:** "Yomi" is a reward in Prompt & Give. A **Black Market** card there shows the unlock points
+  (each PC's Computers × Milestones), and says "open for every player" once unlocked. When the
+  points are reached, every player gets a message and the GM's inbox notes it.
+- **Player:** after the first Yomi, "¥ΘΜΙ :: n" shows in IBM green near the bottom of the
+  Equipment tab. Once unlocked, a "ßĿΛСҜ МΛЯҜΣΓ" button below it opens the terminal: the
+  typed boot screen, the skull, then "Y/N?". **Y** lists the Ghost Eye. *An order asks "pay ¥25?"
+  before it pays, and open orders show their status on the terminal.
+- **Order:** the Yomi is paid at once and the GM's inbox shows it with **Drop time**, **Drop place**
+  and "Player hears in" (1–20, or **Roll d20**). After that many play-clock minutes the player gets
+  the time and place as a message. The GM's inbox then shows **Received**; tapping it puts the item
+  in the player's inventory (under Other items).
+- *Explore Features: everyone has 99 Yomi and the Black Market is open; with no GM, an order drops
+  5 seconds later "in the dumpster behind you" and goes straight into the inventory.
+- *Yomi stays in saved character files; orders still in progress stay with the room, like Cart
+  Mart deliveries. The unlock is saved with the campaign.
+- *The Ghost Eye reads "An eye that sees what isn't there." (no hint at future rules).

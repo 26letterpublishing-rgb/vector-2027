@@ -529,3 +529,8 @@ body.embedded .screen-top .back-link { display: none; }
 .bs-count { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: -2px 0 6px; }
 .su-progress { margin-bottom: 4px; }
 .su-progress .bs-count { margin: 0; }
+
+/* Black Market drops in the GM's inbox (2026-12-01). */
+.bm-drop-form { display: grid; gap: 6px; margin-top: 6px; }
+.bm-roll { display: flex; gap: 6px; align-items: center; }
+.bm-roll input { width: 6em; }

@@ -31,7 +31,7 @@ const int = (v, lo, hi, fallback = lo) => {
 };
 
 // What goes in the file. The clock is saved paused (its reading right now).
-export function campaignFile({ room = null, characters = {}, clock = null, milestones = 0, npcs = [], commandWindowBonus = 0, weaponStock = null, story = null, setup = null }, now = new Date()) {
+export function campaignFile({ room = null, characters = {}, clock = null, milestones = 0, npcs = [], commandWindowBonus = 0, weaponStock = null, story = null, setup = null, blackMarket = false }, now = new Date()) {
   const c = clock || newClock();
   return {
     format: CAMPAIGN_FORMAT,
@@ -43,6 +43,7 @@ export function campaignFile({ room = null, characters = {}, clock = null, miles
     milestones: int(milestones, 0, 1e6, 0),
     // Cart Mart's weapon lottery: which weapons the Milestones have added.
     weaponStock: cleanStock(weaponStock),
+    blackMarket: Boolean(blackMarket),
     // The Story Console: chapters, Keywords, Quick Checks.
     story: cleanStory(story),
     // The GM's campaign setup (backstory questions, Races, how the party meets...).
@@ -97,6 +98,7 @@ export function readCampaignFile(source) {
     milestones: int(data.milestones, 0, 1e6, 0),
     // Files saved before the weapon lottery: the standard weapons only.
     weaponStock: cleanStock(data.weaponStock),
+    blackMarket: Boolean(data.blackMarket),
     story: data.story ? cleanStory(data.story) : null, // older files: keep the GM's current story
     setup: cleanSetup(data.setup), // older files: null (the room keeps its own)
     npcs: npcs.length ? npcs : null, // null: keep the GM's current library
