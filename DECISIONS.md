@@ -3759,3 +3759,37 @@ Jason: "go ahead and add it all now". Built as agreed above. Claude Code's calls
   counterattacker chooses during the freeze, including the first melee attack that starts it, gets
   +4 To-Hit ("Time frozen" in the dice guide). *An attack chosen during the freeze keeps the +4 even
   if it lands after the freeze ends.
+
+## 2026-12-01 — Mini Abilities (built)
+Jason: "a bunch of 'mini' abilities that are rare (2 balls) and have tiny effects ... These would
+all have 2 balls in the pool, and that never changes." Claude Code suggested 22 and Jason edited
+the list ("all i didn't mention directly i approve"). They are in every character's lottery from
+the start, tagged "Rare". The numbers are in config.js `MINI_RULES`.
+
+| Ability | Attr | Effect | Balls |
+|---|---|---|---|
+| Committed | REA | No −2 Defense during Execution | 2 |
+| Quick Recovery | REA | In Recovery your highest defense die isn't set aside (the −2 stays) | **1** (Jason) |
+| Coiled | DEX | +1 Defense during Preparation | 2 |
+| Thick Hide | HTH | Hits on you during Preparation ×1.25 instead of ×1.5 | 2 |
+| Opportunist (Jason's name) | STR | Your hits on someone in Recovery ×2.25 instead of ×2 | 2 |
+| Cool Head | INT | +8 s Command Window (Jason: 8) | 2 |
+| Slow Panic | WIL | Your Command Window ran out: others at 0.1× instead of 0.2× | 2 |
+| First Off the Line | REA | Decision meter starts each fight at 30% (Jason: 30%) | 2 |
+| Kip-Up | DEX | Stand Up works like a Move: act right after (Jason) | 2 |
+| Hit the Deck | DEX | Going Prone works like a Move: act right after (Jason) | 2 |
+| Low Guard | DEX | Prone: −2 Defense vs melee instead of −4 | 2 |
+| Door Knocker | STR | Closed doors cost half the extra time | 2 |
+| Pack Mule | STR | Carry a body at ¾ speed instead of ½ | 2 |
+| Quick Hands | DEX | Draw 0.25 s faster (never below 0.1 s) | 2 |
+| Pickpocket | DEX | Loot in 1 s instead of 2 | 2 |
+| Steady Aim | PER | Each Aim 0.25 s faster, under Quick Aim's 0.25 s floor: never 0 (Jason asked) | 2 |
+| Clear Eyes | PER | Flashbangs don't interrupt your actions; the Decision drop and −4 To-Hit still apply (Jason: "just interrupt") | 2 |
+| Shrug It Off | WIL | A Stagger stops you 1.5 s instead of 2 | 2 |
+| Deep Breath | WIL | +1 Exertion at the start of each fight, never past the maximum | 2 |
+
+- Jason removed Patient (Hold at 100%), Tiebreaker (win coin flips) and Spear Catcher.
+- *Following "reveal only what's relevant", three are kept out of the lottery until you can use
+  them: Hit the Deck until DEX 3 (Prone unlocks), Steady Aim until you can Aim, Deep Breath until
+  Willpower is found.
+- *They use the standard 16-bit card icon for now.

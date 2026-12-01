@@ -7,9 +7,9 @@
 // system toward a desired Aspect"). An Ability already owned leaves the lottery.
 //
 // Pure functions only: no randomness except through the rng passed in.
-import { ATTRIBUTES } from "./config.js";
+import { ATTRIBUTES, MINI_RULES } from "./config.js";
 import { CLASSES, RACES } from "./creation.js";
-import { attributeRating, skillLevel, dieUp, rollingDice } from "./rules.js";
+import { attributeRating, skillLevel, dieUp, rollingDice, canAim } from "./rules.js";
 
 // The universal Abilities: one of each per Attribute. balls[rating] = how many
 // balls it has at that Attribute Rating (ratings above the last listed keep
@@ -176,6 +176,107 @@ SKILL_ABILITIES.counterattack = {
   needs: (c) => ownsAbility(c, "guard-up"), needsText: "Guard Up",
   sources: [{ skill: "Dodge", balls: { 1: 1, 2: 2, 3: 4, 4: 8, 5: 16, 6: 32 } }, { rating: "DEX", balls: { 10: 1, 11: 2, 12: 4, 13: 8, 14: 16 } }],
   text: "While you Guard Up, a melee attack against you that critically fails lets you strike back: Guard Up ends and you act at once. Start with a melee attack and time freezes for everyone else for 3 s. Attack as much as you can meanwhile, but you can't move.",
+};
+// Mini Abilities (Jason, 2026-12-01: "a bunch of 'mini' abilities that are
+// rare (2 balls) and have tiny effects ... that never changes"). Quick
+// Recovery has 1. Each changes one rule (the effects live in combat.js and
+// rules.js, numbers in config.js MINI_RULES).
+SKILL_ABILITIES["committed"] = {
+  title: "Committed", attr: "REA", requires: {}, mini: true,
+  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  text: "You no longer get −2 Defense during Execution.",
+};
+SKILL_ABILITIES["quick-recovery"] = {
+  title: "Quick Recovery", attr: "REA", requires: {}, mini: true,
+  ballsFor: () => MINI_RULES.quickRecoveryBalls, tagText: "Rare",
+  text: "Caught in Recovery, your highest defense die is no longer set aside (the −2 still applies).",
+};
+SKILL_ABILITIES["coiled"] = {
+  title: "Coiled", attr: "DEX", requires: {}, mini: true,
+  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  text: "+1 Defense during Preparation.",
+};
+SKILL_ABILITIES["thick-hide"] = {
+  title: "Thick Hide", attr: "HTH", requires: {}, mini: true,
+  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  text: "Hits on you during Preparation do ×1.25 damage instead of ×1.5.",
+};
+SKILL_ABILITIES["opportunist"] = {
+  title: "Opportunist", attr: "STR", requires: {}, mini: true,
+  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  text: "Your hits on someone in Recovery do ×2.25 damage instead of ×2.",
+};
+SKILL_ABILITIES["cool-head"] = {
+  title: "Cool Head", attr: "INT", requires: {}, mini: true,
+  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  text: "+8 seconds on your Command Window.",
+};
+SKILL_ABILITIES["slow-panic"] = {
+  title: "Slow Panic", attr: "WIL", requires: {}, mini: true,
+  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  text: "When your Command Window runs out, everyone else moves at 0.1× speed instead of 0.2×.",
+};
+SKILL_ABILITIES["first-off-the-line"] = {
+  title: "First Off the Line", attr: "REA", requires: {}, mini: true,
+  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  text: "Your Decision meter starts every fight at 30% instead of 0%.",
+};
+SKILL_ABILITIES["kip-up"] = {
+  title: "Kip-Up", attr: "DEX", requires: {}, mini: true,
+  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  text: "Stand Up works like a Move: when you're up, you act right away.",
+};
+SKILL_ABILITIES["hit-the-deck"] = {
+  title: "Hit the Deck", attr: "DEX", requires: {DEX: 3}, mini: true,
+  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  text: "Going Prone works like a Move: once you're down, you act right away.",
+};
+SKILL_ABILITIES["low-guard"] = {
+  title: "Low Guard", attr: "DEX", requires: {}, mini: true,
+  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  text: "While prone you get −2 Defense against melee instead of −4.",
+};
+SKILL_ABILITIES["door-knocker"] = {
+  title: "Door Knocker", attr: "STR", requires: {}, mini: true,
+  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  text: "Closed doors cost you half the usual extra time.",
+};
+SKILL_ABILITIES["pack-mule"] = {
+  title: "Pack Mule", attr: "STR", requires: {}, mini: true,
+  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  text: "Carrying a body, you move at ¾ speed instead of ½.",
+};
+SKILL_ABILITIES["quick-hands"] = {
+  title: "Quick Hands", attr: "DEX", requires: {}, mini: true,
+  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  text: "Drawing a weapon takes 0.25 s less.",
+};
+SKILL_ABILITIES["pickpocket"] = {
+  title: "Pickpocket", attr: "DEX", requires: {}, mini: true,
+  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  text: "Loot takes 1 second instead of 2.",
+};
+SKILL_ABILITIES["steady-aim"] = {
+  title: "Steady Aim", attr: "PER", requires: {}, mini: true,
+  needs: (c) => canAim(c), needsText: "Aim",
+  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  text: "Each Aim takes 0.25 s less (an Aim never goes below 0.25 s).",
+};
+SKILL_ABILITIES["clear-eyes"] = {
+  title: "Clear Eyes", attr: "PER", requires: {}, mini: true,
+  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  text: "Flashbangs no longer interrupt your actions (the rest of the flash still hits you).",
+};
+SKILL_ABILITIES["shrug-it-off"] = {
+  title: "Shrug It Off", attr: "WIL", requires: {}, mini: true,
+  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  text: "A Stagger stops your stopwatch for 1.5 s instead of 2.",
+};
+SKILL_ABILITIES["deep-breath"] = {
+  title: "Deep Breath", attr: "WIL", requires: {}, mini: true,
+  needs: (c) => Boolean(c?.attributes?.WIL?.visible), needsText: "Willpower",
+  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  text: "+1 Exertion at the start of each fight (never past your maximum).",
 };
 // Showstopper (Jason, 2026-11-29; first called "Narrative Advantage"): the
 // GM rewards a well-narrated attack with ×1.0 to ×1.5 damage.
@@ -427,6 +528,25 @@ const CARD_RULES = {
   "energy-2": ["Another +1 Max Exertion", "Refills when you rest", "Needs Energy"],
   "practice-roll": ["First check reroll each session", "costs 1 Reverence, not 2", "To-Hit, Dodge and GM checks"],
   sidestep: ["After a successful Dodge", "hop 1 hex any way, at once", "Your action carries on"],
+  "committed": ["No −2 Defense","during Execution","Always on"],
+  "quick-recovery": ["In Recovery","keep your highest defense die","The −2 still applies"],
+  "coiled": ["+1 Defense","during Preparation","Always on"],
+  "thick-hide": ["Hit in Preparation?","×1.25 damage, not ×1.5","Always on"],
+  "opportunist": ["Hit someone in Recovery","×2.25 damage, not ×2","Always on"],
+  "cool-head": ["+8 s","on your Command Window","Every turn"],
+  "slow-panic": ["Command Window ran out?","Others move at 0.1×, not 0.2×","Until you choose"],
+  "first-off-the-line": ["Decision meter starts","each fight at 30%","Instead of 0%"],
+  "kip-up": ["Stand Up like a Move","act the moment you're up","No waiting for Decision"],
+  "hit-the-deck": ["Go Prone like a Move","act the moment you're down","No waiting for Decision"],
+  "low-guard": ["Prone vs melee:","−2 Defense, not −4","Always on"],
+  "door-knocker": ["Closed doors","cost half the extra time","On every Move"],
+  "pack-mule": ["Carry Body","at ¾ speed, not ½","Always on"],
+  "quick-hands": ["Draw","0.25 s faster","On its own or before a shot"],
+  "pickpocket": ["Loot","in 1 s, not 2","Same weapons as always"],
+  "steady-aim": ["Each Aim 0.25 s faster","Never below 0.25 s","With Quick Aim too"],
+  "clear-eyes": ["Flashbang?","your action isn't interrupted","The rest still applies"],
+  "shrug-it-off": ["Staggered?","1.5 s, not 2","Always on"],
+  "deep-breath": ["+1 Exertion","at the start of each fight","Never past your maximum"],
   "guard-up": ["0.1 s, then 5 s of guarding", "+(Dodge × 2) + 3 to every defense", "−1 every 0.5 s after the first second"],
   counterattack: ["Guarding, and a melee attack crit-fails?", "Strike back: time freezes 3 s", "Attack, but you can't move · needs Guard Up"],
   carnage: ["+1 weapon die per 5 points you beat the Dodge", "Size of the weapon's biggest die", "Rockets: beat the number to land"],

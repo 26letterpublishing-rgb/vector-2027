@@ -138,7 +138,7 @@ export function openToHitPrompt(p) {
     key: `tohit:${p.attackerId}:${p.targetId}:${p.batchId}`,
     kicker: tackle ? "Tackle · roll STR + Brawn" : p.profile?.kind === "gun" ? `${p.profile.name} fires${p.profile.burst ? " a burst" : ""} · roll To-Hit` : p.profile?.kind === "melee" ? `${p.profile.name} slashes · roll To-Hit` : "Punch lands · roll To-Hit",
     title: `${A.name} → ${target.character.name}`,
-    target: `${target.character.name} is in ${PHASE_NAMES[phase] || phase}${target.prone ? " and prone" : ""} (${defName} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}${phase === "recovery" ? ", drops high die" : ""})`,
+    target: `${target.character.name} is in ${PHASE_NAMES[phase] || phase}${target.prone ? " and prone" : ""} (${defName} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}${combat.dropsHighDie(target, phase) ? ", drops high die" : ""})`,
     lines: [
       [tackle ? "Tackle" : "To-Hit", combat.rollDescription()],
       [`vs ${defName}`, `${def.attribute} ${diceText(attributeDice(target.character, def.attribute))} · keep 2 + ${def.skill} ${target.character.skills[def.skill] || 0}`],

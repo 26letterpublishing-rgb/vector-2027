@@ -5,7 +5,7 @@ import {
   UNIVERSAL, ballsAt, lottery, drawAbilities, abilityInfo, newDiceRun, addThrow, replayRun, checkOwners, dieUp, fusePartners,
 } from "../public/js/engine/abilities.js";
 import { rollingDice, makeDuelFighter, computeDamage, damageMultipliers, moveSpeed } from "../public/js/engine/rules.js";
-import { powerAbilityFor, poiseMax, masteryUp, rerollCost, clampShowstopper } from "../public/js/engine/abilities.js";
+import { powerAbilityFor, poiseMax, masteryUp, rerollCost, clampShowstopper, SKILL_ABILITIES } from "../public/js/engine/abilities.js";
 import { WEAPONS } from "../public/js/engine/config.js";
 import { dicePoolForRating } from "../public/js/engine/dice.js";
 import { ATTRIBUTES, CONFIG } from "../public/js/engine/config.js";
@@ -13,6 +13,8 @@ import { Combat } from "../public/js/engine/combat.js";
 import { createBoard, hexCenter } from "../public/js/engine/hexgrid.js";
 import { cleanCharacter } from "../public/js/engine/charfile.js";
 
+// Guard Up and the mini Abilities are in every lottery; owning them keeps these tests about Ratings.
+const QUIET = ["guard-up", ...Object.keys(SKILL_ABILITIES).filter((id) => SKILL_ABILITIES[id].mini)];
 const withRatings = (ratings, abilities = []) => ({
   name: "T",
   attributes: Object.fromEntries(ATTRIBUTES.map((k) => [k, { dice: dicePoolForRating(ratings[k] || 1), visible: true }])),
@@ -28,25 +30,28 @@ test("balls follow Jason's tables (Fusion 6–10, Explosions 13–16, Mastery 15
 
 test("the lottery holds every Ability the Ratings qualify for; owned ones leave it", () => {
   // Guard Up (2026-12-01) is in every lottery from the start; the rest come from Ratings.
-  assert.deepEqual(lottery(withRatings({})), [{ id: "guard-up", balls: 32 }], "a new character: only Guard Up");
-  const c = withRatings({ STR: 16, DEX: 7 }, ["guard-up"]);
+  // Plus the mini Abilities (2026-12-01): 2 balls each (Quick Recovery 1), for everyone.
+  const fresh = lottery(withRatings({}));
+  assert.deepEqual(fresh.filter((e) => !SKILL_ABILITIES[e.id]?.mini), [{ id: "guard-up", balls: 32 }], "a new character: Guard Up and the minis");
+  assert.ok(fresh.filter((e) => SKILL_ABILITIES[e.id]?.mini).every((e) => e.balls <= 2));
+  const c = withRatings({ STR: 16, DEX: 7 }, QUIET);
   assert.deepEqual(lottery(c), [
     { id: "fusion:STR", balls: 16 }, { id: "explode:STR", balls: 8 }, { id: "mastery:STR", balls: 2 },
     { id: "fusion:DEX", balls: 2 }, { id: "stagger", balls: 2 }, { id: "carnage", balls: 1 },
   ]);
-  const owned = withRatings({ STR: 16, DEX: 7 }, ["fusion:STR", "guard-up"]);
+  const owned = withRatings({ STR: 16, DEX: 7 }, ["fusion:STR", ...QUIET]);
   assert.ok(!lottery(owned).some((e) => e.id === "fusion:STR"));
 });
 
 test("three different Abilities are drawn, weighted by balls; fewer when the lottery is small", () => {
-  const c = withRatings({ STR: 16, DEX: 7 }, ["guard-up"]);
+  const c = withRatings({ STR: 16, DEX: 7 }, QUIET);
   const seq = [0, 0, 0];
   let i = 0;
   assert.deepEqual(drawAbilities(c, () => seq[i++]), ["fusion:STR", "explode:STR", "mastery:STR"]);
   // A draw near the top lands on the last ball (Carnage, from DEX 7).
   assert.equal(drawAbilities(c, () => 0.999, 1)[0], "carnage");
-  assert.deepEqual(drawAbilities(withRatings({ WIL: 6 }, ["guard-up"]), Math.random).sort(), ["adrenaline", "energy", "fusion:WIL"]);
-  assert.deepEqual(drawAbilities(withRatings({}, ["guard-up"]), Math.random), []);
+  assert.deepEqual(drawAbilities(withRatings({ WIL: 6 }, QUIET), Math.random).sort(), ["adrenaline", "energy", "fusion:WIL"]);
+  assert.deepEqual(drawAbilities(withRatings({}, QUIET), Math.random), []);
   // Weighting: STR Fusion (16 of 31 balls) comes first about 52% of the time.
   let n = 0;
   for (let k = 0; k < 4000; k++) if (drawAbilities(c, Math.random, 1)[0] === "fusion:STR") n++;

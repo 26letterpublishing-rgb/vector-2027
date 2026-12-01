@@ -36,7 +36,7 @@ export function openAttackPrompt(unitId) {
     kicker: "Melee Attack",
     title: `Punch → ${T.name}`,
     timingHTML: swRowHTML(timing, "Punch"),
-    target: `Target: ${T.name} · now in ${PHASE_NAMES[phase] || phase} (Dodge ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}${phase === "recovery" ? ", drops high die" : ""})`,
+    target: `Target: ${T.name} · now in ${PHASE_NAMES[phase] || phase} (Dodge ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}${combat.dropsHighDie(target, phase) ? ", drops high die" : ""})`,
     lines: [
       ["To-Hit", `DEX ${diceText(attributeDice(c, "DEX"))} · keep 2 + Melee ${c.skills.Melee} + Punch +${ACTIONS.punch.toHitAdvantage}${high ? ` + High ground +${high}` : ""}${core}`],
       ["vs Dodge", `REA ${diceText(attributeDice(T, "REA"))} · keep 2 + Dodge ${T.skills.Dodge}`],
@@ -183,7 +183,7 @@ export function openTacklePrompt(unitId) {
     kicker: "Tackle",
     title: `Tackle → ${T.name}`,
     timingHTML: swRowHTML(timing, "Tackle"),
-    target: `Target: ${T.name} · now in ${PHASE_NAMES[phase] || phase} (${mod >= 0 ? "+" : ""}${mod}${phase === "recovery" ? ", drops high die" : ""})`,
+    target: `Target: ${T.name} · now in ${PHASE_NAMES[phase] || phase} (${mod >= 0 ? "+" : ""}${mod}${combat.dropsHighDie(target, phase) ? ", drops high die" : ""})`,
     lines: [
       ["Tackle", `STR ${diceText(attributeDice(c, "STR"))} · keep 2 + Brawn ${c.skills.Brawn || 0}`],
       ["vs", `DEX ${diceText(attributeDice(T, "DEX"))} · keep 2 + Composure ${T.skills.Composure || 0}`],
@@ -245,7 +245,7 @@ export function openWrestlePrompt(unitId, kind) {
     kicker: name,
     title: `${name} → ${T.name}`,
     timingHTML: swRowHTML(timing, name),
-    target: `Target: ${T.name} · now in ${PHASE_NAMES[phase] || phase} (${mod >= 0 ? "+" : ""}${mod}${phase === "recovery" ? ", drops high die" : ""})`,
+    target: `Target: ${T.name} · now in ${PHASE_NAMES[phase] || phase} (${mod >= 0 ? "+" : ""}${mod}${combat.dropsHighDie(target, phase) ? ", drops high die" : ""})`,
     lines,
     note: "No damage.",
     targets: targets.map((u) => ({ id: u.id, label: u.character.name })),

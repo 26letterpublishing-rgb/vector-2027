@@ -1,6 +1,6 @@
 // Vector rules: derived stats, stopwatch timing, opposed rolls, damage.
 // Pure functions only. Every number comes from CONFIG or the character.
-import { CONFIG, ACTIONS, ATTRIBUTES, ALL_SKILLS, GUN_RULES, WEAPONS } from "./config.js";
+import { CONFIG, ACTIONS, ATTRIBUTES, ALL_SKILLS, GUN_RULES, WEAPONS, MINI_RULES } from "./config.js";
 import { dicePoolForRating, largestDie, ratingForDice } from "./dice.js";
 
 // ---------- Characters ----------------------------------------------------
@@ -68,9 +68,13 @@ export function decisionSpeed(character) {
   return CONFIG.atbThreshold / decisionFillSeconds(character);
 }
 
+// Owns an Ability (rules.js can't import abilities.js, which imports it).
+const owns = (character, id) => (character?.abilities || []).some((a) => (a.id || a.name) === id);
+
 export function commandWindowSeconds(character) {
   const { attributeWeight, skillWeight } = CONFIG.commandWindow;
-  return attributeRating(character, "INT") * attributeWeight + skillLevel(character, "Awareness") * skillWeight;
+  // Cool Head (mini Ability): +8 s.
+  return attributeRating(character, "INT") * attributeWeight + skillLevel(character, "Awareness") * skillWeight + (owns(character, "cool-head") ? MINI_RULES.coolHeadSeconds : 0);
 }
 
 export function moveSpeed(character) {
@@ -229,7 +233,7 @@ export function rollingDice(character, attr) {
 }
 
 // A gun's own draw and reload times (Quickdraw, faster reloads).
-export const drawSecondsOf = (weapon) => Math.round(GUN_RULES.drawSeconds * (weapon?.drawFactor ?? 1) * 100) / 100;
+export const drawSecondsOf = (weapon, character = null) => Math.max(0.1, Math.round((GUN_RULES.drawSeconds * (weapon?.drawFactor ?? 1) - (owns(character, "quick-hands") ? MINI_RULES.quickHands : 0)) * 100) / 100); // Quick Hands (mini Ability): 0.25 s faster
 // Revolvers load one round at a time (Jason's design notes): with `rounds`
 // given, only those rounds' share of the full reload (at least one round).
 export const reloadSecondsOf = (weapon, rounds = null) => {
@@ -254,7 +258,8 @@ export function aimModifier(weapon, aims) {
 // level owned (Jason, 2026-11-29; 0.25 s with all five).
 export const QUICK_AIM_STEP = 0.25;
 export function aimSecondsFor(character) {
-  const levels = (character?.abilities || []).filter((a) => /^quick-aim-[1-5]$/.test(String(a.id || ""))).length;
+  // Steady Aim (mini Ability) counts as one more step, under the same 0.25 s floor.
+  const levels = (character?.abilities || []).filter((a) => /^quick-aim-[1-5]$/.test(String(a.id || ""))).length + (owns(character, "steady-aim") ? MINI_RULES.steadyAim / QUICK_AIM_STEP : 0);
   return Math.max(QUICK_AIM_STEP, GUN_RULES.aimSeconds - QUICK_AIM_STEP * levels);
 }
 
@@ -293,8 +298,8 @@ export function gunTiming(character, weapon, { aims = 0, draw = false, reload = 
     timing.recovery.causes.push(`Fan the Hammer ×${weapon.fan.recoveryFactor}`);
   }
   if (draw) {
-    timing.preparation.seconds += drawSecondsOf(weapon);
-    timing.preparation.causes.push(`Draw +${drawSecondsOf(weapon)}s`);
+    timing.preparation.seconds += drawSecondsOf(weapon, character);
+    timing.preparation.causes.push(`Draw +${drawSecondsOf(weapon, character)}s`);
   }
   if (reload) {
     timing.recovery.seconds += reloadSecondsOf(weapon, reloadRounds);
@@ -305,8 +310,8 @@ export function gunTiming(character, weapon, { aims = 0, draw = false, reload = 
 }
 
 // Draw or Reload on their own: all Recovery (hits on you count ×2).
-export function soloGunTiming(kind, weapon = null, rounds = null) {
-  const seconds = kind === "reload" ? reloadSecondsOf(weapon, rounds) : drawSecondsOf(weapon);
+export function soloGunTiming(kind, weapon = null, rounds = null, character = null) {
+  const seconds = kind === "reload" ? reloadSecondsOf(weapon, rounds) : drawSecondsOf(weapon, character);
   return recoveryOnlyTiming(seconds, kind === "reload" ? "Reload" : "Draw");
 }
 // An action that is all Recovery (Draw, Reload, putting armor on or off).
@@ -393,7 +398,7 @@ const halveBonus = (m) => 1 + (m - 1) / 2;
 //   show       Showstopper: the GM's ×1.0–×1.5 for a well-narrated attack, its own slam.
 //   share      Triple Rockets: each rocket deals ÷3 (×1/3), its own slam.
 //   electric   Electric damage against a Mech: ×2, its own slam.
-export function computeDamage({ raw, strRating, critical, targetPhase, attr = "STR", critExtra = 1, halve = false, blast = 1, boost = 0, boostName = null, momentum = 1, momentumHexes = 0, show = 1, strike = 1, strikeName = null, share = 1, shareName = null, electric = 1 }) {
+export function computeDamage({ raw, strRating, critical, targetPhase, attr = "STR", critExtra = 1, halve = false, blast = 1, boost = 0, boostName = null, momentum = 1, momentumHexes = 0, show = 1, strike = 1, strikeName = null, share = 1, shareName = null, electric = 1, phaseMult = null }) {
   const h = halve ? halveBonus : (m) => m;
   const str = h(strengthMultiplier(strRating));
   const power = h(1 + boost);
@@ -403,7 +408,7 @@ export function computeDamage({ raw, strRating, critical, targetPhase, attr = "S
   const swing = strike;
   const crit = h(critical ? CONFIG.criticalMultiplier : 1);
   const extra = h(critical ? critExtra : 1);
-  const phase = h(CONFIG.damageMultiplierByPhase[targetPhase] ?? 1);
+  const phase = h(phaseMult ?? CONFIG.damageMultiplierByPhase[targetPhase] ?? 1);
   const exact = raw * str * crit * extra * phase * blast * power * run * flair * swing * share * electric;
   const applied = Math.floor(capDamage(exact) + 1e-9);
   return {
