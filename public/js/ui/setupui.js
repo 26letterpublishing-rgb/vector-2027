@@ -42,7 +42,7 @@ function reviewRows(d) {
   ];
   if (usesStory(d)) {
     rows.push(["How the party meets", meetupOf(d.meetup)?.label || "", at("meetup")]);
-    rows.push([{ debt: "The extraction program", blackmarket: "The rogue Vector group", agency: "The recruitment agency", corporate: "The corporation", kizmet: "The AI's source" }[d.meetup], d.org, at("org")]);
+    rows.push([{ debt: "The jailbreak group", blackmarket: "The rogue Vector group", agency: "The recruitment agency", corporate: "The corporation", kizmet: "The AI's source" }[d.meetup], d.org, at("org")]);
     rows.push([d.meetup === "kizmet" ? "The app's AI" : "The recruiter", d.recruiter, at("recruiter")]);
   }
   rows.push(["First meeting", d.location || "Not set", at("place")]);

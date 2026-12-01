@@ -3572,3 +3572,8 @@ Jason: "I want lot's of 'Next's but I don't want multiple buttons ... for 95% of
   own lead-in explaining the Debt Prison sentence and the labour lease. The Debt lead-in now reads
   "Your road to this meeting runs through Debt Prison. [Recruiter] from [Org] is the one who finally
   gets you out. But how did you end up there? It all started …".
+- **The Debt start is a jailbreak** (Jason, 2026-11-30: "Marcus Thorne would have organized a way to
+  break you out of Jail"): the lead-in says the recruiter "is the one who breaks you out"; the story
+  ends with the lights going out mid-shift, a door left open, a guard looking away and a van waiting,
+  organized by the recruiter for the GM's group ("…and now you owed them"). The GM is asked to "Name
+  the group behind the jailbreak", and the "Debt Prison Freedom Program" wording is gone.

@@ -127,7 +127,7 @@ test("starting gear only lists items with a game use", () => {
 });
 
 test("the GM names the organization behind the start, and every story uses it", () => {
-  assert.match(setupError(cleanSetup({ ...setup, org: "" })), /jail extraction program/);
+  assert.match(setupError(cleanSetup({ ...setup, org: "" })), /jailbreak/);
   const orgs = { debt: "Jail Break", blackmarket: "Underground Hackers", agency: "Vector Finders", corporate: "Cart Mart", kizmet: "Algorithm #49998" };
   for (const [meetup, org] of Object.entries(orgs)) for (const { id: kid } of KIDS) {
     const text = writeBackstory(answered(meetup, kid), { ...setup, meetup, org });

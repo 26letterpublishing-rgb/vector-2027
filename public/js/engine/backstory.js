@@ -176,7 +176,7 @@ export function followUps(meetup, kid, org = "") {
 export function howIntro(setup, kid) {
   const O = setup?.org, R = setup?.recruiter;
   switch (setup?.meetup) {
-    case "debt": return `Your road to this meeting runs through Debt Prison. ${R || "A recruiter"} from ${O || "a Debt Prison Freedom Program"} is the one who finally gets you out. But how did you end up there? ${{
+    case "debt": return `Your road to this meeting runs through Debt Prison. ${R || "Someone"} from ${O || "a jailbreak crew"} is the one who breaks you out. But how did you end up there? ${{
       adventuresome: "It all started with an injury, and a hospital bill.",
       oddball: "It all started the day your Vector Score dropped, for no reason anyone would explain.",
       popular: "It all started with a friend's sure thing.",
@@ -426,7 +426,7 @@ function howText(a, setup) {
     return [...start,
       `You fought it as long as you could. On ${at(2, 0, 4)}, a judge who never looked up from his screen gave you a choice: corporate prison, or lease yourself out as free labour, one month for every 1,000 Karma you owed. You did the maths. It came to about 5 years.`,
       `So you worked without pay at ${place} for a company that listed you as a supply cost. The work was hard on your body, and the hospital bills started piling up again.`,
-      `Then, on ${at(0, 2, 5)}, ${R} found you. They offered you a way out through ${O}, a Debt Prison Freedom Program for Vectors. You'd never heard of it. You didn't care. All you had to do was be at ${meet}.`];
+      `Then, on ${at(0, 2, 5)}, the lights went out halfway through your shift. A door that was always locked stood open, the guard on it was looking the other way, and a van was waiting outside with its engine running. ${R} had organized the whole thing for ${O}. They'd been watching for Vectors like you, and now you owed them. All you had to do was be at ${meet}.`];
   }
   if (setup.meetup === "blackmarket") {
     let start;
@@ -507,7 +507,7 @@ export const ORG_SUGGESTIONS = {
   corporate: ["Cart Mart", "LifeLease", "Paramedia", "Simpology"],
   kizmet: ["Algorithm #49998", "Project Kismet", "Subroutine 7", "The Long Count"],
 };
-const ORG_FALLBACK = { debt: "a Debt Prison Freedom Program", blackmarket: "someone", agency: "the agency", corporate: "a corporation", kizmet: "the algorithm" };
+const ORG_FALLBACK = { debt: "a jailbreak crew", blackmarket: "someone", agency: "the agency", corporate: "a corporation", kizmet: "the algorithm" };
 export function nameChoices(meetup, count = 6, random = Math.random) {
   const pool = [...(meetup === "kizmet" ? AI_NAMES : RECRUITER_NAMES)];
   for (let i = pool.length - 1; i > 0; i -= 1) { const j = Math.floor(random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
