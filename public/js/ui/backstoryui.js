@@ -87,11 +87,13 @@ export function storyQuestions(w, setup) {
     add("how", intro + q(fq.label, fq.type === "text" ? textBox(fq.key, a[fq.key], fq.placeholder) : pick(fq.key, fq.options, a[fq.key]), "", fq.lore),
       fq.type === "text" ? String(a[fq.key] || "").trim() : fq.options.some((o) => o.id === a[fq.key]));
   }
-  // The finished story
-  const text = writeBackstory(a, setup);
-  add("preview", `<div class="bs-story">${text.split("\n\n").map((p) => `<p>${escapeHtml(p)}</p>`).join("")}</div>
+  // The finished story (written only when it's the screen on show).
+  out.push({ chapter: "preview", done: true, get html() {
+    const text = writeBackstory(a, setup);
+    return `<div class="bs-story">${text.split("\n\n").map((p) => `<p>${escapeHtml(p)}</p>`).join("")}</div>
       <p class="fine">You can change or add to your backstory any time on your Network Profile.</p>
-      <p class="bs-next-line">So now you've decided to become a professional…</p>`, true);
+      <p class="bs-next-line">So now you've decided to become a professional…</p>`;
+  } });
   return out;
 }
 export const storyCount = (w, setup) => storyQuestions(w, setup).length;

@@ -3555,3 +3555,8 @@ Jason: "I want lot's of 'Next's but I don't want multiple buttons ... for 95% of
 - **No Next by the headings** any more (Race, Class, Skills): one Next per screen, at the bottom.
 - **With the backstory:** the ATB colour and the icon are separate screens. The Network ID form stays
   one screen (nine filled-in fields). The normal 4-Skill creation is otherwise unchanged.
+- **Fix (Jason: "This next button doesn't work"):** in rooms that start with Recruitment Agency,
+  Corporate Espionage or Network Kizmet, Next on the Race screen did nothing: writing the story preview
+  before the "kind of kid" was answered crashed. The story now skips parts that aren't answered yet,
+  and the preview is only written when it's on screen. Also: a half-made character is tied to its
+  room, so joining a different room starts creation fresh.

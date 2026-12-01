@@ -482,7 +482,7 @@ export function writeBackstory(raw, setup) {
   const late = a.lostAge !== null && a.lostAge >= 19;
   const childhood = [openingText(a, born), early ? lost : "", kidText(a), friendsText(a), !early && !late ? lost : ""].filter(Boolean).join(" ");
   const young = [youngText(a), late ? lost : ""].filter(Boolean).join(" ");
-  return [childhood, young, adultText(a), ...howText(a, setup)].map((p) => p.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n\n");
+  return [childhood, young, adultText(a), ...howText(a, setup)].filter(Boolean).map((p) => p.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n\n");
 }
 // The line added once the character is made.
 export const classLine = (name, className) => `${name} then became a professional ${className}.`;

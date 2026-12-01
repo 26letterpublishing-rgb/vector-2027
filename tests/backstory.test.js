@@ -143,3 +143,12 @@ test("'How you got here' explains the situation before asking about it", async (
   }
   assert.equal(followUps("corporate", "quiet", "Cart Mart")[0].label, "Why did you say yes to Cart Mart's new Vector division?");
 });
+
+test("every start opens its first question with no answers yet (no crash)", async () => {
+  const { storyPageHTML } = await import("../public/js/ui/backstoryui.js");
+  for (const meetup of ["debt", "blackmarket", "agency", "corporate", "kizmet"]) {
+    const s = { ...setup, meetup };
+    assert.match(storyPageHTML({ storyPage: 0, answers: { seed: 1, lostAge: null } }, s), /Sex/, meetup);
+    assert.doesNotThrow(() => writeBackstory({ seed: 1 }, s), meetup);
+  }
+});

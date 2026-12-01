@@ -229,6 +229,9 @@ async function join(code, name, { fresh = false, remember = true } = {}) {
   // "Join as new player": a fresh identity, so this tab makes a new character
   // instead of picking up the one this browser already has in the room.
   if (fresh) { freshPlayerId(); sessionStorage.removeItem("vector.wizard"); ui.wizard = freshWizard(); }
+  // A half-made character belongs to its room: another room starts fresh.
+  if (ui.wizard.room !== code) ui.wizard = freshWizard();
+  ui.wizard.room = code;
   const playerId = await claimPlayerId(); // each tab is its own player
   ui.guest?.close();
   // A player's home is the fight screen once they have a character (Jason,
