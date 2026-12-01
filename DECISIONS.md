@@ -3428,15 +3428,13 @@ Jason: "im thinking maybe they should simply be an unplayable race", then "yes, 
 Follow-up: "also remove the top down xithx inspired icon from pc selection". The Xithx character icon is left out of the player's icon choices (`PC_SPRITES`) and the Newbie Room's random pick. The GM's NPC editor and Explore Features' fighter setup still offer it.
 
 ## 2026-11-30 — Default Difficulty rises with Milestones
-Jason: the GM's default Difficulty in Prompt a check and Quick Check should be 3 in session 1, around 4
-after Milestone 2, and 13 at the Milestone where a player who only ever took XP has maxed their stats;
-then a simple "Milestones / x" formula.
-- **Maxed stats:** every Attribute at 4d10 (Rating 16). From any legal starting character that costs
-  859 to 868 XP (revealing hidden Attributes with a 1 XP Skill included).
-- **XP-only player:** Milestone N gives N XP, so 1 + 2 + … + 42 = 903 XP. Milestone 41 (861 XP) is
-  short for almost every build, so **Milestone 42 = Difficulty 13**.
-- **Formula:** Default Difficulty = **3 + Milestones ÷ 4.2, rounded up**. Milestone 0 → 3, 1–4 → 4,
-  5–8 → 5, … 42 → 13, then it keeps climbing (43 → 14).
+Jason: the GM's default Difficulty in Prompt a check and Quick Check goes up with Milestones. Final
+ruling (after a first try of 3 + Milestones ÷ 4.2): "Minimum difficulty 4, max 13. Milestones /4
+rounded up is the formula."
+- **Formula:** Default Difficulty = **Milestones ÷ 4, rounded up, never below 4 or above 13**.
+  Milestones 0–16 → 4, 17–20 → 5, … 30 → 8, … 49 and up → 13.
+- Background: a player who only takes XP maxes every Attribute (4d10) around Milestone 42
+  (859–868 XP; Milestone N gives N XP). Jason chose the simpler ÷ 4, which reaches 13 at Milestone 49.
 - Prompt a check fills in the default every time. Quick Check's Difficulty box shows the default until
   the GM types their own. Saved Quick Check buttons keep their own Difficulty. 0 is still an open roll.
 - Code: `defaultDifficulty()` in `engine/story.js`.
