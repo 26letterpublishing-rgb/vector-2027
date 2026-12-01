@@ -3585,3 +3585,10 @@ Jason: "I want lot's of 'Next's but I don't want multiple buttons ... for 95% of
   button to the right of the 4/4. It's gone now"): the normal creation's Skills step shows a Next right
   of the count once all four are picked (the list is long). This is the one exception to "one Next per
   screen"; Race and Class keep a single Next.
+
+## 2026-12-01 — The UNLOCKED! cards have their 16-bit pictures
+Codex made the five card pictures (`unlock-hold`, `unlock-tackle`, `unlock-prone`, `unlock-aiming`,
+`unlock-insight`; brief: `../Ability Icons/Unlock Card Pictures - Handoff for Codex.md`). They're in
+`public/assets/icons/` and listed in `ICON_PNGS`, so the HOLD / TACKLE / PRONE / AIMING / INSIGHT
+UNLOCKED! cards show them, tinted in the card's colour. The line drawings stay only as a fallback.
+Every Ability and unlock card now has its 16-bit picture.

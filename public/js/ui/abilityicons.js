@@ -94,7 +94,7 @@ const ICONS = {
 // for the ability card"). The line drawings above are the fallback for a kind
 // with no PNG.
 import { tintedImageHTML } from "./itemart.js";
-export const ICON_PNGS = new Set(["_default","adrenaline","anticipation","anticipation-2","ban-hammer","broken-vessel","brutal","carnage","cascade","custom-strikes","energy","explode","fusion","jidohanbaiki","lock-on","mastery","mega-melee","momentum","poise","practice-roll","quick-aim-1","quick-aim-2","quick-aim-3","quick-aim-4","quick-aim-5","quick-change","shatterpoint","showstopper","shrapnel","sidestep","sprint","stagger","wm-firearms","wm-melee"]);
+export const ICON_PNGS = new Set(["_default","adrenaline","anticipation","anticipation-2","ban-hammer","broken-vessel","brutal","carnage","cascade","custom-strikes","energy","explode","fusion","jidohanbaiki","lock-on","mastery","mega-melee","momentum","poise","practice-roll","quick-aim-1","quick-aim-2","quick-aim-3","quick-aim-4","quick-aim-5","quick-change","shatterpoint","showstopper","shrapnel","sidestep","sprint","stagger","unlock-aiming","unlock-hold","unlock-insight","unlock-prone","unlock-tackle","wm-firearms","wm-melee"]);
 const PNG_ALIAS = { "energy-2": "energy" };
 export function abilityIconURL(kind) {
   const name = ICON_PNGS.has(kind) ? kind : PNG_ALIAS[kind] || (ICONS[kind] ? null : "_default");

@@ -49,3 +49,12 @@ test("unlock cards use a 16-bit picture once it exists, else their drawing", asy
   assert.equal(cardIcon("unlock-not-drawn-yet", "#fff", "<svg/>"), "<svg/>");
   assert.match(cardIcon("_default", "#fff", "<svg/>"), /card-icon[\s\S]*assets\/icons\/_default\.png/);
 });
+
+test("all five UNLOCKED! card pictures are in the game (Codex, 2026-12-01)", async () => {
+  const fs = await import("node:fs");
+  const { ICON_PNGS } = await import("../public/js/ui/abilityicons.js");
+  for (const name of ["unlock-hold", "unlock-tackle", "unlock-prone", "unlock-aiming", "unlock-insight"]) {
+    assert.ok(ICON_PNGS.has(name), name);
+    assert.ok(fs.existsSync(new URL(`../public/assets/icons/${name}.png`, import.meta.url)), name);
+  }
+});
