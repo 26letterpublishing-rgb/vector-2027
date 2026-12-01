@@ -26,6 +26,7 @@ export const ITEM_PICTURES = new Set([
   "big-game-458",
   "big-iron",
   "blue-hat",
+  "brass-knuckles",
   "briefcase-smg",
   "brrrt-2000-knockoff",
   "brush-gun-lever-rifle",

@@ -15,7 +15,7 @@ import { createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgr
 import { drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS } from "../engine/config.js";
 import { checkTotal } from "../engine/dice.js";
-import { attributeDice, skillLevel, corePenalty, restoreFighter, rollingDice, exertionMax } from "../engine/rules.js";
+import { attributeDice, skillLevel, skillForRolls, corePenalty, restoreFighter, rollingDice, exertionMax } from "../engine/rules.js";
 import { buy } from "../engine/advancement.js";
 import { cleanCharacter } from "../engine/charfile.js";
 import { gameDate, isBirthday, cleanStartDate, CLOCK_KEY, newClock, loadClock, saveClock, clockMs, clockView, viewMs, isRunning, beginSession, pauseClock, resumeClock, passTime } from "../engine/playclock.js";
@@ -766,7 +766,7 @@ export class LobbyHost {
     if (run) results = run.values;
     else if (Array.isArray(results) && results.length && results.every((v) => Number.isInteger(v) && v >= 1 && v <= 100)) entry.unchecked = true;
     else return;
-    const check = checkTotal({ results, skill: entry.skill ? skillLevel(character, entry.skill) : 0, corePenalty: corePenalty(character) });
+    const check = checkTotal({ results, skill: entry.skill ? skillForRolls(character, entry.skill) : 0, corePenalty: corePenalty(character) });
     Object.assign(entry, { status: "done", results, total: check.total, success: entry.dc ? check.total >= entry.dc : null, doneAt: Date.now() });
     this.afterCheck(playerId, entry, character);
   }

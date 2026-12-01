@@ -18,12 +18,13 @@ test("every listed picture is a file and a Cart Mart item", () => {
 
 test("a picture shows as an image; a missing one keeps the drawing", () => {
   const glock = CATALOG.find((i) => i.art === "my-first-glock");
-  const rocket = CATALOG.find((i) => i.art === "brass-knuckles"); // still no picture
-  // The Hushpuppy (Jason's picture, 2026-12-01) is a file now.
-  assert.ok(ITEM_PICTURES.has("hushpuppy") && fs.existsSync(new URL("../public/assets/items/hushpuppy.png", import.meta.url)));
+  // Every Cart Mart item has a picture now (Jason supplied the Hushpuppy and
+  // the Brass Knuckles, 2026-12-01); a made-up item without one keeps a drawing.
+  for (const id of ["hushpuppy", "brass-knuckles"]) assert.ok(ITEM_PICTURES.has(id) && fs.existsSync(new URL(`../public/assets/items/${id}.png`, import.meta.url)), id);
+  assert.ok(CATALOG.filter((i) => !i.blackMarket).every((i) => ITEM_PICTURES.has(i.art)), "every item has a picture");
   assert.match(itemArt(glock, "Grey"), /<img class="cm-art cm-art-img" src="assets\/items\/my-first-glock\.png"/);
-  assert.ok(!ITEM_PICTURES.has("brass-knuckles"));
-  assert.match(itemArt(rocket), /^<svg/);
+  const knife = CATALOG.find((i) => i.art === "standard-issue-knife");
+  assert.doesNotMatch(itemArt({ ...knife, art: "not-drawn-yet" }), /<img/);
 });
 
 test("every gun offers the same 13 colours; its own first colour stays the default", async () => {
@@ -60,4 +61,18 @@ test("all five UNLOCKED! card pictures are in the game (Codex, 2026-12-01)", asy
     assert.ok(ICON_PNGS.has(name), name);
     assert.ok(fs.existsSync(new URL(`../public/assets/icons/${name}.png`, import.meta.url)), name);
   }
+});
+
+test("Brass Knuckles add +1 to Awareness rolls while carried, and nothing else", async () => {
+  const { skillLevel, skillForRolls, gearSkillBonus, gearSkillNames, commandWindowSeconds } = await import("../public/js/engine/rules.js");
+  const { createCharacter } = await import("../public/js/engine/creation.js");
+  const c = createCharacter({ name: "Eye", race: "Human", className: "Ghostwalker", skills: ["Awareness", "Stealth", "Computers", "Brawn"] });
+  const before = commandWindowSeconds(c);
+  assert.equal(gearSkillBonus(c, "Awareness"), 0);
+  c.items = [{ kind: "Item", catalogId: "brass-knuckles", name: "Brass Knuckles", amount: 1, knuckles: true }];
+  assert.equal(skillLevel(c, "Awareness"), 2); // the Skill itself (XP prices) is unchanged
+  assert.equal(skillForRolls(c, "Awareness"), 3);
+  assert.equal(gearSkillBonus(c, "Stealth"), 0);
+  assert.equal(commandWindowSeconds(c), before); // Jason: "just add +1 to awareness rolls"
+  assert.equal(gearSkillNames(c, "Awareness"), "+1 Brass Knuckles");
 });

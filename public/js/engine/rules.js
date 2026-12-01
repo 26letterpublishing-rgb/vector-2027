@@ -18,6 +18,26 @@ export function skillLevel(character, name) {
   return Number(character.skills?.[name]) || 0;
 }
 
+// Gear that adds to a Skill while you carry it (Jason, 2026-12-01: the Brass
+// Knuckles picture came out with an eye in it: "Maybe the brass knuckles could
+// also add +1 to awareness" ... "Can't the knuckles just add +1 to awareness
+// rolls?"). Only rolls of that Skill: nothing else (Command Window, XP
+// prices, the sheet) changes.
+export const GEAR_SKILL_BONUSES = [
+  { skill: "Awareness", bonus: 1, name: "Brass Knuckles", has: (i) => i.knuckles && (i.amount ?? 1) > 0 },
+];
+export function gearSkillBonus(character, name) {
+  let n = 0;
+  for (const g of GEAR_SKILL_BONUSES) if (g.skill === name && (character?.items || []).some(g.has)) n += g.bonus;
+  return n;
+}
+// What adds it, for the roll's breakdown: "+1 Brass Knuckles".
+export function gearSkillNames(character, name) {
+  return GEAR_SKILL_BONUSES.filter((g) => g.skill === name && (character?.items || []).some(g.has)).map((g) => `+${g.bonus} ${g.name}`).join(", ");
+}
+// The level used when rolling: the Skill plus any gear bonus.
+export const skillForRolls = (character, name) => skillLevel(character, name) + gearSkillBonus(character, name);
+
 // HTH Threshold = HTH Rating x the largest face in the HTH pool.
 // Returns null while HTH is hidden (each damage point removes one mark).
 export function hpThreshold(character) {

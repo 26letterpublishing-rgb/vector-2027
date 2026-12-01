@@ -13,7 +13,7 @@
 //   Command Window expired lets everyone else run at 0.2x speed.
 import { CONFIG, ACTIONS, WRESTLE_NEEDS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECHS, MECH_WEAPONS, MECH_RULES, FIRE_RULES, GRENADES, GRENADE_RULES, ATTACHMENTS, withAttachments, weaponById } from "./config.js";
 import {
-  actionTiming, attributeRating, attributeDice, skillLevel, decisionSpeed, commandWindowSeconds,
+  actionTiming, attributeRating, attributeDice, skillLevel, skillForRolls, gearSkillNames, decisionSpeed, commandWindowSeconds,
   corePenalty, hpThreshold, resolveOpposed, computeDamage, damageMultipliers, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
   canAim, rangePenalty, hexesBetween, aimDice, aimModifier, gunTiming, soloGunTiming, strengthMultiplier,
   drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming, makeDuelFighter, rollingDice, mechTiming,
@@ -2110,9 +2110,9 @@ export class Combat {
         // Stuck to you (Sticky Bomb): REA + Awareness vs 16 to pull it off first.
         if (rec.stuck === unit.id) {
           const dice = rollingDice(unit.character, "REA").map((s) => 1 + Math.floor(this.rng() * s)).sort((x, y) => y - x);
-          const total = (dice[0] || 0) + (dice[1] || 0) + skillLevel(unit.character, "Awareness");
+          const total = (dice[0] || 0) + (dice[1] || 0) + skillForRolls(unit.character, "Awareness");
           const need = g.sticky.check;
-          this.log(`${unit.character.name} tries to pull the Sticky Bomb off: REA ${dice.join("+")} keep 2 + Awareness ${skillLevel(unit.character, "Awareness")} = ${total} vs ${need}`, { kind: "roll", unitId });
+          this.log(`${unit.character.name} tries to pull the Sticky Bomb off: REA ${dice.join("+")} keep 2 + Awareness ${skillForRolls(unit.character, "Awareness")}${gearSkillNames(unit.character, "Awareness") ? ` (${gearSkillNames(unit.character, "Awareness")})` : ""} = ${total} vs ${need}`, { kind: "roll", unitId });
           if (total < need) {
             const t = recoveryOnlyTiming(g.sticky.pullSeconds, "Pull it off (failed)");
             unit.action = { id: "pull-fail", timing: phaseSeconds(t), detail: t };

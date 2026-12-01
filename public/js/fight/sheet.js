@@ -7,7 +7,7 @@ import { MONTHS } from "../engine/playclock.js";
 import { attributeOptions, skillOption } from "../engine/advancement.js";
 import { ALL_SKILLS, ATTRIBUTES, ATTRIBUTE_NAMES } from "../engine/config.js";
 import { SKILL_TEXT, skillFamily } from "../engine/creation.js";
-import { attributeDice, attributeRating, corePenalty, rollingDice, skillLevel } from "../engine/rules.js";
+import { attributeDice, attributeRating, corePenalty, rollingDice, skillLevel, skillForRolls, gearSkillBonus, gearSkillNames } from "../engine/rules.js";
 import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
 import { escapeHtml } from "../ui/history.js";
 import { networkProfileHTML, startProfileFx } from "../ui/networkprofile.js";
@@ -166,8 +166,8 @@ function localSelfCheck(c, s, attr) {
     sides, title: `${c.name} · ${attr} + ${s}`,
     onSettled: (results) => {
       roller.stop();
-      const r = checkTotal({ results, skill: skillLevel(c, s), corePenalty: corePenalty(c) });
-      showNotice(`${s}: ${r.total}`, `${attr} dice ${results.join(", ")} · keep the two highest, + ${s} ${skillLevel(c, s)}.`, hue(attr), c.name);
+      const r = checkTotal({ results, skill: skillForRolls(c, s), corePenalty: corePenalty(c) });
+      showNotice(`${s}: ${r.total}`, `${attr} dice ${results.join(", ")} · keep the two highest, + ${s} ${skillForRolls(c, s)}${gearSkillBonus(c, s) ? ` (${gearSkillNames(c, s)})` : ""}.`, hue(attr), c.name);
     },
   });
 }

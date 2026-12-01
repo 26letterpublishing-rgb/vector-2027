@@ -3608,3 +3608,16 @@ that grenade's own 16-bit Cart Mart picture (frag, flashbang, sticky bomb…), t
 colour, still with the ticking orange glow; a thrown spear shows the Spear's picture with its white
 glow (`renderGrenades` in `ui/map.js`). Left as they are for now: the "🔥 ON FIRE" pop-up, 🎯 in the
 aim bubble, 🤖 in the Mech hint, 💥 in the explosion roll title.
+
+## 2026-12-01 — Brass Knuckles: picture, +1 to Awareness rolls, 58 Karma
+- **Picture:** Jason supplied it (gold knuckles with a purple eye set in the middle, which the image
+  generator added). Cut out and fitted like the Hushpuppy: `../Marketplace Art/brass-knuckles.png`
+  (original kept as `brass-knuckles-source.webp`) and `public/assets/items/`. Every Cart Mart item now
+  has a picture. The picture is mostly gold, so the Silver and Black colours change it very little.
+- **+1 to Awareness rolls** while carried (Jason: "Maybe the brass knuckles could also add +1 to
+  awareness" … "Can't the knuckles just add +1 to awareness rolls? That would stop all the background
+  nonsense"): GM checks, the player's own checks and pulling off a Sticky Bomb. Nothing else changes
+  (Command Window, XP prices, the sheet). The roll's breakdown says "(+1 Brass Knuckles)". Cart Mart
+  lists it, and the blurb adds "The eye never blinks." (`GEAR_SKILL_BONUSES` / `skillForRolls` in
+  `engine/rules.js`.)
+- **Price:** 50 → 58 Karma (Jason: "about 15%"). Still Tier 1.

@@ -241,7 +241,7 @@ const ATTACHMENT_WHERE = {
 };
 // Brass Knuckles (Jason's sheet, Melee tab): carried in a pocket.
 const POCKET_WEAPONS = [
-  { id: "brass-knuckles", name: "Brass Knuckles", price: 50, blurb: "A cheap upgrade for brawlers.", knuckles: true, lottery: { type: "Melee", strange: false } },
+  { id: "brass-knuckles", name: "Brass Knuckles", price: 58, blurb: "A cheap upgrade for brawlers. The eye never blinks.", knuckles: true, lottery: { type: "Melee", strange: false } },
 ];
 // Grenades: [id, price, deliverySeconds, colours] (prices from Jason's sheet).
 const GRENADE_ITEMS = [
@@ -354,7 +354,7 @@ export const CATALOG = [
   ...POCKET_WEAPONS.map((w) => ({
     id: w.id, name: w.name, blurb: w.blurb, colors: ["Gold", "Silver", "Black"], armor: [], price: w.price, deliverySeconds: HOUR, knuckles: true, lottery: w.lottery,
     tag: "Melee · in your pocket · you still punch unarmed",
-    stats: [["Damage", "Your Punch dice, each one size bigger (d4 → d6 …)"], ["Hands", "no hand used: Custom Strikes and Momentum still work"]],
+    stats: [["Damage", "Your Punch dice, each one size bigger (d4 → d6 …)"], ["Hands", "no hand used: Custom Strikes and Momentum still work"], ["Awareness", "+1 to Awareness rolls while you carry them"]],
     category: "Weapons", currency: "Karma", art: w.id, blackMarket: false,
   })),
   // Gun attachments (2026-11-29): always on sale (not part of the weapon lottery).

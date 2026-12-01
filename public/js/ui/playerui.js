@@ -5,7 +5,7 @@
 import { ATTRIBUTE_NAMES } from "../engine/config.js";
 import { attributeCardData } from "../engine/attributeinfo.js";
 import { checkTotal } from "../engine/dice.js";
-import { attributeDice, skillLevel, corePenalty, exertionMax, rollingDice } from "../engine/rules.js";
+import { attributeDice, skillLevel, skillForRolls, gearSkillNames, corePenalty, exertionMax, rollingDice } from "../engine/rules.js";
 import { newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT } from "../engine/abilities.js";
 import { openVendingMachine } from "./vending.js";
 import { abilityIcon, cardIcon } from "./abilityicons.js";
@@ -584,10 +584,10 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller }) {
     if (!c) return;
     // The GM sends the exact dice (Mastery! makes them bigger); older GMs don't.
     const pool = Array.isArray(check.pool) && check.pool.length ? check.pool : rollingDice(c, check.attr);
-    const skillLv = check.skill ? skillLevel(c, check.skill) : 0;
+    const skillLv = check.skill ? skillForRolls(c, check.skill) : 0;
     const total = (values) => checkTotal({ results: values, skill: skillLv, corePenalty: corePenalty(c) }).total;
     const title = `${ATTRIBUTE_NAMES[check.attr]}${check.skill ? ` + ${check.skill}` : ""}`;
-    const describe = `${check.attr} ${poolText(pool)} · keep 2${check.skill ? ` · ${check.skill} +${skillLv}` : ""}${corePenalty(c) ? ` · Core −${corePenalty(c)}` : ""}`;
+    const describe = `${check.attr} ${poolText(pool)} · keep 2${check.skill ? ` · ${check.skill} +${skillLv}${gearSkillNames(c, check.skill) ? ` (${gearSkillNames(c, check.skill)})` : ""}` : ""}${corePenalty(c) ? ` · Core −${corePenalty(c)}` : ""}`;
     // Die Fusion and Dice Explosions! build the pool throw by throw.
     let run = newDiceRun(pool, pool.map(() => check.attr));
     const fuses = hasAbility(c, "fusion", check.attr);
