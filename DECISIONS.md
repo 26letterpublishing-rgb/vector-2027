@@ -3498,3 +3498,12 @@ first used them on that device.
   under the question): Vector Score, the Network, Karma, a Vector, Debt Prison, a labour lease. Option
   text says "Vector Score" in full ("They knew your Vector Score before you did", "Your Vector Score
   crashed", "A clean Vector Score"). The Vector Score note doesn't mention the starting 65%.
+- **The organization behind the start** (Jason: "the GM could enter the name of the Jail Extraction
+  Entity (Jail Break, Corporate Transfer), the Rogue Vector name (Underground Hackers), the Recruitment
+  Agency (Vector Finders), the Corporation that gets a new Vector division (Cart Mart, Lifelease) or the
+  Network AI source (Algorithm #49998)"): asked on the setup's Names page above the recruiter, with 4–5
+  suggestions (Jason's examples first) or typed; required when the backstory questions are used; shown
+  on the review screen. Each story names it, e.g. "a way out through Jail Break, a Debt Prison Freedom
+  Program for Vectors", "Underground Hackers was putting together a Vector Squad", "Vector Finders
+  called", "Cart Mart was starting a new Vector division", "You'd been chosen by Algorithm #49998".
+- The health company is spelled **LifeLease** in the story, as Cart Mart already spells it.

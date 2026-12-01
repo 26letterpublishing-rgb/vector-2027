@@ -6,6 +6,7 @@
 //   backstory: "mandatory" | "optional" | "unused",
 //   races: [playable Races players may choose],
 //   meetup: "debt" | "blackmarket" | "agency" | "corporate" | "kizmet",
+//   org (the organization behind it: Jail Break, Vector Finders, Cart Mart...),
 //   recruiter, location, date ("YYYY-MM-DD", session 1), time ("HH:MM"),
 //   karma, gear: [Tier 1 Cart Mart ids], xp, reverence,
 //   locked: true,
@@ -27,6 +28,15 @@ export const MEETUPS = [
   { id: "corporate", label: "Corporate Espionage", text: "A corporation is quietly building a new department staffed with Vectors. Each character is headhunted, trialled or trapped by the small print. A corporate start: good pay, and the uneasy sense that someone owns you." },
   { id: "kizmet", label: "Network Kizmet", text: "The Network app itself is recruiting Vectors for a long-term algorithm. Its AI brings each character in through a challenge, a match, a spike in their ranking or an appointment they never booked. An eerie start: nobody's sure what the app wants." },
 ];
+// The organization behind each start, as the GM is asked for it.
+export const ORG_QUESTION = {
+  debt: "Name the jail extraction program.",
+  blackmarket: "Name the rogue Vector group.",
+  agency: "Name the recruitment agency.",
+  corporate: "Name the corporation starting a Vector division.",
+  kizmet: "Name the Network AI's source.",
+};
+export const ORG_EXAMPLE = { debt: "e.g. Jail Break", blackmarket: "e.g. Underground Hackers", agency: "e.g. Vector Finders", corporate: "e.g. Cart Mart", kizmet: "e.g. Algorithm #49998" };
 export const DEFAULT_SESSION_DATE = "2081-01-01";
 export const DEFAULT_SESSION_TIME = "20:00";
 export const SETUP_LIMITS = { karma: 999999, xp: 9999, reverence: 10, text: 40 };
@@ -39,7 +49,7 @@ export const startingGearItems = () => CATALOG.filter((i) => !i.blackMarket && !
 
 export function newSetup() {
   return {
-    backstory: "mandatory", races: [...PLAYABLE_RACES], meetup: null, recruiter: "", location: "",
+    backstory: "mandatory", races: [...PLAYABLE_RACES], meetup: null, org: "", recruiter: "", location: "",
     date: DEFAULT_SESSION_DATE, time: DEFAULT_SESSION_TIME, karma: 0, gear: [], xp: 0, reverence: 0, locked: false,
   };
 }
@@ -61,6 +71,7 @@ export function cleanSetup(raw) {
   if (Array.isArray(raw.races)) s.races = PLAYABLE_RACES.filter((r) => raw.races.includes(r));
   if (MEETUPS.some((m) => m.id === raw.meetup)) s.meetup = raw.meetup;
   s.recruiter = text(raw.recruiter);
+  s.org = text(raw.org);
   s.location = text(raw.location);
   s.date = cleanDate(raw.date);
   s.time = /^([01]\d|2[0-3]):[0-5]\d$/.test(raw.time) ? raw.time : DEFAULT_SESSION_TIME;
@@ -79,6 +90,7 @@ export function setupError(s) {
   if (!s.races.length) return "Allow at least one Race.";
   if (s.backstory !== "unused") {
     if (!s.meetup) return "Choose how the party meets.";
+    if (!s.org) return ORG_QUESTION[s.meetup];
     if (!s.recruiter) return s.meetup === "kizmet" ? "Name the app's AI." : "Name the recruiter.";
     if (!s.location) return "Where is the first meeting?";
   }

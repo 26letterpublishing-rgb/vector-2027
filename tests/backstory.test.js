@@ -7,7 +7,7 @@ import { ALL_SKILLS } from "../public/js/engine/config.js";
 import { createCharacter } from "../public/js/engine/creation.js";
 import { tierOf } from "../public/js/engine/weaponlottery.js";
 
-const setup = { ...newSetup(), meetup: "debt", recruiter: "Vash Okoro", location: "Pier 9", date: "2081-01-01", time: "20:00", locked: true };
+const setup = { ...newSetup(), meetup: "debt", org: "Jail Break", recruiter: "Vash Okoro", location: "Pier 9", date: "2081-01-01", time: "20:00", locked: true };
 const base = { sex: "Female", age: 28, birthday: { month: 3, day: 4 }, mother: true, father: false, name: "Mara Quill", kid: "quiet", skill1: "Stealth", friends: "one", lostAge: 14, lostWhy: "debt", skill2: "Vehicles", nickname: "Ghost", jobEnd: "fired", jobWhy: "blame", rough: "car", skill3: "Computers", skill4: "Gambling", f1: "declined", leased: "chemical", seed: 4242 };
 
 // Answers every follow-up for a start and kind of kid with its first choice.
@@ -124,4 +124,13 @@ test("lore notes: every term the answers use is explained, and Vector Score is s
 test("starting gear only lists items with a game use", () => {
   for (const i of startingGearItems()) assert.ok(i.armor?.length || i.weapon || i.grenade || i.knuckles || i.attachment || i.ammo, i.name);
   assert.ok(!startingGearItems().some((i) => i.category === "Books"));
+});
+
+test("the GM names the organization behind the start, and every story uses it", () => {
+  assert.match(setupError(cleanSetup({ ...setup, org: "" })), /jail extraction program/);
+  const orgs = { debt: "Jail Break", blackmarket: "Underground Hackers", agency: "Vector Finders", corporate: "Cart Mart", kizmet: "Algorithm #49998" };
+  for (const [meetup, org] of Object.entries(orgs)) for (const { id: kid } of KIDS) {
+    const text = writeBackstory(answered(meetup, kid), { ...setup, meetup, org });
+    assert.ok(text.includes(org), `${meetup}/${kid}`);
+  }
 });

@@ -2,13 +2,13 @@
 // time a room is created, before anything else. Jason (2026-11-30): locked
 // once confirmed; the last screen shows every answer and asks "Is this
 // correct?".
-import { BACKSTORY_MODES, MEETUPS, newSetup, cleanSetup, setupError, startingGearItems, SETUP_LIMITS } from "../engine/roomsetup.js";
+import { BACKSTORY_MODES, MEETUPS, newSetup, cleanSetup, setupError, startingGearItems, SETUP_LIMITS, ORG_QUESTION, ORG_EXAMPLE } from "../engine/roomsetup.js";
 import { PLAYABLE_RACES } from "../engine/creation.js";
-import { nameChoices, timeLabel } from "../engine/backstory.js";
+import { nameChoices, timeLabel, ORG_SUGGESTIONS } from "../engine/backstory.js";
 import { MONTHS } from "../engine/playclock.js";
 import { escapeHtml } from "./history.js";
 
-const PAGES = ["Story", "Races", "Meeting", "Recruiter", "Session 1", "Gear", "Bonuses", "Review"];
+const PAGES = ["Story", "Races", "Meeting", "Names", "Session 1", "Gear", "Bonuses", "Review"];
 const usesStory = (d) => d.backstory !== "unused";
 // Pages skipped when there are no backstory questions.
 const skipped = (d, i) => !usesStory(d) && (i === 2 || i === 3);
@@ -23,6 +23,7 @@ const fmtDate = (iso) => { const [y, m, d] = iso.split("-").map(Number); return 
 function pageError(d, page) {
   if (page === 1 && !d.races.length) return "Allow at least one Race.";
   if (page === 2 && !d.meetup) return "Choose how the party meets.";
+  if (page === 3 && !d.org) return ORG_QUESTION[d.meetup];
   if (page === 3 && !d.recruiter) return d.meetup === "kizmet" ? "Name the app's AI." : "Name the recruiter.";
   if (page === 4 && usesStory(d) && !d.location) return "Where is the first meeting?";
   return null;
@@ -36,6 +37,7 @@ function reviewRows(d) {
   ];
   if (usesStory(d)) {
     rows.push(["How the party meets", meetupOf(d.meetup)?.label || "", 2]);
+    rows.push([{ debt: "The extraction program", blackmarket: "The rogue Vector group", agency: "The recruitment agency", corporate: "The corporation", kizmet: "The AI's source" }[d.meetup], d.org, 3]);
     rows.push([d.meetup === "kizmet" ? "The app's AI" : "The recruiter", d.recruiter, 3]);
   }
   rows.push(["First meeting", `${d.location ? `${d.location}, ` : ""}${fmtDate(d.date)} at ${timeLabel(d.time)}`, 4]);
@@ -70,7 +72,10 @@ export function setupHTML(ui) {
   } else if (p === 3) {
     const ai = d.meetup === "kizmet";
     s.names ||= nameChoices(d.meetup);
-    body = `<h1>${ai ? "Name the app's AI" : "Name the recruiter"}</h1>
+    body = `<h1>${escapeHtml(ORG_QUESTION[d.meetup].replace(/\.$/, ""))}</h1>
+      <div class="su-names">${(ORG_SUGGESTIONS[d.meetup] || []).map((n) => `<button type="button" class="choice ${d.org === n ? "on" : ""}" data-su-org="${escapeHtml(n)}">${escapeHtml(n)}</button>`).join("")}</div>
+      <label class="field">Or type a name<input data-su-text="org" maxlength="${SETUP_LIMITS.text}" value="${escapeHtml(d.org)}" placeholder="${escapeHtml(ORG_EXAMPLE[d.meetup] || "")}"></label>
+      <h1 style="margin-top:22px">${ai ? "Name the app's AI" : "Name the recruiter"}</h1>
       <p class="fine">${ai ? "The Network's AI that brings everyone in." : "The NPC who brings everyone together."} Pick one, roll for more, or type your own.</p>
       <div class="su-names">${s.names.map((n) => `<button type="button" class="choice ${d.recruiter === n ? "on" : ""}" data-su-name="${escapeHtml(n)}">${escapeHtml(n)}</button>`).join("")}
         <button type="button" class="mini-btn" data-su-reroll>🎲 6 more</button></div>
@@ -146,14 +151,17 @@ export function bindSetup(root, ui, { render }) {
     const id = b.dataset.suMeetup;
     // A different start needs a name from its own list (people vs AIs).
     if (d.meetup !== id && (d.meetup === "kizmet") !== (id === "kizmet")) { d.recruiter = ""; s.names = null; }
+    if (d.meetup !== id) d.org = "";
     d.meetup = id;
     redraw();
   }));
   root.querySelectorAll("[data-su-name]").forEach((b) => b.addEventListener("click", () => { d.recruiter = b.dataset.suName; redraw(); }));
+  root.querySelectorAll("[data-su-org]").forEach((b) => b.addEventListener("click", () => { d.org = b.dataset.suOrg; redraw(); }));
   root.querySelector("[data-su-reroll]")?.addEventListener("click", () => { s.names = nameChoices(d.meetup); redraw(); });
   root.querySelectorAll("[data-su-text]").forEach((input) => input.addEventListener("input", () => {
     d[input.dataset.suText] = input.value.replace(/[<>]/g, "").slice(0, SETUP_LIMITS.text).trimStart();
     root.querySelectorAll("[data-su-name]").forEach((b) => b.classList.toggle("on", b.dataset.suName === d.recruiter));
+    root.querySelectorAll("[data-su-org]").forEach((b) => b.classList.toggle("on", b.dataset.suOrg === d.org));
     refreshNext();
   }));
   const setDate = () => {

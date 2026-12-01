@@ -32,7 +32,7 @@ export const LORE = {
   vector: "A Vector: someone the Network can't predict well. To its algorithms, an anomaly.",
   debtPrison: "Debt Prison: owing money is a crime. A negative balance means corporate prison, unless you lease yourself out as unpaid labour.",
   labourLease: "A labour lease: working for a corporation without pay to clear a debt, one month for every 1,000 Karma owed.",
-  lifeleace: "Lifeleace: the health company that patches you up, and then owns a piece of you until the bill is paid.",
+  lifeleace: "LifeLease: the health company that patches you up, and then owns a piece of you until the bill is paid.",
 };
 const opts = (list) => list.map(([id, label, lore]) => ({ id, label, ...(lore ? { lore } : {}) }));
 export const SEXES = ["Male", "Female", "Other"];
@@ -359,6 +359,8 @@ function howText(a, setup) {
   const seed = a.seed || 1;
   const at = (months, weeks = 0, slot = 0) => before(S, { months, weeks }, seed, slot);
   const R = setup.recruiter || "the recruiter";
+  // The organization behind it (Jason, 2026-11-30): the GM names it.
+  const O = setup.org || ORG_FALLBACK[setup.meetup] || "them";
   const meet = `${setup.location || "the meeting place"} on ${fmtDate(S)} at ${timeLabel(setup.time)}`;
   const k = a.kid;
   if (setup.meetup === "debt") {
@@ -368,7 +370,7 @@ function howText(a, setup) {
       const doing = { roofs: "running rooftops", dare: "a dare", race: "a street race", climb: "climbing something you shouldn't have" }[a.f2] || "something stupid";
       const first = a.f1 === "papercut"
         ? `On ${at(7, 0, 1)}, you went to a doctor about a nasty papercut you got during ${doing}. In and out, a bill for 63 Karma, attached to a brand-new credit card you never asked for. No biggie. You'd pay it that night.`
-        : `On ${at(7, 0, 1)}, you ${broke || "got hurt"} during ${doing}. Lifeleace patched you up in twenty minutes and sent you home with a bill for 285 Karma, attached to a brand-new credit card you never asked for. No biggie. You'd pay it that night.`;
+        : `On ${at(7, 0, 1)}, you ${broke || "got hurt"} during ${doing}. LifeLease patched you up in twenty minutes and sent you home with a bill for 285 Karma, attached to a brand-new credit card you never asked for. No biggie. You'd pay it that night.`;
       const owed = a.f1 === "papercut" ? 74 : 315;
       start = [first,
         `Except the payment app wouldn't let you log in. Their customer line played the same four bars of music for three hours, then hung up. Two weeks later, interest had made it ${owed} Karma. So on ${at(6, 0, 2)} you drove 45 miles to their office and paid every last Karma in person. The receipt said PAID.`,
@@ -391,7 +393,7 @@ function howText(a, setup) {
     return [...start,
       `You fought it as long as you could. On ${at(2, 0, 4)}, a judge who never looked up from his screen gave you a choice: corporate prison, or lease yourself out as free labour, one month for every 1,000 Karma you owed. You did the maths. It came to about 5 years.`,
       `So you worked without pay at ${place} for a company that listed you as a supply cost. The work was hard on your body, and the hospital bills started piling up again.`,
-      `Then, on ${at(0, 2, 5)}, ${R} found you. They offered you a way out: the Debt Prison Freedom Program for Vectors. You'd never heard of it. You didn't care. All you had to do was be at ${meet}.`];
+      `Then, on ${at(0, 2, 5)}, ${R} found you. They offered you a way out through ${O}, a Debt Prison Freedom Program for Vectors. You'd never heard of it. You didn't care. All you had to do was be at ${meet}.`];
   }
   if (setup.meetup === "blackmarket") {
     let start;
@@ -405,27 +407,27 @@ function howText(a, setup) {
       const how = { score: `On ${at(0, 3, 1)}, a stranger told you your Vector Score to the decimal, a day before the Network did.`, followed: `On ${at(0, 3, 1)}, the stranger you'd seen on three different trains sat down beside you.`, inbox: `On ${at(0, 3, 1)}, a message appeared in your Network inbox, from someone who knew things about you that you didn't.` }[a.f1] || "";
       start = `You'd felt watched for weeks. You were right. ${how} They called themselves ${R}.`;
     }
-    return [start, `${R} didn't do small talk. A Vector Squad was forming, off the books and off the Network, and you were on the list. Be at ${meet}. Come alone. Tell no one.`];
+    return [start, `${R} didn't do small talk. ${O} was putting together a Vector Squad, off the books and off the Network, and you were on the list. Be at ${meet}. Come alone. Tell no one.`];
   }
   if (setup.meetup === "agency") {
     const start = {
-      adventuresome: `On ${at(1, 0, 1)}, a listing popped up on a job board: VECTORS WANTED. HAZARD PAY. Nobody else in the queue would touch it. You signed before the page finished loading.`,
-      oddball: `On ${at(2, 0, 1)} you took an aptitude test for a job you didn't even want. Your answers were so strange that the system flagged them. On ${at(1, 0, 2)}, the agency called.`,
-      popular: `A friend at the agency put your name forward. On ${at(1, 0, 1)}, a recruiter with a very good smile asked whether you'd ever wondered why you were different.`,
-      quiet: `On ${at(1, 0, 1)}, you applied for a desk job: filing, no customers, nobody bothering you. The screening took four hours. When it was over, they told you that you were a Vector.`,
+      adventuresome: `On ${at(1, 0, 1)}, a listing from ${O} popped up on a job board: VECTORS WANTED. HAZARD PAY. Nobody else in the queue would touch it. You signed before the page finished loading.`,
+      oddball: `On ${at(2, 0, 1)} you took an aptitude test for a job you didn't even want. Your answers were so strange that the system flagged them. On ${at(1, 0, 2)}, ${O} called.`,
+      popular: `A friend at ${O} put your name forward. On ${at(1, 0, 1)}, a recruiter with a very good smile asked whether you'd ever wondered why you were different.`,
+      quiet: `On ${at(1, 0, 1)}, you applied for a desk job: filing, no customers, nobody bothering you. The screening, run by ${O}, took four hours. When it was over, they told you that you were a Vector.`,
     }[k];
     const promise = { pay: "steady pay, the first in years", score: "a clean Vector Score", protection: "protection", answers: "answers about what you are" }[a.f1] || "a future";
     return [start, `They promised you ${promise}. ${R} would explain everything at ${meet}.`];
   }
   if (setup.meetup === "corporate") {
     const start = {
-      adventuresome: `You'd heard rumours about a department that didn't officially exist. On ${at(1, 2, 1)}, you talked your way past two receptionists and a security guard and into its trial.`,
-      oddball: `On ${at(2, 0, 1)}, your Vector Score did something it wasn't supposed to: it went up, then sideways. A corporation noticed before you did.`,
-      popular: `On ${at(1, 2, 1)}, a headhunter who'd been following your career for years finally made you an offer.`,
-      quiet: `Years ago, you signed an employment contract without reading page 41. On ${at(1, 2, 1)}, someone else read it and found the clause about "special projects".`,
+      adventuresome: `You'd heard rumours about a department at ${O} that didn't officially exist. On ${at(1, 2, 1)}, you talked your way past two receptionists and a security guard and into its trial.`,
+      oddball: `On ${at(2, 0, 1)}, your Vector Score did something it wasn't supposed to: it went up, then sideways. ${O} noticed before you did.`,
+      popular: `On ${at(1, 2, 1)}, a headhunter from ${O}, who'd been following your career for years, finally made you an offer.`,
+      quiet: `Years ago, you signed an employment contract with ${O} without reading page 41. On ${at(1, 2, 1)}, someone else read it and found the clause about "special projects".`,
     }[k];
     const yes = { money: "The money was obscene.", debt: "They said they'd clear your debt, all of it.", curious: "You had to know what they wanted with you.", noask: "Saying no wasn't really on the form." }[a.f1] || "";
-    return [start, `${yes} ${R} would brief you at ${meet}.`];
+    return [start, `${yes} ${O} was starting a new Vector division, and ${R} would brief you at ${meet}.`];
   }
   if (setup.meetup === "kizmet") {
     const start = {
@@ -435,7 +437,7 @@ function howText(a, setup) {
       quiet: `You barely used the Network. On ${at(1, 0, 1)}, it booked you an appointment anyway. You hadn't asked. ${R} said you'd be glad you went.`,
     }[k];
     const did = { went: "You went straight away.", ignored: "You ignored it. It came again, every hour, until you didn't.", told: "You told no one.", asked: "You asked a friend, who said it was a scam. It wasn't." }[a.f1] || "";
-    return [start, `${did} ${R} gave you a place and a time: ${meet}. A long-term algorithm, it said. You'd understand later.`];
+    return [start, `${did} ${R} gave you a place and a time: ${meet}. You'd been chosen by ${O}, a long-term algorithm, it said. You'd understand later.`];
   }
   return [];
 }
@@ -464,6 +466,15 @@ export const RECRUITER_NAMES = [
   "Tamsin Rourke", "Rafael Iqbal", "Odette Vance", "Cyrus Holloway", "Greta Szabo", "Felix Amari",
 ];
 export const AI_NAMES = ["ORACLE-7", "Kiz", "Lumen", "HALCYON", "Mother Algorithm", "Nudge", "Serendip", "VECTRA", "Tally", "Echo Prime", "Concierge", "Wisp", "Destiny.exe", "ATLAS-9", "Hearth"];
+// The organization (Jason's examples first). Shown as suggestions; the GM can type their own.
+export const ORG_SUGGESTIONS = {
+  debt: ["Jail Break", "Corporate Transfer", "Clean Slate Initiative", "Second Chance Program", "Parole Vector"],
+  blackmarket: ["Underground Hackers", "The Static", "Null Set", "Ghost Protocol", "The Off-Grid"],
+  agency: ["Vector Finders", "Anomaly Staffing", "OutlierWorks", "Talent Unbound", "PrimeHire"],
+  corporate: ["Cart Mart", "LifeLease", "Paramedia", "Simpology"],
+  kizmet: ["Algorithm #49998", "Project Kismet", "Subroutine 7", "The Long Count"],
+};
+const ORG_FALLBACK = { debt: "a Debt Prison Freedom Program", blackmarket: "someone", agency: "the agency", corporate: "a corporation", kizmet: "the algorithm" };
 export function nameChoices(meetup, count = 6, random = Math.random) {
   const pool = [...(meetup === "kizmet" ? AI_NAMES : RECRUITER_NAMES)];
   for (let i = pool.length - 1; i > 0; i -= 1) { const j = Math.floor(random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
