@@ -3728,3 +3728,7 @@ Jason's design. Claude Code's assumptions (not yet confirmed) are marked *.
 - *Your attacks can go at anyone in reach, not only the attacker who missed.
 - *During the freeze you can do anything except move (for example swap weapons, then attack again).
 - *You always get the choice: "Keep Guarding" turns the Counterattack down and Guard Up carries on.
+- **Freeze effect (Jason, inspired by Bayonetta's perfect-dodge slow-down):** when the 3 s freeze
+  starts, two slow, deep clock ticks play with a descending boom, and the battle map loses about 70%
+  of its colour, except the counterattacker, who stays in full colour. *Colour comes back when the
+  freeze ends. *The sounds are made in code by `ui/sound.js` (our own, not copied from the game).
