@@ -3510,3 +3510,5 @@ first used them on that device.
 - **Who raised you?** gains **A corporation** and **A lab** (Jason, 2026-11-30: "Raised by Corporation,
   Raised in a Lab"). The corporation's HR picks the name from an approved list; the lab calls you
   "Subject ###" until someone writes your name on your file.
+- **Then things got rough** gains **Homeless** and **I did what I had to do to survive…** (Jason,
+  2026-11-30), each with its own story line and Skill suggestions.

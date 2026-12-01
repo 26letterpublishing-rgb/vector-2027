@@ -55,7 +55,7 @@ export const JOB_END = {
   fired: opts([["score", "Your Vector Score dropped", "vectorScore"], ["automation", "Replaced by automation"], ["boss", "You told the boss what you really thought"], ["blame", "Something went missing and you got the blame"]]),
   quit: opts([["burnout", "Burned out"], ["unpaid", "The pay never came"], ["better", "Something better came along"], ["hurt", "Got hurt on the job"]]),
 };
-export const ROUGH = opts([["couch", "Couch-surfing"], ["car", "Living in your car"], ["collectors", "Collectors at the door"], ["crowd", "A bad crowd"], ["loss", "Losing someone close"]]);
+export const ROUGH = opts([["couch", "Couch-surfing"], ["car", "Living in your car"], ["collectors", "Collectors at the door"], ["crowd", "A bad crowd"], ["loss", "Losing someone close"], ["homeless", "Homeless"], ["survive", "I did what I had to do to survive…"]]);
 
 // ---- Skills: suggestions for each question, and a job for the story ----
 const KID_SKILLS = {
@@ -80,6 +80,8 @@ const ROUGH_SKILLS = {
   collectors: ["Stealth", "Incognito", "Deceive", "Dodge", "Mathematics"],
   crowd: ["Thievery", "Intimidate", "Melee", "Firearms", "Gambling"],
   loss: ["Medical", "Psychology", "Self-Control", "Resilience"],
+  homeless: ["Resilience", "Awareness", "Navigate", "Animal Ken", "Stealth"],
+  survive: ["Thievery", "Deceive", "Intimidate", "Melee", "Incognito"],
 };
 const HOBBY_SKILLS = ["Creativity", "Gambling", "Animal Ken", "Athletics", "Disguise", "Technology"];
 
@@ -353,6 +355,8 @@ function adultText(a) {
     collectors: "Then came the rough years. The collectors learned your knock and you learned to stop answering.",
     crowd: "Then came the rough years. You fell in with people who solved problems in ways you didn't ask about.",
     loss: "Then came the rough years. You lost someone close, and for a long time, you lost yourself too.",
+    homeless: "Then came the rough years. For a while you had no address at all, just a bag, a coat, and a list of doorways that stayed dry when it rained.",
+    survive: "Then came the rough years. You did what you had to do to survive, and some of it you still don't talk about.",
   }[a.rough] || "";
   return `${rough} What got you through was ${a.skill3}. As ${jobFor(a.skill3)}, it still keeps the rent paid, mostly. And when there was time for nothing else, there was ${a.skill4}.`;
 }
