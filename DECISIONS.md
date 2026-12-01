@@ -3635,3 +3635,9 @@ aim bubble, 🤖 in the Mech hint, 💥 in the explosion roll title.
   Enlarged with every pixel kept sharp to 512 (`../Marketplace Art/frag-grenade.png`; Codex's old one
   kept as `frag-grenade-old.png`) and 256 (`public/assets/items/`). It's the Frag Grenade's picture in
   Cart Mart and on the combat map; the other grenade types keep their own.
+- **All grenades share the frag's look** (Jason, 2026-12-01: "Can you recolor the grenade for the other
+  'grenades'? The image gen flagged a flashbang"): the other seven are Jason's frag grenade with the
+  olive body repainted in their Cart Mart colour, shading and dark outline kept (the grey top, the pin
+  and the cyan light unchanged): Impact red, Incendiary orange, Flashbang white, Cluster black,
+  Concussion navy, Smoke grey, Sticky Bomb green. Codex's pictures are kept as `<id>-old.png` in
+  `../Marketplace Art/`. Flashbang (white) and Smoke (grey) are the closest pair.
