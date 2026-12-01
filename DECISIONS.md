@@ -3696,3 +3696,14 @@ things in hands and shoulders, or special non-holstered weapons like the Katana.
   looter's **inventory** (not equipped), as Jason said; they keep them after the fight, like a grabbed
   spear.
 - Map: "PICKED UP!", "PUT DOWN" and "LOOTED!" pop up.
+
+## 2026-12-01 — Guard Up (Defend), rules agreed, not built yet
+Jason's idea, then his answers to Claude Code's questions. Jason: don't code it until he says.
+- **Guard Up** is an Ability that unlocks a new combat action at **Dodge 3**.
+- **Preparation 0.1 s, Execution 5 s, Recovery 0.** These are fixed: Attribute/Skill speed
+  (the 235-point rule) doesn't shorten them.
+- During Execution you add **(Dodge × 2) + 3** to your defense score. It stays full for 1 s, then
+  drops by 1 every 0.5 s, and it ends when the 5 s Execution ends.
+- You can't do anything else during those 5 s (no moving, no attacking).
+- It boosts **every** defense roll.
+- Being knocked down, pushed back or Detained ends it early.
