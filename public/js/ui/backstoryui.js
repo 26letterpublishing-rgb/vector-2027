@@ -12,6 +12,7 @@ import { SKILL_TEXT, skillFamily } from "../engine/creation.js";
 import { ATTRIBUTE_COLORS } from "./attrcolors.js";
 import { MONTHS } from "../engine/playclock.js";
 import { escapeHtml } from "./history.js";
+import { sound } from "./sound.js";
 
 const CHAPTER = { who: "Who you are", family: "Childhood", kid: "Childhood", lost: "Losing touch", young: "Young adult", adult: "The rough years", how: "How you got here", preview: "Your story" };
 
@@ -123,12 +124,14 @@ export function bindStory(root, w, { onChange, onSkill }) {
   const a = w.answers;
   root.querySelectorAll("[data-bs-pick]").forEach((b) => b.addEventListener("click", () => {
     const key = b.dataset.bsPick;
+    sound.answerPick();
     a[key] = b.dataset.value;
     if (key === "jobEnd") a.jobWhy = null;
     if (key === "kid") { a.f1 = null; a.f2 = null; }
     onChange(true);
   }));
   root.querySelectorAll("[data-bs-yn]").forEach((b) => b.addEventListener("click", () => {
+    sound.answerPick();
     a[b.dataset.bsYn] = b.dataset.value === "true";
     if (a.mother || a.father) a.raisedBy = null;
     else { a.lostAge = null; a.lostWhy = null; }
@@ -150,6 +153,7 @@ export function bindStory(root, w, { onChange, onSkill }) {
   }));
   root.querySelector("[data-bs-never]")?.addEventListener("click", () => {
     w.lostNever = !w.lostNever;
+    if (w.lostNever) sound.answerPick(); else sound.answerUndo();
     a.lostAge = null;
     a.lostWhy = null;
     onChange(true);
@@ -159,6 +163,7 @@ export function bindStory(root, w, { onChange, onSkill }) {
     let day = Number(root.querySelector('[data-bs-bday="day"]').value) || null;
     if (month && day) day = Math.min(day, [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]);
     a.birthday = { month, day };
+    sound.answerPick();
     onChange(true);
   };
   root.querySelectorAll("[data-bs-bday]").forEach((s) => s.addEventListener("change", bday));
@@ -166,7 +171,8 @@ export function bindStory(root, w, { onChange, onSkill }) {
     const n = Number(b.dataset.bsSkill);
     const key = `skill${n}`;
     const s = b.dataset.value;
-    if (a[key] === s) { a[key] = null; onChange(true); return; }
+    if (a[key] === s) { sound.answerUndo(); a[key] = null; onChange(true); return; }
+    sound.skillPick();
     const before = [a.skill1, a.skill2, a.skill3, a.skill4].filter(Boolean).filter((x) => x !== a[key]);
     a[key] = s;
     onChange(true);

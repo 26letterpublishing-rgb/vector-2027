@@ -3560,3 +3560,10 @@ Jason: "I want lot's of 'Next's but I don't want multiple buttons ... for 95% of
   before the "kind of kid" was answered crashed. The story now skips parts that aren't answered yet,
   and the preview is only written when it's on screen. Also: a half-made character is tied to its
   room, so joining a different room starts creation fresh.
+- **No flash on answers** (Jason, 2026-11-30: "each time you click an answer, the screen does this
+  quick flash like it's reloading"): the menu's fade-in only plays when you arrive on a new screen, not
+  when the same screen redraws after an answer.
+- **Answer sounds** (Jason: "add sounds when answers are clicked"), in character creation and the GM
+  setup: two quick rising notes for an answer, three for a Skill, one low note for taking an answer
+  back (or unticking), and the usual click for Next and Back (`answerPick`, `skillPick`, `answerUndo`,
+  `nextClick` in `ui/sound.js`).

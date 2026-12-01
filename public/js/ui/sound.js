@@ -44,6 +44,7 @@ class SoundBoard {
     // - The iPhone's Ring/Silent switch mutes web sound by default. Ask for
     //   "playback" sound like a video (navigator.audioSession, Safari 17+);
     //   on older iOS, a silent looping <audio> does the same.
+    if (typeof window === "undefined") return; // tests (no browser)
     const unlock = () => this.unlock();
     for (const type of ["pointerdown", "pointerup", "touchstart", "touchend", "click", "keydown"]) window.addEventListener(type, unlock, { passive: true, capture: true });
     document.addEventListener("visibilitychange", () => {
@@ -385,6 +386,29 @@ class SoundBoard {
   uiTick() { this.uiTone(2600, 0.03, 0.035, "sine", 1900); }       // changing tabs
   uiClick() { this.uiTone(1200, 0.045, 0.04, "triangle", 900); }   // any other button
   uiToggle(on) { this.uiTone(on ? 880 : 620, 0.06, 0.035, "sine", on ? 1180 : 460); } // a switch
+
+  // An answer picked (character creation, campaign setup): two quick
+  // rising notes. A Skill gets three. Taking an answer back: one low note.
+  answerPick() {
+    this.unlock();
+    if (!this.ready()) return;
+    this.scheduleTone(784, 0, 0.06, 0.03, "triangle");
+    this.scheduleTone(1175, 0.05, 0.08, 0.03, "triangle");
+  }
+  skillPick() {
+    this.unlock();
+    if (!this.ready()) return;
+    [784, 988, 1319].forEach((f, i) => this.scheduleTone(f, i * 0.05, 0.08, 0.03, "triangle"));
+  }
+  answerUndo() {
+    this.unlock();
+    if (!this.ready()) return;
+    this.scheduleTone(523, 0, 0.07, 0.025, "triangle");
+  }
+  nextClick() {
+    this.unlock();
+    this.uiClick();
+  }
 
   // Small UI blip (a choice confirmed).
   blip(pitch = 880) {

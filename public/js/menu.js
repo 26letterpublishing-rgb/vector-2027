@@ -88,6 +88,10 @@ function render() {
   const keep = active?.dataset?.keep ? { key: active.dataset.keep, start: active.selectionStart, end: active.selectionEnd, scroll: active.scrollTop } : null;
   document.querySelectorAll("body > .qc-dock").forEach((n) => n.remove()); // the GM's Quick Check panel (gmstory.js)
   root.innerHTML = html;
+  // The same screen redrawn (an answer picked): no fade-in replay.
+  const screenKey = [ui.screen, ui.inSetup ? `setup${ui.setup?.page}` : ui.gm?.tab, ui.wizard.step, ui.wizard.storyPage, ui.wizard.mode, Boolean(ui.guest?.character)].join("|");
+  if (screenKey === ui.lastScreenKey) root.querySelectorAll(".fade-in").forEach((el) => el.classList.remove("fade-in"));
+  ui.lastScreenKey = screenKey;
   bind();
   if (keep) {
     const el = root.querySelector(`[data-keep="${keep.key}"]`);
@@ -811,10 +815,11 @@ function bind() {
     if (label) label.textContent = w.name || "Your character";
   });
   root.querySelectorAll("[data-sprite]").forEach((b) => b.addEventListener("click", () => {
+    sound.answerPick();
     w.sprite = b.dataset.sprite;
     const y = window.scrollY; render(); window.scrollTo({ top: y });
   }));
-  root.querySelectorAll("[data-color]").forEach((b) => b.addEventListener("click", () => { w.color = b.dataset.color; render(); }));
+  root.querySelectorAll("[data-color]").forEach((b) => b.addEventListener("click", () => { sound.answerPick(); w.color = b.dataset.color; render(); }));
   $("wColor")?.addEventListener("input", (e) => {
     w.color = e.target.value;
     // Live preview without rebuilding the form (keeps the picker open).
@@ -822,8 +827,8 @@ function bind() {
     root.querySelectorAll(".swatch").forEach((n) => n.classList.toggle("on", n.classList.contains("custom")));
   });
   $("wColor")?.addEventListener("change", () => render());
-  root.querySelectorAll("[data-race]").forEach((b) => b.addEventListener("click", () => { w.race = b.dataset.race; render(); }));
-  root.querySelectorAll("[data-class]").forEach((b) => b.addEventListener("click", () => { w.className = b.dataset.class; render(); }));
+  root.querySelectorAll("[data-race]").forEach((b) => b.addEventListener("click", () => { sound.answerPick(); w.race = b.dataset.race; render(); }));
+  root.querySelectorAll("[data-class]").forEach((b) => b.addEventListener("click", () => { sound.answerPick(); w.className = b.dataset.class; render(); }));
   root.querySelectorAll("[data-skill]").forEach((b) => b.addEventListener("click", () => {
     const s = b.dataset.skill;
     const i = w.skills.indexOf(s);
@@ -851,6 +856,7 @@ function bind() {
   root.querySelectorAll("[data-wiz]").forEach((b) => b.addEventListener("click", () => {
     const what = b.dataset.wiz;
     ui.message = "";
+    if ((what === "next" && !stepError()) || what === "back") sound.nextClick();
     if (what === "next" && !stepError()) {
       if (stepId() === "story" && w.storyPage < storyCount(w, roomSetup()) - 1) w.storyPage += 1;
       else { w.step += 1; w.maxStep = Math.max(w.maxStep || 0, w.step); }

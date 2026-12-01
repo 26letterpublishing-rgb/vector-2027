@@ -7,6 +7,7 @@ import { PLAYABLE_RACES } from "../engine/creation.js";
 import { nameChoices, timeLabel, ORG_SUGGESTIONS } from "../engine/backstory.js";
 import { MONTHS } from "../engine/playclock.js";
 import { escapeHtml } from "./history.js";
+import { sound } from "./sound.js";
 
 // One question per screen (Jason, 2026-11-30: "one question, next, repeat").
 const PAGES = ["story", "races", "meetup", "org", "recruiter", "place", "date", "karma", "gear", "xp", "reverence", "review"];
@@ -158,22 +159,24 @@ export function bindSetup(root, ui, { render }) {
     window.scrollTo({ top: 0 });
   };
   const refreshNext = () => { const b = root.querySelector("[data-su-next]"); if (b) b.disabled = Boolean(pageError(d, s.page)); };
-  root.querySelectorAll("[data-su-mode]").forEach((b) => b.addEventListener("click", () => { d.backstory = b.dataset.suMode; redraw(); }));
+  root.querySelectorAll("[data-su-mode]").forEach((b) => b.addEventListener("click", () => { sound.answerPick(); d.backstory = b.dataset.suMode; redraw(); }));
   root.querySelectorAll("[data-su-race]").forEach((b) => b.addEventListener("click", () => {
     const r = b.dataset.suRace;
+    if (d.races.includes(r)) sound.answerUndo(); else sound.answerPick();
     d.races = d.races.includes(r) ? d.races.filter((x) => x !== r) : PLAYABLE_RACES.filter((x) => x === r || d.races.includes(x));
     redraw();
   }));
   root.querySelectorAll("[data-su-meetup]").forEach((b) => b.addEventListener("click", () => {
     const id = b.dataset.suMeetup;
+    sound.answerPick();
     // A different start needs a name from its own list (people vs AIs).
     if (d.meetup !== id && (d.meetup === "kizmet") !== (id === "kizmet")) { d.recruiter = ""; s.names = null; }
     if (d.meetup !== id) d.org = "";
     d.meetup = id;
     redraw();
   }));
-  root.querySelectorAll("[data-su-name]").forEach((b) => b.addEventListener("click", () => { d.recruiter = b.dataset.suName; redraw(); }));
-  root.querySelectorAll("[data-su-org]").forEach((b) => b.addEventListener("click", () => { d.org = b.dataset.suOrg; redraw(); }));
+  root.querySelectorAll("[data-su-name]").forEach((b) => b.addEventListener("click", () => { sound.answerPick(); d.recruiter = b.dataset.suName; redraw(); }));
+  root.querySelectorAll("[data-su-org]").forEach((b) => b.addEventListener("click", () => { sound.answerPick(); d.org = b.dataset.suOrg; redraw(); }));
   root.querySelector("[data-su-reroll]")?.addEventListener("click", () => { s.names = nameChoices(d.meetup); redraw(); });
   root.querySelectorAll("[data-su-text]").forEach((input) => input.addEventListener("input", () => {
     d[input.dataset.suText] = input.value.replace(/[<>]/g, "").slice(0, SETUP_LIMITS.text).trimStart();
@@ -198,6 +201,7 @@ export function bindSetup(root, ui, { render }) {
   root.querySelectorAll("[data-su-num]").forEach((input) => input.addEventListener("change", () => { input.value = d[input.dataset.suNum]; }));
   root.querySelectorAll("[data-su-gear]").forEach((box) => box.addEventListener("change", () => {
     const id = box.dataset.suGear;
+    if (box.checked) sound.answerPick(); else sound.answerUndo();
     d.gear = box.checked ? [...new Set([...d.gear, id])] : d.gear.filter((x) => x !== id);
     const sum = box.closest("details")?.querySelector("summary");
     if (sum) {
@@ -206,8 +210,8 @@ export function bindSetup(root, ui, { render }) {
     }
   }));
   root.querySelectorAll("[data-su-goto]").forEach((b) => b.addEventListener("click", () => { s.page = Number(b.dataset.suGoto); render(); window.scrollTo({ top: 0 }); }));
-  root.querySelector("[data-su-next]")?.addEventListener("click", () => { if (!pageError(d, s.page)) step(1); });
-  root.querySelector("[data-su-back]")?.addEventListener("click", () => step(-1));
+  root.querySelector("[data-su-next]")?.addEventListener("click", () => { if (!pageError(d, s.page)) { sound.nextClick(); step(1); } });
+  root.querySelector("[data-su-back]")?.addEventListener("click", () => { sound.nextClick(); step(-1); });
   root.querySelector("[data-su-confirm]")?.addEventListener("click", () => {
     const error = ui.host.confirmSetup(d);
     if (error) { s.message = error; render(); return; }
