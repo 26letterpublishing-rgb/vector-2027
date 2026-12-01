@@ -3845,5 +3845,6 @@ Jason: "before you code anything wait for my approval."
   slightly darker green** instead. Text is never red. This is a Black Market-only exception to "red is reserved for game-wide pauses".
 - **Start screen (Jason):** nonsense text types out line by line, with the red-eyed skull drawn
   among ASCII noise. The last line reads "access available transactions Y/N?" with a bold **Y**.
-  Tapping the Y opens the list of items for sale. Mockup:
+  Tapping the Y opens the list of items for sale. The skull is drawn as true square pixels, exactly
+  like the pixel art, centred between two columns of ASCII noise (Jason: "Lock it in"). Mockup:
   `03 Other Resources/Black Market Art/black-market-boot.html`.
