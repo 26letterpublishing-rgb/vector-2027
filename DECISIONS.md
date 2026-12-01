@@ -3699,7 +3699,9 @@ things in hands and shoulders, or special non-holstered weapons like the Katana.
 
 ## 2026-12-01 — Guard Up (Defend), rules agreed, not built yet
 Jason's idea, then his answers to Claude Code's questions. Jason: don't code it until he says.
-- **Guard Up** is an Ability that unlocks a new combat action at **Dodge 3**.
+- **Guard Up** is an Ability (a new combat action) in the **Milestone lottery**, with no
+  requirement (Jason dropped the Dodge 3 unlock): **32 balls** at the first Milestone, **−2 balls
+  per Milestone after that**, never below **6** (32, 30, 28 … reaching 6 at Milestone 14).
 - **Preparation 0.1 s, Execution 5 s, Recovery 0.** These are fixed: Attribute/Skill speed
   (the 235-point rule) doesn't shorten them.
 - During Execution you add **(Dodge × 2) + 3** to your defense score. It stays full for 1 s, then
