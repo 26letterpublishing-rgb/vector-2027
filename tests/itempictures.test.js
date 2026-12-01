@@ -1,3 +1,4 @@
+import fs from "node:fs";
 // Marketplace Art (2026-11-30): every listed picture exists and belongs to a
 // Cart Mart item; items without one keep their drawn picture.
 import { test } from "node:test";
@@ -17,9 +18,11 @@ test("every listed picture is a file and a Cart Mart item", () => {
 
 test("a picture shows as an image; a missing one keeps the drawing", () => {
   const glock = CATALOG.find((i) => i.art === "my-first-glock");
-  const rocket = CATALOG.find((i) => i.art === "hushpuppy");
+  const rocket = CATALOG.find((i) => i.art === "brass-knuckles"); // still no picture
+  // The Hushpuppy (Jason's picture, 2026-12-01) is a file now.
+  assert.ok(ITEM_PICTURES.has("hushpuppy") && fs.existsSync(new URL("../public/assets/items/hushpuppy.png", import.meta.url)));
   assert.match(itemArt(glock, "Grey"), /<img class="cm-art cm-art-img" src="assets\/items\/my-first-glock\.png"/);
-  assert.ok(!ITEM_PICTURES.has("hushpuppy"));
+  assert.ok(!ITEM_PICTURES.has("brass-knuckles"));
   assert.match(itemArt(rocket), /^<svg/);
 });
 

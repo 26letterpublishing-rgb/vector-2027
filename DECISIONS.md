@@ -3592,3 +3592,11 @@ Codex made the five card pictures (`unlock-hold`, `unlock-tackle`, `unlock-prone
 `public/assets/icons/` and listed in `ICON_PNGS`, so the HOLD / TACKLE / PRONE / AIMING / INSIGHT
 UNLOCKED! cards show them, tinted in the card's colour. The line drawings stay only as a fallback.
 Every Ability and unlock card now has its 16-bit picture.
+
+## 2026-12-01 — Hushpuppy picture
+Jason supplied a picture for the Hushpuppy (a silenced pistol with cyan lights), as a 1536-wide WebP
+on white. It was cut out (white made transparent, including inside the trigger guard), cropped and
+fitted with the usual margin: 512 × 512 in `../Marketplace Art/hushpuppy.png` (the original kept as
+`hushpuppy-source.webp`) and 256 × 256 in `public/assets/items/`. Cart Mart tints its grey parts for
+each colour; the cyan and orange lights keep their colour. Brass Knuckles is now the only shop item
+without a picture.

@@ -108,6 +108,7 @@ export const ITEM_PICTURES = new Set([
   "homing-launcher",
   "hoodie",
   "hunting-rifle-3006",
+  "hushpuppy",
   "impact-grenade",
   "incendiary",
   "katana",
