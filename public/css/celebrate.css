@@ -312,3 +312,10 @@
 .tap-to-open b { color: #fff; }
 @keyframes tapPulse { 0%, 100% { box-shadow: 0 0 18px rgba(255, 207, 66, .35); } 50% { box-shadow: 0 0 34px rgba(255, 207, 66, .75); } }
 @media (prefers-reduced-motion: reduce) { .tap-to-open { animation: none; } }
+/* The red arrow over "Something new!" after a character is made (Jason's
+   explicit choice of red). */
+.tap-arrow { position: absolute; left: 50%; bottom: calc(100% + 6px); width: 34px; height: 48px; margin-left: -17px; pointer-events: none;
+  filter: drop-shadow(0 0 8px rgba(239, 68, 68, .85)); animation: tapArrow .9s ease-in-out infinite; }
+.tap-arrow svg { display: block; width: 100%; height: 100%; }
+@keyframes tapArrow { 0%, 100% { transform: translateY(-10px); } 50% { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .tap-arrow { animation: none; } }

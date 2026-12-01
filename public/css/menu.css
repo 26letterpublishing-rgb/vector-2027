@@ -523,3 +523,6 @@ body.embedded .screen-top .back-link { display: none; }
 }
 @keyframes bsAllSheen { 0% { background-position: 100% 0; } 14% { background-position: 0% 0; } 14.01%, 100% { background-position: 100% 0; } }
 @media (prefers-reduced-motion: reduce) { .bs-all:not([open]) summary .bs-all-text { animation: none; } }
+/* One question at a time: the Next under the open question. */
+.bs-step { scroll-margin-top: 16px; }
+.bs-step-next { margin: 14px 0 4px; width: 100%; align-items: center; text-align: center; }

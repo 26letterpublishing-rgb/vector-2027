@@ -32,7 +32,13 @@ function tapToOpen() {
   btn.type = "button";
   btn.className = "tap-to-open";
   btn.innerHTML = "🎉 <b>Something new!</b> Tap to open";
+  // Just after a character is made (Jason, 2026-11-30): a bouncing red arrow
+  // points at it, so nobody misses their first cards.
+  let fresh = false;
+  try { fresh = Boolean(sessionStorage.getItem("vector.newChar")); } catch { /* storage blocked */ }
+  if (fresh) btn.insertAdjacentHTML("beforeend", `<span class="tap-arrow" aria-hidden="true"><svg viewBox="0 0 40 56"><path d="M20 2v38M6 28l14 16 14-16" fill="none" stroke="#ef4444" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`);
   btn.addEventListener("click", async () => {
+    try { sessionStorage.removeItem("vector.newChar"); } catch { /* storage blocked */ }
     sound.unlock();
     try { await sound.ctx?.resume(); } catch { /* keep going without sound */ }
     btn.remove();

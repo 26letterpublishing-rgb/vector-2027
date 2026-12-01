@@ -3529,3 +3529,10 @@ future features).
   effect. Then repeat that every 10 seconds"): the closed "Every Skill" drop-downs in the backstory
   questions get a rainbow sweep across their words (1.4 s), first at 5 s, then every 10 s. Nothing
   else about them changed; it stops while a drop-down is open.
+- **One question at a time** (Jason, 2026-11-30): each backstory page opens with its first question;
+  once answered, a Next under it opens the next question below (and scrolls to it). Earlier answers
+  stay visible and changeable; the page's own Next waits for the last question.
+- **Red arrow at "Something new!"** (Jason, 2026-11-30): right after a character is made (either
+  creation style), a bouncing red arrow points at the "Something new! Tap to open" button on the home
+  screen until it's tapped. Red is Jason's explicit choice here (red is otherwise kept for game-wide
+  pauses).

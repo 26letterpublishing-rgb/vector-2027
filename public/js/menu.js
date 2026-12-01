@@ -857,6 +857,8 @@ function bind() {
     } else if (what === "create" && !stepError()) {
       ui.sending = true;
       render();
+      // The home screen points a red arrow at "Something new!" (fight/cards.js).
+      try { sessionStorage.setItem("vector.newChar", "1"); } catch { /* storage blocked */ }
       if (storyMode()) {
         storyProfile(w);
         try { sessionStorage.setItem("vector.backstoryNote", "1"); sessionStorage.setItem("vector.startCards", "1"); } catch { /* storage blocked */ }
@@ -881,6 +883,7 @@ function bind() {
   // The backstory pages.
   if (stepId() === "story" && root.querySelector(".bs-page")) {
     bindStory(root, w, {
+      setup: roomSetup(),
       onChange: (redraw) => {
         w.skills = answerSkills(w.answers).filter(Boolean);
         try { sessionStorage.setItem("vector.wizard", JSON.stringify(w)); } catch { /* storage blocked */ }
