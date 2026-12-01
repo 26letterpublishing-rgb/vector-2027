@@ -3567,3 +3567,8 @@ Jason: "I want lot's of 'Next's but I don't want multiple buttons ... for 95% of
   setup: two quick rising notes for an answer, three for a Skill, one low note for taking an answer
   back (or unticking), and the usual click for Next and Back (`answerPick`, `skillPick`, `answerUndo`,
   `nextClick` in `ui/sound.js`).
+- **Clearer Debt questions** (Jason, 2026-11-30: "I'm a little confused on this question. Also is there
+  any way we can reword"): "Where were you leased?" is now "Where did they send you to work?", with its
+  own lead-in explaining the Debt Prison sentence and the labour lease. The Debt lead-in now reads
+  "Your road to this meeting runs through Debt Prison. [Recruiter] from [Org] is the one who finally
+  gets you out. But how did you end up there? It all started …".

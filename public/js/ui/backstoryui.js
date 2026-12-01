@@ -85,7 +85,7 @@ export function storyQuestions(w, setup) {
   // How you got here: the lead-in stays above each of its questions.
   const intro = `<p class="bs-intro">${escapeHtml(howIntro(setup, a.kid))}</p>`;
   for (const fq of followUps(setup?.meetup, a.kid, setup?.org)) {
-    add("how", intro + q(fq.label, fq.type === "text" ? textBox(fq.key, a[fq.key], fq.placeholder) : pick(fq.key, fq.options, a[fq.key]), "", fq.lore),
+    add("how", (fq.intro ? `<p class="bs-intro">${escapeHtml(fq.intro)}</p>` : intro) + q(fq.label, fq.type === "text" ? textBox(fq.key, a[fq.key], fq.placeholder) : pick(fq.key, fq.options, a[fq.key]), "", fq.lore),
       fq.type === "text" ? String(a[fq.key] || "").trim() : fq.options.some((o) => o.id === a[fq.key]));
   }
   // The finished story (written only when it's the screen on show).

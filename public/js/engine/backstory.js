@@ -139,7 +139,9 @@ export const jobFor = (skill) => SKILL_JOBS[skill] || `someone who got paid for 
 // ---- "How you got here": the follow-up questions for each start ----
 const choice = (key, label, list, lore = null) => ({ key, label, type: "choice", options: opts(list), ...(lore ? { lore } : {}) });
 const typed = (key, label, placeholder = "") => ({ key, label, type: "text", placeholder });
-const LEASED = choice("leased", "Where were you leased?", [["mine", "A mine"], ["chemical", "A chemical plant"], ["demolition", "A demolition crew"], ["trial", "A drug trial"], ["warehouse", "A warehouse with no windows"]], "labourLease");
+const LEASED = { ...choice("leased", "Where did they send you to work?", [["mine", "A mine"], ["chemical", "A chemical plant"], ["demolition", "A demolition crew"], ["trial", "A drug trial"], ["warehouse", "A warehouse with no windows"]]),
+  // Its own lead-in (Jason, 2026-11-30: "I'm a little confused on this question").
+  intro: "The debt grew too big to ever pay, and you were sentenced to Debt Prison. The only way out was a labour lease: working for a corporation without pay, one month for every 1,000 Karma you owed." };
 // org: the GM's organization name (setup.org), used in the question text.
 export function followUps(meetup, kid, org = "") {
   const O = org || { blackmarket: "the group", agency: "the agency", corporate: "the corporation" }[meetup] || "them";
@@ -174,11 +176,11 @@ export function followUps(meetup, kid, org = "") {
 export function howIntro(setup, kid) {
   const O = setup?.org, R = setup?.recruiter;
   switch (setup?.meetup) {
-    case "debt": return `This is how you ended up in Debt Prison, where ${R || "a recruiter"} of ${O || "a Debt Prison Freedom Program"} finds you. ${{
-      adventuresome: "It started with an injury, and a hospital bill.",
-      oddball: "It started the day your Vector Score dropped.",
-      popular: "It started with a friend's sure thing.",
-      quiet: "It started with a loan you never took out.",
+    case "debt": return `Your road to this meeting runs through Debt Prison. ${R || "A recruiter"} from ${O || "a Debt Prison Freedom Program"} is the one who finally gets you out. But how did you end up there? ${{
+      adventuresome: "It all started with an injury, and a hospital bill.",
+      oddball: "It all started the day your Vector Score dropped, for no reason anyone would explain.",
+      popular: "It all started with a friend's sure thing.",
+      quiet: "It all started with a loan you never took out.",
     }[kid] || ""}`;
     case "blackmarket": return `${O || "A rogue Vector group"} is quietly recruiting Vectors, off the books and off the Network, and they want you. ${{
       adventuresome: "They left a recruiting flier where only someone like you would notice it.",
