@@ -504,7 +504,10 @@ const CLASSIC_STEPS = [["name", "Name & Color"], ["race", "Race"], ["class", "Cl
 const STORY_STEPS = [["race", "Race"], ["story", "Your Story"], ["class", "Class"], ["id", "Network ID"], ["color", "Color"], ["icon", "Icon"]];
 const roomSetup = () => ui.guest?.setup || null;
 const storyMode = () => Boolean(roomSetup() && roomSetup().backstory !== "unused" && ui.wizard.mode !== "classic");
-const stepList = () => (storyMode() ? STORY_STEPS : CLASSIC_STEPS);
+// Optional backstory, skipped: the Race was already chosen, so it isn't asked
+// again (Jason, 2026-11-30: "it asks you for your race twice").
+const skippedStory = () => roomSetup()?.backstory === "optional" && ui.wizard.mode === "classic";
+const stepList = () => (storyMode() ? STORY_STEPS : skippedStory() ? CLASSIC_STEPS.filter(([id]) => id !== "race") : CLASSIC_STEPS);
 const stepId = (i = ui.wizard.step) => stepList()[i]?.[0];
 const allowedRaces = () => PLAYABLE_RACES.filter((r) => !roomSetup() || roomSetup().races.includes(r));
 // What gets sent (and checked): in story mode the name, birthday and Skills come from the answers.
@@ -640,7 +643,7 @@ function wizardHTML() {
     <div class="steps">${dots}</div>
     <div class="wizard-body fade-in">${body}</div>
     <div class="menu-msg">${escapeHtml(ui.message || (w.step === STEPS.length - 1 && !ui.guest.gmOnline ? "Waiting for the GM's computer to connect…" : ""))}</div>
-    <div class="wizard-nav">${w.step || (id === "story" && w.storyPage) ? `<button class="menu-btn" data-wiz="back" type="button">Back</button>` : ""}${next}</div>`;
+    <div class="wizard-nav">${w.step || (id === "story" && w.storyPage) || skippedStory() ? `<button class="menu-btn" data-wiz="back" type="button">Back</button>` : ""}${next}</div>`;
 }
 
 // A slim bar pinned to the bottom while choosing Skills: what the picks
@@ -864,6 +867,8 @@ function bind() {
     } else if (what === "back") {
       if (stepId() === "story" && w.storyPage > 0) w.storyPage -= 1;
       else if (stepId() === "story" && roomSetup()?.backstory === "optional" && w.mode) w.mode = null;
+      // Back from the first screen after skipping: the "Answer / Skip" choice again.
+      else if (skippedStory() && w.step === 0) { w.mode = null; w.step = 1; w.maxStep = 1; }
       else w.step -= 1;
       render(); window.scrollTo({ top: 0 });
     } else if (what === "create" && !stepError()) {

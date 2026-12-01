@@ -3577,3 +3577,7 @@ Jason: "I want lot's of 'Next's but I don't want multiple buttons ... for 95% of
   ends with the lights going out mid-shift, a door left open, a guard looking away and a van waiting,
   organized by the recruiter for the GM's group ("…and now you owed them"). The GM is asked to "Name
   the group behind the jailbreak", and the "Debt Prison Freedom Program" wording is gone.
+- **Race asked once** (Jason, 2026-11-30: "For the 'old' method of character creation, it asks you for
+  your race twice"): in an Optional room, a player who picks Race and then "Skip them" goes on to Name &
+  Color, Class, Skills, Network ID and Icon, without a second Race step. Back on the first of those
+  returns to the "Answer the questions / Skip them" choice.
