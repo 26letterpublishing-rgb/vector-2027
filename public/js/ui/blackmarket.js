@@ -17,6 +17,12 @@ const ART = {
   eye: ["......####......", "....##....##....", "...#..####..#...", "..#..#....#..#..", ".#..#..RR..#..#.", "#..#..RRRR..#..#", "#..#..RRRR..#..#", ".#..#..RR..#..#.", "..#..#....#..#..", "...#..####..#...", "....##....##....", "......####......"],
 };
 const PX = 8;
+// The skull as an SVG of square pixels (the Black Market unlock card).
+export function skullSVG() {
+  const rows = ART.skull;
+  const cells = rows.flatMap((row, y) => [...row].map((ch, x) => (ch === "." ? "" : `<rect x="${x}" y="${y}" width=".86" height=".86" fill="${ch === "R" ? RED : GREEN}"/>`))).join("");
+  return `<svg viewBox="-1 -1 18 ${rows.length + 2}" shape-rendering="crispEdges" aria-hidden="true" style="background:#031a0a;border-radius:6px">${cells}</svg>`;
+}
 const pixelArt = (rows, px = PX) => {
   const cv = document.createElement("canvas");
   cv.width = 16 * px; cv.height = rows.length * px;

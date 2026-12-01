@@ -10,6 +10,8 @@ import { loadMessages, markMessagesRead, saveMessage, loadNotes, showActionUnloc
 import { isPromptOpen } from "../ui/rollprompt.js";
 import { sound } from "../ui/sound.js";
 import { $, app, combat, damageShow, lobbyClient, map, ring } from "../main.js";
+import { skullSVG } from "../ui/blackmarket.js";
+import { BM_RULES } from "../engine/blackmarket.js";
 // ---------- Insight cards and tutorials (players only) ----------
 // Cards wait their turn: never on top of a roll window, the damage show, a
 // dice roll or another card.
@@ -237,6 +239,18 @@ export function checkActionUnlocks(c) {
         text: `Lie down on purpose in ${PRONE_RULES.dropSeconds} second. Shots from ${PRONE_RULES.gunMinDistance} or more hexes away get ${PRONE_RULES.gunToHit} To-Hit against you, and some guns (like sniper rifles) get a bonus when fired from the ground. Melee attacks get an easier time (−${-TACKLE_RULES.proneMeleeDefense} to your Defense), and you Stand Up (${TACKLE_RULES.standSeconds}s) before moving.`,
         affects: [["Get down", `${PRONE_RULES.dropSeconds}s (counts as Recovery)`], ["Guns from afar", `${PRONE_RULES.gunToHit} To-Hit on you at ${PRONE_RULES.gunMinDistance}+ hexes`], ["Sniper rifles", "a bonus from the ground (on the gun's stats)"]],
         button: "Hit the dirt!",
+      },
+    },
+    {
+      // The Black Market (Jason, 2026-12-01): when the party unlocks it; the skull is its icon.
+      ok: Boolean(c.blackMarket), key: "blackmarket-unlocked",
+      info: {
+        key: "blackmarket-unlocked", title: "BLACK MARKET UNLOCKED!", name: "Black Market", req: "your party's Computers", color: "#3ce15f", art: skullSVG(), icon: "unlock-blackmarket",
+        tagline: "No names. No refunds. No Karma.",
+        text: `A dealer has opened a line to your party. Pay in Yomi, the currency only certain people value, and the dealer tells you where the goods are dropped.`,
+        affects: [["Pay with", "Yomi (Karma is worthless here)"], ["Find it", "near the bottom of your Equipment tab"], ["Delivery", "a drop: the time and place come by message"]],
+        button: "Connect.",
+        where: "You'll find it on your Equipment tab.",
       },
     },
   ];

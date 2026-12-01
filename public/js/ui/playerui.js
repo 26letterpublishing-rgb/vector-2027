@@ -335,7 +335,7 @@ export function showAimingCard(character, onDone = () => {}) {
 // options get their own card when their condition is met, like Aiming.
 //   info = { key, title, name, req, attr, tagline, text, affects: [[label, value]], button, art }
 export function showActionUnlockCard(character, info, onDone = () => {}) {
-  const color = ATTRIBUTE_COLORS[info.attr] || "#ffcf42";
+  const color = info.color || ATTRIBUTE_COLORS[info.attr] || "#ffcf42";
   let n = 0;
   const letters = info.title.split(" ").map((word) => `<span class="word">${[...word].map((ch) => `<span style="--i:${n++}">${escapeHtml(ch)}</span>`).join("")}</span>`).join(" ");
   const confetti = Array.from({ length: 44 }, (_, i) => {
@@ -359,7 +359,7 @@ export function showActionUnlockCard(character, info, onDone = () => {}) {
   layer.querySelector("[data-ok]").addEventListener("click", close);
   layer.querySelector("[data-ok]").focus({ preventScroll: true });
   sound.unlockFanfare();
-  saveNote({ key: info.key, title: `${info.name} unlocked`, text: `${info.text}\nYou'll find it in your combat options.` });
+  saveNote({ key: info.key, title: `${info.name} unlocked`, text: `${info.text}\n${info.where || "You'll find it in your combat options."}` });
 }
 
 // "MILESTONE COMPLETE!" (the GM's end-of-session award): choose one of up to

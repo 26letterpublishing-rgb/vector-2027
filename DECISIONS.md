@@ -3869,3 +3869,8 @@ css/blackmarket.css). Claude Code's calls are marked *.
 - *Yomi stays in saved character files; orders still in progress stay with the room, like Cart
   Mart deliveries. The unlock is saved with the campaign.
 - *The Ghost Eye reads "An eye that sees what isn't there." (no hint at future rules).
+- **Unlock card (Jason):** when the party unlocks the Black Market, every player gets a
+  **BLACK MARKET UNLOCKED!** card (like Hold, Tackle and Prone) with the red-eyed skull as its icon,
+  in Black Market green: "No names. No refunds. No Karma." It points them to the Equipment tab.
+  Confirmed: the Black Market lives on the same tab as Cart Mart (the Equipment tab); Cart Mart's
+  button is near the top, the Yomi count and Black Market near the bottom.
