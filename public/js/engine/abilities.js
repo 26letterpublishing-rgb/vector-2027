@@ -580,6 +580,27 @@ export function abilityInfo(idOrName) {
   return { id: idOrName, kind: null, attr: null, pool: null, name: String(idOrName || "Ability"), text: "No effect yet." };
 }
 
+// The Abilities tab's sections (Jason, 2026-12-01: dropdown sections once a
+// character has 10 Abilities). In this order; empty ones aren't shown.
+export const ABILITY_SECTIONS = ["Dice", "Offense", "Defense", "Speed", "Stamina", "Milestones", "Class", "Race", "Other"];
+export const SECTIONS_AT = 10;
+const SECTION_OF = {
+  Dice: ["fusion", "explode", "mastery", "brutal", "shrapnel", "shatterpoint", "cascade"],
+  Offense: ["broken-vessel", "mega-melee", "carnage", "wm-melee", "wm-firearms", "showstopper", "momentum", "opportunist", "stagger", "custom-strikes"],
+  Defense: ["guard-up", "counterattack", "sidestep", "poise", "committed", "coiled", "quick-recovery", "thick-hide", "low-guard", "shrug-it-off", "clear-eyes"],
+  Speed: ["anticipation", "anticipation-2", "quick-aim-1", "quick-aim-2", "quick-aim-3", "quick-aim-4", "quick-aim-5", "steady-aim", "sprint", "quick-change", "quick-hands", "pickpocket", "kip-up", "hit-the-deck", "first-off-the-line", "door-knocker", "pack-mule"],
+  Stamina: ["cool-head", "slow-panic", "energy", "energy-2", "adrenaline", "deep-breath", "practice-roll"],
+  Milestones: ["jidohanbaiki", "lock-on", "ban-hammer"],
+};
+const SECTION_BY_KIND = Object.fromEntries(Object.entries(SECTION_OF).flatMap(([sec, ids]) => ids.map((id) => [id, sec])));
+// Which section an Ability goes in (an old or unknown one: Other).
+export function abilitySection(idOrName) {
+  const info = abilityInfo(idOrName);
+  if (info.pool === "class") return "Class";
+  if (info.pool === "race") return "Race";
+  return SECTION_BY_KIND[info.kind] || "Other";
+}
+
 export function ownsAbility(character, id) {
   return (character?.abilities || []).some((a) => (a.id || a.name) === id);
 }

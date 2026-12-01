@@ -3793,3 +3793,16 @@ the start, tagged "Rare". The numbers are in config.js `MINI_RULES`.
   them: Hit the Deck until DEX 3 (Prone unlocks), Steady Aim until you can Aim, Deep Breath until
   Willpower is found.
 - *They use the standard 16-bit card icon for now.
+
+## 2026-12-01 — Abilities tab sections
+Jason: "add dropdown sections after 10 abilities unlock. Within each section abilities will be
+sorted by color and only list their names. clicking on them will drop down their rules". He
+approved Claude Code's section names ("Perfect! you read my mind").
+- From **10 Abilities** on, the tab shows closed sections: **Dice, Offense, Defense, Speed,
+  Stamina, Milestones, Class, Race**, each with its count. Empty sections aren't shown. Under 10,
+  the tab shows the full cards as before.
+- Inside a section: names only, in the Attribute colour, ordered STR, DEX, HTH, WIL, INT, PER,
+  CHA, REA, then A–Z. Tap a name to show its rules and the Milestone it came from. Jidōhanbaiki's
+  shows a "Look inside" button.
+- Sections and names stay open or shut while the screen redraws. The section list is in
+  abilities.js `ABILITY_SECTIONS` / `abilitySection`. *Anything that fits nowhere goes in "Other".

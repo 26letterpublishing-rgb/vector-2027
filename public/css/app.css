@@ -1188,3 +1188,19 @@ button.ability-machine:hover { box-shadow: inset 3px 0 0 var(--ab), 0 0 14px col
 svg.time-frozen .map-world > g:not(.token-layer),
 svg.time-frozen .token-layer > g:not(.freeze-owner) { filter: saturate(.3) brightness(.92); }
 svg.time-frozen .token-layer > g.freeze-owner { filter: drop-shadow(0 0 6px rgba(255, 255, 255, .55)); }
+
+/* Abilities tab sections (Jason, 2026-12-01): from 10 Abilities. */
+.ab-sections { display: flex; flex-direction: column; gap: 5px; margin: 4px 0 6px; }
+.ab-section { border: 1px solid rgba(159, 179, 168, .28); border-radius: 8px; background: rgba(6, 10, 8, .55); }
+.ab-section > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: 12px; color: #dfe9e3; }
+.ab-section > summary::-webkit-details-marker, .ab-item > summary::-webkit-details-marker { display: none; }
+.ab-section > summary::before { content: "▸"; color: var(--muted); transition: transform .15s; }
+.ab-section[open] > summary::before { transform: rotate(90deg); }
+.ab-section > summary b { margin-left: auto; font-size: 11px; color: var(--muted); font-weight: 600; }
+.ab-items { display: flex; flex-direction: column; gap: 3px; padding: 0 6px 6px; }
+.ab-item { border-radius: 6px; border: 1px solid color-mix(in srgb, var(--ab) 45%, transparent); background: color-mix(in srgb, var(--ab) 10%, rgba(6, 10, 8, .7)); box-shadow: inset 3px 0 0 var(--ab); }
+.ab-item > summary { cursor: pointer; list-style: none; padding: 5px 8px; color: var(--ab); font-weight: 700; font-size: 13px; }
+.ab-item[open] { padding-bottom: 6px; }
+.ab-item > small { display: block; padding: 0 8px; color: var(--muted); }
+.ab-item .ability-meta { font-size: 10.5px; opacity: .75; text-transform: capitalize; margin-top: 2px; }
+.ab-item .chip-btn { margin: 6px 8px 0; }

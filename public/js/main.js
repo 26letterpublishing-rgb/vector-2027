@@ -1039,6 +1039,13 @@ function setupHTML() {
     <div class="hint">Click <b>Begin Combat</b> above the ring when ready.</div>`;
 }
 
+// The Abilities tab's dropdowns stay open or shut across redraws ("toggle"
+// doesn't bubble, so listen while it travels down).
+document.addEventListener("toggle", (e) => {
+  const key = e.target?.dataset?.abOpen;
+  if (key) (app.abOpen ||= {})[key] = e.target.open;
+}, true);
+
 const ACTION_NAMES = { "guard-up": "Guard Up", carry: "Carry Body", "put-down": "Put Down", loot: "Loot", detain: "Detain", disarm: "Disarm", "break-free": "Break Free", "keep-hold": "Keep Holding", release: "Release", punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor", tackle: "Tackle", stand: "Stand Up", prone: "Prone", "mech-enter": "Enter Mech", "mech-exit": "Exit Mech", "mech-rockets": "Triple Rockets", minigun: "Minigun", laser: "Laser Sword", "rocket-feet": "Rocket Feet" };
 const actionName = (id) => ACTION_NAMES[id] || "Action";
 

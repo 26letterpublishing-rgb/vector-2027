@@ -1,7 +1,9 @@
 // The Actions & Abilities tab: phase maths, weapons, Custom Strikes, Abilities.
 // Split out of main.js (2026-11-29) so each part of the fight screen is its
 // own smaller file; the code itself is unchanged.
-import { STRIKE_RULES, abilityInfo, ownsAbility, savedStrikes, strikeEffects } from "../engine/abilities.js";
+import { STRIKE_RULES, abilityInfo, ownsAbility, savedStrikes, strikeEffects, ABILITY_SECTIONS, SECTIONS_AT, abilitySection } from "../engine/abilities.js";
+import { ATTRIBUTES } from "../engine/config.js";
+import { app } from "../main.js";
 import { diceText, fmt } from "../engine/combat.js";
 import { ABILITIES_REVEAL, ACTIONS, CONFIG, DETAIN_RULES, DISARM_RULES, GUN_RULES, PRONE_RULES, ROCKET_RULES, TACKLE_RULES, WEAPONS, WRESTLE_NEEDS } from "../engine/config.js";
 import { MAX_TIER } from "../engine/insight.js";
@@ -214,7 +216,26 @@ export function abilitiesHTML(c) {
     const machine = info.kind === "jidohanbaiki";
     return `<${machine ? `button type="button" data-machine` : "div"} class="ability-row ability-card${machine ? " ability-machine" : ""}" style="--ab:${color}"><b>${escapeHtml(info.kind ? info.name : a.name)}${machine ? " · tap to look inside" : ""}</b>${info.text ? `<small>${escapeHtml(info.text)}</small>` : ""}<small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small></${machine ? "button" : "div"}>`;
   };
+  // 10 or more (Jason, 2026-12-01): dropdown sections. Inside each, names
+  // only, by Attribute colour, then A-Z; tap a name to read its rules.
+  const sectioned = list.length >= SECTIONS_AT;
+  const open = app.abOpen || {};
+  const item = (a) => {
+    const info = abilityInfo(a.id || a.name);
+    const color = ATTRIBUTE_COLORS[info.attr] || "#9fb3a8";
+    const key = `ab:${a.id || a.name}`;
+    const machine = info.kind === "jidohanbaiki";
+    return `<details class="ab-item" data-ab-open="${escapeHtml(key)}" style="--ab:${color}"${open[key] ? " open" : ""}><summary>${escapeHtml(info.kind ? info.name : a.name)}</summary>${info.text ? `<small>${escapeHtml(info.text)}</small>` : ""}<small class="ability-meta">Milestone ${a.milestone}${info.pool ? ` · ${info.pool}` : ""}</small>${machine ? `<button type="button" class="chip-btn" data-machine>Look inside</button>` : ""}</details>`;
+  };
+  const rank = (a) => { const i = ATTRIBUTES.indexOf(abilityInfo(a.id || a.name).attr); return i < 0 ? ATTRIBUTES.length : i; };
+  const name = (a) => abilityInfo(a.id || a.name).name || a.name || "";
+  const sections = sectioned ? ABILITY_SECTIONS.map((sec) => {
+    const mine = list.filter((a) => abilitySection(a.id || a.name) === sec).sort((x, y) => rank(x) - rank(y) || name(x).localeCompare(name(y)));
+    if (!mine.length) return "";
+    const key = `sec:${sec}`;
+    return `<details class="ab-section" data-ab-open="${key}"${open[key] ? " open" : ""}><summary>${sec}<b>${mine.length}</b></summary><div class="ab-items">${mine.map(item).join("")}</div></details>`;
+  }).join("") : "";
   return `<div class="vital"><div class="vital-head"><strong>Abilities</strong><span>${list.length ? `${list.length} earned` : ""}</span></div>
-    ${list.length ? `<div class="ability-list">${list.map(card).join("")}</div>` : ""}
+    ${!list.length ? "" : sectioned ? `<div class="ab-sections">${sections}</div>` : `<div class="ability-list">${list.map(card).join("")}</div>`}
     <small>${waiting ? `🏆 ${waiting} milestone reward${waiting === 1 ? "" : "s"} waiting to be chosen. ` : ""}When the GM completes a milestone, you choose a new ability or XP.</small></div>`;
 }
