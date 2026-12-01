@@ -3641,3 +3641,16 @@ aim bubble, 🤖 in the Mech hint, 💥 in the explosion roll title.
   and the cyan light unchanged): Impact red, Incendiary orange, Flashbang white, Cluster black,
   Concussion navy, Smoke grey, Sticky Bomb green. Codex's pictures are kept as `<id>-old.png` in
   `../Marketplace Art/`. Flashbang (white) and Smoke (grey) are the closest pair.
+
+## 2026-12-01 — Jason's plan for what's left (direction, nothing built yet)
+- **Ghost Eyes and the Ghostwalker:** Jason is thinking of "nerfing" the Class Abilities and having
+  the Ghostwalker start with a **Ghost Eye**, a new item sold only on the Black Market. Ghost Eyes
+  reveal the secret NUL Attribute, and **Awakened abilities go hand in hand with Ghost Eyes**. This
+  answers the open "does a Ghostwalker start with NUL?" question once Ghost Eyes exist.
+- **Defend and Counterattack:** new Abilities, early ones. "We can make those soon."
+- **Disarm and Detain:** Jason's 2026-11-29 rules above; Tackle was built, these two are still hidden
+  until built.
+- **Big systems, each "its own monster":** the Network / Algorithm Chains (Requests); the Black Market
+  with Yomi (the normal currency).
+- **Making it an app** is the final step, just before Vector goes public.
+- Dropped: the old `doc-updates/Drafts for review.html` review (the game has moved on since).
