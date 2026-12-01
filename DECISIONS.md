@@ -3831,7 +3831,8 @@ Jason: "before you code anything wait for my approval."
   be exchanged. "Yomi is like the secret currency in john wick. only certain people value it."
 - To decide later: whether the 1d20 is game-clock or real minutes; whether the dealer can scam
   you; Ghost Eye price.
-- **Art (Jason loved the first drafts):** 16×16 green pixel pictures for the logo (a skull), Ghost
+- **Art (Jason loved the first drafts):** 16×16 green pixel pictures for the logo (a skull, with crossbones under it in place of the
+  two bumps, per Jason), Ghost
   Eye, Yomi coin, dead drop (a crate on a parachute) and drop point (a map pin). The drafts are in
   `03 Other Resources/Black Market Art/`.
 - **Red (Jason):** "Its the year 2081 ... it can display 'red' as well as green." Rare icons and
