@@ -3836,4 +3836,5 @@ Jason: "before you code anything wait for my approval."
   `03 Other Resources/Black Market Art/`.
 - **Red (Jason):** "Its the year 2081 ... it can display 'red' as well as green." Rare icons and
   text on the Black Market can be red. Then (Jason: "too much red"): the skull is green with **4–6 red
-  pixels**, and **0–2 random characters per line** of text are red. This is a Black Market-only exception to "red is reserved for game-wide pauses".
+  pixels**, placed for the art, not at random (Jason): a red pupil in each eye socket and a red
+  tear running down from the right eye, 5 in all, and **0–2 random characters per line** of text are red. This is a Black Market-only exception to "red is reserved for game-wide pauses".
