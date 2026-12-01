@@ -728,11 +728,13 @@ export class HexMap {
     }
     const R = this.board.radius;
     for (const l of loose) {
-      // A thrown spear on the ground: its picture, lying down.
+      // A thrown spear: stuck in the ground where it landed, cracks around the
+      // tip (Jason's picture, 2026-12-01). The tip (about 66% across, 76%
+      // down the picture) sits on the middle of the hex.
       const p = this.lifted(hexCenter(this.board, l.hex));
-      const size = R * 1.15;
-      const img = el("image", { class: "ground-item spear-mark", x: (p.x - R * 0.62 - size / 2).toFixed(1), y: (p.y + R * 0.28 - size / 2).toFixed(1), width: size.toFixed(1), height: size.toFixed(1), preserveAspectRatio: "xMidYMid meet" });
-      groundPicture("spear", catalogItem("spear")?.colors?.[0], img);
+      const size = R * 1.4;
+      const img = el("image", { class: "ground-item spear-mark", x: (p.x - size * 0.66).toFixed(1), y: (p.y - size * 0.76).toFixed(1), width: size.toFixed(1), height: size.toFixed(1), preserveAspectRatio: "xMidYMid meet" });
+      groundPicture("spear-thrown", null, img);
       g.append(img);
     }
     for (const b of burning) for (const h of b.hexes) {

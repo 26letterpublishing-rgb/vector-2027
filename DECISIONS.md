@@ -3625,3 +3625,8 @@ aim bubble, 🤖 in the Mech hint, 💥 in the explosion roll title.
   sounds good"). The Cart Mart name and the roll breakdown ("+1 Third-Eye Knuckles") use it, and pairs
   already owned take the new name when a room or a character file loads (`RENAMED_ITEMS` in
   `engine/shop.js`). The id stays `brass-knuckles` (picture, saved characters, the lottery).
+- **Thrown spear picture** (Jason, 2026-12-01: "Here's the spear image"): a spear stuck point-first in
+  cracked ground. Cut out like the others (`../Marketplace Art/spear-thrown.png`, source kept as
+  `spear-thrown-source.png`; `public/assets/items/spear-thrown.png`). On the combat map a thrown spear
+  now shows it, with the tip on the middle of its hex, in place of the Cart Mart Spear picture. Cart
+  Mart keeps its own Spear picture.
