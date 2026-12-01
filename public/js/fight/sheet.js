@@ -11,6 +11,7 @@ import { attributeDice, attributeRating, corePenalty, rollingDice, skillLevel } 
 import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
 import { escapeHtml } from "../ui/history.js";
 import { networkProfileHTML, startProfileFx } from "../ui/networkprofile.js";
+import { BACKSTORY_MAX } from "../engine/backstory.js";
 import { confirmBox, showNotice, showRestPicker } from "../ui/playerui.js";
 import { REST_RULES, restText } from "../engine/rest.js";
 import { openVendingMachine } from "../ui/vending.js";
@@ -214,6 +215,8 @@ export function bindXpButtons(rootEl) {
 }
 
 export function renderSheet() {
+  // Typing a backstory: a redraw (a lobby update) would take the cursor away.
+  if (app.backstoryEdit && document.activeElement?.matches?.("[data-bs-edit]")) return;
   const c = sheetUnit().character;
   const tab = app.sheetTab || "attributes";
   const tabNames = { attributes: "stats", vitals: "vitals", actions: "abilities", network: "network", equipment: "equipment", animations: "display animations" };
@@ -255,7 +258,8 @@ export function renderSheet() {
     html = `${networkProfileHTML(c)}${previewer}
       <div class="setting"><div>ATB Color<small>The ring around ${escapeHtml(c.name)} on the map and their slice of the Decision ring.</small></div>
         <label class="atb-color"><input type="color" data-atb-color value="${c.color}" aria-label="${escapeHtml(c.name)} ATB color"/><span style="background:${c.color}"></span></label></div>
-      ${c.birthday ? `<div class="setting"><div>Birthday</div><b>${MONTHS[c.birthday.month - 1]} ${c.birthday.day}</b></div>` : ""}`;
+      ${c.birthday ? `<div class="setting"><div>Birthday</div><b>${MONTHS[c.birthday.month - 1]} ${c.birthday.day}</b></div>` : ""}
+      ${backstoryHTML(c)}`;
   } else if (tab === "animations" && animTabAllowed()) {
     html = animationsHTML(c);
   } else {
@@ -315,9 +319,39 @@ export function renderSheet() {
     card.outerHTML = networkProfileHTML(c);
     startProfileFx($("sheetBody"));
   });
+  bindBackstory($("sheetBody"));
   const picker = $("sheetBody").querySelector("[data-atb-color]");
   picker?.addEventListener("input", () => {
     setAtbColor(sheetUnit().id, picker.value);
     picker.nextElementSibling.style.background = picker.value;
+  });
+}
+
+// ---- Backstory (Network Profile, Jason 2026-11-30) ----
+// Written from the backstory questions at creation (or by the player). The
+// player edits their own freely; the GM reads it on the player's Network tab.
+function backstoryHTML(c) {
+  const mine = guest && lobbyClient?.character && c.id === lobbyClient.character.id;
+  if (guest && !mine) return "";
+  const text = (mine ? lobbyClient.character.backstory : c.backstory) || "";
+  if (!text && !mine) return "";
+  if (mine && app.backstoryEdit) {
+    return `<section class="np-backstory"><h3>Backstory</h3>
+      <textarea class="bs-edit" data-bs-edit maxlength="${BACKSTORY_MAX}" rows="14" aria-label="Your backstory">${escapeHtml(app.backstoryDraft ?? text)}</textarea>
+      <div class="bs-edit-actions"><button type="button" class="chip-btn" data-bs-cancel>Cancel</button><button type="button" class="chip-btn go" data-bs-save>Save</button></div></section>`;
+  }
+  const body = text ? text.split(/\n{2,}/).map((p) => `<p>${escapeHtml(p).replace(/\n/g, "<br>")}</p>`).join("") : `<p class="np-bs-empty">No backstory yet.</p>`;
+  return `<section class="np-backstory"><h3>Backstory</h3>${body}${mine ? `<button type="button" class="chip-btn" data-bs-open>${text ? "Edit backstory" : "Write a backstory"}</button>` : ""}</section>`;
+}
+function bindBackstory(box) {
+  box.querySelector("[data-bs-open]")?.addEventListener("click", () => { app.backstoryEdit = true; renderSheet(); box.querySelector("[data-bs-edit]")?.focus(); });
+  // A lobby update redraws the sheet: the draft survives it.
+  box.querySelector("[data-bs-edit]")?.addEventListener("input", (e) => { app.backstoryDraft = e.target.value; });
+  box.querySelector("[data-bs-cancel]")?.addEventListener("click", () => { app.backstoryEdit = false; app.backstoryDraft = null; renderSheet(); });
+  box.querySelector("[data-bs-save]")?.addEventListener("click", () => {
+    const text = box.querySelector("[data-bs-edit]").value;
+    lobbyClient.setBackstory(text)
+      .then(() => { lobbyClient.character.backstory = text; app.backstoryEdit = false; app.backstoryDraft = null; renderSheet(); showNotice("Backstory saved", "Your backstory is updated on your Network Profile.", "#4ade80"); })
+      .catch(() => showNotice("Not saved", "The GM's computer isn't reachable right now. Try again in a moment.", "#ff3fa4"));
   });
 }

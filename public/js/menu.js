@@ -19,6 +19,10 @@ import { buildEncounter } from "./engine/npcs.js";
 import { PhysicalDiceRoller } from "./dice-roller.js";
 import { ID_FIELDS, SILHOUETTES, randomProfile, randomIdValue } from "./engine/network.js";
 import { networkProfileHTML, silhouetteSVG } from "./ui/networkprofile.js";
+import { setupHTML, bindSetup } from "./ui/setupui.js";
+import { classicSetup } from "./engine/roomsetup.js";
+import { storyPageHTML, bindStory, storyPages, storyPageError } from "./ui/backstoryui.js";
+import { cleanAnswers, answersError, answerSkills, knewParent } from "./engine/backstory.js";
 
 const $ = (id) => document.getElementById(id);
 const root = $("menu");
@@ -34,6 +38,10 @@ function freshWizard() {
     sprite: SPRITES[Math.floor(Math.random() * SPRITES.length)], race: null, className: null, skills: [],
     birthday: randomBirthday(), // filled in at random; the player can change it
     profile: null, // Network ID, filled with random values on that step
+    // Backstory questions (engine/backstory.js), when the GM's setup uses them.
+    mode: null, // "story" | "classic" (Optional mode: the player chooses)
+    answers: { seed: Math.floor(Math.random() * 1e9), lostAge: null },
+    storyPage: 0,
   };
 }
 
@@ -115,6 +123,7 @@ async function startNewbieRoom() {
   await hostGame();
   const h = ui.host;
   if (!h?.code) return;
+  h.setup = classicSetup(); // the Newbie Room skips the campaign setup
   const race = pickOne(PLAYABLE_RACES);
   const c = createCharacter({
     id: `pc-${pid.slice(0, 8)}`, name: `${pickOne(NEWBIE_NAMES)} (Newbie)`.slice(0, 32), race, className: pickOne(CLASSES), skills: newbieSkills(),
@@ -271,6 +280,7 @@ function joinLinks(code) {
 
 function gmHTML() {
   const h = ui.host;
+  ui.inSetup = false;
   if (h.status === "replaced") {
     return `<section class="panel-screen narrow fade-in"><h1>Room ${escapeHtml(h.code)} is open somewhere else</h1>
       <p>This room's GM screen was opened in another tab or on another device, so this one stepped aside. Only one GM screen can run a room at a time.</p>
@@ -284,6 +294,9 @@ function gmHTML() {
       <button class="menu-btn" data-go="host" type="button">Host a new room<small>A new code and an empty party</small></button>
       <button class="back-link" data-go="title" type="button">‹ Menu</button></section>`;
   }
+  // A new room: the campaign setup comes first (engine/roomsetup.js).
+  ui.inSetup = !ui.embedded && !h.setup;
+  if (ui.inSetup) return setupHTML(ui);
   const online = h.players.filter((p) => p.online).length;
   return `<section class="panel-screen fade-in">
     <div class="screen-top"><button class="back-link" data-go="title" type="button">‹ Menu</button><span class="status-pill ${h.status === "live" || h.embedded ? "live" : "warn"}">${h.embedded ? `fight running · ${online} online` : h.status === "live" ? `room open · ${online} online` : "connecting…"}</span></div>
@@ -459,7 +472,7 @@ function renderPlayerSoft() {
   }
   ui.prevVisible = visible;
   ui.prevCharacter = c?.id;
-  const key = JSON.stringify([g.status === "kicked", Boolean(c), Object.keys(g.characters).length, c?.created,
+  const key = JSON.stringify([g.setup?.backstory, g.setup?.races, g.status === "kicked", Boolean(c), Object.keys(g.characters).length, c?.created,
     c?.xp, c?.karma, c?.reverence, c?.reverenceUnlocked, c?.items?.length, visible]);
   const pill = $("playerStatus");
   if (pill) { pill.textContent = statusText(); pill.className = `status-pill ${g.status === "live" && g.gmOnline ? "live" : "warn"}`; }
@@ -477,42 +490,90 @@ function renderPlayerSoft() {
 // ----------------------------------------------------- character wizard ---
 // Name and ATB colour first, icon last (Jason, 2026-11-28). The icon step
 // also shows the finished sheet and the Create button.
-const STEPS = ["Name & Color", "Race", "Class", "Skills", "Network ID", "Icon"];
-const ID_STEP = 4;
+// With the backstory questions (Jason, 2026-11-30): Race, the story (which
+// picks the name, birthday and four Skills), then Class, Network ID and the
+// look (ATB colour and icon).
+const CLASSIC_STEPS = [["name", "Name & Color"], ["race", "Race"], ["class", "Class"], ["skills", "Skills"], ["id", "Network ID"], ["icon", "Icon"]];
+const STORY_STEPS = [["race", "Race"], ["story", "Your Story"], ["class", "Class"], ["id", "Network ID"], ["icon", "Look"]];
+const roomSetup = () => ui.guest?.setup || null;
+const storyMode = () => Boolean(roomSetup() && roomSetup().backstory !== "unused" && ui.wizard.mode !== "classic");
+const stepList = () => (storyMode() ? STORY_STEPS : CLASSIC_STEPS);
+const stepId = (i = ui.wizard.step) => stepList()[i]?.[0];
+const allowedRaces = () => PLAYABLE_RACES.filter((r) => !roomSetup() || roomSetup().races.includes(r));
+// What gets sent (and checked): in story mode the name, birthday and Skills come from the answers.
+function choicesOf(w) {
+  if (!storyMode()) return w;
+  const a = cleanAnswers(w.answers);
+  return { ...w, name: a.name, birthday: a.birthday, skills: answerSkills(a).filter(Boolean) };
+}
+// The Network ID's Alias, Sex, Age and Birthday come from the story.
+function storyProfile(w) {
+  const a = w.answers;
+  w.profile ||= randomProfile(w.race);
+  if (a.nickname) w.profile.aliases = String(a.nickname).slice(0, 40);
+  if (a.sex) w.profile.sex = a.sex;
+  if (a.age) w.profile.age = String(a.age);
+  if (a.birthday?.month && a.birthday?.day) w.profile.birthday = `${MONTHS[a.birthday.month - 1].slice(0, 3)} ${a.birthday.day}`;
+}
+const FROM_STORY = new Set(["aliases", "sex", "age", "birthday"]);
 
 // Network ID step: every field starts filled with a plausible random value
 // the player can keep, retype or re-roll (Jason, 2026-11-28).
 function networkIdHTML() {
   const w = ui.wizard;
   w.profile ||= randomProfile(w.race);
+  if (storyMode()) storyProfile(w);
   const p = w.profile;
+  const locked = (key) => storyMode() && FROM_STORY.has(key);
   return `<h1>Your Network ID</h1>
     <p class="fine">What the Network has on file about you. It shows on your <b>Network Profile</b>. Keep these, type your own, or tap 🎲 to re-roll one.</p>
     <div class="field-label">Silhouette <small>placeholder art for now</small></div>
     <div class="sil-picks">${Array.from({ length: SILHOUETTES }, (_, i) => `<button type="button" class="sil-pick ${p.silhouette === i ? "on" : ""}" data-sil="${i}" aria-label="Silhouette ${i + 1}">${silhouetteSVG(i)}</button>`).join("")}</div>
-    <div class="id-grid">${ID_FIELDS.map((f) => `<label>${f.label}<span class="id-input"><input data-id-field="${f.key}" maxlength="${f.max}" value="${escapeHtml(p[f.key] || "")}"><button type="button" class="dice-btn" data-id-roll="${f.key}" aria-label="Re-roll ${f.label}">🎲</button></span></label>`).join("")}</div>
+    <div class="id-grid">${ID_FIELDS.map((f) => locked(f.key)
+      ? `<label>${f.label}<span class="id-input"><input value="${escapeHtml(p[f.key] || "")}" disabled title="From your backstory"></span></label>`
+      : `<label>${f.label}<span class="id-input"><input data-id-field="${f.key}" maxlength="${f.max}" value="${escapeHtml(p[f.key] || "")}"><button type="button" class="dice-btn" data-id-roll="${f.key}" aria-label="Re-roll ${f.label}">🎲</button></span></label>`).join("")}</div>
+    ${storyMode() ? `<p class="fine">Alias, Sex, Age and Birthday come from your backstory.</p>` : ""}
     <div class="id-tools"><button type="button" class="mini-btn" data-id-roll="all">🎲 Re-roll everything</button><button type="button" class="mini-btn" data-id-roll="thumb">New thumbprint</button></div>
     <div class="kicker" style="margin-top:6px">preview</div>
-    <div id="npPreview">${networkProfileHTML(buildCharacter({ ...w, name: w.name || "Unnamed", id: "preview" }))}</div>`;
+    <div id="npPreview">${networkProfileHTML(buildCharacter({ ...choicesOf(w), name: choicesOf(w).name || "Unnamed", id: "preview" }))}</div>`;
+}
+
+// ATB colour (the first step without the story, the last with it).
+function colorHTML(w, label) {
+  const custom = !ATB_SWATCHES.includes(w.color);
+  return `<div class="field-label">ATB color <small>your ring on the map and your slice of the Decision pie</small></div>
+      <div class="swatches">${ATB_SWATCHES.map((c) => `<button type="button" class="swatch ${w.color === c ? "on" : ""}" data-color="${c}" style="--c:${c}" aria-label="Color ${c}"></button>`).join("")}
+        <label class="swatch custom ${custom ? "on" : ""}" style="--c:${escapeHtml(w.color)}" title="Any color"><input type="color" id="wColor" value="${escapeHtml(w.color)}" aria-label="Pick any color"><span>+</span></label></div>
+      <div class="color-preview" style="--c:${escapeHtml(w.color)}"><span class="ring"></span><span class="pie"></span><b>${escapeHtml(label || "Your character")}</b></div>`;
 }
 
 function wizardHTML() {
   const w = ui.wizard;
+  if (!roomSetup()) return `<div class="kicker">room ${escapeHtml(ui.guest.code)} · ${escapeHtml(ui.guest.name)}</div><div class="waiting-card"><span class="pulse-dot"></span>The GM is still setting up the campaign. Character creation opens as soon as they're done.</div>`;
+  if (w.step >= stepList().length) w.step = stepList().length - 1;
+  const STEPS = stepList().map(([, label]) => label);
+  const id = stepId();
   const dots = STEPS.map((s, i) => (canJumpTo(i)
     ? `<button type="button" class="${i < w.step ? "done" : "reached"}" data-wiz-step="${i}" title="Go to ${s}">${s}</button>`
     : `<span class="${i === w.step ? "on" : i < w.step ? "done" : ""}">${s}</span>`)).join("");
   // The heading's Next (Jason: "the redundant NEXT button"), once the step is done.
   const headNext = (title, count = "") => `<div class="skill-head"><h1>${title}</h1>${stepError() ? count : `<button class="menu-btn primary skill-next" data-wiz="next" type="button">Next</button>`}</div>`;
   let body = "";
-  if (w.step === 0) {
-    const custom = !ATB_SWATCHES.includes(w.color);
+  const loadSaved = () => `<div class="load-saved">${ui.guest.loadPending
+        ? `<span class="pulse-dot"></span>Waiting for the GM to accept <b>${escapeHtml(ui.guest.loadPending)}</b>…`
+        : `<span>Already have a character? Bring it in from a file saved with <b>Export</b>. The GM accepts it first.</span><button class="mini-btn" type="button" data-wiz="load" ${ui.guest.gmOnline ? "" : "disabled"}>Load from file…</button>`}</div>`;
+  if (id === "story") {
+    if (roomSetup().backstory === "optional" && !w.mode) {
+      body = `<h1>Your story</h1>
+        <p class="fine">Answer a few questions about your life, and your backstory, name and four Skills come out of the answers. Or skip them: pick 4 Skills yourself and write your own backstory later.</p>
+        <div class="choice-grid"><button type="button" class="choice" data-wiz-mode="story">Answer the questions<small class="choice-sub">About 18 quick questions</small></button>
+        <button type="button" class="choice" data-wiz-mode="classic">Skip them<small class="choice-sub">Choose a name and 4 Skills</small></button></div>`;
+    } else body = storyPageHTML(w, roomSetup());
+  } else if (id === "name") {
     body = `<h1>Create your character</h1>
       <p class="fine">You can make <b>one</b> character in this room.</p>
       <label class="field">Character name<input id="wName" maxlength="32" value="${escapeHtml(w.name)}" placeholder="Name"></label>
-      <div class="field-label">ATB color <small>your ring on the map and your slice of the Decision pie</small></div>
-      <div class="swatches">${ATB_SWATCHES.map((c) => `<button type="button" class="swatch ${w.color === c ? "on" : ""}" data-color="${c}" style="--c:${c}" aria-label="Color ${c}"></button>`).join("")}
-        <label class="swatch custom ${custom ? "on" : ""}" style="--c:${escapeHtml(w.color)}" title="Any color"><input type="color" id="wColor" value="${escapeHtml(w.color)}" aria-label="Pick any color"><span>+</span></label></div>
-      <div class="color-preview" style="--c:${escapeHtml(w.color)}"><span class="ring"></span><span class="pie"></span><b>${escapeHtml(w.name || "Your character")}</b></div>
+      ${colorHTML(w, w.name)}
       ${(() => {
         // Birthday (Jason, 2026-11-30). Cart Mart's birthday treat is a surprise: never hinted at.
         const b = cleanBirthday(w.birthday) || (w.birthday = randomBirthday());
@@ -521,16 +582,15 @@ function wizardHTML() {
           <div class="birthday-row"><select id="wBMonth" aria-label="Birthday month">${MONTHS.map((m, i) => `<option value="${i + 1}" ${b.month === i + 1 ? "selected" : ""}>${m}</option>`).join("")}</select>
           <select id="wBDay" aria-label="Birthday day">${Array.from({ length: days }, (_, i) => `<option value="${i + 1}" ${b.day === i + 1 ? "selected" : ""}>${i + 1}</option>`).join("")}</select></div>`;
       })()}
-      <div class="load-saved">${ui.guest.loadPending
-        ? `<span class="pulse-dot"></span>Waiting for the GM to accept <b>${escapeHtml(ui.guest.loadPending)}</b>…`
-        : `<span>Already have a character? Bring it in from a file saved with <b>Export</b>. The GM accepts it first.</span><button class="mini-btn" type="button" data-wiz="load" ${ui.guest.gmOnline ? "" : "disabled"}>Load from file…</button>`}</div>`;
-  } else if (w.step === 1) {
-    body = `${headNext("Choose a Race")}<p class="fine">Race shapes who you are. It has no rules effect yet; later it adds to the Aspects you can earn.</p>
-      <div class="choice-grid">${PLAYABLE_RACES.map((r) => `<button type="button" class="choice ${w.race === r ? "on" : ""}" data-race="${r}">${escapeHtml(r)}</button>`).join("")}</div>`;
-  } else if (w.step === 2) {
-    body = `${headNext("Choose a Class")}<p class="fine">Your Class adds its own Abilities to the ones you may be offered after each Milestone.</p>
+      ${loadSaved()}`;
+  } else if (id === "race") {
+    body = `${headNext(storyMode() ? "Create your character: choose a Race" : "Choose a Race")}<p class="fine">Race shapes who you are. It has no rules effect yet; later it adds to the Aspects you can earn.</p>
+      <div class="choice-grid">${allowedRaces().map((r) => `<button type="button" class="choice ${w.race === r ? "on" : ""}" data-race="${r}">${escapeHtml(r)}</button>`).join("")}</div>
+      ${storyMode() ? loadSaved() : ""}`;
+  } else if (id === "class") {
+    body = `${headNext(storyMode() ? "So now you've decided to become a professional…" : "Choose a Class")}<p class="fine">Your Class adds its own Abilities to the ones you may be offered after each Milestone.</p>
       <div class="choice-grid">${CLASSES.map((c) => `<button type="button" class="choice ${w.className === c ? "on" : ""}" data-class="${c}">${escapeHtml(c)}<small class="choice-sub">${escapeHtml(CLASS_TEXT[c] || "")}</small></button>`).join("")}</div>`;
-  } else if (w.step === 3) {
+  } else if (id === "skills") {
     const left = STARTING_SKILLS - w.skills.length;
     // The count right after the heading, big and magenta; once all four are
     // picked it becomes a second Next button (Jason, 2026-11-29).
@@ -543,19 +603,21 @@ function wizardHTML() {
         return `<button type="button" class="skill-pick ${i >= 0 ? "on" : ""}" style="--attr:${ATTRIBUTE_COLORS[skillFamily(s)]}" data-skill="${escapeHtml(s)}" ${full ? "disabled" : ""}>${i >= 0 ? `<span class="order">${i + 1}</span>` : ""}<b>${escapeHtml(s)}</b><small>${escapeHtml(SKILL_TEXT[s] || "")}</small></button>`;
       }).join("")}</div>
       ${previewHTML()}`;
-  } else if (w.step === ID_STEP) {
+  } else if (id === "id") {
     body = networkIdHTML();
   } else {
-    const c = buildCharacter({ ...w, name: w.name || "Unnamed" });
-    const { steps } = startingRatings(w.skills);
+    const cw = choicesOf(w);
+    const c = buildCharacter({ ...cw, name: cw.name || "Unnamed" });
+    const { steps } = startingRatings(cw.skills);
     const effects = steps.map((s) => `<li><b>${escapeHtml(s.skill)}</b> ${s.revealed ? "reveals" : "raises"} ${ATTRIBUTE_NAMES[s.attribute]} (${s.attribute}) ${s.revealed ? "at" : "to"} ${s.rating}</li>`).join("");
-    body = `<h1>Choose your icon</h1>
+    body = `${storyMode() ? `<h1>Your look</h1>${colorHTML(w, cw.name)}<div class="field-label" style="margin-top:8px">Icon</div>` : `<h1>Choose your icon</h1>`}
       <p class="fine">Any icon, any race. This is you on the map.</p>
       <div class="icon-grid">${SPRITES.map((s) => `<button type="button" class="icon-pick ${w.sprite === s ? "on" : ""}" data-sprite="${s}" title="${s.replaceAll("-", " ")}" style="--c:${escapeHtml(w.color)}">${spriteHTML(s, 48)}</button>`).join("")}</div>
       <div class="kicker" style="margin-top:6px">your character</div>
-      <div class="char-head"><span class="token-preview" style="--c:${escapeHtml(w.color)}">${spriteHTML(w.sprite, 56)}</span><div><h1>${escapeHtml(w.name)}</h1><small>${escapeHtml(w.race)} · ${escapeHtml(w.className)}</small></div></div>
+      <div class="char-head"><span class="token-preview" style="--c:${escapeHtml(w.color)}">${spriteHTML(w.sprite, 56)}</span><div><h1>${escapeHtml(cw.name)}</h1><small>${escapeHtml(w.race)} · ${escapeHtml(w.className)}</small></div></div>
       ${sheetHTML(c)}
       <ul class="effects">${effects}</ul>
+      ${storyMode() ? `<p class="fine">Your backstory is saved on your <b>Network Profile</b>, where you can change or add to it any time.</p>` : ""}
       <p class="fine">Once created, only the GM can let you start over.</p>`;
   }
   const error = stepError();
@@ -566,7 +628,7 @@ function wizardHTML() {
     <div class="steps">${dots}</div>
     <div class="wizard-body fade-in">${body}</div>
     <div class="menu-msg">${escapeHtml(ui.message || (w.step === STEPS.length - 1 && !ui.guest.gmOnline ? "Waiting for the GM's computer to connect…" : ""))}</div>
-    <div class="wizard-nav">${w.step ? `<button class="menu-btn" data-wiz="back" type="button">Back</button>` : ""}${next}</div>`;
+    <div class="wizard-nav">${w.step || (id === "story" && w.storyPage) ? `<button class="menu-btn" data-wiz="back" type="button">Back</button>` : ""}${next}</div>`;
 }
 
 // A slim bar pinned to the bottom while choosing Skills: what the picks
@@ -581,14 +643,25 @@ function previewHTML() {
   return `<div class="preview"><span class="kicker">your sheet · ${w.skills.length}/${STARTING_SKILLS}</span><span class="attr-chips">${chips}</span><span class="last-effect">${escapeHtml(lastText)}</span></div>`;
 }
 
-function stepError(step = ui.wizard.step) {
+// whole: the step as a whole (jumping past it), not just the story page on screen.
+function stepError(step = ui.wizard.step, { whole = false } = {}) {
   const w = ui.wizard;
-  if (step === 0) return w.name.trim() ? null : "name";
-  if (step === 1) return w.race ? null : "race";
-  if (step === 2) return w.className ? null : "class";
-  if (step === 3) return w.skills.length === STARTING_SKILLS ? null : "skills";
-  if (step === ID_STEP) return null;
-  return validateChoices(w);
+  const id = stepId(step);
+  if (id === "name") return w.name.trim() ? null : "name";
+  if (id === "race") return allowedRaces().includes(w.race) ? null : "race";
+  if (id === "class") return w.className ? null : "class";
+  if (id === "skills") return w.skills.length === STARTING_SKILLS ? null : "skills";
+  if (id === "id") return null;
+  if (id === "story") {
+    if (roomSetup().backstory === "optional" && !w.mode) return "mode";
+    if (whole || step !== w.step) {
+      if (knewParent(w.answers) && w.answers.lostAge === null && !w.lostNever) return "lost";
+      return answersError(cleanAnswers(w.answers), roomSetup());
+    }
+    const pages = storyPages(w.answers);
+    return storyPageError(pages[Math.min(w.storyPage, pages.length - 1)], w, roomSetup());
+  }
+  return validateChoices(choicesOf(w));
 }
 // A step at the top can be tapped (Jason, 2026-11-30: "so they can change
 // their minds"): any earlier step, or a later one already reached when every
@@ -598,7 +671,7 @@ function canJumpTo(i) {
   if (i === w.step) return false;
   if (i < w.step) return true;
   if (i > (w.maxStep || 0)) return false;
-  for (let s = 0; s < i; s += 1) if (stepError(s)) return false;
+  for (let s = 0; s < i; s += 1) if (stepError(s, { whole: true })) return false;
   return true;
 }
 
@@ -628,8 +701,9 @@ function confirmSkill(skill, onYes) {
 // ATTRIBUTE UNLOCKED!"), or a smaller card when it raised one instead.
 function celebrate(skill, before) {
   const w = ui.wizard;
-  const { ratings: after, steps } = startingRatings(w.skills);
-  const character = buildCharacter(w);
+  const cw = choicesOf(w);
+  const { ratings: after, steps } = startingRatings(cw.skills);
+  const character = buildCharacter(cw);
   const cards = [];
   for (const [key, rating] of Object.entries(after)) {
     const via = [...steps].reverse().find((s) => s.attribute === key)?.skill || skill;
@@ -659,7 +733,7 @@ function diceRoller() {
 function bind() {
   root.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => {
     const where = b.dataset.go;
-    if (where === "host") { ui.host?.close(); LobbyHost.forget(); hostGame(); }
+    if (where === "host") { ui.host?.close(); LobbyHost.forget(); ui.setup = null; hostGame(); }
     else if (where === "join") go("join");
     else if (where === "explore") go("explore");
     else if (where === "newbie") startNewbieRoom();
@@ -695,7 +769,8 @@ function bind() {
   }
 
   // GM tabs (Encounter, NPCs, Prompt & Give).
-  if (ui.screen === "gm" && ui.host?.status !== "replaced" && ui.host?.status !== "closed") bindGmTools(root, ui, { render, startEncounter });
+  if (ui.screen === "gm" && ui.inSetup) bindSetup(root, ui, { render });
+  else if (ui.screen === "gm" && ui.host?.status !== "replaced" && ui.host?.status !== "closed") bindGmTools(root, ui, { render, startEncounter });
 
   // GM roster tools.
   root.querySelectorAll("[data-sheet]").forEach((b) => b.addEventListener("click", () => { ui.open[b.dataset.sheet] = !ui.open[b.dataset.sheet]; render(); }));
@@ -769,12 +844,23 @@ function bind() {
   root.querySelectorAll("[data-wiz]").forEach((b) => b.addEventListener("click", () => {
     const what = b.dataset.wiz;
     ui.message = "";
-    if (what === "next" && !stepError()) { w.step += 1; w.maxStep = Math.max(w.maxStep || 0, w.step); render(); window.scrollTo({ top: 0 }); }
-    else if (what === "back") { w.step -= 1; render(); window.scrollTo({ top: 0 }); }
-    else if (what === "create" && !stepError()) {
+    if (what === "next" && !stepError()) {
+      if (stepId() === "story" && w.storyPage < storyPages(w.answers).length - 1) w.storyPage += 1;
+      else { w.step += 1; w.maxStep = Math.max(w.maxStep || 0, w.step); }
+      render(); window.scrollTo({ top: 0 });
+    } else if (what === "back") {
+      if (stepId() === "story" && w.storyPage > 0) w.storyPage -= 1;
+      else if (stepId() === "story" && roomSetup()?.backstory === "optional" && w.mode) w.mode = null;
+      else w.step -= 1;
+      render(); window.scrollTo({ top: 0 });
+    } else if (what === "create" && !stepError()) {
       ui.sending = true;
       render();
-      ui.guest.create({ name: w.name.trim(), race: w.race, className: w.className, skills: [...w.skills], sprite: w.sprite, color: w.color, profile: w.profile || randomProfile(w.race), birthday: cleanBirthday(w.birthday) });
+      if (storyMode()) {
+        storyProfile(w);
+        try { sessionStorage.setItem("vector.backstoryNote", "1"); } catch { /* storage blocked */ }
+        ui.guest.create({ race: w.race, className: w.className, sprite: w.sprite, color: w.color, profile: w.profile, answers: { ...w.answers, lostAge: w.lostNever ? null : w.answers.lostAge } });
+      } else ui.guest.create({ name: w.name.trim(), race: w.race, className: w.className, skills: [...w.skills], sprite: w.sprite, color: w.color, profile: w.profile || randomProfile(w.race), birthday: cleanBirthday(w.birthday) });
     } else if (what === "load") {
       pickCharacterFile().then((result) => {
         if (!result) return;
@@ -785,11 +871,31 @@ function bind() {
     }
   }));
 
+  // Optional backstory: answer the questions or skip them (the classic steps).
+  root.querySelectorAll("[data-wiz-mode]").forEach((b) => b.addEventListener("click", () => {
+    w.mode = b.dataset.wizMode;
+    if (w.mode === "classic") { w.step = 0; w.maxStep = 0; }
+    render(); window.scrollTo({ top: 0 });
+  }));
+  // The backstory pages.
+  if (stepId() === "story" && root.querySelector(".bs-page")) {
+    bindStory(root, w, {
+      onChange: (redraw) => {
+        w.skills = answerSkills(w.answers).filter(Boolean);
+        try { sessionStorage.setItem("vector.wizard", JSON.stringify(w)); } catch { /* storage blocked */ }
+        if (redraw) { const y = window.scrollY; render(); window.scrollTo({ top: y }); return; }
+        const bad = Boolean(stepError());
+        root.querySelectorAll('[data-wiz="next"]').forEach((b) => { b.disabled = bad; });
+      },
+      onSkill: (skill, beforeSkills) => celebrate(skill, startingRatings(beforeSkills).ratings),
+    });
+  }
+
   // Network ID step.
   const refreshId = () => {
     sessionStorage.setItem("vector.wizard", JSON.stringify(w));
     const box = $("npPreview");
-    if (box) box.innerHTML = networkProfileHTML(buildCharacter({ ...w, name: w.name || "Unnamed", id: "preview" }));
+    if (box) box.innerHTML = networkProfileHTML(buildCharacter({ ...choicesOf(w), name: choicesOf(w).name || "Unnamed", id: "preview" }));
   };
   root.querySelectorAll("[data-id-field]").forEach((input) => input.addEventListener("input", () => {
     w.profile[input.dataset.idField] = input.value;

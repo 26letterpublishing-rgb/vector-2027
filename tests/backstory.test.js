@@ -1,0 +1,112 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { writeBackstory, answersError, cleanAnswers, followUps, KIDS, lostWhyFor, JOB_END, ROUGH, RAISED_BY, birthYear, classLine, suggestedSkills, nameChoices, AI_NAMES, RECRUITER_NAMES, SKILL_JOBS } from "../public/js/engine/backstory.js";
+import { cleanSetup, setupError, applyStart, startingGearItems, classicSetup, newSetup } from "../public/js/engine/roomsetup.js";
+import { campaignFile, readCampaignFile } from "../public/js/engine/campaignfile.js";
+import { ALL_SKILLS } from "../public/js/engine/config.js";
+import { createCharacter } from "../public/js/engine/creation.js";
+import { tierOf } from "../public/js/engine/weaponlottery.js";
+
+const setup = { ...newSetup(), meetup: "debt", recruiter: "Vash Okoro", location: "Pier 9", date: "2081-01-01", time: "20:00", locked: true };
+const base = { sex: "Female", age: 28, birthday: { month: 3, day: 4 }, mother: true, father: false, name: "Mara Quill", kid: "quiet", skill1: "Stealth", friends: "one", lostAge: 14, lostWhy: "debt", skill2: "Vehicles", nickname: "Ghost", jobEnd: "fired", jobWhy: "blame", rough: "car", skill3: "Computers", skill4: "Gambling", f1: "declined", leased: "chemical", seed: 4242 };
+
+// Answers every follow-up for a start and kind of kid with its first choice.
+function answered(meetup, kid) {
+  const a = { ...base, kid, f1: null, f2: null, leased: null };
+  for (const q of followUps(meetup, kid)) a[q.key] = q.type === "text" ? "Jun Park" : q.options[0].id;
+  return a;
+}
+
+test("every start × kind of kid writes a full story with no gaps", () => {
+  for (const meetup of ["debt", "blackmarket", "agency", "corporate", "kizmet"]) {
+    for (const { id: kid } of KIDS) {
+      const s = { ...setup, meetup };
+      const a = answered(meetup, kid);
+      assert.equal(answersError(cleanAnswers(a), s), null, `${meetup}/${kid}`);
+      const text = writeBackstory(a, s);
+      assert.doesNotMatch(text, /undefined|null|NaN|\[object/, `${meetup}/${kid}`);
+      assert.match(text, /Pier 9 on January 1, 2081 at 8 PM/, `${meetup}/${kid}`);
+      assert.match(text, /Vash Okoro/, `${meetup}/${kid}`);
+    }
+  }
+});
+
+test("every family, losing-touch, job and rough-years answer reads cleanly", () => {
+  for (const r of RAISED_BY) assert.doesNotMatch(writeBackstory({ ...base, mother: false, father: false, raisedBy: r.id }, setup), /undefined|null/);
+  for (const why of lostWhyFor(30)) for (const fam of [[true, true], [true, false], [false, true]]) {
+    const t = writeBackstory({ ...base, mother: fam[0], father: fam[1], lostAge: 20, lostWhy: why.id }, setup);
+    assert.doesNotMatch(t, /undefined|null/);
+  }
+  for (const end of ["fired", "quit"]) for (const why of JOB_END[end]) assert.doesNotMatch(writeBackstory({ ...base, jobEnd: end, jobWhy: why.id }, setup), /undefined|null/);
+  for (const r of ROUGH) assert.doesNotMatch(writeBackstory({ ...base, rough: r.id }, setup), /undefined|null/);
+  assert.match(writeBackstory({ ...base, lostAge: null }, setup), /You still talk to your mother/);
+});
+
+test("the story's details: birth year, parents, losing touch placed by age", () => {
+  assert.equal(birthYear("2081-01-01", 28, { month: 3, day: 4 }), 2052); // birthday still to come
+  assert.equal(birthYear("2081-06-01", 28, { month: 3, day: 4 }), 2053);
+  const t = writeBackstory(base, setup);
+  assert.match(t, /^You were born on March 4, 2052\. Your mother named you Mara Quill\./);
+  assert.match(t, /When you were 14, your mother was sentenced to Debt Prison/);
+  // Lost touch at 22: after the first job.
+  const late = writeBackstory({ ...base, lostAge: 22, lostWhy: "moved" }, setup).split("\n\n");
+  assert.match(late[1], /At 22 you moved out/);
+  assert.equal(classLine("Mara Quill", "Statistics Junkie"), "Mara Quill then became a professional Statistics Junkie.");
+});
+
+test("answers are checked: four different Skills, ages, reasons that fit the age", () => {
+  assert.equal(answersError(cleanAnswers(base), setup), null);
+  assert.match(answersError(cleanAnswers({ ...base, skill4: "Stealth" }), setup), /only be chosen once/);
+  assert.ok(answersError(cleanAnswers({ ...base, age: 12 }), setup));
+  assert.ok(answersError(cleanAnswers({ ...base, lostAge: 5, lostWhy: "ran" }), setup)); // can't run away at 5
+  assert.ok(answersError(cleanAnswers({ ...base, lostAge: 40 }), setup)); // older than you are
+  assert.ok(answersError(cleanAnswers({ ...base, f1: null }), setup)); // the follow-up
+  assert.equal(cleanAnswers({ ...base, name: "<b>Bob</b>" }).name, "bBob/b");
+});
+
+test("Skill suggestions leave out Skills already picked; every Skill has a job", () => {
+  assert.deepEqual(suggestedSkills(1, { kid: "quiet" }), ["Awareness", "Stealth", "Computers", "Investigate"]);
+  assert.ok(!suggestedSkills(1, { kid: "quiet", skill2: "Stealth" }).includes("Stealth"));
+  for (const s of ALL_SKILLS) assert.ok(SKILL_JOBS[s], s);
+  assert.equal(nameChoices("kizmet").length, 6);
+  assert.ok(nameChoices("kizmet").every((n) => AI_NAMES.includes(n)));
+  assert.ok(nameChoices("debt").every((n) => RECRUITER_NAMES.includes(n)));
+  assert.equal(RECRUITER_NAMES.length, 30);
+  assert.equal(AI_NAMES.length, 15);
+});
+
+test("the GM's setup: cleaned, checked, Tier 1 gear only", () => {
+  assert.equal(setupError(cleanSetup({ ...setup })), null);
+  assert.match(setupError(cleanSetup({ ...setup, meetup: null })), /how the party meets/);
+  assert.match(setupError(cleanSetup({ ...setup, races: [] })), /Race/);
+  assert.equal(setupError(cleanSetup({ ...setup, backstory: "unused", meetup: null, recruiter: "", location: "" })), null);
+  assert.deepEqual(cleanSetup({ races: ["Xithx", "Human"] }).races, ["Human"]); // Xithx stay NPCs
+  assert.equal(cleanSetup({}).date, "2081-01-01");
+  assert.ok(startingGearItems().every((i) => tierOf(i.price) === 1 && !i.mech));
+  const pricey = ["kevlar-vest", "bicycle-helmet"].filter((id) => !startingGearItems().some((i) => i.id === id));
+  assert.deepEqual(cleanSetup({ gear: ["hoodie", "nope", ...pricey] }).gear, ["hoodie"]);
+  assert.equal(cleanSetup({ reverence: 50 }).reverence, 10);
+  assert.equal(classicSetup().backstory, "unused");
+});
+
+test("a new character gets the starting Karma, XP, Reverence and gear", () => {
+  const c = createCharacter({ name: "Test", race: "Human", className: "Ghostwalker", skills: ["Stealth", "Vehicles", "Computers", "Gambling"] });
+  applyStart(c, cleanSetup({ ...setup, karma: 50, xp: 3, reverence: 2, gear: ["hoodie", "ev-flashlight"] }));
+  assert.equal(c.karma, 50);
+  assert.equal(c.xp, 3);
+  assert.equal(c.reverence, 2);
+  assert.ok(c.reverenceUnlocked);
+  assert.deepEqual(c.items.map((i) => i.name), ["Hoodie", "Flashlight"]);
+  assert.ok(!c.orders);
+});
+
+test("campaign files keep the setup and characters keep their backstory", () => {
+  const c = createCharacter({ name: "Test", race: "Human", className: "Ghostwalker", skills: ["Stealth", "Vehicles", "Computers", "Gambling"] });
+  c.backstory = "Line one.\n\nLine two.";
+  const file = campaignFile({ room: "ABCD", characters: { p1: { ...c, playerId: "p1" } }, setup });
+  const back = readCampaignFile(JSON.stringify(file));
+  assert.ok(back.ok);
+  assert.equal(back.campaign.setup.recruiter, "Vash Okoro");
+  assert.equal(back.campaign.party.p1.backstory, "Line one.\n\nLine two.");
+  assert.equal(readCampaignFile(JSON.stringify({ ...file, setup: undefined })).campaign.setup, null);
+});

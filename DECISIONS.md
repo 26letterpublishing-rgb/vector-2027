@@ -3442,3 +3442,36 @@ rounded up is the formula."
 ## 2026-11-30 — "Statistics Junkies" is now "Statistics Junkie"
 Jason: yes, rename it, so the backstory's "a professional Statistics Junkie" reads right. Characters
 saved with the old name are renamed when they load (`upgradeClassName` in `engine/creation.js`).
+
+## 2026-11-30 — Campaign setup and the backstory questions ("Mad Lib" backstory)
+Jason's notes, worked into `../02 Complication Phase/Backstory/Backstory Proposal (draft 2026-11-30).md`
+(draft 2, approved: "Start building").
+- **GM setup** (`engine/roomsetup.js`, `ui/setupui.js`): asked the first time a room is created, before
+  anything else, and **locked** once confirmed ("The GM cannot change these after they are set").
+  - The questions: backstory questions Mandatory (suggested) / Optional / Unused; which Races players can
+    choose; how the party meets (Debt / Debt Jail Extraction, Black Market / Rogue Vectors, Recruitment
+    Agency, Corporate Espionage, Network Kizmet; tap once for its paragraph, again to choose); the
+    recruiter (6 random names from 30, or 6 AI names from 15 for Kizmet, 🎲 for more, or typed); the
+    first meeting's place, the date of session 1 (default January 1, 2081, which also becomes the
+    play clock's start date) and time; starting Karma; starting gear (Tier 1 Cart Mart items only);
+    bonus XP and Reverence (0 suggested).
+  - The last screen lists every answer and asks **"Is this correct?"** (Jason). Tap a line to change it.
+  - Saved per room (`vector.setup.CODE`) and in campaign files. Rooms that already had characters, and
+    the Newbie Room, use the classic creation (Unused, all Races).
+- **Player questions** (`engine/backstory.js`, `ui/backstoryui.js`): Race → Your Story → Class →
+  Network ID → Look (ATB colour and icon). The story pages: who you are (sex, age 18–70, birthday);
+  childhood (parents, who raised you, your name, kind of kid, Skill 1, friends); losing touch (age or
+  "Never", then a reason that fits the age; "They were simply gone one day"); young adult (Skill 2 =
+  first job, the Nickname = Alias, fired or quit and why); the rough years (worst of it, Skill 3, Skill 4
+  = hobby); how you got here (1–2 follow-ups for the GM's start and the kind of kid); then a preview
+  ending "So now you've decided to become a professional…" and the Class choice.
+  - The four Skills must differ. Each Skill question shows 4–6 suggestions, then every Skill.
+  - Optional mode: the player can skip the questions and make a character as before (blank backstory).
+- **The story** is told as a story, dated back from session 1 ("On May 25, 2080…"). The GM's computer
+  writes it from the answers. The last line is added after creation: "[Name] then became a
+  professional [Class]."
+- **Network Profile:** Alias, Sex, Age and Birthday come from the answers; Height, Weight, Eye colour,
+  Blood type and SS# are random (re-rollable). The backstory is at the bottom of the sheet's Network tab:
+  the player edits it freely (Edit backstory → Save); the GM reads it there. After creation a note says
+  where it lives.
+- New characters get the setup's starting Karma, XP, Reverence and gear.

@@ -13,6 +13,7 @@
 // safety net as character files) and keeps the room-only extras the GM's
 // own file carries.
 import { cleanCharacter } from "./charfile.js";
+import { cleanSetup } from "./roomsetup.js";
 import { cleanStartDate, clockMs, newClock } from "./playclock.js";
 import { validateNpc } from "./npcs.js";
 
@@ -30,7 +31,7 @@ const int = (v, lo, hi, fallback = lo) => {
 };
 
 // What goes in the file. The clock is saved paused (its reading right now).
-export function campaignFile({ room = null, characters = {}, clock = null, milestones = 0, npcs = [], commandWindowBonus = 0, weaponStock = null, story = null }, now = new Date()) {
+export function campaignFile({ room = null, characters = {}, clock = null, milestones = 0, npcs = [], commandWindowBonus = 0, weaponStock = null, story = null, setup = null }, now = new Date()) {
   const c = clock || newClock();
   return {
     format: CAMPAIGN_FORMAT,
@@ -44,6 +45,8 @@ export function campaignFile({ room = null, characters = {}, clock = null, miles
     weaponStock: cleanStock(weaponStock),
     // The Story Console: chapters, Keywords, Quick Checks.
     story: cleanStory(story),
+    // The GM's campaign setup (backstory questions, Races, how the party meets...).
+    setup: cleanSetup(setup),
     npcs: JSON.parse(JSON.stringify(npcs || [])),
     settings: { commandWindowBonus: int(commandWindowBonus, 0, 3600, 0) },
   };
@@ -95,6 +98,7 @@ export function readCampaignFile(source) {
     // Files saved before the weapon lottery: the standard weapons only.
     weaponStock: cleanStock(data.weaponStock),
     story: data.story ? cleanStory(data.story) : null, // older files: keep the GM's current story
+    setup: cleanSetup(data.setup), // older files: null (the room keeps its own)
     npcs: npcs.length ? npcs : null, // null: keep the GM's current library
     commandWindowBonus: int(data.settings?.commandWindowBonus, 0, 3600, 0),
   };

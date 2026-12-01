@@ -460,3 +460,52 @@ body.embedded .screen-top .back-link { display: none; }
 .newbie-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; padding: 8px 12px; border: 1px solid rgba(125, 211, 252, .55); border-radius: 12px; background: rgba(125, 211, 252, .07); }
 .newbie-banner b { color: #bae6fd; }
 .newbie-banner span { flex: 1; min-width: 12em; color: var(--muted); font-size: 13px; }
+
+/* ---------- campaign setup (ui/setupui.js) ---------- */
+.su-screen h2 { font-size: 15px; margin: 14px 0 8px; }
+.su-meetups { display: flex; flex-direction: column; gap: 8px; }
+.su-meetup b { font-size: 14px; }
+.su-meetup.open { border-color: var(--green-2); }
+.su-tap { display: block; margin-top: 8px; font-size: 11px; color: var(--green-2); letter-spacing: .08em; text-transform: uppercase; }
+.su-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 14px; align-items: center; }
+.su-date input { flex: 0 0 6em; min-width: 0; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--border); background: rgba(6, 14, 10, .78); color: var(--text); font: 600 14px var(--mono, monospace); }
+.su-date select:last-of-type { flex: 1; }
+.su-gear details { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 6px; background: rgba(8, 16, 12, .6); }
+.su-gear summary { padding: 10px 12px; cursor: pointer; font-size: 13px; }
+.su-gear summary b { color: var(--green-3); font-size: 11px; margin-left: 6px; }
+.su-item { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-top: 1px solid rgba(255, 255, 255, .04); font-size: 13px; }
+.su-item span { flex: 1; }
+.su-item small { color: var(--muted); }
+.su-item input { width: 18px; height: 18px; accent-color: #4ade80; }
+.su-review { display: flex; flex-direction: column; gap: 6px; }
+.su-row { display: flex; justify-content: space-between; gap: 12px; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--border); background: rgba(8, 16, 12, .85); color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+.su-row span { color: var(--muted); font-size: 12px; flex: 0 0 40%; }
+.su-row b { flex: 1; text-align: right; font-weight: 600; overflow-wrap: anywhere; }
+.su-row:hover { border-color: var(--green-2); }
+.su-screen .field input[type="number"] { max-width: 10em; }
+
+/* ---------- backstory questions (ui/backstoryui.js) ---------- */
+.bs-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.bs-dots { display: flex; gap: 5px; }
+.bs-dots i { width: 8px; height: 8px; border-radius: 50%; background: #1c2a22; }
+.bs-dots i.done { background: #2f7a4e; }
+.bs-dots i.on { background: var(--green); box-shadow: 0 0 8px rgba(74, 222, 128, .6); }
+.bs-q { margin: 14px 0 4px; }
+.bs-label { font-size: 15px; font-weight: 600; margin-bottom: 8px; color: var(--text); }
+.bs-label small { font-weight: 400; font-size: 11px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; margin-left: 4px; }
+.bs-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.bs-choices .choice { padding: 11px 12px; font-size: 13.5px; }
+.bs-input { width: 100%; box-sizing: border-box; background: rgba(8, 18, 12, .9); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px; font: 16px var(--mono); }
+.bs-input:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(74, 222, 128, .15); }
+.bs-num { max-width: 8em; }
+.bs-row { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; }
+.bs-row .choice { flex: 1 1 200px; }
+.bs-sub { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--green-2); margin: 2px 0 6px; }
+.bs-all { margin-top: 8px; }
+.bs-all summary { cursor: pointer; color: var(--muted); font-size: 12px; padding: 6px 0; }
+.bs-all .skill-grid { margin-top: 6px; }
+.bs-job { margin-top: 8px; font-size: 12.5px; color: var(--green-3); }
+.bs-story { padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border); background: rgba(8, 16, 12, .85); }
+.bs-story p { margin: 0 0 10px; line-height: 1.55; font-size: 14px; }
+.bs-story p:last-child { margin-bottom: 0; }
+.bs-next-line { font-size: 17px; font-style: italic; color: var(--green-3); margin-top: 14px; }

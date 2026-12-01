@@ -2185,6 +2185,11 @@ async function startGuest(name) {
     onLobby: () => {
       app.lobbyRoom = true;
       if (!lobbyClient.character) { location.href = `./?join=${roomCode}`; return; } // no character yet: go make one
+      // Just made with the backstory questions: say where the backstory lives.
+      if (sessionStorage.getItem("vector.backstoryNote")) {
+        sessionStorage.removeItem("vector.backstoryNote");
+        if (lobbyClient.character.backstory) showNotice("Your backstory", "Your backstory is saved on your Network Profile (your sheet's Network tab). You can change or add to it any time.", "#4ade80", "Welcome");
+      }
       // An Attribute the GM revealed (a check): its unlock card, even mid-fight.
       checkRevealedAttributes(lobbyClient.character);
       if (!app.fightLive) showPartyAtHome();

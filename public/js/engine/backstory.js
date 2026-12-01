@@ -1,0 +1,461 @@
+// Backstory questions (Jason, 2026-11-30: a "Mad Lib" style backstory).
+// The GM's room setup (engine/roomsetup.js) picks how the party meets; each
+// player answers a short run of questions about their life, and the answers
+// are written up as a story in "you" voice. The four starting Skills are
+// picked along the way: childhood, first job, the rough years, a hobby.
+// Proposal: "02 Complication Phase/Backstory/Backstory Proposal (draft 2026-11-30).md".
+//
+// answers = {
+//   sex, age, birthday: { month, day },
+//   mother, father (true/false), raisedBy (when neither), name, kid, skill1, friends,
+//   lostAge (number, or null = still in touch), lostWhy,
+//   skill2, nickname, jobEnd ("fired" | "quit"), jobWhy,
+//   rough, skill3, skill4,
+//   f1, f2 (the "how you got here" follow-ups), leased (Debt only),
+//   seed (a number: the small random shifts in the story's dates),
+// }
+import { ALL_SKILLS, SKILLS } from "./config.js";
+import { skillFamily } from "./creation.js";
+
+export const AGE_MIN = 18;
+export const AGE_MAX = 70;
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+const opts = (list) => list.map(([id, label]) => ({ id, label }));
+export const SEXES = ["Male", "Female", "Other"];
+export const RAISED_BY = opts([["grandmother", "Grandmother"], ["grandfather", "Grandfather"], ["foster", "Foster homes"], ["facility", "A state care facility"], ["self", "Nobody: you raised yourself"]]);
+export const KIDS = opts([["adventuresome", "Adventuresome"], ["oddball", "Oddball / Class Clown"], ["popular", "Popular"], ["quiet", "Quiet"]]);
+export const FRIENDS = opts([["none", "None"], ["one", "One good friend"], ["crew", "A small crew"], ["everyone", "Everyone knew you"]]);
+// Why you lost touch: `from` is the youngest age it's offered at.
+export const LOST_WHY = [
+  { id: "died", label: "They died", from: 0 },
+  { id: "gone", label: "They were simply gone one day", from: 0 },
+  { id: "debt", label: "They were sentenced to Debt Prison", from: 0 },
+  { id: "leased", label: "They leased themselves to a corporation and never came back", from: 0 },
+  { id: "ran", label: "You ran away", from: 13 },
+  { id: "care", label: "You were taken into care", from: 13 },
+  { id: "moved", label: "You moved out and the calls stopped", from: 18 },
+  { id: "fight", label: "A fight neither of you took back", from: 18 },
+];
+export const lostWhyFor = (age) => LOST_WHY.filter((w) => age >= w.from);
+export const JOB_END = {
+  fired: opts([["score", "Your Vector Score dropped"], ["automation", "Replaced by automation"], ["boss", "You told the boss what you really thought"], ["blame", "Something went missing and you got the blame"]]),
+  quit: opts([["burnout", "Burned out"], ["unpaid", "The pay never came"], ["better", "Something better came along"], ["hurt", "Got hurt on the job"]]),
+};
+export const ROUGH = opts([["couch", "Couch-surfing"], ["car", "Living in your car"], ["collectors", "Collectors at the door"], ["crowd", "A bad crowd"], ["loss", "Losing someone close"]]);
+
+// ---- Skills: suggestions for each question, and a job for the story ----
+const KID_SKILLS = {
+  adventuresome: ["Athletics", "Dodge", "Brawn", "Navigate"],
+  oddball: ["Creativity", "Mechanics", "Deceive", "Animal Ken"],
+  popular: ["Persuade", "Gambling", "Teaching", "Intuition"],
+  quiet: ["Awareness", "Stealth", "Computers", "Investigate"],
+};
+const JOB_SKILLS = {
+  STR: ["Brawn", "Athletics", "Mechanics", "Vehicles"],
+  DEX: ["Thievery", "Stealth", "Vehicles", "Mechanics"],
+  HTH: ["Athletics", "Resilience", "Brawn", "Medical"],
+  WIL: ["Self-Control", "Teaching", "Medical", "Psychology"],
+  INT: ["Computers", "Technology", "Mathematics", "Mechanics", "Medical"],
+  PER: ["Investigate", "Awareness", "Navigate", "Vehicles"],
+  CHA: ["Persuade", "Deceive", "Teaching", "Gambling", "Animal Ken"],
+  REA: ["Vehicles", "Dodge", "Initiative", "Navigate"],
+};
+const ROUGH_SKILLS = {
+  couch: ["Persuade", "Deceive", "Self-Control", "Intuition"],
+  car: ["Vehicles", "Navigate", "Mechanics", "Resilience"],
+  collectors: ["Stealth", "Incognito", "Deceive", "Dodge", "Mathematics"],
+  crowd: ["Thievery", "Intimidate", "Melee", "Firearms", "Gambling"],
+  loss: ["Medical", "Psychology", "Self-Control", "Resilience"],
+};
+const HOBBY_SKILLS = ["Creativity", "Gambling", "Animal Ken", "Athletics", "Disguise", "Technology"];
+
+// 4 to 6 Skills to show first for question `which` (1-4), leaving out the
+// ones already picked for the other questions.
+export function suggestedSkills(which, answers = {}) {
+  const taken = new Set([1, 2, 3, 4].filter((n) => n !== which).map((n) => answers[`skill${n}`]).filter(Boolean));
+  const list = which === 1 ? KID_SKILLS[answers.kid] || []
+    : which === 2 ? JOB_SKILLS[answers.skill1 ? skillFamily(answers.skill1) : ""] || []
+      : which === 3 ? ROUGH_SKILLS[answers.rough] || []
+        : HOBBY_SKILLS;
+  return list.filter((s) => !taken.has(s)).slice(0, 6);
+}
+
+// A job for each Skill (the first job, and what pays the rent now).
+export const SKILL_JOBS = {
+  "Animal Ken": "a dog walker for people too busy to love their dogs",
+  Athletics: "a bike courier",
+  Awareness: "a night-shift security guard",
+  Brawn: "a warehouse loader",
+  "Break Free": "an escape-room tester",
+  Composure: "a hotel concierge",
+  Computers: "a help-desk temp",
+  Creativity: "a street-mural painter",
+  Deceive: "a telemarketer",
+  Disarm: "a bomb-disposal-robot operator's assistant",
+  Disguise: "a theatre makeup artist",
+  Dodge: "a stunt double",
+  Firearms: "a shooting-range attendant",
+  Gambling: "a card dealer",
+  Incognito: "a mystery shopper",
+  Initiative: "a gig-app dispatcher",
+  Intimidate: "a nightclub bouncer",
+  Intuition: "a fortune-teller with a booth at the mall",
+  Investigate: "an insurance claims checker",
+  Mathematics: "a bookkeeper",
+  Mechanics: "a mechanic's apprentice",
+  Medical: "a clinic orderly",
+  Melee: "a sparring partner at a fight gym",
+  Navigate: "a tour guide",
+  Ordnance: "a demolition crew hand",
+  Persuade: "a salesperson",
+  Psychology: "a crisis-line volunteer",
+  "Resist Death": "a paid clinical-trial volunteer",
+  Resilience: "a roofer",
+  "Self-Control": "a complaints-desk clerk",
+  Stealth: "a repo agent",
+  Teaching: "a tutor",
+  Technology: "a phone-repair tech",
+  Thievery: "a locksmith",
+  Vehicles: "a delivery driver",
+};
+export const jobFor = (skill) => SKILL_JOBS[skill] || `someone who got paid for ${skill}`;
+
+// ---- "How you got here": the follow-up questions for each start ----
+const choice = (key, label, list) => ({ key, label, type: "choice", options: opts(list) });
+const typed = (key, label, placeholder = "") => ({ key, label, type: "text", placeholder });
+const LEASED = choice("leased", "Where were you leased?", [["mine", "A mine"], ["chemical", "A chemical plant"], ["demolition", "A demolition crew"], ["trial", "A drug trial"], ["warehouse", "A warehouse with no windows"]]);
+export function followUps(meetup, kid) {
+  if (meetup === "debt") {
+    const first = {
+      adventuresome: [
+        choice("f1", "What did you break?", [["finger", "A finger"], ["arm", "An arm"], ["leg", "A leg"], ["ribs", "Two ribs"], ["papercut", "A papercut that got infected"]]),
+        choice("f2", "Doing what?", [["roofs", "Rooftop running"], ["dare", "A dare"], ["race", "A street race"], ["climb", "Climbing something you shouldn't have"]]),
+      ],
+      oddball: [choice("f1", "What do you think tanked your Score?", [["post", "A joke post"], ["neighbour", "A neighbour's report"], ["name", "Someone with your name"], ["unknown", "No idea at all"]])],
+      popular: [
+        typed("f1", "Your friend's name?", "The one with the sure thing"),
+        choice("f2", "What was the sure thing?", [["investment", "A Karma investment"], ["startup", "A startup"], ["bet", "A \"guaranteed\" bet"]]),
+      ],
+      quiet: [choice("f1", "How did you find out?", [["declined", "Your card was declined at the store"], ["collector", "A collector at your door"], ["score", "Your Score crashed"], ["spam", "An email in your spam folder"]])],
+    }[kid] || [];
+    return [...first, LEASED];
+  }
+  if (meetup === "blackmarket") {
+    if (kid === "adventuresome") return [choice("f1", "Where did you find the flier?", [["bus", "Pinned to a bus stop"], ["door", "Slipped under your door"], ["game", "Posted in a game's chat"], ["graffiti", "Graffiti only you could read"]])];
+    if (kid === "popular") return [typed("f1", "Who was your connection?", "Their name"), choice("f2", "How do you know them?", [["friend", "Old friend"], ["ex", "An ex"], ["cousin", "A cousin"], ["regular", "A regular at work"]])];
+    return [choice("f1", "How did they find you?", [["score", "They knew your Score before you did"], ["followed", "They'd followed you for weeks"], ["inbox", "A message appeared in your Network inbox"]])];
+  }
+  if (meetup === "agency") return [choice("f1", "What did they promise you?", [["pay", "Steady pay"], ["score", "A clean Score"], ["protection", "Protection"], ["answers", "Answers about what you are"]])];
+  if (meetup === "corporate") return [choice("f1", "Why did you say yes?", [["money", "The money"], ["debt", "They'd clear your debt"], ["curious", "Curiosity"], ["noask", "They didn't really ask"]])];
+  if (meetup === "kizmet") return [choice("f1", "What did you do when the invitation came?", [["went", "Went straight away"], ["ignored", "Ignored it, and it came again"], ["told", "Told no one"], ["asked", "Asked a friend first"]])];
+  return [];
+}
+
+// ---- Checking a full set of answers (the GM's computer does this) ----
+const clean = (s, max) => String(s ?? "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
+const inList = (list, id) => list.some((o) => o.id === id);
+export function cleanAnswers(raw = {}) {
+  const a = {};
+  a.sex = SEXES.includes(raw.sex) ? raw.sex : null;
+  a.age = Math.floor(Number(raw.age));
+  const month = Math.floor(Number(raw.birthday?.month)), day = Math.floor(Number(raw.birthday?.day));
+  a.birthday = month >= 1 && month <= 12 && day >= 1 && day <= MONTH_DAYS[month - 1] ? { month, day } : null;
+  a.mother = raw.mother === true;
+  a.father = raw.father === true;
+  a.raisedBy = !a.mother && !a.father && inList(RAISED_BY, raw.raisedBy) ? raw.raisedBy : null;
+  a.name = clean(raw.name, 32);
+  a.kid = inList(KIDS, raw.kid) ? raw.kid : null;
+  a.friends = inList(FRIENDS, raw.friends) ? raw.friends : null;
+  a.lostAge = raw.lostAge == null || raw.lostAge === "" ? null : Math.floor(Number(raw.lostAge));
+  a.lostWhy = raw.lostWhy || null;
+  a.jobEnd = raw.jobEnd === "fired" || raw.jobEnd === "quit" ? raw.jobEnd : null;
+  a.jobWhy = a.jobEnd && inList(JOB_END[a.jobEnd], raw.jobWhy) ? raw.jobWhy : null;
+  a.nickname = clean(raw.nickname, 40);
+  a.rough = inList(ROUGH, raw.rough) ? raw.rough : null;
+  for (const n of [1, 2, 3, 4]) a[`skill${n}`] = ALL_SKILLS.includes(raw[`skill${n}`]) ? raw[`skill${n}`] : null;
+  for (const k of ["f1", "f2", "leased"]) a[k] = raw[k] == null ? null : clean(raw[k], 32);
+  a.seed = Math.abs(Math.floor(Number(raw.seed) || 0)) % 1e9;
+  return a;
+}
+export const knewParent = (a) => Boolean(a.mother || a.father);
+export const answerSkills = (a) => [a.skill1, a.skill2, a.skill3, a.skill4];
+
+// The first problem with each page of questions, or null. Pages:
+// who, family, kid, lost, young, adult, how.
+export function pageError(page, a, setup) {
+  switch (page) {
+    case "who":
+      if (!SEXES.includes(a.sex)) return "Choose a sex.";
+      if (!(a.age >= AGE_MIN && a.age <= AGE_MAX)) return `Age must be ${AGE_MIN} to ${AGE_MAX}.`;
+      if (!a.birthday?.month || !a.birthday?.day) return "Choose a birthday.";
+      return null;
+    case "family":
+      if (typeof a.mother !== "boolean" || typeof a.father !== "boolean") return "Did you know your parents?";
+      if (!knewParent(a) && !inList(RAISED_BY, a.raisedBy)) return "Who raised you?";
+      if (!String(a.name || "").trim()) return "What name were you given?";
+      return null;
+    case "kid":
+      if (!inList(KIDS, a.kid)) return "What kind of kid were you?";
+      if (!ALL_SKILLS.includes(a.skill1)) return "Choose a Skill.";
+      if (!inList(FRIENDS, a.friends)) return "How many friends did you have?";
+      return null;
+    case "lost":
+      if (!knewParent(a) || a.lostAge === null) return null;
+      if (!(a.lostAge >= 0 && a.lostAge <= a.age)) return "How old were you?";
+      if (!lostWhyFor(a.lostAge).some((w) => w.id === a.lostWhy)) return "Why did you lose touch?";
+      return null;
+    case "young":
+      if (!ALL_SKILLS.includes(a.skill2)) return "Choose a Skill.";
+      if (!String(a.nickname || "").trim()) return "What did people call you?";
+      if (!a.jobEnd || !inList(JOB_END[a.jobEnd], a.jobWhy)) return "How did the job end?";
+      return null;
+    case "adult":
+      if (!inList(ROUGH, a.rough)) return "What was the worst of it?";
+      if (!ALL_SKILLS.includes(a.skill3) || !ALL_SKILLS.includes(a.skill4)) return "Choose both Skills.";
+      return null;
+    case "how":
+      for (const q of followUps(setup?.meetup, a.kid)) {
+        const v = a[q.key];
+        if (q.type === "text" ? !String(v || "").trim() : !inList(q.options, v)) return q.label;
+      }
+      return null;
+    default: return null;
+  }
+}
+export const PAGES = ["who", "family", "kid", "lost", "young", "adult", "how"];
+export function answersError(a, setup) {
+  for (const page of PAGES) {
+    const e = pageError(page, a, setup);
+    if (e) return e;
+  }
+  const skills = answerSkills(a);
+  if (new Set(skills).size !== 4) return "Each Skill can only be chosen once.";
+  return null;
+}
+
+// ---- Dates ----
+function parseDate(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
+  return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : new Date(Date.UTC(2081, 0, 1));
+}
+const fmtDate = (d) => `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
+// A date `months` (and `weeks`) before session 1, a few days earlier still
+// (from the seed) so two players' stories don't share every date.
+function before(sessionDate, { months = 0, weeks = 0 }, seed, slot) {
+  const d = new Date(sessionDate.getTime());
+  d.setUTCMonth(d.getUTCMonth() - months);
+  d.setUTCDate(d.getUTCDate() - weeks * 7 - ((seed >> slot) % 9));
+  return fmtDate(d);
+}
+// The year you were born: session year − age, a year earlier if your
+// birthday is still to come that year.
+export function birthYear(sessionIso, age, birthday) {
+  const s = parseDate(sessionIso);
+  const after = birthday && (birthday.month > s.getUTCMonth() + 1 || (birthday.month === s.getUTCMonth() + 1 && birthday.day > s.getUTCDate()));
+  return s.getUTCFullYear() - age - (after ? 1 : 0);
+}
+export function timeLabel(hhmm) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || ""));
+  if (!m) return "8 PM";
+  const h = +m[1] % 24, min = +m[2];
+  const h12 = h % 12 || 12;
+  return `${h12}${min ? `:${String(min).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`;
+}
+
+// ---- The story ----
+function who(a) {
+  if (a.mother && a.father) return { the: "your parents", plural: true };
+  if (a.mother) return { the: "your mother", plural: false };
+  return { the: "your father", plural: false };
+}
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function openingText(a, born) {
+  if (a.mother && a.father) return `You were born on ${born}. Your parents named you ${a.name}, and for a while, that was enough.`;
+  if (a.mother) return `You were born on ${born}. Your mother named you ${a.name}. Your father was a question nobody in the house would answer.`;
+  if (a.father) return `You were born on ${born}. Your father named you ${a.name}. When you asked about your mother, he changed the subject, every time.`;
+  return {
+    grandmother: `You were born on ${born}. You never knew your parents. Your grandmother named you ${a.name} and raised you in a flat that always smelled of something cooking.`,
+    grandfather: `You were born on ${born}. You never knew your parents. Your grandfather named you ${a.name} and raised you in a flat that always smelled of something cooking.`,
+    foster: `You were born on ${born}. The first foster home named you ${a.name}. By the fifth, you'd stopped unpacking.`,
+    facility: `You were born on ${born}. The facility put ${a.name} on your file, beside a number you learned to answer to first.`,
+    self: `You were born on ${born}. Nobody remembers who named you ${a.name}. You kept it anyway. It was the one thing no one could take.`,
+  }[a.raisedBy] || `You were born on ${born}, and they named you ${a.name}.`;
+}
+function kidText(a) {
+  const s = a.skill1;
+  return {
+    adventuresome: `You were the kid who climbed the fence first and asked what was on the other side later. By ten you were better at ${s} than most adults, and you had the scars to prove it.`,
+    oddball: `Teachers sighed about you. Classmates quoted you. You were strange in a way that made people laugh, and ${s} came to you so easily it looked like a trick.`,
+    popular: `Everyone knew your name before you knew theirs. You had a gift for ${s}, and you never once had to sit alone at lunch.`,
+    quiet: `You were the kid nobody noticed, which suited you fine. While everyone else talked, you got good at ${s}: really good, quietly.`,
+  }[a.kid] || "";
+}
+function friendsText(a) {
+  return {
+    none: "Your early teens were lonely ones. You learned to like your own company, because it was the only company there was.",
+    one: "In your early teens you had one real friend, and one was all you needed.",
+    crew: "By thirteen you ran with a small crew. You covered for each other, and nobody snitched.",
+    everyone: "By thirteen, everyone in the building knew you, and half of them owed you a favour.",
+  }[a.friends] || "";
+}
+function lostText(a) {
+  const p = who(a);
+  if (a.lostAge === null) return `You still talk to ${p.the}. Not often, and never about money.`;
+  const age = a.lostAge;
+  const was = p.plural ? "were" : "was";
+  return {
+    died: `When you were ${age}, ${p.the} died. The funeral cost more than anyone had, and the bill outlived the grief.`,
+    gone: `When you were ${age}, you came home and ${p.the} ${was} simply gone. No note. No call. Just an empty hook where the coat used to hang.`,
+    debt: `When you were ${age}, ${p.the} ${was} sentenced to Debt Prison. They told you it would be a few months. It wasn't.`,
+    leased: `When you were ${age}, ${p.the} signed a labour lease with a corporation to keep the lights on. The calls got shorter, then further apart, then stopped.`,
+    ran: "At " + age + " you packed one bag and left. You told yourself you'd call once things settled down. They never did.",
+    care: `At ${age}, a caseworker with a tablet and a tired smile took you away. You never went back.`,
+    moved: `At ${age} you moved out. At first you called every Sunday. Then every other one. Then you just didn't.`,
+    fight: `At ${age} you had a fight with ${p.the}. Neither of you took it back, and neither of you called first.`,
+  }[a.lostWhy] || "";
+}
+function youngText(a) {
+  const age = Math.min(19, a.age);
+  const ended = {
+    score: "Then your Vector Score dipped below the company's line, and HR walked you out before lunch.",
+    automation: "Then they brought in a machine that did your job for less than your coffee budget. You trained it yourself.",
+    boss: "Then one day you told your boss exactly what you thought of them. It felt great for about four minutes.",
+    blame: "Then something went missing, and the blame landed on you. You never found out who really took it.",
+    burnout: "Then one morning you couldn't make yourself get out of the car, so you drove home and never went back.",
+    unpaid: "Then three paydays came and went without pay. You stopped showing up the same week they stopped paying.",
+    better: "Then something better came along, or it looked that way at the time.",
+    hurt: "Then you got hurt on the job, and the company's insurance covered exactly none of it.",
+  }[a.jobWhy] || "";
+  return `At ${age} you got your first real job, as ${jobFor(a.skill2)}, which is where you learned ${a.skill2}. That's where people started calling you ${a.nickname}, and it stuck. ${ended}`;
+}
+function adultText(a) {
+  const rough = {
+    couch: "Then came the rough years. You slept on so many couches you could rate them.",
+    car: "Then came the rough years. You spent a long winter living in your car, running the engine ten minutes an hour for heat.",
+    collectors: "Then came the rough years. The collectors learned your knock and you learned to stop answering.",
+    crowd: "Then came the rough years. You fell in with people who solved problems in ways you didn't ask about.",
+    loss: "Then came the rough years. You lost someone close, and for a long time, you lost yourself too.",
+  }[a.rough] || "";
+  return `${rough} What got you through was ${a.skill3}. As ${jobFor(a.skill3)}, it still keeps the rent paid, mostly. And when there was time for nothing else, there was ${a.skill4}.`;
+}
+
+function howText(a, setup) {
+  const S = parseDate(setup.date);
+  const seed = a.seed || 1;
+  const at = (months, weeks = 0, slot = 0) => before(S, { months, weeks }, seed, slot);
+  const R = setup.recruiter || "the recruiter";
+  const meet = `${setup.location || "the meeting place"} on ${fmtDate(S)} at ${timeLabel(setup.time)}`;
+  const k = a.kid;
+  if (setup.meetup === "debt") {
+    let start;
+    if (k === "adventuresome") {
+      const broke = { finger: "broke a finger", arm: "broke your arm", leg: "broke your leg", ribs: "cracked two ribs" }[a.f1];
+      const doing = { roofs: "running rooftops", dare: "a dare", race: "a street race", climb: "climbing something you shouldn't have" }[a.f2] || "something stupid";
+      const first = a.f1 === "papercut"
+        ? `On ${at(7, 0, 1)}, you went to a doctor about a nasty papercut you got during ${doing}. In and out, a bill for 63 Karma, attached to a brand-new credit card you never asked for. No biggie. You'd pay it that night.`
+        : `On ${at(7, 0, 1)}, you ${broke || "got hurt"} during ${doing}. Lifeleace patched you up in twenty minutes and sent you home with a bill for 285 Karma, attached to a brand-new credit card you never asked for. No biggie. You'd pay it that night.`;
+      const owed = a.f1 === "papercut" ? 74 : 315;
+      start = [first,
+        `Except the payment app wouldn't let you log in. Their customer line played the same four bars of music for three hours, then hung up. Two weeks later, interest had made it ${owed} Karma. So on ${at(6, 0, 2)} you drove 45 miles to their office and paid every last Karma in person. The receipt said PAID.`,
+        `On ${at(3, 0, 3)} you happened to check your spam folder. Thinking it was a scam email, you almost deleted it. That would've been the smart move, if it had been a scam. It wasn't. Your payment had been "rerouted" by a banking error, and the interest had never stopped. You owed 61,953 Karma, due Friday.`];
+    } else if (k === "oddball") {
+      const why = { post: "Maybe it was that joke you posted.", neighbour: "Maybe it was your neighbour, the one who reports everyone.", name: `Maybe it was the other ${a.name} across town, the one with the warrants.`, unknown: "You never did find out why." }[a.f1] || "";
+      start = [`On ${at(9, 0, 1)}, your Vector Score dropped 140 points overnight. Nobody could tell you why. ${why}`,
+        `The job offers dried up first. Then your employer "restructured" you out. On ${at(6, 0, 2)} rent came due on an empty account, and the bank charged you 35 Karma for having no money. Then 35 more for being overdrawn. Then 35 more for the letter telling you about it. Every fee pushed your Score lower, and every drop made the next job harder to get. Soon you owed more than you'd earned in your life.`];
+    } else if (k === "popular") {
+      const thing = { investment: "a Karma investment", startup: "a startup", bet: "a \"guaranteed\" bet" }[a.f2] || "a sure thing";
+      const friend = a.f1 || "A friend";
+      start = [`On ${at(8, 0, 1)}, ${friend} showed up with a sure thing: ${thing} that couldn't lose. You believed in it so much that you got six friends in too, and co-signed the loans to make it happen. That's what friends do.`,
+        `On ${at(6, 0, 2)}, the app went dark. So did ${friend}'s number. The loans were in your name, all of them, and the people you'd brought in stopped answering your calls. You'd never been alone before. You were about to find out how expensive it was.`];
+    } else {
+      const found = { declined: "your card was declined at the store, with a line of people behind you", collector: "a collector knocked on your door and said your name like it was a debt", score: "your Score crashed overnight and your landlord asked if everything was all right", spam: "you found the notice in your spam folder" }[a.f1] || "the notice finally reached you";
+      start = [`You never took out a loan. On ${at(7, 0, 1)}, the bank's system decided you had: 30,000 Karma, flagged "unauthorized," with a 100 Karma charge for every day it stayed unpaid. The notices went to an address you'd left years ago.`,
+        `You found out on ${at(3, 0, 2)}, when ${found}. By then the balance read −60,762 Karma. The woman at the branch was very sympathetic. She was also paid on commission, and there's no commission on helping someone with negative income.`];
+    }
+    const place = { mine: "a mine", chemical: "a chemical plant", demolition: "a demolition crew", trial: "a drug trial", warehouse: "a warehouse with no windows" }[a.leased] || "a company job";
+    return [...start,
+      `You fought it as long as you could. On ${at(2, 0, 4)}, a judge who never looked up from his screen gave you a choice: corporate prison, or lease yourself out as free labour, one month for every 1,000 Karma you owed. You did the maths. It came to about 5 years.`,
+      `So you worked without pay at ${place} for a company that listed you as a supply cost. The work was hard on your body, and the hospital bills started piling up again.`,
+      `Then, on ${at(0, 2, 5)}, ${R} found you. They offered you a way out: the Debt Prison Freedom Program for Vectors. You'd never heard of it. You didn't care. All you had to do was be at ${meet}.`];
+  }
+  if (setup.meetup === "blackmarket") {
+    let start;
+    if (k === "adventuresome") {
+      const where = { bus: "pinned to a bus stop", door: "slipped under your door", game: "posted in a game's chat", graffiti: "sprayed on a wall as graffiti only you could read" }[a.f1] || "on a wall";
+      start = `On ${at(0, 3, 1)}, you found a flier ${where}. Most people walked right past it. It only made sense if you looked at it sideways, the way you looked at everything: WANTED: VECTORS. NO QUESTIONS. Underneath was a name, ${R}.`;
+    } else if (k === "popular") {
+      const rel = { friend: "an old friend", ex: "your ex", cousin: "your cousin", regular: "a regular at work" }[a.f2] || "someone you knew";
+      start = `You'd always known people. ${a.f1 || "Someone"}, ${rel}, knew people too. On ${at(0, 3, 1)}, over a drink you didn't pay for, they slid a name across the table: ${R}.`;
+    } else {
+      const how = { score: `On ${at(0, 3, 1)}, a stranger told you your Vector Score to the decimal, a day before the Network did.`, followed: `On ${at(0, 3, 1)}, the stranger you'd seen on three different trains sat down beside you.`, inbox: `On ${at(0, 3, 1)}, a message appeared in your Network inbox, from someone who knew things about you that you didn't.` }[a.f1] || "";
+      start = `You'd felt watched for weeks. You were right. ${how} They called themselves ${R}.`;
+    }
+    return [start, `${R} didn't do small talk. A Vector Squad was forming, off the books and off the Network, and you were on the list. Be at ${meet}. Come alone. Tell no one.`];
+  }
+  if (setup.meetup === "agency") {
+    const start = {
+      adventuresome: `On ${at(1, 0, 1)}, a listing popped up on a job board: VECTORS WANTED. HAZARD PAY. Nobody else in the queue would touch it. You signed before the page finished loading.`,
+      oddball: `On ${at(2, 0, 1)} you took an aptitude test for a job you didn't even want. Your answers were so strange that the system flagged them. On ${at(1, 0, 2)}, the agency called.`,
+      popular: `A friend at the agency put your name forward. On ${at(1, 0, 1)}, a recruiter with a very good smile asked whether you'd ever wondered why you were different.`,
+      quiet: `On ${at(1, 0, 1)}, you applied for a desk job: filing, no customers, nobody bothering you. The screening took four hours. When it was over, they told you that you were a Vector.`,
+    }[k];
+    const promise = { pay: "steady pay, the first in years", score: "a clean Score", protection: "protection", answers: "answers about what you are" }[a.f1] || "a future";
+    return [start, `They promised you ${promise}. ${R} would explain everything at ${meet}.`];
+  }
+  if (setup.meetup === "corporate") {
+    const start = {
+      adventuresome: `You'd heard rumours about a department that didn't officially exist. On ${at(1, 2, 1)}, you talked your way past two receptionists and a security guard and into its trial.`,
+      oddball: `On ${at(2, 0, 1)}, your Vector Score did something it wasn't supposed to: it went up, then sideways. A corporation noticed before you did.`,
+      popular: `On ${at(1, 2, 1)}, a headhunter who'd been following your career for years finally made you an offer.`,
+      quiet: `Years ago, you signed an employment contract without reading page 41. On ${at(1, 2, 1)}, someone else read it and found the clause about "special projects".`,
+    }[k];
+    const yes = { money: "The money was obscene.", debt: "They said they'd clear your debt, all of it.", curious: "You had to know what they wanted with you.", noask: "Saying no wasn't really on the form." }[a.f1] || "";
+    return [start, `${yes} ${R} would brief you at ${meet}.`];
+  }
+  if (setup.meetup === "kizmet") {
+    const start = {
+      adventuresome: `On ${at(1, 0, 1)}, a challenge appeared on the Network: a riddle, then a set of coordinates, then another riddle. You chased it across the city for nine days. At the end of it was a message from ${R}.`,
+      oddball: `For months, the Network kept matching you with people like you: odd, restless, slightly out of step. On ${at(1, 0, 1)}, it matched you with a meeting instead.`,
+      popular: `On ${at(1, 0, 1)}, your Network ranking spiked overnight: thousands of new followers, and not one of them real. Then came a private invitation from ${R}.`,
+      quiet: `You barely used the Network. On ${at(1, 0, 1)}, it booked you an appointment anyway. You hadn't asked. ${R} said you'd be glad you went.`,
+    }[k];
+    const did = { went: "You went straight away.", ignored: "You ignored it. It came again, every hour, until you didn't.", told: "You told no one.", asked: "You asked a friend, who said it was a scam. It wasn't." }[a.f1] || "";
+    return [start, `${did} ${R} gave you a place and a time: ${meet}. A long-term algorithm, it said. You'd understand later.`];
+  }
+  return [];
+}
+
+// The whole backstory as paragraphs (plain text, blank line between them).
+export function writeBackstory(raw, setup) {
+  const a = cleanAnswers(raw);
+  const born = `${MONTHS[(a.birthday?.month || 1) - 1]} ${a.birthday?.day || 1}, ${birthYear(setup.date, a.age, a.birthday)}`;
+  const lost = knewParent(a) ? lostText(a) : "";
+  const early = a.lostAge !== null && a.lostAge < 6;
+  const late = a.lostAge !== null && a.lostAge >= 19;
+  const childhood = [openingText(a, born), early ? lost : "", kidText(a), friendsText(a), !early && !late ? lost : ""].filter(Boolean).join(" ");
+  const young = [youngText(a), late ? lost : ""].filter(Boolean).join(" ");
+  return [childhood, young, adultText(a), ...howText(a, setup)].map((p) => p.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n\n");
+}
+// The line added once the character is made.
+export const classLine = (name, className) => `${name} then became a professional ${className}.`;
+export const BACKSTORY_MAX = 8000;
+export const cleanBackstory = (text) => String(text ?? "").replace(/\r\n?/g, "\n").replace(/[<>]/g, "").slice(0, BACKSTORY_MAX);
+
+// ---- The recruiter's name (the GM picks one of 6, or types their own) ----
+export const RECRUITER_NAMES = [
+  "Vash Okoro", "Delphine Marsh", "Teo Valdané", "Iris Kaplan-Reyes", "Marcus Thorne", "Sunny Adeyemi", "Coral Whitlock", "Dmitri Saar",
+  "Nadia Fenwick", "Ezra Kincaid", "Priya Halvorsen", "Jonah Blackwood", "Lucia Ferro", "Bram Okafor", "Wren Castellanos", "Hollis Pike",
+  "Mei Lindqvist", "Desmond Achterberg", "Rosalind Tate", "Kofi Brandt", "Ingrid Moreau", "Silas Ortega", "Juno Nakashima", "Abel Crane",
+  "Tamsin Rourke", "Rafael Iqbal", "Odette Vance", "Cyrus Holloway", "Greta Szabo", "Felix Amari",
+];
+export const AI_NAMES = ["ORACLE-7", "Kiz", "Lumen", "HALCYON", "Mother Algorithm", "Nudge", "Serendip", "VECTRA", "Tally", "Echo Prime", "Concierge", "Wisp", "Destiny.exe", "ATLAS-9", "Hearth"];
+export function nameChoices(meetup, count = 6, random = Math.random) {
+  const pool = [...(meetup === "kizmet" ? AI_NAMES : RECRUITER_NAMES)];
+  for (let i = pool.length - 1; i > 0; i -= 1) { const j = Math.floor(random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  return pool.slice(0, count);
+}
+// For tests and the Newbie Room: every Skill's governing family.
+export const SKILL_FAMILIES = SKILLS;

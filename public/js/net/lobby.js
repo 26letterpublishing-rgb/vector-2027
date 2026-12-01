@@ -22,6 +22,8 @@ import { gameDate, isBirthday, cleanStartDate, CLOCK_KEY, newClock, loadClock, s
 import { refreshArmorStats, sellItem, discardItem, BIRTHDAY_DISCOUNT, placeOrder, deliverDue, wearItem, primeBill, primeAction, attachTo, detachFrom, repairItem } from "../engine/shop.js";
 import { drawWeapons, stockKey, readStock, shopView } from "../engine/weaponlottery.js";
 import { cleanStory, findKeyword } from "../engine/story.js";
+import { setupKey, cleanSetup, classicSetup, setupError, applyStart } from "../engine/roomsetup.js";
+import { cleanAnswers, answersError, answerSkills, writeBackstory, classLine, cleanBackstory } from "../engine/backstory.js";
 const storyKey = (code) => `vector.story.${code}`;
 const inboxKey = (code) => `vector.inbox.${code}`;
 import { inboxEntry, cleanInbox, addToInbox, unreadCount } from "../engine/inbox.js";
@@ -121,6 +123,41 @@ export class LobbyHost {
     passTime(this.clock, ms);
     this.saveClock();
     if (label) for (const p of this.players) this.send({ type: "message", text: `Time passes: ${label}.` }, p.id);
+  }
+
+  // ---- Campaign setup (engine/roomsetup.js): asked once, then locked ----
+  // null until the GM confirms it. A room that already has characters (made
+  // before the setup existed) keeps the classic creation.
+  get setup() {
+    try {
+      const saved = cleanSetup(JSON.parse(localStorage.getItem(setupKey(this.code)) || "null"));
+      if (saved?.locked) return saved;
+    } catch { /* fall through */ }
+    if (Object.keys(this.characters || {}).length) { const s = classicSetup(); this.setup = s; return s; }
+    return null;
+  }
+  set setup(value) { const s = cleanSetup(value); if (s) localStorage.setItem(setupKey(this.code), JSON.stringify(s)); }
+  // The GM confirms the setup: it's locked, and session 1's date becomes the
+  // play clock's start date.
+  confirmSetup(draft) {
+    if (this.setup) return "The setup is already locked.";
+    const s = cleanSetup(draft);
+    const error = setupError(s);
+    if (error) return error;
+    this.setup = { ...s, locked: true };
+    this.clock.startDate = s.date;
+    this.saveClock(); // also tells the players
+    return null;
+  }
+
+  // A player's edited backstory (Network Profile).
+  setBackstory(playerId, text) {
+    const c = this.characters[playerId];
+    if (!c) return;
+    c.backstory = cleanBackstory(text);
+    this.save();
+    this.broadcast();
+    this.onChange();
   }
 
   // ---- Cart Mart ----
@@ -297,7 +334,7 @@ export class LobbyHost {
   async claimRoom(wanted) {
     const { code, gmToken } = await post("/api/room", wanted ? { code: wanted } : {});
     if (wanted && code !== wanted) {
-      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, stockKey, storyKey, inboxKey]) {
+      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, stockKey, storyKey, inboxKey, setupKey]) {
         const value = localStorage.getItem(key(wanted));
         if (value != null) localStorage.setItem(key(code), value);
       }
@@ -474,7 +511,7 @@ export class LobbyHost {
   // ---- Campaign files (Jason, 2026-11-29) ----
   // Everything this room keeps on the GM's computer, for engine/campaignfile.js.
   campaignData({ npcs = [], commandWindowBonus = 0 } = {}) {
-    return { room: this.code, characters: this.characters, clock: this.clock, milestones: this.milestones, npcs, commandWindowBonus, weaponStock: this.weaponStock, story: this.story };
+    return { room: this.code, characters: this.characters, clock: this.clock, milestones: this.milestones, npcs, commandWindowBonus, weaponStock: this.weaponStock, story: this.story, setup: this.setup };
   }
 
   // Replace this room's campaign with one read from a file (readCampaignFile).
@@ -487,6 +524,7 @@ export class LobbyHost {
     localStorage.setItem(this.milestoneKey, String(campaign.milestones));
     this.weaponStock = campaign.weaponStock;
     if (campaign.story) this.story = campaign.story;
+    if (campaign.setup) this.setup = { ...campaign.setup, locked: true };
     this.clock = { ...campaign.clock, runningSince: null };
     this.saveClock(); // also delivers anything due, tells the players and redraws
   }
@@ -591,13 +629,31 @@ export class LobbyHost {
       this.onChange();
       return;
     }
+    if (message.type === "set-backstory") return this.setBackstory(playerId, message.text);
     if (message.type !== "create") return;
     if (this.characters[playerId]) return this.send({ type: "error", text: "You already have a character in this room. Ask the GM if you need a new one." }, playerId);
-    const choices = message.choices || {};
+    const setup = this.setup;
+    if (!setup) return this.send({ type: "error", text: "The GM is still setting up the campaign. Try again in a moment." }, playerId);
+    let choices = { ...(message.choices || {}) };
+    if (!setup.races.includes(choices.race)) return this.send({ type: "error", text: "That Race isn't allowed in this campaign." }, playerId);
+    // Backstory questions (engine/backstory.js): the answers decide the name,
+    // birthday, four Skills and part of the Network ID; the story itself is
+    // written here, never taken from the player's device.
+    let backstory = null;
+    if (setup.backstory !== "unused" && choices.answers) {
+      const answers = cleanAnswers(choices.answers);
+      const problem = answersError(answers, setup);
+      if (problem) return this.send({ type: "error", text: `Backstory: ${problem}` }, playerId);
+      const profile = { ...(choices.profile || {}), aliases: answers.nickname, sex: answers.sex, age: String(answers.age) };
+      choices = { ...choices, name: answers.name, birthday: answers.birthday, skills: answerSkills(answers), profile };
+      backstory = cleanBackstory(`${writeBackstory(answers, setup)}\n\n${classLine(answers.name, choices.className)}`);
+    } else if (setup.backstory === "mandatory") return this.send({ type: "error", text: "This campaign needs the backstory questions answered." }, playerId);
     const error = validateChoices(choices);
     if (error) return this.send({ type: "error", text: error }, playerId);
     const character = createCharacter({ ...choices, id: `pc-${playerId.slice(0, 8)}` });
     character.playerId = playerId;
+    if (backstory) character.backstory = backstory;
+    applyStart(character, setup);
     this.characters[playerId] = character;
     this.save();
     this.send({ type: "created" }, playerId);
@@ -788,7 +844,7 @@ export class LobbyHost {
     if (!this.code) return;
     // Players' devices never receive Network ratings that haven't bled through yet.
     const characters = Object.fromEntries(Object.entries(this.characters).map(([pid, c]) => [pid, this.playerView(c)]));
-    this.send({ type: "lobby", players: this.players, characters, clock: clockView(this.clock) }, to);
+    this.send({ type: "lobby", players: this.players, characters, clock: clockView(this.clock), setup: this.setup }, to);
   }
 }
 
@@ -845,6 +901,7 @@ export class LobbyGuest {
       this.gmOnline = true;
       this.players = msg.players || [];
       this.characters = msg.characters || {};
+      this.setup = msg.setup || null;
       this.handlers.onLobby?.();
     } else if (msg.type === "created") this.handlers.onCreated?.();
     else if (msg.type === "error") this.handlers.onError?.(msg.text);
@@ -862,6 +919,11 @@ export class LobbyGuest {
       this.source?.close();
       this.handlers.onKicked?.();
     }
+  }
+
+  // Save an edited backstory (Network Profile).
+  setBackstory(text) {
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "set-backstory", text } });
   }
 
   create(choices) {
