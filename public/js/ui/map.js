@@ -7,6 +7,24 @@ import { allHexes, boardSize, hexCenter, hexCorners, hexAt, inBoard, sameHex } f
 import { PHASE_COLORS } from "./stopwatch.js";
 import { nearestWall, snapPoint } from "../engine/walls.js";
 import { MECHS } from "../engine/config.js";
+import { catalogItem } from "../engine/shop.js";
+import { tintPicture } from "./itemart.js";
+
+// Things lying on the map show their Cart Mart picture, tinted in the item's
+// colour (Jason, 2026-12-01: "get rid of any emoji on the combat field ...
+// the bomb and the spear"). A tinted picture is made once and reused.
+const groundTints = new Map();
+function groundPicture(artId, color, image) {
+  const src = `assets/items/${artId}.png`;
+  const key = `${src}|${color || ""}`;
+  const done = groundTints.get(key);
+  if (typeof done === "string") { image.setAttribute("href", done); return; }
+  image.setAttribute("href", src);
+  if (!color) return;
+  const job = done || tintPicture(src, color).then((url) => { groundTints.set(key, url); return url; }).catch(() => { groundTints.set(key, src); return src; });
+  groundTints.set(key, job);
+  job.then((url) => image.setAttribute("href", url));
+}
 // A Mech's sprite sheet name (assets/sprites/<name>-256x64.png).
 // One sheet per colour; an unknown colour falls back to the first.
 const mechSprite = (m) => {
@@ -694,7 +712,7 @@ export class HexMap {
     this.lineLayer.after(this.coneEl);
   }
 
-  // Live grenades lying on the map (💣) and hexes burning from an Incendiary.
+  // Live grenades lying on the map (each its own picture) and hexes burning from an Incendiary.
   renderGrenades(grenades, burning, smoke = [], loose = []) {
     const key = `${grenades.map((g) => `${g.id}:${g.hex.col},${g.hex.row}`).join(";")}#${burning.map((b) => b.hexes.map((h) => `${h.col},${h.row}`).join(",")).join(";")}#${smoke.length}#${loose.map((l) => `${l.id}:${l.hex.col},${l.hex.row}`).join(";")}`;
     if (key === this.grenadeKey) return;
@@ -708,21 +726,27 @@ export class HexMap {
       const p = this.lifted(hexCenter(this.board, h));
       g.append(el("circle", { class: "smoke-hex", cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: (this.board.radius * 0.95).toFixed(1) }));
     }
+    const R = this.board.radius;
     for (const l of loose) {
+      // A thrown spear on the ground: its picture, lying down.
       const p = this.lifted(hexCenter(this.board, l.hex));
-      const t = el("text", { class: "grenade-mark spear-mark", x: (p.x - this.board.radius * 0.55).toFixed(1), y: (p.y + this.board.radius * 0.5).toFixed(1) });
-      t.textContent = "🔱";
-      g.append(t);
+      const size = R * 1.15;
+      const img = el("image", { class: "ground-item spear-mark", x: (p.x - R * 0.62 - size / 2).toFixed(1), y: (p.y + R * 0.28 - size / 2).toFixed(1), width: size.toFixed(1), height: size.toFixed(1), preserveAspectRatio: "xMidYMid meet" });
+      groundPicture("spear", catalogItem("spear")?.colors?.[0], img);
+      g.append(img);
     }
     for (const b of burning) for (const h of b.hexes) {
       const c = this.lifted(hexCenter(this.board, h));
       g.append(el("circle", { class: "burning-hex", cx: c.x.toFixed(1), cy: c.y.toFixed(1), r: (this.board.radius * 0.78).toFixed(1) }));
     }
     grenades.forEach((n, i) => {
+      // A live grenade: that grenade's own picture, ticking.
       const c = this.lifted(hexCenter(this.board, n.hex));
-      const t = el("text", { class: "grenade-mark", x: (c.x + this.board.radius * 0.45 + i * 3).toFixed(1), y: (c.y + this.board.radius * 0.5).toFixed(1) });
-      t.textContent = "💣";
-      g.append(t);
+      const size = R * 0.95;
+      const img = el("image", { class: "ground-item grenade-mark", x: (c.x + R * 0.5 + i * 3 - size / 2).toFixed(1), y: (c.y + R * 0.3 - size / 2).toFixed(1), width: size.toFixed(1), height: size.toFixed(1), preserveAspectRatio: "xMidYMid meet" });
+      const art = catalogItem(n.grenade) ? n.grenade : "frag-grenade";
+      groundPicture(art, catalogItem(art)?.colors?.[0], img);
+      g.append(img);
     });
     this.lineLayer.after(g);
     this.grenadeEl = g;

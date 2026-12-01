@@ -3600,3 +3600,11 @@ fitted with the usual margin: 512 × 512 in `../Marketplace Art/hushpuppy.png` (
 `hushpuppy-source.webp`) and 256 × 256 in `public/assets/items/`. Cart Mart tints its grey parts for
 each colour; the cyan and orange lights keep their colour. Brass Knuckles is now the only shop item
 without a picture.
+
+## 2026-12-01 — No bomb or spear emoji on the combat map
+Jason: "I'd like to get rid of any emoji on the combat field ... the only one that really needs to be
+fixed is the bomb and the spear. The rest can stay for now." A live grenade on the ground now shows
+that grenade's own 16-bit Cart Mart picture (frag, flashbang, sticky bomb…), tinted in its Cart Mart
+colour, still with the ticking orange glow; a thrown spear shows the Spear's picture with its white
+glow (`renderGrenades` in `ui/map.js`). Left as they are for now: the "🔥 ON FIRE" pop-up, 🎯 in the
+aim bubble, 🤖 in the Mech hint, 💥 in the explosion roll title.

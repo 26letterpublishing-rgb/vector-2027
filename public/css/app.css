@@ -1159,7 +1159,8 @@ button.ability-machine:hover { box-shadow: inset 3px 0 0 var(--ab), 0 0 14px col
 .anim-seg { flex-wrap: wrap; justify-content: flex-end; }
 
 /* Grenades (2026-11-29): live grenades lying on the map, burning hexes, wall rubble. */
-.grenade-mark { font-size: 15px; pointer-events: none; filter: drop-shadow(0 0 3px rgba(255, 120, 0, .9)); animation: grenade-tick .5s ease-in-out infinite alternate; }
+.ground-item { pointer-events: none; image-rendering: pixelated; transform-box: fill-box; transform-origin: center; }
+.grenade-mark { pointer-events: none; filter: drop-shadow(0 0 3px rgba(255, 120, 0, .9)); animation: grenade-tick .5s ease-in-out infinite alternate; }
 @keyframes grenade-tick { from { opacity: .7; } to { opacity: 1; } }
 .burning-hex { fill: rgba(255, 110, 20, .28); stroke: rgba(255, 170, 60, .7); stroke-width: 1.5; pointer-events: none; animation: grenade-tick .7s ease-in-out infinite alternate; }
 .rubble { fill: #6b6258; stroke: #2b2622; stroke-width: 1; }
