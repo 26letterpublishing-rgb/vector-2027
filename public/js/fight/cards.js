@@ -47,25 +47,46 @@ function tapToOpen() {
 // card"). Remembered per character on this device; the first time, the
 // Attributes their starting Skills revealed count as seen (creation showed
 // those), so a reveal that was missed still gets its card.
+// "Already shown" memories are per character, not per device: one device
+// can play characters in several rooms, and they can share an id (it comes
+// from the device's player id). The key adds when the character was made.
+// Keys saved before that (vector.NAME.ID) still count, but only for the
+// character that first used them on this device.
+const madeTag = (c) => String(c?.created || "").replace(/\D/g, "").slice(-14);
+export const seenKey = (c, name) => `vector.${name}.${c.id}.${madeTag(c)}`;
+function legacyIsMine(c) {
+  const k = `vector.charMade.${c.id}`;
+  const owner = localStorage.getItem(k);
+  if (owner == null) { try { localStorage.setItem(k, madeTag(c)); } catch { /* ignore */ } return true; }
+  return owner === madeTag(c);
+}
+export function readSeen(c, name) {
+  const now = localStorage.getItem(seenKey(c, name));
+  if (now != null) return now;
+  return legacyIsMine(c) ? localStorage.getItem(`vector.${name}.${c.id}`) : null;
+}
+const writeSeen = (c, name, value) => { try { localStorage.setItem(seenKey(c, name), value); } catch { /* storage blocked */ } };
+
 export function checkRevealedAttributes(c) {
   if (!c?.attributes) return;
-  const key = `vector.seenAttrs.${c.id}`;
   const visible = Object.keys(c.attributes).filter((k) => c.attributes[k].visible);
+  const start = c.startingSkills?.length ? startingRatings(c.startingSkills).ratings : null;
+  const startKeys = start ? Object.keys(start).filter((k) => start[k]) : null;
   let seen = null;
-  try { seen = JSON.parse(localStorage.getItem(key) || "null"); } catch { seen = null; }
-  if (!Array.isArray(seen)) {
-    const start = c.startingSkills?.length ? startingRatings(c.startingSkills).ratings : null;
-    seen = start ? Object.keys(start).filter((k) => start[k]) : visible;
-  }
+  try { seen = JSON.parse(readSeen(c, "seenAttrs") || "null"); } catch { seen = null; }
+  // A list that's missing this character's own starting Attributes belonged
+  // to someone else.
+  if (Array.isArray(seen) && startKeys && !startKeys.every((k) => seen.includes(k))) seen = null;
+  if (!Array.isArray(seen)) seen = startKeys || visible;
   app.attrQueued ||= new Set();
   const fresh = visible.filter((k) => !seen.includes(k) && !app.attrQueued.has(`${c.id}:${k}`));
   if (!fresh.length) return;
   // Marked seen when the card is actually shown (a reload before then keeps it).
   const markSeen = (k) => {
     let now = [];
-    try { now = JSON.parse(localStorage.getItem(key) || "null"); } catch { now = null; }
+    try { now = JSON.parse(localStorage.getItem(seenKey(c, "seenAttrs")) || "null"); } catch { now = null; }
     const list = new Set([...(Array.isArray(now) ? now : seen), k]);
-    try { localStorage.setItem(key, JSON.stringify([...list])); } catch { /* ignore */ }
+    writeSeen(c, "seenAttrs", JSON.stringify([...list]));
   };
   // An XP purchase shows its own card (celebratePurchase).
   if (app.purchase) { fresh.forEach(markSeen); return; }
@@ -79,20 +100,18 @@ export function checkRevealedAttributes(c) {
 // for each new layer (once per character, remembered on this device).
 export function checkInsight(c) {
   if (!c) return;
-  const key = `vector.insight.${c.id}`;
-  const seen = Number(localStorage.getItem(key) || 0);
+  const seen = Number(readSeen(c, "insight") || 0);
   const tier = insightTier(c);
   for (const level of INSIGHT_LEVELS) if (level.tier > seen && level.tier <= tier) queueCard((done) => showInsightCard(c, level, done));
-  if (tier > seen) localStorage.setItem(key, String(tier));
+  if (tier > seen) writeSeen(c, "insight", String(tier));
 }
 
 // EXERTION UNLOCKED: once per character, the first time it has Exertion
 // (Willpower revealed, at creation or later).
 export function checkExertion(c) {
   if (!c || !(exertionMax(c) > 0)) return;
-  const key = `vector.exertionUnlocked.${c.id}`;
-  if (localStorage.getItem(key)) return;
-  localStorage.setItem(key, "1");
+  if (readSeen(c, "exertionUnlocked")) return;
+  writeSeen(c, "exertionUnlocked", "1");
   const shown = { ...c, exertion: { ...c.exertion, max: exertionMax(c) } };
   // Usually already shown straight after the Willpower card (at creation or
   // on an XP purchase); then it's in the inbox and isn't repeated.
@@ -143,9 +162,8 @@ export function checkMilestones(c) {
 // REVERENCE UNLOCKED: once per character, after the GM's first award.
 export function checkReverence(c) {
   if (!c?.reverenceUnlocked) return;
-  const key = `vector.reverenceUnlocked.${c.id}`;
-  if (localStorage.getItem(key)) return;
-  localStorage.setItem(key, "1");
+  if (readSeen(c, "reverenceUnlocked")) return;
+  writeSeen(c, "reverenceUnlocked", "1");
   const shown = { ...c };
   queueCard((done) => showReverenceCard(shown, done));
 }
@@ -153,9 +171,8 @@ export function checkReverence(c) {
 // AIMING UNLOCKED: once per character, when Perception reaches 4.
 export function checkAiming(c) {
   if (!c || !canAim(c)) return;
-  const key = `vector.aimingUnlocked.${c.id}`;
-  if (localStorage.getItem(key)) return;
-  localStorage.setItem(key, "1");
+  if (readSeen(c, "aimingUnlocked")) return;
+  writeSeen(c, "aimingUnlocked", "1");
   queueCard((done) => showAimingCard({ ...c }, done));
 }
 
@@ -203,9 +220,8 @@ export function checkActionUnlocks(c) {
   ];
   for (const card of cards) {
     if (!card.ok) continue;
-    const key = `vector.${card.key}.${c.id}`;
-    if (localStorage.getItem(key)) continue;
-    localStorage.setItem(key, "1");
+    if (readSeen(c, card.key)) continue;
+    writeSeen(c, card.key, "1");
     queueCard((done) => showActionUnlockCard({ ...c }, card.info, done));
   }
 }

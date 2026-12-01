@@ -3475,3 +3475,11 @@ Jason's notes, worked into `../02 Complication Phase/Backstory/Backstory Proposa
   the player edits it freely (Edit backstory → Save); the GM reads it there. After creation a note says
   where it lives.
 - New characters get the setup's starting Karma, XP, Reverence and gear.
+
+## 2026-11-30 — Unlock cards remember the character, not the device
+Bug found while testing the backstory: a device that plays characters in two rooms gives them the same
+character id, so the "already shown" memory for unlock cards (new Attribute, Insight, Exertion,
+Reverence, Aiming, Hold/Tackle/Prone) was shared. The second character could get a wrong "NEW
+ATTRIBUTE UNLOCKED!" card, or miss a real one. Jason: "Yes, fix it." The memory now also uses when the
+character was made (`seenKey` in `fight/cards.js`). Older memories still count for the character that
+first used them on that device.
