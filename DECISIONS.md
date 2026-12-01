@@ -3709,3 +3709,22 @@ Jason's idea, then his answers to Claude Code's questions. Jason: don't code it 
 - You can't do anything else during those 5 s (no moving, no attacking).
 - It boosts **every** defense roll.
 - Being knocked down, pushed back or Detained ends it early.
+
+## 2026-12-01 — Counterattack, rules agreed, not built yet
+Jason's design. Claude Code's assumptions (not yet confirmed) are marked *.
+- **Lottery:** needs **Guard Up**. Balls add up from two sources: Dodge 1: 1 · 2: 2 · 3: 4 · 4: 8 ·
+  5: 16 · 6+: 32, plus DEX 10: 1 · 11: 2 · 12: 4 · 13: 8 · 14+: 16 (Jason: "i meant 16 balls").
+- It **isn't an action. It's a buff to Guard Up** (Jason).
+- **Trigger:** while Guard Up is running, a **melee** attack against you comes out as a critical
+  failure. Jason: the attacker's critical failure and the defender's critical success "are one and
+  the same, so its treated as one or the other (not a mega crit or mega fail)". That matches
+  `resolveOpposed`: defense at least double the attack is one critical failure.
+- **Counterattack cancels Guard Up** and you get your turn. You can pick **any action**, but the
+  timer only freezes if you **start with a melee attack**. Then everyone else's ATB freezes for
+  **3 s**. During the freeze you can make **more than one melee attack**, but you **can't move**.
+- **No chains:** a Counterattack can't be countered.
+- *Inside the freeze, attacks take their normal phases; one that doesn't fit in the 3 s just
+  finishes after the others start moving again.
+- *Your attacks can go at anyone in reach, not only the attacker who missed.
+- *During the freeze you can do anything except move (for example swap weapons, then attack again).
+- *You always get the choice: "Keep Guarding" turns the Counterattack down and Guard Up carries on.
