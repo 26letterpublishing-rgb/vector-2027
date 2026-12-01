@@ -3821,7 +3821,12 @@ Jason: "before you code anything wait for my approval."
 - **Yomi** can only be given by the GM. Getting some for the first time shows a **Yomi count**, in
   IBM green text, near the bottom of the Equipment tab.
 - **For sale for now:** Ghost Eyes only, as a placeholder with no game mechanics yet.
-- **Unlock:** Computers 6 opens the Black Market "for now? Might change later."
+- **Unlock (Jason, replacing "Computers 6"):** the party needs **(number of PCs × 25) points**.
+  Each player is worth **their Computers × the Milestones completed**, counted fresh every time
+  (Jason chose this over banking points at each Milestone, so raising Computers counts back to
+  the first Milestone). The GM side of the app keeps the pool. Once it reaches the target, the
+  Black Market is unlocked for every player from then on, even if the pool later drops.
+  Example: 4 PCs need 100; Computers 3 after 5 Milestones is worth 15.
 - **Yomi vs Karma (Jason):** 1 Yomi is worth about 250 Karma, for pricing, but the two can never
   be exchanged. "Yomi is like the secret currency in john wick. only certain people value it."
 - To decide later: whether the 1d20 is game-clock or real minutes; whether the dealer can scam
