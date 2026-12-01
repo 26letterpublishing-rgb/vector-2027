@@ -3836,4 +3836,7 @@ Jason: "before you code anything wait for my approval."
   `03 Other Resources/Black Market Art/`.
 - **Red (Jason):** "Its the year 2081 ... it can display 'red' as well as green." Rare icons and
   text on the Black Market can be red. Then (Jason: "too much red"): the skull is green except its **eyes, which are pure red and
-  angry** (slanting down toward the nose, 10 pixels; Jason: "thats the only red for that graphic"), and **0–2 random characters per line** of text are red. This is a Black Market-only exception to "red is reserved for game-wide pauses".
+  angry** (slanting down toward the nose, 10 pixels; Jason: "thats the only red for that graphic"),
+  Every Black Market picture gets red the same way, one deliberate accent and not too much
+  (Jason): the Ghost Eye's iris, the Y on the Yomi coin, a strap round the dead-drop crate, and the
+  target ring in the drop-point pin. and **0–2 random characters per line** of text are red. This is a Black Market-only exception to "red is reserved for game-wide pauses".
