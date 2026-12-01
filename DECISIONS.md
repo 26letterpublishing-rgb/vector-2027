@@ -3842,3 +3842,7 @@ Jason: "before you code anything wait for my approval."
   target ring in the drop-point pin. and 0–2 random characters per line of text
   were red. Then (Jason: "changed my mind on text red"): those **0–2 characters per line are a
   slightly darker green** instead. Text is never red. This is a Black Market-only exception to "red is reserved for game-wide pauses".
+- **Start screen (Jason):** nonsense text types out line by line, with the red-eyed skull drawn
+  among ASCII noise. The last line reads "access available transactions Y/N?" with a bold **Y**.
+  Tapping the Y opens the list of items for sale. Mockup:
+  `03 Other Resources/Black Market Art/black-market-boot.html`.
