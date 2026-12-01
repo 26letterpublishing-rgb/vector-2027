@@ -526,3 +526,6 @@ body.embedded .screen-top .back-link { display: none; }
 /* One question at a time: the Next under the open question. */
 .bs-step { scroll-margin-top: 16px; }
 .bs-step-next { margin: 14px 0 4px; width: 100%; align-items: center; text-align: center; }
+.bs-count { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: -2px 0 6px; }
+.su-progress { margin-bottom: 4px; }
+.su-progress .bs-count { margin: 0; }

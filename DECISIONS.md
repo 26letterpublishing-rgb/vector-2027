@@ -3540,3 +3540,18 @@ future features).
   backstory page still has questions to open, only the Next under the open question shows; the bottom
   Next appears once the last question is open. (The Next by the Race, Class and Skills headings, from
   Jason's earlier request, is unchanged.)
+
+## 2026-11-30 — One question, Next, repeat
+Jason: "I want lot's of 'Next's but I don't want multiple buttons ... for 95% of the questions, I want
+...one question, next, repeat." (Replaces the "one question at a time, Next under it" pages above.)
+- **Backstory questions:** one question per screen, one Next at the bottom. Follow-ups (who raised you,
+  why you lost touch, why the job ended, each "How you got here" question) get their own screens.
+  Kept together: **"Did you know your mother? / your father?"** (Jason: "Don't split that up"), and the
+  birthday's month and day. The screen shows the chapter title and "Question N" (no total, since
+  follow-ups add questions as you go).
+- **GM setup:** one question per screen: backstory questions, Races, how the party meets, the
+  organization, the recruiter, the meeting place, the session 1 date and time (one screen), starting
+  Karma, starting gear, bonus XP, bonus Reverence, then "Is this correct?".
+- **No Next by the headings** any more (Race, Class, Skills): one Next per screen, at the bottom.
+- **With the backstory:** the ATB colour and the icon are separate screens. The Network ID form stays
+  one screen (nine filled-in fields). The normal 4-Skill creation is otherwise unchanged.

@@ -21,7 +21,7 @@ import { ID_FIELDS, SILHOUETTES, randomProfile, randomIdValue } from "./engine/n
 import { networkProfileHTML, silhouetteSVG } from "./ui/networkprofile.js";
 import { setupHTML, bindSetup } from "./ui/setupui.js";
 import { classicSetup } from "./engine/roomsetup.js";
-import { storyPageHTML, bindStory, storyPages, storyPageError, stepsHidden } from "./ui/backstoryui.js";
+import { storyPageHTML, bindStory, storyCount, storyPageError } from "./ui/backstoryui.js";
 import { cleanAnswers, answersError, answerSkills, knewParent } from "./engine/backstory.js";
 
 const $ = (id) => document.getElementById(id);
@@ -494,7 +494,7 @@ function renderPlayerSoft() {
 // picks the name, birthday and four Skills), then Class, Network ID and the
 // look (ATB colour and icon).
 const CLASSIC_STEPS = [["name", "Name & Color"], ["race", "Race"], ["class", "Class"], ["skills", "Skills"], ["id", "Network ID"], ["icon", "Icon"]];
-const STORY_STEPS = [["race", "Race"], ["story", "Your Story"], ["class", "Class"], ["id", "Network ID"], ["icon", "Look"]];
+const STORY_STEPS = [["race", "Race"], ["story", "Your Story"], ["class", "Class"], ["id", "Network ID"], ["color", "Color"], ["icon", "Icon"]];
 const roomSetup = () => ui.guest?.setup || null;
 const storyMode = () => Boolean(roomSetup() && roomSetup().backstory !== "unused" && ui.wizard.mode !== "classic");
 const stepList = () => (storyMode() ? STORY_STEPS : CLASSIC_STEPS);
@@ -557,7 +557,9 @@ function wizardHTML() {
     ? `<button type="button" class="${i < w.step ? "done" : "reached"}" data-wiz-step="${i}" title="Go to ${s}">${s}</button>`
     : `<span class="${i === w.step ? "on" : i < w.step ? "done" : ""}">${s}</span>`)).join("");
   // The heading's Next (Jason: "the redundant NEXT button"), once the step is done.
-  const headNext = (title, count = "") => `<div class="skill-head"><h1>${title}</h1>${stepError() ? count : `<button class="menu-btn primary skill-next" data-wiz="next" type="button">Next</button>`}</div>`;
+  // One Next per screen, at the bottom (Jason, 2026-11-30: "I want lots of
+  // 'Next's but I don't want multiple buttons").
+  const headNext = (title, count = "") => `<div class="skill-head"><h1>${title}</h1>${count}</div>`;
   let body = "";
   const loadSaved = () => `<div class="load-saved">${ui.guest.loadPending
         ? `<span class="pulse-dot"></span>Waiting for the GM to accept <b>${escapeHtml(ui.guest.loadPending)}</b>…`
@@ -595,7 +597,7 @@ function wizardHTML() {
     const left = STARTING_SKILLS - w.skills.length;
     // The count right after the heading, big and magenta; once all four are
     // picked it becomes a second Next button (Jason, 2026-11-29).
-    const count = left ? `<span class="skill-count" aria-live="polite">${w.skills.length}/${STARTING_SKILLS}</span>` : `<button class="menu-btn primary skill-next" data-wiz="next" type="button">Next</button>`;
+    const count = `<span class="skill-count" aria-live="polite">${w.skills.length}/${STARTING_SKILLS}</span>`;
     body = `<div class="skill-head"><h1>Choose ${STARTING_SKILLS} Skills</h1>${count}</div><p class="fine">The four things you can already do. Each starts at Level 2 and reveals or raises an Attribute on your sheet.</p>
       <div class="skill-grid">${ALL_SKILLS.map((s) => {
         const i = w.skills.indexOf(s);
@@ -606,12 +608,14 @@ function wizardHTML() {
       ${previewHTML()}`;
   } else if (id === "id") {
     body = networkIdHTML();
+  } else if (id === "color") {
+    body = `<h1>Choose your ATB color</h1>${colorHTML(w, choicesOf(w).name)}`;
   } else {
     const cw = choicesOf(w);
     const c = buildCharacter({ ...cw, name: cw.name || "Unnamed" });
     const { steps } = startingRatings(cw.skills);
     const effects = steps.map((s) => `<li><b>${escapeHtml(s.skill)}</b> ${s.revealed ? "reveals" : "raises"} ${ATTRIBUTE_NAMES[s.attribute]} (${s.attribute}) ${s.revealed ? "at" : "to"} ${s.rating}</li>`).join("");
-    body = `${storyMode() ? `<h1>Your look</h1>${colorHTML(w, cw.name)}<div class="field-label" style="margin-top:8px">Icon</div>` : `<h1>Choose your icon</h1>`}
+    body = `<h1>Choose your icon</h1>
       <p class="fine">Any icon, any race. This is you on the map.</p>
       <div class="icon-grid">${SPRITES.map((s) => `<button type="button" class="icon-pick ${w.sprite === s ? "on" : ""}" data-sprite="${s}" title="${s.replaceAll("-", " ")}" style="--c:${escapeHtml(w.color)}">${spriteHTML(s, 48)}</button>`).join("")}</div>
       <div class="kicker" style="margin-top:6px">your character</div>
@@ -622,10 +626,7 @@ function wizardHTML() {
       <p class="fine">Once created, only the GM can let you start over.</p>`;
   }
   const error = stepError();
-  // A story page still opening its questions has its own Next under the open
-  // question: no second (greyed) Next at the bottom (Jason, 2026-11-30).
-  const midPage = id === "story" && w.mode !== "classic" && stepsHidden(storyPages(w.answers)[Math.min(w.storyPage || 0, storyPages(w.answers).length - 1)], w, roomSetup()) > 0;
-  const next = midPage ? "" : w.step < STEPS.length - 1
+  const next = w.step < STEPS.length - 1
     ? `<button class="menu-btn primary" data-wiz="next" type="button" ${error ? "disabled" : ""}>Next</button>`
     : `<button class="menu-btn primary" data-wiz="create" type="button" ${error || ui.sending || !ui.guest.gmOnline ? "disabled" : ""}>${ui.sending ? "Creating…" : "Create character"}</button>`;
   return `<div class="kicker">room ${escapeHtml(ui.guest.code)} · ${escapeHtml(ui.guest.name)}</div>
@@ -655,15 +656,14 @@ function stepError(step = ui.wizard.step, { whole = false } = {}) {
   if (id === "race") return allowedRaces().includes(w.race) ? null : "race";
   if (id === "class") return w.className ? null : "class";
   if (id === "skills") return w.skills.length === STARTING_SKILLS ? null : "skills";
-  if (id === "id") return null;
+  if (id === "id" || id === "color") return null;
   if (id === "story") {
     if (roomSetup().backstory === "optional" && !w.mode) return "mode";
     if (whole || step !== w.step) {
       if (knewParent(w.answers) && w.answers.lostAge === null && !w.lostNever) return "lost";
       return answersError(cleanAnswers(w.answers), roomSetup());
     }
-    const pages = storyPages(w.answers);
-    return storyPageError(pages[Math.min(w.storyPage, pages.length - 1)], w, roomSetup());
+    return storyPageError(w, roomSetup());
   }
   return validateChoices(choicesOf(w));
 }
@@ -849,7 +849,7 @@ function bind() {
     const what = b.dataset.wiz;
     ui.message = "";
     if (what === "next" && !stepError()) {
-      if (stepId() === "story" && w.storyPage < storyPages(w.answers).length - 1) w.storyPage += 1;
+      if (stepId() === "story" && w.storyPage < storyCount(w, roomSetup()) - 1) w.storyPage += 1;
       else { w.step += 1; w.maxStep = Math.max(w.maxStep || 0, w.step); }
       render(); window.scrollTo({ top: 0 });
     } else if (what === "back") {
@@ -886,7 +886,6 @@ function bind() {
   // The backstory pages.
   if (stepId() === "story" && root.querySelector(".bs-page")) {
     bindStory(root, w, {
-      setup: roomSetup(),
       onChange: (redraw) => {
         w.skills = answerSkills(w.answers).filter(Boolean);
         try { sessionStorage.setItem("vector.wizard", JSON.stringify(w)); } catch { /* storage blocked */ }
