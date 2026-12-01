@@ -386,6 +386,9 @@ class SoundBoard {
   uiTick() { this.uiTone(2600, 0.03, 0.035, "sine", 1900); }       // changing tabs
   // Black Market terminal: a high "tink" per typed character (Jason, 2026-12-01: "too quiet").
   terminalTink() { this.uiTone(3600 + Math.random() * 900, 0.022, 0.05, "square", 3000); }
+  // The skull drawing in: a low buzzy pulse per row, climbing (row 0..1), then a growl when it's whole.
+  skullRow(progress) { this.uiTone(70 + progress * 110, 0.05, 0.09, "sawtooth", 55 + progress * 90); }
+  skullDone() { this.uiTone(98, 0.5, 0.12, "sawtooth", 41); this.uiTone(147, 0.35, 0.05, "square", 62); }
   uiClick() { this.uiTone(1200, 0.045, 0.04, "triangle", 900); }   // any other button
   uiToggle(on) { this.uiTone(on ? 880 : 620, 0.06, 0.035, "sine", on ? 1180 : 460); } // a switch
 

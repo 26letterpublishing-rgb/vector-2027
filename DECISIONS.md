@@ -3878,3 +3878,5 @@ css/blackmarket.css). Claude Code's calls are marked *.
   Then: every Black Market screen types itself out like the intro (the item list, the pay prompt,
   order updates), with a tink on every other character; pictures and boxes appear as the typing
   reaches them.
+- **Skull sound (Jason: "you decide"):** while the skull draws in, a low buzzy pulse per row that
+  climbs in pitch (blank rows stay quiet), then a short low growl when it's whole.

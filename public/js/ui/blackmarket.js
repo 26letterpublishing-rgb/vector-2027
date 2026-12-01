@@ -108,8 +108,10 @@ async function boot(s) {
   for (let r = 1; r <= ART.skull.length && s.alive; r++) {
     s.lines[s.lines.length - 1] = skullBlock(r / ART.skull.length);
     s.out.innerHTML = s.lines.join("\n");
+    if (/[#R]/.test(ART.skull[r - 1])) sound.skullRow?.(r / ART.skull.length); // a low pulse per row (blank rows stay quiet)
     await sleep(speed(55));
   }
+  if (s.alive) sound.skullDone?.();
   s.lines.push("");
   await type(s, glyph("welcome back. the dealer is listening."), speed(28));
   await type(s, glyph("no names. no refunds. no karma."), speed(28));
