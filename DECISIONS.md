@@ -3822,5 +3822,7 @@ Jason: "before you code anything wait for my approval."
   IBM green text, near the bottom of the Equipment tab.
 - **For sale for now:** Ghost Eyes only, as a placeholder with no game mechanics yet.
 - **Unlock:** Computers 6 opens the Black Market "for now? Might change later."
+- **Yomi vs Karma (Jason):** 1 Yomi is worth about 250 Karma, for pricing, but the two can never
+  be exchanged. "Yomi is like the secret currency in john wick. only certain people value it."
 - To decide later: whether the 1d20 is game-clock or real minutes; whether the dealer can scam
-  you; prices and how Yomi compares to Karma.
+  you; Ghost Eye price.
