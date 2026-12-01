@@ -85,6 +85,7 @@ async function type(s, text, speed) {
   for (const c of [...text]) {
     if (!s.alive) return;
     shown += c;
+    if (speed && c.trim()) sound.terminalTink?.(); // a tink per character (not spaces)
     s.out.innerHTML = s.lines.join("\n") + (s.lines.length ? "\n" : "") + esc(shown) + '<span class="bm-cur"></span>';
     await sleep(speed + Math.random() * 25);
   }
