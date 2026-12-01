@@ -1,6 +1,6 @@
 // Vector main menu: Host a Game (GM), Join a Game (player), and the
 // temporary Explore Features button (the naked-combat playtest, duel.html).
-import { PLAYABLE_RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily, cleanBirthday, randomBirthday, createCharacter, newbieSkills } from "./engine/creation.js";
+import { RACE_TEXT, PLAYABLE_RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily, cleanBirthday, randomBirthday, createCharacter, newbieSkills } from "./engine/creation.js";
 import { openModal, showAttributeCard, createPlayerPopups } from "./ui/playerui.js";
 import { sound } from "./ui/sound.js";
 import { ALL_SKILLS, ATTRIBUTE_NAMES } from "./engine/config.js";
@@ -584,8 +584,9 @@ function wizardHTML() {
       })()}
       ${loadSaved()}`;
   } else if (id === "race") {
-    body = `${headNext(storyMode() ? "Create your character: choose a Race" : "Choose a Race")}<p class="fine">Race shapes who you are. It has no rules effect yet; later it adds to the Aspects you can earn.</p>
+    body = `${headNext(storyMode() ? "Create your character: choose a Race" : "Choose a Race")}<p class="fine">Race shapes who you are.</p>
       <div class="choice-grid">${allowedRaces().map((r) => `<button type="button" class="choice ${w.race === r ? "on" : ""}" data-race="${r}">${escapeHtml(r)}</button>`).join("")}</div>
+      ${RACE_TEXT[w.race] && allowedRaces().includes(w.race) ? `<p class="bs-lore race-lore"><b>${escapeHtml(w.race)}</b> ${escapeHtml(RACE_TEXT[w.race])}</p>` : ""}
       ${storyMode() ? loadSaved() : ""}`;
   } else if (id === "class") {
     body = `${headNext(storyMode() ? "So now you've decided to become a professional…" : "Choose a Class")}<p class="fine">Your Class adds its own Abilities to the ones you may be offered after each Milestone.</p>

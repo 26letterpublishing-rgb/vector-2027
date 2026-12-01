@@ -27,3 +27,8 @@ test("players can't pick the Xithx icon; NPCs still can", async () => {
   assert.ok(!PC_SPRITES.includes("Xithx"));
   assert.equal(PC_SPRITES.length, SPRITES.length - 1);
 });
+
+test("every playable Race explains what it is", async () => {
+  const { RACE_TEXT, PLAYABLE_RACES } = await import("../public/js/engine/creation.js");
+  for (const r of PLAYABLE_RACES) assert.ok(RACE_TEXT[r]?.length > 150, r);
+});

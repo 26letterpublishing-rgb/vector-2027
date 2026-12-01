@@ -3517,3 +3517,11 @@ first used them on that device.
   division, and it wants you in it."), and the questions name the organization ("Why did you say yes
   to Cart Mart's new Vector division?", "What did Vector Finders promise you?", "How did Underground
   Hackers find you?").
+
+## 2026-11-30 — Race descriptions in character creation
+Jason: "small text after you click ALL races that explain what they are. Even humans. Try to give a
+little bit longer of explanations." Picking a Race shows a few sentences about it (`RACE_TEXT` in
+`engine/creation.js`), in both creation styles, written from the Master Lore Handoff's "Four named
+populations" and disclosure history (GM-only details, like hybrids moved off-world, left out). The old
+line "It has no rules effect yet; later it adds to the Aspects you can earn" was removed (it hinted at
+future features).
