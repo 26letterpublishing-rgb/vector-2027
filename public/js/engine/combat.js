@@ -2469,6 +2469,12 @@ export class Combat {
       unit.counterReady = false;
       if (COUNTER_RULES.meleeActions.includes(unit.action.id)) this.startFreeze(unit);
     }
+    // Every action chosen while time is frozen: +4 To-Hit (Claude Code's call:
+    // it keeps it even if it lands after the freeze ends).
+    if (s.freeze?.unitId === unitId) {
+      unit.action.frozenToHit = COUNTER_RULES.toHit;
+      this.log(`${unit.character.name}: +${COUNTER_RULES.toHit} To-Hit (time is frozen).`, { kind: "action", unitId });
+    }
     // Momentum Attack: a Punch or Slash right after a Move carries the hexes
     // that Move covered. Any action uses up (or loses) the momentum.
     if ((unit.action.id === "punch" || unit.action.id === "slash") && unit.momentum > 0 && ownsAbility(unit.character, "momentum")) {
@@ -2953,7 +2959,7 @@ export class Combat {
     if (typed) return typed;
     const pf = this.profileOf(p);
     // Flashbang: −4 To-Hit for 5 s.
-    const flashed = ((this.unit(p.attackerId)?.flashUntil || 0) > this.state.time ? GRENADES.flashbang.flash.toHit : 0) + (this.unit(p.attackerId)?.cursed || 0);
+    const flashed = ((this.unit(p.attackerId)?.flashUntil || 0) > this.state.time ? GRENADES.flashbang.flash.toHit : 0) + (this.unit(p.attackerId)?.cursed || 0) + (this.unit(p.attackerId)?.action?.frozenToHit || 0);
     return checkTotal({ results, skill: skillLevel(A, pf.skill), modifier: pf.modifier + flashed, corePenalty: this.rollPenalty(A, p.attack) });
   }
 
@@ -3067,6 +3073,7 @@ export class Combat {
       const unit = this.unit(p.attackerId);
       const flash = (unit?.flashUntil || 0) > this.state.time ? GRENADES.flashbang.flash.toHit : 0;
       if (flash) mods.push(["Flashbang", flash]);
+      if (unit?.action?.frozenToHit) mods.push(["Time frozen", unit.action.frozenToHit]);
       if (unit?.cursed) mods.push(["Curse", unit.cursed]);
       const core = this.rollPenalty(A, p.attack);
       if (core) mods.push(["Core penalty", -core]);

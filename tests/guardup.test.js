@@ -135,6 +135,7 @@ test("Counterattack: a critical fail against your guard; start with melee → ev
   assert.ok(combat.state.freeze, "time freezes");
   assert.equal(combat.state.freeze.unitId, "john");
   assert.ok(events.includes("freeze"));
+  assert.equal(john.action.frozenToHit, COUNTER_RULES.toHit, "+4 To-Hit while time is frozen");
   const before = { atb: op.atb, elapsed: op.elapsed, phase: op.phase };
   combat.advance(0.5);
   assert.deepEqual({ atb: op.atb, elapsed: op.elapsed, phase: op.phase }, before, "OP's ATB is frozen");
@@ -173,6 +174,7 @@ test("Counterattack: Keep Guarding, or start with something else, freezes nothin
   b.combat.answerCounter(true);
   assert.equal(b.combat.choose("john", { id: "guard-up" }).ok, true, "any action is fine");
   assert.equal(b.combat.state.freeze, null, "but only melee freezes time");
+  assert.ok(!b.john.action.frozenToHit, "and no +4 without a freeze");
   assert.deepEqual(COUNTER_RULES.meleeActions, ["punch", "slash"]);
 });
 

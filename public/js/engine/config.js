@@ -986,7 +986,8 @@ export const GUARD_RULES = { prepSeconds: 0.1, execSeconds: 5, recoverySeconds: 
 // fails against you while you guard: Guard Up ends, you act at once, and if
 // you start with a melee attack everyone else's ATB freezes for 3 s (you
 // can't move until it ends).
-export const COUNTER_RULES = { freezeSeconds: 3, meleeActions: ["punch", "slash"], meleeKinds: ["punch", "melee"] };
+// Jason: "while time is frozen, character gets +4 to-hit with actions".
+export const COUNTER_RULES = { freezeSeconds: 3, toHit: 4, meleeActions: ["punch", "slash"], meleeKinds: ["punch", "melee"] };
 export const DISARM_RULES = { defenseBonus: 2 };
 export const TACKLE_RULES = { needsSkill: "Brawn", needsLevel: 2, proneMeleeDefense: -4, standSeconds: 1, poiseCost: 2 };
 

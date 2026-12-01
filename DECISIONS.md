@@ -3754,3 +3754,8 @@ Jason: "go ahead and add it all now". Built as agreed above. Claude Code's calls
   again (`sound.timeResume`).
 - Lottery: `milestonesSeen` on the character counts the Milestones drawn, so Guard Up's balls go
   down. Characters made before this start at 32 and are corrected at their next Milestone.
+- Jason confirmed leaving out Execution's −2 while guarding ("yeah leave it out").
+- Jason: "while time is frozen, character gets +4 to-hit with actions". Every action the
+  counterattacker chooses during the freeze, including the first melee attack that starts it, gets
+  +4 To-Hit ("Time frozen" in the dice guide). *An attack chosen during the freeze keeps the +4 even
+  if it lands after the freeze ends.
