@@ -4,7 +4,7 @@
 // professional…" (the Class step comes next).
 import {
   PAGES, AGE_MIN, AGE_MAX, SEXES, RAISED_BY, KIDS, FRIENDS, lostWhyFor, JOB_END, ROUGH, followUps,
-  suggestedSkills, knewParent, pageError, writeBackstory, jobFor, LORE,
+  suggestedSkills, knewParent, pageError, writeBackstory, jobFor, LORE, howIntro,
 } from "../engine/backstory.js";
 import { ALL_SKILLS } from "../engine/config.js";
 import { SKILL_TEXT, skillFamily } from "../engine/creation.js";
@@ -85,8 +85,8 @@ export function storyPageHTML(w, setup) {
       + (a.rough ? q("What got you through, and still keeps the rent paid?", skillPicker(3, a), "Skill 3 of 4") : "")
       + q("What became your hobby?", skillPicker(4, a), "Skill 4 of 4");
   } else if (page === "how") {
-    const list = followUps(setup.meetup, a.kid);
-    body = list.map((f) => q(f.label, f.type === "text" ? textBox(f.key, a[f.key], f.placeholder) : pick(f.key, f.options, a[f.key]), "", f.lore)).join("");
+    const list = followUps(setup.meetup, a.kid, setup.org);
+    body = `<p class="bs-intro">${escapeHtml(howIntro(setup, a.kid))}</p>` + list.map((f) => q(f.label, f.type === "text" ? textBox(f.key, a[f.key], f.placeholder) : pick(f.key, f.options, a[f.key]), "", f.lore)).join("");
   } else {
     const text = writeBackstory(a, setup);
     body = `<div class="bs-story">${text.split("\n\n").map((p) => `<p>${escapeHtml(p)}</p>`).join("")}</div>

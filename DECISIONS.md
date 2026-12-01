@@ -3512,3 +3512,8 @@ first used them on that device.
   "Subject ###" until someone writes your name on your file.
 - **Then things got rough** gains **Homeless** and **I did what I had to do to survive…** (Jason,
   2026-11-30), each with its own story line and Skill suggestions.
+- **"How you got here" explains itself** (Jason, 2026-11-30: "Say yes to what?"): the page opens with a
+  short lead-in for the GM's start and the kind of kid (e.g. "Cart Mart is starting a new Vector
+  division, and it wants you in it."), and the questions name the organization ("Why did you say yes
+  to Cart Mart's new Vector division?", "What did Vector Finders promise you?", "How did Underground
+  Hackers find you?").

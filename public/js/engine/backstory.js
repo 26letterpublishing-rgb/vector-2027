@@ -140,7 +140,9 @@ export const jobFor = (skill) => SKILL_JOBS[skill] || `someone who got paid for 
 const choice = (key, label, list, lore = null) => ({ key, label, type: "choice", options: opts(list), ...(lore ? { lore } : {}) });
 const typed = (key, label, placeholder = "") => ({ key, label, type: "text", placeholder });
 const LEASED = choice("leased", "Where were you leased?", [["mine", "A mine"], ["chemical", "A chemical plant"], ["demolition", "A demolition crew"], ["trial", "A drug trial"], ["warehouse", "A warehouse with no windows"]], "labourLease");
-export function followUps(meetup, kid) {
+// org: the GM's organization name (setup.org), used in the question text.
+export function followUps(meetup, kid, org = "") {
+  const O = org || { blackmarket: "the group", agency: "the agency", corporate: "the corporation" }[meetup] || "them";
   if (meetup === "debt") {
     const first = {
       adventuresome: [
@@ -157,14 +159,36 @@ export function followUps(meetup, kid) {
     return [...first, LEASED];
   }
   if (meetup === "blackmarket") {
-    if (kid === "adventuresome") return [choice("f1", "Where did you find the flier?", [["bus", "Pinned to a bus stop"], ["door", "Slipped under your door"], ["game", "Posted in a game's chat"], ["graffiti", "Graffiti only you could read"]], "vector")];
-    if (kid === "popular") return [typed("f1", "Who was your connection?", "Their name"), choice("f2", "How do you know them?", [["friend", "Old friend"], ["ex", "An ex"], ["cousin", "A cousin"], ["regular", "A regular at work"]])];
-    return [choice("f1", "How did they find you?", [["score", "They knew your Vector Score before you did", "vectorScore"], ["followed", "They'd followed you for weeks"], ["inbox", "A message appeared in your Network inbox", "network"]])];
+    if (kid === "adventuresome") return [choice("f1", `Where did you find ${O}'s recruiting flier?`, [["bus", "Pinned to a bus stop"], ["door", "Slipped under your door"], ["game", "Posted in a game's chat"], ["graffiti", "Graffiti only you could read"]], "vector")];
+    if (kid === "popular") return [typed("f1", `Who was your connection to ${O}?`, "Their name"), choice("f2", "How do you know them?", [["friend", "Old friend"], ["ex", "An ex"], ["cousin", "A cousin"], ["regular", "A regular at work"]])];
+    return [choice("f1", `How did ${O} find you?`, [["score", "They knew your Vector Score before you did", "vectorScore"], ["followed", "They'd followed you for weeks"], ["inbox", "A message appeared in your Network inbox", "network"]])];
   }
-  if (meetup === "agency") return [choice("f1", "What did they promise you?", [["pay", "Steady pay"], ["score", "A clean Vector Score", "vectorScore"], ["protection", "Protection"], ["answers", "Answers about what you are", "vector"]])];
-  if (meetup === "corporate") return [choice("f1", "Why did you say yes?", [["money", "The money"], ["debt", "They'd clear your debt"], ["curious", "Curiosity"], ["noask", "They didn't really ask"]])];
+  if (meetup === "agency") return [choice("f1", `What did ${O} promise you?`, [["pay", "Steady pay"], ["score", "A clean Vector Score", "vectorScore"], ["protection", "Protection"], ["answers", "Answers about what you are", "vector"]])];
+  if (meetup === "corporate") return [choice("f1", `Why did you say yes to ${O}'s new Vector division?`, [["money", "The money"], ["debt", "They'd clear your debt"], ["curious", "Curiosity"], ["noask", "They didn't really ask"]])];
   if (meetup === "kizmet") return [choice("f1", "What did you do when the Network's invitation came?", [["went", "Went straight away"], ["ignored", "Ignored it, and it came again"], ["told", "Told no one"], ["asked", "Asked a friend first"]], "network")];
   return [];
+}
+
+// The lead-in on the "How you got here" page (Jason, 2026-11-30: "Say yes
+// to what?"): what's happening, before the questions about it.
+export function howIntro(setup, kid) {
+  const O = setup?.org, R = setup?.recruiter;
+  switch (setup?.meetup) {
+    case "debt": return `This is how you ended up in Debt Prison, where ${R || "a recruiter"} of ${O || "a Debt Prison Freedom Program"} finds you. ${{
+      adventuresome: "It started with an injury, and a hospital bill.",
+      oddball: "It started the day your Vector Score dropped.",
+      popular: "It started with a friend's sure thing.",
+      quiet: "It started with a loan you never took out.",
+    }[kid] || ""}`;
+    case "blackmarket": return `${O || "A rogue Vector group"} is quietly recruiting Vectors, off the books and off the Network, and they want you. ${{
+      adventuresome: "They left a recruiting flier where only someone like you would notice it.",
+      popular: "You heard about them through someone you know.",
+    }[kid] || "They came looking for you."}`;
+    case "agency": return `${O || "A recruitment agency"} is hiring Vectors, and you're on their list.`;
+    case "corporate": return `${O || "A corporation"} is starting a new Vector division, and it wants you in it.`;
+    case "kizmet": return `The Network's AI, ${R || "the app"}, is recruiting Vectors for ${O || "a long-term algorithm"}. One day, it sends you an invitation.`;
+    default: return "";
+  }
 }
 
 // ---- Checking a full set of answers (the GM's computer does this) ----
@@ -230,7 +254,7 @@ export function pageError(page, a, setup) {
       if (!ALL_SKILLS.includes(a.skill3) || !ALL_SKILLS.includes(a.skill4)) return "Choose both Skills.";
       return null;
     case "how":
-      for (const q of followUps(setup?.meetup, a.kid)) {
+      for (const q of followUps(setup?.meetup, a.kid, setup?.org)) {
         const v = a[q.key];
         if (q.type === "text" ? !String(v || "").trim() : !inList(q.options, v)) return q.label;
       }

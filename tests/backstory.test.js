@@ -134,3 +134,12 @@ test("the GM names the organization behind the start, and every story uses it", 
     assert.ok(text.includes(org), `${meetup}/${kid}`);
   }
 });
+
+test("'How you got here' explains the situation before asking about it", async () => {
+  const { howIntro } = await import("../public/js/engine/backstory.js");
+  for (const meetup of ["debt", "blackmarket", "agency", "corporate", "kizmet"]) for (const { id } of KIDS) {
+    const t = howIntro({ meetup, org: "Cart Mart", recruiter: "Vash" }, id);
+    assert.ok(t.length > 20 && !/undefined/.test(t), `${meetup}/${id}`);
+  }
+  assert.equal(followUps("corporate", "quiet", "Cart Mart")[0].label, "Why did you say yes to Cart Mart's new Vector division?");
+});
