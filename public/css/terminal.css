@@ -94,3 +94,12 @@ body.term .birthday-row select, body.term .su-date input, body.term .bs-num, bod
 body.term .birthday-row select:last-child { flex: 0 0 8em; }
 /* "Skill 1 of 4" and the like: smaller, on its own line */
 body.term .bs-note { display: block; font-size: .5rem; line-height: 1.8; color: var(--t-muted); margin-top: 6px; letter-spacing: .04em; }
+
+/* The 26 Letter Publishing mark (Jason, 2026-12-02): the main menu's bottom-left corner, smaller and
+   dimmer than everything else; under the menu (z-index 0) and never in the way of a tap. */
+.term-sig { --sig-w: 96px; position: fixed; z-index: 0; pointer-events: none; display: grid; justify-items: center; gap: 6px; width: var(--sig-w);
+  left: max(16px, env(safe-area-inset-left, 0px)); bottom: max(14px, env(safe-area-inset-bottom, 0px)); opacity: .85; }
+.term-sig[hidden], body:not(.term) .term-sig { display: none; }
+.term-sig-mark { width: 100%; height: auto; aspect-ratio: 1; display: block; }
+.term-sig-name { font-family: "Press Start 2P", monospace; font-size: calc(var(--sig-w) / 17.5); line-height: 1; letter-spacing: 0; white-space: pre; color: #2a9152; }
+@media (max-width: 600px) { .term-sig { --sig-w: 60px; left: max(10px, env(safe-area-inset-left, 0px)); bottom: max(10px, env(safe-area-inset-bottom, 0px)); opacity: .7; } }

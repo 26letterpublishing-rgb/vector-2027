@@ -317,6 +317,7 @@ export const PHASES_TEXT = (phase) => PHASE_NAMES[phase] || phase;
 
 // Open, keep or close prompts to match what the game is waiting for.
 export function syncPrompts() {
+  if (app.revealHold) return; // a NEW ATTRIBUTE UNLOCKED card comes first (fightReveal)
   const p = combat.state.pending;
   const paused = combat.state.paused;
   // Guest: after answering, keep the prompt shut until the GM's game moves on.

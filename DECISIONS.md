@@ -646,8 +646,8 @@ tick loop (~2156–2213), `interruptActiveTurn()` (~1554), `addProgress` (~1895)
 
 ### Character sprites and walk cycle
 - Sprites: `03 Other Resources/Image Assets/Approved Character icons/*-256x64.png`.
-  Each sheet is four 64×64 top-down frames: **prone**, **walk A**, **walk B**
-  (mirror of A), **standing**. Any icon may be chosen by any character.
+  Each sheet is four 64×64 top-down frames (order fixed 2026-12-02 to match the code): **standing**, **walk A**, **walk B**
+  (mirror of A), **prone**. Any icon may be chosen by any character.
 - **Walk cycle:** standing → right arm forward → standing → left arm forward →
   repeat, at **0.25 s per frame** (1 s per full cycle). Don't blend, tween or
   add extra frames. Confirm which frame is "right arm forward" by eye before
@@ -4015,3 +4015,48 @@ odds bottom out), then about 2–3 a session (1 or 2 battles). Simulated finish 
 (current pool: 76 shared + 35 Race/Class placeholders): about 125 Milestones to own every Ability and max
 every Attribute when taking an Ability whenever one comes up; about 221 when strictly alternating XP and
 Abilities; a 4-player party at 45 Milestones owns about 29% of the shared pool between them.
+
+## 2026-12-02 — Jason's morning ideas (built at "#commit")
+Jason: "don't code until i say #commit". Also: **"if i ignore your questions assume im fine with your
+decisions"**, so Claude Code's suggestions that Jason skipped count as agreed (marked *).
+- **Common-sense actions need no card.** Carry Body and Loot stay basic actions for everyone: they only
+  show when someone is down on your hex. Jason: "Some rare common sense abilities like that dont need cards
+  when they aren't constantly available in combat."
+- **Random Music (GM setting).** Off by default*. On: each fight plays a random one of the 5 songs*, never
+  the same song twice in a row*. The GM's computer rolls it when the fight begins and shares it, so every
+  phone hears the same song. Switch in GM Menu → Settings → Fight music and on the fight page's Settings;
+  the Song picker dims while it's on.
+- **First-run tutorial.** Plays once for a new character, right on the home screen, *before* the award
+  cards (they wait). Forced taps (only the pointed-at thing works), a "Skip tutorial" link*. Order: Stats
+  tab → Skills only ("Right now you have 4") → Vitals (HP, Stability ○ / Core ✕, −1 per lost ✕, Move
+  Speed) → Abilities (the stopwatch: Preparation = winding up, committed; Execution = ×1.5 damage and −2
+  Dodge if hit; Recovery = best die set aside if hit) → Network → Equipment (tap the tab again to close) →
+  the decision puck → Settings → inbox → an arrow at **"Something new!"** (the Attributes unlock) → the
+  Stats tab again ("New unlocks") → the dice ("add your dice together, plus your Skill"; with 3+ dice
+  already it says top two, and that damage adds them all*) → starting Abilities, if any → black screen,
+  green typed "Welcome to Vector". Jason corrected "You can still change your mind" in Preparation: you
+  can't change your action. The Attributes stay hidden on the Stats tab until "Something new!".
+- **Every tutorial can be replayed from the inbox** (a Replay button). The tour replays with Next buttons
+  and no forced taps.
+- **Later tutorials:** *Your top two dice* (the first time an Attribute has 3 dice; damage still adds them
+  all), *Threshold* (when HTH is revealed, with the character's real numbers: any damage breaks at least 1
+  mark, damage past the Threshold spills into the next; Jason moved it from HTH 2 to the reveal because
+  hidden HTH is 1 point per mark and the reveal is the big jump), *Armor* (the first time armor is worn),
+  *Caught in Recovery** (the first Dodge rolled while in Recovery).
+- **A fight can unlock a hidden Attribute.** A hidden Attribute counts as Rating 1 (1d4). The first time a
+  PC rolls it in a fight (To-Hit, Dodge/Defense, or a Punch's STR damage), it unlocks at Rating 1 and the
+  NEW ATTRIBUTE UNLOCKED card pops up *before* the roll (the roll window waits; the clock already waits for
+  rolls). With the "Something New Button" setting on, the card waits behind that button instead. NPCs never
+  unlock*. It stays unlocked after the fight (saved back to the party). Note: **Dodge rolls REA** (the
+  default Defense), not DEX, so a Dodge unlocks REA.
+- **26 Letter Publishing signature** on the main menu, bottom-left, small and dimmer green*: starts ~5 s
+  after the menu appears, forms from glyphs like the VECTOR logo, then "LETTER PUBLISHING" types in the
+  menu font. Main menu only, once per page load*; smaller on phones and never blocks a button*. Source:
+  `public/img/26-letter-publishing.jpg` (the mark is a 24×24 grid in `ui/terminal.js`).
+- **Hit flash and action frames.** A character hit on the map flashes red briefly (code, every sprite and
+  Mech; gentler with Reduced effects). Sprite sheets may grow to 6 frames (384×64): standing, walk A, walk
+  B, prone, **melee**, **shoot**. Melee shows during the Execution of Punch, Slash, Tackle, Detain, Disarm;
+  shoot during Fire Gun, Fire Rocket, Throw. 4-frame sheets keep working (standing instead). The Prompt
+  Guide asks for the two new poses. Before the first 6-frame sheet goes in, the other places that assume
+  4 frames (the Vitals walker, the menu's sheet view, the print sheet, the thumbnails in main.js) need the
+  same fix. **Icon count:** Jason will revisit later (trim to ~24 or keep all).

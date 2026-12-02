@@ -248,18 +248,26 @@ export function logoCanvas() {
   return cv;
 }
 function buildLogo(cv) {
-  const g = cv.getContext("2d"), cs = cv.width / W, cells = [];
+  const cells = [];
   let x0 = 0;
   WORD.forEach((L) => {
     const start = rand(0, 1300);
-    LETTERS[L].forEach((row, y) => [...row].forEach((ch, x) => {
-      const tGib = start + rand(0, 350);
-      cells.push({ x: x0 + x, y, on: ch !== ".", tGib, tAng: tGib + rand(500, 1100), tSolid: tGib + rand(1300, 2100), tOff: tGib + rand(500, 1100) });
-    }));
+    LETTERS[L].forEach((row, y) => [...row].forEach((ch, x) => cells.push(logoCell(x0 + x, y, ch !== ".", start))));
     x0 += LETTERS[L][0].length + 1;
   });
+  formCells(cv, W, cells);
+}
+const logoCell = (x, y, on, start, fin = "#") => {
+  const tGib = start + rand(0, 350);
+  return { x, y, on, fin, tGib, tAng: tGib + rand(500, 1100), tSolid: tGib + rand(1300, 2100), tOff: tGib + rand(500, 1100) };
+};
+// The colors of each stage: dark gibberish (empty cells), gibberish, angled shapes, solid
+const LOGO_PAL = { off: "#145c33", gib: "#2c9a5a", ang: "#3cc46e", solid: "#4ade80" };
+// Gibberish, then angled shapes, then each cell's final shape; the last tenth glitches a long time
+function formCells(cv, cols, cells, { pal = LOGO_PAL, late = [5000, 14000], done: onDone = null } = {}) {
+  const g = cv.getContext("2d"), cs = cv.width / cols;
   const onCells = cells.filter((c) => c.on).sort((a, b) => a.tSolid - b.tSolid);
-  onCells.slice(Math.floor(onCells.length * 0.9)).forEach((c) => { c.late = true; c.tSolid = rand(5000, 14000); });
+  onCells.slice(Math.floor(onCells.length * 0.9)).forEach((c) => { c.late = true; c.tSolid = rand(...late); });
   let glyphs = cells.map(gib), angs = cells.map(() => "#/\\LJ"[Math.floor(Math.random() * 5)]), lastSwap = 0;
   const shape = (ch, x, y, color) => {
     const X = x * cs, Y = y * cs, s = cs;
@@ -282,18 +290,72 @@ function buildLogo(cv) {
     cells.forEach((c, i) => {
       if (t < c.tGib) { done = false; return; }
       const cx = c.x * cs + cs / 2, cy = c.y * cs + cs / 2;
-      if (!c.on) { if (t < c.tOff) { done = false; g.fillStyle = "#145c33"; g.fillText(glyphs[i], cx, cy); } return; }
-      if (t < c.tAng) { done = false; g.fillStyle = "#2c9a5a"; g.fillText(glyphs[i], cx, cy); }
+      if (!c.on) { if (t < c.tOff) { done = false; g.fillStyle = pal.off; g.fillText(glyphs[i], cx, cy); } return; }
+      if (t < c.tAng) { done = false; g.fillStyle = pal.gib; g.fillText(glyphs[i], cx, cy); }
       else if (t < c.tSolid) {
         done = false;
-        if (c.late && Math.random() < 0.82) shape("#", c.x, c.y, "#4ade80");
-        else if (c.late && Math.random() < 0.5) { g.fillStyle = "#2c9a5a"; g.fillText(glyphs[i], cx, cy); }
-        else shape(angs[i], c.x, c.y, "#3cc46e");
-      } else shape("#", c.x, c.y, "#4ade80");
+        if (c.late && Math.random() < 0.82) shape(c.fin, c.x, c.y, pal.solid);
+        else if (c.late && Math.random() < 0.5) { g.fillStyle = pal.gib; g.fillText(glyphs[i], cx, cy); }
+        else shape(angs[i], c.x, c.y, pal.ang);
+      } else shape(c.fin, c.x, c.y, pal.solid);
     });
     if (!done) requestAnimationFrame(frame);
+    else onDone?.();
   };
   requestAnimationFrame(frame);
+}
+
+// ------------------------------------------- the 26 Letter Publishing mark ---
+// Jason, 2026-12-02: his company's logo signs the main menu's bottom-left corner, small and dimmer
+// than VECTOR. The mark forms the way the VECTOR logo does, then "LETTER PUBLISHING" types out
+// below it. Once per page load; after that it is simply there. Sampled from img/26-letter-publishing.jpg
+// (24 x 24 cells; / \ L J are the half-cell triangles of formCells' shapes).
+const SIG_MARK = ["\\....................../", "#\\..................../#", "##......................", "........................", "........................",
+  "......................./", "/###\\.................##", "####J................###", "####....\\...........LL##", "###J....#\\..............",
+  "###....###\\../J.........", "##.....####\\/#.....//...", "##....#####JL#.../####..", "#..../####J..L...######.", ".....####J.......######.",
+  "....####J........#####J.", "...L###J..........####..", "........................", "........................", ".......................#",
+  "###J.................###", "##J..................L##", "#J....................L#", "J......................L"];
+const SIG_PAL = { off: "#0f4527", gib: "#1f7442", ang: "#2a9152", solid: "#33a861" };
+let sig = null, sigFormed = false;
+// The corner piece (built once, hidden until the menu shows it): the mark's canvas and the name below
+function signature() {
+  if (sig) return sig;
+  sig = document.createElement("div"); sig.className = "term-sig"; sig.hidden = true;
+  sig.setAttribute("role", "img"); sig.setAttribute("aria-label", "26 Letter Publishing");
+  const cv = document.createElement("canvas"); cv.className = "term-sig-mark"; cv.setAttribute("aria-hidden", "true");
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = cv.height = Math.round(SIG_MARK.length * 8 * dpr);
+  const name = document.createElement("div"); name.className = "term-sig-name"; name.setAttribute("aria-hidden", "true");
+  for (const c of "LETTER PUBLISHING") { const s = document.createElement("span"); s.className = "ch"; s.textContent = c; name.append(s); }
+  sig.append(cv, name);
+  document.body.append(sig);
+  return sig;
+}
+// Show or hide it (menu.js: only on the main menu). Nothing shows until it has started forming.
+export function showSignature(on) { if (sig) sig.hidden = !on; }
+// Form the mark, then type the name (or, with reduced motion, show it whole at once)
+export function formSignature() {
+  if (sigFormed) return;
+  sigFormed = true;
+  const el = signature(), cv = el.querySelector("canvas"), chars = [...el.querySelectorAll(".ch")];
+  el.hidden = false;
+  const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const cells = [];
+  SIG_MARK.forEach((row, y) => [...row].forEach((ch, x) => {
+    const c = logoCell(x, y, ch !== ".", rand(0, 1300), ch);
+    if (still) c.tGib = c.tAng = c.tSolid = c.tOff = 0;
+    cells.push(c);
+  }));
+  if (still) { formCells(cv, SIG_MARK.length, cells, { pal: SIG_PAL, late: [0, 0] }); chars.forEach((c) => c.classList.add("on")); return; }
+  formCells(cv, SIG_MARK.length, cells, { pal: SIG_PAL, late: [3000, 6500], done: async () => {
+    await sleep(500);
+    for (let i = 0; i < chars.length; i++) {
+      chars[i].classList.remove("cur"); chars[i].classList.add("on");
+      chars[i + 1]?.classList.add("cur");
+      if (chars[i].textContent !== " " && !el.hidden) tink();
+      await sleep(rand(55, 130) * rand(0.6, 1.4));
+    }
+  } });
 }
 
 // --------------------------------------------------------- status lines ---

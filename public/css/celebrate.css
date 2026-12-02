@@ -329,3 +329,27 @@
 .tab-coach-arrow svg { display: block; width: 40px; height: auto; }
 @keyframes coachNudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(8px); } }
 @media (prefers-reduced-motion: reduce) { .tab-coach-arrow { animation: none; } }
+
+/* The first-run tutorial (Jason, 2026-12-02): a dim screen with a lit hole on the thing being explained,
+   a red arrow at anything to tap, and a note with the words. */
+.tut-block { position: fixed; inset: 0; z-index: 90; background: transparent; }
+.tut-spot { position: fixed; z-index: 91; pointer-events: none; border: 2px solid #ffcf42; border-radius: 10px;
+  box-shadow: 0 0 0 200vmax rgba(2, 6, 4, .66), 0 0 24px rgba(255, 207, 66, .45); transition: left .2s, top .2s, width .2s, height .2s; }
+.tut-arrow { position: fixed; z-index: 93; width: 44px; pointer-events: none; animation: coachNudge .9s ease-in-out infinite; }
+.tut-arrow svg { display: block; width: 44px; height: auto; }
+.tut-arrow.flip svg { transform: scaleX(-1); }
+.tut-note { position: fixed; z-index: 94; width: min(360px, calc(100vw - 32px)); padding: 12px 14px; border: 2px solid #ffcf42; border-radius: 12px;
+  background: rgba(20, 14, 2, .96); color: #ffe680; font: 600 13px/1.5 var(--mono, monospace); box-shadow: 0 0 22px rgba(255, 207, 66, .35); }
+.tut-note.phone { width: auto; }
+.tut-note p { margin: 0 0 6px; }
+.tut-btns { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; }
+.tut-btns button { font: inherit; cursor: pointer; border-radius: 8px; }
+.tut-skip { background: none; border: 0; color: #b39a4a; font-size: 11px !important; padding: 4px 0; text-decoration: underline; }
+.tut-next { background: #ffcf42; color: #1a1202; border: 0; padding: 6px 14px; margin-left: auto; }
+/* "Something new!" sits above the tutorial while it's the step */
+.tap-to-open { z-index: 95; }
+.tut-welcome { position: fixed; inset: 0; z-index: 99; background: #000; display: grid; place-items: center; opacity: 0; transition: opacity .9s ease; }
+.tut-welcome.on { opacity: 1; }
+.tut-welcome-text { font-family: "Press Start 2P", ui-monospace, monospace; font-size: 12px; letter-spacing: .06em; color: #4ade80; text-shadow: 0 0 10px rgba(74, 222, 128, .5); min-height: 1.5em; }
+.inbox-note [data-replay] { margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) { .tut-arrow { animation: none; } }

@@ -10,7 +10,11 @@ import { escapeHtml } from "../ui/history.js";
 import { loadMessages, markMessagesRead, saveMessage, loadNotes, showActionUnlockCard, showAimingCard, showAttributeCard, showExertionCard, showInsightCard, showMilestoneCard, showNotice, showReverenceCard, showTutorial } from "../ui/playerui.js";
 import { isPromptOpen } from "../ui/rollprompt.js";
 import { sound } from "../ui/sound.js";
-import { $, app, combat, damageShow, lobbyClient, map, ring } from "../main.js";
+import { $, app, combat, damageShow, guest, lobbyClient, map, ring } from "../main.js";
+import { startTutorial } from "./tutorial.js";
+import { hpThreshold } from "../engine/rules.js";
+import { ratingForDice } from "../engine/dice.js";
+import { wornArmor } from "../engine/shop.js";
 import { skullSVG } from "../ui/blackmarket.js";
 import { BM_RULES } from "../engine/blackmarket.js";
 // ---------- Insight cards and tutorials (players only) ----------
@@ -21,7 +25,8 @@ export function queueCard(show) { app.cardQueue.push(show); }
 // of the screen waits behind it), and once the award cards are done an arrow points at the Character tab.
 const freshCharacter = () => { try { return Boolean(sessionStorage.getItem("vector.newChar")); } catch { return false; } };
 export function runCardQueue() {
-  if (!app.cardQueue.length && app.coachCharacterTab && !app.cardOpen && !document.querySelector(".modal-layer")) { app.coachCharacterTab = false; coachCharacterTab(); }
+  if (app.tut && !app.tut.cardsFree) return; // the first-run tutorial lets them out at "Something new!"
+  if (!app.cardQueue.length && !app.tut && app.coachCharacterTab && !app.cardOpen && !document.querySelector(".modal-layer")) { app.coachCharacterTab = false; coachCharacterTab(); }
   if (app.cardQueue.length && !app.cardOpen && freshCharacter()) { tapToOpen(); return; } // waits for that tap
   // The "Something New Button" setting: the cards wait for a tap; one tap opens everything waiting
   if (!app.cardQueue.length) app.cardsTapped = false;
@@ -53,6 +58,7 @@ function coachCharacterTab() {
   coach.addEventListener("click", () => { done(); tab.click(); });
 }
 
+export const showSomethingNew = () => tapToOpen();
 function tapToOpen() {
   if (document.querySelector(".tap-to-open")) return;
   const btn = document.createElement("button");
@@ -69,7 +75,7 @@ function tapToOpen() {
   if (fresh) { scrim = document.createElement("div"); scrim.className = "tap-scrim"; document.body.appendChild(scrim); }
   btn.addEventListener("click", async () => {
     scrim?.remove();
-    if (fresh) app.coachCharacterTab = true;
+    if (fresh && !app.tut && !(lobbyClient?.character && readSeen(lobbyClient.character, "introTutorial"))) app.coachCharacterTab = true;
     try { sessionStorage.removeItem("vector.newChar"); } catch { /* storage blocked */ }
     sound.unlock();
     try { await sound.ctx?.resume(); } catch { /* keep going without sound */ }
@@ -105,6 +111,7 @@ export function readSeen(c, name) {
   return legacyIsMine(c) ? localStorage.getItem(`vector.${name}.${c.id}`) : null;
 }
 const writeSeen = (c, name, value) => { try { localStorage.setItem(seenKey(c, name), value); } catch { /* storage blocked */ } };
+export const writeSeenKey = writeSeen;
 
 export function checkRevealedAttributes(c) {
   if (!c?.attributes) return;
@@ -133,6 +140,28 @@ export function checkRevealedAttributes(c) {
     app.attrQueued.add(`${c.id}:${k}`);
     queueCard((done) => { markSeen(k); showAttributeCard(lobbyClient?.character || c, { key: k, unlocked: true, via: "the GM's check" }, "the GM's check", done); });
   }
+}
+
+// A hidden Attribute unlocked by a roll in a fight (Jason, 2026-12-02): its card pops up straight away,
+// before the roll (the roll window waits for it), unless the "Something New Button" setting is on;
+// then it waits behind that button like any other card. Counted as seen so the lobby doesn't repeat it.
+export function fightReveal(unitCharacter, key, via = "a roll") {
+  app.fightRevealed ||= new Set();
+  const id = `${unitCharacter.id}:${key}`;
+  if (app.fightRevealed.has(id)) return;
+  app.fightRevealed.add(id);
+  const me = lobbyClient?.character;
+  if (me) {
+    let seen = null;
+    try { seen = JSON.parse(readSeen(me, "seenAttrs") || "null"); } catch { seen = null; }
+    const base = Array.isArray(seen) ? seen : Object.keys(me.attributes || {}).filter((k) => me.attributes[k]?.visible);
+    writeSeen(me, "seenAttrs", JSON.stringify([...new Set([...base, key])]));
+    (app.attrQueued ||= new Set()).add(`${me.id}:${key}`);
+  }
+  const show = (done) => showAttributeCard(unitCharacter, { key, unlocked: true, via }, via, done);
+  if (somethingNewButtonOn()) { queueCard(show); runCardQueue(); return; }
+  app.revealHold = true;
+  show(() => { app.revealHold = false; app.sig = ""; });
 }
 
 // Made with the backstory questions: the starting Attributes' NEW ATTRIBUTE
@@ -194,6 +223,26 @@ export function checkTutorials(c, { inFight }) {
   if (!inFight && (c.xp || 0) > 0) teach("tut-xp", "Spending XP",
     `Open the Stats tab of your character sheet. Tap a die to grow it, or + to add a d4. Each purchase is +1 Rating.${tier >= 1 ? "\nSkills get pricier as their level rises, and cheaper when the Attribute that governs them is higher." : ""}`);
   // (Reverence is explained by its REVERENCE UNLOCKED card instead.)
+  // Later tutorials (Jason, 2026-12-02). Keep-two waits while the first-run tour runs (its dice step covers it).
+  const ORDER = ["STR", "DEX", "HTH", "WIL", "INT", "PER", "CHA", "REA"];
+  if (!app.tut && ORDER.some((k) => c.attributes?.[k]?.visible && (c.attributes[k].dice || []).length >= 3)) teach("tut-keep-two", "Your top two dice",
+    "When you roll 3 or more dice for a check, only your top 2 count.\nDamage is different: it still adds them all.");
+  const threshold = hpThreshold(c);
+  if (threshold != null) {
+    const hth = c.attributes.HTH;
+    const big = Math.max(...hth.dice);
+    teach("tut-threshold", "Threshold", `Your Threshold is ${threshold}: your HTH Rating × your biggest Health die (${ratingForDice(hth.dice)} × d${big}).
+Each hit breaks 1 mark for every ${threshold} damage.
+• Any damage breaks at least 1 mark: ${Math.max(1, Math.ceil(threshold / 2))} damage → 1 mark.
+• Damage past your Threshold spills into the next mark: ${threshold + 1} damage → 2 marks, ${threshold * 2 + 1} → 3.
+A bigger Threshold means small hits barely scratch you.`);
+  }
+  if (wornArmor(c).length) teach("tut-armor", "Armor",
+    "Armor takes hits before your health does. Each piece breaks as it's hit, and stays broken until it's repaired in Equipment.");
+  // Caught in Recovery: the first time this player's Dodge is rolled while they're resetting.
+  const p = combat.state.pending;
+  if (inFight && guest?.seat && p?.type === "resolution" && p.targetId === guest.seat && /^defense-/.test(p.step) && p.targetPhase === "recovery") teach("tut-recovery", "Caught in Recovery",
+    "You were hit while resetting after an action. Your best die was set aside before your Dodge was added up.\nThe stopwatch's purple part is when you're open to this.");
 }
 
 // MILESTONE COMPLETE!: each reward waiting on this character gets its card
@@ -321,8 +370,16 @@ export function renderInbox() {
   const body = $("inboxBody");
   if (!body) return;
   body.innerHTML = notes.length
-    ? notes.slice().reverse().map((n) => `<details class="inbox-note ${n.unread ? "unread" : ""}"><summary>${escapeHtml(n.title)}</summary>${n.tagline ? `<p class="tagline">${escapeHtml(n.tagline)}</p>` : ""}${String(n.text).split("\n").map((p) => `<p>${escapeHtml(p)}</p>`).join("")}</details>`).join("")
+    ? notes.slice().reverse().map((n) => `<details class="inbox-note ${n.unread ? "unread" : ""}"><summary>${escapeHtml(n.title)}</summary>${n.tagline ? `<p class="tagline">${escapeHtml(n.tagline)}</p>` : ""}${String(n.text).split("\n").map((p) => `<p>${escapeHtml(p)}</p>`).join("")}${n.key?.startsWith("tut-") ? `<button type="button" class="chip-btn" data-replay="${escapeHtml(n.key)}">Replay</button>` : ""}</details>`).join("")
     : `<small>No notes.</small>`;
+  // Every tutorial can be shown again from here (Jason, 2026-12-02); the tour replays with Next buttons.
+  body.querySelectorAll("[data-replay]").forEach((b) => b.addEventListener("click", () => {
+    const n = loadNotes().find((x) => x.key === b.dataset.replay);
+    if (!n) return;
+    $("scrim")?.click();
+    if (n.key === "tut-intro") startTutorial({ replay: true });
+    else showTutorial({ key: n.key, title: n.title, text: n.text });
+  }));
 }
 
 // After the GM confirms an XP purchase, celebrate it once the new sheet arrives.

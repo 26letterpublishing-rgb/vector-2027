@@ -116,12 +116,14 @@ export function loadRequestHTML(ui, pid) {
 
 // Fight music (Jason, 2026-12-01): the song and who hears what. Saved on this computer and sent
 // to every phone with the fight. Change it mid-fight from here (⇦ GM Menu): it switches on the next bar.
+// Random Music (Jason, 2026-12-02): on, each fight rolls its own song and the Song picker dims.
 function fightMusicHTML() {
   const a = gmAudio();
   const onOff = (name) => `<div class="roster-actions"><button type="button" class="mini-btn ${a[name] ? "go" : ""}" data-gm-audio="${name}" data-v="1" aria-pressed="${a[name]}">On</button><button type="button" class="mini-btn ${a[name] ? "" : "go"}" data-gm-audio="${name}" data-v="0" aria-pressed="${!a[name]}">Off</button></div>`;
   return `<section class="tool-card"><h2>Fight music</h2>
       <p class="fine">Music plays during fights, getting more intense as the fight does. Your speaker plays it; players' phones play the hit sounds. Each player sets their own volumes in their Settings.</p>
-      <label class="field">Song<select data-gm-song>${music.songs().map((x) => `<option value="${x.id}" ${x.id === a.song ? "selected" : ""}>${escapeHtml(x.name)}: ${escapeHtml(x.desc)}</option>`).join("")}</select></label>
+      <label class="field"${a.randomSong ? ` style="opacity:.45" title="Random Music is on"` : ""}>Song<select data-gm-song>${music.songs().map((x) => `<option value="${x.id}" ${x.id === a.song ? "selected" : ""}>${escapeHtml(x.name)}: ${escapeHtml(x.desc)}</option>`).join("")}</select></label>
+      <div class="fine">Random Music: a different song each fight</div>${onOff("randomSong")}
       <div class="fine">Music on players' phones</div>${onOff("musicOnPhones")}
       <div class="fine">Hit riffs and crit sounds on players' phones</div>${onOff("hitsOnPhones")}
       <div class="fine">Hit riffs and crit sounds on this computer</div>${onOff("hitsOnGm")}

@@ -9,6 +9,7 @@ import { nearestWall, snapPoint } from "../engine/walls.js";
 import { MECHS } from "../engine/config.js";
 import { catalogItem } from "../engine/shop.js";
 import { tintPicture } from "./itemart.js";
+import { sheetFrames } from "./sprites.js";
 
 // Things lying on the map show their Cart Mart picture, tinted in the item's
 // colour (Jason, 2026-12-01: "get rid of any emoji on the combat field ...
@@ -37,7 +38,15 @@ const mechSprite = (m) => {
 const NS = "http://www.w3.org/2000/svg";
 // Sprite sheets are 4 frames of 64x64, drawn top-down facing right (east):
 // standing, left arm forward, right arm forward, prone.
-const FRAME = { stand: 0, leftArm: 1, rightArm: 2, prone: 3 };
+// A 6-frame sheet (384x64) adds melee and shoot (Jason, 2026-12-02): shown
+// during the Execution of these actions. A 4-frame sheet stays standing.
+const FRAME = { stand: 0, leftArm: 1, rightArm: 2, prone: 3, melee: 4, shoot: 5 };
+const MELEE_ACTIONS = new Set(["punch", "slash", "tackle", "detain", "disarm"]);
+const SHOOT_ACTIONS = new Set(["fire", "rocket", "throw", "throw-spear", "throw-back"]);
+// Hit flash (Jason, 2026-12-02): a hit sprite flashes red, then fades.
+// Reduced effects: a fainter, slower fade instead of none.
+const HIT_FLASH = { peak: 0.8, ms: 380 };
+const HIT_FLASH_GENTLE = { peak: 0.35, ms: 600 };
 // Walk cycle: standing, right arm forward, standing, left arm forward.
 // It is driven by distance, not time (Jason, 2026-11-28: "two steps per hex"):
 // one full cycle = two steps = one hex travelled, so faster characters'
@@ -110,7 +119,8 @@ export class HexMap {
     // Shading for the blocks' lower edges: lit at the top, dark at the bottom.
     const defs = el("defs");
     defs.innerHTML = `<linearGradient id="hexEdgeShade" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2c4437"/><stop offset=".55" stop-color="#16251d"/><stop offset="1" stop-color="#070c09"/></linearGradient>`;
+      <stop offset="0" stop-color="#2c4437"/><stop offset=".55" stop-color="#16251d"/><stop offset="1" stop-color="#070c09"/></linearGradient>
+      <filter id="hitRed" color-interpolation-filters="sRGB"><feFlood flood-color="#ff2a2a"/><feComposite in2="SourceAlpha" operator="in"/></filter>`;
     svg.append(defs, this.world);
     this.confirmLabel = el("text", { class: "hex-confirm", visibility: "hidden" });
     this.confirmLabel.textContent = "Confirm";
@@ -666,13 +676,17 @@ export class HexMap {
     const viewport = el("svg", { x: -SPRITE / 2, y: -SPRITE / 2, width: SPRITE, height: SPRITE, viewBox: `${64 * FRAME.stand} 0 64 64`, overflow: "hidden" });
     const image = el("image", { href: `assets/sprites/${unit.character.sprite}-256x64.png`, width: 256, height: 64 });
     image.setAttribute("preserveAspectRatio", "none");
-    viewport.append(image);
+    // The hit flash: the same sheet as a red silhouette over the sprite,
+    // hidden until a hit (works for any sprite, Mechs included).
+    const hit = el("image", { href: `assets/sprites/${unit.character.sprite}-256x64.png`, width: 256, height: 64, filter: "url(#hitRed)", class: "token-hit", display: "none" });
+    hit.setAttribute("preserveAspectRatio", "none");
+    viewport.append(image, hit);
     spin.append(viewport);
     g.append(mech, base, ring, watch, spin);
     g.style.opacity = "0";
     g.style.transition = "opacity .4s";
     this.tokenLayer.append(g);
-    const token = { g, mech, base, ring, watch, spin, viewport, image, sprite: unit.character.sprite, mechKey: null };
+    const token = { g, mech, base, ring, watch, spin, viewport, image, hit, sprite: unit.character.sprite, sheetWidth: 256, mechKey: null };
     this.tokens.set(unit.id, token);
     requestAnimationFrame(() => { g.style.opacity = "1"; });
     return token;
@@ -794,10 +808,19 @@ export class HexMap {
       if (token.sprite !== wanted) {
         token.sprite = wanted;
         token.image.setAttribute("href", `assets/sprites/${wanted}-256x64.png`);
+        token.hit.setAttribute("href", `assets/sprites/${wanted}-256x64.png`);
         const s = mech ? this.board.radius * 2.25 : SPRITE;
         for (const [k, v] of Object.entries({ x: -s / 2, y: -s / 2, width: s, height: s })) token.viewport.setAttribute(k, v.toFixed(1));
         token.base.setAttribute("visibility", mech ? "hidden" : "visible");
         token.g.classList.toggle("in-mech", Boolean(mech));
+      }
+      // A 6-frame sheet is 384 wide: draw it at that width so frames stay 64.
+      const frames = sheetFrames(wanted);
+      const sheetWidth = 64 * frames;
+      if (token.sheetWidth !== sheetWidth) {
+        token.sheetWidth = sheetWidth;
+        token.image.setAttribute("width", sheetWidth);
+        token.hit.setAttribute("width", sheetWidth);
       }
       token.base.setAttribute("fill", unit.character.color);
       if (!unit.pos) { token.g.setAttribute("visibility", "hidden"); continue; }
@@ -844,6 +867,13 @@ export class HexMap {
         const index = Math.floor((walk.dist / hexStep) * framesPerHex) % WALK_CYCLE.length;
         frame = WALK_CYCLE[index];
       } else this.walkStart.delete(unit.id);
+      // Melee / shoot pose during an attack's Execution, on a 6-frame sheet
+      // only (Jason, 2026-12-02); Recovery goes back to standing. Mechs keep
+      // their own frames.
+      if (frame === FRAME.stand && !mech && frames >= 6 && !unit.defeated && unit.phase === "execution") {
+        if (MELEE_ACTIONS.has(unit.action?.id)) frame = FRAME.melee;
+        else if (SHOOT_ACTIONS.has(unit.action?.id)) frame = FRAME.shoot;
+      }
       token.viewport.setAttribute("viewBox", `${64 * frame} 0 64 64`);
 
       // The ring is the character's ATB colour. While they act (not while
@@ -1044,12 +1074,31 @@ export class HexMap {
     return `<g class="hex-watch">${out}</g>`;
   }
 
+  // Damage (main.js calls this on every "damage" event): the base glows and
+  // the sprite flashes red, then fades (Jason, 2026-12-02). Driven here, not
+  // by CSS, so Reduced effects can soften it rather than switch it off.
   flash(unitId) {
     const token = this.tokens.get(unitId);
     if (!token) return;
     token.g.classList.remove("flash");
     void token.g.getBoundingClientRect();
     token.g.classList.add("flash");
+    const gentle = document.body.classList.contains("reduced") || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const { peak, ms } = gentle ? HIT_FLASH_GENTLE : HIT_FLASH;
+    const start = performance.now();
+    const run = token.hitRun = {};
+    token.hit.setAttribute("display", "inline");
+    const step = (now) => {
+      if (token.hitRun !== run) return; // a newer hit took over
+      const t = Math.min(1, (now - start) / ms);
+      // Gentle: a smooth fade. Full: a hard red pop that drops off quickly.
+      const k = gentle ? Math.cos((t * Math.PI) / 2) : (1 - t) * (1 - t);
+      token.hit.setAttribute("opacity", (peak * k).toFixed(3));
+      if (t < 1) requestAnimationFrame(step);
+      else { token.hit.setAttribute("display", "none"); token.hitRun = null; }
+    };
+    token.hit.setAttribute("opacity", peak.toFixed(3));
+    requestAnimationFrame(step);
   }
 
   // ---------- attack animations (Jason, 2026-11-28) ----------

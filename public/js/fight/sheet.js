@@ -225,7 +225,8 @@ export function renderSheet() {
   let html = "";
   if (tab === "attributes") {
     const visible = PHYSICAL.concat(MENTAL).filter((k) => c.attributes[k]?.visible);
-    const rows = PHYSICAL.map((k, i) => [k, MENTAL[i]]).flat().filter((k) => c.attributes[k]?.visible);
+    // The first-run tutorial shows only the Skills until "Something new!" unlocks the Attributes.
+    const rows = app.tutHideAttrs ? [] : PHYSICAL.map((k, i) => [k, MENTAL[i]]).flat().filter((k) => c.attributes[k]?.visible);
     // A player at home spends XP on their own sheet; in a fight it waits.
     const mine = guest && lobbyClient?.character && c.id === lobbyClient.character.id;
     // Nothing about spending shows until there is XP to spend (Jason, 2026-11-29).

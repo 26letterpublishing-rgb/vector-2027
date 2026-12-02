@@ -3,7 +3,7 @@
 import { RACE_TEXT, PLAYABLE_RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily, cleanBirthday, randomBirthday, createCharacter, newbieSkills } from "./engine/creation.js";
 import { openModal, showAttributeCard, createPlayerPopups } from "./ui/playerui.js";
 import { sound } from "./ui/sound.js";
-import { startBackground, startAmbience, typeScreen, retype, clearScreen, logoCanvas, statusHTML, startLiveScores, chooseTick, countAnswer, swell, tink } from "./ui/terminal.js";
+import { startBackground, startAmbience, typeScreen, retype, clearScreen, logoCanvas, statusHTML, startLiveScores, chooseTick, countAnswer, swell, tink, formSignature, showSignature } from "./ui/terminal.js";
 import { ALL_SKILLS, ATTRIBUTE_NAMES } from "./engine/config.js";
 import { LobbyHost, LobbyGuest, roomExists } from "./net/lobby.js";
 import { lanInfo, joinOrigins, sameWifiNote } from "./net/room.js";
@@ -109,6 +109,7 @@ function render() {
   const keep = active?.dataset?.keep ? { key: active.dataset.keep, start: active.selectionStart, end: active.selectionEnd, scroll: active.scrollTop } : null;
   document.querySelectorAll("body > .qc-dock").forEach((n) => n.remove()); // the GM's Quick Check panel (gmstory.js)
   document.body.classList.toggle("term", term);
+  showSignature(term && ui.screen === "title"); // the 26 Letter Publishing mark: main menu only
   root.classList.remove("term-clearing");
   if (changed) ui.statusCache = {};
   root.innerHTML = html;
@@ -136,6 +137,14 @@ function drawTerm(changed, prevKeyed) {
   // The logo keeps building across redraws of the menu
   const logoSlot = root.querySelector(".logo-slot");
   if (logoSlot) logoSlot.replaceWith(changed || !ui.logoCv ? (ui.logoCv = logoCanvas()) : ui.logoCv);
+  // Jason, 2026-12-02: the 26 Letter Publishing mark starts forming 5 seconds after the main menu
+  // appears, once per page load (left before then: the next visit to the menu waits its 5 seconds).
+  if (ui.screen === "title" && !ui.sigTimer) {
+    ui.sigTimer = setTimeout(() => {
+      if (ui.screen === "title" && document.body.classList.contains("term")) formSignature();
+      else ui.sigTimer = null;
+    }, 5000);
+  }
   // The race step: hold the space of the longest description so nothing moves
   const area = root.querySelector("[data-race-area]");
   if (area) {

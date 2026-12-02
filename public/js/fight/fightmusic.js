@@ -7,13 +7,13 @@
 import { combat, guest } from "../main.js";
 import { music } from "../ui/music.js";
 import { musicStart, musicOnDamage, musicOnDefeat, endingFor } from "../engine/musicrules.js";
-import { audioPrefs, gmAudio, GM_DEFAULTS, GM_AUDIO_KEY } from "../ui/audioprefs.js";
+import { audioPrefs, fightAudio, startFightSong, GM_DEFAULTS, GM_AUDIO_KEY } from "../ui/audioprefs.js";
 
 let st = musicStart();
 let over = false;
 
 // The GM's switches: on the GM's own computer from its settings, on a phone from the fight.
-export const gmSwitches = () => (guest ? { ...GM_DEFAULTS, ...(combat.state.audio || {}) } : gmAudio());
+export const gmSwitches = () => (guest ? { ...GM_DEFAULTS, ...(combat.state.audio || {}) } : fightAudio()); // the song is this fight's song (Random Music, Jason, 2026-12-02)
 const musicHere = () => (guest ? gmSwitches().musicOnPhones : true) && audioPrefs().musicOn;
 const hitsHere = () => (guest ? gmSwitches().hitsOnPhones : gmSwitches().hitsOnGm);
 const fighting = () => combat.state.status === "running";
@@ -21,7 +21,7 @@ const fighting = () => combat.state.status === "running";
 // The GM sends their switches with the fight (and again whenever they change).
 export function shareGmAudio() {
   if (guest) return;
-  combat.setAudio(gmAudio());
+  combat.setAudio(fightAudio());
 }
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (e) => { if (e.key === GM_AUDIO_KEY) shareGmAudio(); }); // changed in the GM Menu
@@ -35,7 +35,7 @@ export function syncMusic() {
 }
 
 export function fightMusicEvent(event) {
-  if (event.type === "begin") { st = musicStart(); over = false; music.stop(); }
+  if (event.type === "begin") { if (!guest) startFightSong(music.songs().map((s) => s.id)); st = musicStart(); over = false; music.stop(); } // Random Music: the GM rolls the fight's song (Jason, 2026-12-02)
   if (event.type === "reset" || event.type === "end") { st = musicStart(); over = false; music.stop(); music.closeCard(); return; }
   if (event.type === "audio" || event.type === "begin") { syncMusic(); return; }
   if (!fighting()) return;

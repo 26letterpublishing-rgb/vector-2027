@@ -58,7 +58,8 @@ import { renderSheet, sheetUnit } from "./fight/sheet.js";
 import { EXPLORE_KARMA, droneArrived, fightEquip, refreshEquipment } from "./fight/equipment.js";
 import { syncAnimTab } from "./fight/animtab.js";
 import { DEMO_HEXES, DEMO_HEX_R } from "./fight/vitals.js";
-import { queueStartingCards, checkRevealedAttributes, celebratePurchase, checkActionUnlocks, checkAiming, checkExertion, checkInsight, checkMilestones, checkReverence, checkTutorials, queueCard, renderInbox, runCardQueue, teach } from "./fight/cards.js";
+import { maybeStartTutorial } from "./fight/tutorial.js";
+import { fightReveal, queueStartingCards, checkRevealedAttributes, celebratePurchase, checkActionUnlocks, checkAiming, checkExertion, checkInsight, checkMilestones, checkReverence, checkTutorials, queueCard, renderInbox, runCardQueue, teach } from "./fight/cards.js";
 
 
 // Identity colours (colour / dark tint) from the Visual Design handoff.
@@ -273,6 +274,11 @@ function returnToLobby() {
       if (!c || !roster[playerId]) continue;
       if (c.reverenceUnlocked) roster[playerId].reverence = c.reverence || 0;
       if (c.practiceRollSpent) roster[playerId].practiceRollSpent = true; // Practice Roll used this session
+      // Attributes unlocked by a roll in the fight stay unlocked (Jason, 2026-12-02).
+      for (const [k, a] of Object.entries(c.attributes || {})) {
+        const mine = roster[playerId].attributes?.[k];
+        if (a?.visible && roster[playerId].attributes && !mine?.visible) roster[playerId].attributes[k] = { ...(mine || {}), dice: mine?.dice?.length ? mine.dice : [...(a.dice || [4])], visible: true };
+      }
       // HP and Exertion carry over to the next fight (until resting exists).
       roster[playerId].hp = { ...c.hp };
       if (roster[playerId].exertion) roster[playerId].exertion.current = c.exertion.current;
@@ -497,7 +503,7 @@ export const roller = new PhysicalDiceRoller({
 
 export function maybeStartRoll() {
   const p = combat.state.pending;
-  if (app.rolling || combat.state.paused || p?.type !== "resolution" || !p.step.endsWith("-roll")) return;
+  if (app.rolling || app.revealHold || combat.state.paused || p?.type !== "resolution" || !p.step.endsWith("-roll")) return;
   const spec = combat.rollSpec();
   if (!spec) return;
   // Each player rolls their own fighter's dice on their own device.
@@ -1890,9 +1896,12 @@ const songSelect = $("gmSong");
 songSelect.innerHTML = music.songs().map((x) => `<option value="${x.id}">${x.name}</option>`).join("");
 songSelect.value = gmAudio().song;
 songSelect.addEventListener("change", () => { setGmAudio("song", songSelect.value); shareGmAudio(); syncMusic(); });
-for (const [id, name] of [["gmMusicPhones", "musicOnPhones"], ["gmHitsPhones", "hitsOnPhones"], ["gmHitsSelf", "hitsOnGm"]]) {
+// Random Music on: the song picker dims (Jason, 2026-12-02)
+const dimSong = () => { const on = gmAudio().randomSong; songSelect.style.opacity = on ? ".45" : ""; songSelect.title = on ? "Random Music is on" : ""; };
+dimSong();
+for (const [id, name] of [["gmRandomSong", "randomSong"], ["gmMusicPhones", "musicOnPhones"], ["gmHitsPhones", "hitsOnPhones"], ["gmHitsSelf", "hitsOnGm"]]) {
   $(id).querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === (gmAudio()[name] ? "1" : "0")));
-  segmented(id, (v) => { setGmAudio(name, v === "1"); shareGmAudio(); syncMusic(); });
+  segmented(id, (v) => { setGmAudio(name, v === "1"); shareGmAudio(); syncMusic(); dimSong(); });
 }
 
 // View pills: "gm view", then one per PC ("john doe", "jane doe").
@@ -2018,6 +2027,11 @@ combat.on((event) => {
     if (event.kind === "gun") sound.bulletHit({ critical: event.critical }); else sound.hit({ critical: event.critical });
   }
   if (event.type === "log" && event.entry.kind === "miss" && !/Shot/.test(event.entry.text) && !app.lastMissWasGun) sound.miss();
+  // A hidden Attribute unlocked by a roll in the fight (Jason, 2026-12-02): this player's card, before the roll.
+  if (event.type === "attribute-revealed") {
+    const u = combat.unit(event.unitId);
+    if (u && (guest ? guest.seat === event.unitId : false)) fightReveal(u.character, event.key, event.via);
+  }
   if (event.type === "damage") {
     map.flash(event.targetId);
     // A calm early-game critical (20 or less) doesn't burst on the map.
@@ -2293,6 +2307,8 @@ async function startGuest(name) {
           runCardQueue();
         }, 1000);
       }
+      // A new character's first visit: the tutorial (Jason, 2026-12-02); the cards wait for it.
+      maybeStartTutorial(lobbyClient.character);
       // An Attribute the GM revealed (a check): its unlock card, even mid-fight.
       checkRevealedAttributes(lobbyClient.character);
       if (!app.fightLive) showPartyAtHome();

@@ -762,7 +762,31 @@ export class Combat {
 
   // ---------- events for the UI ----------
   on(listener) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
-  emit(event) { for (const listener of this.listeners) listener(event); }
+  emit(event) {
+    if (event.type === "pending") this.revealForRoll(event.pending);
+    for (const listener of this.listeners) listener(event);
+  }
+
+  // A hidden Attribute a PC is about to roll is unlocked at Rating 1 (its baseline d4) just before the
+  // check (Jason, 2026-12-02): To-Hit, Dodge/Defense, and a Punch's STR damage. The player sees the
+  // NEW ATTRIBUTE UNLOCKED card first; the clock already waits for the roll. NPCs never trigger it.
+  revealForRoll(p) {
+    if (p?.type !== "resolution") return;
+    const pf = p.profile || null;
+    let unit = null;
+    let key = null;
+    if (/^attack-/.test(p.step)) { unit = this.unit(p.attackerId); key = (pf || this.punchProfile(unit?.character || {}))?.toHitAttr; }
+    else if (/^defense-/.test(p.step) && p.targetId) { unit = this.unit(p.targetId); key = this.defenseOf(p)?.attribute; }
+    else if (/^damage-/.test(p.step) && (!pf || pf.kind === "punch")) { unit = this.unit(p.attackerId); key = "STR"; }
+    const c = unit?.character;
+    if (!c || c.team !== "pc" || !key || !c.attributes) return;
+    const a = c.attributes[key];
+    if (a?.visible) return;
+    c.attributes[key] = { ...(a || {}), dice: a?.dice?.length ? a.dice : [4], visible: true };
+    this.log(`${c.name} unlocks a new Attribute: ${key}!`, { kind: "system", unitId: unit.id });
+    const via = /^attack-/.test(p.step) ? `${(pf?.name || "Punch")} roll` : /^defense-/.test(p.step) ? `${this.defenseOf(p)?.skill || "Dodge"} roll` : "Punch damage";
+    this.emit({ type: "attribute-revealed", unitId: unit.id, key, via });
+  }
 
   unit(id) { return this.state.units.find((u) => u.id === id); }
   isEnemy(a, b) { return a.id !== b.id && (this.freeForAll || a.character.team !== b.character.team); }
