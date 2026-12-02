@@ -96,3 +96,18 @@
   .rt .rt-in { animation: none !important; }
   @keyframes rt-fade { 0%, 100% { opacity: 0; } 15%, 75% { opacity: 1; } }
 }
+
+/* Chunky pixel lettering (Jason): each letter is only 5 pixels tall, drawn big, so it looks rough.
+   --px is one pixel's size; the second line of a critical is smaller. */
+.px-word { display: block; margin: 0 auto; width: calc(var(--cells) * var(--px)); height: auto; overflow: visible; shape-rendering: crispEdges; --px: clamp(6px, 2vw, 16px); }
+.px-word.px-small { --px: clamp(4px, 1.25vw, 10px); margin-top: calc(var(--px) * 1.4); }
+/* Criticals grow up to 1.5x, so their letters start a bit smaller to stay on a phone screen */
+.rt.crit-win .px-word, .rt.crit-lose .px-word { --px: clamp(5px, 1.6vw, 13px); }
+.rt.crit-win .px-word.px-small, .rt.crit-lose .px-word.px-small { --px: clamp(4px, 1.05vw, 9px); }
+.px-fill { fill: rgb(var(--c) / .15); }
+.px-edge { stroke: rgb(var(--c)); stroke-width: 3px; stroke-linecap: square; vector-effect: non-scaling-stroke; fill: none; }
+.rt-copy.echo .px-fill, .rt-ghost .px-fill { fill: transparent; }
+/* Hard inside edge: the main word gets a dark backing inside its letters, so the trailing echoes
+   don't show through and blur the inside. (Echoes and the swelling copy have no backing.) */
+.px-base { fill: #04080a; opacity: .85; }
+.rt-copy.echo .px-base, .rt-ghost .px-base { display: none; }

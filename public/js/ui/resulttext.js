@@ -1,5 +1,5 @@
 // Result text (Jason, 2026-12-01): after a check the GM sends (a target number is needed), the
-// result flashes on the player's screen. It's only text: a pixel font, a solid outline over an 85%
+// result flashes on the player's screen. It's only text: chunky 5-pixel-tall letters, a solid outline over an 85%
 // see-through fill, and four fading echoes trailing it. Approved on the preview page
 // (03 Other Resources/Result Text/result-text-v2.html).
 //   SUCCESS!           pops up tilted, keeps turning, floats off to the top right; three rising echoing notes
@@ -10,11 +10,45 @@
 import { sound } from "./sound.js";
 import { checkVerdict } from "../engine/dice.js";
 
+// Chunky 5-pixel-tall letters (Jason: fewer, bigger pixels so it looks rougher)
+const GLYPHS = {
+  A: [".##.", "#..#", "####", "#..#", "#..#"],
+  C: [".###", "#...", "#...", "#...", ".###"],
+  E: ["####", "#...", "###.", "#...", "####"],
+  F: ["####", "#...", "###.", "#...", "#..."],
+  I: ["###", ".#.", ".#.", ".#.", "###"],
+  L: ["#...", "#...", "#...", "#...", "####"],
+  R: ["###.", "#..#", "###.", "#.#.", "#..#"],
+  S: [".###", "#...", ".##.", "...#", "###."],
+  T: ["###", ".#.", ".#.", ".#.", ".#."],
+  U: ["#..#", "#..#", "#..#", "#..#", ".##."],
+  "!": ["#", "#", "#", ".", "#"],
+};
+// Draws a word as big square pixels: a dark backing, a faint fill, and a solid outline on the outer edges only
+function pixelWord(text, small = false) {
+  const cells = new Set(); let x = 0;
+  for (const ch of text) {
+    const g = GLYPHS[ch];
+    g.forEach((row, y) => [...row].forEach((v, i) => { if (v === "#") cells.add(`${x + i},${y}`); }));
+    x += g[0].length + 1;
+  }
+  const w = x - 1, has = (i, j) => cells.has(`${i},${j}`);
+  let fill = "", edge = "";
+  for (const key of cells) {
+    const [i, j] = key.split(",").map(Number);
+    fill += `M${i} ${j}h1v1h-1z`;
+    if (!has(i, j - 1)) edge += `M${i} ${j}h1`;
+    if (!has(i, j + 1)) edge += `M${i} ${j + 1}h1`;
+    if (!has(i - 1, j)) edge += `M${i} ${j}v1`;
+    if (!has(i + 1, j)) edge += `M${i + 1} ${j}v1`;
+  }
+  return `<svg class="px-word${small ? " px-small" : ""}" style="--cells:${w + 0.6}" viewBox="-0.3 -0.3 ${w + 0.6} 5.6" aria-label="${text}"><path class="px-base" d="${fill}"/><path class="px-fill" d="${fill}"/><path class="px-edge" d="${edge}"/></svg>`;
+}
 const WORDS = {
-  win: "SUCCESS!",
-  lose: "FAILURE",
-  "crit-win": "CRITICAL<small>SUCCESS!</small>",
-  "crit-lose": "CRITICAL<small>FAILURE</small>",
+  win: pixelWord("SUCCESS!"),
+  lose: pixelWord("FAILURE"),
+  "crit-win": pixelWord("CRITICAL") + pixelWord("SUCCESS!", true),
+  "crit-lose": pixelWord("CRITICAL") + pixelWord("FAILURE", true),
 };
 const LENGTH = { win: 1.5, lose: 1.5, "crit-win": 1.35, "crit-lose": 1.75 }; // seconds on screen
 
