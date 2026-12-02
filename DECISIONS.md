@@ -4091,3 +4091,6 @@ raised to 9% of the screen height (7% on phones), and it starts forming 13 s aft
 - Jason: "There isn't supposed to be a space between letter and publishing" (one word: LETTERPUBLISHING; Claude Code first misread it and widened the space), more room between the byline and the mark,
   and ZOMBIEMOUSE on its own line. The byline is
   "A GAME BY" / "ZOMBIEMOUSE", with a gap of about a ninth of the mark's width above the mark.
+- Jason: "ZOMBIEMOUSE" letters "randomly glitch on occasion". Once the signature has formed, every
+  2.5–7 s* one to three of its letters flicker through random glyphs for about a quarter second, then
+  settle back. "A GAME BY" and LETTERPUBLISHING stay still; none of it with reduced motion*.

@@ -343,6 +343,27 @@ function signature() {
 // Show or hide it (menu.js: only on the main menu). Nothing shows until it has started forming.
 export function showSignature(on) { if (sig) sig.hidden = !on; }
 // Form the mark, then type the name (or, with reduced motion, show it whole at once)
+// "ZOMBIEMOUSE" glitches now and then (Jason, 2026-12-02): every few seconds 1–3 of its letters flicker
+// through random glyphs for a moment, then settle back. Not with reduced motion.
+function glitchZombiemouse(el) {
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  const br = el.querySelector(".term-sig-by br");
+  const letters = [];
+  for (let n = br?.nextSibling; n; n = n.nextSibling) if (n.classList?.contains("ch")) letters.push(n);
+  if (!letters.length) return;
+  const real = letters.map((s) => s.textContent);
+  const burst = async () => {
+    if (!el.isConnected) return;
+    if (!el.hidden && document.body.classList.contains("term")) {
+      const picks = [...letters.keys()].sort(() => Math.random() - 0.5).slice(0, 1 + Math.floor(Math.random() * 3));
+      for (let f = 0; f < 4; f++) { for (const i of picks) letters[i].textContent = gib(); await sleep(rand(45, 90)); }
+      for (const i of picks) letters[i].textContent = real[i];
+    }
+    setTimeout(burst, rand(2500, 7000));
+  };
+  setTimeout(burst, rand(1500, 4000));
+}
+
 export function formSignature() {
   if (sigFormed) return;
   sigFormed = true;
@@ -374,6 +395,7 @@ export function formSignature() {
     await sleep(450);
     const half = Math.floor(name.length / 2);
     await typeLine(name, (i) => { if (i === half) formCells(cv, SIG_MARK.length, cells, { pal: SIG_PAL, late: [3000, 6500] }); });
+    glitchZombiemouse(el);
   })();
 }
 
