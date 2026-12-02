@@ -336,7 +336,7 @@ function signature() {
     return d;
   };
   // "A GAME BY ZOMBIEMOUSE" above the mark (Jason, 2026-12-02)
-  sig.append(line("term-sig-by", "A GAME BY\nZOMBIEMOUSE"), cv, line("term-sig-name", "LETTER PUBLISHING"));
+  sig.append(line("term-sig-by", "A GAME BY\nZOMBIEMOUSE"), cv, line("term-sig-name", "LETTERPUBLISHING"));
   document.body.append(sig);
   return sig;
 }
