@@ -3953,5 +3953,7 @@ white, and the menu types itself out, each line at its own random time and speed
 → angles → solid chunky pixel letters (like the result text), and its last ~10% takes a long time, glitching.
 A barely-there pulsing hum, quiet 8-bit computer alerts now and then, the Black Market's typing tink. Choosing
 an option ticks, everything deletes at random, and the next screen types in (no flash, no loading). Characters
-never move while typing. Typing is slow, with occasional stalls. No tagline. Font: Pixelify Sans (a lookalike
-of Retrobyte; Jason: "Lookalike is fine").
+never move while typing. Typing is slow, with occasional stalls. No tagline. Font: **Press Start 2P** (free, chunky
+8-bit arcade letters; Jason: "I love it"), replacing Pixelify Sans. Later fixes from Jason: no letter ever
+moves once it's on screen (the font loads first, the layout is anchored, every line's size is locked);
+smaller stray characters; darker static; a soft double tick on choosing; no punchy burst in the flash.
