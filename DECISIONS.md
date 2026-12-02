@@ -3977,3 +3977,7 @@ Jason: rename it throughout the app. The race list, its description key, the eye
 the tests use "Grey". Saved characters, character files, campaign files and saved room setups that say
 "Greys" are renamed when they load. *Plural words inside descriptions ("Some Greys seem to have souls",
 "Tall Greys") and the sprite file "Greys-Revised" were left as they are.
+- **Flavor lines (Jason added his own):** Main, Host, Join, Campaign setup and Character creation each got
+  Jason's lines (e.g. "NEURAL NETWORK.......SELF-AWARE", "GM....PROCRASTINATING", "I ATTACK THE DARKNESS!",
+  "MURDERHOBO WARNING"). "VECTOR SCORE.... 35%" on Join rises 1% every 6 seconds; one Character creation line
+  is fresh gibberish each time. *Spelling fixed: NEURAL, ALGORITHM, ALIEN. The lists live in the preview's STATUS.
