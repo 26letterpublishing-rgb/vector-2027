@@ -325,9 +325,13 @@ function signature() {
   const cv = document.createElement("canvas"); cv.className = "term-sig-mark"; cv.setAttribute("aria-hidden", "true");
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = cv.height = Math.round(SIG_MARK.length * 8 * dpr);
-  const name = document.createElement("div"); name.className = "term-sig-name"; name.setAttribute("aria-hidden", "true");
-  for (const c of "LETTER PUBLISHING") { const s = document.createElement("span"); s.className = "ch"; s.textContent = c; name.append(s); }
-  sig.append(cv, name);
+  const line = (cls, text) => {
+    const d = document.createElement("div"); d.className = cls; d.setAttribute("aria-hidden", "true");
+    for (const c of text) { const s = document.createElement("span"); s.className = "ch"; s.textContent = c; d.append(s); }
+    return d;
+  };
+  // "A GAME BY ZOMBIEMOUSE" above the mark (Jason, 2026-12-02)
+  sig.append(line("term-sig-by", "A GAME BY ZOMBIEMOUSE"), cv, line("term-sig-name", "LETTER PUBLISHING"));
   document.body.append(sig);
   return sig;
 }
@@ -338,6 +342,7 @@ export function formSignature() {
   if (sigFormed) return;
   sigFormed = true;
   const el = signature(), cv = el.querySelector("canvas"), chars = [...el.querySelectorAll(".ch")];
+  const by = [...el.querySelectorAll(".term-sig-by .ch")], name = [...el.querySelectorAll(".term-sig-name .ch")];
   el.hidden = false;
   const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const cells = [];
@@ -347,15 +352,24 @@ export function formSignature() {
     cells.push(c);
   }));
   if (still) { formCells(cv, SIG_MARK.length, cells, { pal: SIG_PAL, late: [0, 0] }); chars.forEach((c) => c.classList.add("on")); return; }
-  formCells(cv, SIG_MARK.length, cells, { pal: SIG_PAL, late: [3000, 6500], done: async () => {
-    await sleep(500);
-    for (let i = 0; i < chars.length; i++) {
-      chars[i].classList.remove("cur"); chars[i].classList.add("on");
-      chars[i + 1]?.classList.add("cur");
-      if (chars[i].textContent !== " " && !el.hidden) tink();
+  // Jason (2026-12-02): "A GAME BY ZOMBIEMOUSE" types first, then "LETTER PUBLISHING"; halfway through
+  // that line the mark starts forming.
+  const typeLine = async (list, at = () => {}) => {
+    for (let i = 0; i < list.length; i++) {
+      at(i);
+      list[i].classList.remove("cur"); list[i].classList.add("on");
+      if (list[i + 1]) list[i + 1].classList.add("cur");
+      if (list[i].textContent !== " " && !el.hidden) tink();
       await sleep(rand(55, 130) * rand(0.6, 1.4));
     }
-  } });
+    list.at(-1)?.classList.remove("cur");
+  };
+  (async () => {
+    await typeLine(by);
+    await sleep(450);
+    const half = Math.floor(name.length / 2);
+    await typeLine(name, (i) => { if (i === half) formCells(cv, SIG_MARK.length, cells, { pal: SIG_PAL, late: [3000, 6500] }); });
+  })();
 }
 
 // --------------------------------------------------------- status lines ---

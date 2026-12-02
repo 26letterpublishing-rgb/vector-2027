@@ -4086,3 +4086,5 @@ Jason's two new Abilities, built at "#commit". Balls add up across sources.
 Jason: the 26 Letter Publishing logo was "too small to read. enlarge it, bring it up a bit center it,
 and delay it appearing by 8 more seconds." Now 170 px wide (130 px on phones), centred along the bottom,
 raised to 9% of the screen height (7% on phones), and it starts forming 13 s after the menu appears.
+- Jason added a byline: **"A GAME BY ZOMBIEMOUSE"** above the mark (capitals, like "LETTER PUBLISHING"*).
+  It types first; then "LETTER PUBLISHING" types, and halfway through that line the mark starts forming.

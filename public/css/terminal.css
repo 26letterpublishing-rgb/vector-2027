@@ -102,4 +102,8 @@ body.term .bs-note { display: block; font-size: .5rem; line-height: 1.8; color: 
 .term-sig[hidden], body:not(.term) .term-sig { display: none; }
 .term-sig-mark { width: 100%; height: auto; aspect-ratio: 1; display: block; }
 .term-sig-name { font-family: "Press Start 2P", monospace; font-size: calc(var(--sig-w) / 17.5); line-height: 1; letter-spacing: 0; white-space: pre; color: #2a9152; }
+/* The byline above the mark (Jason, 2026-12-02); the box grows to fit it so it stays centred */
+.term-sig { width: max-content; }
+.term-sig-mark { width: var(--sig-w); }
+.term-sig-by { font-family: "Press Start 2P", monospace; font-size: calc(var(--sig-w) / 17.5); line-height: 1; letter-spacing: 0; white-space: pre; color: #33a861; margin-bottom: 4px; }
 @media (max-width: 600px) { .term-sig { --sig-w: 130px; bottom: max(7vh, env(safe-area-inset-bottom, 0px)); opacity: .75; } }
