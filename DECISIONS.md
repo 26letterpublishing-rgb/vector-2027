@@ -3957,3 +3957,8 @@ never move while typing. Typing is slow, with occasional stalls. No tagline. Fon
 8-bit arcade letters; Jason: "I love it"), replacing Pixelify Sans. Later fixes from Jason: no letter ever
 moves once it's on screen (the font loads first, the layout is anchored, every line's size is locked);
 smaller stray characters; darker static; a soft double tick on choosing; no punchy burst in the flash.
+- **Join:** the room code box sits on the Join screen (no separate screen); same font, tink per key; after 4
+  characters a slightly larger ENTER types itself out, fading from dim to bright green.
+- **The whole first questionnaire animates like this** (Jason: "first impressions are a big deal"): every
+  screen of the GM's campaign setup and the player's character creation types out with the same reveal,
+  tinks and screen changes. The dim status lines are random picks from lists (Jason is adding to them).
