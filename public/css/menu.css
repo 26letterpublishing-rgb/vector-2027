@@ -141,9 +141,9 @@ body[data-screen="gm"] .menu-backdrop, body[data-screen="player"] .menu-backdrop
 
 /* ---------- player / creation ---------- */
 .steps { display: flex; gap: 4px; flex-wrap: wrap; }
-.steps span { flex: 1; min-width: 56px; padding-top: 6px; border-top: 3px solid #1c2a22; color: #50665a; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; transition: border-color .3s, color .3s; }
-.steps span.done { border-color: #2f7a4e; color: var(--green-2); }
-.steps span.on { border-color: var(--green); color: var(--green-3); }
+.steps > span { flex: 1; min-width: 56px; padding-top: 6px; border-top: 3px solid #1c2a22; color: #50665a; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; transition: border-color .3s, color .3s; }
+.steps > span.done { border-color: #2f7a4e; color: var(--green-2); }
+.steps > span.on { border-color: var(--green); color: var(--green-3); }
 /* Steps you can tap back to (Jason, 2026-11-30) */
 .steps button { flex: 1; min-width: 56px; padding: 6px 0 0; border: 0; border-top: 3px solid #2f7a4e; background: none; color: var(--green-2); font: inherit; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; text-align: left; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 .steps button.reached { border-top-color: #24543a; color: #7fbf98; }

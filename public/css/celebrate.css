@@ -319,3 +319,13 @@
 .tap-arrow svg { display: block; width: 100%; height: 100%; }
 @keyframes tapArrow { 0%, 100% { transform: translateY(-10px); } 50% { transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .tap-arrow { animation: none; } }
+
+/* A new character's first visit (Jason, 2026-12-01): the screen waits behind "Something new!", then an arrow
+   points at the Character tab. */
+.tap-scrim { position: fixed; inset: 0; z-index: 59; background: rgba(2, 6, 4, .62); }
+.tab-coach { position: fixed; z-index: 58; display: flex; align-items: center; gap: 8px; max-width: min(62vw, 300px); cursor: pointer; }
+.tab-coach-note { padding: 10px 12px; border: 2px solid #ffcf42; border-radius: 12px; background: rgba(20, 14, 2, .94); color: #ffe680; font: 600 13px var(--mono, monospace); line-height: 1.4; box-shadow: 0 0 20px rgba(255, 207, 66, .35); }
+.tab-coach-arrow { flex: none; width: 40px; animation: coachNudge .9s ease-in-out infinite; }
+.tab-coach-arrow svg { display: block; width: 40px; height: auto; }
+@keyframes coachNudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(8px); } }
+@media (prefers-reduced-motion: reduce) { .tab-coach-arrow { animation: none; } }

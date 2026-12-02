@@ -26,3 +26,13 @@ export function rollWindowHasChoice(window, roller, { showstopper = false, power
   if (window === "defense" && showstopper) return true;
   return exertion > 0;
 }
+
+// "Something New Button" (Settings, off by default; Jason 2026-12-01): with it on, unlock and award
+// cards wait behind the "Something new!" button and open only when it's tapped.
+const NEW_KEY = "vector.somethingNewButton";
+export function somethingNewButtonOn() {
+  try { return localStorage.getItem(NEW_KEY) === "1"; } catch { return false; }
+}
+export function setSomethingNewButton(on) {
+  try { localStorage.setItem(NEW_KEY, on ? "1" : "0"); } catch { /* storage may be blocked */ }
+}

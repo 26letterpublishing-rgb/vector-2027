@@ -75,7 +75,7 @@ body.term .choice-sub, body.term .skill-pick small { font-size: .5rem; line-heig
 body.term input, body.term select, body.term textarea { font-family: inherit; font-size: .7rem; color: var(--t-bright); background: transparent; border: 2px solid var(--t-muted); border-radius: 0; }
 body.term input:focus, body.term select:focus, body.term textarea:focus { border-color: var(--t-green); box-shadow: none; }
 body.term .menu-msg { font-size: .6rem; color: #ffc857; }
-body.term .steps span, body.term .steps button { font-family: inherit; font-size: .5rem; }
+body.term .steps > span, body.term .steps button { font-family: inherit; font-size: .5rem; }
 
 /* The race step (Jason): CHOOSE RACE in a fixed area until a race is picked, then its description;
    the Next becomes a bigger, brighter "CHOOSE [RACE]" */
@@ -85,3 +85,12 @@ body.term .race-area .race-lore.empty { text-align: center; font-size: .85rem; c
 body.term .race-confirm { font-size: 1.05rem; color: var(--t-bright); text-shadow: 0 0 10px rgba(74, 222, 128, .45); }
 
 @media (prefers-reduced-motion: reduce) { .term-glyphs span { animation-duration: .01s; } }
+
+/* Fixes from Jason's phone test (2026-12-01) */
+/* The step bar: small enough that every label fits its own cell */
+body.term .steps > span, body.term .steps button { font-size: .4rem; letter-spacing: 0; line-height: 1.7; overflow-wrap: anywhere; text-decoration: none; min-width: 0; }
+/* Number boxes and pickers wide enough for their value and arrows */
+body.term .birthday-row select, body.term .su-date input, body.term .bs-num, body.term input[type="number"] { min-width: 7.5em; padding: 10px 8px; }
+body.term .birthday-row select:last-child { flex: 0 0 8em; }
+/* "Skill 1 of 4" and the like: smaller, on its own line */
+body.term .bs-note { display: block; font-size: .5rem; line-height: 1.8; color: var(--t-muted); margin-top: 6px; letter-spacing: .04em; }

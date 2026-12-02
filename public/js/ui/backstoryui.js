@@ -23,7 +23,8 @@ const pick = (key, list, value) => {
   return `<div class="bs-choices">${list.map((o) => `<button type="button" class="choice ${value === o.id ? "on" : ""}" data-bs-pick="${key}" data-value="${escapeHtml(o.id)}">${escapeHtml(o.label)}</button>`).join("")}</div>${chosen?.lore ? loreNote(chosen.lore) : ""}`;
 };
 // lore: a note under the question itself (it names a term from the world).
-const q = (label, html, note = "", lore = null) => `<div class="bs-q"><div class="bs-label">${label}${note ? ` <small>${note}</small>` : ""}</div>${lore ? loreNote(lore) : ""}${html}</div>`;
+// The note ("Skill 1 of 4"...) sits smaller, on its own line (Jason).
+const q = (label, html, note = "", lore = null) => `<div class="bs-q"><div class="bs-label">${label}</div>${note ? `<div class="bs-note">${note}</div>` : ""}${lore ? loreNote(lore) : ""}${html}</div>`;
 const textBox = (key, value, placeholder = "", max = 32) => `<input class="bs-input" data-bs-text="${key}" maxlength="${max}" value="${escapeHtml(value || "")}" placeholder="${escapeHtml(placeholder)}">`;
 
 function skillPicker(n, a) {
@@ -80,12 +81,17 @@ export function storyQuestions(w, setup) {
   if (a.jobEnd) add("young", q(a.jobEnd === "fired" ? "Why were you fired?" : "Why did you quit?", pick("jobWhy", JOB_END[a.jobEnd], a.jobWhy)), JOB_END[a.jobEnd].some((o) => o.id === a.jobWhy));
   // The rough years
   add("adult", q("Then things got rough. What was the worst of it?", pick("rough", ROUGH, a.rough)), a.rough);
-  add("adult", q("What got you through, and still keeps the rent paid?", skillPicker(3, a), "Skill 3 of 4"), a.skill3);
+  add("adult", q("What got you through, and kept the rent paid?", skillPicker(3, a), "Skill 3 of 4"), a.skill3);
   add("adult", q("What became your hobby?", skillPicker(4, a), "Skill 4 of 4"), a.skill4);
   // How you got here: the lead-in stays above each of its questions.
   const intro = `<p class="bs-intro">${escapeHtml(howIntro(setup, a.kid))}</p>`;
   for (const fq of followUps(setup?.meetup, a.kid, setup?.org)) {
-    add("how", (fq.intro ? `<p class="bs-intro">${escapeHtml(fq.intro)}</p>` : intro) + q(fq.label, fq.type === "text" ? textBox(fq.key, a[fq.key], fq.placeholder) : pick(fq.key, fq.options, a[fq.key]), "", fq.lore),
+    // A lead-in that mentions Vectors explains the word right under it, at once (Jason), not after a pick
+    const lead = fq.intro ? `<p class="bs-intro">${escapeHtml(fq.intro)}</p>` : intro;
+    const explains = /\bVectors?\b/.test(fq.intro || howIntro(setup, a.kid)) ? loreNote("vector") : "";
+    let body = q(fq.label, fq.type === "text" ? textBox(fq.key, a[fq.key], fq.placeholder) : pick(fq.key, fq.options, a[fq.key]), "", fq.lore);
+    if (explains) body = body.split(explains).join("");
+    add("how", lead + explains + body,
       fq.type === "text" ? String(a[fq.key] || "").trim() : fq.options.some((o) => o.id === a[fq.key]));
   }
   // The finished story (written only when it's the screen on show).
@@ -113,9 +119,11 @@ export function storyPageHTML(w, setup) {
   const here = cur.chapter === "kid" ? "family" : cur.chapter;
   const at = chapters.indexOf(here);
   const dots = chapters.map((c, n) => `<i class="${n === at ? "on" : n < at ? "done" : ""}"></i>`).join("");
-  return `<div class="bs-head"><h1>${CHAPTER[cur.chapter]}</h1><span class="bs-dots">${dots}</span></div>
+  const topic = (x) => (x?.chapter === "kid" ? "family" : x?.chapter);
+  const firstOfTopic = i === 0 || topic(list[i - 1]) !== here;
+  return `<div class="bs-head">${firstOfTopic ? `<h1>${CHAPTER[cur.chapter]}</h1>` : "<span></span>"}<span class="bs-dots">${dots}</span></div>
     <div class="bs-count">${cur.chapter === "preview" ? "Your finished story" : `Question ${i + 1}`}</div>
-    <div class="bs-page" data-bs-page="${cur.chapter}">${cur.html}</div>`;
+    <div class="bs-page" data-bs-page="${cur.chapter}" ${cur.chapter === "preview" ? "data-term-quiet" : ""}>${cur.html}</div>`;
 }
 
 // Wire the question. onChange(redraw): redraw = true to rebuild it.

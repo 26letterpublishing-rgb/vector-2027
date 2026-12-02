@@ -44,7 +44,7 @@ import { SPRITES } from "./ui/sprites.js";
 import { DamageShow } from "./ui/damageshow.js";
 import { playShowAudio } from "./ui/showaudio.js";
 import { diceColorsOn, setDiceColors, colorsForRoll } from "./ui/dicecolors.js";
-import { autoRollOn, setAutoRoll, rollWindowHasChoice } from "./ui/autoroll.js";
+import { autoRollOn, setAutoRoll, rollWindowHasChoice, somethingNewButtonOn, setSomethingNewButton } from "./ui/autoroll.js";
 import { showRollConfirm, REROLL_COST } from "./ui/rollconfirm.js";
 import { startingHexes, loadNpcs, buildNpc, buildEncounter } from "./engine/npcs.js";
 import { answerAsGm } from "./net/gmpresence.js";
@@ -1859,6 +1859,8 @@ $("diceColors").querySelectorAll("button").forEach((b) => b.classList.toggle("on
 segmented("diceColors", (v) => setDiceColors(v === "1"));
 $("autoRoll").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === (autoRollOn() ? "1" : "0")));
 segmented("autoRoll", (v) => { setAutoRoll(v === "1"); app.autoRolledKey = null; });
+$("somethingNewBtn").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === (somethingNewButtonOn() ? "1" : "0")));
+segmented("somethingNewBtn", (v) => { setSomethingNewButton(v === "1"); });
 segmented("reducedFx", (v) => { document.body.classList.toggle("reduced", v === "1"); });
 // Sound and music (Jason, 2026-12-01): saved on this device.
 $("soundToggle").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === (audioPrefs().sound ? "1" : "0")));

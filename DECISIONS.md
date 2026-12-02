@@ -3981,3 +3981,25 @@ the tests use "Grey". Saved characters, character files, campaign files and save
   Jason's lines (e.g. "NEURAL NETWORK.......SELF-AWARE", "GM....PROCRASTINATING", "I ATTACK THE DARKNESS!",
   "MURDERHOBO WARNING"). "VECTOR SCORE.... 35%" on Join rises 1% every 6 seconds; one Character creation line
   is fresh gibberish each time. *Spelling fixed: NEURAL, ALGORITHM, ALIEN. The lists live in the preview's STATUS.
+
+## 2026-12-01 — Phone-test tweaks to character creation
+Jason tested creation on a phone. Changes:
+- **Color ID:** the color step is "Choose your Color ID" ("your ring on the map"); no "ATB" in player text.
+- **Award wording:** Class text says Abilities may be offered "after you receive an award" (not "Milestone").
+- **Questions type in within 6 seconds:** on campaign setup and character creation, every line finishes typing
+  within 6 s of the screen appearing (typing speeds up to fit).
+- **Topic headings** ("Who you are"...) show only on the first page of each topic.
+- **Notes** ("Skill 1 of 4"...) sit smaller, on their own line. "...and kept the rent paid?"
+- **Vectors explained at once:** a lead-in that mentions Vectors has the definition right under it.
+- **Finished-story preview:** the hum stays, no alert blips.
+- **Last creation screen:** no preview of the sheet or what the Skills reveal.
+- **First visit after creation:** the screen is dimmed and only "Something new!" can be tapped; after the
+  award cards, a red arrow points at the Character tab: "Here you can see your stats, and newly unlocked
+  Attributes." Tapping the tab (or the note) opens it.
+- **Join on phones:** ENTER closes the keyboard first, then reads the code, so a code typed and then ENTER
+  works with one tap; what was typed is kept.
+
+## 2026-12-01 — "Something New Button" setting
+Jason: a player setting, off by default. On: unlock and award cards wait behind the "Something new!" button
+and open only when it's tapped (one tap opens everything waiting). Off: cards open on their own as before.
+Saved on the device (`vector.somethingNewButton`).

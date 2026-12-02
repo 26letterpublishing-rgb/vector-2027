@@ -148,7 +148,7 @@ function drawTerm(changed, prevKeyed) {
   }
   if (changed) {
     if (ui.screen === "player" || ui.inSetup) countAnswer(); // after three answers, pages type 2 s faster
-    typeScreen(root, { slowStart: ui.screen === "title" });
+    typeScreen(root, { slowStart: ui.screen === "title", within: ui.screen === "player" || ui.inSetup ? 6000 : 0 });
     startLiveScores(root);
     return;
   }
@@ -273,8 +273,8 @@ function titleHTML() {
 
 // -------------------------------------------------------------- join ----
 function joinHTML() {
-  const code = new URLSearchParams(location.search).get("join") || savedJoin()?.code || "";
-  const name = lastPlayerName();
+  const code = ui.joinDraft?.code ?? (new URLSearchParams(location.search).get("join") || savedJoin()?.code || "");
+  const name = ui.joinDraft?.name ?? lastPlayerName();
   // Jason (2026-12-01): the code box sits right on this screen; after 4 letters a bigger ENTER types in.
   return `<section class="term-screen">
     <div data-status="join:1"></div>
@@ -624,7 +624,7 @@ function networkIdHTML() {
 // ATB colour (the first step without the story, the last with it).
 function colorHTML(w, label) {
   const custom = !ATB_SWATCHES.includes(w.color);
-  return `<div class="field-label">ATB color <small>your ring on the map and your slice of the Decision pie</small></div>
+  return `<div class="field-label">Color ID <small>your ring on the map</small></div>
       <div class="swatches">${ATB_SWATCHES.map((c) => `<button type="button" class="swatch ${w.color === c ? "on" : ""}" data-color="${c}" style="--c:${c}" aria-label="Color ${c}"></button>`).join("")}
         <label class="swatch custom ${custom ? "on" : ""}" style="--c:${escapeHtml(w.color)}" title="Any color"><input type="color" id="wColor" value="${escapeHtml(w.color)}" aria-label="Pick any color"><span>+</span></label></div>
       <div class="color-preview" style="--c:${escapeHtml(w.color)}"><span class="ring"></span><span class="pie"></span><b>${escapeHtml(label || "Your character")}</b></div>`;
@@ -676,7 +676,7 @@ function wizardHTML() {
         : `<p class="bs-lore race-lore empty" data-type-key="race-lore">CHOOSE RACE</p>`}</div>
       ${storyMode() ? loadSaved() : ""}`;
   } else if (id === "class") {
-    body = `${headNext(storyMode() ? "So now you've decided to become a professional…" : "Choose a Class")}<p class="fine">Your Class adds its own Abilities to the ones you may be offered after each Milestone.</p>
+    body = `${headNext(storyMode() ? "So now you've decided to become a professional…" : "Choose a Class")}<p class="fine">Your Class adds its own Abilities to the ones you may be offered after you receive an award.</p>
       <div class="choice-grid">${CLASSES.map((c) => `<button type="button" class="choice ${w.className === c ? "on" : ""}" data-class="${c}">${escapeHtml(c)}<small class="choice-sub">${escapeHtml(CLASS_TEXT[c] || "")}</small></button>`).join("")}</div>`;
   } else if (id === "skills") {
     const left = STARTING_SKILLS - w.skills.length;
@@ -697,7 +697,7 @@ function wizardHTML() {
   } else if (id === "id") {
     body = networkIdHTML();
   } else if (id === "color") {
-    body = `<h1>Choose your ATB color</h1>${colorHTML(w, choicesOf(w).name)}`;
+    body = `<h1>Choose your Color ID</h1>${colorHTML(w, choicesOf(w).name)}`;
   } else {
     const cw = choicesOf(w);
     const c = buildCharacter({ ...cw, name: cw.name || "Unnamed" });
@@ -708,8 +708,6 @@ function wizardHTML() {
       <div class="icon-grid">${SPRITES.map((s) => `<button type="button" class="icon-pick ${w.sprite === s ? "on" : ""}" data-sprite="${s}" title="${s.replaceAll("-", " ")}" style="--c:${escapeHtml(w.color)}">${spriteHTML(s, 48)}</button>`).join("")}</div>
       <div class="kicker" style="margin-top:6px">your character</div>
       <div class="char-head"><span class="token-preview" style="--c:${escapeHtml(w.color)}">${spriteHTML(w.sprite, 56)}</span><div><h1>${escapeHtml(cw.name)}</h1><small>${escapeHtml(w.race)} · ${escapeHtml(w.className)}</small></div></div>
-      ${sheetHTML(c)}
-      <ul class="effects">${effects}</ul>
       ${storyMode() ? `<p class="fine">Your backstory is saved on your <b>Network Profile</b>, where you can change or add to it any time.</p>` : ""}
       <p class="fine">Once created, only the GM can let you start over.</p>`;
   }
@@ -851,7 +849,17 @@ function bind() {
 
   const joinGo = $("joinGo");
   if (joinGo) {
-    const submit = () => { if ($("joinCode").value.length === 4) join($("joinCode").value, $("joinName").value.trim()); };
+    // Phones (Jason): the keyboard may still be holding the last letter when ENTER is tapped. Close it first
+    // (that commits the letter), then read the boxes; a short code shows a note and keeps what was typed.
+    const submit = () => {
+      document.activeElement?.blur();
+      setTimeout(() => {
+        const code = $("joinCode").value.toUpperCase().replace(/[^A-Z]/g, ""), name = $("joinName").value.trim();
+        ui.joinDraft = { code, name };
+        if (code.length !== 4) { const m = root.querySelector(".term-msg"); if (m) m.textContent = "Room codes are 4 letters."; return; }
+        join(code, name);
+      }, 80);
+    };
     joinGo.addEventListener("click", submit);
     $("joinNew")?.addEventListener("click", () => {
       if (confirm("Join as a new player? You'll make a new character. Your other character stays in the party, and this device won't play it any more.")) join($("joinCode").value, $("joinName").value.trim(), { fresh: true });
@@ -864,15 +872,17 @@ function bind() {
     joinGo.innerHTML = enterChars.join("");
     let lit = false;
     const update = () => {
-      const ready = $("joinCode").value.length === 4 && $("joinName").value.trim();
+      const ready = $("joinCode").value.replace(/[^A-Za-z]/g, "").length === 4 && $("joinName").value.trim();
       if (Boolean(ready) === lit) return;
       lit = Boolean(ready);
       joinGo.classList.toggle("lit", lit);
       const chars = [...joinGo.querySelectorAll(".ch")];
       chars.forEach((c, i) => setTimeout(() => { c.classList.toggle("on", lit); if (lit) tink(); }, i * 70));
     };
-    $("joinCode").addEventListener("input", (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ""); tink(); update(); });
-    $("joinName").addEventListener("input", () => { tink(); update(); });
+    const tidy = (el) => { const v = el.value.toUpperCase().replace(/[^A-Z]/g, ""); if (v !== el.value) el.value = v; };
+    $("joinCode").addEventListener("input", (e) => { if (!e.isComposing) tidy(e.target); ui.joinDraft = { ...(ui.joinDraft || {}), code: e.target.value }; tink(); update(); });
+    $("joinCode").addEventListener("compositionend", (e) => { tidy(e.target); update(); });
+    $("joinName").addEventListener("input", (e) => { ui.joinDraft = { ...(ui.joinDraft || {}), name: e.target.value }; tink(); update(); });
     update();
     ($("joinName").value ? $("joinCode") : $("joinName")).focus({ preventScroll: true });
   }

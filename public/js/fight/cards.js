@@ -1,6 +1,7 @@
 // Insight cards, tutorials, Milestone and unlock cards (players only).
 // Split out of main.js (2026-11-29) so each part of the fight screen is its
 // own smaller file; the code itself is unchanged.
+import { somethingNewButtonOn } from "../ui/autoroll.js";
 import { CONFIG, PRONE_RULES, TACKLE_RULES } from "../engine/config.js";
 import { startingRatings } from "../engine/creation.js";
 import { INSIGHT_LEVELS, insightTier } from "../engine/insight.js";
@@ -16,7 +17,15 @@ import { BM_RULES } from "../engine/blackmarket.js";
 // Cards wait their turn: never on top of a roll window, the damage show, a
 // dice roll or another card.
 export function queueCard(show) { app.cardQueue.push(show); }
+// Just after a character is made (Jason, 2026-12-01): "Something new!" must be tapped to go on (the rest
+// of the screen waits behind it), and once the award cards are done an arrow points at the Character tab.
+const freshCharacter = () => { try { return Boolean(sessionStorage.getItem("vector.newChar")); } catch { return false; } };
 export function runCardQueue() {
+  if (!app.cardQueue.length && app.coachCharacterTab && !app.cardOpen && !document.querySelector(".modal-layer")) { app.coachCharacterTab = false; coachCharacterTab(); }
+  if (app.cardQueue.length && !app.cardOpen && freshCharacter()) { tapToOpen(); return; } // waits for that tap
+  // The "Something New Button" setting: the cards wait for a tap; one tap opens everything waiting
+  if (!app.cardQueue.length) app.cardsTapped = false;
+  if (app.cardQueue.length && !app.cardOpen && !app.cardsTapped && somethingNewButtonOn()) { tapToOpen(); return; }
   if (!app.cardQueue.length || app.cardOpen || app.holdCards || document.querySelector(".modal-layer") || isPromptOpen() || damageShow.active || app.rolling) return;
   // Phones only allow sound after a tap on the page (Jason, 2026-11-29: the
   // Tackle card right after creating a character had no sound). Until then,
@@ -26,6 +35,22 @@ export function runCardQueue() {
   document.querySelector(".tap-to-open")?.remove();
   app.cardOpen = true;
   app.cardQueue.shift()(() => { app.cardOpen = false; renderInbox(); });
+}
+
+// An arrow at the Character tab with a line saying what's there; it goes when the tab is tapped (or the note is).
+function coachCharacterTab() {
+  const tab = [...document.querySelectorAll('#cabinetTabs [data-tab="attributes"]')].find((b) => b.getBoundingClientRect().width > 0);
+  if (!tab) return;
+  const r = tab.getBoundingClientRect();
+  const coach = document.createElement("div");
+  coach.className = "tab-coach";
+  coach.innerHTML = `<div class="tab-coach-note">Here you can see your stats, and newly unlocked Attributes.</div><span class="tab-coach-arrow" aria-hidden="true"><svg viewBox="0 0 56 40"><path d="M2 20h38M28 6l16 14-16 14" fill="none" stroke="#ef4444" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
+  coach.style.top = `${Math.max(12, r.top + r.height / 2 - 24)}px`;
+  coach.style.right = `${Math.max(8, window.innerWidth - r.left + 6)}px`;
+  document.body.appendChild(coach);
+  const done = () => coach.remove();
+  tab.addEventListener("click", done, { once: true });
+  coach.addEventListener("click", () => { done(); tab.click(); });
 }
 
 function tapToOpen() {
@@ -39,11 +64,17 @@ function tapToOpen() {
   let fresh = false;
   try { fresh = Boolean(sessionStorage.getItem("vector.newChar")); } catch { /* storage blocked */ }
   if (fresh) btn.insertAdjacentHTML("beforeend", `<span class="tap-arrow" aria-hidden="true"><svg viewBox="0 0 40 56"><path d="M20 2v38M6 28l14 16 14-16" fill="none" stroke="#ef4444" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`);
+  // A new character: nothing else can be tapped until this is (a dim layer covers the screen)
+  let scrim = null;
+  if (fresh) { scrim = document.createElement("div"); scrim.className = "tap-scrim"; document.body.appendChild(scrim); }
   btn.addEventListener("click", async () => {
+    scrim?.remove();
+    if (fresh) app.coachCharacterTab = true;
     try { sessionStorage.removeItem("vector.newChar"); } catch { /* storage blocked */ }
     sound.unlock();
     try { await sound.ctx?.resume(); } catch { /* keep going without sound */ }
     btn.remove();
+    app.cardsTapped = true;
     runCardQueue();
   });
   document.body.appendChild(btn);
