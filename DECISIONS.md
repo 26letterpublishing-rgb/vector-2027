@@ -4007,3 +4007,11 @@ Saved on the device (`vector.somethingNewButton`).
 ## 2026-12-01 — The hum stays on the terminal screens
 Jason still heard the opening screens' hum later on. The hum now fades out on screens without the terminal
 look (the GM lobby, the player's waiting screen) and fades back in on return.
+
+## 2026-12-02 — Milestone pacing (advice for the GM guide)
+Jason: 4–6 Milestones in session 1, one fewer each session after that, then one Milestone per session plus
+one after each battle. With 5 → 4 → 3 → 2 that's 14 Milestones by the end of session 4 (when Guard Up's
+odds bottom out), then about 2–3 a session (1 or 2 battles). Simulated finish lines for one character
+(current pool: 76 shared + 35 Race/Class placeholders): about 125 Milestones to own every Ability and max
+every Attribute when taking an Ability whenever one comes up; about 221 when strictly alternating XP and
+Abilities; a 4-player party at 45 Milestones owns about 29% of the shared pool between them.
