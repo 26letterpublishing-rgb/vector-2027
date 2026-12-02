@@ -84,8 +84,9 @@
   100% { transform: translate(3vh, 78vh) rotate(21deg); opacity: 1; }
 }
 @keyframes rt-crit-lose-spin {
-  0%, 37% { transform: rotate(0); animation-timing-function: cubic-bezier(.3, 0, .8, .7); }
-  100% { transform: rotate(1260deg); }
+  /* Ramps up gently, then reaches the same top speed as before by the end (Jason) */
+  0%, 37% { transform: rotate(0); animation-timing-function: cubic-bezier(.45, 0, .85, .65); }
+  100% { transform: rotate(810deg); }
 }
 /* Critical success sparkles: square pixels flying out */
 .rt-spark { position: absolute; width: 8px; height: 8px; left: 50%; top: 50%; background: hsl(var(--h) 100% 60%); opacity: 0; animation: rt-spark .9s steps(6) both; }
