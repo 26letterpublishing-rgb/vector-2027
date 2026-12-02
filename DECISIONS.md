@@ -3944,3 +3944,14 @@ full notes in `03 Other Resources/Music/music-rules.md`). Claude Code's calls ar
   *Wording that described the direction was flipped to match: the profile says "The Network fails to predict
   your outcomes 35% of the time. Most civilians sit at 5–15%", and backstory options say the score "jumped" or
   "spiked" instead of "dropped", "tanked" or "crashed".
+
+## 2026-12-01 — New intro and main menu (preview, not built yet)
+Preview: `03 Other Resources/Main Menu/network-menu.html` (https://claude.ai/artifact/E5vrAwoF36mWptZkyN1TTY).
+Jason's design: a near-black, slightly green screen with very faint static and big stray glyphs (about one a
+second, gone in a third of a second); "Loading Network..." types out for 6 s; it brightens, flashes green to
+white, and the menu types itself out, each line at its own random time and speed. VECTOR builds from gibberish
+→ angles → solid chunky pixel letters (like the result text), and its last ~10% takes a long time, glitching.
+A barely-there pulsing hum, quiet 8-bit computer alerts now and then, the Black Market's typing tink. Choosing
+an option ticks, everything deletes at random, and the next screen types in (no flash, no loading). Characters
+never move while typing. Typing is slow, with occasional stalls. No tagline. Font: Pixelify Sans (a lookalike
+of Retrobyte; Jason: "Lookalike is fine").
