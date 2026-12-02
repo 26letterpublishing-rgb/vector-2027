@@ -4088,3 +4088,6 @@ and delay it appearing by 8 more seconds." Now 170 px wide (130 px on phones), c
 raised to 9% of the screen height (7% on phones), and it starts forming 13 s after the menu appears.
 - Jason added a byline: **"A GAME BY ZOMBIEMOUSE"** above the mark (capitals, like "LETTER PUBLISHING"*).
   It types first; then "LETTER PUBLISHING" types, and halfway through that line the mark starts forming.
+- Jason: "There is no space between letter and publishing", more room between the byline and the mark,
+  and ZOMBIEMOUSE on its own line. Spaces are now no-break spaces with a little extra room; the byline is
+  "A GAME BY" / "ZOMBIEMOUSE", with a gap of about a ninth of the mark's width above the mark.

@@ -327,11 +327,16 @@ function signature() {
   cv.width = cv.height = Math.round(SIG_MARK.length * 8 * dpr);
   const line = (cls, text) => {
     const d = document.createElement("div"); d.className = cls; d.setAttribute("aria-hidden", "true");
-    for (const c of text) { const s = document.createElement("span"); s.className = "ch"; s.textContent = c; d.append(s); }
+    // A space is a no-break space with a little extra room, so "LETTER PUBLISHING" never runs together (Jason).
+    // "\n" starts a new line.
+    for (const c of text) {
+      if (c === "\n") { d.append(document.createElement("br")); continue; }
+      const s = document.createElement("span"); s.className = c === " " ? "ch sp" : "ch"; s.textContent = c === " " ? " " : c; d.append(s);
+    }
     return d;
   };
   // "A GAME BY ZOMBIEMOUSE" above the mark (Jason, 2026-12-02)
-  sig.append(line("term-sig-by", "A GAME BY ZOMBIEMOUSE"), cv, line("term-sig-name", "LETTER PUBLISHING"));
+  sig.append(line("term-sig-by", "A GAME BY\nZOMBIEMOUSE"), cv, line("term-sig-name", "LETTER PUBLISHING"));
   document.body.append(sig);
   return sig;
 }
@@ -359,7 +364,7 @@ export function formSignature() {
       at(i);
       list[i].classList.remove("cur"); list[i].classList.add("on");
       if (list[i + 1]) list[i + 1].classList.add("cur");
-      if (list[i].textContent !== " " && !el.hidden) tink();
+      if (!list[i].classList.contains("sp") && !el.hidden) tink();
       await sleep(rand(55, 130) * rand(0.6, 1.4));
     }
     list.at(-1)?.classList.remove("cur");
