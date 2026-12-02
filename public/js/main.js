@@ -1878,8 +1878,8 @@ prefSeg("endCards", "cards");
 for (const [id, name] of [["volMaster", "master"], ["volMusic", "music"], ["volEffects", "effects"]]) {
   const input = $(id);
   input.value = Math.round(audioPrefs()[name] * 100);
-  input.addEventListener("input", () => { setAudioPref(name, Number(input.value) / 100); sound.applyVolumes(); });
-  if (name !== "music") input.addEventListener("change", () => { sound.unlock(); sound.hit(); }); // a sample at the new level
+  // A very short blip while it moves, at the new level (Jason, 2026-12-01)
+  input.addEventListener("input", () => { setAudioPref(name, Number(input.value) / 100); sound.unlock(); sound.applyVolumes(); sound.volumeBlip(name); });
 }
 // The GM's switches (also on the GM Menu's Settings tab). They go to every phone with the fight.
 const songSelect = $("gmSong");

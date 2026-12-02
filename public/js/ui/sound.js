@@ -403,6 +403,25 @@ class SoundBoard {
     osc.start(t);
     osc.stop(t + dur + 0.02);
   }
+  // A very short blip while a volume slider moves, so you hear the new level (Jason, 2026-12-01).
+  // The Music slider's blip goes through the music volume; the others through Effects.
+  volumeBlip(which) {
+    if (!this.ready()) return;
+    const now = performance.now();
+    if (now - (this.lastBlip || 0) < 90) return; // a steady tick while dragging, not a buzz
+    this.lastBlip = now;
+    const ctx = this.ctx, t = ctx.currentTime + 0.005;
+    const osc = ctx.createOscillator();
+    osc.type = "square";
+    osc.frequency.setValueAtTime(which === "music" ? 660 : 990, t);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.12, t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    osc.connect(g).connect(which === "music" ? this.music : this.master);
+    osc.start(t);
+    osc.stop(t + 0.08);
+  }
   uiTick() { this.uiTone(2600, 0.03, 0.035, "sine", 1900); }       // changing tabs
   // Black Market terminal: a high "tink" per typed character (Jason, 2026-12-01: "too quiet").
   terminalTink() { this.uiTone(3600 + Math.random() * 900, 0.022, 0.05, "square", 3000); }
