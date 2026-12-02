@@ -3962,3 +3962,5 @@ smaller stray characters; darker static; a soft double tick on choosing; no punc
 - **The whole first questionnaire animates like this** (Jason: "first impressions are a big deal"): every
   screen of the GM's campaign setup and the player's character creation types out with the same reveal,
   tinks and screen changes. The dim status lines are random picks from lists (Jason is adding to them).
+- **Long text always types out** (no tap to skip). A paragraph's sentences type at the same time, each
+  starting at a random moment and speed, so a later sentence may finish first.
