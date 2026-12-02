@@ -3932,3 +3932,10 @@ full notes in `03 Other Resources/Music/music-rules.md`). Claude Code's calls ar
 4. Race Abilities
 5. Class Abilities
 6. Final touches
+
+## 2026-12-01 — Two notes from Jason
+- **No "Escape the Network" tagline** ("the players aren't actually trying to escape anything"). It's gone
+  from the new menu preview. The cover image (assets/cover.jpg) still has it painted in.
+- **The Vector Score counts up instead of down** (only the direction of the numbers changes; everything
+  works the same). Red glitchiness comes near 100% instead of 0%. Jason said the start becomes 45%;
+  waiting on two answers before building (a pure flip makes 65% → 35%; scores below 0% today would go above 100%).
