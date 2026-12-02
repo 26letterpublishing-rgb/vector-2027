@@ -3898,7 +3898,9 @@ full notes in `03 Other Resources/Music/music-rules.md`). Claude Code's calls ar
 - **Who hears what (Jason):** the GM's speaker plays the music; players' phones play the riffs.
   GM master switches: music on players' phones, hits/crits on players' phones, hits/crits on the
   GM's own screen. Everyone (players and GM) gets **Master, Music and Effects** volume sliders.
-  Jason will give the defaults once it's built.
+  **Defaults (Jason):** song **Neon Siege**; volumes Master 100% / Music 70% / Effects 100%; music on players' phones
+  off; hits on phones on; hits on the GM's screen off; hit riffs: all; crit sound on; Victory/Game Over cards on;
+  check results on; check results in a fight off.
 - **Check result cards (Jason):** SUCCESS! / FAILURE (+ critical versions), 1.5 s, chimes, success
   springs up and floats away, failure drops in and falls. Players can turn them on/off separately
   for checks and combat checks. To be previewed for approval before it goes in.

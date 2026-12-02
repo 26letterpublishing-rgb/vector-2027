@@ -9,13 +9,13 @@
 // music on players' phones, hits and crits on players' phones, hits and crits
 // on the GM's own screen, and the song.
 //
-// Defaults are temporary until Jason gives his.
+// Defaults (Jason, 2026-12-01): these, with Neon Siege as the song.
 const DEFAULTS = {
   master: 1, music: 0.7, effects: 1,
   sound: true, musicOn: true, riffs: "all", crits: true, cards: true,
   resultText: true, resultTextFight: false, // result text after GM checks; in a fight it starts off
 };
-export const GM_DEFAULTS = { song: "boss", musicOnPhones: false, hitsOnPhones: true, hitsOnGm: false };
+export const GM_DEFAULTS = { song: "siege", musicOnPhones: false, hitsOnPhones: true, hitsOnGm: false };
 const KEY = "vector.audio", GM_KEY = "vector.gmAudio";
 
 function read(key, defaults) {

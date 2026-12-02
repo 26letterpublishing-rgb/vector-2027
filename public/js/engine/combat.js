@@ -88,7 +88,7 @@ export class Combat {
   // crits on players' phones / on the GM's screen. Kept in the state so every phone gets them.
   setAudio(audio) {
     const a = audio || {};
-    this.state.audio = { song: String(a.song || "boss"), musicOnPhones: Boolean(a.musicOnPhones), hitsOnPhones: Boolean(a.hitsOnPhones), hitsOnGm: Boolean(a.hitsOnGm) };
+    this.state.audio = { song: String(a.song || "siege"), musicOnPhones: Boolean(a.musicOnPhones), hitsOnPhones: Boolean(a.hitsOnPhones), hitsOnGm: Boolean(a.hitsOnGm) };
     this.emit({ type: "audio" });
     return this.state.audio;
   }
