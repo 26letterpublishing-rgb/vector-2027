@@ -12,7 +12,7 @@
 //                { type: "gift", kind, amount, text } the GM gave you something
 //                { type: "message", text }           a message from the GM
 import { raceName, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName } from "../engine/creation.js";
-import { drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility } from "../engine/abilities.js";
+import { drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility, rerollOptions } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, skillForRolls, corePenalty, restoreFighter, rollingDice, exertionMax } from "../engine/rules.js";
@@ -491,6 +491,23 @@ export class LobbyHost {
     return n;
   }
 
+  // One Free Reroll (Jason, 2026-12-02): new offers for a waiting Milestone, once per award.
+  // locks: the slots the player has locked on the card (Lock-On); those cards stay.
+  rerollMilestone(playerId, { n, locks }) {
+    const c = this.characters[playerId];
+    const entry = c?.pendingMilestones?.find((m) => m.n === n);
+    if (!entry) return;
+    const waiting = c.pendingMilestones.filter((m) => m !== entry).flatMap((m) => m.options);
+    const out = rerollOptions(c, entry, Array.isArray(locks) ? locks : [], Math.random, waiting);
+    if (!out) return;
+    entry.options = out.options;
+    if (out.locked.length) entry.locked = out.locked; else delete entry.locked;
+    entry.rerolled = true;
+    this.save();
+    this.broadcast();
+    this.onChange();
+  }
+
   chooseMilestone(playerId, { n, pick, locks, bans }) {
     const c = this.characters[playerId];
     const entry = c?.pendingMilestones?.find((m) => m.n === n);
@@ -652,6 +669,7 @@ export class LobbyHost {
       this.toInbox({ kind: "request", from: playerId, fromName: this.nameOf(playerId), to: "gm", toName: "GM", text: String(message.text || ""), request: { action: message.action, label, ...extra } });
       return;
     }
+    if (message.type === "milestone-reroll") return this.rerollMilestone(playerId, { n: Number(message.n), locks: message.locks });
     if (message.type === "milestone-choice") return this.chooseMilestone(playerId, { n: Number(message.n), pick: message.pick, locks: message.locks, bans: message.bans });
     if (message.type === "buy") return this.buy(playerId, message.cart);
     if (message.type === "bm-buy") return this.bmBuy(playerId, String(message.itemId || ""));
@@ -1024,6 +1042,12 @@ export class LobbyGuest {
     const c = this.character;
     if (c && (c.reverence || 0) >= amount) { c.reverence -= amount; if (practice) c.practiceRollSpent = true; }
     return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "spend-reverence", amount, reason, practice } })
+      .catch((error) => this.handlers.onError?.(error.message));
+  }
+
+  // One Free Reroll: ask the GM's computer for new offers (locks: slots to keep).
+  rerollMilestone(n, locks = []) {
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "milestone-reroll", n, locks } })
       .catch((error) => this.handlers.onError?.(error.message));
   }
 

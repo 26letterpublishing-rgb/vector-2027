@@ -4068,3 +4068,16 @@ Jason "forgot REA is used to dodge" and asked to move the two evasion Abilities 
 - **Coiled** (+1 Defense in Preparation) is now a **REA** Ability (its tint; its balls are unchanged).
 - Kept on DEX: Low Guard, Hit the Deck, Kip-Up (they're about going prone); Composure (a DEX Skill) still
   feeds Poise and Sidestep.
+
+## 2026-12-02 — Rarity Detector and One Free Reroll (Milestone lottery Abilities)
+Jason's two new Abilities, built at "#commit". Balls add up across sources.
+- **Rarity Detector** (INT): at a Milestone, each offered Ability shows a **rarity word only**, from its
+  balls in that character's lottery: 1 = **Rare**, 2–3 = Uncommon, 4–9 = Common, 10+ = Frequent
+  (Claude Code's tiers, Jason agreed). "Rare" waves letter by letter with a moving rainbow gleam (Jason);
+  still with Reduced effects. Balls: INT 5: 1 · 6: 2 · 7: 4 · 8: 8; Gambling 1: 1 · 2: 2 · 3: 4;
+  Intuition 1: 2 · 2: 4 · 3: 8.
+- **One Free Reroll** (CHA; Jason renamed it from "Reroll"): once per Milestone award, a 🎲 Reroll button
+  redraws the offered Abilities. Cards locked with Lock-On stay; the new draw never repeats the cards just
+  offered; the GM's computer does the draw. Balls: CHA 4: 1 · 5: 2 · 6: 4 · 7: 8 (Jason raised the
+  start from CHA 3); Persuade 1: 1 · 2: 2 · 3: 4; Gambling 1: 1 · 2: 2 · 3: 4.
+- Gambling now feeds Practice Roll, Jidōhanbaiki, Rarity Detector and One Free Reroll.

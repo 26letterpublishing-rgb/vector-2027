@@ -250,14 +250,17 @@ A bigger Threshold means small hits barely scratch you.`);
 // panel has a button to reopen it.
 export function checkMilestones(c) {
   for (const entry of c?.pendingMilestones || []) {
-    if (app.milestoneShown.has(entry.n)) continue;
-    app.milestoneShown.add(entry.n);
+    // One Free Reroll: the card comes back once the GM's computer has the new draw.
+    const key = entry.rerolled ? `${entry.n}:r` : entry.n;
+    if (app.milestoneShown.has(key) || (app.milestoneRerolling === entry.n && !entry.rerolled)) continue;
+    app.milestoneShown.add(key);
     queueCard((done) => {
       // Already chosen (e.g. on another device) by the time it's this card's turn?
       if (!lobbyClient.character?.pendingMilestones?.some((m) => m.n === entry.n)) { done(); return; }
       showMilestoneCard(lobbyClient.character, entry, {
         onPick: (pick, marks) => { lobbyClient.chooseMilestone(entry.n, pick, marks); done(); },
         onLater: () => { app.milestoneLater = true; done(); app.sig = ""; },
+        onReroll: (locks) => { app.milestoneRerolling = entry.n; lobbyClient.rerollMilestone(entry.n, locks); done(); },
       });
     });
   }

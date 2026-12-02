@@ -353,3 +353,24 @@
 .tut-welcome-text { font-family: "Press Start 2P", ui-monospace, monospace; font-size: 12px; letter-spacing: .06em; color: #4ade80; text-shadow: 0 0 10px rgba(74, 222, 128, .5); min-height: 1.5em; }
 .inbox-note [data-replay] { margin-top: 6px; }
 @media (prefers-reduced-motion: reduce) { .tut-arrow { animation: none; } }
+
+/* Rarity Detector (Jason, 2026-12-02): a rarity word on each Milestone card. "Rare" waves letter by
+   letter with a moving rainbow gleam; the others are plain colours. */
+.ability-rarity { display: block; margin-top: 4px; font: 800 11px/1.2 var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+.ability-rarity.r-frequent { color: #9bb0a2; }
+.ability-rarity.r-common { color: #e4efe6; }
+.ability-rarity.r-uncommon { color: #48c8ff; }
+.ability-rarity.r-rare { font-size: 15px; }
+.ability-rarity.r-rare span { display: inline-block; background: linear-gradient(90deg, #ff4d6d, #ffcf42, #4ade80, #48c8ff, #c084fc, #ff4d6d) 0 0 / 300% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: rareWave 1.2s ease-in-out infinite alternate, rareGleam 2.4s linear infinite; animation-delay: calc(var(--i) * .12s), 0s; }
+@keyframes rareWave { from { transform: translateY(1px); } to { transform: translateY(-4px); } }
+@keyframes rareGleam { from { background-position: 0% 0; } to { background-position: 300% 0; } }
+body.reduced .ability-rarity.r-rare span { animation: none; }
+@media (prefers-reduced-motion: reduce) { .ability-rarity.r-rare span { animation: none; } }
+@media (max-width: 560px) {
+  .ability-pick:has(.ability-rarity) { grid-template-areas: "icon name" "icon rarity" "icon rules"; }
+  .ability-rarity { grid-area: rarity; margin-top: 0; }
+}
+/* One Free Reroll */
+.milestone-reroll { display: block; margin: 12px auto 0; font-size: 14px; padding: 8px 18px; }

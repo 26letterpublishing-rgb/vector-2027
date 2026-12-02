@@ -400,6 +400,53 @@ SKILL_ABILITIES["ban-hammer"] = {
   text: "At a Milestone, smash any offered Abilities you don't want (🔨), up to 10 bans in all. They leave your lottery until every other Ability has been chosen.",
 };
 
+// Rarity Detector (Jason, 2026-12-02): each offered Ability on a Milestone card shows how rare it is
+// in this character's lottery, as a word only (from its balls: rarityWord).
+SKILL_ABILITIES["rarity-detector"] = {
+  title: "Rarity Detector", attr: "INT", requires: {},
+  sources: [
+    { rating: "INT", balls: { 5: 1, 6: 2, 7: 4, 8: 8 } },
+    { skill: "Gambling", balls: { 1: 1, 2: 2, 3: 4 } },
+    { skill: "Intuition", balls: { 1: 2, 2: 4, 3: 8 } },
+  ],
+  text: "At a Milestone, each offered Ability shows how rare it is in your lottery: Rare, Uncommon, Common or Frequent.",
+};
+// One Free Reroll (Jason, 2026-12-02): once per Milestone award, redraw the offered Abilities.
+// Cards locked with Lock-On stay; the new draw never repeats the cards just offered.
+SKILL_ABILITIES["one-free-reroll"] = {
+  title: "One Free Reroll", attr: "CHA", requires: {},
+  sources: [
+    { rating: "CHA", balls: { 4: 1, 5: 2, 6: 4, 7: 8 } },
+    { skill: "Persuade", balls: { 1: 1, 2: 2, 3: 4 } },
+    { skill: "Gambling", balls: { 1: 1, 2: 2, 3: 4 } },
+  ],
+  text: "Once at every Milestone award, tap Reroll to draw new Abilities. Cards you locked stay put.",
+};
+// The rarity word for a number of balls (Claude Code's tiers, Jason agreed 2026-12-02).
+export function rarityWord(balls) {
+  if (!(balls > 0)) return null;
+  if (balls <= 1) return "Rare";
+  if (balls <= 3) return "Uncommon";
+  if (balls <= 9) return "Common";
+  return "Frequent";
+}
+// One Free Reroll on the GM's computer: new options for a waiting Milestone, keeping the slots in
+// keepSlots (Lock-On locks the player has set). Returns the new { options, locked } or null.
+export function rerollOptions(character, entry, keepSlots = [], rng = Math.random, exclude = []) {
+  if (!ownsAbility(character, "one-free-reroll") || entry?.rerolled || !entry?.options?.length) return null;
+  const canLock = ownsAbility(character, "lock-on");
+  const keep = new Set((canLock ? keepSlots : []).map(Number).filter((s) => Number.isInteger(s) && entry.options[s]));
+  const kept = [...keep].map((s) => entry.options[s]);
+  const fresh = drawAbilities(character, rng, entry.options.length - keep.size, [...entry.options, ...exclude]);
+  const options = [];
+  const locked = [];
+  for (let slot = 0; slot < entry.options.length; slot += 1) {
+    if (keep.has(slot)) { locked.push(options.length); options.push(entry.options[slot]); }
+    else if (fresh.length) options.push(fresh.shift());
+  }
+  return { options, locked, kept };
+}
+
 // Jason: "Lets limit it to 10 bans max." Banned Abilities you later take
 // (once they're back) free their ban.
 export const BAN_LIMIT = 10;
@@ -512,6 +559,8 @@ const CARD_RULES = {
   poise: ["1 Poise point per 2 Composure", "Ignore a Stagger or an interrupt", "Or cancel the phase multiplier on a failed Dodge"],
   "ban-hammer": ["Smash offered Abilities (🔨)", "They leave your lottery until all others are chosen", "Up to 10 bans"],
   "lock-on": ["Lock offered Abilities (🔒)", "They stay in their slot", "Until you take or unlock them"],
+  "rarity-detector": ["Milestone cards show each Ability's rarity", "Rare · Uncommon · Common · Frequent", "From your own lottery"],
+  "one-free-reroll": ["Reroll the offered Abilities", "Once per Milestone award", "Locked cards stay"],
   jidohanbaiki: ["See your lottery as balls", "Tap it on your Abilities tab", "Milestones drop from its chutes"],
   "custom-strikes": ["Build your own Punch / Katana", "Wind-up ↔ To-Hit · Swing ↔ damage", "Save up to 3 named moves"],
   "quick-aim-1": ["Each Aim: −0.25 s", "1.5 s → 1.25 s per Aim", "Aim faster, shoot sooner"],
@@ -590,7 +639,7 @@ const SECTION_OF = {
   Defense: ["guard-up", "counterattack", "sidestep", "poise", "committed", "coiled", "quick-recovery", "thick-hide", "low-guard", "shrug-it-off", "clear-eyes"],
   Speed: ["anticipation", "anticipation-2", "quick-aim-1", "quick-aim-2", "quick-aim-3", "quick-aim-4", "quick-aim-5", "steady-aim", "sprint", "quick-change", "quick-hands", "pickpocket", "kip-up", "hit-the-deck", "first-off-the-line", "door-knocker", "pack-mule"],
   Stamina: ["cool-head", "slow-panic", "energy", "energy-2", "adrenaline", "deep-breath", "practice-roll"],
-  Milestones: ["jidohanbaiki", "lock-on", "ban-hammer"],
+  Milestones: ["jidohanbaiki", "lock-on", "ban-hammer", "rarity-detector", "one-free-reroll"],
 };
 const SECTION_BY_KIND = Object.fromEntries(Object.entries(SECTION_OF).flatMap(([sec, ids]) => ids.map((id) => [id, sec])));
 // Which section an Ability goes in (an old or unknown one: Other).

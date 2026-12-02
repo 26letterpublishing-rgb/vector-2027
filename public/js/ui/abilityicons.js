@@ -37,6 +37,13 @@ const ICONS = {
   // Ban Hammer: a big mallet over a crossed-out card.
   "ban-hammer": svg(`<rect x="8" y="30" width="26" height="30" rx="3" fill="currentColor" fill-opacity=".15"/><path d="M12 34l18 22M30 34L12 56" stroke-width="2.5"/>
     <rect x="30" y="6" width="26" height="14" rx="3" transform="rotate(35 43 13)" fill="currentColor" fill-opacity=".45"/><path d="M38 22L28 40" stroke-width="5" stroke-linecap="round"/><path d="M50 30l6 4M46 36l4 6M54 24l7 1" stroke-width="2"/>`),
+  // Rarity Detector: a magnifying glass over a sparkling gem.
+  "rarity-detector": svg(`<path d="M20 14h16l6 8-14 16L14 22z" fill="currentColor" fill-opacity=".25"/><path d="M14 22h28M24 14l4 8 4-8M28 22v16"/>
+    <circle cx="40" cy="38" r="13"/><path d="M49 47l10 10" stroke-width="5"/><path d="M52 8l1.5 3 3 .5-2 2 .5 3-3-1.5-3 1.5.5-3-2-2 3-.5z" fill="currentColor"/>`),
+  // One Free Reroll: two dice tumbling, with a curved arrow.
+  "one-free-reroll": svg(`<rect x="8" y="26" width="22" height="22" rx="4" fill="currentColor" fill-opacity=".2" transform="rotate(-12 19 37)"/><circle cx="15" cy="33" r="2" fill="currentColor"/><circle cx="23" cy="41" r="2" fill="currentColor"/>
+    <rect x="34" y="30" width="22" height="22" rx="4" fill="currentColor" fill-opacity=".2" transform="rotate(14 45 41)"/><circle cx="40" cy="36" r="2" fill="currentColor"/><circle cx="45" cy="41" r="2" fill="currentColor"/><circle cx="50" cy="46" r="2" fill="currentColor"/>
+    <path d="M14 18c8-12 28-12 36 0" /><path d="M50 18l-1-9M50 18l-9-1"/>`),
   // Anticipation: a pie already filling, with an eye.
   anticipation: svg(`<circle cx="32" cy="34" r="22"/><path d="M32 34V12A22 22 0 0 1 52 42z" fill="currentColor" fill-opacity=".35"/><path d="M18 34c4-6 9-9 14-9s10 3 14 9c-4 6-9 9-14 9s-10-3-14-9z"/><circle cx="32" cy="34" r="3" fill="currentColor"/>`),
   // Anticipation II: the pie further along, with a double chevron.

@@ -8,7 +8,7 @@ import { verdictText, checkTotal } from "../engine/dice.js";
 import { showResultText, resultKind } from "./resulttext.js";
 import { audioPrefs } from "./audioprefs.js";
 import { attributeDice, skillLevel, skillForRolls, gearSkillNames, corePenalty, exertionMax, rollingDice } from "../engine/rules.js";
-import { newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT } from "../engine/abilities.js";
+import { newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT, rarityWord } from "../engine/abilities.js";
 import { openVendingMachine } from "./vending.js";
 import { abilityIcon, cardIcon } from "./abilityicons.js";
 import { ATTRIBUTE_COLORS, abilityColor } from "./attrcolors.js";
@@ -378,7 +378,19 @@ export function showMilestoneCard(character, entry, handlers) {
   milestoneCards(character, entry, handlers);
 }
 
-function milestoneCards(character, { n, options, locked = [] }, { onPick, onLater = () => {} }) {
+function milestoneCards(character, { n, options, locked = [], rerolled = false }, { onPick, onLater = () => {}, onReroll = null }) {
+  // Rarity Detector (Jason, 2026-12-02): a rarity word on each card, from its balls in this lottery.
+  const pool = ownsAbility(character, "rarity-detector") ? lottery(character) : null;
+  const rarityOf = (id) => rarityWord(pool?.find((e) => e.id === id)?.balls ?? (pool ? 1 : 0));
+  const rarityHTML = (id) => {
+    const word = rarityOf(id);
+    if (!word) return "";
+    // "Rare" waves letter by letter with a rainbow gleam (Jason).
+    const inner = word === "Rare" ? [...word].map((ch, i) => `<span style="--i:${i}">${ch}</span>`).join("") : word;
+    return `<span class="ability-rarity r-${word.toLowerCase()}">${inner}</span>`;
+  };
+  // One Free Reroll (Jason, 2026-12-02): once per award; locked cards (Lock-On) stay.
+  const canReroll = Boolean(onReroll) && ownsAbility(character, "one-free-reroll") && !rerolled && options.length > 0;
   // Lock-On (Ability): a 🔒 on each card keeps it in its slot next Milestone.
   const canLock = ownsAbility(character, "lock-on");
   const locks = new Set(canLock ? locked : []);
@@ -415,6 +427,7 @@ function milestoneCards(character, { n, options, locked = [] }, { onPick, onLate
               <span class="ability-pick-tag">${escapeHtml(a.tag || "Ability")}</span>
               <span class="ability-pick-icon">${abilityIcon(a.kind, { color, rainbow: !a.attr, sheen: true })}</span>
               <b class="ability-pick-name">${escapeHtml(a.name)}</b>
+              ${pool ? rarityHTML(id) : ""}
               ${(a.rules || [a.text]).filter(Boolean).length ? `<ul class="ability-pick-rules">${(a.rules || [a.text]).filter(Boolean).map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>` : ""}
             </button>`;
           }).join("")}</div>
@@ -424,6 +437,7 @@ function milestoneCards(character, { n, options, locked = [] }, { onPick, onLate
           </div>` : `<p class="fine">No Abilities came up this time.</p>`}
           <button type="button" class="milestone-choice xp" data-pick="xp"><span class="xp-shine" aria-hidden="true"></span><b class="xp-big" data-xp-count data-text="+0 XP">+0 XP</b><small>one XP for every milestone so far</small></button>
         </div>
+        ${canReroll ? `<button type="button" class="chip-btn milestone-reroll" data-reroll>🎲 Reroll</button>` : ""}
         ${canBan && options.length ? `<p class="fine ban-count" data-ban-count></p>` : ""}
         <p class="fine">You can close this and choose later; it waits for you.</p>
       </div>
@@ -479,6 +493,12 @@ function milestoneCards(character, { n, options, locked = [] }, { onPick, onLate
     };
     el.addEventListener("click", toggle);
     el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") toggle(e); });
+  });
+  layer.querySelector("[data-reroll]")?.addEventListener("click", () => {
+    picked = true;
+    sound.blip?.(660);
+    close();
+    onReroll([...locks]);
   });
   layer.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => {
     if (b.classList.contains("banned")) return;
