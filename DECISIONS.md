@@ -3880,3 +3880,28 @@ css/blackmarket.css). Claude Code's calls are marked *.
   reaches them.
 - **Skull sound (Jason: "you decide"):** while the skull draws in, a low buzzy pulse per row that
   climbs in pitch (blank rows stay quiet), then a short low growl when it's whole.
+
+## 2026-12-01 — Adaptive battle music, hits and settings
+Designed and approved on a listening page first (`03 Other Resources/Music/vector-club-groove.html`;
+full notes in `03 Other Resources/Music/music-rules.md`). Claude Code's calls are marked *.
+- **Songs (Jason):** Boss Fight, Neon Siege, Steel Groove, Cathedral, Undertow. **The GM picks the
+  song in Settings**; the GM can change it mid-fight by backing out to Settings (it switches on the
+  next bar). **Music only plays during a fight.**
+- **Levels (Jason):** Lounge until the first damage → Tension. Any one character damaged twice →
+  Combat. In Combat, Stability (or Core) damage → Critical. In Critical, Core damage they survive →
+  Last Stand. A death drops one level, never below Tension. Healing doesn't change it. Every
+  character counts (no Boss switch). *One hit moves it up one level at most; Armor damage counts.
+- **Endings (Jason):** Victory: a triumphant finale and an animated "VICTORY!" card. Every player
+  down: a downer and "GAME OVER" (G, A, M, E drop one at a time, then OVER at once).
+- **Hits (Jason):** a damage riff whose size is the number of digits − 1; 1–99 is quick stabs
+  (1 under 10, 2 for 10–29, then one per 10 damage). A crit plays one of two crit sounds at random.
+- **Who hears what (Jason):** the GM's speaker plays the music; players' phones play the riffs.
+  GM master switches: music on players' phones, hits/crits on players' phones, hits/crits on the
+  GM's own screen. Everyone (players and GM) gets **Master, Music and Effects** volume sliders.
+  Jason will give the defaults once it's built.
+- **Check result cards (Jason):** SUCCESS! / FAILURE (+ critical versions), 1.5 s, chimes, success
+  springs up and floats away, failure drops in and falls. Players can turn them on/off separately
+  for checks and combat checks. To be previewed for approval before it goes in.
+- **Critical checks (Jason):** a skill check with a target number crits on **double the target
+  number or more**, and crit-fails on **half the target number or less**. A self-imposed check has
+  no target number, so it can't succeed, fail or crit; checks from a GM prompt or Quick Check can.
