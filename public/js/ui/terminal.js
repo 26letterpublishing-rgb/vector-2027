@@ -58,7 +58,21 @@ export function startAmbience() {
   humOn = true;
   const ctx = sound.ctx, hum = ctx.createGain(); hum.gain.value = 0;
   const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 420;
-  hum.connect(lp).connect(sound.music);
+  // The hum plays only on the terminal screens: it fades out on the others (the GM lobby, the player's
+  // waiting screen) and back in on return (Jason, 2026-12-01: still heard it after the opening screens).
+  const fade = ctx.createGain(); fade.gain.value = 1;
+  hum.connect(lp).connect(fade).connect(sound.music);
+  let lit = true;
+  const follow = () => {
+    const on = document.body.classList.contains("term");
+    if (on === lit) return;
+    lit = on;
+    const t = ctx.currentTime;
+    fade.gain.cancelScheduledValues(t); fade.gain.setValueAtTime(fade.gain.value, t);
+    fade.gain.linearRampToValueAtTime(on ? 1 : 0, t + (on ? 2 : 1.2));
+  };
+  new MutationObserver(follow).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  follow();
   for (const [f, a] of [[55, 1], [55.6, 0.8], [110, 0.5], [165.3, 0.25]]) {
     const o = ctx.createOscillator(); o.type = f > 100 ? "sawtooth" : "sine"; o.frequency.value = f;
     const g = ctx.createGain(); g.gain.value = a * 0.03; o.connect(g).connect(hum); o.start();

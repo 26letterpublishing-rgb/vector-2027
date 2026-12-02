@@ -4003,3 +4003,7 @@ Jason tested creation on a phone. Changes:
 Jason: a player setting, off by default. On: unlock and award cards wait behind the "Something new!" button
 and open only when it's tapped (one tap opens everything waiting). Off: cards open on their own as before.
 Saved on the device (`vector.somethingNewButton`).
+
+## 2026-12-01 — The hum stays on the terminal screens
+Jason still heard the opening screens' hum later on. The hum now fades out on screens without the terminal
+look (the GM lobby, the player's waiting screen) and fades back in on return.
