@@ -31,6 +31,10 @@ the working build; `../Vector 2027/` is Codex's old build.
 - `public/js/ui/cartmartbanners.js`: Cart Mart's rotating banners. `engine/playclock.js` also holds the in-game date (`startDate`, `gameDate`, `isBirthday`).
 - `public/js/engine/weaponlottery.js`: Cart Mart's weapon lottery (tiers, balls, Milestone draws, the room's stock;
   the GM's LobbyHost keeps it, players see it as `shopStock`/`shopNew` on their character view).
+- Fight music (2026-12-01): `ui/music.js` (the loop, hit riffs, crits, Victory/Game Over cards; built from the approved
+  listening page `../03 Other Resources/Music/`), `engine/musicrules.js` (levels, riff sizes), `fight/fightmusic.js`
+  (wires combat events; GM vs phone), `ui/audioprefs.js` (Master/Music/Effects volumes and switches; the GM's switches
+  travel in `combat.state.audio`), `css/music.css`. sound.js buses: `out` (Master) ← `fx` (Effects) ← `master`; `music`.
 - `public/js/ui/sheetview.js`: read-only sheet used by the menu. `ui/sprites.js`: icon list.
 - Edit files with the Edit tool or Node, not PowerShell `Get-Content`/`Set-Content`
   (Windows PowerShell 5.1 misreads UTF-8 and garbles symbols like "·").

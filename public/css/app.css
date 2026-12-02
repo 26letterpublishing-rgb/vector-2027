@@ -1204,3 +1204,7 @@ svg.time-frozen .token-layer > g.freeze-owner { filter: drop-shadow(0 0 6px rgba
 .ab-item > small { display: block; padding: 0 8px; color: var(--muted); }
 .ab-item .ability-meta { font-size: 10.5px; opacity: .75; text-transform: capitalize; margin-top: 2px; }
 .ab-item .chip-btn { margin: 6px 8px 0; }
+
+/* Volume sliders and the GM's song picker (Settings, 2026-12-01) */
+.vol-slider { width: min(170px, 42vw); accent-color: var(--green); }
+.gm-song { flex: 0 0 auto; max-width: 140px; background: #0b1610; color: inherit; border: 1px solid #12261b; border-radius: 6px; padding: 4px 6px; font: inherit; font-size: 12px; }

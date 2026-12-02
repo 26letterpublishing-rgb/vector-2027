@@ -39,6 +39,20 @@ export function keepHighestTwo(results) {
 //   discardHighest  Recovery rule for Dodge: drop the single highest die first
 // A total never goes below 0. If discarding leaves no dice, the total is 0
 // regardless of modifiers.
+// A check against a target number (Jason, 2026-12-01): success at the number or more; a critical
+// success at double it or more; a critical failure at half of it or less. With no target number
+// (a self-imposed check) there's no success, failure or critical.
+export function checkVerdict(total, dc) {
+  if (!dc) return { success: null, critical: null };
+  return { success: total >= dc, critical: total >= dc * 2 ? "success" : total <= dc / 2 ? "fail" : null };
+}
+export const verdictText = (total, dc) => {
+  const v = checkVerdict(total, dc);
+  if (v.success == null) return null;
+  const word = v.critical === "success" ? "Critical success" : v.critical === "fail" ? "Critical failure" : v.success ? "Success" : "Failed";
+  return `${word} (needed ${dc})`;
+};
+
 export function checkTotal({ results, skill = 0, modifier = 0, corePenalty = 0, discardHighest = false }) {
   const sorted = [...results].sort((a, b) => b - a);
   const discarded = discardHighest ? sorted.slice(0, 1) : [];

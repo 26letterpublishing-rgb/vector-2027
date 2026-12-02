@@ -34,6 +34,9 @@ import { HistoryCard, Telemetry, clockText, escapeHtml } from "./ui/history.js";
 import { openPrintSheet, downloadCharacter, pickCharacterFile } from "./ui/printsheet.js";
 import { openPrompt, openPhysicalDice, openManualTotal, closePrompt, isPromptOpen, promptKey } from "./ui/rollprompt.js";
 import { sound } from "./ui/sound.js";
+import { audioPrefs, setAudioPref, gmAudio, setGmAudio } from "./ui/audioprefs.js";
+import { music } from "./ui/music.js";
+import { fightMusicEvent, endOfFight, shareGmAudio, syncMusic } from "./fight/fightmusic.js";
 import { ATTRIBUTE_COLORS, startAttributeTinting } from "./ui/attrcolors.js";
 import { HostRoom, GuestRoom, lanInfo, joinOrigins, sameWifiNote } from "./net/room.js";
 import { claimPlayerId, tabPlayerName, lastPlayerName, savePlayerName } from "./net/identity.js";
@@ -1857,10 +1860,36 @@ segmented("diceColors", (v) => setDiceColors(v === "1"));
 $("autoRoll").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === (autoRollOn() ? "1" : "0")));
 segmented("autoRoll", (v) => { setAutoRoll(v === "1"); app.autoRolledKey = null; });
 segmented("reducedFx", (v) => { document.body.classList.toggle("reduced", v === "1"); });
+// Sound and music (Jason, 2026-12-01): saved on this device.
+$("soundToggle").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === (audioPrefs().sound ? "1" : "0")));
 segmented("soundToggle", (v) => {
+  setAudioPref("sound", v === "1");
   sound.setEnabled(v === "1");
   if (v === "1") { sound.unlock(); sound.hit(); } // play a sample so you know it's on
 });
+function prefSeg(id, name, toValue = (v) => v === "1", fromValue = (x) => (x ? "1" : "0"), after = () => {}) {
+  $(id).querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === fromValue(audioPrefs()[name])));
+  segmented(id, (v) => { setAudioPref(name, toValue(v)); sound.applyVolumes(); after(v); });
+}
+prefSeg("musicToggle", "musicOn", undefined, undefined, () => syncMusic());
+prefSeg("hitRiffs", "riffs", (v) => v, (x) => x);
+prefSeg("critSound", "crits");
+prefSeg("endCards", "cards");
+for (const [id, name] of [["volMaster", "master"], ["volMusic", "music"], ["volEffects", "effects"]]) {
+  const input = $(id);
+  input.value = Math.round(audioPrefs()[name] * 100);
+  input.addEventListener("input", () => { setAudioPref(name, Number(input.value) / 100); sound.applyVolumes(); });
+  if (name !== "music") input.addEventListener("change", () => { sound.unlock(); sound.hit(); }); // a sample at the new level
+}
+// The GM's switches (also on the GM Menu's Settings tab). They go to every phone with the fight.
+const songSelect = $("gmSong");
+songSelect.innerHTML = music.songs().map((x) => `<option value="${x.id}">${x.name}</option>`).join("");
+songSelect.value = gmAudio().song;
+songSelect.addEventListener("change", () => { setGmAudio("song", songSelect.value); shareGmAudio(); syncMusic(); });
+for (const [id, name] of [["gmMusicPhones", "musicOnPhones"], ["gmHitsPhones", "hitsOnPhones"], ["gmHitsSelf", "hitsOnGm"]]) {
+  $(id).querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === (gmAudio()[name] ? "1" : "0")));
+  segmented(id, (v) => { setGmAudio(name, v === "1"); shareGmAudio(); syncMusic(); });
+}
 
 // View pills: "gm view", then one per PC ("john doe", "jane doe").
 for (const id of PC_IDS) {
@@ -1974,6 +2003,8 @@ export const damageShow = new DamageShow({
 });
 
 combat.on((event) => {
+  fightMusicEvent(event);
+  if (event.type === "begin" && !guest) shareGmAudio(); // the GM's music switches go out with the fight
   if (event.type === "log") history.push(event.entry);
   // Sounds: a punch hit plays swoop + bash back to back; a dodge or miss is
   // just the swoop. Guns: a crack when the shot fires, a thwack on a hit, a
@@ -1991,7 +2022,8 @@ combat.on((event) => {
     ringEl.classList.remove("ring-hit"); void ringEl.getBoundingClientRect(); ringEl.classList.add("ring-hit");
   }
   if (event.type === "damage") damageShow.play(event);
-  if (event.type === "victory") damageShow.whenClear(() => showBanner(event.side));
+  // The fight is over: the Victory / Game Over finale and card first, then the banner.
+  if (event.type === "victory") damageShow.whenClear(() => endOfFight(event.side, () => showBanner(event.side)));
   if (event.type === "paused" || event.type === "reset" || event.type === "end") $("pauseBanner").classList.toggle("hidden", !combat.state.paused);
   if (event.type === "begin") {
     for (const u of combat.state.units) if (u.pos) app.startHexes[u.id] = combat.hexOf(u);

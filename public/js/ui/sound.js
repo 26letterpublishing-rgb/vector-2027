@@ -9,6 +9,8 @@
 // Browsers only allow sound after the first tap or click, so the audio
 // engine starts on the first interaction.
 
+import { audioPrefs } from "./audioprefs.js";
+
 const CUSTOM_NAMES = ["swoop", "bash"];
 const CUSTOM_EXTENSIONS = ["wav", "mp3", "ogg"];
 const BASH_DELAY = 0.17; // seconds between the swoop and the bash
@@ -31,10 +33,11 @@ const GUN_SOUNDS = {
 class SoundBoard {
   constructor() {
     this.ctx = null;
-    this.enabled = true;
-    this.volume = 0.7;
+    this.volume = 0.7; // the effects mix level that Master/Effects at full give
     this.custom = {};
     this.noise = null;
+    if (typeof window === "undefined") { this.enabled = true; return; } // tests (no browser)
+    this.enabled = audioPrefs().sound;
     // Phones and iPads (2026-11-29: "I never hear the audio play"):
     // - iOS only lets sound start inside a real tap, which Safari counts on
     //   touchend / click (not always touchstart), so listen to all of them.
@@ -44,7 +47,6 @@ class SoundBoard {
     // - The iPhone's Ring/Silent switch mutes web sound by default. Ask for
     //   "playback" sound like a video (navigator.audioSession, Safari 17+);
     //   on older iOS, a silent looping <audio> does the same.
-    if (typeof window === "undefined") return; // tests (no browser)
     const unlock = () => this.unlock();
     for (const type of ["pointerdown", "pointerup", "touchstart", "touchend", "click", "keydown"]) window.addEventListener(type, unlock, { passive: true, capture: true });
     document.addEventListener("visibilitychange", () => {
@@ -88,9 +90,18 @@ class SoundBoard {
       if (!Ctx) return;
       try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch { /* not allowed */ }
       this.ctx = new Ctx();
+      // Volume (Jason, 2026-12-01): out = the Master slider; fx = Effects; music = Music.
+      // "master" stays the name of the effects mix that every sound already uses.
+      this.out = this.ctx.createGain();
+      this.out.connect(this.outputLimiter(this.ctx)).connect(this.ctx.destination);
+      this.fx = this.ctx.createGain();
+      this.fx.connect(this.out);
+      this.music = this.ctx.createGain();
+      this.music.connect(this.out);
       this.master = this.ctx.createGain();
       this.master.gain.value = this.volume;
-      this.master.connect(this.outputLimiter(this.ctx)).connect(this.ctx.destination);
+      this.master.connect(this.fx);
+      this.applyVolumes();
       this.crusher = this.makeCrusher(16); // 16 amplitude steps -> gritty retro edge
       this.crusher.connect(this.master);
       this.loadCustom();
@@ -99,7 +110,16 @@ class SoundBoard {
     this.wake();
   }
 
-  setEnabled(on) { this.enabled = on; }
+  setEnabled(on) { this.enabled = on; this.applyVolumes(); }
+
+  // Read the sliders (audioprefs) into the live mix. Sound off silences everything.
+  applyVolumes() {
+    if (!this.out) return;
+    const p = audioPrefs(), t = this.ctx.currentTime;
+    this.out.gain.setTargetAtTime(this.enabled ? p.master : 0, t, 0.02);
+    this.fx.gain.setTargetAtTime(p.effects, t, 0.02);
+    this.music.gain.setTargetAtTime(p.musicOn ? p.music : 0, t, 0.02);
+  }
 
   // Safety limiter on everything we play: when several big sounds stack
   // (punch + damage show + dice) it keeps them from clipping.
@@ -285,7 +305,7 @@ class SoundBoard {
     });
     gain.connect(compressor);
     compressor.connect(limiter);
-    limiter.connect(ctx.destination);
+    limiter.connect(this.fx); // follows the Master and Effects sliders
     this.charBus = gain;
     return gain;
   }
@@ -482,8 +502,8 @@ class SoundBoard {
     clip.oversample = "2x";
     const limit = this.outputLimiter(ctx);
     const out = ctx.createGain();
-    out.gain.value = this.volume / 0.7; // full volume at the default setting
-    drive.connect(clip).connect(limit).connect(out).connect(ctx.destination);
+    out.gain.value = 1;
+    drive.connect(clip).connect(limit).connect(out).connect(this.fx); // follows the Master and Effects sliders
     // Room echo: a short decaying noise impulse.
     const len = Math.floor(ctx.sampleRate * 0.7);
     const ir = ctx.createBuffer(2, len, ctx.sampleRate);

@@ -15,7 +15,8 @@
   <link rel="stylesheet" href="css/network.css" />
   <link rel="stylesheet" href="css/cartmart.css" />
   <link rel="stylesheet" href="css/blackmarket.css" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&display=swap" />
+  <link rel="stylesheet" href="css/music.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=VT323&display=swap" />
 </head>
 <body>
   <div class="app" id="app">
@@ -96,8 +97,30 @@
       <label class="cw-bonus">+<input type="number" id="cwBonus" min="0" max="3600" step="1" value="0" aria-label="Command Window bonus in seconds">s</label></div>
     <div class="setting gm-only"><div>Combat clock speed<small>Playtest tool. Speeds up combat time only.</small></div>
       <div class="seg" id="clockSpeed"><button data-v="1" class="on">1×</button><button data-v="2">2×</button><button data-v="5">5×</button><button data-v="10">10×</button></div></div>
-    <div class="setting"><div>Sound<small>Swoop + bash on hits. Turning it on plays a sample.</small></div>
+    <div class="setting"><div>Sound<small>All sound on this device. Turning it on plays a sample.</small></div>
       <div class="seg" id="soundToggle"><button data-v="1" class="on">on</button><button data-v="0">off</button></div></div>
+    <div class="setting"><div>Master volume<small>Everything on this device.</small></div>
+      <input type="range" class="vol-slider" id="volMaster" min="0" max="100" step="1" aria-label="Master volume"></div>
+    <div class="setting"><div>Music volume<small>The battle music.</small></div>
+      <input type="range" class="vol-slider" id="volMusic" min="0" max="100" step="1" aria-label="Music volume"></div>
+    <div class="setting"><div>Effects volume<small>Hits, dice, gunshots and the other sounds.</small></div>
+      <input type="range" class="vol-slider" id="volEffects" min="0" max="100" step="1" aria-label="Effects volume"></div>
+    <div class="setting"><div>Music<small>Battle music during a fight, if the GM plays it on your device.</small></div>
+      <div class="seg" id="musicToggle"><button data-v="1">on</button><button data-v="0">off</button></div></div>
+    <div class="setting"><div>Hit riffs<small>A riff on every hit that grows with the damage. Mine: only hits by or on your character.</small></div>
+      <div class="seg" id="hitRiffs"><button data-v="all">all</button><button data-v="mine">mine</button><button data-v="off">off</button></div></div>
+    <div class="setting"><div>Critical hit sound<small>A big sound on critical hits.</small></div>
+      <div class="seg" id="critSound"><button data-v="1">on</button><button data-v="0">off</button></div></div>
+    <div class="setting"><div>Victory and Game Over<small>The animated card when a fight ends.</small></div>
+      <div class="seg" id="endCards"><button data-v="1">on</button><button data-v="0">off</button></div></div>
+    <div class="setting gm-only"><div>Fight song<small>Changes on the next bar, even mid-fight.</small></div>
+      <select id="gmSong" class="gm-song" aria-label="Fight song"></select></div>
+    <div class="setting gm-only"><div>Music on players' phones<small>Off: only your speaker plays the music.</small></div>
+      <div class="seg" id="gmMusicPhones"><button data-v="1">on</button><button data-v="0">off</button></div></div>
+    <div class="setting gm-only"><div>Hits on players' phones<small>Hit riffs and crit sounds on their phones.</small></div>
+      <div class="seg" id="gmHitsPhones"><button data-v="1">on</button><button data-v="0">off</button></div></div>
+    <div class="setting gm-only"><div>Hits on your screen<small>Hit riffs and crit sounds on this computer.</small></div>
+      <div class="seg" id="gmHitsSelf"><button data-v="1">on</button><button data-v="0">off</button></div></div>
     <div class="setting"><div>Auto-roll<small>In a fight, any To-Hit, Dodge or damage roll where you have no decision to make rolls by itself, with no window. If there is a decision (Exertion to spend, Poise, Sidestep or a Reverence reroll), the window opens as usual. Checks the GM asks for always open.</small></div>
       <div class="seg" id="autoRoll"><button data-v="0" class="on">off</button><button data-v="1">on</button></div></div>
     <div class="setting"><div>Dice colors<small>Dice match their Attribute. Damage red, Exertion gold.</small></div>

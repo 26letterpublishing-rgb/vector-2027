@@ -4,7 +4,7 @@
 // Styles: css/celebrate.css.
 import { ATTRIBUTE_NAMES } from "../engine/config.js";
 import { attributeCardData } from "../engine/attributeinfo.js";
-import { checkTotal } from "../engine/dice.js";
+import { verdictText, checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, skillForRolls, gearSkillNames, corePenalty, exertionMax, rollingDice } from "../engine/rules.js";
 import { newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT } from "../engine/abilities.js";
 import { openVendingMachine } from "./vending.js";
@@ -595,7 +595,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller }) {
     const submit = () => {
       lobby.sendCheckResult(check.id, run.values, run.throws.map((t) => t.results));
       const t = total(run.values);
-      const verdict = check.dc ? (t >= check.dc ? `Success (needed ${check.dc})` : `Failed (needed ${check.dc})`) : "Sent to the GM";
+      const verdict = verdictText(t, check.dc) || "Sent to the GM";
       showNotice(`${title}: ${t}`, verdict, check.dc ? (t >= check.dc ? "#4ade80" : "#ff3fa4") : "#4ade80", c.name);
     };
     // One throw is settled: keep it, then throw any dice that exploded.
@@ -641,7 +641,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller }) {
       reverence: canReroll() ? reverenceOf(getCharacter()) : null, cost, onReroll: spend,
       onSubmit: (t) => {
         lobby.sendCheckResult(check.id, null, null, t);
-        const verdict = check.dc ? (t >= check.dc ? `Success (needed ${check.dc})` : `Failed (needed ${check.dc})`) : "Sent to the GM";
+        const verdict = verdictText(t, check.dc) || "Sent to the GM";
         showNotice(`${title}: ${t}`, verdict, check.dc ? (t >= check.dc ? "#4ade80" : "#ff3fa4") : "#4ade80", c.name);
       },
       onAuto: rollForMe,

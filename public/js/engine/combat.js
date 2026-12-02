@@ -84,6 +84,15 @@ export class Combat {
     return next;
   }
 
+  // The GM's audio switches (Jason, 2026-12-01): the song, music on players' phones, hits and
+  // crits on players' phones / on the GM's screen. Kept in the state so every phone gets them.
+  setAudio(audio) {
+    const a = audio || {};
+    this.state.audio = { song: String(a.song || "boss"), musicOnPhones: Boolean(a.musicOnPhones), hitsOnPhones: Boolean(a.hitsOnPhones), hitsOnGm: Boolean(a.hitsOnGm) };
+    this.emit({ type: "audio" });
+    return this.state.audio;
+  }
+
   // A PC's full Command Window, including the GM's bonus.
   commandWindowFor(character) {
     return character.team === "pc" ? commandWindowSeconds(character) + (this.state.commandWindowBonus || 0) : null;

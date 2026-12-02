@@ -13,6 +13,8 @@ import { RACES, NPC_ONLY_RACES } from "./engine/creation.js";
 import { spriteHTML } from "./ui/sheetview.js";
 import { escapeHtml } from "./ui/history.js";
 import { sound } from "./ui/sound.js";
+import { music } from "./ui/music.js";
+import { gmAudio, setGmAudio } from "./ui/audioprefs.js";
 import { openPrintSheet, downloadCharacter, pickCharacterFile, downloadJSON, pickJSONFile } from "./ui/printsheet.js";
 import { campaignFile, campaignFileName, readCampaignFile } from "./engine/campaignfile.js";
 import { scriptHTML, bindScript, quickCheckHTML, bindQuickCheck } from "./gmstory.js";
@@ -77,7 +79,7 @@ export function rollsStripHTML(ui) {
   const row = (k) => {
     const what = `${k.attr}${k.skill ? ` + ${escapeHtml(k.skill)}` : ""}${k.dc ? ` vs ${k.dc}` : ""}`;
     const res = k.status === "waiting" ? `<span class="waiting">rolling…</span>`
-      : `<b class="roll-total">${k.total}</b>${k.success == null ? ` <span class="roll-open">open roll</span>` : k.success ? ` <span class="pass">✓ success${k.rewarded ? " · reward sent" : ""}</span>` : ` <span class="fail">✗ failed</span>`}${k.unchecked ? ` <small title="The dice didn't match what the GM's screen expected">(unverified)</small>` : ""}${k.typed ? ` <small title="Physical dice: the player did the math and typed the result">(typed)</small>` : ""}`;
+      : `<b class="roll-total">${k.total}</b>${k.success == null ? ` <span class="roll-open">open roll</span>` : k.success ? ` <span class="pass">✓ ${k.critical === "success" ? "critical success" : "success"}${k.rewarded ? " · reward sent" : ""}</span>` : ` <span class="fail">✗ ${k.critical === "fail" ? "critical failure" : "failed"}</span>`}${k.unchecked ? ` <small title="The dice didn't match what the GM's screen expected">(unverified)</small>` : ""}${k.typed ? ` <small title="Physical dice: the player did the math and typed the result">(typed)</small>` : ""}`;
     return `<div class="roll-chip ${k.status === "waiting" ? "is-waiting" : k.success === false ? "is-fail" : k.success ? "is-pass" : "is-open"} ${fresh(k) ? "fresh" : ""}"><span><b>${escapeHtml(k.name)}</b> · ${what}${k.text ? ` <small>${escapeHtml(k.text)}</small>` : ""}</span><span>${res}</span></div>`;
   };
   return `<section class="rolls-strip" aria-label="Requested rolls"><div class="rolls-head"><b>Rolls</b><button type="button" class="mini-btn" data-clear-rolls>Clear</button></div>${list.map(row).join("")}</section>`;
@@ -112,6 +114,20 @@ export function loadRequestHTML(ui, pid) {
     <div class="roster-actions"><button class="mini-btn" type="button" data-load-view="${pid}">View sheet</button><button class="mini-btn go" type="button" data-load-accept="${pid}">Accept</button><button class="mini-btn warn" type="button" data-load-decline="${pid}">Decline</button></div></div>`;
 }
 
+// Fight music (Jason, 2026-12-01): the song and who hears what. Saved on this computer and sent
+// to every phone with the fight. Change it mid-fight from here (⇦ GM Menu): it switches on the next bar.
+function fightMusicHTML() {
+  const a = gmAudio();
+  const onOff = (name) => `<div class="roster-actions"><button type="button" class="mini-btn ${a[name] ? "go" : ""}" data-gm-audio="${name}" data-v="1" aria-pressed="${a[name]}">On</button><button type="button" class="mini-btn ${a[name] ? "" : "go"}" data-gm-audio="${name}" data-v="0" aria-pressed="${!a[name]}">Off</button></div>`;
+  return `<section class="tool-card"><h2>Fight music</h2>
+      <p class="fine">Music plays during fights, getting more intense as the fight does. Your speaker plays it; players' phones play the hit sounds. Each player sets their own volumes in their Settings.</p>
+      <label class="field">Song<select data-gm-song>${music.songs().map((x) => `<option value="${x.id}" ${x.id === a.song ? "selected" : ""}>${escapeHtml(x.name)}: ${escapeHtml(x.desc)}</option>`).join("")}</select></label>
+      <div class="fine">Music on players' phones</div>${onOff("musicOnPhones")}
+      <div class="fine">Hit riffs and crit sounds on players' phones</div>${onOff("hitsOnPhones")}
+      <div class="fine">Hit riffs and crit sounds on this computer</div>${onOff("hitsOnGm")}
+    </section>`;
+}
+
 function settingsHTML(ui) {
   const g = gmState(ui);
   const h = ui.host;
@@ -136,6 +152,7 @@ function settingsHTML(ui) {
       <div class="roster-actions"><button class="menu-btn primary small" type="button" data-campaign-save>Save campaign to file</button><button class="menu-btn small" type="button" data-campaign-load>Load campaign from file…</button></div>
       <small class="fine">Loading replaces this room's party, play clock and Milestones with the file's. Players get their characters back when they join this room from the same device.</small>
     </section>
+    ${fightMusicHTML()}
     <section class="tool-card"><h2>Interface sounds</h2>
       <p class="fine">A quiet tick when you change tabs and a soft click on other buttons, on this computer.</p>
       <div class="roster-actions"><button type="button" class="mini-btn ${gmClicksOn() ? "go" : ""}" data-gm-clicks="1" aria-pressed="${gmClicksOn()}">On</button><button type="button" class="mini-btn ${gmClicksOn() ? "" : "go"}" data-gm-clicks="0" aria-pressed="${!gmClicksOn()}">Off</button></div>
@@ -365,7 +382,7 @@ function promptHTML(ui) {
   const h = ui.host;
   const checks = (h.checks || []).map((k) => {
     const res = k.status === "waiting" ? `<span class="waiting">waiting for the roll…</span>`
-      : `<b class="${k.success === false ? "fail" : k.success ? "pass" : ""}">${k.total}</b>${k.success == null ? "" : k.success ? " ✓ success" : " ✗ failed"}`;
+      : `<b class="${k.success === false ? "fail" : k.success ? "pass" : ""}">${k.total}</b>${k.success == null ? "" : k.success ? (k.critical === "success" ? " ✓ critical success" : " ✓ success") : (k.critical === "fail" ? " ✗ critical failure" : " ✗ failed")}`;
     return `<div class="check-row"><span><b>${escapeHtml(k.name)}</b> · ${k.attr}${k.skill ? ` + ${escapeHtml(k.skill)}` : ""}${k.dc ? ` vs ${k.dc}` : " (open)"}${k.text ? `<small>${escapeHtml(k.text)}</small>` : ""}</span><span>${res}</span></div>`;
   }).join("");
   const noParty = !Object.keys(h.characters).length;
@@ -652,6 +669,9 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
     if (b.dataset.gmClicks === "1") sound.uiToggle(true);
     render();
   }));
+  // Settings: fight music.
+  root.querySelector("[data-gm-song]")?.addEventListener("change", (e) => { setGmAudio("song", e.target.value); render(); });
+  root.querySelectorAll("[data-gm-audio]").forEach((b) => b.addEventListener("click", () => { setGmAudio(b.dataset.gmAudio, b.dataset.v === "1"); render(); }));
   // Settings: the campaign's start date.
   root.querySelector("[data-start-date]")?.addEventListener("change", (e) => {
     const set = h.setStartDate(e.target.value);

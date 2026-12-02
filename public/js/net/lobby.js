@@ -14,7 +14,7 @@
 import { createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName } from "../engine/creation.js";
 import { drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS } from "../engine/config.js";
-import { checkTotal } from "../engine/dice.js";
+import { checkVerdict, checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, skillForRolls, corePenalty, restoreFighter, rollingDice, exertionMax } from "../engine/rules.js";
 import { buy } from "../engine/advancement.js";
 import { cleanCharacter } from "../engine/charfile.js";
@@ -830,7 +830,7 @@ export class LobbyHost {
     if (total != null) {
       const t = Math.floor(Number(total));
       if (!Number.isFinite(t) || t < 0 || t > 9999) return;
-      Object.assign(entry, { status: "done", results: [], typed: true, total: t, success: entry.dc ? t >= entry.dc : null, doneAt: Date.now() });
+      Object.assign(entry, { status: "done", results: [], typed: true, total: t, ...checkVerdict(t, entry.dc), doneAt: Date.now() });
       this.afterCheck(playerId, entry, character);
       return;
     }
@@ -844,7 +844,7 @@ export class LobbyHost {
     else if (Array.isArray(results) && results.length && results.every((v) => Number.isInteger(v) && v >= 1 && v <= 100)) entry.unchecked = true;
     else return;
     const check = checkTotal({ results, skill: entry.skill ? skillForRolls(character, entry.skill) : 0, corePenalty: corePenalty(character) });
-    Object.assign(entry, { status: "done", results, total: check.total, success: entry.dc ? check.total >= entry.dc : null, doneAt: Date.now() });
+    Object.assign(entry, { status: "done", results, total: check.total, ...checkVerdict(check.total, entry.dc), doneAt: Date.now() });
     this.afterCheck(playerId, entry, character);
   }
 
