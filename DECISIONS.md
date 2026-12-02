@@ -3914,3 +3914,21 @@ full notes in `03 Other Resources/Music/music-rules.md`). Claude Code's calls ar
   turning about 95°. CRITICAL SUCCESS is rainbow, grows twice and plays "Level Up" (a fast arpeggio and a ding).
   CRITICAL FAILURE catches the same way, then spins wildly as it falls. Settings: "Check results" and "Check results
   in a fight" (*temporary defaults: on / off).
+
+## 2026-12-01 — Jason's final list of objectives
+"Provided I don't get any more crazy ideas":
+1. Intro screen animation
+2. Better main menu look
+3. Black Market items:
+   - Ghost Eyes (new Ability balls added to the pool)
+   - Weapons (×1.01 Mult Mult per Milestone)
+   - Cybernetics
+   - Drugs, called something else (like Stims or DNA Enhancers): huge temporary bonuses, but permanent stat downgrades
+   - Black Market Tools: hacking devices, EMPs, things that cause citywide chaos
+   - Black Market Data: "Where is [name] right now?"
+   - Direct Network Profile slider manipulation
+   - Direct Vector Score alterations
+   - Database name alterations (change your name, age, sex, blood type, etc.)
+4. Race Abilities
+5. Class Abilities
+6. Final touches
