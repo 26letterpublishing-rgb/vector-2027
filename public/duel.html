@@ -16,7 +16,8 @@
   <link rel="stylesheet" href="css/cartmart.css" />
   <link rel="stylesheet" href="css/blackmarket.css" />
   <link rel="stylesheet" href="css/music.css" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=VT323&display=swap" />
+  <link rel="stylesheet" href="css/resulttext.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Press+Start+2P&family=VT323&display=swap" />
 </head>
 <body>
   <div class="app" id="app">
@@ -113,6 +114,10 @@
       <div class="seg" id="critSound"><button data-v="1">on</button><button data-v="0">off</button></div></div>
     <div class="setting"><div>Victory and Game Over<small>The animated card when a fight ends.</small></div>
       <div class="seg" id="endCards"><button data-v="1">on</button><button data-v="0">off</button></div></div>
+    <div class="setting"><div>Check results<small>SUCCESS! or FAILURE flashes on screen after a check the GM sends.</small></div>
+      <div class="seg" id="resultText"><button data-v="1">on</button><button data-v="0">off</button></div></div>
+    <div class="setting"><div>Check results in a fight<small>The same, for checks the GM sends during a fight.</small></div>
+      <div class="seg" id="resultTextFight"><button data-v="1">on</button><button data-v="0">off</button></div></div>
     <div class="setting gm-only"><div>Fight song<small>Changes on the next bar, even mid-fight.</small></div>
       <select id="gmSong" class="gm-song" aria-label="Fight song"></select></div>
     <div class="setting gm-only"><div>Music on players' phones<small>Off: only your speaker plays the music.</small></div>

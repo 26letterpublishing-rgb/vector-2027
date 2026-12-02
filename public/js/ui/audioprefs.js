@@ -13,6 +13,7 @@
 const DEFAULTS = {
   master: 1, music: 0.7, effects: 1,
   sound: true, musicOn: true, riffs: "all", crits: true, cards: true,
+  resultText: true, resultTextFight: false, // result text after GM checks; in a fight it starts off
 };
 export const GM_DEFAULTS = { song: "boss", musicOnPhones: false, hitsOnPhones: true, hitsOnGm: false };
 const KEY = "vector.audio", GM_KEY = "vector.gmAudio";

@@ -5,6 +5,8 @@
 import { ATTRIBUTE_NAMES } from "../engine/config.js";
 import { attributeCardData } from "../engine/attributeinfo.js";
 import { verdictText, checkTotal } from "../engine/dice.js";
+import { showResultText, resultKind } from "./resulttext.js";
+import { audioPrefs } from "./audioprefs.js";
 import { attributeDice, skillLevel, skillForRolls, gearSkillNames, corePenalty, exertionMax, rollingDice } from "../engine/rules.js";
 import { newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT } from "../engine/abilities.js";
 import { openVendingMachine } from "./vending.js";
@@ -574,7 +576,13 @@ export const reverenceOf = (c) => (c?.reverenceUnlocked ? c.reverence || 0 : nul
 // GM-prompted checks, gifts and messages for a player.
 //   getCharacter() -> this player's character; lobby: LobbyGuest (sends);
 //   getRoller() -> a PhysicalDiceRoller using the page's dice overlay.
-export function createPlayerPopups({ getCharacter, lobby, getRoller }) {
+export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = () => false }) {
+  // Result text after a check the GM sent with a target number (players' settings decide).
+  const flashResult = (t, dc) => {
+    const kind = resultKind(t, dc);
+    const p = audioPrefs();
+    if (kind && (inFight() ? p.resultTextFight : p.resultText)) showResultText(kind);
+  };
   const $ = (id) => document.getElementById(id);
 
   // The GM asked for a check. Roll the 3D dice or enter physical dice;
@@ -597,6 +605,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller }) {
       const t = total(run.values);
       const verdict = verdictText(t, check.dc) || "Sent to the GM";
       showNotice(`${title}: ${t}`, verdict, check.dc ? (t >= check.dc ? "#4ade80" : "#ff3fa4") : "#4ade80", c.name);
+      flashResult(t, check.dc);
     };
     // One throw is settled: keep it, then throw any dice that exploded.
     const take = (results, again) => {
@@ -643,6 +652,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller }) {
         lobby.sendCheckResult(check.id, null, null, t);
         const verdict = verdictText(t, check.dc) || "Sent to the GM";
         showNotice(`${title}: ${t}`, verdict, check.dc ? (t >= check.dc ? "#4ade80" : "#ff3fa4") : "#4ade80", c.name);
+        flashResult(t, check.dc);
       },
       onAuto: rollForMe,
     });

@@ -1,0 +1,93 @@
+/* Result text after checks (Jason, 2026-12-01). From the approved preview page. */
+/* The result text: no card, no box. Just the words over the screen, in chunky pixels,
+   with four fading echoes trailing behind as it moves. */
+.rt { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; pointer-events: none; overflow: hidden; }
+.rt-word {
+  font-family: "Press Start 2P", ui-monospace, monospace; font-size: clamp(1.7rem, 8.4vw, 3.6rem); line-height: 1.25; text-align: center; white-space: nowrap;
+  -webkit-font-smoothing: none; font-smooth: never;
+  /* A solid outline in the result's color, with the inside only 15% filled (85% see-through) */
+  color: rgb(var(--c) / .15); -webkit-text-stroke: 2px rgb(var(--c)); paint-order: stroke fill;
+  animation-duration: var(--len); animation-fill-mode: both;
+}
+.rt-word small { display: block; font-size: .62em; }
+.rt-in { display: inline-block; transform-origin: 50% 50%; animation-duration: var(--len); animation-fill-mode: both; animation-delay: var(--delay, 0s); }
+.rt.lose .rt-in { animation-name: rt-lose-spin; }
+.rt.crit-lose .rt-in { animation-name: rt-crit-lose-spin; }
+/* Each copy sits in the same spot; echoes start a little later and are fainter (the wrapper's
+   opacity multiplies the animation's own fading) */
+.rt-copy { grid-area: 1 / 1; display: grid; place-items: center; }
+.rt-copy.lead { z-index: 2; }
+.rt-copy .rt-word { animation-delay: var(--delay, 0s); }
+.rt-copy.echo .rt-word { color: transparent; } /* echoes are outline only, so the fill stays faint when it holds still */
+.rt.win { --c: 60 225 95; }
+.rt.crit-win { --c: 255 59 59; }
+.rt.lose, .rt.crit-lose { --c: 255 59 59; }
+.rt.win .rt-word { animation-name: rt-win; }
+.rt.crit-win .rt-word { font-size: clamp(1.8rem, 8.8vw, 3.8rem); animation-name: rt-crit-win; }
+/* Critical success: the colors run through the rainbow (echoes trail behind in earlier colors) */
+.rt.crit-win .rt-copy { animation: rt-rainbow .7s linear infinite; animation-delay: var(--delay, 0s); }
+@keyframes rt-rainbow { to { filter: hue-rotate(360deg); } }
+/* Failures hang from their left edge when they catch */
+.rt.lose .rt-word, .rt.crit-lose .rt-word { transform-origin: 0% 50%; }
+.rt.lose .rt-word { animation-name: rt-lose; }
+.rt.crit-lose .rt-word { font-size: clamp(1.8rem, 8.8vw, 3.8rem); animation-name: rt-crit-lose; }
+
+/* SUCCESS (1.5 s): pops up at an angle and keeps turning as it floats off toward the top right, fading before the edge */
+@keyframes rt-win {
+  0%   { transform: translate(0, 6vh) rotate(-16deg) scale(.2); opacity: 0; }
+  10%  { transform: translate(0, -1vh) rotate(-11deg) scale(1.15); opacity: 1; }
+  18%  { transform: translate(0, 0) rotate(-8deg) scale(1); }
+  40%  { transform: translate(2vw, -3vh) rotate(-2deg) scale(1); opacity: 1; animation-timing-function: ease-in; }
+  85%  { opacity: 0; }
+  100% { transform: translate(18vw, -32vh) rotate(14deg) scale(1); opacity: 0; }
+}
+/* CRITICAL SUCCESS (1.35 s): pops up (grow 1), grows once more, then turns and floats off toward the top right */
+@keyframes rt-crit-win {
+  0%   { transform: translate(0, 6vh) rotate(-16deg) scale(.2); opacity: 0; }
+  10%  { transform: translate(0, 0) rotate(-10deg) scale(1.15); opacity: 1; }
+  18%  { transform: rotate(-7deg) scale(1); }
+  34%  { transform: rotate(0deg) scale(1.5); }
+  44%  { transform: rotate(4deg) scale(1.38); }
+  52%  { transform: translate(0, 0) rotate(6deg) scale(1.4); opacity: 1; animation-timing-function: ease-in; }
+  88%  { opacity: 0; }
+  100% { transform: translate(14vw, -30vh) rotate(16deg) scale(1.45); opacity: 0; }
+}
+/* FAILURE (1.5 s): lands at the top, its left edge catches and it sags from there; then it lets go,
+   falling straight down while it turns about 95 degrees around its own center (the inner part) */
+@keyframes rt-lose {
+  0%   { transform: translate(0, -60vh) rotate(0); opacity: 0; animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
+  10%  { transform: translate(0, -32vh) rotate(0); opacity: 1; }
+  15%  { transform: translate(0, -32vh) rotate(4deg); }
+  19%  { transform: translate(0, -32vh) rotate(2deg); animation-timing-function: ease-in-out; }
+  42%  { transform: translate(0, -32vh) rotate(26deg); }
+  46%  { transform: translate(0, -32vh) rotate(23deg); animation-timing-function: cubic-bezier(.55, 0, 1, .45); }
+  100% { transform: translate(0, 75vh) rotate(23deg); opacity: 1; }
+}
+@keyframes rt-lose-spin {
+  0%, 46% { transform: rotate(0); animation-timing-function: cubic-bezier(.4, 0, .9, .6); }
+  100% { transform: rotate(95deg); }
+}
+/* CRITICAL FAILURE (1.75 s): starts like Failure (lands, catches on the left, sags a little), then lets go
+   and spins wildly around its own center as it falls */
+@keyframes rt-crit-lose {
+  0%   { transform: translate(0, -60vh) rotate(0); opacity: 0; animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
+  9%   { transform: translate(0, -32vh) rotate(0); opacity: 1; }
+  13%  { transform: translate(0, -32vh) rotate(4deg); }
+  17%  { transform: translate(0, -32vh) rotate(2deg); animation-timing-function: ease-in-out; }
+  34%  { transform: translate(0, -32vh) rotate(24deg); }
+  37%  { transform: translate(0, -32vh) rotate(21deg); animation-timing-function: cubic-bezier(.55, 0, 1, .45); }
+  100% { transform: translate(3vh, 78vh) rotate(21deg); opacity: 1; }
+}
+@keyframes rt-crit-lose-spin {
+  0%, 37% { transform: rotate(0); animation-timing-function: cubic-bezier(.3, 0, .8, .7); }
+  100% { transform: rotate(1260deg); }
+}
+/* Critical success sparkles: square pixels flying out */
+.rt-spark { position: absolute; width: 8px; height: 8px; left: 50%; top: 50%; background: hsl(var(--h) 100% 60%); opacity: 0; animation: rt-spark .9s steps(6) both; }
+@keyframes rt-spark { 0% { opacity: 1; transform: translate(-50%, -50%); } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))); } }
+@media (prefers-reduced-motion: reduce) {
+  .rt .rt-word { animation-name: rt-fade !important; }
+  .rt .rt-copy.echo, .rt-spark { display: none; }
+  .rt .rt-in { animation: none !important; }
+  @keyframes rt-fade { 0%, 100% { opacity: 0; } 15%, 75% { opacity: 1; } }
+}

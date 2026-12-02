@@ -1875,6 +1875,8 @@ prefSeg("musicToggle", "musicOn", undefined, undefined, () => syncMusic());
 prefSeg("hitRiffs", "riffs", (v) => v, (x) => x);
 prefSeg("critSound", "crits");
 prefSeg("endCards", "cards");
+prefSeg("resultText", "resultText");
+prefSeg("resultTextFight", "resultTextFight");
 for (const [id, name] of [["volMaster", "master"], ["volMusic", "music"], ["volEffects", "effects"]]) {
   const input = $(id);
   input.value = Math.round(audioPrefs()[name] * 100);
@@ -2265,7 +2267,7 @@ async function startGuest(name) {
   // Between fights this screen is the player's home in the room lobby: their
   // party on the map, GM checks/gifts/messages, and spending XP. The lobby
   // messages arrive on the same connection as the fight's.
-  const popups = createPlayerPopups({ getCharacter: () => lobbyClient?.character, lobby: { sendCheckResult: (...a) => lobbyClient.sendCheckResult(...a), spendReverence: (...a) => lobbyClient.spendReverence(...a) }, getRoller: () => roller });
+  const popups = createPlayerPopups({ getCharacter: () => lobbyClient?.character, lobby: { sendCheckResult: (...a) => lobbyClient.sendCheckResult(...a), spendReverence: (...a) => lobbyClient.spendReverence(...a) }, getRoller: () => roller, inFight: () => combat.state.status === "running" });
   lobbyClient = new LobbyGuest({
     code: roomCode, name, playerId,
     onLobby: () => {

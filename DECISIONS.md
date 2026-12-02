@@ -3905,3 +3905,10 @@ full notes in `03 Other Resources/Music/music-rules.md`). Claude Code's calls ar
 - **Critical checks (Jason):** a skill check with a target number crits on **double the target
   number or more**, and crit-fails on **half the target number or less**. A self-imposed check has
   no target number, so it can't succeed, fail or crit; checks from a GM prompt or Quick Check can.
+- **Result text (Jason, approved on `03 Other Resources/Result Text/result-text-v2.html`):** after a check the GM
+  sends with a target number, the player's screen flashes the result. It's text only (not a card): a pixel font with a
+  solid outline over an 85% see-through fill, and 4 fading echoes. SUCCESS! pops up tilted, keeps turning and floats to
+  the top right, with three rising echoing notes. FAILURE is red: it catches on its left edge and sags, then falls
+  turning about 95°. CRITICAL SUCCESS is rainbow, grows twice and plays "Level Up" (a fast arpeggio and a ding).
+  CRITICAL FAILURE catches the same way, then spins wildly as it falls. Settings: "Check results" and "Check results
+  in a fight" (*temporary defaults: on / off).
