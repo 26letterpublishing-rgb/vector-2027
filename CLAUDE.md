@@ -35,6 +35,10 @@ the working build; `../Vector 2027/` is Codex's old build.
   listening page `../03 Other Resources/Music/`), `engine/musicrules.js` (levels, riff sizes), `fight/fightmusic.js`
   (wires combat events; GM vs phone), `ui/audioprefs.js` (Master/Music/Effects volumes and switches; the GM's switches
   travel in `combat.state.audio`), `css/music.css`. sound.js buses: `out` (Master) ← `fx` (Effects) ← `master`; `music`.
+- Network terminal look (2026-12-01): `ui/terminal.js` (typing engine, background, hum/alerts/tinks, VECTOR logo, status lines)
+  + `css/terminal.css`. menu.js turns on `body.term` for the menu, Join, Explore, campaign setup and character creation
+  (`termScreen()`); changing screens clears then types (`drawTerm`); same-screen redraws show at once except `[data-type-key]`
+  elements, which delete and retype. The intro plays once per browser session (`vector.introSeen`).
 - `public/js/ui/sheetview.js`: read-only sheet used by the menu. `ui/sprites.js`: icon list.
 - Edit files with the Edit tool or Node, not PowerShell `Get-Content`/`Set-Content`
   (Windows PowerShell 5.1 misreads UTF-8 and garbles symbols like "·").

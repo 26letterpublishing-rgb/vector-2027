@@ -1,0 +1,320 @@
+// The Network terminal look for the menu, campaign setup and character creation
+// (Jason, 2026-12-01; approved on 03 Other Resources/Main Menu/network-menu.html).
+// - Background: very faint near-black static and small dark-green characters that
+//   flash up at random spots about once a second.
+// - Sound: a barely-there pulsing hum, quiet 8-bit computer alerts now and then,
+//   the Black Market's "tink" per typed character, a soft double tick on choosing.
+// - Text types itself out: every character's space is held from the start (so no
+//   letter ever moves), each line starts at its own random moment and speed, now and
+//   then stalling; a paragraph's sentences type at the same time.
+// - Changing screens: everything vanishes at random, a short pause, then the next
+//   screen types in. No flash, no loading.
+import { sound } from "./sound.js";
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+export const GIB = "ΛΣΞΨΩ#%&@$/\\|<>{}[]=+*~^01:;ЖЯҜΘ¤§";
+export const gib = () => GIB[Math.floor(Math.random() * GIB.length)];
+
+// ---------------------------------------------------------------- sound ---
+let humOn = false, alertTimer = null;
+const ready = () => sound.ready() && sound.master;
+function tone(t, f, dur, { type = "square", peak = 0.04, to = null, dest = null } = {}) {
+  const ctx = sound.ctx, o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t);
+  if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + 0.004);
+  g.gain.setValueAtTime(peak, t + dur * 0.7); g.gain.linearRampToValueAtTime(0, t + dur);
+  o.connect(g).connect(dest || sound.master); o.start(t); o.stop(t + dur + 0.02);
+}
+let lastTink = 0;
+// The Black Market's typing tink (one at a time even when many lines type at once)
+export function tink() {
+  if (!ready()) return;
+  const now = performance.now();
+  if (now - lastTink < 28) return;
+  lastTink = now;
+  const ctx = sound.ctx, t = ctx.currentTime + 0.003, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = "square"; o.frequency.setValueAtTime(rand(3600, 4500), t); o.frequency.exponentialRampToValueAtTime(3000, t + 0.022);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.035, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.022);
+  o.connect(g).connect(sound.master); o.start(t); o.stop(t + 0.04);
+}
+// Choosing something: two quick high ticks
+export function chooseTick() {
+  if (!ready()) return;
+  const t = sound.ctx.currentTime + 0.01;
+  tone(t, 2400, 0.018, { peak: 0.03 });
+  tone(t + 0.045, 1800, 0.022, { peak: 0.022 });
+}
+// The intro's flash: a rising "woooop" and a soft high ping
+export function swell() {
+  if (!ready()) return;
+  const t = sound.ctx.currentTime;
+  tone(t, 110, 0.7, { type: "sawtooth", to: 880, peak: 0.02 });
+  tone(t + 0.66, 1760, 0.3, { type: "triangle", peak: 0.03 });
+}
+// The hum (Music volume) and the background alerts (Effects volume), once sound is on
+export function startAmbience() {
+  if (humOn || !ready() || !sound.music) return;
+  humOn = true;
+  const ctx = sound.ctx, hum = ctx.createGain(); hum.gain.value = 0;
+  const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 420;
+  hum.connect(lp).connect(sound.music);
+  for (const [f, a] of [[55, 1], [55.6, 0.8], [110, 0.5], [165.3, 0.25]]) {
+    const o = ctx.createOscillator(); o.type = f > 100 ? "sawtooth" : "sine"; o.frequency.value = f;
+    const g = ctx.createGain(); g.gain.value = a * 0.03; o.connect(g).connect(hum); o.start();
+  }
+  const lfo = ctx.createOscillator(); lfo.frequency.value = 0.28;
+  const lg = ctx.createGain(); lg.gain.value = 0.35; lfo.connect(lg).connect(hum.gain); lfo.start();
+  hum.gain.setValueAtTime(0, ctx.currentTime); hum.gain.linearRampToValueAtTime(0.6, ctx.currentTime + 4);
+  const ALERTS = [[[1568, 0.05], [1318, 0.05]], [[988, 0.04], [988, 0.04], [1480, 0.08]], [[2093, 0.03], [0, 0.05], [2093, 0.03]], [[784, 0.06], [1175, 0.1]], [[1760, 0.02], [1568, 0.02], [1397, 0.02], [1318, 0.05]]];
+  const next = () => {
+    if (ready() && document.body.classList.contains("term")) {
+      const pat = ALERTS[Math.floor(Math.random() * ALERTS.length)];
+      let t = sound.ctx.currentTime + 0.02;
+      for (const [f, d] of pat) { if (f) tone(t, f, d, { peak: 0.05 }); t += d + 0.03; }
+    }
+    alertTimer = setTimeout(next, rand(5000, 12000));
+  };
+  alertTimer = setTimeout(next, rand(3000, 7000));
+}
+
+// ----------------------------------------------------------- background ---
+let bgOn = false;
+export function startBackground() {
+  if (bgOn) return;
+  bgOn = true;
+  const cv = document.createElement("canvas"); cv.className = "term-static"; cv.width = 160; cv.height = 100; cv.setAttribute("aria-hidden", "true");
+  const glyphs = document.createElement("div"); glyphs.className = "term-glyphs"; glyphs.setAttribute("aria-hidden", "true");
+  document.body.prepend(cv, glyphs);
+  const g = cv.getContext("2d"), img = g.createImageData(160, 100);
+  setInterval(() => {
+    if (!document.body.classList.contains("term")) return;
+    for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255; img.data[i] = v * 0.3; img.data[i + 1] = v * 0.45; img.data[i + 2] = v * 0.32; img.data[i + 3] = 255; }
+    g.putImageData(img, 0, 0);
+  }, 80);
+  const stray = () => {
+    if (document.body.classList.contains("term") && !document.hidden) {
+      const s = document.createElement("span");
+      s.textContent = gib();
+      s.style.left = `${rand(2, 96)}vw`; s.style.top = `${rand(2, 94)}vh`; s.style.fontSize = `${rand(10, 23)}px`;
+      glyphs.append(s);
+      setTimeout(() => s.remove(), 400);
+    }
+    setTimeout(stray, Math.min(3000, -Math.log(1 - Math.random()) * 1000)); // about once a second, at random
+  };
+  stray();
+}
+
+// -------------------------------------------------------------- typing ---
+let run = 0; // bumps when the screen changes or redraws: older typing stops
+export const typingRun = () => run;
+// Once three questions are answered, every page finishes 2 seconds sooner (Jason)
+let answered = 0;
+export const countAnswer = () => { answered += 1; };
+const cut = () => (answered >= 3 ? 2000 : 0);
+
+// Wrap a text node's characters in hidden spans (the space is held; nothing moves later)
+function wrapText(node) {
+  const text = node.nodeValue;
+  // One wrapper per text node, so a flex or grid parent still sees a single piece of text
+  const wrap = document.createElement("span"), chars = [];
+  wrap.className = "chw";
+  for (const c of text) {
+    const s = document.createElement("span"); s.className = "ch"; s.textContent = c;
+    wrap.append(s); chars.push(s);
+  }
+  node.replaceWith(wrap);
+  return chars;
+}
+const SKIP = "script,style,textarea,select,option,svg,canvas,input,[data-no-type]";
+function textNodes(rootEl) {
+  const out = [];
+  const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (!n.nodeValue.trim() || n.parentElement?.closest(SKIP) || n.parentElement?.classList.contains("ch") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  while (walker.nextNode()) out.push(walker.currentNode);
+  return out;
+}
+async function reveal(chars, text, myRun, { delay, speed }) {
+  await sleep(delay);
+  for (let i = 0; i < chars.length; i++) {
+    if (myRun !== run) { chars.slice(i).forEach((c) => c.classList.add("on")); return; }
+    chars[i].classList.remove("cur"); chars[i].classList.add("on");
+    if (chars[i + 1]) chars[i + 1].classList.add("cur");
+    if (text[i] !== " ") tink();
+    await sleep(speed * rand(0.6, 1.4));
+    if (Math.random() < 0.05) await sleep(rand(250, 900)); // now and then a line hangs a moment too long
+    if (text[i] === "." && text[i + 1] === ".") await sleep(rand(120, 380));
+  }
+  chars[chars.length - 1]?.nextSibling?.classList?.remove("cur");
+}
+// A paragraph: its sentences type at the same time, each from its own random start
+async function revealParagraph(chars, text, myRun, firstDelay) {
+  const ranges = [];
+  let start = 0;
+  for (const m of text.matchAll(/[.!?](\s|$)/g)) { ranges.push([start, m.index + 1]); start = m.index + 2; }
+  if (start < text.length) ranges.push([start, text.length]);
+  await Promise.all(ranges.map(([a, b]) => reveal(chars.slice(a, b), text.slice(a, b), myRun, { delay: Math.max(0, firstDelay + rand(0, 2900) - cut()), speed: rand(45, 110) })));
+}
+
+// Type out everything in a freshly drawn screen. `instant`: show it all at once (a redraw
+// of the same screen). Returns when the typing is done.
+// The pixel font must be in before anything shows, or letters already on screen would shift when it arrives
+let fontWait = null;
+const fontsReady = () => (fontWait ||= Promise.race([document.fonts?.load("1em \"Press Start 2P\"").catch(() => {}) || Promise.resolve(), sleep(2500)]));
+export async function typeScreen(rootEl, { instant = false, slowStart = false } = {}) {
+  const myRun = ++run;
+  const jobs = [];
+  const nodes = textNodes(rootEl), wrapped = [];
+  for (const node of nodes) wrapped.push([node.nodeValue, wrapText(node)]);
+  if (!instant) await fontsReady();
+  for (const [text, chars] of wrapped) {
+    if (instant) { chars.forEach((c) => c.classList.add("on")); continue; }
+    if (myRun !== run) { chars.forEach((c) => c.classList.add("on")); continue; }
+    const delay = Math.max(0, rand(slowStart ? 900 : 0, slowStart ? 3600 : 1800) - cut());
+    if (text.length > 90) jobs.push(revealParagraph(chars, text, myRun, delay));
+    else jobs.push(reveal(chars, text, myRun, { delay, speed: rand(55, 130) }));
+  }
+  await Promise.all(jobs);
+}
+// Type one element's text in (e.g. a description that changed), deleting what was there first.
+export async function retype(el, oldText) {
+  const myRun = run;
+  if (oldText) {
+    const holder = el.cloneNode(false); holder.textContent = oldText;
+    const newNodes = [...el.childNodes];
+    el.replaceChildren(...holder.childNodes);
+    const oldChars = textNodes(el).flatMap(wrapText);
+    oldChars.forEach((c) => c.classList.add("on"));
+    await vanish(oldChars);
+    if (myRun !== run) return;
+    el.replaceChildren(...newNodes);
+  }
+  for (const node of textNodes(el)) {
+    const text = node.nodeValue, chars = wrapText(node);
+    if (text.length > 90) revealParagraph(chars, text, myRun, 0);
+    else reveal(chars, text, myRun, { delay: rand(0, 300), speed: rand(50, 90) });
+  }
+}
+// Random characters vanish all through, quickly (about half a second)
+async function vanish(chars) {
+  const list = [...chars].sort(() => Math.random() - 0.5);
+  const per = Math.max(1, Math.ceil(list.length / 28));
+  for (let i = 0; i < list.length; i += per) { list.slice(i, i + per).forEach((c) => (c.className = "ch")); await sleep(16); }
+}
+// Leaving a screen: everything typed vanishes at random; pictures and boxes go with it
+export async function clearScreen(rootEl) {
+  run += 1;
+  rootEl.classList.add("term-clearing");
+  await vanish(rootEl.querySelectorAll(".ch.on, .ch.cur"));
+}
+
+// ------------------------------------------------------- the VECTOR logo ---
+// Chunky 5-pixel-tall letters (like the result text), solid squares. Each letter
+// arrives at its own moment: gibberish, then angled shapes, then solid; the last
+// tenth of it takes a long time, glitching, before it locks in.
+const LETTERS = {
+  V: ["#...#", "#...#", "#...#", ".#.#.", "..#.."], E: ["####", "#...", "###.", "#...", "####"], C: [".###", "#...", "#...", "#...", ".###"],
+  T: ["###", ".#.", ".#.", ".#.", ".#."], O: [".##.", "#..#", "#..#", "#..#", ".##."], R: ["###.", "#..#", "###.", "#.#.", "#..#"],
+};
+const WORD = [..."VECTOR"];
+const W = WORD.reduce((n, L) => n + LETTERS[L][0].length, 0) + WORD.length - 1, H = 5;
+export function logoCanvas() {
+  const cv = document.createElement("canvas"); cv.className = "term-logo"; cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "Vector");
+  const dpr = Math.min(2, window.devicePixelRatio || 1), px = Math.min(window.innerWidth * 0.84, 500);
+  cv.width = Math.round(px * dpr); cv.height = Math.round((px * H) / W * dpr);
+  cv.style.height = `${(px * H) / W}px`;
+  buildLogo(cv);
+  return cv;
+}
+function buildLogo(cv) {
+  const g = cv.getContext("2d"), cs = cv.width / W, cells = [];
+  let x0 = 0;
+  WORD.forEach((L) => {
+    const start = rand(0, 1300);
+    LETTERS[L].forEach((row, y) => [...row].forEach((ch, x) => {
+      const tGib = start + rand(0, 350);
+      cells.push({ x: x0 + x, y, on: ch !== ".", tGib, tAng: tGib + rand(500, 1100), tSolid: tGib + rand(1300, 2100), tOff: tGib + rand(500, 1100) });
+    }));
+    x0 += LETTERS[L][0].length + 1;
+  });
+  const onCells = cells.filter((c) => c.on).sort((a, b) => a.tSolid - b.tSolid);
+  onCells.slice(Math.floor(onCells.length * 0.9)).forEach((c) => { c.late = true; c.tSolid = rand(5000, 14000); });
+  let glyphs = cells.map(gib), angs = cells.map(() => "#/\\LJ"[Math.floor(Math.random() * 5)]), lastSwap = 0;
+  const shape = (ch, x, y, color) => {
+    const X = x * cs, Y = y * cs, s = cs;
+    g.fillStyle = color; g.beginPath();
+    if (ch === "#") g.rect(X, Y, s, s);
+    else if (ch === "/") { g.moveTo(X + s, Y); g.lineTo(X + s, Y + s); g.lineTo(X, Y + s); }
+    else if (ch === "\\") { g.moveTo(X, Y); g.lineTo(X + s, Y + s); g.lineTo(X, Y + s); }
+    else if (ch === "L") { g.moveTo(X, Y); g.lineTo(X + s, Y); g.lineTo(X + s, Y + s); }
+    else { g.moveTo(X, Y); g.lineTo(X + s, Y); g.lineTo(X, Y + s); }
+    g.closePath(); g.fill();
+  };
+  const t0 = performance.now();
+  const frame = (now) => {
+    if (!cv.isConnected && now - t0 > 500) return;
+    const t = now - t0;
+    if (t - lastSwap > 90) { lastSwap = t; glyphs = glyphs.map((c) => (Math.random() < 0.5 ? gib() : c)); if (Math.random() < 0.5) angs = angs.map((c) => (Math.random() < 0.3 ? "#/\\LJ"[Math.floor(Math.random() * 5)] : c)); }
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.font = `${cs * 0.8}px "Press Start 2P", monospace`; g.textAlign = "center"; g.textBaseline = "middle";
+    let done = true;
+    cells.forEach((c, i) => {
+      if (t < c.tGib) { done = false; return; }
+      const cx = c.x * cs + cs / 2, cy = c.y * cs + cs / 2;
+      if (!c.on) { if (t < c.tOff) { done = false; g.fillStyle = "#145c33"; g.fillText(glyphs[i], cx, cy); } return; }
+      if (t < c.tAng) { done = false; g.fillStyle = "#2c9a5a"; g.fillText(glyphs[i], cx, cy); }
+      else if (t < c.tSolid) {
+        done = false;
+        if (c.late && Math.random() < 0.82) shape("#", c.x, c.y, "#4ade80");
+        else if (c.late && Math.random() < 0.5) { g.fillStyle = "#2c9a5a"; g.fillText(glyphs[i], cx, cy); }
+        else shape(angs[i], c.x, c.y, "#3cc46e");
+      } else shape("#", c.x, c.y, "#4ade80");
+    });
+    if (!done) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+// --------------------------------------------------------- status lines ---
+// The dim lines at the top of each screen: a random pick each time (Jason's and Claude's).
+export const STATUS = {
+  title: ["> CHANNEL OPEN", "> HANDSHAKE ACCEPTED....... OK", "> AWAITING INSTRUCTION", "> SIGNAL....... CLEAN", "> NODE LINK....... STABLE",
+    "> TRACE ROUTE....... SCRAMBLED", "> IDENTITY....... UNVERIFIED", "> PREDICTION ENGINE....... IDLE", "> NO ONE IS LISTENING. PROBABLY.",
+    "> PACKET LOSS....... ACCEPTABLE", "> ENCRYPTION....... BORROWED", "> CAMERAS....... LOOKING ELSEWHERE", "> WELCOME BACK, ANOMALY",
+    "> VECTOR SCORE......RISING", "> COMPUTATIONAL NODES......ACTIVE", "> NEURAL NETWORK.......SELF-AWARE",
+    "> 01110111 01100101 01101100 01100011 01101111 01101101 01100101", "> 007•313•5963 • 270•558•1710",
+    "> AGENT 999054910.......ACTIVE", "> NETWORK ALGORITHM INTENTION DIALED IN"],
+  host: ["> ROOM PROTOCOL....... READY", "> ALLOCATING SAFEHOUSE......", "> SWEEPING FOR BUGS....... CLEAN", "> GM CREDENTIALS....... ASSUMED",
+    "> GAME MASTER ACCEPTED", "> HOST ALLOCATED", "> HOST IDENTIFIED", "> WELCOME CODEMASTER", "> CAMPAIGN CREATED"],
+  join: ["> SCANNING FOR ROOMS......", "> LISTENING FOR A GM......", "> TUNING THE FREQUENCY......", "> FOLLOWING THE BREADCRUMBS......",
+    "> ROOM CODE....GENERATING", "> GM....PROCRASTINATING", "> TPK IMMINENT", "> TURN BACK....WHILE YOU CAN!", "> ESCAPE THE NETWORK",
+    "> THANKS FOR PLAYING", "> PREDICTABLE HUMAN DETECTED", "> VECTOR SCORE.... 35%", "> YOU'RE LATE!!!", "> ENERGY DRINKS....STANDING BY",
+    "> ROLL THE DICE TO SEE IF I'M GETTING DRUNK!", "> I ATTACK THE DARKNESS!", "> NO....I HAVE GREY EYES!"],
+  explore: ["> SANDBOX ACCESS....... GRANTED", "> SIMULATION....... SPINNING UP", "> NOTHING HERE IS REAL......", "> TEST SUBJECTS....... READY"],
+  setup: ["> NEW CAMPAIGN....... OPENING", "> WRITING THE RULES......", "> BUILDING THE WORLD......",
+    "> OPEN WORLD...RENDERED", "> ACCESSING RULEBOOK", "> ERROR: 404", "> ALIEN RACES....UNKNOWN", "> BBEG....SCHEMING", "> FINAL BOSS....READY"],
+  create: ["> ROOM FOUND....... CONNECTING", "> NEW SIGNAL DETECTED......", "> PROFILE....... NOT ON FILE",
+    "> ROGUE VECTOR DETECTED", () => `> ${Array.from({ length: 22 }, gib).join("")}`, "> SPAWNING CANNONFODDER", "> POWERGAMER IDENTIFIED",
+    "> MURDERHOBO WARNING", "> WEIGHTED DICE DETECTED"],
+};
+export function statusHTML(list, n) {
+  const lines = [...STATUS[list]].sort(() => Math.random() - 0.5).slice(0, n).map((x) => (typeof x === "function" ? x() : x));
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  return `<div class="term-statuses">${lines.map((l) => {
+    const live = /^> VECTOR SCORE\.+ (\d+)%$/.exec(l);
+    return `<div class="term-status" ${live ? `data-live-score="${live[1]}"` : ""}>${esc(live ? l.replace(/ (\d+)%$/, (m, n) => ` ${n.padStart(3, " ")}%`) : l)}</div>`;
+  }).join("")}</div>`;
+}
+// "VECTOR SCORE.... 35%" rises 1% every 6 seconds (Jason), in place
+export function startLiveScores(rootEl) {
+  for (const el of rootEl.querySelectorAll("[data-live-score]")) {
+    let value = Number(el.dataset.liveScore);
+    const timer = setInterval(() => {
+      if (!el.isConnected) { clearInterval(timer); return; }
+      value += 1;
+      const chars = [...el.querySelectorAll(".ch")], digits = String(value).padStart(3, " ");
+      [...digits].forEach((d, k) => { const c = chars[chars.length - 4 + k]; if (c?.classList.contains("on")) c.textContent = d; });
+    }, 6000);
+  }
+}

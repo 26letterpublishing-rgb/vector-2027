@@ -1,0 +1,87 @@
+/* The Network terminal look (Jason, 2026-12-01): the main menu, Join, Explore, the GM's
+   campaign setup and the player's character creation. body.term turns it on (menu.js). */
+body.term {
+  --t-bg: #020a05; --t-green: #4ade80; --t-bright: #b6ffcf; --t-dim: #0f3d22; --t-muted: #2c7a4a;
+  background: var(--t-bg);
+  font-family: "Press Start 2P", ui-monospace, Menlo, monospace;
+  color: var(--t-green);
+}
+body.term .menu-backdrop { display: none; }
+.term-static { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; opacity: .018; pointer-events: none; z-index: 0; display: none; }
+.term-glyphs { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; display: none; }
+body.term .term-static, body.term .term-glyphs { display: block; }
+.term-glyphs span { position: absolute; color: #2b9958; text-shadow: 0 0 8px rgba(74, 222, 128, .35); animation: termGlyph .33s ease-out both; font-family: "Press Start 2P", monospace; }
+@keyframes termGlyph { 0% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Typed characters: their space is held from the start, so nothing moves */
+body.term .ch { visibility: hidden; }
+body.term .ch.on { visibility: visible; }
+body.term .ch.cur { visibility: visible; color: transparent !important; background: currentColor; animation: termBlink 1s steps(1) infinite; }
+@keyframes termBlink { 50% { opacity: 0; } }
+body.term .term-clearing img, body.term .term-clearing .swatch, body.term .term-clearing .sil-pick svg { visibility: hidden; }
+
+body.term .term-status-slot { display: grid; justify-content: center; margin: 0 auto 10px; }
+/* The intro */
+.term-intro { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; }
+.term-tap { font: inherit; font-size: .7rem; letter-spacing: .1em; color: var(--t-muted); background: none; border: 0; padding: 22px; cursor: pointer; }
+.term-loading { font-size: .8rem; color: var(--t-green); height: 1.5em; line-height: 1.5em; }
+.term-cursor { display: inline-block; width: .6em; height: 1em; vertical-align: -.12em; margin-left: 3px; background: currentColor; animation: termBlink 1s steps(1) infinite; }
+.term-flash { position: fixed; inset: 0; pointer-events: none; z-index: 6; background: rgb(74 222 128 / 0); }
+.term-flash.go { animation: termFlash 1.4s ease-in both; }
+@keyframes termFlash { 0% { background: rgb(74 222 128 / 0); } 50% { background: rgb(74 222 128 / .38); } 58% { background: rgb(255 255 255 / 1); } 100% { background: rgb(255 255 255 / 0); } }
+
+/* Layout: a column anchored near the top (not re-centered up and down, so nothing shifts) */
+body.term .menu { padding: 12svh max(16px, env(safe-area-inset-left, 0px)) 40px; }
+body.term .term-screen { display: grid; justify-items: center; gap: 14px; width: min(100%, 560px); margin: 0 auto; text-align: center; }
+.term-logo { width: min(84vw, 500px); height: auto; display: block; margin-bottom: 18px; }
+.term-statuses { display: grid; justify-items: start; gap: 2px; max-width: 100%; text-align: left; }
+.term-status { font-size: .6rem; letter-spacing: .02em; color: var(--t-muted); line-height: 1.35em; white-space: pre-wrap; word-break: break-all; }
+.term-head { font-size: 1.1rem; letter-spacing: .06em; color: var(--t-bright); text-shadow: 0 0 10px rgba(74, 222, 128, .5); margin: 0; line-height: 1.5; }
+.term-line { font-size: .72rem; line-height: 1.6; margin: 0; text-align: left; max-width: 40ch; } /* a short line still sits centered (its box shrinks to it); a long one wraps left-aligned, so its hidden, not-yet-typed words don't push the typed ones sideways */
+.term-opts { display: grid; justify-items: start; gap: 6px; margin-top: 10px; text-align: left; }
+.term-opt { font: inherit; font-size: .85rem; letter-spacing: .03em; color: var(--t-green); background: none; border: 0; padding: 0 6px; min-height: 2em; line-height: 2em; cursor: pointer; text-align: left; text-decoration: none; display: inline-block; }
+.term-opt:hover, .term-opt:focus-visible { color: var(--t-bright); text-shadow: 0 0 10px rgba(74, 222, 128, .55); outline: none; }
+.term-opt.back { color: var(--t-muted); }
+.term-opt.resume { color: #ffd9a8; }
+.term-msg { font-size: .62rem; line-height: 1.8; color: #ffc857; min-height: 1.2em; max-width: 40ch; }
+.term-field { display: grid; justify-items: center; gap: 8px; }
+.term-label { font-size: .85rem; letter-spacing: .03em; color: var(--t-green); }
+.term-box { font-family: inherit; font-size: 1.1rem; letter-spacing: .5em; text-indent: .5em; text-transform: uppercase; text-align: center; width: 9.5em; height: 2.4em;
+  color: var(--t-bright); background: transparent; border: 2px solid var(--t-muted); border-radius: 0; caret-color: var(--t-bright); outline: none; }
+.term-box.name { font-size: .8rem; letter-spacing: .1em; text-indent: 0; text-transform: none; width: min(18em, 80vw); }
+.term-box:focus { border-color: var(--t-green); }
+.term-enter { font-family: inherit; font-size: 1.2rem; letter-spacing: .08em; min-height: 2em; background: none; border: 0; color: var(--t-muted); cursor: pointer; padding: 0 8px; }
+.term-enter.lit { animation: termLit .9s ease-out both; }
+@keyframes termLit { from { color: var(--t-muted); text-shadow: none; } to { color: var(--t-bright); text-shadow: 0 0 10px rgba(74, 222, 128, .5); } }
+
+/* ---- The questionnaires (campaign setup, character creation) in the terminal style ---- */
+body.term .panel-screen { background: transparent; border: 0; box-shadow: none; font-size: .62rem; line-height: 1.9; }
+body.term .panel-screen h1, body.term .su-screen h1 { font-size: 1rem; line-height: 1.5; color: var(--t-bright); text-shadow: 0 0 10px rgba(74, 222, 128, .45); text-transform: uppercase; letter-spacing: .04em; }
+body.term .panel-screen h2 { font-size: .7rem; color: var(--t-green); }
+body.term .panel-screen p, body.term .fine, body.term .bs-lore { font-size: .62rem; line-height: 2; color: var(--t-muted); }
+body.term .fine b, body.term .bs-lore b { color: var(--t-green); }
+body.term .kicker, body.term .field, body.term .field-label { font-size: .55rem; letter-spacing: .06em; color: var(--t-muted); }
+body.term .menu-btn, body.term .choice, body.term .skill-pick, body.term .icon-pick, body.term .sil-pick, body.term .su-item, body.term .su-meetup, body.term .mini-btn {
+  font-family: inherit; border-radius: 0; background: transparent; box-shadow: none; transform: none; color: var(--t-green);
+}
+body.term .menu-btn { border: 0; text-align: left; font-size: .8rem; padding: 10px 6px; animation: none; }
+body.term .menu-btn small { font-size: .55rem; line-height: 1.7; color: var(--t-muted); display: block; margin-top: 4px; }
+body.term .menu-btn.primary { color: var(--t-bright); text-shadow: 0 0 8px rgba(74, 222, 128, .4); }
+body.term .menu-btn:hover:not(:disabled), body.term .menu-btn:focus-visible { background: transparent; color: var(--t-bright); text-shadow: 0 0 10px rgba(74, 222, 128, .55); }
+body.term .back-link, body.term [data-wiz="back"] { color: var(--t-muted); font-family: inherit; font-size: .62rem; }
+body.term .choice, body.term .skill-pick, body.term .su-item, body.term .su-meetup { border: 1px solid var(--t-dim); font-size: .62rem; line-height: 1.8; }
+body.term .choice.on, body.term .skill-pick.on, body.term .icon-pick.on, body.term .su-item.on, body.term .su-meetup.on { border-color: var(--t-green); color: var(--t-bright); box-shadow: 0 0 12px rgba(74, 222, 128, .25); }
+body.term .choice-sub, body.term .skill-pick small { font-size: .5rem; line-height: 1.8; color: var(--t-muted); }
+body.term input, body.term select, body.term textarea { font-family: inherit; font-size: .7rem; color: var(--t-bright); background: transparent; border: 2px solid var(--t-muted); border-radius: 0; }
+body.term input:focus, body.term select:focus, body.term textarea:focus { border-color: var(--t-green); box-shadow: none; }
+body.term .menu-msg { font-size: .6rem; color: #ffc857; }
+body.term .steps span, body.term .steps button { font-family: inherit; font-size: .5rem; }
+
+/* The race step (Jason): CHOOSE RACE in a fixed area until a race is picked, then its description;
+   the Next becomes a bigger, brighter "CHOOSE [RACE]" */
+body.term .race-area { display: grid; place-items: center; width: 100%; }
+body.term .race-area .race-lore { width: 100%; text-align: left; align-self: start; margin: 0; }
+body.term .race-area .race-lore.empty { text-align: center; font-size: .85rem; color: var(--t-green); letter-spacing: .06em; align-self: center; }
+body.term .race-confirm { font-size: 1.05rem; color: var(--t-bright); text-shadow: 0 0 10px rgba(74, 222, 128, .45); }
+
+@media (prefers-reduced-motion: reduce) { .term-glyphs span { animation-duration: .01s; } }

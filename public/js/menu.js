@@ -3,6 +3,7 @@
 import { RACE_TEXT, PLAYABLE_RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily, cleanBirthday, randomBirthday, createCharacter, newbieSkills } from "./engine/creation.js";
 import { openModal, showAttributeCard, createPlayerPopups } from "./ui/playerui.js";
 import { sound } from "./ui/sound.js";
+import { startBackground, startAmbience, typeScreen, retype, clearScreen, logoCanvas, statusHTML, startLiveScores, chooseTick, countAnswer, swell, tink } from "./ui/terminal.js";
 import { ALL_SKILLS, ATTRIBUTE_NAMES } from "./engine/config.js";
 import { LobbyHost, LobbyGuest, roomExists } from "./net/lobby.js";
 import { lanInfo, joinOrigins, sameWifiNote } from "./net/room.js";
@@ -77,21 +78,45 @@ function go(screen, message = "") {
   window.scrollTo({ top: 0 });
 }
 
+// The Network terminal look (Jason, 2026-12-01): the menu, Join, Explore, the GM's campaign
+// setup and the player's character creation. Not the GM's room tools or the player's home.
+const termScreen = () => ["title", "join", "explore", "newbieWait"].includes(ui.screen)
+  || (ui.screen === "gm" && ui.inSetup)
+  || (ui.screen === "player" && ui.guest && !ui.guest.character && ui.guest.status !== "kicked");
+
 function render() {
+  if (ui.transitioning) { ui.renderAgain = true; return; }
   document.body.dataset.screen = ui.screen;
   // A half-made character survives a page refresh.
   try { sessionStorage.setItem("vector.wizard", JSON.stringify(ui.wizard)); } catch { /* storage may be blocked */ }
   const html = { title: titleHTML, join: joinHTML, gm: gmHTML, player: playerHTML, explore: exploreHTML, newbieWait: newbieWaitHTML }[ui.screen]();
+  const term = termScreen();
+  const screenKey = [ui.screen, ui.inSetup ? `setup${ui.setup?.page}` : ui.gm?.tab, ui.wizard.step, ui.wizard.storyPage, ui.wizard.mode, Boolean(ui.guest?.character)].join("|");
+  const changed = screenKey !== ui.lastScreenKey;
+  // A new terminal screen: what's on screen vanishes at random, a short pause, then the new one types in
+  if (term && changed && ui.wasTerm && !ui.noTransition && root.querySelector(".ch.on")) {
+    ui.transitioning = true;
+    clearScreen(root).then(() => new Promise((r) => setTimeout(r, 700))).then(() => {
+      ui.transitioning = false; ui.renderAgain = false; ui.noTransition = true;
+      try { render(); } finally { ui.noTransition = false; }
+    });
+    return;
+  }
+  const prevKeyed = term && !changed ? Object.fromEntries([...root.querySelectorAll("[data-type-key]")].map((e) => [e.dataset.typeKey, e.textContent])) : {};
   // A box marked data-keep (the Story Console's editor) keeps its focus,
   // cursor and scroll through the redraw.
   const active = document.activeElement;
   const keep = active?.dataset?.keep ? { key: active.dataset.keep, start: active.selectionStart, end: active.selectionEnd, scroll: active.scrollTop } : null;
   document.querySelectorAll("body > .qc-dock").forEach((n) => n.remove()); // the GM's Quick Check panel (gmstory.js)
+  document.body.classList.toggle("term", term);
+  root.classList.remove("term-clearing");
+  if (changed) ui.statusCache = {};
   root.innerHTML = html;
   // The same screen redrawn (an answer picked): no fade-in replay.
-  const screenKey = [ui.screen, ui.inSetup ? `setup${ui.setup?.page}` : ui.gm?.tab, ui.wizard.step, ui.wizard.storyPage, ui.wizard.mode, Boolean(ui.guest?.character)].join("|");
-  if (screenKey === ui.lastScreenKey) root.querySelectorAll(".fade-in").forEach((el) => el.classList.remove("fade-in"));
+  if (!changed) root.querySelectorAll(".fade-in").forEach((el) => el.classList.remove("fade-in"));
   ui.lastScreenKey = screenKey;
+  ui.wasTerm = term;
+  if (term) drawTerm(changed, prevKeyed);
   bind();
   if (keep) {
     const el = root.querySelector(`[data-keep="${keep.key}"]`);
@@ -99,21 +124,60 @@ function render() {
   }
 }
 
+// After a terminal screen is drawn: the status lines, the logo, then the typing.
+function drawTerm(changed, prevKeyed) {
+  startBackground();
+  startAmbience();
+  // Status lines: a random pick, kept while this screen stays up
+  for (const slot of root.querySelectorAll("[data-status]")) {
+    const [list, n] = slot.dataset.status.split(":");
+    slot.outerHTML = (ui.statusCache[slot.dataset.status] ||= statusHTML(list, Number(n) || 1));
+  }
+  // The logo keeps building across redraws of the menu
+  const logoSlot = root.querySelector(".logo-slot");
+  if (logoSlot) logoSlot.replaceWith(changed || !ui.logoCv ? (ui.logoCv = logoCanvas()) : ui.logoCv);
+  // The race step: hold the space of the longest description so nothing moves
+  const area = root.querySelector("[data-race-area]");
+  if (area) {
+    const lore = area.querySelector(".race-lore"), text = lore.textContent, cls = lore.className;
+    lore.classList.remove("empty");
+    let tallest = 0;
+    for (const r of allowedRaces()) { lore.textContent = `${r}: ${RACE_TEXT[r]}`; tallest = Math.max(tallest, lore.getBoundingClientRect().height); }
+    lore.textContent = text; lore.className = cls;
+    area.style.height = `${Math.ceil(tallest) + 6}px`;
+  }
+  if (changed) {
+    if (ui.screen === "player" || ui.inSetup) countAnswer(); // after three answers, pages type 2 s faster
+    typeScreen(root, { slowStart: ui.screen === "title" });
+    startLiveScores(root);
+    return;
+  }
+  // Same screen: what didn't change shows at once; what changed (a race's description) deletes and retypes
+  const changedKeyed = [...root.querySelectorAll("[data-type-key]")].filter((e) => prevKeyed[e.dataset.typeKey] !== e.textContent);
+  changedKeyed.forEach((e) => e.setAttribute("data-no-type", ""));
+  typeScreen(root, { instant: true });
+  changedKeyed.forEach((e) => { e.removeAttribute("data-no-type"); retype(e, prevKeyed[e.dataset.typeKey]); });
+}
+
 // ------------------------------------------------- Explore / Newbie Room --
 // Jason, 2026-11-30: "an option for Explore Features where I can test a 'new'
 // game with 1 fresh new character with only a few things unlocked."
 function exploreHTML() {
-  return `<section class="panel-screen narrow fade-in">
-    <button class="back-link" data-go="title" type="button">‹ Menu</button>
-    <h1>Explore Features</h1>
-    <a class="menu-btn primary" href="duel.html">Explore Features<small>The sandbox: John, Jane and OP Johnson, 9,999 Karma, everything on sale</small></a>
-    <button class="menu-btn" data-go="newbie" type="button">Newbie Room<small>A fresh campaign: this tab is the GM, a second tab plays one brand-new random character</small></button>
-    <p class="fine">The Newbie Room is a real room, just like a new game: Cart Mart starts with only the starting weapons, the character has 0 XP and 0 Karma, and the sheet only shows what their INT allows. Keep both tabs open side by side.</p>
-    ${ui.message ? `<div class="menu-msg">${escapeHtml(ui.message)}</div>` : ""}
+  return `<section class="term-screen">
+    <div data-status="explore:1"></div>
+    <h1 class="term-head">EXPLORE FEATURES</h1>
+    <p class="term-line">The sandbox: John, Jane and OP Johnson, 9,999 Karma, everything on sale.</p>
+    <p class="term-line">The Newbie Room is a real room, just like a new game: Cart Mart starts with only the starting weapons, the character has 0 XP and 0 Karma, and the sheet only shows what their INT allows. This tab is the GM; a second tab plays one brand-new random character. Keep both tabs open side by side.</p>
+    <nav class="term-opts">
+      <a class="term-opt" href="duel.html">&gt; PLAYTEST SANDBOX</a>
+      <button class="term-opt" data-go="newbie" type="button">&gt; NEWBIE ROOM</button>
+      <button class="term-opt back" data-go="title" type="button">&lt; BACK</button>
+    </nav>
+    ${ui.message ? `<div class="term-msg">${escapeHtml(ui.message)}</div>` : ""}
   </section>`;
 }
 function newbieWaitHTML() {
-  return `<section class="panel-screen narrow fade-in"><h1>Newbie Room</h1><p>Waiting for the GM tab to open the room…</p><div class="menu-msg">${escapeHtml(ui.message)}</div></section>`;
+  return `<section class="term-screen"><h1 class="term-head">NEWBIE ROOM</h1><p class="term-line">Waiting for the GM tab to open the room...</p><div class="term-msg">${escapeHtml(ui.message)}</div></section>`;
 }
 const NEWBIE_NAMES = ["Sam", "Alex", "Riley", "Jordan", "Casey", "Morgan", "Taylor", "Quinn", "Jamie", "Avery", "Robin", "Drew"];
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
@@ -174,32 +238,36 @@ function titleHTML() {
     ui.gmCheckFor = gmCode;
     gmElsewhere(gmCode).then((busy) => { ui.gmBusy = busy ? gmCode : null; if (ui.screen === "title" && busy) render(); });
   }
-  const busyNote = gmCode && ui.gmBusy === gmCode ? `<div class="menu-msg">Room ${escapeHtml(gmCode)} is open as GM in another tab.</div>` : "";
+  const busyNote = gmCode && ui.gmBusy === gmCode ? `<div class="term-msg">Room ${escapeHtml(gmCode)} is open as GM in another tab.</div>` : "";
   // …and the same for the player this browser remembers.
   if (joined && !sessionStorage.getItem(JOIN_KEY) && ui.playerCheckDone !== joined.code) {
     ui.playerCheckDone = joined.code;
     lastPlayerInUse().then((busy) => { ui.playerBusy = busy; if (ui.screen === "title" && busy) render(); });
   }
-  const playerNote = joined && ui.playerBusy ? `<div class="menu-msg">${escapeHtml(joined.name)} is playing in room ${escapeHtml(joined.code)} in another tab. Join a Game to play someone else.</div>` : "";
+  const playerNote = joined && ui.playerBusy ? `<div class="term-msg">${escapeHtml(joined.name)} is playing in room ${escapeHtml(joined.code)} in another tab. Join a Game to play someone else.</div>` : "";
   const resume = hosting && busyNote ? busyNote
     : !hosting && joined && playerNote ? playerNote
     : !hosting && !joined && busyNote ? busyNote
     : hosting
-    ? `<button class="menu-btn resume" data-go="resume-gm" type="button">Return to room ${escapeHtml(hosting.code)}<small>You are the GM</small></button>`
+    ? `<button class="term-opt resume" data-go="resume-gm" type="button">&gt; RETURN TO ROOM ${escapeHtml(hosting.code)}</button>`
     : joined
-      ? `<button class="menu-btn resume" data-go="resume-player" type="button">Rejoin room ${escapeHtml(joined.code)}<small>as ${escapeHtml(joined.name)}</small></button>`
+      ? `<button class="term-opt resume" data-go="resume-player" type="button">&gt; REJOIN ${escapeHtml(joined.code)} AS ${escapeHtml(joined.name.toUpperCase())}</button>`
       : party
-        ? `<button class="menu-btn resume" data-go="reopen-gm" data-code="${escapeHtml(last.code)}" type="button">Reopen room ${escapeHtml(last.code)}<small>You are the GM · party: ${escapeHtml(party)}</small></button>`
+        ? `<button class="term-opt resume" data-go="reopen-gm" data-code="${escapeHtml(last.code)}" type="button">&gt; REOPEN ROOM ${escapeHtml(last.code)}</button>`
         : "";
-  return `<section class="title-screen">
-    <img class="cover" src="assets/cover.jpg" alt="Vector: Escape the Network" width="1024" height="1536">
-    <nav class="menu-buttons" aria-label="Main menu">
-      ${resume}
-      <button class="menu-btn primary" data-go="host" type="button">Host a Game<small>Create a room · you are the GM</small></button>
-      <button class="menu-btn" data-go="join" type="button">Join a Game<small>Enter the GM's room code</small></button>
-      <button class="menu-btn dev" data-go="explore" type="button">Explore Features<small>Playtest sandbox or a Newbie Room · dev preview</small></button>
+  // The Network menu (Jason, 2026-12-01): the VECTOR logo builds itself, dim status lines, typed options.
+  const notes = resume.startsWith("<div") ? resume : "";
+  return `<section class="term-screen title-term">
+    <div class="logo-slot"></div>
+    <div data-status="title:3"></div>
+    <nav class="term-opts" aria-label="Main menu">
+      ${notes ? "" : resume}
+      <button class="term-opt" data-go="host" type="button">&gt; HOST A GAME</button>
+      <button class="term-opt" data-go="join" type="button">&gt; JOIN A GAME</button>
+      <button class="term-opt" data-go="explore" type="button">&gt; EXPLORE FEATURES</button>
     </nav>
-    ${ui.message ? `<div class="menu-msg">${escapeHtml(ui.message)}</div>` : ""}
+    ${notes}
+    ${ui.message ? `<div class="term-msg">${escapeHtml(ui.message)}</div>` : ""}
   </section>`;
 }
 
@@ -207,15 +275,20 @@ function titleHTML() {
 function joinHTML() {
   const code = new URLSearchParams(location.search).get("join") || savedJoin()?.code || "";
   const name = lastPlayerName();
-  return `<section class="panel-screen narrow fade-in">
-    <button class="back-link" data-go="title" type="button">‹ Menu</button>
-    <h1>Join a Game</h1>
-    <label class="field">Your name<input id="joinName" maxlength="24" autocomplete="nickname" value="${escapeHtml(name)}" placeholder="What should the table call you?"></label>
-    <label class="field">Room code<input id="joinCode" class="code-input" maxlength="4" autocomplete="off" autocapitalize="characters" value="${escapeHtml(code.toUpperCase())}" placeholder="ABCD"></label>
-    <button class="menu-btn primary" id="joinGo" type="button">Join</button>
-    <button class="menu-btn" id="joinNew" type="button" ${savedJoin()?.code === code.toUpperCase() && code ? "" : `style="display:none"`}>Join as new player<small>This device already plays a character in room <b data-linked-code>${escapeHtml(savedJoin()?.code || "")}</b>. Start a new character instead; the old one stays in the party.</small></button>
-    <div class="menu-msg">${escapeHtml(ui.message)}</div>
-    <p class="fine">Ask the GM for the 4-letter code. ${sameWifiNote("Your phone must be on the same Wi-Fi as the GM's computer.")}</p>
+  // Jason (2026-12-01): the code box sits right on this screen; after 4 letters a bigger ENTER types in.
+  return `<section class="term-screen">
+    <div data-status="join:1"></div>
+    <h1 class="term-head">JOIN A GAME</h1>
+    <p class="term-line">Enter the GM's room code.</p>
+    <p class="term-line">Ask your GM for it.${sameWifiNote(" Same Wi-Fi as the GM's computer.")}</p>
+    <div class="term-field"><div class="term-label">&gt; YOUR NAME</div><input id="joinName" class="term-box name" maxlength="24" autocomplete="nickname" value="${escapeHtml(name)}" aria-label="Your name"></div>
+    <div class="term-field"><div class="term-label">&gt; ENTER A CODE</div><input id="joinCode" class="term-box" maxlength="4" autocomplete="off" autocapitalize="characters" value="${escapeHtml(code.toUpperCase())}" aria-label="Room code"></div>
+    <button class="term-enter" id="joinGo" type="button" data-no-type>ENTER</button>
+    <nav class="term-opts">
+      <button class="term-opt" id="joinNew" type="button" ${savedJoin()?.code === code.toUpperCase() && code ? "" : `style="display:none"`}>&gt; JOIN AS A NEW PLAYER</button>
+      <button class="term-opt back" data-go="title" type="button">&lt; BACK</button>
+    </nav>
+    <div class="term-msg">${escapeHtml(ui.message)}</div>
   </section>`;
 }
 
@@ -303,7 +376,7 @@ function gmHTML() {
   }
   // A new room: the campaign setup comes first (engine/roomsetup.js).
   ui.inSetup = !ui.embedded && !h.setup;
-  if (ui.inSetup) return setupHTML(ui);
+  if (ui.inSetup) return `<div class="term-status-slot"><div data-status="${ui.setup?.page ? "setup" : "host"}:1"></div></div>${setupHTML(ui)}`;
   const online = h.players.filter((p) => p.online).length;
   return `<section class="panel-screen fade-in">
     <div class="screen-top"><button class="back-link" data-go="title" type="button">‹ Menu</button><span class="status-pill ${h.status === "live" || h.embedded ? "live" : "warn"}">${h.embedded ? `fight running · ${online} online` : h.status === "live" ? `room open · ${online} online` : "connecting…"}</span></div>
@@ -452,7 +525,7 @@ function playerHTML() {
       ${others.length ? `<h2>Your party</h2><div class="party">${others.map(([, o]) => `<div class="party-member">${spriteHTML(o.sprite, 36)}<span><b>${escapeHtml(o.name)}</b><small>${escapeHtml(o.race)} · ${escapeHtml(o.className)}</small></span></div>`).join("")}</div>` : ""}
     </section>`;
   }
-  return `<section class="panel-screen narrow fade-in">${top}${wizardHTML()}</section>`;
+  return `<section class="panel-screen narrow fade-in">${top}<div class="term-status-slot"><div data-status="create:1"></div></div>${wizardHTML()}</section>`;
 }
 
 function statusText() {
@@ -598,7 +671,9 @@ function wizardHTML() {
   } else if (id === "race") {
     body = `${headNext(storyMode() ? "Create your character: choose a Race" : "Choose a Race")}<p class="fine">Race shapes who you are.</p>
       <div class="choice-grid">${allowedRaces().map((r) => `<button type="button" class="choice ${w.race === r ? "on" : ""}" data-race="${r}">${escapeHtml(r)}</button>`).join("")}</div>
-      ${RACE_TEXT[w.race] && allowedRaces().includes(w.race) ? `<p class="bs-lore race-lore"><b>${escapeHtml(w.race)}</b> ${escapeHtml(RACE_TEXT[w.race])}</p>` : ""}
+      <div class="race-area" data-race-area>${RACE_TEXT[w.race] && allowedRaces().includes(w.race)
+        ? `<p class="bs-lore race-lore" data-type-key="race-lore">${escapeHtml(w.race)}: ${escapeHtml(RACE_TEXT[w.race])}</p>`
+        : `<p class="bs-lore race-lore empty" data-type-key="race-lore">CHOOSE RACE</p>`}</div>
       ${storyMode() ? loadSaved() : ""}`;
   } else if (id === "class") {
     body = `${headNext(storyMode() ? "So now you've decided to become a professional…" : "Choose a Class")}<p class="fine">Your Class adds its own Abilities to the ones you may be offered after each Milestone.</p>
@@ -639,7 +714,10 @@ function wizardHTML() {
       <p class="fine">Once created, only the GM can let you start over.</p>`;
   }
   const error = stepError();
-  const next = w.step < STEPS.length - 1
+  // The race step (Jason): no plain Next; a bigger, brighter "CHOOSE [RACE]" once a race is picked
+  const next = id === "race"
+    ? `<button class="menu-btn primary race-confirm" data-wiz="next" data-type-key="race-next" type="button" ${error ? "disabled" : ""} style="min-width: 22ch; min-height: 2.6em">${w.race && !error ? `CHOOSE ${escapeHtml(w.race.toUpperCase())}` : ""}</button>`
+    : w.step < STEPS.length - 1
     ? `<button class="menu-btn primary" data-wiz="next" type="button" ${error ? "disabled" : ""}>Next</button>`
     : `<button class="menu-btn primary" data-wiz="create" type="button" ${error || ui.sending || !ui.guest.gmOnline ? "disabled" : ""}>${ui.sending ? "Creating…" : "Create character"}</button>`;
   return `<div class="kicker">room ${escapeHtml(ui.guest.code)} · ${escapeHtml(ui.guest.name)}</div>
@@ -773,7 +851,7 @@ function bind() {
 
   const joinGo = $("joinGo");
   if (joinGo) {
-    const submit = () => join($("joinCode").value, $("joinName").value.trim());
+    const submit = () => { if ($("joinCode").value.length === 4) join($("joinCode").value, $("joinName").value.trim()); };
     joinGo.addEventListener("click", submit);
     $("joinNew")?.addEventListener("click", () => {
       if (confirm("Join as a new player? You'll make a new character. Your other character stays in the party, and this device won't play it any more.")) join($("joinCode").value, $("joinName").value.trim(), { fresh: true });
@@ -781,8 +859,22 @@ function bind() {
     // Only for the room this device is linked to.
     $("joinCode").addEventListener("input", () => { $("joinNew").style.display = savedJoin()?.code && $("joinCode").value === savedJoin().code ? "" : "none"; });
     for (const id of ["joinName", "joinCode"]) $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
-    $("joinCode").addEventListener("input", (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ""); });
-    ($("joinName").value ? $("joinCode") : $("joinName")).focus();
+    // ENTER types itself in (and brightens) once there are 4 letters and a name; it deletes itself again if not
+    const enterChars = [...joinGo.textContent].map((c) => `<span class="ch">${c}</span>`);
+    joinGo.innerHTML = enterChars.join("");
+    let lit = false;
+    const update = () => {
+      const ready = $("joinCode").value.length === 4 && $("joinName").value.trim();
+      if (Boolean(ready) === lit) return;
+      lit = Boolean(ready);
+      joinGo.classList.toggle("lit", lit);
+      const chars = [...joinGo.querySelectorAll(".ch")];
+      chars.forEach((c, i) => setTimeout(() => { c.classList.toggle("on", lit); if (lit) tink(); }, i * 70));
+    };
+    $("joinCode").addEventListener("input", (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ""); tink(); update(); });
+    $("joinName").addEventListener("input", () => { tink(); update(); });
+    update();
+    ($("joinName").value ? $("joinCode") : $("joinName")).focus({ preventScroll: true });
   }
 
   // GM tabs (Encounter, NPCs, Prompt & Give).
@@ -938,6 +1030,37 @@ function bind() {
   }));
 }
 
+// Choosing anything on a terminal screen: a soft double tick
+root.addEventListener("click", (e) => { if (document.body.classList.contains("term") && e.target.closest("button, a")) chooseTick(); }, true);
+
+// The intro (Jason, 2026-12-01): TAP TO CONNECT, "Loading Network..." for 6 seconds, a flash, then the menu.
+// Once per browser session; links straight into a room skip it.
+function startIntro(done) {
+  if (sessionStorage.getItem("vector.introSeen")) return done();
+  document.body.classList.add("term");
+  startBackground();
+  const box = document.createElement("div"); box.className = "term-intro";
+  box.innerHTML = `<button class="term-tap" type="button">TAP TO CONNECT<span class="term-cursor"></span></button>`;
+  document.body.append(box);
+  box.querySelector("button").addEventListener("click", async () => {
+    sound.unlock();
+    const t0 = performance.now();
+    await Promise.race([document.fonts?.load('1em "Press Start 2P"').catch(() => {}), new Promise((r) => setTimeout(r, 2500))]);
+    startAmbience();
+    box.innerHTML = `<div class="term-loading"><span>Loading Network...</span><span class="term-cursor"></span></div>`;
+    await new Promise((r) => setTimeout(r, 500));
+    await typeScreen(box);
+    await new Promise((r) => setTimeout(r, Math.max(0, 6000 - (performance.now() - t0) - 700)));
+    const flash = document.createElement("div"); flash.className = "term-flash go"; document.body.append(flash);
+    swell();
+    await new Promise((r) => setTimeout(r, 800)); // the white peak
+    box.remove();
+    setTimeout(() => flash.remove(), 700);
+    sessionStorage.setItem("vector.introSeen", "1");
+    done();
+  }, { once: true });
+}
+
 // This tab answers "I'm the GM" while it runs a room (not inside a fight's GM Menu).
 answerAsGm(() => (ui.host && !ui.embedded && ui.host.status === "live" ? ui.host.code : null));
 
@@ -962,5 +1085,5 @@ else if (savedJoin()) {
   if (sessionStorage.getItem("vector.join")) join(s.code, s.name);
   else lastPlayerInUse().then((busy) => (busy ? go("title") : join(s.code, s.name)));
 }
-else go("title");
+else startIntro(() => go("title"));
 startAttributeTinting();
