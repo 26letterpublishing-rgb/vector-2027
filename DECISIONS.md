@@ -3965,6 +3965,8 @@ smaller stray characters; darker static; a soft double tick on choosing; no punc
 - **Round of fixes (Jason):** TAP TO CONNECT and Loading Network are centered on screen. Paragraphs delete
   by random characters vanishing throughout (about half a second). The race step shows "CHOOSE RACE"
   centered in a fixed area; picking a race deletes it and that race's description types into the space
-  (NEXT unlocks after a pick). After three questions are answered, every page finishes typing 2 seconds sooner.
+  After three questions are answered, every page finishes typing 2 seconds sooner.
+- **Buttons (Jason):** every "< BACK" is in the darker green. On the race step there's no NEXT: once a race is
+  picked, a larger, brighter "CHOOSE [RACE]" types out in that slot, and tapping it confirms.
 - **Long text always types out** (no tap to skip). A paragraph's sentences type at the same time, each
   starting at a random moment and speed, so a later sentence may finish first.
