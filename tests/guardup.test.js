@@ -67,10 +67,10 @@ test("Lottery: Guard Up for everyone, 32 balls, −2 per Milestone after the fir
   has(c, "guard-up");
   assert.equal(balls("guard-up"), undefined, "owned: out of the lottery");
   c.skills.Dodge = 3;
-  c.attributes.DEX.dice = dicePoolForRating(12);
-  assert.equal(balls("counterattack"), 4 + 4, "Dodge 3: 4 + DEX 12: 4");
+  c.attributes.REA.dice = dicePoolForRating(12);
+  assert.equal(balls("counterattack"), 4 + 4, "Dodge 3: 4 + REA 12: 4");
   c.skills.Dodge = 9;
-  c.attributes.DEX.dice = dicePoolForRating(16);
+  c.attributes.REA.dice = dicePoolForRating(16);
   assert.equal(balls("counterattack"), 32 + 16, "maxed: 32 + 16");
 });
 

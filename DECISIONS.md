@@ -4060,3 +4060,11 @@ decisions"**, so Claude Code's suggestions that Jason skipped count as agreed (m
   Guide asks for the two new poses. Before the first 6-frame sheet goes in, the other places that assume
   4 frames (the Vitals walker, the menu's sheet view, the print sheet, the thumbnails in main.js) need the
   same fix. **Icon count:** Jason will revisit later (trim to ~24 or keep all).
+
+## 2026-12-02 — Evasion Abilities follow REA (Dodge's Attribute)
+Jason "forgot REA is used to dodge" and asked to move the two evasion Abilities that leaned on DEX:
+- **Counterattack**'s second ball source is now **REA** Rating 10: 1 · 11: 2 · 12: 4 · 13: 8 · 14+: 16
+  (was DEX). The Dodge source is unchanged.
+- **Coiled** (+1 Defense in Preparation) is now a **REA** Ability (its tint; its balls are unchanged).
+- Kept on DEX: Low Guard, Hit the Deck, Kip-Up (they're about going prone); Composure (a DEX Skill) still
+  feeds Poise and Sidestep.

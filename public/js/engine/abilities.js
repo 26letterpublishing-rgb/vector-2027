@@ -174,7 +174,7 @@ SKILL_ABILITIES["guard-up"] = {
 SKILL_ABILITIES.counterattack = {
   title: "Counterattack", attr: "REA", requires: {},
   needs: (c) => ownsAbility(c, "guard-up"), needsText: "Guard Up",
-  sources: [{ skill: "Dodge", balls: { 1: 1, 2: 2, 3: 4, 4: 8, 5: 16, 6: 32 } }, { rating: "DEX", balls: { 10: 1, 11: 2, 12: 4, 13: 8, 14: 16 } }],
+  sources: [{ skill: "Dodge", balls: { 1: 1, 2: 2, 3: 4, 4: 8, 5: 16, 6: 32 } }, { rating: "REA", balls: { 10: 1, 11: 2, 12: 4, 13: 8, 14: 16 } }], // REA, not DEX: Dodge rolls REA (Jason, 2026-12-02)
   text: "While you Guard Up, a melee attack against you that critically fails lets you strike back: Guard Up ends and you act at once. Start with a melee attack and time freezes for everyone else for 3 s. Attack as much as you can meanwhile, but you can't move.",
 };
 // Mini Abilities (Jason, 2026-12-01: "a bunch of 'mini' abilities that are
@@ -192,7 +192,7 @@ SKILL_ABILITIES["quick-recovery"] = {
   text: "Caught in Recovery, your highest defense die is no longer set aside (the −2 still applies).",
 };
 SKILL_ABILITIES["coiled"] = {
-  title: "Coiled", attr: "DEX", requires: {}, mini: true,
+  title: "Coiled", attr: "REA", requires: {}, mini: true, // REA like Dodge (Jason, 2026-12-02)
   ballsFor: () => MINI_RULES.balls, tagText: "Rare",
   text: "+1 Defense during Preparation.",
 };
