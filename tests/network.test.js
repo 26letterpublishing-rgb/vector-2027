@@ -112,6 +112,6 @@ test("profiles are cleaned (lengths, no markup)", () => {
   assert.ok(p.aliases.length <= 40);
   assert.equal(p.silhouette, 6);
   assert.equal(p.thumbSeed, 0);
-  const r = randomProfile("Greys", rng(1));
+  const r = randomProfile("Grey", rng(1));
   assert.match(r.ssn, /^\d{3}-\d{2}-\d{4}$/);
 });

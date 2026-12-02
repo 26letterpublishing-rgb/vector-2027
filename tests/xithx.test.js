@@ -7,7 +7,7 @@ import { buildNpc, validateNpc } from "../public/js/engine/npcs.js";
 const choices = { name: "Z", className: "Drone Shepherd", skills: ["Brawn", "Composure", "Disarm", "Dodge"] };
 
 test("players can't choose Xithx; the other four Races stay", () => {
-  assert.deepEqual(PLAYABLE_RACES, ["Human", "Nordic Flaxen", "Draco Prime", "Greys"]);
+  assert.deepEqual(PLAYABLE_RACES, ["Human", "Nordic Flaxen", "Draco Prime", "Grey"]);
   assert.equal(validateChoices({ ...choices, race: "Xithx" }), "Choose a Race.");
   for (const race of PLAYABLE_RACES) assert.equal(validateChoices({ ...choices, race }), null);
 });

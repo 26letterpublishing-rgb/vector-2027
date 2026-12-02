@@ -11,7 +11,7 @@
 //                { type: "check", check }            the GM asks for a roll
 //                { type: "gift", kind, amount, text } the GM gave you something
 //                { type: "message", text }           a message from the GM
-import { createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName } from "../engine/creation.js";
+import { raceName, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName } from "../engine/creation.js";
 import { drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
@@ -440,7 +440,7 @@ export class LobbyHost {
   loadRoster() {
     this.clock = loadClock(this.code);
     try { this.characters = JSON.parse(localStorage.getItem(rosterKey(this.code)) || "{}"); } catch { this.characters = {}; }
-    for (const c of Object.values(this.characters)) if (c?.network) upgradeNetwork(c.network); // Vector Score now counts up
+    for (const c of Object.values(this.characters)) { if (c?.network) upgradeNetwork(c.network); if (c?.race) c.race = raceName(c.race); } // Vector Score counts up; "Greys" is "Grey"
     // Characters made before the Network Profile existed get the defaults.
     for (const c of Object.values(this.characters)) {
       c.network ||= newNetwork();
@@ -595,7 +595,7 @@ export class LobbyHost {
   // players get their characters back as they (re)join with the same device.
   loadCampaign(campaign) {
     this.characters = campaign.party;
-    for (const c of Object.values(this.characters || {})) if (c?.network) upgradeNetwork(c.network);
+    for (const c of Object.values(this.characters || {})) { if (c?.network) upgradeNetwork(c.network); if (c?.race) c.race = raceName(c.race); }
     this.loadRequests = {};
     this.save();
     localStorage.setItem(this.milestoneKey, String(campaign.milestones));

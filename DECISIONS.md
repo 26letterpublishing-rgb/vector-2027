@@ -3970,3 +3970,10 @@ smaller stray characters; darker static; a soft double tick on choosing; no punc
   picked, a larger, brighter "CHOOSE [RACE]" types out in that slot, and tapping it confirms.
 - **Long text always types out** (no tap to skip). A paragraph's sentences type at the same time, each
   starting at a random moment and speed, so a later sentence may finish first.
+- **Clickable right away (Jason):** menu buttons can be tapped before their text finishes typing.
+
+## 2026-12-01 — The race "Greys" is now "Grey"
+Jason: rename it throughout the app. The race list, its description key, the eye colours for random IDs and
+the tests use "Grey". Saved characters, character files, campaign files and saved room setups that say
+"Greys" are renamed when they load. *Plural words inside descriptions ("Some Greys seem to have souls",
+"Tall Greys") and the sprite file "Greys-Revised" were left as they are.

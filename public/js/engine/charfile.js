@@ -9,7 +9,7 @@ import { ATTRIBUTES, ALL_SKILLS, CONFIG, WEAPONS, AMMO, MECHS, GRENADES, ATTACHM
 import { dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
 import { cleanBackstory } from "./backstory.js";
-import { cleanBirthday, darkTint, upgradeClassName, upgradeSkills, upgradeSkillName } from "./creation.js";
+import { raceName, cleanBirthday, darkTint, upgradeClassName, upgradeSkills, upgradeSkillName } from "./creation.js";
 import { ARMOR_SLOTS } from "./armor.js";
 import { abilityInfo } from "./abilities.js";
 import { CARRY_SLOTS, slotFits, RENAMED_ITEMS } from "./shop.js";
@@ -89,7 +89,7 @@ export function cleanCharacter(raw) {
     sprite: /^[\w-]{1,40}$/.test(raw.sprite) ? raw.sprite : "Commuter",
     color,
     colorDark: darkTint(color),
-    race: text(raw.race, 40) || null,
+    race: raceName(text(raw.race, 40)) || null,
     className: upgradeClassName(text(raw.className, 40)) || null,
     startingSkills: (Array.isArray(raw.startingSkills) ? raw.startingSkills : []).map(upgradeSkillName).filter((s) => ALL_SKILLS.includes(s)).slice(0, 8),
     attributes,

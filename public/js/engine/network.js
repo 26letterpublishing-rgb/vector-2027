@@ -372,7 +372,7 @@ const EYES = {
   Xithx: ["Black", "Violet", "Silver"],
   "Nordic Flaxen": ["Ice blue", "Pale gray", "Blue"],
   "Draco Prime": ["Gold", "Amber", "Copper"],
-  Greys: ["Black", "Obsidian"],
+  Grey: ["Black", "Obsidian"],
 };
 const BLOOD = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

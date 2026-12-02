@@ -11,7 +11,7 @@
 //   karma, gear: [Tier 1 Cart Mart ids], xp, reverence,
 //   locked: true,
 // }
-import { PLAYABLE_RACES } from "./creation.js";
+import { PLAYABLE_RACES, raceName } from "./creation.js";
 import { CATALOG, catalogItem, deliverDue, hasGameUse } from "./shop.js";
 import { tierOf } from "./weaponlottery.js";
 
@@ -68,7 +68,7 @@ export function cleanSetup(raw) {
   if (!raw || typeof raw !== "object") return null;
   const s = newSetup();
   if (BACKSTORY_MODES.some((m) => m.id === raw.backstory)) s.backstory = raw.backstory;
-  if (Array.isArray(raw.races)) s.races = PLAYABLE_RACES.filter((r) => raw.races.includes(r));
+  if (Array.isArray(raw.races)) { const saved = raw.races.map(raceName); s.races = PLAYABLE_RACES.filter((r) => saved.includes(r)); }
   if (MEETUPS.some((m) => m.id === raw.meetup)) s.meetup = raw.meetup;
   s.recruiter = text(raw.recruiter);
   s.org = text(raw.org);

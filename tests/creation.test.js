@@ -62,7 +62,7 @@ test("createCharacter: Skills at Level 2, hidden Attributes stay hidden, HP 20",
 test("validation", () => {
   assert.match(validateChoices({ name: "", race: "Human", className: "Drone Shepherd", skills: [] }), /name/);
   assert.match(validateChoices({ name: "A", race: "Human", className: "Drone Shepherd", skills: ["Dodge", "Dodge", "Melee", "Brawn"] }), /once/);
-  assert.equal(validateChoices({ name: "A", race: "Greys", className: "Black Courier", skills: ["Dodge", "Stealth", "Melee", "Brawn"] }), null);
+  assert.equal(validateChoices({ name: "A", race: "Grey", className: "Black Courier", skills: ["Dodge", "Stealth", "Melee", "Brawn"] }), null);
 });
 
 test("ATB color is validated and stored with its dark tint", () => {
@@ -87,4 +87,12 @@ test("every Attribute has a definition and live effects", async () => {
 
 test("every Skill has a description", () => {
   for (const s of ALL_SKILLS) assert.ok(SKILL_TEXT[s], s);
+});
+
+import { raceName } from "../public/js/engine/creation.js";
+import { cleanSetup } from "../public/js/engine/roomsetup.js";
+test("the race Greys is now Grey; old saves are renamed", () => {
+  assert.equal(raceName("Greys"), "Grey");
+  assert.equal(raceName("Human"), "Human");
+  assert.ok(cleanSetup({ races: ["Human", "Greys"] }).races.includes("Grey"));
 });

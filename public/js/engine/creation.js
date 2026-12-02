@@ -11,7 +11,9 @@ import { dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
 import { cleanProfile, newNetwork } from "./network.js";
 
-export const RACES = ["Human", "Xithx", "Nordic Flaxen", "Draco Prime", "Greys"];
+export const RACES = ["Human", "Xithx", "Nordic Flaxen", "Draco Prime", "Grey"];
+// Jason, 2026-12-01: the race "Greys" is now "Grey". Older saves are renamed when they load.
+export const raceName = (race) => (race === "Greys" ? "Grey" : race);
 // Xithx are NPCs only (Jason, 2026-11-30: "maybe they should simply be an
 // unplayable race" ... "yes, and yes"): fewer than ten are on Earth, so
 // players choose from the other four; the GM can still make Xithx NPCs. A
@@ -25,7 +27,7 @@ export const RACE_TEXT = {
   Human: "Most of Earth, and the people every system was built around. Humanity made secret contact with alien visitors in the 1970s, but the public only found out decades later, after a long fight over the records. Now aliens are part of ordinary life: your doctor, your landlord or your neighbour might be one. Most humans care more about whether a shop takes their insurance. A few still insist the whole thing is propaganda.",
   "Nordic Flaxen": "The most visible of Earth's alien peoples. Flaxen mostly look human and live openly among humans, and many were born and raised right here, with the local accent to prove it. Being Flaxen says nothing about where your loyalties lie. Anyone who tries to guess a Flaxen's side from the name alone usually guesses wrong.",
   "Draco Prime": "More common than anyone admits, and almost never seen. The Prime once moved among government leaders, back when governments held real power. Now they're found among the corporate elite, often wearing the face of someone important, and they rarely show their true forms. Humanity's welfare seems to matter to them only by accident. What they want in the end, nobody knows.",
-  Greys: "A biologically engineered people. Some Greys seem to have souls, while others act more like drones. They generally care about humanity's survival and growth, but they rarely step in, unless another alien people threatens to harm or rule humans. The Greys have made larger forms too: the Tall Greys, whose white-skinned members are called Tall Whites. Some of their creations look completely human.",
+  Grey: "A biologically engineered people. Some Greys seem to have souls, while others act more like drones. They generally care about humanity's survival and growth, but they rarely step in, unless another alien people threatens to harm or rule humans. The Greys have made larger forms too: the Tall Greys, whose white-skinned members are called Tall Whites. Some of their creations look completely human.",
 };
 // Classes (Jason, 2026-11-28: "I'd like the Classes to be changed to the ones
 // mentioned in the txt files"): the 12 concepts Jason singled out or brought
