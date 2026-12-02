@@ -137,13 +137,13 @@ function drawTerm(changed, prevKeyed) {
   // The logo keeps building across redraws of the menu
   const logoSlot = root.querySelector(".logo-slot");
   if (logoSlot) logoSlot.replaceWith(changed || !ui.logoCv ? (ui.logoCv = logoCanvas()) : ui.logoCv);
-  // Jason, 2026-12-02: the 26 Letter Publishing mark starts forming 5 seconds after the main menu
-  // appears, once per page load (left before then: the next visit to the menu waits its 5 seconds).
+  // Jason, 2026-12-02: the 26 Letter Publishing mark starts forming 13 seconds after the main menu
+  // appears (5, then 8 more), once per page load (left before then: the next visit waits again).
   if (ui.screen === "title" && !ui.sigTimer) {
     ui.sigTimer = setTimeout(() => {
       if (ui.screen === "title" && document.body.classList.contains("term")) formSignature();
       else ui.sigTimer = null;
-    }, 5000);
+    }, 13000);
   }
   // The race step: hold the space of the longest description so nothing moves
   const area = root.querySelector("[data-race-area]");

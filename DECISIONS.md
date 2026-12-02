@@ -4081,3 +4081,8 @@ Jason's two new Abilities, built at "#commit". Balls add up across sources.
   offered; the GM's computer does the draw. Balls: CHA 4: 1 · 5: 2 · 6: 4 · 7: 8 (Jason raised the
   start from CHA 3); Persuade 1: 1 · 2: 2 · 3: 4; Gambling 1: 1 · 2: 2 · 3: 4.
 - Gambling now feeds Practice Roll, Jidōhanbaiki, Rarity Detector and One Free Reroll.
+
+## 2026-12-02 — Signature: bigger, centred, later
+Jason: the 26 Letter Publishing logo was "too small to read. enlarge it, bring it up a bit center it,
+and delay it appearing by 8 more seconds." Now 170 px wide (130 px on phones), centred along the bottom,
+raised to 9% of the screen height (7% on phones), and it starts forming 13 s after the menu appears.
