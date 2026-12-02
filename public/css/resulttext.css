@@ -36,11 +36,16 @@
 @keyframes rt-win {
   0%   { transform: translate(0, 6vh) rotate(-16deg) scale(.2); opacity: 0; }
   10%  { transform: translate(0, -1vh) rotate(-11deg) scale(1.15); opacity: 1; }
-  18%  { transform: translate(0, 0) rotate(-8deg) scale(1); }
-  40%  { transform: translate(2vw, -3vh) rotate(-2deg) scale(1); opacity: 1; animation-timing-function: ease-in; }
+  18%  { transform: translate(0, 0) rotate(0deg) scale(1); }
+  40%  { transform: translate(2vw, -3vh) rotate(4deg) scale(1); opacity: 1; animation-timing-function: ease-in; }
   85%  { opacity: 0; }
   100% { transform: translate(18vw, -32vh) rotate(14deg) scale(1); opacity: 0; }
 }
+
+/* Success: as it settles level, a faint copy swells out from the center and fades */
+.rt-ghost { grid-area: 1 / 1; display: grid; place-items: center; z-index: 1; }
+.rt.win .rt-ghost .rt-word { color: transparent; opacity: 0; animation: rt-ghost .7s ease-out .27s both; }
+@keyframes rt-ghost { 0% { transform: scale(1); opacity: .4; } 100% { transform: scale(2.3); opacity: 0; } }
 /* CRITICAL SUCCESS (1.35 s): pops up (grow 1), grows once more, then turns and floats off toward the top right */
 @keyframes rt-crit-win {
   0%   { transform: translate(0, 6vh) rotate(-16deg) scale(.2); opacity: 0; }

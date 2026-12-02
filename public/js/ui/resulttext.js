@@ -135,7 +135,8 @@ export function showResultText(kind) {
   const word = WORDS[kind];
   const echoes = [[0.55, 0.04], [0.36, 0.08], [0.2, 0.12], [0.1, 0.16]]
     .map(([o, d]) => `<div class="rt-copy echo" aria-hidden="true" style="opacity:${o};--delay:${d}s"><div class="rt-word"><span class="rt-in">${word}</span></div></div>`).join("");
-  layer.innerHTML = `${echoes}<div class="rt-copy lead"><div class="rt-word"><span class="rt-in">${word}</span></div></div>${sparks}`;
+  const ghost = kind === "win" ? `<div class="rt-ghost" aria-hidden="true"><div class="rt-word"><span class="rt-in">${word}</span></div></div>` : "";
+    layer.innerHTML = `${echoes}${ghost}<div class="rt-copy lead"><div class="rt-word"><span class="rt-in">${word}</span></div></div>${sparks}`;
   document.body.append(layer);
   timer = setTimeout(() => { layer?.remove(); layer = null; }, (len + 0.25) * 1000);
 }
