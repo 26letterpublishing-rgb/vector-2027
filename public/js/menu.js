@@ -3,7 +3,7 @@
 import { RACE_TEXT, PLAYABLE_RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily, cleanBirthday, randomBirthday, createCharacter, newbieSkills } from "./engine/creation.js";
 import { openModal, showAttributeCard, createPlayerPopups } from "./ui/playerui.js";
 import { sound } from "./ui/sound.js";
-import { startBackground, startAmbience, typeScreen, retype, clearScreen, logoCanvas, statusHTML, startLiveScores, chooseTick, countAnswer, swell, tink, formSignature, showSignature } from "./ui/terminal.js";
+import { startBackground, startAmbience, typeScreen, retype, clearScreen, logoCanvas, statusHTML, startLiveScores, chooseTick, countAnswer, swell, tink, formSignature, showSignature, resetSignature } from "./ui/terminal.js";
 import { ALL_SKILLS, ATTRIBUTE_NAMES } from "./engine/config.js";
 import { LobbyHost, LobbyGuest, roomExists } from "./net/lobby.js";
 import { lanInfo, joinOrigins, sameWifiNote } from "./net/room.js";
@@ -93,6 +93,9 @@ function render() {
   const term = termScreen();
   const screenKey = [ui.screen, ui.inSetup ? `setup${ui.setup?.page}` : ui.gm?.tab, ui.wizard.step, ui.wizard.storyPage, ui.wizard.mode, Boolean(ui.guest?.character)].join("|");
   const changed = screenKey !== ui.lastScreenKey;
+  // The signature leaves with the screen: gone as soon as the menu is left, and a fresh one on each return
+  if (changed && ui.screen === "title") resetSignature();
+  showSignature(term && ui.screen === "title");
   // A new terminal screen: what's on screen vanishes at random, a short pause, then the new one types in
   if (term && changed && ui.wasTerm && !ui.noTransition && root.querySelector(".ch.on")) {
     ui.transitioning = true;
@@ -109,7 +112,6 @@ function render() {
   const keep = active?.dataset?.keep ? { key: active.dataset.keep, start: active.selectionStart, end: active.selectionEnd, scroll: active.scrollTop } : null;
   document.querySelectorAll("body > .qc-dock").forEach((n) => n.remove()); // the GM's Quick Check panel (gmstory.js)
   document.body.classList.toggle("term", term);
-  showSignature(term && ui.screen === "title"); // the 26 Letter Publishing mark: main menu only
   root.classList.remove("term-clearing");
   if (changed) ui.statusCache = {};
   root.innerHTML = html;
@@ -137,14 +139,6 @@ function drawTerm(changed, prevKeyed) {
   // The logo keeps building across redraws of the menu
   const logoSlot = root.querySelector(".logo-slot");
   if (logoSlot) logoSlot.replaceWith(changed || !ui.logoCv ? (ui.logoCv = logoCanvas()) : ui.logoCv);
-  // Jason, 2026-12-02: the 26 Letter Publishing mark starts forming 13 seconds after the main menu
-  // appears (5, then 8 more), once per page load (left before then: the next visit waits again).
-  if (ui.screen === "title" && !ui.sigTimer) {
-    ui.sigTimer = setTimeout(() => {
-      if (ui.screen === "title" && document.body.classList.contains("term")) formSignature();
-      else ui.sigTimer = null;
-    }, 13000);
-  }
   // The race step: hold the space of the longest description so nothing moves
   const area = root.querySelector("[data-race-area]");
   if (area) {
@@ -157,7 +151,16 @@ function drawTerm(changed, prevKeyed) {
   }
   if (changed) {
     if (ui.screen === "player" || ui.inSetup) countAnswer(); // after three answers, pages type 2 s faster
-    typeScreen(root, { slowStart: ui.screen === "title", within: ui.screen === "player" || ui.inSetup ? 6000 : 0 });
+    const typed = typeScreen(root, { slowStart: ui.screen === "title", within: ui.screen === "player" || ui.inSetup ? 6000 : 0 });
+    // Jason, 2026-12-02: the ZOMBIEMOUSE byline and the 26 Letter Publishing mark animate 3 s after the
+    // main menu has finished typing, every time the menu is reached (Back included).
+    if (ui.screen === "title") {
+      const visit = (ui.titleVisit = (ui.titleVisit || 0) + 1);
+      resetSignature();
+      Promise.resolve(typed).then(() => setTimeout(() => {
+        if (ui.titleVisit === visit && ui.screen === "title" && document.body.classList.contains("term")) formSignature();
+      }, 3000));
+    }
     startLiveScores(root);
     return;
   }

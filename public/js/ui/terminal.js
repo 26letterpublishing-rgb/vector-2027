@@ -364,6 +364,9 @@ function glitchZombiemouse(el) {
   setTimeout(burst, rand(1500, 4000));
 }
 
+// A new visit to the main menu: the signature starts over (it animates again after the menu types).
+export function resetSignature() { sig?.remove(); sig = null; sigFormed = false; }
+
 export function formSignature() {
   if (sigFormed) return;
   sigFormed = true;
@@ -385,6 +388,7 @@ export function formSignature() {
       at(i);
       list[i].classList.remove("cur"); list[i].classList.add("on");
       if (list[i + 1]) list[i + 1].classList.add("cur");
+      if (!el.isConnected) return; // the menu was left and came back: a new signature takes over
       if (!list[i].classList.contains("sp") && !el.hidden) tink();
       await sleep(rand(55, 130) * rand(0.6, 1.4));
     }
@@ -395,7 +399,7 @@ export function formSignature() {
     await sleep(450);
     const half = Math.floor(name.length / 2);
     await typeLine(name, (i) => { if (i === half) formCells(cv, SIG_MARK.length, cells, { pal: SIG_PAL, late: [3000, 6500] }); });
-    glitchZombiemouse(el);
+    if (el.isConnected) glitchZombiemouse(el);
   })();
 }
 

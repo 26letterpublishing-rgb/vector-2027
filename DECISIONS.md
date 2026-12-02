@@ -4094,3 +4094,7 @@ raised to 9% of the screen height (7% on phones), and it starts forming 13 s aft
 - Jason: "ZOMBIEMOUSE" letters "randomly glitch on occasion". Once the signature has formed, every
   2.5–7 s* one to three of its letters flicker through random glyphs for about a quarter second, then
   settle back. "A GAME BY" and LETTERPUBLISHING stay still; none of it with reduced motion*.
+- Jason: "wait 3 seconds after the main menu loads and all text is typed out before the Zombiemouse + logo
+  animate. if the main menu is returned to (via back button) keep this rule." The signature now starts 3 s
+  after the menu's text finishes typing (replacing the fixed 13 s), on every visit. Leaving the menu removes
+  it at once*, and each return builds it fresh from nothing.
