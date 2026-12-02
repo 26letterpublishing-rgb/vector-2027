@@ -104,6 +104,8 @@
 /* Criticals grow up to 1.5x, so their letters start a bit smaller to stay on a phone screen */
 .rt.crit-win .px-word, .rt.crit-lose .px-word { --px: clamp(5px, 1.6vw, 13px); }
 .rt.crit-win .px-word.px-small, .rt.crit-lose .px-word.px-small { --px: clamp(4px, 1.05vw, 9px); }
+/* Critical failure: FAILURE as big as CRITICAL, so it reads while it spins (Jason) */
+.rt.crit-lose .px-word.px-small { --px: clamp(5px, 1.6vw, 13px); }
 .px-fill { fill: rgb(var(--c) / .15); }
 .px-edge { stroke: rgb(var(--c)); stroke-width: 3px; stroke-linecap: square; vector-effect: non-scaling-stroke; fill: none; }
 .rt-copy.echo .px-fill, .rt-ghost .px-fill { fill: transparent; }
