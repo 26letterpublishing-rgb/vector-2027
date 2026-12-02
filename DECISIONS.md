@@ -3936,6 +3936,11 @@ full notes in `03 Other Resources/Music/music-rules.md`). Claude Code's calls ar
 ## 2026-12-01 — Two notes from Jason
 - **No "Escape the Network" tagline** ("the players aren't actually trying to escape anything"). It's gone
   from the new menu preview. The cover image (assets/cover.jpg) still has it painted in.
-- **The Vector Score counts up instead of down** (only the direction of the numbers changes; everything
-  works the same). Red glitchiness comes near 100% instead of 0%. Jason said the start becomes 45%;
-  waiting on two answers before building (a pure flip makes 65% → 35%; scores below 0% today would go above 100%).
+- **The Vector Score counts up instead of down** (Jason: "literally the only thing changing are the
+  direction of the numbers"). A pure flip, every number is 100 minus the old one: start **35%** (Jason chose
+  the pure flip over 45%); gibberish from 50% (all five lines by 70%); meters above 75%; true ratings from 82%;
+  plain words at 90%+; red and glitchy toward 100%; anomaly ("Vector") above 60%; each session +3–5%. *The range
+  is 0% to 200% (it was −100% to 100%). *Saved characters and campaign files are turned around once on load.
+  *Wording that described the direction was flipped to match: the profile says "The Network fails to predict
+  your outcomes 35% of the time. Most civilians sit at 5–15%", and backstory options say the score "jumped" or
+  "spiked" instead of "dropped", "tanked" or "crashed".

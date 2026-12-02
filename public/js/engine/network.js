@@ -1,17 +1,20 @@
 // The Network Profile (The Network Deep Dive r11262026, "NETWORK STATS/
 // DESCRIPTION UPDATE 11-26-2026", plus Jason's answers on 2026-11-28).
 //
-// Vector Score: how well the Network can predict a character. PCs start at
-// 65%; civilians sit at 85-95%; below 40% a character is an anomaly ("Vector").
-// The GM lowers it 3-5% each session. As it falls the profile glitches, and
-// the hidden influence ratings "bleed through":
-//   50% and up   ratings hidden
-//   50% → 30%    lines of moving gibberish appear one by one (all five by 30%)
-//   below 25%    the five meters show; their meaning is glitchy and encoded,
-//                decoding and calming down as the score falls
-//   6% and below meters plus the meaning in plain words, no glitches
-// (Jason, 2026-11-28: meters from about 25%, clean by about 6%, and a much
-// more gradual change from 65% to 0%.)
+// Vector Score. It COUNTS UP (Jason, 2026-12-01: "literally the only thing changing
+// is the direction of the numbers"): every number below is 100 minus the old one.
+// PCs start at 35%; civilians sit at 5-15%; above 60% a character is an anomaly
+// ("Vector"). The GM raises it 3-5% each session. As it rises the profile glitches,
+// and the hidden influence ratings "bleed through":
+//   50% and below  ratings hidden
+//   50% → 70%      lines of moving gibberish appear one by one (all five by 70%)
+//   above 75%      the five meters show; their meaning is glitchy and encoded,
+//                  decoding and calming down as the score rises
+//   90% and up     meters plus the meaning in plain words, no glitches
+// The range is 0% to 200% (it used to run from 100% down to -100%).
+// Inside this file the rules still run on the old, counting-down numbers:
+// each function turns the score around first (down = 100 - score), so they
+// behave exactly as before.
 // The ratings (0 = no influence, 10 = one or more Networks actively sabotaging
 // that part of your life) are set by the GM in secret. Elimination is a secret
 // sixth rating set only by black-market Networks: it bleeds through only if
@@ -20,16 +23,20 @@
 // Black-box rule: never show a Network's objective or plan. These ratings are
 // what the Network does to *you*, which the player may learn.
 
-export const DEFAULT_VECTOR_SCORE = 65;
-export const SCORE_MIN = -100;
-export const SCORE_MAX = 100;
-export const ANOMALY_BELOW = 40;    // an anomaly, a "Vector"
-export const GIBBERISH_FROM = 50;   // unreadable data lines appear one by one...
-export const GIBBERISH_FULL = 30;   // ...until all five show (Jason, 2026-11-28)
-export const SLIDERS_BELOW = 25;    // the meters appear (Jason: around 25%)
-export const CLEAR_AT = 10;         // influence text fully readable, no glitches (Jason, 2026-11-30: "by 10%"; was 6%)
-export const TRUE_VALUES_AT = 18;   // the meters show random levels until here, then the true ratings (Jason, 2026-11-30)
-export const SESSION_DROP = [3, 5]; // % lost each session
+// The numbers players and the GM see (counting up)
+export const DEFAULT_VECTOR_SCORE = 35;
+export const SCORE_MIN = 0;
+export const SCORE_MAX = 200;
+export const ANOMALY_ABOVE = 60;    // an anomaly, a "Vector"
+export const GIBBERISH_FROM = 50;   // unreadable data lines appear one by one above this...
+export const GIBBERISH_FULL = 70;   // ...until all five show (Jason, 2026-11-28)
+export const SLIDERS_FROM = 75;     // the meters appear above this (Jason: around 75%)
+export const CLEAR_AT = 90;         // influence text fully readable, no glitches, from here up (Jason, 2026-11-30)
+export const TRUE_VALUES_AT = 82;   // the meters show random levels below here, then the true ratings (Jason, 2026-11-30)
+export const SESSION_RISE = [3, 5]; // % gained each session
+// The old, counting-down numbers the rules below were written in
+const down = (score) => 100 - score;
+const OLD = { GIBBERISH_FROM: 50, GIBBERISH_FULL: 30, SLIDERS_BELOW: 25, CLEAR_AT: 10 };
 
 export const NETWORK_STATS = [
   { key: "finance", short: "F", label: "Finance" },
@@ -110,27 +117,30 @@ export function rng(seed) {
 }
 
 // ---------------------------------------------------- reveal and styling ---
-export function revealStage(score) {
-  if (score <= CLEAR_AT) return "plain";
-  if (score < SLIDERS_BELOW) return "sliders";
-  if (score < GIBBERISH_FROM) return "gibberish";
+export function revealStage(up) {
+  const score = down(up);
+  if (score <= OLD.CLEAR_AT) return "plain";
+  if (score < OLD.SLIDERS_BELOW) return "sliders";
+  if (score < OLD.GIBBERISH_FROM) return "gibberish";
   return "hidden";
 }
 
-// How many unreadable-data lines show: the first just below 50%, then one
-// more every 5%, all five at 30%.
-export function gibberishLines(score) {
-  if (score >= GIBBERISH_FROM) return 0;
-  const step = (GIBBERISH_FROM - GIBBERISH_FULL) / (NETWORK_STATS.length - 1);
-  return Math.min(NETWORK_STATS.length, Math.floor((GIBBERISH_FROM - score) / step) + 1);
+// How many unreadable-data lines show: the first just above 50%, then one
+// more every 5%, all five at 70%.
+export function gibberishLines(up) {
+  const score = down(up);
+  if (score >= OLD.GIBBERISH_FROM) return 0;
+  const step = (OLD.GIBBERISH_FROM - OLD.GIBBERISH_FULL) / (NETWORK_STATS.length - 1);
+  return Math.min(NETWORK_STATS.length, Math.floor((OLD.GIBBERISH_FROM - score) / step) + 1);
 }
 
-// How much of an encoded meaning reads as plain words: none at 25%, rising
-// steadily to all of it at 10%.
-export function decodeFraction(score) {
-  if (score <= CLEAR_AT) return 1;
-  if (score >= SLIDERS_BELOW) return 0;
-  return (SLIDERS_BELOW - score) / (SLIDERS_BELOW - CLEAR_AT);
+// How much of an encoded meaning reads as plain words: none at 75%, rising
+// steadily to all of it at 90%.
+export function decodeFraction(up) {
+  const score = down(up);
+  if (score <= OLD.CLEAR_AT) return 1;
+  if (score >= OLD.SLIDERS_BELOW) return 0;
+  return (OLD.SLIDERS_BELOW - score) / (OLD.SLIDERS_BELOW - OLD.CLEAR_AT);
 }
 
 const mix = (a, b, t) => {
@@ -143,49 +153,54 @@ const clamp01 = (v) => Math.max(0, Math.min(1, v));
 export const inkColor = (degrade) => mix("#4ade80", "#ff5fd2", clamp01(degrade));
 
 // How glitchy the main profile is (name, ID fields, score number), 0-1.
-// Jason, 2026-11-28: at 59% glitches are rare, about one quick glitch every
-// 30 seconds, building slowly to the 35% level; below 35% it keeps growing
-// steadily. The profile has 12 glitchable pieces, each checked every 0.11 s
+// Jason, 2026-11-28: at 41% glitches are rare, about one quick glitch every
+// 30 seconds, building slowly to the 65% level; above 65% it keeps growing
+// steadily. (Written below in the old numbers: 59% and 35%.) The profile has 12 glitchable pieces, each checked every 0.11 s
 // with a chance of level × 0.3, so a level of 0.00102 is ~1 glitch per 30 s.
-export const GLITCH_START = 59;
+export const GLITCH_START = 41; // counting up
+const OLD_GLITCH_START = 59;
 const GLITCH_AT_35 = 10 / 55;
 const GLITCH_AT_59 = (1 / 30) * 0.11 / (12 * 0.3);
-export function profileGlitch(score) {
-  if (score > GLITCH_START) return 0;
+export function profileGlitch(up) {
+  const score = down(up);
+  if (score > OLD_GLITCH_START) return 0;
   if (score >= 35) {
     // Grows by the same factor every point, so the build-up feels even.
-    return GLITCH_AT_59 * (GLITCH_AT_35 / GLITCH_AT_59) ** ((GLITCH_START - score) / (GLITCH_START - 35));
+    return GLITCH_AT_59 * (GLITCH_AT_35 / GLITCH_AT_59) ** ((OLD_GLITCH_START - score) / (OLD_GLITCH_START - 35));
   }
   return clamp01((45 - score) / 55);
 }
 
-// Everything changes a little with every point, from 65% to 0% and beyond:
-//   colour    yellow (65%) → orange (40%) → red (15% and below)
-//   pulse     from 50% a slow red glow, speeding up gradually as it falls;
-//             a fast (but soft) flash only below 1%
-//   glitch    the profile's letters and numbers: from 59% (about one every
-//             30 s), building slowly to 35%, then growing steadily
-//   infGlitch the leaked influence data: full when the meters appear (25%),
-//             calming to none at 10%
-//   degrade   pink tint, 8-bit thumbprint, grid: creeps in from 25%,
-//             complete at -10%
-export function scoreLook(score) {
+// Everything changes a little with every point, from 35% to 100% and beyond:
+//   colour    yellow (35%) → orange (60%) → red (85% and above)
+//   pulse     from 50% a slow red glow, speeding up gradually as it rises;
+//             a fast (but soft) flash only above 99%
+//   glitch    the profile's letters and numbers: from 41% (about one every
+//             30 s), building slowly to 65%, then growing steadily
+//   infGlitch the leaked influence data: full when the meters appear (75%),
+//             calming to none at 90%
+//   degrade   pink tint, 8-bit thumbprint, grid: creeps in from 75%,
+//             complete at 110%
+// (The code below is in the old numbers.)
+export function scoreLook(up) {
+  const score = down(up);
   const YELLOW = "#f2c94c", ORANGE = "#fb923c", RED = "#ff3b3b";
   const color = score >= 65 ? YELLOW : score >= 40 ? mix(YELLOW, ORANGE, (65 - score) / 25) : score > 15 ? mix(ORANGE, RED, (40 - score) / 25) : RED;
   let pulse = 0; // seconds per beat; 0 = steady
   if (score < 50) pulse = score < 1 ? 0.5 : 0.9 + ((score - 1) / 49) * 2.3;
-  const glitch = profileGlitch(score);
-  const infGlitch = score < SLIDERS_BELOW ? clamp01((score - CLEAR_AT) / (SLIDERS_BELOW - CLEAR_AT)) : 0;
-  const degrade = score < SLIDERS_BELOW ? clamp01((SLIDERS_BELOW - score) / 35) : 0;
+  const glitch = profileGlitch(up);
+  const infGlitch = score < OLD.SLIDERS_BELOW ? clamp01((score - OLD.CLEAR_AT) / (OLD.SLIDERS_BELOW - OLD.CLEAR_AT)) : 0;
+  const degrade = score < OLD.SLIDERS_BELOW ? clamp01((OLD.SLIDERS_BELOW - score) / 35) : 0;
   return { color, pulse, glitch, infGlitch, degrade, flashing: score < 1 };
 }
 
-// How readable the meters' text is (labels and meanings): 0 at 25% (every
-// character scrambled), 1 at 10% (Jason, 2026-11-30).
-export function textClarity(score) {
-  if (score <= CLEAR_AT) return 1;
-  if (score >= SLIDERS_BELOW) return 0;
-  return (SLIDERS_BELOW - score) / (SLIDERS_BELOW - CLEAR_AT);
+// How readable the meters' text is (labels and meanings): 0 at 75% (every
+// character scrambled), 1 at 90% (Jason, 2026-11-30).
+export function textClarity(up) {
+  const score = down(up);
+  if (score <= OLD.CLEAR_AT) return 1;
+  if (score >= OLD.SLIDERS_BELOW) return 0;
+  return (OLD.SLIDERS_BELOW - score) / (OLD.SLIDERS_BELOW - OLD.CLEAR_AT);
 }
 // Characters that look like the real ones ("similar characters").
 const LOOKALIKE = {
@@ -290,11 +305,20 @@ export function creditBand(score) {
 export function newNetwork() {
   return {
     vectorScore: DEFAULT_VECTOR_SCORE,
+    scoreUp: true, // counting up (see the top of this file)
     ratings: Object.fromEntries(NETWORK_STATS.map((s) => [s.key, 0])),
     elimination: 0,
     creditScore: CREDIT_START,
     creditChange: 0,
   };
+}
+
+// Saved characters from before the flip (no scoreUp mark): turn their score around once.
+export function upgradeNetwork(network) {
+  if (!network || network.scoreUp) return network;
+  if (network.vectorScore != null) network.vectorScore = clampScore(100 - Number(network.vectorScore));
+  network.scoreUp = true;
+  return network;
 }
 
 export function clampScore(v) {
@@ -304,21 +328,21 @@ export function clampRating(v) {
   return Math.max(0, Math.min(10, Math.round(Number(v) || 0)));
 }
 
-// The GM's session tick: every PC's Vector Score drops 3-5%.
-export function sessionDrop(network, random = Math.random) {
-  const [lo, hi] = SESSION_DROP;
-  const drop = lo + Math.floor(random() * (hi - lo + 1));
-  network.vectorScore = clampScore(network.vectorScore - drop);
-  return drop;
+// The GM's session tick: every PC's Vector Score rises 3-5%.
+export function sessionRise(network, random = Math.random) {
+  const [lo, hi] = SESSION_RISE;
+  const rise = lo + Math.floor(random() * (hi - lo + 1));
+  network.vectorScore = clampScore(network.vectorScore + rise);
+  return rise;
 }
 
 // What a player's device is sent: hidden ratings stay on the GM's computer
-// until the meters appear (below 25%), and Elimination only once it's set.
+// until the meters appear (above 75%), and Elimination only once it's set.
 export function playerNetworkView(network) {
   if (!network) return network;
   // The Credit Score is the character's own (it's on file, not secret).
   const view = { vectorScore: network.vectorScore, creditScore: network.creditScore ?? CREDIT_START, creditChange: network.creditChange || 0 };
-  if (network.vectorScore < SLIDERS_BELOW) {
+  if (network.vectorScore > SLIDERS_FROM) {
     view.ratings = { ...network.ratings };
     if (network.elimination > 0) view.elimination = network.elimination;
   }

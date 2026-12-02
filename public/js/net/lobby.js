@@ -44,7 +44,7 @@ export const REQUEST_ACTIONS = {
     approve: (host, playerId, request) => host.rest(request.hours),
   },
 };
-import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRating, sessionDrop, playerNetworkView, CREDIT_START, clampCredit, creditTick } from "../engine/network.js";
+import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRating, sessionRise, upgradeNetwork, playerNetworkView, CREDIT_START, clampCredit, creditTick } from "../engine/network.js";
 
 // Reverence (from Spaceship Architect): a player meta-currency. Spend 2 to
 // reroll a roll. It stays off a player's sheet until the GM awards the first
@@ -440,6 +440,7 @@ export class LobbyHost {
   loadRoster() {
     this.clock = loadClock(this.code);
     try { this.characters = JSON.parse(localStorage.getItem(rosterKey(this.code)) || "{}"); } catch { this.characters = {}; }
+    for (const c of Object.values(this.characters)) if (c?.network) upgradeNetwork(c.network); // Vector Score now counts up
     // Characters made before the Network Profile existed get the defaults.
     for (const c of Object.values(this.characters)) {
       c.network ||= newNetwork();
@@ -543,7 +544,7 @@ export class LobbyHost {
     const drops = {};
     for (const c of Object.values(this.characters)) {
       c.network ||= newNetwork();
-      drops[c.name] = { drop: sessionDrop(c.network), credit: creditTick(c.network, c.karma) };
+      drops[c.name] = { drop: sessionRise(c.network), credit: creditTick(c.network, c.karma) };
       delete c.practiceRollSpent; // Practice Roll: a new session, a new cheap reroll
     }
     this.save();
@@ -594,6 +595,7 @@ export class LobbyHost {
   // players get their characters back as they (re)join with the same device.
   loadCampaign(campaign) {
     this.characters = campaign.party;
+    for (const c of Object.values(this.characters || {})) if (c?.network) upgradeNetwork(c.network);
     this.loadRequests = {};
     this.save();
     localStorage.setItem(this.milestoneKey, String(campaign.milestones));

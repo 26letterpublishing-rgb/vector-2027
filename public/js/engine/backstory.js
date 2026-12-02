@@ -26,7 +26,7 @@ const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 // giving a general description ... for players who haven't played Vector
 // before"). Shown under an answer once it's picked, or under a question.
 export const LORE = {
-  vectorScore: "Your Vector Score: how well the Network can predict what you'll do. Most people are very predictable. Employers, landlords and banks all check it, so a drop can cost you a job, a flat or a loan.",
+  vectorScore: "Your Vector Score: how often the Network fails to predict what you'll do. Most people are very predictable. Employers, landlords and banks all check it, so a rise can cost you a job, a flat or a loan.",
   network: "The Network: a social networking app that organizes small tasks to cause big impact through AI algorithms. Now almost everyone uses it, and it's how they earn Karma, the currency everyone spends.",
   karma: "Karma: the currency everyone uses. You earn it through the Network and spend it on almost everything.",
   vector: "A Vector: someone the Network can't predict well. To its algorithms, an anomaly.",
@@ -52,7 +52,7 @@ export const LOST_WHY = [
 ];
 export const lostWhyFor = (age) => LOST_WHY.filter((w) => age >= w.from);
 export const JOB_END = {
-  fired: opts([["score", "Your Vector Score dropped", "vectorScore"], ["automation", "Replaced by automation"], ["boss", "You told the boss what you really thought"], ["blame", "Something went missing and you got the blame"]]),
+  fired: opts([["score", "Your Vector Score jumped", "vectorScore"], ["automation", "Replaced by automation"], ["boss", "You told the boss what you really thought"], ["blame", "Something went missing and you got the blame"]]),
   quit: opts([["burnout", "Burned out"], ["unpaid", "The pay never came"], ["better", "Something better came along"], ["hurt", "Got hurt on the job"]]),
 };
 export const ROUGH = opts([["couch", "Couch-surfing"], ["car", "Living in your car"], ["collectors", "Collectors at the door"], ["crowd", "A bad crowd"], ["loss", "Losing someone close"], ["homeless", "Homeless"], ["survive", "I did what I had to do to survive…"]]);
@@ -151,12 +151,12 @@ export function followUps(meetup, kid, org = "") {
         choice("f1", "What did you break?", [["finger", "A finger"], ["arm", "An arm"], ["leg", "A leg"], ["ribs", "Two ribs"], ["papercut", "A papercut that got infected"]]),
         choice("f2", "Doing what?", [["roofs", "Rooftop running"], ["dare", "A dare"], ["race", "A street race"], ["climb", "Climbing something you shouldn't have"]]),
       ],
-      oddball: [choice("f1", "What do you think tanked your Vector Score?", [["post", "A joke post"], ["neighbour", "A neighbour's report"], ["name", "Someone with your name"], ["unknown", "No idea at all"]], "vectorScore")],
+      oddball: [choice("f1", "What do you think spiked your Vector Score?", [["post", "A joke post"], ["neighbour", "A neighbour's report"], ["name", "Someone with your name"], ["unknown", "No idea at all"]], "vectorScore")],
       popular: [
         typed("f1", "Your friend's name?", "The one with the sure thing"),
         choice("f2", "What was the sure thing?", [["investment", "A Karma investment", "karma"], ["startup", "A startup"], ["bet", "A \"guaranteed\" bet"]]),
       ],
-      quiet: [choice("f1", "How did you find out?", [["declined", "Your card was declined at the store"], ["collector", "A collector at your door"], ["score", "Your Vector Score crashed", "vectorScore"], ["spam", "An email in your spam folder"]])],
+      quiet: [choice("f1", "How did you find out?", [["declined", "Your card was declined at the store"], ["collector", "A collector at your door"], ["score", "Your Vector Score spiked", "vectorScore"], ["spam", "An email in your spam folder"]])],
     }[kid] || [];
     return [...first, LEASED];
   }

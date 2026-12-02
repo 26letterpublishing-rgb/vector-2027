@@ -14,6 +14,7 @@ import { ARMOR_SLOTS } from "./armor.js";
 import { abilityInfo } from "./abilities.js";
 import { CARRY_SLOTS, slotFits, RENAMED_ITEMS } from "./shop.js";
 import { NETWORK_STATS, newNetwork, cleanProfile, clampScore, clampRating, clampCredit } from "./network.js";
+// (Vector Score files from before 2026-12-01 counted down; they're turned around on load.)
 
 export const FILE_FORMAT = "vector-character";
 export const FILE_VERSION = 1;
@@ -75,7 +76,7 @@ export function cleanCharacter(raw) {
   }
   const network = newNetwork();
   if (raw.network && typeof raw.network === "object") {
-    if (raw.network.vectorScore != null) network.vectorScore = clampScore(raw.network.vectorScore);
+    if (raw.network.vectorScore != null) network.vectorScore = clampScore(raw.network.scoreUp ? raw.network.vectorScore : 100 - raw.network.vectorScore);
     for (const s of NETWORK_STATS) if (raw.network.ratings?.[s.key] != null) network.ratings[s.key] = clampRating(raw.network.ratings[s.key]);
     if (raw.network.elimination != null) network.elimination = clampRating(raw.network.elimination);
     if (raw.network.creditScore != null) network.creditScore = clampCredit(raw.network.creditScore);

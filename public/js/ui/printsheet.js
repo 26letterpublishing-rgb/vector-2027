@@ -62,7 +62,7 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
   const strShown = c.attributes?.STR?.visible;
   const spriteUrl = new URL(`assets/sprites/${encodeURIComponent(c.sprite || "Commuter")}-256x64.png`, location.href).href;
   const skills = Object.entries(c.skills || {}).filter(([, l]) => l > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  const net = playerNetworkView(c.network || { vectorScore: 65 });
+  const net = playerNetworkView(c.network || { vectorScore: 35 });
   const p = c.profile || {};
   const leaked = Boolean(net.ratings);
   const worn = wornItems(c);

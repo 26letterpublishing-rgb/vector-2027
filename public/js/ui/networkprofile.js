@@ -3,7 +3,7 @@
 // ratings bleeding through as the score falls (see engine/network.js).
 // Used by the creation wizard (ID step preview) and the sheet's Network tab.
 import {
-  NETWORK_STATS, ELIMINATION, ID_FIELDS, ANOMALY_BELOW, revealStage, scoreLook, decodeFraction,
+  NETWORK_STATS, ELIMINATION, ID_FIELDS, ANOMALY_ABOVE, DEFAULT_VECTOR_SCORE, revealStage, scoreLook, decodeFraction,
   encodeMeaning, meaningOf, junk, hashSeed, rng, inkColor, gibberishLines, CREDIT_START, creditBand, textClarity, scrambleText, TRUE_VALUES_AT,
 } from "../engine/network.js";
 import { escapeHtml } from "./history.js";
@@ -95,7 +95,7 @@ export function creditHTML(net) {
 
 // ------------------------------------------------------------- the card ---
 export function networkProfileHTML(c) {
-  const net = c.network || { vectorScore: 65 };
+  const net = c.network || { vectorScore: DEFAULT_VECTOR_SCORE };
   const score = net.vectorScore;
   const look = scoreLook(score);
   const stage = revealStage(score);
@@ -115,10 +115,10 @@ export function networkProfileHTML(c) {
     const list = [...NETWORK_STATS];
     if (net.elimination > 0) list.push(ELIMINATION);
     const decoded = decodeFraction(score);
-    // Jason, 2026-11-30: the text is unreadable at 25% and reads by 10%; the
-    // meters jump around at random until 18%, then show the true ratings.
+    // Jason, 2026-11-30: the text is unreadable at 75% and reads by 90%; the
+    // meters jump around at random until 82%, then show the true ratings.
     const clarity = textClarity(score);
-    const fake = score > TRUE_VALUES_AT;
+    const fake = score < TRUE_VALUES_AT;
     influence = list.map((s) => {
       const value = s.key === "elimination" ? net.elimination : net.ratings?.[s.key] ?? 0;
       const shown = fake ? Math.floor(Math.random() * 11) : value;
@@ -131,8 +131,9 @@ export function networkProfileHTML(c) {
         <div class="np-meaning ${clarity >= 1 && decoded >= 1 ? "plain" : ""}" data-glitch="inf">${escapeHtml(text)}</div></div>`;
     }).join("");
   }
-  const scoreCaption = score >= ANOMALY_BELOW
-    ? `The Network predicts your outcomes ${score}% of the time. Most civilians sit at 85–95%. Below 40% you are an anomaly, a <b>Vector</b>.`
+  // The score counts up (Jason, 2026-12-01): it's how often the Network gets you wrong.
+  const scoreCaption = score <= ANOMALY_ABOVE
+    ? `The Network fails to predict your outcomes ${score}% of the time. Most civilians sit at 5–15%. Above 60% you are an anomaly, a <b>Vector</b>.`
     : `<b>Anomaly.</b> The Network can no longer reliably predict you. Businesses say "Abnormal"; the street says <b>Vector</b>.`;
 
   // The thumbprint fades into its 8-bit version as the profile degrades.

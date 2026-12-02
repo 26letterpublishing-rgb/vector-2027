@@ -20,7 +20,7 @@ import { campaignFile, campaignFileName, readCampaignFile } from "./engine/campa
 import { scriptHTML, bindScript, quickCheckHTML, bindQuickCheck } from "./gmstory.js";
 import { defaultDifficulty } from "./engine/story.js";
 import { clockMs, formatPlayTime, cleanStartDate, formatGameDate, gameDate } from "./engine/playclock.js";
-import { TRUE_VALUES_AT, NETWORK_STATS, DEFAULT_VECTOR_SCORE, SCORE_MIN, SCORE_MAX, GIBBERISH_FROM, GIBBERISH_FULL, SLIDERS_BELOW, CLEAR_AT, SESSION_DROP, scoreLook, revealStage, CREDIT_START, CREDIT_RANGE, CREDIT_WOBBLE, CREDIT_DRAG_PER_POINT, CREDIT_KARMA_MAX, creditBand } from "./engine/network.js";
+import { TRUE_VALUES_AT, NETWORK_STATS, DEFAULT_VECTOR_SCORE, SCORE_MIN, SCORE_MAX, GIBBERISH_FROM, GIBBERISH_FULL, SLIDERS_FROM, CLEAR_AT, SESSION_RISE, scoreLook, revealStage, CREDIT_START, CREDIT_RANGE, CREDIT_WOBBLE, CREDIT_DRAG_PER_POINT, CREDIT_KARMA_MAX, creditBand } from "./engine/network.js";
 
 const creditChangeText = (d) => (d > 0 ? `▲${d}` : d < 0 ? `▼${-d}` : "no change");
 // Latest change as a small green up / red down arrow (Jason, 2026-11-28).
@@ -195,13 +195,13 @@ function networkHTML(ui) {
   }).join("");
   return `<div class="gm-panel">
     <section class="tool-card"><h2>Network</h2>
-      <p class="fine">Secret ratings from 0 (no influence) to 10 (one or more Networks actively sabotaging that part of their life). Players see them only as their Vector Score falls: gibberish lines appearing from ${GIBBERISH_FROM}% (all five by ${GIBBERISH_FULL}%), meters below ${SLIDERS_BELOW}% (scrambled text and random levels; true levels from ${TRUE_VALUES_AT}%), clear plain words at ${CLEAR_AT}% and below. <b>E</b> (Elimination) is set only by black-market Networks and shows up only if above 0.</p>
+      <p class="fine">Secret ratings from 0 (no influence) to 10 (one or more Networks actively sabotaging that part of their life). Players see them only as their Vector Score rises: gibberish lines appearing above ${GIBBERISH_FROM}% (all five by ${GIBBERISH_FULL}%), meters above ${SLIDERS_FROM}% (scrambled text and random levels; true levels from ${TRUE_VALUES_AT}%), clear plain words at ${CLEAR_AT}% and up. <b>E</b> (Elimination) is set only by black-market Networks and shows up only if above 0.</p>
       <div class="gm-net-wrap"><table class="gm-net-table">
         <tr><th>PC</th>${NETWORK_STATS.map((s) => `<th title="${s.label}">${s.short}:</th>`).join("")}<th title="Elimination">E:</th><th>Vector</th><th title="Credit Score">Credit</th></tr>
         ${rows}
       </table></div>
       <p class="fine"><b>Credit</b> Score (${CREDIT_RANGE[0]}–${CREDIT_RANGE[1]}, starts at ${CREDIT_START}) is on every player's profile. It moves each new session: up to ±${CREDIT_WOBBLE} by luck, −${CREDIT_DRAG_PER_POINT} for each point of F: and R:, and up to +${CREDIT_KARMA_MAX} for a big unspent Karma balance. You can also type a value.</p>
-      <button class="menu-btn primary small" type="button" data-net-session>Begin Session ${ui.host.clock.session + 1}: every PC −${SESSION_DROP[0]}–${SESSION_DROP[1]}%, Credit Scores move</button>
+      <button class="menu-btn primary small" type="button" data-net-session>Begin Session ${ui.host.clock.session + 1}: every PC +${SESSION_RISE[0]}–${SESSION_RISE[1]}%, Credit Scores move</button>
       <small class="fine">Same as Begin Session on the play clock bar above: it also starts the play clock.</small>
     </section>
   </div>`;
@@ -464,7 +464,7 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
   // Play clock (bar above the tabs) and Pass time (Prompt & Give)
   const beginSessionNow = () => {
     const next = h.clock.session + 1;
-    if (!confirm(`Begin Session ${next}? The play clock starts, every PC's Vector Score drops ${SESSION_DROP[0]}–${SESSION_DROP[1]}% and their Credit Score moves.`)) return;
+    if (!confirm(`Begin Session ${next}? The play clock starts, every PC's Vector Score rises ${SESSION_RISE[0]}–${SESSION_RISE[1]}% and their Credit Score moves.`)) return;
     const { drops } = h.beginSession();
     say(`Session ${next} begins. ${Object.entries(drops).map(([name, d]) => `${name} −${d.drop}%, credit ${creditChangeText(d.credit)}`).join(", ")}`);
   };
