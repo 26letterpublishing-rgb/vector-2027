@@ -4134,3 +4134,6 @@ Jason's notes on the intro ("If you have no questions about any of these, #commi
 - **26 Letter Publishing mark:** while it forms, the gibberish in its empty cells is patchy. Most cells
   next to the shape flicker, plus a few stray patches and specks. So the square outline doesn't show until
   it's finished*.
+- **Phone zoom:** phones zoomed in when a text box was tapped, because its text was under 16 px. On touch
+  screens every text box, number box, dropdown and message box is now at least 16 px. Jason saw the
+  before/after pictures and likes the larger fields. The name box grows wider with its text.
