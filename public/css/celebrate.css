@@ -360,7 +360,9 @@
 .tut-flash { z-index: 102; }
 .tut-welcome { position: fixed; inset: 0; z-index: 99; background: #020a05; display: grid; place-items: center; opacity: 1; transition: opacity 2.5s ease; }
 .tut-welcome.out { opacity: 0; pointer-events: none; }
-body.tut-welcoming .term-static, body.tut-welcoming .term-glyphs { z-index: 100; }
+body.tut-welcoming .term-static { z-index: 100; }
+/* No stray glitch characters behind "Welcome to Vector." (Jason, 2026-12-02) */
+body.tut-welcoming .term-glyphs { display: none; }
 .tut-welcome .term-loading { font-family: "Press Start 2P", ui-monospace, monospace; color: #4ade80; }
 .inbox-note [data-replay] { margin-top: 6px; }
 @media (prefers-reduced-motion: reduce) { .tut-arrow { animation: none; } }

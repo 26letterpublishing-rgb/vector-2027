@@ -4179,3 +4179,6 @@ Jason's notes on the intro ("If you have no questions about any of these, #commi
 ## Backstory wording varies per character (2026-12-02)
 - Jason: stock lines like "never talk about money" repeat between players; give them 1 or 2 alternatives so compared backstories don't match.
 - \* 65 stock sentences (childhood, friends, family, job endings, rough years, every campaign hook) each have the original plus two alternatives (`VARIANTS` in `engine/backstory.js`). The character's creation seed picks one per sentence, so a character's story never changes, but two characters rarely share more than a third of those lines.
+
+## No glitch characters on "Welcome to Vector." (2026-12-02)
+- Jason: get rid of the background glitch characters that pop up on the "Welcome to Vector." screen. The stray characters are hidden there; the faint static stays.
