@@ -148,13 +148,13 @@ export function showInsightCard(character, level, onDone = () => {}) {
 }
 
 // A short "how this works" tutorial, shown when something first matters.
-export function showTutorial({ key, title, text, color = "#48c8ff" }, onDone = () => {}) {
+export function showTutorial({ key, title, text, html = "", color = "#48c8ff" }, onDone = () => {}) {
   saveNote({ key, title, text });
   const { layer, close } = openModal(`
     <div class="confirm-card pop-in tutorial-card" style="--attr:${color}" role="dialog" aria-label="${escapeHtml(title)}">
       <div class="kicker">tutorial · saved to your inbox</div>
       <h2>${escapeHtml(title)}</h2>
-      ${text.split("\n").map((p) => `<p>${escapeHtml(p)}</p>`).join("")}
+      ${html || text.split("\n").map((p) => `<p>${escapeHtml(p)}</p>`).join("")}
       <div class="confirm-actions"><button class="menu-btn primary" data-ok type="button">Got it</button></div>
     </div>`, { onClose: onDone });
   layer.querySelector("[data-ok]").addEventListener("click", close);

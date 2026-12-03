@@ -995,7 +995,7 @@ function bind() {
       try { sessionStorage.setItem("vector.newChar", "1"); } catch { /* storage blocked */ }
       if (storyMode()) {
         storyProfile(w);
-        try { sessionStorage.setItem("vector.backstoryNote", "1"); sessionStorage.setItem("vector.startCards", "1"); } catch { /* storage blocked */ }
+        try { sessionStorage.setItem("vector.startCards", "1"); sessionStorage.setItem("vector.tutorial", "1"); } catch { /* storage blocked */ }
         ui.guest.create({ race: w.race, className: w.className, sprite: w.sprite, color: w.color, profile: w.profile, answers: { ...w.answers, lostAge: w.lostNever ? null : w.answers.lostAge } });
       } else ui.guest.create({ name: w.name.trim(), race: w.race, className: w.className, skills: [...w.skills], sprite: w.sprite, color: w.color, profile: w.profile || randomProfile(w.race), birthday: cleanBirthday(w.birthday) });
     } else if (what === "load") {

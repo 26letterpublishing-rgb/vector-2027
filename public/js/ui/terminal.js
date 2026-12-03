@@ -52,6 +52,13 @@ export function swell() {
   tone(t, 110, 0.7, { type: "sawtooth", to: 880, peak: 0.02 });
   tone(t + 0.66, 1760, 0.3, { type: "triangle", peak: 0.03 });
 }
+// An Attribute fading into the sheet (the first-run tutorial): a soft rising blip, higher for each one
+export function blip(i = 0) {
+  if (!ready()) return;
+  const t = sound.ctx.currentTime + 0.01, f = 520 * Math.pow(2, i / 6);
+  tone(t, f, 0.09, { type: "triangle", to: f * 1.5, peak: 0.05 });
+  tone(t + 0.08, f * 2, 0.12, { type: "sine", peak: 0.025 });
+}
 // The hum (Music volume) and the background alerts (Effects volume), once sound is on
 export function startAmbience() {
   if (humOn || !ready() || !sound.music) return;
@@ -62,14 +69,18 @@ export function startAmbience() {
   // waiting screen) and back in on return (Jason, 2026-12-01: still heard it after the opening screens).
   const fade = ctx.createGain(); fade.gain.value = 1;
   hum.connect(lp).connect(fade).connect(sound.music);
-  let lit = true;
+  // body.hum keeps it going off the terminal screens: the first-run tutorial (Jason, 2026-12-02), which
+  // ends with it fading out slowly as "Welcome to Vector" fades away.
+  let lit = true, wasHum = false;
   const follow = () => {
-    const on = document.body.classList.contains("term");
+    const hum = document.body.classList.contains("hum"), on = hum || document.body.classList.contains("term");
+    const slow = wasHum && !hum;
+    wasHum = hum;
     if (on === lit) return;
     lit = on;
     const t = ctx.currentTime;
     fade.gain.cancelScheduledValues(t); fade.gain.setValueAtTime(fade.gain.value, t);
-    fade.gain.linearRampToValueAtTime(on ? 1 : 0, t + (on ? 2 : 1.2));
+    fade.gain.linearRampToValueAtTime(on ? 1 : 0, t + (on ? 2 : slow ? 3.5 : 1.2));
   };
   new MutationObserver(follow).observe(document.body, { attributes: true, attributeFilter: ["class"] });
   follow();
@@ -380,6 +391,16 @@ export function formSignature() {
     if (still) c.tGib = c.tAng = c.tSolid = c.tOff = 0;
     cells.push(c);
   }));
+  // Patchy gibberish (Jason, 2026-12-02: the empty cells flickering all at once gave away that the mark is a
+  // square): an empty cell only flickers when it hugs the shape (most of those) or sits in a stray patch.
+  const solid = (x, y) => SIG_MARK[y]?.[x] != null && SIG_MARK[y][x] !== ".";
+  const blobs = Array.from({ length: 5 }, () => [rand(2, 22), rand(2, 22), rand(1.2, 2.6)]);
+  for (const c of cells) {
+    if (c.on) continue;
+    const hugs = [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => solid(c.x + dx, c.y + dy)));
+    const inBlob = blobs.some(([bx, by, r]) => Math.hypot(c.x - bx, c.y - by) < r);
+    if (!(hugs ? Math.random() < 0.65 : inBlob ? Math.random() < 0.7 : Math.random() < 0.06)) c.tOff = c.tGib;
+  }
   if (still) { formCells(cv, SIG_MARK.length, cells, { pal: SIG_PAL, late: [0, 0] }); chars.forEach((c) => c.classList.add("on")); return; }
   // Jason (2026-12-02): "A GAME BY ZOMBIEMOUSE" types first, then "LETTER PUBLISHING"; halfway through
   // that line the mark starts forming.
@@ -410,7 +431,7 @@ export const STATUS = {
     "> TRACE ROUTE....... SCRAMBLED", "> IDENTITY....... UNVERIFIED", "> PREDICTION ENGINE....... IDLE", "> NO ONE IS LISTENING. PROBABLY.",
     "> PACKET LOSS....... ACCEPTABLE", "> ENCRYPTION....... BORROWED", "> CAMERAS....... LOOKING ELSEWHERE", "> WELCOME BACK, ANOMALY",
     "> VECTOR SCORE......RISING", "> COMPUTATIONAL NODES......ACTIVE", "> NEURAL NETWORK.......SELF-AWARE",
-    "> 01110111 01100101 01101100 01100011 01101111 01101101 01100101", "> 007•313•5963 • 270•558•1710",
+    "> 01110111 01100101 01101100 01100011 01101111 01101101 01100101", "> 007•373•5963.......CHEAT CODE ACCEPTED", "> 270•558•1710....BEVERLY LOVES YOU.",
     "> AGENT 999054910.......ACTIVE", "> NETWORK ALGORITHM INTENTION DIALED IN"],
   host: ["> ROOM PROTOCOL....... READY", "> ALLOCATING SAFEHOUSE......", "> SWEEPING FOR BUGS....... CLEAN", "> GM CREDENTIALS....... ASSUMED",
     "> GAME MASTER ACCEPTED", "> HOST ALLOCATED", "> HOST IDENTIFIED", "> WELCOME CODEMASTER", "> CAMPAIGN CREATED"],

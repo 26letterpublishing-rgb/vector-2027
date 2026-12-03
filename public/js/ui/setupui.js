@@ -9,8 +9,10 @@ import { MONTHS } from "../engine/playclock.js";
 import { escapeHtml } from "./history.js";
 import { sound } from "./sound.js";
 
-// One question per screen (Jason, 2026-11-30: "one question, next, repeat").
-const PAGES = ["story", "races", "meetup", "org", "recruiter", "place", "date", "karma", "gear", "xp", "reverence", "review"];
+// One question per screen (Jason, 2026-11-30: "one question, next, repeat"),
+// except the starting Karma, gear, XP and Reverence, which share one screen
+// (Jason, 2026-12-02: "that section should all be one screen").
+const PAGES = ["story", "races", "meetup", "org", "recruiter", "place", "date", "start", "review"];
 const REVIEW = PAGES.length - 1;
 const usesStory = (d) => d.backstory !== "unused";
 // Pages skipped when there are no backstory questions.
@@ -47,10 +49,10 @@ function reviewRows(d) {
   }
   rows.push(["First meeting", d.location || "Not set", at("place")]);
   rows.push(["Session 1", `${fmtDate(d.date)} at ${timeLabel(d.time)}`, at("date")]);
-  rows.push(["Starting Karma", String(d.karma), at("karma")]);
-  rows.push(["Starting gear", gear.length ? gear.join(", ") : "None", at("gear")]);
-  rows.push(["Bonus XP", String(d.xp), at("xp")]);
-  rows.push(["Bonus Reverence", String(d.reverence), at("reverence")]);
+  rows.push(["Starting Karma", String(d.karma), at("start")]);
+  rows.push(["Starting gear", gear.length ? gear.join(", ") : "None", at("start")]);
+  rows.push(["Bonus XP", String(d.xp), at("start")]);
+  rows.push(["Bonus Reverence", String(d.reverence), at("start")]);
   return rows;
 }
 
@@ -107,25 +109,23 @@ export function setupHTML(ui) {
         <input data-su-date="y" type="number" min="1900" max="9999" value="${y}" aria-label="Year">
       </div>
       <div class="birthday-row"><select data-su-time aria-label="Time">${hours.map((h) => `<option value="${h}" ${d.time === h ? "selected" : ""}>${timeLabel(h)}</option>`).join("")}</select></div>`;
-  } else if (id === "karma") {
-    body = `<h1>How much Karma do characters start with?</h1>
-      <label class="field">Starting Karma<input data-su-num="karma" type="number" min="0" max="${SETUP_LIMITS.karma}" value="${d.karma}"></label>`;
-  } else if (id === "gear") {
+  } else if (id === "start") {
     const items = startingGearItems();
     const cats = [...new Set(items.map((i) => i.category))];
-    body = `<h1>What gear do characters start with?</h1>
+    body = `<h1>What do characters start with?</h1>
+      <h2>How much Karma do characters start with?</h2>
+      <label class="field">Starting Karma<input data-su-num="karma" type="number" min="0" max="${SETUP_LIMITS.karma}" value="${d.karma}"></label>
+      <h2>What gear do characters start with?</h2>
       <p class="fine">Tier 1 Cart Mart items. Every new character gets one of each ticked item. None is fine too.</p>
       <div class="su-gear">${cats.map((cat) => {
         const list = items.filter((i) => i.category === cat);
         const n = list.filter((i) => d.gear.includes(i.id)).length;
         return `<details ${n ? "open" : ""}><summary>${escapeHtml(cat)}${n ? ` <b>${n} ticked</b>` : ""}</summary>${list.map((i) => `<label class="su-item"><input type="checkbox" data-su-gear="${i.id}" ${d.gear.includes(i.id) ? "checked" : ""}><span>${escapeHtml(i.name)}</span><small>${i.price} Karma</small></label>`).join("")}</details>`;
-      }).join("")}</div>`;
-  } else if (id === "xp") {
-    body = `<h1>Bonus XP at the start?</h1>
+      }).join("")}</div>
+      <h2>Bonus XP at the start?</h2>
       <p class="fine">Extra for every character. None is suggested.</p>
-      <label class="field">Bonus XP<input data-su-num="xp" type="number" min="0" max="${SETUP_LIMITS.xp}" value="${d.xp}"></label>`;
-  } else if (id === "reverence") {
-    body = `<h1>Bonus Reverence at the start?</h1>
+      <label class="field">Bonus XP<input data-su-num="xp" type="number" min="0" max="${SETUP_LIMITS.xp}" value="${d.xp}"></label>
+      <h2>Bonus Reverence at the start?</h2>
       <p class="fine">Extra for every character, up to ${SETUP_LIMITS.reverence}. None is suggested.</p>
       <label class="field">Bonus Reverence<input data-su-num="reverence" type="number" min="0" max="${SETUP_LIMITS.reverence}" value="${d.reverence}"></label>`;
   } else {

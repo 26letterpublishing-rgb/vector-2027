@@ -59,7 +59,7 @@ import { EXPLORE_KARMA, droneArrived, fightEquip, refreshEquipment } from "./fig
 import { syncAnimTab } from "./fight/animtab.js";
 import { DEMO_HEXES, DEMO_HEX_R } from "./fight/vitals.js";
 import { maybeStartTutorial } from "./fight/tutorial.js";
-import { fightReveal, queueStartingCards, checkRevealedAttributes, celebratePurchase, checkActionUnlocks, checkAiming, checkExertion, checkInsight, checkMilestones, checkReverence, checkTutorials, queueCard, renderInbox, runCardQueue, teach } from "./fight/cards.js";
+import { checkThresholdTutorial, fightReveal, queueStartingCards, checkRevealedAttributes, celebratePurchase, checkActionUnlocks, checkAiming, checkExertion, checkInsight, checkMilestones, checkReverence, checkTutorials, queueCard, renderInbox, runCardQueue, teach } from "./fight/cards.js";
 
 
 // Identity colours (colour / dark tint) from the Visual Design handoff.
@@ -1789,6 +1789,7 @@ export function openSheet(tab) {
   cabinet.classList.add("open");
   $("scrim").classList.add("on");
   renderSheet();
+  if (tab === "vitals" && guest && lobbyClient?.character) checkThresholdTutorial(lobbyClient.character);
 }
 function closePopovers() {
   for (const id of ["settingsPanel", "inboxPanel"]) $(id).classList.remove("open");
@@ -2300,10 +2301,7 @@ async function startGuest(name) {
         setTimeout(() => {
           app.holdCards = false;
           if (cards) queueStartingCards(c0);
-          if (c0.backstory) queueCard((done) => {
-            showNotice("Your backstory", "Your backstory is saved on your Network Profile (your sheet's Network tab). You can change or add to it any time.", "#4ade80", "Welcome");
-            const wait = setInterval(() => { if (!document.querySelector(".modal-layer")) { clearInterval(wait); done(); } }, 300);
-          });
+          // (The "Your backstory" popup is gone: Jason, 2026-12-02.)
           runCardQueue();
         }, 1000);
       }

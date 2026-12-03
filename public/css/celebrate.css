@@ -348,9 +348,18 @@
 .tut-next { background: #ffcf42; color: #1a1202; border: 0; padding: 6px 14px; margin-left: auto; }
 /* "Something new!" sits above the tutorial while it's the step */
 .tap-to-open { z-index: 95; }
-.tut-welcome { position: fixed; inset: 0; z-index: 99; background: #000; display: grid; place-items: center; opacity: 0; transition: opacity .9s ease; }
-.tut-welcome.on { opacity: 1; }
-.tut-welcome-text { font-family: "Press Start 2P", ui-monospace, monospace; font-size: 12px; letter-spacing: .06em; color: #4ade80; text-shadow: 0 0 10px rgba(74, 222, 128, .5); min-height: 1.5em; }
+/* The tutorial notes type in (fight/tutorial.js typeNote): each letter holds its space */
+.tut-note .tch { visibility: hidden; }
+.tut-note .tch.on { visibility: visible; }
+/* The colour circle from character creation (menu.css .swatch.on) */
+.tut-swatch { display: inline-block; width: 22px; height: 22px; vertical-align: -6px; margin: 0 2px; border-radius: 50%; background: var(--c);
+  border: 2px solid #fff; box-shadow: inset 0 0 0 3px #08120d, 0 0 12px var(--c); }
+/* "Welcome to Vector": the Network screen (terminal.css) over everything, then a slow fade to the home screen */
+.tut-flash { z-index: 102; }
+.tut-welcome { position: fixed; inset: 0; z-index: 99; background: #020a05; display: grid; place-items: center; opacity: 1; transition: opacity 2.5s ease; }
+.tut-welcome.out { opacity: 0; pointer-events: none; }
+body.tut-welcoming .term-static, body.tut-welcoming .term-glyphs { z-index: 100; }
+.tut-welcome .term-loading { font-family: "Press Start 2P", ui-monospace, monospace; color: #4ade80; }
 .inbox-note [data-replay] { margin-top: 6px; }
 @media (prefers-reduced-motion: reduce) { .tut-arrow { animation: none; } }
 
@@ -374,3 +383,10 @@ body.reduced .ability-rarity.r-rare span { animation: none; }
 }
 /* One Free Reroll */
 .milestone-reroll { display: block; margin: 12px auto 0; font-size: 14px; padding: 8px 18px; }
+
+/* The Threshold card's pictures of the HP marks (fight/cards.js thresholdHTML) */
+.tutorial-card .tut-hit { display: grid; grid-template-columns: 1fr; gap: 3px; margin: 6px 0; padding: 6px 8px; border-radius: 8px; background: rgba(255, 255, 255, .05); text-align: left; }
+.tutorial-card .tut-hit small { opacity: .8; }
+.tutorial-card .tut-marks { display: grid; gap: 2px; }
+.tutorial-card .tut-marks > span { display: flex; gap: 2px; }
+.tutorial-card svg.mark-icon { vertical-align: -3px; }

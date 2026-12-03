@@ -149,7 +149,7 @@ export function followUps(meetup, kid, org = "") {
     const first = {
       adventuresome: [
         choice("f1", "What did you break?", [["finger", "A finger"], ["arm", "An arm"], ["leg", "A leg"], ["ribs", "Two ribs"], ["papercut", "A papercut that got infected"]]),
-        choice("f2", "Doing what?", [["roofs", "Rooftop running"], ["dare", "A dare"], ["race", "A street race"], ["climb", "Climbing something you shouldn't have"]]),
+        choice("f2", "Doing what?", [["roofs", "Rooftop running"], ["dare", "A dare"], ["race", "A street race"], ["climb", "Climbing something you shouldn't have"], ["mundane", "While doing something mundane"]]),
       ],
       oddball: [choice("f1", "What do you think spiked your Vector Score?", [["post", "A joke post"], ["neighbour", "A neighbour's report"], ["name", "Someone with your name"], ["unknown", "No idea at all"]], "vectorScore")],
       popular: [
@@ -401,9 +401,11 @@ function howText(a, setup) {
     if (k === "adventuresome") {
       const broke = { finger: "broke a finger", arm: "broke your arm", leg: "broke your leg", ribs: "cracked two ribs" }[a.f1];
       const doing = { roofs: "running rooftops", dare: "a dare", race: "a street race", climb: "climbing something you shouldn't have" }[a.f2] || "something stupid";
+      // "While doing something mundane" (Jason, 2026-12-02): an answer that fits a papercut too
+      const during = a.f2 === "mundane" ? "while doing something mundane" : `during ${doing}`;
       const first = a.f1 === "papercut"
-        ? `On ${at(7, 0, 1)}, you went to a doctor about a nasty papercut you got during ${doing}. In and out, a bill for 63 Karma, attached to a brand-new credit card you never asked for. No biggie. You'd pay it that night.`
-        : `On ${at(7, 0, 1)}, you ${broke || "got hurt"} during ${doing}. LifeLease patched you up in twenty minutes and sent you home with a bill for 285 Karma, attached to a brand-new credit card you never asked for. No biggie. You'd pay it that night.`;
+        ? `On ${at(7, 0, 1)}, you went to a doctor about a nasty papercut you got ${during}. In and out, a bill for 63 Karma, attached to a brand-new credit card you never asked for. No biggie. You'd pay it that night.`
+        : `On ${at(7, 0, 1)}, you ${broke || "got hurt"} ${during}. LifeLease patched you up in twenty minutes and sent you home with a bill for 285 Karma, attached to a brand-new credit card you never asked for. No biggie. You'd pay it that night.`;
       const owed = a.f1 === "papercut" ? 74 : 315;
       start = [first,
         `Except the payment app wouldn't let you log in. Their customer line played the same four bars of music for three hours, then hung up. Two weeks later, interest had made it ${owed} Karma. So on ${at(6, 0, 2)} you drove 45 miles to their office and paid every last Karma in person. The receipt said PAID.`,

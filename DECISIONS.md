@@ -4098,3 +4098,39 @@ raised to 9% of the screen height (7% on phones), and it starts forming 13 s aft
   animate. if the main menu is returned to (via back button) keep this rule." The signature now starts 3 s
   after the menu's text finishes typing (replacing the fixed 13 s), on every visit. Leaving the menu removes
   it at once*, and each return builds it fresh from nothing.
+
+## 2026-12-02 (night) — Intro and tutorial notes
+Jason's notes on the intro ("If you have no questions about any of these, #commit and push"):
+- **GM setup:** starting Karma, gear, bonus XP and bonus Reverence are one page, "What do characters start
+  with?", with one Next (was four pages). Setup is now 8 questions with mandatory/optional backstory.
+- **Papercut:** "Doing what?" has a new answer, "While doing something mundane", which suits a papercut
+  ("...a nasty papercut you got while doing something mundane") and any of the broken bones.
+- **Tutorial (first run):**
+  - Only characters made with the backstory questions get it. Hand-built characters and ones loaded from
+    a file don't. There is no "Skip tutorial" button. A replay from the inbox can still be closed.
+  - The menu's hum keeps going through the whole tour. It starts on the first tap if sound wasn't on yet.
+  - Right after "These are your Skills", "Something new!" shows with the Stats tab still open. Once the
+    unlock cards are done, the Attributes fade into the Stats tab one at a time, each with a soft rising
+    blip*. Then the dice note, then Vitals, Abilities, Network, Equipment, the puck, Settings, the inbox and
+    any starting Abilities.
+  - Stopwatch note: "Every action has a stopwatch. Yellow is Preparation, pink is Execution. Once those two
+    phases complete you resolve your action, then pass a recovery time." Jason wrote "red", but the
+    stopwatch's Execution colour is magenta, since red is kept for game-wide pauses. So it says "pink"*.
+  - "the decision puck", not "your", and the note shows the colour circle the player picked in creation.
+  - The "Your backstory" popup is gone.
+  - The end: a flash like the intro's, then the black Network screen (static, stray glyphs) where "Welcome
+    to Vector" types out like "Loading Network..." with the typing tinks. After about 2.5 s it fades to the
+    home screen over 2.5 s while the hum fades out over 3.5 s*.
+  - The tutorial notes type themselves out, every line at once, all done within about 1.5 s*.
+  - When the dice note already explained "top two" (3+ dice), the "Your top two dice" tutorial goes
+    quietly into the inbox instead of popping up after the tour*.
+- **Threshold tutorial:** shows the next time the Vitals tab is opened while Threshold is 4 or more (not
+  during the tour). Simple words, with pictures of the real HP marks: your marks, then the marks after 1
+  damage, after Threshold damage (1 mark), after Threshold + 1 (2 marks) and after 2 × Threshold + 1
+  (3 marks), plus what a broken mark looks like. The inbox replay shows the pictures too.
+- **Status lines:** "007•313•5963 • 270•558•1710" is now two lines: "> 007•373•5963.......CHEAT CODE
+  ACCEPTED" (Jason's digits: 373, where the old line had 313) and "> 270•558•1710....BEVERLY LOVES YOU."
+  Both are in capitals like the other status lines*.
+- **26 Letter Publishing mark:** while it forms, the gibberish in its empty cells is patchy. Most cells
+  next to the shape flicker, plus a few stray patches and specks. So the square outline doesn't show until
+  it's finished*.

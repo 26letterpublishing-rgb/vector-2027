@@ -1,8 +1,11 @@
 // The first-run tutorial (Jason, 2026-12-02). Right after a new character reaches the home screen it walks
-// through each sheet tab, the decision puck, Settings and the inbox; then "Something new!" unlocks the
-// Attributes, the Character tab shows them, the dice are explained, any starting Abilities are shown, and the
-// screen fades to "Welcome to Vector". Taps are forced on the first run (only the pointed-at thing works);
-// a replay from the inbox uses Next buttons instead. "Skip tutorial" ends it at any point.
+// through the sheet. Jason's later notes (2026-12-02): right after the Skills, "Something new!" shows the
+// Attribute unlock cards with the Stats tab open, the Attributes fade into it one by one, the dice are
+// explained, then the other tabs, the decision puck, Settings, the inbox and any starting Abilities; then a
+// flash, and "Welcome to Vector" types out on the Network screen while the menu's hum (kept going all through
+// the tour) fades out. Only characters made with the backstory questions get it, and it can't be skipped.
+// Taps are forced on the first run (only the pointed-at thing works); a replay from the inbox uses Next
+// buttons instead (and can be closed). The notes type themselves out, all within about a second and a half.
 import { CONFIG, ATTRIBUTE_NAMES } from "../engine/config.js";
 import { abilityInfo } from "../engine/abilities.js";
 import { attributeDice, moveSpeed } from "../engine/rules.js";
@@ -10,6 +13,10 @@ import { diceText } from "../engine/combat.js";
 import { saveNote } from "../ui/playerui.js";
 import { $, app, lobbyClient, openSheet } from "../main.js";
 import { readSeen, runCardQueue, showSomethingNew, writeSeenKey } from "./cards.js";
+import { renderSheet } from "./sheet.js";
+import { startAmbience, startBackground, typeScreen, swell, blip, tink } from "../ui/terminal.js";
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const ORDER = ["STR", "DEX", "HTH", "WIL", "INT", "PER", "CHA", "REA"];
 const me = () => lobbyClient?.character;
@@ -37,26 +44,31 @@ function steps(replay) {
   const list = [
     { id: "char", target: tab("attributes"), text: "Your character lives here. Tap to open.", go: "tap" },
     { id: "skills", target: panel, text: (c) => `These are your Skills. Right now you have ${skillCount(c)}. Each one makes certain rolls better.`, go: "next" },
-    { id: "to-vitals", target: tab("vitals"), text: "Next, tap Vitals.", go: "tap" },
-    { id: "vitals", target: panel, go: "next", text: (c) => `This is your health: ${(c.hp?.stability ?? CONFIG.stabilityMarks) + (c.hp?.core ?? CONFIG.coreMarks)} HP. Blue ○ are your Stability. Pink ✕ are your Core.\nEach ✕ you lose gives −1 to your rolls.\nYour Move Speed is ${moveSpeed(c)}: the higher it is, the faster you cross the map.` },
-    { id: "to-abilities", target: tab("actions"), text: "Next, tap Abilities.", go: "tap" },
-    { id: "abilities", target: panel, go: "next", text: "Abilities you unlock show up here.\nEvery action has a stopwatch with three parts:\n🟡 Preparation: winding up. Once you start, you're committed.\n🟣 Execution: the action happens. Get hit now and it hurts more (×1.5 damage, −2 to Dodge).\n🟪 Recovery: resetting. Get hit now and your best die is set aside.\nBetter stats make every part shorter." },
-    { id: "to-network", target: tab("network"), text: "Next, tap Network.", go: "tap" },
-    { id: "network", target: panel, text: "This is your Network profile: everything you told the system when you were made.", go: "next" },
-    { id: "to-equipment", target: tab("equipment"), text: "Next, tap Equipment.", go: "tap" },
-    { id: "equipment", target: tab("equipment"), text: "Buy new gear here.\nTap the tab you're on to close this panel.", go: "tap", spot: panel },
-    { id: "puck", target: () => document.querySelector(".ring-wrap"), text: "This is your decision puck. In a fight, your color fills it. When it reaches the edge, it's your turn.", go: "next" },
-    { id: "settings", target: () => $("settingsBtn"), text: "Preferences and settings live here.", go: "next" },
-    { id: "inbox", target: () => $("inboxBtn"), text: "Your inbox. Reread any tutorial or send a message here.", go: "next" },
   ];
+  // The Attributes come in right here, with the Stats tab open (Jason, 2026-12-02)
   if (!replay) {
     list.push(
       { id: "new", target: () => document.querySelector(".tap-to-open"), text: "Something new! Tap to see.", go: "tap", own: true },
       { id: "cards", go: "wait" },
-      { id: "char-again", target: tab("attributes"), text: "New unlocks. Take a look.", go: "tap" },
+      { id: "attrs-in", go: "wait" },
     );
-  } else list.push({ id: "char-again", target: tab("attributes"), text: "Your Attributes live on this tab too.", go: "tap" });
-  list.push({ id: "dice", target: panel, text: diceLines, go: "next" });
+  }
+  list.push(
+    { id: "dice", target: panel, text: diceLines, go: "next" },
+    { id: "to-vitals", target: tab("vitals"), text: "Next, tap Vitals.", go: "tap" },
+    { id: "vitals", target: panel, go: "next", text: (c) => `This is your health: ${(c.hp?.stability ?? CONFIG.stabilityMarks) + (c.hp?.core ?? CONFIG.coreMarks)} HP. Blue ○ are your Stability. Pink ✕ are your Core.\nEach ✕ you lose gives −1 to your rolls.\nYour Move Speed is ${moveSpeed(c)}: the higher it is, the faster you cross the map.` },
+    { id: "to-abilities", target: tab("actions"), text: "Next, tap Abilities.", go: "tap" },
+    // Kept simple (Jason, 2026-12-02). He said "red"; the stopwatch's Execution colour is magenta (red is kept for pauses).
+    { id: "abilities", target: panel, go: "next", text: "Abilities you unlock show up here.\nEvery action has a stopwatch. Yellow is Preparation, pink is Execution. Once those two phases complete you resolve your action, then pass a recovery time." },
+    { id: "to-network", target: tab("network"), text: "Next, tap Network.", go: "tap" },
+    { id: "network", target: panel, text: "This is your Network profile: everything you told the system when you were made.", go: "next" },
+    { id: "to-equipment", target: tab("equipment"), text: "Next, tap Equipment.", go: "tap" },
+    { id: "equipment", target: tab("equipment"), text: "Buy new gear here.\nTap the tab you're on to close this panel.", go: "tap", spot: panel },
+    // "the decision puck", with the colour circle the player picked in creation (Jason, 2026-12-02)
+    { id: "puck", target: () => document.querySelector(".ring-wrap"), text: "This is the decision puck. In a fight, your color {swatch} fills it. When it reaches the edge, it's your turn.", go: "next" },
+    { id: "settings", target: () => $("settingsBtn"), text: "Preferences and settings live here.", go: "next" },
+    { id: "inbox", target: () => $("inboxBtn"), text: "Your inbox. Reread any tutorial or send a message here.", go: "next" },
+  );
   const owned = startAbilities(me());
   if (owned.length) {
     list.push(
@@ -77,7 +89,8 @@ export const tutorialRunning = () => Boolean(app.tut);
 export function maybeStartTutorial(c) {
   if (app.tut || !c) return;
   let fresh = false;
-  try { fresh = Boolean(sessionStorage.getItem("vector.newChar")); } catch { /* storage blocked */ }
+  // Only characters made with the backstory questions (Jason, 2026-12-02): not hand-built or loaded from a file
+  try { fresh = Boolean(sessionStorage.getItem("vector.newChar")) && Boolean(sessionStorage.getItem("vector.tutorial")); } catch { /* storage blocked */ }
   if (!fresh || readSeen(c, "introTutorial")) return;
   startTutorial({ replay: false });
 }
@@ -90,6 +103,8 @@ export function startTutorial({ replay = false } = {}) {
   app.tut = { replay, list: steps(replay), i: -1 };
   // First run: the Attributes stay hidden until "Something new!" unlocks them.
   app.tutHideAttrs = !replay;
+  // The menu's hum carries on through the first run (it starts on the first tap if sound wasn't on yet)
+  if (!replay) { document.body.classList.add("hum"); startAmbience(); }
   build();
   timer = setInterval(place, 250);
   addEventListener("resize", place);
@@ -124,6 +139,7 @@ function build() {
 const cur = () => app.tut?.list[app.tut.i];
 
 function tapped(t) {
+  if (!app.tut?.replay) startAmbience();
   t.click();
   next();
 }
@@ -137,9 +153,8 @@ function next() {
   if (s.go === "welcome") return welcome();
   if (s.id === "new") {
     // The Attributes unlock now: the waiting cards come out behind "Something new!"
-    app.tutHideAttrs = false;
     t.cardsFree = true;
-    if (!app.cardQueue.length) { t.i += 1; return next(); } // nothing waiting: straight on
+    if (!app.cardQueue.length) { t.i += 1; return next(); } // nothing waiting: straight on to the Attributes
     showSomethingNew();
     setTimeout(() => {
       const btn = document.querySelector(".tap-to-open");
@@ -157,6 +172,7 @@ function next() {
     }, 300);
     return;
   }
+  if (s.id === "attrs-in") return attributesIn();
   // A tab step whose tab already shows (replay or a phone layout): still fine, the tap opens/keeps it.
   setTimeout(() => show(s), s.target === panel ? 380 : 60); // the panel slides in first
 }
@@ -168,9 +184,11 @@ function show(s) {
   const replay = app.tut.replay;
   const tapStep = s.go === "tap";
   const nextBtn = !tapStep || replay;
-  els.note.innerHTML = `${String(text).split("\n").map((p) => `<p>${escape(p)}</p>`).join("")}
-    <div class="tut-btns"><button type="button" class="tut-skip">${replay ? "Close" : "Skip tutorial"}</button>${nextBtn ? `<button type="button" class="tut-next">Next ›</button>` : ""}</div>`;
-  els.note.querySelector(".tut-skip").addEventListener("click", finish);
+  const swatch = `<span class="tut-swatch" style="--c:${escape(c?.color || "#4ade80")}" role="img" aria-label="your color"></span>`;
+  // No "Skip tutorial" on the first run (Jason, 2026-12-02); a replay can still be closed.
+  const btns = [replay ? `<button type="button" class="tut-skip">Close</button>` : "", nextBtn ? `<button type="button" class="tut-next">Next ›</button>` : ""].join("");
+  els.note.innerHTML = `${String(text).split("\n").map((p) => `<p>${escape(p).replace("{swatch}", swatch)}</p>`).join("")}${btns ? `<div class="tut-btns">${btns}</div>` : ""}`;
+  els.note.querySelector(".tut-skip")?.addEventListener("click", finish);
   els.note.querySelector(".tut-next")?.addEventListener("click", () => {
     if (tapStep) { const t = s.target?.(); if (t) return tapped(t); }
     next();
@@ -180,7 +198,47 @@ function show(s) {
   els.spot.style.display = s.own ? "none" : "";
   els.arrow.style.display = tapStep && !s.own ? "" : "none";
   els.note.style.display = "";
+  typeNote(els.note);
   place();
+}
+
+// The note's text types itself out like the menu's screens, but quickly: every line at once, all done within
+// about 1.5 s (Jason, 2026-12-02). The letters hold their space from the start, so the box never changes size.
+let noteRun = 0;
+function typeNote(box) {
+  const myRun = ++noteRun;
+  const lines = [...box.querySelectorAll("p")].map((p) => {
+    const nodes = [], chars = [];
+    const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const wrap = document.createElement("span");
+      for (const ch of node.nodeValue) { const sp = document.createElement("span"); sp.className = "tch"; sp.textContent = ch; wrap.append(sp); chars.push(sp); }
+      node.replaceWith(wrap);
+    }
+    return chars;
+  });
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { lines.flat().forEach((sp) => sp.classList.add("on")); return; }
+  // Every line types at the same time, each at its own pace, so they all end together
+  lines.forEach((chars, n) => {
+    const per = Math.min(32, 1400 / Math.max(1, chars.length));
+    chars.forEach((sp, i) => setTimeout(() => {
+      sp.classList.add("on");
+      if (myRun === noteRun && n === 0 && sp.textContent.trim()) tink();
+    }, n * 60 + i * per));
+  });
+}
+
+// After the unlock cards: the Stats tab shows again and each Attribute fades in, one at a time, with a blip.
+function attributesIn() {
+  hide();
+  app.tutHideAttrs = false;
+  if (app.sheetTab !== "attributes" || !$("cabinet").classList.contains("open")) openSheet("attributes");
+  else renderSheet();
+  const cards = [...document.querySelectorAll("#cabinet .character-attribute-grid > *")];
+  for (const el of cards) Object.assign(el.style, { opacity: "0", transform: "translateY(6px) scale(.96)", transition: "opacity .55s ease, transform .55s ease" });
+  cards.forEach((el, i) => setTimeout(() => { Object.assign(el.style, { opacity: "1", transform: "" }); blip(i); }, 450 + i * 600));
+  setTimeout(next, 450 + cards.length * 600 + 600);
 }
 
 function hide() {
@@ -220,22 +278,34 @@ function place() {
   Object.assign(els.arrow.style, { top: `${tr.top + tr.height / 2 - 20}px`, left: fromLeft ? `${tr.left - 52}px` : `${tr.right + 8}px` });
 }
 
-function welcome() {
+// The end (Jason, 2026-12-02): a flash like the intro's, then the black Network screen, where "Welcome to
+// Vector" types out like "Loading Network..." (the background, the typing tinks); then it all fades to the home
+// screen as the hum finally fades out.
+async function welcome() {
   hide();
   closeAll();
+  startAmbience();
+  const flash = document.createElement("div");
+  flash.className = "term-flash go tut-flash";
+  document.body.append(flash);
+  swell();
+  await sleep(800); // the white peak
   const layer = document.createElement("div");
   layer.className = "tut-welcome";
-  layer.innerHTML = `<div class="tut-welcome-text" aria-live="polite"></div>`;
+  layer.innerHTML = `<div class="term-loading" aria-live="polite"><span>Welcome to Vector</span><span class="term-cursor"></span></div>`;
   document.body.append(layer);
-  const box = layer.querySelector(".tut-welcome-text");
-  const words = "Welcome to Vector";
-  requestAnimationFrame(() => layer.classList.add("on"));
-  let n = 0;
-  setTimeout(function type() {
-    box.textContent = words.slice(0, ++n);
-    if (n < words.length) setTimeout(type, 90);
-    else setTimeout(() => { layer.classList.remove("on"); setTimeout(() => { layer.remove(); finish(); }, 900); }, 2200);
-  }, 1100);
+  document.body.classList.add("term", "tut-welcoming");
+  startBackground();
+  setTimeout(() => flash.remove(), 700);
+  await sleep(500);
+  await typeScreen(layer);
+  await sleep(2400);
+  // Back to the normal look underneath, then the fade, with the hum going with it
+  document.body.classList.remove("term", "tut-welcoming", "hum");
+  layer.classList.add("out");
+  await sleep(2600);
+  layer.remove();
+  finish();
 }
 
 function finish() {
@@ -246,11 +316,15 @@ function finish() {
   for (const el of Object.values(els || {})) el.remove();
   els = null;
   document.querySelector(".tut-welcome")?.remove();
+  document.body.classList.remove("hum", "tut-welcoming");
+  try { sessionStorage.removeItem("vector.tutorial"); } catch { /* storage blocked */ }
   app.tut = null;
   app.tutHideAttrs = false;
   const c = me();
   if (c && !t.replay) writeSeenKey(c, "introTutorial", "1");
   // Kept in the inbox, where it can be replayed.
+  // The dice step already explained "top two" when there were 3+ dice: filed in the inbox, no popup later
+  if (c && !t.replay && bigPools(c).length) saveNote({ key: "tut-keep-two", title: "Your top two dice", text: "When you roll 3 or more dice for a check, only your top 2 count.\nDamage is different: it still adds them all." });
   saveNote({ key: "tut-intro", title: "Getting started", text: "The tour of your screen: the sheet's tabs, the decision puck, Settings, this inbox, and how dice work.\nTap Replay to take it again." });
   app.sig = "";
   runCardQueue(); // anything still waiting (a skip leaves the cards behind "Something new!")

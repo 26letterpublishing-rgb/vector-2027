@@ -13,6 +13,7 @@ import { sound } from "../ui/sound.js";
 import { $, app, combat, damageShow, guest, lobbyClient, map, ring } from "../main.js";
 import { startTutorial } from "./tutorial.js";
 import { hpThreshold } from "../engine/rules.js";
+import { markIconSVG } from "../ui/rings.js";
 import { ratingForDice } from "../engine/dice.js";
 import { wornArmor } from "../engine/shop.js";
 import { skullSVG } from "../ui/blackmarket.js";
@@ -206,6 +207,37 @@ export function checkExertion(c) {
 
 // Short tutorials the first time something matters (kept in the inbox).
 // The extra "why" sentences follow the character's Insight tier.
+// Threshold (Jason, 2026-12-02): the next time the Vitals tab is opened while Threshold is 4 or higher, a card
+// explains it simply, with pictures of the real HP marks. Not during the first-run tour.
+export function checkThresholdTutorial(c) {
+  const threshold = c ? hpThreshold(c) : null;
+  if (app.tut || threshold == null || threshold < 4) return;
+  if (loadNotes().some((n) => n.key === "tut-threshold") || app.taught?.has("tut-threshold")) return;
+  (app.taught ||= new Set()).add("tut-threshold");
+  queueCard((done) => showTutorial({ key: "tut-threshold", title: "Threshold", text: thresholdText(threshold), html: thresholdHTML(c) }, done));
+  runCardQueue();
+}
+const thresholdText = (t) => `Your Threshold is ${t}: one mark soaks up to ${t} damage.
+A hit of 1 to ${t} damage breaks 1 mark. ${t + 1} to ${t * 2} breaks 2. ${t * 2 + 1} to ${t * 3} breaks 3.
+Even 1 damage breaks a mark.
+Blue ○ Stability marks break first, then pink ✕ Core marks. Each lost ✕ is −1 to your rolls.`;
+// A row of marks as they'd look after a hit that breaks `lost` of them (Stability first, then Core)
+function marksPicture(lost) {
+  const S = CONFIG.stabilityMarks, C = CONFIG.coreMarks;
+  return `<span class="tut-marks"><span>${Array.from({ length: S }, (_, i) => markIconSVG("S", i < lost, 16)).join("")}</span><span>${Array.from({ length: C }, (_, i) => markIconSVG("C", i < lost - S, 16)).join("")}</span></span>`;
+}
+export function thresholdHTML(c) {
+  const t = hpThreshold(c) ?? 1, hth = c.attributes.HTH;
+  const row = (dmg, lost, words) => `<div class="tut-hit"><b>${dmg} damage</b>${marksPicture(lost)}<small>${words}</small></div>`;
+  return `<p>Your <b>Threshold is ${t}</b>. That's how much damage one mark can soak up.<br><small>(HTH Rating ${ratingForDice(hth.dice)} × your biggest Health die, d${Math.max(...hth.dice)})</small></p>
+    <div class="tut-hit"><b>Your marks</b>${marksPicture(0)}<small>${markIconSVG("S", false, 16)} Stability · ${markIconSVG("C", false, 16)} Core</small></div>
+    ${row(1, 1, "Even 1 damage breaks a mark.")}
+    ${row(t, 1, `Up to ${t}: still just 1 mark.`)}
+    ${row(t + 1, 2, `Past ${t}, it spills into a 2nd mark.`)}
+    ${row(t * 2 + 1, 3, `Past ${t * 2}: 3 marks.`)}
+    <p>Stability ${markIconSVG("S", false, 16)} breaks first, then Core ${markIconSVG("C", false, 16)}. A broken mark looks like ${markIconSVG("S", true, 16)} ${markIconSVG("C", true, 16)}. Each lost Core mark is −1 to your rolls.</p>`;
+}
+
 export function teach(key, title, text) {
   if (loadNotes().some((n) => n.key === key) || app.taught?.has(key)) return;
   (app.taught ||= new Set()).add(key);
@@ -227,16 +259,7 @@ export function checkTutorials(c, { inFight }) {
   const ORDER = ["STR", "DEX", "HTH", "WIL", "INT", "PER", "CHA", "REA"];
   if (!app.tut && ORDER.some((k) => c.attributes?.[k]?.visible && (c.attributes[k].dice || []).length >= 3)) teach("tut-keep-two", "Your top two dice",
     "When you roll 3 or more dice for a check, only your top 2 count.\nDamage is different: it still adds them all.");
-  const threshold = hpThreshold(c);
-  if (threshold != null) {
-    const hth = c.attributes.HTH;
-    const big = Math.max(...hth.dice);
-    teach("tut-threshold", "Threshold", `Your Threshold is ${threshold}: your HTH Rating × your biggest Health die (${ratingForDice(hth.dice)} × d${big}).
-Each hit breaks 1 mark for every ${threshold} damage.
-• Any damage breaks at least 1 mark: ${Math.max(1, Math.ceil(threshold / 2))} damage → 1 mark.
-• Damage past your Threshold spills into the next mark: ${threshold + 1} damage → 2 marks, ${threshold * 2 + 1} → 3.
-A bigger Threshold means small hits barely scratch you.`);
-  }
+  // (Threshold: its own card, the next time Vitals is opened once it's 4 or more. checkThresholdTutorial.)
   if (wornArmor(c).length) teach("tut-armor", "Armor",
     "Armor takes hits before your health does. Each piece breaks as it's hit, and stays broken until it's repaired in Equipment.");
   // Caught in Recovery: the first time this player's Dodge is rolled while they're resetting.
@@ -381,7 +404,7 @@ export function renderInbox() {
     if (!n) return;
     $("scrim")?.click();
     if (n.key === "tut-intro") startTutorial({ replay: true });
-    else showTutorial({ key: n.key, title: n.title, text: n.text });
+    else showTutorial({ key: n.key, title: n.title, text: n.text, html: n.key === "tut-threshold" && lobbyClient?.character && hpThreshold(lobbyClient.character) != null ? thresholdHTML(lobbyClient.character) : "" });
   }));
 }
 
