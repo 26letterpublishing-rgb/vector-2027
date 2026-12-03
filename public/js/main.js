@@ -1505,7 +1505,7 @@ function ringFocusId() {
 function renderRings(dt, show = null) {
   // During a damage show the ring turns to whoever was hit, lifts their slice
   // and shows their HP marks breaking one at a time.
-  const units = show
+  let units = show
     ? combat.state.units.map((u) => (u.id === show.targetId
       ? { ...u, defeated: u.defeated && !show.stillStanding, character: { ...u.character, hp: show.hp, ...(show.armor ? { armorView: show.armor } : {}) } }
       : u))
@@ -1549,7 +1549,15 @@ function renderRings(dt, show = null) {
     const next = cur + (goal - cur) * Math.min(1, dt * 8);
     ring.lift[u.id] = Math.abs(goal - next) < 0.01 ? goal : next;
   }
-  const svg = ringSVG(units, { rotation: ring.rotation, raise: ring.raise, pops: show?.pops || [], urgent, active, now: performance.now(), lifts: ring.lift });
+  // The first-run tutorial's puck step (Jason, 2026-12-02): the slice fills as if a fight had started, pulses
+  // when it's full (your turn), then empties and fills again.
+  let tutActive = null;
+  if (app.tutPuck && !show) {
+    const t = ((performance.now() - app.tutPuck) / 3000) % 1.6;
+    units = units.map((u) => ({ ...u, phase: "decision", ready: false, atb: CONFIG.atbThreshold * Math.min(1, t) }));
+    if (t >= 1) tutActive = units[0]?.id;
+  }
+  const svg = ringSVG(units, { rotation: ring.rotation, raise: ring.raise, pops: show?.pops || [], urgent, active: tutActive || active, now: performance.now(), lifts: ring.lift });
   if (svg !== app.ringSvg) { $("ring").innerHTML = svg; app.ringSvg = svg; }
   // The ring grows while the show is on, and jolts each time a mark breaks.
   const wrap = $("ring").closest(".ring-wrap");

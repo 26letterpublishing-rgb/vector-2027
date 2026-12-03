@@ -73,14 +73,16 @@ export function startAmbience() {
   // ends with it fading out slowly as "Welcome to Vector" fades away.
   let lit = true, wasHum = false;
   const follow = () => {
-    const hum = document.body.classList.contains("hum"), on = hum || document.body.classList.contains("term");
+    // body.hush cuts it at once (the tutorial's black "Welcome to Vector." screen: only the typing is heard)
+    const hush = document.body.classList.contains("hush");
+    const hum = document.body.classList.contains("hum"), on = !hush && (hum || document.body.classList.contains("term"));
     const slow = wasHum && !hum;
     wasHum = hum;
     if (on === lit) return;
     lit = on;
     const t = ctx.currentTime;
     fade.gain.cancelScheduledValues(t); fade.gain.setValueAtTime(fade.gain.value, t);
-    fade.gain.linearRampToValueAtTime(on ? 1 : 0, t + (on ? 2 : slow ? 3.5 : 1.2));
+    fade.gain.linearRampToValueAtTime(on ? 1 : 0, t + (on ? 2 : hush ? 0.04 : slow ? 3.5 : 1.2));
   };
   new MutationObserver(follow).observe(document.body, { attributes: true, attributeFilter: ["class"] });
   follow();
@@ -93,7 +95,7 @@ export function startAmbience() {
   hum.gain.setValueAtTime(0, ctx.currentTime); hum.gain.linearRampToValueAtTime(0.6, ctx.currentTime + 4);
   const ALERTS = [[[1568, 0.05], [1318, 0.05]], [[988, 0.04], [988, 0.04], [1480, 0.08]], [[2093, 0.03], [0, 0.05], [2093, 0.03]], [[784, 0.06], [1175, 0.1]], [[1760, 0.02], [1568, 0.02], [1397, 0.02], [1318, 0.05]]];
   const next = () => {
-    if (ready() && document.body.classList.contains("term") && !document.querySelector("[data-term-quiet]")) {
+    if (ready() && document.body.classList.contains("term") && !document.body.classList.contains("hush") && !document.querySelector("[data-term-quiet]")) {
       const pat = ALERTS[Math.floor(Math.random() * ALERTS.length)];
       let t = sound.ctx.currentTime + 0.02;
       for (const [f, d] of pat) { if (f) tone(t, f, d, { peak: 0.05 }); t += d + 0.03; }

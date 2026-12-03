@@ -351,9 +351,11 @@
 /* The tutorial notes type in (fight/tutorial.js typeNote): each letter holds its space */
 .tut-note .tch { visibility: hidden; }
 .tut-note .tch.on { visibility: visible; }
-/* The colour circle from character creation (menu.css .swatch.on) */
-.tut-swatch { display: inline-block; width: 22px; height: 22px; vertical-align: -6px; margin: 0 2px; border-radius: 50%; background: var(--c);
-  border: 2px solid #fff; box-shadow: inset 0 0 0 3px #08120d, 0 0 12px var(--c); }
+/* The colour the player picked (the puck step): the creation picker's chosen swatch, labelled */
+.tut-color { position: fixed; z-index: 95; display: grid; justify-items: center; gap: 4px; pointer-events: none; }
+.tut-color-dot { width: 38px; height: 38px; border-radius: 50%; background: var(--c); border: 2px solid #fff;
+  box-shadow: inset 0 0 0 3px #08120d, 0 0 16px var(--c); transform: scale(1.12); }
+.tut-color-label { font: 600 11px/1 var(--mono, monospace); color: #ffe680; white-space: nowrap; }
 /* "Welcome to Vector": the Network screen (terminal.css) over everything, then a slow fade to the home screen */
 .tut-flash { z-index: 102; }
 .tut-welcome { position: fixed; inset: 0; z-index: 99; background: #020a05; display: grid; place-items: center; opacity: 1; transition: opacity 2.5s ease; }

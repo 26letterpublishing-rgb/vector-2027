@@ -61,11 +61,12 @@ function steps(replay) {
     // Kept simple (Jason, 2026-12-02). He said "red"; the stopwatch's Execution colour is magenta (red is kept for pauses).
     { id: "abilities", target: panel, go: "next", text: "Abilities you unlock show up here.\nEvery action has a stopwatch. Yellow is Preparation, pink is Execution. Once those two phases complete you resolve your action, then pass a recovery time." },
     { id: "to-network", target: tab("network"), text: "Next, tap Network.", go: "tap" },
-    { id: "network", target: panel, text: "This is your Network profile: everything you told the system when you were made.", go: "next" },
+    // Jason, 2026-12-02
+    { id: "network", target: panel, text: "This tab may look familiar. It's the profile The Network has gathered about you.\nThe longer you survive in Vector, the higher your Vector Score, and the harder it becomes for The Network to keep track of you.", go: "next" },
     { id: "to-equipment", target: tab("equipment"), text: "Next, tap Equipment.", go: "tap" },
     { id: "equipment", target: tab("equipment"), text: "Buy new gear here.\nTap the tab you're on to close this panel.", go: "tap", spot: panel },
     // "the decision puck", with the colour circle the player picked in creation (Jason, 2026-12-02)
-    { id: "puck", target: () => document.querySelector(".ring-wrap"), text: "This is the decision puck. In a fight, your color {swatch} fills it. When it reaches the edge, it's your turn.", go: "next" },
+    { id: "puck", target: () => document.querySelector(".ring-wrap"), text: "This is the decision puck. In a fight, your color fills it. When it reaches the edge, it's your turn.", go: "next", color: true },
     { id: "settings", target: () => $("settingsBtn"), text: "Preferences and settings live here.", go: "next" },
     { id: "inbox", target: () => $("inboxBtn"), text: "Your inbox. Reread any tutorial or send a message here.", go: "next" },
   );
@@ -122,7 +123,10 @@ function build() {
     spot: Object.assign(document.createElement("div"), { className: "tut-spot" }),
     note: Object.assign(document.createElement("div"), { className: "tut-note" }),
     arrow: Object.assign(document.createElement("div"), { className: "tut-arrow" }),
+    // The colour the player picked in creation, the picker's size, up and to the right of the note (the puck step)
+    color: Object.assign(document.createElement("div"), { className: "tut-color" }),
   };
+  els.color.innerHTML = `<span class="tut-color-dot"></span><span class="tut-color-label">your color</span>`;
   els.arrow.innerHTML = `<svg viewBox="0 0 56 40" aria-hidden="true"><path d="M2 20h38M28 6l16 14-16 14" fill="none" stroke="#ef4444" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   // Forced taps: only a tap on the pointed-at thing gets through.
   els.block.addEventListener("click", (e) => {
@@ -133,7 +137,7 @@ function build() {
     const r = t.getBoundingClientRect();
     if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) tapped(t);
   });
-  document.body.append(els.block, els.spot, els.arrow, els.note);
+  document.body.append(els.block, els.spot, els.arrow, els.note, els.color);
 }
 
 const cur = () => app.tut?.list[app.tut.i];
@@ -184,10 +188,9 @@ function show(s) {
   const replay = app.tut.replay;
   const tapStep = s.go === "tap";
   const nextBtn = !tapStep || replay;
-  const swatch = `<span class="tut-swatch" style="--c:${escape(c?.color || "#4ade80")}" role="img" aria-label="your color"></span>`;
   // No "Skip tutorial" on the first run (Jason, 2026-12-02); a replay can still be closed.
   const btns = [replay ? `<button type="button" class="tut-skip">Close</button>` : "", nextBtn ? `<button type="button" class="tut-next">Next ›</button>` : ""].join("");
-  els.note.innerHTML = `${String(text).split("\n").map((p) => `<p>${escape(p).replace("{swatch}", swatch)}</p>`).join("")}${btns ? `<div class="tut-btns">${btns}</div>` : ""}`;
+  els.note.innerHTML = `${String(text).split("\n").map((p) => `<p>${escape(p)}</p>`).join("")}${btns ? `<div class="tut-btns">${btns}</div>` : ""}`;
   els.note.querySelector(".tut-skip")?.addEventListener("click", finish);
   els.note.querySelector(".tut-next")?.addEventListener("click", () => {
     if (tapStep) { const t = s.target?.(); if (t) return tapped(t); }
@@ -198,6 +201,9 @@ function show(s) {
   els.spot.style.display = s.own ? "none" : "";
   els.arrow.style.display = tapStep && !s.own ? "" : "none";
   els.note.style.display = "";
+  els.color.style.display = s.color ? "" : "none";
+  els.color.style.setProperty("--c", c?.color || "#4ade80");
+  app.tutPuck = s.id === "puck" ? performance.now() : null;
   typeNote(els.note);
   place();
 }
@@ -272,6 +278,10 @@ function place() {
     const x = leftSide ? Math.max(12, (s.target === panel ? r.left : tr.left) - nr.width - 64) : Math.min(W - nr.width - 12, (s.target === panel ? r.right : tr.right) + 64);
     Object.assign(note.style, { left: `${x}px`, right: "", top: `${top}px`, bottom: "" });
   }
+  if (els.color.style.display !== "none") {
+    const nb = note.getBoundingClientRect();
+    Object.assign(els.color.style, { left: `${Math.min(W - 70, nb.right - 30)}px`, top: `${Math.max(8, nb.top - 66)}px` });
+  }
   // The arrow points at a tapped target from whichever side has room.
   const fromLeft = tr.left > 70;
   els.arrow.classList.toggle("flip", !fromLeft);
@@ -290,17 +300,20 @@ async function welcome() {
   document.body.append(flash);
   swell();
   await sleep(800); // the white peak
+  // Black: every sound stops (body.hush), and only the typing is heard (Jason, 2026-12-02)
   const layer = document.createElement("div");
   layer.className = "tut-welcome";
-  layer.innerHTML = `<div class="term-loading" aria-live="polite"><span>Welcome to Vector</span><span class="term-cursor"></span></div>`;
+  layer.dataset.termQuiet = "";
+  layer.innerHTML = `<div class="term-loading" aria-live="polite"><span>Welcome to Vector.</span><span class="term-cursor"></span></div>`;
   document.body.append(layer);
-  document.body.classList.add("term", "tut-welcoming");
+  document.body.classList.add("hush", "term", "tut-welcoming");
+  // typeScreen hides the letters straight away (no text glimpsed through the fading flash), then types them
+  const typing = typeScreen(layer);
   startBackground();
   setTimeout(() => flash.remove(), 700);
-  await sleep(500);
-  await typeScreen(layer);
+  await typing;
   await sleep(2400);
-  // Back to the normal look underneath, then the fade, with the hum going with it
+  // Back to the normal look underneath, then the fade
   document.body.classList.remove("term", "tut-welcoming", "hum");
   layer.classList.add("out");
   await sleep(2600);
@@ -316,9 +329,10 @@ function finish() {
   for (const el of Object.values(els || {})) el.remove();
   els = null;
   document.querySelector(".tut-welcome")?.remove();
-  document.body.classList.remove("hum", "tut-welcoming");
+  document.body.classList.remove("hum", "hush", "tut-welcoming");
   try { sessionStorage.removeItem("vector.tutorial"); } catch { /* storage blocked */ }
   app.tut = null;
+  app.tutPuck = null;
   app.tutHideAttrs = false;
   const c = me();
   if (c && !t.replay) writeSeenKey(c, "introTutorial", "1");

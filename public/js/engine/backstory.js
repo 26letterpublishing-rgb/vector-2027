@@ -136,6 +136,73 @@ export const SKILL_JOBS = {
 };
 export const jobFor = (skill) => SKILL_JOBS[skill] || `someone who got paid for ${skill}`;
 
+// ---- Lead-ins (Jason, 2026-12-02): a question that follows on from the last answer picks up its thread
+// ("It turns out your lead on a better job was a scam. Then things got rough..."). Each returns a line
+// shown above the question, or "" when there's nothing to carry over.
+export function leadIn(step, a = {}) {
+  if (step === "firstJob") {
+    if (a.lostAge != null && a.lostWhy) return {
+      died: "After the funeral, the bills were still there.",
+      gone: "With them gone, someone had to keep the lights on.",
+      debt: "With them in Debt Prison, someone had to keep the lights on.",
+      leased: "With them leased away, someone had to keep the lights on.",
+      ran: "Out on your own, you needed money, fast.",
+      care: "When you finally aged out of care, you needed work.",
+      moved: "Living on your own meant paying for it.",
+      fight: "With no one to fall back on, you needed money.",
+    }[a.lostWhy] || "";
+    if (a.mother === false && a.father === false) return {
+      grandmother: "Your grandmother couldn't carry the bills alone forever.",
+      grandfather: "Your grandfather couldn't carry the bills alone forever.",
+      foster: "When the foster checks stopped, you needed work.",
+      facility: "When the facility let you go, you needed work.",
+      corporation: "The corporation expected you to start earning your keep.",
+      lab: "Once you were out of the lab, you needed work.",
+      self: "Raising yourself meant paying your own way.",
+    }[a.raisedBy] || "";
+    return "";
+  }
+  if (step === "rough") return {
+    score: "With a Vector Score like yours, nobody else would hire you either.",
+    automation: "The machines took the next job too, and the one after that.",
+    boss: "Word got around about what you told the boss. Nobody else would hire you.",
+    blame: "The blame followed you, and no one wanted to hire a thief.",
+    burnout: "You needed rest, but the rent never does.",
+    unpaid: "You'd worked for nothing, and your savings ran out fast.",
+    better: "It turns out your lead on a better job was a scam.",
+    hurt: "The injury healed slower than the bills piled up.",
+  }[a.jobWhy] || "";
+  if (step === "through") return {
+    couch: "Couches are free. Food isn't.",
+    car: "A car still needs fuel, and you still needed to eat.",
+    collectors: "The collectors wanted their money, and you had to find it somewhere.",
+    crowd: "The bad crowd always had work for you, but you needed something of your own.",
+    loss: "Grief doesn't pay the rent.",
+    homeless: "With no roof at all, every day was a hustle.",
+    survive: "Whatever else you did, one thing kept you going.",
+  }[a.rough] || "";
+  if (step === "hobby") return "When things finally settled a little, you had time for something just for you.";
+  return "";
+}
+// The rough-years Skill question, worded to fit where you were living (no "rent" in a car or on the street)
+export const throughQuestion = (a = {}) => ({ couch: "What got you through, and kept you fed?", car: "What got you through?", homeless: "What got you through?", survive: "What got you through?", loss: "What got you through, and kept it paid?" })[a.rough] || "What got you through, and kept the rent paid?";
+// "As a kid, you were a natural at…", picking up what kind of kid you were
+export const naturalQuestion = (a = {}) => ({
+  adventuresome: "Always the first one over the fence, you were a natural at…",
+  oddball: "Strange in a way that made people laugh, you were a natural at…",
+  popular: "Everyone knew your name, and you were a natural at…",
+  quiet: "Nobody noticed you, which suited you fine. You were a natural at…",
+})[a.kid] || "As a kid, you were a natural at…";
+// A second follow-up question that picks up the first answer
+export function followUpLabel(fq, a = {}, meetup = "") {
+  if (fq.key !== "f2") return fq.label;
+  if (meetup === "debt" && a.kid === "adventuresome") return a.f1 === "papercut" ? "How did you get a papercut that bad?" : a.f1 === "ribs" ? "How did you crack them?" : a.f1 ? "How did you break it?" : fq.label;
+  const name = String(a.f1 || "").trim();
+  if (meetup === "debt" && a.kid === "popular" && name) return `What was ${name}'s sure thing?`;
+  if (meetup === "blackmarket" && a.kid === "popular" && name) return `How do you know ${name}?`;
+  return fq.label;
+}
+
 // ---- "How you got here": the follow-up questions for each start ----
 const choice = (key, label, list, lore = null) => ({ key, label, type: "choice", options: opts(list), ...(lore ? { lore } : {}) });
 const typed = (key, label, placeholder = "") => ({ key, label, type: "text", placeholder });
@@ -369,7 +436,7 @@ function youngText(a) {
     blame: "Then something went missing, and the blame landed on you. You never found out who really took it.",
     burnout: "Then one morning you couldn't make yourself get out of the car, so you drove home and never went back.",
     unpaid: "Then three paydays came and went without pay. You stopped showing up the same week they stopped paying.",
-    better: "Then something better came along, or it looked that way at the time.",
+    better: "Then something better came along, or it looked that way at the time. The lead on that better job turned out to be a scam.",
     hurt: "Then you got hurt on the job, and the company's insurance covered exactly none of it.",
   }[a.jobWhy] || "";
   return `At ${age} you got your first real job, as ${jobFor(a.skill2)}, which is where you learned ${a.skill2}. That's where people started calling you ${a.nickname}, and it stuck. ${ended}`;

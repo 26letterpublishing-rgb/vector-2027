@@ -4137,3 +4137,32 @@ Jason's notes on the intro ("If you have no questions about any of these, #commi
 - **Phone zoom:** phones zoomed in when a text box was tapped, because its text was under 16 px. On touch
   screens every text box, number box, dropdown and message box is now at least 16 px. Jason saw the
   before/after pictures and likes the larger fields. The name box grows wider with its text.
+
+## 2026-12-02 (late) — More intro tweaks
+- **Human description** no longer mentions other races: "Most of Earth, and the people every system was
+  built around. Humans run the shops, fill the offices and keep the lights on, and most never question
+  the system they live in. They have no special gifts, just grit, luck and a knack for adapting to
+  anything. The Network watches humans closer than anyone, which is exactly why the clever ones have
+  learned to slip through its cracks."*
+- **Story lead-ins:** a question that follows on from the last answer picks up its thread, shown as a line
+  above the question (engine/backstory.js `leadIn`)*. Jason's example: after "Something better came
+  along", "It turns out your lead on a better job was a scam. Then things got rough." Covered:
+  - The kid type → "…you were a natural at…" (e.g. "Always the first one over the fence…").
+  - Why you lost touch, or who raised you → the first job.
+  - Why the job ended (all 8 reasons) → "Then things got rough."
+  - The worst of it → what got you through. The question drops "kept the rent paid" when you were in a
+    car, homeless or surviving.
+  - → the hobby.
+  - The Debt follow-ups: "How did you break it?" / "How did you crack them?" / "How did you get a papercut
+    that bad?"; "What was [friend]'s sure thing?"; Black Market "How do you know [name]?".
+  - The finished story agrees: "The lead on that better job turned out to be a scam."
+- **Tutorial, Network tab:** "This tab may look familiar. It's the profile The Network has gathered about
+  you. The longer you survive in Vector, the higher your Vector Score, and the harder it becomes for The
+  Network to keep track of you."
+- **Tutorial, the puck:** it animates as if a fight had started: the slice fills over 3 s, pulses when
+  full, then starts again*. The player's colour is a full-size circle (the creation picker's chosen swatch,
+  38 px) up and to the right of the note, labelled "your color".
+- **Tutorial, the end:** the text glimpsed in the middle of the screen during the flash was "Welcome to
+  Vector" showing untyped for half a second; now it's hidden until it types. When the screen goes black
+  every sound stops (the hum and alerts are cut). Only the typing is heard as "Welcome to Vector." (with a
+  period) types out.

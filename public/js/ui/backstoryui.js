@@ -5,7 +5,7 @@
 // step comes next).
 import {
   AGE_MIN, AGE_MAX, SEXES, RAISED_BY, KIDS, FRIENDS, lostWhyFor, JOB_END, ROUGH, followUps,
-  suggestedSkills, knewParent, writeBackstory, jobFor, LORE, howIntro,
+  suggestedSkills, knewParent, writeBackstory, jobFor, LORE, howIntro, leadIn, throughQuestion, naturalQuestion, followUpLabel,
 } from "../engine/backstory.js";
 import { ALL_SKILLS } from "../engine/config.js";
 import { SKILL_TEXT, skillFamily } from "../engine/creation.js";
@@ -25,6 +25,8 @@ const pick = (key, list, value) => {
 // lore: a note under the question itself (it names a term from the world).
 // The note ("Skill 1 of 4"...) sits smaller, on its own line (Jason).
 const q = (label, html, note = "", lore = null) => `<div class="bs-q"><div class="bs-label">${label}</div>${note ? `<div class="bs-note">${note}</div>` : ""}${lore ? loreNote(lore) : ""}${html}</div>`;
+// A lead-in line above a question, carrying on from the last answer (engine/backstory.js leadIn)
+const leadLine = (text) => (text ? `<p class="bs-intro">${escapeHtml(text)}</p>` : "");
 const textBox = (key, value, placeholder = "", max = 32) => `<input class="bs-input" data-bs-text="${key}" maxlength="${max}" value="${escapeHtml(value || "")}" placeholder="${escapeHtml(placeholder)}">`;
 
 function skillPicker(n, a) {
@@ -63,7 +65,7 @@ export function storyQuestions(w, setup) {
     : a.raisedBy === "facility" ? "What did the facility put on your file?" : a.raisedBy === "corporation" ? "What name did the corporation's HR give you?" : a.raisedBy === "lab" ? "What name did the lab write on your file?" : a.raisedBy === "self" ? "What name do you go by?" : a.raisedBy ? `What did ${namer} name you?` : "What name were you given?";
   add("family", q(nameQ, textBox("name", a.name, "First and last name"), "your character's name"), String(a.name || "").trim());
   add("kid", q("What kind of kid were you?", pick("kid", KIDS, a.kid)), a.kid);
-  add("kid", q("As a kid, you were a natural at…", skillPicker(1, a), "Skill 1 of 4"), a.skill1);
+  add("kid", q(naturalQuestion(a), skillPicker(1, a), "Skill 1 of 4"), a.skill1);
   add("kid", q("In your early teens, how many friends did you have?", pick("friends", FRIENDS, a.friends)), a.friends);
   // Losing touch (only if they knew a parent)
   if (knewParent(a)) {
@@ -75,21 +77,21 @@ export function storyQuestions(w, setup) {
     if (!never && a.lostAge !== null && a.lostAge >= 0) add("lost", q(`Why did you lose touch at ${a.lostAge}?`, pick("lostWhy", lostWhyFor(a.lostAge), a.lostWhy)), lostWhyFor(a.lostAge).some((x) => x.id === a.lostWhy));
   }
   // Young adult
-  add("young", q("Your first real job used…", skillPicker(2, a), "Skill 2 of 4"), a.skill2);
+  add("young", leadLine(leadIn("firstJob", a)) + q("Your first real job used…", skillPicker(2, a), "Skill 2 of 4"), a.skill2);
   add("young", q("What did people at work start calling you?", textBox("nickname", a.nickname, "Your nickname", 40), "your Alias on the Network"), String(a.nickname || "").trim());
   add("young", q("Did that job end because you were fired, or because you quit?", pick("jobEnd", [{ id: "fired", label: "Fired" }, { id: "quit", label: "Quit" }], a.jobEnd)), a.jobEnd);
   if (a.jobEnd) add("young", q(a.jobEnd === "fired" ? "Why were you fired?" : "Why did you quit?", pick("jobWhy", JOB_END[a.jobEnd], a.jobWhy)), JOB_END[a.jobEnd].some((o) => o.id === a.jobWhy));
   // The rough years
-  add("adult", q("Then things got rough. What was the worst of it?", pick("rough", ROUGH, a.rough)), a.rough);
-  add("adult", q("What got you through, and kept the rent paid?", skillPicker(3, a), "Skill 3 of 4"), a.skill3);
-  add("adult", q("What became your hobby?", skillPicker(4, a), "Skill 4 of 4"), a.skill4);
+  add("adult", leadLine(`${leadIn("rough", a)} Then things got rough.`.trim()) + q("What was the worst of it?", pick("rough", ROUGH, a.rough)), a.rough);
+  add("adult", leadLine(leadIn("through", a)) + q(throughQuestion(a), skillPicker(3, a), "Skill 3 of 4"), a.skill3);
+  add("adult", leadLine(leadIn("hobby", a)) + q("What became your hobby?", skillPicker(4, a), "Skill 4 of 4"), a.skill4);
   // How you got here: the lead-in stays above each of its questions.
   const intro = `<p class="bs-intro">${escapeHtml(howIntro(setup, a.kid))}</p>`;
   for (const fq of followUps(setup?.meetup, a.kid, setup?.org)) {
     // A lead-in that mentions Vectors explains the word right under it, at once (Jason), not after a pick
     const lead = fq.intro ? `<p class="bs-intro">${escapeHtml(fq.intro)}</p>` : intro;
     const explains = /\bVectors?\b/.test(fq.intro || howIntro(setup, a.kid)) ? loreNote("vector") : "";
-    let body = q(fq.label, fq.type === "text" ? textBox(fq.key, a[fq.key], fq.placeholder) : pick(fq.key, fq.options, a[fq.key]), "", fq.lore);
+    let body = q(escapeHtml(followUpLabel(fq, a, setup?.meetup)), fq.type === "text" ? textBox(fq.key, a[fq.key], fq.placeholder) : pick(fq.key, fq.options, a[fq.key]), "", fq.lore);
     if (explains) body = body.split(explains).join("");
     add("how", lead + explains + body,
       fq.type === "text" ? String(a[fq.key] || "").trim() : fq.options.some((o) => o.id === a[fq.key]));
