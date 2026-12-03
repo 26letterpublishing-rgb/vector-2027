@@ -4191,3 +4191,4 @@ Jason's notes on the intro ("If you have no questions about any of these, #commi
 - Jason: the mult mult only scales multipliers of ×1 and up (a ×0.5 burst halving stays ×0.5).
 - Jason: most Black Market weapons get "+ mult mult equal to Milestones × 0.1", so it grows with the campaign. *Read as: mult mult = its base (×1 if none is given) + 0.1 per Milestone completed, e.g. 3 Milestones → ×1.3.
 - Jason: the "mult mult" is called **Amp**. Most Black Market weapons use the Milestone Amp; some have a fixed Amp that ignores Milestones. Jason: whichever gives ×2 at Milestone 10, so Amp = 1 + 0.1 per Milestone (not 1.1 compounded).
+- Jason: **Amp rounds** on the Black Market: bullets that Amp any weapon. *Open questions (my suggestions apply if Jason skips them): a box for every ammo type; fixed Amp ×1.25; on a weapon that already has Amp the two multiply (×1.3 × ×1.25 = ×1.625); loaded like any other ammo.
