@@ -4169,3 +4169,9 @@ Jason's notes on the intro ("If you have no questions about any of these, #commi
 - **Dice colors on checks:** Jason, as a player with Dice colors on, saw self-checks roll all green. Checks
   (GM-asked checks and self-checks, 3D or type-in-your-dice, and the Explore self-check) now use the
   setting too: each die takes its Attribute's colour, and an exploded die takes its own Attribute's colour.
+- **Inbox notes are per character:** Jason's new INT 2 character showed "Insight: Formulas (INT 3)" in the
+  inbox. Its Skills were white, which is right for INT 2 (Skill colours come with Formulas, INT 3). The
+  note was left by an earlier character on the same phone: unlock notes and tutorials were kept per
+  device. Now each character has its own list. A new character on a phone that had others gets its own
+  tutorials and unlock notes. Characters from before this change start with an empty inbox, and may see
+  a tutorial card once more*.

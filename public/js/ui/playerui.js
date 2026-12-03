@@ -43,17 +43,23 @@ export const diceLabel = (pool) => {
 
 // Every unlock popup and tutorial is kept for the inbox's "Tutorial
 // Notifications" (the doc: tutorials never delete).
+// Kept per character (Jason, 2026-12-02: a new INT 2 character's inbox showed "Insight: Formulas (INT 3)",
+// left by an earlier character on the same phone). The owner is set once the player's character is known
+// (main.js); before that, the device-wide list is used.
+let noteOwner = "";
+export function setNoteOwner(c) { noteOwner = c?.id ? `${c.id}.${String(c.created || "").replace(/\D/g, "").slice(-14)}` : ""; }
+const notesKey = () => (noteOwner ? `vector.tutorials.${noteOwner}` : "vector.tutorials");
 export function saveNote({ key, title, tagline = "", text }) {
   try {
-    const list = JSON.parse(localStorage.getItem("vector.tutorials") || "[]");
+    const list = loadNotes();
     if (!list.some((t) => t.key === key)) {
       list.push({ key, title, tagline, text, at: new Date().toISOString(), unread: true });
-      localStorage.setItem("vector.tutorials", JSON.stringify(list));
+      localStorage.setItem(notesKey(), JSON.stringify(list));
     }
   } catch { /* storage may be blocked */ }
 }
 export function loadNotes() {
-  try { return JSON.parse(localStorage.getItem("vector.tutorials") || "[]"); } catch { return []; }
+  try { return JSON.parse(localStorage.getItem(notesKey()) || "[]"); } catch { return []; }
 }
 // Messages with the GM (Jason, 2026-11-29), kept on this device per room.
 const messagesKey = (room) => `vector.messages.${room}`;
@@ -71,7 +77,7 @@ export function markMessagesRead(room) {
   try { localStorage.setItem(messagesKey(room), JSON.stringify(loadMessages(room).map((m) => ({ ...m, unread: false })))); } catch { /* ignore */ }
 }
 export function markNotesRead() {
-  try { localStorage.setItem("vector.tutorials", JSON.stringify(loadNotes().map((n) => ({ ...n, unread: false })))); } catch { /* ignore */ }
+  try { localStorage.setItem(notesKey(), JSON.stringify(loadNotes().map((n) => ({ ...n, unread: false })))); } catch { /* ignore */ }
 }
 const saveTutorial = (data) => saveNote({ key: data.key, title: `${data.name} (${data.key})`, tagline: data.tagline, text: data.text });
 

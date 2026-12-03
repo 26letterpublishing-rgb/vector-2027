@@ -49,7 +49,7 @@ import { showRollConfirm, REROLL_COST } from "./ui/rollconfirm.js";
 import { startingHexes, loadNpcs, buildNpc, buildEncounter } from "./engine/npcs.js";
 import { answerAsGm } from "./net/gmpresence.js";
 import { LobbyGuest } from "./net/lobby.js";
-import { createPlayerPopups, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showReverenceCard, showAimingCard, showActionUnlockCard, showMilestoneCard, showTutorial, loadNotes, markNotesRead, saveMessage, markMessagesRead } from "./ui/playerui.js";
+import { createPlayerPopups, setNoteOwner, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showReverenceCard, showAimingCard, showActionUnlockCard, showMilestoneCard, showTutorial, loadNotes, markNotesRead, saveMessage, markMessagesRead } from "./ui/playerui.js";
 import { attributeOptions, skillOption } from "./engine/advancement.js";
 // Parts of the fight screen in their own files (public/js/fight/).
 import { openWrestlePrompt, openAttackPrompt, openFirePrompt, openLaserPrompt, openMinigunPrompt, openRocketPrompt, openSlashPrompt, openTacklePrompt, openThrowPrompt, setCustomStrikes } from "./fight/actionwindows.js";
@@ -2313,6 +2313,7 @@ async function startGuest(name) {
           runCardQueue();
         }, 1000);
       }
+      setNoteOwner(lobbyClient.character);
       // A new character's first visit: the tutorial (Jason, 2026-12-02); the cards wait for it.
       maybeStartTutorial(lobbyClient.character);
       // An Attribute the GM revealed (a check): its unlock card, even mid-fight.
@@ -2429,6 +2430,7 @@ export let lobbyClient = null;
 // "their seat" (its sheet is in the side tabs, its slice on the ring).
 function showPartyAtHome() {
   const me = lobbyClient.character;
+  setNoteOwner(me); // the inbox's notes are this character's
   const party = Object.values(lobbyClient.characters).map((c) => ({ ...JSON.parse(JSON.stringify(c)), team: "pc" }));
   const home = new Combat({ board, fighters: party, rng: secureRandom });
   party.forEach((c, i) => home.place(c.id, { col: 3 + Math.floor(i / board.rows), row: i % board.rows }));
