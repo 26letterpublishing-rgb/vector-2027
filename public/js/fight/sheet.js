@@ -9,6 +9,7 @@ import { ALL_SKILLS, ATTRIBUTES, ATTRIBUTE_NAMES } from "../engine/config.js";
 import { SKILL_TEXT, skillFamily } from "../engine/creation.js";
 import { attributeDice, attributeRating, corePenalty, rollingDice, skillLevel, skillForRolls, gearSkillBonus, gearSkillNames } from "../engine/rules.js";
 import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
+import { diceColorsOn, colorsForRoll } from "../ui/dicecolors.js";
 import { escapeHtml } from "../ui/history.js";
 import { networkProfileHTML, startProfileFx } from "../ui/networkprofile.js";
 import { BACKSTORY_MAX } from "../engine/backstory.js";
@@ -163,7 +164,7 @@ const hue = (attr) => ATTRIBUTE_COLORS[attr] || "#4ade80";
 function localSelfCheck(c, s, attr) {
   const sides = rollingDice(c, attr);
   roller.rollPool({
-    sides, title: `${c.name} · ${attr} + ${s}`,
+    sides, title: `${c.name} · ${attr} + ${s}`, colors: diceColorsOn() ? colorsForRoll({ sides, attribute: attr }) : null,
     onSettled: (results) => {
       roller.stop();
       const r = checkTotal({ results, skill: skillForRolls(c, s), corePenalty: corePenalty(c) });

@@ -4166,3 +4166,6 @@ Jason's notes on the intro ("If you have no questions about any of these, #commi
   Vector" showing untyped for half a second; now it's hidden until it types. When the screen goes black
   every sound stops (the hum and alerts are cut). Only the typing is heard as "Welcome to Vector." (with a
   period) types out.
+- **Dice colors on checks:** Jason, as a player with Dice colors on, saw self-checks roll all green. Checks
+  (GM-asked checks and self-checks, 3D or type-in-your-dice, and the Explore self-check) now use the
+  setting too: each die takes its Attribute's colour, and an exploded die takes its own Attribute's colour.

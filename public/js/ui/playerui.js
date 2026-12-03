@@ -12,6 +12,7 @@ import { newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, rerollCost
 import { openVendingMachine } from "./vending.js";
 import { abilityIcon, cardIcon } from "./abilityicons.js";
 import { ATTRIBUTE_COLORS, abilityColor } from "./attrcolors.js";
+import { diceColorsOn, colorsForRoll } from "./dicecolors.js";
 import { spinDice } from "./die3d.js";
 import { sound } from "./sound.js";
 import { escapeHtml } from "./history.js";
@@ -637,11 +638,13 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     const spend = () => { const n = cost(); lobby.spendReverence(n, `reroll ${title}`, n === 1); };
     const canReroll = () => (reverenceOf(getCharacter()) ?? 0) >= cost();
     const throwTitle = () => `${c.name} · ${title}${run.throws.length ? " 💥" : ""}`;
+    // Settings > Dice colors (Jason, 2026-12-02: checks were still all green): each die in its Attribute's colour
+    const checkColors = () => (diceColorsOn() ? colorsForRoll({ sides: run.pending.sides, sprouts: true, owners: run.pending.owners }) : null);
     const rollForMe = () => {
       const r = getRoller();
       const sides = run.pending.sides;
       r.rollPool({
-        sides, fusion: fuses, fuseGroups: fuses ? sides.map(() => check.attr) : null, title: throwTitle(),
+        sides, colors: checkColors(), fusion: fuses, fuseGroups: fuses ? sides.map(() => check.attr) : null, title: throwTitle(),
         holdFused: (results) => Boolean(addThrow(JSON.parse(JSON.stringify(run)), c, results).pending),
         carryFused: run.throws.length > 0,
         fusePartners: fusePartners(run, c),
@@ -679,7 +682,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     const physicalDice = () => {
       const sides = run.pending.sides;
       openPhysicalDice({
-        key: `check:${check.id}:${run.throws.length}`, title: throwTitle(), subtitle: run.throws.length ? `Dice Explosion! Roll ${poolText(sides)}` : describe, sides,
+        key: `check:${check.id}:${run.throws.length}`, title: throwTitle(), subtitle: run.throws.length ? `Dice Explosion! Roll ${poolText(sides)}` : describe, sides, colors: checkColors(),
         preview: (results) => `${title} ${total(peek(results))}`,
         describe: (results) => results.map((v, i) => `d${sides[i]} = ${v}`).join(" · "),
         reverence: canReroll() ? reverenceOf(getCharacter()) : null,
