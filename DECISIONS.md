@@ -4183,6 +4183,6 @@ Jason's notes on the intro ("If you have no questions about any of these, #commi
 ## No glitch characters on "Welcome to Vector." (2026-12-02)
 - Jason: get rid of the background glitch characters that pop up on the "Welcome to Vector." screen. The stray characters are hidden there; the faint static stays.
 
-## Black Market weapons plan; mechs kept separate (2026-12-02)
-- Jason: no crossbows, throwables or stun guns in the Black Market; one proximity mine. Mechs are their own thing, not Black Market weapons, and every mech uses the same weapons.
+## Black Market weapons plan; mechs their own category (2026-12-02)
+- Jason: no crossbows, throwables or stun guns in the Black Market; one proximity mine. Mechs are still sold on the Black Market, but as their own category (not counted with the weapons), and every mech uses the same weapons.
 - Draft list (not built, waiting on Jason's numbers or approval of a preview): lock-on smart gun (shots can't be Dodged while line of sight holds), laser rifle, laser pistol, proximity mine, a new rocket launcher.
