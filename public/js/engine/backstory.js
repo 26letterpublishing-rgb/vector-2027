@@ -544,6 +544,88 @@ function howText(a, setup) {
   return [];
 }
 
+// ---- Variety (Jason, 2026-12-02): the stock sentences each have one or two alternatives, picked by the
+// character's seed, so two players comparing backstories don't find the same lines word for word. The
+// first entry is the original; the seed picks one per phrase (the same pick every time for that character).
+const VARIANTS = [
+  ["and for a while, that was enough.", "and for a while, that was all you needed.", "and for a few years, that was enough."],
+  ["Your father was a question nobody in the house would answer.", "Your father was a subject nobody in the house would touch.", "Nobody in the house would say a word about your father."],
+  ["When you asked about your mother, he changed the subject, every time.", "When you asked about your mother, he always found something else to talk about.", "Your mother was the one thing he never talked about."],
+  ["raised you in a flat that always smelled of something cooking.", "raised you in a small flat with a radio that was never turned off.", "raised you in a flat with thin walls and a full fridge."],
+  ["By the fifth, you'd stopped unpacking.", "By the fourth, you'd stopped unpacking.", "By the fifth, you kept your bag packed."],
+  ["beside a number you learned to answer to first.", "beside a number everyone used instead.", "next to a number that mattered more to them."],
+  ["Your first contract was signed before you could read it.", "You were on the payroll before you could read.", "Your first contract was signed before you could write your name."],
+  ["Nobody ever told you what the tests were for.", "Nobody ever explained the tests.", "The tests never stopped, and nobody ever said why."],
+  ["You kept it anyway. It was the one thing no one could take.", "You kept it anyway. It was the only thing that was yours.", "You kept it. Nobody was taking that too."],
+  ["and you had the scars to prove it.", "and you had the scraped knees to prove it.", "and a collection of scars to show for it."],
+  ["Teachers sighed about you. Classmates quoted you.", "Teachers rolled their eyes at you. Classmates repeated your jokes.", "Teachers gave up on you. Classmates quoted you for years."],
+  ["so easily it looked like a trick.", "so easily it looked like cheating.", "so naturally it seemed like a party trick."],
+  ["and you never once had to sit alone at lunch.", "and there was always a seat saved for you.", "and you never once ate lunch alone."],
+  [": really good, quietly.", ": really good, and nobody knew.", ": better than anyone guessed."],
+  ["You learned to like your own company, because it was the only company there was.", "You learned to like your own company. There wasn't any other.", "You got used to your own company, since nobody else was offering."],
+  ["and one was all you needed.", "and one was plenty.", "and that one friend was enough."],
+  ["You covered for each other, and nobody snitched.", "You had each other's backs, and nobody talked.", "You covered for each other, and nobody ever told."],
+  ["and half of them owed you a favour.", "and half of them owed you something.", "and most of them owed you a favour."],
+  ["Not often, and never about money.", "Not often, and never about anything that matters.", "Once in a while, and never about money."],
+  ["The funeral cost more than anyone had, and the bill outlived the grief.", "The funeral cost more than anyone had, and the payments lasted longer than the mourning.", "The funeral bill arrived before the flowers wilted, and stayed long after."],
+  ["No note. No call. Just an empty hook where the coat used to hang.", "No note. No call. Just a half-made bed and a cold cup of coffee.", "No note, no call, just the empty space by the door where their shoes used to be."],
+  ["They told you it would be a few months. It wasn't.", "They said it would only be a few months. It wasn't.", "Everyone said it would be a few months. Nobody said it again."],
+  ["The calls got shorter, then further apart, then stopped.", "The calls got shorter, then rarer, then stopped.", "The messages came less and less, then not at all."],
+  ["You told yourself you'd call once things settled down. They never did.", "You meant to call once things settled down. They never did.", "You told yourself you'd call soon. You never did."],
+  ["a caseworker with a tablet and a tired smile took you away. You never went back.", "a caseworker with a clipboard and a tired voice took you away. You never went back.", "a tired caseworker drove you away. You never saw that place again."],
+  ["At first you called every Sunday. Then every other one. Then you just didn't.", "At first you called every week. Then every month. Then you just didn't.", "At first you called on Sundays. Then on birthdays. Then not at all."],
+  ["Neither of you took it back, and neither of you called first.", "Neither of you apologised, and neither of you called first.", "Neither of you took it back, and the silence stuck."],
+  ["and it stuck.", "and it never wore off.", "and it followed you everywhere."],
+  ["HR walked you out before lunch.", "security walked you out before lunch.", "HR had your desk cleared by noon."],
+  ["You trained it yourself.", "You had to train it yourself.", "They made you teach it everything first."],
+  ["It felt great for about four minutes.", "It felt great for about five minutes.", "It was worth it, for about four minutes."],
+  ["You never found out who really took it.", "You never found out who really did it.", "The real thief was never found."],
+  ["so you drove home and never went back.", "so you turned around and never went back.", "so you drove home and stayed there."],
+  ["You stopped showing up the same week they stopped paying.", "You stopped showing up the week after.", "So you stopped showing up too."],
+  ["and the company's insurance covered exactly none of it.", "and the company's insurance covered nothing.", "and the company's insurance found a reason not to pay."],
+  ["You slept on so many couches you could rate them.", "You slept on so many couches you could review them.", "You knew every lumpy couch in town by name."],
+  ["running the engine ten minutes an hour for heat.", "running the engine just long enough to stay warm.", "wrapped in every coat you owned."],
+  ["The collectors learned your knock and you learned to stop answering.", "The collectors learned your address and you learned to stop answering.", "The collectors knew your schedule better than you did."],
+  ["You fell in with people who solved problems in ways you didn't ask about.", "You fell in with people who solved problems in ways nobody asked about.", "You ran with people whose answers to problems you learned not to question."],
+  ["and for a long time, you lost yourself too.", "and for a long time, you weren't sure who you were.", "and for a while, part of you went with them."],
+  ["just a bag, a coat, and a list of doorways that stayed dry when it rained.", "just a bag, a coat, and the dry doorways you knew by heart.", "just a backpack and a map in your head of where it stayed dry."],
+  ["and some of it you still don't talk about.", "and some of it you'll never talk about.", "and you don't talk about most of it."],
+  ["it still keeps the rent paid, mostly.", "it still pays the bills, mostly.", "it still keeps you afloat, most months."],
+  ["And when there was time for nothing else, there was", "And when there was nothing else, there was", "And on the bad nights, there was always"],
+  ["No biggie. You'd pay it that night.", "No problem. You'd pay it that night.", "Easy. You'd pay it after dinner."],
+  ["The receipt said PAID.", "The receipt said PAID in big letters.", "You kept the receipt. It said PAID."],
+  ["Nobody could tell you why.", "Nobody would tell you why.", "Nobody had an answer."],
+  ["That's what friends do.", "That's what friends are for.", "Friends help friends."],
+  ["You were about to find out how expensive it was.", "You were about to learn what it cost.", "It turned out to be expensive."],
+  ["You fought it as long as you could.", "You fought it as long as you could afford to.", "You fought it until there was nothing left to fight with."],
+  ["a judge who never looked up from his screen gave you a choice", "a judge who never once looked up gave you a choice", "a judge who seemed half asleep gave you a choice"],
+  ["You did the maths.", "You ran the numbers.", "You worked it out on a napkin."],
+  ["for a company that listed you as a supply cost.", "for a company that listed you under equipment.", "for a company that counted you as inventory."],
+  ["The work was hard on your body, and the hospital bills started piling up again.", "The work wore your body down, and the hospital bills started piling up again.", "The work was brutal, and the medical bills came back."],
+  ["the lights went out halfway through your shift.", "the power cut out halfway through your shift.", "every light in the building died at once."],
+  ["A door that was always locked stood open, the guard on it was looking the other way, and a van was waiting outside with its engine running.", "A door that was always locked stood open, its guard was busy with his phone, and a van idled outside.", "The locked door was open, the guard was nowhere to be seen, and a van was waiting outside with its lights off."],
+  ["They'd been watching for Vectors like you, and now you owed them.", "They'd been looking for Vectors like you, and now you owed them.", "They collected Vectors like you, and now you owed them."],
+  ["All you had to do was be at", "All they asked was that you be at", "The price was simple: be at"],
+  ["Most people walked right past it.", "Everyone else walked right past it.", "Nobody else gave it a second look."],
+  ["You'd felt watched for weeks. You were right.", "You'd felt watched for weeks. You weren't imagining it.", "For weeks you'd had the feeling someone was watching. Someone was."],
+  ["didn't do small talk.", "didn't waste words.", "got straight to the point."],
+  ["Come alone. Tell no one.", "Come alone. Tell nobody.", "Come alone, and keep it to yourself."],
+  ["would explain everything at", "would tell you the rest at", "would fill you in at"],
+  ["would brief you at", "would explain the rest at", "would meet you at"],
+  ["You'd understand later.", "The rest would make sense later.", "You'd understand soon enough."],
+];
+// Pick for phrase i: 0 (the original), 1 or 2, from the seed
+const variantPick = (seed, i, n) => {
+  let h = (Math.imul(seed | 0, 0x9e3779b1) ^ Math.imul(i + 1, 0x85ebca6b)) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d); h = Math.imul(h ^ (h >>> 15), 0x846ca68b); h ^= h >>> 16;
+  return (h >>> 0) % n;
+};
+export function varyStory(text, seed = 0) {
+  let out = text;
+  VARIANTS.forEach((list, i) => { if (out.includes(list[0])) out = out.split(list[0]).join(list[variantPick(seed, i, list.length)]); });
+  return out;
+}
+
 // The whole backstory as paragraphs (plain text, blank line between them).
 export function writeBackstory(raw, setup) {
   const a = cleanAnswers(raw);
@@ -553,7 +635,8 @@ export function writeBackstory(raw, setup) {
   const late = a.lostAge !== null && a.lostAge >= 19;
   const childhood = [openingText(a, born), early ? lost : "", kidText(a), friendsText(a), !early && !late ? lost : ""].filter(Boolean).join(" ");
   const young = [youngText(a), late ? lost : ""].filter(Boolean).join(" ");
-  return [childhood, young, adultText(a), ...howText(a, setup)].filter(Boolean).map((p) => p.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n\n");
+  const story = [childhood, young, adultText(a), ...howText(a, setup)].filter(Boolean).map((p) => p.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n\n");
+  return varyStory(story, a.seed || 0);
 }
 // The line added once the character is made.
 export const classLine = (name, className) => `${name} then became a professional ${className}.`;

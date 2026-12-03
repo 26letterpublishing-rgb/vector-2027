@@ -4175,3 +4175,7 @@ Jason's notes on the intro ("If you have no questions about any of these, #commi
   device. Now each character has its own list. A new character on a phone that had others gets its own
   tutorials and unlock notes. Characters from before this change start with an empty inbox, and may see
   a tutorial card once more*.
+
+## Backstory wording varies per character (2026-12-02)
+- Jason: stock lines like "never talk about money" repeat between players; give them 1 or 2 alternatives so compared backstories don't match.
+- \* 65 stock sentences (childhood, friends, family, job endings, rough years, every campaign hook) each have the original plus two alternatives (`VARIANTS` in `engine/backstory.js`). The character's creation seed picks one per sentence, so a character's story never changes, but two characters rarely share more than a third of those lines.
