@@ -3259,6 +3259,55 @@ export class Combat {
     return null;
   }
 
+  // The roll reveal's numbers (Jason, 2026-12-04) for a To-Hit or Dodge before it's submitted:
+  // { difficulty (null = unknown), kept, skill: { name, value }, mods: [[label, value]], total, kind }.
+  // kind is SUCCESS!/FAILURE from the roller's side ("win", "lose", "crit-win", "crit-lose"), or null.
+  // null for damage, while Dice Explosions! are still coming, or for any other step.
+  rollReadout(results) {
+    const p = this.state.pending;
+    if (p?.type !== "resolution" || (p.step !== "attack-roll" && p.step !== "defense-roll")) return null;
+    const run = this.checkRun(results, true);
+    if (run.pending) return null;
+    const values = run.values;
+    const A = this.unit(p.attackerId).character;
+    const target = this.unit(p.targetId);
+    const pf = this.profileOf(p);
+    const kindOf = (total, need) => (total >= need * 2 ? "crit-win" : total * 2 <= need ? "crit-lose" : total >= need ? "win" : "lose");
+    const listMods = (entries, modifier) => {
+      const mods = entries.filter(([, v]) => v);
+      const listed = mods.reduce((sum, [, v]) => sum + v, 0);
+      if (modifier !== listed) mods.push(["Other", modifier - listed]);
+      return mods;
+    };
+    if (p.step === "attack-roll") {
+      const check = this.attackCheck(A, p, values);
+      const LABEL = { GUN: pf.name, BLADE: pf.name, CLOSE: "Up close", AIM: "Aim", TWO: "Two hands", ONE: "One hand", RNG: "Range", HIGH: "High ground", BURST: "Burst", PRONE: "Prone target", BRACE: "Brace", POINT: "Point blank", SAME: "Same hex", BOTH: "Both barrels", TRIPOD: "Tripod", FAN: "Fan the hammer", SKILL: "Skill too low", WEAK: "Too weak", WALK: "Walking fire", DASH: "Dash" };
+      const mods = listMods(Object.entries(pf.mods || {}).map(([k, v]) => [LABEL[k] || k, v]), check.modifier || 0);
+      if (check.corePenalty) mods.push(["Core", -check.corePenalty]);
+      let difficulty = null;
+      if (pf.targetNumber && (pf.kind === "grenade" || (pf.rocket && !pf.lockOn))) difficulty = pf.targetNumber;
+      else if (target && this.inMech(target) && pf.kind !== "tackle") difficulty = this.mechDefense(target);
+      return { difficulty, kept: check.kept, skill: { name: pf.skill, value: check.skill }, mods, total: check.total, kind: difficulty ? kindOf(check.total, difficulty) : null };
+    }
+    // Dodge: the To-Hit is the number to beat. The tie order (a PC beats an NPC, then the higher Attribute...) decides ties.
+    const T = target.character;
+    const def = this.defenseOf(p);
+    const check = checkTotal({ results: values, skill: skillLevel(T, def.skill), modifier: this.dodgeModifier(p), corePenalty: this.rollPenalty(T, p.defense), discardHighest: this.dropsHighDie(target, p.targetPhase) });
+    const guard = this.guardBonus(target), sprint = this.sprinting(target, p.targetPhase) ? SPRINT.dodge : 0, prone = this.proneModifier(p);
+    const mods = listMods([["Phase", this.phaseDodge(p)], ["Guard Up", guard], ["Sprint", sprint], ["Prone", prone]], check.modifier || 0);
+    if (check.corePenalty) mods.push(["Core", -check.corePenalty]);
+    const need = p.attack?.check?.total ?? 0;
+    let coin = false;
+    const out = resolveOpposed(
+      { total: need, isPC: A.team === "pc", attributeRating: attributeRating(A, pf.toHitAttr), skillLevel: skillLevel(A, pf.skill), dice: p.attack?.check?.remaining || [], cha: attributeRating(A, "CHA") },
+      { total: check.total, isPC: T.team === "pc", attributeRating: attributeRating(T, def.attribute), skillLevel: skillLevel(T, def.skill), dice: check.remaining, cha: attributeRating(T, "CHA") },
+      () => { coin = true; return false; },
+    );
+    // A coin-flip tie can't be known before it's thrown: no SUCCESS!/FAILURE then.
+    const kind = coin ? null : out.criticalFailure ? "crit-win" : out.critical ? "crit-lose" : out.winner === "defender" ? "win" : "lose";
+    return { difficulty: need || null, kept: check.kept, skill: { name: def.skill, value: check.skill }, mods, total: check.total, kind };
+  }
+
   // Plain-language description of the current roll, for the dice overlay.
   rollDescription() {
     const p = this.state.pending;

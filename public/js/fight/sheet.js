@@ -10,6 +10,7 @@ import { SKILL_TEXT, skillFamily } from "../engine/creation.js";
 import { attributeDice, attributeRating, corePenalty, rollingDice, skillLevel, skillForRolls, gearSkillBonus, gearSkillNames } from "../engine/rules.js";
 import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
 import { diceColorsOn, colorsForRoll } from "../ui/dicecolors.js";
+import { playRollReveal, revealOn } from "../ui/rollreveal.js";
 import { escapeHtml } from "../ui/history.js";
 import { networkProfileHTML, startProfileFx } from "../ui/networkprofile.js";
 import { BACKSTORY_MAX } from "../engine/backstory.js";
@@ -163,11 +164,14 @@ const hue = (attr) => ATTRIBUTE_COLORS[attr] || "#4ade80";
 
 function localSelfCheck(c, s, attr) {
   const sides = rollingDice(c, attr);
+  const reveal = revealOn(combat.state.status === "running");
   roller.rollPool({
-    sides, title: `${c.name} · ${attr} + ${s}`, colors: diceColorsOn() ? colorsForRoll({ sides, attribute: attr }) : null,
-    onSettled: (results) => {
-      roller.stop();
+    sides, title: `${c.name} · ${attr} + ${s}`, colors: diceColorsOn() ? colorsForRoll({ sides, attribute: attr }) : null, keepDice: reveal,
+    onSettled: async (results) => {
       const r = checkTotal({ results, skill: skillForRolls(c, s), corePenalty: corePenalty(c) });
+      // The roll reveal (Jason, 2026-12-04): a self-check has no difficulty
+      if (reveal) await playRollReveal({ host: document.getElementById("diceRollShell"), kept: r.kept, skill: { name: s, value: skillForRolls(c, s) }, mods: corePenalty(c) ? [["Core", -corePenalty(c)]] : [], total: r.total });
+      roller.stop();
       showNotice(`${s}: ${r.total}`, `${attr} dice ${results.join(", ")} · keep the two highest, + ${s} ${skillForRolls(c, s)}${gearSkillBonus(c, s) ? ` (${gearSkillNames(c, s)})` : ""}.`, hue(attr), c.name);
     },
   });

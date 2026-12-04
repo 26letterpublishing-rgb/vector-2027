@@ -4209,3 +4209,17 @@ Jason's notes on the intro ("If you have no questions about any of these, #commi
 - New kid types: Troublemaker, Bookworm (button says just "Bookworm"), Caretaker, Curious (suggests Investigate, Awareness, Intuition).
   - * Their "How you got here" questions borrow an older type's: Troublemaker → Adventuresome, Bookworm → Quiet, Caretaker → Popular, Curious → Oddball. Agency, Corporate and Kizmet starts get their own lines.
 - More unique backstories*: a Race line (childhood), a birthday-season line (after "You were born on…"), where the nickname came from (6 origins, picked by seed), and a hobby line for every Skill 4 ("That's how you got good at X."). Every new line has 2 alternate wordings. Class stays out of the story.
+
+## 2026-12-04 (third batch): the roll reveal
+- **Roll reveal (Jason):** after the 3D dice land, while they're still on screen: the Difficulty slaps down, then
+  "RESULT" (top two dice), "SKILL" and every other modifier (Core, gun mods, Phase, Guard Up...) slap down one by one;
+  they go away and the total counts up quickly; then SUCCESS!/FAILURE/the criticals play; then the Reverence reroll
+  screen if it's affordable, otherwise the result goes straight through. A reroll plays the whole thing again.
+- Every roll but damage (damage has its own show): GM checks, sheet self-checks, To-Hit and Dodge/Defense.
+- No difficulty → "UNKNOWN DIFFICULTY", the total, and no SUCCESS!/FAILURE. *A To-Hit against someone who can Dodge
+  is "unknown" (the Dodge hasn't been rolled); against a Mech, a rocket or a grenade it's their fixed number. A Dodge's
+  difficulty is the To-Hit; *a tie that would go to the coin flip shows no verdict.
+- Always plays in full. Settings "Roll results" / "Roll results in a fight" turn the whole reveal off (Jason: 7-B).
+  *The fight switch now starts on.
+- Built straight into the app (no preview, Jason: 8-b). *Only the device that rolls shows it; the GM's screen
+  doesn't replay a phone's roll yet. *Physical dice entry has no reveal (no dice on screen).

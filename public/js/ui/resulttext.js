@@ -51,6 +51,7 @@ const WORDS = {
   "crit-lose": pixelWord("CRITICAL") + pixelWord("FAILURE", true),
 };
 const LENGTH = { win: 1.5, lose: 1.5, "crit-win": 1.35, "crit-lose": 1.75 }; // seconds on screen
+export const RESULT_LENGTH = LENGTH;
 
 // Which result text a check total gets (null: no target number, nothing to show).
 export function resultKind(total, dc) {

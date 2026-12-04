@@ -1,0 +1,77 @@
+// Roll reveal (Jason, 2026-12-04): after the 3D dice settle, while they're still on screen:
+//   1. the Difficulty slaps down ("UNKNOWN DIFFICULTY" when there isn't one)
+//   2. "RESULT" (the top two dice), then "SKILL" and any other modifiers slap down one by one
+//   3. those go away and the total counts up quickly
+//   4. SUCCESS! / FAILURE / the criticals play (resulttext.js), only when there's a difficulty
+// Then the roll goes on: the Reverence reroll screen if it's affordable, otherwise straight through.
+// Every roll but damage (damage has its own show). Settings: "Roll results" / "Roll results in a fight"
+// turn the whole thing off; it always plays in full otherwise.
+import { sound } from "./sound.js";
+import { audioPrefs } from "./audioprefs.js";
+import { showResultText, RESULT_LENGTH } from "./resulttext.js";
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const signed = (n) => (n < 0 ? `−${-n}` : `+${n}`);
+
+// Is the reveal on here? (the player's own Settings; in a fight, the fight switch)
+export const revealOn = (inFight) => {
+  const p = audioPrefs();
+  return inFight ? p.resultTextFight !== false : p.resultText !== false;
+};
+
+function thunk() { sound.uiTone(120, 0.13, 0.16, "square", 55); sound.uiTone(240, 0.05, 0.05, "triangle", 90); }
+function tick(i) { sound.uiTone(1300 + (i % 6) * 90, 0.018, 0.025, "square", 1100); }
+
+// opts: { host (the dice overlay), difficulty (number|null), kept ([a, b]), skill ({ name, value }|null),
+//         mods ([[label, value]]), total, kind ("win" | "lose" | "crit-win" | "crit-lose" | null) }
+// Resolves when it's all done.
+export async function playRollReveal({ host, difficulty = null, kept = [], skill = null, mods = [], total = 0, kind = null }) {
+  if (!host) return;
+  const el = document.createElement("div");
+  el.className = "rr";
+  el.setAttribute("role", "status");
+  host.append(el);
+  const slap = (html, cls = "") => {
+    const line = document.createElement("div");
+    line.className = `rr-line ${cls}`;
+    line.innerHTML = html;
+    el.append(line);
+    thunk();
+    return line;
+  };
+  try {
+    slap(difficulty ? `DIFFICULTY <b>${difficulty}</b>` : "UNKNOWN DIFFICULTY", "rr-diff");
+    await wait(650);
+    const parts = [slap(`RESULT <b>${kept.length ? kept.join(" + ") : 0}</b>`)];
+    await wait(380);
+    if (skill && skill.value) { parts.push(slap(`SKILL <small>${esc(skill.name)}</small> <b>${signed(skill.value)}</b>`)); await wait(380); }
+    for (const [label, value] of mods) {
+      if (!value) continue;
+      parts.push(slap(`${esc(label).toUpperCase()} <b>${signed(value)}</b>`));
+      await wait(380);
+    }
+    await wait(650);
+    parts.forEach((p) => p.classList.add("rr-out"));
+    await wait(280);
+    parts.forEach((p) => p.remove());
+    // The total counts up quickly to match
+    const line = slap("<b>0</b>", "rr-total");
+    const num = line.querySelector("b");
+    const steps = Math.min(total, 18);
+    for (let i = 1; i <= steps; i++) {
+      await wait(560 / Math.max(steps, 1));
+      num.textContent = String(Math.round((total * i) / steps));
+      tick(i);
+    }
+    num.textContent = String(total);
+    line.classList.add("rr-done");
+    await wait(450);
+    if (difficulty && kind && RESULT_LENGTH[kind]) {
+      showResultText(kind);
+      await wait(RESULT_LENGTH[kind] * 1000 + 150);
+    } else await wait(500);
+  } finally {
+    el.remove();
+  }
+}

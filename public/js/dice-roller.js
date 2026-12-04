@@ -503,7 +503,8 @@ export class PhysicalDiceRoller {
   // still on the table while the new dice roll in.
   // fusePartners: unfused dice already in the pool a new die may fuse with.
   // fuseValue(face) (optional): what a fused pair is worth (default: both dice).
-  rollPool({ sides, title, subtitle, onResolved, onSettled, anchor, fusion = true, damage = false, colors = null, fuseGroups = null, holdFused = null, carryFused = false, fusePartners = [], fuseValue = null }) {
+  rollPool({ sides, title, subtitle, onResolved, onSettled, anchor, fusion = true, damage = false, colors = null, fuseGroups = null, holdFused = null, carryFused = false, fusePartners = [], fuseValue = null, keepDice = false }) {
+    this.keepDice = keepDice;
     this.fuseGroups = fuseGroups;
     this.fuseValue = fuseValue;
     this.fusePartners = fusePartners || [];
@@ -647,6 +648,7 @@ export class PhysicalDiceRoller {
       fuseGroups: pool ? this.fuseGroups || null : null,
       fusePartners: pool ? this.fusePartners || [] : [],
       holdFused: pool ? this.holdFused || null : null,
+      keep: pool ? Boolean(this.keepDice) : false,
       hold: false,
       fusionPairs: [],
       fusedVisuals: [],
@@ -722,7 +724,7 @@ export class PhysicalDiceRoller {
       v.material.color.setHSL((t / 850) % 1, 0.88, 0.58);
       v.material.emissive.setHSL((t / 850 + 0.16) % 1, 0.92, 0.42);
       const age = this.active.resolved ? time - this.active.resolvedAt : 0;
-      if (age > 1380 && !this.active.hold) fadeGroup(v.group, Math.max(0, 1 - (age - 1380) / 420));
+      if (age > 1380 && !this.active.hold && !this.active.keep) fadeGroup(v.group, Math.max(0, 1 - (age - 1380) / 420));
     }
     this.renderer.render(this.scene, this.camera);
     if (this.active) this.frame = requestAnimationFrame((nextTime) => this.tick(nextTime));
@@ -805,7 +807,7 @@ export class PhysicalDiceRoller {
       const pulse = 1 + Math.sin(age / 85) * 0.12;
       item.winningFace.label.scale.setScalar(VECTOR_DICE&&!topTwo.has(index)?1:age < 1350 ? 1.16 * pulse : 1.08);
       item.winningFace.label.material.blending = THREE.AdditiveBlending;
-      if (age > 1420) fadeGroup(item.visual.group, Math.max(0, 1 - (age - 1420) / 360));
+      if (age > 1420 && !this.active.keep) fadeGroup(item.visual.group, Math.max(0, 1 - (age - 1420) / 360));
     }
 
     for (const pair of this.active.fusionPairs) {
@@ -838,15 +840,17 @@ export class PhysicalDiceRoller {
         pair.visual.material.color.setHSL((birth / 850) % 1, 0.88, 0.58);
         pair.visual.material.emissive.setHSL((birth / 850 + 0.16) % 1, 0.92, 0.42);
         pair.visual.group.rotation.y += 0.055;
-        if (age > 1380 && !this.active.hold) fadeGroup(pair.visual.group, Math.max(0, 1 - (age - 1380) / 420));
+        if (age > 1380 && !this.active.hold && !this.active.keep) fadeGroup(pair.visual.group, Math.max(0, 1 - (age - 1380) / 420));
       }
     }
 
     const deliveryAge = this.active.fusionPairs.length ? 1840 : 1800;
     if (age >= deliveryAge && !this.active.delivered) {
       this.active.delivered = true;
-      this.active.dice.forEach((item) => { item.visual.group.visible = false; });
-      this.active.fusedVisuals.forEach((item) => { item.group.visible = false; });
+      if (!this.active.keep) {
+        this.active.dice.forEach((item) => { item.visual.group.visible = false; });
+        this.active.fusedVisuals.forEach((item) => { item.group.visible = false; });
+      }
       this.active.onSettled?.(this.active.results);
     }
   }

@@ -6,6 +6,7 @@ import { ATTRIBUTE_NAMES } from "../engine/config.js";
 import { attributeCardData } from "../engine/attributeinfo.js";
 import { verdictText, checkTotal } from "../engine/dice.js";
 import { showResultText, resultKind } from "./resulttext.js";
+import { playRollReveal, revealOn } from "./rollreveal.js";
 import { audioPrefs } from "./audioprefs.js";
 import { attributeDice, skillLevel, skillForRolls, gearSkillNames, corePenalty, exertionMax, rollingDice } from "../engine/rules.js";
 import { newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT, rarityWord } from "../engine/abilities.js";
@@ -625,6 +626,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     const describe = `${check.attr} ${poolText(pool)} · keep 2${check.skill ? ` · ${check.skill} +${skillLv}${gearSkillNames(c, check.skill) ? ` (${gearSkillNames(c, check.skill)})` : ""}` : ""}${corePenalty(c) ? ` · Core −${corePenalty(c)}` : ""}`;
     // Die Fusion and Dice Explosions! build the pool throw by throw.
     let run = newDiceRun(pool, pool.map(() => check.attr));
+    let revealed = false; // the roll reveal already showed SUCCESS!/FAILURE
     const fuses = hasAbility(c, "fusion", check.attr);
     const peek = (results) => addThrow(JSON.parse(JSON.stringify(run)), c, results).values;
     const submit = () => {
@@ -632,7 +634,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
       const t = total(run.values);
       const verdict = verdictText(t, check.dc) || "Sent to the GM";
       showNotice(`${title}: ${t}`, verdict, check.dc ? (t >= check.dc ? "#4ade80" : "#ff3fa4") : "#4ade80", c.name);
-      flashResult(t, check.dc);
+      if (!revealed) flashResult(t, check.dc);
     };
     // One throw is settled: keep it, then throw any dice that exploded.
     const take = (results, again) => {
@@ -649,14 +651,28 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     const rollForMe = () => {
       const r = getRoller();
       const sides = run.pending.sides;
+      const reveal = revealOn(inFight());
       r.rollPool({
+        keepDice: reveal,
         sides, colors: checkColors(), fusion: fuses, fuseGroups: fuses ? sides.map(() => check.attr) : null, title: throwTitle(),
         holdFused: (results) => Boolean(addThrow(JSON.parse(JSON.stringify(run)), c, results).pending),
         carryFused: run.throws.length > 0,
         fusePartners: fusePartners(run, c),
         subtitle: run.throws.length ? `Dice Explosion! ${poolText(sides)} sprouted` : describe,
-        onResolved: (results) => { $("diceRollTitle").textContent = `${title} ${total(peek(results))}`; },
-        onSettled: (results) => {
+        onResolved: (results) => { $("diceRollTitle").textContent = reveal ? title : `${title} ${total(peek(results))}`; },
+        onSettled: async (results) => {
+          // The roll reveal (Jason, 2026-12-04), on the last throw (not while Dice Explosions! are still coming)
+          const after = addThrow(JSON.parse(JSON.stringify(run)), c, results);
+          if (reveal && !after.pending) {
+            const ct = checkTotal({ results: after.values, skill: skillLv, corePenalty: corePenalty(c) });
+            await playRollReveal({
+              host: $("diceRollShell"), difficulty: check.dc || null, kept: ct.kept,
+              skill: check.skill ? { name: check.skill, value: skillLv } : null,
+              mods: corePenalty(c) ? [["Core", -corePenalty(c)]] : [],
+              total: ct.total, kind: resultKind(ct.total, check.dc),
+            });
+            revealed = true;
+          }
           if (!canReroll()) { r.stop(); take(results, rollForMe); return; }
           showRollConfirm({
             host: $("diceRollActions"), total: total(peek(results)), label: title, reverence: reverenceOf(getCharacter()), cost: cost(),

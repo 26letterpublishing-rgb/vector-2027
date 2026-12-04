@@ -46,6 +46,7 @@ import { playShowAudio } from "./ui/showaudio.js";
 import { diceColorsOn, setDiceColors, colorsForRoll } from "./ui/dicecolors.js";
 import { autoRollOn, setAutoRoll, rollWindowHasChoice, somethingNewButtonOn, setSomethingNewButton } from "./ui/autoroll.js";
 import { showRollConfirm, REROLL_COST } from "./ui/rollconfirm.js";
+import { playRollReveal, revealOn } from "./ui/rollreveal.js";
 import { startingHexes, loadNpcs, buildNpc, buildEncounter } from "./engine/npcs.js";
 import { answerAsGm } from "./net/gmpresence.js";
 import { LobbyGuest } from "./net/lobby.js";
@@ -584,7 +585,10 @@ export function maybeStartRoll() {
     ? (spec.brutal ? spec.sides.map(() => "DMG") : null)
     : (spec.owners || []).map((attr) => (attr && hasAbility(roller_, "fusion", attr) ? attr : null));
   const runs = !spec.damage || spec.brutal; // built throw by throw
+  // The roll reveal (Jason, 2026-12-04): every roll but damage, unless Settings turned it off for fights
+  const reveal = !spec.damage && revealOn(true);
   const throwDice = () => roller.rollPool({
+    keepDice: reveal,
     sides: spec.sides,
     fusion: Boolean(fuseGroups?.some(Boolean)),
     fuseGroups,
@@ -599,9 +603,11 @@ export function maybeStartRoll() {
     subtitle: combat.rollDescription(),
     onResolved: (results) => {
       const total = combat.rollPreview(results);
-      $("diceRollTitle").textContent = `${spec.purpose} ${total ?? ""}`;
+      $("diceRollTitle").textContent = reveal ? spec.purpose : `${spec.purpose} ${total ?? ""}`;
     },
-    onSettled: (results) => {
+    onSettled: async (results) => {
+      const readout = reveal ? combat.rollReadout(results) : null;
+      if (readout) await playRollReveal({ host: $("diceRollShell"), ...readout });
       // Lucky (Family Heirloom): a free To-Hit reroll once per fight.
       const lucky = combat.luckyAvailable(spec.roller);
       if (!canReroll() && !lucky) { roller.stop(); finish(results); return; }

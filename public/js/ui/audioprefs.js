@@ -13,7 +13,7 @@
 const DEFAULTS = {
   master: 1, music: 0.7, effects: 1,
   sound: true, musicOn: true, riffs: "all", crits: true, cards: true,
-  resultText: true, resultTextFight: false, // result text after GM checks; in a fight it starts off
+  resultText: true, resultTextFight: true, // the roll reveal after rolls (Jason, 2026-12-04: every roll but damage)
 };
 export const GM_DEFAULTS = {
   song: "siege", musicOnPhones: false, hitsOnPhones: true, hitsOnGm: false,
