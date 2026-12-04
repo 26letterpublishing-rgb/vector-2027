@@ -4223,3 +4223,10 @@ Jason's notes on the intro ("If you have no questions about any of these, #commi
   *The fight switch now starts on.
 - Built straight into the app (no preview, Jason: 8-b). *Only the device that rolls shows it; the GM's screen
   doesn't replay a phone's roll yet. *Physical dice entry has no reveal (no dice on screen).
+
+## 2026-12-04 (fourth batch): sound stops when the app is closed
+- Jason: "There were a couple of times that I close the app and the background sounds still play" → "fix and #commit".
+- All of the game's sound (music loop, terminal hum, effects) pauses whenever the page is hidden: another app, the home
+  screen, a locked phone, a minimized window or another browser tab. It resumes when the page comes back.
+  The iPhone Silent-switch workaround ("playback" audio) stays on while the game is showing.
+- *On the GM's computer the music also pauses while the GM is on another tab or has the window minimized.

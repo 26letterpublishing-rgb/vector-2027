@@ -49,15 +49,28 @@ class SoundBoard {
     //   on older iOS, a silent looping <audio> does the same.
     const unlock = () => this.unlock();
     for (const type of ["pointerdown", "pointerup", "touchstart", "touchend", "click", "keydown"]) window.addEventListener(type, unlock, { passive: true, capture: true });
+    // Jason, 2026-12-04: "I close the app and the background sounds still play." The
+    // "playback" setting below makes a phone treat the page like a music player, so
+    // pause all of the game's sound whenever the page is hidden (another app, the home
+    // screen, a locked phone, a minimized window, another tab) and resume on return.
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") { this.wake(); this.keepAlive?.play().catch(() => {}); }
-      else this.keepAlive?.pause();
+      else this.sleep();
     });
+    window.addEventListener("pagehide", () => this.sleep());
+    window.addEventListener("pageshow", () => { if (document.visibilityState === "visible") this.wake(); });
   }
 
-  // Resume a context the browser paused or iOS interrupted.
+  // Resume a context the browser paused or iOS interrupted (only while the page is showing).
   wake() {
+    if (document.visibilityState !== "visible") return;
     if (this.ctx && this.ctx.state !== "running" && this.ctx.state !== "closed") this.ctx.resume().catch(() => {});
+  }
+
+  // The page went away: stop every sound (the music loop and the terminal hum included).
+  sleep() {
+    this.keepAlive?.pause();
+    if (this.ctx && this.ctx.state === "running") this.ctx.suspend().catch(() => {});
   }
 
   // Older iOS: a silent, looping media element switches the page to
