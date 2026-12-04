@@ -1,6 +1,6 @@
 // Vector main menu: Host a Game (GM), Join a Game (player), and the
 // temporary Explore Features button (the naked-combat playtest, duel.html).
-import { RACE_TEXT, PLAYABLE_RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily, cleanBirthday, randomBirthday, createCharacter, newbieSkills } from "./engine/creation.js";
+import { RACE_TEXT, PLAYABLE_RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily, cleanBirthday, randomBirthday, createCharacter, newbieSkills, colorOwner } from "./engine/creation.js";
 import { openModal, showAttributeCard, createPlayerPopups } from "./ui/playerui.js";
 import { sound } from "./ui/sound.js";
 import { startBackground, startAmbience, typeScreen, retype, clearScreen, logoCanvas, statusHTML, startLiveScores, chooseTick, countAnswer, swell, tink, formSignature, showSignature, resetSignature } from "./ui/terminal.js";
@@ -18,7 +18,7 @@ import { pickCharacterFile } from "./ui/printsheet.js";
 import { clockMs, isRunning, formatPlayTime, formatGameDate, gameDate, MONTHS } from "./engine/playclock.js";
 import { buildEncounter } from "./engine/npcs.js";
 import { PhysicalDiceRoller } from "./dice-roller.js";
-import { ID_FIELDS, SILHOUETTES, randomProfile, randomIdValue } from "./engine/network.js";
+import { ID_FIELDS, silhouetteChoices, silhouetteFor, randomProfile, randomIdValue } from "./engine/network.js";
 import { networkProfileHTML, silhouetteSVG } from "./ui/networkprofile.js";
 import { setupHTML, bindSetup } from "./ui/setupui.js";
 import { classicSetup } from "./engine/roomsetup.js";
@@ -619,11 +619,12 @@ function networkIdHTML() {
   w.profile ||= randomProfile(w.race);
   if (storyMode()) storyProfile(w);
   const p = w.profile;
+  p.silhouette = silhouetteFor(w.race, p.silhouette);
   const locked = (key) => storyMode() && FROM_STORY.has(key);
   return `<h1>Your Network ID</h1>
     <p class="fine">What the Network has on file about you. It shows on your <b>Network Profile</b>. Keep these, type your own, or tap 🎲 to re-roll one.</p>
     <div class="field-label">Silhouette <small>placeholder art for now</small></div>
-    <div class="sil-picks">${Array.from({ length: SILHOUETTES }, (_, i) => `<button type="button" class="sil-pick ${p.silhouette === i ? "on" : ""}" data-sil="${i}" aria-label="Silhouette ${i + 1}">${silhouetteSVG(i)}</button>`).join("")}</div>
+    <div class="sil-picks">${silhouetteChoices(w.race).map((i, n) => `<button type="button" class="sil-pick ${p.silhouette === i ? "on" : ""}" data-sil="${i}" aria-label="Silhouette ${n + 1}">${silhouetteSVG(i, { race: w.race })}</button>`).join("")}</div>
     <div class="id-grid">${ID_FIELDS.map((f) => locked(f.key)
       ? `<label>${f.label}<span class="id-input"><input value="${escapeHtml(p[f.key] || "")}" disabled title="From your backstory"></span></label>`
       : `<label>${f.label}<span class="id-input"><input data-id-field="${f.key}" maxlength="${f.max}" value="${escapeHtml(p[f.key] || "")}"><button type="button" class="dice-btn" data-id-roll="${f.key}" aria-label="Re-roll ${f.label}">🎲</button></span></label>`).join("")}</div>
@@ -633,12 +634,21 @@ function networkIdHTML() {
     <div id="npPreview">${networkProfileHTML(buildCharacter({ ...choicesOf(w), name: choicesOf(w).name || "Unnamed", id: "preview" }))}</div>`;
 }
 
+// Colors the other characters in this room already have (Jason, 2026-12-04: no two the same)
+const colorTaken = (color) => {
+  const g = ui.guest;
+  if (!g) return null;
+  return colorOwner(Object.entries(g.characters || {}).filter(([pid]) => pid !== g.playerId).map(([, c]) => c), color);
+};
 // ATB colour (the first step without the story, the last with it).
 function colorHTML(w, label) {
+  if (colorTaken(w.color) && !w.colorChosen) { const free = ATB_SWATCHES.find((c) => !colorTaken(c)); if (free) w.color = free; }
   const custom = !ATB_SWATCHES.includes(w.color);
+  const mine = colorTaken(w.color);
   return `<div class="field-label">Color ID <small>your ring on the map</small></div>
-      <div class="swatches">${ATB_SWATCHES.map((c) => `<button type="button" class="swatch ${w.color === c ? "on" : ""}" data-color="${c}" style="--c:${c}" aria-label="Color ${c}"></button>`).join("")}
+      <div class="swatches">${ATB_SWATCHES.map((c) => { const who = colorTaken(c); return `<button type="button" class="swatch ${w.color === c ? "on" : ""} ${who ? "taken" : ""}" data-color="${c}" style="--c:${c}" ${who ? `disabled title="${escapeHtml(who)}'s color"` : ""} aria-label="${who ? `Color ${c}, taken by ${escapeHtml(who)}` : `Color ${c}`}"></button>`; }).join("")}
         <label class="swatch custom ${custom ? "on" : ""}" style="--c:${escapeHtml(w.color)}" title="Any color"><input type="color" id="wColor" value="${escapeHtml(w.color)}" aria-label="Pick any color"><span>+</span></label></div>
+      ${mine ? `<p class="color-taken">${escapeHtml(mine)} already has this color. Pick another.</p>` : ""}
       <div class="color-preview" style="--c:${escapeHtml(w.color)}"><span class="ring"></span><span class="pie"></span><b>${escapeHtml(label || "Your character")}</b></div>`;
 }
 
@@ -757,7 +767,8 @@ function stepError(step = ui.wizard.step, { whole = false } = {}) {
   if (id === "race") return allowedRaces().includes(w.race) ? null : "race";
   if (id === "class") return w.className ? null : "class";
   if (id === "skills") return w.skills.length === STARTING_SKILLS ? null : "skills";
-  if (id === "id" || id === "color") return null;
+  if (id === "color") return colorTaken(w.color) ? "color" : null;
+  if (id === "id") return null;
   if (id === "story") {
     if (roomSetup().backstory === "optional" && !w.mode) return "mode";
     if (whole || step !== w.step) {
@@ -939,9 +950,10 @@ function bind() {
     w.sprite = b.dataset.sprite;
     const y = window.scrollY; render(); window.scrollTo({ top: y });
   }));
-  root.querySelectorAll("[data-color]").forEach((b) => b.addEventListener("click", () => { sound.answerPick(); w.color = b.dataset.color; render(); }));
+  root.querySelectorAll("[data-color]").forEach((b) => b.addEventListener("click", () => { sound.answerPick(); w.color = b.dataset.color; w.colorChosen = true; render(); }));
   $("wColor")?.addEventListener("input", (e) => {
     w.color = e.target.value;
+    w.colorChosen = true;
     // Live preview without rebuilding the form (keeps the picker open).
     root.querySelectorAll(".color-preview, .swatch.custom").forEach((n) => n.style.setProperty("--c", w.color));
     root.querySelectorAll(".swatch").forEach((n) => n.classList.toggle("on", n.classList.contains("custom")));
@@ -1064,14 +1076,17 @@ function startIntro(done) {
   const box = document.createElement("div"); box.className = "term-intro";
   box.innerHTML = `<button class="term-tap" type="button">TAP TO CONNECT<span class="term-cursor"></span></button>`;
   document.body.append(box);
-  box.querySelector("button").addEventListener("click", async () => {
+  // The whole screen is the button (Jason, 2026-12-04), not just the words
+  box.addEventListener("click", async () => {
     sound.unlock();
     const t0 = performance.now();
     await Promise.race([document.fonts?.load('1em "Press Start 2P"').catch(() => {}), new Promise((r) => setTimeout(r, 2500))]);
     startAmbience();
     box.innerHTML = `<div class="term-loading"><span>Loading Network...</span><span class="term-cursor"></span></div>`;
+    // typeScreen hides the letters the moment it's called, so the line never shows fully written first (Jason, 2026-12-04)
+    const typing = typeScreen(box);
     await new Promise((r) => setTimeout(r, 500));
-    await typeScreen(box);
+    await typing;
     await new Promise((r) => setTimeout(r, Math.max(0, 6000 - (performance.now() - t0) - 700)));
     const flash = document.createElement("div"); flash.className = "term-flash go"; document.body.append(flash);
     swell();

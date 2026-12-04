@@ -21,7 +21,7 @@ import { setCustomStrikes } from "./actionwindows.js";
 import { DAMAGE_PREVIEWS, animTabAllowed, animationsHTML, bindAnimations, demoNetwork, previewDamage } from "./animtab.js";
 import { changeArmor, changeAttachment, equipmentHTML, openShop, openBlackMarketFor, repairGear, sellGear } from "./equipment.js";
 import { viewerTier, vitalsHTML } from "./vitals.js";
-import { $, ENCOUNTER, app, atHome, combat, guest, lobbyClient, map, ring, roller, setAtbColor, viewUnitId } from "../main.js";
+import { $, ENCOUNTER, app, atHome, combat, guest, lobbyClient, map, ring, roller, setAtbColor, atbColorTaken, viewUnitId } from "../main.js";
 // ---------- character sheet (filing-cabinet tabs, right edge) ----------
 // Attribute colours from the Codex prototype; CHA takes Charisma's pink and
 // REA takes Luck's amber (the old sheet had Luck and Charisma instead).
@@ -325,7 +325,9 @@ export function renderSheet() {
   bindBackstory($("sheetBody"));
   const picker = $("sheetBody").querySelector("[data-atb-color]");
   picker?.addEventListener("input", () => {
-    setAtbColor(sheetUnit().id, picker.value);
+    const id = sheetUnit().id, taken = atbColorTaken(id, picker.value);
+    picker.title = taken ? `${taken} already has that color` : "";
+    if (taken || !setAtbColor(id, picker.value)) return;
     picker.nextElementSibling.style.background = picker.value;
   });
 }

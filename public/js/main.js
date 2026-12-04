@@ -145,11 +145,19 @@ function darkTint(hex) {
   const ch = (shift) => Math.round(((n >> shift) & 255) * 0.28).toString(16).padStart(2, "0");
   return `#${ch(16)}${ch(8)}${ch(0)}`;
 }
+// The name of another fighter who already has this exact color (Jason, 2026-12-04)
+export function atbColorTaken(id, color) {
+  const want = String(color || "").toLowerCase();
+  const u = combat.state.units.find((x) => x.id !== id && String(x.character?.color || "").toLowerCase() === want);
+  return u ? u.character.name : null;
+}
 export function setAtbColor(id, color) {
+  if (atbColorTaken(id, color)) return false;
   if (guest && id === guest.seat) guest.intent("atbColor", { color });
   IDENTITY[id] = { color, colorDark: darkTint(color) };
   Object.assign(combat.unit(id).character, IDENTITY[id]);
   app.sig = "";
+  return true;
 }
 
 // Explore Features is a free-for-all (Jason, 2026-11-28); an encounter uses
@@ -487,7 +495,10 @@ function handleIntent(seat, { action, args = {} }) {
   } else if (action === "spendReverence") {
     error = answer(combat.spendReverence(seat));
   } else if (action === "atbColor") {
-    if (/^#[0-9a-f]{6}$/i.test(args.color || "")) { setAtbColor(seat, args.color); if ($("cabinet").classList.contains("open")) renderSheet(); }
+    if (/^#[0-9a-f]{6}$/i.test(args.color || "")) {
+      if (atbColorTaken(seat, args.color)) error = `${atbColorTaken(seat, args.color)} already has that color.`;
+      else { setAtbColor(seat, args.color); if ($("cabinet").classList.contains("open")) renderSheet(); }
+    }
   } else error = "Unknown action.";
   app.sig = "";
   return error;

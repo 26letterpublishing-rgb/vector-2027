@@ -4,8 +4,7 @@
 // Used by the creation wizard (ID step preview) and the sheet's Network tab.
 import {
   NETWORK_STATS, ELIMINATION, ID_FIELDS, ANOMALY_ABOVE, DEFAULT_VECTOR_SCORE, revealStage, scoreLook, decodeFraction,
-  encodeMeaning, meaningOf, junk, hashSeed, rng, inkColor, gibberishLines, CREDIT_START, creditBand, textClarity, scrambleText, TRUE_VALUES_AT,
-} from "../engine/network.js";
+  encodeMeaning, meaningOf, junk, hashSeed, rng, inkColor, gibberishLines, CREDIT_START, creditBand, textClarity, scrambleText, TRUE_VALUES_AT, silhouetteFor } from "../engine/network.js";
 import { escapeHtml } from "./history.js";
 
 // ---------------------------------------------------------- thumbprint ---
@@ -74,12 +73,41 @@ const SILHOUETTE_PATHS = [
   [HEAD, "M31 30c0-12 8-20 19-20s19 8 19 20z", "M28 29h44c3 0 3 5 0 5H28c-3 0-3-5 0-5z"],
   // hair bun
   [HEAD, "M42 9a8 8 0 1 0 16 0 8 8 0 1 0-16 0z", "M35 22c3-6 9-9 15-9s12 3 15 9c-5-2-10-3-15-3s-10 1-15 3z"],
-  // big-headed alien (almond eyes cut out)
+  // curly hair (Jason, 2026-12-04: replaces the alien head; the Greys have their own set below)
+  [HEAD, "M29 26a7 7 0 1 0 14 0 7 7 0 1 0-14 0z", "M36 18a7 7 0 1 0 14 0 7 7 0 1 0-14 0z", "M45 15a7 7 0 1 0 14 0 7 7 0 1 0-14 0z",
+    "M54 18a7 7 0 1 0 14 0 7 7 0 1 0-14 0z", "M58 27a7 7 0 1 0 14 0 7 7 0 1 0-14 0z", "M27 35a5 5 0 1 0 10 0 5 5 0 1 0-10 0z", "M63 35a5 5 0 1 0 10 0 5 5 0 1 0-10 0z"],
+  // buzz cut (a flat top)
+  [HEAD, "M33 31V20c0-3 2-5 5-5h24c3 0 5 2 5 5v11z"],
+  // glasses (lenses cut out, the arms showing past the head)
+  [`${HEAD}M38 33a5 5 0 1 0 10 0 5 5 0 1 0-10 0zM52 33a5 5 0 1 0 10 0 5 5 0 1 0-10 0z`, "M28 31.5h6v2.5h-6zM66 31.5h6v2.5h-6z"],
+  // ponytail
+  [HEAD, "M64 21c9 2 13 11 11 23-1 6-4 10-8 12 2-6 2-12 0-17-1-6-2-11-3-18z", "M62 19h6v5h-6z"],
+  // ---- the Greys (10-14): big heads, narrow shoulders, eyes cut out ----
+  // almond eyes
   ["M50 4c-17 0-27 11-27 25 0 12 12 24 22 29l-1 8c-12 3-22 10-24 24h60c-2-14-12-21-24-24l-1-8c10-5 22-17 22-29 0-14-10-25-27-25zM35 30c5-3 11-1 13 5-5 2-11 0-13-5zm30 0c-5-3-11-1-13 5 5 2 11 0 13-5z"],
+  // tall dome, slanted eyes
+  ["M50 1c-14 0-22 13-22 29 0 12 10 23 18 28l-1 8c-11 3-20 10-22 24h54c-2-14-11-21-22-24l-1-8c8-5 18-16 18-28 0-16-8-29-22-29zM37 33c4-5 10-4 12 2-5 3-10 2-12-2zm26 0c-4-5-10-4-12 2 5 3 10 2 12-2z"],
+  // wide head, wraparound eyes
+  ["M50 6c-21 0-31 10-31 22 0 11 14 23 26 30l-1 8c-12 3-22 10-24 24h60c-2-14-12-21-24-24l-1-8c12-7 26-19 26-30 0-12-10-22-31-22zM27 27c7-2 15 0 20 7-8 2-16 0-20-7zm46 0c-7-2-15 0-20 7 8 2 16 0 20-7z"],
+  // hooded: only the eyes show in the dark of the hood
+  ["M50 2c-20 0-30 14-30 31 0 10 4 18 8 23-10 6-16 15-17 34h78c-1-19-7-28-17-34 4-5 8-13 8-23 0-17-10-31-30-31zM50 13c11 0 18 8 18 19 0 11-8 21-18 21s-18-10-18-21c0-11 7-19 18-19z",
+    "M37 28c5-1 10 2 11 7-6 1-10-2-11-7z", "M63 28c-5-1-10 2-11 7 6 1 10-2 11-7z"],
+  // round eyes, a suit collar
+  ["M50 4c-17 0-27 11-27 25 0 12 12 24 22 29l-1 8c-12 3-22 10-24 24h60c-2-14-12-21-24-24l-1-8c10-5 22-17 22-29 0-14-10-25-27-25zM37 31a6 6 0 1 0 12 0 6 6 0 1 0-12 0zm14 0a6 6 0 1 0 12 0 6 6 0 1 0-12 0zM44 70l6 9 6-9z"],
 ];
-export function silhouetteSVG(index = 0, { color = "#4ade80" } = {}) {
+// Draco Prime (Jason, 2026-12-04): the human silhouettes with reptile eyes: almond holes, each with a slit pupil
+let maskNo = 0;
+const DRACO_EYES = "M37 33c3-4 9-4 11 0-2 4-8 4-11 0zM52 33c2-4 8-4 11 0-3 4-9 4-11 0z";
+export function silhouetteSVG(index = 0, { color = "#4ade80", race = "" } = {}) {
   const shapes = SILHOUETTE_PATHS[index % SILHOUETTE_PATHS.length];
-  return `<svg class="silhouette" viewBox="0 0 100 90" aria-hidden="true">${shapes.map((d) => `<path d="${d}" fill="${color}" fill-rule="evenodd"/>`).join("")}</svg>`;
+  const paths = shapes.map((d) => `<path d="${d}" fill="${color}" fill-rule="evenodd"/>`).join("");
+  if (race !== "Draco Prime" || index >= 10) return `<svg class="silhouette" viewBox="0 0 100 90" aria-hidden="true">${paths}</svg>`;
+  const id = `draco-eyes-${++maskNo}`;
+  return `<svg class="silhouette" viewBox="0 0 100 90" aria-hidden="true"><defs><mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="90">`
+    + `<rect width="100" height="90" fill="#fff"/><path d="${DRACO_EYES}" fill="#000"/><rect x="41.9" y="30.2" width="1.4" height="5.6" rx=".7" fill="#fff"/><rect x="56.9" y="30.2" width="1.4" height="5.6" rx=".7" fill="#fff"/></mask></defs>`
+    + `<g mask="url(#${id})">${paths}</g>`
+    // The hood (2) leaves the face open: there the eyes glow in the dark instead, slits cut out
+    + (index === 2 ? `<path d="${DRACO_EYES}M41.9 30.2h1.4v5.6h-1.4zM56.9 30.2h1.4v5.6h-1.4z" fill="${color}" fill-rule="evenodd"/>` : "") + `</svg>`;
 }
 
 // Credit Score (flavor): the number, its band, and a small green ▲ / red ▼
@@ -143,7 +171,7 @@ export function networkProfileHTML(c) {
   return `<div class="np-card ${degraded ? "degraded" : ""} ${look.degrade > 0.6 ? "heavy" : ""}" style="--np-ink:${ink};--np-degrade:${look.degrade}" data-np-score="${score}">
     <div class="np-top"><span class="kicker">network profile</span><span class="np-id">ID ${idNo}</span></div>
     <div class="np-id-row">
-      <div class="np-pics"><div class="np-sil">${silhouetteSVG(p.silhouette || 0, { color: ink })}</div><div class="np-thumb">${thumb}</div></div>
+      <div class="np-pics"><div class="np-sil">${silhouetteSVG(silhouetteFor(c.race, p.silhouette), { color: ink, race: c.race })}</div><div class="np-thumb">${thumb}</div></div>
       <div class="np-fields"><div class="np-name" data-glitch data-name>${escapeHtml(c.name || "Unnamed")}</div>${fields}</div>
     </div>
     <div class="np-score ${look.pulse ? "pulsing" : ""} ${look.flashing ? "flashing" : ""}" style="--vs:${look.color};--pulse:${look.pulse || 1}s">Vector Score: <b data-glitch data-num>${score}%</b></div>

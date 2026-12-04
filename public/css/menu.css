@@ -331,6 +331,9 @@ body.reduced .menu-backdrop, body.reduced .cover { animation: none; }
 }
 .swatch:hover { transform: scale(1.08); }
 .swatch.on { border-color: #fff; box-shadow: inset 0 0 0 3px #08120d, 0 0 16px var(--c); transform: scale(1.12); }
+/* Another player's color (Jason, 2026-12-04): dimmed, crossed out, not clickable */
+.swatch.taken { opacity: .3; cursor: not-allowed; transform: none; background: linear-gradient(135deg, transparent 46%, #08120d 46% 54%, transparent 54%), var(--c); }
+.color-taken { color: #f472b6; font-size: .85rem; margin: 8px 0 0; }
 .swatch.custom { display: grid; place-items: center; background: conic-gradient(#ff5f5f, #ffd24a, #4ade80, #38bdf8, #a855f7, #ff5f5f); }
 .swatch.custom.on { background: var(--c); }
 .swatch.custom span { font: 700 18px/1 var(--mono); color: #fff; text-shadow: 0 0 4px #000; pointer-events: none; }

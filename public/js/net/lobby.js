@@ -11,7 +11,7 @@
 //                { type: "check", check }            the GM asks for a roll
 //                { type: "gift", kind, amount, text } the GM gave you something
 //                { type: "message", text }           a message from the GM
-import { raceName, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName } from "../engine/creation.js";
+import { raceName, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName, colorOwner } from "../engine/creation.js";
 import { drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility, rerollOptions } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
@@ -747,6 +747,8 @@ export class LobbyHost {
     } else if (setup.backstory === "mandatory") return this.send({ type: "error", text: "This campaign needs the backstory questions answered." }, playerId);
     const error = validateChoices(choices);
     if (error) return this.send({ type: "error", text: error }, playerId);
+    const owner = colorOwner(Object.entries(this.characters).filter(([pid]) => pid !== playerId).map(([, c]) => c), choices.color);
+    if (owner) return this.send({ type: "error", text: `${owner} already has that Color ID. Go back and pick another.` }, playerId);
     const character = createCharacter({ ...choices, id: `pc-${playerId.slice(0, 8)}` });
     character.playerId = playerId;
     if (backstory) character.backstory = backstory;

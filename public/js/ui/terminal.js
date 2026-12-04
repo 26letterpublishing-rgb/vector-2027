@@ -38,6 +38,18 @@ export function tink() {
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.035, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.022);
   o.connect(g).connect(sound.master); o.start(t); o.stop(t + 0.04);
 }
+// A logo cell locking into place (the VECTOR title, the 26 mark): the typing tink, much deeper (Jason, 2026-12-04)
+let lastThunk = 0;
+function thunk() {
+  if (!ready()) return;
+  const now = performance.now();
+  if (now - lastThunk < 45) return;
+  lastThunk = now;
+  const ctx = sound.ctx, t = ctx.currentTime + 0.003, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = "square"; o.frequency.setValueAtTime(rand(420, 560), t); o.frequency.exponentialRampToValueAtTime(300, t + 0.05);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.03, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+  o.connect(g).connect(sound.master); o.start(t); o.stop(t + 0.07);
+}
 // Choosing something: two quick high ticks
 export function chooseTick() {
   if (!ready()) return;
@@ -310,7 +322,7 @@ function formCells(cv, cols, cells, { pal = LOGO_PAL, late = [5000, 14000], done
         if (c.late && Math.random() < 0.82) shape(c.fin, c.x, c.y, pal.solid);
         else if (c.late && Math.random() < 0.5) { g.fillStyle = pal.gib; g.fillText(glyphs[i], cx, cy); }
         else shape(angs[i], c.x, c.y, pal.ang);
-      } else shape(c.fin, c.x, c.y, pal.solid);
+      } else { shape(c.fin, c.x, c.y, pal.solid); if (!c.rang) { c.rang = true; if (cv.isConnected && !cv.closest("[hidden]")) thunk(); } }
     });
     if (!done) requestAnimationFrame(frame);
     else onDone?.();

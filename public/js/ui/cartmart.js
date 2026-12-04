@@ -637,6 +637,44 @@ export function playDingDong(delay = 0) {
   bell(523.25, t0 + 0.55, 0.9); // DONG (C5)
 }
 
+// The delivery drone's propeller buzz (Jason, 2026-12-04). It follows the 3.4 s flight in cartmart.css
+// (cmDroneVisit): in from the right, louder as it arrives, a hover, then fading out to the left; the pitch
+// drops a little as it goes, like a passing drone.
+export function playDroneBuzz() {
+  sound.unlock?.();
+  if (!sound.ready()) return;
+  const ctx = sound.ctx, t0 = ctx.currentTime + 0.02;
+  const arrive = t0 + 1.2, leave = t0 + 2.3, gone = t0 + 3.4;
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(0.0001, t0);
+  out.gain.exponentialRampToValueAtTime(0.07, arrive);
+  out.gain.setValueAtTime(0.07, leave);
+  out.gain.exponentialRampToValueAtTime(0.0001, gone);
+  let dest = out;
+  if (ctx.createStereoPanner) {
+    const pan = ctx.createStereoPanner();
+    pan.pan.setValueAtTime(0.8, t0); pan.pan.linearRampToValueAtTime(0, arrive);
+    pan.pan.setValueAtTime(0, leave); pan.pan.linearRampToValueAtTime(-0.9, gone);
+    out.connect(pan); dest = pan;
+  }
+  dest.connect(sound.master);
+  const tone = ctx.createBiquadFilter(); tone.type = "lowpass"; tone.frequency.value = 1600; tone.Q.value = 0.7;
+  // The blades: a fast flutter on the volume
+  const flutter = ctx.createGain(); flutter.gain.value = 0.65;
+  const lfo = ctx.createOscillator(), depth = ctx.createGain();
+  lfo.frequency.value = 38; depth.gain.value = 0.35; lfo.connect(depth).connect(flutter.gain);
+  tone.connect(flutter).connect(out);
+  const oscs = [[1, "sawtooth"], [1.012, "sawtooth"], [2, "square"]].map(([m, type]) => {
+    const o = ctx.createOscillator(); o.type = type;
+    o.frequency.setValueAtTime(240 * m, t0); o.frequency.linearRampToValueAtTime(220 * m, arrive);
+    o.frequency.setValueAtTime(220 * m, leave); o.frequency.linearRampToValueAtTime(200 * m, gone);
+    const g = ctx.createGain(); g.gain.value = m === 2 ? 0.25 : 0.5;
+    o.connect(g).connect(tone);
+    return o;
+  });
+  for (const o of [...oscs, lfo]) { o.start(t0); o.stop(gone + 0.05); }
+}
+
 const CHEER = [
   "Have a Mart-velous day!",
   "Happiness: delivered.",
@@ -675,8 +713,10 @@ export function showDroneDelivery(orders, name = "", onDone = () => {}) {
       </div>
     </div>`;
   document.body.append(layer);
-  // DING DONG plays as the words pop up (2 s in; at once with calmer effects).
-  playDingDong(document.body.classList.contains("reduced") ? 0.05 : 2.0);
+  // DING DONG plays as the words pop up (2 s in; at once with calmer effects). The drone buzzes in first.
+  const calm = document.body.classList.contains("reduced");
+  if (!calm) playDroneBuzz();
+  playDingDong(calm ? 0.05 : 2.0);
   const close = () => { layer.classList.add("closing"); setTimeout(() => layer.remove(), 250); onDone(); };
   layer.querySelector("[data-ok]").addEventListener("click", close);
   return close;

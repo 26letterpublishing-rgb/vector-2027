@@ -10,7 +10,7 @@
 // than the app does).
 import { ATTRIBUTES, ATTRIBUTE_NAMES, CONFIG } from "../engine/config.js";
 import { attributeDice, attributeRating, hpThreshold, decisionFillSeconds, commandWindowSeconds, moveSpeed, travelSeconds, corePenalty, strengthMultiplier } from "../engine/rules.js";
-import { ID_FIELDS, NETWORK_STATS, playerNetworkView } from "../engine/network.js";
+import { ID_FIELDS, NETWORK_STATS, playerNetworkView, silhouetteFor } from "../engine/network.js";
 import { characterFile, characterFileName, readCharacterFile } from "../engine/charfile.js";
 import { wornItems, catalogItem } from "../engine/shop.js";
 import { ARMOR_SLOTS, SLOT_NAMES } from "../engine/armor.js";
@@ -281,7 +281,7 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
     </header>
 
     <section class="panel"><h2>Network ID</h2><div class="body net-card">
-      <div class="sil">${silhouetteSVG(p.silhouette || 0, { color: "#5f6661" })}</div>
+      <div class="sil">${silhouetteSVG(silhouetteFor(c.race, p.silhouette), { color: "#5f6661", race: c.race })}</div>
       <div>
         <div class="id-grid">
           <div class="field"><span>Name</span><b>${escapeHtml(name)}</b></div>

@@ -4194,3 +4194,11 @@ Jason's notes on the intro ("If you have no questions about any of these, #commi
 - Jason: **Amp rounds** on the Black Market: bullets that Amp any weapon. *Open questions (my suggestions apply if Jason skips them): a box for every ammo type; fixed Amp ×1.25; on a weapon that already has Amp the two multiply (×1.3 × ×1.25 = ×1.625); loaded like any other ammo.
 - Jason: **Cybernetics** are how melee gets Amp (Amp rounds are for guns). Details to come.
 - Jason (2026-12-03), the Amp moment in the damage show: everything animates as normal, then as the last step "AMPLIFIED ×(value)" slaps down in big text over the damage number. As it rises and fades, each multiplier still on screen (only the ×1-and-up ones) counts up to its Amped value one at a time, then the damage number updates. *Suggested: magenta (red is for game pauses), a rising blip per multiplier and a heavier hit sound for the slam; Amp rounds and a weapon's Amp show as one combined value.
+
+## 2026-12-04 — Batch: intro tap, logo sound, silhouettes, Color IDs, drone buzz
+- **Tap to connect:** the whole first screen is the button, not just the words.
+- **Logo sound:** the VECTOR title and the 26 Letter Publishing mark make a deep version of the typing tick as each cell locks into place*.
+- **"Loading Network..." flash fixed:** the line was shown fully written for half a second before typing; the letters are now hidden the moment it appears.
+- **Silhouettes:** 10 human ones (4 new: curly hair, which replaces the alien head, buzz cut, glasses, ponytail). Greys get 5 of their own (almond eyes, tall dome, wide head, hooded, round eyes with a collar)*. Draco Prime use the human set with reptile eyes (slit pupils). Nordic Flaxen use the human set. Numbering: 0-9 human, 10-14 Grey; a race change keeps a matching one.
+- **Color IDs:** no two characters in a room share an exact color (a close shade is fine). Taken swatches are dimmed and crossed out with the owner's name; a custom color that matches exactly can't go forward; the GM's computer rejects it too (whoever finishes first keeps it). The fight sheet's color picker refuses another fighter's exact color.
+- **Drone buzz:** Cart Mart's delivery drone buzzes in before the doorbell, getting louder as it arrives, panning right to left, its pitch dropping as it leaves. Off with Reduced effects*.

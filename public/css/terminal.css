@@ -22,7 +22,7 @@ body.term .term-clearing img, body.term .term-clearing .swatch, body.term .term-
 
 body.term .term-status-slot { display: grid; justify-content: center; margin: 0 auto 10px; }
 /* The intro */
-.term-intro { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; }
+.term-intro { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; cursor: pointer; }
 .term-tap { font: inherit; font-size: .7rem; letter-spacing: .1em; color: var(--t-muted); background: none; border: 0; padding: 22px; cursor: pointer; }
 .term-loading { font-size: .8rem; color: var(--t-green); height: 1.5em; line-height: 1.5em; }
 .term-cursor { display: inline-block; width: .6em; height: 1em; vertical-align: -.12em; margin-left: 3px; background: currentColor; animation: termBlink 1s steps(1) infinite; }

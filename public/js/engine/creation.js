@@ -202,6 +202,13 @@ export function validateChoices({ name, race, className, skills, sprite, color, 
 
 // The darker tint the Decision ring uses under the ATB colour (same formula
 // as the duel's colour picker).
+// Two characters in a room never share a Color ID (Jason, 2026-12-04: exact matches only; a close shade is fine).
+// The name of whoever already has this color, or null.
+export function colorOwner(characters, color) {
+  const want = String(color || "").toLowerCase();
+  const c = (characters || []).find((ch) => ch && String(ch.color || "").toLowerCase() === want);
+  return c ? c.name || "Another player" : null;
+}
 export function darkTint(hex) {
   const n = parseInt(hex.slice(1), 16);
   const ch = (shift) => Math.round(((n >> shift) & 255) * 0.28).toString(16).padStart(2, "0");

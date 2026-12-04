@@ -364,7 +364,19 @@ export const ID_FIELDS = [
   { key: "birthday", label: "Birthday", max: 16 },
   { key: "ssn", label: "SS#", max: 16 },
 ];
-export const SILHOUETTES = 7; // placeholder art until the AI silhouettes exist
+// Silhouettes (Jason, 2026-12-04): 10 human ones (Humans, Nordic Flaxen, and Draco Prime, who get reptile
+// eyes) and 5 of the Greys' own. One numbering: 0-9 human, 10-14 Grey.
+export const SILHOUETTES = 15;
+export const HUMAN_SILHOUETTES = 10;
+export const silhouetteChoices = (race) => (race === "Grey"
+  ? Array.from({ length: SILHOUETTES - HUMAN_SILHOUETTES }, (_, i) => HUMAN_SILHOUETTES + i)
+  : Array.from({ length: HUMAN_SILHOUETTES }, (_, i) => i));
+// The silhouette a race actually shows for a stored number (a race change after picking keeps a sensible one)
+export function silhouetteFor(race, index = 0) {
+  const n = Math.max(0, Math.floor(Number(index) || 0));
+  const list = silhouetteChoices(race);
+  return list.includes(n) ? n : list[n % list.length];
+}
 
 const ALIASES = ["Ghost", "Static", "Patch", "Juniper", "Low Tide", "Wrench", "Sable", "Echo", "Mosaic", "Nine", "Cinder", "Halftone", "Rook", "Velvet", "Switch", "Ledger"];
 const EYES = {
@@ -396,7 +408,8 @@ export function randomIdValue(key, race, random = Math.random) {
 }
 export function randomProfile(race, random = Math.random) {
   const profile = Object.fromEntries(ID_FIELDS.map((f) => [f.key, randomIdValue(f.key, race, random)]));
-  profile.silhouette = Math.floor(random() * SILHOUETTES);
+  const sils = silhouetteChoices(race);
+  profile.silhouette = sils[Math.floor(random() * sils.length)];
   profile.thumbSeed = Math.floor(random() * 1e9);
   return profile;
 }
