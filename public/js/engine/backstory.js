@@ -37,7 +37,13 @@ export const LORE = {
 const opts = (list) => list.map(([id, label, lore]) => ({ id, label, ...(lore ? { lore } : {}) }));
 export const SEXES = ["Male", "Female", "Other"];
 export const RAISED_BY = opts([["grandmother", "Grandmother"], ["grandfather", "Grandfather"], ["foster", "Foster homes"], ["facility", "A state care facility"], ["corporation", "A corporation"], ["lab", "A lab"], ["self", "Nobody: you raised yourself"]]);
-export const KIDS = opts([["adventuresome", "Adventuresome"], ["oddball", "Oddball / Class Clown"], ["popular", "Popular"], ["quiet", "Quiet"]]);
+export const KIDS = opts([["adventuresome", "Adventuresome"], ["oddball", "Oddball / Class Clown"], ["popular", "Popular"], ["quiet", "Quiet"],
+  // Jason, 2026-12-04
+  ["troublemaker", "Troublemaker"], ["bookworm", "Bookworm"], ["caretaker", "Caretaker"], ["curious", "Curious"]]);
+// The newer kid types borrow an older one's "How you got here" questions (Debt Prison, Black Market),
+// which already fit them: a Troublemaker gets hurt on a dare, a Caretaker co-signs for friends.
+const KID_PATH = { troublemaker: "adventuresome", bookworm: "quiet", caretaker: "popular", curious: "oddball" };
+export const kidPath = (kid) => KID_PATH[kid] || kid;
 export const FRIENDS = opts([["none", "None"], ["one", "One good friend"], ["crew", "A small crew"], ["everyone", "Everyone knew you"]]);
 // Why you lost touch: `from` is the youngest age it's offered at.
 export const LOST_WHY = [
@@ -63,6 +69,10 @@ const KID_SKILLS = {
   oddball: ["Creativity", "Mechanics", "Deceive", "Animal Ken"],
   popular: ["Persuade", "Gambling", "Teaching", "Intuition"],
   quiet: ["Awareness", "Stealth", "Computers", "Investigate"],
+  troublemaker: ["Deceive", "Thievery", "Dodge", "Intimidate"],
+  bookworm: ["Mathematics", "Investigate", "Computers", "Teaching"],
+  caretaker: ["Medical", "Composure", "Psychology", "Teaching"],
+  curious: ["Investigate", "Awareness", "Intuition"],
 };
 const JOB_SKILLS = {
   STR: ["Brawn", "Athletics", "Mechanics", "Vehicles"],
@@ -100,17 +110,17 @@ export function suggestedSkills(which, answers = {}) {
 export const SKILL_JOBS = {
   "Animal Ken": "a dog walker for people too busy to love their dogs",
   Athletics: "a bike courier",
-  Awareness: "a night-shift security guard",
+  Awareness: "a CCTV camera monitor",
   Brawn: "a warehouse loader",
-  "Break Free": "an escape-room tester",
+  "Break Free": "a security auditor",
   Composure: "a hotel concierge",
   Computers: "a help-desk temp",
   Creativity: "a street-mural painter",
   Deceive: "a telemarketer",
   Disarm: "a bomb-disposal-robot operator's assistant",
   Disguise: "a theatre makeup artist",
-  Dodge: "a stunt double",
-  Firearms: "a shooting-range attendant",
+  Dodge: "a delivery runner",
+  Firearms: "a security guard",
   Gambling: "a card dealer",
   Incognito: "a mystery shopper",
   Initiative: "a gig-app dispatcher",
@@ -120,8 +130,8 @@ export const SKILL_JOBS = {
   Mathematics: "a bookkeeper",
   Mechanics: "a mechanic's apprentice",
   Medical: "a clinic orderly",
-  Melee: "a sparring partner at a fight gym",
-  Navigate: "a tour guide",
+  Melee: "an underground boxer",
+  Navigate: "a Cart Mart air traffic drone controller",
   Ordnance: "a demolition crew hand",
   Persuade: "a salesperson",
   Psychology: "a crisis-line volunteer",
@@ -131,8 +141,8 @@ export const SKILL_JOBS = {
   Stealth: "a repo agent",
   Teaching: "a tutor",
   Technology: "a phone-repair tech",
-  Thievery: "a locksmith",
-  Vehicles: "a delivery driver",
+  Thievery: "a thief",
+  Vehicles: "a getaway driver",
 };
 export const jobFor = (skill) => SKILL_JOBS[skill] || `someone who got paid for ${skill}`;
 
@@ -192,14 +202,19 @@ export const naturalQuestion = (a = {}) => ({
   oddball: "Strange in a way that made people laugh, you were a natural at…",
   popular: "Everyone knew your name, and you were a natural at…",
   quiet: "Nobody noticed you, which suited you fine. You were a natural at…",
+  troublemaker: "Always in detention, always talking your way out, you were a natural at…",
+  bookworm: "Nose always in a book, you were a natural at…",
+  caretaker: "Always looking after someone, you were a natural at…",
+  curious: "Always asking why, you were a natural at…",
 })[a.kid] || "As a kid, you were a natural at…";
 // A second follow-up question that picks up the first answer
 export function followUpLabel(fq, a = {}, meetup = "") {
   if (fq.key !== "f2") return fq.label;
-  if (meetup === "debt" && a.kid === "adventuresome") return a.f1 === "papercut" ? "How did you get a papercut that bad?" : a.f1 === "ribs" ? "How did you crack them?" : a.f1 ? "How did you break it?" : fq.label;
+  const kid = kidPath(a.kid);
+  if (meetup === "debt" && kid === "adventuresome") return a.f1 === "papercut" ? "How did you get a papercut that bad?" : a.f1 === "ribs" ? "How did you crack them?" : a.f1 ? "How did you break it?" : fq.label;
   const name = String(a.f1 || "").trim();
-  if (meetup === "debt" && a.kid === "popular" && name) return `What was ${name}'s sure thing?`;
-  if (meetup === "blackmarket" && a.kid === "popular" && name) return `How do you know ${name}?`;
+  if (meetup === "debt" && kid === "popular" && name) return `What was ${name}'s sure thing?`;
+  if (meetup === "blackmarket" && kid === "popular" && name) return `How do you know ${name}?`;
   return fq.label;
 }
 
@@ -210,7 +225,8 @@ const LEASED = { ...choice("leased", "Where did they send you to work?", [["mine
   // Its own lead-in (Jason, 2026-11-30: "I'm a little confused on this question").
   intro: "The debt grew too big to ever pay, and you were sentenced to Debt Prison. The only way out was a labour lease: working for a corporation without pay, one month for every 1,000 Karma you owed." };
 // org: the GM's organization name (setup.org), used in the question text.
-export function followUps(meetup, kid, org = "") {
+export function followUps(meetup, rawKid, org = "") {
+  const kid = kidPath(rawKid);
   const O = org || { blackmarket: "the group", agency: "the agency", corporate: "the corporation" }[meetup] || "them";
   if (meetup === "debt") {
     const first = {
@@ -240,7 +256,8 @@ export function followUps(meetup, kid, org = "") {
 
 // The lead-in on the "How you got here" page (Jason, 2026-11-30: "Say yes
 // to what?"): what's happening, before the questions about it.
-export function howIntro(setup, kid) {
+export function howIntro(setup, rawKid) {
+  const kid = kidPath(rawKid);
   const O = setup?.org, R = setup?.recruiter;
   switch (setup?.meetup) {
     case "debt": return `Your road to this meeting runs through Debt Prison. ${R || "Someone"} from ${O || "a jailbreak crew"} is the one who breaks you out. But how did you end up there? ${{
@@ -401,8 +418,74 @@ function kidText(a) {
     oddball: `Teachers sighed about you. Classmates quoted you. You were strange in a way that made people laugh, and ${s} came to you so easily it looked like a trick.`,
     popular: `Everyone knew your name before you knew theirs. You had a gift for ${s}, and you never once had to sit alone at lunch.`,
     quiet: `You were the kid nobody noticed, which suited you fine. While everyone else talked, you got good at ${s}: really good, quietly.`,
+    troublemaker: `You spent more time in detention than in class, and you talked your way out of most of it. Somewhere between the warnings, you got good at ${s}.`,
+    bookworm: `You read everything you could get your hands on, and the Network flagged you as gifted before you turned eight. Of everything you studied, ${s} came easiest.`,
+    caretaker: `You grew up fast. Someone had to look after the younger kids, and it was always you. Along the way you got good at ${s}, because somebody had to be.`,
+    curious: `You asked why about everything, and you opened every door marked Do Not Enter. That's how you found ${s}, and you never let it go.`,
   }[a.kid] || "";
 }
+// Jason, 2026-12-04: a line for your Race, your birthday season, your nickname and your hobby.
+function raceText(race) {
+  return {
+    Human: "You were human, which meant the Network had been watching you since the day you were born.",
+    "Nordic Flaxen": "Being Flaxen, you got stared at wherever you went, and you learned to smile until people stopped.",
+    "Draco Prime": "You were Draco Prime, and you learned early to keep your true face hidden. Nobody at school ever saw it.",
+    Grey: "As a Grey, you stood out everywhere you went, and on quiet nights you wondered whether you had a soul like everyone else.",
+  }[race] || "";
+}
+function seasonText(month) {
+  if (!month) return "";
+  return month === 12 || month <= 2 ? "You were a winter baby, born in the middle of a blackout."
+    : month <= 5 ? "You were a spring baby, born the week the rain finally stopped."
+    : month <= 8 ? "You were a summer baby, born in a heatwave that broke three city records."
+    : "You were an autumn baby, born the same week the rent went up.";
+}
+const NICK_ORIGINS = [
+  "It started as a joke on your first day",
+  "Your supervisor said it once over the radio",
+  "A coworker yelled it across the floor in your first week",
+  "It was the name on a borrowed uniform",
+  "Somebody wrote it on your locker",
+  "A regular customer called you that",
+];
+// What you did for fun (Skill 4)
+const HOBBIES = {
+  "Animal Ken": "you fed every stray on the block, and they started following you home",
+  Athletics: "you ran the city at night, the same loop, until your head was quiet",
+  Awareness: "you sat in cafés and people-watched, guessing their stories",
+  Brawn: "you lifted at a rusty basement gym that charged by the week",
+  "Break Free": "you collected old locks and handcuffs and timed yourself getting out",
+  Composure: "you meditated on the roof, ignoring the drones",
+  Computers: "you built rigs out of junk and wrote code until sunrise",
+  Creativity: "you painted, sketched and wrote, anything to make something that was yours",
+  Deceive: "you played poker with strangers and never once showed your hand",
+  Disarm: "you took apart old electronics just to see how they worked",
+  Disguise: "you went to costume nights and came back as someone else",
+  Dodge: "you played street dodgeball and never got hit",
+  Firearms: "you spent Sundays at the range, paying by the clip",
+  Gambling: "you were at the track, betting money you didn't have",
+  Incognito: "you went to places you weren't invited and blended right in",
+  Initiative: "you played speed chess in the park against anyone who'd sit down",
+  Intimidate: "you won staring contests at the bar for free drinks, and never lost one",
+  Intuition: "you read tarot cards for friends, and they stopped laughing when you were right",
+  Investigate: "you followed true-crime cases online and solved a few before the police did",
+  Mathematics: "you did puzzle books, the harder the better",
+  Mechanics: "you rebuilt an old motorbike one part at a time",
+  Medical: "you volunteered at a free clinic on weekends",
+  Melee: "you trained in a backyard fight club",
+  Navigate: "you explored the city's abandoned tunnels with a hand-drawn map",
+  Ordnance: "you built fireworks, illegally",
+  Persuade: "you argued at open-mic debate nights and won more than you lost",
+  Psychology: "you read every self-help book and could see right through them",
+  "Resist Death": "you took ice baths and did other things your doctor told you to stop doing",
+  Resilience: "you ran ultra-marathons, just to see if you could finish",
+  "Self-Control": "you fasted, meditated and kept routines nobody else could stick to",
+  Stealth: "you snuck onto rooftops and into closed buildings just for the view",
+  Teaching: "you coached kids at the rec centre for free",
+  Technology: "you fixed old phones and gave them away",
+  Thievery: "you practised pickpocketing on yourself in the mirror",
+  Vehicles: "you tuned an old car and raced it out past the city limits",
+};
 function friendsText(a) {
   return {
     none: "Your early teens were lonely ones. You learned to like your own company, because it was the only company there was.",
@@ -439,7 +522,7 @@ function youngText(a) {
     better: "Then something better came along, or it looked that way at the time. The lead on that better job turned out to be a scam.",
     hurt: "Then you got hurt on the job, and the company's insurance covered exactly none of it.",
   }[a.jobWhy] || "";
-  return `At ${age} you got your first real job, as ${jobFor(a.skill2)}, which is where you learned ${a.skill2}. That's where people started calling you ${a.nickname}, and it stuck. ${ended}`;
+  return `At ${age} you got your first real job, as ${jobFor(a.skill2)}, which is where you learned ${a.skill2}. That's where people started calling you ${a.nickname}. ${NICK_ORIGINS[(a.seed || 0) % NICK_ORIGINS.length]}, and it stuck. ${ended}`;
 }
 function adultText(a) {
   const rough = {
@@ -451,7 +534,7 @@ function adultText(a) {
     homeless: "Then came the rough years. For a while you had no address at all, just a bag, a coat, and a list of doorways that stayed dry when it rained.",
     survive: "Then came the rough years. You did what you had to do to survive, and some of it you still don't talk about.",
   }[a.rough] || "";
-  return `${rough} What got you through was ${a.skill3}. As ${jobFor(a.skill3)}, it still keeps the rent paid, mostly. And when there was time for nothing else, there was ${a.skill4}.`;
+  return `${rough} What got you through was ${a.skill3}. As ${jobFor(a.skill3)}, it still keeps the rent paid, mostly. And when there was time for nothing else, ${HOBBIES[a.skill4] || `there was ${a.skill4}`}. That's how you got good at ${a.skill4}.`;
 }
 
 function howText(a, setup) {
@@ -462,7 +545,7 @@ function howText(a, setup) {
   // The organization behind it (Jason, 2026-11-30): the GM names it.
   const O = setup.org || ORG_FALLBACK[setup.meetup] || "them";
   const meet = `${setup.location || "the meeting place"} on ${fmtDate(S)} at ${timeLabel(setup.time)}`;
-  const k = a.kid;
+  const k = kidPath(a.kid), kid = a.kid;
   if (setup.meetup === "debt") {
     let start;
     if (k === "adventuresome") {
@@ -517,7 +600,11 @@ function howText(a, setup) {
       oddball: `On ${at(2, 0, 1)} you took an aptitude test for a job you didn't even want. Your answers were so strange that the system flagged them. On ${at(1, 0, 2)}, ${O} called.`,
       popular: `A friend at ${O} put your name forward. On ${at(1, 0, 1)}, a recruiter with a very good smile asked whether you'd ever wondered why you were different.`,
       quiet: `On ${at(1, 0, 1)}, you applied for a desk job: filing, no customers, nobody bothering you. The screening, run by ${O}, took four hours. When it was over, they told you that you were a Vector.`,
-    }[k];
+      troublemaker: `On ${at(1, 0, 1)}, ${O} offered you a deal: a sealed record and a clean start, if you'd come in for an interview. Nobody had ever offered you a clean anything.`,
+      bookworm: `On ${at(2, 0, 1)} you aced an online exam nobody else could finish. On ${at(1, 0, 2)}, ${O} called to ask how.`,
+      caretaker: `On ${at(1, 0, 1)}, you applied to ${O} for a job that would cover everyone's bills at once. The interviewer asked about your family, then asked if you knew you were a Vector.`,
+      curious: `On ${at(1, 0, 1)}, you followed a strange job ad through three dead links and a password prompt. On the other side was ${O}, and they'd been waiting for you.`,
+    }[kid];
     const promise = { pay: "steady pay, the first in years", score: "a clean Vector Score", protection: "protection", answers: "answers about what you are" }[a.f1] || "a future";
     return [start, `They promised you ${promise}. ${R} would explain everything at ${meet}.`];
   }
@@ -527,7 +614,11 @@ function howText(a, setup) {
       oddball: `On ${at(2, 0, 1)}, your Vector Score did something it wasn't supposed to: it went up, then sideways. ${O} noticed before you did.`,
       popular: `On ${at(1, 2, 1)}, a headhunter from ${O}, who'd been following your career for years, finally made you an offer.`,
       quiet: `Years ago, you signed an employment contract with ${O} without reading page 41. On ${at(1, 2, 1)}, someone else read it and found the clause about "special projects".`,
-    }[k];
+      troublemaker: `On ${at(1, 2, 1)}, ${O} caught you somewhere you definitely weren't supposed to be. Instead of calling security, they offered you a job.`,
+      bookworm: `On ${at(2, 0, 1)}, you found a mistake in one of ${O}'s public reports and sent a polite email about it. On ${at(1, 2, 1)}, they replied with a contract.`,
+      caretaker: `On ${at(1, 2, 1)}, ${O} offered to pay for everything: the rent, the bills, the people who depended on you. All you had to do was sign.`,
+      curious: `On ${at(1, 2, 1)}, you asked one too many questions about ${O}. They decided it was easier to hire you than to answer them.`,
+    }[kid];
     const yes = { money: "The money was obscene.", debt: "They said they'd clear your debt, all of it.", curious: "You had to know what they wanted with you.", noask: "Saying no wasn't really on the form." }[a.f1] || "";
     return [start, `${yes} ${O} was starting a new Vector division, and ${R} would brief you at ${meet}.`];
   }
@@ -537,7 +628,11 @@ function howText(a, setup) {
       oddball: `For months, the Network kept matching you with people like you: odd, restless, slightly out of step. On ${at(1, 0, 1)}, it matched you with a meeting instead.`,
       popular: `On ${at(1, 0, 1)}, your Network ranking spiked overnight: thousands of new followers, and not one of them real. Then came a private invitation from ${R}.`,
       quiet: `You barely used the Network. On ${at(1, 0, 1)}, it booked you an appointment anyway. You hadn't asked. ${R} said you'd be glad you went.`,
-    }[k];
+      troublemaker: `The Network had a long list of your mistakes. On ${at(1, 0, 1)}, instead of another fine, it sent you a message from ${R}.`,
+      bookworm: `On ${at(1, 0, 1)}, the Network recommended you a book that didn't exist. Hidden in its only chapter was a message from ${R}.`,
+      caretaker: `On ${at(1, 0, 1)}, the Network paid one of your family's bills without being asked. The receipt came with a note from ${R}.`,
+      curious: `You'd spent years poking at the Network to see what it would do. On ${at(1, 0, 1)}, it poked back, with a message from ${R}.`,
+    }[kid];
     const did = { went: "You went straight away.", ignored: "You ignored it. It came again, every hour, until you didn't.", told: "You told no one.", asked: "You asked a friend, who said it was a scam. It wasn't." }[a.f1] || "";
     return [start, `${did} ${R} gave you a place and a time: ${meet}. You'd been chosen by ${O}, a long-term algorithm, it said. You'd understand later.`];
   }
@@ -591,7 +686,7 @@ const VARIANTS = [
   ["just a bag, a coat, and a list of doorways that stayed dry when it rained.", "just a bag, a coat, and the dry doorways you knew by heart.", "just a backpack and a map in your head of where it stayed dry."],
   ["and some of it you still don't talk about.", "and some of it you'll never talk about.", "and you don't talk about most of it."],
   ["it still keeps the rent paid, mostly.", "it still pays the bills, mostly.", "it still keeps you afloat, most months."],
-  ["And when there was time for nothing else, there was", "And when there was nothing else, there was", "And on the bad nights, there was always"],
+  ["And when there was time for nothing else,", "And when there was nothing else,", "And on the bad nights,"],
   ["No biggie. You'd pay it that night.", "No problem. You'd pay it that night.", "Easy. You'd pay it after dinner."],
   ["The receipt said PAID.", "The receipt said PAID in big letters.", "You kept the receipt. It said PAID."],
   ["Nobody could tell you why.", "Nobody would tell you why.", "Nobody had an answer."],
@@ -613,6 +708,61 @@ const VARIANTS = [
   ["would explain everything at", "would tell you the rest at", "would fill you in at"],
   ["would brief you at", "would explain the rest at", "would meet you at"],
   ["You'd understand later.", "The rest would make sense later.", "You'd understand soon enough."],
+  // Jason, 2026-12-04: the new lines (kid types, Race, season, nickname, hobby)
+  ["You spent more time in detention than in class, and you talked your way out of most of it.", "Detention knew you by name, and you talked your way out of most of it anyway.", "You were in trouble more often than you were in class, and you usually talked your way out."],
+  ["Somewhere between the warnings, you got good at", "Between the warnings and the detentions, you got good at", "Somewhere along the way, you got good at"],
+  ["You read everything you could get your hands on, and the Network flagged you as gifted before you turned eight.", "You read everything you could find, and the Network marked you as gifted before you turned eight.", "You lived in books, and the Network had you flagged as gifted by the age of seven."],
+  ["You grew up fast. Someone had to look after the younger kids, and it was always you.", "You grew up fast. The younger kids needed someone, and that someone was always you.", "You were never really a kid. Someone had to look after the little ones, and it was always you."],
+  ["You asked why about everything, and you opened every door marked Do Not Enter.", "You asked why about everything, and no door marked Do Not Enter stayed closed for long.", "You never stopped asking why, and every sign that said Do Not Enter felt like an invitation."],
+  ["You were human, which meant the Network had been watching you since the day you were born.", "You were human, so the Network had been taking notes on you since your first breath.", "Being human meant the Network had a file on you before you could walk."],
+  ["Being Flaxen, you got stared at wherever you went, and you learned to smile until people stopped.", "As a Flaxen kid, you got stared at everywhere, and you learned to smile until people looked away.", "Being Flaxen meant people stared. You learned to smile back until they stopped."],
+  ["You were Draco Prime, and you learned early to keep your true face hidden. Nobody at school ever saw it.", "You were Draco Prime, and you learned young to wear a face that wasn't yours. Nobody at school ever knew.", "Being Draco Prime meant hiding your real face. Not one person at school ever saw it."],
+  ["As a Grey, you stood out everywhere you went, and on quiet nights you wondered whether you had a soul like everyone else.", "As a Grey, you never blended in anywhere, and some nights you wondered if you had a soul like the others.", "Being a Grey, you stood out in every room, and on the quiet nights you wondered what you really were."],
+  ["You were a winter baby, born in the middle of a blackout.", "You were a winter baby, born during the worst cold snap in years.", "You were a winter baby, born the night the heating failed."],
+  ["You were a spring baby, born the week the rain finally stopped.", "You were a spring baby, born on the first warm day of the year.", "You were a spring baby, born in the middle of a thunderstorm."],
+  ["You were a summer baby, born in a heatwave that broke three city records.", "You were a summer baby, born the day the city's air conditioning gave out.", "You were a summer baby, born in a heatwave nobody could sleep through."],
+  ["You were an autumn baby, born the same week the rent went up.", "You were an autumn baby, born while the leaves were coming down.", "You were an autumn baby, born on a grey, rainy morning."],
+  ["It started as a joke on your first day", "It began as a joke on your very first shift", "Someone called you that as a joke on day one"],
+  ["Your supervisor said it once over the radio", "Your supervisor called you that once over the radio", "Your boss used it once on the intercom"],
+  ["A coworker yelled it across the floor in your first week", "A coworker shouted it across the room in your first week", "Someone yelled it across the floor during your first week"],
+  ["It was the name on a borrowed uniform", "It was the name stitched on a uniform you borrowed", "It was printed on the badge of a uniform that wasn't yours"],
+  ["Somebody wrote it on your locker", "Somebody scrawled it on your locker", "It appeared one morning, written on your locker"],
+  ["A regular customer called you that", "One of the regulars started calling you that", "A customer who came in every day called you that"],
+  ["you fed every stray on the block, and they started following you home", "you fed every stray in the neighbourhood, and they followed you home", "you looked after every stray on the street, and they never forgot it"],
+  ["you ran the city at night, the same loop, until your head was quiet", "you ran through the city at night until your head went quiet", "you ran the same loop every night until the noise in your head stopped"],
+  ["you sat in cafés and people-watched, guessing their stories", "you people-watched from café windows, guessing everyone's stories", "you sat on benches watching strangers, working out their lives"],
+  ["you lifted at a rusty basement gym that charged by the week", "you lifted weights in a basement gym that smelled of rust", "you lifted at a cheap basement gym with half the lights out"],
+  ["you collected old locks and handcuffs and timed yourself getting out", "you collected old locks and cuffs, and timed your escapes", "you practised getting out of cuffs and locks against a stopwatch"],
+  ["you meditated on the roof, ignoring the drones", "you meditated on the rooftop while the drones buzzed past", "you sat on the roof and breathed, ignoring the drones"],
+  ["you built rigs out of junk and wrote code until sunrise", "you built computers from scrap and coded until dawn", "you wrote code on junk machines until the sun came up"],
+  ["you painted, sketched and wrote, anything to make something that was yours", "you painted and wrote, anything to make something of your own", "you drew and wrote and painted, anything that was just yours"],
+  ["you played poker with strangers and never once showed your hand", "you played cards with strangers and never let them read you", "you played poker in back rooms and never gave anything away"],
+  ["you took apart old electronics just to see how they worked", "you pulled old electronics apart to see what made them tick", "you opened up broken devices just to see inside"],
+  ["you went to costume nights and came back as someone else", "you went to costume parties and left as someone new", "you dressed up as other people just to see if anyone noticed"],
+  ["you played street dodgeball and never got hit", "you played dodgeball in the street and nobody could tag you", "you played street dodgeball, and nobody ever hit you"],
+  ["you spent Sundays at the range, paying by the clip", "you spent your Sundays at the shooting range", "you went to the range every weekend, paying by the clip"],
+  ["you were at the track, betting money you didn't have", "you were at the races, betting money you didn't have", "you were at the card tables, betting money you didn't have"],
+  ["you went to places you weren't invited and blended right in", "you crashed places you weren't invited to and nobody noticed", "you slipped into parties you weren't invited to and fit right in"],
+  ["you played speed chess in the park against anyone who'd sit down", "you played lightning chess in the park against all comers", "you played speed chess in the park and rarely lost"],
+  ["you won staring contests at the bar for free drinks, and never lost one", "you won free drinks at the bar in staring contests", "you stared down strangers at the bar for free drinks, and never blinked first"],
+  ["you read tarot cards for friends, and they stopped laughing when you were right", "you read tarot for your friends, and they stopped laughing once you kept being right", "you read cards for friends until they stopped treating it as a joke"],
+  ["you followed true-crime cases online and solved a few before the police did", "you followed true-crime cases and cracked a few before the police", "you worked cold cases online and solved more than one"],
+  ["you did puzzle books, the harder the better", "you worked through puzzle books, the harder the better", "you did logic puzzles, the tougher the better"],
+  ["you rebuilt an old motorbike one part at a time", "you rebuilt a dead motorbike piece by piece", "you brought an old motorbike back to life one part at a time"],
+  ["you volunteered at a free clinic on weekends", "you helped out at a free clinic on weekends", "you spent your weekends volunteering at a clinic"],
+  ["you trained in a backyard fight club", "you fought in a backyard fight club", "you trained with a fight club that met behind a garage"],
+  ["you explored the city's abandoned tunnels with a hand-drawn map", "you mapped the city's abandoned tunnels by hand", "you explored old tunnels under the city with a map you drew yourself"],
+  ["you built fireworks, illegally", "you made your own fireworks, which was illegal", "you built fireworks in your kitchen, very illegally"],
+  ["you argued at open-mic debate nights and won more than you lost", "you went to debate nights and won more than you lost", "you argued at open-mic nights and usually won"],
+  ["you read every self-help book and could see right through them", "you read every self-help book going, and saw through all of them", "you read self-help books and spotted every trick in them"],
+  ["you took ice baths and did other things your doctor told you to stop doing", "you took ice baths and tried things your doctor begged you to stop", "you did ice baths and other things no doctor would approve of"],
+  ["you ran ultra-marathons, just to see if you could finish", "you ran ultra-marathons just to prove you could finish", "you ran races far longer than anyone should, just to finish"],
+  ["you fasted, meditated and kept routines nobody else could stick to", "you fasted and meditated, and kept routines nobody else could manage", "you kept strict routines of fasting and meditation that nobody else could last a week on"],
+  ["you snuck onto rooftops and into closed buildings just for the view", "you snuck into closed buildings and up onto rooftops for the view", "you climbed onto rooftops you had no business being on, just for the view"],
+  ["you coached kids at the rec centre for free", "you coached kids at the rec centre without pay", "you taught kids at the community centre for free"],
+  ["you fixed old phones and gave them away", "you repaired broken phones and handed them out", "you fixed up old phones and gave them to people who needed them"],
+  ["you practised pickpocketing on yourself in the mirror", "you practised picking pockets on yourself in the mirror", "you practised lifting wallets in front of a mirror"],
+  ["you tuned an old car and raced it out past the city limits", "you tuned up an old car and raced it beyond the city limits", "you souped up an old car and raced it on the empty roads outside town"],
 ];
 // Pick for phrase i: 0 (the original), 1 or 2, from the seed
 const variantPick = (seed, i, n) => {
@@ -627,13 +777,17 @@ export function varyStory(text, seed = 0) {
 }
 
 // The whole backstory as paragraphs (plain text, blank line between them).
-export function writeBackstory(raw, setup) {
+export function writeBackstory(raw, setup, race = null) {
   const a = cleanAnswers(raw);
   const born = `${MONTHS[(a.birthday?.month || 1) - 1]} ${a.birthday?.day || 1}, ${birthYear(setup.date, a.age, a.birthday)}`;
   const lost = knewParent(a) ? lostText(a) : "";
   const early = a.lostAge !== null && a.lostAge < 6;
   const late = a.lostAge !== null && a.lostAge >= 19;
-  const childhood = [openingText(a, born), early ? lost : "", kidText(a), friendsText(a), !early && !late ? lost : ""].filter(Boolean).join(" ");
+  let opening = openingText(a, born);
+  const season = seasonText(a.birthday?.month);
+  const cut = opening.indexOf(". ");
+  opening = cut < 0 ? `${opening} ${season}` : `${opening.slice(0, cut + 1)} ${season} ${opening.slice(cut + 2)}`;
+  const childhood = [opening, early ? lost : "", kidText(a), raceText(race), friendsText(a), !early && !late ? lost : ""].filter(Boolean).join(" ");
   const young = [youngText(a), late ? lost : ""].filter(Boolean).join(" ");
   const story = [childhood, young, adultText(a), ...howText(a, setup)].filter(Boolean).map((p) => p.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n\n");
   return varyStory(story, a.seed || 0);

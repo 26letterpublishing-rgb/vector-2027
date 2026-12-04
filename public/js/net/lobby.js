@@ -743,7 +743,7 @@ export class LobbyHost {
       if (problem) return this.send({ type: "error", text: `Backstory: ${problem}` }, playerId);
       const profile = { ...(choices.profile || {}), aliases: answers.nickname, sex: answers.sex, age: String(answers.age) };
       choices = { ...choices, name: answers.name, birthday: answers.birthday, skills: answerSkills(answers), profile };
-      backstory = cleanBackstory(`${writeBackstory(answers, setup)}\n\n${classLine(answers.name, choices.className)}`);
+      backstory = cleanBackstory(`${writeBackstory(answers, setup, raceName(choices.race))}\n\n${classLine(answers.name, choices.className)}`);
     } else if (setup.backstory === "mandatory") return this.send({ type: "error", text: "This campaign needs the backstory questions answered." }, playerId);
     const error = validateChoices(choices);
     if (error) return this.send({ type: "error", text: error }, playerId);

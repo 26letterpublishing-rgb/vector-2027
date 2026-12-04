@@ -98,7 +98,7 @@ export function storyQuestions(w, setup) {
   }
   // The finished story (written only when it's the screen on show).
   out.push({ chapter: "preview", done: true, get html() {
-    const text = writeBackstory(a, setup);
+    const text = writeBackstory(a, setup, w.race);
     return `<div class="bs-story">${text.split("\n\n").map((p) => `<p>${escapeHtml(p)}</p>`).join("")}</div>
       <p class="fine">You can change or add to your backstory any time on your Network Profile.</p>
       <p class="bs-next-line">So now you've decided to become a professional…</p>`;

@@ -514,7 +514,12 @@ body.embedded .screen-top .back-link { display: none; }
 .bs-next-line { font-size: 17px; font-style: italic; color: var(--green-3); margin-top: 14px; }
 .bs-lore { margin: 8px 0 0; padding: 8px 10px; border-left: 3px solid #48c8ff; border-radius: 0 8px 8px 0; background: rgba(72, 200, 255, .07); color: #b9dcea; font-size: 12px; line-height: 1.45; }
 .bs-label + .bs-lore { margin: 0 0 8px; }
-.bs-intro { margin: 6px 0 4px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(74, 222, 128, .3); background: rgba(16, 38, 26, .6); font-size: 14px; line-height: 1.5; color: var(--text); }
+/* Lead-in (Jason, 2026-12-04): same size and font as the question under it, reading as one section */
+.bs-intro, body.term .panel-screen .bs-intro { margin: 14px 0 0; padding: 0; border: 0; background: none; font-size: 15px; font-weight: 600; line-height: 1.6; color: var(--text); }
+.bs-intro + .bs-q { margin-top: 0; }
+.bs-intro + .bs-lore { margin: 8px 0; }
+.bs-intro + .bs-lore + .bs-q { margin-top: 0; }
+.bs-label { line-height: 1.6; }
 .race-lore { margin-top: 12px; font-size: 13px; line-height: 1.55; }
 .race-lore b { display: block; margin-bottom: 3px; color: #e6f6ff; letter-spacing: .04em; }
 /* "Every Skill" (Jason, 2026-11-30): a rainbow sheen sweeps its words 5 s
