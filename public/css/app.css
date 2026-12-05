@@ -1208,3 +1208,7 @@ svg.time-frozen .token-layer > g.freeze-owner { filter: drop-shadow(0 0 6px rgba
 /* Volume sliders and the GM's song picker (Settings, 2026-12-01) */
 .vol-slider { width: min(170px, 42vw); accent-color: var(--green); }
 .gm-song { flex: 0 0 auto; max-width: 140px; background: #0b1610; color: inherit; border: 1px solid #12261b; border-radius: 6px; padding: 4px 6px; font: inherit; font-size: 12px; }
+/* A permanently killed character's home screen (2026-12-04) */
+body.deceased #cabinet .cabinet-panel::before { content: "DECEASED"; display: block; margin: 6px 0 10px; text-align: center; font: 800 18px/1 var(--mono, monospace); letter-spacing: .3em; color: #ff5fa2; }
+/* Calmer animations hides the green telemetry line (Jason, 2026-12-04: distracting) */
+body.reduced .telemetry { display: none; }

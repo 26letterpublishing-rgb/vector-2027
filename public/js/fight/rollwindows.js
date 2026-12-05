@@ -11,6 +11,8 @@ import { escapeHtml } from "../ui/history.js";
 import { closePrompt, isPromptOpen, openPrompt, promptKey } from "../ui/rollprompt.js";
 import { PHASE_NAMES } from "./actionwindows.js";
 import { $, app, board, combat, controls, guest, map, maybeStartRoll, pendingKey, roller } from "../main.js";
+// "keep 2" only once a pool has 3 or more dice: players don't learn it until it matters (Jason, 2026-12-04)
+const keep2 = (dice) => (dice.length >= 3 ? " · keep 2" : "");
 
 export function openDefensePrompt(p) {
   const target = combat.unit(p.targetId);
@@ -141,7 +143,7 @@ export function openToHitPrompt(p) {
     target: `${target.character.name} is in ${PHASE_NAMES[phase] || phase}${target.prone ? " and prone" : ""} (${defName} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}${combat.dropsHighDie(target, phase) ? ", drops high die" : ""})`,
     lines: [
       [tackle ? "Tackle" : "To-Hit", combat.rollDescription()],
-      [`vs ${defName}`, `${def.attribute} ${diceText(attributeDice(target.character, def.attribute))} · keep 2 + ${def.skill} ${target.character.skills[def.skill] || 0}`],
+      [`vs ${defName}`, `${def.attribute} ${diceText(attributeDice(target.character, def.attribute))}${keep2(attributeDice(target.character, def.attribute))} + ${def.skill} ${target.character.skills[def.skill] || 0}`],
     ],
     note: tackle ? "Beat them and you both go down (prone). Double them and only they go down. If they double you, you go down." : "Beat their Dodge to hit. Double it for a critical hit.",
     exertion: A.exertion.max > 0 ? { current: A.exertion.current, max: A.exertion.max } : null,

@@ -529,7 +529,14 @@ body.embedded .screen-top .back-link { display: none; }
   -webkit-background-clip: text; background-clip: text; color: transparent;
   animation: bsAllSheen 10s linear 5s infinite;
 }
-@keyframes bsAllSheen { 0% { background-position: 100% 0; } 14% { background-position: 0% 0; } 14.01%, 100% { background-position: 100% 0; } }
+/* Jason, 2026-12-04: now every 4 seconds */
+.bs-all:not([open]) summary .bs-all-text { animation: bsAllSheen 4s linear 1s infinite; }
+@keyframes bsAllSheen { 0% { background-position: 100% 0; } 35% { background-position: 0% 0; } 35.01%, 100% { background-position: 100% 0; } }
+.bs-choose-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 8px; min-height: 38px; }
+.bs-choose { color: #facc15; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; font-size: 13px; }
+.bs-top-next { width: auto; padding: 8px 18px; }
+@media (prefers-reduced-motion: reduce) { .bs-all:not([open]) summary .bs-all-text { animation: none; } }
+body.reduced .bs-all:not([open]) summary .bs-all-text { animation: none; }
 @media (prefers-reduced-motion: reduce) { .bs-all:not([open]) summary .bs-all-text { animation: none; } }
 /* One question at a time: the Next under the open question. */
 .bs-step { scroll-margin-top: 16px; }
@@ -542,3 +549,17 @@ body.embedded .screen-top .back-link { display: none; }
 .bm-drop-form { display: grid; gap: 6px; margin-top: 6px; }
 .bm-roll { display: flex; gap: 6px; align-items: center; }
 .bm-roll input { width: 6em; }
+/* Tap-to-read terms (Jason, 2026-12-04): Karma, Ghost Eyes */
+.term-word { text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; text-decoration-thickness: 1.5px; cursor: pointer; }
+.term-word:hover, .term-word:focus-visible { color: #b9dcea; outline: none; }
+/* Class step: the Skills banked so far */
+.class-skills { margin: 4px 0 10px; }
+.class-skill-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.class-skill { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--attr, var(--border)); color: var(--text); font-size: 12.5px; }
+/* GM Party tab: HP tools (playtest, 2026-12-04) */
+.roster-hp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 6px 0 2px; font-size: 12.5px; color: var(--muted); }
+.roster-hp.down span:first-child b { color: #ff5fa2; }
+.roster-hp .heal-row { display: inline-flex; gap: 6px; align-items: center; margin-left: auto; }
+.roster-hp .heal-row input { width: 4.2em; padding: 5px 6px; border-radius: 6px; border: 1px solid var(--border); background: rgba(8, 18, 12, .9); color: var(--text); }
+.roster-hp.deceased b { color: #ff5fa2; letter-spacing: .12em; }
+.roster-card.deceased .who { opacity: .55; filter: grayscale(1); }

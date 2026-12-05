@@ -19,6 +19,12 @@ import { skillFamily } from "./creation.js";
 
 export const AGE_MIN = 18;
 export const AGE_MAX = 70;
+// Non-Humans live longer (Jason, 2026-12-04): the oldest a new character can be, by Race.
+export const AGE_MAX_BY_RACE = { "Nordic Flaxen": 700, Grey: 250, Greys: 250, "Draco Prime": 1000 };
+export const ageMax = (race) => AGE_MAX_BY_RACE[race] ?? AGE_MAX;
+// An alien over 200 years old: the months read "Earth January", "Earth February"... (Jason, 2026-12-04)
+export const earthMonths = (race, age) => Boolean(AGE_MAX_BY_RACE[race]) && Number(age) > 200;
+export const monthName = (m, race = null, age = 0) => `${earthMonths(race, age) ? "Earth " : ""}${MONTHS[m - 1]}`;
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
@@ -26,12 +32,14 @@ const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 // giving a general description ... for players who haven't played Vector
 // before"). Shown under an answer once it's picked, or under a question.
 export const LORE = {
+  // Jason, 2026-12-04
+  ghostEyes: "Ghost Eyes: Black Market cybernetic eyes. They let you view reality through a filter that circumvents the quantum observer effect.",
   vectorScore: "Your Vector Score: how often the Network fails to predict what you'll do. Most people are very predictable. Employers, landlords and banks all check it, so a rise can cost you a job, a flat or a loan.",
   network: "The Network: a social networking app that organizes small tasks to cause big impact through AI algorithms. Now almost everyone uses it, and it's how they earn Karma, the currency everyone spends.",
   karma: "Karma: the currency everyone uses. You earn it through the Network and spend it on almost everything.",
   vector: "A Vector: someone the Network can't predict well. To its algorithms, an anomaly.",
-  debtPrison: "Debt Prison: owing money is a crime. A negative balance means corporate prison, unless you lease yourself out as unpaid labour.",
-  labourLease: "A labour lease: working for a corporation without pay to clear a debt, one month for every 1,000 Karma owed.",
+  debtPrison: "Debt Prison: owing money is a crime. A negative balance means corporate prison, unless you lease yourself out as unpaid labor.",
+  labourLease: "A labor lease: working for a corporation without pay to clear a debt, one month for every 1,000 Karma owed.",
   lifeleace: "LifeLease: the health company that patches you up, and then owns a piece of you until the bill is paid.",
 };
 const opts = (list) => list.map(([id, label, lore]) => ({ id, label, ...(lore ? { lore } : {}) }));
@@ -223,7 +231,7 @@ const choice = (key, label, list, lore = null) => ({ key, label, type: "choice",
 const typed = (key, label, placeholder = "") => ({ key, label, type: "text", placeholder });
 const LEASED = { ...choice("leased", "Where did they send you to work?", [["mine", "A mine"], ["chemical", "A chemical plant"], ["demolition", "A demolition crew"], ["trial", "A drug trial"], ["warehouse", "A warehouse with no windows"]]),
   // Its own lead-in (Jason, 2026-11-30: "I'm a little confused on this question").
-  intro: "The debt grew too big to ever pay, and you were sentenced to Debt Prison. The only way out was a labour lease: working for a corporation without pay, one month for every 1,000 Karma you owed." };
+  intro: "The debt grew too big to ever pay, and you were sentenced to Debt Prison. The only way out was a labor lease: working for a corporation without pay, one month for every 1,000 Karma you owed." };
 // org: the GM's organization name (setup.org), used in the question text.
 export function followUps(meetup, rawKid, org = "") {
   const kid = kidPath(rawKid);
@@ -234,7 +242,7 @@ export function followUps(meetup, rawKid, org = "") {
         choice("f1", "What did you break?", [["finger", "A finger"], ["arm", "An arm"], ["leg", "A leg"], ["ribs", "Two ribs"], ["papercut", "A papercut that got infected"]]),
         choice("f2", "Doing what?", [["roofs", "Rooftop running"], ["dare", "A dare"], ["race", "A street race"], ["climb", "Climbing something you shouldn't have"], ["mundane", "While doing something mundane"]]),
       ],
-      oddball: [choice("f1", "What do you think spiked your Vector Score?", [["post", "A joke post"], ["neighbour", "A neighbour's report"], ["name", "Someone with your name"], ["unknown", "No idea at all"]], "vectorScore")],
+      oddball: [choice("f1", "What do you think spiked your Vector Score?", [["post", "A joke post"], ["neighbour", "A neighbor's report"], ["name", "Someone with your name"], ["unknown", "No idea at all"]], "vectorScore")],
       popular: [
         typed("f1", "Your friend's name?", "The one with the sure thing"),
         choice("f2", "What was the sure thing?", [["investment", "A Karma investment", "karma"], ["startup", "A startup"], ["bet", "A \"guaranteed\" bet"]]),
@@ -308,11 +316,11 @@ export const answerSkills = (a) => [a.skill1, a.skill2, a.skill3, a.skill4];
 
 // The first problem with each page of questions, or null. Pages:
 // who, family, kid, lost, young, adult, how.
-export function pageError(page, a, setup) {
+export function pageError(page, a, setup, race = null) {
   switch (page) {
     case "who":
       if (!SEXES.includes(a.sex)) return "Choose a sex.";
-      if (!(a.age >= AGE_MIN && a.age <= AGE_MAX)) return `Age must be ${AGE_MIN} to ${AGE_MAX}.`;
+      if (!(a.age >= AGE_MIN && a.age <= ageMax(race))) return `Age must be ${AGE_MIN} to ${ageMax(race)}.`;
       if (!a.birthday?.month || !a.birthday?.day) return "Choose a birthday.";
       return null;
     case "family":
@@ -349,9 +357,9 @@ export function pageError(page, a, setup) {
   }
 }
 export const PAGES = ["who", "family", "kid", "lost", "young", "adult", "how"];
-export function answersError(a, setup) {
+export function answersError(a, setup, race = null) {
   for (const page of PAGES) {
-    const e = pageError(page, a, setup);
+    const e = pageError(page, a, setup, race);
     if (e) return e;
   }
   const skills = answerSkills(a);
@@ -503,7 +511,7 @@ function lostText(a) {
     died: `When you were ${age}, ${p.the} died. The funeral cost more than anyone had, and the bill outlived the grief.`,
     gone: `When you were ${age}, you came home and ${p.the} ${was} simply gone. No note. No call. Just an empty hook where the coat used to hang.`,
     debt: `When you were ${age}, ${p.the} ${was} sentenced to Debt Prison. They told you it would be a few months. It wasn't.`,
-    leased: `When you were ${age}, ${p.the} signed a labour lease with a corporation to keep the lights on. The calls got shorter, then further apart, then stopped.`,
+    leased: `When you were ${age}, ${p.the} signed a labor lease with a corporation to keep the lights on. The calls got shorter, then further apart, then stopped.`,
     ran: "At " + age + " you packed one bag and left. You told yourself you'd call once things settled down. They never did.",
     care: `At ${age}, a caseworker with a tablet and a tired smile took you away. You never went back.`,
     moved: `At ${age} you moved out. At first you called every Sunday. Then every other one. Then you just didn't.`,
@@ -561,7 +569,7 @@ function howText(a, setup) {
         `Except the payment app wouldn't let you log in. Their customer line played the same four bars of music for three hours, then hung up. Two weeks later, interest had made it ${owed} Karma. So on ${at(6, 0, 2)} you drove 45 miles to their office and paid every last Karma in person. The receipt said PAID.`,
         `On ${at(3, 0, 3)} you happened to check your spam folder. Thinking it was a scam email, you almost deleted it. That would've been the smart move, if it had been a scam. It wasn't. Your payment had been "rerouted" by a banking error, and the interest had never stopped. You owed 61,953 Karma, due Friday.`];
     } else if (k === "oddball") {
-      const why = { post: "Maybe it was that joke you posted.", neighbour: "Maybe it was your neighbour, the one who reports everyone.", name: `Maybe it was the other ${a.name} across town, the one with the warrants.`, unknown: "You never did find out why." }[a.f1] || "";
+      const why = { post: "Maybe it was that joke you posted.", neighbour: "Maybe it was your neighbor, the one who reports everyone.", name: `Maybe it was the other ${a.name} across town, the one with the warrants.`, unknown: "You never did find out why." }[a.f1] || "";
       start = [`On ${at(9, 0, 1)}, your Vector Score dropped 140 points overnight. Nobody could tell you why. ${why}`,
         `The job offers dried up first. Then your employer "restructured" you out. On ${at(6, 0, 2)} rent came due on an empty account, and the bank charged you 35 Karma for having no money. Then 35 more for being overdrawn. Then 35 more for the letter telling you about it. Every fee pushed your Vector Score lower, and every drop made the next job harder to get. Soon you owed more than you'd earned in your life.`];
     } else if (k === "popular") {
@@ -576,7 +584,7 @@ function howText(a, setup) {
     }
     const place = { mine: "a mine", chemical: "a chemical plant", demolition: "a demolition crew", trial: "a drug trial", warehouse: "a warehouse with no windows" }[a.leased] || "a company job";
     return [...start,
-      `You fought it as long as you could. On ${at(2, 0, 4)}, a judge who never looked up from his screen gave you a choice: corporate prison, or lease yourself out as free labour, one month for every 1,000 Karma you owed. You did the maths. It came to about 5 years.`,
+      `You fought it as long as you could. On ${at(2, 0, 4)}, a judge who never looked up from his screen gave you a choice: corporate prison, or lease yourself out as free labor, one month for every 1,000 Karma you owed. You did the math. It came to about 5 years.`,
       `So you worked without pay at ${place} for a company that listed you as a supply cost. The work was hard on your body, and the hospital bills started piling up again.`,
       `Then, on ${at(0, 2, 5)}, the lights went out halfway through your shift. A door that was always locked stood open, the guard on it was looking the other way, and a van was waiting outside with its engine running. ${R} had organized the whole thing for ${O}. They'd been watching for Vectors like you, and now you owed them. All you had to do was be at ${meet}.`];
   }
@@ -694,7 +702,7 @@ const VARIANTS = [
   ["You were about to find out how expensive it was.", "You were about to learn what it cost.", "It turned out to be expensive."],
   ["You fought it as long as you could.", "You fought it as long as you could afford to.", "You fought it until there was nothing left to fight with."],
   ["a judge who never looked up from his screen gave you a choice", "a judge who never once looked up gave you a choice", "a judge who seemed half asleep gave you a choice"],
-  ["You did the maths.", "You ran the numbers.", "You worked it out on a napkin."],
+  ["You did the math.", "You ran the numbers.", "You worked it out on a napkin."],
   ["for a company that listed you as a supply cost.", "for a company that listed you under equipment.", "for a company that counted you as inventory."],
   ["The work was hard on your body, and the hospital bills started piling up again.", "The work wore your body down, and the hospital bills started piling up again.", "The work was brutal, and the medical bills came back."],
   ["the lights went out halfway through your shift.", "the power cut out halfway through your shift.", "every light in the building died at once."],
@@ -728,7 +736,7 @@ const VARIANTS = [
   ["It was the name on a borrowed uniform", "It was the name stitched on a uniform you borrowed", "It was printed on the badge of a uniform that wasn't yours"],
   ["Somebody wrote it on your locker", "Somebody scrawled it on your locker", "It appeared one morning, written on your locker"],
   ["A regular customer called you that", "One of the regulars started calling you that", "A customer who came in every day called you that"],
-  ["you fed every stray on the block, and they started following you home", "you fed every stray in the neighbourhood, and they followed you home", "you looked after every stray on the street, and they never forgot it"],
+  ["you fed every stray on the block, and they started following you home", "you fed every stray in the neighborhood, and they followed you home", "you looked after every stray on the street, and they never forgot it"],
   ["you ran the city at night, the same loop, until your head was quiet", "you ran through the city at night until your head went quiet", "you ran the same loop every night until the noise in your head stopped"],
   ["you sat in cafés and people-watched, guessing their stories", "you people-watched from café windows, guessing everyone's stories", "you sat on benches watching strangers, working out their lives"],
   ["you lifted at a rusty basement gym that charged by the week", "you lifted weights in a basement gym that smelled of rust", "you lifted at a cheap basement gym with half the lights out"],
@@ -779,7 +787,7 @@ export function varyStory(text, seed = 0) {
 // The whole backstory as paragraphs (plain text, blank line between them).
 export function writeBackstory(raw, setup, race = null) {
   const a = cleanAnswers(raw);
-  const born = `${MONTHS[(a.birthday?.month || 1) - 1]} ${a.birthday?.day || 1}, ${birthYear(setup.date, a.age, a.birthday)}`;
+  const born = `${monthName(a.birthday?.month || 1, race, a.age)} ${a.birthday?.day || 1}, ${birthYear(setup.date, a.age, a.birthday)}`;
   const lost = knewParent(a) ? lostText(a) : "";
   const early = a.lostAge !== null && a.lostAge < 6;
   const late = a.lostAge !== null && a.lostAge >= 19;

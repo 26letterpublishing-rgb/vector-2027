@@ -10,6 +10,7 @@ import { escapeHtml } from "../ui/history.js";
 import { loadMessages, markMessagesRead, saveMessage, loadNotes, showActionUnlockCard, showAimingCard, showAttributeCard, showExertionCard, showInsightCard, showMilestoneCard, showNotice, showReverenceCard, showTutorial } from "../ui/playerui.js";
 import { isPromptOpen } from "../ui/rollprompt.js";
 import { sound } from "../ui/sound.js";
+import { music } from "../ui/music.js";
 import { $, app, combat, damageShow, guest, lobbyClient, map, ring } from "../main.js";
 import { startTutorial } from "./tutorial.js";
 import { hpThreshold } from "../engine/rules.js";
@@ -25,8 +26,16 @@ export function queueCard(show) { app.cardQueue.push(show); }
 // Just after a character is made (Jason, 2026-12-01): "Something new!" must be tapped to go on (the rest
 // of the screen waits behind it), and once the award cards are done an arrow points at the Character tab.
 const freshCharacter = () => { try { return Boolean(sessionStorage.getItem("vector.newChar")); } catch { return false; } };
+// Popups never cover an animation (Jason, 2026-12-04: "Lost Core marks..." covered the Game Over): while the
+// Victory / Game Over card, a damage show or a roll's result text plays, and for a second after, they wait.
+export function animationBusy() {
+  const now = performance.now();
+  if (music.ending || damageShow.active || document.querySelector(".ko, .rt, .rr")) { app.animEndAt = now; return true; }
+  return Boolean(app.animEndAt) && now - app.animEndAt < 1000;
+}
 export function runCardQueue() {
   if (app.tut && !app.tut.cardsFree) return; // the first-run tutorial lets them out at "Something new!"
+  if (app.cardQueue.length && animationBusy()) { clearTimeout(app.cardRetry); app.cardRetry = setTimeout(runCardQueue, 300); return; }
   if (!app.cardQueue.length && !app.tut && app.coachCharacterTab && !app.cardOpen && !document.querySelector(".modal-layer")) { app.coachCharacterTab = false; coachCharacterTab(); }
   if (app.cardQueue.length && !app.cardOpen && freshCharacter()) { tapToOpen(); return; } // waits for that tap
   // The "Something New Button" setting: the cards wait for a tap; one tap opens everything waiting
@@ -39,6 +48,7 @@ export function runCardQueue() {
   // the fanfare plays.
   if (sound.enabled && sound.ctx?.state !== "running") { tapToOpen(); return; }
   document.querySelector(".tap-to-open")?.remove();
+  sound.wake(); // the card's fanfare needs the sound running (playtest, 2026-12-04: no sound on the tutorial's cards)
   app.cardOpen = true;
   app.cardQueue.shift()(() => { app.cardOpen = false; renderInbox(); });
 }
@@ -373,7 +383,7 @@ export function renderInbox() {
   const notes = loadNotes();
   const room = lobbyClient?.code;
   const messages = room ? loadMessages(room) : [];
-  $("inboxDot")?.classList.toggle("hidden", !notes.some((n) => n.unread) && !messages.some((m) => m.unread));
+  $("inboxDot")?.classList.toggle("hidden", !notes.some((n) => n.unread && n.key !== "tut-intro") && !messages.some((m) => m.unread));
   // Messages with the GM (only in a game room).
   const box = $("inboxMessages");
   if (box) {
@@ -395,8 +405,11 @@ export function renderInbox() {
   }
   const body = $("inboxBody");
   if (!body) return;
-  body.innerHTML = notes.length
-    ? notes.slice().reverse().map((n) => `<details class="inbox-note ${n.unread ? "unread" : ""}"><summary>${escapeHtml(n.title)}</summary>${n.tagline ? `<p class="tagline">${escapeHtml(n.tagline)}</p>` : ""}${String(n.text).split("\n").map((p) => `<p>${escapeHtml(p)}</p>`).join("")}${n.key?.startsWith("tut-") ? `<button type="button" class="chip-btn" data-replay="${escapeHtml(n.key)}">Replay</button>` : ""}</details>`).join("")
+  // "Replay tutorial" is pinned at the top (Jason, 2026-12-04); the other notes follow, newest first.
+  const pinned = (n) => n.key === "tut-intro";
+  const ordered = [...notes.filter(pinned), ...notes.filter((n) => !pinned(n)).reverse()];
+  body.innerHTML = ordered.length
+    ? ordered.map((n) => `<details class="inbox-note ${n.unread && !pinned(n) ? "unread" : ""} ${pinned(n) ? "pinned" : ""}"><summary>${pinned(n) ? "📌 Replay tutorial" : escapeHtml(n.title)}</summary>${n.tagline ? `<p class="tagline">${escapeHtml(n.tagline)}</p>` : ""}${String(n.text).split("\n").map((p) => `<p>${escapeHtml(p)}</p>`).join("")}${n.key?.startsWith("tut-") ? `<button type="button" class="chip-btn" data-replay="${escapeHtml(n.key)}">${pinned(n) ? "Replay tutorial" : "Replay"}</button>` : ""}</details>`).join("")
     : `<small>No notes.</small>`;
   // Every tutorial can be shown again from here (Jason, 2026-12-02); the tour replays with Next buttons.
   body.querySelectorAll("[data-replay]").forEach((b) => b.addEventListener("click", () => {

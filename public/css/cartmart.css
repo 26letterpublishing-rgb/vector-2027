@@ -40,6 +40,10 @@
 .cm-search input { width: 100%; height: 40px; border: 3px solid var(--cm-orange); border-radius: 10px; padding: 0 12px; font-size: 15px; background: #fff; color: var(--cm-ink); }
 .cm-deliver { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 8px 12px; background: var(--cm-navy2); color: #dfe6ee; font-size: 13px; }
 .cm-deliver b { color: #fff; }
+.cm-cart-cost { margin-left: auto; padding: 2px 10px; border-radius: 999px; background: #fff; color: var(--cm-navy); font-weight: 800; }
+.cm-notice { margin: 0; padding: 8px 12px; background: #fff3cd; }
+.cm-cart-cost.short { background: #ffd2c8; color: #a3260f; }
+.cm-cart-cost + .cm-karma { margin-left: 0; }
 .cm-karma { margin-left: auto; padding: 2px 10px; border-radius: 999px; background: linear-gradient(180deg, #ffe48a, #ffc93c); color: var(--cm-navy); font-weight: 800; }
 
 .cm-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 12px; }

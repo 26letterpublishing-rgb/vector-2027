@@ -3319,6 +3319,8 @@ export class Combat {
       return `💥 Dice Explosion! ${diceText(run.pending.sides)} sprouted and ${run.pending.sides.length === 1 ? "joins" : "join"} the ${run.damage ? "damage" : "pool"} (so far: ${run.values.join(", ")}) · ${run.damage ? "every die adds up" : "keep 2"}`;
     }
     const pool = (c, key, extra) => `${key} ${diceText(rollingDice(c, key))}${extra ? ` + ${extra}d12 Exertion` : ""}`;
+    // "keep 2" only once a roll has 3 or more dice: players don't learn it until it matters (Jason, 2026-12-04)
+    const k2 = (c, key, extra) => (rollingDice(c, key).length + (extra || 0) >= 3 ? " · keep 2" : "");
     const core = (c, part) => (!corePenalty(c) ? "" : part?.negateCore ? ` · Core −${corePenalty(c)} ignored (Exertion)` : ` · Core −${corePenalty(c)}`);
     const pf = this.profileOf(p);
     if (p.step === "attack-roll" || p.step === "attack-exertion") {
@@ -3327,7 +3329,7 @@ export class Combat {
         const vsT = this.unit(p.targetId);
         const vs = pf.rocket ? ` · vs ${pf.targetNumber} (a miss veers 2-4 hexes)` : vsT && this.inMech(vsT) ? ` · vs ${this.mechDefense(vsT)} (a Mech can't Dodge)` : "";
         const burst = pf.burstNo ? ` · burst ${pf.burstNo}/${pf.bursts}` : "";
-        return `DEX ${diceText(rollingDice(A, "DEX"))}${p.attack.exertion ? ` + ${p.attack.exertion}d12 Exertion` : ""} · keep 2 · Ordnance +${skillLevel(A, "Ordnance")}${bits.length ? ` · ${bits.join(" · ")}` : ""}${burst}${core(A, p.attack)}${vs}`;
+        return `DEX ${diceText(rollingDice(A, "DEX"))}${p.attack.exertion ? ` + ${p.attack.exertion}d12 Exertion` : ""}${k2(A, "DEX", p.attack.exertion)} · Ordnance +${skillLevel(A, "Ordnance")}${bits.length ? ` · ${bits.join(" · ")}` : ""}${burst}${core(A, p.attack)}${vs}`;
       }
       if (pf.kind === "gun") {
         const parts = pf.close ? [`${pf.name} up close (${pf.distance} away) ${signed(pf.mods.CLOSE)}, fixed`] : [`${pf.name} ${signed(pf.mods.GUN)}`];
@@ -3356,13 +3358,13 @@ export class Combat {
         if (pf.auto) parts.push(`Full Auto burst ${pf.burstNo}/${pf.bursts}`);
         const aimPool = pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)} (aim)` : "";
         const vs = pf.rocket ? ` · vs ${pf.targetNumber} to land on the hex` : "";
-        return `DEX ${diceText(attributeDice(A, "DEX"))}${aimPool}${p.attack.exertion ? ` + ${p.attack.exertion}d12 Exertion` : ""} · keep 2 · ${pf.skill} +${skillLevel(A, pf.skill)} · ${parts.join(" · ")}${core(A, p.attack)}${vs}`;
+        return `DEX ${diceText(attributeDice(A, "DEX"))}${aimPool}${p.attack.exertion ? ` + ${p.attack.exertion}d12 Exertion` : ""}${attributeDice(A, "DEX").length + pf.extraDice.length + (p.attack.exertion || 0) >= 3 ? " · keep 2" : ""} · ${pf.skill} +${skillLevel(A, pf.skill)} · ${parts.join(" · ")}${core(A, p.attack)}${vs}`;
       }
-      if (pf.kind === "grenade") return `${pool(A, "DEX", p.attack.exertion)} · keep 2 · Athletics +${skillLevel(A, "Athletics")}${pf.mods.PRONE ? ` · prone ${signed(pf.mods.PRONE)}` : ""}${(attacker.flashUntil || 0) > this.state.time ? " · flashbanged −4" : ""}${core(A, p.attack)} · vs ${pf.targetNumber} to land on the hex`;
-      if (pf.kind === "tackle") return `${pool(A, "STR", p.attack.exertion)} · keep 2 · Brawn +${skillLevel(A, "Brawn")}${core(A, p.attack)} · no damage: it knocks people prone`;
+      if (pf.kind === "grenade") return `${pool(A, "DEX", p.attack.exertion)}${k2(A, "DEX", p.attack.exertion)} · Athletics +${skillLevel(A, "Athletics")}${pf.mods.PRONE ? ` · prone ${signed(pf.mods.PRONE)}` : ""}${(attacker.flashUntil || 0) > this.state.time ? " · flashbanged −4" : ""}${core(A, p.attack)} · vs ${pf.targetNumber} to land on the hex`;
+      if (pf.kind === "tackle") return `${pool(A, "STR", p.attack.exertion)}${k2(A, "STR", p.attack.exertion)} · Brawn +${skillLevel(A, "Brawn")}${core(A, p.attack)} · no damage: it knocks people prone`;
       const strikeBit = pf.strike ? ` · ${pf.strike.name || "Custom Strike"} ${signed(pf.strike.toHit)}${pf.strike.damage !== 1 ? `, ×${pf.strike.damage} damage` : ""}` : "";
-      if (pf.kind === "melee") return `${pool(A, "DEX", p.attack.exertion)} · keep 2 · Melee +${skillLevel(A, "Melee")} · ${pf.name} ${signed(pf.mods.BLADE)}${pf.mods?.HIGH ? ` · high ground +${pf.mods.HIGH}` : ""}${strikeBit}${core(A, p.attack)}`;
-      return `${pool(A, "DEX", p.attack.exertion)} · keep 2 · Melee +${skillLevel(A, "Melee")} · Punch +${ACTIONS.punch.toHitAdvantage}${pf.mods?.HIGH ? ` · high ground +${pf.mods.HIGH}` : ""}${strikeBit}${core(A, p.attack)}`;
+      if (pf.kind === "melee") return `${pool(A, "DEX", p.attack.exertion)}${k2(A, "DEX", p.attack.exertion)} · Melee +${skillLevel(A, "Melee")} · ${pf.name} ${signed(pf.mods.BLADE)}${pf.mods?.HIGH ? ` · high ground +${pf.mods.HIGH}` : ""}${strikeBit}${core(A, p.attack)}`;
+      return `${pool(A, "DEX", p.attack.exertion)}${k2(A, "DEX", p.attack.exertion)} · Melee +${skillLevel(A, "Melee")} · Punch +${ACTIONS.punch.toHitAdvantage}${pf.mods?.HIGH ? ` · high ground +${pf.mods.HIGH}` : ""}${strikeBit}${core(A, p.attack)}`;
     }
     if (p.step === "defense-roll" || p.step === "defense-exertion") {
       const mod = this.dodgeModifier(p);
@@ -3370,7 +3372,7 @@ export class Combat {
       const prone = this.proneModifier(p) ? ` (prone ${this.proneModifier(p)})` : "";
       const guard = this.guardBonus(this.unit(p.targetId));
       const rest = mod - guard;
-      return `${pool(T, def.attribute, p.defense.exertion)} · ${this.dropsHighDie(this.unit(p.targetId), p.targetPhase) ? "drop highest, " : ""}keep 2 · ${def.skill} +${skillLevel(T, def.skill)} · ${p.targetPhase} ${rest >= 0 ? "+" : ""}${rest}${guard ? ` · Guard Up +${guard}` : ""}${prone}${core(T, p.defense)}`;
+      return `${pool(T, def.attribute, p.defense.exertion)}${this.dropsHighDie(this.unit(p.targetId), p.targetPhase) ? ` · drop highest${k2(T, def.attribute, p.defense.exertion) ? ", keep 2" : ""}` : k2(T, def.attribute, p.defense.exertion)} · ${def.skill} +${skillLevel(T, def.skill)} · ${p.targetPhase} ${rest >= 0 ? "+" : ""}${rest}${guard ? ` · Guard Up +${guard}` : ""}${prone}${core(T, p.defense)}`;
     }
     if (p.step === "damage-roll" || p.step === "damage-confirm") {
       // Only the dice: the multipliers are revealed by the damage show.

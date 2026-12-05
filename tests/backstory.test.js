@@ -157,3 +157,32 @@ test("every start opens its first question with no answers yet (no crash)", asyn
     assert.doesNotThrow(() => writeBackstory({ seed: 1 }, s), meetup);
   }
 });
+
+test("playtest 2026-12-04: aliens live longer; over 200 the months are Earth months", async () => {
+  const { ageMax, answersError: check, cleanAnswers: clean } = await import("../public/js/engine/backstory.js");
+  assert.equal(ageMax("Human"), 70);
+  assert.equal(ageMax("Nordic Flaxen"), 700);
+  assert.equal(ageMax("Grey"), 250);
+  assert.equal(ageMax("Draco Prime"), 1000);
+  assert.match(check(clean({ ...base, age: 300 }), setup, "Human"), /18 to 70/);
+  assert.equal(check(clean({ ...base, age: 300 }), setup, "Draco Prime"), null);
+  assert.match(check(clean({ ...base, age: 300 }), setup, "Grey"), /18 to 250/);
+  assert.match(writeBackstory({ ...base, age: 300 }, setup, "Draco Prime"), /^You were born on Earth March 4, 1780\./);
+  assert.match(writeBackstory({ ...base, age: 150 }, setup, "Draco Prime"), /^You were born on March 4, 1930\./);
+  assert.doesNotMatch(writeBackstory({ ...base, age: 699 }, setup, "Nordic Flaxen"), /undefined|null|NaN/);
+});
+
+test("playtest 2026-12-04: 'Question X of Y', and no British spellings in stories", async () => {
+  const { questionTotal, storyQuestions } = await import("../public/js/ui/backstoryui.js");
+  const w = { answers: answered("debt", "quiet"), race: "Human" };
+  const list = storyQuestions(w, setup);
+  const { total, exact } = questionTotal(w, setup, list);
+  assert.equal(exact, true);
+  assert.equal(total, list.filter((x) => x.chapter !== "preview").length);
+  const fresh = questionTotal({ answers: { seed: 1, lostAge: null }, race: "Human" }, setup);
+  assert.equal(fresh.exact, false);
+  assert.ok(fresh.total >= total - 2 && fresh.total <= total + 2, `${fresh.total} vs ${total}`);
+  for (const m of ["debt", "blackmarket", "agency", "corporate", "kizmet"]) for (const { id: kid } of KIDS) {
+    assert.doesNotMatch(writeBackstory(answered(m, kid), { ...setup, meetup: m }), /labour|neighbour|maths\b/i);
+  }
+});

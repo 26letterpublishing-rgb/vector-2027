@@ -13,7 +13,7 @@
 //                { type: "message", text }           a message from the GM
 import { raceName, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName, colorOwner } from "../engine/creation.js";
 import { drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility, rerollOptions } from "../engine/abilities.js";
-import { ATTRIBUTES, ALL_SKILLS } from "../engine/config.js";
+import { ATTRIBUTES, ALL_SKILLS, CONFIG } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, skillForRolls, corePenalty, restoreFighter, rollingDice, exertionMax } from "../engine/rules.js";
 import { buy } from "../engine/advancement.js";
@@ -672,6 +672,8 @@ export class LobbyHost {
     if (message.type === "milestone-reroll") return this.rerollMilestone(playerId, { n: Number(message.n), locks: message.locks });
     if (message.type === "milestone-choice") return this.chooseMilestone(playerId, { n: Number(message.n), pick: message.pick, locks: message.locks, bans: message.bans });
     if (message.type === "buy") return this.buy(playerId, message.cart);
+    // A dead character's player starts over (only once the GM has made the death permanent)
+    if (message.type === "new-after-death") { if (this.characters[playerId]?.deceased) this.deleteCharacter(playerId); return; }
     if (message.type === "bm-buy") return this.bmBuy(playerId, String(message.itemId || ""));
     if (message.type === "prime") return this.prime(playerId, message);
     if (message.type === "equip") {
@@ -739,7 +741,7 @@ export class LobbyHost {
     let backstory = null;
     if (setup.backstory !== "unused" && choices.answers) {
       const answers = cleanAnswers(choices.answers);
-      const problem = answersError(answers, setup);
+      const problem = answersError(answers, setup, raceName(choices.race));
       if (problem) return this.send({ type: "error", text: `Backstory: ${problem}` }, playerId);
       const profile = { ...(choices.profile || {}), aliases: answers.nickname, sex: answers.sex, age: String(answers.age) };
       choices = { ...choices, name: answers.name, birthday: answers.birthday, skills: answerSkills(answers), profile };
@@ -802,6 +804,39 @@ export class LobbyHost {
     this.save();
     this.broadcast();
     this.onChange();
+  }
+
+  // ---- The GM's HP tools on the Party tab (playtest, 2026-12-04) ----
+  // Heal: Core ✕ first, then Stability ○ (like a rest); amount Infinity = full.
+  heal(playerId, amount) {
+    const c = this.characters[playerId];
+    if (!c || c.deceased) return;
+    let left = amount === Infinity ? Infinity : Math.max(0, Math.floor(Number(amount) || 0));
+    if (!left) return;
+    const core = Math.min(left, CONFIG.coreMarks - c.hp.core);
+    c.hp.core += core; left -= core;
+    const stability = Math.min(left, CONFIG.stabilityMarks - c.hp.stability);
+    c.hp.stability += stability;
+    if (amount === Infinity) { c.exertion.max = exertionMax(c); c.exertion.current = c.exertion.max; }
+    this.send({ type: "gift", kind: "Heal", amount: core + stability, text: amount === Infinity ? "full" : "" }, playerId);
+    this.save(); this.broadcast(); this.onChange();
+  }
+
+  // A character at 0 HP or less: back on their feet at 1 HP (one Core ✕).
+  reviveOne(playerId) {
+    const c = this.characters[playerId];
+    if (!c || c.deceased || c.hp.core > 0) return;
+    c.hp = { stability: Math.max(0, c.hp.stability), core: 1 };
+    this.send({ type: "gift", kind: "Revive", amount: 1, text: "" }, playerId);
+    this.save(); this.broadcast(); this.onChange();
+  }
+
+  // Permanently Kill: the sheet stays (stamped DECEASED) until the player makes a new character.
+  killForever(playerId) {
+    const c = this.characters[playerId];
+    if (!c || c.deceased) return;
+    c.deceased = true;
+    this.save(); this.broadcast(); this.onChange();
   }
 
   kick(playerId) {
@@ -1092,6 +1127,11 @@ export class LobbyGuest {
   }
 
   // The inbox: a message to the GM, a self-check on a Skill, a request.
+  // After a permanent death: make a new character.
+  startOver() {
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "new-after-death" } }).catch(() => {});
+  }
+
   messageGm(text) {
     return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "gm-message", text: String(text).slice(0, 400) } });
   }

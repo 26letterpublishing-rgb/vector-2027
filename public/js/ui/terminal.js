@@ -174,7 +174,8 @@ function textNodes(rootEl) {
   while (walker.nextNode()) out.push(walker.currentNode);
   return out;
 }
-async function reveal(chars, text, myRun, { delay, speed, end = 0 }) {
+async function reveal(chars, text, myRun, { delay, speed, end = 0, pace = 1 }) {
+  delay *= pace; speed *= pace;
   await sleep(delay);
   for (let i = 0; i < chars.length; i++) {
     if (myRun !== run) { chars.slice(i).forEach((c) => { c.classList.add("on"); c.classList.remove("cur"); }); return; }
@@ -187,18 +188,18 @@ async function reveal(chars, text, myRun, { delay, speed, end = 0 }) {
     if (end && left > 0) wait = Math.min(wait, Math.max(0, budget / left));
     await sleep(wait);
     const roomy = !end || budget > left * speed * 1.5;
-    if (roomy && Math.random() < 0.05) await sleep(rand(250, 900)); // now and then a line hangs a moment too long
-    if (roomy && text[i] === "." && text[i + 1] === ".") await sleep(rand(120, 380));
+    if (roomy && Math.random() < 0.05) await sleep(rand(250, 900) * pace); // now and then a line hangs a moment too long
+    if (roomy && text[i] === "." && text[i + 1] === ".") await sleep(rand(120, 380) * pace);
   }
   chars[chars.length - 1]?.nextSibling?.classList?.remove("cur");
 }
 // A paragraph: its sentences type at the same time, each from its own random start
-async function revealParagraph(chars, text, myRun, firstDelay, end = 0) {
+async function revealParagraph(chars, text, myRun, firstDelay, end = 0, pace = 1) {
   const ranges = [];
   let start = 0;
   for (const m of text.matchAll(/[.!?](\s|$)/g)) { ranges.push([start, m.index + 1]); start = m.index + 2; }
   if (start < text.length) ranges.push([start, text.length]);
-  await Promise.all(ranges.map(([a, b]) => reveal(chars.slice(a, b), text.slice(a, b), myRun, { delay: Math.max(0, Math.min(firstDelay + rand(0, 2900) - cut(), end ? 3000 : Infinity)), speed: rand(45, 110), end })));
+  await Promise.all(ranges.map(([a, b]) => reveal(chars.slice(a, b), text.slice(a, b), myRun, { delay: Math.max(0, Math.min(firstDelay + rand(0, 2900) - cut(), end ? 3000 : Infinity)), speed: rand(45, 110), end, pace })));
 }
 
 // Type out everything in a freshly drawn screen. `instant`: show it all at once (a redraw
@@ -206,7 +207,8 @@ async function revealParagraph(chars, text, myRun, firstDelay, end = 0) {
 // The pixel font must be in before anything shows, or letters already on screen would shift when it arrives
 let fontWait = null;
 const fontsReady = () => (fontWait ||= Promise.race([document.fonts?.load("1em \"Press Start 2P\"").catch(() => {}) || Promise.resolve(), sleep(2500)]));
-export async function typeScreen(rootEl, { instant = false, slowStart = false, within = 0 } = {}) {
+// pace: scales every wait (character creation types 15% faster: pace 0.85, Jason 2026-12-04).
+export async function typeScreen(rootEl, { instant = false, slowStart = false, within = 0, pace = 1 } = {}) {
   const myRun = ++run;
   const jobs = [];
   const nodes = textNodes(rootEl), wrapped = [];
@@ -217,8 +219,8 @@ export async function typeScreen(rootEl, { instant = false, slowStart = false, w
     if (instant) { chars.forEach((c) => c.classList.add("on")); continue; }
     if (myRun !== run) { chars.forEach((c) => c.classList.add("on")); continue; }
     const delay = Math.max(0, rand(slowStart ? 900 : 0, slowStart ? 3600 : 1800) - cut());
-    if (text.length > 90) jobs.push(revealParagraph(chars, text, myRun, delay, end));
-    else jobs.push(reveal(chars, text, myRun, { delay: end ? Math.min(delay, 2500) : delay, speed: rand(55, 130), end }));
+    if (text.length > 90) jobs.push(revealParagraph(chars, text, myRun, delay, end, pace));
+    else jobs.push(reveal(chars, text, myRun, { delay: end ? Math.min(delay, 2500) : delay, speed: rand(55, 130), end, pace }));
   }
   await Promise.all(jobs);
 }

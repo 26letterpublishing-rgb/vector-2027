@@ -22,7 +22,7 @@ export const BACKSTORY_MODES = [
   { id: "unused", label: "Unused", text: "No backstory questions: players pick 4 Skills." },
 ];
 export const MEETUPS = [
-  { id: "debt", label: "Debt / Debt Jail Extraction", text: "Every character has been crushed by the financial system, through an injury bill, a crashed Vector Score, a scam or a \"bank error\". Each is serving out their debt as unpaid corporate labour. The recruiter organizes a jailbreak and gets them out. A desperate start: the characters owe someone, and they know it." },
+  { id: "debt", label: "Debt / Debt Jail Extraction", text: "Every character has been crushed by the financial system, through an injury bill, a crashed Vector Score, a scam or a \"bank error\". Each is serving out their debt as unpaid corporate labor. The recruiter organizes a jailbreak and gets them out. A desperate start: the characters owe someone, and they know it." },
   { id: "blackmarket", label: "Black Market / Rogue Vectors", text: "An underground Vector Squad is forming, off the books and off the Network. Each character is recruited quietly, through a strange flier, a stranger who knows too much, or a friend of a friend. A secretive start: nobody official knows this group exists." },
   { id: "agency", label: "Recruitment Agency", text: "A staffing agency is hiring Vectors, and each character signs up, gets flagged or gets referred. The most \"normal\" start: a job, a contract and a first day." },
   { id: "corporate", label: "Corporate Espionage", text: "A corporation is quietly building a new department staffed with Vectors. Each character is headhunted, trialled or trapped by the small print. A corporate start: good pay, and the uneasy sense that someone owns you." },

@@ -713,6 +713,8 @@ export const music = {
   songs: () => Object.entries(SONGS).map(([id, S]) => ({ id, name: S.name, desc: S.desc })),
   get playing() { return playing; },
   get level() { return pendingIntensity; },
+  // A Victory / Game Over card is waiting for its beat or on screen
+  get ending() { return Boolean(pendingEnd || ko); },
   setSong(id) {
     if (!SONGS[id]) return;
     pendingSong = id;

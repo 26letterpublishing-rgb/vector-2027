@@ -1,7 +1,7 @@
 // Vector main menu: Host a Game (GM), Join a Game (player), and the
 // temporary Explore Features button (the naked-combat playtest, duel.html).
 import { RACE_TEXT, PLAYABLE_RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily, cleanBirthday, randomBirthday, createCharacter, newbieSkills, colorOwner } from "./engine/creation.js";
-import { openModal, showAttributeCard, createPlayerPopups } from "./ui/playerui.js";
+import { openModal, showAttributeCard, createPlayerPopups, holdMessage } from "./ui/playerui.js";
 import { sound } from "./ui/sound.js";
 import { startBackground, startAmbience, typeScreen, retype, clearScreen, logoCanvas, statusHTML, startLiveScores, chooseTick, countAnswer, swell, tink, formSignature, showSignature, resetSignature } from "./ui/terminal.js";
 import { ALL_SKILLS, ATTRIBUTE_NAMES } from "./engine/config.js";
@@ -13,6 +13,7 @@ import { PC_SPRITES as SPRITES } from "./ui/sprites.js";
 import { sheetHTML, spriteHTML } from "./ui/sheetview.js";
 import { escapeHtml } from "./ui/history.js";
 import { startAttributeTinting, ATTRIBUTE_COLORS } from "./ui/attrcolors.js";
+import { markTerms, bindTerms, termNotesFor } from "./ui/glossary.js";
 import { gmTabBarHTML, gmTabHTML, bindGmTools, loadRequestHTML } from "./gmtools.js";
 import { pickCharacterFile } from "./ui/printsheet.js";
 import { clockMs, isRunning, formatPlayTime, formatGameDate, gameDate, MONTHS } from "./engine/playclock.js";
@@ -115,6 +116,7 @@ function render() {
   root.classList.remove("term-clearing");
   if (changed) ui.statusCache = {};
   root.innerHTML = html;
+  if (ui.screen === "player") markTerms(root); // Karma, Ghost Eyes: tap to read (Jason, 2026-12-04)
   // The same screen redrawn (an answer picked): no fade-in replay.
   if (!changed) root.querySelectorAll(".fade-in").forEach((el) => el.classList.remove("fade-in"));
   ui.lastScreenKey = screenKey;
@@ -151,7 +153,9 @@ function drawTerm(changed, prevKeyed) {
   }
   if (changed) {
     if (ui.screen === "player" || ui.inSetup) countAnswer(); // after three answers, pages type 2 s faster
-    const typed = typeScreen(root, { slowStart: ui.screen === "title", within: ui.screen === "player" || ui.inSetup ? 6000 : 0 });
+    // Character creation (the player screen) finishes about 15% sooner (Jason, 2026-12-04).
+    const creating = ui.screen === "player";
+    const typed = typeScreen(root, { slowStart: ui.screen === "title", within: creating ? 5100 : ui.inSetup ? 6000 : 0, pace: creating ? 0.85 : 1 });
     // Jason, 2026-12-02: the ZOMBIEMOUSE byline and the 26 Letter Publishing mark animate 3 s after the
     // main menu has finished typing, every time the menu is reached (Back included).
     if (ui.screen === "title") {
@@ -349,6 +353,8 @@ async function join(code, name, { fresh = false, remember = true } = {}) {
     // home) or declined a character loaded from a file.
     onLoadDone: (msg) => { if (!msg.ok) { ui.message = msg.text; render(); } },
     ...popups,
+    // A GM message mid-creation waits for the home screen, after the tutorial (Jason, 2026-12-04)
+    onMessage: (text) => (ui.guest?.character ? popups.onMessage(text) : holdMessage(text)),
   });
   ui.guest.connect();
   go("player");
@@ -507,8 +513,17 @@ function rosterCardHTML(player, c) {
       <div class="roster-actions"><button class="mini-btn warn" data-kick="${player.id}" type="button">Remove player</button></div>${loadRequestHTML(ui, player.id)}</article>`;
   }
   const open = ui.open[player.id];
-  return `<article class="roster-card">
+  // HP tools (playtest, 2026-12-04): Heal any time; at 0 HP or less, Restore to 1 HP or Permanently Kill.
+  const down = c.hp && c.hp.core <= 0;
+  const hp = c.hp ? `${c.hp.stability} ○ · ${c.hp.core} ✕` : "";
+  const hpTools = c.deceased
+    ? `<div class="roster-hp deceased"><b>DECEASED</b> <small>waiting for the player to make a new character</small></div>`
+    : `<div class="roster-hp ${down ? "down" : ""}"><span>HP ${hp}${down ? " · <b>DOWN</b>" : ""}</span>
+      ${down ? `<button class="mini-btn" data-revive="${player.id}" type="button">Restore to 1 HP</button><button class="mini-btn warn" data-kill="${player.id}" type="button">Permanently Kill</button>` : ""}
+      <span class="heal-row"><input type="number" min="1" max="40" value="5" data-heal-amt="${player.id}" aria-label="HP to heal"><button class="mini-btn" data-heal="${player.id}" type="button">Heal</button><button class="mini-btn" data-heal-full="${player.id}" type="button">Heal full</button></span></div>`;
+  return `<article class="roster-card ${c.deceased ? "deceased" : ""}">
     <div class="who">${spriteHTML(c.sprite, 44)}<div><b>${escapeHtml(c.name)}</b><small>${escapeHtml(c.race)} · ${escapeHtml(c.className)}</small><small>${status}</small></div></div>
+    ${hpTools}
     <div class="roster-actions">
       <button class="mini-btn" data-sheet="${player.id}" type="button">${open ? "Hide sheet" : "View sheet"}</button>
       <button class="mini-btn" data-recreate="${player.id}" type="button">New character</button>
@@ -626,8 +641,8 @@ function networkIdHTML() {
     <div class="field-label">Silhouette <small>placeholder art for now</small></div>
     <div class="sil-picks">${silhouetteChoices(w.race).map((i, n) => `<button type="button" class="sil-pick ${p.silhouette === i ? "on" : ""}" data-sil="${i}" aria-label="Silhouette ${n + 1}">${silhouetteSVG(i, { race: w.race })}</button>`).join("")}</div>
     <div class="id-grid">${ID_FIELDS.map((f) => locked(f.key)
-      ? `<label>${f.label}<span class="id-input"><input value="${escapeHtml(p[f.key] || "")}" disabled title="From your backstory"></span></label>`
-      : `<label>${f.label}<span class="id-input"><input data-id-field="${f.key}" maxlength="${f.max}" value="${escapeHtml(p[f.key] || "")}"><button type="button" class="dice-btn" data-id-roll="${f.key}" aria-label="Re-roll ${f.label}">🎲</button></span></label>`).join("")}</div>
+      ? `<label class="id-${f.key}">${f.label}<span class="id-input"><input value="${escapeHtml(p[f.key] || "")}" disabled title="From your backstory"></span></label>`
+      : `<label class="id-${f.key}">${f.label}<span class="id-input"><input data-id-field="${f.key}" maxlength="${f.max}" value="${escapeHtml(p[f.key] || "")}"><button type="button" class="dice-btn" data-id-roll="${f.key}" aria-label="Re-roll ${f.label}">🎲</button></span></label>`).join("")}</div>
     ${storyMode() ? `<p class="fine">Alias, Sex, Age and Birthday come from your backstory.</p>` : ""}
     <div class="id-tools"><button type="button" class="mini-btn" data-id-roll="all">🎲 Re-roll everything</button><button type="button" class="mini-btn" data-id-roll="thumb">New thumbprint</button></div>
     <div class="kicker" style="margin-top:6px">preview</div>
@@ -698,8 +713,12 @@ function wizardHTML() {
         : `<p class="bs-lore race-lore empty" data-type-key="race-lore">CHOOSE RACE</p>`}</div>
       ${storyMode() ? loadSaved() : ""}`;
   } else if (id === "class") {
+    // Jason, 2026-12-04: the Skills banked so far show here, so the Class is an informed choice.
+    const banked = choicesOf(w).skills.filter(Boolean);
     body = `${headNext(storyMode() ? "So now you've decided to become a professional…" : "Choose a Class")}<p class="fine">Your Class adds its own Abilities to the ones you may be offered after you receive an award.</p>
-      <div class="choice-grid">${CLASSES.map((c) => `<button type="button" class="choice ${w.className === c ? "on" : ""}" data-class="${c}">${escapeHtml(c)}<small class="choice-sub">${escapeHtml(CLASS_TEXT[c] || "")}</small></button>`).join("")}</div>`;
+      ${banked.length ? `<div class="class-skills"><span class="bs-sub">Your Skills so far</span><div class="class-skill-list">${banked.map((s) => `<span class="class-skill" style="--attr:${ATTRIBUTE_COLORS[skillFamily(s)]}">${escapeHtml(s)}</span>`).join("")}</div></div>` : ""}
+      <div class="choice-grid">${CLASSES.map((c) => `<button type="button" class="choice ${w.className === c ? "on" : ""}" data-class="${c}">${escapeHtml(c)}<small class="choice-sub">${escapeHtml(CLASS_TEXT[c] || "")}</small></button>`).join("")}</div>
+      ${w.className ? termNotesFor(CLASS_TEXT[w.className]) : ""}`;
   } else if (id === "skills") {
     const left = STARTING_SKILLS - w.skills.length;
     // The count right after the heading, big and magenta; once all four are
@@ -773,7 +792,7 @@ function stepError(step = ui.wizard.step, { whole = false } = {}) {
     if (roomSetup().backstory === "optional" && !w.mode) return "mode";
     if (whole || step !== w.step) {
       if (knewParent(w.answers) && w.answers.lostAge === null && !w.lostNever) return "lost";
-      return answersError(cleanAnswers(w.answers), roomSetup());
+      return answersError(cleanAnswers(w.answers), roomSetup(), w.race);
     }
     return storyPageError(w, roomSetup());
   }
@@ -919,6 +938,13 @@ function bind() {
   root.querySelectorAll("[data-recreate]").forEach((b) => b.addEventListener("click", () => {
     const c = ui.host.characters[b.dataset.recreate];
     if (confirm(`Delete ${c?.name || "this character"} so the player can create a new one? This can't be undone.`)) ui.host.deleteCharacter(b.dataset.recreate);
+  }));
+  root.querySelectorAll("[data-heal]").forEach((b) => b.addEventListener("click", () => ui.host.heal(b.dataset.heal, Number(root.querySelector(`[data-heal-amt="${b.dataset.heal}"]`)?.value) || 0)));
+  root.querySelectorAll("[data-heal-full]").forEach((b) => b.addEventListener("click", () => ui.host.heal(b.dataset.healFull, Infinity)));
+  root.querySelectorAll("[data-revive]").forEach((b) => b.addEventListener("click", () => ui.host.reviveOne(b.dataset.revive)));
+  root.querySelectorAll("[data-kill]").forEach((b) => b.addEventListener("click", () => {
+    const c = ui.host.characters[b.dataset.kill];
+    if (confirm(`Permanently kill ${c?.name || "this character"}? Their sheet stays, stamped DECEASED, and the player makes a new character. This can't be undone.`)) ui.host.killForever(b.dataset.kill);
   }));
   root.querySelectorAll("[data-kick]").forEach((b) => b.addEventListener("click", () => {
     if (confirm("Remove this player from the room? Their character (if any) stays in the party.")) ui.host.kick(b.dataset.kick);
@@ -1124,3 +1150,4 @@ else if (savedJoin()) {
 }
 else startIntro(() => go("title"));
 startAttributeTinting();
+bindTerms(); // tap-to-read terms (Karma, Ghost Eyes) in character creation

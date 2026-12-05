@@ -4,7 +4,7 @@
 // backstory and "So now you've decided to become a professional…" (the Class
 // step comes next).
 import {
-  AGE_MIN, AGE_MAX, SEXES, RAISED_BY, KIDS, FRIENDS, lostWhyFor, JOB_END, ROUGH, followUps,
+  AGE_MIN, AGE_MAX, ageMax, monthName, SEXES, RAISED_BY, KIDS, FRIENDS, lostWhyFor, JOB_END, ROUGH, followUps,
   suggestedSkills, knewParent, writeBackstory, jobFor, LORE, howIntro, leadIn, throughQuestion, naturalQuestion, followUpLabel,
 } from "../engine/backstory.js";
 import { ALL_SKILLS } from "../engine/config.js";
@@ -32,11 +32,15 @@ const textBox = (key, value, placeholder = "", max = 32) => `<input class="bs-in
 function skillPicker(n, a) {
   const key = `skill${n}`;
   const others = new Set([1, 2, 3, 4].filter((i) => i !== n).map((i) => a[`skill${i}`]).filter(Boolean));
-  const suggested = suggestedSkills(n, a);
-  const btn = (s) => `<button type="button" class="skill-pick ${a[key] === s ? "on" : ""}" style="--attr:${ATTRIBUTE_COLORS[skillFamily(s)]}" data-bs-skill="${n}" data-value="${escapeHtml(s)}" ${others.has(s) ? "disabled" : ""}>${a[key] === s ? `<span class="order">✓</span>` : ""}<b>${escapeHtml(s)}</b><small>${escapeHtml(others.has(s) ? "Already one of your Skills" : SKILL_TEXT[s] || "")}</small></button>`;
+  // Skills already chosen on another question aren't listed at all (Jason, 2026-12-04: they used to be greyed out).
+  const suggested = suggestedSkills(n, a).filter((s) => !others.has(s));
+  const btn = (s) => `<button type="button" class="skill-pick ${a[key] === s ? "on" : ""}" style="--attr:${ATTRIBUTE_COLORS[skillFamily(s)]}" data-bs-skill="${n}" data-value="${escapeHtml(s)}">${a[key] === s ? `<span class="order">✓</span>` : ""}<b>${escapeHtml(s)}</b><small>${escapeHtml(SKILL_TEXT[s] || "")}</small></button>`;
   const job = (n === 2 || n === 3) && a[key] ? `<div class="bs-job">Job: ${escapeHtml(jobFor(a[key]))}</div>` : "";
-  return `${suggested.length ? `<div class="bs-sub">Suggested</div><div class="skill-grid">${suggested.map(btn).join("")}</div>` : ""}
-    <details class="bs-all" ${a[key] && !suggested.includes(a[key]) ? "open" : ""}><summary><span class="bs-all-text">Every Skill</span></summary><div class="skill-grid">${ALL_SKILLS.filter((s) => !suggested.includes(s)).map(btn).join("")}</div></details>${job}`;
+  // Jason, 2026-12-04: "Choose One" in yellow; once one is picked, a second Next at the top (the list is long);
+  // "Based on your story so far" over the suggestions; "Explore other skills" flashes every 4 seconds.
+  const top = `<div class="bs-choose-row"><span class="bs-choose">Choose One</span>${a[key] ? `<button class="menu-btn primary bs-top-next" data-wiz="next" type="button">Next</button>` : ""}</div>`;
+  return `${top}${suggested.length ? `<div class="bs-sub">Based on your story so far</div><div class="skill-grid">${suggested.map(btn).join("")}</div>` : ""}
+    <details class="bs-all" ${a[key] && !suggested.includes(a[key]) ? "open" : ""}><summary><span class="bs-all-text">Explore other skills</span></summary><div class="skill-grid">${ALL_SKILLS.filter((s) => !suggested.includes(s) && !others.has(s)).map(btn).join("")}</div></details>${job}`;
 }
 
 
@@ -49,10 +53,11 @@ export function storyQuestions(w, setup) {
   const add = (chapter, html, done) => out.push({ chapter, html, done: Boolean(done) });
   // Who you are
   add("who", q("Sex", pick("sex", SEXES.map((s) => ({ id: s, label: s })), a.sex)), SEXES.includes(a.sex));
-  add("who", q("How old are you?", `<input class="bs-input bs-num" type="number" min="${AGE_MIN}" max="${AGE_MAX}" data-bs-num="age" value="${a.age ?? ""}" placeholder="${AGE_MIN}–${AGE_MAX}">`), a.age >= AGE_MIN && a.age <= AGE_MAX);
+  const oldest = ageMax(w.race);
+  add("who", q("How old are you?", `<input class="bs-input bs-num bs-age" type="number" min="${AGE_MIN}" max="${oldest}" data-bs-num="age" value="${a.age ?? ""}" placeholder="${AGE_MIN}–${oldest}">`), a.age >= AGE_MIN && a.age <= oldest);
   const b = a.birthday || {};
   const days = b.month ? [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][b.month - 1] : 31;
-  add("who", q("Your birthday", `<div class="birthday-row"><select data-bs-bday="month" aria-label="Month"><option value="">Month</option>${MONTHS.map((m, i) => `<option value="${i + 1}" ${b.month === i + 1 ? "selected" : ""}>${m}</option>`).join("")}</select>
+  add("who", q("Your birthday", `<div class="birthday-row"><select data-bs-bday="month" aria-label="Month"><option value="">Month</option>${MONTHS.map((m, i) => `<option value="${i + 1}" ${b.month === i + 1 ? "selected" : ""}>${monthName(i + 1, w.race, a.age)}</option>`).join("")}</select>
     <select data-bs-bday="day" aria-label="Day"><option value="">Day</option>${Array.from({ length: days }, (_, i) => `<option value="${i + 1}" ${b.day === i + 1 ? "selected" : ""}>${i + 1}</option>`).join("")}</select></div>`), b.month && b.day);
   // Childhood
   const yn = (key) => `<div class="bs-choices">${[[true, "Yes"], [false, "No"]].map(([v, l]) => `<button type="button" class="choice ${a[key] === v ? "on" : ""}" data-bs-yn="${key}" data-value="${v}">${l}</button>`).join("")}</div>`;
@@ -106,6 +111,29 @@ export function storyQuestions(w, setup) {
   return out;
 }
 export const storyCount = (w, setup) => storyQuestions(w, setup).length;
+
+// "Question X of Y" (Jason, 2026-12-04). The list grows as answers come in (who raised you, why you lost touch,
+// why the job ended, the start's follow-ups for your kind of kid), so until those answers are in it's
+// "Question X of around Y": the questions still to be decided are counted as they most likely turn out.
+export function questionTotal(w, setup, list = storyQuestions(w, setup)) {
+  const a = w.answers || {};
+  let total = list.filter((x) => x.chapter !== "preview").length, exact = true;
+  if (typeof a.mother !== "boolean" || typeof a.father !== "boolean") { total += 2; exact = false; } // most knew a parent: when + why they lost touch
+  else if (knewParent(a) && a.lostAge === null && !w.lostNever) { total += 1; exact = false; } // why you lost touch
+  if (!a.jobEnd) total += 1; // why the job ended (always asked once it's answered)
+  if (!a.kid) {
+    const now = followUps(setup?.meetup, null, setup?.org).length;
+    const counts = KIDS.map((k) => followUps(setup?.meetup, k.id, setup?.org).length);
+    const likely = Math.round(counts.reduce((s, n) => s + n, 0) / counts.length);
+    total += likely - now;
+    if (new Set(counts).size > 1) exact = false;
+  }
+  return { total, exact };
+}
+function questionCount(n, w, setup, list) {
+  const { total, exact } = questionTotal(w, setup, list);
+  return `Question ${n} of ${exact ? "" : "around "}${Math.max(n, total)}`;
+}
 // The question on screen isn't answered yet (or null).
 export function storyPageError(w, setup) {
   const list = storyQuestions(w, setup);
@@ -124,7 +152,7 @@ export function storyPageHTML(w, setup) {
   const topic = (x) => (x?.chapter === "kid" ? "family" : x?.chapter);
   const firstOfTopic = i === 0 || topic(list[i - 1]) !== here;
   return `<div class="bs-head">${firstOfTopic ? `<h1>${CHAPTER[cur.chapter]}</h1>` : "<span></span>"}<span class="bs-dots">${dots}</span></div>
-    <div class="bs-count">${cur.chapter === "preview" ? "Your finished story" : `Question ${i + 1}`}</div>
+    <div class="bs-count">${cur.chapter === "preview" ? "Your finished story" : questionCount(i + 1, w, setup, list)}</div>
     <div class="bs-page" data-bs-page="${cur.chapter}" ${cur.chapter === "preview" ? "data-term-quiet" : ""}>${cur.html}</div>`;
 }
 

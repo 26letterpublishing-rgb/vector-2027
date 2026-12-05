@@ -78,12 +78,16 @@ body.reduced .np-card *, body.reduced .np-card::after { animation: none !importa
 
 /* Creation wizard: Network ID step. */
 .id-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+/* The long ones get a whole row (playtest, 2026-12-04: the SS# didn't fit; an alien's "Earth September 30") */
+.id-grid label.id-aliases, .id-grid label.id-birthday, .id-grid label.id-ssn { grid-column: 1 / -1; }
 .id-grid label { display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: #9bb0a2; }
 .id-grid .id-input { display: flex; gap: 4px; }
 .id-grid input { flex: 1; min-width: 0; padding: 8px; border-radius: 8px; border: 1px solid #2a3a30; background: #07100b; color: #e4efe6; font: 13px var(--mono, monospace); }
 .id-grid .dice-btn { flex: none; width: 34px; border-radius: 8px; border: 1px solid #2a3a30; background: #0b1a11; color: #7fb895; cursor: pointer; font-size: 15px; }
 .id-grid .dice-btn:hover { border-color: #4ade80; color: #b6f5cf; }
-.sil-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+/* 12 human silhouettes: rows of 6 (4 on a narrow phone), so every row is full (Jason, 2026-12-04) */
+.sil-picks { display: grid; grid-template-columns: repeat(6, 64px); gap: 8px; }
+@media (max-width: 520px) { .sil-picks { grid-template-columns: repeat(4, 64px); } }
 .sil-pick { width: 64px; height: 70px; padding: 0; border-radius: 8px; border: 1px solid #2a3a30; background: #020503; display: grid; place-items: end center; cursor: pointer; overflow: hidden; }
 .sil-pick.on { border-color: #4ade80; box-shadow: 0 0 10px rgba(74, 222, 128, .45); }
 .sil-pick svg { width: 100%; }

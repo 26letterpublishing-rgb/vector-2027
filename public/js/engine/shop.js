@@ -472,6 +472,11 @@ export function cartDeliveryMs(cart) {
 // opts.stock: in a campaign, the weapon ids Cart Mart sells right now
 // (engine/weaponlottery.js stockIds); other weapons can't be bought yet.
 export function placeOrder(character, cart, nowMs, makeId = () => `ord-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, opts = {}) {
+  // Playtest, 2026-12-04: a cart past 20 lines used to be cut down silently, so the price stopped rising
+  // (capped at 174 Karma) while the cart kept growing. Now an oversized cart is refused outright.
+  if (Array.isArray(cart) && (cart.length > CART_MAX_LINES || cart.some((l) => Math.floor(Number(l?.qty)) > CART_MAX_QTY))) {
+    return { ok: false, error: `Your cart holds up to ${CART_MAX_LINES} different items (${CART_MAX_QTY} of each). Check out, then shop some more.` };
+  }
   const lines = cleanCart(cart);
   if (!lines.length) return { ok: false, error: "Your cart is empty." };
   // (A gun in this same cart counts too: its ammo can ride along.)

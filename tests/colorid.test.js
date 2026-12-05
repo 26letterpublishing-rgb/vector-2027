@@ -12,8 +12,10 @@ test("Color IDs: an exact match is taken, a close shade is fine", () => {
 
 test("silhouettes by race: Greys get their own set", () => {
   assert.deepEqual(silhouetteChoices("Grey"), [10, 11, 12, 13, 14]);
-  assert.equal(silhouetteChoices("Draco Prime").length, 10);
+  // 12 human ones since 2026-12-04 (two more: 15 and 16), so both rows of the picker are full
+  assert.equal(silhouetteChoices("Draco Prime").length, 12);
   assert.equal(silhouetteFor("Grey", 3), 13);
-  assert.equal(silhouetteFor("Human", 12), 2);
+  assert.equal(silhouetteFor("Human", 12), 0);
+  assert.equal(silhouetteFor("Human", 16), 16);
   assert.equal(silhouetteFor("Nordic Flaxen", 7), 7);
 });

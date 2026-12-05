@@ -90,8 +90,10 @@ export const tutorialRunning = () => Boolean(app.tut);
 export function maybeStartTutorial(c) {
   if (app.tut || !c) return;
   let fresh = false;
-  // Only characters made with the backstory questions (Jason, 2026-12-02): not hand-built or loaded from a file
-  try { fresh = Boolean(sessionStorage.getItem("vector.newChar")) && Boolean(sessionStorage.getItem("vector.tutorial")); } catch { /* storage blocked */ }
+  // Only characters made with the backstory questions (Jason, 2026-12-02): not hand-built or loaded from a file.
+  // "vector.tutorial" stays until the tour is finished, so a page refresh part-way through starts it again
+  // (playtest, 2026-12-04: a refresh used to skip it).
+  try { fresh = Boolean(sessionStorage.getItem("vector.tutorial")); } catch { /* storage blocked */ }
   if (!fresh || readSeen(c, "introTutorial")) return;
   startTutorial({ replay: false });
 }
@@ -134,8 +136,13 @@ function build() {
     if (s?.go !== "tap") return;
     const t = s.target?.();
     if (!t) return;
-    const r = t.getBoundingClientRect();
-    if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) tapped(t);
+    // A generous hit zone around the pointed-at thing (playtest, 2026-12-04: the thin tabs on the screen's edge
+    // took several taps): 28 px of slack on every side, and anywhere inside the highlight.
+    const r = t.getBoundingClientRect(), pad = 28;
+    const near = e.clientX >= r.left - pad && e.clientX <= r.right + pad && e.clientY >= r.top - pad && e.clientY <= r.bottom + pad;
+    const s2 = els.spot.style.display !== "none" ? els.spot.getBoundingClientRect() : null;
+    const inSpot = s2 && s2.width && e.clientX >= s2.left && e.clientX <= s2.right && e.clientY >= s2.top && e.clientY <= s2.bottom;
+    if (near || inSpot) tapped(t);
   });
   document.body.append(els.block, els.spot, els.arrow, els.note, els.color);
 }
@@ -339,7 +346,7 @@ function finish() {
   // Kept in the inbox, where it can be replayed.
   // The dice step already explained "top two" when there were 3+ dice: filed in the inbox, no popup later
   if (c && !t.replay && bigPools(c).length) saveNote({ key: "tut-keep-two", title: "Your top two dice", text: "When you roll 3 or more dice for a check, only your top 2 count.\nDamage is different: it still adds them all." });
-  saveNote({ key: "tut-intro", title: "Getting started", text: "The tour of your screen: the sheet's tabs, the decision puck, Settings, this inbox, and how dice work.\nTap Replay to take it again." });
+  saveNote({ key: "tut-intro", title: "Replay tutorial", text: "The tour of your screen: the sheet's tabs, the decision puck, Settings, this inbox, and how dice work." });
   app.sig = "";
   runCardQueue(); // anything still waiting (a skip leaves the cards behind "Something new!")
 }

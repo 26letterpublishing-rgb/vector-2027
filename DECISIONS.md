@@ -4230,3 +4230,48 @@ Jason's notes on the intro ("If you have no questions about any of these, #commi
   screen, a locked phone, a minimized window or another browser tab. It resumes when the page comes back.
   The iPhone Silent-switch workaround ("playback" audio) stays on while the game is showing.
 - *On the GM's computer the music also pauses while the GM is on another tab or has the window minimized.
+
+## 2026-12-04 (fifth batch): playtest feedback (making a character with Jason's wife)
+Character creation
+- Typing finishes about 15% faster in creation (every wait × 0.85; the 6 s cap is now 5.1 s).
+- Oldest age by Race: Human 70, Nordic Flaxen 700, Grey 250, Draco Prime 1000. An alien over 200 sees
+  "Earth January"… in the birthday picker, and the story reads "born on Earth March 4, 1780". *Dates centuries
+  back are fine (Jason: default).
+- Aliases, Birthday and SS# take a whole row on the Network ID, so long values fit.
+- Skill questions: "Choose One" in yellow at the top; once a Skill is picked a second Next sits beside it;
+  "Based on your story so far" over the suggestions; "Explore other skills" (was "Every Skill") flashes every
+  4 s; Skills already chosen aren't listed at all.
+- "Question X of Y"; "Question X of around Y" until the branching answers are in (parents, losing touch, why the
+  job ended, the kind of kid). *Unknown branches are counted as they most often go (knew a parent, lost touch).
+- American spelling: labor (and *neighbor, math, color, which were also British).
+- Karma (Jason): underlined wherever it's mentioned in creation; tapping it opens its note under that line, tapping
+  again closes it. Inside a tappable answer it isn't underlined; the note shows once that answer is picked.
+  *Also underlined inside other notes (the labor lease note), not inside its own.
+- Ghost Eyes (Jason): "Black Market cybernetic eyes. They let you view reality through a filter that circumvents
+  the quantum observer effect." Shown under the Classes once Ghostwalker is picked (same tap-to-read word elsewhere).
+- The Class step lists "Your Skills so far".
+- Silhouettes: two more human ones (headphones, a beanie: numbers 15 and 16), 12 in all, in rows of 6
+  (4 on a narrow phone), so every row is full.
+After creation
+- The tutorial's forced taps accept a tap within 28 px of the target or anywhere in its highlight.
+- GM messages sent during creation wait; they show after creation and the first-run tutorial, and after any
+  cards or popups (they're saved in the inbox at once). *Same wait for messages during the tutorial.
+- A page refresh part-way through the first-run tutorial starts it again (it used to skip it).
+- "📌 Replay tutorial" is pinned at the top of the inbox from the start (no unread dot of its own).
+- *Sound is woken before each card. The missing unlock sounds weren't reproduced; the held GM message
+  (a popup during the cards) is the likely cause.
+- CRITICAL fix: a cart over 20 different items was silently cut to 20 lines, so the price stopped rising
+  (174 Karma). Now a 21st item can't be added ("Your cart holds up to 20 different items…") and the GM's computer
+  refuses an oversized cart instead of trimming it.
+- Cart Mart shows the cart's total (🛒 N Karma) to the left of the Karma; it turns red when it's more than you have.
+- Healing (Jason: GM Heal button; *Rest stays at Willpower 4*, Jason's later update): the GM's Party tab shows each
+  character's HP with Heal (an amount, Core first then Stability) and Heal full (HP and Exertion).
+- Death: at 0 Core or below the Party tab shows DOWN, "Restore to 1 HP" and "Permanently Kill" (with a confirm).
+  *Permanently Kill stamps the character DECEASED: the player gets a notice with "Make a new character" or
+  "View my sheet"; making a new one removes the old character from the room.
+- Popups (cards, tutorials, GM messages) wait while a Victory / Game Over card, a damage show or a roll's result
+  text plays, and for 1 second after.
+- "keep 2" / "keep the two highest" is only written once a roll has 3 or more dice (check prompts, fight roll
+  windows, the sheet's roll notice, the Abilities tab). The "Your top two dice" popup the first time an Attribute
+  has 3 dice was already there and files itself in the inbox; the tour still explains it if you start with 3.
+- Calmer animations also hides the green telemetry line ("ATB … FRM 16.7ms …").

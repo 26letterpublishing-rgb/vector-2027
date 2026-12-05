@@ -59,6 +59,15 @@ export function saveNote({ key, title, tagline = "", text }) {
     }
   } catch { /* storage may be blocked */ }
 }
+// GM messages that arrive while the character is still being made wait (Jason, 2026-12-04): kept for the
+// home screen, which shows them once creation and the first-run tutorial are done.
+const HELD = "vector.heldMessages";
+export function holdMessage(text) {
+  try { const list = JSON.parse(sessionStorage.getItem(HELD) || "[]"); list.push(String(text)); sessionStorage.setItem(HELD, JSON.stringify(list.slice(-20))); } catch { /* storage blocked */ }
+}
+export function takeHeldMessages() {
+  try { const list = JSON.parse(sessionStorage.getItem(HELD) || "[]"); sessionStorage.removeItem(HELD); return Array.isArray(list) ? list : []; } catch { return []; }
+}
 export function loadNotes() {
   try { return JSON.parse(localStorage.getItem(notesKey()) || "[]"); } catch { return []; }
 }
@@ -623,7 +632,9 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     const skillLv = check.skill ? skillForRolls(c, check.skill) : 0;
     const total = (values) => checkTotal({ results: values, skill: skillLv, corePenalty: corePenalty(c) }).total;
     const title = `${ATTRIBUTE_NAMES[check.attr]}${check.skill ? ` + ${check.skill}` : ""}`;
-    const describe = `${check.attr} ${poolText(pool)} · keep 2${check.skill ? ` · ${check.skill} +${skillLv}${gearSkillNames(c, check.skill) ? ` (${gearSkillNames(c, check.skill)})` : ""}` : ""}${corePenalty(c) ? ` · Core −${corePenalty(c)}` : ""}`;
+    // Keep-two is only mentioned once a pool has 3 or more dice (Jason, 2026-12-04: not until it matters)
+    const many = pool.length >= 3;
+    const describe = `${check.attr} ${poolText(pool)}${many ? " · keep 2" : ""}${check.skill ? ` · ${check.skill} +${skillLv}${gearSkillNames(c, check.skill) ? ` (${gearSkillNames(c, check.skill)})` : ""}` : ""}${corePenalty(c) ? ` · Core −${corePenalty(c)}` : ""}`;
     // Die Fusion and Dice Explosions! build the pool throw by throw.
     let run = newDiceRun(pool, pool.map(() => check.attr));
     let revealed = false; // the roll reveal already showed SUCCESS!/FAILURE
@@ -688,7 +699,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
       // How to roll: dice, rules, modifiers and their sum (Jason, 2026-11-30).
       guide: {
         dice: `${poolText(pool)} ${check.attr}`,
-        rules: ["Keep your two highest dice.", ...(hasAbility(c, "explode", check.attr) ? [`Dice Explosions! (${check.attr}): ${abilityInfo(`explode:${check.attr}`).text}`] : []), ...(fuses ? [`Die Fusion (${check.attr}): ${abilityInfo(`fusion:${check.attr}`).text}`] : [])],
+        rules: [many ? "Keep your two highest dice." : "Add your dice together.", ...(hasAbility(c, "explode", check.attr) ? [`Dice Explosions! (${check.attr}): ${abilityInfo(`explode:${check.attr}`).text}`] : []), ...(fuses ? [`Die Fusion (${check.attr}): ${abilityInfo(`fusion:${check.attr}`).text}`] : [])],
         mods: [...(check.skill ? [[check.skill, skillLv]] : []), ...(corePenalty(c) ? [["Core penalty", -corePenalty(c)]] : [])],
         sum: skillLv - corePenalty(c),
       },
@@ -717,13 +728,16 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
       kind: "check", key: `check:${check.id}`, urgent: false,
       kicker: check.self ? "Your self-check · the GM sees the result" : "The GM asks for a check", title, target: check.self ? "" : check.text || "",
       lines: [["Roll", describe], ["Difficulty", check.dc ? String(check.dc) : "open roll"]],
-      note: "Keep your two highest dice, add the Skill.",
+      note: many ? "Keep your two highest dice, add the Skill." : "Add your dice and the Skill.",
       confirmLabel: "Roll for Me", cancelLabel: null,
       onConfirm: rollForMe, onPhysical: physical,
     });
   }
 
   function showGift({ kind, amount, text }) {
+    // The GM's Party-tab HP tools (2026-12-04)
+    if (kind === "Heal") { sound.raiseChime(); return showNotice("The GM healed you", text === "full" ? "Your HP and Exertion are full again." : `+${amount} HP`, "#4ade80", getCharacter()?.name || ""); }
+    if (kind === "Revive") { sound.raiseChime(); return showNotice("Back on your feet", "The GM brought you back to 1 HP.", "#4ade80", getCharacter()?.name || ""); }
     const what = kind === "XP" ? `+${amount} XP` : kind === "Karma" ? `+${amount} Karma` : kind === "Reverence" ? `+${amount} Reverence` : kind === "Restore" ? "a full restore" : `${text || kind}${amount > 1 ? ` ×${amount}` : ""}`;
     const extra = kind === "Restore" ? `Your HP and Exertion are full again.${text ? ` ${text}` : ""}`
       : kind === "Reverence" ? `Spend 2 Reverence to reroll any of your rolls.${text ? ` ${text}` : ""}`

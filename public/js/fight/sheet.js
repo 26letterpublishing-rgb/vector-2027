@@ -172,7 +172,7 @@ function localSelfCheck(c, s, attr) {
       // The roll reveal (Jason, 2026-12-04): a self-check has no difficulty
       if (reveal) await playRollReveal({ host: document.getElementById("diceRollShell"), kept: r.kept, skill: { name: s, value: skillForRolls(c, s) }, mods: corePenalty(c) ? [["Core", -corePenalty(c)]] : [], total: r.total });
       roller.stop();
-      showNotice(`${s}: ${r.total}`, `${attr} dice ${results.join(", ")} · keep the two highest, + ${s} ${skillForRolls(c, s)}${gearSkillBonus(c, s) ? ` (${gearSkillNames(c, s)})` : ""}.`, hue(attr), c.name);
+      showNotice(`${s}: ${r.total}`, `${attr} dice ${results.join(", ")}${results.length >= 3 ? " · keep the two highest," : ""} + ${s} ${skillForRolls(c, s)}${gearSkillBonus(c, s) ? ` (${gearSkillNames(c, s)})` : ""}.`, hue(attr), c.name);
     },
   });
 }

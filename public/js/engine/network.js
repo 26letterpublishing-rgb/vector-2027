@@ -366,11 +366,14 @@ export const ID_FIELDS = [
 ];
 // Silhouettes (Jason, 2026-12-04): 10 human ones (Humans, Nordic Flaxen, and Draco Prime, who get reptile
 // eyes) and 5 of the Greys' own. One numbering: 0-9 human, 10-14 Grey.
-export const SILHOUETTES = 15;
+// Playtest (Jason, 2026-12-04): two more human ones (15, 16) so both rows of the picker are full: 12 in all.
+export const SILHOUETTES = 17;
 export const HUMAN_SILHOUETTES = 10;
+export const GREY_SILHOUETTES = [10, 11, 12, 13, 14];
+export const isGreySilhouette = (i) => GREY_SILHOUETTES.includes(i);
 export const silhouetteChoices = (race) => (race === "Grey"
-  ? Array.from({ length: SILHOUETTES - HUMAN_SILHOUETTES }, (_, i) => HUMAN_SILHOUETTES + i)
-  : Array.from({ length: HUMAN_SILHOUETTES }, (_, i) => i));
+  ? GREY_SILHOUETTES.slice()
+  : [...Array.from({ length: HUMAN_SILHOUETTES }, (_, i) => i), 15, 16]);
 // The silhouette a race actually shows for a stored number (a race change after picking keeps a sensible one)
 export function silhouetteFor(race, index = 0) {
   const n = Math.max(0, Math.floor(Number(index) || 0));

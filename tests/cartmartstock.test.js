@@ -85,3 +85,14 @@ test("sell for half price minus a 25 Karma fee (no sale without profit); discard
     assert.equal(c.items.some((i) => i.weapon), false);
   } else assert.equal(r.ok, false);
 });
+
+test("playtest 2026-12-04: a cart bigger than the limit is refused, never charged short", async () => {
+  const { CART_MAX_LINES, cartTotal } = await import("../public/js/engine/shop.js");
+  const ids = CATALOG.filter((i) => !i.mech && i.price > 0).slice(0, CART_MAX_LINES + 5).map((i) => i.id);
+  const c = { karma: 1e9, items: [] };
+  const r = placeOrder(c, ids.map((id) => ({ id, qty: 1 })), 0);
+  assert.equal(r.ok, false);
+  assert.equal(c.karma, 1e9);
+  const ok = placeOrder(c, ids.slice(0, 3).map((id) => ({ id, qty: 1 })), 0);
+  if (ok.ok) assert.equal(1e9 - c.karma, cartTotal(ids.slice(0, 3).map((id) => ({ id, qty: 1 }))));
+});

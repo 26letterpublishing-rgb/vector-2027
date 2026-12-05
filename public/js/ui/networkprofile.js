@@ -94,6 +94,11 @@ const SILHOUETTE_PATHS = [
     "M37 28c5-1 10 2 11 7-6 1-10-2-11-7z", "M63 28c-5-1-10 2-11 7 6 1 10-2 11-7z"],
   // round eyes, a suit collar
   ["M50 4c-17 0-27 11-27 25 0 12 12 24 22 29l-1 8c-12 3-22 10-24 24h60c-2-14-12-21-24-24l-1-8c10-5 22-17 22-29 0-14-10-25-27-25zM37 31a6 6 0 1 0 12 0 6 6 0 1 0-12 0zm14 0a6 6 0 1 0 12 0 6 6 0 1 0-12 0zM44 70l6 9 6-9z"],
+  // ---- more human ones (15-16, Jason 2026-12-04: fill the picker's bottom row) ----
+  // headphones: the band over the head, a cup over each ear
+  [HEAD, "M28 34c0-16 10-25 22-25s22 9 22 25h-4c0-13-8-21-18-21s-18 8-18 21z", "M24 28h9c1 0 2 1 2 2v11c0 1-1 2-2 2h-9c-1 0-2-1-2-2V30c0-1 1-2 2-2z", "M67 28h9c1 0 2 1 2 2v11c0 1-1 2-2 2h-9c-1 0-2-1-2-2V30c0-1 1-2 2-2z"],
+  // beanie with a pom-pom
+  [HEAD, "M31 29c0-12 8-19 19-19s19 7 19 19z", "M29 26h42c2 0 3 1 3 3v3c0 2-1 3-3 3H29c-2 0-3-1-3-3v-3c0-2 1-3 3-3z", "M44 7a6 6 0 1 0 12 0 6 6 0 1 0-12 0z"],
 ];
 // Draco Prime (Jason, 2026-12-04): the human silhouettes with reptile eyes: almond holes, each with a slit pupil
 let maskNo = 0;
@@ -101,7 +106,7 @@ const DRACO_EYES = "M37 33c3-4 9-4 11 0-2 4-8 4-11 0zM52 33c2-4 8-4 11 0-3 4-9 4
 export function silhouetteSVG(index = 0, { color = "#4ade80", race = "" } = {}) {
   const shapes = SILHOUETTE_PATHS[index % SILHOUETTE_PATHS.length];
   const paths = shapes.map((d) => `<path d="${d}" fill="${color}" fill-rule="evenodd"/>`).join("");
-  if (race !== "Draco Prime" || index >= 10) return `<svg class="silhouette" viewBox="0 0 100 90" aria-hidden="true">${paths}</svg>`;
+  if (race !== "Draco Prime" || (index >= 10 && index <= 14)) return `<svg class="silhouette" viewBox="0 0 100 90" aria-hidden="true">${paths}</svg>`;
   const id = `draco-eyes-${++maskNo}`;
   return `<svg class="silhouette" viewBox="0 0 100 90" aria-hidden="true"><defs><mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="90">`
     + `<rect width="100" height="90" fill="#fff"/><path d="${DRACO_EYES}" fill="#000"/><rect x="41.9" y="30.2" width="1.4" height="5.6" rx=".7" fill="#fff"/><rect x="56.9" y="30.2" width="1.4" height="5.6" rx=".7" fill="#fff"/></mask></defs>`

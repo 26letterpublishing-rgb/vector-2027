@@ -50,6 +50,7 @@ import { playRollReveal, revealOn } from "./ui/rollreveal.js";
 import { startingHexes, loadNpcs, buildNpc, buildEncounter } from "./engine/npcs.js";
 import { answerAsGm } from "./net/gmpresence.js";
 import { LobbyGuest } from "./net/lobby.js";
+import { saveNote, takeHeldMessages } from "./ui/playerui.js";
 import { createPlayerPopups, setNoteOwner, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showReverenceCard, showAimingCard, showActionUnlockCard, showMilestoneCard, showTutorial, loadNotes, markNotesRead, saveMessage, markMessagesRead } from "./ui/playerui.js";
 import { attributeOptions, skillOption } from "./engine/advancement.js";
 // Parts of the fight screen in their own files (public/js/fight/).
@@ -60,7 +61,7 @@ import { EXPLORE_KARMA, droneArrived, fightEquip, refreshEquipment } from "./fig
 import { syncAnimTab } from "./fight/animtab.js";
 import { DEMO_HEXES, DEMO_HEX_R } from "./fight/vitals.js";
 import { maybeStartTutorial } from "./fight/tutorial.js";
-import { checkThresholdTutorial, fightReveal, queueStartingCards, checkRevealedAttributes, celebratePurchase, checkActionUnlocks, checkAiming, checkExertion, checkInsight, checkMilestones, checkReverence, checkTutorials, queueCard, renderInbox, runCardQueue, teach } from "./fight/cards.js";
+import { checkThresholdTutorial, fightReveal, queueStartingCards, checkRevealedAttributes, celebratePurchase, checkActionUnlocks, checkAiming, checkExertion, checkInsight, checkMilestones, checkReverence, checkTutorials, queueCard, readSeen, animationBusy, renderInbox, runCardQueue, teach } from "./fight/cards.js";
 
 
 // Identity colours (colour / dark tint) from the Visual Design handoff.
@@ -2303,6 +2304,22 @@ function showJoinOverlay(message = "") {
 }
 function hideJoinOverlay() { $("joinOverlay").classList.add("hidden"); }
 
+// A permanently killed character: a notice (once per page load) with "Make a new character".
+function showDeceased(c) {
+  document.body.classList.add("deceased");
+  if (app.deceasedShown || document.querySelector(".modal-layer")) return;
+  app.deceasedShown = true;
+  confirmBox({ kicker: "DECEASED", title: `${c.name} is gone`, text: "The GM made this death permanent. You can still look over your sheet, or start again with a new character.", yes: "Make a new character", no: "View my sheet", color: "#ff5fa2",
+    onYes: () => { try { sessionStorage.removeItem("vector.wizard"); } catch { /* storage blocked */ } lobbyClient.startOver(); } });
+}
+
+// A GM message waits while the first-run tutorial is on (or about to start), and while cards or a popup show.
+function messagesWait() {
+  let tour = false;
+  try { tour = Boolean(sessionStorage.getItem("vector.tutorial")) && !(lobbyClient?.character && readSeen(lobbyClient.character, "introTutorial")); } catch { /* storage blocked */ }
+  return Boolean(app.tut) || tour || app.cardOpen || app.cardQueue.length > 0 || animationBusy() || Boolean(document.querySelector(".modal-layer, .tap-to-open"));
+}
+
 // Replace the GM-only game actions with messages to the GM.
 async function startGuest(name) {
   const playerId = await claimPlayerId(); // this tab's own identity
@@ -2315,6 +2332,8 @@ async function startGuest(name) {
     onLobby: () => {
       app.lobbyRoom = true;
       if (!lobbyClient.character) { location.href = `./?join=${roomCode}`; return; } // no character yet: go make one
+      // The GM made a death permanent (2026-12-04): the sheet stays viewable; the player can start over.
+      if (lobbyClient.character.deceased) showDeceased(lobbyClient.character);
       // Just made with the backstory questions: a second on the home screen,
       // then the starting Attributes' cards, then where the backstory lives.
       if (sessionStorage.getItem("vector.backstoryNote") || sessionStorage.getItem("vector.startCards")) {
@@ -2331,6 +2350,11 @@ async function startGuest(name) {
         }, 1000);
       }
       setNoteOwner(lobbyClient.character);
+      // The tour can always be replayed from the inbox, from the start (Jason, 2026-12-04)
+      saveNote({ key: "tut-intro", title: "Replay tutorial", text: "The tour of your screen: the sheet's tabs, the decision puck, Settings, this inbox, and how dice work." });
+      // GM messages sent while this character was being made
+      for (const text of takeHeldMessages()) { saveMessage(roomCode, { from: "gm", text }); app.heldMessages.push(text); renderInbox(); }
+      if (!app.heldTimer) app.heldTimer = setInterval(() => { if (app.heldMessages.length && !messagesWait()) popups.onMessage(app.heldMessages.shift()); }, 1000);
       // A new character's first visit: the tutorial (Jason, 2026-12-02); the cards wait for it.
       maybeStartTutorial(lobbyClient.character);
       // An Attribute the GM revealed (a check): its unlock card, even mid-fight.
@@ -2360,6 +2384,8 @@ async function startGuest(name) {
     onMessage: (text, msg) => {
       saveMessage(roomCode, { from: "gm", text });
       if ($("inboxPanel").classList.contains("open")) { renderInbox(); markMessagesRead(roomCode); } else renderInbox();
+      // Not on top of the tutorial or the new character's cards (Jason, 2026-12-04): it waits its turn
+      if (messagesWait()) { app.heldMessages.push(text); return; }
       popups.onMessage(text, msg);
     },
     onError: (text) => { app.purchase = null; showNotice("Not this time", text, "#ff3fa4"); },
@@ -2480,6 +2506,7 @@ function homeHTML() {
 }
 
 app.cardQueue = [];
+app.heldMessages = []; // GM messages waiting for the tutorial / new-character cards to finish
 app.milestoneShown = new Set();
 
 // Keep the guest's own colours and seat-dependent UI in step with the GM.

@@ -12,7 +12,7 @@
 //   stock()       in a campaign: { ids, fresh } (weapon ids on sale, and the
 //                 ones with a "NEW" sticker); null = every weapon (Explore Features)
 // }
-import { BIRTHDAY_DISCOUNT, discountedTotal, hasGameUse, CATALOG, ammoIsNew, cartMartSells, isLotteryItem, catalogItem, cartTotal, cartPackages, deliveryLabel, swatchPaint, PRIME, PRIME_QUESTIONS, primeUnlocked, deliveryMs } from "../engine/shop.js";
+import { BIRTHDAY_DISCOUNT, discountedTotal, hasGameUse, CATALOG, ammoIsNew, cartMartSells, isLotteryItem, catalogItem, cartTotal, cartPackages, CART_MAX_LINES, CART_MAX_QTY, deliveryLabel, swatchPaint, PRIME, PRIME_QUESTIONS, primeUnlocked, deliveryMs } from "../engine/shop.js";
 import { formatCountdown } from "../engine/playclock.js";
 import { escapeHtml } from "./history.js";
 import { sound } from "./sound.js";
@@ -125,6 +125,8 @@ export function cartMartError(text) {
 export function cartMartRefresh() { if (app && app.view !== "splash") render(); }
 
 // The cart: "id|colour" → quantity. picks: the colour chosen on each card.
+// The cart's total (with a birthday discount), shown beside the Karma (Jason, 2026-12-04).
+function cartCost() { return discountedTotal(cartTotal(cartLines()), app.birthday ? BIRTHDAY_DISCOUNT : 0); }
 function cartCount() { return [...app.cart.values()].reduce((a, b) => a + b, 0); }
 function cartLines() { return [...app.cart].map(([key, qty]) => { const [id, color] = key.split("|"); return { id, color, qty, key }; }); }
 const pickOf = (item) => app.picks.get(item.id) || item.colors?.[0] || "";
@@ -148,7 +150,8 @@ function header() {
     ${sad ? "" : `<button type="button" class="cm-cart-btn" data-cm="view" data-v="cart" aria-label="Cart, ${cartCount()} items">🛒<span class="cm-badge ${cartCount() ? "" : "empty"}">${cartCount()}</span></button>`}
   </header>
   ${sad ? "" : `<div class="cm-search"><input type="search" placeholder="Search Cart Mart" value="${escapeHtml(app.query)}" data-cm-search aria-label="Search Cart Mart"></div>`}
-  <div class="cm-deliver">📍 Deliver to <b>${escapeHtml(c.name || "you")}</b> · wherever you are! <span class="cm-karma">✦ ${c.karma || 0} Karma</span></div>`;
+  <div class="cm-deliver">📍 Deliver to <b>${escapeHtml(c.name || "you")}</b> · wherever you are! ${cartCount() ? `<span class="cm-cart-cost${cartCost() > (c.karma || 0) ? " short" : ""}" title="Total in your cart">🛒 ${cartCost()} Karma</span>` : ""}<span class="cm-karma">✦ ${c.karma || 0} Karma</span></div>
+  ${app.notice ? `<p class="cm-warn cm-notice">${escapeHtml(app.notice)}</p>` : ""}`;
 }
 
 // "8 sec", "1 min 15 sec", "6 hr", "1 day 18 hr": a delivery time in words.
@@ -430,7 +433,7 @@ function loadCart() {
   const sells = new Set(shopItems().map((i) => i.id));
   for (const [k, qty] of Array.isArray(saved) ? saved : []) {
     const id = String(k).split("|")[0];
-    if (sells.has(id) && Number(qty) > 0) app.cart.set(String(k), Math.min(99, Math.floor(Number(qty))));
+    if (sells.has(id) && Number(qty) > 0 && app.cart.size < CART_MAX_LINES) app.cart.set(String(k), Math.min(CART_MAX_QTY, Math.floor(Number(qty))));
   }
 }
 
@@ -495,6 +498,7 @@ function onClick(event) {
   if (!b || !app) return;
   const what = b.dataset.cm;
   app.error = "";
+  app.notice = "";
   if (what === "close") return closeCartMart();
   if (what === "view") { app.view = b.dataset.v; app.welcome = false; render(); app.layer.querySelector(".cm-body")?.scrollTo?.(0, 0); return; }
   // ---- Prime ----
@@ -534,7 +538,9 @@ function onClick(event) {
   if (what === "color") { app.picks.set(b.dataset.id, b.dataset.v); return render(); }
   if (what === "add") {
     const key = `${b.dataset.id}|${pickOf(catalogItem(b.dataset.id))}`;
-    app.cart.set(key, Math.min(99, (app.cart.get(key) || 0) + 1));
+    // A full cart (CART_MAX_LINES different items) takes no new lines; the price always matches the cart.
+    if (!app.cart.has(key) && app.cart.size >= CART_MAX_LINES) { app.notice = `Your cart holds up to ${CART_MAX_LINES} different items. Check out, then shop some more.`; return render(); }
+    app.cart.set(key, Math.min(CART_MAX_QTY, (app.cart.get(key) || 0) + 1));
     render();
     const badge = app.layer.querySelector(".cm-badge");
     badge?.classList.remove("pop"); void badge?.offsetWidth; badge?.classList.add("pop");
@@ -542,7 +548,7 @@ function onClick(event) {
   }
   if (what === "qty") {
     const n = (app.cart.get(b.dataset.key) || 0) + Number(b.dataset.d);
-    if (n <= 0) app.cart.delete(b.dataset.key); else app.cart.set(b.dataset.key, Math.min(99, n));
+    if (n <= 0) app.cart.delete(b.dataset.key); else app.cart.set(b.dataset.key, Math.min(CART_MAX_QTY, n));
     return render();
   }
   if (what === "remove") { app.cart.delete(b.dataset.key); return render(); }

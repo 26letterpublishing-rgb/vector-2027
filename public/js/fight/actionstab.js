@@ -91,7 +91,7 @@ export function actionsHTML(c) {
       <div class="punch-demo"><svg viewBox="0 -22 100 122" data-vital="punch"></svg>
         ${r.rows ? `<div class="rows">
           <div>To-Hit <b>DEX ${attrNum("DEX", dexDice)} + Melee ${attrNum("DEX", melee)} + ${adv}</b>
-            ${r.all ? `<small class="calc">roll ${attrNum("DEX", dexDice)}, keep the two highest, + Melee ${attrNum("DEX", melee)} + Punch ${adv}</small>` : ""}</div>
+            ${r.all ? `<small class="calc">roll ${attrNum("DEX", dexDice)}${attributeDice(c, "DEX").length >= 3 ? ", keep the two highest," : ""} + Melee ${attrNum("DEX", melee)} + Punch ${adv}</small>` : ""}</div>
           <div>Damage <b>STR ${attrNum("STR", strDice)} × ${attrNum("STR", fmt(mult, 1))}</b>
             ${r.all ? `<small class="calc">× ${attrNum("STR", fmt(mult, 1))} = 1 + 0.1 × STR ${attrNum("STR", str)} × (STR ${attrNum("STR", str)} − 1) = 1 + ${fmt(0.1 * str * (str - 1), 1)}. Rolled damage is multiplied, then rounded down.</small>` : ""}</div>
           <div>Reach <b>same or adjacent hex</b></div>

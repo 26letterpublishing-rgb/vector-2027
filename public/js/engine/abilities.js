@@ -376,7 +376,7 @@ export function earlyDecisionPhases(character) {
 SKILL_ABILITIES.jidohanbaiki = {
   title: "Jidōhanbaiki", attr: "INT", requires: {},
   sources: [{ rating: "INT", balls: { 6: 1, 8: 2, 10: 4, 12: 8 } }, { skill: "Gambling", balls: { 3: 1, 4: 2, 5: 4 } }],
-  text: "Tap this Ability on your Abilities tab to look inside the machine: every ball in your lottery, by colour and icon. At a Milestone, your three draws drop out of its chutes.",
+  text: "Tap this Ability on your Abilities tab to look inside the machine: every ball in your lottery, by color and icon. At a Milestone, your three draws drop out of its chutes.",
 };
 // Lock-On (Jason, 2026-11-29): lock offered Abilities at a Milestone; each
 // stays in its slot at every Milestone until it's taken or unlocked (up to
