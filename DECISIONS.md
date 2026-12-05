@@ -4383,3 +4383,7 @@ public/js/engine/networktasklist.js. Calls marked * are mine; silence means yes.
   often it sends you tasks here. / Claim one, do it, then tap Done. Finished tasks pay Karma. / Some tasks have a
   timer, and someone else may claim a task before you do. / You can also spend Karma to Request Something." Jason's
   profile step follows it unchanged.
+  - Jason: "I'd like there to be a warning that Vector score goes up, and that it's purely optional". Two lines
+    added at the end: "Warning: every finished task lowers your Vector Score, so The Network gets a little better at
+    tracking you. / Tasks are purely optional." *It says "lowers" because an approved task drops the Vector Score
+    1% (25% chance: 2%); a lower score means The Network tracks you better.
