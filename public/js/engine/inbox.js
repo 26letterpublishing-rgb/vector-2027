@@ -9,7 +9,7 @@
 // from / to: a playerId or "gm" ("all" for a message to everyone).
 export const INBOX_MAX = 200;
 export const INBOX_TEXT_MAX = 400;
-export const INBOX_KINDS = ["message", "self-check", "request", "drop"];
+export const INBOX_KINDS = ["message", "self-check", "request", "drop", "network"];
 
 const str = (v, n) => String(v ?? "").slice(0, n);
 
@@ -24,7 +24,7 @@ export function cleanFile(f) {
   return { id: String(f.id), name: str(f.name, 80), kind: f.kind === "pdf" ? "pdf" : "image", keep: f.keep === "pin" ? "pin" : "auto" };
 }
 
-export function inboxEntry({ kind = "message", from, fromName = "", to, toName = "", text = "", request = null, check = null, drop = null, file = null, unread }) {
+export function inboxEntry({ kind = "message", from, fromName = "", to, toName = "", text = "", request = null, check = null, drop = null, file = null, net = null, unread }) {
   const e = {
     id: `ib-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
     at: Date.now(),
@@ -35,7 +35,9 @@ export function inboxEntry({ kind = "message", from, fromName = "", to, toName =
     // What the GM sent is read already; what arrives is new.
     unread: unread ?? from !== "gm",
   };
-  if (request) e.request = { action: str(request.action, 40), label: str(request.label, 120), status: ["approved", "denied"].includes(request.status) ? request.status : "pending", ...(Number.isFinite(Number(request.hours)) && request.hours != null ? { hours: Number(request.hours) } : {}) };
+  // The Network (engine/networktasks.js): a broken chain of events waits for the GM's choice.
+  if (net && net.kind === "chain") e.net = { kind: "chain", chainId: str(net.chainId, 60), step: Number(net.step) || 0, pid: str(net.pid, 60), ...(["continued", "ended"].includes(net.done) ? { done: net.done } : {}) };
+  if (request) e.request = { action: str(request.action, 40), label: str(request.label, 120), status: ["approved", "denied"].includes(request.status) ? request.status : "pending", ...(request.taskId ? { taskId: str(request.taskId, 60) } : {}), ...(Number.isFinite(Number(request.hours)) && request.hours != null ? { hours: Number(request.hours) } : {}) };
   // A Black Market order (engine/blackmarket.js): stage "schedule" (the GM
   // sets the drop) → "done"; stage "receive" (the player was told) → "done".
   if (drop) e.drop = { playerId: str(drop.playerId, 60), orderId: str(drop.orderId, 40), item: str(drop.item, 60), stage: ["schedule", "receive", "done"].includes(drop.stage) ? drop.stage : "done", ...(drop.time ? { time: str(drop.time, 60), place: str(drop.place, 120), minutes: Number(drop.minutes) || 0 } : {}) };

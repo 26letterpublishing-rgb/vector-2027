@@ -13,6 +13,8 @@ import { diceColorsOn, colorsForRoll } from "../ui/dicecolors.js";
 import { playRollReveal, revealOn } from "../ui/rollreveal.js";
 import { escapeHtml } from "../ui/history.js";
 import { networkProfileHTML, startProfileFx } from "../ui/networkprofile.js";
+import { netSectionHTML, bindNetSection } from "../ui/netsection.js";
+import { seedExploreTasks, playerTasksView, networkTick, claimTask, dismissTask, abandonTask, finishTask, approveTask, makeRequest, answerPrice, DEMO_WORDS } from "../engine/networktasks.js";
 import { BACKSTORY_MAX } from "../engine/backstory.js";
 import { confirmBox, showNotice, showRestPicker } from "../ui/playerui.js";
 import { REST_RULES, restText } from "../engine/rest.js";
@@ -261,7 +263,7 @@ export function renderSheet() {
     if (explore) demoNetwork(c);
     const previewer = explore ? `<div class="setting np-preview"><div>Preview Vector Score<small>Explore Features only: drag to see the profile at any score. In a real game the GM sets it.</small></div>
         <input type="range" min="35" max="110" step="1" value="${c.network.vectorScore}" data-np-preview aria-label="Preview Vector Score"><b class="np-preview-num">${c.network.vectorScore}%</b></div>` : "";
-    html = `${networkProfileHTML(c)}${previewer}
+    html = `${netSectionFor(c, explore)}${networkProfileHTML(c)}${previewer}
       <div class="setting"><div>ATB Color<small>The ring around ${escapeHtml(c.name)} on the map and their slice of the Decision ring.</small></div>
         <label class="atb-color"><input type="color" data-atb-color value="${c.color}" aria-label="${escapeHtml(c.name)} ATB color"/><span style="background:${c.color}"></span></label></div>
       ${c.birthday ? `<div class="setting"><div>Birthday</div><b>${MONTHS[c.birthday.month - 1]} ${c.birthday.day}</b></div>` : ""}
@@ -327,6 +329,7 @@ export function renderSheet() {
     startProfileFx($("sheetBody"));
   });
   bindBackstory($("sheetBody"));
+  if (tab === "network") bindNetSection($("sheetBody"), netHooks(c));
   const picker = $("sheetBody").querySelector("[data-atb-color]");
   picker?.addEventListener("input", () => {
     const id = sheetUnit().id, taken = atbColorTaken(id, picker.value);
@@ -335,6 +338,58 @@ export function renderSheet() {
     picker.nextElementSibling.style.background = picker.value;
   });
 }
+
+// ---- The Network (Jason, 2026-12-04/05: ui/netsection.js, engine/networktasks.js) ----
+// A player's own sheet at home talks to the GM's computer. Explore Features plays it out on this device:
+// every PC starts with 5 tasks (Jason, 2026-12-05), Done pays at once (no GM), and the clock is real time.
+const exploreNet = { words: DEMO_WORDS, roll5: null, roll7: null, queue: [], log: [], chains: {} };
+const exploreStart = Date.now();
+const exploreClock = () => Date.now() - exploreStart;
+const explorePcs = () => Object.fromEntries(combat.state.units.filter((u) => u.character.team === "pc").map((u) => [u.id, u.character]));
+function ownNet(c) { return guest && lobbyClient?.character && c.id === lobbyClient.character.id && atHome(); }
+function netSectionFor(c, explore) {
+  if (explore && c.team === "pc") {
+    const pcs = explorePcs();
+    for (const x of Object.values(pcs)) seedExploreTasks(x, pcs, exploreClock());
+    networkTick(exploreNet, pcs, exploreClock(), { online: Object.keys(pcs) });
+    return netSectionHTML(playerTasksView(c, exploreClock()), { karma: c.karma || 0, now: exploreClock() });
+  }
+  if (explore || !ownNet(c)) return "";
+  const me = lobbyClient.character;
+  return netSectionHTML(me.net || { tasks: [], request: null }, { karma: me.karma || 0, now: lobbyClient.clockMs ?? 0 });
+}
+function netHooks(c) {
+  if (!guest && !ENCOUNTER) {
+    const act = (op, f) => {
+      const now = exploreClock();
+      const pcs = explorePcs();
+      const unit = Object.entries(pcs).find(([, x]) => x === c);
+      let error = "";
+      if (op === "claim") error = claimTask(c, f.id, pcs, now);
+      else if (op === "dismiss") error = dismissTask(c, f.id);
+      else if (op === "abandon") abandonTask(c, f.id);
+      else if (op === "done") { error = finishTask(c, f.id, f.answer); if (!error && unit) approveTask(exploreNet, pcs, unit[0], f.id, now); }
+      else if (op === "request") error = makeRequest(c, f.text, f.karma, now);
+      else if (op === "price") error = answerPrice(c, f.pay);
+      if (error) showNotice("The Network", error, "#ff3fa4");
+    };
+    return { act, redraw: renderSheet, clock: exploreClock };
+  }
+  return {
+    act: (op, f) => lobbyClient.net(op, f).catch(() => showNotice("Not sent", "The GM's computer isn't reachable right now. Try again in a moment.", "#ff3fa4")),
+    redraw: () => {},  // the GM's computer sends the new tasks back
+    clock: () => lobbyClient.clockMs ?? 0,
+  };
+}
+// Explore Features: the clock keeps running (CLAIMED by others, timers) while the Network tab is open.
+setInterval(() => {
+  if (guest || ENCOUNTER || app.sheetTab !== "network" || !document.querySelector("#sheetBody .nw-app")) return;
+  const pcs = explorePcs();
+  const look = () => JSON.stringify(Object.values(pcs).map((x) => (x.netTasks || []).map((t) => t.status)));
+  const before = look();
+  networkTick(exploreNet, pcs, exploreClock(), { online: Object.keys(pcs) });
+  if (look() !== before || document.querySelector("#sheetBody .nw-task.taken, #sheetBody .nw-task.expired")) renderSheet();
+}, 5000);
 
 // ---- Backstory (Network Profile, Jason 2026-11-30) ----
 // Written from the backstory questions at creation (or by the player). The

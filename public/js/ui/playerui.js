@@ -758,6 +758,6 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
       setTimeout(tryOpen, 400);
     },
     onGift: showGift,
-    onMessage: (text) => showNotice("Message from the GM", text, "#4ade80", getCharacter()?.name || ""),
+    onMessage: (text, msg) => showNotice(msg?.from === "network" ? "The Network" : "Message from the GM", text, "#4ade80", getCharacter()?.name || ""),
   };
 }

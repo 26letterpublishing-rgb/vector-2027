@@ -19,6 +19,7 @@ import { openPrintSheet, downloadCharacter, pickCharacterFile, downloadJSON, pic
 import { campaignFile, campaignFileName, readCampaignFile } from "./engine/campaignfile.js";
 import { openModal } from "./ui/playerui.js";
 import { openBoard, fileChipHTML } from "./ui/whiteboard.js";
+import { netToolsHTML, bindNetTools } from "./gmnetwork.js";
 import { FILE_MAX, fileKind } from "./engine/inbox.js";
 import { listSnapshots, restoreSnapshot, takeSnapshot, markBackup } from "./ui/snapshots.js";
 import { scriptHTML, bindScript, quickCheckHTML, bindQuickCheck } from "./gmstory.js";
@@ -189,7 +190,8 @@ function settingsHTML(ui) {
 const STAGE_TEXT = { hidden: "ratings hidden", gibberish: "gibberish", sliders: "meters, glitchy", plain: "fully readable" };
 function networkHTML(ui) {
   const party = partyEntries(ui);
-  if (!party.length) return `<div class="gm-panel"><div class="empty">No characters yet. Each PC starts at a ${DEFAULT_VECTOR_SCORE}% Vector Score.</div></div>`;
+  const tools = netToolsHTML(ui, gmState(ui), party); // The Network's tasks and requests (gmnetwork.js)
+  if (!party.length) return `<div class="gm-panel"><div class="empty">No characters yet. Each PC starts at a ${DEFAULT_VECTOR_SCORE}% Vector Score.</div>${tools}</div>`;
   const rows = party.map(({ pid, c }) => {
     const n = c.network;
     const look = scoreLook(n.vectorScore);
@@ -201,7 +203,8 @@ function networkHTML(ui) {
       <td><input type="number" class="credit" style="color:${creditBand(n.creditScore ?? CREDIT_START).color}" min="${CREDIT_RANGE[0]}" max="${CREDIT_RANGE[1]}" value="${n.creditScore ?? CREDIT_START}" data-net="${pid}" data-key="creditScore" aria-label="${escapeHtml(c.name)} Credit Score">${creditArrowHTML(n.creditChange)}</td></tr>`;
   }).join("");
   return `<div class="gm-panel">
-    <section class="tool-card"><h2>Network</h2>
+    ${tools}
+    <section class="tool-card"><h2>Network ratings</h2>
       <p class="fine">Secret ratings from 0 (no influence) to 10 (one or more Networks actively sabotaging that part of their life). Players see them only as their Vector Score rises: gibberish lines appearing above ${GIBBERISH_FROM}% (all five by ${GIBBERISH_FULL}%), meters above ${SLIDERS_FROM}% (scrambled text and random levels; true levels from ${TRUE_VALUES_AT}%), clear plain words at ${CLEAR_AT}% and up. <b>E</b> (Elimination) is set only by black-market Networks and shows up only if above 0.</p>
       <div class="gm-net-wrap"><table class="gm-net-table">
         <tr><th>PC</th>${NETWORK_STATS.map((s) => `<th title="${s.label}">${s.short}:</th>`).join("")}<th title="Elimination">E:</th><th>Vector</th><th title="Credit Score">Credit</th></tr>
@@ -354,6 +357,12 @@ function inboxHTML(ui, g) {
         : d.stage === "receive"
           ? `<div class="inbox-actions"><button type="button" class="mini-btn go" data-drop-received="${e.id}">Received</button></div>`
           : d.time ? `<p class="inbox-status approved">✓ Drop set: ${escapeHtml(d.time)}, ${escapeHtml(d.place)} · they hear in ${d.minutes} min</p>` : `<p class="inbox-status approved">✓ Received: in their inventory</p>`}`;
+    } else if (e.kind === "network") {
+      // The Network: a broken chain of events asks what happened (Jason, 2026-12-04).
+      tag = "network";
+      const n = e.net;
+      body = `<p>${escapeHtml(e.text)}</p>${n?.kind === "chain" ? (n.done ? `<p class="inbox-status ${n.done === "continued" ? "approved" : "denied"}">${n.done === "continued" ? "✓ NPC completed this: the chain went on" : "✗ Chain of events ended"}</p>`
+        : `<div class="inbox-actions"><button type="button" class="mini-btn go" data-chain-go="${e.id}">NPC completed this</button><button type="button" class="mini-btn" data-chain-end="${e.id}">End Chain of Events</button></div>`) : ""}`;
     } else if (e.kind === "request" && e.request) {
       tag = "request";
       const r = e.request;
@@ -363,7 +372,7 @@ function inboxHTML(ui, g) {
     }
     return `<article class="inbox-entry ${e.from === "gm" ? "sent" : "got"} ${tag} ${fresh(e) ? "fresh" : ""}">
       <header><b>${who}</b><span class="inbox-tag">${tag}</span><time>${inboxTime(e.at)}</time></header>${body}
-      ${e.from !== "gm" && e.kind !== "request" && e.kind !== "drop" ? `<button type="button" class="mini-btn" data-inbox-reply="${escapeHtml(e.from)}">Reply</button>` : ""}</article>`;
+      ${e.from !== "gm" && e.from !== "network" && e.kind !== "request" && e.kind !== "drop" ? `<button type="button" class="mini-btn" data-inbox-reply="${escapeHtml(e.from)}">Reply</button>` : ""}</article>`;
   };
   const noParty = !Object.keys(h.characters).length;
   return `<div class="gm-panel">
@@ -770,6 +779,8 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
     root.querySelectorAll("[data-drop-received]").forEach((b) => b.addEventListener("click", () => {
       say(h.bmReceive(b.dataset.dropReceived) ? "Received: it's in their inventory." : "That drop is gone.");
     }));
+    root.querySelectorAll("[data-chain-go]").forEach((b) => b.addEventListener("click", () => { h.netChainDecision(b.dataset.chainGo, true); say("The chain goes on."); }));
+    root.querySelectorAll("[data-chain-end]").forEach((b) => b.addEventListener("click", () => { h.netChainDecision(b.dataset.chainEnd, false); say("Chain of events ended."); }));
     root.querySelectorAll("[data-inbox-approve]").forEach((b) => b.addEventListener("click", () => h.resolveRequest(b.dataset.inboxApprove, true)));
     root.querySelectorAll("[data-inbox-deny]").forEach((b) => b.addEventListener("click", () => h.resolveRequest(b.dataset.inboxDeny, false)));
     root.querySelector("[data-inbox-clear]")?.addEventListener("click", () => {
@@ -816,4 +827,5 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
     keepScroll();
   }));
   root.querySelector("[data-net-session]")?.addEventListener("click", beginSessionNow);
+  bindNetTools(root, ui, g, { render, say });
 }

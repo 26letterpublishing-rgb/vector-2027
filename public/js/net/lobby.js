@@ -26,6 +26,8 @@ import { setupKey, cleanSetup, classicSetup, setupError, applyStart } from "../e
 import { cleanAnswers, answersError, answerSkills, writeBackstory, classLine, cleanBackstory } from "../engine/backstory.js";
 const storyKey = (code) => `vector.story.${code}`;
 const inboxKey = (code) => `vector.inbox.${code}`;
+const netKey = (code) => `vector.netroom.${code}`;
+import { cleanNetRoom, cleanWords, networkTick, playerTasksView, claimTask, dismissTask, abandonTask, finishTask, approveTask, rejectTask, makeRequest, gmRequest, answerPrice, gmTaskError, queueTask, chainNext, endChain, giveRandomTask, wordsReady, APOLOGY } from "../engine/networktasks.js";
 import { inboxEntry, cleanInbox, addToInbox, unreadCount, FILE_MAX, fileKind } from "../engine/inbox.js";
 import { BM_RULES, bmItem, bmPool, bmReached, giveYomi, placeBmOrder, bmOrder, scheduleDrop, dueDrops, receiveBmOrder, glyph } from "../engine/blackmarket.js";
 import { skillFamily } from "../engine/creation.js";
@@ -38,6 +40,12 @@ import { REST_RULES, canRest, restText, applyRest, restSummary } from "../engine
 export const REQUEST_ACTIONS = {
   // Rest (Jason, 2026-11-29): approving it passes the time and rests EVERY
   // player character (engine/rest.js).
+  // The Network (Jason, 2026-12-05): a player finished a task; approving pays it (engine/networktasks.js).
+  "net-task": {
+    approve: (host, playerId, request) => host.netApprove(playerId, request.taskId),
+    deny: (host, playerId, request) => host.netReject(playerId, request.taskId),
+    reply: (approve, request, extra) => (approve ? extra : `Not verified: ${request.label.replace(/^Network task: /, "")}`),
+  },
   rest: {
     check: (host, playerId, message) => (REST_RULES.hours.includes(Number(message.hours)) && canRest(host.characters[playerId]) ? { hours: Number(message.hours) } : null),
     label: ({ hours }) => `Rest for ${hours} hour${hours === 1 ? "" : "s"} (everyone: ${restText(hours)})`,
@@ -96,7 +104,7 @@ export class LobbyHost {
     });
     // Cart Mart deliveries arrive on the play clock: check every second.
     this.clock = newClock();
-    setInterval(() => { if (this.code && this.status === "live") this.deliverAll(); }, 1000);
+    setInterval(() => { if (this.code && this.status === "live") { this.deliverAll(); this.netTick(); } }, 1000);
   }
 
   // ---- Play clock (Begin Session, Pause / Resume, Pass time) ----
@@ -189,7 +197,8 @@ export class LobbyHost {
   // The view of a character a player's device gets.
   // shopStock / shopNew: the weapons this campaign's Cart Mart sells, and
   // the ones the latest Milestone added (the "NEW" sticker).
-  playerView(c) { return { ...c, network: playerNetworkView(c.network), ...shopView(this.weaponStock), blackMarket: this.bmUnlocked }; }
+  // The Network's tasks: what isn't live yet, and an unclaimed task's details, stay on the GM's computer.
+  playerView(c) { return { ...c, network: playerNetworkView(c.network), ...shopView(this.weaponStock), blackMarket: this.bmUnlocked, netTasks: undefined, netSeen: undefined, netRequest: undefined, net: playerTasksView(c, this.clockNow) }; }
 
   // ---- The Black Market (Jason, 2026-12-01; engine/blackmarket.js) ----
   get bmKey() { return `vector.blackmarket.${this.code}`; }
@@ -327,12 +336,141 @@ export class LobbyHost {
     const entry = this.inbox.find((e) => e.id === id && e.request?.status === "pending");
     if (!entry) return false;
     const action = REQUEST_ACTIONS[entry.request.action];
-    const extra = approve && action ? action.approve(this, entry.from, entry.request) : "";
+    const extra = approve && action ? action.approve(this, entry.from, entry.request) : !approve && action?.deny ? action.deny(this, entry.from, entry.request) : "";
     entry.request.status = approve ? "approved" : "denied";
     entry.unread = false;
     this.inbox = [...this.inbox];
-    this.send({ type: "message", from: "gm", text: `The GM ${approve ? "approved" : "denied"} your request: ${entry.request.label}.${extra ? ` ${extra}` : ""}` }, entry.from);
+    if (action?.reply) this.send({ type: "message", from: "network", text: action.reply(approve, entry.request, extra) }, entry.from);
+    else this.send({ type: "message", from: "gm", text: `The GM ${approve ? "approved" : "denied"} your request: ${entry.request.label}.${extra ? ` ${extra}` : ""}` }, entry.from);
     this.onChange();
+    return true;
+  }
+
+  // ---- The Network (engine/networktasks.js; Jason, 2026-12-04/05) ----
+  // The room's part: the GM's campaign words, tasks waiting to go out, chains, who finished what.
+  get net() {
+    if (!this._net || this._netCode !== this.code) {
+      try { this._net = cleanNetRoom(JSON.parse(localStorage.getItem(netKey(this.code)) || "null")); } catch { this._net = cleanNetRoom(null); }
+      this._netCode = this.code;
+    }
+    return this._net;
+  }
+  set net(value) { this._net = cleanNetRoom(value); this._netCode = this.code; this.saveNet(); }
+  saveNet() { try { localStorage.setItem(netKey(this.code), JSON.stringify(this._net)); } catch { /* storage full or blocked */ } }
+  get onlineIds() { return this.players.filter((p) => p.online).map((p) => p.id); }
+
+  // Every second (play clock): new tasks, CLAIMED by others, timers, chains, requests.
+  netTick(rng = Math.random) {
+    const now = this.clockNow;
+    const before = this.netSignature(now);
+    const events = networkTick(this.net, this.characters, now, { online: this.onlineIds, rng });
+    for (const e of events) this.netEvent(e);
+    if (events.length || this.netSignature(now) !== before) { this.saveNet(); this.save(); this.broadcast(); this.onChange(); }
+  }
+  netSignature(now) {
+    return JSON.stringify([Object.values(this.characters).map((c) => [playerTasksView(c, now), c.netRequest?.status, (c.netTasks || []).length]), this.net.queue.length]);
+  }
+  netEvent(e) {
+    const name = this.nameOf(e.pid);
+    if (e.type === "chain-broken") {
+      this.toInbox({ kind: "network", from: "network", fromName: "The Network", to: "gm", toName: "GM", text: `A chain of events broke: "${e.task.teaser}" (${name}) was ${e.task.status === "taken" ? "claimed by someone else" : e.task.status === "expired" ? "not finished in time" : "abandoned"}.`, net: { kind: "chain", chainId: e.task.chain.id, step: e.task.chain.step, pid: e.pid } });
+    } else if (e.type === "fulfilled") {
+      this.send({ type: "message", from: "network", text: "Request fulfilled." }, e.pid);
+      this.toInbox({ kind: "network", from: "network", fromName: "The Network", to: "gm", toName: "GM", text: `${name}'s request is fulfilled: "${e.request.text}". Make it happen in the story.` });
+    } else if (e.type === "failed") {
+      this.send({ type: "message", from: "network", text: APOLOGY }, e.pid);
+      this.toInbox({ kind: "network", from: "network", fromName: "The Network", to: "gm", toName: "GM", text: `${name}'s request failed as planned: "${e.request.text}". ${e.refund} Karma went back to them.` });
+    }
+  }
+  netSaved() { this.saveNet(); this.save(); this.broadcast(); this.onChange(); }
+
+  // A player's tap: claim, dismiss, abandon, done (answer), request (text, karma), price (pay true/false).
+  netFromPlayer(playerId, m) {
+    const c = this.characters[playerId];
+    if (!c) return;
+    const now = this.clockNow;
+    let error = "";
+    if (m.op === "claim") error = claimTask(c, String(m.id), this.characters, now);
+    else if (m.op === "dismiss") error = dismissTask(c, String(m.id));
+    else if (m.op === "abandon") {
+      const t = abandonTask(c, String(m.id));
+      if (!t) error = "That task isn't yours.";
+      else if (t.chain) this.netEvent({ type: "chain-broken", pid: playerId, task: { ...t, status: "abandoned" } });
+    } else if (m.op === "done") {
+      error = finishTask(c, String(m.id), m.answer);
+      const t = !error && c.netTasks.find((x) => x.id === String(m.id));
+      if (t) this.toInbox({ kind: "request", from: playerId, fromName: this.nameOf(playerId), to: "gm", toName: "GM", text: `${t.given ? `Their answer: ${t.given}\n` : ""}${t.text}`, request: { action: "net-task", label: `Network task: ${t.teaser} (${t.karma} Karma)`, taskId: t.id } });
+    } else if (m.op === "request") {
+      error = makeRequest(c, m.text, Number(m.karma), now);
+      if (!error) this.toInbox({ kind: "network", from: playerId, fromName: this.nameOf(playerId), to: "gm", toName: "GM", text: `Network request (${c.netRequest.paid} Karma): "${c.netRequest.text}". Answer it on the Network tab.` });
+    } else if (m.op === "price") {
+      const paid = c.netRequest?.ask;
+      error = answerPrice(c, Boolean(m.pay));
+      if (!error) this.toInbox({ kind: "network", from: playerId, fromName: this.nameOf(playerId), to: "gm", toName: "GM", text: m.pay ? `${this.nameOf(playerId)} paid the new price (${paid} Karma). Answer the request on the Network tab.` : `${this.nameOf(playerId)} took a refund instead of paying more.` });
+    } else return;
+    if (error) return this.send({ type: "shop-error", text: error }, playerId);
+    this.netSaved();
+  }
+  netApprove(pid, taskId) {
+    const done = approveTask(this.net, this.characters, pid, taskId, this.clockNow);
+    if (!done) return "That task is gone.";
+    this.netSaved();
+    return `+${done.task.karma} Karma.`;
+  }
+  netReject(pid, taskId) { rejectTask(this.characters[pid], taskId); this.netSaved(); return ""; }
+
+  // ---- the GM's side ----
+  setNetWords(words) { this.net.words = cleanWords(words); this.saveNet(); this.onChange(); return wordsReady(this.net.words); }
+  // spec: { teaser, text, karma, answer, limit, liveIn } · target: "any" | "random" | pid · delay: minutes before it
+  // goes out (a random time already picked by the GM screen) · forYou: red, only with a pid.
+  // steps (a chain): more specs, each with `to` ("same" | "any" | "random" | pid).
+  netSendTask({ spec, target = "any", delay = 0, forYou = false, steps = [] }) {
+    for (const s of [spec, ...steps]) { const error = gmTaskError(s); if (error) return error; }
+    if (forYou && !this.characters[target]) return "Pick the player it's just for.";
+    const now = this.clockNow;
+    const id = `q-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    let chain = null;
+    if (steps.length) {
+      this.net.chains[id] = { id, steps: [spec, ...steps], idx: 0, open: true };
+      chain = { id, step: 0 };
+    }
+    queueTask(this.net, { id, at: now + Math.max(0, Number(delay) || 0) * 60000, target, task: spec, forYou: Boolean(forYou && this.characters[target]), chain });
+    this.netTick();
+    this.netSaved();
+    return "";
+  }
+  // "Drop a task now": a random task for one player with room (or pid).
+  netDropTask(pid = null) {
+    const ids = pid ? [pid] : Object.keys(this.characters).filter((p) => (this.characters[p].netTasks || []).filter((t) => t.status !== "taken" && t.status !== "expired").length < 5);
+    if (!ids.length) return "Every player's Network is full.";
+    if (!wordsReady(this.net.words)) return "Fill in all 20 campaign words first.";
+    const p = ids[Math.floor(Math.random() * ids.length)];
+    const t = giveRandomTask(this.characters[p], this.characters, { now: this.clockNow, words: this.net.words });
+    if (!t) return `${this.nameOf(p)}'s Network is full.`;
+    this.netSaved();
+    return `${this.nameOf(p)} got "${t.teaser}".`;
+  }
+  netRequestAnswer(pid, op, value) {
+    const c = this.characters[pid];
+    const r = c?.netRequest;
+    const error = gmRequest(c, op, value, this.clockNow);
+    if (error) return error;
+    if (op === "deny") this.send({ type: "message", from: "network", text: `Request denied. ${r.paid} Karma returned.` }, pid);
+    else if (op === "increase") this.send({ type: "message", from: "network", text: `Your Algorithm requires ${r.ask - r.paid} more Karma.` }, pid);
+    else if (op === "fulfilled") this.send({ type: "message", from: "network", text: "Request fulfilled." }, pid);
+    this.netSaved();
+    return "";
+  }
+  // A broken chain: "NPC completed this" sends the next step; "End Chain of Events" stops it.
+  netChainDecision(entryId, keepGoing) {
+    const entry = this.inbox.find((e) => e.id === entryId && e.net?.kind === "chain" && !e.net.done);
+    if (!entry) return false;
+    if (keepGoing) chainNext(this.net, entry.net.chainId, null, this.clockNow); else endChain(this.net, entry.net.chainId);
+    entry.net.done = keepGoing ? "continued" : "ended";
+    entry.unread = false;
+    this.inbox = [...this.inbox];
+    this.netTick();
+    this.netSaved();
     return true;
   }
 
@@ -430,7 +568,7 @@ export class LobbyHost {
   async claimRoom(wanted) {
     const { code, gmToken } = await post("/api/room", wanted ? { code: wanted } : {});
     if (wanted && code !== wanted) {
-      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, stockKey, storyKey, inboxKey, setupKey]) {
+      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, stockKey, storyKey, inboxKey, setupKey, netKey]) {
         const value = localStorage.getItem(key(wanted));
         if (value != null) localStorage.setItem(key(code), value);
       }
@@ -629,7 +767,7 @@ export class LobbyHost {
   // ---- Campaign files (Jason, 2026-11-29) ----
   // Everything this room keeps on the GM's computer, for engine/campaignfile.js.
   campaignData({ npcs = [], commandWindowBonus = 0 } = {}) {
-    return { room: this.code, characters: this.characters, clock: this.clock, milestones: this.milestones, npcs, commandWindowBonus, weaponStock: this.weaponStock, story: this.story, setup: this.setup, blackMarket: this.bmUnlocked };
+    return { room: this.code, characters: this.characters, clock: this.clock, milestones: this.milestones, npcs, commandWindowBonus, weaponStock: this.weaponStock, story: this.story, setup: this.setup, blackMarket: this.bmUnlocked, networkRoom: this.net };
   }
 
   // Replace this room's campaign with one read from a file (readCampaignFile).
@@ -645,6 +783,7 @@ export class LobbyHost {
     this.bmUnlocked = Boolean(campaign.blackMarket);
     if (campaign.story) this.story = campaign.story;
     if (campaign.setup) this.setup = { ...campaign.setup, locked: true };
+    if (campaign.networkRoom) this.net = campaign.networkRoom;
     this.clock = { ...campaign.clock, runningSince: null };
     this.saveClock(); // also delivers anything due, tells the players and redraws
   }
@@ -694,6 +833,7 @@ export class LobbyHost {
       this.toInbox({ kind: "request", from: playerId, fromName: this.nameOf(playerId), to: "gm", toName: "GM", text: String(message.text || ""), request: { action: message.action, label, ...extra } });
       return;
     }
+    if (message.type === "net") return this.netFromPlayer(playerId, message);
     if (message.type === "milestone-reroll") return this.rerollMilestone(playerId, { n: Number(message.n), locks: message.locks });
     if (message.type === "milestone-choice") return this.chooseMilestone(playerId, { n: Number(message.n), pick: message.pick, locks: message.locks, bans: message.bans });
     if (message.type === "buy") return this.buy(playerId, message.cart);
@@ -1180,6 +1320,11 @@ export class LobbyGuest {
   selfCheck(skill, text = "") {
     return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "self-check", skill, text } })
       .catch((error) => this.handlers.onError?.(error.message));
+  }
+
+  // The Network: { op: "claim" | "dismiss" | "abandon" | "done" | "request" | "price", ... }
+  net(op, fields = {}) {
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { ...fields, type: "net", op } });
   }
 
   request(action, fields = {}) {

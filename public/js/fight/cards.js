@@ -389,7 +389,7 @@ export function renderInbox() {
   const box = $("inboxMessages");
   if (box) {
     box.innerHTML = room ? `<div class="inbox-head">Messages with the GM</div>
-      <div class="inbox-thread">${messages.length ? messages.slice(-30).map((m) => `<div class="inbox-msg ${m.from === "me" ? "mine" : "theirs"} ${m.unread ? "unread" : ""}"><small>${m.from === "me" ? "You" : "GM"}</small>${escapeHtml(m.text)}${m.file ? `<div>${fileChipHTML(room, m.file)}</div>` : ""}</div>`).join("") : `<small>No messages yet.</small>`}</div>
+      <div class="inbox-thread">${messages.length ? messages.slice(-30).map((m) => `<div class="inbox-msg ${m.from === "me" ? "mine" : "theirs"} ${m.unread ? "unread" : ""}"><small>${m.from === "me" ? "You" : m.from === "network" ? "The Network" : "GM"}</small>${escapeHtml(m.text)}${m.file ? `<div>${fileChipHTML(room, m.file)}</div>` : ""}</div>`).join("") : `<small>No messages yet.</small>`}</div>
       <form class="inbox-compose" data-inbox-send><textarea rows="2" maxlength="400" placeholder="Write to the GM…" aria-label="Message to the GM"></textarea><button type="submit" class="chip-btn go">Send</button></form>` : "";
     const form = box.querySelector("[data-inbox-send]");
     form?.addEventListener("submit", (e) => {

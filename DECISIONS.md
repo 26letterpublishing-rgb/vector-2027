@@ -4304,3 +4304,43 @@ After creation
   text, Victory / Game Over, unlock cards, Something new!, the vending machine, the drone delivery). Previews
   leave nothing behind (no inbox notes or "seen" marks). *Left out: the first-run tour (needs a player's
   character), animations that only exist inside Cart Mart / Black Market, and ones tied to live fight state.
+
+## 2026-12-05: The Network (tasks and Request Something)
+(Full notes: doc-updates/batch-2026-12-04-network.txt; the 100 tasks: doc-updates/network-tasks-100.txt and
+public/js/engine/networktasklist.js. Calls marked * are mine; silence means yes.)
+- "The Network" sits at the top of the player's Network tab: up to 5 algorithm tasks, each with its Karma, Claim,
+  More Info and (when timed) a countdown. Modern, Geocaching-inspired, slightly glitchy; nothing like the Black Market.
+- Black box (Jason): before Claim a task shows only a vague teaser, the Karma and the timer. No specifics, no
+  requirements, no explanations ("Details unlock…" was rejected). The full task shows once claimed. *An unclaimed task's
+  details never reach the player's device at all.
+- More Info: Claim and Dismiss (Dismiss frees the space). *A claimed task's More Info has Abandon (no penalty).
+- No tasks at first. Every 5 minutes of play time: 50% chance one random PC with room gets one (*only players in
+  the room*). Every 7 minutes each unclaimed task has a 25% chance of being taken by someone else: big orange CLAIMED,
+  it counts as a blank space, and it fades out over 10 minutes. No notification when a task arrives.
+- Timers and rolls run on the play clock. A timer that runs out: EXPIRED, treated like CLAIMED. Nothing can take a
+  task a player has claimed, or a "Just for you" one.
+- The GM's 20 campaign words (5 streets, 5 public, 5 private locations, 5 NPC descriptions) are entered on the GM's
+  Network tab after the campaign is made; random tasks wait until all 20 are in. *Two of the same tag in a task get
+  two different words. "Username: XXX" is literal.
+- Done: tasks that ask for something (a number, or a report) open a box for it. The GM approves it in the inbox
+  (the answer shows first). Approval pays the Karma and drops the Vector Score 1% (25% chance: 2%). *Denying puts the
+  task back to "claimed". *No task is offered to the same player again until they've seen every other one, and no
+  task shows to two players at once.
+- Karma is one set value that already covers anything used up.
+- GM tasks: brief description required; send to anyone (every PC with room sees it, first to claim takes it), a
+  random player, one player (optionally "Just for you": RED, an exception to "red is for pauses"), or the player who
+  completed an earlier task. Right away, at a random time within N minutes, or in N minutes. *A task for someone
+  whose list is full waits for a space.
+- Chains: each finished step sends the next ("same player", anyone, random, or a named player), with "goes live N
+  minutes after" and a time limit ("in 1 to 3 hours" = live in 1 hour, 2 hours to finish). Players are never told.
+  A missed step puts "NPC completed this" / "End Chain of Events" in the GM's inbox. *After an NPC "completed" a step,
+  a "same player" next step goes to anyone.
+- Request Something: the player describes an outcome and pays 100+ Karma (in hundreds; *no maximum but their
+  Karma*), one request at a time. They see "Your Algorithm is underway.  Thanks for using The Network!  Please check
+  back later." with a timer counting up (*once the GM accepts*). The GM: Accept (minutes, or blank and tap Fulfilled
+  later), Request Denied (full refund), Failed Later + minutes (then half back with the one apology letter), or
+  Increase Karma (the player pays the extra or takes a full refund). Players never choose a timer.
+- *Fulfilled: the player gets "Request fulfilled."; the GM gets an inbox note to make it happen in the story.
+- *GM extras: "Tasks right now" (every player's list) and "Drop a task now".
+- Explore Features: every PC starts with 5 live tasks (Jason); Done pays at once there (no GM), on a real-time clock.
+- *The Network's room state (words, waiting tasks, chains, who finished what) is saved with campaign files.

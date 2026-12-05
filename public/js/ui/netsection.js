@@ -1,0 +1,120 @@
+// "The Network" on a player's Network tab (Jason, 2026-12-04/05): up to 5 algorithm tasks, each with its Karma,
+// Claim and More Info, and a countdown when timed. A modern app (Geocaching-inspired), a little glitchy, nothing
+// like the Black Market. It gives away as little as possible: an unclaimed task shows only its teaser.
+// "Request Something" asks The Network for an outcome (100+ Karma). Styles: css/networktasks.css.
+// view: engine/networktasks.js playerTasksView. act(op, fields) → Promise (the GM's computer, or Explore Features).
+import { escapeHtml } from "./history.js";
+import { NET_RULES } from "../engine/networktasks.js";
+
+const PIN = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>`;
+const ui = { open: null, answering: null, requesting: false, karma: NET_RULES.requestStep, text: "" };
+let clockFn = () => 0;
+
+export const clockText = (ms) => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+};
+// A teaser glitches now and then (a different rhythm per card).
+const glitchStyle = (id) => { let n = 0; for (const ch of String(id)) n = (n * 31 + ch.charCodeAt(0)) % 997; return `--nw-delay:${(n % 90) / 10}s;--nw-every:${7 + (n % 6)}s`; };
+
+function taskHTML(t, now) {
+  const mine = t.status === "claimed" || t.status === "waiting";
+  const gone = t.status === "taken" || t.status === "expired";
+  const timer = t.endsAt != null && !gone ? `<span class="nw-pill nw-timer" data-nw-ends="${t.endsAt}">⏱ ${clockText(t.endsAt - now)}</span>` : "";
+  const open = ui.open === t.id;
+  const fade = gone && t.goneAt ? Math.max(0.15, Math.min(1, (t.goneAt - now) / NET_RULES.fadeMs)) : 1;
+  let actions = "";
+  if (t.status === "open") actions = `<button type="button" class="nw-btn ghost" data-nw-info="${t.id}">More Info</button><button type="button" class="nw-btn" data-nw="claim" data-id="${t.id}">Claim</button>`;
+  else if (t.status === "claimed") actions = `<button type="button" class="nw-btn ghost" data-nw-info="${t.id}">More Info</button><button type="button" class="nw-btn" data-nw-done="${t.id}" ${t.answer ? `data-asks="${t.answer}"` : ""}>Done</button>`;
+  else if (t.status === "waiting") actions = `<span class="nw-wait">Verifying…</span>`;
+  const info = open && !gone ? `<div class="nw-info">
+      <p>${escapeHtml(t.teaser)}</p>
+      <div class="nw-row">${t.status === "open"
+        ? `<button type="button" class="nw-btn ghost" data-nw="dismiss" data-id="${t.id}">Dismiss</button><button type="button" class="nw-btn" data-nw="claim" data-id="${t.id}">Claim</button>`
+        : t.status === "claimed" ? `<button type="button" class="nw-btn ghost" data-nw="abandon" data-id="${t.id}">Abandon</button>` : ""}</div></div>` : "";
+  const answer = ui.answering === t.id && t.status === "claimed"
+    ? `<form class="nw-answer" data-nw-answer="${t.id}">${t.answer === "number"
+      ? `<input type="number" inputmode="decimal" required aria-label="Your answer" placeholder="Number">`
+      : `<input type="text" maxlength="200" required aria-label="Your answer" placeholder="Your report">`}<button type="submit" class="nw-btn">Send</button></form>` : "";
+  return `<article class="nw-task ${t.status} ${t.forYou ? "for-you" : ""}" style="opacity:${fade.toFixed(2)}">
+    ${t.forYou ? `<div class="nw-foryou">JUST FOR YOU</div>` : ""}
+    <div class="nw-head"><span class="nw-pin">${PIN}</span><p class="nw-teaser" style="${glitchStyle(t.id)}" data-text="${escapeHtml(mine ? t.text : t.teaser)}">${escapeHtml(mine ? t.text : t.teaser)}</p></div>
+    <div class="nw-row"><span class="nw-pill nw-karma">◆ ${t.karma} Karma</span>${timer}<span class="nw-actions">${actions}</span></div>
+    ${answer}${info}
+    ${gone ? `<div class="nw-stamp">${t.status === "taken" ? "CLAIMED" : "EXPIRED"}</div>` : ""}
+  </article>`;
+}
+
+function requestHTML(r, karma, now) {
+  if (r?.status === "price") return `<div class="nw-request"><p>Your Algorithm requires <b>${r.ask - r.paid}</b> more Karma.</p>
+      <div class="nw-row"><button type="button" class="nw-btn ghost" data-nw-price="0">Refund</button><button type="button" class="nw-btn" data-nw-price="1" ${karma < r.ask - r.paid ? "disabled" : ""}>Pay</button></div></div>`;
+  if (r) return `<div class="nw-request"><p>Your Algorithm is underway.  Thanks for using The Network!  Please check back later.</p>
+      ${r.status === "underway" && r.startedAt != null ? `<span class="nw-pill nw-timer" data-nw-since="${r.startedAt}">⏱ ${clockText(now - r.startedAt)}</span>` : ""}</div>`;
+  if (!ui.requesting) return `<button type="button" class="nw-btn wide ghost" data-nw-request>Request Something</button>`;
+  const k = ui.karma;
+  return `<form class="nw-request" data-nw-request-form>
+      <textarea maxlength="300" rows="3" placeholder="Describe the outcome." aria-label="What do you want?" data-nw-text>${escapeHtml(ui.text)}</textarea>
+      <div class="nw-row"><span class="nw-stepper"><button type="button" data-nw-k="-1" aria-label="Less" ${k <= NET_RULES.requestStep ? "disabled" : ""}>−</button><b>${k} Karma</b><button type="button" data-nw-k="1" aria-label="More" ${k + NET_RULES.requestStep > karma ? "disabled" : ""}>+</button></span>
+        <button type="button" class="nw-btn ghost" data-nw-request-cancel>Cancel</button><button type="submit" class="nw-btn" ${karma < k ? "disabled" : ""}>Send</button></div>
+    </form>`;
+}
+
+// view: { tasks, request }. karma: the player's Karma. now: play-clock ms (the same clock as the timers).
+export function netSectionHTML(view, { karma = 0, now = 0 } = {}) {
+  const tasks = view?.tasks || [];
+  const blanks = Math.max(0, NET_RULES.maxTasks - tasks.length);
+  return `<section class="nw-app" aria-label="The Network">
+    <header class="nw-top"><span class="nw-logo">${PIN}</span><b>The Network</b><span class="nw-live"></span></header>
+    <div class="nw-list">${tasks.map((t) => taskHTML(t, now)).join("")}${"<div class=\"nw-blank\"></div>".repeat(blanks)}</div>
+    ${requestHTML(view?.request, karma, now)}
+  </section>`;
+}
+
+// act(op, fields): send the tap. redraw(): draw the tab again. clock(): play-clock ms now.
+export function bindNetSection(root, { act, redraw, clock }) {
+  clockFn = clock;
+  const box = root.querySelector(".nw-app");
+  if (!box) return;
+  const go = (op, fields) => Promise.resolve(act(op, fields)).catch(() => {}).finally(redraw);
+  box.querySelectorAll("[data-nw]").forEach((b) => b.addEventListener("click", () => {
+    if (b.dataset.nw !== "claim") ui.open = null;
+    go(b.dataset.nw, { id: b.dataset.id });
+  }));
+  box.querySelectorAll("[data-nw-info]").forEach((b) => b.addEventListener("click", () => { ui.open = ui.open === b.dataset.nwInfo ? null : b.dataset.nwInfo; redraw(); }));
+  // A task that asks for a number or a report opens a box for it first.
+  box.querySelectorAll("[data-nw-done]").forEach((b) => b.addEventListener("click", () => {
+    if (b.dataset.asks) { ui.answering = ui.answering === b.dataset.nwDone ? null : b.dataset.nwDone; redraw(); return; }
+    go("done", { id: b.dataset.nwDone });
+  }));
+  box.querySelectorAll("[data-nw-answer]").forEach((f) => {
+    f.querySelector("input")?.focus();
+    f.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const answer = f.querySelector("input").value.trim();
+      if (!answer) return;
+      ui.answering = null;
+      go("done", { id: f.dataset.nwAnswer, answer });
+    });
+  });
+  box.querySelector("[data-nw-request]")?.addEventListener("click", () => { ui.requesting = true; redraw(); });
+  box.querySelector("[data-nw-request-cancel]")?.addEventListener("click", () => { ui.requesting = false; redraw(); });
+  box.querySelector("[data-nw-text]")?.addEventListener("input", (e) => { ui.text = e.target.value; });
+  box.querySelectorAll("[data-nw-k]").forEach((b) => b.addEventListener("click", () => { ui.karma = Math.max(NET_RULES.requestStep, ui.karma + Number(b.dataset.nwK) * NET_RULES.requestStep); redraw(); }));
+  box.querySelector("[data-nw-request-form]")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!ui.text.trim()) return;
+    const fields = { text: ui.text.trim(), karma: ui.karma };
+    ui.requesting = false; ui.text = ""; ui.karma = NET_RULES.requestStep;
+    go("request", fields);
+  });
+  box.querySelectorAll("[data-nw-price]").forEach((b) => b.addEventListener("click", () => go("price", { pay: b.dataset.nwPrice === "1" })));
+}
+
+// Countdowns and the request's count-up tick every second wherever the section is on screen.
+setInterval(() => {
+  const els = document.querySelectorAll("[data-nw-ends], [data-nw-since]");
+  if (!els.length) return;
+  const now = clockFn();
+  for (const el of els) el.textContent = `⏱ ${clockText(el.dataset.nwEnds ? Number(el.dataset.nwEnds) - now : now - Number(el.dataset.nwSince))}`;
+}, 1000);

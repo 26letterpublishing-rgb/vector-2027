@@ -2357,7 +2357,7 @@ async function startGuest(name) {
         if (typeof m === "string") { saveMessage(roomCode, { from: "gm", text: m }); app.heldMessages.push(m); } else saveMessage(roomCode, { from: "gm", text: m.text, file: m.file });
         renderInbox();
       }
-      if (!app.heldTimer) app.heldTimer = setInterval(() => { if (app.heldMessages.length && !messagesWait()) popups.onMessage(app.heldMessages.shift()); }, 1000);
+      if (!app.heldTimer) app.heldTimer = setInterval(() => { if (app.heldMessages.length && !messagesWait()) { const m = app.heldMessages.shift(); if (typeof m === "string") popups.onMessage(m); else popups.onMessage(m.text, m.msg); } }, 1000);
       // A new character's first visit: the tutorial (Jason, 2026-12-02); the cards wait for it.
       maybeStartTutorial(lobbyClient.character);
       // An Attribute the GM revealed (a check): its unlock card, even mid-fight.
@@ -2385,12 +2385,12 @@ async function startGuest(name) {
     ...popups,
     // Messages from the GM are kept in the inbox too.
     onMessage: (text, msg) => {
-      saveMessage(roomCode, { from: "gm", text, file: msg?.file || null });
+      saveMessage(roomCode, { from: msg?.from === "network" ? "network" : "gm", text, file: msg?.file || null });
       if ($("inboxPanel").classList.contains("open")) { renderInbox(); markMessagesRead(roomCode); } else renderInbox();
       // A picture or PDF: no popup, it waits in the inbox (Jason, 2026-12-04).
       if (msg?.file) return;
       // Not on top of the tutorial or the new character's cards (Jason, 2026-12-04): it waits its turn
-      if (messagesWait()) { app.heldMessages.push(text); return; }
+      if (messagesWait()) { app.heldMessages.push(msg?.from === "network" ? { text, msg } : text); return; }
       popups.onMessage(text, msg);
     },
     onError: (text) => { app.purchase = null; showNotice("Not this time", text, "#ff3fa4"); },

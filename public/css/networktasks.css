@@ -1,0 +1,76 @@
+/* "The Network" (ui/netsection.js): a modern, Geocaching-inspired app, slightly glitchy. Not the Black Market. */
+.nw-app {
+  --nw-bg: #0e1915; --nw-card: #15241e; --nw-line: #24392f; --nw-ink: #eaf5ee; --nw-dim: #93ab9e;
+  --nw-accent: #3fd68a; --nw-orange: #ff9b3d; --nw-red: #ff3b3b;
+  margin: 0 0 14px; padding: 12px; border-radius: 18px; background: var(--nw-bg); border: 1px solid var(--nw-line);
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--nw-ink);
+}
+.nw-top { display: flex; align-items: center; gap: 8px; margin: 0 2px 10px; font-size: 15px; letter-spacing: .01em; }
+.nw-logo svg { width: 20px; height: 20px; fill: var(--nw-accent); display: block; }
+.nw-live { width: 7px; height: 7px; border-radius: 50%; background: var(--nw-accent); margin-left: auto; box-shadow: 0 0 8px var(--nw-accent); animation: nwPulse 2.4s ease-in-out infinite; }
+@keyframes nwPulse { 50% { opacity: .35; } }
+.nw-list { display: flex; flex-direction: column; gap: 8px; }
+.nw-blank { height: 22px; border-radius: 14px; border: 1px dashed var(--nw-line); opacity: .55; }
+.nw-task { position: relative; overflow: hidden; padding: 11px 12px; border-radius: 14px; background: var(--nw-card); border: 1px solid var(--nw-line); transition: opacity .6s; }
+.nw-task.claimed, .nw-task.waiting { border-color: rgba(63, 214, 138, .55); }
+.nw-task.for-you { border-color: var(--nw-red); box-shadow: 0 0 0 1px rgba(255, 59, 59, .35), 0 0 18px rgba(255, 59, 59, .18); }
+.nw-foryou { font-size: 10.5px; font-weight: 800; letter-spacing: .16em; color: var(--nw-red); margin-bottom: 4px; }
+.nw-head { display: flex; gap: 9px; align-items: flex-start; }
+.nw-pin svg { width: 18px; height: 18px; fill: var(--nw-accent); margin-top: 1px; display: block; }
+.nw-task.for-you .nw-pin svg { fill: var(--nw-red); }
+.nw-teaser { position: relative; margin: 0; font-weight: 600; animation: nwGlitch var(--nw-every, 9s) steps(1) var(--nw-delay, 0s) infinite; }
+/* The algorithm's hiccup: a quick sideways tear, now and then. */
+@keyframes nwGlitch {
+  0%, 96%, 100% { transform: none; text-shadow: none; clip-path: none; }
+  97% { transform: translateX(2px); text-shadow: -2px 0 rgba(255, 80, 200, .55), 2px 0 rgba(80, 220, 255, .55); clip-path: inset(0 0 45% 0); }
+  98% { transform: translateX(-1px); text-shadow: 1px 0 rgba(80, 220, 255, .5); clip-path: inset(40% 0 0 0); }
+}
+body.reduced .nw-teaser, body.reduced .nw-live { animation: none; }
+.nw-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.nw-actions { display: flex; gap: 6px; margin-left: auto; }
+.nw-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(63, 214, 138, .12); color: var(--nw-accent); font-variant-numeric: tabular-nums; }
+.nw-timer { background: rgba(255, 255, 255, .07); color: var(--nw-ink); }
+.nw-btn { font: inherit; font-size: 13px; font-weight: 700; padding: 6px 13px; border-radius: 999px; border: 0; background: var(--nw-accent); color: #062014; cursor: pointer; }
+.nw-btn.ghost { background: transparent; color: var(--nw-ink); box-shadow: inset 0 0 0 1px var(--nw-line); }
+.nw-btn.wide { display: block; width: 100%; margin-top: 10px; padding: 9px; }
+.nw-btn:disabled { opacity: .4; cursor: default; }
+.nw-wait { font-size: 12px; color: var(--nw-dim); }
+.nw-info { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--nw-line); color: var(--nw-dim); }
+.nw-info p { margin: 0; }
+.nw-answer { display: flex; gap: 6px; margin-top: 8px; }
+.nw-answer input { flex: 1; min-width: 0; font: inherit; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--nw-line); background: var(--nw-bg); color: var(--nw-ink); }
+.nw-stamp {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font: 900 28px/1 system-ui, sans-serif; letter-spacing: .14em; color: var(--nw-orange);
+  background: rgba(14, 25, 21, .55); text-shadow: 0 0 14px rgba(255, 155, 61, .45); pointer-events: none;
+}
+.nw-task.taken .nw-actions, .nw-task.expired .nw-actions { visibility: hidden; }
+.nw-request { margin-top: 10px; padding: 11px 12px; border-radius: 14px; background: var(--nw-card); border: 1px solid var(--nw-line); }
+.nw-request p { margin: 0 0 6px; }
+.nw-request textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--nw-line); background: var(--nw-bg); color: var(--nw-ink); resize: vertical; }
+.nw-stepper { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; }
+.nw-stepper button { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--nw-line); background: transparent; color: var(--nw-ink); font: inherit; font-weight: 800; cursor: pointer; }
+.nw-stepper button:disabled { opacity: .35; }
+
+/* The GM's Network tab (gmnetwork.js) */
+.gnw-words { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.gnw-words fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.gnw-words legend { font-size: 11px; opacity: .8; margin-bottom: 4px; }
+.gnw-words input { width: 100%; box-sizing: border-box; }
+@media (max-width: 720px) { .gnw-words { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.gnw-pc { margin: 8px 0; }
+.gnw-pc h3 { margin: 0 0 4px; font-size: 13px; }
+.gnw-task { display: flex; gap: 8px; align-items: baseline; font-size: 12px; padding: 3px 0; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+.gnw-task .st { min-width: 70px; text-transform: uppercase; font-size: 10.5px; letter-spacing: .08em; opacity: .8; }
+.gnw-task .st.taken, .gnw-task .st.expired { color: #ff9b3d; }
+.gnw-task.for-you .st { color: #ff3b3b; }
+.gnw-task .k { margin-left: auto; white-space: nowrap; opacity: .8; }
+.gnw-req { padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+.gnw-req .roster-actions { flex-wrap: wrap; }
+.gnw-req input { width: 90px; }
+.gnw-form .field { display: block; margin-bottom: 8px; }
+.gnw-form textarea, .gnw-form input[type="text"] { width: 100%; box-sizing: border-box; }
+.gnw-form .gnw-line { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.gnw-form .gnw-line .field { flex: 1 1 140px; }
+.gnw-step { border: 1px dashed rgba(255, 255, 255, .18); border-radius: 10px; padding: 10px; margin: 10px 0; }
+.gnw-step h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }

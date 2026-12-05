@@ -20,6 +20,7 @@ import { validateNpc } from "./npcs.js";
 export const CAMPAIGN_FORMAT = "vector-campaign";
 import { cleanStock } from "./weaponlottery.js";
 import { cleanStory } from "./story.js";
+import { cleanNetRoom } from "./networktasks.js";
 export const CAMPAIGN_VERSION = 1;
 export const CAMPAIGN_EXTENSION = ".vector-campaign.json";
 const MAX_PARTY = 40;
@@ -31,7 +32,7 @@ const int = (v, lo, hi, fallback = lo) => {
 };
 
 // What goes in the file. The clock is saved paused (its reading right now).
-export function campaignFile({ room = null, characters = {}, clock = null, milestones = 0, npcs = [], commandWindowBonus = 0, weaponStock = null, story = null, setup = null, blackMarket = false }, now = new Date()) {
+export function campaignFile({ room = null, characters = {}, clock = null, milestones = 0, npcs = [], commandWindowBonus = 0, weaponStock = null, story = null, setup = null, blackMarket = false, networkRoom = null }, now = new Date()) {
   const c = clock || newClock();
   return {
     format: CAMPAIGN_FORMAT,
@@ -49,6 +50,8 @@ export function campaignFile({ room = null, characters = {}, clock = null, miles
     // The GM's campaign setup (backstory questions, Races, how the party meets...).
     setup: cleanSetup(setup),
     npcs: JSON.parse(JSON.stringify(npcs || [])),
+    // The Network: the GM's campaign words, waiting tasks, chains, who finished what.
+    networkRoom: cleanNetRoom(networkRoom),
     settings: { commandWindowBonus: int(commandWindowBonus, 0, 3600, 0) },
   };
 }
@@ -103,6 +106,7 @@ export function readCampaignFile(source) {
     setup: cleanSetup(data.setup), // older files: null (the room keeps its own)
     npcs: npcs.length ? npcs : null, // null: keep the GM's current library
     commandWindowBonus: int(data.settings?.commandWindowBonus, 0, 3600, 0),
+    networkRoom: data.networkRoom ? cleanNetRoom(data.networkRoom) : null, // older files: the room keeps its own
   };
   return { ok: true, campaign, skipped };
 }
