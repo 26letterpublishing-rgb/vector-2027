@@ -155,6 +155,7 @@ export class LobbyHost {
   passTime(ms, label = "") {
     passTime(this.clock, ms);
     this.saveClock();
+    this.netTick(); // The Network catches up at once (new tasks, timers run out)
     if (label) for (const p of this.players) this.send({ type: "message", text: `Time passes: ${label}.` }, p.id);
   }
 

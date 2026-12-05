@@ -16,7 +16,8 @@ export const NET_RULES = {
   requestStep: 100,                        // Request Something: 100+ Karma, in hundreds
   refundOnFail: 0.5,
   doneAfter: 60000,                        // Done is refused for the first 60 s after Claim (Jason, 2026-12-05)
-  loopCap: 5000,                           // a huge Pass time stops rolling after this many steps
+  catchUp: 2 * 60 * 60000,                 // a long Pass time: only the last 2 hours are rolled step by step
+  loopCap: 5000,                           // (a safety stop)
 };
 const MIN = 60000;
 const DAY = 24 * 60 * MIN;
@@ -130,13 +131,25 @@ const takeTask = (t, at) => { t.status = "taken"; t.goneAt = at + NET_RULES.fade
 
 // ---- the clock ----
 // net: the room's Network state ({ words, roll5, roll7, queue, log, chains }). characters: { pid: c }.
-// online: pids whose player is in the room. Returns events for the GM's screen:
+// Every PC gets tasks, in the room or not (Jason, 2026-12-05: "as time passes players get more tasks"). online is
+// no longer used for the rolls. Returns events for the GM's screen:
 //   { type: "chain-broken", pid, task } · { type: "fulfilled", pid, request } · { type: "failed", pid, request, refund }.
 export function networkTick(net, characters, now, { online = [], rng = Math.random } = {}) {
   const events = [];
   const all = Object.entries(characters);
   if (net.roll5 == null || net.roll5 > now) net.roll5 = now;
   if (net.roll7 == null || net.roll7 > now) net.roll7 = now;
+  // A long Pass time (16 days...): settle everything before the last 2 hours at once (timers run out, and each
+  // unclaimed task is claimed by someone else at the usual odds), then roll the last 2 hours step by step, so the
+  // players end up with a fresh batch.
+  const skipTo = now - NET_RULES.catchUp;
+  if (Math.min(net.roll5, net.roll7) < skipTo) {
+    expireAndFade(all, skipTo, events);
+    const rolls = Math.max(0, Math.floor((skipTo - net.roll7) / NET_RULES.takeEvery));
+    const taken = 1 - (1 - NET_RULES.takeChance) ** rolls;
+    for (const [pid, c] of all) for (const t of c.netTasks || []) if (t.status === "open" && live(t, skipTo) && !t.forYou && rng() < taken) othersClaim(all, pid, t, skipTo, events);
+    net.roll5 = skipTo; net.roll7 = skipTo;
+  }
   let steps = 0;
   // Step through time in order: expiries and both rolls, so a long Pass time plays out like real play.
   for (;;) {
@@ -149,19 +162,13 @@ export function networkTick(net, characters, now, { online = [], rng = Math.rand
       net.roll7 = next7;
       for (const [pid, c] of all) for (const t of c.netTasks || []) {
         if (t.status !== "open" || !live(t, at) || t.forYou || rng() >= NET_RULES.takeChance) continue;
-        takeTask(t, at);
-        if (t.share) for (const [, o] of all) for (const x of o.netTasks || []) if (x !== t && x.share === t.share && x.status === "open") takeTask(x, at);
-        if (t.chain) chainBroken(events, pid, t);
+        othersClaim(all, pid, t, at, events);
       }
     } else {
       net.roll5 = next5;
-      if (rng() < NET_RULES.rollChance) {
-        const open = all.filter(([pid, c]) => online.includes(pid) && hasRoom(c) && !c.deceased);
-        if (open.length) {
-          const [, c] = open[Math.floor(rng() * open.length)];
-          giveRandomTask(c, characters, { now: at, words: net.words, rng });
-        }
-      }
+      // Each PC with room has its own 50% chance (Claude, 2026-12-05: with one roll for the whole party, more
+      // players meant fewer tasks each).
+      for (const [, c] of all) if (hasRoom(c) && !c.deceased && rng() < NET_RULES.rollChance) giveRandomTask(c, characters, { now: at, words: net.words, rng });
     }
   }
   if (steps > NET_RULES.loopCap) { net.roll5 = now; net.roll7 = now; }
@@ -179,6 +186,13 @@ export function networkTick(net, characters, now, { online = [], rng = Math.rand
     }
   }
   return events;
+}
+
+// Someone else claimed it (CLAIMED, fades out); an "anyone" task goes for every copy.
+function othersClaim(all, pid, t, at, events) {
+  takeTask(t, at);
+  if (t.share) for (const [, o] of all) for (const x of o.netTasks || []) if (x !== t && x.share === t.share && x.status === "open") takeTask(x, at);
+  if (t.chain) chainBroken(events, pid, t);
 }
 
 // One note per broken chain step (an "anyone" step has a copy on every PC).

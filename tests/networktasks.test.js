@@ -70,14 +70,14 @@ test("a task that goes live later stays hidden until then", () => {
   assert.equal(live.endsAt, 40 * MIN, "10 minutes to do it once live");
 });
 
-test("no tasks at first; every 5 minutes a 50% chance one PC with room gets one (online players only)", () => {
+test("no tasks at first; every 5 minutes each PC with room has a 50% chance of one, in the room or not", () => {
   const net = room();
   const chars = { p1: pc("A"), p2: pc("B") };
   N.networkTick(net, chars, 0, { online: ["p1"], rng: () => 0.1 });
   assert.equal((chars.p1.netTasks || []).length, 0, "nothing at the start");
   N.networkTick(net, chars, 5 * MIN, { online: ["p1"], rng: () => 0.1 });
   assert.equal(chars.p1.netTasks.length, 1);
-  assert.equal((chars.p2.netTasks || []).length, 0, "p2 isn't in the room");
+  assert.equal(chars.p2.netTasks.length, 1, "p2 gets one too, though not in the room");
   N.networkTick(net, chars, 10 * MIN, { online: ["p1"], rng: () => 0.9 });
   assert.equal(chars.p1.netTasks.length, 1, "the 50% roll failed");
   // Never more than 5
@@ -109,7 +109,8 @@ test("every 7 minutes others may claim an open task: CLAIMED, a blank space, gon
   N.claimTask(c, mine.id, chars, 0);
   const forYou = N.makeTask(NETWORK_TASKS[22], { now: 0, words: N.DEMO_WORDS, forYou: true });
   N.giveTask(c, forYou);
-  N.networkTick(net, chars, 7 * MIN, { online: [], rng: () => 0.1 });
+  let calls = 0; // the 5-minute roll gives nothing (0.99), then the 7-minute roll takes what it can (0.1)
+  N.networkTick(net, chars, 7 * MIN, { online: [], rng: () => (calls++ === 0 ? 0.99 : 0.1) });
   const st = c.netTasks.map((t) => t.status);
   assert.deepEqual(st, ["taken", "claimed", "open"], "a claimed task and a Just for you task can't be taken");
   assert.equal(N.tasksHeld(c), 2, "CLAIMED counts as a blank space");
@@ -293,4 +294,32 @@ test("Done in the first 60 seconds after Claim is refused (Jason, 2026-12-05)", 
 
 test("75 of the 100 default tasks have a timer (Jason, 2026-12-05)", () => {
   assert.equal(NETWORK_TASKS.filter((t) => t.limit > 0 || t.midnight).length, 75);
+});
+
+test("passing 16 days gives players a fresh batch of tasks, in the room or not (Jason, 2026-12-05)", () => {
+  for (const online of [["p1", "p2"], []]) {
+    const net = room();
+    const chars = { p1: pc(), p2: pc() };
+    N.networkTick(net, chars, 0, { online, rng: () => 0.99 });
+    const old = N.makeTask(NETWORK_TASKS[20], { now: 0, words: N.DEMO_WORDS });
+    N.giveTask(chars.p1, old);
+    let seed = 12345;
+    const rng = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; }; // repeatable
+    N.networkTick(net, chars, 16 * 1440 * MIN, { online, rng });
+    const open = (c) => (c.netTasks || []).filter((t) => t.status === "open").length;
+    assert.ok(open(chars.p1) + open(chars.p2) >= 2, `new tasks arrived (online: ${online.length})`);
+    assert.ok(!chars.p1.netTasks.includes(old) || old.status !== "open", "a 16-day-old task has been claimed by others");
+    assert.ok(net.roll5 > 16 * 1440 * MIN - 5 * MIN, "the rolls caught up");
+  }
+});
+
+test("the GM's Pass time (16 days) brings the party new tasks at once", () => {
+  const h = host();
+  h.netTick(); // the room's clock is running (the GM's computer ticks every second)
+  const real = Math.random;
+  let seed = 99;
+  Math.random = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; };
+  try { h.passTime(16 * 24 * 60 * MIN); } finally { Math.random = real; }
+  const held = Object.values(h.characters).reduce((n, c) => n + (c.netTasks || []).length, 0);
+  assert.ok(held > 0, "tasks arrived");
 });

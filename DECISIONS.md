@@ -4369,3 +4369,12 @@ public/js/engine/networktasklist.js. Calls marked * are mine; silence means yes.
   *the cue is three quick rising notes and a digital chirp (Effects volume); *"Task created" shows next to the Send
   task button for about 3 seconds (the usual GM notice is at the top of the page, off screen there). Also for a
   task sent for later.
+- Passing time brings tasks (Jason: "I passed 16 days as the GM but players didn't get new tasks. Make it so as time
+  passes players get more tasks"). Three changes, all *Claude's:
+  - Every 5 minutes *each* PC with room has its own 50% chance of a new task (it was one roll for the whole party,
+    so more players meant fewer tasks each). With the 7-minute claims, a player usually has 2-3 open tasks.
+  - Every PC gets tasks, in the room or not (it was only players in the room).
+  - A long Pass time settles everything before its last 2 hours at once (timers run out; each unclaimed task is
+    claimed by someone else at the usual odds), then rolls the last 2 hours step by step, so players end up with a
+    fresh batch. (Before, a 16-day pass hit a safety limit around day 10 and the last days gave nothing.) Pass time
+    updates The Network straight away.
