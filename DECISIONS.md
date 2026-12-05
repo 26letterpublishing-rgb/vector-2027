@@ -4354,3 +4354,7 @@ public/js/engine/networktasklist.js. Calls marked * are mine; silence means yes.
   the task card for 3 seconds; the GM's computer checks too.
 - *Fix: on a player's phone, taps in the Network section (More Info, the answer box, Request Something) now show at
   once instead of waiting for the GM's next update.
+- Glitches (Jason: "Make sure the text glitches here and there. On rare occasions mimic the black market font"):
+  *every 1-4 seconds one bit of The Network's text (a task line, More Info, a Karma pill, the name) tears, scrambles
+  or flickers for a moment; *about 1 glitch in 10 turns it into the Black Market's green VT323 type, and *about 1 in
+  25 turns the whole app green for under a second. Off with reduced motion.

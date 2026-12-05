@@ -16,8 +16,6 @@ export const clockText = (ms) => {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
   return `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
 };
-// A teaser glitches now and then (a different rhythm per card).
-const glitchStyle = (id) => { let n = 0; for (const ch of String(id)) n = (n * 31 + ch.charCodeAt(0)) % 997; return `--nw-delay:${(n % 90) / 10}s;--nw-every:${7 + (n % 6)}s`; };
 
 function taskHTML(t, now) {
   const mine = t.status === "claimed" || t.status === "waiting";
@@ -40,7 +38,7 @@ function taskHTML(t, now) {
       : `<input type="text" maxlength="200" required aria-label="Your answer" placeholder="Your report">`}<button type="submit" class="nw-btn">Send</button></form>` : "";
   return `<article class="nw-task ${t.status} ${t.forYou ? "for-you" : ""}" style="opacity:${fade.toFixed(2)}">
     ${t.forYou ? `<div class="nw-foryou">JUST FOR YOU</div>` : ""}
-    <div class="nw-head"><span class="nw-pin">${PIN}</span><p class="nw-teaser" style="${glitchStyle(t.id)}" data-text="${escapeHtml(mine ? t.text : t.teaser)}">${escapeHtml(mine ? t.text : t.teaser)}</p></div>
+    <div class="nw-head"><span class="nw-pin">${PIN}</span><p class="nw-teaser" data-text="${escapeHtml(mine ? t.text : t.teaser)}">${escapeHtml(mine ? t.text : t.teaser)}</p></div>
     <div class="nw-row"><span class="nw-pill nw-karma">◆ ${t.karma} Karma</span>${timer}<span class="nw-actions">${actions}</span></div>
     ${ui.soon === t.id ? `<p class="nw-soon" role="alert">${DONE_TOO_SOON}</p>` : ""}${answer}${info}
     ${gone ? `<div class="nw-stamp">${t.status === "taken" ? "CLAIMED" : "EXPIRED"}</div>` : ""}
@@ -126,3 +124,37 @@ setInterval(() => {
   const now = clockFn();
   for (const el of els) el.textContent = `⏱ ${clockText(el.dataset.nwEnds ? Number(el.dataset.nwEnds) - now : now - Number(el.dataset.nwSince))}`;
 }, 1000);
+
+// The algorithm glitches (Jason, 2026-12-05: "Make sure the text glitches here and there. On rare occasions mimic
+// the Black Market font"). Every few seconds one bit of text tears, scrambles or flickers for a moment; about one
+// glitch in ten turns it into the Black Market's green terminal type, and now and then the whole app does.
+// Off with reduced motion. Styles: .nw-g-* in css/networktasks.css.
+const GLYPHS = "▓▒░█▚▞#%&@$*/\<>01";
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+function scramble(el, ms) {
+  const orig = el.textContent;
+  const chars = [...orig];
+  const n = Math.max(1, Math.round(chars.length * (0.15 + Math.random() * 0.25)));
+  for (let i = 0; i < n; i++) { const k = Math.floor(Math.random() * chars.length); if (chars[k] !== " ") chars[k] = pick(GLYPHS); }
+  el.textContent = chars.join("");
+  setTimeout(() => { if (el.isConnected) el.textContent = orig; }, ms);
+}
+function glitchOnce() {
+  const app = document.querySelector(".nw-app");
+  if (!app || document.hidden || document.body.classList.contains("reduced") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (Math.random() < 0.04) { // the whole app, for a blink
+    app.classList.add("nw-g-bm");
+    setTimeout(() => app.classList.remove("nw-g-bm"), 350 + Math.random() * 450);
+    return;
+  }
+  const els = [...app.querySelectorAll(".nw-top b, .nw-teaser, .nw-info p, .nw-pill, .nw-request p, .nw-btn.wide")].filter((e) => !e.closest(".nw-answer"));
+  if (!els.length) return;
+  const el = pick(els);
+  const ms = 120 + Math.random() * 380;
+  const kind = Math.random() < 0.1 ? "bm" : pick(["tear", "tear", "flicker", "scramble"]);
+  if (kind === "scramble" && !el.children.length && !el.matches("[data-nw-ends], [data-nw-since]")) scramble(el, ms);
+  const cls = `nw-g-${kind === "scramble" ? "tear" : kind}`;
+  el.classList.add(cls);
+  setTimeout(() => el.classList.remove(cls), kind === "bm" ? ms + 400 : ms);
+}
+(function loop() { glitchOnce(); setTimeout(loop, 1200 + Math.random() * 2800); })();

@@ -18,14 +18,25 @@
 .nw-head { display: flex; gap: 9px; align-items: flex-start; }
 .nw-pin svg { width: 18px; height: 18px; fill: var(--nw-accent); margin-top: 1px; display: block; }
 .nw-task.for-you .nw-pin svg { fill: var(--nw-red); }
-.nw-teaser { position: relative; margin: 0; font-weight: 600; animation: nwGlitch var(--nw-every, 9s) steps(1) var(--nw-delay, 0s) infinite; }
-/* The algorithm's hiccup: a quick sideways tear, now and then. */
-@keyframes nwGlitch {
-  0%, 96%, 100% { transform: none; text-shadow: none; clip-path: none; }
-  97% { transform: translateX(2px); text-shadow: -2px 0 rgba(255, 80, 200, .55), 2px 0 rgba(80, 220, 255, .55); clip-path: inset(0 0 45% 0); }
-  98% { transform: translateX(-1px); text-shadow: 1px 0 rgba(80, 220, 255, .5); clip-path: inset(40% 0 0 0); }
+.nw-teaser { position: relative; margin: 0; font-weight: 600; }
+/* The algorithm's hiccups (netsection.js picks a bit of text every few seconds). */
+.nw-g-tear { animation: nwTear .12s steps(1) infinite; }
+@keyframes nwTear {
+  0% { transform: translateX(3px) skewX(-8deg); text-shadow: -3px 0 rgba(255, 80, 200, .75), 3px 0 rgba(80, 220, 255, .75); clip-path: inset(0 0 45% 0); }
+  50% { transform: translateX(-2px); text-shadow: 2px 0 rgba(80, 220, 255, .7), -1px 0 rgba(255, 80, 200, .6); clip-path: inset(35% 0 0 0); }
 }
-body.reduced .nw-teaser, body.reduced .nw-live { animation: none; }
+.nw-g-flicker { animation: nwFlicker .09s steps(1) infinite; }
+@keyframes nwFlicker { 0% { opacity: .15; } 50% { opacity: 1; filter: brightness(1.8); } }
+/* Rarely: the Black Market's green terminal type bleeds through. */
+.nw-g-bm, .nw-g-bm .nw-teaser, .nw-g-bm .nw-pill, .nw-g-bm .nw-btn, .nw-g-bm b, .nw-g-bm p {
+  font-family: "VT323", "Courier New", monospace !important; font-weight: 400 !important; color: #3ce15f !important;
+  text-shadow: 0 0 6px rgba(60, 225, 95, .55) !important; letter-spacing: .04em;
+}
+.nw-teaser.nw-g-bm, .nw-info p.nw-g-bm, .nw-request p.nw-g-bm { font-size: 1.3em; line-height: 1.1; }
+.nw-app.nw-g-bm { background: #031a0a; border-color: #1c5a2b; }
+.nw-app.nw-g-bm .nw-btn:not(.ghost) { color: #031a0a !important; background: #3ce15f; text-shadow: none !important; }
+.nw-app.nw-g-bm .nw-task, .nw-app.nw-g-bm .nw-request { background: #020d05; border-color: #1c5a2b; }
+body.reduced .nw-live { animation: none; }
 .nw-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .nw-actions { display: flex; gap: 6px; margin-left: auto; }
 .nw-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(63, 214, 138, .12); color: var(--nw-accent); font-variant-numeric: tabular-nums; }
