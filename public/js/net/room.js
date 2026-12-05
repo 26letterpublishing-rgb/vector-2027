@@ -11,12 +11,16 @@
 //   { type: "join", seat }                   take (or leave, seat: null) a fighter
 //   { type: "intent", action, args }         a game action for the player's own fighter
 
+import { serverDownText } from "./lobby.js";
+
 const SYNC_MS = 33;
 // The duel's room is separate from the main-menu game room ("vector.host").
 const DUEL_HOST_KEY = "vector.duelHost";
 
 async function post(url, body) {
-  const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  let response;
+  try { response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+  catch { throw Object.assign(new Error(serverDownText()), { offline: true }); }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
   return data;

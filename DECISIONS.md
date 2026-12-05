@@ -4275,3 +4275,32 @@ After creation
   windows, the sheet's roll notice, the Abilities tab). The "Your top two dice" popup the first time an Attribute
   has 3 dice was already there and files itself in the inbox; the tour still explains it if you start with 3.
 - Calmer animations also hides the green telemetry line ("ATB … FRM 16.7ms …").
+
+## 2026-12-04 (sixth batch): saving, End Session, files and the shared whiteboard
+(#ready questions went unanswered, so the suggested answers were used. Calls marked * are mine.)
+- Load a saved campaign: the first campaign setup screen has "Load a saved campaign…". If the file contains a
+  setup, the questions are skipped; otherwise they're asked.
+- Setup with backstory "Unused" skips the "where does the campaign start" page and leaves it out of the review.
+- Server not answering: Host a game quietly retries for about 30 s ("Connecting to the server…"). After that the
+  message says what to do: on the GM's own computer, "start it again (its window may have been closed)";
+  online, "It may be restarting; try again in a minute."
+- Snapshots (Jason: "Do both"): this browser keeps a copy of the campaign every 15 minutes and after each Milestone
+  (*and at End Session*). The last 24 timed ones are kept; Milestone ones are kept for the session. Settings has
+  "Restore a snapshot" (*restoring takes a snapshot of right now first, so it can be undone*). *Kept in IndexedDB,
+  not localStorage (room for 24 copies).
+- Backup reminder (Jason: "only do backup reminders every 4 hours"): "Save a backup file?" with a one-click save
+  every 4 hours of hosting (counted from the last file saved). *Not shown over the GM Menu during a fight.
+- End Session (Jason: "Just do A"): a button beside Begin Session. It pauses the play clock, clears auto-delete
+  files from everyone's inbox, then offers "Save backup file". *Locked during a fight, like the clock's other buttons.
+- GM files (call notes): pictures (PNG, JPG, WEBP, GIF) and PDFs only, up to 10 MB, sent from the Inbox tab to
+  everyone or one player. Each send is "Auto-delete at End Session" (selected by default) or "📌 Pin". Text
+  messages are never auto-deleted. Files live on the server only while it runs. On a phone a PDF opens in the
+  phone's own viewer. *No popup for a file: it waits in the inbox (unread dot). *Sending files is locked during a fight.
+- Shared whiteboard (call notes): tapping a picture in the inbox opens it as a board. Everyone looking at it draws
+  freehand, live, in their ATB color; the GM draws in white. One pen size. Drawings fade after 25 s; the GM can
+  turn fading off (and back on). Only the GM has "Clear drawings". Each picture is its own board; reopening it
+  shows the drawings that haven't faded. Basic pinch-zoom (*mouse wheel on a computer, plus "Reset zoom"*).
+- Explore Features → Animations: 72 more preview buttons (weapons, explosives, map callouts, roll reveals, result
+  text, Victory / Game Over, unlock cards, Something new!, the vending machine, the drone delivery). Previews
+  leave nothing behind (no inbox notes or "seen" marks). *Left out: the first-run tour (needs a player's
+  character), animations that only exist inside Cart Mart / Black Market, and ones tied to live fight state.

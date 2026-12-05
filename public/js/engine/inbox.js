@@ -13,7 +13,18 @@ export const INBOX_KINDS = ["message", "self-check", "request", "drop"];
 
 const str = (v, n) => String(v ?? "").slice(0, n);
 
-export function inboxEntry({ kind = "message", from, fromName = "", to, toName = "", text = "", request = null, check = null, drop = null, unread }) {
+// Pictures and PDFs the GM sends through the inbox (Jason, 2026-12-04: "images and PDFs", no video or
+// audio), up to 10 MB, kept by the server while it runs. keep: "pin" stays; "auto" (the default) leaves
+// everyone's inbox at End Session.
+export const FILE_MAX = 10 * 1024 * 1024;
+export const FILE_TYPES = { "image/png": "image", "image/jpeg": "image", "image/webp": "image", "image/gif": "image", "application/pdf": "pdf" };
+export const fileKind = (type) => FILE_TYPES[String(type || "").toLowerCase()] || "";
+export function cleanFile(f) {
+  if (!f || typeof f !== "object" || !/^[a-zA-Z0-9_-]{6,40}$/.test(String(f.id || ""))) return null;
+  return { id: String(f.id), name: str(f.name, 80), kind: f.kind === "pdf" ? "pdf" : "image", keep: f.keep === "pin" ? "pin" : "auto" };
+}
+
+export function inboxEntry({ kind = "message", from, fromName = "", to, toName = "", text = "", request = null, check = null, drop = null, file = null, unread }) {
   const e = {
     id: `ib-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
     at: Date.now(),
@@ -28,6 +39,8 @@ export function inboxEntry({ kind = "message", from, fromName = "", to, toName =
   // A Black Market order (engine/blackmarket.js): stage "schedule" (the GM
   // sets the drop) → "done"; stage "receive" (the player was told) → "done".
   if (drop) e.drop = { playerId: str(drop.playerId, 60), orderId: str(drop.orderId, 40), item: str(drop.item, 60), stage: ["schedule", "receive", "done"].includes(drop.stage) ? drop.stage : "done", ...(drop.time ? { time: str(drop.time, 60), place: str(drop.place, 120), minutes: Number(drop.minutes) || 0 } : {}) };
+  const f = cleanFile(file);
+  if (f) e.file = f;
   if (check) e.check = { attr: str(check.attr, 4), skill: str(check.skill, 40), total: Number(check.total) || 0, results: Array.isArray(check.results) ? check.results.slice(0, 12).map(Number) : [], ...(check.unchecked ? { unchecked: true } : {}), ...(check.typed ? { typed: true } : {}) };
   return e;
 }

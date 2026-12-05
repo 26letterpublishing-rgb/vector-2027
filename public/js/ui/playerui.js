@@ -62,8 +62,9 @@ export function saveNote({ key, title, tagline = "", text }) {
 // GM messages that arrive while the character is still being made wait (Jason, 2026-12-04): kept for the
 // home screen, which shows them once creation and the first-run tutorial are done.
 const HELD = "vector.heldMessages";
-export function holdMessage(text) {
-  try { const list = JSON.parse(sessionStorage.getItem(HELD) || "[]"); list.push(String(text)); sessionStorage.setItem(HELD, JSON.stringify(list.slice(-20))); } catch { /* storage blocked */ }
+// msg: the text, or { text, file } (a picture or PDF from the GM).
+export function holdMessage(msg) {
+  try { const list = JSON.parse(sessionStorage.getItem(HELD) || "[]"); list.push(typeof msg === "string" ? msg : { text: String(msg?.text || ""), file: msg?.file || null }); sessionStorage.setItem(HELD, JSON.stringify(list.slice(-20))); } catch { /* storage blocked */ }
 }
 export function takeHeldMessages() {
   try { const list = JSON.parse(sessionStorage.getItem(HELD) || "[]"); sessionStorage.removeItem(HELD); return Array.isArray(list) ? list : []; } catch { return []; }
@@ -76,12 +77,16 @@ const messagesKey = (room) => `vector.messages.${room}`;
 export function loadMessages(room) {
   try { return JSON.parse(localStorage.getItem(messagesKey(room)) || "[]"); } catch { return []; }
 }
-export function saveMessage(room, { from, text }) {
+export function saveMessage(room, { from, text, file = null }) {
   try {
     const list = loadMessages(room);
-    list.push({ from, text: String(text).slice(0, 400), at: new Date().toISOString(), unread: from !== "me" });
+    list.push({ from, text: String(text || "").slice(0, 400), at: new Date().toISOString(), unread: from !== "me", ...(file ? { file } : {}) });
     localStorage.setItem(messagesKey(room), JSON.stringify(list.slice(-100)));
   } catch { /* storage may be blocked */ }
+}
+// End Session: pictures and PDFs the GM sent as "auto-delete" leave the inbox (pinned ones stay).
+export function clearAutoFiles(room) {
+  try { localStorage.setItem(messagesKey(room), JSON.stringify(loadMessages(room).filter((m) => m.file?.keep !== "auto"))); } catch { /* ignore */ }
 }
 export function markMessagesRead(room) {
   try { localStorage.setItem(messagesKey(room), JSON.stringify(loadMessages(room).map((m) => ({ ...m, unread: false })))); } catch { /* ignore */ }

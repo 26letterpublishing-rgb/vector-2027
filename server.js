@@ -38,6 +38,53 @@ const rooms = new Map();
 const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ"; // no I or O (they look like 1 and 0)
 const MAX_BODY = 256 * 1024;
 const ROOM_IDLE_MS = 12 * 60 * 60 * 1000;
+// Pictures and PDFs the GM sends through the inbox (2026-12-04). Kept in memory while the server runs.
+const FILE_MAX = 10 * 1024 * 1024;
+const ROOM_FILES_MAX = 120 * 1024 * 1024; // the oldest go first past this
+const FILE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf"]);
+// The shared whiteboard on a picture: strokes live here, pushed to everyone looking at it.
+const BOARD_FADE_MS = 25 * 1000;
+const BOARD_STROKES_MAX = 600;
+const BOARD_POINTS_MAX = 3000;
+
+// Too big: the rest is read and dropped, so the browser still gets the "over 10 MB" answer.
+function readRaw(request, max) {
+  return new Promise((resolveBody, reject) => {
+    let size = 0;
+    const chunks = [];
+    request.on("data", (chunk) => {
+      size += chunk.length;
+      if (size <= max) chunks.push(chunk);
+      else chunks.length = 0;
+    });
+    request.on("end", () => (size > max ? reject(new Error("too large")) : resolveBody(Buffer.concat(chunks))));
+    request.on("error", reject);
+  });
+}
+
+function board(room, id) {
+  if (!room.files?.has(id) || room.files.get(id).type === "application/pdf") return null;
+  room.boards ||= new Map();
+  if (!room.boards.has(id)) room.boards.set(id, { strokes: new Map(), fade: true, streams: new Set() });
+  return room.boards.get(id);
+}
+function boardStrokes(b) {
+  const now = Date.now();
+  if (b.fade) for (const [sid, s] of b.strokes) if (now - s.at > BOARD_FADE_MS) b.strokes.delete(sid);
+  return [...b.strokes.values()].map((s) => ({ sid: s.sid, color: s.color, pts: s.pts, age: now - s.at }));
+}
+function boardSend(b, message) { for (const s of b.streams) send(s, message); }
+function dropFiles(room, ids) {
+  for (const id of ids) {
+    room.files?.delete(id);
+    const b = room.boards?.get(id);
+    if (b) { boardSend(b, { type: "gone" }); for (const s of b.streams) s.end(); room.boards.delete(id); }
+  }
+}
+const cleanPts = (pts) => (Array.isArray(pts) ? pts : []).slice(0, 200)
+  .map((p) => [Number(p?.[0]), Number(p?.[1])])
+  .filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y) && x >= -0.1 && x <= 1.1 && y >= -0.1 && y <= 1.1)
+  .map(([x, y]) => [Math.round(x * 10000) / 10000, Math.round(y * 10000) / 10000]);
 
 function newCode() {
   for (;;) {
@@ -126,6 +173,51 @@ async function handleApi(request, response, url) {
 
   if (action === "check" && request.method === "GET") return json(response, 200, { ok: true, gm: Boolean(room.gm) });
 
+  // A file the GM sent: GET /api/room/CODE/file/ID (the id is the key: long and random).
+  if (action === "file" && request.method === "GET") {
+    const f = room.files?.get(String(parts[4] || ""));
+    if (!f) return json(response, 404, { error: "That file is no longer on the server." });
+    response.writeHead(200, {
+      "Content-Type": f.type,
+      "Content-Length": f.buf.length,
+      "Content-Disposition": `inline; filename="${f.name.replace(/[^\w .()-]/g, "_") || "file"}"`,
+      "Cache-Control": "private, max-age=86400",
+    });
+    return response.end(f.buf);
+  }
+  // The GM uploads one: POST /api/room/CODE/file?token=…&name=…, the raw bytes as the body.
+  if (action === "file" && request.method === "POST") {
+    if (url.searchParams.get("token") !== room.gmToken) return json(response, 403, { error: "Wrong GM token." });
+    const type = String(request.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+    if (!FILE_TYPES.has(type)) return json(response, 415, { error: "Only pictures (PNG, JPG, WEBP, GIF) and PDFs can be sent." });
+    if (Number(request.headers["content-length"]) > FILE_MAX * 2) { response.setHeader("Connection", "close"); return json(response, 413, { error: "That file is over 10 MB." }); }
+    let buf;
+    try { buf = await readRaw(request, FILE_MAX); } catch { return json(response, 413, { error: "That file is over 10 MB." }); }
+    if (!buf.length) return json(response, 400, { error: "That file is empty." });
+    room.files ||= new Map();
+    const id = randomBytes(12).toString("hex");
+    room.files.set(id, { type, name: String(url.searchParams.get("name") || "").slice(0, 80), buf, at: Date.now() });
+    let total = 0;
+    const newestFirst = [...room.files.entries()].reverse();
+    const old = [];
+    for (const [fid, f] of newestFirst) { total += f.buf.length; if (total > ROOM_FILES_MAX) old.push(fid); }
+    dropFiles(room, old);
+    return json(response, 200, { id });
+  }
+
+  // The whiteboard's live strokes: GET /api/room/CODE/board/ID?player=…|token=… (its own stream).
+  if (action === "board" && request.method === "GET") {
+    const b = board(room, String(parts[4] || ""));
+    if (!b) return json(response, 404, { error: "That picture is no longer on the server." });
+    const token = url.searchParams.get("token");
+    if (token ? token !== room.gmToken : !room.players.has(String(url.searchParams.get("player") || ""))) return json(response, 403, { error: "Join the room first." });
+    openStream(request, response);
+    b.streams.add(response);
+    send(response, { type: "state", strokes: boardStrokes(b), fade: b.fade, fadeMs: BOARD_FADE_MS });
+    request.on("close", () => b.streams.delete(response));
+    return;
+  }
+
   // Live stream for the GM (token) or a player (player id + name).
   if (action === "stream" && request.method === "GET") {
     const token = url.searchParams.get("token");
@@ -175,6 +267,46 @@ async function handleApi(request, response, url) {
     body = await readBody(request);
   } catch {
     return json(response, 400, { error: "Bad message." });
+  }
+
+  // Whiteboard: body { board, token | player, op: "seg" (sid, color, pts, done) | "clear" | "fade" (on) }.
+  if (action === "board") {
+    const b = board(room, String(body.board || ""));
+    if (!b) return json(response, 404, { error: "That picture is no longer on the server." });
+    const gm = body.token != null && body.token === room.gmToken;
+    if (!gm && !room.players.has(String(body.player || ""))) return json(response, 403, { error: "Join the room first." });
+    if (body.op === "seg") {
+      const sid = String(body.sid || "").slice(0, 40);
+      const color = /^#[0-9a-fA-F]{6}$/.test(body.color) ? body.color : "#ffffff";
+      const pts = cleanPts(body.pts);
+      if (!sid || !pts.length) return json(response, 200, { ok: true });
+      let s = b.strokes.get(sid);
+      if (!s) {
+        s = { sid, color, pts: [] };
+        b.strokes.set(sid, s);
+        if (b.strokes.size > BOARD_STROKES_MAX) b.strokes.delete(b.strokes.keys().next().value);
+      }
+      if (s.pts.length >= BOARD_POINTS_MAX) return json(response, 200, { ok: true });
+      s.pts.push(...pts);
+      s.at = Date.now();
+      boardSend(b, { type: "seg", sid, color: s.color, pts });
+    } else if (gm && body.op === "clear") {
+      b.strokes.clear();
+      boardSend(b, { type: "clear" });
+    } else if (gm && body.op === "fade") {
+      b.fade = Boolean(body.on);
+      // Turning fading back on: what's on the board now starts its 25 s from here.
+      if (b.fade) for (const s of b.strokes.values()) s.at = Date.now();
+      boardSend(b, { type: "fade", on: b.fade });
+    }
+    return json(response, 200, { ok: true });
+  }
+
+  // The GM's End Session clears auto-delete files. body: { token, ids }
+  if (action === "file-delete") {
+    if (body.token !== room.gmToken) return json(response, 403, { error: "Wrong GM token." });
+    dropFiles(room, [].concat(body.ids || []).map(String));
+    return json(response, 200, { ok: true });
   }
 
   // GM -> players. body: { token, to?: playerId | playerId[], message }

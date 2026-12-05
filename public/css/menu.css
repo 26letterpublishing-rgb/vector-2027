@@ -563,3 +563,4 @@ body.reduced .bs-all:not([open]) summary .bs-all-text { animation: none; }
 .roster-hp .heal-row input { width: 4.2em; padding: 5px 6px; border-radius: 6px; border: 1px solid var(--border); background: rgba(8, 18, 12, .9); color: var(--text); }
 .roster-hp.deceased b { color: #ff5fa2; letter-spacing: .12em; }
 .roster-card.deceased .who { opacity: .55; filter: grayscale(1); }
+.su-load { margin-top: 22px; padding-top: 6px; border-top: 1px dashed var(--border); } /* Load a saved campaign (2026-12-04) */

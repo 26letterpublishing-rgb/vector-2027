@@ -14,7 +14,8 @@ import { sheetHTML, spriteHTML } from "./ui/sheetview.js";
 import { escapeHtml } from "./ui/history.js";
 import { startAttributeTinting, ATTRIBUTE_COLORS } from "./ui/attrcolors.js";
 import { markTerms, bindTerms, termNotesFor } from "./ui/glossary.js";
-import { gmTabBarHTML, gmTabHTML, bindGmTools, loadRequestHTML } from "./gmtools.js";
+import { gmTabBarHTML, gmTabHTML, bindGmTools, loadRequestHTML, gmState, offerBackup } from "./gmtools.js";
+import { takeSnapshot, SNAP_EVERY_MS, BACKUP_EVERY_MS, lastBackup } from "./ui/snapshots.js";
 import { pickCharacterFile } from "./ui/printsheet.js";
 import { clockMs, isRunning, formatPlayTime, formatGameDate, gameDate, MONTHS } from "./engine/playclock.js";
 import { buildEncounter } from "./engine/npcs.js";
@@ -354,21 +355,49 @@ async function join(code, name, { fresh = false, remember = true } = {}) {
     onLoadDone: (msg) => { if (!msg.ok) { ui.message = msg.text; render(); } },
     ...popups,
     // A GM message mid-creation waits for the home screen, after the tutorial (Jason, 2026-12-04)
-    onMessage: (text) => (ui.guest?.character ? popups.onMessage(text) : holdMessage(text)),
+    // A picture or PDF goes straight to the inbox, no popup (Jason, 2026-12-04).
+    onMessage: (text, msg) => (msg?.file ? holdMessage({ text, file: msg.file }) : ui.guest?.character ? popups.onMessage(text) : holdMessage(text)),
   });
   ui.guest.connect();
   go("player");
 }
 
+// Save failsafes (Jason, 2026-12-04): a snapshot of the campaign every 15 minutes (Milestones take one
+// too, above), and a "Save a backup file?" reminder every 4 hours of hosting.
+const failsafe = { code: "", snapAt: 0, since: 0 };
+setInterval(() => {
+  const h = ui.host;
+  if (!h?.code) return;
+  const now = Date.now();
+  if (failsafe.code !== h.code) Object.assign(failsafe, { code: h.code, snapAt: now, since: now });
+  if (now - failsafe.snapAt >= SNAP_EVERY_MS) {
+    failsafe.snapAt = now;
+    takeSnapshot(h, "timed").then(() => { gmState(ui).snaps = null; });
+  }
+  // Not over a running fight (the GM Menu inside it), and not on top of another dialog.
+  if (!ui.embedded && ui.screen === "gm" && now - Math.max(lastBackup(h.code), failsafe.since) >= BACKUP_EVERY_MS && !document.querySelector(".modal-layer")) {
+    failsafe.since = now;
+    offerBackup(ui, { kicker: "4 hours of hosting", title: "Save a backup file?", text: "Your campaign saves to this browser as you play. A file is an extra copy in case this computer has a problem." });
+  }
+}, 30 * 1000);
+
 // --------------------------------------------------------------- GM -----
 async function hostGame({ reopenCode = null } = {}) {
   ui.host?.close();
   ui.host = new LobbyHost({ onChange: () => { if (ui.screen === "gm") render(); } });
-  try {
-    await ui.host.open({ reopenCode });
-    go("gm");
-  } catch (error) {
-    go("title", `Couldn't create a room: ${error.message}`);
+  ui.host.onMilestone = () => takeSnapshot(ui.host, "milestone").then(() => { gmState(ui).snaps = null; });
+  // No answer from the server: keep quietly trying for about 30 seconds (it may be waking up or restarting)
+  const started = Date.now();
+  for (;;) {
+    try {
+      await ui.host.open({ reopenCode });
+      go("gm");
+      return;
+    } catch (error) {
+      if (error.offline && Date.now() - started < 30000) { go("title", "Connecting to the server…"); await new Promise((r) => setTimeout(r, 3000)); continue; }
+      go("title", error.offline ? error.message : `Couldn't create a room: ${error.message}`);
+      return;
+    }
   }
 }
 
@@ -415,7 +444,8 @@ function gmHTML() {
 // GM Menu' ... when the GM clicks the Encounter tab it returns them to the
 // combat interface"). Things that would clash with the fight wait for its end.
 const FIGHT_LOCKED = [
-  ["[data-clock-begin], [data-clock-toggle], [data-pass-time], [data-pass-quick]", "The play clock runs from the fight screen. Change it after the fight."],
+  ["[data-clock-begin], [data-clock-toggle], [data-clock-end], [data-pass-time], [data-pass-quick]", "The play clock runs from the fight screen. Change it after the fight."],
+  ["[data-ib-attach]", "Send pictures and PDFs after the fight."],
   ["[data-enc-start]", "A fight is already running."],
   ["[data-campaign-load]", "Load a campaign after the fight."],
   ['[data-go="close-room"], [data-go="title"], [data-go="take-over"]', "Leave the room from the fight screen (End Combat, then Back to lobby)."],
@@ -426,6 +456,7 @@ function startEmbedded() {
   document.body.classList.add("embedded");
   ui.embedded = true;
   ui.host = new LobbyHost({ onChange: () => { if (ui.screen === "gm") render(); } });
+  ui.host.onMilestone = () => takeSnapshot(ui.host, "milestone").then(() => { gmState(ui).snaps = null; });
   if (!ui.host.attachEmbedded()) { document.body.innerHTML = "<p style='padding:20px'>No room to show.</p>"; return; }
   // Open on the Party tab (the Encounter tab is the way back to the fight).
   if ((sessionStorage.getItem("vector.gmTab") || "party") === "encounter") sessionStorage.setItem("vector.gmTab", "party");
@@ -468,6 +499,7 @@ function playClockBarHTML(h) {
     <span class="pc-status">${status}</span>
     ${k.session ? `<button class="mini-btn" type="button" data-clock-toggle>${running ? "⏸ Pause" : "▶ Resume"}</button>` : ""}
     <button class="mini-btn go" type="button" data-clock-begin>Begin Session ${k.session + 1}</button>
+    ${k.session ? `<button class="mini-btn" type="button" data-clock-end>End Session ${k.session}</button>` : ""}
   </div>`;
 }
 setInterval(() => {

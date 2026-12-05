@@ -12,6 +12,7 @@ import { isPromptOpen } from "../ui/rollprompt.js";
 import { sound } from "../ui/sound.js";
 import { music } from "../ui/music.js";
 import { $, app, combat, damageShow, guest, lobbyClient, map, ring } from "../main.js";
+import { openBoard, fileChipHTML } from "../ui/whiteboard.js";
 import { startTutorial } from "./tutorial.js";
 import { hpThreshold } from "../engine/rules.js";
 import { markIconSVG } from "../ui/rings.js";
@@ -388,7 +389,7 @@ export function renderInbox() {
   const box = $("inboxMessages");
   if (box) {
     box.innerHTML = room ? `<div class="inbox-head">Messages with the GM</div>
-      <div class="inbox-thread">${messages.length ? messages.slice(-30).map((m) => `<div class="inbox-msg ${m.from === "me" ? "mine" : "theirs"} ${m.unread ? "unread" : ""}"><small>${m.from === "me" ? "You" : "GM"}</small>${escapeHtml(m.text)}</div>`).join("") : `<small>No messages yet.</small>`}</div>
+      <div class="inbox-thread">${messages.length ? messages.slice(-30).map((m) => `<div class="inbox-msg ${m.from === "me" ? "mine" : "theirs"} ${m.unread ? "unread" : ""}"><small>${m.from === "me" ? "You" : "GM"}</small>${escapeHtml(m.text)}${m.file ? `<div>${fileChipHTML(room, m.file)}</div>` : ""}</div>`).join("") : `<small>No messages yet.</small>`}</div>
       <form class="inbox-compose" data-inbox-send><textarea rows="2" maxlength="400" placeholder="Write to the GM…" aria-label="Message to the GM"></textarea><button type="submit" class="chip-btn go">Send</button></form>` : "";
     const form = box.querySelector("[data-inbox-send]");
     form?.addEventListener("submit", (e) => {
@@ -400,6 +401,10 @@ export function renderInbox() {
       lobbyClient.messageGm(text).then(() => { saveMessage(room, { from: "me", text }); renderInbox(); })
         .catch(() => { area.disabled = false; showNotice("Not sent", "The GM's computer isn't reachable right now. Try again in a moment.", "#ff3fa4"); });
     });
+    // A picture opens the shared whiteboard, drawn on in this character's ATB color.
+    box.querySelectorAll("[data-open-board]").forEach((b) => b.addEventListener("click", () => {
+      openBoard({ code: room, file: { id: b.dataset.openBoard, name: b.dataset.boardName }, color: lobbyClient?.character?.color || "#4ade80", auth: { player: lobbyClient.playerId } });
+    }));
     const thread = box.querySelector(".inbox-thread");
     if (thread) thread.scrollTop = thread.scrollHeight;
   }

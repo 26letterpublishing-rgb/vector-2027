@@ -17,6 +17,10 @@ import { music } from "./ui/music.js";
 import { gmAudio, setGmAudio } from "./ui/audioprefs.js";
 import { openPrintSheet, downloadCharacter, pickCharacterFile, downloadJSON, pickJSONFile } from "./ui/printsheet.js";
 import { campaignFile, campaignFileName, readCampaignFile } from "./engine/campaignfile.js";
+import { openModal } from "./ui/playerui.js";
+import { openBoard, fileChipHTML } from "./ui/whiteboard.js";
+import { FILE_MAX, fileKind } from "./engine/inbox.js";
+import { listSnapshots, restoreSnapshot, takeSnapshot, markBackup } from "./ui/snapshots.js";
 import { scriptHTML, bindScript, quickCheckHTML, bindQuickCheck } from "./gmstory.js";
 import { defaultDifficulty } from "./engine/story.js";
 import { clockMs, formatPlayTime, cleanStartDate, formatGameDate, gameDate } from "./engine/playclock.js";
@@ -154,6 +158,7 @@ function settingsHTML(ui) {
       <div class="roster-actions"><button class="menu-btn primary small" type="button" data-campaign-save>Save campaign to file</button><button class="menu-btn small" type="button" data-campaign-load>Load campaign from file…</button></div>
       <small class="fine">Loading replaces this room's party, play clock and Milestones with the file's. Players get their characters back when they join this room from the same device.</small>
     </section>
+    ${snapshotsHTML(g)}
     ${fightMusicHTML()}
     <section class="tool-card"><h2>Interface sounds</h2>
       <p class="fine">A quiet tick when you change tabs and a soft click on other buttons, on this computer.</p>
@@ -331,8 +336,8 @@ function inboxHTML(ui, g) {
   const fresh = (e) => e.unread || g.freshInbox?.has(e.id);
   const row = (e) => {
     const who = e.from === "gm" ? `You → ${escapeHtml(e.toName || "Everyone")}` : `${escapeHtml(e.fromName)}`;
-    let body = e.text ? `<p>${escapeHtml(e.text)}</p>` : "";
-    let tag = "message";
+    let body = (e.text ? `<p>${escapeHtml(e.text)}</p>` : "") + (e.file ? `<div>${fileChipHTML(h.code, e.file, { gm: true })}</div>` : "");
+    let tag = e.file ? (e.file.kind === "pdf" ? "pdf" : "picture") : "message";
     if (e.kind === "self-check" && e.check) {
       tag = "self-check";
       body = `<p>Rolled <b>${e.check.attr} + ${escapeHtml(e.check.skill)}</b>: <b class="roll-total">${e.check.total}</b> <small>${e.check.typed ? "(typed by the player)" : `(dice ${e.check.results.join(", ")})`}</small>${e.check.unchecked ? ` <small title="The dice didn't match what your screen expected">(unverified)</small>` : ""}</p>${e.text && e.text !== "Self-check" ? `<p>${escapeHtml(e.text)}</p>` : ""}`;
@@ -368,6 +373,13 @@ function inboxHTML(ui, g) {
         <select data-ib="to" aria-label="Send to">${recipientOptions(ui)}</select>
         <textarea data-ib="text" data-keep="inbox-text" rows="2" maxlength="400" placeholder="Write a message…" aria-label="Message"></textarea>
         <button type="button" class="menu-btn primary" data-inbox-send ${noParty ? "disabled" : ""}>Send</button>
+      </div>
+      <div class="inbox-file-row">
+        <button type="button" class="mini-btn" data-ib-attach>📎 Attach a picture or PDF</button>
+        ${g.attach ? `<span class="file-name">${g.attach.kind === "pdf" ? "📄" : "🖼"} ${escapeHtml(g.attach.name)}</span>
+          <span class="inbox-keep" role="radiogroup" aria-label="Keep the file?"><label><input type="radio" name="ib-keep" value="auto" ${g.attachKeep !== "pin" ? "checked" : ""}> Auto-delete at End Session</label><label><input type="radio" name="ib-keep" value="pin" ${g.attachKeep === "pin" ? "checked" : ""}> 📌 Pin</label></span>
+          <button type="button" class="mini-btn" data-ib-detach aria-label="Remove the attachment">✕</button>` : `<small class="fine">Up to 10 MB. Pictures open as a shared whiteboard everyone can draw on.</small>`}
+        <input type="file" data-ib-file accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" hidden>
       </div>
       <div class="inbox-list">${list.length ? list.map(row).join("") : `<div class="empty">Nothing yet. When a player writes to you or rolls a self-check, it shows up here.</div>`}</div>
       ${list.length ? `<button type="button" class="mini-btn" data-inbox-clear>Clear inbox</button>` : ""}
@@ -445,6 +457,74 @@ function promptHTML(ui) {
   </div>`;
 }
 
+// Snapshots (ui/snapshots.js): automatic copies of the campaign in this browser.
+const snapReason = { timed: "every 15 min", milestone: "after a Milestone", end: "End Session" };
+function snapshotsHTML(g) {
+  const list = g.snaps;
+  const rows = !list ? `<div class="empty">Loading…</div>`
+    : list.length ? list.map((s) => `<div class="snap-row"><span><b>${new Date(s.at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}</b><small>${snapReason[s.reason] || s.reason} · Session ${s.session} · ${s.milestones} Milestone${s.milestones === 1 ? "" : "s"} · ${s.party} character${s.party === 1 ? "" : "s"}</small></span><button class="mini-btn" type="button" data-snap-restore="${escapeHtml(s.id)}">Restore</button></div>`).join("")
+      : `<div class="empty">None yet. The first is taken 15 minutes after you start hosting.</div>`;
+  return `<section class="tool-card"><h2>Restore a snapshot <span class="count">${list?.length || 0}</span></h2>
+      <p class="fine">This browser keeps a copy of the campaign every 15 minutes and after each Milestone, in case something goes wrong. Restoring one puts the campaign back the way it was then.</p>
+      <div class="snap-rows">${rows}</div>
+    </section>`;
+}
+
+// Save the whole campaign to a file. Returns the file, or null if it wasn't saved.
+async function saveCampaignNow(ui) {
+  const g = gmState(ui);
+  const h = ui.host;
+  const file = campaignFile(h.campaignData({ npcs: g.npcs, commandWindowBonus: cwBonus() }));
+  const ok = await downloadJSON(campaignFileName(h.code), JSON.stringify(file, null, 2), "Vector campaign");
+  if (!ok) return null;
+  markBackup(h.code);
+  return file;
+}
+
+// "Save a backup file?" with a one-click save (End Session, and every 4 hours of hosting). The button is
+// in the page, so the download comes straight from the GM's click.
+export function offerBackup(ui, { kicker = "backup", title = "Save a backup file?", text = "" } = {}) {
+  const { layer, close } = openModal(`
+    <div class="confirm-card pop-in" role="dialog" aria-label="${escapeHtml(title)}">
+      <div class="kicker">${escapeHtml(kicker)}</div>
+      <h2>${escapeHtml(title)}</h2>
+      ${text ? `<p>${escapeHtml(text)}</p>` : ""}
+      <div class="fine">One file with the whole campaign: the party, the play clock, Milestones, NPCs. Keep it somewhere safe.</div>
+      <div class="confirm-actions">
+        <button class="menu-btn" data-answer="no" type="button">Not now</button>
+        <button class="menu-btn primary" data-answer="yes" type="button">Save backup file</button>
+      </div>
+    </div>`);
+  layer.querySelector('[data-answer="no"]').addEventListener("click", close);
+  const yes = layer.querySelector('[data-answer="yes"]');
+  yes.addEventListener("click", async () => { yes.disabled = true; await saveCampaignNow(ui); close(); });
+  yes.focus();
+  return close;
+}
+
+// Load a campaign file into this room: the Settings tab, and the first campaign setup screen
+// (Jason, 2026-12-04). say(text) shows the result. Returns true once loaded.
+export async function loadCampaignFromFile(ui, say) {
+  const g = gmState(ui);
+  const h = ui.host;
+  const picked = await pickJSONFile(20 * 1024 * 1024, "That file is too big to be a Vector campaign.");
+  if (picked == null) return false;
+  if (typeof picked === "object") { say(picked.error); return false; }
+  const read = readCampaignFile(picked);
+  if (!read.ok) { say(read.error); return false; }
+  const c = read.campaign;
+  const names = Object.values(c.party).map((x) => x.name);
+  const now = Object.values(h.characters).map((x) => x.name);
+  const when = c.savedAt ? new Date(c.savedAt).toLocaleString() : "an unknown date";
+  const replaces = now.length || h.setup ? `\n\nThis REPLACES this room's party${now.length ? ` (${now.join(", ")})` : ""}, play clock and Milestones. Save the current campaign first if you want to keep it.` : "";
+  if (!confirm(`Load the campaign saved ${when}?\n\nParty: ${names.join(", ") || "nobody"}\nSession ${c.clock.session} · ${c.milestones} Milestones${c.npcs ? ` · ${c.npcs.length} NPCs` : ""}${replaces}`)) return false;
+  h.loadCampaign(c);
+  if (c.npcs) { g.npcs = c.npcs; saveNpcs(g.npcs); }
+  try { localStorage.setItem(CW_BONUS_KEY, String(c.commandWindowBonus)); } catch { /* storage may be blocked */ }
+  say(`Campaign loaded: ${names.length} character${names.length === 1 ? "" : "s"}, Session ${c.clock.session}.${read.skipped.length ? ` Couldn't read: ${read.skipped.join(", ")}.` : ""}`);
+  return true;
+}
+
 // ---------------------------------------------------------------- events ---
 export function bindGmTools(root, ui, { render, startEncounter }) {
   const g = gmState(ui);
@@ -472,6 +552,31 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
   };
   root.querySelector("[data-clock-begin]")?.addEventListener("click", beginSessionNow);
   root.querySelector("[data-clock-toggle]")?.addEventListener("click", () => { h.toggleClock(); keepScroll(); });
+  // End Session (Jason, 2026-12-04): pause the clock, clear auto-delete files, offer a backup file.
+  root.querySelector("[data-clock-end]")?.addEventListener("click", () => {
+    if (!confirm(`End Session ${h.clock.session}? The play clock pauses, and pictures and PDFs set to auto-delete leave everyone's inbox.`)) return;
+    const removed = h.endSession();
+    takeSnapshot(h, "end");
+    g.snaps = null;
+    say(`Session ${h.clock.session} ended. The play clock is paused.${removed ? ` ${removed} auto-delete file${removed === 1 ? "" : "s"} cleared.` : ""}`);
+    offerBackup(ui, { kicker: "session ended", title: "Save a backup file?" });
+  });
+  // Settings: snapshots
+  if (g.tab === "settings" && !g.snaps && !g.snapsLoading) {
+    g.snapsLoading = true;
+    listSnapshots(h.code).catch(() => []).then((list) => { g.snaps = list; g.snapsLoading = false; if (g.tab === "settings") render(); });
+  }
+  root.querySelectorAll("[data-snap-restore]").forEach((b) => b.addEventListener("click", async () => {
+    const s = g.snaps?.find((x) => x.id === b.dataset.snapRestore);
+    if (!s || !confirm(`Restore the snapshot from ${new Date(s.at).toLocaleString()}?
+
+Session ${s.session} · ${s.milestones} Milestones · ${s.party} characters
+
+The campaign goes back to how it was then. Anything since is lost (a snapshot of right now is taken first, so you can undo this).`)) return;
+    await takeSnapshot(h, "timed");
+    if (await restoreSnapshot(s.id)) location.reload();
+    else say("Couldn't restore that snapshot.");
+  }));
   const pass = (ms, label) => { h.passTime(ms, label); say(`${label} passed. Play time ${formatPlayTime(clockMs(h.clock))}.`); };
   root.querySelector("[data-pass-time]")?.addEventListener("click", () => {
     const n = Math.max(1, Math.min(9999, Math.floor(Number(root.querySelector('[data-pass="amount"]').value) || 1)));
@@ -483,26 +588,10 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
 
   // Settings: the campaign file
   root.querySelector("[data-campaign-save]")?.addEventListener("click", async () => {
-    const file = campaignFile(h.campaignData({ npcs: g.npcs, commandWindowBonus: cwBonus() }));
-    const ok = await downloadJSON(campaignFileName(h.code), JSON.stringify(file, null, 2), "Vector campaign");
-    if (ok) say(`Campaign saved: ${Object.keys(file.party).length} character${Object.keys(file.party).length === 1 ? "" : "s"}, Session ${file.clock.session}, ${file.milestones} Milestones.`);
+    const file = await saveCampaignNow(ui);
+    if (file) say(`Campaign saved: ${Object.keys(file.party).length} character${Object.keys(file.party).length === 1 ? "" : "s"}, Session ${file.clock.session}, ${file.milestones} Milestones.`);
   });
-  root.querySelector("[data-campaign-load]")?.addEventListener("click", async () => {
-    const picked = await pickJSONFile(20 * 1024 * 1024, "That file is too big to be a Vector campaign.");
-    if (picked == null) return;
-    if (typeof picked === "object") return say(picked.error);
-    const read = readCampaignFile(picked);
-    if (!read.ok) return say(read.error);
-    const c = read.campaign;
-    const names = Object.values(c.party).map((x) => x.name);
-    const now = Object.values(h.characters).map((x) => x.name);
-    const when = c.savedAt ? new Date(c.savedAt).toLocaleString() : "an unknown date";
-    if (!confirm(`Load the campaign saved ${when}?\n\nParty: ${names.join(", ") || "nobody"}\nSession ${c.clock.session} · ${c.milestones} Milestones${c.npcs ? ` · ${c.npcs.length} NPCs` : ""}\n\nThis REPLACES this room's party${now.length ? ` (${now.join(", ")})` : ""}, play clock and Milestones. Save the current campaign first if you want to keep it.`)) return;
-    h.loadCampaign(c);
-    if (c.npcs) { g.npcs = c.npcs; saveNpcs(g.npcs); }
-    try { localStorage.setItem(CW_BONUS_KEY, String(c.commandWindowBonus)); } catch { /* storage may be blocked */ }
-    say(`Campaign loaded: ${names.length} character${names.length === 1 ? "" : "s"}, Session ${c.clock.session}.${read.skipped.length ? ` Couldn't read: ${read.skipped.join(", ")}.` : ""}`);
-  });
+  root.querySelector("[data-campaign-load]")?.addEventListener("click", () => loadCampaignFromFile(ui, say));
 
   // Settings: character files
   const meta =(pid) => ({ player: h.players.find((p) => p.id === pid)?.name || "", room: h.code });
@@ -634,12 +723,35 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
       g.freshInbox = new Set([...(g.freshInbox || []), ...h.inbox.filter((e) => e.unread).map((e) => e.id)]);
       setTimeout(() => h.markInboxRead(), 0);
     }
-    root.querySelector("[data-inbox-send]")?.addEventListener("click", () => {
+    root.querySelector("[data-inbox-send]")?.addEventListener("click", async (ev) => {
       const area = root.querySelector('[data-ib="text"]');
-      const n = h.message(root.querySelector('[data-ib="to"]').value, area.value);
-      if (n) area.value = "";
-      say(n ? "Message sent." : "Type a message first.");
+      const to = root.querySelector('[data-ib="to"]').value;
+      let file = null;
+      if (g.attach) {
+        ev.currentTarget.disabled = true;
+        say("Uploading…");
+        try { file = { ...(await h.uploadFile(g.attach.blob, g.attach.name)), keep: g.attachKeep === "pin" ? "pin" : "auto" }; }
+        catch (error) { say(error.message); return; }
+      }
+      const n = h.message(to, area.value, file);
+      if (n) { area.value = ""; g.attach = null; g.attachKeep = "auto"; }
+      say(n ? (file ? `${file.kind === "pdf" ? "PDF" : "Picture"} sent. It's in their inbox.` : "Message sent.") : file ? "Nobody to send it to yet." : "Type a message first.");
     });
+    // Attachments (Jason, 2026-12-04): pictures and PDFs, pinned or auto-deleted at End Session.
+    root.querySelector("[data-ib-attach]")?.addEventListener("click", () => root.querySelector("[data-ib-file]").click());
+    root.querySelector("[data-ib-file]")?.addEventListener("change", (ev) => {
+      const f = ev.target.files?.[0];
+      if (!f) return;
+      if (!fileKind(f.type)) return say("Only pictures (PNG, JPG, WEBP, GIF) and PDFs can be sent.");
+      if (f.size > FILE_MAX) return say("That file is over 10 MB.");
+      g.attach = { blob: f, name: f.name, kind: fileKind(f.type) };
+      render();
+    });
+    root.querySelectorAll('[name="ib-keep"]').forEach((r) => r.addEventListener("change", () => { g.attachKeep = r.value; }));
+    root.querySelector("[data-ib-detach]")?.addEventListener("click", () => { g.attach = null; render(); });
+    root.querySelectorAll("[data-open-board]").forEach((b) => b.addEventListener("click", () => {
+      openBoard({ code: h.code, file: { id: b.dataset.openBoard, name: b.dataset.boardName }, color: "#ffffff", auth: { token: h.token }, isGm: true });
+    }));
     root.querySelectorAll("[data-inbox-reply]").forEach((b) => b.addEventListener("click", () => {
       const sel = root.querySelector('[data-ib="to"]');
       if ([...sel.options].some((o) => o.value === b.dataset.inboxReply)) sel.value = b.dataset.inboxReply;

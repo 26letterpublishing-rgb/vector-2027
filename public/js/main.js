@@ -50,7 +50,7 @@ import { playRollReveal, revealOn } from "./ui/rollreveal.js";
 import { startingHexes, loadNpcs, buildNpc, buildEncounter } from "./engine/npcs.js";
 import { answerAsGm } from "./net/gmpresence.js";
 import { LobbyGuest } from "./net/lobby.js";
-import { saveNote, takeHeldMessages } from "./ui/playerui.js";
+import { saveNote, takeHeldMessages, clearAutoFiles } from "./ui/playerui.js";
 import { createPlayerPopups, setNoteOwner, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showReverenceCard, showAimingCard, showActionUnlockCard, showMilestoneCard, showTutorial, loadNotes, markNotesRead, saveMessage, markMessagesRead } from "./ui/playerui.js";
 import { attributeOptions, skillOption } from "./engine/advancement.js";
 // Parts of the fight screen in their own files (public/js/fight/).
@@ -2353,7 +2353,10 @@ async function startGuest(name) {
       // The tour can always be replayed from the inbox, from the start (Jason, 2026-12-04)
       saveNote({ key: "tut-intro", title: "Replay tutorial", text: "The tour of your screen: the sheet's tabs, the decision puck, Settings, this inbox, and how dice work." });
       // GM messages sent while this character was being made
-      for (const text of takeHeldMessages()) { saveMessage(roomCode, { from: "gm", text }); app.heldMessages.push(text); renderInbox(); }
+      for (const m of takeHeldMessages()) {
+        if (typeof m === "string") { saveMessage(roomCode, { from: "gm", text: m }); app.heldMessages.push(m); } else saveMessage(roomCode, { from: "gm", text: m.text, file: m.file });
+        renderInbox();
+      }
       if (!app.heldTimer) app.heldTimer = setInterval(() => { if (app.heldMessages.length && !messagesWait()) popups.onMessage(app.heldMessages.shift()); }, 1000);
       // A new character's first visit: the tutorial (Jason, 2026-12-02); the cards wait for it.
       maybeStartTutorial(lobbyClient.character);
@@ -2382,13 +2385,16 @@ async function startGuest(name) {
     ...popups,
     // Messages from the GM are kept in the inbox too.
     onMessage: (text, msg) => {
-      saveMessage(roomCode, { from: "gm", text });
+      saveMessage(roomCode, { from: "gm", text, file: msg?.file || null });
       if ($("inboxPanel").classList.contains("open")) { renderInbox(); markMessagesRead(roomCode); } else renderInbox();
+      // A picture or PDF: no popup, it waits in the inbox (Jason, 2026-12-04).
+      if (msg?.file) return;
       // Not on top of the tutorial or the new character's cards (Jason, 2026-12-04): it waits its turn
       if (messagesWait()) { app.heldMessages.push(text); return; }
       popups.onMessage(text, msg);
     },
     onError: (text) => { app.purchase = null; showNotice("Not this time", text, "#ff3fa4"); },
+    onClearAuto: () => { clearAutoFiles(roomCode); renderInbox(); },
     // A check on a hidden Attribute reveals it: its unlock card comes first,
     // then the check (Jason, 2026-11-30).
     onCheck: (check) => {

@@ -13,7 +13,20 @@ import { showMilestoneCard } from "../ui/playerui.js";
 import { sound } from "../ui/sound.js";
 import { abilitiesHTML } from "./actionstab.js";
 import { renderSheet, sheetUnit } from "./sheet.js";
-import { $, ENCOUNTER, app, combat, damageShow, guest, map, openSheet, playAttackFx } from "../main.js";
+import { $, ENCOUNTER, app, combat, damageShow, guest, map, openSheet, playAttackFx, roller } from "../main.js";
+// The rest of the app's animations (Jason, 2026-12-04: "Many newer animations aren't in it yet").
+import { lottery } from "../engine/abilities.js";
+import { ATTRIBUTES, PRONE_RULES, TACKLE_RULES, WEAPONS } from "../engine/config.js";
+import { checkTotal, dicePoolForRating } from "../engine/dice.js";
+import { INSIGHT_LEVELS } from "../engine/insight.js";
+import { attributeRating, exertionMax } from "../engine/rules.js";
+import { showDroneDelivery } from "../ui/cartmart.js";
+import { music } from "../ui/music.js";
+import { showAimingCard, showAttributeCard, showExertionCard, showInsightCard, showReverenceCard, showTutorial } from "../ui/playerui.js";
+import { resultKind, showResultText } from "../ui/resulttext.js";
+import { playRollReveal } from "../ui/rollreveal.js";
+import { openVendingMachine } from "../ui/vending.js";
+import { checkActionUnlocks, showSomethingNew, thresholdHTML } from "./cards.js";
 export const DAMAGE_PREVIEWS = [
   // Early game: calm and plain (1-20).
   { label: "Tiny", raw: 1, critical: false, multipliers: [] },
@@ -66,8 +79,11 @@ export function animationsHTML(c) {
       <button type="button" class="chip-btn" data-anim-fx="shot-miss">🔫 Gunshot miss</button>
       <button type="button" class="chip-btn" data-anim-fx="reload">Reload sound</button>
       <button type="button" class="chip-btn" data-anim-fx="draw">Draw sound</button>
-    </div><small class="fine">${escapeHtml(others[0].character.name)} attacks ${escapeHtml(c.name)} on the map.</small>`
-    : `<small class="fine">Place the fighters on the map to see attacks.</small>`}`;
+    </div><small class="fine">${escapeHtml(others[0].character.name)} attacks ${escapeHtml(c.name)} on the map.</small>
+    ${MAP_GROUPS.map(([head, keys]) => `<div class="equip-head">${head}</div><div class="anim-values">${keys.map((k) => `<button type="button" class="chip-btn" data-anim-fx="${k}">${MORE_FX[k][0]}</button>`).join("")}</div>`).join("")}`
+    : `<small class="fine">Place the fighters on the map to see attacks.</small>`}
+    ${SHOW_GROUPS.map(([head, keys]) => `<div class="equip-head">${head}</div><div class="anim-values">${keys.map((k) => `<button type="button" class="chip-btn" data-anim-show="${k}">${SHOWS[k][0]}</button>`).join("")}</div>`).join("")}
+    <small class="fine">Cards and popups are previews: nothing is unlocked, saved to an inbox or marked as seen.</small>`;
 }
 export const fmtShort = (v) => (v >= 1e15 ? "1 quadrillion (cap)" : v >= 1e12 ? `${+(v / 1e12).toFixed(2)} trillion` : v >= 1e9 ? `${+(v / 1e9).toFixed(1)} billion` : `${+(v / 1e6).toFixed(1)} million`);
 // A hit of about `amount` with the chosen multipliers: the dice total is
@@ -97,6 +113,7 @@ export function bindAnimations(root) {
     renderSheet();
   }));
   root.querySelectorAll("[data-anim-fx]").forEach((b) => b.addEventListener("click", () => playAnimFx(b.dataset.animFx)));
+  root.querySelectorAll("[data-anim-show]").forEach((b) => b.addEventListener("click", () => { sound.unlock?.(); SHOWS[b.dataset.animShow]?.[1](); }));
   // Level Up Endless (Abilities playtest).
   root.querySelectorAll("[data-endless]").forEach((b) => b.addEventListener("click", () => {
     const what = b.dataset.endless;
@@ -127,6 +144,7 @@ export function playAnimFx(kind) {
   const ev = { attackerId: attacker.id, targetId: target.id, from: { ...attacker.pos }, to: { ...target.pos } };
   if (kind === "reload") return playAttackFx({ type: "reload" });
   if (kind === "draw") return playAttackFx({ type: "draw" });
+  if (MORE_FX[kind]) return MORE_FX[kind][1](ev, attacker, target);
   if (kind.startsWith("punch")) {
     playAttackFx({ type: "swing", ...ev });
     setTimeout(() => {
@@ -172,3 +190,197 @@ export function demoNetwork(c) {
     for (let i = 0; i < 4; i += 1) creditTick(c.network, Math.floor(random() * 6), random);
   }
 }
+
+// ---------- The rest of the app's animations (Jason, 2026-12-04) ----------
+// "Animation test section in Explore Features is out of date. Many newer animations aren't in it yet."
+// Each button plays the real animation with sample data; nothing in the fight changes.
+const flightMs = (sec) => (sec * 1000) / Math.max(0.1, app.clockScale || 1); // same timing as main.js
+function landHit(ev, kind, critical = false) {
+  playAttackFx({ type: "damage", ...ev, kind });
+  map.flash(ev.targetId);
+  if (kind === "gun") sound.bulletHit({ critical }); else sound.hit({ critical });
+}
+const meleeHit = (ev, extra) => { playAttackFx({ type: "swing", ...ev, ...extra }); setTimeout(() => landHit(ev, "punch"), 120); };
+const gunHit = (ev, extra, delay = 230) => { playAttackFx({ type: "shot", ...ev, ...extra }); setTimeout(() => landHit(ev, "gun"), delay); };
+// A rocket (or a thrown grenade): launch, its flight, the boom where it lands.
+function rocketAt(ev, { seconds = 0.6, zigzag = false, reach = 3, flash = false, thrown = false, count = 1 } = {}) {
+  playAttackFx({ type: thrown ? "throw" : "rocket-fire", ...ev });
+  for (let i = 0; i < count; i += 1) {
+    const s = seconds + i * 0.15;
+    playAttackFx({ type: "rocket-flight", ...ev, seconds: s, zigzag });
+    setTimeout(() => playAttackFx({ type: "explosion", at: { ...ev.to }, reach, flash }), flightMs(s));
+  }
+}
+const autoRounds = (id) => WEAPONS[id]?.auto?.rounds || 3;
+// Map animations: [button label, play(ev, attacker, target)].
+const MORE_FX = {
+  katana: ["🗡️ Katana slash", (ev) => meleeHit(ev, { weapon: "katana" })],
+  "laser-sword": ["Mech Laser Sword", (ev) => meleeHit(ev, { weapon: "mech-sword", laser: true })],
+  "shot-shotgun": ["Shotgun", (ev) => gunHit(ev, { weapon: "combat-shotgun" })],
+  "shot-sniper": ["Sniper rifle", (ev) => gunHit(ev, { weapon: "longbow-sniper" })],
+  "shot-rifle": ["Rifle", (ev) => gunHit(ev, { weapon: "hunting-rifle-3006" })],
+  "shot-smg": ["SMG", (ev) => gunHit(ev, { weapon: "compact-pdw" })],
+  "shot-quiet": ["Silenced shot", (ev) => gunHit(ev, { weapon: "officer-9", quiet: true })],
+  burst: ["3-Round Burst", (ev) => gunHit(ev, { weapon: "combat-rifle", burst: true }, 3 * 85 + 150)],
+  "full-auto": ["Full Auto", (ev) => gunHit(ev, { weapon: "sprayer-mini-smg", burst: true }, autoRounds("sprayer-mini-smg") * 85 + 150)],
+  minigun: ["Mech Minigun", (ev) => gunHit(ev, { weapon: "mech-minigun", minigun: true }, 10 * 45 + 150)],
+  rocket: ["🚀 Rocket", (ev) => rocketAt(ev, { weapon: "rocket-launcher" })],
+  "mech-rockets": ["Mech Rockets", (ev) => rocketAt(ev, { zigzag: true, count: 3, reach: 2 })],
+  grenade: ["💣 Grenade", (ev) => rocketAt(ev, { thrown: true, reach: 2 })],
+  flashbang: ["Flashbang", (ev) => rocketAt(ev, { thrown: true, reach: 2, flash: true })],
+  crit: ["💥 Critical burst", (ev, a, t) => {
+    landHit(ev, "punch", true);
+    map.burst(t.pos);
+    const ringEl = $("ring");
+    ringEl.classList.remove("ring-hit"); void ringEl.getBoundingClientRect(); ringEl.classList.add("ring-hit");
+  }],
+  stagger: ["Stagger", (ev, a, t) => playAttackFx({ type: "stagger", unitId: t.id, seconds: 2 })],
+  tackle: ["Tackle", (ev) => { playAttackFx({ type: "swing", ...ev }); setTimeout(() => playAttackFx({ type: "tackled", ...ev, critical: false }), 120); }],
+  // Callouts over a fighter
+  disarmed: ["DISARMED!", (ev, a, t) => playAttackFx({ type: "disarmed", targetId: t.id })],
+  held: ["HELD!", (ev, a, t) => playAttackFx({ type: "detained", holderId: a.id, heldId: t.id })],
+  free: ["FREE!", (ev, a, t) => playAttackFx({ type: "detain-end", heldId: t.id })],
+  guard: ["GUARD UP!", (ev, a, t) => playAttackFx({ type: "guard", unitId: t.id, on: true })],
+  counter: ["COUNTER!", (ev, a, t) => playAttackFx({ type: "counter", unitId: t.id })],
+  jam: ["JAMMED!", (ev, a) => playAttackFx({ type: "jam", unitId: a.id })],
+  fire: ["🔥 ON FIRE", (ev, a, t) => playAttackFx({ type: "fire", unitId: t.id, intensity: 2 })],
+  "fire-out": ["FIRE OUT", (ev, a, t) => playAttackFx({ type: "fire", unitId: t.id, intensity: 0 })],
+  "prone-up": ["UP!", (ev, a, t) => playAttackFx({ type: "prone", unitId: t.id, prone: false })],
+  grab: ["GOT IT!", (ev, a) => playAttackFx({ type: "grab", unitId: a.id })],
+  drop: ["DROPPED IT!", (ev, a) => playAttackFx({ type: "grenade-drop", unitId: a.id })],
+  breach: ["WALL DOWN!", (ev, a, t) => playAttackFx({ type: "breach", at: { ...t.pos } })],
+  carry: ["PICKED UP!", (ev, a) => playAttackFx({ type: "carry", unitId: a.id, carrying: true })],
+  "put-down": ["PUT DOWN", (ev, a) => playAttackFx({ type: "carry", unitId: a.id, carrying: false })],
+  loot: ["LOOTED!", (ev, a) => playAttackFx({ type: "loot", unitId: a.id, items: [{}] })],
+  "mech-in": ["MECH UP!", (ev, a) => playAttackFx({ type: "mech", unitId: a.id, inside: true })],
+  "mech-out": ["OUT!", (ev, a) => playAttackFx({ type: "mech", unitId: a.id, inside: false })],
+  freeze: ["Time freeze sound", () => { playAttackFx({ type: "freeze" }); setTimeout(() => playAttackFx({ type: "freeze-end" }), 1500); }],
+  spring: ["Map spring-in", () => map.springIn()],
+};
+const MAP_GROUPS = [
+  ["Weapons", ["katana", "laser-sword", "shot-shotgun", "shot-sniper", "shot-rifle", "shot-smg", "shot-quiet", "burst", "full-auto", "minigun"]],
+  ["Explosives", ["rocket", "mech-rockets", "grenade", "flashbang"]],
+  ["Hits and moves", ["crit", "stagger", "tackle", "freeze", "spring"]],
+  ["Map callouts", ["disarmed", "held", "free", "guard", "counter", "jam", "fire", "fire-out", "prone-up", "grab", "drop", "breach", "carry", "put-down", "loot", "mech-in", "mech-out"]],
+];
+
+// The cards save inbox notes and "already seen" marks on this device; a preview leaves none behind.
+function noTrace(fn) {
+  let before = null;
+  try { before = new Map(Object.keys(localStorage).map((k) => [k, localStorage.getItem(k)])); } catch { /* storage blocked */ }
+  try { return fn(); } finally {
+    if (before) try {
+      for (const k of Object.keys(localStorage)) if (!before.has(k)) localStorage.removeItem(k);
+      for (const [k, v] of before) if (localStorage.getItem(k) !== v) localStorage.setItem(k, v);
+    } catch { /* storage blocked */ }
+  }
+}
+const previewChar = () => animTarget().character;
+// Hold / Tackle / Prone / Black Market: the real cards (cards.js), from a made-up character that just met
+// that one condition; the queued card is taken here instead of waiting in the player's queue.
+function unlockPreview(which) {
+  const fake = { id: "anim-preview", created: "0", name: previewChar().name, skills: {}, attributes: {} };
+  if (which === "hold") fake.holdUnlockedAt = 1;
+  if (which === "tackle") fake.skills[TACKLE_RULES.needsSkill] = TACKLE_RULES.needsLevel;
+  if (which === "prone") fake.attributes.DEX = { dice: dicePoolForRating(PRONE_RULES.unlockDEX), visible: true };
+  if (which === "blackmarket") fake.blackMarket = true;
+  const queue = app.cardQueue;
+  app.cardQueue = [];
+  let shows = [];
+  try { noTrace(() => checkActionUnlocks(fake)); } finally { shows = app.cardQueue; app.cardQueue = queue; }
+  if (shows[0]) noTrace(() => shows[0](() => {}));
+}
+// The fighter's best Attribute (for the "UP!" card).
+const bestAttribute = (c) => ATTRIBUTES.filter((k) => c.attributes?.[k]).sort((a, b) => attributeRating(c, b) - attributeRating(c, a))[0] || "STR";
+// The sample dice wait while the fight is running (its own rolls use the same dice table).
+const diceBusy = () => app.rolling || roller.isActive() || damageShow.active || (combat.state.status === "running" && !combat.state.paused);
+// A sample check: the 3D dice, then the roll reveal (and its SUCCESS! / FAILURE when there's a difficulty).
+function rollPreview(difficulty) {
+  if (diceBusy()) return;
+  const skill = { name: "Awareness", value: 2 };
+  roller.rollPool({
+    sides: [8, 6, 6], title: `${previewChar().name} · sample check`, subtitle: "Animation preview", keepDice: true,
+    onSettled: async (results) => {
+      const r = checkTotal({ results, skill: skill.value });
+      try { await playRollReveal({ host: $("diceRollShell"), difficulty, kept: r.kept, skill, mods: [], total: r.total, kind: difficulty ? resultKind(r.total, difficulty) : null }); } finally { roller.stop(); }
+    },
+  });
+}
+function damageDicePreview() {
+  if (diceBusy()) return;
+  roller.rollPool({ sides: [6, 6, 6, 6, 6], damage: true, title: `${previewChar().name} · sample damage`, subtitle: "Animation preview", onSettled: () => setTimeout(() => roller.stop(), 1500) });
+}
+// A banner (winner / paused) for a few seconds, then back to how it was.
+function bannerPreview(id, setUp) {
+  const el = $(id);
+  const was = { cls: el.className, text: el.textContent };
+  setUp(el);
+  clearTimeout(el.animPreview);
+  el.animPreview = setTimeout(() => { el.className = was.cls; el.textContent = was.text; }, 3000);
+}
+// Not over another animation (the same rule the player's cards follow)
+const endCard = (kind) => { if (!music.ending) music.end(kind, { sound: !music.playing }); };
+// Popups and screens: [button label, play()].
+const SHOWS = {
+  "reveal-dc": ["Roll reveal (Difficulty 12)", () => rollPreview(12)],
+  "reveal-none": ["Roll reveal (no difficulty)", () => rollPreview(null)],
+  "damage-dice": ["Damage dice", damageDicePreview],
+  "rt-win": ["SUCCESS!", () => showResultText("win")],
+  "rt-lose": ["FAILURE", () => showResultText("lose")],
+  "rt-crit-win": ["CRITICAL SUCCESS", () => showResultText("crit-win")],
+  "rt-crit-lose": ["CRITICAL FAILURE", () => showResultText("crit-lose")],
+  victory: ["Victory!", () => endCard("win")],
+  "game-over": ["Game Over", () => endCard("lose")],
+  "win-banner": ["Winner banner", () => bannerPreview("banner", (el) => {
+    const u = animTarget();
+    el.className = `banner glitch-in ${u.character.team === "npc" ? "npc" : "pc"}`;
+    el.textContent = `${u.character.name} wins`;
+  })],
+  "pause-banner": ["Paused banner", () => bannerPreview("pauseBanner", (el) => el.classList.remove("hidden"))],
+  "riff-small": ["Hit riff (50)", () => music.hit(50)],
+  "riff-big": ["Hit riff (50,000)", () => music.hit(50000)],
+  "riff-huge": ["Hit riff (5 billion)", () => music.hit(5e9)],
+  "crit-sting": ["Crit sting", () => music.crit()],
+  "attr-new": ["New Attribute", () => noTrace(() => showAttributeCard(previewChar(), { key: "PER", unlocked: true, via: "the GM's check" }, "the GM's check"))],
+  "attr-up": ["Attribute UP!", () => {
+    const c = previewChar(), key = bestAttribute(c);
+    noTrace(() => showAttributeCard(c, { key, unlocked: false, from: Math.max(1, attributeRating(c, key) - 1), via: "12 XP" }, "12 XP"));
+  }],
+  insight: ["Insight", () => noTrace(() => showInsightCard(previewChar(), INSIGHT_LEVELS[1]))],
+  exertion: ["Exertion", () => {
+    const c = previewChar();
+    noTrace(() => showExertionCard({ ...c, exertion: { ...c.exertion, max: exertionMax(c) || 3 } }, { showSource: true }));
+  }],
+  reverence: ["Reverence", () => noTrace(() => showReverenceCard({ ...previewChar(), reverence: 4 }))],
+  aiming: ["Aiming", () => noTrace(() => showAimingCard({ ...previewChar() }))],
+  hold: ["Hold", () => unlockPreview("hold")],
+  tackle: ["Tackle", () => unlockPreview("tackle")],
+  prone: ["Prone", () => unlockPreview("prone")],
+  blackmarket: ["Black Market", () => unlockPreview("blackmarket")],
+  tutorial: ["Tutorial card", () => {
+    const c = previewChar();
+    noTrace(() => showTutorial(c.attributes?.HTH ? { key: "tut-threshold", title: "Threshold", text: "", html: thresholdHTML(c) }
+      : { key: "tut-fight", title: "Fights run in real time", text: "Your slice of the ring fills up. When it's full, choose an action before your Command Window runs out." }));
+  }],
+  "something-new": ["Something new!", () => showSomethingNew()],
+  "something-new-fresh": ["Something new! (new character)", () => {
+    // The bouncing arrow, the dim layer and (after the tap) the arrow at the Character tab
+    try { sessionStorage.setItem("vector.newChar", "1"); } catch { /* storage blocked */ }
+    showSomethingNew();
+    try { sessionStorage.removeItem("vector.newChar"); } catch { /* storage blocked */ }
+  }],
+  vending: ["Jidōhanbaiki draw", () => {
+    const c = previewChar();
+    const drawn = drawWithLocks(c).options || [];
+    if (!drawn.length) return;
+    openVendingMachine({ character: c, pool: lottery(c), drawn });
+  }],
+  drone: ["Cart Mart drone delivery", () => showDroneDelivery([{ lines: [{ id: "katana", name: WEAPONS.katana.name, qty: 1 }] }], previewChar().name)],
+};
+const SHOW_GROUPS = [
+  ["Rolls", ["reveal-dc", "reveal-none", "damage-dice", "rt-win", "rt-lose", "rt-crit-win", "rt-crit-lose"]],
+  ["End of fight", ["victory", "game-over", "win-banner", "pause-banner"]],
+  ["Fight music", ["riff-small", "riff-big", "riff-huge", "crit-sting"]],
+  ["Unlock cards", ["attr-new", "attr-up", "insight", "exertion", "reverence", "aiming", "hold", "tackle", "prone", "blackmarket", "tutorial"]],
+  ["Player screens", ["something-new", "something-new-fresh", "vending", "drone"]],
+];

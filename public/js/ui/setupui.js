@@ -8,6 +8,7 @@ import { nameChoices, timeLabel, ORG_SUGGESTIONS } from "../engine/backstory.js"
 import { MONTHS } from "../engine/playclock.js";
 import { escapeHtml } from "./history.js";
 import { sound } from "./sound.js";
+import { loadCampaignFromFile } from "../gmtools.js";
 
 // One question per screen (Jason, 2026-11-30: "one question, next, repeat"),
 // except the starting Karma, gear, XP and Reverence, which share one screen
@@ -15,8 +16,8 @@ import { sound } from "./sound.js";
 const PAGES = ["story", "races", "meetup", "org", "recruiter", "place", "date", "start", "review"];
 const REVIEW = PAGES.length - 1;
 const usesStory = (d) => d.backstory !== "unused";
-// Pages skipped when there are no backstory questions.
-const skipped = (d, i) => !usesStory(d) && ["meetup", "org", "recruiter"].includes(PAGES[i]);
+// Pages skipped when there are no backstory questions (the first meeting's place too: Jason, 2026-12-04).
+const skipped = (d, i) => !usesStory(d) && ["meetup", "org", "recruiter", "place"].includes(PAGES[i]);
 
 function state(ui) {
   ui.setup ||= { draft: newSetup(), page: 0, names: null };
@@ -47,7 +48,7 @@ function reviewRows(d) {
     rows.push([{ debt: "The jailbreak group", blackmarket: "The rogue Vector group", agency: "The recruitment agency", corporate: "The corporation", kizmet: "The AI's source" }[d.meetup], d.org, at("org")]);
     rows.push([d.meetup === "kizmet" ? "The app's AI" : "The recruiter", d.recruiter, at("recruiter")]);
   }
-  rows.push(["First meeting", d.location || "Not set", at("place")]);
+  if (usesStory(d)) rows.push(["First meeting", d.location || "Not set", at("place")]);
   rows.push(["Session 1", `${fmtDate(d.date)} at ${timeLabel(d.time)}`, at("date")]);
   rows.push(["Starting Karma", String(d.karma), at("start")]);
   rows.push(["Starting gear", gear.length ? gear.join(", ") : "None", at("start")]);
@@ -69,7 +70,10 @@ export function setupHTML(ui) {
     body = `<h1>Set up your campaign</h1>
       <p class="fine">A few questions before anyone joins. <b>These can't be changed later</b>, because they shape how players make their characters.</p>
       <h2>How are backstory questions handled?</h2>
-      <div class="choice-grid">${BACKSTORY_MODES.map((m) => `<button type="button" class="choice ${d.backstory === m.id ? "on" : ""}" data-su-mode="${m.id}">${m.label}${m.id === "mandatory" ? " <small>(suggested)</small>" : ""}<small class="choice-sub">${escapeHtml(m.text)}</small></button>`).join("")}</div>`;
+      <div class="choice-grid">${BACKSTORY_MODES.map((m) => `<button type="button" class="choice ${d.backstory === m.id ? "on" : ""}" data-su-mode="${m.id}">${m.label}${m.id === "mandatory" ? " <small>(suggested)</small>" : ""}<small class="choice-sub">${escapeHtml(m.text)}</small></button>`).join("")}</div>
+      <div class="su-load"><h2>Continuing a campaign?</h2>
+        <p class="fine">Load a campaign file you saved before: the party, play clock, Milestones and this setup come back, and these questions are skipped.</p>
+        <button class="menu-btn small" type="button" data-su-load>Load a saved campaign…</button></div>`;
   } else if (id === "races") {
     body = `<h1>Which Races can players choose?</h1>
       <div class="choice-grid">${PLAYABLE_RACES.map((r) => `<button type="button" class="choice ${d.races.includes(r) ? "on" : ""}" data-su-race="${escapeHtml(r)}">${d.races.includes(r) ? "✓ " : ""}${escapeHtml(r)}</button>`).join("")}</div>`;
@@ -212,6 +216,13 @@ export function bindSetup(root, ui, { render }) {
   root.querySelectorAll("[data-su-goto]").forEach((b) => b.addEventListener("click", () => { s.page = Number(b.dataset.suGoto); render(); window.scrollTo({ top: 0 }); }));
   root.querySelector("[data-su-next]")?.addEventListener("click", () => { if (!pageError(d, s.page)) { sound.nextClick(); step(1); } });
   root.querySelector("[data-su-back]")?.addEventListener("click", () => { sound.nextClick(); step(-1); });
+  // A saved campaign instead of the questions (Jason, 2026-12-04: it belongs on the first screen)
+  root.querySelector("[data-su-load]")?.addEventListener("click", async () => {
+    const say = (text) => { s.message = text; render(); };
+    if (!(await loadCampaignFromFile(ui, say))) return;
+    if (ui.host.setup) { ui.setup = null; render(); }
+    else say("Loaded. That file has no campaign setup in it, so please answer these questions.");
+  });
   root.querySelector("[data-su-confirm]")?.addEventListener("click", () => {
     const error = ui.host.confirmSetup(d);
     if (error) { s.message = error; render(); return; }

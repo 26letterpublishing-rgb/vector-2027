@@ -26,7 +26,7 @@ import { setupKey, cleanSetup, classicSetup, setupError, applyStart } from "../e
 import { cleanAnswers, answersError, answerSkills, writeBackstory, classLine, cleanBackstory } from "../engine/backstory.js";
 const storyKey = (code) => `vector.story.${code}`;
 const inboxKey = (code) => `vector.inbox.${code}`;
-import { inboxEntry, cleanInbox, addToInbox, unreadCount } from "../engine/inbox.js";
+import { inboxEntry, cleanInbox, addToInbox, unreadCount, FILE_MAX, fileKind } from "../engine/inbox.js";
 import { BM_RULES, bmItem, bmPool, bmReached, giveYomi, placeBmOrder, bmOrder, scheduleDrop, dueDrops, receiveBmOrder, glyph } from "../engine/blackmarket.js";
 import { skillFamily } from "../engine/creation.js";
 import { REST_RULES, canRest, restText, applyRest, restSummary } from "../engine/rest.js";
@@ -55,8 +55,18 @@ import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRat
 export const GIFT_KINDS = ["XP", "Karma", "Yomi", "Reverence", "Restore", "Item", "Award"];
 export const REVERENCE_MAX = 10;
 
+// The server didn't answer at all (Jason, 2026-12-04: "Couldn't create a room: Failed to fetch" after the server's
+// window was closed): say so plainly. Played on this computer or the local network, the server is the GM's window.
+export function serverDownText() {
+  const local = typeof location !== "undefined" && /^(localhost|127.|10.|192.168.|172.(1[6-9]|2d|3[01]).|[::1])/.test(location.hostname);
+  return local
+    ? "The game's server isn't running. On the GM's computer, start it again (its window may have been closed), then try once more."
+    : "The server isn't answering. It may be restarting; try again in a minute.";
+}
 async function post(url, body) {
-  const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  let response;
+  try { response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+  catch { throw Object.assign(new Error(serverDownText()), { offline: true }); }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
   return data;
@@ -118,6 +128,20 @@ export class LobbyHost {
   toggleClock() {
     if (isRunning(this.clock)) pauseClock(this.clock); else resumeClock(this.clock);
     this.saveClock();
+  }
+
+  // End Session (Jason, 2026-12-04): the clock pauses, and pictures and PDFs sent as "auto-delete" leave
+  // every inbox (the GM's, the players', and the server's copy). Returns how many were cleared.
+  endSession() {
+    if (isRunning(this.clock)) pauseClock(this.clock);
+    const auto = this.inbox.filter((e) => e.file?.keep === "auto");
+    if (auto.length) {
+      this.inbox = this.inbox.filter((e) => e.file?.keep !== "auto");
+      post(`/api/room/${this.code}/file-delete`, { token: this.token, ids: auto.map((e) => e.file.id) }).catch(() => {});
+    }
+    this.send({ type: "clear-auto" });
+    this.saveClock();
+    return auto.length;
   }
 
   passTime(ms, label = "") {
@@ -488,6 +512,7 @@ export class LobbyHost {
     this.save();
     this.broadcast();
     this.onChange();
+    this.onMilestone?.(n); // menu.js takes a snapshot (ui/snapshots.js)
     return n;
   }
 
@@ -957,13 +982,28 @@ export class LobbyHost {
     return list.length;
   }
 
-  message(to, text) {
+  // file (optional, Jason 2026-12-04): a picture or PDF already uploaded (uploadFile): { id, name, kind, keep }.
+  message(to, text, file = null) {
     const clean = String(text || "").trim().slice(0, 400);
-    if (!clean) return 0;
+    if (!clean && !file) return 0;
     const ids = to === "all" ? this.players.map((p) => p.id) : [to];
-    for (const pid of ids) this.send({ type: "message", text: clean, from: "gm" }, pid);
-    if (ids.length) this.toInbox({ from: "gm", fromName: "GM", to, toName: to === "all" ? "Everyone" : this.nameOf(to), text: clean });
+    for (const pid of ids) this.send({ type: "message", text: clean, from: "gm", ...(file ? { file } : {}) }, pid);
+    if (ids.length) this.toInbox({ from: "gm", fromName: "GM", to, toName: to === "all" ? "Everyone" : this.nameOf(to), text: clean, file });
     return ids.length;
+  }
+
+  // A picture or PDF for the inbox, kept by the server while it runs. Returns { id, name, kind }.
+  async uploadFile(blob, name = "") {
+    const kind = fileKind(blob.type);
+    if (!kind) throw new Error("Only pictures (PNG, JPG, WEBP, GIF) and PDFs can be sent.");
+    if (blob.size > FILE_MAX) throw new Error("That file is over 10 MB.");
+    let res;
+    try {
+      res = await fetch(`/api/room/${this.code}/file?token=${encodeURIComponent(this.token)}&name=${encodeURIComponent(String(name).slice(0, 80))}`, { method: "POST", headers: { "Content-Type": blob.type }, body: blob });
+    } catch { throw Object.assign(new Error(serverDownText()), { offline: true }); }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "The file didn't upload.");
+    return { id: data.id, name: String(name).slice(0, 80), kind };
   }
 
   // Everyone heads to the fight screen (the GM's tab goes there next).
@@ -986,10 +1026,10 @@ export class LobbyHost {
 
 export class LobbyGuest {
   // playerId: this tab's identity (see identity.js claimPlayerId).
-  constructor({ code, name, playerId, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate }) {
+  constructor({ code, name, playerId, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto }) {
     this.code = code.toUpperCase();
     this.name = name;
-    this.handlers = { onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate };
+    this.handlers = { onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto };
     this.clock = null;        // play clock view from the GM, and when it arrived
     this.clockAt = 0;
     this.playerId = playerId;
@@ -1047,6 +1087,7 @@ export class LobbyGuest {
     else if (msg.type === "check") this.handlers.onCheck?.(msg.check);
     else if (msg.type === "gift") this.handlers.onGift?.(msg);
     else if (msg.type === "message") this.handlers.onMessage?.(msg.text, msg);
+    else if (msg.type === "clear-auto") this.handlers.onClearAuto?.();
     else if (msg.type === "purchased") this.handlers.onPurchased?.(msg);
     else if (msg.type === "milestone-done") this.handlers.onMilestoneDone?.(msg);
     else if (msg.type === "load-done") { this.loadPending = null; this.handlers.onLoadDone?.(msg); }
