@@ -4358,3 +4358,6 @@ public/js/engine/networktasklist.js. Calls marked * are mine; silence means yes.
   *every 1-4 seconds one bit of The Network's text (a task line, More Info, a Karma pill, the name) tears, scrambles
   or flickers for a moment; *about 1 glitch in 10 turns it into the Black Market's green VT323 type, and *about 1 in
   25 turns the whole app green for under a second. Off with reduced motion.
+- Timers (Jason: "I'd like 75% of default Vector tasks to use a timer"): 75 of the 100 now have one. *Jason's 12 are
+  unchanged; *53 of Claude's got timers suited to each task: 30 minutes for quick ones, 1 to 4 hours for most,
+  until midnight for open-ended ones, and "Wait in a lobby" goes live in 1 hour with 1 hour to do it.

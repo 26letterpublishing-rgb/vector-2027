@@ -285,3 +285,7 @@ test("Done in the first 60 seconds after Claim is refused (Jason, 2026-12-05)", 
   assert.equal(N.finishTask(c, t.id, "", 1000 + 60000), "");
   assert.equal(t.status, "waiting");
 });
+
+test("75 of the 100 default tasks have a timer (Jason, 2026-12-05)", () => {
+  assert.equal(NETWORK_TASKS.filter((t) => t.limit > 0 || t.midnight).length, 75);
+});
