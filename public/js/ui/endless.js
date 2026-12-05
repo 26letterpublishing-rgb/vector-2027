@@ -12,7 +12,7 @@ import { ATTRIBUTES, ALL_SKILLS, ATTRIBUTE_NAMES } from "../engine/config.js";
 import { PLAYABLE_RACES, CLASSES, STARTING_SKILLS, createCharacter } from "../engine/creation.js";
 import { attributeOptions, skillOption, buy } from "../engine/advancement.js";
 import { attributeRating, skillLevel } from "../engine/rules.js";
-import { lottery, drawWithLocks, applyMilestoneMarks, abilityInfo, TIER_WORD } from "../engine/abilities.js";
+import { lottery, drawWithLocks, applyMilestoneMarks, abilityInfo, TIER_WORD, wellRoundedXp } from "../engine/abilities.js";
 import { ATTRIBUTE_COLORS, POOL_COLORS, abilityColor } from "./attrcolors.js";
 import { abilityIcon } from "./abilityicons.js";
 import { escapeHtml } from "./history.js";
@@ -48,7 +48,8 @@ export function spendXp(state) {
   const bought = [];
   const affordable = (list) => list.filter((o) => o.cost <= (c.xp || 0));
   for (let guard = 0; guard < 200; guard += 1) {
-    const attrs = affordable(ATTRIBUTES.flatMap((k) => attributeOptions(c, k)));
+    // Drop `from` (the die size on a die upgrade): buy() reads `from` as the Rating seen, and would refuse it.
+    const attrs = affordable(ATTRIBUTES.flatMap((k) => attributeOptions(c, k))).map(({ from, ...o }) => o);
     const skills = affordable(ALL_SKILLS.map((s) => skillOption(c, s)));
     if (!attrs.length && !skills.length) break;
     const total = state.spent.attr + state.spent.skill;
@@ -73,6 +74,7 @@ export function spendXp(state) {
 // With Lock-On, options + locks (slot indices) set the locks for next time.
 export function takeReward(state, n, pickId, { options, locks, bans } = {}) {
   const c = state.c;
+  const bonusXp = wellRoundedXp(c, n, options || [], bans || []); // Well Rounded Master
   c.milestonesSeen = n; // Guard Up's balls go down Milestone by Milestone
   if (options) applyMilestoneMarks(c, options, pickId, { locks, bans });
   if (pickId === "xp") {
@@ -82,7 +84,11 @@ export function takeReward(state, n, pickId, { options, locks, bans } = {}) {
   } else {
     const info = abilityInfo(pickId);
     (c.abilities ||= []).push({ id: info.id, name: info.name, milestone: n });
-    state.log.unshift(`Milestone ${n}: took ${info.name}`);
+    if (bonusXp) {
+      c.xp = (c.xp || 0) + n;
+      const bought = spendXp(state);
+      state.log.unshift(`Milestone ${n}: took ${info.name} and +${n} XP${bought.length ? ` → ${bought.join(", ")}` : " (saved)"}`);
+    } else state.log.unshift(`Milestone ${n}: took ${info.name}`);
   }
   state.log = state.log.slice(0, 40);
 }
@@ -94,7 +100,8 @@ export function fastForward(state, times = 10) {
     state.c.milestonesSeen = n - 1;
     // Locks stay put until their Ability is taken.
     const { options, locked } = drawWithLocks(state.c);
-    takeReward(state, n, pick([...options, "xp"]), { options, locks: locked });
+    const xpOpen = !wellRoundedXp(state.c, n, options);
+    takeReward(state, n, pick(xpOpen ? [...options, "xp"] : options), { options, locks: locked });
   }
 }
 

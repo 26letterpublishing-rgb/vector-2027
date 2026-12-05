@@ -4387,3 +4387,31 @@ public/js/engine/networktasklist.js. Calls marked * are mine; silence means yes.
     added at the end: "Warning: every finished task lowers your Vector Score, so The Network gets a little better at
     tracking you. / Tasks are purely optional." *It says "lowers" because an approved task drops the Vector Score
     1% (25% chance: 2%); a lower score means The Network tracks you better.
+
+## 2026-12-05: Class Abilities, new shape (design only, nothing coded)
+- Jason: Class Abilities should show up early about 40% of the time; early on it should be uncommon to see no Class
+  option and somewhat uncommon to see two.
+- Jason: each Class gets **24 Abilities: 12 roleplay, 8 really powerful combat ones that show up late, 4 in between**.
+- Jason: "dont artificialy force balls or add rules about balls. instead make it so theres a class bonus of +4 balls for
+  all class abilities. at least 5 class abilities should not have any prerequisites at all."
+- *Draft: each Class Ability = +4 Class bonus + balls from one Skill or Attribute that double as it rises (+1, +2, +4,
+  +8, +16); late ones are held back by prerequisites (another Class Ability and/or a Rating or Skill). Drone Shepherd
+  drafted this way (10 with no prerequisites); a 2,000-character simulation gave about 38% Class cards at Milestone 1 and
+  about 42% from Milestone 3 on, combat ones from about Milestone 9. Draft and open questions:
+  https://claude.ai/artifact/FUVatGpi9skuV3f3gVNdib
+- The earlier tier system (Common / Rare / Mid-game / Powerful, Commons halving) is still in the code; whether the bonus
+  replaces it is an open question.
+- Jason (same day): "I think this formula works great" (the +4 Class bonus plus Skill/Attribute balls). Jason also said
+  "No extra rules" (no bad-luck protection for Class cards) and liked the Drone Shepherd draft.
+- **Well Rounded Master** (Jason's new late-game Ability, not built yet; in doc-updates/batch-2026-12-05-abilities.txt):
+  at every Milestone that is a multiple of 5 the XP choice is greyed out, and after you pick an Ability you get the XP
+  anyway; if no Abilities show up, the XP isn't greyed out. Balls by the total of all 8 Attribute Ratings: 56-75: 2,
+  76-95: 4, 96+: 6.
+- **Well Rounded Master is built** (Jason: "Don't add any class stuff yet but go ahead and add the new Well Rounded
+  ability"). In every lottery (no Attribute: gold card, rainbow sheen; Abilities tab: Milestones section). At Milestone
+  5, 10, 15 … the XP button on the Milestone card is greyed out ("Well Rounded Master: comes with the Ability you
+  choose"); the Ability you pick pays that Milestone's XP too ("Sprint and +5 XP"). The GM's computer refuses the XP on
+  its own. *If every offered card is banned (Ban Hammer), the XP opens again. *Lock-On and One Free Reroll work as
+  usual. Engine: abilities.js `WELL_ROUNDED`, `ratingTotal`, `wellRoundedXp`.
+- Level Up Endless bug fixed: it stopped spending XP after the first Attribute die upgrade (the option's `from`, a die
+  size, was read as a stale Rating). Players' sheets were never affected.

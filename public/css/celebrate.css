@@ -401,3 +401,6 @@ body.reduced .ability-rarity.r-rare span { animation: none; }
 @media (pointer: coarse) {
   input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), select, textarea { font-size: max(16px, 1em) !important; }
 }
+/* Well Rounded Master: every 5th Milestone the XP comes with the Ability, so its button is greyed out. */
+.milestone-choice.xp.wr-locked, .milestone-choice.xp.wr-locked:hover { filter: grayscale(1) brightness(.5); cursor: not-allowed; box-shadow: none; }
+.milestone-choice.xp.wr-locked .xp-shine { display: none; }

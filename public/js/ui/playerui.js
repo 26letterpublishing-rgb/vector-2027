@@ -9,7 +9,7 @@ import { showResultText, resultKind } from "./resulttext.js";
 import { playRollReveal, revealOn } from "./rollreveal.js";
 import { audioPrefs } from "./audioprefs.js";
 import { attributeDice, skillLevel, skillForRolls, gearSkillNames, corePenalty, exertionMax, rollingDice } from "../engine/rules.js";
-import { newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT, rarityWord } from "../engine/abilities.js";
+import { newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
 import { openVendingMachine } from "./vending.js";
 import { abilityIcon, cardIcon } from "./abilityicons.js";
 import { ATTRIBUTE_COLORS, abilityColor } from "./attrcolors.js";
@@ -457,7 +457,7 @@ function milestoneCards(character, { n, options, locked = [], rerolled = false }
             <svg class="or-word" viewBox="0 0 70 40"><text x="35" y="31" text-anchor="middle">OR</text></svg>
             <svg class="or-arrow" viewBox="0 0 110 70"><path class="or-swoosh" d="M2 40 Q 40 -6 84 36 L 94 30 L 98 66 L 66 50 L 76 44 Q 40 12 2 40 Z"/></svg>
           </div>` : `<p class="fine">No Abilities came up this time.</p>`}
-          <button type="button" class="milestone-choice xp" data-pick="xp"><span class="xp-shine" aria-hidden="true"></span><b class="xp-big" data-xp-count data-text="+0 XP">+0 XP</b><small>one XP for every milestone so far</small></button>
+          <button type="button" class="milestone-choice xp" data-pick="xp"><span class="xp-shine" aria-hidden="true"></span><b class="xp-big" data-xp-count data-text="+0 XP">+0 XP</b><small data-xp-note>one XP for every milestone so far</small></button>
         </div>
         ${canReroll ? `<button type="button" class="chip-btn milestone-reroll" data-reroll>🎲 Reroll</button>` : ""}
         ${canBan && options.length ? `<p class="fine ban-count" data-ban-count></p>` : ""}
@@ -465,7 +465,17 @@ function milestoneCards(character, { n, options, locked = [], rerolled = false }
       </div>
     </div>`, { onClose: () => { if (!picked) onLater(); } });
   const banCount = layer.querySelector("[data-ban-count]");
+  // Well Rounded Master (Jason, 2026-12-05): every 5th Milestone the XP is greyed out and comes with the
+  // Ability instead. It opens again if every offered card is banned.
+  const xpButton = layer.querySelector(".milestone-choice.xp");
+  const showXpLock = () => {
+    const lockedXp = wellRoundedXp(character, n, options, [...bans]);
+    xpButton.disabled = lockedXp;
+    xpButton.classList.toggle("wr-locked", lockedXp);
+    xpButton.querySelector("[data-xp-note]").textContent = lockedXp ? "Well Rounded Master: comes with the Ability you choose" : "one XP for every milestone so far";
+  };
   const showBans = () => {
+    showXpLock();
     const left = banRoom - bans.size;
     if (banCount) banCount.textContent = `🔨 Bans left: ${left} of ${BAN_LIMIT}`;
     layer.querySelectorAll("[data-ban]").forEach((el) => {
@@ -523,7 +533,7 @@ function milestoneCards(character, { n, options, locked = [], rerolled = false }
     onReroll([...locks]);
   });
   layer.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => {
-    if (b.classList.contains("banned")) return;
+    if (b.classList.contains("banned") || b.disabled) return;
     picked = true;
     sound.unlockFanfare();
     onPick(b.dataset.pick, { locks: [...locks], bans: [...bans] });

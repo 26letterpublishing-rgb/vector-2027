@@ -422,6 +422,22 @@ SKILL_ABILITIES["one-free-reroll"] = {
   ],
   text: "Once at every Milestone award, tap Reroll to draw new Abilities. Cards you locked stay put.",
 };
+// Well Rounded Master (Jason, 2026-12-05): a late-game Ability. At every Milestone that is a multiple of 5
+// the XP choice is greyed out, and the Ability you pick comes with that Milestone's XP anyway. If no Ability
+// came up (*or every offered one is banned), the XP stays open. Balls by the total of all 8 Attribute
+// Ratings: 56-75: 2 · 76-95: 4 · 96+: 6. *No Attribute: gold card with the rainbow sheen.
+export const WELL_ROUNDED = { every: 5, balls: [[96, 6], [76, 4], [56, 2]] };
+export const ratingTotal = (c) => ATTRIBUTES.reduce((sum, a) => sum + attributeRating(c, a), 0);
+SKILL_ABILITIES["well-rounded"] = {
+  title: "Well Rounded Master", attr: null, requires: {}, tagText: "All Attributes",
+  ballsFor: (c) => (WELL_ROUNDED.balls.find(([total]) => ratingTotal(c) >= total) || [0, 0])[1],
+  text: "At every 5th Milestone (5, 10, 15 …) the XP is greyed out, but the Ability you choose comes with the XP too.",
+};
+// Is the XP greyed out at Milestone n? options: the offered Ability ids; bans: the ones smashed (Ban Hammer).
+export function wellRoundedXp(character, n, options = [], bans = []) {
+  if (!ownsAbility(character, "well-rounded") || !(n > 0) || n % WELL_ROUNDED.every) return false;
+  return options.some((id) => !bans.includes(id));
+}
 // The rarity word for a number of balls (Claude Code's tiers, Jason agreed 2026-12-02).
 export function rarityWord(balls) {
   if (!(balls > 0)) return null;
@@ -561,6 +577,7 @@ const CARD_RULES = {
   "lock-on": ["Lock offered Abilities (🔒)", "They stay in their slot", "Until you take or unlock them"],
   "rarity-detector": ["Milestone cards show each Ability's rarity", "Rare · Uncommon · Common · Frequent", "From your own lottery"],
   "one-free-reroll": ["Reroll the offered Abilities", "Once per Milestone award", "Locked cards stay"],
+  "well-rounded": ["Every 5th Milestone: XP greyed out", "Choose an Ability, get the XP too", "No Abilities offered: XP stays open"],
   jidohanbaiki: ["See your lottery as balls", "Tap it on your Abilities tab", "Milestones drop from its chutes"],
   "custom-strikes": ["Build your own Punch / Katana", "Wind-up ↔ To-Hit · Swing ↔ damage", "Save up to 3 named moves"],
   "quick-aim-1": ["Each Aim: −0.25 s", "1.5 s → 1.25 s per Aim", "Aim faster, shoot sooner"],
@@ -639,7 +656,7 @@ const SECTION_OF = {
   Defense: ["guard-up", "counterattack", "sidestep", "poise", "committed", "coiled", "quick-recovery", "thick-hide", "low-guard", "shrug-it-off", "clear-eyes"],
   Speed: ["anticipation", "anticipation-2", "quick-aim-1", "quick-aim-2", "quick-aim-3", "quick-aim-4", "quick-aim-5", "steady-aim", "sprint", "quick-change", "quick-hands", "pickpocket", "kip-up", "hit-the-deck", "first-off-the-line", "door-knocker", "pack-mule"],
   Stamina: ["cool-head", "slow-panic", "energy", "energy-2", "adrenaline", "deep-breath", "practice-roll"],
-  Milestones: ["jidohanbaiki", "lock-on", "ban-hammer", "rarity-detector", "one-free-reroll"],
+  Milestones: ["jidohanbaiki", "lock-on", "ban-hammer", "rarity-detector", "one-free-reroll", "well-rounded"],
 };
 const SECTION_BY_KIND = Object.fromEntries(Object.entries(SECTION_OF).flatMap(([sec, ids]) => ids.map((id) => [id, sec])));
 // Which section an Ability goes in (an old or unknown one: Other).

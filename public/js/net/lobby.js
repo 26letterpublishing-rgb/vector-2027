@@ -12,7 +12,7 @@
 //                { type: "gift", kind, amount, text } the GM gave you something
 //                { type: "message", text }           a message from the GM
 import { raceName, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName, colorOwner } from "../engine/creation.js";
-import { drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility, rerollOptions } from "../engine/abilities.js";
+import { drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility, rerollOptions, wellRoundedXp } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS, CONFIG } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, skillForRolls, corePenalty, restoreFighter, rollingDice, exertionMax } from "../engine/rules.js";
@@ -676,6 +676,9 @@ export class LobbyHost {
     const entry = c?.pendingMilestones?.find((m) => m.n === n);
     if (!entry) return;
     if (pick !== "xp" && !entry.options.includes(pick)) return;
+    // Well Rounded Master: at every 5th Milestone the XP can't be taken on its own; it comes with the Ability.
+    const bonusXp = wellRoundedXp(c, n, entry.options, Array.isArray(bans) ? bans : []);
+    if (pick === "xp" && bonusXp) return;
     applyMilestoneMarks(c, entry.options, pick, { locks, bans });
     let text;
     if (pick === "xp") {
@@ -685,6 +688,7 @@ export class LobbyHost {
       const info = abilityInfo(pick);
       (c.abilities ||= []).push(info.kind ? { id: info.id, name: info.name, milestone: n } : { name: pick, milestone: n });
       text = info.name;
+      if (bonusXp) { c.xp = (c.xp || 0) + n; text += ` and +${n} XP`; }
       // Energy: the new point of Exertion is there to use straight away.
       if (c.exertion && exertionMax(c) > c.exertion.max) {
         c.exertion.current = (c.exertion.current || 0) + exertionMax(c) - c.exertion.max;
