@@ -443,7 +443,6 @@ export class LobbyHost {
   netDropTask(pid = null) {
     const ids = pid ? [pid] : Object.keys(this.characters).filter((p) => (this.characters[p].netTasks || []).filter((t) => t.status !== "taken" && t.status !== "expired").length < 5);
     if (!ids.length) return "Every player's Network is full.";
-    if (!wordsReady(this.net.words)) return "Fill in all 20 campaign words first.";
     const p = ids[Math.floor(Math.random() * ids.length)];
     const t = giveRandomTask(this.characters[p], this.characters, { now: this.clockNow, words: this.net.words });
     if (!t) return `${this.nameOf(p)}'s Network is full.`;

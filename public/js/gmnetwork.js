@@ -1,7 +1,7 @@
 // The GM's side of The Network (Jason, 2026-12-04/05), on the GM's Network tab: the campaign's 20 words,
 // each player's tasks right now, Request Something answers, and making tasks (now, at a random time, just for
 // one player, for anyone, or a chain of events). Rules: engine/networktasks.js. Styles: css/networktasks.css.
-import { WORD_KINDS, WORDS_EACH, wordsReady, NET_RULES } from "./engine/networktasks.js";
+import { WORD_KINDS, WORDS_EACH, wordsReady, NET_RULES, DEMO_WORDS } from "./engine/networktasks.js";
 import { escapeHtml } from "./ui/history.js";
 import { clockText } from "./ui/netsection.js";
 
@@ -29,9 +29,9 @@ export function netToolsHTML(ui, g, party) {
   const net = h.net;
   const now = h.clockNow;
   const ready = wordsReady(net.words);
-  const words = `<section class="tool-card"><h2>Campaign words <span class="count">${ready ? "random tasks are on" : "fill in all 20 to start random tasks"}</span></h2>
-      <p class="fine">Random tasks use these in place of (street), (public), (private) and (NPC).</p>
-      <div class="gnw-words">${WORD_KINDS.map(({ key, label }) => `<fieldset><legend>${label}</legend>${Array.from({ length: WORDS_EACH }, (_, i) => `<input type="text" maxlength="60" data-nw-word="${key}" data-i="${i}" data-keep="nw-${key}-${i}" value="${escapeHtml(g.nwWords?.[key]?.[i] ?? net.words[key][i] ?? "")}">`).join("")}</fieldset>`).join("")}</div>
+  const words = `<section class="tool-card"><h2>Campaign words <span class="count">${ready ? "all yours" : "blank boxes use the grey examples"}</span></h2>
+      <p class="fine">Random tasks use these in place of (street), (public), (private) and (NPC). Any box left blank uses its grey example.</p>
+      <div class="gnw-words">${WORD_KINDS.map(({ key, label }) => `<fieldset><legend>${label}</legend>${Array.from({ length: WORDS_EACH }, (_, i) => `<input type="text" maxlength="60" data-nw-word="${key}" data-i="${i}" data-keep="nw-${key}-${i}" placeholder="${escapeHtml(DEMO_WORDS[key][i])}" value="${escapeHtml(g.nwWords?.[key]?.[i] ?? net.words[key][i] ?? "")}">`).join("")}</fieldset>`).join("")}</div>
       <div class="roster-actions"><button type="button" class="menu-btn primary small" data-nw-words-save>Save words</button></div>
     </section>`;
   const live = party.map(({ pid, c }) => {
@@ -99,7 +99,7 @@ export function bindNetTools(root, ui, g, { render, say }) {
   root.querySelector("[data-nw-words-save]")?.addEventListener("click", () => {
     const ready = h.setNetWords(g.nwWords || h.net.words);
     g.nwWords = null;
-    say(ready ? "Words saved. Random tasks are on." : "Saved. Fill in all 20 to start random tasks.");
+    say(ready ? "Words saved." : "Words saved. Blank boxes use the grey examples.");
   });
   root.querySelectorAll("[data-nf]").forEach((el) => el.addEventListener(el.tagName === "SELECT" || el.type === "checkbox" ? "change" : "input", () => {
     const [where, key] = el.dataset.nf.includes(".") ? el.dataset.nf.split(".") : [null, el.dataset.nf];

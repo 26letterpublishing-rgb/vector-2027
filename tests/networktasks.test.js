@@ -85,12 +85,17 @@ test("no tasks at first; every 5 minutes a 50% chance one PC with room gets one 
   assert.ok(N.tasksHeld(chars.p1) <= 5);
 });
 
-test("no random tasks until the GM's 20 words are in", () => {
-  const net = N.cleanNetRoom(null);
+test("blank campaign words use the grey examples, so random tasks still have proper nouns (Jason, 2026-12-05)", () => {
+  const net = N.cleanNetRoom({ words: { street: ["Neon Row"] } });
   const chars = { p1: pc() };
   N.networkTick(net, chars, 0, { online: ["p1"], rng: () => 0.1 });
   N.networkTick(net, chars, 60 * MIN, { online: ["p1"], rng: () => 0.1 });
-  assert.equal((chars.p1.netTasks || []).length, 0);
+  assert.ok(chars.p1.netTasks.length > 0, "random tasks run without the GM's words");
+  assert.ok(chars.p1.netTasks.every((t) => !/\((street|public|private|NPC)\)/.test(t.text)));
+  const used = N.wordsInUse(net.words);
+  assert.equal(used.street[0], "Neon Row");
+  assert.equal(used.street[1], N.DEMO_WORDS.street[1]);
+  assert.equal(N.fillWords("(NPC)", {}, () => 0), N.DEMO_WORDS.npc[0]);
 });
 
 test("every 7 minutes others may claim an open task: CLAIMED, a blank space, gone after 10 minutes", () => {

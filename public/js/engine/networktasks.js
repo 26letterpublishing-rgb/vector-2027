@@ -27,7 +27,8 @@ export const WORD_KINDS = [
   { key: "npc", label: "NPC descriptions", tag: "(NPC)" },
 ];
 export const WORDS_EACH = 5;
-// Explore Features only (the GM's real words are per campaign).
+// The grey examples in the GM's 20 word boxes. A box left blank uses its example, so a GM who never fills them in
+// still gets proper nouns (Jason, 2026-12-05). Explore Features uses all of them.
 export const DEMO_WORDS = {
   street: ["Oak Street", "Bourbon Street", "Kessler Avenue", "Dock Road", "West Earnest Street"],
   public: ["Almony Park", "the Union Station concourse", "the night market", "Lakeview Mall", "the central library"],
@@ -46,6 +47,8 @@ export function cleanWords(raw) {
   for (const { key } of WORD_KINDS) out[key] = Array.from({ length: WORDS_EACH }, (_, i) => str(raw?.[key]?.[i], 60));
   return out;
 }
+// wordsReady: the GM filled in all 20 themselves. wordsInUse: their words, examples in the blanks.
+export const wordsInUse = (words) => Object.fromEntries(WORD_KINDS.map(({ key }) => [key, DEMO_WORDS[key].map((d, i) => str(words?.[key]?.[i], 60) || d)]));
 export const wordsReady = (words) => WORD_KINDS.every(({ key }) => (words?.[key] || []).filter(Boolean).length === WORDS_EACH);
 
 // Fill (street) etc. A task with two of the same tag gets two different words.
@@ -53,7 +56,7 @@ export function fillWords(text, words, rng = Math.random) {
   const used = {};
   return String(text).replace(/\((street|public|private|NPC)\)/g, (_, tag) => {
     const key = tag === "NPC" ? "npc" : tag;
-    const list = (words?.[key] || []).filter(Boolean);
+    const list = wordsInUse(words)[key];
     if (!list.length) return `(${tag})`;
     const left = list.filter((w) => !(used[key] || []).includes(w));
     const pick = (left.length ? left : list)[Math.floor(rng() * (left.length ? left : list).length)];
@@ -152,7 +155,7 @@ export function networkTick(net, characters, now, { online = [], rng = Math.rand
       }
     } else {
       net.roll5 = next5;
-      if (wordsReady(net.words) && rng() < NET_RULES.rollChance) {
+      if (rng() < NET_RULES.rollChance) {
         const open = all.filter(([pid, c]) => online.includes(pid) && hasRoom(c) && !c.deceased);
         if (open.length) {
           const [, c] = open[Math.floor(rng() * open.length)];

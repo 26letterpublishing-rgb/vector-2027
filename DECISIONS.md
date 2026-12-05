@@ -4361,3 +4361,7 @@ public/js/engine/networktasklist.js. Calls marked * are mine; silence means yes.
 - Timers (Jason: "I'd like 75% of default Vector tasks to use a timer"): 75 of the 100 now have one. *Jason's 12 are
   unchanged; *53 of Claude's got timers suited to each task: 30 minutes for quick ones, 1 to 4 hours for most,
   until midnight for open-ended ones, and "Wait in a lobby" goes live in 1 hour with 1 hour to do it.
+- Placeholder words (Jason: "Add placeholder text to the network tab so gms who are lazy still have proper nouns for
+  tasks"): each of the 20 word boxes shows a grey example (the same words Explore Features uses), and *any box left
+  blank uses its example. *So random tasks no longer wait for all 20 words: they start on the usual 5-minute rolls
+  from the first session (players still start with no tasks), and "Drop a task now" always works.
