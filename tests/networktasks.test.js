@@ -35,7 +35,9 @@ test("the task list: 100 tasks, Jason's first, Karma set, timers and answers rea
   assert.equal(NETWORK_TASKS[14].answer, "number");
   assert.ok(NETWORK_TASKS[1].text.includes("Username: XXX"), "XXX is literal");
   // Teasers never name the campaign's words.
-  assert.ok(NETWORK_TASKS.every((t) => !/\((street|public|private|NPC)\)/.test(t.teaser)));
+  assert.ok(NETWORK_TASKS.every((t) => !/\((street|public|private|NPC)\)/.test(t.teaser + t.info)));
+  // Every task has More Info that says more than its one line (Jason, 2026-12-05).
+  assert.ok(NETWORK_TASKS.every((t) => t.info && t.info.length > t.teaser.length));
 });
 
 test("words fill in; two of the same kind are different", () => {
@@ -53,6 +55,7 @@ test("an unclaimed task shows only its teaser; a claimed one shows the whole tas
   N.giveTask(c, t);
   let v = N.playerTasksView(c, 0).tasks[0];
   assert.equal(v.teaser, "Ask for directions.");
+  assert.ok(v.info.startsWith("Stop someone on a street"), "More Info explains the task");
   assert.equal(v.text, undefined);
   assert.equal(N.claimTask(c, t.id, { a: c }, 0), "");
   v = N.playerTasksView(c, 0).tasks[0];

@@ -1,6 +1,7 @@
 // "The Network" on a player's Network tab (Jason, 2026-12-04/05): up to 5 algorithm tasks, each with its Karma,
 // Claim and More Info, and a countdown when timed. A modern app (Geocaching-inspired), a little glitchy, nothing
-// like the Black Market. It gives away as little as possible: an unclaimed task shows only its teaser.
+// like the Black Market. It gives away as little as possible: an unclaimed task shows its teaser, and More Info
+// explains the nature of the task with no specific places or people (Jason, 2026-12-05).
 // "Request Something" asks The Network for an outcome (100+ Karma). Styles: css/networktasks.css.
 // view: engine/networktasks.js playerTasksView. act(op, fields) → Promise (the GM's computer, or Explore Features).
 import { escapeHtml } from "./history.js";
@@ -29,7 +30,7 @@ function taskHTML(t, now) {
   else if (t.status === "claimed") actions = `<button type="button" class="nw-btn ghost" data-nw-info="${t.id}">More Info</button><button type="button" class="nw-btn" data-nw-done="${t.id}" ${t.answer ? `data-asks="${t.answer}"` : ""}>Done</button>`;
   else if (t.status === "waiting") actions = `<span class="nw-wait">Verifying…</span>`;
   const info = open && !gone ? `<div class="nw-info">
-      <p>${escapeHtml(t.teaser)}</p>
+      <p>${escapeHtml(t.info || t.teaser)}</p>
       <div class="nw-row">${t.status === "open"
         ? `<button type="button" class="nw-btn ghost" data-nw="dismiss" data-id="${t.id}">Dismiss</button><button type="button" class="nw-btn" data-nw="claim" data-id="${t.id}">Claim</button>`
         : t.status === "claimed" ? `<button type="button" class="nw-btn ghost" data-nw="abandon" data-id="${t.id}">Abandon</button>` : ""}</div></div>` : "";

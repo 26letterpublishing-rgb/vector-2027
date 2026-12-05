@@ -4344,3 +4344,8 @@ public/js/engine/networktasklist.js. Calls marked * are mine; silence means yes.
 - *GM extras: "Tasks right now" (every player's list) and "Drop a task now".
 - Explore Features: every PC starts with 5 live tasks (Jason); Done pays at once there (no GM), on a real-time clock.
 - *The Network's room state (words, waiting tasks, chains, who finished what) is saved with campaign files.
+- More Info (Jason: "The more info should explain the nature of the task without using specific places or people"):
+  each task has its own More Info text, a sentence or two on what the task involves, still with no names of places or
+  people. The 100 are in `doc-updates/network-tasks-100.txt` (`Info:` lines, Claude's drafts for Jason to edit).
+- *GM tasks: a More Info box under the brief description (and on each chain step); left blank, More Info shows the
+  brief description.

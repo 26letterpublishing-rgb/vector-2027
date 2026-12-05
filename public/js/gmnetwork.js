@@ -5,15 +5,16 @@ import { WORD_KINDS, WORDS_EACH, wordsReady, NET_RULES } from "./engine/networkt
 import { escapeHtml } from "./ui/history.js";
 import { clockText } from "./ui/netsection.js";
 
-const blankStep = () => ({ teaser: "", text: "", karma: "", answer: "", limit: "", liveIn: "", to: "same" });
+const blankStep = () => ({ teaser: "", info: "", text: "", karma: "", answer: "", limit: "", liveIn: "", to: "same" });
 function form(g) {
-  return (g.nf ||= { teaser: "", text: "", karma: "", answer: "", limit: "", target: "any", forYou: false, when: "now", whenMin: "", steps: [] });
+  return (g.nf ||= { teaser: "", info: "", text: "", karma: "", answer: "", limit: "", target: "any", forYou: false, when: "now", whenMin: "", steps: [] });
 }
 const STATUS = { open: "open", claimed: "claimed", waiting: "done?", taken: "claimed", expired: "expired" };
 
 function taskFields(s, prefix, { first }) {
   const v = (k) => escapeHtml(s[k] ?? "");
   return `<label class="field">Brief description <small>(all a player sees before claiming it)</small><input type="text" maxlength="120" data-nf="${prefix}teaser" data-keep="${prefix}teaser" value="${v("teaser")}" placeholder="e.g. Pick up an order. Deliver it."></label>
+    <label class="field">More Info <small>(the nature of the task, no specific places or people; blank: the brief description)</small><textarea rows="2" maxlength="400" data-nf="${prefix}info" data-keep="${prefix}info" placeholder="e.g. Collect a package from a shop and take it to an address without opening it.">${v("info")}</textarea></label>
     <label class="field">The task <small>(shown once claimed; (street) (public) (private) (NPC) fill in from your words)</small><textarea rows="3" maxlength="1200" data-nf="${prefix}text" data-keep="${prefix}text">${v("text")}</textarea></label>
     <div class="gnw-line">
       <label class="field">Karma<input type="number" min="0" max="100000" data-nf="${prefix}karma" value="${v("karma")}"></label>
@@ -108,7 +109,7 @@ export function bindNetTools(root, ui, g, { render, say }) {
   }));
   root.querySelector("[data-nf-step]")?.addEventListener("click", () => { f.steps.push(blankStep()); render(); });
   root.querySelectorAll("[data-nf-del]").forEach((b) => b.addEventListener("click", () => { f.steps.splice(Number(b.dataset.nfDel), 1); render(); }));
-  const spec = (s) => ({ teaser: s.teaser, text: s.text, karma: Number(s.karma) || 0, ...(s.answer ? { answer: s.answer } : {}), ...(Number(s.limit) > 0 ? { limit: Number(s.limit) } : {}), ...(Number(s.liveIn) > 0 ? { liveIn: Number(s.liveIn) } : {}), ...(s.to ? { to: s.to } : {}) });
+  const spec = (s) => ({ teaser: s.teaser, ...(s.info?.trim() ? { info: s.info } : {}), text: s.text, karma: Number(s.karma) || 0, ...(s.answer ? { answer: s.answer } : {}), ...(Number(s.limit) > 0 ? { limit: Number(s.limit) } : {}), ...(Number(s.liveIn) > 0 ? { liveIn: Number(s.liveIn) } : {}), ...(s.to ? { to: s.to } : {}) });
   root.querySelector("[data-nf-send]")?.addEventListener("click", () => {
     const m = Number(f.whenMin);
     if (f.when !== "now" && !(m > 0)) return say("Set the minutes.");

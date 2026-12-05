@@ -65,11 +65,11 @@ export function fillWords(text, words, rng = Math.random) {
 // The next in-game midnight (the campaign's day starts at 00:00 at play time 0).
 export const nextMidnight = (now) => now - (((now % DAY) + DAY) % DAY) + DAY;
 
-// spec: { teaser, text, karma, answer?, limit? (min), exact?, liveIn? (min), midnight? }. Returns a task for c.netTasks.
+// spec: { teaser, info? (More Info: the nature of the task, no specifics), text, karma, answer?, limit? (min), exact?, liveIn? (min), midnight? }. Returns a task for c.netTasks.
 export function makeTask(spec, { now, words, rng = Math.random, key = null, forYou = false, chain = null, share = null, gm = false }) {
   const liveAt = now + Math.max(0, Number(spec.liveIn) || 0) * MIN;
   const t = {
-    id: uid(rng), key, teaser: str(spec.teaser, 120), text: fillWords(str(spec.text, 1200), words, rng),
+    id: uid(rng), key, teaser: str(spec.teaser, 120), info: str(spec.info, 400), text: fillWords(str(spec.text, 1200), words, rng),
     karma: Math.max(0, Math.round(Number(spec.karma) || 0)), status: "open", liveAt, endsAt: null, at: now,
   };
   if (spec.midnight) t.endsAt = nextMidnight(liveAt);
@@ -198,7 +198,7 @@ function expireAndFade(all, at, events) {
 }
 
 // ---- the GM's tasks ----
-// GM spec: { teaser (required), text, karma, answer?, limit?, liveIn? } + target: "any" | "random" | pid,
+// GM spec: { teaser (required), info?, text, karma, answer?, limit?, liveIn? } + target: "any" | "random" | pid,
 // forYou (only with a pid), when: { at } (play-clock ms; now, or a random time the GM picked).
 export function gmTaskError(spec) {
   if (!str(spec.teaser, 120)) return "Write a brief description (players see only that before they claim it).";
@@ -239,7 +239,7 @@ function deliverQueue(net, characters, now, rng) {
 }
 
 // ---- chains ----
-// chain: { id, steps: [{ teaser, text, karma, answer?, limit?, liveIn?, to: "same" | "any" | "random" | pid }], open }
+// chain: { id, steps: [{ teaser, info?, text, karma, answer?, limit?, liveIn?, to: "same" | "any" | "random" | pid }], open }
 // Step 0 goes out like any GM task; each finished step sends the next. Players never see that it's a chain.
 export function chainNext(net, chainId, completerPid, now) {
   const chain = net.chains?.[chainId];
@@ -387,11 +387,11 @@ export function cleanNetRoom(raw) {
 }
 
 // ---- what a player's device is sent ----
-// Not-yet-live tasks stay hidden; an unclaimed task shows only its teaser. A request that will fail looks like any
+// Not-yet-live tasks stay hidden; an unclaimed task shows only its teaser and More Info (no specifics). A request that will fail looks like any
 // other underway request.
 export function playerTasksView(c, now) {
   const tasks = (c.netTasks || []).filter((t) => live(t, now)).map((t) => {
-    const view = { id: t.id, teaser: t.teaser, karma: t.karma, status: t.status, endsAt: t.endsAt, ...(t.goneAt ? { goneAt: t.goneAt } : {}), ...(t.forYou ? { forYou: true } : {}), ...(t.answer ? { answer: t.answer } : {}) };
+    const view = { id: t.id, teaser: t.teaser, info: t.info || t.teaser, karma: t.karma, status: t.status, endsAt: t.endsAt, ...(t.goneAt ? { goneAt: t.goneAt } : {}), ...(t.forYou ? { forYou: true } : {}), ...(t.answer ? { answer: t.answer } : {}) };
     if (t.status === "claimed" || t.status === "waiting") view.text = t.text;
     return view;
   });
