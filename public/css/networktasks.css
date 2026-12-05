@@ -86,3 +86,4 @@ body.reduced .nw-live { animation: none; }
 .gnw-step { border: 1px dashed rgba(255, 255, 255, .18); border-radius: 10px; padding: 10px; margin: 10px 0; }
 .gnw-step h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
 .nw-soon { margin: 8px 0 0; padding: 6px 10px; border-radius: 10px; font-weight: 700; color: var(--nw-orange); background: rgba(255, 155, 61, .12); }
+.gnw-sent { align-self: center; font-weight: 700; color: #3fd68a; letter-spacing: .04em; }

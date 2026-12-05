@@ -442,6 +442,12 @@ class SoundBoard {
   skullRow(progress) { this.uiTone(70 + progress * 110, 0.05, 0.09, "sawtooth", 55 + progress * 90); }
   skullDone() { this.uiTone(98, 0.5, 0.12, "sawtooth", 41); this.uiTone(147, 0.35, 0.05, "square", 62); }
   uiClick() { this.uiTone(1200, 0.045, 0.04, "triangle", 900); }   // any other button
+  // The GM sent a Network task (Jason, 2026-12-05): three quick rising notes and a digital chirp.
+  taskCreated() {
+    if (!this.ready()) return;
+    [[660, 0], [880, 70], [1320, 140]].forEach(([f, ms]) => setTimeout(() => this.uiTone(f, 0.11, 0.05, "triangle"), ms));
+    setTimeout(() => this.uiTone(2400, 0.06, 0.025, "square", 3600), 230);
+  }
   uiToggle(on) { this.uiTone(on ? 880 : 620, 0.06, 0.035, "sine", on ? 1180 : 460); } // a switch
 
   // An answer picked (character creation, campaign setup): two quick

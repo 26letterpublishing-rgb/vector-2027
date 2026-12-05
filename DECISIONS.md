@@ -4365,3 +4365,7 @@ public/js/engine/networktasklist.js. Calls marked * are mine; silence means yes.
   tasks"): each of the 20 word boxes shows a grey example (the same words Explore Features uses), and *any box left
   blank uses its example. *So random tasks no longer wait for all 20 words: they start on the usual 5-minute rolls
   from the first session (players still start with no tasks), and "Drop a task now" always works.
+- Task created (Jason: "when the gm sends a task have an audio cue play and a message appears saying 'task created'"):
+  *the cue is three quick rising notes and a digital chirp (Effects volume); *"Task created" shows next to the Send
+  task button for about 3 seconds (the usual GM notice is at the top of the page, off screen there). Also for a
+  task sent for later.

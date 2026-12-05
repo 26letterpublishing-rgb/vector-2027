@@ -4,6 +4,7 @@
 import { WORD_KINDS, WORDS_EACH, wordsReady, NET_RULES, DEMO_WORDS } from "./engine/networktasks.js";
 import { escapeHtml } from "./ui/history.js";
 import { clockText } from "./ui/netsection.js";
+import { sound } from "./ui/sound.js";
 
 const blankStep = () => ({ teaser: "", info: "", text: "", karma: "", answer: "", limit: "", liveIn: "", to: "same" });
 function form(g) {
@@ -80,7 +81,7 @@ export function netToolsHTML(ui, g, party) {
         ${f.when === "now" ? "" : `<label class="field">Minutes of play time<input type="number" min="1" data-nf="whenMin" value="${escapeHtml(f.whenMin)}"></label>`}
       </div>
       ${f.steps.map((s, i) => `<div class="gnw-step"><h3>Then, step ${i + 2} <button type="button" class="mini-btn" data-nf-del="${i}">Remove</button></h3>${taskFields(s, `s${i}.`, { first: false })}${stepTo(s, i)}</div>`).join("")}
-      <div class="roster-actions"><button type="button" class="mini-btn" data-nf-step>+ Add a next step (chain of events)</button><button type="button" class="menu-btn primary small" data-nf-send ${party.length ? "" : "disabled"}>Send task</button></div>
+      <div class="roster-actions"><button type="button" class="mini-btn" data-nf-step>+ Add a next step (chain of events)</button><button type="button" class="menu-btn primary small" data-nf-send ${party.length ? "" : "disabled"}>Send task</button>${g.nwSent ? `<span class="gnw-sent fade-in" role="status">Task created</span>` : ""}</div>
       <small class="fine">A chain's next step goes out when the last one is finished (you approve its Done). Players are never told it's a chain. If a step is missed, your inbox asks whether an NPC completed it.</small>
     </section>`;
   const log = done.length ? `<section class="tool-card"><h2>Completed</h2>${done.slice(0, 12).map((d) => `<div class="gnw-task"><span class="st">${escapeHtml(d.name)}</span><span>${escapeHtml(d.teaser)}</span><span class="k">${d.karma} K</span></div>`).join("")}</section>` : "";
@@ -117,7 +118,11 @@ export function bindNetTools(root, ui, g, { render, say }) {
     const error = h.netSendTask({ spec: spec(f), target: f.target, delay, forYou: f.forYou && Boolean(h.characters[f.target]), steps: f.steps.map(spec) });
     if (error) return say(error);
     g.nf = null;
-    say(f.when === "now" ? "Task sent." : "Task scheduled.");
+    // Jason (2026-12-05): a sound and "Task created", next to the button.
+    sound.taskCreated();
+    const sent = g.nwSent = Date.now();
+    render();
+    setTimeout(() => { if (g.nwSent === sent) { g.nwSent = null; render(); } }, 3200);
   });
   root.querySelector("[data-nw-drop]")?.addEventListener("click", () => say(h.netDropTask()));
   root.querySelectorAll("[data-nw-r]").forEach((b) => b.addEventListener("click", () => {
