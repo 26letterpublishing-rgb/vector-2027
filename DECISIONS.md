@@ -4378,3 +4378,8 @@ public/js/engine/networktasklist.js. Calls marked * are mine; silence means yes.
     claimed by someone else at the usual odds), then rolls the last 2 hours step by step, so players end up with a
     fresh batch. (Before, a 16-day pass hit a safety limit around day 10 and the last days gave nothing.) Pass time
     updates The Network straight away.
+- Tutorial (Jason: "in the character creation tutorial add an explanation of The Network"): a new step right after
+  "Next, tap Network", lighting up The Network app at the top of the tab. *Wording: "This is The Network. Every so
+  often it sends you tasks here. / Claim one, do it, then tap Done. Finished tasks pay Karma. / Some tasks have a
+  timer, and someone else may claim a task before you do. / You can also spend Karma to Request Something." Jason's
+  profile step follows it unchanged.

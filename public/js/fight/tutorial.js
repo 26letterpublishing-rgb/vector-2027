@@ -61,6 +61,9 @@ function steps(replay) {
     // Kept simple (Jason, 2026-12-02). He said "red"; the stopwatch's Execution colour is magenta (red is kept for pauses).
     { id: "abilities", target: panel, go: "next", text: "Abilities you unlock show up here.\nEvery action has a stopwatch. Yellow is Preparation, pink is Execution. Once those two phases complete you resolve your action, then pass a recovery time." },
     { id: "to-network", target: tab("network"), text: "Next, tap Network.", go: "tap" },
+    // The Network's tasks, at the top of the tab (Jason, 2026-12-05: "add an explanation of The Network"; Claude's wording)
+    { id: "network-app", target: () => document.querySelector("#cabinet .nw-app") || panel(), go: "next",
+      text: "This is The Network. Every so often it sends you tasks here.\nClaim one, do it, then tap Done. Finished tasks pay Karma.\nSome tasks have a timer, and someone else may claim a task before you do.\nYou can also spend Karma to Request Something." },
     // Jason, 2026-12-02
     { id: "network", target: panel, text: "This tab may look familiar. It's the profile The Network has gathered about you.\nThe longer you survive in Vector, the higher your Vector Score, and the harder it becomes for The Network to keep track of you.", go: "next" },
     { id: "to-equipment", target: tab("equipment"), text: "Next, tap Equipment.", go: "tap" },
