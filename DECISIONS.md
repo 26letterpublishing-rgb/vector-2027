@@ -4349,3 +4349,8 @@ public/js/engine/networktasklist.js. Calls marked * are mine; silence means yes.
   people. The 100 are in `doc-updates/network-tasks-100.txt` (`Info:` lines, Claude's drafts for Jason to edit).
 - *GM tasks: a More Info box under the brief description (and on each chain step); left blank, More Info shows the
   brief description.
+- Done too soon (Jason): pressing Done within the first 60 seconds after Claim says "Complete the task first!" and the
+  press is refused (the task stays claimed). *Measured on the play clock, like the task timers; *the message shows on
+  the task card for 3 seconds; the GM's computer checks too.
+- *Fix: on a player's phone, taps in the Network section (More Info, the answer box, Request Something) now show at
+  once instead of waiting for the GM's next update.

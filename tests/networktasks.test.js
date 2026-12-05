@@ -242,7 +242,11 @@ test("GM: the player's device never gets an unclaimed task's details; Done lands
   assert.equal(view.netTasks, undefined);
   assert.equal(view.net.tasks[0].text, undefined);
   h.fromPlayer("p1", { type: "net", op: "claim", id: t.id });
-  h.fromPlayer("p1", { type: "net", op: "done", id: t.id, answer: t.answer === "number" ? "3" : "a man in a hat" });
+  const answer = t.answer === "number" ? "3" : "a man in a hat";
+  h.fromPlayer("p1", { type: "net", op: "done", id: t.id, answer });
+  assert.ok(!h.inbox.some((e) => e.request?.action === "net-task"), "Done right after Claim is refused");
+  t.claimedAt -= 60000; // a minute later
+  h.fromPlayer("p1", { type: "net", op: "done", id: t.id, answer });
   const entry = h.inbox.find((e) => e.request?.action === "net-task");
   assert.ok(entry && entry.request.taskId === t.id);
   h.resolveRequest(entry.id, true);
@@ -268,4 +272,16 @@ test("GM: a Just for you task, a request answered on the Network tab, and the ca
   assert.ok(file.ok);
   assert.deepEqual(file.campaign.networkRoom.words, N.cleanWords(N.DEMO_WORDS));
   assert.ok(file.campaign.party.p1.netTasks.length >= 1);
+});
+
+test("Done in the first 60 seconds after Claim is refused (Jason, 2026-12-05)", () => {
+  const c = pc();
+  const t = N.makeTask(NETWORK_TASKS[2], { now: 0, words: N.DEMO_WORDS, key: 2 });
+  N.giveTask(c, t);
+  assert.equal(N.claimTask(c, t.id, { a: c }, 1000), "");
+  assert.equal(N.playerTasksView(c, 1000).tasks[0].claimedAt, 1000);
+  assert.equal(N.finishTask(c, t.id, "", 1000 + 59999), "Complete the task first!");
+  assert.equal(t.status, "claimed");
+  assert.equal(N.finishTask(c, t.id, "", 1000 + 60000), "");
+  assert.equal(t.status, "waiting");
 });

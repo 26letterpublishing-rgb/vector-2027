@@ -15,6 +15,7 @@ export const NET_RULES = {
   vectorDrop: 1, vectorDropBig: 2, vectorDropBigChance: 0.25, // after a finished task
   requestStep: 100,                        // Request Something: 100+ Karma, in hundreds
   refundOnFail: 0.5,
+  doneAfter: 60000,                        // Done is refused for the first 60 s after Claim (Jason, 2026-12-05)
   loopCap: 5000,                           // a huge Pass time stops rolling after this many steps
 };
 const MIN = 60000;
@@ -278,9 +279,12 @@ export function abandonTask(c, id) {
   return t;
 }
 // Done: it waits for the GM. answer: what the task asked for (a number or text).
-export function finishTask(c, id, answer = "") {
+export const DONE_TOO_SOON = "Complete the task first!";
+export const doneTooSoon = (t, now) => t.claimedAt != null && now - t.claimedAt < NET_RULES.doneAfter;
+export function finishTask(c, id, answer = "", now = Infinity) {
   const t = (c.netTasks || []).find((x) => x.id === id && x.status === "claimed");
   if (!t) return "That task isn't yours to finish.";
+  if (doneTooSoon(t, now)) return DONE_TOO_SOON;
   const a = str(answer, 200);
   if (t.answer === "number" && !/^-?\d+(\.\d+)?$/.test(a)) return "Enter a number.";
   if (t.answer === "text" && !a) return "Enter your answer.";
@@ -392,7 +396,7 @@ export function cleanNetRoom(raw) {
 export function playerTasksView(c, now) {
   const tasks = (c.netTasks || []).filter((t) => live(t, now)).map((t) => {
     const view = { id: t.id, teaser: t.teaser, info: t.info || t.teaser, karma: t.karma, status: t.status, endsAt: t.endsAt, ...(t.goneAt ? { goneAt: t.goneAt } : {}), ...(t.forYou ? { forYou: true } : {}), ...(t.answer ? { answer: t.answer } : {}) };
-    if (t.status === "claimed" || t.status === "waiting") view.text = t.text;
+    if (t.status === "claimed" || t.status === "waiting") { view.text = t.text; if (t.claimedAt != null) view.claimedAt = t.claimedAt; }
     return view;
   });
   const r = c.netRequest;

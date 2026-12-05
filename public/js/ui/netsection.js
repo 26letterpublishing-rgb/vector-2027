@@ -5,10 +5,10 @@
 // "Request Something" asks The Network for an outcome (100+ Karma). Styles: css/networktasks.css.
 // view: engine/networktasks.js playerTasksView. act(op, fields) → Promise (the GM's computer, or Explore Features).
 import { escapeHtml } from "./history.js";
-import { NET_RULES } from "../engine/networktasks.js";
+import { NET_RULES, DONE_TOO_SOON, doneTooSoon } from "../engine/networktasks.js";
 
 const PIN = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>`;
-const ui = { open: null, answering: null, requesting: false, karma: NET_RULES.requestStep, text: "" };
+const ui = { open: null, answering: null, requesting: false, karma: NET_RULES.requestStep, text: "", soon: null };
 let clockFn = () => 0;
 
 export const clockText = (ms) => {
@@ -27,7 +27,7 @@ function taskHTML(t, now) {
   const fade = gone && t.goneAt ? Math.max(0.15, Math.min(1, (t.goneAt - now) / NET_RULES.fadeMs)) : 1;
   let actions = "";
   if (t.status === "open") actions = `<button type="button" class="nw-btn ghost" data-nw-info="${t.id}">More Info</button><button type="button" class="nw-btn" data-nw="claim" data-id="${t.id}">Claim</button>`;
-  else if (t.status === "claimed") actions = `<button type="button" class="nw-btn ghost" data-nw-info="${t.id}">More Info</button><button type="button" class="nw-btn" data-nw-done="${t.id}" ${t.answer ? `data-asks="${t.answer}"` : ""}>Done</button>`;
+  else if (t.status === "claimed") actions = `<button type="button" class="nw-btn ghost" data-nw-info="${t.id}">More Info</button><button type="button" class="nw-btn" data-nw-done="${t.id}" ${t.claimedAt != null ? `data-claimed="${t.claimedAt}"` : ""} ${t.answer ? `data-asks="${t.answer}"` : ""}>Done</button>`;
   else if (t.status === "waiting") actions = `<span class="nw-wait">Verifying…</span>`;
   const info = open && !gone ? `<div class="nw-info">
       <p>${escapeHtml(t.info || t.teaser)}</p>
@@ -42,7 +42,7 @@ function taskHTML(t, now) {
     ${t.forYou ? `<div class="nw-foryou">JUST FOR YOU</div>` : ""}
     <div class="nw-head"><span class="nw-pin">${PIN}</span><p class="nw-teaser" style="${glitchStyle(t.id)}" data-text="${escapeHtml(mine ? t.text : t.teaser)}">${escapeHtml(mine ? t.text : t.teaser)}</p></div>
     <div class="nw-row"><span class="nw-pill nw-karma">◆ ${t.karma} Karma</span>${timer}<span class="nw-actions">${actions}</span></div>
-    ${answer}${info}
+    ${ui.soon === t.id ? `<p class="nw-soon" role="alert">${DONE_TOO_SOON}</p>` : ""}${answer}${info}
     ${gone ? `<div class="nw-stamp">${t.status === "taken" ? "CLAIMED" : "EXPIRED"}</div>` : ""}
   </article>`;
 }
@@ -84,7 +84,14 @@ export function bindNetSection(root, { act, redraw, clock }) {
   }));
   box.querySelectorAll("[data-nw-info]").forEach((b) => b.addEventListener("click", () => { ui.open = ui.open === b.dataset.nwInfo ? null : b.dataset.nwInfo; redraw(); }));
   // A task that asks for a number or a report opens a box for it first.
+  // Done in the first 60 seconds after Claim is refused (the GM's computer checks too).
   box.querySelectorAll("[data-nw-done]").forEach((b) => b.addEventListener("click", () => {
+    if (b.dataset.claimed && doneTooSoon({ claimedAt: Number(b.dataset.claimed) }, clockFn())) {
+      const id = b.dataset.nwDone;
+      ui.soon = id; ui.answering = null; redraw();
+      setTimeout(() => { if (ui.soon === id) { ui.soon = null; redraw(); } }, 3000);
+      return;
+    }
     if (b.dataset.asks) { ui.answering = ui.answering === b.dataset.nwDone ? null : b.dataset.nwDone; redraw(); return; }
     go("done", { id: b.dataset.nwDone });
   }));

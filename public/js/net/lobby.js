@@ -397,7 +397,7 @@ export class LobbyHost {
       if (!t) error = "That task isn't yours.";
       else if (t.chain) this.netEvent({ type: "chain-broken", pid: playerId, task: { ...t, status: "abandoned" } });
     } else if (m.op === "done") {
-      error = finishTask(c, String(m.id), m.answer);
+      error = finishTask(c, String(m.id), m.answer, now);
       const t = !error && c.netTasks.find((x) => x.id === String(m.id));
       if (t) this.toInbox({ kind: "request", from: playerId, fromName: this.nameOf(playerId), to: "gm", toName: "GM", text: `${t.given ? `Their answer: ${t.given}\n` : ""}${t.text}`, request: { action: "net-task", label: `Network task: ${t.teaser} (${t.karma} Karma)`, taskId: t.id } });
     } else if (m.op === "request") {

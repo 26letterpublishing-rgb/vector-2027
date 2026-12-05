@@ -368,7 +368,7 @@ function netHooks(c) {
       if (op === "claim") error = claimTask(c, f.id, pcs, now);
       else if (op === "dismiss") error = dismissTask(c, f.id);
       else if (op === "abandon") abandonTask(c, f.id);
-      else if (op === "done") { error = finishTask(c, f.id, f.answer); if (!error && unit) approveTask(exploreNet, pcs, unit[0], f.id, now); }
+      else if (op === "done") { error = finishTask(c, f.id, f.answer, now); if (!error && unit) approveTask(exploreNet, pcs, unit[0], f.id, now); }
       else if (op === "request") error = makeRequest(c, f.text, f.karma, now);
       else if (op === "price") error = answerPrice(c, f.pay);
       if (error) showNotice("The Network", error, "#ff3fa4");
@@ -377,7 +377,7 @@ function netHooks(c) {
   }
   return {
     act: (op, f) => lobbyClient.net(op, f).catch(() => showNotice("Not sent", "The GM's computer isn't reachable right now. Try again in a moment.", "#ff3fa4")),
-    redraw: () => {},  // the GM's computer sends the new tasks back
+    redraw: renderSheet,  // More Info, the answer box and messages at once; the GM's computer sends the new tasks back
     clock: () => lobbyClient.clockMs ?? 0,
   };
 }
