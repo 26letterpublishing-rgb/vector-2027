@@ -216,10 +216,13 @@ const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 // Glitch text (Jason, 2026-12-06: the all-lookalike letters were too hard to
 // read; "more random instead of simply replacing characters"). Each letter
 // has about a 1-in-5 chance to become a lookalike, and a few go dim. The
-// pick is seeded by the text, so the same words glitch the same way on every
-// redraw instead of jittering.
+// pick is seeded by the text, where it sits on the screen and a salt that's new
+// each time the Black Market opens: every copy of a word (each "ORDER") glitches
+// differently, but the screen doesn't jitter on redraws (Jason, 2026-12-06).
+let glitchSalt = Math.floor(Math.random() * 1e9), glitchN = 0;
 function glitch(s) {
-  let seed = [...String(s)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  let seed = [...String(s)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, (glitchSalt + 7919 * glitchN++) >>> 0);
+  for (let i = 0; i < 3; i++) seed = (seed * 1103515245 + 12345) >>> 0; // mix the seed before using it
   const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
   return [...String(s).toUpperCase()].map((ch) => {
     if (!/[A-Z]/.test(ch)) return esc(ch);
@@ -286,6 +289,7 @@ function stashHTML() {
 
 function render() {
   if (!st.booted) return;
+  glitchN = 0;
   out.innerHTML = `${g("> listing available transactions...")}
 ¥${g("omi")} :: ${st.yomi}    <span class="bm-d">${g("vector score")} :: ${st.vector}%</span>
 ${st.log ? `${g(st.log)}\n` : ""}${ordersHTML()}${stashHTML()}
@@ -475,7 +479,7 @@ out.addEventListener("click", (e) => {
   const t = e.target.closest("button");
   if (!t) return;
   sound.unlock?.();
-  if (t.matches("[data-yes]")) { st.booted = true; sound.blip?.(660); }
+  if (t.matches("[data-yes]")) { glitchSalt = Math.floor(Math.random() * 1e9); st.booted = true; sound.blip?.(660); }
   else if (t.dataset.order) { st.confirm = t.dataset.order; st.log = ""; }
   else if (t.matches("[data-no]")) st.confirm = null;
   else if (t.dataset.pay) order(t.dataset.pay);

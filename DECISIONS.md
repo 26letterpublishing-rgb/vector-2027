@@ -4704,3 +4704,6 @@ Item effects show in plain letters* (the lookalike letters made long text hard t
   random instead of simply replacing characters." In the preview each letter has about a 1-in-5 chance to become a
   lookalike and a few go dim; the pick is seeded by the text so it doesn't jitter on redraws*. The boot lines stay
   fully scrambled*. The live Black Market terminal (ui/blackmarket.js) still uses the old style until this is built in.
+- Jason (2026-12-06): "the "order" text still shows the same characters each time. Make it so that all letters have
+  a small chance to change to an alternate." Every copy of a word now glitches on its own (seeded by its place on
+  the screen and a new salt each visit), so the 8 ORDER buttons all differ. Idle redraws keep the same letters*.
