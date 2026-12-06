@@ -8,6 +8,10 @@
 import { glyph } from "../engine/blackmarket.js";
 import { skullSVG } from "../ui/blackmarket.js";
 import { sound } from "../ui/sound.js";
+import { PhysicalDiceRoller } from "../dice-roller.js";
+import { dicePoolForRating, checkTotal } from "../engine/dice.js";
+import { resultKind } from "../ui/resulttext.js";
+import { playRollReveal } from "../ui/rollreveal.js";
 
 // ---------------------------------------------------------------- data ---
 // [name, honesty, price rate, what they say when the drop info comes]
@@ -194,8 +198,9 @@ function dealerTag(name) {
 function readBlock(name) {
   const r = st.reads[name];
   const diff = st.difficulty[name];
-  if (!r) return `${g("read them")} :: ${g("difficulty")} ${diff.total} <span class="bm-d">(${diff.dice[0]}+${diff.dice[1]}+${diff.dice[2]})</span>  <button type="button" class="bm-btn" data-read="${esc(name)}">[ ${g("int + psychology")} ]</button> <button type="button" class="bm-btn" data-read="${esc(name)}" data-per="1">[ ${g("per + intuition")} ]</button>`;
-  return `<span class="bp-read">${g(r.text)}</span>`;
+  // Your own rolls are in plain letters: the glitchy letters are the dealer's terminal talking.
+  if (!r) return `Read them :: Difficulty ${diff.total} <span class="bm-d">(2D6 + 1D10: ${diff.dice[0]}+${diff.dice[1]}+${diff.dice[2]})</span>  <button type="button" class="bm-btn" data-read="${esc(name)}">[ INT + Psychology ]</button> <button type="button" class="bm-btn" data-read="${esc(name)}" data-per="1">[ PER + Intuition ]</button>`;
+  return `<span class="bp-read">${esc(r.text)}</span>`;
 }
 
 function itemHTML(it) {
@@ -310,22 +315,55 @@ function use(id) {
 }
 
 // Reading a dealer (Jason, 2026-12-06): fail +5% (critical +20%), success
-// −10% (critical −55%), percentage points, never below 0. The preview rolls
-// the keep-two of a 3d10 pool for the player.
-function read(name, per) {
-  if (st.reads[name]) return;
+// −10% (critical −55%), percentage points, never below 0. A popup first
+// (what you roll and the difficulty), then the standard 3D dice and the roll
+// reveal. The preview rolls for a sample character (see the side panel).
+const READS = {
+  int: { label: "INT + Psychology", sides: dicePoolForRating(6), skill: { name: "Psychology", value: 2 } },
+  per: { label: "PER + Intuition", sides: dicePoolForRating(5), skill: { name: "Intuition", value: 3 } },
+};
+let roller = null;
+const $ = (id) => document.getElementById(id);
+const diceRoller = () => (roller ||= new PhysicalDiceRoller({
+  shell: $("diceRollShell"), stage: $("diceRollStage"), title: $("diceRollTitle"), subtitle: $("diceRollSubtitle"),
+  result: $("diceRollResult"), actions: $("diceRollActions"), canvasHost: $("diceRollCanvas"),
+  onRollStart: () => sound.diceRoll?.(),
+}));
+
+function readPopup(name, per) {
+  if (st.reads[name] || roller?.isActive()) return;
+  const how = READS[per ? "per" : "int"];
   const diff = st.difficulty[name].total;
-  const dice = [d(10), d(10), d(10)].sort((a, b) => b - a);
-  const total = dice[0] + dice[1];
-  let change, what;
-  if (total >= diff * 2) { change = -55; what = "critical success"; }
-  else if (total >= diff) { change = -10; what = "success"; }
-  else if (total <= diff / 2) { change = 20; what = "critical failure"; }
-  else { change = 5; what = "failure"; }
-  st.mods[name] = (st.mods[name] || 0) + change;
-  const feel = change < 0 ? "you get a better feel for them." : "they read you instead.";
-  st.reads[name] = { text: `${per ? "per + intuition" : "int + psychology"} :: ${total} vs ${diff} :: ${what}. ${feel}` };
-  sound.blip?.(change < 0 ? 760 : 300);
+  const wrap = document.createElement("div");
+  wrap.className = "bp-card-wrap";
+  wrap.innerHTML = `<div class="bp-card bp-ask" role="dialog" aria-label="Read @${esc(name)}"><h3>Read @${esc(name)}</h3>
+    <p>${esc(how.label)}<br>${how.sides.map((s) => `d${s}`).join(" ")} + ${how.skill.value}<br>Difficulty ${diff}</p>
+    <p class="bm-d">Once per dealer per session.</p>
+    <button type="button" data-go>Roll</button> <button type="button" data-cancel class="bp-ghost">Cancel</button></div>`;
+  wrap.querySelector("[data-cancel]").addEventListener("click", () => wrap.remove());
+  wrap.querySelector("[data-go]").addEventListener("click", () => { wrap.remove(); rollRead(name, per); });
+  document.body.append(wrap);
+}
+
+function rollRead(name, per) {
+  const how = READS[per ? "per" : "int"];
+  const diff = st.difficulty[name].total;
+  const r = diceRoller();
+  r.rollPool({
+    sides: how.sides, keepDice: true, title: `Read @${name}`, subtitle: `${how.label} · Difficulty ${diff}`,
+    onSettled: async (results) => {
+      const ct = checkTotal({ results, skill: how.skill.value });
+      const kind = resultKind(ct.total, diff);
+      try { await playRollReveal({ host: $("diceRollShell"), difficulty: diff, kept: ct.kept, skill: how.skill, mods: [], total: ct.total, kind }); }
+      finally { r.stop(); }
+      const change = { "crit-win": -55, win: -10, lose: 5, "crit-lose": 20 }[kind];
+      const what = { "crit-win": "Critical success", win: "Success", lose: "Failure", "crit-lose": "Critical failure" }[kind];
+      st.mods[name] = (st.mods[name] || 0) + change;
+      const feel = change < 0 ? "You get a better feel for them." : "They read you instead.";
+      st.reads[name] = { text: `${how.label}: ${ct.total} vs ${diff}. ${what}. ${feel}` };
+      render();
+    },
+  });
 }
 
 // "This item is counterfeit!" (Jason, 2026-12-06), with its own sound.
@@ -370,7 +408,7 @@ out.addEventListener("click", (e) => {
   else if (t.dataset.order) { st.confirm = t.dataset.order; st.log = ""; }
   else if (t.matches("[data-no]")) st.confirm = null;
   else if (t.dataset.pay) order(t.dataset.pay);
-  else if (t.dataset.read) read(t.dataset.read, Boolean(t.dataset.per));
+  else if (t.dataset.read) { readPopup(t.dataset.read, Boolean(t.dataset.per)); return; }
   else if (t.dataset.pickup) pickup(Number(t.dataset.pickup));
   else if (t.dataset.use) { use(Number(t.dataset.use)); }
   else if (t.dataset.burn) { st.burned.add(t.dataset.burn); st.log = `@${t.dataset.burn} marked burned. the party sees a warning by that name.`; }

@@ -4671,3 +4671,8 @@ from clean deals, Burned warnings, drop info after 1d20 play-clock minutes (a qu
 Snitch / Late / Fake outcomes, and the "This item is counterfeit!" card with its own falling buzz* on first use.
 Explore-style controls: show honesty, force the next outcome, new session, +200 Yomi, reset.
 Item effects show in plain letters* (the lookalike letters made long text hard to read); names stay in glyphs.
+- Jason (2026-12-06): "The per + intuition is in glitchy text but that doesn't make sense narratively. Also there
+  should be a popup to roll the dice and see the standard animation." Read Them buttons and results are now plain
+  text (the glitchy letters are only the dealer's terminal talking*). Tapping one opens a popup (what you roll,
+  the difficulty, Roll / Cancel), then the standard 3D dice and the roll reveal with SUCCESS! / FAILURE. The preview
+  rolls for a sample character*: INT 6 + Psychology 2, or PER 5 + Intuition 3.

@@ -6,7 +6,9 @@
   <meta name="theme-color" content="#020d05" />
   <title>VECTOR · Black Market preview</title>
   <link rel="stylesheet" href="css/blackmarket.css" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&display=swap" />
+  <link rel="stylesheet" href="css/dice.css" />
+  <link rel="stylesheet" href="css/resulttext.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Press+Start+2P&family=VT323&display=swap" />
   <style>
     html, body { margin: 0; background: #020d05; min-height: 100%; }
     body { display: flex; min-height: 100vh; font-family: system-ui, sans-serif; }
@@ -34,6 +36,9 @@
     .bp-card p { font-size: 19px; margin: 6px 0 12px; }
     .bp-card svg { width: 96px; height: auto; }
     .bp-card button { font: inherit; font-size: 22px; color: #031a0a; background: #3ce15f; border: 0; padding: 4px 18px; cursor: pointer; }
+    .bp-ask { animation: bmIn .2s steps(3) both; }
+    .bp-ask h3 { font-size: 26px; }
+    .bp-card .bp-ghost { background: none; color: #3ce15f; text-decoration: underline; }
     @keyframes bpShake { 0% { transform: scale(1.6) rotate(-4deg); opacity: 0 } 30% { transform: scale(.95) rotate(2deg); opacity: 1 } 50% { transform: translateX(-8px) } 70% { transform: translateX(6px) } 100% { transform: none } }
   </style>
 </head>
@@ -53,12 +58,22 @@
         <option value="snitch">Snitch</option>
       </select>
     </label>
+    <p>Reading a dealer rolls for a sample character: INT 6 (d6 d6 d4 d4) + Psychology 2, or PER 5 (d6 d4 d4 d4) + Intuition 3.</p>
     <p>Drop info normally takes 1d20 play-clock minutes; here each minute is a quarter second.</p>
     <hr />
     <button type="button" id="newSession">New session (10 new dealers online)</button>
     <button type="button" id="moreYomi">+200 Yomi</button>
     <button type="button" id="reset">↺ Reset everything</button>
   </aside>
+  <!-- The standard dice overlay (same as the menu's and the fight screen's). -->
+  <section id="diceRollShell" class="dice-roll-shell" hidden aria-live="polite">
+    <div id="diceRollStage" class="dice-roll-stage">
+      <div class="dice-roll-copy"><strong id="diceRollTitle">Rolling</strong><span id="diceRollSubtitle"></span></div>
+      <div id="diceRollCanvas" class="dice-roll-canvas"></div>
+      <strong id="diceRollResult" class="dice-roll-result" hidden></strong>
+      <div id="diceRollActions" class="dice-roll-actions"></div>
+    </div>
+  </section>
   <script type="module" src="js/preview/bmpreview.js"></script>
 </body>
 </html>
