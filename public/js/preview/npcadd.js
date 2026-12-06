@@ -7,7 +7,7 @@
 //   from the Milestones reached. Each has a 🎲 to reroll, and any can be typed
 //   or picked by hand.
 // - Level = the NPC's Rating (every Attribute). Every Skill follows it.
-//   Defaults (Jason, 2026-12-06): Level +1 every 5 Milestones (from Level 2*, up to 16);
+//   Defaults (Jason, 2026-12-06): Level +1 every 5 Milestones (from Level 1, up to 16);
 //   Skills +1 every 15 Milestones, the first at 10 (from 1, up to 6): 10, 25, 40, 55...
 // - "Also save to the NPC list" keeps it for later; off, it's a one-off*.
 import { SPRITES } from "../ui/sprites.js";
@@ -22,7 +22,7 @@ const LAST = ["Vance", "Okafor", "Reyes", "Kim", "Novak", "Strand", "Mercer", "A
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
-const levelFor = (ms) => Math.min(16, 2 + Math.floor(ms / 5));
+const levelFor = (ms) => Math.min(16, 1 + Math.floor(ms / 5));
 const skillFor = (ms) => Math.min(6, ms < 10 ? 1 : 2 + Math.floor((ms - 10) / 15));
 
 let st;

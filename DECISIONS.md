@@ -4846,9 +4846,9 @@ be customized". Preview: `public/npcadd-preview.html` + `js/preview/npcadd.js` (
 - Level = the NPC's Rating (every Attribute). Either Level or Skills can be changed; "Back to the Milestone level"
   undoes a change.
 - Defaults (Jason, 2026-12-06: "every 5 milestones the lvl should go up 1. skills go up to +1 every 15 milestones,
-  but the first happens at 10"; my first draft, +1 Level per Milestone, was "way too strong"): Level 2* at 0-4
-  Milestones, +1 every 5 (Level 12 at 50, 16 at 70); every Skill 1 at 0-9, 2 at 10, then +1 every 15 (25, 40, 55;
+  but the first happens at 10"; my first draft, +1 Level per Milestone, was "way too strong"): Level 1 at 0-4
+  Milestones (Jason: "level 1"), +1 every 5 (Level 11 at 50, 16 at 75); every Skill 1 at 0-9, 2 at 10, then +1 every 15 (25, 40, 55;
   6 at 70).
 - How many (1-12, numbered "Name 1, Name 2..."), and "Also save to the NPC list" (off by default: a one-off*).
 - Shows the same stats line as the NPC editor (dice, decision time, Punch, Threshold).
-- Open: Q78 (start at Level 2 or 1), Q79-81 (saving by default, Race on the card, where the names come from).
+- Open: Q79-81 (saving by default, Race on the card, where the names come from).
