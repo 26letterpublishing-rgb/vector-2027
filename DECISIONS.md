@@ -4795,7 +4795,7 @@ Jason: "Yes, fights next" (mid-fight item use and the Stims). Claude Code's call
   - Patchwork: Stability and Core full; +6 threshold until the fight ends (also clears at Begin/Reset Combat).
   - Lazarus: taken between fights; the first time you go down in a fight, back up with full Stability and Core.
   - Lazarus Fusion: taken between fights; every fight, the first time you go down, the same. Threshold −1 for
-    good. With both, Fusion goes first and Lazarus saves the second fall*.
+    good. With both, Lazarus is used first and Fusion last (Jason, 2026-12-06).
   - Overclock (+5 to every roll for 30 s, then −4 for 40 s) and Redline (damage ×1.5 for 30 s, then ×0.5 for 60 s):
     fight only, so no Use button between fights*. Shown in the roll window as "Stims" and in the damage show.
   - DNRoid: taken between fights; a random HTH die goes (never the last), a random STR die (d4-d10*) comes.

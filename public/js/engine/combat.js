@@ -4599,13 +4599,13 @@ export class Combat {
     this.updateVictory();
   }
   // Lazarus / Lazarus Fusion: the first time you go down, you're back up with
-  // full Stability and Core (Fusion first: it comes back every fight*).
+  // full Stability and Core. Lazarus first, Fusion last (Jason, 2026-12-06).
   lazarusRevive(unit) {
     const c = unit.character;
     if (c.deceased) return false;
     let name;
-    if (c.lazarusFusion && !unit.fusionUsed) { unit.fusionUsed = true; name = "Lazarus Fusion"; }
-    else if (c.lazarus) { delete c.lazarus; name = "Lazarus"; }
+    if (c.lazarus) { delete c.lazarus; name = "Lazarus"; }
+    else if (c.lazarusFusion && !unit.fusionUsed) { unit.fusionUsed = true; name = "Lazarus Fusion"; }
     else return false;
     c.hp = { stability: CONFIG.stabilityMarks, core: CONFIG.coreMarks };
     this.log(`${c.name} goes down… and ${name} kicks in: back up with full Stability and Core!`, { kind: "crit", unitId: unit.id });

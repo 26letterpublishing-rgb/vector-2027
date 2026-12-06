@@ -170,12 +170,13 @@ test("Lazarus (before a fight) and Lazarus Fusion (every fight, threshold −1)"
   const u = combat.unit("john");
   c.hp = { stability: 0, core: 0 };
   combat.defeat(u);
-  assert.equal(u.defeated, false, "Fusion first");
-  assert.equal(c.lazarus, true);
+  assert.equal(u.defeated, false, "Lazarus first (Jason)");
+  assert.equal(c.lazarus, undefined);
+  assert.equal(u.fusionUsed, false);
   c.hp = { stability: 0, core: 0 };
   combat.defeat(u);
-  assert.equal(u.defeated, false, "then Lazarus");
-  assert.equal(c.lazarus, undefined);
+  assert.equal(u.defeated, false, "then Fusion");
+  assert.equal(u.fusionUsed, true);
   c.hp = { stability: 0, core: 0 };
   combat.defeat(u);
   assert.equal(u.defeated, true);
