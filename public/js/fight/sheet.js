@@ -47,6 +47,8 @@ export function attributeHeader(key, visibleCount) {
 // spend: { xp } when this player may spend XP on this sheet right now.
 export function attributeCard(c, key, visibleCount, spend = null) {
   const pool = attributeDice(c, key);
+  // (Attribute) Mastery!: the icons show the size actually rolled (Jason, 2026-12-06); XP still buys the die underneath.
+  const rolled = rollingDice(c, key);
   const rating = attributeRating(c, key);
   const atMax = rating >= 16;
   const options = spend ? attributeOptions(c, key) : [];
@@ -55,8 +57,10 @@ export function attributeCard(c, key, visibleCount, spend = null) {
   const dice = pool.map((sides, index) => {
     const canUpgrade = !atMax && sides < 10;
     const o = options.find((x) => x.type === "die-up" && x.index === index);
-    const tip = canUpgrade ? `Upgrade d${sides} to d${sides + 2}: ${sides + 2} XP` : "Maximum die";
-    return `<button type="button" class="character-die-choice${canUpgrade ? "" : " at-max"}${spend && o && spend.xp >= o.cost ? " can-buy" : ""}" ${buyAttrs(o)} title="${spend ? tip : `d${sides}`}"><svg class="character-die d${sides}" aria-hidden="true"><use href="assets/vector-dice-icons.svg#d${sides}"></use></svg>${spend ? `<small>${canUpgrade ? `${sides + 2} XP` : "MAX"}</small>` : ""}</button>`;
+    const shown = rolled[index] ?? sides;
+    const mastery = shown !== sides ? ` (Mastery: rolls as a d${shown})` : "";
+    const tip = (canUpgrade ? `Upgrade d${sides} to d${sides + 2}: ${sides + 2} XP` : "Maximum die") + mastery;
+    return `<button type="button" class="character-die-choice${canUpgrade ? "" : " at-max"}${spend && o && spend.xp >= o.cost ? " can-buy" : ""}" ${buyAttrs(o)} title="${spend ? tip : `d${shown}`}"><svg class="character-die d${shown}" aria-hidden="true"><use href="assets/vector-dice-icons.svg#d${shown}"></use></svg>${spend ? `<small>${canUpgrade ? `${sides + 2} XP` : "MAX"}</small>` : ""}</button>`;
   }).join("");
   const addOption = options.find((x) => x.type === "die-add");
   const addDie = spend && pool.length < 4 ? `<button type="button" class="character-die-choice add-die${spend && addOption && spend.xp >= addOption.cost ? " can-buy" : ""}" ${buyAttrs(addOption)} title="Add d4: 4 XP"><strong>+</strong><small>4 XP</small></button>` : "";

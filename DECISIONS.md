@@ -4830,3 +4830,7 @@ Jason: "Yes, fights next" (mid-fight item use and the Stims). Claude Code's call
 - DNRoid and Mastery (Jason, 2026-12-06: "be sure this compensates for it"): the new STR die is stored at its own
   size (d4-d10, random) and (STR) Mastery! makes it one size bigger when rolled, like every other STR die (Mastery
   is applied at roll time, never saved into the dice). Tested.
+- Mastery on the sheet (Jason, 2026-12-06: "Mastery should change your dice icons on your sheet to look like the
+  upgraded types"): the fight sheet and the menu's sheet draw each Attribute die at the size it's rolled (a d10 with
+  Mastery shows as a d12). XP upgrades still work on the die underneath; with XP to spend, the button's tip says
+  "Upgrade d8 to d10: 10 XP (Mastery: rolls as a d10)". The Rating doesn't change (Mastery never did).
