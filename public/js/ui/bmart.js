@@ -129,3 +129,21 @@ export const ITEM_ART = {
     "..RR.....RR.....", ".RRRR...RRRR....", "RRRRRR.RRRRRR...", "RRR#######RRR...", "RRR#d#d#d#RRR...", ".RR#######RR....",
     "..RRR.#.RRRR....", "...RRR#RRRR.....", "....RRRRR.......", ".....RRR........", "......R........."],
 };
+
+// A picture as an image URL (drawn once, then cached). "#" green, "d" dim, "R" red.
+const cache = {};
+export function pixelURL(rows, px = 5) {
+  const key = rows.join("") + px;
+  if (cache[key]) return cache[key];
+  const cv = document.createElement("canvas");
+  cv.width = 16 * px; cv.height = rows.length * px;
+  const g = cv.getContext("2d");
+  rows.forEach((row, y) => [...row.padEnd(16, ".").slice(0, 16)].forEach((ch, x) => {
+    if (ch === ".") return;
+    g.fillStyle = ch === "R" ? "#ff3434" : ch === "d" ? "#22963e" : "#3ce15f";
+    g.fillRect(x * px, y * px, px - 1, px - 1);
+  }));
+  return (cache[key] = cv.toDataURL());
+}
+// The picture for a Black Market item by name (the Ghost Eye has its own in ui/blackmarket.js).
+export const itemArtURL = (name, px) => (ITEM_ART[name] ? pixelURL(ITEM_ART[name], px) : null);

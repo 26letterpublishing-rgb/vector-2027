@@ -659,6 +659,8 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
       lobby.sendCheckResult(check.id, run.values, run.throws.map((t) => t.results));
       const t = total(run.values);
       const verdict = verdictText(t, check.dc) || "Sent to the GM";
+      // Insight (Black Market): no result card; the roll reveal said it (Jason, 2026-12-06).
+      if (check.quiet) { if (!revealed) flashResult(t, check.dc); return; }
       showNotice(`${title}: ${t}`, verdict, check.dc ? (t >= check.dc ? "#4ade80" : "#ff3fa4") : "#4ade80", c.name);
       if (!revealed) flashResult(t, check.dc);
     };
@@ -722,6 +724,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
       onSubmit: (t) => {
         lobby.sendCheckResult(check.id, null, null, t);
         const verdict = verdictText(t, check.dc) || "Sent to the GM";
+        if (check.quiet) { flashResult(t, check.dc); return; }
         showNotice(`${title}: ${t}`, verdict, check.dc ? (t >= check.dc ? "#4ade80" : "#ff3fa4") : "#4ade80", c.name);
         flashResult(t, check.dc);
       },
@@ -741,7 +744,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     };
     openPrompt({
       kind: "check", key: `check:${check.id}`, urgent: false,
-      kicker: check.self ? "Your self-check · the GM sees the result" : "The GM asks for a check", title, target: check.self ? "" : check.text || "",
+      kicker: check.kicker || (check.self ? "Your self-check · the GM sees the result" : "The GM asks for a check"), title, target: check.kicker ? check.text || "" : check.self ? "" : check.text || "",
       lines: [["Roll", describe], ["Difficulty", check.dc ? String(check.dc) : "open roll"]],
       note: many ? "Keep your two highest dice, add the Skill." : "Add your dice and the Skill.",
       confirmLabel: "Roll for Me", cancelLabel: null,

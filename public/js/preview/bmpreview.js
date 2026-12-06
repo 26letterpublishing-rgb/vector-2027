@@ -6,7 +6,7 @@
 // clean deals build trust, a scam can be marked Burned, and a fake works until
 // first use, then "This item is counterfeit!".
 import { glyph } from "../engine/blackmarket.js";
-import { ITEM_ART } from "./bmart.js";
+import { ITEM_ART } from "../ui/bmart.js";
 import { skullSVG } from "../ui/blackmarket.js";
 import { sound } from "../ui/sound.js";
 import { PhysicalDiceRoller } from "../dice-roller.js";

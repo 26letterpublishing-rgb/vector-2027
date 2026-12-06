@@ -30,3 +30,29 @@
 .yomi-line { font-family: "VT323", "Courier New", monospace; color: #3ce15f; background: #031a0a; border: 1px solid #1c5a2b; border-radius: 6px; padding: 6px 10px; margin-top: 10px; font-size: 19px; letter-spacing: .04em; text-shadow: 0 0 6px rgba(60,225,95,.35); }
 .bm-open { display: block; width: 100%; margin-top: 6px; font-family: "VT323", "Courier New", monospace; font-size: 20px; color: #3ce15f; background: #031a0a; border: 1px solid #1c5a2b; border-radius: 6px; padding: 8px 10px; text-align: left; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .bm-screen, .bm-screen::after, .bm-yes, .bm-cur::after, .bm-app { animation: none; } }
+/* Dealers, Insight and counterfeits (Jason, 2026-12-06, from the approved preview). */
+body.bm-on .modal-layer { z-index: 190; }
+.bm-item { position: relative; }
+.bm-item > div { padding-right: 64px; }
+.bm-dealer { color: #8ff0a4; }
+.bm-burned { color: #ff3434; }
+.bm-honesty { color: #031a0a; background: #22963e; padding: 0 .25em; font-size: .85em; }
+.bm-flash { animation: bmFlash 1.6s ease-out both; }
+@keyframes bmFlash { 0%, 12%, 30% { background: #fff; color: #031a0a; box-shadow: 0 0 14px #fff; } 6%, 21% { background: #22963e; box-shadow: none; } 100% { background: #22963e; box-shadow: none; } }
+/* Insight: the app's own look, not the terminal's. */
+.bm-insight { position: absolute; top: 6px; right: 6px; z-index: 3; font: 600 11px/1 system-ui, sans-serif; letter-spacing: .02em; color: #0b100e; background: #e8f1ff; border: 0; border-radius: 999px; padding: 5px 10px; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.4); text-shadow: none; }
+.bm-insight:hover { background: #fff; }
+.bm-card-wrap { position: fixed; inset: 0; z-index: 420; display: grid; place-items: center; background: rgba(0,0,0,.6); animation: bmIn .2s steps(3) both; }
+.bm-card { width: min(340px, 86vw); background: #031a0a; border: 3px solid #3ce15f; box-shadow: 0 0 40px rgba(60,225,95,.35); padding: 18px; text-align: center; font-family: "VT323", "Courier New", monospace; color: #3ce15f; animation: bmShake .5s steps(6) both; }
+.bm-card h3 { font-size: 30px; margin: 10px 0 6px; letter-spacing: .04em; }
+.bm-card p { font-size: 19px; margin: 6px 0 12px; }
+.bm-card svg { width: 96px; height: auto; }
+.bm-card button { font: inherit; font-size: 22px; color: #031a0a; background: #3ce15f; border: 0; padding: 4px 18px; cursor: pointer; }
+@keyframes bmShake { 0% { transform: scale(1.6) rotate(-4deg); opacity: 0 } 30% { transform: scale(.95) rotate(2deg); opacity: 1 } 50% { transform: translateX(-8px) } 70% { transform: translateX(6px) } 100% { transform: none } }
+/* Kill Agent Alarm (Jason, 2026-12-06): a red flashing light. */
+.kill-alarm { position: fixed; inset: 0; z-index: 430; pointer-events: none; box-shadow: inset 0 0 0 0 rgba(255,40,40,0); animation: killAlarm .5s ease-in-out 6 both; }
+@keyframes killAlarm { 50% { background: rgba(255,30,30,.28); box-shadow: inset 0 0 120px 40px rgba(255,30,30,.85); } }
+@media (prefers-reduced-motion: reduce) { .bm-flash, .bm-card, .bm-card-wrap { animation: none; } .kill-alarm { animation-duration: 1s; animation-iteration-count: 3; } }
+/* Black Market items on the Equipment tab; the "who is it for?" list. */
+.bm-equip-art { width: 46px; flex: none; image-rendering: pixelated; background: #031a0a; border-radius: 6px; padding: 3px; box-sizing: border-box; }
+.use-pick { display: grid; gap: 8px; margin-top: 12px; }

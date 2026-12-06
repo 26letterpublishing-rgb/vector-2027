@@ -4742,3 +4742,41 @@ uses items yet (they only sit in Equipment). Proposed* (waiting on Jason):
   timing and makes the GM's card smaller. Standalone; nothing in Vector uses it.
 - Approved (Jason, 2026-12-06: "Looks good"): the item-use preview and the Black Market preview are the designs to
   build into Vector when Jason says.
+
+## 2026-12-06: Black Market dealers and item use, built into Vector
+Jason: "Build them in" (the approved Black Market and item-use previews). Claude Code's calls are marked *.
+- **Black Market** (engine/blackmarket.js, ui/blackmarket.js): 52 dealers, 10 online a session (new ones at New
+  Session), each listing with its own dealer; 8 listings that change only while the Black Market is closed (30 s
+  play-clock steps, 1% chance, +1% half the time it doesn't change); prices and odds by honesty; trust; Burned
+  warnings for the whole party; glitch text; every item's own picture.
+- *Listings are gear only (the 20 items on the sheet's "Black Market Items" tab). The 13 weapons and 7 Stims stay
+  off until their fight rules are built, so nothing for sale does nothing. The Ghost Eye placeholder isn't listed
+  any more (ones already owned keep their name).
+- *Each player has their own 8 listings and their own trust and Insight reads; Burned is party-wide.
+- *"NEW" marks a listing that changed since that player's last visit.
+- **Insight**: the GM's computer sends the standard check (labelled "Insight", no result card). The difficulty
+  shows only in that check popup. The result moves that dealer's cheat chance for that player and goes to the GM's
+  Inbox. Success shows the honesty label, failure "???", both with the white flash once nothing covers the screen.
+- **Orders**: the GM's Inbox shows the dealer, their honesty and the rolled outcome (only the GM sees it), with a
+  "What happens" menu to change it, and the drop time, place and minutes already filled in* (1d20, Late adds 2d20;
+  the GM can type over any of it). The player's drop message carries the dealer's own line. On Received: Ghost
+  sends nothing, Snitch drops the Vector Score 1D4%, Fake looks normal until used.
+- *The first list types itself out (fast); later redraws are instant so updates don't retype the whole screen.
+- **Using items** (engine/itemuse.js): Use buttons on the Equipment tab, between fights*; confirm first; pick who,
+  up/down, or which dealer. The GM gets the small slide-in card (First Aid Kit, Defibrillator, Inhibitor, Dealer
+  Directory, Coupon Exploit) or the standard popup with OK (roleplay items and every counterfeit). Every use is in
+  the GM's Inbox, already read, with **Undo** (item and numbers back).
+  - *Passive items have no Use button: QR Code Glasses, Burner Phone, Faraday Pouch, Kill Agent Alarm. The
+    Algorithm Detector can be used again and again.
+  - *Dealer Directory: pick an online dealer; their honesty shows like a successful Insight.
+  - *Coupon Exploit: 85% off the next Cart Mart order (rounded in the buyer's favour, like the birthday discount;
+    the bigger of the two applies); one per session.
+  - *Rumor Mill and Tracking Dust: pick a party member or "someone else (tell the GM)"; the GM's popup has the
+    rolled 1D10.
+  - **Kill Agent Alarm**: a "🚨 Kill Agent Alarm" button on the GM's Party tab for any player who owns one: three
+    pulsing beeps and a red flashing light on their phone (a counterfeit one stays silent*).
+- **Cart Mart Medical** (new category): First Aid Kit (25 Karma, 1 Minute; full Stability and Core, yourself or
+  anyone in the party*) and Defibrillator (120 Karma, 20 Minutes; someone who is down back to 1 Core; 3 charges,
+  refilled when the party rests). Emoji pictures until real art exists.
+- **Not built yet***: using items mid-fight (the Prep / Exec / Recovery timings, the smaller in-fight card). The
+  Stims need that first, so they wait with it.

@@ -14,7 +14,7 @@ import { sheetHTML, spriteHTML } from "./ui/sheetview.js";
 import { escapeHtml } from "./ui/history.js";
 import { startAttributeTinting, ATTRIBUTE_COLORS } from "./ui/attrcolors.js";
 import { markTerms, bindTerms, termNotesFor } from "./ui/glossary.js";
-import { gmTabBarHTML, gmTabHTML, bindGmTools, loadRequestHTML, gmState, offerBackup } from "./gmtools.js";
+import { gmTabBarHTML, gmTabHTML, bindGmTools, loadRequestHTML, gmState, offerBackup, showItemUse } from "./gmtools.js";
 import { takeSnapshot, SNAP_EVERY_MS, BACKUP_EVERY_MS, lastBackup } from "./ui/snapshots.js";
 import { pickCharacterFile } from "./ui/printsheet.js";
 import { clockMs, isRunning, formatPlayTime, formatGameDate, gameDate, MONTHS } from "./engine/playclock.js";
@@ -386,6 +386,7 @@ async function hostGame({ reopenCode = null } = {}) {
   ui.host?.close();
   ui.host = new LobbyHost({ onChange: () => { if (ui.screen === "gm") render(); } });
   ui.host.onMilestone = () => takeSnapshot(ui.host, "milestone").then(() => { gmState(ui).snaps = null; });
+  ui.host.onItemUse = showItemUse;
   // No answer from the server: keep quietly trying for about 30 seconds (it may be waking up or restarting)
   const started = Date.now();
   for (;;) {
@@ -457,6 +458,7 @@ function startEmbedded() {
   ui.embedded = true;
   ui.host = new LobbyHost({ onChange: () => { if (ui.screen === "gm") render(); } });
   ui.host.onMilestone = () => takeSnapshot(ui.host, "milestone").then(() => { gmState(ui).snaps = null; });
+  ui.host.onItemUse = showItemUse;
   if (!ui.host.attachEmbedded()) { document.body.innerHTML = "<p style='padding:20px'>No room to show.</p>"; return; }
   // Open on the Party tab (the Encounter tab is the way back to the fight).
   if ((sessionStorage.getItem("vector.gmTab") || "party") === "encounter") sessionStorage.setItem("vector.gmTab", "party");
@@ -552,7 +554,8 @@ function rosterCardHTML(player, c) {
     ? `<div class="roster-hp deceased"><b>DECEASED</b> <small>waiting for the player to make a new character</small></div>`
     : `<div class="roster-hp ${down ? "down" : ""}"><span>HP ${hp}${down ? " · <b>DOWN</b>" : ""}</span>
       ${down ? `<button class="mini-btn" data-revive="${player.id}" type="button">Restore to 1 HP</button><button class="mini-btn warn" data-kill="${player.id}" type="button">Permanently Kill</button>` : ""}
-      <span class="heal-row"><input type="number" min="1" max="40" value="5" data-heal-amt="${player.id}" aria-label="HP to heal"><button class="mini-btn" data-heal="${player.id}" type="button">Heal</button><button class="mini-btn" data-heal-full="${player.id}" type="button">Heal full</button></span></div>`;
+      <span class="heal-row"><input type="number" min="1" max="40" value="5" data-heal-amt="${player.id}" aria-label="HP to heal"><button class="mini-btn" data-heal="${player.id}" type="button">Heal</button><button class="mini-btn" data-heal-full="${player.id}" type="button">Heal full</button></span>
+      ${(c.items || []).some((i) => i.blackMarket === "kill-agent-alarm") ? `<button class="mini-btn warn" data-kill-alarm="${player.id}" type="button" title="They own a Kill Agent Alarm: it beeps and flashes red on their phone">🚨 Kill Agent Alarm</button>` : ""}</div>`;
   return `<article class="roster-card ${c.deceased ? "deceased" : ""}">
     <div class="who">${spriteHTML(c.sprite, 44)}<div><b>${escapeHtml(c.name)}</b><small>${escapeHtml(c.race)} · ${escapeHtml(c.className)}</small><small>${status}</small></div></div>
     ${hpTools}
@@ -974,6 +977,7 @@ function bind() {
   root.querySelectorAll("[data-heal]").forEach((b) => b.addEventListener("click", () => ui.host.heal(b.dataset.heal, Number(root.querySelector(`[data-heal-amt="${b.dataset.heal}"]`)?.value) || 0)));
   root.querySelectorAll("[data-heal-full]").forEach((b) => b.addEventListener("click", () => ui.host.heal(b.dataset.healFull, Infinity)));
   root.querySelectorAll("[data-revive]").forEach((b) => b.addEventListener("click", () => ui.host.reviveOne(b.dataset.revive)));
+  root.querySelectorAll("[data-kill-alarm]").forEach((b) => b.addEventListener("click", () => ui.host.killAgentAlarm(b.dataset.killAlarm)));
   root.querySelectorAll("[data-kill]").forEach((b) => b.addEventListener("click", () => {
     const c = ui.host.characters[b.dataset.kill];
     if (confirm(`Permanently kill ${c?.name || "this character"}? Their sheet stays, stamped DECEASED, and the player makes a new character. This can't be undone.`)) ui.host.killForever(b.dataset.kill);

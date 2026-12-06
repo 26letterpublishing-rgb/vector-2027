@@ -5,7 +5,7 @@
 //   apply an effect (healing etc.) slide in a small card that goes away on its own.
 // - Every use goes in the GM's Inbox, already read, with Undo.
 // - A fake shows "This item is counterfeit!" on first use; the GM's popup says so.
-import { ITEM_ART } from "./bmart.js";
+import { ITEM_ART } from "../ui/bmart.js";
 import { sound } from "../ui/sound.js";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);

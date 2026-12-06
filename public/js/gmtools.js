@@ -6,7 +6,8 @@ import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
 import { loadNpcs, saveNpcs, validateNpc, buildNpc } from "./engine/npcs.js";
 import { decisionFillSeconds, actionTiming, hpThreshold, exertionMax } from "./engine/rules.js";
 import { GIFT_KINDS } from "./net/lobby.js";
-import { BM_RULES, rollTellMinutes } from "./engine/blackmarket.js";
+import { BM_RULES, BM_OUTCOMES, maxTellMinutes } from "./engine/blackmarket.js";
+import { bmArtURL } from "./ui/blackmarket.js";
 import { ARENA_PRESETS, ARENA_LIMITS, clampArena, arenaPreset, arenaLabel } from "./engine/hexgrid.js";
 import { SPRITES } from "./ui/sprites.js";
 import { RACES, NPC_ONLY_RACES } from "./engine/creation.js";
@@ -348,15 +349,25 @@ function inboxHTML(ui, g) {
       // Black Market (Jason, 2026-12-01): set the drop, then mark it received.
       tag = "black market";
       const d = e.drop;
-      body = `<p>${escapeHtml(e.text)}</p>${d.stage === "schedule"
+      // The dealer's honesty and what was rolled (Jason, 2026-12-06: the GM sees it and can change it).
+      const OUT = { clean: "Clean deal", late: "Late (+2d20 minutes)", fake: "Fake (counterfeit)", ghost: "Ghost (nothing at the drop)", snitch: "Snitch (Vector Score −1D4%)" };
+      const outcome = d.dealer ? `<p class="fine">@${escapeHtml(d.dealer)} is <b>${escapeHtml(d.honesty)}</b>. Rolled: <b>${escapeHtml(OUT[d.outcome] || d.outcome)}</b>. Only you see this.</p>` : "";
+      const pickOutcome = d.dealer && d.stage !== "done" ? `<label class="field">What happens<select data-drop-outcome="${e.id}">${BM_OUTCOMES.map((k) => `<option value="${k}" ${k === d.outcome ? "selected" : ""}>${OUT[k]}</option>`).join("")}</select></label>` : "";
+      const sg = d.suggest || {};
+      body = `<p>${escapeHtml(e.text)}</p>${outcome}${d.stage === "schedule"
         ? `<div class="bm-drop-form" data-drop-form="${e.id}">
-            <label class="field">Drop time<input data-drop="time" maxlength="60" placeholder="e.g. 11:40 PM tonight"></label>
-            <label class="field">Drop place<input data-drop="place" maxlength="120" placeholder="e.g. Locker 17, Union Station"></label>
-            <label class="field">Player hears in (play-clock minutes, 1d${BM_RULES.tellDie})<span class="bm-roll"><input data-drop="minutes" type="number" min="1" max="${BM_RULES.tellDie}" placeholder="1–${BM_RULES.tellDie}"><button type="button" class="mini-btn" data-drop-roll>Roll d${BM_RULES.tellDie}</button></span></label>
+            ${pickOutcome}
+            <label class="field">Drop time<input data-drop="time" maxlength="60" placeholder="e.g. 11:40 PM tonight" value="${escapeHtml(sg.time || "")}"></label>
+            <label class="field">Drop place<input data-drop="place" maxlength="120" placeholder="e.g. Locker 17, Union Station" value="${escapeHtml(sg.place || "")}"></label>
+            <label class="field">Player hears in (play-clock minutes, 1d${BM_RULES.tellDie}; Late adds 2d${BM_RULES.tellDie})<span class="bm-roll"><input data-drop="minutes" type="number" min="1" max="${maxTellMinutes()}" placeholder="1–${maxTellMinutes()}" value="${sg.minutes || ""}"></span></label>
             <div class="inbox-actions"><button type="button" class="mini-btn go" data-drop-send="${e.id}">Set the drop</button></div></div>`
         : d.stage === "receive"
-          ? `<div class="inbox-actions"><button type="button" class="mini-btn go" data-drop-received="${e.id}">Received</button></div>`
+          ? `${pickOutcome}<div class="inbox-actions"><button type="button" class="mini-btn go" data-drop-received="${e.id}">Received</button></div>`
           : d.time ? `<p class="inbox-status approved">✓ Drop set: ${escapeHtml(d.time)}, ${escapeHtml(d.place)} · they hear in ${d.minutes} min</p>` : `<p class="inbox-status approved">✓ Received: in their inventory</p>`}`;
+    } else if (e.kind === "item-use" && e.use) {
+      // A player used an item (Jason, 2026-12-06): already read, with Undo.
+      tag = "item";
+      body = `<p>${escapeHtml(e.text)}</p>${e.use.undone ? `<p class="inbox-status denied">↺ Undone: they have it back</p>` : `<div class="inbox-actions"><button type="button" class="mini-btn" data-use-undo="${e.id}">Undo</button></div>`}`;
     } else if (e.kind === "network") {
       // The Network: a broken chain of events asks what happened (Jason, 2026-12-04).
       tag = "network";
@@ -372,7 +383,7 @@ function inboxHTML(ui, g) {
     }
     return `<article class="inbox-entry ${e.from === "gm" ? "sent" : "got"} ${tag} ${fresh(e) ? "fresh" : ""}">
       <header><b>${who}</b><span class="inbox-tag">${tag}</span><time>${inboxTime(e.at)}</time></header>${body}
-      ${e.from !== "gm" && e.from !== "network" && e.kind !== "request" && e.kind !== "drop" ? `<button type="button" class="mini-btn" data-inbox-reply="${escapeHtml(e.from)}">Reply</button>` : ""}</article>`;
+      ${e.from !== "gm" && e.from !== "network" && e.kind !== "request" && e.kind !== "drop" && e.kind !== "item-use" ? `<button type="button" class="mini-btn" data-inbox-reply="${escapeHtml(e.from)}">Reply</button>` : ""}</article>`;
   };
   const noParty = !Object.keys(h.characters).length;
   return `<div class="gm-panel">
@@ -767,9 +778,8 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
       root.querySelector('[data-ib="text"]').focus();
     }));
     // Black Market drops.
-    root.querySelectorAll("[data-drop-roll]").forEach((b) => b.addEventListener("click", () => {
-      b.closest("[data-drop-form]").querySelector('[data-drop="minutes"]').value = rollTellMinutes();
-    }));
+    root.querySelectorAll("[data-drop-outcome]").forEach((sel) => sel.addEventListener("change", () => { h.bmSetOutcome(sel.dataset.dropOutcome, sel.value); say("Changed."); }));
+    root.querySelectorAll("[data-use-undo]").forEach((b) => b.addEventListener("click", () => say(h.undoItemUse(b.dataset.useUndo) ? "Undone: they have it back." : "Already undone.")));
     root.querySelectorAll("[data-drop-send]").forEach((b) => b.addEventListener("click", () => {
       const form = b.closest("[data-drop-form]");
       const v = (k) => form.querySelector(`[data-drop="${k}"]`).value;
@@ -777,7 +787,7 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
       say(error || "Drop set. The player hears about it when the minutes are up on the play clock.");
     }));
     root.querySelectorAll("[data-drop-received]").forEach((b) => b.addEventListener("click", () => {
-      say(h.bmReceive(b.dataset.dropReceived) ? "Received: it's in their inventory." : "That drop is gone.");
+      say(h.bmReceive(b.dataset.dropReceived) ? "Received." : "That drop is gone.");
     }));
     root.querySelectorAll("[data-chain-go]").forEach((b) => b.addEventListener("click", () => { h.netChainDecision(b.dataset.chainGo, true); say("The chain goes on."); }));
     root.querySelectorAll("[data-chain-end]").forEach((b) => b.addEventListener("click", () => { h.netChainDecision(b.dataset.chainEnd, false); say("Chain of events ended."); }));
@@ -828,4 +838,29 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
   }));
   root.querySelector("[data-net-session]")?.addEventListener("click", beginSessionNow);
   bindNetTools(root, ui, g, { render, say });
+}
+
+// ---------- A player used an item (Jason, 2026-12-06) ----------
+// Roleplay items (and every counterfeit): the standard popup, OK to close.
+// Items that just apply an effect (healing etc.): a small card slides in and goes.
+export function showItemUse({ name, item, text, kind }) {
+  const art = item?.blackMarket ? `<img src="${bmArtURL(item.name, 3)}" alt="">` : `<span>${item?.catalogId === "cm-defib" ? "⚡" : item?.catalogId === "cm-first-aid" ? "🩹" : "🎒"}</span>`;
+  if (kind === "auto") {
+    let box = document.querySelector(".use-cards");
+    if (!box) { box = document.createElement("div"); box.className = "use-cards"; document.body.append(box); }
+    const card = document.createElement("div");
+    card.className = "use-card";
+    card.setAttribute("role", "status");
+    card.innerHTML = `<span class="use-icon">${art}</span><div><b>${escapeHtml(name)} used ${escapeHtml(item?.name || "an item")}</b><small>${escapeHtml(text)}</small></div>`;
+    box.append(card);
+    sound.uiTone?.(1500, 0.05, 0.03, "sine", 1800);
+    setTimeout(() => { card.classList.add("out"); setTimeout(() => card.remove(), 360); }, 5000);
+    return;
+  }
+  const fake = kind === "counterfeit";
+  sound.uiTone?.(660, 0.12, 0.05, "triangle", 880);
+  const { layer, close } = openModal(`<div class="confirm-card pop-in" style="--attr:${fake ? "#ff3fa4" : "#4ade80"}" role="dialog" aria-label="${escapeHtml(item?.name || "")}">
+    <div class="kicker">${escapeHtml(name)} used an item</div><h2>${escapeHtml(item?.name || "")}</h2><p>${escapeHtml(fake ? "It was counterfeit: nothing happened." : text)}</p>
+    <div class="confirm-actions"><button class="menu-btn primary" data-ok type="button">OK</button></div></div>`);
+  layer.querySelector("[data-ok]").addEventListener("click", close);
 }

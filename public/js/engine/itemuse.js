@@ -47,7 +47,7 @@ export const ITEM_USES = {
   "bm:camera-loop": roleplay("Every security camera in one building loops for 1 hour. Which building?"),
   "bm:face-paste": roleplay("Facial recognition reads them as a stranger for one day."),
   "bm:voice-thief": roleplay("They sound exactly like someone they've heard speak, for 10 minutes. Who?"),
-  "bm:tracking-dust": roleplay("", { target: "anyone", effect: ({ choice }) => `${choice} is tagged: they see where that is for 24 hours.` }),
+  "bm:tracking-dust": roleplay("", { target: "anyone", effect: ({ user, choice }) => `${choice} is tagged: ${user.name} sees where they are for 24 hours.` }),
   "bm:signal-sniffer": roleplay("They read every text sent within one block of them for one hour."),
   "bm:dead-mans-switch": roleplay("Armed: if they go down, a message, item or file they chose goes to whoever they picked. Ask what and to whom."),
   "bm:rumor-mill": roleplay("", { target: "anyone", effect: ({ choice, rng }) => `A rumor about ${choice}: their Vector Score drops ${1 + Math.floor(rng() * 10)}% and their Credit Score drops 50.` }),

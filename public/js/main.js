@@ -57,7 +57,7 @@ import { attributeOptions, skillOption } from "./engine/advancement.js";
 import { openWrestlePrompt, openAttackPrompt, openFirePrompt, openLaserPrompt, openMinigunPrompt, openRocketPrompt, openSlashPrompt, openTacklePrompt, openThrowPrompt, setCustomStrikes } from "./fight/actionwindows.js";
 import { rollKey, syncPrompts } from "./fight/rollwindows.js";
 import { renderSheet, sheetUnit } from "./fight/sheet.js";
-import { EXPLORE_KARMA, droneArrived, fightEquip, refreshEquipment } from "./fight/equipment.js";
+import { EXPLORE_KARMA, droneArrived, fightEquip, refreshEquipment, itemUsed, killAgentAlarm } from "./fight/equipment.js";
 import { syncAnimTab } from "./fight/animtab.js";
 import { DEMO_HEXES, DEMO_HEX_R } from "./fight/vitals.js";
 import { maybeStartTutorial } from "./fight/tutorial.js";
@@ -2377,6 +2377,9 @@ async function startGuest(name) {
     onShopError: (text) => { cartMartError(text); blackMarketError(text); },
     onPrimeDone: (msg) => { cartMartPrimeDone(msg.action); refreshEquipment(); },
     onShopUpdate: () => { refreshEquipment(); blackMarketRefresh(); },
+    // Using items (Jason, 2026-12-06): the GM's computer applied it; a counterfeit shows its card.
+    onItemUsed: (msg) => itemUsed(msg),
+    onAlarm: (msg) => killAgentAlarm(msg),
     onDelivered: (msg) => droneArrived(msg.orders, msg.character?.name || lobbyClient?.character?.name || ""),
     onLoadDone: (msg) => {
       showNotice(msg.ok ? "Character loaded" : "Not loaded", msg.text, msg.ok ? "#4ade80" : "#ff3fa4", "Settings");

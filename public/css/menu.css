@@ -564,3 +564,15 @@ body.reduced .bs-all:not([open]) summary .bs-all-text { animation: none; }
 .roster-hp.deceased b { color: #ff5fa2; letter-spacing: .12em; }
 .roster-card.deceased .who { opacity: .55; filter: grayscale(1); }
 .su-load { margin-top: 22px; padding-top: 6px; border-top: 1px dashed var(--border); } /* Load a saved campaign (2026-12-04) */
+/* A player used an item (Jason, 2026-12-06): the GM's small card slides in, no dimming, nothing to click, goes on its own. */
+.use-cards { position: fixed; right: 14px; bottom: 14px; display: flex; flex-direction: column-reverse; gap: 8px; z-index: 95; pointer-events: none; }
+.use-card { display: flex; gap: 10px; align-items: center; width: 300px; max-width: calc(100vw - 28px); padding: 10px 12px; border-radius: 12px; background: #0d1712; border: 1px solid #2a3a30; border-left: 4px solid #4ade80; color: #c9d6cd; font: 13px/1.35 system-ui, sans-serif;
+  box-shadow: 0 6px 20px rgba(0,0,0,.45); animation: useIn .35s cubic-bezier(.2, 1.2, .4, 1) both; }
+.use-card.out { animation: useOut .35s ease-in both; }
+.use-card b { display: block; color: #e4efe6; }
+.use-card small { color: #9bb0a2; }
+.use-icon { width: 34px; height: 34px; flex: none; display: grid; place-items: center; font-size: 20px; background: #031a0a; border-radius: 8px; }
+.use-icon img { width: 28px; image-rendering: pixelated; }
+@keyframes useIn { from { transform: translateX(120%); opacity: 0; } }
+@keyframes useOut { to { transform: translateX(120%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .use-card, .use-card.out { animation: none; } }

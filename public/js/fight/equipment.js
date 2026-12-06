@@ -9,12 +9,16 @@ import { clockMs, formatCountdown, gameDate, isBirthday } from "../engine/playcl
 import { SELL_FEE, discardItem, sellItem, sellProfit, sellValue, CARRY_SLOTS, HOLSTER_NAMES, needsRepair, repairCost, repairItem, attachTo, attachmentsOf, catalogItem, deliverDue, detachFrom, gunStatsOf, holsteredGuns, placeOrder, primeAction, primeBill, slotFits, wearItem, wornArmor, wornItems } from "../engine/shop.js";
 import { armorChipsHTML, cartMartArt, cartMartError, cartMartLogoSVG, cartMartOrderPlaced, cartMartPrimeDone, cartMartRefresh, cartMartWordmark, openCartMart, showDroneDelivery } from "../ui/cartmart.js";
 import { escapeHtml } from "../ui/history.js";
-import { BM_RULES, placeBmOrder, scheduleDrop, dueDrops, receiveBmOrder, glyph } from "../engine/blackmarket.js";
-import { openBlackMarket, blackMarketRefresh, blackMarketError } from "../ui/blackmarket.js";
-import { confirmBox, showNotice } from "../ui/playerui.js";
+import { BM_RULES, placeBmOrder, scheduleDrop, dueDrops, receiveBmOrder, glyph, cleanBmRoom, bmRotate, bmLeave, bmState, bmPlayerRoom, bmPlayerOrders, bmDealer, cheatChance, burnDealer, bmInsight, exposeFake } from "../engine/blackmarket.js";
+import { openBlackMarket, blackMarketRefresh, blackMarketError, bmArtURL, showCounterfeit } from "../ui/blackmarket.js";
+import { useRule, usable, useTargets, useItem, COUPON_DISCOUNT } from "../engine/itemuse.js";
+import { checkTotal } from "../engine/dice.js";
+import { skillForRolls } from "../engine/rules.js";
+import { resultKind } from "../ui/resulttext.js";
+import { confirmBox, showNotice, openModal, createPlayerPopups } from "../ui/playerui.js";
 import { sound } from "../ui/sound.js";
 import { renderSheet, sheetUnit } from "./sheet.js";
-import { $, ENCOUNTER, app, combat, guest, host, lobbyClient, map, mirrorShop, playClock, playerViewOf, readRoster, writeRoster } from "../main.js";
+import { $, ENCOUNTER, app, combat, guest, host, lobbyClient, map, mirrorShop, playClock, playerViewOf, readRoster, writeRoster, roller } from "../main.js";
 // ---------- Equipment tab and Cart Mart ----------
 // A player shops for their own character (the GM's computer runs the order).
 // Explore Features: each fighter starts with 100 Karma to try Cart Mart, and
@@ -218,7 +222,8 @@ export function equipmentHTML(c) {
   const orders = [...(view.orders || [])].sort((a, b) => a.arriveAt - b.arriveAt);
   const mine = Boolean(shopper);
   const unlocked = mine && canChangeArmor();
-  const art = (i) => { const cat = i.catalogId && catalogItem(i.catalogId); return cat ? cartMartArt(cat, i.color) : "<span>📦</span>"; };
+  // Black Market items show their own green pixel picture.
+  const art = (i) => { if (i.blackMarket) return `<img class="bm-equip-art" src="${bmArtURL(i.name, 3)}" alt="">`; const cat = i.catalogId && catalogItem(i.catalogId); return cat ? cartMartArt(cat, i.color) : "<span>📦</span>"; };
   const label = (i) => `${i.color && catalogItem(i.catalogId)?.colors?.length > 1 ? `${escapeHtml(i.color)} ` : ""}${escapeHtml(i.name)}`;
   const worn = wornItems(view);
   const wornUids = new Set(Object.values(worn).map((i) => i.uid));
@@ -293,7 +298,10 @@ export function equipmentHTML(c) {
   const mechRow = `<div class="equip-slot ${mechItem ? "on" : ""}"><span class="equip-slot-name">Mech</span>
     ${mechItem ? `${art(mechItem)}<span class="equip-slot-item"><b>${label(mechItem)}</b><small>${mechText(mechItem)}</small></span>
       ${unlocked ? `<button type="button" class="chip-btn" data-unwear="mech">Park it</button>` : ""}` : `<span class="equip-empty">no Mech</span>`}</div>`;
-  const otherRow = (i) => `<div class="equip-item">${art(i)}<b>${escapeHtml(i.name)}</b><small>${i.ammo ? `${i.amount} round${i.amount === 1 ? "" : "s"}` : i.amount > 1 ? `×${i.amount}` : ""}${i.kind && i.kind !== "Item" ? ` ${escapeHtml(i.kind)}` : ""}</small>${sellButtons(i)}</div>`;
+  // Use (Jason, 2026-12-06): items with a use get a Use button, between fights*.
+  const useBtn = (i) => (mine && between && useRule(i) ? `<button type="button" class="chip-btn go" data-use-item="${items.indexOf(i)}" ${usable(i) ? "" : "disabled"}>Use</button>` : "");
+  const charges = (i) => (i.charges != null ? ` · ${i.charges} charge${i.charges === 1 ? "" : "s"}` : "");
+  const otherRow = (i) => `<div class="equip-item">${art(i)}<b>${escapeHtml(i.name)}</b><small>${i.ammo ? `${i.amount} round${i.amount === 1 ? "" : "s"}` : i.amount > 1 ? `×${i.amount}` : ""}${charges(i)}${i.kind && i.kind !== "Item" ? ` ${escapeHtml(i.kind)}` : ""}</small>${useBtn(i)}${sellButtons(i)}</div>`;
   // The warning (Jason: "There should be a warning to the players about this").
   const lockNote = mine && fightingUnit()
     ? `<div class="equip-lock">⏱️ Mid-fight, putting armor on or taking it off takes <b>${armorSeconds(fightingUnit().character)} seconds</b> per piece. It uses your turn and counts as Recovery (hits on you are ×2). Holstering a gun is instant.</div>`
@@ -334,14 +342,64 @@ export function openBlackMarketFor() {
   const shopper = myShopper(c);
   if (!shopper) return;
   exploreFund(shopper);
+  if (guest) {
+    openBlackMarket({
+      character: () => lobbyClient?.character,
+      buy: (itemId) => lobbyClient.bmBuy(itemId),
+      insight: (dealer, attr) => lobbyClient.bmInsight(dealer, attr),
+      burn: (dealer) => lobbyClient.bmBurn(dealer),
+      opened: () => lobbyClient.bmOpen(),
+      closed: () => lobbyClient.bmClose(),
+    });
+    return;
+  }
+  // Explore Features: no GM; this page keeps the dealers and plays the GM's part.
+  bmRotate(shopper, exploreRoom, Date.now());
   openBlackMarket({
-    character: () => (guest ? lobbyClient?.character : shopper),
+    character: () => exploreBmView(shopper),
     buy: (itemId) => {
-      if (guest) return lobbyClient.bmBuy(itemId);
-      const result = placeBmOrder(shopper, itemId, Date.now());
+      const result = placeBmOrder(shopper, exploreRoom, itemId, Date.now());
       if (result.ok) { blackMarketRefresh(); refreshEquipment(); } else blackMarketError(result.error);
     },
+    insight: (dealer, attr) => exploreInsight(shopper, dealer, attr),
+    burn: (dealer) => { burnDealer(exploreRoom, dealer); blackMarketRefresh(); },
+    closed: () => bmLeave(shopper, Date.now()),
   });
+}
+// ---- Explore Features: the Black Market with no GM ----
+const exploreRoom = cleanBmRoom(null);
+// What a player's phone would get from the GM (see LobbyHost.bmView).
+function exploreBmView(c) {
+  bmState(c, exploreRoom, Date.now());
+  const known = {};
+  for (const name of new Set([...Object.keys(c.bm.reads).filter((n) => c.bm.reads[n].ok), ...Object.keys(c.bm.known || {})])) known[name] = { honesty: bmDealer(name).honesty, cheat: Math.round(cheatChance(c, name)) };
+  return { ...c, bmOrders: bmPlayerOrders(c.bmOrders), bmRoom: bmPlayerRoom(exploreRoom), bmKnown: known };
+}
+// Insight with no GM: the same check popup, rolled here.
+let explorePopups = null;
+function exploreInsight(c, dealer, attr) {
+  const skill = attr === "INT" ? "Psychology" : "Intuition";
+  const dc = exploreRoom.difficulty[dealer]?.total;
+  if (!dc || c.bm.reads[dealer]) return;
+  c.attributes[attr].visible = true;
+  let current = null;
+  explorePopups ||= createPlayerPopups({
+    getCharacter: () => current?.c,
+    getRoller: () => roller,
+    lobby: {
+      sendCheckResult: (id, values, throws, manual) => {
+        const k = current;
+        if (!k) return;
+        const total = manual ?? checkTotal({ results: values, skill: skillForRolls(k.c, k.skill) }).total;
+        bmInsight(k.c, k.dealer, resultKind(total, k.dc));
+        current = null;
+        blackMarketRefresh();
+      },
+      spendReverence: () => {},
+    },
+  });
+  current = { c, dealer, skill, dc };
+  explorePopups.onCheck({ id: `insight-${Date.now()}`, attr, skill, dc, text: `Insight: read @${dealer} before you buy.`, self: true, kicker: "Insight", quiet: true });
 }
 // Explore Features: no GM, so the dealer drops it 5 seconds later, somewhere close.
 setInterval(() => {
@@ -351,9 +409,10 @@ setInterval(() => {
     for (const o of (u.character.bmOrders || []).filter((x) => x.status === "placed" && now - x.placedAt >= BM_RULES.exploreTellMs)) {
       scheduleDrop(o, { time: "now", place: "the dumpster behind you", minutes: 1 }, now - 60000);
       dueDrops(u.character, now);
-      receiveBmOrder(u.character, o);
+      const got = receiveBmOrder(u.character, o);
       sound.raiseChime?.();
-      showNotice(`ßĿΛСҜ МΛЯҜΣΓ :: ${o.name}`, "Explore Features: dropped in the dumpster behind you. It's in your inventory.", "#3ce15f", u.character.name);
+      const says = bmDealer(o.dealer)?.says;
+      showNotice(`ßĿΛСҜ МΛЯҜΣΓ :: ${o.name}`, `${says ? `@${o.dealer}: "${says}" ` : ""}Explore Features: dropped in the dumpster behind you. ${got.outcome === "ghost" ? "Nobody shows. The drop spot is empty. The Yomi is gone." : got.outcome === "snitch" ? `It's in your inventory. Then someone talked: Vector Score −${got.vectorDrop}%.` : "It's in your inventory."}`, "#3ce15f", u.character.name);
       blackMarketRefresh();
       refreshEquipment();
     }
@@ -393,8 +452,8 @@ export function openShop() {
     clockRunning: () => (guest ? Boolean(lobbyClient?.clock?.running) : true),
     checkout: (cart) => {
       if (guest) return lobbyClient.buy(cart);
-      const result = placeOrder(shopper, cart, Date.now(), undefined, { fixedDeliveryMs: EXPLORE_DELIVERY_MS });
-      if (result.ok) { cartMartOrderPlaced(result.orders); refreshEquipment(); }
+      const result = placeOrder(shopper, cart, Date.now(), undefined, { fixedDeliveryMs: EXPLORE_DELIVERY_MS, discount: shopper.coupon ? COUPON_DISCOUNT : 0 });
+      if (result.ok) { delete shopper.coupon; cartMartOrderPlaced(result.orders); refreshEquipment(); }
       else cartMartError(result.error);
     },
     prime: (action, answers) => {
@@ -428,3 +487,81 @@ setInterval(() => {
 }, 1000);
 
 // Explore Features: sample hits that show the multiplier slams at every size.
+
+// ---------- Using items (Jason, 2026-12-06; engine/itemuse.js) ----------
+// Confirm, pick who or what it's for, then the GM's computer applies it
+// (Explore Features: this page does).
+const ask = ({ kicker, title, text = "", color = "#4ade80", buttons }) => new Promise((resolve) => {
+  const esc = escapeHtml;
+  const { layer, close } = openModal(`<div class="confirm-card pop-in" style="--attr:${color}" role="dialog" aria-label="${esc(title)}">
+    <div class="kicker">${esc(kicker)}</div><h2>${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ""}
+    <div class="${buttons.length > 2 ? "use-pick" : "confirm-actions"}">${buttons.map((b, i) => `<button class="menu-btn${b.primary ? " primary" : ""}" data-i="${i}" type="button">${esc(b.label)}</button>`).join("")}</div></div>`, { onClose: () => resolve(undefined) });
+  layer.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => { const v = buttons[Number(b.dataset.i)].value; resolve(v); close(); }));
+});
+// The party (who it can be for): the room's characters, or Explore's fighters.
+function useParty() {
+  if (guest) return { party: lobbyClient?.characters || {}, me: lobbyClient?.playerId };
+  const mine = sheetUnit();
+  const party = Object.fromEntries(combat.state.units.filter((u) => u.team === mine?.team).map((u) => [u.id, u.character]));
+  return { party, me: mine?.id };
+}
+export async function useItemFor(index) {
+  if (fightingUnit()) { showNotice("Between fights", "Use items between fights.", "#ffcf42"); return; }
+  const c = guest ? lobbyClient?.character : sheetUnit()?.character;
+  const item = c?.items?.[index];
+  const rule = item && useRule(item);
+  if (!rule || !usable(item)) return;
+  const gone = item.charges != null ? `Uses 1 of ${item.charges} charge${item.charges === 1 ? "" : "s"}.` : rule.single === false ? "" : "It's gone after this.";
+  const ok = await ask({ kicker: "Use item", title: `Use ${item.name}?`, text: gone, buttons: [{ label: "Not now", value: false }, { label: "Use", value: true, primary: true }] });
+  if (!ok) return;
+  const { party, me } = useParty();
+  let target = null, choice = null;
+  const wait = () => new Promise((r) => setTimeout(r, 230)); // the last card closes first
+  if (rule.target === "ally" || rule.target === "downed") {
+    const list = useTargets(rule, party, me);
+    if (!list.length) { await wait(); showNotice(item.name, rule.target === "downed" ? "Nobody is down." : "Nobody to use it on.", "#ffcf42"); return; }
+    await wait();
+    target = await ask({ kicker: item.name, title: "Who is it for?", text: rule.target === "downed" ? "Someone who is down." : "You or an ally.", buttons: [...list.map((t) => ({ label: t.name, value: t.id, primary: true })), { label: "Not now", value: null }] });
+    if (!target) return;
+  } else if (rule.target === "updown") {
+    await wait();
+    choice = await ask({ kicker: item.name, title: "Up or down?", text: "Moves your Vector Score 10%.", buttons: [{ label: "Down 10%", value: "down", primary: true }, { label: "Up 10%", value: "up", primary: true }] });
+    if (!choice) return;
+  } else if (rule.target === "dealer") {
+    const online = guest ? lobbyClient?.character?.bmRoom?.online || [] : exploreRoom.online;
+    await wait();
+    choice = await ask({ kicker: item.name, title: "Which dealer?", text: "Dealers online this session.", buttons: [...online.map((n) => ({ label: `@${n}`, value: n, primary: true })), { label: "Not now", value: null }] });
+    if (!choice) return;
+  } else if (rule.target === "anyone") {
+    const others = Object.entries(party).filter(([pid, x]) => pid !== me && x && !x.deceased).map(([, x]) => x.name);
+    await wait();
+    choice = await ask({ kicker: item.name, title: "Who is it for?", text: "Anyone: tell the GM who if they're not listed.", buttons: [...others.map((n) => ({ label: n, value: n, primary: true })), { label: "Someone else (tell the GM)", value: `someone ${c.name} names`, primary: true }, { label: "Not now", value: null }] });
+    if (!choice) return;
+  }
+  if (guest) { lobbyClient.useItem(index, item.name, target, choice); return; }
+  // Explore Features: no GM, so it happens here.
+  const result = useItem({ party, userId: me, index, name: item.name, target, choice, session: exploreRoom.session, online: exploreRoom.online });
+  if (!result.ok) { showNotice(item.name, result.error, "#ff3fa4"); return; }
+  if (result.counterfeit) exposeFake(c, result.item);
+  itemUsed({ name: result.item.name, text: result.text, counterfeit: result.counterfeit });
+}
+// The GM's computer answered a use.
+export function itemUsed({ name, text, counterfeit }) {
+  refreshEquipment();
+  app.sig = "";
+  if (counterfeit) { setTimeout(() => showCounterfeit(name), 250); return; }
+  sound.blip?.(880);
+  setTimeout(() => showNotice(`Used ${name}`, text, "#4ade80"), 250);
+}
+// Kill Agent Alarm (Jason, 2026-12-06): the GM sets it off. Three pulsing beeps
+// and a red flashing light. (A counterfeit one stays silent.)
+export function killAgentAlarm({ fake } = {}) {
+  if (fake) return;
+  for (let i = 0; i < 3; i++) setTimeout(() => { sound.uiTone?.(1320, 0.18, 0.16, "square", 1320); setTimeout(() => sound.uiTone?.(990, 0.16, 0.12, "square", 990), 190); }, i * 520);
+  const light = document.createElement("div");
+  light.className = "kill-alarm";
+  light.setAttribute("aria-hidden", "true");
+  document.body.append(light);
+  setTimeout(() => light.remove(), 3200);
+  setTimeout(() => showNotice("Kill Agent Alarm", "A Network Task nearby has killing someone as part of its reward.", "#ff3fa4"), 1600);
+}

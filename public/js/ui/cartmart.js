@@ -12,6 +12,7 @@
 //   stock()       in a campaign: { ids, fresh } (weapon ids on sale, and the
 //                 ones with a "NEW" sticker); null = every weapon (Explore Features)
 // }
+import { COUPON_DISCOUNT } from "../engine/itemuse.js";
 import { BIRTHDAY_DISCOUNT, discountedTotal, hasGameUse, CATALOG, ammoIsNew, cartMartSells, isLotteryItem, catalogItem, cartTotal, cartPackages, CART_MAX_LINES, CART_MAX_QTY, deliveryLabel, swatchPaint, PRIME, PRIME_QUESTIONS, primeUnlocked, deliveryMs } from "../engine/shop.js";
 import { formatCountdown } from "../engine/playclock.js";
 import { escapeHtml } from "./history.js";
@@ -126,7 +127,10 @@ export function cartMartRefresh() { if (app && app.view !== "splash") render(); 
 
 // The cart: "id|colour" → quantity. picks: the colour chosen on each card.
 // The cart's total (with a birthday discount), shown beside the Karma (Jason, 2026-12-04).
-function cartCost() { return discountedTotal(cartTotal(cartLines()), app.birthday ? BIRTHDAY_DISCOUNT : 0); }
+// The birthday discount, or a Coupon Exploit (Black Market: 85% off the next order), whichever is bigger.
+const couponOn = () => Boolean(app.adapter.character?.()?.coupon) && COUPON_DISCOUNT > (app.birthday ? BIRTHDAY_DISCOUNT : 0);
+const discount = () => (couponOn() ? COUPON_DISCOUNT : app.birthday ? BIRTHDAY_DISCOUNT : 0);
+function cartCost() { return discountedTotal(cartTotal(cartLines()), discount()); }
 function cartCount() { return [...app.cart.values()].reduce((a, b) => a + b, 0); }
 function cartLines() { return [...app.cart].map(([key, qty]) => { const [id, color] = key.split("|"); return { id, color, qty, key }; }); }
 const pickOf = (item) => app.picks.get(item.id) || item.colors?.[0] || "";
@@ -264,7 +268,7 @@ function cartHTML() {
   const lines = cartLines();
   if (!lines.length) return `<div class="cm-empty-cart">${cartMartLogoSVG(110)}<h2>Your cart is empty!</h2><p>Every empty cart is a happy cart waiting to happen.</p><button type="button" class="cm-buy" data-cm="view" data-v="store">Start shopping</button></div>`;
   const subtotal = cartTotal(lines);
-  const total = discountedTotal(subtotal, app.birthday ? BIRTHDAY_DISCOUNT : 0);
+  const total = discountedTotal(subtotal, discount());
   const short = total > (c.karma || 0);
   const packages = cartPackages(lines);
   return `<h2 class="cm-title">Shopping Cart</h2>
@@ -275,7 +279,7 @@ function cartHTML() {
     }).join("")}</div>
     <div class="cm-summary">
       <div><span>Subtotal (${cartCount()} item${cartCount() === 1 ? "" : "s"})</span><b>${subtotal} Karma</b></div>
-      ${total < subtotal ? `<div class="cm-bday-line"><span>🎂 Birthday discount</span><b>−${subtotal - total} Karma</b></div>` : ""}
+      ${total < subtotal ? `<div class="cm-bday-line"><span>${couponOn() ? "🏷️ Coupon Exploit" : "🎂 Birthday discount"}</span><b>−${subtotal - total} Karma</b></div>` : ""}
       <div><span>Drone delivery</span><b class="free">FREE 🎉</b></div>
       <div><span>Your Karma</span><b>${c.karma || 0}</b></div>
       ${packages.length > 1
