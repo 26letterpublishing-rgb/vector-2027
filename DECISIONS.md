@@ -4625,3 +4625,12 @@ Jason: "This one should focus on the Black Market and Cart Mart more than other 
   - Hot Delivery / Care Package only bring Cart Mart items with 1 Minute or less delivery into fights.
   - Untouchable Cargo needs Repair Kit. Repair Kit's balls come from Mechanics; after every fight it brings Shell and
     Shield back to full.
+
+## 2026-12-06: Black Market items (design only, nothing coded)
+Jason listed 6 non-weapon items (Profile Scrambler 5 Yomi, Vector Score Inhibitor 10, Citywide EMP 50, QR Code
+Glasses 3, Algorithm Detector 6, Kill Agent Alarm 5) and asked for more on a separate tab.
+- Moved to the sheet's "Black Market Items" tab, plus 16 new ones*: Burner Phone, Dealer Directory, Fake Detector,
+  Ghost Key, Camera Loop, Face Paste, Voice Thief Chip, Tracking Dust, Signal Sniffer, Faraday Pouch, Dead Man's
+  Switch, Rumor Mill, Clean Slate, Coupon Exploit, Drone Jammer, Back-Alley Stim (2-15 Yomi).
+- Open: Q64-68 (new items fit? Profile Scrambler length; Inhibitor direction and points; EMP hits the party too?;
+  items sold by dealers so they can be fakes).
