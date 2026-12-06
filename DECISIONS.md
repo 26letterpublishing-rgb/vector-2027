@@ -4710,3 +4710,6 @@ Item effects show in plain letters* (the lookalike letters made long text hard t
 - Jason (2026-12-06): "all items got their own ascii art. When they are all the same it's too difficult to comprehend
   easily." All 41 items now have their own 16-wide pixel picture in the terminal style (green, dim green and red),
   in `js/preview/bmart.js`*. Drawn by me as placeholders in the same style; replace any Jason doesn't like.
+- Jason (2026-12-06): "Instead of this showing on a result, have the "label" just be 3 question marks." The
+  "PER + Intuition: 10 vs 11. Failure..." line is gone. A failed Insight shows "???" where the honesty label goes
+  (with the same white flash); a success shows the honesty label. Either way the Insight button goes away.

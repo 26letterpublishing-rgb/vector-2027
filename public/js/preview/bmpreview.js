@@ -245,7 +245,10 @@ function dealerTag(name) {
   const at = st.revealed[name];
   const since = at ? Date.now() - at : Infinity;
   const flash = since < 1600 ? ` bp-flash" style="animation-delay:-${since}ms` : "";
-  const hon = at || showHonesty() ? ` <span class="bp-honesty${flash}">${esc(dl.honesty)} · cheat ${Math.round(cheatChance(name))}%</span>` : "";
+  // A failed Insight shows "???" instead (Jason, 2026-12-06), with the same flash.
+  const known = (at && st.reads[name]?.ok) || showHonesty();
+  const hon = known ? ` <span class="bp-honesty${flash}">${esc(dl.honesty)} · cheat ${Math.round(cheatChance(name))}%</span>`
+    : at ? ` <span class="bp-honesty${flash}">???</span>` : "";
   return `<span class="bp-dealer">@${esc(name)}</span>${burned}${hon}`;
 }
 
@@ -267,7 +270,7 @@ function itemHTML(it) {
 ${g("price")} :: ¥ ${price}${price !== it.price ? ` <span class="bm-d">(${g("list")} ¥${it.price})</span>` : ""}
 ${g("seller")} :: ${dealerTag(name)}
 <span class="bm-d">${esc(it.text)}</span>
-${r ? `<span class="bp-read">${esc(r.text)}</span>\n` : ""}${buy}</div></div>`;
+${buy}</div></div>`;
 }
 
 const STATUS = { waiting: "paid :: waiting for drop info", ready: "drop set :: go get it", done: "" };
@@ -433,8 +436,8 @@ function readDone(values, manualTotal) {
   setTimeout(() => document.querySelector(".modal-layer .confirm-card [data-ok]")?.click(), 0);
   // Flash once nothing dims the screen, so the player sees it.
   const reveal = () => { if (document.querySelector(".modal-layer, .vector-modal")) { setTimeout(reveal, 150); return; } st.revealed[name] = Date.now(); render(); };
-  if (change < 0) setTimeout(reveal, 300);
-  st.reads[name] = { text: `${attr} + ${skill}: ${total} vs ${diff}. ${what}. ${feel}` };
+  setTimeout(reveal, 300);
+  st.reads[name] = { ok: change < 0, text: `${attr} + ${skill}: ${total} vs ${diff}. ${what}. ${feel}` };
   // Jason (2026-12-06): "After an insight, the GM gets an inbox notification of the result."
   const li = document.createElement("li");
   li.textContent = `${reader.name} used Insight on @${name}: ${attr} + ${skill} ${total} vs ${diff}, ${what.toLowerCase()} (cheat chance ${change > 0 ? "+" : ""}${change}%).`;
