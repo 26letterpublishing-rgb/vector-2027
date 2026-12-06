@@ -256,3 +256,15 @@ test("Lazarus in a fight: only once the last one was spent; it counts toward the
   assert.equal(combat.fightItems(combat.unit("john"))[0].enabled, true);
   assert.ok(op);
 });
+
+test("DNRoid with STR Mastery: the new STR die is rolled one size bigger, like the others", async () => {
+  const { rollingDice, dieUp } = await import("../public/js/engine/rules.js");
+  const c = makeDuelFighter({ id: "john", name: "John", team: "pc", rating: 4 });
+  c.abilities = [{ id: "mastery:STR" }];
+  c.items = [bm("dnroid", "DNRoid")];
+  const r = useItem({ party: { john: c }, userId: "john", index: 0, name: "DNRoid", rng: () => 0.99 }); // gains a d10
+  assert.equal(r.ok, true);
+  assert.ok(c.attributes.STR.dice.includes(10), "stored at its own size");
+  assert.deepEqual(rollingDice(c, "STR"), c.attributes.STR.dice.map(dieUp), "Mastery makes every STR die, the new one too, a size bigger");
+  assert.ok(rollingDice(c, "STR").includes(12));
+});

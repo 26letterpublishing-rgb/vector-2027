@@ -4827,3 +4827,6 @@ Jason: "Yes, fights next" (mid-fight item use and the Stims). Claude Code's call
   - *Doses taken in a fight count toward the same per-session total (the fight reads the room's session).
   - Black Market text now: "The next time you go down in a fight, you get back up with full Stability and Core.
     One at a time."
+- DNRoid and Mastery (Jason, 2026-12-06: "be sure this compensates for it"): the new STR die is stored at its own
+  size (d4-d10, random) and (STR) Mastery! makes it one size bigger when rolled, like every other STR die (Mastery
+  is applied at roll time, never saved into the dice). Tested.
