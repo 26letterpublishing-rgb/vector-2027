@@ -4726,3 +4726,12 @@ uses items yet (they only sit in Equipment). Proposed* (waiting on Jason):
 - A fake shows "This item is counterfeit!" on first use, and the GM's notice says so.
 - The GM's notice: a small card in a corner that slides in for a few seconds, no dimming, no blocking, nothing to
   click away; also kept in the Inbox as already read.
+- Jason (2026-12-06): "For roleplay based items, (items where the effects matter more for how the GM handles the
+  game) the GM should get a standard popup and be required to click OK. For items like first aid kits that just
+  heal, those should get the small card slides." So:
+  - Roleplay items (Ghost Key, Camera Loop, Citywide EMP and the like): the GM's standard popup, with OK to close.
+  - Automatic items (First Aid Kit, Patchwork, Second Wind...): the small corner card that slides in and goes away.
+  - Targeted items: the small card for healing ones (Back-Alley Stim, Defibrillator)*, the popup for roleplay ones
+    (Tracking Dust, Rumor Mill)*.
+- Defaults approved (Jason: "I agree with your defaults"): the GM's notices show in fights too (the small card
+  smaller there); players confirm before using a single-use item; the GM can undo a use from its Inbox entry.
