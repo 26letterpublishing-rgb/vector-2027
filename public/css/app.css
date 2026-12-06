@@ -1228,3 +1228,5 @@ body.reduced .telemetry { display: none; }
 @keyframes fightUseIn { from { transform: translateX(-120%); opacity: 0; } }
 @keyframes fightUseOut { to { transform: translateX(-120%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .use-cards.fight .use-card { animation: none; } }
+.use-dose-warn { margin-top: 8px; padding: 7px 9px; border-radius: 8px; border: 1px solid #ff3fa4; background: rgba(255, 63, 164, .12); color: #ffd1ea; font-size: 12px; line-height: 1.35; } /* second Stim dose (magenta: red is for pauses) */
+.use-dose-warn[hidden] { display: none; }

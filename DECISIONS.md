@@ -4809,3 +4809,6 @@ Jason: "Yes, fights next" (mid-fight item use and the Stims). Claude Code's call
 - The party roster catches up at once (used up, charges, Lazarus spent, a Rating lost), so a Cart Mart update
   mid-fight can't bring a used item back.
 - Still needed: pictures for the First Aid Kit and Defibrillator (emoji for now).
+- Second-dose warning (Jason, 2026-12-06: "just the fight window"): the Use Item window shows a magenta box when the
+  picked Stim was already taken this fight: "You've already taken X this fight. A second dose lowers one random
+  Attribute Rating by 1, for good." The Black Market listings don't mention it.

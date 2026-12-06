@@ -30,6 +30,12 @@ export function openUseItemPrompt(unitId) {
     ? `<label class="vector-roll-option">${i.target === "downed" ? "Who's down" : "Who is it for"}<select data-use-who>${i.targets.map((id) => `<option value="${escapeHtml(id)}">${escapeHtml(nameOf(id))}</option>`).join("")}</select></label>`
     : "");
   const textOf = (i) => (useRule(c.items[i.index])?.kind === "roleplay" ? "The GM handles what happens." : "");
+  // A second dose of the same Stim this fight (Jason, 2026-12-06: warn in the fight window only).
+  const warnOf = (i) => {
+    const item = c.items[i.index];
+    return useRule(item)?.stim && (unit.doses?.[useKey(item)] || 0) >= 1
+      ? `⚠ You've already taken ${i.name} this fight. A second dose lowers one random Attribute Rating by 1, for good.` : "";
+  };
   openPrompt({
     kind: "attack",
     key: `attack:${unitId}`, // the decision windows key (syncPrompts keeps it open)
@@ -37,7 +43,7 @@ export function openUseItemPrompt(unitId) {
     title: `${c.name} uses an item`,
     extraHTML: `<label class="vector-roll-option">Item<select data-use-item-pick>${items.map((i) => `<option value="${i.index}">${escapeHtml(label(i))}</option>`).join("")}</select></label>
       <div data-use-who-box>${whoHTML(items[0])}</div>
-      <div class="vector-roll-summary"><div class="line"><span>Prep / Exec / Recovery</span><b data-use-time>${timeText(timingOf(items[0]))}</b></div><div class="note" data-use-note>${escapeHtml(textOf(items[0]))}</div></div>`,
+      <div class="vector-roll-summary"><div class="line"><span>Prep / Exec / Recovery</span><b data-use-time>${timeText(timingOf(items[0]))}</b></div><div class="note" data-use-note>${escapeHtml(textOf(items[0]))}</div><div class="use-dose-warn" data-use-warn ${warnOf(items[0]) ? "" : "hidden"}>${escapeHtml(warnOf(items[0]))}</div></div>`,
     confirmLabel: "Use it",
     cancelLabel: "Cancel",
     onMount: (node) => {
@@ -47,6 +53,9 @@ export function openUseItemPrompt(unitId) {
         node.querySelector("[data-use-who-box]").innerHTML = whoHTML(i);
         node.querySelector("[data-use-time]").textContent = timeText(timingOf(i));
         node.querySelector("[data-use-note]").textContent = textOf(i);
+        const warn = node.querySelector("[data-use-warn]");
+        warn.textContent = warnOf(i);
+        warn.hidden = !warn.textContent;
       });
     },
     readExtra: (node) => ({ index: Number(node.querySelector("[data-use-item-pick]").value), targetId: node.querySelector("[data-use-who]")?.value || null }),
