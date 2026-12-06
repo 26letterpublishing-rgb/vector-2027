@@ -128,8 +128,10 @@ const STIMS = [
   ["Lazarus Fusion", 12, "Every fight, the first time you go down, revive with full Stability and Core. Threshold −1 forever."],
 ].map(([name, price, text]) => ({ name, price, text, kind: "stim" }));
 
-const SHELVES = { weapons: WEAPONS, gear: GEAR, stims: STIMS };
-const SHELF_NAMES = { weapons: "weapons", gear: "gear", stims: "stims" };
+// Everything the Black Market can list. 8 show at a time (Jason, 2026-12-06).
+const ALL = [...WEAPONS, ...GEAR, ...STIMS];
+const SHOWN = 8;
+const findItem = (name) => ALL.find((x) => x.name === name);
 
 const PLACES = ["behind the noodle stand on 9th", "locker 41, Greyline station", "under the third bench in Halfmoon Park", "the dumpster behind Pixelgrain Bakery", "rooftop vent, Saucer Street Auto", "the broken vending machine on Copper Ave", "a taped box under the overpass", "the drain grate by the laundromat"];
 const TIMES = ["tonight, 11:40 PM", "in 20 minutes", "before sunrise", "at the next shift change", "midnight sharp", "in one hour"];
@@ -162,14 +164,15 @@ function newSession(keepTrust = true) {
   const shuffled = [...DEALERS].sort(() => Math.random() - 0.5).slice(0, 10);
   st.online = shuffled.map((x) => x.name);
   st.seller = {};
-  for (const list of Object.values(SHELVES)) for (const it of list) st.seller[it.name] = pick(st.online);
+  for (const n of st.showing) st.seller[n] = pick(st.online);
   st.reads = {}; // once per dealer per session; difficulties rolled fresh
   st.difficulty = {};
   for (const n of st.online) { const a = d(6), b = d(6), c = d(10); st.difficulty[n] = { total: a + b + c, dice: [a, b, c] }; }
   if (!keepTrust && old) st.mods = {};
 }
 function resetAll() {
-  st = { yomi: START_YOMI, shelf: "weapons", mods: {}, trust: {}, burned: new Set(), orders: [], stash: [], log: "", confirm: null, vector: 35 };
+  const showing = [...ALL].sort(() => Math.random() - 0.5).slice(0, SHOWN).map((x) => x.name);
+  st = { yomi: START_YOMI, showing, checks: {}, fresh: new Set(), mods: {}, trust: {}, burned: new Set(), orders: [], stash: [], log: "", confirm: null, vector: 35 };
   newSession(false);
 }
 const dealer = (name) => DEALERS.find((x) => x.name === name);
@@ -181,6 +184,29 @@ function cheatChance(name) {
   const trust = Math.min(base / 2, 5 * (st.trust[name] || 0));
   return Math.max(0, Math.min(100, base - trust + (st.mods[name] || 0)));
 }
+
+// Rotation (Jason, 2026-12-06): every 30 s of play clock, each listing has a
+// 1% chance to change into something random, +1% each check (back to 1%
+// after a change). Nothing changes while the Black Market is open.
+function rotate(minutes) {
+  let changed = 0;
+  for (let c = 0; c < minutes * 2; c++) {
+    for (let i = 0; i < st.showing.length; i++) {
+      const name = st.showing[i];
+      const n = (st.checks[name] = (st.checks[name] || 0) + 1);
+      if (Math.random() * 100 >= Math.min(100, n)) continue;
+      const next = pick(ALL.filter((x) => !st.showing.includes(x.name)));
+      delete st.checks[name];
+      st.fresh.delete(name);
+      st.showing[i] = next.name;
+      st.seller[next.name] = pick(st.online);
+      st.fresh.add(next.name);
+      changed++;
+    }
+  }
+  return changed;
+}
+const changeChance = (name) => Math.min(100, (st.checks[name] || 0) + 1);
 
 // ---------------------------------------------------------------- render ---
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -195,13 +221,6 @@ function dealerTag(name) {
   return `<span class="bp-dealer">@${esc(name)}</span>${burned}${hon}`;
 }
 
-function readBlock(name) {
-  const r = st.reads[name];
-  const diff = st.difficulty[name];
-  // Your own rolls are in plain letters: the glitchy letters are the dealer's terminal talking.
-  if (!r) return `Read them :: Difficulty ${diff.total} <span class="bm-d">(2D6 + 1D10: ${diff.dice[0]}+${diff.dice[1]}+${diff.dice[2]})</span>  <button type="button" class="bm-btn" data-read="${esc(name)}">[ INT + Psychology ]</button> <button type="button" class="bm-btn" data-read="${esc(name)}" data-per="1">[ PER + Intuition ]</button>`;
-  return `<span class="bp-read">${esc(r.text)}</span>`;
-}
 
 function itemHTML(it) {
   const name = st.seller[it.name];
@@ -211,13 +230,16 @@ function itemHTML(it) {
   const buy = asking
     ? `${g(`pay ¥${price}? `)}<button type="button" class="bm-btn" data-pay="${esc(it.name)}">[ ${g("yes")} ]</button> <button type="button" class="bm-btn" data-no>[ ${g("no")} ]</button>`
     : `<button type="button" class="bm-btn" data-order="${esc(it.name)}" ${can ? "" : "disabled"}>+[ ${g("order")} ]+</button>${can ? "" : ` <span class="bm-d">${g("not enough yomi")}</span>`}`;
-  return `<div class="bm-item"><img class="bm-art" src="${pixelArt(ART[it.kind])}" alt="">
-<div>${g(it.name)}
+  const r = st.reads[name];
+  const insight = r ? "" : `<button type="button" class="bp-insight" data-insight="${esc(name)}">Insight</button>`;
+  const fresh = st.fresh.has(it.name) ? ` <span class="bp-honesty">${g("new")}</span>` : "";
+  const odds = showHonesty() ? ` <span class="bm-d">(next change ${changeChance(it.name)}%)</span>` : "";
+  return `<div class="bm-item">${insight}<img class="bm-art" src="${pixelArt(ART[it.kind])}" alt="">
+<div>${g(it.name)}${fresh}${odds}
 ${g("price")} :: ¥ ${price}${price !== it.price ? ` <span class="bm-d">(${g("list")} ¥${it.price})</span>` : ""}
 ${g("seller")} :: ${dealerTag(name)}
 <span class="bm-d">${esc(it.text)}</span>
-${readBlock(name)}
-${buy}</div></div>`;
+${r ? `<span class="bp-read">${esc(r.text)}</span>\n` : ""}${buy}</div></div>`;
 }
 
 const STATUS = { waiting: "paid :: waiting for drop info", ready: "drop set :: go get it", done: "" };
@@ -240,11 +262,10 @@ function stashHTML() {
 
 function render() {
   if (!st.booted) return;
-  const tabs = Object.keys(SHELVES).map((k) => `<button type="button" class="bm-btn bp-tab${st.shelf === k ? " on" : ""}" data-shelf="${k}">[ ${g(SHELF_NAMES[k])} ]</button>`).join("");
   out.innerHTML = `${g("> listing available transactions...")}
 ¥${g("omi")} :: ${st.yomi}    <span class="bm-d">${g("vector score")} :: ${st.vector}%</span>
-${st.log ? `${g(st.log)}\n` : ""}<span class="bp-tabs">${tabs}</span>${ordersHTML()}${stashHTML()}
-${SHELVES[st.shelf].map(itemHTML).join("")}`;
+${st.log ? `${g(st.log)}\n` : ""}${ordersHTML()}${stashHTML()}
+${st.showing.map((n) => itemHTML(findItem(n))).join("")}`;
 }
 
 // ---------------------------------------------------------------- actions ---
@@ -263,7 +284,7 @@ function rollOutcome(name) {
 }
 
 function order(itName) {
-  const it = Object.values(SHELVES).flat().find((x) => x.name === itName);
+  const it = findItem(itName);
   const name = st.seller[it.name];
   const price = priceOf(it);
   if (st.yomi < price) return;
@@ -330,18 +351,22 @@ const diceRoller = () => (roller ||= new PhysicalDiceRoller({
   onRollStart: () => sound.diceRoll?.(),
 }));
 
-function readPopup(name, per) {
+// Insight (Jason, 2026-12-06): a small button in the app's own look, not the
+// Black Market's. Only after pressing it is the difficulty revealed.
+function insightPopup(name) {
   if (st.reads[name] || roller?.isActive()) return;
-  const how = READS[per ? "per" : "int"];
-  const diff = st.difficulty[name].total;
+  const diff = st.difficulty[name];
   const wrap = document.createElement("div");
   wrap.className = "bp-card-wrap";
-  wrap.innerHTML = `<div class="bp-card bp-ask" role="dialog" aria-label="Read @${esc(name)}"><h3>Read @${esc(name)}</h3>
-    <p>${esc(how.label)}<br>${how.sides.map((s) => `d${s}`).join(" ")} + ${how.skill.value}<br>Difficulty ${diff}</p>
-    <p class="bm-d">Once per dealer per session.</p>
-    <button type="button" data-go>Roll</button> <button type="button" data-cancel class="bp-ghost">Cancel</button></div>`;
+  const opt = (key) => { const h = READS[key]; return `<button type="button" class="bp-app-btn" data-go="${key}">${esc(h.label)}<small>${h.sides.map((s) => `d${s}`).join(" ")} + ${h.skill.value}</small></button>`; };
+  wrap.innerHTML = `<div class="bp-app" role="dialog" aria-label="Insight on @${esc(name)}"><h3>Insight</h3>
+    <p>Read <b>@${esc(name)}</b> before you buy.</p>
+    <p class="bp-app-diff">Difficulty <b>${diff.total}</b> <span>(2D6 + 1D10: ${diff.dice.join(" + ")})</span></p>
+    <div class="bp-app-row">${opt("int")}${opt("per")}</div>
+    <p class="bp-app-note">Once per dealer per session.</p>
+    <button type="button" class="bp-app-cancel" data-cancel>Cancel</button></div>`;
   wrap.querySelector("[data-cancel]").addEventListener("click", () => wrap.remove());
-  wrap.querySelector("[data-go]").addEventListener("click", () => { wrap.remove(); rollRead(name, per); });
+  wrap.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => { wrap.remove(); rollRead(name, b.dataset.go === "per"); }));
   document.body.append(wrap);
 }
 
@@ -404,11 +429,10 @@ out.addEventListener("click", (e) => {
   if (!t) return;
   sound.unlock?.();
   if (t.matches("[data-yes]")) { st.booted = true; sound.blip?.(660); }
-  else if (t.dataset.shelf) { st.shelf = t.dataset.shelf; st.confirm = null; sound.uiTick?.(); }
   else if (t.dataset.order) { st.confirm = t.dataset.order; st.log = ""; }
   else if (t.matches("[data-no]")) st.confirm = null;
   else if (t.dataset.pay) order(t.dataset.pay);
-  else if (t.dataset.read) { readPopup(t.dataset.read, Boolean(t.dataset.per)); return; }
+  else if (t.dataset.insight) { insightPopup(t.dataset.insight); return; }
   else if (t.dataset.pickup) pickup(Number(t.dataset.pickup));
   else if (t.dataset.use) { use(Number(t.dataset.use)); }
   else if (t.dataset.burn) { st.burned.add(t.dataset.burn); st.log = `@${t.dataset.burn} marked burned. the party sees a warning by that name.`; }
@@ -416,6 +440,15 @@ out.addEventListener("click", (e) => {
 });
 document.getElementById("showHonesty").addEventListener("change", render);
 document.getElementById("newSession").addEventListener("click", () => { newSession(); st.log = "new session. 10 dealers online."; st.confirm = null; render(); });
+// Time away from the Black Market (it never changes while it's open).
+for (const b of document.querySelectorAll("[data-away]")) b.addEventListener("click", () => {
+  const m = Number(b.dataset.away);
+  const n = rotate(m);
+  st.log = `you were away ${m} min. ${n ? `${n} listing${n > 1 ? "s" : ""} changed.` : "nothing changed."}`;
+  st.confirm = null;
+  sound.blip?.(440);
+  render();
+});
 document.getElementById("moreYomi").addEventListener("click", () => { st.yomi += 200; render(); });
 document.getElementById("reset").addEventListener("click", () => { resetAll(); boot(); });
 document.addEventListener("pointerdown", () => sound.unlock?.(), { once: true });

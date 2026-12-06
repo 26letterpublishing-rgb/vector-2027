@@ -4676,3 +4676,11 @@ Item effects show in plain letters* (the lookalike letters made long text hard t
   text (the glitchy letters are only the dealer's terminal talking*). Tapping one opens a popup (what you roll,
   the difficulty, Roll / Cancel), then the standard 3D dice and the roll reveal with SUCCESS! / FAILURE. The preview
   rolls for a sample character*: INT 6 + Psychology 2, or PER 5 + Intuition 3.
+- Listings (Jason, 2026-12-06): no item-type tabs. 8 items show at once. Every 30 s (play clock) each has a 1% chance
+  to change into something random, +1% each check; nothing changes while the Black Market is open. Taken as each
+  listing having its own chance, back to 1% after it changes*. Math (exact): the first listing changes after about
+  2 play-clock minutes; one listing lasts about 6 minutes on average; all 8 have changed after about 11 minutes on
+  average (half the time by 10.5, 90% by 14, 99% by 17). Preview: "Away 1 / 5 / 15 minutes" buttons, a NEW tag.
+- Insight (Jason, 2026-12-06): "show a small button on the top right that says Insight. This button will not have
+  the same look or feel as the rest of the black market. Only after that button is pressed is the difficulty
+  revealed." The popup (app look) shows the difficulty and the two rolls (INT + Psychology / PER + Intuition).
