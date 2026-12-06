@@ -59,6 +59,7 @@ import { rollKey, syncPrompts } from "./fight/rollwindows.js";
 import { renderSheet, sheetUnit } from "./fight/sheet.js";
 import { EXPLORE_KARMA, droneArrived, fightEquip, refreshEquipment, itemUsed, killAgentAlarm } from "./fight/equipment.js";
 import { syncAnimTab } from "./fight/animtab.js";
+import { openUseItemPrompt, fightUseCard, fightUseToRoster } from "./fight/useitem.js";
 import { DEMO_HEXES, DEMO_HEX_R } from "./fight/vitals.js";
 import { maybeStartTutorial } from "./fight/tutorial.js";
 import { checkThresholdTutorial, fightReveal, queueStartingCards, checkRevealedAttributes, celebratePurchase, checkActionUnlocks, checkAiming, checkExertion, checkInsight, checkMilestones, checkReverence, checkTutorials, queueCard, readSeen, animationBusy, renderInbox, runCardQueue, teach } from "./fight/cards.js";
@@ -413,7 +414,7 @@ function handleIntent(seat, { action, args = {} }) {
   if (action === "choose") {
     const choice = args.choice || {};
     if (args.unitId !== seat) error = "That is not your fighter.";
-    else if (!["punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "detain", "disarm", "break-free", "keep-hold", "release", "carry", "put-down", "loot", "guard-up", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach", "deploy", "pack-up", "throw-spear", "grab"].includes(choice.id)) error = "Unknown action.";
+    else if (!["punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "detain", "disarm", "break-free", "keep-hold", "release", "carry", "put-down", "loot", "guard-up", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach", "deploy", "pack-up", "throw-spear", "grab", "use-item"].includes(choice.id)) error = "Unknown action.";
     else {
       const clean = { id: choice.id };
       // Mech actions (the engine re-checks everything).
@@ -427,6 +428,7 @@ function handleIntent(seat, { action, args = {} }) {
         if (typeof choice.uid === "string") clean.uid = choice.uid;
       }
       if (typeof choice.targetId === "string") clean.targetId = choice.targetId;
+      if (choice.id === "use-item") { clean.index = Math.floor(Number(choice.index)); clean.name = String(choice.name || "").slice(0, 80); }
       if (typeof choice.gunUid === "string") clean.gunUid = choice.gunUid;
       if (choice.id === "slash") clean.twoHanded = Boolean(choice.twoHanded);
       // Custom Strikes: the engine re-checks the steps and the Ability.
@@ -1412,6 +1414,13 @@ function onActionTap(actionId) {
     if (result?.ok === false) combat.log(result.error, { kind: "warn" });
     return;
   }
+  // Use Item (Jason, 2026-12-06): pick the item and who it is for.
+  if (actionId === "use-item") {
+    app.sel = { unitId, actionId: "use-item", dest: null, destHex: null };
+    app.sig = "";
+    openUseItemPrompt(unitId);
+    return;
+  }
   // Tackle: opens its window straight away, like a punch.
   if (actionId === "tackle") {
     app.sel = { unitId, actionId: "tackle", dest: null, destHex: null };
@@ -1997,6 +2006,22 @@ export function playAttackFx(event) {
   // Grenades: the throw, a dropped grenade, a wall blown open.
   if (event.type === "throw" && event.from) map.lunge(event.attackerId, event.to, 6, 220);
   if (event.type === "grab" && pos(event.unitId)) map.callout(pos(event.unitId), "GOT IT!", 900);
+  // Items (Jason, 2026-12-06): a callout for everyone; the GM gets the small
+  // card, the roster catches up and the GM Inbox keeps a note.
+  if (event.type === "item-used" && pos(event.unitId)) map.callout(pos(event.unitId), event.counterfeit ? "FAKE!" : event.name.toUpperCase() + "!", 1100);
+  if (event.type === "revive" && pos(event.unitId)) map.callout(pos(event.unitId), "BACK UP!", 1200);
+  if (event.type === "lazarus" && pos(event.unitId)) map.callout(pos(event.unitId), "LAZARUS!", 1400);
+  if ((event.type === "item-used" || event.type === "lazarus") && !guest) {
+    const pid = fightUseToRoster(event);
+    const who = combat.unit(event.unitId)?.character;
+    if (event.type === "item-used" && who) {
+      const item = event.use?.item || { name: event.name };
+      const on = event.targetId && event.targetId !== event.unitId ? combat.unit(event.targetId)?.character.name : "";
+      const cost = event.cost ? " Second dose: " + event.cost + " Rating −1 for good." : "";
+      fightUseCard({ name: who.name, item, text: event.text + cost, kind: event.counterfeit ? "counterfeit" : event.kind });
+      if (pid && ENCOUNTER) toGmMenu({ type: "fight-item-use", from: pid, fromName: who.name, text: who.name + " used " + event.name + (on ? " on " + on : "") + " in the fight. " + (event.counterfeit ? "It was counterfeit: nothing happened." : event.text) + cost });
+    }
+  }
   if (event.type === "grenade-drop" && pos(event.unitId)) map.callout(pos(event.unitId), "DROPPED IT!", 1100);
   if (event.type === "breach" && event.at) map.callout(event.at, "WALL DOWN!", 1100);
   // Mech: climbing in or out.

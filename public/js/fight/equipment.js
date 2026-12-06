@@ -299,7 +299,7 @@ export function equipmentHTML(c) {
     ${mechItem ? `${art(mechItem)}<span class="equip-slot-item"><b>${label(mechItem)}</b><small>${mechText(mechItem)}</small></span>
       ${unlocked ? `<button type="button" class="chip-btn" data-unwear="mech">Park it</button>` : ""}` : `<span class="equip-empty">no Mech</span>`}</div>`;
   // Use (Jason, 2026-12-06): items with a use get a Use button, between fights*.
-  const useBtn = (i) => (mine && between && useRule(i) ? `<button type="button" class="chip-btn go" data-use-item="${items.indexOf(i)}" ${usable(i) ? "" : "disabled"}>Use</button>` : "");
+  const useBtn = (i) => (mine && between && useRule(i) && useRule(i).between !== false ? `<button type="button" class="chip-btn go" data-use-item="${items.indexOf(i)}" ${usable(i) ? "" : "disabled"}>Use</button>` : "");
   const charges = (i) => (i.charges != null ? ` · ${i.charges} charge${i.charges === 1 ? "" : "s"}` : "");
   const otherRow = (i) => `<div class="equip-item">${art(i)}<b>${escapeHtml(i.name)}</b><small>${i.ammo ? `${i.amount} round${i.amount === 1 ? "" : "s"}` : i.amount > 1 ? `×${i.amount}` : ""}${charges(i)}${i.kind && i.kind !== "Item" ? ` ${escapeHtml(i.kind)}` : ""}</small>${useBtn(i)}${sellButtons(i)}</div>`;
   // The warning (Jason: "There should be a warning to the players about this").

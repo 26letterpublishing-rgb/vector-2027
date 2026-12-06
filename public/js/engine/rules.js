@@ -40,10 +40,14 @@ export const skillForRolls = (character, name) => skillLevel(character, name) + 
 
 // HTH Threshold = HTH Rating x the largest face in the HTH pool.
 // Returns null while HTH is hidden (each damage point removes one mark).
+// Stims: Patchwork +6 for the rest of the fight (stimThreshold, cleared at
+// Begin Combat and End Combat), Lazarus Fusion −1 for good (thresholdMod).
+// With HTH hidden the base is 1 once either applies*. Never below 1.
 export function hpThreshold(character) {
   const hth = character.attributes.HTH;
-  if (!hth || !hth.visible) return null;
-  return ratingForDice(hth.dice) * largestDie(hth.dice);
+  const mod = (character.thresholdMod || 0) + (character.stimThreshold || 0);
+  if (!hth || !hth.visible) return mod ? Math.max(1, 1 + mod) : null;
+  return Math.max(1, ratingForDice(hth.dice) * largestDie(hth.dice) + mod);
 }
 
 export function exertionMax(character) {
@@ -398,7 +402,7 @@ const halveBonus = (m) => 1 + (m - 1) / 2;
 //   show       Showstopper: the GM's ×1.0–×1.5 for a well-narrated attack, its own slam.
 //   share      Triple Rockets: each rocket deals ÷3 (×1/3), its own slam.
 //   electric   Electric damage against a Mech: ×2, its own slam.
-export function computeDamage({ raw, strRating, critical, targetPhase, attr = "STR", critExtra = 1, halve = false, blast = 1, boost = 0, boostName = null, momentum = 1, momentumHexes = 0, show = 1, strike = 1, strikeName = null, share = 1, shareName = null, electric = 1, phaseMult = null }) {
+export function computeDamage({ raw, strRating, critical, targetPhase, attr = "STR", critExtra = 1, halve = false, blast = 1, boost = 0, boostName = null, momentum = 1, momentumHexes = 0, show = 1, strike = 1, strikeName = null, share = 1, shareName = null, electric = 1, phaseMult = null, stim = 1, stimName = null }) {
   const h = halve ? halveBonus : (m) => m;
   const str = h(strengthMultiplier(strRating));
   const power = h(1 + boost);
@@ -409,12 +413,13 @@ export function computeDamage({ raw, strRating, critical, targetPhase, attr = "S
   const crit = h(critical ? CONFIG.criticalMultiplier : 1);
   const extra = h(critical ? critExtra : 1);
   const phase = h(phaseMult ?? CONFIG.damageMultiplierByPhase[targetPhase] ?? 1);
-  const exact = raw * str * crit * extra * phase * blast * power * run * flair * swing * share * electric;
+  const exact = raw * str * crit * extra * phase * blast * power * run * flair * swing * share * electric * stim;
   const applied = Math.floor(capDamage(exact) + 1e-9);
   return {
     raw, str, attr, crit, extra, phase, blast, halved: halve, exact, applied, capped: !(exact <= MAX_DAMAGE),
     ...(share !== 1 ? { share, shareName } : {}),
     ...(electric !== 1 ? { electric } : {}),
+    ...(stim !== 1 ? { stim, stimName } : {}),
     ...(boost ? { power, powerName: boostName } : {}),
     ...(momentum !== 1 ? { momentum: run, momentumHexes } : {}),
     ...(show !== 1 ? { show: flair } : {}),
@@ -439,6 +444,7 @@ export function damageMultipliers(damage, targetPhase) {
   if (damage.extra && damage.extra !== 1) list.push({ key: "edge", label: "Katana critical", value: damage.extra });
   if (damage.blast != null && damage.blast !== 1) list.push({ key: "blast", label: "Blast", value: damage.blast });
   if (damage.share && damage.share !== 1) list.push({ key: "share", label: damage.shareName || "Share", value: damage.share });
+  if (damage.stim && damage.stim !== 1) list.push({ key: "stim", label: damage.stimName || "Stim", value: damage.stim });
   if (damage.electric && damage.electric !== 1) list.push({ key: "electric", label: "Electric vs Mech", value: damage.electric });
   return list.map((m, i) => ({ m, i })).sort((a, b) => a.m.value - b.m.value || a.i - b.i).map(({ m }) => m);
 }

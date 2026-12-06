@@ -21,6 +21,7 @@ import {
 import { parseArmor } from "./armor.js";
 import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, clampShowstopper, earlyDecisionPhases, clampStrike, strikeEffects, isPlainStrike } from "./abilities.js";
 import { checkTotal, damageSum } from "./dice.js";
+import { useItem, usable, useRule, useKey, fightPhases, loseRating, STIM_SECONDS, OVERCLOCK, REDLINE, SECOND_WIND_PER_EXERTION } from "./itemuse.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear, lineOfSight, heightOf, neighbors } from "./terrain.js";
 import { straightHexes } from "./terrain.js";
@@ -855,6 +856,7 @@ export class Combat {
       }
       // Guns already owned start the fight holstered (free hips only).
       autoHolster(c);
+      delete c.stimThreshold; // Patchwork lasts one fight
       Object.assign(unit, freshCombatFields(), { pos: unit.pos, facing: unit.facing });
       // First Off the Line (mini Ability): the Decision meter starts at 30%.
       if (ownsAbility(c, "first-off-the-line")) unit.atb = CONFIG.atbThreshold * (MINI_RULES.firstOffPercent / 100);
@@ -901,6 +903,7 @@ export class Combat {
       } else restoreFighter(c);
       for (const i of c.items || []) delete i.thrown;
       autoHolster(c);
+      delete c.stimThreshold;
       unit.startVitals = { hp: { ...c.hp }, exertion: c.exertion.current };
       unit.startAmmo = {
         mags: Object.fromEntries((c.items || []).filter((i) => i.uid && i.weapon).map((i) => [i.uid, i.mag])),
@@ -999,7 +1002,7 @@ export class Combat {
     this.state.paused = false;
     this.state.pending = null;
     // The fight is over: the pilot's sheet goes back to their own armor.
-    for (const unit of this.state.units) delete unit.character.mechArmor;
+    for (const unit of this.state.units) { delete unit.character.mechArmor; delete unit.character.stimThreshold; }
     this.log("GM ended combat.", { kind: "system" });
     this.emit({ type: "end" });
   }
@@ -1041,6 +1044,7 @@ export class Combat {
       } else restoreFighter(unit.character);
       this.restoreAmmo(unit);
       delete unit.character.mechArmor;
+      delete unit.character.stimThreshold;
       Object.assign(unit, freshCombatFields(), { pos: null, facing: 0 });
     }
     this.resetMechs();
@@ -1115,7 +1119,8 @@ export class Combat {
       + (p?.profile?.intimidating && (target?.intimidatedBy || []).includes(p.attackerId) ? p.profile.intimidating : 0)
       + (p?.profile?.defense?.bonus || 0)
       + (p?.profile?.kind === "gun" && this.riotShield(target, this.unit(p.attackerId)) ? 3 : 0)
-      + (this.guns(target || { character: {} }).some((g) => g.drawn && g.weapon.heldDefense) ? 2 : 0) + (p?.targetPhase === "recovery" ? WEAPONS[target?.action?.weapon]?.recoveryDodge || 0 : 0);
+      + (this.guns(target || { character: {} }).some((g) => g.drawn && g.weapon.heldDefense) ? 2 : 0) + (p?.targetPhase === "recovery" ? WEAPONS[target?.action?.weapon]?.recoveryDodge || 0 : 0)
+      + this.stimRollMod(target, p?.defense);
   }
 
   // The stopwatch-phase part of a defense roll. Guarding (Guard Up) is all
@@ -1367,6 +1372,9 @@ export class Combat {
           const g = this.gun(unit, unit.action.gunUid);
           if (g && g.mag > 0) { g.item.mag = g.mag - 1; this.emit({ type: "shot", attackerId: unit.id, uid: g.uid, weapon: g.weapon.id, mag: g.item.mag, from: { ...unit.pos }, to: hexCenter(this.board, unit.action.targetHex) }); this.breachWalls(unit.action.targetHex, false); }
           this.enterPhase(unit, "recovery");
+        } else if (unit.action.id === "use-item") {
+          this.finishItemUse(unit);
+          if (!unit.defeated) this.enterPhase(unit, "recovery");
         } else if (unit.action.id === "tripod") {
           // The Tripod is up: +5 To-Hit with that gun while they stay prone.
           if (unit.prone) {
@@ -1596,6 +1604,9 @@ export class Combat {
     if (loose.length) list.push({ id: "grab", label: "Grab Spear", enabled: this.freeHands(unit) >= 1, note: this.freeHands(unit) >= 1 ? undefined : "hands full", loose: loose.map((l) => l.id) });
     // Breach (Door Kicker): blow open a wall or door next to you.
     if (this.guns(unit).some((g) => g.weapon.breacher)) list.push({ id: "breach", label: "Breach", enabled: this.guns(unit).some((g) => g.weapon.breacher && this.canFire(unit, g)) });
+    // Use Item (Jason, 2026-12-06): Medical items, the Back-Alley Stim and Stims.
+    const usableNow = this.fightItems(unit);
+    if (usableNow.length) list.push({ id: "use-item", label: "Use Item", enabled: usableNow.some((i) => i.enabled), note: usableNow.some((i) => i.enabled) ? undefined : "no one to use it on", items: usableNow });
     // Tripod: while prone, set it up on a gun that has one.
     const tripods = unit.prone ? this.guns(unit).filter((g) => g.weapon.tripod && unit.tripodUid !== g.uid) : [];
     if (tripods.length) list.push({ id: "tripod", label: "Set Up Tripod", enabled: true, guns: tripods.map((g) => ({ uid: g.uid, name: g.weapon.name })) });
@@ -1704,6 +1715,7 @@ export class Combat {
     }
     if (actionId === "breach") { const g = this.guns(unit).find((x) => x.weapon.breacher); return gunTiming(unit.character, g?.weapon || WEAPONS["door-kicker"], { draw: g ? !g.drawn : true }); }
     if (actionId === "tripod") return gunTiming(unit.character, { phases: ATTACHMENTS.tripod.phases });
+    if (actionId === "use-item") { const all = this.fightItems(unit); const it = all.find((i) => i.index === opts.index) || all[0]; return this.itemTiming(unit, it ? unit.character.items[it.index] : null); }
     if (actionId === "throw" || actionId === "throw-back") return this.grenadeTiming(unit, { back: actionId === "throw-back", cook: opts.cook || 0 });
     if (actionId === "stand") return recoveryOnlyTiming(TACKLE_RULES.standSeconds, "Stand Up");
     if (actionId === "guard-up") return this.guardTiming();
@@ -2325,6 +2337,16 @@ export class Combat {
       unit.action = { id: "breach", gunUid: plan.gun.uid, targetHex: plan.targetHex, draw: !plan.gun.drawn, timing: phaseSeconds(plan.timing), detail: plan.timing };
       unit.atb = 0;
       this.log(`${unit.character.name} → Breach hex ${plan.targetHex.col + 1},${plan.targetHex.row + 1} (Door Kicker)`, { kind: "action", unitId, detail: [timed(plan.timing)] });
+    } else if (choice.id === "use-item") {
+      const it = this.fightItems(unit).find((i) => i.index === choice.index && i.name === choice.name);
+      if (!it) return { ok: false, error: "That item isn't there any more." };
+      const targetId = it.target ? (choice.targetId || it.targets[0]) : null;
+      if (it.target && !it.targets.includes(targetId)) return { ok: false, error: it.target === "downed" ? "No one down on your hex." : "Pick someone on your hex." };
+      const timing = this.itemTiming(unit, unit.character.items[it.index]);
+      unit.action = { id: "use-item", index: it.index, name: it.name, targetId, timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      const who = targetId && targetId !== unitId ? ` → ${this.unit(targetId).character.name}` : "";
+      this.log(`${unit.character.name} → Use ${it.name}${who}`, { kind: "action", unitId, detail: [timed(timing)] });
     } else if (choice.id === "tripod") {
       const g = this.guns(unit).find((x) => x.weapon.tripod && unit.tripodUid !== x.uid && (!choice.gunUid || x.uid === choice.gunUid));
       if (!unit.prone) return { ok: false, error: "A Tripod goes up only while you're prone." };
@@ -3033,7 +3055,7 @@ export class Combat {
     const pf = this.profileOf(p);
     // Flashbang: −4 To-Hit for 5 s.
     const flashed = ((this.unit(p.attackerId)?.flashUntil || 0) > this.state.time ? GRENADES.flashbang.flash.toHit : 0) + (this.unit(p.attackerId)?.cursed || 0) + (this.unit(p.attackerId)?.action?.frozenToHit || 0);
-    return checkTotal({ results, skill: skillLevel(A, pf.skill), modifier: pf.modifier + flashed, corePenalty: this.rollPenalty(A, p.attack) });
+    return checkTotal({ results, skill: skillLevel(A, pf.skill), modifier: pf.modifier + flashed + this.stimRollMod(this.unit(p.attackerId), p.attack), corePenalty: this.rollPenalty(A, p.attack) });
   }
 
   attackDamage(A, p, raw) {
@@ -3053,6 +3075,9 @@ export class Combat {
     if (pf.lucky) Object.assign(zap, { share: pf.lucky, shareName: "Lucky 6" });
     if (p.exactShare) Object.assign(zap, { share: p.exactShare, shareName: "Whip crack, 3 hexes" });
     if (p.backstabShare) Object.assign(zap, { share: (zap.share || 1) * p.backstabShare, shareName: "Backstab" });
+    // Redline (Stim): ×1.5 for 30 s, then the crash, ×0.5 for 60 s.
+    const red = this.redlineMult(this.unit(p.attackerId));
+    if (red !== 1) Object.assign(zap, { stim: red, stimName: red > 1 ? "Redline" : "Redline crash" });
     if (p.pairShare) Object.assign(zap, { share: (zap.share || 1) * p.pairShare, shareName: p.pairShare === DETAIN_RULES.heldShare ? "Detain: held 75%" : "Detain: holder 25%" });
     return computeDamage({ raw, strRating: pf.noMult ? 1 : attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase, phaseMult: this.phaseDamage(this.unit(p.attackerId), this.unit(p.targetId), targetPhase), critExtra: pf.critExtra || 1, halve: Boolean(pf.burst) && !pf.mech, ...boost, ...momentum, ...show, ...strike, ...zap });
   }
@@ -3282,7 +3307,7 @@ export class Combat {
     if (p.step === "attack-roll") {
       const check = this.attackCheck(A, p, values);
       const LABEL = { GUN: pf.name, BLADE: pf.name, CLOSE: "Up close", AIM: "Aim", TWO: "Two hands", ONE: "One hand", RNG: "Range", HIGH: "High ground", BURST: "Burst", PRONE: "Prone target", BRACE: "Brace", POINT: "Point blank", SAME: "Same hex", BOTH: "Both barrels", TRIPOD: "Tripod", FAN: "Fan the hammer", SKILL: "Skill too low", WEAK: "Too weak", WALK: "Walking fire", DASH: "Dash" };
-      const mods = listMods(Object.entries(pf.mods || {}).map(([k, v]) => [LABEL[k] || k, v]), check.modifier || 0);
+      const mods = listMods([...Object.entries(pf.mods || {}).map(([k, v]) => [LABEL[k] || k, v]), ["Stims", this.stimRollMod(this.unit(p.attackerId), p.attack)]], check.modifier || 0);
       if (check.corePenalty) mods.push(["Core", -check.corePenalty]);
       let difficulty = null;
       if (pf.targetNumber && (pf.kind === "grenade" || (pf.rocket && !pf.lockOn))) difficulty = pf.targetNumber;
@@ -3294,7 +3319,7 @@ export class Combat {
     const def = this.defenseOf(p);
     const check = checkTotal({ results: values, skill: skillLevel(T, def.skill), modifier: this.dodgeModifier(p), corePenalty: this.rollPenalty(T, p.defense), discardHighest: this.dropsHighDie(target, p.targetPhase) });
     const guard = this.guardBonus(target), sprint = this.sprinting(target, p.targetPhase) ? SPRINT.dodge : 0, prone = this.proneModifier(p);
-    const mods = listMods([["Phase", this.phaseDodge(p)], ["Guard Up", guard], ["Sprint", sprint], ["Prone", prone]], check.modifier || 0);
+    const mods = listMods([["Phase", this.phaseDodge(p)], ["Guard Up", guard], ["Sprint", sprint], ["Prone", prone], ["Stims", this.stimRollMod(target, p.defense)]], check.modifier || 0);
     if (check.corePenalty) mods.push(["Core", -check.corePenalty]);
     const need = p.attack?.check?.total ?? 0;
     let coin = false;
@@ -4510,7 +4535,100 @@ export class Combat {
     if (wasMoving) { this.layoutHex(this.hexOf(unit)); this.faceNearestEnemy(unit); }
   }
 
+  // ---- Using items in a fight (Jason, 2026-12-06) ----
+  // The items this fighter can use now: [{ index, name, target, targets, enabled }].
+  // Targets: yourself or an ally on your hex (First Aid Kit), or someone down
+  // on your hex (Defibrillator, Back-Alley Stim).
+  fightItems(unit) {
+    const c = unit.character;
+    const here = unit.pos ? this.hexOf(unit) : null;
+    const near = here ? this.state.units.filter((u) => u.pos && !u.left && !u.character.deceased && sameHex(here, this.hexOf(u)) && (u === unit || !this.isEnemy(unit, u))) : [unit];
+    return (c.items || []).map((item, index) => ({ item, index })).filter(({ item }) => usable(item, { fight: true })).map(({ item, index }) => {
+      const rule = useRule(item);
+      const target = rule.target === "ally" || rule.target === "downed" ? rule.target : null;
+      const targets = target === "ally" ? near.filter((u) => !u.defeated).map((u) => u.id)
+        : target === "downed" ? near.filter((u) => u.defeated && (u.character.hp?.core ?? 1) <= 0).map((u) => u.id) : [];
+      return { index, name: item.name, target, targets, enabled: !target || targets.length > 0, kind: rule.kind, charges: item.charges ?? null };
+    });
+  }
+  itemTiming(unit, item) {
+    const phases = fightPhases(useRule(item));
+    if (phases) return gunTiming(unit.character, { phases });
+    const zero = { seconds: 0, base: 0, reduction: 0, causes: [] };
+    return { preparation: { seconds: STIM_SECONDS, base: STIM_SECONDS, reduction: 0, causes: ["Take it"] }, execution: { ...zero }, recovery: { ...zero }, total: STIM_SECONDS };
+  }
+  // The end of Execution: the item works (if the target is still there).
+  finishItemUse(unit) {
+    const a = unit.action;
+    const c = unit.character;
+    const items = c.items || [];
+    const index = items[a.index]?.name === a.name ? a.index : items.findIndex((i) => i.name === a.name && usable(i, { fight: true }));
+    if (index < 0) { this.log(`${c.name} no longer has the ${a.name}.`, { kind: "warn", unitId: unit.id }); return; }
+    const it = this.fightItems(unit).find((i) => i.index === index);
+    let target = null;
+    if (it?.target) {
+      if (!it.targets.includes(a.targetId)) { this.log(`${c.name} can't reach ${this.unit(a.targetId)?.character.name || "them"} any more: the ${a.name} isn't used.`, { kind: "warn", unitId: unit.id }); return; }
+      target = this.unit(a.targetId);
+    }
+    const party = { [unit.id]: c, ...(target ? { [target.id]: target.character } : {}) };
+    const r = useItem({ party, userId: unit.id, index, name: a.name, target: target?.id || null, rng: this.rng, fight: { time: this.state.time, unit } });
+    if (!r.ok) { this.log(r.error, { kind: "warn", unitId: unit.id }); return; }
+    if (target?.defeated && target.character.hp.core > 0) this.revive(target);
+    // A second dose of the same Stim this fight: one Attribute Rating −1, for good.
+    let cost = null;
+    if (r.rule.stim && !r.counterfeit) {
+      const key = useKey(r.item);
+      unit.doses[key] = (unit.doses[key] || 0) + 1;
+      if (unit.doses[key] >= 2) cost = loseRating(c, this.rng);
+    }
+    this.log(r.counterfeit ? `${c.name}'s ${a.name} was counterfeit: nothing happens!` : `${c.name} uses the ${a.name}: ${r.text}`, { kind: r.counterfeit ? "warn" : "action", unitId: unit.id });
+    if (cost) this.log(`Second dose of ${a.name}: ${c.name}'s ${cost} Rating drops by 1, for good.`, { kind: "warn", unitId: unit.id });
+    this.emit({ type: "item-used", unitId: unit.id, targetId: target?.id || null, name: a.name, text: r.text, kind: r.rule.kind, counterfeit: Boolean(r.counterfeit), cost, use: r.use });
+  }
+  // Someone down is back up (Defibrillator, Back-Alley Stim).
+  revive(unit) {
+    const carrier = this.state.units.find((u) => u.carrying === unit.id);
+    if (carrier) this.dropBody(carrier, `${unit.character.name} gets up`);
+    unit.defeated = false;
+    this.toDecision(unit, 0);
+    this.log(`${unit.character.name} is back up!`, { kind: "action", unitId: unit.id });
+    this.emit({ type: "revive", unitId: unit.id });
+    this.updateVictory();
+  }
+  // Lazarus / Lazarus Fusion: the first time you go down, you're back up with
+  // full Stability and Core (Fusion first: it comes back every fight*).
+  lazarusRevive(unit) {
+    const c = unit.character;
+    if (c.deceased) return false;
+    let name;
+    if (c.lazarusFusion && !unit.fusionUsed) { unit.fusionUsed = true; name = "Lazarus Fusion"; }
+    else if (c.lazarus) { delete c.lazarus; name = "Lazarus"; }
+    else return false;
+    c.hp = { stability: CONFIG.stabilityMarks, core: CONFIG.coreMarks };
+    this.log(`${c.name} goes down… and ${name} kicks in: back up with full Stability and Core!`, { kind: "crit", unitId: unit.id });
+    this.emit({ type: "lazarus", unitId: unit.id, name });
+    return true;
+  }
+  // Overclock (+5, then −4) and Second Wind (+2 per Exertion spent) on a roll.
+  stimRollMod(unit, part) {
+    if (!unit) return 0;
+    let m = 0;
+    if (unit.overclockAt != null) {
+      const t = this.state.time - unit.overclockAt;
+      if (t < OVERCLOCK.boostSeconds) m += OVERCLOCK.boost;
+      else if (t < OVERCLOCK.boostSeconds + OVERCLOCK.crashSeconds) m += OVERCLOCK.crash;
+    }
+    if (unit.secondWind && part?.exertion) m += SECOND_WIND_PER_EXERTION * part.exertion;
+    return m;
+  }
+  redlineMult(unit) {
+    if (unit?.redlineAt == null) return 1;
+    const t = this.state.time - unit.redlineAt;
+    return t < REDLINE.boostSeconds ? REDLINE.boost : t < REDLINE.boostSeconds + REDLINE.crashSeconds ? REDLINE.crash : 1;
+  }
+
   defeat(unit) {
+    if (this.lazarusRevive(unit)) return;
     if (unit.carrying) this.dropBody(unit, `${unit.character.name} goes down`);
     if (unit.detainedBy || unit.detaining) this.endDetain(unit, `${unit.character.name} is down`);
     this.dropGrenade(unit);
@@ -4661,7 +4779,7 @@ function freshCombatFields() {
   // fire: On Fire; filledOnce: their Decision meter has filled this fight
   // (Suppressed guns); heldAim: Aims kept for the next shot; recoilPrep /
   // recoilDodge: a big gun's kick on the next action.
-  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false, mechId: null, fire: null, filledOnce: false, heldAim: null, recoilPrep: 0, recoilDodge: 0, lastAutoUid: null, flashUntil: 0, tripodUid: null, luckyUsed: false, used: {}, cursed: 0, deployedUid: null, spunUid: null, sedatedUntil: 0, taggedUntil: 0, taggedTeam: null, intimidatedBy: [], shotAt: [] };
+  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false, mechId: null, fire: null, filledOnce: false, heldAim: null, recoilPrep: 0, recoilDodge: 0, lastAutoUid: null, flashUntil: 0, tripodUid: null, luckyUsed: false, used: {}, cursed: 0, deployedUid: null, spunUid: null, sedatedUntil: 0, taggedUntil: 0, taggedTeam: null, intimidatedBy: [], shotAt: [], secondWind: false, overclockAt: null, redlineAt: null, doses: {}, fusionUsed: false };
 }
 
 function phaseSeconds(timing) {

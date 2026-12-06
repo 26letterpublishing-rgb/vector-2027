@@ -115,7 +115,16 @@ export const BM_ITEMS = [
   ["thumbprint", "Thumbprint Alteration", 6, "Change your thumbprint, or copy one from something another person touched. 1 day."],
   ["coupon-exploit", "Coupon Exploit", 6, "Your next Cart Mart order costs 85% less Karma. Once per session."],
   ["drone-jammer", "Drone Jammer", 8, "Every enemy drone within 10 hexes loses its signal for 30 s."],
-].map(([id, name, price, text]) => ({ id, name, price, text }));
+  ["back-alley-stim", "Back-Alley Stim", 12, "Gets a downed ally back up at once, in a fight, with full Core and Stability."],
+  // Stims (Jason, 2026-12-06). A second dose of the same one in a fight lowers one random Attribute Rating by 1, for good.
+  ["second-wind", "Second Wind", 8, "Refills all your Exertion. For the rest of the fight, each Exertion you spend also adds +2.", "stim"],
+  ["patchwork", "Patchwork", 6, "Heals all Stability and Core. +6 threshold for the rest of the fight.", "stim"],
+  ["lazarus", "Lazarus", 15, "Take it before a fight. The first time you go down, you get back up with full Stability and Core.", "stim"],
+  ["overclock", "Overclock", 7, "+5 to every roll for 30 s. Crash: −4 to every roll for 40 s.", "stim"],
+  ["redline", "Redline", 7, "Damage ×1.5 for 30 s. Crash: damage ×0.5 for 60 s.", "stim"],
+  ["dnroid", "DNRoid", 12, "Lose 1 random HTH die (never your last), gain 1 random STR die. Permanent.", "stim"],
+  ["lazarus-fusion", "Lazarus Fusion", 12, "Every fight, the first time you go down, revive with full Stability and Core. Threshold −1 forever.", "stim"],
+].map(([id, name, price, text, kind = "gear"]) => ({ id, name, price, text, kind }));
 const RETIRED = [{ id: "ghost-eye", name: "Ghost Eye", price: 25, text: "An eye that sees what isn't there.", retired: true }];
 export const bmItem = (id) => BM_ITEMS.find((i) => i.id === id) || RETIRED.find((i) => i.id === id) || null;
 

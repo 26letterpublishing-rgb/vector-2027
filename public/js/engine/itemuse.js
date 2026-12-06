@@ -8,22 +8,41 @@
 //   (a dealer online this session).
 // - Every use goes in the GM's Inbox, already read, with Undo.
 // - A counterfeit does nothing: "This item is counterfeit!" on both screens.
-// Fights: items are used between fights for now*.
-import { CONFIG } from "./config.js";
+// Fights (Jason, 2026-12-06): using an item is an action with its own
+// Preparation / Execution / Recovery; it takes effect at the end of Execution.
+//   fight: "stim" (1 s), { phases } (Medical items), or false (between fights only).
+//   between: false for items that only mean something in a fight.
+//   stim: a Stim. A second dose of the same Stim in one fight lowers one random
+//   Attribute Rating by 1, for good (Q70: "crash plus a permanent cost").
+// ctx.fight = { time, unit } while fighting (the fight-only effects live on the unit).
+import { CONFIG, ATTRIBUTES } from "./config.js";
 import { clampScore } from "./network.js";
 import { bmDealer } from "./blackmarket.js";
+import { ratingForDice, dicePoolForRating } from "./dice.js";
+import { exertionMax } from "./rules.js";
 
 export const DEFIB_CHARGES = 3;
 export const COUPON_DISCOUNT = 0.85;
 
 const fullHp = (t) => { t.hp = { stability: CONFIG.stabilityMarks, core: CONFIG.coreMarks }; };
+// Taking a Stim, or the Back-Alley Stim, in a fight: 1 s, all Preparation*.
+export const STIM_SECONDS = 1;
+// First Aid Kit 1.5 / 4 / 1.5 and Defibrillator 2 / 3 / 2 (Jason); the 235-point
+// rule shortens them by DEX, INT and REA with Medical and Composure*.
+const medPhases = (p, e, r) => ({ preparation: { base: p, attribute: "DEX", skill: "Medical" }, execution: { base: e, attribute: "INT", skill: "Medical" }, recovery: { base: r, attribute: "REA", skill: "Composure" } });
+// Overclock and Redline: the boost, then the crash (combat seconds).
+export const OVERCLOCK = { boost: 5, boostSeconds: 30, crash: -4, crashSeconds: 40 };
+export const REDLINE = { boost: 1.5, boostSeconds: 30, crash: 0.5, crashSeconds: 60 };
+export const PATCHWORK_THRESHOLD = 6;
+export const SECOND_WIND_PER_EXERTION = 2;
+const fillExertion = (c) => { const max = exertionMax(c); c.exertion = { ...(c.exertion || {}), max, current: max }; };
 const roleplay = (text, extra = {}) => ({ kind: "roleplay", single: true, effect: () => text, ...extra });
 
 // Keyed by Cart Mart catalog id, or "bm:" + Black Market id.
 export const ITEM_USES = {
-  "cm-first-aid": { kind: "auto", single: true, target: "ally", timing: "1.5 / 4 / 1.5",
+  "cm-first-aid": { kind: "auto", single: true, target: "ally", timing: "1.5 / 4 / 1.5", fight: { phases: medPhases(1.5, 4, 1.5) },
     apply: ({ target }) => { fullHp(target); return `${target.name}: Stability and Core back to full.`; } },
-  "cm-defib": { kind: "auto", charges: DEFIB_CHARGES, target: "downed", timing: "2 / 3 / 2",
+  "cm-defib": { kind: "auto", charges: DEFIB_CHARGES, target: "downed", timing: "2 / 3 / 2", fight: { phases: medPhases(2, 3, 2) },
     apply: ({ target }) => { target.hp = { stability: Math.max(0, target.hp.stability), core: 1 }; return `${target.name} is back up with 1 Core.`; } },
   "bm:vector-inhibitor": { kind: "auto", single: true, target: "updown",
     apply: ({ user, choice }) => {
@@ -52,11 +71,68 @@ export const ITEM_USES = {
   "bm:dead-mans-switch": roleplay("Armed: if they go down, a message, item or file they chose goes to whoever they picked. Ask what and to whom."),
   "bm:rumor-mill": roleplay("", { target: "anyone", effect: ({ choice, rng }) => `A rumor about ${choice}: their Vector Score drops ${1 + Math.floor(rng() * 10)}% and their Credit Score drops 50.` }),
   "bm:thumbprint": roleplay("Their thumbprint changes (or copies one from something another person touched) for 1 day."),
-  "bm:drone-jammer": roleplay("Every enemy drone within 10 hexes loses its signal for 30 s."),
+  "bm:drone-jammer": roleplay("Every enemy drone within 10 hexes loses its signal for 30 s.", { fight: "stim" }),
+  "bm:back-alley-stim": { kind: "auto", single: true, target: "downed", fight: "stim",
+    apply: ({ target }) => { fullHp(target); return `${target.name} is back up with full Core and Stability.`; } },
+  // ---- Stims (Jason, 2026-12-06)
+  "bm:second-wind": { kind: "auto", single: true, stim: true, fight: "stim",
+    apply: ({ user, fight }) => {
+      fillExertion(user);
+      if (!fight) return "Exertion full.";
+      fight.unit.secondWind = true;
+      return `Exertion full. Each Exertion spent adds +${SECOND_WIND_PER_EXERTION} for the rest of the fight.`;
+    } },
+  "bm:patchwork": { kind: "auto", single: true, stim: true, fight: "stim",
+    apply: ({ user, fight }) => {
+      fullHp(user);
+      if (!fight) return "Stability and Core back to full.";
+      user.stimThreshold = (user.stimThreshold || 0) + PATCHWORK_THRESHOLD;
+      return `Stability and Core full, +${PATCHWORK_THRESHOLD} threshold for the rest of the fight.`;
+    } },
+  "bm:lazarus": { kind: "auto", single: true, stim: true, fight: false,
+    apply: ({ user }) => { user.lazarus = true; return "The first time they go down in a fight, they get back up with full Stability and Core."; } },
+  "bm:overclock": { kind: "auto", single: true, stim: true, fight: "stim", between: false,
+    apply: ({ fight }) => { fight.unit.overclockAt = fight.time; return `+${OVERCLOCK.boost} to every roll for ${OVERCLOCK.boostSeconds} s, then ${OVERCLOCK.crash} for ${OVERCLOCK.crashSeconds} s.`; } },
+  "bm:redline": { kind: "auto", single: true, stim: true, fight: "stim", between: false,
+    apply: ({ fight }) => { fight.unit.redlineAt = fight.time; return `Damage ×${REDLINE.boost} for ${REDLINE.boostSeconds} s, then ×${REDLINE.crash} for ${REDLINE.crashSeconds} s.`; } },
+  "bm:dnroid": { kind: "auto", single: true, stim: true, fight: false,
+    apply: ({ user, rng }) => {
+      const hth = user.attributes.HTH;
+      let lost = null;
+      // Jason: "yes you can take it if you have 1 HTH die left": the last die stays.
+      if (hth.dice.length > 1) lost = hth.dice.splice(Math.floor(rng() * hth.dice.length), 1)[0];
+      const gained = [4, 6, 8, 10][Math.floor(rng() * 4)]; // a random size*
+      user.attributes.STR.dice.push(gained);
+      user.attributes.STR.dice.sort((a, b) => b - a);
+      return `${lost ? `Lost a d${lost} of HTH` : "HTH keeps its last die"}, gained a d${gained} of STR.`;
+    } },
+  "bm:lazarus-fusion": { kind: "auto", single: true, stim: true, fight: false,
+    apply: ({ user }) => {
+      user.lazarusFusion = true;
+      user.thresholdMod = (user.thresholdMod || 0) - 1;
+      return "Every fight, the first time they go down, they get back up with full Stability and Core. Threshold −1 for good.";
+    } },
 };
 export const useKey = (item) => (item?.blackMarket ? `bm:${item.blackMarket}` : item?.catalogId || "");
 export const useRule = (item) => ITEM_USES[useKey(item)] || null;
-export const usable = (item) => Boolean(useRule(item)) && (item.charges == null || item.charges > 0);
+// fight: true while fighting (the Use Item action), false between fights.
+export function usable(item, { fight = false } = {}) {
+  const rule = useRule(item);
+  if (!rule || (item.charges != null && item.charges <= 0)) return false;
+  return fight ? Boolean(rule.fight) : rule.between !== false;
+}
+// The in-fight phases of a rule (for gunTiming-style timing), or null for a Stim's 1 s.
+export const fightPhases = (rule) => (rule?.fight && rule.fight !== "stim" ? rule.fight.phases : null);
+
+// A second dose of the same Stim in one fight: one random Attribute Rating −1
+// (one that is above 1*). Returns the Attribute, or null.
+export function loseRating(c, rng = Math.random) {
+  const keys = ATTRIBUTES.filter((k) => c.attributes?.[k]?.dice && ratingForDice(c.attributes[k].dice) > 1);
+  if (!keys.length) return null;
+  const key = keys[Math.floor(rng() * keys.length)];
+  c.attributes[key].dice = dicePoolForRating(ratingForDice(c.attributes[key].dice) - 1);
+  return key;
+}
 
 // Who can it be used on? party = { pid: character }.
 export function useTargets(rule, party, userId) {
@@ -67,9 +143,16 @@ export function useTargets(rule, party, userId) {
 }
 
 // The numbers a use can change, for Undo.
-const snap = (c) => JSON.parse(JSON.stringify({ hp: c.hp, network: c.network ? { vectorScore: c.network.vectorScore } : null, bm: c.bm ? { known: c.bm.known || {} } : null, coupon: c.coupon || false, couponSession: c.couponSession ?? null }));
+const snap = (c) => JSON.parse(JSON.stringify({ hp: c.hp, network: c.network ? { vectorScore: c.network.vectorScore } : null, bm: c.bm ? { known: c.bm.known || {} } : null, coupon: c.coupon || false, couponSession: c.couponSession ?? null,
+  exertion: c.exertion || null, attributes: c.attributes || null, thresholdMod: c.thresholdMod || 0, lazarus: Boolean(c.lazarus), lazarusFusion: Boolean(c.lazarusFusion) }));
+const flag = (c, key, on) => { if (on) c[key] = true; else delete c[key]; };
 function restore(c, s) {
   if (s.hp) c.hp = s.hp;
+  if (s.exertion) c.exertion = s.exertion;
+  if (s.attributes) c.attributes = s.attributes;
+  if ("thresholdMod" in s) { if (s.thresholdMod) c.thresholdMod = s.thresholdMod; else delete c.thresholdMod; }
+  if ("lazarus" in s) flag(c, "lazarus", s.lazarus);
+  if ("lazarusFusion" in s) flag(c, "lazarusFusion", s.lazarusFusion);
   if (s.network && c.network) c.network.vectorScore = s.network.vectorScore;
   if (s.bm && c.bm) c.bm.known = s.bm.known;
   if (s.coupon) c.coupon = true; else delete c.coupon;
@@ -80,7 +163,7 @@ function restore(c, s) {
 // target (a pid), choice (up/down, a name, a dealer), session, online, rng }.
 // Returns { ok, error } or { ok, rule, item, text, counterfeit, use } where use
 // is what the GM's Inbox keeps for Undo.
-export function useItem({ party, userId, index, name, target = null, choice = null, session = 0, online = [], rng = Math.random }) {
+export function useItem({ party, userId, index, name, target = null, choice = null, session = 0, online = [], rng = Math.random, fight = null }) {
   const user = party?.[userId];
   if (!user) return { ok: false, error: "Make a character first." };
   const item = user.items?.[index];
@@ -88,6 +171,7 @@ export function useItem({ party, userId, index, name, target = null, choice = nu
   const rule = useRule(item);
   if (!rule) return { ok: false, error: `${item.name} isn't something you use.` };
   if (item.charges != null && item.charges <= 0) return { ok: false, error: `${item.name} has no charges left.` };
+  if (!usable(item, { fight: Boolean(fight) })) return { ok: false, error: fight ? `${item.name} can't be used in a fight.` : `${item.name} only works in a fight.` };
   let who = user;
   if (rule.target === "ally" || rule.target === "downed") {
     if (!useTargets(rule, party, userId).some((t) => t.id === target)) return { ok: false, error: rule.target === "downed" ? "Nobody is down." : "Pick who it's for." };
@@ -117,7 +201,7 @@ export function useItem({ party, userId, index, name, target = null, choice = nu
     if (rule.single === false && item.charges == null) user.items.splice(user.items.indexOf(item), 1);
     return { ok: true, rule, item: taken, counterfeit: true, text: `${item.name} was counterfeit: nothing happened.`, use: { ...use, single: true } };
   }
-  const ctx = { user, target: who, choice, session, rng };
+  const ctx = { user, target: who, choice, session, rng, fight };
   const text = rule.apply ? rule.apply(ctx) : rule.effect(ctx);
   return { ok: true, rule, item: taken, text, use };
 }

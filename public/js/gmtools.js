@@ -368,6 +368,9 @@ function inboxHTML(ui, g) {
       // A player used an item (Jason, 2026-12-06): already read, with Undo.
       tag = "item";
       body = `<p>${escapeHtml(e.text)}</p>${e.use.undone ? `<p class="inbox-status denied">↺ Undone: they have it back</p>` : `<div class="inbox-actions"><button type="button" class="mini-btn" data-use-undo="${e.id}">Undo</button></div>`}`;
+    } else if (e.kind === "item-use") {
+      tag = "item"; // used in a fight: no Undo
+      body = `<p>${escapeHtml(e.text)}</p>`;
     } else if (e.kind === "network") {
       // The Network: a broken chain of events asks what happened (Jason, 2026-12-04).
       tag = "network";

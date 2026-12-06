@@ -1,0 +1,204 @@
+// Using items in a fight, and the Stims (Jason, 2026-12-06).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Combat } from "../public/js/engine/combat.js";
+import { makeDuelFighter, hpThreshold, attributeRating } from "../public/js/engine/rules.js";
+import { createBoard } from "../public/js/engine/hexgrid.js";
+import { CONFIG } from "../public/js/engine/config.js";
+import { useItem, undoUse, usable, OVERCLOCK, REDLINE } from "../public/js/engine/itemuse.js";
+import { BM_ITEMS } from "../public/js/engine/blackmarket.js";
+
+const bm = (id, name) => ({ name, blackMarket: id, amount: 1 });
+const FAK = () => ({ name: "First Aid Kit", catalogId: "cm-first-aid", amount: 1 });
+const DEFIB = () => ({ name: "Defibrillator", catalogId: "cm-defib", charges: 3 });
+
+// John and Jane (allies) on one hex, an NPC far away.
+function fight(items = [], { janeHex = { col: 1, row: 2 } } = {}) {
+  const board = createBoard({ cols: 14, rows: 6 });
+  const john = makeDuelFighter({ id: "john", name: "John", team: "pc", rating: 4 });
+  const jane = makeDuelFighter({ id: "jane", name: "Jane", team: "pc", rating: 3 });
+  const op = makeDuelFighter({ id: "op", name: "OP", team: "npc", rating: 1 });
+  john.items = items;
+  const combat = new Combat({ board, fighters: [john, jane, op], rng: () => 0.5 });
+  combat.place("john", { col: 1, row: 2 });
+  combat.place("jane", janeHex);
+  combat.place("op", { col: 12, row: 2 });
+  combat.begin();
+  return { combat, john, jane, op };
+}
+function untilJohn(combat, limit = 400) {
+  for (let t = 0; t < limit; t += 0.05) {
+    const p = combat.state.pending;
+    if (p?.type === "decision" && p.unitId !== "john") { combat.hold(p.unitId); continue; }
+    if (p) return p;
+    combat.advance(0.05);
+  }
+  return combat.state.pending;
+}
+// Run until John's action is done (back to Decision).
+function finish(combat, limit = 30) {
+  const unit = combat.unit("john");
+  for (let t = 0; t < limit; t += 0.05) {
+    const p = combat.state.pending;
+    if (p?.type === "decision") { if (p.unitId === "john") return; combat.hold(p.unitId); continue; }
+    if (unit.phase === "decision" && !unit.action) return;
+    combat.advance(0.05);
+  }
+}
+const use = (combat, index, name, targetId = null) => combat.choose("john", { id: "use-item", index, name, targetId });
+
+test("Use Item: a First Aid Kit on an ally on your hex, 1.5 / 4 / 1.5 shortened by the 235-point rule", () => {
+  const { combat, jane } = fight([FAK()]);
+  untilJohn(combat);
+  jane.hp = { stability: 1, core: 2 };
+  const opt = combat.availableActions("john").find((a) => a.id === "use-item");
+  assert.ok(opt?.enabled);
+  assert.deepEqual(opt.items[0].targets.sort(), ["jane", "john"], "yourself or an ally on your hex (not the enemy)");
+  const t = combat.previewTiming("john", "use-item", null, { index: 0 });
+  assert.ok(t.preparation.base === 1.5 && t.execution.base === 4 && t.recovery.base === 1.5);
+  assert.ok(t.total < 7, "the 235-point rule shortens it");
+  assert.equal(use(combat, 0, "First Aid Kit", "jane").ok, true);
+  assert.equal(combat.unit("john").character.items.length, 1, "used at the end of Execution, not before");
+  finish(combat);
+  assert.deepEqual(jane.hp, { stability: CONFIG.stabilityMarks, core: CONFIG.coreMarks });
+  assert.equal(combat.unit("john").character.items.length, 0);
+});
+
+test("Not on your hex: no target; the target walks away: nothing is used", () => {
+  const far = fight([FAK()], { janeHex: { col: 4, row: 2 } });
+  untilJohn(far.combat);
+  const opt = far.combat.availableActions("john").find((a) => a.id === "use-item");
+  assert.deepEqual(opt.items[0].targets, ["john"]);
+  const { combat, john } = fight([FAK()]);
+  untilJohn(combat);
+  use(combat, 0, "First Aid Kit", "jane");
+  combat.unit("jane").pos = { ...combat.unit("op").pos };
+  finish(combat);
+  assert.equal(john.items.length, 1, "kept");
+});
+
+test("Defibrillator and Back-Alley Stim get someone down on your hex back up", () => {
+  const { combat, john, jane } = fight([DEFIB(), bm("back-alley-stim", "Back-Alley Stim")]);
+  untilJohn(combat);
+  jane.hp = { stability: 0, core: 0 };
+  combat.defeat(combat.unit("jane"));
+  const opt = combat.availableActions("john").find((a) => a.id === "use-item");
+  assert.deepEqual(opt.items.map((i) => i.targets), [["jane"], ["jane"]]);
+  assert.equal(use(combat, 0, "Defibrillator", "jane").ok, true);
+  finish(combat);
+  assert.equal(combat.unit("jane").defeated, false);
+  assert.equal(jane.hp.core, 1);
+  assert.equal(john.items[0].charges, 2);
+  // Down again: the Back-Alley Stim, 1 s, full Core and Stability.
+  untilJohn(combat);
+  jane.hp = { stability: 0, core: 0 };
+  combat.defeat(combat.unit("jane"));
+  assert.equal(combat.previewTiming("john", "use-item", null, { index: 1 }).total, 1);
+  use(combat, 1, "Back-Alley Stim", "jane");
+  finish(combat);
+  assert.deepEqual(jane.hp, { stability: CONFIG.stabilityMarks, core: CONFIG.coreMarks });
+  assert.equal(combat.unit("jane").defeated, false);
+});
+
+test("Second Wind: Exertion full, +2 per Exertion spent this fight", () => {
+  const { combat, john } = fight([bm("second-wind", "Second Wind")]);
+  untilJohn(combat);
+  john.exertion.current = 0;
+  use(combat, 0, "Second Wind");
+  finish(combat);
+  assert.equal(john.exertion.current, john.exertion.max);
+  assert.equal(combat.stimRollMod(combat.unit("john"), { exertion: 3 }), 6);
+  assert.equal(combat.stimRollMod(combat.unit("john"), { exertion: 0 }), 0);
+});
+
+test("Overclock: +5 for 30 s, then −4 for 40 s; Redline ×1.5 for 30 s, then ×0.5 for 60 s", () => {
+  const { combat } = fight([bm("overclock", "Overclock"), bm("redline", "Redline")]);
+  untilJohn(combat);
+  use(combat, 0, "Overclock");
+  finish(combat);
+  const u = combat.unit("john");
+  const at = u.overclockAt;
+  assert.equal(combat.stimRollMod(u), OVERCLOCK.boost);
+  combat.state.time = at + 31;
+  assert.equal(combat.stimRollMod(u), OVERCLOCK.crash);
+  combat.state.time = at + 71;
+  assert.equal(combat.stimRollMod(u), 0);
+  u.redlineAt = combat.state.time;
+  assert.equal(combat.redlineMult(u), REDLINE.boost);
+  combat.state.time += 45;
+  assert.equal(combat.redlineMult(u), REDLINE.crash);
+  combat.state.time += 50;
+  assert.equal(combat.redlineMult(u), 1);
+});
+
+test("Patchwork: heals all, +6 threshold for the rest of the fight; a second dose costs a Rating", () => {
+  const { combat, john } = fight([{ ...bm("patchwork", "Patchwork"), amount: 2 }]);
+  const base = hpThreshold(john) ?? 1;
+  const ratings = () => Object.keys(john.attributes).reduce((s, k) => s + attributeRating(john, k), 0);
+  const before = ratings();
+  untilJohn(combat);
+  john.hp = { stability: 0, core: 1 };
+  use(combat, 0, "Patchwork");
+  finish(combat);
+  assert.deepEqual(john.hp, { stability: CONFIG.stabilityMarks, core: CONFIG.coreMarks });
+  assert.equal(hpThreshold(john), base + 6);
+  assert.equal(ratings(), before, "one dose: no cost");
+  untilJohn(combat);
+  use(combat, 0, "Patchwork");
+  finish(combat);
+  assert.equal(ratings(), before - 1, "second dose: one Rating −1");
+  combat.end();
+  assert.equal(john.stimThreshold, undefined, "gone after the fight");
+});
+
+test("Lazarus (before a fight) and Lazarus Fusion (every fight, threshold −1)", () => {
+  const c = makeDuelFighter({ id: "john", name: "John", team: "pc", rating: 4 });
+  c.items = [bm("lazarus", "Lazarus"), bm("lazarus-fusion", "Lazarus Fusion"), bm("overclock", "Overclock")];
+  assert.equal(usable(c.items[2]), false, "Overclock only works in a fight");
+  assert.equal(usable(c.items[0], { fight: true }), false, "Lazarus is taken before a fight");
+  const base = hpThreshold(c) ?? 1;
+  assert.equal(useItem({ party: { john: c }, userId: "john", index: 0, name: "Lazarus" }).ok, true);
+  assert.equal(useItem({ party: { john: c }, userId: "john", index: 0, name: "Lazarus Fusion" }).ok, true);
+  assert.equal(c.lazarus && c.lazarusFusion, true);
+  assert.equal(hpThreshold(c), Math.max(1, base - 1));
+  const board = createBoard({ cols: 14, rows: 6 });
+  const op = makeDuelFighter({ id: "op", name: "OP", team: "npc", rating: 1 });
+  const combat = new Combat({ board, fighters: [c, op], rng: () => 0.5 });
+  combat.place("john", { col: 1, row: 2 });
+  combat.place("op", { col: 9, row: 2 });
+  combat.begin();
+  const u = combat.unit("john");
+  c.hp = { stability: 0, core: 0 };
+  combat.defeat(u);
+  assert.equal(u.defeated, false, "Fusion first");
+  assert.equal(c.lazarus, true);
+  c.hp = { stability: 0, core: 0 };
+  combat.defeat(u);
+  assert.equal(u.defeated, false, "then Lazarus");
+  assert.equal(c.lazarus, undefined);
+  c.hp = { stability: 0, core: 0 };
+  combat.defeat(u);
+  assert.equal(u.defeated, true);
+});
+
+test("DNRoid: lose a random HTH die (never the last), gain a random STR die; Undo puts it back", () => {
+  const c = makeDuelFighter({ id: "john", name: "John", team: "pc", rating: 4 });
+  c.items = [{ ...bm("dnroid", "DNRoid"), amount: 2 }];
+  const hth = c.attributes.HTH.dice.length, str = c.attributes.STR.dice.length;
+  const r = useItem({ party: { john: c }, userId: "john", index: 0, name: "DNRoid", rng: () => 0.5 });
+  assert.equal(r.ok, true);
+  assert.equal(c.attributes.HTH.dice.length, Math.max(1, hth - 1));
+  assert.equal(c.attributes.STR.dice.length, str + 1);
+  assert.equal(undoUse({ john: c }, r.use), true);
+  assert.equal(c.attributes.HTH.dice.length, hth);
+  assert.equal(c.attributes.STR.dice.length, str);
+  c.attributes.HTH.dice = [4];
+  useItem({ party: { john: c }, userId: "john", index: 0, name: "DNRoid" });
+  assert.deepEqual(c.attributes.HTH.dice, [4], "the last die stays");
+});
+
+test("The Black Market lists the Back-Alley Stim and the 7 Stims", () => {
+  const names = BM_ITEMS.map((i) => i.name);
+  for (const n of ["Back-Alley Stim", "Second Wind", "Patchwork", "Lazarus", "Overclock", "Redline", "DNRoid", "Lazarus Fusion"]) assert.ok(names.includes(n), n);
+  assert.equal(BM_ITEMS.filter((i) => i.kind === "stim").length, 7);
+});

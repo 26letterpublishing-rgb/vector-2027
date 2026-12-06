@@ -1212,3 +1212,19 @@ svg.time-frozen .token-layer > g.freeze-owner { filter: drop-shadow(0 0 6px rgba
 body.deceased #cabinet .cabinet-panel::before { content: "DECEASED"; display: block; margin: 6px 0 10px; text-align: center; font: 800 18px/1 var(--mono, monospace); letter-spacing: .3em; color: #ff5fa2; }
 /* Calmer animations hides the green telemetry line (Jason, 2026-12-04: distracting) */
 body.reduced .telemetry { display: none; }
+
+/* An item used in a fight (Jason, 2026-12-06): the GM's small card, smaller than the lobby's, bottom left (the sheet tabs are on the right).
+   Roleplay items and counterfeits stay until OK so nothing blocks the fight*. */
+.use-cards.fight { position: fixed; left: 10px; bottom: 10px; display: flex; flex-direction: column-reverse; gap: 6px; z-index: 95; pointer-events: none; }
+.use-cards.fight .use-card { display: flex; gap: 8px; align-items: center; width: 240px; max-width: calc(100vw - 20px); padding: 7px 9px; border-radius: 10px; background: #0d1712; border: 1px solid #2a3a30; border-left: 4px solid #4ade80; color: #c9d6cd; font: 12px/1.3 system-ui, sans-serif;
+  box-shadow: 0 6px 20px rgba(0,0,0,.45); animation: fightUseIn .3s cubic-bezier(.2, 1.2, .4, 1) both; pointer-events: auto; }
+.use-cards.fight .use-card.fake { border-left-color: #ff3fa4; }
+.use-cards.fight .use-card.out { animation: fightUseOut .3s ease-in both; }
+.use-cards.fight .use-card b { display: block; color: #e4efe6; }
+.use-cards.fight .use-card small { color: #9bb0a2; display: block; }
+.use-cards.fight .use-icon { width: 26px; height: 26px; flex: none; display: grid; place-items: center; font-size: 16px; background: #031a0a; border-radius: 6px; }
+.use-cards.fight .use-icon img { width: 22px; image-rendering: pixelated; }
+.use-cards.fight .use-ok { margin-top: 4px; padding: 2px 12px; border-radius: 6px; border: 1px solid #4ade80; background: #12331c; color: #e4efe6; font: inherit; cursor: pointer; }
+@keyframes fightUseIn { from { transform: translateX(-120%); opacity: 0; } }
+@keyframes fightUseOut { to { transform: translateX(-120%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .use-cards.fight .use-card { animation: none; } }

@@ -4780,3 +4780,32 @@ Jason: "Build them in" (the approved Black Market and item-use previews). Claude
   refilled when the party rests). Emoji pictures until real art exists.
 - **Not built yet***: using items mid-fight (the Prep / Exec / Recovery timings, the smaller in-fight card). The
   Stims need that first, so they wait with it.
+
+## 2026-12-06: Items in fights and the Stims, built into Vector
+Jason: "Yes, fights next" (mid-fight item use and the Stims). Claude Code's calls are marked *.
+- **Use Item** is a fight action (engine/combat.js `fightItems`, `finishItemUse`; window in fight/useitem.js):
+  pick the item and who it's for; it works at the end of Execution. If the target has left your hex or is already
+  back up by then, nothing is used*.
+  - First Aid Kit 1.5 / 4 / 1.5 and Defibrillator 2 / 3 / 2, shortened by the 235-point rule (DEX + Medical,
+    INT + Medical, REA + Composure*). Yourself or an ally on your hex; the Defibrillator, someone down on your hex.
+  - Stims and the Back-Alley Stim: 1 s, all Preparation*. The Drone Jammer can be used in a fight too (1 s*).
+  - Someone brought back up starts again at Decision 0%*.
+- **Stims** are on the Black Market now (the Back-Alley Stim too), with the approved prices and pictures:
+  - Second Wind: Exertion full; for the rest of the fight each Exertion spent on a roll adds +2.
+  - Patchwork: Stability and Core full; +6 threshold until the fight ends (also clears at Begin/Reset Combat).
+  - Lazarus: taken between fights; the first time you go down in a fight, back up with full Stability and Core.
+  - Lazarus Fusion: taken between fights; every fight, the first time you go down, the same. Threshold −1 for
+    good. With both, Fusion goes first and Lazarus saves the second fall*.
+  - Overclock (+5 to every roll for 30 s, then −4 for 40 s) and Redline (damage ×1.5 for 30 s, then ×0.5 for 60 s):
+    fight only, so no Use button between fights*. Shown in the roll window as "Stims" and in the damage show.
+  - DNRoid: taken between fights; a random HTH die goes (never the last), a random STR die (d4-d10*) comes.
+  - A second dose of the same Stim in one fight: one random Attribute Rating −1 for good, picked from those above 1*
+    (a counterfeit dose doesn't count). Between fights there is no dose limit*.
+  - Patchwork, Second Wind and the Back-Alley Stim also work between fights (heal / refill only)*.
+- **GM**: on the fight page the small card slides in at the bottom left (smaller than the lobby's). Roleplay items
+  and counterfeits keep an OK button instead of a blocking popup, so the fight isn't stopped*. Everyone sees a map
+  callout (the item's name, BACK UP!, LAZARUS!). The use goes in the GM Inbox, already read, without Undo (the fight
+  has moved on)*.
+- The party roster catches up at once (used up, charges, Lazarus spent, a Rating lost), so a Cart Mart update
+  mid-fight can't bring a used item back.
+- Still needed: pictures for the First Aid Kit and Defibrillator (emoji for now).

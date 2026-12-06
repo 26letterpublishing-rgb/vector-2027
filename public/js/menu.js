@@ -467,6 +467,8 @@ function startEmbedded() {
   addEventListener("message", (e) => {
     if (e.origin !== location.origin || !e.data) return;
     if (e.data.type === "from-player") ui.host.fromPlayer(e.data.from, e.data.message || {});
+    // Fights (2026-12-06): an item used mid-fight goes in the Inbox, already read (no Undo: the fight has moved on*).
+    else if (e.data.type === "fight-item-use") ui.host.toInbox({ kind: "item-use", from: e.data.from, fromName: e.data.fromName, to: "gm", toName: "GM", text: String(e.data.text || ""), unread: false });
     else if (e.data.type === "players") { ui.host.players = e.data.players || []; if (ui.screen === "gm") render(); }
     else if (e.data.type === "shown") { ui.host.loadRoster(); if (ui.gm?.tab === "encounter") ui.gm.tab = "party"; render(); }
   });
