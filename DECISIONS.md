@@ -4851,4 +4851,9 @@ be customized". Preview: `public/npcadd-preview.html` + `js/preview/npcadd.js` (
   6 at 70).
 - How many (1-12, numbered "Name 1, Name 2..."), and "Also save to the NPC list" (off by default: a one-off*).
 - Shows the same stats line as the NPC editor (dice, decision time, Punch, Threshold).
-- Open: Q79-81 (saving by default, Race on the card, where the names come from).
+- Q79-81 (Jason, 2026-12-06: "use defaults"): "Also save to the NPC list" starts unticked (quick NPCs are
+  one-offs); no Race on the quick card (the full editor has it); random names are first + last.
+- Items Q1-4, Q7-9 (unanswered, so the suggestions stand): Lazarus doses per play session; a second-dose cost skips
+  Ratings already at 1; Stims between fights heal/refill only and count no doses (Lazarus aside); Overclock and
+  Redline fight only; revived fighters start at Decision 0%; in-fight item notices are the small card (OK for
+  roleplay/counterfeit), Inbox without Undo; I draw the First Aid Kit and Defibrillator pictures.
