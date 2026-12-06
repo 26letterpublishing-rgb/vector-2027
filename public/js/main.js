@@ -47,7 +47,9 @@ import { diceColorsOn, setDiceColors, colorsForRoll } from "./ui/dicecolors.js";
 import { autoRollOn, setAutoRoll, rollWindowHasChoice, somethingNewButtonOn, setSomethingNewButton } from "./ui/autoroll.js";
 import { showRollConfirm, REROLL_COST } from "./ui/rollconfirm.js";
 import { playRollReveal, revealOn } from "./ui/rollreveal.js";
-import { startingHexes, loadNpcs, buildNpc, buildEncounter } from "./engine/npcs.js";
+import { startingHexes, loadNpcs, saveNpcs, buildNpc, buildEncounter } from "./engine/npcs.js";
+import { newQuickCard, mountQuickCard } from "./ui/quicknpc.js";
+import { openModal } from "./ui/playerui.js";
 import { answerAsGm } from "./net/gmpresence.js";
 import { LobbyGuest } from "./net/lobby.js";
 import { saveNote, takeHeldMessages, clearAutoFiles } from "./ui/playerui.js";
@@ -699,7 +701,7 @@ function onHexTap(hex) {
     const r = combat.join(add.build(), hex);
     if (!r.ok) { combat.log(r.error, { kind: "warn" }); return; }
     if (add.playerId && host) { host.seats[r.unitId] = add.playerId; host.save?.(); host.lastSync = 0; }
-    app.adding = null; app.sig = ""; renderGmBar();
+    app.adding = add.next?.() || null; app.sig = ""; renderGmBar();
     return;
   }
   if (s.status === "setup") {
@@ -920,11 +922,40 @@ function joinCandidates() {
   }
   return list;
 }
+// Quick NPC mid-fight (Jason, 2026-12-06): a card filled in from the room's
+// Milestones with a random name, color and icon; then tap a hex for each one.
+function openQuickNpc() {
+  const here = combat.state.units.filter((u) => !u.left);
+  let milestones = 0;
+  try { if (ENCOUNTER) milestones = Number(localStorage.getItem(`vector.milestones.${ENCOUNTER.code}`)) || 0; } catch { /* storage may be blocked */ }
+  const ctx = { milestones, where: "fight", usedNames: here.map((u) => u.character.name), usedColors: here.map((u) => u.character.color) };
+  const card = newQuickCard(ctx);
+  const { layer, close } = openModal(`<div class="qn-modal pop-in" role="dialog" aria-label="Quick NPC"><div data-qn-host></div></div>`);
+  mountQuickCard(layer.querySelector("[data-qn-host]"), card, ctx, {
+    onCancel: close,
+    onAdd: (template, count, save) => {
+      close();
+      if (save) { try { saveNpcs([...loadNpcs(), template]); } catch { /* storage may be blocked */ } }
+      const units = () => combat.state.units;
+      const place = (i) => {
+        const name = count > 1 ? `${template.name} ${i}` : template.name;
+        return {
+          label: count > 1 ? `${name} (${i} of ${count})` : name, kind: "NPC",
+          build: () => { let k = i; while (units().some((u) => u.id === `npc-${template.id}-${k}`)) k += 1; return buildNpc(template, `npc-${template.id}-${k}`, name); },
+          next: i < count ? () => place(i + 1) : null,
+        };
+      };
+      app.adding = place(1); app.fighterMenu = null; app.sig = ""; renderGmBar();
+      if (save) combat.log(`${template.name} saved to the NPC list.`);
+    },
+  });
+}
+
 function fighterMenuHTML() {
   if (app.adding) return `<span class="gm-hint">Tap a hex for <b>${escapeHtml(app.adding.label)}</b></span><button class="chip-btn" data-gm="cancel-add" type="button">Cancel</button>`;
   if (app.fighterMenu === "add") {
     const list = joinCandidates();
-    return `<div class="gm-fighter-menu">${list.length ? list.map((c, i) => `<button class="chip-btn go" data-gm="pick-add" data-i="${i}" type="button">${escapeHtml(c.label)} <small>${c.kind}</small></button>`).join("") : `<span class="gm-hint">Nobody else to add. Make NPCs in the lobby's NPCs tab.</span>`}</div>`;
+    return `<div class="gm-fighter-menu"><button class="chip-btn qn-new" data-gm="quick-npc" type="button">＋ New NPC</button>${list.length ? list.map((c, i) => `<button class="chip-btn go" data-gm="pick-add" data-i="${i}" type="button">${escapeHtml(c.label)} <small>${c.kind}</small></button>`).join("") : ""}</div>`;
   }
   if (app.fighterMenu === "remove") {
     const here = combat.state.units.filter((u) => !u.left);
@@ -964,6 +995,7 @@ function renderGmBar() {
     if (action === "lobby") return returnToLobby();
     if (action === "gm-menu") return openGmMenu();
     if (action === "add" || action === "remove") { app.fighterMenu = app.fighterMenu === action ? null : action; app.adding = null; app.sig = ""; renderGmBar(); return; }
+    if (action === "quick-npc") return openQuickNpc();
     if (action === "cancel-add") { app.adding = null; app.fighterMenu = null; app.sig = ""; renderGmBar(); return; }
     if (action === "pick-add") {
       const cand = joinCandidates()[Number(n.dataset.i)];

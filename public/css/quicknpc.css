@@ -1,0 +1,33 @@
+/* Quick NPC card (ui/quicknpc.js): the Encounter tab and the fight's + Fighter menu. */
+.qn-card { --qn-text: #e4efe6; --qn-muted: #9bb0a2; --qn-line: #2c6a3d; border: 1px solid var(--qn-line); border-radius: 14px; padding: 12px; background: #0b140f; margin: 8px 0; color: var(--qn-text); font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, "Cascadia Mono", monospace; text-align: left; }
+.qn-who { display: flex; gap: 12px; align-items: center; }
+.qn-face { width: 64px; height: 64px; flex: none; border-radius: 14px; display: grid; place-items: center; background: #031a0a; border: 0; box-shadow: inset 0 0 0 3px var(--c); cursor: pointer; padding: 0; }
+.qn-name { flex: 1; display: flex; gap: 6px; min-width: 0; }
+.qn-name input { flex: 1; min-width: 0; background: #050a07; border: 1px solid #2a3a30; border-radius: 8px; color: var(--qn-text); padding: 7px 9px; font: inherit; font-size: 15px; }
+.qn-grid { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; margin-top: 12px; }
+.qn-grid > span { color: var(--qn-muted); font-size: 12px; }
+.qn-hint { color: #7f9688; font-size: 11.5px; }
+.qn-hint a { color: #4ade80; cursor: pointer; }
+.qn-step { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
+.qn-step button, .qn-dice { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--qn-line); background: #12221a; color: var(--qn-text); cursor: pointer; font-size: 14px; line-height: 1; padding: 0; }
+.qn-step b { min-width: 22px; text-align: center; color: var(--qn-text); }
+.qn-dice { font-size: 15px; }
+.qn-btn { background: #12221a; border: 1px solid var(--qn-line); border-radius: 10px; color: var(--qn-text); padding: 7px 12px; cursor: pointer; font: inherit; }
+.qn-btn.go { background: #1f7a3c; border-color: #4ade80; font-weight: 600; }
+.qn-btn.ghost { border-style: dashed; color: #4ade80; }
+.qn-sw { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.qn-sw button:not(.qn-dice) { width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; background: var(--c); cursor: pointer; padding: 0; }
+.qn-sw button.on { border-color: #fff; }
+.qn-sw button.taken { opacity: .3; }
+.qn-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; max-height: 180px; overflow: auto; margin-top: 8px; }
+.qn-icons button { background: #050a07; border: 1px solid #1c2a22; border-radius: 8px; padding: 2px; cursor: pointer; }
+.qn-icons button.on { border-color: var(--c); box-shadow: 0 0 0 2px var(--c); }
+.qn-actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+.qn-actions label { margin-right: auto; display: flex; gap: 6px; align-items: center; color: var(--qn-muted); font-size: 12.5px; }
+.qn-stats { color: #7f9688; font-size: 11.5px; margin-top: 8px; }
+.qn-tag { font-size: 10px; color: #0b100e; background: #4ade80; border-radius: 6px; padding: 1px 6px; margin-left: 6px; vertical-align: middle; }
+/* In the fight: the card floats over the map. */
+.qn-modal { width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 40px); overflow: auto; }
+.qn-modal .qn-card { margin: 0; box-shadow: 0 20px 60px rgba(0, 0, 0, .6); }
+/* Icons (menu.css has this; the fight screen doesn't load it). */
+.qn-card .sprite-frame { display: inline-block; flex: none; width: var(--size); height: var(--size); background-repeat: no-repeat; background-size: 400% 100%; background-position: 0 0; image-rendering: pixelated; transform: rotate(-90deg); }

@@ -18,7 +18,7 @@ import { gmTabBarHTML, gmTabHTML, bindGmTools, loadRequestHTML, gmState, offerBa
 import { takeSnapshot, SNAP_EVERY_MS, BACKUP_EVERY_MS, lastBackup } from "./ui/snapshots.js";
 import { pickCharacterFile } from "./ui/printsheet.js";
 import { clockMs, isRunning, formatPlayTime, formatGameDate, gameDate, MONTHS } from "./engine/playclock.js";
-import { buildEncounter } from "./engine/npcs.js";
+import { buildEncounter, loadNpcs } from "./engine/npcs.js";
 import { PhysicalDiceRoller } from "./dice-roller.js";
 import { ID_FIELDS, silhouetteChoices, silhouetteFor, randomProfile, randomIdValue } from "./engine/network.js";
 import { networkProfileHTML, silhouetteSVG } from "./ui/networkprofile.js";
@@ -470,7 +470,7 @@ function startEmbedded() {
     // Fights (2026-12-06): an item used mid-fight goes in the Inbox, already read (no Undo: the fight has moved on*).
     else if (e.data.type === "fight-item-use") ui.host.toInbox({ kind: "item-use", from: e.data.from, fromName: e.data.fromName, to: "gm", toName: "GM", text: String(e.data.text || ""), unread: false });
     else if (e.data.type === "players") { ui.host.players = e.data.players || []; if (ui.screen === "gm") render(); }
-    else if (e.data.type === "shown") { ui.host.loadRoster(); if (ui.gm?.tab === "encounter") ui.gm.tab = "party"; render(); }
+    else if (e.data.type === "shown") { ui.host.loadRoster(); if (ui.gm) ui.gm.npcs = loadNpcs(); if (ui.gm?.tab === "encounter") ui.gm.tab = "party"; render(); }
   });
   window.parent.postMessage({ type: "gm-menu-ready" }, location.origin);
   document.addEventListener("click", (e) => {

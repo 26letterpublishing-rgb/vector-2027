@@ -90,3 +90,33 @@ export function startingHexes(fighters, board = { cols: 8, rows: 4 }) {
   place(fighters.filter((f) => f.team !== "pc"), [board.cols - 2, board.cols - 1, board.cols - 3]);
   return hexes;
 }
+
+// ---------- Quick NPC (Jason, 2026-12-06) ----------
+// "easier npc add for gm / lvl default based on milestone / random name/color/icon
+// chosen but can be customized". Level = the NPC's Rating (every Attribute).
+// Level +1 every 5 Milestones (from 1, up to 16); every Skill +1 every 15
+// Milestones, the first at 10 (from 1, up to 6): 10, 25, 40, 55...
+export const npcLevelFor = (milestones) => Math.min(16, 1 + Math.floor(Math.max(0, milestones || 0) / 5));
+export const npcSkillFor = (milestones) => { const m = Math.max(0, milestones || 0); return Math.min(6, m < 10 ? 1 : 2 + Math.floor((m - 10) / 15)); };
+
+export const NPC_SWATCHES = ["#fb923c", "#f43f5e", "#ef4444", "#facc15", "#a3e635", "#38bdf8", "#a855f7", "#ec4899", "#e2e8f0", "#14b8a6"];
+export const NPC_FIRST_NAMES = ["Marcus", "Dana", "Rook", "Ivy", "Silas", "Nadia", "Theo", "Juno", "Cass", "Dmitri", "Lena", "Omar", "Priya", "Wade", "Kenji", "Sloane", "Reza", "Mara", "Felix", "Tamsin", "Hugo", "Zara", "Bram", "Esme", "Cole", "Yara", "Gideon", "Noor", "Pike", "Vera"];
+export const NPC_LAST_NAMES = ["Vance", "Okafor", "Reyes", "Kim", "Novak", "Strand", "Mercer", "Achebe", "Lindqvist", "Doyle", "Petrov", "Haddad", "Cross", "Yamada", "Burke", "Salas", "Quint", "Moreau", "Kowalski", "Graves", "Tan", "Osei", "Hale", "Ivers", "Mbeki", "Roth", "Castell", "Webb", "Sato", "Flint"];
+
+const pickOne = (list, rng) => list[Math.floor(rng() * list.length)];
+// A random "First Last" no one in the fight already has.
+export function randomNpcName(used = [], rng = Math.random) {
+  const taken = new Set(used);
+  for (let i = 0; i < 60; i += 1) { const n = `${pickOne(NPC_FIRST_NAMES, rng)} ${pickOne(NPC_LAST_NAMES, rng)}`; if (!taken.has(n)) return n; }
+  return `${pickOne(NPC_FIRST_NAMES, rng)} ${pickOne(NPC_LAST_NAMES, rng)}`;
+}
+// A random ATB color no one in the fight has (any, once all are taken).
+export function randomNpcColor(used = [], rng = Math.random) {
+  const taken = new Set(used.map((c) => String(c || "").toLowerCase()));
+  const free = NPC_SWATCHES.filter((c) => !taken.has(c));
+  return pickOne(free.length ? free : NPC_SWATCHES, rng);
+}
+// A one-off NPC template (not in the library unless the GM saves it).
+export function quickNpcTemplate({ name, sprite, color, level, skill }, now = Date.now(), rng = Math.random) {
+  return { id: `q${now.toString(36)}${Math.floor(rng() * 1296).toString(36)}`, name: String(name || "").trim().slice(0, 32) || "NPC", sprite, color, rating: level, skill };
+}

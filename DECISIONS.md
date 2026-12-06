@@ -4835,7 +4835,7 @@ Jason: "Yes, fights next" (mid-fight item use and the Stims). Claude Code's call
   Mastery shows as a d12). XP upgrades still work on the die underneath; with XP to spend, the button's tip says
   "Upgrade d8 to d10: 10 XP (Mastery: rolls as a d10)". The Rating doesn't change (Mastery never did).
 
-## 2026-12-06: Quick NPC (preview only, not in Vector)
+## 2026-12-06: Quick NPC (built into Vector on 2026-12-06)
 Jason's old note: "easier npc add for gm · lvl default based on milestone · random name/color/icon chosen but can
 be customized". Preview: `public/npcadd-preview.html` + `js/preview/npcadd.js` (standalone). Claude Code's calls *.
 - One quick card in two places: "＋ Quick NPC" on the Encounter tab, and "＋ New NPC" in the fight's + Fighter
@@ -4857,3 +4857,13 @@ be customized". Preview: `public/npcadd-preview.html` + `js/preview/npcadd.js` (
   Ratings already at 1; Stims between fights heal/refill only and count no doses (Lazarus aside); Overclock and
   Redline fight only; revived fighters start at Decision 0%; in-fight item notices are the small card (OK for
   roleplay/counterfeit), Inbox without Undo; I draw the First Aid Kit and Defibrillator pictures.
+- Built (Jason, 2026-12-06: "yes to defaults. #commit"): `ui/quicknpc.js` (the card) + `css/quicknpc.css`, helpers in
+  `engine/npcs.js` (npcLevelFor, npcSkillFor, randomNpcName, randomNpcColor, quickNpcTemplate). Encounter tab: one-offs
+  sit in the NPC list with a "one-off" tag and their own stepper (not saved anywhere*); saved ones go in the library.
+  Mid-fight the card opens over the map, then "Tap a hex for Name 1 (1 of 2)" for each one. The Milestones are the
+  room's (`vector.milestones.<code>`; Explore uses 0*). A Quick NPC saved mid-fight shows in the GM Menu's NPC list
+  the next time it opens*.
+- First Aid Kit and Defibrillator pictures: 32×32 pixel art (a white case with a red cross; a yellow defibrillator
+  with paddles, a heartbeat screen and a bolt), `assets/items/cm-first-aid.png` and `cm-defib.png`. They replace
+  the 🩹 / ⚡ on the fight notice cards too.
+- Mastery dice sizes: the action and roll windows now show the Mastery size as well (their dice text uses rollingDice).

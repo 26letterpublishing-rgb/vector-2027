@@ -12,6 +12,7 @@ import { ARENA_PRESETS, ARENA_LIMITS, clampArena, arenaPreset, arenaLabel } from
 import { SPRITES } from "./ui/sprites.js";
 import { RACES, NPC_ONLY_RACES } from "./engine/creation.js";
 import { spriteHTML } from "./ui/sheetview.js";
+import { newQuickCard, mountQuickCard } from "./ui/quicknpc.js";
 import { escapeHtml } from "./ui/history.js";
 import { sound } from "./ui/sound.js";
 import { music } from "./ui/music.js";
@@ -62,7 +63,8 @@ export function gmState(ui) {
     tab: sessionStorage.getItem("vector.gmTab") || "party",
     npcs: loadNpcs(),
     edit: null,                       // NPC template being edited (a copy) or null
-    enc: { pcs: null, npcs: {}, mode: "teams", arena: { cols: 8, rows: 4 } }, // pcs: { playerId: bool } (null = everyone)
+    enc: { pcs: null, npcs: {}, quick: [], mode: "teams", arena: { cols: 8, rows: 4 } }, // pcs: { playerId: bool } (null = everyone); quick: one-off NPCs [{ template, count }]
+    qcard: null,                      // the Quick NPC card being filled in, or null
     notice: "",
   };
   return ui.gm;
@@ -224,12 +226,25 @@ function partyEntries(ui) {
   return Object.entries(h.characters).map(([pid, c]) => ({ pid, c, online: h.players.some((p) => p.id === pid && p.online) }));
 }
 
+// Names and colors already in this fight (the Quick NPC card avoids them).
+function encounterTaken(ui) {
+  const g = gmState(ui);
+  const party = partyEntries(ui).filter(({ pid }) => (g.enc.pcs ? g.enc.pcs[pid] : true)).map(({ c }) => c);
+  const npcs = [...g.npcs.filter((t) => g.enc.npcs[t.id]).map((t) => ({ t, n: g.enc.npcs[t.id] })), ...(g.enc.quick || []).map((q) => ({ t: q.template, n: q.count }))];
+  return {
+    usedNames: [...party.map((c) => c.name), ...npcs.flatMap(({ t, n }) => (n > 1 ? Array.from({ length: n }, (_, i) => `${t.name} ${i + 1}`) : [t.name]))],
+    usedColors: [...party.map((c) => c.color), ...npcs.map(({ t }) => t.color)],
+  };
+}
+const quickCtx = (ui) => ({ milestones: ui.host.milestones || 0, where: "enc", ...encounterTaken(ui) });
+
 function encounterHTML(ui) {
   const g = gmState(ui);
   const party = partyEntries(ui);
   const chosenPc = (pid) => (g.enc.pcs ? Boolean(g.enc.pcs[pid]) : true);
   const pcCount = party.filter((e) => chosenPc(e.pid)).length;
-  const npcCount = Object.values(g.enc.npcs).reduce((a, b) => a + b, 0);
+  g.enc.quick ||= [];
+  const npcCount = Object.values(g.enc.npcs).reduce((a, b) => a + b, 0) + g.enc.quick.reduce((a, q) => a + q.count, 0);
   const total = pcCount + npcCount;
   const pcs = party.length
     ? party.map(({ pid, c, online }) => `<label class="enc-pick ${chosenPc(pid) ? "on" : ""}" style="--c:${escapeHtml(c.color || "#14b8a6")}">
@@ -242,12 +257,16 @@ function encounterHTML(ui) {
       <span><b>${escapeHtml(t.name)}</b><small>Rating ${t.rating} · Skills ${t.skill}</small></span>
       <span class="stepper"><button type="button" data-enc-npc="${t.id}" data-d="-1" aria-label="One fewer" ${n ? "" : "disabled"}>−</button><b>${n}</b><button type="button" data-enc-npc="${t.id}" data-d="1" aria-label="One more">+</button></span></div>`;
   }).join("");
+  const quick = g.enc.quick.map((q, i) => `<div class="enc-npc on" style="--c:${escapeHtml(q.template.color)}">${spriteHTML(q.template.sprite, 36)}
+      <span><b>${escapeHtml(q.template.name)}</b><span class="qn-tag">one-off</span><small>Rating ${q.template.rating} · Skills ${q.template.skill}</small></span>
+      <span class="stepper"><button type="button" data-enc-quick="${i}" data-d="-1" aria-label="One fewer">−</button><b>${q.count}</b><button type="button" data-enc-quick="${i}" data-d="1" aria-label="One more">+</button></span></div>`).join("");
   const why = total < 2 ? "Pick at least two fighters." : "";
   return `<div class="gm-panel">
     <h2>Party <span class="count">${pcCount} of ${party.length} in this fight</span></h2>
     <div class="enc-list">${pcs}</div>
     <h2>NPCs <span class="count">${npcCount} in this fight · build more in the NPCs tab</span></h2>
-    <div class="enc-list">${npcs || `<div class="empty">No NPCs yet. Make some in the NPCs tab.</div>`}</div>
+    <div class="enc-list">${npcs || `<div class="empty">No NPCs saved yet. Add a Quick NPC, or make some in the NPCs tab.</div>`}${quick}</div>
+    ${g.qcard ? `<div data-qn-host></div>` : `<button type="button" class="qn-btn ghost" data-enc-quick-new>＋ Quick NPC</button>`}
     <h2>Rules</h2>
     <div class="seg-row">
       <button type="button" class="seg-opt ${g.enc.mode === "teams" ? "on" : ""}" data-enc-mode="teams"><b>Party vs NPCs</b><small>PCs fight NPCs together</small></button>
@@ -278,6 +297,7 @@ export function encounterChoice(ui) {
   const g = gmState(ui);
   const pcs = partyEntries(ui).filter(({ pid }) => (g.enc.pcs ? g.enc.pcs[pid] : true)).map(({ pid, c }) => ({ character: c, playerId: pid }));
   const npcs = g.npcs.filter((t) => g.enc.npcs[t.id]).map((t) => ({ template: t, count: g.enc.npcs[t.id] }));
+  for (const q of g.enc.quick || []) if (q.count > 0) npcs.push({ template: q.template, count: q.count });
   return { pcs, npcs, mode: g.enc.mode, arena: g.enc.arena };
 }
 
@@ -667,6 +687,27 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
   root.querySelectorAll("[data-enc-npc]").forEach((b) => b.addEventListener("click", () => {
     const id = b.dataset.encNpc;
     g.enc.npcs[id] = Math.max(0, Math.min(12, (g.enc.npcs[id] || 0) + Number(b.dataset.d)));
+    keepScroll();
+  }));
+  // Quick NPC: a card filled in from the Milestones, with a random name, color and icon.
+  root.querySelector("[data-enc-quick-new]")?.addEventListener("click", () => { g.qcard = newQuickCard(quickCtx(ui)); keepScroll(); });
+  const qhost = root.querySelector("[data-qn-host]");
+  if (qhost && g.qcard) mountQuickCard(qhost, g.qcard, quickCtx(ui), {
+    onCancel: () => { g.qcard = null; keepScroll(); },
+    onAdd: (template, count, save) => {
+      g.qcard = null;
+      if (save) { g.npcs.push(template); saveNpcs(g.npcs); g.enc.npcs[template.id] = count; } else g.enc.quick.push({ template, count });
+      const y = window.scrollY;
+      say(`${template.name}${count > 1 ? ` ×${count}` : ""} added to this fight${save ? ", and saved to the NPC list" : ""}.`);
+      window.scrollTo({ top: y });
+    },
+  });
+  root.querySelectorAll("[data-enc-quick]").forEach((b) => b.addEventListener("click", () => {
+    const i = Number(b.dataset.encQuick);
+    const q = g.enc.quick[i];
+    if (!q) return;
+    q.count = Math.min(12, q.count + Number(b.dataset.d));
+    if (q.count <= 0) g.enc.quick.splice(i, 1);
     keepScroll();
   }));
   root.querySelectorAll("[data-enc-mode]").forEach((b) => b.addEventListener("click", () => { g.enc.mode = b.dataset.encMode; keepScroll(); }));
