@@ -4572,3 +4572,27 @@ system with bad dealers yet, so let's do that first."
   - 3 dealers online per session; "Read them" check (Psychology or Intuition vs 12).
   - Trust builds with clean deals; dealers can be marked Burned.
 - Open: sheet Questions 47-54. Wait for approval before coding (the dealers come before the Black Courier Abilities).
+- Jason's answers on the dealers (2026-12-06):
+  - "The dealer names on the Black Market should be more plentiful": 52 usernames on the sheet (6 in the xX...Xx
+    style), each with a hidden honesty and a "talks like".
+  - "Remove the Setup way of getting cheated. I don't want to include forced random encounters." Crooked odds are
+    now 45% clean.
+  - "Each item for sale should have it's own dealer. The same dealer can show up multiple times."
+  - Q52: 10 dealers online each session.
+  - Q50, reading a dealer: the difficulty is 2D6+1D10, shown before trying.
+    - Fail: +5% cheat chance (critical failure +20%).
+    - Success: -10% (critical success -55%).
+    - Read as percentage points, never below 0%* (Q56).
+  - Q53, counterfeits: after the player first interacts with the item, a card "This item is counterfeit!" pops up
+    with a different sound. (The Investigate check is dropped*.)
+  - Defaults for 47, 49, 51, 54.
+- Black Courier (Jason, 2026-12-06): "One of the rarest abilities the Black Market Dealer should get is the ability to
+  convert Karma to Yomi and vice versa." Planned for the Black Courier tab, the only exception to "never exchangeable".
+
+## 2026-12-06: Network task requesters (for the next pass, not coded)
+Jason: More Info shows who requested the task.
+- About half the time "Anonymous User"; otherwise a specific corporation or small business.
+- Corporate jobs give +15% bonus Karma.
+- Corporations come from the lore (Cart Mart, Simpology, CyberLyfe, Paramedia, LifeLease, EverRent).
+- 10 new small businesses are on the sheet's "Network Requesters" tab.
+- Open (Q55): corporations vs small businesses split. Suggested a quarter each, +15% for corporations only*.
