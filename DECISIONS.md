@@ -4612,3 +4612,10 @@ Jason: "This one should focus on the Black Market and Cart Mart more than other 
   in fights), Exchange Rate (250 Karma = 1 Yomi either way; needs Fence, Vouched For, CHA 8).
 - Open: Q57-61 (draft fits? Exchange Rate rate/fee; Prime Perks skips the 10-item wait; Wholesale is the planned
   2-weapon Ability; Cart Mart in fights). Full table: the sheet's "Black Courier" tab.
+- Jason's edits (2026-12-06):
+  - Armored Case is replaced by Repair Kit: after combat, your armor repairs itself to full. Needs Smuggler's Pockets,
+    REA 4, Mechanics 4 and at least 5 other Class Abilities.
+  - Special Delivery and Exchange Rate also need at least 7 other Class Abilities.
+  - Wholesale: don't say "weapon lottery" to players. Now: "2 new weapons go on sale at Cart Mart instead of 1."
+  - Untouchable Cargo needed Armored Case; it now needs Repair Kit* (Q62). Repair Kit balls from Mechanics, and
+    "armor" = Shell and Shield* (Q63).
