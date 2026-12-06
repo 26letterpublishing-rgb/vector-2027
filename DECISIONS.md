@@ -4516,3 +4516,7 @@ Jason: "I'd like to focus on the Drone Sheppard class right now."
   - "when the drones fly in they fly in from above (drones are much bigger and then shrink)": each Drone starts
     4.5x size, close to the camera, and shrinks to normal over 1.8 s while fading in; its shadow grows under it.
   - Preview defaults are now 6 Drones; the "Fly in now" button is now "Next wave".
+- Drone preview (Jason, 2026-12-06): fly-ins also come "from random directions instead of straight above": each Drone
+  starts 90-160 px away in a random direction (and big), gliding in as it shrinks. The panel has "Reset combat (and start
+  again)": the GM's Reset Combat plus Begin Combat, with all Drones back down so the waves play again. A reset by the
+  GM's own button also clears the Drones.

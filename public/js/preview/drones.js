@@ -109,7 +109,9 @@ function nextWave() {
   waiting.slice(0, wave).forEach((d, k) => {
     const s = spotAbove();
     // Down from above (Jason): it starts big, close to the camera, and shrinks as it drops into place.
-    d.x = s.x + rand(-25, 25); d.y = s.y - rand(15, 30); d.visible = true;
+    // ...and from a random direction (Jason), not straight down.
+    const a = rand(0, Math.PI * 2), far = rand(90, 160);
+    d.x = s.x + Math.cos(a) * far; d.y = s.y + Math.sin(a) * far * 0.7; d.visible = true;
     d.entry = { t0: now + k * 150, ms: 1800 };
     flyTo(d, s, now + k * 150, 1800);
     d.nextFlavor = ctime() + rand(4, opts.moveEvery);
@@ -210,8 +212,16 @@ function shieldBlock() {
   }, 360);
 }
 
+// Back to no Drones in the air (a reset fight starts over with waves).
+function resetDrones() {
+  entered = false; wave = 0; lastAction = null;
+  for (const d of drones) { d.visible = false; d.move = null; d.entry = null; d.busyUntil = 0; }
+  status();
+}
+
 function frame(now) {
   const run = combat.state.status === "running";
+  if (entered && combat.state.status === "setup") resetDrones();
   const sh = shepherd();
   if (run && sh?.action && sh.action !== lastAction) nextWave();
   lastAction = sh?.action || lastAction;
@@ -289,6 +299,12 @@ function wire() {
   $("dpFlyIn").addEventListener("click", () => { sound.unlock?.(); nextWave(); });
   $("dpMove").addEventListener("input", (e) => { opts.moveEvery = Number(e.target.value); $("dpMoveVal").textContent = `${opts.moveEvery} s`; });
   $("dpShield").addEventListener("click", shieldBlock);
+  // Reset Combat (the GM's own button), then Begin Combat again, so the waves can be watched again.
+  $("dpReset").addEventListener("click", () => {
+    document.querySelector('[data-gm="reset"]')?.click();
+    resetDrones();
+    setTimeout(() => document.querySelector('[data-gm="begin"]:not([disabled])')?.click(), 400);
+  });
   $("dpHide").addEventListener("click", () => $("dronePanel").classList.toggle("small"));
 }
 
