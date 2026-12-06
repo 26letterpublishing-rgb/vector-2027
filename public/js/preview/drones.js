@@ -16,12 +16,12 @@ const ISO_NOSE = 225;       // the isometric picture's nose points down-left
 const ALTITUDE = 22;        // how far above the ground they fly, in screen px
 // Flavor moves (Jason): about every 8 s of COMBAT time, like their own Move actions alongside
 // everyone else's. They only drift while the combat clock (the ATB) runs; when the fight waits, they hover.
-const FLAVOR_EVERY = 8;     // combat seconds
+// Jason, later: "still move too often", so it's now about every 20 s (the panel's "Move every" slider).
 const ctime = () => combat.state.time || 0;
 
-const opts = { count: 4, size: 28, setting: "observe", timer: 20 };
+const opts = { count: 6, size: 28, setting: "observe", timer: 20, moveEvery: 20 };
 const drones = [];
-let entered = false, enteredAt = 0;
+let entered = false, wave = 0, lastAction = null;
 
 // Shadows sit on the ground under the fighters; the Drones fly above everyone.
 const shadowLayer = el("g", { class: "drone-shadows" });
@@ -85,32 +85,36 @@ function flyTo(d, to, now, ms, onClock = false) {
 
 function rebuild() {
   while (drones.length > opts.count) { const d = drones.pop(); d.g.remove(); d.shadow.remove(); }
-  const now = performance.now();
   while (drones.length < opts.count) {
     const d = makeDrone(drones.length);
     drones.push(d);
-    if (entered) { const s = spotAbove(); d.x = s.x; d.y = s.y - 400; d.visible = true; flyTo(d, spotAbove(), now, 1600); d.nextFlavor = ctime() + rand(2, FLAVOR_EVERY); }
   }
-  scheduleShots();
 }
 
 // Each Drone shoots on its own timer, in combat seconds (it waits while the fight waits);
 // each one after the first is 1-5 s behind the one before it.
 function scheduleShots() {
-  let t = (combat.state.time || 0) + opts.timer;
-  for (const d of drones) { d.nextShot = t; t += rand(1, 5); }
+  let t = ctime() + opts.timer;
+  for (const d of drones.filter((x) => x.visible)) { d.nextShot = t; t += rand(1, 5); }
 }
+const nextShotSlot = () => Math.max(ctime() + opts.timer, ...drones.filter((x) => x.visible).map((x) => x.nextShot + rand(1, 5)));
 
-function flyIn() {
-  if (entered) return;
-  entered = true; enteredAt = performance.now();
-  for (const d of drones) {
+// Waves (Jason): the Shepherd's 1st action brings 1 Drone, the 2nd brings 2 more, the 3rd 3 more,
+// and so on until the whole flock is up.
+function nextWave() {
+  const waiting = drones.filter((d) => !d.visible);
+  if (!waiting.length) return;
+  wave += 1; entered = true;
+  const now = performance.now();
+  waiting.slice(0, wave).forEach((d, k) => {
     const s = spotAbove();
-    d.x = s.x + rand(-30, 30); d.y = s.y - 420; d.visible = true;
-    flyTo(d, s, enteredAt + d.i * 120, 1700);
-    d.nextFlavor = ctime() + rand(2, FLAVOR_EVERY);
-  }
-  scheduleShots();
+    // Down from above (Jason): it starts big, close to the camera, and shrinks as it drops into place.
+    d.x = s.x + rand(-25, 25); d.y = s.y - rand(15, 30); d.visible = true;
+    d.entry = { t0: now + k * 150, ms: 1800 };
+    flyTo(d, s, now + k * 150, 1800);
+    d.nextFlavor = ctime() + rand(4, opts.moveEvery);
+    d.nextShot = nextShotSlot();
+  });
   playEntryBuzz();
   status();
 }
@@ -190,7 +194,9 @@ function shieldBlock() {
   const sh = shepherd(), foe = enemies()[0];
   if (!entered || !sh?.pos || !foe || !drones.length) return;
   const now = performance.now();
-  const d = drones[Math.floor(Math.random() * drones.length)];
+  const up = drones.filter((x) => x.visible);
+  if (!up.length) return;
+  const d = up[Math.floor(Math.random() * up.length)];
   const dx = foe.pos.x - sh.pos.x, dy = foe.pos.y - sh.pos.y, len = Math.hypot(dx, dy) || 1;
   const block = { x: sh.pos.x + (dx / len) * 16, y: sh.pos.y + (dy / len) * 16 + ALTITUDE / squash() - 10 };
   flyTo(d, block, now, 320);
@@ -206,7 +212,9 @@ function shieldBlock() {
 
 function frame(now) {
   const run = combat.state.status === "running";
-  if (!entered && run) flyIn();
+  const sh = shepherd();
+  if (run && sh?.action && sh.action !== lastAction) nextWave();
+  lastAction = sh?.action || lastAction;
   const upright = squash() !== 1 ? ` scale(1 ${(1 / squash()).toFixed(4)})` : "";
   for (const d of drones) {
     d.g.style.display = d.visible ? "" : "none";
@@ -221,7 +229,7 @@ function frame(now) {
     }
     if (entered && run && ctime() >= d.nextFlavor && !d.move && now >= d.busyUntil) {
       flyTo(d, spotAbove(), now, rand(1400, 2200), true);
-      d.nextFlavor = ctime() + rand(FLAVOR_EVERY - 1.5, FLAVOR_EVERY + 1.5);
+      d.nextFlavor = ctime() + rand(opts.moveEvery * 0.8, opts.moveEvery * 1.2);
     }
     if (entered && opts.setting === "offense" && run && combat.state.time >= d.nextShot) { shoot(d, now); d.nextShot += opts.timer; }
     const diff = ((d.goalHeading - d.heading) % 360 + 540) % 360 - 180;
@@ -240,7 +248,16 @@ function frame(now) {
     d.g.classList.toggle("idle", !busy);
     d.shadow.classList.toggle("idle", !busy);
     d.g.setAttribute("transform", `translate(${d.x.toFixed(2)} ${d.y.toFixed(2)})${upright}`);
-    const lift = `translate(0 ${-ALTITUDE}) scale(1 ${tip.toFixed(3)})`;
+    // Flying in: big (close to the camera) shrinking to normal, fading in; the shadow grows under it.
+    let grow = 1, fade = 1, shade = 1;
+    if (d.entry) {
+      const t = Math.min(1, Math.max(0, (now - d.entry.t0) / d.entry.ms)), k = 1 - (1 - t) ** 3;
+      grow = 1 + 3.5 * (1 - k); fade = Math.min(1, t * 3); shade = k;
+      if (t >= 1) d.entry = null;
+    }
+    d.g.style.opacity = d.entry ? fade.toFixed(3) : "";
+    d.shadow.setAttribute("transform", `translate(${d.x.toFixed(2)} ${d.y.toFixed(2)}) scale(${shade.toFixed(3)}) translate(${(-d.x).toFixed(2)} ${(-d.y).toFixed(2)})`);
+    const lift = `translate(0 ${(-ALTITUDE * grow).toFixed(2)}) scale(${grow.toFixed(3)} ${(grow * tip).toFixed(3)})`;
     d.img.setAttribute("transform", `${lift} rotate(${d.heading.toFixed(1)})`);
     d.iso.setAttribute("transform", `${lift} rotate(${(d.heading - ISO_NOSE + roll).toFixed(1)})`);
     d.shadow.setAttribute("cx", d.x.toFixed(2)); d.shadow.setAttribute("cy", d.y.toFixed(2));
@@ -251,7 +268,8 @@ function frame(now) {
 // The little preview panel.
 function status() {
   const s = document.getElementById("dpStatus");
-  if (s) s.textContent = entered ? `${drones.length} Drones in the air · ${opts.setting}` : "Waiting for the fight to start (or tap Fly in)";
+  const up = drones.filter((d) => d.visible).length;
+  if (s) s.textContent = entered ? `${up} of ${drones.length} Drones in the air · ${opts.setting}` : "Waiting for John Doe's first action (or tap Next wave)";
 }
 function wire() {
   const $ = (id) => document.getElementById(id);
@@ -264,11 +282,12 @@ function wire() {
       for (const o of document.querySelectorAll("[data-setting]")) o.classList.toggle("on", o === b);
       const now = performance.now();
       scheduleShots();
-      if (entered) for (const d of drones) { flyTo(d, spotAbove(), now + d.i * 90, 900); d.nextFlavor = ctime() + rand(2, FLAVOR_EVERY); }
+      for (const d of drones.filter((x) => x.visible)) { flyTo(d, spotAbove(), now + d.i * 90, 900); d.nextFlavor = ctime() + rand(4, opts.moveEvery); }
       status();
     });
   }
-  $("dpFlyIn").addEventListener("click", () => { sound.unlock?.(); flyIn(); });
+  $("dpFlyIn").addEventListener("click", () => { sound.unlock?.(); nextWave(); });
+  $("dpMove").addEventListener("input", (e) => { opts.moveEvery = Number(e.target.value); $("dpMoveVal").textContent = `${opts.moveEvery} s`; });
   $("dpShield").addEventListener("click", shieldBlock);
   $("dpHide").addEventListener("click", () => $("dronePanel").classList.toggle("small"));
 }
@@ -278,4 +297,4 @@ wire();
 status();
 requestAnimationFrame(frame);
 // For checking the preview by hand from the console.
-window.dronePreview = { drones, opts, shoot: (i = 0) => shoot(drones[i], performance.now()), shieldBlock };
+window.dronePreview = { drones, opts, nextWave, wave: () => wave, shoot: (i = 0) => shoot(drones[i], performance.now()), shieldBlock };

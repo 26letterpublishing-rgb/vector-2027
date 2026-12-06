@@ -4507,3 +4507,12 @@ Jason: "I'd like to focus on the Drone Sheppard class right now."
   "They should move only as the ATB is active, like they are performing their own move actions alongside the others":
   flavor moves now run on the combat clock, about every 8 s of combat time each, and stop mid-air (hovering, half
   see-through) whenever the clock stops.
+- Drone preview, more feedback (Jason, 2026-12-06):
+  - "Drones still move too often": flavor moves are now about every 20 s of combat time per Drone. The panel has a
+    "Move every" slider (8-40 s) to tune it.
+  - Waves: "Round 1- 1 drone when sheppard acts, second sheppard action 2 more drones, then 3, etc up to total drones."
+    Each time the Shepherd starts an action, the next wave flies in (1, +2, +3 ...). Shots start one timer after a
+    Drone arrives.
+  - "when the drones fly in they fly in from above (drones are much bigger and then shrink)": each Drone starts
+    4.5x size, close to the camera, and shrinks to normal over 1.8 s while fading in; its shadow grows under it.
+  - Preview defaults are now 6 Drones; the "Fly in now" button is now "Next wave".
