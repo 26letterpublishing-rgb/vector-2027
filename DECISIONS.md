@@ -4415,3 +4415,91 @@ public/js/engine/networktasklist.js. Calls marked * are mine; silence means yes.
   usual. Engine: abilities.js `WELL_ROUNDED`, `ratingTotal`, `wellRoundedXp`.
 - Level Up Endless bug fixed: it stopped spending XP after the first Attribute die upgrade (the option's `from`, a die
   size, was read as a stale Rating). Players' sheets were never affected.
+
+## 2026-12-06: Drone Shepherd Drones (design only, nothing coded)
+
+Jason: "I'd like to focus on the Drone Sheppard class right now."
+- Choosing the Class gives 1 Drone. Every 5 Milestones the Class gets a +1 Drone award card.
+- Most Drones at once = INT Rating.
+- Drone HP: 1T, 15S.
+- Drones act automatically in combat. The Shepherd picks Defense, Offense or Observe.
+  Offense and Defense come from the Abilities Tiny Guns and Distractions.
+  - Defense: a bonus to defense per Drone (see Distractions), for allies too.
+  - Offense: automated attacks vs random enemies; Drones show on the combat map, flying around, and can be targeted.
+  - Observe: enemies can't target them; on by default at the start of battle.
+- Drone Defense rolls 4D8 +4; they can't be attacked with Melee. To-Hit 4D8 +4, damage 2D8.
+- Destroyed Drones are repaired automatically when a rest is activated.
+- Jason also edited the Drone Shepherd tab themself (Tiny Guns, Distractions, Advanced Lift, Flock+, Long Leash, Fetch,
+  Hunter-Killer +6 To-Hit, Doorstep Delivery lift 2 lb). Rules are on the sheet's new Drones tab.
+- Open (sheet Questions 15-24, suggestions there; silence means yes)*: award card free on top; Offense shot every 3 s;
+  Defense Drones targetable; free setting change, one setting for all; Distractions per shot at anyone in the party;
+  Gun Drone becomes 2D8 x INT upgrade; Kamikaze/Drone Shield spend real Drones; Flight Recorder needs Eye in the Sky;
+  Flock+ raises the INT limit (x1.25, at least +1); Fetch counts every working Drone.
+- Jason's answers (2026-12-06), others take the defaults:
+  - Q16: each Drone attacks every 20 s, reduced by both Mechanics and Technology, minimum 2 s. Drones are offset:
+    each extra Drone acts 1-5 s after the previous one. (How much per Skill level: sheet Q25, suggested 1.8 s per level*.)
+  - Q17: any Drone not on Observe can be targeted in battle.
+  - Q18: changing the setting costs a 0.1 / 0.1 / 0.1 action. (One setting for all: default.)
+  - Q21: Drones used for Kamikaze don't come back. (Drone Shield ones do: default.)
+  - Defaults applied on the sheet: Drone card free on top, hidden at the limit; Distractions per Firearms shot at
+    anyone in the party; Gun Drone = Drone damage 2D8 x INT; Flight Recorder needs Eye in the Sky, PER 5;
+    Flock+ raises the limit (INT x 1.25, at least +1); Fetch counts every working Drone.
+- Drone art (Jason, 2026-12-06): `03 Other Resources/Image Assets/Drone Isometric.png` for Ability cards,
+  `Drone Top View.png` for combat (map token). 1254x1254 pixel art; the top view's nose (cyan light) points up.
+- Q25 (Jason, 2026-12-06): each level of Mechanics and each level of Technology takes 1 s off the Drone's 20 s timer
+  (minimum 2 s). Example: Mechanics 3 + Technology 2 = 15 s; the 2 s floor is reached at 18 levels combined.
+- Drone shots (Jason, 2026-12-06): when Drones fire at enemies, To-Hit and Defense are rolled automatically with no
+  popups, no dice-roll animations and no buttons for players to click. The Drone's firing is animated on the map and
+  the damage is applied.
+- Shots at Drones (Jason, 2026-12-06: "Yes, automatic"): when an enemy shoots a Drone, the Drone's Defense roll is
+  automatic, with nothing for the Shepherd's player to click. The enemy's own attack works as usual.
+- Big-picture review (2026-12-06, Jason asked: make the combat options clear, no questions left). Sheet edits:
+  - Tiny Guns / Distractions now say they unlock the Offense / Defense settings.
+  - Kamikaze Drone uses one of your working Drones.
+  - EMP Burst: Staggered 3 s (Mechs too), guns can't fire for 6 s.
+  - Swarm Strike: its own 10 tiny drones, not your flock.
+  - Drone HP explained in armor terms: the first hit breaks the 1T and stops there; then a hit of 15+ destroys the Drone.
+  - My calls*:
+    - Gun Drone needs Tiny Guns (it upgrades it), not Eye in the Sky.
+    - Drones don't take up a hex or block movement or shots; Defense Drones hover over the Shepherd.
+    - The first shot comes one full timer after switching to Offense.
+  - Found in the code: no cover bonus, no surprise rule, no hiding in fights (every unit is visible; line of sight
+    only blocks shots), so Overwatch, Hunter-Killer, Spotter Drone and Heat Count need new combat parts.
+  - Open: sheet Questions 26-34 (suggestions there; silence means yes).
+- Jason (2026-12-06), answers to sheet Q26-34:
+  - "Drones will also need a standard range of 1 mile" (Long Leash triples it to 3 miles).
+  - Overwatch "will instead give a -2 to enemy defense": all enemies -2 on Defense rolls (no +3 To-Hit, no cover bonus).
+  - Hunter-Killer, Spotter Drone and Heat Count: "The rest are roleplay based." Spotter's surprise line and
+    Heat Count's wall line are dropped. Hunter-Killer keeps Jason's +6 To-Hit with the default tracking Drone;
+    its can't-hide part only matters outside fights*.
+  - Q26, 27, 28, 33, 34: defaults (silence means yes). Q29 (Drone Shield): Jason asked for an explanation; open.
+- Jason (2026-12-06):
+  - "Advanced lift also increases the Karma value by 25 karma for the ability Fetch" (10 -> 35 Karma).
+  - Drone Shield (Q29): "Each drone has a 10% chance to be targeted instead of the Sheppard." When a Drone blocks like
+    this, animate it flying in front of the Shepherd, getting hit, and sparks flying.
+    My calls*:
+    - At most one Drone per attack.
+    - The Drone uses its own Defense roll and HP (it isn't destroyed automatically).
+    - It works in any setting.
+    - The old "up to 4 Drones" limit is gone: every Drone gets its 10%.
+  - Entering a fight: Drones aren't on the map at first. When the Shepherd's first turn starts, they all fly down at
+    once to random spots above the action, buzzing as they come in; the buzz fades after 10 s.
+- Drone Shield (Jason, 2026-12-06): only works vs Firearms (bullets) attacks; not vs explosives or Melee.
+- Airborne Drone art (Jason, 2026-12-06): "use those for when drones are airborne": `Image Assets/scout-drone-top-down-spinning-64.png`
+  (combat map) and `scout-drone-isometric-spinning-64.png` (isometric views), both animated PNGs (APNG), 64x64, spinning
+  propellers. The stills (Drone Top View / Drone Isometric) stay for anything not flying, e.g. Ability cards.
+- Drones on the combat map (Jason, 2026-12-06):
+  - Size them to show an accurate representation in combat. My call*: about 16 px across vs the 40 px character
+    sprite (map.js SPRITE).
+  - Drones randomly move around above the characters on their "turns", about every 8 s, just for flavor.
+  - While not moving or acting, they're drawn at half opacity.
+  - They look like they fly above the action, not on specific hexes.
+  - Jason: "I don't want their presence to be a major distraction for the other combat activity going on."
+  - My calls*: smooth, unsnapped flight; no sound after the entry buzz; drawn under rolls/popups/rings.
+- Drone preview (2026-12-06, for Jason's sign-off; not in the game): `public/drone-preview.html` + `js/preview/drones.js`
+  (the Explore Features sandbox with John Doe as the Shepherd; a panel for setting, Drone count, size, shot timer,
+  Fly in now and a Drone Shield hit). Jason, mid-build: "utilize the two different angles of the drones. Rotate their
+  directions and have the angles change as they rotate and take actions so they don't look like flat images":
+  the top-down picture while hovering, blending to the isometric one as a Drone moves, turns or acts, with a slight
+  squash and roll. My calls*: a ground shadow under each Drone; Drone shots run on combat time (they wait while the fight
+  waits); flavor drifting stops while the GM pauses.
