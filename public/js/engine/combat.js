@@ -1606,7 +1606,7 @@ export class Combat {
     if (this.guns(unit).some((g) => g.weapon.breacher)) list.push({ id: "breach", label: "Breach", enabled: this.guns(unit).some((g) => g.weapon.breacher && this.canFire(unit, g)) });
     // Use Item (Jason, 2026-12-06): Medical items, the Back-Alley Stim and Stims.
     const usableNow = this.fightItems(unit);
-    if (usableNow.length) list.push({ id: "use-item", label: "Use Item", enabled: usableNow.some((i) => i.enabled), note: usableNow.some((i) => i.enabled) ? undefined : "no one to use it on", items: usableNow });
+    if (usableNow.length) list.push({ id: "use-item", label: "Use Item", enabled: usableNow.some((i) => i.enabled), note: usableNow.some((i) => i.enabled) ? undefined : usableNow.every((i) => i.blocked) ? "Lazarus still waiting" : "no one to use it on", items: usableNow });
     // Tripod: while prone, set it up on a gun that has one.
     const tripods = unit.prone ? this.guns(unit).filter((g) => g.weapon.tripod && unit.tripodUid !== g.uid) : [];
     if (tripods.length) list.push({ id: "tripod", label: "Set Up Tripod", enabled: true, guns: tripods.map((g) => ({ uid: g.uid, name: g.weapon.name })) });
@@ -2340,6 +2340,7 @@ export class Combat {
     } else if (choice.id === "use-item") {
       const it = this.fightItems(unit).find((i) => i.index === choice.index && i.name === choice.name);
       if (!it) return { ok: false, error: "That item isn't there any more." };
+      if (it.blocked) return { ok: false, error: it.blocked };
       const targetId = it.target ? (choice.targetId || it.targets[0]) : null;
       if (it.target && !it.targets.includes(targetId)) return { ok: false, error: it.target === "downed" ? "No one down on your hex." : "Pick someone on your hex." };
       const timing = this.itemTiming(unit, unit.character.items[it.index]);
@@ -4548,7 +4549,8 @@ export class Combat {
       const target = rule.target === "ally" || rule.target === "downed" ? rule.target : null;
       const targets = target === "ally" ? near.filter((u) => !u.defeated).map((u) => u.id)
         : target === "downed" ? near.filter((u) => u.defeated && (u.character.hp?.core ?? 1) <= 0).map((u) => u.id) : [];
-      return { index, name: item.name, target, targets, enabled: !target || targets.length > 0, kind: rule.kind, charges: item.charges ?? null };
+      const blocked = rule.check?.({ user: c, session: this.session ?? null }) || ""; // Lazarus: one at a time
+      return { index, name: item.name, target, targets, enabled: !blocked && (!target || targets.length > 0), blocked, kind: rule.kind, charges: item.charges ?? null };
     });
   }
   itemTiming(unit, item) {
@@ -4571,12 +4573,13 @@ export class Combat {
       target = this.unit(a.targetId);
     }
     const party = { [unit.id]: c, ...(target ? { [target.id]: target.character } : {}) };
-    const r = useItem({ party, userId: unit.id, index, name: a.name, target: target?.id || null, rng: this.rng, fight: { time: this.state.time, unit } });
+    const r = useItem({ party, userId: unit.id, index, name: a.name, target: target?.id || null, rng: this.rng, session: this.session ?? null, fight: { time: this.state.time, unit } });
     if (!r.ok) { this.log(r.error, { kind: "warn", unitId: unit.id }); return; }
     if (target?.defeated && target.character.hp.core > 0) this.revive(target);
     // Too many doses of the same Stim this fight (the 2nd; Second Wind's 5th): one Attribute Rating −1, for good.
-    let cost = null;
-    if (r.rule.stim && !r.counterfeit) {
+    // (Lazarus counts per play session: useItem did it.)
+    let cost = r.cost || null;
+    if (r.rule.stim && !r.counterfeit && !r.rule.sessionDoses) {
       const key = useKey(r.item);
       unit.doses[key] = (unit.doses[key] || 0) + 1;
       if (doseCosts(r.rule, unit.doses[key])) cost = loseRating(c, this.rng);

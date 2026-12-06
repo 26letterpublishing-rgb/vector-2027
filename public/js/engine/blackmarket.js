@@ -119,7 +119,7 @@ export const BM_ITEMS = [
   // Stims (Jason, 2026-12-06). A second dose of the same one in a fight lowers one random Attribute Rating by 1, for good.
   ["second-wind", "Second Wind", 8, "Refills all your Exertion. For the rest of the fight, each Exertion you spend also adds +2.", "stim"],
   ["patchwork", "Patchwork", 6, "Heals all Stability and Core. +6 threshold for the rest of the fight.", "stim"],
-  ["lazarus", "Lazarus", 15, "Take it before a fight. The first time you go down, you get back up with full Stability and Core.", "stim"],
+  ["lazarus", "Lazarus", 15, "The next time you go down in a fight, you get back up with full Stability and Core. One at a time.", "stim"],
   ["overclock", "Overclock", 7, "+5 to every roll for 30 s. Crash: −4 to every roll for 40 s.", "stim"],
   ["redline", "Redline", 7, "Damage ×1.5 for 30 s. Crash: damage ×0.5 for 60 s.", "stim"],
   ["dnroid", "DNRoid", 12, "Lose 1 random HTH die (never your last), gain 1 random STR die. Permanent.", "stim"],

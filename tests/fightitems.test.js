@@ -155,7 +155,7 @@ test("Lazarus (before a fight) and Lazarus Fusion (every fight, threshold −1)"
   const c = makeDuelFighter({ id: "john", name: "John", team: "pc", rating: 4 });
   c.items = [bm("lazarus", "Lazarus"), bm("lazarus-fusion", "Lazarus Fusion"), bm("overclock", "Overclock")];
   assert.equal(usable(c.items[2]), false, "Overclock only works in a fight");
-  assert.equal(usable(c.items[0], { fight: true }), false, "Lazarus is taken before a fight");
+  assert.equal(usable(c.items[0], { fight: true }), true, "Lazarus can be taken in a fight too (Jason)");
   const base = hpThreshold(c) ?? 1;
   assert.equal(useItem({ party: { john: c }, userId: "john", index: 0, name: "Lazarus" }).ok, true);
   assert.equal(useItem({ party: { john: c }, userId: "john", index: 0, name: "Lazarus Fusion" }).ok, true);
@@ -222,9 +222,10 @@ test("Lazarus: counted per play session; the 5th in a session costs a Rating, Un
   const ratings = () => Object.keys(c.attributes).reduce((s, k) => s + attributeRating(c, k), 0);
   const before = ratings();
   const take = (session) => useItem({ party: { john: c }, userId: "john", index: 0, name: "Lazarus", session });
-  for (let i = 0; i < 4; i++) assert.equal(take(1).cost, null);
+  for (let i = 0; i < 4; i++) { assert.equal(take(1).cost, null); delete c.lazarus; } // each one spent before the next
   assert.equal(ratings(), before);
   const fifth = take(1);
+  delete c.lazarus;
   assert.ok(fifth.cost);
   assert.match(fifth.text, /Too many doses this session/);
   assert.equal(ratings(), before - 1);
@@ -232,4 +233,26 @@ test("Lazarus: counted per play session; the 5th in a session costs a Rating, Un
   assert.equal(ratings(), before, "Undo gives the Rating back");
   assert.equal(c.stimDoses.session === 1 && c.stimDoses["bm:lazarus"], 4, "and the count");
   assert.equal(take(2).cost, null, "a new session starts the count again");
+  assert.equal(take(2).ok, false, "one at a time: the last one hasn't been used yet");
+});
+
+test("Lazarus in a fight: only once the last one was spent; it counts toward the session's doses", () => {
+  const { combat, john, op } = fight([{ ...bm("lazarus", "Lazarus"), amount: 3 }]);
+  combat.session = 7;
+  untilJohn(combat);
+  assert.equal(combat.fightItems(combat.unit("john"))[0].enabled, true);
+  use(combat, 0, "Lazarus");
+  finish(combat);
+  assert.equal(john.lazarus, true);
+  assert.deepEqual(john.stimDoses, { session: 7, "bm:lazarus": 1 });
+  untilJohn(combat);
+  const it = combat.fightItems(combat.unit("john"))[0];
+  assert.equal(it.enabled, false, "still waiting: one at a time");
+  assert.equal(use(combat, 0, "Lazarus").ok, false);
+  // It saves John; now another can be taken.
+  john.hp = { stability: 0, core: 0 };
+  combat.defeat(combat.unit("john"));
+  assert.equal(combat.unit("john").defeated, false);
+  assert.equal(combat.fightItems(combat.unit("john"))[0].enabled, true);
+  assert.ok(op);
 });

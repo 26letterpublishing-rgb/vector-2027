@@ -93,8 +93,11 @@ export const ITEM_USES = {
       user.stimThreshold = (user.stimThreshold || 0) + PATCHWORK_THRESHOLD;
       return `Stability and Core full, +${PATCHWORK_THRESHOLD} threshold for the rest of the fight.`;
     } },
-  "bm:lazarus": { kind: "auto", single: true, stim: true, fight: false, freeDoses: 4, sessionDoses: true,
-    apply: ({ user }) => { user.lazarus = true; return "The first time they go down in a fight, they get back up with full Stability and Core."; } },
+  // Jason (2026-12-06): "You should be able to take a Lazarus in a fight if your
+  // current dose was expended." One at a time, in a fight or between fights*.
+  "bm:lazarus": { kind: "auto", single: true, stim: true, fight: "stim", freeDoses: 4, sessionDoses: true,
+    check: ({ user }) => (user.lazarus ? "Your Lazarus hasn't been used yet: one at a time." : ""),
+    apply: ({ user }) => { user.lazarus = true; return "The next time they go down in a fight, they get back up with full Stability and Core."; } },
   "bm:overclock": { kind: "auto", single: true, stim: true, fight: "stim", between: false,
     apply: ({ fight }) => { fight.unit.overclockAt = fight.time; return `+${OVERCLOCK.boost} to every roll for ${OVERCLOCK.boostSeconds} s, then ${OVERCLOCK.crash} for ${OVERCLOCK.crashSeconds} s.`; } },
   "bm:redline": { kind: "auto", single: true, stim: true, fight: "stim", between: false,
@@ -211,10 +214,12 @@ export function useItem({ party, userId, index, name, target = null, choice = nu
   }
   const ctx = { user, target: who, choice, session, rng, fight };
   let text = rule.apply ? rule.apply(ctx) : rule.effect(ctx);
-  // Lazarus: doses counted per play session (c.stimDoses = { session, [key]: n }).
+  // Lazarus: doses counted per play session (c.stimDoses = { session, [key]: n }),
+  // in a fight too. A fight that doesn't know the session keeps the current count.
   let cost = null;
-  if (!fight && rule.sessionDoses) {
-    if (user.stimDoses?.session !== session) user.stimDoses = { session };
+  if (rule.sessionDoses) {
+    const now = session ?? user.stimDoses?.session ?? 0;
+    if (user.stimDoses?.session !== now) user.stimDoses = { session: now };
     const key = useKey(item);
     const n = (user.stimDoses[key] = (user.stimDoses[key] || 0) + 1);
     if (doseCosts(rule, n)) cost = loseRating(user, rng);

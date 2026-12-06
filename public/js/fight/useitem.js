@@ -34,17 +34,17 @@ export function openUseItemPrompt(unitId) {
   const warnOf = (i) => {
     const item = c.items[i.index];
     const rule = useRule(item);
-    const taken = unit.doses?.[useKey(item)] || 0;
+    const taken = (rule?.sessionDoses ? c.stimDoses?.[useKey(item)] : unit.doses?.[useKey(item)]) || 0;
     if (!rule?.stim || taken < freeDoses(rule)) return "";
     const times = taken === 1 ? "" : taken === 2 ? " twice" : ` ${taken} times`;
-    return `⚠ You've already taken ${i.name}${times} this fight. Another dose lowers one random Attribute Rating by 1, for good.`;
+    return `⚠ You've already taken ${i.name}${times} this ${rule.sessionDoses ? "session" : "fight"}. Another dose lowers one random Attribute Rating by 1, for good.`;
   };
   openPrompt({
     kind: "attack",
     key: `attack:${unitId}`, // the decision windows key (syncPrompts keeps it open)
     kicker: "Use Item",
     title: `${c.name} uses an item`,
-    extraHTML: `<label class="vector-roll-option">Item<select data-use-item-pick>${items.map((i) => `<option value="${i.index}">${escapeHtml(label(i))}</option>`).join("")}</select></label>
+    extraHTML: `<label class="vector-roll-option">Item<select data-use-item-pick>${items.map((i) => `<option value="${i.index}">${escapeHtml(label(i))}</option>`).join("")}${option.items.filter((i) => i.blocked).map((i) => `<option disabled>${escapeHtml(i.name)} (still waiting: one at a time)</option>`).join("")}</select></label>
       <div data-use-who-box>${whoHTML(items[0])}</div>
       <div class="vector-roll-summary"><div class="line"><span>Prep / Exec / Recovery</span><b data-use-time>${timeText(timingOf(items[0]))}</b></div><div class="note" data-use-note>${escapeHtml(textOf(items[0]))}</div><div class="use-dose-warn" data-use-warn ${warnOf(items[0]) ? "" : "hidden"}>${escapeHtml(warnOf(items[0]))}</div></div>`,
     confirmLabel: "Use it",
@@ -109,6 +109,9 @@ export function fightUseToRoster(event) {
       if (use.charge) items[i].charges = Math.max(0, (items[i].charges || 0) - 1);
       else if (use.single) { if ((items[i].amount || 1) > 1) items[i].amount -= 1; else items.splice(i, 1); }
     }
+    // Lazarus taken in the fight (and still waiting), and the session's dose count.
+    if (c?.lazarus) rc.lazarus = true;
+    if (c?.stimDoses) rc.stimDoses = { ...c.stimDoses };
     // Permanent changes: an Attribute lost to a second dose.
     if (event.cost && c?.attributes?.[event.cost] && rc.attributes?.[event.cost]) rc.attributes[event.cost] = { ...rc.attributes[event.cost], dice: [...c.attributes[event.cost].dice] };
   }

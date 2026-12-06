@@ -318,6 +318,8 @@ function returnToLobby() {
 // Drones keep delivering, and players can still shop: the party roster on
 // this computer is the record, and seated fighters get the change too.
 export const playClock = ENCOUNTER ? loadClock(ENCOUNTER.code) : null;
+// The play session (the GM's New Session count): Lazarus doses are counted per session.
+if (ENCOUNTER) { try { combat.session = JSON.parse(localStorage.getItem(`vector.bmroom.${ENCOUNTER.code}`) || "null")?.session ?? null; } catch { /* storage may be blocked */ } }
 const rosterKeyOf = () => `vector.roster.${ENCOUNTER.code}`;
 export function readRoster() { try { return JSON.parse(localStorage.getItem(rosterKeyOf()) || "{}"); } catch { return {}; } }
 export function writeRoster(roster) { try { localStorage.setItem(rosterKeyOf(), JSON.stringify(roster)); } catch { /* storage may be blocked */ } }
