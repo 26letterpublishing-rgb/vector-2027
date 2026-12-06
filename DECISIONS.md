@@ -4520,3 +4520,5 @@ Jason: "I'd like to focus on the Drone Sheppard class right now."
   starts 90-160 px away in a random direction (and big), gliding in as it shrinks. The panel has "Reset combat (and start
   again)": the GM's Reset Combat plus Begin Combat, with all Drones back down so the waves play again. A reset by the
   GM's own button also clears the Drones.
+- Drone preview (Jason, 2026-12-06): the two pictures overlapping during the fly-in "look like drones have 8 propellers".
+  Now only one picture shows at a time: it swaps to the isometric one past half bank and back below a third (no blending).

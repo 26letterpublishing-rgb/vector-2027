@@ -251,8 +251,11 @@ function frame(now) {
     const speed = d.move && busy ? Math.sin(Math.PI * progress(d.move, now)) : 0;
     const goal = Math.max(speed, now < d.busyUntil ? 0.8 : 0, Math.min(1, Math.abs(diff) / 60));
     d.bank += (goal - d.bank) * 0.08;
-    d.img.setAttribute("opacity", (1 - d.bank).toFixed(3));
-    d.iso.setAttribute("opacity", d.bank.toFixed(3));
+    // Only one picture at a time (Jason: blending both looked like 8 propellers). It swaps
+    // angle once the bank passes halfway, with a little slack so it doesn't flicker.
+    if (d.bank > 0.55) d.showIso = true; else if (d.bank < 0.35) d.showIso = false;
+    d.img.setAttribute("opacity", d.showIso ? 0 : 1);
+    d.iso.setAttribute("opacity", d.showIso ? 1 : 0);
     // A slight squash toward the viewer as it tips over, and a wobble out of the turn.
     const tip = 1 - 0.14 * d.bank, roll = Math.max(-12, Math.min(12, diff * 0.25));
     d.g.classList.toggle("idle", !busy);
