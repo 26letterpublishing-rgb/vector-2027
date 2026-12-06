@@ -4596,3 +4596,7 @@ Jason: More Info shows who requested the task.
 - Corporations come from the lore (Cart Mart, Simpology, CyberLyfe, Paramedia, LifeLease, EverRent).
 - 10 new small businesses are on the sheet's "Network Requesters" tab.
 - Open (Q55): corporations vs small businesses split. Suggested a quarter each, +15% for corporations only*.
+- Q55 and Q56 (Jason, 2026-12-06: "Use suggestions"):
+  - Requesters: Anonymous half the time, corporations a quarter, small businesses a quarter. Only corporations get the
+    +15% Karma.
+  - Dealer reads change the cheat chance in percentage points, never below 0%.
