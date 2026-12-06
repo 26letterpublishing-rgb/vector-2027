@@ -76,7 +76,8 @@ test("A fake: the player's view hides it; using it shows the counterfeit and mar
   h.bmUnlocked = true;
   h.give("p1", "Yomi", 300);
   h.bmOpen("p1");
-  const listing = c.bm.showing.find((l) => l.id !== "kill-agent-alarm" && l.id !== "qr-glasses" && l.id !== "burner-phone" && l.id !== "faraday-pouch");
+  // Something usable between fights by yourself (not passive, not fight-only, not for someone down).
+  const listing = c.bm.showing.find((l) => !["kill-agent-alarm", "qr-glasses", "burner-phone", "faraday-pouch", "overclock", "redline", "back-alley-stim"].includes(l.id));
   h.fromPlayer("p1", { type: "bm-buy", itemId: listing.id });
   const ask = h.inbox.find((e) => e.drop?.stage === "schedule");
   h.bmSetOutcome(ask.id, "fake");

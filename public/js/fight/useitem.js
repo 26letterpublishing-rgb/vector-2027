@@ -7,7 +7,7 @@
 // - The party roster on this computer is kept up to date at once (used up,
 //   charges, Lazarus, Attribute changes), so a Cart Mart update can't bring a
 //   used item back.
-import { useRule, useKey } from "../engine/itemuse.js";
+import { useRule, useKey, freeDoses } from "../engine/itemuse.js";
 import { bmArtURL } from "../ui/blackmarket.js";
 import { escapeHtml } from "../ui/history.js";
 import { openPrompt } from "../ui/rollprompt.js";
@@ -30,11 +30,14 @@ export function openUseItemPrompt(unitId) {
     ? `<label class="vector-roll-option">${i.target === "downed" ? "Who's down" : "Who is it for"}<select data-use-who>${i.targets.map((id) => `<option value="${escapeHtml(id)}">${escapeHtml(nameOf(id))}</option>`).join("")}</select></label>`
     : "");
   const textOf = (i) => (useRule(c.items[i.index])?.kind === "roleplay" ? "The GM handles what happens." : "");
-  // A second dose of the same Stim this fight (Jason, 2026-12-06: warn in the fight window only).
+  // The next dose of this Stim would cost a Rating (Jason, 2026-12-06: warn in the fight window only).
   const warnOf = (i) => {
     const item = c.items[i.index];
-    return useRule(item)?.stim && (unit.doses?.[useKey(item)] || 0) >= 1
-      ? `⚠ You've already taken ${i.name} this fight. A second dose lowers one random Attribute Rating by 1, for good.` : "";
+    const rule = useRule(item);
+    const taken = unit.doses?.[useKey(item)] || 0;
+    if (!rule?.stim || taken < freeDoses(rule)) return "";
+    const times = taken === 1 ? "" : taken === 2 ? " twice" : ` ${taken} times`;
+    return `⚠ You've already taken ${i.name}${times} this fight. Another dose lowers one random Attribute Rating by 1, for good.`;
   };
   openPrompt({
     kind: "attack",

@@ -202,3 +202,34 @@ test("The Black Market lists the Back-Alley Stim and the 7 Stims", () => {
   for (const n of ["Back-Alley Stim", "Second Wind", "Patchwork", "Lazarus", "Overclock", "Redline", "DNRoid", "Lazarus Fusion"]) assert.ok(names.includes(n), n);
   assert.equal(BM_ITEMS.filter((i) => i.kind === "stim").length, 7);
 });
+
+test("Second Wind: 4 doses in a fight are safe, the 5th and later cost a Rating (Jason)", () => {
+  const { combat, john } = fight([{ ...bm("second-wind", "Second Wind"), amount: 6 }]);
+  const ratings = () => Object.keys(john.attributes).reduce((s, k) => s + attributeRating(john, k), 0);
+  const before = ratings();
+  const dose = () => { untilJohn(combat); use(combat, 0, "Second Wind"); finish(combat); };
+  for (let i = 0; i < 4; i++) dose();
+  assert.equal(ratings(), before, "4 doses: no cost");
+  dose();
+  assert.equal(ratings(), before - 1, "the 5th costs");
+  dose();
+  assert.equal(ratings(), before - 2, "and every one after");
+});
+
+test("Lazarus: counted per play session; the 5th in a session costs a Rating, Undo puts it back", () => {
+  const c = makeDuelFighter({ id: "john", name: "John", team: "pc", rating: 4 });
+  c.items = [{ ...bm("lazarus", "Lazarus"), amount: 9 }];
+  const ratings = () => Object.keys(c.attributes).reduce((s, k) => s + attributeRating(c, k), 0);
+  const before = ratings();
+  const take = (session) => useItem({ party: { john: c }, userId: "john", index: 0, name: "Lazarus", session });
+  for (let i = 0; i < 4; i++) assert.equal(take(1).cost, null);
+  assert.equal(ratings(), before);
+  const fifth = take(1);
+  assert.ok(fifth.cost);
+  assert.match(fifth.text, /Too many doses this session/);
+  assert.equal(ratings(), before - 1);
+  assert.equal(undoUse({ john: c }, fifth.use), true);
+  assert.equal(ratings(), before, "Undo gives the Rating back");
+  assert.equal(c.stimDoses.session === 1 && c.stimDoses["bm:lazarus"], 4, "and the count");
+  assert.equal(take(2).cost, null, "a new session starts the count again");
+});

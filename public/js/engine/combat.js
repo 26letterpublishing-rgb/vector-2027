@@ -21,7 +21,7 @@ import {
 import { parseArmor } from "./armor.js";
 import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, clampShowstopper, earlyDecisionPhases, clampStrike, strikeEffects, isPlainStrike } from "./abilities.js";
 import { checkTotal, damageSum } from "./dice.js";
-import { useItem, usable, useRule, useKey, fightPhases, loseRating, STIM_SECONDS, OVERCLOCK, REDLINE, SECOND_WIND_PER_EXERTION } from "./itemuse.js";
+import { useItem, usable, useRule, useKey, fightPhases, loseRating, doseCosts, STIM_SECONDS, OVERCLOCK, REDLINE, SECOND_WIND_PER_EXERTION } from "./itemuse.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear, lineOfSight, heightOf, neighbors } from "./terrain.js";
 import { straightHexes } from "./terrain.js";
@@ -4574,15 +4574,15 @@ export class Combat {
     const r = useItem({ party, userId: unit.id, index, name: a.name, target: target?.id || null, rng: this.rng, fight: { time: this.state.time, unit } });
     if (!r.ok) { this.log(r.error, { kind: "warn", unitId: unit.id }); return; }
     if (target?.defeated && target.character.hp.core > 0) this.revive(target);
-    // A second dose of the same Stim this fight: one Attribute Rating −1, for good.
+    // Too many doses of the same Stim this fight (the 2nd; Second Wind's 5th): one Attribute Rating −1, for good.
     let cost = null;
     if (r.rule.stim && !r.counterfeit) {
       const key = useKey(r.item);
       unit.doses[key] = (unit.doses[key] || 0) + 1;
-      if (unit.doses[key] >= 2) cost = loseRating(c, this.rng);
+      if (doseCosts(r.rule, unit.doses[key])) cost = loseRating(c, this.rng);
     }
     this.log(r.counterfeit ? `${c.name}'s ${a.name} was counterfeit: nothing happens!` : `${c.name} uses the ${a.name}: ${r.text}`, { kind: r.counterfeit ? "warn" : "action", unitId: unit.id });
-    if (cost) this.log(`Second dose of ${a.name}: ${c.name}'s ${cost} Rating drops by 1, for good.`, { kind: "warn", unitId: unit.id });
+    if (cost) this.log(`Too many doses of ${a.name}: ${c.name}'s ${cost} Rating drops by 1, for good.`, { kind: "warn", unitId: unit.id });
     this.emit({ type: "item-used", unitId: unit.id, targetId: target?.id || null, name: a.name, text: r.text, kind: r.rule.kind, counterfeit: Boolean(r.counterfeit), cost, use: r.use });
   }
   // Someone down is back up (Defibrillator, Back-Alley Stim).

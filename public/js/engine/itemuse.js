@@ -14,6 +14,10 @@
 //   between: false for items that only mean something in a fight.
 //   stim: a Stim. A second dose of the same Stim in one fight lowers one random
 //   Attribute Rating by 1, for good (Q70: "crash plus a permanent cost").
+//   freeDoses: how many doses are safe (default 1). Jason (2026-12-06): Second Wind
+//   and Lazarus are safe 4 times; the 5th dose and every one after cost a Rating.
+//   sessionDoses: counted per play session instead of per fight (Lazarus is taken
+//   between fights)*.
 // ctx.fight = { time, unit } while fighting (the fight-only effects live on the unit).
 import { CONFIG, ATTRIBUTES } from "./config.js";
 import { clampScore } from "./network.js";
@@ -75,7 +79,7 @@ export const ITEM_USES = {
   "bm:back-alley-stim": { kind: "auto", single: true, target: "downed", fight: "stim",
     apply: ({ target }) => { fullHp(target); return `${target.name} is back up with full Core and Stability.`; } },
   // ---- Stims (Jason, 2026-12-06)
-  "bm:second-wind": { kind: "auto", single: true, stim: true, fight: "stim",
+  "bm:second-wind": { kind: "auto", single: true, stim: true, fight: "stim", freeDoses: 4,
     apply: ({ user, fight }) => {
       fillExertion(user);
       if (!fight) return "Exertion full.";
@@ -89,7 +93,7 @@ export const ITEM_USES = {
       user.stimThreshold = (user.stimThreshold || 0) + PATCHWORK_THRESHOLD;
       return `Stability and Core full, +${PATCHWORK_THRESHOLD} threshold for the rest of the fight.`;
     } },
-  "bm:lazarus": { kind: "auto", single: true, stim: true, fight: false,
+  "bm:lazarus": { kind: "auto", single: true, stim: true, fight: false, freeDoses: 4, sessionDoses: true,
     apply: ({ user }) => { user.lazarus = true; return "The first time they go down in a fight, they get back up with full Stability and Core."; } },
   "bm:overclock": { kind: "auto", single: true, stim: true, fight: "stim", between: false,
     apply: ({ fight }) => { fight.unit.overclockAt = fight.time; return `+${OVERCLOCK.boost} to every roll for ${OVERCLOCK.boostSeconds} s, then ${OVERCLOCK.crash} for ${OVERCLOCK.crashSeconds} s.`; } },
@@ -126,6 +130,9 @@ export const fightPhases = (rule) => (rule?.fight && rule.fight !== "stim" ? rul
 
 // A second dose of the same Stim in one fight: one random Attribute Rating −1
 // (one that is above 1*). Returns the Attribute, or null.
+export const freeDoses = (rule) => rule?.freeDoses ?? 1;
+// Does dose number n (1, 2, ...) cost a Rating?
+export const doseCosts = (rule, n) => Boolean(rule?.stim) && n > freeDoses(rule);
 export function loseRating(c, rng = Math.random) {
   const keys = ATTRIBUTES.filter((k) => c.attributes?.[k]?.dice && ratingForDice(c.attributes[k].dice) > 1);
   if (!keys.length) return null;
@@ -144,7 +151,7 @@ export function useTargets(rule, party, userId) {
 
 // The numbers a use can change, for Undo.
 const snap = (c) => JSON.parse(JSON.stringify({ hp: c.hp, network: c.network ? { vectorScore: c.network.vectorScore } : null, bm: c.bm ? { known: c.bm.known || {} } : null, coupon: c.coupon || false, couponSession: c.couponSession ?? null,
-  exertion: c.exertion || null, attributes: c.attributes || null, thresholdMod: c.thresholdMod || 0, lazarus: Boolean(c.lazarus), lazarusFusion: Boolean(c.lazarusFusion) }));
+  exertion: c.exertion || null, attributes: c.attributes || null, thresholdMod: c.thresholdMod || 0, lazarus: Boolean(c.lazarus), lazarusFusion: Boolean(c.lazarusFusion), stimDoses: c.stimDoses || null }));
 const flag = (c, key, on) => { if (on) c[key] = true; else delete c[key]; };
 function restore(c, s) {
   if (s.hp) c.hp = s.hp;
@@ -153,6 +160,7 @@ function restore(c, s) {
   if ("thresholdMod" in s) { if (s.thresholdMod) c.thresholdMod = s.thresholdMod; else delete c.thresholdMod; }
   if ("lazarus" in s) flag(c, "lazarus", s.lazarus);
   if ("lazarusFusion" in s) flag(c, "lazarusFusion", s.lazarusFusion);
+  if ("stimDoses" in s) { if (s.stimDoses) c.stimDoses = s.stimDoses; else delete c.stimDoses; }
   if (s.network && c.network) c.network.vectorScore = s.network.vectorScore;
   if (s.bm && c.bm) c.bm.known = s.bm.known;
   if (s.coupon) c.coupon = true; else delete c.coupon;
@@ -202,8 +210,17 @@ export function useItem({ party, userId, index, name, target = null, choice = nu
     return { ok: true, rule, item: taken, counterfeit: true, text: `${item.name} was counterfeit: nothing happened.`, use: { ...use, single: true } };
   }
   const ctx = { user, target: who, choice, session, rng, fight };
-  const text = rule.apply ? rule.apply(ctx) : rule.effect(ctx);
-  return { ok: true, rule, item: taken, text, use };
+  let text = rule.apply ? rule.apply(ctx) : rule.effect(ctx);
+  // Lazarus: doses counted per play session (c.stimDoses = { session, [key]: n }).
+  let cost = null;
+  if (!fight && rule.sessionDoses) {
+    if (user.stimDoses?.session !== session) user.stimDoses = { session };
+    const key = useKey(item);
+    const n = (user.stimDoses[key] = (user.stimDoses[key] || 0) + 1);
+    if (doseCosts(rule, n)) cost = loseRating(user, rng);
+    if (cost) text += ` Too many doses this session: ${cost} Rating −1, for good.`;
+  }
+  return { ok: true, rule, item: taken, text, use, cost };
 }
 
 // The GM undoes a use: the item comes back and the numbers go back.

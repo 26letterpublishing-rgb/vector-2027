@@ -2017,7 +2017,7 @@ export function playAttackFx(event) {
     if (event.type === "item-used" && who) {
       const item = event.use?.item || { name: event.name };
       const on = event.targetId && event.targetId !== event.unitId ? combat.unit(event.targetId)?.character.name : "";
-      const cost = event.cost ? " Second dose: " + event.cost + " Rating −1 for good." : "";
+      const cost = event.cost ? " Too many doses: " + event.cost + " Rating −1 for good." : "";
       fightUseCard({ name: who.name, item, text: event.text + cost, kind: event.counterfeit ? "counterfeit" : event.kind });
       if (pid && ENCOUNTER) toGmMenu({ type: "fight-item-use", from: pid, fromName: who.name, text: who.name + " used " + event.name + (on ? " on " + on : "") + " in the fight. " + (event.counterfeit ? "It was counterfeit: nothing happened." : event.text) + cost });
     }

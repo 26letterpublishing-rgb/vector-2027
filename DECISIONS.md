@@ -4812,3 +4812,11 @@ Jason: "Yes, fights next" (mid-fight item use and the Stims). Claude Code's call
 - Second-dose warning (Jason, 2026-12-06: "just the fight window"): the Use Item window shows a magenta box when the
   picked Stim was already taken this fight: "You've already taken X this fight. A second dose lowers one random
   Attribute Rating by 1, for good." The Black Market listings don't mention it.
+- Safe doses (Jason, 2026-12-06: "Lazarus and Second Wind won't trigger the attribute penalty until after 5 uses";
+  asked which dose, Jason: "The 5th"): Second Wind and Lazarus are safe 4 times; the 5th dose and every one after
+  lower one random Attribute Rating by 1, for good. Other Stims still cost from the 2nd dose in a fight.
+  - *Lazarus is taken between fights, so its doses count per play session (reset at New Session); Jason skipped
+    that question, so my suggestion stands. The 5th Lazarus in a session says so in its result; Undo gives the
+    Rating and the count back. Second Wind counts per fight.
+  - The fight window's warning shows once the next dose would cost ("You've already taken Second Wind 4 times this
+    fight..."). Lazarus is never used in the fight window, so it has no warning before the 5th*.
