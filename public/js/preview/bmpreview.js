@@ -11,7 +11,8 @@ import { sound } from "../ui/sound.js";
 import { PhysicalDiceRoller } from "../dice-roller.js";
 import { dicePoolForRating, checkTotal } from "../engine/dice.js";
 import { resultKind } from "../ui/resulttext.js";
-import { playRollReveal } from "../ui/rollreveal.js";
+import { createPlayerPopups, openModal } from "../ui/playerui.js";
+import { makeDuelFighter, skillLevel } from "../engine/rules.js";
 
 // ---------------------------------------------------------------- data ---
 // [name, honesty, price rate, what they say when the drop info comes]
@@ -186,15 +187,17 @@ function cheatChance(name) {
 }
 
 // Rotation (Jason, 2026-12-06): every 30 s of play clock, each listing has a
-// 1% chance to change into something random, +1% each check (back to 1%
-// after a change). Nothing changes while the Black Market is open.
+// chance to change into something random, starting at 1%. When it doesn't
+// change, there's a 50% chance its chance goes up 1% (Jason, 2026-12-06:
+// slower). Back to 1% after a change. Nothing changes while the Black
+// Market is open. st.checks[name] = that listing's current chance (%).
 function rotate(minutes) {
   let changed = 0;
   for (let c = 0; c < minutes * 2; c++) {
     for (let i = 0; i < st.showing.length; i++) {
       const name = st.showing[i];
-      const n = (st.checks[name] = (st.checks[name] || 0) + 1);
-      if (Math.random() * 100 >= Math.min(100, n)) continue;
+      const n = changeChance(name);
+      if (Math.random() * 100 >= n) { if (Math.random() < 0.5) st.checks[name] = Math.min(100, n + 1); continue; }
       const next = pick(ALL.filter((x) => !st.showing.includes(x.name)));
       delete st.checks[name];
       st.fresh.delete(name);
@@ -206,7 +209,7 @@ function rotate(minutes) {
   }
   return changed;
 }
-const changeChance = (name) => Math.min(100, (st.checks[name] || 0) + 1);
+function changeChance(name) { return st.checks[name] || 1; }
 
 // ---------------------------------------------------------------- render ---
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -336,59 +339,75 @@ function use(id) {
 }
 
 // Reading a dealer (Jason, 2026-12-06): fail +5% (critical +20%), success
-// −10% (critical −55%), percentage points, never below 0. A popup first
-// (what you roll and the difficulty), then the standard 3D dice and the roll
-// reveal. The preview rolls for a sample character (see the side panel).
-const READS = {
-  int: { label: "INT + Psychology", sides: dicePoolForRating(6), skill: { name: "Psychology", value: 2 } },
-  per: { label: "PER + Intuition", sides: dicePoolForRating(5), skill: { name: "Intuition", value: 3 } },
-};
+// −10% (critical −55%), percentage points, never below 0. The preview rolls
+// for a sample character (see the side panel).
+const reader = makeDuelFighter({ id: "reader", name: "Sample PC", team: "pc", rating: 3 });
+reader.attributes.INT.dice = dicePoolForRating(6);
+reader.attributes.PER.dice = dicePoolForRating(5);
+reader.skills = { ...(reader.skills || {}), Psychology: 2, Intuition: 3 };
 let roller = null;
+let pending = null; // { name, attr } while a read is being rolled
 const $ = (id) => document.getElementById(id);
 const diceRoller = () => (roller ||= new PhysicalDiceRoller({
   shell: $("diceRollShell"), stage: $("diceRollStage"), title: $("diceRollTitle"), subtitle: $("diceRollSubtitle"),
   result: $("diceRollResult"), actions: $("diceRollActions"), canvasHost: $("diceRollCanvas"),
   onRollStart: () => sound.diceRoll?.(),
 }));
+const popups = createPlayerPopups({
+  getCharacter: () => reader,
+  getRoller: diceRoller,
+  lobby: { sendCheckResult: (id, values, throws, manual) => readDone(values, manual), spendReverence: () => {} },
+});
 
-// Insight (Jason, 2026-12-06): a small button in the app's own look, not the
-// Black Market's. Only after pressing it is the difficulty revealed.
+// Insight (Jason, 2026-12-06): a small button in the app's own look. Pressing it
+// asks which read to use (the app's standard card), then opens the standard
+// check popup players get when the GM asks for a roll: the Roll and the
+// Difficulty (revealed only now), Roll for Me / Roll Manually, the 3D dice,
+// the roll reveal and the Reverence reroll, all from playerui.js.
 function insightPopup(name) {
-  if (st.reads[name] || roller?.isActive()) return;
-  const diff = st.difficulty[name];
-  const wrap = document.createElement("div");
-  wrap.className = "bp-card-wrap";
-  const opt = (key) => { const h = READS[key]; return `<button type="button" class="bp-app-btn" data-go="${key}">${esc(h.label)}<small>${h.sides.map((s) => `d${s}`).join(" ")} + ${h.skill.value}</small></button>`; };
-  wrap.innerHTML = `<div class="bp-app" role="dialog" aria-label="Insight on @${esc(name)}"><h3>Insight</h3>
-    <p>Read <b>@${esc(name)}</b> before you buy.</p>
-    <p class="bp-app-diff">Difficulty <b>${diff.total}</b> <span>(2D6 + 1D10: ${diff.dice.join(" + ")})</span></p>
-    <div class="bp-app-row">${opt("int")}${opt("per")}</div>
-    <p class="bp-app-note">Once per dealer per session.</p>
-    <button type="button" class="bp-app-cancel" data-cancel>Cancel</button></div>`;
-  wrap.querySelector("[data-cancel]").addEventListener("click", () => wrap.remove());
-  wrap.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => { wrap.remove(); rollRead(name, b.dataset.go === "per"); }));
-  document.body.append(wrap);
+  if (st.reads[name] || document.querySelector(".modal-layer, .vector-modal")) return;
+  const pickRead = (attr) => () => {
+    pending = { name, attr };
+    // The standard popup says "The GM asks for a check"; here it's the player's own Insight.
+    const relabel = () => { const k = document.querySelector(".vector-modal .eyebrow"); if (k) k.textContent = "Insight"; else setTimeout(relabel, 50); };
+    setTimeout(relabel, 350);
+    popups.onCheck({ id: `read-${name}-${Date.now()}`, attr, skill: attr === "INT" ? "Psychology" : "Intuition", dc: st.difficulty[name].total, text: `Insight: read @${name} before you buy.` });
+  };
+  const { layer, close } = openModal(`
+    <div class="confirm-card pop-in" style="--attr:#4ade80" role="dialog" aria-label="Insight">
+      <div class="kicker">Insight</div>
+      <h2>Read @${esc(name)}</h2>
+      <p>Which do you use? Once per dealer per session.</p>
+      <div class="confirm-actions">
+        <button class="menu-btn primary" data-attr="INT" type="button">INT + Psychology</button>
+        <button class="menu-btn primary" data-attr="PER" type="button">PER + Intuition</button>
+      </div>
+      <div class="confirm-actions"><button class="menu-btn" data-cancel type="button">Not now</button></div>
+    </div>`);
+  layer.addEventListener("click", (e) => { if (e.target === layer) close(); });
+  layer.querySelector("[data-cancel]").addEventListener("click", close);
+  layer.querySelectorAll("[data-attr]").forEach((b) => b.addEventListener("click", () => { sound.blip(1046); close(); pickRead(b.dataset.attr)(); }));
 }
 
-function rollRead(name, per) {
-  const how = READS[per ? "per" : "int"];
+// The check came back (3D dice or a typed total from physical dice).
+function readDone(values, manualTotal) {
+  if (!pending) return;
+  const { name, attr } = pending;
+  pending = null;
+  const skill = attr === "INT" ? "Psychology" : "Intuition";
   const diff = st.difficulty[name].total;
-  const r = diceRoller();
-  r.rollPool({
-    sides: how.sides, keepDice: true, title: `Read @${name}`, subtitle: `${how.label} · Difficulty ${diff}`,
-    onSettled: async (results) => {
-      const ct = checkTotal({ results, skill: how.skill.value });
-      const kind = resultKind(ct.total, diff);
-      try { await playRollReveal({ host: $("diceRollShell"), difficulty: diff, kept: ct.kept, skill: how.skill, mods: [], total: ct.total, kind }); }
-      finally { r.stop(); }
-      const change = { "crit-win": -55, win: -10, lose: 5, "crit-lose": 20 }[kind];
-      const what = { "crit-win": "Critical success", win: "Success", lose: "Failure", "crit-lose": "Critical failure" }[kind];
-      st.mods[name] = (st.mods[name] || 0) + change;
-      const feel = change < 0 ? "You get a better feel for them." : "They read you instead.";
-      st.reads[name] = { text: `${how.label}: ${ct.total} vs ${diff}. ${what}. ${feel}` };
-      render();
-    },
-  });
+  const total = manualTotal ?? checkTotal({ results: values, skill: skillLevel(reader, skill) }).total;
+  const kind = resultKind(total, diff);
+  const change = { "crit-win": -55, win: -10, lose: 5, "crit-lose": 20 }[kind];
+  const what = { "crit-win": "Critical success", win: "Success", lose: "Failure", "crit-lose": "Critical failure" }[kind];
+  st.mods[name] = (st.mods[name] || 0) + change;
+  const feel = change < 0 ? "You get a better feel for them." : "They read you instead.";
+  st.reads[name] = { text: `${attr} + ${skill}: ${total} vs ${diff}. ${what}. ${feel}` };
+  // Jason (2026-12-06): "After an insight, the GM gets an inbox notification of the result."
+  const li = document.createElement("li");
+  li.textContent = `${reader.name} used Insight on @${name}: ${attr} + ${skill} ${total} vs ${diff}, ${what.toLowerCase()} (cheat chance ${change > 0 ? "+" : ""}${change}%).`;
+  document.getElementById("gmInbox").prepend(li);
+  render();
 }
 
 // "This item is counterfeit!" (Jason, 2026-12-06), with its own sound.

@@ -4684,3 +4684,13 @@ Item effects show in plain letters* (the lookalike letters made long text hard t
 - Insight (Jason, 2026-12-06): "show a small button on the top right that says Insight. This button will not have
   the same look or feel as the rest of the black market. Only after that button is pressed is the difficulty
   revealed." The popup (app look) shows the difficulty and the two rolls (INT + Psychology / PER + Intuition).
+- Insight popup (Jason, 2026-12-06): "Use the standard popup that players get when the Gm requests a dice roll."
+  Insight now asks which read in the app's standard card (INT + Psychology / PER + Intuition), then opens the
+  real GM-check popup from playerui.js (Roll, Difficulty, Roll Manually / Roll for Me, 3D dice, roll reveal, the
+  result notice). Only its header is changed, to "Insight"*.
+- Slower rotation (Jason, 2026-12-06): "there is a 50% chance that the item will go up by 1%". Each listing starts at
+  1%; when it doesn't change, its chance goes up 1% only half the time. Simulated (20,000 runs): one listing lasts
+  about 8 play-clock minutes; all 8 have changed after about 15.5 minutes on average (half the time by 15, 90% by
+  20, 99% by 25); the first change comes after about 3 minutes.
+- Jason (2026-12-06): "After an insight, the GM gets an inbox notification of the result." For when it's coded; the
+  preview shows a stand-in GM inbox list in its side panel.

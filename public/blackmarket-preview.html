@@ -5,9 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#020d05" />
   <title>VECTOR · Black Market preview</title>
-  <link rel="stylesheet" href="css/blackmarket.css" />
+  <!-- The menu's styles, so Insight uses the same popups players get for a GM's check. -->
+  <link rel="stylesheet" href="css/app.css" />
   <link rel="stylesheet" href="css/dice.css" />
+  <link rel="stylesheet" href="css/rollprompt.css" />
+  <link rel="stylesheet" href="css/menu.css" />
   <link rel="stylesheet" href="css/resulttext.css" />
+  <link rel="stylesheet" href="css/celebrate.css" />
+  <link rel="stylesheet" href="css/blackmarket.css" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Press+Start+2P&family=VT323&display=swap" />
   <style>
     html, body { margin: 0; background: #020d05; min-height: 100%; }
@@ -72,10 +77,14 @@
     <p>Reading a dealer rolls for a sample character: INT 6 (d6 d6 d4 d4) + Psychology 2, or PER 5 (d6 d4 d4 d4) + Intuition 3.</p>
     <p>Drop info normally takes 1d20 play-clock minutes; here each minute is a quarter second.</p>
     <hr />
-    <p>8 listings show at once. Every 30 s of play clock each one has a 1% chance to change, +1% each time it doesn't. Nothing changes while the Black Market is open. Step away to let time pass:</p>
+    <p>8 listings show at once. Every 30 s of play clock each one has a chance to change, starting at 1%. Each time it doesn't, there's a 50% chance that chance goes up 1%. Nothing changes while the Black Market is open. Step away to let time pass:</p>
     <button type="button" data-away="1">Away 1 play-clock minute</button>
     <button type="button" data-away="5">Away 5 minutes</button>
     <button type="button" data-away="15">Away 15 minutes</button>
+    <hr />
+    <h2>GM INBOX (STAND-IN)</h2>
+    <p>After an Insight, the GM gets an inbox notification of the result.</p>
+    <ul id="gmInbox" style="margin:0;padding-left:16px;color:#c9d6cd"></ul>
     <hr />
     <button type="button" id="newSession">New session (10 new dealers online)</button>
     <button type="button" id="moreYomi">+200 Yomi</button>
