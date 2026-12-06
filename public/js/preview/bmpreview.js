@@ -1,0 +1,394 @@
+// Black Market preview (2026-12-06): dealers, weapons, gear and Stims, from
+// the Claude Sheet's Black Market tabs. Standalone: nothing in Vector uses it.
+// Rules (DECISIONS.md, "Black Market dealers"): 10 dealers online a session,
+// each item for sale has its own dealer, honesty sets price and odds, reading
+// a dealer (difficulty 2D6 + 1D10, shown first) moves their cheat chance,
+// clean deals build trust, a scam can be marked Burned, and a fake works until
+// first use, then "This item is counterfeit!".
+import { glyph } from "../engine/blackmarket.js";
+import { skullSVG } from "../ui/blackmarket.js";
+import { sound } from "../ui/sound.js";
+
+// ---------------------------------------------------------------- data ---
+// [name, honesty, price rate, what they say when the drop info comes]
+const DEALERS = [
+  ["M0TH", "Solid", 1.25, "drop is set. come alone."],
+  ["Saint Static", "Solid", 1.25, "Your parcel waits. Go with grace, child."],
+  ["quietcartographer", "Solid", 1.25, "map attached. x marks it."],
+  ["Old_Ferryman", "Solid", 1.25, "The river carries it to you. Be on the bank."],
+  ["nullsaint", "Solid", 1.25, "its there when you are"],
+  ["Paper Lantern", "Solid", 1.25, "Apologies for any delay. It is ready."],
+  ["~velvet~", "Solid", 1.25, "it's waiting for you... softly..."],
+  ["Brother Ohm", "Solid", 1.25, "Current's good, friend. Go get it."],
+  ["0bsidian", "Solid", 1.25, "Ready."],
+  ["Mx.Ledger", "Solid", 1.25, "Receipt: 1 item, paid in full, 0 refunds."],
+  ["slow_rain", "Solid", 1.25, "rain on the rooftop / a package in the shadows / go before it stops"],
+  ["Tidewater", "Solid", 1.25, "Tide's out. On time, as always."],
+  ["Archivist_9", "Solid", 1.25, "Catalog no. 0451-B, released to you."],
+  ["gentlewire", "Solid", 1.25, "You did great. Go pick it up!"],
+  ["Hollow Oak", "Solid", 1.25, "Take your time. It ain't going anywhere."],
+  ["xXQuietStormXx", "Solid", 1.25, "Drop confirmed. GG."],
+  ["Ladybug_Null", "Sketchy", 1, "omg ok it's out there!! 🐞✨ gotta run"],
+  ["Kettle", "Sketchy", 1, "Here you go, friend! Anything for a friend!"],
+  ["xXNeonViperXx", "Sketchy", 1, "this drop is INSANE. go go go"],
+  ["b4rgainbin", "Sketchy", 1, "its ther. no haggel on pickup lol"],
+  ["Mister Jangles", "Sketchy", 1, "Mister Jangles has done it again."],
+  ["sk1pjack", "Sketchy", 1, "drop set gtg gtg"],
+  ["xX_GhostHand_Xx", "Sketchy", 1, "it's... out there... somewhere..."],
+  ["PorchLight", "Sketchy", 1, "Left it out for you, hon. Did you hear about Sal?"],
+  ["ratking_ii", "Sketchy", 1, "the rats know the spot. so do you now."],
+  ["Dollface", "Sketchy", 1, "All set, hon! Don't be a stranger!"],
+  ["Static Sally", "Sketchy", 1, "Package is on site, copy? Over."],
+  ["lucky_ledger", "Sketchy", 1, "Checked the date. Not the 13th. Go."],
+  ["zer0sum", "Sketchy", 1, "Value delivered. Equation balanced."],
+  ["Velcro", "Sketchy", 1, "it's there!! did you get it?? did you?? hello??"],
+  ["Mama Glitch", "Sketchy", 1, "Go get it, and don't you dare lose it this time."],
+  ["hexbunny", "Sketchy", 1, "(\\_/) drop is ready! (='.'=)"],
+  ["Sidewalk Sam", "Sketchy", 1, "Ayy, it's out there, you didn't get it from me."],
+  ["Pocket Moon", "Sketchy", 1, "the moon is round tonight. oh, and your thing is ready."],
+  ["xXDarkSaviorXx", "Sketchy", 1, "In a world... where one package... waits."],
+  ["CHERRYBOMB", "Sketchy", 1, "IT'S READY!!! GO GO GO!!!"],
+  ["GR1N", "Crooked", 0.7, "LAST ONE LEFT. GRAB IT NOW."],
+  ["Uncle Vellum", "Crooked", 0.8, "There you go, kiddo. Where'd you say you live again?"],
+  ["xXSn1perGodXx", "Crooked", 0.7, "ez. best stock in the city. trust."],
+  ["TRUSTME_100", "Crooked", 0.7, "100% legit. Totally trustworthy. Trust me."],
+  ["Honest_Abacus", "Crooked", 0.8, "Delivered: 1.04 items at 99.7% quality."],
+  ["Bargain Prophet", "Crooked", 0.7, "Once in a lifetime, friend. Once. In. A. Lifetime."],
+  ["fastfingers", "Crooked", 0.7, "paid? good. go. now."],
+  ["~smiley~", "Crooked", 0.8, "it's all set :) have fun :)"],
+  ["legit_plug", "Crooked", 0.7, "legit drop, legit spot, legit deal."],
+  ["Cousin Ritchie", "Crooked", 0.8, "Your aunt says hi! Package is out."],
+  ["xX_DeathDealer_Xx", "Crooked", 0.7, "anyone else sells you this, they're dead."],
+  ["freeshipping", "Crooked", 0.7, "Free bonus gift included!! (bonus gift coming soon)"],
+  ["DealOfDaCentury", "Crooked", 0.7, "BUT WAIT, THERE'S MORE. The package is ready!"],
+  ["Nice_Guy_Nate", "Crooked", 0.8, "No rush at all, buddy! Really. Take care of yourself!"],
+  ["golden_handshake", "Crooked", 0.8, "Let's circle back at the drop. Synergy."],
+  ["b0nafide", "Crooked", 0.7, "✔ VERIFIED DEALER ✔ drop is ready ✔"],
+].map(([name, honesty, rate, says]) => ({ name, honesty, rate, says }));
+
+// What can go wrong: chances (%) by honesty.
+const ODDS = {
+  Solid: { clean: 95, late: 5, fake: 0, ghost: 0, snitch: 0 },
+  Sketchy: { clean: 70, late: 15, fake: 10, ghost: 5, snitch: 0 },
+  Crooked: { clean: 45, late: 15, fake: 20, ghost: 15, snitch: 5 },
+};
+const BAD = ["late", "fake", "ghost", "snitch"];
+
+const WEAPONS = [
+  ["Leash Smart Pistol", 60, "Pistol · 2d8 × PER · 6 hexes. Aim once to lock on: while you keep sight, your shots can't be Dodged."],
+  ["Bloodhound Rifle", 90, "Rifle · 2d10 × PER · 12 hexes. A hit marks the target; your shots at them curve around cover."],
+  ["Ray-9 Laser Pistol", 45, "Pistol · 2d8 × PER · 8 hexes. No ammo: 20 shots per fight. A critical hit sets them On Fire."],
+  ["Heliostat Laser Rifle", 120, "Rifle · 3d8 × PER · 18 hexes. Piercing. Sweep up to 3 targets in one beam."],
+  ["Hydra Pattern Rifle", 160, "Rifle with three modes: pulse, flamethrower and grenade launcher."],
+  ["Thunderclap Sonic Shotgun", 90, "Shotgun · 3d8 × PER up close. Staggers and pushes everyone hit; blows doors open."],
+  ["Creeper Needler", 110, "Pistol · 1d6 × PER, then the nanites add a die every 5 s, up to 6d6. Silent."],
+  ["Wallwalker", 300, "Sniper Rifle · 4d12 × PER · 25 hexes. See and shoot through walls while Aiming."],
+  ["Erasure Beam", 350, "Heavy · 6d10 × PER. 15 s charge. Anyone it takes out leaves nothing behind."],
+  ["Sunrise Launcher", 500, "Rocket Launcher · 10d12 × PER. A mini-nuke: blast 5 hexes, burns for 30 s."],
+  ["Widowmaker Mine", 40, "Mine · 8d10 × INT. Only you can see it. Anyone who steps near it sets it off."],
+  ["Hum Blade", 150, "Melee · 3d12 × STR. Cuts through doors and thin walls. Each hit in a row adds 1d12."],
+  ["Hornet Swarm", 220, "Heavy · 2d6 × PER per rocket. 3 volleys of 4 mini-rockets in a cone."],
+].map(([name, price, text]) => ({ name, price, text, kind: "weapon" }));
+
+const GEAR = [
+  ["Profile Scrambler", 5, "Randomizes your Network Profile. Your real name shows in parentheses next to the fake one. Lasts one session."],
+  ["Vector Score Inhibitor", 10, "Moves your Vector Score up or down by 10%, your choice. Single use."],
+  ["Citywide EMP", 50, "Cuts all electricity in a 5-mile radius, yours included. You can set a timer. Single use."],
+  ["QR Code Glasses", 3, "An infrared QR code on your glasses stops drones and cameras from identifying you."],
+  ["Algorithm Detector", 6, "Shows how many Network Algorithms are active in the area. Average is 25%."],
+  ["Kill Agent Alarm", 5, "Warns you if a Network Task nearby has killing someone as part of its reward."],
+  ["Burner Phone", 4, "A second phone with a blank Network Profile. Tasks done on it don't touch your Vector Score."],
+  ["Dealer Directory", 5, "Shows one dealer's true honesty. Single use."],
+  ["Ghost Key", 4, "Opens any electronic lock once, without a trace."],
+  ["Camera Loop", 4, "Loops every security camera in one building for 1 hour."],
+  ["Face Paste", 4, "A thin printed mask: facial recognition reads you as a stranger for one day."],
+  ["Voice Thief Chip", 5, "Sound exactly like anyone you've heard speak, for 10 minutes."],
+  ["Tracking Dust", 4, "Brush it on a person or vehicle. You see where they are for 24 hours."],
+  ["Signal Sniffer", 7, "Read every text sent within one block of you for one hour."],
+  ["Faraday Pouch", 2, "Anything inside can't be tracked, scanned or hacked."],
+  ["Dead Man's Switch", 2, "If you go down, a message, item or file you chose goes to whoever you picked."],
+  ["Rumor Mill", 6, "Plant a rumor: their Vector Score drops 1D10% and their Credit Score drops 50."],
+  ["Thumbprint Alteration", 6, "Change your thumbprint, or copy one from something another person touched. 1 day."],
+  ["Coupon Exploit", 6, "Your next Cart Mart order costs 85% less Karma. Once per session."],
+  ["Drone Jammer", 8, "Every enemy drone within 10 hexes loses its signal for 30 s."],
+  ["Back-Alley Stim", 12, "Gets a downed ally back up at once, in a fight, with full Core and Stability."],
+].map(([name, price, text]) => ({ name, price, text, kind: "gear" }));
+
+const STIMS = [
+  ["Second Wind", 8, "Refills all your Exertion. For the rest of the fight, each Exertion you spend also adds +2."],
+  ["Patchwork", 6, "Heals all Stability and Core. +6 threshold for the rest of the fight."],
+  ["Lazarus", 15, "Take it before a fight. The first time you go down, you get back up with full Stability and Core."],
+  ["Overclock", 7, "+5 to every roll for 30 s. Crash: −4 to every roll for 40 s."],
+  ["Redline", 7, "Damage ×1.5 for 30 s. Crash: damage ×0.5 for 60 s."],
+  ["DNRoid", 12, "Lose 1 random HTH die (never your last), gain 1 random STR die. Permanent."],
+  ["Lazarus Fusion", 12, "Every fight, the first time you go down, revive with full Stability and Core. Threshold −1 forever."],
+].map(([name, price, text]) => ({ name, price, text, kind: "stim" }));
+
+const SHELVES = { weapons: WEAPONS, gear: GEAR, stims: STIMS };
+const SHELF_NAMES = { weapons: "weapons", gear: "gear", stims: "stims" };
+
+const PLACES = ["behind the noodle stand on 9th", "locker 41, Greyline station", "under the third bench in Halfmoon Park", "the dumpster behind Pixelgrain Bakery", "rooftop vent, Saucer Street Auto", "the broken vending machine on Copper Ave", "a taped box under the overpass", "the drain grate by the laundromat"];
+const TIMES = ["tonight, 11:40 PM", "in 20 minutes", "before sunrise", "at the next shift change", "midnight sharp", "in one hour"];
+
+// 16-wide pixel art ("#" green, "R" red) for the three shelves.
+const ART = {
+  weapon: ["................", "................", "..############..", "..#############.", "..############..", "..#####.........", "..####..........", "..####..........", "..###...........", "................"],
+  gear: ["...##########...", "..#..........#..", "..#.##.##.##.#..", "..#..........#..", "..#.###..###.#..", "..#..........#..", "..#.##.##.##.#..", "..#..........#..", "...##########...", ".....#....#....."],
+  stim: ["..........##....", ".........####...", "........##.##...", ".......##.##....", "......##.##.....", ".....#RR##......", "....#RR##.......", "...#RR##........", "..####..........", ".##.............", "#..............."],
+};
+const artCache = {};
+function pixelArt(rows, px = 5) {
+  const key = rows.join("") + px;
+  if (artCache[key]) return artCache[key];
+  const cv = document.createElement("canvas");
+  cv.width = 16 * px; cv.height = rows.length * px;
+  const g = cv.getContext("2d");
+  rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== ".") { g.fillStyle = ch === "R" ? "#ff3434" : "#3ce15f"; g.fillRect(x * px, y * px, px - 1, px - 1); } }));
+  return (artCache[key] = cv.toDataURL());
+}
+
+// ---------------------------------------------------------------- state ---
+const d = (n) => 1 + Math.floor(Math.random() * n);
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const START_YOMI = 600;
+let st;
+
+function newSession(keepTrust = true) {
+  const old = st;
+  const shuffled = [...DEALERS].sort(() => Math.random() - 0.5).slice(0, 10);
+  st.online = shuffled.map((x) => x.name);
+  st.seller = {};
+  for (const list of Object.values(SHELVES)) for (const it of list) st.seller[it.name] = pick(st.online);
+  st.reads = {}; // once per dealer per session; difficulties rolled fresh
+  st.difficulty = {};
+  for (const n of st.online) { const a = d(6), b = d(6), c = d(10); st.difficulty[n] = { total: a + b + c, dice: [a, b, c] }; }
+  if (!keepTrust && old) st.mods = {};
+}
+function resetAll() {
+  st = { yomi: START_YOMI, shelf: "weapons", mods: {}, trust: {}, burned: new Set(), orders: [], stash: [], log: "", confirm: null, vector: 35 };
+  newSession(false);
+}
+const dealer = (name) => DEALERS.find((x) => x.name === name);
+const priceOf = (it) => Math.max(1, Math.round(it.price * dealer(st.seller[it.name]).rate));
+// Cheat chance (%): the honesty's odds, less trust (5 per clean deal, down to
+// half), plus or minus what reading them did. Never below 0.
+function cheatChance(name) {
+  const base = 100 - ODDS[dealer(name).honesty].clean;
+  const trust = Math.min(base / 2, 5 * (st.trust[name] || 0));
+  return Math.max(0, Math.min(100, base - trust + (st.mods[name] || 0)));
+}
+
+// ---------------------------------------------------------------- render ---
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const g = (s) => esc(glyph(s));
+const out = document.getElementById("out");
+const showHonesty = () => document.getElementById("showHonesty").checked;
+
+function dealerTag(name) {
+  const dl = dealer(name);
+  const burned = st.burned.has(name) ? ` <span class="bp-burned">${g("⚠ burned")}</span>` : "";
+  const hon = showHonesty() ? ` <span class="bp-honesty">${esc(dl.honesty)} · cheat ${Math.round(cheatChance(name))}%</span>` : "";
+  return `<span class="bp-dealer">@${esc(name)}</span>${burned}${hon}`;
+}
+
+function readBlock(name) {
+  const r = st.reads[name];
+  const diff = st.difficulty[name];
+  if (!r) return `${g("read them")} :: ${g("difficulty")} ${diff.total} <span class="bm-d">(${diff.dice[0]}+${diff.dice[1]}+${diff.dice[2]})</span>  <button type="button" class="bm-btn" data-read="${esc(name)}">[ ${g("int + psychology")} ]</button> <button type="button" class="bm-btn" data-read="${esc(name)}" data-per="1">[ ${g("per + intuition")} ]</button>`;
+  return `<span class="bp-read">${g(r.text)}</span>`;
+}
+
+function itemHTML(it) {
+  const name = st.seller[it.name];
+  const price = priceOf(it);
+  const asking = st.confirm === it.name;
+  const can = st.yomi >= price;
+  const buy = asking
+    ? `${g(`pay ¥${price}? `)}<button type="button" class="bm-btn" data-pay="${esc(it.name)}">[ ${g("yes")} ]</button> <button type="button" class="bm-btn" data-no>[ ${g("no")} ]</button>`
+    : `<button type="button" class="bm-btn" data-order="${esc(it.name)}" ${can ? "" : "disabled"}>+[ ${g("order")} ]+</button>${can ? "" : ` <span class="bm-d">${g("not enough yomi")}</span>`}`;
+  return `<div class="bm-item"><img class="bm-art" src="${pixelArt(ART[it.kind])}" alt="">
+<div>${g(it.name)}
+${g("price")} :: ¥ ${price}${price !== it.price ? ` <span class="bm-d">(${g("list")} ¥${it.price})</span>` : ""}
+${g("seller")} :: ${dealerTag(name)}
+<span class="bm-d">${esc(it.text)}</span>
+${readBlock(name)}
+${buy}</div></div>`;
+}
+
+const STATUS = { waiting: "paid :: waiting for drop info", ready: "drop set :: go get it", done: "" };
+function ordersHTML() {
+  if (!st.orders.length) return "";
+  const rows = st.orders.map((o) => {
+    const head = `${g(`[${o.item.name}]`)} ${dealerTag(o.dealer)}`;
+    if (o.stage === "waiting") return `${head}\n   ${g(STATUS.waiting)}${o.late ? "" : ""} <span class="bm-d">(${o.minutesLeft()} ${g("min")})</span>`;
+    if (o.stage === "ready") return `${head}\n   <span class="bp-say">"${esc(dealer(o.dealer).says)}"</span>\n   ${g(o.time)} :: ${g(o.place)}\n   <button type="button" class="bm-btn" data-pickup="${o.id}">[ ${g("go get it")} ]</button>`;
+    const burn = o.scam && !st.burned.has(o.dealer) ? `  <button type="button" class="bm-btn" data-burn="${esc(o.dealer)}">[ ${g("mark burned")} ]</button>` : "";
+    return `${head}\n   ${g(o.result)}${burn}`;
+  });
+  return `\n${g("> orders")}\n${rows.join("\n")}\n`;
+}
+
+function stashHTML() {
+  if (!st.stash.length) return "";
+  return `\n${g("> your stash")}\n${st.stash.map((s) => `${g(`[${s.name}]`)} ${s.dead ? `<span class="bm-d">${g("counterfeit :: useless")}</span>` : s.used ? `<span class="bm-d">${g("used")}</span>` : `<button type="button" class="bm-btn" data-use="${s.id}">[ ${g(s.kind === "weapon" ? "equip" : "use")} ]</button>`}`).join("\n")}\n`;
+}
+
+function render() {
+  if (!st.booted) return;
+  const tabs = Object.keys(SHELVES).map((k) => `<button type="button" class="bm-btn bp-tab${st.shelf === k ? " on" : ""}" data-shelf="${k}">[ ${g(SHELF_NAMES[k])} ]</button>`).join("");
+  out.innerHTML = `${g("> listing available transactions...")}
+¥${g("omi")} :: ${st.yomi}    <span class="bm-d">${g("vector score")} :: ${st.vector}%</span>
+${st.log ? `${g(st.log)}\n` : ""}<span class="bp-tabs">${tabs}</span>${ordersHTML()}${stashHTML()}
+${SHELVES[st.shelf].map(itemHTML).join("")}`;
+}
+
+// ---------------------------------------------------------------- actions ---
+let nextId = 1;
+const TELL_MS = 250; // one play-clock minute in this preview
+
+function rollOutcome(name) {
+  const forced = document.getElementById("force").value;
+  if (forced) return forced;
+  if (Math.random() * 100 >= cheatChance(name)) return "clean";
+  const odds = ODDS[dealer(name).honesty];
+  const weights = BAD.map((k) => odds[k]);
+  let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < BAD.length; i++) { if ((r -= weights[i]) < 0) return BAD[i]; }
+  return "late";
+}
+
+function order(itName) {
+  const it = Object.values(SHELVES).flat().find((x) => x.name === itName);
+  const name = st.seller[it.name];
+  const price = priceOf(it);
+  if (st.yomi < price) return;
+  st.yomi -= price;
+  const outcome = rollOutcome(name);
+  const minutes = d(20) + (outcome === "late" ? d(20) + d(20) : 0);
+  const o = { id: nextId++, item: it, dealer: name, outcome, stage: "waiting", tellAt: Date.now() + minutes * TELL_MS, time: pick(TIMES), place: pick(PLACES) };
+  o.minutesLeft = () => Math.max(0, Math.ceil((o.tellAt - Date.now()) / TELL_MS));
+  st.orders.unshift(o);
+  st.confirm = null;
+  st.log = `paid ¥${price} to @${name}.`;
+  sound.blip?.(520);
+}
+
+function pickup(id) {
+  const o = st.orders.find((x) => x.id === id);
+  if (!o || o.stage !== "ready") return;
+  o.stage = "done";
+  if (o.outcome === "ghost") { o.result = "nobody shows. the drop spot is empty. the yomi is gone."; o.scam = true; sound.skullDone?.(); return; }
+  st.stash.unshift({ id: nextId++, name: o.item.name, kind: o.item.kind, fake: o.outcome === "fake" });
+  if (o.outcome === "snitch") {
+    const drop = d(4);
+    st.vector = Math.max(0, st.vector - drop);
+    o.result = `you got it. then someone talked: vector score −${drop}%.`;
+    o.scam = true;
+    sound.skullDone?.();
+    return;
+  }
+  // A fake looks like a clean deal until it's used. Trust only grows from deals that really were clean.
+  if (o.outcome === "clean" || o.outcome === "late") st.trust[o.dealer] = (st.trust[o.dealer] || 0) + 1;
+  o.result = o.outcome === "late" ? "it came late, but it's yours." : "picked up. it's yours.";
+  if (o.outcome === "fake") o.scamLater = true;
+  sound.blip?.(880);
+}
+
+function use(id) {
+  const s = st.stash.find((x) => x.id === id);
+  if (!s || s.used || s.dead) return;
+  if (s.fake) {
+    s.dead = true;
+    const o = st.orders.find((x) => x.item.name === s.name && x.scamLater);
+    if (o) { o.scam = true; o.scamLater = false; o.result = "it was a fake."; }
+    counterfeitCard(s.name);
+    return;
+  }
+  if (s.kind !== "weapon") s.used = true;
+  st.log = s.kind === "weapon" ? `${s.name} equipped. it works.` : `${s.name} works as promised.`;
+  sound.blip?.(990);
+}
+
+// Reading a dealer (Jason, 2026-12-06): fail +5% (critical +20%), success
+// −10% (critical −55%), percentage points, never below 0. The preview rolls
+// the keep-two of a 3d10 pool for the player.
+function read(name, per) {
+  if (st.reads[name]) return;
+  const diff = st.difficulty[name].total;
+  const dice = [d(10), d(10), d(10)].sort((a, b) => b - a);
+  const total = dice[0] + dice[1];
+  let change, what;
+  if (total >= diff * 2) { change = -55; what = "critical success"; }
+  else if (total >= diff) { change = -10; what = "success"; }
+  else if (total <= diff / 2) { change = 20; what = "critical failure"; }
+  else { change = 5; what = "failure"; }
+  st.mods[name] = (st.mods[name] || 0) + change;
+  const feel = change < 0 ? "you get a better feel for them." : "they read you instead.";
+  st.reads[name] = { text: `${per ? "per + intuition" : "int + psychology"} :: ${total} vs ${diff} :: ${what}. ${feel}` };
+  sound.blip?.(change < 0 ? 760 : 300);
+}
+
+// "This item is counterfeit!" (Jason, 2026-12-06), with its own sound.
+function counterfeitCard(name) {
+  counterfeitSound();
+  const wrap = document.createElement("div");
+  wrap.className = "bp-card-wrap";
+  wrap.innerHTML = `<div class="bp-card" role="alertdialog" aria-label="This item is counterfeit!">${skullSVG()}<h3>${g("this item is counterfeit!")}</h3><p>${esc(name)} ${g("is a fake. it doesn't work.")}</p><button type="button">${g("ok")}</button></div>`;
+  wrap.querySelector("button").addEventListener("click", () => { wrap.remove(); render(); });
+  document.body.append(wrap);
+}
+function counterfeitSound() {
+  // A falling, buzzing "wah-wah" with a crunch: nothing like the other Black Market sounds.
+  sound.uiTone?.(440, 0.22, 0.12, "sawtooth", 330);
+  setTimeout(() => sound.uiTone?.(330, 0.22, 0.12, "sawtooth", 247), 230);
+  setTimeout(() => sound.uiTone?.(247, 0.6, 0.14, "sawtooth", 98), 460);
+  setTimeout(() => sound.uiTone?.(80, 0.5, 0.1, "square", 40), 470);
+}
+
+// ---------------------------------------------------------------- boot ---
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function boot() {
+  const lines = [];
+  const show = (extra = "") => { out.innerHTML = lines.join("\n") + extra; };
+  for (const text of [glyph("░▒▓ secure link :: established ▓▒░"), glyph("routing through 9 relays"), glyph("decrypting ledger [========] ok")]) {
+    let shown = "";
+    for (const ch of text) { shown += ch; show(`${lines.length ? "\n" : ""}${esc(shown)}<span class="bm-cur"></span>`); if (ch.trim()) sound.terminalTink?.(); await sleep(12); }
+    lines.push(esc(text));
+  }
+  lines.push(`<span class="bm-skullrow">${skullSVG().replace("<svg", '<svg width="120"')}</span>`);
+  lines.push(g("no names. no refunds. no karma."), "", `${g("access available transactions y/n?")}  <button class="bm-yes" type="button" data-yes aria-label="Yes, show the transactions">Υ</button>`);
+  show();
+  sound.skullDone?.();
+}
+
+out.addEventListener("click", (e) => {
+  const t = e.target.closest("button");
+  if (!t) return;
+  sound.unlock?.();
+  if (t.matches("[data-yes]")) { st.booted = true; sound.blip?.(660); }
+  else if (t.dataset.shelf) { st.shelf = t.dataset.shelf; st.confirm = null; sound.uiTick?.(); }
+  else if (t.dataset.order) { st.confirm = t.dataset.order; st.log = ""; }
+  else if (t.matches("[data-no]")) st.confirm = null;
+  else if (t.dataset.pay) order(t.dataset.pay);
+  else if (t.dataset.read) read(t.dataset.read, Boolean(t.dataset.per));
+  else if (t.dataset.pickup) pickup(Number(t.dataset.pickup));
+  else if (t.dataset.use) { use(Number(t.dataset.use)); }
+  else if (t.dataset.burn) { st.burned.add(t.dataset.burn); st.log = `@${t.dataset.burn} marked burned. the party sees a warning by that name.`; }
+  render();
+});
+document.getElementById("showHonesty").addEventListener("change", render);
+document.getElementById("newSession").addEventListener("click", () => { newSession(); st.log = "new session. 10 dealers online."; st.confirm = null; render(); });
+document.getElementById("moreYomi").addEventListener("click", () => { st.yomi += 200; render(); });
+document.getElementById("reset").addEventListener("click", () => { resetAll(); boot(); });
+document.addEventListener("pointerdown", () => sound.unlock?.(), { once: true });
+
+// Drop info arrives when its play-clock minutes run out.
+setInterval(() => {
+  let changed = false;
+  for (const o of st.orders) if (o.stage === "waiting" && Date.now() >= o.tellAt) { o.stage = "ready"; changed = true; sound.terminalTink?.(); }
+  if (changed || st.orders.some((o) => o.stage === "waiting")) render();
+}, 250);
+
+resetAll();
+boot();
+window.bmPreview = { get state() { return st; }, cheatChance };

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#020d05" />
+  <title>VECTOR · Black Market preview</title>
+  <link rel="stylesheet" href="css/blackmarket.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&display=swap" />
+  <style>
+    html, body { margin: 0; background: #020d05; min-height: 100%; }
+    body { display: flex; min-height: 100vh; font-family: system-ui, sans-serif; }
+    .bp-term { flex: 1; min-width: 0; position: relative; color: #3ce15f; font-family: "VT323", "Courier New", monospace; }
+    .bp-term .bm-screen { min-height: 100vh; }
+    .bp-panel { width: 270px; flex: none; background: #0b100e; color: #c9d6cd; border-left: 1px solid #1c5a2b; padding: 14px; box-sizing: border-box; font-size: 13px; position: sticky; top: 0; height: 100vh; overflow-y: auto; z-index: 5; }
+    .bp-panel h2 { font-size: 14px; margin: 0 0 6px; color: #3ce15f; letter-spacing: .05em; }
+    .bp-panel p { margin: 4px 0 10px; color: #8ea597; line-height: 1.35; }
+    .bp-panel label { display: block; margin: 8px 0; }
+    .bp-panel select, .bp-panel button { font: inherit; margin-top: 4px; background: #12221a; color: #c9d6cd; border: 1px solid #2c6a3d; border-radius: 6px; padding: 5px 8px; cursor: pointer; }
+    .bp-panel button { display: block; width: 100%; margin-top: 6px; }
+    .bp-panel hr { border: 0; border-top: 1px solid #1c3a26; margin: 12px 0; }
+    @media (max-width: 760px) { body { flex-direction: column-reverse; } .bp-panel { width: auto; height: auto; position: static; border-left: 0; border-bottom: 1px solid #1c5a2b; } }
+    .bp-tabs { display: flex; gap: 14px; flex-wrap: wrap; margin: 6px 0 10px; }
+    .bp-tab.on { text-decoration: none; background: #3ce15f; color: #031a0a; padding: 0 .3em; }
+    .bm-item { position: relative; }
+    .bp-dealer { color: #8ff0a4; }
+    .bp-burned { color: #ff3434; }
+    .bp-honesty { color: #031a0a; background: #22963e; padding: 0 .25em; font-size: .85em; }
+    .bp-read { border-left: 2px solid #22963e; padding-left: 8px; margin-top: 4px; }
+    .bp-say { color: #8ff0a4; font-style: italic; }
+    .bp-card-wrap { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; background: rgba(0,0,0,.6); animation: bmIn .2s steps(3) both; }
+    .bp-card { width: min(340px, 86vw); background: #031a0a; border: 3px solid #3ce15f; box-shadow: 0 0 40px rgba(60,225,95,.35); padding: 18px; text-align: center; font-family: "VT323", monospace; color: #3ce15f; animation: bpShake .5s steps(6) both; }
+    .bp-card h3 { font-size: 30px; margin: 10px 0 6px; letter-spacing: .04em; }
+    .bp-card p { font-size: 19px; margin: 6px 0 12px; }
+    .bp-card svg { width: 96px; height: auto; }
+    .bp-card button { font: inherit; font-size: 22px; color: #031a0a; background: #3ce15f; border: 0; padding: 4px 18px; cursor: pointer; }
+    @keyframes bpShake { 0% { transform: scale(1.6) rotate(-4deg); opacity: 0 } 30% { transform: scale(.95) rotate(2deg); opacity: 1 } 50% { transform: translateX(-8px) } 70% { transform: translateX(6px) } 100% { transform: none } }
+  </style>
+</head>
+<body>
+  <main class="bp-term"><div class="bm-screen"><pre class="bm-out" id="out"></pre></div></main>
+  <aside class="bp-panel" aria-label="Preview controls">
+    <h2>BLACK MARKET PREVIEW</h2>
+    <p>Not part of Vector yet. Explore Features rules: everything is visible for testing. In a real game the honesty is hidden and the GM can change any outcome.</p>
+    <label><input type="checkbox" id="showHonesty" checked /> Show each dealer's honesty</label>
+    <label>Next order's outcome<br />
+      <select id="force">
+        <option value="">Rolled (normal odds)</option>
+        <option value="clean">Clean deal</option>
+        <option value="late">Late</option>
+        <option value="fake">Fake</option>
+        <option value="ghost">Ghost</option>
+        <option value="snitch">Snitch</option>
+      </select>
+    </label>
+    <p>Drop info normally takes 1d20 play-clock minutes; here each minute is a quarter second.</p>
+    <hr />
+    <button type="button" id="newSession">New session (10 new dealers online)</button>
+    <button type="button" id="moreYomi">+200 Yomi</button>
+    <button type="button" id="reset">↺ Reset everything</button>
+  </aside>
+  <script type="module" src="js/preview/bmpreview.js"></script>
+</body>
+</html>

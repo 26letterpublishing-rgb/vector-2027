@@ -4662,3 +4662,12 @@ can be used on a character the same hex as you that is down, and brings them to 
     2 / 3 / 2 s and 3 charges approved.
   - DNRoid (Jason: "yes you can take it if you have 1 HTH die left"): HTH never drops below 1 die ("if you can"),
     but you still gain the STR die*.
+
+## 2026-12-06: Black Market preview (standalone, not in Vector)
+Jason: "Build a preview". `public/blackmarket-preview.html` + `js/preview/bmpreview.js`: the green terminal with
+Weapons / Gear / Stims shelves (from the sheet), 10 of the 52 dealers online per session, one dealer per item, prices
+by honesty, Read Them (difficulty 2D6 + 1D10 shown first; the preview rolls 3d10 keep two for the player*), trust
+from clean deals, Burned warnings, drop info after 1d20 play-clock minutes (a quarter second each here*), Ghost /
+Snitch / Late / Fake outcomes, and the "This item is counterfeit!" card with its own falling buzz* on first use.
+Explore-style controls: show honesty, force the next outcome, new session, +200 Yomi, reset.
+Item effects show in plain letters* (the lookalike letters made long text hard to read); names stay in glyphs.
