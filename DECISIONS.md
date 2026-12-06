@@ -4561,3 +4561,14 @@ Foresight, Weighted Dice) and asked for a review.
     Hard to Read's Network part is GM roleplay.
 - Agent of Chaos (Jason, 2026-12-06): "+8 cap, works outside of fights." +1 on Skill checks per 20% Vector Score,
   at most +8 (160%), outside fights only.
+
+## 2026-12-06: Black Market dealers (design draft, nothing coded)
+Jason: the next Class is the Black Courier, focused on the Black Market and Cart Mart more than other Classes
+("Create stuff like 'Cart Mart Prime is free' as an early common ability"). "We haven't created a black market
+system with bad dealers yet, so let's do that first."
+- My draft is on the Claude Sheet's "Black Market Dealers" tab:
+  - 6 dealers with hidden honesty (Solid / Sketchy / Crooked); crooks are cheaper.
+  - Scams: Late, Fake, Ghost, Setup, Snitch, rolled when you pay. The GM sees and can override.
+  - 3 dealers online per session; "Read them" check (Psychology or Intuition vs 12).
+  - Trust builds with clean deals; dealers can be marked Burned.
+- Open: sheet Questions 47-54. Wait for approval before coding (the dealers come before the Black Courier Abilities).
