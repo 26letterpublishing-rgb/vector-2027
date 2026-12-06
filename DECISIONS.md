@@ -4713,3 +4713,16 @@ Item effects show in plain letters* (the lookalike letters made long text hard t
 - Jason (2026-12-06): "Instead of this showing on a result, have the "label" just be 3 question marks." The
   "PER + Intuition: 10 vs 11. Failure..." line is gone. A failed Insight shows "???" where the honesty label goes
   (with the same white flash); a success shows the honesty label. Either way the Insight button goes away.
+
+## 2026-12-06: Using single-use items (plan, not coded)
+Jason: "I think the GM should get a non-intrusive popup that says when a player uses an item." Nothing in Vector
+uses items yet (they only sit in Equipment). Proposed* (waiting on Jason):
+- A Use button on each usable item in the Equipment tab, with a quick "Use X? It's gone after this." confirm.
+- Three kinds: automatic (the app applies it: Patchwork, Second Wind, Inhibitor up/down, Coupon Exploit, Overclock /
+  Redline timers), roleplay (the item is used up and the GM handles the rest: Ghost Key, Camera Loop, Citywide EMP),
+  and targeted (pick who: Back-Alley Stim, Defibrillator, Tracking Dust, Rumor Mill).
+- In a fight it's an action with its own Prep / Exec / Recovery (Stims 1 s, First Aid Kit 1.5 / 4 / 1.5).
+- Items that last (Profile Scrambler, Burner Phone) show "active" with the time left.
+- A fake shows "This item is counterfeit!" on first use, and the GM's notice says so.
+- The GM's notice: a small card in a corner that slides in for a few seconds, no dimming, no blocking, nothing to
+  click away; also kept in the Inbox as already read.
