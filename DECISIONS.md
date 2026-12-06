@@ -4656,3 +4656,9 @@ can be used on a character the same hex as you that is down, and brings them to 
 - On the sheet's "Cart Mart Medical" tab. My suggestions*: First Aid Kit 25 Karma, 1 Minute delivery, single use,
   Bag; Defibrillator 120 Karma, 20 Minutes, 2 / 3 / 2 s, 3 charges that recharge on rest, Bag.
 - Open: Q76-77 (First Aid Kit on allies too? prices and Defibrillator timing).
+- Q73-77 (Jason, 2026-12-06: "All other i agree with defaults"):
+  - Second Wind's +2 per Exertion lasts the rest of that fight. Lazarus Fusion works every fight, the first time you
+    go down. The First Aid Kit works on yourself or an ally on your hex. Medical prices, delivery, Defibrillator
+    2 / 3 / 2 s and 3 charges approved.
+  - DNRoid (Jason: "yes you can take it if you have 1 HTH die left"): HTH never drops below 1 die ("if you can"),
+    but you still gain the STR die*.
