@@ -14,9 +14,12 @@ const SPIN = "assets/drones/scout-drone-top-down-spinning-64.png";
 const SPIN_ISO = "assets/drones/scout-drone-isometric-spinning-64.png";
 const ISO_NOSE = 225;       // the isometric picture's nose points down-left
 const ALTITUDE = 22;        // how far above the ground they fly, in screen px
-const FLAVOR_EVERY = 8000;  // a new spot about every 8 s (Jason)
+// Flavor moves (Jason): about every 8 s of COMBAT time, like their own Move actions alongside
+// everyone else's. They only drift while the combat clock (the ATB) runs; when the fight waits, they hover.
+const FLAVOR_EVERY = 8;     // combat seconds
+const ctime = () => combat.state.time || 0;
 
-const opts = { count: 4, size: 16, setting: "observe", timer: 20 };
+const opts = { count: 4, size: 28, setting: "observe", timer: 20 };
 const drones = [];
 let entered = false, enteredAt = 0;
 
@@ -74,8 +77,9 @@ function sizeDrone(d) {
   d.shadow.setAttribute("rx", (s * 0.38).toFixed(1)); d.shadow.setAttribute("ry", (s * 0.38).toFixed(1));
 }
 
-function flyTo(d, to, now, ms) {
-  d.move = { from: { x: d.x, y: d.y }, to, t0: now, ms };
+// onClock: the move runs on combat time (stops when the clock stops); otherwise on real time.
+function flyTo(d, to, now, ms, onClock = false) {
+  d.move = { from: { x: d.x, y: d.y }, to, t0: onClock ? ctime() : now, ms, onClock };
   if (Math.hypot(to.x - d.x, to.y - d.y) > 2) d.goalHeading = Math.atan2(to.y - d.y, to.x - d.x) * 180 / Math.PI + 90;
 }
 
@@ -85,7 +89,7 @@ function rebuild() {
   while (drones.length < opts.count) {
     const d = makeDrone(drones.length);
     drones.push(d);
-    if (entered) { const s = spotAbove(); d.x = s.x; d.y = s.y - 400; d.visible = true; flyTo(d, spotAbove(), now, 1600); d.nextFlavor = now + rand(6000, 10000); }
+    if (entered) { const s = spotAbove(); d.x = s.x; d.y = s.y - 400; d.visible = true; flyTo(d, spotAbove(), now, 1600); d.nextFlavor = ctime() + rand(2, FLAVOR_EVERY); }
   }
   scheduleShots();
 }
@@ -104,7 +108,7 @@ function flyIn() {
     const s = spotAbove();
     d.x = s.x + rand(-30, 30); d.y = s.y - 420; d.visible = true;
     flyTo(d, s, enteredAt + d.i * 120, 1700);
-    d.nextFlavor = enteredAt + 1800 + rand(2000, FLAVOR_EVERY);
+    d.nextFlavor = ctime() + rand(2, FLAVOR_EVERY);
   }
   scheduleShots();
   playEntryBuzz();
@@ -139,6 +143,8 @@ function playEntryBuzz() {
   }
   for (const o of [...oscs, lfo]) { o.start(t0); o.stop(end + 0.05); }
 }
+
+const progress = (m, now) => Math.min(1, Math.max(0, m.onClock ? ((ctime() - m.t0) * 1000) / m.ms : (now - m.t0) / m.ms));
 
 // Where a Drone is drawn (it flies ALTITUDE px above its ground spot).
 const airPos = (d) => ({ x: d.x, y: d.y - ALTITUDE / squash() });
@@ -189,7 +195,7 @@ function shieldBlock() {
   const block = { x: sh.pos.x + (dx / len) * 16, y: sh.pos.y + (dy / len) * 16 + ALTITUDE / squash() - 10 };
   flyTo(d, block, now, 320);
   d.busyUntil = now + 1600;
-  d.nextFlavor = now + 1700;
+  d.nextFlavor = Math.max(d.nextFlavor, ctime() + 1.7);
   setTimeout(() => {
     const at = airPos(d);
     tracer({ x: foe.pos.x, y: foe.pos.y - 10 }, at);
@@ -207,22 +213,24 @@ function frame(now) {
     d.shadow.style.display = d.visible ? "" : "none";
     if (!d.visible) continue;
     if (d.move) {
-      const t = Math.min(1, Math.max(0, (now - d.move.t0) / d.move.ms));
+      const t = progress(d.move, now);
       const k = ease(t);
       d.x = d.move.from.x + (d.move.to.x - d.move.from.x) * k;
       d.y = d.move.from.y + (d.move.to.y - d.move.from.y) * k;
       if (t >= 1) d.move = null;
     }
-    if (entered && !combat.state.paused && now >= d.nextFlavor && !d.move && now >= d.busyUntil) {
-      flyTo(d, spotAbove(), now, rand(1400, 2200));
-      d.nextFlavor = now + rand(FLAVOR_EVERY - 1500, FLAVOR_EVERY + 1500);
+    if (entered && run && ctime() >= d.nextFlavor && !d.move && now >= d.busyUntil) {
+      flyTo(d, spotAbove(), now, rand(1400, 2200), true);
+      d.nextFlavor = ctime() + rand(FLAVOR_EVERY - 1.5, FLAVOR_EVERY + 1.5);
     }
     if (entered && opts.setting === "offense" && run && combat.state.time >= d.nextShot) { shoot(d, now); d.nextShot += opts.timer; }
     const diff = ((d.goalHeading - d.heading) % 360 + 540) % 360 - 180;
     d.heading += Math.sign(diff) * Math.min(Math.abs(diff), 360 * 0.016 * 1.5);
-    const busy = Boolean(d.move) || now < d.busyUntil;
+    // A move on the combat clock that's frozen (the fight is waiting) counts as hovering.
+    const busy = (Boolean(d.move) && !(d.move.onClock && d.move.lastT === ctime())) || now < d.busyUntil;
+    if (d.move) d.move.lastT = ctime();
     // Banking: moving, turning or acting swings the view toward the isometric angle.
-    const speed = d.move ? Math.sin(Math.PI * Math.min(1, Math.max(0, (now - d.move.t0) / d.move.ms))) : 0;
+    const speed = d.move && busy ? Math.sin(Math.PI * progress(d.move, now)) : 0;
     const goal = Math.max(speed, now < d.busyUntil ? 0.8 : 0, Math.min(1, Math.abs(diff) / 60));
     d.bank += (goal - d.bank) * 0.08;
     d.img.setAttribute("opacity", (1 - d.bank).toFixed(3));
@@ -256,7 +264,7 @@ function wire() {
       for (const o of document.querySelectorAll("[data-setting]")) o.classList.toggle("on", o === b);
       const now = performance.now();
       scheduleShots();
-      if (entered) for (const d of drones) { flyTo(d, spotAbove(), now + d.i * 90, 900); d.nextFlavor = now + rand(3000, FLAVOR_EVERY); }
+      if (entered) for (const d of drones) { flyTo(d, spotAbove(), now + d.i * 90, 900); d.nextFlavor = ctime() + rand(2, FLAVOR_EVERY); }
       status();
     });
   }

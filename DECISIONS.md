@@ -4503,3 +4503,7 @@ Jason: "I'd like to focus on the Drone Sheppard class right now."
   the top-down picture while hovering, blending to the isometric one as a Drone moves, turns or acts, with a slight
   squash and roll. My calls*: a ground shadow under each Drone; Drone shots run on combat time (they wait while the fight
   waits); flavor drifting stops while the GM pauses.
+- Drone preview, Jason's feedback (2026-12-06): "I like the 28 px size" (now the size; the slider goes to 40).
+  "They should move only as the ATB is active, like they are performing their own move actions alongside the others":
+  flavor moves now run on the combat clock, about every 8 s of combat time each, and stop mid-air (hovering, half
+  see-through) whenever the clock stops.
