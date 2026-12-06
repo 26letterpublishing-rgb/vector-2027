@@ -4834,3 +4834,17 @@ Jason: "Yes, fights next" (mid-fight item use and the Stims). Claude Code's call
   upgraded types"): the fight sheet and the menu's sheet draw each Attribute die at the size it's rolled (a d10 with
   Mastery shows as a d12). XP upgrades still work on the die underneath; with XP to spend, the button's tip says
   "Upgrade d8 to d10: 10 XP (Mastery: rolls as a d10)". The Rating doesn't change (Mastery never did).
+
+## 2026-12-06: Quick NPC (preview only, not in Vector)
+Jason's old note: "easier npc add for gm · lvl default based on milestone · random name/color/icon chosen but can
+be customized". Preview: `public/npcadd-preview.html` + `js/preview/npcadd.js` (standalone). Claude Code's calls *.
+- One quick card in two places: "＋ Quick NPC" on the Encounter tab, and "＋ New NPC" in the fight's + Fighter
+  panel (then tap a hex for each one).
+- It opens filled in: a random name (first + last, not one already in the fight*), a random color (one nobody in
+  the fight has, if possible*), a random icon (any, Xithx included). A 🎲 rerolls each; 🔀 rerolls all three; the
+  name can be typed and the color and icon picked by hand.
+- Level = the NPC's Rating (every Attribute). Default*: Level 2 + Milestones (up to 16); Skills 1 + Milestones ÷ 2
+  (up to 6). Either can be changed; "Back to the Milestone level" undoes a change.
+- How many (1-12, numbered "Name 1, Name 2..."), and "Also save to the NPC list" (off by default: a one-off*).
+- Shows the same stats line as the NPC editor (dice, decision time, Punch, Threshold).
+- Open: Q78-81 (the Level formula, saving by default, Race on the card, where the names come from).
