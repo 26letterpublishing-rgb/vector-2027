@@ -4634,3 +4634,12 @@ Glasses 3, Algorithm Detector 6, Kill Agent Alarm 5) and asked for more on a sep
   Switch, Rumor Mill, Clean Slate, Coupon Exploit, Drone Jammer, Back-Alley Stim (2-15 Yomi).
 - Open: Q64-68 (new items fit? Profile Scrambler length; Inhibitor direction and points; EMP hits the party too?;
   items sold by dealers so they can be fakes).
+- Jason's edits (2026-12-06): Fake Detector and Clean Slate cut; Thumbprint Alteration added (6 Yomi, 1 day); Camera
+  Loop 1 hour, 4 Yomi; Coupon Exploit 85% off, once per session; Rumor Mill also drops their Credit Score by 50;
+  Dead Man's Switch can send an item too; Back-Alley Stim revives with full Core and Stability.
+  Kill Agent Alarm needs a new GM button: the player hears 3 pulsing beeps and sees a red flashing light.
+- Q64-68: Jason edited the list without answering, so my suggestions stand (silence means yes).
+- Stims (Jason, 2026-12-06; from the 12-01 note "Drugs, called something else (like Stims or DNA Enhancers)"):
+  Exertion refill, instant heal, auto-revive, roll bonus then penalty, damage boost then penalty. Drafted*: Second
+  Wind 8, Patchwork 6, Lazarus 15, Overclock 7 (+4 all rolls 30 s, then -4 for 60 s), Redline 7 (damage x1.5 30 s,
+  then x0.5 60 s). Open: Q69-72 (name, permanent cost, heal size, alarm colour).
