@@ -4522,3 +4522,6 @@ Jason: "I'd like to focus on the Drone Sheppard class right now."
   GM's own button also clears the Drones.
 - Drone preview (Jason, 2026-12-06): the two pictures overlapping during the fly-in "look like drones have 8 propellers".
   Now only one picture shows at a time: it swaps to the isometric one past half bank and back below a third (no blending).
+- Drone preview approved (Jason, 2026-12-06): "Change size to 26px. I think we are good now." Drones are 26 px on the
+  combat map. The preview (drone-preview.html + js/preview/drones.js) is the approved look for when the Drone Shepherd
+  is built into Vector; Class Abilities themselves are still not coded.

@@ -19,7 +19,7 @@ const ALTITUDE = 22;        // how far above the ground they fly, in screen px
 // Jason, later: "still move too often", so it's now about every 20 s (the panel's "Move every" slider).
 const ctime = () => combat.state.time || 0;
 
-const opts = { count: 6, size: 28, setting: "observe", timer: 20, moveEvery: 20 };
+const opts = { count: 6, size: 26, setting: "observe", timer: 20, moveEvery: 20 };
 const drones = [];
 let entered = false, wave = 0, lastAction = null;
 
