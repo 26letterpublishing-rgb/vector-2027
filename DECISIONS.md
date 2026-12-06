@@ -4700,3 +4700,7 @@ Item effects show in plain letters* (the lookalike letters made long text hard t
   keeps showing their current cheat chance. The preview's Explore switch (off by default) still shows every label.
 - Jason (2026-12-06): "actually I changed my mind. Just get rid of that OK box." After an Insight there's no result
   card: the dice reveal (SUCCESS! / FAILURE) closes and the label flashes right away on a success.
+- Glitch text (Jason, 2026-12-06): "the glitchy text is just a bit too hard to read. Fix this so that text is more
+  random instead of simply replacing characters." In the preview each letter has about a 1-in-5 chance to become a
+  lookalike and a few go dim; the pick is seeded by the text so it doesn't jitter on redraws*. The boot lines stay
+  fully scrambled*. The live Black Market terminal (ui/blackmarket.js) still uses the old style until this is built in.

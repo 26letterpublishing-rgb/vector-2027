@@ -213,7 +213,23 @@ function changeChance(name) { return st.checks[name] || 1; }
 
 // ---------------------------------------------------------------- render ---
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
-const g = (s) => esc(glyph(s));
+// Glitch text (Jason, 2026-12-06: the all-lookalike letters were too hard to
+// read; "more random instead of simply replacing characters"). Each letter
+// has about a 1-in-5 chance to become a lookalike, and a few go dim. The
+// pick is seeded by the text, so the same words glitch the same way on every
+// redraw instead of jittering.
+function glitch(s) {
+  let seed = [...String(s)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
+  return [...String(s).toUpperCase()].map((ch) => {
+    if (!/[A-Z]/.test(ch)) return esc(ch);
+    const r = rnd();
+    if (r < 0.2) return esc(glyph(ch));
+    if (r < 0.26) return `<span class="bm-d">${esc(ch)}</span>`;
+    return ch;
+  }).join("");
+}
+const g = (s) => glitch(s);
 const out = document.getElementById("out");
 const showHonesty = () => document.getElementById("showHonesty").checked;
 
@@ -443,6 +459,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function boot() {
   const lines = [];
   const show = (extra = "") => { out.innerHTML = lines.join("\n") + extra; };
+  // The boot lines stay fully scrambled: nobody needs to read them.
   for (const text of [glyph("░▒▓ secure link :: established ▓▒░"), glyph("routing through 9 relays"), glyph("decrypting ledger [========] ok")]) {
     let shown = "";
     for (const ch of text) { shown += ch; show(`${lines.length ? "\n" : ""}${esc(shown)}<span class="bm-cur"></span>`); if (ch.trim()) sound.terminalTink?.(); await sleep(12); }
