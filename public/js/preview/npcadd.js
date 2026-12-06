@@ -7,7 +7,8 @@
 //   from the Milestones reached. Each has a 🎲 to reroll, and any can be typed
 //   or picked by hand.
 // - Level = the NPC's Rating (every Attribute). Every Skill follows it.
-//   Defaults*: Level 2 + Milestones (up to 16), Skills 1 + Milestones ÷ 2 (up to 6).
+//   Defaults (Jason, 2026-12-06): Level +1 every 5 Milestones (from Level 2*, up to 16);
+//   Skills +1 every 15 Milestones, the first at 10 (from 1, up to 6): 10, 25, 40, 55...
 // - "Also save to the NPC list" keeps it for later; off, it's a one-off*.
 import { SPRITES } from "../ui/sprites.js";
 import { spriteHTML } from "../ui/sheetview.js";
@@ -21,8 +22,8 @@ const LAST = ["Vance", "Okafor", "Reyes", "Kim", "Novak", "Strand", "Mercer", "A
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
-const levelFor = (ms) => Math.min(16, 2 + ms);
-const skillFor = (ms) => Math.min(6, 1 + Math.floor(ms / 2));
+const levelFor = (ms) => Math.min(16, 2 + Math.floor(ms / 5));
+const skillFor = (ms) => Math.min(6, ms < 10 ? 1 : 2 + Math.floor((ms - 10) / 15));
 
 let st;
 function fresh() {
@@ -183,7 +184,7 @@ function onCard(where, el, ev) {
 document.addEventListener("click", (ev) => {
   const el = ev.target.closest("button, a, [data-hex], input[type=checkbox]");
   if (!el) return;
-  if (el.dataset.ms) { st.ms = Math.max(0, Math.min(15, st.ms + Number(el.dataset.ms))); for (const w of ["enc", "fight"]) { const k = st.cards[w]; if (k && !k.levelSet) { k.level = levelFor(st.ms); k.skill = skillFor(st.ms); } } return render(); }
+  if (el.dataset.ms) { st.ms = Math.max(0, Math.min(99, st.ms + Number(el.dataset.ms))); for (const w of ["enc", "fight"]) { const k = st.cards[w]; if (k && !k.levelSet) { k.level = levelFor(st.ms); k.skill = skillFor(st.ms); } } return render(); }
   if (el.matches("[data-reset]")) { fresh(); return render(); }
   const card = el.closest("[data-card]");
   if (card && el.dataset.c) return onCard(card.dataset.card, el, ev);
