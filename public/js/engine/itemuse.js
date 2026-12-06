@@ -94,7 +94,8 @@ export const ITEM_USES = {
       return `Stability and Core full, +${PATCHWORK_THRESHOLD} threshold for the rest of the fight.`;
     } },
   // Jason (2026-12-06): "You should be able to take a Lazarus in a fight if your
-  // current dose was expended." One at a time, in a fight or between fights*.
+  // current dose was expended." One at a time, in a fight or between fights (Jason: "you can't
+  // stack them").
   "bm:lazarus": { kind: "auto", single: true, stim: true, fight: "stim", freeDoses: 4, sessionDoses: true,
     check: ({ user }) => (user.lazarus ? "Your Lazarus hasn't been used yet: one at a time." : ""),
     apply: ({ user }) => { user.lazarus = true; return "The next time they go down in a fight, they get back up with full Stability and Core."; } },

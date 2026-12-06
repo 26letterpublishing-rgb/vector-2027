@@ -4822,8 +4822,8 @@ Jason: "Yes, fights next" (mid-fight item use and the Stims). Claude Code's call
     fight..."). Lazarus is never used in the fight window, so it has no warning before the 5th*.
 - Lazarus in fights (Jason, 2026-12-06: "You should be able to take a Lazarus in a fight if your current dose was
   expended"): Lazarus is on the fight's Use Item list (1 s, like the other Stims) once the last one has saved you.
-  - *One at a time everywhere: while one is still waiting, another can't be taken between fights either (it used
-    to be wasted). The fight window lists it greyed out: "Lazarus (still waiting: one at a time)".
+  - One at a time everywhere (Jason: "you can't stack them. not possible to take two doses"): while one is still
+    waiting, another can't be taken, in a fight or between fights. The fight window lists it greyed out: "Lazarus (still waiting: one at a time)".
   - *Doses taken in a fight count toward the same per-session total (the fight reads the room's session).
   - Black Market text now: "The next time you go down in a fight, you get back up with full Stability and Core.
     One at a time."
