@@ -4559,3 +4559,5 @@ Foresight, Weighted Dice) and asked for a review.
   - Defaults for the rest: Lucky 7's every die, Skill rolls, fights too; re-flip 2 Reverence (1 with Kismet);
     Inverted Outcome any critical, fights too, 5 s button; Reverence max 10; "Kismet", Kind Both;
     Hard to Read's Network part is GM roleplay.
+- Agent of Chaos (Jason, 2026-12-06): "+8 cap, works outside of fights." +1 on Skill checks per 20% Vector Score,
+  at most +8 (160%), outside fights only.
