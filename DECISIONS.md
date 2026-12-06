@@ -4600,3 +4600,15 @@ Jason: More Info shows who requested the task.
   - Requesters: Anonymous half the time, corporations a quarter, small businesses a quarter. Only corporations get the
     +15% Karma.
   - Dealer reads change the cheat chance in percentage points, never below 0%.
+
+## 2026-12-06: Black Courier draft (design only, nothing coded)
+Jason: "This one should focus on the Black Market and Cart Mart more than other classes. Create stuff like
+"Cart Mart Prime is free" as an early common ability." Karma <-> Yomi conversion is one of the rarest.
+- 25 Class Abilities*: 12 roleplay, 4 in between, 8 late combat, plus Exchange Rate (the rarest). 7 need nothing.
+  Same ball formula as the other Classes: +4 Class bonus plus one Skill or Attribute doubling.
+- Highlights*: Prime Perks (Cart Mart Prime free from the start), No Questions Asked (Black Market drop info at once),
+  Vouched For (dealers' cheat chance halved), Loyalty Card (-20% Karma at Cart Mart), Wholesale (2 lottery weapons
+  per Milestone), Fence (sell for Yomi), Hot Delivery / Care Package (Cart Mart items with 1 Minute or less delivery
+  in fights), Exchange Rate (250 Karma = 1 Yomi either way; needs Fence, Vouched For, CHA 8).
+- Open: Q57-61 (draft fits? Exchange Rate rate/fee; Prime Perks skips the 10-item wait; Wholesale is the planned
+  2-weapon Ability; Cart Mart in fights). Full table: the sheet's "Black Courier" tab.
