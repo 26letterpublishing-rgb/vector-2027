@@ -4619,3 +4619,9 @@ Jason: "This one should focus on the Black Market and Cart Mart more than other 
   - Wholesale: don't say "weapon lottery" to players. Now: "2 new weapons go on sale at Cart Mart instead of 1."
   - Untouchable Cargo needed Armored Case; it now needs Repair Kit* (Q62). Repair Kit balls from Mechanics, and
     "armor" = Shell and Shield* (Q63).
+- Q57-63 (Jason, 2026-12-06: "Use suggestions"):
+  - The draft fits. Exchange Rate is 250 Karma = 1 Yomi both ways, no fee.
+  - Prime Perks skips the 10-item wait. Wholesale is the planned 2-weapon Ability.
+  - Hot Delivery / Care Package only bring Cart Mart items with 1 Minute or less delivery into fights.
+  - Untouchable Cargo needs Repair Kit. Repair Kit's balls come from Mechanics; after every fight it brings Shell and
+    Shield back to full.
