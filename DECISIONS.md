@@ -4643,3 +4643,16 @@ Glasses 3, Algorithm Detector 6, Kill Agent Alarm 5) and asked for more on a sep
   Exertion refill, instant heal, auto-revive, roll bonus then penalty, damage boost then penalty. Drafted*: Second
   Wind 8, Patchwork 6, Lazarus 15, Overclock 7 (+4 all rolls 30 s, then -4 for 60 s), Redline 7 (damage x1.5 30 s,
   then x0.5 60 s). Open: Q69-72 (name, permanent cost, heal size, alarm colour).
+- Jason's Stims edits (2026-12-06): Second Wind also gives +2 per Exertion spent; Patchwork heals all Stability and
+  Core and +6 threshold for the rest of the fight (replaces Q71); Lazarus revives with full Stability and Core;
+  Overclock +5 for 30 s, then -4 for 40 s. New: DNRoid (12 Yomi: lose 1 random Health die, gain 1 random STR die)
+  and Lazarus Fusion (12 Yomi: revive the first time you die in combat; Stability/Core threshold -1 forever).
+- Q69-72: unanswered, so suggestions stand: Stims; crash plus a permanent cost for a second dose; red alarm.
+  Open: Q73-75 (Second Wind duration, DNRoid dice, Lazarus Fusion every fight?).
+
+## 2026-12-06: Cart Mart First Aid Kit and Defibrillator (design only, nothing coded)
+Jason: "The First Aid Kit is an item that is 1.5/4/1.5 and it restores you to full Stability/Core. The defibrillator
+can be used on a character the same hex as you that is down, and brings them to 1 Core."
+- On the sheet's "Cart Mart Medical" tab. My suggestions*: First Aid Kit 25 Karma, 1 Minute delivery, single use,
+  Bag; Defibrillator 120 Karma, 20 Minutes, 2 / 3 / 2 s, 3 charges that recharge on rest, Bag.
+- Open: Q76-77 (First Aid Kit on allies too? prices and Defibrillator timing).
