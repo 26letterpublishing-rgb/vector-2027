@@ -4547,3 +4547,15 @@ Foresight, Weighted Dice) and asked for a review.
   - Doesn't match the game: Reverence max is 10; criticals need a target number; no extra dice on a max roll;
     "Network profiling" isn't a roll.
 - Open: sheet Questions 35-45 (suggestions there; silence means yes).
+- Jason's answers (2026-12-06):
+  - Flash Crowd "now shows early on, and can be used as a distraction for roleplay so it should be fine"; Lost in a
+    Crowd stays as written.
+  - "Pure Noise replaced with Agent of Chaos": every 20% of Vector Score = +1 on Skill checks. Open as sheet Q46:
+    cap it, and fights or not? Suggested +5 cap, outside fights only*.
+  - Q41, Weighted Dice: "Exploding dice could result from this, causing an infinite loop if that rule wasn't in place."
+    All the roll's dice come up max; dice added by Dice Explosions! roll normally. Own rolls only (default).
+  - Q43: "Adjust rarity as you see fit." The tab now uses the +4 Class bonus plus doubling Skill/Attribute balls, with
+    a "Shows up" guide instead of tiers*. Gated ones start at a higher Skill (3 or 4) or the Rating they need.
+  - Defaults for the rest: Lucky 7's every die, Skill rolls, fights too; re-flip 2 Reverence (1 with Kismet);
+    Inverted Outcome any critical, fights too, 5 s button; Reverence max 10; "Kismet", Kind Both;
+    Hard to Read's Network part is GM roleplay.
