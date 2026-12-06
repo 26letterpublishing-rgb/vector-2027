@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b100e" />
+  <title>VECTOR · Using items preview</title>
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/menu.css" />
+  <link rel="stylesheet" href="css/celebrate.css" />
+  <style>
+    body { display: flex; flex-direction: column; min-height: 100vh; }
+    .iu-top { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid #2a3a30; color: #9bb0a2; }
+    .iu-top b { color: #4ade80; letter-spacing: .12em; }
+    .iu-top label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+    .iu-top button { background: #12221a; border: 1px solid #2c6a3d; border-radius: 8px; color: #e4efe6; padding: 5px 10px; }
+    .iu-panes { flex: 1; display: flex; gap: 16px; padding: 16px; align-items: stretch; flex-wrap: wrap; }
+    /* Each pane holds its own popups: the transform makes their fixed layers stay inside it. */
+    .iu-pane { position: relative; transform: translateZ(0); overflow: hidden; border: 1px solid #2a3a30; border-radius: 18px; background: #070b09; min-height: 640px; }
+    .iu-phone { width: 380px; flex: none; }
+    .iu-gm { flex: 1; min-width: 380px; }
+    .iu-head { padding: 12px 16px; border-bottom: 1px solid #1c2a22; display: flex; justify-content: space-between; align-items: baseline; }
+    .iu-head h2 { margin: 0; font-size: 15px; color: #e4efe6; }
+    .iu-head small { color: #9bb0a2; }
+    .iu-body { padding: 12px 16px; }
+    .iu-vitals { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 14px; margin-bottom: 12px; color: #9bb0a2; }
+    .iu-vitals b { color: #e4efe6; }
+    .iu-sec { color: #4ade80; font-size: 10.5px; letter-spacing: .18em; text-transform: uppercase; margin: 14px 0 6px; }
+    .iu-item { display: flex; gap: 10px; align-items: center; padding: 8px; border: 1px solid #1c2a22; border-radius: 10px; margin-bottom: 6px; background: #0b120e; }
+    .iu-icon { width: 40px; height: 40px; flex: none; display: grid; place-items: center; font-size: 24px; background: #031a0a; border-radius: 8px; }
+    .iu-icon img { width: 32px; image-rendering: pixelated; }
+    .iu-item .txt { flex: 1; min-width: 0; }
+    .iu-item .txt b { color: #e4efe6; display: block; }
+    .iu-item .txt small { color: #9bb0a2; }
+    .iu-use { background: rgba(16, 52, 30, .85); border: 1px solid #4ade80; color: #b6f5cf; border-radius: 10px; padding: 7px 14px; font-weight: 600; }
+    .iu-use[disabled] { opacity: .35; cursor: default; }
+    .iu-status { min-height: 18px; color: #b6f5cf; margin: 4px 0 8px; }
+    .iu-party { width: 100%; border-collapse: collapse; }
+    .iu-party td, .iu-party th { text-align: left; padding: 5px 8px; border-bottom: 1px solid #1c2a22; }
+    .iu-party th { color: #9bb0a2; font-weight: 400; }
+    .iu-down { color: #ff3fa4; }
+    .iu-inbox { list-style: none; margin: 0; padding: 0; }
+    .iu-inbox li { display: flex; gap: 8px; align-items: center; padding: 7px 8px; border-bottom: 1px solid #1c2a22; color: #c9d6cd; }
+    .iu-inbox li .t { flex: 1; }
+    .iu-inbox li small { color: #9bb0a2; }
+    .iu-inbox li.undone .t { text-decoration: line-through; color: #6b7c71; }
+    .iu-inbox button { background: none; border: 1px solid #2c6a3d; border-radius: 8px; color: #9bb0a2; padding: 3px 8px; }
+    /* The small card (Jason, 2026-12-06): slides in, no dimming, nothing to click, goes away on its own. */
+    .iu-cards { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column-reverse; gap: 8px; z-index: 50; pointer-events: none; }
+    .iu-card { display: flex; gap: 10px; align-items: center; width: 300px; padding: 10px 12px; border-radius: 12px; background: #0d1712; border: 1px solid #2a3a30; border-left: 4px solid var(--c, #4ade80);
+      box-shadow: 0 6px 20px rgba(0,0,0,.45); animation: iuIn .35s cubic-bezier(.2, 1.2, .4, 1) both; }
+    .iu-card.out { animation: iuOut .35s ease-in both; }
+    .iu-card b { display: block; color: #e4efe6; }
+    .iu-card small { color: #9bb0a2; }
+    .iu-card .iu-icon { width: 34px; height: 34px; font-size: 20px; }
+    .iu-card .iu-icon img { width: 28px; }
+    .fight .iu-card { width: 230px; padding: 6px 9px; font-size: 11.5px; }
+    .fight .iu-card .iu-icon { width: 26px; height: 26px; font-size: 15px; }
+    .fight .iu-card .iu-icon img { width: 22px; }
+    @keyframes iuIn { from { transform: translateX(120%); opacity: 0; } }
+    @keyframes iuOut { to { transform: translateX(120%); opacity: 0; } }
+    .iu-pick { display: grid; gap: 8px; }
+  </style>
+</head>
+<body>
+  <div class="iu-top">
+    <b>USING ITEMS · PREVIEW</b>
+    <span>Not part of Vector yet. Left: Jane's phone. Right: the GM's screen.</span>
+    <label><input type="checkbox" id="fight" /> In a fight</label>
+    <button type="button" id="reset">↺ Reset</button>
+  </div>
+  <div class="iu-panes">
+    <section class="iu-pane iu-phone" id="phone" aria-label="Jane's phone"></section>
+    <section class="iu-pane iu-gm" id="gm" aria-label="The GM's screen"></section>
+  </div>
+  <script type="module" src="js/preview/itemuse.js"></script>
+</body>
+</html>

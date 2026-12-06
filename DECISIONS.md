@@ -4735,3 +4735,8 @@ uses items yet (they only sit in Equipment). Proposed* (waiting on Jason):
     (Tracking Dust, Rumor Mill)*.
 - Defaults approved (Jason: "I agree with your defaults"): the GM's notices show in fights too (the small card
   smaller there); players confirm before using a single-use item; the GM can undo a use from its Inbox entry.
+- Preview (Jason, 2026-12-06: "Build a preview"): `public/itemuse-preview.html` + `js/preview/itemuse.js`. Jane's
+  phone on the left (Equipment with Use buttons, the confirm, who-is-it-for, up/down for the Inhibitor), the GM's
+  screen on the right (party numbers, Inbox with Undo, the slide-in card for automatic items, the standard popup with
+  OK for roleplay items). A fake Camera Loop shows the counterfeit card on both sides. "In a fight" shows each item's
+  timing and makes the GM's card smaller. Standalone; nothing in Vector uses it.
