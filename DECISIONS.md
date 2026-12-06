@@ -4698,3 +4698,5 @@ Item effects show in plain letters* (the lookalike letters made long text hard t
   white. Those labels should not appear at all if the insight check is not performed." And: "make the label only
   flash after the "ok" box is checked." A failed Insight reveals nothing*. The label then stays for that dealer and
   keeps showing their current cheat chance. The preview's Explore switch (off by default) still shows every label.
+- Jason (2026-12-06): "actually I changed my mind. Just get rid of that OK box." After an Insight there's no result
+  card: the dice reveal (SUCCESS! / FAILURE) closes and the label flashes right away on a success.

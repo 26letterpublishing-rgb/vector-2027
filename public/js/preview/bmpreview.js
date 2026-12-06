@@ -407,7 +407,10 @@ function readDone(values, manualTotal) {
   const what = { "crit-win": "Critical success", win: "Success", lose: "Failure", "crit-lose": "Critical failure" }[kind];
   st.mods[name] = (st.mods[name] || 0) + change;
   const feel = change < 0 ? "You get a better feel for them." : "They read you instead.";
-  // Flash once the result card is closed, so the player sees it.
+  // Jason (2026-12-06): no OK card after an Insight. The standard check shows its
+  // result card right after this; close it at once (the dice reveal already said SUCCESS!/FAILURE).
+  setTimeout(() => document.querySelector(".modal-layer .confirm-card [data-ok]")?.click(), 0);
+  // Flash once nothing dims the screen, so the player sees it.
   const reveal = () => { if (document.querySelector(".modal-layer, .vector-modal")) { setTimeout(reveal, 150); return; } st.revealed[name] = Date.now(); render(); };
   if (change < 0) setTimeout(reveal, 300);
   st.reads[name] = { text: `${attr} + ${skill}: ${total} vs ${diff}. ${what}. ${feel}` };
