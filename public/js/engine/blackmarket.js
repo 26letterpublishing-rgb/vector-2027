@@ -1,21 +1,127 @@
-// The Black Market (Jason, 2026-12-01). Pure rules, no DOM.
+// The Black Market (Jason, 2026-12-01; dealers and listings 2026-12-06). Pure rules, no DOM.
 // - Yomi: the secret currency. Only the GM gives it; worth about 250 Karma
 //   for pricing, but never exchangeable with Karma.
 // - Unlock: the party needs (number of PCs × 25) points; each PC is worth
 //   their Computers × the Milestones completed, counted fresh every time.
 //   Once reached, it stays open for everyone.
-// - An order: the Yomi is paid, the GM picks a drop time and place, the
-//   player hears about it 1d20 play-clock minutes later (like Cart Mart),
-//   and the item is theirs once the GM marks it received.
+// - Dealers (DECISIONS.md, "Black Market dealers"): 52 usernames with a hidden
+//   honesty. 10 are online each session; every listing has its own dealer.
+//   Honesty sets the price and what can go wrong (Late, Fake, Ghost, Snitch).
+// - Listings: 8 at a time. Every 30 s of play clock each one has a chance to
+//   change (starts at 1%; when it doesn't change, 50% of the time the chance
+//   goes up 1%). Nothing changes while the Black Market is open.
+// - Insight: INT + Psychology or PER + Intuition against 2D6 + 1D10, once per
+//   dealer per session. It moves that dealer's cheat chance for you.
+// - An order: the Yomi is paid, the GM sets a drop time and place, the
+//   player hears about it 1d20 play-clock minutes later (Late adds 2d20),
+//   and the GM marks it received.
 import { skillLevel } from "./rules.js";
 
-export const BM_RULES = { pointsPerPc: 25, unlockSkill: "Computers", yomiInKarma: 250, tellDie: 20, exploreYomi: 99, exploreTellMs: 5000 };
+export const BM_RULES = {
+  pointsPerPc: 25, unlockSkill: "Computers", yomiInKarma: 250, tellDie: 20, exploreYomi: 99, exploreTellMs: 5000,
+  shown: 8, online: 10, stepMs: 30000, startChance: 1, growOdds: 0.5, maxSteps: 2000,
+  trustStep: 5, snitchDie: 4, lateDice: 2, keepDone: 6,
+  // Insight: cheat-chance change in percentage points, by result.
+  insight: { "crit-win": -55, win: -10, lose: 5, "crit-lose": 20 },
+};
 
-// For sale. Ghost Eyes are a placeholder for now (Jason: "no game mechanics yet").
+// [name, honesty, price rate, what they say when the drop info comes]
+export const BM_DEALERS = [
+  ["M0TH", "Solid", 1.25, "drop is set. come alone."],
+  ["Saint Static", "Solid", 1.25, "Your parcel waits. Go with grace, child."],
+  ["quietcartographer", "Solid", 1.25, "map attached. x marks it."],
+  ["Old_Ferryman", "Solid", 1.25, "The river carries it to you. Be on the bank."],
+  ["nullsaint", "Solid", 1.25, "its there when you are"],
+  ["Paper Lantern", "Solid", 1.25, "Apologies for any delay. It is ready."],
+  ["~velvet~", "Solid", 1.25, "it's waiting for you... softly..."],
+  ["Brother Ohm", "Solid", 1.25, "Current's good, friend. Go get it."],
+  ["0bsidian", "Solid", 1.25, "Ready."],
+  ["Mx.Ledger", "Solid", 1.25, "Receipt: 1 item, paid in full, 0 refunds."],
+  ["slow_rain", "Solid", 1.25, "rain on the rooftop / a package in the shadows / go before it stops"],
+  ["Tidewater", "Solid", 1.25, "Tide's out. On time, as always."],
+  ["Archivist_9", "Solid", 1.25, "Catalog no. 0451-B, released to you."],
+  ["gentlewire", "Solid", 1.25, "You did great. Go pick it up!"],
+  ["Hollow Oak", "Solid", 1.25, "Take your time. It ain't going anywhere."],
+  ["xXQuietStormXx", "Solid", 1.25, "Drop confirmed. GG."],
+  ["Ladybug_Null", "Sketchy", 1, "omg ok it's out there!! 🐞✨ gotta run"],
+  ["Kettle", "Sketchy", 1, "Here you go, friend! Anything for a friend!"],
+  ["xXNeonViperXx", "Sketchy", 1, "this drop is INSANE. go go go"],
+  ["b4rgainbin", "Sketchy", 1, "its ther. no haggel on pickup lol"],
+  ["Mister Jangles", "Sketchy", 1, "Mister Jangles has done it again."],
+  ["sk1pjack", "Sketchy", 1, "drop set gtg gtg"],
+  ["xX_GhostHand_Xx", "Sketchy", 1, "it's... out there... somewhere..."],
+  ["PorchLight", "Sketchy", 1, "Left it out for you, hon. Did you hear about Sal?"],
+  ["ratking_ii", "Sketchy", 1, "the rats know the spot. so do you now."],
+  ["Dollface", "Sketchy", 1, "All set, hon! Don't be a stranger!"],
+  ["Static Sally", "Sketchy", 1, "Package is on site, copy? Over."],
+  ["lucky_ledger", "Sketchy", 1, "Checked the date. Not the 13th. Go."],
+  ["zer0sum", "Sketchy", 1, "Value delivered. Equation balanced."],
+  ["Velcro", "Sketchy", 1, "it's there!! did you get it?? did you?? hello??"],
+  ["Mama Glitch", "Sketchy", 1, "Go get it, and don't you dare lose it this time."],
+  ["hexbunny", "Sketchy", 1, "(\\_/) drop is ready! (='.'=)"],
+  ["Sidewalk Sam", "Sketchy", 1, "Ayy, it's out there, you didn't get it from me."],
+  ["Pocket Moon", "Sketchy", 1, "the moon is round tonight. oh, and your thing is ready."],
+  ["xXDarkSaviorXx", "Sketchy", 1, "In a world... where one package... waits."],
+  ["CHERRYBOMB", "Sketchy", 1, "IT'S READY!!! GO GO GO!!!"],
+  ["GR1N", "Crooked", 0.7, "LAST ONE LEFT. GRAB IT NOW."],
+  ["Uncle Vellum", "Crooked", 0.8, "There you go, kiddo. Where'd you say you live again?"],
+  ["xXSn1perGodXx", "Crooked", 0.7, "ez. best stock in the city. trust."],
+  ["TRUSTME_100", "Crooked", 0.7, "100% legit. Totally trustworthy. Trust me."],
+  ["Honest_Abacus", "Crooked", 0.8, "Delivered: 1.04 items at 99.7% quality."],
+  ["Bargain Prophet", "Crooked", 0.7, "Once in a lifetime, friend. Once. In. A. Lifetime."],
+  ["fastfingers", "Crooked", 0.7, "paid? good. go. now."],
+  ["~smiley~", "Crooked", 0.8, "it's all set :) have fun :)"],
+  ["legit_plug", "Crooked", 0.7, "legit drop, legit spot, legit deal."],
+  ["Cousin Ritchie", "Crooked", 0.8, "Your aunt says hi! Package is out."],
+  ["xX_DeathDealer_Xx", "Crooked", 0.7, "anyone else sells you this, they're dead."],
+  ["freeshipping", "Crooked", 0.7, "Free bonus gift included!! (bonus gift coming soon)"],
+  ["DealOfDaCentury", "Crooked", 0.7, "BUT WAIT, THERE'S MORE. The package is ready!"],
+  ["Nice_Guy_Nate", "Crooked", 0.8, "No rush at all, buddy! Really. Take care of yourself!"],
+  ["golden_handshake", "Crooked", 0.8, "Let's circle back at the drop. Synergy."],
+  ["b0nafide", "Crooked", 0.7, "✔ VERIFIED DEALER ✔ drop is ready ✔"],
+].map(([name, honesty, rate, says]) => ({ name, honesty, rate, says }));
+export const bmDealer = (name) => BM_DEALERS.find((d) => d.name === name) || null;
+
+// What can go wrong: chances (%) by honesty.
+export const BM_ODDS = {
+  Solid: { clean: 95, late: 5, fake: 0, ghost: 0, snitch: 0 },
+  Sketchy: { clean: 70, late: 15, fake: 10, ghost: 5, snitch: 0 },
+  Crooked: { clean: 45, late: 15, fake: 20, ghost: 15, snitch: 5 },
+};
+export const BM_OUTCOMES = ["clean", "late", "fake", "ghost", "snitch"];
+const BAD = ["late", "fake", "ghost", "snitch"];
+
+// For sale: the gear from the Claude Sheet's "Black Market Items" tab.
+// Weapons and Stims wait until their fight rules are built*.
+// The Ghost Eye was the first placeholder; it isn't listed any more.
 export const BM_ITEMS = [
-  { id: "ghost-eye", name: "Ghost Eye", price: 25, art: "eye", text: "An eye that sees what isn't there." },
-];
-export const bmItem = (id) => BM_ITEMS.find((i) => i.id === id) || null;
+  ["profile-scrambler", "Profile Scrambler", 5, "Randomizes your Network Profile. Your real name shows in parentheses next to the fake one. Lasts one session."],
+  ["vector-inhibitor", "Vector Score Inhibitor", 10, "Moves your Vector Score up or down by 10%, your choice. Single use."],
+  ["citywide-emp", "Citywide EMP", 50, "Cuts all electricity in a 5-mile radius, yours included. You can set a timer. Single use."],
+  ["qr-glasses", "QR Code Glasses", 3, "An infrared QR code on your glasses stops drones and cameras from identifying you."],
+  ["algorithm-detector", "Algorithm Detector", 6, "Shows how many Network Algorithms are active in the area. Average is 25%."],
+  ["kill-agent-alarm", "Kill Agent Alarm", 5, "Warns you if a Network Task nearby has killing someone as part of its reward."],
+  ["burner-phone", "Burner Phone", 4, "A second phone with a blank Network Profile. Tasks done on it don't touch your Vector Score."],
+  ["dealer-directory", "Dealer Directory", 5, "Shows one dealer's true honesty. Single use."],
+  ["ghost-key", "Ghost Key", 4, "Opens any electronic lock once, without a trace."],
+  ["camera-loop", "Camera Loop", 4, "Loops every security camera in one building for 1 hour."],
+  ["face-paste", "Face Paste", 4, "A thin printed mask: facial recognition reads you as a stranger for one day."],
+  ["voice-thief", "Voice Thief Chip", 5, "Sound exactly like anyone you've heard speak, for 10 minutes."],
+  ["tracking-dust", "Tracking Dust", 4, "Brush it on a person or vehicle. You see where they are for 24 hours."],
+  ["signal-sniffer", "Signal Sniffer", 7, "Read every text sent within one block of you for one hour."],
+  ["faraday-pouch", "Faraday Pouch", 2, "Anything inside can't be tracked, scanned or hacked."],
+  ["dead-mans-switch", "Dead Man's Switch", 2, "If you go down, a message, item or file you chose goes to whoever you picked."],
+  ["rumor-mill", "Rumor Mill", 6, "Plant a rumor: their Vector Score drops 1D10% and their Credit Score drops 50."],
+  ["thumbprint", "Thumbprint Alteration", 6, "Change your thumbprint, or copy one from something another person touched. 1 day."],
+  ["coupon-exploit", "Coupon Exploit", 6, "Your next Cart Mart order costs 85% less Karma. Once per session."],
+  ["drone-jammer", "Drone Jammer", 8, "Every enemy drone within 10 hexes loses its signal for 30 s."],
+].map(([id, name, price, text]) => ({ id, name, price, text }));
+const RETIRED = [{ id: "ghost-eye", name: "Ghost Eye", price: 25, text: "An eye that sees what isn't there.", retired: true }];
+export const bmItem = (id) => BM_ITEMS.find((i) => i.id === id) || RETIRED.find((i) => i.id === id) || null;
+
+// Suggested drop spots, prefilled for the GM (they can type their own).
+export const BM_PLACES = ["behind the noodle stand on 9th", "locker 41, Greyline station", "under the third bench in Halfmoon Park", "the dumpster behind Pixelgrain Bakery", "rooftop vent, Saucer Street Auto", "the broken vending machine on Copper Ave", "a taped box under the overpass", "the drain grate by the laundromat"];
+export const BM_TIMES = ["tonight, 11:40 PM", "in 20 minutes", "before sunrise", "at the next shift change", "midnight sharp", "in one hour"];
 
 // The unlock pool: { points, target, perPc: [{ name, points }] }.
 export function bmPool(characters, milestones) {
@@ -33,32 +139,164 @@ export function giveYomi(c, n) {
   return c.yomi;
 }
 
+const die = (n, rng) => 1 + Math.floor(rng() * n);
+const pick = (list, rng) => list[Math.floor(rng() * list.length)];
+const shuffled = (list, rng) => {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+};
+
+// ---- The room's side (the GM's computer keeps it): who's online this session.
+// room = { session, online: [names], difficulty: { name: { total, dice } }, burned: [names] }
+export function cleanBmRoom(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const online = Array.isArray(r.online) ? r.online.filter((n) => bmDealer(n)).slice(0, BM_RULES.online) : [];
+  const difficulty = {};
+  for (const n of online) {
+    const d = r.difficulty?.[n];
+    if (d && Number.isFinite(Number(d.total))) difficulty[n] = { total: Number(d.total), dice: Array.isArray(d.dice) ? d.dice.map(Number).slice(0, 3) : [] };
+  }
+  const room = { session: Math.max(0, Math.floor(Number(r.session) || 0)), online, difficulty, burned: Array.isArray(r.burned) ? [...new Set(r.burned.filter((n) => bmDealer(n)))] : [] };
+  if (!room.online.length || room.online.some((n) => !room.difficulty[n])) bmNewSession(room);
+  return room;
+}
+// A new session: 10 dealers come online, each with a fresh Insight difficulty (2D6 + 1D10).
+export function bmNewSession(room, rng = Math.random) {
+  room.session = (room.session || 0) + 1;
+  room.online = shuffled(BM_DEALERS, rng).slice(0, BM_RULES.online).map((d) => d.name);
+  room.difficulty = {};
+  for (const n of room.online) { const dice = [die(6, rng), die(6, rng), die(10, rng)]; room.difficulty[n] = { total: dice[0] + dice[1] + dice[2], dice }; }
+  room.burned ||= [];
+  return room;
+}
+
+// ---- A character's side: their 8 listings, Insight reads, trust.
+// c.bm = { showing: [{ id, dealer, chance, fresh }], at, session, reads: { name: { ok } }, mods: { name: pts }, trust: { name: deals } }
+const listable = () => BM_ITEMS;
+function newListing(c, room, rng) {
+  const taken = new Set(c.bm.showing.map((l) => l.id));
+  const pool = listable().filter((i) => !taken.has(i.id));
+  if (!pool.length) return null;
+  return { id: pick(pool, rng).id, dealer: pick(room.online, rng), chance: BM_RULES.startChance };
+}
+export function bmState(c, room, nowMs = 0, rng = Math.random) {
+  const s = (c.bm && typeof c.bm === "object") ? c.bm : {};
+  c.bm = s;
+  s.showing = Array.isArray(s.showing) ? s.showing.filter((l) => l && bmItem(l.id) && !bmItem(l.id).retired) : [];
+  s.reads ||= {}; s.mods ||= {}; s.trust ||= {};
+  if (!Number.isFinite(s.at)) s.at = nowMs;
+  // A new session: new dealers sell the same listings; reads start over.
+  if (s.session !== room.session) {
+    s.session = room.session;
+    s.reads = {};
+    for (const l of s.showing) if (!room.online.includes(l.dealer)) l.dealer = pick(room.online, rng);
+  }
+  while (s.showing.length < BM_RULES.shown) {
+    const l = newListing(c, room, rng);
+    if (!l) break;
+    s.showing.push(l);
+  }
+  return s;
+}
+// Time passes while the Black Market is closed: every 30 s of play clock each
+// listing may change. Returns how many changed. Call it when it opens.
+export function bmRotate(c, room, nowMs, rng = Math.random) {
+  const s = bmState(c, room, nowMs, rng);
+  for (const l of s.showing) delete l.fresh; // NEW means new since the last visit*
+  const steps = Math.max(0, Math.min(BM_RULES.maxSteps, Math.floor((nowMs - s.at) / BM_RULES.stepMs)));
+  s.at = nowMs;
+  let changed = 0;
+  for (let k = 0; k < steps; k++) {
+    for (let i = 0; i < s.showing.length; i++) {
+      const l = s.showing[i];
+      if (rng() * 100 >= l.chance) { if (rng() < BM_RULES.growOdds) l.chance = Math.min(100, l.chance + 1); continue; }
+      const next = newListing(c, room, rng);
+      if (!next) continue;
+      s.showing[i] = { ...next, fresh: true };
+      changed++;
+    }
+  }
+  return changed;
+}
+// The Black Market closed: the clock for changes starts from now.
+export function bmLeave(c, nowMs) { if (c.bm) c.bm.at = nowMs; }
+
+export const bmPrice = (item, dealerName) => Math.max(1, Math.round(item.price * (bmDealer(dealerName)?.rate ?? 1)));
+// The chance (%) this dealer cheats you: their honesty's odds, less trust (5 per
+// clean deal, down to half), plus what Insight did. Never below 0.
+export function cheatChance(c, dealerName) {
+  const d = bmDealer(dealerName);
+  if (!d) return 0;
+  const base = 100 - BM_ODDS[d.honesty].clean;
+  const trust = Math.min(base / 2, BM_RULES.trustStep * (c?.bm?.trust?.[dealerName] || 0));
+  return Math.max(0, Math.min(100, base - trust + (c?.bm?.mods?.[dealerName] || 0)));
+}
+export function rollOutcome(c, dealerName, rng = Math.random) {
+  if (rng() * 100 >= cheatChance(c, dealerName)) return "clean";
+  const odds = BM_ODDS[bmDealer(dealerName).honesty];
+  const total = BAD.reduce((s, k) => s + odds[k], 0);
+  if (!total) return "late";
+  let r = rng() * total;
+  for (const k of BAD) { if ((r -= odds[k]) < 0) return k; }
+  return "late";
+}
+// How many play-clock minutes until the player hears: 1d20, Late adds 2d20.
+export function rollTellMinutes(rng = Math.random, outcome = "clean") {
+  let m = die(BM_RULES.tellDie, rng);
+  if (outcome === "late") for (let i = 0; i < BM_RULES.lateDice; i++) m += die(BM_RULES.tellDie, rng);
+  return m;
+}
+export const maxTellMinutes = () => BM_RULES.tellDie * (1 + BM_RULES.lateDice);
+
+// Insight came back: kind is resultKind's "crit-win" | "win" | "lose" | "crit-lose".
+export function bmInsight(c, dealerName, kind) {
+  const change = BM_RULES.insight[kind];
+  if (change == null || !c.bm) return null;
+  c.bm.mods[dealerName] = (c.bm.mods[dealerName] || 0) + change;
+  c.bm.reads[dealerName] = { ok: change < 0 };
+  return change;
+}
+
 const newId = () => `bm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 
-// The player orders one item. Pays the Yomi at once.
-export function placeBmOrder(c, itemId, nowMs = Date.now()) {
-  const item = bmItem(itemId);
+// The player orders one listed item. Pays the Yomi at once; the outcome is
+// rolled now (the GM sees it and can change it).
+export function placeBmOrder(c, room, itemId, nowMs = Date.now(), rng = Math.random) {
+  const s = bmState(c, room, nowMs, rng);
+  const listing = s.showing.find((l) => l.id === itemId);
+  const item = listing && bmItem(itemId);
   if (!item) return { ok: false, error: "That isn't for sale." };
-  if ((c.yomi || 0) < item.price) return { ok: false, error: `Not enough Yomi: it costs ${item.price}.` };
-  c.yomi -= item.price;
-  const order = { id: newId(), itemId: item.id, name: item.name, price: item.price, placedAt: nowMs, status: "placed" };
+  const price = bmPrice(item, listing.dealer);
+  if ((c.yomi || 0) < price) return { ok: false, error: `Not enough Yomi: it costs ${price}.` };
+  c.yomi -= price;
+  const outcome = rollOutcome(c, listing.dealer, rng);
+  const order = {
+    id: newId(), itemId: item.id, name: item.name, price, dealer: listing.dealer, outcome, placedAt: nowMs, status: "placed",
+    suggest: { minutes: rollTellMinutes(rng, outcome), time: pick(BM_TIMES, rng), place: pick(BM_PLACES, rng) },
+  };
   (c.bmOrders ||= []).push(order);
   return { ok: true, order };
 }
 export const bmOrder = (c, id) => (c?.bmOrders || []).find((o) => o.id === id) || null;
+// The GM changes what happens (before it's received).
+export function setOutcome(order, outcome) {
+  if (!order || order.status === "done" || !BM_OUTCOMES.includes(outcome)) return false;
+  order.outcome = outcome;
+  return true;
+}
 
 // The GM sets the drop: a time and a place (their words), and in how many
-// play-clock minutes the player hears about it (1d20).
+// play-clock minutes the player hears about it (1d20, Late adds 2d20).
 export function scheduleDrop(order, { time, place, minutes }, nowMs) {
   if (!order || order.status !== "placed") return { ok: false, error: "That order isn't waiting for a drop." };
   const t = String(time || "").trim().slice(0, 60), p = String(place || "").trim().slice(0, 120);
   const min = Math.floor(Number(minutes));
   if (!t || !p) return { ok: false, error: "Enter a time and a place." };
-  if (!(min >= 1 && min <= BM_RULES.tellDie)) return { ok: false, error: `Minutes: 1 to ${BM_RULES.tellDie} (roll a d${BM_RULES.tellDie}).` };
+  if (!(min >= 1 && min <= maxTellMinutes())) return { ok: false, error: `Minutes: 1 to ${maxTellMinutes()} (roll a d${BM_RULES.tellDie}; Late adds 2d${BM_RULES.tellDie}).` };
   Object.assign(order, { status: "scheduled", drop: { time: t, place: p }, minutes: min, tellAt: nowMs + min * 60000 });
   return { ok: true };
 }
-export const rollTellMinutes = (rng = Math.random) => 1 + Math.floor(rng() * BM_RULES.tellDie);
 
 // Orders whose drop message is due now: they move to "told".
 export function dueDrops(c, nowMs) {
@@ -67,13 +305,57 @@ export function dueDrops(c, nowMs) {
   return due;
 }
 
-// The GM marks it received: the item goes into the inventory.
-export function receiveBmOrder(c, order) {
+// The GM marks it received: what the outcome was decides what happens.
+// Returns { ok, outcome, item?, vectorDrop?, text } (text is for the player).
+export function receiveBmOrder(c, order, rng = Math.random) {
   if (!order || order.status !== "told") return { ok: false, error: "That drop hasn't been told yet." };
-  order.status = "received";
-  (c.items ||= []).push({ kind: "Item", name: order.name, amount: 1, blackMarket: order.itemId });
-  c.bmOrders = c.bmOrders.filter((o) => o.status !== "received");
-  return { ok: true };
+  order.status = "done";
+  const outcome = order.outcome || "clean";
+  const result = { ok: true, outcome };
+  if (outcome === "ghost") {
+    order.result = "nobody shows. the drop spot is empty. the yomi is gone.";
+    order.scam = true;
+  } else {
+    const item = { kind: "Item", name: order.name, amount: 1, blackMarket: order.itemId, dealer: order.dealer, ...(outcome === "fake" ? { fake: true } : {}) };
+    (c.items ||= []).push(item);
+    result.item = item;
+    if (outcome === "snitch") {
+      const drop = die(BM_RULES.snitchDie, rng);
+      if (c.network) c.network.vectorScore = Math.max(0, (c.network.vectorScore || 0) - drop);
+      result.vectorDrop = drop;
+      order.result = `you got it. then someone talked: vector score -${drop}%.`;
+      order.scam = true;
+    } else {
+      // Trust grows from deals that look clean (a fake looks clean until it's used).
+      if (outcome === "clean" || outcome === "late") { c.bm ||= {}; c.bm.trust ||= {}; c.bm.trust[order.dealer] = (c.bm.trust[order.dealer] || 0) + 1; }
+      order.result = outcome === "late" ? "it came late, but it's yours." : "picked up. it's yours.";
+    }
+  }
+  result.text = order.result;
+  // Finished orders stay a while (a scam can be marked burned), the newest few.
+  const done = c.bmOrders.filter((o) => o.status === "done");
+  if (done.length > BM_RULES.keepDone) c.bmOrders = c.bmOrders.filter((o) => o.status !== "done" || done.slice(-BM_RULES.keepDone).includes(o));
+  return result;
+}
+// A fake was used: the order shows it was a scam.
+export function exposeFake(c, item) {
+  const o = (c?.bmOrders || []).slice().reverse().find((x) => x.status === "done" && x.itemId === item.blackMarket && x.outcome === "fake" && !x.scam);
+  if (o) { o.scam = true; o.result = "it was a fake."; }
+  return o || null;
+}
+// The party marks a dealer burned: everyone sees a warning by that name.
+export function burnDealer(room, name) {
+  if (!bmDealer(name) || room.burned.includes(name)) return false;
+  room.burned.push(name);
+  return true;
+}
+
+// What a player's device is sent: no outcomes, no fakes, no honesty.
+export function bmPlayerOrders(orders) {
+  return (orders || []).map(({ outcome, suggest, ...o }) => o);
+}
+export function bmPlayerRoom(room) {
+  return { session: room.session, online: [...room.online], difficulty: Object.fromEntries(Object.entries(room.difficulty).map(([n, d]) => [n, d.total])), burned: [...room.burned] };
 }
 
 // Lookalike letters for the terminal (Jason: "most letters substitute with

@@ -86,6 +86,13 @@ const EVERYDAY = [
   ["ev-bug-spray", "Insect Repellent", "Works on bugs. Results on drones may vary.", "🦟", "Outdoors", 3, 10],
 ];
 
+// Medical (Jason, 2026-12-06; the sheet's "Cart Mart Medical" tab): used from the
+// Equipment tab (engine/itemuse.js). [id, name, blurb, emoji, Karma, delivery seconds, charges]
+const MEDICAL = [
+  ["cm-first-aid", "First Aid Kit", "Restores Stability and Core to full. Yours, or an ally's. Single use.", "🩹", 25, MIN, null],
+  ["cm-defib", "Defibrillator", "Brings someone who is down back to 1 Core. 3 charges; they recharge when you rest.", "⚡", 120, 20 * MIN, 3],
+];
+
 // Guns (Jason, 2026-11-28): stats live in config.js WEAPONS. A gun goes in a
 // holster (two hip holsters by default; clothing may add more later).
 // [id, name, blurb, colors, price, deliverySeconds]
@@ -365,6 +372,10 @@ export const CATALOG = [
     stats: [["Effect", ATTACHMENT_EFFECT[a.id]], ["Fits", ATTACHMENT_WHERE[a.id]], ["Attach", "Equipment tab, between fights · 4 per gun at most"]],
     category: "Attachments", currency: "Karma", art: `att-${a.id}`, blackMarket: false,
   })),
+  ...MEDICAL.map(([id, name, blurb, emoji, price, deliverySeconds, charges]) => ({
+    id, name, blurb, colors: [], armor: [], price, deliverySeconds, emoji, medical: true, tag: "Medical", ...(charges ? { charges } : {}),
+    category: "Medical", currency: "Karma", art: id, blackMarket: false,
+  })),
   // Everyday items (2026-11-30): no game effect, just flavor.
   ...EVERYDAY.map(([id, name, blurb, emoji, category, price, deliverySeconds]) => ({
     id, name, blurb, colors: [], armor: [], price, deliverySeconds, emoji, flavor: true, tag: category,
@@ -381,7 +392,7 @@ for (const item of CATALOG) if (!item.flavor) item.deliverySeconds = snapDeliver
 // Items with a use in the game (armor, weapons, grenades, attachments, ammo,
 // Mechs). Everything else (hats, toys, groceries...) is flavor; Cart Mart's
 // "Personalized" toggle hides it (Jason, 2026-11-30).
-export const hasGameUse = (i) => Boolean(i && (i.armor?.length || i.weapon || i.grenade || i.knuckles || i.attachment || i.ammo || i.mech));
+export const hasGameUse = (i) => Boolean(i && (i.armor?.length || i.weapon || i.grenade || i.knuckles || i.attachment || i.ammo || i.mech || i.medical));
 
 // Colour names → paint for the item pictures.
 export const COLOR_HEX = {
@@ -610,8 +621,10 @@ export function deliverDue(character, nowMs, makeUid = newUid) {
         else items.push({ kind: "Item", catalogId: line.id, name: cat.name, ammo: cat.ammo, amount: line.qty * cat.rounds });
       } else {
         const have = items.find((i) => i.catalogId === line.id && !i.uid);
+        // A Defibrillator brings its charges (they add up in one stack).
+        if (have && cat?.charges) have.charges = (have.charges || 0) + cat.charges * line.qty;
         if (have) have.amount = (have.amount || 1) + line.qty;
-        else items.push({ kind: "Item", catalogId: line.id, name: line.name, amount: line.qty, ...(cat?.grenade ? { grenade: cat.grenade } : {}), ...(cat?.attachment ? { attachment: cat.attachment } : {}), ...(cat?.knuckles ? { knuckles: true } : {}) });
+        else items.push({ kind: "Item", catalogId: line.id, name: line.name, amount: line.qty, ...(cat?.charges ? { charges: cat.charges * line.qty } : {}), ...(cat?.grenade ? { grenade: cat.grenade } : {}), ...(cat?.attachment ? { attachment: cat.attachment } : {}), ...(cat?.knuckles ? { knuckles: true } : {}) });
       }
     }
   }

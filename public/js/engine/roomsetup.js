@@ -45,7 +45,7 @@ export const SETUP_LIMITS = { karma: 999999, xp: 9999, reverence: 10, text: 40 }
 // ticks to Tier 1 Cart Mart items only"): up to 200 Karma, no Mechs, and
 // only things with a use in the game (Jason: "eliminate all items that don't
 // have game mechanics, like books and stuff").
-export const startingGearItems = () => CATALOG.filter((i) => !i.blackMarket && !i.mech && hasGameUse(i) && tierOf(i.price) === 1);
+export const startingGearItems = () => CATALOG.filter((i) => !i.blackMarket && !i.mech && !i.medical && hasGameUse(i) && tierOf(i.price) === 1);
 
 export function newSetup() {
   return {

@@ -37,30 +37,125 @@ test("The party unlocks it at PCs × 25 points, for good; every player is told",
   assert.equal(h.playerView(c).blackMarket, true);
 });
 
-test("Yomi from the GM; an order goes to the inbox, the drop is set, told on the clock, then received", () => {
+test("Yomi from the GM; an order goes to the inbox with its dealer, the drop is set, told on the clock, then received", () => {
   const { h, c } = host();
   h.bmUnlocked = true;
-  h.give("p1", "Yomi", 30);
-  assert.equal(c.yomi, 30);
-  assert.equal(c.yomiUnlocked, true);
-  h.fromPlayer("p1", { type: "bm-buy", itemId: "ghost-eye" });
-  assert.equal(c.yomi, 5);
+  h.give("p1", "Yomi", 300);
+  h.fromPlayer("p1", { type: "bm-open" });
+  const view = h.sent.filter((m) => m.type === "shop-update").pop().character;
+  assert.equal(view.bmRoom.online.length, 10);
+  assert.equal(view.bmRoom.difficulty[view.bmRoom.online[0]] > 0, true);
+  const listing = c.bm.showing[0];
+  h.fromPlayer("p1", { type: "bm-buy", itemId: listing.id });
+  const order = c.bmOrders[0];
+  assert.equal(c.yomi, 300 - order.price);
   const ask = h.inbox.find((e) => e.kind === "drop" && e.drop.stage === "schedule");
   assert.ok(ask, "the GM is asked for a drop");
+  assert.equal(ask.drop.dealer, listing.dealer);
+  assert.ok(ask.drop.honesty && ask.drop.outcome && ask.drop.suggest.place, "the GM sees the dealer's honesty, the outcome and a suggested drop");
+  // The player never sees the outcome.
+  const pv = h.playerView(c);
+  assert.equal(pv.bmOrders[0].outcome, undefined);
+  assert.equal(h.bmSetOutcome(ask.id, "clean"), true);
   assert.match(h.bmSchedule(ask.id, { time: "", place: "", minutes: 4 }), /time and a place/);
   assert.equal(h.bmSchedule(ask.id, { time: "11 PM", place: "Locker 17", minutes: 4 }), "");
   assert.equal(ask.drop.stage, "done");
-  // 4 play-clock minutes later the player hears about it.
-  const order = c.bmOrders[0];
   h.tellDrops(order.tellAt - 1);
   assert.ok(!h.sent.some((m) => /Locker 17/.test(m.text || "")));
   h.tellDrops(order.tellAt);
-  assert.ok(h.sent.some((m) => m.to === "p1" && /Locker 17/.test(m.text || "")), "the player gets the time and place");
+  const told = h.sent.find((m) => m.to === "p1" && /Locker 17/.test(m.text || ""));
+  assert.ok(told, "the player gets the time and place");
+  assert.ok(told.text.includes(`@${listing.dealer}`), "in the dealer's own words");
   const got = h.inbox.find((e) => e.kind === "drop" && e.drop.stage === "receive");
-  assert.ok(got, "the GM gets a Received button");
   assert.equal(h.bmReceive(got.id), true);
-  assert.ok(c.items.some((i) => i.name === "Ghost Eye"), "in the inventory");
-  assert.equal(c.bmOrders.length, 0);
+  assert.ok(c.items.some((i) => i.blackMarket === listing.id), "in the inventory");
+});
+
+test("A fake: the player's view hides it; using it shows the counterfeit and marks the scam", () => {
+  const { h, c } = host();
+  h.bmUnlocked = true;
+  h.give("p1", "Yomi", 300);
+  h.bmOpen("p1");
+  const listing = c.bm.showing.find((l) => l.id !== "kill-agent-alarm" && l.id !== "qr-glasses" && l.id !== "burner-phone" && l.id !== "faraday-pouch");
+  h.fromPlayer("p1", { type: "bm-buy", itemId: listing.id });
+  const ask = h.inbox.find((e) => e.drop?.stage === "schedule");
+  h.bmSetOutcome(ask.id, "fake");
+  h.bmSchedule(ask.id, { time: "now", place: "here", minutes: 1 });
+  h.tellDrops(c.bmOrders[0].tellAt);
+  h.bmReceive(h.inbox.find((e) => e.drop?.stage === "receive").id);
+  const idx = c.items.findIndex((i) => i.blackMarket === listing.id);
+  assert.equal(c.items[idx].fake, true);
+  assert.equal(h.playerView(c).items[idx].fake, undefined, "the phone can't tell");
+  h.sent = [];
+  const pick = listing.id === "vector-inhibitor" ? { choice: "up" } : listing.id === "dealer-directory" ? { choice: h.bmRoom.online[0] } : ["tracking-dust", "rumor-mill"].includes(listing.id) ? { choice: "Someone" } : {};
+  h.fromPlayer("p1", { type: "use-item", index: idx, name: c.items[idx].name, ...pick });
+  assert.ok(h.sent.some((m) => m.type === "item-used" && m.counterfeit), "This item is counterfeit!");
+  assert.equal(c.bmOrders.find((o) => o.itemId === listing.id).scam, true);
+  h.fromPlayer("p1", { type: "bm-burn", dealer: listing.dealer });
+  assert.ok(h.bmRoom.burned.includes(listing.dealer));
+  assert.ok(h.playerView(c).bmRoom.burned.includes(listing.dealer), "everyone sees the warning");
+});
+
+test("Insight: the standard check (labelled Insight), once per dealer per session; the GM's inbox gets the result", () => {
+  const { h, c } = host();
+  h.bmUnlocked = true;
+  h.bmOpen("p1");
+  const dealer = h.bmRoom.online[0];
+  c.attributes.INT.visible = true;
+  h.fromPlayer("p1", { type: "bm-insight", dealer, attr: "INT" });
+  const sent = h.sent.find((m) => m.type === "check");
+  assert.equal(sent.check.kicker, "Insight");
+  assert.equal(sent.check.quiet, true);
+  assert.equal(sent.check.skill, "Psychology");
+  assert.equal(sent.check.dc, h.bmRoom.difficulty[dealer].total);
+  h.fromPlayer("p1", { type: "check-result", id: sent.check.id, total: 99 });
+  assert.equal(c.bm.reads[dealer].ok, true);
+  assert.equal(c.bm.mods[dealer], -55, "99 is a critical success");
+  assert.ok(h.inbox.some((e) => /used Insight on @/.test(e.text)));
+  assert.ok(h.playerView(c).bmKnown[dealer].honesty, "now the player knows their honesty");
+  h.sent = [];
+  h.fromPlayer("p1", { type: "bm-insight", dealer, attr: "PER" });
+  assert.ok(!h.sent.some((m) => m.type === "check"), "once per session");
+  h.newSession();
+  h.bmOpen("p1");
+  assert.deepEqual(c.bm.reads, {}, "a new session, new reads");
+});
+
+test("Using items: First Aid Kit on an ally, Defibrillator charges, Undo, Coupon Exploit", () => {
+  const { h, c } = host();
+  const ally = createCharacter({ name: "Rae", race: RACES[0], className: CLASSES[0], skills: ["Awareness", "Athletics", "Melee", "Firearms"] });
+  h.characters.p2 = ally;
+  h.players.push({ id: "p2", name: "Al" });
+  ally.hp = { stability: 2, core: 0 };
+  c.items = [{ kind: "Item", catalogId: "cm-first-aid", name: "First Aid Kit", amount: 2 }, { kind: "Item", catalogId: "cm-defib", name: "Defibrillator", amount: 1, charges: 3 }];
+  const shown = [];
+  h.onItemUse = (x) => shown.push(x);
+  h.fromPlayer("p1", { type: "use-item", index: 1, name: "Defibrillator", target: "p2" });
+  assert.deepEqual(ally.hp, { stability: 2, core: 1 });
+  assert.equal(c.items[1].charges, 2);
+  h.fromPlayer("p1", { type: "use-item", index: 0, name: "First Aid Kit", target: "p2" });
+  assert.deepEqual(ally.hp, { stability: 10, core: 10 });
+  assert.equal(c.items[0].amount, 1);
+  assert.deepEqual(shown.map((x) => x.kind), ["auto", "auto"], "the GM's small card");
+  const entry = h.inbox.filter((e) => e.kind === "item-use").pop();
+  assert.equal(entry.unread, false, "already read");
+  assert.equal(h.undoItemUse(entry.id), true);
+  assert.deepEqual(ally.hp, { stability: 2, core: 1 }, "Undo puts the numbers back");
+  assert.equal(c.items[0].amount, 2, "and the item");
+  assert.equal(h.undoItemUse(entry.id), false, "once");
+  h.rest(8);
+  assert.equal(c.items[1].charges, 3, "rest recharges the Defibrillator");
+  // Coupon Exploit: 85% off the next Cart Mart order, once per session.
+  c.items.push({ kind: "Item", name: "Coupon Exploit", amount: 1, blackMarket: "coupon-exploit" }, { kind: "Item", name: "Coupon Exploit", amount: 1, blackMarket: "coupon-exploit" });
+  h.fromPlayer("p1", { type: "use-item", index: 2, name: "Coupon Exploit" });
+  assert.equal(c.coupon, true);
+  h.sent = [];
+  h.fromPlayer("p1", { type: "use-item", index: 2, name: "Coupon Exploit" });
+  assert.ok(h.sent.some((m) => m.type === "shop-error" && /Once per session/.test(m.text)));
+  c.karma = 100;
+  h.buy("p1", [{ id: "cm-first-aid", qty: 1 }]);
+  assert.equal(c.karma, 100 - 3, "25 Karma, 85% off (rounded in the buyer's favour, like the birthday discount)");
+  assert.equal(c.coupon, undefined, "used up");
 });
 
 test("No Black Market before it's unlocked", () => {
