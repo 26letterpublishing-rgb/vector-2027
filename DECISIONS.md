@@ -4740,3 +4740,5 @@ uses items yet (they only sit in Equipment). Proposed* (waiting on Jason):
   screen on the right (party numbers, Inbox with Undo, the slide-in card for automatic items, the standard popup with
   OK for roleplay items). A fake Camera Loop shows the counterfeit card on both sides. "In a fight" shows each item's
   timing and makes the GM's card smaller. Standalone; nothing in Vector uses it.
+- Approved (Jason, 2026-12-06: "Looks good"): the item-use preview and the Black Market preview are the designs to
+  build into Vector when Jason says.
