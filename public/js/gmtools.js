@@ -847,7 +847,7 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
 // Roleplay items (and every counterfeit): the standard popup, OK to close.
 // Items that just apply an effect (healing etc.): a small card slides in and goes.
 export function showItemUse({ name, item, text, kind }) {
-  const art = item?.blackMarket ? `<img src="${bmArtURL(item.name, 3)}" alt="">` : `<span>${item?.catalogId === "cm-defib" ? "⚡" : item?.catalogId === "cm-first-aid" ? "🩹" : "🎒"}</span>`;
+  const art = item?.blackMarket ? `<img src="${bmArtURL(item.name, 3)}" alt="">` : ITEM_PICTURES.has(item?.catalogId) ? `<img src="assets/items/${item.catalogId}.png" alt="">` : `<span>🎒</span>`;
   if (kind === "auto") {
     let box = document.querySelector(".use-cards");
     if (!box) { box = document.createElement("div"); box.className = "use-cards"; document.body.append(box); }

@@ -8,7 +8,7 @@
 // buttons instead (and can be closed). The notes type themselves out, all within about a second and a half.
 import { CONFIG, ATTRIBUTE_NAMES } from "../engine/config.js";
 import { abilityInfo } from "../engine/abilities.js";
-import { attributeDice, moveSpeed } from "../engine/rules.js";
+import { attributeDice, moveSpeed, rollingDice } from "../engine/rules.js";
 import { diceText } from "../engine/combat.js";
 import { saveNote } from "../ui/playerui.js";
 import { $, app, lobbyClient, openSheet } from "../main.js";
@@ -30,7 +30,7 @@ const bigPools = (c) => ORDER.filter((k) => c?.attributes?.[k]?.visible && attri
 function diceLines(c) {
   const shown = ORDER.filter((k) => c?.attributes?.[k]?.visible);
   const key = shown.slice().sort((a, b) => attributeDice(c, b).length - attributeDice(c, a).length)[0];
-  const example = key ? `\nExample: your ${ATTRIBUTE_NAMES[key]} (${key}) rolls ${diceText(attributeDice(c, key))}.` : "";
+  const example = key ? `\nExample: your ${ATTRIBUTE_NAMES[key]} (${key}) rolls ${diceText(rollingDice(c, key))}.` : "";
   // Already 3 or more dice somewhere: keep-two is explained now instead of being corrected later.
   if (bigPools(c).length) {
     return `Each Attribute has dice. When you roll a check, add your top 2 dice, plus your Skill, and try to meet or beat the target number.\nDamage is different: it adds every die.${example}`;

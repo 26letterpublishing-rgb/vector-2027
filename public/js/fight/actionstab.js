@@ -7,7 +7,7 @@ import { app } from "../main.js";
 import { diceText, fmt } from "../engine/combat.js";
 import { ABILITIES_REVEAL, ACTIONS, CONFIG, DETAIN_RULES, DISARM_RULES, GUN_RULES, PRONE_RULES, ROCKET_RULES, TACKLE_RULES, WEAPONS, WRESTLE_NEEDS } from "../engine/config.js";
 import { MAX_TIER } from "../engine/insight.js";
-import { actionTiming, aimSecondsFor, attributeDice, attributeRating, canAim, drawSecondsOf, gunTiming, moveSpeed, phaseShareOff, reloadSecondsOf, skillLevel } from "../engine/rules.js";
+import { actionTiming, aimSecondsFor, attributeDice, rollingDice, attributeRating, canAim, drawSecondsOf, gunTiming, moveSpeed, phaseShareOff, reloadSecondsOf, skillLevel } from "../engine/rules.js";
 import { CARRY_SLOTS, HOLSTER_NAMES, ammoCount, catalogItem, diceLabel, holsteredGuns } from "../engine/shop.js";
 import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
 import { cartMartArt } from "../ui/cartmart.js";
@@ -77,8 +77,8 @@ export function actionsHTML(c) {
   const punch = actionTiming(c, "punch");
   const impact = punch.preparation.seconds + punch.execution.seconds;
   const str = attributeRating(c, "STR");
-  const dexDice = diceText(attributeDice(c, "DEX"));
-  const strDice = diceText(attributeDice(c, "STR"));
+  const dexDice = diceText(rollingDice(c, "DEX"));
+  const strDice = diceText(rollingDice(c, "STR"));
   const melee = c.skills.Melee ?? 0;
   const mult = 1 + 0.1 * str * (str - 1);
   const adv = ACTIONS.punch.toHitAdvantage;
@@ -152,7 +152,7 @@ export function weaponCardsHTML(c) {
     if (w.kind === "melee") {
       return trimmed(c, `<div class="vital weapon-card"><div class="vital-head"><strong>${pic}Slash · ${name}</strong><span>${fmt(t.total, 2)}s · lands at ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s</span></div>
         <div class="rows">${timing}
-          <div>To-Hit <b>DEX ${attrNum("DEX", diceText(attributeDice(c, "DEX")))} + Melee ${c.skills?.Melee || 0} ${signed(w.toHit)}</b><small class="calc">Reach: adjacent hexes, within 1 level. Carrying it replaces Punch.</small></div>
+          <div>To-Hit <b>DEX ${attrNum("DEX", diceText(rollingDice(c, "DEX")))} + Melee ${c.skills?.Melee || 0} ${signed(w.toHit)}</b><small class="calc">Reach: adjacent hexes, within 1 level. Carrying it replaces Punch.</small></div>
           <div>Damage <b>${dice} × ${attrNum("STR", fmt(strMult, 1))} STR (two hands)</b><small class="calc">One hand: ${diceLabel(w.oneHandDice || w.damageDice)}. A critical adds ×${w.critExtra} on top of the ×2.</small></div>
           ${special}</div></div>`);
     }
@@ -160,7 +160,7 @@ export function weaponCardsHTML(c) {
     const hands = w.hands === 2 ? "Two hands only" : `One hand ${w.oneHandMod ? signed(w.oneHandMod) : "no change"} · two hands ${w.twoHandBonus ? signed(w.twoHandBonus) : "no change"}`;
     return trimmed(c, `<div class="vital weapon-card"><div class="vital-head"><strong>${pic}${action} · ${name}</strong><span>${fmt(t.total, 2)}s · lands at ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s</span></div>
       <div class="rows">${timing}
-        <div>To-Hit <b>DEX ${attrNum("DEX", diceText(attributeDice(c, "DEX")))} + ${w.skill || "Firearms"} ${c.skills?.[w.skill || "Firearms"] || 0} ${signed(w.toHit)} ${w.splash ? `vs ${ROCKET_RULES.targetNumber}` : "gun"}</b><small class="calc">${hands} · −1 per ${w.range} hex${w.range === 1 ? "" : "es"} between you and the target</small></div>
+        <div>To-Hit <b>DEX ${attrNum("DEX", diceText(rollingDice(c, "DEX")))} + ${w.skill || "Firearms"} ${c.skills?.[w.skill || "Firearms"] || 0} ${signed(w.toHit)} ${w.splash ? `vs ${ROCKET_RULES.targetNumber}` : "gun"}</b><small class="calc">${hands} · −1 per ${w.range} hex${w.range === 1 ? "" : "es"} between you and the target</small></div>
         <div>Damage <b>${dice} × ${attrNum("PER", fmt(perMult, 1))} PER${w.splash ? " · blast" : ""}</b></div>
         ${w.burst ? `<div>3-Round Burst <b>+${w.burst.toHit} To-Hit · Recovery ×${w.burst.recoveryFactor}</b><small class="calc">Uses 3 rounds; multipliers keep half their bonus; hits 3 times if the Dodge misses by 6+, twice by 2-5, once by 0-1.</small></div>` : ""}
         <div>Aim <b>+${w.aimBonus} To-Hit and +1 PER die each, +${aimSecondsFor(c)}s Prep</b><small class="calc">${aims}</small></div>

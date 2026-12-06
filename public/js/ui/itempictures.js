@@ -3,6 +3,8 @@
 // its drawn picture (itemart.js). Add an id here when its picture is added.
 export const ITEM_PICTURES = new Set([
   "ammo-ful",
+  "cm-defib",
+  "cm-first-aid",
   "ammo-gl",
   "ammo-hnt",
   "ammo-hvy",

@@ -9,12 +9,13 @@
 //   used item back.
 import { useRule, useKey, freeDoses } from "../engine/itemuse.js";
 import { bmArtURL } from "../ui/blackmarket.js";
+import { ITEM_PICTURES } from "../ui/itempictures.js";
 import { escapeHtml } from "../ui/history.js";
 import { openPrompt } from "../ui/rollprompt.js";
 import { sound } from "../ui/sound.js";
 import { ENCOUNTER, app, combat, readRoster, writeRoster } from "../main.js";
 
-const iconOf = (item) => (item?.blackMarket ? `<img src="${bmArtURL(item.name, 3)}" alt="">` : `<span>${item?.catalogId === "cm-defib" ? "⚡" : item?.catalogId === "cm-first-aid" ? "🩹" : "🎒"}</span>`);
+const iconOf = (item) => (item?.blackMarket ? `<img src="${bmArtURL(item.name, 3)}" alt="">` : ITEM_PICTURES.has(item?.catalogId) ? `<img src="assets/items/${item.catalogId}.png" alt="">` : `<span>🎒</span>`);
 
 export function openUseItemPrompt(unitId) {
   const unit = combat.unit(unitId);

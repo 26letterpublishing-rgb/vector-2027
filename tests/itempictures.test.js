@@ -21,8 +21,7 @@ test("a picture shows as an image; a missing one keeps the drawing", () => {
   // Every Cart Mart item has a picture now (Jason supplied the Hushpuppy and
   // the Brass Knuckles, 2026-12-01); a made-up item without one keeps a drawing.
   for (const id of ["hushpuppy", "brass-knuckles"]) assert.ok(ITEM_PICTURES.has(id) && fs.existsSync(new URL(`../public/assets/items/${id}.png`, import.meta.url)), id);
-  // The First Aid Kit and Defibrillator (2026-12-06) show an emoji until their pictures exist.
-  assert.ok(CATALOG.filter((i) => !i.blackMarket && !i.medical).every((i) => ITEM_PICTURES.has(i.art)), "every item has a picture");
+  assert.ok(CATALOG.filter((i) => !i.blackMarket).every((i) => ITEM_PICTURES.has(i.art)), "every item has a picture");
   assert.match(itemArt(glock, "Grey"), /<img class="cm-art cm-art-img" src="assets\/items\/my-first-glock\.png"/);
   const knife = CATALOG.find((i) => i.art === "standard-issue-knife");
   assert.doesNotMatch(itemArt({ ...knife, art: "not-drawn-yet" }), /<img/);

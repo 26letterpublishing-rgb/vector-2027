@@ -3384,7 +3384,7 @@ export class Combat {
         if (pf.auto) parts.push(`Full Auto burst ${pf.burstNo}/${pf.bursts}`);
         const aimPool = pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)} (aim)` : "";
         const vs = pf.rocket ? ` · vs ${pf.targetNumber} to land on the hex` : "";
-        return `DEX ${diceText(attributeDice(A, "DEX"))}${aimPool}${p.attack.exertion ? ` + ${p.attack.exertion}d12 Exertion` : ""}${attributeDice(A, "DEX").length + pf.extraDice.length + (p.attack.exertion || 0) >= 3 ? " · keep 2" : ""} · ${pf.skill} +${skillLevel(A, pf.skill)} · ${parts.join(" · ")}${core(A, p.attack)}${vs}`;
+        return `DEX ${diceText(rollingDice(A, "DEX"))}${aimPool}${p.attack.exertion ? ` + ${p.attack.exertion}d12 Exertion` : ""}${attributeDice(A, "DEX").length + pf.extraDice.length + (p.attack.exertion || 0) >= 3 ? " · keep 2" : ""} · ${pf.skill} +${skillLevel(A, pf.skill)} · ${parts.join(" · ")}${core(A, p.attack)}${vs}`;
       }
       if (pf.kind === "grenade") return `${pool(A, "DEX", p.attack.exertion)}${k2(A, "DEX", p.attack.exertion)} · Athletics +${skillLevel(A, "Athletics")}${pf.mods.PRONE ? ` · prone ${signed(pf.mods.PRONE)}` : ""}${(attacker.flashUntil || 0) > this.state.time ? " · flashbanged −4" : ""}${core(A, p.attack)} · vs ${pf.targetNumber} to land on the hex`;
       if (pf.kind === "tackle") return `${pool(A, "STR", p.attack.exertion)}${k2(A, "STR", p.attack.exertion)} · Brawn +${skillLevel(A, "Brawn")}${core(A, p.attack)} · no damage: it knocks people prone`;

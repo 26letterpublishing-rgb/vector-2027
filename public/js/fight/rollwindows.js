@@ -5,7 +5,7 @@ import { STAGGER_SECONDS, poiseMax } from "../engine/abilities.js";
 import { diceText, fmt } from "../engine/combat.js";
 import { CONFIG, ROCKET_RULES, TACKLE_RULES } from "../engine/config.js";
 import { hexCenter } from "../engine/hexgrid.js";
-import { attributeDice, corePenalty } from "../engine/rules.js";
+import { attributeDice, corePenalty, rollingDice } from "../engine/rules.js";
 import { autoRollOn, rollWindowHasChoice } from "../ui/autoroll.js";
 import { escapeHtml } from "../ui/history.js";
 import { closePrompt, isPromptOpen, openPrompt, promptKey } from "../ui/rollprompt.js";
@@ -143,7 +143,7 @@ export function openToHitPrompt(p) {
     target: `${target.character.name} is in ${PHASE_NAMES[phase] || phase}${target.prone ? " and prone" : ""} (${defName} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}${combat.dropsHighDie(target, phase) ? ", drops high die" : ""})`,
     lines: [
       [tackle ? "Tackle" : "To-Hit", combat.rollDescription()],
-      [`vs ${defName}`, `${def.attribute} ${diceText(attributeDice(target.character, def.attribute))}${keep2(attributeDice(target.character, def.attribute))} + ${def.skill} ${target.character.skills[def.skill] || 0}`],
+      [`vs ${defName}`, `${def.attribute} ${diceText(rollingDice(target.character, def.attribute))}${keep2(attributeDice(target.character, def.attribute))} + ${def.skill} ${target.character.skills[def.skill] || 0}`],
     ],
     note: tackle ? "Beat them and you both go down (prone). Double them and only they go down. If they double you, you go down." : "Beat their Dodge to hit. Double it for a critical hit.",
     exertion: A.exertion.max > 0 ? { current: A.exertion.current, max: A.exertion.max } : null,
