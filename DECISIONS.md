@@ -4525,3 +4525,9 @@ Jason: "I'd like to focus on the Drone Sheppard class right now."
 - Drone preview approved (Jason, 2026-12-06): "Change size to 26px. I think we are good now." Drones are 26 px on the
   combat map. The preview (drone-preview.html + js/preview/drones.js) is the approved look for when the Drone Shepherd
   is built into Vector; Class Abilities themselves are still not coded.
+- Jason (2026-12-06): "The abilities are now contingent on how many drones are active on the battlefield."
+  - Only Drones that have flown in and aren't destroyed count.
+  - Per Drone: Tiny Guns, Distractions, Drone Shield.
+  - Need at least 1 in the air: Kamikaze Drone, EMP Burst, Smoke Drop, Sky Lift.
+  - Not from the flock: Swarm Strike, Hunter-Killer.
+  - Overwatch: suggested at least 1 in the air* (asked).
