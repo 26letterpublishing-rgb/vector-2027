@@ -6,6 +6,7 @@
 // clean deals build trust, a scam can be marked Burned, and a fake works until
 // first use, then "This item is counterfeit!".
 import { glyph } from "../engine/blackmarket.js";
+import { ITEM_ART } from "./bmart.js";
 import { skullSVG } from "../ui/blackmarket.js";
 import { sound } from "../ui/sound.js";
 import { PhysicalDiceRoller } from "../dice-roller.js";
@@ -150,7 +151,7 @@ function pixelArt(rows, px = 5) {
   const cv = document.createElement("canvas");
   cv.width = 16 * px; cv.height = rows.length * px;
   const g = cv.getContext("2d");
-  rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== ".") { g.fillStyle = ch === "R" ? "#ff3434" : "#3ce15f"; g.fillRect(x * px, y * px, px - 1, px - 1); } }));
+  rows.forEach((row, y) => [...row.padEnd(16, ".").slice(0, 16)].forEach((ch, x) => { if (ch !== ".") { g.fillStyle = ch === "R" ? "#ff3434" : ch === "d" ? "#22963e" : "#3ce15f"; g.fillRect(x * px, y * px, px - 1, px - 1); } }));
   return (artCache[key] = cv.toDataURL());
 }
 
@@ -261,7 +262,7 @@ function itemHTML(it) {
   const insight = r ? "" : `<button type="button" class="bp-insight" data-insight="${esc(name)}">Insight</button>`;
   const fresh = st.fresh.has(it.name) ? ` <span class="bp-honesty">${g("new")}</span>` : "";
   const odds = showHonesty() ? ` <span class="bm-d">(next change ${changeChance(it.name)}%)</span>` : "";
-  return `<div class="bm-item">${insight}<img class="bm-art" src="${pixelArt(ART[it.kind])}" alt="">
+  return `<div class="bm-item">${insight}<img class="bm-art" src="${pixelArt(ITEM_ART[it.name] || ART[it.kind])}" alt="">
 <div>${g(it.name)}${fresh}${odds}
 ${g("price")} :: ¥ ${price}${price !== it.price ? ` <span class="bm-d">(${g("list")} ¥${it.price})</span>` : ""}
 ${g("seller")} :: ${dealerTag(name)}

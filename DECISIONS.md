@@ -4707,3 +4707,6 @@ Item effects show in plain letters* (the lookalike letters made long text hard t
 - Jason (2026-12-06): "the "order" text still shows the same characters each time. Make it so that all letters have
   a small chance to change to an alternate." Every copy of a word now glitches on its own (seeded by its place on
   the screen and a new salt each visit), so the 8 ORDER buttons all differ. Idle redraws keep the same letters*.
+- Jason (2026-12-06): "all items got their own ascii art. When they are all the same it's too difficult to comprehend
+  easily." All 41 items now have their own 16-wide pixel picture in the terminal style (green, dim green and red),
+  in `js/preview/bmart.js`*. Drawn by me as placeholders in the same style; replace any Jason doesn't like.
