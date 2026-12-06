@@ -173,7 +173,7 @@ function newSession(keepTrust = true) {
 }
 function resetAll() {
   const showing = [...ALL].sort(() => Math.random() - 0.5).slice(0, SHOWN).map((x) => x.name);
-  st = { yomi: START_YOMI, showing, checks: {}, fresh: new Set(), mods: {}, trust: {}, burned: new Set(), orders: [], stash: [], log: "", confirm: null, vector: 35 };
+  st = { yomi: START_YOMI, showing, checks: {}, fresh: new Set(), mods: {}, revealed: {}, trust: {}, burned: new Set(), orders: [], stash: [], log: "", confirm: null, vector: 35 };
   newSession(false);
 }
 const dealer = (name) => DEALERS.find((x) => x.name === name);
@@ -220,7 +220,12 @@ const showHonesty = () => document.getElementById("showHonesty").checked;
 function dealerTag(name) {
   const dl = dealer(name);
   const burned = st.burned.has(name) ? ` <span class="bp-burned">${g("⚠ burned")}</span>` : "";
-  const hon = showHonesty() ? ` <span class="bp-honesty">${esc(dl.honesty)} · cheat ${Math.round(cheatChance(name))}%</span>` : "";
+  // Jason (2026-12-06): the honesty label shows only after a successful Insight on that dealer,
+  // flashing white when it first appears (the Explore switch still shows them all for testing).
+  const at = st.revealed[name];
+  const since = at ? Date.now() - at : Infinity;
+  const flash = since < 1600 ? ` bp-flash" style="animation-delay:-${since}ms` : "";
+  const hon = at || showHonesty() ? ` <span class="bp-honesty${flash}">${esc(dl.honesty)} · cheat ${Math.round(cheatChance(name))}%</span>` : "";
   return `<span class="bp-dealer">@${esc(name)}</span>${burned}${hon}`;
 }
 
@@ -402,6 +407,9 @@ function readDone(values, manualTotal) {
   const what = { "crit-win": "Critical success", win: "Success", lose: "Failure", "crit-lose": "Critical failure" }[kind];
   st.mods[name] = (st.mods[name] || 0) + change;
   const feel = change < 0 ? "You get a better feel for them." : "They read you instead.";
+  // Flash once the result card is closed, so the player sees it.
+  const reveal = () => { if (document.querySelector(".modal-layer, .vector-modal")) { setTimeout(reveal, 150); return; } st.revealed[name] = Date.now(); render(); };
+  if (change < 0) setTimeout(reveal, 300);
   st.reads[name] = { text: `${attr} + ${skill}: ${total} vs ${diff}. ${what}. ${feel}` };
   // Jason (2026-12-06): "After an insight, the GM gets an inbox notification of the result."
   const li = document.createElement("li");

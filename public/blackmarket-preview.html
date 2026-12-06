@@ -33,6 +33,8 @@
     .bp-dealer { color: #8ff0a4; }
     .bp-burned { color: #ff3434; }
     .bp-honesty { color: #031a0a; background: #22963e; padding: 0 .25em; font-size: .85em; }
+    .bp-flash { animation: bpFlash 1.6s ease-out both; }
+    @keyframes bpFlash { 0%, 12%, 30% { background: #fff; color: #031a0a; box-shadow: 0 0 14px #fff; } 6%, 21% { background: #22963e; box-shadow: none; } 100% { background: #22963e; box-shadow: none; } }
     .bp-read { border-left: 2px solid #22963e; padding-left: 8px; margin-top: 4px; }
     .bp-say { color: #8ff0a4; font-style: italic; }
     .bp-card-wrap { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; background: rgba(0,0,0,.6); animation: bmIn .2s steps(3) both; }
@@ -63,7 +65,7 @@
   <aside class="bp-panel" aria-label="Preview controls">
     <h2>BLACK MARKET PREVIEW</h2>
     <p>Not part of Vector yet. Explore Features rules: everything is visible for testing. In a real game the honesty is hidden and the GM can change any outcome.</p>
-    <label><input type="checkbox" id="showHonesty" checked /> Show each dealer's honesty (and each listing's change chance)</label>
+    <label><input type="checkbox" id="showHonesty" /> Explore: show every dealer's honesty and each listing's change chance (players only see a dealer's honesty after a successful Insight)</label>
     <label>Next order's outcome<br />
       <select id="force">
         <option value="">Rolled (normal odds)</option>
