@@ -47,8 +47,9 @@ test("8 listings, each with its own online dealer; gear only (weapons and Stims 
   assert.equal(c.bm.showing.length, 8);
   assert.equal(new Set(c.bm.showing.map((l) => l.id)).size, 8, "no repeats");
   for (const l of c.bm.showing) { assert.ok(room.online.includes(l.dealer)); assert.equal(l.chance, 1); assert.ok(BM_ITEMS.some((i) => i.id === l.id)); }
-  assert.ok(!BM_ITEMS.some((i) => i.id === "ghost-eye"), "the placeholder isn't listed");
-  assert.equal(bmItem("ghost-eye").name, "Ghost Eye", "but old ones still have a name");
+  // Ghost Eyes are back, as a Cybernetic (2026-12-06).
+  assert.equal(bmItem("ghost-eye").kind, "cyber");
+  assert.equal(bmItem("ghost-eye").name, "Ghost Eyes");
 });
 
 test("Rotation: every 30 s each listing may change (1%, +1% half the time it doesn't); nothing while open", () => {

@@ -2,6 +2,7 @@
 // Pure functions only. Every number comes from CONFIG or the character.
 import { CONFIG, ACTIONS, ATTRIBUTES, ALL_SKILLS, GUN_RULES, WEAPONS, MINI_RULES } from "./config.js";
 import { dicePoolForRating, largestDie, ratingForDice } from "./dice.js";
+import { platingThreshold, reflexFactor, legsFactor, lungsExertion, painEditor } from "./cybernetics.js";
 
 // ---------- Characters ----------------------------------------------------
 
@@ -43,9 +44,10 @@ export const skillForRolls = (character, name) => skillLevel(character, name) + 
 // Stims: Patchwork +6 for the rest of the fight (stimThreshold, cleared at
 // Begin Combat and End Combat), Lazarus Fusion −1 for good (thresholdMod).
 // With HTH hidden the base is 1 once either applies*. Never below 1.
+// Subdermal Plating (Cybernetic): +1 per 2 of the character's Milestones.
 export function hpThreshold(character) {
   const hth = character.attributes.HTH;
-  const mod = (character.thresholdMod || 0) + (character.stimThreshold || 0);
+  const mod = (character.thresholdMod || 0) + (character.stimThreshold || 0) + platingThreshold(character);
   if (!hth || !hth.visible) return mod ? Math.max(1, 1 + mod) : null;
   return Math.max(1, ratingForDice(hth.dice) * largestDie(hth.dice) + mod);
 }
@@ -57,14 +59,16 @@ export function exertionMax(character) {
   // can't import abilities.js, which imports it.)
   const owns = (id) => (character.abilities || []).some((a) => (a.id || a.name) === id);
   const energy = (owns("energy") ? 1 : 0) + (owns("energy-2") ? 1 : 0);
-  return CONFIG.exertion.base + Math.floor(ratingForDice(wil.dice) / CONFIG.exertion.perWillpower) + energy;
+  // Synthetic Lungs (Cybernetic): +2.
+  return CONFIG.exertion.base + Math.floor(ratingForDice(wil.dice) / CONFIG.exertion.perWillpower) + energy + lungsExertion(character);
 }
 
 // Seconds for the Decision meter to fill from 0% to 100%.
 export function decisionFillSeconds(character) {
   const { scale, offset, power, minimumSeconds = 0 } = CONFIG.decisionFill;
   const x = attributeRating(character, "REA") + skillLevel(character, "Initiative");
-  return Math.max(minimumSeconds, scale * Math.pow(Math.max(0.01, x + offset), -power));
+  // Reflex Wiring (Cybernetic): twice as fast (no cap: Jason, 2026-12-06).
+  return Math.max(minimumSeconds, scale * Math.pow(Math.max(0.01, x + offset), -power)) / reflexFactor(character);
 }
 
 // Decision meter speed in % per second.
@@ -86,7 +90,8 @@ export function moveSpeed(character) {
   // Lawnmower Minigun: Move Speed halved while carried.
   const carried = new Set(Object.values(character?.worn || {}));
   const halve = (character?.items || []).some((i) => i.uid && carried.has(i.uid) && WEAPONS[i.weapon]?.moveFactor);
-  return Math.max(1, halve ? Math.floor(base / 2) : base);
+  // Hydraulic Legs (Cybernetic): twice as fast.
+  return Math.max(1, halve ? Math.floor(base / 2) : base) * legsFactor(character);
 }
 // Heavy guns slow you down while carried (holstered or on your back): the
 // Light Machine Gun −2, the Drum Auto-Shotgun −1 (Jason's sheet).
@@ -100,7 +105,9 @@ export function carrySpeedMod(character) {
 export function coreMarksLost(character) {
   return Math.max(0, CONFIG.coreMarks - character.hp.core);
 }
+// Pain Editor (Cybernetic): no Core penalty.
 export function corePenalty(character) {
+  if (painEditor(character)) return 0;
   return Math.max(0, coreMarksLost(character) - skillLevel(character, "Resilience"));
 }
 
@@ -402,7 +409,7 @@ const halveBonus = (m) => 1 + (m - 1) / 2;
 //   show       Showstopper: the GM's ×1.0–×1.5 for a well-narrated attack, its own slam.
 //   share      Triple Rockets: each rocket deals ÷3 (×1/3), its own slam.
 //   electric   Electric damage against a Mech: ×2, its own slam.
-export function computeDamage({ raw, strRating, critical, targetPhase, attr = "STR", critExtra = 1, halve = false, blast = 1, boost = 0, boostName = null, momentum = 1, momentumHexes = 0, show = 1, strike = 1, strikeName = null, share = 1, shareName = null, electric = 1, phaseMult = null, stim = 1, stimName = null }) {
+export function computeDamage({ raw, strRating, critical, targetPhase, attr = "STR", critExtra = 1, halve = false, blast = 1, boost = 0, boostName = null, momentum = 1, momentumHexes = 0, show = 1, strike = 1, strikeName = null, share = 1, shareName = null, electric = 1, phaseMult = null, stim = 1, stimName = null, amp = 1, ampName = null }) {
   const h = halve ? halveBonus : (m) => m;
   const str = h(strengthMultiplier(strRating));
   const power = h(1 + boost);
@@ -413,13 +420,15 @@ export function computeDamage({ raw, strRating, critical, targetPhase, attr = "S
   const crit = h(critical ? CONFIG.criticalMultiplier : 1);
   const extra = h(critical ? critExtra : 1);
   const phase = h(phaseMult ?? CONFIG.damageMultiplierByPhase[targetPhase] ?? 1);
-  const exact = raw * str * crit * extra * phase * blast * power * run * flair * swing * share * electric * stim;
+  // Amp (Cybernetic Arms): its own multiplier, like the Stims'.
+  const exact = raw * str * crit * extra * phase * blast * power * run * flair * swing * share * electric * stim * amp;
   const applied = Math.floor(capDamage(exact) + 1e-9);
   return {
     raw, str, attr, crit, extra, phase, blast, halved: halve, exact, applied, capped: !(exact <= MAX_DAMAGE),
     ...(share !== 1 ? { share, shareName } : {}),
     ...(electric !== 1 ? { electric } : {}),
     ...(stim !== 1 ? { stim, stimName } : {}),
+    ...(amp !== 1 ? { amp, ampName } : {}),
     ...(boost ? { power, powerName: boostName } : {}),
     ...(momentum !== 1 ? { momentum: run, momentumHexes } : {}),
     ...(show !== 1 ? { show: flair } : {}),
@@ -445,6 +454,7 @@ export function damageMultipliers(damage, targetPhase) {
   if (damage.blast != null && damage.blast !== 1) list.push({ key: "blast", label: "Blast", value: damage.blast });
   if (damage.share && damage.share !== 1) list.push({ key: "share", label: damage.shareName || "Share", value: damage.share });
   if (damage.stim && damage.stim !== 1) list.push({ key: "stim", label: damage.stimName || "Stim", value: damage.stim });
+  if (damage.amp && damage.amp !== 1) list.push({ key: "amp", label: damage.ampName || "Amp", value: damage.amp });
   if (damage.electric && damage.electric !== 1) list.push({ key: "electric", label: "Electric vs Mech", value: damage.electric });
   return list.map((m, i) => ({ m, i })).sort((a, b) => a.m.value - b.m.value || a.i - b.i).map(({ m }) => m);
 }

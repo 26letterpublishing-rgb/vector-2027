@@ -4867,3 +4867,36 @@ be customized". Preview: `public/npcadd-preview.html` + `js/preview/npcadd.js` (
   with paddles, a heartbeat screen and a bolt), `assets/items/cm-first-aid.png` and `cm-defib.png`. They replace
   the 🩹 / ⚡ on the fight notice cards too.
 - Mastery dice sizes: the action and roll windows now show the Mastery size as well (their dice text uses rollingDice).
+
+## 2026-12-06: Cybernetics (Black Market) — built 2026-12-06
+Jason: "We need to treat Ghost Eyes differently. They are Cybernetics you can get from the black market. We forgot
+to add Cybernetics to the black market." Amp works as already ruled: 1 + 0.1 per Milestone (×2 at 10), here using the
+character's own total Milestones. "The black market is supposed to be OP and yomi is hard to obtain": no caps.
+- **Ghost Eyes** (25 Yomi): reveal the secret NUL Attribute. Not compatible with the Targeting Eye.
+- **Cybernetic Arm** (60 Yomi each; the only Cybernetic you can buy twice): Amp on any attack that uses the STR
+  multiplier and doesn't shoot a bullet. One arm: 1 + 0.1 per Milestone; two arms: ×1.15 per Milestone*
+  (read as 1 + 0.15 per Milestone, ×2.5 at 10; to confirm at #ready).
+- **Subdermal Plating** (50 Yomi*): +1 Threshold for every 2 Milestones (rounded down; +0 below 2).
+- **Reflex Wiring** (45 Yomi*): Decision fills twice as fast. No cap.
+- **Hydraulic Legs** (50 Yomi*): movement twice as fast (works well with Momentum Attack). No cap.
+- **Synthetic Lungs** (35 Yomi*): +2 Exertion max.
+- **Pain Editor** (25 Yomi): no Core penalty.
+- **Targeting Eye** (40 Yomi*): each enemy you shoot at gets a cumulative +1 To-Hit bonus (max +8); counted per
+  enemy, every shot (hit or miss), resets each fight. Not compatible with Ghost Eyes (either way round).
+- Each Cybernetic can be bought once (arms twice). They can't be removed.
+- Jason: "your assumptions are correct": two arms = 1 + 0.15 per Milestone; the suggested prices stand (Plating 50,
+  Reflex Wiring 45, Hydraulic Legs 50, Synthetic Lungs 35, Targeting Eye 40 Yomi). Looks: pixel pictures, like the
+  other Black Market items.
+- Built (Jason: "#commit"): `engine/cybernetics.js` (rules), listed in BM_ITEMS as kind "cyber", effects in rules.js
+  (Threshold, Exertion, Decision, Move Speed, Core penalty) and combat.js (arm Amp, Targeting Eye). My calls *:
+  - Bought like other Black Market items (dealers can cheat), then **Install** from the Equipment tab between fights
+    ("It's permanent: once installed, it can't be removed."). A fake installs nothing and can be bought again.
+  - A Cybernetic you have, have ordered or have in your bag isn't listed and can't be ordered; nor the one it rules out.
+  - Arm Amp covers Punch, Kick, Slash/melee weapons, Tackle, Thunder Maul's Shockwave and thrown grenades (they use
+    Strength and fire no bullet, as ruled); not guns, rockets or grenade launchers (Perception), not a Mech's weapons.
+    It shows in the damage show as its own slam ("Cybernetic Arm" / "Arms").
+  - Targeting Eye: the first shot at an enemy is +0, then +1 per earlier shot (hit or miss), up to +8; any gun counts,
+    rockets and grenade launchers included. Listed as "Targeting Eye" in the To-Hit breakdown.
+  - Milestones = the character's own (milestonesSeen). Synthetic Lungs also add 2 to current Exertion when installed.
+  - The Equipment tab has a Cybernetics section (pixel picture and what it does); the lobby sheet lists them.
+  - Ghost Eyes: listed (25 Yomi) with Jason's description; their rule comes next.

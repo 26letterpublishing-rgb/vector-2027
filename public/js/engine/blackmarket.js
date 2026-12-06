@@ -15,6 +15,7 @@
 // - An order: the Yomi is paid, the GM sets a drop time and place, the
 //   player hears about it 1d20 play-clock minutes later (Late adds 2d20),
 //   and the GM marks it received.
+import { cyberBlocked } from "./cybernetics.js";
 import { skillLevel } from "./rules.js";
 
 export const BM_RULES = {
@@ -93,7 +94,8 @@ const BAD = ["late", "fake", "ghost", "snitch"];
 
 // For sale: the gear from the Claude Sheet's "Black Market Items" tab.
 // Weapons and Stims wait until their fight rules are built*.
-// The Ghost Eye was the first placeholder; it isn't listed any more.
+// Cybernetics (Jason, 2026-12-06; engine/cybernetics.js): bought once (arms twice),
+// installed by using them, never removed. Ghost Eyes and the Targeting Eye rule each other out.
 export const BM_ITEMS = [
   ["profile-scrambler", "Profile Scrambler", 5, "Randomizes your Network Profile. Your real name shows in parentheses next to the fake one. Lasts one session."],
   ["vector-inhibitor", "Vector Score Inhibitor", 10, "Moves your Vector Score up or down by 10%, your choice. Single use."],
@@ -124,8 +126,16 @@ export const BM_ITEMS = [
   ["redline", "Redline", 7, "Damage ×1.5 for 30 s. Crash: damage ×0.5 for 60 s.", "stim"],
   ["dnroid", "DNRoid", 12, "Lose 1 random HTH die (never your last), gain 1 random STR die. Permanent.", "stim"],
   ["lazarus-fusion", "Lazarus Fusion", 12, "Every fight, the first time you go down, revive with full Stability and Core. Threshold −1 forever.", "stim"],
+  ["ghost-eye", "Ghost Eyes", 25, "Cybernetic eyes. You view reality through a filter that circumvents the quantum observer effect. Not compatible with the Targeting Eye. Permanent.", "cyber"],
+  ["cyber-arm", "Cybernetic Arm", 60, "Amp on every attack that uses Strength and doesn't fire a bullet: ×1, +0.1 for each of your Milestones. A second arm makes it +0.15 each. Up to 2. Permanent.", "cyber"],
+  ["subdermal-plating", "Subdermal Plating", 50, "+1 Threshold for every 2 of your Milestones. Permanent.", "cyber"],
+  ["reflex-wiring", "Reflex Wiring", 45, "Your Decision meter fills twice as fast. Permanent.", "cyber"],
+  ["hydraulic-legs", "Hydraulic Legs", 50, "You move twice as fast. Permanent.", "cyber"],
+  ["synthetic-lungs", "Synthetic Lungs", 35, "+2 Max Exertion. Permanent.", "cyber"],
+  ["pain-editor", "Pain Editor", 25, "Lost Core no longer lowers your To-Hit or Dodge. Permanent.", "cyber"],
+  ["targeting-eye", "Targeting Eye", 40, "Each shot at the same enemy gets +1 To-Hit more than the last, up to +8, for the rest of the fight. Not compatible with Ghost Eyes. Permanent.", "cyber"],
 ].map(([id, name, price, text, kind = "gear"]) => ({ id, name, price, text, kind }));
-const RETIRED = [{ id: "ghost-eye", name: "Ghost Eye", price: 25, text: "An eye that sees what isn't there.", retired: true }];
+const RETIRED = [];
 export const bmItem = (id) => BM_ITEMS.find((i) => i.id === id) || RETIRED.find((i) => i.id === id) || null;
 
 // Suggested drop spots, prefilled for the GM (they can type their own).
@@ -182,17 +192,18 @@ export function bmNewSession(room, rng = Math.random) {
 
 // ---- A character's side: their 8 listings, Insight reads, trust.
 // c.bm = { showing: [{ id, dealer, chance, fresh }], at, session, reads: { name: { ok } }, mods: { name: pts }, trust: { name: deals } }
-const listable = () => BM_ITEMS;
+// A Cybernetic the character can't buy (has it, or the one it rules out) isn't listed.
+const listable = (c) => BM_ITEMS.filter((i) => i.kind !== "cyber" || !cyberBlocked(c, i.id));
 function newListing(c, room, rng) {
   const taken = new Set(c.bm.showing.map((l) => l.id));
-  const pool = listable().filter((i) => !taken.has(i.id));
+  const pool = listable(c).filter((i) => !taken.has(i.id));
   if (!pool.length) return null;
   return { id: pick(pool, rng).id, dealer: pick(room.online, rng), chance: BM_RULES.startChance };
 }
 export function bmState(c, room, nowMs = 0, rng = Math.random) {
   const s = (c.bm && typeof c.bm === "object") ? c.bm : {};
   c.bm = s;
-  s.showing = Array.isArray(s.showing) ? s.showing.filter((l) => l && bmItem(l.id) && !bmItem(l.id).retired) : [];
+  s.showing = Array.isArray(s.showing) ? s.showing.filter((l) => l && bmItem(l.id) && !bmItem(l.id).retired && !cyberBlocked(c, l.id)) : [];
   s.reads ||= {}; s.mods ||= {}; s.trust ||= {};
   if (!Number.isFinite(s.at)) s.at = nowMs;
   // A new session: new dealers sell the same listings; reads start over.
@@ -276,6 +287,8 @@ export function placeBmOrder(c, room, itemId, nowMs = Date.now(), rng = Math.ran
   const listing = s.showing.find((l) => l.id === itemId);
   const item = listing && bmItem(itemId);
   if (!item) return { ok: false, error: "That isn't for sale." };
+  const blocked = cyberBlocked(c, item.id);
+  if (blocked) return { ok: false, error: blocked };
   const price = bmPrice(item, listing.dealer);
   if ((c.yomi || 0) < price) return { ok: false, error: `Not enough Yomi: it costs ${price}.` };
   c.yomi -= price;

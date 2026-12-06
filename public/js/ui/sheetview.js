@@ -2,6 +2,7 @@
 // roster). Uses the same attribute-card look as the duel's sheet (sheet.css).
 import { ATTRIBUTE_NAMES, CONFIG } from "../engine/config.js";
 import { attributeRating, hpThreshold, rollingDice } from "../engine/rules.js";
+import { installedCybernetics } from "../engine/cybernetics.js";
 import { ATTRIBUTE_COLORS } from "./attrcolors.js";
 import { escapeHtml } from "./history.js";
 
@@ -55,6 +56,8 @@ export function resourcesHTML(c) {
   if (c.reverenceUnlocked) parts.push(`<span class="reverence">Reverence <b>${c.reverence || 0}</b></span>`);
   const items = (c.items || []).map((i) => `${escapeHtml(i.name)}${i.amount > 1 ? ` ×${i.amount}` : ""}`);
   if (items.length) parts.push(`Items: ${items.join(", ")}`);
+  const cyber = installedCybernetics(c).map((x) => `${escapeHtml(x.name)}${x.count > 1 ? ` ×${x.count}` : ""}`);
+  if (cyber.length) parts.push(`Cybernetics: ${cyber.join(", ")}`);
   return parts.length ? `<div class="menu-vitals resources">${parts.join(" · ")}</div>` : "";
 }
 

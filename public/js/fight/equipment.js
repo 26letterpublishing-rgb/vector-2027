@@ -9,10 +9,11 @@ import { clockMs, formatCountdown, gameDate, isBirthday } from "../engine/playcl
 import { SELL_FEE, discardItem, sellItem, sellProfit, sellValue, CARRY_SLOTS, HOLSTER_NAMES, needsRepair, repairCost, repairItem, attachTo, attachmentsOf, catalogItem, deliverDue, detachFrom, gunStatsOf, holsteredGuns, placeOrder, primeAction, primeBill, slotFits, wearItem, wornArmor, wornItems } from "../engine/shop.js";
 import { armorChipsHTML, cartMartArt, cartMartError, cartMartLogoSVG, cartMartOrderPlaced, cartMartPrimeDone, cartMartRefresh, cartMartWordmark, openCartMart, showDroneDelivery } from "../ui/cartmart.js";
 import { escapeHtml } from "../ui/history.js";
-import { BM_RULES, placeBmOrder, scheduleDrop, dueDrops, receiveBmOrder, glyph, cleanBmRoom, bmRotate, bmLeave, bmState, bmPlayerRoom, bmPlayerOrders, bmDealer, cheatChance, burnDealer, bmInsight, exposeFake } from "../engine/blackmarket.js";
+import { BM_RULES, placeBmOrder, scheduleDrop, dueDrops, receiveBmOrder, glyph, cleanBmRoom, bmRotate, bmLeave, bmState, bmPlayerRoom, bmPlayerOrders, bmDealer, cheatChance, burnDealer, bmInsight, exposeFake, bmItem } from "../engine/blackmarket.js";
 import { openBlackMarket, blackMarketRefresh, blackMarketError, bmArtURL, showCounterfeit } from "../ui/blackmarket.js";
 import { useRule, usable, useTargets, useItem, COUPON_DISCOUNT } from "../engine/itemuse.js";
 import { checkTotal } from "../engine/dice.js";
+import { isCybernetic, installedCybernetics } from "../engine/cybernetics.js";
 import { skillForRolls } from "../engine/rules.js";
 import { resultKind } from "../ui/resulttext.js";
 import { confirmBox, showNotice, openModal, createPlayerPopups } from "../ui/playerui.js";
@@ -214,6 +215,7 @@ export function mechText(i) {
   return `Mech · armor ${intact}/${pts.length} · ${i.rockets ?? 0}/15 rockets (Mech Rockets load at Begin Combat)`;
 }
 
+const cyberText = (id) => String(bmItem(id)?.text || "").replace(/\s*Permanent\.$/, "");
 export function equipmentHTML(c) {
   const shopper = myShopper(c);
   const view = shopper || c;
@@ -299,7 +301,7 @@ export function equipmentHTML(c) {
     ${mechItem ? `${art(mechItem)}<span class="equip-slot-item"><b>${label(mechItem)}</b><small>${mechText(mechItem)}</small></span>
       ${unlocked ? `<button type="button" class="chip-btn" data-unwear="mech">Park it</button>` : ""}` : `<span class="equip-empty">no Mech</span>`}</div>`;
   // Use (Jason, 2026-12-06): items with a use get a Use button, between fights*.
-  const useBtn = (i) => (mine && between && useRule(i) && useRule(i).between !== false ? `<button type="button" class="chip-btn go" data-use-item="${items.indexOf(i)}" ${usable(i) ? "" : "disabled"}>Use</button>` : "");
+  const useBtn = (i) => (mine && between && useRule(i) && useRule(i).between !== false ? `<button type="button" class="chip-btn go" data-use-item="${items.indexOf(i)}" ${usable(i) ? "" : "disabled"}>${isCybernetic(i.blackMarket) ? "Install" : "Use"}</button>` : "");
   const charges = (i) => (i.charges != null ? ` · ${i.charges} charge${i.charges === 1 ? "" : "s"}` : "");
   const otherRow = (i) => `<div class="equip-item">${art(i)}<b>${escapeHtml(i.name)}</b><small>${i.ammo ? `${i.amount} round${i.amount === 1 ? "" : "s"}` : i.amount > 1 ? `×${i.amount}` : ""}${charges(i)}${i.kind && i.kind !== "Item" ? ` ${escapeHtml(i.kind)}` : ""}</small>${useBtn(i)}${sellButtons(i)}</div>`;
   // The warning (Jason: "There should be a warning to the players about this").
@@ -322,6 +324,11 @@ export function equipmentHTML(c) {
       const fits = new Set(items.filter((i) => i.uid && i.weapon && !i.thrown).map((i) => i.slot));
       const shown = CARRY_SLOTS.filter((s) => holstered[s] || fits.has(slotFits(s)));
       return shown.length ? `<div class="equip-head">Holsters</div><div class="equip-slots">${shown.map(holsterRow).join("")}</div>` : "";
+    })()}
+    ${(() => {
+      // Cybernetics (2026-12-06): installed for good; the Black Market picture and what it does.
+      const list = installedCybernetics(view);
+      return list.length ? `<div class="equip-head">Cybernetics</div><div class="equip-list">${list.map((x) => `<div class="equip-item cyber-item"><img class="bm-equip-art" src="${bmArtURL(x.name, 3)}" alt=""><b>${escapeHtml(x.name)}${x.count > 1 ? ` ×${x.count}` : ""}</b><small>${escapeHtml(cyberText(x.id))}</small></div>`).join("")}</div>` : "";
     })()}
     ${items.some((i) => i.mech) ? `<div class="equip-head">Mech</div><div class="equip-slots">${mechRow}</div>` : ""}
     ${spare.length ? `<div class="equip-head">Owned · not worn</div><div class="equip-list">${spare.map(spareRow).join("")}</div>` : ""}
@@ -511,8 +518,9 @@ export async function useItemFor(index) {
   const item = c?.items?.[index];
   const rule = item && useRule(item);
   if (!rule || !usable(item)) return;
-  const gone = item.charges != null ? `Uses 1 of ${item.charges} charge${item.charges === 1 ? "" : "s"}.` : rule.single === false ? "" : "It's gone after this.";
-  const ok = await ask({ kicker: "Use item", title: `Use ${item.name}?`, text: gone, buttons: [{ label: "Not now", value: false }, { label: "Use", value: true, primary: true }] });
+  const cyber = isCybernetic(item.blackMarket);
+  const gone = cyber ? "It's permanent: once installed, it can't be removed." : item.charges != null ? `Uses 1 of ${item.charges} charge${item.charges === 1 ? "" : "s"}.` : rule.single === false ? "" : "It's gone after this.";
+  const ok = await ask({ kicker: cyber ? "Cybernetic" : "Use item", title: `${cyber ? "Install" : "Use"} ${item.name}?`, text: gone, buttons: [{ label: "Not now", value: false }, { label: cyber ? "Install" : "Use", value: true, primary: true }] });
   if (!ok) return;
   const { party, me } = useParty();
   let target = null, choice = null;

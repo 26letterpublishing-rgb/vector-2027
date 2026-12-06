@@ -24,6 +24,7 @@ import { clampScore } from "./network.js";
 import { bmDealer } from "./blackmarket.js";
 import { ratingForDice, dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
+import { CYBERNETICS, installCyber } from "./cybernetics.js";
 
 export const DEFIB_CHARGES = 3;
 export const COUPON_DISCOUNT = 0.85;
@@ -155,11 +156,12 @@ export function useTargets(rule, party, userId) {
 
 // The numbers a use can change, for Undo.
 const snap = (c) => JSON.parse(JSON.stringify({ hp: c.hp, network: c.network ? { vectorScore: c.network.vectorScore } : null, bm: c.bm ? { known: c.bm.known || {} } : null, coupon: c.coupon || false, couponSession: c.couponSession ?? null,
-  exertion: c.exertion || null, attributes: c.attributes || null, thresholdMod: c.thresholdMod || 0, lazarus: Boolean(c.lazarus), lazarusFusion: Boolean(c.lazarusFusion), stimDoses: c.stimDoses || null }));
+  exertion: c.exertion || null, cybernetics: c.cybernetics || {}, attributes: c.attributes || null, thresholdMod: c.thresholdMod || 0, lazarus: Boolean(c.lazarus), lazarusFusion: Boolean(c.lazarusFusion), stimDoses: c.stimDoses || null }));
 const flag = (c, key, on) => { if (on) c[key] = true; else delete c[key]; };
 function restore(c, s) {
   if (s.hp) c.hp = s.hp;
   if (s.exertion) c.exertion = s.exertion;
+  if (s.cybernetics) { if (Object.keys(s.cybernetics).length) c.cybernetics = s.cybernetics; else delete c.cybernetics; }
   if (s.attributes) c.attributes = s.attributes;
   if ("thresholdMod" in s) { if (s.thresholdMod) c.thresholdMod = s.thresholdMod; else delete c.thresholdMod; }
   if ("lazarus" in s) flag(c, "lazarus", s.lazarus);
@@ -175,6 +177,19 @@ function restore(c, s) {
 // target (a pid), choice (up/down, a name, a dealer), session, online, rng }.
 // Returns { ok, error } or { ok, rule, item, text, counterfeit, use } where use
 // is what the GM's Inbox keeps for Undo.
+// Cybernetics: using one installs it (between fights). Synthetic Lungs top up the new Exertion.
+for (const id of Object.keys(CYBERNETICS)) {
+  ITEM_USES[`bm:${id}`] = {
+    kind: "auto", single: true, fight: false,
+    check: ({ user }) => { const probe = { cybernetics: { ...(user.cybernetics || {}) } }; const r = installCyber(probe, id); return r.ok ? "" : r.error; },
+    apply: ({ user }) => {
+      installCyber(user, id);
+      if (id === "synthetic-lungs" && user.exertion) { const max = exertionMax(user); user.exertion = { ...user.exertion, current: (user.exertion.current || 0) + (max - (user.exertion.max || 0)), max }; }
+      return `${CYBERNETICS[id].name} installed. It's part of them now.`;
+    },
+  };
+}
+
 export function useItem({ party, userId, index, name, target = null, choice = null, session = 0, online = [], rng = Math.random, fight = null }) {
   const user = party?.[userId];
   if (!user) return { ok: false, error: "Make a character first." };
