@@ -4531,3 +4531,4 @@ Jason: "I'd like to focus on the Drone Sheppard class right now."
   - Need at least 1 in the air: Kamikaze Drone, EMP Burst, Smoke Drop, Sky Lift.
   - Not from the flock: Swarm Strike, Hunter-Killer.
   - Overwatch: suggested at least 1 in the air* (asked).
+- Overwatch (Jason, 2026-12-06: "Yes, at least 1"): works only while at least 1 of the Shepherd's Drones is in the air.
