@@ -4532,3 +4532,18 @@ Jason: "I'd like to focus on the Drone Sheppard class right now."
   - Not from the flock: Swarm Strike, Hunter-Killer.
   - Overwatch: suggested at least 1 in the air* (asked).
 - Overwatch (Jason, 2026-12-06: "Yes, at least 1"): works only while at least 1 of the Shepherd's Drones is in the air.
+
+## 2026-12-06: Chaos Engineer review (design only, nothing coded)
+
+Jason rewrote the Chaos Engineer tab (26 Abilities: Coin Flip, Planted Glitch, Lost in a crowd, Hard to Read, Pointless
+Errand (now 1D4%), Second Guess, Butterfly Effect, Snow Screen, Too Weird to Doubt, Lucky 7's, Weak Point, False Trail,
+Wildcard, Flash Crowd, Change of Plans, Kizmet (1 Reverence rerolls), Coin Flip II (Reverence re-flips), Blackout, Pure
+Noise, Black Swan, Unpredictable, Network Discount (Network Requests 50% off), Inverted Outcome, Luck Snowball, Outcome
+Foresight, Weighted Dice) and asked for a review.
+- Jason's note on Coin Flip: "Add new Coin flip animation".
+- Checked against the game:
+  - Fine as written: Aim, Lock-On weapons (Lock-Step Smartgun), the Decision meter, Preparation, Network task chains,
+    "Request Something" (100+ Karma), all the named Skills.
+  - Doesn't match the game: Reverence max is 10; criticals need a target number; no extra dice on a max roll;
+    "Network profiling" isn't a roll.
+- Open: sheet Questions 35-45 (suggestions there; silence means yes).
