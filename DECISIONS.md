@@ -5702,3 +5702,10 @@ mechanics, and an image. I don't have the images yet. Use placeholders for now. 
 - *Class lore is my draft (js/preview/creationpanel.js CLASS_LORE). The mechanics say only what is true at the start:
   the Drone Shepherd's 1 Drone, the Ghostwalker's Ghost Eyes and Null, and the Cyborg Ninja's 3 Cybernetics. Every
   Class also gets the line about its Abilities being offered after an award.
+- Jason: "Make the borders look a bit more interesting, and color the background a slightly different color for each
+  race and class."
+  - *Each one has its own colour, used for the tinted background, the frame, the selected button and the headings:
+    Human amber, Nordic Flaxen pale gold, Draco Prime teal, Grey blue-grey, Drone Shepherd lime, Ghostwalker pale
+    blue, Signal Hunter yellow, Cyborg Ninja violet, Chaos Engineer magenta, Black Courier orange. No red.
+  - *The frame is a double line with two notched corners, glowing corner brackets, faint scanlines and a
+    "NETWORK FILE · RACE/CLASS" strip with a blinking light.

@@ -27,6 +27,13 @@ export const CLASS_MECHANICS = {
   "Black Courier": ["Cart Mart, the Black Market and getting things across the city.", CLASS_AWARD],
 };
 
+// *Each one's colour (red stays for game-wide pauses).
+export const PANEL_COLORS = {
+  Human: "#f3b75c", "Nordic Flaxen": "#f5e6a8", "Draco Prime": "#2dd4bf", Grey: "#a5b4cb",
+  "Drone Shepherd": "#a3e635", Ghostwalker: "#7dd3fc", "Signal Hunter": "#f7d85b",
+  "Cyborg Ninja": "#c084fc", "Chaos Engineer": "#ff3fa4", "Black Courier": "#fb923c",
+};
+
 const PERSON = `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="20" r="11" fill="#4ade80"/><path d="M10 62c0-14 10-24 22-24s22 10 22 24z" fill="#4ade80"/></svg>`;
 function picture(kind, name) {
   const base = `assets/creation/${kind}-${slug(name)}`;
@@ -45,7 +52,8 @@ function panel(kind, name) {
   } else {
     mech = `<ul>${(CLASS_MECHANICS[name] || []).map((l) => `<li>${l}</li>`).join("")}</ul>`;
   }
-  return `<div class="lp-card">${picture(kind, name)}<div class="lp-body">
+  return `<div class="lp-card" style="--ac:${PANEL_COLORS[name] || "#4ade80"}"><span class="lp-corner tl"></span><span class="lp-corner tr"></span><span class="lp-corner bl"></span><span class="lp-corner br"></span>
+    <div class="lp-strip"><i></i>NETWORK FILE · ${kind === "race" ? "RACE" : "CLASS"}</div>${picture(kind, name)}<div class="lp-body">
       <h2 class="lp-title">${esc(name.toUpperCase())}</h2>
       <div class="lp-section"><h3>LORE</h3><p>${esc(lore)}</p></div>
       <div class="lp-section"><h3>MECHANICS</h3><div class="lp-mech">${mech}</div></div>
@@ -61,7 +69,7 @@ function render() {
   const chosen = race ? state.race : state.className;
   root.innerHTML = `<div style="display:grid;gap:12px">
     <p class="term-line" style="max-width:none">${race ? "Choose a Race" : "Choose a Class"}</p>
-    <div class="choice-grid">${list.map((n) => `<button type="button" class="choice ${chosen === n ? "on" : ""}" data-pick="${esc(n)}">${esc(n)}</button>`).join("")}</div>
+    <div class="choice-grid">${list.map((n) => `<button type="button" class="choice ${chosen === n ? "on" : ""}" style="--ac:${PANEL_COLORS[n]}" data-pick="${esc(n)}">${esc(n)}</button>`).join("")}</div>
     <div class="lore-panel" data-panel><div class="lp-inner">${panel(state.step, chosen)}</div></div>
   </div>`;
   const p = root.querySelector("[data-panel]");
