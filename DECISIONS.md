@@ -5357,3 +5357,17 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
 ## 2026-12-07: Trial hallucination (#46): a tap anywhere buys
 - Jason (2026-12-07): "make it so clicking anywhere on the trial activates the fake purchase." Any tap on #46 (Not
   now, the card, the dark around it) now gives "Thank you for your order!"; nothing just closes it any more.
+
+## 2026-12-07: Hallucinations stay until a tap (no AFK player misses one)
+- Jason: "make things like the inbox showing 99 so that they remain on screen until something is clicked. i don't
+  want afk players to miss any hallucinations."
+- Nothing ends on a timer any more while nobody has touched the screen:
+  - Held until a tap, then they end as before: #13 red tint (at full), #16 Yomi/Karma at 0 (then count up), #17
+    badge at 99 (then clears), #22 Critical Fail ×5, #25/#26 the "Pathetic!" and 7-digit numbers, #27 phantom enemy,
+    #29/#30/#33/#34/#36 the true sheet lines, #31/#37 the tags over tokens, #35 Vector Score title, #40 chapter
+    banner, #43 bobbing hexes, #44 reformatting (at 100%), #45 each fake ad, #42 Wobble Toast's title screen.
+  - *Long ones start their countdown at the first tap: #9 black and white (8 min), #11 tabs (15 min), #12 title
+    (1 h), #20 "you have no skill" (60 s).
+  - *Sounds repeat until a tap: #5 whispers, #14 the intro blips, #28 the whisper in the fight music.
+- Already waited for a tap: #1, #2, #3, #4, #6, #7, #8, #10, #15 (a scroll), #18, #19, #21, #24, #32, #46, #48,
+  #49, #50. *#47 (the skull bite) is a short animation in a fight and still plays once.

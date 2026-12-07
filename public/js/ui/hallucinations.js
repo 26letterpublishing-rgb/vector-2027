@@ -130,7 +130,7 @@ function popAt(el, text, cls = "") {
   const d = document.createElement("div");
   d.className = `ge-pop ${cls}`; d.textContent = text;
   d.style.left = `${r.left + r.width / 2}px`; d.style.top = `${r.top - 10}px`;
-  document.body.append(d); later(() => d.remove(), 1700);
+  document.body.append(d); untilTap(() => d.remove());
 }
 function tagAt(el, text) {
   if (!el) return;
@@ -138,7 +138,7 @@ function tagAt(el, text) {
   const d = document.createElement("div");
   d.className = "ge-tag"; d.textContent = text;
   d.style.left = `${r.left + r.width / 2}px`; d.style.top = `${r.top - 4}px`;
-  document.body.append(d); later(() => d.remove(), 2900);
+  document.body.append(d); untilTap(() => d.remove());
 }
 function mask(el, text, center = false) {
   if (!el) return;
@@ -174,6 +174,18 @@ let hooks = [];
 let scrollHooks = [];
 const onNextTap = (fn, consume = false) => hooks.push({ fn, consume });
 const onScroll = (fn) => scrollHooks.push(fn);
+// Jason (2026-12-07): "make things like the inbox showing 99 so that they remain on screen until something is
+// clicked. i don't want afk players to miss any hallucinations." So nothing ends on a timer while nobody has
+// touched the screen: what shows stays until a tap, and a long one's countdown starts at the first tap.
+const untilTap = (fn) => onNextTap(() => setTimeout(fn, 0));
+const tapped = () => new Promise((r) => onNextTap(r));
+// A sound that keeps coming back until the player taps (#5, #14, #28).
+function untilTapSound(play, every) {
+  let on = true, stop = () => {};
+  onNextTap(() => { on = false; stop(); });
+  const go = () => { if (!on) return; stop = play() || (() => {}); setTimeout(go, every); };
+  go();
+}
 let deadTaps = null; // #4: buttons stop working
 function installInput() {
   window.addEventListener("click", (ev) => {
@@ -233,7 +245,7 @@ async function critStorm() {
     ov.append(d); thud();
     await wait(170);
   }
-  await wait(1200);
+  await wait(1200); await tapped();
   flash(); ov.remove();
 }
 
@@ -311,7 +323,7 @@ const H = [
       later(() => ov.remove(), 2200);
     };
   } },
-  { n: 5, name: "Whispers until you tap", fight: "any", run() { const stop = whisper(60); onNextTap(() => stop()); later(stop, 60000); } },
+  { n: 5, name: "Whispers until you tap", fight: "any", run() { untilTapSound(() => whisper(30), 29500); } },
   { n: 6, name: "Text reversed for 10 s (after a tap)", fight: "out", run() {
     onNextTap(() => later(() => {
       const done = new Map(); // node -> [original, reversed]
@@ -360,7 +372,7 @@ const H = [
     await new Promise((r) => later(r, 3500));
     [date, play].forEach(unmask);
   } },
-  { n: 9, name: "Black and white for 8 minutes", fight: "any", run() { document.documentElement.classList.add("ge-gray"); later(() => document.documentElement.classList.remove("ge-gray"), 8 * 60000); } },
+  { n: 9, name: "Black and white for 8 minutes", fight: "any", run() { document.documentElement.classList.add("ge-gray"); onNextTap(() => later(() => document.documentElement.classList.remove("ge-gray"), 8 * 60000)); } },
   { n: 10, name: "A fake GM menu until you tap", fight: "out", run() {
     const mine = me()?.name || joinName();
     const others = partyNames();
@@ -378,20 +390,20 @@ const H = [
     const order = tabs.map((_, i) => i);
     do { order.sort(() => Math.random() - 0.5); } while (order.every((v, i) => v === i));
     tabs.forEach((b, i) => { b.style.order = String(order[i] + 1); });
-    later(() => tabs.forEach((b) => { b.style.order = ""; }), 15 * 60000);
+    onNextTap(() => later(() => tabs.forEach((b) => { b.style.order = ""; }), 15 * 60000));
   } },
   { n: 12, name: "The game title becomes your name for 1 hour", fight: "any", run() {
     // Never over the title's real "waiting on someone" / "paused" status in a fight.
     ensure("h12", () => { const logo = $("logo"); if (!logo) return; if (logo.classList.contains("waiting")) unmask(logo); else if (!logo.classList.contains("ge-masked")) mask(logo, joinName().toUpperCase(), true); });
-    later(() => { unensure("h12"); unmask($("logo")); }, 60 * 60000);
+    onNextTap(() => later(() => { unensure("h12"); unmask($("logo")); }, 60 * 60000));
   } },
   { n: 13, name: "A red tint creeps in over 5 minutes", fight: "any", run() {
     const ov = overlay("tint"); const ms = 5 * 60000, steps = 100;
     ov.style.transitionDuration = `${ms / steps}ms`;
-    const step = (i) => { ov.style.opacity = String((0.45 * i) / steps); if (i < steps) later(() => step(i + 1), ms / steps); else later(() => { ov.style.transitionDuration = "1.5s"; ov.style.opacity = "0"; later(() => ov.remove(), 1600); }, 4000); };
+    const step = (i) => { ov.style.opacity = String((0.45 * i) / steps); if (i < steps) later(() => step(i + 1), ms / steps); else untilTap(() => { ov.style.transitionDuration = "1.5s"; ov.style.opacity = "0"; later(() => ov.remove(), 1600); }); };
     step(1);
   } },
-  { n: 14, name: "The intro's blips and bleeps, 3 s", fight: "any", run() { blips(3); } },
+  { n: 14, name: "The intro's blips and bleeps until you tap", fight: "any", run() { untilTapSound(() => { blips(3); }, 5000); } },
   { n: 15, name: "Someone else's name on your sheet until you scroll", fight: "out", ok: () => partyNames().length > 0, run() {
     const other = pick(partyNames()), real = me()?.name || "";
     showTab("attributes");
@@ -406,7 +418,7 @@ const H = [
     showTab("equipment");
     const paint = () => { mask(document.querySelector("#sheetBody .karma-value"), shown.karma.toLocaleString("en-US")); mask(document.querySelector("#sheetBody .yomi-line"), `¥ΘΜΙ :: ${shown.yomi.toLocaleString("en-US")}`); };
     ensure("h16", paint);
-    await wait(1800);
+    await wait(1800); await tapped();
     for (let i = 1; i <= 20; i++) { shown = { karma: Math.round((real.karma * i) / 20), yomi: Math.round((real.yomi * i) / 20) }; paint(); await wait(60); }
     unensure("h16");
     document.querySelectorAll("#sheetBody .ge-masked").forEach(unmask);
@@ -415,7 +427,7 @@ const H = [
     const dot = $("inboxDot"); if (!dot) return false;
     dot.classList.add("ge-badge");
     for (let b = 1; b <= 99; b += Math.ceil((100 - b) / 12)) { dot.dataset.n = String(b); await wait(90); }
-    dot.dataset.n = "99"; await wait(700);
+    dot.dataset.n = "99"; await wait(700); await tapped();
     dot.classList.add("ge-badge-off"); await wait(2500);
     dot.classList.remove("ge-badge", "ge-badge-off"); delete dot.dataset.n;
   } },
@@ -445,7 +457,7 @@ const H = [
       if (list) list.outerHTML = `<p class="ge-noskill">you have no skill</p>`;
       body.querySelectorAll(".skill-learn, .skill-info").forEach((n) => n.remove());
     });
-    later(() => endSheetPatch("h20"), 60000);
+    onNextTap(() => later(() => endSheetPatch("h20"), 60000));
   } },
   { n: 21, name: "Banner: \"Hello, [name]! It's time to wake up!\"", fight: "out", run() {
     if (!cartMartOpen()) openShop();
@@ -477,12 +489,12 @@ const H = [
   { n: 50, name: "An unknown caller rings", fight: "any", run() {
     showIncomingCall({ noFlash: noFlashOn() }).catch((e) => console.warn("hallucination 50", e));
   } },
-  { n: 28, name: "A whisper through the fight music", fight: "in", run() { const stop = whisper(6, "music"); later(stop, 6000); } },
+  { n: 28, name: "A whisper through the fight music", fight: "in", run() { untilTapSound(() => whisper(6, "music"), 8000); } },
   { n: 29, name: "A dealer's real honesty", fight: "out", truth: true, ok: () => Object.keys(intel()?.dealers || {}).length > 0, run() {
     const [name, honesty] = pick(Object.entries(intel().dealers));
     showTab("equipment");
     sheetPatch("h29", "equipment", (body) => bmLine(body, `@${esc(name)} <span class="ge-glitchy">[${esc(honesty.toLowerCase())}]</span>`));
-    later(() => endSheetPatch("h29"), 3000);
+    untilTap(() => endSheetPatch("h29"));
   } },
   { n: 30, name: "One of your secret Network ratings", fight: "out", truth: true, ok: () => Object.keys(intel()?.ratings || {}).length > 0, run() {
     const [key, value] = pick(Object.entries(intel().ratings));
@@ -495,7 +507,7 @@ const H = [
       line.className = "ge-line ge-glitchy"; line.textContent = `${label.toUpperCase()}: ${value}`;
       at.after(line);
     });
-    later(() => endSheetPatch("h30"), 3000);
+    untilTap(() => endSheetPatch("h30"));
   } },
   { n: 31, name: "An enemy's real Threshold over their head", fight: "in", truth: true, ok: () => enemies().length > 0, run() {
     const en = pick(enemies());
@@ -517,18 +529,18 @@ const H = [
       if (!grid) return;
       grid.insertAdjacentHTML("beforeend", attributeCard(c, key, visible + 1).replace("character-attribute", "character-attribute ge-ghost-attr"));
     });
-    later(() => endSheetPatch("h33"), 2500);
+    untilTap(() => endSheetPatch("h33"));
   } },
   { n: 34, name: "A Black Market order's real fate", fight: "out", truth: true, ok: () => liveFates().length > 0, run() {
     const [order, fate] = pick(liveFates());
     showTab("equipment");
     sheetPatch("h34", "equipment", (body) => bmLine(body, `[${esc(order.name)}] <span class="ge-glitchy">${esc(fate)}</span>`));
-    later(() => endSheetPatch("h34"), 3000);
+    untilTap(() => endSheetPatch("h34"));
   } },
   { n: 35, name: "Your exact Vector Score as the title", fight: "any", truth: true, ok: () => me()?.network?.vectorScore != null, run() {
     const score = me().network.vectorScore;
     ensure("h35", () => { const logo = $("logo"); if (!logo) return; if (logo.classList.contains("waiting")) unmask(logo); else mask(logo, `VECTOR SCORE ${score}%`, true); });
-    later(() => { unensure("h35"); unmask($("logo")); if (ensures.has("h12")) runEnsures(); }, 4000);
+    untilTap(() => { unensure("h35"); unmask($("logo")); if (ensures.has("h12")) runEnsures(); });
   } },
   { n: 36, name: "A task's hidden reward: someone dies", fight: "out", truth: true, ok: () => liveTasks().length > 0, run() {
     const t = pick(liveTasks()), dies = intel().dies[t.id];
@@ -537,30 +549,30 @@ const H = [
       const card = body.querySelector(`[data-id="${CSS.escape(t.id)}"], [data-nw-info="${CSS.escape(t.id)}"]`)?.closest(".nw-task");
       card?.querySelector(".nw-row")?.insertAdjacentHTML("beforeend", `<span class="nw-pill ge-glitchy">${dies ? "☠ reward: someone dies" : "reward: nobody dies"}</span>`);
     });
-    later(() => endSheetPatch("h36"), 3000);
+    untilTap(() => endSheetPatch("h36"));
   } },
   { n: 37, name: "Who acts next, and their real Decision %", fight: "in", truth: true, ok: () => deciding().length > 0, run() {
     const en = deciding()[0];
     const tok = tokenEl(en.id);
     tok?.classList.add("ge-next");
     tagAt(tok, `Decision ${Math.round((en.atb / CONFIG.atbThreshold) * 100)}%`);
-    later(() => tokenEl(en.id)?.classList.remove("ge-next"), 2800);
+    untilTap(() => tokenEl(en.id)?.classList.remove("ge-next"));
   } },
   { n: 40, name: "Banner: the GM's next chapter title", fight: "out", truth: true, ok: () => Boolean(intel()?.chapter), run() {
     if (!cartMartOpen()) openShop();
     heroBanner("h40", `COMING UP · ${intel().chapter}`);
-    later(() => endHero("h40"), 6000);
+    untilTap(() => endHero("h40"));
   } },
   { n: 42, name: "Wobble Toast (a different game)", fight: "out", run() { wobbleToast(); } },
   { n: 43, name: "The map's hexes bob wildly", fight: "in", run() {
     (map?.cells || []).forEach(({ cell }) => { cell.style.setProperty("--d", `${(0.25 + Math.random() * 0.5).toFixed(2)}s`); cell.style.setProperty("--a", `${4 + Math.floor(Math.random() * 12)}px`); });
     document.body.classList.add("ge-bob");
-    later(() => document.body.classList.remove("ge-bob"), 6000);
+    untilTap(() => document.body.classList.remove("ge-bob"));
   } },
   { n: 44, name: "\"Reformatting phone memory\"", fight: "out", async run() {
     const ov = overlay("format", `<div style="font-size:40px">⟳</div><div style="font-weight:600">Reformatting phone memory…</div><div class="bar"><i></i></div><div data-p>0%</div><small style="color:#666">Do not turn off your device.</small>`);
     for (let p = 0; p <= 100; p += 1 + Math.floor(Math.random() * 4)) { ov.querySelector(".bar i").style.width = `${p}%`; ov.querySelector("[data-p]").textContent = `${p}%`; await wait(90); }
-    ov.querySelector(".bar i").style.width = "100%"; ov.querySelector("[data-p]").textContent = "100%"; await wait(700); ov.remove();
+    ov.querySelector(".bar i").style.width = "100%"; ov.querySelector("[data-p]").textContent = "100%"; await wait(700); await tapped(); ov.remove();
   } },
   { n: 45, name: "Fake ads along the bottom", fight: "out", async run() {
     const ADS = [
@@ -572,7 +584,7 @@ const H = [
       const ad = document.createElement("div");
       ad.className = `ge-ad ${cls}`; ad.innerHTML = `${esc(title)}<small>${esc(text)}</small><button class="x" type="button" aria-label="Close">×</button>`;
       document.body.append(ad);
-      await new Promise((r) => { const t = later(r, 5000); ad.querySelector(".x").addEventListener("click", () => { timers.cancel(t); r(); }); });
+      await tapped(); // each one stays until a tap (the × or anywhere)
       ad.remove();
     }
   } },
@@ -655,7 +667,7 @@ function phantom() {
   clone.classList.remove("ge-next");
   clone.setAttribute("transform", (real.getAttribute("transform") || "").replace(/translate\([^)]*\)/, `translate(${c.x.toFixed(2)} ${c.y.toFixed(2)})`));
   real.parentNode.append(clone);
-  later(() => clone.remove(), 4200);
+  untilTap(() => clone.remove());
   return true;
 }
 
@@ -719,7 +731,6 @@ function wobbleToast() {
   }
   raf = requestAnimationFrame(frame);
   // Nobody taps: it goes away by itself.
-  later(() => { if (state === "title" && !ended) { ended = true; cancelAnimationFrame(raf); ov.remove(); } }, 15000);
 }
 
 // ------------------------------------------------------------ playing one ---
