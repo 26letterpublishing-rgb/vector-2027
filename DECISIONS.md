@@ -5282,6 +5282,10 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
   phone that can vibrate does. Taps anywhere but Decline or Accept do nothing.
 - Jason: "remove the shaking. pressing the buttons didn't work". Nothing shakes now (ringing or the return), and
   Decline and Accept are real buttons over the picture's circles and words, answering to touch, pointer or click.
+- Jason: "no the buttons don't work at all". *The buttons are now measured from the call screen itself (not the
+  window, which a phone's address bar can make differ) and are big: each takes its half of the screen from a little
+  above its circle to the bottom edge. Nothing on the page can restyle them. The preview shows a small pink line of
+  the taps and errors the phone reports (preview only).
 - *The call: "Unknown Caller", the picture's avatar, 00:00 to 00:06, and a red end-call button that does nothing;
   a quiet line hiss under it.
 - *The confusing return: 1.8 s of torn slices of the call screen with Vector showing between them, colour

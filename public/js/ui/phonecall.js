@@ -17,9 +17,10 @@ export const CALL_RULES = { callSeconds: 6 };
 const STYLE = `
 .ge-call{position:fixed;inset:0;z-index:2200;touch-action:none;cursor:default;overscroll-behavior:none}
 .ge-call canvas{position:absolute;inset:0;width:100%;height:100%}
-.ge-call-btn{position:absolute;z-index:1;margin:0;padding:0;border:0;border-radius:40%;background:transparent;cursor:pointer;
-  -webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-appearance:none;appearance:none}
-.ge-call-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.ge-call .ge-call-btn,.ge-call .ge-call-btn:hover,.ge-call .ge-call-btn:active,.ge-call .ge-call-btn:focus{all:unset;position:absolute;z-index:1;
+  display:block;background:transparent!important;box-shadow:none!important;border:0!important;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.ge-call .ge-call-btn:focus-visible{outline:2px solid #fff;outline-offset:-4px}
 .ge-call-white{position:fixed;inset:0;z-index:2210;background:#fff;pointer-events:none;opacity:0;transition:opacity .35s ease-out}
 .ge-call.fade{transition:opacity 1.3s ease-in;opacity:0}`;
 let styled = false;
@@ -124,16 +125,18 @@ export async function showIncomingCall({ noFlash = false, callSeconds = CALL_RUL
     const cv = document.createElement("canvas"); layer.append(cv);
     const g = cv.getContext("2d");
     let box = null;
+    // Measured from the layer itself, not the window: on a phone the address bar can make those differ, and then
+    // the buttons sat somewhere else than the picture of them.
     const fit = () => {
-      const W = innerWidth, H = innerHeight, dpr = devicePixelRatio || 1;
+      const r = layer.getBoundingClientRect(), W = r.width || innerWidth, H = r.height || innerHeight, dpr = devicePixelRatio || 1;
       cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
       const s = Math.min(W / IMG_W, H / IMG_H);
       box = { s, x: (W - IMG_W * s) / 2, y: (H - IMG_H * s) / 2, W, H };
     };
-    fit();
-    onResize = () => fit(); addEventListener("resize", onResize);
     document.body.append(layer);
     unlock = lockPageScroll();
+    fit();
+    onResize = () => fit(); addEventListener("resize", onResize);
     const px = (p) => ({ x: box.x + p.x * box.s, y: box.y + p.y * box.s, r: (p.r || 0) * box.s });
 
     // ---- 1. Ringing. The phone buzzes in each "brrring"; Accept pulses.
@@ -151,10 +154,11 @@ export async function showIncomingCall({ noFlash = false, callSeconds = CALL_RUL
     };
     raf = requestAnimationFrame(ringFrame);
     // Jason: "pressing the buttons didn't work". Decline and Accept are real buttons laid over the picture's
-    // (each covers its circle and its word), answering to the first of touch, pointer or click.
-    const buttons = [["decline", DECLINE, "Decline"], ["accept", ACCEPT, "Accept"]].map(([key, p, label]) => {
+    // answering to the first of touch, pointer or click. They're big: each takes its half of the screen from a little
+    // above its circle to the bottom edge, so a tap anywhere near Decline or Accept counts.
+    const buttons = [["decline", DECLINE, "Decline", 0], ["accept", ACCEPT, "Accept", 1]].map(([key, p, label, side]) => {
       const b = document.createElement("button"); b.type = "button"; b.className = "ge-call-btn"; b.setAttribute("aria-label", label); b.dataset.call = key;
-      b.place = () => { const q = px(p); Object.assign(b.style, { left: `${q.x - q.r * 1.3}px`, top: `${q.y - q.r * 1.3}px`, width: `${q.r * 2.6}px`, height: `${q.r * 3.4}px` }); };
+      b.place = () => { const q = px(p), top = Math.max(0, q.y - q.r * 1.6); Object.assign(b.style, { left: side ? "50%" : "0", top: `${top}px`, width: "50%", height: `${box.H - top}px` }); };
       b.place(); layer.append(b); return b;
     });
     const placeAll = () => buttons.forEach((b) => b.place());
