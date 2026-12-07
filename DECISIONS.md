@@ -5345,3 +5345,11 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
 - Jason: "when you click the trial period hallucination it says 'thank you for your order!' like it was purchased."
   #46: Purchase turns the card into "Thank you for your order!" / *"Your purchase is complete.", gone after 2.5 s.
   Nothing is bought. Not now still just closes it.
+
+## 2026-12-07: Clock race (#8) runs off the screen, then the heat death of the universe
+- Jason: "adjust it so the year goes to 9999+ where the 9's spill off the screen. Then after something has been
+  clicked, after 2 seconds the timer says 'heat death of the universe' before returning to normal."
+- The year and play time race up, then turn into nothing but 9s that grow until they run off the right edge. They
+  stay until the player taps; 2 s later the play time reads "heat death of the universe" (*the date line "Year ∞")
+  for *3.5 s, then both go back to normal.
+- *Name in the GM's Inbox: "The clock races off the screen, then the heat death of the universe".

@@ -128,7 +128,8 @@ const GHOST_STAGE = {
   "inbox-death": { after: async () => { await wait(300); $("inboxBtn")?.click(); }, hint: () => "Tap the GM's message to open it." },
   "badge-99": { hint: () => "Watch the Inbox button." },
   // Explore Features has no play clock (rooms only): show it while the clock races, then hide it again.
-  "clock-race": { before: async () => { app.previewPlayClock = true; await wait(300); return { undo: () => setTimeout(() => { app.previewPlayClock = false; }, 9000) }; } },
+  "clock-race": { before: async () => { app.previewPlayClock = true; await wait(300); return { undo: () => setTimeout(function off() { if ($("playClockText")?.classList.contains("ge-masked")) setTimeout(off, 500); else app.previewPlayClock = false; }, 1000) }; },
+    hint: () => "When the 9s run off the screen, tap anywhere." },
   "crit-fail-storm": { after: async (c) => { await wait(400); exploreSelfCheck(c, firstSkill(c)); }, hint: (c) => `Rolling ${firstSkill(c)}: Critical Fail comes when the dice close.` },
   "dice-all-ones": { after: async (c) => { await wait(400); exploreSelfCheck(c, firstSkill(c)); }, hint: (c) => `Rolling ${firstSkill(c)}: the dice land on 1 (the real result is used).` },
   "blue-screen": { hint: (c) => `Wait for ${c.name}'s turn.` },

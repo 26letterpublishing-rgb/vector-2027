@@ -335,17 +335,30 @@ const H = [
       h2.innerHTML = `Your <span class="ge-glitchy">${esc(garble(9))}</span> has arrived! 📦`;
     }, 90);
   } },
-  { n: 8, name: "The clock races to 999,999,999 years", fight: "any", ok: () => !$("playClock")?.classList.contains("hidden"), async run() {
-    const els = [$("gameDateText"), $("playClockText")];
+  // Jason (2026-12-07): "the year goes to 9999+ where the 9's spill off the screen. Then after something has been
+  // clicked, after 2 seconds the timer says 'heat death of the universe' before returning to normal."
+  { n: 8, name: "The clock races off the screen, then the heat death of the universe", fight: "any", ok: () => !$("playClock")?.classList.contains("hidden"), async run() {
+    const [date, play] = [$("gameDateText"), $("playClockText")];
     let y = 1;
-    for (let i = 0; i < 60; i++) {
-      y = Math.min(999999999, Math.ceil(y * 1.45 + i));
-      mask(els[0], `Year ${y.toLocaleString("en-US")}`); mask(els[1], `${Math.floor(y * 365.25).toLocaleString("en-US")}d`);
+    for (let i = 0; i < 40; i++) {
+      y = Math.min(999999999, Math.ceil(y * 1.6 + i));
+      mask(date, `Year ${y.toLocaleString("en-US")}`); mask(play, `${Math.floor(y * 365.25).toLocaleString("en-US")}d`);
       await wait(60);
     }
-    mask(els[0], "Year 999,999,999");
-    await wait(1500);
-    els.forEach(unmask);
+    // Then nothing but 9s, faster and faster, until they run off the right edge of the screen.
+    const room = (el) => { const r = el.getBoundingClientRect(), px = parseFloat(getComputedStyle(el).fontSize) || 12; return Math.ceil((innerWidth - r.left) / (px * 0.6)) + 12; };
+    const need = Math.max(room(date), room(play));
+    for (let n = 9; n <= need; n += 1 + Math.floor(n / 12)) {
+      mask(date, `Year ${"9".repeat(n)}`); mask(play, `${"9".repeat(n + 3)}d`);
+      await wait(45);
+    }
+    mask(date, `Year ${"9".repeat(need)}`); mask(play, `${"9".repeat(need + 3)}d`);
+    // It stays like that until the player taps; 2 s later, the end of everything, then back to normal.
+    await new Promise((r) => onNextTap(r));
+    await new Promise((r) => later(r, 2000));
+    mask(play, "heat death of the universe"); mask(date, "Year ∞");
+    await new Promise((r) => later(r, 3500));
+    [date, play].forEach(unmask);
   } },
   { n: 9, name: "Black and white for 8 minutes", fight: "any", run() { document.documentElement.classList.add("ge-gray"); later(() => document.documentElement.classList.remove("ge-gray"), 8 * 60000); } },
   { n: 10, name: "A fake GM menu until you tap", fight: "out", run() {
