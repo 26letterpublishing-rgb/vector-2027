@@ -5458,3 +5458,22 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
     (overlaps Eye in the Sky and Replay). Both are built in the game; nothing removed there yet.
 - Chaos Engineer and Black Courier are at 25 already. Cyborg Ninja has 5 and Ghostwalker 16 (Ghost Eyes): short of 25.
 - Not added: the notes' "other ideas" (Off the Model, Dead Reckoning, Pattern Break, Borrowed Face), unreviewed.
+
+## 2026-12-07: Merges instead of cuts: Signal Hunter and Drone Shepherd at 25
+- Jason: "footprints is too similar to the object history ability. those could be combined. find other abilities
+  that could combine with others to force the classes to 25 abilities, minus the Cyborg ninja and ghostwalker."
+- Signal Hunter (29 → 25, Sheet only):
+  - Footprints + Provenance (Jason's pick) → Footprints: who's been at a place in the last day, and once per scene
+    an object's history. Keeps Footprints' numbers (Investigate from 1, needs nothing).
+  - *Cold Read + Tells → Cold Read (one thing they're hiding, and the GM says when someone lies to you).
+  - *Face in the Crowd + Regulars → Face in the Crowd (Mark still needs it).
+  - *Hard Questions + Weak Point → Hard Questions: once per session, one true answer, either a yes-or-no question
+    about someone you're questioning or "what one thing would wreck this plan?" (Hard Questions' numbers).
+  - Removal-candidate column is now "Notes"; Predictive Model keeps a balance warning.
+- Drone Shepherd (27 → 25, Sheet; the game list goes 26 → 24, Wireless Takeover not built yet):
+  - *Chameleon Shell + Birds Aren't Real → Chameleon Shell (colour of the sky, and flies and chirps like a bird).
+    Drone Shield still needs it.
+  - *Eye in the Sky + Flight Recorder → Eye in the Sky (also once per session: what the flock saw anywhere
+    outdoors in the last 24 hours). Flock+ and Spotter Drone still need it.
+- Now: Drone Shepherd 25, Signal Hunter 25, Chaos Engineer 25, Black Courier 25 in the Sheet. Cyborg Ninja (5) and
+  Ghostwalker (16) left out on purpose.
