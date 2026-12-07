@@ -358,7 +358,7 @@ const H = [
     for (let i = 0; i < 60; i++) { y = Math.min(999999999, Math.ceil(y * 1.45 + i)); fx.clockText = `Year ${y.toLocaleString()}`; const c = $("[data-clock]", screen); if (c) c.textContent = fx.clockText; await wait(60); }
     fx.clockText = "Year 999,999,999"; render(); await wait(1500); delete fx.clockText; render();
   } },
-  { n: 9, name: "Black and white for 8 minutes", where: "anywhere", run() { phone.classList.add("gray"); later(() => phone.classList.remove("gray"), dur(8 * 60000)); } },
+  { n: 9, name: "Black and white for 2 minutes", where: "anywhere", run() { phone.classList.add("gray"); later(() => phone.classList.remove("gray"), dur(2 * 60000)); } },
   { n: 10, name: "A fake GM menu until you tap", where: "anywhere", run() {
     const ov = overlay("gm", `<div style="color:var(--g);letter-spacing:.3em;font-weight:700">GM · ROOM 7QX</div>
       <div class="gtabs"><span class="on">Party</span><span>Inbox</span><span>Script</span><span>Encounter</span><span>NPCs</span></div>
