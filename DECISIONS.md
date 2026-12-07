@@ -5490,3 +5490,10 @@ Every Class now has 10 (game and Sheet):
 - *Black Courier +4: Off the Books, Express Lane, Loyalty Card and Smuggler's Pockets need nothing ("From the start").
 - Left alone: the late tiers (Chaos Engineer's INT 8 / REA 8 and Signal Hunter's INT 8 stay the rarest), and the
   Signal Hunter Sheet's 0 balls below a start of 2+ (the game gives the +4 Class bonus there).
+
+## Class Abilities final for now (2026-12-07)
+
+Jason: "im probably going to tweek abilities as i push forward and finish the app, but for now finalize the
+classes and push." The four Class lists in the Sheet (25 each) are the current final versions. Still Sheet-only:
+the Signal Hunter (none coded), Signal Jam (Chaos Engineer) and Wireless Takeover (Drone Shepherd). Cyborg Ninja and
+Ghostwalker keep their current lists.
