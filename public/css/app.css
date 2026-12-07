@@ -926,6 +926,20 @@ button.skill-chip.on { background: color-mix(in srgb, var(--attr) 25%, transpare
 .dmg-mult.key-power { background: linear-gradient(180deg, #e38bff, #8a2bd9); box-shadow: 0 4px 0 #3a0a52, 0 0 18px rgba(200, 100, 255, .85); }
 /* Showstopper: its own slam, spotlight gold-pink. */
 .dmg-mult.key-show { background: linear-gradient(180deg, #ffd1f0, #ff5ab8); color: #3a0326; box-shadow: 0 4px 0 #4a0a2c, 0 0 18px rgba(255, 90, 184, .85); }
+/* AMPLIFIED (Black Market weapons, Cybernetic Arm): slaps down big and magenta
+   over the number, then rises and fades while each multiplier counts up. */
+.dmg-amp {
+  position: absolute; left: 50%; top: 58%; z-index: 3; pointer-events: none; white-space: nowrap;
+  font: italic 900 clamp(30px, 7vw, 64px)/1 "Arial Black", "Segoe UI Black", Impact, sans-serif; letter-spacing: .06em;
+  color: #fff; -webkit-text-stroke: 2px #5a0640; text-shadow: 0 0 18px #ff2bd6, 0 0 42px rgba(255, 43, 214, .8), 0 6px 0 #5a0640;
+  animation: dmgAmpSlam .32s cubic-bezier(.2, 1.6, .35, 1) both, dmgAmpRise var(--amp-ms, 1400ms) ease-in .45s both;
+}
+.dmg-amp b { color: #ffd6f6; }
+.dmg-mult.amped { background: linear-gradient(180deg, #ff6ae6, #b0109a); box-shadow: 0 4px 0 #4a0640, 0 0 22px rgba(255, 43, 214, .95); animation: dmgChip .36s cubic-bezier(.2, 1.7, .35, 1) both, dmgAmpGlow .3s ease-out; }
+.dmg-flash.amp { background: radial-gradient(circle at 50% 30%, rgba(255, 255, 255, .7), rgba(255, 43, 214, .32) 40%, rgba(0, 0, 0, .4) 100%); }
+@keyframes dmgAmpSlam { 0% { transform: translate(-50%, -50%) scale(3.2) rotate(-8deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1) rotate(-4deg); opacity: 1; } }
+@keyframes dmgAmpRise { 0% { transform: translate(-50%, -50%) scale(1) rotate(-4deg); opacity: 1; } 100% { transform: translate(-50%, -160%) scale(.8) rotate(-4deg); opacity: 0; } }
+@keyframes dmgAmpGlow { 0% { filter: brightness(2.2); } 100% { filter: none; } }
 .showstopper-block { margin: 8px 0; padding: 8px 10px; border: 1px solid rgba(255, 90, 184, .45); border-radius: 10px; background: rgba(60, 8, 40, .35); }
 .showstopper-block input[type=range] { width: 100%; accent-color: #ff5ab8; }
 /* Custom Strikes: move chips, three sliders, save. */
@@ -1163,6 +1177,9 @@ button.ability-machine:hover { box-shadow: inset 3px 0 0 var(--ab), 0 0 14px col
 .grenade-mark { pointer-events: none; filter: drop-shadow(0 0 3px rgba(255, 120, 0, .9)); animation: grenade-tick .5s ease-in-out infinite alternate; }
 @keyframes grenade-tick { from { opacity: .7; } to { opacity: 1; } }
 .burning-hex { fill: rgba(255, 110, 20, .28); stroke: rgba(255, 170, 60, .7); stroke-width: 1.5; pointer-events: none; animation: grenade-tick .7s ease-in-out infinite alternate; }
+/* Widowmaker Mine (Black Market weapons): only its owner and the GM see it. */
+.mine-mark { fill: #3a0632; stroke: #ff2bd6; stroke-width: 2; pointer-events: none; }
+.mine-mark.armed { fill: #ff2bd6; animation: grenade-tick .5s ease-in-out infinite alternate; }
 .rubble { fill: #6b6258; stroke: #2b2622; stroke-width: 1; }
 
 /* Gun attachments on the Equipment tab (2026-11-29). */

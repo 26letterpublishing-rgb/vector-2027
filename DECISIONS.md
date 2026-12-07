@@ -4909,3 +4909,66 @@ character's own total Milestones. "The black market is supposed to be OP and yom
   public/ghosteyes-profile-preview.html (every silhouette, every race; dark sockets so they read on the green ink).
 - Classes with a finished design: Drone Shepherd, Chaos Engineer, Ghostwalker. None is in the app yet (Vector still
   shows placeholder Class Abilities; Ghost Eyes itself is waiting on preview approval).
+
+## 2026-12-06: Black Market weapons, built
+- What Jason set: the 13 weapons and their Yomi (Leash Smart Pistol 60, Bloodhound Rifle 90, Ray-9 Laser Pistol 45,
+  Heliostat Laser Rifle 120, Hydra Pattern Rifle 160, Thunderclap Sonic Shotgun 90, Creeper Needler 110, Wallwalker 300,
+  Erasure Beam 350, Sunrise Launcher 500, Widowmaker Mine 40, Hum Blade 150, Hornet Swarm 220); Warheads 50 Yomi each.
+  Milestone Amp = ×1 + 0.1 per Milestone the owner has seen; Wallwalker ×1.5 and Erasure Beam ×2 fixed; Sunrise
+  and Hum Blade have no Amp of their own (melee gets Amp from Cybernetic Arms). Amp scales only multipliers of ×1 and
+  up. Amp rounds: ×1.25, multiplied with the weapon's Amp. Black Market Arsenal (Black Courier): +0.5 Amp on Black
+  Market weapons in that character's hands. Mechs are not part of this.
+- Files: `engine/bmweapondefs.js` (stats as data, the listings), `engine/bmweapons.js` (the rules); combat.js only
+  calls them from small hooks marked "Black Market weapons". The AMPLIFIED moment is in ui/damageshow.js + showaudio.js.
+- My calls *:
+  - **Amp** scales the Attribute multiplier always and every other multiplier of ×1 or more (×0.5 Recovery etc. stay).
+    The Cybernetic Arm now works the same way (it was its own ×slam): weapon Amp × Amp rounds × Arm show as **one**
+    combined AMPLIFIED value. Black Market Arsenal's +0.5 also lands on the weapons with no Amp of their own (Sunrise,
+    Hum Blade: ×1.5).
+  - **Amp rounds**: their own ammo per type (AMP-PST, AMP-RFL, AMP-FUL, AMP-GL, AMP-DRT, AMP-CEL, AMP-WHD, AMP-MRS):
+    "every ammo type sold on the Black Market" read as every ammo type a Black Market weapon uses (batteries never).
+    A Reload loads Amp rounds first, then plain ones fill the rest; the Amp rounds sit on top and are fired first.
+    They work in any gun of that ammo type. Prices (Yomi): Pistol ×12 8, Rifle ×20 10, Fuel ×5 8, 40 mm ×4 10,
+    Darts ×12 10, Cells ×3 25, Warhead ×1 75, Mini-Rockets ×36 30.
+  - **Ammo on the Black Market** (Cart Mart doesn't sell these): Needler Darts ×12 6, Power Cells ×3 15, Warhead 50
+    (Jason), Mini-Rockets ×36 20. Hydra uses Rifle Ammo / Fuel / 40 mm Grenades from Cart Mart.
+  - **Delivery**: an order arrives as a real weapon (own uid, carry slot, full magazine), ammo as a box (joins a box
+    you already have), the mine as a Bag item. A **counterfeit weapon** looks real until its first use: then it falls
+    apart (broken for good, the attack misses, FAKE! callout and the counterfeit card). A counterfeit box can't be loaded.
+  - **Batteries** (Ray-9, Heliostat, Thunderclap): full at every Begin Combat, never reloaded, never sold.
+  - **Leash**: a shot with at least 1 Aim locks on (that shot included); while the lock holds, Leash shots at them
+    can't be Dodged. The lock drops the moment the shooter loses line of sight (checked at every event and every 0.25 s
+    while someone moves).
+  - **Bloodhound Tag**: a hit marks the target for that shooter for the fight. Shots at a marked target can follow a
+    hex-to-hex path around walls and corners (up to 2× range steps), never through a wall or closed door.
+  - **Lasers**: a critical sets the target On Fire (damage ÷ 10, at least 1). **Sweep**: up to 3 targets, each within
+    2 hexes of the first; each its own To-Hit at −2; one battery shot for the whole sweep; same timing as one shot.
+  - **Hydra**: the three modes are the rifle plus two underbarrel guns (Flame 2d6 cone 2 hexes 60°, sets On Fire,
+    Fuel ×5; Grenade 3d6 blast full/half, 40 mm ×4). Mode stats (and Pulse 1d10 ×40 rounds, 3 bursts of 4) are mine.
+  - **Thunderclap**: 3d8 / 2d8 / 1d8 at 0 / 1 / 2 hexes, nothing farther. Shockwave: every hit Staggers and
+    pushes 1 hex per 10 damage (at least 1). It blows open closed doors within 2 hexes in front (90° wide). The engine
+    has no glass, so only doors.
+  - **Creeper Needler**: any hit infects (one infection at a time, no stacking); every 5 s of combat time the nanites
+    deal 1d6, then 2d6 … up to 6d6, ×the shooter's PER (and Amp), no phase multiplier. Cure: a new action, **Purge
+    Nanites** (someone on your hex, you too; 1 / 2 / 1 s, DEX / INT / REA): INT + Medical against 12, the engine rolls
+    it. "Silent" = Suppressed (Ambush) like the other silenced guns.
+  - **Wallwalker**: through walls and doors (no hole) only within 25 hexes, and only with at least 1 Aim.
+  - **Erasure Beam**: the line from shooter to target is set when it's chosen; if the target leaves those hexes at any
+    point in the 15 s charge (checked at every event, every 0.25 s while someone moves) they may Dodge, otherwise not.
+    Someone it takes out is Erased: no body on the map, nothing to Carry or Loot.
+  - **Sunrise Launcher**: blast shares 100/80/60/40/20% reach 4 hexes; it pushes people back 1 hex for every hex they were from the centre and every blast
+    hex burns 30 s (like Incendiary hexes). A miss drifts like any rocket.
+  - **Widowmaker Mine**: set with **Use Item** (3 s, all Preparation, Ordnance), on your hex. Arms 5 s later. Anyone
+    on it or next to it sets it off, the owner too; whoever is already there when it arms must step away and come back
+    first. 8d10 × the owner's INT (and Amp), blast full/half/quarter, no push, no Dodge; the owner rolls the damage.
+    Only its owner (and the GM) sees it on the map, but the fight log still says the mine was used. A fake does nothing.
+  - **Hum Blade**: 3d12 × STR, Piercing, two hands. Flow: +1d12 per hit in a row (max +3d12), a miss resets it.
+    Deflect: +3 Dodge against Melee and Punches while it's in hand. It cuts through a door or wall between you and a
+    target next to you (and leaves a hole); wall thickness isn't modelled, so any wall.
+  - **Hornet Swarm**: Deploy 5 s; 12 mini-rockets a shot (36 a load, 10 s reload). One To-Hit against 6: a hit drops
+    every rocket within 1 hex of the aimed hex; a miss scatters them over the 60° cone out to it. Each rocket is its own
+    blast (2d6, full/half, no wall holes) and its own damage roll.
+- The damage show: after the usual slams (they show the numbers before the Amp), "AMPLIFIED ×1.8" slaps down big
+  (magenta) over the number with a heavier slam sound; as it rises and fades each ×1-and-up multiplier counts up to its
+  Amped value one at a time (a rising blip each); then the number jumps to the final damage. GM Animations tab: an
+  "Amplified" preset.

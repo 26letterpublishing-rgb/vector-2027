@@ -37,6 +37,8 @@ export const DAMAGE_PREVIEWS = [
   { label: "Millions", raw: 160000, critical: true, multipliers: [{ key: "phase", label: "Recovery", value: 2 }, { key: "crit", label: "Critical", value: 2 }, { key: "str", label: "Strength", value: 3 }] },
   // The safety net: trillions read as words; past a quadrillion the damage stops there.
   { label: "Trillions", raw: 160e9, critical: true, multipliers: [{ key: "phase", label: "Recovery", value: 2 }, { key: "crit", label: "Critical", value: 2 }, { key: "str", label: "Strength", value: 3 }] },
+  // AMPLIFIED (Black Market weapons): the Amp slams down after the multipliers.
+  { label: "Amplified", raw: 40, critical: true, amp: 1.8, multipliers: [{ key: "phase", label: "Recovery", value: 2 }, { key: "str", label: "Perception", value: 1.6 }, { key: "crit", label: "Critical", value: 2 }] },
   { label: "Past the cap", raw: 9e14, critical: true, multipliers: [{ key: "phase", label: "Recovery", value: 2 }, { key: "crit", label: "Critical", value: 2 }, { key: "str", label: "Strength", value: 3 }] },
 ];
 // ---------- Display Animations (GM tab, Explore Features) ----------
@@ -162,7 +164,10 @@ export function playAnimFx(kind) {
 
 export function previewDamage(unit, p) {
   if (!unit || damageShow.active) return;
-  const amount = Math.floor(capDamage(p.multipliers.reduce((v, m) => v * m.value, p.raw)) + 1e-9);
+  // Amp: every ×1-and-up multiplier (and the Attribute) becomes ×(value × Amp).
+  const mults = p.amp ? p.multipliers.map((m) => (m.key === "str" || m.value > 1 ? { ...m, amped: m.value * p.amp } : m)) : p.multipliers;
+  const plain = Math.floor(capDamage(p.multipliers.reduce((v, m) => v * m.value, p.raw)) + 1e-9);
+  const amount = p.amp ? Math.floor(capDamage(mults.reduce((v, m) => v * (m.amped ?? m.value), p.raw)) + 1e-9) : plain;
   const before = { ...unit.character.hp };
   // The fighter's worn armor takes the hit first (on a copy: nothing really breaks).
   const worn = JSON.parse(JSON.stringify(wornArmor(unit.character)));
@@ -174,7 +179,7 @@ export function previewDamage(unit, p) {
       ? { stability: Math.max(0, before.stability - 2), core: before.stability >= 2 ? before.core : Math.max(0, before.core - 1) }
       : { stability: 0, core: 0 };
   const armor = armorBefore.length ? { before: armorBefore, broke: hit.broke.map((pt) => ({ slot: pt.slot, index: pt.index, shape: pt.shape, threshold: pt.threshold })), through: hit.remaining } : null;
-  damageShow.play({ type: "damage", targetId: unit.id, amount, critical: p.critical, raw: p.raw, multipliers: p.multipliers, before, after, armor, preview: true });
+  damageShow.play({ type: "damage", targetId: unit.id, amount, critical: p.critical, raw: p.raw, multipliers: mults, amp: p.amp ? { value: p.amp, name: "Amp", before: plain } : null, before, after, armor, preview: true });
 }
 
 // Explore Features fighters: a stable made-up Network ID and demo ratings

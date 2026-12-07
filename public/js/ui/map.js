@@ -758,6 +758,8 @@ export class HexMap {
     grenades.forEach((n, i) => {
       // A live grenade: that grenade's own picture, ticking.
       const c = this.lifted(hexCenter(this.board, n.hex));
+      // A Widowmaker Mine (Black Market weapons): a magenta disc, pulsing once armed.
+      if (n.mine) { g.append(el("circle", { class: `mine-mark${n.armed ? " armed" : ""}`, cx: c.x.toFixed(1), cy: (c.y + R * 0.35).toFixed(1), r: (R * 0.22).toFixed(1) })); return; }
       const size = R * 0.95;
       const img = el("image", { class: "ground-item grenade-mark", x: (c.x + R * 0.5 + i * 3 - size / 2).toFixed(1), y: (c.y + R * 0.3 - size / 2).toFixed(1), width: size.toFixed(1), height: size.toFixed(1), preserveAspectRatio: "xMidYMid meet" });
       const art = catalogItem(n.grenade) ? n.grenade : "frag-grenade";

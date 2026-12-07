@@ -259,11 +259,32 @@ test("Hum Blade: Deflect +3 against melee while in hand; Flow adds a d12 per hit
   assert.deepEqual(combat.state.pending.profile.damageDice.filter((d) => d === 12).length, 5, "3d12 + 2d12 Flow");
 });
 
-test("Bloodhound's Tag: a curved path around a wall", () => {
-  const board = createBoard({ cols: 10, rows: 6 });
-  const a = { col: 1, row: 2 };
-  const b = { col: 4, row: 2 };
-  assert.ok(curvedPath(board, a, b) > 0);
+test("Bloodhound's Tag: a hit marks them; shots curve around a wall to a marked target", () => {
+  const { combat, board } = setup({ items: ["bloodhound-rifle"], op: { col: 5, row: 3 } });
+  const j = combat.unit("john");
+  const o = combat.unit("op");
+  const mx = (j.pos.x + o.pos.x) / 2;
+  addWall(board, { x: mx, y: Math.min(j.pos.y, o.pos.y) - 70 }, { x: mx, y: Math.max(j.pos.y, o.pos.y) + 70 }); // a short wall: there's a way around
+  const w = WEAPONS["bloodhound-rifle"];
+  assert.equal(combat.sightTo(j, o, w).clear, false, "not marked: the wall blocks");
+  assert.ok(curvedPath(board, combat.hexOf(j), combat.hexOf(o)) > 0);
+  j.bm.marks = { op: true };
+  assert.equal(combat.sightTo(j, o, w).clear, true, "marked: the shot curves round");
+  assert.equal(combat.sightTo(j, o).clear, false, "other guns still can't");
+});
+
+test("the damage show: AMPLIFIED slams after the multipliers, each ×1-and-up one counts up, then the number", async () => {
+  const { damagePlan } = await import("../public/js/ui/damageshow.js");
+  const d = computeDamage({ raw: 40, strRating: 3, attr: "PER", critical: true, targetPhase: "recovery", phaseMult: 2, amp: 1.8, ampName: "Amp" });
+  const plan = damagePlan({ amount: d.applied, raw: 40, multipliers: damageMultipliers(d, "recovery"), amp: damageAmp(d), before: { stability: 3, core: 10 }, after: { stability: 0, core: 0 } });
+  assert.ok(plan.amp, "an Amp step");
+  assert.equal(plan.steps[plan.steps.length - 1].shown, damageAmp(d).before, "the slams end on the number before the Amp");
+  assert.ok(plan.amp.at >= plan.steps[plan.steps.length - 1].at, "AMPLIFIED comes after the last multiplier");
+  assert.equal(plan.amp.ups.length, plan.steps.length, "every multiplier here is ×1 or more: each counts up");
+  assert.ok(plan.amp.ups.every((u, i) => i === 0 || u.at > plan.amp.ups[i - 1].at), "one at a time");
+  assert.ok(plan.amp.numberAt > plan.amp.ups[plan.amp.ups.length - 1].at, "then the number");
+  assert.equal(plan.amp.final, d.applied);
+  assert.ok(plan.ringAt > plan.amp.numberAt, "the ring waits for it");
 });
 
 test("Wallwalker: through walls only while Aiming", () => {

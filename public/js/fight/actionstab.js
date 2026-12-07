@@ -10,7 +10,8 @@ import { MAX_TIER } from "../engine/insight.js";
 import { actionTiming, aimSecondsFor, attributeDice, rollingDice, attributeRating, canAim, drawSecondsOf, gunTiming, moveSpeed, phaseShareOff, reloadSecondsOf, skillLevel } from "../engine/rules.js";
 import { CARRY_SLOTS, HOLSTER_NAMES, ammoCount, catalogItem, diceLabel, holsteredGuns } from "../engine/shop.js";
 import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
-import { cartMartArt } from "../ui/cartmart.js";
+import { cartMartArt } from "../ui/cartmart.js";
+import { bmArtURL } from "../ui/blackmarket.js";
 import { escapeHtml } from "../ui/history.js";
 import { REROLL_COST } from "../ui/rollconfirm.js";
 import { PHASE_COLORS } from "../ui/stopwatch.js";
@@ -140,7 +141,7 @@ export function weaponCardsHTML(c) {
     const t = gunTiming(c, w);
     const aims = canAim(c) ? [1, 2, 3, 4].map((a) => `×${a} ${fmt(gunTiming(c, w, { aims: a }).total, 1)}s`).join(" · ") : "";
     const dice = diceLabel(w.damageDice);
-    const pic = cartMartArt(catalogItem(item.weapon), item.color || undefined);
+    const pic = w.blackMarket ? `<img class="bm-equip-art" src="${bmArtURL(w.name, 3)}" alt="">` : cartMartArt(catalogItem(item.weapon), item.color || undefined); // Black Market weapons: their pixel picture
     const name = `${escapeHtml(item.color ? `${item.color} ` : "")}${escapeHtml(w.name)}`;
     const timing = `<div>Timing <b>Prep ${fmt(t.preparation.seconds, 2)}s · Exec ${fmt(t.execution.seconds, 2)}s · Rec ${fmt(t.recovery.seconds, 2)}s</b><small class="calc">Not in hand yet: +${drawSecondsOf(w)}s Preparation to draw it (or Draw it first) · ${where(item.uid)}.</small></div>`;
     const special = w.special ? `<div>Special <b>${escapeHtml(w.special)}</b></div>` : "";

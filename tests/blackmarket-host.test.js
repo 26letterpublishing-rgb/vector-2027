@@ -10,6 +10,7 @@ const realInterval = globalThis.setInterval;
 globalThis.setInterval = (fn, ms) => { const t = realInterval(fn, ms); t.unref?.(); return t; };
 const { LobbyHost } = await import("../public/js/net/lobby.js");
 const { createCharacter, RACES, CLASSES } = await import("../public/js/engine/creation.js");
+const { bmItem } = await import("../public/js/engine/blackmarket.js");
 
 function host() {
   const h = new LobbyHost({});
@@ -40,7 +41,7 @@ test("The party unlocks it at PCs × 25 points, for good; every player is told",
 test("Yomi from the GM; an order goes to the inbox with its dealer, the drop is set, told on the clock, then received", () => {
   const { h, c } = host();
   h.bmUnlocked = true;
-  h.give("p1", "Yomi", 300);
+  h.give("p1", "Yomi", 1000); // enough for any listing (Black Market weapons go up to 500)
   h.fromPlayer("p1", { type: "bm-open" });
   const view = h.sent.filter((m) => m.type === "shop-update").pop().character;
   assert.equal(view.bmRoom.online.length, 10);
@@ -48,7 +49,7 @@ test("Yomi from the GM; an order goes to the inbox with its dealer, the drop is 
   const listing = c.bm.showing[0];
   h.fromPlayer("p1", { type: "bm-buy", itemId: listing.id });
   const order = c.bmOrders[0];
-  assert.equal(c.yomi, 300 - order.price);
+  assert.equal(c.yomi, 1000 - order.price);
   const ask = h.inbox.find((e) => e.kind === "drop" && e.drop.stage === "schedule");
   assert.ok(ask, "the GM is asked for a drop");
   assert.equal(ask.drop.dealer, listing.dealer);
@@ -74,10 +75,10 @@ test("Yomi from the GM; an order goes to the inbox with its dealer, the drop is 
 test("A fake: the player's view hides it; using it shows the counterfeit and marks the scam", () => {
   const { h, c } = host();
   h.bmUnlocked = true;
-  h.give("p1", "Yomi", 300);
+  h.give("p1", "Yomi", 1000); // enough for any listing (Black Market weapons go up to 500)
   h.bmOpen("p1");
   // Something usable between fights by yourself (not passive, not fight-only, not for someone down).
-  const listing = c.bm.showing.find((l) => !["kill-agent-alarm", "qr-glasses", "burner-phone", "faraday-pouch", "overclock", "redline", "back-alley-stim"].includes(l.id));
+  const listing = c.bm.showing.find((l) => !["kill-agent-alarm", "qr-glasses", "burner-phone", "faraday-pouch", "overclock", "redline", "back-alley-stim"].includes(l.id) && !["weapon", "ammo"].includes(bmItem(l.id).kind)); // weapons and ammo aren't Used
   h.fromPlayer("p1", { type: "bm-buy", itemId: listing.id });
   const ask = h.inbox.find((e) => e.drop?.stage === "schedule");
   h.bmSetOutcome(ask.id, "fake");

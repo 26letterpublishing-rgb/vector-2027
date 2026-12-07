@@ -11,7 +11,9 @@ import { BIRTHDAY_DISCOUNT, placeOrder, deliverDue, primeBill, primeAction, cata
 import { ARMOR_SLOTS, SLOT_NAMES, armorTrack, hitArmor } from "./engine/armor.js";
 import { readStock, shopView } from "./engine/weaponlottery.js";
 import { openCartMart, cartMartOrderPlaced, cartMartPrimeDone, cartMartError, cartMartRefresh, showDroneDelivery, cartMartLogoSVG, cartMartWordmark, cartMartArt, armorChipsHTML } from "./ui/cartmart.js";
-import { blackMarketError, blackMarketRefresh } from "./ui/blackmarket.js";
+import { blackMarketError, blackMarketRefresh, showCounterfeit, bmArtURL } from "./ui/blackmarket.js";
+// Black Market weapons: the roster keeps what a fight changed on a weapon.
+import { syncWeaponItem, visibleMines } from "./engine/bmweapons.js";
 import { networkProfileHTML, startProfileFx } from "./ui/networkprofile.js";
 import { Combat, diceText, fmt, rocketFlightSeconds } from "./engine/combat.js";
 import {
@@ -301,6 +303,7 @@ function returnToLobby() {
         if (mine && item.points) mine.points = item.points.map((p) => ({ ...p }));
         // Rounds fired stay fired.
         if (mine && item.weapon) mine.mag = item.mag;
+        if (mine && item.weapon) syncWeaponItem(mine, item); // Black Market weapons: modes, Amp rounds, a fake that broke
       }
       // Ammo loaded in the fight comes out of the roster's boxes.
       for (const [type, n] of Object.entries(c.ammoSpent || {})) {
@@ -334,10 +337,12 @@ export function mirrorShop(playerId, rosterChar) {
   // Keep armor damage taken in this fight (the roster catches up at the end).
   const fightPoints = new Map((c.items || []).filter((i) => i.uid && i.points).map((i) => [i.uid, i.points]));
   const fightMags = new Map((c.items || []).filter((i) => i.uid && i.weapon).map((i) => [i.uid, i.mag]));
+  const fightGuns = new Map((c.items || []).filter((i) => i.uid && i.weapon).map((i) => [i.uid, i])); // Black Market weapons
   c.items = rosterChar.items ? JSON.parse(JSON.stringify(rosterChar.items)) : undefined;
   for (const item of c.items || []) {
     if (fightPoints.has(item.uid)) item.points = fightPoints.get(item.uid);
     if (fightMags.has(item.uid)) item.mag = fightMags.get(item.uid);
+    if (fightGuns.has(item.uid)) syncWeaponItem(item, fightGuns.get(item.uid));
     // Ammo already loaded this fight isn't in the box any more.
     if (item.ammo && !item.uid) item.amount = Math.max(0, item.amount - (c.ammoSpent?.[item.ammo] || 0));
   }
@@ -418,7 +423,7 @@ function handleIntent(seat, { action, args = {} }) {
   if (action === "choose") {
     const choice = args.choice || {};
     if (args.unitId !== seat) error = "That is not your fighter.";
-    else if (!["punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "detain", "disarm", "break-free", "keep-hold", "release", "carry", "put-down", "loot", "guard-up", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach", "deploy", "pack-up", "throw-spear", "grab", "use-item"].includes(choice.id)) error = "Unknown action.";
+    else if (!["punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "detain", "disarm", "break-free", "keep-hold", "release", "carry", "put-down", "loot", "guard-up", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach", "deploy", "pack-up", "throw-spear", "grab", "use-item", "purge-nanites"].includes(choice.id)) error = "Unknown action.";
     else {
       const clean = { id: choice.id };
       // Mech actions (the engine re-checks everything).
@@ -458,6 +463,7 @@ function handleIntent(seat, { action, args = {} }) {
         clean.fan = Boolean(choice.fan);
         clean.suppress = Boolean(choice.suppress);
         clean.grape = Boolean(choice.grape);
+        clean.sweep = Boolean(choice.sweep); // Black Market weapons: Heliostat Sweep
         if (Array.isArray(choice.targetIds)) clean.targetIds = choice.targetIds.filter((id) => typeof id === "string").slice(0, 3);
         clean.aims = Math.max(0, Math.min(GUN_RULES.maxAims, Math.floor(Number(choice.aims) || 0)));
         clean.twoHanded = Boolean(choice.twoHanded);
@@ -1110,7 +1116,7 @@ document.addEventListener("toggle", (e) => {
   if (key) (app.abOpen ||= {})[key] = e.target.open;
 }, true);
 
-const ACTION_NAMES = { "guard-up": "Guard Up", carry: "Carry Body", "put-down": "Put Down", loot: "Loot", detain: "Detain", disarm: "Disarm", "break-free": "Break Free", "keep-hold": "Keep Holding", release: "Release", punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor", tackle: "Tackle", stand: "Stand Up", prone: "Prone", "mech-enter": "Enter Mech", "mech-exit": "Exit Mech", "mech-rockets": "Triple Rockets", minigun: "Minigun", laser: "Laser Sword", "rocket-feet": "Rocket Feet" };
+const ACTION_NAMES = { "guard-up": "Guard Up", carry: "Carry Body", "put-down": "Put Down", loot: "Loot", detain: "Detain", disarm: "Disarm", "break-free": "Break Free", "keep-hold": "Keep Holding", release: "Release", punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor", tackle: "Tackle", stand: "Stand Up", prone: "Prone", "mech-enter": "Enter Mech", "mech-exit": "Exit Mech", "mech-rockets": "Triple Rockets", minigun: "Minigun", laser: "Laser Sword", "rocket-feet": "Rocket Feet", "purge-nanites": "Purge Nanites" };
 const actionName = (id) => ACTION_NAMES[id] || "Action";
 
 function phaseRows(timing, current = null, elapsedInPhase = 0) {
@@ -1252,6 +1258,7 @@ function actButton({ cls = "", attrs = "", name, time, dial, art = "" }) {
 // The gun Fire Gun will use: the one in hand, else the first that can fire.
 function fireGunArt(action) {
   const g = action?.guns?.find((x) => x.drawn && x.fireable) || action?.guns?.find((x) => x.fireable) || action?.guns?.[0];
+  if (WEAPONS[g?.weapon]?.blackMarket) return `<img class="bm-equip-art" src="${bmArtURL(WEAPONS[g.weapon].name, 3)}" alt="">`; // Black Market weapons: their pixel picture
   const item = g && catalogItem(g.weapon);
   return item ? cartMartArt(item, g.color || undefined) : "";
 }
@@ -1708,7 +1715,8 @@ function renderMap(now) {
   // stay tappable); the mini-map can be tapped to look further away.
   const picking = isMoveId(app.sel?.actionId) && p?.type === "decision" ? combat.unit(p.unitId) : null;
   const frameAll = s.status === "setup" || app.wholeArena;
-  map.render(s.units, now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll, pickAround: picking?.pos || null, openedDoors: s.openedDoors || {}, mechs: s.mechs || [], grenades: (s.rockets || []).filter((r) => r.grenade && !r.held && !r.follow && r.landAt != null && r.landAt <= s.time), burning: s.burning || [], smoke: (s.smoke || []).filter((c) => c.until > s.time), loose: s.loose || [], frozenId: s.freeze?.unitId || null, cone: ["minigun", "fire"].includes(app.sel?.actionId) ? app.cone || null : null });
+  // Black Market weapons: someone Erased leaves nothing on the map; a mine shows only to its owner (and the GM).
+  map.render(s.units.filter((u) => !u.bm?.erased), now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll, pickAround: picking?.pos || null, openedDoors: s.openedDoors || {}, mechs: s.mechs || [], grenades: [...(s.rockets || []).filter((r) => r.grenade && !r.held && !r.follow && r.landAt != null && r.landAt <= s.time), ...visibleMines(s, guest ? guest.seat || "-" : null).map((m) => ({ id: `mine${m.id}${m.armed ? "a" : ""}`, hex: m.hex, mine: true, armed: Boolean(m.armed) }))], burning: s.burning || [], smoke: (s.smoke || []).filter((c) => c.until > s.time), loose: s.loose || [], frozenId: s.freeze?.unitId || null, cone: ["minigun", "fire"].includes(app.sel?.actionId) ? app.cone || null : null });
   const allBtn = $("arenaAll");
   if (allBtn) {
     const show = map.bigArena && s.status !== "setup";
@@ -2042,7 +2050,17 @@ export function playAttackFx(event) {
   if (event.type === "grab" && pos(event.unitId)) map.callout(pos(event.unitId), "GOT IT!", 900);
   // Items (Jason, 2026-12-06): a callout for everyone; the GM gets the small
   // card, the roster catches up and the GM Inbox keeps a note.
-  if (event.type === "item-used" && pos(event.unitId)) map.callout(pos(event.unitId), event.counterfeit ? "FAKE!" : event.name.toUpperCase() + "!", 1100);
+  // A Widowmaker Mine is only seen by the one who set it (and the GM).
+  const secretMine = event.type === "item-used" && event.use?.key === "bm:widowmaker-mine" && guest && guest.seat !== event.unitId;
+  if (event.type === "item-used" && pos(event.unitId) && !secretMine) map.callout(pos(event.unitId), event.counterfeit ? "FAKE!" : event.name.toUpperCase() + "!", 1100);
+  // Black Market weapons: a counterfeit falls apart, Erased, Nanites, a mine going off.
+  if (event.type === "bm-fake") {
+    if (pos(event.unitId)) map.callout(pos(event.unitId), "FAKE!", 1300);
+    if (guest ? guest.seat === event.unitId : app.view === event.unitId || app.view === "gm") showCounterfeit(event.name);
+  }
+  if (event.type === "erased" && pos(event.unitId)) map.callout(pos(event.unitId), "ERASED", 1500);
+  if (event.type === "nanites" && pos(event.unitId)) map.callout(pos(event.unitId), event.on ? "NANITES!" : "PURGED!", 1100);
+  if (event.type === "mine" && event.triggered) { const m = event.by && pos(event.by); if (m) map.callout(m, "CLICK!", 900); }
   if (event.type === "revive" && pos(event.unitId)) map.callout(pos(event.unitId), "BACK UP!", 1200);
   if (event.type === "lazarus" && pos(event.unitId)) map.callout(pos(event.unitId), "LAZARUS!", 1400);
   if ((event.type === "item-used" || event.type === "lazarus") && !guest) {

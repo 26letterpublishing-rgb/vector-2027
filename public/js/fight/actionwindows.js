@@ -7,6 +7,7 @@ import { ACTIONS, CONFIG, DETAIN_RULES, DISARM_RULES, GRENADES, GRENADE_RULES, G
 import { hexCenter, hexDistance } from "../engine/hexgrid.js";
 import { actionTiming, aimSecondsFor, attributeDice, rollingDice, attributeRating, canAim, corePenalty } from "../engine/rules.js";
 import { ammoCount } from "../engine/shop.js";
+import { weaponAmp } from "../engine/bmweapons.js"; // Black Market weapons: the Amp line
 import { escapeHtml } from "../ui/history.js";
 import { closePrompt, openPrompt } from "../ui/rollprompt.js";
 import { sound } from "../ui/sound.js";
@@ -394,6 +395,7 @@ export function openFirePrompt(unitId) {
       <div class="fire-row" data-burst-row hidden><span class="fire-label">3-Round Burst<small>3 rounds · +2 To-Hit · Recovery ×3 · multipliers halved · hits 1-3 times</small></span><div class="fire-seg" data-burst></div></div>
       <div class="fire-row" data-supp-row hidden><span class="fire-label">Suppressing Fire<small data-supp-note></small></span><div class="fire-seg" data-supp></div></div>
       <div class="fire-row" data-split-row hidden><span class="fire-label">Split Full Auto<small>a 2nd target in the same 60° cone: bursts go 1st, 2nd, 1st</small></span><div class="fire-seg" data-split></div></div>
+      <div class="fire-row" data-sweep-row hidden><span class="fire-label">Sweep<small data-sweep-note></small></span><div class="fire-seg" data-sweep></div></div>
       <div class="fire-row" data-grape-row hidden><span class="fire-label">Grapeshot Barrel<small>once per load: a shotgun blast (3d8 same hex, then less)</small></span><div class="fire-seg" data-grape></div></div>
       <div class="fire-row" data-fan-row hidden><span class="fire-label">Fan the Hammer<small data-fan-note></small></span><div class="fire-seg" data-fan></div></div>
       <div class="fire-row" data-both-row hidden><span class="fire-label">Both Barrels<small data-both-note></small></span><div class="fire-seg" data-both></div></div>
@@ -445,6 +447,18 @@ export function openFirePrompt(unitId) {
       node.querySelector("[data-split]").innerHTML = `<button type="button" data-sec="" class="${pick.second ? "" : "on"}">No</button>${others.map((id) => `<button type="button" data-sec="${escapeHtml(id)}" class="${pick.second === id ? "on" : ""}">${escapeHtml(combat.unit(id).character.name)}</button>`).join("")}`;
     }
     pick.targetIds = pick.auto && pick.second ? [pick.targetId, pick.second] : undefined;
+    // Sweep (Heliostat Laser Rifle, Black Market): more targets near the first, each its own To-Hit.
+    const sw = WEAPONS[g.weapon]?.sweep;
+    const sweepRow = node.querySelector("[data-sweep-row]");
+    const near = sw ? others.filter((id) => hexDistance(combat.hexOf(combat.unit(pick.targetId)), combat.hexOf(combat.unit(id))) <= sw.within) : [];
+    sweepRow.hidden = !(sw && near.length);
+    pick.sweepIds = (pick.sweepIds || []).filter((id) => near.includes(id)).slice(0, sw ? sw.targets - 1 : 0);
+    if (!sweepRow.hidden) {
+      node.querySelector("[data-sweep-note]").textContent = `one beam, up to ${sw.targets} targets within ${sw.within} hexes of the first · each its own To-Hit at ${sw.toHit}`;
+      node.querySelector("[data-sweep]").innerHTML = near.map((id) => `<button type="button" data-swp="${escapeHtml(id)}" class="${pick.sweepIds.includes(id) ? "on" : ""}">${escapeHtml(combat.unit(id).character.name)}</button>`).join("");
+    }
+    pick.sweep = pick.sweepIds.length > 0;
+    if (pick.sweep) pick.targetIds = [pick.targetId, ...pick.sweepIds];
     // LeMat: the grapeshot barrel.
     const grapeRow = node.querySelector("[data-grape-row]");
     grapeRow.hidden = g.grape == null;
@@ -515,6 +529,7 @@ export function openFirePrompt(unitId) {
       + line("vs Dodge", `${T.name}: REA ${diceText(rollingDice(T, "REA"))}${keep2(attributeDice(T, "REA"))} + Dodge ${T.skills?.Dodge || 0} · ${PHASE_NAMES[phase] || phase} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}`)
       + line("Damage", `${diceText(pf.damageDice)} × ${fmt(1 + 0.1 * attributeRating(c, "PER") * (attributeRating(c, "PER") - 1), 1)} PER`)
       + line("Timing", `Prep ${fmt(t.preparation.seconds, 2)}s · Exec ${fmt(t.execution.seconds, 2)}s · Rec ${fmt(t.recovery.seconds, 2)}s = ${fmt(t.total, 1)}s`)
+      + bmLines(c, g, plan, line)
       + line("Magazine", `${g.mag}/${g.magazine} ${g.ammo}${plan.burst ? " · uses 3" : plan.auto ? ` · uses ${g.auto.bursts * g.auto.rounds} (${g.auto.rounds} a burst)` : ""}`)
       + (plan.auto ? line("Full Auto", `${g.auto.bursts} bursts, each its own To-Hit vs Dodge; every burst that hits deals the full damage`) : "")
       + (WEAPONS[g.weapon]?.jam ? line("Jams", WEAPONS[g.weapon].jam === "double1" ? "if both kept To-Hit dice show 1 (Reload clears it)" : "on any 1 among the kept To-Hit dice (Reload clears it)") : "")
@@ -557,6 +572,7 @@ export function openFirePrompt(unitId) {
         if (b.dataset.gp) pick.grape = b.dataset.gp === "1";
         if (b.dataset.sp) { pick.suppress = b.dataset.sp === "1"; if (pick.suppress) { pick.auto = false; pick.aims = 0; } }
         if (b.dataset.sec !== undefined) pick.second = b.dataset.sec || null;
+        if (b.dataset.swp) { const id = b.dataset.swp; pick.sweepIds = (pick.sweepIds || []).includes(id) ? pick.sweepIds.filter((x) => x !== id) : [...(pick.sweepIds || []), id]; }
         if (b.dataset.fn) { pick.fan = b.dataset.fn === "1"; if (pick.fan) pick.aims = 0; }
         if (b.dataset.fa) { pick.auto = b.dataset.fa === "1"; if (pick.auto) pick.aims = 0; }
         update(node);
@@ -571,6 +587,18 @@ export function openFirePrompt(unitId) {
     },
     onCancel: () => { app.sel = null; app.sig = ""; },
   });
+}
+
+// Black Market weapons: the Amp (and Amp rounds loaded), the weapon's special, a Sweep.
+function bmLines(c, g, plan, line) {
+  const w = WEAPONS[g.weapon];
+  const amp = weaponAmp(c, w);
+  const loaded = Math.min(plan.gun?.item?.ampRounds || 0, plan.gun?.mag || 0);
+  let out = "";
+  if (amp !== 1 || loaded) out += line("Amp", [amp !== 1 ? `×${fmt(amp, 2)} ${w.name}` : "", loaded ? `Amp rounds ×1.25 (${loaded} loaded, fired first)` : ""].filter(Boolean).join(" · "));
+  if (w?.blackMarket && w.special) out += line("Special", w.special);
+  if (plan.sweep) out += line("Sweep", `${plan.sweep.map((id) => combat.unit(id).character.name).join(", ")}: each its own To-Hit at ${w.sweep.toHit}, one battery shot`);
+  return out;
 }
 
 // Katana (Jason's melee weapon, 2026-11-28): pick the target and one or two

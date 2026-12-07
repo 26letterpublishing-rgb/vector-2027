@@ -151,6 +151,27 @@ export function playShowAudio(plan, event) {
     if (st.key === "crit" && !calm) sparkle(at);
   });
 
+  // ---- AMPLIFIED: a heavier slam, a rising blip per multiplier, the landing ----
+  const ap = plan.amp;
+  if (ap) {
+    const at = ms(ap.at);
+    const am = Math.min(7, Math.log10(Math.max(1, ap.final || 1)));
+    // Heavier than any multiplier slam: a deeper double boom, a metal clang and a wide crunch.
+    tone("sine", 120 - am * 8, 22, at, 0.7 + am * 0.15, 1.0, { clean: true, attack: 0.003 });
+    tone("sine", 90, 24, at + 0.09, 0.6 + am * 0.1, 0.7, { clean: true, attack: 0.004 });
+    tone("square", 220, 40, at, 0.3, 0.34);
+    tone("sawtooth", 660, 330, at + 0.01, 0.35, 0.12);
+    noise("lowpass", 7000, 300, 0.7, at, 0.3 + am * 0.04, 0.7);
+    noise("lowpass", 180, 60, 1.2, at + 0.03, 1.1, 0.5, { clean: true, attack: 0.03 });
+    // Each multiplier counting up: a blip, one step higher each time.
+    ap.ups.forEach((up, i) => {
+      const f = 880 * Math.pow(1.19, i);
+      tone("square", f, f * 1.5, ms(up.at), 0.12, 0.07);
+    });
+    tone("square", 1568, 1568, ms(ap.numberAt), 0.08, 0.07);
+    tone("square", 2349, 2349, ms(ap.numberAt) + 0.07, 0.18, 0.06);
+  }
+
   // ---- count-up ticks, then the lock chime ----
   if (!zero) {
     const tickGap = 34;
