@@ -5698,7 +5698,7 @@ mechanics, and an image. I don't have the images yet. Use placeholders for now. 
 - *Pictures are 1200 × 900 (4:3), JPG or PNG, saved in `public/assets/creation/` as `race-<name>` and `class-<name>`
   (for example `race-draco-prime.jpg`, `class-black-courier.png`). The panel shows them at about 340-560 px wide.
   Until a picture exists, a green placeholder with the name shows.
-- Race lore is RACE_TEXT. The mechanics are the Race's starting Ability.
+- Race lore is RACE_TEXT. The mechanics are the Race's starting Ability (in general terms; see below).
 - *Class lore is my draft (js/ui/creationpanel.js CLASS_LORE). The mechanics say only what is true at the start:
   the Drone Shepherd's 1 Drone, the Ghostwalker's Ghost Eyes and Null, and the Cyborg Ninja's 3 Cybernetics. Every
   Class also gets the line about its Abilities being offered after an award.
@@ -5715,3 +5715,12 @@ mechanics, and an image. I don't have the images yet. Use placeholders for now. 
     the panel sits under the choices, with the Ghost Eyes/Karma notes after it.
   - *A new pick unfolds the panel, retypes its lore and scrolls it into view. A redraw of the same pick shows it open.
   - *The choice buttons take each Race's and Class's colour.
+- Jason: "make sure when you describe the Grey, you say 'mental attributes are slightly cheaper, and you are slightly
+  more vulnerable to damage' rather than give any extra details. do this for all races. Classes with abilities should
+  describe the theme of their future abilities without mentioning specifics."
+  - The panels' Race lines (ui/creationpanel.js RACE_PANEL_TEXT): Grey as quoted; *Human "You start with a little extra
+    experience."; *Nordic Flaxen "You are much harder to hurt than most."; *Draco Prime "You can change how you look
+    whenever you like." The exact rules stay on the sheet's Race card.
+  - *Classes keep what they start with (1 Drone, Ghost Eyes and Null, 3 Cybernetics) and add one line on the theme of
+    their Abilities (Drone Shepherd, Signal Hunter, Cyborg Ninja, Chaos Engineer, Black Courier). Ghostwalker has no
+    Class Abilities, so it has no theme line. The generic "offered after an award" line is gone from the panels.

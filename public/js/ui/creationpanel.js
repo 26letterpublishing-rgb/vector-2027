@@ -15,15 +15,23 @@ export const CLASS_LORE = {
   "Chaos Engineer": "In a world run on prediction, the Chaos Engineer is the bad input. They flip coins, take the long way home and buy forty rubber ducks, and the Network's forecasts come apart around them. Luck isn't an accident for them. It's a tool.",
   "Black Courier": "Black Couriers move what must cross the city out of public view. They know the back alleys, the dead drops, which guard looks away and who owes whom. Cart Mart knows their name, and so does the Black Market.",
 };
-// What the Class gives at the start (only what's true now).
-const CLASS_AWARD = "Its own Abilities join the ones you may be offered after an award.";
+// Jason (2026-12-07): describe each Race's starting Ability in general terms, no extra details ("mental attributes
+// are slightly cheaper, and you are slightly more vulnerable to damage"); Classes with Abilities describe the theme of
+// those Abilities without specifics. The exact rules stay on the sheet (RACE_ABILITY, the Ability cards).
+export const RACE_PANEL_TEXT = {
+  Human: "You start with a little extra experience.",
+  "Nordic Flaxen": "You are much harder to hurt than most.",
+  "Draco Prime": "You can change how you look whenever you like.",
+  Grey: "Mental Attributes are slightly cheaper, and you are slightly more vulnerable to damage.",
+};
+// What the Class gives at the start, then (if it has Abilities) their theme.
 export const CLASS_MECHANICS = {
-  "Drone Shepherd": ["You start with <b>1 Drone</b>. It flies with you in fights.", CLASS_AWARD],
-  Ghostwalker: ["You start with <b>Ghost Eyes</b> installed. They reveal <b>Null</b>, an Attribute nobody else can see.", CLASS_AWARD],
-  "Signal Hunter": ["Watching, tracking and reading people.", CLASS_AWARD],
-  "Cyborg Ninja": ["Choose <b>3 Cybernetics</b> to start with.", CLASS_AWARD],
-  "Chaos Engineer": ["Luck, odds and doing what nobody expects.", CLASS_AWARD],
-  "Black Courier": ["Cart Mart, the Black Market and getting things across the city.", CLASS_AWARD],
+  "Drone Shepherd": ["You start with <b>1 Drone</b>. It flies with you in fights.", "Your Abilities grow your flock and teach your drones new tricks: scouting, carrying, distracting and fighting."],
+  Ghostwalker: ["You start with <b>Ghost Eyes</b> installed. They reveal <b>Null</b>, an Attribute nobody else can see."],
+  "Signal Hunter": ["Your Abilities read people, follow what they leave behind and see a move coming before it's made."],
+  "Cyborg Ninja": ["Choose <b>3 Cybernetics</b> to start with.", "Your Abilities come from the machine in you: hidden tricks, sharper senses and a body built to take punishment."],
+  "Chaos Engineer": ["Your Abilities bend luck and confuse anyone, or anything, trying to predict you."],
+  "Black Courier": ["Your Abilities open doors at Cart Mart and the Black Market, and get things (and you) across the city unseen."],
 };
 
 // *Each one's colour (red stays for game-wide pauses).
@@ -47,7 +55,7 @@ export function creationPanelHTML(kind, name) {
   let mech;
   if (kind === "race") {
     const a = RACE_ABILITY[name];
-    mech = a ? `<p><b>${esc(a.name)}</b> (starting Ability): ${esc(a.text)}</p>` : "";
+    mech = a ? `<p><b>${esc(a.name)}</b>: ${esc(RACE_PANEL_TEXT[name] || a.text)}</p>` : "";
   } else {
     mech = `<ul>${(CLASS_MECHANICS[name] || []).map((l) => `<li>${l}</li>`).join("")}</ul>`;
   }
