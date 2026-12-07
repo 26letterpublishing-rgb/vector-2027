@@ -203,6 +203,14 @@ export function actionTiming(character, actionId, extra = {}) {
     const seconds = extra.travelSeconds ?? 0;
     timing.execution = { seconds, base: seconds, reduction: 0, causes: [`Move Speed ${moveSpeed(character)}`] };
   }
+  // Black Courier (Jason, 2026-12-05): Getaway Driver, Move actions take 25% less time; Express Shipping, their
+  // Preparation and Recovery take half. Move, Sprint and Rocket Feet count as Move actions*.
+  if (actionId === "move" || actionId === "sprint" || actionId === "rocket-feet") {
+    const owns = (id) => (character?.abilities || []).some((a) => (a.id || a.name) === id);
+    const cut = (phase, factor, why) => { const t = timing[phase]; if (!t) return; const s = t.seconds * factor; t.reduction += t.seconds - s; t.seconds = s; t.causes = [...t.causes, why]; };
+    if (owns("bc:express-shipping")) { cut("preparation", 0.5, "Express Shipping"); cut("recovery", 0.5, "Express Shipping"); }
+    if (owns("bc:getaway-driver")) for (const phase of ["preparation", "execution", "recovery"]) cut(phase, 0.75, "Getaway Driver");
+  }
   const total = ["preparation", "execution", "recovery"].reduce((sum, phase) => sum + (timing[phase]?.seconds || 0), 0);
   return { ...timing, total };
 }

@@ -4936,3 +4936,6 @@ character's own total Milestones. "The black market is supposed to be OP and yom
 - Coin Flip: a "🪙 Coin Flip" button on a GM check with a Difficulty, outside fights; a coin spins and lands.
   Heads = exactly the Difficulty (Coin Flip II: double, a critical success); tails = one under it*. Coin Flip II
   offers a flip again after tails for 2 Reverence (1 with Kismet). The GM's computer counts the uses per session.
+- Combat passives: Getaway Driver (Move, Sprint, Rocket Feet take 25% less time) and Express Shipping (their
+  Preparation and Recovery take half; no Tackle or Detain on them while moving)*. Untouchable Cargo: not offered as a
+  Disarm, Detain, Carry Body or Loot target. Unpredictable: aims don't count against them; Lock-On refuses them.

@@ -149,3 +149,13 @@ test("Coin Flip: once a session (II: twice); heads = the Difficulty (II: double)
   assert.equal(coinReflipCost(two), 1);
   assert.equal(coinFlipsLeft(make("Chaos Engineer"), 1), 0);
 });
+
+test("Getaway Driver and Express Shipping speed up Move actions", async () => {
+  const { actionTiming } = await import("../public/js/engine/rules.js");
+  const plain = actionTiming(make(), "move", { travelSeconds: 4 });
+  const fast = actionTiming(make("Black Courier", ["bc:getaway-driver", "bc:express-shipping"]), "move", { travelSeconds: 4 });
+  assert.ok(Math.abs(fast.execution.seconds - plain.execution.seconds * 0.75) < 1e-9);
+  if (plain.preparation) assert.ok(Math.abs(fast.preparation.seconds - plain.preparation.seconds * 0.375) < 1e-9);
+  assert.ok(fast.total < plain.total);
+  assert.equal(actionTiming(make("Black Courier", ["bc:getaway-driver"]), "punch").total, actionTiming(make(), "punch").total);
+});

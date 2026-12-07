@@ -1624,9 +1624,9 @@ export class Combat {
     // Detain (Break Free 2) and Disarm (Thievery 2, someone on your hex
     // holding a weapon).
     if (sameHexLiving) {
-      const sameHexOthers = living.filter((u) => sameHex(here, this.hexOf(u)) && !this.inMech(u));
+      const sameHexOthers = living.filter((u) => sameHex(here, this.hexOf(u)) && !this.inMech(u) && !this.untouchable(u));
       if (skillLevel(unit.character, WRESTLE_NEEDS.detain.skill) >= WRESTLE_NEEDS.detain.level) {
-        const targets = sameHexOthers.filter((u) => !u.detainedBy && !u.detaining).sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a));
+        const targets = sameHexOthers.filter((u) => !u.detainedBy && !u.detaining && !this.shippingSafe(u)).sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a));
         if (sameHexOthers.length) list.push({ id: "detain", label: "Detain", group: "wrestle", enabled: targets.length > 0, note: targets.length ? undefined : "already held", targets: targets.map((u) => u.id) });
       }
       if (skillLevel(unit.character, WRESTLE_NEEDS.disarm.skill) >= WRESTLE_NEEDS.disarm.level) {
@@ -1636,7 +1636,7 @@ export class Combat {
     }
     // Carry Body and Loot: someone down on your hex.
     if (sameHexProne) {
-      const bodies = this.others(unitId).filter((u) => u.defeated && u.pos && !u.carriedBy && sameHex(here, this.hexOf(u)));
+      const bodies = this.others(unitId).filter((u) => u.defeated && u.pos && !u.carriedBy && sameHex(here, this.hexOf(u)) && !this.untouchable(u));
       if (bodies.length) list.push({ id: "carry", label: "Carry Body", enabled: !unit.prone, note: unit.prone ? "stand up first" : undefined, targets: bodies.map((u) => u.id) });
       const lootable = bodies.filter((u) => this.lootable(u).length);
       if (lootable.length) list.push({ id: "loot", label: "Loot", enabled: true, targets: lootable.map((u) => u.id) });
@@ -1653,9 +1653,13 @@ export class Combat {
 
   // Who this unit can Tackle: living, on the same hex, not already prone.
   // Enemies first.
+  // Black Courier (Jason, 2026-12-05): Untouchable Cargo, never Disarmed, Detained, Carried or Looted (even when
+  // down); Express Shipping, nobody can Tackle or Detain them while they move.
+  untouchable(u) { return ownsAbility(u?.character, "bc:untouchable-cargo"); }
+  shippingSafe(u) { return ownsAbility(u?.character, "bc:express-shipping") && ["move", "sprint", "rocket-feet"].includes(u?.action?.id); }
   tackleTargets(unit) {
     const here = this.hexOf(unit);
-    return this.others(unit.id).filter((u) => !u.defeated && u.pos && !u.prone && sameHex(here, this.hexOf(u)))
+    return this.others(unit.id).filter((u) => !u.defeated && u.pos && !u.prone && sameHex(here, this.hexOf(u)) && !this.shippingSafe(u))
       .sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a));
   }
 
@@ -1804,7 +1808,8 @@ export class Combat {
       timing.recovery.causes.push(`Overheat +${g.weapon.overheat}s`);
       timing.total += g.weapon.overheat;
     }
-    const profile = this.gunProfile(unit.character, g.weapon, { aims: aims + held, twoHanded, distance, high: this.heightAdvantage(unit, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(unit.prone), tripod: unit.tripodUid === g.uid, fan, noon, bank, grape: Boolean(choice.grape) && Boolean(g.weapon.grape) && g.item.grape !== false });
+    // Unpredictable (Chaos Engineer): aiming never helps against them (the time is still spent).
+    const profile = this.gunProfile(unit.character, g.weapon, { aims: ownsAbility(target.character, "ce:unpredictable") ? 0 : aims + held, twoHanded, distance, high: this.heightAdvantage(unit, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(unit.prone), tripod: unit.tripodUid === g.uid, fan, noon, bank, grape: Boolean(choice.grape) && Boolean(g.weapon.grape) && g.item.grape !== false });
     return { ok: true, bank, grape: Boolean(choice.grape) && Boolean(g.weapon.grape) && g.item.grape !== false, gun: g, target, aims, heldAims: held, draw, twoHanded, reload, burst, auto, both, fan, noon, split, suppress, group, timing, profile, close };
   }
 
@@ -1848,7 +1853,10 @@ export class Combat {
     const distance = hexDistance(this.hexOf(unit), hex);
     if (g.weapon.minHex && distance < g.weapon.minHex) return { ok: false, error: `The ${g.weapon.name} can't hit anything within ${g.weapon.minHex - 1} hexes of you.` };
     // Homing Launcher: lock on to a person on that hex.
-    const lock = g.weapon.lockOn ? this.others(unit.id).find((u) => !u.defeated && u.pos && sameHex(this.hexOf(u), hex)) : null;
+    const onHex = g.weapon.lockOn ? this.others(unit.id).find((u) => !u.defeated && u.pos && sameHex(this.hexOf(u), hex)) : null;
+    // Unpredictable (Chaos Engineer): Lock-On weapons can't lock on to them.
+    if (onHex && ownsAbility(onHex.character, "ce:unpredictable")) return { ok: false, error: `Lock-On can't lock on to ${onHex.character.name}.` };
+    const lock = onHex;
     if (g.weapon.lockOn && !lock) return { ok: false, error: "Lock-On: pick a hex with a person on it." };
     const aims = canAim(unit.character) ? Math.min(GUN_RULES.maxAims, Math.max(0, Math.floor(Number(choice.aims) || 0))) : 0;
     const draw = !g.drawn;
