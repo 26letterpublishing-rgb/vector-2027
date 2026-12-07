@@ -145,8 +145,58 @@ function noiseBuf(sec) { const b = ac.createBuffer(1, Math.floor(ac.sampleRate *
 function shaper(amount) { const n = 1024, k = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / n) * 2 - 1; k[i] = Math.tanh(x * amount); } const s = ac.createWaveShaper(); s.curve = k; return s; }
 // The roar: a low growling voice (detuned saws with a fast tremolo), a breathy throat (noise through moving
 // formants) and a high screech on top, all driven into distortion. It swells as the skull closes in.
-function roar(seconds = 1.7) {
-  const a = audio(), t = a.currentTime, end = t + seconds * slowK;
+// The T-Rex roar (Jason, 2026-12-06): as the skull first shows up. Very loud, about 2 seconds. Made, not sampled:
+//  - a huge body: three detuned saws and a sub an octave down, gliding up into the bellow, then sagging;
+//  - rough and wet: two uneven tremolos and a noisy throat through moving "aah→ooh" formants;
+//  - a raw screech on top through the loudest part;
+//  - all driven into heavy distortion, then a big cave echo.
+function trexRoar(seconds = 2) {
+  const a = audio(), t = a.currentTime, end = t + seconds;
+  const at = (k) => t + seconds * k;
+  const bus = a.createGain(), dist = shaper(5), lp = a.createBiquadFilter(), loud = a.createGain();
+  lp.type = "lowpass"; lp.frequency.setValueAtTime(1800, t); lp.frequency.linearRampToValueAtTime(4200, at(0.35)); lp.frequency.linearRampToValueAtTime(1400, end);
+  loud.gain.value = 1.6;
+  bus.gain.setValueAtTime(0.0001, t);
+  bus.gain.exponentialRampToValueAtTime(0.6, at(0.08));
+  bus.gain.linearRampToValueAtTime(1, at(0.3));
+  bus.gain.setValueAtTime(1, at(0.7));
+  bus.gain.exponentialRampToValueAtTime(0.0001, end);
+  // Cave echo: a 1.6 s decaying noise tail.
+  const ir = a.createBuffer(2, Math.floor(a.sampleRate * 1.6), a.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3); }
+  const verb = a.createConvolver(); verb.buffer = ir;
+  const wet = a.createGain(); wet.gain.value = 0.35;
+  bus.connect(dist).connect(lp).connect(loud);
+  loud.connect(out); loud.connect(verb).connect(wet).connect(out);
+  // Roughness.
+  const rough = a.createGain(); rough.gain.value = 0.6; rough.connect(bus);
+  for (const [f, depth] of [[23, 0.35], [31.5, 0.2]]) { const l = a.createOscillator(), lg = a.createGain(); l.frequency.value = f; lg.gain.value = depth; l.connect(lg).connect(rough.gain); l.start(t); l.stop(end + 0.1); }
+  // Body.
+  const glide = (p, k) => { p.setValueAtTime(42 * k, t); p.exponentialRampToValueAtTime(96 * k, at(0.28)); p.linearRampToValueAtTime(84 * k, at(0.65)); p.exponentialRampToValueAtTime(38 * k, end); };
+  for (const [k, det, vol, type] of [[1, 0, 0.35, "sawtooth"], [1, 9, 0.3, "sawtooth"], [1.5, -6, 0.2, "sawtooth"], [0.5, 0, 0.5, "sine"]]) {
+    const o = a.createOscillator(), og = a.createGain(); o.type = type; o.detune.value = det; glide(o.frequency, k); og.gain.value = vol;
+    o.connect(og).connect(rough); o.start(t); o.stop(end + 0.1);
+  }
+  // Throat.
+  const n = a.createBufferSource(); n.buffer = noiseBuf(seconds + 0.2);
+  const ng = a.createGain(); ng.gain.value = 1.1;
+  for (const [f0, f1, f2, qv] of [[650, 900, 420, 5], [1100, 1400, 800, 7], [2500, 2900, 2200, 9]]) {
+    const bp = a.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = qv;
+    bp.frequency.setValueAtTime(f0, t); bp.frequency.linearRampToValueAtTime(f1, at(0.35)); bp.frequency.linearRampToValueAtTime(f2, end);
+    n.connect(bp).connect(ng);
+  }
+  ng.connect(rough); n.start(t); n.stop(end + 0.1);
+  // Screech.
+  const s = a.createOscillator(), sg = a.createGain(), sbp = a.createBiquadFilter(), vib = a.createOscillator(), vg = a.createGain();
+  s.type = "sawtooth"; s.frequency.setValueAtTime(330, at(0.12)); s.frequency.exponentialRampToValueAtTime(560, at(0.35)); s.frequency.exponentialRampToValueAtTime(280, at(0.85));
+  vib.frequency.value = 7; vg.gain.value = 14; vib.connect(vg).connect(s.frequency);
+  sbp.type = "bandpass"; sbp.frequency.value = 1300; sbp.Q.value = 2;
+  sg.gain.setValueAtTime(0, t); sg.gain.linearRampToValueAtTime(0, at(0.12)); sg.gain.linearRampToValueAtTime(0.28, at(0.32)); sg.gain.linearRampToValueAtTime(0.2, at(0.6)); sg.gain.linearRampToValueAtTime(0, at(0.9));
+  s.connect(sbp).connect(sg).connect(bus); s.start(t); s.stop(end + 0.1); vib.start(t); vib.stop(end + 0.1);
+}
+// The growl as it closes in (after the T-Rex roar). delay: real seconds before it starts.
+function roar(seconds = 1.7, delay = 0) {
+  const a = audio(), t = a.currentTime + delay, end = t + seconds * slowK;
   const bus = a.createGain(), dist = shaper(3.5), lp = a.createBiquadFilter();
   lp.type = "lowpass"; lp.frequency.setValueAtTime(900, t); lp.frequency.linearRampToValueAtTime(3200, end - 0.2);
   bus.gain.setValueAtTime(0.0001, t); bus.gain.exponentialRampToValueAtTime(0.5, t + 0.25); bus.gain.linearRampToValueAtTime(1, end - 0.25); bus.gain.exponentialRampToValueAtTime(0.0001, end + 0.25);
@@ -263,7 +313,9 @@ async function play() {
   const fromLeft = Math.random() < 0.5;
   const sx = fromLeft ? -160 : W + 160, sy = rand(-120, H * 0.25);
   const FLY = 1500;
-  roar(FLY / 1000 + 0.2);
+  trexRoar(2); // as it first shows up
+  const growl = (FLY / 1000) * slowK - 1.8 + 0.2; // real seconds left of the flight after the T-Rex roar
+  if (growl > 0.4) roar(growl / slowK, 1.8);
   const trail = [];
   await animate(FLY, (k) => {
     const e = ease(k);
