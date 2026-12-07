@@ -5353,3 +5353,5 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
   stay until the player taps; 2 s later the play time reads "heat death of the universe" (*the date line "Year ∞")
   for *3.5 s, then both go back to normal.
 - *Name in the GM's Inbox: "The clock races off the screen, then the heat death of the universe".
+- Jason (2026-12-07): "make it so clicking anywhere on the trial activates the fake purchase." Any tap on #46 (Not
+  now, the card, the dark around it) now gives "Thank you for your order!"; nothing just closes it any more.

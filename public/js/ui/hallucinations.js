@@ -579,12 +579,14 @@ const H = [
   { n: 46, name: "\"Your Vector Trial has ended\" ($86.99)", fight: "out", run() {
     const ov = overlay("modal trial", `<div class="card"><h3>Your Vector Trial has ended.</h3><p>Please purchase the full experience at the app store.</p><div class="price">Price: $86.99</div>
       <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" data-x>Not now</button><button type="button" class="buy" data-x>Purchase</button></div></div>`);
-    // Jason (2026-12-07): Purchase says "thank you for your order!" as if it went through (nothing is bought).
-    ov.addEventListener("click", (ev) => {
-      if (ev.target.closest(".buy")) {
-        ov.querySelector(".card").innerHTML = `<h3>Thank you for your order!</h3><p>Your purchase is complete.</p>`;
-        later(() => ov.remove(), 2500);
-      } else if (ev.target.closest("[data-x]")) ov.remove();
+    // Jason (2026-12-07): "thank you for your order!" as if it went through (nothing is bought), and "clicking
+    // anywhere on the trial activates the fake purchase" (Not now and the dark around it too).
+    let bought = false;
+    ov.addEventListener("click", () => {
+      if (bought) return;
+      bought = true;
+      ov.querySelector(".card").innerHTML = `<h3>Thank you for your order!</h3><p>Your purchase is complete.</p>`;
+      later(() => ov.remove(), 2500);
     });
   } },
 ];
