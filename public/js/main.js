@@ -1702,7 +1702,8 @@ function renderClock() {
   // GM's last reading plus elapsed time on a phone.
   const playMs = playClock ? clockMs(playClock) : lobbyClient?.clockMs ?? null;
   const box = $("playClock");
-  box.classList.toggle("hidden", playMs == null);
+  // app.previewPlayClock: Explore Features' hallucination preview of #8 (the clock race) shows it for a moment.
+  box.classList.toggle("hidden", playMs == null && !app.previewPlayClock);
   if (playMs != null) {
     const text = formatPlayTime(playMs);
     if ($("playClockText").textContent !== text) $("playClockText").textContent = text;

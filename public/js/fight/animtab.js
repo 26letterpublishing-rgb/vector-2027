@@ -127,7 +127,8 @@ const firstSkill = (c) => (Array.isArray(c.skills) ? c.skills.map((s) => s?.name
 const GHOST_STAGE = {
   "inbox-death": { after: async () => { await wait(300); $("inboxBtn")?.click(); }, hint: () => "Tap the GM's message to open it." },
   "badge-99": { hint: () => "Watch the Inbox button." },
-  "clock-race": { before: () => { const el = $("playClock"), hid = el?.classList.contains("hidden"); el?.classList.remove("hidden"); return { undo: () => { if (hid) setTimeout(() => el?.classList.add("hidden"), 9000); } }; } },
+  // Explore Features has no play clock (rooms only): show it while the clock races, then hide it again.
+  "clock-race": { before: async () => { app.previewPlayClock = true; await wait(300); return { undo: () => setTimeout(() => { app.previewPlayClock = false; }, 9000) }; } },
   "crit-fail-storm": { after: async (c) => { await wait(400); exploreSelfCheck(c, firstSkill(c)); }, hint: (c) => `Rolling ${firstSkill(c)}: Critical Fail comes when the dice close.` },
   "dice-all-ones": { after: async (c) => { await wait(400); exploreSelfCheck(c, firstSkill(c)); }, hint: (c) => `Rolling ${firstSkill(c)}: the dice land on 1 (the real result is used).` },
   "blue-screen": { hint: (c) => `Wait for ${c.name}'s turn.` },

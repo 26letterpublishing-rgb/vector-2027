@@ -5337,3 +5337,11 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
   (hidden for 3.5 s), a "Sample order" that's a fake, Vector Score 63, next chapter "The Long Night".
 - *The ones that wait for something (your turn, your hit, an enemy's hit, a tap) show a magenta line saying what to do.
 - *Clear all (reload) ends the long ones (black and white, red tint, shuffled tabs, title).
+
+## 2026-12-07: Clock race fixed in Explore Features; the trial's Purchase goes through
+- Jason: "im not seeing the hallucination working where the timer speeds up." Explore Features has no play clock (it
+  shows in rooms only), so #8 raced on a hidden clock. Activate now shows the play clock while it races
+  (app.previewPlayClock, 9 s). In a room it was already visible.
+- Jason: "when you click the trial period hallucination it says 'thank you for your order!' like it was purchased."
+  #46: Purchase turns the card into "Thank you for your order!" / *"Your purchase is complete.", gone after 2.5 s.
+  Nothing is bought. Not now still just closes it.
