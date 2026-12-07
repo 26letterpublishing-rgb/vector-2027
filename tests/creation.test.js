@@ -16,11 +16,12 @@ test("the Poise Skill is gone: old Poise levels add to Composure, which now spee
   assert.equal(ACTIONS.punch.phases.recovery.skill, "Composure");
 });
 
-test("12 named Classes, each with a one-line theme; old 'Class N' names upgrade in place", () => {
-  assert.equal(CLASSES.length, 12);
+test("6 Classes (Jason, 2026-12-06), each with a one-line theme; old names move to the Class they joined", () => {
+  assert.deepEqual(CLASSES, ["Drone Shepherd", "Ghostwalker", "Signal Hunter", "Overlay Tactician", "Chaos Engineer", "Black Courier"]);
+  for (const [from, to] of [["Surveillance Specialist", "Signal Hunter"], ["Pattern Breaker", "Signal Hunter"], ["Data Auditor", "Signal Hunter"], ["Trace Eraser", "Ghostwalker"], ["Future Broker", "Black Courier"]]) assert.equal(upgradeClassName(from), to);
   for (const c of CLASSES) assert.ok(CLASS_TEXT[c], c);
   assert.ok(!CLASSES.some((c) => /ghost/i.test(c) && c !== "Ghostwalker"), "only Ghostwalker says ghost");
-  assert.equal(upgradeClassName("Class 3"), "Trace Eraser");
+  assert.equal(upgradeClassName("Class 3"), "Ghostwalker", "Class 3 was Trace Eraser, which joined the Ghostwalker");
   assert.equal(upgradeClassName("Class 12"), "Black Courier");
   assert.equal(upgradeClassName("Ghostwalker"), "Ghostwalker");
   assert.equal(upgradeClassName("Class 13"), "Class 13");

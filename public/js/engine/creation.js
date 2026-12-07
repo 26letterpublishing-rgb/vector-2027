@@ -39,35 +39,39 @@ export const RACE_TEXT = {
 // too similar": Ghostwalker is the character with Ghost Eyes, and Digital
 // Ghosts became Trace Eraser. No mechanical effect yet; later they add to the pool of
 // Abilities offered at Milestones.
-export const CLASSES = [
+// The first 12 (kept for old "Class N" names and old placeholder Abilities).
+export const OLD_CLASSES = [
   "Drone Shepherd", "Surveillance Specialist", "Trace Eraser", "Statistics Junkie",
   "Ghostwalker", "Data Auditor", "Signal Hunter", "Future Broker",
   "Overlay Tactician", "Pattern Breaker", "Chaos Engineer", "Black Courier",
 ];
+// Jason (2026-12-06): "Some of these feel a bit too similar... I'd like fewer classes. Let's do 6 classes."
+// Surveillance Specialist, Pattern Breaker, Data Auditor and Statistics Junkie became the Signal Hunter (watching
+// and investigating; luck and odds stay the Chaos Engineer's); Trace Eraser joined the Ghostwalker; Future
+// Broker joined the Black Courier (favours and deals).
+export const CLASSES = ["Drone Shepherd", "Ghostwalker", "Signal Hunter", "Overlay Tactician", "Chaos Engineer", "Black Courier"];
 // One-line themes from the same handoff, shown when choosing a Class.
 export const CLASS_TEXT = {
   "Drone Shepherd": "Tends a flock of small drones.",
-  "Surveillance Specialist": "Watches places and people over time, and learns from it.",
-  "Trace Eraser": "Wipes away their own digital footprint as they go.",
-  "Statistics Junkie": "Hooked on patterns and odds, and what a run of ordinary events might mean.",
-  Ghostwalker: "Sees the world through Ghost Eyes: grey irises with a pale blue glow.",
-  "Data Auditor": "Chases the gap between the owner on paper and whoever really holds the interest.",
-  "Signal Hunter": "Tracks the evidence of Network activity.",
-  "Future Broker": "Trades in forecasts and influence: who values a prediction, and why.",
+  Ghostwalker: "Sees the world through Ghost Eyes: grey irises with a pale blue glow. Leaves no trace behind.",
+  "Signal Hunter": "Watches people, places and the Network, and connects what they find.",
   "Overlay Tactician": "Reads the augmented city's overlays in tactical terms.",
-  "Pattern Breaker": "Spots coordination behind events that look independent.",
   "Chaos Engineer": "Answers a culture of prediction with deliberate unpredictability.",
-  "Black Courier": "Moves what must cross the city out of public view.",
+  "Black Courier": "Moves what must cross the city out of public view, and knows who owes whom.",
 };
 // Characters made before the names existed ("Class 3") get the name in the
 // same position ("Statistics Junkie"). "Statistics Junkies" became
 // "Statistics Junkie" (Jason, 2026-11-30, so it reads "a professional
 // Statistics Junkie"). Anything else is kept as it is.
-const RENAMED_CLASSES = { "Statistics Junkies": "Statistics Junkie" };
+// The 6 Classes (2026-12-06): the merged ones move to the Class they joined.
+const RENAMED_CLASSES = {
+  "Statistics Junkies": "Signal Hunter", "Statistics Junkie": "Signal Hunter", "Surveillance Specialist": "Signal Hunter",
+  "Pattern Breaker": "Signal Hunter", "Data Auditor": "Signal Hunter", "Trace Eraser": "Ghostwalker", "Future Broker": "Black Courier",
+};
 export function upgradeClassName(name) {
-  if (RENAMED_CLASSES[name]) return RENAMED_CLASSES[name];
   const m = /^Class (\d{1,2})$/.exec(String(name ?? ""));
-  return m && CLASSES[Number(m[1]) - 1] ? CLASSES[Number(m[1]) - 1] : name;
+  const named = m && OLD_CLASSES[Number(m[1]) - 1] ? OLD_CLASSES[Number(m[1]) - 1] : name;
+  return RENAMED_CLASSES[named] || named;
 }
 // Retired Skills (Jason, 2026-11-28: "If there is a Poise skill, remove
 // it"). Their levels are added to the Skill that took their place.

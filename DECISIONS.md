@@ -5136,3 +5136,15 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
   fight; when a hallucination comes due while they're away, this is the one; it uses up that one (any others that
   stacked play after they're back); the GM's Inbox gets the usual quiet line. It never comes up at random otherwise.
 - There are now 45 hallucinations (the 43, the skull, and this one).
+
+## 2026-12-06: 6 Classes (Jason: "Some of these feel a bit too similar... I'd like fewer classes. Let's do 6 classes.")
+- The Classes are now: Drone Shepherd (drones), Ghostwalker (the hidden; leaves no trace), Signal Hunter (watching and
+  investigating), Overlay Tactician (fighting smart), Chaos Engineer (chaos, luck and odds), Black Courier (smuggling,
+  favours and deals).
+- Merged: Surveillance Specialist, Pattern Breaker, Data Auditor and Statistics Junkie → Signal Hunter (the odds half of
+  Statistics Junkie already belongs to the Chaos Engineer); Trace Eraser → Ghostwalker (Jason: it "feels similar to
+  ghostwalker"; record changes stay planned as Black Market items); Future Broker → Black Courier.
+- *Name: Signal Hunter (Jason didn't pick between Signal Hunter and Pattern Breaker).
+- *Old names move to the Class they joined (creation.js RENAMED_CLASSES; "Class N" uses OLD_CLASSES); old placeholder
+  Abilities still read. Nobody is playing yet, so nothing else needed moving.
+- Left to design: Signal Hunter and Overlay Tactician.
