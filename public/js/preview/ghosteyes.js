@@ -36,8 +36,28 @@ const st = {
   enemies: [{ id: "t1", name: "Street Thug 1", hex: 14, threshold: 9, decision: 87, c: "#f43f5e" }, { id: "t2", name: "Street Thug 2", hex: 22, threshold: 6, decision: 41, c: "#fb923c" }],
 };
 const fx = {};          // what the hallucinations are changing right now
-const timers = new Set();
-const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); return t; };
+// AFK players can't miss them (Jason, 2026-12-06): a hallucination starts only
+// while the player is present (the screen is showing and they touched it in the
+// last 2 minutes*), and every timed one counts down only while they're present.
+// An AFK player comes back to it still going.
+const IDLE_MS = 2 * 60000;
+let lastInput = Date.now();
+let simAfk = false; // preview: pretend the player walked away
+const present = () => !document.hidden && !simAfk && Date.now() - lastInput < IDLE_MS;
+const timers = new Map(); // id -> { fn, left }: present-time timers
+let timerId = 0;
+const later = (fn, ms) => { const id = ++timerId; timers.set(id, { fn, left: ms }); return id; };
+const cancel = (id) => timers.delete(id);
+let tickAt = Date.now();
+setInterval(() => {
+  const now = Date.now(), step = now - tickAt;
+  tickAt = now;
+  if (!present()) return;
+  for (const [id, t] of [...timers]) {
+    t.left -= step;
+    if (t.left <= 0 && timers.has(id)) { timers.delete(id); t.fn(); }
+  }
+}, 50);
 let fast = true;        // preview: long hallucinations are shortened
 const dur = (ms) => (fast ? Math.min(ms, 12000) : ms);
 let noFlash = false;
@@ -354,10 +374,10 @@ const H = [
   } },
   { n: 12, name: "The game title becomes your name for 1 hour", where: "anywhere", run() { fx.title = st.joinName.toUpperCase(); render(); later(() => { delete fx.title; render(); }, dur(60 * 60000)); } },
   { n: 13, name: "A red tint creeps in over 5 minutes", where: "anywhere", run() {
-    const ov = overlay("tint"); const ms = dur(5 * 60000);
-    ov.style.transitionDuration = `${ms}ms`;
-    requestAnimationFrame(() => requestAnimationFrame(() => { ov.style.opacity = "0.45"; }));
-    later(() => { ov.style.transitionDuration = "1.5s"; ov.style.opacity = "0"; later(() => ov.remove(), 1600); }, ms + 4000);
+    const ov = overlay("tint"); const ms = dur(5 * 60000), steps = 100;
+    ov.style.transitionDuration = `${ms / steps}ms`;
+    const step = (i) => { ov.style.opacity = String((0.45 * i) / steps); if (i < steps) later(() => step(i + 1), ms / steps); else later(() => { ov.style.transitionDuration = "1.5s"; ov.style.opacity = "0"; later(() => ov.remove(), 1600); }, 4000); };
+    step(1);
   } },
   { n: 14, name: "The intro's blips and bleeps, 3 s", where: "anywhere", run() { blips(3); } },
   { n: 15, name: "Someone else's name on your sheet until you scroll", where: "sheet", run() {
@@ -423,7 +443,7 @@ const H = [
       const ad = document.createElement("div");
       ad.className = `ad ${cls}`; ad.innerHTML = `${title}<small>${text}</small><button class="x" type="button" aria-label="Close">×</button>`;
       phone.append(ad);
-      await new Promise((r) => { const t = later(r, 5000); $(".x", ad).addEventListener("click", () => { clearTimeout(t); timers.delete(t); r(); }); });
+      await new Promise((r) => { const t = later(r, 5000); $(".x", ad).addEventListener("click", () => { cancel(t); r(); }); });
       ad.remove();
     }
   } },
@@ -533,10 +553,12 @@ function panel() {
         <label>Null <input type="range" min="1" max="16" value="${st.nulRating}" data-nul> <b data-nulv>${st.nulRating}</b></label></div>
       <p data-freq>${freqText(st.nulRating)}</p></section>
     <section class="box"><h2>Hallucinations (${H.length})</h2>
-      <p>On the player's own device only. Nothing real changes, except the time a blue screen costs. The ones marked <span style="color:#c4b5fd">TRUE</span> show real hidden information and look exactly like the others.</p>
+      <p>On the player's own device only. Nothing real changes, except the time a blue screen costs. They can't be missed: one starts only while the player is looking (screen on, touched in the last 2 minutes), and the timed ones pause while the player is away. The ones marked <span style="color:#c4b5fd">TRUE</span> show real hidden information and look exactly like the others.</p>
       <div class="ctl"><button class="btn go" type="button" data-random>Random one</button><button class="btn" type="button" data-stop>End everything</button>
         <label><input type="checkbox" data-fast ${fast ? "checked" : ""}> Shorten the long ones (preview)</label>
-        <label><input type="checkbox" data-noflash ${noFlash ? "checked" : ""}> No flashing (player setting)</label></div>
+        <label><input type="checkbox" data-noflash ${noFlash ? "checked" : ""}> No flashing (player setting)</label>
+        <label><input type="checkbox" data-afk ${simAfk ? "checked" : ""}> Pretend the player is AFK (tap the phone to come back)</label></div>
+      <p data-presence></p>
       <p style="color:var(--g)" data-hint></p>
       ${groups}</section>
     <section class="box"><h2>GM Inbox</h2><p>A quiet line after each one, so the GM can play along.</p><div class="gmlog" data-gmlog></div></section>
@@ -544,24 +566,42 @@ function panel() {
   drawLog();
 }
 function endEverything() {
-  for (const t of timers) clearTimeout(t);
   timers.clear();
+  pending = null;
   for (const k of Object.keys(fx)) delete fx[k];
   hooks = []; scrollHooks = []; deadTaps = null;
   phone.querySelectorAll(".ov, .ad, .pop, .tag").forEach((n) => n.remove());
   phone.classList.remove("upside", "gray", "glitch");
   render();
 }
+let pending = null;
 function fire(h) {
+  if (!present()) { pending = h; drawPresence(); return; } // held until the player is back
+  pending = null;
   if (h.out && st.tab === "fight") st.tab = "stats"; // out-of-combat ones
   render();
   logGm(h);
   h.run();
+  drawPresence();
 }
+// The player touched the phone (or the screen came back): they're here.
+const touched = () => { lastInput = Date.now(); if (simAfk) { simAfk = false; const c = $("[data-afk]"); if (c) c.checked = false; } if (pending) later(() => pending && fire(pending), 400); drawPresence(); };
+["pointerdown", "keydown", "wheel", "touchstart"].forEach((e) => phone.addEventListener(e, touched, { passive: true, capture: true }));
+phone.addEventListener("pointermove", () => { lastInput = Date.now(); }, { passive: true });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && pending && present()) later(() => pending && fire(pending), 400); drawPresence(); });
+function drawPresence() {
+  const el = $("[data-presence]");
+  if (!el) return;
+  el.innerHTML = present()
+    ? `Player: <b style="color:var(--g)">here</b>${timers.size ? " · timed hallucinations counting down" : ""}`
+    : `Player: <b style="color:var(--mag)">AFK</b> · ${pending ? `#${pending.n} is waiting for them to come back` : "anything timed is paused"}`;
+}
+setInterval(drawPresence, 500);
 $("#panel").addEventListener("click", (ev) => {
   const b = ev.target.closest("button");
   if (!b) return;
   audio();
+  if (!simAfk) lastInput = Date.now(); // preview: using the panel counts as being here
   if (b.dataset.h) fire(H.find((h) => String(h.n) === b.dataset.h));
   else if (b.matches("[data-random]")) fire(pick(H));
   else if (b.matches("[data-stop]")) endEverything();
@@ -576,6 +616,7 @@ $("#panel").addEventListener("input", (ev) => {
 });
 $("#panel").addEventListener("change", (ev) => {
   if (ev.target.matches("[data-fast]")) fast = ev.target.checked;
+  if (ev.target.matches("[data-afk]")) { simAfk = ev.target.checked; if (!simAfk) touched(); drawPresence(); }
   if (ev.target.matches("[data-noflash]")) { noFlash = ev.target.checked; document.body.classList.toggle("noflash", noFlash); }
 });
 async function installGhostEyes() {
