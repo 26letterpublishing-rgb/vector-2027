@@ -533,8 +533,10 @@ const ABILITY_DRAFT = [
   ["Collapse", "Null 7+", "Unobserved, make one small impossible thing true. The GM approves it."],
 ];
 const WHERE = { anywhere: "Anywhere", sheet: "Sheet", shop: "Cart Mart & Black Market", rolls: "Rolls", combat: "Combat" };
+// Jason (2026-12-06): Null 1 = every 90 min, Null 16 = every 10 min.
+const waitMinutes = (n) => 90 - (80 * (Math.max(1, n) - 1)) / 15;
 const freqText = (n) => {
-  const m = 90 - (80 * (Math.max(1, n) - 1)) / 15; // Jason (2026-12-06): Null 1 = every 90 min, Null 16 = every 10 min
+  const m = waitMinutes(n);
   return `About every <b class="freq">${Math.round(m)} min</b> of play clock (${Math.round(m * 0.75)}–${Math.round(m * 1.25)}, at random).`;
 };
 const gmLog = [];
@@ -558,6 +560,7 @@ function panel() {
         <label><input type="checkbox" data-noflash ${noFlash ? "checked" : ""}> No flashing (player setting)</label>
         <label><input type="checkbox" data-afk ${simAfk ? "checked" : ""}> Pretend the player is AFK (tap the phone to come back)</label></div>
       <p data-presence></p>
+      <p data-hclock></p>
       <p style="color:var(--g)" data-hint></p>
       ${groups}</section>
     <section class="box"><h2>GM Inbox</h2><p>A quiet line after each one, so the GM can play along.</p><div class="gmlog" data-gmlog></div></section>
@@ -577,6 +580,7 @@ let pending = null;
 function fire(h) {
   if (!present()) { pending = h; drawPresence(); return; } // held until the player is back
   pending = null;
+  resetClock(); // the wait for the next one starts only once this one has played
   if (h.out && st.tab === "fight") st.tab = "stats"; // out-of-combat ones
   render();
   logGm(h);
@@ -596,6 +600,30 @@ function drawPresence() {
     : `Player: <b style="color:var(--mag)">AFK</b> · ${pending ? `#${pending.n} is waiting for them to come back` : "anything timed is paused"}`;
 }
 setInterval(drawPresence, 500);
+
+// The hallucination clock. It runs whether or not the player is there, but
+// they never stack up (Jason, 2026-12-06): when it runs out while the player is
+// AFK, one hallucination waits and the clock stops. The next wait starts only
+// after that one has played. "Shorten the long ones" makes a minute a second.
+let clockLeft = null;
+function resetClock() { clockLeft = waitMinutes(st.nulRating) * 60000 * (0.75 + Math.random() * 0.5); }
+let clockAt = Date.now();
+setInterval(() => {
+  const now = Date.now(), step = now - clockAt;
+  clockAt = now;
+  const el = $("[data-hclock]");
+  if (!st.ghost) { clockLeft = null; if (el) el.textContent = "Clock: starts when Ghost Eyes are installed."; return; }
+  if (clockLeft === null) resetClock();
+  if (!pending) {
+    clockLeft -= step * (fast ? 60 : 1);
+    if (clockLeft <= 0) { clockLeft = 0; fire(pick(H)); }
+  }
+  if (!el) return;
+  const sec = Math.ceil(clockLeft / 1000), mm = Math.floor(sec / 60), ss = String(sec % 60).padStart(2, "0");
+  el.innerHTML = pending
+    ? `Clock: <b style="color:var(--mag)">stopped</b> · one hallucination is waiting; the next wait starts after it plays.`
+    : `Clock: next random hallucination in <b>${mm}:${ss}</b>${fast ? " (sped up: a minute is a second)" : ""}.`;
+}, 250);
 $("#panel").addEventListener("click", (ev) => {
   const b = ev.target.closest("button");
   if (!b) return;
@@ -609,6 +637,7 @@ $("#panel").addEventListener("click", (ev) => {
 $("#panel").addEventListener("input", (ev) => {
   if (ev.target.matches("[data-nul]")) {
     st.nulRating = Number(ev.target.value);
+    resetClock();
     $("[data-nulv]").textContent = st.nulRating; $("[data-freq]").innerHTML = freqText(st.nulRating);
     render();
   }
