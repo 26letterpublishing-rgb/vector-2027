@@ -134,7 +134,7 @@ export const BM_ITEMS = [
   ["reflex-wiring", "Reflex Wiring", 45, "Your Decision meter fills twice as fast. Permanent.", "cyber"],
   ["hydraulic-legs", "Hydraulic Legs", 50, "You move twice as fast. Permanent.", "cyber"],
   ["synthetic-lungs", "Synthetic Lungs", 35, "+2 Max Exertion. Permanent.", "cyber"],
-  ["pain-editor", "Pain Editor", 25, "Lost Core no longer lowers your To-Hit or Dodge. Permanent.", "cyber"],
+  ["pain-editor", "Pain Editor", 25, "Lost Core no longer lowers your rolls. Permanent.", "cyber"],
   ["targeting-eye", "Targeting Eye", 40, "Each shot at the same enemy gets +1 To-Hit more than the last, up to +8, for the rest of the fight. Not compatible with Ghost Eyes. Permanent.", "cyber"],
 ].map(([id, name, price, text, kind = "gear"]) => ({ id, name, price, text, kind }));
 // Black Market weapons, their ammo and Amp rounds (engine/bmweapondefs.js).

@@ -9,7 +9,7 @@
 import { ATTRIBUTES, SKILLS, ALL_SKILLS, CONFIG } from "./config.js";
 import { dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
-import { giveGhostwalkerEyes } from "./cybernetics.js";
+import { giveGhostwalkerEyes, NINJA_CLASS, ninjaPickError, installStartingCybernetics } from "./cybernetics.js";
 import { cleanProfile, newNetwork } from "./network.js";
 
 export const RACES = ["Human", "Xithx", "Nordic Flaxen", "Draco Prime", "Grey"];
@@ -196,10 +196,11 @@ export function newbieSkills(rng = Math.random) {
   return [...newbieSets[Math.floor(rng() * newbieSets.length)]];
 }
 
-export function validateChoices({ name, race, className, skills, sprite, color, birthday }) {
+export function validateChoices({ name, race, className, skills, sprite, color, birthday, cybernetics }) {
   if (!String(name || "").trim()) return "Give your character a name.";
   if (!PLAYABLE_RACES.includes(race)) return "Choose a Race.";
   if (!CLASSES.includes(className)) return "Choose a Class.";
+  if (className === NINJA_CLASS) { const e = ninjaPickError(cybernetics); if (e) return e; }
   if (!Array.isArray(skills) || skills.length !== STARTING_SKILLS) return `Choose ${STARTING_SKILLS} Skills.`;
   if (new Set(skills).size !== skills.length) return "Each Skill can only be chosen once.";
   if (!skills.every((s) => ALL_SKILLS.includes(s))) return "Unknown Skill.";
@@ -236,7 +237,7 @@ export function createCharacter(choices) {
 
 // The same build without validation, for the live preview while choosing
 // (any number of Skills, name may be empty).
-export function buildCharacter({ id = "preview", name = "", race = null, className = null, skills = [], sprite = "Commuter", color = "#14b8a6", profile = null, birthday = null }) {
+export function buildCharacter({ id = "preview", name = "", race = null, className = null, skills = [], sprite = "Commuter", color = "#14b8a6", profile = null, birthday = null, cybernetics = null }) {
   const { ratings } = startingRatings(skills);
   const attributes = {};
   for (const key of ATTRIBUTES) {
@@ -257,6 +258,8 @@ export function buildCharacter({ id = "preview", name = "", race = null, classNa
     created: new Date().toISOString(),
   };
   giveGhostwalkerEyes(character); // Ghostwalkers start with Ghost Eyes (and Null)
+  // Cyborg Ninjas start with the 3 Cybernetics they picked (Jason, 2026-12-06).
+  if (className === NINJA_CLASS && !ninjaPickError(cybernetics)) installStartingCybernetics(character, cybernetics);
   character.exertion.max = exertionMax(character);
   character.exertion.current = character.exertion.max;
   return character;

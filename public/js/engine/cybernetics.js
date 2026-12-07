@@ -103,3 +103,35 @@ export function giveGhostwalkerEyes(c) {
 }
 // For the sheet: [{ id, name, count }].
 export const installedCybernetics = (c) => Object.keys(CYBERNETICS).filter((id) => !CYBERNETICS[id].installs && cyberCount(c, id)).map((id) => ({ id, name: CYBERNETICS[id].name, count: cyberCount(c, id) }));
+
+// Cyborg Ninjas (Jason, 2026-12-06): "start with 3 Cybernetic implants they get to choose immediately after
+// confirmation of their class. They can choose any except for Ghost Eyes." Both arms are allowed* (2 of the 3
+// picks). "cyber-arm-2" is the second arm; it needs the first.
+export const NINJA_CLASS = "Cyborg Ninja";
+export const NINJA_PICKS = 3;
+export const NINJA_CHOICES = Object.keys(CYBERNETICS).filter((id) => id !== "ghost-eye");
+export function ninjaPickError(picks) {
+  if (!Array.isArray(picks) || picks.length !== NINJA_PICKS) return `Choose ${NINJA_PICKS} Cybernetics.`;
+  if (new Set(picks).size !== picks.length) return "Each Cybernetic can only be chosen once.";
+  if (!picks.every((id) => NINJA_CHOICES.includes(id))) return "That Cybernetic can't be chosen.";
+  if (picks.includes("cyber-arm-2") && !picks.includes("cyber-arm")) return "The second Cybernetic Arm needs the first.";
+  return null;
+}
+// Installs the picks (no Yomi, nothing to use first).
+export function installStartingCybernetics(c, picks) {
+  c.cybernetics ||= {};
+  for (const id of picks) {
+    const f = family(id);
+    c.cybernetics[f] = cyberCount(c, f) + 1;
+  }
+}
+// Random picks for a quick character (the Newbie Room).
+export function randomNinjaPicks(rng = Math.random) {
+  const pool = NINJA_CHOICES.filter((id) => id !== "cyber-arm-2");
+  const picks = [];
+  while (picks.length < NINJA_PICKS) {
+    const opts = pool.filter((id) => !picks.includes(id)).concat(picks.includes("cyber-arm") && !picks.includes("cyber-arm-2") ? ["cyber-arm-2"] : []);
+    picks.push(opts[Math.floor(rng() * opts.length)]);
+  }
+  return picks;
+}

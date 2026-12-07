@@ -26,6 +26,8 @@ import { setupHTML, bindSetup } from "./ui/setupui.js";
 import { classicSetup } from "./engine/roomsetup.js";
 import { storyPageHTML, bindStory, storyCount, storyPageError } from "./ui/backstoryui.js";
 import { cleanAnswers, answersError, answerSkills, knewParent } from "./engine/backstory.js";
+import { CYBERNETICS, NINJA_CLASS, NINJA_PICKS, NINJA_CHOICES, ninjaPickError, randomNinjaPicks } from "./engine/cybernetics.js";
+import { bmItem } from "./engine/blackmarket.js";
 
 const $ = (id) => document.getElementById(id);
 const root = $("menu");
@@ -211,7 +213,7 @@ async function startNewbieRoom() {
   h.setup = classicSetup(); // the Newbie Room skips the campaign setup
   const race = pickOne(PLAYABLE_RACES);
   const c = createCharacter({
-    id: `pc-${pid.slice(0, 8)}`, name: `${pickOne(NEWBIE_NAMES)} (Newbie)`.slice(0, 32), race, className: pickOne(CLASSES), skills: newbieSkills(),
+    id: `pc-${pid.slice(0, 8)}`, name: `${pickOne(NEWBIE_NAMES)} (Newbie)`.slice(0, 32), race, ...newbieClass(), skills: newbieSkills(),
     sprite: pickOne(SPRITES), color: pickOne(ATB_SWATCHES), profile: randomProfile(race), birthday: randomBirthday(),
   });
   c.playerId = pid;
@@ -644,7 +646,9 @@ const storyMode = () => Boolean(roomSetup() && roomSetup().backstory !== "unused
 // Optional backstory, skipped: the Race was already chosen, so it isn't asked
 // again (Jason, 2026-11-30: "it asks you for your race twice").
 const skippedStory = () => roomSetup()?.backstory === "optional" && ui.wizard.mode === "classic";
-const stepList = () => (storyMode() ? STORY_STEPS : skippedStory() ? CLASSIC_STEPS.filter(([id]) => id !== "race") : CLASSIC_STEPS);
+const baseSteps = () => (storyMode() ? STORY_STEPS : skippedStory() ? CLASSIC_STEPS.filter(([id]) => id !== "race") : CLASSIC_STEPS);
+// Cyborg Ninjas pick 3 Cybernetics right after the Class (Jason, 2026-12-06; approved on public/cyborg-preview.html).
+const stepList = () => (ui.wizard?.className === NINJA_CLASS ? baseSteps().flatMap((st) => (st[0] === "class" ? [st, ["cyber", "Cybernetics"]] : [st])) : baseSteps());
 const stepId = (i = ui.wizard.step) => stepList()[i]?.[0];
 const allowedRaces = () => PLAYABLE_RACES.filter((r) => !roomSetup() || roomSetup().races.includes(r));
 // What gets sent (and checked): in story mode the name, birthday and Skills come from the answers.
@@ -756,6 +760,8 @@ function wizardHTML() {
       ${banked.length ? `<div class="class-skills"><span class="bs-sub">Your Skills so far</span><div class="class-skill-list">${banked.map((s) => `<span class="class-skill" style="--attr:${ATTRIBUTE_COLORS[skillFamily(s)]}">${escapeHtml(s)}</span>`).join("")}</div></div>` : ""}
       <div class="choice-grid">${CLASSES.map((c) => `<button type="button" class="choice ${w.className === c ? "on" : ""}" data-class="${c}">${escapeHtml(c)}<small class="choice-sub">${escapeHtml(CLASS_TEXT[c] || "")}</small></button>`).join("")}</div>
       ${w.className ? termNotesFor(CLASS_TEXT[w.className]) : ""}`;
+  } else if (id === "cyber") {
+    body = cyberStepHTML(w);
   } else if (id === "skills") {
     const left = STARTING_SKILLS - w.skills.length;
     // The count right after the heading, big and magenta; once all four are
@@ -822,6 +828,7 @@ function stepError(step = ui.wizard.step, { whole = false } = {}) {
   if (id === "name") return w.name.trim() ? null : "name";
   if (id === "race") return allowedRaces().includes(w.race) ? null : "race";
   if (id === "class") return w.className ? null : "class";
+  if (id === "cyber") return ninjaPickError(w.cybernetics) ? "cyber" : null;
   if (id === "skills") return w.skills.length === STARTING_SKILLS ? null : "skills";
   if (id === "color") return colorTaken(w.color) ? "color" : null;
   if (id === "id") return null;
@@ -1025,6 +1032,7 @@ function bind() {
   $("wColor")?.addEventListener("change", () => render());
   root.querySelectorAll("[data-race]").forEach((b) => b.addEventListener("click", () => { sound.answerPick(); w.race = b.dataset.race; render(); }));
   root.querySelectorAll("[data-class]").forEach((b) => b.addEventListener("click", () => { sound.answerPick(); w.className = b.dataset.class; render(); }));
+  root.querySelectorAll("[data-cy]").forEach((b) => b.addEventListener("click", () => { if (b.disabled) return; sound.answerPick(); toggleCyber(w, b.dataset.cy); render(); }));
   root.querySelectorAll("[data-skill]").forEach((b) => b.addEventListener("click", () => {
     const s = b.dataset.skill;
     const i = w.skills.indexOf(s);
@@ -1072,8 +1080,8 @@ function bind() {
       if (storyMode()) {
         storyProfile(w);
         try { sessionStorage.setItem("vector.startCards", "1"); sessionStorage.setItem("vector.tutorial", "1"); } catch { /* storage blocked */ }
-        ui.guest.create({ race: w.race, className: w.className, sprite: w.sprite, color: w.color, profile: w.profile, answers: { ...w.answers, lostAge: w.lostNever ? null : w.answers.lostAge } });
-      } else ui.guest.create({ name: w.name.trim(), race: w.race, className: w.className, skills: [...w.skills], sprite: w.sprite, color: w.color, profile: w.profile || randomProfile(w.race), birthday: cleanBirthday(w.birthday) });
+        ui.guest.create({ race: w.race, className: w.className, ...cyberChoice(w), sprite: w.sprite, color: w.color, profile: w.profile, answers: { ...w.answers, lostAge: w.lostNever ? null : w.answers.lostAge } });
+      } else ui.guest.create({ name: w.name.trim(), race: w.race, className: w.className, ...cyberChoice(w), skills: [...w.skills], sprite: w.sprite, color: w.color, profile: w.profile || randomProfile(w.race), birthday: cleanBirthday(w.birthday) });
     } else if (what === "load") {
       pickCharacterFile().then((result) => {
         if (!result) return;
@@ -1189,3 +1197,33 @@ else if (savedJoin()) {
 else startIntro(() => go("title"));
 startAttributeTinting();
 bindTerms(); // tap-to-read terms (Karma, Ghost Eyes) in character creation
+
+// ---------------------------------------------------------------- Cyborg Ninja: the Cybernetics step ---
+// Jason (2026-12-06): pick 3, any but Ghost Eyes, and "the player cannot see the price in Yomi".
+const cyberName = (id) => (id === "cyber-arm-2" ? "Second Cybernetic Arm" : CYBERNETICS[id].name);
+const cyberText = (id) => String(bmItem(id)?.text || "").replace(/\s*Permanent\.\s*$/, "").replace(/\s*Not compatible with [^.]*\./g, "").replace(/^A second arm to go with yours/, "A second arm to go with the first");
+function cyberBlockedPick(w, id) {
+  const picks = w.cybernetics || [];
+  if (picks.includes(id)) return false;
+  if (picks.length >= NINJA_PICKS) return true;
+  return id === "cyber-arm-2" && !picks.includes("cyber-arm");
+}
+function toggleCyber(w, id) {
+  const picks = w.cybernetics || [];
+  if (picks.includes(id)) w.cybernetics = picks.filter((p) => p !== id && !(id === "cyber-arm" && p === "cyber-arm-2"));
+  else if (!cyberBlockedPick(w, id)) w.cybernetics = [...picks, id];
+}
+const cyberChoice = (w) => (w.className === NINJA_CLASS ? { cybernetics: [...(w.cybernetics || [])] } : {});
+function cyberStepHTML(w) {
+  const picks = w.cybernetics || [];
+  const left = NINJA_PICKS - picks.length;
+  const count = `<span class="skill-count" aria-live="polite">${picks.length}/${NINJA_PICKS}</span>${left ? "" : `<button class="menu-btn primary skill-next" data-wiz="next" type="button">Next</button>`}`;
+  return `<div class="skill-head"><h1>Choose ${NINJA_PICKS} Cybernetics</h1>${count}</div>
+    <p class="fine">Part machine. These are built into you, and they're yours for good.</p>
+    <div class="choice-grid cy-grid">${NINJA_CHOICES.map((id) => `<button type="button" class="choice ${picks.includes(id) ? "on" : ""}" data-cy="${id}" ${cyberBlockedPick(w, id) ? "disabled" : ""}>${escapeHtml(cyberName(id))}<small class="choice-sub">${escapeHtml(cyberText(id))}</small></button>`).join("")}</div>`;
+}
+// The Newbie Room's quick character: a random Class (a Cyborg Ninja gets 3 random Cybernetics).
+function newbieClass() {
+  const className = pickOne(CLASSES);
+  return className === NINJA_CLASS ? { className, cybernetics: randomNinjaPicks() } : { className };
+}

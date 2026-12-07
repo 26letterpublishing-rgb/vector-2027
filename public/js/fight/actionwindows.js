@@ -29,7 +29,7 @@ export function openAttackPrompt(unitId) {
   const strMult = 1 + 0.1 * attributeRating(c, "STR") * (attributeRating(c, "STR") - 1);
   const phase = combat.effectivePhase(target);
   const dodgeMod = (CONFIG.dodgeModifierByPhase[phase] ?? 0) + (combat.sprinting(target, phase) ? SPRINT.dodge : 0) + combat.guardShift(target, phase); // Sprint: +2 while running
-  const core = corePenalty(c) ? ` − Core ${corePenalty(c)}` : "";
+  const core = corePenalty(c) ? ` ${corePenalty(c) > 0 ? "−" : "+"} Core ${Math.abs(corePenalty(c))}` : "";
   // High ground: +1 To-Hit per level above the target (Jason, 2026-11-28).
   const high = combat.heightAdvantage(unit, target);
   const strike = { panel: strikePanelHTML(c), pick: {} };

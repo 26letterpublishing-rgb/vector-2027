@@ -3,6 +3,7 @@
 import { CONFIG, ACTIONS, ATTRIBUTES, ALL_SKILLS, GUN_RULES, WEAPONS, MINI_RULES } from "./config.js";
 import { dicePoolForRating, largestDie, ratingForDice } from "./dice.js";
 import { platingThreshold, reflexFactor, legsFactor, lungsExertion, painEditor } from "./cybernetics.js";
+import { hasHurtMeMore } from "./ninja.js";
 
 // ---------- Characters ----------------------------------------------------
 
@@ -106,8 +107,10 @@ export function carrySpeedMod(character) {
 export function coreMarksLost(character) {
   return Math.max(0, CONFIG.coreMarks - character.hp.core);
 }
-// Pain Editor (Cybernetic): no Core penalty.
+// Pain Editor (Cybernetic): no Core penalty. Hurt Me More (Cyborg Ninja): each lost ✕ is +1 instead (a negative
+// penalty), and Resilience doesn't shrink it*.
 export function corePenalty(character) {
+  if (hasHurtMeMore(character)) return -coreMarksLost(character);
   if (painEditor(character)) return 0;
   return Math.max(0, coreMarksLost(character) - skillLevel(character, "Resilience"));
 }
@@ -440,12 +443,12 @@ export function computeDamage({ raw, strRating, critical, targetPhase, attr = "S
   const plain = raw * str * others.reduce((p, m) => p * m, 1);
   const exact = amp === 1 ? plain : raw * str * amp * others.reduce((p, m) => p * (m > 1 ? m * amp : m), 1);
   const full = Math.floor(capDamage(exact) + 1e-9);
-  const applied = core > 0 ? Math.max(0, full - core) : full;
+  const applied = core ? Math.max(0, full - core) : full;
   // Before the Amp (for the damage show's AMPLIFIED moment).
   const preAmp = Math.floor(capDamage(plain) + 1e-9);
   return {
     raw, str, attr, crit, extra, phase, blast, halved: halve, exact, applied, capped: !(exact <= MAX_DAMAGE),
-    ...(core > 0 ? { core, preCore: full } : {}),
+    ...(core ? { core, preCore: full } : {}),
     ...(share !== 1 ? { share, shareName } : {}),
     ...(electric !== 1 ? { electric } : {}),
     ...(stim !== 1 ? { stim, stimName } : {}),

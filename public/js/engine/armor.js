@@ -20,7 +20,7 @@
 // system comes later).
 
 export const ARMOR_SLOTS = ["chest", "arms", "legs", "head"];
-export const SLOT_NAMES = { chest: "Chest", arms: "Arms", legs: "Legs", head: "Head" };
+export const SLOT_NAMES = { chest: "Chest", arms: "Arms", legs: "Legs", head: "Head", skin: "Natural Square Armor" };
 
 // "5S 1T 3T 7S" → [{ shape: "shell", threshold: 5 }, { shape: "shield", threshold: 1 }, …]
 export function parseArmor(text) {
@@ -51,6 +51,8 @@ export function armorTrack(worn = {}) {
     ...limbs.filter((p) => p.shape === "shield").sort(strongest),
     ...limbs.filter((p) => p.shape === "shell").sort(strongest),
     ...tag("head"),
+    // Natural Square Armor (Cyborg Ninja): last, under everything worn.
+    ...tag("skin"),
   ];
 }
 

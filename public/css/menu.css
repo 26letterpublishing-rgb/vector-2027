@@ -576,3 +576,6 @@ body.reduced .bs-all:not([open]) summary .bs-all-text { animation: none; }
 @keyframes useIn { from { transform: translateX(120%); opacity: 0; } }
 @keyframes useOut { to { transform: translateX(120%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .use-card, .use-card.out { animation: none; } }
+
+/* Cyborg Ninja: the Cybernetics step (Jason, 2026-12-06). */
+.cy-grid .choice:disabled { opacity: .35; cursor: not-allowed; }

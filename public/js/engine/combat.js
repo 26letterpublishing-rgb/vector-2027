@@ -22,6 +22,7 @@ import { parseArmor } from "./armor.js";
 import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, luckSnowball, clampShowstopper, earlyDecisionPhases, clampStrike, strikeEffects, isPlainStrike } from "./abilities.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { armAmp, cyberCount, targetingEye, CYBER_RULES } from "./cybernetics.js";
+import { NINJA_RULES, BLADED, hasHiddenHolsters, hasHeatVision, hasBladeDeflect, isBullet, mendSkin, coreSigned } from "./ninja.js";
 import { useItem, usable, useRule, useKey, fightPhases, loseRating, doseCosts, STIM_SECONDS, OVERCLOCK, REDLINE, SECOND_WIND_PER_EXERTION } from "./itemuse.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
 import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear, lineOfSight, heightOf, neighbors } from "./terrain.js";
@@ -250,7 +251,7 @@ export class Combat {
     const sight = lineOfSight(this.board, attacker.pos, target.pos, w?.throughWalls ? { ...opened, throughWalls: true } : opened);
     // Smoke Grenade: no line of sight through (or into) its hexes.
     const smoke = (this.state.smoke || []).filter((c) => c.until > this.state.time);
-    if (sight.clear && smoke.length && attacker.pos && target.pos) {
+    if (sight.clear && smoke.length && attacker.pos && target.pos && !hasHeatVision(attacker.character)) { // Heat Vision (Cyborg Ninja) sees through smoke
       const path = straightHexes(this.board, attacker.pos, target.pos);
       if (path.some((h) => smoke.some((c) => c.hexes.some((x) => sameHex(x, h))))) return { clear: false, reason: "smoke", hex: null };
     }
@@ -835,6 +836,8 @@ export class Combat {
     s.loose = [];
     s.mines = []; // Black Market weapons: Widowmaker Mines
     s.freeze = null; // Counterattack's time freeze
+    // Cyborg Ninja: Blade Deflect starts at +8, Natural Square Armor is whole again.
+    for (const unit of s.units) { delete unit.deflect; mendSkin(unit.character); }
     // A Spear thrown last fight is back with its owner.
     for (const unit of s.units) for (const i of unit.character.items || []) delete i.thrown;
     s.pending = null;
@@ -1041,6 +1044,8 @@ export class Combat {
     s.loose = [];
     s.mines = []; // Black Market weapons: Widowmaker Mines
     s.freeze = null;
+    // Cyborg Ninja: Blade Deflect starts at +8, Natural Square Armor is whole again.
+    for (const unit of s.units) { delete unit.deflect; mendSkin(unit.character); }
     // A Spear thrown last fight is back with its owner.
     for (const unit of s.units) for (const i of unit.character.items || []) delete i.thrown;
     s.pending = null;
@@ -1135,7 +1140,8 @@ export class Combat {
       + (this.guns(target || { character: {} }).some((g) => g.drawn && g.weapon.heldDefense) ? 2 : 0) + (p?.targetPhase === "recovery" ? WEAPONS[target?.action?.weapon]?.recoveryDodge || 0 : 0)
       + this.stimRollMod(target, p?.defense)
       + this.overwatchMod(target) // Drone Shepherd (engine/drones.js): Overwatch
-      + BM.bmDefense(this, p); // Black Market weapons: Deflect
+      + BM.bmDefense(this, p) // Black Market weapons: Deflect
+      + this.bladeDeflect(p); // Cyborg Ninja: Blade Deflect
   }
 
   // The stopwatch-phase part of a defense roll. Guarding (Guard Up) is all
@@ -1377,6 +1383,7 @@ export class Combat {
         unit.atb = CONFIG.atbThreshold;
         this.state.queue.push(unit.id);
         this.log(`${unit.character.name}: Decision 100%.`, { kind: "ready", unitId: unit.id });
+        if (hasBladeDeflect(unit.character)) unit.deflect = Math.min(NINJA_RULES.deflectMax, (unit.deflect ?? NINJA_RULES.deflectMax) + 1);
       } else if (unit.phase === "preparation") {
         // Fire Gun / Fire Rocket / Katana with Draw: in hand once Preparation ends.
         if (["fire", "rocket", "slash", "breach"].includes(unit.action.id) && unit.action.draw) this.drawGun(unit, unit.action.gunUid);
@@ -2406,7 +2413,7 @@ export class Combat {
           const dice = rollingDice(unit.character, "REA").map((s) => 1 + Math.floor(this.rng() * s)).sort((x, y) => y - x);
           const total = Math.max(0, (dice[0] || 0) + (dice[1] || 0) + skillForRolls(unit.character, "Awareness") - corePenalty(unit.character));
           const need = g.sticky.check;
-          this.log(`${unit.character.name} tries to pull the Sticky Bomb off: REA ${dice.join("+")} keep 2 + Awareness ${skillForRolls(unit.character, "Awareness")}${gearSkillNames(unit.character, "Awareness") ? ` (${gearSkillNames(unit.character, "Awareness")})` : ""}${corePenalty(unit.character) ? ` − Core ${corePenalty(unit.character)}` : ""} = ${total} vs ${need}`, { kind: "roll", unitId });
+          this.log(`${unit.character.name} tries to pull the Sticky Bomb off: REA ${dice.join("+")} keep 2 + Awareness ${skillForRolls(unit.character, "Awareness")}${gearSkillNames(unit.character, "Awareness") ? ` (${gearSkillNames(unit.character, "Awareness")})` : ""}${corePenalty(unit.character) ? ` · Core ${coreSigned(corePenalty(unit.character))}` : ""} = ${total} vs ${need}`, { kind: "roll", unitId });
           if (total < need) {
             const t = recoveryOnlyTiming(g.sticky.pullSeconds, "Pull it off (failed)");
             unit.action = { id: "pull-fail", timing: phaseSeconds(t), detail: t };
@@ -3118,7 +3125,19 @@ export class Combat {
     const pf = this.profileOf(p);
     // Flashbang: −4 To-Hit for 5 s.
     const flashed = ((this.unit(p.attackerId)?.flashUntil || 0) > this.state.time ? GRENADES.flashbang.flash.toHit : 0) + (this.unit(p.attackerId)?.cursed || 0) + (this.unit(p.attackerId)?.action?.frozenToHit || 0);
-    return checkTotal({ results, skill: skillLevel(A, pf.skill), modifier: pf.modifier + flashed + this.stimRollMod(this.unit(p.attackerId), p.attack) + this.eyeBonus(p) + (p.distract || 0) + this.hunterBonus(p) /* Drone Shepherd: Distractions, Hunter-Killer */, corePenalty: this.rollPenalty(A, p.attack) });
+    return checkTotal({ results, skill: skillLevel(A, pf.skill), modifier: pf.modifier + flashed + this.stimRollMod(this.unit(p.attackerId), p.attack) + this.eyeBonus(p) + (p.distract || 0) + this.hunterBonus(p) /* Drone Shepherd: Distractions, Hunter-Killer */ + this.heatBonus(A, pf), corePenalty: this.rollPenalty(A, p.attack) });
+  }
+  // Heat Vision (Cyborg Ninja): +2 To-Hit with firearms.
+  heatBonus(c, pf) {
+    return hasHeatVision(c) && isBullet(pf) ? NINJA_RULES.heatToHit : 0;
+  }
+  // Blade Deflect (Cyborg Ninja): with a bladed melee weapon in hand, +8 Dodge against bullets; it drops to +0
+  // after a successful Dodge against one and climbs +1 per Decision fill. Each fight starts at +8.
+  bladeDeflect(p = this.state.pending) {
+    const target = this.unit(p?.targetId);
+    if (!target?.character || !hasBladeDeflect(target.character) || !isBullet(p?.profile)) return 0;
+    if (!this.guns(target).some((g) => g.drawn && BLADED.has(g.item.weapon))) return 0;
+    return target.deflect ?? NINJA_RULES.deflectMax;
   }
   // Cybernetic Arms: Amp on every attack that uses the STR multiplier and
   // doesn't shoot a bullet (Jason, 2026-12-06). Not a Mech's weapons*.
@@ -3240,7 +3259,7 @@ export class Combat {
       if (this.brutalRoll(p)) rules.push("Brutal Dice: your damage dice explode and fuse, and a fused pair counts double (5+5 → 20).");
       const core = this.rollPenalty(A, p.attack);
       rules.push("The game applies the damage multipliers after you enter your total.");
-      if (core) rules.push(`Then it takes your Core penalty (−${core}) off the final damage.`);
+      if (core) rules.push(core > 0 ? `Then it takes your Core penalty (−${core}) off the final damage.` : `Then it adds Hurt Me More (+${-core}) to the final damage.`);
       return { dice, rules, mods, sum: 0, damage: true };
     }
     const LABEL = { GUN: pf.name, BLADE: pf.name, ADV: pf.kind === "punch" ? "Punch" : "Advantage", AIM: "Aim", TWO: "Two hands", ONE: "One hand", RNG: "Range", HIGH: "High ground", BURST: "3-round burst", PRONE: "Prone target", BRACE: "Bracing", POINT: "Point blank", SAME: "Same hex", BOTH: "Both barrels", TRIPOD: "Tripod", FAN: "Fan the hammer", SKILL: "Missing Skill", WEAK: "Too weak for it", WALK: "Walking fire", BANK: "Bank shot", DUEL: "Duel", TAG: "Tagged", NOON: "High noon", SPREAD: "Spread", CLOSE: "Range", DASH: "Dash" };
@@ -3256,8 +3275,10 @@ export class Combat {
       if (flash) mods.push(["Flashbang", flash]);
       if (unit?.action?.frozenToHit) mods.push(["Time frozen", unit.action.frozenToHit]);
       if (unit?.cursed) mods.push(["Curse", unit.cursed]);
+      const heat = this.heatBonus(A, pf);
+      if (heat) mods.push(["Heat Vision", heat]);
       const core = this.rollPenalty(A, p.attack);
-      if (core) mods.push(["Core penalty", -core]);
+      if (core) mods.push([core > 0 ? "Core penalty" : "Hurt Me More", -core]);
     } else if (p.step === "defense-roll") {
       const def = this.defenseOf(p);
       if (this.dropsHighDie(this.unit(p.targetId), p.targetPhase)) rules.push("Caught in Recovery: set your highest die aside first.");
@@ -3273,10 +3294,12 @@ export class Combat {
       if (guard) mods.push(["Guard Up", guard]);
       if (sprint) mods.push(["Sprint", sprint]);
       if (prone) mods.push(["Prone", prone]);
-      const other = this.dodgeModifier(p) - phase - sprint - prone - guard;
+      const deflect = this.bladeDeflect(p);
+      if (deflect) mods.push(["Blade Deflect", deflect]);
+      const other = this.dodgeModifier(p) - phase - sprint - prone - guard - deflect;
       if (other) mods.push(["Other", other]);
       const core = this.rollPenalty(T, p.defense);
-      if (core) mods.push(["Core penalty", -core]);
+      if (core) mods.push([core > 0 ? "Core penalty" : "Hurt Me More", -core]);
     }
     return { dice, rules, mods, sum: mods.reduce((s, [, v]) => s + v, 0), damage: false };
   }
@@ -3429,7 +3452,7 @@ export class Combat {
     const pool = (c, key, extra) => `${key} ${diceText(rollingDice(c, key))}${extra ? ` + ${extra}d12 Exertion` : ""}`;
     // "keep 2" only once a roll has 3 or more dice: players don't learn it until it matters (Jason, 2026-12-04)
     const k2 = (c, key, extra) => (rollingDice(c, key).length + (extra || 0) >= 3 ? " · keep 2" : "");
-    const core = (c, part) => (!corePenalty(c) ? "" : part?.negateCore ? ` · Core −${corePenalty(c)} ignored (Exertion)` : ` · Core −${corePenalty(c)}`);
+    const core = (c, part) => (!corePenalty(c) ? "" : part?.negateCore ? ` · Core −${corePenalty(c)} ignored (Exertion)` : ` · Core ${coreSigned(corePenalty(c))}`);
     const pf = this.profileOf(p);
     if (p.step === "attack-roll" || p.step === "attack-exertion") {
       if (pf.mech) {
@@ -3746,6 +3769,7 @@ export class Combat {
       if (outcome.winner === "defender") {
         this.emit({ type: "missed", attackerId: A.id, targetId: T.id, kind: pf.kind });
         BM.bmMissed(this, attacker, target, pf); // Black Market weapons: Flow resets
+        if (this.bladeDeflect(p)) { target.deflect = 0; this.log(`${T.name}'s blade turns the bullet aside. Blade Deflect drops to +0.`, { kind: "action", unitId: target.id }); }
         const cfw = pf.kind === "gun" ? WEAPONS[pf.weapon] : null;
         if (outcome.criticalFailure && cfw?.critFailFire) this.setOnFire(attacker, cfw.critFailFire, attacker.id);
         // Pyroclastic Katana / Ricochet Special: a critical fail hits you for the full damage.
@@ -4018,7 +4042,8 @@ export class Combat {
   // hands and on their shoulders, and weapons carried outside a holster (a
   // Katana's sheath, a bag). Not hip holsters, armor, Karma or other items.
   lootable(body) {
-    return this.guns(body).filter((g) => !g.launcher && (g.drawn || LOOT_RULES.slots.includes(g.holster)));
+    // Hidden Holsters (Cyborg Ninja): nothing holstered can be found.
+    return this.guns(body).filter((g) => !g.launcher && (g.drawn || (!hasHiddenHolsters(body.character) && LOOT_RULES.slots.includes(g.holster))));
   }
   lootBody(unit, bodyId) {
     const body = this.unit(bodyId);
@@ -4356,7 +4381,7 @@ export class Combat {
     this.log(`${A.name} → ${T.name} ${damage.applied.toLocaleString()} dmg${label ? ` (${label})` : ""}`, {
       kind: critical ? "crit" : "hit", unitId: A.id,
       detail: [
-        `${pf.kind === "punch" ? "STR" : "DMG"} ${results.join("+")}=${raw} ${mult} = ${fmt(damage.exact, 2)}${damage.core ? ` → ${damage.preCore} CORE −${damage.core}` : ""} → ${damage.applied}`,
+        `${pf.kind === "punch" ? "STR" : "DMG"} ${results.join("+")}=${raw} ${mult} = ${fmt(damage.exact, 2)}${damage.core ? ` → ${damage.preCore} CORE ${coreSigned(damage.core)}` : ""} → ${damage.applied}`,
         ...(armorLine ? [armorLine] : []),
         `vs T${threshold ?? 1}: broke ${applied.stabilityLost} ○ ${applied.coreLost} ✕${applied.excessIgnored ? ", excess ignored" : ""} · ${T.hp.stability}○ ${T.hp.core}✕ left`,
       ],
@@ -4925,7 +4950,7 @@ function rollMath(attr, skill, results, check, extras, coreNegated = false) {
   if (check.discarded.length) parts.push(`,DROP=${check.discarded.join("")}`);
   parts.push(`~Ttwo=${check.kept.join("+") || "0"}`);
   const mods = [`${skill}=${check.skill}`, ...Object.entries(extras).map(([k, v]) => `${k}=${signed(v)}`)];
-  if (check.corePenalty) mods.push(`CORE=-${check.corePenalty}`);
+  if (check.corePenalty) mods.push(`CORE=${check.corePenalty > 0 ? "-" : "+"}${Math.abs(check.corePenalty)}`);
   else if (coreNegated) mods.push("CORE=0(EXR)");
   return `${parts.join("")},${mods.join(",")} → ${check.total}${check.emptied ? " (no dice left)" : ""}`;
 }

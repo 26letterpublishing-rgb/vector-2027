@@ -5185,7 +5185,21 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
   bullets." So: balls by Melee Level (Level 2 = 1 ball, 3 = 2, 4 = 4, doubling); with a bladed melee weapon in hand,
   +8 on Dodge against bullets; a successful Dodge against a bullet drops it to +0; each time the Decision meter fills
   it climbs +1, up to +8. It starts each fight at +8 (Jason confirmed).
-- Nothing built yet: a preview of the pick screen comes first (public/cyborg-preview.html).
+- Built (Jason: "#ready? if so add the core x rules and cyborg ninjas"; the pick screen as on
+  public/cyborg-preview.html):
+  - Creation: a "Cybernetics" step right after Class, only for a Cyborg Ninja (classic and story creation). The GM's
+    computer checks the 3 picks and installs them (engine/cybernetics.js ninjaPickError / installStartingCybernetics).
+    *The Newbie Room and Level Up Endless give a random Cyborg Ninja 3 random picks. *Cards hide "Not compatible
+    with Ghost Eyes" (not relevant to a Ninja).
+  - Abilities: CYBORG_NINJA in engine/classabilities.js; fight effects in engine/ninja.js. `cyber` (a Cybernetic
+    needed first) and `noBonus` (no +4 Class bonus) are new Ability fields. *Fixed-ball Abilities never fade.
+  - *Natural Square Armor takes the usual Class balls (+4, doubling with Resilience); Jason gave none.
+  - *Heat Vision's +2 and Blade Deflect count "bullets" as gun shots (not rockets, grenades or a Mech's guns).
+  - *Bladed melee weapons: Katana, Knife, Nodachi, Spear, Chainsaw, Twin Daggers, Pyroclastic Katana, Machete, Hum
+    Blade (not the hammers, maul, staff, whip or riot shield).
+  - *Natural Square Armor shows on the ring after worn armor and is whole again at the start of every fight.
+  - *Hidden Holsters: looting a downed Ninja finds only what's in their hands.
+  - The Pain Editor's card now reads "Lost Core no longer lowers your rolls" (Core hits every roll now).
 
 ## 2026-12-06: Core affects every dice roll, damage included
 - Jason: "Right now Core only affects to-hit and dodge? that's not right. its supposed to affect all dice rolls.

@@ -253,7 +253,7 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
         ${exMax ? `<div class="track-label"><span>Exertion</span><span>${c.exertion.current} of ${exMax} · +d12 to a roll</span></div><div class="ex-track">${Array.from({ length: exMax }, (_, i) => `<span class="${i >= c.exertion.current ? "lost" : ""}"></span>`).join("")}</div>` : ""}
         <div class="stats">
           ${vital("Threshold", threshold == null ? "1" : threshold, "damage per mark")}
-          ${vital("Core penalty", corePenalty(c) ? `−${corePenalty(c)}` : "none", "to every roll")}
+          ${vital(corePenalty(c) < 0 ? "Hurt Me More" : "Core penalty", corePenalty(c) ? `${corePenalty(c) > 0 ? "−" : "+"}${Math.abs(corePenalty(c))}` : "none", "to every roll")}
           ${vital("Decision fill", `${fmt(decisionFillSeconds(c))} s`, "time to act again")}
           ${vital("Command Window", `${commandWindowSeconds(c)} s`, "time to choose")}
           ${vital("Move Speed", moveSpeed(c), `${fmt(travelSeconds(c, 1), 2)} s per hex`)}

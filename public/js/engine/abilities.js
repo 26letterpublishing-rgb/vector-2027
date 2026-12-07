@@ -750,20 +750,20 @@ export const MID_OPENS = { class: 4, race: 2 }; // owned Abilities of that pool
 export const CLASS_ABILITIES = { ...REAL_CLASS_ABILITIES };
 export const RACE_ABILITIES = {};
 // The +4 formula (Jason, 2026-12-05): Class bonus + balls from one Skill or Attribute, doubling as it rises.
-export function formulaBalls(character, from) {
+export function formulaBalls(character, from, noBonus = false) {
   if (!from) return CLASS_BONUS;
   const level = from.skill ? skillLevel(character || {}, from.skill) : character?.attributes ? attributeRating(character, from.rating) : 0;
   const steps = level - from.start;
-  return CLASS_BONUS + (steps < 0 ? 0 : 2 ** Math.min(4, steps));
+  return (noBonus ? 0 : CLASS_BONUS) + (steps < 0 ? 0 : 2 ** Math.min(4, steps));
 }
 // Commons halve once the Mid-game tier opens (Jason, 2026-11-30: weaker
 // ones "loose balls after 8 so that they become more rare later on"; timed
 // by the Mid-game unlock, not the Milestone count; only Common). Class 4 -> 2,
 // Race 2 -> 1; never below 1.
 export function heritageBalls(e, character = null) {
-  if (e.from) return formulaBalls(character, e.from);
+  if (e.from) return formulaBalls(character, e.from, e.noBonus);
   const base = e.balls ?? TIER_BALLS[e.pool]?.[e.tier || "common"] ?? 1;
-  const faded = (e.tier || "common") === "common" && character && ownedFromPool(character, e.pool) >= MID_OPENS[e.pool];
+  const faded = e.balls == null && (e.tier || "common") === "common" && character && ownedFromPool(character, e.pool) >= MID_OPENS[e.pool]; // fixed balls (Cyborg Ninja) never fade
   return faded ? Math.max(1, Math.floor(base / 2)) : base;
 }
 
@@ -823,7 +823,8 @@ export const heritageOpen = (character, e) => (e.tier !== "mid" || ownedFromPool
   && [].concat(e.needs || []).every((id) => ownsAbility(character, id))
   && Object.entries(e.rating || {}).every(([a, r]) => attributeRating(character, a) >= r)
   && Object.entries(e.skills || {}).every(([k, r]) => skillLevel(character, k) >= r)
-  && (!e.ownClass || ownedFromPool(character, e.pool) >= e.ownClass);
+  && (!e.ownClass || ownedFromPool(character, e.pool) >= e.ownClass)
+  && (!e.cyber || e.cyber.some((id) => cyberCount(character, id) > 0)); // Cyborg Ninja: a Cybernetic installed first
 
 // ---------- Ghost Eyes Abilities (Jason, 2026-12-06) ----------
 // Anyone with Ghost Eyes installed draws them; the high-Null ones join once Null is high enough.

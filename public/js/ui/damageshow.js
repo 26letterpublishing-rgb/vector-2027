@@ -75,7 +75,7 @@ export function damagePlan({ amount, before, after, critical = false, raw, multi
   amount = Number.isFinite(amount) ? amount : 0;
   // Core penalty (Jason, 2026-12-06: "applied last"): the slams build to the damage before Core (top),
   // then a "−3 Core" chip lands and the number drops to the final damage.
-  const top = core?.value > 0 && Number.isFinite(core.before) && core.before > 0 ? core.before : amount;
+  const top = core?.value && Number.isFinite(core.before) && core.before > 0 ? core.before : amount;
   const magnitude = fury(amount);                            // 0 .. 7 (capped)
   const marks = [];
   for (let i = before.stability - 1; i >= after.stability; i -= 1) marks.push({ type: "S", index: i });
@@ -330,7 +330,7 @@ export class DamageShow {
     if (box) {
       const chip = document.createElement("span");
       chip.className = "dmg-mult key-core";
-      chip.innerHTML = `<b>−${fmtNumber(cp.value)}</b> Core`;
+      chip.innerHTML = cp.value > 0 ? `<b>−${fmtNumber(cp.value)}</b> Core` : `<b>+${fmtNumber(-cp.value)}</b> Hurt Me More`;
       box.appendChild(chip);
     }
     this.stageEl?.classList.remove("thump", "pump");

@@ -10,6 +10,7 @@
 // will show it as a gumball machine).
 import { ATTRIBUTES, ALL_SKILLS, ATTRIBUTE_NAMES } from "../engine/config.js";
 import { PLAYABLE_RACES, CLASSES, STARTING_SKILLS, createCharacter } from "../engine/creation.js";
+import { NINJA_CLASS, randomNinjaPicks } from "../engine/cybernetics.js";
 import { attributeOptions, skillOption, buy } from "../engine/advancement.js";
 import { attributeRating, skillLevel } from "../engine/rules.js";
 import { lottery, drawWithLocks, applyMilestoneMarks, abilityInfo, TIER_WORD, wellRoundedXp } from "../engine/abilities.js";
@@ -26,7 +27,8 @@ export function newEndless() {
     const s = pick(ALL_SKILLS);
     if (!skills.includes(s)) skills.push(s);
   }
-  const c = createCharacter({ id: "endless", name: pick(NAMES), race: pick(PLAYABLE_RACES), className: pick(CLASSES), skills });
+  const className = pick(CLASSES);
+  const c = createCharacter({ id: "endless", name: pick(NAMES), race: pick(PLAYABLE_RACES), className, skills, ...(className === NINJA_CLASS ? { cybernetics: randomNinjaPicks() } : {}) });
   delete c.holdLocked; // Hold waits for a Milestone only in a campaign
   // Placeholder Class and Race pools (Jason, 2026-11-30), switchable here.
   c.testPools = true;
