@@ -5428,3 +5428,33 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
   Technology 3 now, not Triangulate). Signal Jam is in the Sheet only: not built in the game yet.
 - Both Sheet tabs still have 25 Abilities. *Left alone: False Trail, Hard to Read, Lost in a Crowd, Flash Crowd
   (hiding from being read: chaos), Network Discount (neither), and the Signal Hunter's reading-people Abilities.
+
+## 2026-12-07: Jason's Signal Hunter handoff notes: ideas added, removal candidates marked (Sheet only)
+- Jason pasted his earlier Signal Hunter handoff notes, then: "add them all, respecting the logic of classes. mark
+  abilities that are candidates for removal. id like 25 abilities per class."
+- Notes already settled: Network chain detection was the Chaos Engineer's Outcome Foresight (now Signal Hunter);
+  every Skill named (Psychology, Deceive, Composure, Intimidate...) exists in the game.
+- Signal Hunter tab, new rows 31-34 (*numbers mine):
+  - Provenance · Roleplay · Investigate from 2 · needs Investigate 2. Once per scene, study an object: where it was
+    made, roughly where it's been, one fact about the last person who held it; never what the Network wanted it for.
+  - *Background Check (Jason's "resume lookup") · In between · Computers from 3 · needs Computers 3, Deep Profile.
+    Once per person: work history (where, for whom, how long) plus exact Attributes and Skills (Jason: DECIDED).
+  - Plate Reader · Roleplay · Technology from 2 · needs Technology 2, Triangulate. Vehicles and people (everyone
+    carries a phone: DECIDED): where they've been in the last day and where they're headed; a dead battery, burner,
+    jamming or a Ghostwalker breaks the trail; manual cars are harder.
+  - Replay · Roleplay · Technology from 3 · needs Technology 3, Signal Map. Camera footage up to *24 hours back;
+    some corporate ground refuses.
+- Drone Shepherd tab, row 31: Wireless Takeover (idea E: Drone Shepherd, as the notes leaned) · In between · INT ·
+  Technology from 3 · needs Relay Chain, Technology 3 · Mid. *Once per scene, control one nearby device for 1 min
+  (10 s in a fight); a mech needs INT + Technology vs its pilot's, then stops 10 s or makes one Move. Not traffic
+  lights (those are the Chaos Engineer's).
+- *Text fixes from the notes: Talk Them Through now says "give an ally 1 Poise point"; Full Picture says "every
+  enemy's Decision meter and what's left of each layer: Armor, Stability and Core" (Vector has no HP).
+- *Candidates for removal (new "Candidate for removal" column), to reach 25:
+  - Signal Hunter (29 → 25): Tells (overlaps Cold Read), Regulars (overlaps Face in the Crowd, Footprints), Hard
+    Questions (overlaps Weak Point), Predictive Model (balance: a guaranteed miss every fight). *Kept the Poise
+    Abilities (Composed, Talk Them Through, Nerve Read) because Jason asked for them on 2026-12-06.
+  - Drone Shepherd (27 → 25): Birds Aren't Real (overlaps Chameleon Shell and Hush Rotors), Flight Recorder
+    (overlaps Eye in the Sky and Replay). Both are built in the game; nothing removed there yet.
+- Chaos Engineer and Black Courier are at 25 already. Cyborg Ninja has 5 and Ghostwalker 16 (Ghost Eyes): short of 25.
+- Not added: the notes' "other ideas" (Off the Model, Dead Reckoning, Pattern Break, Borrowed Face), unreviewed.
