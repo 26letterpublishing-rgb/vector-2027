@@ -5661,3 +5661,13 @@ Jason: "map objects placeable while adding walls. super simple interface"; appro
   - *Only a critical To-Hit hits. The damage is the plain dice, with no multipliers at all (no Attribute, phase,
     critical ×2 or Amp).
   - *No Called Shots on Mechs.
+
+## 2026-12-07: Race starting Abilities (Jason; not built)
+Each playable Race has one starting Ability, which every character of that Race has from creation:
+- **Draco Prime:** "Players can shapeshift to look like other characters. allow them to change their character icons at
+  any time."
+- **Nordic Flaxen:** "double stability and core thresholds."
+- **Grey:** "reduce INT PER REA and WIL dice costs by 1. Reduce Core Threshold by half."
+- **Human:** "Start with 20 experience."
+How this fits the code: today one Threshold (HTH Rating × its largest die) covers both Stability and Core marks.
+Attribute dice cost 4 XP to add a d4, then 6/8/10 to grow it. New characters start with 0 XP.
