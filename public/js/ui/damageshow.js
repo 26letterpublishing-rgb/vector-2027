@@ -71,11 +71,11 @@ export function quakeSize(amount) {
 // Pure timing plan for one damage event (exported for tests).
 // event.raw and event.multipliers are optional: without them the show is the
 // original single slam of the final number.
-export function damagePlan({ amount, before, after, critical = false, raw, multipliers, armor = null, amp = null, core = null }, { reduced = false } = {}) {
+export function damagePlan({ amount, before, after, critical = false, raw, multipliers, armor = null, amp = null, core = null, bonus = null }, { reduced = false } = {}) {
   amount = Number.isFinite(amount) ? amount : 0;
   // Core penalty (Jason, 2026-12-06: "applied last"): the slams build to the damage before Core (top),
   // then a "−3 Core" chip lands and the number drops to the final damage.
-  const top = core?.value && Number.isFinite(core.before) && core.before > 0 ? core.before : amount;
+  const top = core?.value > 0 && Number.isFinite(core.before) && core.before > 0 ? core.before : amount;
   const magnitude = fury(amount);                            // 0 .. 7 (capped)
   const marks = [];
   for (let i = before.stability - 1; i >= after.stability; i -= 1) marks.push({ type: "S", index: i });
@@ -89,6 +89,12 @@ export function damagePlan({ amount, before, after, critical = false, raw, multi
   const steps = [];
   let running = base;
   let at = countMs + 320 * speed;                              // the short pause after the dice total lands
+  // Hurt Me More (Cyborg Ninja): "+3" lands on the dice total before the multipliers.
+  if (top > 0 && bonus?.value > 0) {
+    running += bonus.value;
+    steps.push({ key: "hurt", label: bonus.name || "Hurt Me More", add: bonus.value, value: 1, at, shown: mults.length ? running : beforeAmp, last: !mults.length });
+    at += 560 * speed;
+  }
   // AMPLIFIED (Black Market weapons, Cybernetic Arm): the slams first show the
   // numbers before the Amp; the Amp comes after them.
   const amped = top > 0 && amp?.value > 1 && Number.isFinite(amp.before) ? amp : null;
@@ -330,7 +336,7 @@ export class DamageShow {
     if (box) {
       const chip = document.createElement("span");
       chip.className = "dmg-mult key-core";
-      chip.innerHTML = cp.value > 0 ? `<b>−${fmtNumber(cp.value)}</b> Core` : `<b>+${fmtNumber(-cp.value)}</b> Hurt Me More`;
+      chip.innerHTML = `<b>−${fmtNumber(cp.value)}</b> Core`;
       box.appendChild(chip);
     }
     this.stageEl?.classList.remove("thump", "pump");
@@ -345,7 +351,7 @@ export class DamageShow {
     if (box) {
       const chip = document.createElement("span");
       chip.className = `dmg-mult key-${step.key}${step.last ? " last" : ""}`;
-      chip.innerHTML = `<b>×${fmtMult(step.value)}</b> ${escape(step.label)}`;
+      chip.innerHTML = step.add ? `<b>+${fmtNumber(step.add)}</b> ${escape(step.label)}` : `<b>×${fmtMult(step.value)}</b> ${escape(step.label)}`;
       box.appendChild(chip);
     }
     this.setValue(step.shown);

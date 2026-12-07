@@ -130,7 +130,7 @@ export const CYBORG_NINJA = [
   { id: "cn:hidden-holsters", title: "Hidden Holsters", kind: "both", attr: "DEX", balls: 8, cyber: ["cyber-arm", "hydraulic-legs"], text: "Your holsters are built into your Cybernetic Arm or Hydraulic Legs. Searches, scanners and looting never find the guns in them." },
   { id: "cn:heat-vision", title: "Heat Vision", kind: "both", attr: "PER", balls: 8, cyber: ["targeting-eye"], text: "Your Targeting Eye sees heat. Smoke doesn't block your sight, and you get +2 To-Hit with firearms. Out of a fight, you see body heat through darkness and thin walls." },
   { id: "cn:natural-square-armor", title: "Natural Square Armor", kind: "combat", attr: "HTH", from: sk("Resilience"), text: "5 Shells under your skin, each with your Stability Threshold. Hits meet them after any armor you wear. They mend after every fight." },
-  { id: "cn:hurt-me-more", title: "Hurt Me More", kind: "combat", attr: "WIL", balls: 8, cyber: ["pain-editor"], text: "Your Pain Editor runs backwards: each lost ✕ Core mark gives +1 to every roll you make, damage included, instead of −1." },
+  { id: "cn:hurt-me-more", title: "Hurt Me More", kind: "combat", attr: "WIL", balls: 8, cyber: ["pain-editor"], text: "Your Pain Editor runs backwards: each lost ✕ Core mark gives +1 to every roll you make instead of −1. On damage, it adds to your dice before the multipliers." },
   { id: "cn:blade-deflect", title: "Blade Deflect", kind: "combat", attr: "DEX", from: { skill: "Melee", start: 2 }, noBonus: true, skills: { Melee: 2 }, text: "While you hold a bladed melee weapon, +8 Dodge against bullets. A successful Dodge against a bullet drops it to +0; it climbs back +1 every time your Decision meter fills (up to +8). Every fight starts at +8." },
 ];
 

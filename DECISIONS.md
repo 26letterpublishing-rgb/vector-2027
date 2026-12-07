@@ -5176,9 +5176,11 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
   each with the character's Stability Threshold (so it grows with them), after any worn armor; they mend after
   each fight; no prerequisite.
 - Hurt Me More (Class Ability). Jason: "if pain editor is chosen, new ability: 8 balls 'Hurt Me More' that inverts
-  Core to give bonuses to rolls instead of penalties." *So: 8 balls once the Pain Editor is installed; each lost Core
-  ✕ gives +1 on To-Hit and Dodge (the rolls the penalty used to hit) instead of −1; *Resilience doesn't shrink the
-  bonus.
+  Core to give bonuses to rolls instead of penalties." So: 8 balls once the Pain Editor is installed; each lost Core
+  ✕ gives +1 on every roll instead of −1 (Core now hits every roll); *Resilience doesn't shrink the bonus.
+  Damage, Jason: "their hurt me more ability changes that core rule. Their damage is increased before multipliers."
+  The bonus joins the damage dice total, so every multiplier scales it (8 rolled +3 = 11, ×2 = 22); the damage show
+  slams a "+3 Hurt Me More" chip first. (The normal Core penalty still comes off last.)
 - Blade Deflect* (Class Ability; *name is mine). Jason: "Melee 2 - 1 ball, 2, 2 balls, 3, 4 balls, etc. While you are
   holding a bladed melee weapon, you get +8 to defense vs bullets. Reduce this bonus to 0 after you succeed in
   defense. increase it by 1 every time your decision meter fills (max 8). reset to zero after successful defense vs

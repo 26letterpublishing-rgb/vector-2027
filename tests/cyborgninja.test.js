@@ -49,8 +49,12 @@ test("Hurt Me More turns lost Core into a bonus on rolls and damage", () => {
   assert.equal(corePenalty(c), 0); // Pain Editor alone
   give(c, "cn:hurt-me-more");
   assert.equal(corePenalty(c), -3);
-  const d = computeDamage({ raw: 8, strRating: 1, critical: false, targetPhase: null, core: corePenalty(c) });
-  assert.equal(d.applied, d.preCore + 3);
+  // Jason: "Their damage is increased before multipliers."
+  const d = computeDamage({ raw: 8, strRating: 3, critical: true, targetPhase: null, core: corePenalty(c) });
+  const same = computeDamage({ raw: 11, strRating: 3, critical: true, targetPhase: null });
+  assert.equal(d.applied, same.applied);
+  assert.equal(d.rolled, 8);
+  assert.equal(d.coreBonus, 3);
 });
 
 test("Natural Square Armor: 5 Shells at the Stability Threshold, after worn armor, mended each fight", () => {
@@ -90,4 +94,13 @@ test("Blade Deflect and Heat Vision in a fight", () => {
   assert.equal(combat.heatBonus(c, { kind: "gun" }), 2);
   assert.equal(combat.heatBonus(c, { kind: "melee" }), 0);
   combat.reset?.();
+});
+
+test("the damage show adds Hurt Me More to the dice total before the multipliers", async () => {
+  const { damagePlan } = await import("../public/js/ui/damageshow.js");
+  const plan = damagePlan({ amount: 22, raw: 8, bonus: { value: 3, name: "Hurt Me More" }, multipliers: [{ key: "str", label: "Strength", value: 2 }],
+    before: { stability: 3, core: 10 }, after: { stability: 1, core: 10 } });
+  assert.equal(plan.steps[0].key, "hurt");
+  assert.equal(plan.steps[0].shown, 11);
+  assert.equal(plan.steps[1].shown, 22);
 });

@@ -3259,7 +3259,7 @@ export class Combat {
       if (this.brutalRoll(p)) rules.push("Brutal Dice: your damage dice explode and fuse, and a fused pair counts double (5+5 → 20).");
       const core = this.rollPenalty(A, p.attack);
       rules.push("The game applies the damage multipliers after you enter your total.");
-      if (core) rules.push(core > 0 ? `Then it takes your Core penalty (−${core}) off the final damage.` : `Then it adds Hurt Me More (+${-core}) to the final damage.`);
+      if (core) rules.push(core > 0 ? `Then it takes your Core penalty (−${core}) off the final damage.` : `Hurt Me More adds +${-core} to your total before the multipliers.`);
       return { dice, rules, mods, sum: 0, damage: true };
     }
     const LABEL = { GUN: pf.name, BLADE: pf.name, ADV: pf.kind === "punch" ? "Punch" : "Advantage", AIM: "Aim", TWO: "Two hands", ONE: "One hand", RNG: "Range", HIGH: "High ground", BURST: "3-round burst", PRONE: "Prone target", BRACE: "Bracing", POINT: "Point blank", SAME: "Same hex", BOTH: "Both barrels", TRIPOD: "Tripod", FAN: "Fan the hammer", SKILL: "Missing Skill", WEAK: "Too weak for it", WALK: "Walking fire", BANK: "Bank shot", DUEL: "Duel", TAG: "Tagged", NOON: "High noon", SPREAD: "Spread", CLOSE: "Range", DASH: "Dash" };
@@ -4381,14 +4381,16 @@ export class Combat {
     this.log(`${A.name} → ${T.name} ${damage.applied.toLocaleString()} dmg${label ? ` (${label})` : ""}`, {
       kind: critical ? "crit" : "hit", unitId: A.id,
       detail: [
-        `${pf.kind === "punch" ? "STR" : "DMG"} ${results.join("+")}=${raw} ${mult} = ${fmt(damage.exact, 2)}${damage.core ? ` → ${damage.preCore} CORE ${coreSigned(damage.core)}` : ""} → ${damage.applied}`,
+        `${pf.kind === "punch" ? "STR" : "DMG"} ${results.join("+")}=${raw}${damage.coreBonus ? ` +${damage.coreBonus} HURT ME MORE = ${damage.raw}` : ""} ${mult} = ${fmt(damage.exact, 2)}${damage.core ? ` → ${damage.preCore} CORE ${coreSigned(damage.core)}` : ""} → ${damage.applied}`,
         ...(armorLine ? [armorLine] : []),
         `vs T${threshold ?? 1}: broke ${applied.stabilityLost} ○ ${applied.coreLost} ✕${applied.excessIgnored ? ", excess ignored" : ""} · ${T.hp.stability}○ ${T.hp.core}✕ left`,
       ],
     });
     this.emit({
       type: quiet ? "drone-damage" : "damage", attackerId: A.id, targetId: T.id, amount: damage.applied, critical, before, after: { ...T.hp }, // quiet: a Drone's automatic shot, no damage show (Drone Shepherd)
-      raw, multipliers: damageMultipliers(damage, targetPhase), core: damage.core ? { value: damage.core, before: damage.preCore } : null, amp: damageAmp(damage), kind: pf.kind, // amp: AMPLIFIED (Black Market weapons)
+      raw, multipliers: damageMultipliers(damage, targetPhase), core: damage.core ? { value: damage.core, before: damage.preCore } : null,
+      bonus: damage.coreBonus ? { value: damage.coreBonus, name: "Hurt Me More" } : null, // Cyborg Ninja: added before the multipliers
+      amp: damageAmp(damage), kind: pf.kind, // amp: AMPLIFIED (Black Market weapons)
       // What the armor did (for the damage show).
       armor: armorBefore.length ? { before: armorBefore, broke: armor.broke.map((pt) => ({ slot: pt.slot, index: pt.index, shape: pt.shape, threshold: pt.threshold })), through: armor.remaining } : null,
     });
