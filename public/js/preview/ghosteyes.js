@@ -2,7 +2,7 @@
 // - Installing Ghost Eyes reveals Null (NUL), a 9th card on its own row.
 // - Hallucinations, inspired by Eternal Darkness: the app itself messes with the
 //   player, on their own device only. Nothing real changes (the blue screen's lost
-//   time aside). From Null 3, about once a session; every 40 min at Null 16.
+//   time aside). From Null 1, every 90 min; every 10 min at Null 16.
 // - Some are true: real hidden information, shown exactly like the fake ones.
 // The draft list: doc-updates/ghost-eyes-draft.md.
 
@@ -534,9 +534,8 @@ const ABILITY_DRAFT = [
 ];
 const WHERE = { anywhere: "Anywhere", sheet: "Sheet", shop: "Cart Mart & Black Market", rolls: "Rolls", combat: "Combat" };
 const freqText = (n) => {
-  if (n < 3) return "No hallucinations yet: they start at Null 3.";
-  const m = 40 + (200 * (16 - n)) / 13;
-  return `About every <b class="freq">${Math.round(m)} min</b> of play clock (${Math.round(m * 0.75)}–${Math.round(m * 1.25)}, at random).${n === 3 ? " About once a 4-hour session." : ""}`;
+  const m = 90 - (80 * (Math.max(1, n) - 1)) / 15; // Jason (2026-12-06): Null 1 = every 90 min, Null 16 = every 10 min
+  return `About every <b class="freq">${Math.round(m)} min</b> of play clock (${Math.round(m * 0.75)}–${Math.round(m * 1.25)}, at random).`;
 };
 const gmLog = [];
 function logGm(h) { gmLog.unshift(`${st.name} just hallucinated: ${h.name}${h.truth ? " (true)" : ""}`); drawLog(); }
