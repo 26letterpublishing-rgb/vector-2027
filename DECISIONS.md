@@ -5373,3 +5373,11 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
   #49, #50. *#47 (the skull bite) is a short animation in a fight and still plays once.
 - Jason (2026-12-07): "8 minutes is too long for black and white. change it to 2 minutes." #9 now lasts 2 minutes
   (counted from the first tap).
+
+## 2026-12-07: #15 shows someone else's whole character sheet
+- Jason: "the hallucination 'someone elses name on your sheet until you scroll' doesn't seem to work. change it so
+  you see someone elses character sheet and stats for 15 seconds until you scroll/change tabs."
+- (Why it seemed broken: the sheet opening resets its own scroll, which counted as a scroll and ended it at once.)
+- Now another player's whole Stats tab (name, Attributes, dice, Skills) shows as yours (app.ghostSheet in
+  fight/sheet.js). It ends on a real scroll, a tab change or the sheet closing, or 15 s after the first tap
+  (*counted from the tap, like the other hallucinations, so a player away from the screen still sees it).

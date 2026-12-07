@@ -50,6 +50,12 @@ const mySeat = () => (ROOM ? guest?.seat || null : viewUnitId());
 const myUnitId = () => mySeat() || (previewCharacter && combat.state.units.find((u) => u.character === previewCharacter || (previewCharacter.id && u.character?.id === previewCharacter.id))?.id) || null;
 const inFight = () => combat.state.status === "running";
 const joinName = () => lobbyClient?.name || me()?.name || "you";
+// The other player characters on this device (whole characters, for #15).
+function partyCharacters() {
+  const c = me();
+  if (ROOM) return Object.values(lobbyClient?.characters || {}).filter((x) => x && x.id !== c?.id && x.attributes);
+  return combat.state.units.filter((u) => u.character.team === "pc" && u.id !== mySeat()).map((u) => u.character);
+}
 function partyNames() {
   const c = me();
   if (ROOM) return Object.values(lobbyClient?.characters || {}).filter((x) => x.id !== c?.id).map((x) => x.name);
@@ -404,12 +410,34 @@ const H = [
     step(1);
   } },
   { n: 14, name: "The intro's blips and bleeps until you tap", fight: "any", run() { untilTapSound(() => { blips(3); }, 5000); } },
-  { n: 15, name: "Someone else's name on your sheet until you scroll", fight: "out", ok: () => partyNames().length > 0, run() {
-    const other = pick(partyNames()), real = me()?.name || "";
-    showTab("attributes");
-    ensure("h15", () => { const t = $("sheetTitle"); if (t) mask(t, t.textContent.replace(real, other)); });
-    // Scrolling the sheet (or anything) puts the real name back.
-    setTimeout(() => onScroll(() => { unensure("h15"); unmask($("sheetTitle")); }), 300);
+  // Jason (2026-12-07): "change it so you see someone elses character sheet and stats for 15 seconds until you
+  // scroll/change tabs." Their whole Stats tab (name, Attributes, dice, Skills) shows as if it were yours. It ends
+  // when you scroll or leave the Stats tab, or 15 s after your first tap (*counted from the tap, so nobody away
+  // from the screen misses it).
+  { n: 15, name: "Someone else's character sheet as yours (15 s, or until you scroll)", fight: "out", ok: () => partyCharacters().length > 0, run() {
+    const other = pick(partyCharacters());
+    app.ghostSheet = other;
+    showTab("attributes"); renderSheet();
+    let over = false, watch = 0;
+    const end = () => {
+      if (over) return;
+      over = true; clearInterval(watch);
+      for (const e of ["wheel", "touchmove", "keydown"]) removeEventListener(e, end, true);
+      $("sheetBody")?.removeEventListener("scroll", scrolled);
+      if (app.ghostSheet === other) app.ghostSheet = null;
+      restoreSheet();
+    };
+    // A real scroll only (opening the sheet resets its scroll position, which isn't the player).
+    const opened = Date.now();
+    const scrolled = () => { if (Date.now() - opened > 800) end(); };
+    setTimeout(() => {
+      if (over) return;
+      for (const e of ["wheel", "touchmove", "keydown"]) addEventListener(e, end, { capture: true, passive: true });
+      $("sheetBody")?.addEventListener("scroll", scrolled, { passive: true });
+    }, 300);
+    // Another tab, or the sheet closed.
+    watch = setInterval(() => { if (!sheetOpen("attributes")) end(); }, 250);
+    onNextTap(() => later(end, 15000));
   } },
   { n: 16, name: "Yomi and Karma read 0, then count back up", fight: "out", async run() {
     const c = me(); if (!c) return false;
@@ -608,7 +636,7 @@ const IDS = {
   1: ["inbox-death", "Death message"], 2: ["black-screen", "I see you"], 3: ["upside-down", "Upside down"], 4: ["dead-buttons", "Dead buttons"],
   5: ["whispers", "Whispers"], 6: ["reversed-text", "Reversed text"], 7: ["glitch-delivery", "Glitched delivery"], 8: ["clock-race", "Clock race"],
   9: ["black-and-white", "Black and white"], 10: ["fake-gm-menu", "Fake GM menu"], 11: ["tabs-shuffled", "Tabs shuffled"], 12: ["title-your-name", "Your name as title"],
-  13: ["red-tint", "Red tint"], 14: ["intro-blips", "Intro blips"], 15: ["name-swap", "Name swap"], 16: ["money-zero", "Money reads 0"],
+  13: ["red-tint", "Red tint"], 14: ["intro-blips", "Intro blips"], 15: ["name-swap", "Someone else's sheet"], 16: ["money-zero", "Money reads 0"],
   17: ["badge-99", "Inbox badge 99"], 18: ["dice-1d4", "Every die 1d4"], 19: ["abilities-20-min", "20-minute Abilities"], 20: ["no-skill", "No skill"],
   21: ["wake-up-banner", "Wake-up banner"], 22: ["crit-fail-storm", "Critical Fail ×5"], 23: ["dice-all-ones", "Dice all 1s"], 24: ["blue-screen", "Blue screen"],
   25: ["pathetic", "Pathetic!"], 26: ["seven-digit-hit", "7-digit hit"], 27: ["phantom-enemy", "Phantom enemy"], 28: ["fight-whisper", "Fight whisper"],

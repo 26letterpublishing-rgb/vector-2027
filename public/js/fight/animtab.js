@@ -127,6 +127,7 @@ const firstSkill = (c) => (Array.isArray(c.skills) ? c.skills.map((s) => s?.name
 const GHOST_STAGE = {
   "inbox-death": { after: async () => { await wait(300); $("inboxBtn")?.click(); }, hint: () => "Tap the GM's message to open it." },
   "badge-99": { hint: () => "Watch the Inbox button." },
+  "name-swap": { hint: () => "Another player's sheet: it ends when you scroll, change tabs, or 15 s after a tap." },
   // Explore Features has no play clock (rooms only): show it while the clock races, then hide it again.
   "clock-race": { before: async () => { app.previewPlayClock = true; await wait(300); return { undo: () => setTimeout(function off() { if ($("playClockText")?.classList.contains("ge-masked")) setTimeout(off, 500); else app.previewPlayClock = false; }, 1000) }; },
     hint: () => "When the 9s run off the screen, tap anywhere." },

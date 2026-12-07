@@ -230,8 +230,9 @@ export function bindXpButtons(rootEl) {
 export function renderSheet() {
   // Typing a backstory: a redraw (a lobby update) would take the cursor away.
   if (app.backstoryEdit && document.activeElement?.matches?.("[data-bs-edit]")) return;
-  const c = sheetUnit().character;
   const tab = app.sheetTab || "attributes";
+  // Ghost Eyes #15 (ui/hallucinations.js): someone else's Stats tab shows as if it were yours.
+  const c = tab === "attributes" && app.ghostSheet ? app.ghostSheet : sheetUnit().character;
   const tabNames = { attributes: "stats", vitals: "vitals", actions: "abilities", network: "network", equipment: "equipment", animations: "display animations" };
   $("sheetTitle").textContent = `${c.name} · ${c.team === "pc" ? "PC" : "NPC"} · ${tabNames[tab] || tab}`;
   document.querySelectorAll("#cabinetTabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab && $("cabinet").classList.contains("open")));
