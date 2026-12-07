@@ -4930,3 +4930,6 @@ character's own total Milestones. "The black market is supposed to be OP and yom
 - Superior Reverence: a button under the Reverence meter ("spend 3 for a Milestone"). The GM's computer takes 3
   Reverence and sends a Milestone card of their own (three Abilities or XP), worth the party's current Milestone
   count (at least 1)*; the GM's Inbox notes it.
+- Mandela Catalog: a "Mandela" button on items between fights (engine/mandela.js). My calls*: worn items come off
+  first; ammo can't change; a counterfeit stays counterfeit; never the same item; Cart Mart gives only what it sells
+  now; Black Market gear only (no Cybernetics, no weapons). The GM's Inbox notes each change.

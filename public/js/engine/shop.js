@@ -625,9 +625,14 @@ export function deliverDue(character, nowMs, makeUid = newUid) {
   if (!due.length) return [];
   character.orders = character.orders.filter((o) => !due.includes(o));
   if (!character.orders.length) delete character.orders;
+  for (const order of due) for (const line of order.lines) addCatalogLine(character, line, makeUid);
+  return due;
+}
+// One order line into the character's items (also Mandela Catalog's new item).
+export function addCatalogLine(character, line, makeUid = newUid) {
   const items = (character.items ||= []);
-  for (const order of due) {
-    for (const line of order.lines) {
+  {
+    {
       const cat = catalogItem(line.id);
       if (cat?.slot) {
         // Wearables: one each, with their own colour and armor.
@@ -651,7 +656,6 @@ export function deliverDue(character, nowMs, makeUid = newUid) {
       }
     }
   }
-  return due;
 }
 
 // ------------------------------------------------------------- wearing ---

@@ -115,3 +115,21 @@ test("Superior Reverence: 3 Reverence buy a Milestone of their own, worth the pa
   assert.equal(superiorMilestoneN(c, 4), 4.02);
   assert.equal(typeof LobbyHost.prototype.superiorReverence, "function");
 });
+
+test("Mandela Catalog: 5 a session, equal or lesser value, same source, never Cybernetics", async () => {
+  const { mandelaSwap, mandelaLeft, mandelaPool } = await import("../public/js/engine/mandela.js");
+  const { CATALOG: CAT } = await import("../public/js/engine/shop.js");
+  const { BM_ITEMS } = await import("../public/js/engine/blackmarket.js");
+  const c = make("Ghostwalker", ["ge:mandela-catalog"]);
+  const pricey = CAT.filter((i) => !i.slot && !i.ammo && !i.blackMarket).sort((a, b) => b.price - a.price)[0];
+  c.items = [{ kind: "Item", catalogId: pricey.id, name: pricey.name, amount: 6 }];
+  for (let k = 0; k < 5; k++) assert.equal(mandelaSwap(c, 0, { session: 1, rng: () => 0 }).ok, true);
+  assert.equal(mandelaLeft(c, 1), 0);
+  assert.equal(mandelaSwap(c, 0, { session: 1 }).ok, false);
+  assert.equal(mandelaLeft(c, 2), 5);
+  assert.ok(c.items.slice(1).every((i) => i.catalogId && CAT.find((x) => x.id === i.catalogId).price <= pricey.price));
+  const gear = BM_ITEMS.filter((i) => i.kind === "gear").sort((a, b) => b.price - a.price)[0];
+  assert.ok(mandelaPool(c, { blackMarket: gear.id }).every((p) => p.source === "bm" && p.price <= gear.price && BM_ITEMS.find((x) => x.id === p.id).kind === "gear"));
+  assert.equal(mandelaPool(c, { blackMarket: "ghost-eye" }).length, 0);
+  assert.equal(mandelaSwap(make(), 0).ok, false);
+});

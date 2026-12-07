@@ -31,6 +31,7 @@ import { cleanNetRoom, cleanWords, networkTick, playerTasksView, claimTask, dism
 import { inboxEntry, cleanInbox, addToInbox, unreadCount, FILE_MAX, fileKind } from "../engine/inbox.js";
 import { BM_RULES, bmItem, bmPool, bmReached, giveYomi, placeBmOrder, bmOrder, scheduleDrop, dueDrops, receiveBmOrder, glyph, cleanBmRoom, bmNewSession, bmState, bmRotate, bmLeave, bmDealer, bmInsight, burnDealer, cheatChance, setOutcome, exposeFake, bmPlayerOrders, bmPlayerRoom, BM_OUTCOMES } from "../engine/blackmarket.js";
 import { useItem, undoUse, rechargeItems, COUPON_DISCOUNT } from "../engine/itemuse.js";
+import { mandelaSwap } from "../engine/mandela.js";
 import { skillFamily } from "../engine/creation.js";
 import { REST_RULES, canRest, restText, applyRest, restSummary } from "../engine/rest.js";
 
@@ -286,6 +287,20 @@ export class LobbyHost {
     if (target && target !== playerId && this.characters[target] && !result.counterfeit) this.send({ type: "message", from: "gm", text: `${c.name} used a ${result.item.name} on you. ${result.text}` }, target);
     this.broadcast();
     this.onItemUse?.({ name: c.name, item: result.item, text: result.text, kind: result.counterfeit ? "counterfeit" : result.rule.kind });
+    this.onChange();
+  }
+  // Mandela Catalog (Ghost Eyes): an item changes into another (engine/mandela.js).
+  mandela(playerId, { index, name }) {
+    const c = this.characters[playerId];
+    const i = Math.floor(Number(index));
+    if (!c || c.items?.[i]?.name !== String(name || "")) return this.send({ type: "shop-error", text: "That item isn't there any more." }, playerId);
+    const result = mandelaSwap(c, i, { session: this.bmRoom.session, stock: new Set(shopView(this.weaponStock).shopStock) });
+    if (!result.ok) return this.send({ type: "shop-error", text: result.error }, playerId);
+    this.toInbox({ from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `${c.name} used Mandela Catalog: their ${result.from} was always a ${result.to}.`, unread: false });
+    this.save();
+    this.send({ type: "shop-update", character: this.playerView(c) }, playerId);
+    this.send({ type: "item-used", name: "Mandela Catalog", text: `Your ${result.from} was always a ${result.to}.`, counterfeit: false }, playerId);
+    this.broadcast();
     this.onChange();
   }
   // The GM undoes a use (a misclick): the item and the numbers go back.
@@ -999,6 +1014,7 @@ export class LobbyHost {
     if (message.type === "bm-insight") return this.bmInsightAsk(playerId, String(message.dealer || ""), String(message.attr || ""));
     if (message.type === "bm-burn") return this.bmBurn(playerId, String(message.dealer || ""));
     if (message.type === "use-item") return this.useItem(playerId, message);
+    if (message.type === "mandela") return this.mandela(playerId, message);
     if (message.type === "prime") return this.prime(playerId, message);
     if (message.type === "equip") {
       // Wearing armor or holstering a gun (mid-fight, the fight screen handles it).

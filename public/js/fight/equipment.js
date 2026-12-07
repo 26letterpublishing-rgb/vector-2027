@@ -12,6 +12,7 @@ import { escapeHtml } from "../ui/history.js";
 import { BM_RULES, placeBmOrder, scheduleDrop, dueDrops, receiveBmOrder, glyph, cleanBmRoom, bmRotate, bmLeave, bmState, bmPlayerRoom, bmPlayerOrders, bmDealer, cheatChance, burnDealer, bmInsight, exposeFake, bmItem } from "../engine/blackmarket.js";
 import { openBlackMarket, blackMarketRefresh, blackMarketError, bmArtURL, showCounterfeit } from "../ui/blackmarket.js";
 import { useRule, usable, useTargets, useItem, COUPON_DISCOUNT } from "../engine/itemuse.js";
+import { MANDELA, mandelaPool, mandelaSwap } from "../engine/mandela.js";
 import { checkTotal } from "../engine/dice.js";
 import { isCybernetic, installedCybernetics } from "../engine/cybernetics.js";
 import { skillForRolls } from "../engine/rules.js";
@@ -292,9 +293,9 @@ export function equipmentHTML(c) {
   };
   const spareRow = (i) => CARRY_WORD[i.slot]
     ? `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${{ holster: "Hip holster", back: "Back strap", sheath: "Sheath", bag: "Bag" }[i.slot]} · ${magText(i)}</small>${attHTML(i)}</span>
-      ${unlocked && freeSlotFor(i) ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${freeSlotFor(i)}">${CARRY_WORD[i.slot]}</button>` : ""}${repairBtn(i)}${sellButtons(i)}</div>`
+      ${unlocked && freeSlotFor(i) ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${freeSlotFor(i)}">${CARRY_WORD[i.slot]}</button>` : ""}${repairBtn(i)}${mandelaBtn(i)}${sellButtons(i)}</div>`
     : `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${i.mech ? mechText(i) : SLOT_NAMES[i.slot]}</small>${i.mech ? "" : `<span class="cm-pts">${armorChipsHTML(i.points, { broken: true })}</span>`}</span>
-    ${unlocked ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${i.slot}">${i.mech ? "Pilot" : "Wear"}</button>` : ""}${repairBtn(i)}${sellButtons(i)}</div>`;
+    ${unlocked ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${i.slot}">${i.mech ? "Pilot" : "Wear"}</button>` : ""}${repairBtn(i)}${mandelaBtn(i)}${sellButtons(i)}</div>`;
   // Mech (Jason, 2026-11-29): the one you wear is the one you start a fight in.
   const mechItem = items.find((i) => i.uid && i.uid === view.worn?.mech);
   const mechRow = `<div class="equip-slot ${mechItem ? "on" : ""}"><span class="equip-slot-name">Mech</span>
@@ -302,8 +303,10 @@ export function equipmentHTML(c) {
       ${unlocked ? `<button type="button" class="chip-btn" data-unwear="mech">Park it</button>` : ""}` : `<span class="equip-empty">no Mech</span>`}</div>`;
   // Use (Jason, 2026-12-06): items with a use get a Use button, between fights*.
   const useBtn = (i) => (mine && between && useRule(i) && useRule(i).between !== false ? `<button type="button" class="chip-btn go" data-use-item="${items.indexOf(i)}" ${usable(i) ? "" : "disabled"}>${isCybernetic(i.blackMarket) ? "Install" : "Use"}</button>` : "");
+  // Mandela Catalog (Ghost Eyes): change an item, between fights.
+  const mandelaBtn = (i) => (mine && between && ownsAbility(view, MANDELA.id) && mandelaPool(view, i).length ? `<button type="button" class="chip-btn" data-mandela="${items.indexOf(i)}" title="Mandela Catalog">Mandela</button>` : "");
   const charges = (i) => (i.charges != null ? ` · ${i.charges} charge${i.charges === 1 ? "" : "s"}` : "");
-  const otherRow = (i) => `<div class="equip-item">${art(i)}<b>${escapeHtml(i.name)}</b><small>${i.ammo ? `${i.amount} round${i.amount === 1 ? "" : "s"}` : i.amount > 1 ? `×${i.amount}` : ""}${charges(i)}${i.kind && i.kind !== "Item" ? ` ${escapeHtml(i.kind)}` : ""}</small>${useBtn(i)}${sellButtons(i)}</div>`;
+  const otherRow = (i) => `<div class="equip-item">${art(i)}<b>${escapeHtml(i.name)}</b><small>${i.ammo ? `${i.amount} round${i.amount === 1 ? "" : "s"}` : i.amount > 1 ? `×${i.amount}` : ""}${charges(i)}${i.kind && i.kind !== "Item" ? ` ${escapeHtml(i.kind)}` : ""}</small>${useBtn(i)}${mandelaBtn(i)}${sellButtons(i)}</div>`;
   // The warning (Jason: "There should be a warning to the players about this").
   const lockNote = mine && fightingUnit()
     ? `<div class="equip-lock">⏱️ Mid-fight, putting armor on or taking it off takes <b>${armorSeconds(fightingUnit().character)} seconds</b> per piece. It uses your turn and counts as Recovery (hits on you are ×2). Holstering a gun is instant.</div>`
@@ -511,6 +514,19 @@ function useParty() {
   const mine = sheetUnit();
   const party = Object.fromEntries(combat.state.units.filter((u) => u.team === mine?.team).map((u) => [u.id, u.character]));
   return { party, me: mine?.id };
+}
+// Mandela Catalog: the item becomes a random one of equal or lesser value from where it came from.
+export async function mandelaFor(index) {
+  if (fightingUnit()) { showNotice("Between fights", "Use Mandela Catalog between fights.", "#ffcf42"); return; }
+  const c = guest ? lobbyClient?.character : sheetUnit()?.character;
+  const item = c?.items?.[index];
+  if (!item) return;
+  const ok = await ask({ kicker: "Mandela Catalog", title: `Change the ${item.name}?`, text: `It becomes something else of equal or lesser value. ${MANDELA.perSession} times a session.`, buttons: [{ label: "Not now", value: false }, { label: "Change it", value: true, primary: true }] });
+  if (!ok) return;
+  if (guest) { lobbyClient.bmTell({ type: "mandela", index, name: item.name }); return; }
+  const result = mandelaSwap(c, index, { session: exploreRoom.session });
+  if (!result.ok) { showNotice("Mandela Catalog", result.error, "#ff3fa4"); return; }
+  itemUsed({ name: "Mandela Catalog", text: `Your ${result.from} was always a ${result.to}.` });
 }
 export async function useItemFor(index) {
   if (fightingUnit()) { showNotice("Between fights", "Use items between fights.", "#ffcf42"); return; }
