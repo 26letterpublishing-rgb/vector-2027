@@ -5264,6 +5264,9 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
 - Jason: "prevent the crack from scrolling at all it ruins the illusion." It's pinned to the glass: it never moves
   when the page scrolls, a phone's address bar showing or hiding doesn't resize it, the page can't bounce past its
   ends while it's up, and pinch-zoom doesn't move it.
+- Jason: "it still scrolls slightly" (the phone's browser twitches fixed things while the page and address bar
+  slide). *So while the cracks are up the page itself doesn't scroll: it's held where it was (panels inside it still
+  scroll, everything can still be tapped) and put back exactly there when they fade.
 - *On a wide screen the picture is cropped, not stretched, keeping the crack's starting point on the right.
 - *When (once approved): like #48, only while a Ghost-Eyed player is away 3 minutes; when one comes due then, it's
   #48 or #49 at random. Not wired into the game yet.

@@ -45,6 +45,22 @@ function crackSound() {
   }
 }
 
+// Jason (2026-12-07): "it still scrolls slightly". A phone's browser slides the whole page and its address bar
+// as you scroll, and anything pinned to the screen twitches with it. So while the cracks are up, the page itself
+// doesn't scroll: it's held where it was (panels inside it still scroll, and everything can still be tapped),
+// and it's put back exactly there when the cracks are gone.
+function lockPageScroll() {
+  const html = document.documentElement, body = document.body, y = scrollY, x = scrollX;
+  const before = { htmlOverflow: html.style.overflow, position: body.style.position, top: body.style.top, left: body.style.left, right: body.style.right, width: body.style.width };
+  html.style.overflow = "hidden";
+  Object.assign(body.style, { position: "fixed", top: `${-y}px`, left: `${-x}px`, right: "0", width: "100%" });
+  return () => {
+    html.style.overflow = before.htmlOverflow;
+    Object.assign(body.style, { position: before.position, top: before.top, left: before.left, right: before.right, width: before.width });
+    scrollTo(x, y);
+  };
+}
+
 let showing = false;
 export const crackShowing = () => showing;
 
@@ -52,7 +68,7 @@ export const crackShowing = () => showing;
 export async function showCrackedScreen({ fadeAfterMs = CRACK_RULES.fadeAfterMs, fadeMs = CRACK_RULES.fadeMs, silent = false } = {}) {
   if (showing) return false;
   showing = true;
-  let layer = null, pin = null;
+  let layer = null, pin = null, unlock = null;
   try {
     if (!styled) { const s = document.createElement("style"); s.textContent = STYLE; document.head.append(s); styled = true; }
     const img = new Image(); img.src = SRC; img.alt = ""; await img.decode();
@@ -61,11 +77,12 @@ export async function showCrackedScreen({ fadeAfterMs = CRACK_RULES.fadeAfterMs,
     layer.append(img);
     document.body.append(layer);
     document.documentElement.classList.add("ge-crack-on");
+    unlock = lockPageScroll();
     const vv = window.visualViewport;
+    // Only for pinch-zoom (following the address bar's slide made it twitch).
     pin = () => {
       if (!vv) return;
-      const z = 1 / (vv.scale || 1);
-      layer.style.transform = vv.scale !== 1 || vv.offsetTop || vv.offsetLeft ? `translate(${vv.offsetLeft}px, ${vv.offsetTop}px) scale(${z})` : "";
+      layer.style.transform = vv.scale > 1.01 ? `translate(${vv.offsetLeft}px, ${vv.offsetTop}px) scale(${1 / vv.scale})` : "";
     };
     vv?.addEventListener("resize", pin); vv?.addEventListener("scroll", pin); pin();
     if (!silent) crackSound();
@@ -82,6 +99,7 @@ export async function showCrackedScreen({ fadeAfterMs = CRACK_RULES.fadeAfterMs,
   } finally {
     if (pin) { window.visualViewport?.removeEventListener("resize", pin); window.visualViewport?.removeEventListener("scroll", pin); }
     document.documentElement.classList.remove("ge-crack-on");
+    unlock?.();
     layer?.remove();
     showing = false;
   }
