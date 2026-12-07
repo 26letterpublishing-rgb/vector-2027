@@ -18,6 +18,7 @@ import { computeDamage, attributeRating } from "./rules.js";
 import { hexDistance } from "./hexgrid.js";
 import { ownsAbility } from "./abilities.js";
 import { SH_RULES, quickOpposed } from "./huntercombat.js";
+import { courierFightOptions, useCourierAbility, isCourierAbility } from "./couriertricks.js"; // Hot Delivery, Care Package
 export const SPECIAL_DELIVERY = { dice: 8, sides: 10, range: 10 };
 
 export const FIGHT_ABILITIES = [
@@ -78,6 +79,7 @@ export function fightAbilityOptions(combat, unitId) {
     }
     out.push({ ...a, enabled: !note, ...(note ? { note } : {}), ...(targets ? { targets } : {}) });
   }
+  out.push(...courierFightOptions(combat, unit)); // Black Courier (engine/couriertricks.js): Hot Delivery, Care Package
   return out;
 }
 
@@ -87,6 +89,7 @@ export function useFightAbility(combat, unitId, id, { targetId = null } = {}) {
   if (!option.enabled) return { ok: false, error: `${option.label}: ${option.note}.` };
   const unit = combat.unit(unitId);
   const name = unit.character.name;
+  if (isCourierAbility(id)) return useCourierAbility(combat, unit, id, targetId); // Black Courier (engine/couriertricks.js)
   if (id === "ce:wildcard") {
     unit.atb = CONFIG.atbThreshold * 0.9;
     combat.log(`${name}: Wildcard! The Decision meter jumps to 90%.`, { kind: "action", unitId });

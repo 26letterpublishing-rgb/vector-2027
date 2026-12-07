@@ -58,6 +58,7 @@ export const REQUEST_ACTIONS = {
     approve: (host, playerId, request) => host.rest(request.hours),
   },
 };
+import { runFetch, listNames } from "../engine/couriertricks.js"; // Drone Shepherd: Fetch
 import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRating, sessionRise, upgradeNetwork, playerNetworkView, CREDIT_START, clampCredit, creditTick } from "../engine/network.js";
 
 // Reverence (from Spaceship Architect): a player meta-currency. Spend 2 to
@@ -961,10 +962,24 @@ export class LobbyHost {
     bmNewSession(this.bmRoom);
     this.saveBmRoom();
     for (const pid of Object.keys(this.characters)) this.sendSignal(pid); // Signal Hunter: this session's uses start over
+    this.fetchItems();
     this.save();
     this.broadcast();
     this.onChange();
     return drops;
+  }
+
+  // Fetch (Drone Shepherd, engine/couriertricks.js): each Drone on standby brings a random item. The player gets
+  // the items and a notice; the GM's Inbox a quiet line (already read).
+  fetchItems() {
+    for (const [pid, c] of Object.entries(this.characters)) {
+      const got = runFetch(c, { session: this.clock?.session ?? null });
+      if (!got.length) continue;
+      const what = listNames(got);
+      this.toInbox({ from: pid, fromName: c.name, to: "gm", toName: "GM", text: `Fetch: ${c.name}'s Drones brought back ${what}.`, unread: false });
+      this.send({ type: "shop-update", character: this.playerView(c) }, pid);
+      this.send({ type: "item-used", name: "Fetch", title: "Fetch", text: `Your Drones flew home with ${what}. It's in your Equipment now.`, counterfeit: false }, pid);
+    }
   }
 
   connect() {

@@ -322,9 +322,16 @@ export const HOLSTER_SLOTS = ["hip-left", "hip-right"];
 // a shoulder strap on the back (one long gun: Combat Rifle, Rocket Launcher)
 // and the katana's own sheath on the hip (a free carry: no holster used).
 // item.slot says which kind of place it fits: "holster", "back" or "sheath".
-export const CARRY_SLOTS = ["hip-left", "hip-right", "back", "sheath", "bag"];
-export const HOLSTER_NAMES = { "hip-left": "Left hip", "hip-right": "Right hip", back: "Back strap", sheath: "Sheath", bag: "Bag" };
-export const slotFits = (slot) => (HOLSTER_SLOTS.includes(slot) ? "holster" : slot);
+// Smuggler's Pockets (Black Courier, engine/couriertricks.js): two hidden carry slots, only for its owner. Each
+// holds one weapon that would go in a hip holster or a sheath (not an Akimbo pair)*. Loot never finds them.
+export const POCKET_SLOTS = ["pocket-1", "pocket-2"];
+export const POCKET_FITS = ["holster", "sheath"];
+export const CARRY_SLOTS = ["hip-left", "hip-right", "back", "sheath", "bag", ...POCKET_SLOTS];
+export const HOLSTER_NAMES = { "hip-left": "Left hip", "hip-right": "Right hip", back: "Back strap", sheath: "Sheath", bag: "Bag", "pocket-1": "Hidden pocket 1", "pocket-2": "Hidden pocket 2" };
+export const slotFits = (slot) => (HOLSTER_SLOTS.includes(slot) ? "holster" : POCKET_SLOTS.includes(slot) ? "pocket" : slot);
+export const pocketFits = (item) => Boolean(item?.weapon && POCKET_FITS.includes(item.slot) && !WEAPONS[item.weapon]?.bothHips);
+// Can this item go in this carry slot (ownership of the pockets is checked in wearItem)?
+export const carryFits = (slot, item) => (POCKET_SLOTS.includes(slot) ? pocketFits(item) : slotFits(slot) === item?.slot);
 const CARRY_KIND = { hip: "holster", back: "back", sheath: "sheath", bag: "bag" };
 
 // Every gun comes in the same colours (Jason, 2026-11-30: "8 colors for all
@@ -673,8 +680,12 @@ export function wearItem(character, slot, uid) {
   if (!uid) { delete character.worn[slot]; return { ok: true }; }
   const item = (character.items || []).find((i) => i.uid === uid);
   if (!item) return { ok: false, error: "You don't have that." };
+  if (POCKET_SLOTS.includes(slot)) {
+    if (!ownsPerk(character, "bc:smugglers-pockets")) return { ok: false, error: "No such slot." };
+    if (!pocketFits(item)) return { ok: false, error: "A hidden pocket holds one pistol or blade." };
+  }
   const wants = carry ? slotFits(slot) : slot;
-  if (item.slot !== wants) return { ok: false, error: FITS_NAME[item.slot] ? `That goes in ${FITS_NAME[item.slot]}.` : `That goes on your ${item.slot}.` };
+  if (!POCKET_SLOTS.includes(slot) && item.slot !== wants) return { ok: false, error: FITS_NAME[item.slot] ? `That goes in ${FITS_NAME[item.slot]}.` : `That goes on your ${item.slot}.` };
   // Akimbo pairs (Jason's sheet): one gun per hand, so both hip holsters.
   const pair = Boolean(item.weapon && WEAPONS[item.weapon]?.bothHips) && HOLSTER_SLOTS.includes(slot);
   if (pair && HOLSTER_SLOTS.some((s) => character.worn[s] && character.worn[s] !== uid)) return { ok: false, error: "The pair needs both hip holsters free." };
