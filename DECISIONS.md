@@ -5228,7 +5228,11 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
   their last Network check-in.
 - Habits: each attack an enemy makes on you gives +1 Dodge against them for the rest of the fight, up to +5.
 - Mark (once per fight): roll INT + Psychology against the target's CHA + Deceive. Success: ×2 on the damage dice;
-  critical success: ×2.5. *Waiting for Jason: how long it lasts, whose attacks, a failed roll.
+  critical success: ×2.5. Jason: "next hit only. misses do not remove the mark"; the whole party's next hit counts;
+  "fail = no effect"; a ×2 multiplier (shown in the damage show). Name Deep Profile confirmed.
 - Still on the list: Cold Read, Tells, Footprints, Regulars, Paper Trail, Face in the Crowd, Signal Map, Hard
   Questions, Deep Profile, Triangulate, Tell-Tale, Habits, Mark, Signal Jam, Predictive Model, The Opening,
   Counter-Read, Full Picture (18).
+- Jason: "add a new ability that uses the Stagger mechanic." *Suggested: Call Out (Psychology 3, needs Cold Read):
+  once per fight, shout what an enemy is hiding: roll CHA + Psychology vs their WIL + Composure; success Staggers
+  them 2 s (critical: 4 s); Poise can ignore it as usual. Waiting for Jason.
