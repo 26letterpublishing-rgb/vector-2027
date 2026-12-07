@@ -483,7 +483,7 @@ export function openShop() {
     clockRunning: () => (guest ? Boolean(lobbyClient?.clock?.running) : true),
     checkout: (cart) => {
       if (guest) return lobbyClient.buy(cart);
-      const result = placeOrder(shopper, cart, Date.now(), undefined, { fixedDeliveryMs: EXPLORE_DELIVERY_MS, discount: shopper.coupon ? COUPON_DISCOUNT : 0 });
+      const result = placeOrder(shopper, cart, Date.now(), undefined, { fixedDeliveryMs: EXPLORE_DELIVERY_MS, coupon: shopper.coupon ? COUPON_DISCOUNT : 0 });
       if (result.ok) { delete shopper.coupon; cartMartOrderPlaced(result.orders); refreshEquipment(); }
       else cartMartError(result.error);
     },

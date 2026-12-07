@@ -72,7 +72,7 @@ export function reverenceCardHTML(c) {
     <div class="reverence-heading"><span>Reverence</span><strong>${r}</strong></div>
     <div class="reverence-meter" aria-hidden="true">${slots}</div>
     <small class="reverence-note">Spend ${REROLL_COST} to reroll all the dice of a roll (Exertion dice too). ${r >= REROLL_COST ? "You can reroll." : `You need ${REROLL_COST} to reroll.`} Only the GM awards it.</small>
-    ${ownsAbility(c, "ge:superior-reverence") ? `<button type="button" class="chip-btn" data-superior ${r < SUPERIOR_COST ? "disabled" : ""}>Superior Reverence: spend ${SUPERIOR_COST} for a Milestone</button>` : ""}
+    ${ownsAbility(c, "ge:superior-reverence") ? `<button type="button" class="chip-btn" data-superior ${r < SUPERIOR_COST || c.superiorUsed ? "disabled" : ""}>${c.superiorUsed ? "Superior Reverence: used this session" : `Superior Reverence: spend ${SUPERIOR_COST} for a Milestone`}</button>` : ""}
   </div>`;
 }
 

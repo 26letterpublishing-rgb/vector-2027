@@ -483,6 +483,21 @@ export function primePerks(c, nowMs = 0) {
 }
 export const discountedTotal = (total, discount = 0) => Math.max(0, total - Math.ceil(total * Math.max(0, Math.min(1, discount || 0))));
 
+// Coupon Exploit (Jason, 2026-12-07, fixing the resale loop*): its 85% covers one item, the most expensive one in
+// the order; the rest pays the usual price (birthday, Loyalty Card). That item can't be sold back or Fenced.
+export function couponPick(lines) {
+  let best = null;
+  for (const l of cleanCart(lines)) { const p = catalogItem(l.id).price; if (!best || p > best.price) best = { id: l.id, color: l.color || null, price: p }; }
+  return best;
+}
+// What these lines cost: discount (birthday) on everything, coupon (0.85) on the coupon item, Loyalty Card on top.
+export function linesPrice(character, lines, discount = 0, coupon = 0, pick = coupon ? couponPick(lines) : null) {
+  const subtotal = cartTotal(lines);
+  const has = pick && cleanCart(lines).some((l) => l.id === pick.id && (l.color || null) === pick.color);
+  if (!has) return discountedTotal(subtotal, withLoyalty(character, discount));
+  return discountedTotal(subtotal - pick.price, withLoyalty(character, discount)) + discountedTotal(pick.price, withLoyalty(character, Math.max(discount, coupon)));
+}
+
 export function cartTotal(cart) {
   return cleanCart(cart).reduce((sum, l) => sum + catalogItem(l.id).price * l.qty, 0);
 }
@@ -523,17 +538,22 @@ export function placeOrder(character, cart, nowMs, makeId = () => `ord-${Date.no
   const missing = opts.stock ? lines.find((l) => !cartMartSells(catalogItem(l.id), opts.stock, withCart)) : null;
   if (missing) return { ok: false, error: `Cart Mart doesn't sell the ${catalogItem(missing.id).name} yet.` };
   primePerks(character, nowMs);
-  const discount = withLoyalty(character, opts.discount);
-  const total = discountedTotal(cartTotal(lines), discount);
+  const pick = opts.coupon ? couponPick(lines) : null;
+  const packages = cartPackages(lines);
+  const total = packages.reduce((sum, p) => sum + linesPrice(character, p.lines, opts.discount, opts.coupon, pick), 0);
   const karma = character.karma || 0;
   if (karma < total) return { ok: false, error: `That costs ${total} Karma; you have ${karma}.` };
   character.karma = karma - total;
-  const packages = cartPackages(lines);
+  let marked = false;
   const prime = Boolean(character.prime);
   const orders = packages.map((p, i) => ({
     id: packages.length > 1 ? `${makeId()}-${i + 1}` : makeId(),
-    lines: p.lines.map((l) => ({ id: l.id, name: catalogItem(l.id).name, qty: l.qty, color: l.color })),
-    total: discountedTotal(cartTotal(p.lines), discount), placedAt: nowMs, arriveAt: nowMs + (opts.fixedDeliveryMs ?? deliveryMs(expressSeconds(character, p.seconds), prime)),
+    lines: p.lines.map((l) => {
+      const line = { id: l.id, name: catalogItem(l.id).name, qty: l.qty, color: l.color };
+      if (pick && !marked && l.id === pick.id && (l.color || null) === pick.color) { marked = true; line.coupon = 1; }
+      return line;
+    }),
+    total: linesPrice(character, p.lines, opts.discount, opts.coupon, pick), placedAt: nowMs, arriveAt: nowMs + (opts.fixedDeliveryMs ?? deliveryMs(expressSeconds(character, p.seconds), prime)),
     ...(prime ? { prime: true } : {}),
   }));
   (character.orders ||= []).push(...orders);
@@ -647,6 +667,7 @@ export function addCatalogLine(character, line, makeUid = newUid) {
         // Wearables: one each, with their own colour and armor.
         for (let i = 0; i < line.qty; i += 1) {
           const item = { uid: makeUid(), kind: "Item", catalogId: line.id, name: line.name, color: line.color || cat.colors?.[0] || null, slot: cat.slot, amount: 1, points: cat.armor.map((p) => ({ ...p })) };
+          if (line.coupon && i === 0) item.couponed = true; // bought with a Coupon Exploit: no resale
           if (cat.weapon) { item.weapon = cat.weapon; if (WEAPONS[cat.weapon].magazine) item.mag = WEAPONS[cat.weapon].magazine; delete item.points; }
           if (cat.mech) { item.mech = cat.mech; item.rockets = MECHS[cat.mech].rockets; } // arrives loaded
           items.push(item);
@@ -823,7 +844,7 @@ function ownedItem(character, ref) {
 // null for things Cart Mart never sold (the GM's gifts).
 export function sellValue(item) {
   const cat = item && catalogItem(item.catalogId);
-  if (!cat) return null;
+  if (!cat || item.couponed) return null;
   if (item.ammo) return Math.floor((cat.price * (item.amount || 0)) / (cat.rounds || 1) / 2);
   return Math.floor(cat.price / 2);
 }
@@ -845,6 +866,7 @@ export function sellItem(character, ref) {
   const item = ownedItem(character, ref);
   if (!item) return { ok: false, error: "You don't have that." };
   if (isInUse(character, item)) return { ok: false, error: `Take the ${item.name} off first.` };
+  if (item.couponed) return { ok: false, error: `Cart Mart won't buy back the ${item.name}: it was bought with a Coupon Exploit.` };
   const profit = sellProfit(item);
   if (profit == null) return { ok: false, error: `Cart Mart doesn't buy the ${item.name}.` };
   if (profit <= 0) return { ok: false, error: `Selling the ${item.name} wouldn't make a profit (the fee is ${SELL_FEE} Karma).` };

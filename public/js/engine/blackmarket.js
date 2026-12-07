@@ -116,7 +116,7 @@ export const BM_ITEMS = [
   ["dead-mans-switch", "Dead Man's Switch", 2, "If you go down, a message, item or file you chose goes to whoever you picked."],
   ["rumor-mill", "Rumor Mill", 6, "Plant a rumor: their Vector Score drops 1D10% and their Credit Score drops 50."],
   ["thumbprint", "Thumbprint Alteration", 6, "Change your thumbprint, or copy one from something another person touched. 1 day."],
-  ["coupon-exploit", "Coupon Exploit", 6, "Your next Cart Mart order costs 85% less Karma. Once per session."],
+  ["coupon-exploit", "Coupon Exploit", 6, "The most expensive item in your next Cart Mart order costs 85% less Karma. It can't be sold back or Fenced. Once per session."],
   ["drone-jammer", "Drone Jammer", 8, "Every enemy drone within 10 hexes loses its signal for 30 s."],
   ["back-alley-stim", "Back-Alley Stim", 12, "Gets a downed ally back up at once, in a fight, with full Core and Stability."],
   // Stims (Jason, 2026-12-06). A second dose of the same one in a fight lowers one random Attribute Rating by 1, for good.

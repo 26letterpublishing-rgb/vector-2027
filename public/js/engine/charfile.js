@@ -165,6 +165,7 @@ export function cleanCharacter(raw) {
       else if (typeof i?.grenade === "string" && GRENADES[i.grenade]) item.grenade = i.grenade;
       else if (typeof i?.attachment === "string" && ATTACHMENTS[i.attachment]) item.attachment = i.attachment;
       else if (i?.knuckles) item.knuckles = true;
+      if (item.uid && i.couponed) item.couponed = true; // Coupon Exploit buy: no resale
       return item;
     });
   if (items.length) c.items = items;

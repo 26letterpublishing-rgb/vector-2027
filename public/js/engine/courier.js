@@ -13,7 +13,7 @@ export const canExchange = (c) => owns(c, "bc:exchange-rate");
 
 // What fencing one of this item pays in Yomi (0: not worth it / can't).
 export function fenceValue(item) {
-  if (!item) return 0;
+  if (!item || item.couponed) return 0; // bought with a Coupon Exploit (Jason, 2026-12-07)
   if (item.blackMarket) return Math.max(1, Math.floor((bmItem(item.blackMarket)?.price || 0) / 2));
   const cat = item.catalogId && catalogItem(item.catalogId);
   if (!cat || item.ammo) return 0;
@@ -26,6 +26,7 @@ export function fenceItem(c, index) {
   if (!item) return { ok: false, error: "That item isn't there any more." };
   if (item.uid && Object.values(c.worn || {}).includes(item.uid)) return { ok: false, error: `Take the ${item.name} off first.` };
   const yomi = fenceValue(item);
+  if (item.couponed) return { ok: false, error: `Nobody on the Black Market buys a Coupon Exploit buy: the ${item.name} stays with you.` };
   if (!yomi) return { ok: false, error: `Nobody on the Black Market wants the ${item.name}.` };
   if (item.fake) { exposeFake(c, item); return { ok: false, fake: true, error: `The buyer laughs: your ${item.name} is a counterfeit.` }; }
   if (!item.uid && (item.amount || 1) > 1) item.amount -= 1;

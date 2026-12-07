@@ -50,7 +50,7 @@ export const RACE_ABILITY = {
   Human: { name: "Head Start", text: "You start with 20 XP to spend." },
   "Nordic Flaxen": { name: "Sturdy Frame", text: "Your Threshold is doubled, for Stability and Core marks alike." },
   "Draco Prime": { name: "Shapeshift", text: "Change your character icon any time, even mid-fight, to look like someone else." },
-  Grey: { name: "Engineered Mind", text: "INT, PER, REA and WIL dice cost 1 XP less. Your Core marks soak only half your Threshold." },
+  Grey: { name: "Engineered Mind", text: "INT, PER, REA and WIL dice cost 2 XP less. Your Core marks soak only half your Threshold." },
 };
 export const PLAYABLE_RACES = RACES.filter((r) => !NPC_ONLY_RACES.includes(r));
 // What each Race is, shown when it's picked (Jason, 2026-11-30: "small text

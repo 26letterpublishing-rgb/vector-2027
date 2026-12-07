@@ -150,7 +150,7 @@ export const GHOST_EYES = [
   { id: "ge:mandela-effect", title: "Mandela Effect", kind: "roleplay", nul: 8, text: "Once per session, ask the GM to alter reality about someone. Roll Null: the bigger the change, the higher the difficulty (rename someone 3, change their age 10, they've been dead for 3 years 20). The GM can refuse any change, and it never rewrites another player's character without that player agreeing." },
   { id: "ge:retroactive-null", title: "Retroactive Null", kind: "roleplay", nul: 8, text: "Once per session, roll Null + Mathematics, difficulty 15, to reset time by up to 5 minutes, as long as no fight happened in that time. The play clock goes back; the GM may reset the game to an earlier save. A failed roll still uses it." },
   { id: "ge:nullification", title: "Nullification", kind: "combat", nul: 10, text: "Once per fight, after the damage of one attack against you is rolled and before it's applied, cancel all of it." },
-  { id: "ge:superior-reverence", title: "Superior Reverence", kind: "roleplay", nul: 10, text: "Spend 3 Reverence to gain a Milestone. No limit." },
+  { id: "ge:superior-reverence", title: "Superior Reverence", kind: "roleplay", nul: 10, text: "Spend 3 Reverence to gain a Milestone. Once per session." },
 ];
 export const GHOST_HIGH_BALLS = 4;
 

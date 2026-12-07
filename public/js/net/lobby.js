@@ -208,7 +208,7 @@ export class LobbyHost {
   // the ones the latest Milestone added (the "NEW" sticker).
   // The Network's tasks: what isn't live yet, and an unclaimed task's details, stay on the GM's computer.
   // Black Market: no outcomes, no fakes, and a dealer's honesty only once the player knows it.
-  playerView(c) { return { ...c, network: playerNetworkView(c.network), ...shopView(this.weaponStock), blackMarket: this.bmUnlocked, netTasks: undefined, netSeen: undefined, netRequest: undefined, shUses: undefined, net: playerTasksView(c, this.clockNow, this.net?.chains), ...this.bmView(c), ghost: this.ghostView(c) }; }
+  playerView(c) { return { ...c, network: playerNetworkView(c.network), ...shopView(this.weaponStock), blackMarket: this.bmUnlocked, netTasks: undefined, netSeen: undefined, netRequest: undefined, shUses: undefined, net: playerTasksView(c, this.clockNow, this.net?.chains), ...this.bmView(c), ghost: this.ghostView(c), superiorUsed: c.superiorSession != null && c.superiorSession === this.bmRoom?.session }; }
   // Ghost Eyes (2026-12-06): real hidden information for the true hallucinations, only on a Ghost-Eyed player's device.
   ghostView(c) { return ghostIntel(c, { honesty: (n) => bmDealer(n)?.honesty || "", story: this.story, chapterOn: this.ghostChapterOn }); }
   // The GM's switch in the Script tab: hallucination #40 (the next chapter's title on a Cart Mart banner). Default on.
@@ -726,9 +726,9 @@ export class LobbyHost {
     const c = this.characters[playerId];
     if (!c) return this.send({ type: "shop-error", text: "Make a character first." }, playerId);
     // Their birthday (the in-game date): the birthday discount.
-    // A Coupon Exploit (Black Market): 85% off the next order.
-    const discount = Math.max(isBirthday(c.birthday, gameDate(this.clock.startDate, this.clockNow)) ? BIRTHDAY_DISCOUNT : 0, c.coupon ? COUPON_DISCOUNT : 0);
-    const result = placeOrder(c, cart, this.clockNow, undefined, { stock: new Set(shopView(this.weaponStock).shopStock), discount });
+    // A Coupon Exploit (Black Market): 85% off the most expensive item in the next order.
+    const discount = isBirthday(c.birthday, gameDate(this.clock.startDate, this.clockNow)) ? BIRTHDAY_DISCOUNT : 0;
+    const result = placeOrder(c, cart, this.clockNow, undefined, { stock: new Set(shopView(this.weaponStock).shopStock), discount, coupon: c.coupon ? COUPON_DISCOUNT : 0 });
     if (!result.ok) return this.send({ type: "shop-error", text: result.error }, playerId);
     delete c.coupon;
     this.save();
@@ -877,9 +877,12 @@ export class LobbyHost {
   }
 
   // Superior Reverence: 3 Reverence buy a Milestone of their own (the usual three Abilities or XP).
+  // Once per session (Jason, 2026-12-07: it was unlimited, and Luck Snowball fed it).
   superiorReverence(playerId, rng = Math.random) {
     const c = this.characters[playerId];
     if (!c || !ownsAbility(c, "ge:superior-reverence") || (c.reverence || 0) < SUPERIOR_COST) return;
+    if (c.superiorSession === this.bmRoom.session) return this.send({ type: "shop-error", text: "Superior Reverence is used up this session." }, playerId);
+    c.superiorSession = this.bmRoom.session;
     c.reverence -= SUPERIOR_COST;
     const party = this.milestones;
     const n = superiorMilestoneN(c, party);

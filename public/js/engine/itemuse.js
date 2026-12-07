@@ -63,7 +63,7 @@ export const ITEM_USES = {
     } },
   "bm:coupon-exploit": { kind: "auto", single: true,
     check: ({ user, session }) => (user.couponSession === session ? "Once per session: you've already used one." : ""),
-    apply: ({ user, session }) => { user.coupon = true; user.couponSession = session; return "The next Cart Mart order costs 85% less Karma."; } },
+    apply: ({ user, session }) => { user.coupon = true; user.couponSession = session; return "The most expensive item in your next Cart Mart order costs 85% less Karma."; } },
   "bm:profile-scrambler": roleplay("Their Network Profile is randomized for the rest of this session. Their real name shows in parentheses next to the fake one."),
   "bm:citywide-emp": roleplay("All electricity in a 5-mile radius goes out, theirs included. Ask if they set a timer."),
   "bm:algorithm-detector": roleplay("Tell them how many Network Algorithms are active in the area (the average is 25%).", { single: false }),

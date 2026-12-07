@@ -28,7 +28,7 @@ test("Grey: Core marks soak half the Threshold (rounded up); Stability keeps all
   assert.equal(applyDamage({ stability: 10, core: 10 }, t, t, coreThreshold(grey)).stabilityLost, 1);
 });
 
-test("Grey: INT, PER, REA and WIL dice cost 1 XP less; other Attributes don't", () => {
+test("Grey: INT, PER, REA and WIL dice cost 2 XP less; other Attributes don't", () => {
   const grey = make("Grey"), human = make("Human");
   for (const key of ["INT", "PER", "REA", "WIL", "STR", "HTH"]) {
     grey.attributes[key].visible = true;
@@ -36,9 +36,9 @@ test("Grey: INT, PER, REA and WIL dice cost 1 XP less; other Attributes don't", 
   }
   const add = (c, k) => attributeOptions(c, k).find((o) => o.type === "die-add").cost;
   const up = (c, k) => attributeOptions(c, k).find((o) => o.type === "die-up")?.cost;
-  assert.equal(add(grey, "INT"), 3);
+  assert.equal(add(grey, "INT"), 2);
   assert.equal(add(human, "INT"), 4);
-  assert.equal(up(grey, "WIL"), up(human, "WIL") - 1);
+  assert.equal(up(grey, "WIL"), up(human, "WIL") - 2);
   assert.equal(add(grey, "STR"), 4);
 });
 

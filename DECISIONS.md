@@ -5724,3 +5724,20 @@ mechanics, and an image. I don't have the images yet. Use placeholders for now. 
   - *Classes keep what they start with (1 Drone, Ghost Eyes and Null, 3 Cybernetics) and add one line on the theme of
     their Abilities (Drone Shepherd, Signal Hunter, Cyborg Ninja, Chaos Engineer, Black Courier). Ghostwalker has no
     Class Abilities, so it has no theme line. The generic "offered after an award" line is gone from the panels.
+
+## 2026-12-07: Balance fixes after the review
+After a balance review (Races, Classes, weapons, Ability combos), Jason: "i want to fix 1, 2, greys, and buff the rocket
+launcher. everything else can remain unchanged."
+- Coupon Exploit (fix 1, the resale loop: 85% off a 20 × 99 order, then selling at half price):
+  - *Its 85% now covers one item: the most expensive one in the order. Everything else pays the usual price (a
+    birthday discount and Loyalty Card still apply). The cart shows which item it covers.
+  - *That item can't be sold back to Cart Mart or Fenced (`couponed` on the item). A second copy bought in the same
+    order can. Stackable items (ammo, grenades) aren't marked; one cheap item a session isn't worth stopping.
+- Superior Reverence (fix 2, unlimited Milestones with Luck Snowball): *once per session (the Black Market session,
+  like Read Receipts). The button says "used this session".
+- Grey: *INT, PER, REA and WIL dice now cost 2 XP less (was 1): a new d4 2 XP, growing one 4/6/8. The half Core
+  Threshold stays, matching the panel's "slightly more vulnerable to damage".
+- Rocket Launcher: *5d12 → 8d12, range 5 → 8, Preparation 15 → 6 s, Recovery 5 → 3 s (23 s → 12 s before Ordnance).
+  Price unchanged (5,000). The Homing Launcher was left alone, as asked, so it is now weaker than the plain one.
+- Unchanged, as asked: Human 20 XP, Cyborg Ninja's 3 Cybernetics, Ghostwalker, Kill Window, the Tier 1 shotguns and
+  Bullwhip, Coin Flip on the phone, drone swarms, the 1-mark minimum per hit.
