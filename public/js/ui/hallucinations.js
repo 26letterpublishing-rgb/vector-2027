@@ -19,6 +19,7 @@ import { tink, thunk } from "./terminal.js";
 import { skullAttack } from "./skullattack.js";
 import { showFakeApp, fakeAppShowing } from "./afkapp.js";
 import { showCrackedScreen, crackShowing } from "./crackscreen.js";
+import { showIncomingCall, callShowing } from "./phonecall.js";
 import { attributeRating, hpThreshold } from "../engine/rules.js";
 import { CONFIG } from "../engine/config.js";
 import { NETWORK_STATS, ELIMINATION } from "../engine/network.js";
@@ -458,6 +459,10 @@ const H = [
   { n: 49, name: "Away from the screen: cracks across it", fight: "out", ok: () => false, run() {
     showCrackedScreen().catch((e) => console.warn("hallucination 49", e));
   } },
+  // #50 (Jason, 2026-12-07; approved on public/call-preview.html): an unknown caller, at random, in or out of a fight*.
+  { n: 50, name: "An unknown caller rings", fight: "any", run() {
+    showIncomingCall({ noFlash: noFlashOn() }).catch((e) => console.warn("hallucination 50", e));
+  } },
   { n: 28, name: "A whisper through the fight music", fight: "in", run() { const stop = whisper(6, "music"); later(stop, 6000); } },
   { n: 29, name: "A dealer's real honesty", fight: "out", truth: true, ok: () => Object.keys(intel()?.dealers || {}).length > 0, run() {
     const [name, honesty] = pick(Object.entries(intel().dealers));
@@ -576,7 +581,7 @@ const IDS = {
   29: ["dealer-honesty", "Dealer's honesty"], 30: ["network-rating", "Secret rating"], 31: ["enemy-threshold", "Enemy Threshold"], 32: ["kill-tasks", "Kill tasks"],
   33: ["hidden-attribute", "Hidden Attribute"], 34: ["order-fate", "Order's fate"], 35: ["vector-score-title", "Vector Score title"], 36: ["task-death", "Task's hidden reward"],
   37: ["next-to-act", "Who acts next"], 40: ["chapter-banner", "Next chapter banner"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
-  44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"],
+  44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"],
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]
@@ -757,7 +762,7 @@ function tickClock() {
 }
 let backAt = 0, wasHere = true;
 // The first-run tutorial, a new character's cards or an open popup: a hallucination waits for them.
-const busy = () => Boolean(app.tut || app.cardOpen || app.cardQueue?.length || installing || fakeAppShowing() || crackShowing() || document.querySelector(".modal-layer"));
+const busy = () => Boolean(app.tut || app.cardOpen || app.cardQueue?.length || installing || fakeAppShowing() || crackShowing() || callShowing() || document.querySelector(".modal-layer"));
 // #48 (Jason, 2026-12-06): after 3 minutes with no touch, out of a fight, a hallucination that comes due is this one*.
 const AFK_MS = 3 * 60000;
 

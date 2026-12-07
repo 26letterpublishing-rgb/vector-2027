@@ -5272,7 +5272,7 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
   fight; when one comes due then, it's #48 or #49 at random. Other hallucinations wait until the cracks are gone.
   It's in the Animations tab's "Out of a fight" list. There are now 46 hallucinations.
 
-## 2026-12-07: Ghost Eyes hallucination #50, the incoming call (preview: public/call-preview.html, waiting for Jason)
+## 2026-12-07: Ghost Eyes hallucination #50, the incoming call (approved preview: public/call-preview.html; built)
 - Jason: "Incoming call screen appears randomly. Phone rings loudly until answer is clicked. After its clicked a
   different screen pops up saying "unknown caller" with a timer counting up for 6 seconds. then the screen
   transitions to Vector in a loud confusing way. If decline is clicked instead, the phone flashes white and makes a
@@ -5295,5 +5295,6 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
 - *The confusing return: 1.8 s of torn slices of the call screen with Vector showing between them, colour
   inversions, and loud overdriven noise (scraps of the ring, howling sweeps, crushed static, a
   boom). "No flashing" drops the inversions and makes Decline's flash soft.
-- *When (once approved): in the regular random pool, in or out of a fight (the fight clock keeps going, like the
-  blue screen).
+- Jason: "its perfect" (approved). *When: in the regular random pool, in or out of a fight (the fight clock keeps
+  going, like the blue screen); other hallucinations wait until the call is over. It's in the Animations tab's
+  "Anywhere" list. There are now 47 hallucinations.
