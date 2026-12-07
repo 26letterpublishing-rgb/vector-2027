@@ -68,6 +68,7 @@ export function scriptHTML(ui, g) {
       ${st.mode === "write" ? write : run()}
       <div class="story-files"><button type="button" class="mini-btn" data-story-save>Save story to file</button><button type="button" class="mini-btn" data-story-load>Load story from file…</button>${Object.keys(story.sent).length ? `<button type="button" class="mini-btn" data-story-unsend>Unmark sent checks</button>` : ""}
         <small class="fine">Story files hold your chapters and Keywords, to prep adventures ahead or reuse them. Loading one adds its chapters to this story. Your story is also saved in campaign files.</small></div>
+      <label class="story-ghost fine" style="display:block;margin-top:8px"><input type="checkbox" data-ghost-chapter ${h.ghostChapterOn ? "checked" : ""}> Ghost Eyes: a hallucination can show your <b>next chapter's title</b> on a Ghost-Eyed player's Cart Mart banner</label>
     </section>
     <section class="tool-card"><h2>Keywords <span class="count">checks with a reward</span></h2>
       <p class="fine">A Keyword is a check with a reward: whoever beats its Difficulty gets a private message or a reward (XP, Karma, Reverence, an Item or Award). Failing gets nothing. Put it in your script as <code>::Keyword:NAME::</code> or send it from here.</p>
@@ -166,6 +167,8 @@ export function bindScript(root, ui, g, { render, say }) {
     save();
     say(`Check sent to ${n} character${n === 1 ? "" : "s"}. The results show under Rolls.`);
   }));
+  // Ghost Eyes (2026-12-06): the GM's switch for hallucination #40 (default on).
+  root.querySelector("[data-ghost-chapter]")?.addEventListener("change", (e) => { h.ghostChapterOn = e.target.checked; });
   root.querySelector("[data-story-unsend]")?.addEventListener("click", () => { story().sent = {}; save(); render(); });
   // Story files.
   root.querySelector("[data-story-save]")?.addEventListener("click", async () => {

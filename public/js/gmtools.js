@@ -403,10 +403,12 @@ function inboxHTML(ui, g) {
       body = `<p>Asks: <b>${escapeHtml(r.label)}</b></p>${e.text ? `<p>${escapeHtml(e.text)}</p>` : ""}${r.status === "pending"
         ? `<div class="inbox-actions"><button type="button" class="mini-btn go" data-inbox-approve="${e.id}">Approve</button><button type="button" class="mini-btn" data-inbox-deny="${e.id}">Deny</button></div>`
         : `<p class="inbox-status ${r.status}">${r.status === "approved" ? "✓ Approved" : "✗ Denied"}</p>`}`;
+    } else if (e.kind === "hallucination") {
+      tag = "hallucination"; // Ghost Eyes (2026-12-06): a quiet line, already read, no Reply
     }
     return `<article class="inbox-entry ${e.from === "gm" ? "sent" : "got"} ${tag} ${fresh(e) ? "fresh" : ""}">
       <header><b>${who}</b><span class="inbox-tag">${tag}</span><time>${inboxTime(e.at)}</time></header>${body}
-      ${e.from !== "gm" && e.from !== "network" && e.kind !== "request" && e.kind !== "drop" && e.kind !== "item-use" ? `<button type="button" class="mini-btn" data-inbox-reply="${escapeHtml(e.from)}">Reply</button>` : ""}</article>`;
+      ${e.from !== "gm" && e.from !== "network" && e.kind !== "request" && e.kind !== "drop" && e.kind !== "item-use" && e.kind !== "hallucination" ? `<button type="button" class="mini-btn" data-inbox-reply="${escapeHtml(e.from)}">Reply</button>` : ""}</article>`;
   };
   const noParty = !Object.keys(h.characters).length;
   return `<div class="gm-panel">
