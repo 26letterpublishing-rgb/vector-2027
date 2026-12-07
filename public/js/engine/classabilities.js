@@ -98,6 +98,37 @@ export const BLACK_COURIER = [
   { id: "bc:exchange-rate", title: "Exchange Rate", kind: "roleplay", attr: "CHA", from: sk("Gambling", 6), needs: ["bc:fence", "bc:vouched-for"], rating: { CHA: 8 }, ownClass: 7, text: "Swap Karma and Yomi on your phone, any time, either way (250 Karma = 1 Yomi)." },
 ];
 
+// Signal Hunter (Jason, 2026-12-06/07; the Sheet's "Signal Hunter" tab): the intel Class. Watching, investigating,
+// reading people and the Network. "Chaos breaks, hunter gathers intel." A Skill level in Needs is enforced
+// (`skills`), as the Sheet gives 0 balls below a start of 2 or more.
+export const SIGNAL_HUNTER = [
+  { id: "sh:cold-read", title: "Cold Read", kind: "roleplay", attr: "PER", from: sk("Psychology"), text: "Talk to someone for a minute, and the GM tells you one thing they're hiding or nervous about. Whenever anyone lies to you, the GM tells you something's off, but not what." },
+  { id: "sh:footprints", title: "Footprints", kind: "roleplay", attr: "PER", from: sk("Investigate"), text: "At any place, the GM tells you roughly who's been there in the last day. Once per scene, study an object (barcodes, wear, batch numbers): where it was made, roughly where it's been, and one fact about the last person who held it, never what the Network wanted it for." },
+  { id: "sh:paper-trail", title: "Paper Trail", kind: "roleplay", attr: "INT", from: sk("Mathematics"), text: "Follow money: you learn who paid whom and roughly when." },
+  { id: "sh:face-in-the-crowd", title: "Face in the Crowd", kind: "roleplay", attr: "PER", from: sk("Awareness"), text: "You always spot someone you've seen before, in any crowd. Anywhere you've been twice, you also notice anything out of place and anyone who doesn't belong." },
+  { id: "sh:signal-map", title: "Signal Map", kind: "roleplay", attr: "INT", from: sk("Navigate"), text: "You know where every camera, scanner and dead zone around you is." },
+  { id: "sh:hard-questions", title: "Hard Questions", kind: "roleplay", attr: "CHA", from: sk("Intimidate"), text: "Once per session, the GM answers one question truthfully: a yes-or-no question about someone you're questioning, or \"what one thing would wreck this plan?\" about any plan, yours or someone else's." },
+  { id: "sh:deep-profile", title: "Deep Profile", kind: "roleplay", attr: "INT", from: sk("Computers"), text: "See anyone's full Network Profile (hidden parts too), their Vector Score and last few Network Tasks. Keep a file on one person and always know their last Network check-in." },
+  { id: "sh:triangulate", title: "Triangulate", kind: "between", attr: "INT", from: sk("Technology"), text: "Pinpoint where a call, message or signal came from." },
+  { id: "sh:composed", title: "Composed", kind: "combat", attr: "WIL", from: sk("Composure"), text: "Your Poise points are doubled, and you get Poise points (1 per 2 Composure) without Poise Under Pressure." },
+  { id: "sh:talk-them-through", title: "Talk Them Through", kind: "combat", attr: "CHA", from: sk("Psychology"), text: "Spend 1 of your Poise points to give an ally 1 Poise point, any time, any distance. Or once per fight, 1 Reverence refills an ally's Poise completely." },
+  { id: "sh:plate-reader", title: "Plate Reader", kind: "roleplay", attr: "INT", from: sk("Technology", 2), needs: ["sh:triangulate"], skills: { Technology: 2 }, text: "Name a vehicle or a person (everyone carries a phone): the GM tells you where they've been in the last day and where they're headed. A dead battery, a burner phone, jamming or a Ghostwalker breaks the trail; a manually driven car is harder to follow." },
+  { id: "sh:tell-tale", title: "Tell-Tale", kind: "combat", attr: "PER", from: sk("Intuition", 3), skills: { Intuition: 3 }, text: "You see which action an enemy picked while they're still in Preparation." },
+  { id: "sh:habits", title: "Habits", kind: "combat", attr: "PER", from: sk("Investigate", 3), skills: { Investigate: 3 }, text: "Each attack an enemy makes on you gives +1 Dodge against them for the rest of the fight, up to +5." },
+  { id: "sh:mark", title: "Mark", kind: "combat", attr: "INT", from: sk("Awareness", 3), needs: ["sh:face-in-the-crowd"], skills: { Awareness: 3 }, text: "Once per fight, roll INT + Psychology vs the target's CHA + Deceive. Success: the party's next hit on them deals ×2 (critical success: ×2.5). Misses don't remove the Mark; a failed roll does nothing." },
+  { id: "sh:predictive-model", title: "Predictive Model", kind: "combat", attr: "INT", from: sk("Mathematics", 3), skills: { Mathematics: 3 }, rating: { INT: 5 }, text: "Name one enemy at the start of a fight. Their first attack on you misses." },
+  { id: "sh:the-opening", title: "The Opening", kind: "combat", attr: "PER", from: sk("Psychology", 3), needs: ["sh:cold-read"], skills: { Psychology: 3 }, text: "Once per fight, your next hit is a critical." },
+  { id: "sh:call-out", title: "Call Out", kind: "combat", attr: "CHA", from: sk("Psychology", 3), needs: ["sh:cold-read"], skills: { Psychology: 3 }, text: "Once per fight, roll CHA + Psychology vs an enemy's WIL + Composure. Success Staggers them 2 s (critical success: 4 s). Poise can ignore it." },
+  { id: "sh:nerve-read", title: "Nerve Read", kind: "combat", attr: "PER", from: sk("Intuition", 3), needs: ["sh:call-out"], skills: { Intuition: 3 }, text: "A successful Call Out takes 1 Poise from the enemy before the Stagger; a critical one takes all of it." },
+  { id: "sh:counter-read", title: "Counter-Read", kind: "combat", attr: "PER", from: sk("Psychology", 4), skills: { Psychology: 4 }, text: "Enemies who Dodge your attacks set their highest die aside." },
+  { id: "sh:full-picture", title: "Full Picture", kind: "combat", attr: "INT", from: at("INT", 8), needs: ["sh:deep-profile"], rating: { INT: 8 }, text: "You see every enemy's Decision meter and what's left of each layer: Armor, Stability and Core." },
+  { id: "sh:replay", title: "Replay", kind: "roleplay", attr: "PER", from: sk("Technology", 3), needs: ["sh:signal-map"], skills: { Technology: 3 }, text: "Pull footage from a camera you know about, up to 24 hours back: the GM describes what happened in front of it. Cameras on some corporate ground refuse (\"against this region's corporate policy\")." },
+  { id: "sh:background-check", title: "Background Check", kind: "between", attr: "INT", from: sk("Computers", 3), needs: ["sh:deep-profile"], skills: { Computers: 3 }, text: "Once per person, pull their work history: where they've worked, for whom and for how long, plus their exact Attributes and Skills." },
+  { id: "sh:outcome-foresight", title: "Outcome Foresight", kind: "roleplay", attr: "INT", from: sk("Computers", 3), ownClass: 5, text: "Network Tasks that are part of a chain show the next two tasks they lead to." },
+  { id: "sh:read-receipts", title: "Read Receipts", kind: "between", attr: "INT", from: sk("Computers", 3), needs: ["sh:deep-profile"], skills: { Computers: 3 }, text: "Once per session, hack into every other player's Inbox for 1 hour: read every message between them and the GM, old and new, as it arrives. They aren't told." },
+  { id: "sh:leaked-script", title: "Leaked Script", kind: "between", attr: "INT", from: sk("Computers", 4), needs: ["sh:read-receipts"], skills: { Computers: 4 }, text: "Once per session, a glitchy patch of the GM's notes for this chapter appears on your phone: a few lines, most words scrambled into static. Each point of Computers makes 10% of the words readable. Planned checks in the patch leak too if they're readable." },
+];
+
 // Ghost Eyes (Jason, 2026-12-06; his edited "Ghost Eyes Abilities" sheet). Anyone with Ghost Eyes draws them
 // (every Ghostwalker starts with Ghost Eyes). The first five have fixed balls; the rest join once Null is high
 // enough, with 4 balls each*. Null is rolled for anything Ghost Eyes related.
@@ -137,6 +168,7 @@ export const REAL_CLASS_ABILITIES = {
   "Cyborg Ninja": CYBORG_NINJA,
   "Chaos Engineer": CHAOS_ENGINEER,
   "Black Courier": BLACK_COURIER,
+  "Signal Hunter": SIGNAL_HUNTER,
   // Jason (2026-12-06): "Ghostwalkers are a class that simply start with Ghost Eyes." Their Abilities are the
   // Ghost Eyes ones, so the Class pool itself is empty (no placeholders).
   Ghostwalker: [],

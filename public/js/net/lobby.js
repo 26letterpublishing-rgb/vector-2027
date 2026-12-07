@@ -36,6 +36,7 @@ import { fenceItem, exchange } from "../engine/courier.js";
 import { skillFamily } from "../engine/creation.js";
 import { REST_RULES, canRest, restText, applyRest, restSummary } from "../engine/rest.js";
 import { ghostIntel, hasGhostEyes } from "../engine/hallucinations.js"; // Ghost Eyes hallucinations (2026-12-06)
+import { READ_RECEIPTS, LEAKED_SCRIPT, shUses, startReadReceipts, readReceiptsActive, hackedThreads, canLeakScript, useLeakScript, scriptPatch, leakReadable } from "../engine/signalhunter.js"; // Signal Hunter hacks (2026-12-07)
 import { awardDrone, repairDrones } from "../engine/drones.js"; // Drone Shepherd
 
 // Requests a player can send to the GM's inbox (approve / deny). Each action:
@@ -205,7 +206,7 @@ export class LobbyHost {
   // the ones the latest Milestone added (the "NEW" sticker).
   // The Network's tasks: what isn't live yet, and an unclaimed task's details, stay on the GM's computer.
   // Black Market: no outcomes, no fakes, and a dealer's honesty only once the player knows it.
-  playerView(c) { return { ...c, network: playerNetworkView(c.network), ...shopView(this.weaponStock), blackMarket: this.bmUnlocked, netTasks: undefined, netSeen: undefined, netRequest: undefined, net: playerTasksView(c, this.clockNow, this.net?.chains), ...this.bmView(c), ghost: this.ghostView(c) }; }
+  playerView(c) { return { ...c, network: playerNetworkView(c.network), ...shopView(this.weaponStock), blackMarket: this.bmUnlocked, netTasks: undefined, netSeen: undefined, netRequest: undefined, shUses: undefined, net: playerTasksView(c, this.clockNow, this.net?.chains), ...this.bmView(c), ghost: this.ghostView(c) }; }
   // Ghost Eyes (2026-12-06): real hidden information for the true hallucinations, only on a Ghost-Eyed player's device.
   ghostView(c) { return ghostIntel(c, { honesty: (n) => bmDealer(n)?.honesty || "", story: this.story, chapterOn: this.ghostChapterOn }); }
   // The GM's switch in the Script tab: hallucination #40 (the next chapter's title on a Cart Mart banner). Default on.
@@ -485,8 +486,47 @@ export class LobbyHost {
   toInbox(fields) {
     const entry = inboxEntry(fields);
     this.inbox = addToInbox(this.inbox, entry);
+    // Read Receipts: a hacking Signal Hunter sees the new message as it arrives.
+    if (entry.kind === "message") for (const pid of Object.keys(this.characters || {})) if (readReceiptsActive(this.characters[pid], this.bmRoom.session, this.clockNow)) this.sendSignal(pid);
     this.onChange();
     return entry;
+  }
+
+  // ---- Signal Hunter hacks (2026-12-07; engine/signalhunter.js) ----
+  // What a Signal Hunter's phone gets: this session's uses and, while Read Receipts runs, the other
+  // players' threads with the GM (only to this player: the others get no sign).
+  sendSignal(playerId) {
+    const c = this.characters[playerId];
+    if (!c || !(ownsAbility(c, READ_RECEIPTS) || ownsAbility(c, LEAKED_SCRIPT))) return;
+    const session = this.bmRoom.session;
+    const u = shUses(c, session);
+    const on = readReceiptsActive(c, session, this.clockNow);
+    this.send({ type: "sh-state", clock: clockView(this.clock), session, rrUntil: u.rrUntil, rrUsed: u.rrUntil != null, leakUsed: Boolean(u.leak), threads: on ? hackedThreads(this.inbox, this.characters, playerId) : [] }, playerId);
+  }
+  readReceipts(playerId) {
+    const c = this.characters[playerId];
+    if (!c || !ownsAbility(c, READ_RECEIPTS)) return;
+    if (startReadReceipts(c, this.bmRoom.session, this.clockNow) == null) return this.send({ type: "sh-error", text: "Read Receipts is used up this session." }, playerId);
+    this.save();
+    this.toInbox({ kind: "hack", from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `${c.name} used Read Receipts: for 1 hour of play time they read every other player's messages with you.`, unread: false });
+    this.sendSignal(playerId);
+  }
+  leakScript(playerId, rng = Math.random) {
+    const c = this.characters[playerId];
+    if (!c || !ownsAbility(c, LEAKED_SCRIPT)) return;
+    const session = this.bmRoom.session;
+    if (!canLeakScript(c, session)) return this.send({ type: "sh-error", text: "Leaked Script is used up this session." }, playerId);
+    const story = this.story;
+    const chapter = story.chapters.find((ch) => ch.id === story.active);
+    const keywordCheck = (name) => { const k = story.keywords.find((kw) => kw.keyword.toLowerCase() === String(name).toLowerCase()); return k ? { attr: k.attr, skill: k.skill, dc: k.dc } : null; };
+    const patch = chapter ? scriptPatch(chapter.text, { seed: Math.floor(rng() * 2 ** 31), computers: Math.round(leakReadable(c) * 10), keywordCheck }) : null;
+    // No notes for this chapter: nothing leaks, and the use isn't spent.
+    if (!patch) return this.send({ type: "sh-error", text: "Nothing leaks: there are no notes to pull." }, playerId);
+    useLeakScript(c, session);
+    this.save();
+    this.toInbox({ kind: "hack", from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `Script leaked to ${c.name} (${chapter.name}, ${patch.readable} of ${patch.words} words readable).`, unread: false });
+    this.send({ type: "sh-leak", lines: patch.lines, words: patch.words, readable: patch.readable }, playerId);
+    this.sendSignal(playerId);
   }
   markInboxRead() {
     if (!this.inboxUnread) return;
@@ -920,6 +960,7 @@ export class LobbyHost {
     // The Black Market: 10 new dealers online.
     bmNewSession(this.bmRoom);
     this.saveBmRoom();
+    for (const pid of Object.keys(this.characters)) this.sendSignal(pid); // Signal Hunter: this session's uses start over
     this.save();
     this.broadcast();
     this.onChange();
@@ -990,7 +1031,7 @@ export class LobbyHost {
       return;
     }
     if (msg.type === "players") { this.players = msg.players; this.broadcast(); this.onChange(); }
-    else if (msg.type === "hello") this.broadcast(msg.from);
+    else if (msg.type === "hello") { this.broadcast(msg.from); this.sendSignal(msg.from); }
     else if (msg.type === "from-player") this.fromPlayer(msg.from, msg.message || {});
   }
 
@@ -1028,6 +1069,8 @@ export class LobbyHost {
     }
     if (message.type === "net") return this.netFromPlayer(playerId, message);
     if (message.type === "superior-reverence") return this.superiorReverence(playerId);
+    if (message.type === "sh-read-receipts") return this.readReceipts(playerId);
+    if (message.type === "sh-leak") return this.leakScript(playerId);
     // Ghost Eyes (2026-12-06): a quiet line after each hallucination, already read.
     if (message.type === "hallucination") {
       const c = this.characters[playerId];
@@ -1471,6 +1514,11 @@ export class LobbyGuest {
     else if (msg.type === "check") this.handlers.onCheck?.(msg.check);
     else if (msg.type === "gift") this.handlers.onGift?.(msg);
     else if (msg.type === "message") this.handlers.onMessage?.(msg.text, msg);
+    // Signal Hunter hacks (2026-12-07): ui/signalhunter.js listens for "vector:signal".
+    else if (msg.type === "sh-state" || msg.type === "sh-leak" || msg.type === "sh-error") {
+      if (msg.type === "sh-state") this.signal = msg;
+      if (typeof dispatchEvent === "function" && typeof CustomEvent === "function") dispatchEvent(new CustomEvent("vector:signal", { detail: msg }));
+    }
     else if (msg.type === "clear-auto") this.handlers.onClearAuto?.();
     else if (msg.type === "purchased") this.handlers.onPurchased?.(msg);
     else if (msg.type === "milestone-done") this.handlers.onMilestoneDone?.(msg);
@@ -1578,6 +1626,10 @@ export class LobbyGuest {
   hallucinated(name, truth = false) {
     return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "hallucination", name: String(name).slice(0, 120), truth: Boolean(truth) } }).catch(() => {});
   }
+
+  // Signal Hunter (2026-12-07): Read Receipts / Leaked Script; the GM's computer checks the session's use.
+  readReceipts() { return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "sh-read-receipts" } }); }
+  leakScript() { return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "sh-leak" } }); }
 
   messageGm(text) {
     return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "gm-message", text: String(text).slice(0, 400) } });

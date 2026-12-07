@@ -1,0 +1,28 @@
+/* Signal Hunter hacks on the phone (2026-12-07; ui/signalhunter.js): terminal look, magenta (red is for game-wide pauses). */
+#shHack[hidden] { display: none; }
+.sh-term { --sh: #ff3fa4; --sh-dim: #8a2a63; margin-bottom: 10px; padding: 8px; border: 1px solid var(--sh-dim); background: #0a0208;
+  font-family: "Press Start 2P", ui-monospace, Menlo, monospace; font-size: 8px; line-height: 1.7; color: var(--sh); text-shadow: 0 0 6px rgba(255, 63, 164, .35); }
+.sh-head { color: #ffc2e3; margin-bottom: 4px; letter-spacing: .06em; }
+.sh-head::after { content: "_"; animation: shBlink 1s steps(1) infinite; }
+@keyframes shBlink { 50% { opacity: 0; } }
+.sh-line { margin: 2px 0 6px; overflow-wrap: anywhere; }
+.sh-line.dim { color: var(--sh-dim); text-shadow: none; }
+.sh-line.live { color: #ffc2e3; }
+.sh-btn { display: block; font: inherit; color: var(--sh); background: none; border: 1px solid var(--sh-dim); padding: 6px 8px; margin: 4px 0 2px; cursor: pointer; text-align: left; width: 100%; }
+.sh-btn:hover, .sh-btn:focus-visible { border-color: var(--sh); color: #ffc2e3; outline: none; }
+.sh-btn.small { font-size: 7px; padding: 4px 6px; }
+.sh-threads { max-height: 34vh; overflow-y: auto; }
+.sh-thread { border-top: 1px dashed var(--sh-dim); padding-top: 4px; margin-top: 4px; }
+.sh-thread summary { cursor: pointer; color: #ffc2e3; }
+.sh-thread summary small { color: var(--sh-dim); font-size: 7px; }
+.sh-msg { margin: 4px 0; padding: 3px 6px; border-left: 2px solid var(--sh-dim); white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, Menlo, monospace; font-size: 11px; text-shadow: none; color: #f5d0e6; }
+.sh-msg.gm { border-left-color: var(--sh); }
+.sh-msg small { display: block; font-size: 9px; color: var(--sh); }
+.sh-msg i { display: block; color: var(--sh-dim); }
+.sh-leak-card { background: #0a0208; }
+.sh-leak { text-align: left; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.7; color: #f5d0e6; padding: 8px; border: 1px solid #8a2a63; max-height: 50vh; overflow-y: auto; }
+.sh-leak-line { margin-bottom: 6px; overflow-wrap: anywhere; }
+.sh-noise { color: #8a2a63; letter-spacing: -.05em; animation: shStatic .18s steps(2) infinite; }
+@keyframes shStatic { 50% { opacity: .55; } }
+.sh-chip { display: inline-block; padding: 0 5px; border: 1px solid #ff3fa4; border-radius: 4px; color: #ff3fa4; font-size: 11px; }
+@media (prefers-reduced-motion: reduce) { .sh-noise, .sh-head::after { animation: none; } }

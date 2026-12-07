@@ -609,7 +609,10 @@ export const MOMENTUM_PER_HEX = 0.25;
 export const npcPoiseDefault = (character) => 1 + Math.floor(skillLevel(character, "Composure") / 2);
 export function poiseMax(character) {
   if (character?.team === "npc" && (character.npcTemplate || Number.isFinite(character.npcPoise))) return Number.isFinite(character.npcPoise) ? Math.max(0, character.npcPoise) : Math.max(npcPoiseDefault(character), ownsAbility(character, "poise") ? Math.floor(skillLevel(character, "Composure") / 2) : 0);
-  return ownsAbility(character, "poise") ? Math.floor(skillLevel(character, "Composure") / 2) : 0;
+  // Composed (Signal Hunter): Poise points without Poise Under Pressure, then doubled.
+  const composed = ownsAbility(character, "sh:composed");
+  const base = ownsAbility(character, "poise") || composed ? Math.floor(skillLevel(character, "Composure") / 2) : 0;
+  return composed ? base * 2 : base;
 }
 // How an NPC answers a Poise prompt by itself*: it spends to shrug off Staggers, interrupts, knockdowns and Tackles
 // (no stun locks) and keeps its Poise on a stopwatch-phase damage multiplier.

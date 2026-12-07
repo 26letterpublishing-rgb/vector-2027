@@ -5497,3 +5497,42 @@ Jason: "im probably going to tweek abilities as i push forward and finish the ap
 classes and push." The four Class lists in the Sheet (25 each) are the current final versions. Still Sheet-only:
 the Signal Hunter (none coded), Signal Jam (Chaos Engineer) and Wireless Takeover (Drone Shepherd). Cyborg Ninja and
 Ghostwalker keep their current lists.
+
+## 2026-12-07: Signal Hunter, built into Vector
+Jason: "can you build the signal hunter now?" All 25 Abilities from the Sheet's "Signal Hunter" tab are in the game
+(`SIGNAL_HUNTER` in engine/classabilities.js), drawn in the Milestone lottery like the other Classes (+4 Class bonus,
+balls from one Skill or Attribute). Skill levels in the Sheet's Needs column are enforced (`skills`)*.
+- GM-run (text only, like the other Classes' roleplay Abilities): Cold Read, Footprints, Paper Trail, Face in the
+  Crowd, Signal Map, Hard Questions, Deep Profile, Triangulate, Plate Reader, Replay, Background Check. Outcome
+  Foresight was already built (chain teasers on Network Tasks).
+- Fight (engine/huntercombat.js + engine/fightabilities.js + hooks in engine/combat.js):
+  - Passives: Composed (Poise without Poise Under Pressure, then doubled), Habits (+1 Dodge per attack that enemy
+    made on you, max +5; shows as "Habits" in the roll's modifiers), Counter-Read (the Dodge against you drops its
+    highest die), Tell-Tale (a "👁 ACTION" callout over an enemy when they pick an action, on the screen of whoever
+    controls the Tell-Tale owner).
+  - Buttons under the action box (none costs a turn): Mark, Call Out, The Opening, Predictive Model, Talk Them
+    Through (give 1 Poise, any number of times) and Talk Them Through: Refill (1 Reverence, once per fight).
+  - *Mark and Call Out roll at once: the Attribute's dice, keep 2, + the Skill, no Exertion. Success = higher than
+    the other side; critical = at least double. Mark is spent by the party's next hit on them (shown as "Mark" ×2 or
+    ×2.5 in the damage show).
+  - *Call Out: a target with Poise left spends 1 to ignore the Stagger (as NPCs always do). Nerve Read takes 1 Poise
+    first (a critical: all of it), so the Stagger usually lands. A critical Call Out Staggers 4 s.
+  - *Predictive Model: pick the enemy any time in the fight, as long as they haven't attacked you yet; their attack
+    misses with no Dodge. The Opening: armed with a button, the next hit becomes a critical.
+  - *Talk Them Through can take an ally past their Poise maximum for the fight; the Refill brings them back to at
+    least full.
+  - Full Picture: nothing extra yet. Everyone at the table already sees every fighter's Decision meter and Armor,
+    Stability and Core on the ring, so there is nothing hidden to reveal (question for Jason).
+- Phone hacks (engine/signalhunter.js, ui/signalhunter.js, css/signalhunter.css, LobbyHost in net/lobby.js): two
+  buttons at the top of the player's Inbox panel, each asking "are you sure?" first*.
+  - Read Receipts: for 1 hour of play time (it freezes while the clock is paused, and ends at a new session*) the
+    player reads every other player's messages with the GM, old and new, live. *Only what's in the GM Inbox: messages
+    the GM sent to everyone are left out (the hacker already got them), and so are automatic notices; each thread
+    shows its last 40 messages; a picture or PDF shows as "[file: name]". The others get no sign; the GM's Inbox gets
+    a quiet "hack" line (no Reply).
+  - Leaked Script: *up to 4 consecutive lines of the active chapter's notes (60 words at most), from a random spot.
+    round(words × Computers ÷ 10) words are readable; only those leave the GM's computer, the rest is static of the
+    same length. A readable check chip shows its check ("PER + Awareness / 14"); a keyword chip shows that keyword's
+    check, never its reward*. No notes: nothing leaks and the use isn't spent. The leak never names the chapter*; the
+    GM's line does: "Script leaked to Kai (Chapter 2, 24 of 40 words readable)." A new hacked message doesn't light
+    the Inbox dot*.

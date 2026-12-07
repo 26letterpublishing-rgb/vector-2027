@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="css/music.css" />
   <link rel="stylesheet" href="css/resulttext.css" />
   <link rel="stylesheet" href="css/hallucinations.css" />
+  <link rel="stylesheet" href="css/signalhunter.css" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Press+Start+2P&family=VT323&display=swap" />
 </head>
 <body>
@@ -147,6 +148,7 @@
   <div class="popover left" id="inboxPanel" role="dialog" aria-label="Inbox">
     <button class="close" type="button" data-close>×</button>
     <h2>inbox</h2>
+    <div id="shHack" hidden></div>
     <div id="inboxMessages"></div>
     <div class="inbox-head">Tutorial Notifications</div>
     <div id="inboxBody" class="inbox-body"><small>No notes.</small></div>
@@ -166,5 +168,6 @@
   </section>
 
   <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/ui/signalhunter.js"></script>
 </body>
 </html>

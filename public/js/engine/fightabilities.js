@@ -7,11 +7,17 @@
 //     hit of it). Set off in engine/combat.js dealDamage.
 //   Special Delivery (Black Courier): a drone drops a booby-trapped package on a hex up to 10 away: 8d10 × INT to
 //     everyone on it, half to everyone 1 hex away; it can't be Dodged. The hex is a chosen character's*.
-// Each is used once per fight (unit.used[id]). combat: an engine/combat.js Combat.
+//   Signal Hunter (engine/huntercombat.js): Mark and Call Out (a quick opposed roll on an enemy), The Opening (your
+//     next hit is a critical), Predictive Model (name an enemy who hasn't attacked you: their first attack misses),
+//     Talk Them Through (1 of your Poise to an ally, any number of times; or once per fight, 1 Reverence refills an
+//     ally's Poise). Nerve Read rides on Call Out.
+// Each is used once per fight (unit.used[id]) unless it's marked `repeat`; `owner` is the Ability it comes from
+// when one Ability has two buttons. combat: an engine/combat.js Combat.
 import { CONFIG } from "./config.js";
 import { computeDamage, attributeRating } from "./rules.js";
 import { hexDistance } from "./hexgrid.js";
 import { ownsAbility } from "./abilities.js";
+import { SH_RULES, quickOpposed } from "./huntercombat.js";
 export const SPECIAL_DELIVERY = { dice: 8, sides: 10, range: 10 };
 
 export const FIGHT_ABILITIES = [
@@ -21,6 +27,12 @@ export const FIGHT_ABILITIES = [
   { id: "ge:nullification", label: "Nullification", text: "the next attack that would hurt you does nothing" },
   { id: "bc:bulk-order", label: "Bulk Order", text: "every ally's guns reloaded" },
   { id: "bc:special-delivery", label: "Special Delivery", text: "8d10 × INT on their hex, half next to it", target: true },
+  { id: "sh:mark", label: "Mark", text: "INT + Psychology vs CHA + Deceive: the party's next hit on them ×2", target: true },
+  { id: "sh:call-out", label: "Call Out", text: "CHA + Psychology vs WIL + Composure: Stagger them", target: true },
+  { id: "sh:the-opening", label: "The Opening", text: "your next hit is a critical" },
+  { id: "sh:predictive-model", label: "Predictive Model", text: "their first attack on you misses", target: true },
+  { id: "sh:talk-them-through", label: "Talk Them Through", text: "give an ally 1 of your Poise", target: true, repeat: true },
+  { id: "sh:talk-them-through:refill", owner: "sh:talk-them-through", label: "Talk Them Through: Refill", text: "1 Reverence: refill an ally's Poise", target: true },
 ];
 const owns = (c, id) => (c?.abilities || []).some((a) => (a.id || a.name) === id);
 
@@ -30,8 +42,8 @@ export function fightAbilityOptions(combat, unitId) {
   if (!unit || unit.defeated || combat.state.status !== "running") return [];
   const out = [];
   for (const a of FIGHT_ABILITIES) {
-    if (!owns(unit.character, a.id)) continue;
-    const used = Boolean(unit.used?.[a.id]);
+    if (!owns(unit.character, a.owner || a.id)) continue;
+    const used = !a.repeat && Boolean(unit.used?.[a.id]);
     let note = used ? "used this fight" : null;
     let targets;
     if (!used && a.id === "ce:wildcard" && !(unit.phase === "decision" && !unit.ready && !unit.hold && (unit.atb || 0) < CONFIG.atbThreshold * 0.9)) note = "while your Decision meter fills";
@@ -46,6 +58,23 @@ export function fightAbilityOptions(combat, unitId) {
       const here = combat.hexOf(unit);
       targets = combat.state.units.filter((u) => u.id !== unit.id && u.pos && !u.defeated && hexDistance(here, combat.hexOf(u)) <= SPECIAL_DELIVERY.range).map((u) => ({ id: u.id, name: u.character.name }));
       if (!targets.length) note = "no one within 10 hexes";
+    }
+    // Signal Hunter
+    const enemies = () => combat.state.units.filter((u) => u.pos && !u.defeated && combat.isEnemy(unit, u)).map((u) => ({ id: u.id, name: u.character.name }));
+    const allies = () => combat.state.units.filter((u) => u.id !== unit.id && u.pos && !u.defeated && !combat.isEnemy(unit, u)).map((u) => ({ id: u.id, name: u.character.name }));
+    if (!used && (a.id === "sh:mark" || a.id === "sh:call-out")) { targets = enemies(); if (!targets.length) note = "no enemy in the fight"; }
+    if (!used && a.id === "sh:predictive-model") {
+      targets = enemies().filter((t) => !(unit.attackedBy?.[t.id] > 0));
+      if (unit.predicted) note = `set on ${combat.unit(unit.predicted)?.character.name || "an enemy"}`;
+      else if (!targets.length) note = "every enemy has attacked you already";
+    }
+    if (!used && a.id === "sh:the-opening" && unit.openingArmed) note = "ready: your next hit";
+    if (a.id === "sh:talk-them-through") { targets = allies(); if (combat.poiseLeft(unit) < 1) note = "no Poise left"; else if (!targets.length) note = "no ally in the fight"; }
+    if (!used && a.id === "sh:talk-them-through:refill") {
+      targets = allies();
+      const c = unit.character;
+      if (c.team !== "pc" || !c.reverenceUnlocked || (c.reverence || 0) < 1) note = "1 Reverence needed";
+      else if (!targets.length) note = "no ally in the fight";
     }
     out.push({ ...a, enabled: !note, ...(note ? { note } : {}), ...(targets ? { targets } : {}) });
   }
@@ -105,6 +134,54 @@ export function useFightAbility(combat, unitId, id, { targetId = null } = {}) {
       const damage = computeDamage({ raw, strRating: attributeRating(unit.character, "INT"), attr: "INT", critical: false, targetPhase: phase, phaseMult: combat.phaseDamage(unit, u, phase), blast: d ? 0.5 : 1, joker: ownsAbility(unit.character, "joker") });
       const r = combat.dealDamage(unit, u, damage, { results, raw, pf, critical: false, targetPhase: phase, label: d ? "package, 1 hex away" : "package, same hex" });
       if (!u.defeated && r?.reachedHp && ["preparation", "execution"].includes(u.phase) && !u.awaitingResolution && !u.finishedExecution) combat.interrupt(u);
+    }
+  }
+  else if (id.startsWith("sh:")) {
+    const picked = option.targets?.some((t) => t.id === targetId) ? combat.unit(targetId) : null;
+    if (option.target && !picked) return { ok: false, error: "Pick who." };
+    const them = picked?.character;
+    if (id === "sh:mark") {
+      const r = quickOpposed(combat.rng, unit.character, ["INT", "Psychology"], them, ["CHA", "Deceive"]);
+      if (r.success) picked.mark = { by: unit.id, mult: r.critical ? SH_RULES.markCritical : SH_RULES.mark };
+      combat.log(`${name}: Mark on ${them.name}! INT + Psychology ${r.mine} vs CHA + Deceive ${r.theirs}: ${r.success ? `the party's next hit on them deals ×${picked.mark.mult}${r.critical ? " (critical)" : ""}` : "nothing"}.`, { kind: "action", unitId });
+    } else if (id === "sh:call-out") {
+      const r = quickOpposed(combat.rng, unit.character, ["CHA", "Psychology"], them, ["WIL", "Composure"]);
+      let text = r.success ? "" : "they keep their nerve";
+      if (r.success) {
+        // Nerve Read: 1 Poise first (a critical: all of it).
+        if (ownsAbility(unit.character, "sh:nerve-read") && combat.poiseLeft(picked) > 0) {
+          const take = r.critical ? combat.poiseLeft(picked) : 1;
+          picked.poiseUsed = (picked.poiseUsed || 0) + take;
+          text += `Nerve Read takes ${take} Poise. `;
+          combat.emit({ type: "poise", unitId: picked.id, left: combat.poiseLeft(picked), what: "nerve-read" });
+        }
+        if (combat.poiseLeft(picked) > 0) {
+          picked.poiseUsed = (picked.poiseUsed || 0) + 1;
+          text += `${them.name} spends 1 Poise and shrugs it off`;
+          combat.emit({ type: "poise", unitId: picked.id, left: combat.poiseLeft(picked), what: "stagger" });
+        } else text += "Staggered";
+      }
+      combat.log(`${name}: Call Out on ${them.name}! CHA + Psychology ${r.mine} vs WIL + Composure ${r.theirs}${r.critical ? " (critical)" : ""}: ${text}.`, { kind: "action", unitId });
+      if (r.success && text.endsWith("Staggered")) combat.stagger(picked, unit, r.critical ? SH_RULES.callOutCritical : SH_RULES.callOut);
+    } else if (id === "sh:the-opening") {
+      unit.openingArmed = true;
+      combat.log(`${name}: The Opening. Their next hit is a critical.`, { kind: "action", unitId });
+    } else if (id === "sh:predictive-model") {
+      unit.predicted = picked.id;
+      combat.log(`${name}: Predictive Model on ${them.name}. Their first attack on ${name} will miss.`, { kind: "action", unitId });
+    } else if (id === "sh:talk-them-through") {
+      unit.poiseUsed = (unit.poiseUsed || 0) + 1;
+      picked.poiseUsed = (picked.poiseUsed || 0) - 1;
+      combat.log(`${name}: Talk Them Through. 1 Poise to ${them.name}.`, { kind: "action", unitId });
+      combat.emit({ type: "poise", unitId: picked.id, left: combat.poiseLeft(picked), what: "gift" });
+      combat.emit({ type: "fight-ability", unitId, id });
+      return { ok: true };
+    } else if (id === "sh:talk-them-through:refill") {
+      unit.character.reverence -= 1;
+      combat.emit({ type: "reverence", unitId, left: unit.character.reverence });
+      picked.poiseUsed = Math.min(picked.poiseUsed || 0, 0);
+      combat.log(`${name}: Talk Them Through. 1 Reverence: ${them.name}'s Poise is full (${combat.poiseLeft(picked)}).`, { kind: "action", unitId });
+      combat.emit({ type: "poise", unitId: picked.id, left: combat.poiseLeft(picked), what: "refill" });
     }
   }
   (unit.used ||= {})[id] = true;

@@ -2135,6 +2135,12 @@ export function playAttackFx(event) {
   if (event.type === "damage" && pos(event.targetId)) map.impact(pos(event.targetId), event.kind === "gun" ? "gun" : "punch");
   // Stagger lasts 2 s of combat time; on screen it lasts that long at the current clock speed.
   if (event.type === "stagger" && pos(event.unitId)) map.stagger(pos(event.unitId), (event.seconds * 1000) / Math.max(0.1, app.clockScale || 1));
+  // Tell-Tale (Signal Hunter): whoever has it sees the action an enemy picked while it's still in Preparation.
+  if (event.type === "chosen" && pos(event.unitId) && event.choice?.id) {
+    const chooser = combat.unit(event.unitId);
+    const reader = chooser && combat.state.units.some((v) => v.id !== chooser.id && !v.defeated && controls(v) && ownsAbility(v.character, "sh:tell-tale") && combat.isEnemy(v, chooser));
+    if (reader) map.callout(pos(event.unitId), `👁 ${actionName(event.choice.sprint ? "sprint" : event.choice.id).toUpperCase()}`, Math.max(1200, ((chooser.action?.timing?.preparation || 2) * 1000) / Math.max(0.1, app.clockScale || 1)));
+  }
   if (event.type === "reload") sound.reloadClicks();
   // On Fire: a callout when it catches or grows, and when it goes out.
   if (event.type === "fire" && pos(event.unitId)) map.callout(pos(event.unitId), event.intensity ? `🔥 ON FIRE ${event.intensity}` : "FIRE OUT", 1000);

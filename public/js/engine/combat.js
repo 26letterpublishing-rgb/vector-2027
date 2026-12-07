@@ -34,6 +34,7 @@ import { wornArmor, holsteredGuns, ammoItem, wearItem, autoHolster, wornMech, lo
 import { droneMethods, isDroneAction } from "./drones.js"; // Drone Shepherd (engine/drones.js)
 // Black Market weapons: their fight rules. Every hook below says "Black Market weapons".
 import * as BM from "./bmweapons.js";
+import * as SH from "./huntercombat.js"; // Signal Hunter fight Abilities (engine/huntercombat.js)
 
 const EPS = 1e-9;
 const PHASES = ["preparation", "execution", "recovery"];
@@ -1141,7 +1142,8 @@ export class Combat {
       + this.stimRollMod(target, p?.defense)
       + this.overwatchMod(target) // Drone Shepherd (engine/drones.js): Overwatch
       + BM.bmDefense(this, p) // Black Market weapons: Deflect
-      + this.bladeDeflect(p); // Cyborg Ninja: Blade Deflect
+      + this.bladeDeflect(p) // Cyborg Ninja: Blade Deflect
+      + SH.habitsDodge(target, p?.attackerId); // Signal Hunter: Habits
   }
 
   // The stopwatch-phase part of a defense roll. Guarding (Guard Up) is all
@@ -1160,7 +1162,7 @@ export class Combat {
   }
   // Recovery sets the highest defense die aside (Quick Recovery, mini Ability: it doesn't).
   dropsHighDie(unit, phase) {
-    return phase === "recovery" && !ownsAbility(unit?.character, "quick-recovery");
+    return (phase === "recovery" && !ownsAbility(unit?.character, "quick-recovery")) || SH.counterReadOn(this, unit); // Signal Hunter: Counter-Read
   }
   // The stopwatch-phase damage multiplier. Mini Abilities: Thick Hide (the
   // target's Preparation ×1.25), Opportunist (the attacker's hits on
@@ -3178,6 +3180,7 @@ export class Combat {
     const red = this.redlineMult(this.unit(p.attackerId));
     if (red !== 1) Object.assign(zap, { stim: red, stimName: red > 1 ? "Redline" : "Redline crash" });
     if (p.pairShare) Object.assign(zap, { share: (zap.share || 1) * p.pairShare, shareName: p.pairShare === DETAIN_RULES.heldShare ? "Detain: held 75%" : "Detain: holder 25%" });
+    if (p.markMult > 1) Object.assign(zap, { share: (zap.share || 1) * p.markMult, shareName: "Mark" }); // Signal Hunter: Mark
     Object.assign(zap, this.armAmpFor(A, pf));
     return computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: pf.noMult ? 1 : attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase, phaseMult: this.phaseDamage(this.unit(p.attackerId), this.unit(p.targetId), targetPhase), critExtra: pf.critExtra || 1, halve: Boolean(pf.burst) && !pf.mech, ...boost, ...momentum, ...show, ...strike, ...zap, joker: ownsAbility(A, "joker") });
   }
@@ -3281,7 +3284,8 @@ export class Combat {
       if (core) mods.push([core > 0 ? "Core penalty" : "Hurt Me More", -core]);
     } else if (p.step === "defense-roll") {
       const def = this.defenseOf(p);
-      if (this.dropsHighDie(this.unit(p.targetId), p.targetPhase)) rules.push("Caught in Recovery: set your highest die aside first.");
+      if (SH.counterReadOn(this, this.unit(p.targetId))) rules.push("Counter-Read: set your highest die aside first.");
+      else if (this.dropsHighDie(this.unit(p.targetId), p.targetPhase)) rules.push("Caught in Recovery: set your highest die aside first.");
       rules.push("Keep your two highest dice.");
       abilityRules();
       mods.push([def.skill, skillLevel(T, def.skill)]);
@@ -3296,7 +3300,9 @@ export class Combat {
       if (prone) mods.push(["Prone", prone]);
       const deflect = this.bladeDeflect(p);
       if (deflect) mods.push(["Blade Deflect", deflect]);
-      const other = this.dodgeModifier(p) - phase - sprint - prone - guard - deflect;
+      const habits = SH.habitsDodge(target, p.attackerId);
+      if (habits) mods.push(["Habits", habits]);
+      const other = this.dodgeModifier(p) - phase - sprint - prone - guard - deflect - habits;
       if (other) mods.push(["Other", other]);
       const core = this.rollPenalty(T, p.defense);
       if (core) mods.push([core > 0 ? "Core penalty" : "Hurt Me More", -core]);
@@ -3425,7 +3431,7 @@ export class Combat {
     const def = this.defenseOf(p);
     const check = checkTotal({ results: values, skill: skillLevel(T, def.skill), modifier: this.dodgeModifier(p), corePenalty: this.rollPenalty(T, p.defense), discardHighest: this.dropsHighDie(target, p.targetPhase) });
     const guard = this.guardBonus(target), sprint = this.sprinting(target, p.targetPhase) ? SPRINT.dodge : 0, prone = this.proneModifier(p);
-    const mods = listMods([["Phase", this.phaseDodge(p)], ["Guard Up", guard], ["Sprint", sprint], ["Prone", prone], ["Stims", this.stimRollMod(target, p.defense)]], check.modifier || 0);
+    const mods = listMods([["Phase", this.phaseDodge(p)], ["Guard Up", guard], ["Sprint", sprint], ["Prone", prone], ["Stims", this.stimRollMod(target, p.defense)], ["Habits", SH.habitsDodge(target, p.attackerId)]], check.modifier || 0);
     if (check.corePenalty) mods.push(["Core", -check.corePenalty]);
     const need = p.attack?.check?.total ?? 0;
     let coin = false;
@@ -3669,6 +3675,14 @@ export class Combat {
       if (pf.kind === "gun" && !pf.rocket && !pf.mech) this.checkJam(attacker, check);
       if (attacker.action?.shared && !attacker.action.sharedAttack) attacker.action.sharedAttack = { ...p.attack };
       if (p.droneTarget || this.droneShieldBlock(attacker, target, p, pf)) return this.resolveDroneShot(attacker, p, pf, check); // Drone Shepherd (engine/drones.js): Shoot Drone, Drone Shield
+      // Signal Hunter: Predictive Model. The named enemy's first attack on them misses (no Dodge needed).
+      if (target && SH.predictedMiss(attacker, target)) {
+        const outcome = { winner: "defender", tieStep: null, critical: false, criticalFailure: false };
+        p.defense = { exertion: 0, results: [], check: { total: 0, remaining: [] }, fixed: true };
+        p.outcome = outcome;
+        this.log(`${A.name} To-Hit ${check.total}: Predictive Model! ${target.character.name} saw it coming. It misses.`, { kind: "roll", unitId: A.id });
+        return this.afterOutcome(attacker, target, p, pf, outcome, `ATK ${check.total} · predicted: a miss`);
+      }
       // Suppressed (Ambush shot): someone whose Decision meter hasn't filled
       // yet this fight never saw it coming: no Dodge.
       if (pf.ambush && target && (!target.filledOnce || pf.ambushAlways) && !this.inMech(target)) {
@@ -3752,6 +3766,11 @@ export class Combat {
   // After the To-Hit and the Dodge (or a Mech's fixed number): a miss, or a
   // hit on its way to the damage roll.
   afterOutcome(attacker, target, p, pf, outcome, vs) {
+    // Signal Hunter: Habits / Predictive Model count the attack; The Opening makes a hit critical; a Mark is spent on a hit.
+    SH.noteAttack(attacker, target);
+    if (SH.openingCritical(attacker, outcome)) this.log(`${attacker.character.name}: The Opening! A critical hit.`, { kind: "action", unitId: attacker.id });
+    p.markMult = outcome?.winner === "attacker" ? SH.takeMark(target) : 1;
+    if (p.markMult > 1) this.log(`${target.character.name} was Marked: this hit deals ×${p.markMult}.`, { kind: "action", unitId: attacker.id });
     // Luck Snowball: a critical hit (attacker) or a Dodge's critical (defender) gives +1 Reverence.
     for (const [u, crit] of [[attacker, outcome?.critical], [target, outcome?.criticalFailure]]) {
       if (crit && u?.character && luckSnowball(u.character)) {

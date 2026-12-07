@@ -9,7 +9,7 @@
 // from / to: a playerId or "gm" ("all" for a message to everyone).
 export const INBOX_MAX = 200;
 export const INBOX_TEXT_MAX = 400;
-export const INBOX_KINDS = ["message", "self-check", "request", "drop", "network", "item-use", "hallucination"]; // hallucination: Ghost Eyes (2026-12-06)
+export const INBOX_KINDS = ["message", "self-check", "request", "drop", "network", "item-use", "hallucination", "hack"]; // hallucination: Ghost Eyes (2026-12-06); hack: Signal Hunter (2026-12-07)
 
 const str = (v, n) => String(v ?? "").slice(0, n);
 
