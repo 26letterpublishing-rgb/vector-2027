@@ -4998,3 +4998,7 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
 - *Explore Features: Settings has "Ghost Eyes hallucinations" (pick one, Play, Install moment) on the fighter on
   screen; real rooms never show it. `playHallucination(id)` (ui/hallucinations.js) plays any one on demand for
   previews; every entry has a stable `id` and a short `name` (`gmName` is the Inbox line).
+- Jason (2026-12-06): "in the animations tab of explore features, create a new hallucinations preview that shows how
+  they all look in the final build." The Animations tab has a "Ghost Eyes hallucinations" section: one button per
+  hallucination (all 43, the real code), grouped Out of a fight / In a fight / Anywhere, ✦ on true ones, plus
+  "Install moment". A fight one asks you to Begin Combat first; nothing goes to an Inbox.

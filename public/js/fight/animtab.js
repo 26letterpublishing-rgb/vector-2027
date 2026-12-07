@@ -26,6 +26,7 @@ import { showAimingCard, showAttributeCard, showExertionCard, showInsightCard, s
 import { resultKind, showResultText } from "../ui/resulttext.js";
 import { playRollReveal } from "../ui/rollreveal.js";
 import { openVendingMachine } from "../ui/vending.js";
+import { HALLUCINATIONS, playHallucination, installMoment } from "../ui/hallucinations.js";
 import { checkActionUnlocks, showSomethingNew, thresholdHTML } from "./cards.js";
 export const DAMAGE_PREVIEWS = [
   // Early game: calm and plain (1-20).
@@ -83,7 +84,29 @@ export function animationsHTML(c) {
     ${MAP_GROUPS.map(([head, keys]) => `<div class="equip-head">${head}</div><div class="anim-values">${keys.map((k) => `<button type="button" class="chip-btn" data-anim-fx="${k}">${MORE_FX[k][0]}</button>`).join("")}</div>`).join("")}`
     : `<small class="fine">Place the fighters on the map to see attacks.</small>`}
     ${SHOW_GROUPS.map(([head, keys]) => `<div class="equip-head">${head}</div><div class="anim-values">${keys.map((k) => `<button type="button" class="chip-btn" data-anim-show="${k}">${SHOWS[k][0]}</button>`).join("")}</div>`).join("")}
+    ${hallucinationsHTML()}
     <small class="fine">Cards and popups are previews: nothing is unlocked, saved to an inbox or marked as seen.</small>`;
+}
+// Ghost Eyes hallucinations (Jason, 2026-12-06): every one as it plays in the final build (ui/hallucinations.js),
+// on the fighter whose sheet is showing. ✦ marks a true one (real hidden information).
+const HALLUCINATION_GROUPS = [["Out of a fight", "out"], ["In a fight", "in"], ["Anywhere", "any"]];
+function hallucinationsHTML() {
+  const btn = (h) => `<button type="button" class="chip-btn" data-anim-ghost="${h.id}" title="${escapeHtml(h.gmName || h.name)}">${h.truth ? "✦ " : ""}${escapeHtml(h.name)}</button>`;
+  return `<div class="equip-head">Ghost Eyes hallucinations</div>
+    <small class="fine">Each plays exactly as it does in a campaign. "In a fight" ones need Begin Combat; "Out of a fight" ones need the fight stopped. ✦ = a true one (it shows real hidden information, so it may have nothing to show here).</small>
+    ${HALLUCINATION_GROUPS.map(([head, where]) => `<div class="equip-head">${head}</div><div class="anim-values">${HALLUCINATIONS.filter((h) => h.fight === where).map(btn).join("")}</div>`).join("")}
+    <div class="anim-values"><button type="button" class="chip-btn" data-anim-ghost-install>Install moment (Null appears)</button></div>
+    <small class="fine" data-anim-ghost-said aria-live="polite"></small>`;
+}
+async function previewHallucination(root, id) {
+  const said = root.querySelector("[data-anim-ghost-said]");
+  const h = HALLUCINATIONS.find((x) => x.id === id);
+  const fighting = combat.state.status === "running";
+  const why = h.fight === "in" && !fighting ? "That one needs a running fight: press Begin Combat first." : h.fight === "out" && fighting ? "That one only plays out of a fight." : "";
+  if (said) said.textContent = why;
+  if (why) return;
+  const result = await playHallucination(id, { character: animTarget()?.character });
+  if (!result.ok && said) said.textContent = `Nothing to show: ${result.reason}.`;
 }
 export const fmtShort = (v) => (v >= 1e15 ? "1 quadrillion (cap)" : v >= 1e12 ? `${+(v / 1e12).toFixed(2)} trillion` : v >= 1e9 ? `${+(v / 1e9).toFixed(1)} billion` : `${+(v / 1e6).toFixed(1)} million`);
 // A hit of about `amount` with the chosen multipliers: the dice total is
@@ -114,6 +137,8 @@ export function bindAnimations(root) {
   }));
   root.querySelectorAll("[data-anim-fx]").forEach((b) => b.addEventListener("click", () => playAnimFx(b.dataset.animFx)));
   root.querySelectorAll("[data-anim-show]").forEach((b) => b.addEventListener("click", () => { sound.unlock?.(); SHOWS[b.dataset.animShow]?.[1](); }));
+  root.querySelectorAll("[data-anim-ghost]").forEach((b) => b.addEventListener("click", () => { sound.unlock?.(); previewHallucination(root, b.dataset.animGhost); }));
+  root.querySelector("[data-anim-ghost-install]")?.addEventListener("click", () => installMoment());
   // Level Up Endless (Abilities playtest).
   root.querySelectorAll("[data-endless]").forEach((b) => b.addEventListener("click", () => {
     const what = b.dataset.endless;
