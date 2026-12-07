@@ -549,6 +549,15 @@ export function luckSnowball(character) {
   character.reverenceUnlocked = true;
   return character.reverence > before;
 }
+// Superior Reverence (Ghost Eyes, Null 10): spend 3 Reverence for a Milestone of their own, no limit (Jason, 2026-12-06).
+// The entry's n is unique (the party's Milestone + .01, .02 …); xp is what it's worth (the party's Milestone count)*.
+export const SUPERIOR_COST = 3;
+export function superiorMilestoneN(character, partyMilestones) {
+  const used = new Set((character?.pendingMilestones || []).map((m) => m.n));
+  let k = 1;
+  while (used.has(partyMilestones + k / 100)) k += 1;
+  return partyMilestones + k / 100;
+}
 // Kismet (Chaos Engineer): every reroll costs 1.
 export function rerollCost(character, { check = true } = {}) {
   if (ownsAbility(character, "ce:kismet")) return 1;

@@ -12,7 +12,7 @@
 //                { type: "gift", kind, amount, text } the GM gave you something
 //                { type: "message", text }           a message from the GM
 import { raceName, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName, colorOwner } from "../engine/creation.js";
-import { luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility, rerollOptions, wellRoundedXp } from "../engine/abilities.js";
+import { SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility, rerollOptions, wellRoundedXp } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS, CONFIG } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, skillForRolls, corePenalty, restoreFighter, rollingDice, exertionMax } from "../engine/rules.js";
@@ -783,6 +783,22 @@ export class LobbyHost {
     return n;
   }
 
+  // Superior Reverence: 3 Reverence buy a Milestone of their own (the usual three Abilities or XP).
+  superiorReverence(playerId, rng = Math.random) {
+    const c = this.characters[playerId];
+    if (!c || !ownsAbility(c, "ge:superior-reverence") || (c.reverence || 0) < SUPERIOR_COST) return;
+    c.reverence -= SUPERIOR_COST;
+    const party = this.milestones;
+    const n = superiorMilestoneN(c, party);
+    const waiting = (c.pendingMilestones || []).flatMap((m) => m.options);
+    const { options, locked } = drawWithLocks(c, rng, 3, waiting);
+    (c.pendingMilestones ||= []).push({ n, xp: Math.max(1, party), superior: true, options, ...(locked.length ? { locked } : {}) });
+    this.toInbox({ from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `${c.name} spent ${SUPERIOR_COST} Reverence on a Milestone (Superior Reverence).` });
+    this.save();
+    this.broadcast();
+    this.onChange();
+  }
+
   // One Free Reroll (Jason, 2026-12-02): new offers for a waiting Milestone, once per award.
   // locks: the slots the player has locked on the card (Lock-On); those cards stay.
   rerollMilestone(playerId, { n, locks }) {
@@ -810,14 +826,15 @@ export class LobbyHost {
     if (pick === "xp" && bonusXp) return;
     applyMilestoneMarks(c, entry.options, pick, { locks, bans });
     let text;
+    const worth = entry.xp ?? n; // Superior Reverence: its own n, worth the party's Milestone
     if (pick === "xp") {
-      c.xp = (c.xp || 0) + n;
-      text = `+${n} XP`;
+      c.xp = (c.xp || 0) + worth;
+      text = `+${worth} XP`;
     } else if (entry.options.includes(pick)) {
       const info = abilityInfo(pick);
-      (c.abilities ||= []).push(info.kind ? { id: info.id, name: info.name, milestone: n } : { name: pick, milestone: n });
+      (c.abilities ||= []).push(info.kind ? { id: info.id, name: info.name, milestone: worth } : { name: pick, milestone: worth });
       text = info.name;
-      if (bonusXp) { c.xp = (c.xp || 0) + n; text += ` and +${n} XP`; }
+      if (bonusXp) { c.xp = (c.xp || 0) + worth; text += ` and +${worth} XP`; }
       // Energy: the new point of Exertion is there to use straight away.
       if (c.exertion && exertionMax(c) > c.exertion.max) {
         c.exertion.current = (c.exertion.current || 0) + exertionMax(c) - c.exertion.max;
@@ -970,6 +987,7 @@ export class LobbyHost {
       return;
     }
     if (message.type === "net") return this.netFromPlayer(playerId, message);
+    if (message.type === "superior-reverence") return this.superiorReverence(playerId);
     if (message.type === "milestone-reroll") return this.rerollMilestone(playerId, { n: Number(message.n), locks: message.locks });
     if (message.type === "milestone-choice") return this.chooseMilestone(playerId, { n: Number(message.n), pick: message.pick, locks: message.locks, bans: message.bans });
     if (message.type === "buy") return this.buy(playerId, message.cart);
@@ -1428,6 +1446,12 @@ export class LobbyGuest {
     const c = this.character;
     if (c && (c.reverence || 0) >= amount) { c.reverence -= amount; if (practice) c.practiceRollSpent = true; }
     return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "spend-reverence", amount, reason, practice } })
+      .catch((error) => this.handlers.onError?.(error.message));
+  }
+
+  // Superior Reverence: spend 3 Reverence for a Milestone.
+  superiorReverence() {
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "superior-reverence" } })
       .catch((error) => this.handlers.onError?.(error.message));
   }
 

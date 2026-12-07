@@ -4927,3 +4927,6 @@ character's own total Milestones. "The black market is supposed to be OP and yom
   attack*.
 - Checks: Lucky 7's adds +2 per die showing 7 on a GM check with a Skill; Agent of Chaos adds +1 per 20% Vector Score
   on GM checks outside fights (max +8). Repair Kit mends the armor they wear when the next fight starts*.
+- Superior Reverence: a button under the Reverence meter ("spend 3 for a Milestone"). The GM's computer takes 3
+  Reverence and sends a Milestone card of their own (three Abilities or XP), worth the party's current Milestone
+  count (at least 1)*; the GM's Inbox notes it.

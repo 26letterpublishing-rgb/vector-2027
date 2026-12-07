@@ -105,3 +105,13 @@ test("Repair Kit: worn armor is whole again", async () => {
   assert.equal(c.items[1].points[0].broken, true);
   assert.equal(repairKit(make()), 0);
 });
+
+test("Superior Reverence: 3 Reverence buy a Milestone of their own, worth the party's Milestone", async () => {
+  const { LobbyHost } = await import("../public/js/net/lobby.js");
+  const { superiorMilestoneN } = await import("../public/js/engine/abilities.js");
+  const c = make("Ghostwalker", ["ge:superior-reverence"]);
+  assert.equal(superiorMilestoneN(c, 4), 4.01);
+  c.pendingMilestones = [{ n: 4.01, options: [] }];
+  assert.equal(superiorMilestoneN(c, 4), 4.02);
+  assert.equal(typeof LobbyHost.prototype.superiorReverence, "function");
+});

@@ -1,7 +1,7 @@
 // The Actions & Abilities tab: phase maths, weapons, Custom Strikes, Abilities.
 // Split out of main.js (2026-11-29) so each part of the fight screen is its
 // own smaller file; the code itself is unchanged.
-import { STRIKE_RULES, abilityInfo, ownsAbility, savedStrikes, strikeEffects, ABILITY_SECTIONS, SECTIONS_AT, abilitySection } from "../engine/abilities.js";
+import { STRIKE_RULES, abilityInfo, ownsAbility, savedStrikes, strikeEffects, ABILITY_SECTIONS, SECTIONS_AT, abilitySection, SUPERIOR_COST } from "../engine/abilities.js";
 import { ATTRIBUTES } from "../engine/config.js";
 import { app } from "../main.js";
 import { diceText, fmt } from "../engine/combat.js";
@@ -70,6 +70,7 @@ export function reverenceCardHTML(c) {
     <div class="reverence-heading"><span>Reverence</span><strong>${r}</strong></div>
     <div class="reverence-meter" aria-hidden="true">${slots}</div>
     <small class="reverence-note">Spend ${REROLL_COST} to reroll all the dice of a roll (Exertion dice too). ${r >= REROLL_COST ? "You can reroll." : `You need ${REROLL_COST} to reroll.`} Only the GM awards it.</small>
+    ${ownsAbility(c, "ge:superior-reverence") ? `<button type="button" class="chip-btn" data-superior ${r < SUPERIOR_COST ? "disabled" : ""}>Superior Reverence: spend ${SUPERIOR_COST} for a Milestone</button>` : ""}
   </div>`;
 }
 

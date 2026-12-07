@@ -318,6 +318,11 @@ export function renderSheet() {
     setCustomStrikes(unit.id, list);
     renderSheet();
   }));
+  // Superior Reverence (Ghost Eyes): the GM's computer takes the Reverence and sends the Milestone card.
+  $("sheetBody").querySelectorAll("[data-superior]").forEach((b) => {
+    if (!lobbyClient) { b.remove(); return; }
+    b.addEventListener("click", () => { b.disabled = true; lobbyClient.superiorReverence(); });
+  });
   $("sheetBody").querySelectorAll("[data-machine]").forEach((b) => b.addEventListener("click", () => {
     const who = b.closest(".endless") ? app.endless?.c : c;
     if (who) openVendingMachine({ character: who, pool: lottery(who) });

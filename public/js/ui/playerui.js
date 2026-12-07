@@ -400,7 +400,8 @@ export function showMilestoneCard(character, entry, handlers) {
   milestoneCards(character, entry, handlers);
 }
 
-function milestoneCards(character, { n, options, locked = [], rerolled = false }, { onPick, onLater = () => {}, onReroll = null }) {
+function milestoneCards(character, { n: entryN, xp = null, options, locked = [], rerolled = false }, { onPick, onLater = () => {}, onReroll = null }) {
+  const n = xp ?? entryN; // Superior Reverence: worth the party's Milestone
   // Rarity Detector (Jason, 2026-12-02): a rarity word on each card, from its balls in this lottery.
   const pool = ownsAbility(character, "rarity-detector") ? lottery(character) : null;
   const rarityOf = (id) => rarityWord(pool?.find((e) => e.id === id)?.balls ?? (pool ? 1 : 0));
@@ -469,7 +470,7 @@ function milestoneCards(character, { n, options, locked = [], rerolled = false }
   // Ability instead. It opens again if every offered card is banned.
   const xpButton = layer.querySelector(".milestone-choice.xp");
   const showXpLock = () => {
-    const lockedXp = wellRoundedXp(character, n, options, [...bans]);
+    const lockedXp = wellRoundedXp(character, entryN, options, [...bans]);
     xpButton.disabled = lockedXp;
     xpButton.classList.toggle("wr-locked", lockedXp);
     xpButton.querySelector("[data-xp-note]").textContent = lockedXp ? "Well Rounded Master: comes with the Ability you choose" : "one XP for every milestone so far";
