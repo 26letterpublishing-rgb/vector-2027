@@ -5653,3 +5653,11 @@ Jason: "map objects placeable while adding walls. super simple interface"; appro
 - **Creation's "Silhouette — placeholder art for now":** the "placeholder art for now" note is gone. Jason asked me to fix
   it using common sense; it hinted at future art in player text.
 - Everything else on the list waits (Jason: "everything else we will work on later").
+- **Called Shot, more (Jason):** "called shots also double preparation time." That replaces my suggested "same time as the
+  normal attack". The rest of my suggestions stand, because Jason skipped them:
+  - *Melee 3 opens it for melee attacks and Punches; Firearms 3 opens it for gun shots. Each comes with an unlock card.
+  - *You pick one armor piece (Chest, Arms, Legs, Head), and the hit goes only into it. "Exposed area" shows only when a
+    slot has no armor, or that armor is all broken; a hit there goes straight to the body.
+  - *Only a critical To-Hit hits. The damage is the plain dice, with no multipliers at all (no Attribute, phase,
+    critical ×2 or Amp).
+  - *No Called Shots on Mechs.
