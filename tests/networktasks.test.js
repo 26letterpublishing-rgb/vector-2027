@@ -143,7 +143,7 @@ test("Done waits for the GM; approval pays Karma and drops the Vector Score 1% (
   assert.equal(N.finishTask(c, t.id, "14"), "");
   assert.equal(c.netTasks[0].given, "14");
   assert.equal(N.approveTask(net, chars, "p1", t.id, 0, () => 0.9).drop, 1);
-  assert.equal(c.karma, NETWORK_TASKS[14].karma);
+  assert.equal(c.karma, t.karma); // a corporate requester adds 15%
   assert.equal(c.network.vectorScore, 49);
   const t2 = N.makeTask(NETWORK_TASKS[0], { now: 0, words: N.DEMO_WORDS });
   N.giveTask(c, t2); N.claimTask(c, t2.id, chars, 0); N.finishTask(c, t2.id);

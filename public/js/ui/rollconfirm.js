@@ -20,7 +20,7 @@ export function showRollConfirm(opts) {
     <div class="roll-confirm">
       <div class="roll-confirm-total"><span>${escapeHtml(opts.label || "Result")}</span><b>${escapeHtml(String(opts.total))}</b></div>
       <div class="roll-confirm-buttons">
-        ${canSee ? `<button type="button" class="reroll-btn" data-reroll ${canPay ? "" : "disabled"}>${canPay ? `Spend ${cost} Reverence to Reroll${cost < REROLL_COST ? " (Practice Roll)" : ""}` : `${cost} Reverence Required`}<small>You have ${opts.reverence}</small></button>` : ""}
+        ${canSee ? `<button type="button" class="reroll-btn" data-reroll ${canPay ? "" : "disabled"}>${canPay ? `Spend ${cost} Reverence to Reroll${cost < REROLL_COST ? (opts.kismet ? " (Kismet)" : " (Practice Roll)") : ""}` : `${cost} Reverence Required`}<small>You have ${opts.reverence}</small></button>` : ""}
         ${opts.lucky ? `<button type="button" class="reroll-btn lucky" data-lucky>🍀 Lucky reroll<small>free, once per fight</small></button>` : ""}
         <button type="button" class="confirm-btn" data-confirm>Confirm Result</button>
       </div>

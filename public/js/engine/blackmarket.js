@@ -246,20 +246,25 @@ export function bmLeave(c, nowMs) { if (c.bm) c.bm.at = nowMs; }
 export const bmPrice = (item, dealerName) => Math.max(1, Math.round(item.price * (bmDealer(dealerName)?.rate ?? 1)));
 // The chance (%) this dealer cheats you: their honesty's odds, less trust (5 per
 // clean deal, down to half), plus what Insight did. Never below 0.
+// Black Courier (Jason, 2026-12-05): Vouched For halves every dealer's cheat chance; Off the Books means
+// no dealer can Snitch; No Questions Asked brings the drop info at once.
+const ownsPerk = (c, id) => (c?.abilities || []).some((a) => (a.id || a.name) === id);
 export function cheatChance(c, dealerName) {
   const d = bmDealer(dealerName);
   if (!d) return 0;
   const base = 100 - BM_ODDS[d.honesty].clean;
   const trust = Math.min(base / 2, BM_RULES.trustStep * (c?.bm?.trust?.[dealerName] || 0));
-  return Math.max(0, Math.min(100, base - trust + (c?.bm?.mods?.[dealerName] || 0)));
+  const chance = Math.max(0, Math.min(100, base - trust + (c?.bm?.mods?.[dealerName] || 0)));
+  return ownsPerk(c, "bc:vouched-for") ? Math.round(chance / 2) : chance;
 }
 export function rollOutcome(c, dealerName, rng = Math.random) {
   if (rng() * 100 >= cheatChance(c, dealerName)) return "clean";
   const odds = BM_ODDS[bmDealer(dealerName).honesty];
-  const total = BAD.reduce((s, k) => s + odds[k], 0);
+  const bad = ownsPerk(c, "bc:off-the-books") ? BAD.filter((k) => k !== "snitch") : BAD;
+  const total = bad.reduce((s, k) => s + odds[k], 0);
   if (!total) return "late";
   let r = rng() * total;
-  for (const k of BAD) { if ((r -= odds[k]) < 0) return k; }
+  for (const k of bad) { if ((r -= odds[k]) < 0) return k; }
   return "late";
 }
 // How many play-clock minutes until the player hears: 1d20, Late adds 2d20.
@@ -298,13 +303,15 @@ export function placeBmOrder(c, room, itemId, nowMs = Date.now(), rng = Math.ran
     id: newId(), itemId: item.id, name: item.name, price, dealer: listing.dealer, outcome, placedAt: nowMs, status: "placed",
     suggest: { minutes: rollTellMinutes(rng, outcome), time: pick(BM_TIMES, rng), place: pick(BM_PLACES, rng) },
   };
+  if (ownsPerk(c, "bc:no-questions-asked")) { order.instant = true; order.suggest.minutes = 0; }
   (c.bmOrders ||= []).push(order);
   return { ok: true, order };
 }
 export const bmOrder = (c, id) => (c?.bmOrders || []).find((o) => o.id === id) || null;
 // The GM changes what happens (before it's received).
-export function setOutcome(order, outcome) {
+export function setOutcome(order, outcome, c = null) {
   if (!order || order.status === "done" || !BM_OUTCOMES.includes(outcome)) return false;
+  if (outcome === "snitch" && ownsPerk(c, "bc:off-the-books")) return false;
   order.outcome = outcome;
   return true;
 }
@@ -316,7 +323,7 @@ export function scheduleDrop(order, { time, place, minutes }, nowMs) {
   const t = String(time || "").trim().slice(0, 60), p = String(place || "").trim().slice(0, 120);
   const min = Math.floor(Number(minutes));
   if (!t || !p) return { ok: false, error: "Enter a time and a place." };
-  if (!(min >= 1 && min <= maxTellMinutes())) return { ok: false, error: `Minutes: 1 to ${maxTellMinutes()} (roll a d${BM_RULES.tellDie}; Late adds 2d${BM_RULES.tellDie}).` };
+  if (!((min >= 1 || (order.instant && min === 0)) && min <= maxTellMinutes())) return { ok: false, error: `Minutes: 1 to ${maxTellMinutes()} (roll a d${BM_RULES.tellDie}; Late adds 2d${BM_RULES.tellDie}).` };
   Object.assign(order, { status: "scheduled", drop: { time: t, place: p }, minutes: min, tellAt: nowMs + min * 60000 });
   return { ok: true };
 }

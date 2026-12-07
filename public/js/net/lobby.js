@@ -12,7 +12,7 @@
 //                { type: "gift", kind, amount, text } the GM gave you something
 //                { type: "message", text }           a message from the GM
 import { raceName, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName, colorOwner } from "../engine/creation.js";
-import { drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility, rerollOptions, wellRoundedXp } from "../engine/abilities.js";
+import { luckSnowball, drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility, rerollOptions, wellRoundedXp } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS, CONFIG } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, skillForRolls, corePenalty, restoreFighter, rollingDice, exertionMax } from "../engine/rules.js";
@@ -201,7 +201,7 @@ export class LobbyHost {
   // the ones the latest Milestone added (the "NEW" sticker).
   // The Network's tasks: what isn't live yet, and an unclaimed task's details, stay on the GM's computer.
   // Black Market: no outcomes, no fakes, and a dealer's honesty only once the player knows it.
-  playerView(c) { return { ...c, network: playerNetworkView(c.network), ...shopView(this.weaponStock), blackMarket: this.bmUnlocked, netTasks: undefined, netSeen: undefined, netRequest: undefined, net: playerTasksView(c, this.clockNow), ...this.bmView(c) }; }
+  playerView(c) { return { ...c, network: playerNetworkView(c.network), ...shopView(this.weaponStock), blackMarket: this.bmUnlocked, netTasks: undefined, netSeen: undefined, netRequest: undefined, net: playerTasksView(c, this.clockNow, this.net?.chains), ...this.bmView(c) }; }
   bmView(c) {
     const room = this.bmRoom;
     const known = {};
@@ -313,7 +313,7 @@ export class LobbyHost {
   bmSetOutcome(entryId, outcome) {
     const entry = this.inbox.find((e) => e.id === entryId && e.drop);
     const order = entry && bmOrder(this.characters[entry.drop.playerId], entry.drop.orderId);
-    if (!order || !setOutcome(order, outcome)) return false;
+    if (!order || !setOutcome(order, outcome, this.characters[entry.drop.playerId])) return false;
     for (const e of this.inbox) if (e.drop?.orderId === order.id) e.drop.outcome = outcome;
     this.inbox = [...this.inbox];
     this.save();
@@ -336,7 +336,7 @@ export class LobbyHost {
     if (!result.ok) return this.send({ type: "shop-error", text: result.error }, playerId);
     const o = result.order;
     const d = bmDealer(o.dealer);
-    this.toInbox({ kind: "drop", from: playerId, fromName: this.nameOf(playerId), to: "gm", toName: "GM", text: `Black Market order: ${o.name} (¥${o.price} Yomi) from @${o.dealer}. Set the drop.`, drop: { playerId, orderId: o.id, item: o.name, stage: "schedule", dealer: o.dealer, honesty: d.honesty, outcome: o.outcome, suggest: o.suggest } });
+    this.toInbox({ kind: "drop", from: playerId, fromName: this.nameOf(playerId), to: "gm", toName: "GM", text: `Black Market order: ${o.name} (¥${o.price} Yomi) from @${o.dealer}. Set the drop.`, drop: { playerId, orderId: o.id, item: o.name, stage: "schedule", dealer: o.dealer, honesty: d.honesty, outcome: o.outcome, suggest: o.suggest, ...(o.instant ? { instant: true } : {}) } });
     this.save();
     this.send({ type: "shop-update", character: this.playerView(c) }, playerId);
     this.broadcast();
@@ -348,7 +348,7 @@ export class LobbyHost {
     const c = entry && this.characters[entry.drop.playerId];
     const order = bmOrder(c, entry?.drop.orderId);
     if (!order) return "That order is gone.";
-    if (fields.outcome && BM_OUTCOMES.includes(fields.outcome)) { setOutcome(order, fields.outcome); entry.drop.outcome = fields.outcome; }
+    if (fields.outcome && BM_OUTCOMES.includes(fields.outcome) && setOutcome(order, fields.outcome, c)) entry.drop.outcome = fields.outcome;
     const result = scheduleDrop(order, fields, this.clockNow);
     if (!result.ok) return result.error;
     Object.assign(entry.drop, { stage: "done", time: order.drop.time, place: order.drop.place, minutes: order.minutes });
@@ -494,7 +494,7 @@ export class LobbyHost {
     if (events.length || this.netSignature(now) !== before) { this.saveNet(); this.save(); this.broadcast(); this.onChange(); }
   }
   netSignature(now) {
-    return JSON.stringify([Object.values(this.characters).map((c) => [playerTasksView(c, now), c.netRequest?.status, (c.netTasks || []).length]), this.net.queue.length]);
+    return JSON.stringify([Object.values(this.characters).map((c) => [playerTasksView(c, now, this.net.chains), c.netRequest?.status, (c.netTasks || []).length]), this.net.queue.length]);
   }
   netEvent(e) {
     const name = this.nameOf(e.pid);
@@ -756,7 +756,9 @@ export class LobbyHost {
     const n = this.milestones + 1;
     localStorage.setItem(this.milestoneKey, String(n));
     // Cart Mart's weapon lottery: new weapons join the shop.
-    const draw = drawWeapons(this.weaponStock, n, { rng });
+    // Wholesale (Black Courier): 2 new weapons instead of 1 when anyone in the party has it.
+    const wholesale = Object.values(this.characters).some((c) => ownsAbility(c, "bc:wholesale"));
+    const draw = drawWeapons(this.weaponStock, n, { rng, draws: wholesale ? 2 : 1 });
     this.weaponStock = draw.stock;
     this.newWeapons = draw.picks;
     // Players aren't told (Jason, 2026-11-30): they find the NEW! sticker in Cart Mart.
@@ -1157,7 +1159,7 @@ export class LobbyHost {
   // Rating 1 first ("reveal a hidden Attribute when the GM calls for a roll
   // using it"). dc 0 = an open roll.
   // keywordId: a Keyword check; beating the Difficulty earns its reward.
-  sendCheck(to, { attr, skill = "", dc = 0, text = "", keywordId = null, self = false, insight = null }) {
+  sendCheck(to, { attr, skill = "", dc = 0, text = "", keywordId = null, self = false, insight = null, secondOf = null }) {
     if (![...ATTRIBUTES, "NUL"].includes(attr) || (skill && !ALL_SKILLS.includes(skill))) return 0;
     // Null (Ghost Eyes): only characters with Ghost Eyes have it; nobody else is asked.
     const list = this.targets(to).filter((pid) => attr !== "NUL" || this.characters[pid]?.attributes?.NUL);
@@ -1171,7 +1173,7 @@ export class LobbyHost {
       // rolled other dice and the GM threw the result away).
       const pool = rollingDice(c, attr);
       const check = { id: `chk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, attr, skill, dc: Math.max(0, Math.floor(dc) || 0), text: String(text).slice(0, 200), pool, ...(self ? { self: true } : {}), ...(insight ? { kicker: "Insight", quiet: true } : {}) };
-      this.checks.unshift({ ...check, playerId: pid, name: c.name, status: "waiting", sentAt: Date.now(), ...(keywordId ? { keywordId } : {}), ...(insight ? { insight } : {}) });
+      this.checks.unshift({ ...check, playerId: pid, name: c.name, status: "waiting", sentAt: Date.now(), ...(keywordId ? { keywordId } : {}), ...(insight ? { insight } : {}), ...(secondOf ? { secondOf } : {}) });
       outgoing.push([check, pid]);
     }
     this.checks = this.checks.slice(0, 30);
@@ -1215,7 +1217,16 @@ export class LobbyHost {
     // Insight on a Black Market dealer: it moves their cheat chance; the GM's inbox notes it (Jason, 2026-12-06).
     if (entry.insight) {
       const v = checkVerdict(entry.total, entry.dc);
-      const kind = v.critical === "success" ? "crit-win" : v.critical === "fail" ? "crit-lose" : v.success ? "win" : "lose";
+      let kind = v.critical === "success" ? "crit-win" : v.critical === "fail" ? "crit-lose" : v.success ? "win" : "lose";
+      // Second Opinion (Black Courier): roll twice, keep the better.
+      const RANK = ["crit-lose", "lose", "win", "crit-win"];
+      if (entry.secondOf) { if (RANK.indexOf(entry.secondOf) > RANK.indexOf(kind)) kind = entry.secondOf; }
+      else if (kind !== "crit-win" && ownsAbility(character, "bc:second-opinion")) {
+        this.sendCheck(playerId, { attr: entry.attr, skill: entry.skill, dc: entry.dc, text: `Second Opinion: read @${entry.insight} again. The better roll counts.`, self: true, insight: entry.insight, secondOf: kind });
+        this.save();
+        this.onChange();
+        return;
+      }
       bmState(character, this.bmRoom, this.clockNow);
       const change = bmInsight(character, entry.insight, kind);
       const what = { "crit-win": "critical success", win: "success", lose: "failure", "crit-lose": "critical failure" }[kind];
@@ -1226,6 +1237,8 @@ export class LobbyHost {
       return;
     }
     if (entry.self) this.toInbox({ kind: "self-check", from: playerId, fromName: character.name, to: "gm", toName: "GM", text: entry.text, check: entry });
+    // Luck Snowball (Chaos Engineer): a Critical Success gives +1 Reverence.
+    if (entry.critical === "success" && luckSnowball(character)) { this.send({ type: "message", text: "🍀 Luck Snowball: +1 Reverence." }, playerId); this.save(); this.broadcast(); }
     // A Keyword check that succeeded: its reward goes to that player only.
     const kw = entry.keywordId && this.story.keywords.find((k) => k.id === entry.keywordId);
     if (kw && entry.success) {

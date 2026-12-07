@@ -13,7 +13,7 @@
 //                 ones with a "NEW" sticker); null = every weapon (Explore Features)
 // }
 import { COUPON_DISCOUNT } from "../engine/itemuse.js";
-import { BIRTHDAY_DISCOUNT, discountedTotal, hasGameUse, CATALOG, ammoIsNew, cartMartSells, isLotteryItem, catalogItem, cartTotal, cartPackages, CART_MAX_LINES, CART_MAX_QTY, deliveryLabel, swatchPaint, PRIME, PRIME_QUESTIONS, primeUnlocked, deliveryMs } from "../engine/shop.js";
+import { BIRTHDAY_DISCOUNT, discountedTotal, hasGameUse, CATALOG, ammoIsNew, cartMartSells, isLotteryItem, catalogItem, cartTotal, cartPackages, CART_MAX_LINES, CART_MAX_QTY, deliveryLabel, swatchPaint, PRIME, PRIME_QUESTIONS, primeUnlocked, deliveryMs, withLoyalty, hasLoyalty, expressSeconds } from "../engine/shop.js";
 import { formatCountdown } from "../engine/playclock.js";
 import { escapeHtml } from "./history.js";
 import { sound } from "./sound.js";
@@ -129,7 +129,9 @@ export function cartMartRefresh() { if (app && app.view !== "splash") render(); 
 // The cart's total (with a birthday discount), shown beside the Karma (Jason, 2026-12-04).
 // The birthday discount, or a Coupon Exploit (Black Market: 85% off the next order), whichever is bigger.
 const couponOn = () => Boolean(app.adapter.character?.()?.coupon) && COUPON_DISCOUNT > (app.birthday ? BIRTHDAY_DISCOUNT : 0);
-const discount = () => (couponOn() ? COUPON_DISCOUNT : app.birthday ? BIRTHDAY_DISCOUNT : 0);
+const baseDiscount = () => (couponOn() ? COUPON_DISCOUNT : app.birthday ? BIRTHDAY_DISCOUNT : 0);
+// Loyalty Card (Black Courier): 20% off on top.
+const discount = () => withLoyalty(app.adapter.character?.(), baseDiscount());
 function cartCost() { return discountedTotal(cartTotal(cartLines()), discount()); }
 function cartCount() { return [...app.cart.values()].reduce((a, b) => a + b, 0); }
 function cartLines() { return [...app.cart].map(([key, qty]) => { const [id, color] = key.split("|"); return { id, color, qty, key }; }); }
@@ -178,8 +180,9 @@ function etaHTML(seconds) {
   // Explore Features: every delivery takes the same few seconds.
   const fixed = app.adapter.fixedDeliverySeconds;
   if (fixed) return `<s>${deliveryLabel(seconds)}</s> <b class="cm-prime-eta">${humanTime(fixed)}</b> <span class="cm-prime-mini">explore</span>`;
-  if (!isPrime()) return `<b>${deliveryLabel(seconds)}</b>`;
-  return `<s>${deliveryLabel(seconds)}</s> <b class="cm-prime-eta">${humanTime(deliveryMs(seconds, true) / 1000)}</b> <span class="cm-prime-mini">prime</span>`;
+  const fast = expressSeconds(app.adapter.character?.(), seconds); // Express Lane
+  if (!isPrime()) return fast === seconds ? `<b>${deliveryLabel(seconds)}</b>` : `<s>${deliveryLabel(seconds)}</s> <b>${deliveryLabel(fast)}</b>`;
+  return `<s>${deliveryLabel(seconds)}</s> <b class="cm-prime-eta">${humanTime(deliveryMs(fast, true) / 1000)}</b> <span class="cm-prime-mini">prime</span>`;
 }
 
 function nav() {
@@ -260,7 +263,7 @@ function storeHTML() {
     <h2 class="cm-title cm-list-title">${q ? `Results for “${escapeHtml(app.query.trim())}”` : current.key === "All" ? "All items" : `${current.icon} ${escapeHtml(current.name)}`} <small>${items.length} item${items.length === 1 ? "" : "s"}</small></h2>
     <div class="cm-grid">${cards || `<p class="cm-empty">No results. Our search drones are sad! 🥺</p>`}</div>
     <p class="cm-legal">Cart Mart delivers every legal item. Prices in Karma. Smiles included at no extra cost.™</p>
-    ${c.prime ? `<p class="cm-legal cm-fine">Cart Mart Prime renews automatically every week for ${PRIME.fee} Karma. <button type="button" class="cm-prime-cancel" data-cm="prime-ask">cancel prime membership</button></p>` : ""}`;
+    ${c.prime && !c.prime.free ? `<p class="cm-legal cm-fine">Cart Mart Prime renews automatically every week for ${PRIME.fee} Karma. <button type="button" class="cm-prime-cancel" data-cm="prime-ask">cancel prime membership</button></p>` : ""}`;
 }
 
 function cartHTML() {
@@ -279,7 +282,7 @@ function cartHTML() {
     }).join("")}</div>
     <div class="cm-summary">
       <div><span>Subtotal (${cartCount()} item${cartCount() === 1 ? "" : "s"})</span><b>${subtotal} Karma</b></div>
-      ${total < subtotal ? `<div class="cm-bday-line"><span>${couponOn() ? "🏷️ Coupon Exploit" : "🎂 Birthday discount"}</span><b>−${subtotal - total} Karma</b></div>` : ""}
+      ${total < subtotal ? `<div class="cm-bday-line"><span>${couponOn() ? "🏷️ Coupon Exploit" : app.birthday ? "🎂 Birthday discount" : "💳 Loyalty Card"}${hasLoyalty(c) && (couponOn() || app.birthday) ? " + 💳 Loyalty Card" : ""}</span><b>−${subtotal - total} Karma</b></div>` : ""}
       <div><span>Drone delivery</span><b class="free">FREE 🎉</b></div>
       <div><span>Your Karma</span><b>${c.karma || 0}</b></div>
       ${packages.length > 1

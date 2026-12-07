@@ -532,7 +532,18 @@ export const QUICK_CHANGE_SECONDS = 5;
 export const ADRENALINE_EXERTION = 2;
 
 // Practice Roll: what a check's Reverence reroll costs this character now.
+// Luck Snowball (Chaos Engineer): every Critical Success gives +1 Reverence (capped like any Reverence). Returns true if it did.
+export const REVERENCE_CAP = 10;
+export function luckSnowball(character) {
+  if (!ownsAbility(character, "ce:luck-snowball") || character.team === "npc") return false;
+  const before = character.reverence || 0;
+  character.reverence = Math.min(REVERENCE_CAP, before + 1);
+  character.reverenceUnlocked = true;
+  return character.reverence > before;
+}
+// Kismet (Chaos Engineer): every reroll costs 1.
 export function rerollCost(character, { check = true } = {}) {
+  if (ownsAbility(character, "ce:kismet")) return 1;
   return check && ownsAbility(character, "practice-roll") && !character.practiceRollSpent ? 1 : 2;
 }
 

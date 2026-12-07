@@ -1,0 +1,84 @@
+// Class Ability effects on the economy (Jason, 2026-12-05/06): Black Courier's Cart Mart and Black Market
+// perks, Chaos Engineer's Network and Reverence perks, Ghost Eyes' Unwritten.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createCharacter } from "../public/js/engine/creation.js";
+import { placeOrder, primeBill, primeCancel, expressSeconds, withLoyalty, CATALOG, deliveryMs } from "../public/js/engine/shop.js";
+import { cheatChance, rollOutcome, BM_DEALERS } from "../public/js/engine/blackmarket.js";
+import { makeRequest, gmRequest, approveTask, requestRate } from "../public/js/engine/networktasks.js";
+import { rerollCost, luckSnowball } from "../public/js/engine/abilities.js";
+
+const make = (className = "Black Courier", abilities = []) => {
+  const c = createCharacter({ id: "t", name: "T", race: "Human", className, skills: ["Athletics", "Brawn", "Melee", "Firearms"] });
+  c.abilities = abilities.map((id) => ({ id, name: id }));
+  return c;
+};
+const cheap = CATALOG.find((i) => i.price >= 10 && i.deliverySeconds === 5 * 60) || CATALOG.find((i) => i.price >= 10);
+
+test("Prime Perks: Prime is free and never billed; it can't be cancelled", () => {
+  const c = make("Black Courier", ["bc:prime-perks"]);
+  c.karma = 50;
+  assert.deepEqual(primeBill(c, 10 ** 12), { charged: 0, lapsed: false });
+  assert.equal(c.prime.free, true);
+  assert.equal(c.karma, 50);
+  assert.equal(primeCancel(c, 0).ok, false);
+});
+
+test("Express Lane: one delivery step faster, then Prime; Loyalty Card: 20% off", () => {
+  const c = make("Black Courier", ["bc:prime-perks", "bc:express-lane", "bc:loyalty-card"]);
+  assert.equal(expressSeconds(c, 5 * 60), 2 * 60);
+  assert.equal(expressSeconds(c, 30), 30);
+  assert.equal(expressSeconds(make(), 5 * 60), 5 * 60);
+  assert.ok(Math.abs(withLoyalty(c, 0) - 0.2) < 1e-9);
+  assert.ok(Math.abs(withLoyalty(c, 0.1) - 0.28) < 1e-9);
+  c.karma = 10000;
+  const r = placeOrder(c, [{ id: cheap.id, qty: 1 }], 0);
+  assert.equal(r.ok, true);
+  assert.equal(r.order.total, cheap.price - Math.ceil(cheap.price * 0.2));
+  assert.equal(r.order.arriveAt, deliveryMs(expressSeconds(c, cheap.deliverySeconds), true));
+});
+
+test("Vouched For halves the cheat chance; Off the Books: never a Snitch", () => {
+  const d = BM_DEALERS.find((x) => (x.honesty || x[1]) === "Crooked");
+  const crooked = d && (d.name || d[0]);
+  assert.ok(crooked);
+  const plain = make();
+  const vouched = make("Black Courier", ["bc:vouched-for"]);
+  assert.equal(cheatChance(vouched, crooked), Math.round(cheatChance(plain, crooked) / 2));
+  const off = make("Black Courier", ["bc:off-the-books"]);
+  let seq = 0;
+  const rng = () => [0, 0.999][seq++ % 2]; // always cheats, last bad outcome (Snitch without the perk)
+  assert.equal(rollOutcome(plain, crooked, rng), "snitch");
+  seq = 0;
+  assert.notEqual(rollOutcome(off, crooked, rng), "snitch");
+});
+
+test("Network Discount: requests cost half, refunds match", () => {
+  const c = make("Chaos Engineer", ["ce:network-discount"]);
+  c.karma = 100;
+  assert.equal(requestRate(c), 0.5);
+  assert.equal(makeRequest(c, "A favour", 200, 0), "");
+  assert.equal(c.karma, 0);
+  assert.equal(gmRequest(c, "deny", null, 0), "");
+  assert.equal(c.karma, 100);
+});
+
+test("Unwritten: Network Tasks don't lower the Vector Score", () => {
+  const c = make("Ghostwalker", ["ge:unwritten"]);
+  c.network = { vectorScore: 50 };
+  c.netTasks = [{ id: "x", status: "waiting", karma: 10, teaser: "t" }];
+  const out = approveTask({ log: [] }, { p: c }, "p", "x", 0, () => 0.9);
+  assert.equal(out.drop, 0);
+  assert.equal(c.network.vectorScore, 50);
+});
+
+test("Kismet: rerolls cost 1; Luck Snowball: +1 Reverence on a critical (capped)", () => {
+  assert.equal(rerollCost(make("Chaos Engineer", ["ce:kismet"]), { check: false }), 1);
+  assert.equal(rerollCost(make("Chaos Engineer"), { check: false }), 2);
+  const c = make("Chaos Engineer", ["ce:luck-snowball"]);
+  assert.equal(luckSnowball(c), true);
+  assert.equal(c.reverence, 1);
+  c.reverence = 10;
+  assert.equal(luckSnowball(c), false);
+  assert.equal(luckSnowball(make("Chaos Engineer")), false);
+});

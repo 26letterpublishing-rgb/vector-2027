@@ -4909,3 +4909,19 @@ character's own total Milestones. "The black market is supposed to be OP and yom
   public/ghosteyes-profile-preview.html (every silhouette, every race; dark sockets so they read on the green ink).
 - Classes with a finished design: Drone Shepherd, Chaos Engineer, Ghostwalker. None is in the app yet (Vector still
   shows placeholder Class Abilities; Ghost Eyes itself is waiting on preview approval).
+
+## 2026-12-06: Class Ability effects built in (Jason: "Everything designed")
+- Jason chose to build every finished design without previews, then commit and push.
+- Cart Mart (Black Courier): Prime Perks makes Prime free from the start (never billed, nothing to cancel). Express
+  Lane takes the listed delivery one step down (5 Minutes → 2 Minutes), then Prime's 75% off applies*. Loyalty Card
+  takes 20% off and stacks with a birthday or Coupon discount by multiplying*. Wholesale: if anyone in the party has
+  it, 2 weapons join the shop per Milestone* (the shop is shared).
+- Black Market (Black Courier): Vouched For halves the cheat chance (after trust and Insight)*. Off the Books removes
+  Snitch from the rolled outcomes, and the GM can't pick it either. No Questions Asked: the GM's drop form starts at 0
+  minutes, so the player hears at once. Second Opinion: a non-critical Insight sends a second check; the better counts.
+- Network: Network Discount (Chaos Engineer): the request keeps its value for the GM; the player pays half, and
+  refunds are half too*. Outcome Foresight: a chain step's More Info shows "Leads to:" with the next two teasers.
+  Unwritten (Ghost Eyes): approved tasks don't lower the Vector Score.
+- Reverence (Chaos Engineer): Kismet makes every reroll cost 1 (not counted as the Practice Roll). Luck Snowball: +1
+  Reverence (cap 10) for a critical success on a GM check, a critical To-Hit, or a Dodge that critically beats an
+  attack*.

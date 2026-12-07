@@ -453,6 +453,25 @@ export function cleanCart(cart) {
 // On a character's birthday (in-game date), everything is cheaper (Jason,
 // 2026-11-30; 10% is Claude Code's suggestion). The discount is rounded up, so even a cheap item gets something off.
 export const BIRTHDAY_DISCOUNT = 0.1;
+// ---- Black Courier's Cart Mart Abilities (Jason, 2026-12-05) ----
+const ownsPerk = (c, id) => (c?.abilities || []).some((a) => (a.id || a.name) === id);
+// Loyalty Card: 20% off everything. It stacks with other discounts by multiplying*.
+export const LOYALTY_DISCOUNT = 0.2;
+export const hasLoyalty = (c) => ownsPerk(c, "bc:loyalty-card");
+export const withLoyalty = (c, discount = 0) => (hasLoyalty(c) ? 1 - (1 - (discount || 0)) * (1 - LOYALTY_DISCOUNT) : discount || 0);
+// Express Lane: one delivery step faster (5 Minutes counts as 2 Minutes), then Prime's 75% off*.
+export function expressSeconds(c, seconds) {
+  if (!ownsPerk(c, "bc:express-lane")) return seconds;
+  const i = DELIVERY_STEPS.findIndex(([s]) => s === snapDelivery(seconds));
+  return i > 0 ? DELIVERY_STEPS[i - 1][0] : Math.min(seconds, DELIVERY_STEPS[0][0]);
+}
+// Prime Perks: Prime is free from the start (no 10-item wait, no weekly Karma). Returns true when it applies.
+export function primePerks(c, nowMs = 0) {
+  if (!ownsPerk(c, "bc:prime-perks")) return false;
+  if (!c.prime?.free) c.prime = { since: c.prime?.since ?? nowMs, paidThrough: 0, free: true };
+  delete c.primeGoodbye;
+  return true;
+}
 export const discountedTotal = (total, discount = 0) => Math.max(0, total - Math.ceil(total * Math.max(0, Math.min(1, discount || 0))));
 
 export function cartTotal(cart) {
@@ -494,7 +513,9 @@ export function placeOrder(character, cart, nowMs, makeId = () => `ord-${Date.no
   const withCart = { ...character, orders: [...(character.orders || []), { lines }] };
   const missing = opts.stock ? lines.find((l) => !cartMartSells(catalogItem(l.id), opts.stock, withCart)) : null;
   if (missing) return { ok: false, error: `Cart Mart doesn't sell the ${catalogItem(missing.id).name} yet.` };
-  const total = discountedTotal(cartTotal(lines), opts.discount);
+  primePerks(character, nowMs);
+  const discount = withLoyalty(character, opts.discount);
+  const total = discountedTotal(cartTotal(lines), discount);
   const karma = character.karma || 0;
   if (karma < total) return { ok: false, error: `That costs ${total} Karma; you have ${karma}.` };
   character.karma = karma - total;
@@ -503,7 +524,7 @@ export function placeOrder(character, cart, nowMs, makeId = () => `ord-${Date.no
   const orders = packages.map((p, i) => ({
     id: packages.length > 1 ? `${makeId()}-${i + 1}` : makeId(),
     lines: p.lines.map((l) => ({ id: l.id, name: catalogItem(l.id).name, qty: l.qty, color: l.color })),
-    total: discountedTotal(cartTotal(p.lines), opts.discount), placedAt: nowMs, arriveAt: nowMs + (opts.fixedDeliveryMs ?? deliveryMs(p.seconds, prime)),
+    total: discountedTotal(cartTotal(p.lines), discount), placedAt: nowMs, arriveAt: nowMs + (opts.fixedDeliveryMs ?? deliveryMs(expressSeconds(character, p.seconds), prime)),
     ...(prime ? { prime: true } : {}),
   }));
   (character.orders ||= []).push(...orders);
@@ -541,6 +562,7 @@ export function primeJoin(character, nowMs) {
 
 export function primeCancel(character, nowMs) {
   if (!character.prime) return { ok: false, error: "You aren't a Prime member." };
+  if (character.prime.free) return { ok: false, error: "Your Prime is free. Nothing to cancel! 💛" };
   delete character.prime;
   character.primeGoodbye = { reason: "cancelled", at: nowMs };
   return { ok: true };
@@ -549,6 +571,7 @@ export function primeCancel(character, nowMs) {
 // Take the weekly fee for every week that has come due by nowMs. Returns
 // { charged: weeks paid, lapsed: true if they were removed }.
 export function primeBill(character, nowMs) {
+  if (primePerks(character, nowMs)) return { charged: 0, lapsed: false };
   let charged = 0;
   while (character.prime && nowMs >= character.prime.paidThrough) {
     if ((character.karma || 0) >= PRIME.fee) {
@@ -858,7 +881,7 @@ export function repairItem(character, uid, nowMs, opts = {}) {
   const order = {
     id: `rep-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
     lines: [{ id: cat.id, name: cat.name, qty: 1, color: item.color || null }],
-    total: cost, placedAt: nowMs, arriveAt: nowMs + (opts.fixedDeliveryMs ?? deliveryMs(cat.deliverySeconds, prime)), repair: true,
+    total: cost, placedAt: nowMs, arriveAt: nowMs + (opts.fixedDeliveryMs ?? deliveryMs(expressSeconds(character, cat.deliverySeconds), prime)), repair: true,
     ...(prime ? { prime: true } : {}),
   };
   (character.orders ||= []).push(order);

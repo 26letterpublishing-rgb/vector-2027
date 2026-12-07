@@ -30,6 +30,7 @@ function taskHTML(t, now) {
   const info = open && !gone ? `<div class="nw-info">
       <p>${escapeHtml(t.info || t.teaser)}</p>
       ${t.requester ? `<p class="nw-requester">Requested by: <b>${escapeHtml(t.requester)}</b>${t.corporate ? " · corporate job, +15% Karma" : ""}</p>` : ""}
+      ${t.next ? `<p class="nw-requester">Leads to: <b>${t.next.map(escapeHtml).join("</b> → <b>")}</b></p>` : ""}
       <div class="nw-row">${t.status === "open"
         ? `<button type="button" class="nw-btn ghost" data-nw="dismiss" data-id="${t.id}">Dismiss</button><button type="button" class="nw-btn" data-nw="claim" data-id="${t.id}">Claim</button>`
         : t.status === "claimed" ? `<button type="button" class="nw-btn ghost" data-nw="abandon" data-id="${t.id}">Abandon</button>` : ""}</div></div>` : "";
@@ -47,8 +48,10 @@ function taskHTML(t, now) {
 }
 
 function requestHTML(r, karma, now) {
-  if (r?.status === "price") return `<div class="nw-request"><p>Your Algorithm requires <b>${r.ask - r.paid}</b> more Karma.</p>
-      <div class="nw-row"><button type="button" class="nw-btn ghost" data-nw-price="0">Refund</button><button type="button" class="nw-btn" data-nw-price="1" ${karma < r.ask - r.paid ? "disabled" : ""}>Pay</button></div></div>`;
+  // Network Discount: the player pays their share (r.rate) of the difference.
+  const extra = r?.status === "price" ? Math.ceil(r.ask * (r.rate ?? 1)) - Math.ceil(r.paid * (r.rate ?? 1)) : 0;
+  if (r?.status === "price") return `<div class="nw-request"><p>Your Algorithm requires <b>${extra}</b> more Karma.</p>
+      <div class="nw-row"><button type="button" class="nw-btn ghost" data-nw-price="0">Refund</button><button type="button" class="nw-btn" data-nw-price="1" ${karma < extra ? "disabled" : ""}>Pay</button></div></div>`;
   if (r) return `<div class="nw-request"><p>Your Algorithm is underway.  Thanks for using The Network!  Please check back later.</p>
       ${r.status === "underway" && r.startedAt != null ? `<span class="nw-pill nw-timer" data-nw-since="${r.startedAt}">⏱ ${clockText(now - r.startedAt)}</span>` : ""}</div>`;
   if (!ui.requesting) return `<button type="button" class="nw-btn wide ghost" data-nw-request>Request Something</button>`;

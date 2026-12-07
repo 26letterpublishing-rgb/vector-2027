@@ -198,7 +198,7 @@ export function networkTick(net, characters, now, { online = [], rng = Math.rand
     if (!r) continue;
     if (r.status === "underway" && r.endsAt != null && r.endsAt <= now) { delete c.netRequest; events.push({ type: "fulfilled", pid, request: r }); }
     else if (r.status === "failing" && r.failAt <= now) {
-      const refund = Math.floor(r.paid * NET_RULES.refundOnFail);
+      const refund = Math.floor(spent(r, r.paid) * NET_RULES.refundOnFail);
       c.karma = (c.karma || 0) + refund;
       delete c.netRequest;
       events.push({ type: "failed", pid, request: r, refund });
@@ -335,7 +335,8 @@ export function approveTask(net, characters, pid, id, now, rng = Math.random) {
   if (!t) return null;
   c.netTasks = c.netTasks.filter((x) => x !== t);
   c.karma = (c.karma || 0) + t.karma;
-  const drop = rng() < NET_RULES.vectorDropBigChance ? NET_RULES.vectorDropBig : NET_RULES.vectorDrop;
+  let drop = rng() < NET_RULES.vectorDropBigChance ? NET_RULES.vectorDropBig : NET_RULES.vectorDrop;
+  if (ownsPerk(c, "ge:unwritten")) drop = 0; // Unwritten (Ghost Eyes)
   if (c.network) c.network.vectorScore = Math.max(0, (Number(c.network.vectorScore) || 0) - drop);
   (net.log ||= []).push({ pid, name: c.name, teaser: t.teaser, karma: t.karma, at: now });
   net.log = net.log.slice(-200);
@@ -352,19 +353,25 @@ export function rejectTask(c, id) {
 }
 
 // ---- Request Something ----
+// Network Discount (Chaos Engineer): requests cost 50% less Karma. r.paid stays the request's value
+// (what the GM sees); r.rate is the share of it the player really pays, so refunds match*.
+const ownsPerk = (c, id) => (c?.abilities || []).some((a) => (a.id || a.name) === id);
+export const requestRate = (c) => (ownsPerk(c, "ce:network-discount") ? 0.5 : 1);
+const spent = (r, karma) => Math.ceil(karma * (r?.rate ?? 1));
 export function requestError(c, text, karma) {
   if (c.netRequest) return "You already have a request with The Network.";
   if (!str(text, 300)) return "Describe what you want.";
   const k = Number(karma);
   if (!Number.isInteger(k) || k < NET_RULES.requestStep || k % NET_RULES.requestStep) return `Karma comes in hundreds (${NET_RULES.requestStep} or more).`;
-  if ((c.karma || 0) < k) return "Not enough Karma.";
+  if ((c.karma || 0) < Math.ceil(k * requestRate(c))) return "Not enough Karma.";
   return "";
 }
 export function makeRequest(c, text, karma, now, rng = Math.random) {
   const error = requestError(c, text, karma);
   if (error) return error;
-  c.karma -= Number(karma);
-  c.netRequest = { id: uid(rng), text: str(text, 300), paid: Number(karma), status: "new", at: now };
+  const rate = requestRate(c);
+  c.karma -= Math.ceil(Number(karma) * rate);
+  c.netRequest = { id: uid(rng), text: str(text, 300), paid: Number(karma), status: "new", at: now, ...(rate !== 1 ? { rate } : {}) };
   return "";
 }
 // The GM: accept (minutes, or null: the GM decides), deny (full refund), fail later (minutes: half back then),
@@ -372,7 +379,7 @@ export function makeRequest(c, text, karma, now, rng = Math.random) {
 export function gmRequest(c, op, value, now) {
   const r = c?.netRequest;
   if (!r) return "That request is gone.";
-  if (op === "deny") { if (r.status === "price" || r.status === "new") { c.karma = (c.karma || 0) + r.paid; delete c.netRequest; return ""; } return "It's already underway."; }
+  if (op === "deny") { if (r.status === "price" || r.status === "new") { c.karma = (c.karma || 0) + spent(r, r.paid); delete c.netRequest; return ""; } return "It's already underway."; }
   if (op === "accept") {
     if (r.status !== "new") return "It isn't waiting for you.";
     const m = Number(value);
@@ -404,8 +411,8 @@ export function gmRequest(c, op, value, now) {
 export function answerPrice(c, pay) {
   const r = c?.netRequest;
   if (!r || r.status !== "price") return "Nothing to answer.";
-  if (!pay) { c.karma = (c.karma || 0) + r.paid; delete c.netRequest; return ""; }
-  const extra = r.ask - r.paid;
+  if (!pay) { c.karma = (c.karma || 0) + spent(r, r.paid); delete c.netRequest; return ""; }
+  const extra = spent(r, r.ask) - spent(r, r.paid);
   if ((c.karma || 0) < extra) return "Not enough Karma.";
   c.karma -= extra;
   Object.assign(r, { paid: r.ask, status: "new" });
@@ -429,14 +436,18 @@ export function cleanNetRoom(raw) {
 // ---- what a player's device is sent ----
 // Not-yet-live tasks stay hidden; an unclaimed task shows only its teaser and More Info (no specifics). A request that will fail looks like any
 // other underway request.
-export function playerTasksView(c, now) {
+// chains: the room's net.chains, for Outcome Foresight (Chaos Engineer): a chain step shows the next two steps' teasers.
+export function playerTasksView(c, now, chains = null) {
+  const foresight = ownsPerk(c, "ce:outcome-foresight");
   const tasks = (c.netTasks || []).filter((t) => live(t, now)).map((t) => {
     const view = { id: t.id, teaser: t.teaser, info: t.info || t.teaser, karma: t.karma, status: t.status, endsAt: t.endsAt, ...(t.goneAt ? { goneAt: t.goneAt } : {}), ...(t.forYou ? { forYou: true } : {}), ...(t.answer ? { answer: t.answer } : {}), ...(t.requester ? { requester: t.requester, corporate: Boolean(t.corporate) } : {}) };
     if (t.status === "claimed" || t.status === "waiting") { view.text = t.text; if (t.claimedAt != null) view.claimedAt = t.claimedAt; }
+    const steps = foresight && t.chain ? chains?.[t.chain.id]?.steps : null;
+    if (steps) { const next = steps.slice(t.chain.step + 1, t.chain.step + 3).map((s) => String(s.teaser || "")).filter(Boolean); if (next.length) view.next = next; }
     return view;
   });
   const r = c.netRequest;
-  const request = r ? { text: r.text, paid: r.paid, status: r.status === "failing" ? "underway" : r.status, ...(r.startedAt != null ? { startedAt: r.startedAt } : {}), ...(r.ask ? { ask: r.ask } : {}) } : null;
+  const request = r ? { text: r.text, paid: r.paid, ...(r.rate ? { rate: r.rate } : {}), status: r.status === "failing" ? "underway" : r.status, ...(r.startedAt != null ? { startedAt: r.startedAt } : {}), ...(r.ask ? { ask: r.ask } : {}) } : null;
   return { tasks, request };
 }
 

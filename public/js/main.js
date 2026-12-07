@@ -624,6 +624,7 @@ export function maybeStartRoll() {
         label: spec.damage ? "Rolled damage" : spec.purpose,
         reverence: canReroll() ? reverence() : null,
         cost: cost(),
+        kismet: ownsAbility(roller_, "ce:kismet"),
         lucky,
         onLucky: () => { const r = combat.useLucky(spec.roller); if (r?.ok !== false) throwDice(); },
         onConfirm: () => { roller.stop(); finish(results); },
@@ -631,7 +632,7 @@ export function maybeStartRoll() {
           const n = cost();
           const spent = combat.spendReverence(spec.roller);
           // A phone's spend goes to the GM; its own count updates with the next sync.
-          if (guest && roller_.reverence >= n) { roller_.reverence -= n; if (n === 1) roller_.practiceRollSpent = true; }
+          if (guest && roller_.reverence >= n) { roller_.reverence -= n; if (n === 1 && !ownsAbility(roller_, "ce:kismet")) roller_.practiceRollSpent = true; }
           if (spent?.ok !== false) throwDice();
         },
       });

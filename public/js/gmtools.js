@@ -379,7 +379,7 @@ function inboxHTML(ui, g) {
             ${pickOutcome}
             <label class="field">Drop time<input data-drop="time" maxlength="60" placeholder="e.g. 11:40 PM tonight" value="${escapeHtml(sg.time || "")}"></label>
             <label class="field">Drop place<input data-drop="place" maxlength="120" placeholder="e.g. Locker 17, Union Station" value="${escapeHtml(sg.place || "")}"></label>
-            <label class="field">Player hears in (play-clock minutes, 1d${BM_RULES.tellDie}; Late adds 2d${BM_RULES.tellDie})<span class="bm-roll"><input data-drop="minutes" type="number" min="1" max="${maxTellMinutes()}" placeholder="1–${maxTellMinutes()}" value="${sg.minutes || ""}"></span></label>
+            <label class="field">Player hears in (play-clock minutes, 1d${BM_RULES.tellDie}; Late adds 2d${BM_RULES.tellDie})<span class="bm-roll"><input data-drop="minutes" type="number" min="${d.instant ? 0 : 1}" max="${maxTellMinutes()}" placeholder="1–${maxTellMinutes()}" value="${d.instant ? 0 : sg.minutes || ""}">${d.instant ? `<small>No Questions Asked: they hear at once.</small>` : ""}</span></label>
             <div class="inbox-actions"><button type="button" class="mini-btn go" data-drop-send="${e.id}">Set the drop</button></div></div>`
         : d.stage === "receive"
           ? `${pickOutcome}<div class="inbox-actions"><button type="button" class="mini-btn go" data-drop-received="${e.id}">Received</button></div>`

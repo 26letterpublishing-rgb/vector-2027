@@ -19,7 +19,7 @@ import {
   drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming, makeDuelFighter, rollingDice, mechTiming,
 } from "./rules.js";
 import { parseArmor } from "./armor.js";
-import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, clampShowstopper, earlyDecisionPhases, clampStrike, strikeEffects, isPlainStrike } from "./abilities.js";
+import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, luckSnowball, clampShowstopper, earlyDecisionPhases, clampStrike, strikeEffects, isPlainStrike } from "./abilities.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { armAmp, cyberCount, targetingEye, CYBER_RULES } from "./cybernetics.js";
 import { useItem, usable, useRule, useKey, fightPhases, loseRating, doseCosts, STIM_SECONDS, OVERCLOCK, REDLINE, SECOND_WIND_PER_EXERTION } from "./itemuse.js";
@@ -3506,8 +3506,9 @@ export class Combat {
     const cost = rerollCost(c, { check: !spec.damage });
     if ((c.reverence || 0) < cost) return { ok: false, error: `${cost} Reverence needed.` };
     c.reverence -= cost;
-    if (cost === 1) c.practiceRollSpent = true;
-    this.log(`${c.name} spends ${cost} Reverence to reroll ${spec.purpose}${cost === 1 ? " (Practice Roll)" : ""}.`, { kind: "action", unitId });
+    const kismet = ownsAbility(c, "ce:kismet");
+    if (cost === 1 && !kismet) c.practiceRollSpent = true;
+    this.log(`${c.name} spends ${cost} Reverence to reroll ${spec.purpose}${kismet ? " (Kismet)" : cost === 1 ? " (Practice Roll)" : ""}.`, { kind: "action", unitId });
     this.emit({ type: "reverence", unitId, left: c.reverence });
     return { ok: true };
   }
@@ -3661,6 +3662,13 @@ export class Combat {
   // After the To-Hit and the Dodge (or a Mech's fixed number): a miss, or a
   // hit on its way to the damage roll.
   afterOutcome(attacker, target, p, pf, outcome, vs) {
+    // Luck Snowball: a critical hit (attacker) or a Dodge's critical (defender) gives +1 Reverence.
+    for (const [u, crit] of [[attacker, outcome?.critical], [target, outcome?.criticalFailure]]) {
+      if (crit && u?.character && luckSnowball(u.character)) {
+        this.log(`${u.character.name}: Luck Snowball, +1 Reverence.`, { kind: "action", unitId: u.id });
+        this.emit({ type: "reverence", unitId: u.id, left: u.character.reverence });
+      }
+    }
     if (pf.lockOn) return this.homingOutcome(attacker, target, p, pf, outcome, vs);
     if (pf.stickTo) return this.stickyOutcome(attacker, target, p, pf, outcome, vs);
     const A = attacker.character;

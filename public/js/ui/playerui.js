@@ -671,7 +671,9 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     };
     // Practice Roll (Ability): the first check reroll each session costs 1.
     const cost = () => rerollCost(getCharacter());
-    const spend = () => { const n = cost(); lobby.spendReverence(n, `reroll ${title}`, n === 1); };
+    // Kismet (Chaos Engineer): every reroll costs 1, and it isn't the Practice Roll.
+    const kismet = () => ownsAbility(getCharacter(), "ce:kismet");
+    const spend = () => { const n = cost(); lobby.spendReverence(n, `reroll ${title}`, n === 1 && !kismet()); };
     const canReroll = () => (reverenceOf(getCharacter()) ?? 0) >= cost();
     const throwTitle = () => `${c.name} · ${title}${run.throws.length ? " 💥" : ""}`;
     // Settings > Dice colors (Jason, 2026-12-02: checks were still all green): each die in its Attribute's colour
@@ -703,7 +705,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
           }
           if (!canReroll()) { r.stop(); take(results, rollForMe); return; }
           showRollConfirm({
-            host: $("diceRollActions"), total: total(peek(results)), label: title, reverence: reverenceOf(getCharacter()), cost: cost(),
+            host: $("diceRollActions"), total: total(peek(results)), label: title, reverence: reverenceOf(getCharacter()), cost: cost(), kismet: kismet(),
             onConfirm: () => { r.stop(); take(results, rollForMe); },
             onReroll: () => { spend(); rollForMe(); },
           });
