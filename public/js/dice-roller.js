@@ -734,8 +734,14 @@ export class PhysicalDiceRoller {
     if (!this.active || this.active.resolved) return;
     this.active.resolved = true;
     this.active.resolvedAt = time;
+    // Ghost Eyes hallucination (2026-12-06): showOnes turns every die to its 1 on screen for one throw;
+    // the real result (what landed) is still the one used and reported.
+    const showOnes = this.showOnes;
+    this.showOnes = false;
     this.active.results = this.active.dice.map((item) => {
       item.winningFace = topFace(item.visual, item.body);
+      const landed = item.winningFace.value;
+      if (showOnes) item.winningFace = item.visual.normals.find((f) => f.value === 1) || item.winningFace;
       item.settleQuaternion = item.visual.group.quaternion.clone();
       const winningNormal = item.winningFace.normal.clone().applyQuaternion(item.settleQuaternion).normalize();
       const correction = new THREE.Quaternion().setFromUnitVectors(winningNormal, UP);
@@ -758,7 +764,7 @@ export class PhysicalDiceRoller {
       item.body.type = CANNON.Body.STATIC;
       item.body.velocity.setZero();
       item.body.angularVelocity.setZero();
-      return item.winningFace.value;
+      return landed;
     });
     if (this.active.fusion) {
       const worth = this.fuseValue;
