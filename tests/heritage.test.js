@@ -13,9 +13,9 @@ const heritage = (c) => lottery(c).filter((e) => ["class", "race"].includes(abil
 const balls = (c, pool) => lottery(c).filter((e) => abilityInfo(e.id).pool === pool).reduce((s, e) => s + e.balls, 0);
 const own = (c, ids) => { c.abilities = [...(c.abilities || []), ...ids.map((id) => ({ id, name: abilityInfo(id).name }))]; };
 
-test("placeholder Class and Race Abilities are in every campaign character's pool; Level Up Endless can switch them off", () => {
-  assert.equal(heritagePools(fresh()).length, 35);
-  assert.equal(heritage(fresh()).length, 17); // open from the start: 5 + 5 Class, 4 + 3 Race
+test("placeholder Class Abilities are in every campaign character's pool (no Race ones: Races have starting Abilities); Level Up Endless can switch them off", () => {
+  assert.equal(heritagePools(fresh()).length, 20);
+  assert.equal(heritage(fresh()).length, 10); // open from the start: 5 + 5 Class
   assert.equal(heritage(fresh({ testPools: false })).length, 0);
 });
 
@@ -25,13 +25,13 @@ test("tier balls: Class 4 / 2 / 2 / 1, Race 2 / 1 / 1 / 1", () => {
   assert.deepEqual(MID_OPENS, { class: 4, race: 2 });
 });
 
-test("placeholder pools: 20 Class and 15 Race; at the start 30 Class balls to 11 Race (73%)", () => {
+test("placeholder pools: 20 Class, no Race (Jason, 2026-12-07); 30 Class balls at the start", () => {
   const c = fresh({ testPools: true });
   const pools = heritagePools(c);
   assert.equal(pools.filter((e) => e.pool === "class").length, 20);
-  assert.equal(pools.filter((e) => e.pool === "race").length, 15);
+  assert.equal(pools.filter((e) => e.pool === "race").length, 0);
   assert.equal(balls(c, "class"), 30);
-  assert.equal(balls(c, "race"), 11);
+  assert.equal(balls(c, "race"), 0);
 });
 
 test("the mid tier joins once 4 Class Abilities are owned", () => {
@@ -77,7 +77,7 @@ test("real Class and Race Abilities: tier balls, a per-Ability override, names k
     assert.equal(abilityInfo("ds-flock").name, "Flock Call");
     assert.equal(abilityInfo("ds-flock").tag, "Surveillance Specialist Class");
     own(c, ["ds-flock"]);
-    assert.deepEqual(heritage(c).map((e) => [e.id, e.balls]), [["ds-swarm", 8], ["gr-calm", 1]]);
+    assert.deepEqual(heritage(c).map((e) => [e.id, e.balls]), [["ds-swarm", 8]], "Race Abilities never join the draws");
   } finally {
     delete CLASS_ABILITIES["Surveillance Specialist"];
     delete RACE_ABILITIES.Grey;
@@ -97,15 +97,12 @@ test("Commons halve when the Mid-game tier opens (Class 4 -> 2, Race 2 -> 1); Ra
   const pools = heritagePools(c);
   const tierOf = (pool, tier) => pools.filter((e) => e.pool === pool && e.tier === tier);
   const ballsOf = (id) => lottery(c).find((e) => e.id === id)?.balls;
-  const [cc, rc] = [tierOf("class", "common"), tierOf("race", "common")];
-  const [cr, rr] = [tierOf("class", "rare"), tierOf("race", "rare")];
+  const cc = tierOf("class", "common");
+  const cr = tierOf("class", "rare");
   own(c, cr.slice(0, 3).map((e) => e.id));
   assert.equal(ballsOf(cc[0].id), 4);
   own(c, [cr[3].id]); // 4 Class owned: the Class Mid-game opens
   assert.equal(ballsOf(cc[0].id), 2);
   assert.equal(ballsOf(cr[4].id), 2);
-  assert.equal(ballsOf(rc[0].id), 2); // Race counts its own
-  own(c, rr.slice(0, 2).map((e) => e.id)); // 2 Race owned
-  assert.equal(ballsOf(rc[0].id), 1);
-  assert.equal(ballsOf(rr[2].id), 1);
+
 });

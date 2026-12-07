@@ -60,6 +60,7 @@ import { saveNote, takeHeldMessages, clearAutoFiles } from "./ui/playerui.js";
 import { fightAbilityOptions, useFightAbility } from "./engine/fightabilities.js";
 import { courierLandAll } from "./engine/couriertricks.js"; // Black Courier: Hot Delivery / Care Package
 import { courierEvent } from "./fight/courier.js";
+import { shapeshiftEvent } from "./fight/shapeshift.js";
 import * as DT from "./engine/dicetricks.js"; // Dice tricks: Weighted Dice, Probability Bend, Lucky Glitch, Second Guess, Inverted Outcome
 import { cleanTrick, trickIntent, ownTricks, ownTrick } from "./fight/dicetricks.js";
 import { createPlayerPopups, setNoteOwner, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showReverenceCard, showAimingCard, showActionUnlockCard, showMilestoneCard, showTutorial, loadNotes, markNotesRead, saveMessage, markMessagesRead } from "./ui/playerui.js";
@@ -185,6 +186,7 @@ export const combat = new Combat({ board, fighters: FIGHTER_IDS.map(buildFighter
 // Once-per-fight Class Abilities (a phone's copy sends them to the GM instead).
 combat.useFightAbility = (unitId, id, opts = {}) => useFightAbility(combat, unitId, id, opts);
 combat.on((event) => courierEvent(event)); // Hot Delivery / Care Package drops (fight/courier.js)
+combat.on((event) => shapeshiftEvent(event)); // Draco Prime's Shapeshift into the party roster (fight/shapeshift.js)
 // Dice tricks (engine/dicetricks.js; a phone's copy sends them to the GM instead).
 combat.useOwnLuckyGlitch = (unitId) => DT.useOwnLuckyGlitch(combat, unitId);
 combat.rerollAgainst = (unitId, id) => DT.rerollAgainst(combat, unitId, id);
@@ -501,7 +503,7 @@ function handleIntent(seat, { action, args = {} }) {
   else if (action === "resumeHold") error = answer(combat.resumeHold(seat));
   else if (action === "releaseDetain") error = answer(combat.releaseDetain(seat));
   else if (action === "stopMove") error = answer(combat.stopMove(seat));
-  else if (action === "fightAbility") error = answer(useFightAbility(combat, seat, String(args.id || ""), { targetId: typeof args.targetId === "string" ? args.targetId : null }));
+  else if (action === "fightAbility") error = answer(useFightAbility(combat, seat, String(args.id || ""), { targetId: typeof args.targetId === "string" ? args.targetId : null, sprite: typeof args.sprite === "string" ? args.sprite : null }));
   else if (action === "chooseExertion") {
     const who = p?.step === "attack-exertion" ? p.attackerId : p?.step === "defense-exertion" ? p.targetId : null;
     const spend = typeof args.spend === "number" ? Math.max(0, Math.floor(args.spend)) : Boolean(args.spend);
@@ -2698,7 +2700,7 @@ async function startGuest(name) {
   combat.resumeHold = (unitId) => send("resumeHold", { unitId });
   combat.releaseDetain = (unitId) => send("releaseDetain", { unitId });
   combat.stopMove = (unitId) => send("stopMove", { unitId });
-  combat.useFightAbility = (unitId, id, opts = {}) => send("fightAbility", { unitId, id, targetId: opts.targetId || null });
+  combat.useFightAbility = (unitId, id, opts = {}) => send("fightAbility", { unitId, id, targetId: opts.targetId || null, sprite: opts.sprite || null });
   combat.chooseExertion = (spend, opts = {}) => answered("chooseExertion", { spend, negateCore: Boolean(opts.negateCore) });
   combat.confirmDamageRoll = (spend = 0) => answered("confirmDamageRoll", { spend });
   combat.answerPoise = (choice = {}) => answered("answerPoise", choice);

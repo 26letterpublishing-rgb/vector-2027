@@ -14,7 +14,7 @@
 import { MINI_RULES, GUARD_RULES, COUNTER_RULES, CARRY_RULES, LOOT_RULES, DETAIN_RULES, DISARM_RULES, CONFIG, ACTIONS, WRESTLE_NEEDS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECHS, MECH_WEAPONS, MECH_RULES, FIRE_RULES, GRENADES, GRENADE_RULES, ATTACHMENTS, withAttachments, weaponById } from "./config.js";
 import {
   actionTiming, attributeRating, attributeDice, skillLevel, skillForRolls, gearSkillNames, decisionSpeed, commandWindowSeconds,
-  corePenalty, hpThreshold, resolveOpposed, computeDamage, damageMultipliers, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
+  corePenalty, hpThreshold, coreThreshold, resolveOpposed, computeDamage, damageMultipliers, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
   canAim, rangePenalty, hexesBetween, aimDice, aimModifier, gunTiming, soloGunTiming, strengthMultiplier,
   drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming, makeDuelFighter, rollingDice, mechTiming, damageAmp,
 } from "./rules.js";
@@ -736,7 +736,7 @@ export class Combat {
       const before = { ...T.hp };
       const armorBefore = armorTrack(wornArmor(T)).map((pt) => ({ ...pt }));
       const armor = hitArmor(wornArmor(T), amount);
-      const applied = applyDamage(T.hp, armor.remaining, hpThreshold(T));
+      const applied = applyDamage(T.hp, armor.remaining, hpThreshold(T), coreThreshold(T));
       T.hp = applied.hp;
       this.log(`${T.name} burns: ${amount} fire damage (${f.intensity}d${FIRE_RULES.die}: ${results.join("+")})`, {
         kind: "hit", unitId: unit.id,
@@ -4530,7 +4530,7 @@ export class Combat {
       return { applied: { stabilityLost: 0, coreLost: 0, hp: T.hp }, armor: { remaining: 0, broke: [] }, reachedHp: false };
     }
     const armor = hitArmor(wornArmor(T), damage.applied, pf.ignoresShields ? (pt) => pt.shape !== "shield" : undefined, { piercing: Boolean(pf.piercing), shieldHalf: Boolean(pf.shieldHalf) });
-    const applied = applyDamage(T.hp, armor.remaining, threshold);
+    const applied = applyDamage(T.hp, armor.remaining, threshold, coreThreshold(T));
     // Non-lethal (Beanbag Riot Gun): it can't take anyone below 1 Core mark.
     if (pf.nonLethal && applied.hp.core < 1 && T.hp.core >= 1) {
       applied.coreLost -= 1 - applied.hp.core;
@@ -4561,7 +4561,7 @@ export class Combat {
       detail: [
         `${pf.kind === "punch" ? "STR" : "DMG"} ${results.join("+")}=${raw}${damage.coreBonus ? ` +${damage.coreBonus} HURT ME MORE = ${damage.raw}` : ""} ${mult} = ${fmt(damage.exact, 2)}${damage.core ? ` → ${damage.preCore} CORE ${coreSigned(damage.core)}` : ""} → ${damage.applied}`,
         ...(armorLine ? [armorLine] : []),
-        `vs T${threshold ?? 1}: broke ${applied.stabilityLost} ○ ${applied.coreLost} ✕${applied.excessIgnored ? ", excess ignored" : ""} · ${T.hp.stability}○ ${T.hp.core}✕ left`,
+        `vs T${threshold ?? 1}${coreThreshold(T) !== threshold ? `/${coreThreshold(T) ?? 1}✕` : ""}: broke ${applied.stabilityLost} ○ ${applied.coreLost} ✕${applied.excessIgnored ? ", excess ignored" : ""} · ${T.hp.stability}○ ${T.hp.core}✕ left`,
       ],
     });
     this.emit({

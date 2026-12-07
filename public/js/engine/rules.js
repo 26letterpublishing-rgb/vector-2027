@@ -46,11 +46,21 @@ export const skillForRolls = (character, name) => skillLevel(character, name) + 
 // Begin Combat and End Combat), Lazarus Fusion −1 for good (thresholdMod).
 // With HTH hidden the base is 1 once either applies*. Never below 1.
 // Subdermal Plating (Cybernetic): +1 per 2 of the character's Milestones.
+// Nordic Flaxen (Race, Jason 2026-12-07): "double stability and core thresholds" (×2 after everything else; with
+// HTH hidden a mark takes 2 points instead of 1*). This is the Stability Threshold; coreThreshold below is the Core's.
 export function hpThreshold(character) {
   const hth = character.attributes.HTH;
   const mod = (character.thresholdMod || 0) + (character.stimThreshold || 0) + platingThreshold(character);
-  if (!hth || !hth.visible) return mod ? Math.max(1, 1 + mod) : null;
-  return Math.max(1, ratingForDice(hth.dice) * largestDie(hth.dice) + mod);
+  const race = character.race === "Nordic Flaxen" ? 2 : 1;
+  if (!hth || !hth.visible) return mod || race > 1 ? Math.max(1, 1 + mod) * race : null;
+  return Math.max(1, ratingForDice(hth.dice) * largestDie(hth.dice) + mod) * race;
+}
+// The Core marks' Threshold: the same as Stability's, except Grey (Race, Jason 2026-12-07: "Reduce Core Threshold by
+// half"): half, rounded up*, never below 1. null (HTH hidden) means each point erases a mark, as for Stability.
+export function coreThreshold(character) {
+  const t = hpThreshold(character);
+  if (character.race !== "Grey" && character.race !== "Greys") return t;
+  return t == null ? null : Math.max(1, Math.ceil(t / 2));
 }
 
 export function exertionMax(character) {
@@ -509,17 +519,18 @@ export function damageAmp(damage) {
 // Erase Stability then Core marks. Each mark absorbs up to its Threshold
 // from this hit; any positive remainder erases the next mark.
 // While HTH is hidden (threshold null) each point of damage erases one mark.
-export function applyDamage(hp, amount, threshold) {
+// coreThreshold: the Core marks' own Threshold (Grey: half), else the same.
+export function applyDamage(hp, amount, threshold, coreThreshold = threshold) {
   const perMark = threshold ?? 1;
+  const perCore = coreThreshold ?? 1;
   let remaining = Math.max(0, Math.floor(amount));
   let stability = hp.stability;
   let core = hp.core;
   let stabilityLost = 0;
   let coreLost = 0;
   while (remaining > 0 && stability + core > 0) {
-    if (stability > 0) { stability -= 1; stabilityLost += 1; }
-    else { core -= 1; coreLost += 1; }
-    remaining -= perMark;
+    if (stability > 0) { stability -= 1; stabilityLost += 1; remaining -= perMark; }
+    else { core -= 1; coreLost += 1; remaining -= perCore; }
   }
   return {
     hp: { stability, core },

@@ -23,6 +23,7 @@ import { actionsHTML, attrNum } from "./actionstab.js";
 import { setCustomStrikes } from "./actionwindows.js";
 import { DAMAGE_PREVIEWS, animTabAllowed, animationsHTML, bindAnimations, demoNetwork, previewDamage } from "./animtab.js";
 import { changeArmor, changeAttachment, equipmentHTML, openShop, openBlackMarketFor, repairGear, sellGear, useItemFor, mandelaFor, courierAct } from "./equipment.js";
+import { openShapeshift } from "./shapeshift.js"; // Draco Prime
 import { viewerTier, vitalsHTML } from "./vitals.js";
 import { $, ENCOUNTER, app, atHome, combat, guest, lobbyClient, map, ring, roller, setAtbColor, atbColorTaken, viewUnitId } from "../main.js";
 // ---------- character sheet (filing-cabinet tabs, right edge) ----------
@@ -286,6 +287,7 @@ export function renderSheet() {
   bindAnimations($("sheetBody"));
   $("sheetBody").querySelector("[data-shop]")?.addEventListener("click", openShop);
   $("sheetBody").querySelector("[data-blackmarket]")?.addEventListener("click", openBlackMarketFor);
+  $("sheetBody").querySelector("[data-shapeshift]")?.addEventListener("click", openShapeshift); // Draco Prime (fight/shapeshift.js)
   $("sheetBody").querySelectorAll("[data-use-item]").forEach((b) => b.addEventListener("click", () => useItemFor(Number(b.dataset.useItem))));
   $("sheetBody").querySelectorAll("[data-mandela]").forEach((b) => b.addEventListener("click", () => mandelaFor(Number(b.dataset.mandela))));
   $("sheetBody").querySelectorAll("[data-fence]").forEach((b) => b.addEventListener("click", () => courierAct("fence", { index: Number(b.dataset.fence) })));

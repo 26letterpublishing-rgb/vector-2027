@@ -833,7 +833,7 @@ export function heritagePools(character) {
     if (!(name in real) && character?.testPools !== false) for (const e of placeholderPool(kind, name)) out.push({ ...e, pool: kind });
   };
   add("class", character?.className, CLASS_ABILITIES);
-  add("race", character?.race, RACE_ABILITIES);
+  // Races left the draws (Jason, 2026-12-07): each has a starting Ability instead (creation.js RACE_ABILITY).
   return out;
 }
 

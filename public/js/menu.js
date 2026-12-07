@@ -1,6 +1,6 @@
 // Vector main menu: Host a Game (GM), Join a Game (player), and the
 // temporary Explore Features button (the naked-combat playtest, duel.html).
-import { RACE_TEXT, PLAYABLE_RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily, cleanBirthday, randomBirthday, createCharacter, newbieSkills, colorOwner } from "./engine/creation.js";
+import { RACE_TEXT, RACE_ABILITY, PLAYABLE_RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily, cleanBirthday, randomBirthday, createCharacter, newbieSkills, colorOwner } from "./engine/creation.js";
 import { openModal, showAttributeCard, createPlayerPopups, holdMessage } from "./ui/playerui.js";
 import { sound } from "./ui/sound.js";
 import { startBackground, startAmbience, typeScreen, retype, clearScreen, logoCanvas, statusHTML, startLiveScores, chooseTick, countAnswer, swell, tink, formSignature, showSignature, resetSignature } from "./ui/terminal.js";
@@ -150,7 +150,7 @@ function drawTerm(changed, prevKeyed) {
     const lore = area.querySelector(".race-lore"), text = lore.textContent, cls = lore.className;
     lore.classList.remove("empty");
     let tallest = 0;
-    for (const r of allowedRaces()) { lore.textContent = `${r}: ${RACE_TEXT[r]}`; tallest = Math.max(tallest, lore.getBoundingClientRect().height); }
+    for (const r of allowedRaces()) { lore.textContent = raceLore(r); tallest = Math.max(tallest, lore.getBoundingClientRect().height); }
     lore.textContent = text; lore.className = cls;
     area.style.height = `${Math.ceil(tallest) + 6}px`;
   }
@@ -639,6 +639,8 @@ function renderPlayerSoft() {
 // With the backstory questions (Jason, 2026-11-30): Race, the story (which
 // picks the name, birthday and four Skills), then Class, Network ID and the
 // look (ATB colour and icon).
+// The Race's lore plus its starting Ability (Jason, 2026-12-07).
+const raceLore = (r) => `${r}: ${RACE_TEXT[r]}${RACE_ABILITY[r] ? ` Starting Ability, ${RACE_ABILITY[r].name}: ${RACE_ABILITY[r].text}` : ""}`;
 const CLASSIC_STEPS = [["name", "Name & Color"], ["race", "Race"], ["class", "Class"], ["skills", "Skills"], ["id", "Network ID"], ["icon", "Icon"]];
 const STORY_STEPS = [["race", "Race"], ["story", "Your Story"], ["class", "Class"], ["id", "Network ID"], ["color", "Color"], ["icon", "Icon"]];
 const roomSetup = () => ui.guest?.setup || null;
@@ -750,7 +752,7 @@ function wizardHTML() {
     body = `${headNext(storyMode() ? "Create your character: choose a Race" : "Choose a Race")}<p class="fine">Race shapes who you are.</p>
       <div class="choice-grid">${allowedRaces().map((r) => `<button type="button" class="choice ${w.race === r ? "on" : ""}" data-race="${r}">${escapeHtml(r)}</button>`).join("")}</div>
       <div class="race-area" data-race-area>${RACE_TEXT[w.race] && allowedRaces().includes(w.race)
-        ? `<p class="bs-lore race-lore" data-type-key="race-lore">${escapeHtml(w.race)}: ${escapeHtml(RACE_TEXT[w.race])}</p>`
+        ? `<p class="bs-lore race-lore" data-type-key="race-lore">${escapeHtml(raceLore(w.race))}</p>`
         : `<p class="bs-lore race-lore empty" data-type-key="race-lore">CHOOSE RACE</p>`}</div>
       ${storyMode() ? loadSaved() : ""}`;
   } else if (id === "class") {

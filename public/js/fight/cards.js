@@ -241,7 +241,7 @@ function marksPicture(lost) {
 export function thresholdHTML(c) {
   const t = hpThreshold(c) ?? 1, hth = c.attributes.HTH;
   const row = (dmg, lost, words) => `<div class="tut-hit"><b>${dmg} damage</b>${marksPicture(lost)}<small>${words}</small></div>`;
-  return `<p>Your <b>Threshold is ${t}</b>. That's how much damage one mark can soak up.<br><small>(HTH Rating ${ratingForDice(hth.dice)} × your biggest Health die, d${Math.max(...hth.dice)})</small></p>
+  return `<p>Your <b>Threshold is ${t}</b>. That's how much damage one mark can soak up.<br><small>(HTH Rating ${ratingForDice(hth.dice)} × your biggest Health die, d${Math.max(...hth.dice)}${c.race === "Nordic Flaxen" ? ", ×2 for Nordic Flaxen" : ""})</small>${c.race === "Grey" ? `<br><small>Grey: your Core ✕ marks soak only ${Math.max(1, Math.ceil(t / 2))} each.</small>` : ""}</p>
     <div class="tut-hit"><b>Your marks</b>${marksPicture(0)}<small>${markIconSVG("S", false, 16)} Stability · ${markIconSVG("C", false, 16)} Core</small></div>
     ${row(1, 1, "Even 1 damage breaks a mark.")}
     ${row(t, 1, `Up to ${t}: still just 1 mark.`)}

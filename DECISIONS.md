@@ -5671,3 +5671,22 @@ Each playable Race has one starting Ability, which every character of that Race 
 - **Human:** "Start with 20 experience."
 How this fits the code: today one Threshold (HTH Rating × its largest die) covers both Stability and Core marks.
 Attribute dice cost 4 XP to add a d4, then 6/8/10 to grow it. New characters start with 0 XP.
+- **Built 2026-12-07** (Jason: "these work", so my suggested details stand). Names marked * are mine; rename any:
+  - *Human, **Head Start**: new Humans start with 20 XP, on top of any starting XP the GM sets. A Human made earlier
+    gets the 20 once, when their room or campaign loads (`raceStart` flag; creation.js `applyRaceStart`).
+  - *Nordic Flaxen, **Sturdy Frame**: `hpThreshold` ×2, after everything else. With HTH hidden, a mark takes 2
+    points instead of 1.
+  - *Grey, **Engineered Mind**: INT/PER/REA/WIL dice cost 3 XP for a new d4 and 5/7/9 to grow one
+    (advancement.js). The new `coreThreshold` is half the Threshold, rounded up, never below 1. `applyDamage` takes
+    the Core Threshold as a 4th argument, and the hit log shows "T4/2✕".
+  - Draco Prime, **Shapeshift**:
+    - In a fight it's a free button that copies any fighter's icon, or "Yourself" to go back, as often as they like
+      (engine/fightabilities.js).
+    - The sheet's Race card has "Change your look", which offers every icon in the game, Xithx's included*.
+    - Only the icon changes. *The log just says "X shapeshifts.", so nobody can read whose look they took.
+    - *The look stays after the fight: the GM's computer writes it to the party roster. `trueSprite` keeps their
+      own icon.
+  - Races left the Milestone draws (`heritagePools`). The blank Race cards are removed from sheets when the room
+    loads. Level Up Endless says "Placeholder Class".
+  - The Abilities tab has a Race card with the starting Ability. Creation's Race text ends with "Starting Ability,
+    <name>: <text>".

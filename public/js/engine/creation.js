@@ -11,6 +11,7 @@ import { dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
 import { giveGhostwalkerEyes, NINJA_CLASS, ninjaPickError, installStartingCybernetics } from "./cybernetics.js";
 import { cleanProfile, newNetwork } from "./network.js";
+import { SPRITES } from "../ui/sprites.js";
 
 export const RACES = ["Human", "Xithx", "Nordic Flaxen", "Draco Prime", "Grey"];
 // Jason, 2026-12-01: the race "Greys" is now "Grey". Older saves are renamed when they load.
@@ -20,6 +21,37 @@ export const raceName = (race) => (race === "Greys" ? "Grey" : race);
 // players choose from the other four; the GM can still make Xithx NPCs. A
 // character saved as Xithx before this keeps working.
 export const NPC_ONLY_RACES = ["Xithx"];
+export const HUMAN_START_XP = 20;
+// Race starting Abilities (Jason, 2026-12-07) replace Race Abilities from the Milestone draws. Characters made before
+// get them when their room or campaign loads: the blank Race cards they drew go*, and a Human gets the 20 XP once*.
+export function applyRaceStart(c) {
+  if (!c || c.team === "npc") return c;
+  if (Array.isArray(c.abilities)) c.abilities = c.abilities.filter((a) => !/^ph:race:/.test(String(a?.id || "")));
+  if (!c.raceStart) {
+    if (c.race === "Human") c.xp = (c.xp || 0) + HUMAN_START_XP;
+    c.raceStart = true;
+  }
+  return c;
+}
+// Draco Prime: Shapeshift (Jason, 2026-12-07: "change their character icons at any time"). trueSprite keeps their own
+// icon while they wear another; going back to it clears it. Any icon in the game, Xithx's included*.
+export const SHAPESHIFT_RACE = "Draco Prime";
+export const ownSprite = (c) => c.trueSprite || c.sprite;
+export const canShapeshiftTo = (sprite) => SPRITES.includes(sprite);
+export function shapeshift(c, sprite) {
+  if (!canShapeshiftTo(sprite)) return false;
+  if (!c.trueSprite) c.trueSprite = c.sprite;
+  c.sprite = sprite;
+  if (sprite === c.trueSprite) delete c.trueSprite;
+  return true;
+}
+// The one-line Race starting Ability shown in creation and on the sheet.
+export const RACE_ABILITY = {
+  Human: { name: "Head Start", text: "You start with 20 XP to spend." },
+  "Nordic Flaxen": { name: "Sturdy Frame", text: "Your Threshold is doubled, for Stability and Core marks alike." },
+  "Draco Prime": { name: "Shapeshift", text: "Change your character icon any time, even mid-fight, to look like someone else." },
+  Grey: { name: "Engineered Mind", text: "INT, PER, REA and WIL dice cost 1 XP less. Your Core marks soak only half your Threshold." },
+};
 export const PLAYABLE_RACES = RACES.filter((r) => !NPC_ONLY_RACES.includes(r));
 // What each Race is, shown when it's picked (Jason, 2026-11-30: "small text
 // after you click ALL races that explain what they are. Even humans").
@@ -251,7 +283,9 @@ export function buildCharacter({ id = "preview", name = "", race = null, classNa
     skills: Object.fromEntries(skills.map((s) => [s, STARTING_SKILL_LEVEL])),
     hp: { stability: CONFIG.stabilityMarks, core: CONFIG.coreMarks },
     exertion: { current: 0, max: 0 },
-    xp: 0,
+    // Human (Race, Jason 2026-12-07): "Start with 20 experience", saved to spend from the first session.
+    xp: race === "Human" ? HUMAN_START_XP : 0,
+    raceStart: true,
     // Network ID (shown on the Network Profile) and the Network's scores.
     profile: cleanProfile(profile || {}),
     network: newNetwork(),

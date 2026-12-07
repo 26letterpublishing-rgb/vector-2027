@@ -8,7 +8,7 @@ import { ATTRIBUTES, CONFIG, SHEET_REVEAL } from "../engine/config.js";
 import { skillFamily } from "../engine/creation.js";
 import { ratingForDice } from "../engine/dice.js";
 import { MAX_TIER, insightTier } from "../engine/insight.js";
-import { attributeDice, attributeRating, commandWindowSeconds, corePenalty, decisionSpeed, exertionMax, hpThreshold, moveSpeed } from "../engine/rules.js";
+import { attributeDice, attributeRating, commandWindowSeconds, corePenalty, decisionSpeed, exertionMax, hpThreshold, coreThreshold, moveSpeed } from "../engine/rules.js";
 import { canRest } from "../engine/rest.js";
 import { wornArmor } from "../engine/shop.js";
 import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
@@ -62,7 +62,11 @@ export function vitalsHTML(c) {
   const hthDice = attributeDice(c, "HTH");
   const largest = Math.max(...hthDice);
   const threshold = hpThreshold(c);
+  const core = coreThreshold(c);
   const t = threshold ?? 1;
+  // Race starting Abilities (Jason, 2026-12-07): Nordic Flaxen ×2, Grey's Core ✕ marks at half.
+  const raceLine = c.race === "Nordic Flaxen" ? calc(`Nordic Flaxen: your Threshold is doubled, for Stability ○ and Core ✕ alike.`)
+    : core !== threshold ? calc(`Grey: your Core ✕ marks take only <b>${core ?? 1}</b> damage each (half, rounded up).`) : "";
   const example = t * 2 + 1;
   const resilience = c.skills.Resilience || 0;
   const choices = thresholdChoices(c);
@@ -70,11 +74,11 @@ export function vitalsHTML(c) {
   const tier = viewerTier(c);
   const at = (n, html) => (tier >= n ? html : "");
   const thresholdBlock = hthShown
-    ? `<div class="vital-head"><strong>Threshold</strong><span>${attrNum("HTH", threshold)} damage per mark</span></div>
+    ? `<div class="vital-head"><strong>Threshold</strong><span>${attrNum("HTH", threshold)} damage per mark${core !== threshold ? ` · ✕ ${core}` : ""}</span></div>${raceLine}
       ${calc(`Each mark absorbs up to ${threshold} damage. Stability ○ marks break first, then Core ✕.${at(1, ` ${feeds("HTH")}`)}`)}
       ${at(2, calc(`Threshold = HTH Rating ${attrNum("HTH", hth)} × largest Health die d${attrNum("HTH", largest)} = ${attrNum("HTH", threshold)}. A hit breaks 1 mark for every ${threshold} damage, rounded up: ${example} damage breaks ${Math.ceil(example / t)} marks.`))}
       ${at(3, choices.length ? `<div class="what-if">${choices.map((o) => `<span>${o.label} (${o.cost} XP) → Rating ${attrNum("HTH", o.rating)} × d${attrNum("HTH", o.largest)} = <b>${attrNum("HTH", o.threshold)}</b></span>`).join("")}</div>` : "")}`
-    : `<div class="vital-head"><strong>Threshold</strong><span>1 damage per mark</span></div>
+    : `<div class="vital-head"><strong>Threshold</strong><span>${t} damage per mark</span></div>${raceLine}
       ${calc("Every point of damage breaks one mark. Stability ○ marks break first, then Core ✕.")}`;
   const exertionMath = c.attributes.WIL?.visible
     ? tier >= 2 ? `${CONFIG.exertion.base ? `${CONFIG.exertion.base} + ` : ""}WIL Rating ${attrNum("WIL", attributeRating(c, "WIL"))} ÷ ${CONFIG.exertion.perWillpower}, rounded down = ${attrNum("WIL", c.exertion.max)}. ` : at(1, `${feeds("WIL")}. `)
@@ -114,7 +118,7 @@ export function vitalsHTML(c) {
   // out after 2 lines until it's opened).
   const thresholdText = thresholdBlock.replace(/^\s*<div class="vital-head">[\s\S]*?<\/div>/, "");
   const hpMore = `${calc(`${CONFIG.stabilityMarks} Stability ○ and ${CONFIG.coreMarks} Core ✕. ${lostS || lostC ? `Lost: ${lostS} ○, ${lostC} ✕.` : "None lost."} Lost marks stay lost from fight to fight until you rest.`)}
-      <div class="hp-sub"><b>Threshold</b> <span>${hthShown ? `${attrNum("HTH", threshold)} damage per mark` : "1 damage per mark"}</span></div>${thresholdText}
+      <div class="hp-sub"><b>Threshold</b> <span>${hthShown ? `${attrNum("HTH", threshold)} damage per mark${core !== threshold ? ` · ✕ ${core}` : ""}` : `${t} damage per mark`}</span></div>${thresholdText}
       <div class="hp-sub"><b>${corePenalty(c) < 0 ? "Hurt Me More" : "Core penalty"}</b> <span>${corePenalty(c) ? `${corePenalty(c) > 0 ? "−" : "+"}${Math.abs(corePenalty(c))}` : "none"}</span></div>
       ${calc(`Lost ✕ Core marks make every roll you make worse, damage included. Spending any Exertion on an attack or Dodge ignores it for that roll (and that attack's damage).${at(1, ` ${feeds("Resilience")} cancels some of it.`)}`)}
       ${at(2, calc(`−1 for each lost ✕, minus 1 for each level of Resilience, never below 0. Now: ${lostC} lost ✕ − Resilience ${attrNum("HTH", resilience)} = <b>−${corePenalty(c)}</b>.`))}`;

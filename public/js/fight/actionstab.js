@@ -17,6 +17,7 @@ import { REROLL_COST } from "../ui/rollconfirm.js";
 import { PHASE_COLORS } from "../ui/stopwatch.js";
 import { armorSeconds } from "./equipment.js";
 import { calc, feeds, viewerInt, viewerTier } from "./vitals.js";
+import { raceAbilityHTML } from "./shapeshift.js";
 
 // What this tab shows the viewer (ABILITIES_REVEAL): reveal(c).times etc.
 // At INT 4 every formula shows (the rest of the sheet waits for Insight).
@@ -104,6 +105,7 @@ export function actionsHTML(c) {
     ${weaponCardsHTML(c)}
     ${otherActionsHTML(c)}
     ${customStrikesHTML(c)}
+    ${raceAbilityHTML(c)}
     ${abilitiesHTML(c)}`;
 }
 

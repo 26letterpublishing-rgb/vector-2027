@@ -51,16 +51,21 @@ export function skillPriceDetail(newLevel, attributeRatingA) {
   return { price: newLevel * multiplier, A, C, multiplier, rule, label };
 }
 
+// Grey (Race, Jason 2026-12-07): "reduce INT PER REA and WIL dice costs by 1": a new d4 3 XP, growing one 5/7/9.
+export const GREY_CHEAP = ["INT", "PER", "REA", "WIL"];
+const raceDiscount = (character, key) => ((character?.race === "Grey" || character?.race === "Greys") && GREY_CHEAP.includes(key) ? 1 : 0);
+
 // Purchases available for one Attribute right now (affordable or not).
 export function attributeOptions(character, key) {
   const a = character.attributes[key];
   if (!a?.visible) return [];
   const rating = ratingForDice(a.dice);
   if (rating >= MAX_RATING) return [];
+  const off = raceDiscount(character, key);
   const options = a.dice.map((sides, index) => (DIE_UPGRADE_COST[sides]
-    ? { type: "die-up", attr: key, index, from: sides, to: sides + 2, cost: DIE_UPGRADE_COST[sides] }
+    ? { type: "die-up", attr: key, index, from: sides, to: sides + 2, cost: DIE_UPGRADE_COST[sides] - off }
     : null)).filter(Boolean);
-  if (a.dice.length < MAX_DICE) options.push({ type: "die-add", attr: key, cost: DIE_ADD_COST });
+  if (a.dice.length < MAX_DICE) options.push({ type: "die-add", attr: key, cost: DIE_ADD_COST - off });
   return options;
 }
 

@@ -14,6 +14,7 @@
 // Each is used once per fight (unit.used[id]) unless it's marked `repeat`; `owner` is the Ability it comes from
 // when one Ability has two buttons. combat: an engine/combat.js Combat.
 import { CONFIG } from "./config.js";
+import { ownSprite, shapeshift, canShapeshiftTo } from "./creation.js";
 import { computeDamage, attributeRating } from "./rules.js";
 import { hexDistance } from "./hexgrid.js";
 import { ownsAbility } from "./abilities.js";
@@ -35,7 +36,11 @@ export const FIGHT_ABILITIES = [
   { id: "sh:predictive-model", label: "Predictive Model", text: "their first attack on you misses", target: true },
   { id: "sh:talk-them-through", label: "Talk Them Through", text: "give an ally 1 of your Poise", target: true, repeat: true },
   { id: "sh:talk-them-through:refill", owner: "sh:talk-them-through", label: "Talk Them Through: Refill", text: "1 Reverence: refill an ally's Poise", target: true },
+  // Draco Prime's Race starting Ability (Jason, 2026-12-07): "change their character icons at any time". In a fight:
+  // take the look of anyone in it, or your own back*. Any number of times, no time used.
+  { id: "race:shapeshift", race: "Draco Prime", label: "Shapeshift", text: "look like someone in the fight", target: true, repeat: true },
 ];
+
 const owns = (c, id) => (c?.abilities || []).some((a) => (a.id || a.name) === id);
 
 // What this fighter can set off now: [{ id, label, text, enabled, note?, targets? }].
@@ -44,7 +49,7 @@ export function fightAbilityOptions(combat, unitId) {
   if (!unit || unit.defeated || combat.state.status !== "running") return [];
   const out = [];
   for (const a of FIGHT_ABILITIES) {
-    if (!owns(unit.character, a.owner || a.id)) continue;
+    if (a.race ? unit.character.race !== a.race : !owns(unit.character, a.owner || a.id)) continue;
     const used = !a.repeat && Boolean(unit.used?.[a.id]);
     let note = used ? "used this fight" : null;
     let targets;
@@ -71,6 +76,11 @@ export function fightAbilityOptions(combat, unitId) {
       else if (!targets.length) note = "every enemy has attacked you already";
     }
     if (!used && a.id === "sh:the-opening" && unit.openingArmed) note = "ready: your next hit";
+    if (a.id === "race:shapeshift") {
+      const c = unit.character;
+      const looks = combat.state.units.filter((u) => u.id !== unit.id && u.character.sprite && u.character.sprite !== c.sprite);
+      targets = [...(c.trueSprite ? [{ id: unit.id, name: "Yourself" }] : []), ...looks.map((u) => ({ id: u.id, name: u.character.name }))];
+    }
     if (a.id === "sh:talk-them-through") { targets = allies(); if (combat.poiseLeft(unit) < 1) note = "no Poise left"; else if (!targets.length) note = "no ally in the fight"; }
     if (!used && a.id === "sh:talk-them-through:refill") {
       targets = allies();
@@ -85,7 +95,7 @@ export function fightAbilityOptions(combat, unitId) {
   return out;
 }
 
-export function useFightAbility(combat, unitId, id, { targetId = null } = {}) {
+export function useFightAbility(combat, unitId, id, { targetId = null, sprite = null } = {}) {
   const option = fightAbilityOptions(combat, unitId).find((a) => a.id === id);
   if (!option) return { ok: false, error: "You don't have that Ability." };
   if (!option.enabled) return { ok: false, error: `${option.label}: ${option.note}.` };
@@ -93,6 +103,17 @@ export function useFightAbility(combat, unitId, id, { targetId = null } = {}) {
   const name = unit.character.name;
   if (TRICK_IDS.includes(id)) return useTrick(combat, unit, option, targetId); // engine/fighttricks.js
   if (isCourierAbility(id)) return useCourierAbility(combat, unit, id, targetId); // Black Courier (engine/couriertricks.js)
+  if (id === "race:shapeshift") {
+    // A fighter in the fight (the button), or any icon (the sheet's picker).
+    const other = option.targets.some((t) => t.id === targetId) ? combat.unit(targetId) : null;
+    if (!other && !(sprite && canShapeshiftTo(sprite))) return { ok: false, error: "Pick who to look like." };
+    const look = other ? (other.id === unit.id ? ownSprite(unit.character) : other.character.sprite) : sprite;
+    shapeshift(unit.character, look);
+    // *The log (which phones see too) doesn't say whose look; the fighter's name doesn't change.
+    combat.log(`${name} shapeshifts.`, { kind: "action", unitId });
+    combat.emit({ type: "shapeshift", unitId, sprite: look });
+    return { ok: true };
+  }
   if (id === "ce:wildcard") {
     unit.atb = CONFIG.atbThreshold * 0.9;
     combat.log(`${name}: Wildcard! The Decision meter jumps to 90%.`, { kind: "action", unitId });

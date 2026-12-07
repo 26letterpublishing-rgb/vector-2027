@@ -114,6 +114,7 @@ export function cleanCharacter(raw) {
     created: typeof raw.created === "string" && !Number.isNaN(Date.parse(raw.created)) ? raw.created : new Date().toISOString(),
   };
   if (raw.xpSpent) c.xpSpent = int(raw.xpSpent, 0, 1e9, 0);
+  if (raw.raceStart) c.raceStart = true; // the Race starting Ability was applied (creation.js applyRaceStart)
   if (raw.karma) c.karma = int(raw.karma, 0, 1e7, 0);
   // Cart Mart items bought so far (Prime unlocks at 10). A Prime membership
   // itself runs on one room's play clock, so it isn't in the file.

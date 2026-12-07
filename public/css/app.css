@@ -1273,3 +1273,11 @@ body.reduced .telemetry { display: none; }
 .obj-layer .sel { fill: none; stroke: var(--magenta); stroke-width: 2; stroke-dasharray: 5 3; animation: dash .9s linear infinite; pointer-events: none; }
 .cone-layer path { pointer-events: none; }
 .gm-bar .obj-hit { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid var(--magenta); border-radius: 10px; }
+
+/* Draco Prime Shapeshift picker (fight/shapeshift.js) */
+.shapeshift-card { max-width: 460px; }
+.shift-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; max-height: 52vh; overflow-y: auto; margin: 10px 0; }
+.shift-pick { display: grid; place-items: center; gap: 2px; padding: 5px; border-radius: 8px; border: 1px solid #2a3a30; background: #020503; cursor: pointer; color: #d7f5e3; }
+.shift-pick.on { border-color: #a3e635; box-shadow: 0 0 8px rgba(163, 230, 53, .45); }
+.shift-pick.own { border-style: dashed; }
+.shift-pick small { font-size: 10px; }

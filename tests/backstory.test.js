@@ -98,7 +98,7 @@ test("a new character gets the starting Karma, XP, Reverence and gear", () => {
   const c = createCharacter({ name: "Test", race: "Human", className: "Ghostwalker", skills: ["Stealth", "Vehicles", "Computers", "Gambling"] });
   applyStart(c, cleanSetup({ ...setup, karma: 50, xp: 3, reverence: 2, gear: ["hoodie", "knee-pads", "ev-flashlight"] }));
   assert.equal(c.karma, 50);
-  assert.equal(c.xp, 3);
+  assert.equal(c.xp, 23, "the GM's 3 on top of a Human's 20");
   assert.equal(c.reverence, 2);
   assert.ok(c.reverenceUnlocked);
   assert.deepEqual(c.items.map((i) => i.name), ["Hoodie", "Knee Pads"]); // no flavor items

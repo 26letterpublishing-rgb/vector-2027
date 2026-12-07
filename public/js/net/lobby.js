@@ -11,7 +11,7 @@
 //                { type: "check", check }            the GM asks for a roll
 //                { type: "gift", kind, amount, text } the GM gave you something
 //                { type: "message", text }           a message from the GM
-import { raceName, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName, colorOwner } from "../engine/creation.js";
+import { raceName, applyRaceStart, shapeshift, SHAPESHIFT_RACE, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName, colorOwner } from "../engine/creation.js";
 import { useCoinFlip, coinTotal, SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility, rerollOptions, wellRoundedXp } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS, CONFIG } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
@@ -311,6 +311,17 @@ export class LobbyHost {
     this.save();
     this.send({ type: "shop-update", character: this.playerView(c) }, playerId);
     this.send({ type: "item-used", name: op === "fence" ? "Fence" : "Exchange Rate", text, counterfeit: false }, playerId);
+    this.broadcast();
+    this.onChange();
+  }
+  // Shapeshift (Draco Prime's Race starting Ability, Jason 2026-12-07): a new character icon, any time.
+  shapeshift(playerId, sprite) {
+    const c = this.characters[playerId];
+    if (!c) return;
+    if (c.race !== SHAPESHIFT_RACE) return this.send({ type: "shop-error", text: "Only a Draco Prime can shapeshift." }, playerId);
+    if (!shapeshift(c, sprite)) return this.send({ type: "shop-error", text: "That look isn't available." }, playerId);
+    this.save();
+    this.send({ type: "shop-update", character: this.playerView(c) }, playerId);
     this.broadcast();
     this.onChange();
   }
@@ -810,7 +821,7 @@ export class LobbyHost {
   loadRoster() {
     this.clock = loadClock(this.code);
     try { this.characters = JSON.parse(localStorage.getItem(rosterKey(this.code)) || "{}"); } catch { this.characters = {}; }
-    for (const c of Object.values(this.characters)) { if (c?.network) upgradeNetwork(c.network); if (c?.race) c.race = raceName(c.race); } // Vector Score counts up; "Greys" is "Grey"
+    for (const c of Object.values(this.characters)) { if (c?.network) upgradeNetwork(c.network); if (c?.race) c.race = raceName(c.race); applyRaceStart(c); } // Vector Score counts up; "Greys" is "Grey"; Race starting Abilities
     // Characters made before the Network Profile existed get the defaults.
     for (const c of Object.values(this.characters)) {
       c.network ||= newNetwork();
@@ -1025,7 +1036,7 @@ export class LobbyHost {
   // players get their characters back as they (re)join with the same device.
   loadCampaign(campaign) {
     this.characters = campaign.party;
-    for (const c of Object.values(this.characters || {})) { if (c?.network) upgradeNetwork(c.network); if (c?.race) c.race = raceName(c.race); }
+    for (const c of Object.values(this.characters || {})) { if (c?.network) upgradeNetwork(c.network); if (c?.race) c.race = raceName(c.race); applyRaceStart(c); }
     this.loadRequests = {};
     this.save();
     localStorage.setItem(this.milestoneKey, String(campaign.milestones));
@@ -1107,6 +1118,7 @@ export class LobbyHost {
     if (message.type === "use-item") return this.useItem(playerId, message);
     if (message.type === "mandela") return this.mandela(playerId, message);
     if (message.type === "courier") return this.courier(playerId, message);
+    if (message.type === "shapeshift") return this.shapeshift(playerId, String(message.sprite || ""));
     if (message.type === "prime") return this.prime(playerId, message);
     if (message.type === "equip") {
       // Wearing armor or holstering a gun (mid-fight, the fight screen handles it).

@@ -139,7 +139,7 @@ export function endlessHTML(state, abilitiesHTML) {
       <button type="button" class="chip-btn go" data-endless="milestone">🏆 Milestone ${state.n + 1}</button>
       <button type="button" class="chip-btn" data-endless="ten">×10 (random picks)</button>
       <button type="button" class="chip-btn" data-endless="start">New character</button>
-      <button type="button" class="chip-btn" data-endless="pools" aria-pressed="${c.testPools !== false}">Placeholder Class & Race: ${c.testPools !== false ? "On" : "Off"}</button>
+      <button type="button" class="chip-btn" data-endless="pools" aria-pressed="${c.testPools !== false}">Placeholder Class: ${c.testPools !== false ? "On" : "Off"}</button>
       <button type="button" class="chip-btn" data-endless="stop">Close</button>
     </div>
     <div class="equip-head">The lottery now <small>${pool.length} Abilit${pool.length === 1 ? "y" : "ies"} · ${total} balls · players never see this</small></div>
