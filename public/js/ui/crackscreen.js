@@ -49,7 +49,7 @@ function crackSound() {
 // as you scroll, and anything pinned to the screen twitches with it. So while the cracks are up, the page itself
 // doesn't scroll: it's held where it was (panels inside it still scroll, and everything can still be tapped),
 // and it's put back exactly there when the cracks are gone.
-function lockPageScroll() {
+export function lockPageScroll() {
   const html = document.documentElement, body = document.body, y = scrollY, x = scrollX;
   const before = { htmlOverflow: html.style.overflow, position: body.style.position, top: body.style.top, left: body.style.left, right: body.style.right, width: body.style.width };
   html.style.overflow = "hidden";
