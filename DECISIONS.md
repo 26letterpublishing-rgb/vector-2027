@@ -5638,3 +5638,18 @@ Jason: "map objects placeable while adding walls. super simple interface"; appro
   - There is a timeline strip at the top of each video.
   - The first animation test is episode 12, the map shift.
   - Its open questions are in section 6.
+
+## 2026-12-07: Jason's answers to the "what's left" list
+- **Race Abilities (Jason):** "instead of balls abilities lets add some 'starting abilities' which are available from the
+  start." Races get starting Abilities, available from creation, instead of Abilities drawn from the Milestone lottery.
+  The design is still to come: how many per Race, and who writes them.
+- **Called Shot (Jason):** "we need to add a called shot option that unlocks at melee 3 or Firearms 3. it allows you to
+  target specific armor or an exposed area. doing so eliminates all multipliers and requires a critical success."
+  Not built yet; the details are still to settle, and it needs a preview first.
+- **More holsters from clothing:** dropped. Jason: "we can ignore. we already have various items and abilities that do
+  similar things."
+- **Hallucinations:** Jason: "we should have all 50 finished already." The numbers run 1 to 50, but 38, 39 and 41 were
+  cut on 2026-12-06 (Jason: "too difficult"), so 47 exist.
+- **Creation's "Silhouette — placeholder art for now":** the "placeholder art for now" note is gone. Jason asked me to fix
+  it using common sense; it hinted at future art in player text.
+- Everything else on the list waits (Jason: "everything else we will work on later").

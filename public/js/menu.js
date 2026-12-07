@@ -679,7 +679,7 @@ function networkIdHTML() {
   const locked = (key) => storyMode() && FROM_STORY.has(key);
   return `<h1>Your Network ID</h1>
     <p class="fine">What the Network has on file about you. It shows on your <b>Network Profile</b>. Keep these, type your own, or tap 🎲 to re-roll one.</p>
-    <div class="field-label">Silhouette <small>placeholder art for now</small></div>
+    <div class="field-label">Silhouette</div>
     <div class="sil-picks">${silhouetteChoices(w.race).map((i, n) => `<button type="button" class="sil-pick ${p.silhouette === i ? "on" : ""}" data-sil="${i}" aria-label="Silhouette ${n + 1}">${silhouetteSVG(i, { race: w.race, ghostEyes: w.className === "Ghostwalker" })}</button>`).join("")}</div>
     <div class="id-grid">${ID_FIELDS.map((f) => locked(f.key)
       ? `<label class="id-${f.key}">${f.label}<span class="id-input"><input value="${escapeHtml(p[f.key] || "")}" disabled title="From your backstory"></span></label>`
