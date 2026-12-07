@@ -39,9 +39,10 @@ export class MapObjectsView {
     this.coneSig = "";
   }
 
-  // objects: combat.state.objects; time: the fight clock (cameras sweep only while it runs);
+  // objects: combat.state.objects; time: the fight clock, combat.state.time (Jason: cameras turn
+  // with ATB time: still in setup and while paused, faster at a faster clock speed);
   // pcs: [{ pos }] PCs on the map; opened: the fight's openedDoors; selectedId: outlined (GM).
-  render(objects = [], { time = 0, running = false, pcs = [], opened = {}, selectedId = null } = {}) {
+  render(objects = [], { time = 0, pcs = [], opened = {}, selectedId = null } = {}) {
     const map = this.map, board = map.board, R = board.radius;
     const lifted = (p) => ({ x: p.x, y: p.y - map.liftAt(p) });
     const sig = JSON.stringify([objects, selectedId, map.flat, board.cols, board.rows, board.heights]);
@@ -87,7 +88,7 @@ export class MapObjectsView {
       const t = objects.find((o) => o.id === selectedId);
       if (t) for (const h of objectHexes(t)) this.topLayer.append(el("polygon", { class: "sel", points: map.hexPoints(h) }));
     }
-    this.renderCameras(objects, running ? time : 0, pcs, opened);
+    this.renderCameras(objects, time, pcs, opened);
   }
 
   // The cameras turn while the clock runs; the cone stops at walls and closed doors.
