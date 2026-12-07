@@ -38,12 +38,12 @@
   <button type="button" id="noflash" aria-pressed="false">No flashing: off</button>
   <span id="status"></span>
 </footer>
-<div id="diag" style="position:fixed;left:0;right:0;top:0;z-index:2300;pointer-events:none;font:11px/1.3 ui-monospace,monospace;color:#ff3fa4;background:rgba(0,0,0,.6);padding:2px 6px;white-space:pre-wrap">build 3 · taps seen: none yet</div>
+<div id="diag" style="position:fixed;left:0;right:0;top:0;z-index:2300;pointer-events:none;font:11px/1.3 ui-monospace,monospace;color:#ff3fa4;background:rgba(0,0,0,.6);padding:2px 6px;white-space:pre-wrap">build 4 · taps seen: none yet</div>
 <script>
 // Preview only: what this phone reports about taps and errors, so Claude can see why a button doesn't answer.
 (() => {
   const seen = [], d = () => document.getElementById("diag");
-  const show = () => { const el = d(); if (el) el.textContent = `build 3 · ${seen.slice(-4).join(" | ") || "taps seen: none yet"}`; };
+  const show = () => { const el = d(); if (el) el.textContent = `build 4 · ${seen.slice(-4).join(" | ") || "taps seen: none yet"}`; };
   for (const type of ["touchstart", "touchend", "pointerdown", "pointerup", "click"]) addEventListener(type, (ev) => {
     const t = ev.target, name = t?.dataset?.call || t?.className || t?.tagName || "?";
     seen.push(`${type}→${String(name).slice(0, 14)}`); show();

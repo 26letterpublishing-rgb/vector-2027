@@ -5286,6 +5286,10 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
   window, which a phone's address bar can make differ) and are big: each takes its half of the screen from a little
   above its circle to the bottom edge. Nothing on the page can restyle them. The preview shows a small pink line of
   the taps and errors the phone reports (preview only).
+- Jason (iPhone): "at first it did not work, but then it did. theres also this white area at the bottom, and the
+  image looks skewed". The screen settled to its size a moment after the call appeared, and the phone didn't say so.
+  Now every frame checks the call screen's size and redraws the picture for it (no stretching) and moves the buttons
+  with it. While the call is up, the page behind it is black, so nothing white shows under Safari's bottom bar.
 - *The call: "Unknown Caller", the picture's avatar, 00:00 to 00:06, and a red end-call button that does nothing;
   a quiet line hiss under it.
 - *The confusing return: 1.8 s of torn slices of the call screen with Vector showing between them, colour

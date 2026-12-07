@@ -21,6 +21,7 @@ const STYLE = `
   display:block;background:transparent!important;box-shadow:none!important;border:0!important;cursor:pointer;
   -webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .ge-call .ge-call-btn:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+html.ge-call-on,html.ge-call-on body{background:#000!important}
 .ge-call-white{position:fixed;inset:0;z-index:2210;background:#fff;pointer-events:none;opacity:0;transition:opacity .35s ease-out}
 .ge-call.fade{transition:opacity 1.3s ease-in;opacity:0}`;
 let styled = false;
@@ -124,19 +125,24 @@ export async function showIncomingCall({ noFlash = false, callSeconds = CALL_RUL
     layer = document.createElement("div"); layer.className = "ge-call"; layer.setAttribute("role", "dialog"); layer.setAttribute("aria-label", "Incoming call");
     const cv = document.createElement("canvas"); layer.append(cv);
     const g = cv.getContext("2d");
-    let box = null;
-    // Measured from the layer itself, not the window: on a phone the address bar can make those differ, and then
-    // the buttons sat somewhere else than the picture of them.
+    let box = null, placeAll = () => {};
+    // Measured from the call screen itself, not the window: on a phone the address bar can make those differ.
+    // Jason (2026-12-07, iPhone): the first tap missed and the circles looked like ovals, because the screen settled
+    // to its size a moment after the call appeared. So every frame checks the size, and if it changed, the picture
+    // is redrawn for it and the buttons move with it (settle()).
     const fit = () => {
-      const r = layer.getBoundingClientRect(), W = r.width || innerWidth, H = r.height || innerHeight, dpr = devicePixelRatio || 1;
-      cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const W = cv.clientWidth || innerWidth, H = cv.clientHeight || innerHeight, dpr = devicePixelRatio || 1;
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); g.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
       const s = Math.min(W / IMG_W, H / IMG_H);
       box = { s, x: (W - IMG_W * s) / 2, y: (H - IMG_H * s) / 2, W, H };
+      placeAll();
     };
+    const settle = () => { const W = cv.clientWidth, H = cv.clientHeight; if (W && H && (Math.abs(W - box.W) > 0.5 || Math.abs(H - box.H) > 0.5)) fit(); };
+    document.documentElement.classList.add("ge-call-on");
     document.body.append(layer);
     unlock = lockPageScroll();
     fit();
-    onResize = () => fit(); addEventListener("resize", onResize);
+    onResize = () => fit(); addEventListener("resize", onResize); visualViewport?.addEventListener("resize", onResize);
     const px = (p) => ({ x: box.x + p.x * box.s, y: box.y + p.y * box.s, r: (p.r || 0) * box.s });
 
     // ---- 1. Ringing. The phone buzzes in each "brrring"; Accept pulses.
@@ -144,6 +150,7 @@ export async function showIncomingCall({ noFlash = false, callSeconds = CALL_RUL
     const t0 = performance.now();
     try { navigator.vibrate?.([1000, 250, 1000, 1500, 1000, 250, 1000, 1500, 1000, 250, 1000]); } catch { /* no vibration */ }
     const ringFrame = (now) => {
+      settle();
       // Jason: "remove the shaking". The picture holds still; only Accept's green ring pulses.
       g.fillStyle = "#000"; g.fillRect(0, 0, box.W, box.H);
       g.drawImage(img, box.x, box.y, IMG_W * box.s, IMG_H * box.s);
@@ -161,9 +168,7 @@ export async function showIncomingCall({ noFlash = false, callSeconds = CALL_RUL
       b.place = () => { const q = px(p), top = Math.max(0, q.y - q.r * 1.6); Object.assign(b.style, { left: side ? "50%" : "0", top: `${top}px`, width: "50%", height: `${box.H - top}px` }); };
       b.place(); layer.append(b); return b;
     });
-    const placeAll = () => buttons.forEach((b) => b.place());
-    removeEventListener("resize", onResize);
-    onResize = () => { fit(); placeAll(); }; addEventListener("resize", onResize);
+    placeAll = () => buttons.forEach((b) => b.place());
     const choice = await new Promise((resolve) => {
       let done = false;
       const pick = (ev) => {
@@ -215,6 +220,7 @@ export async function showIncomingCall({ noFlash = false, callSeconds = CALL_RUL
     layer.addEventListener("pointerdown", block);
     await new Promise((done) => {
       const frame = (now) => {
+        settle();
         const secs = Math.floor((now - callAt) / 1000);
         callScreen(secs);
         if (secs >= callSeconds) done(); else raf = requestAnimationFrame(frame);
@@ -250,7 +256,8 @@ export async function showIncomingCall({ noFlash = false, callSeconds = CALL_RUL
     cancelAnimationFrame(raf);
     stopRing(); stopLine();
     try { navigator.vibrate?.(0); } catch { /* no vibration */ }
-    if (onResize) removeEventListener("resize", onResize);
+    if (onResize) { removeEventListener("resize", onResize); visualViewport?.removeEventListener("resize", onResize); }
+    document.documentElement.classList.remove("ge-call-on");
     unlock?.();
     layer?.remove(); white?.remove();
     showing = false;
