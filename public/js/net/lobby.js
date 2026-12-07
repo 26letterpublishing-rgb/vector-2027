@@ -12,7 +12,7 @@
 //                { type: "gift", kind, amount, text } the GM gave you something
 //                { type: "message", text }           a message from the GM
 import { raceName, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName, colorOwner } from "../engine/creation.js";
-import { SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility, rerollOptions, wellRoundedXp } from "../engine/abilities.js";
+import { useCoinFlip, coinTotal, SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility, rerollOptions, wellRoundedXp } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS, CONFIG } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, skillForRolls, corePenalty, restoreFighter, rollingDice, exertionMax } from "../engine/rules.js";
@@ -1219,12 +1219,22 @@ export class LobbyHost {
     return list.length;
   }
 
-  checkResult(playerId, { id, results, throws, total }) {
+  checkResult(playerId, { id, results, throws, total, coin }) {
     const entry = this.checks?.find((c) => c.id === id && c.playerId === playerId && c.status === "waiting");
     const character = this.characters[playerId];
     if (!entry || !character) return;
     // Physical dice: the player did all the math and sent one number (Jason,
     // 2026-11-30); it can't be checked against dice, so it's marked "typed".
+    // Coin Flip (Chaos Engineer): the GM's computer counts the flip and sets the total itself.
+    if (coin === "heads" || coin === "tails") {
+      if (!entry.dc || !useCoinFlip(character, this.bmRoom.session)) return;
+      const t = coinTotal(character, entry.dc, coin === "heads");
+      Object.assign(entry, { status: "done", results: [], coin, total: t, ...checkVerdict(t, entry.dc), doneAt: Date.now() });
+      entry.text = `${entry.text ? `${entry.text} ` : ""}(Coin Flip: ${coin})`;
+      this.afterCheck(playerId, entry, character);
+      this.broadcast();
+      return;
+    }
     if (total != null) {
       const t = Math.floor(Number(total));
       if (!Number.isFinite(t) || t < 0 || t > 9999) return;
@@ -1551,8 +1561,8 @@ export class LobbyGuest {
   }
 
   // total: a result the player worked out by hand (physical dice).
-  sendCheckResult(id, results, throws = null, total = null) {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "check-result", id, results, throws, ...(total != null ? { total } : {}) } })
+  sendCheckResult(id, results, throws = null, total = null, extra = {}) {
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "check-result", id, results, throws, ...(total != null ? { total } : {}), ...(extra?.coin ? { coin: extra.coin } : {}) } })
       .catch((error) => this.handlers.onError?.(error.message));
   }
 }

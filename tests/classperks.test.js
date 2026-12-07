@@ -133,3 +133,19 @@ test("Mandela Catalog: 5 a session, equal or lesser value, same source, never Cy
   assert.equal(mandelaPool(c, { blackMarket: "ghost-eye" }).length, 0);
   assert.equal(mandelaSwap(make(), 0).ok, false);
 });
+
+test("Coin Flip: once a session (II: twice); heads = the Difficulty (II: double), tails = one under", async () => {
+  const { coinFlipsLeft, coinTotal, useCoinFlip, coinReflipCost } = await import("../public/js/engine/abilities.js");
+  const one = make("Chaos Engineer", ["ce:coin-flip"]);
+  assert.equal(coinFlipsLeft(one, 3), 1);
+  assert.equal(useCoinFlip(one, 3), true);
+  assert.equal(useCoinFlip(one, 3), false);
+  assert.equal(coinFlipsLeft(one, 4), 1);
+  assert.equal(coinTotal(one, 10, true), 10);
+  assert.equal(coinTotal(one, 10, false), 9);
+  const two = make("Chaos Engineer", ["ce:coin-flip", "ce:coin-flip-2", "ce:kismet"]);
+  assert.equal(coinFlipsLeft(two, 1), 2);
+  assert.equal(coinTotal(two, 10, true), 20);
+  assert.equal(coinReflipCost(two), 1);
+  assert.equal(coinFlipsLeft(make("Chaos Engineer"), 1), 0);
+});

@@ -558,6 +558,21 @@ export function superiorMilestoneN(character, partyMilestones) {
   while (used.has(partyMilestones + k / 100)) k += 1;
   return partyMilestones + k / 100;
 }
+// Coin Flip / Coin Flip II (Chaos Engineer): instead of rolling a GM check outside a fight, flip a coin.
+// Heads: exactly the Difficulty (II: double it, a critical success). Tails: one under it (a failure)*.
+// Once a session (II: twice); II can spend 2 Reverence (1 with Kismet) to flip again.
+export function coinFlipsLeft(character, session = 0) {
+  const per = ownsAbility(character, "ce:coin-flip-2") ? 2 : ownsAbility(character, "ce:coin-flip") ? 1 : 0;
+  const used = character?.coinFlips?.session === session ? character.coinFlips.used || 0 : 0;
+  return Math.max(0, per - used);
+}
+export const coinTotal = (character, dc, heads) => (heads ? (ownsAbility(character, "ce:coin-flip-2") ? dc * 2 : dc) : Math.max(0, dc - 1));
+export const coinReflipCost = (character) => (ownsAbility(character, "ce:kismet") ? 1 : 2);
+export function useCoinFlip(character, session = 0) {
+  if (!coinFlipsLeft(character, session)) return false;
+  character.coinFlips = { session, used: (character.coinFlips?.session === session ? character.coinFlips.used || 0 : 0) + 1 };
+  return true;
+}
 // Kismet (Chaos Engineer): every reroll costs 1.
 export function rerollCost(character, { check = true } = {}) {
   if (ownsAbility(character, "ce:kismet")) return 1;

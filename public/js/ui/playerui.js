@@ -9,13 +9,14 @@ import { showResultText, resultKind } from "./resulttext.js";
 import { playRollReveal, revealOn } from "./rollreveal.js";
 import { audioPrefs } from "./audioprefs.js";
 import { attributeDice, skillLevel, skillForRolls, gearSkillNames, corePenalty, exertionMax, rollingDice } from "../engine/rules.js";
-import { checkBonus, newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
+import { coinFlipsLeft, coinTotal, coinReflipCost, checkBonus, newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
 import { openVendingMachine } from "./vending.js";
 import { abilityIcon, cardIcon } from "./abilityicons.js";
 import { ATTRIBUTE_COLORS, abilityColor } from "./attrcolors.js";
 import { diceColorsOn, colorsForRoll } from "./dicecolors.js";
 import { spinDice } from "./die3d.js";
 import { sound } from "./sound.js";
+import { flipCoin } from "./coinflip.js";
 import { escapeHtml } from "./history.js";
 import { openPrompt, openPhysicalDice, openManualTotal } from "./rollprompt.js";
 import { showRollConfirm, REROLL_COST } from "./rollconfirm.js";
@@ -629,6 +630,13 @@ export const reverenceOf = (c) => (c?.reverenceUnlocked ? c.reverence || 0 : nul
 // GM-prompted checks, gifts and messages for a player.
 //   getCharacter() -> this player's character; lobby: LobbyGuest (sends);
 //   getRoller() -> a PhysicalDiceRoller using the page's dice overlay.
+// A small choice card (Coin Flip II's "flip again?").
+const ask = ({ kicker, title, text = "", color = "#4ade80", buttons }) => new Promise((resolve) => {
+  const { layer, close } = openModal(`<div class="confirm-card pop-in" style="--attr:${color}" role="dialog" aria-label="${escapeHtml(title)}">
+    <div class="kicker">${escapeHtml(kicker)}</div><h2>${escapeHtml(title)}</h2>${text ? `<p>${escapeHtml(text)}</p>` : ""}
+    <div class="confirm-actions">${buttons.map((b, i) => `<button class="menu-btn${b.primary ? " primary" : ""}" data-i="${i}" type="button">${escapeHtml(b.label)}</button>`).join("")}</div></div>`, { onClose: () => resolve(undefined) });
+  layer.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => { resolve(buttons[Number(b.dataset.i)].value); close(); }));
+});
 export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = () => false }) {
   // Result text after a check the GM sent with a target number (players' settings decide).
   const flashResult = (t, dc) => {
@@ -746,8 +754,26 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
         onSubmit: (results) => take(results, physical), onAuto: rollForMe,
       });
     };
+    // Coin Flip (Chaos Engineer): outside a fight, flip a coin instead of rolling (once a session; II: twice).
+    const session = c.bmRoom?.session ?? 0;
+    const canCoin = check.dc > 0 && !inFight() && coinFlipsLeft(c, session) > 0;
+    const coin = async () => {
+      let heads = Math.random() < 0.5;
+      await flipCoin({ heads, title: "Coin Flip" });
+      // Coin Flip II: tails can be flipped again for Reverence.
+      const again = coinReflipCost(c);
+      if (!heads && ownsAbility(c, "ce:coin-flip-2") && (reverenceOf(getCharacter()) ?? 0) >= again && c.reverenceUnlocked) {
+        const yes = await ask({ kicker: "Coin Flip II", title: "Tails. Flip again?", text: `Spend ${again} Reverence to flip once more.`, buttons: [{ label: "Keep tails", value: false }, { label: `Spend ${again}`, value: true, primary: true }] });
+        if (yes) { lobby.spendReverence(again, "Coin Flip II"); heads = Math.random() < 0.5; await flipCoin({ heads, title: "Coin Flip II" }); }
+      }
+      const t = coinTotal(c, check.dc, heads);
+      lobby.sendCheckResult(check.id, null, null, t, { coin: heads ? "heads" : "tails" });
+      showNotice(`${title}: ${heads ? "Heads" : "Tails"}`, verdictText(t, check.dc) || "Sent to the GM", heads ? "#4ade80" : "#ff3fa4", c.name);
+    };
     openPrompt({
       kind: "check", key: `check:${check.id}`, urgent: false,
+      extraHTML: canCoin ? `<div class="vector-roll-actions"><button class="secondary" type="button" data-prompt-extra>🪙 Coin Flip (${coinFlipsLeft(c, session)} left)</button></div>` : "",
+      onExtra: coin,
       kicker: check.kicker || (check.self ? "Your self-check · the GM sees the result" : "The GM asks for a check"), title, target: check.kicker ? check.text || "" : check.self ? "" : check.text || "",
       lines: [["Roll", describe], ["Difficulty", check.dc ? String(check.dc) : "open roll"]],
       note: many ? "Keep your two highest dice, add the Skill." : "Add your dice and the Skill.",

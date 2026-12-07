@@ -111,6 +111,8 @@ export function openPrompt(config) {
     config.onConfirm?.(result);
   });
   node.querySelector("[data-cancel]")?.addEventListener("click", () => { closePrompt(); config.onCancel?.(); });
+  // config.extraHTML may hold a [data-prompt-extra] button (e.g. Coin Flip): it closes the prompt and calls onExtra.
+  node.querySelector("[data-prompt-extra]")?.addEventListener("click", () => { closePrompt(); config.onExtra?.(); });
   // Roll real dice at the table and type in each face (like Codex's
   // "Enter Physical Dice"). Exertion chosen above still applies.
   node.querySelector("[data-physical]")?.addEventListener("click", () => {

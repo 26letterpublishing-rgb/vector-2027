@@ -4933,3 +4933,6 @@ character's own total Milestones. "The black market is supposed to be OP and yom
 - Mandela Catalog: a "Mandela" button on items between fights (engine/mandela.js). My calls*: worn items come off
   first; ammo can't change; a counterfeit stays counterfeit; never the same item; Cart Mart gives only what it sells
   now; Black Market gear only (no Cybernetics, no weapons). The GM's Inbox notes each change.
+- Coin Flip: a "🪙 Coin Flip" button on a GM check with a Difficulty, outside fights; a coin spins and lands.
+  Heads = exactly the Difficulty (Coin Flip II: double, a critical success); tails = one under it*. Coin Flip II
+  offers a flip again after tails for 2 Reverence (1 with Kismet). The GM's computer counts the uses per session.
