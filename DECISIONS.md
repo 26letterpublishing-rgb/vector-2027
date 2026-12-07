@@ -5179,6 +5179,12 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
   Core to give bonuses to rolls instead of penalties." *So: 8 balls once the Pain Editor is installed; each lost Core
   ✕ gives +1 on To-Hit and Dodge (the rolls the penalty used to hit) instead of −1; *Resilience doesn't shrink the
   bonus.
+- Blade Deflect* (Class Ability; *name is mine). Jason: "Melee 2 - 1 ball, 2, 2 balls, 3, 4 balls, etc. While you are
+  holding a bladed melee weapon, you get +8 to defense vs bullets. Reduce this bonus to 0 after you succeed in
+  defense. increase it by 1 every time your decision meter fills (max 8). reset to zero after successful defense vs
+  bullets." So: balls by Melee Level (Level 2 = 1 ball, 3 = 2, 4 = 4, doubling); with a bladed melee weapon in hand,
+  +8 on Dodge against bullets; a successful Dodge against a bullet drops it to +0; each time the Decision meter fills
+  it climbs +1, up to +8. *It starts each fight at +8.
 - Nothing built yet: a preview of the pick screen comes first (public/cyborg-preview.html).
 
 ## 2026-12-06: Core affects every dice roll, damage included
