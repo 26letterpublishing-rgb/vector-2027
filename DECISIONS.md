@@ -5302,7 +5302,7 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
 ## 2026-12-07: Joker, a special rare Ability (built)
 - Jason: "Add a special rare ability that unlocks at Gambling 7, 1 ball, and Null 12, 1 ball. Joker: Your biggest
   damage multiplier is applied twice."
-- *The two add up: 1 ball at Gambling 7, 1 at Null 12, 2 with both. Its card says "Rare · Gambling 7 · Null 12" and
+- The two add up: 1 ball at Gambling 7, 1 at Null 12, 2 with both (Jason, 2026-12-07: "Yes, 2 balls"). Its card says "Rare · Gambling 7 · Null 12" and
   sits with the Offense Abilities (CHA colour, like Gambling).
 - *"Biggest" is the hit's biggest multiplier as it counts (after the Amp); the Amp itself isn't one of them. Only one
   above ×1 counts, so a hit with nothing above ×1 is unchanged.
