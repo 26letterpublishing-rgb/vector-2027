@@ -5691,7 +5691,7 @@ Attribute dice cost 4 XP to add a d4, then 6/8/10 to grow it. New characters sta
   - The Abilities tab has a Race card with the starting Ability. Creation's Race text ends with "Starting Ability,
     <name>: <text>".
 
-## 2026-12-07: Race and Class panels in creation (preview: public/creation-preview.html; not built in yet)
+## 2026-12-07: Race and Class panels in creation (preview: public/creation-preview.html; built in)
 Jason: "For character creation, when races and classes are selected, a new window will expand showing the lore,
 mechanics, and an image. I don't have the images yet. Use placeholders for now. Tell me the ideal dimensions."
 - Picking a Race or Class unfolds a panel under the choices. It shows the picture, then LORE, then MECHANICS.
@@ -5699,7 +5699,7 @@ mechanics, and an image. I don't have the images yet. Use placeholders for now. 
   (for example `race-draco-prime.jpg`, `class-black-courier.png`). The panel shows them at about 340-560 px wide.
   Until a picture exists, a green placeholder with the name shows.
 - Race lore is RACE_TEXT. The mechanics are the Race's starting Ability.
-- *Class lore is my draft (js/preview/creationpanel.js CLASS_LORE). The mechanics say only what is true at the start:
+- *Class lore is my draft (js/ui/creationpanel.js CLASS_LORE). The mechanics say only what is true at the start:
   the Drone Shepherd's 1 Drone, the Ghostwalker's Ghost Eyes and Null, and the Cyborg Ninja's 3 Cybernetics. Every
   Class also gets the line about its Abilities being offered after an award.
 - Jason: "Make the borders look a bit more interesting, and color the background a slightly different color for each
@@ -5709,3 +5709,9 @@ mechanics, and an image. I don't have the images yet. Use placeholders for now. 
     blue, Signal Hunter yellow, Cyborg Ninja violet, Chaos Engineer magenta, Black Courier orange. No red.
   - *The frame is a double line with two notched corners, glowing corner brackets, faint scanlines and a
     "NETWORK FILE · RACE/CLASS" strip with a blinking light.
+- Jason approved the preview; built in 2026-12-07.
+  - The panel lives in `js/ui/creationpanel.js` (CSS in terminal.css); the preview page uses the same code.
+  - Race step: the panel replaces the old lore line ("CHOOSE RACE" and the fixed-height area are gone). Class step:
+    the panel sits under the choices, with the Ghost Eyes/Karma notes after it.
+  - *A new pick unfolds the panel, retypes its lore and scrolls it into view. A redraw of the same pick shows it open.
+  - *The choice buttons take each Race's and Class's colour.

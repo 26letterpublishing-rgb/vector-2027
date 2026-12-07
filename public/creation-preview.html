@@ -18,51 +18,6 @@
     .cp-tabs button.on { color: var(--t-bright); border-color: var(--t-green); }
     .term-head { font-size: .9rem; }
     .choice { cursor: pointer; text-align: left; }
-    /* The panel that opens under the choices */
-    .lore-panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s ease; text-align: left; }
-    .lore-panel.open { grid-template-rows: 1fr; }
-    .lore-panel > .lp-inner { overflow: hidden; }
-    /* Each Race and Class has its own colour (--ac): a tinted background, a double frame with corner brackets,
-       notched corners and a header strip. */
-    .lp-card { --ac: var(--t-green); position: relative; margin: 10px 4px 4px; padding: 6px;
-      border: 1px solid color-mix(in srgb, var(--ac) 55%, transparent);
-      background:
-        repeating-linear-gradient(0deg, color-mix(in srgb, var(--ac) 5%, transparent) 0 1px, transparent 1px 4px),
-        linear-gradient(160deg, color-mix(in srgb, var(--ac) 16%, #020a05), color-mix(in srgb, var(--ac) 6%, #020a05) 60%, #020a05);
-      box-shadow: 0 0 22px color-mix(in srgb, var(--ac) 18%, transparent), inset 0 0 0 3px #020a05, inset 0 0 0 4px color-mix(in srgb, var(--ac) 30%, transparent);
-      clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); }
-    .lp-corner { position: absolute; width: 18px; height: 18px; border: 0 solid var(--ac); filter: drop-shadow(0 0 4px var(--ac)); pointer-events: none; z-index: 2; }
-    .lp-corner.tl { top: 3px; left: 3px; border-top-width: 3px; border-left-width: 3px; }
-    .lp-corner.tr { top: 3px; right: 3px; border-top-width: 3px; border-right-width: 3px; }
-    .lp-corner.bl { bottom: 3px; left: 3px; border-bottom-width: 3px; border-left-width: 3px; }
-    .lp-corner.br { bottom: 3px; right: 3px; border-bottom-width: 3px; border-right-width: 3px; }
-    .lp-strip { display: flex; align-items: center; gap: 8px; padding: 4px 18px 8px; font-size: .45rem; letter-spacing: .2em; color: color-mix(in srgb, var(--ac) 80%, #fff); }
-    .lp-strip::after { content: ""; flex: 1; height: 0; border-top: 2px dashed color-mix(in srgb, var(--ac) 45%, transparent); }
-    .lp-strip i { width: 7px; height: 7px; background: var(--ac); box-shadow: 0 0 6px var(--ac); animation: termBlink 1.6s steps(1) infinite; }
-    .lp-card .lp-img { border: 1px solid color-mix(in srgb, var(--ac) 40%, transparent); }
-    .lp-card .lp-title { color: color-mix(in srgb, var(--ac) 70%, #fff); text-shadow: 0 0 10px color-mix(in srgb, var(--ac) 60%, transparent); }
-    .lp-card .lp-section h3 { color: color-mix(in srgb, var(--ac) 75%, #9fb3a8); }
-    .lp-card .lp-section h3::before { content: "> "; color: var(--ac); }
-    .lp-card .lp-mech { border-left-color: var(--ac); background: color-mix(in srgb, var(--ac) 9%, transparent); }
-    .lp-card .lp-ph svg circle, .lp-card .lp-ph svg path { fill: var(--ac); }
-    .lp-card .lp-ph b { color: color-mix(in srgb, var(--ac) 70%, #9fb3a8); }
-    .lp-card .lp-ph small { color: color-mix(in srgb, var(--ac) 35%, #0f3d22); }
-    .lp-card .lp-ph { background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--ac) 6%, transparent) 0 2px, transparent 2px 6px), radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--ac) 25%, #020a05), #020a05 70%); }
-    body.term .choice[style*="--ac"].on { border-color: var(--ac); color: color-mix(in srgb, var(--ac) 70%, #fff); box-shadow: 0 0 14px color-mix(in srgb, var(--ac) 30%, transparent); background: color-mix(in srgb, var(--ac) 12%, #020a05); }
-    .lp-img { position: relative; aspect-ratio: 4 / 3; width: 100%; overflow: hidden; border-bottom: 1px solid var(--t-dim); background: #031409; }
-    .lp-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .lp-ph { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 10px;
-      background: repeating-linear-gradient(0deg, rgba(74, 222, 128, .05) 0 2px, transparent 2px 6px), radial-gradient(circle at 50% 45%, #0b3a1f, #020a05 70%); }
-    .lp-ph svg { width: 34%; height: auto; opacity: .55; }
-    .lp-ph b { font-size: .55rem; color: var(--t-muted); letter-spacing: .12em; }
-    .lp-ph small { font-size: .45rem; color: var(--t-dim); }
-    .lp-body { padding: 12px 12px 14px; display: grid; gap: 12px; }
-    .lp-title { margin: 0; font-size: .8rem; color: var(--t-bright); text-shadow: 0 0 10px rgba(74, 222, 128, .45); }
-    .lp-section h3 { margin: 0 0 6px; font-size: .5rem; letter-spacing: .18em; color: var(--t-muted); font-weight: normal; }
-    .lp-section p { margin: 0; font-size: .58rem; line-height: 1.9; color: var(--t-green); }
-    .lp-mech { border-left: 3px solid var(--t-green); padding: 6px 8px; background: rgba(74, 222, 128, .06); }
-    .lp-mech b { color: var(--t-bright); font-weight: normal; }
-    .lp-mech ul { margin: 0; padding-left: 14px; font-size: .55rem; line-height: 1.9; }
   </style>
 </head>
 <body class="term">

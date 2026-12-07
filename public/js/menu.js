@@ -1,6 +1,6 @@
 // Vector main menu: Host a Game (GM), Join a Game (player), and the
 // temporary Explore Features button (the naked-combat playtest, duel.html).
-import { RACE_TEXT, RACE_ABILITY, PLAYABLE_RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily, cleanBirthday, randomBirthday, createCharacter, newbieSkills, colorOwner } from "./engine/creation.js";
+import { RACE_TEXT, PLAYABLE_RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily, cleanBirthday, randomBirthday, createCharacter, newbieSkills, colorOwner } from "./engine/creation.js";
 import { openModal, showAttributeCard, createPlayerPopups, holdMessage } from "./ui/playerui.js";
 import { sound } from "./ui/sound.js";
 import { startBackground, startAmbience, typeScreen, retype, clearScreen, logoCanvas, statusHTML, startLiveScores, chooseTick, countAnswer, swell, tink, formSignature, showSignature, resetSignature } from "./ui/terminal.js";
@@ -14,6 +14,7 @@ import { sheetHTML, spriteHTML } from "./ui/sheetview.js";
 import { escapeHtml } from "./ui/history.js";
 import { startAttributeTinting, ATTRIBUTE_COLORS } from "./ui/attrcolors.js";
 import { markTerms, bindTerms, termNotesFor } from "./ui/glossary.js";
+import { creationPanelHTML, PANEL_COLORS } from "./ui/creationpanel.js";
 import { gmTabBarHTML, gmTabHTML, bindGmTools, loadRequestHTML, gmState, offerBackup, showItemUse } from "./gmtools.js";
 import { takeSnapshot, SNAP_EVERY_MS, BACKUP_EVERY_MS, lastBackup } from "./ui/snapshots.js";
 import { pickCharacterFile } from "./ui/printsheet.js";
@@ -144,15 +145,14 @@ function drawTerm(changed, prevKeyed) {
   // The logo keeps building across redraws of the menu
   const logoSlot = root.querySelector(".logo-slot");
   if (logoSlot) logoSlot.replaceWith(changed || !ui.logoCv ? (ui.logoCv = logoCanvas()) : ui.logoCv);
-  // The race step: hold the space of the longest description so nothing moves
-  const area = root.querySelector("[data-race-area]");
-  if (area) {
-    const lore = area.querySelector(".race-lore"), text = lore.textContent, cls = lore.className;
-    lore.classList.remove("empty");
-    let tallest = 0;
-    for (const r of allowedRaces()) { lore.textContent = raceLore(r); tallest = Math.max(tallest, lore.getBoundingClientRect().height); }
-    lore.textContent = text; lore.className = cls;
-    area.style.height = `${Math.ceil(tallest) + 6}px`;
+  // The Race / Class panel: a new pick unfolds, then scrolls into view
+  const panel = root.querySelector("[data-panel]");
+  if (panel && !panel.classList.contains("open")) {
+    ui.panelKey = panel.dataset.panel;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      panel.classList.add("open");
+      setTimeout(() => panel.isConnected && panel.scrollIntoView({ block: "nearest", behavior: "smooth" }), 380);
+    }));
   }
   if (changed) {
     if (ui.screen === "player" || ui.inSetup) countAnswer(); // after three answers, pages type 2 s faster
@@ -640,7 +640,13 @@ function renderPlayerSoft() {
 // picks the name, birthday and four Skills), then Class, Network ID and the
 // look (ATB colour and icon).
 // The Race's lore plus its starting Ability (Jason, 2026-12-07).
-const raceLore = (r) => `${r}: ${RACE_TEXT[r]}${RACE_ABILITY[r] ? ` Starting Ability, ${RACE_ABILITY[r].name}: ${RACE_ABILITY[r].text}` : ""}`;
+// Race and Class panels (Jason, 2026-12-07): a pick unfolds its panel (ui/creationpanel.js). A redraw of the same
+// pick shows it already open; a new pick unfolds it again (drawTerm).
+const creationPanel = (kind, name) => {
+  if (!name) return "";
+  const key = kind + ":" + name;
+  return `<div class="lore-panel${ui.panelKey === key ? " open" : ""}" data-panel="${escapeHtml(key)}"><div class="lp-inner">${creationPanelHTML(kind, name)}</div></div>`;
+};
 const CLASSIC_STEPS = [["name", "Name & Color"], ["race", "Race"], ["class", "Class"], ["skills", "Skills"], ["id", "Network ID"], ["icon", "Icon"]];
 const STORY_STEPS = [["race", "Race"], ["story", "Your Story"], ["class", "Class"], ["id", "Network ID"], ["color", "Color"], ["icon", "Icon"]];
 const roomSetup = () => ui.guest?.setup || null;
@@ -750,17 +756,16 @@ function wizardHTML() {
       ${loadSaved()}`;
   } else if (id === "race") {
     body = `${headNext(storyMode() ? "Create your character: choose a Race" : "Choose a Race")}<p class="fine">Race shapes who you are.</p>
-      <div class="choice-grid">${allowedRaces().map((r) => `<button type="button" class="choice ${w.race === r ? "on" : ""}" data-race="${r}">${escapeHtml(r)}</button>`).join("")}</div>
-      <div class="race-area" data-race-area>${RACE_TEXT[w.race] && allowedRaces().includes(w.race)
-        ? `<p class="bs-lore race-lore" data-type-key="race-lore">${escapeHtml(raceLore(w.race))}</p>`
-        : `<p class="bs-lore race-lore empty" data-type-key="race-lore">CHOOSE RACE</p>`}</div>
+      <div class="choice-grid">${allowedRaces().map((r) => `<button type="button" class="choice ${w.race === r ? "on" : ""}" style="--ac:${PANEL_COLORS[r]}" data-race="${r}">${escapeHtml(r)}</button>`).join("")}</div>
+      ${RACE_TEXT[w.race] && allowedRaces().includes(w.race) ? creationPanel("race", w.race) : ""}
       ${storyMode() ? loadSaved() : ""}`;
   } else if (id === "class") {
     // Jason, 2026-12-04: the Skills banked so far show here, so the Class is an informed choice.
     const banked = choicesOf(w).skills.filter(Boolean);
     body = `${headNext(storyMode() ? "So now you've decided to become a professional…" : "Choose a Class")}<p class="fine">Your Class adds its own Abilities to the ones you may be offered after you receive an award.</p>
       ${banked.length ? `<div class="class-skills"><span class="bs-sub">Your Skills so far</span><div class="class-skill-list">${banked.map((s) => `<span class="class-skill" style="--attr:${ATTRIBUTE_COLORS[skillFamily(s)]}">${escapeHtml(s)}</span>`).join("")}</div></div>` : ""}
-      <div class="choice-grid">${CLASSES.map((c) => `<button type="button" class="choice ${w.className === c ? "on" : ""}" data-class="${c}">${escapeHtml(c)}<small class="choice-sub">${escapeHtml(CLASS_TEXT[c] || "")}</small></button>`).join("")}</div>
+      <div class="choice-grid">${CLASSES.map((c) => `<button type="button" class="choice ${w.className === c ? "on" : ""}" style="--ac:${PANEL_COLORS[c]}" data-class="${c}">${escapeHtml(c)}<small class="choice-sub">${escapeHtml(CLASS_TEXT[c] || "")}</small></button>`).join("")}</div>
+      ${creationPanel("class", w.className)}
       ${w.className ? termNotesFor(CLASS_TEXT[w.className]) : ""}`;
   } else if (id === "cyber") {
     body = cyberStepHTML(w);
