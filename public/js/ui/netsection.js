@@ -29,6 +29,7 @@ function taskHTML(t, now) {
   else if (t.status === "waiting") actions = `<span class="nw-wait">Verifying…</span>`;
   const info = open && !gone ? `<div class="nw-info">
       <p>${escapeHtml(t.info || t.teaser)}</p>
+      ${t.requester ? `<p class="nw-requester">Requested by: <b>${escapeHtml(t.requester)}</b>${t.corporate ? " · corporate job, +15% Karma" : ""}</p>` : ""}
       <div class="nw-row">${t.status === "open"
         ? `<button type="button" class="nw-btn ghost" data-nw="dismiss" data-id="${t.id}">Dismiss</button><button type="button" class="nw-btn" data-nw="claim" data-id="${t.id}">Claim</button>`
         : t.status === "claimed" ? `<button type="button" class="nw-btn ghost" data-nw="abandon" data-id="${t.id}">Abandon</button>` : ""}</div></div>` : "";

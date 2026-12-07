@@ -70,6 +70,20 @@ export function fillWords(text, words, rng = Math.random) {
 // The next in-game midnight (the campaign's day starts at 00:00 at play time 0).
 export const nextMidnight = (now) => now - (((now % DAY) + DAY) % DAY) + DAY;
 
+// Who asked for a task (Jason, 2026-12-06): More Info shows it. Anonymous half the time, a corporation a quarter
+// (+15% Karma), a small business a quarter.
+export const REQUESTER_RULES = { anonymous: 0.5, corporation: 0.25, corporateBonus: 0.15 };
+export const CORPORATIONS = ["Cart Mart", "Simpology", "CyberLyfe", "Paramedia", "LifeLease", "EverRent"];
+export const SMALL_BUSINESSES = ["Greylight Pawn & Repair", "Noodle Orbit Diner", "Halfmoon Laundry Co.", "Pixelgrain Bakery",
+  "Copperwire Locksmiths", "Saucer Street Auto", "Nebula Nails & Spa", "Backalley Battery LLC", "Two Moons Pet Supply", "Flaxen Fields Florist"];
+export function rollRequester(rng = Math.random) {
+  const r = rng();
+  const pick = (list) => list[Math.floor(rng() * list.length)];
+  if (r < REQUESTER_RULES.anonymous) return { name: "Anonymous User", kind: "anonymous" };
+  if (r < REQUESTER_RULES.anonymous + REQUESTER_RULES.corporation) return { name: pick(CORPORATIONS), kind: "corporation" };
+  return { name: pick(SMALL_BUSINESSES), kind: "business" };
+}
+
 // spec: { teaser, info? (More Info: the nature of the task, no specifics), text, karma, answer?, limit? (min), exact?, liveIn? (min), midnight? }. Returns a task for c.netTasks.
 export function makeTask(spec, { now, words, rng = Math.random, key = null, forYou = false, chain = null, share = null, gm = false }) {
   const liveAt = now + Math.max(0, Number(spec.liveIn) || 0) * MIN;
@@ -85,6 +99,11 @@ export function makeTask(spec, { now, words, rng = Math.random, key = null, forY
   if (chain) t.chain = chain;
   if (share) t.share = share;
   if (gm) t.gm = true;
+  // Every task gets a requester; corporate jobs pay +15% Karma (rounded).
+  // The GM's own tasks keep the Karma the GM typed: they show "Anonymous User"*.
+  const who = gm ? { name: "Anonymous User", kind: "anonymous" } : rollRequester(rng);
+  t.requester = who.name;
+  if (who.kind === "corporation") { t.corporate = true; t.karma = Math.round(t.karma * (1 + REQUESTER_RULES.corporateBonus)); }
   return t;
 }
 
@@ -412,7 +431,7 @@ export function cleanNetRoom(raw) {
 // other underway request.
 export function playerTasksView(c, now) {
   const tasks = (c.netTasks || []).filter((t) => live(t, now)).map((t) => {
-    const view = { id: t.id, teaser: t.teaser, info: t.info || t.teaser, karma: t.karma, status: t.status, endsAt: t.endsAt, ...(t.goneAt ? { goneAt: t.goneAt } : {}), ...(t.forYou ? { forYou: true } : {}), ...(t.answer ? { answer: t.answer } : {}) };
+    const view = { id: t.id, teaser: t.teaser, info: t.info || t.teaser, karma: t.karma, status: t.status, endsAt: t.endsAt, ...(t.goneAt ? { goneAt: t.goneAt } : {}), ...(t.forYou ? { forYou: true } : {}), ...(t.answer ? { answer: t.answer } : {}), ...(t.requester ? { requester: t.requester, corporate: Boolean(t.corporate) } : {}) };
     if (t.status === "claimed" || t.status === "waiting") { view.text = t.text; if (t.claimedAt != null) view.claimedAt = t.claimedAt; }
     return view;
   });
