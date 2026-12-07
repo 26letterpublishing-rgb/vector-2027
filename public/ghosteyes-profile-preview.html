@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VECTOR · Ghost Eyes on the Network profile (preview)</title>
+  <style>
+    body { margin: 0; background: #0b100e; color: #cfe9d8; font: 14px/1.45 system-ui, sans-serif; padding: 18px; }
+    h1 { font-size: 18px; margin: 0 0 4px; color: #4ade80; }
+    p { margin: 0 0 14px; color: #8fb39c; max-width: 760px; }
+    .ctl { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
+    select, label { font: inherit; color: inherit; }
+    select { background: #111a16; border: 1px solid #2a3b32; border-radius: 6px; padding: 4px 6px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+    .cell { background: #0f1713; border: 1px solid #1f2d26; border-radius: 10px; padding: 10px; text-align: center; }
+    .pair { display: flex; gap: 6px; }
+    .pair div { flex: 1; }
+    .pair small { display: block; color: #6f8f7b; font-size: 11px; }
+    .silhouette { width: 100%; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ink) 70%, transparent)); }
+    .big { max-width: 320px; margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+  <h1>Ghost Eyes on the Network profile</h1>
+  <p>Anyone with Ghost Eyes (every Ghostwalker starts with them) gets two pale blue glowing eyes on their Network profile picture.
+    Left: today. Right: with Ghost Eyes. Every silhouette is shown, including the Greys and Draco Prime.</p>
+  <div class="ctl">
+    <label>Race <select data-race>
+      <option>Human</option><option>Nordic Flaxen</option><option>Xithx</option><option>Draco Prime</option><option>Grey</option>
+    </select></label>
+    <label>Profile ink <select data-ink>
+      <option value="#4ade80">Green (healthy profile)</option><option value="#e879f9">Pink (degraded profile)</option>
+    </select></label>
+  </div>
+  <div class="cell big"><div class="pair" data-big></div></div>
+  <div class="grid" data-grid></div>
+  <script type="module">
+    import { silhouetteSVG } from "./js/ui/networkprofile.js";
+    import { silhouetteChoices } from "./js/engine/network.js";
+
+    // Where the eyes sit on each silhouette (x, y of each eye). Most share the human face;
+    // the hood, the Greys and the glasses have their own.
+    const EYES_AT = { 2: [[45, 35], [55, 35]], 4: [[43, 39], [57, 39]], 16: [[43, 40], [57, 40]], 10: [[41.5, 32.5], [58.5, 32.5]], 11: [[43, 34], [57, 34]],
+      12: [[37, 30], [63, 30]], 13: [[43, 31.5], [57, 31.5]], 14: [[43, 31], [57, 31]] };
+    const HUMAN_EYES = [[43, 33], [57, 33]];
+    let n = 0;
+    // Grey irises with a pale blue glow (the Ghostwalker's look from creation).
+    function ghostEyes(svg, index) {
+      const id = `ge-glow-${++n}`;
+      const at = EYES_AT[index] || HUMAN_EYES;
+      const eye = ([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="5" ry="3.2" fill="#0b100e"/>`
+        + `<ellipse cx="${x}" cy="${y}" rx="6" ry="4" fill="#38bdf8" opacity=".9" filter="url(#${id})"/>`
+        + `<ellipse cx="${x}" cy="${y}" rx="4.2" ry="2.5" fill="#bae6fd"/><circle cx="${x}" cy="${y}" r="1.5" fill="#64748b"/>`;
+      const glow = `<defs><filter id="${id}" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="2"/></filter></defs>`;
+      return svg.replace(/<\/svg>$/, `${glow}${at.map(eye).join("")}</svg>`);
+    }
+    const $ = (s) => document.querySelector(s);
+    function draw() {
+      const race = $("[data-race]").value, ink = $("[data-ink]").value;
+      document.body.style.setProperty("--ink", ink);
+      const pair = (i) => `<div>${silhouetteSVG(i, { color: ink, race })}<small>today</small></div>`
+        + `<div>${ghostEyes(silhouetteSVG(i, { color: ink, race }), i)}<small>Ghost Eyes</small></div>`;
+      const list = silhouetteChoices(race);
+      $("[data-big]").innerHTML = pair(list[0]);
+      $("[data-grid]").innerHTML = list.map((i) => `<div class="cell"><div class="pair">${pair(i)}</div></div>`).join("");
+    }
+    document.addEventListener("change", draw);
+    draw();
+  </script>
+</body>
+</html>

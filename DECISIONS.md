@@ -4900,3 +4900,12 @@ character's own total Milestones. "The black market is supposed to be OP and yom
   - Milestones = the character's own (milestonesSeen). Synthetic Lungs also add 2 to current Exertion when installed.
   - The Equipment tab has a Cybernetics section (pixel picture and what it does); the lobby sheet lists them.
   - Ghost Eyes: listed (25 Yomi) with Jason's description; their rule comes next.
+
+## 2026-12-06: Ghostwalker = starts with Ghost Eyes (design only, nothing coded)
+- Jason: "Ghostwalkers are a class that simply start with Ghost Eyes. Add blue eyes to their profile images for the
+  Network. That class should be done now." The Ghostwalker's Abilities are the 16 Ghost Eyes Abilities (Claude Sheet
+  "Ghost Eyes Abilities", https://claude.ai/artifact/GFXfdymxuKvCFURzEoZVvZ); no separate 24-Ability Class tab.
+- Network profile: pale blue glowing eyes (grey iris) on the silhouette, for anyone with Ghost Eyes*. Preview:
+  public/ghosteyes-profile-preview.html (every silhouette, every race; dark sockets so they read on the green ink).
+- Classes with a finished design: Drone Shepherd, Chaos Engineer, Ghostwalker. None is in the app yet (Vector still
+  shows placeholder Class Abilities; Ghost Eyes itself is waiting on preview approval).
