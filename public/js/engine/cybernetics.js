@@ -85,7 +85,21 @@ export function installCyber(c, id) {
   if (def.excludes && cyberCount(c, def.excludes)) return { ok: false, error: `Not compatible with ${CYBERNETICS[def.excludes].name}.` };
   c.cybernetics ||= {};
   c.cybernetics[id] = cyberCount(c, id) + 1;
+  if (id === "ghost-eye") revealNull(c);
   return { ok: true };
+}
+// Ghost Eyes reveal Null (Jason, 2026-12-06): the 9th Attribute, at 1d4 (Rating 1).
+export function revealNull(c) {
+  c.attributes ||= {};
+  if (!c.attributes.NUL) c.attributes.NUL = { dice: [4], visible: true };
+  else c.attributes.NUL.visible = true;
+}
+// Ghostwalkers start with Ghost Eyes (Jason, 2026-12-06). Older Ghostwalkers get them when loaded.
+export function giveGhostwalkerEyes(c) {
+  if (c?.className !== "Ghostwalker" || cyberCount(c, "targeting-eye")) return false;
+  if (!cyberCount(c, "ghost-eye")) { c.cybernetics = { ...(c.cybernetics || {}), "ghost-eye": 1 }; }
+  revealNull(c);
+  return true;
 }
 // For the sheet: [{ id, name, count }].
 export const installedCybernetics = (c) => Object.keys(CYBERNETICS).filter((id) => !CYBERNETICS[id].installs && cyberCount(c, id)).map((id) => ({ id, name: CYBERNETICS[id].name, count: cyberCount(c, id) }));

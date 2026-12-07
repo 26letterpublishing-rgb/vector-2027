@@ -29,7 +29,7 @@ const text = (v, max) => String(v ?? "").slice(0, max);
 // Attribute by short name or full name ("PER" or "Perception").
 export function attrOf(word) {
   const w = String(word || "").trim().toLowerCase();
-  return ATTRIBUTES.find((a) => a.toLowerCase() === w || ATTRIBUTE_NAMES[a].toLowerCase() === w) || null;
+  return [...ATTRIBUTES, "NUL"].find((a) => a.toLowerCase() === w || ATTRIBUTE_NAMES[a].toLowerCase() === w) || null;
 }
 const skillOf = (word) => ALL_SKILLS.find((s) => s.toLowerCase() === String(word || "").trim().toLowerCase()) || null;
 

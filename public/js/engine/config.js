@@ -1038,7 +1038,12 @@ export const ATTRIBUTES = ["STR", "DEX", "HTH", "WIL", "INT", "PER", "CHA", "REA
 export const ATTRIBUTE_NAMES = {
   STR: "Strength", DEX: "Dexterity", HTH: "Health", WIL: "Willpower",
   INT: "Intellect", PER: "Perception", CHA: "Charm", REA: "Reaction",
+  NUL: "Null",
 };
+// Null (Jason, 2026-12-06): the hidden 9th Attribute, revealed by Ghost Eyes. Not one of the eight: no Skills,
+// no universal Abilities*, not in the Well Rounded total. Rolled for anything Ghost Eyes related.
+export const NULL_ATTR = "NUL";
+export const attributeKeys = (c) => (c?.attributes?.NUL ? [...ATTRIBUTES, NULL_ATTR] : ATTRIBUTES);
 
 // 35 distinct Skills (Poise was folded into Composure, Jason 2026-11-28). Melee and Firearms are listed under two families but
 // always roll DEX.

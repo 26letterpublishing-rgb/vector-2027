@@ -1158,8 +1158,9 @@ export class LobbyHost {
   // using it"). dc 0 = an open roll.
   // keywordId: a Keyword check; beating the Difficulty earns its reward.
   sendCheck(to, { attr, skill = "", dc = 0, text = "", keywordId = null, self = false, insight = null }) {
-    if (!ATTRIBUTES.includes(attr) || (skill && !ALL_SKILLS.includes(skill))) return 0;
-    const list = this.targets(to);
+    if (![...ATTRIBUTES, "NUL"].includes(attr) || (skill && !ALL_SKILLS.includes(skill))) return 0;
+    // Null (Ghost Eyes): only characters with Ghost Eyes have it; nobody else is asked.
+    const list = this.targets(to).filter((pid) => attr !== "NUL" || this.characters[pid]?.attributes?.NUL);
     this.checks ||= [];
     const outgoing = [];
     for (const pid of list) {

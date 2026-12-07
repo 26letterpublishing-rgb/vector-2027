@@ -103,7 +103,25 @@ const SILHOUETTE_PATHS = [
 // Draco Prime (Jason, 2026-12-04): the human silhouettes with reptile eyes: almond holes, each with a slit pupil
 let maskNo = 0;
 const DRACO_EYES = "M37 33c3-4 9-4 11 0-2 4-8 4-11 0zM52 33c2-4 8-4 11 0-3 4-9 4-11 0z";
-export function silhouetteSVG(index = 0, { color = "#4ade80", race = "" } = {}) {
+// Ghost Eyes (Jason, 2026-12-06): pale blue glowing eyes, grey irises, in dark sockets. Where they sit on each
+// silhouette (the hood, the Greys, the cap and the beanie have their own).
+const GHOST_EYES_AT = { 2: [[45, 35], [55, 35]], 4: [[43, 39], [57, 39]], 16: [[43, 38.5], [57, 38.5]], 10: [[41.5, 32.5], [58.5, 32.5]],
+  11: [[43, 34], [57, 34]], 12: [[37, 30], [63, 30]], 13: [[43, 31.5], [57, 31.5]], 14: [[43, 31], [57, 31]] };
+let glowNo = 0;
+function withGhostEyes(svg, index) {
+  const id = `ge-glow-${++glowNo}`;
+  const at = GHOST_EYES_AT[index] || [[43, 33], [57, 33]];
+  const eye = ([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="5" ry="3.2" fill="#0b100e"/>`
+    + `<ellipse cx="${x}" cy="${y}" rx="6" ry="4" fill="#38bdf8" opacity=".9" filter="url(#${id})"/>`
+    + `<ellipse cx="${x}" cy="${y}" rx="4.2" ry="2.5" fill="#bae6fd"/><circle cx="${x}" cy="${y}" r="1.5" fill="#64748b"/>`;
+  const glow = `<defs><filter id="${id}" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="2"/></filter></defs>`;
+  return svg.replace(/<\/svg>$/, `${glow}${at.map(eye).join("")}</svg>`);
+}
+export function silhouetteSVG(index = 0, opts = {}) {
+  const svg = plainSilhouetteSVG(index, opts);
+  return opts.ghostEyes ? withGhostEyes(svg, index % SILHOUETTE_PATHS.length) : svg;
+}
+function plainSilhouetteSVG(index = 0, { color = "#4ade80", race = "" } = {}) {
   const shapes = SILHOUETTE_PATHS[index % SILHOUETTE_PATHS.length];
   const paths = shapes.map((d) => `<path d="${d}" fill="${color}" fill-rule="evenodd"/>`).join("");
   if (race !== "Draco Prime" || (index >= 10 && index <= 14)) return `<svg class="silhouette" viewBox="0 0 100 90" aria-hidden="true">${paths}</svg>`;
@@ -176,7 +194,7 @@ export function networkProfileHTML(c) {
   return `<div class="np-card ${degraded ? "degraded" : ""} ${look.degrade > 0.6 ? "heavy" : ""}" style="--np-ink:${ink};--np-degrade:${look.degrade}" data-np-score="${score}">
     <div class="np-top"><span class="kicker">network profile</span><span class="np-id">ID ${idNo}</span></div>
     <div class="np-id-row">
-      <div class="np-pics"><div class="np-sil">${silhouetteSVG(silhouetteFor(c.race, p.silhouette), { color: ink, race: c.race })}</div><div class="np-thumb">${thumb}</div></div>
+      <div class="np-pics"><div class="np-sil">${silhouetteSVG(silhouetteFor(c.race, p.silhouette), { color: ink, race: c.race, ghostEyes: Boolean(c.cybernetics?.["ghost-eye"]) })}</div><div class="np-thumb">${thumb}</div></div>
       <div class="np-fields"><div class="np-name" data-glitch data-name>${escapeHtml(c.name || "Unnamed")}</div>${fields}</div>
     </div>
     <div class="np-score ${look.pulse ? "pulsing" : ""} ${look.flashing ? "flashing" : ""}" style="--vs:${look.color};--pulse:${look.pulse || 1}s">Vector Score: <b data-glitch data-num>${score}%</b></div>

@@ -676,7 +676,7 @@ function networkIdHTML() {
   return `<h1>Your Network ID</h1>
     <p class="fine">What the Network has on file about you. It shows on your <b>Network Profile</b>. Keep these, type your own, or tap 🎲 to re-roll one.</p>
     <div class="field-label">Silhouette <small>placeholder art for now</small></div>
-    <div class="sil-picks">${silhouetteChoices(w.race).map((i, n) => `<button type="button" class="sil-pick ${p.silhouette === i ? "on" : ""}" data-sil="${i}" aria-label="Silhouette ${n + 1}">${silhouetteSVG(i, { race: w.race })}</button>`).join("")}</div>
+    <div class="sil-picks">${silhouetteChoices(w.race).map((i, n) => `<button type="button" class="sil-pick ${p.silhouette === i ? "on" : ""}" data-sil="${i}" aria-label="Silhouette ${n + 1}">${silhouetteSVG(i, { race: w.race, ghostEyes: w.className === "Ghostwalker" })}</button>`).join("")}</div>
     <div class="id-grid">${ID_FIELDS.map((f) => locked(f.key)
       ? `<label class="id-${f.key}">${f.label}<span class="id-input"><input value="${escapeHtml(p[f.key] || "")}" disabled title="From your backstory"></span></label>`
       : `<label class="id-${f.key}">${f.label}<span class="id-input"><input data-id-field="${f.key}" maxlength="${f.max}" value="${escapeHtml(p[f.key] || "")}"><button type="button" class="dice-btn" data-id-roll="${f.key}" aria-label="Re-roll ${f.label}">🎲</button></span></label>`).join("")}</div>

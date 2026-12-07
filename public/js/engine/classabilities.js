@@ -1,0 +1,133 @@
+// The real Class Abilities (Jason, 2026-12-05/06; the "Chaos Engineer Abilities and Black Market Weapons" Claude
+// Sheet: Drone Shepherd, Chaos Engineer and Black Courier tabs) and the Ghost Eyes Abilities (the "Ghost Eyes
+// Abilities" Claude Sheet). Data only: abilities.js puts them in the lottery.
+//
+// Balls (Jason, 2026-12-05: "a class bonus of +4 balls for all class abilities"): every Class Ability has the
+// +4 Class bonus plus balls from one Skill or Attribute that double as it rises (+1, +2, +4, +8, +16 from
+// `from.start`). No tiers, no fading.
+// Needs: `needs` (Abilities owned first), `rating` (Attribute Ratings), `skills` (Skill levels), `ownClass`
+// (that many other Abilities of the same Class).
+// kind: "roleplay" (the GM runs it), "between" (in between), "combat", "both".
+
+const sk = (skill, start = 1) => ({ skill, start });
+const at = (rating, start) => ({ rating, start });
+
+export const CLASS_BONUS = 4;
+
+export const DRONE_SHEPHERD = [
+  { id: "ds:lay-of-the-land", title: "Lay of the Land", kind: "roleplay", attr: "INT", from: sk("Navigate"), text: "Send the flock up for a few minutes and the GM sketches or describes the area around you: streets, rooftops, alleys, entrances, and anyone standing out in the open." },
+  { id: "ds:tiny-guns", title: "Tiny Guns", kind: "combat", attr: "INT", from: sk("Firearms"), text: "Unlocks the Offense setting: your Drones fly around the combat map and shoot random enemies on their own. To-Hit 4D8 +4, 2D8 damage, one shot per Drone every 20 s (1 s less per level of Mechanics and of Technology, 2 s at the least)." },
+  { id: "ds:distractions", title: "Distractions", kind: "combat", attr: "INT", from: sk("Dodge"), text: "Unlocks the Defense setting: your Drones hover over you, and each one has a 50% chance to take 1 off the To-Hit of every enemy Firearms shot at you or an ally." },
+  { id: "ds:hush-rotors", title: "Hush Rotors", kind: "roleplay", attr: "INT", from: sk("Mechanics"), text: "Your drones make no sound. Nobody notices one by ear, even in a quiet room." },
+  { id: "ds:doorstep-delivery", title: "Doorstep Delivery", kind: "roleplay", attr: "REA", from: sk("Vehicles"), text: "A drone carries one small item (up to 2 pounds) to anyone in the city within 30 minutes, or brings one back to you." },
+  { id: "ds:eye-in-the-sky", title: "Eye in the Sky", kind: "roleplay", attr: "PER", from: sk("Awareness"), text: "Park a drone over one place for as long as you like. When you check in, the GM tells you who came and went." },
+  { id: "ds:birds-arent-real", title: "Birds Aren't Real", kind: "roleplay", attr: "CHA", from: sk("Animal Ken"), text: "Your drones fly and chirp like birds. Anyone who glances up sees a pigeon and thinks nothing of it." },
+  { id: "ds:chameleon-shell", title: "Chameleon Shell", kind: "roleplay", attr: "INT", from: sk("Disguise"), text: "Your drones take on the color of the sky or the wall behind them. Spotting one by eye takes a critical success." },
+  { id: "ds:messenger", title: "Messenger", kind: "roleplay", attr: "CHA", from: sk("Computers"), text: "A drone finds a person you name in your area, plays them a spoken message from you, then wipes it. Nothing about it is logged." },
+  { id: "ds:relay-chain", title: "Relay Chain", kind: "roleplay", attr: "INT", from: sk("Technology"), text: "Your drones pass signal along: you and your party have phone and data anywhere in your area, even underground or in a dead zone." },
+  { id: "ds:advanced-lift", title: "Advanced Lift", kind: "roleplay", attr: "INT", from: sk("Mechanics"), text: "Your drones can carry up to 10 pounds. With Fetch, each item can be worth 25 Karma more (35 Karma or less)." },
+  { id: "ds:flock-plus", title: "Flock+", kind: "roleplay", attr: "PER", from: sk("Technology"), needs: ["ds:eye-in-the-sky"], text: "Raise the most Drones you can have by 25% (INT × 1.25, rounded down, always at least +1)." },
+  { id: "ds:long-leash", title: "Long Leash", kind: "roleplay", attr: "INT", from: at("INT", 4), needs: ["ds:lay-of-the-land"], rating: { INT: 4 }, text: "Triple the distance your Drones can fly away from you (3 miles instead of 1)." },
+  { id: "ds:flight-recorder", title: "Flight Recorder", kind: "roleplay", attr: "PER", from: at("PER", 5), needs: ["ds:eye-in-the-sky"], rating: { PER: 5 }, text: "Once per session, ask the GM what your flock saw at any outdoor spot in your area at any moment in the last 24 hours." },
+  { id: "ds:fetch", title: "Fetch", kind: "between", attr: "DEX", from: sk("Thievery"), text: "Every session, each Drone you have on standby brings you a random valuable item worth 10 Karma or less (35 with Advanced Lift)." },
+  { id: "ds:spotter-drone", title: "Spotter Drone", kind: "between", attr: "PER", from: sk("Intuition"), needs: ["ds:eye-in-the-sky"], text: "A drone shadows one person for an hour, and your whole party knows where they are while they're outdoors." },
+  { id: "ds:smoke-drop", title: "Smoke Drop", kind: "between", attr: "INT", from: sk("Ordnance"), skills: { Ordnance: 1 }, text: "A drone drops smoke on a hex: nobody can see into or through the 2 hexes around it for 10 s. Good for a getaway, in a fight or out of one. Needs at least 1 of your Drones in the air." },
+  { id: "ds:heat-count", title: "Heat Count", kind: "between", attr: "PER", from: at("PER", 4), rating: { PER: 4 }, text: "A thermal drone circles a building: the GM tells you how many people are inside and roughly where." },
+  { id: "ds:kamikaze-drone", title: "Kamikaze Drone", kind: "combat", attr: "INT", from: at("INT", 4), needs: ["ds:hush-rotors"], rating: { INT: 4 }, text: "Once per fight, crash one of your Drones in the air into a hex up to 10 away. It can't be Dodged: 6d10 × INT to everyone on that hex, half to everyone 1 hex away. That Drone is gone for good (a rest doesn't repair it)." },
+  { id: "ds:gun-drone", title: "Gun Drone", kind: "combat", attr: "INT", from: sk("Mechanics", 2), needs: ["ds:tiny-guns"], skills: { Mechanics: 2 }, text: "Your Drones get heavier guns: Drone damage becomes 2D8 × INT instead of 2D8." },
+  { id: "ds:overwatch", title: "Overwatch", kind: "combat", attr: "PER", from: at("PER", 4), needs: ["ds:spotter-drone"], rating: { PER: 4 }, text: "While at least 1 of your Drones is in the air, they hang over the fight and mark every enemy: all enemies get −2 on their Defense rolls." },
+  { id: "ds:emp-burst", title: "EMP Burst", kind: "combat", attr: "INT", from: at("INT", 4), needs: ["ds:relay-chain"], rating: { INT: 4 }, text: "Once per fight, with at least 1 Drone in the air, a Drone bursts over a hex: every enemy within 3 hexes (Mechs too) is Staggered for 3 s, and their guns can't fire for 6 s." },
+  { id: "ds:drone-shield", title: "Drone Shield", kind: "combat", attr: "REA", from: at("REA", 3), needs: ["ds:chameleon-shell"], rating: { REA: 3 }, text: "Whenever an enemy shoots at you with Firearms (bullets), each of your Drones in the air has a 10% chance to be targeted instead (one Drone at most per attack). It takes the hit with its own Defense roll and HP. Not against explosives or Melee." },
+  { id: "ds:swarm-strike", title: "Swarm Strike", kind: "combat", attr: "INT", from: at("INT", 5), rating: { INT: 5 }, text: "Once per fight, a swarm of 10 tiny drones (not your flock) dives one target: 10 separate hits of 1d8 × INT. No To-Hit roll, no Dodge." },
+  { id: "ds:hunter-killer", title: "Hunter-Killer", kind: "combat", attr: "PER", from: at("PER", 5), needs: ["ds:overwatch"], text: "Pick one enemy at the start of a fight. A tracking Drone stays on them (it can't be shot down and doesn't count against your flock): your shots at them gain +6 To-Hit. Outside fights, they can't hide from you and you always know where they are." },
+  { id: "ds:sky-lift", title: "Sky Lift", kind: "combat", attr: "REA", from: sk("Vehicles", 2), needs: ["ds:doorstep-delivery"], skills: { Vehicles: 2 }, text: "With at least 1 Drone in the air, a cargo drone carries you or one ally up to 10 hexes over anything (walls, gaps, crowds) as a single Move." },
+];
+
+export const CHAOS_ENGINEER = [
+  { id: "ce:coin-flip", title: "Coin Flip", kind: "roleplay", attr: "CHA", from: sk("Gambling"), text: "Once per session, outside a fight, flip a coin instead of rolling a check. Heads: you succeed as if you rolled exactly the target number. Tails: you fail." },
+  { id: "ce:planted-glitch", title: "Planted Glitch", kind: "roleplay", attr: "INT", from: sk("Creativity"), text: "Once per session, reveal a small disruption you set up earlier: a fire alarm, a burst pipe, a power flicker, a stuck elevator. If it's small and believable, the GM makes it happen now." },
+  { id: "ce:lost-in-a-crowd", title: "Lost in a Crowd", kind: "roleplay", attr: "INT", from: sk("Navigate"), text: "Characters can't track your movement or follow you in the City. They always lose track of you." },
+  { id: "ce:hard-to-read", title: "Hard to Read", kind: "roleplay", attr: "WIL", from: sk("Self-Control"), text: "Anyone who tries to read you or guess your next move (Psychology, Intuition, the Network's profiling) rolls at −4." },
+  { id: "ce:pointless-errand", title: "Pointless Errand", kind: "roleplay", attr: "CHA", from: sk("Incognito"), text: "Once per session, do something pointless and harmless in public (buy 40 rubber ducks, ride one bus route end to end) and describe it. Your Vector Score rises 1D4%." },
+  { id: "ce:second-guess", title: "Second Guess", kind: "combat", attr: "REA", from: sk("Dodge"), text: "Once per fight, after an enemy rolls To-Hit against you, make them roll it again. The second roll stands." },
+  { id: "ce:butterfly-effect", title: "Butterfly Effect", kind: "roleplay", attr: "INT", from: sk("Mathematics"), text: "Once per session, make one tiny, odd move (prop a door open, swap two name tags, knock over a cup) and tell the GM. Before the session ends, the GM works in a consequence of it that helps you." },
+  { id: "ce:snow-screen", title: "Snow Screen", kind: "roleplay", attr: "INT", from: sk("Technology"), text: "Once per session, every camera in one building records static for 10 minutes." },
+  { id: "ce:too-weird-to-doubt", title: "Too Weird to Doubt", kind: "roleplay", attr: "CHA", from: sk("Deceive"), text: "When your lie is absurd instead of believable, roll Deceive at +2 instead of taking a penalty. People are too thrown to argue." },
+  { id: "ce:lucky-sevens", title: "Lucky 7's", kind: "both", attr: "CHA", from: sk("Gambling"), text: "Each time a die rolls a 7 on a Skill check, add +2 to the final result." },
+  { id: "ce:weak-point", title: "Weak Point", kind: "roleplay", attr: "INT", from: sk("Psychology"), ownClass: 4, text: "Once per session, ask the GM about any plan, yours or someone else's: what one thing would wreck this? The GM answers truthfully." },
+  { id: "ce:false-trail", title: "False Trail", kind: "roleplay", attr: "INT", from: sk("Computers"), ownClass: 4, text: "Once per session, the Network logs you somewhere you aren't for 1 hour. Anyone who checks where you are sees the fake place." },
+  { id: "ce:wildcard", title: "Wildcard", kind: "combat", attr: "REA", from: sk("Initiative"), ownClass: 4, text: "Once per fight, fill your Decision meter to 90% at once." },
+  { id: "ce:flash-crowd", title: "Flash Crowd", kind: "roleplay", attr: "CHA", from: sk("Intimidate"), text: "Once per session, start a commotion in a crowd (a scuffle, a stampede, a flash mob). For 10 minutes nobody there can be tracked or followed, you included." },
+  { id: "ce:change-of-plans", title: "Change of Plans", kind: "combat", attr: "REA", from: sk("Composure"), ownClass: 4, text: "Once per fight, during Preparation, cancel your action and start a different one with no time lost." },
+  { id: "ce:kismet", title: "Kismet", kind: "both", attr: "CHA", from: at("CHA", 6), ownClass: 4, text: "Rerolling costs you 1 Reverence instead of 2." },
+  { id: "ce:coin-flip-2", title: "Coin Flip II", kind: "roleplay", attr: "CHA", from: sk("Gambling", 3), needs: ["ce:coin-flip"], text: "Coin Flip works twice per session, and heads counts as a critical success. You can spend 2 Reverence to flip again (1 with Kismet)." },
+  { id: "ce:blackout", title: "Blackout", kind: "roleplay", attr: "INT", from: sk("Creativity", 3), needs: ["ce:planted-glitch"], text: "Your Planted Glitch can be big: a whole block loses power, every traffic light turns green, every sprinkler on a floor goes off." },
+  { id: "ce:agent-of-chaos", title: "Agent of Chaos", kind: "roleplay", attr: "INT", from: sk("Incognito", 4), ownClass: 6, text: "Outside fights, every 20% of your Vector Score adds +1 to your Skill checks (up to +8, at 160%)." },
+  { id: "ce:black-swan", title: "Black Swan", kind: "roleplay", attr: "INT", from: at("INT", 8), rating: { INT: 8 }, text: "Once per Milestone, declare one wildly unlikely event that changes the scene (a sinkhole, a district-wide blackout, a freak storm). The GM makes it happen." },
+  { id: "ce:unpredictable", title: "Unpredictable", kind: "combat", attr: "REA", from: at("REA", 8), rating: { REA: 8 }, text: "Aiming never helps an enemy against you, and Lock-On weapons can't lock on to you." },
+  { id: "ce:network-discount", title: "Network Discount", kind: "roleplay", attr: "INT", from: sk("Persuade", 4), ownClass: 5, text: "Network Requests cost you 50% less Karma." },
+  { id: "ce:inverted-outcome", title: "Inverted Outcome", kind: "both", attr: "CHA", from: sk("Mathematics", 4), needs: ["ce:butterfly-effect"], text: "Once per session, spend 1 Reverence to turn a Critical Failure into a Critical Success, or the other way round. It works on anyone's roll, not just yours." },
+  { id: "ce:luck-snowball", title: "Luck Snowball", kind: "both", attr: "CHA", from: sk("Gambling", 3), ownClass: 3, text: "Every time you roll a Critical Success, gain +1 Reverence." },
+  { id: "ce:outcome-foresight", title: "Outcome Foresight", kind: "roleplay", attr: "INT", from: sk("Computers", 3), ownClass: 5, text: "Network Tasks that are part of a chain show the next two tasks they lead to." },
+  { id: "ce:weighted-dice", title: "Weighted Dice", kind: "both", attr: "INT", from: sk("Gambling", 4), ownClass: 6, text: "Once per session, make one of your own rolls come up with every die on its maximum. Any extra dice this adds (Dice Explosions!) roll normally." },
+];
+
+export const BLACK_COURIER = [
+  { id: "bc:prime-perks", title: "Prime Perks", kind: "roleplay", attr: "CHA", from: sk("Persuade"), text: "Cart Mart Prime is free for you, from the start: no 10-item wait, no weekly Karma. Deliveries take 75% less time." },
+  { id: "bc:back-alleys", title: "Back Alleys", kind: "roleplay", attr: "INT", from: sk("Navigate"), text: "You know the city's hidden routes. On foot or driving, you get anywhere in the city in half the time, and no camera picks you up on the way." },
+  { id: "bc:dead-drops", title: "Dead Drops", kind: "roleplay", attr: "DEX", from: sk("Stealth"), text: "You keep hidden stashes around the city. Once per session, leave or pick up an item at any of them; nobody else ever finds them." },
+  { id: "bc:package-sense", title: "Package Sense", kind: "roleplay", attr: "PER", from: sk("Investigate"), text: "Hold any parcel, case or crate for a moment and the GM tells you roughly what's inside and whether it's dangerous." },
+  { id: "bc:no-questions-asked", title: "No Questions Asked", kind: "roleplay", attr: "INT", from: sk("Computers"), text: "Black Market drop info reaches you at once (no 1d20-minute wait)." },
+  { id: "bc:customs-clearance", title: "Customs Clearance", kind: "roleplay", attr: "CHA", from: sk("Deceive"), text: "You carry contraband through any checkpoint, scanner or pat-down. Guards and machines see nothing worth stopping you for." },
+  { id: "bc:vouched-for", title: "Vouched For", kind: "roleplay", attr: "CHA", from: sk("Persuade", 2), text: "Word gets around that you're a regular. Every Black Market dealer's cheat chance against you is halved." },
+  { id: "bc:off-the-books", title: "Off the Books", kind: "roleplay", attr: "CHA", from: sk("Incognito"), needs: ["bc:no-questions-asked"], text: "Your Black Market orders leave no trace: no dealer can Snitch on you, and the Network never sees what you bought." },
+  { id: "bc:express-lane", title: "Express Lane", kind: "roleplay", attr: "REA", from: sk("Vehicles"), needs: ["bc:prime-perks"], text: "Your Cart Mart orders arrive one delivery step faster (after Prime: a 5 Minute item comes in 2 Minutes)." },
+  { id: "bc:loyalty-card", title: "Loyalty Card", kind: "roleplay", attr: "CHA", from: sk("Gambling"), needs: ["bc:prime-perks"], text: "Everything at Cart Mart costs you 20% less Karma." },
+  { id: "bc:second-opinion", title: "Second Opinion", kind: "roleplay", attr: "PER", from: sk("Psychology", 2), needs: ["bc:vouched-for"], text: "When you read a dealer (Insight), roll twice and keep the better result." },
+  { id: "bc:wholesale", title: "Wholesale", kind: "roleplay", attr: "INT", from: sk("Mathematics", 3), needs: ["bc:loyalty-card"], text: "Each Milestone, 2 new weapons go on sale at Cart Mart instead of 1." },
+  { id: "bc:hot-delivery", title: "Hot Delivery", kind: "between", attr: "REA", from: sk("Vehicles", 2), needs: ["bc:express-lane"], text: "In a fight, order any Cart Mart item with a delivery time of 1 Minute or less. A drone drops it on your hex after that many combat seconds (a 30 Seconds item takes 30 s)." },
+  { id: "bc:smugglers-pockets", title: "Smuggler's Pockets", kind: "between", attr: "DEX", from: sk("Thievery"), needs: ["bc:customs-clearance"], text: "Hidden compartments hold 2 extra items that no search finds. In a fight, drawing from them takes half the usual time." },
+  { id: "bc:getaway-driver", title: "Getaway Driver", kind: "between", attr: "REA", from: sk("Vehicles", 3), needs: ["bc:back-alleys"], text: "In a chase you always get away if you have a head start. In a fight, your Move actions take 25% less time." },
+  { id: "bc:fence", title: "Fence", kind: "between", attr: "CHA", from: sk("Deceive", 3), needs: ["bc:vouched-for"], text: "Sell items on the Black Market for Yomi: half of what the Black Market would charge, or 1 Yomi per 500 Karma of Cart Mart value." },
+  { id: "bc:care-package", title: "Care Package", kind: "combat", attr: "INT", from: at("INT", 4), needs: ["bc:hot-delivery"], rating: { INT: 4 }, text: "Once per fight, a Cart Mart drone drops one item you own (or any Cart Mart item up to 500 Karma, paid as usual) straight onto your hex, at once." },
+  { id: "bc:repair-kit", title: "Repair Kit", kind: "combat", attr: "REA", from: sk("Mechanics", 4), needs: ["bc:smugglers-pockets"], rating: { REA: 4 }, skills: { Mechanics: 4 }, ownClass: 5, text: "After every fight, your armor repairs itself: Shell and Shield back to full." },
+  { id: "bc:special-delivery", title: "Special Delivery", kind: "combat", attr: "INT", from: sk("Ordnance", 3), needs: ["bc:hot-delivery"], skills: { Ordnance: 3 }, ownClass: 7, text: "Once per fight, a drone drops a booby-trapped package on a hex up to 10 away: 8d10 × INT to everyone on it, half to everyone 1 hex away. Can't be Dodged." },
+  { id: "bc:black-market-arsenal", title: "Black Market Arsenal", kind: "combat", attr: "PER", from: sk("Firearms", 4), needs: ["bc:fence"], skills: { Firearms: 4 }, text: "Black Market weapons get +0.5 Amp in your hands (×1.3 becomes ×1.8)." },
+  { id: "bc:return-to-sender", title: "Return to Sender", kind: "combat", attr: "REA", from: sk("Athletics", 3), needs: ["bc:package-sense"], rating: { REA: 4 }, text: "Once per fight, when a grenade or rocket is aimed at you, send it back: it lands on the thrower's hex instead." },
+  { id: "bc:express-shipping", title: "Express Shipping", kind: "combat", attr: "REA", from: at("REA", 5), needs: ["bc:getaway-driver"], rating: { REA: 5 }, text: "Your Move actions' Preparation and Recovery take half the time, and nobody can Tackle or Detain you while you move." },
+  { id: "bc:untouchable-cargo", title: "Untouchable Cargo", kind: "combat", attr: "STR", from: sk("Brawn", 3), needs: ["bc:repair-kit"], text: "You can't be Disarmed, Detained or Carried, and nobody can Loot your gear, even when you're down." },
+  { id: "bc:bulk-order", title: "Bulk Order", kind: "combat", attr: "INT", from: sk("Mathematics", 4), needs: ["bc:care-package"], text: "Once per fight, every ally gets a Cart Mart drone drop of ammo: each weapon in the party is fully reloaded at once." },
+  { id: "bc:exchange-rate", title: "Exchange Rate", kind: "roleplay", attr: "CHA", from: sk("Gambling", 6), needs: ["bc:fence", "bc:vouched-for"], rating: { CHA: 8 }, ownClass: 7, text: "Swap Karma and Yomi on your phone, any time, either way (250 Karma = 1 Yomi)." },
+];
+
+// Ghost Eyes (Jason, 2026-12-06; his edited "Ghost Eyes Abilities" sheet). Anyone with Ghost Eyes draws them
+// (every Ghostwalker starts with Ghost Eyes). The first five have fixed balls; the rest join once Null is high
+// enough, with 4 balls each*. Null is rolled for anything Ghost Eyes related.
+export const GHOST_EYES = [
+  { id: "ge:blind-spot", title: "Blind Spot", kind: "roleplay", balls: 6, text: "When a camera, drone or scanner would see you, roll Null, difficulty 6. On a success it doesn't see you." },
+  { id: "ge:static-touch", title: "Static Touch", kind: "both", balls: 5, text: "Touch an electronic device and it glitches for Null × 30 seconds." },
+  { id: "ge:lucky-glitch", title: "Lucky Glitch", kind: "both", balls: 7, text: "Once per session, reroll any one roll: yours, or one made against you." },
+  { id: "ge:unobserved", title: "Unobserved", kind: "both", balls: 6, text: "While no one has line of sight to you, add +Null to Stealth and Thievery. In a fight, your next Dodge gets +Null." },
+  { id: "ge:afterimage", title: "Afterimage", kind: "combat", balls: 8, text: "The first time you take damage each fight, it was an afterimage: no damage, and you're on a different hex (a random empty hex next to where you stood)." },
+  { id: "ge:unwritten", title: "Unwritten", kind: "roleplay", nul: 4, text: "Your Vector Score doesn't go down when you do Network Tasks (it can still go up)." },
+  { id: "ge:probability-bend", title: "Probability Bend", kind: "both", nul: 5, text: "Once per session, set one die to the face you choose." },
+  { id: "ge:door-that-wasnt-there", title: "The Door That Wasn't There", kind: "roleplay", nul: 5, text: "While no one is watching, walk through one wall or locked door." },
+  { id: "ge:erase-witness", title: "Erase Witness", kind: "roleplay", nul: 6, text: "Someone forgets the last minute. Roll Null against their Intellect." },
+  { id: "ge:collapse", title: "Collapse", kind: "roleplay", nul: 7, text: "While no one is watching, make one small impossible thing true. The GM approves it." },
+  { id: "ge:mandela-teleport", title: "Mandela Teleport", kind: "combat", nul: 7, text: "Once per fight, choose any character in the fight, at any distance: you swap places. It doesn't cost your turn." },
+  { id: "ge:mandela-catalog", title: "Mandela Catalog", kind: "roleplay", nul: 7, text: "5 times per session, choose an item in your inventory: it becomes a random one of equal or lesser value from wherever it came from (Cart Mart for Cart Mart, Black Market for Black Market). Not Cybernetics." },
+  { id: "ge:mandela-effect", title: "Mandela Effect", kind: "roleplay", nul: 8, text: "Once per session, ask the GM to alter reality about someone. Roll Null: the bigger the change, the higher the difficulty (rename someone 3, change their age 10, they've been dead for 3 years 20). The GM can refuse any change, and it never rewrites another player's character without that player agreeing." },
+  { id: "ge:retroactive-null", title: "Retroactive Null", kind: "roleplay", nul: 8, text: "Once per session, roll Null + Mathematics, difficulty 15, to reset time by up to 5 minutes, as long as no fight happened in that time. The play clock goes back; the GM may reset the game to an earlier save. A failed roll still uses it." },
+  { id: "ge:nullification", title: "Nullification", kind: "combat", nul: 10, text: "Once per fight, after the damage of one attack against you is rolled and before it's applied, cancel all of it." },
+  { id: "ge:superior-reverence", title: "Superior Reverence", kind: "roleplay", nul: 10, text: "Spend 3 Reverence to gain a Milestone. No limit." },
+];
+export const GHOST_HIGH_BALLS = 4;
+
+export const REAL_CLASS_ABILITIES = {
+  "Drone Shepherd": DRONE_SHEPHERD,
+  "Chaos Engineer": CHAOS_ENGINEER,
+  "Black Courier": BLACK_COURIER,
+  // Jason (2026-12-06): "Ghostwalkers are a class that simply start with Ghost Eyes." Their Abilities are the
+  // Ghost Eyes ones, so the Class pool itself is empty (no placeholders).
+  Ghostwalker: [],
+};

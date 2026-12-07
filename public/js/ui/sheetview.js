@@ -30,7 +30,8 @@ export function attributeGridHTML(c) {
       <div class="character-dice" aria-label="${ATTRIBUTE_NAMES[key]} dice pool">${dice}</div></article>`;
   };
   if (!visible.length) return `<div class="sheet-empty">No Attributes showing yet. Your Skills reveal them.</div>`;
-  return `<div class="menu-attr-cols"><div>${left.map(card).join("")}</div><div>${right.map(card).join("")}</div></div>`;
+  const nul = c.attributes.NUL?.visible ? `<div class="menu-attr-cols"><div>${card("NUL")}</div><div></div></div>` : "";
+  return `<div class="menu-attr-cols"><div>${left.map(card).join("")}</div><div>${right.map(card).join("")}</div></div>${nul}`;
 }
 
 export function vitalsLineHTML(c) {

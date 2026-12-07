@@ -9,6 +9,7 @@
 import { ATTRIBUTES, SKILLS, ALL_SKILLS, CONFIG } from "./config.js";
 import { dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
+import { giveGhostwalkerEyes } from "./cybernetics.js";
 import { cleanProfile, newNetwork } from "./network.js";
 
 export const RACES = ["Human", "Xithx", "Nordic Flaxen", "Draco Prime", "Grey"];
@@ -247,6 +248,7 @@ export function buildCharacter({ id = "preview", name = "", race = null, classNa
     network: newNetwork(),
     created: new Date().toISOString(),
   };
+  giveGhostwalkerEyes(character); // Ghostwalkers start with Ghost Eyes (and Null)
   character.exertion.max = exertionMax(character);
   character.exertion.current = character.exertion.max;
   return character;

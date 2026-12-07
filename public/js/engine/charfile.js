@@ -8,6 +8,7 @@
 import { ATTRIBUTES, ALL_SKILLS, CONFIG, WEAPONS, AMMO, MECHS, GRENADES, ATTACHMENTS, ATTACHMENT_FITS, MAX_ATTACHMENTS, withAttachments } from "./config.js";
 import { dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
+import { CYBERNETICS, revealNull, giveGhostwalkerEyes } from "./cybernetics.js";
 import { cleanBackstory } from "./backstory.js";
 import { raceName, cleanBirthday, darkTint, upgradeClassName, upgradeSkills, upgradeSkillName } from "./creation.js";
 import { ARMOR_SLOTS } from "./armor.js";
@@ -66,6 +67,12 @@ export function cleanCharacter(raw) {
     if (!dice.length) dice = dicePoolForRating(1);
     dice.sort((x, y) => y - x);
     attributes[key] = { dice, visible: Boolean(a.visible) };
+  }
+  // Null (Ghost Eyes): kept when the character has it.
+  if (raw.attributes.NUL && typeof raw.attributes.NUL === "object") {
+    let dice = Array.isArray(raw.attributes.NUL.dice) ? raw.attributes.NUL.dice.map(Number).filter((d) => DIE_SIDES.includes(d)).slice(0, 8) : [];
+    if (!dice.length) dice = [4];
+    attributes.NUL = { dice: dice.sort((x, y) => y - x), visible: true };
   }
   const skills = {};
   for (const [skill, level] of Object.entries(upgradeSkills(raw.skills))) {
@@ -176,6 +183,14 @@ export function cleanCharacter(raw) {
         : { name: text(a?.name, 40), milestone: int(a?.milestone, 0, 9999, 0) };
     }).filter((a) => a.name);
   if (abilities.length) c.abilities = abilities;
+  // Installed Cybernetics: known ones only, never past their maximum.
+  const cyber = {};
+  for (const [id, n] of Object.entries(raw.cybernetics && typeof raw.cybernetics === "object" ? raw.cybernetics : {})) {
+    if (CYBERNETICS[id] && !CYBERNETICS[id].installs) { const k = int(n, 0, CYBERNETICS[id].max, 0); if (k) cyber[id] = k; }
+  }
+  if (Object.keys(cyber).length) c.cybernetics = cyber;
+  if (c.cybernetics?.["ghost-eye"]) revealNull(c);
+  giveGhostwalkerEyes(c);
   c.exertion.max = exertionMax(c);
   c.exertion.current = int(raw.exertion?.current, 0, c.exertion.max, c.exertion.max);
   return c;

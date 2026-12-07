@@ -7,6 +7,7 @@
 export const ATTRIBUTE_COLORS = {
   STR: "#ff6673", DEX: "#45d7ff", HTH: "#6de293", WIL: "#e09aff",
   INT: "#ad86ff", PER: "#f7d85b", CHA: "#ff82bd", REA: "#f3b75c",
+  NUL: "#7dd3fc", // Null: the Ghost Eyes' pale blue
 };
 
 // Class and Race Abilities have no Attribute: their own ball colours.

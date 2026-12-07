@@ -39,7 +39,7 @@ function dieSVG(sides, color) {
 // Only revealed Attributes print (Jason, 2026-11-28: no "Unrevealed" cards).
 // The panel always keeps room for nine: the eight plus Null, a hidden 9th
 // Attribute that comes later (printed here once a character has it).
-const SHEET_ORDER = [...PHYSICAL, ...MENTAL, "NULL"];
+const SHEET_ORDER = [...PHYSICAL, ...MENTAL, "NUL"];
 function attributeCard(c, key) {
   const color = ATTRIBUTE_COLORS[key] || "#9ca3af";
   const dice = attributeDice(c, key).map((s) => dieSVG(s, color)).join("");
@@ -281,7 +281,7 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
     </header>
 
     <section class="panel"><h2>Network ID</h2><div class="body net-card">
-      <div class="sil">${silhouetteSVG(silhouetteFor(c.race, p.silhouette), { color: "#5f6661", race: c.race })}</div>
+      <div class="sil">${silhouetteSVG(silhouetteFor(c.race, p.silhouette), { color: "#5f6661", race: c.race, ghostEyes: Boolean(c.cybernetics?.["ghost-eye"]) })}</div>
       <div>
         <div class="id-grid">
           <div class="field"><span>Name</span><b>${escapeHtml(name)}</b></div>

@@ -10,6 +10,8 @@
 import { ATTRIBUTES, MINI_RULES } from "./config.js";
 import { CLASSES, RACES } from "./creation.js";
 import { attributeRating, skillLevel, dieUp, rollingDice, canAim } from "./rules.js";
+import { REAL_CLASS_ABILITIES, GHOST_EYES, CLASS_BONUS, GHOST_HIGH_BALLS } from "./classabilities.js";
+import { cyberCount } from "./cybernetics.js";
 
 // The universal Abilities: one of each per Attribute. balls[rating] = how many
 // balls it has at that Attribute Rating (ratings above the last listed keep
@@ -648,7 +650,7 @@ export function abilityInfo(idOrName) {
 
 // The Abilities tab's sections (Jason, 2026-12-01: dropdown sections once a
 // character has 10 Abilities). In this order; empty ones aren't shown.
-export const ABILITY_SECTIONS = ["Dice", "Offense", "Defense", "Speed", "Stamina", "Milestones", "Class", "Race", "Other"];
+export const ABILITY_SECTIONS = ["Dice", "Offense", "Defense", "Speed", "Stamina", "Milestones", "Null", "Class", "Race", "Other"];
 export const SECTIONS_AT = 10;
 const SECTION_OF = {
   Dice: ["fusion", "explode", "mastery", "brutal", "shrapnel", "shatterpoint", "cascade"],
@@ -662,6 +664,7 @@ const SECTION_BY_KIND = Object.fromEntries(Object.entries(SECTION_OF).flatMap(([
 // Which section an Ability goes in (an old or unknown one: Other).
 export function abilitySection(idOrName) {
   const info = abilityInfo(idOrName);
+  if (info.pool === "null") return "Null";
   if (info.pool === "class") return "Class";
   if (info.pool === "race") return "Race";
   return SECTION_BY_KIND[info.kind] || "Other";
@@ -701,13 +704,21 @@ export function hasAbility(character, kind, attr) {
 export const TIERS = ["common", "rare", "mid", "power"];
 export const TIER_BALLS = { class: { common: 4, rare: 2, mid: 2, power: 1 }, race: { common: 2, rare: 1, mid: 1, power: 1 } };
 export const MID_OPENS = { class: 4, race: 2 }; // owned Abilities of that pool
-export const CLASS_ABILITIES = {};
+export const CLASS_ABILITIES = { ...REAL_CLASS_ABILITIES };
 export const RACE_ABILITIES = {};
+// The +4 formula (Jason, 2026-12-05): Class bonus + balls from one Skill or Attribute, doubling as it rises.
+export function formulaBalls(character, from) {
+  if (!from) return CLASS_BONUS;
+  const level = from.skill ? skillLevel(character || {}, from.skill) : character?.attributes ? attributeRating(character, from.rating) : 0;
+  const steps = level - from.start;
+  return CLASS_BONUS + (steps < 0 ? 0 : 2 ** Math.min(4, steps));
+}
 // Commons halve once the Mid-game tier opens (Jason, 2026-11-30: weaker
 // ones "loose balls after 8 so that they become more rare later on"; timed
 // by the Mid-game unlock, not the Milestone count; only Common). Class 4 -> 2,
 // Race 2 -> 1; never below 1.
 export function heritageBalls(e, character = null) {
+  if (e.from) return formulaBalls(character, e.from);
   const base = e.balls ?? TIER_BALLS[e.pool]?.[e.tier || "common"] ?? 1;
   const faded = (e.tier || "common") === "common" && character && ownedFromPool(character, e.pool) >= MID_OPENS[e.pool];
   return faded ? Math.max(1, Math.floor(base / 2)) : base;
@@ -753,7 +764,7 @@ export function heritagePools(character) {
     if (!name) return;
     const mine = real[name] || [];
     for (const e of mine) out.push({ tier: "common", ...e, pool: kind });
-    if (!mine.length && character?.testPools !== false) for (const e of placeholderPool(kind, name)) out.push({ ...e, pool: kind });
+    if (!(name in real) && character?.testPools !== false) for (const e of placeholderPool(kind, name)) out.push({ ...e, pool: kind });
   };
   add("class", character?.className, CLASS_ABILITIES);
   add("race", character?.race, RACE_ABILITIES);
@@ -766,14 +777,25 @@ export const ownedFromPool = (character, pool) => (character?.abilities || []).f
 // Has an Ability joined the lottery? Mid tier: enough owned from its pool.
 // Any tier: its chain (`needs`) and Attribute Ratings (`rating`).
 export const heritageOpen = (character, e) => (e.tier !== "mid" || ownedFromPool(character, e.pool) >= MID_OPENS[e.pool])
-  && (!e.needs || ownsAbility(character, e.needs))
-  && Object.entries(e.rating || {}).every(([a, r]) => attributeRating(character, a) >= r);
+  && [].concat(e.needs || []).every((id) => ownsAbility(character, id))
+  && Object.entries(e.rating || {}).every(([a, r]) => attributeRating(character, a) >= r)
+  && Object.entries(e.skills || {}).every(([k, r]) => skillLevel(character, k) >= r)
+  && (!e.ownClass || ownedFromPool(character, e.pool) >= e.ownClass);
+
+// ---------- Ghost Eyes Abilities (Jason, 2026-12-06) ----------
+// Anyone with Ghost Eyes installed draws them; the high-Null ones join once Null is high enough.
+export const hasGhostEyes = (character) => cyberCount(character, "ghost-eye") > 0;
+const GHOST_BY_ID = Object.fromEntries(GHOST_EYES.map((e) => [e.id, e]));
+export const ghostOpen = (character, e) => hasGhostEyes(character) && (!e.nul || (character?.attributes?.NUL ? attributeRating(character, "NUL") : 0) >= e.nul);
+export const ghostBalls = (e) => e.balls ?? GHOST_HIGH_BALLS;
 
 function heritageInfo(id) {
+  const g = GHOST_BY_ID[id];
+  if (g) return { id, kind: id, attr: "NUL", pool: "null", name: g.title, text: g.text, tier: "common", tag: g.nul ? `Ghost Eyes · Null ${g.nul}` : "Ghost Eyes", effectKind: g.kind };
   for (const [kind, table] of [["class", CLASS_ABILITIES], ["race", RACE_ABILITIES]]) {
     for (const [name, list] of Object.entries(table)) {
       const e = list.find((x) => x.id === id);
-      if (e) return { id, kind: id, attr: e.attr || null, pool: kind, name: e.title, text: e.text, tier: e.tier || "common", rules: e.rules, tag: `${name} ${kind === "class" ? "Class" : "Race"}` };
+      if (e) return { id, kind: id, attr: e.attr || null, pool: kind, name: e.title, text: e.text, tier: e.tier || "common", rules: e.rules, tag: `${name} ${kind === "class" ? "Class" : "Race"}`, effectKind: e.kind };
     }
   }
   const m = /^ph:(class|race):([a-z0-9-]+):(\d+)$/.exec(String(id || ""));
@@ -824,6 +846,9 @@ function fullLottery(character) {
   }
   for (const e of heritagePools(character)) {
     if (!ownsAbility(character, e.id) && heritageOpen(character, e)) list.push({ id: e.id, balls: heritageBalls(e, character) });
+  }
+  for (const e of GHOST_EYES) {
+    if (!ownsAbility(character, e.id) && ghostOpen(character, e)) list.push({ id: e.id, balls: ghostBalls(e) });
   }
   return list;
 }

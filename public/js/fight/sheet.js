@@ -64,7 +64,7 @@ export function attributeCard(c, key, visibleCount, spend = null) {
   }).join("");
   const addOption = options.find((x) => x.type === "die-add");
   const addDie = spend && pool.length < 4 ? `<button type="button" class="character-die-choice add-die${spend && addOption && spend.xp >= addOption.cost ? " can-buy" : ""}" ${buyAttrs(addOption)} title="Add d4: 4 XP"><strong>+</strong><small>4 XP</small></button>` : "";
-  return `<article class="character-attribute" style="--attribute-accent:${ATTRIBUTE_COLORS[key]}">
+  return `<article class="character-attribute${key === "NUL" ? " null-attr" : ""}" style="--attribute-accent:${ATTRIBUTE_COLORS[key]}">
     <header><h3>${attributeHeader(key, visibleCount)}</h3><div class="character-attribute-rating"><strong>${rating}</strong><span>${key}</span></div></header>
     <div class="character-dice" aria-label="${ATTRIBUTE_NAMES[key]} dice pool">${dice}${addDie}</div>
   </article>`;
@@ -238,6 +238,8 @@ export function renderSheet() {
     const visible = PHYSICAL.concat(MENTAL).filter((k) => c.attributes[k]?.visible);
     // The first-run tutorial shows only the Skills until "Something new!" unlocks the Attributes.
     const rows = app.tutHideAttrs ? [] : PHYSICAL.map((k, i) => [k, MENTAL[i]]).flat().filter((k) => c.attributes[k]?.visible);
+    // Null (Ghost Eyes): a 9th card on its own row.
+    if (!app.tutHideAttrs && c.attributes.NUL?.visible) { if (rows.length % 2) rows.push(null); rows.push("NUL"); }
     // A player at home spends XP on their own sheet; in a fight it waits.
     const mine = guest && lobbyClient?.character && c.id === lobbyClient.character.id;
     // Nothing about spending shows until there is XP to spend (Jason, 2026-11-29).
@@ -249,7 +251,7 @@ export function renderSheet() {
     const footer = mine ? skillsXpHTML(c, spend)
       : guest || ENCOUNTER ? skillsListHTML(c)
         : `${skillsListHTML(c)}<div class="sub" style="color:var(--muted);margin-top:10px;font-family:var(--mono);font-size:11px">Playtest fighter: no XP to spend in the duel.</div>`;
-    html = `${xpLine}<div class="character-attribute-grid">${rows.map((k) => attributeCard(c, k, visible.length, spend)).join("")}</div>${footer}`;
+    html = `${xpLine}<div class="character-attribute-grid">${rows.map((k) => (k ? attributeCard(c, k, visible.length, spend) : `<div class="attr-gap"></div>`)).join("")}</div>${footer}`;
   } else if (tab === "vitals") {
     html = vitalsHTML(c);
     if (!guest && !ENCOUNTER) {

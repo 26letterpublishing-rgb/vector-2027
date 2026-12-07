@@ -465,7 +465,7 @@ function promptHTML(ui) {
     <section class="tool-card"><h2>Prompt a check</h2>
       <div class="form-grid">
         <label class="field">Who<select data-p="to">${recipientOptions(ui)}</select></label>
-        <label class="field">Attribute<select data-p="attr">${ATTRIBUTES.map((a) => `<option value="${a}">${a} · ${ATTRIBUTE_NAMES[a]}</option>`).join("")}</select></label>
+        <label class="field">Attribute<select data-p="attr">${[...ATTRIBUTES, "NUL"].map((a) => `<option value="${a}">${a} · ${ATTRIBUTE_NAMES[a]}</option>`).join("")}</select></label>
         <label class="field">Skill<select data-p="skill"><option value="">None</option>${ALL_SKILLS.map((s) => `<option>${escapeHtml(s)}</option>`).join("")}</select></label>
         <label class="field">Difficulty <small>0 = open roll · default ${defaultDifficulty(h.milestones)}</small><input data-p="dc" type="number" min="0" max="9999" value="${defaultDifficulty(h.milestones)}"></label>
       </div>

@@ -11,7 +11,7 @@
 //   A ≥ 4C ×1 · A ≥ 3C ×2 · A ≥ 2C ×3 · A ≥ C ×4 · 4A ≤ C ×7 · 2A ≤ C ×6 · else ×5
 // Learning a Skill whose family Attribute is hidden reveals that Attribute
 // at Rating 1 ("reveal ... when the character acquires a Skill governed by it").
-import { ALL_SKILLS, ATTRIBUTES } from "./config.js";
+import { ALL_SKILLS, ATTRIBUTES, attributeKeys } from "./config.js";
 import { attributeRating, skillLevel } from "./rules.js";
 import { ratingForDice } from "./dice.js";
 import { skillFamily } from "./creation.js";
@@ -73,7 +73,7 @@ export function skillOption(character, skill) {
 
 export function costOf(character, purchase) {
   if (purchase.type === "skill") return ALL_SKILLS.includes(purchase.skill) ? skillOption(character, purchase.skill).cost : null;
-  if (!ATTRIBUTES.includes(purchase.attr)) return null;
+  if (!attributeKeys(character).includes(purchase.attr)) return null;
   const match = attributeOptions(character, purchase.attr).find((o) => o.type === purchase.type && (o.type === "die-add" || o.index === purchase.index));
   return match ? match.cost : null;
 }
