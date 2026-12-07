@@ -436,9 +436,9 @@ export function cleanNetRoom(raw) {
 // ---- what a player's device is sent ----
 // Not-yet-live tasks stay hidden; an unclaimed task shows only its teaser and More Info (no specifics). A request that will fail looks like any
 // other underway request.
-// chains: the room's net.chains, for Outcome Foresight (Chaos Engineer): a chain step shows the next two steps' teasers.
+// chains: the room's net.chains, for Outcome Foresight (Signal Hunter since 2026-12-07; was Chaos Engineer): a chain step shows the next two steps' teasers.
 export function playerTasksView(c, now, chains = null) {
-  const foresight = ownsPerk(c, "ce:outcome-foresight");
+  const foresight = ownsPerk(c, "sh:outcome-foresight") || ownsPerk(c, "ce:outcome-foresight");
   const tasks = (c.netTasks || []).filter((t) => live(t, now)).map((t) => {
     const view = { id: t.id, teaser: t.teaser, info: t.info || t.teaser, karma: t.karma, status: t.status, endsAt: t.endsAt, ...(t.goneAt ? { goneAt: t.goneAt } : {}), ...(t.forYou ? { forYou: true } : {}), ...(t.answer ? { answer: t.answer } : {}), ...(t.requester ? { requester: t.requester, corporate: Boolean(t.corporate) } : {}) };
     if (t.status === "claimed" || t.status === "waiting") { view.text = t.text; if (t.claimedAt != null) view.claimedAt = t.claimedAt; }

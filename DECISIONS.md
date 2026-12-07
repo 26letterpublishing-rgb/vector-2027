@@ -5413,3 +5413,18 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
   Blackout stays with the Chaos Engineer (power, traffic lights, sprinklers: breaking things).
 - Lanes as Jason put it: the Signal Hunter is the hacker class (reading and spying); the Chaos Engineer is the dice
   cheater and odds nerd. This also settles the camera part of the open hacking-Abilities note above.
+
+## 2026-12-07: "Chaos breaks, hunter gathers intel": Abilities swapped to match
+- Jason: "i still dont know what class best fits the ability to hack traffic lights and cause chaos. im leaning
+  towards the chaos engineer" ... "i agree. chaos breaks, hunter gathers intel. please swap around abilities to
+  match this logic."
+- Traffic-light hacking and city chaos belong to the Chaos Engineer (Blackout already turns every light green).
+- *Moved to the Signal Hunter (intel): Weak Point (the GM says what would wreck a plan) and Outcome Foresight
+  (see the next two tasks of a Network chain). Out of the game's Chaos Engineer list (now 24); Sheet rows 29-30
+  of the Signal Hunter tab (*balls Psychology from 1 and Computers from 3, needs Own 4 / Own 5 Class Abilities, as
+  before). Outcome Foresight's Network code now checks sh:outcome-foresight (the old ce: id still works).
+- *Moved to the Chaos Engineer (breaking): Snow Screen comes back (cameras recording static is breaking, so this
+  undoes today's earlier move), and Signal Jam (enemy Lock-On, scopes and Aim stop working for 15 s; *needs
+  Technology 3 now, not Triangulate). Signal Jam is in the Sheet only: not built in the game yet.
+- Both Sheet tabs still have 25 Abilities. *Left alone: False Trail, Hard to Read, Lost in a Crowd, Flash Crowd
+  (hiding from being read: chaos), Network Discount (neither), and the Signal Hunter's reading-people Abilities.

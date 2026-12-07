@@ -51,10 +51,11 @@ export const CHAOS_ENGINEER = [
   { id: "ce:pointless-errand", title: "Pointless Errand", kind: "roleplay", attr: "CHA", from: sk("Incognito"), text: "Once per session, do something pointless and harmless in public (buy 40 rubber ducks, ride one bus route end to end) and describe it. Your Vector Score rises 1D4%." },
   { id: "ce:second-guess", title: "Second Guess", kind: "combat", attr: "REA", from: sk("Dodge"), text: "Once per fight, after an enemy rolls To-Hit against you, make them roll it again. The second roll stands." },
   { id: "ce:butterfly-effect", title: "Butterfly Effect", kind: "roleplay", attr: "INT", from: sk("Mathematics"), text: "Once per session, make one tiny, odd move (prop a door open, swap two name tags, knock over a cup) and tell the GM. Before the session ends, the GM works in a consequence of it that helps you." },
-  // Snow Screen moved to the Signal Hunter (Jason, 2026-12-07: "move the chaos engineers abilities to snow out cameras to the signal hunter").
+  // Jason (2026-12-07): "chaos breaks, hunter gathers intel. please swap around abilities to match this logic." Snow Screen
+  // (cameras record static: breaking) is back; Weak Point and Outcome Foresight (intel) moved to the Signal Hunter.
+  { id: "ce:snow-screen", title: "Snow Screen", kind: "roleplay", attr: "INT", from: sk("Technology"), text: "Once per session, every camera in one building records static for 10 minutes." },
   { id: "ce:too-weird-to-doubt", title: "Too Weird to Doubt", kind: "roleplay", attr: "CHA", from: sk("Deceive"), text: "When your lie is absurd instead of believable, roll Deceive at +2 instead of taking a penalty. People are too thrown to argue." },
   { id: "ce:lucky-sevens", title: "Lucky 7's", kind: "both", attr: "CHA", from: sk("Gambling"), text: "Each time a die rolls a 7 on a Skill check, add +2 to the final result." },
-  { id: "ce:weak-point", title: "Weak Point", kind: "roleplay", attr: "INT", from: sk("Psychology"), ownClass: 4, text: "Once per session, ask the GM about any plan, yours or someone else's: what one thing would wreck this? The GM answers truthfully." },
   { id: "ce:false-trail", title: "False Trail", kind: "roleplay", attr: "INT", from: sk("Computers"), ownClass: 4, text: "Once per session, the Network logs you somewhere you aren't for 1 hour. Anyone who checks where you are sees the fake place." },
   { id: "ce:wildcard", title: "Wildcard", kind: "combat", attr: "REA", from: sk("Initiative"), ownClass: 4, text: "Once per fight, fill your Decision meter to 90% at once." },
   { id: "ce:flash-crowd", title: "Flash Crowd", kind: "roleplay", attr: "CHA", from: sk("Intimidate"), text: "Once per session, start a commotion in a crowd (a scuffle, a stampede, a flash mob). For 10 minutes nobody there can be tracked or followed, you included." },
@@ -68,7 +69,6 @@ export const CHAOS_ENGINEER = [
   { id: "ce:network-discount", title: "Network Discount", kind: "roleplay", attr: "INT", from: sk("Persuade", 4), ownClass: 5, text: "Network Requests cost you 50% less Karma." },
   { id: "ce:inverted-outcome", title: "Inverted Outcome", kind: "both", attr: "CHA", from: sk("Mathematics", 4), needs: ["ce:butterfly-effect"], text: "Once per session, spend 1 Reverence to turn a Critical Failure into a Critical Success, or the other way round. It works on anyone's roll, not just yours." },
   { id: "ce:luck-snowball", title: "Luck Snowball", kind: "both", attr: "CHA", from: sk("Gambling", 3), ownClass: 3, text: "Every time you roll a Critical Success, gain +1 Reverence." },
-  { id: "ce:outcome-foresight", title: "Outcome Foresight", kind: "roleplay", attr: "INT", from: sk("Computers", 3), ownClass: 5, text: "Network Tasks that are part of a chain show the next two tasks they lead to." },
   { id: "ce:weighted-dice", title: "Weighted Dice", kind: "both", attr: "INT", from: sk("Gambling", 4), ownClass: 6, text: "Once per session, make one of your own rolls come up with every die on its maximum. Any extra dice this adds (Dice Explosions!) roll normally." },
 ];
 

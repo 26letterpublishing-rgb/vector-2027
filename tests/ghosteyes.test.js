@@ -67,7 +67,7 @@ test("Ghostwalkers have no placeholder Class Abilities", () => {
 
 test("the three Classes: their Abilities, the +4 Class bonus and doubling balls", () => {
   assert.equal(DRONE_SHEPHERD.length, 26);
-  assert.equal(CHAOS_ENGINEER.length, 25); // Snow Screen moved to the Signal Hunter (2026-12-07);
+  assert.equal(CHAOS_ENGINEER.length, 24); // 2026-12-07: Weak Point and Outcome Foresight moved to the Signal Hunter;
   assert.equal(BLACK_COURIER.length, 25);
   assert.equal(CLASS_ABILITIES["Drone Shepherd"], DRONE_SHEPHERD);
   const c = make("Drone Shepherd", ["Navigate", "Firearms", "Dodge", "Mechanics"]);
@@ -84,7 +84,7 @@ test("the three Classes: their Abilities, the +4 Class bonus and doubling balls"
   assert.equal(abilityInfo("ds:tiny-guns").tag, "Drone Shepherd Class");
   assert.equal(abilitySection("ds:tiny-guns"), "Class");
   // Needs: other Abilities, Ratings, Skills, and owning N of the Class.
-  const ex = CHAOS_ENGINEER.find((e) => e.id === "ce:weak-point");
+  const ex = CHAOS_ENGINEER.find((e) => e.id === "ce:false-trail");
   const ce = make("Chaos Engineer");
   assert.equal(heritageOpen(ce, { ...ex, pool: "class" }), false);
   ce.abilities = ["ce:coin-flip", "ce:planted-glitch", "ce:hard-to-read", "ce:lost-in-a-crowd"].map((id) => ({ id, name: id }));
