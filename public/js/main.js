@@ -25,12 +25,12 @@ import { openVendingMachine } from "./ui/vending.js";
 // Move and Sprint pick a hex the same way.
 const isMoveId = (id) => id === "move" || id === "sprint" || id === "rocket-feet";
 // Mech actions that pick a hex on the map first (Triple Rockets, a Laser Sword dash).
-const isHexPickId = (id) => id === "breach" || id === "rocket" || id === "mech-rockets" || id === "laser-dash" || id === "throw" || id === "throw-back" || isDroneHexPick(id); // + Drone Shepherd
+const isHexPickId = (id) => id === "breach" || id === "hit-object" || id === "rocket" || id === "mech-rockets" || id === "laser-dash" || id === "throw" || id === "throw-back" || isDroneHexPick(id); // + Drone Shepherd
 import { newEndless, endlessHTML, takeReward, fastForward } from "./ui/endless.js";
 import { createBoard, hexCenter, sameHex, hexDistance, clampArena, ARENA_PRESETS, ARENA_LIMITS, arenaPreset } from "./engine/hexgrid.js";
 import { HexMap } from "./ui/map.js";
 import { MapObjectsView } from "./ui/mapobjectsview.js";
-import { OBJECT_TYPES, PICKER, breakable as objectBreakable } from "./engine/mapobjects.js";
+import { OBJECT_TYPES, OBJECT_TO_HIT, PICKER, breakable as objectBreakable } from "./engine/mapobjects.js";
 import { ringSVG, rotationFor, markIconSVG, isUrgent } from "./ui/rings.js";
 import { ratingForDice } from "./engine/dice.js";
 import { stopwatchSVG, miniDialStyle, PHASE_COLORS } from "./ui/stopwatch.js";
@@ -447,7 +447,7 @@ function handleIntent(seat, { action, args = {} }) {
     const choice = args.choice || {};
     if (args.unitId !== seat) error = "That is not your fighter.";
     else if (isDroneAction(choice.id)) error = answer(combat.choose(seat, cleanDroneChoice(choice))); // Drone Shepherd (fight/drones.js)
-    else if (!["punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "detain", "disarm", "break-free", "keep-hold", "release", "carry", "put-down", "loot", "guard-up", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach", "deploy", "pack-up", "throw-spear", "grab", "use-item", "purge-nanites"].includes(choice.id)) error = "Unknown action.";
+    else if (!["hit-object", "punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "detain", "disarm", "break-free", "keep-hold", "release", "carry", "put-down", "loot", "guard-up", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach", "deploy", "pack-up", "throw-spear", "grab", "use-item", "purge-nanites"].includes(choice.id)) error = "Unknown action.";
     else {
       const clean = { id: choice.id };
       // Mech actions (the engine re-checks everything).
@@ -461,6 +461,7 @@ function handleIntent(seat, { action, args = {} }) {
         if (typeof choice.uid === "string") clean.uid = choice.uid;
       }
       if (typeof choice.targetId === "string") clean.targetId = choice.targetId;
+      if (choice.id === "hit-object" && typeof choice.objectId === "string") clean.objectId = choice.objectId; // Hit Object (engine/objectcombat.js)
       if (choice.id === "use-item") { clean.index = Math.floor(Number(choice.index)); clean.name = String(choice.name || "").slice(0, 80); }
       if (typeof choice.gunUid === "string") clean.gunUid = choice.gunUid;
       if (choice.id === "slash") clean.twoHanded = Boolean(choice.twoHanded);
@@ -788,6 +789,15 @@ function onHexTap(hex) {
     const o = combat.mapObjectAt(hex);
     if (o && objectBreakable(o)) { app.objTarget = app.objTarget === o.id ? null : o.id; app.sig = ""; renderGmBar(); return; }
   }
+  // Hit Object: the tapped hex's object (engine/objectcombat.js).
+  if (app.sel?.actionId === "hit-object" && p?.type === "decision" && p.unitId === app.sel.unitId) {
+    const o = combat.mapObjectAt(hex);
+    const result = o ? combat.choose(p.unitId, { id: "hit-object", objectId: o.id }) : { ok: false, error: "Tap an object." };
+    if (!result.ok) combat.log(result.error, { kind: "warn", unitId: p.unitId });
+    else app.sel = null;
+    app.sig = "";
+    return;
+  }
   // Breach (Door Kicker): the tapped hex's walls and doors are blown open.
   if (app.sel?.actionId === "breach" && p?.type === "decision" && p.unitId === app.sel.unitId) {
     const result = combat.choose(p.unitId, { id: "breach", targetHex: { col: hex.col, row: hex.row } });
@@ -966,6 +976,7 @@ function renderAimCallout() {
     rocket: "to fire the rocket there (one you can see · the blast reaches 3 hexes)",
     throw: "to throw the grenade there (in range, one you can see)",
     breach: "next to you: the Door Kicker blows open the walls and doors around it",
+    "hit-object": hitObjectAimText(app.sel.unitId),
     "throw-back": "to throw it back there (half your range)",
     "mech-rockets": app.sel.destHex ? "then tap it again (Confirm) to fire 3 rockets" : "to fire 3 rockets there (each lands up to 3 hexes from it)",
     "laser-dash": "to dash there (up to 5 hexes), then pick who to strike",
@@ -980,6 +991,13 @@ function renderAimCallout() {
     tip.querySelector("[data-aim-cancel]").addEventListener("click", () => { app.sel = null; app.sig = ""; });
     zone.appendChild(tip);
   }
+}
+
+// Hit Object's aim hint: what they'd hit with, and what they can reach.
+function hitObjectAimText(unitId) {
+  const a = combat.availableActions(unitId).find((x) => x.id === "hit-object");
+  if (!a) return "an object to hit";
+  return a.mode === "gun" ? `on an object you can see: shoot it with the ${a.weapon} (it can't Dodge: To-Hit ${OBJECT_TO_HIT}+)` : `on an object next to you: ${a.mode === "fists" ? "Punch it" : `strike it with the ${a.weapon}`} (it can't Dodge: To-Hit ${OBJECT_TO_HIT}+)`;
 }
 
 // Who the GM can bring into a running fight: party characters who aren't in
@@ -1225,7 +1243,7 @@ document.addEventListener("toggle", (e) => {
   if (key) (app.abOpen ||= {})[key] = e.target.open;
 }, true);
 
-const ACTION_NAMES = { "guard-up": "Guard Up", carry: "Carry Body", "put-down": "Put Down", loot: "Loot", detain: "Detain", disarm: "Disarm", "break-free": "Break Free", "keep-hold": "Keep Holding", release: "Release", punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor", tackle: "Tackle", stand: "Stand Up", prone: "Prone", "mech-enter": "Enter Mech", "mech-exit": "Exit Mech", "mech-rockets": "Triple Rockets", minigun: "Minigun", laser: "Laser Sword", "rocket-feet": "Rocket Feet", "purge-nanites": "Purge Nanites" };
+const ACTION_NAMES = { "hit-object": "Hit Object", "guard-up": "Guard Up", carry: "Carry Body", "put-down": "Put Down", loot: "Loot", detain: "Detain", disarm: "Disarm", "break-free": "Break Free", "keep-hold": "Keep Holding", release: "Release", punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor", tackle: "Tackle", stand: "Stand Up", prone: "Prone", "mech-enter": "Enter Mech", "mech-exit": "Exit Mech", "mech-rockets": "Triple Rockets", minigun: "Minigun", laser: "Laser Sword", "rocket-feet": "Rocket Feet", "purge-nanites": "Purge Nanites" };
 const actionName = (id) => ACTION_NAMES[id] || DRONE_ACTION_NAMES[id] /* Drone Shepherd */ || "Action";
 
 function phaseRows(timing, current = null, elapsedInPhase = 0) {
@@ -1626,7 +1644,7 @@ function onActionTap(actionId) {
     return;
   }
   // Throw Grenade / Throw It Back / Breach: tap it, then tap the hex.
-  if (actionId === "throw" || actionId === "throw-back" || actionId === "breach") {
+  if (actionId === "throw" || actionId === "throw-back" || actionId === "breach" || actionId === "hit-object") {
     app.sel = { unitId, actionId, dest: null, destHex: null };
     app.sig = "";
     return;
@@ -1825,6 +1843,11 @@ function renderMap(now) {
     if (app.sel.actionId === "minigun" || app.sel.actionId === "laser") {
       const a = combat.availableActions(unit.id).find((x) => x.id === app.sel.actionId);
       targets = (a?.targets || []).map((id) => combat.hexOf(combat.unit(id)));
+    }
+    // Hit Object: the objects they can hit.
+    if (app.sel.actionId === "hit-object") {
+      const a = combat.availableActions(unit.id).find((x) => x.id === "hit-object");
+      targets = (a?.targets || []).map((id) => combat.mapObject(id)?.hex).filter(Boolean);
     }
   }
   map.setHighlights({ targets, dest, placeable: s.status === "setup" && app.view === "gm", picking: isMoveId(app.sel?.actionId) || ["mech-rockets", "laser-dash"].includes(app.sel?.actionId) || isDroneHexPick(app.sel?.actionId) /* Drone Shepherd */ });

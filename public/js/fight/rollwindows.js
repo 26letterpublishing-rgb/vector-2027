@@ -113,6 +113,26 @@ export function openToHitPrompt(p) {
     });
     return;
   }
+  // Hit Object (engine/objectcombat.js): an object can't Dodge, so the To-Hit needs a fixed number.
+  if (p.objectTarget) {
+    const need = p.profile.targetNumber;
+    const pf = p.profile;
+    openPrompt({
+      kind: "tohit", urgent: true,
+      key: `tohit:${p.attackerId}:${p.targetId}:${p.batchId}`,
+      kicker: `${pf.kind === "gun" ? `${pf.name} fires` : pf.kind === "melee" ? `${pf.name} strikes` : "Punch"} · roll To-Hit`,
+      title: `${A.name} → the ${pf.objectName}`,
+      target: `It can't Dodge. ${need}+ hits · ${need * 2}+ is a critical`,
+      lines: [["To-Hit", combat.rollDescription()]],
+      note: "On a hit the damage rolls itself, and the object's △ Triangles take it.",
+      exertion: A.exertion.max > 0 ? { current: A.exertion.current, max: A.exertion.max } : null,
+      core: coreInfo(A, "To-Hit roll"),
+      confirmLabel: "Roll for Me", cancelLabel: null,
+      onConfirm: ({ option, negateCore }) => { combat.chooseExertion(option, { negateCore }); app.sig = ""; },
+      onPhysical: ({ option, negateCore }) => { usePhysicalDice(p, "attack-roll"); combat.chooseExertion(option, { negateCore }); app.sig = ""; },
+    });
+    return;
+  }
   // Rocket: no target to Dodge; the roll decides where it lands.
   if (p.profile?.rocket) {
     const need = p.profile.targetNumber;

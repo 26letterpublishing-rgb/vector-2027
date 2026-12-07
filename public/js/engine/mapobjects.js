@@ -52,6 +52,8 @@ export const PICKER = [
 ];
 export const OBJECT_IDS = Object.keys(OBJECT_TYPES);
 export const CHAIN_DELAY = 0.5;
+// *Hitting an object (engine/objectcombat.js): it can't Dodge, so the To-Hit must reach this (as a rocket landing on a hex).
+export const OBJECT_TO_HIT = 6;
 // The picker button an object belongs to, and its other look (tap again to swap).
 export const pickerOf = (type) => PICKER.find((p) => p.looks.includes(type)) || null;
 export function otherLook(type) {

@@ -32,6 +32,7 @@ import { DOOR_SECONDS, hasWalls, crossings, addWall, removeWall, cutOpening, add
 import { armorTrack, hitArmor, ARMOR_SLOTS } from "./armor.js";
 import { wornArmor, holsteredGuns, ammoItem, wearItem, autoHolster, wornMech, loadMechRockets, grenadesOf, useGrenade, repairKit } from "./shop.js";
 import { droneMethods, isDroneAction } from "./drones.js"; // Drone Shepherd (engine/drones.js)
+import { objectMethods } from "./objectcombat.js"; // Hit Object: attacking map objects (engine/objectcombat.js)
 import * as Courier from "./couriertricks.js"; // Black Courier: Hot Delivery drops, Smuggler's Pockets
 // Black Market weapons: their fight rules. Every hook below says "Black Market weapons".
 import * as BM from "./bmweapons.js";
@@ -1811,6 +1812,7 @@ export class Combat {
     const mechs = this.enterableMechs(unit);
     if (mechs.length) list.push({ id: "mech-enter", label: "Enter Mech", enabled: !unit.prone, note: unit.prone ? "stand up first" : undefined, mechs: mechs.map((m) => m.id) });
     list = this.droneActions(unit, list); // Drone Shepherd (engine/drones.js)
+    list.push(...this.objectActions(unit)); // Hit Object (engine/objectcombat.js)
     list.push(...BM.bmActions(this, unit)); // Black Market weapons: Purge Nanites
     // Counterattack's freeze: you can't move while time is frozen (Jason).
     if (this.state.freeze?.unitId === unit.id) return list.map((a) => (["move", "sprint", "mech-enter"].includes(a.id) ? { ...a, enabled: false, note: "time is frozen" } : a));
@@ -1851,6 +1853,7 @@ export class Combat {
   previewTiming(unitId, actionId, dest = null, opts = {}) {
     const unit = this.unit(unitId);
     if (isDroneAction(actionId)) return this.droneTiming(unit, actionId, opts); // Drone Shepherd (engine/drones.js)
+    if (actionId === "hit-object") return this.objectAttackTiming(unit); // Hit Object (engine/objectcombat.js)
     if (actionId === "move" || actionId === "sprint" || actionId === "rocket-feet") {
       const feet = actionId === "rocket-feet";
       const plan = dest ? this.planMoveFor(unit, hexAt(this.board, dest), feet) : null;
@@ -2712,6 +2715,9 @@ export class Combat {
     } else if (isDroneAction(choice.id)) {
       const r = this.chooseDrone(unit, choice); // Drone Shepherd (engine/drones.js)
       if (!r.ok || r.free) return r;
+    } else if (choice.id === "hit-object") {
+      const r = this.chooseObjectAttack(unit, choice); // Hit Object (engine/objectcombat.js)
+      if (!r.ok) return r;
     } else if (choice.id === "move" || choice.id === "sprint" || choice.id === "rocket-feet") {
       if (s.freeze?.unitId === unitId) return { ok: false, error: "You can't move while time is frozen." };
       if (unit.prone) return { ok: false, error: "Stand Up before moving." };
@@ -2978,6 +2984,7 @@ export class Combat {
     const emp = this.empBlocks(attacker); // Drone Shepherd (engine/drones.js): EMP Burst
     if (emp) return finishMiss(emp);
     if (isDroneAction(a?.id)) return this.beginDroneAction(attacker, batchId, finishMiss); // Drone Shepherd (engine/drones.js)
+    if (a?.id === "hit-object") return this.beginObjectAttack(attacker, batchId, finishMiss); // Hit Object (engine/objectcombat.js)
     // Mech: Triple Rockets (a hex, like Fire Rocket).
     if (a?.id === "mech-rockets") {
       const m = this.mechOf(attacker);
@@ -3566,7 +3573,7 @@ export class Combat {
       const mods = listMods([...Object.entries(pf.mods || {}).map(([k, v]) => [LABEL[k] || k, v]), ["Stims", this.stimRollMod(this.unit(p.attackerId), p.attack)], ["Targeting Eye", this.eyeBonus(p)]], check.modifier || 0);
       if (check.corePenalty) mods.push(["Core", -check.corePenalty]);
       let difficulty = null;
-      if (pf.targetNumber && (pf.kind === "grenade" || (pf.rocket && !pf.lockOn))) difficulty = pf.targetNumber;
+      if (pf.targetNumber && (pf.kind === "grenade" || (pf.rocket && !pf.lockOn) || p.objectTarget)) difficulty = pf.targetNumber;
       else if (target && this.inMech(target) && pf.kind !== "tackle") difficulty = this.mechDefense(target);
       return { difficulty, kept: check.kept, skill: { name: pf.skill, value: check.skill }, mods, total: check.total, kind: difficulty ? kindOf(check.total, difficulty) : null };
     }
@@ -3638,7 +3645,7 @@ export class Combat {
         if (pf.mods.CLOSE && !pf.close) parts.push(`too close (minimum range) ${signed(pf.mods.CLOSE)}`);
         if (pf.auto) parts.push(`Full Auto burst ${pf.burstNo}/${pf.bursts}`);
         const aimPool = pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)} (aim)` : "";
-        const vs = pf.rocket ? ` · vs ${pf.targetNumber} to land on the hex` : "";
+        const vs = pf.objectName ? ` · vs ${pf.targetNumber} to hit the ${pf.objectName}` : pf.rocket ? ` · vs ${pf.targetNumber} to land on the hex` : "";
         return `DEX ${diceText(rollingDice(A, "DEX"))}${aimPool}${p.attack.exertion ? ` + ${p.attack.exertion}d12 Exertion` : ""}${attributeDice(A, "DEX").length + pf.extraDice.length + (p.attack.exertion || 0) >= 3 ? " · keep 2" : ""} · ${pf.skill} +${skillLevel(A, pf.skill)} · ${parts.join(" · ")}${core(A, p.attack)}${vs}`;
       }
       if (pf.kind === "grenade") return `${pool(A, "DEX", p.attack.exertion)}${k2(A, "DEX", p.attack.exertion)} · Athletics +${skillLevel(A, "Athletics")}${pf.mods.PRONE ? ` · prone ${signed(pf.mods.PRONE)}` : ""}${(attacker.flashUntil || 0) > this.state.time ? " · flashbanged −4" : ""}${core(A, p.attack)} · vs ${pf.targetNumber} to land on the hex`;
@@ -3821,6 +3828,7 @@ export class Combat {
       if (pf.kind === "gun" && !pf.rocket && !pf.mech) this.checkJam(attacker, check);
       if (attacker.action?.shared && !attacker.action.sharedAttack) attacker.action.sharedAttack = { ...p.attack };
       if (p.droneTarget || this.droneShieldBlock(attacker, target, p, pf)) return this.resolveDroneShot(attacker, p, pf, check); // Drone Shepherd (engine/drones.js): Shoot Drone, Drone Shield
+      if (p.objectTarget) return this.resolveObjectAttack(attacker, p, pf, check); // Hit Object (engine/objectcombat.js)
       // Signal Hunter: Predictive Model. The named enemy's first attack on them misses (no Dodge needed).
       if (target && SH.predictedMiss(attacker, target)) {
         const outcome = { winner: "defender", tieStep: null, critical: false, criticalFailure: false };
@@ -5141,3 +5149,4 @@ function knucklesOn(character) { return (character?.items || []).some((i) => i.k
 
 // Drone Shepherd (engine/drones.js): the Drones' rules live there.
 Object.assign(Combat.prototype, droneMethods);
+Object.assign(Combat.prototype, objectMethods);

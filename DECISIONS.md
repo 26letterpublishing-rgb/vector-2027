@@ -5618,3 +5618,12 @@ Jason: "map objects placeable while adding walls. super simple interface"; appro
   per hex. A car leaves a wreck with the same heights; barrels and tanks leave a flat scorch mark; a crate planks.
 - *Hitting an object in a fight: the GM taps it (when nobody is aiming) and uses the Hit buttons in the GM bar
   (5/10/20/30/35/50 or any number). Reset Combat puts every object back whole.
+- Fighters can target objects (Jason: "make sure characters can target objects"): a **Hit Object** action
+  (engine/objectcombat.js) whenever something breakable is on the map. Tap it, then tap the object. *What they hit
+  with: a gun in hand shoots (any object in line of sight; with only a holstered gun they draw it first, like Shoot
+  Drone); else a drawn melee weapon (its reach); else a Punch (next to them). Timing as that weapon's attack.
+  *An object can't Dodge: the To-Hit needs 6+ (as a rocket landing on its hex), 12+ a critical. *On a hit the damage
+  rolls itself (as on a Drone): the weapon's dice × its Attribute, ×2 critical, no phase multiplier; then the △
+  Triangles take it. A gun uses its round. The GM's Hit bar stays for anything else.
+- Cameras sweep with ATB time (Jason: "make sure cameras rotate with atb time as well"): the fight clock, so they
+  hold still in setup and while paused and move faster at a faster clock speed.

@@ -7,10 +7,18 @@ import { createBoard } from "../public/js/engine/hexgrid.js";
 import { heightOf, lineOfSight } from "../public/js/engine/terrain.js";
 import { hexCenter } from "../public/js/engine/hexgrid.js";
 import { OBJECT_TYPES, CHAIN_DELAY } from "../public/js/engine/mapobjects.js";
+import { placeOrder, deliverDue, wearItem } from "../public/js/engine/shop.js";
 
-function arena(rng = () => 0.99) {
+function arena(rng = () => 0.99, { gun = false } = {}) {
   const board = createBoard({ cols: 12, rows: 6 });
   const fighters = [makeDuelFighter({ id: "john", name: "John", team: "pc", rating: 4 }), makeDuelFighter({ id: "op", name: "OP", team: "npc", rating: 4 })];
+  if (gun) {
+    const c = fighters[0];
+    c.karma = 1000;
+    placeOrder(c, [{ id: "ultralight-pistol", qty: 1, color: "Pink" }, { id: "ammo-pst", qty: 1 }], 0);
+    deliverDue(c, 1e12);
+    wearItem(c, "hip-left", c.items.find((i) => i.weapon).uid);
+  }
   const combat = new Combat({ board, fighters, rng });
   combat.place("john", { col: 0, row: 0 });
   combat.place("op", { col: 11, row: 5 });
@@ -117,4 +125,60 @@ test("a Frag Grenade's blast reaches objects too: a barrel next to it goes up", 
   }
   assert.equal(combat.mapObject(barrel.id).destroyed, true, "30 × STR on its hex, ×2");
   assert.equal(combat.mapObject(crate.id).destroyed, undefined, "5 hexes away: out of a Frag's reach");
+});
+
+// John chooses Hit Object, then plays the To-Hit with the given dice.
+function hitObject(combat, objectId, dice) {
+  combat.unit("john").atb = 99.9;
+  combat.unit("op").atb = 0;
+  let chose = null;
+  for (let t = 0; t < 60 && combat.state.pending?.type !== "resolution"; t += 0.05) {
+    const q = combat.state.pending;
+    if (q?.type === "decision" && q.unitId === "john" && !chose) chose = combat.choose("john", { id: "hit-object", objectId });
+    else if (q?.type === "decision" && q.commandRemaining != null) q.commandRemaining = q.commandTotal;
+    combat.unit("op").atb = 0;
+    combat.advance(0.05);
+  }
+  const p = combat.state.pending;
+  assert.equal(chose?.ok, true, chose?.error);
+  assert.equal(p.objectTarget, objectId);
+  combat.chooseExertion(false);
+  combat.submitRoll(dice);
+  return p;
+}
+
+test("Hit Object: Punch a crate next to you; it can't Dodge (To-Hit vs 6)", () => {
+  const { combat } = arena(() => 0.99);
+  const crate = combat.placeMapObject("crate", { col: 1, row: 0 });
+  const far = combat.placeMapObject("red-barrel", { col: 6, row: 3 });
+  combat.begin();
+  const opt = combat.availableActions("john").find((a) => a.id === "hit-object");
+  assert.deepEqual(opt.targets, [crate.id], "only what a Punch reaches");
+  assert.equal(opt.weapon, "Punch");
+  hitObject(combat, crate.id, [6, 6]);
+  assert.equal(combat.mapObject(crate.id).destroyed, true);
+  assert.equal(combat.mapObject(far.id).destroyed, undefined);
+});
+
+test("Hit Object: a low To-Hit misses the object", () => {
+  const { combat } = arena(() => 0.99);
+  const crate = combat.placeMapObject("crate", { col: 1, row: 0 });
+  combat.begin();
+  hitObject(combat, crate.id, [1, 1]);
+  assert.equal(combat.mapObject(crate.id).destroyed, undefined);
+  assert.equal(combat.state.pending?.type === "resolution", false, "the attack is over");
+});
+
+test("Hit Object: with a gun they shoot any object in sight (drawing it first) and it uses a round", () => {
+  const { combat } = arena(() => 0.99, { gun: true });
+  const crate = combat.placeMapObject("crate", { col: 6, row: 3 });
+  combat.begin();
+  const opt = combat.availableActions("john").find((a) => a.id === "hit-object");
+  assert.deepEqual(opt.targets, [crate.id]);
+  assert.equal(opt.mode, "gun");
+  const g = combat.guns(combat.unit("john"))[0];
+  const before = g.mag;
+  hitObject(combat, crate.id, [6, 6]);
+  assert.equal(combat.guns(combat.unit("john"))[0].mag, before - 1);
+  assert.ok(combat.state.log.some((l) => /hits the Crate for \d+/.test(l.text)), "the shot hits (an UltraLight Pistol does about 8: not enough for the Crate's 10)");
 });
