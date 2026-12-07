@@ -5627,3 +5627,14 @@ Jason: "map objects placeable while adding walls. super simple interface"; appro
   Triangles take it. A gun uses its round. The GM's Hit bar stays for anything else.
 - Cameras sweep with ATB time (Jason: "make sure cameras rotate with atb time as well"): the fight clock, so they
   hold still in setup and while paused and move faster at a faster clock speed.
+
+## 2026-12-07: What's left, and the lore video handoff
+- Jason: "i only have two more things to add besides tweeking numbers. Tiktok lore videos, and an easter egg title
+  song." The easter egg title song's setup is still to come.
+- The lore video handoff is saved word for word in
+  `../03 Other Resources/Lore Videos/Vector Lore Video Series Handoff r12072026.txt`. It replaces the video sections
+  of the older `Vector_Handoff_Lore_Videos_Marketing_Awards.txt`. The key points:
+  - 16 to 19 episodes, narrated from 2081, in the app's terminal look.
+  - There is a timeline strip at the top of each video.
+  - The first animation test is episode 12, the map shift.
+  - Its open questions are in section 6.
