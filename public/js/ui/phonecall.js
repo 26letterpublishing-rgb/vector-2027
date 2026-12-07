@@ -17,6 +17,9 @@ export const CALL_RULES = { callSeconds: 6 };
 const STYLE = `
 .ge-call{position:fixed;inset:0;z-index:2200;touch-action:none;cursor:default;overscroll-behavior:none}
 .ge-call canvas{position:absolute;inset:0;width:100%;height:100%}
+.ge-call-btn{position:absolute;z-index:1;margin:0;padding:0;border:0;border-radius:40%;background:transparent;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-appearance:none;appearance:none}
+.ge-call-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .ge-call-white{position:fixed;inset:0;z-index:2210;background:#fff;pointer-events:none;opacity:0;transition:opacity .35s ease-out}
 .ge-call.fade{transition:opacity 1.3s ease-in;opacity:0}`;
 let styled = false;
@@ -138,26 +141,37 @@ export async function showIncomingCall({ noFlash = false, callSeconds = CALL_RUL
     const t0 = performance.now();
     try { navigator.vibrate?.([1000, 250, 1000, 1500, 1000, 250, 1000, 1500, 1000, 250, 1000]); } catch { /* no vibration */ }
     const ringFrame = (now) => {
-      const k = ((now - t0) / 1000) % 3.75, buzzing = k < 1 || (k > 1.25 && k < 2.25);
+      // Jason: "remove the shaking". The picture holds still; only Accept's green ring pulses.
       g.fillStyle = "#000"; g.fillRect(0, 0, box.W, box.H);
-      const dx = buzzing ? rand(-2, 2) : 0, dy = buzzing ? rand(-1.5, 1.5) : 0;
-      g.drawImage(img, box.x + dx, box.y + dy, IMG_W * box.s, IMG_H * box.s);
+      g.drawImage(img, box.x, box.y, IMG_W * box.s, IMG_H * box.s);
       const a = px(ACCEPT), p = ((now - t0) / 1100) % 1;
       g.save(); g.strokeStyle = `rgba(60,255,60,${0.55 * (1 - p)})`; g.lineWidth = 3;
-      g.beginPath(); g.arc(a.x + dx, a.y + dy, a.r * (1 + p * 0.45), 0, Math.PI * 2); g.stroke(); g.restore();
+      g.beginPath(); g.arc(a.x, a.y, a.r * (1 + p * 0.45), 0, Math.PI * 2); g.stroke(); g.restore();
       raf = requestAnimationFrame(ringFrame);
     };
     raf = requestAnimationFrame(ringFrame);
+    // Jason: "pressing the buttons didn't work". Decline and Accept are real buttons laid over the picture's
+    // (each covers its circle and its word), answering to the first of touch, pointer or click.
+    const buttons = [["decline", DECLINE, "Decline"], ["accept", ACCEPT, "Accept"]].map(([key, p, label]) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "ge-call-btn"; b.setAttribute("aria-label", label); b.dataset.call = key;
+      b.place = () => { const q = px(p); Object.assign(b.style, { left: `${q.x - q.r * 1.3}px`, top: `${q.y - q.r * 1.3}px`, width: `${q.r * 2.6}px`, height: `${q.r * 3.4}px` }); };
+      b.place(); layer.append(b); return b;
+    });
+    const placeAll = () => buttons.forEach((b) => b.place());
+    removeEventListener("resize", onResize);
+    onResize = () => { fit(); placeAll(); }; addEventListener("resize", onResize);
     const choice = await new Promise((resolve) => {
-      const hit = (ev, p) => { const q = px(p); const dx = ev.clientX - q.x, dy = ev.clientY - q.y; return dx * dx + dy * dy <= (q.r * 1.35) ** 2 || (Math.abs(dx) < q.r * 1.3 && dy > 0 && dy < q.r * 2.2); };
-      const tap = (ev) => {
+      let done = false;
+      const pick = (ev) => {
         ev.preventDefault(); ev.stopPropagation();
-        const c = hit(ev, ACCEPT) ? "accept" : hit(ev, DECLINE) ? "decline" : null;
-        if (c) { layer.removeEventListener("pointerdown", tap); resolve(c); }
+        if (done) return;
+        done = true; resolve(ev.currentTarget.dataset.call);
       };
-      layer.addEventListener("pointerdown", tap);
+      for (const b of buttons) for (const type of ["touchend", "pointerup", "click"]) b.addEventListener(type, pick);
+      // Taps anywhere else do nothing (and don't reach Vector).
       layer.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); });
     });
+    buttons.forEach((b) => b.remove());
     cancelAnimationFrame(raf);
     stopRing();
     try { navigator.vibrate?.(0); } catch { /* no vibration */ }
@@ -223,7 +237,6 @@ export async function showIncomingCall({ noFlash = false, callSeconds = CALL_RUL
         }
         if (Math.random() < 0.25 * (1 - k)) { g.fillStyle = `rgba(${Math.random() < 0.5 ? "255,0,60" : "0,255,120"},.25)`; g.fillRect(0, rand(0, box.H), box.W, rand(10, 120)); }
         layer.style.filter = !noFlash && Math.random() < 0.35 ? `invert(1) hue-rotate(${Math.floor(rand(0, 360))}deg)` : Math.random() < 0.3 ? `hue-rotate(${Math.floor(rand(0, 360))}deg) saturate(3)` : "";
-        layer.style.transform = `translate(${rand(-1, 1) * 14 * (1 - k)}px, ${rand(-1, 1) * 10 * (1 - k)}px) scale(${1 + rand(-0.03, 0.05) * (1 - k)})`;
         if (k < 1) raf = requestAnimationFrame(frame); else done();
       };
       raf = requestAnimationFrame(frame);
