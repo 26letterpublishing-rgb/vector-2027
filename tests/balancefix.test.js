@@ -51,10 +51,10 @@ test("Superior Reverence: once per session", () => {
   assert.equal(c.reverence, 3, "a new session, a new one");
 });
 
-test("Rocket Launcher: 10d12 (Homing 8d12); range and speed unchanged", () => {
+test("Rocket Launcher: 10d12 (Homing 9d12); range and speed unchanged", () => {
   const w = WEAPONS["rocket-launcher"];
   assert.equal(w.damageDice.length, 10);
-  assert.equal(WEAPONS["homing-launcher"].damageDice.length, 8);
+  assert.equal(WEAPONS["homing-launcher"].damageDice.length, 9);
   assert.equal(w.range, 5);
   assert.equal(w.phases.preparation.base + w.phases.execution.base + w.phases.recovery.base, 23);
   assert.equal(catalogItem("rocket-launcher").price, 5000);

@@ -782,8 +782,8 @@ export const WEAPONS = {
   }),
   "homing-launcher": {
     id: "homing-launcher", name: "Homing Launcher", type: "Rocket Launcher", strange: true, kind: "gun", carry: "back", hands: 2, oneHandMod: 0, twoHandBonus: 0,
-    // 4d12 → 8d12 with the Rocket Launcher's buff* (Jason, 2026-12-07), so it stays the accurate, lighter-hitting one.
-    toHit: 0, range: 5, aimBonus: 1, damageDice: [12, 12, 12, 12, 12, 12, 12, 12], damageAttribute: "PER", ammo: "RKT", magazine: 1,
+    // 4d12 → 9d12: the Rocket Launcher's +5 dice (Jason, 2026-12-07: "9d12"). Still the accurate, lighter-hitting one.
+    toHit: 0, range: 5, aimBonus: 1, damageDice: [12, 12, 12, 12, 12, 12, 12, 12, 12], damageAttribute: "PER", ammo: "RKT", magazine: 1,
     splash: { shares: [1, 0.75, 0.5, 0.25] }, lockOn: { dodge: -4, speed: 0.5 }, skill: "Ordnance", phases: PISTOL_PHASES(12, 3, 5, "Ordnance"),
     special: "Lock-On: tap a hex with a person on it. They may Dodge at −4; if not, the rocket follows them and explodes on them. It flies at half speed.",
   },

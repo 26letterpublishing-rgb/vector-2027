@@ -5738,8 +5738,8 @@ launcher. everything else can remain unchanged."
 - Grey: *INT, PER, REA and WIL dice now cost 2 XP less (was 1): a new d4 2 XP, growing one 4/6/8. The half Core
   Threshold stays, matching the panel's "slightly more vulnerable to damage".
 - Rocket Launcher: Jason, "the rocket launcher can just get more damage dice": *5d12 → 10d12. Range, speed and price
-  (5,000) as before. *The Homing Launcher (it had the same problem; I asked, no answer) 4d12 → 8d12, so it stays the
-  accurate, lighter-hitting one.
+  (5,000) as before. The Homing Launcher (it had the same problem) gets the same +5 dice: 4d12 → 9d12 (Jason: "9d12").
+  It stays the accurate, lighter-hitting one.
 - Jason confirmed Superior Reverence once per session.
 - Unchanged, as asked: Human 20 XP, Cyborg Ninja's 3 Cybernetics, Ghostwalker, Kill Window, the Tier 1 shotguns and
   Bullwhip, Coin Flip on the phone, drone swarms, the 1-mark minimum per hit.
