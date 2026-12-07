@@ -17,7 +17,9 @@ export const GIB = "ΛΣΞΨΩ#%&@$/\\|<>{}[]=+*~^01:;ЖЯҜΘ¤§";
 export const gib = () => GIB[Math.floor(Math.random() * GIB.length)];
 
 // ---------------------------------------------------------------- sound ---
-let humOn = false, alertTimer = null;
+let humOn = false, alertTimer = null, alertsMuted = false;
+// The title song easter egg (ui/titlesong.js) takes over the background alerts while it plays.
+export function muteAlerts(on) { alertsMuted = Boolean(on); }
 const ready = () => sound.ready() && sound.master;
 function tone(t, f, dur, { type = "square", peak = 0.04, to = null, dest = null } = {}) {
   const ctx = sound.ctx, o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t);
@@ -107,7 +109,7 @@ export function startAmbience() {
   hum.gain.setValueAtTime(0, ctx.currentTime); hum.gain.linearRampToValueAtTime(0.6, ctx.currentTime + 4);
   const ALERTS = [[[1568, 0.05], [1318, 0.05]], [[988, 0.04], [988, 0.04], [1480, 0.08]], [[2093, 0.03], [0, 0.05], [2093, 0.03]], [[784, 0.06], [1175, 0.1]], [[1760, 0.02], [1568, 0.02], [1397, 0.02], [1318, 0.05]]];
   const next = () => {
-    if (ready() && document.body.classList.contains("term") && !document.body.classList.contains("hush") && !document.querySelector("[data-term-quiet]")) {
+    if (!alertsMuted && ready() && document.body.classList.contains("term") && !document.body.classList.contains("hush") && !document.querySelector("[data-term-quiet]")) {
       const pat = ALERTS[Math.floor(Math.random() * ALERTS.length)];
       let t = sound.ctx.currentTime + 0.02;
       for (const [f, d] of pat) { if (f) tone(t, f, d, { peak: 0.05 }); t += d + 0.03; }
@@ -266,15 +268,16 @@ const LETTERS = {
 };
 const WORD = [..."VECTOR"];
 const W = WORD.reduce((n, L) => n + LETTERS[L][0].length, 0) + WORD.length - 1, H = 5;
-export function logoCanvas() {
+// onDone: called once every cell has locked in (the title song easter egg counts from there).
+export function logoCanvas(onDone = null) {
   const cv = document.createElement("canvas"); cv.className = "term-logo"; cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "Vector");
   const dpr = Math.min(2, window.devicePixelRatio || 1), px = Math.min(window.innerWidth * 0.84, 500);
   cv.width = Math.round(px * dpr); cv.height = Math.round((px * H) / W * dpr);
   cv.style.height = `${(px * H) / W}px`;
-  buildLogo(cv);
+  buildLogo(cv, onDone);
   return cv;
 }
-function buildLogo(cv) {
+function buildLogo(cv, onDone) {
   const cells = [];
   let x0 = 0;
   WORD.forEach((L) => {
@@ -282,7 +285,7 @@ function buildLogo(cv) {
     LETTERS[L].forEach((row, y) => [...row].forEach((ch, x) => cells.push(logoCell(x0 + x, y, ch !== ".", start))));
     x0 += LETTERS[L][0].length + 1;
   });
-  formCells(cv, W, cells);
+  formCells(cv, W, cells, { done: onDone });
 }
 const logoCell = (x, y, on, start, fin = "#") => {
   const tGib = start + rand(0, 350);

@@ -5743,3 +5743,18 @@ launcher. everything else can remain unchanged."
 - Jason confirmed Superior Reverence once per session.
 - Unchanged, as asked: Human 20 XP, Cyborg Ninja's 3 Cybernetics, Ghostwalker, Kill Window, the Tier 1 shotguns and
   Bullwhip, Coin Flip on the phone, drone swarms, the 1-mark minimum per hit.
+
+## 2026-12-07: Easter egg title song, part 1: the blips play the tune (preview: public/titlesong-preview.html; not built in yet)
+Jason sent "Half-Time Pulse" (Suno, 3:25; saved as public/assets/music/half-time-pulse.m4a): "this is the beginning of
+the easter egg title song. I want the background blips to start to play the tune using blips after about 30 seconds
+after the logo finished appearing."
+- Measured from the recording: 144 BPM felt in half time, D minor (harmonic: C# and G#), a one-bar Dm / A7-over-C#
+  vamp. The hook, heard 8+ times (0:03, 0:18, 1:23, 1:30, 1:51...), in eighth notes:
+  Dm: D5 (4), A4 (4) | A7: A4, G#4 (5), B4 (2) | Dm: B4, A#4, A4, A#4, A4 (4) | A7: A4, G#4 (7).
+  *My transcription from the mixed recording (no stems); the preview's A/B button plays the real bars to compare.
+- 30 s after the VECTOR logo locks in, the background alerts stop being random: each alert is the next bar of the
+  hook, squeezed into an alert, at the alerts' usual random gaps (3.5-6.5 s*). The random alerts pause meanwhile.
+- *After all four, the blips lock into 144 BPM and loop the hook: a blip per note, held notes pulse in soft
+  eighths ("Half-Time Pulse"), and quiet low triangle blips play the bass (D2 / C#2) on beats 1 and 3.
+- It stops, and the normal alerts come back, when the title screen goes away.
+- Code: ui/titlesong.js; terminal.js gained `logoCanvas(onDone)` and `muteAlerts()` (no change to current behaviour).
