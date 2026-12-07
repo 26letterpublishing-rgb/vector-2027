@@ -10,6 +10,7 @@ import { autoRollOn, rollWindowHasChoice } from "../ui/autoroll.js";
 import { escapeHtml } from "../ui/history.js";
 import { closePrompt, isPromptOpen, openPrompt, promptKey } from "../ui/rollprompt.js";
 import { PHASE_NAMES } from "./actionwindows.js";
+import { openDroneToHitPrompt, openDroneDamagePrompt } from "./drones.js"; // Drone Shepherd (fight/drones.js)
 import { $, app, board, combat, controls, guest, map, maybeStartRoll, pendingKey, roller } from "../main.js";
 // "keep 2" only once a pool has 3 or more dice: players don't learn it until it matters (Jason, 2026-12-04)
 const keep2 = (dice) => (dice.length >= 3 ? " · keep 2" : "");
@@ -88,6 +89,7 @@ export function usePhysicalDice(p, rollStep) {
 }
 
 export function openToHitPrompt(p) {
+  if (p.droneTarget) return openDroneToHitPrompt(p); // Drone Shepherd: Shoot Drone
   const attacker = combat.unit(p.attackerId);
   const target = combat.unit(p.targetId);
   const A = attacker.character;
@@ -156,6 +158,7 @@ export function openToHitPrompt(p) {
 }
 
 export function openDamagePrompt(p) {
+  if (p.profile?.drone) return openDroneDamagePrompt(p); // Drone Shepherd: Swarm Strike, Kamikaze
   const attacker = combat.unit(p.attackerId);
   const target = combat.unit(p.targetId);
   const A = attacker.character;

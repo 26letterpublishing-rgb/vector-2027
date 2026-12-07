@@ -33,6 +33,7 @@ import { BM_RULES, bmItem, bmPool, bmReached, giveYomi, placeBmOrder, bmOrder, s
 import { useItem, undoUse, rechargeItems, COUPON_DISCOUNT } from "../engine/itemuse.js";
 import { skillFamily } from "../engine/creation.js";
 import { REST_RULES, canRest, restText, applyRest, restSummary } from "../engine/rest.js";
+import { awardDrone, repairDrones } from "../engine/drones.js"; // Drone Shepherd
 
 // Requests a player can send to the GM's inbox (approve / deny). Each action:
 // { label, approve(host, playerId, request) → text sent back to the player }.
@@ -434,8 +435,10 @@ export class LobbyHost {
     for (const [pid, c] of Object.entries(this.characters)) {
       const got = applyRest(c, hours);
       rechargeItems(c);
-      lines.push(`${c.name}: ${restSummary(got)}`);
-      this.send({ type: "message", from: "gm", text: `You rested ${hours} hour${hours === 1 ? "" : "s"}: ${restSummary(got)}.` }, pid);
+      const fixed = repairDrones(c); // Drone Shepherd: destroyed Drones are repaired at the next rest
+      const said = `${restSummary(got)}${fixed ? `; ${fixed} Drone${fixed === 1 ? "" : "s"} repaired` : ""}`;
+      lines.push(`${c.name}: ${said}`);
+      this.send({ type: "message", from: "gm", text: `You rested ${hours} hour${hours === 1 ? "" : "s"}: ${said}.` }, pid);
     }
     for (const e of this.inbox) if (e.request?.action === "rest" && e.request.status === "pending") { e.request.status = "approved"; e.unread = false; }
     this.save();
@@ -763,6 +766,7 @@ export class LobbyHost {
     for (const c of Object.values(this.characters)) {
       // The first Milestone unlocks Hold (its unlock card shows on the phone).
       if (c.holdLocked) { delete c.holdLocked; c.holdUnlockedAt = n; }
+      awardDrone(c, n); // Drone Shepherd: +1 Drone every 5th Milestone, on top of the choice (engine/drones.js)
       // Not offered twice: Abilities waiting in an earlier, unanswered milestone stay out.
       // (Left out of the draw, but not counted as owned: an Ability that
       // needs one of them, like Quick Aim II, can't be offered yet.)
