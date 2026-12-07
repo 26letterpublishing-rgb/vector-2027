@@ -5158,3 +5158,21 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
 - The 6 Classes: Drone Shepherd, Ghostwalker, Signal Hunter, Cyborg Ninja, Chaos Engineer, Black Courier.
 - *Old Overlay Tactician characters become Drone Shepherds (RENAMED_CLASSES).
 - Left to design: Signal Hunter and Cyborg Ninja.
+
+## 2026-12-06: Cyborg Ninja design (Jason)
+- Jason: "the Cyborg Ninja starts with 3 Cybernetic implants they get to choose immediately after confirmation of
+  their class. They can choose any except for Ghost Eyes. They get minimal new abilities, such as hidden compartments
+  for guns, heat vision, and natural Square armor."
+- Square armor = Shell (□) armor.
+- The 3 picks: any of the other 7 (Arm, Plating, Reflex Wiring, Hydraulic Legs, Synthetic Lungs, Pain Editor,
+  Targeting Eye). *Both arms are allowed (Jason skipped the question); they use 2 of the 3 picks.
+- Jason: "when Cybernetics are picked from the player cannot see the price in Yomi."
+- Hidden Holsters (Class Ability). Jason: "holsters are in legs or arms. This ability would get 8 balls immediately
+  if the player had cyborg legs or arms." *So: 8 balls as soon as the Ninja has a Cybernetic Arm or Hydraulic Legs;
+  the holsters sit in that limb, and searches and looting can't find the guns in them.
+- Heat Vision (Class Ability). Jason: "requires targeting eyes. 8 balls. smoke doesn't affect them, and a +2 to hit
+  with firearms." *Also sees body heat through darkness and thin walls (roleplay).
+- Natural Square Armor (Class Ability). Jason: "5 shell armor that matches Stability threshold." *So: 5 Shells,
+  each with the character's Stability Threshold (so it grows with them), after any worn armor; they mend after
+  each fight; no prerequisite.
+- Nothing built yet: a preview of the pick screen comes first.

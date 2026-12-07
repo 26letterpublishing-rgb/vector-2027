@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b100e" />
+  <title>VECTOR · Cyborg Ninja preview</title>
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/menu.css" />
+  <link rel="stylesheet" href="css/terminal.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
+  <style>
+    /* Preview only: the Cybernetics step (Jason, 2026-12-06). */
+    .cy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+    .cy-grid .choice { position: relative; }
+    .cy-grid .choice:disabled { opacity: .35; cursor: not-allowed; }
+    .cy-tag { position: absolute; top: 6px; right: 8px; font-size: .5rem; color: #ff3fa4; }
+    .cy-done { display: grid; gap: 10px; text-align: left; }
+    .cy-done li { margin: 6px 0; }
+    .cy-note { font-size: .5rem; line-height: 1.8; opacity: .7; margin-top: 18px; }
+  </style>
+</head>
+<body class="menu-page term">
+  <main class="menu" id="menu" aria-live="polite"></main>
+  <script type="module">
+    import { sound } from "./js/ui/sound.js";
+    import { CLASSES, CLASS_TEXT } from "./js/engine/creation.js";
+
+    // The 7 a Cyborg Ninja may pick (everything but Ghost Eyes). Effects as the Black Market words them; no prices.
+    const CYBER = [
+      ["cyber-arm", "Cybernetic Arm", "One arm. Amp on every attack that uses Strength and doesn't fire a bullet: ×1, +0.1 for each of your Milestones."],
+      ["cyber-arm-2", "Second Cybernetic Arm", "A second arm to go with the first: the Amp becomes ×1, +0.15 for each of your Milestones."],
+      ["subdermal-plating", "Subdermal Plating", "+1 Threshold for every 2 of your Milestones."],
+      ["reflex-wiring", "Reflex Wiring", "Your Decision meter fills twice as fast."],
+      ["hydraulic-legs", "Hydraulic Legs", "You move twice as fast."],
+      ["synthetic-lungs", "Synthetic Lungs", "+2 Max Exertion."],
+      ["pain-editor", "Pain Editor", "Lost Core no longer lowers your To-Hit or Dodge."],
+      ["targeting-eye", "Targeting Eye", "Each shot at the same enemy gets +1 To-Hit more than the last, up to +8, for the rest of the fight."],
+    ];
+    const PICKS = 3;
+    const STEPS = ["Race", "Your Story", "Class", "Cybernetics", "Network ID", "Color", "Icon"];
+    const w = { step: 2, className: "Cyborg Ninja", picks: [] };
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const $menu = document.getElementById("menu");
+
+    function blocked(id) {
+      if (w.picks.includes(id)) return false;
+      if (w.picks.length >= PICKS) return true;
+      if (id === "cyber-arm-2") return !w.picks.includes("cyber-arm");
+      return false;
+    }
+    function toggle(id) {
+      if (w.picks.includes(id)) {
+        w.picks = w.picks.filter((p) => p !== id && !(id === "cyber-arm" && p === "cyber-arm-2"));
+      } else if (!blocked(id)) w.picks.push(id);
+    }
+
+    function render() {
+      const dots = STEPS.map((s, i) => `<span class="${i === w.step ? "on" : i < w.step ? "done" : ""}">${s}</span>`).join("");
+      let body, next;
+      if (w.step === 2) {
+        body = `<h1>So now you've decided to become a professional…</h1>
+          <p class="fine">Your Class adds its own Abilities to the ones you may be offered after you receive an award.</p>
+          <div class="choice-grid">${CLASSES.map((c) => `<button type="button" class="choice ${w.className === c ? "on" : ""}" data-class="${esc(c)}">${esc(c)}<small class="choice-sub">${esc(CLASS_TEXT[c] || "")}</small></button>`).join("")}</div>`;
+        next = `<button class="menu-btn primary" data-wiz="next" type="button" ${w.className ? "" : "disabled"}>Next</button>`;
+      } else if (w.step === 3) {
+        const left = PICKS - w.picks.length;
+        const count = `<span class="skill-count" aria-live="polite">${w.picks.length}/${PICKS}</span>${left ? "" : `<button class="menu-btn primary skill-next" data-wiz="next" type="button">Next</button>`}`;
+        body = `<div class="skill-head"><h1>Choose ${PICKS} Cybernetics</h1>${count}</div>
+          <p class="fine">Part machine. These are built into you, and they're yours for good.</p>
+          <div class="cy-grid">${CYBER.map(([id, name, text]) => `<button type="button" class="choice ${w.picks.includes(id) ? "on" : ""}" data-cy="${id}" ${blocked(id) ? "disabled" : ""}>${esc(name)}<small class="choice-sub">${esc(text)}</small></button>`).join("")}</div>`;
+        next = `<button class="menu-btn primary" data-wiz="next" type="button" ${left ? "disabled" : ""}>Next</button>`;
+      } else {
+        const names = w.picks.map((id) => CYBER.find((c) => c[0] === id)[1]);
+        body = `<h1>Installed</h1><div class="cy-done"><ul>${names.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></div>
+          <p class="cy-note">Preview ends here. In the game the next step is your Network ID.</p>`;
+        next = `<button class="menu-btn primary" data-wiz="restart" type="button">Start over</button>`;
+      }
+      const back = w.step > 2 && w.step < 4 ? `<button class="menu-btn" data-wiz="back" type="button">Back</button>` : w.step === 4 ? `<button class="menu-btn" data-wiz="back" type="button">Back</button>` : "";
+      $menu.innerHTML = `<section class="panel-screen narrow fade-in"><div class="kicker">preview · Cyborg Ninja</div>
+        <div class="steps">${dots}</div><div class="wizard-body fade-in">${body}</div><div class="menu-msg"></div>
+        <div class="wizard-nav">${back}${next}</div></section>`;
+    }
+
+    $menu.addEventListener("click", (ev) => {
+      const b = ev.target.closest("button"); if (!b || b.disabled) return;
+      if (b.dataset.class) { sound.answerPick?.(); w.className = b.dataset.class; }
+      else if (b.dataset.cy) { sound.answerPick?.(); toggle(b.dataset.cy); }
+      else if (b.dataset.wiz === "next") {
+        // Only a Cyborg Ninja gets the Cybernetics step; other Classes skip past it.
+        if (w.step === 2 && w.className !== "Cyborg Ninja") { alert("Other Classes skip straight to Network ID. Pick Cyborg Ninja to see the new step."); return; }
+        w.step += 1;
+      } else if (b.dataset.wiz === "back") w.step -= 1;
+      else if (b.dataset.wiz === "restart") { w.step = 2; w.picks = []; }
+      render();
+    });
+    render();
+  </script>
+</body>
+</html>
