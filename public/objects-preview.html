@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b100e" />
+  <title>VECTOR · Map objects preview</title>
+  <link rel="stylesheet" href="css/app.css" />
+  <style>
+    body { padding: 0 0 24px; }
+    .op-head { padding: 14px 14px 6px; text-align: center; }
+    .op-head h1 { margin: 0; font-size: 20px; letter-spacing: .45em; color: var(--green-3); text-shadow: 0 0 12px rgba(74, 222, 128, .45); }
+    .op-head p { margin: 6px auto 0; max-width: 720px; color: var(--muted); }
+    .op-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; max-width: 1180px; margin: 0 auto; padding: 0 10px; }
+    @media (min-width: 900px) { .op-wrap { grid-template-columns: minmax(0, 1.35fr) minmax(330px, 1fr); align-items: start; } .op-map { position: sticky; top: 10px; } }
+    @media (max-width: 899px) { .op-map { position: sticky; top: 0; z-index: 5; background: var(--bg); padding-top: 4px; } }
+    .op-map .map-zone { border: 1px solid var(--border); border-radius: 12px; background: #07100b; overflow: hidden; }
+    .op-status { min-height: 1.4em; margin: 6px 2px 0; color: var(--green-3); font-size: 12px; text-align: center; }
+    .op-panel { display: flex; flex-direction: column; gap: 10px; }
+    .op-card { border: 1px solid var(--border); border-radius: 12px; background: var(--panel); padding: 10px 12px; }
+    .op-card h2 { margin: 0 0 8px; font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: var(--green-2); }
+    .op-card .sub { color: var(--muted); }
+    .terrain-tools > .sub { font-size: 12px; }
+    .arena-opt { min-height: 40px; }
+    .arena-opt.obj { flex-direction: row; align-items: center; gap: 7px; }
+    .arena-opt.obj img { width: 28px; height: 28px; object-fit: contain; image-rendering: pixelated; }
+    .arena-opt.obj span { display: flex; flex-direction: column; align-items: flex-start; }
+    .arena-opt.on.objtool { border-color: var(--magenta); box-shadow: 0 0 8px rgba(255, 63, 164, .45); }
+    .tri-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 8px; }
+    .tri { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px 2px 3px; border-radius: 999px; border: 1px solid #5a3a14; background: #1a120a; color: #ffd6a0; font-size: 12px; }
+    .tri.lost { border-color: #2a3a30; background: #0b1210; color: #55665b; text-decoration: line-through; }
+    .dmg-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .dmg-row button, .op-btn { padding: 8px 13px; border-radius: 8px; border: 1px solid var(--border); background: #0b1610; color: var(--text); font: 13px var(--mono); min-height: 38px; }
+    .dmg-row button:hover, .op-btn:hover { border-color: var(--green); }
+    .dmg-row input { width: 70px; min-height: 38px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border); background: #07100b; color: var(--text); font: 13px var(--mono); }
+    .dmg-row button.hit { border-color: var(--magenta); color: #ffd2ea; background: #24091a; }
+    .dmg-row button:disabled { opacity: .4; }
+    .op-btn.reset { border-color: var(--magenta); color: #ffd2ea; }
+    .fighters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .fcard { display: grid; grid-template-columns: 40px 1fr; gap: 4px 8px; align-items: center; padding: 8px; border-radius: 10px; border: 1px solid var(--border); background: #0b1610; cursor: pointer; }
+    .fcard.placing { border-color: var(--green); box-shadow: 0 0 8px rgba(74, 222, 128, .35); }
+    .fcard .thumb { width: 40px; height: 40px; border-radius: 50%; background-size: 160px 40px; background-repeat: no-repeat; image-rendering: pixelated; }
+    .fcard b { font-size: 12.5px; }
+    .fcard select { grid-column: 1 / -1; background: #07100b; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px; font: 12px var(--mono); }
+    .fcard .taken { grid-column: 1 / -1; color: var(--muted); font-size: 11.5px; }
+    .fcard .taken em { font-style: normal; color: #ffd2ea; }
+    .los { margin-top: 8px; font-size: 12px; color: var(--muted); }
+    .los b.clear { color: var(--green); } .los b.blocked { color: var(--magenta); }
+    .roll { display: none; margin-top: 8px; padding: 8px; border-radius: 10px; border: 1px solid #8f5a1a; background: #1a120a; }
+    .roll.on { display: block; animation: fadeIn .3s ease-out both; }
+    .roll .title { color: #ffd6a0; font-weight: 700; }
+    .roll .blast + .blast { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #8f5a1a; animation: fadeIn .3s ease-out both; }
+    .dice { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 4px; }
+    .d12 { width: 32px; height: 32px; display: grid; place-items: center; font: 700 13px var(--mono); color: #1a0f04; background: #ffb547;
+      clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); }
+    .d12.top { background: #fff3b0; }
+    .d12.spin { animation: dieSpin .5s steps(5) both; }
+    @keyframes dieSpin { from { transform: rotate(-200deg) scale(.6); opacity: .3; } }
+    .roll .sum { color: #fff3b0; font-weight: 700; }
+    .log { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow: auto; display: flex; flex-direction: column; gap: 3px; }
+    .log li { padding: 4px 6px; border-left: 2px solid var(--border); color: var(--text); font-size: 12px; }
+    .log li.boom { border-left-color: #f97316; color: #ffd6a0; }
+    .log li.tri { border-left-color: #ff9f3a; }
+    .log li.hurt { border-left-color: var(--magenta); }
+    .log li.dim { color: var(--muted); }
+    .row-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+    label.chk { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: 12px; min-height: 32px; }
+    select.rule { background: #07100b; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px; font: 12px var(--mono); max-width: 100%; }
+    /* The objects on the map. */
+    .obj-layer image { image-rendering: pixelated; pointer-events: none; }
+    .obj-layer .obj-shadow { fill: rgba(0, 0, 0, .35); pointer-events: none; }
+    .obj-layer .pip { pointer-events: none; }
+    .obj-layer .pip rect { fill: #3c9a5d; stroke: #07100b; stroke-width: .8; }
+    .obj-layer .pip.l2 rect { fill: #62d887; }
+    .obj-layer .sel { fill: none; stroke: var(--magenta); stroke-width: 2; stroke-dasharray: 5 3; animation: dash .9s linear infinite; pointer-events: none; }
+    .obj-layer .los-line { stroke-width: 1.4; stroke-dasharray: 3 4; fill: none; pointer-events: none; animation: dash 1.2s linear infinite; }
+    .obj-layer .los-line.clear { stroke: var(--green); opacity: .7; }
+    .obj-layer .los-line.blocked { stroke: var(--magenta); opacity: .9; }
+    .obj-layer .shake { animation: objShake .35s linear; }
+    @keyframes objShake { 20% { transform: translate(2px, -1px); } 40% { transform: translate(-2px, 1px); } 60% { transform: translate(1px, 1px); } 80% { transform: translate(-1px, 0); } }
+    .map-zone.quake { animation: quake .45s cubic-bezier(.36,.07,.19,.97) both; }
+    @keyframes quake { 15%, 85% { transform: translate(-2px, 1px); } 30%, 70% { transform: translate(4px, -2px); } 50% { transform: translate(-5px, 3px); } }
+    .fx-callout.dmg .label { fill: #ffd2ea; stroke: #2a0518; font-size: 9px; }
+    .fx-callout.tri .label { fill: #ffb547; }
+    .fx-callout.none .label { fill: #9bb0a2; }
+  </style>
+</head>
+<body>
+  <header class="op-head">
+    <h1>VECTOR</h1>
+    <p>Map objects · set up the arena with walls, terrain and objects, then hit an object to test its △ Triangles. Car: 2 △ at 30, explodes for 3d12. Red Barrel and Propane Tank: 1 △ at 35, explode for 6d12. Tables and chairs are scenery.</p>
+  </header>
+  <main class="op-wrap">
+    <div class="op-map">
+      <section class="map-zone" id="zone"><svg class="map can-drag" id="map" role="img" aria-label="Hex map"></svg></section>
+      <div class="op-status" id="status"></div>
+    </div>
+    <div class="op-panel">
+      <div class="op-card"><h2>Arena tools</h2><div id="tools"></div></div>
+      <div class="op-card"><h2>Hit an object</h2><div id="target"></div>
+        <div class="roll" id="roll"></div></div>
+      <div class="op-card"><h2>Dummy fighters</h2><div class="fighters" id="fighters"></div><div class="los" id="los"></div></div>
+      <div class="op-card"><h2>Test settings</h2>
+        <div class="sub" style="margin-bottom:4px">Blast</div>
+        <select class="rule" id="rule"></select>
+        <div><label class="chk"><input type="checkbox" id="maxDice"> Every die rolls its top face</label></div>
+        <div class="row-btns" style="margin-top:6px"><button type="button" class="op-btn reset" id="reset">Reset</button><button type="button" class="op-btn" id="clearObjs">Clear objects</button></div>
+      </div>
+      <div class="op-card"><h2>Log</h2><ul class="log" id="log"></ul></div>
+    </div>
+  </main>
+  <script type="module" src="js/preview/objectspreview.js"></script>
+</body>
+</html>
