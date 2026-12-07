@@ -1,0 +1,816 @@
+// Ghost Eyes hallucinations in the real player app (Jason, 2026-12-06; inspired by Eternal Darkness).
+// Ported from the approved standalone preview (ghosteyes-preview.html, js/preview/ghosteyes.js).
+// - Only on the Ghost-Eyed player's own device (duel.html?room=CODE). Nothing real changes, except the
+//   time a blue screen costs in a fight. Dead buttons, reversed text and anything that covers the
+//   whole screen or opens the sheet / a shop play only out of combat.
+// - Timing rules (wait by Null, present-only, never stack): engine/hallucinations.js.
+// - True ones show real hidden information and look exactly like the others. What only the GM's
+//   computer knows arrives on this player's character view as `ghost` (LobbyHost.ghostView).
+// - After each one the GM's Inbox gets a quiet line (LobbyGuest.hallucinated).
+// - Explore Features (no room) has a small "play one" control in Settings; real rooms never do.
+// Everything works on the real screens from the outside (DOM patches that re-apply when a screen
+// redraws), so the shared files only needed small hooks.
+import { $, app, combat, guest, lobbyClient, roller, map, board, openSheet, ENCOUNTER, viewUnitId } from "../main.js";
+import { renderSheet, attributeCard, PHYSICAL, MENTAL } from "../fight/sheet.js";
+import { openShop } from "../fight/equipment.js";
+import { showDroneDelivery, cartMartOpen } from "./cartmart.js";
+import { sound } from "./sound.js";
+import { attributeRating, hpThreshold } from "../engine/rules.js";
+import { CONFIG } from "../engine/config.js";
+import { NETWORK_STATS, ELIMINATION } from "../engine/network.js";
+import { hexCenter } from "../engine/hexgrid.js";
+import { bmDealer } from "../engine/blackmarket.js";
+import { hasGhostEyes, isPresent, newGhostClock, tickGhostClock, PresentTimers, pickHallucination, ghostIntel } from "../engine/hallucinations.js";
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const GLYPHS = "▓▒░█▚▞▙▟#%&@$¤§∆∑ΞЖЯ";
+const garble = (n) => Array.from({ length: n }, () => pick([...GLYPHS])).join("");
+const cssStr = (t) => `"${String(t).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\r\n]+/g, " ")}"`;
+
+// ------------------------------------------------------------ who and where ---
+const ROOM = new URLSearchParams(location.search).has("room");
+const explore = () => !ROOM && !ENCOUNTER;
+let previewCharacter = null; // playHallucination({ character }) outside a room
+function me() {
+  if (ROOM) return lobbyClient?.character || null;
+  if (previewCharacter) return previewCharacter;
+  if (explore()) return combat.unit(viewUnitId())?.character || null;
+  return null; // the GM's fight screen: never
+}
+const mySeat = () => (ROOM ? guest?.seat || null : viewUnitId());
+const inFight = () => combat.state.status === "running";
+const joinName = () => lobbyClient?.name || me()?.name || "you";
+function partyNames() {
+  const c = me();
+  if (ROOM) return Object.values(lobbyClient?.characters || {}).filter((x) => x.id !== c?.id).map((x) => x.name);
+  return combat.state.units.filter((u) => u.character.team === "pc" && u.id !== mySeat()).map((u) => u.character.name);
+}
+// The real hidden information on this device: the GM's computer sends it with the character view
+// (kept, so a fight-page update without it doesn't lose it). Explore Features works it out here.
+let intelCache = null;
+function intel() {
+  const c = me();
+  if (!c) return null;
+  if (!ROOM) return ghostIntel({ ...c, cybernetics: { ...(c.cybernetics || {}), "ghost-eye": 1 } }, { honesty: (n) => bmDealer(n)?.honesty || "" });
+  if (c.ghost) intelCache = { id: c.id, ...c.ghost };
+  return intelCache?.id === c.id ? intelCache : null;
+}
+function enemies() {
+  const mine = combat.unit(mySeat());
+  if (!mine) return [];
+  return combat.state.units.filter((u) => u.pos && !u.defeated && combat.isEnemy(mine, u));
+}
+const tokenEl = (id) => document.querySelector(`#map .token[data-unit="${CSS.escape(String(id))}"]`);
+
+// ------------------------------------------------------------ presence ---
+let lastInput = Date.now();
+const present = () => isPresent({ hidden: document.hidden, lastInput, now: Date.now() });
+const timers = new PresentTimers(); // timed ones count down only while the player is here
+const later = (fn, ms) => timers.add(fn, ms);
+
+// "No flashing" (Settings): flashes become fades. Saved on this device like the other settings.
+const NO_FLASH_KEY = "vector.noFlash";
+const noFlashOn = () => { try { return localStorage.getItem(NO_FLASH_KEY) === "1"; } catch { return false; } };
+
+// ------------------------------------------------------------ sound ---
+// Through the app's Effects bus (or Music for the fight whisper), so the player's volumes apply.
+function bus(kind = "fx") { sound.unlock?.(); return sound.ctx && sound[kind] ? sound[kind] : null; }
+function tone(freq, at, len, type = "square", vol = 0.12) {
+  const out = bus(); if (!out) return;
+  const a = sound.ctx, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, a.currentTime + at);
+  g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + at + len);
+  o.connect(g).connect(out); o.start(a.currentTime + at); o.stop(a.currentTime + at + len + 0.05);
+}
+// Whispers: breathy band-passed noise that swells like syllables. Returns stop().
+function whisper(seconds = 30, kind = "fx") {
+  const out = bus(kind); if (!out) return () => {};
+  const a = sound.ctx, buf = a.createBuffer(1, Math.floor(a.sampleRate * seconds), a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = a.createBufferSource(), bp = a.createBiquadFilter(), g = a.createGain();
+  src.buffer = buf; bp.type = "bandpass"; bp.frequency.value = 2400; bp.Q.value = 2.5; g.gain.value = 0;
+  const now = a.currentTime;
+  for (let t = 0; t < seconds; t += 0.18 + Math.random() * 0.25) {
+    g.gain.setValueAtTime(0, now + t);
+    g.gain.linearRampToValueAtTime(0.08 + Math.random() * 0.12, now + t + 0.05);
+    g.gain.linearRampToValueAtTime(0, now + t + 0.16 + Math.random() * 0.1);
+    bp.frequency.setValueAtTime(1500 + Math.random() * 2500, now + t);
+  }
+  src.connect(bp).connect(g).connect(out); src.start();
+  return () => { try { g.gain.cancelScheduledValues(a.currentTime); g.gain.setValueAtTime(0, a.currentTime); src.stop(); } catch { /* already stopped */ } };
+}
+function blips(seconds = 3) { for (let t = 0; t < seconds; t += 0.07) tone(400 + Math.random() * 1600, t, 0.05, "square", 0.06); }
+function gameOverSound() { [[220, 0], [196, 0.35], [174, 0.7], [110, 1.05]].forEach(([f, t]) => { tone(f, t, 0.5, "sawtooth", 0.5); tone(f * 1.5, t, 0.5, "square", 0.3); }); }
+const thud = () => tone(70, 0, 0.4, "sine", 0.5);
+
+// ------------------------------------------------------------ screen helpers ---
+function overlay(cls, html = "") { const d = document.createElement("div"); d.className = `ge-ov ${cls}`; d.innerHTML = html; document.body.append(d); return d; }
+function flash(soft = false) { const f = overlay(`flash ${soft || noFlashOn() ? "soft" : ""}`); later(() => f.remove(), 1500); }
+function popAt(el, text, cls = "") {
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  const d = document.createElement("div");
+  d.className = `ge-pop ${cls}`; d.textContent = text;
+  d.style.left = `${r.left + r.width / 2}px`; d.style.top = `${r.top - 10}px`;
+  document.body.append(d); later(() => d.remove(), 1700);
+}
+function tagAt(el, text) {
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  const d = document.createElement("div");
+  d.className = "ge-tag"; d.textContent = text;
+  d.style.left = `${r.left + r.width / 2}px`; d.style.top = `${r.top - 4}px`;
+  document.body.append(d); later(() => d.remove(), 2900);
+}
+function mask(el, text, center = false) {
+  if (!el) return;
+  el.classList.add("ge-masked"); el.classList.toggle("ge-center", center);
+  el.style.setProperty("--ge-text", cssStr(text));
+}
+function unmask(el) { if (!el) return; el.classList.remove("ge-masked", "ge-center"); el.style.removeProperty("--ge-text"); }
+
+// Patches that must survive a screen redrawing itself: re-applied after every change to the page.
+// Each one is idempotent (it checks before it changes anything).
+const ensures = new Map();
+let observer = null, queued = false;
+function runEnsures() {
+  queued = false;
+  if (!ensures.size) { observer?.disconnect(); return; }
+  observer?.disconnect();
+  for (const fn of [...ensures.values()]) { try { fn(); } catch (e) { console.warn("hallucination", e); } }
+  observer ||= new MutationObserver(() => { if (!queued) { queued = true; queueMicrotask(runEnsures); } });
+  observer.observe(document.body, { childList: true, subtree: true });
+}
+function ensure(key, fn) { ensures.set(key, fn); runEnsures(); }
+function unensure(key) { ensures.delete(key); }
+
+// The sheet: open it on a tab (out of fights only), and put it back as it really is.
+const sheetOpen = (tab) => $("cabinet").classList.contains("open") && (app.sheetTab || "attributes") === tab;
+function showTab(tab) { if (!sheetOpen(tab)) openSheet(tab); }
+function restoreSheet() { if ($("cabinet").classList.contains("open")) renderSheet(); }
+const sheetBody = () => $("sheetBody");
+
+// ------------------------------------------------------------ taps ---
+// Hallucinations listen for "the next tap". consume: that tap does nothing else.
+let hooks = [];
+let scrollHooks = [];
+const onNextTap = (fn, consume = false) => hooks.push({ fn, consume });
+const onScroll = (fn) => scrollHooks.push(fn);
+let deadTaps = null; // #4: buttons stop working
+function installInput() {
+  window.addEventListener("click", (ev) => {
+    if (deadTaps) { ev.stopPropagation(); ev.preventDefault(); deadTaps(); return; }
+    if (!hooks.length) return;
+    const list = hooks; hooks = [];
+    let consume = false;
+    for (const h of list) { try { h.fn(ev); } catch (e) { console.warn("hallucination", e); } consume ||= h.consume; }
+    if (consume) { ev.stopPropagation(); ev.preventDefault(); }
+  }, true);
+  const scrolled = () => { if (!scrollHooks.length) return; const list = scrollHooks; scrollHooks = []; list.forEach((f) => f()); };
+  window.addEventListener("scroll", scrolled, { capture: true, passive: true });
+  window.addEventListener("wheel", scrolled, { capture: true, passive: true });
+  window.addEventListener("touchmove", scrolled, { capture: true, passive: true });
+  // Present: touched, typed or scrolled in the last 2 minutes (and the page is showing).
+  for (const e of ["pointerdown", "keydown", "wheel", "touchstart", "scroll"]) window.addEventListener(e, () => { lastInput = Date.now(); }, { capture: true, passive: true });
+}
+
+// ------------------------------------------------------------ the fight ---
+const armed = { bsod: false, pathetic: false, huge: null, crits: false, sawRoll: false };
+function bsod() {
+  let taps = 0;
+  const ov = overlay("bsod", `<h1>FATAL ERROR</h1><p>A fatal exception 0E has occurred at 0028:C0011E36.</p><p>The current application will be terminated.</p><p>* Press any key to continue _</p><p style="opacity:.6;margin-top:40px" data-left>5</p>`);
+  ov.addEventListener("click", () => { taps += 1; ov.querySelector("[data-left]").textContent = String(5 - taps); if (taps >= 5) ov.remove(); });
+}
+// The damage show's number reads `text` (the real damage is still applied and logged).
+function overrideDamage(text, after = () => {}) {
+  const until = performance.now() + 9000;
+  let seen = false;
+  const step = () => {
+    const el = document.querySelector(".dmg-layer.dmg-front .dmg-num");
+    if (el) { seen = true; if (el.textContent !== text) { el.textContent = text; el.dataset.text = text; } }
+    if ((seen && !el) || performance.now() > until) { after(); return; }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function onCombatEvent(e) {
+  if (e.type !== "damage") return;
+  const mine = mySeat();
+  if (!mine) return;
+  if (armed.pathetic && e.attackerId === mine && e.targetId !== mine) {
+    armed.pathetic = false;
+    overrideDamage("1", () => popAt(tokenEl(e.targetId), "Pathetic!", "huge"));
+  } else if (armed.huge && e.targetId === mine && e.attackerId !== mine) {
+    const n = armed.huge.text; armed.huge = null;
+    overrideDamage(n, () => { thud(); flash(true); });
+  }
+}
+async function critStorm() {
+  const ov = overlay("crits");
+  for (let i = 0; i < 5; i++) {
+    const d = document.createElement("div");
+    d.className = "cf"; d.textContent = "CRITICAL FAIL";
+    d.style.left = `${5 + Math.random() * Math.max(10, innerWidth - 330)}px`; d.style.top = `${innerHeight * 0.25 + Math.random() * innerHeight * 0.45}px`;
+    ov.append(d); thud();
+    await wait(170);
+  }
+  await wait(1200);
+  flash(); ov.remove();
+}
+
+// ------------------------------------------------------------ sheet patches ---
+// One Stats / Abilities / Network / Equipment patch at a time per key; `tab` is where it shows.
+function sheetPatch(key, tab, fn) {
+  ensure(key, () => {
+    const body = sheetBody();
+    const root = body?.firstElementChild;
+    if (!sheetOpen(tab) || !root || root.hasAttribute(`data-ge-${key}`)) return;
+    fn(body);
+    root.setAttribute(`data-ge-${key}`, "");
+  });
+}
+function endSheetPatch(key) { unensure(key); restoreSheet(); }
+function textNodes(root) {
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement?.closest("script, style, textarea, input, .ge-ov, .ge-ad") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+  const out = [];
+  while (walk.nextNode()) out.push(walk.currentNode);
+  return out;
+}
+// A line for the Equipment tab, next to the Black Market (the true Black Market ones).
+function bmLine(body, html) {
+  const at = body.querySelector("[data-blackmarket]") || body.querySelector(".yomi-line");
+  const line = document.createElement("div");
+  line.className = "ge-line"; line.innerHTML = html;
+  if (at) at.before(line); else body.firstElementChild.append(line);
+}
+
+// ------------------------------------------------------------ the 43 ---
+// fight: "in" (only in a fight), "out" (only out of one), "any". ok(): can it show something real
+// here right now (a true one needs its real information). run() returns false if it couldn't play.
+const H = [
+  { n: 1, name: "\"Your character just died\" in the Inbox", fight: "any", run() {
+    const start = Date.now();
+    ensure("h1", () => {
+      $("inboxDot")?.classList.add("ge-dot-on");
+      const box = $("inboxMessages");
+      if (!box) return;
+      let thread = box.querySelector(".inbox-thread");
+      if (!thread) { box.insertAdjacentHTML("afterbegin", `<div class="inbox-head">Messages with the GM</div><div class="inbox-thread"></div>`); thread = box.querySelector(".inbox-thread"); }
+      if (!thread.querySelector(".ge-death")) { thread.insertAdjacentHTML("beforeend", `<div class="inbox-msg theirs unread ge-death"><small>GM</small><span>Your character just died</span></div>`); thread.scrollTop = thread.scrollHeight; }
+    });
+    const end = () => { unensure("h1"); $("inboxDot")?.classList.remove("ge-dot-on"); document.querySelectorAll(".ge-death").forEach((n) => n.remove()); };
+    const tap = async (ev) => {
+      const row = ev.target.closest?.(".ge-death");
+      if (!row) { if (Date.now() - start < 3 * 3600000) onNextTap(tap); else end(); return; }
+      unensure("h1");
+      // Opening it: the text glitches and the message vanishes.
+      const small = row.querySelector("small"), span = row.querySelector("span");
+      for (let k = 0; k < 12; k++) { span.textContent = garble(24); small.textContent = garble(3); span.className = "ge-glitchy"; await wait(70); }
+      row.style.transition = "opacity .4s"; row.style.opacity = "0";
+      await wait(400);
+      end();
+    };
+    onNextTap(tap);
+  } },
+  { n: 2, name: "Black screen: \"i see you\"", fight: "out", run() {
+    const ov = overlay("black", "<p>i see you</p>");
+    ov.addEventListener("click", () => { flash(); ov.remove(); });
+  } },
+  { n: 3, name: "Upside-down screen", fight: "any", run() {
+    document.documentElement.classList.add("ge-upside");
+    let taps = 0;
+    const again = () => onNextTap(() => { taps += 1; if (taps >= 2) document.documentElement.classList.remove("ge-upside"); else again(); });
+    again();
+  } },
+  { n: 4, name: "Buttons stop working → GAME OVER", fight: "out", run() {
+    let taps = 0;
+    deadTaps = () => {
+      taps += 1;
+      if (taps < 5) return;
+      deadTaps = null;
+      const ov = overlay("over", "<h1>GAME OVER</h1>"); gameOverSound(); flash();
+      later(() => ov.remove(), 2200);
+    };
+  } },
+  { n: 5, name: "Whispers until you tap", fight: "any", run() { const stop = whisper(60); onNextTap(() => stop()); later(stop, 60000); } },
+  { n: 6, name: "Text reversed for 10 s (after a tap)", fight: "out", run() {
+    onNextTap(() => later(() => {
+      const done = new Map(); // node -> [original, reversed]
+      ensure("h6", () => {
+        for (const n of textNodes(document.body)) {
+          const known = done.get(n);
+          if (known && n.nodeValue === known[1]) continue;
+          if (!n.nodeValue.trim()) continue;
+          const rev = [...n.nodeValue].reverse().join("");
+          done.set(n, [n.nodeValue, rev]); n.nodeValue = rev;
+        }
+      });
+      later(() => { unensure("h6"); for (const [n, [orig, rev]] of done) if (n.isConnected && n.nodeValue === rev) n.nodeValue = orig; }, 10000);
+    }, 30));
+  } },
+  { n: 7, name: "Cart Mart delivery: \"Your ▓▒░ has arrived\"", fight: "out", run() {
+    showDroneDelivery([{ lines: [{ id: "", name: garble(9), qty: 1 }] }], me()?.name || "");
+    const t = setInterval(() => {
+      const h2 = document.querySelector(".cm-delivery .cm-deliv-text h2");
+      if (!h2) { clearInterval(t); return; }
+      h2.innerHTML = `Your <span class="ge-glitchy">${esc(garble(9))}</span> has arrived! 📦`;
+    }, 90);
+  } },
+  { n: 8, name: "The clock races to 999,999,999 years", fight: "any", ok: () => !$("playClock")?.classList.contains("hidden"), async run() {
+    const els = [$("gameDateText"), $("playClockText")];
+    let y = 1;
+    for (let i = 0; i < 60; i++) {
+      y = Math.min(999999999, Math.ceil(y * 1.45 + i));
+      mask(els[0], `Year ${y.toLocaleString("en-US")}`); mask(els[1], `${Math.floor(y * 365.25).toLocaleString("en-US")}d`);
+      await wait(60);
+    }
+    mask(els[0], "Year 999,999,999");
+    await wait(1500);
+    els.forEach(unmask);
+  } },
+  { n: 9, name: "Black and white for 8 minutes", fight: "any", run() { document.documentElement.classList.add("ge-gray"); later(() => document.documentElement.classList.remove("ge-gray"), 8 * 60000); } },
+  { n: 10, name: "A fake GM menu until you tap", fight: "out", run() {
+    const mine = me()?.name || joinName();
+    const others = partyNames();
+    const LINES = ["knows. don't tell NAME.", "Vector Score 99%", "is not who they say they are", "owes the Network a favor"];
+    const ov = overlay("gm", `<div class="ge-gm-title">GM · ROOM ${esc(lobbyClient?.code || "7QX")}</div>
+      <div class="gtabs"><span class="on">Party</span><span>Inbox</span><span>Script</span><span>Encounter</span><span>NPCs</span><span>Prompt &amp; Give</span><span>Network</span><span>Settings</span></div>
+      <div class="row"><b>${esc(mine)}</b><small>Vector Score 12% · ⚠ marked for removal</small></div>
+      ${others.map((n, i) => `<div class="row"><b>${esc(n)}</b><small>${esc(LINES[i % LINES.length].replace("NAME", mine))}</small></div>`).join("")}
+      <p style="color:#9bb0a2">Script · next: "${esc(mine)} wakes up"</p>`);
+    ov.addEventListener("click", () => ov.remove());
+  } },
+  { n: 11, name: "Tabs out of order for 15 minutes", fight: "any", run() {
+    const tabs = [...document.querySelectorAll("#cabinetTabs button[role=tab]:not(.hidden)")];
+    if (tabs.length < 2) return false;
+    const order = tabs.map((_, i) => i);
+    do { order.sort(() => Math.random() - 0.5); } while (order.every((v, i) => v === i));
+    tabs.forEach((b, i) => { b.style.order = String(order[i] + 1); });
+    later(() => tabs.forEach((b) => { b.style.order = ""; }), 15 * 60000);
+  } },
+  { n: 12, name: "The game title becomes your name for 1 hour", fight: "any", run() {
+    // Never over the title's real "waiting on someone" / "paused" status in a fight.
+    ensure("h12", () => { const logo = $("logo"); if (!logo) return; if (logo.classList.contains("waiting")) unmask(logo); else if (!logo.classList.contains("ge-masked")) mask(logo, joinName().toUpperCase(), true); });
+    later(() => { unensure("h12"); unmask($("logo")); }, 60 * 60000);
+  } },
+  { n: 13, name: "A red tint creeps in over 5 minutes", fight: "any", run() {
+    const ov = overlay("tint"); const ms = 5 * 60000, steps = 100;
+    ov.style.transitionDuration = `${ms / steps}ms`;
+    const step = (i) => { ov.style.opacity = String((0.45 * i) / steps); if (i < steps) later(() => step(i + 1), ms / steps); else later(() => { ov.style.transitionDuration = "1.5s"; ov.style.opacity = "0"; later(() => ov.remove(), 1600); }, 4000); };
+    step(1);
+  } },
+  { n: 14, name: "The intro's blips and bleeps, 3 s", fight: "any", run() { blips(3); } },
+  { n: 15, name: "Someone else's name on your sheet until you scroll", fight: "out", ok: () => partyNames().length > 0, run() {
+    const other = pick(partyNames()), real = me()?.name || "";
+    showTab("attributes");
+    ensure("h15", () => { const t = $("sheetTitle"); if (t) mask(t, t.textContent.replace(real, other)); });
+    // Scrolling the sheet (or anything) puts the real name back.
+    setTimeout(() => onScroll(() => { unensure("h15"); unmask($("sheetTitle")); }), 300);
+  } },
+  { n: 16, name: "Yomi and Karma read 0, then count back up", fight: "out", async run() {
+    const c = me(); if (!c) return false;
+    const real = { karma: c.karma || 0, yomi: c.yomi || 0 };
+    let shown = { karma: 0, yomi: 0 };
+    showTab("equipment");
+    const paint = () => { mask(document.querySelector("#sheetBody .karma-value"), shown.karma.toLocaleString("en-US")); mask(document.querySelector("#sheetBody .yomi-line"), `¥ΘΜΙ :: ${shown.yomi.toLocaleString("en-US")}`); };
+    ensure("h16", paint);
+    await wait(1800);
+    for (let i = 1; i <= 20; i++) { shown = { karma: Math.round((real.karma * i) / 20), yomi: Math.round((real.yomi * i) / 20) }; paint(); await wait(60); }
+    unensure("h16");
+    document.querySelectorAll("#sheetBody .ge-masked").forEach(unmask);
+  } },
+  { n: 17, name: "The Inbox badge counts up to 99, then clears", fight: "any", async run() {
+    const dot = $("inboxDot"); if (!dot) return false;
+    dot.classList.add("ge-badge");
+    for (let b = 1; b <= 99; b += Math.ceil((100 - b) / 12)) { dot.dataset.n = String(b); await wait(90); }
+    dot.dataset.n = "99"; await wait(700);
+    dot.classList.add("ge-badge-off"); await wait(2500);
+    dot.classList.remove("ge-badge", "ge-badge-off"); delete dot.dataset.n;
+  } },
+  { n: 18, name: "Every die shows 1d4 until you tap", fight: "out", run() {
+    showTab("attributes");
+    sheetPatch("h18", "attributes", (body) => {
+      body.querySelectorAll(".character-attribute").forEach((card) => {
+        const dice = card.querySelector(".character-dice");
+        if (dice) dice.innerHTML = `<span class="character-die-choice at-max"><svg class="character-die d4" aria-hidden="true"><use href="assets/vector-dice-icons.svg#d4"></use></svg></span>`;
+        const r = card.querySelector(".character-attribute-rating strong"); if (r) r.textContent = "1";
+      });
+    });
+    onNextTap(() => setTimeout(() => endSheetPatch("h18"), 0));
+  } },
+  { n: 19, name: "Abilities take 20 minutes until you tap away", fight: "out", run() {
+    showTab("actions");
+    sheetPatch("h19", "actions", (body) => {
+      for (const n of textNodes(body)) { const v = n.nodeValue.replace(/\b\d+(?:\.\d+)?\s?s\b/g, "20:00"); if (v !== n.nodeValue) n.nodeValue = v; }
+    });
+    onNextTap(() => setTimeout(() => endSheetPatch("h19"), 0));
+  } },
+  { n: 20, name: "\"you have no skill\" for 60 s", fight: "out", run() {
+    showTab("attributes");
+    sheetPatch("h20", "attributes", (body) => {
+      const list = body.querySelector(".skill-xp-list, .skill-groups, .sub");
+      if (list) list.outerHTML = `<p class="ge-noskill">you have no skill</p>`;
+      body.querySelectorAll(".skill-learn, .skill-info").forEach((n) => n.remove());
+    });
+    later(() => endSheetPatch("h20"), 60000);
+  } },
+  { n: 21, name: "Banner: \"Hello, [name]! It's time to wake up!\"", fight: "out", run() {
+    if (!cartMartOpen()) openShop();
+    heroBanner("h21", `Hello, ${joinName()}! It's time to wake up!`, { tapToEnd: true });
+  } },
+  { n: 22, name: "After a roll: Critical Fail ×5, overlapping", fight: "any", run() { armed.crits = true; armed.sawRoll = false; } },
+  { n: 23, name: "Skill check dice all land on 1 (real result used)", fight: "any", run() { roller.showOnes = true; } },
+  { n: 24, name: "Blue screen when your turn arrives (timer keeps going)", fight: "in", ok: () => Boolean(combat.unit(mySeat())), run() { armed.bsod = true; } },
+  { n: 25, name: "1 damage and \"Pathetic!\" (real damage applied)", fight: "in", ok: () => Boolean(combat.unit(mySeat())), run() { armed.pathetic = true; } },
+  { n: 26, name: "A 7-digit hit on an enemy's turn", fight: "in", ok: () => Boolean(combat.unit(mySeat())), run() {
+    const text = (1000000 + Math.floor(Math.random() * 8999999)).toLocaleString("en-US");
+    armed.huge = { text };
+    // Nobody hits this player for a while: it shows over their token by itself.
+    later(() => { if (armed.huge?.text === text) { armed.huge = null; popAt(tokenEl(mySeat()), `-${text}`, "huge"); thud(); flash(true); } }, 45000);
+  } },
+  { n: 27, name: "A phantom enemy on the map", fight: "in", ok: () => enemies().length > 0, run() { return phantom(); } },
+  { n: 28, name: "A whisper through the fight music", fight: "in", run() { const stop = whisper(6, "music"); later(stop, 6000); } },
+  { n: 29, name: "A dealer's real honesty", fight: "out", truth: true, ok: () => Object.keys(intel()?.dealers || {}).length > 0, run() {
+    const [name, honesty] = pick(Object.entries(intel().dealers));
+    showTab("equipment");
+    sheetPatch("h29", "equipment", (body) => bmLine(body, `@${esc(name)} <span class="ge-glitchy">[${esc(honesty.toLowerCase())}]</span>`));
+    later(() => endSheetPatch("h29"), 3000);
+  } },
+  { n: 30, name: "One of your secret Network ratings", fight: "out", truth: true, ok: () => Object.keys(intel()?.ratings || {}).length > 0, run() {
+    const [key, value] = pick(Object.entries(intel().ratings));
+    const label = [...NETWORK_STATS, ELIMINATION].find((s) => s.key === key)?.label || key;
+    showTab("network");
+    sheetPatch("h30", "network", (body) => {
+      const at = body.querySelector(".np-score") || body.querySelector(".np-card");
+      if (!at) return;
+      const line = document.createElement("div");
+      line.className = "ge-line ge-glitchy"; line.textContent = `${label.toUpperCase()}: ${value}`;
+      at.after(line);
+    });
+    later(() => endSheetPatch("h30"), 3000);
+  } },
+  { n: 31, name: "An enemy's real Threshold over their head", fight: "in", truth: true, ok: () => enemies().length > 0, run() {
+    const en = pick(enemies());
+    tagAt(tokenEl(en.id), `Threshold ${hpThreshold(en.character)}`);
+  } },
+  { n: 32, name: "Every Network task: \"Kill [character]\"", fight: "out", ok: () => myTasks().length > 0 || explore(), run() {
+    const others = partyNames();
+    const who = others.length ? pick(others) : me()?.name || "yourself";
+    showTab("network");
+    sheetPatch("h32", "network", (body) => body.querySelectorAll(".nw-teaser").forEach((p) => { p.textContent = `Kill ${who}`; p.dataset.text = `Kill ${who}`; }));
+    onNextTap(() => setTimeout(() => endSheetPatch("h32"), 0));
+  } },
+  { n: 33, name: "A hidden Attribute flashes with its real dice", fight: "out", truth: true, ok: () => hiddenAttrs().length > 0, run() {
+    const c = me(), key = pick(hiddenAttrs());
+    const visible = [...PHYSICAL, ...MENTAL].filter((k) => c.attributes[k]?.visible).length;
+    showTab("attributes");
+    sheetPatch("h33", "attributes", (body) => {
+      const grid = body.querySelector(".character-attribute-grid");
+      if (!grid) return;
+      grid.insertAdjacentHTML("beforeend", attributeCard(c, key, visible + 1).replace("character-attribute", "character-attribute ge-ghost-attr"));
+    });
+    later(() => endSheetPatch("h33"), 2500);
+  } },
+  { n: 34, name: "A Black Market order's real fate", fight: "out", truth: true, ok: () => liveFates().length > 0, run() {
+    const [order, fate] = pick(liveFates());
+    showTab("equipment");
+    sheetPatch("h34", "equipment", (body) => bmLine(body, `[${esc(order.name)}] <span class="ge-glitchy">${esc(fate)}</span>`));
+    later(() => endSheetPatch("h34"), 3000);
+  } },
+  { n: 35, name: "Your exact Vector Score as the title", fight: "any", truth: true, ok: () => me()?.network?.vectorScore != null, run() {
+    const score = me().network.vectorScore;
+    ensure("h35", () => { const logo = $("logo"); if (!logo) return; if (logo.classList.contains("waiting")) unmask(logo); else mask(logo, `VECTOR SCORE ${score}%`, true); });
+    later(() => { unensure("h35"); unmask($("logo")); if (ensures.has("h12")) runEnsures(); }, 4000);
+  } },
+  { n: 36, name: "A task's hidden reward: someone dies", fight: "out", truth: true, ok: () => liveTasks().length > 0, run() {
+    const t = pick(liveTasks()), dies = intel().dies[t.id];
+    showTab("network");
+    sheetPatch("h36", "network", (body) => {
+      const card = body.querySelector(`[data-id="${CSS.escape(t.id)}"], [data-nw-info="${CSS.escape(t.id)}"]`)?.closest(".nw-task");
+      card?.querySelector(".nw-row")?.insertAdjacentHTML("beforeend", `<span class="nw-pill ge-glitchy">${dies ? "☠ reward: someone dies" : "reward: nobody dies"}</span>`);
+    });
+    later(() => endSheetPatch("h36"), 3000);
+  } },
+  { n: 37, name: "Who acts next, and their real Decision %", fight: "in", truth: true, ok: () => deciding().length > 0, run() {
+    const en = deciding()[0];
+    const tok = tokenEl(en.id);
+    tok?.classList.add("ge-next");
+    tagAt(tok, `Decision ${Math.round((en.atb / CONFIG.atbThreshold) * 100)}%`);
+    later(() => tokenEl(en.id)?.classList.remove("ge-next"), 2800);
+  } },
+  { n: 40, name: "Banner: the GM's next chapter title", fight: "out", truth: true, ok: () => Boolean(intel()?.chapter), run() {
+    if (!cartMartOpen()) openShop();
+    heroBanner("h40", `COMING UP · ${intel().chapter}`);
+    later(() => endHero("h40"), 6000);
+  } },
+  { n: 42, name: "Wobble Toast (a different game)", fight: "out", run() { wobbleToast(); } },
+  { n: 43, name: "The map's hexes bob wildly", fight: "in", run() {
+    (map?.cells || []).forEach(({ cell }) => { cell.style.setProperty("--d", `${(0.25 + Math.random() * 0.5).toFixed(2)}s`); cell.style.setProperty("--a", `${4 + Math.floor(Math.random() * 12)}px`); });
+    document.body.classList.add("ge-bob");
+    later(() => document.body.classList.remove("ge-bob"), 6000);
+  } },
+  { n: 44, name: "\"Reformatting phone memory\"", fight: "out", async run() {
+    const ov = overlay("format", `<div style="font-size:40px">⟳</div><div style="font-weight:600">Reformatting phone memory…</div><div class="bar"><i></i></div><div data-p>0%</div><small style="color:#666">Do not turn off your device.</small>`);
+    for (let p = 0; p <= 100; p += 1 + Math.floor(Math.random() * 4)) { ov.querySelector(".bar i").style.width = `${p}%`; ov.querySelector("[data-p]").textContent = `${p}%`; await wait(90); }
+    ov.querySelector(".bar i").style.width = "100%"; ov.querySelector("[data-p]").textContent = "100%"; await wait(700); ov.remove();
+  } },
+  { n: 45, name: "Fake ads along the bottom", fight: "out", async run() {
+    const ADS = [
+      ["toast", "🍞 WOBBLE TOAST", "99% of players can't pass fork 10! Can YOU? PLAY FREE"],
+      ["mush", "🍄 Mushroom Merge Kingdom", "Merge mushrooms, build an empire! Install now"],
+      ["virus", "⚠ 847 VIRUSES FOUND on your phone!", "Tap to clean"],
+    ];
+    for (const [cls, title, text] of ADS) {
+      const ad = document.createElement("div");
+      ad.className = `ge-ad ${cls}`; ad.innerHTML = `${esc(title)}<small>${esc(text)}</small><button class="x" type="button" aria-label="Close">×</button>`;
+      document.body.append(ad);
+      await new Promise((r) => { const t = later(r, 5000); ad.querySelector(".x").addEventListener("click", () => { timers.cancel(t); r(); }); });
+      ad.remove();
+    }
+  } },
+  { n: 46, name: "\"Your Vector Trial has ended\" ($86.99)", fight: "out", run() {
+    const ov = overlay("modal trial", `<div class="card"><h3>Your Vector Trial has ended.</h3><p>Please purchase the full experience at the app store.</p><div class="price">Price: $86.99</div>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" data-x>Not now</button><button type="button" class="buy" data-x>Purchase</button></div></div>`);
+    ov.addEventListener("click", (ev) => { if (ev.target.closest("[data-x]")) ov.remove(); });
+  } },
+];
+// Stable ids (for previews and saved references) and short names for menus. `name` above is the
+// longer line the GM's Inbox gets.
+const IDS = {
+  1: ["inbox-death", "Death message"], 2: ["black-screen", "I see you"], 3: ["upside-down", "Upside down"], 4: ["dead-buttons", "Dead buttons"],
+  5: ["whispers", "Whispers"], 6: ["reversed-text", "Reversed text"], 7: ["glitch-delivery", "Glitched delivery"], 8: ["clock-race", "Clock race"],
+  9: ["black-and-white", "Black and white"], 10: ["fake-gm-menu", "Fake GM menu"], 11: ["tabs-shuffled", "Tabs shuffled"], 12: ["title-your-name", "Your name as title"],
+  13: ["red-tint", "Red tint"], 14: ["intro-blips", "Intro blips"], 15: ["name-swap", "Name swap"], 16: ["money-zero", "Money reads 0"],
+  17: ["badge-99", "Inbox badge 99"], 18: ["dice-1d4", "Every die 1d4"], 19: ["abilities-20-min", "20-minute Abilities"], 20: ["no-skill", "No skill"],
+  21: ["wake-up-banner", "Wake-up banner"], 22: ["crit-fail-storm", "Critical Fail ×5"], 23: ["dice-all-ones", "Dice all 1s"], 24: ["blue-screen", "Blue screen"],
+  25: ["pathetic", "Pathetic!"], 26: ["seven-digit-hit", "7-digit hit"], 27: ["phantom-enemy", "Phantom enemy"], 28: ["fight-whisper", "Fight whisper"],
+  29: ["dealer-honesty", "Dealer's honesty"], 30: ["network-rating", "Secret rating"], 31: ["enemy-threshold", "Enemy Threshold"], 32: ["kill-tasks", "Kill tasks"],
+  33: ["hidden-attribute", "Hidden Attribute"], 34: ["order-fate", "Order's fate"], 35: ["vector-score-title", "Vector Score title"], 36: ["task-death", "Task's hidden reward"],
+  37: ["next-to-act", "Who acts next"], 40: ["chapter-banner", "Next chapter banner"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
+  44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"],
+};
+for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; }
+// [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]
+export const HALLUCINATIONS = H;
+
+function hiddenAttrs() { const c = me(); return c ? [...PHYSICAL, ...MENTAL].filter((k) => c.attributes?.[k] && !c.attributes[k].visible) : []; }
+function liveFates() { const c = me(), f = intel()?.fates || {}; return (c?.bmOrders || []).filter((o) => o.status !== "done" && f[o.id]).map((o) => [o, f[o.id]]); }
+// The Network tasks on this device (Explore Features keeps them on the fighter itself).
+const myTasks = () => (ROOM ? me()?.net?.tasks : me()?.netTasks) || [];
+function liveTasks() { const d = intel()?.dies || {}; return myTasks().filter((t) => t.id in d && !t.goneAt); }
+function deciding() { return enemies().filter((u) => u.phase === "decision" && !u.hold).sort((a, b) => b.atb - a.atb); }
+
+// Cart Mart's banner (#21, #40).
+function heroBanner(key, text, { tapToEnd = false } = {}) {
+  ensure(key, () => {
+    const hero = document.querySelector(".cm-app .cm-hero");
+    if (!hero || hero.dataset.ge === key) return;
+    hero.dataset.ge = key;
+    hero.dataset.real = hero.innerHTML;
+    hero.innerHTML = `<b class="ge-glitchy">${esc(text)}</b><span>&nbsp;</span>`;
+  });
+  // Tapping the banner turns it back into a normal one at once (and does nothing else).
+  if (tapToEnd) {
+    const tap = (ev) => { if (ev.target.closest?.(".cm-hero")) { ev.stopPropagation(); endHero(key); } else if (ensures.has(key) && cartMartOpen()) onNextTap(tap); else unensure(key); };
+    onNextTap(tap);
+  }
+}
+function endHero(key) {
+  unensure(key);
+  const hero = document.querySelector(`.cm-app .cm-hero[data-ge="${key}"]`);
+  if (hero) { hero.innerHTML = hero.dataset.real || ""; delete hero.dataset.ge; }
+}
+
+// #27: a copy of a real enemy's token stands on an empty hex for a few seconds.
+function phantom() {
+  const en = pick(enemies());
+  const real = tokenEl(en.id);
+  if (!real || !map?.cells) return false;
+  const taken = new Set(combat.state.units.filter((u) => u.pos).map((u) => JSON.stringify(combat.hexOf(u))));
+  const near = map.cells.filter(({ hex, poly }) => !taken.has(JSON.stringify(hex)) && (() => { const r = poly.getBoundingClientRect(); return r.width > 0 && r.top > 40 && r.bottom < innerHeight - 40 && r.left > 0 && r.right < innerWidth; })());
+  if (!near.length) return false;
+  const { hex } = pick(near);
+  const c = hexCenter(board, hex);
+  const clone = real.cloneNode(true);
+  clone.removeAttribute("data-unit");
+  clone.classList.add("ge-phantom");
+  clone.classList.remove("ge-next");
+  clone.setAttribute("transform", (real.getAttribute("transform") || "").replace(/translate\([^)]*\)/, `translate(${c.x.toFixed(2)} ${c.y.toFixed(2)})`));
+  real.parentNode.append(clone);
+  later(() => clone.remove(), 4200);
+  return true;
+}
+
+// ------------------------------------------------------------ Wobble Toast ---
+// #42 (Jason: "not related to Vector at all"): its own bright cartoon game.
+function wobbleToast() {
+  const W = Math.min(innerWidth, 520), H = innerHeight;
+  const ov = overlay("toastgame", `<canvas width="${W}" height="${H}"></canvas>`);
+  const cv = ov.querySelector("canvas"), g = cv.getContext("2d");
+  let state = "title", y = H * 0.43, vy = 0, x0 = 0, score = 0, started = 0, raf = 0, ended = false;
+  const forks = [];
+  const GAP = Math.max(190, H * 0.27);
+  const flap = () => { vy = -7.2; tone(880, 0, 0.08, "triangle", 0.08); };
+  ov.addEventListener("click", () => {
+    if (state === "title") { state = "play"; started = performance.now(); for (let i = 0; i < 4; i++) forks.push({ x: W + 70 + i * 200, gap: GAP / 2 + 60 + Math.random() * (H - GAP - 180) }); }
+    if (state === "play") flap();
+  });
+  function drawToast(cx, cy, tilt) {
+    g.save(); g.translate(cx, cy); g.rotate(tilt);
+    g.fillStyle = "#b5651d"; g.beginPath(); g.roundRect(-26, -24, 52, 50, 14); g.fill();
+    g.fillStyle = "#f6d28b"; g.beginPath(); g.roundRect(-20, -17, 40, 37, 10); g.fill();
+    g.fillStyle = "#3b2414"; g.beginPath(); g.arc(-8, -3, 3.5, 0, 7); g.arc(8, -3, 3.5, 0, 7); g.fill();
+    g.strokeStyle = "#3b2414"; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 5, 6, 0.2, Math.PI - 0.2); g.stroke();
+    g.fillStyle = "#ffe066"; g.fillRect(-12, -30, 24, 8); // butter
+    g.restore();
+  }
+  function drawFork(x, gapY) {
+    g.fillStyle = "#c9d3dc";
+    g.fillRect(x + 22, 0, 16, Math.max(0, gapY - GAP / 2 - 60));
+    for (let t = 0; t < 4; t++) g.fillRect(x + 4 + t * 14, gapY - GAP / 2 - 70, 8, 70);
+    g.fillRect(x, gapY - GAP / 2 - 80, 60, 16);
+    const by = gapY + GAP / 2;
+    for (let t = 0; t < 4; t++) g.fillRect(x + 4 + t * 14, by, 8, 70);
+    g.fillRect(x, by + 64, 60, 16);
+    g.fillRect(x + 22, by + 78, 16, H - by);
+  }
+  function frame(now) {
+    const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, "#7fd3ff"); sky.addColorStop(1, "#d6f3ff"); g.fillStyle = sky; g.fillRect(0, 0, W, H);
+    x0 = (x0 + (state === "play" ? 2.2 : 0.6)) % W;
+    g.fillStyle = "#ffffffd0";
+    for (let i = 0; i < 4; i++) { const cx = ((i * 140 - x0 * 0.4) % (W + 120) + W + 120) % (W + 120) - 60; g.beginPath(); g.arc(cx, 90 + (i * 37) % 80, 26, 0, 7); g.arc(cx + 24, 84 + (i * 37) % 80, 20, 0, 7); g.arc(cx - 22, 92 + (i * 37) % 80, 18, 0, 7); g.fill(); }
+    g.fillStyle = "#7ed957"; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 10) g.lineTo(x, H - 60 - 14 * Math.sin((x + x0) / 40)); g.lineTo(W, H); g.fill();
+    if (state === "title") {
+      drawToast(W / 2, H * 0.43 + Math.sin(now / 250) * 10, Math.sin(now / 400) * 0.2);
+      g.textAlign = "center"; g.fillStyle = "#ff7a1a"; g.strokeStyle = "#5a2a00"; g.lineWidth = 6;
+      g.font = "900 54px 'Trebuchet MS', 'Comic Sans MS', system-ui"; g.strokeText("WOBBLE", W / 2, H * 0.22); g.fillText("WOBBLE", W / 2, H * 0.22);
+      g.fillStyle = "#ffd23f"; g.strokeText("TOAST", W / 2, H * 0.22 + 58); g.fillText("TOAST", W / 2, H * 0.22 + 58);
+      g.fillStyle = "#1d3b6b"; g.font = "700 20px 'Trebuchet MS', system-ui"; g.fillText("tap to flap!", W / 2, H * 0.58);
+    } else {
+      vy += 0.42; y += vy;
+      for (const f of forks) { f.x -= 3; if (f.x < -70) { f.x += 800; f.gap = GAP / 2 + 60 + Math.random() * (H - GAP - 180); score += 1; tone(1320, 0, 0.06, "sine", 0.06); } drawFork(f.x, f.gap); }
+      drawToast(110, y, Math.max(-0.5, Math.min(1, vy / 10)));
+      const hit = forks.some((f) => f.x < 136 && f.x + 60 > 84 && (y - 24 < f.gap - GAP / 2 || y + 26 > f.gap + GAP / 2)) || y > H - 70 || y < -40;
+      g.textAlign = "center"; g.fillStyle = "#fff"; g.strokeStyle = "#1d3b6b"; g.lineWidth = 6; g.font = "900 48px 'Trebuchet MS', system-ui";
+      g.strokeText(String(score), W / 2, 90); g.fillText(String(score), W / 2, 90);
+      if (hit && state === "play") { state = "dead"; tone(160, 0, 0.4, "sawtooth", 0.15); }
+      if (state === "dead") { g.fillStyle = "#e67e22"; g.strokeText("TOASTED!", W / 2, H / 2); g.fillText("TOASTED!", W / 2, H / 2); }
+      if ((state === "dead" || now - started > 8000) && !ended) { ended = true; later(() => { cancelAnimationFrame(raf); ov.style.transition = "opacity .5s"; ov.style.opacity = "0"; later(() => ov.remove(), 500); }, 1200); }
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  raf = requestAnimationFrame(frame);
+  // Nobody taps: it goes away by itself.
+  later(() => { if (state === "title" && !ended) { ended = true; cancelAnimationFrame(raf); ov.remove(); } }, 15000);
+}
+
+// ------------------------------------------------------------ playing one ---
+function play(h, { forced = false } = {}) {
+  if (h.fight === "out" && inFight() && !forced) return false;
+  let result;
+  try { result = h.run(); } catch (e) { console.warn("hallucination", h.n, e); return false; }
+  if (result === false) return false;
+  // The GM's quiet Inbox line (a real room only).
+  if (ROOM && lobbyClient && !forced) lobbyClient.hallucinated(h.gmName, Boolean(h.truth));
+  return true;
+}
+
+// Play one by its id right now, ignoring the timer, Null, Ghost Eyes and where it may normally play
+// (for previews, e.g. Explore Features' Animations tab). character: whose sheet/data it uses
+// (default: the fighter on screen). No GM Inbox line. Resolves { ok, reason }.
+export async function playHallucination(id, { character = null } = {}) {
+  const h = H.find((x) => x.id === id || x.n === Number(id));
+  if (!h) return { ok: false, reason: "unknown hallucination" };
+  previewCharacter = character;
+  if (!started) startHallucinations();
+  lastInput = Date.now(); // a preview counts as being here
+  const ok = play(h, { forced: true });
+  return ok ? { ok: true } : { ok: false, reason: h.fight === "in" && !inFight() ? "needs a running fight" : "nothing real to show here" };
+}
+const canPlay = (h) => { try { return !h.ok || Boolean(h.ok()); } catch { return false; } };
+function playRandom() {
+  for (let tries = 0; tries < 6; tries++) {
+    const h = pickHallucination(H, { inFight: inFight(), can: canPlay });
+    if (!h) return false;
+    if (play(h)) return true;
+  }
+  return false;
+}
+
+// ------------------------------------------------------------ the clock ---
+let clock = null, clockKey = "";
+function loadClock(key) { try { return { ...newGhostClock(), ...JSON.parse(localStorage.getItem(key) || "null") }; } catch { return newGhostClock(); } }
+let savedAt = 0;
+function tickClock() {
+  if (!ROOM) return;
+  const c = me();
+  if (!c || !hasGhostEyes(c) || !lobbyClient) return;
+  const key = `vector.ghostClock.${lobbyClient.code}.${c.id}`;
+  if (key !== clockKey) { clockKey = key; clock = loadClock(key); }
+  const before = JSON.stringify(clock);
+  // Back from being away: give them a moment before it starts.
+  const here = present() && Date.now() - backAt > 400 && !busy();
+  const fire = tickGhostClock(clock, { playMs: lobbyClient.clockMs, nul: attributeRating(c, "NUL"), present: here });
+  if (fire) playRandom();
+  if ((fire || Date.now() - savedAt > 5000) && JSON.stringify(clock) !== before) { savedAt = Date.now(); try { localStorage.setItem(key, JSON.stringify(clock)); } catch { /* storage blocked */ } }
+}
+let backAt = 0, wasHere = true;
+// The first-run tutorial, a new character's cards or an open popup: a hallucination waits for them.
+const busy = () => Boolean(app.tut || app.cardOpen || app.cardQueue?.length || installing || document.querySelector(".modal-layer"));
+
+// ------------------------------------------------------------ install moment ---
+// When Null is first revealed on this device (installing Ghost Eyes): the sheet glitches and the
+// Null card appears, like the preview's install.
+let installing = false;
+function checkInstall() {
+  const c = me();
+  if (!ROOM || !c?.attributes?.NUL?.visible || busy() || inFight() || !present()) return;
+  const key = `vector.nullSeen.${c.id}`;
+  try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch { return; }
+  installMoment();
+}
+export async function installMoment() {
+  installing = true;
+  try {
+    showTab("attributes");
+    ensure("install", () => document.querySelector("#sheetBody .character-attribute.null-attr")?.classList.add("ge-null-hide"));
+    const cab = $("cabinet");
+    cab.classList.add("ge-glitch-el"); blips(0.8);
+    await wait(900);
+    cab.classList.remove("ge-glitch-el");
+    unensure("install");
+    const card = document.querySelector("#sheetBody .character-attribute.null-attr");
+    card?.classList.remove("ge-null-hide");
+    card?.classList.add("ge-null-new");
+    await wait(1500);
+    card?.classList.remove("ge-null-new");
+  } finally { installing = false; }
+}
+
+// ------------------------------------------------------------ Settings ---
+function wireNoFlash() {
+  const seg = $("noFlash");
+  document.body.classList.toggle("noflash", noFlashOn());
+  if (!seg) return;
+  const show = () => seg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === (noFlashOn() ? "1" : "0")));
+  show();
+  seg.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+    try { localStorage.setItem(NO_FLASH_KEY, b.dataset.v); } catch { /* storage blocked */ }
+    document.body.classList.toggle("noflash", b.dataset.v === "1");
+    show();
+  }));
+}
+// Explore Features only: play any one on this screen (a real room never shows this).
+function exploreDebug() {
+  const panel = $("settingsPanel");
+  if (!panel || !explore()) return;
+  const row = document.createElement("div");
+  row.className = "setting";
+  row.innerHTML = `<div>Ghost Eyes hallucinations<small>Explore Features only: play one here, on the fighter whose sheet is showing. Fight ones need a running fight.</small></div>
+    <div class="ge-debug" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><select data-ge-pick aria-label="Hallucination" style="max-width:220px">${H.map((h) => `<option value="${h.n}">${h.n}. ${esc(h.name)}${h.truth ? " (true)" : ""}</option>`).join("")}</select>
+    <button type="button" class="chip-btn" data-ge-play>Play</button><button type="button" class="chip-btn" data-ge-install>Install moment</button><small data-ge-said></small></div>`;
+  panel.append(row);
+  const said = row.querySelector("[data-ge-said]");
+  row.querySelector("[data-ge-play]").addEventListener("click", () => {
+    const h = H.find((x) => String(x.n) === row.querySelector("[data-ge-pick]").value);
+    const where = h.fight === "in" && !inFight() ? "needs a running fight" : h.fight === "out" && inFight() ? "out of a fight only" : !canPlay(h) ? "nothing real to show here" : "";
+    if (where) { said.textContent = where; return; }
+    said.textContent = "";
+    $("scrim")?.click(); // close Settings first
+    setTimeout(() => { if (!play(h, { forced: true })) said.textContent = "nothing real to show here"; }, 250);
+  });
+  row.querySelector("[data-ge-install]").addEventListener("click", () => { $("scrim")?.click(); setTimeout(installMoment, 250); });
+}
+
+// ------------------------------------------------------------ start ---
+let started = false;
+export function startHallucinations() {
+  if (started || (ENCOUNTER && !ROOM)) return; // never on the GM's fight screen
+  started = true;
+  installInput();
+  wireNoFlash();
+  exploreDebug();
+  combat.on(onCombatEvent);
+  let last = Date.now();
+  setInterval(() => {
+    const now = Date.now(), dt = now - last;
+    last = now;
+    const here = present();
+    if (here && !wasHere) backAt = now;
+    wasHere = here;
+    timers.step(dt, here);
+    // Armed ones waiting for their moment.
+    // The turn arrives: this player's Command Window opens, or their Decision meter fills (waiting behind someone else's).
+    if (armed.bsod && inFight()) {
+      const p = combat.state.pending, u = combat.unit(mySeat());
+      if ((p?.type === "decision" && p.unitId === mySeat() && !p.expired) || (u?.phase === "decision" && u.atb >= CONFIG.atbThreshold - 1e-6)) { armed.bsod = false; bsod(); }
+    }
+    const shell = $("diceRollShell");
+    if (armed.crits && shell) { if (!shell.hidden) armed.sawRoll = true; else if (armed.sawRoll) { armed.crits = false; armed.sawRoll = false; critStorm(); } }
+    if (ensures.size) runEnsures();
+    try { checkInstall(); tickClock(); } catch (e) { console.warn("hallucination clock", e); }
+  }, 250);
+}

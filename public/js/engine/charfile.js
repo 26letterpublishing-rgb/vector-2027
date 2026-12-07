@@ -38,6 +38,7 @@ export function characterFile(character, now = new Date()) {
   delete c.orders; // Cart Mart deliveries in the air belong to this room's play clock
   delete c.bmOrders; // so do Black Market drops
   delete c.prime; delete c.primeGoodbye; delete c.primeFeedback; // so does Prime
+  delete c.ghost; // Ghost Eyes' hidden information (the GM's computer sends it fresh)
   // Explore Features' free 9,999 Karma, and everything bought with it,
   // never leaves Explore Features (Jason, 2026-11-28).
   if (c.exploreFunded) {

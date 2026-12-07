@@ -35,6 +35,7 @@ import { mandelaSwap } from "../engine/mandela.js";
 import { fenceItem, exchange } from "../engine/courier.js";
 import { skillFamily } from "../engine/creation.js";
 import { REST_RULES, canRest, restText, applyRest, restSummary } from "../engine/rest.js";
+import { ghostIntel, hasGhostEyes } from "../engine/hallucinations.js"; // Ghost Eyes hallucinations (2026-12-06)
 
 // Requests a player can send to the GM's inbox (approve / deny). Each action:
 // { label, approve(host, playerId, request) → text sent back to the player }.
@@ -203,7 +204,12 @@ export class LobbyHost {
   // the ones the latest Milestone added (the "NEW" sticker).
   // The Network's tasks: what isn't live yet, and an unclaimed task's details, stay on the GM's computer.
   // Black Market: no outcomes, no fakes, and a dealer's honesty only once the player knows it.
-  playerView(c) { return { ...c, network: playerNetworkView(c.network), ...shopView(this.weaponStock), blackMarket: this.bmUnlocked, netTasks: undefined, netSeen: undefined, netRequest: undefined, net: playerTasksView(c, this.clockNow, this.net?.chains), ...this.bmView(c) }; }
+  playerView(c) { return { ...c, network: playerNetworkView(c.network), ...shopView(this.weaponStock), blackMarket: this.bmUnlocked, netTasks: undefined, netSeen: undefined, netRequest: undefined, net: playerTasksView(c, this.clockNow, this.net?.chains), ...this.bmView(c), ghost: this.ghostView(c) }; }
+  // Ghost Eyes (2026-12-06): real hidden information for the true hallucinations, only on a Ghost-Eyed player's device.
+  ghostView(c) { return ghostIntel(c, { honesty: (n) => bmDealer(n)?.honesty || "", story: this.story, chapterOn: this.ghostChapterOn }); }
+  // The GM's switch in the Script tab: hallucination #40 (the next chapter's title on a Cart Mart banner). Default on.
+  get ghostChapterOn() { try { return localStorage.getItem(`vector.ghostChapter.${this.code}`) !== "0"; } catch { return true; } }
+  set ghostChapterOn(on) { try { localStorage.setItem(`vector.ghostChapter.${this.code}`, on ? "1" : "0"); } catch { /* storage blocked */ } this.broadcast(); }
   bmView(c) {
     const room = this.bmRoom;
     const known = {};
@@ -1018,6 +1024,12 @@ export class LobbyHost {
     }
     if (message.type === "net") return this.netFromPlayer(playerId, message);
     if (message.type === "superior-reverence") return this.superiorReverence(playerId);
+    // Ghost Eyes (2026-12-06): a quiet line after each hallucination, already read.
+    if (message.type === "hallucination") {
+      const c = this.characters[playerId];
+      if (!c || !hasGhostEyes(c)) return;
+      return this.toInbox({ kind: "hallucination", from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `${c.name} just hallucinated: ${String(message.name || "").slice(0, 120)}${message.truth ? " (true)" : ""}`, unread: false });
+    }
     if (message.type === "milestone-reroll") return this.rerollMilestone(playerId, { n: Number(message.n), locks: message.locks });
     if (message.type === "milestone-choice") return this.chooseMilestone(playerId, { n: Number(message.n), pick: message.pick, locks: message.locks, bans: message.bans });
     if (message.type === "buy") return this.buy(playerId, message.cart);
@@ -1556,6 +1568,11 @@ export class LobbyGuest {
   // After a permanent death: make a new character.
   startOver() {
     return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "new-after-death" } }).catch(() => {});
+  }
+
+  // Ghost Eyes (2026-12-06): tell the GM's inbox which hallucination just played here.
+  hallucinated(name, truth = false) {
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "hallucination", name: String(name).slice(0, 120), truth: Boolean(truth) } }).catch(() => {});
   }
 
   messageGm(text) {

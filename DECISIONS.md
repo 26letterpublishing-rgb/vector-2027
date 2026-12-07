@@ -4954,3 +4954,47 @@ character's own total Milestones. "The black market is supposed to be OP and yom
 - Fence: a "Fence · +N ¥" button on items between fights. Black Market items pay half their base price; Cart Mart
   items pay 1 Yomi per 500 Karma of price (under 500: no button)*. A counterfeit is spotted and stays*.
 - Exchange Rate: two buttons by the Yomi count, 250 Karma → 1 Yomi and 1 Yomi → 250 Karma, one at a time*.
+
+## 2026-12-06: Ghost Eyes hallucinations in the player app (built from the approved preview)
+Jason's rules (all confirmed): only for Ghost Eyes; wait 90 − 80 × (Null − 1) / 15 play-clock minutes ±25%; only while
+the player is present (page showing, touched/typed/scrolled in the last 2 minutes), timed ones count down only while
+present; never stack; nothing real changes except the blue screen's lost time; dead buttons and reversed text out of
+combat only; a quiet GM Inbox line after each one ("(true)" for true ones); a "No flashing" player setting; a GM switch
+for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's hidden-info view, tested in
+`tests/hallucinations.test.js`), `ui/hallucinations.js` + `css/hallucinations.css` (the screens). Claude Code's calls *:
+- *The timer runs on the play clock the phone already gets (`lobbyClient.clockMs`): a paused or not-yet-begun session
+  holds it. It is saved per room and character on the phone, so a reload doesn't restart the wait. A hallucination also
+  waits while the first-run tutorial, new-character cards or a popup are up.
+- *Where they play: in a fight only the fight ones and the quiet "anywhere" ones (death message, upside down, whispers,
+  clock race, black and white, tabs, title, red tint, blips, badge, Vector Score title, the two roll ones). Out of
+  combat only, as well as dead buttons and reversed text: anything that covers the whole screen and needs a tap (black
+  screen, delivery, fake GM menu, Wobble Toast, reformatting, ads, trial popup) and anything that opens the sheet or
+  Cart Mart, so only the blue screen ever costs fight time.
+- *Sheet/shop ones open the screen they need (like the preview's tab switch): the sheet tab, or Cart Mart for the
+  banners. The Black Market is never opened for them (opening it can rotate its listings: a real change), so the
+  dealer's honesty (#29) and an order's fate (#34) glitch in on the Equipment tab next to the Black Market button.
+- *True ones whose information only the GM's computer has: the GM's computer adds `ghost` to a Ghost-Eyed player's
+  character view only (secret Network ratings, the honesty of the dealers they're seeing or ordering from, their
+  orders' fates, which Network tasks involve someone dying, the next Script chapter's title). It is left out of
+  character files. A true one with nothing real to show here isn't picked.
+- *#36: "involves someone dying" = the task's full text mentions killing/death/a body etc. It shows the real answer
+  either way ("☠ reward: someone dies" or "reward: nobody dies").
+- *#40 shows the chapter after the active one (none after the last chapter). The GM's switch is in the Script tab,
+  saved per room on the GM's computer (`vector.ghostChapter.<code>`), default on. A chapter change reaches the phone
+  with the next lobby update.
+- *#24 (blue screen) fires when the player's Command Window opens or their Decision meter fills while waiting behind
+  someone else. #25 / #26 change only the number in the damage show (the real damage is applied and logged); if no
+  enemy hits the player within 45 s, #26 pops over their token by itself, like the preview.
+- *#23: the dice roller turns each die to its 1 on screen for that throw; the real faces are used and reported.
+- *#27: a copy of a real enemy's token stands on an empty hex for 4 s.
+- *#12 / #35 never cover the title while it shows "waiting on…" or "PAUSED" (red, game-wide). #8 needs the play
+  clock on screen.
+- *#15 needs another party member (alone, it isn't picked). #32 uses a random party member, yourself if alone.
+- *GM Inbox: a new kind "hallucination", already read, no Reply. Encounter fights reach it through the GM Menu.
+- *Install moment: the first time this phone sees the character's Null (installing Ghost Eyes, or a new
+  Ghostwalker), out of a fight: the sheet opens on Stats, glitches, and the Null card appears.
+- *"No flashing" (Settings, saved on the device): hallucination flashes become fades, the install glitch shakes
+  instead, and the Black Market's honesty flash and the Kill Agent Alarm calm down too.
+- *Explore Features: Settings has "Ghost Eyes hallucinations" (pick one, Play, Install moment) on the fighter on
+  screen; real rooms never show it. `playHallucination(id)` (ui/hallucinations.js) plays any one on demand for
+  previews; every entry has a stable `id` and a short `name` (`gmName` is the Inbox line).

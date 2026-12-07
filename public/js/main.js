@@ -65,6 +65,7 @@ import { syncAnimTab } from "./fight/animtab.js";
 import { openUseItemPrompt, fightUseCard, fightUseToRoster } from "./fight/useitem.js";
 import { DEMO_HEXES, DEMO_HEX_R } from "./fight/vitals.js";
 import { maybeStartTutorial } from "./fight/tutorial.js";
+import { startHallucinations } from "./ui/hallucinations.js"; // Ghost Eyes (2026-12-06)
 import { checkThresholdTutorial, fightReveal, queueStartingCards, checkRevealedAttributes, celebratePurchase, checkActionUnlocks, checkAiming, checkExertion, checkInsight, checkMilestones, checkReverence, checkTutorials, queueCard, readSeen, animationBusy, renderInbox, runCardQueue, teach } from "./fight/cards.js";
 
 
@@ -2654,6 +2655,7 @@ if (ENCOUNTER) {
 }
 
 typeLogo();
+startHallucinations(); // Ghost Eyes hallucinations: this player's own device only (ui/hallucinations.js)
 startAttributeTinting(); // colour every Attribute mention (STR, DEX, ...) in its card colour
 combat.log(roomCode
   ? "Connected. Waiting for the GM."
