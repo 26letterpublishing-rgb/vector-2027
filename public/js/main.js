@@ -870,7 +870,7 @@ function actionBoxSignature() {
     sel: app.sel && { a: app.sel.actionId, d: app.sel.destHex },
     holdArmed: Boolean(app.holdArmed),
     acts: p?.type === "decision" ? combat.availableActions(p.unitId).map((a) => a.id + a.enabled) : null,
-    fa: fightAbilityUnit() ? fightAbilityOptions(combat, fightAbilityUnit().id).map((a) => a.id + a.enabled + (a.targets || []).length) : null,
+    fa: fightAbilityUnit() ? fightAbilityOptions(combat, fightAbilityUnit().id).map((a) => a.id + a.enabled + (a.note || "") + (a.targets || []).length) : null,
     pos: s.status === "setup" ? s.units.map((u) => Boolean(u.pos)) : null,
     setup: s.status === "setup" ? setup : null,
     home: atHome() ? app.homeSig : null,

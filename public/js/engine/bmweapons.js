@@ -22,6 +22,7 @@ import { lineOfSight, neighbors, straightHexes, levelGapOk, punchClear } from ".
 import { wallsOf, crossings } from "./walls.js";
 import { ammoItem } from "./shop.js";
 import { characterMilestones } from "./cybernetics.js";
+import { signalJammed } from "./fighttricks.js"; // Signal Jam: X-Ray Scope, Leash
 
 export { BM_WEAPONS };
 const fmt = (n) => String(Math.round(n * 100) / 100);
@@ -182,7 +183,7 @@ export function bmSight(cb, attacker, target, w) {
   const opened = cb.state.openedDoors || {};
   const from = cb.hexOf(attacker);
   const to = cb.hexOf(target);
-  if (w.xray && hexDistance(from, to) <= w.xray) {
+  if (w.xray && hexDistance(from, to) <= w.xray && !signalJammed(cb, attacker)) {
     const sight = lineOfSight(cb.board, attacker.pos, target.pos, { ...opened, throughWalls: true });
     if (sight.clear) return { ...sight, xray: true };
   }
@@ -246,7 +247,7 @@ export function bmShotProfile(cb, attacker, target, g, a, profile) {
   const noDodge = (why) => { pf = { ...pf, ambush: true, ambushAlways: true, bmNoDodge: why }; };
   // Leash: an aimed shot locks on; while the lock holds, shots can't be Dodged
   // (the shot that locks on too*).
-  if (w.leash) {
+  if (w.leash && !signalJammed(cb, attacker)) {
     if ((a.aims || 0) + (a.heldAims || 0) >= 1) {
       if (st.lock?.targetId !== target.id) cb.log(`${attacker.character.name}'s ${w.name} LOCKS ON to ${target.character.name}.`, { kind: "action", unitId: attacker.id });
       st.lock = { targetId: target.id, uid: baseUid(g.uid) };
@@ -304,7 +305,7 @@ export function bmLaunchSwarm(cb, attacker, p, check) {
   const pf = cb.profileOf(p);
   const A = attacker.character;
   const need = pf.targetNumber;
-  const hit = check.total >= need;
+  const hit = Boolean(p.returned) || check.total >= need; // Return to Sender: right on the thrower
   const critical = check.total >= need * 2;
   const from = cb.hexOf(attacker);
   const aimed = { ...p.targetHex };
