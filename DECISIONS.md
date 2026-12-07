@@ -5381,3 +5381,12 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
 - Now another player's whole Stats tab (name, Attributes, dice, Skills) shows as yours (app.ghostSheet in
   fight/sheet.js). It ends on a real scroll, a tab change or the sheet closing, or 15 s after the first tap
   (*counted from the tap, like the other hallucinations, so a player away from the screen still sees it).
+
+## 2026-12-07: Signal Hunter: hack other players' Inboxes (draft, in the Sheet, not built)
+- Jason: "Add a new signal hunter ability where you can hack into the inboxes of other players."
+- Added to the Class Abilities Sheet (Signal Hunter tab, row 28; now 23 Abilities):
+  *Read Receipts · *In between · *balls from Computers, *Start 3 · *needs Computers 3 and Deep Profile ·
+  *"Hack into another player's Inbox: read every message between them and the GM, old and new, as it arrives.
+  They aren't told." (*Not "Wiretap": Jason removed an Ability by that name on 2026-12-06.)
+- Open: who and how often (one player per session? everyone, always?), whether the other player ever finds out,
+  and whether the GM can keep a message out of it.
