@@ -56,7 +56,7 @@
 </div>
 <footer>
   <button type="button" id="play">▶ Play</button>
-  <button type="button" id="slow">Slow motion: off</button>
+  <button type="button" id="slow" class="on">Slow motion: on</button>
   <span class="frames">The three frames, cut from your picture: <canvas id="f0" width="112" height="112"></canvas><canvas id="f1" width="112" height="112"></canvas><canvas id="f2" width="112" height="112"></canvas></span>
   <span class="note" id="note"></span>
 </footer>
@@ -65,7 +65,7 @@ const $ = (id) => document.getElementById(id);
 const stage = $("stage"), fx = $("fx"), g = fx.getContext("2d");
 const rand = (a, b) => a + Math.random() * (b - a);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms * slowK));
-let slowK = 1;
+let slowK = 3; // Jason (2026-12-06): the slow-motion version works best, so it is the normal speed now
 
 // ---------------------------------------------------------------- the map ---
 function layout() {
