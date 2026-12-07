@@ -159,3 +159,26 @@ test("Getaway Driver and Express Shipping speed up Move actions", async () => {
   assert.ok(fast.total < plain.total);
   assert.equal(actionTiming(make("Black Courier", ["bc:getaway-driver"]), "punch").total, actionTiming(make(), "punch").total);
 });
+
+test("Afterimage: the first damage each fight misses, and they're on a hex next to where they stood", async () => {
+  const { Combat } = await import("../public/js/engine/combat.js");
+  const { makeDuelFighter } = await import("../public/js/engine/rules.js");
+  const { createBoard } = await import("../public/js/engine/hexgrid.js");
+  const board = createBoard({ cols: 12, rows: 6 });
+  const fighters = [makeDuelFighter({ id: "john", name: "John", team: "pc", rating: 4 }), makeDuelFighter({ id: "op", name: "OP", team: "npc", rating: 1 })];
+  fighters[1].abilities = [{ id: "ge:afterimage", name: "Afterimage" }];
+  const combat = new Combat({ board, fighters, rng: () => 0.5, freeForAll: true });
+  combat.place("john", { col: 1, row: 1 });
+  combat.place("op", { col: 4, row: 2 });
+  combat.begin();
+  const op = combat.unit("op");
+  const before = { ...op.character.hp };
+  const damage = { applied: 50, exact: 50, str: 1, crit: 1, extra: 1, power: 1, momentum: 1, show: 1, phase: 1 };
+  const hit = () => combat.dealDamage(combat.unit("john"), op, damage, { results: [6], raw: 6, pf: { kind: "gun", damageAttr: "PER" }, critical: false, targetPhase: null });
+  hit();
+  assert.deepEqual(op.character.hp, before);
+  const hex = combat.hexOf(op);
+  assert.equal(Math.max(Math.abs(hex.col - 4), Math.abs(hex.row - 2)) <= 1 && !(hex.col === 4 && hex.row === 2), true);
+  hit();
+  assert.notDeepEqual(op.character.hp, before, "only the first time");
+});

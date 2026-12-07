@@ -4939,3 +4939,6 @@ character's own total Milestones. "The black market is supposed to be OP and yom
 - Combat passives: Getaway Driver (Move, Sprint, Rocket Feet take 25% less time) and Express Shipping (their
   Preparation and Recovery take half; no Tackle or Detain on them while moving)*. Untouchable Cargo: not offered as a
   Disarm, Detain, Carry Body or Loot target. Unpredictable: aims don't count against them; Lock-On refuses them.
+- Afterimage: the first hit that would do damage each fight does nothing, and they appear on a random empty hex
+  next to where they stood (a move in progress stops; held, carried or in a Mech: they stay put)*. Burning (On Fire)
+  doesn't trigger it*.

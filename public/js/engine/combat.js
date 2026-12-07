@@ -4248,6 +4248,19 @@ export class Combat {
       this.emit({ type: "damage", attackerId: A.id, targetId: T.id, amount: 0, critical, before: { ...T.hp }, after: { ...T.hp }, raw, multipliers: [], kind: pf.kind, armor: null });
       return { applied: { stabilityLost: 0, coreLost: 0, hp: T.hp }, armor: { remaining: 0, broke: [] }, reachedHp: false };
     }
+    // Afterimage (Ghost Eyes, Jason 2026-12-06): the first time they take damage each fight, it was an afterimage:
+    // no damage, and they're on a random empty hex next to where they stood (if there is one).
+    if (damage.applied > 0 && target.pos && !target.used?.afterimage && ownsAbility(T, "ge:afterimage")) {
+      (target.used ||= {}).afterimage = true;
+      const here = this.hexOf(target);
+      if (target.action?.id === "move") this.stopMove(target.id);
+      const around = neighbors(this.board, here);
+      const free = this.freeNeighbor(target, here, around[Math.floor(this.rng() * around.length)]);
+      if (free && !this.inMech(target) && !target.detainedBy && !target.carriedBy) { target.pos = hexCenter(this.board, free); this.layoutHex(free); this.layoutHex(here); }
+      this.log(`${A.name} hits ${T.name}... an afterimage! ${T.name} was never there.`, { kind: "miss", unitId: target.id });
+      this.emit({ type: "damage", attackerId: A.id, targetId: T.id, amount: 0, critical, before: { ...T.hp }, after: { ...T.hp }, raw, multipliers: [], kind: pf.kind, armor: null });
+      return { applied: { stabilityLost: 0, coreLost: 0, hp: T.hp }, armor: { remaining: 0, broke: [] }, reachedHp: false };
+    }
     const armor = hitArmor(wornArmor(T), damage.applied, pf.ignoresShields ? (pt) => pt.shape !== "shield" : undefined, { piercing: Boolean(pf.piercing), shieldHalf: Boolean(pf.shieldHalf) });
     const applied = applyDamage(T.hp, armor.remaining, threshold);
     // Non-lethal (Beanbag Riot Gun): it can't take anyone below 1 Core mark.
