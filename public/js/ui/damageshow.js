@@ -71,8 +71,11 @@ export function quakeSize(amount) {
 // Pure timing plan for one damage event (exported for tests).
 // event.raw and event.multipliers are optional: without them the show is the
 // original single slam of the final number.
-export function damagePlan({ amount, before, after, critical = false, raw, multipliers, armor = null, amp = null }, { reduced = false } = {}) {
+export function damagePlan({ amount, before, after, critical = false, raw, multipliers, armor = null, amp = null, core = null }, { reduced = false } = {}) {
   amount = Number.isFinite(amount) ? amount : 0;
+  // Core penalty (Jason, 2026-12-06: "applied last"): the slams build to the damage before Core (top),
+  // then a "−3 Core" chip lands and the number drops to the final damage.
+  const top = core?.value > 0 && Number.isFinite(core.before) && core.before > 0 ? core.before : amount;
   const magnitude = fury(amount);                            // 0 .. 7 (capped)
   const marks = [];
   for (let i = before.stability - 1; i >= after.stability; i -= 1) marks.push({ type: "S", index: i });
@@ -80,16 +83,16 @@ export function damagePlan({ amount, before, after, critical = false, raw, multi
   const speed = reduced ? 0.6 : 1;
 
   // The dice total counts up first, then each multiplier slams down.
-  const base = amount > 0 && Number.isFinite(raw) && raw > 0 ? raw : amount;
-  const mults = amount > 0 ? (multipliers || []) : [];
+  const base = top > 0 && Number.isFinite(raw) && raw > 0 ? raw : top;
+  const mults = top > 0 ? (multipliers || []) : [];
   const countMs = Math.min(900, 350 + Math.log10(Math.max(1, base)) * 110) * speed;
   const steps = [];
   let running = base;
   let at = countMs + 320 * speed;                              // the short pause after the dice total lands
   // AMPLIFIED (Black Market weapons, Cybernetic Arm): the slams first show the
   // numbers before the Amp; the Amp comes after them.
-  const amped = amount > 0 && amp?.value > 1 && Number.isFinite(amp.before) ? amp : null;
-  const beforeAmp = amped ? amped.before : amount;
+  const amped = top > 0 && amp?.value > 1 && Number.isFinite(amp.before) ? amp : null;
+  const beforeAmp = amped ? amped.before : top;
   mults.forEach((m, i) => {
     running *= m.value;
     const last = i === mults.length - 1;
@@ -114,8 +117,14 @@ export function damagePlan({ amount, before, after, critical = false, raw, multi
       t += 330 * speed;
     });
     const numberAt = t + 120 * speed;
-    ampPlan = { at: slamAt, value: amped.value, name: amped.name || "Amp", ups, numberAt, before: beforeAmp, final: amount, upMs: 260 * speed };
+    ampPlan = { at: slamAt, value: amped.value, name: amped.name || "Amp", ups, numberAt, before: beforeAmp, final: top, upMs: 260 * speed };
     lead = numberAt + (amount >= 1e6 ? 900 : amount >= 1e5 ? 650 : 480) * speed;
+  }
+
+  let corePlan = null;
+  if (top !== amount) {
+    corePlan = { at: Math.max(lead, countMs + 320 * speed), value: core.value, before: top, final: amount };
+    lead = corePlan.at + 700 * speed;
   }
 
   const ringAt = lead + 380 * speed;                           // ring starts turning to the target
@@ -134,7 +143,7 @@ export function damagePlan({ amount, before, after, critical = false, raw, multi
   const cosmic = amount >= 1e6;
   const hold = (700 + Math.min(1100, magnitude * 150) + (critical ? 250 : 0) + (down ? 600 : 0) + (cosmic ? 900 : 0)) * speed;
   const end = Math.max(lead + 2000 * speed, marksEnd + hold);
-  return { magnitude, base, steps, amp: ampPlan, countMs, stepCountMs: 260 * speed, lead, marks, ringAt, armorMarks, armorAt, armorInterval, marksAt, interval, marksEnd, down, end };
+  return { magnitude, base, steps, amp: ampPlan, core: corePlan, countMs, stepCountMs: 260 * speed, lead, marks, ringAt, armorMarks, armorAt, armorInterval, marksAt, interval, marksEnd, down, end };
 }
 
 // Font size in px: grows with the order of magnitude, capped to fit the width.
@@ -245,7 +254,7 @@ export class DamageShow {
     // The stage's bottom edge sits just over the ring's top, so the ring (which
     // grows during the show) stays visible underneath. Never off the top.
     const rect = this.anchor();
-    const stageHeight = finalSize * 1.1 + 62 + (plan.steps.length ? 44 : 0);
+    const stageHeight = finalSize * 1.1 + 62 + (plan.steps.length || plan.core ? 44 : 0);
     const y = Math.max(stageHeight + 8, rect ? rect.top - 4 : innerHeight * 0.35);
     this.stageY = y;
     this.back.innerHTML = `
@@ -313,6 +322,20 @@ export class DamageShow {
       void el.offsetWidth;
       el.classList.add("dmg-shake");
     }
+  }
+
+  // The Core penalty lands last: a "−3 Core" chip, and the number drops.
+  coreSlam(cp) {
+    const box = this.layer.querySelector(".dmg-mults");
+    if (box) {
+      const chip = document.createElement("span");
+      chip.className = "dmg-mult key-core";
+      chip.innerHTML = `<b>−${fmtNumber(cp.value)}</b> Core`;
+      box.appendChild(chip);
+    }
+    this.stageEl?.classList.remove("thump", "pump");
+    void this.stageEl?.offsetWidth;
+    this.stageEl?.classList.add("thump");
   }
 
   // One multiplier slams down: its chip lands, the number pumps up bigger.
@@ -466,13 +489,18 @@ export class DamageShow {
       for (const up of ap.ups) { const k = (t - up.at) / ap.upMs; if (k >= 0 && !up.shownDone) this.ampChip(up, Math.min(1, k)); }
       if (!s.ampFinal && t >= ap.numberAt) { s.ampFinal = true; this.ampLand(ap); }
     }
+    const cp = plan.core;
+    if (cp && !s.coreSlammed && t >= cp.at) { s.coreSlammed = true; this.coreSlam(cp); }
 
     // The number on screen: the dice total counts up (fast slot-machine roll),
     // then each slam rolls it quickly up to the new value.
     if (this.numberEl) {
       let value;
       // 15 and under just appear at their value: no counting.
-      if (!done) {
+      if (cp && t >= cp.at) {
+        const k = Math.min(1, (t - cp.at) / plan.stepCountMs);
+        value = cp.before <= STILL_MAX ? cp.final : cp.before + (cp.final - cp.before) * (1 - Math.pow(1 - k, 3));
+      } else if (!done) {
         const k = Math.min(1, t / plan.countMs);
         value = plan.base <= STILL_MAX ? plan.base : plan.base * (1 - Math.pow(1 - k, 3));
       } else if (ap && t >= ap.numberAt) {

@@ -419,10 +419,8 @@ const halveBonus = (m) => 1 + (m - 1) / 2;
 //   share      Triple Rockets: each rocket deals ÷3 (×1/3), its own slam.
 //   electric   Electric damage against a Mech: ×2, its own slam.
 export function computeDamage({ raw, strRating, critical, targetPhase, attr = "STR", critExtra = 1, halve = false, blast = 1, boost = 0, boostName = null, momentum = 1, momentumHexes = 0, show = 1, strike = 1, strikeName = null, share = 1, shareName = null, electric = 1, phaseMult = null, stim = 1, stimName = null, amp = 1, ampName = null, core = 0 }) {
-  // Core penalty (Jason, 2026-12-06: Core affects every dice roll, "it should even affect damage"):
-  // off the damage dice before the multipliers, never below 0*.
-  const rolled = raw;
-  if (core > 0) raw = Math.max(0, raw - core);
+  // Core penalty (Jason, 2026-12-06: Core affects every dice roll, "it should even affect damage"; "It's
+  // applied last"): it comes off the final damage, after every multiplier and the Amp, never below 0*.
   const h = halve ? halveBonus : (m) => m;
   const str = h(strengthMultiplier(strRating));
   const power = h(1 + boost);
@@ -441,12 +439,13 @@ export function computeDamage({ raw, strRating, critical, targetPhase, attr = "S
   const others = [crit, extra, phase, blast, power, run, flair, swing, share, electric, stim];
   const plain = raw * str * others.reduce((p, m) => p * m, 1);
   const exact = amp === 1 ? plain : raw * str * amp * others.reduce((p, m) => p * (m > 1 ? m * amp : m), 1);
-  const applied = Math.floor(capDamage(exact) + 1e-9);
+  const full = Math.floor(capDamage(exact) + 1e-9);
+  const applied = core > 0 ? Math.max(0, full - core) : full;
   // Before the Amp (for the damage show's AMPLIFIED moment).
   const preAmp = Math.floor(capDamage(plain) + 1e-9);
   return {
     raw, str, attr, crit, extra, phase, blast, halved: halve, exact, applied, capped: !(exact <= MAX_DAMAGE),
-    ...(core > 0 ? { core, rolled } : {}),
+    ...(core > 0 ? { core, preCore: full } : {}),
     ...(share !== 1 ? { share, shareName } : {}),
     ...(electric !== 1 ? { electric } : {}),
     ...(stim !== 1 ? { stim, stimName } : {}),

@@ -5192,9 +5192,12 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
   (except things like coin flips). it should even affect damage."
 - Each lost ✕ (after Resilience) is −1 on every roll a character makes: To-Hit, Dodge, Skill checks (they already
   had it), damage, the Sticky Bomb pull-off check, the nanite Purge check and the Black Market insight check.
-- Damage: *the penalty comes off the damage dice total before the multipliers (8 rolled, Core −3, ×2 STR = 10),
-  *never below 0. *Multi-hit attacks (bursts, split barrels) lose it on each hit's dice. *Spending Exertion on the
-  attack's To-Hit also clears it from that attack's damage (one push through the pain covers the attack).
+- Damage, Jason: "It's applied last." The penalty comes off the final damage, after every multiplier and the Amp
+  (8 rolled ×2 STR = 16, Core −3 = 13), *never below 0. The damage show slams the multipliers, then a "−3 Core"
+  chip lands and the number drops.
+- Bursts and split barrels, Jason: "Every bullet." Each hit loses it.
+- *Spending Exertion on the attack's To-Hit also clears it from that attack's damage (one push through the pain
+  covers the attack).
 - *Not affected: things that aren't the character's own roll (fire ticks, nanites ticking, a Drone's own shots) and
   coin flips.
 - The sheet, the Core card and the roll windows now say "every roll you make, damage included".

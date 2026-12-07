@@ -921,6 +921,8 @@ button.skill-chip.on { background: color-mix(in srgb, var(--attr) 25%, transpare
   animation: dmgChip .36s cubic-bezier(.2, 1.7, .35, 1) both;
 }
 .dmg-mult b { font-size: 22px; margin-right: 4px; }
+/* The Core penalty, last (Jason, 2026-12-06): dark, sinking, magenta-edged (red is for pauses). */
+.dmg-mult.key-core { background: linear-gradient(180deg, #3a2440, #16091c); color: #ffb3dd; border-color: #ff3fa4; box-shadow: 0 4px 0 #0a020d, 0 0 14px rgba(255, 63, 164, .55); }
 .dmg-mult.key-str { background: linear-gradient(180deg, #ffb35c, #d9641a); box-shadow: 0 4px 0 #4a2208, 0 0 18px rgba(255, 150, 60, .85); }
 /* Broken Vessel Shot / Mega-Power Melee: its own slam, Exertion purple. */
 .dmg-mult.key-power { background: linear-gradient(180deg, #e38bff, #8a2bd9); box-shadow: 0 4px 0 #3a0a52, 0 0 18px rgba(200, 100, 255, .85); }
