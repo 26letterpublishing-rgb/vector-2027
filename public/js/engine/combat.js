@@ -30,6 +30,7 @@ import { segmentsCross } from "./walls.js";
 import { DOOR_SECONDS, hasWalls, crossings, addWall, removeWall, cutOpening, addRoom, nearestWall } from "./walls.js";
 import { armorTrack, hitArmor, ARMOR_SLOTS } from "./armor.js";
 import { wornArmor, holsteredGuns, ammoItem, wearItem, autoHolster, wornMech, loadMechRockets, grenadesOf, useGrenade } from "./shop.js";
+import { droneMethods, isDroneAction } from "./drones.js"; // Drone Shepherd (engine/drones.js)
 
 const EPS = 1e-9;
 const PHASES = ["preparation", "execution", "recovery"];
@@ -877,6 +878,7 @@ export class Combat {
       if (c.hp.core <= 0) unit.defeated = true; // already down from an earlier fight
     }
     this.setUpMechs();
+    this.dronesBegin(); // Drone Shepherd (engine/drones.js)
     for (const unit of s.units) this.faceNearestEnemy(unit);
     this.log("COMBAT BEGINS. Decision meters start at 0%.", { kind: "system" });
     this.emit({ type: "begin" });
@@ -1049,6 +1051,7 @@ export class Combat {
       Object.assign(unit, freshCombatFields(), { pos: null, facing: 0 });
     }
     this.resetMechs();
+    this.dronesReset(); // Drone Shepherd (engine/drones.js)
     this.log("Combat reset (HP, Exertion and ammo back to how the fight began). GM: drag fighters to new hexes if you like, then Begin Combat.", { kind: "system" });
     this.emit({ type: "reset" });
   }
@@ -1086,6 +1089,7 @@ export class Combat {
       if (s.freeze && s.time >= s.freeze.until - EPS) this.endFreeze();
       this.tickMechs(); // background reloads that finish now
       this.tickFire(); // people On Fire burn
+      this.tickDrones(); // Drone Shepherd (engine/drones.js): Offense shots
       const due = this.dueUnits(skipId);
       if (skipId && this.state.pending?.expired) this.interruptExpired();
       this.takeDueRockets(); // rockets that land now explode first
@@ -1095,7 +1099,7 @@ export class Combat {
   }
 
   nextEventDelay(skipId) {
-    let best = Math.min(this.nextRocketDelay(), this.nextMechDelay(), this.nextFireDelay(), this.state.freeze ? Math.max(0, this.state.freeze.until - this.state.time) : Infinity);
+    let best = Math.min(this.nextRocketDelay(), this.nextMechDelay(), this.nextFireDelay(), this.nextDroneDelay() /* Drone Shepherd */, this.state.freeze ? Math.max(0, this.state.freeze.until - this.state.time) : Infinity);
     for (const unit of this.activeUnits(skipId)) {
       const frozen = this.staggerLeft(unit); // a Staggered stopwatch waits first
       if (unit.phase === "decision") {
@@ -1121,7 +1125,8 @@ export class Combat {
       + (p?.profile?.defense?.bonus || 0)
       + (p?.profile?.kind === "gun" && this.riotShield(target, this.unit(p.attackerId)) ? 3 : 0)
       + (this.guns(target || { character: {} }).some((g) => g.drawn && g.weapon.heldDefense) ? 2 : 0) + (p?.targetPhase === "recovery" ? WEAPONS[target?.action?.weapon]?.recoveryDodge || 0 : 0)
-      + this.stimRollMod(target, p?.defense);
+      + this.stimRollMod(target, p?.defense)
+      + this.overwatchMod(target); // Drone Shepherd (engine/drones.js): Overwatch
   }
 
   // The stopwatch-phase part of a defense roll. Guarding (Guard Up) is all
@@ -1300,6 +1305,7 @@ export class Combat {
         unit.elapsed = Math.min(this.phaseDuration(unit), unit.elapsed + dt);
         if (unit.action?.id === "move" && unit.phase === "execution") this.updateMovePosition(unit);
         if (unit.action?.dash && unit.phase === "preparation") this.updateDash(unit);
+        if (unit.action?.id === "ds-lift" && unit.phase === "execution") this.updateLift(unit); // Drone Shepherd (engine/drones.js): Sky Lift
         // Anticipation (Ability): the Decision meter fills early (not on a Move,
         // which already arrives with a full meter).
         if (unit.action?.id !== "move" && earlyDecisionPhases(unit.character).includes(unit.phase)) {
@@ -1516,7 +1522,7 @@ export class Combat {
     const sameHexLiving = living.some((u) => sameHex(here, this.hexOf(u)));
     const sameHexProne = this.others(unitId).some((u) => u.defeated && u.pos && sameHex(here, this.hexOf(u)));
     // Prone (Tackle): Stand Up (1 s) before moving.
-    const list = unit.prone
+    let list = unit.prone
       ? [{ id: "stand", label: "Stand Up", enabled: true }, { id: "move", label: "Move", enabled: false, note: "stand up first" }]
       : unit.deployedUid ? [{ id: "move", label: "Move", enabled: false, note: "pack up first" }]
       : [{ id: "move", label: "Move", enabled: true }];
@@ -1645,6 +1651,7 @@ export class Combat {
     // An empty Mech next to you: climb in (anyone can, Jason).
     const mechs = this.enterableMechs(unit);
     if (mechs.length) list.push({ id: "mech-enter", label: "Enter Mech", enabled: !unit.prone, note: unit.prone ? "stand up first" : undefined, mechs: mechs.map((m) => m.id) });
+    list = this.droneActions(unit, list); // Drone Shepherd (engine/drones.js)
     // Counterattack's freeze: you can't move while time is frozen (Jason).
     if (this.state.freeze?.unitId === unit.id) return list.map((a) => (["move", "sprint", "mech-enter"].includes(a.id) ? { ...a, enabled: false, note: "time is frozen" } : a));
     return list;
@@ -1679,6 +1686,7 @@ export class Combat {
 
   previewTiming(unitId, actionId, dest = null, opts = {}) {
     const unit = this.unit(unitId);
+    if (isDroneAction(actionId)) return this.droneTiming(unit, actionId, opts); // Drone Shepherd (engine/drones.js)
     if (actionId === "move" || actionId === "sprint" || actionId === "rocket-feet") {
       const feet = actionId === "rocket-feet";
       const plan = dest ? this.planMoveFor(unit, hexAt(this.board, dest), feet) : null;
@@ -2189,6 +2197,8 @@ export class Combat {
     const MECH_IDS = ["move", "rocket-feet", "mech-rockets", "minigun", "laser", "mech-exit"];
     if (this.inMech(unit) && !MECH_IDS.includes(choice.id)) return { ok: false, error: "Inside a Mech you can only use the Mech's actions." };
     if (!this.inMech(unit) && MECH_IDS.slice(1).includes(choice.id)) return { ok: false, error: "That's a Mech action: climb into a Mech first." };
+    const emp = this.empRefuses(unit, choice); // Drone Shepherd (engine/drones.js): EMP Burst
+    if (emp) return emp;
     const timed = (timing) => `PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s`;
     if (choice.id === "mech-enter") {
       const m = this.enterableMechs(unit).find((x) => !choice.mechId || x.id === choice.mechId);
@@ -2523,6 +2533,9 @@ export class Combat {
       unit.atb = 0;
       startPhase = "recovery";
       this.log(`${unit.character.name} → Stand Up`, { kind: "action", unitId, detail: [`REC ${fmt(timing.total, 1)}s (counts as Recovery)`] });
+    } else if (isDroneAction(choice.id)) {
+      const r = this.chooseDrone(unit, choice); // Drone Shepherd (engine/drones.js)
+      if (!r.ok || r.free) return r;
     } else if (choice.id === "move" || choice.id === "sprint" || choice.id === "rocket-feet") {
       if (s.freeze?.unitId === unitId) return { ok: false, error: "You can't move while time is frozen." };
       if (unit.prone) return { ok: false, error: "Stand Up before moving." };
@@ -2597,6 +2610,7 @@ export class Combat {
     s.queue = s.queue.filter((id) => id !== unitId);
     s.pending = null;
     this.enterPhase(unit, startPhase);
+    this.droneWave(unit); // Drone Shepherd (engine/drones.js): each action brings the next wave
     this.startNextPending();
     this.emit({ type: "chosen", unitId, choice });
     return { ok: true };
@@ -2781,6 +2795,9 @@ export class Combat {
       this.afterAttack(attacker, { advance: false });
       return false;
     };
+    const emp = this.empBlocks(attacker); // Drone Shepherd (engine/drones.js): EMP Burst
+    if (emp) return finishMiss(emp);
+    if (isDroneAction(a?.id)) return this.beginDroneAction(attacker, batchId, finishMiss); // Drone Shepherd (engine/drones.js)
     // Mech: Triple Rockets (a hex, like Fire Rocket).
     if (a?.id === "mech-rockets") {
       const m = this.mechOf(attacker);
@@ -2981,6 +2998,7 @@ export class Combat {
       targetPhase: this.effectivePhase(target),
       profile,
     };
+    this.droneMarks(this.state.pending); // Drone Shepherd (engine/drones.js): Distractions
     this.emit({ type: "pending", pending: this.state.pending });
     return true;
   }
@@ -3057,7 +3075,7 @@ export class Combat {
     const pf = this.profileOf(p);
     // Flashbang: −4 To-Hit for 5 s.
     const flashed = ((this.unit(p.attackerId)?.flashUntil || 0) > this.state.time ? GRENADES.flashbang.flash.toHit : 0) + (this.unit(p.attackerId)?.cursed || 0) + (this.unit(p.attackerId)?.action?.frozenToHit || 0);
-    return checkTotal({ results, skill: skillLevel(A, pf.skill), modifier: pf.modifier + flashed + this.stimRollMod(this.unit(p.attackerId), p.attack) + this.eyeBonus(p), corePenalty: this.rollPenalty(A, p.attack) });
+    return checkTotal({ results, skill: skillLevel(A, pf.skill), modifier: pf.modifier + flashed + this.stimRollMod(this.unit(p.attackerId), p.attack) + this.eyeBonus(p) + (p.distract || 0) + this.hunterBonus(p) /* Drone Shepherd: Distractions, Hunter-Killer */, corePenalty: this.rollPenalty(A, p.attack) });
   }
   // Cybernetic Arms: Amp on every attack that uses the STR multiplier and
   // doesn't shoot a bullet (Jason, 2026-12-06). Not a Mech's weapons*.
@@ -3578,6 +3596,7 @@ export class Combat {
       if (target && this.isShot(pf) && targetingEye(A)) { attacker.eyeShots ||= {}; attacker.eyeShots[target.id] = (attacker.eyeShots[target.id] || 0) + 1; }
       if (pf.kind === "gun" && !pf.rocket && !pf.mech) this.checkJam(attacker, check);
       if (attacker.action?.shared && !attacker.action.sharedAttack) attacker.action.sharedAttack = { ...p.attack };
+      if (p.droneTarget || this.droneShieldBlock(attacker, target, p, pf)) return this.resolveDroneShot(attacker, p, pf, check); // Drone Shepherd (engine/drones.js): Shoot Drone, Drone Shield
       // Suppressed (Ambush shot): someone whose Decision meter hasn't filled
       // yet this fight never saw it coming: no Dodge.
       if (pf.ambush && target && (!target.filledOnce || pf.ambushAlways) && !this.inMech(target)) {
@@ -4215,7 +4234,7 @@ export class Combat {
   // Head), then Stability and Core. A hit marks the armor's own points
   // broken; they stay broken. Logs it, starts the damage show, and downs
   // the target if that was the last mark. Returns { applied, armor, reachedHp }.
-  dealDamage(attacker, target, damage, { results, raw, pf, critical, targetPhase, label = "" }) {
+  dealDamage(attacker, target, damage, { results, raw, pf, critical, targetPhase, label = "", quiet = false }) {
     const A = attacker.character;
     const T = target.character;
     const threshold = hpThreshold(T);
@@ -4265,7 +4284,7 @@ export class Combat {
       ],
     });
     this.emit({
-      type: "damage", attackerId: A.id, targetId: T.id, amount: damage.applied, critical, before, after: { ...T.hp },
+      type: quiet ? "drone-damage" : "damage", attackerId: A.id, targetId: T.id, amount: damage.applied, critical, before, after: { ...T.hp }, // quiet: a Drone's automatic shot, no damage show (Drone Shepherd)
       raw, multipliers: damageMultipliers(damage, targetPhase), kind: pf.kind,
       // What the armor did (for the damage show).
       armor: armorBefore.length ? { before: armorBefore, broke: armor.broke.map((pt) => ({ slot: pt.slot, index: pt.index, shape: pt.shape, threshold: pt.threshold })), through: armor.remaining } : null,
@@ -4837,3 +4856,6 @@ function rollMath(attr, skill, results, check, extras, coreNegated = false) {
 const DIE_STEPS = [4, 6, 8, 10, 12, 20];
 function biggerDie(sides) { const i = DIE_STEPS.indexOf(sides); return i >= 0 && i < DIE_STEPS.length - 1 ? DIE_STEPS[i + 1] : sides; }
 function knucklesOn(character) { return (character?.items || []).some((i) => i.knuckles && i.amount > 0); }
+
+// Drone Shepherd (engine/drones.js): the Drones' rules live there.
+Object.assign(Combat.prototype, droneMethods);

@@ -14,6 +14,7 @@ import { raceName, cleanBirthday, darkTint, upgradeClassName, upgradeSkills, upg
 import { ARMOR_SLOTS } from "./armor.js";
 import { abilityInfo } from "./abilities.js";
 import { CARRY_SLOTS, slotFits, RENAMED_ITEMS } from "./shop.js";
+import { cleanDrones, cleanDroneAwards } from "./drones.js"; // Drone Shepherd
 import { NETWORK_STATS, newNetwork, cleanProfile, clampScore, clampRating, clampCredit } from "./network.js";
 // (Vector Score files from before 2026-12-01 counted down; they're turned around on load.)
 
@@ -191,6 +192,9 @@ export function cleanCharacter(raw) {
   if (Object.keys(cyber).length) c.cybernetics = cyber;
   if (c.cybernetics?.["ghost-eye"]) revealNull(c);
   giveGhostwalkerEyes(c);
+  // Drone Shepherd: the flock (how many, how many broken) and the +1 Drone awards.
+  const drones = cleanDrones(raw.drones); if (drones) c.drones = drones;
+  const awards = cleanDroneAwards(raw.droneAwards); if (awards) c.droneAwards = awards;
   c.exertion.max = exertionMax(c);
   c.exertion.current = int(raw.exertion?.current, 0, c.exertion.max, c.exertion.max);
   return c;
