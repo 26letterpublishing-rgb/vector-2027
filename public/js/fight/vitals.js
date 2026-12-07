@@ -116,7 +116,7 @@ export function vitalsHTML(c) {
   const hpMore = `${calc(`${CONFIG.stabilityMarks} Stability ○ and ${CONFIG.coreMarks} Core ✕. ${lostS || lostC ? `Lost: ${lostS} ○, ${lostC} ✕.` : "None lost."} Lost marks stay lost from fight to fight until you rest.`)}
       <div class="hp-sub"><b>Threshold</b> <span>${hthShown ? `${attrNum("HTH", threshold)} damage per mark` : "1 damage per mark"}</span></div>${thresholdText}
       <div class="hp-sub"><b>Core penalty</b> <span>${corePenalty(c) ? `−${corePenalty(c)}` : "none"}</span></div>
-      ${calc(`Lost ✕ Core marks make your To-Hit and Dodge rolls worse (damage rolls aren't affected). Spending any Exertion on a roll also ignores it for that roll.${at(1, ` ${feeds("Resilience")} cancels some of it.`)}`)}
+      ${calc(`Lost ✕ Core marks make every roll you make worse, damage included. Spending any Exertion on an attack or Dodge ignores it for that roll (and that attack's damage).${at(1, ` ${feeds("Resilience")} cancels some of it.`)}`)}
       ${at(2, calc(`−1 for each lost ✕, minus 1 for each level of Resilience, never below 0. Now: ${lostC} lost ✕ − Resilience ${attrNum("HTH", resilience)} = <b>−${corePenalty(c)}</b>.`))}`;
   const hpBox = shows("hpText")
     ? `<div class="vital hp-vital ${app.hpOpen ? "open" : ""}" data-hp-toggle role="button" tabindex="0" aria-expanded="${Boolean(app.hpOpen)}"><div class="vital-head"><strong>HP</strong><span>${c.hp.stability} ○ · ${c.hp.core} ✕</span></div>

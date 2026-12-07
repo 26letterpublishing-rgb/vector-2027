@@ -261,7 +261,7 @@ export function checkTutorials(c, { inFight }) {
   if (inFight) teach("tut-fight", "Fights run in real time",
     "Your slice of the ring fills up. When it's full, choose an action before your Command Window runs out.\nEvery action has Preparation, Execution and Recovery. A punch lands at the end of Execution, and the clock waits for every roll.");
   if (coreMarksLost(c) > 0) teach("tut-core", "Lost Core marks hurt your rolls",
-    `Each lost ✕ Core mark is −1 on your To-Hit and Dodge rolls (not damage).${tier >= 1 ? " Each level of Resilience cancels 1 point of it." : ""}\nPush through the pain: spending any Exertion on a roll also ignores what's left of it for that roll. Lost marks stay lost until you rest.`);
+    `Each lost ✕ Core mark is −1 on every roll you make, damage included.${tier >= 1 ? " Each level of Resilience cancels 1 point of it." : ""}\nPush through the pain: spending any Exertion on a roll also ignores what's left of it for that roll. Lost marks stay lost until you rest.`);
   if (c.exertion?.max && c.exertion.current < c.exertion.max) teach("tut-exertion", "Exertion",
     `Each point of Exertion adds a d12 to a To-Hit or Dodge roll, or ignores the Core penalty.${tier >= 1 ? " Your maximum comes from Willpower." : ""}\nSpent Exertion stays spent from fight to fight until you rest.`);
   if (!inFight && (c.xp || 0) > 0) teach("tut-xp", "Spending XP",

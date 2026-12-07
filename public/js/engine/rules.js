@@ -100,7 +100,8 @@ export function carrySpeedMod(character) {
   return (character?.items || []).filter((i) => i.uid && carried.has(i.uid) && WEAPONS[i.weapon]?.moveMod).reduce((n, i) => n + WEAPONS[i.weapon].moveMod, 0);
 }
 
-// Lost Core ✕ marks: −1 each on To-Hit and Dodge. Each level of Resilience
+// Lost Core ✕ marks: −1 each on every dice roll (To-Hit, Dodge, checks and damage; Jason, 2026-12-06).
+// Not coin flips or the like. Each level of Resilience
 // cancels 1 point of that penalty (Jason, 2026-11-28), down to 0.
 export function coreMarksLost(character) {
   return Math.max(0, CONFIG.coreMarks - character.hp.core);
@@ -417,7 +418,11 @@ const halveBonus = (m) => 1 + (m - 1) / 2;
 //   show       Showstopper: the GM's ×1.0–×1.5 for a well-narrated attack, its own slam.
 //   share      Triple Rockets: each rocket deals ÷3 (×1/3), its own slam.
 //   electric   Electric damage against a Mech: ×2, its own slam.
-export function computeDamage({ raw, strRating, critical, targetPhase, attr = "STR", critExtra = 1, halve = false, blast = 1, boost = 0, boostName = null, momentum = 1, momentumHexes = 0, show = 1, strike = 1, strikeName = null, share = 1, shareName = null, electric = 1, phaseMult = null, stim = 1, stimName = null, amp = 1, ampName = null }) {
+export function computeDamage({ raw, strRating, critical, targetPhase, attr = "STR", critExtra = 1, halve = false, blast = 1, boost = 0, boostName = null, momentum = 1, momentumHexes = 0, show = 1, strike = 1, strikeName = null, share = 1, shareName = null, electric = 1, phaseMult = null, stim = 1, stimName = null, amp = 1, ampName = null, core = 0 }) {
+  // Core penalty (Jason, 2026-12-06: Core affects every dice roll, "it should even affect damage"):
+  // off the damage dice before the multipliers, never below 0*.
+  const rolled = raw;
+  if (core > 0) raw = Math.max(0, raw - core);
   const h = halve ? halveBonus : (m) => m;
   const str = h(strengthMultiplier(strRating));
   const power = h(1 + boost);
@@ -441,6 +446,7 @@ export function computeDamage({ raw, strRating, critical, targetPhase, attr = "S
   const preAmp = Math.floor(capDamage(plain) + 1e-9);
   return {
     raw, str, attr, crit, extra, phase, blast, halved: halve, exact, applied, capped: !(exact <= MAX_DAMAGE),
+    ...(core > 0 ? { core, rolled } : {}),
     ...(share !== 1 ? { share, shareName } : {}),
     ...(electric !== 1 ? { electric } : {}),
     ...(stim !== 1 ? { stim, stimName } : {}),

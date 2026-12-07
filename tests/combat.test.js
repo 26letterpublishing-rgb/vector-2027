@@ -123,7 +123,7 @@ test("simultaneous Punches both resolve, even if the first one is a knockout", (
   combat.unit("op").character.hp = { stability: 0, core: 1 };
   run(combat, 0.71); // Rating 16 Punch: Prep 0.35 + Exec 0.35
   assert.equal(combat.state.pending.attackerId, "john", "PC's event is processed first");
-  const big = { attack: [10, 10, 10, 10], defense: [1, 1, 1, 1], damage: [1, 1, 1, 1] };
+  const big = { attack: [10, 10, 10, 10], defense: [1, 1, 1, 1], damage: [6, 6, 6, 6] }; // Core (4 lost ✕) now comes off damage too
   rollThrough(combat, big);
   assert.equal(combat.unit("op").defeated, true);
   assert.equal(combat.state.pending.attackerId, "op", "OP's simultaneous punch still resolves");

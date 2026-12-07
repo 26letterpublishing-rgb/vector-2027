@@ -15,7 +15,7 @@
 import { WEAPONS, FIRE_RULES } from "./config.js";
 import { BM_AMP_ROUNDS, BM_AMP_PER_MILESTONE, BM_ARSENAL_AMP, BM_WEAPONS } from "./bmweapondefs.js";
 import { ownsAbility } from "./abilities.js";
-import { attributeRating, attributeDice, skillLevel, computeDamage, gunTiming } from "./rules.js";
+import { attributeRating, attributeDice, skillLevel, computeDamage, gunTiming, corePenalty } from "./rules.js";
 import { checkTotal } from "./dice.js";
 import { hexAt, hexCenter, hexDistance, sameHex, headingDegrees, turnBetween } from "./hexgrid.js";
 import { lineOfSight, neighbors, straightHexes, levelGapOk, punchClear } from "./terrain.js";
@@ -518,7 +518,7 @@ export function bmFinishPurge(cb, unit) {
   if (!target?.bm?.nanites || !sameHex(cb.hexOf(target), cb.hexOf(unit))) { cb.log(`${unit.character.name} can't reach the nanites any more.`, { kind: "warn", unitId: unit.id }); return; }
   const c = unit.character;
   const results = attributeDice(c, "INT").map((s) => 1 + Math.floor(cb.rng() * s));
-  const check = checkTotal({ results, skill: skillLevel(c, "Medical") });
+  const check = checkTotal({ results, skill: skillLevel(c, "Medical"), corePenalty: corePenalty(c) });
   const ok = check.total >= PURGE.target;
   cb.log(`${c.name} INT + Medical ${check.total} vs ${PURGE.target}: ${ok ? `the nanites in ${target.character.name} are purged!` : "the nanites keep working."}`, { kind: ok ? "action" : "warn", unitId: unit.id, detail: [`${results.join(" ")} → kept ${check.kept.join("+")} + Medical ${skillLevel(c, "Medical")}`] });
   if (ok) { delete target.bm.nanites; cb.emit({ type: "nanites", unitId: target.id, on: false }); }

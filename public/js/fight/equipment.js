@@ -16,7 +16,7 @@ import { MANDELA, mandelaPool, mandelaSwap } from "../engine/mandela.js";
 import { COURIER, canFence, canExchange, fenceValue, fenceItem, exchange } from "../engine/courier.js";
 import { checkTotal } from "../engine/dice.js";
 import { isCybernetic, installedCybernetics } from "../engine/cybernetics.js";
-import { skillForRolls } from "../engine/rules.js";
+import { skillForRolls, corePenalty } from "../engine/rules.js";
 import { resultKind } from "../ui/resulttext.js";
 import { confirmBox, showNotice, openModal, createPlayerPopups } from "../ui/playerui.js";
 import { sound } from "../ui/sound.js";
@@ -416,7 +416,7 @@ function exploreInsight(c, dealer, attr) {
       sendCheckResult: (id, values, throws, manual) => {
         const k = current;
         if (!k) return;
-        const total = manual ?? checkTotal({ results: values, skill: skillForRolls(k.c, k.skill) }).total;
+        const total = manual ?? checkTotal({ results: values, skill: skillForRolls(k.c, k.skill), corePenalty: corePenalty(k.c) }).total;
         bmInsight(k.c, k.dealer, resultKind(total, k.dc));
         current = null;
         blackMarketRefresh();
