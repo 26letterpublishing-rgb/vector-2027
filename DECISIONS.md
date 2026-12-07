@@ -5477,3 +5477,16 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
     outdoors in the last 24 hours). Flock+ and Spotter Drone still need it.
 - Now: Drone Shepherd 25, Signal Hunter 25, Chaos Engineer 25, Black Courier 25 in the Sheet. Cyborg Ninja (5) and
   Ghostwalker (16) left out on purpose.
+
+## Class Ability gating evened out (2026-12-07)
+
+Jason asked whether the Classes' balls were equally rare, then: "can you split the difference?" Total balls at the
+same stat levels were already within ~10%; what differed was how many Abilities are open from the start (start 1, no
+prerequisite, no Attribute or "own N" gate): Drone Shepherd 12, Chaos Engineer 11, Signal Hunter 8, Black Courier 6.
+Every Class now has 10 (game and Sheet):
+- *Drone Shepherd −2: Fetch now needs Advanced Lift; Smoke Drop now needs Distractions.
+- *Chaos Engineer −1: Lucky 7's now needs Coin Flip ("Early").
+- *Signal Hunter +2 (Sheet only): Triangulate (Technology) and Talk Them Through (Psychology) start at 1, need nothing.
+- *Black Courier +4: Off the Books, Express Lane, Loyalty Card and Smuggler's Pockets need nothing ("From the start").
+- Left alone: the late tiers (Chaos Engineer's INT 8 / REA 8 and Signal Hunter's INT 8 stay the rarest), and the
+  Signal Hunter Sheet's 0 balls below a start of 2+ (the game gives the +4 Class bonus there).
