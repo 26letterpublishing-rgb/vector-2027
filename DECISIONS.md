@@ -5754,7 +5754,8 @@ after the logo finished appearing."
   *My transcription from the mixed recording (no stems); the preview's A/B button plays the real bars to compare.
 - 30 s after the VECTOR logo locks in, the background alerts stop being random: each alert is the next bar of the
   hook, squeezed into an alert, at the alerts' usual random gaps (3.5-6.5 s*). The random alerts pause meanwhile.
-- *After all four, the blips lock into 144 BPM and loop the hook: a blip per note, held notes pulse in soft
-  eighths ("Half-Time Pulse"), and quiet low triangle blips play the bass (D2 / C#2) on beats 1 and 3.
+- *After all four, the blips lock into 144 BPM and loop the hook.
+- Jason: "i only want the melody to play. no drums or base." Melody only: one blip per note, held for its length.
+  (The bass blips and the soft pulsing repeats on held notes are gone.)
 - It stops, and the normal alerts come back, when the title screen goes away.
 - Code: ui/titlesong.js; terminal.js gained `logoCanvas(onDone)` and `muteAlerts()` (no change to current behaviour).

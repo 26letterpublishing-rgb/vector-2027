@@ -4,8 +4,8 @@
 // Dm / A7-over-C# vamp, and a chromatic 4-bar line heard 8+ times in the song (0:03, 0:18, 1:23, 1:30, 1:51...).
 // - 30 s after the VECTOR logo locks in, the random background alerts stop being random: each "alert" is the next
 //   piece of the hook, at the alerts' usual random gaps, in the alerts' voice.
-// - *Once all four pieces have played, the blips lock into the song's tempo and loop the whole hook, with quiet
-//   low blips on the bass notes. It stops (and the normal alerts come back) when the title screen goes away.
+// - *Once all four pieces have played, the blips lock into the song's tempo and loop the whole hook. Melody only
+//   (Jason: "i only want the melody to play. no drums or base."): each note is one blip held for its length. It stops (and the normal alerts come back) when the title screen goes away.
 import { sound } from "./sound.js";
 import { muteAlerts } from "./terminal.js";
 
@@ -20,13 +20,11 @@ export const HOOK = [
   [[71, 1], [70, 1], [69, 1], [70, 1], [69, 4]],
   [[69, 1], [68, 7]],
 ];
-// The bass under each bar (half time: beats 1 and 3): D2 and C#2.
-const BASS = [38, 37, 38, 37];
 // The four "alerts" before it locks in: one bar each, played quick like an alert.
 const PIECES = HOOK;
 
 const ready = () => sound.ready() && sound.master;
-// One blip: the alerts' square voice. soft: the quieter repeats that hold a long note ("pulse").
+// One blip: the alerts' square voice, held for dur.
 function blip(t, midi, dur, peak = 0.05, type = "square") {
   const ctx = sound.ctx, o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type; o.frequency.setValueAtTime(hz(midi), t);
@@ -34,16 +32,15 @@ function blip(t, midi, dur, peak = 0.05, type = "square") {
   g.gain.setValueAtTime(peak, t + dur * 0.6); g.gain.linearRampToValueAtTime(0, t + dur);
   o.connect(g).connect(sound.master); o.start(t); o.stop(t + dur + 0.02);
 }
-// A bar of the hook from time t; quick: alert-style (squeezed), otherwise in tempo.
-function playBar(t, bar, { quick = false, bass = null } = {}) {
+// A bar of the hook from time t; quick: alert-style (squeezed), otherwise in tempo. One blip per note, held for
+// its length (a short gap before the next).
+function playBar(t, bar, { quick = false } = {}) {
   const step = quick ? 0.075 : EIGHTH;
   for (const [midi, len] of bar) {
-    blip(t, midi, quick ? 0.06 : Math.min(0.12, EIGHTH * 0.8), 0.05);
-    // A held note pulses: soft repeats on each eighth (the song's "pulse").
-    if (!quick) for (let k = 1; k < len; k++) blip(t + k * step, midi, 0.05, 0.018);
-    t += (quick ? Math.min(len, 2) : len) * step;
+    const span = (quick ? Math.min(len, 2) : len) * step;
+    blip(t, midi, quick ? 0.06 : span - 0.03, quick ? 0.05 : 0.04);
+    t += span;
   }
-  if (bass != null) { blip(t - 8 * step, bass, 0.14, 0.05, "triangle"); blip(t - 4 * step, bass, 0.14, 0.04, "triangle"); }
   return t;
 }
 
@@ -77,7 +74,7 @@ export function startTitleSong(isTitle, { after = 30000, gap = [3500, 6500], onS
     // Schedule ahead a bar at a time.
     const tick = () => {
       if (state !== me || !guard()) return;
-      while (t < sound.ctx.currentTime + 1.2) { t = playBar(t, HOOK[bar % 4], { bass: BASS[bar % 4] }); bar += 1; }
+      while (t < sound.ctx.currentTime + 1.2) { t = playBar(t, HOOK[bar % 4]); bar += 1; }
     };
     tick();
     me.loop = setInterval(tick, 250);
