@@ -4951,3 +4951,6 @@ character's own total Milestones. "The black market is supposed to be OP and yom
 - Nullification: a once-per-fight button that arms it ahead of time*; the next attack that would damage them does
   nothing (every hit of that attack). The design said "after the damage is rolled"; there's no defender prompt at
   that moment yet, so arming it is my stand-in.
+- Fence: a "Fence · +N ¥" button on items between fights. Black Market items pay half their base price; Cart Mart
+  items pay 1 Yomi per 500 Karma of price (under 500: no button)*. A counterfeit is spotted and stays*.
+- Exchange Rate: two buttons by the Yomi count, 250 Karma → 1 Yomi and 1 Yomi → 250 Karma, one at a time*.

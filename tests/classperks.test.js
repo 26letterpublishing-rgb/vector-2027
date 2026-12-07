@@ -254,3 +254,28 @@ test("Nullification: armed, it cancels the next attack that would hurt them, the
   hit();
   assert.notDeepEqual(op.character.hp, before);
 });
+
+test("Fence and Exchange Rate (Black Courier)", async () => {
+  const { fenceItem, fenceValue, exchange } = await import("../public/js/engine/courier.js");
+  const { CATALOG: CAT } = await import("../public/js/engine/shop.js");
+  const { BM_ITEMS } = await import("../public/js/engine/blackmarket.js");
+  const c = make("Black Courier", ["bc:fence", "bc:exchange-rate"]);
+  const big = CAT.find((i) => !i.slot && !i.ammo && i.price >= 500) || CAT.find((i) => !i.ammo && i.price >= 500);
+  const gear = BM_ITEMS.find((i) => i.kind === "gear" && i.price >= 10);
+  c.items = [{ kind: "Item", catalogId: big.id, name: big.name, amount: 1 }, { kind: "Item", name: gear.name, amount: 1, blackMarket: gear.id }, { kind: "Item", name: gear.name, amount: 1, blackMarket: gear.id, fake: true }];
+  c.yomi = 0; c.karma = 600;
+  assert.equal(fenceValue(c.items[0]), Math.floor(big.price / 500));
+  assert.equal(fenceItem(c, 2).fake, true, "a fake is spotted");
+  assert.equal(c.items.length, 3);
+  assert.equal(fenceItem(c, 1).yomi, Math.floor(gear.price / 2));
+  assert.equal(fenceItem(c, 0).ok, true);
+  assert.equal(c.yomi, Math.floor(gear.price / 2) + Math.floor(big.price / 500));
+  const y = c.yomi;
+  assert.equal(exchange(c, "yomi", 2).ok, true);
+  assert.equal(c.karma, 100);
+  assert.equal(c.yomi, y + 2);
+  assert.equal(exchange(c, "yomi", 1).ok, false);
+  assert.equal(exchange(c, "karma", 1).ok, true);
+  assert.equal(c.karma, 350);
+  assert.equal(exchange(make(), "karma", 1).ok, false);
+});

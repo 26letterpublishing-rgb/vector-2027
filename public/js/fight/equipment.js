@@ -13,6 +13,7 @@ import { BM_RULES, placeBmOrder, scheduleDrop, dueDrops, receiveBmOrder, glyph, 
 import { openBlackMarket, blackMarketRefresh, blackMarketError, bmArtURL, showCounterfeit } from "../ui/blackmarket.js";
 import { useRule, usable, useTargets, useItem, COUPON_DISCOUNT } from "../engine/itemuse.js";
 import { MANDELA, mandelaPool, mandelaSwap } from "../engine/mandela.js";
+import { COURIER, canFence, canExchange, fenceValue, fenceItem, exchange } from "../engine/courier.js";
 import { checkTotal } from "../engine/dice.js";
 import { isCybernetic, installedCybernetics } from "../engine/cybernetics.js";
 import { skillForRolls } from "../engine/rules.js";
@@ -305,8 +306,10 @@ export function equipmentHTML(c) {
   const useBtn = (i) => (mine && between && useRule(i) && useRule(i).between !== false ? `<button type="button" class="chip-btn go" data-use-item="${items.indexOf(i)}" ${usable(i) ? "" : "disabled"}>${isCybernetic(i.blackMarket) ? "Install" : "Use"}</button>` : "");
   // Mandela Catalog (Ghost Eyes): change an item, between fights.
   const mandelaBtn = (i) => (mine && between && ownsAbility(view, MANDELA.id) && mandelaPool(view, i).length ? `<button type="button" class="chip-btn" data-mandela="${items.indexOf(i)}" title="Mandela Catalog">Mandela</button>` : "");
+  // Fence (Black Courier): sell it on the Black Market for Yomi.
+  const fenceBtn = (i) => (mine && between && canFence(view) && fenceValue(i) ? `<button type="button" class="chip-btn" data-fence="${items.indexOf(i)}" title="Sell on the Black Market">Fence · +${fenceValue(i)} ¥</button>` : "");
   const charges = (i) => (i.charges != null ? ` · ${i.charges} charge${i.charges === 1 ? "" : "s"}` : "");
-  const otherRow = (i) => `<div class="equip-item">${art(i)}<b>${escapeHtml(i.name)}</b><small>${i.ammo ? `${i.amount} round${i.amount === 1 ? "" : "s"}` : i.amount > 1 ? `×${i.amount}` : ""}${charges(i)}${i.kind && i.kind !== "Item" ? ` ${escapeHtml(i.kind)}` : ""}</small>${useBtn(i)}${mandelaBtn(i)}${sellButtons(i)}</div>`;
+  const otherRow = (i) => `<div class="equip-item">${art(i)}<b>${escapeHtml(i.name)}</b><small>${i.ammo ? `${i.amount} round${i.amount === 1 ? "" : "s"}` : i.amount > 1 ? `×${i.amount}` : ""}${charges(i)}${i.kind && i.kind !== "Item" ? ` ${escapeHtml(i.kind)}` : ""}</small>${useBtn(i)}${mandelaBtn(i)}${fenceBtn(i)}${sellButtons(i)}</div>`;
   // The warning (Jason: "There should be a warning to the players about this").
   const lockNote = mine && fightingUnit()
     ? `<div class="equip-lock">⏱️ Mid-fight, putting armor on or taking it off takes <b>${armorSeconds(fightingUnit().character)} seconds</b> per piece. It uses your turn and counts as Recovery (hits on you are ×2). Holstering a gun is instant.</div>`
@@ -345,7 +348,20 @@ const bmOpenFor = (view) => (guest ? Boolean(lobbyClient?.character?.blackMarket
 function blackMarketHTML(view, shopper) {
   const yomi = view?.yomiUnlocked ? `<div class="yomi-line" aria-label="Yomi ${view.yomi || 0}">¥ΘΜΙ :: ${(view.yomi || 0).toLocaleString()}</div>` : "";
   const door = shopper && bmOpenFor(view) ? `<button type="button" class="bm-open" data-blackmarket>░▒▓ ßĿΛСҜ МΛЯҜΣΓ ▓▒░ <small>${glyph("connect")}</small></button>` : "";
-  return yomi + door;
+  // Exchange Rate (Black Courier): Karma ⇄ Yomi, 250 to 1.
+  const mine = guest ? lobbyClient?.character : sheetUnit()?.character;
+  const swap = view && canExchange(view) && view === mine
+    ? `<div class="gm-row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap"><button type="button" class="chip-btn" data-exchange="yomi">${COURIER.karmaPerYomi} Karma → 1 ¥</button><button type="button" class="chip-btn" data-exchange="karma">1 ¥ → ${COURIER.karmaPerYomi} Karma</button></div>` : "";
+  return yomi + swap + door;
+}
+// Fence and Exchange Rate: the GM's computer does it (Explore Features: here).
+export function courierAct(op, args) {
+  if (guest) { lobbyClient.bmTell({ type: "courier", op, ...args }); return; }
+  const c = sheetUnit()?.character;
+  if (!c) return;
+  const result = op === "fence" ? fenceItem(c, args.index) : exchange(c, args.dir, 1);
+  if (!result.ok) { showNotice(op === "fence" ? "Fence" : "Exchange Rate", result.error, "#ff3fa4"); return; }
+  itemUsed({ name: op === "fence" ? "Fence" : "Exchange Rate", text: op === "fence" ? `Sold the ${result.name} for ${result.yomi} Yomi.` : result.text });
 }
 export function openBlackMarketFor() {
   const c = sheetUnit()?.character;

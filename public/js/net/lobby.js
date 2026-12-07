@@ -32,6 +32,7 @@ import { inboxEntry, cleanInbox, addToInbox, unreadCount, FILE_MAX, fileKind } f
 import { BM_RULES, bmItem, bmPool, bmReached, giveYomi, placeBmOrder, bmOrder, scheduleDrop, dueDrops, receiveBmOrder, glyph, cleanBmRoom, bmNewSession, bmState, bmRotate, bmLeave, bmDealer, bmInsight, burnDealer, cheatChance, setOutcome, exposeFake, bmPlayerOrders, bmPlayerRoom, BM_OUTCOMES } from "../engine/blackmarket.js";
 import { useItem, undoUse, rechargeItems, COUPON_DISCOUNT } from "../engine/itemuse.js";
 import { mandelaSwap } from "../engine/mandela.js";
+import { fenceItem, exchange } from "../engine/courier.js";
 import { skillFamily } from "../engine/creation.js";
 import { REST_RULES, canRest, restText, applyRest, restSummary } from "../engine/rest.js";
 
@@ -287,6 +288,20 @@ export class LobbyHost {
     if (target && target !== playerId && this.characters[target] && !result.counterfeit) this.send({ type: "message", from: "gm", text: `${c.name} used a ${result.item.name} on you. ${result.text}` }, target);
     this.broadcast();
     this.onItemUse?.({ name: c.name, item: result.item, text: result.text, kind: result.counterfeit ? "counterfeit" : result.rule.kind });
+    this.onChange();
+  }
+  // Fence and Exchange Rate (Black Courier; engine/courier.js).
+  courier(playerId, { op, index, dir }) {
+    const c = this.characters[playerId];
+    if (!c) return;
+    const result = op === "fence" ? fenceItem(c, Math.floor(Number(index))) : op === "exchange" ? exchange(c, String(dir || ""), 1) : { ok: false, error: "Unknown." };
+    if (!result.ok) { if (result.fake) this.save(); return this.send({ type: "shop-error", text: result.error }, playerId); }
+    const text = op === "fence" ? `Sold the ${result.name} for ${result.yomi} Yomi.` : result.text;
+    this.toInbox({ from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `${c.name}: ${op === "fence" ? "Fence" : "Exchange Rate"}. ${text}`, unread: false });
+    this.save();
+    this.send({ type: "shop-update", character: this.playerView(c) }, playerId);
+    this.send({ type: "item-used", name: op === "fence" ? "Fence" : "Exchange Rate", text, counterfeit: false }, playerId);
+    this.broadcast();
     this.onChange();
   }
   // Mandela Catalog (Ghost Eyes): an item changes into another (engine/mandela.js).
@@ -1015,6 +1030,7 @@ export class LobbyHost {
     if (message.type === "bm-burn") return this.bmBurn(playerId, String(message.dealer || ""));
     if (message.type === "use-item") return this.useItem(playerId, message);
     if (message.type === "mandela") return this.mandela(playerId, message);
+    if (message.type === "courier") return this.courier(playerId, message);
     if (message.type === "prime") return this.prime(playerId, message);
     if (message.type === "equip") {
       // Wearing armor or holstering a gun (mid-fight, the fight screen handles it).
