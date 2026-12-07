@@ -182,3 +182,31 @@ test("Afterimage: the first damage each fight misses, and they're on a hex next 
   hit();
   assert.notDeepEqual(op.character.hp, before, "only the first time");
 });
+
+test("Fight Abilities: Wildcard, Mandela Teleport, Change of Plans, once per fight", async () => {
+  const { Combat } = await import("../public/js/engine/combat.js");
+  const { makeDuelFighter } = await import("../public/js/engine/rules.js");
+  const { createBoard } = await import("../public/js/engine/hexgrid.js");
+  const { fightAbilityOptions, useFightAbility } = await import("../public/js/engine/fightabilities.js");
+  const { CONFIG } = await import("../public/js/engine/config.js");
+  const board = createBoard({ cols: 12, rows: 6 });
+  const fighters = [makeDuelFighter({ id: "john", name: "John", team: "pc", rating: 1 }), makeDuelFighter({ id: "op", name: "OP", team: "npc", rating: 1 })];
+  fighters[0].abilities = ["ce:wildcard", "ge:mandela-teleport", "ce:change-of-plans"].map((id) => ({ id, name: id }));
+  const combat = new Combat({ board, fighters, rng: () => 0.5, freeForAll: true });
+  combat.place("john", { col: 1, row: 1 });
+  combat.place("op", { col: 6, row: 3 });
+  combat.begin();
+  const john = combat.unit("john");
+  const ids = fightAbilityOptions(combat, "john").map((a) => a.id);
+  assert.deepEqual(ids, ["ce:wildcard", "ce:change-of-plans", "ge:mandela-teleport"]);
+  assert.equal(fightAbilityOptions(combat, "op").length, 0);
+  john.atb = 0;
+  assert.equal(useFightAbility(combat, "john", "ce:wildcard").ok, true);
+  assert.equal(john.atb, CONFIG.atbThreshold * 0.9);
+  assert.equal(useFightAbility(combat, "john", "ce:wildcard").ok, false, "once per fight");
+  assert.equal(useFightAbility(combat, "john", "ce:change-of-plans").ok, false, "only during Preparation");
+  const a = combat.hexOf(john), b = combat.hexOf(combat.unit("op"));
+  assert.equal(useFightAbility(combat, "john", "ge:mandela-teleport", { targetId: "op" }).ok, true);
+  assert.deepEqual(combat.hexOf(john), b);
+  assert.deepEqual(combat.hexOf(combat.unit("op")), a);
+});

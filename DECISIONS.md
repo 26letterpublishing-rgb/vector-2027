@@ -4942,3 +4942,7 @@ character's own total Milestones. "The black market is supposed to be OP and yom
 - Afterimage: the first hit that would do damage each fight does nothing, and they appear on a random empty hex
   next to where they stood (a move in progress stops; held, carried or in a Mech: they stay put)*. Burning (On Fire)
   doesn't trigger it*.
+- Once-per-fight buttons (engine/fightabilities.js), under the action box for the fighter you control; none costs a
+  turn: Wildcard (Decision meter to 90% while it fills), Change of Plans (during Preparation: back to a full Decision
+  meter, choose again), Mandela Teleport (pick anyone; you swap hexes; moves in progress stop), Bulk Order (every
+  ally's guns fully reloaded; no ammo used)*.

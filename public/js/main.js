@@ -53,6 +53,7 @@ import { openModal } from "./ui/playerui.js";
 import { answerAsGm } from "./net/gmpresence.js";
 import { LobbyGuest } from "./net/lobby.js";
 import { saveNote, takeHeldMessages, clearAutoFiles } from "./ui/playerui.js";
+import { fightAbilityOptions, useFightAbility } from "./engine/fightabilities.js";
 import { createPlayerPopups, setNoteOwner, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showReverenceCard, showAimingCard, showActionUnlockCard, showMilestoneCard, showTutorial, loadNotes, markNotesRead, saveMessage, markMessagesRead } from "./ui/playerui.js";
 import { attributeOptions, skillOption } from "./engine/advancement.js";
 // Parts of the fight screen in their own files (public/js/fight/).
@@ -170,6 +171,8 @@ export function setAtbColor(id, color) {
 // Encounters carry HP and Exertion over from earlier fights (Jason: only
 // resting refills them, coming later); the Explore duel starts fresh.
 export const combat = new Combat({ board, fighters: FIGHTER_IDS.map(buildFighter), rng: secureRandom, freeForAll: ENCOUNTER ? ENCOUNTER.mode === "ffa" : true, carryOver: Boolean(ENCOUNTER) });
+// Once-per-fight Class Abilities (a phone's copy sends them to the GM instead).
+combat.useFightAbility = (unitId, id, opts = {}) => useFightAbility(combat, unitId, id, opts);
 // Testing aid: on this computer only, duel.html?debug exposes the fight to the browser console.
 if (["localhost", "127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).has("debug")) window.vectorDebug = { combat };
 
@@ -470,6 +473,7 @@ function handleIntent(seat, { action, args = {} }) {
   else if (action === "resumeHold") error = answer(combat.resumeHold(seat));
   else if (action === "releaseDetain") error = answer(combat.releaseDetain(seat));
   else if (action === "stopMove") error = answer(combat.stopMove(seat));
+  else if (action === "fightAbility") error = answer(useFightAbility(combat, seat, String(args.id || ""), { targetId: typeof args.targetId === "string" ? args.targetId : null }));
   else if (action === "chooseExertion") {
     const who = p?.step === "attack-exertion" ? p.attackerId : p?.step === "defense-exertion" ? p.targetId : null;
     const spend = typeof args.spend === "number" ? Math.max(0, Math.floor(args.spend)) : Boolean(args.spend);
@@ -827,6 +831,20 @@ function focusUnit() {
 const phaseLabel = { decision: "Decision", preparation: "Preparation", execution: "Execution", recovery: "Recovery", defeated: "Down" };
 
 // ---------- action box ----------
+// Once-per-fight Class Abilities (engine/fightabilities.js): a row of buttons for the fighter you control.
+function fightAbilityUnit() {
+  const p = combat.state.pending;
+  const u = p?.type === "decision" && controls(combat.unit(p.unitId)) ? combat.unit(p.unitId) : focusUnit();
+  return u && controls(u) ? u : null;
+}
+function fightAbilitiesHTML() {
+  const u = fightAbilityUnit();
+  const list = u ? fightAbilityOptions(combat, u.id) : [];
+  if (!list.length) return "";
+  return `<div class="gm-row fa-row" data-fa-unit="${u.id}" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;margin-top:6px">${list.map((a) => a.enabled
+    ? `${a.targets ? `<select data-fa-target="${a.id}" style="background:#0c1712;color:#d7f5e3;border:1px solid #2f6b4a;border-radius:6px;padding:3px 6px" aria-label="${escapeHtml(a.label)}: who">${a.targets.map((t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join("")}</select>` : ""}<button class="chip-btn go" type="button" data-fa="${a.id}" title="${escapeHtml(a.text)}">${escapeHtml(a.label)}</button>`
+    : `<button class="chip-btn" type="button" disabled title="${escapeHtml(a.note)}">${escapeHtml(a.label)} · ${escapeHtml(a.note)}</button>`).join("")}</div>`;
+}
 function actionBoxSignature() {
   const s = combat.state;
   const p = s.pending;
@@ -839,6 +857,7 @@ function actionBoxSignature() {
     sel: app.sel && { a: app.sel.actionId, d: app.sel.destHex },
     holdArmed: Boolean(app.holdArmed),
     acts: p?.type === "decision" ? combat.availableActions(p.unitId).map((a) => a.id + a.enabled) : null,
+    fa: fightAbilityUnit() ? fightAbilityOptions(combat, fightAbilityUnit().id).map((a) => a.id + a.enabled + (a.targets || []).length) : null,
     pos: s.status === "setup" ? s.units.map((u) => Boolean(u.pos)) : null,
     setup: s.status === "setup" ? setup : null,
     home: atHome() ? app.homeSig : null,
@@ -862,6 +881,7 @@ function renderActionBox() {
   else if (p?.type === "decision" && controls(combat.unit(p.unitId))) html = decisionHTML(combat.unit(p.unitId));
   else if (p?.type === "resolution" && (p.step.endsWith("-exertion") || p.step === "damage-confirm")) html = exertionHTML(p);
   else html = watchHTML();
+  if (s.status === "running" && !atHome()) html += fightAbilitiesHTML();
   box.innerHTML = `<div class="fade-in">${html}</div>`;
   bindActionBox(box);
   renderGmBar();
@@ -1374,6 +1394,13 @@ function bindActionBox(box) {
     n.addEventListener("pointerleave", () => { app.hoverAct = null; showPreview(); });
   });
   box.querySelector("[data-stop]")?.addEventListener("click", () => { combat.stopMove(focusUnit().id); app.sig = ""; });
+  box.querySelectorAll("[data-fa]").forEach((b) => b.addEventListener("click", () => {
+    const unitId = b.closest("[data-fa-unit]")?.dataset.faUnit;
+    const targetId = box.querySelector(`[data-fa-target="${b.dataset.fa}"]`)?.value || null;
+    const result = combat.useFightAbility(unitId, b.dataset.fa, { targetId });
+    if (result?.ok === false) showNotice("Ability", result.error, "#ff3fa4");
+    app.sig = "";
+  }));
   // Hold needs two taps: the first arms it ("Tap again to Hold") for 3 s.
   box.querySelector("[data-hold]")?.addEventListener("click", () => {
     const p = combat.state.pending;
@@ -2520,6 +2547,7 @@ async function startGuest(name) {
   combat.resumeHold = (unitId) => send("resumeHold", { unitId });
   combat.releaseDetain = (unitId) => send("releaseDetain", { unitId });
   combat.stopMove = (unitId) => send("stopMove", { unitId });
+  combat.useFightAbility = (unitId, id, opts = {}) => send("fightAbility", { unitId, id, targetId: opts.targetId || null });
   combat.chooseExertion = (spend, opts = {}) => answered("chooseExertion", { spend, negateCore: Boolean(opts.negateCore) });
   combat.confirmDamageRoll = (spend = 0) => answered("confirmDamageRoll", { spend });
   combat.answerPoise = (choice = {}) => answered("answerPoise", choice);
