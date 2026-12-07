@@ -9,6 +9,10 @@
 export const CYBERNETICS = {
   "ghost-eye": { name: "Ghost Eyes", max: 1, excludes: "targeting-eye" },
   "cyber-arm": { name: "Cybernetic Arm", max: 2 },
+  // Jason (2026-12-06): "The Cybernetic arm purchase is for one arm. If it shows up in the shop a second time it
+  // changes to the x2 version. You can't buy two arms at once." The first listing is one arm; once that arm is
+  // installed, the second one is listed under its own name*. Installing it adds a second "cyber-arm".
+  "cyber-arm-2": { name: "Cybernetic Arm (Second)", max: 1, installs: "cyber-arm", needs: "cyber-arm" },
   "subdermal-plating": { name: "Subdermal Plating", max: 1 },
   "reflex-wiring": { name: "Reflex Wiring", max: 1 },
   "hydraulic-legs": { name: "Hydraulic Legs", max: 1 },
@@ -26,6 +30,8 @@ export const CYBER_RULES = {
 };
 
 export const isCybernetic = (id) => Boolean(CYBERNETICS[id]);
+// The installed Cybernetic a listing becomes ("cyber-arm-2" is the second "cyber-arm").
+const family = (id) => CYBERNETICS[id]?.installs || id;
 export const cyberCount = (c, id) => Math.max(0, Math.floor(Number(c?.cybernetics?.[id]) || 0));
 // The character's own Milestones (Jason: "total milestones your character has").
 export const characterMilestones = (c) => Math.max(0, Math.floor(Number(c?.milestonesSeen) || 0));
@@ -45,14 +51,20 @@ export const targetingEye = (c) => cyberCount(c, "targeting-eye") > 0;
 // How many of this Cybernetic the character has or is getting: installed, in
 // their bag (not yet installed), or on order. Fakes count: nobody knows yet.
 export function cyberOwned(c, id) {
-  const bag = (c?.items || []).filter((i) => i.blackMarket === id).reduce((n, i) => n + (i.amount || 1), 0);
-  const ordered = (c?.bmOrders || []).filter((o) => o.itemId === id && o.status !== "done").length;
-  return cyberCount(c, id) + bag + ordered;
+  const f = family(id);
+  const bag = (c?.items || []).filter((i) => i.blackMarket && family(i.blackMarket) === f).reduce((n, i) => n + (i.amount || 1), 0);
+  const ordered = (c?.bmOrders || []).filter((o) => o.itemId && family(o.itemId) === f && o.status !== "done").length;
+  return cyberCount(c, f) + bag + ordered;
 }
 // Why this character can't buy it ("" when they can).
 export function cyberBlocked(c, id) {
   const def = CYBERNETICS[id];
   if (!def) return "";
+  if (id === "cyber-arm") return cyberOwned(c, id) ? "You already have one." : ""; // one arm at a time
+  if (def.needs) {
+    if (!cyberCount(c, def.needs)) return `Needs a ${CYBERNETICS[def.needs].name} installed first.`;
+    return cyberOwned(c, id) >= CYBERNETICS[def.needs].max ? `You can only have ${CYBERNETICS[def.needs].max}.` : "";
+  }
   if (cyberOwned(c, id) >= def.max) return def.max > 1 ? `You can only have ${def.max}.` : "You already have one.";
   if (def.excludes && cyberOwned(c, def.excludes)) return `Not compatible with ${CYBERNETICS[def.excludes].name}.`;
   return "";
@@ -61,6 +73,14 @@ export function cyberBlocked(c, id) {
 export function installCyber(c, id) {
   const def = CYBERNETICS[id];
   if (!def) return { ok: false, error: "That isn't a Cybernetic." };
+  if (def.installs) {
+    const base = CYBERNETICS[def.installs];
+    if (def.needs && !cyberCount(c, def.needs)) return { ok: false, error: `Install a ${CYBERNETICS[def.needs].name} first.` };
+    if (cyberCount(c, def.installs) >= base.max) return { ok: false, error: `You already have ${base.max}.` };
+    c.cybernetics ||= {};
+    c.cybernetics[def.installs] = cyberCount(c, def.installs) + 1;
+    return { ok: true };
+  }
   if (cyberCount(c, id) >= def.max) return { ok: false, error: def.max > 1 ? `You already have ${def.max}.` : "You already have one installed." };
   if (def.excludes && cyberCount(c, def.excludes)) return { ok: false, error: `Not compatible with ${CYBERNETICS[def.excludes].name}.` };
   c.cybernetics ||= {};
@@ -68,4 +88,4 @@ export function installCyber(c, id) {
   return { ok: true };
 }
 // For the sheet: [{ id, name, count }].
-export const installedCybernetics = (c) => Object.keys(CYBERNETICS).filter((id) => cyberCount(c, id)).map((id) => ({ id, name: CYBERNETICS[id].name, count: cyberCount(c, id) }));
+export const installedCybernetics = (c) => Object.keys(CYBERNETICS).filter((id) => !CYBERNETICS[id].installs && cyberCount(c, id)).map((id) => ({ id, name: CYBERNETICS[id].name, count: cyberCount(c, id) }));

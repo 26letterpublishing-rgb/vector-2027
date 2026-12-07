@@ -13,7 +13,7 @@ const pc = (extra = {}) => Object.assign(makeDuelFighter({ id: "a", name: "A", t
 test("eight Cybernetics are sold, Ghost Eyes among them, at Jason's prices", () => {
   const cyber = BM_ITEMS.filter((i) => i.kind === "cyber");
   assert.deepEqual(Object.fromEntries(cyber.map((i) => [i.id, i.price])), {
-    "ghost-eye": 25, "cyber-arm": 60, "subdermal-plating": 50, "reflex-wiring": 45, "hydraulic-legs": 50, "synthetic-lungs": 35, "pain-editor": 25, "targeting-eye": 40,
+    "ghost-eye": 25, "cyber-arm": 60, "cyber-arm-2": 60, "subdermal-plating": 50, "reflex-wiring": 45, "hydraulic-legs": 50, "synthetic-lungs": 35, "pain-editor": 25, "targeting-eye": 40,
   });
   assert.equal(bmItem("ghost-eye").name, "Ghost Eyes");
 });
@@ -47,11 +47,18 @@ test("Plating, Reflex Wiring, Hydraulic Legs, Synthetic Lungs and the Pain Edito
 test("buy once (arms twice); Ghost Eyes and the Targeting Eye rule each other out; ordered ones count", () => {
   const c = pc();
   assert.equal(cyberBlocked(c, "cyber-arm"), "");
+  assert.match(cyberBlocked(c, "cyber-arm-2"), /installed first/);
   installCyber(c, "cyber-arm");
-  assert.equal(cyberBlocked(c, "cyber-arm"), "");
-  c.bmOrders = [{ itemId: "cyber-arm", status: "placed" }];
+  // One arm at a time: the first listing goes, the second arm shows instead.
+  assert.match(cyberBlocked(c, "cyber-arm"), /already have one/);
+  assert.equal(cyberBlocked(c, "cyber-arm-2"), "");
+  c.bmOrders = [{ itemId: "cyber-arm-2", status: "placed" }];
   assert.equal(cyberOwned(c, "cyber-arm"), 2);
-  assert.match(cyberBlocked(c, "cyber-arm"), /only have 2/);
+  assert.match(cyberBlocked(c, "cyber-arm-2"), /only have 2/);
+  c.bmOrders = [];
+  assert.equal(installCyber(c, "cyber-arm-2").ok, true);
+  assert.equal(c.cybernetics["cyber-arm"], 2);
+  assert.equal(installCyber(c, "cyber-arm-2").ok, false);
   c.items = [{ name: "Ghost Eyes", blackMarket: "ghost-eye", amount: 1 }];
   assert.match(cyberBlocked(c, "ghost-eye"), /already have one/);
   assert.match(cyberBlocked(c, "targeting-eye"), /Not compatible with Ghost Eyes/);

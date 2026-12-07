@@ -163,4 +163,5 @@ export function pixelURL(rows, px = 5) {
   return (cache[key] = cv.toDataURL());
 }
 // The picture for a Black Market item by name.
+ITEM_ART["Cybernetic Arm (Second)"] = ITEM_ART["Cybernetic Arm"];
 export const itemArtURL = (name, px) => (ITEM_ART[name] ? pixelURL(ITEM_ART[name], px) : null);
