@@ -5148,3 +5148,13 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
 - *Old names move to the Class they joined (creation.js RENAMED_CLASSES; "Class N" uses OLD_CLASSES); old placeholder
   Abilities still read. Nobody is playing yet, so nothing else needed moving.
 - Left to design: Signal Hunter and Overlay Tactician.
+
+## 2026-12-06: Overlay Tactician folded into the Drone Shepherd; new Class: Cyborg Ninja
+- Jason: "Is the overlay tactician too similar to the drone shepherd? I think so... Let's fold overlay into shepherd,
+  and add a new class: cyborg ninja."
+- The Drone Shepherd now also covers battlefield control (reading the field and directing the fight).
+- New Class: Cyborg Ninja. *Theme line: "Part machine, all blade: speed, steel and strikes nobody sees coming."
+  *Lane: close-range blades, speed and cybernetic body upgrades; hiding and leaving no trace stay the Ghostwalker's.
+- The 6 Classes: Drone Shepherd, Ghostwalker, Signal Hunter, Cyborg Ninja, Chaos Engineer, Black Courier.
+- *Old Overlay Tactician characters become Drone Shepherds (RENAMED_CLASSES).
+- Left to design: Signal Hunter and Cyborg Ninja.

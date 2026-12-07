@@ -7,7 +7,7 @@ import { characterFile, readCharacterFile } from "../public/js/engine/charfile.j
 import { deliverDue, wearItem } from "../public/js/engine/shop.js";
 
 function pc(name, id) {
-  const c = createCharacter({ name, race: "Human", className: "Overlay Tactician", skills: ["Firearms", "Dodge", "Melee", "Athletics"], sprite: "Commuter", color: "#14b8a6" });
+  const c = createCharacter({ name, race: "Human", className: "Cyborg Ninja", skills: ["Firearms", "Dodge", "Melee", "Athletics"], sprite: "Commuter", color: "#14b8a6" });
   c.id = id;
   return c;
 }

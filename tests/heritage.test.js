@@ -8,7 +8,7 @@ import {
 import { createCharacter } from "../public/js/engine/creation.js";
 import { dicePoolForRating } from "../public/js/engine/dice.js";
 
-const fresh = (extra = {}) => Object.assign(createCharacter({ id: "t", name: "T", race: "Grey", className: "Overlay Tactician", skills: ["Athletics", "Brawn", "Melee", "Firearms"] }), extra);
+const fresh = (extra = {}) => Object.assign(createCharacter({ id: "t", name: "T", race: "Grey", className: "Cyborg Ninja", skills: ["Athletics", "Brawn", "Melee", "Firearms"] }), extra);
 const heritage = (c) => lottery(c).filter((e) => ["class", "race"].includes(abilityInfo(e.id).pool));
 const balls = (c, pool) => lottery(c).filter((e) => abilityInfo(e.id).pool === pool).reduce((s, e) => s + e.balls, 0);
 const own = (c, ids) => { c.abilities = [...(c.abilities || []), ...ids.map((id) => ({ id, name: abilityInfo(id).name }))]; };
@@ -66,7 +66,7 @@ test("powerful tier: a chain on a Common, or an Attribute Rating", () => {
 });
 
 test("real Class and Race Abilities: tier balls, a per-Ability override, names kept", () => {
-  CLASS_ABILITIES["Overlay Tactician"] = [
+  CLASS_ABILITIES["Cyborg Ninja"] = [
     { id: "ds-flock", tier: "common", title: "Flock Call", attr: "INT", text: "Test." },
     { id: "ds-swarm", tier: "rare", title: "Swarm", attr: "INT", text: "Test.", balls: 8 },
   ];
@@ -75,11 +75,11 @@ test("real Class and Race Abilities: tier balls, a per-Ability override, names k
     const c = fresh();
     assert.deepEqual(heritage(c).map((e) => [e.id, e.balls]), [["ds-flock", 4], ["ds-swarm", 8]]);
     assert.equal(abilityInfo("ds-flock").name, "Flock Call");
-    assert.equal(abilityInfo("ds-flock").tag, "Overlay Tactician Class");
+    assert.equal(abilityInfo("ds-flock").tag, "Cyborg Ninja Class");
     own(c, ["ds-flock"]);
     assert.deepEqual(heritage(c).map((e) => [e.id, e.balls]), [["ds-swarm", 8], ["gr-calm", 1]]);
   } finally {
-    delete CLASS_ABILITIES["Overlay Tactician"];
+    delete CLASS_ABILITIES["Cyborg Ninja"];
     delete RACE_ABILITIES.Grey;
   }
 });

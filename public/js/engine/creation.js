@@ -48,14 +48,17 @@ export const OLD_CLASSES = [
 // Jason (2026-12-06): "Some of these feel a bit too similar... I'd like fewer classes. Let's do 6 classes."
 // Surveillance Specialist, Pattern Breaker, Data Auditor and Statistics Junkie became the Signal Hunter (watching
 // and investigating; luck and odds stay the Chaos Engineer's); Trace Eraser joined the Ghostwalker; Future
-// Broker joined the Black Courier (favours and deals).
-export const CLASSES = ["Drone Shepherd", "Ghostwalker", "Signal Hunter", "Overlay Tactician", "Chaos Engineer", "Black Courier"];
+// Broker joined the Black Courier (favours and deals). Then (Jason, same day): "Let's fold overlay into shepherd,
+// and add a new class: cyborg ninja." The Drone Shepherd keeps battlefield control.
+export const CLASSES = ["Drone Shepherd", "Ghostwalker", "Signal Hunter", "Cyborg Ninja", "Chaos Engineer", "Black Courier"];
+// Every Class name there has ever been (old placeholder Abilities still read).
+export const ALL_CLASS_NAMES = [...new Set([...OLD_CLASSES, ...CLASSES])];
 // One-line themes from the same handoff, shown when choosing a Class.
 export const CLASS_TEXT = {
   "Drone Shepherd": "Tends a flock of small drones.",
   Ghostwalker: "Sees the world through Ghost Eyes: grey irises with a pale blue glow. Leaves no trace behind.",
   "Signal Hunter": "Watches people, places and the Network, and connects what they find.",
-  "Overlay Tactician": "Reads the augmented city's overlays in tactical terms.",
+  "Cyborg Ninja": "Part machine, all blade: speed, steel and strikes nobody sees coming.",
   "Chaos Engineer": "Answers a culture of prediction with deliberate unpredictability.",
   "Black Courier": "Moves what must cross the city out of public view, and knows who owes whom.",
 };
@@ -67,6 +70,7 @@ export const CLASS_TEXT = {
 const RENAMED_CLASSES = {
   "Statistics Junkies": "Signal Hunter", "Statistics Junkie": "Signal Hunter", "Surveillance Specialist": "Signal Hunter",
   "Pattern Breaker": "Signal Hunter", "Data Auditor": "Signal Hunter", "Trace Eraser": "Ghostwalker", "Future Broker": "Black Courier",
+  "Overlay Tactician": "Drone Shepherd",
 };
 export function upgradeClassName(name) {
   const m = /^Class (\d{1,2})$/.exec(String(name ?? ""));

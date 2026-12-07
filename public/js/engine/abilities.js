@@ -8,7 +8,7 @@
 //
 // Pure functions only: no randomness except through the rng passed in.
 import { ATTRIBUTES, MINI_RULES } from "./config.js";
-import { CLASSES, OLD_CLASSES, RACES } from "./creation.js";
+import { CLASSES, ALL_CLASS_NAMES, RACES } from "./creation.js";
 import { attributeRating, skillLevel, dieUp, rollingDice, canAim } from "./rules.js";
 import { REAL_CLASS_ABILITIES, GHOST_EYES, CLASS_BONUS, GHOST_HIGH_BALLS } from "./classabilities.js";
 import { cyberCount } from "./cybernetics.js";
@@ -843,7 +843,7 @@ function heritageInfo(id) {
   }
   const m = /^ph:(class|race):([a-z0-9-]+):(\d+)$/.exec(String(id || ""));
   if (m) {
-    const name = (m[1] === "class" ? OLD_CLASSES : RACES).find((x) => slug(x) === m[2]); // old Classes' placeholders still read
+    const name = (m[1] === "class" ? ALL_CLASS_NAMES : RACES).find((x) => slug(x) === m[2]); // old Classes' placeholders still read
     const e = name && placeholderPool(m[1], name).find((x) => x.id === id);
     if (e) return { id, kind: id, attr: null, pool: m[1], tier: e.tier, name: e.title, text: e.text, tag: `${name} ${m[1] === "class" ? "Class" : "Race"}` };
   }
