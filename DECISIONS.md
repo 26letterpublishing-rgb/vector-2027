@@ -5255,7 +5255,7 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
   Tackles (no stun locks) and keep their Poise on the stopwatch-phase damage multiplier.
 - *The bare test fighters (Explore's John Doe vs OP Johnson) keep the old rule (no Poise without the Ability).
 
-## 2026-12-07: Ghost Eyes hallucination #49, the cracked screen (preview: public/crack-preview.html, waiting for Jason)
+## 2026-12-07: Ghost Eyes hallucination #49, the cracked screen (approved preview: public/crack-preview.html; built)
 - Jason: "after a player goes afk have it overlay their app. it fades after 20 seconds if something is clicked."
   Jason's picture: assets/hallucinations/cracked-screen.png (see-through; the crack starts at the right edge).
 - The cracks cover the whole screen on top of Vector; Vector still works under them (taps go through). The first tap
@@ -5268,5 +5268,6 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
   slide). *So while the cracks are up the page itself doesn't scroll: it's held where it was (panels inside it still
   scroll, everything can still be tapped) and put back exactly there when they fade.
 - *On a wide screen the picture is cropped, not stretched, keeping the crack's starting point on the right.
-- *When (once approved): like #48, only while a Ghost-Eyed player is away 3 minutes; when one comes due then, it's
-  #48 or #49 at random. Not wired into the game yet.
+- Jason: "that worked" (approved). *When: like #48, only while a Ghost-Eyed player is away 3 minutes, out of a
+  fight; when one comes due then, it's #48 or #49 at random. Other hallucinations wait until the cracks are gone.
+  It's in the Animations tab's "Out of a fight" list. There are now 46 hallucinations.
