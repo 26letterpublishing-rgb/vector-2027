@@ -3179,7 +3179,7 @@ export class Combat {
     if (red !== 1) Object.assign(zap, { stim: red, stimName: red > 1 ? "Redline" : "Redline crash" });
     if (p.pairShare) Object.assign(zap, { share: (zap.share || 1) * p.pairShare, shareName: p.pairShare === DETAIN_RULES.heldShare ? "Detain: held 75%" : "Detain: holder 25%" });
     Object.assign(zap, this.armAmpFor(A, pf));
-    return computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: pf.noMult ? 1 : attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase, phaseMult: this.phaseDamage(this.unit(p.attackerId), this.unit(p.targetId), targetPhase), critExtra: pf.critExtra || 1, halve: Boolean(pf.burst) && !pf.mech, ...boost, ...momentum, ...show, ...strike, ...zap });
+    return computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: pf.noMult ? 1 : attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase, phaseMult: this.phaseDamage(this.unit(p.attackerId), this.unit(p.targetId), targetPhase), critExtra: pf.critExtra || 1, halve: Boolean(pf.burst) && !pf.mech, ...boost, ...momentum, ...show, ...strike, ...zap, joker: ownsAbility(A, "joker") });
   }
 
   // What a set of dice results would total for the current roll step, so the
@@ -3897,7 +3897,7 @@ export class Combat {
     if (pf.shockwave) {
       const around = this.state.units.filter((u) => u !== attacker && u !== target && !u.defeated && u.pos && hexDistance(this.hexOf(u), this.hexOf(target)) <= 1);
       for (const u of around) {
-        const half = computeDamage({ raw: damageSum(results), core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: false, targetPhase: this.effectivePhase(u), phaseMult: this.phaseDamage(attacker, u, this.effectivePhase(u)), share: pf.shockwave, shareName: "Shockwave", ...this.armAmpFor(A, pf) });
+        const half = computeDamage({ raw: damageSum(results), core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: false, targetPhase: this.effectivePhase(u), phaseMult: this.phaseDamage(attacker, u, this.effectivePhase(u)), share: pf.shockwave, shareName: "Shockwave", ...this.armAmpFor(A, pf), joker: ownsAbility(A, "joker") });
         this.dealDamage(attacker, u, half, { ...opts, label: "shockwave" });
         if (!u.defeated) this.pushBack(u, target.pos, 1, attacker);
       }
@@ -4376,6 +4376,7 @@ export class Combat {
       damage.share && damage.share !== 1 ? `×${fmt(damage.share, 2)} ${String(damage.shareName || "SHARE").toUpperCase()}` : "",
       damage.electric && damage.electric !== 1 ? `×${damage.electric} ELECTRIC` : "",
       damage.amp && damage.amp !== 1 ? `AMP ×${fmt(damage.amp, 2)}` : "",
+      damage.joker ? `×${fmt(damage.jokerAmped, 2)} JOKER` : "",
       damage.halved ? "(burst: multipliers halved)" : "",
     ].filter(Boolean).join(" ");
     this.log(`${A.name} → ${T.name} ${damage.applied.toLocaleString()} dmg${label ? ` (${label})` : ""}`, {
@@ -4618,7 +4619,7 @@ export class Combat {
       if (!unit || unit.defeated) continue;
       const phase = this.effectivePhase(unit);
       const share = pf.volley ? { share: MECH_WEAPONS["mech-rockets"].share, shareName: "Triple Rockets ÷3" } : {};
-      const damage = computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: phase, phaseMult: this.phaseDamage(attacker, unit, phase), blast: v.share, ...(p.showstopper > 1 ? { show: p.showstopper } : {}), ...share, ...this.armAmpFor(A, pf) });
+      const damage = computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: phase, phaseMult: this.phaseDamage(attacker, unit, phase), blast: v.share, ...(p.showstopper > 1 ? { show: p.showstopper } : {}), ...share, ...this.armAmpFor(A, pf), joker: ownsAbility(A, "joker") });
       const r = this.dealDamage(attacker, unit, damage, { results, raw, pf, critical: p.outcome.critical, targetPhase: phase, label: v.distance ? `blast, ${v.distance} hex${v.distance === 1 ? "" : "es"} away` : "blast, same hex" });
       // Grenades: On Fire (Incendiary), or pushed 2 hexes and knocked prone (Concussion).
       if (pf.fire && !unit.defeated) this.setOnFire(unit, Math.max(1, Math.floor(damage.applied / FIRE_RULES.perDamage)), attacker.id);

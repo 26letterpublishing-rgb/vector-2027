@@ -5298,3 +5298,14 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
 - Jason: "its perfect" (approved). *When: in the regular random pool, in or out of a fight (the fight clock keeps
   going, like the blue screen); other hallucinations wait until the call is over. It's in the Animations tab's
   "Anywhere" list. There are now 47 hallucinations.
+
+## 2026-12-07: Joker, a special rare Ability (built)
+- Jason: "Add a special rare ability that unlocks at Gambling 7, 1 ball, and Null 12, 1 ball. Joker: Your biggest
+  damage multiplier is applied twice."
+- *The two add up: 1 ball at Gambling 7, 1 at Null 12, 2 with both. Its card says "Rare · Gambling 7 · Null 12" and
+  sits with the Offense Abilities (CHA colour, like Gambling).
+- *"Biggest" is the hit's biggest multiplier as it counts (after the Amp); the Amp itself isn't one of them. Only one
+  above ×1 counts, so a hit with nothing above ×1 is unchanged.
+- *Every hit the player makes: guns, melee, blasts, shockwaves, nanites, shots at drones and Special Delivery.
+- The damage show slams the biggest multiplier down a second time, last, as a cream playing card labelled
+  "Joker (Strength)" (or whichever it is); the fight log adds "×N JOKER". tests/joker.test.js.

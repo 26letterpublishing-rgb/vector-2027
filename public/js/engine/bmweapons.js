@@ -470,7 +470,7 @@ export function bmTick(cb) {
     const die = n.pf.bm?.nanites?.die || 6;
     const results = Array.from({ length: n.n }, () => 1 + Math.floor(cb.rng() * die));
     const raw = results.reduce((a, b) => a + b, 0);
-    const damage = computeDamage({ raw, strRating: attributeRating(by.character, n.pf.damageAttr), attr: n.pf.damageAttr, critical: false, targetPhase: null, ...withBmAmp(n.pf) });
+    const damage = computeDamage({ raw, strRating: attributeRating(by.character, n.pf.damageAttr), attr: n.pf.damageAttr, critical: false, targetPhase: null, ...withBmAmp(n.pf), joker: ownsAbility(by.character, "joker") });
     cb.dealDamage(by, u, damage, { results, raw, pf: n.pf, critical: false, targetPhase: null, label: `nanites ${n.n}d${die}` });
     n.n = Math.min(n.pf.bm?.nanites?.max || 6, n.n + 1);
     n.at += n.pf.bm?.nanites?.every || 5;

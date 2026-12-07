@@ -287,6 +287,13 @@ SKILL_ABILITIES.showstopper = {
   sources: [{ rating: "CHA", balls: { 4: 1, 5: 2 } }, { skill: "Persuade", balls: { 1: 2, 2: 4 } }],
   text: "Narrate your attack well: the GM rewards it with up to ×1.5 damage (×1.0 to ×1.5, in steps of 0.1), its own multiplier.",
 };
+// Joker (Jason, 2026-12-07): a special rare Ability. 1 ball at Gambling 7 and 1 at Null 12 (*they add up: 2 with
+// both). The effect is in rules.js computeDamage (joker).
+SKILL_ABILITIES.joker = {
+  title: "Joker", attr: "CHA", requires: {},
+  sources: [{ skill: "Gambling", balls: { 7: 1 } }, { rating: "NUL", balls: { 12: 1 } }], tagText: "Rare · Gambling 7 · Null 12",
+  text: "Your biggest damage multiplier is applied twice.",
+};
 // Anticipation (Jason, 2026-11-29; first called "Fast thinker"): the Decision
 // meter starts filling during Recovery (II: already during Execution). The
 // turn still begins only once Recovery is over and Decision is full.
@@ -645,6 +652,7 @@ const CARD_RULES = {
   anticipation: ["Decision starts filling", "as soon as you're in Recovery", "Act the moment Recovery ends"],
   "anticipation-2": ["Decision starts filling", "already in Execution", "Needs Anticipation"],
   showstopper: ["Narrate your attack", "The GM rewards it: ×1.0 to ×1.5", "Its own damage multiplier"],
+  joker: ["Your biggest damage multiplier", "is applied twice", "×3 Strength hits ×9"],
   "quick-change": ["Armor on or off mid-fight", "takes 5 seconds instead of 10", "Still counts as Recovery"],
   adrenaline: ["+2 Exertion at the start", "of every fight", "Never past your maximum"],
   energy: ["+1 Max Exertion", "Refills when you rest", "One more d12 to spend"],
@@ -709,7 +717,7 @@ export const ABILITY_SECTIONS = ["Dice", "Offense", "Defense", "Speed", "Stamina
 export const SECTIONS_AT = 10;
 const SECTION_OF = {
   Dice: ["fusion", "explode", "mastery", "brutal", "shrapnel", "shatterpoint", "cascade"],
-  Offense: ["broken-vessel", "mega-melee", "carnage", "wm-melee", "wm-firearms", "showstopper", "momentum", "opportunist", "stagger", "custom-strikes"],
+  Offense: ["broken-vessel", "mega-melee", "carnage", "wm-melee", "wm-firearms", "showstopper", "joker", "momentum", "opportunist", "stagger", "custom-strikes"],
   Defense: ["guard-up", "counterattack", "sidestep", "poise", "committed", "coiled", "quick-recovery", "thick-hide", "low-guard", "shrug-it-off", "clear-eyes"],
   Speed: ["anticipation", "anticipation-2", "quick-aim-1", "quick-aim-2", "quick-aim-3", "quick-aim-4", "quick-aim-5", "steady-aim", "sprint", "quick-change", "quick-hands", "pickpocket", "kip-up", "hit-the-deck", "first-off-the-line", "door-knocker", "pack-mule"],
   Stamina: ["cool-head", "slow-panic", "energy", "energy-2", "adrenaline", "deep-breath", "practice-roll"],
