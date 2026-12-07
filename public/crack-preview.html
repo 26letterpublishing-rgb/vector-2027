@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ghost Eyes hallucination preview: the cracked screen</title>
+<style>
+  :root { --ink: #8fe3b0; --dim: #4b7d60; --bg: #050a07; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: radial-gradient(ellipse at 50% 30%, #0d1f15, var(--bg) 70%); color: var(--ink);
+    font: 14px/1.45 ui-monospace, Consolas, monospace; display: grid; grid-template-rows: auto 1fr auto; }
+  header { padding: 16px 18px 4px; text-align: center; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: .5em; text-shadow: 0 0 12px rgba(143,227,176,.5); }
+  header p { margin: 6px auto 0; color: var(--dim); max-width: 600px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; padding: 14px 18px; align-content: start; }
+  .card { border: 1px solid #1f4a31; border-radius: 10px; padding: 12px; background: #07130c; }
+  .card b { display: block; font-size: 20px; }
+  footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 10px 18px 22px; }
+  button { font: inherit; color: var(--ink); background: #0d2016; border: 1px solid #2c6b46; border-radius: 8px; padding: 10px 16px; cursor: pointer; }
+  button:hover { background: #12301f; }
+  #status { color: var(--dim); align-self: center; min-width: 16em; text-align: center; }
+  #taps { color: var(--ink); }
+</style>
+</head>
+<body>
+<header>
+  <h1>VECTOR</h1>
+  <p>Ghost Eyes · new hallucination · the cracked screen. When a Ghost-Eyed player goes idle, cracks appear across their screen. Vector keeps working underneath. Their first tap starts a 20-second count, then the cracks fade. Press the button, then don't touch anything for 3 seconds (that stands in for being away).</p>
+</header>
+<div class="cards">
+  <div class="card">STR<b>4</b></div><div class="card">DEX<b>6</b></div><div class="card">INT<b>5</b></div>
+  <div class="card">PER<b>3</b></div><div class="card">REA<b>7</b></div><div class="card">NUL<b>2</b></div>
+  <div class="card">Karma<b>1,240</b></div><div class="card">Taps that reached Vector<b id="taps">0</b></div>
+</div>
+<footer><button type="button" id="go">Go away from the screen</button><span id="status"></span></footer>
+<script type="module">
+import { showCrackedScreen, CRACK_RULES } from "./js/ui/crackscreen.js";
+const $ = (id) => document.getElementById(id);
+let taps = 0;
+document.querySelectorAll(".card").forEach((c) => c.addEventListener("click", () => { $("taps").textContent = ++taps; }));
+let busy = false;
+$("go").addEventListener("click", async () => {
+  if (busy) return;
+  busy = true;
+  let last = performance.now();
+  const touched = () => { last = performance.now(); };
+  addEventListener("pointerdown", touched); addEventListener("keydown", touched);
+  // Wait for 3 seconds with no touch.
+  await new Promise((done) => {
+    const tick = () => {
+      const left = 3 - (performance.now() - last) / 1000;
+      $("status").textContent = left > 0 ? `Away in ${left.toFixed(1)} s…` : "";
+      if (left <= 0) done(); else requestAnimationFrame(tick);
+    };
+    tick();
+  });
+  removeEventListener("pointerdown", touched); removeEventListener("keydown", touched);
+  $("status").textContent = "Away. Tap anywhere to come back.";
+  let tappedAt = null, timer = 0;
+  const firstTap = () => {
+    tappedAt = performance.now();
+    timer = setInterval(() => {
+      const left = Math.max(0, CRACK_RULES.fadeAfterMs / 1000 - (performance.now() - tappedAt) / 1000);
+      $("status").textContent = left > 0 ? `Cracks fade in ${left.toFixed(0)} s` : "Fading…";
+    }, 200);
+  };
+  addEventListener("pointerdown", firstTap, { once: true, capture: true });
+  await showCrackedScreen();
+  clearInterval(timer);
+  $("status").textContent = "";
+  busy = false;
+});
+</script>
+</body>
+</html>

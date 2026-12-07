@@ -5254,3 +5254,13 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
 - *NPCs answer their own Poise prompts, so the GM isn't stopped: they spend on Staggers, interrupts, knockdowns and
   Tackles (no stun locks) and keep their Poise on the stopwatch-phase damage multiplier.
 - *The bare test fighters (Explore's John Doe vs OP Johnson) keep the old rule (no Poise without the Ability).
+
+## 2026-12-07: Ghost Eyes hallucination #49, the cracked screen (preview: public/crack-preview.html, waiting for Jason)
+- Jason: "after a player goes afk have it overlay their app. it fades after 20 seconds if something is clicked."
+  Jason's picture: assets/hallucinations/cracked-screen.png (see-through; the crack starts at the right edge).
+- The cracks cover the whole screen on top of Vector; Vector still works under them (taps go through). The first tap
+  or key starts a 20-second count, then they fade over 2.5 s. Nothing real changes. ui/crackscreen.js.
+- *A glass-crack sound (a sharp crack and a few tinkles, Effects volume) plays as they appear.
+- *On a wide screen the picture is cropped, not stretched, keeping the crack's starting point on the right.
+- *When (once approved): like #48, only while a Ghost-Eyed player is away 3 minutes; when one comes due then, it's
+  #48 or #49 at random. Not wired into the game yet.
