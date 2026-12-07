@@ -37,6 +37,7 @@ import * as Courier from "./couriertricks.js"; // Black Courier: Hot Delivery dr
 import * as BM from "./bmweapons.js";
 import * as SH from "./huntercombat.js"; // Signal Hunter fight Abilities (engine/huntercombat.js)
 import * as FT from "./fighttricks.js"; // Return to Sender, Unobserved, Static Touch, Signal Jam, Wireless Takeover
+import * as DT from "./dicetricks.js"; // Dice tricks: Second Guess, Weighted Dice, Inverted Outcome, Lucky Glitch, Probability Bend
 
 const EPS = 1e-9;
 const PHASES = ["preparation", "execution", "recovery"];
@@ -3641,9 +3642,11 @@ export class Combat {
     return part?.negateCore ? 0 : corePenalty(character);
   }
 
-  submitRoll(results) {
+  submitRoll(results, opts = {}) {
     const p = this.state.pending;
     if (p?.type !== "resolution") return false;
+    results = DT.beforeSubmit(this, results, opts.trick); // Dice tricks (engine/dicetricks.js): Weighted Dice, Probability Bend
+    if (!results) return false;
     const attacker = this.unit(p.attackerId);
     const target = this.unit(p.targetId);
     const A = attacker.character;
@@ -3750,6 +3753,7 @@ export class Combat {
         kind: "roll", unitId: T.id, detail: [rollMath(def.attribute, def.short || "DDG", results, check, { PHS: this.phaseDodge(p), ...(guard ? { GRD: guard } : {}), ...(this.sprinting(target, phase) ? { SPR: SPRINT.dodge } : {}), ...(prone ? { PRN: prone } : {}) }, p.defense.negateCore)],
       });
       const vs = `ATK ${p.attack.check.total} vs DEF ${check.total}${outcome.tieStep ? ` · tie → ${outcome.tieStep}` : ""}`;
+      if (DT.invertPause(this, p, outcome, vs)) return true; // Inverted Outcome (engine/dicetricks.js answerInvert goes on from here)
       // Tackle: no damage. Success puts both down (a critical: only the
       // target); a critical fail puts the tackler down. 2 Poise cancels it.
       if (pf.kind === "tackle") return this.tackleOutcome(attacker, target, outcome, vs);

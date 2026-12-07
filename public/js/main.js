@@ -58,6 +58,8 @@ import { saveNote, takeHeldMessages, clearAutoFiles } from "./ui/playerui.js";
 import { fightAbilityOptions, useFightAbility } from "./engine/fightabilities.js";
 import { courierLandAll } from "./engine/couriertricks.js"; // Black Courier: Hot Delivery / Care Package
 import { courierEvent } from "./fight/courier.js";
+import * as DT from "./engine/dicetricks.js"; // Dice tricks: Weighted Dice, Probability Bend, Lucky Glitch, Second Guess, Inverted Outcome
+import { cleanTrick, trickIntent, ownTricks, ownTrick } from "./fight/dicetricks.js";
 import { createPlayerPopups, setNoteOwner, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showReverenceCard, showAimingCard, showActionUnlockCard, showMilestoneCard, showTutorial, loadNotes, markNotesRead, saveMessage, markMessagesRead } from "./ui/playerui.js";
 import { attributeOptions, skillOption } from "./engine/advancement.js";
 // Parts of the fight screen in their own files (public/js/fight/).
@@ -181,6 +183,10 @@ export const combat = new Combat({ board, fighters: FIGHTER_IDS.map(buildFighter
 // Once-per-fight Class Abilities (a phone's copy sends them to the GM instead).
 combat.useFightAbility = (unitId, id, opts = {}) => useFightAbility(combat, unitId, id, opts);
 combat.on((event) => courierEvent(event)); // Hot Delivery / Care Package drops (fight/courier.js)
+// Dice tricks (engine/dicetricks.js; a phone's copy sends them to the GM instead).
+combat.useOwnLuckyGlitch = (unitId) => DT.useOwnLuckyGlitch(combat, unitId);
+combat.rerollAgainst = (unitId, id) => DT.rerollAgainst(combat, unitId, id);
+combat.answerInvert = (unitId, accept) => DT.answerInvert(combat, unitId, accept);
 // Testing aid: on this computer only, duel.html?debug exposes the fight to the browser console.
 if (["localhost", "127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).has("debug")) window.vectorDebug = { combat };
 
@@ -299,6 +305,7 @@ function returnToLobby() {
       if (!c || !roster[playerId]) continue;
       if (c.reverenceUnlocked) roster[playerId].reverence = c.reverence || 0;
       if (c.practiceRollSpent) roster[playerId].practiceRollSpent = true; // Practice Roll used this session
+      if (c.diceTricks) roster[playerId].diceTricks = DT.mergeTricks(roster[playerId].diceTricks, c.diceTricks); // Dice tricks used this session
       // Attributes unlocked by a roll in the fight stay unlocked (Jason, 2026-12-02).
       for (const [k, a] of Object.entries(c.attributes || {})) {
         const mine = roster[playerId].attributes?.[k];
@@ -336,6 +343,7 @@ function returnToLobby() {
 export const playClock = ENCOUNTER ? loadClock(ENCOUNTER.code) : null;
 // The play session (the GM's New Session count): Lazarus doses are counted per session.
 if (ENCOUNTER) { try { combat.session = JSON.parse(localStorage.getItem(`vector.bmroom.${ENCOUNTER.code}`) || "null")?.session ?? null; } catch { /* storage may be blocked */ } }
+for (const u of combat.state.units) DT.normalizeTricks(u.character, combat.session); // Dice tricks: this session's uses only
 const rosterKeyOf = () => `vector.roster.${ENCOUNTER.code}`;
 export function readRoster() { try { return JSON.parse(localStorage.getItem(rosterKeyOf()) || "{}"); } catch { return {}; } }
 export function writeRoster(roster) { try { localStorage.setItem(rosterKeyOf(), JSON.stringify(roster)); } catch { /* storage may be blocked */ } }
@@ -507,7 +515,7 @@ function handleIntent(seat, { action, args = {} }) {
     const top = spec ? Math.max(...spec.sides) : 0;
     if (!spec || spec.roller !== seat) error = "That roll isn't yours.";
     else if (!Array.isArray(results) || results.length !== spec.sides.length || !results.every((v) => Number.isInteger(v) && v >= 1 && v <= top)) error = "Those dice don't match the roll.";
-    else error = answer(combat.submitRoll(results));
+    else error = answer(combat.submitRoll(results, { trick: cleanTrick(args.trick) })); // (a dice trick: engine/dicetricks.js)
   } else if (action === "answerPoise") {
     error = !["poise-dodge", "poise-hit", "poise-tackle"].includes(p?.step) || p.targetId !== seat ? "That choice isn't yours." : answer(combat.answerPoise({ spend: Boolean(args.spend), ignore: Array.isArray(args.ignore) ? args.ignore.filter((w) => w === "interrupt" || w === "stagger") : [] }));
   } else if (action === "answerCounter") {
@@ -521,6 +529,8 @@ function handleIntent(seat, { action, args = {} }) {
     else setCustomStrikes(seat, Array.isArray(args.list) ? args.list : []);
   } else if (action === "useLucky") {
     error = answer(combat.useLucky(seat));
+  } else if (action === "dtLucky" || action === "dtAgainst" || action === "dtInvert") {
+    error = answer(trickIntent(seat, action, args)); // Dice tricks (fight/dicetricks.js)
   } else if (action === "spendReverence") {
     error = answer(combat.spendReverence(seat));
   } else if (action === "atbColor") {
@@ -563,8 +573,9 @@ export function maybeStartRoll() {
   const reverence = () => (roller_.reverenceUnlocked ? roller_.reverence || 0 : null);
   // Practice Roll (Ability): the first check reroll each session costs 1.
   const cost = () => rerollCost(roller_, { check: !spec.damage });
-  const canReroll = () => isPlayer && (reverence() ?? 0) >= cost();
-  let finish = (results) => { app.rolling = false; combat.submitRoll(results); app.sig = ""; };
+  // Second Guess: the second roll stands (no reroll, no dice tricks on it).
+  const canReroll = () => isPlayer && p.rerollLocked !== p.step && (reverence() ?? 0) >= cost();
+  let finish = (results, opts) => { app.rolling = false; combat.submitRoll(results, opts); app.sig = ""; };
   // The player chose "Enter Physical Dice": type in real dice instead (and
   // for any dice that explode from them).
   if (app.physicalRoll === rollKey(p)) {
@@ -572,9 +583,9 @@ export function maybeStartRoll() {
     const finishPhysical = finish;
     const key = rollKey(p);
     // (Set before submitting: the next throw can start as soon as it's submitted.)
-    finish = (results) => {
+    finish = (results, opts) => {
       app.physicalRoll = key;
-      finishPhysical(results);
+      finishPhysical(results, opts);
       const next = combat.state.pending;
       if (!(next?.diceRun?.pending && rollKey(next) === key) && app.physicalRoll === key) app.physicalRoll = null;
     };
@@ -637,9 +648,10 @@ export function maybeStartRoll() {
       const readout = reveal ? combat.rollReadout(results) : null;
       if (readout) await playRollReveal({ host: $("diceRollShell"), ...readout });
       // Lucky (Family Heirloom): a free To-Hit reroll once per fight.
-      const lucky = combat.luckyAvailable(spec.roller);
-      if (!canReroll() && !lucky) { roller.stop(); finish(results); return; }
-      showRollConfirm({
+      const lucky = p.rerollLocked !== p.step && combat.luckyAvailable(spec.roller);
+      const tricks = ownTricks(spec.roller); // Dice tricks (fight/dicetricks.js)
+      if (!canReroll() && !lucky && !tricks.length) { roller.stop(); finish(results); return; }
+      const confirmRow = () => showRollConfirm({
         host: $("diceRollActions"),
         total: combat.rollPreview(results),
         label: spec.damage ? "Rolled damage" : spec.purpose,
@@ -656,7 +668,10 @@ export function maybeStartRoll() {
           if (guest && roller_.reverence >= n) { roller_.reverence -= n; if (n === 1 && !ownsAbility(roller_, "ce:kismet")) roller_.practiceRollSpent = true; }
           if (spent?.ok !== false) throwDice();
         },
+        tricks,
+        onTrick: (id) => ownTrick(id, { spec, results, throwDice, finish, reshow: confirmRow, stop: () => roller.stop() }),
       });
+      confirmRow();
     },
   });
   throwDice();
@@ -2272,6 +2287,7 @@ function waitingText() {
     "poise-tackle": [p.targetId, "SPEND 2 POISE?"],
     sidestep: [p.targetId, "SIDESTEP?"],
     counter: [p.targetId, "COUNTERATTACK?"],
+    invert: [p.invert?.ask?.[0] || p.targetId, "INVERTED OUTCOME?"], // Dice tricks
   };
   if (p.step === "showstopper") return { main: "WAITING · GM", sub: "SHOWSTOPPER" };
   const step = steps[p.step];
@@ -2460,7 +2476,7 @@ async function startGuest(name) {
   // Between fights this screen is the player's home in the room lobby: their
   // party on the map, GM checks/gifts/messages, and spending XP. The lobby
   // messages arrive on the same connection as the fight's.
-  const popups = createPlayerPopups({ getCharacter: () => lobbyClient?.character, lobby: { sendCheckResult: (...a) => lobbyClient.sendCheckResult(...a), spendReverence: (...a) => lobbyClient.spendReverence(...a) }, getRoller: () => roller, inFight: () => combat.state.status === "running" });
+  const popups = createPlayerPopups({ getCharacter: () => lobbyClient?.character, lobby: { sendCheckResult: (...a) => lobbyClient.sendCheckResult(...a), spendReverence: (...a) => lobbyClient.spendReverence(...a), invertCheck: (id) => lobbyClient.invertCheck(id) }, getRoller: () => roller, inFight: () => combat.state.status === "running" });
   lobbyClient = new LobbyGuest({
     code: roomCode, name, playerId,
     onLobby: () => {
@@ -2600,7 +2616,11 @@ async function startGuest(name) {
   combat.answerPoise = (choice = {}) => answered("answerPoise", choice);
   combat.answerSidestep = (hex = null) => answered("answerSidestep", { hex });
   combat.answerCounter = (accept) => answered("answerCounter", { accept: Boolean(accept) });
-  combat.submitRoll = (results) => send("submitRoll", { results });
+  combat.submitRoll = (results, opts = {}) => send("submitRoll", { results, ...(opts.trick ? { trick: opts.trick } : {}) });
+  // Dice tricks (fight/dicetricks.js): marked here at once; the GM's computer counts them.
+  combat.useOwnLuckyGlitch = (unitId) => { DT.markTrick(combat.unit(unitId)?.character, DT.LUCKY_GLITCH); return send("dtLucky", { unitId }); };
+  combat.rerollAgainst = (unitId, id) => answered("dtAgainst", { unitId, id });
+  combat.answerInvert = (unitId, accept) => answered("dtInvert", { unitId, accept: Boolean(accept) });
   combat.submitTotal = (total, extras = {}) => send("submitTotal", { total, extras });
   combat.spendReverence = (unitId) => send("spendReverence", { unitId });
   combat.useLucky = (unitId) => { const u = combat.unit(unitId); if (u) u.luckyUsed = true; return send("useLucky", { unitId }); };

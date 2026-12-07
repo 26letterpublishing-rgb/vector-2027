@@ -5546,3 +5546,49 @@ Jason: "A new ability: When you attack a Staggered character or a character in R
   damage show's AMPLIFIED moment says "Kill Window". Example: STR ×2 and Recovery ×2 become ×4 and ×4.
 - *Recovery is the target's real phase, even when they spent Poise to cancel the phase multiplier. Staggered = their
   Stagger hasn't ended yet (Call Out sets this up). Attacks only: not Special Delivery or other area damage.
+
+## 2026-12-07: Every non-roleplay Class Ability coded
+Jason: "can you code the abilities that are not roleplay abilities?" Built by three helpers in parallel, merged.
+Still GM-run on purpose (the GM supplies the information): Spotter Drone, Heat Count, Triangulate, Background Check.
+- Signal Jam (Chaos Engineer) and Wireless Takeover (Drone Shepherd) joined the game lists: every Class but the
+  Cyborg Ninja and Ghostwalker now has 25 in the game.
+- Fight tricks (engine/fighttricks.js):
+  - Return to Sender: *automatic (like Afterimage), the first enemy grenade or rocket aimed at you (your hex, a
+    Sticky Bomb's target or a Lock-On target) lands exactly on the thrower's hex; a Lock-On rocket loses its lock;
+    Triple Rockets and Hornet Swarm centre on the thrower. *Not spent if the thrower is on your hex; a sent-back
+    rocket keeps the thrower's critical.
+  - Unobserved: *when no living enemy can see you (walls, height, smoke; Heat Vision still sees), +Null is saved for
+    your next Dodge, even if they see you again first. Shown as "Unobserved" in the roll. Outside fights: GM-run.
+  - Static Touch: *once per fight, an enemy on your hex or next to it: their guns can't fire for Null × 3 s (EMP
+    Burst's timer, so the greyed actions read "EMP Ns"), or a Mech stops (pilot Stunned) for Null × 3 s; Poise can't
+    cancel it. 3 s of fight time stands in for each 30 s. Not from inside a Mech.
+  - Signal Jam: *once per fight, 15 s: enemies get nothing from Aim, the Scope attachment, the X-Ray Scope, the
+    Homing Launcher's lock or the Leash. Guns with a built-in scope keep their stats.
+  - Wireless Takeover: *once per fight, an enemy Mech within 10 hexes (no line of sight needed): INT + Technology vs
+    the pilot's, success stops it 10 s. "One Move where you say" is left to the GM.
+- Courier tricks (engine/couriertricks.js, fight/courier.js):
+  - Hot Delivery: a button with a picker of Cart Mart items with 1 Minute or less delivery; Karma comes off at once
+    (Loyalty Card applies, *birthday/Coupon don't in fights); *the listed time (no Prime or Express Lane); it lands on
+    you ("DROP!") wherever you are. *Reset Combat refunds drops in the air; leaving the fight lands them.
+  - Care Package: *"an item you own" = one of your Cart Mart orders still on the way (no extra cost), or buy one (500
+    Karma or less, 1 Minute or less delivery); it lands at once. Once per fight.
+  - Smuggler's Pockets: *two "Hidden pockets" in Equipment, one hip-holster/sheath weapon each (no long guns, bag
+    weapons or Akimbo pairs); Loot skips them unless the weapon is in your hand; drawing from one takes half the time.
+  - Fetch: at Begin Session, each Drone that isn't broken brings one random Cart Mart item (wearables, everyday,
+    medical; no weapons, ammo, grenades, attachments or Mechs) of 10 Karma or less (35 with Advanced Lift). The player
+    gets a notice; the GM's Inbox a quiet line. *An offline player still gets the items.
+- Dice tricks (engine/dicetricks.js, fight/dicetricks.js, ui/dicetricks.js; fights and GM checks, phones too):
+  - Weighted Dice and Probability Bend: magenta buttons on the confirm row after you see your dice*; Weighted Dice on
+    the first throw only*; Probability Bend opens a die/face picker, *your own rolls only.
+  - Lucky Glitch: a free reroll on your own roll, or "roll it again" in your Dodge window while an enemy's To-Hit
+    waits. Second Guess: the same Dodge-window button, once per fight; *that second To-Hit can't be changed again by
+    anyone (not even with Reverence). *A rerolled To-Hit undoes the first one's gun jam and Targeting Eye count.
+    *Not offered on damage against you, attacks with no Dodge, shared To-Hits or typed physical dice.
+  - Inverted Outcome: *in fights, To-Hit vs Dodge criticals only: the fight pauses (the red waiting style, like
+    Counterattack) and every owner with a use and 1 Reverence gets "Spend 1 Reverence / Let it stand"; the first yes
+    flips it. On your own GM check it's a confirm-row button; on another player's check owners get a magenta offer
+    card for 3 minutes. *A flipped GM check: a critical success becomes half the Difficulty, a critical failure
+    double it; a Keyword reward already given stays.
+  - *Once-per-session uses live on the character (the GM's computer counts them, reset each session like Coin Flip;
+    per page load in Explore Features). A phone claiming a used trick still sends its result, marked "unchecked".
+- Not tried yet: a real room with phones (every path is covered by tests and code review only).

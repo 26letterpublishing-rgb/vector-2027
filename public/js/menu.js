@@ -333,7 +333,7 @@ async function join(code, name, { fresh = false, remember = true } = {}) {
   // A player's home is the fight screen once they have a character (Jason,
   // 2026-11-28); the menu is only for joining and character creation.
   const goHome = () => { if (!ui.leaving) { ui.leaving = true; location.href = `duel.html?room=${code}`; } };
-  const popups = createPlayerPopups({ getCharacter: () => ui.guest?.character, lobby: { sendCheckResult: (...a) => ui.guest.sendCheckResult(...a), spendReverence: (...a) => ui.guest.spendReverence(...a) }, getRoller: diceRoller });
+  const popups = createPlayerPopups({ getCharacter: () => ui.guest?.character, lobby: { sendCheckResult: (...a) => ui.guest.sendCheckResult(...a), spendReverence: (...a) => ui.guest.spendReverence(...a), invertCheck: (id) => ui.guest.invertCheck(id) }, getRoller: diceRoller });
   ui.guest = new LobbyGuest({
     code, name, playerId,
     onLobby: () => {

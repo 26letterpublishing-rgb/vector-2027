@@ -22,6 +22,7 @@ export function showRollConfirm(opts) {
       <div class="roll-confirm-buttons">
         ${canSee ? `<button type="button" class="reroll-btn" data-reroll ${canPay ? "" : "disabled"}>${canPay ? `Spend ${cost} Reverence to Reroll${cost < REROLL_COST ? (opts.kismet ? " (Kismet)" : " (Practice Roll)") : ""}` : `${cost} Reverence Required`}<small>You have ${opts.reverence}</small></button>` : ""}
         ${opts.lucky ? `<button type="button" class="reroll-btn lucky" data-lucky>🍀 Lucky reroll<small>free, once per fight</small></button>` : ""}
+        ${(opts.tricks || []).map((t) => `<button type="button" class="reroll-btn dice-trick" data-trick="${escapeHtml(t.id)}">${escapeHtml(t.label)}<small>${escapeHtml(t.sub || "")}</small></button>`).join("")}
         <button type="button" class="confirm-btn" data-confirm>Confirm Result</button>
       </div>
     </div>`;
@@ -29,5 +30,7 @@ export function showRollConfirm(opts) {
   host.querySelector("[data-confirm]").addEventListener("click", done(opts.onConfirm));
   host.querySelector("[data-reroll]")?.addEventListener("click", done(opts.onReroll));
   host.querySelector("[data-lucky]")?.addEventListener("click", done(opts.onLucky || (() => {})));
+  // Dice tricks (engine/dicetricks.js): Weighted Dice, Probability Bend, Lucky Glitch, Inverted Outcome.
+  host.querySelectorAll("[data-trick]").forEach((b) => b.addEventListener("click", done(() => opts.onTrick?.(b.dataset.trick))));
   host.querySelector("[data-confirm]").focus({ preventScroll: true });
 }
