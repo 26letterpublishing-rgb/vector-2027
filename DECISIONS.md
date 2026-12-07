@@ -5392,3 +5392,14 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
   other player's Inbox for 1 hour: read every message between them and the GM, old and new, as it arrives. They
   aren't told." (*1 hour of play time, from when the Signal Hunter switches it on.)
 - Still open: whether the other player ever finds out, and whether the GM can keep a message out of it.
+
+## 2026-12-07: Signal Hunter: Leaked Script (draft, in the Sheet, not built)
+- Jason: "how about an ability that lets signal hunter get glitchy patches of the gms script?" Claude suggested the
+  details; Jason: "add as described".
+- Sheet row 29 (now 24 Abilities): Leaked Script · In between · balls from Computers, Start 4 · needs Computers 4
+  and Read Receipts. Once per session, a glitchy patch of the GM's notes for the current chapter appears on the
+  player's phone: a few lines, most words scrambled into static. Each point of Computers makes 10% of the words
+  readable (all at Computers 10). Planned check chips in the patch leak too if readable. The GM gets a quiet Inbox
+  line: "Script leaked to [name]".
+- Not the same as Ghost Eyes #40 (a vision of the next chapter's title): this is the current chapter's notes, a
+  hack the player chooses to use.
