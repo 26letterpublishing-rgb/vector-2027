@@ -17,6 +17,7 @@ import { showDroneDelivery, cartMartOpen } from "./cartmart.js";
 import { sound } from "./sound.js";
 import { tink, thunk } from "./terminal.js";
 import { skullAttack } from "./skullattack.js";
+import { showFakeApp, fakeAppShowing } from "./afkapp.js";
 import { attributeRating, hpThreshold } from "../engine/rules.js";
 import { CONFIG } from "../engine/config.js";
 import { NETWORK_STATS, ELIMINATION } from "../engine/network.js";
@@ -448,6 +449,10 @@ const H = [
   { n: 47, name: "The flaming skull bites you (nothing real happens)", fight: "in", ok: () => Boolean(myUnitId() && tokenEl(myUnitId())), run() {
     skullAttack(tokenEl(myUnitId()), { noFlash: noFlashOn(), unitId: myUnitId() }).catch((e) => console.warn("hallucination 47", e));
   } },
+  // #48 never comes up at random: it is the one that plays while the player is away (tickClock, AFK_MS).
+  { n: 48, name: "Away from the screen: it became a different app", fight: "out", ok: () => false, run() {
+    showFakeApp().catch((e) => console.warn("hallucination 48", e));
+  } },
   { n: 28, name: "A whisper through the fight music", fight: "in", run() { const stop = whisper(6, "music"); later(stop, 6000); } },
   { n: 29, name: "A dealer's real honesty", fight: "out", truth: true, ok: () => Object.keys(intel()?.dealers || {}).length > 0, run() {
     const [name, honesty] = pick(Object.entries(intel().dealers));
@@ -566,7 +571,7 @@ const IDS = {
   29: ["dealer-honesty", "Dealer's honesty"], 30: ["network-rating", "Secret rating"], 31: ["enemy-threshold", "Enemy Threshold"], 32: ["kill-tasks", "Kill tasks"],
   33: ["hidden-attribute", "Hidden Attribute"], 34: ["order-fate", "Order's fate"], 35: ["vector-score-title", "Vector Score title"], 36: ["task-death", "Task's hidden reward"],
   37: ["next-to-act", "Who acts next"], 40: ["chapter-banner", "Next chapter banner"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
-  44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"],
+  44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 48: ["away-app", "Away: a different app"],
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]
@@ -739,11 +744,17 @@ function tickClock() {
   const here = present() && Date.now() - backAt > 400 && !busy();
   const fire = tickGhostClock(clock, { playMs: lobbyClient.clockMs, nul: attributeRating(c, "NUL"), present: here });
   if (fire) playStack(fire);
+  else if (clock.pending > 0 && Date.now() - lastInput >= AFK_MS && !inFight() && !busy()) {
+    clock.pending -= 1; // it uses up the one that came due; any others still wait for the player
+    play(H.find((h) => h.n === 48));
+  }
   if ((fire || Date.now() - savedAt > 5000) && JSON.stringify(clock) !== before) { savedAt = Date.now(); try { localStorage.setItem(key, JSON.stringify(clock)); } catch { /* storage blocked */ } }
 }
 let backAt = 0, wasHere = true;
 // The first-run tutorial, a new character's cards or an open popup: a hallucination waits for them.
-const busy = () => Boolean(app.tut || app.cardOpen || app.cardQueue?.length || installing || document.querySelector(".modal-layer"));
+const busy = () => Boolean(app.tut || app.cardOpen || app.cardQueue?.length || installing || fakeAppShowing() || document.querySelector(".modal-layer"));
+// #48 (Jason, 2026-12-06): after 3 minutes with no touch, out of a fight, a hallucination that comes due is this one*.
+const AFK_MS = 3 * 60000;
 
 // ------------------------------------------------------------ install moment ---
 // When Null is first revealed on this device (installing Ghost Eyes): the sheet glitches and the

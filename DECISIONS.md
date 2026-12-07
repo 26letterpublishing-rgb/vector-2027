@@ -5123,3 +5123,16 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
 - Sound (Effects volume): a loud 2-second T-Rex roar as it shows up and the growl under it, together (Jason: "muddy the
   sounds together"); the bite (thud, crack, crunch); an 8-bit pixel burst (Jason: "Add a pixel burst sound").
 - *The Explore Animations button plays it on the fighter the tab is set to (the GM view has no seat of its own).
+
+## 2026-12-06: Ghost Eyes hallucination #48, away from the screen (approved preview: public/afk-preview.html)
+- Jason: "after a player goes afk for a bit their screen turns into the screenshot. after they click, Vector returns with
+  a strange transition." Jason's picture: assets/hallucinations/fake-app.png (a local search app, "food near me").
+- While they're away the picture covers the screen, perfectly still (a phone-shaped screen is filled; a wide one shows it
+  centred on matching white). Their tap only brings Vector back: the app tears (bands slide, colours split, digital
+  crackle), drains to green phosphor, collapses like an old TV switching off (line, dot, black: falling whine, pop), then
+  Vector switches back on (a bright line opens into the screen, a green scanline rolls down, a rising hum). Nothing real
+  changes. ui/afkapp.js.
+- When (my suggested rules, approved): only a Ghost-Eyed player who hasn't touched the screen for 3 minutes, out of a
+  fight; when a hallucination comes due while they're away, this is the one; it uses up that one (any others that
+  stacked play after they're back); the GM's Inbox gets the usual quiet line. It never comes up at random otherwise.
+- There are now 45 hallucinations (the 43, the skull, and this one).
