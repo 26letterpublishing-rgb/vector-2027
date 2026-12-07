@@ -5002,3 +5002,30 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
   they all look in the final build." The Animations tab has a "Ghost Eyes hallucinations" section: one button per
   hallucination (all 43, the real code), grouped Out of a fight / In a fight / Anywhere, ✦ on true ones, plus
   "Install moment". A fight one asks you to Begin Combat first; nothing goes to an Inbox.
+## 2026-12-06: Drone Shepherd Drones, built into Vector
+- Built from Jason's rules in "Drone Shepherd Drones" above and the approved preview (drone-preview.html).
+  Rules: engine/drones.js (mixed into Combat, small commented hooks in combat.js). Map: ui/dronesmap.js (a port of
+  the preview). Fight screen: fight/drones.js (taps, hex picks, hints, roll windows). Tests: tests/drones.test.js.
+- Saved on the character: `drones: { have, broken }` and `droneAwards: [milestone, ...]` (charfile keeps both).
+  The +1 Drone award is given in LobbyHost.milestoneComplete; a party rest repairs broken Drones (the rest message says so).
+- Claude Code's calls (*):
+  - A Drone's damage on a hit is rolled for it too (no window); its hits don't interrupt and open no Poise window.*
+  - Drones of a downed or departed Shepherd stop acting (and can't be targeted).*
+  - Most Drones at once is at least 1 (a very low INT still flies the Class's Drone).*
+  - A setting change takes effect at the end of its Execution.*
+  - Timings (235-point rule, like the guns): Kamikaze 1 / 1.5 / 1 s (INT+Technology, INT+Mechanics, REA+Composure);
+    EMP 1 / 1 / 1 s (INT+Technology x2, REA+Composure); Smoke Drop 0.5 / 1 / 0.5 s (INT+Ordnance x2, REA+Composure);
+    Swarm Strike 1.5 / 2 / 1 s (INT+Technology, INT+Mechanics, REA+Composure).*
+  - Sky Lift: 1 s Preparation (REA + Vehicles), then the flight at the carried person's Move Speed; it ends like a
+    Move (no Recovery, Decision full). It stops an ally's Move in progress. Nobody inside a Mech, held or carried.*
+  - Hunter-Killer: picked on any of the Shepherd's turns until used, no time; +6 only on the Shepherd's own gun shots.*
+  - Smoke Drop and EMP: any hex on the map. Kamikaze: no line of sight needed, and it hits everyone there, allies too.*
+  - Shoot Drone: picks one of the enemy's Drones at random and uses the first gun that can fire.*
+  - Overwatch doesn't stack between Shepherds. Drones don't see (or shoot) enemies inside smoke.*
+  - Drone actions can't be used from inside a Mech.*
+  - Explore Features: broken Drones are repaired at Begin Combat. Reset Combat restores the Drones the fight began with
+    (a Kamikaze'd Drone comes back for the rematch).*
+  - Encounters: destroyed and Kamikaze'd Drones go back to the party roster when the GM returns to the lobby.*
+  - The +1 DRONE! card is an unlock-style card on the player's screen ("New Drone", Milestone N, Drones / Most at once).*
+  - On the map: a tracking Drone with a magenta reticle sits over the Hunter-Killer's mark; a bigger cargo Drone
+    carries the Sky Lift; Swarm Strike shows 10 small Drones diving in; the EMP pulse is cyan (red stays for pauses).*

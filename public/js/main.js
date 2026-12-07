@@ -23,7 +23,7 @@ import { openVendingMachine } from "./ui/vending.js";
 // Move and Sprint pick a hex the same way.
 const isMoveId = (id) => id === "move" || id === "sprint" || id === "rocket-feet";
 // Mech actions that pick a hex on the map first (Triple Rockets, a Laser Sword dash).
-const isHexPickId = (id) => id === "breach" || id === "rocket" || id === "mech-rockets" || id === "laser-dash" || id === "throw" || id === "throw-back";
+const isHexPickId = (id) => id === "breach" || id === "rocket" || id === "mech-rockets" || id === "laser-dash" || id === "throw" || id === "throw-back" || isDroneHexPick(id); // + Drone Shepherd
 import { newEndless, endlessHTML, takeReward, fastForward } from "./ui/endless.js";
 import { createBoard, hexCenter, sameHex, hexDistance, clampArena, ARENA_PRESETS, ARENA_LIMITS, arenaPreset } from "./engine/hexgrid.js";
 import { HexMap } from "./ui/map.js";
@@ -66,6 +66,8 @@ import { openUseItemPrompt, fightUseCard, fightUseToRoster } from "./fight/useit
 import { DEMO_HEXES, DEMO_HEX_R } from "./fight/vitals.js";
 import { maybeStartTutorial } from "./fight/tutorial.js";
 import { startHallucinations } from "./ui/hallucinations.js"; // Ghost Eyes (2026-12-06)
+import { setUpDrones, droneActionTap, droneHexTap, droneHint, droneHighlights, droneAimText, isDroneHexPick, DRONE_ACTION_NAMES } from "./fight/drones.js"; // Drone Shepherd (fight/drones.js)
+import { isDroneAction, cleanDroneChoice } from "./engine/drones.js"; // Drone Shepherd (fight/drones.js)
 import { checkThresholdTutorial, fightReveal, queueStartingCards, checkRevealedAttributes, celebratePurchase, checkActionUnlocks, checkAiming, checkExertion, checkInsight, checkMilestones, checkReverence, checkTutorials, queueCard, readSeen, animationBusy, renderInbox, runCardQueue, teach } from "./fight/cards.js";
 
 
@@ -298,6 +300,7 @@ function returnToLobby() {
       }
       // HP and Exertion carry over to the next fight (until resting exists).
       roster[playerId].hp = { ...c.hp };
+      if (c.drones) roster[playerId].drones = { ...c.drones }; // Drone Shepherd (fight/drones.js): destroyed (and Kamikaze) Drones carry over
       if (roster[playerId].exertion) roster[playerId].exertion.current = c.exertion.current;
       // Armor broken in the fight stays broken (until a repair system exists).
       for (const item of c.items || []) {
@@ -422,6 +425,7 @@ function handleIntent(seat, { action, args = {} }) {
   if (action === "choose") {
     const choice = args.choice || {};
     if (args.unitId !== seat) error = "That is not your fighter.";
+    else if (isDroneAction(choice.id)) error = answer(combat.choose(seat, cleanDroneChoice(choice))); // Drone Shepherd (fight/drones.js)
     else if (!["punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "detain", "disarm", "break-free", "keep-hold", "release", "carry", "put-down", "loot", "guard-up", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach", "deploy", "pack-up", "throw-spear", "grab", "use-item"].includes(choice.id)) error = "Unknown action.";
     else {
       const clean = { id: choice.id };
@@ -648,6 +652,7 @@ export function maybeStartRoll() {
 
 // ---------- map ----------
 export const map = new HexMap($("map"), board, { onHexTap });
+setUpDrones(); // Drone Shepherd (fight/drones.js): the Drones on the map
 
 // Fighters start already on the map. The GM can drag them anywhere before
 // Begin Combat. Reset Combat puts them back where the last fight started.
@@ -727,6 +732,7 @@ function onHexTap(hex) {
     return;
   }
   const p = s.pending;
+  if (droneHexTap(hex)) return; // Drone Shepherd (fight/drones.js)
   // Breach (Door Kicker): the tapped hex's walls and doors are blown open.
   if (app.sel?.actionId === "breach" && p?.type === "decision" && p.unitId === app.sel.unitId) {
     const result = combat.choose(p.unitId, { id: "breach", targetHex: { col: hex.col, row: hex.row } });
@@ -908,7 +914,7 @@ function renderAimCallout() {
     "throw-back": "to throw it back there (half your range)",
     "mech-rockets": app.sel.destHex ? "then tap it again (Confirm) to fire 3 rockets" : "to fire 3 rockets there (each lands up to 3 hexes from it)",
     "laser-dash": "to dash there (up to 5 hexes), then pick who to strike",
-  }[app.sel.actionId];
+  }[app.sel.actionId] ?? droneAimText(app.sel); // Drone Shepherd (fight/drones.js)
   if (tip && tip.dataset.for !== `${app.sel.actionId}:${Boolean(app.sel.destHex)}`) { tip.remove(); tip = null; }
   if (!tip) {
     tip = document.createElement("div");
@@ -1133,7 +1139,7 @@ document.addEventListener("toggle", (e) => {
 }, true);
 
 const ACTION_NAMES = { "guard-up": "Guard Up", carry: "Carry Body", "put-down": "Put Down", loot: "Loot", detain: "Detain", disarm: "Disarm", "break-free": "Break Free", "keep-hold": "Keep Holding", release: "Release", punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor", tackle: "Tackle", stand: "Stand Up", prone: "Prone", "mech-enter": "Enter Mech", "mech-exit": "Exit Mech", "mech-rockets": "Triple Rockets", minigun: "Minigun", laser: "Laser Sword", "rocket-feet": "Rocket Feet" };
-const actionName = (id) => ACTION_NAMES[id] || "Action";
+const actionName = (id) => ACTION_NAMES[id] || DRONE_ACTION_NAMES[id] /* Drone Shepherd */ || "Action";
 
 function phaseRows(timing, current = null, elapsedInPhase = 0) {
   const order = ["preparation", "execution", "recovery"];
@@ -1250,6 +1256,7 @@ function decisionHTML(unit) {
     const spd = combat.moveSpeedOf(unit, app.sel.actionId === "rocket-feet");
     hint = app.sel.dest ? `<b>Tap the green Confirm hex</b> (or ${actionName(app.sel.actionId)} again) to go. Move Speed ${spd} = ${CONFIG.secondsPerMoveSpeed}s per ${spd} hex.${climb}${around}` : `Tap a hex on the map for the destination.${app.sel.actionId === "rocket-feet" ? " Rocket Feet: Move Speed 10, +3 s Preparation, +3 s Recovery." : ""}`;
   }
+  hint = droneHint(unit, actions) || hint; // Drone Shepherd (fight/drones.js)
   // Detain (Jason): "neither character can do anything else".
   if (unit.detainedBy) hint = `You're held by <b>${escapeHtml(combat.unit(unit.detainedBy)?.character.name || "")}</b>. <b>Break Free</b> is your only move: STR + Break Free vs their STR + Brawn.`;
   if (unit.carrying && !app.sel.actionId) hint = `You're carrying <b>${escapeHtml(combat.unit(unit.carrying)?.character.name || "")}</b>: Move at half speed, or Put Down.`;
@@ -1443,6 +1450,7 @@ function onActionTap(actionId) {
   // Remembered, so the top keeps showing it after a cancel (Jason, 2026-11-28).
   app.lastAct = { unitId, actionId };
   app.hoverAct = null;
+  if (droneActionTap(unitId, actionId)) return; // Drone Shepherd (fight/drones.js): hex and fighter picks
   // Melee opens the roll prompt straight away (one tap).
   if (actionId === "punch") {
     app.sel = { unitId, actionId: "punch", dest: null, destHex: null };
@@ -1720,12 +1728,14 @@ function renderMap(now) {
     // Mech: Triple Rockets' picked hex (tap again to fire) and the reach of
     // the Laser Sword / the Minigun's cone targets.
     if (app.sel.actionId === "mech-rockets" && app.sel.destHex) dest = app.sel.destHex;
+    const dh = droneHighlights(unit.id); // Drone Shepherd (fight/drones.js)
+    if (dh) ({ targets, dest } = dh);
     if (app.sel.actionId === "minigun" || app.sel.actionId === "laser") {
       const a = combat.availableActions(unit.id).find((x) => x.id === app.sel.actionId);
       targets = (a?.targets || []).map((id) => combat.hexOf(combat.unit(id)));
     }
   }
-  map.setHighlights({ targets, dest, placeable: s.status === "setup" && app.view === "gm", picking: isMoveId(app.sel?.actionId) || ["mech-rockets", "laser-dash"].includes(app.sel?.actionId) });
+  map.setHighlights({ targets, dest, placeable: s.status === "setup" && app.view === "gm", picking: isMoveId(app.sel?.actionId) || ["mech-rockets", "laser-dash"].includes(app.sel?.actionId) || isDroneHexPick(app.sel?.actionId) /* Drone Shepherd */ });
   // Map brushes: only the GM, only before Begin Combat (terrain: 3D arenas only).
   const brush = s.status === "setup" && app.view === "gm" && !guest ? TOOL_BRUSH[app.tool] || null : null;
   map.brush = brush && !(brush.kind === "terrain" && map.flat) ? brush : null;

@@ -20,6 +20,7 @@ import { ratingForDice } from "../engine/dice.js";
 import { wornArmor } from "../engine/shop.js";
 import { skullSVG } from "../ui/blackmarket.js";
 import { BM_RULES } from "../engine/blackmarket.js";
+import { maxDrones } from "../engine/drones.js"; // Drone Shepherd
 // ---------- Insight cards and tutorials (players only) ----------
 // Cards wait their turn: never on top of a roll window, the damage show, a
 // dice roll or another card.
@@ -376,6 +377,23 @@ export function checkActionUnlocks(c) {
     if (readSeen(c, card.key)) continue;
     writeSeen(c, card.key, "1");
     queueCard((done) => showActionUnlockCard({ ...c }, card.info, done));
+  }
+  // Drone Shepherd (Jason, 2026-12-06): +1 Drone every 5th Milestone, free on top of the choice.
+  // (The award isn't given when the flock is already at its most, so no card then.)
+  for (const n of c.droneAwards || []) {
+    const key = `drone-award-${n}`;
+    if (readSeen(c, key)) continue;
+    writeSeen(c, key, "1");
+    const info = {
+      key, title: "+1 DRONE!", name: "New Drone", req: `Milestone ${n}`, attr: "INT", icon: "drone-award",
+      art: `<img src="assets/drones/scout-drone-isometric-spinning-64.png" alt="" style="width:96px;height:96px;image-rendering:pixelated">`,
+      tagline: "The flock grows.",
+      text: `A new Drone joins your flock, on top of your Milestone choice. You now have ${c.drones?.have ?? "more"} Drones.`,
+      affects: [["Drones", String(c.drones?.have ?? "")], ["Most at once", String(maxDrones(c))]],
+      button: "Welcome aboard.",
+      where: "Your Drones fly in during fights.",
+    };
+    queueCard((done) => showActionUnlockCard({ ...c }, info, done));
   }
 }
 
