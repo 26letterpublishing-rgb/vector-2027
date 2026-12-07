@@ -337,6 +337,7 @@ function npcEditorHTML(t) {
       <label class="field">Rating <small>sets every Attribute</small><select data-npc-field="rating">${Array.from({ length: 16 }, (_, i) => `<option value="${i + 1}" ${t.rating === i + 1 ? "selected" : ""}>${i + 1}</option>`).join("")}</select></label>
       <label class="field">Race <small>optional</small><select data-npc-field="race"><option value="" ${t.race ? "" : "selected"}>None</option>${RACES.map((r) => `<option value="${r}" ${t.race === r ? "selected" : ""}>${r}${NPC_ONLY_RACES.includes(r) ? " (NPC only)" : ""}</option>`).join("")}</select></label>
       <label class="field">Skill level <small>every Skill</small><select data-npc-field="skill">${Array.from({ length: 7 }, (_, i) => `<option value="${i}" ${t.skill === i ? "selected" : ""}>${i}</option>`).join("")}</select></label>
+      <label class="field">Poise <small>shrugs off Staggers</small><select data-npc-field="poise"><option value="" ${t.poise == null ? "selected" : ""}>Auto (${1 + Math.floor((t.skill || 0) / 2)})</option>${Array.from({ length: 11 }, (_, i) => `<option value="${i}" ${t.poise === i ? "selected" : ""}>${i}</option>`).join("")}</select></label>
     </div>
     <div class="npc-preview">Every Attribute: <b>${diceText}</b> · ${escapeHtml(npcSummary(t))}</div>
     <div class="field-label">ATB color</div>
@@ -754,7 +755,10 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
     const e = g.edit;
     root.querySelectorAll("[data-npc-field]").forEach((input) => {
       const field = input.dataset.npcField;
-      const apply = () => { e[field] = field === "rating" || field === "skill" ? Number(input.value) : input.value; };
+      const apply = () => {
+        if (field === "poise") { if (input.value === "") delete e.poise; else e.poise = Number(input.value); return; }
+        e[field] = field === "rating" || field === "skill" ? Number(input.value) : input.value;
+      };
       if (field === "name") input.addEventListener("input", () => { apply(); const save = root.querySelector("[data-npc-save]"); if (save) save.disabled = Boolean(validateNpc(e)); });
       else if (field === "color") { input.addEventListener("input", apply); input.addEventListener("change", () => { apply(); keepScroll(); }); }
       else input.addEventListener("change", () => { apply(); keepScroll(); });

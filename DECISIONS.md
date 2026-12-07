@@ -5236,3 +5236,21 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
 - Jason: "add a new ability that uses the Stagger mechanic." *Suggested: Call Out (Psychology 3, needs Cold Read):
   once per fight, shout what an enemy is hiding: roll CHA + Psychology vs their WIL + Composure; success Staggers
   them 2 s (critical: 4 s); Poise can ignore it as usual. Jason: "I like the first one."
+- Poise for the Signal Hunter (Jason: "Id like this class to somehow manipulate these poise points in their favor
+  ... add all three of your suggested abilities"):
+  - Composed (Composure): your Poise points are doubled. *Silence means yes: it also gives Poise points (1 per 2
+    Composure) without Poise Under Pressure, then doubles them.
+  - Talk Them Through (Psychology 2): spend 1 of your Poise to give an ally 1, any time, any distance; or once per
+    fight, 1 Reverence refills an ally's Poise completely (it can go past their maximum for that fight).
+  - Nerve Read (Intuition 3, needs Call Out): a successful Call Out takes 1 Poise from the enemy before the Stagger;
+    a critical one takes all of it.
+- The list is now 22.
+
+## 2026-12-06: NPCs have Poise (built)
+- Jason: "Can npcs have poise?" ... "lets give npcs poise to prevent stun locks." (He didn't pick an option; my
+  suggestion, both, stands.)
+- *Every NPC built from the NPC library or Quick NPC has 1 + 1 per 2 levels of Composure (Street Thug 1, Network
+  Enforcer 2), without needing the Ability. The NPC editor has a Poise setting: Auto, or 0 to 10.
+- *NPCs answer their own Poise prompts, so the GM isn't stopped: they spend on Staggers, interrupts, knockdowns and
+  Tackles (no stun locks) and keep their Poise on the stopwatch-phase damage multiplier.
+- *The bare test fighters (Explore's John Doe vs OP Johnson) keep the old rule (no Poise without the Ability).

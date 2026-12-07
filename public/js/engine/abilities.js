@@ -596,8 +596,20 @@ export const STAGGER_SECONDS = 2;
 export const MOMENTUM_PER_HEX = 0.25;
 
 // Poise points a character has in a fight (before any are spent).
+// NPCs (Jason, 2026-12-06: "lets give npcs poise to prevent stun locks"): every NPC has Poise without the Ability,
+// *1 + 1 per 2 levels of Composure, unless the GM set a number on the NPC (npcPoise). Real NPCs only (built from the
+// NPC library or Quick NPC); the bare test fighters (makeDuelFighter) keep the old rule.
+export const npcPoiseDefault = (character) => 1 + Math.floor(skillLevel(character, "Composure") / 2);
 export function poiseMax(character) {
+  if (character?.team === "npc" && (character.npcTemplate || Number.isFinite(character.npcPoise))) return Number.isFinite(character.npcPoise) ? Math.max(0, character.npcPoise) : Math.max(npcPoiseDefault(character), ownsAbility(character, "poise") ? Math.floor(skillLevel(character, "Composure") / 2) : 0);
   return ownsAbility(character, "poise") ? Math.floor(skillLevel(character, "Composure") / 2) : 0;
+}
+// How an NPC answers a Poise prompt by itself*: it spends to shrug off Staggers, interrupts, knockdowns and Tackles
+// (no stun locks) and keeps its Poise on a stopwatch-phase damage multiplier.
+export function npcPoiseAnswer(step, offer = []) {
+  if (step === "poise-tackle") return { spend: true };
+  if (step === "poise-hit") return { ignore: [...offer] };
+  return { spend: false };
 }
 
 // Which of those powers up this attack's damage (rockets: none).

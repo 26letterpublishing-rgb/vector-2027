@@ -34,6 +34,7 @@ export function validateNpc(t) {
   if (!(t.skill >= 0 && t.skill <= 6)) return "Skill level is 0 to 6.";
   if (!/^#[0-9a-fA-F]{6}$/.test(t.color || "")) return "Pick an ATB color.";
   if (t.race && !RACES.includes(t.race)) return "Unknown Race.";
+  if (t.poise != null && !(t.poise >= 0 && t.poise <= 10)) return "Poise is 0 to 10.";
   return null;
 }
 
@@ -45,6 +46,7 @@ export function buildNpc(template, id, name = template.name) {
   c.colorDark = darkTint(template.color);
   c.npcTemplate = template.id;
   if (template.race) c.race = template.race; // optional; Xithx are NPC-only
+  if (Number.isFinite(template.poise)) c.npcPoise = template.poise; // the GM's Poise (else 1 + Composure ÷ 2)
   c.exertion.max = exertionMax(c);
   c.exertion.current = c.exertion.max;
   c.hp = { stability: CONFIG.stabilityMarks, core: CONFIG.coreMarks };

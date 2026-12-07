@@ -1,7 +1,7 @@
 // Roll windows: To-Hit, Dodge, damage, Showstopper, Sidestep, Poise, and syncPrompts (which one to show, Auto-roll).
 // Split out of main.js (2026-11-29) so each part of the fight screen is its
 // own smaller file; the code itself is unchanged.
-import { STAGGER_SECONDS, poiseMax } from "../engine/abilities.js";
+import { STAGGER_SECONDS, poiseMax, npcPoiseAnswer } from "../engine/abilities.js";
 import { diceText, fmt } from "../engine/combat.js";
 import { CONFIG, ROCKET_RULES, TACKLE_RULES } from "../engine/config.js";
 import { hexCenter } from "../engine/hexgrid.js";
@@ -349,6 +349,10 @@ export function syncPrompts() {
     if (!autoSkip("defense", combat.unit(p.targetId).character, { showstopper }, () => combat.chooseExertion(0)) && promptKey() !== keyFor("defense")) openDefensePrompt(p);
   } else if (p?.type === "resolution" && p.step === "damage-confirm" && controls(combat.unit(p.attackerId)) && !paused) {
     if (!autoSkip("damage", combat.unit(p.attackerId).character, { power: !p.blast && Boolean(combat.damagePowerFor(p)) }, () => combat.confirmDamageRoll(0)) && promptKey() !== keyFor("damage")) openDamagePrompt(p);
+  } else if (p?.type === "resolution" && ["poise-dodge", "poise-hit", "poise-tackle"].includes(p.step) && controls(combat.unit(p.targetId)) && !paused && combat.unit(p.targetId)?.character?.team === "npc" && !guest) {
+    // NPCs answer their own Poise prompts (no window for the GM).
+    const key = `npcpoise:${p.attackerId}:${p.targetId}:${p.batchId}:${p.step}`;
+    if (app.autoRolledKey !== key) { app.autoRolledKey = key; if (isPromptOpen()) closePrompt(); combat.answerPoise(npcPoiseAnswer(p.step, p.poiseOffer)); app.sig = ""; }
   } else if (p?.type === "resolution" && ["poise-dodge", "poise-hit", "poise-tackle"].includes(p.step) && controls(combat.unit(p.targetId)) && !paused) {
     if (promptKey() !== `poise:${p.attackerId}:${p.targetId}:${p.batchId}:${p.step}`) openPoisePrompt(p);
   } else if (p?.type === "resolution" && p.step === "showstopper" && !guest && !paused) {
