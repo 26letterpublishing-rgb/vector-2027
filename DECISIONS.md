@@ -5536,3 +5536,13 @@ balls from one Skill or Attribute). Skill levels in the Sheet's Needs column are
     check, never its reward*. No notes: nothing leaks and the use isn't spent. The leak never names the chapter*; the
     GM's line does: "Script leaked to Kai (Chapter 2, 24 of 40 words readable)." A new hacked message doesn't light
     the Inbox dot*.
+
+## 2026-12-07: Kill Window replaces Full Picture (Signal Hunter)
+Full Picture did nothing in Vector (everyone already sees every fighter's Decision meter and Armor, Stability and Core).
+Jason: "A new ability: When you attack a Staggered character or a character in Recovery, double your multipliers."
+- *It takes Full Picture's slot: combat, balls from INT from 8, needs INT 8 and Deep Profile. *Name: Kill Window.
+- *"Double your multipliers" = an Amp ×2 on the hit (the game's Amp rule: every multiplier above ×1 counts twice, and
+  so does the Attribute multiplier). It stacks with other Amps (Cybernetic Arms, Black Market Amp) by multiplying. The
+  damage show's AMPLIFIED moment says "Kill Window". Example: STR ×2 and Recovery ×2 become ×4 and ×4.
+- *Recovery is the target's real phase, even when they spent Poise to cancel the phase multiplier. Staggered = their
+  Stagger hasn't ended yet (Call Out sets this up). Attacks only: not Special Delivery or other area damage.

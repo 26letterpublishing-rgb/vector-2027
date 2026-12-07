@@ -3182,6 +3182,8 @@ export class Combat {
     if (p.pairShare) Object.assign(zap, { share: (zap.share || 1) * p.pairShare, shareName: p.pairShare === DETAIN_RULES.heldShare ? "Detain: held 75%" : "Detain: holder 25%" });
     if (p.markMult > 1) Object.assign(zap, { share: (zap.share || 1) * p.markMult, shareName: "Mark" }); // Signal Hunter: Mark
     Object.assign(zap, this.armAmpFor(A, pf));
+    // Signal Hunter: Kill Window (Staggered or in Recovery: double the multipliers).
+    if (SH.killWindow(this, this.unit(p.attackerId), this.unit(p.targetId), p.targetPhase)) Object.assign(zap, { amp: (zap.amp || 1) * 2, ampName: zap.ampName ? `${zap.ampName} + Kill Window` : "Kill Window" });
     return computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: pf.noMult ? 1 : attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase, phaseMult: this.phaseDamage(this.unit(p.attackerId), this.unit(p.targetId), targetPhase), critExtra: pf.critExtra || 1, halve: Boolean(pf.burst) && !pf.mech, ...boost, ...momentum, ...show, ...strike, ...zap, joker: ownsAbility(A, "joker") });
   }
 

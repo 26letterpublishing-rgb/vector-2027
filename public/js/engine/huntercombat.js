@@ -60,6 +60,13 @@ export function takeMark(target) {
   return m.mult;
 }
 
+// Kill Window: attacking someone Staggered or in Recovery doubles your multipliers (an Amp ×2: every multiplier
+// above ×1 on the hit, and the Attribute multiplier, count twice).
+export function killWindow(combat, attacker, target, targetPhase) {
+  if (!owns(attacker, "sh:kill-window") || !target) return false;
+  return targetPhase === "recovery" || (target.staggerUntil != null && target.staggerUntil > (combat.state?.time ?? 0));
+}
+
 // A quick opposed roll: one side's Attribute + Skill vs the other's.
 export function quickOpposed(rng, a, [aAttr, aSkill], b, [bAttr, bSkill]) {
   const roll = (c, attr, skill) => checkTotal({ results: rollingDice(c, attr).map((s) => 1 + Math.floor(rng() * s)), skill: skillLevel(c, skill) });

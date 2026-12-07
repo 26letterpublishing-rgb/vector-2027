@@ -140,3 +140,23 @@ test("Talk Them Through: 1 Poise to an ally any number of times; 1 Reverence ref
   assert.equal(useFightAbility(combat, "john", "sh:talk-them-through:refill", { targetId: "amy" }).ok, false, "once per fight");
   assert.equal(useFightAbility(combat, "john", "sh:talk-them-through", { targetId: "op" }).ok, false, "allies only");
 });
+
+test("Kill Window (replaced Full Picture): hitting someone Staggered or in Recovery doubles the multipliers", () => {
+  const combat = duel({ john: ["sh:kill-window"] });
+  const p = punch(combat);
+  combat.submitRoll([3, 3, 3]);
+  combat.chooseExertion(false);
+  combat.submitRoll([1]);
+  const A = combat.unit("john").character, op = combat.unit("op");
+  const plain = combat.attackDamage(A, p, 10);
+  assert.equal(plain.amp, undefined, "not Staggered, not in Recovery");
+  op.staggerUntil = combat.state.time + 2;
+  const staggered = combat.attackDamage(A, p, 10);
+  assert.equal(staggered.amp, 2);
+  assert.equal(staggered.ampName, "Kill Window");
+  assert.ok(staggered.exact >= plain.exact * 2);
+  op.staggerUntil = null;
+  assert.equal(combat.attackDamage(A, { ...p, targetPhase: "recovery" }, 10).amp, 2);
+  assert.ok(!SIGNAL_HUNTER.some((e) => e.id === "sh:full-picture"));
+  assert.ok(SIGNAL_HUNTER.some((e) => e.id === "sh:kill-window" && e.rating?.INT === 8));
+});
