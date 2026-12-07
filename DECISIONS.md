@@ -5322,3 +5322,18 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
   all of them (the phone hack, the screen glitching as it connects).
 - *The other option: one Class owns all hacking (most likely the Chaos Engineer), which reaches into the other lanes.
 - Waiting on Jason.
+
+## 2026-12-07: Explore Features: every hallucination with an Activate button (built)
+- Jason: "Its very important to test all the hallucinations in explore features as they work in a live game since
+  they are so rare. Can you update explore features so that it includes all hallucinations and when you click the
+  activate button it takes you directly to the screen that would display it?"
+- Animations tab › Ghost Eyes hallucinations: all 47 in number order, each with where it shows (In a fight / Out of
+  a fight / Anywhere / Away) and an Activate button (fight/animtab.js GHOST_STAGE).
+- Activate first goes to the screen: *a player's own view (the fighter whose sheet is showing, or John Doe; never the
+  GM view), Begin Combat for fight ones, *Reset Combat for out-of-fight ones, the right sheet tab, the Inbox for the
+  death message, the play clock shown for the clock race. Then it plays exactly as in a campaign.
+- *The dice ones (#22 Critical Fail ×5, #23 all 1s) roll a real self-check of the fighter's first Skill.
+- *The true ones (✦) use sample hidden information only when the fighter has none: a dealer, Finance 7, a hidden WIL
+  (hidden for 3.5 s), a "Sample order" that's a fake, Vector Score 63, next chapter "The Long Night".
+- *The ones that wait for something (your turn, your hit, an enemy's hit, a tap) show a magenta line saying what to do.
+- *Clear all (reload) ends the long ones (black and white, red tint, shuffled tabs, title).

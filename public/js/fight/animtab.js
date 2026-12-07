@@ -31,6 +31,8 @@ import { playRollReveal } from "../ui/rollreveal.js";
 import { openVendingMachine } from "../ui/vending.js";
 import { HALLUCINATIONS, playHallucination, installMoment } from "../ui/hallucinations.js";
 import { checkActionUnlocks, showSomethingNew, thresholdHTML } from "./cards.js";
+import { BM_DEALERS } from "../engine/blackmarket.js";
+import { exploreSelfCheck } from "./sheet.js";
 export const DAMAGE_PREVIEWS = [
   // Early game: calm and plain (1-20).
   { label: "Tiny", raw: 1, critical: false, multipliers: [] },
@@ -92,29 +94,94 @@ export function animationsHTML(c) {
     ${hallucinationsHTML()}
     <small class="fine">Cards and popups are previews: nothing is unlocked, saved to an inbox or marked as seen.</small>`;
 }
-// Ghost Eyes hallucinations (Jason, 2026-12-06): every one as it plays in the final build (ui/hallucinations.js),
-// on the fighter whose sheet is showing. ✦ marks a true one (real hidden information).
-const HALLUCINATION_GROUPS = [["Out of a fight", "out"], ["In a fight", "in"], ["Anywhere", "any"]];
+// Ghost Eyes hallucinations (Jason, 2026-12-06): every one as it plays in the final build (ui/hallucinations.js).
+// Jason (2026-12-07): "Its very important to test all the hallucinations in explore features as they work in a live
+// game since they are so rare." So each has an Activate button that first goes to the screen it shows on: a
+// player's own view (never the GM's), a running fight or no fight, the right sheet tab, and for the true ones
+// (✦) some sample hidden information when this fighter has none. Then it plays exactly as in a campaign.
+const GHOST_WHERE = { in: "In a fight", out: "Out of a fight", any: "Anywhere" };
+const ghostWhere = (h) => (h.n === 48 || h.n === 49 ? "Away (3 min untouched)" : GHOST_WHERE[h.fight]);
 function hallucinationsHTML() {
-  const btn = (h) => `<button type="button" class="chip-btn" data-anim-ghost="${h.id}" title="${escapeHtml(h.gmName || h.name)}">${h.truth ? "✦ " : ""}${escapeHtml(h.name)}</button>`;
-  return `<div class="equip-head">Ghost Eyes hallucinations</div>
-    <small class="fine">Each plays exactly as it does in a campaign. "In a fight" ones need Begin Combat; "Out of a fight" ones need the fight stopped. ✦ = a true one (it shows real hidden information, so it may have nothing to show here).</small>
-    ${HALLUCINATION_GROUPS.map(([head, where]) => `<div class="equip-head">${head}</div><div class="anim-values">${HALLUCINATIONS.filter((h) => h.fight === where).map(btn).join("")}</div>`).join("")}
-    <div class="anim-values"><button type="button" class="chip-btn" data-anim-ghost-install>Install moment (Null appears)</button></div>
+  const row = (h) => `<div class="ge-try-row"><span class="ge-try-n">${h.n}</span><span class="ge-try-name" title="${escapeHtml(h.gmName || h.name)}">${h.truth ? "✦ " : ""}${escapeHtml(h.gmName || h.name)}<small>${ghostWhere(h)}</small></span><button type="button" class="chip-btn" data-anim-ghost="${h.id}">Activate</button></div>`;
+  return `<div class="equip-head">Ghost Eyes hallucinations (${HALLUCINATIONS.length})</div>
+    <small class="fine">Activate takes you to the screen it shows on (a player's own view, in or out of a fight, the right tab) and plays it exactly as in a campaign. ✦ = a true one: it uses sample hidden information if this fighter has none. Long ones (black and white, red tint, tabs, title) keep going: Clear all reloads Explore Features.</small>
+    <div class="ge-try-list">${[...HALLUCINATIONS].sort((x, y) => x.n - y.n).map(row).join("")}</div>
+    <div class="anim-values"><button type="button" class="chip-btn" data-anim-ghost-install>Install moment (Null appears)</button><button type="button" class="chip-btn warn" data-anim-ghost-clear>Clear all (reload)</button></div>
     <small class="fine" data-anim-ghost-said aria-live="polite"></small>`;
 }
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// A short magenta line at the bottom of the screen: what to do next to see it (e.g. "Attack OP Johnson").
+function ghostHint(text) {
+  document.querySelector(".ge-explore-hint")?.remove();
+  if (!text) return;
+  const d = document.createElement("div");
+  d.className = "ge-explore-hint"; d.textContent = text;
+  d.style.cssText = "position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:2100;max-width:92vw;padding:8px 14px;border-radius:10px;background:rgba(20,0,16,.92);border:1px solid #ff3fa4;color:#ffb3dc;font:13px/1.35 ui-monospace,Consolas,monospace;text-align:center;pointer-events:none";
+  document.body.append(d);
+  setTimeout(() => d.remove(), 9000);
+}
+const enemyName = (c) => combat.state.units.find((u) => u.character.team === "npc" && !u.defeated)?.character.name || "an enemy";
+const firstSkill = (c) => (Array.isArray(c.skills) ? c.skills.map((s) => s?.name || s) : Object.keys(c.skills || {})).find(Boolean) || "Awareness";
+// Per hallucination: before(c) sets up its screen (may return { character, chapter } to play with, and undo()),
+// after(c) the step that makes it show, hint(c) what the player does next.
+const GHOST_STAGE = {
+  "inbox-death": { after: async () => { await wait(300); $("inboxBtn")?.click(); }, hint: () => "Tap the GM's message to open it." },
+  "badge-99": { hint: () => "Watch the Inbox button." },
+  "clock-race": { before: () => { const el = $("playClock"), hid = el?.classList.contains("hidden"); el?.classList.remove("hidden"); return { undo: () => { if (hid) setTimeout(() => el?.classList.add("hidden"), 9000); } }; } },
+  "crit-fail-storm": { after: async (c) => { await wait(400); exploreSelfCheck(c, firstSkill(c)); }, hint: (c) => `Rolling ${firstSkill(c)}: Critical Fail comes when the dice close.` },
+  "dice-all-ones": { after: async (c) => { await wait(400); exploreSelfCheck(c, firstSkill(c)); }, hint: (c) => `Rolling ${firstSkill(c)}: the dice land on 1 (the real result is used).` },
+  "blue-screen": { hint: (c) => `Wait for ${c.name}'s turn.` },
+  "pathetic": { hint: (c) => `Attack ${enemyName(c)}: the hit shows 1 (real damage applied).` },
+  "seven-digit-hit": { hint: (c) => `When ${enemyName(c)} hits ${c.name} (or in 45 s), a 7-digit hit shows.` },
+  "whispers": { hint: () => "Tap anywhere to stop the whispers." },
+  "reversed-text": { hint: () => "Tap anywhere: the text reverses for 10 s." },
+  "dead-buttons": { hint: () => "Tap anything 5 times." },
+  "upside-down": { hint: () => "Tap twice to turn it back." },
+  "kill-tasks": { before: async () => { openSheet("network"); await wait(600); } },
+  "task-death": { before: async () => { openSheet("network"); await wait(600); } },
+  "hidden-attribute": { before: (c) => {
+    const k = ["WIL", "INT", "PER", "CHA", "REA", "HTH", "DEX", "STR"].find((x) => c.attributes?.[x] && !c.attributes[x].visible);
+    if (k) return null;
+    const hide = ["WIL", "CHA", "PER", "INT"].find((x) => c.attributes?.[x]?.visible);
+    if (!hide) return null;
+    c.attributes[hide].visible = false; renderSheet();
+    return { undo: () => setTimeout(() => { c.attributes[hide].visible = true; renderSheet(); }, 3500) };
+  } },
+  "dealer-honesty": { before: (c) => (Object.keys(c.bm?.showing || {}).length ? null : { character: { ...c, bm: { ...(c.bm || {}), showing: [{ id: "sample", dealer: BM_DEALERS[0].name }] } } }) },
+  "network-rating": { before: (c) => (Object.keys(c.network?.ratings || {}).length ? null : { character: { ...c, network: { ...(c.network || {}), ratings: { [NETWORK_STATS[0].key]: 7 } } } }) },
+  "order-fate": { before: (c) => ((c.bmOrders || []).some((o) => o.status !== "done" && o.outcome) ? null : { character: { ...c, bmOrders: [...(c.bmOrders || []), { id: "ge-sample", name: "Sample order", dealer: BM_DEALERS[0].name, status: "shipping", outcome: "fake" }] } }) },
+  "vector-score-title": { before: (c) => (c.network?.vectorScore != null ? null : { character: { ...c, network: { ...(c.network || {}), vectorScore: 63 } } }) },
+  "chapter-banner": { before: () => ({ chapter: "The Long Night" }) },
+};
 async function previewHallucination(root, id) {
   const said = root.querySelector("[data-anim-ghost-said]");
   const h = HALLUCINATIONS.find((x) => x.id === id);
-  const fighting = combat.state.status === "running";
-  const why = h.fight === "in" && !fighting ? "That one needs a running fight: press Begin Combat first." : h.fight === "out" && fighting ? "That one only plays out of a fight." : "";
-  if (said) said.textContent = why;
-  if (why) return;
-  const character = animTarget()?.character;
+  if (!h) return;
+  if (said) said.textContent = "";
+  ghostHint("");
+  // A player's own view: the fighter whose sheet is showing if that's a PC, else the first PC.
+  const shown = animTarget();
+  const pill = document.querySelector(`.pc-pill[data-view="${CSS.escape(String(shown?.id))}"]`) || document.querySelector(".pc-pill");
+  if (app.view === "gm" || !document.querySelector(`.pc-pill.on`)) pill?.click();
+  // In a fight, or out of one.
+  const s = combat.state;
+  if (h.fight === "in") {
+    if (s.status === "ended") combat.reset();
+    if (combat.state.status === "setup") combat.begin();
+    if (combat.state.paused) combat.resume();
+  } else if (h.fight === "out" && s.status !== "setup") combat.reset();
+  app.sig = "";
   closePanels();
-  await new Promise((r) => setTimeout(r, SHEET_CLOSE_MS));
-  const result = await playHallucination(id, { character });
-  if (!result.ok) { openSheet("animations"); const again = document.querySelector("[data-anim-ghost-said]"); if (again) again.textContent = `Nothing to show: ${result.reason}.`; }
+  await wait(SHEET_CLOSE_MS + (h.fight === "in" ? 400 : 0));
+  const c = combat.unit(app.view)?.character || shown?.character;
+  const stage = GHOST_STAGE[id] || {};
+  const prep = (await stage.before?.(c)) || {};
+  const result = await playHallucination(id, { character: prep.character || null, chapter: prep.chapter || "" });
+  prep.undo?.();
+  if (!result.ok) { openSheet("animations"); ghostHint(`Nothing to show: ${result.reason}.`); return; }
+  await stage.after?.(c);
+  const hint = stage.hint?.(c);
+  if (hint) ghostHint(hint);
 }
 export const fmtShort = (v) => (v >= 1e15 ? "1 quadrillion (cap)" : v >= 1e12 ? `${+(v / 1e12).toFixed(2)} trillion` : v >= 1e9 ? `${+(v / 1e9).toFixed(1)} billion` : `${+(v / 1e6).toFixed(1)} million`);
 // A hit of about `amount` with the chosen multipliers: the dice total is
@@ -147,6 +214,7 @@ export function bindAnimations(root) {
   root.querySelectorAll("[data-anim-show]").forEach((b) => b.addEventListener("click", () => { sound.unlock?.(); thenPlay(() => SHOWS[b.dataset.animShow]?.[1]())(); }));
   root.querySelectorAll("[data-anim-ghost]").forEach((b) => b.addEventListener("click", () => { sound.unlock?.(); previewHallucination(root, b.dataset.animGhost); }));
   root.querySelector("[data-anim-ghost-install]")?.addEventListener("click", thenPlay(() => installMoment()));
+  root.querySelector("[data-anim-ghost-clear]")?.addEventListener("click", () => location.reload());
   // Level Up Endless (Abilities playtest).
   root.querySelectorAll("[data-endless]").forEach((b) => b.addEventListener("click", () => {
     const what = b.dataset.endless;

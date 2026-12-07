@@ -168,6 +168,8 @@ export function bindSkillInfo(rootEl, c) {
 }
 const hue = (attr) => ATTRIBUTE_COLORS[attr] || "#4ade80";
 
+// Explore Features' hallucination previews (#22, #23): a real self-check, as a tap on a Skill would roll.
+export const exploreSelfCheck = (c, s) => localSelfCheck(c, s, skillFamily(s));
 function localSelfCheck(c, s, attr) {
   const sides = rollingDice(c, attr);
   const reveal = revealOn(combat.state.status === "running");

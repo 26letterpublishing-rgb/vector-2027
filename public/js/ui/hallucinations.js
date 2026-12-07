@@ -38,6 +38,7 @@ const cssStr = (t) => `"${String(t).replace(/\\/g, "\\\\").replace(/"/g, '\\"').
 const ROOM = new URLSearchParams(location.search).has("room");
 const explore = () => !ROOM && !ENCOUNTER;
 let previewCharacter = null; // playHallucination({ character }) outside a room
+let previewStory = null; // playHallucination({ chapter }) outside a room: a sample next chapter (#40)
 function me() {
   if (ROOM) return lobbyClient?.character || null;
   if (previewCharacter) return previewCharacter;
@@ -60,7 +61,7 @@ let intelCache = null;
 function intel() {
   const c = me();
   if (!c) return null;
-  if (!ROOM) return ghostIntel({ ...c, cybernetics: { ...(c.cybernetics || {}), "ghost-eye": 1 } }, { honesty: (n) => bmDealer(n)?.honesty || "" });
+  if (!ROOM) return ghostIntel({ ...c, cybernetics: { ...(c.cybernetics || {}), "ghost-eye": 1 } }, { honesty: (n) => bmDealer(n)?.honesty || "", story: previewStory });
   if (c.ghost) intelCache = { id: c.id, ...c.ghost };
   return intelCache?.id === c.id ? intelCache : null;
 }
@@ -713,11 +714,13 @@ function play(h, { forced = false } = {}) {
 
 // Play one by its id right now, ignoring the timer, Null, Ghost Eyes and where it may normally play
 // (for previews, e.g. Explore Features' Animations tab). character: whose sheet/data it uses
-// (default: the fighter on screen). No GM Inbox line. Resolves { ok, reason }.
-export async function playHallucination(id, { character = null } = {}) {
+// (default: the fighter on screen). chapter: the GM's next chapter title for #40 (Explore Features has no Script).
+// No GM Inbox line. Resolves { ok, reason }.
+export async function playHallucination(id, { character = null, chapter = "" } = {}) {
   const h = H.find((x) => x.id === id || x.n === Number(id));
   if (!h) return { ok: false, reason: "unknown hallucination" };
   previewCharacter = character;
+  previewStory = chapter ? { chapters: [{ id: "now", name: "" }, { id: "next", name: chapter }], active: "now" } : null;
   if (!started) startHallucinations();
   lastInput = Date.now(); // a preview counts as being here
   const ok = play(h, { forced: true });
