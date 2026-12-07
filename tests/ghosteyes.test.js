@@ -67,7 +67,7 @@ test("Ghostwalkers have no placeholder Class Abilities", () => {
 
 test("the three Classes: their Abilities, the +4 Class bonus and doubling balls", () => {
   assert.equal(DRONE_SHEPHERD.length, 26);
-  assert.equal(CHAOS_ENGINEER.length, 26);
+  assert.equal(CHAOS_ENGINEER.length, 25); // Snow Screen moved to the Signal Hunter (2026-12-07);
   assert.equal(BLACK_COURIER.length, 25);
   assert.equal(CLASS_ABILITIES["Drone Shepherd"], DRONE_SHEPHERD);
   const c = make("Drone Shepherd", ["Navigate", "Firearms", "Dodge", "Mechanics"]);
@@ -87,7 +87,7 @@ test("the three Classes: their Abilities, the +4 Class bonus and doubling balls"
   const ex = CHAOS_ENGINEER.find((e) => e.id === "ce:weak-point");
   const ce = make("Chaos Engineer");
   assert.equal(heritageOpen(ce, { ...ex, pool: "class" }), false);
-  ce.abilities = ["ce:coin-flip", "ce:planted-glitch", "ce:hard-to-read", "ce:snow-screen"].map((id) => ({ id, name: id }));
+  ce.abilities = ["ce:coin-flip", "ce:planted-glitch", "ce:hard-to-read", "ce:lost-in-a-crowd"].map((id) => ({ id, name: id }));
   assert.equal(heritageOpen(ce, { ...ex, pool: "class" }), true);
   // Every "needs" names a real Ability of the same Class.
   for (const list of [DRONE_SHEPHERD, CHAOS_ENGINEER, BLACK_COURIER]) {

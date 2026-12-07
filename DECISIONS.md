@@ -5403,3 +5403,13 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
   line: "Script leaked to [name]".
 - Not the same as Ghost Eyes #40 (a vision of the next chapter's title): this is the current chapter's notes, a
   hack the player chooses to use.
+
+## 2026-12-07: Snow Screen moves from the Chaos Engineer to the Signal Hunter
+- Jason: "so the signal hunter is the hacker class, basically, and the chaos engineer is the dice cheater and math
+  nerd" ... "I think we should move the chaos engineers abilities to snow out cameras to the signal hunter."
+- Snow Screen ("Once per session, every camera in one building records static for 10 minutes.") was the Chaos
+  Engineer's only camera Ability. It's out of the game's Chaos Engineer list (now 25) and is row 30 of the Signal
+  Hunter's Sheet tab (now 25 Abilities): *Roleplay, balls from Technology, Start 1, needs nothing (as before).
+  Blackout stays with the Chaos Engineer (power, traffic lights, sprinklers: breaking things).
+- Lanes as Jason put it: the Signal Hunter is the hacker class (reading and spying); the Chaos Engineer is the dice
+  cheater and odds nerd. This also settles the camera part of the open hacking-Abilities note above.
