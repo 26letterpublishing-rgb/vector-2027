@@ -5235,4 +5235,4 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
   Counter-Read, Full Picture (18).
 - Jason: "add a new ability that uses the Stagger mechanic." *Suggested: Call Out (Psychology 3, needs Cold Read):
   once per fight, shout what an enemy is hiding: roll CHA + Psychology vs their WIL + Composure; success Staggers
-  them 2 s (critical: 4 s); Poise can ignore it as usual. Waiting for Jason.
+  them 2 s (critical: 4 s); Poise can ignore it as usual. Jason: "I like the first one."
