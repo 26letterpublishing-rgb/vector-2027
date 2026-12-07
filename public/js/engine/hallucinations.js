@@ -4,8 +4,9 @@
 //   90 − 80 × (Null − 1) / 15 play-clock minutes (Null 1 → 90, Null 16 → 10), ±25% at random.
 // - They can't be missed: one starts only while the player is present (the page is showing and
 //   they touched, typed or scrolled in the last 2 minutes); timed ones count down only while present.
-// - They never stack: when the wait runs out while the player is away, one waits and the clock
-//   stops; the next wait starts only once that one has played.
+// - While one waits for the player to come back (touch the screen), the clock keeps going and more can
+//   pile up behind it (Jason, 2026-12-06: "allow other hallucinations to stack"); they all play when the
+//   player is back, a moment apart. At most GHOST_RULES.maxStack wait at once*.
 import { cyberCount } from "./cybernetics.js";
 
 export const GHOST_RULES = {
@@ -14,6 +15,7 @@ export const GHOST_RULES = {
   nullMax: 16,
   spread: 0.25,      // ±25%
   idleMs: 2 * 60000, // "present" = touched in the last 2 minutes
+  maxStack: 3,       // most that can pile up while the player is away*
 };
 
 export const hasGhostEyes = (c) => cyberCount(c, "ghost-eye") > 0;
@@ -33,26 +35,22 @@ export function isPresent({ hidden = false, lastInput = 0, now = Date.now(), idl
 }
 
 // ---- The hallucination clock ----
-// { left: ms of play clock still to wait | null, at: the play-clock reading last seen | null, waiting }
-export const newGhostClock = () => ({ left: null, at: null, waiting: false });
+// { left: ms of play clock still to wait | null, at: the play-clock reading last seen | null, pending: how many wait }
+export const newGhostClock = () => ({ left: null, at: null, pending: 0 });
 
-// Call it often. playMs: the play clock now (null before the GM sent it). Returns true when one
-// should play right now; the next wait has then already started.
+// Call it often. playMs: the play clock now (null before the GM sent it). Returns how many should play
+// right now (0: none); the next wait is already running.
 export function tickGhostClock(clock, { playMs, nul, present, rng = Math.random }) {
-  if (playMs == null) return false;
+  if (playMs == null) return 0;
   if (clock.at == null || playMs < clock.at) clock.at = playMs; // first reading, or the clock went back
   if (clock.left == null) clock.left = rollWaitMs(nul, rng);
-  if (!clock.waiting) {
-    clock.left -= playMs - clock.at;
-    if (clock.left <= 0) { clock.left = 0; clock.waiting = true; } // one waits; the clock stops
-  }
+  if (clock.waiting) { clock.pending = Math.max(clock.pending || 0, 1); clock.left = rollWaitMs(nul, rng); delete clock.waiting; } // a clock saved before stacking
+  clock.left -= playMs - clock.at;
   clock.at = playMs;
-  if (clock.waiting && present) {
-    clock.waiting = false;
-    clock.left = rollWaitMs(nul, rng); // the next wait starts once this one plays
-    return true;
-  }
-  return false;
+  // Each wait that runs out adds one; the next wait starts at once (it keeps going while they wait).
+  while (clock.left <= 0) { clock.pending = Math.min(GHOST_RULES.maxStack, (clock.pending || 0) + 1); clock.left += rollWaitMs(nul, rng); }
+  if (present && clock.pending) { const n = clock.pending; clock.pending = 0; return n; }
+  return 0;
 }
 
 // ---- Timers that count down only while the player is present ----

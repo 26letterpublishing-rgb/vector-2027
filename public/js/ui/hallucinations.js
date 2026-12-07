@@ -15,6 +15,7 @@ import { renderSheet, attributeCard, PHYSICAL, MENTAL } from "../fight/sheet.js"
 import { openShop } from "../fight/equipment.js";
 import { showDroneDelivery, cartMartOpen } from "./cartmart.js";
 import { sound } from "./sound.js";
+import { tink, thunk } from "./terminal.js";
 import { attributeRating, hpThreshold } from "../engine/rules.js";
 import { CONFIG } from "../engine/config.js";
 import { NETWORK_STATS, ELIMINATION } from "../engine/network.js";
@@ -67,6 +68,9 @@ const tokenEl = (id) => document.querySelector(`#map .token[data-unit="${CSS.esc
 // ------------------------------------------------------------ presence ---
 let lastInput = Date.now();
 const present = () => isPresent({ hidden: document.hidden, lastInput, now: Date.now() });
+// Something already on screen keeps counting down while the page is showing, touched or not (Jason,
+// 2026-12-06: the black and white "seemed to remain indefinitely" while they just watched)*.
+const showing = () => !document.hidden;
 const timers = new PresentTimers(); // timed ones count down only while the player is here
 const later = (fn, ms) => timers.add(fn, ms);
 
@@ -102,7 +106,11 @@ function whisper(seconds = 30, kind = "fx") {
   src.connect(bp).connect(g).connect(out); src.start();
   return () => { try { g.gain.cancelScheduledValues(a.currentTime); g.gain.setValueAtTime(0, a.currentTime); src.stop(); } catch { /* already stopped */ } };
 }
-function blips(seconds = 3) { for (let t = 0; t < seconds; t += 0.07) tone(400 + Math.random() * 1600, t, 0.05, "square", 0.06); }
+// #14: the title screen's own sounds (ui/terminal.js): the VECTOR logo's cells locking in, then the typing tinks.
+function blips(seconds = 3) {
+  sound.unlock?.();
+  for (let ms = 0; ms < seconds * 1000; ms += 22 + Math.random() * 40) setTimeout(ms < 900 && Math.random() < 0.6 ? thunk : tink, ms);
+}
 function gameOverSound() { [[220, 0], [196, 0.35], [174, 0.7], [110, 1.05]].forEach(([f, t]) => { tone(f, t, 0.5, "sawtooth", 0.5); tone(f * 1.5, t, 0.5, "square", 0.3); }); }
 const thud = () => tone(70, 0, 0.4, "sine", 0.5);
 
@@ -181,8 +189,9 @@ function installInput() {
 const armed = { bsod: false, pathetic: false, huge: null, crits: false, sawRoll: false };
 function bsod() {
   let taps = 0;
+  sound.hush?.(true); // Jason (2026-12-06): every sound and the music go quiet while it shows
   const ov = overlay("bsod", `<h1>FATAL ERROR</h1><p>A fatal exception 0E has occurred at 0028:C0011E36.</p><p>The current application will be terminated.</p><p>* Press any key to continue _</p><p style="opacity:.6;margin-top:40px" data-left>5</p>`);
-  ov.addEventListener("click", () => { taps += 1; ov.querySelector("[data-left]").textContent = String(5 - taps); if (taps >= 5) ov.remove(); });
+  ov.addEventListener("click", () => { taps += 1; ov.querySelector("[data-left]").textContent = String(5 - taps); if (taps >= 5) { ov.remove(); sound.hush?.(false); } });
 }
 // The damage show's number reads `text` (the real damage is still applied and logged).
 function overrideDamage(text, after = () => {}) {
@@ -402,11 +411,12 @@ const H = [
     onNextTap(() => setTimeout(() => endSheetPatch("h18"), 0));
   } },
   { n: 19, name: "Abilities take 20 minutes until you tap away", fight: "out", run() {
+    app.ghostMinutes = 20; app.vitalsStart = performance.now(); // the stopwatches show 20:00 too (main.js updateVitals)
     showTab("actions");
     sheetPatch("h19", "actions", (body) => {
       for (const n of textNodes(body)) { const v = n.nodeValue.replace(/\b\d+(?:\.\d+)?\s?s\b/g, "20:00"); if (v !== n.nodeValue) n.nodeValue = v; }
     });
-    onNextTap(() => setTimeout(() => endSheetPatch("h19"), 0));
+    onNextTap(() => setTimeout(() => { app.ghostMinutes = 0; endSheetPatch("h19"); }, 0));
   } },
   { n: 20, name: "\"you have no skill\" for 60 s", fight: "out", run() {
     showTab("attributes");
@@ -419,7 +429,7 @@ const H = [
   } },
   { n: 21, name: "Banner: \"Hello, [name]! It's time to wake up!\"", fight: "out", run() {
     if (!cartMartOpen()) openShop();
-    heroBanner("h21", `Hello, ${joinName()}! It's time to wake up!`, { tapToEnd: true });
+    heroBanner("h21", `Hello, ${joinName()}! It's time to wake up!`, { tapToEnd: true, plain: true, sub: "Today's deals are waiting for you." });
   } },
   { n: 22, name: "After a roll: Critical Fail ×5, overlapping", fight: "any", run() { armed.crits = true; armed.sawRoll = false; } },
   { n: 23, name: "Skill check dice all land on 1 (real result used)", fight: "any", run() { roller.showOnes = true; } },
@@ -564,13 +574,15 @@ function liveTasks() { const d = intel()?.dies || {}; return myTasks().filter((t
 function deciding() { return enemies().filter((u) => u.phase === "decision" && !u.hold).sort((a, b) => b.atb - a.atb); }
 
 // Cart Mart's banner (#21, #40).
-function heroBanner(key, text, { tapToEnd = false } = {}) {
+// plain: it looks exactly like a real Cart Mart banner (Jason, 2026-12-06, for #21); otherwise a dark glitchy one.
+function heroBanner(key, text, { tapToEnd = false, plain = false, sub = "" } = {}) {
   ensure(key, () => {
     const hero = document.querySelector(".cm-app .cm-hero");
     if (!hero || hero.dataset.ge === key) return;
     hero.dataset.ge = key;
     hero.dataset.real = hero.innerHTML;
-    hero.innerHTML = `<b class="ge-glitchy">${esc(text)}</b><span>&nbsp;</span>`;
+    if (!plain) hero.classList.add("ge-dark");
+    hero.innerHTML = plain ? `<b>${esc(text)}</b><span>${esc(sub) || "&nbsp;"}</span>` : `<b class="ge-glitchy">${esc(text)}</b><span>&nbsp;</span>`;
   });
   // Tapping the banner turns it back into a normal one at once (and does nothing else).
   if (tapToEnd) {
@@ -581,7 +593,7 @@ function heroBanner(key, text, { tapToEnd = false } = {}) {
 function endHero(key) {
   unensure(key);
   const hero = document.querySelector(`.cm-app .cm-hero[data-ge="${key}"]`);
-  if (hero) { hero.innerHTML = hero.dataset.real || ""; delete hero.dataset.ge; }
+  if (hero) { hero.innerHTML = hero.dataset.real || ""; delete hero.dataset.ge; hero.classList.remove("ge-dark"); }
 }
 
 // #27: a copy of a real enemy's token stands on an empty hex for a few seconds.
@@ -691,13 +703,19 @@ export async function playHallucination(id, { character = null } = {}) {
   return ok ? { ok: true } : { ok: false, reason: h.fight === "in" && !inFight() ? "needs a running fight" : "nothing real to show here" };
 }
 const canPlay = (h) => { try { return !h.ok || Boolean(h.ok()); } catch { return false; } };
-function playRandom() {
+function playRandom(skip = new Set()) {
   for (let tries = 0; tries < 6; tries++) {
-    const h = pickHallucination(H, { inFight: inFight(), can: canPlay });
+    const h = pickHallucination(H.filter((x) => !skip.has(x)), { inFight: inFight(), can: canPlay });
     if (!h) return false;
+    skip.add(h);
     if (play(h)) return true;
   }
   return false;
+}
+// Several that stacked up while the player was away: each a different one, a moment apart*.
+function playStack(n) {
+  const skip = new Set();
+  for (let i = 0; i < n; i++) setTimeout(() => playRandom(skip), i * 1500);
 }
 
 // ------------------------------------------------------------ the clock ---
@@ -714,7 +732,7 @@ function tickClock() {
   // Back from being away: give them a moment before it starts.
   const here = present() && Date.now() - backAt > 400 && !busy();
   const fire = tickGhostClock(clock, { playMs: lobbyClient.clockMs, nul: attributeRating(c, "NUL"), present: here });
-  if (fire) playRandom();
+  if (fire) playStack(fire);
   if ((fire || Date.now() - savedAt > 5000) && JSON.stringify(clock) !== before) { savedAt = Date.now(); try { localStorage.setItem(key, JSON.stringify(clock)); } catch { /* storage blocked */ } }
 }
 let backAt = 0, wasHere = true;
@@ -801,7 +819,7 @@ export function startHallucinations() {
     const here = present();
     if (here && !wasHere) backAt = now;
     wasHere = here;
-    timers.step(dt, here);
+    timers.step(dt, showing());
     // Armed ones waiting for their moment.
     // The turn arrives: this player's Command Window opens, or their Decision meter fills (waiting behind someone else's).
     if (armed.bsod && inFight()) {

@@ -5092,3 +5092,22 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
   (magenta) over the number with a heavier slam sound; as it rises and fades each ×1-and-up multiplier counts up to its
   Amped value one at a time (a rising blip each); then the number jumps to the final damage. GM Animations tab: an
   "Amplified" preset.
+
+## 2026-12-06: Hallucination fixes (Jason's notes after trying the preview)
+- #19 "Abilities take 20 minutes": the Punch and Move stopwatches on the Abilities tab show 20:00 too, with the hand
+  crawling in real time (minute ticks); they go back to normal with the rest of the tab on the next tap.
+- Explore Features → Animations: every preview button (damage shows, attack effects, shows, hallucinations, the install
+  moment) first closes the sheet, then plays, so the animation can be seen. A hallucination that can't play here reopens
+  the tab with the reason.
+- #21 wake-up banner: looks exactly like a real Cart Mart banner (that banner's colours and type), with a normal
+  sub-line, "Today's deals are waiting for you."*
+- Stacking (replaces "never stack"): while one waits for the player to come back and touch the screen, the clock keeps
+  going and more pile up behind it; when the player is back they all play, a different one each, 1.5 s apart*. At most
+  3 can wait at once*.
+- #24 blue screen: every sound and the music go silent while it shows (the player's volume settings aren't changed);
+  sound comes back when it closes.
+- #14 intro blips: made from the title screen's own sounds (ui/terminal.js): the VECTOR logo's deep "thunk" as cells lock
+  in, then the typing "tinks".
+- #9 black and white stayed on because its 8 minutes (like every timed one) counted down only while the player had
+  touched the screen in the last 2 minutes, so watching without touching froze it. Now something already on screen
+  counts down whenever the page is showing*; starting a new one still needs the player to be present.

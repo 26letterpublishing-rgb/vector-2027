@@ -13,7 +13,10 @@ import { showMilestoneCard } from "../ui/playerui.js";
 import { sound } from "../ui/sound.js";
 import { abilitiesHTML } from "./actionstab.js";
 import { renderSheet, sheetUnit } from "./sheet.js";
-import { $, ENCOUNTER, app, combat, damageShow, guest, map, openSheet, playAttackFx, roller } from "../main.js";
+import { $, ENCOUNTER, app, closePanels, combat, damageShow, guest, map, openSheet, playAttackFx, roller } from "../main.js";
+// Jason (2026-12-06): a preview button first closes the sheet, then plays, so the animation can be seen.
+const SHEET_CLOSE_MS = 350;
+const thenPlay = (fn) => () => { closePanels(); setTimeout(fn, SHEET_CLOSE_MS); };
 // The rest of the app's animations (Jason, 2026-12-04: "Many newer animations aren't in it yet").
 import { lottery } from "../engine/abilities.js";
 import { ATTRIBUTES, PRONE_RULES, TACKLE_RULES, WEAPONS } from "../engine/config.js";
@@ -107,8 +110,11 @@ async function previewHallucination(root, id) {
   const why = h.fight === "in" && !fighting ? "That one needs a running fight: press Begin Combat first." : h.fight === "out" && fighting ? "That one only plays out of a fight." : "";
   if (said) said.textContent = why;
   if (why) return;
-  const result = await playHallucination(id, { character: animTarget()?.character });
-  if (!result.ok && said) said.textContent = `Nothing to show: ${result.reason}.`;
+  const character = animTarget()?.character;
+  closePanels();
+  await new Promise((r) => setTimeout(r, SHEET_CLOSE_MS));
+  const result = await playHallucination(id, { character });
+  if (!result.ok) { openSheet("animations"); const again = document.querySelector("[data-anim-ghost-said]"); if (again) again.textContent = `Nothing to show: ${result.reason}.`; }
 }
 export const fmtShort = (v) => (v >= 1e15 ? "1 quadrillion (cap)" : v >= 1e12 ? `${+(v / 1e12).toFixed(2)} trillion` : v >= 1e9 ? `${+(v / 1e9).toFixed(1)} billion` : `${+(v / 1e6).toFixed(1)} million`);
 // A hit of about `amount` with the chosen multipliers: the dice total is
@@ -126,21 +132,21 @@ export function animPreview(amount) {
   return { label: "custom", raw, critical: animState.crit, multipliers: mults };
 }
 export function bindAnimations(root) {
-  root.querySelectorAll("[data-anim-dmg]").forEach((b) => b.addEventListener("click", () => previewDamage(animTarget(), animPreview(Number(b.dataset.animDmg)))));
+  root.querySelectorAll("[data-anim-dmg]").forEach((b) => b.addEventListener("click", thenPlay(() => previewDamage(animTarget(), animPreview(Number(b.dataset.animDmg))))));
   root.querySelector("[data-anim-play]")?.addEventListener("click", () => {
     const v = Number(root.querySelector("[data-anim-custom]").value);
-    if (Number.isFinite(v) && v >= 0) previewDamage(animTarget(), animPreview(v));
+    if (Number.isFinite(v) && v >= 0) thenPlay(() => previewDamage(animTarget(), animPreview(v)))();
   });
-  root.querySelectorAll("[data-anim-preset]").forEach((b) => b.addEventListener("click", () => previewDamage(animTarget(), DAMAGE_PREVIEWS[Number(b.dataset.animPreset)])));
+  root.querySelectorAll("[data-anim-preset]").forEach((b) => b.addEventListener("click", thenPlay(() => previewDamage(animTarget(), DAMAGE_PREVIEWS[Number(b.dataset.animPreset)]))));
   root.querySelectorAll("[data-anim-opt]").forEach((b) => b.addEventListener("click", () => {
     const key = b.dataset.animOpt;
     animState[key] = key === "crit" ? b.dataset.v === "true" : b.dataset.v;
     renderSheet();
   }));
-  root.querySelectorAll("[data-anim-fx]").forEach((b) => b.addEventListener("click", () => playAnimFx(b.dataset.animFx)));
-  root.querySelectorAll("[data-anim-show]").forEach((b) => b.addEventListener("click", () => { sound.unlock?.(); SHOWS[b.dataset.animShow]?.[1](); }));
+  root.querySelectorAll("[data-anim-fx]").forEach((b) => b.addEventListener("click", thenPlay(() => playAnimFx(b.dataset.animFx))));
+  root.querySelectorAll("[data-anim-show]").forEach((b) => b.addEventListener("click", () => { sound.unlock?.(); thenPlay(() => SHOWS[b.dataset.animShow]?.[1]())(); }));
   root.querySelectorAll("[data-anim-ghost]").forEach((b) => b.addEventListener("click", () => { sound.unlock?.(); previewHallucination(root, b.dataset.animGhost); }));
-  root.querySelector("[data-anim-ghost-install]")?.addEventListener("click", () => installMoment());
+  root.querySelector("[data-anim-ghost-install]")?.addEventListener("click", thenPlay(() => installMoment()));
   // Level Up Endless (Abilities playtest).
   root.querySelectorAll("[data-endless]").forEach((b) => b.addEventListener("click", () => {
     const what = b.dataset.endless;

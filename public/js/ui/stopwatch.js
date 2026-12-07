@@ -45,13 +45,15 @@ function elapsedDegrees(segs, elapsed) {
 }
 
 function tickInterval(total) {
-  for (const step of [1, 0.5, 0.25, 0.1, 0.05, 0.02, 0.01]) if (total / step >= 4) return step;
+  for (const step of [60, 300, 30, 10, 5, 1, 0.5, 0.25, 0.1, 0.05, 0.02, 0.01]) if (total / step >= 4 && total / step <= 60) return step; // minute-long dials: minute ticks
   return 0.01;
 }
 
 // wipe: false keeps the coloured band whole and only sweeps the second hand
 // (used by the character sheet's demo stopwatch).
-export function stopwatchSVG({ timing, elapsed = 0, label = "", total = null, wipe: wipeBand = true }) {
+// clock: show times as m:ss instead of seconds (Ghost Eyes #19, "Abilities take 20 minutes").
+const mss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+export function stopwatchSVG({ timing, elapsed = 0, label = "", total = null, wipe: wipeBand = true, clock = false }) {
   const segs = segments(timing);
   const seconds = total ?? segs.reduce((s, x) => s + x.seconds, 0);
   const stepDeg = segs[1].end; // end of Execution
@@ -104,13 +106,13 @@ export function stopwatchSVG({ timing, elapsed = 0, label = "", total = null, wi
   if (!wipeBand) {
     // Demo dial: whole band, running time in the middle, hand on top.
     return `
-    <text x="50" y="-10" text-anchor="middle" font-size="16" font-weight="700" fill="#f5a742">${seconds.toFixed(seconds < 1 ? 3 : 2)}s</text>
+    <text x="50" y="-10" text-anchor="middle" font-size="16" font-weight="700" fill="#f5a742">${clock ? mss(seconds) : `${seconds.toFixed(seconds < 1 ? 3 : 2)}s`}</text>
     <rect x="43" y="-5" width="14" height="6" rx="1.5" fill="#a8825a"/>
     <circle cx="50" cy="50" r="48.5" fill="#1a120a" stroke="#a8825a" stroke-width="3"/>
     ${band}${ticks}
     <circle cx="50" cy="50" r="${INNER}" fill="#1a120a"/>
     <text x="50" y="40" text-anchor="middle" font-size="8.5" font-weight="700" fill="#a8825a">${label}</text>
-    <text x="50" y="68" text-anchor="middle" font-size="10" font-weight="700" fill="#f5a742">${Math.min(elapsed, seconds).toFixed(2)}s</text>
+    <text x="50" y="68" text-anchor="middle" font-size="10" font-weight="700" fill="#f5a742">${clock ? mss(Math.min(elapsed, seconds)) : `${Math.min(elapsed, seconds).toFixed(2)}s`}</text>
     ${hand}`;
   }
   return `

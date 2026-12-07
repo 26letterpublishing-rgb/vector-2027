@@ -124,12 +124,14 @@ class SoundBoard {
   }
 
   setEnabled(on) { this.enabled = on; this.applyVolumes(); }
+  // Silence everything for a moment, without touching the player's settings (Ghost Eyes' blue screen).
+  hush(on) { this.hushed = Boolean(on); this.applyVolumes(); }
 
   // Read the sliders (audioprefs) into the live mix. Sound off silences everything.
   applyVolumes() {
     if (!this.out) return;
     const p = audioPrefs(), t = this.ctx.currentTime;
-    this.out.gain.setTargetAtTime(this.enabled ? p.master : 0, t, 0.02);
+    this.out.gain.setTargetAtTime(this.enabled && !this.hushed ? p.master : 0, t, 0.02);
     this.fx.gain.setTargetAtTime(p.effects, t, 0.02);
     this.music.gain.setTargetAtTime(p.musicOn ? p.music : 0, t, 0.02);
   }

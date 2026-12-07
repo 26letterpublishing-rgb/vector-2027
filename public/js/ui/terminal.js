@@ -40,7 +40,7 @@ export function tink() {
 }
 // A logo cell locking into place (the VECTOR title, the 26 mark): the typing tink, much deeper (Jason, 2026-12-04)
 let lastThunk = 0;
-function thunk() {
+export function thunk() {
   if (!ready()) return;
   const now = performance.now();
   if (now - lastThunk < 45) return;

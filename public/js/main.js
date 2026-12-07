@@ -1873,8 +1873,12 @@ function updateVitals(now) {
   q("walker")?.setAttribute("transform", `translate(${x.toFixed(1)} ${DEMO_HEX_R + 3})`);
   q("walkerFrame")?.setAttribute("viewBox", `${64 * frame} 0 64 64`);
   // Move: one hex, then a pause, repeating.
+  // Ghost Eyes #19 ("Abilities take 20 minutes"): the dials show 20:00 and the hand crawls in real time.
+  const ghost = app.ghostMinutes;
+  const stretch = (tm) => { const sum = (tm.preparation || 0) + (tm.execution || 0) + (tm.recovery || 0) || 1; const k = (ghost * 60) / sum; return { preparation: (tm.preparation || 0) * k, execution: (tm.execution || 0) * k, recovery: (tm.recovery || 0) * k }; };
   const mv = q("move");
-  if (mv) {
+  if (mv && ghost) mv.innerHTML = stopwatchSVG({ timing: stretch({ preparation: ACTIONS.move.phases.preparation.base, execution: CONFIG.secondsPerMoveSpeed / Math.max(0.1, moveSpeed(c)), recovery: 0 }), elapsed: t % (ghost * 60), label: "MOVE", wipe: false, clock: true });
+  else if (mv) {
     const hex = CONFIG.secondsPerMoveSpeed / Math.max(0.1, moveSpeed(c));
     const prep = ACTIONS.move.phases.preparation.base;
     const mLoop = t % (prep + hex + 0.7);
@@ -1890,7 +1894,8 @@ function updateVitals(now) {
   const loopT = t % (total + IMPACT_PAUSE + 0.7);
   const pT = loopT < impactAt ? loopT : loopT < impactAt + IMPACT_PAUSE ? impactAt : loopT - IMPACT_PAUSE;
   const sw = q("punch");
-  if (sw) sw.innerHTML = stopwatchSVG({
+  if (sw && ghost) sw.innerHTML = stopwatchSVG({ timing: stretch({ preparation: punch.preparation.seconds, execution: punch.execution.seconds, recovery: punch.recovery.seconds }), elapsed: t % (ghost * 60), label: "PUNCH", wipe: false, clock: true });
+  else if (sw) sw.innerHTML = stopwatchSVG({
     timing: { preparation: punch.preparation.seconds, execution: punch.execution.seconds, recovery: punch.recovery.seconds },
     elapsed: Math.min(total, pT), label: "PUNCH", wipe: false,
   });
@@ -1910,7 +1915,7 @@ export function openSheet(tab) {
 function closePopovers() {
   for (const id of ["settingsPanel", "inboxPanel"]) $(id).classList.remove("open");
 }
-function closePanels() {
+export function closePanels() {
   closePopovers();
   $("cabinet").classList.remove("open");
   document.querySelectorAll("#cabinetTabs button").forEach((b) => b.classList.remove("on"));

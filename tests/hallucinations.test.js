@@ -29,36 +29,42 @@ test("present = page showing and touched in the last 2 minutes", () => {
 test("the clock runs on play time and fires when the wait is over", () => {
   const k = newGhostClock();
   const rng = () => 0.5; // exactly the wait
-  assert.equal(tickGhostClock(k, { playMs: null, nul: 16, present: true, rng }), false); // no clock yet
-  assert.equal(tickGhostClock(k, { playMs: 0, nul: 16, present: true, rng }), false);
-  assert.equal(tickGhostClock(k, { playMs: 9 * MIN, nul: 16, present: true, rng }), false);
-  assert.equal(tickGhostClock(k, { playMs: 10 * MIN, nul: 16, present: true, rng }), true);
+  assert.equal(tickGhostClock(k, { playMs: null, nul: 16, present: true, rng }), 0); // no clock yet
+  assert.equal(tickGhostClock(k, { playMs: 0, nul: 16, present: true, rng }), 0);
+  assert.equal(tickGhostClock(k, { playMs: 9 * MIN, nul: 16, present: true, rng }), 0);
+  assert.equal(tickGhostClock(k, { playMs: 10 * MIN, nul: 16, present: true, rng }), 1);
   assert.equal(k.left, 10 * MIN); // the next wait has started
-  assert.equal(tickGhostClock(k, { playMs: 15 * MIN, nul: 16, present: true, rng }), false);
+  assert.equal(tickGhostClock(k, { playMs: 15 * MIN, nul: 16, present: true, rng }), 0);
 });
 
 test("a paused play clock holds the wait", () => {
   const k = newGhostClock();
   const rng = () => 0.5;
   tickGhostClock(k, { playMs: 5 * MIN, nul: 16, present: true, rng });
-  for (let i = 0; i < 100; i++) assert.equal(tickGhostClock(k, { playMs: 5 * MIN, nul: 16, present: true, rng }), false);
+  for (let i = 0; i < 100; i++) assert.equal(tickGhostClock(k, { playMs: 5 * MIN, nul: 16, present: true, rng }), 0);
   assert.equal(k.left, 10 * MIN);
 });
 
-test("AFK: one waits, the clock stops, never a stack", () => {
+test("away: they stack up while one waits (up to 3), then all play once the player is back", () => {
   const k = newGhostClock();
   const rng = () => 0.5;
   tickGhostClock(k, { playMs: 0, nul: 16, present: false, rng });
-  assert.equal(tickGhostClock(k, { playMs: 10 * MIN, nul: 16, present: false, rng }), false);
-  assert.equal(k.waiting, true);
-  // Three more waits' worth of play time while away: still just the one.
-  assert.equal(tickGhostClock(k, { playMs: 40 * MIN, nul: 16, present: false, rng }), false);
-  assert.equal(k.left, 0);
-  // Back: it plays once; the next wait starts now, not before.
-  assert.equal(tickGhostClock(k, { playMs: 41 * MIN, nul: 16, present: true, rng }), true);
-  assert.equal(tickGhostClock(k, { playMs: 41 * MIN + 1, nul: 16, present: true, rng }), false);
-  assert.equal(tickGhostClock(k, { playMs: 51 * MIN - 1, nul: 16, present: true, rng }), false);
-  assert.equal(tickGhostClock(k, { playMs: 51 * MIN + 1, nul: 16, present: true, rng }), true);
+  assert.equal(tickGhostClock(k, { playMs: 10 * MIN, nul: 16, present: false, rng }), 0);
+  assert.equal(k.pending, 1);
+  assert.equal(k.left, 10 * MIN, "the clock keeps going while one waits");
+  assert.equal(tickGhostClock(k, { playMs: 25 * MIN, nul: 16, present: false, rng }), 0);
+  assert.equal(k.pending, 2);
+  assert.equal(tickGhostClock(k, { playMs: 90 * MIN, nul: 16, present: false, rng }), 0);
+  assert.equal(k.pending, 3, "never more than 3");
+  // Back: all three play; the wait that was running carries on.
+  assert.equal(tickGhostClock(k, { playMs: 91 * MIN, nul: 16, present: true, rng }), 3);
+  assert.equal(tickGhostClock(k, { playMs: 91 * MIN + 1, nul: 16, present: true, rng }), 0);
+  assert.equal(tickGhostClock(k, { playMs: 100 * MIN + 1, nul: 16, present: true, rng }), 1);
+});
+
+test("a clock saved while one waited (before stacking) still plays it", () => {
+  const k = { left: 0, at: 0, waiting: true };
+  assert.equal(tickGhostClock(k, { playMs: 0, nul: 16, present: true, rng: () => 0.5 }), 1);
 });
 
 test("a clock that goes back (a new room) doesn't count negative time", () => {
