@@ -231,3 +231,26 @@ test("Special Delivery: 8d10 × INT on a hex up to 10 away, half next to it, onc
   assert.notEqual(JSON.stringify(combat.unit("op").character.hp), before);
   assert.equal(useFightAbility(combat, "john", "bc:special-delivery", { targetId: "op" }).ok, false);
 });
+
+test("Nullification: armed, it cancels the next attack that would hurt them, then it's spent", async () => {
+  const { Combat } = await import("../public/js/engine/combat.js");
+  const { makeDuelFighter } = await import("../public/js/engine/rules.js");
+  const { createBoard } = await import("../public/js/engine/hexgrid.js");
+  const { useFightAbility } = await import("../public/js/engine/fightabilities.js");
+  const fighters = [makeDuelFighter({ id: "john", name: "John", team: "pc", rating: 4 }), makeDuelFighter({ id: "op", name: "OP", team: "npc", rating: 1 })];
+  fighters[1].abilities = [{ id: "ge:nullification", name: "Nullification" }];
+  const combat = new Combat({ board: createBoard({ cols: 12, rows: 6 }), fighters, rng: () => 0.5, freeForAll: true });
+  combat.place("john", { col: 1, row: 1 });
+  combat.place("op", { col: 2, row: 1 });
+  combat.begin();
+  const op = combat.unit("op");
+  assert.equal(useFightAbility(combat, "op", "ge:nullification").ok, true);
+  const before = { ...op.character.hp };
+  const damage = { applied: 50, exact: 50, str: 1, crit: 1, extra: 1, power: 1, momentum: 1, show: 1, phase: 1 };
+  const hit = () => combat.dealDamage(combat.unit("john"), op, damage, { results: [6], raw: 6, pf: { kind: "gun", damageAttr: "PER" }, critical: false, targetPhase: null });
+  hit(); hit(); // two hits of the same attack
+  assert.deepEqual(op.character.hp, before);
+  combat.state.time += 1;
+  hit();
+  assert.notDeepEqual(op.character.hp, before);
+});

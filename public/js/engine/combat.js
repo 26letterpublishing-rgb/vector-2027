@@ -4248,6 +4248,12 @@ export class Combat {
       this.emit({ type: "damage", attackerId: A.id, targetId: T.id, amount: 0, critical, before: { ...T.hp }, after: { ...T.hp }, raw, multipliers: [], kind: pf.kind, armor: null });
       return { applied: { stabilityLost: 0, coreLost: 0, hp: T.hp }, armor: { remaining: 0, broke: [] }, reachedHp: false };
     }
+    // Nullification (Ghost Eyes; engine/fightabilities.js): armed, it cancels every hit of the next attack.
+    if (damage.applied > 0 && (target.nullArmed || target.nulling?.by === attacker.id && target.nulling.at === this.state.time)) {
+      if (target.nullArmed) { delete target.nullArmed; target.nulling = { by: attacker.id, at: this.state.time }; this.log(`Nullification! ${A.name}'s attack on ${T.name} does nothing.`, { kind: "miss", unitId: target.id }); }
+      this.emit({ type: "damage", attackerId: A.id, targetId: T.id, amount: 0, critical, before: { ...T.hp }, after: { ...T.hp }, raw, multipliers: [], kind: pf.kind, armor: null });
+      return { applied: { stabilityLost: 0, coreLost: 0, hp: T.hp }, armor: { remaining: 0, broke: [] }, reachedHp: false };
+    }
     // Afterimage (Ghost Eyes, Jason 2026-12-06): the first time they take damage each fight, it was an afterimage:
     // no damage, and they're on a random empty hex next to where they stood (if there is one).
     if (damage.applied > 0 && target.pos && !target.used?.afterimage && ownsAbility(T, "ge:afterimage")) {
@@ -4829,7 +4835,7 @@ function freshCombatFields() {
   // fire: On Fire; filledOnce: their Decision meter has filled this fight
   // (Suppressed guns); heldAim: Aims kept for the next shot; recoilPrep /
   // recoilDodge: a big gun's kick on the next action.
-  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false, mechId: null, fire: null, filledOnce: false, heldAim: null, recoilPrep: 0, recoilDodge: 0, lastAutoUid: null, flashUntil: 0, tripodUid: null, luckyUsed: false, used: {}, cursed: 0, deployedUid: null, spunUid: null, sedatedUntil: 0, taggedUntil: 0, taggedTeam: null, intimidatedBy: [], shotAt: [], secondWind: false, overclockAt: null, redlineAt: null, doses: {}, fusionUsed: false, eyeShots: {} };
+  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false, mechId: null, fire: null, filledOnce: false, heldAim: null, recoilPrep: 0, recoilDodge: 0, lastAutoUid: null, flashUntil: 0, tripodUid: null, luckyUsed: false, used: {}, cursed: 0, deployedUid: null, spunUid: null, sedatedUntil: 0, taggedUntil: 0, taggedTeam: null, intimidatedBy: [], shotAt: [], secondWind: false, overclockAt: null, redlineAt: null, doses: {}, fusionUsed: false, eyeShots: {}, nullArmed: false, nulling: null };
 }
 
 function phaseSeconds(timing) {

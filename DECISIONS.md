@@ -4948,3 +4948,6 @@ character's own total Milestones. "The black market is supposed to be OP and yom
   ally's guns fully reloaded; no ammo used)*.
 - Special Delivery: a once-per-fight button; you pick a character within 10 hexes and the package lands on their
   hex*. 8d10 × INT there, half 1 hex away (you too, if you're close), no Dodge, no push.
+- Nullification: a once-per-fight button that arms it ahead of time*; the next attack that would damage them does
+  nothing (every hit of that attack). The design said "after the damage is rolled"; there's no defender prompt at
+  that moment yet, so arming it is my stand-in.

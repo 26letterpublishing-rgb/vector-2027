@@ -3,6 +3,8 @@
 //   Change of Plans (Chaos Engineer): during Preparation, drop the action and choose another, no time lost.
 //   Mandela Teleport (Ghost Eyes): swap places with any character in the fight, any distance.
 //   Bulk Order (Black Courier): every ally's guns are fully reloaded (a drone drop of ammo; no ammo is used)*.
+//   Nullification (Ghost Eyes): armed ahead of time*; the next attack that would damage them does no damage (every
+//     hit of it). Set off in engine/combat.js dealDamage.
 //   Special Delivery (Black Courier): a drone drops a booby-trapped package on a hex up to 10 away: 8d10 × INT to
 //     everyone on it, half to everyone 1 hex away; it can't be Dodged. The hex is a chosen character's*.
 // Each is used once per fight (unit.used[id]). combat: an engine/combat.js Combat.
@@ -15,6 +17,7 @@ export const FIGHT_ABILITIES = [
   { id: "ce:wildcard", label: "Wildcard", text: "Decision meter to 90%" },
   { id: "ce:change-of-plans", label: "Change of Plans", text: "pick a new action, no time lost" },
   { id: "ge:mandela-teleport", label: "Mandela Teleport", text: "swap places with anyone", target: true },
+  { id: "ge:nullification", label: "Nullification", text: "the next attack that would hurt you does nothing" },
   { id: "bc:bulk-order", label: "Bulk Order", text: "every ally's guns reloaded" },
   { id: "bc:special-delivery", label: "Special Delivery", text: "8d10 × INT on their hex, half next to it", target: true },
 ];
@@ -37,6 +40,7 @@ export function fightAbilityOptions(combat, unitId) {
       if (combat.inMech?.(unit) || unit.detainedBy || unit.carriedBy) note = "not while held or in a Mech";
       else if (!targets.length) note = "no one to swap with";
     }
+    if (unit.nullArmed && a.id === "ge:nullification") note = "armed";
     if (!used && a.id === "bc:special-delivery") {
       const here = combat.hexOf(unit);
       targets = combat.state.units.filter((u) => u.id !== unit.id && u.pos && !u.defeated && hexDistance(here, combat.hexOf(u)) <= SPECIAL_DELIVERY.range).map((u) => ({ id: u.id, name: u.character.name }));
@@ -80,7 +84,10 @@ export function useFightAbility(combat, unitId, id, { targetId = null } = {}) {
     }
     combat.log(`${name}: Bulk Order! A Cart Mart drone drops ammo: ${n} gun${n === 1 ? "" : "s"} reloaded.`, { kind: "action", unitId });
   }
-  else if (id === "bc:special-delivery") {
+  else if (id === "ge:nullification") {
+    unit.nullArmed = true;
+    combat.log(`${name}: Nullification is ready. The next attack that would hurt ${name} won't.`, { kind: "action", unitId });
+  } else if (id === "bc:special-delivery") {
     const target = option.targets.some((t) => t.id === targetId) ? combat.unit(targetId) : null;
     if (!target) return { ok: false, error: "Pick where the package lands." };
     (unit.used ||= {})[id] = true;
