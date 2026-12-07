@@ -8,8 +8,15 @@ import { sound } from "./sound.js";
 const SRC = "assets/hallucinations/cracked-screen.png";
 export const CRACK_RULES = { fadeAfterMs: 20000, fadeMs: 2500 };
 
+// Jason (2026-12-07): "prevent the crack from scrolling at all it ruins the illusion". It's pinned to the glass:
+// - fixed to the screen, sized to the largest the screen gets (100lvh), so a phone's address bar showing or hiding
+//   doesn't resize or shift it;
+// - while it's up, the page doesn't bounce or pull past its ends (overscroll-behavior: none);
+// - if the page is pinch-zoomed or the keyboard pushes it, it follows the visible screen (visualViewport).
 const STYLE = `
-.ge-crack{position:fixed;inset:0;z-index:2150;pointer-events:none;opacity:1;transition:opacity var(--fade,2.5s) ease-in}
+.ge-crack{position:fixed;top:0;left:0;width:100vw;height:100vh;height:100lvh;z-index:2150;pointer-events:none;opacity:1;
+  transform-origin:0 0;will-change:transform;contain:strict;transition:opacity var(--fade,2.5s) ease-in}
+html.ge-crack-on,html.ge-crack-on body{overscroll-behavior:none}
 .ge-crack img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:100% 24%;
   filter:drop-shadow(0 0 1px rgba(255,255,255,.75)) drop-shadow(0 0 3px rgba(200,230,255,.25))}
 .ge-crack.gone{opacity:0}`;
@@ -45,7 +52,7 @@ export const crackShowing = () => showing;
 export async function showCrackedScreen({ fadeAfterMs = CRACK_RULES.fadeAfterMs, fadeMs = CRACK_RULES.fadeMs, silent = false } = {}) {
   if (showing) return false;
   showing = true;
-  let layer = null;
+  let layer = null, pin = null;
   try {
     if (!styled) { const s = document.createElement("style"); s.textContent = STYLE; document.head.append(s); styled = true; }
     const img = new Image(); img.src = SRC; img.alt = ""; await img.decode();
@@ -53,6 +60,14 @@ export async function showCrackedScreen({ fadeAfterMs = CRACK_RULES.fadeAfterMs,
     layer.style.setProperty("--fade", `${fadeMs / 1000}s`);
     layer.append(img);
     document.body.append(layer);
+    document.documentElement.classList.add("ge-crack-on");
+    const vv = window.visualViewport;
+    pin = () => {
+      if (!vv) return;
+      const z = 1 / (vv.scale || 1);
+      layer.style.transform = vv.scale !== 1 || vv.offsetTop || vv.offsetLeft ? `translate(${vv.offsetLeft}px, ${vv.offsetTop}px) scale(${z})` : "";
+    };
+    vv?.addEventListener("resize", pin); vv?.addEventListener("scroll", pin); pin();
     if (!silent) crackSound();
     // The first tap or key anywhere starts the count (the tap itself still goes to Vector).
     await new Promise((resolve) => {
@@ -65,6 +80,8 @@ export async function showCrackedScreen({ fadeAfterMs = CRACK_RULES.fadeAfterMs,
     await new Promise((r) => setTimeout(r, fadeMs + 50));
     return true;
   } finally {
+    if (pin) { window.visualViewport?.removeEventListener("resize", pin); window.visualViewport?.removeEventListener("scroll", pin); }
+    document.documentElement.classList.remove("ge-crack-on");
     layer?.remove();
     showing = false;
   }

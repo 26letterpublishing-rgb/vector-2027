@@ -5261,6 +5261,9 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
 - The cracks cover the whole screen on top of Vector; Vector still works under them (taps go through). The first tap
   or key starts a 20-second count, then they fade over 2.5 s. Nothing real changes. ui/crackscreen.js.
 - *A glass-crack sound (a sharp crack and a few tinkles, Effects volume) plays as they appear.
+- Jason: "prevent the crack from scrolling at all it ruins the illusion." It's pinned to the glass: it never moves
+  when the page scrolls, a phone's address bar showing or hiding doesn't resize it, the page can't bounce past its
+  ends while it's up, and pinch-zoom doesn't move it.
 - *On a wide screen the picture is cropped, not stretched, keeping the crack's starting point on the right.
 - *When (once approved): like #48, only while a Ghost-Eyed player is away 3 minutes; when one comes due then, it's
   #48 or #49 at random. Not wired into the game yet.
