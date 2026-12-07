@@ -5371,3 +5371,5 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
   - *Sounds repeat until a tap: #5 whispers, #14 the intro blips, #28 the whisper in the fight music.
 - Already waited for a tap: #1, #2, #3, #4, #6, #7, #8, #10, #15 (a scroll), #18, #19, #21, #24, #32, #46, #48,
   #49, #50. *#47 (the skull bite) is a short animation in a fight and still plays once.
+- Jason (2026-12-07): "8 minutes is too long for black and white. change it to 2 minutes." #9 now lasts 2 minutes
+  (counted from the first tap).

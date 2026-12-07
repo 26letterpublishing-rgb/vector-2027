@@ -372,7 +372,7 @@ const H = [
     await new Promise((r) => later(r, 3500));
     [date, play].forEach(unmask);
   } },
-  { n: 9, name: "Black and white for 8 minutes", fight: "any", run() { document.documentElement.classList.add("ge-gray"); onNextTap(() => later(() => document.documentElement.classList.remove("ge-gray"), 8 * 60000)); } },
+  { n: 9, name: "Black and white for 2 minutes", fight: "any", run() { document.documentElement.classList.add("ge-gray"); onNextTap(() => later(() => document.documentElement.classList.remove("ge-gray"), 2 * 60000)); } },
   { n: 10, name: "A fake GM menu until you tap", fight: "out", run() {
     const mine = me()?.name || joinName();
     const others = partyNames();
