@@ -5175,4 +5175,8 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
 - Natural Square Armor (Class Ability). Jason: "5 shell armor that matches Stability threshold." *So: 5 Shells,
   each with the character's Stability Threshold (so it grows with them), after any worn armor; they mend after
   each fight; no prerequisite.
-- Nothing built yet: a preview of the pick screen comes first.
+- Hurt Me More (Class Ability). Jason: "if pain editor is chosen, new ability: 8 balls 'Hurt Me More' that inverts
+  Core to give bonuses to rolls instead of penalties." *So: 8 balls once the Pain Editor is installed; each lost Core
+  ✕ gives +1 on To-Hit and Dodge (the rolls the penalty used to hit) instead of −1; *Resilience doesn't shrink the
+  bonus.
+- Nothing built yet: a preview of the pick screen comes first (public/cyborg-preview.html).
