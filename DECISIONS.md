@@ -5690,3 +5690,15 @@ Attribute dice cost 4 XP to add a d4, then 6/8/10 to grow it. New characters sta
     loads. Level Up Endless says "Placeholder Class".
   - The Abilities tab has a Race card with the starting Ability. Creation's Race text ends with "Starting Ability,
     <name>: <text>".
+
+## 2026-12-07: Race and Class panels in creation (preview: public/creation-preview.html; not built in yet)
+Jason: "For character creation, when races and classes are selected, a new window will expand showing the lore,
+mechanics, and an image. I don't have the images yet. Use placeholders for now. Tell me the ideal dimensions."
+- Picking a Race or Class unfolds a panel under the choices. It shows the picture, then LORE, then MECHANICS.
+- *Pictures are 1200 × 900 (4:3), JPG or PNG, saved in `public/assets/creation/` as `race-<name>` and `class-<name>`
+  (for example `race-draco-prime.jpg`, `class-black-courier.png`). The panel shows them at about 340-560 px wide.
+  Until a picture exists, a green placeholder with the name shows.
+- Race lore is RACE_TEXT. The mechanics are the Race's starting Ability.
+- *Class lore is my draft (js/preview/creationpanel.js CLASS_LORE). The mechanics say only what is true at the start:
+  the Drone Shepherd's 1 Drone, the Ghostwalker's Ghost Eyes and Null, and the Cyborg Ninja's 3 Cybernetics. Every
+  Class also gets the line about its Abilities being offered after an award.

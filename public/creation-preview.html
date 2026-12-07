@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#020a05" />
+  <title>VECTOR · Race and Class panels preview</title>
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/menu.css" />
+  <link rel="stylesheet" href="css/terminal.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
+  <style>
+    body.term { min-height: 100svh; }
+    .cp-wrap { width: min(100%, 560px); margin: 0 auto; padding: 28px 14px 60px; display: grid; gap: 14px; text-align: center; }
+    .cp-note { font-size: .5rem; line-height: 1.9; color: var(--t-muted); text-align: left; border: 1px dashed var(--t-dim); padding: 8px 10px; }
+    .cp-tabs { display: flex; gap: 8px; justify-content: center; }
+    .cp-tabs button { font: inherit; font-size: .55rem; padding: 8px 12px; background: none; color: var(--t-muted); border: 1px solid var(--t-dim); cursor: pointer; }
+    .cp-tabs button.on { color: var(--t-bright); border-color: var(--t-green); }
+    .term-head { font-size: .9rem; }
+    .choice { cursor: pointer; text-align: left; }
+    /* The panel that opens under the choices */
+    .lore-panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s ease; text-align: left; }
+    .lore-panel.open { grid-template-rows: 1fr; }
+    .lore-panel > .lp-inner { overflow: hidden; }
+    .lp-card { border: 1px solid var(--t-green); box-shadow: 0 0 18px rgba(74, 222, 128, .12); background: rgba(2, 16, 8, .92); margin-top: 4px; }
+    .lp-img { position: relative; aspect-ratio: 4 / 3; width: 100%; overflow: hidden; border-bottom: 1px solid var(--t-dim); background: #031409; }
+    .lp-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .lp-ph { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 10px;
+      background: repeating-linear-gradient(0deg, rgba(74, 222, 128, .05) 0 2px, transparent 2px 6px), radial-gradient(circle at 50% 45%, #0b3a1f, #020a05 70%); }
+    .lp-ph svg { width: 34%; height: auto; opacity: .55; }
+    .lp-ph b { font-size: .55rem; color: var(--t-muted); letter-spacing: .12em; }
+    .lp-ph small { font-size: .45rem; color: var(--t-dim); }
+    .lp-body { padding: 12px 12px 14px; display: grid; gap: 12px; }
+    .lp-title { margin: 0; font-size: .8rem; color: var(--t-bright); text-shadow: 0 0 10px rgba(74, 222, 128, .45); }
+    .lp-section h3 { margin: 0 0 6px; font-size: .5rem; letter-spacing: .18em; color: var(--t-muted); font-weight: normal; }
+    .lp-section p { margin: 0; font-size: .58rem; line-height: 1.9; color: var(--t-green); }
+    .lp-mech { border-left: 3px solid var(--t-green); padding: 6px 8px; background: rgba(74, 222, 128, .06); }
+    .lp-mech b { color: var(--t-bright); font-weight: normal; }
+    .lp-mech ul { margin: 0; padding-left: 14px; font-size: .55rem; line-height: 1.9; }
+  </style>
+</head>
+<body class="term">
+  <div class="cp-wrap">
+    <h1 class="term-head">CREATION PANELS · PREVIEW</h1>
+    <p class="cp-note">Tap a Race or Class: a panel opens with its picture, lore and mechanics. Pictures are placeholders until the art arrives (ideal size: 1200 × 900, 4:3). Class lore is my draft; rewrite any of it.</p>
+    <div class="cp-tabs"><button type="button" data-step="race" class="on">Race</button><button type="button" data-step="class">Class</button></div>
+    <div id="step"></div>
+  </div>
+  <script type="module" src="js/preview/creationpanel.js"></script>
+</body>
+</html>
