@@ -1,5 +1,7 @@
 // Every tunable number in one place. Rules read from here so a balance change
 // is a one-line edit. See DECISIONS.md for where each value came from.
+// Black Market weapons: their stats live in bmweapondefs.js (added to WEAPONS and AMMO below).
+import { BM_WEAPONS, BM_AMMO } from "./bmweapondefs.js";
 
 export const CONFIG = {
   // Decision ATB (copied from Spaceship Architect): the meter fills by
@@ -115,6 +117,7 @@ export const AMMO = {
   PST: "Pistol Ammo", REV: "Revolver Ammo", SMG: "SMG Ammo", SHL: "Shotgun Shells",
   RFL: "Rifle Ammo", HNT: "Hunting Rifle Ammo", HVY: "Heavy Ammo", SNP: "Sniper Rifle Ammo",
   RKT: "Rockets", MRK: "Mech Rockets", FUL: "Fuel Canisters", GL: "40 mm Grenades",
+  ...BM_AMMO, // Black Market weapons (bmweapondefs.js)
 };
 
 export const GUN_RULES = {
@@ -870,6 +873,8 @@ export const WEAPONS = {
     type: "Melee", toHit: 1, damageDice: [6, 6], critExtra: 1.5, disarmResist: 5, phases: MELEE_PHASES(1, 0.5, 2),
     special: "A critical hit deals an extra ×1.5. Disarm attempts against you get −5.",
   }),
+  // Black Market weapons (engine/bmweapondefs.js; rules in engine/bmweapons.js).
+  ...BM_WEAPONS,
 };
 
 // ---------- Mechs (Jason, 2026-11-29) ----------

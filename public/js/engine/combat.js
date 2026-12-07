@@ -16,7 +16,7 @@ import {
   actionTiming, attributeRating, attributeDice, skillLevel, skillForRolls, gearSkillNames, decisionSpeed, commandWindowSeconds,
   corePenalty, hpThreshold, resolveOpposed, computeDamage, damageMultipliers, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
   canAim, rangePenalty, hexesBetween, aimDice, aimModifier, gunTiming, soloGunTiming, strengthMultiplier,
-  drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming, makeDuelFighter, rollingDice, mechTiming,
+  drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming, makeDuelFighter, rollingDice, mechTiming, damageAmp,
 } from "./rules.js";
 import { parseArmor } from "./armor.js";
 import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, clampShowstopper, earlyDecisionPhases, clampStrike, strikeEffects, isPlainStrike } from "./abilities.js";
@@ -30,6 +30,8 @@ import { segmentsCross } from "./walls.js";
 import { DOOR_SECONDS, hasWalls, crossings, addWall, removeWall, cutOpening, addRoom, nearestWall } from "./walls.js";
 import { armorTrack, hitArmor, ARMOR_SLOTS } from "./armor.js";
 import { wornArmor, holsteredGuns, ammoItem, wearItem, autoHolster, wornMech, loadMechRockets, grenadesOf, useGrenade } from "./shop.js";
+// Black Market weapons: their fight rules. Every hook below says "Black Market weapons".
+import * as BM from "./bmweapons.js";
 
 const EPS = 1e-9;
 const PHASES = ["preparation", "execution", "recovery"];
@@ -189,7 +191,8 @@ export class Combat {
   // Can a punch go from one fighter to another? Within 1 level, and no wall
   // or closed door on the line between them. (Reach is checked separately.)
   punchPath(attacker, target) {
-    return levelGapOk(this.board, this.hexOf(attacker), this.hexOf(target)) && punchClear(this.board, attacker.pos, target.pos, this.state.openedDoors || {});
+    return (levelGapOk(this.board, this.hexOf(attacker), this.hexOf(target)) && punchClear(this.board, attacker.pos, target.pos, this.state.openedDoors || {}))
+      || BM.cutsThrough(this, attacker, target); // Black Market weapons: the Hum Blade cuts through doors and walls
   }
 
   // ---------- guns and hands ----------
@@ -203,12 +206,8 @@ export class Combat {
       const drawn = (unit.hands || []).includes(item.uid);
       out.push({ uid: item.uid, holster, item, weapon: w, drawn, mag: item.mag || 0 });
       // An underbarrel launcher (Two-Way Grenade Rifle): its own magazine (mag2).
-      if (w.underbarrel) {
-        const gl = WEAPONS[w.underbarrel];
-        if (item.mag2 == null) item.mag2 = gl.magazine;
-        const view = { get uid() { return item.uid; }, get mag() { return item.mag2; }, set mag(v) { item.mag2 = v; }, get jammed() { return false; }, get broken() { return item.broken; } };
-        out.push({ uid: `${item.uid}:gl`, holster, item: view, weapon: gl, drawn, mag: item.mag2 || 0, launcher: true });
-      }
+      // Black Market weapons: the Hydra has two (mag2, mag3); engine/bmweapons.js builds the views.
+      if (w.underbarrel) out.push(...BM.underbarrelViews(item, w, { holster, drawn }));
     }
     return out;
   }
@@ -244,6 +243,8 @@ export class Combat {
   // Shots need line of sight, at any distance: no wall or closed door, and
   // no hex in between 2+ levels above the shooter (terrain.js lineOfSight).
   sightTo(attacker, target, w = null) {
+    const bm = BM.bmSight(this, attacker, target, w); // Black Market weapons: Tag's curve, the X-Ray Scope
+    if (bm) return bm;
     const opened = this.state.openedDoors || {};
     const sight = lineOfSight(this.board, attacker.pos, target.pos, w?.throughWalls ? { ...opened, throughWalls: true } : opened);
     // Smoke Grenade: no line of sight through (or into) its hexes.
@@ -259,7 +260,7 @@ export class Combat {
   }
 
   drawGun(unit, uid) {
-    uid = String(uid).replace(/:gl$/, "");
+    uid = BM.baseUid(uid); // Black Market weapons: ":gl" and the Hydra's ":u3"
     unit.hands ||= [];
     if (!unit.hands.includes(uid)) unit.hands.push(uid);
     const g = this.gun(unit, uid);
@@ -295,6 +296,7 @@ export class Combat {
       delete g.item.jammed;
       this.log(`${unit.character.name} clears the jam in the ${g.weapon.name}.`, { kind: "action", unitId: unit.id });
     }
+    const amp = BM.loadAmpRounds(unit, g); // Black Market weapons: Amp rounds go in first
     const box = ammoItem(unit.character, g.weapon.ammo);
     const n = Math.min(g.weapon.magazine - g.mag, box?.amount || 0);
     if (n > 0) {
@@ -307,20 +309,20 @@ export class Combat {
     }
     g.item.fired = g.item.mag === g.weapon.magazine ? 0 : null; // The Last Word counts from a full cylinder
     if (g.weapon.grape) delete g.item.grape; // LeMat: the grapeshot barrel is loaded again
-    this.log(`${unit.character.name} reloads the ${g.weapon.name}: ${g.item.mag}/${g.weapon.magazine}${n ? "" : " (no ammo)"}.`, { kind: "action", unitId: unit.id });
+    this.log(`${unit.character.name} reloads the ${g.weapon.name}: ${g.item.mag}/${g.weapon.magazine}${n || amp ? "" : " (no ammo)"}${amp ? ` (${amp} Amp)` : ""}.`, { kind: "action", unitId: unit.id });
     this.emit({ type: "reload", unitId: unit.id, uid, mag: g.item.mag });
-    return n;
+    return n + amp;
   }
 
   // Rounds a Reload would load now (`used` more leave the magazine first).
   reloadRounds(unit, g, used = 0) {
-    return Math.min(g.weapon.magazine - Math.max(0, g.mag - used), ammoItem(unit.character, g.weapon.ammo)?.amount || 0);
+    return Math.min(g.weapon.magazine - Math.max(0, g.mag - used), (ammoItem(unit.character, g.weapon.ammo)?.amount || 0) + BM.reloadExtra(unit, g)); // Black Market weapons: + Amp rounds
   }
 
   needsReload(unit, g) {
-    if (g.weapon.kind !== "gun") return false;
+    if (g.weapon.kind !== "gun" || BM.noReload(g)) return false; // Black Market weapons: a battery never reloads
     if (g.item.jammed) return true;
-    return g.mag < g.weapon.magazine && (ammoItem(unit.character, g.weapon.ammo)?.amount || 0) > 0;
+    return g.mag < g.weapon.magazine && (ammoItem(unit.character, g.weapon.ammo)?.amount || 0) + BM.reloadExtra(unit, g) > 0;
   }
 
   // ---------- Mechs (Jason, 2026-11-29) ----------
@@ -830,6 +832,7 @@ export class Combat {
     s.burning = [];
     s.smoke = [];
     s.loose = [];
+    s.mines = []; // Black Market weapons: Widowmaker Mines
     s.freeze = null; // Counterattack's time freeze
     // A Spear thrown last fight is back with its owner.
     for (const unit of s.units) for (const i of unit.character.items || []) delete i.thrown;
@@ -874,6 +877,7 @@ export class Combat {
         boxes: (c.items || []).filter((i) => i.ammo && !i.uid).map((i) => ({ ...i })),
         spent: c.ammoSpent ? { ...c.ammoSpent } : null,
       };
+      BM.bmBegin(this, unit); // Black Market weapons: batteries full, Tags and locks cleared
       if (c.hp.core <= 0) unit.defeated = true; // already down from an earlier fight
     }
     this.setUpMechs();
@@ -1017,6 +1021,7 @@ export class Combat {
     for (const item of c.items || []) if (item.uid && start.mechRockets && item.uid in start.mechRockets) item.rockets = start.mechRockets[item.uid];
     c.items = [...(c.items || []).filter((i) => !(i.ammo && !i.uid)), ...start.boxes.map((b) => ({ ...b }))];
     if (start.spent) c.ammoSpent = { ...start.spent }; else delete c.ammoSpent;
+    BM.bmRestore(unit); // Black Market weapons: Amp rounds, underbarrel magazines
   }
 
   reset() {
@@ -1031,6 +1036,7 @@ export class Combat {
     s.burning = [];
     s.smoke = [];
     s.loose = [];
+    s.mines = []; // Black Market weapons: Widowmaker Mines
     s.freeze = null;
     // A Spear thrown last fight is back with its owner.
     for (const unit of s.units) for (const i of unit.character.items || []) delete i.thrown;
@@ -1086,6 +1092,7 @@ export class Combat {
       if (s.freeze && s.time >= s.freeze.until - EPS) this.endFreeze();
       this.tickMechs(); // background reloads that finish now
       this.tickFire(); // people On Fire burn
+      BM.bmTick(this); // Black Market weapons: locks, beams, mines, nanites
       const due = this.dueUnits(skipId);
       if (skipId && this.state.pending?.expired) this.interruptExpired();
       this.takeDueRockets(); // rockets that land now explode first
@@ -1095,7 +1102,7 @@ export class Combat {
   }
 
   nextEventDelay(skipId) {
-    let best = Math.min(this.nextRocketDelay(), this.nextMechDelay(), this.nextFireDelay(), this.state.freeze ? Math.max(0, this.state.freeze.until - this.state.time) : Infinity);
+    let best = Math.min(this.nextRocketDelay(), this.nextMechDelay(), this.nextFireDelay(), BM.bmNextDelay(this), this.state.freeze ? Math.max(0, this.state.freeze.until - this.state.time) : Infinity);
     for (const unit of this.activeUnits(skipId)) {
       const frozen = this.staggerLeft(unit); // a Staggered stopwatch waits first
       if (unit.phase === "decision") {
@@ -1121,7 +1128,8 @@ export class Combat {
       + (p?.profile?.defense?.bonus || 0)
       + (p?.profile?.kind === "gun" && this.riotShield(target, this.unit(p.attackerId)) ? 3 : 0)
       + (this.guns(target || { character: {} }).some((g) => g.drawn && g.weapon.heldDefense) ? 2 : 0) + (p?.targetPhase === "recovery" ? WEAPONS[target?.action?.weapon]?.recoveryDodge || 0 : 0)
-      + this.stimRollMod(target, p?.defense);
+      + this.stimRollMod(target, p?.defense)
+      + BM.bmDefense(this, p); // Black Market weapons: Deflect
   }
 
   // The stopwatch-phase part of a defense roll. Guarding (Guard Up) is all
@@ -1390,6 +1398,9 @@ export class Combat {
         } else if (unit.action.id === "mech-enter" || unit.action.id === "mech-exit") {
           this.finishMechStep(unit);
           if (!unit.defeated && unit.phase === "execution") this.enterPhase(unit, "recovery");
+        } else if (unit.action.id === "purge-nanites") {
+          BM.bmFinishPurge(this, unit); // Black Market weapons
+          if (!unit.defeated) this.enterPhase(unit, "recovery");
         } else {
           unit.awaitingResolution = true;
           this.state.resolutions.push({ attackerId: unit.id, targetId: unit.action.targetId, batchId });
@@ -1553,7 +1564,7 @@ export class Combat {
       // A gun that shoots through walls sees through them too.
       const pierceWalls = guns.find((g) => g.weapon.throughWalls)?.weapon || null;
       const banker = guns.find((g) => g.weapon.bankShot)?.weapon || null;
-      const inSight = living.filter((u) => this.lineOfFire(unit, u) || (pierceWalls && this.sightTo(unit, u, pierceWalls).clear) || (banker && this.bankShot(unit, u, banker))).sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a));
+      const inSight = living.filter((u) => this.lineOfFire(unit, u) || (pierceWalls && this.sightTo(unit, u, pierceWalls).clear) || (banker && this.bankShot(unit, u, banker)) || BM.bmSees(this, unit, u, guns)).sort((a, b) => this.isEnemy(unit, b) - this.isEnemy(unit, a));
       // Who can't be seen, and why (for the hint under the options).
       const unseen = living.filter((u) => !inSight.includes(u)).map((u) => ({ id: u.id, reason: this.sightTo(unit, u).reason }));
       if (guns.length) {
@@ -1635,7 +1646,7 @@ export class Combat {
     }
     // Carry Body and Loot: someone down on your hex.
     if (sameHexProne) {
-      const bodies = this.others(unitId).filter((u) => u.defeated && u.pos && !u.carriedBy && sameHex(here, this.hexOf(u)));
+      const bodies = this.others(unitId).filter((u) => u.defeated && u.pos && !u.carriedBy && !u.bm?.erased && sameHex(here, this.hexOf(u)));
       if (bodies.length) list.push({ id: "carry", label: "Carry Body", enabled: !unit.prone, note: unit.prone ? "stand up first" : undefined, targets: bodies.map((u) => u.id) });
       const lootable = bodies.filter((u) => this.lootable(u).length);
       if (lootable.length) list.push({ id: "loot", label: "Loot", enabled: true, targets: lootable.map((u) => u.id) });
@@ -1645,6 +1656,7 @@ export class Combat {
     // An empty Mech next to you: climb in (anyone can, Jason).
     const mechs = this.enterableMechs(unit);
     if (mechs.length) list.push({ id: "mech-enter", label: "Enter Mech", enabled: !unit.prone, note: unit.prone ? "stand up first" : undefined, mechs: mechs.map((m) => m.id) });
+    list.push(...BM.bmActions(this, unit)); // Black Market weapons: Purge Nanites
     // Counterattack's freeze: you can't move while time is frozen (Jason).
     if (this.state.freeze?.unitId === unit.id) return list.map((a) => (["move", "sprint", "mech-enter"].includes(a.id) ? { ...a, enabled: false, note: "time is frozen" } : a));
     return list;
@@ -1731,6 +1743,7 @@ export class Combat {
       const real = g && this.gun(unit, g.uid);
       return soloGunTiming(actionId, real ? real.weapon : g ? WEAPONS[g.weapon] : null, real ? this.reloadRounds(unit, real) : null, unit.character);
     }
+    if (actionId === "purge-nanites") return BM.bmTiming(this, unit, actionId); // Black Market weapons
     return actionTiming(unit.character, actionId);
   }
 
@@ -1804,7 +1817,9 @@ export class Combat {
       timing.total += g.weapon.overheat;
     }
     const profile = this.gunProfile(unit.character, g.weapon, { aims: aims + held, twoHanded, distance, high: this.heightAdvantage(unit, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(unit.prone), tripod: unit.tripodUid === g.uid, fan, noon, bank, grape: Boolean(choice.grape) && Boolean(g.weapon.grape) && g.item.grape !== false });
-    return { ok: true, bank, grape: Boolean(choice.grape) && Boolean(g.weapon.grape) && g.item.grape !== false, gun: g, target, aims, heldAims: held, draw, twoHanded, reload, burst, auto, both, fan, noon, split, suppress, group, timing, profile, close };
+    const bm = BM.bmFirePlan(this, unit, choice, { g, target, distance, aims, held, fire }); // Black Market weapons: reach, X-Ray Scope, Sweep
+    if (bm.error) return { ok: false, error: bm.error };
+    return { ok: true, bank, grape: Boolean(choice.grape) && Boolean(g.weapon.grape) && g.item.grape !== false, gun: g, target, aims, heldAims: held, draw, twoHanded, reload, burst, auto, both, fan, noon, split, suppress, group, timing, profile, close, ...bm };
   }
 
   // Katana (melee weapon): { gunUid, targetId, twoHanded }. Two hands need
@@ -1840,6 +1855,8 @@ export class Combat {
     if (!g || !g.weapon.splash) return { ok: false, error: "That isn't a rocket launcher." };
     if (g.mag <= 0) return { ok: false, error: "No rocket loaded. Reload first." };
     if (!this.canFire(unit, g)) return { ok: false, error: "Your hands are full." };
+    const bmError = BM.bmRocketPlanError(this, unit, g); // Black Market weapons: Deploy, rounds a shot
+    if (bmError) return { ok: false, error: bmError };
     const hex = choice.targetHex;
     if (!hex || !inBoard(this.board, hex)) return { ok: false, error: "Pick a hex to fire at." };
     const sight = lineOfSight(this.board, unit.pos, hexCenter(this.board, hex), this.state.openedDoors || {});
@@ -1855,7 +1872,7 @@ export class Combat {
     const timing = gunTiming(unit.character, g.weapon, { aims, draw, reload });
     const high = Math.max(0, heightOf(this.board, this.hexOf(unit)) - heightOf(this.board, hex));
     const profile = { ...this.gunProfile(unit.character, g.weapon, { aims, distance, high }), rocket: true, targetNumber: ROCKET_RULES.targetNumber, ...(lock ? { lockOn: g.weapon.lockOn } : {}) };
-    return { ok: true, gun: g, targetHex: { col: hex.col, row: hex.row }, lockId: lock?.id || null, aims, draw, reload, timing, profile, inBlast: this.blastVictims(hex).map((v) => ({ id: v.unit.id, share: v.share })) };
+    return { ok: true, gun: g, targetHex: { col: hex.col, row: hex.row }, lockId: lock?.id || null, aims, draw, reload, timing, profile, inBlast: this.blastVictims(hex, g.weapon).map((v) => ({ id: v.unit.id, share: v.share })) };
   }
 
   // ---------- Grenades (GRENADE_RULES, GRENADES) ----------
@@ -2264,6 +2281,7 @@ export class Combat {
       const bursts = v ? { auto: !group, bursts: v.bursts, burstIndex: 0, burstTargets: order, ...(group ? { shared: true, group: true } : {}), ...(suppress ? { suppress: true } : {}), ...(split ? { targets: split } : {}) } : {};
       unit.action = { id: "fire", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, aims, heldAims, draw, twoHanded, reload, burst, both, fan, noon, bank: plan.bank, grape: plan.grape, ...bursts, timing: phaseSeconds(timing), detail: timing };
       unit.lastAutoUid = auto ? g.uid : null;
+      BM.bmChooseFire(this, unit, plan); // Black Market weapons: Sweep, the Erasure Beam's line
       unit.atb = 0;
       const extras = [group ? `${g.weapon.cone ? "Cone" : "Rail line"}: ${group.map((id) => this.unit(id).character.name).join(", ")}` : "", suppress ? `Suppressing Fire at ${suppress.ids.map((id) => this.unit(id).character.name).join(", ")}` : "", split ? `Full Auto split ${split.map((id) => this.unit(id).character.name).join(" / ")}` : "", fan ? `Fan the Hammer, ${g.mag} shots` : "", noon ? "High Noon" : "", auto ? `Full Auto, ${g.weapon.auto.bursts} bursts` : g.weapon.volley ? `Akimbo, ${g.weapon.volley.bursts} shots` : "", both ? "Both Barrels" : "", heldAims ? `Held Aim ×${heldAims}` : "", burst ? "3-Round Burst" : "", draw ? "Draw" : "", aims ? `Aim ×${aims}` : "", twoHanded ? "two-handed" : "", reload ? "Reload" : ""].filter(Boolean);
       this.log(`${unit.character.name} → Fire ${g.weapon.name} → ${target.character.name}${extras.length ? ` (${extras.join(", ")})` : ""}`, {
@@ -2558,6 +2576,10 @@ export class Combat {
             ? `SPRINT: PREP ${fmt(SPRINT.prepSeconds)}s run-up · MOVE SPD ${spd} ×${SPRINT.speed} · TRAVEL ${fmt(timing.execution.seconds)}s · Dodge +${SPRINT.dodge} while running`
             : `MOVE SPD ${spd} · ${CONFIG.secondsPerMoveSpeed}s per ${spd} hex · TRAVEL ${fmt(timing.execution.seconds)}s`],
       });
+    } else if (choice.id === "purge-nanites") {
+      // Black Market weapons: a Medical check on someone's nanites.
+      const r = BM.bmChoosePurge(this, unit, choice);
+      if (!r.ok) return r;
     } else {
       return { ok: false, error: "That option is coming soon." };
     }
@@ -2830,10 +2852,13 @@ export class Combat {
       const sight = lineOfSight(this.board, attacker.pos, center, this.state.openedDoors || {});
       if (!sight.clear) return finishMiss(`no line of sight to that hex (${sight.reason === "height" ? "high ground in the way" : "a wall in the way"})`);
       if (!g || g.mag <= 0) return finishMiss("no rocket loaded");
+      const bmFake = BM.bmCounterfeit(this, attacker, g); // Black Market weapons: a counterfeit falls apart
+      if (bmFake) return finishMiss(bmFake);
       g.item.mag = g.mag - 1;
       const high = Math.max(0, heightOf(this.board, this.hexOf(attacker)) - heightOf(this.board, a.targetHex));
       const lockOn = g.weapon.lockOn && a.lockId && !this.unit(a.lockId)?.defeated ? g.weapon.lockOn : null;
       const profile = { ...this.gunProfile(attacker.character, g.weapon, { aims: a.aims, distance: hexDistance(this.hexOf(attacker), a.targetHex), high }), rocket: true, targetNumber: ROCKET_RULES.targetNumber, ...(lockOn ? { lockOn } : {}) };
+      Object.assign(profile, BM.bmRocketShot(this, attacker, g)); // Black Market weapons: rounds a shot, Amp, the Swarm
       attacker.facing = headingDegrees(attacker.pos, center);
       this.emit({ type: "rocket-fire", attackerId, uid: g.uid, weapon: g.weapon.id, from: { ...attacker.pos }, to: center });
       this.state.pending = {
@@ -2882,6 +2907,8 @@ export class Combat {
       if (!g || g.mag <= 0) return finishMiss("the gun is empty");
       if (g.item.jammed) return finishMiss(`the ${g.weapon.name} is jammed`);
       if (g.item.broken) return finishMiss(`the ${g.weapon.name} is broken`);
+      const bmFake = BM.bmCounterfeit(this, attacker, g); // Black Market weapons: a counterfeit falls apart
+      if (bmFake) return finishMiss(bmFake);
       // Gambler's Revolver: a d6 with every shot. 1: misfire. 6: lucky.
       let luck = null;
       if (g.weapon.gamble) {
@@ -2926,11 +2953,18 @@ export class Combat {
       }
       // Walking Fire (Tempest SMG): every burst that hit makes the next one easier.
       if (a.walkBonus) profile = { ...profile, modifier: profile.modifier + a.walkBonus, mods: { ...profile.mods, WALK: a.walkBonus } };
+      // Black Market weapons: Amp (Amp rounds too), Lock, Beam, Sweep, reach.
+      const bmShot = BM.bmShotProfile(this, attacker, target, g, a, profile);
+      if (bmShot.miss) return finishMiss(bmShot.miss);
+      profile = bmShot.profile;
       this.emit({ type: "shot", attackerId, targetId, uid: g.uid, weapon: g.weapon.id, mag: g.item.mag, burst: burst || auto, quiet: Boolean(g.weapon.ambush), from: { ...attacker.pos }, to: { ...target.pos } });
     } else if (a?.id === "slash") {
       const g = this.gun(attacker, a.gunUid);
       if (hexDistance(this.hexOf(attacker), this.hexOf(target)) > (g?.weapon.reach || 1) || !this.punchPath(attacker, target)) return finishMiss(`${target.character.name} moved out of reach`);
       profile = this.withStrike(this.meleeProfile(attacker.character, g.weapon, { twoHanded: a.twoHanded, high: this.heightAdvantage(attacker, target), iaido: Boolean(a.iaido), distance: hexDistance(this.hexOf(attacker), this.hexOf(target)) }), a.strike || null);
+      const bmSlash = BM.bmSlashProfile(this, attacker, target, g, profile); // Black Market weapons: Flow, cutting through, Amp
+      if (bmSlash.miss) return finishMiss(bmSlash.miss);
+      profile = bmSlash.profile;
       // Uses per fight (Chainsaw fuel, Electro-Staff charges), a Rocket per swing (Rocket Hammer).
       const used = (attacker.used ||= {});
       if (g.weapon.fuel && (a.burstIndex || 0) === 0) used[g.uid] = (used[g.uid] || 0) + 1;
@@ -3062,6 +3096,9 @@ export class Combat {
   // Cybernetic Arms: Amp on every attack that uses the STR multiplier and
   // doesn't shoot a bullet (Jason, 2026-12-06). Not a Mech's weapons*.
   armAmpFor(A, pf) {
+    return BM.withBmAmp(pf, this.cyberArmAmp(A, pf)); // Black Market weapons: × the weapon's Amp and Amp rounds
+  }
+  cyberArmAmp(A, pf) {
     if (pf.damageAttr !== "STR" || pf.noMult || pf.mech || pf.kind === "gun") return {};
     const amp = armAmp(A);
     return amp !== 1 ? { amp, ampName: cyberCount(A, "cyber-arm") > 1 ? "Cybernetic Arms" : "Cybernetic Arm" } : {};
@@ -3599,7 +3636,7 @@ export class Combat {
       // Grenade: no Dodge either. Where does it land?
       if (pf.kind === "grenade" && !pf.stickTo) return this.launchGrenade(attacker, p, check);
       // Rocket: no Dodge. Where does it land? (A Homing rocket's target may Dodge.)
-      if (pf.rocket && !pf.lockOn) return pf.volley ? this.launchVolley(attacker, p, check) : this.launchRocket(attacker, p, check);
+      if (pf.rocket && !pf.lockOn) return pf.swarm ? BM.bmLaunchSwarm(this, attacker, p, check) /* Black Market weapons: Hornet Swarm */ : pf.volley ? this.launchVolley(attacker, p, check) : this.launchRocket(attacker, p, check);
       // A Mech can't Dodge: a fixed number instead.
       if (target && this.inMech(target) && pf.kind !== "tackle") return this.resolveVsMech(attacker, target, p, pf, check);
       // The defender is always prompted before their Dodge (they may spend Exertion).
@@ -3670,6 +3707,7 @@ export class Combat {
     {
       if (outcome.winner === "defender") {
         this.emit({ type: "missed", attackerId: A.id, targetId: T.id, kind: pf.kind });
+        BM.bmMissed(this, attacker, target, pf); // Black Market weapons: Flow resets
         const cfw = pf.kind === "gun" ? WEAPONS[pf.weapon] : null;
         if (outcome.criticalFailure && cfw?.critFailFire) this.setOnFire(attacker, cfw.critFailFire, attacker.id);
         // Pyroclastic Katana / Ricochet Special: a critical fail hits you for the full damage.
@@ -3827,6 +3865,7 @@ export class Combat {
     // Knockback (.600 Nitro Express): pushed away; a critical knocks them prone.
     if (pf.knockback && !target.defeated) this.pushBack(target, attacker.pos, pf.knockback, attacker);
     if (pf.critProne && p.outcome.critical && !target.defeated && !target.prone) this.knockProne(target);
+    BM.bmAfterHit(this, attacker, target, p, pf, damage); // Black Market weapons: Tag, laser fire, Shockwave, Nanites, Flow, Erase
     // Only damage that reaches HP interrupts (Jason, 2026-11-28): a hit
     // the armor fully absorbs doesn't stop the target's action.
     const offer = [];
@@ -4254,6 +4293,7 @@ export class Combat {
       damage.blast != null && damage.blast !== 1 ? `×${damage.blast} BLAST` : "",
       damage.share && damage.share !== 1 ? `×${fmt(damage.share, 2)} ${String(damage.shareName || "SHARE").toUpperCase()}` : "",
       damage.electric && damage.electric !== 1 ? `×${damage.electric} ELECTRIC` : "",
+      damage.amp && damage.amp !== 1 ? `AMP ×${fmt(damage.amp, 2)}` : "",
       damage.halved ? "(burst: multipliers halved)" : "",
     ].filter(Boolean).join(" ");
     this.log(`${A.name} → ${T.name} ${damage.applied.toLocaleString()} dmg${label ? ` (${label})` : ""}`, {
@@ -4266,7 +4306,7 @@ export class Combat {
     });
     this.emit({
       type: "damage", attackerId: A.id, targetId: T.id, amount: damage.applied, critical, before, after: { ...T.hp },
-      raw, multipliers: damageMultipliers(damage, targetPhase), kind: pf.kind,
+      raw, multipliers: damageMultipliers(damage, targetPhase), amp: damageAmp(damage), kind: pf.kind, // amp: AMPLIFIED (Black Market weapons)
       // What the armor did (for the damage show).
       armor: armorBefore.length ? { before: armorBefore, broke: armor.broke.map((pt) => ({ slot: pt.slot, index: pt.index, shape: pt.shape, threshold: pt.threshold })), through: armor.remaining } : null,
     });
@@ -4465,6 +4505,7 @@ export class Combat {
       (this.state.burning ||= []).push({ hexes, until: this.state.time + g.burnSeconds, sourceId: r.attackerId });
       this.emit({ type: "burning", hexes, seconds: g.burnSeconds });
     }
+    BM.bmBlast(this, r, rw); // Black Market weapons: the Sunrise's blast hexes burn
     const victims = this.blastVictims(r.hex, weaponById(r.profile.weapon));
     const center = hexCenter(this.board, r.hex);
     this.emit({ type: "explosion", attackerId: r.attackerId, at: center, hex: r.hex, critical: r.critical, reach: g ? g.splash.shares.length - 1 : r.profile.volley ? 1 : Math.max(0, (rw?.splash?.shares?.length || 4) - 1) });
@@ -4604,6 +4645,7 @@ export class Combat {
     this.log(r.counterfeit ? `${c.name}'s ${a.name} was counterfeit: nothing happens!` : `${c.name} uses the ${a.name}: ${r.text}`, { kind: r.counterfeit ? "warn" : "action", unitId: unit.id });
     if (cost) this.log(`Too many doses of ${a.name}: ${c.name}'s ${cost} Rating drops by 1, for good.`, { kind: "warn", unitId: unit.id });
     this.emit({ type: "item-used", unitId: unit.id, targetId: target?.id || null, name: a.name, text: r.text, kind: r.rule.kind, counterfeit: Boolean(r.counterfeit), cost, use: r.use });
+    BM.bmItemUsed(this, unit, r); // Black Market weapons: a Widowmaker Mine is set
   }
   // Someone down is back up (Defibrillator, Back-Alley Stim).
   revive(unit) {

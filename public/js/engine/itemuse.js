@@ -122,6 +122,11 @@ export const ITEM_USES = {
       return "Every fight, the first time they go down, they get back up with full Stability and Core. Threshold −1 for good.";
     } },
 };
+// Widowmaker Mine (Black Market weapon): set on your hex with Use Item (3 s,
+// all Preparation). combat.js places it (engine/bmweapons.js: armed 5 s later).
+ITEM_USES["bm:widowmaker-mine"] = { kind: "auto", single: true, between: false, mine: true,
+  fight: { phases: { preparation: { base: 3, attribute: "DEX", skill: "Ordnance" }, execution: { base: 0, attribute: "DEX", skill: "Ordnance" }, recovery: { base: 0, attribute: "REA", skill: "Composure" } } },
+  apply: () => "The mine is set on this hex. It arms in 5 s; only you can see it." };
 export const useKey = (item) => (item?.blackMarket ? `bm:${item.blackMarket}` : item?.catalogId || "");
 export const useRule = (item) => ITEM_USES[useKey(item)] || null;
 // fight: true while fighting (the Use Item action), false between fights.

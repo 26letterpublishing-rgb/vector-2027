@@ -1,7 +1,7 @@
 // Cybernetics (Jason, 2026-12-06): Black Market implants.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeDuelFighter, hpThreshold, exertionMax, decisionFillSeconds, moveSpeed, corePenalty, computeDamage, damageMultipliers } from "../public/js/engine/rules.js";
+import { makeDuelFighter, hpThreshold, exertionMax, decisionFillSeconds, moveSpeed, corePenalty, computeDamage, damageMultipliers, damageAmp } from "../public/js/engine/rules.js";
 import { armAmp, platingThreshold, cyberBlocked, installCyber, cyberOwned } from "../public/js/engine/cybernetics.js";
 import { BM_ITEMS, bmItem, bmState, cleanBmRoom, placeBmOrder } from "../public/js/engine/blackmarket.js";
 import { useItem } from "../public/js/engine/itemuse.js";
@@ -18,13 +18,15 @@ test("eight Cybernetics are sold, Ghost Eyes among them, at Jason's prices", () 
   assert.equal(bmItem("ghost-eye").name, "Ghost Eyes");
 });
 
-test("arms: Amp 1 + 0.1 per Milestone, two arms 1 + 0.15; Amp is its own damage multiplier", () => {
+test("arms: Amp 1 + 0.1 per Milestone, two arms 1 + 0.15; Amp scales the multipliers", () => {
   assert.equal(armAmp(pc({ milestonesSeen: 10 })), 1);
   assert.equal(armAmp(pc({ milestonesSeen: 10, cybernetics: { "cyber-arm": 1 } })), 2);
   assert.equal(armAmp(pc({ milestonesSeen: 10, cybernetics: { "cyber-arm": 2 } })), 2.5);
   const d = computeDamage({ raw: 10, strRating: 1, critical: false, targetPhase: null, amp: 2, ampName: "Cybernetic Arm" });
   assert.equal(d.applied, 10 * d.str * 2);
-  assert.ok(damageMultipliers(d, null).some((m) => m.key === "amp" && m.value === 2));
+  // Amp scales the Attribute multiplier (and any other ×1-and-up one): shown as what it becomes, plus one AMPLIFIED value.
+  assert.ok(damageMultipliers(d, null).some((m) => m.key === "str" && m.amped === d.str * 2));
+  assert.deepEqual(damageAmp(d), { value: 2, name: "Cybernetic Arm", before: 10 * d.str });
 });
 
 test("Plating, Reflex Wiring, Hydraulic Legs, Synthetic Lungs and the Pain Editor", () => {

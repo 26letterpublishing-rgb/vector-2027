@@ -131,6 +131,8 @@ export function cleanCharacter(raw) {
       const item = { kind: text(i?.kind, 20) || "Item", name: text(i?.name, 80) || "Item", amount: int(i?.amount, 1, 999999, 1) };
       if (typeof i?.catalogId === "string" && /^[\w-]{1,40}$/.test(i.catalogId)) item.catalogId = i.catalogId;
       if (RENAMED_ITEMS[item.catalogId]) item.name = RENAMED_ITEMS[item.catalogId]; // e.g. Brass → Third-Eye Knuckles
+      // Black Market items keep where they came from (and whether they are fake).
+      if (typeof i?.blackMarket === "string" && /^[\w-]{1,40}$/.test(i.blackMarket)) { item.blackMarket = i.blackMarket; if (i.fake) item.fake = true; if (typeof i.dealer === "string") item.dealer = text(i.dealer, 40); }
       // Wearables: their own id, colour, slot and armor points (broken or not).
       if (typeof i?.uid === "string" && /^[\w-]{1,40}$/.test(i.uid) && ARMOR_SLOTS.includes(i.slot)) {
         Object.assign(item, { uid: i.uid, slot: i.slot, color: text(i.color, 24) || null, amount: 1 });
@@ -144,8 +146,11 @@ export function cleanCharacter(raw) {
         // Attachments: only ones that fit, each once, 4 at most.
         const on = [...new Set(Array.isArray(i.attachments) ? i.attachments : [])].filter((a) => ATTACHMENTS[a] && (ATTACHMENT_FITS[i.weapon] || []).includes(a)).slice(0, MAX_ATTACHMENTS);
         if (on.length) item.attachments = on;
-        if (i.broken) item.broken = true;
-        if (w.underbarrel && i.mag2 != null) item.mag2 = int(i.mag2, 0, WEAPONS[w.underbarrel].magazine, 0); // Fragile guns, the Riot Shield: until repaired
+        if (i.broken) item.broken = true; // Fragile guns, the Riot Shield: until repaired
+        // Underbarrel guns (the Hydra has two: mag2 and mag3); Amp rounds loaded (Black Market weapons).
+        [].concat(w.underbarrel || []).forEach((id, n) => { const key = n ? `mag${n + 2}` : "mag2"; if (i[key] != null) item[key] = int(i[key], 0, WEAPONS[id].magazine, 0); });
+        if (i.ampRounds) item.ampRounds = int(i.ampRounds, 0, 999, 0);
+        if (i.ampSub && typeof i.ampSub === "object") item.ampSub = { mag2: int(i.ampSub.mag2, 0, 999, 0), mag3: int(i.ampSub.mag3, 0, 999, 0) };
         if (w.magazine) item.mag = int(i.mag, 0, withAttachments(w, on).magazine, 0);
       } else if (typeof i?.uid === "string" && /^[\w-]{1,40}$/.test(i.uid) && i.slot === "mech" && MECHS[i.mech]) {
         // A Mech (2026-11-29): its own armor (broken points stay broken) and the rockets loaded in it.

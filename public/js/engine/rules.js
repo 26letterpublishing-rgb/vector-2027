@@ -420,15 +420,23 @@ export function computeDamage({ raw, strRating, critical, targetPhase, attr = "S
   const crit = h(critical ? CONFIG.criticalMultiplier : 1);
   const extra = h(critical ? critExtra : 1);
   const phase = h(phaseMult ?? CONFIG.damageMultiplierByPhase[targetPhase] ?? 1);
-  // Amp (Cybernetic Arms): its own multiplier, like the Stims'.
-  const exact = raw * str * crit * extra * phase * blast * power * run * flair * swing * share * electric * stim * amp;
+  // Amp (Jason's "mult mult", 2026-12-02): it scales every multiplier on the
+  // hit that's above ×1 (×4 and ×2 with Amp ×1.25 become ×5 and ×2.5); ×1 and
+  // below stay. The Attribute multiplier always counts, even at ×1*.
+  // Cybernetic Arms, a Black Market weapon's Amp and Amp rounds come in here
+  // as one combined value (engine/bmweapons.js).
+  const others = [crit, extra, phase, blast, power, run, flair, swing, share, electric, stim];
+  const plain = raw * str * others.reduce((p, m) => p * m, 1);
+  const exact = amp === 1 ? plain : raw * str * amp * others.reduce((p, m) => p * (m > 1 ? m * amp : m), 1);
   const applied = Math.floor(capDamage(exact) + 1e-9);
+  // Before the Amp (for the damage show's AMPLIFIED moment).
+  const preAmp = Math.floor(capDamage(plain) + 1e-9);
   return {
     raw, str, attr, crit, extra, phase, blast, halved: halve, exact, applied, capped: !(exact <= MAX_DAMAGE),
     ...(share !== 1 ? { share, shareName } : {}),
     ...(electric !== 1 ? { electric } : {}),
     ...(stim !== 1 ? { stim, stimName } : {}),
-    ...(amp !== 1 ? { amp, ampName } : {}),
+    ...(amp !== 1 ? { amp, ampName, preAmp } : {}),
     ...(boost ? { power, powerName: boostName } : {}),
     ...(momentum !== 1 ? { momentum: run, momentumHexes } : {}),
     ...(show !== 1 ? { show: flair } : {}),
@@ -443,7 +451,8 @@ const ATTR_LABEL = { STR: "Strength", PER: "Perception", DEX: "Dexterity" };
 // last (it's the more dramatic one).
 export function damageMultipliers(damage, targetPhase) {
   const list = [];
-  if (damage.str !== 1) list.push({ key: "str", label: ATTR_LABEL[damage.attr] || "Strength", value: damage.str });
+  // With Amp the Attribute multiplier shows even at ×1 (Amp scales it too).
+  if (damage.str !== 1 || (damage.amp && damage.amp !== 1)) list.push({ key: "str", label: ATTR_LABEL[damage.attr] || "Strength", value: damage.str });
   if (damage.power && damage.power !== 1) list.push({ key: "power", label: damage.powerName || "Power", value: damage.power });
   if (damage.show && damage.show !== 1) list.push({ key: "show", label: "Showstopper", value: damage.show });
   if (damage.strike && damage.strike !== 1) list.push({ key: "strike", label: damage.strikeName || "Custom Strike", value: damage.strike });
@@ -454,9 +463,15 @@ export function damageMultipliers(damage, targetPhase) {
   if (damage.blast != null && damage.blast !== 1) list.push({ key: "blast", label: "Blast", value: damage.blast });
   if (damage.share && damage.share !== 1) list.push({ key: "share", label: damage.shareName || "Share", value: damage.share });
   if (damage.stim && damage.stim !== 1) list.push({ key: "stim", label: damage.stimName || "Stim", value: damage.stim });
-  if (damage.amp && damage.amp !== 1) list.push({ key: "amp", label: damage.ampName || "Amp", value: damage.amp });
   if (damage.electric && damage.electric !== 1) list.push({ key: "electric", label: "Electric vs Mech", value: damage.electric });
-  return list.map((m, i) => ({ m, i })).sort((a, b) => a.m.value - b.m.value || a.i - b.i).map(({ m }) => m);
+  // Amp: what each one becomes (×1 and below stay; the Attribute always counts).
+  const amp = damage.amp && damage.amp !== 1 ? damage.amp : null;
+  return list.map((m, i) => ({ m, i })).sort((a, b) => a.m.value - b.m.value || a.i - b.i)
+    .map(({ m }) => (amp && (m.key === "str" || m.value > 1) ? { ...m, amped: m.value * amp } : m));
+}
+// The Amp on a hit, for the damage show: { value, name } or null.
+export function damageAmp(damage) {
+  return damage?.amp && damage.amp !== 1 ? { value: damage.amp, name: damage.ampName || "Amp", before: damage.preAmp } : null;
 }
 
 // Erase Stability then Core marks. Each mark absorbs up to its Threshold

@@ -16,6 +16,7 @@
 //   player hears about it 1d20 play-clock minutes later (Late adds 2d20),
 //   and the GM marks it received.
 import { cyberBlocked } from "./cybernetics.js";
+import { BM_SHOP_ITEMS, BM_WEAPONS } from "./bmweapondefs.js";
 import { skillLevel } from "./rules.js";
 
 export const BM_RULES = {
@@ -93,7 +94,7 @@ export const BM_OUTCOMES = ["clean", "late", "fake", "ghost", "snitch"];
 const BAD = ["late", "fake", "ghost", "snitch"];
 
 // For sale: the gear from the Claude Sheet's "Black Market Items" tab.
-// Weapons and Stims wait until their fight rules are built*.
+// Black Market weapons (2026-12-06): bmweapondefs.js lists them, their ammo and Amp rounds.
 // Cybernetics (Jason, 2026-12-06; engine/cybernetics.js): bought once (arms twice),
 // installed by using them, never removed. Ghost Eyes and the Targeting Eye rule each other out.
 export const BM_ITEMS = [
@@ -136,6 +137,8 @@ export const BM_ITEMS = [
   ["pain-editor", "Pain Editor", 25, "Lost Core no longer lowers your To-Hit or Dodge. Permanent.", "cyber"],
   ["targeting-eye", "Targeting Eye", 40, "Each shot at the same enemy gets +1 To-Hit more than the last, up to +8, for the rest of the fight. Not compatible with Ghost Eyes. Permanent.", "cyber"],
 ].map(([id, name, price, text, kind = "gear"]) => ({ id, name, price, text, kind }));
+// Black Market weapons, their ammo and Amp rounds (engine/bmweapondefs.js).
+BM_ITEMS.push(...BM_SHOP_ITEMS.map((i) => ({ ...i })));
 const RETIRED = [];
 export const bmItem = (id) => BM_ITEMS.find((i) => i.id === id) || RETIRED.find((i) => i.id === id) || null;
 
@@ -340,7 +343,9 @@ export function receiveBmOrder(c, order, rng = Math.random) {
     order.scam = true;
   } else {
     const item = { kind: "Item", name: order.name, amount: 1, blackMarket: order.itemId, dealer: order.dealer, ...(outcome === "fake" ? { fake: true } : {}) };
-    (c.items ||= []).push(item);
+    bmWeaponItem(item, bmItem(order.itemId), rng); // Black Market weapons: a real weapon or ammo box
+    const box = item.ammo && (c.items || []).find((i) => i.ammo === item.ammo && !i.uid); // ammo joins a box you have
+    if (box) box.amount += item.amount; else (c.items ||= []).push(item);
     result.item = item;
     if (outcome === "snitch") {
       const drop = die(BM_RULES.snitchDie, rng);
@@ -359,6 +364,18 @@ export function receiveBmOrder(c, order, rng = Math.random) {
   const done = c.bmOrders.filter((o) => o.status === "done");
   if (done.length > BM_RULES.keepDone) c.bmOrders = c.bmOrders.filter((o) => o.status !== "done" || done.slice(-BM_RULES.keepDone).includes(o));
   return result;
+}
+// A Black Market weapon arrives as a real weapon (its own uid, carry slot and
+// a full magazine); ammo and Amp rounds as a box. A counterfeit box is junk:
+// it can't be loaded*.
+const CARRY_SLOT = { hip: "holster", back: "back", sheath: "sheath", bag: "bag" };
+let bmUidCount = 0;
+function bmWeaponItem(item, listing, rng) {
+  const w = listing?.weapon && BM_WEAPONS[listing.weapon];
+  if (w && w.kind !== "mine") {
+    Object.assign(item, { uid: `bm-${Date.now().toString(36)}${(bmUidCount++).toString(36)}${Math.floor(rng() * 1e6).toString(36)}`, slot: CARRY_SLOT[w.carry || "hip"], weapon: w.id, color: null });
+    if (w.magazine) item.mag = w.magazine;
+  } else if (listing?.kind === "ammo" && !item.fake) Object.assign(item, { ammo: listing.ammo, amount: listing.rounds });
 }
 // A fake was used: the order shows it was a scam.
 export function exposeFake(c, item) {
