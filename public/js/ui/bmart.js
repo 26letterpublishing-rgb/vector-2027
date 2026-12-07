@@ -2,6 +2,7 @@
 // got their own ascii art. When they are all the same it's too difficult to
 // comprehend easily"). 16 wide; "#" green, "d" dim green, "R" red, "." empty.
 // Rows shorter than 16 are padded.
+import { BM_SHOP_ITEMS } from "../engine/bmweapondefs.js";
 export const ITEM_ART = {
   // ---- weapons
   "Leash Smart Pistol": [
@@ -164,4 +165,21 @@ export function pixelURL(rows, px = 5) {
 }
 // The picture for a Black Market item by name.
 ITEM_ART["Cybernetic Arm (Second)"] = ITEM_ART["Cybernetic Arm"];
+// Black Market weapons' ammo, and Amp rounds (red chevrons over the rounds).
+const AMMO_ART = {
+  DRT: ["................", "..#.....#.....#.", "..#.....#.....#.", ".###...###...###", ".###...###...###", ".#d#...#d#...#d#", "..#.....#.....#.", "..d.....d.....d.", "..d.....d.....d.", "................"],
+  CEL: ["................", "...dd......dd...", ".######..######.", ".#....#..#....#.", ".#.##.#..#.##.#.", ".#.##.#..#.##.#.", ".#....#..#....#.", ".######..######.", "................"],
+  WHD: [".......##.......", "......####......", ".....######.....", ".....######.....", ".....##dd##.....", ".....######.....", ".....######.....", "....d######d....", "...dd######dd...", "......dddd......"],
+  MRS: ["................", ".#...#...#...#..", "###.###.###.###.", "###.###.###.###.", "###.###.###.###.", ".d...d...d...d..", "d.d.d.d.d.d.d.d.", "................"],
+  bullets: ["................", "..#....#....#...", ".###..###..###..", ".###..###..###..", ".###..###..###..", ".ddd..ddd..ddd..", ".ddd..ddd..ddd..", "................"],
+};
+ITEM_ART["Hydra · Flame"] = ITEM_ART["Hydra · Grenade"] = ITEM_ART["Hydra Pattern Rifle"]; // the Hydra's modes
+const AMP_TOP = ["...R...R...R....", "..R.R.R.R.R.R...", "................"];
+for (const item of BM_SHOP_ITEMS) {
+  if (!item.ammo || ITEM_ART[item.name]) continue;
+  const amp = item.ammo.startsWith("AMP-");
+  const type = amp ? item.ammo.slice(4) : item.ammo;
+  const rows = AMMO_ART[type] || AMMO_ART.bullets;
+  ITEM_ART[item.name] = amp ? [...AMP_TOP, ...rows] : rows;
+}
 export const itemArtURL = (name, px) => (ITEM_ART[name] ? pixelURL(ITEM_ART[name], px) : null);

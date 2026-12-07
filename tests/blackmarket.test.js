@@ -107,7 +107,7 @@ test("An order: pay, the GM sets the drop, told on the play clock, received by o
   const room = cleanBmRoom(null);
   const c = pc("A", 0);
   c.network = { vectorScore: 40 };
-  giveYomi(c, 200);
+  giveYomi(c, 1000); // enough for the priciest listing (Sunrise Launcher, 500)
   bmState(c, room, 0);
   const listing = c.bm.showing[0];
   assert.equal(placeBmOrder(c, room, "not-listed", 1000).ok, false);
@@ -116,7 +116,7 @@ test("An order: pay, the GM sets the drop, told on the play clock, received by o
   const o = r.order;
   assert.equal(o.dealer, listing.dealer);
   assert.equal(o.outcome, "clean");
-  assert.equal(c.yomi, 200 - o.price);
+  assert.equal(c.yomi, 1000 - o.price);
   assert.ok(o.suggest.minutes >= 1 && o.suggest.minutes <= 20 && o.suggest.time && o.suggest.place, "prefilled for the GM");
   assert.equal(scheduleDrop(o, { time: "", place: "x", minutes: 3 }, 2000).ok, false);
   assert.equal(scheduleDrop(o, { time: "11 PM", place: "Locker 17", minutes: 61 }, 2000).ok, false, "1–60 (Late adds 2d20)");
@@ -135,7 +135,7 @@ test("Ghost, Snitch and Fake", () => {
   const run = (outcome) => {
     const c = pc("A", 0);
     c.network = { vectorScore: 40 };
-    giveYomi(c, 200);
+    giveYomi(c, 1000); // enough for the priciest listing (Sunrise Launcher, 500)
     bmState(c, room, 0);
     const o = placeBmOrder(c, room, c.bm.showing[0].id, 0).order;
     o.outcome = outcome;

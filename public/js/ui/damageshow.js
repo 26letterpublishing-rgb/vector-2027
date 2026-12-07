@@ -71,7 +71,7 @@ export function quakeSize(amount) {
 // Pure timing plan for one damage event (exported for tests).
 // event.raw and event.multipliers are optional: without them the show is the
 // original single slam of the final number.
-export function damagePlan({ amount, before, after, critical = false, raw, multipliers, armor = null }, { reduced = false } = {}) {
+export function damagePlan({ amount, before, after, critical = false, raw, multipliers, armor = null, amp = null }, { reduced = false } = {}) {
   amount = Number.isFinite(amount) ? amount : 0;
   const magnitude = fury(amount);                            // 0 .. 7 (capped)
   const marks = [];
@@ -86,16 +86,37 @@ export function damagePlan({ amount, before, after, critical = false, raw, multi
   const steps = [];
   let running = base;
   let at = countMs + 320 * speed;                              // the short pause after the dice total lands
+  // AMPLIFIED (Black Market weapons, Cybernetic Arm): the slams first show the
+  // numbers before the Amp; the Amp comes after them.
+  const amped = amount > 0 && amp?.value > 1 && Number.isFinite(amp.before) ? amp : null;
+  const beforeAmp = amped ? amped.before : amount;
   mults.forEach((m, i) => {
     running *= m.value;
     const last = i === mults.length - 1;
-    const shown = last ? amount : Math.floor(running + 1e-9);
+    const shown = last ? beforeAmp : Math.floor(running + 1e-9);
     steps.push({ ...m, at, shown, last });
     // Each slam gets a little more room than the one before (bigger numbers, bigger quakes).
     at += (560 + Math.min(260, Math.log10(Math.max(1, shown)) * 40)) * speed;
   });
   const lastStep = steps[steps.length - 1];
-  const lead = lastStep ? lastStep.at + (lastStep.shown >= 1e6 ? 900 : lastStep.shown >= 1e5 ? 650 : 420) * speed : 0;
+  let lead = lastStep ? lastStep.at + (lastStep.shown >= 1e6 ? 900 : lastStep.shown >= 1e5 ? 650 : 420) * speed : 0;
+  // "AMPLIFIED ×1.8" slaps down over the number; as it rises and fades, each
+  // ×1-and-up multiplier counts up to its Amped value, one at a time (a
+  // rising blip each), then the number jumps to the final damage.
+  let ampPlan = null;
+  if (amped) {
+    const slamAt = Math.max(lead, countMs + 320 * speed);
+    let t = slamAt + 620 * speed;
+    const ups = [];
+    steps.forEach((st, i) => {
+      if (st.amped == null) return;
+      ups.push({ index: i, from: st.value, to: st.amped, at: t });
+      t += 330 * speed;
+    });
+    const numberAt = t + 120 * speed;
+    ampPlan = { at: slamAt, value: amped.value, name: amped.name || "Amp", ups, numberAt, before: beforeAmp, final: amount, upMs: 260 * speed };
+    lead = numberAt + (amount >= 1e6 ? 900 : amount >= 1e5 ? 650 : 480) * speed;
+  }
 
   const ringAt = lead + 380 * speed;                           // ring starts turning to the target
   // Armor breaks first, one piece at a time (a Shield shatters, a Shell
@@ -113,7 +134,7 @@ export function damagePlan({ amount, before, after, critical = false, raw, multi
   const cosmic = amount >= 1e6;
   const hold = (700 + Math.min(1100, magnitude * 150) + (critical ? 250 : 0) + (down ? 600 : 0) + (cosmic ? 900 : 0)) * speed;
   const end = Math.max(lead + 2000 * speed, marksEnd + hold);
-  return { magnitude, base, steps, countMs, stepCountMs: 260 * speed, lead, marks, ringAt, armorMarks, armorAt, armorInterval, marksAt, interval, marksEnd, down, end };
+  return { magnitude, base, steps, amp: ampPlan, countMs, stepCountMs: 260 * speed, lead, marks, ringAt, armorMarks, armorAt, armorInterval, marksAt, interval, marksEnd, down, end };
 }
 
 // Font size in px: grows with the order of magnitude, capped to fit the width.
@@ -322,6 +343,45 @@ export class DamageShow {
     this.quake(step.shown);
   }
 
+  // AMPLIFIED ×(Amp) slaps down big over the number, then rises and fades
+  // while the multipliers count up (weapon Amp, Amp rounds and a Cybernetic
+  // Arm make one combined value).
+  ampSlam(ap) {
+    if (!this.stageEl) return;
+    const el = document.createElement("div");
+    el.className = "dmg-amp";
+    const fade = Math.max(700, (ap.numberAt - ap.at) + 200);
+    el.style.setProperty("--amp-ms", `${fade.toFixed(0)}ms`);
+    el.innerHTML = `AMPLIFIED <b>×${fmtMult(ap.value)}</b>`;
+    el.title = ap.name;
+    this.stageEl.appendChild(el);
+    this.stageEl.classList.add("amped");
+    const flash = this.back.querySelector(".dmg-flash");
+    if (flash) { flash.classList.remove("again"); void flash.offsetWidth; flash.classList.add("again", "amp"); }
+    this.sparks(sparkCount(ap.before, this.show.reduced, 12, 9), false, true);
+    this.quake(Math.max(ap.before, ap.final));
+  }
+  // One multiplier chip counting up to its Amped value (k: 0 → 1).
+  ampChip(up, k) {
+    const chip = this.layer.querySelector(".dmg-mults")?.children[up.index];
+    if (!chip) return;
+    const b = chip.querySelector("b");
+    const v = up.from + (up.to - up.from) * (1 - Math.pow(1 - k, 2));
+    if (b) b.textContent = `×${fmtMult(k >= 1 ? up.to : v)}`;
+    if (!chip.classList.contains("amped")) chip.classList.add("amped");
+    if (k >= 1) up.shownDone = true;
+  }
+  // The number lands on the final, Amped damage.
+  ampLand(ap) {
+    this.setValue(ap.final);
+    this.stageEl?.classList.remove("pump");
+    void this.stageEl?.offsetWidth;
+    this.stageEl?.classList.add("pump");
+    if (ap.final >= 1e5) this.shockwave(ap.final >= 1e6 ? 3 : 1);
+    this.sparks(sparkCount(ap.final, this.show.reduced, 10, 9), false, true);
+    this.quake(ap.final);
+  }
+
   // Shrink and move the number so it doesn't cover the ring: above the ring
   // if there's room up there, otherwise just below it.
   clearRing() {
@@ -399,6 +459,13 @@ export class DamageShow {
     let done = 0;
     while (done < plan.steps.length && t >= plan.steps[done].at) done += 1;
     while (s.slammed < done) { this.slam(plan.steps[s.slammed]); s.slammed += 1; }
+    // AMPLIFIED: the slam, each multiplier counting up to its Amped value, then the number.
+    const ap = plan.amp;
+    if (ap) {
+      if (!s.ampSlammed && t >= ap.at) { s.ampSlammed = true; this.ampSlam(ap); }
+      for (const up of ap.ups) { const k = (t - up.at) / ap.upMs; if (k >= 0 && !up.shownDone) this.ampChip(up, Math.min(1, k)); }
+      if (!s.ampFinal && t >= ap.numberAt) { s.ampFinal = true; this.ampLand(ap); }
+    }
 
     // The number on screen: the dice total counts up (fast slot-machine roll),
     // then each slam rolls it quickly up to the new value.
@@ -408,6 +475,9 @@ export class DamageShow {
       if (!done) {
         const k = Math.min(1, t / plan.countMs);
         value = plan.base <= STILL_MAX ? plan.base : plan.base * (1 - Math.pow(1 - k, 3));
+      } else if (ap && t >= ap.numberAt) {
+        const k = Math.min(1, (t - ap.numberAt) / plan.stepCountMs);
+        value = ap.final <= STILL_MAX ? ap.final : ap.before + (ap.final - ap.before) * (1 - Math.pow(1 - k, 3));
       } else {
         const step = plan.steps[done - 1];
         const prev = done > 1 ? plan.steps[done - 2].shown : plan.base;
