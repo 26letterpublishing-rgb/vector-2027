@@ -56,6 +56,8 @@ import { answerAsGm } from "./net/gmpresence.js";
 import { LobbyGuest } from "./net/lobby.js";
 import { saveNote, takeHeldMessages, clearAutoFiles } from "./ui/playerui.js";
 import { fightAbilityOptions, useFightAbility } from "./engine/fightabilities.js";
+import { courierLandAll } from "./engine/couriertricks.js"; // Black Courier: Hot Delivery / Care Package
+import { courierEvent } from "./fight/courier.js";
 import { createPlayerPopups, setNoteOwner, showAttributeCard, showNotice, confirmBox, showInsightCard, showExertionCard, showReverenceCard, showAimingCard, showActionUnlockCard, showMilestoneCard, showTutorial, loadNotes, markNotesRead, saveMessage, markMessagesRead } from "./ui/playerui.js";
 import { attributeOptions, skillOption } from "./engine/advancement.js";
 // Parts of the fight screen in their own files (public/js/fight/).
@@ -178,6 +180,7 @@ export function setAtbColor(id, color) {
 export const combat = new Combat({ board, fighters: FIGHTER_IDS.map(buildFighter), rng: secureRandom, freeForAll: ENCOUNTER ? ENCOUNTER.mode === "ffa" : true, carryOver: Boolean(ENCOUNTER) });
 // Once-per-fight Class Abilities (a phone's copy sends them to the GM instead).
 combat.useFightAbility = (unitId, id, opts = {}) => useFightAbility(combat, unitId, id, opts);
+combat.on((event) => courierEvent(event)); // Hot Delivery / Care Package drops (fight/courier.js)
 // Testing aid: on this computer only, duel.html?debug exposes the fight to the browser console.
 if (["localhost", "127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).has("debug")) window.vectorDebug = { combat };
 
@@ -287,6 +290,7 @@ function closeGmMenu() {
 // spent in the fight is written back to the party roster on this computer.
 function returnToLobby() {
   if (combat.state.status === "running" && !combat.state.victory && !confirm("Leave this fight and go back to the lobby? Everyone returns with you.")) return;
+  try { courierLandAll(combat); } catch { /* Hot Delivery drops still in the air land now (fight/courier.js writes the roster) */ }
   try {
     const key = `vector.roster.${ENCOUNTER.code}`;
     const roster = JSON.parse(localStorage.getItem(key) || "{}");
@@ -378,6 +382,8 @@ function fightPrime(playerId, message) {
 const gunSound = (w) => (!w ? "pistol" : w.type === "Shotgun" ? "shotgun" : w.type === "Sniper Rifle" ? "sniper" : w.type === "SMG" ? "smg" : ["Rifle", "Hunting Rifle", "Heavy"].includes(w.type) ? "rifle" : "pistol");
 // In an encounter the room's Cart Mart stock (weapon lottery) rides along.
 const roomStock = () => (ENCOUNTER?.code ? readStock(localStorage, ENCOUNTER.code) : null);
+// Hot Delivery / Care Package (engine/couriertricks.js) sell what this room's Cart Mart sells.
+if (roomStock()) combat.shopStock = new Set(shopView(roomStock()).shopStock);
 export const playerViewOf = (c) => ({ ...c, network: playerNetworkView(c.network), ...(roomStock() ? shopView(roomStock()) : {}) });
 function fightBuy(playerId, cart) {
   const roster = readRoster();

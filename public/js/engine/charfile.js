@@ -13,7 +13,7 @@ import { cleanBackstory } from "./backstory.js";
 import { raceName, cleanBirthday, darkTint, upgradeClassName, upgradeSkills, upgradeSkillName } from "./creation.js";
 import { ARMOR_SLOTS } from "./armor.js";
 import { abilityInfo } from "./abilities.js";
-import { CARRY_SLOTS, slotFits, RENAMED_ITEMS } from "./shop.js";
+import { CARRY_SLOTS, carryFits, RENAMED_ITEMS } from "./shop.js";
 import { cleanDrones, cleanDroneAwards } from "./drones.js"; // Drone Shepherd
 import { NETWORK_STATS, newNetwork, cleanProfile, clampScore, clampRating, clampCredit } from "./network.js";
 // (Vector Score files from before 2026-12-01 counted down; they're turned around on load.)
@@ -177,7 +177,7 @@ export function cleanCharacter(raw) {
   }
   for (const slot of CARRY_SLOTS) {
     const uid = raw.worn?.[slot];
-    if (items.some((it) => it.uid && it.uid === uid && it.slot === slotFits(slot)) && !Object.values(worn).includes(uid)) worn[slot] = uid;
+    if (items.some((it) => it.uid && it.uid === uid && carryFits(slot, it)) && !Object.values(worn).includes(uid)) worn[slot] = uid;
   }
   if (items.some((it) => it.slot === "mech" && it.uid === raw.worn?.mech)) worn.mech = raw.worn.mech; // the Mech they pilot
   if (Object.keys(worn).length) c.worn = worn;

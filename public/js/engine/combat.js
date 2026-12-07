@@ -32,6 +32,7 @@ import { DOOR_SECONDS, hasWalls, crossings, addWall, removeWall, cutOpening, add
 import { armorTrack, hitArmor, ARMOR_SLOTS } from "./armor.js";
 import { wornArmor, holsteredGuns, ammoItem, wearItem, autoHolster, wornMech, loadMechRockets, grenadesOf, useGrenade, repairKit } from "./shop.js";
 import { droneMethods, isDroneAction } from "./drones.js"; // Drone Shepherd (engine/drones.js)
+import * as Courier from "./couriertricks.js"; // Black Courier: Hot Delivery drops, Smuggler's Pockets
 // Black Market weapons: their fight rules. Every hook below says "Black Market weapons".
 import * as BM from "./bmweapons.js";
 import * as SH from "./huntercombat.js"; // Signal Hunter fight Abilities (engine/huntercombat.js)
@@ -206,7 +207,8 @@ export class Combat {
     const out = [];
     for (const [holster, item] of Object.entries(holsteredGuns(unit.character))) {
       // Attachments (Silencer, Scope, Extended Mag, Tripod) change the gun's stats.
-      const w = withAttachments(WEAPONS[item.weapon], FT.jamAttachments(this, unit, item.attachments)); // Signal Jam: no Scope
+      // Smuggler's Pockets (engine/couriertricks.js): drawn from a hidden pocket in half the time. Signal Jam: no Scope.
+      const w = Courier.pocketWeapon(withAttachments(WEAPONS[item.weapon], FT.jamAttachments(this, unit, item.attachments)), holster);
       const drawn = (unit.hands || []).includes(item.uid);
       out.push({ uid: item.uid, holster, item, weapon: w, drawn, mag: item.mag || 0 });
       // An underbarrel launcher (Two-Way Grenade Rifle): its own magazine (mag2).
@@ -1066,6 +1068,7 @@ export class Combat {
     }
     this.resetMechs();
     this.dronesReset(); // Drone Shepherd (engine/drones.js)
+    Courier.courierReset(this); // Black Courier (engine/couriertricks.js): Hot Delivery drops in the air are paid back
     this.log("Combat reset (HP, Exertion and ammo back to how the fight began). GM: drag fighters to new hexes if you like, then Begin Combat.", { kind: "system" });
     this.emit({ type: "reset" });
   }
@@ -1104,6 +1107,7 @@ export class Combat {
       this.tickMechs(); // background reloads that finish now
       this.tickFire(); // people On Fire burn
       this.tickDrones(); // Drone Shepherd (engine/drones.js): Offense shots
+      Courier.courierTick(this); // Black Courier (engine/couriertricks.js): Hot Delivery drops land
       BM.bmTick(this); // Black Market weapons: locks, beams, mines, nanites
       FT.tickTricks(this); // Ghost Eyes: Unobserved
       const due = this.dueUnits(skipId);
@@ -1115,7 +1119,7 @@ export class Combat {
   }
 
   nextEventDelay(skipId) {
-    let best = Math.min(this.nextRocketDelay(), this.nextMechDelay(), this.nextFireDelay(), this.nextDroneDelay() /* Drone Shepherd */, BM.bmNextDelay(this), this.state.freeze ? Math.max(0, this.state.freeze.until - this.state.time) : Infinity);
+    let best = Math.min(this.nextRocketDelay(), this.nextMechDelay(), this.nextFireDelay(), this.nextDroneDelay() /* Drone Shepherd */, Courier.courierNextDelay(this) /* Hot Delivery */, BM.bmNextDelay(this), this.state.freeze ? Math.max(0, this.state.freeze.until - this.state.time) : Infinity);
     for (const unit of this.activeUnits(skipId)) {
       const frozen = this.staggerLeft(unit); // a Staggered stopwatch waits first
       if (unit.phase === "decision") {

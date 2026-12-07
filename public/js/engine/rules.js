@@ -256,7 +256,7 @@ export function rollingDice(character, attr) {
 }
 
 // A gun's own draw and reload times (Quickdraw, faster reloads).
-export const drawSecondsOf = (weapon, character = null) => Math.max(0.1, Math.round((GUN_RULES.drawSeconds * (weapon?.drawFactor ?? 1) - (owns(character, "quick-hands") ? MINI_RULES.quickHands : 0)) * 100) / 100); // Quick Hands (mini Ability): 0.25 s faster
+export const drawSecondsOf = (weapon, character = null) => Math.max(0.1, Math.round((GUN_RULES.drawSeconds * (weapon?.drawFactor ?? 1) - (owns(character, "quick-hands") ? MINI_RULES.quickHands : 0)) * (weapon?.drawHalf ? 0.5 : 1) * 100) / 100); // Quick Hands (mini Ability): 0.25 s faster; drawHalf: Smuggler's Pockets (engine/couriertricks.js)
 // Revolvers load one round at a time (Jason's design notes): with `rounds`
 // given, only those rounds' share of the full reload (at least one round).
 export const reloadSecondsOf = (weapon, rounds = null) => {

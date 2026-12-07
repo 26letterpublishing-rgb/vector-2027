@@ -15,6 +15,8 @@ import { useRule, usable, useTargets, useItem, COUPON_DISCOUNT } from "../engine
 import { MANDELA, mandelaPool, mandelaSwap } from "../engine/mandela.js";
 import { COURIER, canFence, canExchange, fenceValue, fenceItem, exchange } from "../engine/courier.js";
 import { checkTotal } from "../engine/dice.js";
+import { POCKET_SLOTS, pocketFits } from "../engine/shop.js";
+import { hasPockets } from "../engine/couriertricks.js"; // Smuggler's Pockets
 import { isCybernetic, installedCybernetics } from "../engine/cybernetics.js";
 import { skillForRolls, corePenalty } from "../engine/rules.js";
 import { resultKind } from "../ui/resulttext.js";
@@ -273,8 +275,10 @@ export function equipmentHTML(c) {
     return `<div class="equip-slot ${i ? "on" : ""}"><span class="equip-slot-name">${HOLSTER_NAMES[slot]}</span>
       ${i ? `${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${magText(i)}${inUse(i.uid) ? " · in hand" : ""}</small>${attHTML(i)}</span>
         ${unlocked && !inUse(i.uid) ? `<button type="button" class="chip-btn" data-unwear="${slot}">Take out</button>` : ""}${repairBtn(i)}`
-        : `<span class="equip-empty">${slot === "back" ? "empty strap" : slot === "sheath" ? "empty sheath" : slot === "bag" ? "no bag" : "empty holster"}</span>`}</div>`;
+        : `<span class="equip-empty">${slot === "back" ? "empty strap" : slot === "sheath" ? "empty sheath" : slot === "bag" ? "no bag" : POCKET_SLOTS.includes(slot) ? "empty pocket" : "empty holster"}</span>`}</div>`;
   };
+  // Smuggler's Pockets (Black Courier): a free hidden pocket for a pistol or blade (only the owner sees them).
+  const pocketFor = (i) => (hasPockets(view) && pocketFits(i) ? POCKET_SLOTS.find((s) => !holstered[s]) : null);
   // Where a weapon would go: a free hip for pistols, the back strap for long
   // guns, the sheath for the katana.
   const freeSlotFor = (i) => CARRY_SLOTS.find((s) => slotFits(s) === i.slot && !holstered[s]);
@@ -294,7 +298,7 @@ export function equipmentHTML(c) {
   };
   const spareRow = (i) => CARRY_WORD[i.slot]
     ? `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${{ holster: "Hip holster", back: "Back strap", sheath: "Sheath", bag: "Bag" }[i.slot]} · ${magText(i)}</small>${attHTML(i)}</span>
-      ${unlocked && freeSlotFor(i) ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${freeSlotFor(i)}">${CARRY_WORD[i.slot]}</button>` : ""}${repairBtn(i)}${mandelaBtn(i)}${sellButtons(i)}</div>`
+      ${unlocked && freeSlotFor(i) ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${freeSlotFor(i)}">${CARRY_WORD[i.slot]}</button>` : ""}${unlocked && pocketFor(i) ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${pocketFor(i)}" title="Smuggler's Pockets">Hide</button>` : ""}${repairBtn(i)}${mandelaBtn(i)}${sellButtons(i)}</div>`
     : `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${i.mech ? mechText(i) : SLOT_NAMES[i.slot]}</small>${i.mech ? "" : `<span class="cm-pts">${armorChipsHTML(i.points, { broken: true })}</span>`}</span>
     ${unlocked ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${i.slot}">${i.mech ? "Pilot" : "Wear"}</button>` : ""}${repairBtn(i)}${mandelaBtn(i)}${sellButtons(i)}</div>`;
   // Mech (Jason, 2026-11-29): the one you wear is the one you start a fight in.
@@ -328,9 +332,10 @@ export function equipmentHTML(c) {
       // A carry slot shows only once something could go in it (Jason,
       // 2026-11-29): something's in it, or a weapon you own fits it.
       const fits = new Set(items.filter((i) => i.uid && i.weapon && !i.thrown).map((i) => i.slot));
-      const shown = CARRY_SLOTS.filter((s) => holstered[s] || fits.has(slotFits(s)));
+      const shown = CARRY_SLOTS.filter((s) => !POCKET_SLOTS.includes(s) && (holstered[s] || fits.has(slotFits(s))));
       return shown.length ? `<div class="equip-head">Holsters</div><div class="equip-slots">${shown.map(holsterRow).join("")}</div>` : "";
     })()}
+    ${hasPockets(view) ? `<div class="equip-head">Hidden pockets</div><div class="equip-slots">${POCKET_SLOTS.map(holsterRow).join("")}</div><small class="fine">Smuggler's Pockets: one pistol or blade each. No search finds them, and drawing from one takes half the time.</small>` : ""}
     ${(() => {
       // Cybernetics (2026-12-06): installed for good; the Black Market picture and what it does.
       const list = installedCybernetics(view);
@@ -586,12 +591,12 @@ export async function useItemFor(index) {
   itemUsed({ name: result.item.name, text: result.text, counterfeit: result.counterfeit });
 }
 // The GM's computer answered a use.
-export function itemUsed({ name, text, counterfeit }) {
+export function itemUsed({ name, text, counterfeit, title }) {
   refreshEquipment();
   app.sig = "";
   if (counterfeit) { setTimeout(() => showCounterfeit(name), 250); return; }
   sound.blip?.(880);
-  setTimeout(() => showNotice(`Used ${name}`, text, "#4ade80"), 250);
+  setTimeout(() => showNotice(title || `Used ${name}`, text, "#4ade80"), 250);
 }
 // Kill Agent Alarm (Jason, 2026-12-06): the GM sets it off. Three pulsing beeps
 // and a red flashing light. (A counterfeit one stays silent.)
