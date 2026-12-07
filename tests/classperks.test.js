@@ -94,3 +94,14 @@ test("Lucky 7's: +2 per 7 on a Skill check; Agent of Chaos: +1 per 20% Vector Sc
   assert.equal(checkBonus(c, []), 8);
   assert.equal(checkBonus(make("Chaos Engineer"), [7]), 0);
 });
+
+test("Repair Kit: worn armor is whole again", async () => {
+  const { repairKit } = await import("../public/js/engine/shop.js");
+  const c = make("Black Courier", ["bc:repair-kit"]);
+  c.items = [{ uid: "a", slot: "chest", points: [{ shape: "shell", threshold: 3, broken: true }] }, { uid: "b", slot: "head", points: [{ shape: "shield", threshold: 2, broken: true }] }];
+  c.worn = { chest: "a" };
+  assert.equal(repairKit(c), 1);
+  assert.equal(c.items[0].points[0].broken, undefined);
+  assert.equal(c.items[1].points[0].broken, true);
+  assert.equal(repairKit(make()), 0);
+});

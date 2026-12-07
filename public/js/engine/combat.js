@@ -29,7 +29,7 @@ import { straightHexes } from "./terrain.js";
 import { segmentsCross } from "./walls.js";
 import { DOOR_SECONDS, hasWalls, crossings, addWall, removeWall, cutOpening, addRoom, nearestWall } from "./walls.js";
 import { armorTrack, hitArmor, ARMOR_SLOTS } from "./armor.js";
-import { wornArmor, holsteredGuns, ammoItem, wearItem, autoHolster, wornMech, loadMechRockets, grenadesOf, useGrenade } from "./shop.js";
+import { wornArmor, holsteredGuns, ammoItem, wearItem, autoHolster, wornMech, loadMechRockets, grenadesOf, useGrenade, repairKit } from "./shop.js";
 
 const EPS = 1e-9;
 const PHASES = ["preparation", "execution", "recovery"];
@@ -844,6 +844,7 @@ export class Combat {
         c.exertion.max = exertionMax(c);
         c.exertion.current = Math.max(0, Math.min(c.exertion.current ?? c.exertion.max, c.exertion.max));
       } else restoreFighter(c);
+      if (repairKit(c)) this.log(`${c.name}'s armor is whole again (Repair Kit).`, { kind: "action", unitId: unit.id });
       // Adrenaline (Ability): +2 Exertion at the start of the fight, up to the maximum.
       if (ownsAbility(c, "adrenaline") && c.exertion.current < c.exertion.max) {
         const before = c.exertion.current;

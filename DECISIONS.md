@@ -4925,3 +4925,5 @@ character's own total Milestones. "The black market is supposed to be OP and yom
 - Reverence (Chaos Engineer): Kismet makes every reroll cost 1 (not counted as the Practice Roll). Luck Snowball: +1
   Reverence (cap 10) for a critical success on a GM check, a critical To-Hit, or a Dodge that critically beats an
   attack*.
+- Checks: Lucky 7's adds +2 per die showing 7 on a GM check with a Skill; Agent of Chaos adds +1 per 20% Vector Score
+  on GM checks outside fights (max +8). Repair Kit mends the armor they wear when the next fight starts*.

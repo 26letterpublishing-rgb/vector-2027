@@ -848,6 +848,18 @@ export function discardItem(character, ref) {
 // too, as new. Returns how many changed.
 // Items renamed after they went on sale: pieces already owned take the new name.
 export const RENAMED_ITEMS = { "brass-knuckles": "Third-Eye Knuckles" };
+// Repair Kit (Black Courier, Jason 2026-12-05): after every fight the armor they wear is whole again
+// (every Shell and Shield). Applied when the next fight starts*. Returns how many points were mended.
+export function repairKit(character) {
+  if (!(character?.abilities || []).some((a) => (a.id || a.name) === "bc:repair-kit")) return 0;
+  const worn = new Set(Object.values(character.worn || {}));
+  let n = 0;
+  for (const item of character.items || []) {
+    if (!worn.has(item.uid) || item.weapon || item.mech || !Array.isArray(item.points)) continue;
+    for (const p of item.points) if (p.broken) { delete p.broken; n += 1; }
+  }
+  return n;
+}
 export function refreshArmorStats(character) {
   let changed = 0;
   const sig = (points) => (points || []).map((p) => `${p.threshold}${p.shape}`).join(" ");
