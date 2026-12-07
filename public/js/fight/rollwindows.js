@@ -11,6 +11,7 @@ import { escapeHtml } from "../ui/history.js";
 import { closePrompt, isPromptOpen, openPrompt, promptKey } from "../ui/rollprompt.js";
 import { PHASE_NAMES } from "./actionwindows.js";
 import { openDroneToHitPrompt, openDroneDamagePrompt } from "./drones.js"; // Drone Shepherd (fight/drones.js)
+import { defenderTricksHTML, bindDefenderTricks, hasDefenderTrick, syncInvertPrompt } from "./dicetricks.js"; // Dice tricks (fight/dicetricks.js)
 import { $, app, board, combat, controls, guest, map, maybeStartRoll, pendingKey, roller } from "../main.js";
 // "keep 2" only once a pool has 3 or more dice: players don't learn it until it matters (Jason, 2026-12-04)
 const keep2 = (dice) => (dice.length >= 3 ? " · keep 2" : "");
@@ -34,13 +35,13 @@ export function openDefensePrompt(p) {
       ["Phase", `${PHASE_NAMES[p.targetPhase] || p.targetPhase}${target.prone ? " · prone (−4 vs Melee)" : ""}`],
     ],
     note: p.profile?.kind === "tackle" ? "Beat the Tackle to stay on your feet. Double it and the tackler falls instead." : "Beat the To-Hit to dodge. Double it and the attacker critically fails.",
-    extraHTML: show ? showstopperSliderHTML(attacker.character) : "",
+    extraHTML: (show ? showstopperSliderHTML(attacker.character) : "") + defenderTricksHTML(p), // Second Guess / Lucky Glitch
     readExtra: show ? readShowstopper : undefined,
     exertion: T.exertion.max > 0 ? { current: T.exertion.current, max: T.exertion.max } : null,
     core: coreInfo(T, "Dodge roll"),
     confirmLabel: "Roll for Me",
     cancelLabel: null,
-    onMount: show ? bindShowstopperSlider : undefined,
+    onMount: (node) => { if (show) bindShowstopperSlider(node); bindDefenderTricks(node, p); },
     onConfirm: ({ option, negateCore, extra }) => { setShow(extra); combat.chooseExertion(option, { negateCore }); app.sig = ""; },
     onPhysical: ({ option, negateCore, extra }) => { setShow(extra); usePhysicalDice(p, "defense-roll"); combat.chooseExertion(option, { negateCore }); app.sig = ""; },
   });
@@ -346,7 +347,7 @@ export function syncPrompts() {
     if (!autoSkip("tohit", combat.unit(p.attackerId).character, {}, () => combat.chooseExertion(0)) && promptKey() !== keyFor("tohit")) openToHitPrompt(p);
   } else if (p?.type === "resolution" && p.step === "defense-exertion" && controls(combat.unit(p.targetId)) && !paused) {
     const showstopper = !guest && combat.hasShowstopper(p) && p.showstopper == null;
-    if (!autoSkip("defense", combat.unit(p.targetId).character, { showstopper }, () => combat.chooseExertion(0)) && promptKey() !== keyFor("defense")) openDefensePrompt(p);
+    if (!autoSkip("defense", combat.unit(p.targetId).character, { showstopper, trick: hasDefenderTrick(p) }, () => combat.chooseExertion(0)) && promptKey() !== keyFor("defense")) openDefensePrompt(p);
   } else if (p?.type === "resolution" && p.step === "damage-confirm" && controls(combat.unit(p.attackerId)) && !paused) {
     if (!autoSkip("damage", combat.unit(p.attackerId).character, { power: !p.blast && Boolean(combat.damagePowerFor(p)) }, () => combat.confirmDamageRoll(0)) && promptKey() !== keyFor("damage")) openDamagePrompt(p);
   } else if (p?.type === "resolution" && ["poise-dodge", "poise-hit", "poise-tackle"].includes(p.step) && controls(combat.unit(p.targetId)) && !paused && combat.unit(p.targetId)?.character?.team === "npc" && !guest) {
@@ -361,5 +362,7 @@ export function syncPrompts() {
     if (promptKey() !== `counter:${p.attackerId}:${p.targetId}:${p.batchId}`) openCounterPrompt(p);
   } else if (p?.type === "resolution" && p.step === "sidestep" && controls(combat.unit(p.targetId)) && !paused) {
     if (promptKey() !== `sidestep:${p.attackerId}:${p.targetId}:${p.batchId}`) openSidestepPrompt(p);
-  } else if (isPromptOpen("tohit") || isPromptOpen("defense") || isPromptOpen("damage") || isPromptOpen("poise") || isPromptOpen("sidestep") || isPromptOpen("counter") || isPromptOpen("showstopper")) closePrompt();
+  } else if (p?.type === "resolution" && p.step === "invert") {
+    syncInvertPrompt(p, paused); // Inverted Outcome (fight/dicetricks.js)
+  } else if (isPromptOpen("invert") || isPromptOpen("tohit") || isPromptOpen("defense") || isPromptOpen("damage") || isPromptOpen("poise") || isPromptOpen("sidestep") || isPromptOpen("counter") || isPromptOpen("showstopper")) closePrompt();
 }

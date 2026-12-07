@@ -20,8 +20,10 @@ export function setAutoRoll(on) {
 // "defense" | "damage"; roller: the character rolling.)
 //   showstopper: the GM's slider would be in the window
 //   power: a damage power-up Ability that Exertion can feed
-export function rollWindowHasChoice(window, roller, { showstopper = false, power = false } = {}) {
+//   trick: a dice trick to offer in it (Second Guess / Lucky Glitch in the Dodge window)
+export function rollWindowHasChoice(window, roller, { showstopper = false, power = false, trick = false } = {}) {
   const exertion = Math.max(0, roller?.exertion?.current || 0);
+  if (trick) return true;
   if (window === "damage") return Boolean(power) && exertion > 0;
   if (window === "defense" && showstopper) return true;
   return exertion > 0;

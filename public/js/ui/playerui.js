@@ -20,6 +20,8 @@ import { flipCoin } from "./coinflip.js";
 import { escapeHtml } from "./history.js";
 import { openPrompt, openPhysicalDice, openManualTotal } from "./rollprompt.js";
 import { showRollConfirm, REROLL_COST } from "./rollconfirm.js";
+import { checkTrickOptions, markTrick, maxFaces, invertTotal, WEIGHTED_DICE, PROBABILITY_BEND, LUCKY_GLITCH, INVERTED_OUTCOME, INVERT_COST } from "../engine/dicetricks.js"; // Dice tricks
+import { pickDieFace, listenForTrickOffers, styleTricks } from "./dicetricks.js";
 
 export function openModal(html, { onClose } = {}) {
   const layer = document.createElement("div");
@@ -665,9 +667,12 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     let revealed = false; // the roll reveal already showed SUCCESS!/FAILURE
     const fuses = hasAbility(c, "fusion", check.attr);
     const peek = (results) => addThrow(JSON.parse(JSON.stringify(run)), c, results).values;
+    // Dice tricks used on this check (engine/dicetricks.js); the GM's computer counts them.
+    const tricksUsed = [];
+    let inverted = false;
     const submit = () => {
-      lobby.sendCheckResult(check.id, run.values, run.throws.map((t) => t.results));
-      const t = total(run.values);
+      lobby.sendCheckResult(check.id, run.values, run.throws.map((t) => t.results), null, { tricks: tricksUsed, invert: inverted });
+      const t = inverted ? invertTotal(total(run.values), check.dc) ?? total(run.values) : total(run.values);
       const verdict = verdictText(t, check.dc) || "Sent to the GM";
       // Insight (Black Market): no result card; the roll reveal said it (Jason, 2026-12-06).
       if (check.quiet) { if (!revealed) flashResult(t, check.dc); return; }
@@ -713,12 +718,36 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
             });
             revealed = true;
           }
-          if (!canReroll()) { r.stop(); take(results, rollForMe); return; }
-          showRollConfirm({
+          // Dice tricks (engine/dicetricks.js): Weighted Dice (first throw), Probability Bend, Lucky Glitch,
+          // Inverted Outcome (the final result is a critical).
+          const me = getCharacter();
+          const tSession = me?.bmRoom?.session ?? null;
+          const tricks = checkTrickOptions(me, { first: !run.throws.length, final: !after.pending, kind: after.pending ? null : resultKind(total(after.values), check.dc), session: tSession });
+          if (!canReroll() && !tricks.length) { r.stop(); take(results, rollForMe); return; }
+          const confirmRow = () => showRollConfirm({
             host: $("diceRollActions"), total: total(peek(results)), label: title, reverence: reverenceOf(getCharacter()), cost: cost(), kismet: kismet(),
             onConfirm: () => { r.stop(); take(results, rollForMe); },
             onReroll: () => { spend(); rollForMe(); },
+            tricks,
+            onTrick: async (id) => {
+              const use = () => { markTrick(me, id, tSession); tricksUsed.push(id); };
+              if (id === LUCKY_GLITCH) { use(); rollForMe(); return; }
+              if (id === WEIGHTED_DICE) { use(); r.stop(); take(maxFaces(run.pending.sides), rollForMe); return; }
+              if (id === PROBABILITY_BEND) {
+                const pick = await pickDieFace({ host: $("diceRollActions"), sides: run.pending.sides, results });
+                if (!pick) { confirmRow(); return; }
+                use();
+                const bent = [...results];
+                bent[pick.die] = pick.face;
+                r.stop();
+                take(bent, rollForMe);
+                return;
+              }
+              if (id === INVERTED_OUTCOME) { markTrick(me, id, tSession); me.reverence = (me.reverence || 0) - INVERT_COST; inverted = true; r.stop(); take(results, rollForMe); }
+            },
           });
+          styleTricks();
+          confirmRow();
         },
       });
     };
@@ -793,6 +822,9 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     sound.raiseChime();
     showNotice(`The GM gave you ${what}`, extra || text || "", "#ffcf42", getCharacter()?.name || "");
   }
+
+  // Inverted Outcome on another player's critical check (the GM's computer offers it; engine/dicetricks.js).
+  if (lobby?.invertCheck) listenForTrickOffers({ confirmBox, showNotice, invertCheck: (id) => lobby.invertCheck(id) });
 
   return {
     // Let any unlock celebration or GM notice be dismissed first.

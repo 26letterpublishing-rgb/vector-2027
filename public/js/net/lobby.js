@@ -37,6 +37,7 @@ import { skillFamily } from "../engine/creation.js";
 import { REST_RULES, canRest, restText, applyRest, restSummary } from "../engine/rest.js";
 import { ghostIntel, hasGhostEyes } from "../engine/hallucinations.js"; // Ghost Eyes hallucinations (2026-12-06)
 import { READ_RECEIPTS, LEAKED_SCRIPT, shUses, startReadReceipts, readReceiptsActive, hackedThreads, canLeakScript, useLeakScript, scriptPatch, leakReadable } from "../engine/signalhunter.js"; // Signal Hunter hacks (2026-12-07)
+import { hostCheckTricks, offerInverts, invertCheck } from "../engine/dicetricks.js"; // Dice tricks (2026-12-07)
 import { awardDrone, repairDrones } from "../engine/drones.js"; // Drone Shepherd
 
 // Requests a player can send to the GM's inbox (approve / deny). Each action:
@@ -1069,6 +1070,7 @@ export class LobbyHost {
     }
     if (message.type === "net") return this.netFromPlayer(playerId, message);
     if (message.type === "superior-reverence") return this.superiorReverence(playerId);
+    if (message.type === "dt-invert") return invertCheck(this, playerId, { checkId: String(message.checkId || "") }); // Inverted Outcome on another player's check
     if (message.type === "sh-read-receipts") return this.readReceipts(playerId);
     if (message.type === "sh-leak") return this.leakScript(playerId);
     // Ghost Eyes (2026-12-06): a quiet line after each hallucination, already read.
@@ -1294,7 +1296,7 @@ export class LobbyHost {
     return list.length;
   }
 
-  checkResult(playerId, { id, results, throws, total, coin }) {
+  checkResult(playerId, { id, results, throws, total, coin, tricks, invert }) {
     const entry = this.checks?.find((c) => c.id === id && c.playerId === playerId && c.status === "waiting");
     const character = this.characters[playerId];
     if (!entry || !character) return;
@@ -1327,12 +1329,19 @@ export class LobbyHost {
     else if (Array.isArray(results) && results.length && results.every((v) => Number.isInteger(v) && v >= 1 && v <= 100)) entry.unchecked = true;
     else return;
     const check = checkTotal({ results, skill: entry.skill ? skillForRolls(character, entry.skill) : 0, corePenalty: corePenalty(character), modifier: entry.unchecked ? 0 : checkBonus(character, results, { skill: Boolean(entry.skill) }) });
-    Object.assign(entry, { status: "done", results, total: check.total, ...checkVerdict(check.total, entry.dc), doneAt: Date.now() });
+    // Dice tricks (engine/dicetricks.js): count Weighted Dice / Probability Bend / Lucky Glitch; Inverted Outcome flips a critical.
+    const dt = tricks?.length || invert ? hostCheckTricks(character, entry, { tricks, invert, throws }, check.total, this.bmRoom.session) : null;
+    if (dt?.unchecked) entry.unchecked = true;
+    if (dt?.notes.length) entry.text = `${entry.text ? `${entry.text} ` : ""}(${dt.notes.join(", ")})`;
+    const final = dt ? dt.total : check.total;
+    Object.assign(entry, { status: "done", results, total: final, ...checkVerdict(final, entry.dc), doneAt: Date.now() });
+    if (dt) { this.save(); this.broadcast(); } // the player's uses (and Reverence) on their sheet
     this.afterCheck(playerId, entry, character);
   }
 
   // A check is in: the self-check's inbox note, a Keyword's reward.
   afterCheck(playerId, entry, character) {
+    offerInverts(this, playerId, entry); // Inverted Outcome (Chaos Engineer): other players may turn a critical round
     // Insight on a Black Market dealer: it moves their cheat chance; the GM's inbox notes it (Jason, 2026-12-06).
     if (entry.insight) {
       const v = checkVerdict(entry.total, entry.dc);
@@ -1519,6 +1528,8 @@ export class LobbyGuest {
       if (msg.type === "sh-state") this.signal = msg;
       if (typeof dispatchEvent === "function" && typeof CustomEvent === "function") dispatchEvent(new CustomEvent("vector:signal", { detail: msg }));
     }
+    // Dice tricks (2026-12-07): ui/dicetricks.js listens for "vector:dicetricks" (Inverted Outcome offers and notes).
+    else if (msg.type === "dt-offer" || msg.type === "dt-note") { if (typeof dispatchEvent === "function" && typeof CustomEvent === "function") dispatchEvent(new CustomEvent("vector:dicetricks", { detail: msg })); }
     else if (msg.type === "clear-auto") this.handlers.onClearAuto?.();
     else if (msg.type === "purchased") this.handlers.onPurchased?.(msg);
     else if (msg.type === "milestone-done") this.handlers.onMilestoneDone?.(msg);
@@ -1629,6 +1640,8 @@ export class LobbyGuest {
 
   // Signal Hunter (2026-12-07): Read Receipts / Leaked Script; the GM's computer checks the session's use.
   readReceipts() { return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "sh-read-receipts" } }); }
+  // Inverted Outcome (Chaos Engineer) on another player's critical check.
+  invertCheck(checkId) { return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "dt-invert", checkId } }).catch(() => {}); }
   leakScript() { return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "sh-leak" } }); }
 
   messageGm(text) {
@@ -1651,7 +1664,7 @@ export class LobbyGuest {
 
   // total: a result the player worked out by hand (physical dice).
   sendCheckResult(id, results, throws = null, total = null, extra = {}) {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "check-result", id, results, throws, ...(total != null ? { total } : {}), ...(extra?.coin ? { coin: extra.coin } : {}) } })
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "check-result", id, results, throws, ...(total != null ? { total } : {}), ...(extra?.coin ? { coin: extra.coin } : {}), ...(extra?.tricks?.length ? { tricks: extra.tricks } : {}), ...(extra?.invert ? { invert: true } : {}) } })
       .catch((error) => this.handlers.onError?.(error.message));
   }
 }
