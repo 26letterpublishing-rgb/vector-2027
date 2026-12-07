@@ -210,3 +210,24 @@ test("Fight Abilities: Wildcard, Mandela Teleport, Change of Plans, once per fig
   assert.deepEqual(combat.hexOf(john), b);
   assert.deepEqual(combat.hexOf(combat.unit("op")), a);
 });
+
+test("Special Delivery: 8d10 × INT on a hex up to 10 away, half next to it, once per fight", async () => {
+  const { Combat } = await import("../public/js/engine/combat.js");
+  const { makeDuelFighter } = await import("../public/js/engine/rules.js");
+  const { createBoard } = await import("../public/js/engine/hexgrid.js");
+  const { useFightAbility, fightAbilityOptions } = await import("../public/js/engine/fightabilities.js");
+  const board = createBoard({ cols: 20, rows: 6 });
+  const fighters = ["john", "op", "far"].map((id, i) => makeDuelFighter({ id, name: id, team: i ? "npc" : "pc", rating: 4 }));
+  fighters[0].abilities = [{ id: "bc:special-delivery", name: "Special Delivery" }];
+  const combat = new Combat({ board, fighters, rng: () => 0.95, freeForAll: true });
+  combat.place("john", { col: 1, row: 1 });
+  combat.place("op", { col: 5, row: 2 });
+  combat.place("far", { col: 18, row: 2 });
+  combat.begin();
+  const opt = fightAbilityOptions(combat, "john").find((a) => a.id === "bc:special-delivery");
+  assert.deepEqual(opt.targets.map((t) => t.id), ["op"], "only within 10 hexes");
+  const before = JSON.stringify(combat.unit("op").character.hp);
+  assert.equal(useFightAbility(combat, "john", "bc:special-delivery", { targetId: "op" }).ok, true);
+  assert.notEqual(JSON.stringify(combat.unit("op").character.hp), before);
+  assert.equal(useFightAbility(combat, "john", "bc:special-delivery", { targetId: "op" }).ok, false);
+});

@@ -4946,3 +4946,5 @@ character's own total Milestones. "The black market is supposed to be OP and yom
   turn: Wildcard (Decision meter to 90% while it fills), Change of Plans (during Preparation: back to a full Decision
   meter, choose again), Mandela Teleport (pick anyone; you swap hexes; moves in progress stop), Bulk Order (every
   ally's guns fully reloaded; no ammo used)*.
+- Special Delivery: a once-per-fight button; you pick a character within 10 hexes and the package lands on their
+  hex*. 8d10 × INT there, half 1 hex away (you too, if you're close), no Dodge, no push.
