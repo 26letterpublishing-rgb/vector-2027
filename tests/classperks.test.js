@@ -82,3 +82,15 @@ test("Kismet: rerolls cost 1; Luck Snowball: +1 Reverence on a critical (capped)
   assert.equal(luckSnowball(c), false);
   assert.equal(luckSnowball(make("Chaos Engineer")), false);
 });
+
+test("Lucky 7's: +2 per 7 on a Skill check; Agent of Chaos: +1 per 20% Vector Score outside fights (max 8)", async () => {
+  const { checkBonus } = await import("../public/js/engine/abilities.js");
+  const c = make("Chaos Engineer", ["ce:lucky-sevens", "ce:agent-of-chaos"]);
+  c.network = { vectorScore: 75 };
+  assert.equal(checkBonus(c, [7, 7, 3]), 4 + 3);
+  assert.equal(checkBonus(c, [7], { skill: false }), 3);
+  assert.equal(checkBonus(c, [7], { inFight: true }), 2);
+  c.network.vectorScore = 500;
+  assert.equal(checkBonus(c, []), 8);
+  assert.equal(checkBonus(make("Chaos Engineer"), [7]), 0);
+});

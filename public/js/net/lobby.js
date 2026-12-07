@@ -12,7 +12,7 @@
 //                { type: "gift", kind, amount, text } the GM gave you something
 //                { type: "message", text }           a message from the GM
 import { raceName, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName, colorOwner } from "../engine/creation.js";
-import { luckSnowball, drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility, rerollOptions, wellRoundedXp } from "../engine/abilities.js";
+import { luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility, rerollOptions, wellRoundedXp } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS, CONFIG } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, skillForRolls, corePenalty, restoreFighter, rollingDice, exertionMax } from "../engine/rules.js";
@@ -1207,7 +1207,7 @@ export class LobbyHost {
     if (run) results = run.values;
     else if (Array.isArray(results) && results.length && results.every((v) => Number.isInteger(v) && v >= 1 && v <= 100)) entry.unchecked = true;
     else return;
-    const check = checkTotal({ results, skill: entry.skill ? skillForRolls(character, entry.skill) : 0, corePenalty: corePenalty(character) });
+    const check = checkTotal({ results, skill: entry.skill ? skillForRolls(character, entry.skill) : 0, corePenalty: corePenalty(character), modifier: entry.unchecked ? 0 : checkBonus(character, results, { skill: Boolean(entry.skill) }) });
     Object.assign(entry, { status: "done", results, total: check.total, ...checkVerdict(check.total, entry.dc), doneAt: Date.now() });
     this.afterCheck(playerId, entry, character);
   }

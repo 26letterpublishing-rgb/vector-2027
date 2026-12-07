@@ -9,7 +9,7 @@ import { showResultText, resultKind } from "./resulttext.js";
 import { playRollReveal, revealOn } from "./rollreveal.js";
 import { audioPrefs } from "./audioprefs.js";
 import { attributeDice, skillLevel, skillForRolls, gearSkillNames, corePenalty, exertionMax, rollingDice } from "../engine/rules.js";
-import { newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
+import { checkBonus, newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
 import { openVendingMachine } from "./vending.js";
 import { abilityIcon, cardIcon } from "./abilityicons.js";
 import { ATTRIBUTE_COLORS, abilityColor } from "./attrcolors.js";
@@ -645,7 +645,8 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     // The GM sends the exact dice (Mastery! makes them bigger); older GMs don't.
     const pool = Array.isArray(check.pool) && check.pool.length ? check.pool : rollingDice(c, check.attr);
     const skillLv = check.skill ? skillForRolls(c, check.skill) : 0;
-    const total = (values) => checkTotal({ results: values, skill: skillLv, corePenalty: corePenalty(c) }).total;
+    const bonus = (values) => checkBonus(c, values, { skill: Boolean(check.skill), inFight: inFight() }); // Lucky 7's, Agent of Chaos
+    const total = (values) => checkTotal({ results: values, skill: skillLv, corePenalty: corePenalty(c), modifier: bonus(values) }).total;
     const title = `${ATTRIBUTE_NAMES[check.attr]}${check.skill ? ` + ${check.skill}` : ""}`;
     // Keep-two is only mentioned once a pool has 3 or more dice (Jason, 2026-12-04: not until it matters)
     const many = pool.length >= 3;
@@ -694,7 +695,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
           // The roll reveal (Jason, 2026-12-04), on the last throw (not while Dice Explosions! are still coming)
           const after = addThrow(JSON.parse(JSON.stringify(run)), c, results);
           if (reveal && !after.pending) {
-            const ct = checkTotal({ results: after.values, skill: skillLv, corePenalty: corePenalty(c) });
+            const ct = checkTotal({ results: after.values, skill: skillLv, corePenalty: corePenalty(c), modifier: bonus(after.values) });
             await playRollReveal({
               host: $("diceRollShell"), difficulty: check.dc || null, kept: ct.kept,
               skill: check.skill ? { name: check.skill, value: skillLv } : null,

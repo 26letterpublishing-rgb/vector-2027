@@ -532,6 +532,14 @@ export const QUICK_CHANGE_SECONDS = 5;
 export const ADRENALINE_EXERTION = 2;
 
 // Practice Roll: what a check's Reverence reroll costs this character now.
+// Chaos Engineer bonuses on a check (Jason, 2026-12-05): Lucky 7's, +2 for each die showing 7 on a Skill check;
+// Agent of Chaos, outside fights, +1 per 20% of Vector Score (up to +8).
+export function checkBonus(character, results = [], { skill = true, inFight = false } = {}) {
+  let bonus = 0;
+  if (skill && ownsAbility(character, "ce:lucky-sevens")) bonus += 2 * results.filter((v) => v === 7).length;
+  if (!inFight && ownsAbility(character, "ce:agent-of-chaos")) bonus += Math.min(8, Math.floor((Number(character?.network?.vectorScore) || 0) / 20));
+  return bonus;
+}
 // Luck Snowball (Chaos Engineer): every Critical Success gives +1 Reverence (capped like any Reverence). Returns true if it did.
 export const REVERENCE_CAP = 10;
 export function luckSnowball(character) {
