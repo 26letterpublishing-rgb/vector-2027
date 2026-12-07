@@ -5309,3 +5309,16 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
 - *Every hit the player makes: guns, melee, blasts, shockwaves, nanites, shots at drones and Special Delivery.
 - The damage show slams the biggest multiplier down a second time, last, as a cream playing card labelled
   "Joker (Strength)" (or whichever it is); the fight log adds "×N JOKER". tests/joker.test.js.
+
+## 2026-12-07: Hacking Abilities idea (open, nothing designed or built)
+- Jason: "I want a GhostDogs inspired ability to hack traffick lights and security cameras, maybe even mechs and
+  vehicles." Then: "make a note. im not sure how to handle it yet."
+- Already in the game: Chaos Engineer Snow Screen (a building's cameras record static) and Blackout (a block loses
+  power, every traffic light turns green); Ghostwalker Ghost Eyes Blind Spot (cameras, drones and scanners may miss
+  you). Mechs already exist in fights.
+- *Suggested split (not decided): traffic lights and breaking city systems → Chaos Engineer (a precise Blackout);
+  watching through cameras → Signal Hunter (watching and investigating); taking over mechs and vehicles → Drone
+  Shepherd (a hijacked car or mech is a very big drone); Ghostwalker stays hiding, no hacking. One shared look for
+  all of them (the phone hack, the screen glitching as it connects).
+- *The other option: one Class owns all hacking (most likely the Chaos Engineer), which reaches into the other lanes.
+- Waiting on Jason.
