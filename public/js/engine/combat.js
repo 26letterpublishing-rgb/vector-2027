@@ -36,6 +36,7 @@ import * as Courier from "./couriertricks.js"; // Black Courier: Hot Delivery dr
 // Black Market weapons: their fight rules. Every hook below says "Black Market weapons".
 import * as BM from "./bmweapons.js";
 import * as SH from "./huntercombat.js"; // Signal Hunter fight Abilities (engine/huntercombat.js)
+import * as MO from "./mapobjects.js"; // map objects: cars, barrels, furniture, cameras, crates (engine/mapobjects.js)
 import * as FT from "./fighttricks.js"; // Return to Sender, Unobserved, Static Touch, Signal Jam, Wireless Takeover
 import * as DT from "./dicetricks.js"; // Dice tricks: Second Guess, Weighted Dice, Inverted Outcome, Lucky Glitch, Probability Bend
 
@@ -65,13 +66,15 @@ export class Combat {
       // Mechs on the map (see "Mechs" below): GM set pieces (placed: true)
       // and the ones characters wear (made at Begin Combat).
       mechs: [],
+      // Map objects (engine/mapobjects.js): GM set pieces placed in setup.
+      objects: [],
       pending: null,            // what the game is waiting on
       victory: null,            // "pc" | "npc" | "draw"
       log: [],
       seq: 0,
       // Shared with phones in snapshots. heights: "col,row" -> level 1-4.
       // walls: straight lines [{ id, a, b, type: "wall" | "door" | "open" }] (see walls.js).
-      arena: { cols: board.cols, rows: board.rows, heights: (board.heights ||= {}), walls: (board.walls = Array.isArray(board.walls) ? board.walls : []), terrainVersion: 0 },
+      arena: { cols: board.cols, rows: board.rows, heights: (board.heights ||= {}), walls: (board.walls = Array.isArray(board.walls) ? board.walls : []), objectHeights: (board.objectHeights = {}), terrainVersion: 0 },
       openedDoors: {},          // door ids someone has walked through this fight
       commandWindowBonus: 0,    // GM: extra seconds on every PC's Command Window
     };
@@ -117,8 +120,10 @@ export class Combat {
     this.board.rows = rows;
     this.board.heights = {}; // a new arena starts flat, with no walls
     this.board.walls = [];
+    this.board.objectHeights = {};
+    this.state.objects = [];
     this.state.openedDoors = {};
-    this.state.arena = { cols, rows, heights: this.board.heights, walls: this.board.walls, terrainVersion: (this.state.arena?.terrainVersion || 0) + 1 };
+    this.state.arena = { cols, rows, heights: this.board.heights, walls: this.board.walls, objectHeights: this.board.objectHeights, terrainVersion: (this.state.arena?.terrainVersion || 0) + 1 };
     for (const unit of this.state.units) unit.pos = null;
     this.emit({ type: "arena", cols, rows });
     return true;
@@ -140,7 +145,7 @@ export class Combat {
   }
 
   terrainChanged() {
-    this.state.arena = { ...this.state.arena, heights: this.board.heights, walls: this.board.walls, terrainVersion: (this.state.arena.terrainVersion || 0) + 1 };
+    this.state.arena = { ...this.state.arena, heights: this.board.heights, walls: this.board.walls, objectHeights: this.board.objectHeights || {}, terrainVersion: (this.state.arena.terrainVersion || 0) + 1 };
     this.emit({ type: "terrain" });
   }
 
@@ -367,6 +372,128 @@ export class Combat {
     const before = this.state.mechs.length;
     this.state.mechs = this.state.mechs.filter((m) => m.id !== mechId);
     return this.state.mechs.length < before;
+  }
+
+  // ---- Map objects (Jason, 2026-12-07; rules in engine/mapobjects.js) ----
+  // GM, setup only. look: an object type (car, red-barrel, propane-tank, table, chair, camera, crate).
+  placeMapObject(look, hex) {
+    if (this.state.status !== "setup" || !MO.OBJECT_TYPES[look]) return { error: "Not now." };
+    const objects = (this.state.objects ||= []);
+    const r = MO.placeObject(this.board, objects, look, hex, look === "car" ? 30 : 0, `o${++this.state.seq}`);
+    if (!r.error) this.objectsChanged();
+    return r;
+  }
+  // Tap a placed object again: Red Barrel <-> Propane Tank, Table <-> Chair; the rest turn 60°.
+  tapMapObject(id) {
+    const o = this.mapObject(id);
+    if (this.state.status !== "setup" || !o) return false;
+    const other = MO.otherLook(o.type);
+    if (other) o.type = other; else MO.rotateObject(this.board, this.state.objects, o);
+    // A chair turns to face a table next to it*.
+    const table = o.type === "chair" && this.state.objects.find((x) => x.type === "table" && hexDistance(x.hex, o.hex) === 1);
+    if (table) o.dir = headingDegrees(hexCenter(this.board, o.hex), hexCenter(this.board, table.hex));
+    this.objectsChanged();
+    return true;
+  }
+  removeMapObject(id) {
+    if (this.state.status !== "setup") return false;
+    const o = this.mapObject(id);
+    if (!o) return false;
+    MO.removeObject(this.state.objects, o);
+    this.objectsChanged();
+    return true;
+  }
+  clearMapObjects() {
+    if (this.state.status !== "setup" || !(this.state.objects || []).length) return false;
+    this.state.objects = [];
+    this.objectsChanged();
+    return true;
+  }
+  mapObject(id) { return (this.state.objects || []).find((o) => o.id === id) || null; }
+  mapObjectAt(hex) { return MO.objectAt(this.state.objects || [], hex); }
+  // The heights they add go on the board (terrain.js heightOf) and to phones.
+  objectsChanged() {
+    this.board.objectHeights = MO.objectHeightsOf(this.state.objects || []);
+    this.terrainChanged();
+  }
+  // A hit on an object (the GM's Hit button; blasts call it too). Breaking an
+  // explosive's last △ sets it off: at once for a direct hit, CHAIN_DELAY
+  // seconds of fight time later when a blast did it.
+  hitMapObject(id, damage, { byId = null, chained = false, quiet = false } = {}) {
+    const o = this.mapObject(id);
+    if (!o || this.state.status === "setup") return { effect: "none" };
+    const def = MO.OBJECT_TYPES[o.type];
+    const amount = Math.max(0, Math.floor(Number(damage) || 0));
+    const r = MO.hitObject(o, amount);
+    if (r.effect === "none") return r;
+    if (!quiet || r.effect !== "nothing") this.log(r.effect === "nothing" ? `The ${def.name} takes ${amount}: not enough to break its △ (${o.triangles.find((t) => !t.broken)?.threshold}).`
+      : r.effect === "broke" ? `The ${def.name} takes ${amount}: a △ breaks (${r.left} left).`
+      : r.effect === "explode" ? `The ${def.name} takes ${amount}: its last △ breaks!`
+      : `The ${def.name} takes ${amount} and breaks.`, { kind: r.effect === "nothing" ? "miss" : "warn" });
+    if (r.effect === "destroyed") { MO.explodeObject(o); this.emit({ type: "object-broken", objectId: o.id, at: MO.objectCenter(this.board, o) }); this.objectsChanged(); }
+    if (r.effect === "explode") {
+      o.primed = true;
+      (this.state.rockets ||= []).push({ id: ++this.state.seq, object: o.id, hex: { ...o.hex }, attackerId: byId, explodeAt: this.state.time + (chained ? MO.CHAIN_DELAY : 0) });
+      if (chained) this.log(`The ${def.name} goes up in ${MO.CHAIN_DELAY} s!`, { kind: "warn" });
+    }
+    this.emit({ type: "object-hit", objectId: o.id, effect: r.effect, amount });
+    return r;
+  }
+  // The objects a blast centred on `hex` reaches (shares: the blast's falloff).
+  objectsInBlast(hex, shares, exceptId = null) {
+    const out = [];
+    for (const o of this.state.objects || []) {
+      if (o.id === exceptId || o.primed || !MO.breakable(o)) continue;
+      const d = Math.min(...MO.objectHexes(o).map((h) => hexDistance(h, hex)));
+      if (d < shares.length) out.push({ id: o.id, distance: d, share: shares[d] });
+    }
+    return out;
+  }
+  // A blast's damage on the objects it reached: what a fighter in Decision
+  // would take*, ×2 for cars, barrels and propane tanks (Jason, 2026-12-07).
+  blastObjects(list, damageFor, byId) {
+    for (const v of list || []) {
+      const o = this.mapObject(v.id);
+      if (!o || o.primed || !MO.breakable(o)) continue;
+      const taken = MO.OBJECT_TYPES[o.type].blastTaken || 1;
+      this.hitMapObject(o.id, damageFor(v) * taken, { byId, chained: true });
+    }
+  }
+  // An exploding object (a record in state.rockets with object: its id): the
+  // dice roll themselves (nobody's attack)*, full on its hexes, half 1 hex away,
+  // no Dodge, no Attribute; the fighter's phase multiplier applies.
+  objectBlast(r) {
+    const o = this.mapObject(r.object);
+    if (!o || o.destroyed) return false;
+    const def = MO.OBJECT_TYPES[o.type];
+    const roll = MO.rollBlast(o, this.rng);
+    const raw = roll.raw;
+    MO.explodeObject(o);
+    delete o.primed;
+    for (const h of MO.objectHexes(o)) this.breachWalls(h, false);
+    const rule = MO.BLAST_RULES.half;
+    const center = MO.objectCenter(this.board, o);
+    const fighters = this.state.units.filter((u) => !u.defeated && u.pos).map((u) => {
+      const d = Math.min(...MO.objectHexes(o).map((h) => hexDistance(h, this.hexOf(u))));
+      return d < rule.shares.length ? { unit: u, distance: d, share: rule.shares[d] } : null;
+    }).filter(Boolean);
+    const objects = this.objectsInBlast(o.hex, rule.shares, o.id).map((v) => ({ ...v, distance: Math.min(...MO.objectHexes(this.mapObject(v.id)).map((h) => Math.min(...MO.objectHexes(o).map((c) => hexDistance(c, h))))) })).filter((v) => v.distance < rule.shares.length).map((v) => ({ ...v, share: rule.shares[v.distance] }));
+    this.emit({ type: "explosion", attackerId: r.attackerId, at: center, hex: o.hex, reach: 1, object: o.id, dice: roll.results });
+    this.log(`BOOM! The ${def.name} explodes: ${def.blast.dice}d${def.blast.sides} = ${roll.results.join(" + ")} = ${raw}${fighters.length ? `, catching ${fighters.map((v) => v.unit.character.name).join(", ")}` : ""}.`, { kind: "crit" });
+    const pf = { kind: "object-blast", name: def.name, weapon: null, damageDice: roll.results.map(() => roll.sides), damageAttr: null };
+    for (const v of fighters) {
+      const unit = v.unit;
+      if (unit.defeated) continue;
+      const phase = this.effectivePhase(unit);
+      const damage = computeDamage({ raw, strRating: 1, critical: false, targetPhase: phase, blast: v.share });
+      const attacker = this.unit(r.attackerId) || unit;
+      const hit = this.dealDamage(attacker, unit, damage, { results: roll.results, raw, pf, critical: false, targetPhase: phase, label: `the ${def.name} blast, ${v.distance ? "1 hex away" : "same hex"}` });
+      if (!unit.defeated && v.distance > 0) this.pushBack(unit, center, v.distance, attacker);
+      if (!unit.defeated && hit?.reachedHp && ["preparation", "execution"].includes(unit.phase) && !unit.awaitingResolution && !unit.finishedExecution) this.interrupt(unit);
+    }
+    this.blastObjects(objects, (v) => Math.floor(raw * v.share + 1e-9), r.attackerId);
+    this.objectsChanged();
+    return false;
   }
 
   mech(id) { return (this.state.mechs || []).find((m) => m.id === id) || null; }
@@ -1068,6 +1195,9 @@ export class Combat {
       Object.assign(unit, freshCombatFields(), { pos: null, facing: 0 });
     }
     this.resetMechs();
+    // Map objects: whole again, where the GM put them.
+    for (const o of s.objects || []) { for (const t of o.triangles) t.broken = false; delete o.destroyed; delete o.flat; delete o.primed; }
+    if ((s.objects || []).length) this.objectsChanged();
     this.dronesReset(); // Drone Shepherd (engine/drones.js)
     Courier.courierReset(this); // Black Courier (engine/couriertricks.js): Hot Delivery drops in the air are paid back
     this.log("Combat reset (HP, Exertion and ammo back to how the fight began). GM: drag fighters to new hexes if you like, then Begin Combat.", { kind: "system" });
@@ -4591,6 +4721,7 @@ export class Combat {
 
   // The rocket explodes: the shooter rolls the damage once for everyone.
   beginBlast(r, batchId) {
+    if (r.object) return this.objectBlast(r); // a map object going up
     if (r.follow) { const t = this.unit(r.follow); if (t?.pos && !t.defeated) r.hex = { ...this.hexOf(t) }; }
     const g = r.grenade ? GRENADES[r.grenade] : null;
     if (g && r.held) {
@@ -4631,15 +4762,16 @@ export class Combat {
     }
     BM.bmBlast(this, r, rw); // Black Market weapons: the Sunrise's blast hexes burn
     const victims = this.blastVictims(r.hex, weaponById(r.profile.weapon));
+    const objectsHit = this.objectsInBlast(r.hex, g ? g.splash.shares : weaponById(r.profile.weapon)?.splash?.shares || [1]);
     const center = hexCenter(this.board, r.hex);
     this.emit({ type: "explosion", attackerId: r.attackerId, at: center, hex: r.hex, critical: r.critical, reach: g ? g.splash.shares.length - 1 : r.profile.volley ? 1 : Math.max(0, (rw?.splash?.shares?.length || 4) - 1) });
     this.log(`BOOM! The ${g ? (r.bomblet ? "bomblet" : g.name) : "rocket"} explodes${victims.length ? `, catching ${victims.map((v) => v.unit.character.name).join(", ")}` : " (no one in the blast)"}.`, { kind: r.critical ? "crit" : "hit", unitId: r.attackerId });
-    if (!victims.length) return false;
+    if (!victims.length && !objectsHit.length) return false;
     this.state.pending = {
       type: "resolution", attackerId: r.attackerId, targetId: null, batchId, step: "damage-confirm",
       attack: { exertion: 0 }, defense: null, damage: null, targetPhase: null, profile: r.profile, attackStats: r.stats || {},
       outcome: { winner: "attacker", critical: r.critical },
-      blast: { hex: r.hex, victims: victims.map((v) => ({ id: v.unit.id, distance: v.distance, share: v.share })) },
+      blast: { hex: r.hex, victims: victims.map((v) => ({ id: v.unit.id, distance: v.distance, share: v.share })), objects: objectsHit },
     };
     // Showstopper: a rocket has no Dodge window, so the GM gets the step.
     this.state.pending.step = this.afterHitStep(this.state.pending);
@@ -4668,6 +4800,9 @@ export class Combat {
       } else if (!pf.noPush && !unit.defeated && v.distance > 0) this.pushBack(unit, center, v.distance, attacker); // pushed back 1 hex per 25% the damage was reduced
       if (!unit.defeated && r.reachedHp && ["preparation", "execution"].includes(unit.phase) && !unit.awaitingResolution && !unit.finishedExecution) this.interrupt(unit);
     }
+    // Map objects in the blast (no phase: as a fighter in Decision would take it).
+    this.blastObjects(p.blast.objects, (v) => computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: "decision", blast: v.share }).applied, attacker.id);
+    if ((p.blast.objects || []).length) this.objectsChanged();
     this.state.pending = null;
     this.emit({ type: "resolved", attackerId: attacker.id });
     this.startNextPending();

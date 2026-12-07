@@ -1260,3 +1260,16 @@ body.reduced .telemetry { display: none; }
 .ge-try-n { color: #ff3fa4; font-weight: 700; text-align: right; }
 .ge-try-name { line-height: 1.25; }
 .ge-try-name small { display: block; opacity: 0.6; font-size: 11px; }
+
+/* Map objects (2026-12-07; engine/mapobjects.js, ui/mapobjectsview.js). */
+.arena-opt.obj { flex-direction: row; align-items: center; gap: 7px; }
+.arena-opt.obj img { width: 28px; height: 28px; object-fit: contain; image-rendering: pixelated; }
+.arena-opt.obj span { display: flex; flex-direction: column; align-items: flex-start; }
+.obj-layer image { image-rendering: pixelated; pointer-events: none; }
+.obj-layer .obj-shadow { fill: rgba(0, 0, 0, .35); pointer-events: none; }
+.obj-layer .pip { pointer-events: none; }
+.obj-layer .pip rect { fill: #3c9a5d; stroke: #07100b; stroke-width: .8; }
+.obj-layer .pip.l2 rect { fill: #62d887; }
+.obj-layer .sel { fill: none; stroke: var(--magenta); stroke-width: 2; stroke-dasharray: 5 3; animation: dash .9s linear infinite; pointer-events: none; }
+.cone-layer path { pointer-events: none; }
+.gm-bar .obj-hit { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid var(--magenta); border-radius: 10px; }

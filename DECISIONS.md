@@ -5592,3 +5592,29 @@ Still GM-run on purpose (the GM supplies the information): Spotter Drone, Heat C
   - *Once-per-session uses live on the character (the GM's computer counts them, reset each session like Coin Flip;
     per page load in Explore Features). A phone claiming a used trick still sends its result, marked "unchecked".
 - Not tried yet: a real room with phones (every path is covered by tests and code review only).
+
+## 2026-12-07: Map objects, built into Vector
+Jason: "map objects placeable while adding walls. super simple interface"; approved from objects-preview.html.
+- The GM's setup tools have an Objects row (5 types, Jason: "no more than 5"): Car · Explosive · Furniture · Camera
+  · Crate, plus Remove and Clear objects. Explosive places a Red Barrel and Furniture a Table; tapping the placed
+  one again swaps it (Propane Tank, Chair) and back (Jason: "table/chairs and barrels/propane will place one or the
+  other. click again to change"). Cars, cameras and crates turn 60° on a second tap.
+- Car: 2 hexes, hood height 1, roof height 2; 2 △ Triangles at Threshold 30 ("30t means triangle armor with a
+  threshold of 30"; "the car has two hits"); both broken: explodes, 3d12. Red Barrel / Propane Tank: 1 △ 35;
+  explodes, 6d12. Table height 1 and Chair: scenery ("cosmetic only"). Crate: "decorative, destroyable" (*height 1,
+  1 △ 10, leaves planks). Security Camera: "animates looking back and forth slightly while atb is active, and its
+  view cone turns red if a pc is in view" (*60° wide, 6 hexes long, ±20° every 6 s of fight time, 1 △ 10; red is
+  Jason's own ask, the exception to "red is for pauses").
+- Cars, Red Barrels and Propane Tanks take ×2 damage from explosions (Jason). Chain explosions follow the fight
+  clock: whatever a blast sets off goes up 0.5 s of fight time later (Jason: "it should follow atb time", ".5
+  works"); a paused fight pauses the chain.
+- *Blasts from objects: full on the object's hexes, half 1 hex away; no Dodge, no Attribute multiplier, the
+  fighter's phase multiplier applies; pushed back like any blast; walls round it open. The dice roll themselves
+  (nobody's attack) and show in the log. Grenade and rocket blasts hit objects in their reach with what a fighter in
+  Decision would take (×2 for the three above).
+- *Triangles work like armor Shields: one hit at or above the Threshold breaks one △; hits don't add up.
+- *Heights: objects add their height to the hex (terrain.js heightOf), so climbing, punches, high ground and line
+  of sight treat a car's roof like a raised hex; fighters can stand on them and share a hex with one. One object
+  per hex. A car leaves a wreck with the same heights; barrels and tanks leave a flat scorch mark; a crate planks.
+- *Hitting an object in a fight: the GM taps it (when nobody is aiming) and uses the Hit buttons in the GM bar
+  (5/10/20/30/35/50 or any number). Reset Combat puts every object back whole.

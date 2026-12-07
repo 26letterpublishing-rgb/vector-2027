@@ -29,6 +29,8 @@ const isHexPickId = (id) => id === "breach" || id === "rocket" || id === "mech-r
 import { newEndless, endlessHTML, takeReward, fastForward } from "./ui/endless.js";
 import { createBoard, hexCenter, sameHex, hexDistance, clampArena, ARENA_PRESETS, ARENA_LIMITS, arenaPreset } from "./engine/hexgrid.js";
 import { HexMap } from "./ui/map.js";
+import { MapObjectsView } from "./ui/mapobjectsview.js";
+import { OBJECT_TYPES, PICKER, breakable as objectBreakable } from "./engine/mapobjects.js";
 import { ringSVG, rotationFor, markIconSVG, isUrgent } from "./ui/rings.js";
 import { ratingForDice } from "./engine/dice.js";
 import { stopwatchSVG, miniDialStyle, PHASE_COLORS } from "./ui/stopwatch.js";
@@ -679,6 +681,7 @@ export function maybeStartRoll() {
 
 // ---------- map ----------
 export const map = new HexMap($("map"), board, { onHexTap });
+const objectsView = new MapObjectsView(map); // map objects (engine/mapobjects.js)
 setUpDrones(); // Drone Shepherd (fight/drones.js): the Drones on the map
 
 // Fighters start already on the map. The GM can drag them anywhere before
@@ -723,6 +726,7 @@ function followArena() {
   board.rows = a.rows;
   board.heights = { ...(a.heights || {}) };
   board.walls = Array.isArray(a.walls) ? a.walls.map((w) => ({ ...w, a: { ...w.a }, b: { ...w.b } })) : [];
+  board.objectHeights = { ...(a.objectHeights || {}) };
   if (resized) map.rebuild(); else map.refreshTerrain();
   app.sig = "";
 }
@@ -751,6 +755,25 @@ function onHexTap(hex) {
       app.sig = "";
       return;
     }
+    // GM tools: map objects. A tap places one; tapping it again swaps its look
+    // (Red Barrel / Propane Tank, Table / Chair) or turns it.
+    if (app.tool?.startsWith("obj:")) {
+      const here = combat.mapObjectAt(hex);
+      if (here) combat.tapMapObject(here.id);
+      else {
+        const pick = PICKER.find((x) => x.id === app.tool.slice(4));
+        const r = pick && combat.placeMapObject(pick.looks[0], hex);
+        if (r?.error) combat.log(r.error, { kind: "warn" });
+      }
+      app.sig = "";
+      return;
+    }
+    if (app.tool === "obj-remove") {
+      const here = combat.mapObjectAt(hex);
+      if (here) combat.removeMapObject(here.id);
+      app.sig = "";
+      return;
+    }
     combat.place(app.placing, hex);
     // Then move on to the next fighter that isn't on the map yet.
     const next = FIGHTER_IDS.find((id) => !combat.unit(id).pos);
@@ -760,6 +783,11 @@ function onHexTap(hex) {
   }
   const p = s.pending;
   if (droneHexTap(hex)) return; // Drone Shepherd (fight/drones.js)
+  // GM, nothing being aimed: tap a map object to hit it (the GM's Hit buttons in the GM bar).
+  if (!app.sel && app.view === "gm" && !guest) {
+    const o = combat.mapObjectAt(hex);
+    if (o && objectBreakable(o)) { app.objTarget = app.objTarget === o.id ? null : o.id; app.sig = ""; renderGmBar(); return; }
+  }
   // Breach (Door Kicker): the tapped hex's walls and doors are blown open.
   if (app.sel?.actionId === "breach" && p?.type === "decision" && p.unitId === app.sel.unitId) {
     const result = combat.choose(p.unitId, { id: "breach", targetHex: { col: hex.col, row: hex.row } });
@@ -1037,6 +1065,7 @@ function renderGmBar() {
       <button class="chip-btn ${app.fighterMenu === "add" ? "go" : ""}" data-gm="add" type="button">+ Fighter</button>
       <button class="chip-btn ${app.fighterMenu === "remove" ? "warn" : ""}" data-gm="remove" type="button">− Fighter</button>`;
     html += fighterMenuHTML();
+    html += objectHitHTML();
   } else {
     html = `<button class="chip-btn" data-gm="reset" type="button">↺ Reset Combat</button>`;
   }
@@ -1051,6 +1080,15 @@ function renderGmBar() {
     if (action === "gm-menu") return openGmMenu();
     if (action === "add" || action === "remove") { app.fighterMenu = app.fighterMenu === action ? null : action; app.adding = null; app.sig = ""; renderGmBar(); return; }
     if (action === "quick-npc") return openQuickNpc();
+    if (action === "obj-hit" || action === "obj-close") {
+      if (action === "obj-hit") {
+        const amount = n.dataset.dmg ? Number(n.dataset.dmg) : Number(bar.querySelector("[data-obj-dmg]")?.value);
+        if (amount > 0) combat.hitMapObject(app.objTarget, amount);
+      }
+      const o = combat.mapObject(app.objTarget);
+      if (action === "obj-close" || !o || !objectBreakable(o)) app.objTarget = null;
+      app.sig = ""; renderGmBar(); return;
+    }
     if (action === "cancel-add") { app.adding = null; app.fighterMenu = null; app.sig = ""; renderGmBar(); return; }
     if (action === "pick-add") {
       const cand = joinCandidates()[Number(n.dataset.i)];
@@ -1072,6 +1110,19 @@ function renderGmBar() {
     else combat.reset();
     app.sel = null; app.sig = "";
   }));
+}
+
+// GM: hit the map object they tapped (shots, punches and anything else the GM rules on;
+// blasts hit objects by themselves). A single hit at or above a △'s Threshold breaks it.
+function objectHitHTML() {
+  const o = app.objTarget && combat.mapObject(app.objTarget);
+  if (!o || !objectBreakable(o)) return "";
+  const def = OBJECT_TYPES[o.type];
+  const left = o.triangles.filter((t) => !t.broken);
+  const btn = (n) => `<button class="chip-btn" data-gm="obj-hit" data-dmg="${n}" type="button">${n}</button>`;
+  return `<span class="obj-hit"><b>Hit the ${escapeHtml(def.name)}</b> <small class="sub">${left.length}△ ${left[0]?.threshold ?? ""}${def.blast ? ` · explodes ${def.blast.dice}d${def.blast.sides}` : ""}</small>
+    ${[5, 10, 20, 30, 35, 50].map(btn).join("")}<input type="number" min="1" data-obj-dmg placeholder="dmg" aria-label="Damage to the ${escapeHtml(def.name)}" style="width:4.5em">
+    <button class="chip-btn go" data-gm="obj-hit" type="button">Hit</button><button class="chip-btn" data-gm="obj-close" type="button">✕</button></span>`;
 }
 
 // GM: arena size presets (Small is the original board) or a custom size.
@@ -1100,6 +1151,12 @@ const TOOL_HELP = {
   room: "Drag from one corner to the opposite corner: four straight walls go all the way round (a house). Then click a wall with Door or Doorway.",
   erase: "Click or drag across walls, doors or doorways to remove them.",
   mech: "Tap a hex to park an empty Titan Frame Mk I there (tap it again to take it away). Anyone next to it can climb in; a fighter placed on it starts the fight inside.",
+  "obj:car": "Tap a hex: the hood goes there (height 1), the roof on the hex next to it (height 2). Tap the car again to turn it. 2△ 30: break both and it explodes, 3d12.",
+  "obj:explosive": "Tap a hex to place a Red Barrel; tap it again to make it a Propane Tank (and back). 1△ 35: break it and it explodes, 6d12.",
+  "obj:furniture": "Tap a hex to place a Table (height 1); tap it again to make it a Chair (and back). Scenery.",
+  "obj:camera": "Tap a hex to put a Security Camera there; tap it again to turn it. It sweeps a 60° cone 6 hexes long while the fight runs; the cone turns red when a PC is in view. 1△ 10.",
+  "obj:crate": "Tap a hex to place a crate (height 1); tap it again to turn it. 1△ 10.",
+  "obj-remove": "Tap an object to take it away.",
 };
 function terrainToolsHTML() {
   const raised = Object.keys(board.heights || {}).length;
@@ -1117,6 +1174,9 @@ function terrainToolsHTML() {
     <span class="sub">Walls <small>${wallSummary}</small></span>
     <div class="arena-opts">${opt("wall", "▬ Wall", "drag a line")}${opt("room", "⌂ Room", "drag a box")}${opt("door", "▯ Door", "click a wall")}${opt("doorway", "▭ Doorway", "click a wall")}${opt("erase", "✕ Erase", "click / drag")}
       <button type="button" class="arena-opt" data-clear-walls ${walls.length ? "" : "disabled"}><b>Clear walls</b><small>remove all</small></button></div>
+    <span class="sub">Objects <small>${(combat.state.objects || []).length} on the map</small></span>
+    <div class="arena-opts">${PICKER.map((x) => `<button type="button" class="arena-opt obj ${tool === "obj:" + x.id ? "on" : ""}" data-tool="obj:${x.id}">${x.looks.map((l) => `<img src="assets/objects/${l}.svg" alt="">`).join("")}<span><b>${x.label}</b><small>${x.looks.map((l) => OBJECT_TYPES[l].name).join(" / ")}</small></span></button>`).join("")}${opt("obj-remove", "✕ Remove", "tap an object")}
+      <button type="button" class="arena-opt" data-clear-objects ${(combat.state.objects || []).length ? "" : "disabled"}><b>Clear objects</b><small>remove all</small></button></div>
     <span class="sub">Set pieces <small>${(combat.state.mechs || []).length} Mech${(combat.state.mechs || []).length === 1 ? "" : "s"}</small></span>
     <div class="arena-opts">${opt("mech", "🤖 Mech", "tap a hex")}</div>
     <div class="arena-opts">${opt("", "Off", "place fighters")}</div>
@@ -1402,6 +1462,9 @@ function bindActionBox(box) {
   });
   box.querySelector("[data-clear-walls]")?.addEventListener("click", () => {
     if (confirm("Remove every wall, door and doorway?")) combat.clearWalls();
+  });
+  box.querySelector("[data-clear-objects]")?.addEventListener("click", () => {
+    if (confirm("Remove every map object?")) { combat.clearMapObjects(); app.sig = ""; }
   });
   box.querySelectorAll("[data-arena]").forEach((n) => n.addEventListener("click", () => {
     const [cols, rows] = n.dataset.arena.split("x").map(Number);
@@ -1778,6 +1841,7 @@ function renderMap(now) {
   const frameAll = s.status === "setup" || app.wholeArena;
   // Black Market weapons: someone Erased leaves nothing on the map; a mine shows only to its owner (and the GM).
   map.render(s.units.filter((u) => !u.bm?.erased), now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll, pickAround: picking?.pos || null, openedDoors: s.openedDoors || {}, mechs: s.mechs || [], grenades: [...(s.rockets || []).filter((r) => r.grenade && !r.held && !r.follow && r.landAt != null && r.landAt <= s.time), ...visibleMines(s, guest ? guest.seat || "-" : null).map((m) => ({ id: `mine${m.id}${m.armed ? "a" : ""}`, hex: m.hex, mine: true, armed: Boolean(m.armed) }))], burning: s.burning || [], smoke: (s.smoke || []).filter((c) => c.until > s.time), loose: s.loose || [], frozenId: s.freeze?.unitId || null, cone: ["minigun", "fire"].includes(app.sel?.actionId) ? app.cone || null : null });
+  objectsView.render(s.objects || [], { time: s.time || 0, pcs: s.units.filter((u) => u.character.team === "pc" && u.pos && !u.defeated && !u.bm?.erased), opened: s.openedDoors || {}, selectedId: app.view === "gm" ? app.objTarget : null });
   const allBtn = $("arenaAll");
   if (allBtn) {
     const show = map.bigArena && s.status !== "setup";
@@ -2110,7 +2174,8 @@ export function playAttackFx(event) {
   // Rocket Launcher: launch, flight (as long as its real flight time), boom.
   if (event.type === "rocket-fire" && event.from) { map.lunge(event.attackerId, event.to, -8, 260); sound.rocketLaunch(); }
   if (event.type === "rocket-flight") map.rocket(event.from, event.to, (event.seconds * 1000) / Math.max(0.1, app.clockScale || 1), { zigzag: Boolean(event.zigzag) });
-  if (event.type === "explosion") { map.explosion(event.at, event.reach ?? 3); sound.explosion(); if (event.flash) map.callout(event.at, "FLASH!", 900); }
+  if (event.type === "explosion") { map.explosion(event.at, event.reach ?? 3); sound.explosion(); if (event.flash) map.callout(event.at, "FLASH!", 900); if (event.object) map.callout(event.at, "BOOM!", 1100); }
+  if (event.type === "object-broken" && event.at) map.callout(event.at, "SMASH!", 900);
   // Grenades: the throw, a dropped grenade, a wall blown open.
   if (event.type === "throw" && event.from) map.lunge(event.attackerId, event.to, 6, 220);
   if (event.type === "grab" && pos(event.unitId)) map.callout(pos(event.unitId), "GOT IT!", 900);

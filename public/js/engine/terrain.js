@@ -16,12 +16,18 @@ export const PUNCH_MAX_LEVEL_GAP = 1;
 
 const key = ({ col, row }) => `${col},${row}`;
 
+// Map objects (engine/mapobjects.js) add their height on top of the ground's:
+// board.objectHeights, "col,row" -> levels (a car's roof 2, a table 1).
 export function heightOf(board, hex) {
-  return (hex && board.heights?.[key(hex)]) || 0;
+  if (!hex) return 0;
+  const k = key(hex);
+  const ground = board.heights?.[k] || 0;
+  const add = board.objectHeights?.[k] || 0;
+  return add ? Math.min(4, ground + add) : ground;
 }
 
 export function hasTerrain(board) {
-  return Boolean(board.heights && Object.keys(board.heights).length);
+  return Boolean((board.heights && Object.keys(board.heights).length) || (board.objectHeights && Object.keys(board.objectHeights).length));
 }
 
 // Extra move for one step from a hex at fromH to a hex at toH.

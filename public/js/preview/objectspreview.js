@@ -7,12 +7,12 @@ import { createBoard, hexCenter, hexAt, hexDistance as hexDistanceOf, headingDeg
 import { paintHeights, lineOfSight, punchClear } from "../engine/terrain.js";
 import { addWall, addRoom, cutOpening, removeWall } from "../engine/walls.js";
 import { markIconSVG } from "../ui/rings.js";
-import { PX_UNITS, objectArt, ART_PIVOT } from "./objectart.js";
+import { PX_UNITS, objectArt, ART_PIVOT } from "../ui/objectart.js";
 import {
   OBJECT_TYPES, PICKER, BLAST_RULES, placeObject, rotateObject, removeObject, objectAt, objectHexes, objectCenter,
   objectHeightAt, boardWithObjects, hitObject, breakable, rollBlast, blastPlan, explodeObject, breachAround,
   cameraLook, cameraSees, intactTriangles,
-} from "./mapobjects.js";
+} from "../engine/mapobjects.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const $ = (id) => document.getElementById(id);

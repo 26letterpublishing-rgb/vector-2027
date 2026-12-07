@@ -1,6 +1,6 @@
-// Map objects (preview, 2026-12-07; Jason: "New map objects ... Placeable
-// while adding walls, super simple interface"). Pure rules, no DOM, plain
-// data, so it can move into engine/ once Jason approves the preview.
+// Map objects (Jason, 2026-12-07: "New map objects ... Placeable while adding
+// walls, super simple interface"; approved from objects-preview.html the same
+// day). Pure rules, no DOM, plain data. combat.js keeps them in state.objects.
 //
 //   Car           2 hexes: hood (height 1) and roof (height 2). Two △ Shields,
 //                 Threshold 30. Both broken: explodes, 3d12.
@@ -24,13 +24,14 @@
 // target's phase multiplier applies to fighters as usual. Every blast also
 // opens the walls round its hex (Jason, 2026-11-29). An object caught in a
 // blast takes it as one hit on its Triangle: break the last one and it
-// explodes too (a chain reaction).
+// explodes too (a chain reaction), CHAIN_DELAY seconds of fight time later
+// (Jason: "it should follow atb time", 0.5 s).
 // Cars, Red Barrels and Propane Tanks take ×2 damage from explosions (Jason, 2026-12-07).
-import { hexCenter, hexDistance, inBoard, sameHex } from "../engine/hexgrid.js";
-import { neighbors } from "../engine/terrain.js";
-import { resolveArmorHit } from "../engine/armor.js";
-import { computeDamage } from "../engine/rules.js";
-import { nearestWall } from "../engine/walls.js";
+import { hexCenter, hexDistance, inBoard, sameHex } from "./hexgrid.js";
+import { neighbors } from "./terrain.js";
+import { resolveArmorHit } from "./armor.js";
+import { computeDamage } from "./rules.js";
+import { nearestWall } from "./walls.js";
 
 export const OBJECT_TYPES = {
   car: { id: "car", name: "Car", hexes: 2, heights: [1, 2], triangles: [30, 30], blast: { dice: 3, sides: 12 }, blastTaken: 2, art: "car", wreck: "car-wreck" },
@@ -50,6 +51,14 @@ export const PICKER = [
   { id: "crate", label: "Crate", looks: ["crate"] },
 ];
 export const OBJECT_IDS = Object.keys(OBJECT_TYPES);
+export const CHAIN_DELAY = 0.5;
+// The picker button an object belongs to, and its other look (tap again to swap).
+export const pickerOf = (type) => PICKER.find((p) => p.looks.includes(type)) || null;
+export function otherLook(type) {
+  const p = pickerOf(type);
+  if (!p || p.looks.length < 2) return null;
+  return p.looks[(p.looks.indexOf(type) + 1) % p.looks.length];
+}
 
 // Two blast rules to compare (the preview offers both; the first is the default).
 export const BLAST_RULES = {
@@ -81,7 +90,15 @@ export function objectHeightAt(objects, hex) {
 export function boardWithObjects(board, objects) {
   const heights = { ...(board.heights || {}) };
   for (const o of objects) for (const h of objectHexes(o)) { const add = objectHeightAt(objects, h); if (add) heights[key(h)] = Math.min(4, (heights[key(h)] || 0) + add); }
-  return { ...board, heights };
+  return { ...board, heights, objectHeights: {} };
+}
+// The heights the objects add, "col,row" -> levels, kept on the board as
+// board.objectHeights (terrain.js heightOf adds them to the ground's height,
+// so moves, punches, high ground and line of sight all see them).
+export function objectHeightsOf(objects) {
+  const out = {};
+  for (const o of objects) for (const h of objectHexes(o)) { const add = objectHeightAt(objects, h); if (add) out[key(h)] = add; }
+  return out;
 }
 export function objectCenter(board, o) {
   const a = hexCenter(board, o.hex);
@@ -93,11 +110,11 @@ export function objectCenter(board, o) {
 let seq = 0;
 // Place an object with its hood (or only) hex on `hex`. A car's roof goes on
 // the first free neighbour, turning from `dir`. Returns the object or { error }.
-export function placeObject(board, objects, type, hex, dir = 30) {
+export function placeObject(board, objects, type, hex, dir = 30, id = null) {
   const def = OBJECT_TYPES[type];
   if (!def || !inBoard(board, hex)) return { error: "Off the map." };
   if (objectAt(objects, hex)) return { error: "Something is already there." };
-  const o = { id: `o${++seq}`, type, hex: { ...hex }, dir, triangles: def.triangles.map((threshold) => ({ shape: "shield", threshold, broken: false })) };
+  const o = { id: id || `o${++seq}`, type, hex: { ...hex }, dir, triangles: def.triangles.map((threshold) => ({ shape: "shield", threshold, broken: false })) };
   if (def.hexes === 2) {
     const start = DIRS.indexOf(dir) < 0 ? 0 : DIRS.indexOf(dir);
     for (let i = 0; i < DIRS.length; i += 1) {
