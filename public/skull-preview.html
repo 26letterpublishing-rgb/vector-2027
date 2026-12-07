@@ -313,9 +313,9 @@ async function play() {
   const fromLeft = Math.random() < 0.5;
   const sx = fromLeft ? -160 : W + 160, sy = rand(-120, H * 0.25);
   const FLY = 1500;
+  // Jason (2026-12-06): "muddy the sounds together": the T-Rex roar and the growl start at once and overlap.
   trexRoar(2); // as it first shows up
-  const growl = (FLY / 1000) * slowK - 1.8 + 0.2; // real seconds left of the flight after the T-Rex roar
-  if (growl > 0.4) roar(growl / slowK, 1.8);
+  roar(FLY / 1000 + 0.2); // the growl runs the whole flight, under and after the roar
   const trail = [];
   await animate(FLY, (k) => {
     const e = ease(k);
