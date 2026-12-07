@@ -351,14 +351,14 @@ export const WEAPONS = {
   // roll decides where it lands). It flies at a Rating-30 fighter's Move Speed.
   "rocket-launcher": {
     id: "rocket-launcher", name: "Rocket Launcher", type: "Rocket Launcher", kind: "gun", carry: "back", hands: 2, oneHandMod: 0, twoHandBonus: 0,
-    // Buffed (Jason, 2026-12-07: "buff the rocket launcher"; it lost to two Frag Grenades): 5d12 → 8d12, range 5 → 8,
-    // Preparation 15 → 6 s, Recovery 5 → 3 s*.
-    toHit: -5, range: 8, aimBonus: 1, damageDice: [12, 12, 12, 12, 12, 12, 12, 12], damageAttribute: "PER", ammo: "RKT", magazine: 1,
+    // Buffed (Jason, 2026-12-07: "buff the rocket launcher" ... "can just get more damage dice"; it lost to two Frag
+    // Grenades): 5d12 → 10d12*. Range and speed as before.
+    toHit: -5, range: 5, aimBonus: 1, damageDice: [12, 12, 12, 12, 12, 12, 12, 12, 12, 12], damageAttribute: "PER", ammo: "RKT", magazine: 1,
     splash: { shares: [1, 0.75, 0.5, 0.25] },
     // Jason (2026-11-28): "Ordnance should be used for the Rocket Launcher,
     // not Firearms": its To-Hit and its Prep/Execution speed use Ordnance.
     skill: "Ordnance",
-    phases: PISTOL_PHASES(6, 3, 3, "Ordnance"),
+    phases: PISTOL_PHASES(15, 3, 5, "Ordnance"),
     special: "Fired at a hex, can't be dodged; a miss drifts. Blast: same hex full damage, −25% per hex out to 3 hexes, pushing people back.",
   },
 
@@ -782,7 +782,8 @@ export const WEAPONS = {
   }),
   "homing-launcher": {
     id: "homing-launcher", name: "Homing Launcher", type: "Rocket Launcher", strange: true, kind: "gun", carry: "back", hands: 2, oneHandMod: 0, twoHandBonus: 0,
-    toHit: 0, range: 5, aimBonus: 1, damageDice: [12, 12, 12, 12], damageAttribute: "PER", ammo: "RKT", magazine: 1,
+    // 4d12 → 8d12 with the Rocket Launcher's buff* (Jason, 2026-12-07), so it stays the accurate, lighter-hitting one.
+    toHit: 0, range: 5, aimBonus: 1, damageDice: [12, 12, 12, 12, 12, 12, 12, 12], damageAttribute: "PER", ammo: "RKT", magazine: 1,
     splash: { shares: [1, 0.75, 0.5, 0.25] }, lockOn: { dodge: -4, speed: 0.5 }, skill: "Ordnance", phases: PISTOL_PHASES(12, 3, 5, "Ordnance"),
     special: "Lock-On: tap a hex with a person on it. They may Dodge at −4; if not, the rocket follows them and explodes on them. It flies at half speed.",
   },

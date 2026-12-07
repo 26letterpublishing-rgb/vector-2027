@@ -1,5 +1,5 @@
 // Balance fixes (Jason, 2026-12-07): Coupon Exploit covers one item and that item can't be resold; Superior
-// Reverence once per session; Grey mental dice 2 XP cheaper (tests/racestart.test.js); Rocket Launcher buffed.
+// Reverence once per session; Grey mental dice 2 XP cheaper (tests/racestart.test.js); Rocket Launchers get more damage dice.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { placeOrder, deliverDue, sellItem, catalogItem, CATALOG } from "../public/js/engine/shop.js";
@@ -51,10 +51,11 @@ test("Superior Reverence: once per session", () => {
   assert.equal(c.reverence, 3, "a new session, a new one");
 });
 
-test("Rocket Launcher: 8d12, range 8, faster than before", () => {
+test("Rocket Launcher: 10d12 (Homing 8d12); range and speed unchanged", () => {
   const w = WEAPONS["rocket-launcher"];
-  assert.equal(w.damageDice.length, 8);
-  assert.equal(w.range, 8);
-  assert.equal(w.phases.preparation.base + w.phases.execution.base + w.phases.recovery.base, 12);
+  assert.equal(w.damageDice.length, 10);
+  assert.equal(WEAPONS["homing-launcher"].damageDice.length, 8);
+  assert.equal(w.range, 5);
+  assert.equal(w.phases.preparation.base + w.phases.execution.base + w.phases.recovery.base, 23);
   assert.equal(catalogItem("rocket-launcher").price, 5000);
 });
