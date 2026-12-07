@@ -5217,3 +5217,18 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
 - *Not affected: things that aren't the character's own roll (fire ticks, nanites ticking, a Drone's own shots) and
   coin flips.
 - The sheet, the Core card and the roll windows now say "every roll you make, damage included".
+
+## 2026-12-06: Signal Hunter design (draft, nothing built)
+- Claude suggested 24; Jason: "remove 3, 7, combine 11, 4, and 13, remove 14, 16. For 18 change it to a cumulative +1
+  with a max of 5. Mark - Double the damage rolled. Requires Int + Psychology vs Cha + Deceive roll. Critical
+  success = x2.5 damage. Useable once per combat."
+- Removed: Pattern Wall, Wiretap, Stakeout, Read the Room.
+- *Deep Profile (Profile Pull + Score Check + Case File; name is mine, Computers): see anyone's full Network Profile
+  (hidden parts too), their Vector Score and last few Network Tasks; keep a file on one person and always know
+  their last Network check-in.
+- Habits: each attack an enemy makes on you gives +1 Dodge against them for the rest of the fight, up to +5.
+- Mark (once per fight): roll INT + Psychology against the target's CHA + Deceive. Success: ×2 on the damage dice;
+  critical success: ×2.5. *Waiting for Jason: how long it lasts, whose attacks, a failed roll.
+- Still on the list: Cold Read, Tells, Footprints, Regulars, Paper Trail, Face in the Crowd, Signal Map, Hard
+  Questions, Deep Profile, Triangulate, Tell-Tale, Habits, Mark, Signal Jam, Predictive Model, The Opening,
+  Counter-Read, Full Picture (18).
