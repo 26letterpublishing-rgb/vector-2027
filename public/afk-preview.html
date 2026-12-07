@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ghost Eyes hallucination preview: away from the screen</title>
+<style>
+  :root { --ink: #8fe3b0; --dim: #4b7d60; --bg: #050a07; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: radial-gradient(ellipse at 50% 30%, #0d1f15, var(--bg) 70%); color: var(--ink);
+    font: 14px/1.45 ui-monospace, Consolas, monospace; overflow: hidden; }
+  /* A stand-in for Vector (the fight screen), so the return has something to come back to. */
+  #vector { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr auto; }
+  #vector header { padding: 16px 18px 4px; text-align: center; }
+  #vector h1 { margin: 0; font-size: 26px; letter-spacing: .5em; text-shadow: 0 0 12px rgba(143,227,176,.5); }
+  #vector p { margin: 6px auto 0; color: var(--dim); max-width: 560px; }
+  #vector svg { width: 100%; height: 100%; }
+  #vector footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 10px 18px 22px; }
+  button { font: inherit; color: var(--ink); background: #0d2016; border: 1px solid #2c6b46; border-radius: 8px; padding: 10px 16px; cursor: pointer; }
+  button:hover { background: #12301f; }
+  #count { color: var(--dim); align-self: center; }
+
+  /* The fake app. */
+  #fake { position: fixed; inset: 0; z-index: 50; background: #fafbfc; display: none; cursor: default; }
+  #fake.on { display: block; }
+  #fake canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #fake.phosphor canvas { transition: filter .45s steps(6); filter: grayscale(1) sepia(1) hue-rotate(75deg) saturate(5) brightness(.85) contrast(1.6); }
+  #fake.off { animation: crtOff .55s cubic-bezier(.7,0,.9,.4) forwards; }
+  @keyframes crtOff { 0% { transform: none; filter: none; } 55% { transform: scale(1, .006); filter: brightness(3); } 85% { transform: scale(.02, .006); filter: brightness(6); } 100% { transform: scale(0, 0); filter: brightness(8); } }
+  #fake.off { background: #000; }
+  #dot { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #eafff2; box-shadow: 0 0 18px 6px #8fe3b0; z-index: 60; opacity: 0; pointer-events: none; }
+  #dot.on { animation: dot .7s ease-out forwards; }
+  @keyframes dot { 0% { opacity: 1; transform: scale(1.4); } 100% { opacity: 0; transform: scale(.2); } }
+  #vector.on-again { animation: crtOn .8s cubic-bezier(.2,.8,.3,1) both; }
+  @keyframes crtOn { 0% { transform: scale(1, .004); filter: brightness(6) saturate(0); } 35% { transform: scale(1, .004); filter: brightness(5); } 60% { transform: scale(1, 1.04); filter: brightness(1.8) hue-rotate(-30deg); } 75% { transform: scale(1, .98); } 100% { transform: none; filter: none; } }
+  #roll { position: fixed; inset: 0; z-index: 40; pointer-events: none; opacity: 0;
+    background: repeating-linear-gradient(to bottom, rgba(143,227,176,.09) 0 2px, transparent 2px 4px), linear-gradient(to bottom, transparent 0 40%, rgba(143,227,176,.18) 50%, transparent 60% 100%);
+    background-size: 100% 4px, 100% 200%; }
+  #roll.on { animation: roll 1.4s linear forwards; }
+  @keyframes roll { 0% { opacity: 1; background-position: 0 0, 0 100%; } 85% { opacity: 1; } 100% { opacity: 0; background-position: 0 0, 0 -100%; } }
+  @media (prefers-reduced-motion: reduce) { #fake.off, #vector.on-again, #roll.on, #dot.on { animation-duration: .01s; } }
+</style>
+</head>
+<body>
+<div id="vector">
+  <header>
+    <h1>VECTOR</h1>
+    <p>Ghost Eyes · new hallucination · away from the screen. When a Ghost-Eyed player goes idle, their screen quietly becomes a different app. When they come back and tap, Vector returns. Press the button, then don't touch anything for 3 seconds (that stands in for being away).</p>
+  </header>
+  <svg id="hexes" aria-hidden="true"></svg>
+  <footer><button type="button" id="go">Go away from the screen</button><span id="count"></span></footer>
+</div>
+<div id="roll"></div>
+<div id="fake" role="img" aria-label="A local search app"><canvas id="cv"></canvas></div>
+<div id="dot"></div>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// The stand-in Vector screen.
+function hexes() {
+  const svg = $("hexes"), r = svg.getBoundingClientRect(), R = 30, w = Math.sqrt(3) * R;
+  let h = "";
+  for (let row = -1; row * R * 1.5 < r.height + R; row++) for (let col = -1; col * w < r.width + w; col++) {
+    const cx = col * w + (row % 2 ? w / 2 : 0), cy = row * R * 1.5;
+    const pts = Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 6 + (i * Math.PI) / 3; return `${(cx + R * Math.cos(a)).toFixed(1)},${(cy + R * Math.sin(a)).toFixed(1)}`; }).join(" ");
+    h += `<polygon points="${pts}" fill="none" stroke="#173322" stroke-width="1.5"/>`;
+  }
+  svg.innerHTML = h + `<circle cx="${r.width * 0.4}" cy="${r.height * 0.55}" r="26" fill="#0b1a12" stroke="#38bdf8" stroke-width="3"/><circle cx="${r.width * 0.68}" cy="${r.height * 0.35}" r="26" fill="#0b1a12" stroke="#d946ef" stroke-width="3"/>`;
+}
+addEventListener("resize", hexes); hexes();
+
+// ---------------------------------------------------------------- the picture ---
+const img = new Image(); img.src = "assets/hallucinations/fake-app.png";
+const cv = $("cv"), g = cv.getContext("2d");
+let box = null; // where the picture sits on screen (fit to the height, centred; the sides match its white)
+function fit() {
+  const W = innerWidth, H = innerHeight;
+  cv.width = W * devicePixelRatio; cv.height = H * devicePixelRatio;
+  g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  const s = Math.min(W / img.naturalWidth, H / img.naturalHeight);
+  // A phone-shaped screen fills it; a wide one shows the app centred on its own white.
+  const w = img.naturalWidth * s, h = img.naturalHeight * s;
+  box = { x: (W - w) / 2, y: (H - h) / 2, w, h, W, H };
+}
+function drawPlain() { g.fillStyle = "#fafbfc"; g.fillRect(0, 0, box.W, box.H); g.drawImage(img, box.x, box.y, box.w, box.h); }
+
+// ---------------------------------------------------------------- sound ---
+let ac = null, out = null;
+function audio() {
+  if (!ac) { ac = new AudioContext(); const c = ac.createDynamicsCompressor(); out = ac.createGain(); out.gain.value = 0.8; out.connect(c).connect(ac.destination); }
+  ac.resume(); return ac;
+}
+// Digital tearing: chunky noise in stuttering bursts.
+function tearSound(seconds = 0.9) {
+  const a = audio(), t = a.currentTime;
+  for (let s = 0; s < seconds; s += rand(0.03, 0.09)) {
+    const len = Math.floor(a.sampleRate * rand(0.02, 0.06)), b = a.createBuffer(1, len, a.sampleRate), d = b.getChannelData(0), hold = Math.floor(rand(4, 40));
+    for (let i = 0, v = 0; i < len; i++) { if (i % hold === 0) v = Math.random() * 2 - 1; d[i] = v; }
+    const src = a.createBufferSource(), gg = a.createGain(); src.buffer = b; gg.gain.value = rand(0.08, 0.25);
+    src.connect(gg).connect(out); src.start(t + s);
+    if (Math.random() < 0.3) { const o = a.createOscillator(), og = a.createGain(); o.type = "square"; o.frequency.value = rand(80, 3000); og.gain.setValueAtTime(0.05, t + s); og.gain.exponentialRampToValueAtTime(0.0001, t + s + 0.05); o.connect(og).connect(out); o.start(t + s); o.stop(t + s + 0.06); }
+  }
+}
+// An old TV switching off: a falling whine and a soft pop.
+function offSound() {
+  const a = audio(), t = a.currentTime;
+  const o = a.createOscillator(), og = a.createGain(); o.type = "sine";
+  o.frequency.setValueAtTime(2400, t); o.frequency.exponentialRampToValueAtTime(60, t + 0.6);
+  og.gain.setValueAtTime(0.18, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.65); o.connect(og).connect(out); o.start(t); o.stop(t + 0.7);
+  const p = a.createOscillator(), pg = a.createGain(); p.type = "sine"; p.frequency.setValueAtTime(140, t + 0.5); p.frequency.exponentialRampToValueAtTime(40, t + 0.7);
+  pg.gain.setValueAtTime(0.0001, t); pg.gain.setValueAtTime(0.5, t + 0.5); pg.gain.exponentialRampToValueAtTime(0.0001, t + 0.8); p.connect(pg).connect(out); p.start(t); p.stop(t + 0.85);
+}
+// And on again: a thump, then a rising electric hum.
+function onSound() {
+  const a = audio(), t = a.currentTime;
+  const th = a.createOscillator(), tg = a.createGain(); th.type = "sine"; th.frequency.setValueAtTime(90, t); th.frequency.exponentialRampToValueAtTime(35, t + 0.25);
+  tg.gain.setValueAtTime(0.6, t); tg.gain.exponentialRampToValueAtTime(0.0001, t + 0.3); th.connect(tg).connect(out); th.start(t); th.stop(t + 0.35);
+  for (const [f, v] of [[60, 0.12], [120, 0.08], [180, 0.04]]) {
+    const o = a.createOscillator(), og = a.createGain(); o.type = "sawtooth"; o.frequency.setValueAtTime(f * 0.5, t + 0.1); o.frequency.exponentialRampToValueAtTime(f, t + 0.7);
+    og.gain.setValueAtTime(0.0001, t + 0.1); og.gain.exponentialRampToValueAtTime(v, t + 0.5); og.gain.exponentialRampToValueAtTime(0.0001, t + 1.2); o.connect(og).connect(out); o.start(t + 0.1); o.stop(t + 1.3);
+  }
+}
+
+// ---------------------------------------------------------------- the return ---
+// 1. The app tears: bands of it slide sideways, colours split, it stutters.
+// 2. It drains to green phosphor, Vector's own colour.
+// 3. It collapses like an old TV switching off: a line, a dot, black.
+// 4. Vector switches back on with a bright line opening up and a scanline rolling down.
+let state = "idle";
+async function comeBack() {
+  if (state !== "fake") return;
+  state = "leaving";
+  audio(); tearSound(0.9);
+  const t0 = performance.now();
+  await new Promise((done) => {
+    const step = (now) => {
+      const k = (now - t0) / 900;
+      drawPlain();
+      const bands = 6 + Math.floor(k * 18);
+      for (let i = 0; i < bands; i++) {
+        if (Math.random() > 0.35 + k * 0.5) continue;
+        const y = rand(0, box.H), h = rand(4, 28 + k * 60), dx = rand(-1, 1) * (20 + k * 140);
+        g.drawImage(cv, 0, y * devicePixelRatio, cv.width, h * devicePixelRatio, dx, y, box.W, h);
+      }
+      // Colour split: the picture again, offset, in "difference".
+      g.save(); g.globalCompositeOperation = "difference"; g.globalAlpha = 0.25 + k * 0.4;
+      g.drawImage(img, box.x + rand(4, 10) * (1 + k * 3), box.y + rand(-3, 3), box.w, box.h); g.restore();
+      // Now and then a whole frame jumps.
+      if (Math.random() < 0.12) { g.save(); g.globalAlpha = 0.6; g.drawImage(cv, 0, 0, cv.width, cv.height, 0, rand(-40, 40), box.W, box.H); g.restore(); }
+      if (k > 0.55) $("fake").classList.add("phosphor");
+      if (k < 1) requestAnimationFrame(step); else done();
+    };
+    requestAnimationFrame(step);
+  });
+  offSound();
+  $("fake").classList.add("off");
+  await sleep(480);
+  $("dot").classList.add("on");
+  await sleep(450);
+  $("fake").classList.remove("on", "off", "phosphor");
+  $("vector").style.visibility = "";
+  await sleep(250);
+  onSound();
+  $("vector").classList.add("on-again"); $("roll").classList.add("on");
+  await sleep(1400);
+  $("vector").classList.remove("on-again"); $("roll").classList.remove("on"); $("dot").classList.remove("on");
+  state = "idle";
+}
+// While they're away: the app is simply there, perfectly still, as if it always was.
+async function goAway() {
+  if (state !== "idle") return;
+  audio(); // (the preview needs this tap to be allowed to play sound later)
+  await img.decode();
+  state = "waiting";
+  for (let n = 3; n > 0; n--) { $("count").textContent = `Away… ${n}`; await sleep(1000); }
+  $("count").textContent = "";
+  fit(); drawPlain();
+  $("vector").style.visibility = "hidden";
+  $("fake").classList.add("on");
+  state = "fake";
+}
+$("go").addEventListener("click", goAway);
+$("fake").addEventListener("pointerdown", comeBack);
+addEventListener("resize", () => { if (state === "fake") { fit(); drawPlain(); } });
+</script>
+</body>
+</html>
