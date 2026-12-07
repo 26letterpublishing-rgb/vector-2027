@@ -5111,3 +5111,15 @@ for #40; all 43 kept. Files: `engine/hallucinations.js` (timing rules + the GM's
 - #9 black and white stayed on because its 8 minutes (like every timed one) counted down only while the player had
   touched the screen in the last 2 minutes, so watching without touching froze it. Now something already on screen
   counts down whenever the page is showing*; starting a new one still needs the player to be present.
+
+## 2026-12-06: Ghost Eyes hallucination #47, the skull (approved preview: public/skull-preview.html)
+- Jason: "mid combat this skull flys in and attacks the player... a loud Sinister roar as it flys at the players icon and
+  bites down, exploding them into a burst of pixels." Jason's art: assets/hallucinations/skull-sheet.png (three frames:
+  jaw shut, half open, wide open), cut out of its black background in the browser (ui/skullattack.js).
+- In a fight only. The room darkens; the skull comes in from off-screen on a random side, on a curving lunge, growing,
+  flames flickering, the jaw opening as it closes in; it bites the player's own token (shake, a white flash, or a soft
+  one with "No flashing"); the token bursts into its own pixels; then it glitches back in. Nothing real changes.
+- Speed: the preview's slow motion (Jason: "the slow motion version works best"), about 9 s in all.
+- Sound (Effects volume): a loud 2-second T-Rex roar as it shows up and the growl under it, together (Jason: "muddy the
+  sounds together"); the bite (thud, crack, crunch); an 8-bit pixel burst (Jason: "Add a pixel burst sound").
+- *The Explore Animations button plays it on the fighter the tab is set to (the GM view has no seat of its own).

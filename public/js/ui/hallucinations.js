@@ -16,6 +16,7 @@ import { openShop } from "../fight/equipment.js";
 import { showDroneDelivery, cartMartOpen } from "./cartmart.js";
 import { sound } from "./sound.js";
 import { tink, thunk } from "./terminal.js";
+import { skullAttack } from "./skullattack.js";
 import { attributeRating, hpThreshold } from "../engine/rules.js";
 import { CONFIG } from "../engine/config.js";
 import { NETWORK_STATS, ELIMINATION } from "../engine/network.js";
@@ -41,6 +42,8 @@ function me() {
   return null; // the GM's fight screen: never
 }
 const mySeat = () => (ROOM ? guest?.seat || null : viewUnitId());
+// The fighter it plays on: the player's own, or in an Explore preview from the GM view, the one previewed.
+const myUnitId = () => mySeat() || (previewCharacter && combat.state.units.find((u) => u.character === previewCharacter || (previewCharacter.id && u.character?.id === previewCharacter.id))?.id) || null;
 const inFight = () => combat.state.status === "running";
 const joinName = () => lobbyClient?.name || me()?.name || "you";
 function partyNames() {
@@ -442,6 +445,9 @@ const H = [
     later(() => { if (armed.huge?.text === text) { armed.huge = null; popAt(tokenEl(mySeat()), `-${text}`, "huge"); thud(); flash(true); } }, 45000);
   } },
   { n: 27, name: "A phantom enemy on the map", fight: "in", ok: () => enemies().length > 0, run() { return phantom(); } },
+  { n: 47, name: "The flaming skull bites you (nothing real happens)", fight: "in", ok: () => Boolean(myUnitId() && tokenEl(myUnitId())), run() {
+    skullAttack(tokenEl(myUnitId()), { noFlash: noFlashOn(), unitId: myUnitId() }).catch((e) => console.warn("hallucination 47", e));
+  } },
   { n: 28, name: "A whisper through the fight music", fight: "in", run() { const stop = whisper(6, "music"); later(stop, 6000); } },
   { n: 29, name: "A dealer's real honesty", fight: "out", truth: true, ok: () => Object.keys(intel()?.dealers || {}).length > 0, run() {
     const [name, honesty] = pick(Object.entries(intel().dealers));
@@ -560,7 +566,7 @@ const IDS = {
   29: ["dealer-honesty", "Dealer's honesty"], 30: ["network-rating", "Secret rating"], 31: ["enemy-threshold", "Enemy Threshold"], 32: ["kill-tasks", "Kill tasks"],
   33: ["hidden-attribute", "Hidden Attribute"], 34: ["order-fate", "Order's fate"], 35: ["vector-score-title", "Vector Score title"], 36: ["task-death", "Task's hidden reward"],
   37: ["next-to-act", "Who acts next"], 40: ["chapter-banner", "Next chapter banner"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
-  44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"],
+  44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"],
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]
