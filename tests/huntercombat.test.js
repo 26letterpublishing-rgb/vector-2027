@@ -93,7 +93,7 @@ test("The Opening: the next hit is a critical; Mark: that hit ×2", () => {
   assert.equal(combat.unit("john").openingArmed, false);
   assert.equal(p.markMult, 2);
   assert.equal(combat.unit("op").mark, null, "the Mark is spent");
-  assert.equal(combat.attackDamage(combat.unit("john").character, p, 4).share, 2);
+  assert.equal(combat.attackDamage(combat.unit("john").character, p, 4).mark, 2);
 });
 
 test("Counter-Read: a Dodge against its owner sets the highest die aside", () => {
@@ -159,4 +159,16 @@ test("Kill Window (replaced Full Picture): hitting someone Staggered or in Recov
   assert.equal(combat.attackDamage(A, { ...p, targetPhase: "recovery" }, 10).amp, 2);
   assert.ok(!SIGNAL_HUNTER.some((e) => e.id === "sh:full-picture"));
   assert.ok(SIGNAL_HUNTER.some((e) => e.id === "sh:kill-window" && e.rating?.INT === 8));
+});
+
+test("Mark is its own multiplier: the Amp scales it apart from Backstab and Detain", async () => {
+  const { computeDamage, damageMultipliers } = await import("../public/js/engine/rules.js");
+  const base = { raw: 10, strRating: 1, critical: false, targetPhase: null, amp: 2 };
+  // Mark ×2 and Backstab ×2, Amp ×2: (1×2) × (2×2) × (2×2) = ×32
+  assert.equal(computeDamage({ ...base, mark: 2, share: 2, shareName: "Backstab" }).exact, 320);
+  // Mark ×2 and Detain holder 25%: the Mark is Amped, the 25% isn't: 2 × 4 × 0.25 = ×2
+  assert.equal(computeDamage({ ...base, mark: 2, share: 0.25 }).exact, 20);
+  const d = computeDamage({ ...base, mark: 2.5 });
+  assert.equal(d.mark, 2.5);
+  assert.equal(damageMultipliers(d, null).find((m) => m.key === "mark").amped, 5);
 });

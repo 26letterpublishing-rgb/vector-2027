@@ -5915,3 +5915,13 @@ Jason's notes, in his words, and what they became:
   shakes only". The shakes move <body>, which dragged the red layers with it; they now sit outside <body> and stay put.
   *Also: the colour layer is never part see-through (Safari would show it as a red veil); its colour slides from the
   page's green to red instead, hurrying past yellow, with a darker middle so the fade passes through red-brown.
+
+## 2026-12-08: Mark is its own multiplier (late-game damage stacking)
+- Jason asked to verify that Amps stack in the way that deals the most damage. They do: every Amp (weapon, Black
+  Market Arsenal, Amp rounds, Cybernetic Arms, Kill Window) multiplies into one Amp, and that Amp scales each multiplier
+  above ×1 (and the Attribute's) separately, so damage = dice × multipliers × Amp^(how many count), then Joker.
+- The one gap: Mark shared a slot with Backstab, Lucky 6, Whip crack and Detain, so those merged into one multiplier and
+  the Amp counted them once (Mark + Detain's 25% fell under ×1 and got no Amp at all). Jason: "fix it". Mark is now its
+  own multiplier, its own "Mark" chip in the damage show and "MARK" in the fight log.
+- Trade-off Jason was told about: with Joker, Backstab and an Amp under ×1.5 (early game), the merged ×5 was a bigger
+  Joker target, so that case is a little lower now; with any late-game Amp, the split is always higher (often 2–6×).

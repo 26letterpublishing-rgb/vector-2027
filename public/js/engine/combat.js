@@ -3327,7 +3327,7 @@ export class Combat {
     const red = this.redlineMult(this.unit(p.attackerId));
     if (red !== 1) Object.assign(zap, { stim: red, stimName: red > 1 ? "Redline" : "Redline crash" });
     if (p.pairShare) Object.assign(zap, { share: (zap.share || 1) * p.pairShare, shareName: p.pairShare === DETAIN_RULES.heldShare ? "Detain: held 75%" : "Detain: holder 25%" });
-    if (p.markMult > 1) Object.assign(zap, { share: (zap.share || 1) * p.markMult, shareName: "Mark" }); // Signal Hunter: Mark
+    if (p.markMult > 1) zap.mark = p.markMult; // Signal Hunter: Mark (its own multiplier, so the Amp scales it on its own)
     Object.assign(zap, this.armAmpFor(A, pf));
     // Signal Hunter: Kill Window (Staggered or in Recovery: double the multipliers).
     if (SH.killWindow(this, this.unit(p.attackerId), this.unit(p.targetId), p.targetPhase)) Object.assign(zap, { amp: (zap.amp || 1) * 2, ampName: zap.ampName ? `${zap.ampName} + Kill Window` : "Kill Window" });
@@ -4552,6 +4552,7 @@ export class Combat {
       damage.blast != null && damage.blast !== 1 ? `×${damage.blast} BLAST` : "",
       damage.share && damage.share !== 1 ? `×${fmt(damage.share, 2)} ${String(damage.shareName || "SHARE").toUpperCase()}` : "",
       damage.electric && damage.electric !== 1 ? `×${damage.electric} ELECTRIC` : "",
+      damage.mark && damage.mark !== 1 ? `×${fmt(damage.mark, 2)} MARK` : "",
       damage.amp && damage.amp !== 1 ? `AMP ×${fmt(damage.amp, 2)}` : "",
       damage.joker ? `×${fmt(damage.jokerAmped, 2)} JOKER` : "",
       damage.halved ? "(burst: multipliers halved)" : "",
