@@ -44,6 +44,8 @@ export function musicOnDefeat(st) {
 export const endingFor = (side) => (side === "npc" || side === "draw" ? "lose" : "win");
 
 // Hit sounds: 1-99 is the small riff, then one size up per extra digit; 0 plays nothing.
-export const riffTier = (d) => (d < 1 ? 0 : d < 100 ? 1 : String(Math.floor(d)).length - 1);
+// From a quintillion ("e" numbers, 2026-12-08) the riff stays at its biggest: past 1e21 the digit count came out
+// wrong ("1e+21" is 5 characters), and a riff per digit would drone on for minutes near the top.
+export const riffTier = (d) => (d < 1 ? 0 : d < 100 ? 1 : Math.min(18, d < 1e21 ? String(Math.floor(d)).length - 1 : 18));
 // The small riff's stabs: at least 1, 2 for 10-29, then one per 10 damage.
 export const stabCount = (d) => (d < 10 ? 1 : d < 30 ? 2 : Math.floor(d / 10));

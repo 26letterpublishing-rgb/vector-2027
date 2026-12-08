@@ -556,7 +556,8 @@ const CRITS = {
 
 const CRIT_NAMES = { shatter: "A, Shatter", boss: "B, Boss Hit" };
 // Any damage plays: 1-99 is the small riff, then one size up per extra digit
-const riffTier = d => (d < 1 ? 0 : d < 100 ? 1 : String(Math.floor(d)).length - 1);
+// "e" numbers (2026-12-08): the biggest riff from a quintillion up (see engine/musicrules.js)
+const riffTier = d => (d < 1 ? 0 : d < 100 ? 1 : Math.min(18, d < 1e21 ? String(Math.floor(d)).length - 1 : 18));
 // Small riff stabs (Jason, 2026-12-01): at least 1, 2 for 10-29, then one per 10 damage
 const stabCount = d => (d < 10 ? 1 : d < 30 ? 2 : Math.floor(d / 10));
 

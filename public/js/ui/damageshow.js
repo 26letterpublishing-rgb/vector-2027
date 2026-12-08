@@ -28,8 +28,10 @@ function writeNumber(el, v, text) {
   if (v < E_FROM || isInfinite(v)) { el.textContent = text; return; }
   const { m, e } = eParts(v);
   const exp = el.querySelector(".dmg-exp");
-  if (exp && exp.textContent === `e${e}` && el.firstChild?.nodeType === 3) { el.firstChild.textContent = m.toFixed(2); return; }
-  el.innerHTML = `${m.toFixed(2)}<span class="dmg-exp">e${e}</span>`;
+  const man = el.querySelector(".dmg-man");
+  if (exp && man && exp.textContent === `e${e}`) { man.textContent = m.toFixed(2); return; }
+  // Two spans, each with its own fill (a fill on the whole number left a ghost of the pumping exponent).
+  el.innerHTML = `<span class="dmg-man">${m.toFixed(2)}</span><span class="dmg-exp">e${e}</span>`;
 }
 // Count-ups between huge numbers run on the exponent (e18 → e19 → … → e26), not straight up, so every power of
 // 10 gets its moment on screen.
@@ -145,6 +147,8 @@ export function damagePlan({ amount, before, after, critical = false, raw, multi
     lead = corePlan.at + 700 * speed;
   }
 
+  const fire = eMoments({ base, countMs, steps, amp: ampPlan, stepCountMs: 260 * speed });
+
   const ringAt = lead + 380 * speed;                           // ring starts turning to the target
   // Armor breaks first, one piece at a time (a Shield shatters, a Shell
   // cracks), then the HP marks (Jason, 2026-11-28).
@@ -162,7 +166,33 @@ export function damagePlan({ amount, before, after, critical = false, raw, multi
   const beyond = amount >= E_FROM;
   const hold = (700 + Math.min(1100, magnitude * 150) + (critical ? 250 : 0) + (down ? 600 : 0) + (cosmic ? 900 : 0) + (beyond ? 900 : 0)) * speed;
   const end = Math.max(lead + 2000 * speed, marksEnd + hold);
-  return { magnitude, base, steps, amp: ampPlan, core: corePlan, countMs, stepCountMs: 260 * speed, lead, marks, ringAt, armorMarks, armorAt, armorInterval, marksAt, interval, marksEnd, down, end };
+  return { magnitude, base, steps, amp: ampPlan, core: corePlan, countMs, stepCountMs: 260 * speed, lead, marks, ringAt, armorMarks, armorAt, armorInterval, marksAt, interval, marksEnd, down, end, igniteAt: fire.igniteAt, eTicks: fire.ticks };
+}
+
+// When the number first reaches "e" (it catches fire) and when each new exponent shows up, for the sounds
+// (Jason, 2026-12-08: "when 'e' shows up the animation goes silent"). Follows the count-ups in frame():
+// value = countBetween(a, b, 1 - (1 - k)^3). Ticks closer than 28 ms apart are skipped (at most ~35 a second).
+export function eMoments({ base, countMs, steps, amp, stepCountMs }) {
+  const segs = [{ at: 0, a: 1, b: base, dur: countMs }];
+  steps.forEach((st, i) => segs.push({ at: st.at, a: i ? steps[i - 1].shown : base, b: st.shown, dur: stepCountMs }));
+  if (amp) segs.push({ at: amp.numberAt, a: amp.before, b: amp.final, dur: stepCountMs });
+  const ticks = [];
+  let igniteAt = null;
+  let shown = 17;                                  // the highest exponent heard so far
+  for (const { at, a, b, dur } of segs) {
+    if (!(b >= E_FROM) || !(b > a)) continue;
+    const top = Math.floor(Math.log10(Math.min(b, Number.MAX_VALUE)));
+    const logSpace = b >= 1e15 && a > 0 && b / a >= 1000;
+    for (let x = Math.max(18, shown + 1); x <= top; x += 1) {
+      const target = 10 ** x;
+      const e = logSpace ? (x - Math.log10(a)) / (Math.log10(b) - Math.log10(a)) : (target - a) / (b - a);
+      const t = at + dur * (1 - Math.cbrt(1 - Math.max(0, Math.min(1, e))));
+      if (igniteAt == null) igniteAt = t;
+      if (!ticks.length || t - ticks[ticks.length - 1].at >= 28) ticks.push({ at: t, e: x });
+      shown = x;
+    }
+  }
+  return { igniteAt, ticks };
 }
 
 // Font size in px: grows with the order of magnitude, capped to fit the width.
@@ -287,6 +317,7 @@ export class DamageShow {
         <div class="dmg-kicker"><span class="dmg-label"></span> <span class="dmg-target">→ ${escape(this.getName(event.targetId))}</span></div>
         <div class="dmg-mults"></div>
         <div class="dmg-num" data-text="0">0</div>
+        <div class="dmg-numfire" aria-hidden="true">${numberFlames()}</div>
         <div class="dmg-sparks"></div>
       </div>`;
     this.layer.classList.add("on");
@@ -576,6 +607,8 @@ export class DamageShow {
       const text = fmtNumber(value);
       if (this.numberEl.dataset.text !== text) {
         writeNumber(this.numberEl, value, text);
+        // The flames on a burning number span its width (padding and margins cancel out).
+        if (value >= E_FROM) this.stageEl?.style.setProperty("--numw", `${this.numberEl.offsetWidth}px`);
         this.numberEl.dataset.text = text;
       }
     }
@@ -651,6 +684,20 @@ export class DamageShow {
   }
 }
 
+// The number itself on fire (Jason, 2026-12-08: "i was expecting the numbers to catch fire"): tall flames rising
+// off the digits behind them, and smaller ones licking up over the front.
+function numberFlames() {
+  let html = "";
+  const tongue = (cls, n, hMin, hMax) => {
+    for (let i = 0; i < n; i += 1) {
+      const left = (i + 0.5) / n * 100 + (Math.random() * 5 - 2.5);
+      html += `<i class="${cls}" style="left:${left.toFixed(1)}%;--fh:${(hMin + Math.random() * (hMax - hMin)).toFixed(2)};--fw:${(6 + Math.random() * 6).toFixed(1)}%;--fd:${(260 + Math.random() * 320).toFixed(0)}ms;--fl:${(-Math.random() * 600).toFixed(0)}ms"></i>`;
+    }
+  };
+  tongue("back", 22, 0.75, 1.5);
+  tongue("front", 14, 0.35, 0.7);
+  return html;
+}
 // Fire look: tongues of flame across the back, each its own width, height and flicker.
 function flameTongues(n) {
   let html = "";

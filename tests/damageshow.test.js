@@ -131,3 +131,19 @@ test("choosing now: the slice breathes once every 1.4 s", async () => {
   assert.ok(Math.abs(activePulse(700) - 1) < 1e-9, "brightest half-way");
   assert.ok(activePulse(1400) < 1e-9, "back to dim after one breath");
 });
+// Jason (2026-12-08): "when 'e' shows up the animation goes silent". The show now knows when the number catches fire
+// and when each new exponent appears, so the sounds land on them.
+test("e numbers: the ignition and a tick for each new exponent, in order", async () => {
+  const { damagePlan } = await import("../public/js/ui/damageshow.js");
+  const hp = { before: { stability: 4, core: 2 }, after: { stability: 0, core: 0 } };
+  const quiet = damagePlan({ amount: 1e15, raw: 1e14, multipliers: [{ value: 10 }], ...hp });
+  assert.equal(quiet.igniteAt, null);
+  assert.equal(quiet.eTicks.length, 0);
+  const into = damagePlan({ amount: 1.08e18, raw: 9e16, multipliers: [{ value: 2 }, { value: 2 }, { value: 3 }], ...hp });
+  assert.ok(into.igniteAt >= into.steps[2].at && into.igniteAt <= into.steps[2].at + into.stepCountMs, "on the last slam");
+  assert.deepEqual(into.eTicks.map((t) => t.e), [18]);
+  const huge = damagePlan({ amount: 1e26, raw: 1e20, multipliers: [{ value: 1e3 }, { value: 1e3 }], ...hp });
+  assert.deepEqual(huge.eTicks.map((t) => t.e).slice(0, 3), [18, 19, 20], "the dice total catches fire at the end of its count");
+  for (let i = 1; i < huge.eTicks.length; i += 1) assert.ok(huge.eTicks[i].at - huge.eTicks[i - 1].at >= 28 && huge.eTicks[i].e > huge.eTicks[i - 1].e);
+  assert.equal(huge.eTicks.at(-1).e, 26);
+});

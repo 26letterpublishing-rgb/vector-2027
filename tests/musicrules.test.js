@@ -40,6 +40,7 @@ test("endings and riff sizes", () => {
   assert.equal(endingFor("draw"), "lose");
   assert.equal(endingFor("someUnitId"), "win");
   assert.deepEqual([0, 5, 99, 100, 999, 1000, 1e6].map(riffTier), [0, 1, 1, 2, 2, 3, 6]);
+  assert.deepEqual([1e18, 1e21, 5.26e26, Number.MAX_VALUE].map(riffTier), [18, 18, 18, 18]);
   assert.deepEqual([3, 10, 29, 30, 45, 99].map(stabCount), [1, 2, 2, 3, 4, 9]);
 });
 

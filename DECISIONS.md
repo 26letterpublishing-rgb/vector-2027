@@ -6070,3 +6070,15 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
 - Jason: "add fire for 4b". Fire is the look; Void is gone.
 - Explore Features: "Past the cap" became "Into e" and "∞ Infinite"; the number list runs to ∞; the dream hit now
   shows its real damage, 5.26e26.
+
+## 2026-12-08: "e" numbers: sound, and the number catches fire
+- Jason: "i noticed when "e" shows up the animation goes silent. also i was expecting the numbers to catch fire".
+- The crunch and the climbing exponent had no sounds of their own. *Now: when the number first reaches e it gets an
+  implosion suck, a deep boom and a WHOOMPH of flame, then a fire roar and crackles until the show ends; each new
+  exponent ticks a semitone higher, with a thump on every e10, e20, … (ui/showaudio.js, timed by eMoments in
+  damageshow.js). The preview page plays the real sounds now.
+- *The number itself burns: tall flames rise off the digits behind it (taller the higher the exponent) and smaller
+  ones lick up over the front; the bonus chips stay on top of the flames.
+- Fixed: a faint ghost of the exponent showed behind the number (the mantissa and exponent now each have their own
+  fill). Fixed: the music's damage riff read 1e21 and up as a 5-digit number; from a quintillion it now plays the
+  biggest riff (tier 18) instead of one that would drone on for minutes near the top.

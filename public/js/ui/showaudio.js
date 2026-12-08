@@ -172,6 +172,30 @@ export function playShowAudio(plan, event) {
     tone("square", 2349, 2349, ms(ap.numberAt) + 0.07, 0.18, 0.06);
   }
 
+  // ---- "e" numbers (Jason, 2026-12-08: "when 'e' shows up the animation goes silent") ----
+  // *The number crunches down and catches fire: an implosion suck, a deep boom and a roaring burst of flame, then
+  // the fire keeps roaring and crackling until the show ends. Each new exponent ticks up a step higher.
+  if (plan.igniteAt != null) {
+    const at = ms(plan.igniteAt);
+    const until = ms(plan.end) - at;
+    noise("bandpass", 7000, 250, 1.4, at - 0.12, 0.16, 0.35, { attack: 0.1 });          // the suck in
+    tone("sine", 110, 22, at, 1.6, 1.0, { clean: true, attack: 0.003 });                // the boom
+    tone("square", 180, 40, at, 0.35, 0.3);
+    noise("lowpass", 9000, 600, 0.7, at, 0.5, 0.8, { attack: 0.004 });                 // the crunch
+    noise("bandpass", 500, 1400, 0.6, at + 0.03, 1.2, 0.55, { attack: 0.05 });         // WHOOMPH: flames bursting up
+    noise("lowpass", 900, 500, 0.5, at + 0.2, Math.max(0.6, until), 0.22, { attack: 0.4 }); // the roar, all the way
+    for (let k = 0, t = at + 0.25; t < at + until - 0.2 && k < 220; k += 1) {           // crackles
+      t += 0.03 + Math.random() * 0.12;
+      noise("highpass", 2500 + Math.random() * 3500, 0, 1, t, 0.015 + Math.random() * 0.03, 0.08 + Math.random() * 0.12, { attack: 0.001 });
+    }
+  }
+  (plan.eTicks || []).forEach(({ at, e }, i) => {
+    const f = Math.min(4200, 520 * Math.pow(2, Math.min(36, i) / 12));                 // a semitone higher each time
+    tone("square", f, f * 1.12, ms(at), 0.05, 0.06);
+    tone("triangle", f / 2, f / 2, ms(at), 0.06, 0.05);
+    if (e % 10 === 0) tone("sine", 90, 30, ms(at), 0.3, 0.5, { clean: true });         // a thump on every e10, e20, …
+  });
+
   // ---- count-up ticks, then the lock chime ----
   if (!zero) {
     const tickGap = 34;

@@ -34,8 +34,10 @@
 </div>
 <script type="module">
   import { DamageShow, fmtDamage } from "/js/ui/damageshow.js";
+  import { playShowAudio } from "/js/ui/showaudio.js";
+  import { sound } from "/js/ui/sound.js";
   const ring = document.getElementById("ring");
-  const show = new DamageShow({ getName: () => "OP Johnson", anchor: () => ring.getBoundingClientRect(), shakeTarget: document.getElementById("shake") });
+  const show = new DamageShow({ getName: () => "OP Johnson", anchor: () => ring.getBoundingClientRect(), shakeTarget: document.getElementById("shake"), onStart: (plan, event) => playShowAudio(plan, event) });
   const hp = { before: { stability: 10, core: 6 }, after: { stability: 0, core: 0 } };
   const M = (key, label, value) => ({ key, label, value });
   const HITS = {
@@ -53,6 +55,7 @@
   document.querySelector("[data-play=dream]").textContent += ` (${fmtDamage(HITS.dream.amount)})`;
   document.querySelectorAll("[data-play]").forEach((b) => b.addEventListener("click", () => {
     if (show.active) return;
+    sound.unlock?.();
     show.play({ targetId: "t", ...HITS[b.dataset.play], ...hp });
   }));
   const tick = () => { show.frame(); requestAnimationFrame(tick); };
