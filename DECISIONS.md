@@ -5982,3 +5982,11 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
   multiplier is above ×1. *The Amp scales the multiplier, not the doubling (×25 doubled, Amp ×2: ×100).
 - Card: "Your biggest damage multiplier is doubled." (art: "×3 Strength becomes ×6"). The damage show's Joker card
   reads ×2 with the biggest one's name, e.g. "Joker (Strength)".
+
+## 2026-12-08: Damage ceilings reviewed, nothing changed
+- Jason, on the uncapped Milestone Amps (Cybernetic Arms, Milestone Black Market weapons): "that all sounds intended.
+  dont adjust. high attributes and milestones should be the only way to get quadrillions of damage."
+- Before Milestone 10 the best hit is about 18,000 without the Black Market; with Erasure Beam + Amp rounds + Kill
+  Window (Amps that ignore Milestones) it can reach 42–70 million, but only if the party opens the Black Market early
+  (Computers × Milestones ≥ 25 per PC: average Computers 3 at Milestone 9) and the GM hands out 350+ Yomi. Jason:
+  "Yeah don't change anything. this all feels fine."
