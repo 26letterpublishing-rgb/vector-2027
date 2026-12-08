@@ -1,21 +1,21 @@
 // Joker (Jason, 2026-12-07): a rare Ability at Gambling 7 (1 ball) and Null 12 (1 ball).
-// "Your biggest damage multiplier is applied twice."
+// 2026-12-08: "Double your biggest multiplier" (it used to apply it twice).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { computeDamage, damageMultipliers, makeDuelFighter } from "../public/js/engine/rules.js";
 import { lottery } from "../public/js/engine/abilities.js";
 
-test("Joker applies the biggest multiplier a second time", () => {
-  const base = { raw: 10, strRating: 3, critical: true, targetPhase: null };
+test("Joker doubles the biggest multiplier", () => {
+  const base = { raw: 10, strRating: 6, critical: true, targetPhase: null }; // STR ×4, critical ×2
   const plain = computeDamage(base);
   const joker = computeDamage({ ...base, joker: true });
-  const top = Math.max(plain.str, plain.crit);
-  assert.equal(joker.joker, top);
-  assert.equal(joker.applied, Math.floor(plain.exact * top + 1e-9));
-  // The damage show slams the biggest one down again, last.
+  assert.equal(joker.joker, 2);
+  assert.equal(joker.applied, Math.floor(plain.exact * 2 + 1e-9)); // ×4 becomes ×8, not ×16
+  // The damage show slams a ×2 Joker card for the biggest one, last.
   const list = damageMultipliers(joker, null);
   assert.equal(list.at(-1).key, "joker");
-  assert.equal(list.at(-1).value, top);
+  assert.equal(list.at(-1).value, 2);
+  assert.match(list.at(-1).label, /Strength/);
 });
 
 test("Joker does nothing when nothing is above ×1", () => {
@@ -25,11 +25,12 @@ test("Joker does nothing when nothing is above ×1", () => {
   assert.equal(d.joker, undefined);
 });
 
-test("Joker with Amp doubles the amped multiplier", () => {
+test("Joker with Amp: the doubled multiplier is Amped, the doubling isn't", () => {
   const base = { raw: 10, strRating: 3, critical: false, targetPhase: null, amp: 1.5 };
   const plain = computeDamage(base);
   const joker = computeDamage({ ...base, joker: true });
-  assert.ok(Math.abs(joker.exact - plain.exact * plain.str * 1.5) < 1e-6);
+  assert.ok(Math.abs(joker.exact - plain.exact * 2) < 1e-6);
+  assert.equal(damageMultipliers(joker, null).at(-1).amped, undefined);
 });
 
 test("Joker's balls: 1 at Gambling 7, 1 at Null 12, 2 with both", () => {

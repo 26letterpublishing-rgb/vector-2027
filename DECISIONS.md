@@ -5973,4 +5973,12 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
   OVERWRITE ×2.3, REDLINE!…), the attack (pistol, sniper, beam, katana, thrown grenade), then the damage show with the
   real math (computeDamage), so the chips, the Amp and the number are what a fight would show.
 - *The 7: Mark + The Opening (105), Call Out → Kill Window (680), Black Market gunner (187,945), Cyborg haymaker
-  (219,648), Ghostwalker Overwrite (12,089), Marked grenade (1,224), The whole table (about 2.3 billion).
+  (219,648), Ghostwalker Overwrite (12,089; 2,628 after the Joker nerf), Marked grenade (1,224), The whole table (about 2.3
+  billion; 139 million after the Joker nerf).
+
+## 2026-12-08: Joker nerf
+- Jason: "We need to nerf joker then. 'Double your biggest multiplier' was my intention." It used to apply the biggest
+  multiplier twice (a ×25 Strength hit became ×625). Now it doubles it: ×25 becomes ×50, a ×2 on the hit whenever some
+  multiplier is above ×1. *The Amp scales the multiplier, not the doubling (×25 doubled, Amp ×2: ×100).
+- Card: "Your biggest damage multiplier is doubled." (art: "×3 Strength becomes ×6"). The damage show's Joker card
+  reads ×2 with the biggest one's name, e.g. "Joker (Strength)".

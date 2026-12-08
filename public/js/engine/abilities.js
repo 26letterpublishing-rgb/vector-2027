@@ -292,7 +292,7 @@ SKILL_ABILITIES.showstopper = {
 SKILL_ABILITIES.joker = {
   title: "Joker", attr: "CHA", requires: {},
   sources: [{ skill: "Gambling", balls: { 7: 1 } }, { rating: "NUL", balls: { 12: 1 } }], tagText: "Rare · Gambling 7 · Null 12",
-  text: "Your biggest damage multiplier is applied twice.",
+  text: "Your biggest damage multiplier is doubled.",
 };
 // Anticipation (Jason, 2026-11-29; first called "Fast thinker"): the Decision
 // meter starts filling during Recovery (II: already during Execution). The
@@ -655,7 +655,7 @@ const CARD_RULES = {
   anticipation: ["Decision starts filling", "as soon as you're in Recovery", "Act the moment Recovery ends"],
   "anticipation-2": ["Decision starts filling", "already in Execution", "Needs Anticipation"],
   showstopper: ["Narrate your attack", "The GM rewards it: ×1.0 to ×1.5", "Its own damage multiplier"],
-  joker: ["Your biggest damage multiplier", "is applied twice", "×3 Strength hits ×9"],
+  joker: ["Your biggest damage multiplier", "is doubled", "×3 Strength becomes ×6"],
   "quick-change": ["Armor on or off mid-fight", "takes 5 seconds instead of 10", "Still counts as Recovery"],
   adrenaline: ["+2 Exertion at the start", "of every fight", "Never past your maximum"],
   energy: ["+1 Max Exertion", "Refills when you rest", "One more d12 to spend"],

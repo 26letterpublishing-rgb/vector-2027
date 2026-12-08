@@ -464,12 +464,11 @@ export function computeDamage({ raw, strRating, critical, targetPhase, attr = "S
   // as one combined value (engine/bmweapons.js).
   const others = [crit, extra, phase, bl, power, run, flair, swing, sh, el, st, mk, ...named.map((m) => m.value)];
   const ampd = (m) => (m > 1 ? m * amp : m);
-  // Joker (Jason, 2026-12-07: "Your biggest damage multiplier is applied twice."): the hit's biggest multiplier,
-  // as it counts (after the Amp), is multiplied in once more. *Only one above ×1 (a ×0.5 isn't doubled down);
-  // the Amp itself isn't one of them (it scales the others).
-  const jokerOf = (list) => { const top = Math.max(1, ...list); return joker && top > 1 ? top : 1; };
-  const jokerPlain = jokerOf([str, ...others]);
-  const jokerAmped = amp === 1 ? jokerPlain : jokerOf([str, ...others].map(ampd));
+  // Joker (Jason, 2026-12-08, the nerf: "'Double your biggest multiplier' was my intention"): the hit's biggest
+  // multiplier counts ×2 (×25 becomes ×50, not ×25 twice). The Amp scales the multiplier, not the doubling
+  // ((×25 × 2) with Amp ×2 = ×100), so it's a plain ×2 on the hit whenever some multiplier is above ×1.
+  const jokerPlain = joker && Math.max(str, ...others) > 1 ? 2 : 1;
+  const jokerAmped = jokerPlain;
   const plain = raw * str * others.reduce((p, m) => p * m, 1) * jokerPlain;
   const exact = amp === 1 ? plain : raw * [str, ...others].reduce((p, m) => p * ampd(m), 1) * jokerAmped;
   const full = Math.floor(capDamage(exact) + 1e-9);
@@ -519,8 +518,8 @@ export function damageMultipliers(damage, targetPhase) {
   const amp = damage.amp && damage.amp !== 1 ? damage.amp : null;
   const sorted = list.map((m, i) => ({ m, i })).sort((a, b) => a.m.value - b.m.value || a.i - b.i)
     .map(({ m }) => (amp && m.value > 1 ? { ...m, amped: m.value * amp } : m));
-  // Joker: the biggest one slams down a second time, last of all.
-  if (damage.joker && sorted.length) { const top = sorted[sorted.length - 1]; sorted.push({ ...top, key: "joker", label: `Joker (${top.label})` }); }
+  // Joker: a ×2 card for the biggest one, last of all (the Amp doesn't scale it).
+  if (damage.joker && sorted.length) { const top = sorted[sorted.length - 1]; sorted.push({ key: "joker", label: `Joker (${top.label})`, value: 2 }); }
   return sorted;
 }
 // The Amp on a hit, for the damage show: { value, name } or null.
