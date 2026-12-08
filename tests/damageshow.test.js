@@ -69,16 +69,34 @@ test("bigger damage shows bigger; fits the screen up to 100,000, then spills pas
   assert.ok(damageFontSize(16, 1400) >= damageFontSize(15, 1400), "no jump down at 16");
 });
 
-test("safety net: absurd damage is capped and still reads", async () => {
+// Jason (2026-12-08): the quadrillion cap is gone. Damage stops only at the biggest number (about 1.8e308).
+test("safety net: absurd damage stops at the biggest number and still reads", async () => {
   const { computeDamage, capDamage, MAX_DAMAGE } = await import("../public/js/engine/rules.js");
-  const { fmtDamage, quakeSize, damagePlan, damageFontSize } = await import("../public/js/ui/damageshow.js");
-  assert.equal(computeDamage({ raw: 1e300, strRating: 16, critical: true, targetPhase: "recovery" }).applied, MAX_DAMAGE);
+  const { fmtDamage, quakeSize, damagePlan, damageFontSize, damageTier, countBetween } = await import("../public/js/ui/damageshow.js");
+  assert.equal(computeDamage({ raw: 1e307, strRating: 16, critical: true, targetPhase: "recovery" }).applied, MAX_DAMAGE);
   assert.equal(computeDamage({ raw: Infinity, strRating: 1, critical: false, targetPhase: "decision" }).applied, MAX_DAMAGE);
   assert.equal(capDamage(NaN), 0);
   assert.equal(fmtDamage(999_999_999_999), "999,999,999,999");
   assert.equal(fmtDamage(1.92e12), "1.92 TRILLION");
   assert.equal(fmtDamage(1e15), "1.00 QUADRILLION");
-  assert.equal(fmtDamage(Infinity), "0");
+  assert.equal(fmtDamage(999e15), "999.00 QUADRILLION");
+  // From a quintillion: Balatro-style "e", 2 decimals, rounded down.
+  assert.equal(fmtDamage(1e18), "1.00e18");
+  assert.equal(fmtDamage(6.6049e26), "6.60e26");
+  assert.equal(fmtDamage(1.7e308), "1.70e308");
+  assert.equal(fmtDamage(MAX_DAMAGE), "∞ INFINITE");
+  assert.equal(fmtDamage(Infinity), "∞ INFINITE");
+  assert.equal(fmtDamage(NaN), "0");
+  assert.equal(MAX_DAMAGE, Number.MAX_VALUE);
+  assert.equal(computeDamage({ raw: 1e20, strRating: 1, critical: false, targetPhase: "decision" }).applied, 1e20, "no quadrillion cap");
+  assert.equal(JSON.parse(JSON.stringify({ d: computeDamage({ raw: Infinity, strRating: 1, critical: false, targetPhase: "decision" }).applied })).d, MAX_DAMAGE, "survives the room sync");
+  // The "e" tier fits the screen again (the digits crunch down into it).
+  assert.equal(damageTier(1e18), "beyond");
+  assert.ok(damageFontSize(6.6e26, 375) * (5 * 0.68 + 0.36 + 0.82 + 0.15) <= 375 * 0.95);
+  // Count-ups between huge numbers climb through every power of 10.
+  assert.ok(Math.abs(Math.log10(countBetween(1e18, 1e26, 0.5)) - 22) < 1e-9);
+  const big = damagePlan({ amount: Number.MAX_VALUE, raw: 1e300, multipliers: [{ value: 1e8 }], before: { stability: 10, core: 10 }, after: { stability: 0, core: 0 } });
+  assert.ok(Number.isFinite(big.end) && big.end < 16000, `show lasts ${big.end} ms`);
   // The earthquake and fury stop growing: same as 10 million, never past the screen margin.
   assert.equal(quakeSize(1e12), quakeSize(1e7));
   assert.ok(quakeSize(1e15) <= 64);

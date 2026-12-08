@@ -11,6 +11,7 @@
 //   attack that needs rolls (state.pending.type === "resolution").
 //   Combat time is frozen while anything is pending, except that a PC whose
 //   Command Window expired lets everyone else run at 0.2x speed.
+import { fmtDamage } from "./bignum.js";
 import { MINI_RULES, GUARD_RULES, COUNTER_RULES, CARRY_RULES, LOOT_RULES, DETAIN_RULES, DISARM_RULES, CONFIG, ACTIONS, WRESTLE_NEEDS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECHS, MECH_WEAPONS, MECH_RULES, FIRE_RULES, GRENADES, GRENADE_RULES, ATTACHMENTS, withAttachments, weaponById } from "./config.js";
 import {
   actionTiming, attributeRating, attributeDice, skillLevel, skillForRolls, gearSkillNames, decisionSpeed, commandWindowSeconds,
@@ -4607,7 +4608,7 @@ export class Combat {
     this.log(`${A.name} → ${T.name} ${damage.applied.toLocaleString()} dmg${label ? ` (${label})` : ""}`, {
       kind: critical ? "crit" : "hit", unitId: A.id,
       detail: [
-        `${pf.kind === "punch" ? "STR" : "DMG"} ${results.join("+")}=${raw}${damage.coreBonus ? ` +${damage.coreBonus} HURT ME MORE = ${damage.raw}` : ""} ${mult} = ${fmt(damage.exact, 2)}${damage.core ? ` → ${damage.preCore} CORE ${coreSigned(damage.core)}` : ""} → ${damage.applied}`,
+        `${pf.kind === "punch" ? "STR" : "DMG"} ${results.join("+")}=${raw}${damage.coreBonus ? ` +${damage.coreBonus} HURT ME MORE = ${damage.raw}` : ""} ${mult} = ${bigOr(damage.exact, fmt(damage.exact, 2))}${damage.core ? ` → ${bigOr(damage.preCore, damage.preCore)} CORE ${coreSigned(damage.core)}` : ""} → ${bigOr(damage.applied, damage.applied)}`,
         ...(armorLine ? [armorLine] : []),
         `vs T${threshold ?? 1}${coreThreshold(T) !== threshold ? `/${coreThreshold(T) ?? 1}✕` : ""}: broke ${applied.stabilityLost} ○ ${applied.coreLost} ✕${applied.excessIgnored ? ", excess ignored" : ""} · ${T.hp.stability}○ ${T.hp.core}✕ left`,
       ],
@@ -5182,6 +5183,8 @@ export function diceText(pool) {
   return Object.entries(counts).sort((a, b) => b[0] - a[0]).map(([sides, n]) => `${n}d${sides}`).join("+");
 }
 
+// Damage in the log: trillions and up read like the damage show ("6.60e26", Jason 2026-12-08).
+const bigOr = (v, plain) => (v >= 1e12 || v === Infinity ? fmtDamage(v) : plain);
 export function fmt(value, digits = 2) {
   return Number(value).toFixed(digits);
 }

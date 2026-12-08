@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vector: "e" damage numbers (preview)</title>
+<link rel="stylesheet" href="/css/app.css">
+<style>
+  body { margin: 0; min-height: 100vh; background: #040806; color: #cfe9d6; font: 15px/1.45 system-ui, sans-serif; overflow-x: hidden; }
+  .wrap { padding: 16px; max-width: 760px; }
+  h1 { font-size: 20px; margin: 0 0 4px; color: #4ade80; }
+  h2 { font-size: 14px; margin: 18px 0 6px; color: #9fb3a8; text-transform: uppercase; letter-spacing: .06em; }
+  p { margin: 0 0 10px; color: #9fb3a8; font-size: 13.5px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btn { border: 1px solid #2c5a3c; border-radius: 8px; background: #0d1a12; color: #cfe9d6; padding: 8px 13px; font: inherit; cursor: pointer; }
+  .btn.on { border-color: #4ade80; background: #143a22; color: #fff; }
+  .ring { position: fixed; left: 50%; bottom: 14vh; width: 120px; height: 120px; margin-left: -60px; border-radius: 50%;
+    border: 6px solid #2bd8ff; box-shadow: 0 0 20px rgba(43, 216, 255, .5); display: grid; place-items: center; color: #9fe8ff; font: 700 12px/1 monospace; }
+</style>
+</head>
+<body>
+<div id="shake">
+  <div class="wrap">
+    <h1>"e" damage numbers: pick a look</h1>
+    <p>Jason (2026-12-08): no more quadrillion cap. Trillions and quadrillions still read as words. From a quintillion the number reads Balatro-style ("6.60e26"), all the way to "∞ INFINITE". When a hit crosses into "e", the giant spilling digits crunch down into the e form with a flash. After that, the exponent pumps each time it ticks up (e18 → e19 → … → e26), and the shake lasts longer the higher it goes.</p>
+    <h2>Look</h2>
+    <div class="btns" id="looks">
+      <button class="btn on" data-look="fire">A · Fire</button>
+      <button class="btn" data-look="void">B · Void</button>
+    </div>
+    <p style="margin-top:8px" id="lookNote"></p>
+    <h2>Play</h2>
+    <div class="btns">
+      <button class="btn" data-play="into">Crossing into e (999 quadrillion → 1.08e18)</button>
+      <button class="btn" data-play="dream">A dream-hit style combo</button>
+      <button class="btn" data-play="inf">∞ INFINITE</button>
+    </div>
+  </div>
+  <div class="ring" id="ring">TARGET</div>
+</div>
+<script type="module">
+  import { DamageShow, setELook, fmtDamage } from "/js/ui/damageshow.js";
+  const NOTES = {
+    fire: "Fire: the number burns white-gold with a dark edge; flames climb up behind it and get taller the higher the exponent; sparks become embers that float up; the screen goes a dark ember orange.",
+    void: "Void: the screen goes dark and starry and slowly pulls inward; the number glows white-hot with a violet edge and a cyan exponent; a black hole spins behind it and grows with the exponent; sparks get sucked in.",
+  };
+  let look = "fire";
+  const note = () => { document.getElementById("lookNote").textContent = NOTES[look]; };
+  note();
+  document.querySelectorAll("[data-look]").forEach((b) => b.addEventListener("click", () => {
+    look = b.dataset.look; setELook(look); note();
+    document.querySelectorAll("[data-look]").forEach((x) => x.classList.toggle("on", x === b));
+  }));
+  const ring = document.getElementById("ring");
+  const show = new DamageShow({ getName: () => "OP Johnson", anchor: () => ring.getBoundingClientRect(), shakeTarget: document.getElementById("shake") });
+  const hp = { before: { stability: 10, core: 6 }, after: { stability: 0, core: 0 } };
+  const M = (key, label, value) => ({ key, label, value });
+  const HITS = {
+    into: { amount: 9e16 * 12, raw: 9e16, critical: true, multipliers: [M("phase", "Recovery", 2), M("crit", "Critical", 2), M("str", "Strength", 3)] },
+    dream: (() => {
+      const amp = 192.375;
+      const ms = [M("show", "Showstopper", 1.5), M("aftermarket", "Aftermarket", 1.5), M("stim", "Redline", 1.5), M("crit", "Critical", 2), M("joker", "Joker (Perception)", 2),
+        M("phase", "Recovery", 2.25), M("mark", "Mark", 2.5), M("boost", "Broken Vessel Shot", 3), M("double", "Double or Nothing ×2", 4), M("str", "Perception", 25)];
+      const plain = ms.reduce((v, m) => v * m.value, 48);
+      const amped = ms.map((m) => ({ ...m, amped: m.key === "joker" ? 2 : m.value * amp })); // the Amp doesn't scale Joker's ×2
+      return { amount: Math.floor(amped.reduce((v, m) => v * m.amped, 48)), raw: 48, critical: true, multipliers: amped, amp: { value: amp, name: "Amp", before: plain } };
+    })(),
+    inf: { amount: Number.MAX_VALUE, raw: 4e305, critical: true, multipliers: [M("phase", "Recovery", 2.25), M("crit", "Critical", 2), M("double", "Double or Nothing ×2", 4), M("str", "Perception", 25)] },
+  };
+  document.querySelector("[data-play=dream]").textContent += ` (${fmtDamage(HITS.dream.amount)})`;
+  document.querySelectorAll("[data-play]").forEach((b) => b.addEventListener("click", () => {
+    if (show.active) return;
+    show.play({ targetId: "t", ...HITS[b.dataset.play], ...hp });
+  }));
+  const tick = () => { show.frame(); requestAnimationFrame(tick); };
+  tick();
+</script>
+</body>
+</html>

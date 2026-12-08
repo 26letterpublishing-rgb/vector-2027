@@ -6055,3 +6055,18 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
 - The multiplier chips now wrap onto new lines, never wider than the screen. *With more than 2 rows they get smaller,
   with more than 3 smaller again, and the whole stack moves down if its top would leave the screen. *The AMPLIFIED
   banner's text shrinks on narrow phones so it fits. The big number still spills past the edges (earlier rule).
+
+## 2026-12-08: No more quadrillion cap: "e" numbers (preview public/etier-preview.html)
+- Jason: "instead of capping at a quadrillion, can we add the "e" functions like in balatro once numbers get too high?
+  after you remove the cap update the animations". Answers: 1 b, 2 a, 3 a, 4 b.
+- Damage reads in full up to 999,999,999,999, then "1.92 TRILLION" / "4.50 QUADRILLION" (unchanged), then from a
+  quintillion (1e18) Balatro-style with 2 decimals, rounded down: "6.60e26" (engine/bignum.js; the combat log too).
+- The cap is now the biggest number a computer holds (about 1.8e308), shown as "∞ INFINITE" (MAX_DAMAGE in rules.js).
+- A new animation tier from 1e18: the spilling digits crunch down into the e form with a flash (it fits the screen
+  again so it can be read); the exponent pumps every time it ticks up, and count-ups climb one power of 10 at a time;
+  the shake lasts longer the higher the exponent.
+- *The tier's new look: two options in the preview, A Fire (burning white-gold number, flames that grow with the
+  exponent, rising embers) and B Void (dark starfield, white-hot number, a spinning black hole, sparks pulled in).
+  Waiting on Jason's pick; Fire is switched on until then.
+- Explore Features: "Past the cap" became "Into e" and "∞ Infinite"; the number list runs to ∞; the dream hit now
+  shows its real damage, 5.26e26.

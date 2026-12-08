@@ -1050,6 +1050,112 @@ button.skill-chip.on { background: color-mix(in srgb, var(--attr) 25%, transpare
 .dmg-layer.dmg-cosmic .dmg-stage:not(.exit) { animation: dmgCosmicWobble 2.4s ease-in-out .4s infinite; }
 @keyframes dmgCosmicWobble { 0%, 100% { rotate: -1.5deg; } 50% { rotate: 1.5deg; } }
 .dmg-layer.leaving .dmg-aura { opacity: 0; }
+/* ---- The "e" tier (Jason, 2026-12-08: no more quadrillion cap; Balatro-style "6.60e26" from a quintillion) ----
+   The spilling digits crunch down into e form with a flash; the exponent pumps each time it ticks up; the shake
+   grows with it. Two looks (public/etier-preview.html) until Jason picks: Fire and Void. --ek: 0 at e18 → 1 at the top. */
+.dmg-flames, .dmg-void { display: none; pointer-events: none; }
+.dmg-stage.crunch .dmg-num { animation: dmgCrunch .55s cubic-bezier(.2, 1.5, .35, 1) both !important; }
+@keyframes dmgCrunch {
+  0% { transform: scale(2.8, 2.2); filter: brightness(3) blur(6px); letter-spacing: .4em; }
+  35% { transform: scale(.7, 1.25); filter: brightness(2.2) blur(0); letter-spacing: -.12em; }
+  65% { transform: scale(1.12, .92); filter: brightness(1.4); }
+  100% { transform: none; filter: none; letter-spacing: -.02em; }
+}
+.dmg-exp { display: inline-block; -webkit-text-fill-color: currentColor; animation: dmgExpTick .32s cubic-bezier(.2, 1.8, .35, 1) both; transform-origin: 20% 80%; }
+@keyframes dmgExpTick { 0% { transform: scale(1.7) rotate(-8deg); filter: brightness(2.5); } 100% { transform: none; filter: none; } }
+.tier-beyond .dmg-num::before, .tier-beyond .dmg-num::after { display: none; }
+.tier-beyond .dmg-mult { font-size: 24px; }
+.tier-beyond .dmg-mult b { font-size: 28px; }
+.tier-beyond.infinite .dmg-num { letter-spacing: .02em; }
+
+/* Fire: the number burns white-gold, flames climb behind it and grow with the exponent, embers fly. */
+.dmg-layer.look-fire .tier-beyond .dmg-num {
+  background: linear-gradient(0deg, #ff6a00 0%, #ffb31a 35%, #fff3c4 70%, #fff 100%); background-size: 100% 220%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: max(2px, calc(var(--size) * .035)) #4a1600; text-shadow: none;
+  filter: drop-shadow(0 0 calc(var(--size) * .1) rgba(255, 170, 40, .95)) drop-shadow(0 0 calc(var(--size) * .3) rgba(255, 106, 0, .7));
+  animation: dmgSlam .5s cubic-bezier(.2, 1.6, .35, 1) both, dmgBurn .7s ease-in-out infinite alternate;
+}
+.dmg-layer.look-fire .tier-beyond.pump .dmg-num { animation: dmgPump .4s cubic-bezier(.2, 1.6, .35, 1) both, dmgBurn .7s ease-in-out infinite alternate; }
+.dmg-layer.look-fire .dmg-exp { color: #fff; filter: drop-shadow(0 0 8px #ffcf42); }
+@keyframes dmgBurn { from { background-position: 0 100%; } to { background-position: 0 40%; } }
+.dmg-layer.look-fire .tier-beyond .dmg-kicker { text-shadow: 0 0 14px #ffb31a, 0 0 28px #ff6a00; }
+.dmg-layer.dmg-back.look-fire::before { background: radial-gradient(circle at 50% 35%, transparent 20%, rgba(50, 14, 0, .72) 85%); animation: none; }
+.dmg-layer.look-fire.dmg-rays .dmg-aura {
+  background:
+    radial-gradient(circle, rgba(255, 255, 230, .6), rgba(255, 179, 26, .35) 6%, transparent 15%),
+    repeating-conic-gradient(rgba(255, 179, 26, .34) 0deg 7deg, transparent 7deg 18deg, rgba(255, 106, 0, .26) 18deg 25deg, transparent 25deg 36deg);
+}
+.dmg-layer.look-fire .dmg-flames {
+  display: block; position: absolute; left: 50%; top: calc(var(--ny, 30%) + var(--os, 0px));
+  width: min(130vw, 1500px); height: calc(40vh + var(--ek, 0) * 40vh); translate: -50% -78%;
+  -webkit-mask: linear-gradient(0deg, transparent, #000 25%); mask: linear-gradient(0deg, transparent, #000 25%);
+}
+.dmg-flames i {
+  position: absolute; bottom: 8%; width: var(--fw); height: var(--fh); translate: -50% 0; transform-origin: 50% 100%;
+  border-radius: 50% 50% 38% 38% / 70% 70% 30% 30%;
+  background: radial-gradient(ellipse 50% 60% at 50% 82%, #fff6d0, #ffcf42 28%, #ff8a1a 55%, rgba(255, 106, 0, .4) 72%, transparent 80%);
+  filter: blur(7px); mix-blend-mode: screen; opacity: .9;
+  animation: dmgFlame var(--fd) ease-in-out var(--fl) infinite alternate;
+}
+@keyframes dmgFlame {
+  0% { transform: scale(.85, .8) skewX(-6deg); opacity: .75; }
+  50% { transform: scale(1.05, 1.15) skewX(4deg); opacity: 1; }
+  100% { transform: scale(.92, 1.3) skewX(-3deg); opacity: .85; }
+}
+.dmg-layer.look-fire .dmg-flash { background: radial-gradient(circle at 50% 30%, rgba(255, 250, 220, .85), rgba(255, 140, 20, .35) 40%, rgba(40, 8, 0, .5) 100%); }
+.dmg-layer.look-fire .dmg-wave { border-color: rgba(255, 220, 140, .95); box-shadow: 0 0 34px rgba(255, 140, 20, .9), inset 0 0 22px rgba(255, 106, 0, .8); }
+.dmg-layer.look-fire .dmg-sparks i { border-radius: 50%; animation-name: dmgEmber; }
+@keyframes dmgEmber {
+  0% { transform: translate(0, 0) scale(1.4); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(var(--dx), calc(var(--dy) * .6 - 160px)) scale(.2); opacity: 0; }
+}
+
+/* Void: the screen goes dark and starry, the number glows white-hot, a black hole spins behind it and sparks
+   get pulled in. */
+.dmg-layer.look-void .tier-beyond .dmg-num {
+  background: none; color: #fff; -webkit-text-fill-color: #fff;
+  -webkit-text-stroke: max(2px, calc(var(--size) * .03)) #6b2bff; text-shadow: none;
+  filter: drop-shadow(0 0 calc(var(--size) * .08) #fff) drop-shadow(0 0 calc(var(--size) * .2) #b78cff) drop-shadow(0 0 calc(var(--size) * .45) rgba(72, 200, 255, .7));
+  animation: dmgSlam .5s cubic-bezier(.2, 1.6, .35, 1) both, dmgVoidPulse 1.6s ease-in-out infinite;
+}
+.dmg-layer.look-void .tier-beyond.pump .dmg-num { animation: dmgPump .4s cubic-bezier(.2, 1.6, .35, 1) both, dmgVoidPulse 1.6s ease-in-out infinite; }
+.dmg-layer.look-void .dmg-exp { color: #48c8ff; -webkit-text-fill-color: #48c8ff; }
+@keyframes dmgVoidPulse { 0%, 100% { opacity: 1; } 50% { opacity: .86; } }
+.dmg-layer.look-void .tier-beyond .dmg-kicker { color: #e6d9ff; text-shadow: 0 0 14px #b78cff, 0 0 28px #48c8ff; }
+.dmg-layer.dmg-back.look-void::before {
+  background:
+    radial-gradient(circle at 50% calc(var(--ny, 30%) + var(--os, 0px)), transparent 6%, rgba(4, 0, 16, .93) 45%),
+    radial-gradient(circle, rgba(255, 255, 255, .9) 1px, transparent 1.6px) 0 0 / 43px 47px,
+    radial-gradient(circle, rgba(183, 140, 255, .8) 1px, transparent 1.6px) 17px 9px / 71px 61px,
+    rgba(4, 0, 16, .55);
+  animation: dmgStarsIn 6s linear infinite;
+}
+@keyframes dmgStarsIn { from { transform: scale(1.25); } to { transform: scale(1); } }
+.dmg-layer.look-void.dmg-rays .dmg-aura { opacity: 0; }
+.dmg-layer.look-void .dmg-void {
+  display: block; position: absolute; left: 50%; top: calc(var(--ny, 30%) + var(--os, 0px));
+  width: min(150vmin, calc(var(--size) * (5 + var(--ek, 0) * 5))); aspect-ratio: 1; translate: -50% -50%;
+}
+.dmg-void i, .dmg-void::before { content: ""; position: absolute; inset: 0; border-radius: 50%; }
+.dmg-void i {
+  background: conic-gradient(from 0deg, transparent, #b78cff 12%, #fff 18%, #48c8ff 26%, transparent 45%, #6b2bff 62%, #e6d9ff 70%, transparent 88%);
+  -webkit-mask: radial-gradient(circle, transparent 30%, #000 34%, #000 44%, transparent 64%);
+  mask: radial-gradient(circle, transparent 30%, #000 34%, #000 44%, transparent 64%);
+  filter: blur(3px); animation: dmgRays 1.8s linear infinite;
+}
+.dmg-void::before { inset: 31%; background: #000; box-shadow: 0 0 30px 6px rgba(183, 140, 255, .9), inset 0 0 20px rgba(72, 200, 255, .5); }
+.dmg-layer.look-void .dmg-flash { background: radial-gradient(circle at 50% 30%, rgba(255, 255, 255, .95), rgba(183, 140, 255, .4) 30%, rgba(2, 0, 10, .85) 100%); }
+.dmg-layer.look-void .dmg-wave { border-color: rgba(230, 217, 255, .95); box-shadow: 0 0 34px rgba(183, 140, 255, .9), inset 0 0 22px rgba(72, 200, 255, .7); }
+.dmg-layer.look-void .dmg-sparks i { animation-name: dmgPulledIn; }
+@keyframes dmgPulledIn {
+  0% { transform: translate(calc(var(--dx) * 1.8), calc(var(--dy) * 1.8)) scale(1.2); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translate(0, 0) rotate(var(--r)) scale(.1); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .dmg-flames i, .dmg-void i, .dmg-layer.dmg-back.look-void::before { animation: none; } }
+
 
 body.reduced .dmg-num, body.reduced .dmg-num::before, body.reduced .dmg-num::after { animation-duration: .2s; }
 body.reduced .dmg-mult { animation-duration: .2s; }

@@ -5,7 +5,8 @@ import { drawWithLocks } from "../engine/abilities.js";
 import { armorTrack, hitArmor } from "../engine/armor.js";
 import { CONFIG } from "../engine/config.js";
 import { NETWORK_STATS, creditTick, hashSeed, newNetwork, randomProfile, rng } from "../engine/network.js";
-import { capDamage, computeDamage, damageMultipliers, damageAmp } from "../engine/rules.js";
+import { MAX_DAMAGE, capDamage, computeDamage, damageMultipliers, damageAmp } from "../engine/rules.js";
+import { fmtDamage } from "../engine/bignum.js";
 import { wornArmor } from "../engine/shop.js";
 import { endlessHTML, fastForward, newEndless, takeReward } from "../ui/endless.js";
 import { escapeHtml } from "../ui/history.js";
@@ -41,11 +42,14 @@ export const DAMAGE_PREVIEWS = [
   { label: "Thousands", raw: 420, critical: true, multipliers: [{ key: "phase", label: "Execution", value: 1.5 }, { key: "str", label: "Strength", value: 1.6 }, { key: "crit", label: "Critical", value: 2 }] },
   { label: "6 figures", raw: 23000, critical: true, multipliers: [{ key: "phase", label: "Recovery", value: 2 }, { key: "crit", label: "Critical", value: 2 }, { key: "str", label: "Strength", value: 2.2 }] },
   { label: "Millions", raw: 160000, critical: true, multipliers: [{ key: "phase", label: "Recovery", value: 2 }, { key: "crit", label: "Critical", value: 2 }, { key: "str", label: "Strength", value: 3 }] },
-  // The safety net: trillions read as words; past a quadrillion the damage stops there.
+  // Trillions and quadrillions read as words; from a quintillion, "e" numbers (Jason, 2026-12-08).
   { label: "Trillions", raw: 160e9, critical: true, multipliers: [{ key: "phase", label: "Recovery", value: 2 }, { key: "crit", label: "Critical", value: 2 }, { key: "str", label: "Strength", value: 3 }] },
   // AMPLIFIED (Black Market weapons): the Amp slams down after the multipliers.
   { label: "Amplified", raw: 40, critical: true, amp: 1.8, multipliers: [{ key: "phase", label: "Recovery", value: 2 }, { key: "str", label: "Perception", value: 1.6 }, { key: "crit", label: "Critical", value: 2 }] },
-  { label: "Past the cap", raw: 9e14, critical: true, multipliers: [{ key: "phase", label: "Recovery", value: 2 }, { key: "crit", label: "Critical", value: 2 }, { key: "str", label: "Strength", value: 3 }] },
+  // Into the "e" tier on the last slam: the digits crunch down into "1.08e18".
+  { label: "Into e", raw: 9e16, critical: true, multipliers: [{ key: "phase", label: "Recovery", value: 2 }, { key: "crit", label: "Critical", value: 2 }, { key: "str", label: "Strength", value: 3 }] },
+  // As high as it goes: "∞ INFINITE".
+  { label: "∞ Infinite", raw: 4e305, critical: true, multipliers: [{ key: "phase", label: "Recovery", value: 2.25 }, { key: "crit", label: "Critical", value: 2 }, { key: "double", label: "Double or Nothing ×2", value: 4 }, { key: "str", label: "Perception", value: 25 }] },
 ];
 // Ability combos (Jason, 2026-12-08: "simulate actual abilities being used ... how it would look irl rather than just
 // big numbers"). Each one plays its abilities' callouts on the map, then the attack, then the damage show with the
@@ -79,9 +83,9 @@ export const DAMAGE_COMBOS = [
   // with all four buffs (2d10 → 4d12, all 12s = 48), Black Market Arsenal ×1.5, Amp rounds ×1.25, PER 16 (×25), Joker,
   // Opportunist (Recovery ×2.25), Redline, Broken Vessel Shot (6 Exertion: ×4), Showstopper ×1.5 and a critical.
   // The party: a Signal Hunter (a critical Mark, ×2.5) and two Chaos Engineers (both Double or Nothing: ×4; both in
-  // Critical Mass, both roll a 20: Amp ×3 × ×3). Amp ×192.4 on 12 multipliers: about 6.6 × 10^26, so it hits the cap.
+  // Critical Mass, both roll a 20: Amp ×3 × ×3). Amp ×192.4 on 12 multipliers: 5.26e26.
   { label: "Milestone 85: the dream hit", epic: true,
-    who: "A perfect world at Milestone 85. Three allies set up one Black Courier: a Signal Hunter's critical Mark, two Chaos Engineers' Double or Nothing (×4) and Critical Mass (two natural 20s). Then a Bloodhound Rifle with every Aftermarket buff, PER 16, Arsenal, Amp rounds, Joker, Redline, Broken Vessel Shot, Showstopper and a critical, into a target in Recovery. It hits the 1 quadrillion cap.",
+    who: "A perfect world at Milestone 85. Three allies set up one Black Courier: a Signal Hunter's critical Mark, two Chaos Engineers' Double or Nothing (×4) and Critical Mass (two natural 20s). Then a Bloodhound Rifle with every Aftermarket buff, PER 16, Arsenal, Amp rounds, Joker, Redline, Broken Vessel Shot, Showstopper and a critical, into a target in Recovery. About 5.26e26.",
     calls: [["attacker", "MILESTONE 85"], ["ally1", "MARKED ×2.5"], ["ally2", "DOUBLE OR NOTHING"], ["ally3", "DOUBLE OR NOTHING ×4"],
       ["ally2", "CRITICAL MASS"], ["ally3", "CRITICAL MASS"], ["ally2", "d20 = 20!"], ["ally3", "d20 = 20!"],
       ["attacker", "AFTERMARKET ×4"], ["attacker", "REDLINE!"], ["attacker", "BROKEN VESSEL ×4"], ["target", "OPPORTUNIST"], ["attacker", "SHOWSTOPPER"]],
@@ -101,7 +105,7 @@ export function syncAnimTab() {
   $("cabinetTabs").style.setProperty("--tab-count", on ? 6 : 5);
   if (!on && app.sheetTab === "animations") { app.sheetTab = "attributes"; if ($("cabinet").classList.contains("open")) openSheet("attributes"); }
 }
-export const ANIM_VALUES = [1, 3, 8, 15, 20, 45, 150, 999, 4500, 25000, 480000, 7.5e6, 3.2e9, 1.92e12, 1e15];
+export const ANIM_VALUES = [1, 3, 8, 15, 20, 45, 150, 999, 4500, 25000, 480000, 7.5e6, 3.2e9, 1.92e12, 1e15, 2.5e18, 5.26e26, 1e100, MAX_DAMAGE];
 export const animState = { crit: false, phase: "decision", attr: "none", target: null };
 export const animTarget = () => combat.unit(animState.target) || sheetUnit();
 export function animationsHTML(c) {
@@ -116,7 +120,7 @@ export function animationsHTML(c) {
     <div class="setting"><div>Who gets hit</div>${seg("target", who)}</div>
     <div class="equip-head">Damage</div>
     <div class="anim-values">${ANIM_VALUES.map((v) => `<button type="button" class="chip-btn anim-val" data-anim-dmg="${v}">${v >= 1e6 ? fmtShort(v) : v.toLocaleString()}</button>`).join("")}</div>
-    <div class="anim-custom"><label>Any amount <input type="number" min="0" max="1000000000000000" step="1" value="1234" data-anim-custom aria-label="Damage amount"></label><button type="button" class="chip-btn go" data-anim-play>Play</button></div>
+    <div class="anim-custom"><label>Any amount <input type="number" min="0" step="1" value="1234" data-anim-custom aria-label="Damage amount"></label><button type="button" class="chip-btn go" data-anim-play>Play</button></div>
     <div class="equip-head">Multipliers that slam down first</div>
     <div class="setting"><div>Critical<small>×2</small></div>${seg("crit", [[false, "no"], [true, "yes"]])}</div>
     <div class="setting"><div>Target's phase<small>Prep/Exec ×1.5 · Recovery ×2</small></div>${seg("phase", [["decision", "Decision"], ["execution", "Exec"], ["recovery", "Recovery"]])}</div>
@@ -233,7 +237,7 @@ async function previewHallucination(root, id) {
   const hint = stage.hint?.(c);
   if (hint) ghostHint(hint);
 }
-export const fmtShort = (v) => (v >= 1e15 ? "1 quadrillion (cap)" : v >= 1e12 ? `${+(v / 1e12).toFixed(2)} trillion` : v >= 1e9 ? `${+(v / 1e9).toFixed(1)} billion` : `${+(v / 1e6).toFixed(1)} million`);
+export const fmtShort = (v) => (v >= 1e18 ? fmtDamage(v) : v >= 1e15 ? `${+(v / 1e15).toFixed(2)} quadrillion` : v >= 1e12 ? `${+(v / 1e12).toFixed(2)} trillion` : v >= 1e9 ? `${+(v / 1e9).toFixed(1)} billion` : `${+(v / 1e6).toFixed(1)} million`);
 // A hit of about `amount` with the chosen multipliers: the dice total is
 // worked backwards so the slams land on (about) that number.
 export function animPreview(amount) {

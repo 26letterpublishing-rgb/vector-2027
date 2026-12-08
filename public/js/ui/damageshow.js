@@ -18,15 +18,28 @@
 // ("1.92 TRILLION", "4.50 QUADRILLION"), so the number always fits and reads.
 // Anything that isn't a real number shows as 0; the engine caps damage at a
 // quadrillion anyway.
-const BIG_NAMES = [[1e15, "QUADRILLION"], [1e12, "TRILLION"]];
-export function fmtDamage(n) {
-  const v = Number.isFinite(n) ? Math.max(0, n) : 0;
-  for (const [size, name] of BIG_NAMES) {
-    if (v >= size) return `${(Math.floor((v / size) * 100) / 100).toFixed(2)} ${name}`;
-  }
-  return Math.round(v).toLocaleString("en-US");
-}
+// Jason (2026-12-08) took the quadrillion cap off: from a quintillion the number reads Balatro-style ("6.60e26"),
+// up to "∞ INFINITE" (engine/bignum.js).
+import { fmtDamage, eParts, isInfinite, E_FROM } from "../engine/bignum.js";
+export { fmtDamage };
 const fmtNumber = fmtDamage;
+// Write the number. In "e" form the exponent gets its own span, made new (so it pumps) only when it ticks up.
+function writeNumber(el, v, text) {
+  if (v < E_FROM || isInfinite(v)) { el.textContent = text; return; }
+  const { m, e } = eParts(v);
+  const exp = el.querySelector(".dmg-exp");
+  if (exp && exp.textContent === `e${e}` && el.firstChild?.nodeType === 3) { el.firstChild.textContent = m.toFixed(2); return; }
+  el.innerHTML = `${m.toFixed(2)}<span class="dmg-exp">e${e}</span>`;
+}
+// Count-ups between huge numbers run on the exponent (e18 → e19 → … → e26), not straight up, so every power of
+// 10 gets its moment on screen.
+export function countBetween(a, b, k) {
+  if (!(b >= 1e15) || !(a > 0) || b / a < 1000) return a + (b - a) * k;
+  return Math.min(b, 10 ** (Math.log10(a) + (Math.log10(b) - Math.log10(a)) * k));
+}
+// The "e" tier's look (two options in public/etier-preview.html until Jason picks one).
+export let eLook = "fire";
+export function setELook(look) { eLook = look; }
 const fmtMult = (v) => (Math.round(v * 100) / 100).toString();
 // Visual and sound fury stops growing here (10 million): past it, bigger
 // numbers look as wild as the cosmic tier allows, never more.
@@ -45,6 +58,7 @@ export const calmK = (amount) => Math.max(0, Math.min(1, (amount - 1) / (CALM_MA
 
 export function damageTier(amount) {
   if (!(amount > 0)) return "zero";
+  if (amount >= E_FROM) return "beyond";
   if (amount >= 1e6) return "cosmic";
   if (amount >= 1e5) return "mythic";
   if (amount >= 1e3) return "huge";
@@ -147,7 +161,8 @@ export function damagePlan({ amount, before, after, critical = false, raw, multi
   const marksEnd = marksAt + marks.length * interval;
   const down = after.stability + after.core === 0 && before.stability + before.core > 0;
   const cosmic = amount >= 1e6;
-  const hold = (700 + Math.min(1100, magnitude * 150) + (critical ? 250 : 0) + (down ? 600 : 0) + (cosmic ? 900 : 0)) * speed;
+  const beyond = amount >= E_FROM;
+  const hold = (700 + Math.min(1100, magnitude * 150) + (critical ? 250 : 0) + (down ? 600 : 0) + (cosmic ? 900 : 0) + (beyond ? 900 : 0)) * speed;
   const end = Math.max(lead + 2000 * speed, marksEnd + hold);
   return { magnitude, base, steps, amp: ampPlan, core: corePlan, countMs, stepCountMs: 260 * speed, lead, marks, ringAt, armorMarks, armorAt, armorInterval, marksAt, interval, marksEnd, down, end };
 }
@@ -163,6 +178,8 @@ export function damageFontSize(amount, viewportWidth) {
   // than digits, commas and spaces narrower. Plus a little for the italic lean.
   const width = [...fmtNumber(amount)].reduce((w, ch) => w + (/[0-9]/.test(ch) ? 0.68 : /[,.]/.test(ch) ? 0.36 : ch === " " ? 0.3 : /[MW]/.test(ch) ? 1.0 : 0.82), 0.15);
   const fits = (viewportWidth * 0.88) / width;
+  // The "e" tier: the spilling digits crunch down into "6.60e26", which fits the screen so it can be read.
+  if (amount >= E_FROM) return Math.max(24, Math.min(wanted * 1.3, (viewportWidth * 0.94) / width));
   // Past 100,000 the number stops shrinking to fit (Jason, 2026-11-28: "At
   // insane levels the numbers should get so big it doesn't fit all the way
   // on the screen"). Each order of magnitude spills 20% further past the
@@ -265,7 +282,9 @@ export class DamageShow {
     this.stageY = y;
     this.back.innerHTML = `
       <div class="dmg-flash ${critNow ? "crit" : ""}"></div>
-      <div class="dmg-aura"></div>`;
+      <div class="dmg-aura"></div>
+      <div class="dmg-flames">${flameTongues(14)}</div>
+      <div class="dmg-void"><i></i></div>`;
     this.layer.innerHTML = `
       <div class="dmg-stage ${critNow ? "crit" : ""}" style="--y:${y.toFixed(0)}px">
         <div class="dmg-kicker"><span class="dmg-label"></span> <span class="dmg-target">→ ${escape(this.getName(event.targetId))}</span></div>
@@ -297,7 +316,18 @@ export class DamageShow {
     const m = fury(value);
     const st = this.stageEl;
     if (!st) return;
-    for (const t of ["zero", "calm", "small", "big", "huge", "mythic", "cosmic"]) st.classList.toggle(`tier-${t}`, t === tier);
+    const wasBeyond = st.classList.contains("tier-beyond");
+    for (const t of ["zero", "calm", "small", "big", "huge", "mythic", "cosmic", "beyond"]) st.classList.toggle(`tier-${t}`, t === tier);
+    st.classList.toggle("infinite", isInfinite(value));
+    // Into the "e" tier: the digits crunch down into e form with a flash.
+    if (tier === "beyond" && !wasBeyond) {
+      st.classList.remove("crunch");
+      void st.offsetWidth;
+      st.classList.add("crunch");
+      clearTimeout(this.crunchTimer);
+      this.crunchTimer = setTimeout(() => st.classList.remove("crunch"), 600);
+      if (this.show) this.shockwave(4);
+    }
     // Calm (1-20): how far it has warmed up, for the outline and glow.
     const wasCalm = this.layer.classList.contains("calm");
     this.layer.classList.toggle("calm", tier === "calm");
@@ -307,11 +337,17 @@ export class DamageShow {
     if (wasCalm && tier !== "calm" && st.classList.contains("crit")) this.setLabel("crit");
     const size = damageFontSize(value, innerWidth);
     st.style.setProperty("--size", `${size.toFixed(0)}px`);
+    this.layer.style.setProperty("--size", `${size.toFixed(0)}px`); // the Void look's black hole (back layer)
     // The number's centre, for the glow and the rays behind it.
     if (this.stageY) this.layer.style.setProperty("--ny", `${(this.stageY - size * 0.55).toFixed(0)}px`);
     st.style.setProperty("--mag", m.toFixed(2));
-    this.layer.classList.toggle("dmg-mythic", tier === "mythic" || tier === "cosmic");
-    this.layer.classList.toggle("dmg-cosmic", tier === "cosmic");
+    this.layer.classList.toggle("dmg-mythic", tier === "mythic" || tier === "cosmic" || tier === "beyond");
+    this.layer.classList.toggle("dmg-cosmic", tier === "cosmic" || tier === "beyond");
+    this.layer.classList.toggle("dmg-beyond", tier === "beyond");
+    for (const look of ["fire", "void"]) this.layer.classList.toggle(`look-${look}`, tier === "beyond" && eLook === look);
+    // How far into the "e" tier (0 at e18, 1 at the top): the fire and the void grow with it.
+    st.style.setProperty("--ek", tier === "beyond" ? Math.min(1, (Math.log10(value) - 18) / 290).toFixed(3) : "0");
+    this.layer.style.setProperty("--ek", st.style.getPropertyValue("--ek"));
     this.layer.style.setProperty("--mag", m.toFixed(2));
     this.fitChips(); // a bigger number can push the chips off the top
   }
@@ -320,7 +356,8 @@ export class DamageShow {
   quake(value) {
     if (this.show.reduced || !this.shakeTarget || !(value > 0)) return;
     const px = quakeSize(value);
-    const ms = 450 + Math.min(900, fury(value) * 110) + (value >= 1e6 ? 500 : 0);
+    // In the "e" tier the shake keeps growing with the exponent (it lasts longer; it can't get wider).
+    const ms = 450 + Math.min(900, fury(value) * 110) + (value >= 1e6 ? 500 : 0) + (value >= E_FROM ? Math.min(1400, (Math.log10(value) - 17) * 30) : 0);
     for (const el of [this.shakeTarget, value >= 1e5 ? this.layer : null]) {
       if (!el) continue;
       el.style.setProperty("--shake", `${px.toFixed(1)}px`);
@@ -476,7 +513,10 @@ export class DamageShow {
   sparks(count, critical, add) {
     const box = this.layer.querySelector(".dmg-sparks");
     if (!box) return;
-    const colors = critical ? ["#ff355e", "#ffcf42", "#44f4a2", "#48c8ff", "#c15dff"] : ["#ff3fa4", "#ffb86b", "#ffffff", "#ff7ac8"];
+    const beyond = this.layer.classList.contains("dmg-beyond");
+    const colors = beyond && eLook === "fire" ? ["#ffcf42", "#ff8a1a", "#fff3c4", "#ffb347"]
+      : beyond && eLook === "void" ? ["#ffffff", "#b78cff", "#48c8ff", "#e6d9ff"]
+      : critical ? ["#ff355e", "#ffcf42", "#44f4a2", "#48c8ff", "#c15dff"] : ["#ff3fa4", "#ffb86b", "#ffffff", "#ff7ac8"];
     const m = Number(this.stageEl?.style.getPropertyValue("--mag")) || this.show.plan.magnitude;
     let html = "";
     for (let i = 0; i < Math.min(count, 120); i += 1) {
@@ -525,21 +565,24 @@ export class DamageShow {
       // 15 and under just appear at their value: no counting.
       if (cp && t >= cp.at) {
         const k = Math.min(1, (t - cp.at) / plan.stepCountMs);
-        value = cp.before <= STILL_MAX ? cp.final : cp.before + (cp.final - cp.before) * (1 - Math.pow(1 - k, 3));
+        value = cp.before <= STILL_MAX ? cp.final : countBetween(cp.before, cp.final, 1 - Math.pow(1 - k, 3));
       } else if (!done) {
         const k = Math.min(1, t / plan.countMs);
-        value = plan.base <= STILL_MAX ? plan.base : plan.base * (1 - Math.pow(1 - k, 3));
+        value = plan.base <= STILL_MAX ? plan.base : countBetween(1, plan.base, 1 - Math.pow(1 - k, 3));
       } else if (ap && t >= ap.numberAt) {
         const k = Math.min(1, (t - ap.numberAt) / plan.stepCountMs);
-        value = ap.final <= STILL_MAX ? ap.final : ap.before + (ap.final - ap.before) * (1 - Math.pow(1 - k, 3));
+        value = ap.final <= STILL_MAX ? ap.final : countBetween(ap.before, ap.final, 1 - Math.pow(1 - k, 3));
       } else {
         const step = plan.steps[done - 1];
         const prev = done > 1 ? plan.steps[done - 2].shown : plan.base;
         const k = Math.min(1, (t - step.at) / plan.stepCountMs);
-        value = step.shown <= STILL_MAX ? step.shown : prev + (step.shown - prev) * (1 - Math.pow(1 - k, 3));
+        value = step.shown <= STILL_MAX ? step.shown : countBetween(prev, step.shown, 1 - Math.pow(1 - k, 3));
       }
       const text = fmtNumber(value);
-      if (this.numberEl.textContent !== text) { this.numberEl.textContent = text; this.numberEl.dataset.text = text; }
+      if (this.numberEl.dataset.text !== text) {
+        writeNumber(this.numberEl, value, text);
+        this.numberEl.dataset.text = text;
+      }
     }
 
     // Armor breaks first, on the ring like the HP marks (Jason, 2026-11-28):
@@ -611,6 +654,17 @@ export class DamageShow {
       lastPopAge: broken ? t - (plan.marksAt + (broken - 1) * plan.interval) : Infinity,
     };
   }
+}
+
+// Fire look: tongues of flame across the back, each its own width, height and flicker.
+function flameTongues(n) {
+  let html = "";
+  for (let i = 0; i < n; i += 1) {
+    const left = (i + 0.5) / n * 100 + (Math.random() * 6 - 3);
+    const h = 45 + Math.random() * 45;
+    html += `<i style="left:${left.toFixed(1)}%;--fh:${h.toFixed(0)}%;--fw:${(9 + Math.random() * 9).toFixed(1)}%;--fd:${(380 + Math.random() * 420).toFixed(0)}ms;--fl:${(-Math.random() * 800).toFixed(0)}ms"></i>`;
+  }
+  return html;
 }
 
 function escape(text) {

@@ -403,10 +403,10 @@ export function strengthMultiplier(rating) {
   return 1 + 0.1 * rating * (rating - 1);
 }
 
-// Safety net (Jason, 2026-11-28: players "will find a way to break this
-// game"): damage never goes past one quadrillion. Whole numbers stay exact
-// well beyond that, and nothing downstream sees Infinity or "not a number".
-export const MAX_DAMAGE = 1e15;
+// Safety net (Jason, 2026-11-28: players "will find a way to break this game"). It was one quadrillion; Jason
+// (2026-12-08) took that off: damage now goes as high as a number can go (about 1.8e308, shown as "∞ INFINITE").
+// It stops there so nothing downstream sees Infinity or "not a number" (Infinity doesn't survive the room sync).
+export const MAX_DAMAGE = Number.MAX_VALUE;
 export function capDamage(n) {
   const v = Number(n);
   if (Number.isNaN(v)) return 0;
