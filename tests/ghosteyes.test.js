@@ -57,7 +57,7 @@ test("Ghost Eyes Abilities: five from the start, the rest at their Null", () => 
   assert.equal(abilityInfo("ge:afterimage").attr, "NUL");
   assert.equal(abilitySection("ge:afterimage"), "Null");
   assert.equal(lottery(make("Drone Shepherd")).filter((e) => e.id.startsWith("ge:")).length, 0);
-  assert.equal(GHOST_EYES.length, 16);
+  assert.equal(GHOST_EYES.length, 17); // 2026-12-08: Overwrite (Null 9)
 });
 
 test("Ghostwalkers have no placeholder Class Abilities", () => {

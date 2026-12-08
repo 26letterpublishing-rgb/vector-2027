@@ -14,7 +14,8 @@
 //   unit.unobserved      Unobserved is banked: the next Dodge gets +Null
 //   unit.signalJamUntil  combat time this unit's Signal Jam ends
 import { ownsAbility } from "./abilities.js";
-import { attributeRating } from "./rules.js";
+import { attributeRating, rollingDice, corePenalty } from "./rules.js";
+import { checkTotal } from "./dice.js";
 import { hexDistance, sameHex } from "./hexgrid.js";
 import { quickOpposed } from "./huntercombat.js";
 
@@ -31,6 +32,27 @@ export const TRICK_IDS = TRICKS.map((t) => t.id);
 
 const owns = (u, id) => ownsAbility(u?.character, id);
 const live = (combat) => combat.state.units.filter((u) => u.pos && !u.defeated);
+// Overwrite (Ghost Eyes, Null 9; Jason, 2026-12-08): 1 Reverence, roll Null (its dice, keep 2, Core counts); the
+// owner's next hit gets Amp ×(1 + 0.1 per point), multiplied with their other Amps. A miss keeps it*; one at a time*.
+export const OVERWRITE_PER_POINT = 0.1;
+export function rollOverwrite(combat, unit) {
+  const c = unit.character;
+  const results = rollingDice(c, "NUL").map((s) => 1 + Math.floor(combat.rng() * s));
+  const r = checkTotal({ results, corePenalty: corePenalty(c) });
+  unit.overwriteAmp = Math.round((1 + OVERWRITE_PER_POINT * r.total) * 100) / 100;
+  return { total: r.total, results, amp: unit.overwriteAmp };
+}
+// The Amp a hit carries from Overwrite (spent by the hit): 1 if none.
+export function takeOverwrite(unit) {
+  const amp = unit?.overwriteAmp || 1;
+  if (unit) unit.overwriteAmp = null;
+  return amp;
+}
+// Fold an Overwrite Amp into a hit's Amp (zap: the computeDamage extras).
+export function withOverwrite(zap, amp) {
+  if (!(amp > 1)) return zap;
+  return Object.assign(zap, { amp: Math.round((zap.amp || 1) * amp * 10000) / 10000, ampName: zap.ampName ? `${zap.ampName} + Overwrite` : "Overwrite" });
+}
 export const nullOf = (c) => Math.max(1, c?.attributes?.NUL ? attributeRating(c, "NUL") : 1);
 
 // ---------- the buttons (fightabilities.js) ----------

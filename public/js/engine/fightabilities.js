@@ -19,7 +19,7 @@ import { computeDamage, attributeRating } from "./rules.js";
 import { hexDistance } from "./hexgrid.js";
 import { ownsAbility } from "./abilities.js";
 import { SH_RULES, quickOpposed } from "./huntercombat.js";
-import { trickOptions, useTrick, TRICK_IDS } from "./fighttricks.js"; // Return to Sender, Unobserved, Static Touch, Signal Jam, Wireless Takeover
+import { trickOptions, useTrick, TRICK_IDS, rollOverwrite } from "./fighttricks.js"; // Return to Sender, Unobserved, Static Touch, Signal Jam, Wireless Takeover
 import { courierFightOptions, useCourierAbility, isCourierAbility } from "./couriertricks.js"; // Hot Delivery, Care Package
 export const SPECIAL_DELIVERY = { dice: 8, sides: 10, range: 10 };
 
@@ -27,6 +27,7 @@ export const FIGHT_ABILITIES = [
   { id: "ce:wildcard", label: "Wildcard", text: "Decision meter to 90%" },
   { id: "ce:change-of-plans", label: "Change of Plans", text: "pick a new action, no time lost" },
   { id: "ge:mandela-teleport", label: "Mandela Teleport", text: "swap places with anyone", target: true },
+  { id: "ge:overwrite", label: "Overwrite", text: "1 Reverence: roll Null, your next hit gets Amp ×1 +0.1 per point", repeat: true },
   { id: "ge:nullification", label: "Nullification", text: "the next attack that would hurt you does nothing" },
   { id: "bc:bulk-order", label: "Bulk Order", text: "every ally's guns reloaded" },
   { id: "bc:special-delivery", label: "Special Delivery", text: "8d10 × INT on their hex, half next to it", target: true },
@@ -61,6 +62,11 @@ export function fightAbilityOptions(combat, unitId) {
       else if (!targets.length) note = "no one to swap with";
     }
     if (unit.nullArmed && a.id === "ge:nullification") note = "armed";
+    if (a.id === "ge:overwrite") {
+      const c = unit.character;
+      if (unit.overwriteAmp > 1) note = `ready: Amp ×${unit.overwriteAmp} on your next hit`;
+      else if (c.team !== "pc" || !c.reverenceUnlocked || (c.reverence || 0) < 1) note = "1 Reverence needed";
+    }
     if (!used && a.id === "bc:special-delivery") {
       const here = combat.hexOf(unit);
       targets = combat.state.units.filter((u) => u.id !== unit.id && u.pos && !u.defeated && hexDistance(here, combat.hexOf(u)) <= SPECIAL_DELIVERY.range).map((u) => ({ id: u.id, name: u.character.name }));
@@ -120,6 +126,11 @@ export function useFightAbility(combat, unitId, id, { targetId = null, sprite = 
   } else if (id === "ce:change-of-plans") {
     combat.toDecision(unit, CONFIG.atbThreshold);
     combat.log(`${name}: Change of Plans! A new action, no time lost.`, { kind: "action", unitId });
+  } else if (id === "ge:overwrite") {
+    unit.character.reverence -= 1;
+    combat.emit({ type: "reverence", unitId, left: unit.character.reverence });
+    const r = rollOverwrite(combat, unit);
+    combat.log(`${name}: Overwrite. 1 Reverence, Null rolled ${r.total}: the next hit gets Amp ×${r.amp}.`, { kind: "action", unitId, detail: [r.results.join(" + ")] });
   } else if (id === "ge:mandela-teleport") {
     const other = option.targets.some((t) => t.id === targetId) ? combat.unit(targetId) : null;
     if (!other) return { ok: false, error: "Pick who to swap with." };

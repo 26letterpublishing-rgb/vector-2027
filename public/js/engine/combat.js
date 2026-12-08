@@ -3332,6 +3332,7 @@ export class Combat {
     if (p.markMult > 1) zap.mark = p.markMult; // Signal Hunter: Mark (its own multiplier, so the Amp scales it on its own)
     Object.assign(zap, this.armAmpFor(A, pf));
     // Signal Hunter: Kill Window (Staggered or in Recovery: double the multipliers).
+    FT.withOverwrite(zap, p.overwriteAmp); // Overwrite (Ghost Eyes)
     if (SH.killWindow(this, this.unit(p.attackerId), this.unit(p.targetId), p.targetPhase)) Object.assign(zap, { amp: (zap.amp || 1) * 2, ampName: zap.ampName ? `${zap.ampName} + Kill Window` : "Kill Window" });
     return computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: pf.noMult ? 1 : attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase, phaseMult: this.phaseDamage(this.unit(p.attackerId), this.unit(p.targetId), targetPhase), critExtra: pf.critExtra || 1, halve: Boolean(pf.burst) && !pf.mech, ...boost, ...momentum, ...show, ...strike, ...zap, joker: ownsAbility(A, "joker") });
   }
@@ -3930,6 +3931,7 @@ export class Combat {
     SH.noteAttack(attacker, target);
     if (SH.openingCritical(attacker, outcome)) this.log(`${attacker.character.name}: The Opening! A critical hit.`, { kind: "action", unitId: attacker.id });
     p.markMult = outcome?.winner === "attacker" ? SH.takeMark(target) : 1;
+    if (outcome?.winner === "attacker") p.overwriteAmp = FT.takeOverwrite(attacker); // Overwrite (Ghost Eyes): spent by a hit
     if (p.markMult > 1) this.log(`${target.character.name} was Marked: this hit deals ×${p.markMult}.`, { kind: "action", unitId: attacker.id });
     // Luck Snowball: a critical hit (attacker) or a Dodge's critical (defender) gives +1 Reverence.
     for (const [u, crit] of [[attacker, outcome?.critical], [target, outcome?.criticalFailure]]) {
@@ -4076,7 +4078,7 @@ export class Combat {
     if (pf.shockwave) {
       const around = this.state.units.filter((u) => u !== attacker && u !== target && !u.defeated && u.pos && hexDistance(this.hexOf(u), this.hexOf(target)) <= 1);
       for (const u of around) {
-        const half = computeDamage({ raw: damageSum(results), core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: false, targetPhase: this.effectivePhase(u), phaseMult: this.phaseDamage(attacker, u, this.effectivePhase(u)), share: pf.shockwave, shareName: "Shockwave", ...this.armAmpFor(A, pf), ...this.splashMults(attacker, u), joker: ownsAbility(A, "joker") });
+        const half = computeDamage({ raw: damageSum(results), core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: false, targetPhase: this.effectivePhase(u), phaseMult: this.phaseDamage(attacker, u, this.effectivePhase(u)), share: pf.shockwave, shareName: "Shockwave", ...FT.withOverwrite(this.armAmpFor(A, pf), p.overwriteAmp), ...this.splashMults(attacker, u), joker: ownsAbility(A, "joker") });
         this.dealDamage(attacker, u, half, { ...opts, label: "shockwave" });
         if (!u.defeated) this.pushBack(u, target.pos, 1, attacker);
       }
@@ -4797,12 +4799,13 @@ export class Combat {
     const pf = this.profileOf(p);
     const raw = damageSum(results);
     const center = hexCenter(this.board, p.blast.hex);
+    const overwrite = p.overwriteAmp || FT.takeOverwrite(attacker); // Overwrite (Ghost Eyes): the whole blast
     for (const v of p.blast.victims) {
       const unit = this.unit(v.id);
       if (!unit || unit.defeated) continue;
       const phase = this.effectivePhase(unit);
       const share = pf.volley ? { share: MECH_WEAPONS["mech-rockets"].share, shareName: "Triple Rockets ÷3" } : {};
-      const damage = computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: phase, phaseMult: this.phaseDamage(attacker, unit, phase), blast: v.share, ...(p.showstopper > 1 ? { show: p.showstopper } : {}), ...share, ...this.armAmpFor(A, pf), ...this.splashMults(attacker, unit), joker: ownsAbility(A, "joker") });
+      const damage = computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: phase, phaseMult: this.phaseDamage(attacker, unit, phase), blast: v.share, ...(p.showstopper > 1 ? { show: p.showstopper } : {}), ...share, ...FT.withOverwrite(this.armAmpFor(A, pf), overwrite), ...this.splashMults(attacker, unit), joker: ownsAbility(A, "joker") });
       const r = this.dealDamage(attacker, unit, damage, { results, raw, pf, critical: p.outcome.critical, targetPhase: phase, label: v.distance ? `blast, ${v.distance} hex${v.distance === 1 ? "" : "es"} away` : "blast, same hex" });
       // Grenades: On Fire (Incendiary), or pushed 2 hexes and knocked prone (Concussion).
       if (pf.fire && !unit.defeated) this.setOnFire(unit, Math.max(1, Math.floor(damage.applied / FIRE_RULES.perDamage)), attacker.id);

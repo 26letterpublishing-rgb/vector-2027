@@ -5950,3 +5950,13 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
 - Reworded so the colors read cleanly: Kill Window "Amp ×2 (every multiplier on the hit counts double)"; Momentum
   Attack "+0.25 for each hex (×1.25 for 1 hex, ×2 for 4)"; Cybernetic Arms "Amp ×1, +0.1 per Milestone"; Black
   Market Arsenal "(Amp ×1.3 becomes Amp ×1.95)".
+
+## 2026-12-08: Overwrite (Ghost Eyes, built)
+- Jason: "New Ghostwalker ability: Spend 1 Reverence to add 'Null roll' x 0.1 Amp to your damage." "a null roll of 3
+  would increase your amp by 1.3"; it multiplies with the other Amps (the most damage); name: "Overwrite".
+- My suggested answers stand (Jason didn't change them)*: a Ghost Eyes Ability at Null 9 (combat, 4 balls like the
+  other high-Null ones); a fight button that costs no turn; 1 Reverence each time, any number of times, one readied
+  at a time; the Null roll is its dice, keep 2, Core counts; Amp ×(1 + 0.1 per point) on the next hit (guns, melee,
+  a whole blast, a Shockwave rides on its hit); a miss doesn't use it up. Not Special Delivery (not an attack).
+- The damage show's AMPLIFIED names it ("Overwrite", "Kill Window + Overwrite"). engine/fighttricks.js
+  (rollOverwrite, takeOverwrite, withOverwrite), fightabilities.js (the button), combat.js hooks. tests/overwrite.test.js.
