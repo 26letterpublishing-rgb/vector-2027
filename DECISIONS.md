@@ -5759,3 +5759,10 @@ after the logo finished appearing."
   (The bass blips and the soft pulsing repeats on held notes are gone.)
 - It stops, and the normal alerts come back, when the title screen goes away.
 - Code: ui/titlesong.js; terminal.js gained `logoCanvas(onDone)` and `muteAlerts()` (no change to current behaviour).
+- Jason: "the first two notes sound right, but something is a bit off." He asked for a way to give me the notes:
+  public/tune-keyboard.html (type notes on the computer keyboard; tap the timing with Space, no music playing; copy
+  the result). Jason's chorus: "D4 - A4 (pause) A4 - C5 - B4 - A#4 - A4 - A4 ... It just repeats." He tapped it
+  twice back to back and both matched, so the hook is now (eighths): D4 (1), rest 3, A4 (1), rest 3 |
+  rest 4, A4 (1.5), C5 (1), B4 (1.5) | A#4 (1), A4 (1), rest 1, A4 (1), rest 4 | rest 8.
+  *Repeats every 4 bars (his second set came about 4 bars after the first). The "pieces" before it locks in are
+  the three bars with notes.

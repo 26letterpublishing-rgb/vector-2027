@@ -4,7 +4,7 @@
 // Dm / A7-over-C# vamp, and a chromatic 4-bar line heard 8+ times in the song (0:03, 0:18, 1:23, 1:30, 1:51...).
 // - 30 s after the VECTOR logo locks in, the random background alerts stop being random: each "alert" is the next
 //   piece of the hook, at the alerts' usual random gaps, in the alerts' voice.
-// - *Once all four pieces have played, the blips lock into the song's tempo and loop the whole hook. Melody only
+// - *Once all the pieces have played, the blips lock into the song's tempo and loop the whole hook. Melody only
 //   (Jason: "i only want the melody to play. no drums or base."): each note is one blip held for its length. It stops (and the normal alerts come back) when the title screen goes away.
 import { sound } from "./sound.js";
 import { muteAlerts } from "./terminal.js";
@@ -12,16 +12,18 @@ import { muteAlerts } from "./terminal.js";
 const BPM = 144;
 const EIGHTH = 60 / BPM / 2;
 const hz = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
-// MIDI notes: D5 74, B4 71, A#4 70, A4 69, G#4 68.
-// The hook, in eighth notes: [note, eighths]. Bars: Dm, A7/C#, Dm, A7/C#.
+// MIDI notes: C5 72, B4 71, A#4 70, A4 69, D4 62. null = a rest.
+// The chorus, in eighth notes: [note, eighths]. Jason gave the notes ("D4 - A4 (pause) A4 - C5 - B4 - A#4 - A4 - A4")
+// and tapped the timing twice on the tune keyboard (2026-12-07); both times matched: D4 on 1, A4 halfway through
+// bar 1, then from bar 2's second half A4 C5 B4 A#4 A4 A4 (12, 13.5, 14.5, 16, 17, 19 in eighths). *It repeats every 4 bars.
 export const HOOK = [
-  [[74, 4], [69, 4]],
-  [[69, 1], [68, 5], [71, 2]],
-  [[71, 1], [70, 1], [69, 1], [70, 1], [69, 4]],
-  [[69, 1], [68, 7]],
+  [[62, 1], [null, 3], [69, 1], [null, 3]],
+  [[null, 4], [69, 1.5], [72, 1], [71, 1.5]],
+  [[70, 1], [69, 1], [null, 1], [69, 1], [null, 4]],
+  [[null, 8]],
 ];
-// The four "alerts" before it locks in: one bar each, played quick like an alert.
-const PIECES = HOOK;
+// The "alerts" before it locks in: one bar each (the bars with notes), played quick like an alert.
+const PIECES = HOOK.filter((bar) => bar.some(([m]) => m != null));
 
 const ready = () => sound.ready() && sound.master;
 // One blip: the alerts' square voice, held for dur.
@@ -38,6 +40,7 @@ function playBar(t, bar, { quick = false } = {}) {
   const step = quick ? 0.075 : EIGHTH;
   for (const [midi, len] of bar) {
     const span = (quick ? Math.min(len, 2) : len) * step;
+    if (midi == null) { t += span; continue; }
     blip(t, midi, quick ? 0.06 : span - 0.03, quick ? 0.05 : 0.04);
     t += span;
   }
