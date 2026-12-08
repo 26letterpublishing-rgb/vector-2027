@@ -6048,3 +6048,10 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
   (×25), Joker, Opportunist (Recovery ×2.25), Redline, Broken Vessel Shot (6 Exertion, ×4), Showstopper ×1.5 and a
   critical. Amp ×192.4 on 12 multipliers: about 6.6 × 10^26 before the cap, so it shows 1 quadrillion (the cap).
 - The callouts appear over the other fighters on the map (or around the attacker if there aren't enough).
+
+## 2026-12-08: Damage show: bonuses wrap instead of going off-screen
+- Jason: "sometimes the bonuses are getting cropped. can you fix this, and make it so bonuses show up on the next line
+  instead of offscreen? a few times i heard a bonus but didn't see anything slam down on screen"
+- The multiplier chips now wrap onto new lines, never wider than the screen. *With more than 2 rows they get smaller,
+  with more than 3 smaller again, and the whole stack moves down if its top would leave the screen. *The AMPLIFIED
+  banner's text shrinks on narrow phones so it fits. The big number still spills past the edges (earlier rule).

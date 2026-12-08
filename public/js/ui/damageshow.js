@@ -313,6 +313,7 @@ export class DamageShow {
     this.layer.classList.toggle("dmg-mythic", tier === "mythic" || tier === "cosmic");
     this.layer.classList.toggle("dmg-cosmic", tier === "cosmic");
     this.layer.style.setProperty("--mag", m.toFixed(2));
+    this.fitChips(); // a bigger number can push the chips off the top
   }
 
   // Shake the whole screen; harder (and longer) the bigger the number.
@@ -338,6 +339,7 @@ export class DamageShow {
       chip.className = "dmg-mult key-core";
       chip.innerHTML = `<b>−${fmtNumber(cp.value)}</b> Core`;
       box.appendChild(chip);
+      this.fitChips();
     }
     this.stageEl?.classList.remove("thump", "pump");
     void this.stageEl?.offsetWidth;
@@ -353,6 +355,7 @@ export class DamageShow {
       chip.className = `dmg-mult key-${step.key}${step.last ? " last" : ""}`;
       chip.innerHTML = step.add ? `<b>+${fmtNumber(step.add)}</b> ${escape(step.label)}` : `<b>×${fmtMult(step.value)}</b> ${escape(step.label)}`;
       box.appendChild(chip);
+      this.fitChips();
     }
     this.setValue(step.shown);
     if (step.key === "crit") {
@@ -370,6 +373,23 @@ export class DamageShow {
     if (step.shown >= 1e6) this.layer.classList.add("dmg-rays");
     this.sparks(sparkCount(step.shown, reduced, 10, 9) + (step.shown >= 1e6 ? 40 : 0), step.key === "crit" || this.stageEl?.classList.contains("crit"), true);
     this.quake(step.shown);
+  }
+
+  // Many chips (Jason, 2026-12-08: bonuses cropped or never seen): they wrap onto new lines; past two rows they get
+  // smaller, then smaller again past three; and the stage moves down if the rows would push it off the top.
+  fitChips() {
+    const box = this.layer.querySelector(".dmg-mults");
+    const st = this.stageEl;
+    if (!box || !st) return;
+    const rows = () => new Set([...box.children].map((c) => c.offsetTop)).size;
+    if (rows() > 2) box.classList.add("dense");
+    if (rows() > 3) box.classList.add("denser");
+    const scale = st.classList.contains("lift") ? Number(st.style.getPropertyValue("--lift")) || 1 : 1;
+    const top = this.stageY - st.offsetHeight * scale;
+    if (top < 8) {
+      this.stageY += 8 - top;
+      st.style.setProperty("--y", `${this.stageY.toFixed(0)}px`);
+    }
   }
 
   // AMPLIFIED ×(Amp) slaps down big over the number, then rises and fades
