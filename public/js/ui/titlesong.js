@@ -206,9 +206,9 @@ function clip(on) {
   } else if (clipping > 0 && --clipping === 0 && clipWas !== null) { html.style.overflow = clipWas; clipWas = null; }
 }
 // The logos that grow with each shake (Jason: "Each time the screen shakes, enlarge the VECTOR 26 letterpublishing
-// logo by 15% and have it slowly go back to it's standard size within 2 seconds"): *the VECTOR logo and the 26 Letter
-// Publishing mark. CSS scale, so it adds to the 1:20 tear (a transform) instead of replacing it.
-const POP_LOGOS = ".term-logo, .term-sig-mark, .term-sig-clean";
+// logo by 15% and have it slowly go back to it's standard size within 2 seconds"; then "not the VECTOR logo, the vector
+// 26letterpublishing logo"): the 26 Letter Publishing mark only (*the pixel one before 3:05, the clean one after).
+const POP_LOGOS = ".term-sig-mark, .term-sig-clean";
 function popLogos(me) {
   const t0 = performance.now();
   if (me.popRaf) cancelAnimationFrame(me.popRaf);
