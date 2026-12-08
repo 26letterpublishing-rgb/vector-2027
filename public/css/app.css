@@ -915,9 +915,10 @@ button.skill-chip.on { background: color-mix(in srgb, var(--attr) 25%, transpare
 .dmg-mults { display: flex; gap: 8px; min-height: 30px; align-items: center; justify-content: center; margin: 4px 0 2px; }
 .dmg-mult {
   font: italic 900 18px/1 "Arial Black", "Segoe UI Black", Impact, sans-serif; letter-spacing: .04em; text-transform: uppercase;
-  padding: 5px 11px 5px 9px; border-radius: 8px; color: #fff; white-space: nowrap;
-  background: linear-gradient(180deg, #ff7ac8, #c2187a); border: 2px solid #fff;
-  box-shadow: 0 4px 0 #4a0a2c, 0 0 18px rgba(255, 63, 164, .8);
+  padding: 5px 11px 5px 9px; border-radius: 8px; color: #241600; white-space: nowrap;
+  /* Every multiplier is gold, every Amp magenta (Jason, 2026-12-08: "A with badge") */
+  background: linear-gradient(180deg, #ffd56b, #f0a81a); border: 2px solid #fff;
+  box-shadow: 0 4px 0 #5a3a00, 0 0 18px rgba(255, 194, 61, .8);
   animation: dmgChip .36s cubic-bezier(.2, 1.7, .35, 1) both;
 }
 .dmg-mult b { font-size: 22px; margin-right: 4px; }
@@ -925,23 +926,19 @@ button.skill-chip.on { background: color-mix(in srgb, var(--attr) 25%, transpare
 /* Joker: the biggest multiplier slams down again, as a playing card. */
 .dmg-mult.key-joker { background: linear-gradient(180deg, #fffdf5, #e9e2cf); color: #b0103a; border: 2px solid #6b1fb3; box-shadow: 0 4px 0 #2b0b4a, 0 0 22px rgba(170, 80, 255, .9); text-shadow: none; }
 .dmg-mult.key-joker b { color: #111; }
-.dmg-mult.key-hurt { background: linear-gradient(180deg, #ff7ac8, #9b0f63); box-shadow: 0 4px 0 #3a0426, 0 0 20px rgba(255, 63, 164, .9); }
+.dmg-mult.key-hurt { color: #fff; background: linear-gradient(180deg, #ff7ac8, #9b0f63); box-shadow: 0 4px 0 #3a0426, 0 0 20px rgba(255, 63, 164, .9); }
 .dmg-mult.key-core { background: linear-gradient(180deg, #3a2440, #16091c); color: #ffb3dd; border-color: #ff3fa4; box-shadow: 0 4px 0 #0a020d, 0 0 14px rgba(255, 63, 164, .55); }
-.dmg-mult.key-str { background: linear-gradient(180deg, #ffb35c, #d9641a); box-shadow: 0 4px 0 #4a2208, 0 0 18px rgba(255, 150, 60, .85); }
-/* Broken Vessel Shot / Mega-Power Melee: its own slam, Exertion purple. */
-.dmg-mult.key-power { background: linear-gradient(180deg, #e38bff, #8a2bd9); box-shadow: 0 4px 0 #3a0a52, 0 0 18px rgba(200, 100, 255, .85); }
-/* Showstopper: its own slam, spotlight gold-pink. */
-.dmg-mult.key-show { background: linear-gradient(180deg, #ffd1f0, #ff5ab8); color: #3a0326; box-shadow: 0 4px 0 #4a0a2c, 0 0 18px rgba(255, 90, 184, .85); }
 /* AMPLIFIED (Black Market weapons, Cybernetic Arm): slaps down big and magenta
    over the number, then rises and fades while each multiplier counts up. */
 .dmg-amp {
   position: absolute; left: 50%; top: 58%; z-index: 3; pointer-events: none; white-space: nowrap;
   font: italic 900 clamp(30px, 7vw, 64px)/1 "Arial Black", "Segoe UI Black", Impact, sans-serif; letter-spacing: .06em;
-  color: #fff; -webkit-text-stroke: 2px #5a0640; text-shadow: 0 0 18px #ff2bd6, 0 0 42px rgba(255, 43, 214, .8), 0 6px 0 #5a0640;
+  color: #fff; padding: 4px 18px 8px; border-radius: 14px; border: 3px solid #fff; background: #ff2bd6;
+  text-shadow: 0 3px 0 #5a0640; box-shadow: 0 0 26px rgba(255, 43, 214, .9), 0 7px 0 #5a0640;
   animation: dmgAmpSlam .32s cubic-bezier(.2, 1.6, .35, 1) both, dmgAmpRise var(--amp-ms, 1400ms) ease-in .45s both;
 }
 .dmg-amp b { color: #ffd6f6; }
-.dmg-mult.amped { background: linear-gradient(180deg, #ff6ae6, #b0109a); box-shadow: 0 4px 0 #4a0640, 0 0 22px rgba(255, 43, 214, .95); animation: dmgChip .36s cubic-bezier(.2, 1.7, .35, 1) both, dmgAmpGlow .3s ease-out; }
+.dmg-mult.amped { border-color: #ff2bd6; box-shadow: 0 4px 0 #5a3a00, 0 0 0 2px #ff2bd6, 0 0 24px rgba(255, 43, 214, .95); animation: dmgChip .36s cubic-bezier(.2, 1.7, .35, 1) both, dmgAmpGlow .3s ease-out; }
 .dmg-flash.amp { background: radial-gradient(circle at 50% 30%, rgba(255, 255, 255, .7), rgba(255, 43, 214, .32) 40%, rgba(0, 0, 0, .4) 100%); }
 @keyframes dmgAmpSlam { 0% { transform: translate(-50%, -50%) scale(3.2) rotate(-8deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1) rotate(-4deg); opacity: 1; } }
 @keyframes dmgAmpRise { 0% { transform: translate(-50%, -50%) scale(1) rotate(-4deg); opacity: 1; } 100% { transform: translate(-50%, -160%) scale(.8) rotate(-4deg); opacity: 0; } }
@@ -963,9 +960,6 @@ button.skill-chip.on { background: color-mix(in srgb, var(--attr) 25%, transpare
 .strike-saved small { opacity: .7; }
 .strike-fx { font-size: 12px; color: #ffcf42; }
 @media (max-width: 560px) { .strike-row { grid-template-columns: 6em 1fr; } .strike-row b { grid-column: 1 / -1; text-align: left; } .strike-saved { grid-template-columns: 1fr auto; } .strike-fx { grid-column: 1 / -1; } }
-/* Momentum Attack: its own slam, speed yellow. */
-.dmg-mult.key-momentum { background: linear-gradient(180deg, #fff27a, #e0a800); color: #2a1a00; box-shadow: 0 4px 0 #4a3500, 0 0 18px rgba(255, 220, 60, .85); }
-.dmg-mult.key-phase { background: linear-gradient(180deg, #5fe9ff, #1a7fd9); box-shadow: 0 4px 0 #082a4a, 0 0 18px rgba(72, 200, 255, .85); }
 .dmg-mult.key-crit {
   background: linear-gradient(90deg, #ff355e, #ffcf42, #44f4a2, #48c8ff, #c15dff, #ff355e); background-size: 240% 100%;
   animation: dmgChip .36s cubic-bezier(.2, 1.7, .35, 1) both, crit-rainbow 1.25s linear infinite; text-shadow: 0 2px 0 rgba(0, 0, 0, .45);

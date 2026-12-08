@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vector: multiplier and Amp colors (preview)</title>
+<style>
+  :root { --mult: #ffc23d; --mult-ink: #241600; --amp: #ff2bd6; --amp-ink: #fff; }
+  body.b { --mult: #ff9a1f; --mult-ink: #1f0e00; --amp: #b46bff; --amp-ink: #fff; }
+  body.c { --mult: #ffffff; --mult-ink: #111; --amp: #ff2bd6; --amp-ink: #fff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 18px; background: #040806; color: #cfe9d6; font: 15px/1.45 system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; color: #4ade80; }
+  h2 { font-size: 15px; margin: 22px 0 8px; color: #9fb3a8; text-transform: uppercase; letter-spacing: .06em; }
+  p.note { margin: 0 0 12px; color: #9fb3a8; font-size: 13.5px; max-width: 760px; }
+  .opts { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+  .opts button { background: #0d1a12; color: #cfe9d6; border: 1px solid #2c5a3c; border-radius: 8px; padding: 7px 12px; font: inherit; cursor: pointer; }
+  .opts button.on { border-color: #4ade80; box-shadow: 0 0 0 1px #4ade80 inset; color: #fff; }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; margin: 6px 0 4px; font-size: 14px; }
+  /* the two kinds of number */
+  .m { color: var(--mult); font-weight: 800; }
+  .a { display: inline-block; padding: 0 6px; border-radius: 5px; background: var(--amp); color: var(--amp-ink); font-weight: 800; line-height: 1.35; box-shadow: 0 0 10px color-mix(in srgb, var(--amp) 55%, transparent); }
+  body.text-only .a { background: none; color: var(--amp); padding: 0; box-shadow: none; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; max-width: 1100px; }
+  .card { --ab: #f1f5f9; display: grid; gap: 3px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--ab) 55%, transparent); border-radius: 10px;
+    background: color-mix(in srgb, var(--ab) 12%, rgba(6, 10, 8, .7)); box-shadow: inset 3px 0 0 var(--ab); }
+  .card b.t { color: var(--ab); font-size: 15px; }
+  .card small { font-size: 11px; opacity: .7; }
+  .card .x { font-size: 13.5px; }
+  /* damage show mock */
+  .show { max-width: 760px; padding: 16px; border-radius: 14px; background: radial-gradient(circle at 50% 30%, #102016, #040806); border: 1px solid #1f3a29; text-align: center; }
+  .num { font-size: 44px; font-weight: 900; color: #fff; letter-spacing: .02em; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 8px 0; }
+  .chip { padding: 5px 11px 5px 9px; border-radius: 8px; white-space: nowrap; font-weight: 700; font-size: 13px; border: 2px solid #fff; color: var(--mult-ink);
+    background: var(--mult); box-shadow: 0 4px 0 color-mix(in srgb, var(--mult) 40%, #000); }
+  .chip b { font-size: 20px; margin-right: 4px; }
+  .chip.amped b s { opacity: .55; font-size: 14px; margin-right: 3px; }
+  .amp-slam { display: inline-block; margin-top: 6px; font-size: 30px; font-weight: 900; color: #fff; padding: 2px 14px; border-radius: 10px; background: var(--amp);
+    box-shadow: 0 0 22px var(--amp), 0 5px 0 color-mix(in srgb, var(--amp) 40%, #000); }
+  .old { opacity: .9; }
+  .old .chip { background: linear-gradient(180deg, #ff7ac8, #c2187a); color: #fff; box-shadow: 0 4px 0 #5a0640; }
+  .old .amp-slam { background: none; box-shadow: none; text-shadow: 0 0 18px #ff2bd6, 0 6px 0 #5a0640; -webkit-text-stroke: 2px #5a0640; }
+</style>
+</head>
+<body>
+<h1>Multipliers vs Amp: color preview</h1>
+<p class="note">Damage numbers come in two kinds. <b>Multipliers</b> multiply your damage. <b>Amp</b> multiplies every multiplier on the hit. Each kind gets its own color everywhere: ability cards, item text and the damage show. Other numbers, like Move Speed, seconds and dice, stay plain.</p>
+
+<div class="opts" id="opts">
+  <button data-o="" class="on">A: gold multipliers · magenta Amp</button>
+  <button data-o="b">B: orange multipliers · violet Amp</button>
+  <button data-o="c">C: white multipliers · magenta Amp</button>
+  <button data-t>Amp as plain colored text (no badge)</button>
+</div>
+<div class="legend"><span><span class="m">×2</span> = a multiplier</span><span><span class="a">Amp ×2</span> = Amp (multiplies every multiplier)</span></div>
+
+<h2>Multiplier abilities and items</h2>
+<div class="cards">
+  <div class="card" style="--ab:#ff82bd"><b class="t">Joker</b><small>Rare · Gambling 7 · Null 12</small><span class="x">Your biggest damage multiplier is applied twice: <span class="m">×3</span> Strength hits <span class="m">×9</span>.</span></div>
+  <div class="card" style="--ab:#f1f5f9"><b class="t">Mark</b><small>Signal Hunter Class</small><span class="x">Once per fight, roll INT + Psychology vs the target's CHA + Deceive. Success: the party's next hit on them deals <span class="m">×2</span> (critical success: <span class="m">×2.5</span>).</span></div>
+  <div class="card" style="--ab:#f7d85b"><b class="t">Broken Vessel Shot</b><small>Offense</small><span class="x">When you're about to roll a gun's damage, spend Exertion for a damage multiplier of its own: <span class="m">×1.5</span> for 1 point, <span class="m">+0.5</span> more per point.</span></div>
+  <div class="card" style="--ab:#ff6673"><b class="t">Momentum Attack</b><small>Offense</small><span class="x">Move, then Punch or Slash as your very next action: <span class="m">+0.25</span> to its own multiplier for each hex that Move covered.</span></div>
+  <div class="card" style="--ab:#f3b75c"><b class="t">Opportunist</b><small>Offense</small><span class="x">Your hits on someone in Recovery do <span class="m">×2.25</span> damage instead of <span class="m">×2</span>.</span></div>
+  <div class="card" style="--ab:#ff82bd"><b class="t">Showstopper</b><small>Offense</small><span class="x">Narrate your attack well: the GM rewards it with up to <span class="m">×1.5</span> damage (<span class="m">×1.0</span> to <span class="m">×1.5</span>, in steps of 0.1), its own multiplier.</span></div>
+  <div class="card" style="--ab:#6de293"><b class="t">Redline</b><small>Stim</small><span class="x">Damage <span class="m">×1.5</span> for 30 s. Crash: damage <span class="m">×0.5</span> for 60 s.</span></div>
+  <div class="card" style="--ab:#45d7ff"><b class="t">Twin Daggers</b><small>Melee weapon</small><span class="x">Backstab: <span class="m">×2</span> against someone facing away from you.</span></div>
+</div>
+
+<h2>Amp abilities and items</h2>
+<div class="cards">
+  <div class="card" style="--ab:#ad86ff"><b class="t">Kill Window</b><small>Signal Hunter Class</small><span class="x">When you attack a Staggered character or a character in Recovery: <span class="a">Amp ×2</span> (every multiplier on the hit counts double).</span></div>
+  <div class="card" style="--ab:#f1f5f9"><b class="t">Black Market Arsenal</b><small>Black Courier Class</small><span class="x">Black Market weapons get <span class="a">Amp ×1.5</span> in your hands (<span class="a">Amp ×1.3</span> becomes <span class="a">×1.95</span>).</span></div>
+  <div class="card" style="--ab:#ff6673"><b class="t">Cybernetic Arm</b><small>Cybernetic · Black Market</small><span class="x">One arm. <span class="a">Amp ×1</span>, <span class="a">+0.1</span> for each of your Milestones, on every attack that uses Strength and doesn't fire a bullet. Permanent.</span></div>
+  <div class="card" style="--ab:#f7d85b"><b class="t">Amp Rounds</b><small>Ammo · Black Market</small><span class="x">Any gun of this ammo type: <span class="a">Amp ×1.25</span>, multiplied with the weapon's own Amp.</span></div>
+  <div class="card" style="--ab:#f7d85b"><b class="t">Erasure Beam</b><small>Black Market weapon</small><span class="x"><span class="a">Amp ×2</span>, fixed.</span></div>
+  <div class="card" style="--ab:#7dd3fc"><b class="t">(new Null ability: name?)</b><small>Ghost Eyes · Null 9</small><span class="x">Spend 1 Reverence: roll Null. Your next hit gets <span class="a">Amp ×1</span> <span class="a">+0.1</span> per point rolled (a roll of 3 is <span class="a">Amp ×1.3</span>).</span></div>
+</div>
+
+<h2>Damage show</h2>
+<p class="note">New: multiplier chips take the multiplier color, and the AMPLIFIED slam takes the Amp color. Each chip shows its value before and after the Amp.</p>
+<div class="show">
+  <div class="chips">
+    <span class="chip amped"><b><s>×1.5</s>×3</b>Redline</span>
+    <span class="chip amped"><b><s>×2</s>×4</b>Mark</span>
+    <span class="chip amped"><b><s>×2</s>×4</b>Recovery</span>
+    <span class="chip amped"><b><s>×6.6</s>×13.2</b>Perception</span>
+  </div>
+  <div class="amp-slam">AMPLIFIED ×2 · Kill Window</div>
+  <div class="num">6,336</div>
+</div>
+<h2>Damage show today (for comparison)</h2>
+<div class="show old">
+  <div class="chips">
+    <span class="chip"><b>×3</b>Redline</span><span class="chip"><b>×4</b>Mark</span><span class="chip"><b>×4</b>Recovery</span><span class="chip"><b>×13.2</b>Perception</span>
+  </div>
+  <div class="amp-slam">AMPLIFIED ×2</div>
+  <div class="num">6,336</div>
+</div>
+
+<script>
+  const opts = document.getElementById("opts");
+  opts.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.hasAttribute("data-t")) { b.classList.toggle("on"); document.body.classList.toggle("text-only"); return; }
+    opts.querySelectorAll("button[data-o]").forEach((x) => x.classList.toggle("on", x === b));
+    document.body.classList.remove("b", "c"); if (b.dataset.o) document.body.classList.add(b.dataset.o);
+  });
+</script>
+</body>
+</html>

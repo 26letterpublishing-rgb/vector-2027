@@ -20,31 +20,55 @@ const FULL_NAMES = {
   Intellect: "INT", Perception: "PER", Charm: "CHA", Reaction: "REA",
 };
 
-const PATTERN = new RegExp(`\\b(${[...Object.keys(ATTRIBUTE_COLORS), ...Object.keys(FULL_NAMES)].join("|")})\\b`, "g");
+const ATTR_WORDS = [...Object.keys(ATTRIBUTE_COLORS), ...Object.keys(FULL_NAMES)].join("|");
+// Damage numbers come in two kinds (Jason, 2026-12-08, damagecolors-preview.html, option A with the badge):
+// multipliers ("×2") in gold, Amp ("Amp ×2", "Amp rounds ×1.25", "AMP ×2") on a magenta badge.
+export const MULT_COLOR = "#ffc23d";
+export const AMP_COLOR = "#ff2bd6";
+const PATTERN = new RegExp(`\\b(?:${ATTR_WORDS})\\b|\\b(?:Amp|AMP)(?: rounds)? ×\\d+(?:\\.\\d+)?|×\\d+(?:\\.\\d+)?(?![\\d.])`, "g");
+const ATTR_EXACT = new RegExp(`^(?:${ATTR_WORDS})$`);
+// A "×N" counts as a damage multiplier only in text about damage, and never as a speed, a time, an Aim or a count.
+const DAMAGE_TEXT = /damage|multiplier|critical|\bhits?\b|\bdeals?\b|backstab|\bmark\b|redline|joker|recovery|preparation|execution/i;
+const NOT_AFTER = /^\s*(?:move speed|speed|s\b|sec|seconds?\b|rounds?\b|hex)/i;
+const NOT_BEFORE = /(?:aim|draw)\s*$/i;
 
 // Where tinting applies. The map, the ring, dropdowns and the (already
 // coloured) attribute cards are left alone.
 const ROOTS = "#actionBox, #sheetBody, .vector-modal, #historyLines, #diceRollTitle, #diceRollSubtitle, #ringCaption, #gmBar, .menu-sheet, .preview, .effects";
-const SKIP = "svg, select, option, textarea, input, script, style, .attr-tint, .character-attribute, [data-no-tint]";
+const SKIP = "svg, select, option, textarea, input, script, style, .attr-tint, .mult-tint, .amp-tint, .character-attribute, .dmg-mults, .dmg-amp, [data-no-tint]";
 
 function tintTextNode(node) {
   const text = node.nodeValue;
   PATTERN.lastIndex = 0;
   if (!PATTERN.test(text)) return;
   PATTERN.lastIndex = 0;
+  const damageText = DAMAGE_TEXT.test(text);
   const frag = document.createDocumentFragment();
   let last = 0;
+  let changed = false;
   for (const match of text.matchAll(PATTERN)) {
-    if (match.index > last) frag.append(text.slice(last, match.index));
     const word = match[0];
-    const key = FULL_NAMES[word] || word;
     const span = document.createElement("span");
-    span.className = `attr-tint attr-${key}`;
-    span.style.color = ATTRIBUTE_COLORS[key];
+    if (ATTR_EXACT.test(word)) {
+      const key = FULL_NAMES[word] || word;
+      span.className = `attr-tint attr-${key}`;
+      span.style.color = ATTRIBUTE_COLORS[key];
+    } else if (/^amp/i.test(word)) {
+      span.className = "amp-tint";
+      span.style.cssText = `display:inline-block;padding:0 5px;border-radius:5px;background:${AMP_COLOR};color:#fff;font-weight:800;line-height:1.3;box-shadow:0 0 8px rgba(255,43,214,.55)`;
+    } else {
+      const after = text.slice(match.index + word.length), before = text.slice(0, match.index);
+      if (!damageText || NOT_AFTER.test(after) || NOT_BEFORE.test(before)) continue;
+      span.className = "mult-tint";
+      span.style.cssText = `color:${MULT_COLOR};font-weight:800`;
+    }
+    if (match.index > last) frag.append(text.slice(last, match.index));
     span.textContent = word;
     frag.append(span);
+    changed = true;
     last = match.index + word.length;
   }
+  if (!changed) return;
   if (last < text.length) frag.append(text.slice(last));
   node.replaceWith(frag);
 }

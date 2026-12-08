@@ -65,7 +65,7 @@ export const SKILL_ABILITIES = {
 SKILL_ABILITIES.momentum = {
   title: "Momentum Attack", rating: "DEX", attr: "DEX", requires: {}, requiresSkills: { Athletics: 3 },
   balls: { 6: 1, 8: 2, 10: 4, 12: 8, 14: 16 },
-  text: "Move, then Punch or Slash as your very next action: ×1.25 more damage for each hex that Move covered (+0.25 per hex, up to your Move Speed in hexes).",
+  text: "Move, then Punch or Slash as your very next action: a damage multiplier of its own, +0.25 for each hex that Move covered (×1.25 for 1 hex, ×2 for 4; up to your Move Speed in hexes).",
 };
 SKILL_ABILITIES.sprint = {
   title: "Sprint", skill: "Athletics", attr: "HTH", requires: {},

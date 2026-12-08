@@ -5937,3 +5937,16 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
 - A burst halves every multiplier the same way (Mark, Redline, Backstab, Custom Strike too).
 - Blasts, Thunder Maul's Shockwave and Special Delivery get Redline and use up a Mark like any hit. Not Kill Window.
 - Next (Jason): color-code numbers, one color for multipliers and another for Amp; preview first.
+
+## 2026-12-08: Multipliers gold, Amp magenta (color coding)
+- Jason: "I want abilities that say they add multipliers to damage to have those numbers be one color, and amp
+  abilities that multiply your multipliers to be a different color numbers." Preview: damagecolors-preview.html.
+  Jason picked "A with badge": multipliers gold (#ffc23d), Amp on a magenta badge (#ff2bd6).
+- Text: ui/attrcolors.js tints it with the Attributes, everywhere they're tinted. "Amp ×N" / "Amp rounds ×N" / "AMP ×N"
+  get the badge; a "×N" is gold only in text about damage*, and never a speed, a time, an Aim or a count*.
+- Damage show: every multiplier chip is gold (Recovery, Momentum, Strength, Power, Showstopper lost their own colors*;
+  the Critical rainbow and the Joker card keep theirs*); a chip the Amp touched gets a magenta edge; AMPLIFIED is a
+  magenta badge.
+- Reworded so the colors read cleanly: Kill Window "Amp ×2 (every multiplier on the hit counts double)"; Momentum
+  Attack "+0.25 for each hex (×1.25 for 1 hex, ×2 for 4)"; Cybernetic Arms "Amp ×1, +0.1 per Milestone"; Black
+  Market Arsenal "(Amp ×1.3 becomes Amp ×1.95)".
