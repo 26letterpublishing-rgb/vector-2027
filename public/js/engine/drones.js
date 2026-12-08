@@ -15,6 +15,7 @@
 import { attributeRating, skillLevel, corePenalty, rollingDice, resolveOpposed, computeDamage, phaseSeconds, travelSeconds, gunTiming } from "./rules.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { ownsAbility } from "./abilities.js";
+import * as CT from "./chaostricks.js"; // Chaos Engineer: Double or Nothing, Critical Mass
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, headingDegrees } from "./hexgrid.js";
 import { CONFIG } from "./config.js";
 
@@ -373,7 +374,7 @@ export const droneMethods = {
     const results = roll(pf.damageDice || []);
     const raw = damageSum(results);
     const damage = computeDamage({ raw, core: corePenalty(A), strRating: pf.noMult ? 1 : attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: outcome.critical, targetPhase: null, halve: Boolean(pf.burst) && !pf.mech, joker: ownsAbility(A, "joker") });
-    const result = this.hitDrone(owner, d, damage.applied);
+    const result = this.hitDrone(owner, d, CT.withChaos(this, damage).applied); // Chaos Engineer: Double or Nothing, Critical Mass
     const said = { shield: "its Shield breaks", destroyed: "the Drone is destroyed!", bounce: `it bounces off the Shell (${DRONE_RULES.shell}+ needed)` }[result];
     this.log(`${A.name} To-Hit ${check.total} vs ${whose} Defense ${def.total}: ${outcome.critical ? "CRITICAL HIT" : "hit"} for ${damage.applied}: ${said}.`, { kind: result === "destroyed" ? "crit" : "hit", unitId: attacker.id });
     this.emit({ type: "drone-hit", ownerId, n, attackerId: attacker.id, result, amount: damage.applied, critical: Boolean(outcome.critical), shield: Boolean(p.droneTarget.shield) });

@@ -69,6 +69,9 @@ export const CHAOS_ENGINEER = [
   { id: "ce:network-discount", title: "Network Discount", kind: "roleplay", attr: "INT", from: sk("Persuade", 4), ownClass: 5, text: "Network Requests cost you 50% less Karma." },
   { id: "ce:inverted-outcome", title: "Inverted Outcome", kind: "both", attr: "CHA", from: sk("Mathematics", 4), needs: ["ce:butterfly-effect"], text: "Once per session, spend 1 Reverence to turn a Critical Failure into a Critical Success, or the other way round. It works on anyone's roll, not just yours." },
   { id: "ce:luck-snowball", title: "Luck Snowball", kind: "both", attr: "CHA", from: sk("Gambling", 3), ownClass: 3, text: "Every time you roll a Critical Success, gain +1 Reverence." },
+  // Jason (2026-12-08): two late-game fight actions. Each needs 5 Chaos Engineer Abilities owned; standard balls.
+  { id: "ce:double-or-nothing", title: "Double or Nothing", kind: "combat", attr: "CHA", from: sk("Gambling"), ownClass: 5, text: "Once per fight, take an action (0.5 s Preparation, 1 s Execution, 0.5 s Recovery): for the rest of the fight every hit by anyone, allies, enemies and you, deals ×2. Two Chaos Engineers make it ×4." },
+  { id: "ce:critical-mass", title: "Critical Mass", kind: "combat", attr: "INT", from: sk("Mathematics"), ownClass: 5, text: "Take an action (5 s Preparation, 4 s Execution, 0.5 s Recovery). For those 4 s, every hit by anyone gets Amp ×1, +0.1 for each point of a fresh d20 (a 20 is Amp ×3), and you can't take damage. If you're interrupted, it ends." },
   { id: "ce:weighted-dice", title: "Weighted Dice", kind: "both", attr: "INT", from: sk("Gambling", 4), ownClass: 6, text: "Once per session, make one of your own rolls come up with every die on its maximum. Any extra dice this adds (Dice Explosions!) roll normally." },
 ];
 

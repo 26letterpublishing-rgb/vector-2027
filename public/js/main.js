@@ -449,7 +449,7 @@ function handleIntent(seat, { action, args = {} }) {
     const choice = args.choice || {};
     if (args.unitId !== seat) error = "That is not your fighter.";
     else if (isDroneAction(choice.id)) error = answer(combat.choose(seat, cleanDroneChoice(choice))); // Drone Shepherd (fight/drones.js)
-    else if (!["hit-object", "punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "detain", "disarm", "break-free", "keep-hold", "release", "carry", "put-down", "loot", "guard-up", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach", "deploy", "pack-up", "throw-spear", "grab", "use-item", "purge-nanites"].includes(choice.id)) error = "Unknown action.";
+    else if (!["hit-object", "punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "detain", "disarm", "break-free", "keep-hold", "release", "carry", "put-down", "loot", "guard-up", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach", "deploy", "pack-up", "throw-spear", "grab", "use-item", "purge-nanites", "double-or-nothing", "critical-mass"].includes(choice.id)) error = "Unknown action.";
     else {
       const clean = { id: choice.id };
       // Mech actions (the engine re-checks everything).
@@ -1245,7 +1245,7 @@ document.addEventListener("toggle", (e) => {
   if (key) (app.abOpen ||= {})[key] = e.target.open;
 }, true);
 
-const ACTION_NAMES = { "hit-object": "Hit Object", "guard-up": "Guard Up", carry: "Carry Body", "put-down": "Put Down", loot: "Loot", detain: "Detain", disarm: "Disarm", "break-free": "Break Free", "keep-hold": "Keep Holding", release: "Release", punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor", tackle: "Tackle", stand: "Stand Up", prone: "Prone", "mech-enter": "Enter Mech", "mech-exit": "Exit Mech", "mech-rockets": "Triple Rockets", minigun: "Minigun", laser: "Laser Sword", "rocket-feet": "Rocket Feet", "purge-nanites": "Purge Nanites" };
+const ACTION_NAMES = { "hit-object": "Hit Object", "guard-up": "Guard Up", carry: "Carry Body", "put-down": "Put Down", loot: "Loot", detain: "Detain", disarm: "Disarm", "break-free": "Break Free", "keep-hold": "Keep Holding", release: "Release", punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor", tackle: "Tackle", stand: "Stand Up", prone: "Prone", "mech-enter": "Enter Mech", "mech-exit": "Exit Mech", "mech-rockets": "Triple Rockets", minigun: "Minigun", laser: "Laser Sword", "rocket-feet": "Rocket Feet", "purge-nanites": "Purge Nanites", "double-or-nothing": "Double or Nothing", "critical-mass": "Critical Mass" };
 const actionName = (id) => ACTION_NAMES[id] || DRONE_ACTION_NAMES[id] /* Drone Shepherd */ || "Action";
 
 function phaseRows(timing, current = null, elapsedInPhase = 0) {
@@ -1330,6 +1330,8 @@ function decisionHTML(unit) {
   if (app.sel.actionId === "carry") hint = `<b>Tap Carry Body again</b> to pick them up (${fmt(CARRY_RULES.pickUpSeconds, 1)}s, counts as Recovery). While carrying you can only Move, at half speed, or Put Down.`;
   if (app.sel.actionId === "put-down") hint = `<b>Tap Put Down again</b> to set them down here (${fmt(CARRY_RULES.putDownSeconds, 1)}s, counts as Recovery).`;
   if (app.sel.actionId === "loot") hint = `<b>Tap Loot again</b> to take the weapons in their hands, on their shoulders or in a sheath or bag (${fmt(LOOT_RULES.seconds, 1)}s, counts as Recovery). They go into your inventory.`;
+  if (app.sel.actionId === "double-or-nothing") hint = `<b>Tap Double or Nothing again</b> to start it. When its Execution ends, every hit by anyone, allies, enemies and you, deals ×2 for the rest of the fight. Once per fight.`;
+  if (app.sel.actionId === "critical-mass") hint = `<b>Tap Critical Mass again</b> to start it. For its 4 s Execution, every hit by anyone gets Amp ×1 +0.1 per point of a fresh d20, and you can't take damage. Interrupted, it ends.`;
   if (app.sel.actionId === "guard-up") hint = `<b>Tap Guard Up again</b> to raise your guard: 0.1s, then for 5s every defense roll gets +${actions.find((a) => a.id === "guard-up")?.bonus ?? "?"} (full for 1s, then −1 every 0.5s). You can't do anything else meanwhile; no Recovery afterwards.`;
   if (combat.state.freeze?.unitId === unit.id && !app.sel.actionId) hint = "⏱ <b>Time is frozen</b> for everyone else: attack as much as you can. You can't move until it ends.";
   if (app.sel.actionId === "stand") hint = `<b>Tap Stand Up again</b> to get up (${fmt(TACKLE_RULES.standSeconds, 1)}s, counts as Recovery: hits on you are ×2).`;

@@ -38,6 +38,7 @@ import * as Courier from "./couriertricks.js"; // Black Courier: Hot Delivery dr
 import * as BM from "./bmweapons.js";
 import * as SH from "./huntercombat.js"; // Signal Hunter fight Abilities (engine/huntercombat.js)
 import * as MO from "./mapobjects.js"; // map objects: cars, barrels, furniture, cameras, crates (engine/mapobjects.js)
+import * as CT from "./chaostricks.js"; // Chaos Engineer: Double or Nothing, Critical Mass
 import * as FT from "./fighttricks.js"; // Return to Sender, Unobserved, Static Touch, Signal Jam, Wireless Takeover
 import * as DT from "./dicetricks.js"; // Dice tricks: Second Guess, Weighted Dice, Inverted Outcome, Lucky Glitch, Probability Bend
 
@@ -731,7 +732,8 @@ export class Combat {
       const f = unit.fire;
       if (!f || unit.defeated || f.nextAt > t) continue;
       const results = Array.from({ length: f.intensity }, () => 1 + Math.floor(this.rng() * FIRE_RULES.die));
-      const amount = results.reduce((a, b) => a + b, 0);
+      // Critical Mass: the Chaos Engineer can't take damage in the window; Double or Nothing and its Amp reach fire too.
+      const amount = CT.inCriticalMass(unit) ? 0 : CT.chaosFire(this, results.reduce((a, b) => a + b, 0));
       const T = unit.character;
       const before = { ...T.hp };
       const armorBefore = armorTrack(wornArmor(T)).map((pt) => ({ ...pt }));
@@ -1530,6 +1532,7 @@ export class Combat {
         if (["fire", "rocket", "slash", "breach"].includes(unit.action.id) && unit.action.draw) this.drawGun(unit, unit.action.gunUid);
         this.enterPhase(unit, "execution");
         if (unit.action.id === "move") this.log(`${unit.character.name} starts moving.`, { kind: "move", unitId: unit.id });
+        if (unit.action.id === "critical-mass") { this.log(`Critical Mass! For ${CT.CHAOS_RULES.massSeconds} s every hit gets Amp ×1 +0.1 per point of a d20, and ${unit.character.name} can't take damage.`, { kind: "crit", unitId: unit.id }); this.emit({ type: "chaos", unitId: unit.id, what: "critical-mass", on: true }); }
       } else if (unit.phase === "execution") {
         if (unit.action.id === "move") this.arrive(unit);
         else if (unit.action.id === "breach") {
@@ -1550,6 +1553,16 @@ export class Combat {
           this.log(`${unit.character.name} lowers their guard.`, { kind: "action", unitId: unit.id });
           this.emit({ type: "guard", unitId: unit.id, on: false });
           this.enterPhase(unit, "recovery"); // 0 s: their Decision meter starts right away
+        } else if (unit.action.id === "double-or-nothing") {
+          unit.used["double-or-nothing"] = "on";
+          const n = CT.doubleCount(this);
+          this.log(`Double or Nothing! For the rest of the fight every hit by anyone deals ×${CT.CHAOS_RULES.doubleMult ** n}.`, { kind: "crit", unitId: unit.id });
+          this.emit({ type: "chaos", unitId: unit.id, what: "double-or-nothing", on: true });
+          this.enterPhase(unit, "recovery");
+        } else if (unit.action.id === "critical-mass") {
+          this.log(`${unit.character.name}'s Critical Mass ends.`, { kind: "action", unitId: unit.id });
+          this.emit({ type: "chaos", unitId: unit.id, what: "critical-mass", on: false });
+          this.enterPhase(unit, "recovery");
         } else if (unit.action.id === "mech-enter" || unit.action.id === "mech-exit") {
           this.finishMechStep(unit);
           if (!unit.defeated && unit.phase === "execution") this.enterPhase(unit, "recovery");
@@ -1808,6 +1821,9 @@ export class Combat {
     }
     // Guard Up (Ability).
     if (ownsAbility(unit.character, "guard-up")) list.push({ id: "guard-up", label: "Guard Up", enabled: true, bonus: skillLevel(unit.character, "Dodge") * GUARD_RULES.perDodge + GUARD_RULES.flat });
+    // Chaos Engineer (Jason, 2026-12-08): Double or Nothing (once per fight) and Critical Mass (any number of times).
+    if (ownsAbility(unit.character, "ce:double-or-nothing")) { const used = Boolean(unit.used?.["double-or-nothing"]); list.push({ id: "double-or-nothing", label: "Double or Nothing", enabled: !used, note: used ? "used this fight" : undefined }); }
+    if (ownsAbility(unit.character, "ce:critical-mass")) list.push({ id: "critical-mass", label: "Critical Mass", enabled: true });
     // An empty Mech next to you: climb in (anyone can, Jason).
     const mechs = this.enterableMechs(unit);
     if (mechs.length) list.push({ id: "mech-enter", label: "Enter Mech", enabled: !unit.prone, note: unit.prone ? "stand up first" : undefined, mechs: mechs.map((m) => m.id) });
@@ -2705,6 +2721,15 @@ export class Combat {
       const full = skillLevel(unit.character, "Dodge") * GUARD_RULES.perDodge + GUARD_RULES.flat;
       this.log(`${unit.character.name} → Guard Up (+${full} Defense, then −1 every ${GUARD_RULES.dropEvery}s)`, { kind: "action", unitId, detail: [timed(timing)] });
       this.emit({ type: "guard", unitId, on: true });
+    } else if (choice.id === "double-or-nothing" || choice.id === "critical-mass") {
+      const id = choice.id, name = ACTIONS[id].name;
+      if (!ownsAbility(unit.character, `ce:${id}`)) return { ok: false, error: `${name} is an Ability you don't have.` };
+      if (id === "double-or-nothing" && unit.used?.[id]) return { ok: false, error: "Double or Nothing works once per fight." };
+      const timing = actionTiming(unit.character, id);
+      unit.action = { id, timing: phaseSeconds(timing), detail: timing };
+      unit.atb = 0;
+      if (id === "double-or-nothing") (unit.used ||= {})[id] = "started";
+      this.log(`${unit.character.name} → ${name}`, { kind: "action", unitId, detail: [timed(timing)] });
     } else if (choice.id === "stand") {
       if (!unit.prone) return { ok: false, error: "You're already standing." };
       const timing = recoveryOnlyTiming(TACKLE_RULES.standSeconds, "Stand Up");
@@ -4502,6 +4527,13 @@ export class Combat {
     const A = attacker.character;
     const T = target.character;
     const threshold = hpThreshold(T);
+    // Critical Mass (Chaos Engineer, Jason 2026-12-08): in their 4 s window they can't take damage.
+    if (damage.applied > 0 && CT.inCriticalMass(target)) {
+      this.log(`${T.name} is inside Critical Mass: the hit does nothing.`, { kind: "miss", unitId: target.id });
+      this.emit({ type: "damage", attackerId: A.id, targetId: T.id, amount: 0, critical, before: { ...T.hp }, after: { ...T.hp }, raw, multipliers: [], kind: pf.kind, armor: null });
+      return { applied: { stabilityLost: 0, coreLost: 0, hp: T.hp }, armor: { remaining: 0, broke: [] }, reachedHp: false };
+    }
+    damage = CT.withChaos(this, damage); // Double or Nothing (×2) and Critical Mass (Amp ×1.1 to ×3)
     const before = { ...T.hp };
     const armorBefore = armorTrack(wornArmor(T)).map((pt) => ({ ...pt }));
     // Laser Sword: skips every △ Shield (□ Shells still block it).

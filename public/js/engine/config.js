@@ -109,6 +109,30 @@ export const ACTIONS = {
       recovery: { base: 0, fixed: true },
     },
   },
+  // Chaos Engineer (Jason, 2026-12-08). Double or Nothing: 0.5/1/0.5 s. Critical Mass: 5/4/0.5 s, its 4 s Execution
+  // fixed. Which Attribute and Skill shorten each phase is Claude's placeholder, not yet agreed (DECISIONS.md).
+  "double-or-nothing": {
+    id: "double-or-nothing",
+    name: "Double or Nothing",
+    button: "Double or Nothing",
+    kind: "ability",
+    phases: {
+      preparation: { base: 0.5, attribute: "CHA", skill: "Gambling" },
+      execution: { base: 1, attribute: "CHA", skill: "Gambling" },
+      recovery: { base: 0.5, attribute: "REA", skill: "Composure" },
+    },
+  },
+  "critical-mass": {
+    id: "critical-mass",
+    name: "Critical Mass",
+    button: "Critical Mass",
+    kind: "ability",
+    phases: {
+      preparation: { base: 5, attribute: "INT", skill: "Mathematics" },
+      execution: { base: 4, fixed: true },
+      recovery: { base: 0.5, attribute: "REA", skill: "Composure" },
+    },
+  },
 };
 
 // ---------- Guns (Jason, 2026-11-28) ----------

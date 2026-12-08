@@ -5990,3 +5990,24 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
   Window (Amps that ignore Milestones) it can reach 42–70 million, but only if the party opens the Black Market early
   (Computers × Milestones ≥ 25 per PC: average Computers 3 at Milestone 9) and the GM hands out 350+ Yomi. Jason:
   "Yeah don't change anything. this all feels fine."
+
+## 2026-12-08: Chaos Engineer: Double or Nothing and Critical Mass
+- Jason: the Chaos Engineer is "good at high damage but its randomly not that high". Two late-game fight actions,
+  Chaos Engineer only, each needing 5 Chaos Engineer Abilities owned, standard balls (+4 Class bonus).
+- Double or Nothing (balls from Gambling, CHA): an action, 0.5 s Preparation / 1 s Execution / 0.5 s Recovery,
+  shrinking with speed. When its Execution ends, every hit by anyone (allies, enemies, the Chaos Engineer) gets a ×2
+  multiplier (gold chip) for the rest of the fight. Once per Chaos Engineer; they stack (two: ×4).
+- Critical Mass (balls from Mathematics, INT): an action, 5 s Preparation / 4 s Execution (locked, speed doesn't
+  shrink it) / 0.5 s Recovery. During the Execution every hit by anyone, of every kind, gets Amp ×(1 + d20 × 0.1),
+  a fresh d20 per hit (1: ×1.1, 20: ×3), multiplied with the other Amps (AMPLIFIED names it). No limit on uses.
+  Interrupted, the window ends. Jason: "during the 4 second window for Critical Mass, the chaos engineer cant take
+  damage."
+- Both reach attacks, blasts, Shockwaves, packages, nanites, Drone shots, hits on Drones and map objects, and fire
+  (engine/chaostricks.js; computeDamage keeps its inputs so a hit can be worked out again with them added).
+- Open questions (Claude's placeholders, built in but not agreed):
+  1. Which Attribute + Skill shorten the phases: now Double or Nothing CHA + Gambling (Preparation, Execution),
+     Critical Mass INT + Mathematics (Preparation), both REA + Composure (Recovery).
+  2. "Once per engineer" read as once per fight.
+  3. On a burst the ×2 is halved like every multiplier (×1.5).
+  4. Double or Nothing turns on when its Execution ends (not when it starts).
+  5. Fire ticks get the ×2 and the Amp too.

@@ -435,7 +435,13 @@ const halveBonus = (m) => 1 + (m - 1) / 2;
 //              Detain). Jason, 2026-12-08: damage is two things, multipliers and Amp, with no merged slots.
 //   mark       Signal Hunter's Mark: ×2 (critical ×2.5), its own slam. Its own multiplier (Jason, 2026-12-08:
 //              "fix it"), so the Amp scales it separately from Backstab, Lucky 6, Whip crack and Detain.
-export function computeDamage({ raw, strRating, critical, targetPhase, attr = "STR", critExtra = 1, halve = false, blast = 1, boost = 0, boostName = null, momentum = 1, momentumHexes = 0, show = 1, strike = 1, strikeName = null, share = 1, shareName = null, electric = 1, phaseMult = null, stim = 1, stimName = null, mark = 1, mults = [], amp = 1, ampName = null, core = 0, joker = false }) {
+// The inputs ride along (hidden) so a hit can be worked out again with more added (Chaos Engineer, engine/chaostricks.js).
+export function computeDamage(inputs) {
+  const d = damageFrom(inputs);
+  Object.defineProperty(d, "inputs", { value: inputs, enumerable: false });
+  return d;
+}
+function damageFrom({ raw, strRating, critical, targetPhase, attr = "STR", critExtra = 1, halve = false, blast = 1, boost = 0, boostName = null, momentum = 1, momentumHexes = 0, show = 1, strike = 1, strikeName = null, share = 1, shareName = null, electric = 1, phaseMult = null, stim = 1, stimName = null, mark = 1, mults = [], amp = 1, ampName = null, core = 0, joker = false }) {
   // Core penalty (Jason, 2026-12-06: Core affects every dice roll, "it should even affect damage"; "It's
   // applied last"): it comes off the final damage, after every multiplier and the Amp, never below 0*.
   // Hurt Me More (Cyborg Ninja; core < 0) is the other way round (Jason: "Their damage is increased before
