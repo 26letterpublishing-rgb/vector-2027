@@ -144,9 +144,9 @@ function octave(d) { base = Math.max(24, Math.min(96, base + 12 * d)); draw(); }
 document.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.("input, textarea, select")) return;
   const k = e.key.toLowerCase();
-  if (tap && k === " ") { e.preventDefault(); if (!e.repeat) tapDown(); return; }
+  if (tap && k === " ") { e.preventDefault(); if (!e.repeat) tapDown(null, "space"); return; }
   const ki = KEYS.indexOf(k);
-  if (ki >= 0) { if (!e.repeat) { enter(base + ki); flash(base + ki); } e.preventDefault(); return; }
+  if (ki >= 0) { if (!e.repeat) { pressNote(base + ki, k); flash(base + ki); } e.preventDefault(); return; }
   if (/^[1-8]$/.test(k)) { setLen(+k); e.preventDefault(); return; }
   if (k === "r") { if (!e.repeat) enter(null); e.preventDefault(); return; }
   if (k === "z") return octave(-1);
@@ -176,7 +176,11 @@ function drawPiano() {
     else { html += `<div class="key white" data-m="${m}" style="left:${x * w}%;width:${w}%"><span class="k">${key.toUpperCase()}</span>${noteName(m)}</div>`; x += 1; }
   });
   p.innerHTML = html;
-  p.querySelectorAll(".key").forEach((el) => el.addEventListener("pointerdown", (e) => { e.preventDefault(); const m = +el.dataset.m; enter(m); flash(m); }));
+  p.querySelectorAll(".key").forEach((el) => el.addEventListener("pointerdown", (e) => {
+    e.preventDefault(); el.setPointerCapture?.(e.pointerId);
+    const m = +el.dataset.m; pressNote(m, `p${e.pointerId}`); flash(m);
+  }));
+  p.querySelectorAll(".key").forEach((el) => ["pointerup", "pointercancel"].forEach((ev) => el.addEventListener(ev, (e) => releaseNote(`p${e.pointerId}`))));
 }
 function text() {
   // "D5 4, A4 4 | A4 1, G#4 5, B4 2 | ..." (the number is eighth notes; 8 fills a bar)
@@ -190,113 +194,151 @@ function text() {
 }
 
 // ------------------------------------------------------------ tap timing ----
-// The song loops the chorus; each held tap is the next note. Times are measured on the song's own clock (minus the
-// speakers' delay), counted in eighths from the hook's first bar line (80.2 s), and snapped to sixteenths.
-const LEAD_BARS = 2;
+// Jason: "I don't want the music to play as I tap. Also I'd like to be able to add additional notes."
+// No song while recording (an optional click instead). Hold Space for the next note in the list (it starts over when it
+// runs out), or play any note from the piano keys. The first tap is the start of bar 1; times are counted in eighths
+// at the chosen tempo and snapped to sixteenths. A take is filled out to whole bars.
 const LETTER = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const parseNote = (s) => {
   const m = /^([A-Ga-g])([#b]?)(-?\d)$/.exec(s.trim());
   return m ? LETTER[m[1].toUpperCase()] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0) + 12 * (+m[3] + 1) : undefined;
 };
-let tap = null, passes = [], rawTaps = "";
+const CHORUS = "D4 A4 A4 C5 B4 A#4 A4 A4".split(" ").map(parseNote);
+const LIST_STORE = "vector.tuneKeyboard.tapList";
+let tapList = (() => { try { const v = JSON.parse(localStorage.getItem(LIST_STORE)); return Array.isArray(v) && v.length ? v : null; } catch { return null; } })() || CHORUS.slice();
+let addMode = false, tap = null, takes = [], rawTaps = "";
 const tapStatus = (t) => { $("[data-tapstatus]").textContent = t; };
-const heard = () => ctx.currentTime - (ctx.outputLatency || 0) - (ctx.baseLatency || 0);
-async function tapStart() {
+const saveList = () => localStorage.setItem(LIST_STORE, JSON.stringify(tapList));
+
+function drawTapList() {
+  $("[data-taplist]").innerHTML = tapList.map((m, i) => `<span class="chip" data-tl="${i}" title="Remove">${noteName(m)} <small>✕</small></span>`).join("")
+    || '<span class="help">(empty: add some notes)</span>';
+  $("[data-taplist]").querySelectorAll("[data-tl]").forEach((c) => c.addEventListener("click", () => { tapList.splice(+c.dataset.tl, 1); saveList(); drawTapList(); }));
+  $("[data-tapadd]").classList.toggle("on", addMode);
+  $("[data-tapadd]").textContent = addMode ? "✓ Done adding" : "＋ Add notes";
+  $("[data-tapaddhelp]").textContent = addMode ? "Play notes on the piano keys: each one goes on the end of the list. Tap a note in the list to remove it." : "";
+}
+
+// Every piano key press comes here: recording → a tapped note; adding → onto the list; otherwise → the note editor.
+const heldKeys = new Map();
+function pressNote(m, id) {
+  if (tap) { tapDown(m, id); return; }
+  if (addMode) { preview(m); tapList.push(m); saveList(); drawTapList(); return; }
+  enter(m);
+}
+function releaseNote(id) { if (tap) tapUp(id); }
+
+const eighthMs = () => 60 / Math.max(40, Math.min(240, +$("[data-tapbpm]").value || 144)) / 2;
+function tapStart() {
   stop(); tapStop();
   document.activeElement?.blur?.(); // so Space taps don't also press a focused button
-  const seq = $("[data-tapnotes]").value.split(/[\s,]+/).filter(Boolean).map(parseNote);
-  if (!seq.length || seq.some((m) => m === undefined)) { tapStatus("I can't read those notes. Write them like: D4 A4 A#4 C5"); return; }
-  const buf = await song();
+  if (!tapList.length) { tapStatus("Add some notes to the list first (or play them on the piano keys while recording)."); }
   audio();
-  const bars = +$("[data-tapbars]").value, lead = LEAD_BARS * 8 * EIGHTH;
-  const t0 = ctx.currentTime + 0.2;
-  const src = ctx.createBufferSource(); src.buffer = buf; src.connect(songBus);
-  src.loop = true; src.loopStart = SONG_AT; src.loopEnd = SONG_AT + bars * 8 * EIGHTH;
-  src.start(t0, SONG_AT - lead);
-  tap = { seq, src, hook: t0 + lead, taps: [], held: null, timer: null };
-  passes = [];
-  tapStatus(`Get ready… the chorus comes round in ${LEAD_BARS} bars.`);
-  drawPasses();
-  tap.timer = setInterval(() => {
-    if (!tap || tap.taps.length) return;
-    const left = tap.hook - ctx.currentTime;
-    tapStatus(left > 0 ? `Get ready… ${left.toFixed(1)} s` : "Go! Hold for each note.");
-  }, 100);
+  const E = eighthMs();
+  tap = { E, t0: null, taps: [], held: new Map(), next: 0, clicks: null };
+  takes = takes.slice(-5);
+  if ($("[data-tapclick]").checked) {
+    // A soft click on every beat (quarter note), louder on each bar.
+    let t = ctx.currentTime + 0.1, n = 0;
+    const me = tap;
+    const ahead = () => {
+      if (tap !== me) return;
+      while (t < ctx.currentTime + 0.5) {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = n % 4 === 0 ? 1500 : 1000;
+        g.gain.setValueAtTime(n % 4 === 0 ? 0.15 : 0.07, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+        o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.05);
+        t += 2 * E; n += 1;
+      }
+    };
+    ahead(); tap.clicks = setInterval(ahead, 100);
+  }
+  tapStatus("Recording… tap the first note when you're ready.");
 }
-function tapDown() {
-  if (!tap || tap.held) return;
-  const k = tap.taps.length % tap.seq.length, m = tap.seq[k];
+function tapDown(m, id) {
+  if (!tap || tap.held.has(id)) return;
+  if (m == null) {
+    if (!tapList.length) return;
+    m = tapList[tap.next % tapList.length]; tap.next += 1;
+  }
   const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
   o.type = "square"; o.frequency.value = hz(m);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.12, t + 0.004);
   o.connect(g).connect(blipBus); o.start(t);
-  const rec = { k, s: (heard() - tap.hook) / EIGHTH, e: null };
+  if (tap.t0 == null) tap.t0 = t;
+  const rec = { m, s: (t - tap.t0) / tap.E, e: null };
   tap.taps.push(rec);
-  tap.held = { o, g, rec };
-  $("[data-tapbtn]").classList.add("down");
-  const pass = Math.floor((tap.taps.length - 1) / tap.seq.length) + 1;
-  tapStatus(`Round ${pass}: ${noteName(m)} (${k + 1} of ${tap.seq.length})`);
+  tap.held.set(id, { o, g, rec });
+  if (id === "space" || id === "btn") $("[data-tapbtn]").classList.add("down");
+  tapStatus(`Recording… ${tap.taps.length} note${tap.taps.length > 1 ? "s" : ""} (last: ${noteName(m)})`);
 }
-function tapUp() {
-  if (!tap?.held) return;
-  const { o, g, rec } = tap.held, t = ctx.currentTime;
-  rec.e = (heard() - tap.hook) / EIGHTH;
+function tapUp(id) {
+  const h = tap?.held.get(id);
+  if (!h) return;
+  const { o, g, rec } = h, t = ctx.currentTime;
+  rec.e = (t - tap.t0) / tap.E;
   g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 0.02); o.stop(t + 0.03);
-  tap.held = null;
-  $("[data-tapbtn]").classList.remove("down");
+  tap.held.delete(id);
+  if (id === "space" || id === "btn") $("[data-tapbtn]").classList.remove("down");
 }
 function tapStop() {
   if (!tap) return;
-  tapUp();
-  clearInterval(tap.timer);
-  try { tap.src.stop(); } catch { /* done */ }
-  const { seq, taps } = tap;
+  [...tap.held.keys()].forEach(tapUp);
+  clearInterval(tap.clicks);
+  const taps = tap.taps;
   tap = null;
-  passes = [];
-  for (let p = 0; (p + 1) * seq.length <= taps.length; p++) passes.push(passNotes(seq, taps, p));
-  tapStatus(passes.length ? `${passes.length} full round${passes.length > 1 ? "s" : ""}. Pick your best one.` : "No full round yet: tap every note at least once through.");
-  drawPasses();
+  if (taps.length) { takes.push(takeNotes(taps)); tapStatus(`Got it: ${taps.length} notes. Press "Use this one" to put a take into the notes below.`); }
+  else tapStatus("Nothing recorded.");
+  drawTakes();
 }
-// One round of taps → notes and rests in eighths, starting on a bar line, filled out to whole bars.
-function passNotes(seq, taps, p) {
-  const n = seq.length, q = (x) => Math.round(x * 2) / 2;
-  const round = taps.slice(p * n, p * n + n);
-  const bar0 = Math.floor((q(round[0].s) + 1) / 8) * 8; // up to an eighth early still counts as on the bar line
-  const S = round.map((t) => q(t.s) - bar0);
-  const E = round.map((t, i) => Math.max(S[i] + 0.5, q(t.e ?? t.s + 1) - bar0));
-  const nextRound = taps[(p + 1) * n];
-  // The round's length: to the next round's first note if there is one, else to the next bar line.
-  let end = nextRound ? Math.round((q(nextRound.s) - bar0) / 8) * 8 : Math.ceil(E[n - 1] / 8) * 8;
-  if (end <= E[n - 1] - 0.5) end = Math.ceil(E[n - 1] / 8) * 8;
+// A take → notes and rests in eighths from the first tap, filled out to whole bars.
+function takeNotes(taps) {
+  const q = (x) => Math.round(x * 2) / 2;
+  const list = taps.slice().sort((a, b) => a.s - b.s);
+  const S = list.map((t) => q(t.s));
+  const E = list.map((t, i) => Math.max(S[i] + 0.5, q(t.e ?? t.s + 1)));
+  const n = list.length, end = Math.max(8, Math.ceil(E[n - 1] / 8) * 8);
   const out = [];
-  if (S[0] > 0) out.push([null, S[0]]);
+  // A rest is split at bar lines so the bars below line up.
+  const rest = (from, len) => {
+    while (len > 0) { const room = 8 - (from % 8), l = Math.min(len, room); out.push([null, l]); from += l; len -= l; }
+  };
   for (let i = 0; i < n; i++) {
     const next = i < n - 1 ? S[i + 1] : end;
+    if (next <= S[i]) continue; // two notes at once: keep the later one
     const gap = next - E[i];
-    if (gap >= 1 || (i === n - 1 && gap > 0)) { out.push([seq[i], E[i] - S[i]]); out.push([null, gap]); }
-    else out.push([seq[i], Math.max(0.5, next - S[i])]);
+    if (gap >= 1 || (i === n - 1 && gap > 0)) { out.push([list[i].m, E[i] - S[i]]); rest(E[i], gap); }
+    else out.push([list[i].m, Math.max(0.5, next - S[i])]);
   }
-  const raw = round.map((t, i) => `${noteName(seq[i])} ${t.s.toFixed(2)}-${(t.e ?? t.s).toFixed(2)}`).join(", ");
+  const raw = list.map((t) => `${noteName(t.m)} ${t.s.toFixed(2)}-${(t.e ?? t.s).toFixed(2)}`).join(", ");
   return { notes: out, raw };
 }
-function drawPasses() {
+function drawTakes() {
   const el = $("[data-passes]");
-  el.innerHTML = passes.map((p, i) => `<div class="pass"><span class="num" style="color:var(--dim)">Round ${i + 1}</span>
+  el.innerHTML = takes.map((p, i) => `<div class="pass"><span class="num" style="color:var(--dim)">Take ${i + 1}</span>
     ${p.notes.map(([m, l]) => `<span class="chip ${m == null ? "rest" : ""}">${noteName(m)}<small>${l}</small></span>`).join("")}
-    <button type="button" data-use="${i}">Use this one</button></div>`).join("");
+    <button type="button" data-use="${i}">Use this one</button></div>`).reverse().join("");
   el.querySelectorAll("[data-use]").forEach((b) => b.addEventListener("click", () => {
-    const p = passes[+b.dataset.use];
+    const p = takes[+b.dataset.use];
     rawTaps = p.raw;
     change(() => { notes = p.notes.map(([m, l]) => [m, l]); sel = null; });
-    status("Filled in below. Try \"Play both together\" with loop on.");
+    status("Filled in below. Try \"Play my notes\", or \"Play both together\" with loop on.");
   }));
 }
 $("[data-tapstart]").addEventListener("click", tapStart);
 $("[data-tapstop]").addEventListener("click", tapStop);
+$("[data-tapadd]").addEventListener("click", () => { addMode = !addMode; drawTapList(); });
+$("[data-tapreset]").addEventListener("click", () => { tapList = CHORUS.slice(); saveList(); drawTapList(); });
 const tb = $("[data-tapbtn]");
-tb.addEventListener("pointerdown", (e) => { e.preventDefault(); tb.setPointerCapture?.(e.pointerId); tapDown(); });
-["pointerup", "pointercancel"].forEach((ev) => tb.addEventListener(ev, tapUp));
-document.addEventListener("keyup", (e) => { if (e.key === " " && tap) { e.preventDefault(); tapUp(); } });
+tb.addEventListener("pointerdown", (e) => { e.preventDefault(); tb.setPointerCapture?.(e.pointerId); if (tap) tapDown(null, "btn"); });
+["pointerup", "pointercancel"].forEach((ev) => tb.addEventListener(ev, () => tapUp("btn")));
+document.addEventListener("keyup", (e) => {
+  if (!tap) return;
+  const k = e.key.toLowerCase();
+  if (k === " ") { e.preventDefault(); tapUp("space"); }
+  else if (KEYS.includes(k)) tapUp(k);
+});
+drawTapList();
 function draw() {
   $("[data-lens]").innerHTML = LENS.map((l) => `<button type="button" class="${l === len ? "on" : ""}" data-len="${l}" title="${l} eighth${l > 1 ? "s" : ""}">${l}</button>`).join("");
   $("[data-lens]").querySelectorAll("[data-len]").forEach((b) => b.addEventListener("click", () => setLen(+b.dataset.len)));

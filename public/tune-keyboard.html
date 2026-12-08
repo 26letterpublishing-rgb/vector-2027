@@ -64,17 +64,23 @@
     <div class="tap">
       <h2>Tap the timing</h2>
       <div class="help">
-        1. Check the notes below. 2. Press <b>Start</b>: the song plays the chorus on a loop (with two bars of run-up first).
-        3. Tap along: <b>hold the Space bar</b> (or hold the big button) for each note, as long as the note lasts, and let go for the pause.
-        Each tap plays the next note, so you hear where you are. Keep going round as many times as you like. 4. Press <b>Stop</b>,
-        pick your best go and press <b>Use this one</b>: it fills in the notes below, then "Play both together" lets you check it.
+        1. Set up your notes in the list below. 2. Press <b>Record</b> (no music plays). 3. <b>Hold the Space bar</b> (or the big button)
+        for each note, as long as it lasts, and let go for the pauses. Each press plays the next note in the list, and the list
+        starts over when it runs out. You can also play any note straight from the piano keys while recording. The first note you tap
+        is the start of bar 1. 4. Press <b>Stop</b>, then <b>Use this one</b>: it fills in the notes further down, and
+        "Play both together" lets you check it against the song.
       </div>
-      <div class="row"><span class="lbl">Notes:</span><input data-tapnotes value="D4 A4 A4 C5 B4 A#4 A4 A4" style="flex:1;min-width:220px" /></div>
+      <div class="row"><span class="lbl">Notes to tap:</span><span class="row" data-taplist></span></div>
       <div class="row">
-        <button type="button" data-tapstart>▶ Start</button>
+        <button type="button" data-tapadd>＋ Add notes</button>
+        <span class="help" data-tapaddhelp></span>
+        <button type="button" data-tapreset style="margin-left:auto">Back to your chorus</button>
+      </div>
+      <div class="row">
+        <button type="button" data-tapstart>● Record</button>
         <button type="button" data-tapstop>■ Stop</button>
-        <span class="lbl" style="margin-left:8px">Loop the song for</span>
-        <select data-tapbars><option value="2">2 bars</option><option value="4" selected>4 bars</option><option value="8">8 bars</option></select>
+        <span class="lbl" style="margin-left:8px">Tempo</span><input type="number" data-tapbpm value="144" min="40" max="240" style="width:70px" /> <span class="help">BPM (the song is 144)</span>
+        <label class="row" style="gap:4px"><input type="checkbox" data-tapclick /> click the beat while I tap</label>
       </div>
       <button type="button" class="tapbtn" data-tapbtn>HOLD TO TAP (or hold Space)</button>
       <div class="status" data-tapstatus></div>
