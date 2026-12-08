@@ -6012,7 +6012,7 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
   4. Double or Nothing turns on when its Execution ends (not when it starts).
   5. Fire ticks get the ×2 and the Amp too.
 
-## 2026-12-08: Aftermarket (Black Courier), designed, preview only (public/weaponbuffs-preview.html)
+## 2026-12-08: Aftermarket (Black Courier), built (preview public/weaponbuffs-preview.html approved: "it all looks great")
 - Jason: an Ability "that applies permanent amp buffs to weapons", unlocking late, for the whole party. Four buffs,
   each its own 1 in 6 roll, so one weapon can get all four: ×1.5 multiplier, Amp ×1.2, twice the damage dice (2d6 →
   4d6), damage dice one size bigger (d4 → d6 → d8 → d10 → d12 → d20, max d20).
@@ -6024,3 +6024,8 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
 - Jason: "Do not show failed rolls. I want players to be excited to see a surprise buff, not disappointed they rolled
   badly." No rolls on screen; after the delivery, a line says what the weapon got and that it came from Aftermarket,
   in both Cart Mart (the delivery card) and the Black Market (the order, once picked up).
+- Built (engine/aftermarket.js): how many Black Couriers in the party have it is noted on the order when it's bought;
+  the dice are rolled when it's delivered (Cart Mart) or picked up (Black Market), so a player's phone never holds the
+  result early. *A counterfeit Black Market weapon gets no buffs. *The party is the room's characters (GM lobby and
+  encounters) or the shopper's side in Explore Features. Buffs follow the weapon into every attack with it (guns,
+  melee, rockets and their blasts, a thrown Spear); Weapon Mastery still applies on top.
