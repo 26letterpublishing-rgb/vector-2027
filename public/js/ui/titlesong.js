@@ -267,7 +267,8 @@ function goCrazy(me) {
     clip(true);
     const tear = () => {
       // *Mid-tear (about a quarter second in, at the height of the flash and shake) the pixel logo is swapped out
-      if (n === 2) { logo.style.transform = ""; logo = swapLogo(me) || logo; }
+      // and the tear stops there (Jason: "Stop it at the swap"), so the new logo arrives still
+      if (n === 2) { logo.style.transform = ""; if (swapLogo(me)) { clip(false); return; } }
       if (state !== me || n++ >= 6) { logo.style.transform = ""; clip(false); return; }
       logo.style.transform = `translateX(${(Math.random() * 2 - 1) * 24}px) skewX(${(Math.random() * 2 - 1) * 18}deg)`;
       setTimeout(tear, 70 + Math.random() * 90);

@@ -5886,3 +5886,4 @@ Jason's notes, in his words, and what they became:
 - "Yes, green too": the preview's Restart also turns ZOMBIEMOUSE green again.
 - "When the logo first changes to the new one, don't have it glitch for about 4 seconds. It draws too much attention
   to it. I want it to be a bit more surprising." The vector logo holds still (no messy jumps) for 4 s after the swap.
+- "Stop it at the swap": the 1:20 sideways tear stops the moment the logo turns vector, so the new one arrives still.
