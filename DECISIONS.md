@@ -6004,7 +6004,7 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
   damage."
 - Both reach attacks, blasts, Shockwaves, packages, nanites, Drone shots, hits on Drones and map objects, and fire
   (engine/chaostricks.js; computeDamage keeps its inputs so a hit can be worked out again with them added).
-- Open questions (Claude's placeholders, built in but not agreed):
+- Claude's suggestions, agreed by Jason ("keep all 5"):
   1. Which Attribute + Skill shorten the phases: now Double or Nothing CHA + Gambling (Preparation, Execution),
      Critical Mass INT + Mathematics (Preparation), both REA + Composure (Recovery).
   2. "Once per engineer" read as once per fight.

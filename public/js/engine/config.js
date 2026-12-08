@@ -110,7 +110,7 @@ export const ACTIONS = {
     },
   },
   // Chaos Engineer (Jason, 2026-12-08). Double or Nothing: 0.5/1/0.5 s. Critical Mass: 5/4/0.5 s, its 4 s Execution
-  // fixed. Which Attribute and Skill shorten each phase is Claude's placeholder, not yet agreed (DECISIONS.md).
+  // fixed. Which Attribute and Skill shorten each phase: Claude's suggestion, agreed by Jason (DECISIONS.md).
   "double-or-nothing": {
     id: "double-or-nothing",
     name: "Double or Nothing",
