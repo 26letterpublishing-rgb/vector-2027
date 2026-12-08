@@ -170,13 +170,27 @@ function setMix(mix, boost = 1, glow = 0) {
 }
 
 // ------------------------------------------------------------- effects ----
+// While the page shakes or the logo tears, nothing may stick out past the window: no scroll bar flashing up
+// (Jason: "Make sure the scroll bar ... doesn't appear when the screen shakes"). Only when the page wasn't
+// scrollable anyway, so a long page keeps its scroll bar.
+let clipping = 0, clipWas = null;
+function clip(on) {
+  const html = document.documentElement;
+  if (on) {
+    if (clipping++ === 0) {
+      const scrolls = html.scrollHeight > window.innerHeight + 1 || html.scrollWidth > window.innerWidth + 1;
+      clipWas = scrolls ? null : html.style.overflow;
+      if (!scrolls) html.style.overflow = "hidden";
+    }
+  } else if (clipping > 0 && --clipping === 0 && clipWas !== null) { html.style.overflow = clipWas; clipWas = null; }
+}
 // A shake of the whole page: px wide, fading out over ms.
 function shake(me, px, ms) {
   const body = document.body, t0 = performance.now();
-  cancelAnimationFrame(me.shakeRaf);
+  if (me.shakeRaf) cancelAnimationFrame(me.shakeRaf); else clip(true);
   const step = () => {
     const p = (performance.now() - t0) / ms;
-    if (p >= 1 || state !== me) { body.style.transform = ""; return; }
+    if (p >= 1 || state !== me) { body.style.transform = ""; me.shakeRaf = 0; clip(false); return; }
     const a = px * (1 - p);
     body.style.transform = `translate(${(Math.random() * 2 - 1) * a}px, ${(Math.random() * 2 - 1) * a}px)`;
     me.shakeRaf = requestAnimationFrame(step);
@@ -201,8 +215,9 @@ function goCrazy(me) {
   const logo = document.querySelector(".term-logo");
   if (logo) {
     let n = 0;
+    clip(true);
     const tear = () => {
-      if (state !== me || n++ >= 6) { logo.style.transform = ""; return; }
+      if (state !== me || n++ >= 6) { logo.style.transform = ""; clip(false); return; }
       logo.style.transform = `translateX(${(Math.random() * 2 - 1) * 24}px) skewX(${(Math.random() * 2 - 1) * 18}deg)`;
       setTimeout(tear, 70 + Math.random() * 90);
     };
@@ -388,6 +403,7 @@ export function stopTitleSong() {
   unpaint();
   cancelAnimationFrame(s.shakeRaf);
   document.body.style.transform = "";
+  while (clipping > 0) clip(false);
   const logo = document.querySelector(".term-logo"); if (logo) { logo.style.transform = ""; logo.messy?.(0); }
   setGlitchRate(1); setStaticBoost(1);
   muteAlerts(false);
