@@ -38,6 +38,7 @@ import * as Courier from "./couriertricks.js"; // Black Courier: Hot Delivery dr
 import * as BM from "./bmweapons.js";
 import * as SH from "./huntercombat.js"; // Signal Hunter fight Abilities (engine/huntercombat.js)
 import * as MO from "./mapobjects.js"; // map objects: cars, barrels, furniture, cameras, crates (engine/mapobjects.js)
+import * as AF from "./aftermarket.js"; // Black Courier: Aftermarket weapon buffs
 import * as CT from "./chaostricks.js"; // Chaos Engineer: Double or Nothing, Critical Mass
 import * as FT from "./fighttricks.js"; // Return to Sender, Unobserved, Static Touch, Signal Jam, Wireless Takeover
 import * as DT from "./dicetricks.js"; // Dice tricks: Second Guess, Weighted Dice, Inverted Outcome, Lucky Glitch, Probability Bend
@@ -3066,6 +3067,7 @@ export class Combat {
       const lockOn = g.weapon.lockOn && a.lockId && !this.unit(a.lockId)?.defeated && !FT.signalJammed(this, attacker) ? g.weapon.lockOn : null;
       const profile = { ...this.gunProfile(attacker.character, g.weapon, { aims: a.aims, distance: hexDistance(this.hexOf(attacker), a.targetHex), high }), rocket: true, targetNumber: ROCKET_RULES.targetNumber, ...(lockOn ? { lockOn } : {}) };
       Object.assign(profile, BM.bmRocketShot(this, attacker, g)); // Black Market weapons: rounds a shot, Amp, the Swarm
+      if (g.item?.aftermarket) Object.assign(profile, AF.withAftermarket(profile, g.item.aftermarket)); // Aftermarket
       attacker.facing = headingDegrees(attacker.pos, center);
       this.emit({ type: "rocket-fire", attackerId, uid: g.uid, weapon: g.weapon.id, from: { ...attacker.pos }, to: center });
       this.state.pending = {
@@ -3210,6 +3212,9 @@ export class Combat {
       profile = this.withStrike(this.punchProfile(attacker.character, this.heightAdvantage(attacker, target)), a?.strike || null);
       this.emit({ type: "swing", attackerId, targetId, from: { ...attacker.pos }, to: { ...target.pos } });
     }
+    // Aftermarket (Black Courier): the weapon's buffs (dice now; ×1.5 and Amp ×1.2 in attackDamage).
+    const amItem = ["fire", "slash", "throw-spear", "rocket"].includes(a?.id) && a.gunUid ? this.gun(attacker, a.gunUid)?.item : null;
+    if (amItem?.aftermarket && profile && !profile.aftermarket) profile = AF.withAftermarket(profile, amItem.aftermarket);
     if (!attacker.detainedBy && !attacker.detaining) attacker.facing = headingDegrees(attacker.pos, target.pos);
     // The attacker is prompted (Roll for Me, optional Exertion) before the To-Hit dice roll.
     // One roll for several people (Ground Pound, cones): after the first, the
@@ -3316,7 +3321,8 @@ export class Combat {
   // Cybernetic Arms: Amp on every attack that uses the STR multiplier and
   // doesn't shoot a bullet (Jason, 2026-12-06). Not a Mech's weapons*.
   armAmpFor(A, pf) {
-    return BM.withBmAmp(pf, this.cyberArmAmp(A, pf)); // Black Market weapons: × the weapon's Amp and Amp rounds
+    // Black Market weapons: × the weapon's Amp and Amp rounds. Aftermarket: × its Amp ×1.2.
+    return AF.aftermarketAmp(pf, BM.withBmAmp(pf, this.cyberArmAmp(A, pf)));
   }
   cyberArmAmp(A, pf) {
     if (pf.damageAttr !== "STR" || pf.noMult || pf.mech || pf.kind === "gun") return {};
@@ -3352,6 +3358,8 @@ export class Combat {
     if (p.backstabShare) mults.push({ key: "backstab", label: "Backstab", value: p.backstabShare });
     // Redline (Stim): ×1.5 for 30 s, then the crash, ×0.5 for 60 s.
     Object.assign(zap, this.redline(this.unit(p.attackerId)));
+    const am = AF.aftermarketMult(pf); // Aftermarket: ×1.5
+    if (am) mults.push(am);
     if (p.pairShare) mults.push({ key: "detain", label: p.pairShare === DETAIN_RULES.heldShare ? "Detain: held 75%" : "Detain: holder 25%", value: p.pairShare });
     if (mults.length) zap.mults = mults;
     if (p.markMult > 1) zap.mark = p.markMult; // Signal Hunter: Mark (its own multiplier, so the Amp scales it on its own)
@@ -4837,7 +4845,7 @@ export class Combat {
       if (!unit || unit.defeated) continue;
       const phase = this.effectivePhase(unit);
       const share = pf.volley ? { share: MECH_WEAPONS["mech-rockets"].share, shareName: "Triple Rockets ÷3" } : {};
-      const damage = computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: phase, phaseMult: this.phaseDamage(attacker, unit, phase), blast: v.share, ...(p.showstopper > 1 ? { show: p.showstopper } : {}), ...share, ...FT.withOverwrite(this.armAmpFor(A, pf), overwrite), ...this.splashMults(attacker, unit), joker: ownsAbility(A, "joker") });
+      const damage = computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: phase, phaseMult: this.phaseDamage(attacker, unit, phase), blast: v.share, ...(p.showstopper > 1 ? { show: p.showstopper } : {}), ...share, ...FT.withOverwrite(this.armAmpFor(A, pf), overwrite), ...this.splashMults(attacker, unit), ...(AF.aftermarketMult(pf) ? { mults: [AF.aftermarketMult(pf)] } : {}), joker: ownsAbility(A, "joker") });
       const r = this.dealDamage(attacker, unit, damage, { results, raw, pf, critical: p.outcome.critical, targetPhase: phase, label: v.distance ? `blast, ${v.distance} hex${v.distance === 1 ? "" : "es"} away` : "blast, same hex" });
       // Grenades: On Fire (Incendiary), or pushed 2 hexes and knocked prone (Concussion).
       if (pf.fire && !unit.defeated) this.setOnFire(unit, Math.max(1, Math.floor(damage.applied / FIRE_RULES.perDamage)), attacker.id);

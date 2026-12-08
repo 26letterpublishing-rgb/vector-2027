@@ -56,3 +56,7 @@ body.bm-on .modal-layer { z-index: 190; }
 /* Black Market items on the Equipment tab; the "who is it for?" list. */
 .bm-equip-art { width: 46px; flex: none; image-rendering: pixelated; background: #031a0a; border-radius: 6px; padding: 3px; box-sizing: border-box; }
 .use-pick { display: grid; gap: 8px; margin-top: 12px; }
+
+/* Aftermarket (Black Courier): a lucky weapon's buffs, once picked up. */
+.bm-am { color: #b9ffcf; text-shadow: 0 0 10px rgba(60,225,95,.9); animation: bmAmBlink 1s steps(2) 3; }
+@keyframes bmAmBlink { 50% { opacity: .2; } }

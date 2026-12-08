@@ -18,6 +18,7 @@
 // Holstered guns: character.worn["hip-left" | "hip-right"] = uid.
 import { parseArmor, ARMOR_SLOTS } from "./armor.js";
 import { hpThreshold } from "./rules.js";
+import { canBuff, rollAftermarket } from "./aftermarket.js"; // Black Courier: Aftermarket
 import { skinArmor } from "./ninja.js";
 import { WEAPONS, AMMO, MECHS, GRENADES, ATTACHMENTS, ATTACHMENT_FITS, MAX_ATTACHMENTS, withAttachments } from "./config.js";
 
@@ -550,6 +551,9 @@ export function placeOrder(character, cart, nowMs, makeId = () => `ord-${Date.no
     id: packages.length > 1 ? `${makeId()}-${i + 1}` : makeId(),
     lines: p.lines.map((l) => {
       const line = { id: l.id, name: catalogItem(l.id).name, qty: l.qty, color: l.color };
+      // Aftermarket (Black Courier): how many couriers in the party have it now; the buffs are rolled on delivery.
+      const cw = catalogItem(l.id)?.weapon;
+      if (opts.aftermarket && cw && canBuff(WEAPONS[cw])) line.am = opts.aftermarket;
       if (pick && !marked && l.id === pick.id && (l.color || null) === pick.color) { marked = true; line.coupon = 1; }
       return line;
     }),
@@ -649,16 +653,16 @@ const newUid = () => `it-${Date.now().toString(36)}${(uidCounter++).toString(36)
 
 // Deliver every order that has arrived by `nowMs` (mutates the character).
 // Returns the delivered orders (oldest first).
-export function deliverDue(character, nowMs, makeUid = newUid) {
+export function deliverDue(character, nowMs, makeUid = newUid, rng = Math.random) {
   const due = (character.orders || []).filter((o) => o.arriveAt <= nowMs).sort((a, b) => a.arriveAt - b.arriveAt);
   if (!due.length) return [];
   character.orders = character.orders.filter((o) => !due.includes(o));
   if (!character.orders.length) delete character.orders;
-  for (const order of due) for (const line of order.lines) addCatalogLine(character, line, makeUid);
+  for (const order of due) for (const line of order.lines) addCatalogLine(character, line, makeUid, rng);
   return due;
 }
 // One order line into the character's items (also Mandela Catalog's new item).
-export function addCatalogLine(character, line, makeUid = newUid) {
+export function addCatalogLine(character, line, makeUid = newUid, rng = Math.random) {
   const items = (character.items ||= []);
   {
     {
@@ -669,6 +673,9 @@ export function addCatalogLine(character, line, makeUid = newUid) {
           const item = { uid: makeUid(), kind: "Item", catalogId: line.id, name: line.name, color: line.color || cat.colors?.[0] || null, slot: cat.slot, amount: 1, points: cat.armor.map((p) => ({ ...p })) };
           if (line.coupon && i === 0) item.couponed = true; // bought with a Coupon Exploit: no resale
           if (cat.weapon) { item.weapon = cat.weapon; if (WEAPONS[cat.weapon].magazine) item.mag = WEAPONS[cat.weapon].magazine; delete item.points; }
+          // Aftermarket: a lucky weapon arrives with buffs (line.aftermarket: what each copy got, for the delivery card).
+          const am = cat.weapon && line.am ? rollAftermarket(WEAPONS[cat.weapon], line.am, rng) : null;
+          if (am) { item.aftermarket = am; (line.aftermarket ||= []).push(am); }
           if (cat.mech) { item.mech = cat.mech; item.rockets = MECHS[cat.mech].rockets; } // arrives loaded
           items.push(item);
         }

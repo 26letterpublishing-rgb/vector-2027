@@ -18,6 +18,7 @@
 import { cyberBlocked } from "./cybernetics.js";
 import { BM_SHOP_ITEMS, BM_WEAPONS } from "./bmweapondefs.js";
 import { skillLevel } from "./rules.js";
+import { canBuff, rollAftermarket } from "./aftermarket.js"; // Black Courier: Aftermarket
 
 export const BM_RULES = {
   pointsPerPc: 25, unlockSkill: "Computers", yomiInKarma: 250, tellDie: 20, exploreYomi: 99, exploreTellMs: 5000,
@@ -291,7 +292,8 @@ const newId = () => `bm-${Date.now().toString(36)}-${Math.random().toString(36).
 
 // The player orders one listed item. Pays the Yomi at once; the outcome is
 // rolled now (the GM sees it and can change it).
-export function placeBmOrder(c, room, itemId, nowMs = Date.now(), rng = Math.random) {
+// aftermarket: how many Black Couriers in the party have Aftermarket (the weapon's buffs are rolled when it's picked up).
+export function placeBmOrder(c, room, itemId, nowMs = Date.now(), rng = Math.random, aftermarket = 0) {
   const s = bmState(c, room, nowMs, rng);
   const listing = s.showing.find((l) => l.id === itemId);
   const item = listing && bmItem(itemId);
@@ -307,6 +309,8 @@ export function placeBmOrder(c, room, itemId, nowMs = Date.now(), rng = Math.ran
     suggest: { minutes: rollTellMinutes(rng, outcome), time: pick(BM_TIMES, rng), place: pick(BM_PLACES, rng) },
   };
   if (ownsPerk(c, "bc:no-questions-asked")) { order.instant = true; order.suggest.minutes = 0; }
+  const w = BM_WEAPONS[item.weapon || listing.weapon];
+  if (aftermarket && canBuff(w)) order.am = aftermarket;
   (c.bmOrders ||= []).push(order);
   return { ok: true, order };
 }
@@ -351,6 +355,9 @@ export function receiveBmOrder(c, order, rng = Math.random) {
   } else {
     const item = { kind: "Item", name: order.name, amount: 1, blackMarket: order.itemId, dealer: order.dealer, ...(outcome === "fake" ? { fake: true } : {}) };
     bmWeaponItem(item, bmItem(order.itemId), rng); // Black Market weapons: a real weapon or ammo box
+    // Aftermarket (Black Courier): a lucky weapon arrives with buffs. A fake falls apart anyway: none.
+    const am = order.am && item.weapon && !item.fake ? rollAftermarket(BM_WEAPONS[item.weapon], order.am, rng) : null;
+    if (am) { item.aftermarket = am; order.aftermarket = am; }
     const box = item.ammo && (c.items || []).find((i) => i.ammo === item.ammo && !i.uid); // ammo joins a box you have
     if (box) box.amount += item.amount; else (c.items ||= []).push(item);
     result.item = item;

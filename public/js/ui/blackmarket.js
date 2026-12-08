@@ -12,6 +12,8 @@
 //   opened(), closed()   listings change only while it's closed
 // }
 import { bmItem, bmPrice, glyph } from "../engine/blackmarket.js";
+import { aftermarketLine } from "../engine/aftermarket.js"; // Black Courier: Aftermarket
+import { BM_WEAPONS } from "../engine/bmweapondefs.js";
 import { ITEM_ART, pixelURL } from "./bmart.js";
 import { openModal } from "./playerui.js";
 import { sound } from "./sound.js";
@@ -186,7 +188,9 @@ function ordersHTML(c) {
     if (o.status === "told") return `${head}\n   ${g(STATUS.told)}\n   ${esc(o.drop.time)} :: ${esc(o.drop.place)}`;
     if (o.status !== "done") return `${head}\n   ${g(STATUS[o.status] || "")}`;
     const burn = o.scam && o.dealer && !burned.includes(o.dealer) ? `  <button type="button" class="bm-btn" data-bm-burn="${esc(o.dealer)}">[ ${g("mark burned")} ]</button>` : "";
-    return `${head}\n   ${g(o.result || "")}${burn}`;
+    // Aftermarket (Black Courier): a lucky weapon's buffs, once it's picked up.
+    const am = o.aftermarket ? `\n   <span class="bm-am" data-no-tint>aftermarket :: ${esc(aftermarketLine(o.name, o.aftermarket, BM_WEAPONS[bmItem(o.itemId)?.weapon]).toLowerCase())}</span>` : "";
+    return `${head}\n   ${g(o.result || "")}${burn}${am}`;
   });
   return `\n${g("> orders")}\n${rows.join("\n")}\n`;
 }

@@ -20,6 +20,8 @@ import { sound } from "./sound.js";
 import { CART_MART_BANNERS, pickBanner } from "./cartmartbanners.js";
 import { itemArt } from "./itemart.js";
 import { SLOT_NAMES } from "../engine/armor.js";
+import { aftermarketLine } from "../engine/aftermarket.js"; // Black Courier: Aftermarket
+import { WEAPONS } from "../engine/config.js";
 
 let app = null; // { layer, adapter, cart: Map(id -> qty), view, category, query, timer, placing }
 
@@ -718,6 +720,7 @@ export function showDroneDelivery(orders, name = "", onDone = () => {}) {
         <div class="cm-deliv-brand">${cartMartLogoSVG(40)}${cartMartWordmark()}</div>
         <h2>Your ${what} ${lines.length === 1 && lines[0].qty === 1 ? "has" : "have"} arrived! 📦</h2>
         ${art ? `<div class="cm-deliv-item">${art}</div>` : ""}
+        ${lines.flatMap((l) => (l.aftermarket || []).map((am) => `<div class="cm-aftermarket" data-no-tint><span class="cm-am-by">✦ Aftermarket</span>${escapeHtml(aftermarketLine(l.name, am, WEAPONS[catalogItem(l.id)?.weapon])).replace("Amp ×1.2", "<span class=\"cm-am-amp\">Amp ×1.2</span>").replace("×1.5", "<span class=\"cm-am-mult\">×1.5</span>")}</div>`)).join("")}
         <p>Delivered with love by <b>Cart Mart Drone #${droneNo}</b>${name ? ` to <b>${escapeHtml(name)}</b>` : ""}. ${CHEER[droneNo % CHEER.length]} ✨</p>
         <p class="cm-deliv-fine">It's in your Equipment now.<br>Please rate your drone ★★★★★ (it has feelings).</p>
         <button type="button" class="cm-buy" data-ok>Yay! 🎉</button>

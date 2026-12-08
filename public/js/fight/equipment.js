@@ -10,6 +10,7 @@ import { SELL_FEE, discardItem, sellItem, sellProfit, sellValue, CARRY_SLOTS, HO
 import { armorChipsHTML, cartMartArt, cartMartError, cartMartLogoSVG, cartMartOrderPlaced, cartMartPrimeDone, cartMartRefresh, cartMartWordmark, openCartMart, showDroneDelivery } from "../ui/cartmart.js";
 import { escapeHtml } from "../ui/history.js";
 import { BM_RULES, placeBmOrder, scheduleDrop, dueDrops, receiveBmOrder, glyph, cleanBmRoom, bmRotate, bmLeave, bmState, bmPlayerRoom, bmPlayerOrders, bmDealer, cheatChance, burnDealer, bmInsight, exposeFake, bmItem } from "../engine/blackmarket.js";
+import { aftermarketRolls, aftermarketTags, aftermarketDice, diceText as amDice } from "../engine/aftermarket.js"; // Black Courier: Aftermarket
 import { openBlackMarket, blackMarketRefresh, blackMarketError, bmArtURL, showCounterfeit } from "../ui/blackmarket.js";
 import { useRule, usable, useTargets, useItem, COUPON_DISCOUNT } from "../engine/itemuse.js";
 import { MANDELA, mandelaPool, mandelaSwap } from "../engine/mandela.js";
@@ -252,6 +253,14 @@ export function equipmentHTML(c) {
   const magText = (i) => { const w = gunStatsOf(i); return !w ? "" : `${i.broken ? "⚠️ BROKEN · " : ""}${w.kind === "melee" ? `Melee · ${w.hands === 2 ? "two hands" : "one or two hands"}` : `${w.ammo} · ${i.mag || 0}/${w.magazine} loaded${w.hands === 2 ? " · two hands" : ""}`}`; };
   // Repairs: a Repair button on anything broken (between fights).
   const repairBtn = (i) => (unlocked && !fightingUnit() && needsRepair(i) ? `<button type="button" class="chip-btn repair" data-repair="${escapeHtml(i.uid)}" title="A drone takes it away; a new one arrives like a fresh order">🔧 Repair · ${repairCost(i)} Karma</button>` : "");
+  // Aftermarket (Black Courier): the weapon's buffs, for good.
+  const amHTML = (i) => {
+    const tags = aftermarketTags(i.aftermarket);
+    if (!tags.length) return "";
+    const base = gunStatsOf(i)?.damageDice || [];
+    const dice = (i.aftermarket.dice || i.aftermarket.bigger) && base.length ? `<small class="am-dmg">Damage dice: <s>${amDice(base)}</s> <b>${amDice(aftermarketDice(base, i.aftermarket))}</b></small>` : "";
+    return `<div class="am-tags" data-no-tint><span class="am-star">Aftermarket</span>${tags.map((t) => `<span class="am-tag am-${t.key}">${t.text}</span>`).join("")}</div>${dice}`;
+  };
   // Gun attachments (2026-11-29): what's on, and buttons to add or remove
   // one (between fights only).
   const owned = attachmentsOf(view);
@@ -273,7 +282,7 @@ export function equipmentHTML(c) {
   const holsterRow = (slot) => {
     const i = holstered[slot];
     return `<div class="equip-slot ${i ? "on" : ""}"><span class="equip-slot-name">${HOLSTER_NAMES[slot]}</span>
-      ${i ? `${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${magText(i)}${inUse(i.uid) ? " · in hand" : ""}</small>${attHTML(i)}</span>
+      ${i ? `${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${magText(i)}${inUse(i.uid) ? " · in hand" : ""}</small>${attHTML(i)}${amHTML(i)}</span>
         ${unlocked && !inUse(i.uid) ? `<button type="button" class="chip-btn" data-unwear="${slot}">Take out</button>` : ""}${repairBtn(i)}`
         : `<span class="equip-empty">${slot === "back" ? "empty strap" : slot === "sheath" ? "empty sheath" : slot === "bag" ? "no bag" : POCKET_SLOTS.includes(slot) ? "empty pocket" : "empty holster"}</span>`}</div>`;
   };
@@ -297,7 +306,7 @@ export function equipmentHTML(c) {
     return `<span class="equip-sell">${sell}<button type="button" class="chip-btn discard" data-discard="${ref}">Discard</button></span>`;
   };
   const spareRow = (i) => CARRY_WORD[i.slot]
-    ? `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${{ holster: "Hip holster", back: "Back strap", sheath: "Sheath", bag: "Bag" }[i.slot]} · ${magText(i)}</small>${attHTML(i)}</span>
+    ? `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${{ holster: "Hip holster", back: "Back strap", sheath: "Sheath", bag: "Bag" }[i.slot]} · ${magText(i)}</small>${attHTML(i)}${amHTML(i)}</span>
       ${unlocked && freeSlotFor(i) ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${freeSlotFor(i)}">${CARRY_WORD[i.slot]}</button>` : ""}${unlocked && pocketFor(i) ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${pocketFor(i)}" title="Smuggler's Pockets">Hide</button>` : ""}${repairBtn(i)}${mandelaBtn(i)}${sellButtons(i)}</div>`
     : `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${i.mech ? mechText(i) : SLOT_NAMES[i.slot]}</small>${i.mech ? "" : `<span class="cm-pts">${armorChipsHTML(i.points, { broken: true })}</span>`}</span>
     ${unlocked ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${i.slot}">${i.mech ? "Pilot" : "Wear"}</button>` : ""}${repairBtn(i)}${mandelaBtn(i)}${sellButtons(i)}</div>`;
@@ -389,7 +398,7 @@ export function openBlackMarketFor() {
   openBlackMarket({
     character: () => exploreBmView(shopper),
     buy: (itemId) => {
-      const result = placeBmOrder(shopper, exploreRoom, itemId, Date.now());
+      const result = placeBmOrder(shopper, exploreRoom, itemId, Date.now(), Math.random, partyAftermarket(shopper));
       if (result.ok) { blackMarketRefresh(); refreshEquipment(); } else blackMarketError(result.error);
     },
     insight: (dealer, attr) => exploreInsight(shopper, dealer, attr),
@@ -483,7 +492,7 @@ export function openShop() {
     clockRunning: () => (guest ? Boolean(lobbyClient?.clock?.running) : true),
     checkout: (cart) => {
       if (guest) return lobbyClient.buy(cart);
-      const result = placeOrder(shopper, cart, Date.now(), undefined, { fixedDeliveryMs: EXPLORE_DELIVERY_MS, coupon: shopper.coupon ? COUPON_DISCOUNT : 0 });
+      const result = placeOrder(shopper, cart, Date.now(), undefined, { fixedDeliveryMs: EXPLORE_DELIVERY_MS, coupon: shopper.coupon ? COUPON_DISCOUNT : 0, aftermarket: partyAftermarket(shopper) });
       if (result.ok) { delete shopper.coupon; cartMartOrderPlaced(result.orders); refreshEquipment(); }
       else cartMartError(result.error);
     },
@@ -609,4 +618,10 @@ export function killAgentAlarm({ fake } = {}) {
   document.body.append(light);
   setTimeout(() => light.remove(), 3200);
   setTimeout(() => showNotice("Kill Agent Alarm", "A Network Task nearby has killing someone as part of its reward.", "#ff3fa4"), 1600);
+}
+
+// Aftermarket (Black Courier): everyone on the shopper's side counts.
+function partyAftermarket(shopper) {
+  const mine = combat.state.units.find((u) => u.character === shopper);
+  return aftermarketRolls(combat.state.units.filter((u) => u.team === (mine?.team ?? "pc")).map((u) => u.character));
 }

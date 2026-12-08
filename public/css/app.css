@@ -1279,3 +1279,12 @@ body.reduced .telemetry { display: none; }
 .shift-pick.on { border-color: #a3e635; box-shadow: 0 0 8px rgba(163, 230, 53, .45); }
 .shift-pick.own { border-style: dashed; }
 .shift-pick small { font-size: 10px; }
+
+/* Aftermarket (Black Courier): a weapon's permanent buffs in Equipment. */
+.am-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.am-star { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid #8eecc9; color: #8eecc9; }
+.am-tag { font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: #0f2f36; color: #fff; }
+.am-tag.am-mult { background: #3b2a00; color: #ffc23d; }
+.am-tag.am-amp { background: #ff2bd6; color: #fff; }
+.am-dmg { display: block; margin-top: 2px; }
+.am-dmg s { opacity: .5; }

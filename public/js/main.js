@@ -7,6 +7,7 @@ import { SKILL_TEXT, skillFamily } from "./engine/creation.js";
 import { insightTier, MAX_TIER, INSIGHT_LEVELS } from "./engine/insight.js";
 import { NETWORK_STATS, newNetwork, randomProfile, rng, hashSeed, creditTick, playerNetworkView } from "./engine/network.js";
 import { loadClock, saveClock, clockMs, clockView, holdForFight, formatPlayTime, formatCountdown, formatGameDate, gameDate, isBirthday } from "./engine/playclock.js";
+import { aftermarketRolls } from "./engine/aftermarket.js"; // Black Courier: Aftermarket
 import { BIRTHDAY_DISCOUNT, placeOrder, deliverDue, primeBill, primeAction, catalogItem, wearItem, wornItems, wornArmor, holsteredGuns, HOLSTER_SLOTS, CARRY_SLOTS, slotFits, HOLSTER_NAMES, ammoCount, diceLabel } from "./engine/shop.js";
 import { ARMOR_SLOTS, SLOT_NAMES, armorTrack, hitArmor } from "./engine/armor.js";
 import { readStock, shopView } from "./engine/weaponlottery.js";
@@ -403,7 +404,8 @@ function fightBuy(playerId, cart) {
   if (!c) return host.toPlayers({ type: "shop-error", text: "No character found for you." }, playerId);
   const stock = roomStock();
   const discount = playClock && isBirthday(c.birthday, gameDate(playClock.startDate, clockMs(playClock))) ? BIRTHDAY_DISCOUNT : 0;
-  const result = placeOrder(c, cart, clockMs(playClock), undefined, stock ? { stock: new Set(shopView(stock).shopStock), discount } : { discount });
+  const aftermarket = aftermarketRolls(Object.values(roster)); // Black Courier: Aftermarket
+  const result = placeOrder(c, cart, clockMs(playClock), undefined, stock ? { stock: new Set(shopView(stock).shopStock), discount, aftermarket } : { discount, aftermarket });
   if (!result.ok) return host.toPlayers({ type: "shop-error", text: result.error }, playerId);
   writeRoster(roster);
   mirrorShop(playerId, c);

@@ -100,6 +100,8 @@ export const BLACK_COURIER = [
   { id: "bc:express-shipping", title: "Express Shipping", kind: "combat", attr: "REA", from: at("REA", 5), needs: ["bc:getaway-driver"], rating: { REA: 5 }, text: "Your Move actions' Preparation and Recovery take half the time, and nobody can Tackle or Detain you while you move." },
   { id: "bc:untouchable-cargo", title: "Untouchable Cargo", kind: "combat", attr: "STR", from: sk("Brawn", 3), needs: ["bc:repair-kit"], text: "You can't be Disarmed, Detained or Carried, and nobody can Loot your gear, even when you're down." },
   { id: "bc:bulk-order", title: "Bulk Order", kind: "combat", attr: "INT", from: sk("Mathematics", 4), needs: ["bc:care-package"], text: "Once per fight, every ally gets a Cart Mart drone drop of ammo: each weapon in the party is fully reloaded at once." },
+  // Jason (2026-12-08): Aftermarket. Needs 5 Black Courier Abilities, Mechanics balls; works for the whole party (engine/aftermarket.js).
+  { id: "bc:aftermarket", title: "Aftermarket", kind: "between", attr: "INT", from: sk("Mechanics"), ownClass: 5, text: "Weapons your party buys, at Cart Mart or on the Black Market, sometimes arrive with a buff that stays for good: ×1.5 damage, Amp ×1.2, twice the damage dice, or damage dice one size bigger (up to d20). One weapon can get all four." },
   { id: "bc:exchange-rate", title: "Exchange Rate", kind: "roleplay", attr: "CHA", from: sk("Gambling", 6), needs: ["bc:fence", "bc:vouched-for"], rating: { CHA: 8 }, ownClass: 7, text: "Swap Karma and Yomi on your phone, any time, either way (250 Karma = 1 Yomi)." },
 ];
 

@@ -29,6 +29,7 @@ const inboxKey = (code) => `vector.inbox.${code}`;
 const netKey = (code) => `vector.netroom.${code}`;
 import { cleanNetRoom, cleanWords, networkTick, playerTasksView, claimTask, dismissTask, abandonTask, finishTask, approveTask, rejectTask, makeRequest, gmRequest, answerPrice, gmTaskError, queueTask, chainNext, endChain, giveRandomTask, wordsReady, APOLOGY } from "../engine/networktasks.js";
 import { inboxEntry, cleanInbox, addToInbox, unreadCount, FILE_MAX, fileKind } from "../engine/inbox.js";
+import { aftermarketRolls } from "../engine/aftermarket.js"; // Black Courier: Aftermarket (the whole party's purchases)
 import { BM_RULES, bmItem, bmPool, bmReached, giveYomi, placeBmOrder, bmOrder, scheduleDrop, dueDrops, receiveBmOrder, glyph, cleanBmRoom, bmNewSession, bmState, bmRotate, bmLeave, bmDealer, bmInsight, burnDealer, cheatChance, setOutcome, exposeFake, bmPlayerOrders, bmPlayerRoom, BM_OUTCOMES } from "../engine/blackmarket.js";
 import { useItem, undoUse, rechargeItems, COUPON_DISCOUNT } from "../engine/itemuse.js";
 import { mandelaSwap } from "../engine/mandela.js";
@@ -383,7 +384,7 @@ export class LobbyHost {
     const c = this.characters[playerId];
     if (!c) return this.send({ type: "shop-error", text: "Make a character first." }, playerId);
     if (!this.bmUnlocked) return this.send({ type: "shop-error", text: "No connection." }, playerId);
-    const result = placeBmOrder(c, this.bmRoom, itemId, this.clockNow);
+    const result = placeBmOrder(c, this.bmRoom, itemId, this.clockNow, Math.random, aftermarketRolls(Object.values(this.characters)));
     if (!result.ok) return this.send({ type: "shop-error", text: result.error }, playerId);
     const o = result.order;
     const d = bmDealer(o.dealer);
@@ -728,7 +729,7 @@ export class LobbyHost {
     // Their birthday (the in-game date): the birthday discount.
     // A Coupon Exploit (Black Market): 85% off the most expensive item in the next order.
     const discount = isBirthday(c.birthday, gameDate(this.clock.startDate, this.clockNow)) ? BIRTHDAY_DISCOUNT : 0;
-    const result = placeOrder(c, cart, this.clockNow, undefined, { stock: new Set(shopView(this.weaponStock).shopStock), discount, coupon: c.coupon ? COUPON_DISCOUNT : 0 });
+    const result = placeOrder(c, cart, this.clockNow, undefined, { stock: new Set(shopView(this.weaponStock).shopStock), discount, coupon: c.coupon ? COUPON_DISCOUNT : 0, aftermarket: aftermarketRolls(Object.values(this.characters)) });
     if (!result.ok) return this.send({ type: "shop-error", text: result.error }, playerId);
     delete c.coupon;
     this.save();
