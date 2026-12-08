@@ -6067,6 +6067,6 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
   the shake lasts longer the higher the exponent.
 - *The tier's new look: two options in the preview, A Fire (burning white-gold number, flames that grow with the
   exponent, rising embers) and B Void (dark starfield, white-hot number, a spinning black hole, sparks pulled in).
-  Waiting on Jason's pick; Fire is switched on until then.
+- Jason: "add fire for 4b". Fire is the look; Void is gone.
 - Explore Features: "Past the cap" became "Into e" and "∞ Infinite"; the number list runs to ∞; the dream hit now
   shows its real damage, 5.26e26.

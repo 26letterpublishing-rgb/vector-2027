@@ -1052,8 +1052,8 @@ button.skill-chip.on { background: color-mix(in srgb, var(--attr) 25%, transpare
 .dmg-layer.leaving .dmg-aura { opacity: 0; }
 /* ---- The "e" tier (Jason, 2026-12-08: no more quadrillion cap; Balatro-style "6.60e26" from a quintillion) ----
    The spilling digits crunch down into e form with a flash; the exponent pumps each time it ticks up; the shake
-   grows with it. Two looks (public/etier-preview.html) until Jason picks: Fire and Void. --ek: 0 at e18 → 1 at the top. */
-.dmg-flames, .dmg-void { display: none; pointer-events: none; }
+   grows with it. The look: Fire (Jason picked it over Void). --ek: 0 at e18 → 1 at the top. */
+.dmg-flames { display: none; pointer-events: none; }
 .dmg-stage.crunch .dmg-num { animation: dmgCrunch .55s cubic-bezier(.2, 1.5, .35, 1) both !important; }
 @keyframes dmgCrunch {
   0% { transform: scale(2.8, 2.2); filter: brightness(3) blur(6px); letter-spacing: .4em; }
@@ -1112,49 +1112,7 @@ button.skill-chip.on { background: color-mix(in srgb, var(--attr) 25%, transpare
   100% { transform: translate(var(--dx), calc(var(--dy) * .6 - 160px)) scale(.2); opacity: 0; }
 }
 
-/* Void: the screen goes dark and starry, the number glows white-hot, a black hole spins behind it and sparks
-   get pulled in. */
-.dmg-layer.look-void .tier-beyond .dmg-num {
-  background: none; color: #fff; -webkit-text-fill-color: #fff;
-  -webkit-text-stroke: max(2px, calc(var(--size) * .03)) #6b2bff; text-shadow: none;
-  filter: drop-shadow(0 0 calc(var(--size) * .08) #fff) drop-shadow(0 0 calc(var(--size) * .2) #b78cff) drop-shadow(0 0 calc(var(--size) * .45) rgba(72, 200, 255, .7));
-  animation: dmgSlam .5s cubic-bezier(.2, 1.6, .35, 1) both, dmgVoidPulse 1.6s ease-in-out infinite;
-}
-.dmg-layer.look-void .tier-beyond.pump .dmg-num { animation: dmgPump .4s cubic-bezier(.2, 1.6, .35, 1) both, dmgVoidPulse 1.6s ease-in-out infinite; }
-.dmg-layer.look-void .dmg-exp { color: #48c8ff; -webkit-text-fill-color: #48c8ff; }
-@keyframes dmgVoidPulse { 0%, 100% { opacity: 1; } 50% { opacity: .86; } }
-.dmg-layer.look-void .tier-beyond .dmg-kicker { color: #e6d9ff; text-shadow: 0 0 14px #b78cff, 0 0 28px #48c8ff; }
-.dmg-layer.dmg-back.look-void::before {
-  background:
-    radial-gradient(circle at 50% calc(var(--ny, 30%) + var(--os, 0px)), transparent 6%, rgba(4, 0, 16, .93) 45%),
-    radial-gradient(circle, rgba(255, 255, 255, .9) 1px, transparent 1.6px) 0 0 / 43px 47px,
-    radial-gradient(circle, rgba(183, 140, 255, .8) 1px, transparent 1.6px) 17px 9px / 71px 61px,
-    rgba(4, 0, 16, .55);
-  animation: dmgStarsIn 6s linear infinite;
-}
-@keyframes dmgStarsIn { from { transform: scale(1.25); } to { transform: scale(1); } }
-.dmg-layer.look-void.dmg-rays .dmg-aura { opacity: 0; }
-.dmg-layer.look-void .dmg-void {
-  display: block; position: absolute; left: 50%; top: calc(var(--ny, 30%) + var(--os, 0px));
-  width: min(150vmin, calc(var(--size) * (5 + var(--ek, 0) * 5))); aspect-ratio: 1; translate: -50% -50%;
-}
-.dmg-void i, .dmg-void::before { content: ""; position: absolute; inset: 0; border-radius: 50%; }
-.dmg-void i {
-  background: conic-gradient(from 0deg, transparent, #b78cff 12%, #fff 18%, #48c8ff 26%, transparent 45%, #6b2bff 62%, #e6d9ff 70%, transparent 88%);
-  -webkit-mask: radial-gradient(circle, transparent 30%, #000 34%, #000 44%, transparent 64%);
-  mask: radial-gradient(circle, transparent 30%, #000 34%, #000 44%, transparent 64%);
-  filter: blur(3px); animation: dmgRays 1.8s linear infinite;
-}
-.dmg-void::before { inset: 31%; background: #000; box-shadow: 0 0 30px 6px rgba(183, 140, 255, .9), inset 0 0 20px rgba(72, 200, 255, .5); }
-.dmg-layer.look-void .dmg-flash { background: radial-gradient(circle at 50% 30%, rgba(255, 255, 255, .95), rgba(183, 140, 255, .4) 30%, rgba(2, 0, 10, .85) 100%); }
-.dmg-layer.look-void .dmg-wave { border-color: rgba(230, 217, 255, .95); box-shadow: 0 0 34px rgba(183, 140, 255, .9), inset 0 0 22px rgba(72, 200, 255, .7); }
-.dmg-layer.look-void .dmg-sparks i { animation-name: dmgPulledIn; }
-@keyframes dmgPulledIn {
-  0% { transform: translate(calc(var(--dx) * 1.8), calc(var(--dy) * 1.8)) scale(1.2); opacity: 0; }
-  30% { opacity: 1; }
-  100% { transform: translate(0, 0) rotate(var(--r)) scale(.1); opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) { .dmg-flames i, .dmg-void i, .dmg-layer.dmg-back.look-void::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .dmg-flames i { animation: none; } }
 
 
 body.reduced .dmg-num, body.reduced .dmg-num::before, body.reduced .dmg-num::after { animation-duration: .2s; }

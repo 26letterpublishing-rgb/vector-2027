@@ -21,14 +21,8 @@
 <body>
 <div id="shake">
   <div class="wrap">
-    <h1>"e" damage numbers: pick a look</h1>
+    <h1>"e" damage numbers (Fire, approved)</h1>
     <p>Jason (2026-12-08): no more quadrillion cap. Trillions and quadrillions still read as words. From a quintillion the number reads Balatro-style ("6.60e26"), all the way to "∞ INFINITE". When a hit crosses into "e", the giant spilling digits crunch down into the e form with a flash. After that, the exponent pumps each time it ticks up (e18 → e19 → … → e26), and the shake lasts longer the higher it goes.</p>
-    <h2>Look</h2>
-    <div class="btns" id="looks">
-      <button class="btn on" data-look="fire">A · Fire</button>
-      <button class="btn" data-look="void">B · Void</button>
-    </div>
-    <p style="margin-top:8px" id="lookNote"></p>
     <h2>Play</h2>
     <div class="btns">
       <button class="btn" data-play="into">Crossing into e (999 quadrillion → 1.08e18)</button>
@@ -39,18 +33,7 @@
   <div class="ring" id="ring">TARGET</div>
 </div>
 <script type="module">
-  import { DamageShow, setELook, fmtDamage } from "/js/ui/damageshow.js";
-  const NOTES = {
-    fire: "Fire: the number burns white-gold with a dark edge; flames climb up behind it and get taller the higher the exponent; sparks become embers that float up; the screen goes a dark ember orange.",
-    void: "Void: the screen goes dark and starry and slowly pulls inward; the number glows white-hot with a violet edge and a cyan exponent; a black hole spins behind it and grows with the exponent; sparks get sucked in.",
-  };
-  let look = "fire";
-  const note = () => { document.getElementById("lookNote").textContent = NOTES[look]; };
-  note();
-  document.querySelectorAll("[data-look]").forEach((b) => b.addEventListener("click", () => {
-    look = b.dataset.look; setELook(look); note();
-    document.querySelectorAll("[data-look]").forEach((x) => x.classList.toggle("on", x === b));
-  }));
+  import { DamageShow, fmtDamage } from "/js/ui/damageshow.js";
   const ring = document.getElementById("ring");
   const show = new DamageShow({ getName: () => "OP Johnson", anchor: () => ring.getBoundingClientRect(), shakeTarget: document.getElementById("shake") });
   const hp = { before: { stability: 10, core: 6 }, after: { stability: 0, core: 0 } };

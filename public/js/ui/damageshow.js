@@ -37,9 +37,7 @@ export function countBetween(a, b, k) {
   if (!(b >= 1e15) || !(a > 0) || b / a < 1000) return a + (b - a) * k;
   return Math.min(b, 10 ** (Math.log10(a) + (Math.log10(b) - Math.log10(a)) * k));
 }
-// The "e" tier's look (two options in public/etier-preview.html until Jason picks one).
-export let eLook = "fire";
-export function setELook(look) { eLook = look; }
+// The "e" tier burns (Jason, 2026-12-08, picked Fire over Void in public/etier-preview.html).
 const fmtMult = (v) => (Math.round(v * 100) / 100).toString();
 // Visual and sound fury stops growing here (10 million): past it, bigger
 // numbers look as wild as the cosmic tier allows, never more.
@@ -283,8 +281,7 @@ export class DamageShow {
     this.back.innerHTML = `
       <div class="dmg-flash ${critNow ? "crit" : ""}"></div>
       <div class="dmg-aura"></div>
-      <div class="dmg-flames">${flameTongues(14)}</div>
-      <div class="dmg-void"><i></i></div>`;
+      <div class="dmg-flames">${flameTongues(14)}</div>`;
     this.layer.innerHTML = `
       <div class="dmg-stage ${critNow ? "crit" : ""}" style="--y:${y.toFixed(0)}px">
         <div class="dmg-kicker"><span class="dmg-label"></span> <span class="dmg-target">→ ${escape(this.getName(event.targetId))}</span></div>
@@ -337,15 +334,14 @@ export class DamageShow {
     if (wasCalm && tier !== "calm" && st.classList.contains("crit")) this.setLabel("crit");
     const size = damageFontSize(value, innerWidth);
     st.style.setProperty("--size", `${size.toFixed(0)}px`);
-    this.layer.style.setProperty("--size", `${size.toFixed(0)}px`); // the Void look's black hole (back layer)
     // The number's centre, for the glow and the rays behind it.
     if (this.stageY) this.layer.style.setProperty("--ny", `${(this.stageY - size * 0.55).toFixed(0)}px`);
     st.style.setProperty("--mag", m.toFixed(2));
     this.layer.classList.toggle("dmg-mythic", tier === "mythic" || tier === "cosmic" || tier === "beyond");
     this.layer.classList.toggle("dmg-cosmic", tier === "cosmic" || tier === "beyond");
     this.layer.classList.toggle("dmg-beyond", tier === "beyond");
-    for (const look of ["fire", "void"]) this.layer.classList.toggle(`look-${look}`, tier === "beyond" && eLook === look);
-    // How far into the "e" tier (0 at e18, 1 at the top): the fire and the void grow with it.
+    this.layer.classList.toggle("look-fire", tier === "beyond");
+    // How far into the "e" tier (0 at e18, 1 at the top): the flames grow with it.
     st.style.setProperty("--ek", tier === "beyond" ? Math.min(1, (Math.log10(value) - 18) / 290).toFixed(3) : "0");
     this.layer.style.setProperty("--ek", st.style.getPropertyValue("--ek"));
     this.layer.style.setProperty("--mag", m.toFixed(2));
@@ -514,8 +510,7 @@ export class DamageShow {
     const box = this.layer.querySelector(".dmg-sparks");
     if (!box) return;
     const beyond = this.layer.classList.contains("dmg-beyond");
-    const colors = beyond && eLook === "fire" ? ["#ffcf42", "#ff8a1a", "#fff3c4", "#ffb347"]
-      : beyond && eLook === "void" ? ["#ffffff", "#b78cff", "#48c8ff", "#e6d9ff"]
+    const colors = beyond ? ["#ffcf42", "#ff8a1a", "#fff3c4", "#ffb347"]
       : critical ? ["#ff355e", "#ffcf42", "#44f4a2", "#48c8ff", "#c15dff"] : ["#ff3fa4", "#ffb86b", "#ffffff", "#ff7ac8"];
     const m = Number(this.stageEl?.style.getPropertyValue("--mag")) || this.show.plan.magnitude;
     let html = "";
