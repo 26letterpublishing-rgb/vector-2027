@@ -205,9 +205,26 @@ function clip(on) {
     }
   } else if (clipping > 0 && --clipping === 0 && clipWas !== null) { html.style.overflow = clipWas; clipWas = null; }
 }
-// A shake of the whole page: px wide, fading out over ms.
+// The logos that grow with each shake (Jason: "Each time the screen shakes, enlarge the VECTOR 26 letterpublishing
+// logo by 15% and have it slowly go back to it's standard size within 2 seconds"): *the VECTOR logo and the 26 Letter
+// Publishing mark. CSS scale, so it adds to the 1:20 tear (a transform) instead of replacing it.
+const POP_LOGOS = ".term-logo, .term-sig-mark, .term-sig-clean";
+function popLogos(me) {
+  const t0 = performance.now();
+  if (me.popRaf) cancelAnimationFrame(me.popRaf);
+  const step = () => {
+    const p = (performance.now() - t0) / 2000, els = document.querySelectorAll(POP_LOGOS);
+    if (p >= 1 || state !== me) { els.forEach((el) => { el.style.scale = ""; }); me.popRaf = 0; return; }
+    const k = 1 + 0.15 * Math.pow(1 - p, 2); // 15% bigger at once, easing back over 2 s
+    els.forEach((el) => { el.style.scale = String(k); });
+    me.popRaf = requestAnimationFrame(step);
+  };
+  step();
+}
+// A shake of the whole page: px wide, fading out over ms. The logos grow with it.
 function shake(me, px, ms) {
   const body = document.body, t0 = performance.now();
+  popLogos(me);
   if (me.shakeRaf) cancelAnimationFrame(me.shakeRaf); else clip(true);
   const step = () => {
     const p = (performance.now() - t0) / ms;
@@ -464,6 +481,7 @@ export function stopTitleSong() {
   document.body.style.transform = "";
   while (clipping > 0) clip(false);
   const logo = document.querySelector(".term-logo"); if (logo) { logo.style.transform = ""; logo.messy?.(0); }
+  document.querySelectorAll(POP_LOGOS).forEach((el) => { el.style.scale = ""; });
   setGlitchRate(1); setStaticBoost(1); setGlitchBeat(false);
   muteAlerts(false);
   s.onStage?.("stopped");
