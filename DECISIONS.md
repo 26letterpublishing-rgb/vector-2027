@@ -5898,3 +5898,4 @@ Jason's notes, in his words, and what they became:
   screen over (pixel logo forming, green, the wait, the blips, the song). terminal.js resetTitleLooks() does the
   reset; the preview's menu items open a stand-in screen with BACK and MAIN MENU to try it. *The real menu gets this
   when the title song is wired in (not yet: it needs Jason's go-ahead).
+- "3:11 shake remove. Add shake at 3:03": the 3:11 shake is gone; a new one at 3:03 (on the beat at 3:03.1).

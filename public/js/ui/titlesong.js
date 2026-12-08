@@ -83,7 +83,7 @@ export const TIMING = {
   // Song times of the extra shakes: [seconds, strength]. 1 = the 1:20 shake (16 px, 1.4 s); *0.6 after 1:54.
   // Jason moved some by "about 3/4ths of a second": 1:41 earlier; 1:33, 3:01, 3:08, 3:28 later.
   shakes: [[87, 1], [93.75, 1], [100.25, 1], [107.25, 1], [114, 1],
-    [181.75, 0.6], [182, 0.6], [185, 0.6], [187.75, 0.6], [190, 0.6], [191, 0.6], [195, 0.6], [202, 0.6], [208.75, 0.6], [212, 0.6]],
+    [181.75, 0.6], [182, 0.6], [183, 0.6], [185, 0.6], [187.75, 0.6], [190, 0.6], [195, 0.6], [202, 0.6], [208.75, 0.6], [212, 0.6]],
   glitchMax: 6, // the glitches at their most: 6 = six times as many as at the song's start (Jason)
   redBgUntil: 210, // 3:30: after the 1:20 flash the red background is a bit brighter (the static shows more) until
   // here, then it fades back as the song ends
