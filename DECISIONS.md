@@ -5859,3 +5859,4 @@ Jason's notes, in his words, and what they became:
   3:10) is kept, now back up to 6x.
 - "1:46 too early by .25 seconds": *the 1:47 shake, now 1:47.25. "3:03 too late by 1 second": *the 3:04 shake,
   now 3:03.
+- Jason: "Keep the dip" (the 2:40 glitch dip stays).
