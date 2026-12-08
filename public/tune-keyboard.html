@@ -41,6 +41,13 @@
     @keyframes blink { 50% { opacity: 0; } }
     textarea { width: 100%; min-height: 70px; background: #04140a; color: var(--bright); border: 1px solid var(--dim); padding: 8px; font: 14px/1.4 ui-monospace, monospace; }
     .status { color: var(--green); min-height: 1.5em; }
+    .tap { border: 1px solid var(--dim); padding: 12px; display: grid; gap: 10px; }
+    .tap h2 { margin: 0; font-size: 1rem; color: var(--bright); }
+    .tap input, .tap select { font: inherit; background: #04140a; color: var(--bright); border: 1px solid var(--dim); padding: 6px 8px; }
+    .tapbtn { padding: 26px; font-size: 1.1rem; touch-action: none; user-select: none; }
+    .tapbtn.down { background: var(--mag); color: #000; }
+    .pass { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border-left: 3px solid var(--dim); padding: 6px 8px; font-size: .85rem; }
+    .pass .chip { padding: 3px 7px; }
   </style>
 </head>
 <body>
@@ -52,6 +59,26 @@
       <b>R</b> adds a rest. <b>Backspace</b> deletes. Tap a note to select it: then a key replaces it, a number changes its length,
       <b>← →</b> move, <b>Esc</b> goes back to adding at the end. <b>Space</b> plays / stops.
       It starts with my current guess (the four bars I used) so you can just fix the wrong notes.
+    </div>
+
+    <div class="tap">
+      <h2>Tap the timing</h2>
+      <div class="help">
+        1. Check the notes below. 2. Press <b>Start</b>: the song plays the chorus on a loop (with two bars of run-up first).
+        3. Tap along: <b>hold the Space bar</b> (or hold the big button) for each note, as long as the note lasts, and let go for the pause.
+        Each tap plays the next note, so you hear where you are. Keep going round as many times as you like. 4. Press <b>Stop</b>,
+        pick your best go and press <b>Use this one</b>: it fills in the notes below, then "Play both together" lets you check it.
+      </div>
+      <div class="row"><span class="lbl">Notes:</span><input data-tapnotes value="D4 A4 A4 C5 B4 A#4 A4 A4" style="flex:1;min-width:220px" /></div>
+      <div class="row">
+        <button type="button" data-tapstart>▶ Start</button>
+        <button type="button" data-tapstop>■ Stop</button>
+        <span class="lbl" style="margin-left:8px">Loop the song for</span>
+        <select data-tapbars><option value="2">2 bars</option><option value="4" selected>4 bars</option><option value="8">8 bars</option></select>
+      </div>
+      <button type="button" class="tapbtn" data-tapbtn>HOLD TO TAP (or hold Space)</button>
+      <div class="status" data-tapstatus></div>
+      <div data-passes></div>
     </div>
 
     <div class="row">
@@ -90,7 +117,7 @@
     </div>
 
     <div>
-      <div class="lbl" style="margin-bottom:6px">Your notes (copy this and send it to me):</div>
+      <div class="lbl" style="margin-bottom:6px">Your notes (copy this and send it to me; the numbers are eighth notes, 8 fills a bar):</div>
       <textarea data-out readonly></textarea>
       <div class="row" style="margin-top:6px"><button type="button" data-copy>Copy</button></div>
     </div>
