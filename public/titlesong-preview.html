@@ -18,6 +18,8 @@
     .ts-panel b { color: var(--t-bright); font-weight: normal; }
     .ts-row { display: flex; flex-wrap: wrap; gap: 8px; }
     .ts-row button { font: inherit; font-size: .5rem; padding: 8px 10px; background: none; color: var(--t-green); border: 1px solid var(--t-dim); cursor: pointer; }
+    .ts-panel.tucked > :not(.ts-row), .ts-panel.tucked .ts-row button:not([data-hide]) { display: none; }
+    .ts-panel.tucked { left: auto; right: 10px; padding: 4px; border-style: dotted; background: rgba(2, 10, 5, .6); }
     .ts-start { position: fixed; inset: 0; display: grid; place-items: center; background: #020a05; color: var(--t-bright); font-size: .8rem; cursor: pointer; z-index: 5; }
   </style>
 </head>
@@ -30,7 +32,7 @@
   <div class="ts-panel">
     <div>PREVIEW · <b data-stage>The logo is forming…</b></div>
     <div>30 s after the logo locks in, the background blips start playing the hook of Half-Time Pulse, one piece at a time. After the pieces they lock into the song's tempo and loop it.</div>
-    <div class="ts-row"><button type="button" data-skip>Skip the 30 s wait</button><button type="button" data-ab>Play the real hook (1:20)</button><button type="button" data-restart>Restart</button></div>
+    <div class="ts-row"><button type="button" data-skip>Skip the 30 s wait</button><button type="button" data-ab>Play the real hook (1:20)</button><button type="button" data-restart>Restart</button><button type="button" data-hide>Hide this panel</button></div>
   </div>
   <script type="module" src="js/preview/titlesong.js"></script>
 </body>

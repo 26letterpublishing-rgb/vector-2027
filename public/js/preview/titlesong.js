@@ -1,7 +1,7 @@
 // Preview (Jason, 2026-12-07): the title song easter egg, part 1. Standalone: titlesong-preview.html.
 // The background (static, glyphs, hum, alerts) and the VECTOR logo are the real ones from ui/terminal.js.
 import { sound } from "../ui/sound.js";
-import { startBackground, startAmbience, logoCanvas } from "../ui/terminal.js";
+import { startBackground, startAmbience, logoCanvas, formSignature, resetSignature } from "../ui/terminal.js";
 import { startTitleSong, skipTitleSongWait, stopTitleSong } from "../ui/titlesong.js";
 
 const $ = (s) => document.querySelector(s);
@@ -13,7 +13,10 @@ function begin() {
   clearInterval(countdown);
   stageEl.textContent = "The logo is forming…";
   const slot = $(".logo-slot, .term-logo");
+  resetSignature();
   const cv = logoCanvas(() => {
+    // Like the real menu: the ZOMBIEMOUSE byline and the 26 Letter Publishing mark form 3 s later (Jason noticed it was missing).
+    setTimeout(() => { if (cv.isConnected) formSignature(); }, 3000);
     let left = 30;
     stageEl.textContent = `Logo done. The tune starts in ${left} s`;
     countdown = setInterval(() => { left -= 1; if (left > 0 && stageEl.dataset.stage === "waiting") stageEl.textContent = `Logo done. The tune starts in ${left} s`; }, 1000);
@@ -37,6 +40,11 @@ $("[data-start]").addEventListener("click", (e) => {
 });
 $("[data-skip]").addEventListener("click", () => { clearInterval(countdown); skipTitleSongWait(); });
 $("[data-restart]").addEventListener("click", begin);
+// Tuck the panel into the corner so the 26 Letter Publishing mark (centred near the bottom) can be seen.
+$("[data-hide]").addEventListener("click", (e) => {
+  const tucked = $(".ts-panel").classList.toggle("tucked");
+  e.currentTarget.textContent = tucked ? "Show panel" : "Hide this panel";
+});
 // The real song at the hook (bar 49, 80.2 s): four bars. Decoded in memory (the local server can't seek in a file).
 let songBuf = null, songSrc = null;
 $("[data-ab]").addEventListener("click", async () => {
