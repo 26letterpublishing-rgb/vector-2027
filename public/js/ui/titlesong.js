@@ -196,7 +196,9 @@ function redLayers() {
     el.className = "title-song-layer";
     el.setAttribute("aria-hidden", "true");
     el.style.cssText = `position:fixed;inset:-60px;pointer-events:none;z-index:2147483647;mix-blend-mode:${mode};`;
-    document.body.append(el);
+    // Outside <body>: the shakes move <body>, which would drag the layers with it and leave part of the screen
+    // uncovered (Jason: it "doesn't fade right" on his phone "durring the shakes only").
+    document.documentElement.append(el);
     return el;
   });
   return layers;
@@ -205,11 +207,17 @@ function setLayers(mix, boost, glow, white) {
   if (mix <= 0) { layers?.forEach((el) => el.remove()); layers = null; return; }
   const [color, mult, scr] = redLayers();
   const c = (v) => Math.round(255 * Math.max(0, Math.min(1, v)));
-  color.style.background = "#ff0000";
-  color.style.opacity = String(Math.min(1, mix * 1.4));
+  // Never part see-through: Safari stops blending a part see-through layer and just lays it over the page as a red
+  // veil (Jason: "It flashes pure red then goes to mostly red, then normal"). So the colour layer is always solid and
+  // its colour slides instead, from the page's own green (no change) to red.
+  // *The colour hurries past yellow (it would look mustard) and the middle of the fade is darker, so it passes
+  // through a dark red-brown like the filter does.
+  const m = Math.min(1, mix * 1.4), mh = 1 - Math.pow(1 - m, 3);
+  color.style.background = `hsl(${Math.round(lerp(145, 0, mh))}, ${Math.round(lerp(68, 100, mh))}%, 50%)`;
   // the green fades out faster than the red comes in (as with the filter), the red pulses with boost
   const keep = Math.pow(1 - mix, 2.2);
-  mult.style.background = `rgb(${c(lerp(1, 0.72 * boost, mix))},${c(keep + 0.16 * (1 - keep))},${c(keep + 0.12 * (1 - keep))})`;
+  const dip = 1 - 0.4 * Math.sin(Math.PI * Math.min(1, mix));
+  mult.style.background = `rgb(${c(lerp(1, 0.72 * boost, mix) * dip)},${c(keep + 0.16 * (1 - keep))},${c(keep + 0.12 * (1 - keep))})`;
   scr.style.background = `rgb(${c(glow * 0.6 + white)},${c(white)},${c(white)})`;
 }
 // mix: how far to red. The green fades out faster than the red comes in, so the middle is a dark red-brown rather

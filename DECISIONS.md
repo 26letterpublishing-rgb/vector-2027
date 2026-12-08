@@ -5911,3 +5911,7 @@ Jason's notes, in his words, and what they became:
   engine (every iPhone/iPad browser, and Safari on a Mac) doesn't apply the SVG colour filter to the text and logo.
   *There the red now comes from three see-through layers over the page (colour, multiply, screen blending) tuned to
   look like the filter; other browsers keep the filter. ?redlayers=1 forces the layers for testing.
+- Jason (iPhone): "it doesn't fade right ... It flashes pure red then goes to mostly red, then normal", "durring the
+  shakes only". The shakes move <body>, which dragged the red layers with it; they now sit outside <body> and stay put.
+  *Also: the colour layer is never part see-through (Safari would show it as a red veil); its colour slides from the
+  page's green to red instead, hurrying past yellow, with a darker middle so the fade passes through red-brown.
