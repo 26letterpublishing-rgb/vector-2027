@@ -5902,3 +5902,8 @@ Jason's notes, in his words, and what they became:
 - "3:01.5 Shake, 3:03 Shake, 3:07 move to 3:08. Remove 3:11 shake." Around 3:00 the shakes are now 3:01.5, 3:03,
   3:05, 3:08, 3:10 (each on its nearest beat); none at 3:11 (Jason's tab still had the old build).
 - "At 3:42 stop all Vector Logo glitches immediately": from 3:42 the VECTOR logo is still (no messy jumps).
+- Jason: "I think it's finished!" (pushed), then "Yes, wire it in": the title song now plays on the real main menu
+  (menu.js). The logo forms with the song's quicker timing, the 8 s wait starts once it is in, and the whole sequence
+  runs. Leaving the title screen (Host, Join, Explore) stops it; Back / Main menu brings the title screen back totally
+  reset (pixel VECTOR and 26 mark, green ZOMBIEMOUSE) and it all plays again. *Not in the GM menu hidden inside the
+  fight page. A redraw of the same title screen keeps whichever logo is showing (pixel or vector).

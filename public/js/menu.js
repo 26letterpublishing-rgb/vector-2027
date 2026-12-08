@@ -3,7 +3,8 @@
 import { RACE_TEXT, PLAYABLE_RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily, cleanBirthday, randomBirthday, createCharacter, newbieSkills, colorOwner } from "./engine/creation.js";
 import { openModal, showAttributeCard, createPlayerPopups, holdMessage } from "./ui/playerui.js";
 import { sound } from "./ui/sound.js";
-import { startBackground, startAmbience, typeScreen, retype, clearScreen, logoCanvas, statusHTML, startLiveScores, chooseTick, countAnswer, swell, tink, formSignature, showSignature, resetSignature } from "./ui/terminal.js";
+import { startBackground, startAmbience, typeScreen, retype, clearScreen, logoCanvas, statusHTML, startLiveScores, chooseTick, countAnswer, swell, tink, formSignature, showSignature, resetSignature, resetTitleLooks } from "./ui/terminal.js";
+import { startTitleSong, stopTitleSong, TIMING as SONG_TIMING } from "./ui/titlesong.js";
 import { ALL_SKILLS, ATTRIBUTE_NAMES } from "./engine/config.js";
 import { LobbyHost, LobbyGuest, roomExists } from "./net/lobby.js";
 import { lanInfo, joinOrigins, sameWifiNote } from "./net/room.js";
@@ -100,6 +101,11 @@ function render() {
   const changed = screenKey !== ui.lastScreenKey;
   // The signature leaves with the screen: gone as soon as the menu is left, and a fresh one on each return
   if (changed && ui.screen === "title") resetSignature();
+  // The title song easter egg (Jason, 2026-12-07, preview: titlesong-preview.html): leaving the title screen stops it;
+  // coming back (Back, Main menu) starts the title screen over "totally reset, so the song and sequence will play
+  // again": the pixel VECTOR and 26 mark and a green ZOMBIEMOUSE, then the logo forms and the wait begins.
+  if (changed && ui.screen !== "title") stopTitleSong();
+  if (changed && ui.screen === "title") { stopTitleSong(); resetTitleLooks(); }
   showSignature(term && ui.screen === "title");
   // A new terminal screen: what's on screen vanishes at random, a short pause, then the new one types in
   if (term && changed && ui.wasTerm && !ui.noTransition && root.querySelector(".ch.on")) {
@@ -119,6 +125,9 @@ function render() {
   document.body.classList.toggle("term", term);
   root.classList.remove("term-clearing");
   if (changed) ui.statusCache = {};
+  // The logo on screen now (the title song may have swapped the pixel one for the vector one) carries over a redraw
+  const liveLogo = root.querySelector(".term-logo");
+  if (liveLogo && !changed) ui.logoCv = liveLogo;
   root.innerHTML = html;
   if (ui.screen === "player") markTerms(root); // Karma, Ghost Eyes: tap to read (Jason, 2026-12-04)
   // The same screen redrawn (an answer picked): no fade-in replay.
@@ -144,7 +153,10 @@ function drawTerm(changed, prevKeyed) {
   }
   // The logo keeps building across redraws of the menu
   const logoSlot = root.querySelector(".logo-slot");
-  if (logoSlot) logoSlot.replaceWith(changed || !ui.logoCv ? (ui.logoCv = logoCanvas()) : ui.logoCv);
+  // On the title screen the logo forms a little quicker (Jason: "Have the logo appear 8 seconds sooner") and, once it
+  // is in, the title song's wait begins (not in the GM menu hidden inside the fight page).
+  const onLogo = () => { if (ui.screen === "title" && !ui.embedded) startTitleSong(() => ui.screen === "title"); };
+  if (logoSlot) logoSlot.replaceWith(changed || !ui.logoCv ? (ui.logoCv = ui.screen === "title" ? logoCanvas(onLogo, { late: SONG_TIMING.logoLate }) : logoCanvas()) : ui.logoCv);
   // The Race / Class panel: a new pick unfolds, then scrolls into view
   const panel = root.querySelector("[data-panel]");
   if (panel && !panel.classList.contains("open")) {
