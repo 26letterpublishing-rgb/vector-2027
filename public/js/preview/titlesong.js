@@ -3,7 +3,7 @@
 // from ui/terminal.js. The timing boxes change ui/titlesong.js's TIMING for this page only (Jason: "The timing is
 // critical so I may have multiple fine adjustments"); "Restart" uses them.
 import { sound } from "../ui/sound.js";
-import { startBackground, startAmbience, logoCanvas, formSignature, resetSignature } from "../ui/terminal.js";
+import { startBackground, startAmbience, logoCanvas, formSignature, resetSignature, resetVectorLogo } from "../ui/terminal.js";
 import { startTitleSong, skipTitleSongWait, skipToTitleSong, jumpTitleSong, stopTitleSong, MORPH_ALERTS, TIMING } from "../ui/titlesong.js";
 
 const $ = (s) => document.querySelector(s);
@@ -65,6 +65,7 @@ function begin() {
   stageEl.textContent = "The logo is forming…";
   const slot = $(".logo-slot, .term-logo");
   resetSignature();
+  resetVectorLogo(); // Restart: back to the pixel VECTOR
   const cv = logoCanvas(() => {
     // Like the real menu: the ZOMBIEMOUSE byline and the 26 Letter Publishing mark form 3 s later.
     setTimeout(() => { if (cv.isConnected) formSignature(); }, 3000);

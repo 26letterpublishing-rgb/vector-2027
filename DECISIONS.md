@@ -5881,3 +5881,5 @@ Jason's notes, in his words, and what they became:
   nothing moves). *While red it is "visually messy" too: now and then a letter jumps a few pixels.
 - "once the logo changes it doesn't change back": it stays vector (kept in memory like the red ZOMBIEMOUSE; *a page
   reload starts it as pixels again). Jason may change his mind after seeing it.
+- "When I click reset in the preview the logo doesn't change back to the pixel version": the preview's Restart now
+  starts over with the pixel logo (in the game it still never changes back).

@@ -344,6 +344,9 @@ const VEC = {
   R: "M0 0 L80 -8 L98 10 L90 46 L72 56 L106 128 L68 104 L46 62 L32 63 L26 106 L-8 118 Z M36 20 L72 16 L68 40 L34 43 Z",
 };
 let vecIds = 0, logoVec = false;
+// The title song preview's Restart starts over with the pixel logo (Jason: "When I click reset in the preview the logo
+// doesn't change back to the pixel version").
+export function resetVectorLogo() { logoVec = false; }
 export function vectorLogo() {
   logoVec = true;
   const id = `vecCut${++vecIds}`, fill = LOGO_PAL.solid;
