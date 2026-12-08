@@ -73,6 +73,23 @@ export const DAMAGE_COMBOS = [
   { label: "The whole table", who: "Late game, everything at once: a Signal Hunter with an Erasure Beam and Amp rounds, Kill Window, a critical Mark, Redline, Showstopper ×1.5, Joker, PER 8, a critical on a target in Recovery.",
     calls: [["target", "MARKED ×2.5"], ["attacker", "REDLINE!"], ["attacker", "KILL WINDOW"]], hit: "beam",
     dmg: { raw: 30, strRating: 8, attr: "PER", critical: true, targetPhase: "recovery", mark: 2.5, stim: 1.5, stimName: "Redline", show: 1.5, amp: 5, ampName: "Erasure Beam ×2 · Amp rounds ×1.25 + Kill Window", joker: true } },
+  // Jason (2026-12-08): "in a Disneyland magical perfect world where its milestone 85 and a party of 3 helping one
+  // character deal the most damage ... a scripted event that outputs insane damage. ill let you decide details."
+  // Claude's script: a Black Courier with a Bloodhound Rifle (Milestone Amp 1 + 0.1 × 85 = ×9.5) that Aftermarket blessed
+  // with all four buffs (2d10 → 4d12, all 12s = 48), Black Market Arsenal ×1.5, Amp rounds ×1.25, PER 16 (×25), Joker,
+  // Opportunist (Recovery ×2.25), Redline, Broken Vessel Shot (6 Exertion: ×4), Showstopper ×1.5 and a critical.
+  // The party: a Signal Hunter (a critical Mark, ×2.5) and two Chaos Engineers (both Double or Nothing: ×4; both in
+  // Critical Mass, both roll a 20: Amp ×3 × ×3). Amp ×192.4 on 12 multipliers: about 6.6 × 10^26, so it hits the cap.
+  { label: "Milestone 85: the dream hit", epic: true,
+    who: "A perfect world at Milestone 85. Three allies set up one Black Courier: a Signal Hunter's critical Mark, two Chaos Engineers' Double or Nothing (×4) and Critical Mass (two natural 20s). Then a Bloodhound Rifle with every Aftermarket buff, PER 16, Arsenal, Amp rounds, Joker, Redline, Broken Vessel Shot, Showstopper and a critical, into a target in Recovery. It hits the 1 quadrillion cap.",
+    calls: [["attacker", "MILESTONE 85"], ["ally1", "MARKED ×2.5"], ["ally2", "DOUBLE OR NOTHING"], ["ally3", "DOUBLE OR NOTHING ×4"],
+      ["ally2", "CRITICAL MASS"], ["ally3", "CRITICAL MASS"], ["ally2", "d20 = 20!"], ["ally3", "d20 = 20!"],
+      ["attacker", "AFTERMARKET ×4"], ["attacker", "REDLINE!"], ["attacker", "BROKEN VESSEL ×4"], ["target", "OPPORTUNIST"], ["attacker", "SHOWSTOPPER"]],
+    step: 520, hit: "bloodhound",
+    dmg: { raw: 48, strRating: 16, attr: "PER", critical: true, targetPhase: "recovery", phaseMult: 2.25, mark: 2.5, stim: 1.5, stimName: "Redline", show: 1.5,
+      boost: 3, boostName: "Broken Vessel Shot", joker: true,
+      mults: [{ key: "aftermarket", label: "Aftermarket", value: 1.5 }, { key: "double", label: "Double or Nothing ×2", value: 4 }],
+      amp: 9.5 * 1.5 * 1.25 * 1.2 * 3 * 3, ampName: "Bloodhound ×9.5 · Arsenal · Amp rounds · Aftermarket · Critical Mass ×2" } },
 ];
 // ---------- Display Animations (GM tab, Explore Features) ----------
 // Jason, 2026-11-28: "a new tab for the GM called display animations, where
@@ -305,15 +322,21 @@ export function previewDamage(unit, p) {
 }
 
 // An ability combo: the callouts, the attack, then the damage show with the real numbers.
-const COMBO_HITS = { gun: "officer-9", sniper: "longbow-sniper", beam: "erasure-beam" };
+const COMBO_HITS = { gun: "officer-9", sniper: "longbow-sniper", beam: "erasure-beam", bloodhound: "bloodhound-rifle" };
 export function playCombo(combo) {
   const target = animTarget();
   const attacker = combat.state.units.find((u) => u.id !== target.id && u.pos);
   if (!attacker || !target.pos || damageShow.active) return;
   sound.unlock?.();
   const ev = { attackerId: attacker.id, targetId: target.id, from: { ...attacker.pos }, to: { ...target.pos } };
-  const step = 750;
-  combo.calls.forEach(([at, text], i) => setTimeout(() => map.callout(at === "target" ? target.pos : attacker.pos, text, 1300), i * step));
+  const step = combo.step || 750;
+  // Allies (the dream hit): the other fighters on the map, or spots around the attacker when there aren't enough.
+  const others = combat.state.units.filter((u) => u !== target && u !== attacker && u.pos);
+  const r = combat.board?.radius || 32;
+  const SPOTS = [[-1.6, -1.2], [1.6, -1.2], [0, 1.8]];
+  const allyPos = (n) => others[n - 1]?.pos || { x: attacker.pos.x + SPOTS[(n - 1) % 3][0] * r, y: attacker.pos.y + SPOTS[(n - 1) % 3][1] * r };
+  const where = (at) => (at === "target" ? target.pos : /^ally\d$/.test(at) ? allyPos(Number(at.slice(4))) : attacker.pos);
+  combo.calls.forEach(([at, text], i) => setTimeout(() => map.callout(where(at), text, combo.epic ? 1700 : 1300), i * step));
   const hitAt = combo.calls.length * step + 200;
   const damage = computeDamage(combo.dmg);
   const show = () => showSampleHit(target, { amount: damage.applied, critical: Boolean(combo.dmg.critical), raw: damage.raw, multipliers: damageMultipliers(damage, combo.dmg.targetPhase), amp: damageAmp(damage), kind: combo.hit === "katana" ? "melee" : "gun" });

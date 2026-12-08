@@ -6036,3 +6036,15 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
   (the 3rd use is +0.2 s) (2a); in Explore Features, which has no sessions, it keeps counting until the page reloads (3b).
 - Built in engine/chaostricks.js (character.criticalMassUses = { session, n }; back from a fight the roster keeps the
   fight's count). *A use counts when its 4 s window starts.
+
+## 2026-12-08: Explore Features: "Milestone 85: the dream hit"
+- Jason: "in a Disneyland magical perfect world where its milestone 85 and a party of 3 helping one character deal the
+  most damage, can you add that damage visualization to explore features? i want to see a scripted event that
+  outputs insane damage. ill let you decide details."
+- *Claude's script (the GM's Animations tab, Ability combos, fight/animtab.js): three allies set up one Black Courier.
+  A Signal Hunter lands a critical Mark (×2.5); two Chaos Engineers each use Double or Nothing (×4) and Critical Mass,
+  and both roll a natural 20 (Amp ×3 × ×3). The Black Courier fires a Bloodhound Rifle (Milestone 85: Amp ×9.5) with
+  all four Aftermarket buffs (2d10 → 4d12, all 12s = 48; ×1.5; Amp ×1.2), Black Market Arsenal, Amp rounds, PER 16
+  (×25), Joker, Opportunist (Recovery ×2.25), Redline, Broken Vessel Shot (6 Exertion, ×4), Showstopper ×1.5 and a
+  critical. Amp ×192.4 on 12 multipliers: about 6.6 × 10^26 before the cap, so it shows 1 quadrillion (the cap).
+- The callouts appear over the other fighters on the map (or around the attacker if there aren't enough).
