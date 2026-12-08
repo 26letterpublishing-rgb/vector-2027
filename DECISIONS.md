@@ -5961,3 +5961,5 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
   (rollOverwrite, takeOverwrite, withOverwrite), fightabilities.js (the button), combat.js hooks. tests/overwrite.test.js.
 - Balls (Jason: "Give Overwrite 1 Ball for every 10 milestones that have been awarded"): floor(Milestones ÷ 10),
   counting the Milestones that character has been awarded; none before 10, so it can't be drawn until then.
+- Jason: "it unlocks only for the ghostwalker class": other Classes with Ghost Eyes (bought on the Black Market)
+  never draw it. It still needs Ghost Eyes and Null 9 too.

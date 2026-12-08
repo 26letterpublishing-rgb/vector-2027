@@ -151,7 +151,8 @@ export const GHOST_EYES = [
   { id: "ge:retroactive-null", title: "Retroactive Null", kind: "roleplay", nul: 8, text: "Once per session, roll Null + Mathematics, difficulty 15, to reset time by up to 5 minutes, as long as no fight happened in that time. The play clock goes back; the GM may reset the game to an earlier save. A failed roll still uses it." },
   // Overwrite (Jason, 2026-12-08: "Spend 1 Reverence to add 'Null roll' x 0.1 Amp to your damage"; name: Overwrite).
   // Balls (Jason, 2026-12-08): "1 Ball for every 10 milestones that have been awarded" (none before 10).
-  { id: "ge:overwrite", title: "Overwrite", kind: "combat", nul: 9, ballsPerMilestones: 10, text: "In a fight, spend 1 Reverence and roll Null: your next hit gets Amp ×1, +0.1 for each point rolled (a roll of 3 is Amp ×1.3). It multiplies with your other Amps. A miss doesn't use it up." },
+  // "it unlocks only for the ghostwalker class" (Ghost Eyes bought on the Black Market aren't enough).
+  { id: "ge:overwrite", title: "Overwrite", kind: "combat", nul: 9, ballsPerMilestones: 10, className: "Ghostwalker", text: "In a fight, spend 1 Reverence and roll Null: your next hit gets Amp ×1, +0.1 for each point rolled (a roll of 3 is Amp ×1.3). It multiplies with your other Amps. A miss doesn't use it up." },
   { id: "ge:nullification", title: "Nullification", kind: "combat", nul: 10, text: "Once per fight, after the damage of one attack against you is rolled and before it's applied, cancel all of it." },
   { id: "ge:superior-reverence", title: "Superior Reverence", kind: "roleplay", nul: 10, text: "Spend 3 Reverence to gain a Milestone. Once per session." },
 ];

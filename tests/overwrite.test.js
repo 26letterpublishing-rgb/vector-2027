@@ -72,4 +72,7 @@ test("Overwrite's balls: 1 for every 10 Milestones awarded (none before 10)", as
   c.attributes.NUL = { dice: dicePoolForRating(9) };
   const balls = () => lottery(c).find((e) => e.id === "ge:overwrite")?.balls || 0;
   for (const [m, want] of [[0, 0], [9, 0], [10, 1], [19, 1], [20, 2], [35, 3]]) { c.milestonesSeen = m; assert.equal(balls(), want, `${m} Milestones`); }
+  // Ghostwalkers only: another Class with Ghost Eyes (from the Black Market) never draws it.
+  c.className = "Signal Hunter";
+  assert.equal(balls(), 0);
 });

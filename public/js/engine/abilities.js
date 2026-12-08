@@ -853,7 +853,7 @@ export const heritageOpen = (character, e) => (e.tier !== "mid" || ownedFromPool
 // Anyone with Ghost Eyes installed draws them; the high-Null ones join once Null is high enough.
 export const hasGhostEyes = (character) => cyberCount(character, "ghost-eye") > 0;
 const GHOST_BY_ID = Object.fromEntries(GHOST_EYES.map((e) => [e.id, e]));
-export const ghostOpen = (character, e) => hasGhostEyes(character) && (!e.nul || (character?.attributes?.NUL ? attributeRating(character, "NUL") : 0) >= e.nul);
+export const ghostOpen = (character, e) => hasGhostEyes(character) && (!e.className || character?.className === e.className) && (!e.nul || (character?.attributes?.NUL ? attributeRating(character, "NUL") : 0) >= e.nul);
 export const ghostBalls = (e, character = null) => (e.ballsPerMilestones ? Math.floor(characterMilestones(character) / e.ballsPerMilestones) : e.balls ?? GHOST_HIGH_BALLS);
 
 function heritageInfo(id) {
