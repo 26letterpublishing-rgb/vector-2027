@@ -485,6 +485,8 @@ let sig = null, sigFormed = false;
 // every time the page loads (Jason: "should start off green. Only after it becomes red does it stay"); once red it
 // stays red until the page is reloaded.
 let zombieRed = false;
+// The title song preview's Restart turns it green again (Jason, 2026-12-07: "Yes, green too").
+export function resetZombiemouse() { zombieRed = false; sig?.classList.remove("zm-red"); }
 // At 3:05 in the title song the pixel 26 mark becomes a clean vector one, and stays so until the page reloads
 // (Jason: "change that graphic from the pixel version used currently to a clean vector version and have it stay
 // that way"). Traced from img/26-letter-publishing.jpg (also saved as img/26-letter-mark.svg).

@@ -239,7 +239,7 @@ function shake(me, px, ms) {
 // red flash ... Hide the transition during the shake"). Once; it stays vector until the logo is drawn again.
 function swapLogo(me) {
   if (me.vecLogo) return null;
-  me.vecLogo = true;
+  me.vecLogo = true; me.vecAt = performance.now();
   const old = document.querySelector(".term-logo");
   if (!old || old.classList.contains("term-logo-vec")) return old;
   const svg = vectorLogo();
@@ -431,7 +431,10 @@ export function startTitleSong(isTitle, { timing = {}, onStage = () => {} } = {}
       // *Up to 4% of its cells during the fade to red, 6-14% (with the bass) in bright red, back to clean with the green.
       const mess = now < T.redFadeAt ? 0 : now < T.brightRedAt ? 0.04 * (now - T.redFadeAt) / (T.brightRedAt - T.redFadeAt)
         : now < T.greenAt ? 0.06 + 0.08 * pulse : 0.06 * Math.max(0, 1 - (now - T.greenAt) / Math.max(1, songBuf.duration + 1 - T.greenAt));
-      document.querySelector(".term-logo")?.messy?.(mess);
+      // The new vector logo holds still for its first 4 s (Jason: "don't have it glitch for about 4 seconds. It draws too
+      // much attention to it. I want it to be a bit more surprising")
+      const calm = me.vecAt && performance.now() - me.vecAt < 4000;
+      document.querySelector(".term-logo")?.messy?.(calm ? 0 : mess);
       // *The brighter red background: a little red added everywhere (5%) and the static 3.5x, from 1:20 to 3:30,
       // then fading out by 1 s after the song ends.
       const songEnd = songBuf.duration + 1;
