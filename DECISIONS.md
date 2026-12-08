@@ -5871,4 +5871,4 @@ Jason's notes, in his words, and what they became:
 - Jason found Jump to, so no "skip to 2:55" button.
 - Jason: "Each time the screen shakes, enlarge the VECTOR 26 letterpublishing logo by 15% and have it slowly go
   back to it's standard size within 2 seconds." Then: "No not the VECTOR logo, the vector 26letterpublishing logo."
-  Only the 26 Letter Publishing mark (*the pixel one before 3:05, the clean one after) grows to 115% at once on every shake (the listed ones, the 1:20 one and the small bass-hit ones), easing back over 2 s.
+  Only the clean 26 Letter Publishing mark, so only from 3:05 (Jason: "Only after 3:05"), grows to 115% at once on every shake (the listed ones, the 1:20 one and the small bass-hit ones), easing back over 2 s.
