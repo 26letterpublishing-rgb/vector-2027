@@ -5890,3 +5890,5 @@ Jason's notes, in his words, and what they became:
 - "It's fine to have it occur after 4 seconds though" (the messy jumps after the first 4 s stay). "Also make sure the
   new logo doesn't glitch anymore after the song ends": the jumps fade out from 3:49 and stop by the moment the music
   ends; after that the logo stays still.
+- "the 26letterpublishing logo appears as it's vector version after reset": the preview's Restart now brings back
+  the pixel 26 mark too (in the game the clean one still stays).
