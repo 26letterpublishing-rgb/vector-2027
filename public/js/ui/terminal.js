@@ -392,11 +392,12 @@ const SIG_MARK = ["\\....................../", "#\\..................../#", "##.
 const SIG_PAL = { off: "#0f4527", gib: "#1f7442", ang: "#2a9152", solid: "#33a861" };
 let sig = null, sigFormed = false;
 // After the title song easter egg, "ZOMBIEMOUSE" stays red (Jason, 2026-12-07: "Keep the name zombiemouse in red.
-// Don't have it fade back to green at the end"). *For the rest of this browser tab's session.
-let zombieRed = (() => { try { return sessionStorage.getItem("vector.zombiemouseRed") === "1"; } catch { return false; } })();
+// Don't have it fade back to green at the end"). It starts green
+// every time the page loads (Jason: "should start off green. Only after it becomes red does it stay"); once red it
+// stays red until the page is reloaded.
+let zombieRed = false;
 export function redZombiemouse() {
   zombieRed = true;
-  try { sessionStorage.setItem("vector.zombiemouseRed", "1"); } catch { /* private mode */ }
   sig?.classList.add("zm-red");
 }
 // The corner piece (built once, hidden until the menu shows it): the mark's canvas and the name below

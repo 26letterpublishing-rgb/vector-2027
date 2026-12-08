@@ -5826,7 +5826,8 @@ Jason's notes, in his words, and what they became:
   normal title screen. Do not loop this." The song is 3:59; the green is complete, and the normal alerts are back,
   1 s after it ends. It doesn't play again.
 - "Keep the name zombiemouse in red. Don't have it fade back to green at the end." From 3:49 ZOMBIEMOUSE is red
-  (#ff3b3b) and stays red, *for the rest of that browser tab's session.
+  (#ff3b3b) and stays red until the page is reloaded (Jason: "should start off green. Only after it becomes red
+  does it stay").
 - Every timing is in TIMING (ui/titlesong.js) and has a box in the preview, which also has "Jump to" any song time.
 - Jason: "Make sure the scroll bar on the right doesn't appear when the screen shakes." While the page shakes or the
   logo tears, the page's overflow is hidden (only if it wasn't scrollable anyway), then put back.
