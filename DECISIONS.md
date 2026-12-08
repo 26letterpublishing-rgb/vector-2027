@@ -5766,3 +5766,4 @@ after the logo finished appearing."
   rest 4, A4 (1.5), C5 (1), B4 (1.5) | A#4 (1), A4 (1), rest 1, A4 (1), rest 4 | rest 8.
   *Repeats every 4 bars (his second set came about 4 bars after the first). The "pieces" before it locks in are
   the three bars with notes.
+- Jason, on the tapped chorus in the preview: "Sounds right."
