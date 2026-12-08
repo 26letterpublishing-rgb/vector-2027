@@ -54,3 +54,36 @@ export function chaosFire(cb, amount) {
   const m = c.mult > 1 ? c.mult * c.amp : c.mult;
   return Math.floor(amount * m + 1e-9);
 }
+
+// Critical Mass slows down with use (Jason, 2026-12-08): each earlier use this session adds +0.1 s to its Preparation
+// and its Recovery, on top of the time after speed (so speed never shrinks it). The first use is normal. It starts
+// over each session; in Explore Features (no sessions) it keeps counting until the page reloads.
+// character.criticalMassUses = { session, n }. *A use counts when its Execution (the 4 s window) starts.
+export const MASS_PENALTY = 0.1;
+const exploreUses = new Map(); // no session known: per character, until the page reloads
+const key = (c) => c?.id || c?.name || "";
+export function massUses(c, session = null) {
+  if (session == null) return exploreUses.get(key(c)) || 0;
+  const m = c?.criticalMassUses;
+  return m && m.session === session ? m.n : 0;
+}
+export function markMassUse(c, session = null) {
+  const n = massUses(c, session) + 1;
+  if (session == null) exploreUses.set(key(c), n);
+  else c.criticalMassUses = { session, n };
+  return n;
+}
+// Back from a fight: the roster's count and the fight's (the fight started from the roster's, so the bigger one).
+export function mergeMassUses(a, b) {
+  if (!a || !b) return b || a;
+  if (a.session !== b.session) return (b.session ?? -1) > (a.session ?? -1) ? b : a;
+  return { session: a.session, n: Math.max(a.n, b.n) };
+}
+// Critical Mass's timing with this session's penalty.
+export function withMassPenalty(timing, uses) {
+  if (!uses) return timing;
+  const extra = Math.round(uses * MASS_PENALTY * 1000) / 1000;
+  const add = (t) => ({ ...t, seconds: t.seconds + extra, causes: [...(t.causes || []), `used ${uses}× this session +${extra}s`] });
+  const preparation = add(timing.preparation), recovery = add(timing.recovery);
+  return { ...timing, preparation, recovery, total: timing.total + extra * 2 };
+}

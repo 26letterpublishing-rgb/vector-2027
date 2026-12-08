@@ -7,6 +7,7 @@ import { SKILL_TEXT, skillFamily } from "./engine/creation.js";
 import { insightTier, MAX_TIER, INSIGHT_LEVELS } from "./engine/insight.js";
 import { NETWORK_STATS, newNetwork, randomProfile, rng, hashSeed, creditTick, playerNetworkView } from "./engine/network.js";
 import { loadClock, saveClock, clockMs, clockView, holdForFight, formatPlayTime, formatCountdown, formatGameDate, gameDate, isBirthday } from "./engine/playclock.js";
+import { mergeMassUses } from "./engine/chaostricks.js"; // Critical Mass: uses this session
 import { aftermarketRolls } from "./engine/aftermarket.js"; // Black Courier: Aftermarket
 import { BIRTHDAY_DISCOUNT, placeOrder, deliverDue, primeBill, primeAction, catalogItem, wearItem, wornItems, wornArmor, holsteredGuns, HOLSTER_SLOTS, CARRY_SLOTS, slotFits, HOLSTER_NAMES, ammoCount, diceLabel } from "./engine/shop.js";
 import { ARMOR_SLOTS, SLOT_NAMES, armorTrack, hitArmor } from "./engine/armor.js";
@@ -311,6 +312,7 @@ function returnToLobby() {
       if (c.reverenceUnlocked) roster[playerId].reverence = c.reverence || 0;
       if (c.practiceRollSpent) roster[playerId].practiceRollSpent = true; // Practice Roll used this session
       if (c.diceTricks) roster[playerId].diceTricks = DT.mergeTricks(roster[playerId].diceTricks, c.diceTricks); // Dice tricks used this session
+      if (c.criticalMassUses) roster[playerId].criticalMassUses = mergeMassUses(roster[playerId].criticalMassUses, c.criticalMassUses); // Critical Mass: uses this session
       // Attributes unlocked by a roll in the fight stay unlocked (Jason, 2026-12-02).
       for (const [k, a] of Object.entries(c.attributes || {})) {
         const mine = roster[playerId].attributes?.[k];

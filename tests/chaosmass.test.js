@@ -95,3 +95,26 @@ test("Critical Mass: in the window every hit gets Amp ×(1 + d20 × 0.1) and the
   assert.equal(CT.inCriticalMass(cara), false);
   assert.equal(CT.withChaos(combat, hit()).amp, undefined);
 });
+
+test("Critical Mass: +0.1 s Preparation and Recovery for each earlier use this session, after speed", () => {
+  const combat = duel();
+  combat.session = 3;
+  const cara = combat.unit("cara");
+  const base = actionTiming(cara.character, "critical-mass");
+  assert.equal(act(combat, "critical-mass", (u) => u.phase === "execution")?.ok, true, "first use");
+  assert.equal(CT.massUses(cara.character, 3), 1);
+  assert.deepEqual(cara.character.criticalMassUses, { session: 3, n: 1 });
+  const t = combat.previewTiming("cara", "critical-mass");
+  assert.ok(Math.abs(t.preparation.seconds - (base.preparation.seconds + 0.1)) < 1e-9);
+  assert.ok(Math.abs(t.recovery.seconds - (base.recovery.seconds + 0.1)) < 1e-9);
+  assert.equal(t.execution.seconds, 4);
+  // A new session starts over.
+  assert.equal(CT.massUses(cara.character, 4), 0);
+  assert.deepEqual(CT.mergeMassUses({ session: 3, n: 1 }, { session: 3, n: 4 }), { session: 3, n: 4 });
+  assert.deepEqual(CT.mergeMassUses({ session: 3, n: 9 }, { session: 4, n: 1 }), { session: 4, n: 1 });
+  // Explore Features (no session): counts until the page reloads.
+  const e = { id: "explore-cara" };
+  CT.markMassUse(e, null); CT.markMassUse(e, null);
+  assert.equal(CT.massUses(e, null), 2);
+  assert.equal(CT.withMassPenalty(base, 2).preparation.seconds, base.preparation.seconds + 0.2);
+});

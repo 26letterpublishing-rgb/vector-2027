@@ -6029,3 +6029,10 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
   result early. *A counterfeit Black Market weapon gets no buffs. *The party is the room's characters (GM lobby and
   encounters) or the shopper's side in Explore Features. Buffs follow the weapon into every attack with it (guns,
   melee, rockets and their blasts, a thrown Spear); Weapon Mastery still applies on top.
+
+## 2026-12-08: Critical Mass slows down with use
+- Jason: "Critical Mass gets +0.1 preparation and Recovery time for each time used in one session." His answers: the
+  +0.1 s is added after speed, so speed never shrinks it (1a); the first use is normal, each later one adds +0.1 s
+  (the 3rd use is +0.2 s) (2a); in Explore Features, which has no sessions, it keeps counting until the page reloads (3b).
+- Built in engine/chaostricks.js (character.criticalMassUses = { session, n }; back from a fight the roster keeps the
+  fight's count). *A use counts when its 4 s window starts.

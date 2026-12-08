@@ -1533,7 +1533,7 @@ export class Combat {
         if (["fire", "rocket", "slash", "breach"].includes(unit.action.id) && unit.action.draw) this.drawGun(unit, unit.action.gunUid);
         this.enterPhase(unit, "execution");
         if (unit.action.id === "move") this.log(`${unit.character.name} starts moving.`, { kind: "move", unitId: unit.id });
-        if (unit.action.id === "critical-mass") { this.log(`Critical Mass! For ${CT.CHAOS_RULES.massSeconds} s every hit gets Amp ×1 +0.1 per point of a d20, and ${unit.character.name} can't take damage.`, { kind: "crit", unitId: unit.id }); this.emit({ type: "chaos", unitId: unit.id, what: "critical-mass", on: true }); }
+        if (unit.action.id === "critical-mass") { CT.markMassUse(unit.character, this.session ?? null); this.log(`Critical Mass! For ${CT.CHAOS_RULES.massSeconds} s every hit gets Amp ×1 +0.1 per point of a d20, and ${unit.character.name} can't take damage.`, { kind: "crit", unitId: unit.id }); this.emit({ type: "chaos", unitId: unit.id, what: "critical-mass", on: true }); }
       } else if (unit.phase === "execution") {
         if (unit.action.id === "move") this.arrive(unit);
         else if (unit.action.id === "breach") {
@@ -1912,6 +1912,8 @@ export class Combat {
     if (actionId === "throw" || actionId === "throw-back") return this.grenadeTiming(unit, { back: actionId === "throw-back", cook: opts.cook || 0 });
     if (actionId === "stand") return recoveryOnlyTiming(TACKLE_RULES.standSeconds, "Stand Up");
     if (actionId === "guard-up") return this.guardTiming();
+    // Critical Mass: +0.1 s Preparation and Recovery for each earlier use this session (engine/chaostricks.js).
+    if (actionId === "critical-mass") return CT.withMassPenalty(actionTiming(unit.character, actionId), CT.massUses(unit.character, this.session ?? null));
     if (actionId === "prone") return recoveryOnlyTiming(PRONE_RULES.dropSeconds, "Go prone");
     // Detain and Disarm: Tackle's phases. Break Free: a near-instant roll.
     if (actionId === "detain" || actionId === "disarm") return actionTiming(unit.character, "tackle");
@@ -2726,7 +2728,7 @@ export class Combat {
       const id = choice.id, name = ACTIONS[id].name;
       if (!ownsAbility(unit.character, `ce:${id}`)) return { ok: false, error: `${name} is an Ability you don't have.` };
       if (id === "double-or-nothing" && unit.used?.[id]) return { ok: false, error: "Double or Nothing works once per fight." };
-      const timing = actionTiming(unit.character, id);
+      const timing = this.previewTiming(unitId, id);
       unit.action = { id, timing: phaseSeconds(timing), detail: timing };
       unit.atb = 0;
       if (id === "double-or-nothing") (unit.used ||= {})[id] = "started";
