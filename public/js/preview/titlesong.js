@@ -35,6 +35,7 @@ const FIELDS = [
   ["redBgUntil", "Brighter red background until", secs, mmss],
   ["greenAt", "Back to green from (song time)", secs, mmss],
   ["cleanMarkAt", "Clean 26 Letter mark at (song time)", secs, mmss],
+  ["logoStillAt", "VECTOR stops glitching at (song time)", secs, mmss],
 ];
 function loadTiming() { try { return { ...TIMING, ...JSON.parse(localStorage.getItem(STORE)) }; } catch { return { ...TIMING }; } }
 function drawFields() {

@@ -80,6 +80,7 @@ export const TIMING = {
   greenAt: 229, // 3:49: the red starts fading back to green (all green 1 s after the song ends)
   logoLate: [3000, 6000], // ms: the VECTOR logo's last cells lock in by 6 s (was 14 s: "8 seconds sooner")
   cleanMarkAt: 185, // 3:05: the 26 Letter Publishing mark turns clean (vector)
+  logoStillAt: 222, // 3:42: the VECTOR logo's glitches stop at once (Jason: "At 3:42 stop all Vector Logo glitches immediately")
   // Song times of the extra shakes: [seconds, strength]. 1 = the 1:20 shake (16 px, 1.4 s); *0.6 after 1:54.
   // Jason moved some by "about 3/4ths of a second": 1:41 earlier; 1:33, 3:01, 3:08, 3:28 later.
   shakes: [[87, 1], [93.75, 1], [100.25, 1], [107.25, 1], [114, 1],
@@ -436,7 +437,7 @@ export function startTitleSong(isTitle, { timing = {}, onStage = () => {} } = {}
       // the song ends")
       // The new vector logo holds still for its first 4 s (Jason: "don't have it glitch for about 4 seconds. It draws too
       // much attention to it. I want it to be a bit more surprising")
-      const calm = me.vecAt && performance.now() - me.vecAt < 4000;
+      const calm = (me.vecAt && performance.now() - me.vecAt < 4000) || now >= T.logoStillAt;
       document.querySelector(".term-logo")?.messy?.(calm ? 0 : mess);
       // *The brighter red background: a little red added everywhere (5%) and the static 3.5x, from 1:20 to 3:30,
       // then fading out by 1 s after the song ends.
