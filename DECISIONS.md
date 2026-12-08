@@ -5853,3 +5853,9 @@ Jason's notes, in his words, and what they became:
   and the static is 3.5x as strong; from 3:30 both fade out by 1 s after the song ends.
 - Shakes moved "about 3/4ths of a second": *his "140" taken as the 1:41 shake, now 1:40.25; 1:33, 3:01, 3:08 and
   3:28 now 0.75 s later.
+- Jason: "by 109 I want the background glitches to be x6 as plentiful as they were at the start of the song. Have them
+  slowly spike. Then they slowly start to calm down around 3:38 and are back to normal by 3:48." 1:00 to 1:09 they
+  rise to 6x (*eased in: slow, then steep); 3:38 to 3:48 back to normal. *The 2:40 dip (to normal and back by
+  3:10) is kept, now back up to 6x.
+- "1:46 too early by .25 seconds": *the 1:47 shake, now 1:47.25. "3:03 too late by 1 second": *the 3:04 shake,
+  now 3:03.

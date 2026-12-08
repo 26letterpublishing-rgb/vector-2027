@@ -70,21 +70,21 @@ export const TIMING = {
   brightRedAt: 80, // song time (1:20): sharp shift to bright, pulsing red, and the craziness
   blipRounds: 5, // the blips play the chorus this many times round in all...
   slowDown: 0.6, // ...and the last time round slows down toward the end (its last note is 60% slower)
-  glitchUpAt: 60, // song time (1:00): the background glitches start doubling...
-  glitchUpTo: 80, // ...and are doubled by 1:20
+  glitchUpAt: 60, // song time (1:00): the background glitches start building...
+  glitchUpTo: 69, // ...and are at their most (6x) by 1:09 (Jason: "by 109 ... x6 ... slowly spike")
   glitchDipAt: 160, // 2:40: they start back toward normal...
   glitchDipLow: 175, // ...reach it...
   glitchDipBack: 190, // ...and are doubled again by 3:10
-  glitchDownAt: 223, // 3:43: back toward normal...
-  glitchDownTo: 233, // ...reached by 3:53
+  glitchDownAt: 218, // 3:38: calming down... (Jason: "slowly start to calm down around 3:38 ...")
+  glitchDownTo: 228, // ...back to normal by 3:48
   greenAt: 229, // 3:49: the red starts fading back to green (all green 1 s after the song ends)
   logoLate: [3000, 6000], // ms: the VECTOR logo's last cells lock in by 6 s (was 14 s: "8 seconds sooner")
   cleanMarkAt: 185, // 3:05: the 26 Letter Publishing mark turns clean (vector)
   // Song times of the extra shakes: [seconds, strength]. 1 = the 1:20 shake (16 px, 1.4 s); *0.6 after 1:54.
   // Jason moved some by "about 3/4ths of a second": 1:41 earlier; 1:33, 3:01, 3:08, 3:28 later.
-  shakes: [[87, 1], [93.75, 1], [100.25, 1], [107, 1], [114, 1],
-    [181.75, 0.6], [184, 0.6], [185, 0.6], [188.75, 0.6], [190, 0.6], [191, 0.6], [195, 0.6], [202, 0.6], [208.75, 0.6], [212, 0.6]],
-  glitchMax: 4, // the glitches at their most: 4 = four times as many (Jason: "doubling ... wasn't enough. Try quadrupling")
+  shakes: [[87, 1], [93.75, 1], [100.25, 1], [107.25, 1], [114, 1],
+    [181.75, 0.6], [183, 0.6], [185, 0.6], [188.75, 0.6], [190, 0.6], [191, 0.6], [195, 0.6], [202, 0.6], [208.75, 0.6], [212, 0.6]],
+  glitchMax: 6, // the glitches at their most: 6 = six times as many as at the song's start (Jason)
   redBgUntil: 210, // 3:30: after the 1:20 flash the red background is a bit brighter (the static shows more) until
   // here, then it fades back as the song ends
 };
@@ -93,7 +93,8 @@ export function glitchRateAt(t, T = TIMING) {
   const ramp = (a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
   if (t < T.glitchUpAt) return 1;
   const up = T.glitchMax - 1;
-  if (t < T.glitchDipAt) return 1 + up * ramp(T.glitchUpAt, T.glitchUpTo);
+  // *The rise is a slow spike (eased in: slow at first, steep at the end).
+  if (t < T.glitchDipAt) return 1 + up * Math.pow(ramp(T.glitchUpAt, T.glitchUpTo), 2);
   if (t < T.glitchDipLow) return T.glitchMax - up * ramp(T.glitchDipAt, T.glitchDipLow);
   if (t < T.glitchDownAt) return 1 + up * ramp(T.glitchDipLow, T.glitchDipBack);
   return T.glitchMax - up * ramp(T.glitchDownAt, T.glitchDownTo);

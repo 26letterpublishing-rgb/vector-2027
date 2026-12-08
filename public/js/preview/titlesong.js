@@ -24,7 +24,7 @@ const FIELDS = [
   ["brightRedAt", "Bright red + craziness at (song time)", secs, mmss],
   ["blipRounds", "Blips play the chorus (times round)", (v) => +v, (v) => v],
   ["slowDown", "Last round slows by (0.6 = 60%)", (v) => +v, (v) => v],
-  ["glitchMax", "Glitches at their most (4 = four times)", (v) => +v, (v) => v],
+  ["glitchMax", "Glitches at their most (6 = six times)", (v) => +v, (v) => v],
   ["glitchUpAt", "Glitches start building at", secs, mmss],
   ["glitchUpTo", "…at their most by", secs, mmss],
   ["glitchDipAt", "Glitches start back to normal at", secs, mmss],
