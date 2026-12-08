@@ -179,11 +179,45 @@ function filterEl() {
   f.append(matrix); svg.append(f); document.body.append(svg);
   return matrix;
 }
+// iPhones and iPads (every browser there runs on Safari's engine), and Safari on a Mac, don't apply the SVG filter to
+// the text and logo (Jason, 2026-12-08: "the background turns redish, but all the text and everything else is green").
+// There the red comes from three see-through layers over the page instead: one gives everything red's colour (keeping
+// how bright it is), one darkens toward the red (multiply), one adds the bass glow and the flash (screen).
+// ?redlayers=1 forces them anywhere (to test them).
+const ua = typeof navigator === "undefined" ? "" : navigator.userAgent;
+const RED_LAYERS = (/AppleWebKit/.test(ua) && !/Chrome\/|Chromium|Edg\/|Firefox/.test(ua))
+  || (typeof location !== "undefined" && /[?&]redlayers=1/.test(location.search));
+let layers = null;
+function redLayers() {
+  if (layers?.[0].isConnected) return layers;
+  layers?.forEach((el) => el.remove());
+  layers = ["color", "multiply", "screen"].map((mode) => {
+    const el = document.createElement("div");
+    el.className = "title-song-layer";
+    el.setAttribute("aria-hidden", "true");
+    el.style.cssText = `position:fixed;inset:-60px;pointer-events:none;z-index:2147483647;mix-blend-mode:${mode};`;
+    document.body.append(el);
+    return el;
+  });
+  return layers;
+}
+function setLayers(mix, boost, glow, white) {
+  if (mix <= 0) { layers?.forEach((el) => el.remove()); layers = null; return; }
+  const [color, mult, scr] = redLayers();
+  const c = (v) => Math.round(255 * Math.max(0, Math.min(1, v)));
+  color.style.background = "#ff0000";
+  color.style.opacity = String(Math.min(1, mix * 1.4));
+  // the green fades out faster than the red comes in (as with the filter), the red pulses with boost
+  const keep = Math.pow(1 - mix, 2.2);
+  mult.style.background = `rgb(${c(lerp(1, 0.72 * boost, mix))},${c(keep + 0.16 * (1 - keep))},${c(keep + 0.12 * (1 - keep))})`;
+  scr.style.background = `rgb(${c(glow * 0.6 + white)},${c(white)},${c(white)})`;
+}
 // mix: how far to red. The green fades out faster than the red comes in, so the middle is a dark red-brown rather
 // than olive. boost scales the red channel; glow adds red to everything (the whole screen flashes on a bass hit).
 function setMix(mix, boost = 1, glow = 0, white = 0) {
   cancelAnimationFrame(unpaintRaf);
   painted = mix;
+  if (RED_LAYERS) return setLayers(mix, boost, glow, white);
   if (mix <= 0) { document.documentElement.style.filter = ""; return; }
   const keep = Math.pow(1 - mix, 2.2), add = Math.min(1, mix);
   const m = ID.map((v, i) => (v * keep + RED[i] * add) * (i < 5 ? boost : 1) + (i === 4 ? glow : 0) + (i === 9 || i === 14 ? white : 0));

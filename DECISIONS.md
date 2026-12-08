@@ -5907,3 +5907,7 @@ Jason's notes, in his words, and what they became:
   runs. Leaving the title screen (Host, Join, Explore) stops it; Back / Main menu brings the title screen back totally
   reset (pixel VECTOR and 26 mark, green ZOMBIEMOUSE) and it all plays again. *Not in the GM menu hidden inside the
   fight page. A redraw of the same title screen keeps whichever logo is showing (pixel or vector).
+- Jason (iPhone, live site): "the background turns redish, but all the text and everything else is green." Safari's
+  engine (every iPhone/iPad browser, and Safari on a Mac) doesn't apply the SVG colour filter to the text and logo.
+  *There the red now comes from three see-through layers over the page (colour, multiply, screen blending) tuned to
+  look like the filter; other browsers keep the filter. ?redlayers=1 forces the layers for testing.
