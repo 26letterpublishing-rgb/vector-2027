@@ -27,7 +27,7 @@ import { networkProfileHTML, silhouetteSVG } from "./ui/networkprofile.js";
 import { setupHTML, bindSetup } from "./ui/setupui.js";
 import { classicSetup } from "./engine/roomsetup.js";
 import { storyPageHTML, bindStory, storyCount, storyPageError } from "./ui/backstoryui.js";
-import { cleanAnswers, answersError, answerSkills, knewParent } from "./engine/backstory.js";
+import { cleanAnswers, answersError, answerSkills, knewParent, SEXES } from "./engine/backstory.js";
 import { CYBERNETICS, NINJA_CLASS, NINJA_PICKS, NINJA_CHOICES, ninjaPickError, randomNinjaPicks } from "./engine/cybernetics.js";
 import { bmItem } from "./engine/blackmarket.js";
 
@@ -43,6 +43,7 @@ function freshWizard() {
   return {
     step: 0, name: "", color: ATB_SWATCHES[Math.floor(Math.random() * ATB_SWATCHES.length)],
     sprite: SPRITES[Math.floor(Math.random() * SPRITES.length)], race: null, className: null, skills: [],
+    sex: null, // the first step (Jason, 2026-12-08: "ask for Sex first in character creation")
     birthday: randomBirthday(), // filled in at random; the player can change it
     profile: null, // Network ID, filled with random values on that step
     // Backstory questions (engine/backstory.js), when the GM's setup uses them.
@@ -657,16 +658,19 @@ function renderPlayerSoft() {
 const creationPanel = (kind, name) => {
   if (!name) return "";
   const key = kind + ":" + name;
-  return `<div class="lore-panel${ui.panelKey === key ? " open" : ""}" data-panel="${escapeHtml(key)}"><div class="lp-inner">${creationPanelHTML(kind, name)}</div></div>`;
+  return `<div class="lore-panel${ui.panelKey === key ? " open" : ""}" data-panel="${escapeHtml(key)}"><div class="lp-inner">${creationPanelHTML(kind, name, { sex: ui.wizard?.sex })}</div></div>`;
 };
-const CLASSIC_STEPS = [["name", "Name & Color"], ["race", "Race"], ["class", "Class"], ["skills", "Skills"], ["id", "Network ID"], ["icon", "Icon"]];
-const STORY_STEPS = [["race", "Race"], ["story", "Your Story"], ["class", "Class"], ["id", "Network ID"], ["color", "Color"], ["icon", "Icon"]];
+// Sex comes first (Jason, 2026-12-08), so the Race and Class pictures can match it.
+const CLASSIC_STEPS = [["sex", "Sex"], ["name", "Name & Color"], ["race", "Race"], ["class", "Class"], ["skills", "Skills"], ["id", "Network ID"], ["icon", "Icon"]];
+const STORY_STEPS = [["sex", "Sex"], ["race", "Race"], ["story", "Your Story"], ["class", "Class"], ["id", "Network ID"], ["color", "Color"], ["icon", "Icon"]];
 const roomSetup = () => ui.guest?.setup || null;
 const storyMode = () => Boolean(roomSetup() && roomSetup().backstory !== "unused" && ui.wizard.mode !== "classic");
 // Optional backstory, skipped: the Race was already chosen, so it isn't asked
 // again (Jason, 2026-11-30: "it asks you for your race twice").
 const skippedStory = () => roomSetup()?.backstory === "optional" && ui.wizard.mode === "classic";
-const baseSteps = () => (storyMode() ? STORY_STEPS : skippedStory() ? CLASSIC_STEPS.filter(([id]) => id !== "race") : CLASSIC_STEPS);
+// Skipped: the Sex and Race were already chosen on the story steps.
+const baseSteps = () => (storyMode() ? STORY_STEPS : skippedStory() ? CLASSIC_STEPS.filter(([id]) => id !== "race" && id !== "sex") : CLASSIC_STEPS);
+const STORY_STEP = STORY_STEPS.findIndex(([id]) => id === "story");
 // Cyborg Ninjas pick 3 Cybernetics right after the Class (Jason, 2026-12-06; approved on public/cyborg-preview.html).
 const stepList = () => (ui.wizard?.className === NINJA_CLASS ? baseSteps().flatMap((st) => (st[0] === "class" ? [st, ["cyber", "Cybernetics"]] : [st])) : baseSteps());
 const stepId = (i = ui.wizard.step) => stepList()[i]?.[0];
@@ -687,6 +691,12 @@ function storyProfile(w) {
   if (a.birthday?.month && a.birthday?.day) w.profile.birthday = `${MONTHS[a.birthday.month - 1].slice(0, 3)} ${a.birthday.day}`;
 }
 const FROM_STORY = new Set(["aliases", "sex", "age", "birthday"]);
+// The first step's Sex also answers the backstory's (it isn't asked there any more) and fills the Network ID.
+function setSex(w, sex) {
+  w.sex = sex;
+  w.answers.sex = sex;
+  if (w.profile) w.profile.sex = sex;
+}
 
 // Network ID step: every field starts filled with a plausible random value
 // the player can keep, retype or re-roll (Jason, 2026-11-28).
@@ -696,15 +706,16 @@ function networkIdHTML() {
   if (storyMode()) storyProfile(w);
   const p = w.profile;
   p.silhouette = silhouetteFor(w.race, p.silhouette);
-  const locked = (key) => storyMode() && FROM_STORY.has(key);
+  if (w.sex) p.sex = w.sex;
+  const locked = (key) => (key === "sex" && w.sex) || (storyMode() && FROM_STORY.has(key));
   return `<h1>Your Network ID</h1>
     <p class="fine">What the Network has on file about you. It shows on your <b>Network Profile</b>. Keep these, type your own, or tap 🎲 to re-roll one.</p>
     <div class="field-label">Silhouette</div>
     <div class="sil-picks">${silhouetteChoices(w.race).map((i, n) => `<button type="button" class="sil-pick ${p.silhouette === i ? "on" : ""}" data-sil="${i}" aria-label="Silhouette ${n + 1}">${silhouetteSVG(i, { race: w.race, ghostEyes: w.className === "Ghostwalker" })}</button>`).join("")}</div>
     <div class="id-grid">${ID_FIELDS.map((f) => locked(f.key)
-      ? `<label class="id-${f.key}">${f.label}<span class="id-input"><input value="${escapeHtml(p[f.key] || "")}" disabled title="From your backstory"></span></label>`
+      ? `<label class="id-${f.key}">${f.label}<span class="id-input"><input value="${escapeHtml(p[f.key] || "")}" disabled title="${f.key === "sex" ? "Chosen at the start" : "From your backstory"}"></span></label>`
       : `<label class="id-${f.key}">${f.label}<span class="id-input"><input data-id-field="${f.key}" maxlength="${f.max}" value="${escapeHtml(p[f.key] || "")}"><button type="button" class="dice-btn" data-id-roll="${f.key}" aria-label="Re-roll ${f.label}">🎲</button></span></label>`).join("")}</div>
-    ${storyMode() ? `<p class="fine">Alias, Sex, Age and Birthday come from your backstory.</p>` : ""}
+    ${storyMode() ? `<p class="fine">Alias, Age and Birthday come from your backstory.</p>` : ""}
     <div class="id-tools"><button type="button" class="mini-btn" data-id-roll="all">🎲 Re-roll everything</button><button type="button" class="mini-btn" data-id-roll="thumb">New thumbprint</button></div>
     <div class="kicker" style="margin-top:6px">preview</div>
     <div id="npPreview">${networkProfileHTML(buildCharacter({ ...choicesOf(w), name: choicesOf(w).name || "Unnamed", id: "preview" }))}</div>`;
@@ -730,6 +741,7 @@ function colorHTML(w, label) {
 
 function wizardHTML() {
   const w = ui.wizard;
+  if (!w.sex && SEXES.includes(w.answers?.sex)) w.sex = w.answers.sex; // a creation saved before the Sex step
   if (!roomSetup()) return `<div class="kicker">room ${escapeHtml(ui.guest.code)} · ${escapeHtml(ui.guest.name)}</div><div class="waiting-card"><span class="pulse-dot"></span>${ui.guest.gmOnline ? "The GM is still setting up the campaign. Character creation opens as soon as they're done." : "Waiting for the GM's computer to connect…"}</div>`;
   if (w.step >= stepList().length) w.step = stepList().length - 1;
   const STEPS = stepList().map(([, label]) => label);
@@ -745,7 +757,11 @@ function wizardHTML() {
   const loadSaved = () => `<div class="load-saved">${ui.guest.loadPending
         ? `<span class="pulse-dot"></span>Waiting for the GM to accept <b>${escapeHtml(ui.guest.loadPending)}</b>…`
         : `<span>Already have a character? Bring it in from a file saved with <b>Export</b>. The GM accepts it first.</span><button class="mini-btn" type="button" data-wiz="load" ${ui.guest.gmOnline ? "" : "disabled"}>Load from file…</button>`}</div>`;
-  if (id === "story") {
+  if (id === "sex") {
+    body = `${headNext("Create your character")}<p class="fine">First: your character's sex.</p>
+      <div class="choice-grid">${SEXES.map((s) => `<button type="button" class="choice ${w.sex === s ? "on" : ""}" data-sex="${s}">${escapeHtml(s)}</button>`).join("")}</div>
+      ${loadSaved()}`;
+  } else if (id === "story") {
     if (roomSetup().backstory === "optional" && !w.mode) {
       body = `<h1>Your story</h1>
         <p class="fine">Answer a few questions about your life, and your backstory, name and four Skills come out of the answers. Or skip them: pick 4 Skills yourself and write your own backstory later.</p>
@@ -765,12 +781,12 @@ function wizardHTML() {
           <div class="birthday-row"><select id="wBMonth" aria-label="Birthday month">${MONTHS.map((m, i) => `<option value="${i + 1}" ${b.month === i + 1 ? "selected" : ""}>${m}</option>`).join("")}</select>
           <select id="wBDay" aria-label="Birthday day">${Array.from({ length: days }, (_, i) => `<option value="${i + 1}" ${b.day === i + 1 ? "selected" : ""}>${i + 1}</option>`).join("")}</select></div>`;
       })()}
-      ${loadSaved()}`;
+`;
   } else if (id === "race") {
     body = `${headNext(storyMode() ? "Create your character: choose a Race" : "Choose a Race")}<p class="fine">Race shapes who you are.</p>
       <div class="choice-grid">${allowedRaces().map((r) => `<button type="button" class="choice ${w.race === r ? "on" : ""}" style="--ac:${PANEL_COLORS[r]}" data-race="${r}">${escapeHtml(r)}</button>`).join("")}</div>
       ${RACE_TEXT[w.race] && allowedRaces().includes(w.race) ? creationPanel("race", w.race) : ""}
-      ${storyMode() ? loadSaved() : ""}`;
+`;
   } else if (id === "class") {
     // Jason, 2026-12-04: the Skills banked so far show here, so the Class is an informed choice.
     const banked = choicesOf(w).skills.filter(Boolean);
@@ -844,6 +860,7 @@ function previewHTML() {
 function stepError(step = ui.wizard.step, { whole = false } = {}) {
   const w = ui.wizard;
   const id = stepId(step);
+  if (id === "sex") return SEXES.includes(w.sex) ? null : "sex";
   if (id === "name") return w.name.trim() ? null : "name";
   if (id === "race") return allowedRaces().includes(w.race) ? null : "race";
   if (id === "class") return w.className ? null : "class";
@@ -1049,6 +1066,7 @@ function bind() {
     root.querySelectorAll(".swatch").forEach((n) => n.classList.toggle("on", n.classList.contains("custom")));
   });
   $("wColor")?.addEventListener("change", () => render());
+  root.querySelectorAll("[data-sex]").forEach((b) => b.addEventListener("click", () => { sound.answerPick(); setSex(w, b.dataset.sex); render(); }));
   root.querySelectorAll("[data-race]").forEach((b) => b.addEventListener("click", () => { sound.answerPick(); w.race = b.dataset.race; render(); }));
   root.querySelectorAll("[data-class]").forEach((b) => b.addEventListener("click", () => { sound.answerPick(); w.className = b.dataset.class; render(); }));
   root.querySelectorAll("[data-cy]").forEach((b) => b.addEventListener("click", () => { if (b.disabled) return; sound.answerPick(); toggleCyber(w, b.dataset.cy); render(); }));
@@ -1088,7 +1106,7 @@ function bind() {
       if (stepId() === "story" && w.storyPage > 0) w.storyPage -= 1;
       else if (stepId() === "story" && roomSetup()?.backstory === "optional" && w.mode) w.mode = null;
       // Back from the first screen after skipping: the "Answer / Skip" choice again.
-      else if (skippedStory() && w.step === 0) { w.mode = null; w.step = 1; w.maxStep = 1; }
+      else if (skippedStory() && w.step === 0) { w.mode = null; w.step = STORY_STEP; w.maxStep = STORY_STEP; }
       else w.step -= 1;
       render(); window.scrollTo({ top: 0 });
     } else if (what === "create" && !stepError()) {

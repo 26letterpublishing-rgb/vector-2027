@@ -6105,3 +6105,10 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
   flat silhouettes) and the fight-map pieces (walls and doors drawn as whole hexes, where the game draws walls as lines
   along hex edges). Both need a decision before they go in.
 - Jason (2026-12-08): the Race pictures should match the character's Sex; Codex is making Male and Ambiguous versions.
+- Jason (2026-12-08): "ask for Sex first in character creation." A new first step, Sex (Male, Female, Other), in both
+  the story and classic creation; the backstory no longer asks it, and the Network ID's Sex is filled from it and locked.
+  The Race and Class panel pictures follow it: `<kind>-<name>-male.jpg`, `-female.jpg`, `-other.jpg` (or `-ambiguous`),
+  else the plain file. Codex has made Male versions of the Human, Nordic Flaxen and Draco Prime pictures and an Other Grey.
+- Jason (2026-12-08) likes Codex's Network ID portraits better than the drawn silhouettes, but wants at least 3 per Sex
+  per Race (Nordic Flaxen tall and blonde; Draco Prime the Human ones with lizard eyes). Asked for in
+  `../Network ID Portraits Handoff.md`, with a Ghost Eyes version of each (the drawn glow won't line up on faces).

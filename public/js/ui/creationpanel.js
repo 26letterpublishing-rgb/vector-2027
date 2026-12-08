@@ -42,14 +42,18 @@ export const PANEL_COLORS = {
 };
 
 const PERSON = `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="20" r="11" fill="#4ade80"/><path d="M10 62c0-14 10-24 22-24s22 10 22 24z" fill="#4ade80"/></svg>`;
-function picture(kind, name) {
+// The picture matches the character's Sex (Jason, 2026-12-08: "it would kick ass if it based them off your characters
+// gender/lack thereof"): <kind>-<name>-male.jpg, -female.jpg or -other.jpg (or -ambiguous.jpg), else <kind>-<name>.jpg (.png).
+const SEX_FILE = { Male: ["male"], Female: ["female"], Other: ["other", "ambiguous"] };
+function picture(kind, name, sex) {
   const base = `assets/creation/${kind}-${slug(name)}`;
-  // The real picture covers the placeholder when it loads; until then (or if it's missing) the placeholder shows.
+  const tries = [...(SEX_FILE[sex] || []).map((v) => `${base}-${v}.jpg`), `${base}.jpg`, `${base}.png`];
+  // The real picture covers the placeholder when it loads; until then (or if none exists) the placeholder shows.
   return `<div class="lp-img"><div class="lp-ph">${PERSON}<b>${esc(name.toUpperCase())}</b><small>PICTURE · 1200 × 900</small></div>
-    <img src="${base}.jpg" alt="" onerror="if(!this.dataset.png){this.dataset.png=1;this.src='${base}.png'}else{this.remove()}" style="position:relative"></div>`;
+    <img src="${tries[0]}" alt="" data-next="${tries.slice(1).join("|")}" onerror="const n=this.dataset.next.split('|').filter(Boolean);if(n.length){this.dataset.next=n.slice(1).join('|');this.src=n[0]}else this.remove()" style="position:relative"></div>`;
 }
 
-export function creationPanelHTML(kind, name) {
+export function creationPanelHTML(kind, name, { sex = null } = {}) {
   if (!name) return "";
   const lore = kind === "race" ? RACE_TEXT[name] : CLASS_LORE[name];
   let mech;
@@ -60,7 +64,7 @@ export function creationPanelHTML(kind, name) {
     mech = `<ul>${(CLASS_MECHANICS[name] || []).map((l) => `<li>${l}</li>`).join("")}</ul>`;
   }
   return `<div class="lp-card" style="--ac:${PANEL_COLORS[name] || "#4ade80"}"><span class="lp-corner tl"></span><span class="lp-corner tr"></span><span class="lp-corner bl"></span><span class="lp-corner br"></span>
-    <div class="lp-strip"><i></i>NETWORK FILE · ${kind === "race" ? "RACE" : "CLASS"}</div>${picture(kind, name)}<div class="lp-body">
+    <div class="lp-strip"><i></i>NETWORK FILE · ${kind === "race" ? "RACE" : "CLASS"}</div>${picture(kind, name, sex)}<div class="lp-body">
       <h2 class="lp-title">${esc(name.toUpperCase())}</h2>
       <div class="lp-section"><h3>LORE</h3><p data-type-key="panel-lore">${esc(lore)}</p></div>
       <div class="lp-section"><h3>MECHANICS</h3><div class="lp-mech">${mech}</div></div>

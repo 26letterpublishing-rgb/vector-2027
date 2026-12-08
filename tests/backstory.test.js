@@ -153,7 +153,7 @@ test("every start opens its first question with no answers yet (no crash)", asyn
   const { storyPageHTML } = await import("../public/js/ui/backstoryui.js");
   for (const meetup of ["debt", "blackmarket", "agency", "corporate", "kizmet"]) {
     const s = { ...setup, meetup };
-    assert.match(storyPageHTML({ storyPage: 0, answers: { seed: 1, lostAge: null } }, s), /Sex/, meetup);
+    assert.match(storyPageHTML({ storyPage: 0, answers: { seed: 1, lostAge: null } }, s), /How old are you?/, meetup); // Sex is asked first in creation now (2026-12-08)
     assert.doesNotThrow(() => writeBackstory({ seed: 1 }, s), meetup);
   }
 });

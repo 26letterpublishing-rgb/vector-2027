@@ -52,7 +52,7 @@ export function storyQuestions(w, setup) {
   const out = [];
   const add = (chapter, html, done) => out.push({ chapter, html, done: Boolean(done) });
   // Who you are
-  add("who", q("Sex", pick("sex", SEXES.map((s) => ({ id: s, label: s })), a.sex)), SEXES.includes(a.sex));
+  // Sex: asked first in character creation now (Jason, 2026-12-08), not here.
   const oldest = ageMax(w.race);
   add("who", q("How old are you?", `<input class="bs-input bs-num bs-age" type="number" min="${AGE_MIN}" max="${oldest}" data-bs-num="age" value="${a.age ?? ""}" placeholder="${AGE_MIN}–${oldest}">`), a.age >= AGE_MIN && a.age <= oldest);
   const b = a.birthday || {};
