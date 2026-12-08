@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#020a05" />
+  <title>VECTOR · Tune keyboard (title song notes)</title>
+  <style>
+    :root { --bg: #020a05; --green: #39ff8a; --dim: #1d6b3e; --muted: #8fbfa1; --bright: #d9ffe8; --mag: #ff4fd8; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--muted); font: 15px/1.5 system-ui, sans-serif; }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 16px 12px 60px; display: grid; gap: 14px; }
+    h1 { font-size: 1.1rem; color: var(--bright); margin: 0; }
+    .help { font-size: .85rem; }
+    .help b { color: var(--bright); font-weight: 600; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button { font: inherit; padding: 8px 12px; background: none; color: var(--green); border: 1px solid var(--dim); border-radius: 4px; cursor: pointer; }
+    button.on { background: var(--green); color: var(--bg); }
+    button:hover { border-color: var(--green); }
+    .lbl { color: var(--bright); font-size: .85rem; margin-right: 4px; }
+    /* Piano */
+    .piano { position: relative; height: 150px; user-select: none; touch-action: manipulation; }
+    .key { position: absolute; top: 0; border: 1px solid #000; border-radius: 0 0 4px 4px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 6px; font-size: .7rem; cursor: pointer; }
+    .key.white { background: #e8f5ec; color: #234; height: 150px; z-index: 1; }
+    .key.black { background: #111; color: #9fc; height: 92px; z-index: 2; }
+    .key.down.white { background: var(--green); }
+    .key.down.black { background: var(--mag); color: #000; }
+    .key .k { font-weight: 700; font-size: .8rem; }
+    /* Notes */
+    .bars { display: grid; gap: 8px; }
+    .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border-left: 3px solid var(--dim); padding: 6px 8px; min-height: 44px; }
+    .bar .num { color: var(--dim); font-size: .75rem; width: 44px; }
+    .bar.short { border-left-color: #c9a400; }
+    .chip { padding: 6px 10px; border: 1px solid var(--dim); border-radius: 4px; color: var(--bright); cursor: pointer; font-variant-numeric: tabular-nums; }
+    .chip small { color: var(--muted); margin-left: 4px; }
+    .chip.sel { border-color: var(--mag); box-shadow: 0 0 0 2px var(--mag) inset; }
+    .chip.play { background: var(--green); color: var(--bg); }
+    .chip.play small { color: var(--bg); }
+    .chip.rest { color: var(--muted); font-style: italic; }
+    .cursor { width: 3px; align-self: stretch; background: var(--mag); animation: blink 1s steps(1) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+    textarea { width: 100%; min-height: 70px; background: #04140a; color: var(--bright); border: 1px solid var(--dim); padding: 8px; font: 14px/1.4 ui-monospace, monospace; }
+    .status { color: var(--green); min-height: 1.5em; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Tune keyboard: enter the title song notes</h1>
+    <div class="help">
+      Play notes with your <b>computer keyboard</b> (or tap the piano). <b>A W S E D F T G Y H U J K O L P ; '</b> are the keys, left to right.
+      <b>Z / X</b> move down / up an octave. Pick a length first with <b>1–8</b> (in eighth notes; 8 = a whole bar).
+      <b>R</b> adds a rest. <b>Backspace</b> deletes. Tap a note to select it: then a key replaces it, a number changes its length,
+      <b>← →</b> move, <b>Esc</b> goes back to adding at the end. <b>Space</b> plays / stops.
+      It starts with my current guess (the four bars I used) so you can just fix the wrong notes.
+    </div>
+
+    <div class="row">
+      <span class="lbl">Length:</span>
+      <span class="row" data-lens></span>
+    </div>
+    <div class="row">
+      <span class="lbl">Octave:</span>
+      <button type="button" data-oct="-1">− (Z)</button>
+      <span data-octname style="color:var(--bright)"></span>
+      <button type="button" data-oct="1">+ (X)</button>
+      <label style="margin-left:12px" class="row" style="gap:4px"><input type="checkbox" data-sound checked /> play notes as I press them</label>
+    </div>
+
+    <div class="piano" data-piano></div>
+
+    <div class="row">
+      <button type="button" data-play="mine">▶ Play my notes</button>
+      <button type="button" data-play="song">▶ Play the real hook</button>
+      <button type="button" data-play="both">▶ Play both together</button>
+      <button type="button" data-stop>■ Stop</button>
+      <label class="row" style="gap:4px"><input type="checkbox" data-loop /> loop</label>
+    </div>
+    <div class="row">
+      <span class="lbl">Real song volume:</span><input type="range" min="0" max="1" step="0.05" value="0.6" data-songvol />
+      <span class="lbl" style="margin-left:12px">Blip volume:</span><input type="range" min="0" max="1" step="0.05" value="0.6" data-blipvol />
+    </div>
+    <div class="status" data-status></div>
+
+    <div class="bars" data-bars></div>
+
+    <div class="row">
+      <button type="button" data-undo>Undo</button>
+      <button type="button" data-clear>Clear all</button>
+      <button type="button" data-reset>Back to my guess</button>
+    </div>
+
+    <div>
+      <div class="lbl" style="margin-bottom:6px">Your notes (copy this and send it to me):</div>
+      <textarea data-out readonly></textarea>
+      <div class="row" style="margin-top:6px"><button type="button" data-copy>Copy</button></div>
+    </div>
+  </div>
+  <script type="module" src="js/preview/tunekeyboard.js"></script>
+</body>
+</html>
