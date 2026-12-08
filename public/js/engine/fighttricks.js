@@ -32,7 +32,7 @@ export const TRICK_IDS = TRICKS.map((t) => t.id);
 
 const owns = (u, id) => ownsAbility(u?.character, id);
 const live = (combat) => combat.state.units.filter((u) => u.pos && !u.defeated);
-// Overwrite (Ghost Eyes, Null 9; Jason, 2026-12-08): 1 Reverence, roll Null (its dice, keep 2, Core counts); the
+// Overwrite (Ghost Eyes, Ghostwalkers only; Jason, 2026-12-08): 1 Reverence, roll Null (its dice, keep 2, Core counts); the
 // owner's next hit gets Amp ×(1 + 0.1 per point), multiplied with their other Amps. A miss keeps it*; one at a time*.
 export const OVERWRITE_PER_POINT = 0.1;
 export function rollOverwrite(combat, unit) {

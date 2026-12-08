@@ -33,9 +33,9 @@ function punch(combat) {
   return combat.state.pending;
 }
 
-test("Overwrite: a Ghost Eyes Ability at Null 9", () => {
+test("Overwrite: a Ghost Eyes Ability with no Null requirement", () => {
   const e = GHOST_EYES.find((x) => x.id === "ge:overwrite");
-  assert.equal(e.nul, 9);
+  assert.equal(e.nul, undefined);
   assert.equal(e.kind, "combat");
 });
 
@@ -69,7 +69,6 @@ test("Overwrite's balls: 1 for every 10 Milestones awarded (none before 10)", as
   const { lottery } = await import("../public/js/engine/abilities.js");
   const { createCharacter } = await import("../public/js/engine/creation.js");
   const c = createCharacter({ id: "g", name: "G", race: "Human", className: "Ghostwalker", skills: ["Athletics", "Brawn", "Melee", "Firearms"] }); // starts with a Ghost Eye
-  c.attributes.NUL = { dice: dicePoolForRating(9) };
   const balls = () => lottery(c).find((e) => e.id === "ge:overwrite")?.balls || 0;
   for (const [m, want] of [[0, 0], [9, 0], [10, 1], [19, 1], [20, 2], [35, 3]]) { c.milestonesSeen = m; assert.equal(balls(), want, `${m} Milestones`); }
   // Ghostwalkers only: another Class with Ghost Eyes (from the Black Market) never draws it.

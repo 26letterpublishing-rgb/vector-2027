@@ -5963,3 +5963,5 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
   counting the Milestones that character has been awarded; none before 10, so it can't be drawn until then.
 - Jason: "it unlocks only for the ghostwalker class": other Classes with Ghost Eyes (bought on the Black Market)
   never draw it. It still needs Ghost Eyes and Null 9 too.
+- Jason: "remove the null 9 requirement": Overwrite needs the Ghostwalker Class, Ghost Eyes and 10+ Milestones (its
+  balls), any Null.
