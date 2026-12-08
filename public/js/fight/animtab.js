@@ -5,7 +5,7 @@ import { drawWithLocks } from "../engine/abilities.js";
 import { armorTrack, hitArmor } from "../engine/armor.js";
 import { CONFIG } from "../engine/config.js";
 import { NETWORK_STATS, creditTick, hashSeed, newNetwork, randomProfile, rng } from "../engine/network.js";
-import { capDamage } from "../engine/rules.js";
+import { capDamage, computeDamage, damageMultipliers, damageAmp } from "../engine/rules.js";
 import { wornArmor } from "../engine/shop.js";
 import { endlessHTML, fastForward, newEndless, takeReward } from "../ui/endless.js";
 import { escapeHtml } from "../ui/history.js";
@@ -47,6 +47,33 @@ export const DAMAGE_PREVIEWS = [
   { label: "Amplified", raw: 40, critical: true, amp: 1.8, multipliers: [{ key: "phase", label: "Recovery", value: 2 }, { key: "str", label: "Perception", value: 1.6 }, { key: "crit", label: "Critical", value: 2 }] },
   { label: "Past the cap", raw: 9e14, critical: true, multipliers: [{ key: "phase", label: "Recovery", value: 2 }, { key: "crit", label: "Critical", value: 2 }, { key: "str", label: "Strength", value: 3 }] },
 ];
+// Ability combos (Jason, 2026-12-08: "simulate actual abilities being used ... how it would look irl rather than just
+// big numbers"). Each one plays its abilities' callouts on the map, then the attack, then the damage show with the
+// real damage math (rules.js computeDamage), so the chips, the Amp and the number are what the game would show.
+// at: "target" or "attacker" (who the callout floats over). hit: the attack animation. dmg: computeDamage's input.
+export const DAMAGE_COMBOS = [
+  { label: "Mark + The Opening", who: "Signal Hunter, pistol, PER 4. Mark (×2) and The Opening (a critical) on a target in Execution.",
+    calls: [["target", "MARKED ×2"], ["attacker", "THE OPENING"]], hit: "gun",
+    dmg: { raw: 8, strRating: 4, attr: "PER", critical: true, targetPhase: "execution", mark: 2 } },
+  { label: "Call Out → Kill Window", who: "Signal Hunter, sniper rifle, PER 6. Call Out Staggers them, a critical Mark (×2.5), then Kill Window (Amp ×2).",
+    calls: [["target", "STAGGERED"], ["target", "MARKED ×2.5"], ["attacker", "KILL WINDOW"]], hit: "sniper",
+    dmg: { raw: 17, strRating: 6, attr: "PER", critical: false, targetPhase: "decision", mark: 2.5, amp: 2, ampName: "Kill Window" } },
+  { label: "Black Market gunner", who: "Black Courier, Erasure Beam (Amp ×2) with Black Market Arsenal (×1.5) and Amp rounds (×1.25), PER 8, Redline, a critical on a target in Recovery.",
+    calls: [["attacker", "REDLINE!"]], hit: "beam",
+    dmg: { raw: 24, strRating: 8, attr: "PER", critical: true, targetPhase: "recovery", stim: 1.5, stimName: "Redline", amp: 3.75, ampName: "Erasure Beam ×3 · Amp rounds ×1.25" } },
+  { label: "Cyborg haymaker", who: "Cyborg Ninja, two Cybernetic Arms at Milestone 20 (Amp ×4), STR 8: a 4-hex Momentum run-up and Mega-Power Melee (3 Exertion) into a target in Recovery.",
+    calls: [["attacker", "MEGA-POWER"]], hit: "katana",
+    dmg: { raw: 13, strRating: 8, attr: "STR", critical: false, targetPhase: "recovery", momentum: 2, momentumHexes: 4, boost: 1.5, boostName: "Mega-Power Melee", amp: 4, ampName: "Cybernetic Arms" } },
+  { label: "Ghostwalker Overwrite", who: "Ghostwalker, revolver, PER 6, Joker. Overwrite (Null rolled 13: Amp ×2.3), a critical on a target in Preparation.",
+    calls: [["attacker", "OVERWRITE ×2.3"]], hit: "gun",
+    dmg: { raw: 9, strRating: 6, attr: "PER", critical: true, targetPhase: "preparation", amp: 2.3, ampName: "Overwrite", joker: true } },
+  { label: "Marked grenade", who: "Frag grenade, STR 5, one Cybernetic Arm at Milestone 10 (Amp ×2), Redline, on a Marked target (×2) in the same hex.",
+    calls: [["target", "MARKED ×2"], ["attacker", "REDLINE!"]], hit: "grenade",
+    dmg: { raw: 17, strRating: 5, attr: "STR", critical: false, targetPhase: "decision", mark: 2, stim: 1.5, stimName: "Redline", amp: 2, ampName: "Cybernetic Arm" } },
+  { label: "The whole table", who: "Late game, everything at once: a Signal Hunter with an Erasure Beam and Amp rounds, Kill Window, a critical Mark, Redline, Showstopper ×1.5, Joker, PER 8, a critical on a target in Recovery.",
+    calls: [["target", "MARKED ×2.5"], ["attacker", "REDLINE!"], ["attacker", "KILL WINDOW"]], hit: "beam",
+    dmg: { raw: 30, strRating: 8, attr: "PER", critical: true, targetPhase: "recovery", mark: 2.5, stim: 1.5, stimName: "Redline", show: 1.5, amp: 5, ampName: "Erasure Beam ×2 · Amp rounds ×1.25 + Kill Window", joker: true } },
+];
 // ---------- Display Animations (GM tab, Explore Features) ----------
 // Jason, 2026-11-28: "a new tab for the GM called display animations, where
 // you can click various damage values to show how the animation looks."
@@ -79,6 +106,9 @@ export function animationsHTML(c) {
     <div class="setting"><div>Attribute<small>Strength (punch) or Perception (gun)</small></div>${seg("attr", [["none", "none"], ["STR", "STR ×2.2"], ["PER", "PER ×3"]])}</div>
     <div class="equip-head">Damage presets</div>
     <div class="dmg-preview-btns">${DAMAGE_PREVIEWS.map((p, i) => `<button type="button" class="chip-btn" data-anim-preset="${i}">${p.label}</button>`).join("")}</div>
+    <div class="equip-head">Ability combos <small>the real abilities and damage math</small></div>
+    ${others.length ? `<div class="combo-list">${DAMAGE_COMBOS.map((p, i) => `<div class="combo-row"><button type="button" class="chip-btn" data-anim-combo="${i}">${escapeHtml(p.label)}</button><small>${escapeHtml(p.who)}</small></div>`).join("")}</div><small class="fine">${escapeHtml(others[0].character.name)} attacks ${escapeHtml(c.name)} on the map.</small>`
+      : `<small class="fine">Place the fighters on the map to see the combos.</small>`}
     <div class="equip-head">Attack animations</div>
     ${others.length ? `<div class="anim-values">
       <button type="button" class="chip-btn" data-anim-fx="punch">👊 Punch hit</button>
@@ -207,6 +237,7 @@ export function bindAnimations(root) {
     const v = Number(root.querySelector("[data-anim-custom]").value);
     if (Number.isFinite(v) && v >= 0) thenPlay(() => previewDamage(animTarget(), animPreview(v)))();
   });
+  root.querySelectorAll("[data-anim-combo]").forEach((b) => b.addEventListener("click", thenPlay(() => playCombo(DAMAGE_COMBOS[Number(b.dataset.animCombo)]))));
   root.querySelectorAll("[data-anim-preset]").forEach((b) => b.addEventListener("click", thenPlay(() => previewDamage(animTarget(), DAMAGE_PREVIEWS[Number(b.dataset.animPreset)]))));
   root.querySelectorAll("[data-anim-opt]").forEach((b) => b.addEventListener("click", () => {
     const key = b.dataset.animOpt;
@@ -266,10 +297,35 @@ export function playAnimFx(kind) {
 
 export function previewDamage(unit, p) {
   if (!unit || damageShow.active) return;
-  // Amp: every ×1-and-up multiplier (and the Attribute) becomes ×(value × Amp).
-  const mults = p.amp ? p.multipliers.map((m) => (m.key === "str" || m.value > 1 ? { ...m, amped: m.value * p.amp } : m)) : p.multipliers;
+  // Amp: every multiplier above ×1 becomes ×(value × Amp).
+  const mults = p.amp ? p.multipliers.map((m) => (m.value > 1 ? { ...m, amped: m.value * p.amp } : m)) : p.multipliers;
   const plain = Math.floor(capDamage(p.multipliers.reduce((v, m) => v * m.value, p.raw)) + 1e-9);
   const amount = p.amp ? Math.floor(capDamage(mults.reduce((v, m) => v * (m.amped ?? m.value), p.raw)) + 1e-9) : plain;
+  showSampleHit(unit, { amount, critical: p.critical, raw: p.raw, multipliers: mults, amp: p.amp ? { value: p.amp, name: "Amp", before: plain } : null });
+}
+
+// An ability combo: the callouts, the attack, then the damage show with the real numbers.
+const COMBO_HITS = { gun: "officer-9", sniper: "longbow-sniper", beam: "erasure-beam" };
+export function playCombo(combo) {
+  const target = animTarget();
+  const attacker = combat.state.units.find((u) => u.id !== target.id && u.pos);
+  if (!attacker || !target.pos || damageShow.active) return;
+  sound.unlock?.();
+  const ev = { attackerId: attacker.id, targetId: target.id, from: { ...attacker.pos }, to: { ...target.pos } };
+  const step = 750;
+  combo.calls.forEach(([at, text], i) => setTimeout(() => map.callout(at === "target" ? target.pos : attacker.pos, text, 1300), i * step));
+  const hitAt = combo.calls.length * step + 200;
+  const damage = computeDamage(combo.dmg);
+  const show = () => showSampleHit(target, { amount: damage.applied, critical: Boolean(combo.dmg.critical), raw: damage.raw, multipliers: damageMultipliers(damage, combo.dmg.targetPhase), amp: damageAmp(damage), kind: combo.hit === "katana" ? "melee" : "gun" });
+  setTimeout(() => {
+    if (combo.hit === "katana") { playAttackFx({ type: "swing", ...ev, weapon: "katana" }); setTimeout(() => { landHit(ev, "punch", combo.dmg.critical); show(); }, 120); }
+    else if (combo.hit === "grenade") { rocketAt(ev, { thrown: true, reach: 3 }); setTimeout(show, flightMs(0.6) + 150); }
+    else { playAttackFx({ type: "shot", ...ev, weapon: COMBO_HITS[combo.hit] || "officer-9" }); setTimeout(() => { landHit(ev, "gun", combo.dmg.critical); show(); }, 230); }
+  }, hitAt);
+}
+
+// A sample hit on a fighter, wearing their armor (on a copy: nobody loses HP or armor).
+function showSampleHit(unit, { amount, critical, raw, multipliers, amp, kind }) {
   const before = { ...unit.character.hp };
   // The fighter's worn armor takes the hit first (on a copy: nothing really breaks).
   const worn = JSON.parse(JSON.stringify(wornArmor(unit.character)));
@@ -281,7 +337,7 @@ export function previewDamage(unit, p) {
       ? { stability: Math.max(0, before.stability - 2), core: before.stability >= 2 ? before.core : Math.max(0, before.core - 1) }
       : { stability: 0, core: 0 };
   const armor = armorBefore.length ? { before: armorBefore, broke: hit.broke.map((pt) => ({ slot: pt.slot, index: pt.index, shape: pt.shape, threshold: pt.threshold })), through: hit.remaining } : null;
-  damageShow.play({ type: "damage", targetId: unit.id, amount, critical: p.critical, raw: p.raw, multipliers: mults, amp: p.amp ? { value: p.amp, name: "Amp", before: plain } : null, before, after, armor, preview: true });
+  damageShow.play({ type: "damage", targetId: unit.id, amount, critical, raw, multipliers, amp, before, after, armor, kind, preview: true });
 }
 
 // Explore Features fighters: a stable made-up Network ID and demo ratings

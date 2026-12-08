@@ -5965,3 +5965,12 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
   never draw it. It still needs Ghost Eyes and Null 9 too.
 - Jason: "remove the null 9 requirement": Overwrite needs the Ghostwalker Class, Ghost Eyes and 10+ Milestones (its
   balls), any Null.
+
+## 2026-12-08: Ability combos in Explore Features
+- Jason: "update the damage preview in explore features to simulate actual abilities being used ... how it would look
+  irl rather than just big numbers." The GM's Animations tab gets "Ability combos" (fight/animtab.js DAMAGE_COMBOS),
+  under the old damage presets (kept). Each plays its abilities' callouts over the fighters (MARKED ×2.5, KILL WINDOW,
+  OVERWRITE ×2.3, REDLINE!…), the attack (pistol, sniper, beam, katana, thrown grenade), then the damage show with the
+  real math (computeDamage), so the chips, the Amp and the number are what a fight would show.
+- *The 7: Mark + The Opening (105), Call Out → Kill Window (680), Black Market gunner (187,945), Cyborg haymaker
+  (219,648), Ghostwalker Overwrite (12,089), Marked grenade (1,224), The whole table (about 2.3 billion).
