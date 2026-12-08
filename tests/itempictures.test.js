@@ -19,12 +19,13 @@ test("every listed picture is a file and a Cart Mart item", () => {
 test("a picture shows as an image; a missing one keeps the drawing", () => {
   const glock = CATALOG.find((i) => i.art === "my-first-glock");
   // Every Cart Mart item has a picture now (Jason supplied the Hushpuppy and
-  // the Brass Knuckles, 2026-12-01); a made-up item without one keeps a drawing.
+  // the Brass Knuckles, 2026-12-01); a made-up item without one keeps a drawing,
   for (const id of ["hushpuppy", "brass-knuckles"]) assert.ok(ITEM_PICTURES.has(id) && fs.existsSync(new URL(`../public/assets/items/${id}.png`, import.meta.url)), id);
   assert.ok(CATALOG.filter((i) => !i.blackMarket).every((i) => ITEM_PICTURES.has(i.art)), "every item has a picture");
   assert.match(itemArt(glock, "Grey"), /<img class="cm-art cm-art-img" src="assets\/items\/my-first-glock\.png"/);
   const knife = CATALOG.find((i) => i.art === "standard-issue-knife");
-  assert.doesNotMatch(itemArt({ ...knife, art: "not-drawn-yet" }), /<img/);
+  // ...and one with no picture or drawing gets the generic item picture (GPT, 2026-12-08).
+  assert.match(itemArt({ ...knife, art: "not-drawn-yet" }), /generic-item.png/);
 });
 
 test("every gun offers the same 13 colours; its own first colour stays the default", async () => {

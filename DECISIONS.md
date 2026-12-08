@@ -6092,3 +6092,16 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
 - Fixed (it shipped in 26a7dc1): a hit whose dice total was already in "e" range scheduled the catch-fire sound a
   moment in the past; Web Audio threw and the damage show never played. Sounds are now never scheduled before "now",
   and a sound error can no longer stop the show.
+
+## GPT's art, first batch wired in (2026-12-08)
+- Jason: "you can start to add them to the app early if you think it'll be fine." Codex saves the pictures in
+  `03 Other Resources/Image Assets/GPT Generated Images 1282026/` (left untouched; copies go into public/assets).
+- In now: all 150 Ability icons (every Class and Ghost Eyes Ability as `ds-tiny-guns.png` for `ds:tiny-guns`, the 21
+  mini Abilities, and 16-bit versions of guard-up, counterattack, rarity-detector and one-free-reroll), tinted as before;
+  the Cart Mart category, armor-slot and delivery-drone icons (assets/cartmart/; Home and Cart tabs keep their emoji, no
+  art for them); the generic item picture (GM-given and custom items); the app icon (browser tab and phone home screen);
+  the first 5 character-creation pictures. *Cart Mart's category-tile corner icons are 30 px so they read.
+- Held back: the Network ID pictures (portraits with faces, where the game draws Draco Prime and Ghost Eyes on top of
+  flat silhouettes) and the fight-map pieces (walls and doors drawn as whole hexes, where the game draws walls as lines
+  along hex edges). Both need a decision before they go in.
+- Jason (2026-12-08): the Race pictures should match the character's Sex; Codex is making Male and Ambiguous versions.

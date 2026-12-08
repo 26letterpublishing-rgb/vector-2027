@@ -15,7 +15,7 @@ import { openPrompt } from "../ui/rollprompt.js";
 import { sound } from "../ui/sound.js";
 import { ENCOUNTER, app, combat, readRoster, writeRoster } from "../main.js";
 
-const iconOf = (item) => (item?.blackMarket ? `<img src="${bmArtURL(item.name, 3)}" alt="">` : ITEM_PICTURES.has(item?.catalogId) ? `<img src="assets/items/${item.catalogId}.png" alt="">` : `<span>🎒</span>`);
+const iconOf = (item) => (item?.blackMarket ? `<img src="${bmArtURL(item.name, 3)}" alt="">` : ITEM_PICTURES.has(item?.catalogId) ? `<img src="assets/items/${item.catalogId}.png" alt="">` : `<span><img class="generic-item-art" src="assets/cartmart/generic-item.png" alt=""></span>`);
 
 export function openUseItemPrompt(unitId) {
   const unit = combat.unit(unitId);

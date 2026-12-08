@@ -189,18 +189,22 @@ function nav() {
   if (SAD_VIEWS.includes(app.view)) return "";
   const tab = (v, icon, label) => `<button type="button" class="${app.view === v ? "on" : ""}" data-cm="view" data-v="${v}"><span>${icon}</span>${label}</button>`;
   const orders = (app.adapter.character()?.orders || []).length;
-  return `<nav class="cm-nav">${tab("store", "🏠", "Home")}${tab("orders", '<span class="cm-heli">🚁</span>', `Orders${orders ? ` (${orders})` : ""}`)}${tab("cart", "🛒", `Cart${cartCount() ? ` (${cartCount()})` : ""}`)}</nav>`;
+  return `<nav class="cm-nav">${tab("store", "🏠", "Home")}${tab("orders", `<span class="cm-heli">${cmIcon("delivery-drone")}</span>`, `Orders${orders ? ` (${orders})` : ""}`)}${tab("cart", "🛒", `Cart${cartCount() ? ` (${cartCount()})` : ""}`)}</nav>`;
 }
 
 // Categories grow with the catalog (Jason, 2026-11-28): every item's
 // category (Armor, Apparel, …) and every body slot in use (Head, Chest, …)
 // becomes a category; an icon is looked up, with a cheerful default.
-const CATEGORY_ICONS = { Armor: "🛡️", Apparel: "👕", Weapons: "🔫", Grenades: "💣", Ammo: "📦", Electronics: "📱", Food: "🍔", Tools: "🔧", Medical: "🩹", Home: "🛋️", Toys: "🧸",
-  "Toys and Games": "🧸", Groceries: "🛒", "Home Improvement": "🔨", Books: "📚", Pets: "🐶", "Beauty & Health": "💄", Automotive: "🚗", Cybernetics: "🦾", Outdoors: "🏕️", Attachments: "🔭", Mechs: "🤖" };
+// 16-bit icons (GPT, 2026-12-08) in assets/cartmart/, named after the category ("Beauty & Health" → beauty-and-health).
+export const cmIcon = (file) => `<img class="cm-ico" src="assets/cartmart/${file}.png" alt="">`;
+const iconFile = (name) => name.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const CATEGORY_ICON_FILES = new Set(["Armor", "Apparel", "Weapons", "Grenades", "Ammo", "Electronics", "Food", "Tools", "Medical", "Home", "Toys",
+  "Toys and Games", "Groceries", "Home Improvement", "Books", "Pets", "Beauty & Health", "Automotive", "Cybernetics", "Outdoors", "Attachments", "Mechs"]);
+const categoryIcon = (name) => (CATEGORY_ICON_FILES.has(name) ? cmIcon(iconFile(name)) : "🛍️");
 // "Everything" or "Personalized" (only items with a use in the game). Remembered on this device.
 const PERSONAL_KEY = "vector.cmPersonalized";
 const personalized = () => { try { return localStorage.getItem(PERSONAL_KEY) === "1"; } catch { return false; } };
-const SLOT_ICONS = { head: "⛑️", chest: "🦺", arms: "💪", legs: "🦵" };
+const SLOT_ICONS = { head: cmIcon("slot-head"), chest: cmIcon("slot-chest"), arms: cmIcon("slot-arms"), legs: cmIcon("slot-legs") };
 // What this shop sells: everything, except weapons the campaign's lottery
 // hasn't added yet.
 function shopItems() {
@@ -210,10 +214,10 @@ function shopItems() {
 const isNew = (item) => Boolean((isLotteryItem(item) && app.adapter.stock?.()?.fresh?.has(item.id)) || (item.ammo && app.adapter.stock?.() && ammoIsNew(item, app.adapter.character?.())));
 function categories() {
   const shop = shopItems();
-  const byType = [...new Set(shop.map((i) => i.category))].map((name) => ({ key: `cat:${name}`, name, icon: CATEGORY_ICONS[name] || "🛍️", items: shop.filter((i) => i.category === name) }));
+  const byType = [...new Set(shop.map((i) => i.category))].map((name) => ({ key: `cat:${name}`, name, icon: categoryIcon(name), items: shop.filter((i) => i.category === name) }));
   const bySlot = ["head", "chest", "arms", "legs"].filter((s) => shop.some((i) => i.slot === s))
     .map((s) => ({ key: `slot:${s}`, name: SLOT_NAMES[s], icon: SLOT_ICONS[s], items: shop.filter((i) => i.slot === s) }));
-  return { all: { key: "All", name: "Everything", icon: "✨", items: shop }, byType, bySlot };
+  return { all: { key: "All", name: "Everything", icon: cmIcon("all"), items: shop }, byType, bySlot };
 }
 const inCategory = (item, key) => key === "All" || (key.startsWith("cat:") ? item.category === key.slice(4) : item.slot === key.slice(5));
 
@@ -286,7 +290,7 @@ function cartHTML() {
       <div><span>Drone delivery</span><b class="free">FREE 🎉</b></div>
       <div><span>Your Karma</span><b>${c.karma || 0}</b></div>
       ${packages.length > 1
-        ? `<div><span>Ships in</span><b>${packages.length} packages</b></div>${packages.map((p) => `<div class="cm-pkg"><span>🚁 ${p.lines.map((l) => `${escapeHtml(catalogItem(l.id).name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</span><span>${etaHTML(p.seconds)}</span></div>`).join("")}<small class="cm-pkg-note">Times are play time.</small>`
+        ? `<div><span>Ships in</span><b>${packages.length} packages</b></div>${packages.map((p) => `<div class="cm-pkg"><span>${cmIcon("delivery-drone")} ${p.lines.map((l) => `${escapeHtml(catalogItem(l.id).name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</span><span>${etaHTML(p.seconds)}</span></div>`).join("")}<small class="cm-pkg-note">Times are play time.</small>`
         : `<div><span>Arrives in</span><span>${etaHTML(packages[0].seconds)} <small>of play time</small></span></div>`}
       ${app.adapter.clockRunning() ? "" : `<p class="cm-warn">The play clock is paused, so the drone waits on the launch pad until the GM resumes it.</p>`}
       ${short ? `<p class="cm-warn">You need ${total - (c.karma || 0)} more Karma.</p>` : ""}
@@ -307,7 +311,7 @@ function ordersHTML() {
   if (!orders.length) return `${primeStatusHTML()}<div class="cm-empty-cart">${droneSVG("cm-idle-drone")}<h2>No orders on the way</h2><p>Our drones are bored. Give them something to do!</p><button type="button" class="cm-buy" data-cm="view" data-v="store">Shop now</button></div>`;
   return `${primeStatusHTML()}<h2 class="cm-title">Your Orders</h2>${orders.map((o) => `<article class="cm-order">
       <div class="cm-order-head"><b>${o.prime ? `<span class="cm-prime-mini">prime</span> ` : ""}${o.lines.map((l) => `${l.color ? `${escapeHtml(l.color)} ` : ""}${escapeHtml(l.name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</b><span class="cm-order-eta" data-arrive="${o.arriveAt}" data-placed="${o.placedAt}">…</span></div>
-      <div class="cm-track"><i data-progress="${o.id}"></i><span class="cm-track-dot"></span><span class="cm-track-drone"><span class="cm-heli">🚁</span></span></div>
+      <div class="cm-track"><i data-progress="${o.id}"></i><span class="cm-track-dot"></span><span class="cm-track-drone"><span class="cm-heli">${cmIcon("delivery-drone")}</span></span></div>
       <div class="cm-steps"><span data-step="0">Ordered</span><span data-step="1">Packed with joy</span><span data-step="2">In the air</span><span data-step="3">Delivered</span></div>
     </article>`).join("")}`;
 }
@@ -320,7 +324,7 @@ function placedHTML() {
     <div class="cm-placed-sky">${droneSVG("cm-takeoff", true)}</div>
     <h2>Order placed! 🎉</h2>
     <p>Thank you for choosing happiness! Your ${names.length ? names.join(", ") : "order"} ${names.length > 1 ? "are" : "is"} being lovingly packed by a team of very cheerful robots.${many ? ` They ship in ${list.length} packages, each on its own drone.` : ""}</p>
-    ${list.map((o) => `<div class="cm-placed-eta"><span class="cm-heli">🚁</span> ${many ? `<span class="cm-pkg-items">${o.lines.map((l) => `${escapeHtml(l.name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</span> ` : ""}<b class="cm-order-eta" data-arrive="${o.arriveAt}" data-placed="${o.placedAt}">arrives in ${formatCountdown(o.arriveAt - o.placedAt)}</b></div>`).join("")}
+    ${list.map((o) => `<div class="cm-placed-eta"><span class="cm-heli">${cmIcon("delivery-drone")}</span> ${many ? `<span class="cm-pkg-items">${o.lines.map((l) => `${escapeHtml(l.name)}${l.qty > 1 ? ` ×${l.qty}` : ""}`).join(", ")}</span> ` : ""}<b class="cm-order-eta" data-arrive="${o.arriveAt}" data-placed="${o.placedAt}">arrives in ${formatCountdown(o.arriveAt - o.placedAt)}</b></div>`).join("")}
     <div class="cm-placed-btns"><button type="button" class="cm-buy" data-cm="view" data-v="orders">Track my drone</button><button type="button" class="cm-ghost" data-cm="view" data-v="store">Keep shopping</button></div>
   </div>`;
 }

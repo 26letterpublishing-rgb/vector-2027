@@ -230,7 +230,7 @@ export function equipmentHTML(c) {
   const mine = Boolean(shopper);
   const unlocked = mine && canChangeArmor();
   // Black Market items show their own green pixel picture.
-  const art = (i) => { if (i.blackMarket) return `<img class="bm-equip-art" src="${bmArtURL(i.name, 3)}" alt="">`; const cat = i.catalogId && catalogItem(i.catalogId); return cat ? cartMartArt(cat, i.color) : "<span>📦</span>"; };
+  const art = (i) => { if (i.blackMarket) return `<img class="bm-equip-art" src="${bmArtURL(i.name, 3)}" alt="">`; const cat = i.catalogId && catalogItem(i.catalogId); return cat ? cartMartArt(cat, i.color) : '<span><img class="generic-item-art" src="assets/cartmart/generic-item.png" alt=""></span>'; };
   const label = (i) => `${i.color && catalogItem(i.catalogId)?.colors?.length > 1 ? `${escapeHtml(i.color)} ` : ""}${escapeHtml(i.name)}`;
   const worn = wornItems(view);
   const wornUids = new Set(Object.values(worn).map((i) => i.uid));

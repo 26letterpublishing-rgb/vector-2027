@@ -681,11 +681,11 @@ function grenadeArt({ body, dark, shape = "egg", band = null, label = "", grid =
 
 // The picture for a catalog item in a colour (defaults to its first colour).
 export function itemArt(item, colorName) {
-  if (!item) return `<div class="cm-art cm-art-box">📦</div>`;
+  if (!item) return `<div class="cm-art cm-art-box"><img class="generic-item-art" src="assets/cartmart/generic-item.png" alt=""></div>`;
   if (hasPicture(item)) return pictureHTML(item, colorName);
   const color = colorName || item.colors?.[0];
   // Everyday items: an emoji picture for now (Jason plans real art later).
   if (item.emoji && !DRAW[item.art]) return `<div class="cm-art cm-art-emoji" aria-hidden="true">${item.emoji}</div>`;
   const draw = DRAW[item.art] || (/hat$/.test(item.id) ? DRAW.cap : null);
-  return draw ? draw(paint(color || "Grey")) : `<div class="cm-art cm-art-box">📦</div>`;
+  return draw ? draw(paint(color || "Grey")) : `<div class="cm-art cm-art-box"><img class="generic-item-art" src="assets/cartmart/generic-item.png" alt=""></div>`;
 }
