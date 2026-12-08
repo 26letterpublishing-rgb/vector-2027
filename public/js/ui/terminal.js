@@ -121,28 +121,39 @@ export function startAmbience() {
 }
 
 // ----------------------------------------------------------- background ---
-let bgOn = false;
+let bgOn = false, glyphBox = null, glitchRate = 1, staticBoost = 1;
+// The title song easter egg (ui/titlesong.js) changes how many glitch glyphs appear (1 = normal, 2 = twice as many)
+// and how strong the static is, and drops glyphs of its own.
+export function setGlitchRate(r) { glitchRate = Math.max(0.1, r); }
+export function setStaticBoost(b) { staticBoost = Math.max(0, b); }
+// One glitch glyph at a random spot. hot: a little brighter than the rest. big: a larger one (the 1:20 burst).
+export function spawnGlitch({ hot = false, big = false, life = 400 } = {}) {
+  if (!glyphBox || !document.body.classList.contains("term") || document.hidden) return;
+  const s = document.createElement("span");
+  s.textContent = gib();
+  if (hot) s.className = "hot";
+  s.style.left = `${rand(2, 96)}vw`; s.style.top = `${rand(2, 94)}vh`; s.style.fontSize = `${big ? rand(22, 60) : rand(10, 23)}px`;
+  glyphBox.append(s);
+  setTimeout(() => s.remove(), life);
+}
 export function startBackground() {
   if (bgOn) return;
   bgOn = true;
   const cv = document.createElement("canvas"); cv.className = "term-static"; cv.width = 160; cv.height = 100; cv.setAttribute("aria-hidden", "true");
   const glyphs = document.createElement("div"); glyphs.className = "term-glyphs"; glyphs.setAttribute("aria-hidden", "true");
   document.body.prepend(cv, glyphs);
+  glyphBox = glyphs;
   const g = cv.getContext("2d"), img = g.createImageData(160, 100);
   setInterval(() => {
     if (!document.body.classList.contains("term")) return;
     for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255; img.data[i] = v * 0.3; img.data[i + 1] = v * 0.45; img.data[i + 2] = v * 0.32; img.data[i + 3] = 255; }
     g.putImageData(img, 0, 0);
+    cv.style.opacity = staticBoost === 1 ? "" : String(0.018 * staticBoost);
   }, 80);
   const stray = () => {
-    if (document.body.classList.contains("term") && !document.hidden) {
-      const s = document.createElement("span");
-      s.textContent = gib();
-      s.style.left = `${rand(2, 96)}vw`; s.style.top = `${rand(2, 94)}vh`; s.style.fontSize = `${rand(10, 23)}px`;
-      glyphs.append(s);
-      setTimeout(() => s.remove(), 400);
-    }
-    setTimeout(stray, Math.min(3000, -Math.log(1 - Math.random()) * 1000)); // about once a second, at random
+    spawnGlitch();
+    // About once a second, at random (more often while the title song turns the glitches up)
+    setTimeout(stray, Math.min(3000, -Math.log(1 - Math.random()) * 1000) / glitchRate);
   };
   stray();
 }
@@ -270,15 +281,17 @@ const LETTERS = {
 const WORD = [..."VECTOR"];
 const W = WORD.reduce((n, L) => n + LETTERS[L][0].length, 0) + WORD.length - 1, H = 5;
 // onDone: called once every cell has locked in (the title song easter egg counts from there).
-export function logoCanvas(onDone = null) {
+// opts.late: when the slowest tenth of the cells lock in (ms; default 5-14 s). The title song preview uses a
+// quicker logo (Jason: "Have the logo appear 8 seconds sooner").
+export function logoCanvas(onDone = null, { late } = {}) {
   const cv = document.createElement("canvas"); cv.className = "term-logo"; cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "Vector");
   const dpr = Math.min(2, window.devicePixelRatio || 1), px = Math.min(window.innerWidth * 0.84, 500);
   cv.width = Math.round(px * dpr); cv.height = Math.round((px * H) / W * dpr);
   cv.style.height = `${(px * H) / W}px`;
-  buildLogo(cv, onDone);
+  buildLogo(cv, onDone, late);
   return cv;
 }
-function buildLogo(cv, onDone) {
+function buildLogo(cv, onDone, late) {
   const cells = [];
   let x0 = 0;
   WORD.forEach((L) => {
@@ -286,7 +299,7 @@ function buildLogo(cv, onDone) {
     LETTERS[L].forEach((row, y) => [...row].forEach((ch, x) => cells.push(logoCell(x0 + x, y, ch !== ".", start))));
     x0 += LETTERS[L][0].length + 1;
   });
-  formCells(cv, W, cells, { done: onDone });
+  formCells(cv, W, cells, { done: onDone, ...(late ? { late } : {}) });
 }
 const logoCell = (x, y, on, start, fin = "#") => {
   const tGib = start + rand(0, 350);
@@ -334,6 +347,36 @@ function formCells(cv, cols, cells, { pal = LOGO_PAL, late = [5000, 14000], done
     else onDone?.();
   };
   requestAnimationFrame(frame);
+  // Once formed, the logo can be made "visually messy" (the title song's red, Jason 2026-12-07: "have the title
+  // Vector slightly glitch, similar to how it was formed. Nothing too drastic"): level 0-1 is the share of its cells
+  // that flicker back to gibberish or angled shapes for a moment. 0 draws it clean again.
+  let messy = 0, messyRaf = 0, lastMess = 0;
+  const messFrame = (now) => {
+    if (!cv.isConnected) return;
+    if (now - lastMess > 90) {
+      lastMess = now;
+      glyphs = glyphs.map((c) => (Math.random() < 0.5 ? gib() : c));
+      g.clearRect(0, 0, cv.width, cv.height);
+      g.font = `${cs * 0.8}px "Press Start 2P", monospace`; g.textAlign = "center"; g.textBaseline = "middle";
+      cells.forEach((c, i) => {
+        if (!c.on) {
+          if (Math.random() < messy * 0.15) { g.fillStyle = pal.off; g.fillText(glyphs[i], c.x * cs + cs / 2, c.y * cs + cs / 2); }
+          return;
+        }
+        const r = Math.random();
+        if (r < messy * 0.5) { g.fillStyle = pal.gib; g.fillText(glyphs[i], c.x * cs + cs / 2, c.y * cs + cs / 2); }
+        else if (r < messy) shape("#/\\LJ"[Math.floor(Math.random() * 5)], c.x, c.y, pal.ang);
+        else shape(c.fin, c.x, c.y, pal.solid);
+      });
+    }
+    if (messy > 0) messyRaf = requestAnimationFrame(messFrame);
+  };
+  cv.messy = (level) => {
+    const was = messy;
+    messy = Math.max(0, Math.min(1, level));
+    if (messy > 0 && !was) messyRaf = requestAnimationFrame(messFrame);
+    if (!messy && was) { cancelAnimationFrame(messyRaf); lastMess = 0; messFrame(performance.now()); }
+  };
 }
 
 // ------------------------------------------- the 26 Letter Publishing mark ---
@@ -348,6 +391,14 @@ const SIG_MARK = ["\\....................../", "#\\..................../#", "##.
   "###J.................###", "##J..................L##", "#J....................L#", "J......................L"];
 const SIG_PAL = { off: "#0f4527", gib: "#1f7442", ang: "#2a9152", solid: "#33a861" };
 let sig = null, sigFormed = false;
+// After the title song easter egg, "ZOMBIEMOUSE" stays red (Jason, 2026-12-07: "Keep the name zombiemouse in red.
+// Don't have it fade back to green at the end"). *For the rest of this browser tab's session.
+let zombieRed = (() => { try { return sessionStorage.getItem("vector.zombiemouseRed") === "1"; } catch { return false; } })();
+export function redZombiemouse() {
+  zombieRed = true;
+  try { sessionStorage.setItem("vector.zombiemouseRed", "1"); } catch { /* private mode */ }
+  sig?.classList.add("zm-red");
+}
 // The corner piece (built once, hidden until the menu shows it): the mark's canvas and the name below
 function signature() {
   if (sig) return sig;
@@ -360,14 +411,16 @@ function signature() {
     const d = document.createElement("div"); d.className = cls; d.setAttribute("aria-hidden", "true");
     // A space is a no-break space with a little extra room, so "LETTER PUBLISHING" never runs together (Jason).
     // "\n" starts a new line.
+    let after = false; // the second line: "ZOMBIEMOUSE" (class zm)
     for (const c of text) {
-      if (c === "\n") { d.append(document.createElement("br")); continue; }
-      const s = document.createElement("span"); s.className = c === " " ? "ch sp" : "ch"; s.textContent = c === " " ? " " : c; d.append(s);
+      if (c === "\n") { d.append(document.createElement("br")); after = true; continue; }
+      const s = document.createElement("span"); s.className = (c === " " ? "ch sp" : "ch") + (after ? " zm" : ""); s.textContent = c === " " ? " " : c; d.append(s);
     }
     return d;
   };
   // "A GAME BY ZOMBIEMOUSE" above the mark (Jason, 2026-12-02)
   sig.append(line("term-sig-by", "A GAME BY\nZOMBIEMOUSE"), cv, line("term-sig-name", "LETTERPUBLISHING"));
+  if (zombieRed) sig.classList.add("zm-red");
   document.body.append(sig);
   return sig;
 }

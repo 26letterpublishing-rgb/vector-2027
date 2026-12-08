@@ -21,7 +21,17 @@ const FIELDS = [
   ["songNudge", "Nudge the song start (ms, − = earlier)", (v) => +v / 1000, (v) => Math.round(v * 1000)],
   ["fadeIn", "Song fade-in (s)", (v) => +v, (v) => v],
   ["redFadeAt", "Start fading to red at (song time)", secs, mmss],
-  ["brightRedAt", "Bright red at (song time)", secs, mmss],
+  ["brightRedAt", "Bright red + craziness at (song time)", secs, mmss],
+  ["blipRounds", "Blips play the chorus (times round)", (v) => +v, (v) => v],
+  ["slowDown", "Last round slows by (0.6 = 60%)", (v) => +v, (v) => v],
+  ["glitchUpAt", "Glitches start doubling at", secs, mmss],
+  ["glitchUpTo", "…doubled by", secs, mmss],
+  ["glitchDipAt", "Glitches start back to normal at", secs, mmss],
+  ["glitchDipLow", "…normal by", secs, mmss],
+  ["glitchDipBack", "…doubled again by", secs, mmss],
+  ["glitchDownAt", "Glitches back to normal from", secs, mmss],
+  ["glitchDownTo", "…normal by", secs, mmss],
+  ["greenAt", "Back to green from (song time)", secs, mmss],
 ];
 function loadTiming() { try { return { ...TIMING, ...JSON.parse(localStorage.getItem(STORE)) }; } catch { return { ...TIMING }; } }
 function drawFields() {
@@ -69,14 +79,14 @@ function begin() {
         if (s === "locked") stageEl.textContent = n ? `Locked in: ${n} time${n > 1 ? "s" : ""} round done (the song comes in on bar ${T.songBar} of round ${T.songRound})` : "Locked in: the chorus in tempo";
         if (s === "song") {
           const t = n ?? 0;
-          const what = t < T.fadeIn ? `fading in (${Math.round((t / T.fadeIn) * 100)}%)` : t < T.redFadeAt ? `red fade at ${mmss(T.redFadeAt)}` : t < T.brightRedAt ? `fading to red… bright red at ${mmss(T.brightRedAt)}` : "bright red";
+          const what = t < T.fadeIn ? `fading in (${Math.round((t / T.fadeIn) * 100)}%)` : t < T.redFadeAt ? `red fade at ${mmss(T.redFadeAt)}` : t < T.brightRedAt ? `fading to red… bright red at ${mmss(T.brightRedAt)}` : t < T.greenAt ? "bright red" : "fading back to green";
           stageEl.textContent = `Song ${mmss(Math.floor(t))} · ${what}`;
         }
         if (s === "done") stageEl.textContent = "The song has ended: green and the normal alerts are back";
         if (s === "stopped" && was === "done") stageEl.dataset.stage = "done";
       },
     });
-  });
+  }, { late: T.logoLate });
   slot.replaceWith(cv);
 }
 
@@ -91,6 +101,8 @@ $("[data-skip]").addEventListener("click", () => { clearInterval(countdown); ski
 $("[data-restart]").addEventListener("click", begin);
 $("[data-tosong]").addEventListener("click", () => { clearInterval(countdown); skipToTitleSong(); });
 $("[data-tored]").addEventListener("click", () => { clearInterval(countdown); jumpTitleSong(Math.max(0, loadTiming().redFadeAt - 6)); });
+// Jump to any moment of the song (m:ss), at full volume, with no blips
+$("[data-jump]").addEventListener("click", () => { clearInterval(countdown); const t = secs($("[data-jumpto]").value); if (Number.isFinite(t)) jumpTitleSong(Math.max(0, t)); });
 $("[data-reset]").addEventListener("click", () => { localStorage.removeItem(STORE); drawFields(); });
 // Tuck the panel into the corner so the 26 Letter Publishing mark (centred near the bottom) can be seen.
 $("[data-hide]").addEventListener("click", (e) => {

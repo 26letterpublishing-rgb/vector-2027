@@ -5799,3 +5799,32 @@ the actual song to start playing in the middle of the 4th set."
   "red is reserved for game-wide pauses": this is his easter egg.
 - *When the song ends (or the title screen goes away) the green comes back over 1.5 s and the normal alerts return.
 - Every timing is in TIMING in ui/titlesong.js; the preview has boxes to try changes, plus "Jump to just before the red".
+
+## 2026-12-07: Easter egg title song, part 4: glitches, a 5th round, the 1:20 craziness, the way back (preview only)
+Jason's notes, in his words, and what they became:
+- "Have the logo appear 8 seconds sooner." The VECTOR logo's slowest cells now lock in by 6 s (they took up to
+  14 s). *Preview only so far (logoCanvas's new `late` option); the real menu gets it when this is built in.
+- "Each time there's a note you created, have one of the background random glitch characters appear in a random
+  location. Have them just a tiny bit brighter than the rest." Every chorus blip, and every morphing alert after
+  the first, drops one glitch glyph (class `hot`: #3fc173 instead of #2b9958).
+- "Have the notes you created play one more time (a 5th time) but have them get a bit slower near the end as they
+  finish." The blips play 5 times round in all; the last round's eighths stretch more and more (squared), *up to
+  60% longer by its last note.
+- "Around 1 minute, have more background glitches start to appear (slowly double them)." *1:00 to 1:20: once to
+  twice as many.
+- "At the 1:20 mark I want it to really go crazy. Have everything briefly flash red. Add some of your own effects."
+  The whole screen flashes solid red and fades into the pulsing red over 0.6 s. *Mine: the page shakes (1.4 s),
+  70 big glitch glyphs burst over most of a second, the static flares to 10x and settles over 2.5 s, the logo
+  tears sideways a few times; afterwards the hardest bass hits give a small shake and three big glyphs.
+- Jason: "As the screen is red, have the title Vector slightly glitch, similar to how it was formed. Nothing too
+  drastic, just visually messy." *A few of its cells flicker to gibberish or angled shapes: up to 4% during the
+  fade to red, 6-14% (with the bass) in bright red, clean again by the end.
+- "At 2:40, have the glitches start to go back to normal, slowly, but then go back to doubled within about 30
+  seconds." *2:40 to 2:55 down to normal, 2:55 to 3:10 back to doubled.
+- "At 3:43 they start to fade back to normal again." *Normal by 3:53.
+- "At 3:49 the screen starts to fade back to green slowly and 1 second after the song is over it's back to the
+  normal title screen. Do not loop this." The song is 3:59; the green is complete, and the normal alerts are back,
+  1 s after it ends. It doesn't play again.
+- "Keep the name zombiemouse in red. Don't have it fade back to green at the end." From 3:49 ZOMBIEMOUSE is red
+  (#ff3b3b) and stays red, *for the rest of that browser tab's session.
+- Every timing is in TIMING (ui/titlesong.js) and has a box in the preview, which also has "Jump to" any song time.

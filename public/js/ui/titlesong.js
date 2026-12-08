@@ -14,11 +14,22 @@
 //    red, and then at 1:20 there's a sharp shift in the color to be a bright red. If possible I'd like the red to
 //    pulsate with the sound of the music." (Jason's own exception to "red is for game-wide pauses".) The whole page
 //    is recoloured with a CSS filter on <html>; the pulse follows the song's bass.
-// When the song ends, or the title screen goes away, it all stops: the song fades out, the green comes back and the
-// normal alerts return. It doesn't start again until the title screen is reached again.
+// 6. Jason's next round of notes (2026-12-07):
+//    - "Each time there's a note you created, have one of the background random glitch characters appear in a random
+//      location. Have them just a tiny bit brighter than the rest." (every chorus blip and morphing alert after the first)
+//    - "Have the notes you created play one more time (a 5th time) but have them get a bit slower near the end."
+//    - Glitches: "Around 1 minute ... slowly double them"; "At 2:40 ... start to go back to normal, slowly, but then
+//      go back to doubled within about 30 seconds"; "At 3:43 they start to fade back to normal again."
+//    - "At the 1:20 mark I want it to really go crazy. Have everything briefly flash red. Add some of your own
+//      effects." *Mine: the screen shakes, a burst of big glitch glyphs, the static flares up, the logo tears
+//      sideways; after that, the hardest bass hits give a small shake and a few big glyphs.
+//    - "At 3:49 the screen starts to fade back to green slowly and 1 second after the song is over it's back to the
+//      normal title screen. Do not loop this." ZOMBIEMOUSE stays red ("Don't have it fade back to green").
+// If the title screen goes away it all stops at once: the song fades out, the green comes back and the normal
+// alerts return. It doesn't start again until the title screen is reached again.
 // "The timing is critical so I may have multiple fine adjustments": every timing is in TIMING below.
 import { sound } from "./sound.js";
-import { muteAlerts, ALERTS } from "./terminal.js";
+import { muteAlerts, ALERTS, spawnGlitch, setGlitchRate, setStaticBoost, redZombiemouse } from "./terminal.js";
 
 const BPM = 144;
 const EIGHTH = 60 / BPM / 2;
@@ -47,12 +58,36 @@ export const TIMING = {
   songFrom: 0, // where in the song file to start
   fadeIn: 15, // the song's fade up to full volume
   redFadeAt: 71, // song time (1:11): the green starts fading toward red
-  brightRedAt: 80, // song time (1:20): sharp shift to bright, pulsing red
+  brightRedAt: 80, // song time (1:20): sharp shift to bright, pulsing red, and the craziness
+  blipRounds: 5, // the blips play the chorus this many times round in all...
+  slowDown: 0.6, // ...and the last time round slows down toward the end (its last note is 60% slower)
+  glitchUpAt: 60, // song time (1:00): the background glitches start doubling...
+  glitchUpTo: 80, // ...and are doubled by 1:20
+  glitchDipAt: 160, // 2:40: they start back toward normal...
+  glitchDipLow: 175, // ...reach it...
+  glitchDipBack: 190, // ...and are doubled again by 3:10
+  glitchDownAt: 223, // 3:43: back toward normal...
+  glitchDownTo: 233, // ...reached by 3:53
+  greenAt: 229, // 3:49: the red starts fading back to green (all green 1 s after the song ends)
+  logoLate: [3000, 6000], // ms: the VECTOR logo's last cells lock in by 6 s (was 14 s: "8 seconds sooner")
 };
+// How many glitch glyphs, at a moment of the song (1 = normal)
+export function glitchRateAt(t, T = TIMING) {
+  const ramp = (a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
+  if (t < T.glitchUpAt) return 1;
+  if (t < T.glitchDipAt) return 1 + ramp(T.glitchUpAt, T.glitchUpTo);
+  if (t < T.glitchDipLow) return 2 - ramp(T.glitchDipAt, T.glitchDipLow);
+  if (t < T.glitchDownAt) return 1 + ramp(T.glitchDipLow, T.glitchDipBack);
+  return 2 - ramp(T.glitchDownAt, T.glitchDownTo);
+}
 const ROUND_BARS = 4;
 
 const ready = () => sound.ready() && sound.master;
 const lerp = (a, b, p) => a + (b - a) * p;
+// A brighter glitch glyph when a note starts (t: audio time)
+function glitchAt(t) {
+  setTimeout(() => { if (state) spawnGlitch({ hot: true }); }, Math.max(0, (t - sound.ctx.currentTime) * 1000));
+}
 // One blip in the alerts' square voice, held for dur
 function blip(t, f, dur, peak) {
   const ctx = sound.ctx, o = ctx.createOscillator(), g = ctx.createGain();
@@ -61,12 +96,14 @@ function blip(t, f, dur, peak) {
   g.gain.setValueAtTime(peak, t + dur * 0.6); g.gain.linearRampToValueAtTime(0, t + dur);
   o.connect(g).connect(sound.master); o.start(t); o.stop(t + dur + 0.02);
 }
-// A bar of the chorus in tempo from time t
-function playBar(t, bar) {
+// A bar of the chorus in tempo from time t. slow(pos): how much longer an eighth is at that point of the time
+// round (pos in eighths from the round's start; 1 = in tempo).
+function playBar(t, bar, { start = 0, slow = () => 1 } = {}) {
+  let pos = start;
   for (const [midi, len] of bar) {
-    const span = len * EIGHTH;
-    if (midi != null) blip(t, hz(midi), span - 0.03, 0.04);
-    t += span;
+    const span = len * EIGHTH * slow(pos);
+    if (midi != null) { blip(t, hz(midi), span - 0.03, 0.04); glitchAt(t); }
+    t += span; pos += len;
   }
   return t;
 }
@@ -131,9 +168,46 @@ function setMix(mix, boost = 1, glow = 0) {
   filterEl().setAttribute("values", m.map((v) => v.toFixed(3)).join(" "));
   document.documentElement.style.filter = "url(#title-song-red)";
 }
-function paint(fade, bright, pulse) {
-  if (!bright) setMix(fade, 0.75);
-  else setMix(1, 0.6 + 0.8 * pulse, 0.1 * pulse * pulse);
+
+// ------------------------------------------------------------- effects ----
+// A shake of the whole page: px wide, fading out over ms.
+function shake(me, px, ms) {
+  const body = document.body, t0 = performance.now();
+  cancelAnimationFrame(me.shakeRaf);
+  const step = () => {
+    const p = (performance.now() - t0) / ms;
+    if (p >= 1 || state !== me) { body.style.transform = ""; return; }
+    const a = px * (1 - p);
+    body.style.transform = `translate(${(Math.random() * 2 - 1) * a}px, ${(Math.random() * 2 - 1) * a}px)`;
+    me.shakeRaf = requestAnimationFrame(step);
+  };
+  step();
+}
+// 1:20 (Jason: "really go crazy ... Add some of your own effects")
+function goCrazy(me) {
+  shake(me, 16, 1400);
+  // A burst of big glyphs over most of a second
+  for (let i = 0; i < 70; i++) setTimeout(() => { if (state === me) spawnGlitch({ hot: true, big: true, life: 500 }); }, Math.random() * 900);
+  // The static flares up, then settles over 2.5 s
+  const t0 = performance.now();
+  const flare = () => {
+    const p = (performance.now() - t0) / 2500;
+    if (state !== me) return;
+    setStaticBoost(p >= 1 ? 1 : 1 + 9 * Math.pow(1 - p, 2));
+    if (p < 1) requestAnimationFrame(flare);
+  };
+  flare();
+  // The logo tears sideways a few times
+  const logo = document.querySelector(".term-logo");
+  if (logo) {
+    let n = 0;
+    const tear = () => {
+      if (state !== me || n++ >= 6) { logo.style.transform = ""; return; }
+      logo.style.transform = `translateX(${(Math.random() * 2 - 1) * 24}px) skewX(${(Math.random() * 2 - 1) * 18}deg)`;
+      setTimeout(tear, 70 + Math.random() * 90);
+    };
+    tear();
+  }
 }
 // Back to green over 1.5 s
 function unpaint() {
@@ -171,7 +245,7 @@ export function startTitleSong(isTitle, { timing = {}, onStage = () => {} } = {}
       const p = k / MORPH_ALERTS;
       const alert = ALERTS[Math.floor(Math.random() * ALERTS.length)];
       const t0 = sound.ctx.currentTime + 0.02;
-      for (const [dt, f, d, peak] of morphNotes(p, alert, PIECES[k % PIECES.length])) blip(t0 + dt, f, d, peak);
+      for (const [dt, f, d, peak] of morphNotes(p, alert, PIECES[k % PIECES.length])) { blip(t0 + dt, f, d, peak); if (k > 0) glitchAt(t0 + dt); }
       k += 1;
       set("morph", k);
       // The gaps shrink from the alerts' usual 5–12 s to a couple of seconds.
@@ -180,7 +254,7 @@ export function startTitleSong(isTitle, { timing = {}, onStage = () => {} } = {}
     }
     lockIn();
   };
-  // The song comes in on this bar of the blips (counting from 0); the blips stop at the end of that time round.
+  // The song comes in on this bar of the blips (counting from 0); the blips go on to the end of time round 5.
   const songBar = (T.songRound - 1) * ROUND_BARS + (T.songBar - 1);
   const lockIn = (fromRound = 0) => {
     set("locked", fromRound);
@@ -192,9 +266,13 @@ export function startTitleSong(isTitle, { timing = {}, onStage = () => {} } = {}
       while (t < sound.ctx.currentTime + 1.2 && bar < endBar) {
         if (songAt == null && bar % ROUND_BARS === songBar % ROUND_BARS && bar >= songBar && songBuf) {
           songAt = t; startSong(t + T.songNudge);
-          endBar = (Math.floor(bar / ROUND_BARS) + 1) * ROUND_BARS; // the blips finish this time round
+          endBar = (Math.floor(bar / ROUND_BARS) + 1 + Math.max(0, T.blipRounds - T.songRound)) * ROUND_BARS;
         }
-        t = playBar(t, HOOK[bar % ROUND_BARS]); bar += 1;
+        // The last time round slows down toward its end: the eighths stretch more and more (squared), up to
+        // slowDown longer by the last note (eighth 19 of the round).
+        const last = bar >= endBar - ROUND_BARS;
+        const slow = last ? (pos) => 1 + T.slowDown * Math.pow(Math.min(1, pos / 19), 2) : undefined;
+        t = playBar(t, HOOK[bar % ROUND_BARS], { start: (bar % ROUND_BARS) * 8, slow }); bar += 1;
         if (bar % ROUND_BARS === 0) { const round = bar / ROUND_BARS; later(() => { if (me.stage === "locked") set("locked", round); }, Math.max(0, (t - sound.ctx.currentTime) * 1000)); }
       }
     };
@@ -213,18 +291,21 @@ export function startTitleSong(isTitle, { timing = {}, onStage = () => {} } = {}
     if (gainNow != null || into >= T.fadeIn) g.gain.setValueAtTime(1, t);
     else { g.gain.setValueAtTime(into / T.fadeIn, t); g.gain.linearRampToValueAtTime(1, t + (T.fadeIn - into)); }
     src.start(t, from);
-    src.onended = () => { if (state === me && me.src === src) { set("done"); stopTitleSong(); } };
+    // When the song ends the colour still has a second to go: the frame loop finishes it (1 s after the end).
+    src.onended = () => {};
     me.src = src; me.gain = g; me.songStart = t - from;
     // The colour follows the song's own clock.
     const bins = new Uint8Array(an.frequencyBinCount), hzPerBin = ctx.sampleRate / an.fftSize;
     const lo = Math.max(1, Math.floor(40 / hzPerBin)), hi = Math.ceil(160 / hzPerBin);
     let level = 0, peak = 0.2, shown = 0, lastInfo = -1;
+    me.crazy = now0() >= T.brightRedAt + 2; // jumping in after 1:20 skips the craziness
+    function now0() { return from; }
     const frame = () => {
       if (state !== me) return;
       const now = ctx.currentTime - me.songStart;
       if (now >= from - 0.05 && me.stage !== "song") set("song", Math.max(0, now));
       if (me.stage === "song" && Math.floor(now) !== lastInfo) { lastInfo = Math.floor(now); onStage("song", Math.max(0, now)); }
-      let pulse = 0;
+      let pulse = 0, hit = 0;
       if (now >= T.brightRedAt) {
         // Bass hits: the bass now against its own recent average (so a held bass note settles back down); each hit
         // flashes up at once and fades over about a third of a second.
@@ -233,13 +314,36 @@ export function startTitleSong(isTitle, { timing = {}, onStage = () => {} } = {}
         const v = s / ((hi - lo + 1) * 255);
         level = v > level ? level + (v - level) * 0.7 : level + (v - level) * 0.3;
         peak = peak + (level - peak) * 0.03; // the recent average
-        const hit = Math.max(0, Math.min(1, (level - peak * 1.05) / (peak * 0.35 + 0.01)));
+        hit = Math.max(0, Math.min(1, (level - peak * 1.05) / (peak * 0.35 + 0.01)));
         shown = Math.max(hit, shown * 0.88);
         pulse = shown;
       }
-      if (now < T.redFadeAt) paint(0, false, 0);
-      else if (now < T.brightRedAt) paint(Math.min(1, (now - T.redFadeAt) / (T.brightRedAt - T.redFadeAt)), false, 0);
-      else paint(1, true, pulse);
+      setGlitchRate(glitchRateAt(now, T));
+      // 1:20: the craziness (once)
+      if (now >= T.brightRedAt && !me.crazy && now < T.brightRedAt + 2) { me.crazy = true; goCrazy(me); }
+      // Afterwards the hardest hits give a small shake and a few big glyphs (not during the fade back).
+      if (me.crazy && now < T.greenAt && hit > 0.85 && performance.now() - (me.lastKick || 0) > 250) {
+        me.lastKick = performance.now();
+        shake(me, 4, 140);
+        for (let i = 0; i < 3; i++) spawnGlitch({ hot: true, big: true, life: 300 });
+      }
+      // VECTOR goes "visually messy" while the screen is red (Jason): a few cells flicker the way it formed.
+      // *Up to 4% of its cells during the fade to red, 6-14% (with the bass) in bright red, back to clean with the green.
+      const mess = now < T.redFadeAt ? 0 : now < T.brightRedAt ? 0.04 * (now - T.redFadeAt) / (T.brightRedAt - T.redFadeAt)
+        : now < T.greenAt ? 0.06 + 0.08 * pulse : 0.06 * Math.max(0, 1 - (now - T.greenAt) / Math.max(1, songBuf.duration + 1 - T.greenAt));
+      document.querySelector(".term-logo")?.messy?.(mess);
+      const flash = me.crazy ? Math.max(0, 1 - (now - T.brightRedAt) / 0.6) : 0; // "everything briefly flash red"
+      const end = songBuf.duration - from + now; // (the song's length, in song time)
+      if (now < T.redFadeAt) setMix(0);
+      else if (now < T.brightRedAt) setMix(Math.min(1, (now - T.redFadeAt) / (T.brightRedAt - T.redFadeAt)), 0.75);
+      else if (now < T.greenAt) setMix(1, 0.6 + 0.8 * pulse, 0.1 * pulse * pulse + Math.pow(flash, 1.5));
+      else {
+        // 3:49: back to green, slowly; all green 1 s after the song ends. ZOMBIEMOUSE stays red.
+        if (!me.zombie) { me.zombie = true; redZombiemouse(); }
+        const g = Math.min(1, (now - T.greenAt) / Math.max(1, songBuf.duration + 1 - T.greenAt));
+        setMix(1 - g, lerp(0.6 + 0.8 * pulse, 1, g), 0.1 * pulse * pulse * (1 - g));
+        if (now >= songBuf.duration + 1) { set("done"); stopTitleSong(); return; }
+      }
       me.raf = requestAnimationFrame(frame);
     };
     me.raf = requestAnimationFrame(frame);
@@ -282,6 +386,10 @@ export function stopTitleSong() {
     try { s.src.stop(t + 0.85); } catch { /* already stopped */ }
   }
   unpaint();
+  cancelAnimationFrame(s.shakeRaf);
+  document.body.style.transform = "";
+  const logo = document.querySelector(".term-logo"); if (logo) { logo.style.transform = ""; logo.messy?.(0); }
+  setGlitchRate(1); setStaticBoost(1);
   muteAlerts(false);
   s.onStage?.("stopped");
 }

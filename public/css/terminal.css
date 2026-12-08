@@ -11,6 +11,10 @@ body.term .menu-backdrop { display: none; }
 .term-glyphs { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; display: none; }
 body.term .term-static, body.term .term-glyphs { display: block; }
 .term-glyphs span { position: absolute; color: #2b9958; text-shadow: 0 0 8px rgba(74, 222, 128, .35); animation: termGlyph .33s ease-out both; font-family: "Press Start 2P", monospace; }
+/* The title song's glyphs, one per note: a little brighter than the rest (Jason, 2026-12-07) */
+.term-glyphs span.hot { color: #3fc173; text-shadow: 0 0 10px rgba(74, 222, 128, .5); }
+/* ZOMBIEMOUSE after the title song: red, and it stays red (Jason, 2026-12-07) */
+.term-sig.zm-red .zm { color: #ff3b3b; text-shadow: 0 0 6px rgba(255, 59, 59, .45); }
 @keyframes termGlyph { 0% { opacity: 1; } 100% { opacity: 0; } }
 
 /* Typed characters: their space is held from the start, so nothing moves */
