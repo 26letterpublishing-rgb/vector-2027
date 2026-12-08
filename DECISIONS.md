@@ -5925,3 +5925,15 @@ Jason's notes, in his words, and what they became:
   own multiplier, its own "Mark" chip in the damage show and "MARK" in the fight log.
 - Trade-off Jason was told about: with Joker, Backstab and an Amp under ×1.5 (early game), the merged ×5 was a bigger
   Joker target, so that case is a little lower now; with any late-game Amp, the split is always higher (often 2–6×).
+
+## 2026-12-08: Damage is two things, multipliers and Amp (cleanup)
+Jason: "I want to make sure there are mainly two aspects to damage. multipliers, and Amp. Right now it seems there's
+too many edge cases." Approved list ("I like this"; my suggested answers, Kill Window stays off area damage):
+- Rule: damage = dice × every multiplier, and the Amp (every Amp multiplied together) boosts each multiplier above ×1.
+  Penalties (×0.5, ÷3, Detain 25%) stay penalties. Joker is one more multiplier; Core still comes off last.
+- Backstab, Lucky 6, Whip crack (3 hexes) and Detain are each their own multiplier (no merged "share" slot).
+- Black Market Arsenal is Amp ×1.5 (multiplied, like every Amp), not +0.5: ×1.3 becomes ×1.95.
+- The Attribute follows the same rule: at ×1 (rating 1) the Amp leaves it alone.
+- A burst halves every multiplier the same way (Mark, Redline, Backstab, Custom Strike too).
+- Blasts, Thunder Maul's Shockwave and Special Delivery get Redline and use up a Mark like any hit. Not Kill Window.
+- Next (Jason): color-code numbers, one color for multipliers and another for Amp; preview first.

@@ -22,11 +22,13 @@ test("arms: Amp 1 + 0.1 per Milestone, two arms 1 + 0.15; Amp scales the multipl
   assert.equal(armAmp(pc({ milestonesSeen: 10 })), 1);
   assert.equal(armAmp(pc({ milestonesSeen: 10, cybernetics: { "cyber-arm": 1 } })), 2);
   assert.equal(armAmp(pc({ milestonesSeen: 10, cybernetics: { "cyber-arm": 2 } })), 2.5);
-  const d = computeDamage({ raw: 10, strRating: 1, critical: false, targetPhase: null, amp: 2, ampName: "Cybernetic Arm" });
-  assert.equal(d.applied, 10 * d.str * 2);
+  const d = computeDamage({ raw: 10, strRating: 3, critical: false, targetPhase: null, amp: 2, ampName: "Cybernetic Arm" });
+  assert.equal(d.applied, Math.floor(10 * d.str * 2 + 1e-9));
+  // A ×1 Attribute (rating 1) is like any ×1: the Amp leaves it alone (Jason, 2026-12-08: one rule for every multiplier).
+  assert.equal(computeDamage({ raw: 10, strRating: 1, critical: false, targetPhase: null, amp: 2 }).applied, 10);
   // Amp scales the Attribute multiplier (and any other ×1-and-up one): shown as what it becomes, plus one AMPLIFIED value.
   assert.ok(damageMultipliers(d, null).some((m) => m.key === "str" && m.amped === d.str * 2));
-  assert.deepEqual(damageAmp(d), { value: 2, name: "Cybernetic Arm", before: 10 * d.str });
+  assert.deepEqual(damageAmp(d), { value: 2, name: "Cybernetic Arm", before: Math.floor(10 * d.str + 1e-9) });
 });
 
 test("Plating, Reflex Wiring, Hydraulic Legs, Synthetic Lungs and the Pain Editor", () => {

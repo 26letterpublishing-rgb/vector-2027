@@ -431,9 +431,11 @@ const halveBonus = (m) => 1 + (m - 1) / 2;
 //   show       Showstopper: the GM's ×1.0–×1.5 for a well-narrated attack, its own slam.
 //   share      Triple Rockets: each rocket deals ÷3 (×1/3), its own slam.
 //   electric   Electric damage against a Mech: ×2, its own slam.
+//   mults      any other named multipliers, each its own: [{ key, label, value }] (Backstab, Lucky 6, Whip crack,
+//              Detain). Jason, 2026-12-08: damage is two things, multipliers and Amp, with no merged slots.
 //   mark       Signal Hunter's Mark: ×2 (critical ×2.5), its own slam. Its own multiplier (Jason, 2026-12-08:
 //              "fix it"), so the Amp scales it separately from Backstab, Lucky 6, Whip crack and Detain.
-export function computeDamage({ raw, strRating, critical, targetPhase, attr = "STR", critExtra = 1, halve = false, blast = 1, boost = 0, boostName = null, momentum = 1, momentumHexes = 0, show = 1, strike = 1, strikeName = null, share = 1, shareName = null, electric = 1, phaseMult = null, stim = 1, stimName = null, mark = 1, amp = 1, ampName = null, core = 0, joker = false }) {
+export function computeDamage({ raw, strRating, critical, targetPhase, attr = "STR", critExtra = 1, halve = false, blast = 1, boost = 0, boostName = null, momentum = 1, momentumHexes = 0, show = 1, strike = 1, strikeName = null, share = 1, shareName = null, electric = 1, phaseMult = null, stim = 1, stimName = null, mark = 1, mults = [], amp = 1, ampName = null, core = 0, joker = false }) {
   // Core penalty (Jason, 2026-12-06: Core affects every dice roll, "it should even affect damage"; "It's
   // applied last"): it comes off the final damage, after every multiplier and the Amp, never below 0*.
   // Hurt Me More (Cyborg Ninja; core < 0) is the other way round (Jason: "Their damage is increased before
@@ -447,36 +449,42 @@ export function computeDamage({ raw, strRating, critical, targetPhase, attr = "S
   const run = h(momentum);
   const flair = h(show);
   // Custom Strikes: the swing's own multiplier (×0.5 to ×1.5).
-  const swing = strike;
+  // A burst halves every multiplier the same way (Jason, 2026-12-08: "too many edge cases").
+  const swing = h(strike);
+  const bl = h(blast), sh = h(share), el = h(electric), st = h(stim), mk = h(mark);
+  const named = (mults || []).filter((m) => m && m.value !== 1).map((m) => ({ ...m, value: h(m.value) }));
   const crit = h(critical ? CONFIG.criticalMultiplier : 1);
   const extra = h(critical ? critExtra : 1);
   const phase = h(phaseMult ?? CONFIG.damageMultiplierByPhase[targetPhase] ?? 1);
   // Amp (Jason's "mult mult", 2026-12-02): it scales every multiplier on the
   // hit that's above ×1 (×4 and ×2 with Amp ×1.25 become ×5 and ×2.5); ×1 and
-  // below stay. The Attribute multiplier always counts, even at ×1*.
+  // below stay (penalties stay penalties). Every multiplier follows this one rule, the Attribute's too (Jason,
+  // 2026-12-08).
   // Cybernetic Arms, a Black Market weapon's Amp and Amp rounds come in here
   // as one combined value (engine/bmweapons.js).
-  const others = [crit, extra, phase, blast, power, run, flair, swing, share, electric, stim, mark];
+  const others = [crit, extra, phase, bl, power, run, flair, swing, sh, el, st, mk, ...named.map((m) => m.value)];
+  const ampd = (m) => (m > 1 ? m * amp : m);
   // Joker (Jason, 2026-12-07: "Your biggest damage multiplier is applied twice."): the hit's biggest multiplier,
   // as it counts (after the Amp), is multiplied in once more. *Only one above ×1 (a ×0.5 isn't doubled down);
   // the Amp itself isn't one of them (it scales the others).
   const jokerOf = (list) => { const top = Math.max(1, ...list); return joker && top > 1 ? top : 1; };
   const jokerPlain = jokerOf([str, ...others]);
-  const jokerAmped = amp === 1 ? jokerPlain : jokerOf([str * amp, ...others.map((m) => (m > 1 ? m * amp : m))]);
+  const jokerAmped = amp === 1 ? jokerPlain : jokerOf([str, ...others].map(ampd));
   const plain = raw * str * others.reduce((p, m) => p * m, 1) * jokerPlain;
-  const exact = amp === 1 ? plain : raw * str * amp * others.reduce((p, m) => p * (m > 1 ? m * amp : m), 1) * jokerAmped;
+  const exact = amp === 1 ? plain : raw * [str, ...others].reduce((p, m) => p * ampd(m), 1) * jokerAmped;
   const full = Math.floor(capDamage(exact) + 1e-9);
   const applied = core > 0 ? Math.max(0, full - core) : full;
   // Before the Amp (for the damage show's AMPLIFIED moment).
   const preAmp = Math.floor(capDamage(plain) + 1e-9);
   return {
-    raw, str, attr, crit, extra, phase, blast, halved: halve, exact, applied, capped: !(exact <= MAX_DAMAGE),
+    raw, str, attr, crit, extra, phase, blast: bl, halved: halve, exact, applied, capped: !(exact <= MAX_DAMAGE),
     ...(core > 0 ? { core, preCore: full } : {}),
     ...(coreBonus ? { coreBonus, rolled } : {}),
-    ...(share !== 1 ? { share, shareName } : {}),
-    ...(electric !== 1 ? { electric } : {}),
-    ...(stim !== 1 ? { stim, stimName } : {}),
-    ...(mark !== 1 ? { mark } : {}),
+    ...(share !== 1 ? { share: sh, shareName } : {}),
+    ...(electric !== 1 ? { electric: el } : {}),
+    ...(stim !== 1 ? { stim: st, stimName } : {}),
+    ...(mark !== 1 ? { mark: mk } : {}),
+    ...(named.length ? { mults: named } : {}),
     ...(amp !== 1 ? { amp, ampName, preAmp } : {}),
     ...(boost ? { power, powerName: boostName } : {}),
     ...(momentum !== 1 ? { momentum: run, momentumHexes } : {}),
@@ -493,8 +501,7 @@ const ATTR_LABEL = { STR: "Strength", PER: "Perception", DEX: "Dexterity" };
 // last (it's the more dramatic one).
 export function damageMultipliers(damage, targetPhase) {
   const list = [];
-  // With Amp the Attribute multiplier shows even at ×1 (Amp scales it too).
-  if (damage.str !== 1 || (damage.amp && damage.amp !== 1)) list.push({ key: "str", label: ATTR_LABEL[damage.attr] || "Strength", value: damage.str });
+  if (damage.str !== 1) list.push({ key: "str", label: ATTR_LABEL[damage.attr] || "Strength", value: damage.str });
   if (damage.power && damage.power !== 1) list.push({ key: "power", label: damage.powerName || "Power", value: damage.power });
   if (damage.show && damage.show !== 1) list.push({ key: "show", label: "Showstopper", value: damage.show });
   if (damage.strike && damage.strike !== 1) list.push({ key: "strike", label: damage.strikeName || "Custom Strike", value: damage.strike });
@@ -504,13 +511,14 @@ export function damageMultipliers(damage, targetPhase) {
   if (damage.extra && damage.extra !== 1) list.push({ key: "edge", label: "Katana critical", value: damage.extra });
   if (damage.blast != null && damage.blast !== 1) list.push({ key: "blast", label: "Blast", value: damage.blast });
   if (damage.share && damage.share !== 1) list.push({ key: "share", label: damage.shareName || "Share", value: damage.share });
+  for (const m of damage.mults || []) list.push({ key: m.key, label: m.label, value: m.value });
   if (damage.mark && damage.mark !== 1) list.push({ key: "mark", label: "Mark", value: damage.mark });
   if (damage.stim && damage.stim !== 1) list.push({ key: "stim", label: damage.stimName || "Stim", value: damage.stim });
   if (damage.electric && damage.electric !== 1) list.push({ key: "electric", label: "Electric vs Mech", value: damage.electric });
-  // Amp: what each one becomes (×1 and below stay; the Attribute always counts).
+  // Amp: what each one becomes (×1 and below stay).
   const amp = damage.amp && damage.amp !== 1 ? damage.amp : null;
   const sorted = list.map((m, i) => ({ m, i })).sort((a, b) => a.m.value - b.m.value || a.i - b.i)
-    .map(({ m }) => (amp && (m.key === "str" || m.value > 1) ? { ...m, amped: m.value * amp } : m));
+    .map(({ m }) => (amp && m.value > 1 ? { ...m, amped: m.value * amp } : m));
   // Joker: the biggest one slams down a second time, last of all.
   if (damage.joker && sorted.length) { const top = sorted[sorted.length - 1]; sorted.push({ ...top, key: "joker", label: `Joker (${top.label})` }); }
   return sorted;

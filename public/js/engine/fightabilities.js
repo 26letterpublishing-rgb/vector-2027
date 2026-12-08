@@ -158,7 +158,7 @@ export function useFightAbility(combat, unitId, id, { targetId = null, sprite = 
       const d = hexDistance(hex, combat.hexOf(u));
       if (d > 1) continue;
       const phase = combat.effectivePhase(u);
-      const damage = computeDamage({ raw, strRating: attributeRating(unit.character, "INT"), attr: "INT", critical: false, targetPhase: phase, phaseMult: combat.phaseDamage(unit, u, phase), blast: d ? 0.5 : 1, joker: ownsAbility(unit.character, "joker") });
+      const damage = computeDamage({ raw, strRating: attributeRating(unit.character, "INT"), attr: "INT", critical: false, targetPhase: phase, phaseMult: combat.phaseDamage(unit, u, phase), blast: d ? 0.5 : 1, ...combat.splashMults(unit, u), joker: ownsAbility(unit.character, "joker") });
       const r = combat.dealDamage(unit, u, damage, { results, raw, pf, critical: false, targetPhase: phase, label: d ? "package, 1 hex away" : "package, same hex" });
       if (!u.defeated && r?.reachedHp && ["preparation", "execution"].includes(u.phase) && !u.awaitingResolution && !u.finishedExecution) combat.interrupt(u);
     }

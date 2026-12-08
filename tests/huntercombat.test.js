@@ -164,11 +164,19 @@ test("Kill Window (replaced Full Picture): hitting someone Staggered or in Recov
 test("Mark is its own multiplier: the Amp scales it apart from Backstab and Detain", async () => {
   const { computeDamage, damageMultipliers } = await import("../public/js/engine/rules.js");
   const base = { raw: 10, strRating: 1, critical: false, targetPhase: null, amp: 2 };
-  // Mark ×2 and Backstab ×2, Amp ×2: (1×2) × (2×2) × (2×2) = ×32
-  assert.equal(computeDamage({ ...base, mark: 2, share: 2, shareName: "Backstab" }).exact, 320);
-  // Mark ×2 and Detain holder 25%: the Mark is Amped, the 25% isn't: 2 × 4 × 0.25 = ×2
-  assert.equal(computeDamage({ ...base, mark: 2, share: 0.25 }).exact, 20);
+  // Mark ×2 and Backstab ×2, Amp ×2: (2×2) × (2×2) = ×16 (a ×1 Attribute isn't Amped)
+  assert.equal(computeDamage({ ...base, mark: 2, mults: [{ key: "backstab", label: "Backstab", value: 2 }] }).exact, 160);
+  // Mark ×2 and Detain holder 25%: the Mark is Amped, the 25% isn't: (2×2) × 0.25 = ×1
+  assert.equal(computeDamage({ ...base, mark: 2, mults: [{ key: "detain", label: "Detain: holder 25%", value: 0.25 }] }).exact, 10);
   const d = computeDamage({ ...base, mark: 2.5 });
   assert.equal(d.mark, 2.5);
   assert.equal(damageMultipliers(d, null).find((m) => m.key === "mark").amped, 5);
+});
+
+test("A burst halves every multiplier the same way, Mark and named ones too", async () => {
+  const { computeDamage } = await import("../public/js/engine/rules.js");
+  const d = computeDamage({ raw: 10, strRating: 1, critical: false, targetPhase: null, halve: true, mark: 2, stim: 1.5, mults: [{ key: "backstab", label: "Backstab", value: 2 }] });
+  assert.equal(d.mark, 1.5);
+  assert.equal(d.stim, 1.25);
+  assert.equal(d.mults[0].value, 1.5);
 });

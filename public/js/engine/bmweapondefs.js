@@ -45,7 +45,7 @@ const d = (n, sides) => Array(n).fill(sides);
 
 export const BM_AMP_ROUNDS = 1.25; // Amp rounds: a fixed ×1.25 (they multiply with a weapon's own Amp)
 export const BM_AMP_PER_MILESTONE = 0.1;
-export const BM_ARSENAL_AMP = 0.5; // Black Market Arsenal (Black Courier): +0.5 Amp
+export const BM_ARSENAL_AMP = 1.5; // Black Market Arsenal (Black Courier): Amp ×1.5 (multiplies, like every Amp)
 
 // Ammo types the Black Market weapons add (config.js AMMO). BAT is a weapon's
 // own battery: never sold, never reloaded.

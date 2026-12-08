@@ -96,7 +96,7 @@ test("an order arrives as a real weapon (or a box, or a mine), and the character
   assert.equal(clean.items.find((i) => i.ammo === "AMP-PST").amount, 24);
 });
 
-test("Amp: ×1 + 0.1 per Milestone, fixed (×1.5, ×2) or none; Black Market Arsenal adds 0.5", () => {
+test("Amp: ×1 + 0.1 per Milestone, fixed (×1.5, ×2) or none; Black Market Arsenal multiplies by 1.5", () => {
   const c = makeDuelFighter({ id: "a", name: "A", team: "pc", rating: 3 });
   c.milestonesSeen = 3;
   assert.equal(weaponAmp(c, WEAPONS["leash-smart-pistol"]), 1.3);
@@ -105,7 +105,7 @@ test("Amp: ×1 + 0.1 per Milestone, fixed (×1.5, ×2) or none; Black Market Ars
   assert.equal(weaponAmp(c, WEAPONS["sunrise-launcher"]), 1);
   assert.equal(weaponAmp(c, WEAPONS["m2911"] || Object.values(WEAPONS).find((w) => !w.blackMarket)), 1, "not a Black Market weapon");
   c.abilities = [{ id: "bc:black-market-arsenal" }];
-  assert.equal(weaponAmp(c, WEAPONS["leash-smart-pistol"]), 1.8, "×1.3 becomes ×1.8");
+  assert.equal(weaponAmp(c, WEAPONS["leash-smart-pistol"]), 1.95, "×1.3 becomes ×1.95");
   // One combined Amp with the Cybernetic Arm.
   assert.deepEqual(withBmAmp({ bmAmp: 1.25, bmAmpName: "Amp rounds ×1.25" }, { amp: 2, ampName: "Cybernetic Arm" }), { amp: 2.5, ampName: "Cybernetic Arm · Amp rounds ×1.25" });
   // Amp scales the Attribute multiplier and every ×1-and-up one, not the ones below ×1.

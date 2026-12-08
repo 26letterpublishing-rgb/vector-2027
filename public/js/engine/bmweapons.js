@@ -30,12 +30,13 @@ const fmt = (n) => String(Math.round(n * 100) / 100);
 // ---------- Amp ----------
 // A weapon's own Amp: ×1 + 0.1 per Milestone the owner has seen, a fixed
 // number (Wallwalker ×1.5, Erasure Beam ×2), or none (×1). Black Market
-// Arsenal (Black Courier) adds +0.5 to every Black Market weapon in their
-// hands, the ones with no Amp of their own too*.
+// Arsenal (Black Courier) multiplies it by ×1.5 on every Black Market weapon in
+// their hands, the ones with no Amp of their own too* (Jason, 2026-12-08: every
+// Amp multiplies; it used to add +0.5).
 export function weaponAmp(c, w) {
   if (!w?.blackMarket) return 1;
   let amp = w.amp === "milestone" ? 1 + BM_AMP_PER_MILESTONE * characterMilestones(c) : typeof w.amp === "number" ? w.amp : 1;
-  if (ownsAbility(c, "bc:black-market-arsenal")) amp += BM_ARSENAL_AMP;
+  if (ownsAbility(c, "bc:black-market-arsenal")) amp *= BM_ARSENAL_AMP;
   return Math.round(amp * 1000) / 1000;
 }
 // The Amp a shot carries: the weapon's Amp × Amp rounds (×1.25).

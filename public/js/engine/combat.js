@@ -3319,14 +3319,16 @@ export class Combat {
     const strike = pf.strike && pf.strike.damage !== 1 ? { strike: pf.strike.damage, strikeName: pf.strike.name || "Custom Strike" } : {};
     // Electric damage against a Mech: ×2 (Jason). No weapon is Electric yet.
     const zap = pf.electric && this.inMech(this.unit(p.targetId)) ? { electric: MECH_RULES.electricMultiplier } : {};
+    // Each named multiplier is its own (Jason, 2026-12-08), so the Amp scales each one.
+    const mults = [];
     // Gambler's Revolver's Lucky Chamber: ×1.25 (it doesn't stack).
-    if (pf.lucky) Object.assign(zap, { share: pf.lucky, shareName: "Lucky 6" });
-    if (p.exactShare) Object.assign(zap, { share: p.exactShare, shareName: "Whip crack, 3 hexes" });
-    if (p.backstabShare) Object.assign(zap, { share: (zap.share || 1) * p.backstabShare, shareName: "Backstab" });
+    if (pf.lucky) mults.push({ key: "lucky", label: "Lucky 6", value: pf.lucky });
+    if (p.exactShare) mults.push({ key: "whip", label: "Whip crack, 3 hexes", value: p.exactShare });
+    if (p.backstabShare) mults.push({ key: "backstab", label: "Backstab", value: p.backstabShare });
     // Redline (Stim): ×1.5 for 30 s, then the crash, ×0.5 for 60 s.
-    const red = this.redlineMult(this.unit(p.attackerId));
-    if (red !== 1) Object.assign(zap, { stim: red, stimName: red > 1 ? "Redline" : "Redline crash" });
-    if (p.pairShare) Object.assign(zap, { share: (zap.share || 1) * p.pairShare, shareName: p.pairShare === DETAIN_RULES.heldShare ? "Detain: held 75%" : "Detain: holder 25%" });
+    Object.assign(zap, this.redline(this.unit(p.attackerId)));
+    if (p.pairShare) mults.push({ key: "detain", label: p.pairShare === DETAIN_RULES.heldShare ? "Detain: held 75%" : "Detain: holder 25%", value: p.pairShare });
+    if (mults.length) zap.mults = mults;
     if (p.markMult > 1) zap.mark = p.markMult; // Signal Hunter: Mark (its own multiplier, so the Amp scales it on its own)
     Object.assign(zap, this.armAmpFor(A, pf));
     // Signal Hunter: Kill Window (Staggered or in Recovery: double the multipliers).
@@ -4074,7 +4076,7 @@ export class Combat {
     if (pf.shockwave) {
       const around = this.state.units.filter((u) => u !== attacker && u !== target && !u.defeated && u.pos && hexDistance(this.hexOf(u), this.hexOf(target)) <= 1);
       for (const u of around) {
-        const half = computeDamage({ raw: damageSum(results), core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: false, targetPhase: this.effectivePhase(u), phaseMult: this.phaseDamage(attacker, u, this.effectivePhase(u)), share: pf.shockwave, shareName: "Shockwave", ...this.armAmpFor(A, pf), joker: ownsAbility(A, "joker") });
+        const half = computeDamage({ raw: damageSum(results), core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: false, targetPhase: this.effectivePhase(u), phaseMult: this.phaseDamage(attacker, u, this.effectivePhase(u)), share: pf.shockwave, shareName: "Shockwave", ...this.armAmpFor(A, pf), ...this.splashMults(attacker, u), joker: ownsAbility(A, "joker") });
         this.dealDamage(attacker, u, half, { ...opts, label: "shockwave" });
         if (!u.defeated) this.pushBack(u, target.pos, 1, attacker);
       }
@@ -4552,6 +4554,7 @@ export class Combat {
       damage.blast != null && damage.blast !== 1 ? `×${damage.blast} BLAST` : "",
       damage.share && damage.share !== 1 ? `×${fmt(damage.share, 2)} ${String(damage.shareName || "SHARE").toUpperCase()}` : "",
       damage.electric && damage.electric !== 1 ? `×${damage.electric} ELECTRIC` : "",
+      ...(damage.mults || []).map((m) => `×${fmt(m.value, 2)} ${m.label.toUpperCase()}`),
       damage.mark && damage.mark !== 1 ? `×${fmt(damage.mark, 2)} MARK` : "",
       damage.amp && damage.amp !== 1 ? `AMP ×${fmt(damage.amp, 2)}` : "",
       damage.joker ? `×${fmt(damage.jokerAmped, 2)} JOKER` : "",
@@ -4799,7 +4802,7 @@ export class Combat {
       if (!unit || unit.defeated) continue;
       const phase = this.effectivePhase(unit);
       const share = pf.volley ? { share: MECH_WEAPONS["mech-rockets"].share, shareName: "Triple Rockets ÷3" } : {};
-      const damage = computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: phase, phaseMult: this.phaseDamage(attacker, unit, phase), blast: v.share, ...(p.showstopper > 1 ? { show: p.showstopper } : {}), ...share, ...this.armAmpFor(A, pf), joker: ownsAbility(A, "joker") });
+      const damage = computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: phase, phaseMult: this.phaseDamage(attacker, unit, phase), blast: v.share, ...(p.showstopper > 1 ? { show: p.showstopper } : {}), ...share, ...this.armAmpFor(A, pf), ...this.splashMults(attacker, unit), joker: ownsAbility(A, "joker") });
       const r = this.dealDamage(attacker, unit, damage, { results, raw, pf, critical: p.outcome.critical, targetPhase: phase, label: v.distance ? `blast, ${v.distance} hex${v.distance === 1 ? "" : "es"} away` : "blast, same hex" });
       // Grenades: On Fire (Incendiary), or pushed 2 hexes and knocked prone (Concussion).
       if (pf.fire && !unit.defeated) this.setOnFire(unit, Math.max(1, Math.floor(damage.applied / FIRE_RULES.perDamage)), attacker.id);
@@ -4950,6 +4953,18 @@ export class Combat {
     }
     if (unit.secondWind && part?.exertion) m += SECOND_WIND_PER_EXERTION * part.exertion;
     return m;
+  }
+  // Redline (Stim) as a damage multiplier: ×1.5 for 30 s, then the crash ×0.5.
+  redline(unit) {
+    const red = this.redlineMult(unit);
+    return red !== 1 ? { stim: red, stimName: red > 1 ? "Redline" : "Redline crash" } : {};
+  }
+  // Area damage (blasts, Shockwaves, Special Delivery) gets the same multipliers as an attack (Jason, 2026-12-08):
+  // Redline, and a Mark on the one hit (it's spent). Not Kill Window (attacks only, 2026-12-07).
+  splashMults(attacker, target) {
+    const mark = SH.takeMark(target);
+    if (mark > 1) this.log(`${target.character.name} was Marked: this hit deals ×${mark}.`, { kind: "action", unitId: attacker.id });
+    return { ...this.redline(attacker), ...(mark > 1 ? { mark } : {}) };
   }
   redlineMult(unit) {
     if (unit?.redlineAt == null) return 1;
