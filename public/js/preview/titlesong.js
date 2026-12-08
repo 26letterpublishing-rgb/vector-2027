@@ -3,7 +3,7 @@
 // from ui/terminal.js. The timing boxes change ui/titlesong.js's TIMING for this page only (Jason: "The timing is
 // critical so I may have multiple fine adjustments"); "Restart" uses them.
 import { sound } from "../ui/sound.js";
-import { startBackground, startAmbience, logoCanvas, formSignature, resetSignature, resetVectorLogo, resetZombiemouse, resetCleanMark } from "../ui/terminal.js";
+import { startBackground, startAmbience, logoCanvas, formSignature, resetSignature, resetTitleLooks } from "../ui/terminal.js";
 import { startTitleSong, skipTitleSongWait, skipToTitleSong, jumpTitleSong, stopTitleSong, MORPH_ALERTS, TIMING } from "../ui/titlesong.js";
 
 const $ = (s) => document.querySelector(s);
@@ -64,10 +64,8 @@ function begin() {
   const T = loadTiming();
   stageEl.textContent = "The logo is forming…";
   const slot = $(".logo-slot, .term-logo");
-  resetCleanMark(); // Restart: the pixel 26 mark again (before the corner piece is rebuilt)
+  resetTitleLooks(); // pixel VECTOR, pixel 26 mark and green ZOMBIEMOUSE again (before they are rebuilt)
   resetSignature();
-  resetVectorLogo(); // Restart: back to the pixel VECTOR
-  resetZombiemouse(); // ...and a green ZOMBIEMOUSE
   const cv = logoCanvas(() => {
     // Like the real menu: the ZOMBIEMOUSE byline and the 26 Letter Publishing mark form 3 s later.
     setTimeout(() => { if (cv.isConnected) formSignature(); }, 3000);
@@ -115,4 +113,23 @@ $("[data-hide]").addEventListener("click", (e) => {
   const tucked = $(".ts-panel").classList.toggle("tucked");
   e.currentTarget.textContent = tucked ? "Show panel" : "Hide this panel";
 });
+// Leaving the title screen and coming back (Jason: "if the back button or Main menu button is clicked, it takes you
+// back to the screen totally reset, so the song and sequence will play again"): a menu item stops everything and shows
+// a stand-in screen; its Back / Main Menu starts the title screen over from the logo forming.
+$("[data-menu]").addEventListener("click", (e) => {
+  const item = e.target.closest("span");
+  if (!item) return;
+  clearInterval(countdown);
+  stopTitleSong();
+  resetSignature();
+  $(".ts-wrap").hidden = true;
+  $("[data-away-name]").textContent = item.textContent.replace(/^s*>s*/, "");
+  $("[data-away]").hidden = false;
+  stageEl.textContent = "Left the title screen";
+});
+document.querySelectorAll("[data-back]").forEach((b) => b.addEventListener("click", () => {
+  $("[data-away]").hidden = true;
+  $(".ts-wrap").hidden = false;
+  begin();
+}));
 drawFields();

@@ -5892,3 +5892,9 @@ Jason's notes, in his words, and what they became:
   ends; after that the logo stays still.
 - "the 26letterpublishing logo appears as it's vector version after reset": the preview's Restart now brings back
   the pixel 26 mark too (in the game the clean one still stays).
+- Jason: if "back" or "Main menu" is clicked (e.g. Join a Room, then Back), "it takes you back to the screen totally
+  reset, so the song and sequence will play again". So "stays" (vector VECTOR, clean 26 mark, red ZOMBIEMOUSE) means
+  only while the player stays on the title screen: leaving it stops the song, and coming back starts the title
+  screen over (pixel logo forming, green, the wait, the blips, the song). terminal.js resetTitleLooks() does the
+  reset; the preview's menu items open a stand-in screen with BACK and MAIN MENU to try it. *The real menu gets this
+  when the title song is wired in (not yet: it needs Jason's go-ahead).

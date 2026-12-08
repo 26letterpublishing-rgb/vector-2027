@@ -13,6 +13,10 @@
     body.term { min-height: 100svh; }
     .ts-wrap { width: min(100%, 560px); margin: 0 auto; padding: 40px 14px 60px; display: grid; justify-items: center; gap: 14px; }
     .ts-menu { display: grid; gap: 10px; justify-items: start; font-size: .72rem; color: var(--t-green); }
+    .ts-menu span, .ts-away button { cursor: pointer; }
+    .ts-away { display: grid; gap: 14px; justify-items: start; padding: 12vh 8vw; font-size: .72rem; color: var(--t-green); }
+    .ts-away[hidden], .ts-wrap[hidden] { display: none; }
+    .ts-away button { font: inherit; background: none; border: 0; color: var(--t-green); padding: 0; }
     .ts-panel { position: fixed; left: 10px; right: 10px; bottom: 10px; max-width: 540px; margin: 0 auto; border: 1px dashed var(--t-dim); background: rgba(2, 10, 5, .92);
       padding: 10px; font-size: .5rem; line-height: 1.9; color: var(--t-muted); display: grid; gap: 8px; }
     .ts-panel b { color: var(--t-bright); font-weight: normal; }
@@ -31,7 +35,14 @@
   <div class="ts-start" data-start>&gt; TAP TO START (sound on)</div>
   <div class="ts-wrap">
     <div class="logo-slot"></div>
-    <div class="ts-menu"><span>&gt; RESUME</span><span>&gt; HOST A GAME</span><span>&gt; JOIN A GAME</span><span>&gt; EXPLORE FEATURES</span></div>
+    <div class="ts-menu" data-menu><span>&gt; RESUME</span><span>&gt; HOST A GAME</span><span>&gt; JOIN A GAME</span><span>&gt; EXPLORE FEATURES</span></div>
+  </div>
+  <!-- Stands in for the screen a menu item opens, to try leaving and coming back -->
+  <div class="ts-away" data-away hidden>
+    <div data-away-name></div>
+    <div style="color:var(--t-dim)">(Preview: this stands in for that screen.)</div>
+    <button type="button" data-back>&lt; BACK</button>
+    <button type="button" data-back>&gt; MAIN MENU</button>
   </div>
   <div class="ts-panel">
     <div>PREVIEW · <b data-stage>The logo is forming…</b></div>

@@ -495,6 +495,10 @@ let markClean = false;
 // The title song preview's Restart brings back the pixel mark (Jason: "the 26letterpublishing logo appears as it's
 // vector version after reset").
 export function resetCleanMark() { markClean = false; }
+// Back to the title screen as it first was: pixel VECTOR, pixel 26 mark, green ZOMBIEMOUSE, so the title song plays
+// again (Jason, 2026-12-07: if "back" or "Main menu" is clicked, "it takes you back to the screen totally reset, so
+// the song and sequence will play again"). The preview's Restart uses it too; the real menu will when the song is in.
+export function resetTitleLooks() { resetVectorLogo(); resetZombiemouse(); resetCleanMark(); }
 function cleanMarkEl() {
   const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
   svg.setAttribute("class", "term-sig-clean"); svg.setAttribute("viewBox", "-1 -1 373 374"); svg.setAttribute("aria-hidden", "true");
