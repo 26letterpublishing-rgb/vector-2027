@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vector: Black Courier weapon buffs (preview)</title>
+<title>Vector: Aftermarket weapon buffs (preview)</title>
 <style>
   :root { --mult: #ffc23d; --amp: #ff2bd6; --cm-navy: #0f2f36; --cm-orange: #ff6f59; --cm-mint: #8eecc9; }
   * { box-sizing: border-box; }
@@ -13,40 +13,43 @@
   p.note { margin: 0 0 12px; color: #9fb3a8; font-size: 13.5px; max-width: 760px; }
   .m { color: var(--mult); font-weight: 800; }
   .a { display: inline-block; padding: 0 5px; border-radius: 5px; background: var(--amp); color: #fff; font-weight: 800; line-height: 1.3; box-shadow: 0 0 8px rgba(255,43,214,.55); }
-  .names { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
-  .names button { background: #0d1a12; color: #cfe9d6; border: 1px solid #2c5a3c; border-radius: 8px; padding: 7px 12px; font: inherit; cursor: pointer; }
-  .names button.on { border-color: #4ade80; box-shadow: 0 0 0 1px #4ade80 inset; color: #fff; }
-  .card { --ab: #f1f5f9; max-width: 420px; display: grid; gap: 3px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--ab) 55%, transparent); border-radius: 10px;
+  .card { --ab: #f1f5f9; max-width: 440px; display: grid; gap: 3px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--ab) 55%, transparent); border-radius: 10px;
     background: color-mix(in srgb, var(--ab) 12%, rgba(6, 10, 8, .7)); box-shadow: inset 3px 0 0 var(--ab); }
   .card b.t { color: var(--ab); font-size: 15px; }
   .card small { font-size: 11px; opacity: .7; }
   .card .x { font-size: 13.5px; }
   .row { display: flex; gap: 22px; flex-wrap: wrap; align-items: flex-start; }
-  /* Cart Mart order placed */
-  .phone { width: 340px; border-radius: 26px; overflow: hidden; border: 3px solid #1d3b40; background: #eaeded; color: #0f1111; font-family: "Segoe UI", Arial, sans-serif; }
-  .cm-head { background: var(--cm-navy); color: #fff; padding: 12px 14px; font: 900 22px/1 "Segoe UI", Arial, sans-serif; }
-  .cm-head b { color: var(--cm-orange); }
-  .placed { padding: 14px; display: grid; gap: 10px; }
-  .placed h3 { margin: 0; font-size: 20px; }
-  .line { background: #fff; border-radius: 12px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,.12); display: grid; gap: 6px; }
-  .line .nm { font-weight: 800; }
-  .rolls { display: flex; gap: 6px; }
-  .die { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; font-weight: 900; font-size: 16px; background: #dfe6e6; color: #556; transition: transform .2s; }
-  .die.hit { background: var(--cm-navy); color: var(--cm-mint); box-shadow: 0 0 0 2px var(--cm-mint), 0 0 12px var(--cm-mint); transform: scale(1.12); }
-  .die.spin { animation: spin .5s linear infinite; }
-  @keyframes spin { 50% { transform: rotate(180deg) scale(.9); } }
-  .buffs { display: flex; flex-wrap: wrap; gap: 5px; min-height: 22px; }
-  .buff { font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--cm-navy); color: #fff; animation: pop .45s cubic-bezier(.2, 1.8, .4, 1) both; }
-  .buff.mult { background: #3b2a00; color: var(--mult); }
-  .buff.amp { background: var(--amp); color: #fff; }
-  .nobuff { font-size: 12px; color: #667; }
-  @keyframes pop { from { transform: scale(.3); opacity: 0; } }
-  .btn { border: 0; border-radius: 999px; background: var(--cm-mint); color: var(--cm-navy); font-weight: 800; padding: 9px 16px; cursor: pointer; font-size: 14px; }
-  .from { font-size: 11.5px; color: #556; }
+  .btn { border: 1px solid #2c5a3c; border-radius: 8px; background: #0d1a12; color: #cfe9d6; padding: 7px 12px; font: inherit; cursor: pointer; margin: 4px 0 12px; }
+  /* Cart Mart delivery card */
+  .cm { width: 340px; border-radius: 22px; overflow: hidden; background: #fff; color: #0f1111; font-family: "Segoe UI", Arial, sans-serif; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+  .cm-sky { height: 120px; background: linear-gradient(#8fd8f0, #d6f3ff); position: relative; display: grid; place-items: center; font-size: 46px; }
+  .cm-ding { position: absolute; bottom: 8px; font: 900 18px/1 "Segoe UI", Arial; color: var(--cm-orange); letter-spacing: .05em; }
+  .cm-text { padding: 14px 16px 16px; display: grid; gap: 8px; text-align: center; }
+  .cm-word { font: 900 20px/1 "Segoe UI", Arial, sans-serif; color: var(--cm-navy); }
+  .cm-word b { color: var(--cm-orange); }
+  .cm h3 { margin: 0; font-size: 19px; }
+  .cm p { margin: 0; font-size: 13.5px; color: #333; }
+  .cm .fine { font-size: 11.5px; color: #667; }
+  .cm-yay { justify-self: center; border: 0; border-radius: 999px; background: var(--cm-mint); color: var(--cm-navy); font-weight: 800; padding: 9px 22px; font-size: 15px; }
+  /* the Aftermarket line (both shops) */
+  .after { text-align: left; border-radius: 10px; padding: 9px 11px; background: linear-gradient(135deg, #0f2f36, #22163a); color: #fff; font-size: 13.5px; line-height: 1.4;
+    box-shadow: 0 0 0 2px var(--cm-mint), 0 0 18px rgba(142,236,201,.45); animation: pop .55s .9s cubic-bezier(.2, 1.7, .4, 1) both; }
+  .after .by { display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--cm-mint); font-weight: 800; margin-bottom: 2px; }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } }
+  /* Black Market terminal */
+  .bm { width: 360px; background: #031a0a; color: #3ce15f; font-family: "VT323", "Courier New", monospace; font-size: 17px; line-height: 1.2; padding: 14px; border-radius: 6px; white-space: pre-wrap;
+    text-shadow: 0 0 6px rgba(60,225,95,.35); box-shadow: inset 0 0 40px rgba(0,0,0,.6); }
+  .bm .d { color: #22963e; }
+  .bm .af { color: #b9ffcf; text-shadow: 0 0 10px rgba(60,225,95,.9); animation: blink 1s steps(2) 3; }
+  @keyframes blink { 50% { opacity: .2; } }
   /* sheet weapon */
   .weapon { width: 340px; border: 1px solid #2c5a3c; border-radius: 12px; padding: 12px; background: #07110b; display: grid; gap: 6px; }
   .weapon .nm { font-weight: 800; color: #fff; font-size: 16px; display: flex; align-items: center; gap: 8px; }
   .star { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--cm-mint); color: var(--cm-mint); }
+  .buffs { display: flex; flex-wrap: wrap; gap: 5px; }
+  .buff { font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--cm-navy); color: #fff; }
+  .buff.mult { background: #3b2a00; color: var(--mult); }
+  .buff.amp { background: var(--amp); color: #fff; }
   .stat { font-size: 13.5px; }
   .stat s { opacity: .5; margin-right: 4px; }
   table { border-collapse: collapse; font-size: 13.5px; max-width: 820px; }
@@ -55,96 +58,88 @@
 </style>
 </head>
 <body>
-<h1>Black Courier: weapon buffs (preview)</h1>
-<p class="note">Nothing here is in the game yet. Pick a name, then look at the reveal after buying and the sheet. "Roll another order" buys three more weapons with real 1 in 6 rolls.</p>
-
-<h2>Name</h2>
-<div class="names" id="names">
-  <button class="on">Special Handling</button>
-  <button>Aftermarket</button>
-  <button>Under the Counter</button>
-  <button>Upgraded in Transit</button>
-  <button>Hot-Rodded</button>
-</div>
+<h1>Aftermarket: weapon buffs (preview)</h1>
+<p class="note">Nothing here is in the game yet. The rolls happen out of sight when a weapon is bought. Players never see a roll: a weapon that got nothing just arrives as normal, and one that got lucky arrives with a surprise line saying what it got and that it came from Aftermarket.</p>
 
 <h2>The Ability card</h2>
-<div class="card"><b class="t" data-name>Special Handling</b><small>Black Courier Class · Mechanics · needs 5 Black Courier Abilities</small>
-  <span class="x">Whenever anyone in your party buys a weapon, it gets four rolls, 1 in 6 each. Every roll that hits adds a buff to that weapon for good: <span class="m">×1.5</span> damage, <span class="a">Amp ×1.2</span>, twice the damage dice, or damage dice one size bigger (up to d20).</span></div>
+<div class="card"><b class="t">Aftermarket</b><small>Black Courier Class · Mechanics · needs 5 Black Courier Abilities</small>
+  <span class="x">Weapons your party buys, at Cart Mart or on the Black Market, sometimes arrive with a buff that stays for good: <span class="m">×1.5</span> damage, <span class="a">Amp ×1.2</span>, twice the damage dice, or damage dice one size bigger (up to d20). One weapon can get all four.</span></div>
+<p class="note" style="margin-top:8px">Behind the scenes: each buff is a 1 in 6 roll. With two Black Couriers who both have Aftermarket, each courier rolls separately and a buff lands if either hits (about 31%).</p>
 
-<h2>After buying (Cart Mart)</h2>
+<h2>A delivery arrives</h2>
+<button class="btn" id="again">Deliver another weapon</button>
 <div class="row">
-  <div class="phone">
-    <div class="cm-head">Cart<b>Mart</b></div>
-    <div class="placed">
-      <h3>Order placed! 🎉</h3>
-      <div class="from"><span data-name>Special Handling</span> (your party's Black Courier) checked every weapon:</div>
-      <div id="lines"></div>
-      <button class="btn" id="again">Roll another order</button>
+  <div class="cm">
+    <div class="cm-sky">📦<span class="cm-ding">DING DONG!</span></div>
+    <div class="cm-text">
+      <div class="cm-word">Cart<b>Mart</b></div>
+      <h3>Your <span data-w>Combat Rifle</span> has arrived! 📦</h3>
+      <p>Delivered with love by <b>Cart Mart Drone #4821</b> to <b>John Doe</b>. Have a sparkly day! ✨</p>
+      <div data-after></div>
+      <p class="fine">It's in your Equipment now.<br>Please rate your drone ★★★★★ (it has feelings).</p>
+      <button class="cm-yay">Yay! 🎉</button>
     </div>
   </div>
 
-  <div>
-    <div class="weapon">
-      <div class="nm">Combat Rifle <span class="star">3 buffs</span></div>
-      <div class="buffs"><span class="buff mult">×1.5 damage</span><span class="buff amp">Amp ×1.2</span><span class="buff">2× dice</span></div>
-      <div class="stat">Damage: <s>2d8</s><b>4d8</b> × PER</div>
-      <div class="stat">Its own <span class="m">×1.5</span> and <span class="a">Amp ×1.2</span> on every hit.</div>
-    </div>
-    <p class="note" style="margin-top:8px;max-width:340px">On the character sheet. In a fight the <span class="m">×1.5</span> slams in as its own gold chip, and the <span class="a">Amp ×1.2</span> multiplies with the other Amps.</p>
-    <div class="weapon" style="margin-top:10px">
-      <div class="nm">Rocket Hammer <span class="star">1 buff</span></div>
-      <div class="buffs"><span class="buff">2× dice</span></div>
-      <div class="stat">Damage: <s>1d20</s><b>2d20</b> × STR</div>
-    </div>
-  </div>
+  <div class="bm"><span class="d">&gt; orders</span>
+[<span data-w>Combat Rifle</span>] @zer0sum
+   picked up :: clean drop
+<span data-bmafter></span></div>
 </div>
 
-<h2>What doesn't make sense (voided)</h2>
+<h2>On the character sheet</h2>
+<div class="weapon">
+  <div class="nm">Combat Rifle <span class="star">Aftermarket</span></div>
+  <div class="buffs"><span class="buff mult">×1.5 damage</span><span class="buff amp">Amp ×1.2</span><span class="buff">2× dice</span></div>
+  <div class="stat">Damage: <s>2d8</s><b>4d8</b> × PER</div>
+</div>
+<p class="note" style="margin-top:8px;max-width:420px">In a fight the <span class="m">×1.5</span> slams in as its own gold chip, and the <span class="a">Amp ×1.2</span> multiplies with the other Amps.</p>
+
+<h2>Weapons left out</h2>
 <table>
   <tr><th>Weapon</th><th>What happens</th></tr>
-  <tr><td>Flashbang, Smoke Grenade</td><td>No damage, so no rolls.</td></tr>
-  <tr><td>Weapons already on d20s (Rocket Hammer)</td><td>No "bigger dice" roll; the other three still roll.</td></tr>
-  <tr><td>Other grenades</td><td>Open question: they stack in your pack and get used up. Either each grenade bought rolls on its own (a buffed one sits apart from the plain ones), or grenades get no rolls.</td></tr>
-  <tr><td>Black Market weapons</td><td>Roll like the others when bought (Yomi).</td></tr>
-  <tr><td>Ammo, armor, attachments</td><td>Not weapons, no rolls.</td></tr>
+  <tr><td>Grenades (all kinds)</td><td>No buffs.</td></tr>
+  <tr><td>Weapons already on d20s (Rocket Hammer)</td><td>Can't get bigger dice; the other three buffs can still land.</td></tr>
+  <tr><td>Ammo, armor, attachments</td><td>Not weapons, no buffs.</td></tr>
 </table>
 
 <script>
-  const WEAPONS = [["Combat Pistol", [8, 8]], ["Pump Shotgun", [6, 6, 6]], ["Katana", [10, 10]], ["SMG", [6, 6]], ["Hunting Rifle", [12, 12]], ["Rocket Hammer", [20]]];
-  const STEP = { 4: 6, 6: 8, 8: 10, 10: 12, 12: 20, 20: 20 };
+  const POOL = [["Combat Rifle", [8, 8], "cm"], ["Pump Shotgun", [6, 6, 6], "cm"], ["Katana", [10, 10], "cm"], ["Hunting Rifle", [12, 12], "cm"], ["Rocket Hammer", [20], "cm"],
+    ["Bloodhound Rifle", [10, 10], "bm"], ["Hum Blade", [12, 12, 12], "bm"]];
+  const STEP = { 4: 6, 6: 8, 8: 10, 10: 12, 12: 20 };
   const dice = (d) => { const c = {}; d.forEach((s) => (c[s] = (c[s] || 0) + 1)); return Object.entries(c).map(([s, n]) => `${n}d${s}`).join(" + "); };
-  const BUFFS = [["mult", "×1.5 damage"], ["amp", "Amp ×1.2"], ["", "2× dice"], ["", "bigger dice"]];
-  function order() {
-    const box = document.getElementById("lines");
-    box.innerHTML = "";
-    const picks = [...WEAPONS].sort(() => Math.random() - 0.5).slice(0, 3);
-    picks.forEach(([name, d], i) => {
-      const maxed = d.every((s) => s === 20);
-      const hits = BUFFS.map((_, k) => !(k === 3 && maxed) && Math.random() < 1 / 6);
-      const el = document.createElement("div");
-      el.className = "line";
-      el.innerHTML = `<div class="nm">${name}</div><div class="rolls">${BUFFS.map((_, k) => `<div class="die spin" ${k === 3 && maxed ? 'style="opacity:.3"' : ""}>?</div>`).join("")}</div><div class="buffs"></div>`;
-      box.append(el);
-      const ds = el.querySelectorAll(".die");
-      setTimeout(() => {
-        ds.forEach((x, k) => { x.classList.remove("spin"); x.textContent = k === 3 && maxed ? "–" : hits[k] ? "6" : String(1 + Math.floor(Math.random() * 5)); x.classList.toggle("hit", hits[k]); });
-        const b = el.querySelector(".buffs");
-        let nd = [...d];
-        if (hits[2]) nd = [...nd, ...nd];
-        if (hits[3]) nd = nd.map((s) => STEP[s]);
-        const list = BUFFS.filter((_, k) => hits[k]);
-        b.innerHTML = list.length ? list.map(([c, t]) => `<span class="buff ${c}">${t}</span>`).join("") + (hits[2] || hits[3] ? `<span class="nobuff">${dice(d)} → <b>${dice(nd)}</b></span>` : "")
-          : `<span class="nobuff">No buffs this time.</span>`;
-      }, 700 + i * 450);
-    });
+  function sentence(name, d, hits, maxed) {
+    const parts = [];
+    if (hits[0]) parts.push(`<span class="m">×1.5</span> damage`);
+    if (hits[1]) parts.push(`<span class="a">Amp ×1.2</span>`);
+    let nd = [...d];
+    if (hits[2]) nd = [...nd, ...nd];
+    if (hits[3] && !maxed) nd = nd.map((s) => STEP[s] || s);
+    if (hits[2] || (hits[3] && !maxed)) parts.push(`${hits[2] && hits[3] && !maxed ? "twice the dice, one size bigger" : hits[2] ? "twice the damage dice" : "bigger damage dice"} (${dice(d)} → ${dice(nd)})`);
+    const list = parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts.at(-1) : parts[0];
+    return `Your ${name} came with ${list}. It's yours for good.`;
   }
-  document.getElementById("again").onclick = order;
-  order();
-  document.getElementById("names").addEventListener("click", (e) => {
-    const b = e.target.closest("button"); if (!b) return;
-    document.querySelectorAll("#names button").forEach((x) => x.classList.toggle("on", x === b));
-    document.querySelectorAll("[data-name]").forEach((x) => (x.textContent = b.textContent));
-  });
+  function plain(html) { const t = document.createElement("div"); t.innerHTML = html; return t.textContent; }
+  // The preview always shows a lucky weapon (an unlucky one shows no line at all).
+  function lucky(shop) {
+    const pool = POOL.filter((w) => w[2] === shop);
+    let name, d, hits, maxed;
+    do {
+      [name, d] = pool[Math.floor(Math.random() * pool.length)];
+      maxed = d.every((s) => s === 20);
+      hits = [0, 1, 2, 3].map((k) => !(k === 3 && maxed) && Math.random() < 0.4);
+    } while (!hits.some(Boolean));
+    return { name, s: sentence(name, d, hits, maxed) };
+  }
+  function deliver() {
+    const cm = lucky("cm"), bm = lucky("bm");
+    document.querySelector(".cm [data-w]").textContent = cm.name;
+    document.querySelector(".bm [data-w]").textContent = bm.name;
+    document.querySelector("[data-after]").innerHTML = `<div class="after"><span class="by">✦ Aftermarket</span>${cm.s}</div>`;
+    document.querySelector("[data-bmafter]").innerHTML = `   <span class="af">aftermarket :: ${plain(bm.s).toLowerCase()}</span>`;
+  }
+  document.getElementById("again").onclick = () => deliver();
+  deliver();
 </script>
 </body>
 </html>
