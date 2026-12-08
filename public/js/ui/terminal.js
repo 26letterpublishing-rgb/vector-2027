@@ -121,18 +121,53 @@ export function startAmbience() {
 }
 
 // ----------------------------------------------------------- background ---
-let bgOn = false, glyphBox = null, glitchRate = 1, staticBoost = 1;
+let bgOn = false, glyphBox = null, glitchRate = 1, staticBoost = 1, glitchBeat = false;
 // The title song easter egg (ui/titlesong.js) changes how many glitch glyphs appear (1 = normal, 2 = twice as many)
 // and how strong the static is, and drops glyphs of its own.
 export function setGlitchRate(r) { glitchRate = Math.max(0.1, r); }
 export function setStaticBoost(b) { staticBoost = Math.max(0, b); }
+// While the title song plays, the background glitches come on its beat (Jason) instead of at random: the random
+// ones pause and the song drops them itself.
+export function setGlitchBeat(on) { glitchBeat = Boolean(on); }
+// Where text and pictures are on screen (cached for half a second): the music's glitches keep clear of them
+// (Jason: "can't appear behind any other text on screen (sometimes you can't see them)").
+let rectsAt = 0, rects = [];
+function textRects() {
+  if (performance.now() - rectsAt < 500) return rects;
+  rectsAt = performance.now(); rects = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (!n.nodeValue.trim() || n.parentElement?.closest(".term-glyphs, script, style, [hidden]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  const range = document.createRange();
+  while (walker.nextNode()) { range.selectNodeContents(walker.currentNode); for (const r of range.getClientRects()) if (r.width && r.height) rects.push(r); }
+  document.querySelectorAll(".term-logo, .term-sig-mark, .term-sig-clean, img, button, input").forEach((el) => {
+    if (el.closest("[hidden]")) return;
+    const r = el.getBoundingClientRect(); if (r.width && r.height) rects.push(r);
+  });
+  return rects;
+}
+function clearSpot(size) {
+  const W = window.innerWidth, H = window.innerHeight, pad = 6;
+  for (let i = 0; i < 30; i++) {
+    const x = W * rand(0.02, 0.96), y = H * rand(0.02, 0.94);
+    const hit = textRects().some((r) => x + size + pad > r.left && x - pad < r.right && y + size + pad > r.top && y - pad < r.bottom);
+    if (!hit) return [x, y];
+  }
+  return null;
+}
 // One glitch glyph at a random spot. hot: a little brighter than the rest. big: a larger one (the 1:20 burst).
-export function spawnGlitch({ hot = false, big = false, life = 400 } = {}) {
+// clear: keep off text and pictures (the title song's own glitches).
+export function spawnGlitch({ hot = false, big = false, life = 400, clear = false } = {}) {
   if (!glyphBox || !document.body.classList.contains("term") || document.hidden) return;
+  const size = big ? rand(22, 60) : rand(10, 23);
+  const spot = clear ? clearSpot(size) : null;
+  if (clear && !spot) return;
   const s = document.createElement("span");
   s.textContent = gib();
   if (hot) s.className = "hot";
-  s.style.left = `${rand(2, 96)}vw`; s.style.top = `${rand(2, 94)}vh`; s.style.fontSize = `${big ? rand(22, 60) : rand(10, 23)}px`;
+  if (spot) { s.style.left = `${spot[0]}px`; s.style.top = `${spot[1]}px`; }
+  else { s.style.left = `${rand(2, 96)}vw`; s.style.top = `${rand(2, 94)}vh`; }
+  s.style.fontSize = `${size}px`;
   glyphBox.append(s);
   setTimeout(() => s.remove(), life);
 }
@@ -151,7 +186,7 @@ export function startBackground() {
     cv.style.opacity = staticBoost === 1 ? "" : String(0.018 * staticBoost);
   }, 80);
   const stray = () => {
-    spawnGlitch();
+    if (!glitchBeat) spawnGlitch();
     // About once a second, at random (more often while the title song turns the glitches up)
     setTimeout(stray, Math.min(3000, -Math.log(1 - Math.random()) * 1000) / glitchRate);
   };
@@ -396,6 +431,34 @@ let sig = null, sigFormed = false;
 // every time the page loads (Jason: "should start off green. Only after it becomes red does it stay"); once red it
 // stays red until the page is reloaded.
 let zombieRed = false;
+// At 3:05 in the title song the pixel 26 mark becomes a clean vector one, and stays so until the page reloads
+// (Jason: "change that graphic from the pixel version used currently to a clean vector version and have it stay
+// that way"). Traced from img/26-letter-publishing.jpg (also saved as img/26-letter-mark.svg).
+const MARK_PATH = "M-0.8 0.0L0.0 -0.4L0.7 0.0L38.7 38.0L33.0 39.5L30.0 39.6L17.0 42.6L8.0 45.6L0.0 48.8L-0.9 48.0ZM369.5 3.0L370.0 2.6L371.2 3.0L371.0 45.0L367.7 40.0L361.0 27.8L360.0 27.6L345.5 34.0L335.0 39.3L333.0 40.1L333.6 39.0ZM369.6 84.0L371.0 83.8L371.2 85.0L371.0 150.0L362.0 142.8L357.0 139.6L351.0 136.5L339.0 132.6L334.0 131.6L325.8 131.0L322.0 130.7L317.0 131.0L306.0 132.7L305.6 132.0L315.0 121.3L328.0 108.6L341.0 98.7L353.0 91.5L363.0 86.6ZM35.5 91.0L41.0 90.4L52.0 90.5L56.0 91.6L62.0 94.6L66.2 98.0L69.3 103.0L70.5 108.0L70.3 113.0L65.3 127.0L60.3 137.0L51.3 153.0L33.4 182.0L14.4 210.0L0.3 230.0L-0.7 230.0L-0.8 108.0L-0.6 107.0L2.0 104.6L14.0 97.7L27.0 92.8ZM126.6 127.0L127.0 126.6L128.0 127.3L186.0 185.3L187.0 185.5L231.0 141.5L232.0 140.6L232.4 141.0L227.6 152.0L224.7 160.0L221.7 170.0L219.6 179.0L217.7 190.0L217.4 196.0L216.6 200.0L216.5 215.0L216.0 215.5L187.0 186.4L186.0 186.4L170.5 202.0L114.0 258.4L107.0 259.5L95.0 259.6L49.0 259.6L47.7 259.0L70.3 228.0L91.2 197.0L103.3 178.0L111.2 164.0L119.5 147.0L124.2 135.0ZM303.0 177.0L310.0 176.7L317.0 177.7L321.0 178.8L328.0 181.7L334.0 185.5L337.0 188.0L343.5 195.0L347.3 201.0L350.5 209.0L352.3 219.0L352.3 224.0L351.3 231.0L349.5 237.0L345.5 245.0L341.0 251.0L334.0 257.5L328.0 261.3L320.0 264.5L312.0 266.0L305.0 266.3L298.0 265.3L294.0 264.2L287.0 261.3L282.0 258.2L278.0 255.0L271.5 248.0L267.7 242.0L264.5 234.0L262.7 224.0L262.7 219.0L263.7 212.0L265.5 206.0L269.5 198.0L274.0 192.0L281.0 185.5L287.0 181.7L295.0 178.5ZM369.8 291.0L371.0 290.5L371.2 292.0L371.2 369.0L370.0 369.5L344.5 344.0L316.6 316.0L317.0 315.6L327.0 314.3L335.0 312.3L348.0 307.2L358.0 301.4L363.0 297.5ZM-0.8 313.0L0.0 312.4L59.0 312.4L59.5 313.0L30.0 342.5L0.0 372.5L-0.8 372.0Z";
+let markClean = false;
+function cleanMarkEl() {
+  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", "term-sig-clean"); svg.setAttribute("viewBox", "-1 -1 373 374"); svg.setAttribute("aria-hidden", "true");
+  const p = document.createElementNS(ns, "path"); p.setAttribute("d", MARK_PATH); p.setAttribute("fill", SIG_PAL.solid); p.setAttribute("fill-rule", "evenodd");
+  svg.append(p);
+  return svg;
+}
+// Swap to the clean mark: it flickers between the two a few times, then stays clean.
+export function cleanSignatureMark() {
+  if (markClean) return;
+  markClean = true;
+  const el = sig, cv = el?.querySelector(".term-sig-mark");
+  if (!cv) return;
+  const svg = el.querySelector(".term-sig-clean") || cleanMarkEl();
+  if (!svg.isConnected) cv.after(svg);
+  let n = 0;
+  const flick = () => {
+    const clean = n % 2 === 0 || n >= 7;
+    svg.style.display = clean ? "" : "none"; cv.style.display = clean ? "none" : "";
+    if (n++ < 7) setTimeout(flick, 50 + Math.random() * 70);
+  };
+  flick();
+}
 export function redZombiemouse() {
   zombieRed = true;
   sig?.classList.add("zm-red");
@@ -422,6 +485,7 @@ function signature() {
   // "A GAME BY ZOMBIEMOUSE" above the mark (Jason, 2026-12-02)
   sig.append(line("term-sig-by", "A GAME BY\nZOMBIEMOUSE"), cv, line("term-sig-name", "LETTERPUBLISHING"));
   if (zombieRed) sig.classList.add("zm-red");
+  if (markClean) { cv.style.display = "none"; cv.after(cleanMarkEl()); }
   document.body.append(sig);
   return sig;
 }

@@ -25,11 +25,20 @@
 //      sideways; after that, the hardest bass hits give a small shake and a few big glyphs.
 //    - "At 3:49 the screen starts to fade back to green slowly and 1 second after the song is over it's back to the
 //      normal title screen. Do not loop this." ZOMBIEMOUSE stays red ("Don't have it fade back to green").
+// 7. Jason's next notes (2026-12-07):
+//    - The music's glitches "can't appear behind any other text on screen": they keep clear of text and pictures.
+//    - "As the song fades in, have the background blips use the same logic as the beat and have them appear to the
+//      beat of the playing song": from the song's start the random background glitches pause and come on the
+//      song's beat instead (*143.5 BPM, kept in line by its bass hits; one beat in two at the normal rate, every
+//      beat when doubled).
+//    - "Have the single red flash just a tiny bit less pure red. Like 10%." *The flash adds 10% green and blue.
+//    - The 1:20 shake again at 1:27, 1:33, 1:41, 1:47, 1:54, then "slightly more subtle" at 3:01 ... 3:32 (SHAKES).
+//    - At 3:05 the 26 Letter Publishing mark changes from the pixel version to a clean vector one, and stays.
 // If the title screen goes away it all stops at once: the song fades out, the green comes back and the normal
 // alerts return. It doesn't start again until the title screen is reached again.
 // "The timing is critical so I may have multiple fine adjustments": every timing is in TIMING below.
 import { sound } from "./sound.js";
-import { muteAlerts, ALERTS, spawnGlitch, setGlitchRate, setStaticBoost, redZombiemouse } from "./terminal.js";
+import { muteAlerts, ALERTS, spawnGlitch, setGlitchRate, setGlitchBeat, setStaticBoost, redZombiemouse, cleanSignatureMark } from "./terminal.js";
 
 const BPM = 144;
 const EIGHTH = 60 / BPM / 2;
@@ -70,6 +79,10 @@ export const TIMING = {
   glitchDownTo: 233, // ...reached by 3:53
   greenAt: 229, // 3:49: the red starts fading back to green (all green 1 s after the song ends)
   logoLate: [3000, 6000], // ms: the VECTOR logo's last cells lock in by 6 s (was 14 s: "8 seconds sooner")
+  cleanMarkAt: 185, // 3:05: the 26 Letter Publishing mark turns clean (vector)
+  // Song times of the extra shakes: [seconds, strength]. 1 = the 1:20 shake (16 px, 1.4 s); *0.6 after 1:54.
+  shakes: [[87, 1], [93, 1], [101, 1], [107, 1], [114, 1],
+    [181, 0.6], [184, 0.6], [185, 0.6], [188, 0.6], [190, 0.6], [191, 0.6], [195, 0.6], [202, 0.6], [208, 0.6], [212, 0.6]],
 };
 // How many glitch glyphs, at a moment of the song (1 = normal)
 export function glitchRateAt(t, T = TIMING) {
@@ -81,12 +94,14 @@ export function glitchRateAt(t, T = TIMING) {
   return 2 - ramp(T.glitchDownAt, T.glitchDownTo);
 }
 const ROUND_BARS = 4;
+// The Vector Theme's beat: about 143.5 BPM, its first bar line at 0:00 (measured from the recording)
+const SONG_BEAT = 60 / 143.5, SONG_BAR1 = 0;
 
 const ready = () => sound.ready() && sound.master;
 const lerp = (a, b, p) => a + (b - a) * p;
 // A brighter glitch glyph when a note starts (t: audio time)
 function glitchAt(t) {
-  setTimeout(() => { if (state) spawnGlitch({ hot: true }); }, Math.max(0, (t - sound.ctx.currentTime) * 1000));
+  setTimeout(() => { if (state) spawnGlitch({ hot: true, clear: true }); }, Math.max(0, (t - sound.ctx.currentTime) * 1000));
 }
 // One blip in the alerts' square voice, held for dur
 function blip(t, f, dur, peak) {
@@ -159,12 +174,12 @@ function filterEl() {
 }
 // mix: how far to red. The green fades out faster than the red comes in, so the middle is a dark red-brown rather
 // than olive. boost scales the red channel; glow adds red to everything (the whole screen flashes on a bass hit).
-function setMix(mix, boost = 1, glow = 0) {
+function setMix(mix, boost = 1, glow = 0, white = 0) {
   cancelAnimationFrame(unpaintRaf);
   painted = mix;
   if (mix <= 0) { document.documentElement.style.filter = ""; return; }
   const keep = Math.pow(1 - mix, 2.2), add = Math.min(1, mix);
-  const m = ID.map((v, i) => (v * keep + RED[i] * add) * (i < 5 ? boost : 1) + (i === 4 ? glow : 0));
+  const m = ID.map((v, i) => (v * keep + RED[i] * add) * (i < 5 ? boost : 1) + (i === 4 ? glow : 0) + (i === 9 || i === 14 ? white : 0));
   filterEl().setAttribute("values", m.map((v) => v.toFixed(3)).join(" "));
   document.documentElement.style.filter = "url(#title-song-red)";
 }
@@ -312,7 +327,9 @@ export function startTitleSong(isTitle, { timing = {}, onStage = () => {} } = {}
     // The colour follows the song's own clock.
     const bins = new Uint8Array(an.frequencyBinCount), hzPerBin = ctx.sampleRate / an.fftSize;
     const lo = Math.max(1, Math.floor(40 / hzPerBin)), hi = Math.ceil(160 / hzPerBin);
-    let level = 0, peak = 0.2, shown = 0, lastInfo = -1;
+    let level = 0, peak = 0.2, shown = 0, lastInfo = -1, armed = true, nextBeat = null;
+    me.shook = new Set(); me.cleaned = false;
+    setGlitchBeat(true); // "as the song fades in": the background glitches follow its beat from here
     me.crazy = now0() >= T.brightRedAt + 2; // jumping in after 1:20 skips the craziness
     function now0() { return from; }
     const frame = () => {
@@ -321,7 +338,7 @@ export function startTitleSong(isTitle, { timing = {}, onStage = () => {} } = {}
       if (now >= from - 0.05 && me.stage !== "song") set("song", Math.max(0, now));
       if (me.stage === "song" && Math.floor(now) !== lastInfo) { lastInfo = Math.floor(now); onStage("song", Math.max(0, now)); }
       let pulse = 0, hit = 0;
-      if (now >= T.brightRedAt) {
+      {
         // Bass hits: the bass now against its own recent average (so a held bass note settles back down); each hit
         // flashes up at once and fades over about a third of a second.
         an.getByteFrequencyData(bins);
@@ -331,8 +348,24 @@ export function startTitleSong(isTitle, { timing = {}, onStage = () => {} } = {}
         peak = peak + (level - peak) * 0.03; // the recent average
         hit = Math.max(0, Math.min(1, (level - peak * 1.05) / (peak * 0.35 + 0.01)));
         shown = Math.max(hit, shown * 0.88);
-        pulse = shown;
+        if (now >= T.brightRedAt) pulse = shown;
+        // A fresh bass hit (up past half after falling below a third) pulls the beat grid toward it if it's close:
+        // the grid follows the song even if its tempo wanders a little.
+        if (hit > 0.5 && armed) {
+          armed = false;
+          const near = nextBeat - now > SONG_BEAT / 2 ? nextBeat - SONG_BEAT : nextBeat, err = now - near;
+          if (Math.abs(err) < 0.12) nextBeat += err * 0.3;
+        } else if (hit < 0.3) armed = true;
       }
+      // The background glitches on the song's beat (*one beat in two at the normal rate, every beat when doubled)
+      if (nextBeat == null) nextBeat = SONG_BAR1 + Math.ceil((now - SONG_BAR1) / SONG_BEAT) * SONG_BEAT;
+      while (now >= nextBeat) {
+        if (now - nextBeat < 0.1 && Math.random() < 0.5 * glitchRateAt(now, T)) spawnGlitch({ clear: true });
+        nextBeat += SONG_BEAT;
+      }
+      // The extra shakes and the clean 26 mark, each once, as the song passes them
+      for (const [at, k] of T.shakes) if (now >= at && now < at + 1 && !me.shook.has(at)) { me.shook.add(at); shake(me, 16 * k, 1400 * (0.6 + 0.4 * k)); }
+      if (now >= T.cleanMarkAt && !me.cleaned) { me.cleaned = true; cleanSignatureMark(); }
       setGlitchRate(glitchRateAt(now, T));
       // 1:20: the craziness (once)
       if (now >= T.brightRedAt && !me.crazy && now < T.brightRedAt + 2) { me.crazy = true; goCrazy(me); }
@@ -340,7 +373,7 @@ export function startTitleSong(isTitle, { timing = {}, onStage = () => {} } = {}
       if (me.crazy && now < T.greenAt && hit > 0.85 && performance.now() - (me.lastKick || 0) > 250) {
         me.lastKick = performance.now();
         shake(me, 4, 140);
-        for (let i = 0; i < 3; i++) spawnGlitch({ hot: true, big: true, life: 300 });
+        for (let i = 0; i < 3; i++) spawnGlitch({ hot: true, big: true, life: 300, clear: true });
       }
       // VECTOR goes "visually messy" while the screen is red (Jason): a few cells flicker the way it formed.
       // *Up to 4% of its cells during the fade to red, 6-14% (with the bass) in bright red, back to clean with the green.
@@ -351,7 +384,7 @@ export function startTitleSong(isTitle, { timing = {}, onStage = () => {} } = {}
       const end = songBuf.duration - from + now; // (the song's length, in song time)
       if (now < T.redFadeAt) setMix(0);
       else if (now < T.brightRedAt) setMix(Math.min(1, (now - T.redFadeAt) / (T.brightRedAt - T.redFadeAt)), 0.75);
-      else if (now < T.greenAt) setMix(1, 0.6 + 0.8 * pulse, 0.1 * pulse * pulse + Math.pow(flash, 1.5));
+      else if (now < T.greenAt) setMix(1, 0.6 + 0.8 * pulse, 0.1 * pulse * pulse + Math.pow(flash, 1.5), 0.1 * Math.pow(flash, 1.5));
       else {
         // 3:49: back to green, slowly; all green 1 s after the song ends. ZOMBIEMOUSE stays red.
         if (!me.zombie) { me.zombie = true; redZombiemouse(); }
@@ -405,7 +438,7 @@ export function stopTitleSong() {
   document.body.style.transform = "";
   while (clipping > 0) clip(false);
   const logo = document.querySelector(".term-logo"); if (logo) { logo.style.transform = ""; logo.messy?.(0); }
-  setGlitchRate(1); setStaticBoost(1);
+  setGlitchRate(1); setStaticBoost(1); setGlitchBeat(false);
   muteAlerts(false);
   s.onStage?.("stopped");
 }

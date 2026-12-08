@@ -106,6 +106,7 @@ body.term .bs-note { display: block; font-size: .5rem; line-height: 1.8; color: 
 /* The byline above the mark (Jason, 2026-12-02); the box grows to fit it so it stays centred */
 .term-sig { width: max-content; }
 .term-sig-mark { width: var(--sig-w); }
+.term-sig-clean { width: var(--sig-w); height: auto; aspect-ratio: 373 / 374; display: block; } /* the clean 26 mark (title song, 3:05) */
 .term-sig-by { font-family: "Press Start 2P", monospace; font-size: calc(var(--sig-w) / 17.5); line-height: 1; letter-spacing: 0; white-space: pre; color: #33a861; margin-bottom: calc(var(--sig-w) / 9); text-align: center; line-height: 1.6; }
 .term-sig .ch.sp { margin-right: .35em; }
 @media (max-width: 600px) { .term-sig { --sig-w: 130px; bottom: max(7vh, env(safe-area-inset-bottom, 0px)); opacity: .75; } }

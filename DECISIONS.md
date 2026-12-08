@@ -5831,3 +5831,18 @@ Jason's notes, in his words, and what they became:
 - Every timing is in TIMING (ui/titlesong.js) and has a box in the preview, which also has "Jump to" any song time.
 - Jason: "Make sure the scroll bar on the right doesn't appear when the screen shakes." While the page shakes or the
   logo tears, the page's overflow is hidden (only if it wasn't scrollable anyway), then put back.
+
+## 2026-12-07: Easter egg title song, part 5 (preview only)
+- "Make it so that the random blips that follow the music can't appear behind any other text on screen": the
+  music's glitches (one per note, the beat ones, the big ones on hard hits) pick a spot clear of all text, the logo,
+  the 26 mark, buttons and boxes (up to 30 tries; none free, no glyph). The 1:20 burst still goes anywhere.
+- "As the song fades in, have the background blips use the same logic as the beat and have them appear to the beat
+  of the playing song." From the song's start the random background glitches pause; they come on the song's beat
+  instead (*143.5 BPM from 0:00, nudged into line by its bass hits; one beat in two at the normal rate, every beat
+  when doubled). When it's over the random ones come back.
+- "Have the single red flash just a tiny bit less pure red. Like 10%." *The flash now adds 10% green and blue.
+- The 1:20 shake again at 1:27, 1:33, 1:41, 1:47, 1:54, then "slightly more subtle" (*60%: 10 px, 1.2 s) at 3:01,
+  3:04, 3:05, 3:08, 3:10, 3:11, 3:15, 3:22, 3:28, 3:32 (TIMING.shakes).
+- "At 3:05 change that graphic from the pixel version used currently to a clean vector version and have it stay
+  that way." Traced from img/26-letter-publishing.jpg into a vector outline (img/26-letter-mark.svg); at 3:05 the
+  mark flickers between the two a few times and stays clean until the page reloads.

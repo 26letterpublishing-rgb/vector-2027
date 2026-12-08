@@ -32,6 +32,7 @@ const FIELDS = [
   ["glitchDownAt", "Glitches back to normal from", secs, mmss],
   ["glitchDownTo", "…normal by", secs, mmss],
   ["greenAt", "Back to green from (song time)", secs, mmss],
+  ["cleanMarkAt", "Clean 26 Letter mark at (song time)", secs, mmss],
 ];
 function loadTiming() { try { return { ...TIMING, ...JSON.parse(localStorage.getItem(STORE)) }; } catch { return { ...TIMING }; } }
 function drawFields() {
