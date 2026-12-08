@@ -5767,3 +5767,18 @@ after the logo finished appearing."
   *Repeats every 4 bars (his second set came about 4 bars after the first). The "pieces" before it locks in are
   the three bars with notes.
 - Jason, on the tapped chorus in the preview: "Sounds right."
+
+## 2026-12-07: Easter egg title song, part 2: the alerts morph into the chorus, then the full song (preview only)
+Jason: "I want the blips and chirps that are already in the background menu to slowly morph from the way they
+currently sound to the new sound you created. Then, I want to add an audio file (full song) that starts playing
+after the notes repeat at the true rhythm about 4 times."
+- 30 s after the VECTOR logo (unchanged), *8 morphing alerts. The first is an ordinary background alert; each one
+  after plays the next piece of the chorus a little more like the chorus: pitches slide from the alerts' high
+  chirps down to the chorus notes, notes stretch to their real lengths, and the gaps shrink from the usual 5-12 s
+  to about 2 s. (About a minute in all.)
+- Then the blips play the chorus in tempo, 4 times round (about 27 s).
+- *Then the full song (public/assets/music/half-time-pulse.m4a) starts from the top on the next bar line, in time
+  with the blips, and the blips stop: they hand over to it. *It plays on the Music volume.
+- *When the song ends the normal alerts come back; it doesn't play again until the title screen is reached again.
+  Leaving the title screen stops everything (the song fades out in under a second).
+- The 26 Letter Publishing mark is now in the preview too (Jason noticed it was missing); the panel can be hidden.

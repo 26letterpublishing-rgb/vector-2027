@@ -2,7 +2,7 @@
 // The background (static, glyphs, hum, alerts) and the VECTOR logo are the real ones from ui/terminal.js.
 import { sound } from "../ui/sound.js";
 import { startBackground, startAmbience, logoCanvas, formSignature, resetSignature } from "../ui/terminal.js";
-import { startTitleSong, skipTitleSongWait, stopTitleSong } from "../ui/titlesong.js";
+import { startTitleSong, skipTitleSongWait, skipToTitleSong, stopTitleSong, MORPH_ALERTS, LOOPS_BEFORE_SONG } from "../ui/titlesong.js";
 
 const $ = (s) => document.querySelector(s);
 const stageEl = $("[data-stage]");
@@ -21,10 +21,15 @@ function begin() {
     stageEl.textContent = `Logo done. The tune starts in ${left} s`;
     countdown = setInterval(() => { left -= 1; if (left > 0 && stageEl.dataset.stage === "waiting") stageEl.textContent = `Logo done. The tune starts in ${left} s`; }, 1000);
     startTitleSong(() => true, {
-      onStage: (s) => {
+      onStage: (s, n) => {
+        const was = stageEl.dataset.stage;
         stageEl.dataset.stage = s;
-        if (s === "pieces") { clearInterval(countdown); stageEl.textContent = "The blips are playing pieces of the hook…"; }
-        if (s === "locked") stageEl.textContent = "Locked in: the full hook, looping in tempo";
+        if (s !== "waiting") clearInterval(countdown);
+        if (s === "morph") stageEl.textContent = `Morphing: alert ${n} of ${MORPH_ALERTS} (alert 1 is an ordinary one)`;
+        if (s === "locked") stageEl.textContent = n ? `Locked in: ${n} of ${LOOPS_BEFORE_SONG} times round` : "Locked in: the chorus in tempo";
+        if (s === "song") stageEl.textContent = "The full song is playing";
+        if (s === "done") stageEl.textContent = "The song has ended: the normal alerts are back";
+        if (s === "stopped" && was === "done") stageEl.dataset.stage = "done";
       },
     });
   });
@@ -45,14 +50,4 @@ $("[data-hide]").addEventListener("click", (e) => {
   const tucked = $(".ts-panel").classList.toggle("tucked");
   e.currentTarget.textContent = tucked ? "Show panel" : "Hide this panel";
 });
-// The real song at the hook (bar 49, 80.2 s): four bars. Decoded in memory (the local server can't seek in a file).
-let songBuf = null, songSrc = null;
-$("[data-ab]").addEventListener("click", async () => {
-  sound.unlock();
-  const ctx = sound.ctx;
-  if (!songBuf) songBuf = await ctx.decodeAudioData(await (await fetch("assets/music/half-time-pulse.m4a")).arrayBuffer());
-  try { songSrc?.stop(); } catch { /* already stopped */ }
-  songSrc = ctx.createBufferSource(); songSrc.buffer = songBuf;
-  const g = ctx.createGain(); g.gain.value = 0.8; songSrc.connect(g).connect(ctx.destination);
-  songSrc.start(0, 80.2, 6.7);
-});
+$("[data-tosong]").addEventListener("click", () => { clearInterval(countdown); skipToTitleSong(); });

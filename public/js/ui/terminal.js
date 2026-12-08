@@ -20,6 +20,8 @@ export const gib = () => GIB[Math.floor(Math.random() * GIB.length)];
 let humOn = false, alertTimer = null, alertsMuted = false;
 // The title song easter egg (ui/titlesong.js) takes over the background alerts while it plays.
 export function muteAlerts(on) { alertsMuted = Boolean(on); }
+// The background alerts: [frequency, seconds] (0 = a gap). The title song morphs from these.
+export const ALERTS = [[[1568, 0.05], [1318, 0.05]], [[988, 0.04], [988, 0.04], [1480, 0.08]], [[2093, 0.03], [0, 0.05], [2093, 0.03]], [[784, 0.06], [1175, 0.1]], [[1760, 0.02], [1568, 0.02], [1397, 0.02], [1318, 0.05]]];
 const ready = () => sound.ready() && sound.master;
 function tone(t, f, dur, { type = "square", peak = 0.04, to = null, dest = null } = {}) {
   const ctx = sound.ctx, o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t);
@@ -107,7 +109,6 @@ export function startAmbience() {
   const lfo = ctx.createOscillator(); lfo.frequency.value = 0.28;
   const lg = ctx.createGain(); lg.gain.value = 0.35; lfo.connect(lg).connect(hum.gain); lfo.start();
   hum.gain.setValueAtTime(0, ctx.currentTime); hum.gain.linearRampToValueAtTime(0.6, ctx.currentTime + 4);
-  const ALERTS = [[[1568, 0.05], [1318, 0.05]], [[988, 0.04], [988, 0.04], [1480, 0.08]], [[2093, 0.03], [0, 0.05], [2093, 0.03]], [[784, 0.06], [1175, 0.1]], [[1760, 0.02], [1568, 0.02], [1397, 0.02], [1318, 0.05]]];
   const next = () => {
     if (!alertsMuted && ready() && document.body.classList.contains("term") && !document.body.classList.contains("hush") && !document.querySelector("[data-term-quiet]")) {
       const pat = ALERTS[Math.floor(Math.random() * ALERTS.length)];
