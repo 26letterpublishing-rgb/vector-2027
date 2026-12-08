@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VECTOR · Vector logo options</title>
+<link rel="stylesheet" href="css/terminal.css" />
+<style>
+  /* Preview (Jason, 2026-12-07): a clean, stylized vector VECTOR logo that the pixel one could turn into.
+     Round 2: "Something like the screenshot but no strokes. Just green letters on a black background." Jagged,
+     hand-cut, slanted letters with spikes; flat green, no gradients, no outlines, no arrows. */
+  :root { --g: #4ade80; --g2: #2b9958; --g3: #0f3d22; }
+  body.red { --g: #ff4a3d; --g2: #c0392b; --g3: #3d0f0f; }
+  body { margin: 0; background: #000; color: var(--g); font-family: "Press Start 2P", ui-monospace, monospace; padding: 28px; }
+  h1 { font-size: 14px; margin: 0 0 8px; }
+  p { font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: var(--g2); max-width: 760px; line-height: 1.5; }
+  .bar { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0 22px; }
+  button { font: inherit; font-size: 10px; background: transparent; color: var(--g); border: 1px solid var(--g2); padding: 8px 12px; cursor: pointer; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 22px; }
+  .card { border: 1px solid var(--g3); padding: 22px 18px 16px; }
+  .card h2 { font-size: 11px; margin: 0 0 6px; }
+  .card .why { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--g2); margin: 0 0 14px; min-height: 3em; }
+  .card svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .pix { margin-bottom: 26px; }
+  .card.pop svg { animation: pop 2s ease-out; }
+  @keyframes pop { 0% { scale: 1.15; } 100% { scale: 1; } }
+</style>
+</head>
+<body>
+<h1>PREVIEW · A vector VECTOR logo</h1>
+<p>Jagged, hand-cut letters like your picture: solid green on black, no outlines, no gradients, no arrows.
+  Three takes on the same idea. "Show in red" shows them on the song's red screen; "Shake test" shows the 15% pop.</p>
+<div class="bar">
+  <button data-red>Show in red</button>
+  <button data-shake>Shake test (15% pop)</button>
+</div>
+<div class="pix"><div style="font-size:10px;margin-bottom:8px">Today's pixel logo, for comparison:</div><canvas data-pixel></canvas></div>
+<div class="grid" data-grid></div>
+<script type="module">
+  import { logoCanvas } from "./js/ui/terminal.js";
+  try { const cv = logoCanvas(() => {}, { late: [0, 1] }); document.querySelector("[data-pixel]").replaceWith(cv); } catch { document.querySelector(".pix").remove(); }
+
+  // Shard letters: filled outlines (holes cut with even-odd), about 90 wide and 100 tall, spikes past the box.
+  const SHARD = {
+    V: "M-8 -16 L26 2 L44 66 L64 4 L96 -8 L58 102 L48 132 L38 102 Z",
+    E: "M2 2 L98 -16 L78 18 L34 22 L32 40 L70 37 L62 60 L30 62 L28 80 L84 75 L72 102 L-12 114 L4 92 Z",
+    C: "M10 8 L92 -6 L78 22 L36 26 L26 74 L74 70 L62 98 L6 104 L-14 118 L2 90 Z",
+    T: "M-6 -2 L102 -16 L90 14 L62 16 L52 102 L42 136 L30 104 L36 18 L6 20 Z",
+    O: "M14 0 L84 -6 L96 8 L82 98 L66 108 L2 112 L-8 98 L4 10 Z M34 24 L70 21 L62 85 L26 88 Z",
+    R: "M0 0 L80 -8 L98 10 L90 46 L72 56 L106 128 L68 104 L46 62 L32 63 L26 106 L-8 118 Z M36 20 L72 16 L68 40 L34 43 Z",
+  };
+  // Knife cuts: thin black slits across each letter (a gap, not an outline)
+  const CUTS = {
+    V: "M10 20 L70 56 L68 60 L8 25 Z", E: "M-2 70 L90 48 L90 52 L-2 75 Z", C: "M0 40 L60 -2 L63 1 L3 45 Z",
+    T: "M30 60 L70 40 L71 44 L31 64 Z", O: "M-6 64 L98 40 L98 44 L-6 69 Z", R: "M40 70 L100 90 L98 94 L38 74 Z",
+  };
+  // Round 3 (Jason: A, the top left one, "without the serifs, and the "V" should be larger, skewed dramatically, and stick out"):
+  // the same letters with no spurs or tails past their edges.
+  const CLEAN = {
+    V: "M-4 -4 L28 -4 L44 62 L64 -4 L94 -4 L60 100 L30 100 Z",
+    E: "M2 0 L92 -4 L84 20 L34 22 L32 40 L70 38 L64 60 L30 62 L28 78 L84 76 L76 100 L-6 102 Z",
+    C: "M8 0 L92 -4 L84 22 L36 24 L28 76 L76 74 L68 100 L-4 102 Z",
+    T: "M-2 0 L100 -6 L92 18 L62 18 L54 100 L28 100 L36 20 L-8 22 Z",
+    O: "M14 0 L84 -4 L94 10 L82 98 L68 104 L2 106 L-8 94 L4 10 Z M34 24 L70 21 L62 85 L26 88 Z",
+    R: "M0 0 L80 -6 L98 10 L90 46 L76 54 L96 100 L66 100 L48 62 L32 63 L28 102 L-4 104 Z M36 20 L72 16 L68 40 L34 43 Z",
+  };
+  const bigVWord = (vScale, vSkew, vX, vY) => {
+    const v = `<g transform="translate(${vX} ${vY}) skewX(${vSkew}) scale(${vScale})"><path fill-rule="evenodd" fill="var(--g)" d="${CLEAN.V}"/></g>`;
+    return v + [..."ECTOR"].map((ch, i) => `<g transform="translate(${(i + 1) * 92} 0)"><path fill-rule="evenodd" fill="var(--g)" d="${CLEAN[ch]}"/></g>`).join("");
+  };
+  // Round 4 (Jason: "almost exactly like A but with a bigger V, no serifs on E or C", and "at least one version with
+  // a perfectly circular O"). The O is drawn outside the slant so it stays a true circle.
+  // Round 5 (the top line meets the tips exactly: its ends run along the arms' top edges, no square corners) (Jason's mock-ups of A5; the second adds a thin black cut from the bottom of the V's centre gap down to its point): "filled in O, and a thin line at the top of the V connecting the two tips".
+  const aWord = ({ vScale = 1.3, vSkew = -18, vX = -6, vY = -30, ring = 0, solidO = false, vLine = 0 }) => {
+    const p = (d) => `<path fill-rule="evenodd" fill="var(--g)" d="${d}"/>`;
+    const at = (i, inner) => `<g transform="translate(${i * 92} 0)">${inner}</g>`;
+    const circle = (cx, cy, R, r0) => `M${cx - R} ${cy} a${R} ${R} 0 1 0 ${2 * R} 0 a${R} ${R} 0 1 0 ${-2 * R} 0 Z M${cx - r0} ${cy} a${r0} ${r0} 0 1 0 ${2 * r0} 0 a${r0} ${r0} 0 1 0 ${-2 * r0} 0 Z`;
+    return `<g transform="translate(${vX} ${vY}) skewX(${vSkew}) scale(${vScale})">${p(SHARD.V)}${vLine ? p(`M-8 -16 L96 -8 L${96 - 2.67 * vLine} ${-8 + vLine} L${-8 + 1.89 * vLine} ${-16 + vLine} Z`) + `<path fill="#000" d="M43.2 60 L44.9 60 L48.9 133 L47.1 133 Z"/>` : ""}</g>`
+      + at(1, p(CLEAN.E)) + at(2, p(CLEAN.C)) + at(3, p(SHARD.T))
+      + (solidO ? `<g transform="translate(${4 * 92} 0) skewX(10)"><circle cx="36" cy="51" r="53" fill="var(--g)"/></g>` : ring ? `<g transform="translate(${4 * 92} 0) skewX(10)">${p(circle(36, 51, 53, ring))}</g>` : at(4, p(SHARD.O)))
+      + at(5, p(SHARD.R));
+  };
+  const WORD = "VECTOR";
+  const word = (adv, extra = () => "", dy = () => 0) => [...WORD].map((ch, i) => `<g transform="translate(${i * adv} ${dy(i)})"><path fill-rule="evenodd" fill="var(--g)" d="${SHARD[ch]}"/>${extra(ch, i)}</g>`).join("");
+
+  const OPTIONS = [
+    {
+      name: "A7 · Your mock-up",
+      why: "A5 with the O filled in solid, a thin line joining the V's two top tips, and a thin black cut from the bottom of the V's centre gap down to its bottom tip.",
+      svg: () => `<svg viewBox="-90 -60 680 210"><g transform="skewX(-10)">${aWord({ solidO: true, vLine: 2.4 })}</g></svg>`,
+    },
+    {
+      name: "A4 · A, bigger V",
+      why: "A as it was, with E and C cleaned up (no spurs) and the V 1.3 times the size, leaning harder and sticking out above.",
+      svg: () => `<svg viewBox="-90 -60 680 210"><g transform="skewX(-10)">${aWord({})}</g></svg>`,
+    },
+    {
+      name: "A5 · A, bigger V, round O",
+      why: "The same with a perfectly circular O (a thick ring). The circle stays round; it doesn't lean with the rest.",
+      svg: () => `<svg viewBox="-90 -60 680 210"><g transform="skewX(-10)">${aWord({ ring: 26 })}</g></svg>`,
+    },
+    {
+      name: "A6 · A, bigger V, round O (thinner)",
+      why: "A thinner circle with a bigger hole, so the O reads more like a target or a lens.",
+      svg: () => `<svg viewBox="-90 -60 680 210"><g transform="skewX(-10)">${aWord({ ring: 34 })}</g></svg>`,
+    },
+    {
+      name: "A2 · Shards, big V",
+      why: "A without the spurs and tails. The V is 1.4 times the size and leans hard, reaching up and out past the word.",
+      svg: () => `<svg viewBox="-110 -80 700 220"><g transform="skewX(-10)">${bigVWord(1.4, -22, -10, -40)}</g></svg>`,
+    },
+    {
+      name: "A3 · Shards, huge V",
+      why: "The same, with the V even bigger (1.7 times) and leaning harder: it towers over the word.",
+      svg: () => `<svg viewBox="-150 -110 740 270"><g transform="skewX(-10)">${bigVWord(1.7, -32, -20, -55)}</g></svg>`,
+    },
+    {
+      name: "A · Shards (the one you picked, for reference)",
+      why: "Every letter cut from sharp angles, leaning forward, with spikes stabbing out past the edges (V, T and R drop below the line).",
+      svg: () => `<svg viewBox="-40 -40 640 200"><g transform="skewX(-10)">${word(92)}</g></svg>`,
+    },
+    {
+      name: "B · Shards, knife-cut",
+      why: "The same letters with a thin slash cut through each one, like they've been sliced. Still just green on black.",
+      svg: () => `<svg viewBox="-40 -40 640 200"><g transform="skewX(-10)">${word(92, (ch) => `<path fill="#000" d="${CUTS[ch]}"/>`)}</g></svg>`,
+    },
+    {
+      name: "C · Rising, packed",
+      why: "Closest to your picture: the letters crowd together and climb up to the right, each a little higher than the last.",
+      svg: () => `<svg viewBox="-40 -90 620 250"><g transform="rotate(-6 280 60) skewX(-12)">${word(84, () => "", (i) => [8, -4, 4, -8, 0, -12][i])}</g></svg>`,
+    },
+  ];
+  document.querySelector("[data-grid]").innerHTML = OPTIONS.map((o) => `<div class="card"><h2>${o.name}</h2><div class="why">${o.why}</div>${o.svg()}</div>`).join("");
+  document.querySelector("[data-red]").addEventListener("click", (e) => {
+    const red = document.body.classList.toggle("red");
+    e.currentTarget.textContent = red ? "Show in green" : "Show in red";
+  });
+  document.querySelector("[data-shake]").addEventListener("click", () => {
+    document.querySelectorAll(".card").forEach((c) => { c.classList.remove("pop"); void c.offsetWidth; c.classList.add("pop"); });
+  });
+</script>
+</body>
+</html>

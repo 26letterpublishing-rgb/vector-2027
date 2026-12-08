@@ -38,7 +38,7 @@
 // alerts return. It doesn't start again until the title screen is reached again.
 // "The timing is critical so I may have multiple fine adjustments": every timing is in TIMING below.
 import { sound } from "./sound.js";
-import { muteAlerts, ALERTS, spawnGlitch, setGlitchRate, setGlitchBeat, setStaticBoost, redZombiemouse, cleanSignatureMark } from "./terminal.js";
+import { muteAlerts, ALERTS, spawnGlitch, setGlitchRate, setGlitchBeat, setStaticBoost, redZombiemouse, cleanSignatureMark, vectorLogo } from "./terminal.js";
 
 const BPM = 144;
 const EIGHTH = 60 / BPM / 2;
@@ -235,6 +235,17 @@ function shake(me, px, ms) {
   };
   step();
 }
+// The pixel VECTOR becomes the clean vector one (Jason, 2026-12-07: "Have the pixel logo change to vector during the
+// red flash ... Hide the transition during the shake"). Once; it stays vector until the logo is drawn again.
+function swapLogo(me) {
+  if (me.vecLogo) return null;
+  me.vecLogo = true;
+  const old = document.querySelector(".term-logo");
+  if (!old || old.classList.contains("term-logo-vec")) return old;
+  const svg = vectorLogo();
+  old.replaceWith(svg);
+  return svg;
+}
 // 1:20 (Jason: "really go crazy ... Add some of your own effects")
 function goCrazy(me) {
   shake(me, 16, 1400);
@@ -250,11 +261,13 @@ function goCrazy(me) {
   };
   flare();
   // The logo tears sideways a few times
-  const logo = document.querySelector(".term-logo");
+  let logo = document.querySelector(".term-logo");
   if (logo) {
     let n = 0;
     clip(true);
     const tear = () => {
+      // *Mid-tear (about a quarter second in, at the height of the flash and shake) the pixel logo is swapped out
+      if (n === 2) { logo.style.transform = ""; logo = swapLogo(me) || logo; }
       if (state !== me || n++ >= 6) { logo.style.transform = ""; clip(false); return; }
       logo.style.transform = `translateX(${(Math.random() * 2 - 1) * 24}px) skewX(${(Math.random() * 2 - 1) * 18}deg)`;
       setTimeout(tear, 70 + Math.random() * 90);
@@ -409,6 +422,7 @@ export function startTitleSong(isTitle, { timing = {}, onStage = () => {} } = {}
         nextBeat += SONG_BEAT;
       }
       // The clean 26 mark, once, as the song passes it
+      if (now >= T.brightRedAt + 2 && !me.vecLogo) swapLogo(me);
       if (now >= T.cleanMarkAt && !me.cleaned) { me.cleaned = true; cleanSignatureMark(); }
       setGlitchRate(glitchRateAt(now, T));
       // 1:20: the craziness (once)

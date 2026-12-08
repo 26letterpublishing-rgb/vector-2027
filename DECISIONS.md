@@ -5872,3 +5872,12 @@ Jason's notes, in his words, and what they became:
 - Jason: "Each time the screen shakes, enlarge the VECTOR 26 letterpublishing logo by 15% and have it slowly go
   back to it's standard size within 2 seconds." Then: "No not the VECTOR logo, the vector 26letterpublishing logo."
   Only the clean 26 Letter Publishing mark, so only from 3:05 (Jason: "Only after 3:05"), grows to 115% at once on every shake (the listed ones, the 1:20 one and the small bass-hit ones), easing back over 2 s.
+- A vector VECTOR logo (options page: public/vector-logo-options.html). Jason picked the jagged, hand-cut "A": solid
+  green on black, no outlines, no gradients, no arrows. Then: no serifs on the E or C, a bigger V that leans hard and
+  sticks out, a solid perfectly round O, a thin line joining the V's top tips (meeting them cleanly) and a thin cut
+  from the bottom of the V's centre gap down to its point ("A7").
+- "Have the pixel logo change to vector during the red flash ... Hide the transition during the shake." At 1:20,
+  *about a quarter second into the logo tear and the big shake, the pixel logo is swapped for A7 (same size, so
+  nothing moves). *While red it is "visually messy" too: now and then a letter jumps a few pixels.
+- "once the logo changes it doesn't change back": it stays vector (kept in memory like the red ZOMBIEMOUSE; *a page
+  reload starts it as pixels again). Jason may change his mind after seeing it.

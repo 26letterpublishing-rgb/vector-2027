@@ -321,12 +321,61 @@ const W = WORD.reduce((n, L) => n + LETTERS[L][0].length, 0) + WORD.length - 1, 
 // opts.late: when the slowest tenth of the cells lock in (ms; default 5-14 s). The title song preview uses a
 // quicker logo (Jason: "Have the logo appear 8 seconds sooner").
 export function logoCanvas(onDone = null, { late } = {}) {
+  // Once the title song has turned VECTOR into the vector logo it stays so (Jason: "once the logo changes it doesn't
+  // change back"): kept in memory, like the red ZOMBIEMOUSE.
+  if (logoVec) { const svg = vectorLogo(); if (onDone) setTimeout(onDone, 0); return svg; }
   const cv = document.createElement("canvas"); cv.className = "term-logo"; cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "Vector");
   const dpr = Math.min(2, window.devicePixelRatio || 1), px = Math.min(window.innerWidth * 0.84, 500);
   cv.width = Math.round(px * dpr); cv.height = Math.round((px * H) / W * dpr);
   cv.style.height = `${(px * H) / W}px`;
   buildLogo(cv, onDone, late);
   return cv;
+}
+// The clean vector VECTOR (Jason's "A7", 2026-12-07; drawn on vector-logo-options.html): jagged slanted letters,
+// a big hard-leaning V with a thin line joining its top tips and a thin cut from its centre gap down to its point,
+// E and C without spurs, and a solid, perfectly round O. The title song swaps the pixel logo for it at 1:20.
+const VEC = {
+  V: "M-8 -16 L26 2 L44 66 L64 4 L96 -8 L58 102 L48 132 L38 102 Z",
+  VLINE: "M-8 -16 L96 -8 L89.6 -5.6 L-3.46 -13.6 Z",
+  VCUT: "M43.2 60 L44.9 60 L48.9 133 L47.1 133 Z",
+  E: "M2 0 L92 -4 L84 20 L34 22 L32 40 L70 38 L64 60 L30 62 L28 78 L84 76 L76 100 L-6 102 Z",
+  C: "M8 0 L92 -4 L84 22 L36 24 L28 76 L76 74 L68 100 L-4 102 Z",
+  T: "M-6 -2 L102 -16 L90 14 L62 16 L52 102 L42 136 L30 104 L36 18 L6 20 Z",
+  R: "M0 0 L80 -8 L98 10 L90 46 L72 56 L106 128 L68 104 L46 62 L32 63 L26 106 L-8 118 Z M36 20 L72 16 L68 40 L34 43 Z",
+};
+let vecIds = 0, logoVec = false;
+export function vectorLogo() {
+  logoVec = true;
+  const id = `vecCut${++vecIds}`, fill = LOGO_PAL.solid;
+  const p = (d, extra = "") => `<path fill="${fill}" fill-rule="evenodd" d="${d}"${extra}/>`;
+  const at = (i, inner) => `<g data-l transform="translate(${i * 92} 0)">${inner}</g>`;
+  // Same width and height as the pixel logo, so nothing below it moves; the V, T and R reach past the box.
+  const px = Math.min(window.innerWidth * 0.84, 500), h = 112, w = (h * W) / H;
+  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", "term-logo term-logo-vec"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Vector");
+  svg.setAttribute("viewBox", `${272 - w / 2} -4 ${w} ${h}`);
+  svg.style.height = `${(px * H) / W}px`; svg.style.overflow = "visible";
+  svg.innerHTML = `<defs><mask id="${id}" maskUnits="userSpaceOnUse" x="-40" y="-40" width="200" height="200">
+    <rect x="-40" y="-40" width="200" height="200" fill="#fff"/><path d="${VEC.VCUT}" fill="#000"/></mask></defs>
+    <g transform="skewX(-10)">
+      <g data-l transform="translate(-6 -30) skewX(-18) scale(1.3)"><g mask="url(#${id})">${p(VEC.V)}</g>${p(VEC.VLINE)}</g>
+      ${at(1, p(VEC.E))}${at(2, p(VEC.C))}${at(3, p(VEC.T))}
+      <g data-l transform="translate(368 0) skewX(10)"><circle cx="36" cy="51" r="53" fill="${fill}"/></g>
+      ${at(5, p(VEC.R))}
+    </g>`;
+  // "Visually messy" while the screen is red (like the pixel logo's): at random a letter jumps a little, for a frame.
+  const base = [...svg.querySelectorAll("[data-l]")].map((g) => g.getAttribute("transform"));
+  let lastMess = 0;
+  svg.messy = (level) => {
+    // (every 90 ms, like the pixel logo's mess; back to clean at once at 0)
+    if (level > 0 && performance.now() - lastMess < 90) return;
+    lastMess = performance.now();
+    svg.querySelectorAll("[data-l]").forEach((g, i) => {
+      const hit = level > 0 && Math.random() < level * 1.5;
+      g.setAttribute("transform", hit ? `translate(${(Math.random() * 2 - 1) * 6} ${(Math.random() * 2 - 1) * 3}) ${base[i]}` : base[i]);
+    });
+  };
+  return svg;
 }
 function buildLogo(cv, onDone, late) {
   const cells = [];
