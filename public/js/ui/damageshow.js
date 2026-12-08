@@ -281,12 +281,14 @@ export class DamageShow {
     const reduced = document.body.classList.contains("reduced") || matchMedia("(prefers-reduced-motion: reduce)").matches;
     const plan = damagePlan(event, { reduced });
     this.show = { event, plan, start: performance.now(), broken: 0, slammed: 0, reduced, exiting: false };
-    this.show.audio = this.onStart(plan, event);
+    // A sound that fails to schedule must never stop the show itself.
+    try { this.show.audio = this.onStart(plan, event); } catch (err) { console.warn("damage show sound:", err); this.show.audio = null; }
     this.stage();
   }
 
   // Stop everything at once (combat reset).
   cancel() {
+    this.uninvert(true);
     this.show?.audio?.stop?.();
     this.queue = [];
     this.after = [];
@@ -377,6 +379,26 @@ export class DamageShow {
     this.layer.style.setProperty("--ek", st.style.getPropertyValue("--ek"));
     this.layer.style.setProperty("--mag", m.toFixed(2));
     this.fitChips(); // a bigger number can push the chips off the top
+  }
+
+  // ∞ INFINITE (Jason, 2026-12-08: "when infinite triggers and the word infinite shows up on screen, invert the colors of
+  // the whole app. fade them back to normal after the animation finishes"). An overlay that inverts everything under
+  // it: on at once, then it fades away once the show is over.
+  invert() {
+    this.uninvert(true);
+    const el = document.createElement("div");
+    el.className = "dmg-invert";
+    el.setAttribute("aria-hidden", "true");
+    document.body.appendChild(el);
+    this.invertEl = el;
+  }
+  uninvert(now = false) {
+    const el = this.invertEl;
+    if (!el) return;
+    this.invertEl = null;
+    if (now) { el.remove(); return; }
+    el.classList.add("fading");
+    setTimeout(() => el.remove(), 1400);
   }
 
   // Shake the whole screen; harder (and longer) the bigger the number.
@@ -607,6 +629,7 @@ export class DamageShow {
       const text = fmtNumber(value);
       if (this.numberEl.dataset.text !== text) {
         writeNumber(this.numberEl, value, text);
+        if (isInfinite(value) && !s.inverted) { s.inverted = true; this.invert(); }
         // The flames on a burning number span its width (padding and margins cancel out).
         if (value >= E_FROM) this.stageEl?.style.setProperty("--numw", `${this.numberEl.offsetWidth}px`);
         this.numberEl.dataset.text = text;
@@ -666,6 +689,7 @@ export class DamageShow {
     s.applying = t >= plan.ringAt;
     this.syncBack();
     if (t >= plan.end) {
+      if (s.inverted) this.uninvert();
       this.clearLayers();
       this.shakeTarget?.classList.remove("dmg-shake");
       this.next();

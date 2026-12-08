@@ -53,6 +53,7 @@ export function playShowAudio(plan, event) {
   const nodes = [];
 
   const tone = (type, f0, f1, start, dur, gain, { clean: isClean = false, attack = 0.006 } = {}) => {
+    start = Math.max(t0, start);                  // never before now (Web Audio throws, and the show stopped)
     const osc = ctx.createOscillator();
     osc.type = type;
     // Pitches stay audible and positive, whatever the numbers do.
@@ -71,6 +72,7 @@ export function playShowAudio(plan, event) {
   };
 
   const noise = (kind, f0, f1, q, start, dur, gain, { attack = 0.004, clean: isClean = false } = {}) => {
+    start = Math.max(t0, start);
     const src = ctx.createBufferSource();
     src.buffer = sound.noiseBuffer();
     src.loop = true;

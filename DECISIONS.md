@@ -6082,3 +6082,13 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
 - Fixed: a faint ghost of the exponent showed behind the number (the mantissa and exponent now each have their own
   fill). Fixed: the music's damage riff read 1e21 and up as a 5-digit number; from a quintillion it now plays the
   biggest riff (tier 18) instead of one that would drone on for minutes near the top.
+
+## 2026-12-08: ∞ INFINITE inverts the whole app
+- Jason: "when infinite triggers and the word infinite shows up on screen, invert the colors of the whole app. fade
+  them back to normal after the animation finishes".
+- The moment the number reads "∞ INFINITE", everything on screen flips to inverted colors at once (an overlay with
+  backdrop-filter: invert, over everything, never blocking taps). *When the damage show ends it fades back over 1.3 s.
+  (While inverted, cyan reads as red; that's the invert, not a pause.)
+- Fixed (it shipped in 26a7dc1): a hit whose dice total was already in "e" range scheduled the catch-fire sound a
+  moment in the past; Web Audio threw and the damage show never played. Sounds are now never scheduled before "now",
+  and a sound error can no longer stop the show.

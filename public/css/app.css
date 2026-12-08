@@ -1131,6 +1131,9 @@ button.skill-chip.on { background: color-mix(in srgb, var(--attr) 25%, transpare
 .dmg-numfire i.back { z-index: 0; bottom: 45%; height: calc(var(--size) * var(--fh) * (1 + var(--ek, 0) * .8)); filter: blur(1.5px) brightness(1.15); }
 .dmg-numfire i.front { z-index: 2; bottom: 2%; height: calc(var(--size) * var(--fh)); filter: blur(1.5px); opacity: .7; mix-blend-mode: screen; }
 @media (prefers-reduced-motion: reduce) { .dmg-flames i, .dmg-numfire i { animation: none; } }
+/* ∞ INFINITE inverts the whole app (Jason, 2026-12-08), then fades back once the show is over. */
+.dmg-invert { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; -webkit-backdrop-filter: invert(1); backdrop-filter: invert(1); opacity: 1; transition: opacity 1.3s ease-in-out; }
+.dmg-invert.fading { opacity: 0; }
 
 
 body.reduced .dmg-num, body.reduced .dmg-num::before, body.reduced .dmg-num::after { animation-duration: .2s; }
