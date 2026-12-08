@@ -168,6 +168,8 @@ export function spawnGlitch({ hot = false, big = false, life = 400, clear = fals
   if (spot) { s.style.left = `${spot[0]}px`; s.style.top = `${spot[1]}px`; }
   else { s.style.left = `${rand(2, 96)}vw`; s.style.top = `${rand(2, 94)}vh`; }
   s.style.fontSize = `${size}px`;
+  // A glyph that lives longer than the usual 0.4 s holds and then fades over its whole life (it would vanish in 0.33 s)
+  if (life > 450) s.style.animation = `termGlyphHold ${life}ms linear both`;
   glyphBox.append(s);
   setTimeout(() => s.remove(), life);
 }

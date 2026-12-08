@@ -83,7 +83,7 @@ export const TIMING = {
   // Song times of the extra shakes: [seconds, strength]. 1 = the 1:20 shake (16 px, 1.4 s); *0.6 after 1:54.
   // Jason moved some by "about 3/4ths of a second": 1:41 earlier; 1:33, 3:01, 3:08, 3:28 later.
   shakes: [[87, 1], [93.75, 1], [100.25, 1], [107.25, 1], [114, 1],
-    [181.75, 0.6], [183, 0.6], [185, 0.6], [188.75, 0.6], [190, 0.6], [191, 0.6], [195, 0.6], [202, 0.6], [208.75, 0.6], [212, 0.6]],
+    [181.75, 0.6], [182, 0.6], [185, 0.6], [187.75, 0.6], [190, 0.6], [191, 0.6], [195, 0.6], [202, 0.6], [208.75, 0.6], [212, 0.6]],
   glitchMax: 6, // the glitches at their most: 6 = six times as many as at the song's start (Jason)
   redBgUntil: 210, // 3:30: after the 1:20 flash the red background is a bit brighter (the static shows more) until
   // here, then it fades back as the song ends
@@ -366,26 +366,36 @@ export function startTitleSong(isTitle, { timing = {}, onStage = () => {} } = {}
       // The background glitches on the song's beat (*one beat in two at the normal rate, every beat when doubled)
       if (nextBeat == null) nextBeat = SONG_BAR1 + Math.ceil((now - SONG_BAR1) / SONG_BEAT) * SONG_BEAT;
       while (now >= nextBeat) {
-        if (now - nextBeat < 0.1) {
-          // 0.5 glitches a beat at the normal rate, 2 a beat at four times as many
-          const want = 0.5 * glitchRateAt(now, T);
+        const beat = nextBeat, live = now - beat < 0.1; // (a jump skips the beats it passes)
+        if (live) {
+          // *More glitches a beat, and longer-lived, as the rate climbs, so "x6" fills the screen (Jason saw only 3):
+          // 0.5 a beat at the normal rate, about 7 a beat lasting 1.4 s at six times (about 25 on screen at once).
+          const rate = glitchRateAt(now, T), want = 0.5 * Math.pow(rate, 1.5), life = Math.round(400 + 200 * (rate - 1));
           const n = Math.floor(want) + (Math.random() < want % 1 ? 1 : 0);
-          for (let i = 0; i < n; i++) setTimeout(() => { if (state === me) spawnGlitch({ clear: true }); }, i * 40);
+          for (let i = 0; i < n; i++) setTimeout(() => { if (state === me) spawnGlitch({ clear: true, life }); }, i * 12);
+        }
+        // The extra shakes land on the beat nearest their time (Jason: "too many shakes that are off beat")
+        // (one a beat: if two land on the same beat the later one takes the next)
+        for (const [at, k] of T.shakes) if (!me.shook.has(at) && beat >= at - SONG_BEAT / 2) {
+          me.shook.add(at);
+          if (beat - at > 1) continue; // long gone (after a jump)
+          if (live) { shake(me, 16 * k, 1400 * (0.6 + 0.4 * k)); me.lastKick = performance.now() + 1400; }
+          break;
+        }
+        // *After 1:20 a hard bass hit gives a small shake and a few big glyphs, now only on a beat and at most one
+        // a second (they were on every hard hit, off the beat), and never just after a listed shake.
+        if (live && me.crazy && now < T.greenAt && shown > 0.75 && performance.now() - (me.lastKick || 0) > 1000) {
+          me.lastKick = performance.now();
+          shake(me, 4, 140);
+          for (let i = 0; i < 3; i++) spawnGlitch({ hot: true, big: true, life: 300, clear: true });
         }
         nextBeat += SONG_BEAT;
       }
-      // The extra shakes and the clean 26 mark, each once, as the song passes them
-      for (const [at, k] of T.shakes) if (now >= at && now < at + 1 && !me.shook.has(at)) { me.shook.add(at); shake(me, 16 * k, 1400 * (0.6 + 0.4 * k)); }
+      // The clean 26 mark, once, as the song passes it
       if (now >= T.cleanMarkAt && !me.cleaned) { me.cleaned = true; cleanSignatureMark(); }
       setGlitchRate(glitchRateAt(now, T));
       // 1:20: the craziness (once)
-      if (now >= T.brightRedAt && !me.crazy && now < T.brightRedAt + 2) { me.crazy = true; goCrazy(me); }
-      // Afterwards the hardest hits give a small shake and a few big glyphs (not during the fade back).
-      if (me.crazy && now < T.greenAt && hit > 0.85 && performance.now() - (me.lastKick || 0) > 250) {
-        me.lastKick = performance.now();
-        shake(me, 4, 140);
-        for (let i = 0; i < 3; i++) spawnGlitch({ hot: true, big: true, life: 300, clear: true });
-      }
+      if (now >= T.brightRedAt && !me.crazy && now < T.brightRedAt + 2) { me.crazy = true; me.lastKick = performance.now() + 1400; goCrazy(me); }
       // VECTOR goes "visually messy" while the screen is red (Jason): a few cells flicker the way it formed.
       // *Up to 4% of its cells during the fade to red, 6-14% (with the bass) in bright red, back to clean with the green.
       const mess = now < T.redFadeAt ? 0 : now < T.brightRedAt ? 0.04 * (now - T.redFadeAt) / (T.brightRedAt - T.redFadeAt)

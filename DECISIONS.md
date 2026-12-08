@@ -5860,3 +5860,12 @@ Jason's notes, in his words, and what they became:
 - "1:46 too early by .25 seconds": *the 1:47 shake, now 1:47.25. "3:03 too late by 1 second": *the 3:04 shake,
   now 3:03.
 - Jason: "Keep the dip" (the 2:40 glitch dip stays).
+- Jason (at 1:16): "I figured by this point the screen would be absolutely full of them, but I only see 3 total."
+  *As the glitch rate climbs, each beat drops more glitches (0.5 x rate^1.5: about 7 a beat at 6x) and they last
+  longer (0.4 s at normal, 1.4 s at 6x; long-lived ones hold, then fade). About 25-30 on screen at 6x.
+- "There's too many shakes that are off beat." *Every listed shake now lands on the song beat nearest its time
+  (one a beat). The small shakes on hard bass hits after 1:20 now come only on a beat, at most one a second, and
+  not right after a listed shake (they used to come on every hard hit).
+- "the shake at 304 should be at 303" and "The shake at 3:09 should be at 3:08": those two shakes 1 s earlier
+  (3:02 and 3:07.75 in the list, landing on the beats at 3:02.3 and 3:07.7).
+- Jason found Jump to, so no "skip to 2:55" button.

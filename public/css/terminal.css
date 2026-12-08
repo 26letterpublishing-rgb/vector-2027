@@ -16,6 +16,8 @@ body.term .term-static, body.term .term-glyphs { display: block; }
 /* ZOMBIEMOUSE after the title song: red, and it stays red (Jason, 2026-12-07) */
 .term-sig.zm-red .zm { color: #ff3b3b; text-shadow: 0 0 6px rgba(255, 59, 59, .45); }
 @keyframes termGlyph { 0% { opacity: 1; } 100% { opacity: 0; } }
+/* Longer-lived glyphs (the title song at its busiest): they hold, then fade */
+@keyframes termGlyphHold { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
 
 /* Typed characters: their space is held from the start, so nothing moves */
 body.term .ch { visibility: hidden; }
