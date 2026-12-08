@@ -5782,3 +5782,20 @@ after the notes repeat at the true rhythm about 4 times."
 - *When the song ends the normal alerts come back; it doesn't play again until the title screen is reached again.
   Leaving the title screen stops everything (the song fades out in under a second).
 - The 26 Letter Publishing mark is now in the preview too (Jason noticed it was missing); the panel can be hidden.
+
+## 2026-12-07: Easter egg title song, part 3: the Vector Theme, the fade-in and the red (preview only)
+Jason: "After the logo forms wait 8 seconds instead of 30. I want the song file I give you to fade into full volume
+over the course of 15 seconds. After the song plays for 1 minute and 11 seconds, the screen starts to fade slowly from
+green to red, and then at 1:20 there's a sharp shift in the color to be a bright red. If possible I'd like the red to
+pulsate with the sound of the music. The timing is critical so I may have multiple fine adjustments." And: "I want
+the actual song to start playing in the middle of the 4th set."
+- The song is now "Vector Theme song.m4a" (03 Other Resources/Music; copied to public/assets/music/vector-theme.m4a).
+  Measured: 3:59, about 143.5 BPM, bar 1 right at 0:00.
+- 8 s wait after the logo, then the 8 morphing alerts, then the blips in tempo.
+- The song starts from 0:00 on bar 3 of the 4th time round, fading from silence to full over 15 s. *The blips finish
+  that round, then stop.
+- At song time 1:11 the whole screen fades from green toward a *dim red; at 1:20 it snaps to bright red that pulses
+  with the bass (*dimmer between hits, with a red glow over the whole screen on each hit). Jason's own exception to
+  "red is reserved for game-wide pauses": this is his easter egg.
+- *When the song ends (or the title screen goes away) the green comes back over 1.5 s and the normal alerts return.
+- Every timing is in TIMING in ui/titlesong.js; the preview has boxes to try changes, plus "Jump to just before the red".
