@@ -431,7 +431,9 @@ export function startTitleSong(isTitle, { timing = {}, onStage = () => {} } = {}
       // VECTOR goes "visually messy" while the screen is red (Jason): a few cells flicker the way it formed.
       // *Up to 4% of its cells during the fade to red, 6-14% (with the bass) in bright red, back to clean with the green.
       const mess = now < T.redFadeAt ? 0 : now < T.brightRedAt ? 0.04 * (now - T.redFadeAt) / (T.brightRedAt - T.redFadeAt)
-        : now < T.greenAt ? 0.06 + 0.08 * pulse : 0.06 * Math.max(0, 1 - (now - T.greenAt) / Math.max(1, songBuf.duration + 1 - T.greenAt));
+        : now < T.greenAt ? 0.06 + 0.08 * pulse : 0.06 * Math.max(0, 1 - (now - T.greenAt) / Math.max(1, songBuf.duration - T.greenAt));
+      // (still by the moment the music ends, and from then on: Jason, "make sure the new logo doesn't glitch anymore after
+      // the song ends")
       // The new vector logo holds still for its first 4 s (Jason: "don't have it glitch for about 4 seconds. It draws too
       // much attention to it. I want it to be a bit more surprising")
       const calm = me.vecAt && performance.now() - me.vecAt < 4000;

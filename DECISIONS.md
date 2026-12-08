@@ -5887,3 +5887,6 @@ Jason's notes, in his words, and what they became:
 - "When the logo first changes to the new one, don't have it glitch for about 4 seconds. It draws too much attention
   to it. I want it to be a bit more surprising." The vector logo holds still (no messy jumps) for 4 s after the swap.
 - "Stop it at the swap": the 1:20 sideways tear stops the moment the logo turns vector, so the new one arrives still.
+- "It's fine to have it occur after 4 seconds though" (the messy jumps after the first 4 s stay). "Also make sure the
+  new logo doesn't glitch anymore after the song ends": the jumps fade out from 3:49 and stop by the moment the music
+  ends; after that the logo stays still.
