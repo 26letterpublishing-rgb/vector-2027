@@ -5846,3 +5846,10 @@ Jason's notes, in his words, and what they became:
 - "At 3:05 change that graphic from the pixel version used currently to a clean vector version and have it stay
   that way." Traced from img/26-letter-publishing.jpg into a vector outline (img/26-letter-mark.svg); at 3:05 the
   mark flickers between the two a few times and stays clean until the page reloads.
+- Jason: "When I said to double the background glitches, that wasn't enough. Try quadrupling instead." Every
+  "doubled" point is now four times as many (TIMING.glitchMax = 4): on the beat that's two glitches a beat.
+- "After the red flash, have the red background a bit brighter so you can see the static more. Keep it that way
+  until around 3:30 and have it slowly fade back as the song ends." *From 1:20 a little red is added everywhere (5%)
+  and the static is 3.5x as strong; from 3:30 both fade out by 1 s after the song ends.
+- Shakes moved "about 3/4ths of a second": *his "140" taken as the 1:41 shake, now 1:40.25; 1:33, 3:01, 3:08 and
+  3:28 now 0.75 s later.

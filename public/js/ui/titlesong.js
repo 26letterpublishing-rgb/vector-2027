@@ -81,17 +81,22 @@ export const TIMING = {
   logoLate: [3000, 6000], // ms: the VECTOR logo's last cells lock in by 6 s (was 14 s: "8 seconds sooner")
   cleanMarkAt: 185, // 3:05: the 26 Letter Publishing mark turns clean (vector)
   // Song times of the extra shakes: [seconds, strength]. 1 = the 1:20 shake (16 px, 1.4 s); *0.6 after 1:54.
-  shakes: [[87, 1], [93, 1], [101, 1], [107, 1], [114, 1],
-    [181, 0.6], [184, 0.6], [185, 0.6], [188, 0.6], [190, 0.6], [191, 0.6], [195, 0.6], [202, 0.6], [208, 0.6], [212, 0.6]],
+  // Jason moved some by "about 3/4ths of a second": 1:41 earlier; 1:33, 3:01, 3:08, 3:28 later.
+  shakes: [[87, 1], [93.75, 1], [100.25, 1], [107, 1], [114, 1],
+    [181.75, 0.6], [184, 0.6], [185, 0.6], [188.75, 0.6], [190, 0.6], [191, 0.6], [195, 0.6], [202, 0.6], [208.75, 0.6], [212, 0.6]],
+  glitchMax: 4, // the glitches at their most: 4 = four times as many (Jason: "doubling ... wasn't enough. Try quadrupling")
+  redBgUntil: 210, // 3:30: after the 1:20 flash the red background is a bit brighter (the static shows more) until
+  // here, then it fades back as the song ends
 };
 // How many glitch glyphs, at a moment of the song (1 = normal)
 export function glitchRateAt(t, T = TIMING) {
   const ramp = (a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
   if (t < T.glitchUpAt) return 1;
-  if (t < T.glitchDipAt) return 1 + ramp(T.glitchUpAt, T.glitchUpTo);
-  if (t < T.glitchDipLow) return 2 - ramp(T.glitchDipAt, T.glitchDipLow);
-  if (t < T.glitchDownAt) return 1 + ramp(T.glitchDipLow, T.glitchDipBack);
-  return 2 - ramp(T.glitchDownAt, T.glitchDownTo);
+  const up = T.glitchMax - 1;
+  if (t < T.glitchDipAt) return 1 + up * ramp(T.glitchUpAt, T.glitchUpTo);
+  if (t < T.glitchDipLow) return T.glitchMax - up * ramp(T.glitchDipAt, T.glitchDipLow);
+  if (t < T.glitchDownAt) return 1 + up * ramp(T.glitchDipLow, T.glitchDipBack);
+  return T.glitchMax - up * ramp(T.glitchDownAt, T.glitchDownTo);
 }
 const ROUND_BARS = 4;
 // The Vector Theme's beat: about 143.5 BPM, its first bar line at 0:00 (measured from the recording)
@@ -222,7 +227,7 @@ function goCrazy(me) {
   const flare = () => {
     const p = (performance.now() - t0) / 2500;
     if (state !== me) return;
-    setStaticBoost(p >= 1 ? 1 : 1 + 9 * Math.pow(1 - p, 2));
+    me.flare = p >= 1 ? 1 : 1 + 9 * Math.pow(1 - p, 2);
     if (p < 1) requestAnimationFrame(flare);
   };
   flare();
@@ -360,7 +365,12 @@ export function startTitleSong(isTitle, { timing = {}, onStage = () => {} } = {}
       // The background glitches on the song's beat (*one beat in two at the normal rate, every beat when doubled)
       if (nextBeat == null) nextBeat = SONG_BAR1 + Math.ceil((now - SONG_BAR1) / SONG_BEAT) * SONG_BEAT;
       while (now >= nextBeat) {
-        if (now - nextBeat < 0.1 && Math.random() < 0.5 * glitchRateAt(now, T)) spawnGlitch({ clear: true });
+        if (now - nextBeat < 0.1) {
+          // 0.5 glitches a beat at the normal rate, 2 a beat at four times as many
+          const want = 0.5 * glitchRateAt(now, T);
+          const n = Math.floor(want) + (Math.random() < want % 1 ? 1 : 0);
+          for (let i = 0; i < n; i++) setTimeout(() => { if (state === me) spawnGlitch({ clear: true }); }, i * 40);
+        }
         nextBeat += SONG_BEAT;
       }
       // The extra shakes and the clean 26 mark, each once, as the song passes them
@@ -380,16 +390,21 @@ export function startTitleSong(isTitle, { timing = {}, onStage = () => {} } = {}
       const mess = now < T.redFadeAt ? 0 : now < T.brightRedAt ? 0.04 * (now - T.redFadeAt) / (T.brightRedAt - T.redFadeAt)
         : now < T.greenAt ? 0.06 + 0.08 * pulse : 0.06 * Math.max(0, 1 - (now - T.greenAt) / Math.max(1, songBuf.duration + 1 - T.greenAt));
       document.querySelector(".term-logo")?.messy?.(mess);
+      // *The brighter red background: a little red added everywhere (5%) and the static 3.5x, from 1:20 to 3:30,
+      // then fading out by 1 s after the song ends.
+      const songEnd = songBuf.duration + 1;
+      const bg = now < T.brightRedAt ? 0 : now < T.redBgUntil ? 1 : Math.max(0, 1 - (now - T.redBgUntil) / Math.max(1, songEnd - T.redBgUntil));
+      setStaticBoost(Math.max(me.flare || 1, 1 + 2.5 * bg));
       const flash = me.crazy ? Math.max(0, 1 - (now - T.brightRedAt) / 0.6) : 0; // "everything briefly flash red"
       const end = songBuf.duration - from + now; // (the song's length, in song time)
       if (now < T.redFadeAt) setMix(0);
       else if (now < T.brightRedAt) setMix(Math.min(1, (now - T.redFadeAt) / (T.brightRedAt - T.redFadeAt)), 0.75);
-      else if (now < T.greenAt) setMix(1, 0.6 + 0.8 * pulse, 0.1 * pulse * pulse + Math.pow(flash, 1.5), 0.1 * Math.pow(flash, 1.5));
+      else if (now < T.greenAt) setMix(1, 0.6 + 0.8 * pulse, 0.1 * pulse * pulse + Math.pow(flash, 1.5) + 0.05 * bg, 0.1 * Math.pow(flash, 1.5));
       else {
         // 3:49: back to green, slowly; all green 1 s after the song ends. ZOMBIEMOUSE stays red.
         if (!me.zombie) { me.zombie = true; redZombiemouse(); }
         const g = Math.min(1, (now - T.greenAt) / Math.max(1, songBuf.duration + 1 - T.greenAt));
-        setMix(1 - g, lerp(0.6 + 0.8 * pulse, 1, g), 0.1 * pulse * pulse * (1 - g));
+        setMix(1 - g, lerp(0.6 + 0.8 * pulse, 1, g), (0.1 * pulse * pulse + 0.05 * bg) * (1 - g));
         if (now >= songBuf.duration + 1) { set("done"); stopTitleSong(); return; }
       }
       me.raf = requestAnimationFrame(frame);
