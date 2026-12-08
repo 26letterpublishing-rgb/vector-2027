@@ -5899,3 +5899,5 @@ Jason's notes, in his words, and what they became:
   reset; the preview's menu items open a stand-in screen with BACK and MAIN MENU to try it. *The real menu gets this
   when the title song is wired in (not yet: it needs Jason's go-ahead).
 - "3:11 shake remove. Add shake at 3:03": the 3:11 shake is gone; a new one at 3:03 (on the beat at 3:03.1).
+- "3:01.5 Shake, 3:03 Shake, 3:07 move to 3:08. Remove 3:11 shake." Around 3:00 the shakes are now 3:01.5, 3:03,
+  3:05, 3:08, 3:10 (each on its nearest beat); none at 3:11 (Jason's tab still had the old build).
