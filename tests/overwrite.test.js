@@ -64,3 +64,12 @@ test("Overwrite: no Reverence, no Overwrite", () => {
   assert.equal(fightAbilityOptions(combat, "john").find((a) => a.id === "ge:overwrite").note, "1 Reverence needed");
   assert.equal(useFightAbility(combat, "john", "ge:overwrite").ok, false);
 });
+
+test("Overwrite's balls: 1 for every 10 Milestones awarded (none before 10)", async () => {
+  const { lottery } = await import("../public/js/engine/abilities.js");
+  const { createCharacter } = await import("../public/js/engine/creation.js");
+  const c = createCharacter({ id: "g", name: "G", race: "Human", className: "Ghostwalker", skills: ["Athletics", "Brawn", "Melee", "Firearms"] }); // starts with a Ghost Eye
+  c.attributes.NUL = { dice: dicePoolForRating(9) };
+  const balls = () => lottery(c).find((e) => e.id === "ge:overwrite")?.balls || 0;
+  for (const [m, want] of [[0, 0], [9, 0], [10, 1], [19, 1], [20, 2], [35, 3]]) { c.milestonesSeen = m; assert.equal(balls(), want, `${m} Milestones`); }
+});

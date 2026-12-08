@@ -11,7 +11,7 @@ import { ATTRIBUTES, MINI_RULES } from "./config.js";
 import { CLASSES, ALL_CLASS_NAMES, RACES } from "./creation.js";
 import { attributeRating, skillLevel, dieUp, rollingDice, canAim } from "./rules.js";
 import { REAL_CLASS_ABILITIES, GHOST_EYES, CLASS_BONUS, GHOST_HIGH_BALLS } from "./classabilities.js";
-import { cyberCount } from "./cybernetics.js";
+import { cyberCount, characterMilestones } from "./cybernetics.js";
 
 // The universal Abilities: one of each per Attribute. balls[rating] = how many
 // balls it has at that Attribute Rating (ratings above the last listed keep
@@ -854,7 +854,7 @@ export const heritageOpen = (character, e) => (e.tier !== "mid" || ownedFromPool
 export const hasGhostEyes = (character) => cyberCount(character, "ghost-eye") > 0;
 const GHOST_BY_ID = Object.fromEntries(GHOST_EYES.map((e) => [e.id, e]));
 export const ghostOpen = (character, e) => hasGhostEyes(character) && (!e.nul || (character?.attributes?.NUL ? attributeRating(character, "NUL") : 0) >= e.nul);
-export const ghostBalls = (e) => e.balls ?? GHOST_HIGH_BALLS;
+export const ghostBalls = (e, character = null) => (e.ballsPerMilestones ? Math.floor(characterMilestones(character) / e.ballsPerMilestones) : e.balls ?? GHOST_HIGH_BALLS);
 
 function heritageInfo(id) {
   const g = GHOST_BY_ID[id];
@@ -915,7 +915,8 @@ function fullLottery(character) {
     if (!ownsAbility(character, e.id) && heritageOpen(character, e)) list.push({ id: e.id, balls: heritageBalls(e, character) });
   }
   for (const e of GHOST_EYES) {
-    if (!ownsAbility(character, e.id) && ghostOpen(character, e)) list.push({ id: e.id, balls: ghostBalls(e) });
+    const balls = ghostBalls(e, character);
+    if (balls > 0 && !ownsAbility(character, e.id) && ghostOpen(character, e)) list.push({ id: e.id, balls });
   }
   return list;
 }
