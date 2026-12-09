@@ -6166,3 +6166,12 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
 - *GMs can give the Black Market pieces to NPCs too (NPCs tab).
 - Art: `../Art Handoff 3.md` (Jason: "I'll need another image handoff before you add art."): the 22 Cart Mart pictures,
   the Legs icon, and the 8 Black Market text pictures; plus Male and Androgynous Class pictures. Stand-ins until then.
+
+## Ghost Eyes hallucination: the jumpscare (2026-12-08)
+- Jason: "The hallucination will turn the screen pure black. When the player taps the screen the jumpscare image will show
+  for .35 seconds and then go back to the standard Vector app screen they were on. No sound effects. No transitions. Just
+  black>image>vector". The picture: `03 Other Resources/Image Assets/jumpscare image` (2160 × 4800 PNG), copied as a
+  1080-wide JPEG to assets/hallucinations/jumpscare.jpg (*made smaller for phones; Jason's file untouched).
+- Preview public/jumpscare-preview.html (js/ui/jumpscare.js). Jason asked to see 0.2 s too, then: "0.2 s, add it".
+  Hallucination #52, jumpscare. *The picture fits the screen whole (black at the sides on wide screens); *it's loaded
+  before the screen goes black; *the tap can't press anything underneath; *in or out of a fight.

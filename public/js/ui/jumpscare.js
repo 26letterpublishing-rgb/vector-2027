@@ -2,7 +2,8 @@
 // the player taps the screen the jumpscare image will show for .35 seconds and then go back to the standard Vector app
 // screen they were on. No sound effects. No transitions. Just black>image>vector". The picture is Jason's
 // (03 Other Resources/Image Assets/jumpscare image), made smaller for phones. Nothing real changes.
-export const JUMPSCARE_RULES = { showMs: 350 };
+// Jason picked 0.2 s over 0.35 s on the preview ("0.2 s, add it").
+export const JUMPSCARE_RULES = { showMs: 200 };
 const SRC = "assets/hallucinations/jumpscare.jpg";
 
 let showing = false;
