@@ -41,22 +41,20 @@ export function dingSound() {
   const a = sound.ctx;
   if (!a || !sound.fx) return;
   const t = a.currentTime + 0.02;
-  // Jason (2026-12-08): "a bit more like Facebooks sound. Just close not the same." A soft, bubbly rising "bloop-bloop":
-  // two short rounded pops a fifth apart, each dipping into its pitch from above like a water drop, with a warm
-  // marimba-like overtone and a quick fade. Loud, but round rather than ringing.
+  // Jason (2026-12-08): "a bit more like Facebooks sound. Just close not the same", then (the first try "sounds too much
+  // like a car squealing to a halt") "more like a water drop." Two "plip"s: a pure sine that bends quickly UP (a falling
+  // pitch read as a squeal), no overtones, a soft start and a short fade. The second drop is higher.
   const bus = a.createGain(); bus.gain.value = 1; bus.connect(sound.fx);
-  const pop = (freq, at, vol) => {
-    for (const [mult, v, len, type] of [[1, vol, 0.32, "sine"], [2, vol * 0.22, 0.14, "triangle"], [4.01, vol * 0.06, 0.06, "sine"]]) {
-      const o = a.createOscillator(), g = a.createGain();
-      o.type = type;
-      o.frequency.setValueAtTime(freq * mult * 1.18, at); o.frequency.exponentialRampToValueAtTime(freq * mult, at + 0.035);
-      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(v, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
-      o.connect(g).connect(bus); o.start(at); o.stop(at + len + 0.05);
-    }
+  const drop = (from, to, at, vol) => {
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(from, at); o.frequency.exponentialRampToValueAtTime(to, at + 0.07);
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.2);
+    o.connect(g).connect(bus); o.start(at); o.stop(at + 0.25);
   };
-  pop(740, t, 0.7);           // F#5
-  pop(1109, t + 0.1, 0.75);   // C#6
-  setTimeout(() => bus.disconnect(), 1200);
+  drop(520, 1250, t, 0.8);
+  drop(700, 1700, t + 0.14, 0.8);
+  setTimeout(() => bus.disconnect(), 1000);
 }
 
 let showing = false;
