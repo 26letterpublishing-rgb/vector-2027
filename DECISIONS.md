@@ -6293,4 +6293,4 @@ Jason: "I could make an npc with arms, legs, and feet with 99Tx6 armor but their
 
 Jason: "Explore Features is not going to be in the public build without some hoops. I plan on charging $5 to unlock the ability to host a room. if someone buys it, it unlocks host a game. in the core rulebook, it will tell you gms can enter the classic konami code on a keyboard (up up down down left right left right B A) to have explore features show up."
 - Hosting a game: unlocked by a $5 purchase.
-- Explore Features: hidden until a GM types the Konami code (↑ ↑ ↓ ↓ ← → ← → B A) on a keyboard. The core rulebook tells GMs; the app never hints at it.
+- Explore Features: hidden until a GM types the Konami code (↑ ↑ ↓ ↓ ← → ← → B A) on a keyboard. The core rulebook tells GMs; the app never hints at it. Jason: "only gms (people who bought it) can enter the code": without the $5 purchase, the code does nothing.
