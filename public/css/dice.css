@@ -12,3 +12,9 @@
 
 /* The prototype's body font, scoped to the dice overlay so its text looks the same. */
 .dice-roll-shell { font-family: "Bahnschrift", "Rajdhani", "Segoe UI", system-ui, sans-serif; }
+
+/* NPC roll speed (2026-12-08): the GM's switch in the corner of the dice screen, NPC rolls only */
+.npc-speed { position: absolute; z-index: 6; top: 10px; right: 10px; display: flex; gap: 4px; align-items: center;
+  background: rgba(5, 14, 9, .82); border: 1px solid #2c6a3d; border-radius: 999px; padding: 4px 6px 4px 10px; font: 12px var(--mono, monospace); color: #9bb0a2; }
+.npc-speed button { font: inherit; min-width: 34px; padding: 4px 8px; border-radius: 999px; border: 1px solid transparent; background: none; color: #c9d6cd; cursor: pointer; }
+.npc-speed button.on { border-color: #4ade80; color: #04130a; background: #4ade80; font-weight: 700; }

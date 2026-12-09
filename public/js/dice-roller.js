@@ -503,7 +503,9 @@ export class PhysicalDiceRoller {
   // still on the table while the new dice roll in.
   // fusePartners: unfused dice already in the pool a new die may fuse with.
   // fuseValue(face) (optional): what a fused pair is worth (default: both dice).
-  rollPool({ sides, title, subtitle, onResolved, onSettled, anchor, fusion = true, damage = false, colors = null, fuseGroups = null, holdFused = null, carryFused = false, fusePartners = [], fuseValue = null, keepDice = false }) {
+  // speed (optional, default 1): the whole throw plays this many times faster (the GM's x2/x4/x8 for NPC rolls).
+  rollPool({ sides, title, subtitle, onResolved, onSettled, anchor, fusion = true, damage = false, colors = null, fuseGroups = null, holdFused = null, carryFused = false, fusePartners = [], fuseValue = null, keepDice = false, speed = 1 }) {
+    this.speed = speed > 1 ? speed : 1;
     this.keepDice = keepDice;
     this.fuseGroups = fuseGroups;
     this.fuseValue = fuseValue;
@@ -689,15 +691,18 @@ export class PhysicalDiceRoller {
 
   tick(time) {
     if (!this.active) return;
+    // Faster rolls run on a sped-up clock: the physics, the settle and every timing after it.
+    const speed = this.speed || 1;
+    if (speed > 1) time = this.startedAt + (time - this.startedAt) * speed;
     if (!this.lastPositionTime || time - this.lastPositionTime > 100) {
       this.positionAt(this.positionAnchor);
       this.lastPositionTime = time;
     }
-    const elapsed = Math.min((time - this.lastTime) / 1000, 0.05);
+    const elapsed = Math.min((time - this.lastTime) / 1000, 0.05 * speed);
     this.lastTime = time;
 
     if (!this.active.resolved) {
-      this.world.step(1 / 60, elapsed, 4);
+      this.world.step(1 / 60, elapsed, 4 * speed);
       for (const item of this.active.dice) {
         item.visual.group.position.copy(item.body.position);
         item.visual.group.quaternion.copy(item.body.quaternion);

@@ -6205,3 +6205,14 @@ Jason bought Warheads for a pistol by mistake: "It should be more clear what amm
 - Mech Rockets: "For Mechs."
 
 Also from Jason (2026-12-08): the XP to spend number is bigger and fades green → yellow; the Learn a new Skill list scrolls with the sheet (its own 320 px scroll box cut the last row).
+
+## NPC roll speed and Mute NPC dice (2026-12-08)
+
+Jason: "the GM gets the full animations for defense rolls for NPCs. Let's give the GM a x2, x4, and x8 speed toggle for those in combat." Approved on `npc-roll-speed-preview.html`, plus: "there needs to be a 'mute dice animations' toggle in the settings in case GMs don't want the players to know if their NPCs succeed by hearing the sounds."
+- While the GM's screen rolls for an NPC, the dice screen shows **NPC speed 1× 2× 4× 8×** in its top-right corner. The whole roll plays that much faster: the dice, the roll reveal, SUCCESS!/FAILURE. *It applies to every NPC roll (defense, To-Hit, damage), from the next roll, and is remembered on the GM's computer. Players' rolls and phones are never sped up.
+- Settings > **Mute NPC dice** (GM only, off by default*): NPC rolls on the GM's screen play with no dice sound, no reveal thunks and no SUCCESS!/FAILURE sound.
+- `dice-roller.js` `rollPool` takes an optional `speed` (default 1: unchanged); `playRollReveal` and `showResultText` take `speed` and `silent`.
+
+## Computers 5: a clean Black Market (2026-12-08)
+
+Jason: "If a player gets Computers 5, the Black Market is no longer glitchy. Don't add any new card though, just add this silently in the background as an easter egg kind of thing." At Computers 5 or more, the Black Market terminal shows plain letters: no lookalike characters and no dimmed letters, in the boot lines and the listings. Nothing announces it. The noise beside the skull and the ¥ stay*.

@@ -152,9 +152,11 @@ const SOUNDS = {
 };
 
 let layer = null, timer = null;
-export function showResultText(kind) {
+// speed (optional, default 1): the words play that many times faster (the GM's x2/x4/x8 for NPC rolls).
+export function showResultText(kind, { speed = 1, silent = false } = {}) {
   if (!WORDS[kind]) return;
-  if (ready()) SOUNDS[kind](ctx.currentTime + 0.03);
+  const fast = speed > 1 ? speed : 1;
+  if (ready() && !silent) SOUNDS[kind](ctx.currentTime + 0.03);
   layer?.remove(); clearTimeout(timer);
   const len = LENGTH[kind];
   layer = document.createElement("div");
@@ -173,5 +175,6 @@ export function showResultText(kind) {
   const ghost = kind === "win" ? `<div class="rt-ghost" aria-hidden="true"><div class="rt-word"><span class="rt-in">${word}</span></div></div>` : "";
     layer.innerHTML = `${echoes}${ghost}<div class="rt-copy lead"><div class="rt-word"><span class="rt-in">${word}</span></div></div>${sparks}`;
   document.body.append(layer);
-  timer = setTimeout(() => { layer?.remove(); layer = null; }, (len + 0.25) * 1000);
+  if (fast > 1) for (const a of layer.getAnimations({ subtree: true })) a.playbackRate = fast;
+  timer = setTimeout(() => { layer?.remove(); layer = null; }, ((len + 0.25) * 1000) / fast);
 }

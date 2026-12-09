@@ -558,8 +558,29 @@ export const roller = new PhysicalDiceRoller({
   shell: $("diceRollShell"), stage: $("diceRollStage"), title: $("diceRollTitle"), subtitle: $("diceRollSubtitle"),
   result: $("diceRollResult"), actions: $("diceRollActions"), canvasHost: $("diceRollCanvas"),
   // Dice clatter (Spaceship Architect's dice roll sound) on every roll.
-  onRollStart: () => sound.diceRoll(),
+  onRollStart: () => { if (!app.quietDice) sound.diceRoll(); }, // Mute NPC dice (GM Settings)
 });
+
+// NPC roll speed (Jason, 2026-12-08): a switch in the corner of the dice screen while the GM's screen rolls for an
+// NPC: 1x, 2x, 4x or 8x, from the next roll, remembered on this computer. Players' rolls are never sped up.
+const NPC_SPEEDS = [1, 2, 4, 8];
+const NPC_SPEED_KEY = "vector.npcRollSpeed";
+function npcRollSpeed() { try { const v = Number(localStorage.getItem(NPC_SPEED_KEY)); return NPC_SPEEDS.includes(v) ? v : 1; } catch { return 1; } }
+function showSpeedSwitch(on) {
+  $("diceRollShell").querySelector(".npc-speed")?.remove();
+  if (!on) return;
+  const box = document.createElement("div");
+  box.className = "npc-speed";
+  const now = npcRollSpeed();
+  box.innerHTML = `NPC speed ${NPC_SPEEDS.map((s) => `<button type="button" data-npc-speed="${s}" class="${s === now ? "on" : ""}">${s}×</button>`).join("")}`;
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-npc-speed]");
+    if (!b) return;
+    try { localStorage.setItem(NPC_SPEED_KEY, b.dataset.npcSpeed); } catch { /* storage blocked */ }
+    box.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  });
+  $("diceRollShell").append(box);
+}
 
 export function maybeStartRoll() {
   const p = combat.state.pending;
@@ -636,7 +657,14 @@ export function maybeStartRoll() {
   const runs = !spec.damage || spec.brutal; // built throw by throw
   // The roll reveal (Jason, 2026-12-04): every roll but damage, unless Settings turned it off for fights
   const reveal = !spec.damage && revealOn(true);
+  // The GM's screen rolling for an NPC (Jason, 2026-12-08): the speed switch on the dice screen (x2/x4/x8), and
+  // Settings > Mute NPC dice.
+  const npcRoll = !guest && !isPlayer;
+  const speed = npcRoll ? npcRollSpeed() : 1;
+  app.quietDice = npcRoll && audioPrefs().npcDiceMute === true;
+  showSpeedSwitch(npcRoll);
   const throwDice = () => roller.rollPool({
+    speed,
     keepDice: reveal,
     sides: spec.sides,
     fusion: Boolean(fuseGroups?.some(Boolean)),
@@ -656,7 +684,7 @@ export function maybeStartRoll() {
     },
     onSettled: async (results) => {
       const readout = reveal ? combat.rollReadout(results) : null;
-      if (readout) await playRollReveal({ host: $("diceRollShell"), ...readout });
+      if (readout) await playRollReveal({ host: $("diceRollShell"), ...readout, speed, silent: app.quietDice });
       // Lucky (Family Heirloom): a free To-Hit reroll once per fight.
       const lucky = p.rerollLocked !== p.step && combat.luckyAvailable(spec.roller);
       const tricks = ownTricks(spec.roller); // Dice tricks (fight/dicetricks.js)
@@ -2125,6 +2153,7 @@ prefSeg("critSound", "crits");
 prefSeg("endCards", "cards");
 prefSeg("resultText", "resultText");
 prefSeg("resultTextFight", "resultTextFight");
+prefSeg("npcDiceMute", "npcDiceMute");
 for (const [id, name] of [["volMaster", "master"], ["volMusic", "music"], ["volEffects", "effects"]]) {
   const input = $(id);
   input.value = Math.round(audioPrefs()[name] * 100);

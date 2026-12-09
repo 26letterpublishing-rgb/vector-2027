@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Preview: NPC roll speed (GM)</title>
+<link rel="stylesheet" href="css/app.css" />
+<link rel="stylesheet" href="css/dice.css" />
+<link rel="stylesheet" href="css/resulttext.css" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Press+Start+2P&family=VT323&display=swap" />
+<style>
+  body { color: #c9d6cd; min-height: 100vh; }
+  .pv-top { padding: 10px 16px; border-bottom: 1px solid #2a3a30; color: #9bb0a2; font-size: 13px; }
+  .pv-top b { color: #4ade80; letter-spacing: .12em; margin-right: 10px; }
+  .pv-wrap { max-width: 620px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
+  .pv-wrap p { margin: 0; font-size: 13px; color: #9bb0a2; line-height: 1.5; }
+  .pv-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pv-row button { font: inherit; font-size: 13px; color: #e4efe6; background: #12221a; border: 1px solid #2c6a3d; border-radius: 8px; padding: 9px 14px; cursor: pointer; }
+  .pv-row button:hover { border-color: #4ade80; }
+  #pvLast { font-size: 13px; color: #b6ffcf; min-height: 1.4em; }
+  /* The toggle as it would sit on the dice screen, GM only, NPC rolls only */
+  .npc-speed { position: absolute; z-index: 6; top: 10px; right: 10px; display: flex; gap: 4px; align-items: center;
+    background: rgba(5, 14, 9, .82); border: 1px solid #2c6a3d; border-radius: 999px; padding: 4px 6px 4px 10px; font-size: 12px; color: #9bb0a2; }
+  .npc-speed button { font: inherit; font-size: 12px; min-width: 34px; padding: 4px 8px; border-radius: 999px; border: 1px solid transparent; background: none; color: #c9d6cd; cursor: pointer; }
+  .npc-speed button.on { border-color: #4ade80; color: #04130a; background: #4ade80; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="pv-top"><b>VECTOR</b>Preview: speed up the NPC roll animations on the GM's screen. Nothing in the game changes until you approve it.</div>
+<div class="pv-wrap">
+  <p>When the GM's screen rolls for an NPC (Dodge and other defense rolls), a small speed switch shows in the corner of the dice screen: <b>1×</b>, <b>2×</b>, <b>4×</b> or <b>8×</b>. Tap it while the dice are rolling and it takes effect from the next roll. It's remembered on the GM's computer. Players' own rolls and the phones are never sped up.</p>
+  <div class="pv-row">
+    <button type="button" data-roll="dodge">Roll: Street Thug · Dodge (difficulty 9)</button>
+    <button type="button" data-roll="hit">Roll: Street Thug · To-Hit (no difficulty)</button>
+  </div>
+  <div id="pvLast"></div>
+</div>
+
+<section id="diceRollShell" class="dice-roll-shell" hidden aria-live="polite">
+  <div id="diceRollStage" class="dice-roll-stage">
+    <div class="dice-roll-copy"><strong id="diceRollTitle">Rolling</strong><span id="diceRollSubtitle"></span></div>
+    <div id="diceRollCanvas" class="dice-roll-canvas"></div>
+    <strong id="diceRollResult" class="dice-roll-result" hidden></strong>
+    <div id="diceRollActions" class="dice-roll-actions"></div>
+  </div>
+</section>
+
+<script type="module">
+import { PhysicalDiceRoller } from "./js/dice-roller.js";
+import { playRollReveal } from "./js/ui/rollreveal.js";
+import { resultKind } from "./js/ui/resulttext.js";
+import { sound } from "./js/ui/sound.js";
+
+const $ = (id) => document.getElementById(id);
+const SPEEDS = [1, 2, 4, 8];
+const KEY = "vector.npcRollSpeed";
+let speed = Number(localStorage.getItem(KEY)) || 1;
+const roller = new PhysicalDiceRoller({
+  shell: $("diceRollShell"), stage: $("diceRollStage"), title: $("diceRollTitle"), subtitle: $("diceRollSubtitle"),
+  result: $("diceRollResult"), actions: $("diceRollActions"), canvasHost: $("diceRollCanvas"),
+  onRollStart: () => sound.diceRoll?.(),
+});
+
+function speedSwitch() {
+  $("diceRollShell").querySelector(".npc-speed")?.remove();
+  const box = document.createElement("div");
+  box.className = "npc-speed";
+  box.innerHTML = `NPC speed ${SPEEDS.map((s) => `<button type="button" data-speed="${s}" class="${s === speed ? "on" : ""}">${s}×</button>`).join("")}`;
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-speed]");
+    if (!b) return;
+    speed = Number(b.dataset.speed);
+    localStorage.setItem(KEY, String(speed));
+    box.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  });
+  $("diceRollShell").append(box);
+}
+
+let busy = false;
+async function roll(kind) {
+  if (busy) return;
+  busy = true;
+  const used = speed, started = performance.now();
+  const sides = [6, 6, 8];
+  const difficulty = kind === "dodge" ? 9 : null;
+  speedSwitch();
+  roller.rollPool({
+    keepDice: true, sides, title: "Street Thug · " + (kind === "dodge" ? "Dodge" : "To-Hit"), subtitle: "The GM's screen", speed: used,
+    onSettled: async (results) => {
+      const kept = results.slice().sort((a, b) => b - a).slice(0, 2);
+      const skill = { name: kind === "dodge" ? "Dodge" : "Firearms", value: 1 };
+      const total = kept[0] + kept[1] + skill.value;
+      try { await playRollReveal({ host: $("diceRollShell"), difficulty, kept, skill, mods: [], total, kind: difficulty ? resultKind(total, difficulty) : null, speed: used }); }
+      finally {
+        roller.stop();
+        $("diceRollShell").hidden = true;
+        $("pvLast").textContent = `That roll took ${((performance.now() - started) / 1000).toFixed(1)} s at ${used}×.`;
+        busy = false;
+      }
+    },
+  });
+}
+document.querySelectorAll("[data-roll]").forEach((b) => b.addEventListener("click", () => roll(b.dataset.roll)));
+</script>
+</body>
+</html>

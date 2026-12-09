@@ -11,7 +11,8 @@
 //   burn(dealer)         mark a dealer burned
 //   opened(), closed()   listings change only while it's closed
 // }
-import { bmItem, bmPrice, glyph } from "../engine/blackmarket.js";
+import { bmItem, bmPrice, glyph as glyphOf } from "../engine/blackmarket.js";
+import { skillLevel } from "../engine/rules.js";
 import { aftermarketLine } from "../engine/aftermarket.js"; // Black Courier: Aftermarket
 import { BM_WEAPONS } from "../engine/bmweapondefs.js";
 import { ITEM_ART, pixelURL } from "./bmart.js";
@@ -40,6 +41,7 @@ const NOISE = "/\\-()[]+*#%=~:;<>|^";
 const noise = (n) => Array.from({ length: n }, () => NOISE[Math.floor(Math.random() * NOISE.length)]).join("");
 // 0-2 letters per line in a darker green (the boot lines).
 function dimSome(line) {
+  if (clear) return esc(line);
   const chars = [...line];
   const letters = chars.map((c, i) => (/\p{L}/u.test(c) ? i : -1)).filter((i) => i >= 0);
   const pick = new Set();
@@ -52,6 +54,7 @@ function dimSome(line) {
 // new each visit: every "ORDER" differs, but redraws don't jitter.
 let glitchSalt = 1, glitchN = 0;
 function glitch(s) {
+  if (clear) return esc(String(s).toUpperCase());
   let seed = [...String(s)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, (glitchSalt + 7919 * glitchN++) >>> 0);
   for (let i = 0; i < 3; i++) seed = (seed * 1103515245 + 12345) >>> 0;
   const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
@@ -64,6 +67,18 @@ function glitch(s) {
   }).join("");
 }
 const g = glitch;
+// Easter egg (Jason, 2026-12-08): "If a player gets Computers 5, the Black Market is no longer glitchy." No card, no
+// mention anywhere: the terminal just reads clean (no lookalike letters, no dimmed letters).
+let clear = false;
+const glyph = (s) => (clear ? String(s).toUpperCase() : glyphOf(s));
+const BOOT_CLEAR = [
+  "//[0x7F3A] HANDSHAKE ..... OK",
+  "ROUTING THROUGH 9 RELAYS :: EST 0.31s",
+  "SYS+E[M] FORGET.EXE /q /S -NOLOG",
+  "SIGNATURE MATCH ¥ :: ++TRUST_NO_ONE++",
+  "[=====---] DECRYPTING LEDGER",
+  "[========] OK",
+];
 const BOOT = [
   "//[0x7F3A] ΗΛΝÐЅΗΛҜΣ ..... ΘҜ",
   "ЯΘЦΓΙΝG ΓΗЯΘЦGΗ 9 ЯΣΛУЅ :: ΣЅΓ 0.31s",
@@ -77,6 +92,7 @@ let bm = null; // { layer, out, adapter, lines, view, error, confirm, alive, see
 
 export function openBlackMarket(adapter) {
   closeBlackMarket();
+  try { clear = skillLevel(adapter.character() || {}, "Computers") >= 5; } catch { clear = false; }
   const layer = document.createElement("div");
   layer.className = "bm-app";
   layer.setAttribute("role", "dialog");
@@ -126,7 +142,7 @@ async function boot(s) {
   const speed = (n) => (quick ? 0 : n);
   sound.blip?.(220);
   await type(s, glyph("░▒▓ secure link :: established ▓▒░"), speed(30));
-  for (const l of BOOT) await type(s, l, speed(14));
+  for (const l of clear ? BOOT_CLEAR : BOOT) await type(s, l, speed(14));
   s.lines.push("", "");
   for (let r = 1; r <= ART.skull.length && s.alive; r++) {
     s.lines[s.lines.length - 1] = skullBlock(r / ART.skull.length);
