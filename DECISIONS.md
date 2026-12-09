@@ -6112,3 +6112,11 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
 - Jason (2026-12-08) likes Codex's Network ID portraits better than the drawn silhouettes, but wants at least 3 per Sex
   per Race (Nordic Flaxen tall and blonde; Draco Prime the Human ones with lizard eyes). Asked for in
   `../Network ID Portraits Handoff.md`, with a Ghost Eyes version of each (the drawn glow won't line up on faces).
+
+## Ghost Eyes hallucination: the phone alert (2026-12-08, preview)
+- Jason: "These messages pop up with a loud phone ding. they slide down from the top of the phone, and then slide back up
+  just like a phone alert." Two messages (LifeLease: "Your latest payment did not go through. Please call us at
+  (270) 558-1710"; unknown: "please call me asap..."). Preview: public/alert-preview.html (js/ui/phonealert.js).
+- Jason kept (270) 558-1710 when asked about a fictional 555-01xx number instead.
+- *Drawn in HTML to match Jason's pictures; *4.5 s down; *a tap sends it up early; *one of the two at random. Not in the
+  game until Jason approves the preview.
