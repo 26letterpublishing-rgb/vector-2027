@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b100e" />
+  <title>VECTOR · NPC gear and Threshold preview</title>
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/menu.css" />
+  <link rel="stylesheet" href="css/cartmart.css" />
+  <style>
+    body { display: flex; flex-direction: column; min-height: 100vh; color: #c9d6cd; }
+    .pv-top { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid #2a3a30; color: #9bb0a2; }
+    .pv-top b { color: #4ade80; letter-spacing: .12em; }
+    .pv-panes { flex: 1; display: flex; gap: 16px; padding: 16px; flex-wrap: wrap; align-items: flex-start; }
+    .pv-pane { flex: 1; min-width: 340px; border: 1px solid #2a3a30; border-radius: 18px; background: #070b09; }
+    .pv-pane.gm { flex: 1.5; max-width: 760px; }
+    .pv-pane.fight { max-width: 460px; }
+    .pv-head { padding: 12px 16px; border-bottom: 1px solid #1c2a22; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+    .pv-head h2 { margin: 0; font-size: 15px; color: #e4efe6; }
+    .pv-head small { color: #9bb0a2; }
+    .pv-body { padding: 12px 16px; }
+    .pv-body .gm-panel { border: 1px solid #2a3a30; border-radius: 14px; }
+    .sec { color: #4ade80; font-size: 10.5px; letter-spacing: .18em; text-transform: uppercase; margin: 6px 0 0; }
+    .hint { color: #9bb0a2; font-size: 12px; margin: 0; }
+    /* Threshold */
+    .thr { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .thr input { width: 110px; font-size: 18px; text-align: center; background: #050a07; border: 1px solid #2a3a30; border-radius: 10px; color: #e4efe6; padding: 8px; }
+    .thr input:focus { outline: 1px solid #4ade80; }
+    .thr .auto { color: #9bb0a2; font-size: 13px; }
+    .thr .auto b { color: #e4efe6; }
+    .thr button { font-size: 12px; }
+    /* Weapon picker */
+    .wsel { display: flex; gap: 12px; align-items: center; padding: 8px 10px; border: 1px solid #2c6a3d; border-radius: 12px; background: #0b140f; }
+    .wsel .pic { width: 64px; height: 48px; display: grid; place-items: center; flex: none; }
+    .wsel .pic .cm-art { width: 64px; max-height: 48px; }
+    .wsel .pic img.bm { width: 48px; image-rendering: pixelated; }
+    .wsel .grow { flex: 1; min-width: 0; }
+    .wsel small { display: block; color: #9bb0a2; font-size: 12px; }
+    .wtabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .wtabs button { background: #0b120e; border: 1px solid #2a3a30; color: #c9d6cd; border-radius: 999px; padding: 5px 12px; cursor: pointer; font: inherit; font-size: 12px; }
+    .wtabs button.on { border-color: #4ade80; color: #e4efe6; background: #12221a; }
+    .wgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; max-height: 300px; overflow: auto; padding: 2px; }
+    .wtile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px; border: 1px solid #1c2a22; border-radius: 10px; background: #0b120e; color: #c9d6cd; cursor: pointer; font: inherit; font-size: 11.5px; text-align: center; min-height: 92px; }
+    .wtile:hover { border-color: #2c6a3d; }
+    .wtile.on { border-color: #4ade80; box-shadow: 0 0 0 1px #4ade80 inset; color: #e4efe6; }
+    .wtile .cm-art { width: 70px; max-height: 46px; }
+    .wtile img.bm { width: 40px; height: 40px; image-rendering: pixelated; }
+    .wtile .none { font-size: 26px; line-height: 46px; color: #4b5d52; }
+    /* Armor slots */
+    .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 8px; }
+    .slot { display: flex; gap: 10px; align-items: center; padding: 6px 8px; border: 1px solid #1c2a22; border-radius: 10px; background: #0b120e; }
+    .slot .pic { width: 46px; height: 40px; display: grid; place-items: center; flex: none; }
+    .slot .pic .cm-art { width: 46px; max-height: 40px; }
+    .slot .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .slot label { color: #9bb0a2; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+    .slot select { background: #050a07; border: 1px solid #2a3a30; border-radius: 8px; color: #e4efe6; padding: 5px 6px; font: inherit; font-size: 13px; }
+    .slot small { color: #9bb0a2; font-size: 11.5px; }
+    .saved { color: #4ade80; font-size: 13px; }
+    /* Fight pane */
+    .unit { border: 1px solid #1c2a22; border-radius: 14px; padding: 10px 12px; background: #0b120e; margin-bottom: 10px; transition: box-shadow .3s, border-color .3s; }
+    .unit.flash { border-color: #4ade80; box-shadow: 0 0 18px rgba(74, 222, 128, .35); }
+    .unit .who { display: flex; gap: 10px; align-items: center; }
+    .unit .face { width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; background: #031a0a; box-shadow: inset 0 0 0 3px var(--c); flex: none; }
+    .unit .who b { color: #e4efe6; }
+    .unit .who small { display: block; color: #9bb0a2; font-size: 12px; }
+    .marks { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 8px; }
+    .marks i { width: 12px; height: 12px; border-radius: 3px; background: #22c55e; display: block; }
+    .marks i.off { background: #1c2a22; }
+    .marks i.core { background: #eab308; }
+    .marks i.core.off { background: #1c2a22; }
+    .ulist { margin: 8px 0 0; padding: 0; list-style: none; font-size: 12.5px; color: #c9d6cd; display: grid; gap: 3px; }
+    .ulist span { color: #9bb0a2; display: inline-block; min-width: 78px; }
+    .upd { display: inline-block; margin-left: 6px; font-size: 10px; color: #0b100e; background: #4ade80; border-radius: 6px; padding: 1px 6px; opacity: 0; transition: opacity .3s; }
+    .unit.flash .upd { opacity: 1; }
+    .notes { margin: 0 16px 16px; padding: 10px 14px; border: 1px dashed #2a3a30; border-radius: 12px; color: #9bb0a2; font-size: 12.5px; line-height: 1.5; }
+    .notes b { color: #e4efe6; }
+  </style>
+</head>
+<body>
+  <div class="pv-top"><b>VECTOR</b><span>Preview: the GM gives an NPC gear and sets its Threshold (NPCs tab). The fight on the right updates when you press Save.</span></div>
+  <div class="pv-panes">
+    <section class="pv-pane gm">
+      <div class="pv-head"><h2>GM Menu · NPCs</h2><small>the NPC editor, new parts below the Icon picker</small></div>
+      <div class="pv-body" id="gm"></div>
+    </section>
+    <section class="pv-pane fight">
+      <div class="pv-head"><h2>Fight in progress</h2><small>what the fight already has</small></div>
+      <div class="pv-body" id="fight"></div>
+    </section>
+  </div>
+  <div class="notes" id="notes"></div>
+
+<script type="module">
+import { buildNpc } from "./js/engine/npcs.js";
+import { hpThreshold } from "./js/engine/rules.js";
+import { CATALOG } from "./js/engine/shop.js";
+import { ARMOR_SLOTS, SLOT_NAMES } from "./js/engine/armor.js";
+import { BM_SHOP_ITEMS, BM_WEAPONS } from "./js/engine/bmweapondefs.js";
+import { bmArtURL } from "./js/ui/blackmarket.js";
+import { itemArt } from "./js/ui/itemart.js";
+import { spriteHTML } from "./js/ui/sheetview.js";
+import { escapeHtml } from "./js/ui/history.js";
+import { CONFIG } from "./js/engine/config.js";
+
+// The real lists: every Cart Mart weapon, every Black Market weapon (not mines), every wearable per slot.
+const CM_WEAPONS = CATALOG.filter((c) => c.category === "Weapons" && !c.blackMarket);
+const BM_WEAPON_LIST = BM_SHOP_ITEMS.filter((i) => i.kind === "weapon" && BM_WEAPONS[i.weapon]?.kind !== "mine");
+const WEAR = Object.fromEntries(ARMOR_SLOTS.map((s) => [s, CATALOG.filter((c) => c.slot === s)]));
+const ORDER = ["head", "chest", "arms", "legs"];
+
+const weaponById = (ref) => {
+  if (!ref) return null;
+  if (ref.from === "bm") { const i = BM_WEAPON_LIST.find((x) => x.id === ref.id); return i && { ...i, bm: true }; }
+  return CM_WEAPONS.find((x) => x.id === ref.id) || null;
+};
+const weaponPic = (w, cls = "") => (!w ? `<span class="none">∅</span>` : w.bm ? `<img class="bm ${cls}" src="${bmArtURL(w.name)}" alt="">` : itemArt(w));
+const weaponLine = (w) => {
+  if (!w) return "Fights unarmed (Punch, Kick…)";
+  if (w.bm) return `Black Market · ${escapeHtml(w.text || "")}`;
+  return escapeHtml(w.tag || "");
+};
+const armorText = (c) => (c?.armor?.length ? `${c.armor.length} armor point${c.armor.length > 1 ? "s" : ""}, Threshold ${c.armor.map((p) => p.threshold).join(", ")}` : "Clothing, no armor");
+
+// The saved template (the library) and the editor's working copy.
+let saved = { id: "street-thug", name: "Street Thug", sprite: "Laborer", color: "#f43f5e", rating: 2, skill: 1, threshold: null, weapon: null, wear: {} };
+let edit = null;
+let wTab = "cm";
+
+// The fight already running with two of them. Thug 1 has taken some hits.
+const units = [
+  { name: "Street Thug 1", lostStab: 3, lostCore: 0 },
+  { name: "Street Thug 2", lostStab: 0, lostCore: 0 },
+];
+
+function autoThreshold(t) { const c = buildNpc({ ...t }, "p"); return hpThreshold(c); }
+function thresholdOf(t) { return Number.isInteger(t.threshold) ? t.threshold : autoThreshold(t); }
+
+function gmHTML() {
+  if (!edit) {
+    const w = weaponById(saved.weapon);
+    const wear = ORDER.filter((s) => saved.wear[s]).map((s) => WEAR[s].find((c) => c.id === saved.wear[s])?.name).filter(Boolean);
+    return `<div class="gm-panel">
+      <div class="panel-head"><h2>NPC library <span class="count">1 saved on this computer</span></h2></div>
+      <div class="roster"><article class="npc-card" style="--c:${saved.color}">
+        <div class="who">${spriteHTML(saved.sprite, 44)}<div><b>${escapeHtml(saved.name)}</b><small>Rating ${saved.rating} · every Skill at ${saved.skill}</small>
+          <small>HP Threshold ${thresholdOf(saved)}${Number.isInteger(saved.threshold) ? " (set by the GM)" : ""} · ${w ? escapeHtml(w.name) : "No weapon"}${wear.length ? ` · ${wear.map(escapeHtml).join(", ")}` : ""}</small></div></div>
+        <div class="roster-actions"><button class="mini-btn" type="button" data-edit>Edit</button></div>
+      </article></div>
+      ${savedMsg ? `<div class="saved">${savedMsg}</div>` : ""}
+    </div>`;
+  }
+  const t = edit;
+  const auto = autoThreshold(t);
+  const w = weaponById(t.weapon);
+  const list = wTab === "bm" ? BM_WEAPON_LIST.map((i) => ({ ...i, bm: true })) : CM_WEAPONS;
+  const tiles = [`<button type="button" class="wtile ${!t.weapon ? "on" : ""}" data-weapon=""><span class="none">∅</span>No weapon</button>`]
+    .concat(list.map((x) => `<button type="button" class="wtile ${t.weapon?.id === x.id ? "on" : ""}" data-weapon="${x.id}" data-from="${x.bm ? "bm" : "cm"}" title="${escapeHtml(x.name)}">${weaponPic(x)}${escapeHtml(x.name)}</button>`)).join("");
+  const slots = ORDER.map((s) => {
+    const pick = WEAR[s].find((c) => c.id === t.wear[s]);
+    return `<div class="slot"><div class="pic">${pick ? itemArt(pick) : ""}</div><div class="grow">
+      <label for="slot-${s}">${SLOT_NAMES[s]}</label>
+      <select id="slot-${s}" data-slot="${s}"><option value="">Nothing</option>${WEAR[s].map((c) => `<option value="${c.id}" ${t.wear[s] === c.id ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}</select>
+      <small>${pick ? armorText(pick) : "&nbsp;"}</small></div></div>`;
+  }).join("");
+  const bad = t.threshold != null && !(Number.isInteger(t.threshold) && t.threshold >= 1 && t.threshold <= 999);
+  return `<div class="gm-panel npc-editor">
+    <div class="panel-head"><h2>Edit ${escapeHtml(t.name)}</h2></div>
+    <p class="hint">Name, Rating, Race, Skill level, Poise, ATB color and Icon stay as they are now (left out of this preview).</p>
+
+    <div class="sec">HP Threshold</div>
+    <div class="thr">
+      <input type="number" min="1" max="999" step="1" inputmode="numeric" data-thr value="${t.threshold ?? ""}" placeholder="${auto}" aria-label="HP Threshold">
+      <span class="auto">${t.threshold == null ? `Auto: <b>${auto}</b> from Health. Type a number to set it exactly.` : `Exactly <b>${t.threshold}</b>. Auto would be ${auto}.`}</span>
+      ${t.threshold != null ? `<button class="mini-btn" type="button" data-thr-auto>Back to auto</button>` : ""}
+    </div>
+
+    <div class="sec">Weapon <span style="color:#9bb0a2;letter-spacing:0;text-transform:none">· one per NPC</span></div>
+    <div class="wsel"><div class="pic">${weaponPic(w)}</div><div class="grow"><b>${w ? escapeHtml(w.name) : "No weapon"}</b><small>${weaponLine(w)}</small></div></div>
+    <div class="wtabs"><button type="button" data-wtab="cm" class="${wTab === "cm" ? "on" : ""}">Cart Mart (${CM_WEAPONS.length})</button><button type="button" data-wtab="bm" class="${wTab === "bm" ? "on" : ""}">Black Market (${BM_WEAPON_LIST.length})</button></div>
+    <div class="wgrid">${tiles}</div>
+
+    <div class="sec">Armor and clothing</div>
+    <div class="slots">${slots}</div>
+
+    ${bad ? `<div class="menu-msg">HP Threshold is a whole number from 1 to 999.</div>` : ""}
+    <div class="wizard-nav"><button class="menu-btn" type="button" data-cancel>Cancel</button><button class="menu-btn primary" type="button" data-save ${bad ? "disabled" : ""}>Save NPC</button></div>
+  </div>`;
+}
+
+function fightHTML() {
+  const t = saved;
+  const thr = thresholdOf(t);
+  const core = t.race === "Grey" ? Math.max(1, Math.ceil(thr / 2)) : thr; // Grey: half
+  const w = weaponById(t.weapon);
+  const wear = ORDER.map((s) => [s, WEAR[s].find((c) => c.id === t.wear[s])]).filter(([, c]) => c);
+  return units.map((u, n) => {
+    const stab = Array.from({ length: CONFIG.stabilityMarks }, (_, i) => `<i class="${i < CONFIG.stabilityMarks - u.lostStab ? "" : "off"}"></i>`).join("");
+    const cores = Array.from({ length: CONFIG.coreMarks }, (_, i) => `<i class="core ${i < CONFIG.coreMarks - u.lostCore ? "" : "off"}"></i>`).join("");
+    return `<div class="unit" data-unit="${n}" style="--c:${t.color}">
+      <div class="who"><div class="face">${spriteHTML(t.sprite, 40)}</div><div><b>${escapeHtml(u.name)}</b><span class="upd">updated</span>
+        <small>HP Threshold ${thr} · Core Threshold ${core}</small></div></div>
+      <div class="marks" title="Stability, then Core">${stab}${cores}</div>
+      <ul class="ulist">
+        <li><span>Weapon</span>${w ? `${escapeHtml(w.name)} <small style="color:#9bb0a2">(${w.knuckles ? "in a pocket" : BM_WEAPONS[w.weapon]?.magazine || w.tag?.includes("Mag") ? "holstered, loaded" : "carried"})</small>` : "none"}</li>
+        ${wear.length ? wear.map(([s, c]) => `<li><span>${SLOT_NAMES[s]}</span>${escapeHtml(c.name)} <small style="color:#9bb0a2">· ${armorText(c)}</small></li>`).join("") : `<li><span>Worn</span>nothing</li>`}
+      </ul>
+    </div>`;
+  }).join("");
+}
+
+let savedMsg = "";
+const gm = document.getElementById("gm");
+const fight = document.getElementById("fight");
+function draw() { gm.innerHTML = gmHTML(); }
+function drawFight(flash = false) {
+  fight.innerHTML = fightHTML();
+  if (flash) { const els = fight.querySelectorAll(".unit"); els.forEach((e) => e.classList.add("flash")); setTimeout(() => els.forEach((e) => e.classList.remove("flash")), 1800); }
+}
+
+gm.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.hasAttribute("data-edit")) { edit = JSON.parse(JSON.stringify(saved)); savedMsg = ""; return draw(); }
+  if (b.hasAttribute("data-cancel")) { edit = null; return draw(); }
+  if (b.hasAttribute("data-save")) { saved = edit; edit = null; savedMsg = "Saved. Street Thug 1 and 2 in the fight were updated."; draw(); return drawFight(true); }
+  if (b.hasAttribute("data-thr-auto")) { edit.threshold = null; return draw(); }
+  if (b.dataset.wtab) { wTab = b.dataset.wtab; return draw(); }
+  if (b.dataset.weapon !== undefined) { edit.weapon = b.dataset.weapon ? { id: b.dataset.weapon, from: b.dataset.from } : null; const y = gm.querySelector(".wgrid")?.scrollTop; draw(); const g = gm.querySelector(".wgrid"); if (g) g.scrollTop = y; }
+});
+gm.addEventListener("change", (e) => {
+  const s = e.target.closest("[data-slot]"); if (s) { if (s.value) edit.wear[s.dataset.slot] = s.value; else delete edit.wear[s.dataset.slot]; draw(); }
+});
+gm.addEventListener("input", (e) => {
+  const i = e.target.closest("[data-thr]"); if (!i) return;
+  const v = i.value.trim();
+  edit.threshold = v === "" ? null : Number(v);
+  const pos = i.selectionStart; draw();
+  const again = gm.querySelector("[data-thr]"); again.focus(); try { again.setSelectionRange(pos, pos); } catch { /* number inputs */ }
+});
+
+document.getElementById("notes").innerHTML = `<b>How it works in the game:</b>
+  the GM changes these only in the GM Menu's NPCs tab (nothing new in the combat menu). Saving updates every copy of that NPC already in a fight.
+  Damage they've taken stays.* Armor they already wore keeps its damage; new pieces arrive whole.* A new weapon arrives loaded; if they were holding the old one, they hold the new one.*
+  A gun comes with 2 spare magazines so they can reload.* Leaving Threshold empty keeps today's math (from Health, Race rules included). A typed number is exactly that Threshold, Race rules don't change it; a Grey's Core still uses half.*
+  Fight effects like Patchwork's +6 still add on top.* Quick NPCs made with + New NPC in a fight can be edited here once they're saved to the library.*
+  <br>* = my call, not a ruling yet.`;
+
+draw(); drawFight();
+</script>
+</body>
+</html>
