@@ -366,7 +366,7 @@ function npcGearHTML(t) {
     return `<div class="npc-slot"><div class="npc-pic">${custom ? `<span class="npc-none">⛨</span>` : !pick ? "" : pick.bm ? `<img class="npc-bm-art" src="${bmArtURL(pick.name)}" alt="">` : itemArt(pick)}</div><div class="grow">
       <label for="npc-slot-${s}">${SLOT_NAMES[s]}</label>
       <select id="npc-slot-${s}" data-npc-wear="${s}"><option value="">Nothing</option><option value="custom" ${custom ? "selected" : ""}>Custom armor…</option>${choices.map((c) => `<option value="${c.id}" ${t.wear?.[s] === c.id ? "selected" : ""}>${escapeHtml(c.name)}${c.bm ? " (Black Market)" : ""}</option>`).join("")}</select>
-      ${custom ? `<input type="text" class="npc-custom" data-npc-custom="${s}" value="${escapeHtml(text)}" placeholder="e.g. 99T 99T 5S or 99Tx6" aria-label="${SLOT_NAMES[s]} armor points" spellcheck="false">` : ""}
+      ${custom ? `<input type="text" class="npc-custom" data-npc-custom="${s}" value="${escapeHtml(text)}" placeholder="e.g. 5S 5S 3T" aria-label="${SLOT_NAMES[s]} armor points" spellcheck="false">` : ""}
       <small>${note}</small></div></div>`;
   }).join("");
   return `<div class="npc-gear">

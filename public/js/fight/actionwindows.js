@@ -595,9 +595,9 @@ export function openFirePrompt(unitId) {
         if (b.dataset.swp) { const id = b.dataset.swp; pick.sweepIds = (pick.sweepIds || []).includes(id) ? pick.sweepIds.filter((x) => x !== id) : [...(pick.sweepIds || []), id]; }
         if (b.dataset.fn) { pick.fan = b.dataset.fn === "1"; if (pick.fan) pick.aims = 0; }
         if (b.dataset.fa) { pick.auto = b.dataset.fa === "1"; if (pick.auto) pick.aims = 0; }
-        if (b.dataset.cs !== undefined) pick.called = b.dataset.cs || null; // Called Shot
         update(node);
       });
+      bindCalled(node, pick, () => update(node)); // Called Shot
       update(node);
     },
     onConfirm: ({ targetId }) => {
@@ -688,10 +688,10 @@ export function openSlashPrompt(unitId) {
         const b = e.target.closest("button");
         if (!b || b.disabled) return;
         if (b.dataset.two) pick.twoHanded = b.dataset.two === "1";
-        if (b.dataset.cs !== undefined) pick.called = b.dataset.cs || null; // Called Shot
         update(node);
       });
       bindStrikePanel(node, unitId, pick, () => update(node));
+      bindCalled(node, pick, () => update(node)); // Called Shot
       update(node);
     },
     onConfirm: ({ targetId }) => {

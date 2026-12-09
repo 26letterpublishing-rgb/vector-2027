@@ -1440,3 +1440,7 @@ body.reduced .telemetry { display: none; }
 .vector-modal .called-map .cm-row:hover { filter: none; border-color: rgba(255,255,255,.35); }
 .vector-modal .called-map .cm-row.on { border-color: var(--magenta); box-shadow: 0 0 8px rgba(255,63,164,.35); background: rgba(255,63,164,.08); }
 .vector-modal .called-map .cm-slot { color: #e8f1ff; opacity: 1; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+/* Called Shot, compact (Jason, 2026-12-08: "very compact and minimal"): one dropdown, one warning line. */
+.called-row .called-select { flex: 1; min-width: 0; max-width: 240px; margin-left: auto; padding: 6px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,.2); background: #0b1018; color: var(--text); font: inherit; font-size: 13px; letter-spacing: .04em; }
+.called-warn { margin: 2px 0 8px; padding: 5px 9px; border-width: 1px; box-shadow: none; color: var(--magenta); font-size: 12px; line-height: 1.35; }
+.called-warn b { font-size: 13px; }
