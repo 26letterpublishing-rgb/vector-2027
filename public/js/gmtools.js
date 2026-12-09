@@ -5,7 +5,8 @@
 import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
 import { loadNpcs, saveNpcs, validateNpc, buildNpc } from "./engine/npcs.js";
 import { NPC_CM_WEAPONS, NPC_BM_WEAPONS, NPC_WEAR_ORDER, NPC_THRESHOLD_MAX, npcWearChoices, npcWeaponListing } from "./engine/npcgear.js";
-import { SLOT_NAMES } from "./engine/armor.js";
+import { SLOT_NAMES, pointText } from "./engine/armor.js";
+import { GEAR_MOVE } from "./engine/gearmove.js";
 import { itemArt } from "./ui/itemart.js";
 import { decisionFillSeconds, actionTiming, hpThreshold, exertionMax } from "./engine/rules.js";
 import { GIFT_KINDS } from "./net/lobby.js";
@@ -325,7 +326,10 @@ function npcsHTML(ui) {
 // NPC gear and Threshold (Jason, 2026-12-08; engine/npcgear.js, approved preview npcgear-preview.html).
 let npcWeaponTab = "cm";
 const npcWeaponPic = (w) => (!w ? `<span class="npc-none">∅</span>` : w.bm ? `<img class="npc-bm-art" src="${bmArtURL(w.name)}" alt="">` : itemArt(w));
-const npcArmorText = (c) => (c?.armor?.length ? `${c.armor.length} armor point${c.armor.length > 1 ? "s" : ""}, Threshold ${c.armor.map((p) => p.threshold).join(", ")}` : "Clothing, no armor");
+const npcArmorText = (c) => {
+  const move = GEAR_MOVE[c?.id] ? ` · Move Speed ${GEAR_MOVE[c.id] > 0 ? "+" : "−"}${Math.abs(GEAR_MOVE[c.id])}` : "";
+  return (c?.armor?.length ? `Armor ${c.armor.map(pointText).join(" ")}` : "Clothing, no armor") + move;
+};
 function npcAutoThreshold(t) { return hpThreshold(buildNpc({ ...t, threshold: null }, "preview")); }
 function npcGearHTML(t) {
   const auto = npcAutoThreshold(t);
@@ -336,9 +340,9 @@ function npcGearHTML(t) {
   const slots = NPC_WEAR_ORDER.map((s) => {
     const choices = npcWearChoices(s);
     const pick = choices.find((c) => c.id === t.wear?.[s]);
-    return `<div class="npc-slot"><div class="npc-pic">${pick ? itemArt(pick) : ""}</div><div class="grow">
+    return `<div class="npc-slot"><div class="npc-pic">${!pick ? "" : pick.bm ? `<img class="npc-bm-art" src="${bmArtURL(pick.name)}" alt="">` : itemArt(pick)}</div><div class="grow">
       <label for="npc-slot-${s}">${SLOT_NAMES[s]}</label>
-      <select id="npc-slot-${s}" data-npc-wear="${s}"><option value="">Nothing</option>${choices.map((c) => `<option value="${c.id}" ${t.wear?.[s] === c.id ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}</select>
+      <select id="npc-slot-${s}" data-npc-wear="${s}"><option value="">Nothing</option>${choices.map((c) => `<option value="${c.id}" ${t.wear?.[s] === c.id ? "selected" : ""}>${escapeHtml(c.name)}${c.bm ? " (Black Market)" : ""}</option>`).join("")}</select>
       <small>${pick ? npcArmorText(pick) : "&nbsp;"}</small></div></div>`;
   }).join("");
   return `<div class="npc-gear">

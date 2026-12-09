@@ -599,7 +599,8 @@ export class Combat {
   moveSpeedOf(unit, rocketFeet = false) {
     if (this.inMech(unit)) return rocketFeet ? MECH_RULES.rocketFeet.speed : MECH_RULES.moveSpeed;
     // Carry Body: half speed with a body (Jason).
-    return moveSpeed(unit.character) * (unit.carrying ? (ownsAbility(unit.character, "pack-mule") ? MINI_RULES.packMuleSpeed : CARRY_RULES.speedShare) : 1);
+    // Move Speed never goes below 1, for any reason (Jason, 2026-12-08), carrying a body included.
+    return Math.max(1, moveSpeed(unit.character) * (unit.carrying ? (ownsAbility(unit.character, "pack-mule") ? MINI_RULES.packMuleSpeed : CARRY_RULES.speedShare) : 1));
   }
   // A carried body goes wherever its carrier goes.
   syncCarried() {

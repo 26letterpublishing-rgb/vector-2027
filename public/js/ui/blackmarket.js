@@ -16,6 +16,7 @@ import { aftermarketLine } from "../engine/aftermarket.js"; // Black Courier: Af
 import { BM_WEAPONS } from "../engine/bmweapondefs.js";
 import { ITEM_ART, pixelURL } from "./bmart.js";
 import { openModal } from "./playerui.js";
+import { SLOT_NAMES, pointText } from "../engine/armor.js";
 import { sound } from "./sound.js";
 
 const GREEN = "#3ce15f", RED = "#ff3434";
@@ -213,7 +214,8 @@ function itemHTML(s, c, listing) {
 <div>${g(it.name)}${fresh}
 ${g("price")} :: ¥ ${price}${price !== it.price ? ` <span class="bm-d">(${g("list")} ¥${it.price})</span>` : ""}
 ${g("seller")} :: ${dealerTag(s, c, listing.dealer)}
-<span class="bm-d">${esc(it.text)}</span>
+<span class="bm-d">${esc(it.text)}</span>${it.kind === "wear" ? `
+${g(SLOT_NAMES[it.slot].toLowerCase())} :: ${it.armor.map(pointText).join(" ")}` : ""}
 ${buy}</div></div>`;
 }
 

@@ -5,7 +5,7 @@
 // a Threshold. A hit goes through the intact points in this order, then on
 // to Stability ○ and Core ✕:
 //   1. Chest, in the order the item lists its points ("5S 1T 3T 7S")
-//   2. Arms and Legs combined: every Shield first, then every Shell, each
+//   2. Arms, Legs and Feet combined: every Shield first, then every Shell, each
 //      group highest Threshold first (Jason: arms 12T + 3S 3S 3S and legs
 //      4T 4T + 5S 5S → 12T 4T 4T 5S 5S 3S 3S 3S)
 //   3. Head, in the order listed
@@ -19,8 +19,10 @@
 // between hits. A broken point stays broken until it's repaired (a repair
 // system comes later).
 
-export const ARMOR_SLOTS = ["chest", "arms", "legs", "head"];
-export const SLOT_NAMES = { chest: "Chest", arms: "Arms", legs: "Legs", head: "Head", skin: "Natural Square Armor" };
+// Feet (Jason, 2026-12-08: "I don't like how you have to take off your pants to put on shoes." "Add Feet"): shoes and
+// boots have their own slot; in a fight Feet armor joins Arms and Legs*.
+export const ARMOR_SLOTS = ["chest", "arms", "legs", "feet", "head"];
+export const SLOT_NAMES = { chest: "Chest", arms: "Arms", legs: "Legs", feet: "Feet", head: "Head", skin: "Natural Square Armor" };
 
 // "5S 1T 3T 7S" → [{ shape: "shell", threshold: 5 }, { shape: "shield", threshold: 1 }, …]
 export function parseArmor(text) {
@@ -42,7 +44,7 @@ export const pointIcon = (p) => (p.shape === "shell" ? "□" : "△");
 // their place on the sheet; a hit just passes them).
 export function armorTrack(worn = {}) {
   const tag = (slot) => (worn[slot] || []).map((p, index) => ({ slot, index, shape: p.shape, threshold: p.threshold, broken: Boolean(p.broken) }));
-  const limbs = [...tag("arms"), ...tag("legs")];
+  const limbs = [...tag("arms"), ...tag("legs"), ...tag("feet")];
   const strongest = (a, b) => b.threshold - a.threshold; // stable: arms before legs on a tie
   return [
     // A Mech's armor sits in front of everything, in its listed order.

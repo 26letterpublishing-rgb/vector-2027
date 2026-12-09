@@ -33,12 +33,37 @@ const WEAR = [
   ["construction-helmet", "Construction Helmet", "OSHA approved.", ["Bright Orange", "Yellow", "White"], "head", "12S", 20, 10 * MIN], // was 20T (Jason, 2026-11-30: too good)
   ["kevlar-vest", "Kevlar Vest", "Official Vest of HOT Agents.", ["Black", "Grey", "Camo", "Grey Camo"], "chest", "3T 25S 15S 10S 1T", 53, DAY],
   ["fingerless-gloves", "Fingerless Gloves", "Everyone's wearing them!", ["Black", "Grey", "Red", "Blue", "White", "Camo"], "arms", "2S 2S", 5, 12],
-  ["combat-boots", "Combat Boots", "Steel toe for the working man.", ["Black", "Forest Green", "Brown", "Tan"], "legs", "8S 6S", 37, 5 * HOUR], // was 10T 20S (Jason, 2026-11-30: too good)
+  ["combat-boots", "Combat Boots", "Steel toe for the working man.", ["Black", "Forest Green", "Brown", "Tan"], "feet", "8S 6S", 37, 5 * HOUR], // was 10T 20S (Jason, 2026-11-30: too good). Feet and Move Speed −2 (Jason, 2026-12-08; gearmove.js)
   // "At least 8 colors"
   ["hoodie", "Hoodie", "Great style for hackers and suspicious characters!", ["Black", "Grey", "Navy", "Red", "Forest Green", "Purple", "Pink", "Mustard"], "chest", "5S 5S 2S", 7, 8],
   ["blue-hat", "Blue Hat", "This one is blue!", ["Blue"], "head", "", 3, 12],
   // The first test item; now a head-slot hat with no armor, like the Blue Hat.
   ["red-hat", "Red Hat", "A bright red cap. Bold, breezy, unmistakably you!", ["Red"], "head", "", 2, 45],
+  // More armor and clothing (Jason, 2026-12-08: "each slot has at least 8 options ... A couple can be cosmetic like the
+  // blue hat, but most should add some sort of small buff to Armor"), and the new Feet slot ("at least 8 legwear and 8
+  // footwear"; half the footwear changes Move Speed, gearmove.js). The approved list: ../New Gear Proposal.md.
+  ["beanie", "Beanie", "Warm, soft, slightly suspicious.", ["Black", "Grey", "Navy", "Red", "Forest Green", "Mustard"], "head", "3S", 4, MIN],
+  ["hockey-mask", "Hockey Mask", "Goalie grade. Terrifying in any other context.", ["White", "Black", "Grey"], "head", "6S", 9, 30 * MIN],
+  ["motorcycle-helmet", "Motorcycle Helmet", "Full face, tinted visor.", ["Black", "White", "Red", "Blue", "Grey"], "head", "15S", 28, 4 * HOUR],
+  ["graphic-tee", "Graphic Tee", "Says something ironic about the Network.", ["Black", "White", "Grey", "Red", "Blue", "Forest Green", "Purple", "Pink"], "chest", "", 3, 30],
+  ["puffer-jacket", "Puffer Jacket", "Like wearing a sleeping bag. Surprisingly padded.", ["Black", "Navy", "Red", "Forest Green", "Mustard", "White"], "chest", "6S 4S 4S", 14, HOUR],
+  ["trench-coat", "Trench Coat", "For people who stand in the rain on purpose.", ["Tan", "Black", "Grey", "Brown"], "chest", "8S 6S 6S", 24, 3 * HOUR],
+  ["security-vest", "Security Vest", "Mall-cop standard issue.", ["Black", "Navy", "Grey"], "chest", "12S 8S", 32, 6 * HOUR],
+  ["wrist-guards", "Wrist Guards", "Skateboard approved.", ["Black", "White", "Red", "Blue"], "arms", "3S 3S", 5, MIN],
+  ["tattoo-sleeves", "Tattoo Sleeves", "Instant ink. Washes off. Mostly.", ["Black", "Grey"], "arms", "", 3, 30],
+  ["motorcycle-gloves", "Motorcycle Gloves", "Armored knuckles, grippy palms.", ["Black", "Brown", "Red"], "arms", "4S 4S", 12, 2 * HOUR],
+  ["leather-bracers", "Leather Bracers", "Hand-stitched. Probably.", ["Brown", "Black", "Tan"], "arms", "5S 5S", 14, 3 * HOUR],
+  ["track-pants", "Track Pants", "Three stripes of pure confidence.", ["Black", "Navy", "Red", "Forest Green", "Grey", "Purple"], "legs", "", 4, MIN],
+  ["denim-jeans", "Denim Jeans", "Pre-ripped for your convenience.", ["Blue", "Black", "Grey", "White"], "legs", "2S 2S", 6, 10 * MIN],
+  ["cargo-pants", "Cargo Pants", "Pockets for days.", ["Tan", "Black", "Forest Green", "Camo", "Grey Camo"], "legs", "3S 3S", 8, 20 * MIN],
+  ["carpenter-pants", "Carpenter Pants", "Double knees, hammer loop, zero carpentry required.", ["Tan", "Brown", "Black", "Navy"], "legs", "4S 4S", 11, HOUR],
+  ["shin-guards", "Shin Guards", "Soccer moms swear by them.", ["Black", "White", "Red", "Blue"], "legs", "5S 5S", 10, HOUR],
+  ["sandals", "Sandals", "Socks optional. Please, no socks.", ["Black", "Brown", "Tan", "Blue"], "feet", "", 3, 30],
+  ["running-shoes", "Running Shoes", "Light, springy and built to go.", ["White", "Black", "Red", "Blue", "Pink", "Mustard"], "feet", "", 12, HOUR],
+  ["skate-shoes", "Skate Shoes", "Flat soles, quick feet, scuffed toes.", ["Black", "White", "Red", "Navy"], "feet", "2S", 14, HOUR],
+  ["track-spikes", "Track Spikes", "Made for the 100-meter dash, not the sidewalk.", ["White", "Red", "Blue", "Mustard"], "feet", "", 30, 6 * HOUR],
+  ["motorcycle-boots", "Motorcycle Boots", "Built for asphalt.", ["Black", "Brown"], "feet", "7S 5S", 20, 4 * HOUR],
+  ["steel-toe-work-boots", "Steel-Toe Work Boots", "Heavy, safe and in no hurry.", ["Tan", "Brown", "Black"], "feet", "10S 8S", 22, 4 * HOUR],
 ];
 
 // Everyday items (Jason, 2026-11-30): "random stuff ... Non-combat stuff like
@@ -961,8 +986,23 @@ export function useGrenade(character, id) {
   return true;
 }
 
+// A piece whose slot changed (Combat Boots: Legs → Feet, 2026-12-08) moves on characters made before: its item and,
+// if worn, into the new slot (unless something is already there*).
+export function fixMovedSlots(character) {
+  for (const item of character?.items || []) {
+    const now = item.uid && item.catalogId && !item.weapon && catalogItem(item.catalogId)?.slot;
+    if (!now || now === item.slot || !ARMOR_SLOTS.includes(now) || !ARMOR_SLOTS.includes(item.slot)) continue;
+    if (character.worn?.[item.slot] === item.uid) {
+      delete character.worn[item.slot];
+      if (!character.worn[now]) character.worn[now] = item.uid;
+    }
+    item.slot = now;
+  }
+}
+
 // The worn items, by slot.
 export function wornItems(character) {
+  fixMovedSlots(character);
   const out = {};
   for (const slot of ARMOR_SLOTS) {
     const uid = character.worn?.[slot];

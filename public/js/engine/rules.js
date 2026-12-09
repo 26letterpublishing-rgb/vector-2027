@@ -3,6 +3,7 @@
 import { CONFIG, ACTIONS, ATTRIBUTES, ALL_SKILLS, GUN_RULES, WEAPONS, MINI_RULES } from "./config.js";
 import { dicePoolForRating, largestDie, ratingForDice } from "./dice.js";
 import { platingThreshold, reflexFactor, legsFactor, lungsExertion, painEditor } from "./cybernetics.js";
+import { wornMoveMod } from "./gearmove.js";
 import { hasHurtMeMore } from "./ninja.js";
 
 // ---------- Characters ----------------------------------------------------
@@ -99,12 +100,13 @@ export function commandWindowSeconds(character) {
 }
 
 export function moveSpeed(character) {
-  const base = Math.ceil(attributeRating(character, "DEX") / 2) + skillLevel(character, "Athletics") + carrySpeedMod(character);
+  // Footwear (gearmove.js): Combat Boots −2, Running Shoes +1... Never below 1, for any reason (Jason, 2026-12-08).
+  const base = Math.ceil(attributeRating(character, "DEX") / 2) + skillLevel(character, "Athletics") + carrySpeedMod(character) + wornMoveMod(character);
   // Lawnmower Minigun: Move Speed halved while carried.
   const carried = new Set(Object.values(character?.worn || {}));
   const halve = (character?.items || []).some((i) => i.uid && carried.has(i.uid) && WEAPONS[i.weapon]?.moveFactor);
   // Hydraulic Legs (Cybernetic): twice as fast.
-  return Math.max(1, halve ? Math.floor(base / 2) : base) * legsFactor(character);
+  return Math.max(1, Math.max(1, halve ? Math.floor(base / 2) : base) * legsFactor(character));
 }
 // Heavy guns slow you down while carried (holstered or on your back): the
 // Light Machine Gun −2, the Drum Auto-Shotgun −1 (Jason's sheet).

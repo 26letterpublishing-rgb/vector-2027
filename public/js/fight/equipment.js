@@ -3,6 +3,7 @@
 // own smaller file; the code itself is unchanged.
 import { QUICK_CHANGE_SECONDS, ownsAbility } from "../engine/abilities.js";
 import { ARMOR_SLOTS, SLOT_NAMES, armorTrack } from "../engine/armor.js";
+import { gearMoveOf } from "../engine/gearmove.js";
 import { Combat } from "../engine/combat.js";
 import { ARMOR_RULES, ATTACHMENTS, ATTACHMENT_FITS, MAX_ATTACHMENTS, WEAPONS } from "../engine/config.js";
 import { clockMs, formatCountdown, gameDate, isBirthday } from "../engine/playclock.js";
@@ -238,7 +239,7 @@ export function equipmentHTML(c) {
   const slotRow = (slot) => {
     const i = worn[slot];
     return `<div class="equip-slot ${i ? "on" : ""}"><span class="equip-slot-name">${SLOT_NAMES[slot]}</span>
-      ${i ? `${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><span class="cm-pts">${armorChipsHTML(i.points, { broken: true })}</span></span>
+      ${i ? `${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><span class="cm-pts">${armorChipsHTML(i.points, { broken: true, move: gearMoveOf(i) })}</span></span>
         ${unlocked ? `<button type="button" class="chip-btn" data-unwear="${slot}">Take off</button>` : ""}${i ? repairBtn(i) : ""}`
         : `<span class="equip-empty">nothing worn</span>`}</div>`;
   };
@@ -308,7 +309,7 @@ export function equipmentHTML(c) {
   const spareRow = (i) => CARRY_WORD[i.slot]
     ? `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${{ holster: "Hip holster", back: "Back strap", sheath: "Sheath", bag: "Bag" }[i.slot]} · ${magText(i)}</small>${attHTML(i)}${amHTML(i)}</span>
       ${unlocked && freeSlotFor(i) ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${freeSlotFor(i)}">${CARRY_WORD[i.slot]}</button>` : ""}${unlocked && pocketFor(i) ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${pocketFor(i)}" title="Smuggler's Pockets">Hide</button>` : ""}${repairBtn(i)}${mandelaBtn(i)}${sellButtons(i)}</div>`
-    : `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${i.mech ? mechText(i) : SLOT_NAMES[i.slot]}</small>${i.mech ? "" : `<span class="cm-pts">${armorChipsHTML(i.points, { broken: true })}</span>`}</span>
+    : `<div class="equip-item">${art(i)}<span class="equip-slot-item"><b>${label(i)}</b><small>${i.mech ? mechText(i) : SLOT_NAMES[i.slot]}</small>${i.mech ? "" : `<span class="cm-pts">${armorChipsHTML(i.points, { broken: true, move: gearMoveOf(i) })}</span>`}</span>
     ${unlocked ? `<button type="button" class="chip-btn go" data-wear="${escapeHtml(i.uid)}" data-slot="${i.slot}">${i.mech ? "Pilot" : "Wear"}</button>` : ""}${repairBtn(i)}${mandelaBtn(i)}${sellButtons(i)}</div>`;
   // Mech (Jason, 2026-11-29): the one you wear is the one you start a fight in.
   const mechItem = items.find((i) => i.uid && i.uid === view.worn?.mech);

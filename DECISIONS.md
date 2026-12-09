@@ -6143,3 +6143,26 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
 - In a fight: saving in the NPCs tab updates every copy of that NPC. *Damage taken stays; *pieces that didn't change keep
   their damage, new ones arrive whole; *a held old weapon is replaced in the hand by the new one; *nothing goes in the
   fight log. *Quick NPCs made in a fight can be edited here once saved to the library.
+
+## More armor and clothing, the Feet slot, footwear Move Speed (2026-12-08)
+- Jason: "We need more Arms, Legs, Chest, and Head gear in Cart Mart and maybe even the Black Market. ... each slot has at
+  least 8 options? A couple can be cosmetic like the blue hat, but most should add some sort of small buff to Armor. And
+  Black Market ones would add Triangle Armor (shields)." Then: "I don't like how you have to take off your pants to put on
+  shoes." "Add Feet, but make 50% of footwear adjust your move speed by anywhere from -3 to +4. Make the modifiers a bit
+  conservative, and have their armor bonuses compensate for the move speed adjustments. Expand the list so there are at
+  least 8 legwear and 8 footwear." "Adjust Combat Boots so they give -2 Move speed. ... List is approved after that change."
+- The approved list: `../New Gear Proposal.md`. 22 Cart Mart pieces (shop.js WEAR) and 8 Black Market pieces with Shields
+  (blackmarket.js BM_WEAR). *Names, armor, prices, colours and blurbs were my suggestions, approved as listed.
+- Feet is a fifth armor slot (armor.js). Combat Boots moved from Legs to Feet; characters already wearing them keep them on
+  (shop.js fixMovedSlots, also run by charfile.js). *In a fight Feet armor joins Arms and Legs (Shields first, then
+  Shells, highest first). Cart Mart's old Legs icon (boots) is now the Feet icon; Legs shows the Knee Pads picture until a
+  pants icon arrives.
+- Footwear Move Speed (gearmove.js): Combat Boots −2, Running Shoes +1, Skate Shoes +1, Track Spikes +2, Steel-Toe Work
+  Boots −1, Ghoststep Sneakers +2, Iron Tread Boots −2. *Kept within −2..+2 (Move Speed is usually 2 to 6).
+- Jason: "Move speed can't go below 1 for *any* reason, btw. Not just the combat boot modifier." moveSpeed() and the
+  fight's moveSpeedOf() (carrying a body) both floor at 1.
+- *A counterfeit Black Market piece arrives with every armor point already broken, and its Move Speed does nothing.
+  *Black Market pieces have no colour choice and can't be sent to Cart Mart for repair (Repair Kit still fixes them).
+- *GMs can give the Black Market pieces to NPCs too (NPCs tab).
+- Art: `../Art Handoff 3.md` (Jason: "I'll need another image handoff before you add art."): the 22 Cart Mart pictures,
+  the Legs icon, and the 8 Black Market text pictures; plus Male and Androgynous Class pictures. Stand-ins until then.

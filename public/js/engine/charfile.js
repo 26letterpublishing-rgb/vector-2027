@@ -13,7 +13,7 @@ import { cleanBackstory } from "./backstory.js";
 import { raceName, cleanBirthday, darkTint, upgradeClassName, upgradeSkills, upgradeSkillName } from "./creation.js";
 import { ARMOR_SLOTS } from "./armor.js";
 import { abilityInfo } from "./abilities.js";
-import { CARRY_SLOTS, carryFits, RENAMED_ITEMS } from "./shop.js";
+import { CARRY_SLOTS, carryFits, RENAMED_ITEMS, fixMovedSlots } from "./shop.js";
 import { cleanDrones, cleanDroneAwards } from "./drones.js"; // Drone Shepherd
 import { NETWORK_STATS, newNetwork, cleanProfile, clampScore, clampRating, clampCredit } from "./network.js";
 // (Vector Score files from before 2026-12-01 counted down; they're turned around on load.)
@@ -171,10 +171,12 @@ export function cleanCharacter(raw) {
   if (items.length) c.items = items;
   if (raw.holdLocked) c.holdLocked = true;
   if (Number.isInteger(raw.holdUnlockedAt)) c.holdUnlockedAt = raw.holdUnlockedAt;
-  // What's worn: only real wearables, each in its own slot.
+  // What's worn: only real wearables, each in its own slot. Pieces that moved slot (Combat Boots → Feet) move first.
+  const rawWorn = { ...(raw.worn && typeof raw.worn === "object" ? raw.worn : {}) };
+  fixMovedSlots({ items, worn: rawWorn });
   const worn = {};
   for (const slot of ARMOR_SLOTS) {
-    const uid = raw.worn?.[slot];
+    const uid = rawWorn[slot];
     if (items.some((it) => it.uid && it.uid === uid && it.slot === slot)) worn[slot] = uid;
   }
   for (const slot of CARRY_SLOTS) {

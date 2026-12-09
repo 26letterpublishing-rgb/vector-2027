@@ -17,6 +17,7 @@
 //   and the GM marks it received.
 import { cyberBlocked } from "./cybernetics.js";
 import { BM_SHOP_ITEMS, BM_WEAPONS } from "./bmweapondefs.js";
+import { parseArmor } from "./armor.js";
 import { skillLevel } from "./rules.js";
 import { canBuff, rollAftermarket } from "./aftermarket.js"; // Black Courier: Aftermarket
 
@@ -140,6 +141,20 @@ export const BM_ITEMS = [
 ].map(([id, name, price, text, kind = "gear"]) => ({ id, name, price, text, kind }));
 // Black Market weapons, their ammo and Amp rounds (engine/bmweapondefs.js).
 BM_ITEMS.push(...BM_SHOP_ITEMS.map((i) => ({ ...i })));
+// Black Market armor and clothing (Jason, 2026-12-08: "Black Market ones would add Triangle Armor (shields)"): worn like
+// Cart Mart pieces, no colour choice*. Two pairs of shoes change Move Speed (gearmove.js). The approved list:
+// ../New Gear Proposal.md. [id, name, slot, armor, Yomi, text]
+export const BM_WEAR = [
+  ["null-field-headband", "Null-Field Headband", "head", "5T", 10, "A thin band that hums. Turns one bad hit into a headache."],
+  ["gel-layer-vest", "Gel-Layer Vest", "chest", "3T 12S 8S", 18, "Liquid armor that stiffens on impact."],
+  ["carbon-weave-gloves", "Carbon-Weave Gloves", "arms", "2T 2T", 7, "Thinner than paper, harder than steel."],
+  ["deflector-bracers", "Deflector Bracers", "arms", "3T 3T", 14, "Bend a punch, a blade, or a bullet just enough."],
+  ["kevlar-lined-jeans", "Kevlar-Lined Jeans", "legs", "2T 2T", 8, "Look like jeans. Aren't."],
+  ["blast-greaves", "Blast Greaves", "legs", "4T 4T", 16, "Made for walking away from explosions."],
+  ["ghoststep-sneakers", "Ghoststep Sneakers", "feet", "2T", 18, "Silent soles that push back on the ground. Move Speed +2."],
+  ["iron-tread-boots", "Iron Tread Boots", "feet", "5T 5T 8S", 20, "You won't outrun anyone. You won't need to. Move Speed −2."],
+].map(([id, name, slot, armor, price, text]) => ({ id, name, price, text, kind: "wear", slot, armor: parseArmor(armor) }));
+BM_ITEMS.push(...BM_WEAR);
 const RETIRED = [];
 export const bmItem = (id) => BM_ITEMS.find((i) => i.id === id) || RETIRED.find((i) => i.id === id) || null;
 
@@ -390,6 +405,11 @@ function bmWeaponItem(item, listing, rng) {
     Object.assign(item, { uid: `bm-${Date.now().toString(36)}${(bmUidCount++).toString(36)}${Math.floor(rng() * 1e6).toString(36)}`, slot: CARRY_SLOT[w.carry || "hip"], weapon: w.id, color: null });
     if (w.magazine) item.mag = w.magazine;
   } else if (listing?.kind === "ammo" && !item.fake) Object.assign(item, { ammo: listing.ammo, amount: listing.rounds });
+  else if (listing?.kind === "wear") {
+    // A counterfeit looks right, but every armor point is already broken* (and its Move Speed does nothing*).
+    Object.assign(item, { uid: `bm-${Date.now().toString(36)}${(bmUidCount++).toString(36)}${Math.floor(rng() * 1e6).toString(36)}`, slot: listing.slot, color: null,
+      points: listing.armor.map((p) => ({ ...p, ...(item.fake ? { broken: true } : {}) })) });
+  }
 }
 // A fake was used: the order shows it was a scam.
 export function exposeFake(c, item) {

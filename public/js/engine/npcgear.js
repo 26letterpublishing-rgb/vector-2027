@@ -6,21 +6,25 @@
 // On the template:
 //   threshold: a whole number (the HP Threshold, exactly) or null/absent (auto from Health, as before)
 //   weapon:    { from: "cm" | "bm", id } (a Cart Mart weapon or a Black Market weapon) or null
-//   wear:      { head|chest|arms|legs: Cart Mart catalog id }
+//   wear:      { head|chest|arms|legs|feet: Cart Mart catalog id, or a Black Market id }
 // Everything the GM gives is marked npcGear, so a later change swaps only the GM's own pieces.
 import { CATALOG, catalogItem, addCatalogLine, wearItem } from "./shop.js";
 import { ARMOR_SLOTS } from "./armor.js";
 import { WEAPONS, AMMO } from "./config.js";
 import { BM_SHOP_ITEMS, BM_WEAPONS, BM_AMMO } from "./bmweapondefs.js";
+import { BM_WEAR } from "./blackmarket.js";
 
-export const NPC_WEAR_ORDER = ["head", "chest", "arms", "legs"];
+export const NPC_WEAR_ORDER = ["head", "chest", "arms", "legs", "feet"];
 export const NPC_THRESHOLD_MAX = 999;
 // *Spare magazines that come with a gun, so the NPC can reload.
 export const NPC_SPARE_MAGS = 2;
 
 export const NPC_CM_WEAPONS = CATALOG.filter((c) => c.category === "Weapons" && !c.blackMarket);
 export const NPC_BM_WEAPONS = BM_SHOP_ITEMS.filter((i) => i.kind === "weapon" && BM_WEAPONS[i.weapon] && BM_WEAPONS[i.weapon].kind !== "mine");
-export const npcWearChoices = (slot) => CATALOG.filter((c) => c.slot === slot && ARMOR_SLOTS.includes(slot));
+// Cart Mart pieces, then the Black Market's (bm: true).
+export const npcWearChoices = (slot) => (ARMOR_SLOTS.includes(slot) ? [...CATALOG.filter((c) => c.slot === slot), ...BM_WEAR.filter((i) => i.slot === slot).map((i) => ({ ...i, bm: true }))] : []);
+const wearChoice = (slot, id) => npcWearChoices(slot).find((c) => c.id === id) || null;
+const wearId = (item) => item?.catalogId || item?.blackMarket || null;
 
 // The listing behind a template's weapon ({ ...listing, bm }) or null.
 export function npcWeaponListing(ref) {
@@ -63,11 +67,16 @@ export function applyNpcGear(c, t) {
   for (const slot of ARMOR_SLOTS) {
     const want = t.wear?.[slot] || null;
     const cur = c.worn[slot] ? c.items.find((i) => i.uid === c.worn[slot]) : null;
-    if (cur && cur.catalogId === want) continue;
+    if (cur && wearId(cur) === want) continue;
     if (!cur && !want) continue;
     delete c.worn[slot];
     if (cur?.npcGear) c.items = c.items.filter((i) => i !== cur);
-    if (want && catalogItem(want)?.slot === slot) {
+    const pick = want && wearChoice(slot, want);
+    if (pick?.bm) {
+      const item = { kind: "Item", name: pick.name, amount: 1, blackMarket: pick.id, uid: npcUid(), slot, color: null, points: pick.armor.map((p) => ({ ...p })), npcGear: true };
+      c.items.push(item);
+      wearItem(c, slot, item.uid);
+    } else if (pick) {
       const item = catalogPiece(c, want);
       if (item?.uid) wearItem(c, slot, item.uid);
     }

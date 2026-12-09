@@ -20,6 +20,7 @@ import { sound } from "./sound.js";
 import { CART_MART_BANNERS, pickBanner } from "./cartmartbanners.js";
 import { itemArt } from "./itemart.js";
 import { SLOT_NAMES } from "../engine/armor.js";
+import { GEAR_MOVE, gearMoveOf } from "../engine/gearmove.js";
 import { aftermarketLine } from "../engine/aftermarket.js"; // Black Courier: Aftermarket
 import { WEAPONS } from "../engine/config.js";
 
@@ -137,10 +138,11 @@ function cartCount() { return [...app.cart.values()].reduce((a, b) => a + b, 0);
 function cartLines() { return [...app.cart].map(([key, qty]) => { const [id, color] = key.split("|"); return { id, color, qty, key }; }); }
 const pickOf = (item) => app.picks.get(item.id) || item.colors?.[0] || "";
 
-// An item's armor as icons: □10 △20 (or "Style only" for hats).
-export function armorChipsHTML(points, { broken = false } = {}) {
-  if (!points?.length) return `<span class="cm-pt none">Style only · no armor</span>`;
-  return points.map((p) => `<span class="cm-pt ${p.shape}${broken && p.broken ? " broken" : ""}" title="${p.shape === "shell" ? "Shell" : "Shield"} ${p.threshold}">${p.shape === "shell" ? "□" : "△"}${p.threshold}</span>`).join("");
+// An item's armor as icons: □10 △20 (or "Style only" for hats). move: footwear's Move Speed change (gearmove.js).
+export function armorChipsHTML(points, { broken = false, move = 0 } = {}) {
+  const speed = move ? `<span class="cm-pt move" title="Move Speed while worn">Move Speed ${move > 0 ? "+" : "−"}${Math.abs(move)}</span>` : "";
+  if (!points?.length) return speed || `<span class="cm-pt none">Style only · no armor</span>`;
+  return speed + points.map((p) => `<span class="cm-pt ${p.shape}${broken && p.broken ? " broken" : ""}" title="${p.shape === "shell" ? "Shell" : "Shield"} ${p.threshold}">${p.shape === "shell" ? "□" : "△"}${p.threshold}</span>`).join("");
 }
 
 const SAD_VIEWS = ["goodbye", "farewell"];
@@ -204,7 +206,9 @@ const categoryIcon = (name) => (CATEGORY_ICON_FILES.has(name) ? cmIcon(iconFile(
 // "Everything" or "Personalized" (only items with a use in the game). Remembered on this device.
 const PERSONAL_KEY = "vector.cmPersonalized";
 const personalized = () => { try { return localStorage.getItem(PERSONAL_KEY) === "1"; } catch { return false; } };
-const SLOT_ICONS = { head: cmIcon("slot-head"), chest: cmIcon("slot-chest"), arms: cmIcon("slot-arms"), legs: cmIcon("slot-legs") };
+// Feet (2026-12-08): the old Legs icon (a pair of boots) is the Feet icon now. Legs shows the Knee Pads picture until a
+// pants icon arrives (Art Handoff 3).
+const SLOT_ICONS = { head: cmIcon("slot-head"), chest: cmIcon("slot-chest"), arms: cmIcon("slot-arms"), legs: `<img class="cm-ico" src="assets/items/knee-pads.png" alt="">`, feet: cmIcon("slot-feet") };
 // What this shop sells: everything, except weapons the campaign's lottery
 // hasn't added yet.
 function shopItems() {
@@ -215,7 +219,7 @@ const isNew = (item) => Boolean((isLotteryItem(item) && app.adapter.stock?.()?.f
 function categories() {
   const shop = shopItems();
   const byType = [...new Set(shop.map((i) => i.category))].map((name) => ({ key: `cat:${name}`, name, icon: categoryIcon(name), items: shop.filter((i) => i.category === name) }));
-  const bySlot = ["head", "chest", "arms", "legs"].filter((s) => shop.some((i) => i.slot === s))
+  const bySlot = ["head", "chest", "arms", "legs", "feet"].filter((s) => shop.some((i) => i.slot === s))
     .map((s) => ({ key: `slot:${s}`, name: SLOT_NAMES[s], icon: SLOT_ICONS[s], items: shop.filter((i) => i.slot === s) }));
   return { all: { key: "All", name: "Everything", icon: cmIcon("all"), items: shop }, byType, bySlot };
 }
@@ -248,7 +252,7 @@ function storeHTML() {
     return `<article class="cm-card">
       <div class="cm-card-art">${artOf(i, pick)}${isNew(i) ? `<span class="cm-new">NEW!</span>` : ""}<span class="cm-prime ${isPrime() ? "member" : ""}">${isPrime() ? "✦ prime" : "⚡ Drone"}</span></div>
       <h3>${escapeHtml(i.name)}</h3>
-      <div class="cm-slot">${i.tag ? escapeHtml(i.tag) : escapeHtml(SLOT_NAMES[i.slot] || "")} ${i.slot && i.slot !== "holster" ? `<span class="cm-pts">${armorChipsHTML(i.armor)}</span>` : ""}</div>
+      <div class="cm-slot">${i.tag ? escapeHtml(i.tag) : escapeHtml(SLOT_NAMES[i.slot] || "")} ${i.slot && i.slot !== "holster" ? `<span class="cm-pts">${armorChipsHTML(i.armor, { move: GEAR_MOVE[i.id] || 0 })}</span>` : ""}</div>
       <div class="cm-stars">★★★★★ <small>${reviews(i.id).toLocaleString()}</small></div>
       <div class="cm-price">${i.price} <small>${escapeHtml(i.currency)}</small></div>
       <div class="cm-eta">Arrives in ${etaHTML(i.deliverySeconds)} by drone</div>
