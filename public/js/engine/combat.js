@@ -127,7 +127,7 @@ export class Combat {
     this.board.objectHeights = {};
     this.state.objects = [];
     this.state.openedDoors = {};
-    this.state.arena = { cols, rows, heights: this.board.heights, walls: this.board.walls, objectHeights: this.board.objectHeights, terrainVersion: (this.state.arena?.terrainVersion || 0) + 1 };
+    this.state.arena = { floor: this.state.arena?.floor, cols, rows, heights: this.board.heights, walls: this.board.walls, objectHeights: this.board.objectHeights, terrainVersion: (this.state.arena?.terrainVersion || 0) + 1 };
     for (const unit of this.state.units) unit.pos = null;
     this.emit({ type: "arena", cols, rows });
     return true;

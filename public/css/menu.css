@@ -600,3 +600,14 @@ body.reduced .bs-all:not([open]) summary .bs-all-text { animation: none; }
 
 /* Cyborg Ninja: the Cybernetics step (Jason, 2026-12-06). */
 .cy-grid .choice:disabled { opacity: .35; cursor: not-allowed; }
+
+/* Encounter setup: the map floor (Jason, 2026-12-08: "small and tucked away"). */
+.floor-pick { margin: 6px 0 2px; font-size: 12px; color: var(--muted); }
+.floor-pick summary { cursor: pointer; width: max-content; padding: 2px 0; }
+.floor-pick summary:hover { color: var(--text); }
+.floor-pick .floor-body { display: flex; align-items: center; gap: 12px; margin: 6px 0 4px 14px; }
+.floor-pick .floor-opts { display: flex; flex-wrap: wrap; gap: 4px; max-width: 260px; }
+.floor-pick .floor-opts button { font: inherit; font-size: 12px; padding: 3px 8px; border-radius: 5px; border: 1px solid #2f4236; background: transparent; color: var(--muted); cursor: pointer; }
+.floor-pick .floor-opts button.on { border-color: var(--green, #4ade80); color: var(--text); background: rgba(74, 222, 128, .12); }
+.floor-pick .floor-tile { width: 80px; height: 80px; flex: none; display: grid; place-items: center; }
+.floor-pick .floor-tile img, .floor-pick .floor-tile svg { width: 80px; height: 80px; image-rendering: pixelated; }

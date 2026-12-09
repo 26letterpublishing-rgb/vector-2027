@@ -12,6 +12,7 @@ import { decisionFillSeconds, actionTiming, hpThreshold, exertionMax } from "./e
 import { GIFT_KINDS } from "./net/lobby.js";
 import { BM_RULES, BM_OUTCOMES, maxTellMinutes } from "./engine/blackmarket.js";
 import { bmArtURL } from "./ui/blackmarket.js";
+import { FLOORS, floorOf, floorSrc, FLOOR_SHADE } from "./ui/floors.js";
 import { ARENA_PRESETS, ARENA_LIMITS, clampArena, arenaPreset, arenaLabel } from "./engine/hexgrid.js";
 import { SPRITES } from "./ui/sprites.js";
 import { RACES, NPC_ONLY_RACES } from "./engine/creation.js";
@@ -67,7 +68,7 @@ export function gmState(ui) {
     tab: sessionStorage.getItem("vector.gmTab") || "party",
     npcs: loadNpcs(),
     edit: null,                       // NPC template being edited (a copy) or null
-    enc: { pcs: null, npcs: {}, quick: [], mode: "teams", arena: { cols: 8, rows: 4 } }, // pcs: { playerId: bool } (null = everyone); quick: one-off NPCs [{ template, count }]
+    enc: { pcs: null, npcs: {}, quick: [], mode: "teams", arena: { cols: 8, rows: 4 }, floor: savedFloor() }, // pcs: { playerId: bool } (null = everyone); quick: one-off NPCs [{ template, count }]
     qcard: null,                      // the Quick NPC card being filled in, or null
     notice: "",
   };
@@ -282,12 +283,27 @@ function encounterHTML(ui) {
       <label class="seg-opt ${arenaPreset(g.enc.arena) ? "" : "on"}"><b>Custom</b><small><input type="number" data-enc-arena-cols min="${ARENA_LIMITS.cols[0]}" max="${ARENA_LIMITS.cols[1]}" value="${g.enc.arena.cols}" aria-label="Arena width"> × <input type="number" data-enc-arena-rows min="${ARENA_LIMITS.rows[0]}" max="${ARENA_LIMITS.rows[1]}" value="${g.enc.arena.rows}" aria-label="Arena height"></small></label>
     </div>
     <small class="fine">Bigger arenas zoom the map out; it zooms back in automatically as fighters close in. You can still change it on the fight's setup screen.</small>
+    ${floorPickHTML(g)}
     <h2>Command Window bonus <span class="count">${cwBonus() ? `+${cwBonus()}s for every PC` : "off"}</span></h2>
     <label class="field cw-field">Extra seconds for every PC to choose an action (for tables that don't want to rush players)<span><input type="number" data-cw-bonus min="0" max="3600" step="1" value="${cwBonus()}"> s</span></label>
     <small class="fine">Saved on this computer for every fight you run. You can also change it mid-fight in the fight's Settings.</small>
     <button class="menu-btn primary start-combat" type="button" data-enc-start ${total < 2 ? "disabled" : ""}>Start Combat<small>${total} fighter${total === 1 ? "" : "s"} · every player's screen moves to the fight</small></button>
     ${why ? `<div class="menu-msg">${why}</div>` : ""}
   </div>`;
+}
+
+// Map floor (Jason, 2026-12-08: "small and tucked away"): a closed "Floor" line under the Arena; opening it shows
+// the floors and one tile of the one picked. Remembered on this computer*.
+const FLOOR_KEY = "vector.encFloor";
+function savedFloor() { try { return floorOf(localStorage.getItem(FLOOR_KEY)).key; } catch { return "plain"; } }
+function floorPickHTML(g) {
+  const f = floorOf(g.enc.floor);
+  const tile = f.box
+    ? `<img src="${floorSrc(f)}" alt="" style="filter:brightness(${FLOOR_SHADE})">`
+    : `<svg viewBox="-50 -44 100 88" aria-hidden="true"><polygon points="47,0 23.5,40.7 -23.5,40.7 -47,0 -23.5,-40.7 23.5,-40.7" fill="#121b16" stroke="#2f4236" stroke-width="2.5"/></svg>`;
+  return `<details class="floor-pick" ${g.floorOpen ? "open" : ""}><summary>Floor: ${escapeHtml(f.name)}</summary>
+      <div class="floor-body"><div class="floor-opts">${FLOORS.map((o) => `<button type="button" class="${o.key === f.key ? "on" : ""}" data-enc-floor="${o.key}">${escapeHtml(o.name)}</button>`).join("")}</div>
+      <div class="floor-tile">${tile}</div></div></details>`;
 }
 
 // The GM's Command Window bonus (shared with the fight screen's Settings).
@@ -302,7 +318,7 @@ export function encounterChoice(ui) {
   const pcs = partyEntries(ui).filter(({ pid }) => (g.enc.pcs ? g.enc.pcs[pid] : true)).map(({ pid, c }) => ({ character: c, playerId: pid }));
   const npcs = g.npcs.filter((t) => g.enc.npcs[t.id]).map((t) => ({ template: t, count: g.enc.npcs[t.id] }));
   for (const q of g.enc.quick || []) if (q.count > 0) npcs.push({ template: q.template, count: q.count });
-  return { pcs, npcs, mode: g.enc.mode, arena: g.enc.arena };
+  return { pcs, npcs, mode: g.enc.mode, arena: g.enc.arena, floor: floorOf(g.enc.floor).key };
 }
 
 // ----------------------------------------------------------------- NPCs ----
@@ -764,6 +780,12 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
     try { localStorage.setItem(CW_BONUS_KEY, String(seconds)); } catch { /* storage may be blocked */ }
     keepScroll();
   });
+  root.querySelector(".floor-pick")?.addEventListener("toggle", (e) => { g.floorOpen = e.target.open; });
+  root.querySelectorAll("[data-enc-floor]").forEach((b) => b.addEventListener("click", () => {
+    g.enc.floor = b.dataset.encFloor;
+    try { localStorage.setItem(FLOOR_KEY, g.enc.floor); } catch { /* storage may be blocked */ }
+    keepScroll();
+  }));
   root.querySelectorAll("[data-enc-arena]").forEach((b) => b.addEventListener("click", () => {
     const [cols, rows] = b.dataset.encArena.split("x").map(Number);
     g.enc.arena = { cols, rows };

@@ -6225,3 +6225,13 @@ Jason: "If a character 'Can't fail' a defense roll (mathematically it's impossib
 - Then there is no Exertion prompt and no dice. **CAN'T FAIL DODGE** shows over the fighter, and the log says the Dodge rolled itself.
 - *The Dodge is still rolled behind the scenes, so a big enough Dodge is still the attacker's critical fail, and everything after it plays as usual.
 - `combat.js` `dodgeCantFail(p)` and `autoDodge(p)`; `combat.skipPointless` is set from the GM's Settings.
+
+## Map floors and the new sniper ammo picture (2026-12-08)
+
+Jason, on the four hex tiles in the art batch (`fight-map/terrain/hex-*.png`): "the GM gets an option when they set up combat to use the asphalt, concrete, industrial, or paving graphics for the hexes." Approved on `hex-floors-preview.html`: "make sure that the setting to change this in Encounter setup is small and tucked away somewhere. Clicking the options will bring up a one-tile preview so the GM can pick."
+- Encounter tab, under Arena: a closed **Floor: Default** line. Opening it shows Default / Asphalt / Concrete / Industrial / Paving and one tile of the one picked. The pick is remembered on the GM's computer*.
+- Every screen in the fight draws the hexes with that floor (it travels in `combat.state.arena.floor`). Default is the original dark green.
+- The tiles are dimmed to 70% ("Dim" in the preview)*. Raised hexes, targets and highlighted hexes keep their colours*.
+- Files: `ui/floors.js` (the list and the map's patterns), `img/floors/`.
+
+Jason: the sniper ammo picture "looked like a candybar". `assets/items/ammo-snp.png` is now the new picture ("new sniper ammo icon", shrunk to 256).

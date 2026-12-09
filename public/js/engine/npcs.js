@@ -59,7 +59,7 @@ export function buildNpc(template, id, name = template.name) {
 //   pcs:  [{ character, playerId }] from the party
 //   npcs: [{ template, count }]
 // NPCs picked more than once are numbered ("Street Thug 1", "Street Thug 2").
-export function buildEncounter({ pcs, npcs, mode = "teams", arena = null }) {
+export function buildEncounter({ pcs, npcs, mode = "teams", arena = null, floor = "plain" }) {
   const fighters = [];
   const seats = {};
   for (const { character, playerId } of pcs) {
@@ -77,7 +77,7 @@ export function buildEncounter({ pcs, npcs, mode = "teams", arena = null }) {
       fighters.push(buildNpc(template, `npc-${template.id}-${i}`, name));
     }
   }
-  return { fighters, seats, mode: mode === "ffa" ? "ffa" : "teams", arena: clampArena(arena || {}) };
+  return { fighters, seats, mode: mode === "ffa" ? "ffa" : "teams", arena: clampArena(arena || {}), floor: typeof floor === "string" ? floor : "plain" };
 }
 
 // Starting hexes: PCs down the left edge, NPCs down the right, each column

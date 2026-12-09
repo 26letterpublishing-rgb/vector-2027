@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview: map floors</title>
+<style>
+  body { margin: 0; background: #070b09; color: #cfe8d6; font: 14px/1.45 "Consolas", monospace; }
+  main { max-width: 980px; margin: 0 auto; padding: 18px; }
+  h1 { font-size: 18px; color: #4ade80; margin: 0 0 4px; }
+  p.note { color: #8fae99; margin: 0 0 14px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
+  .row b { color: #8fae99; font-weight: normal; margin-right: 4px; }
+  button { background: #0f1a14; color: #cfe8d6; border: 1px solid #2f4236; border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  button.on { background: #1b5230; border-color: #4ade80; color: #fff; }
+  svg { width: 100%; height: auto; background: #050806; border: 1px solid #1d2a22; border-radius: 10px; display: block; }
+  .grid { fill: none; stroke: #2f4236; stroke-width: 1.3; }
+  .plain { fill: #121b16; }
+  .reach { fill: rgba(74, 222, 128, .22); stroke: rgba(74, 222, 128, .7); stroke-width: 1.4; }
+  .target { fill: rgba(255, 63, 164, .2); stroke: #ff3fa4; stroke-width: 1.6; }
+  .token circle { stroke: #fff; stroke-width: 2; }
+  .token text { fill: #fff; font: bold 12px Consolas, monospace; text-anchor: middle; dominant-baseline: central; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Map floors: preview</h1>
+  <p class="note">The GM would pick a floor when setting up the fight. Everyone in the fight sees the same floor. The green hexes show where a fighter can move; the pink one is a target.</p>
+  <div class="row" id="floors"><b>Floor</b></div>
+  <div class="row" id="shades"><b>Shade</b></div>
+  <svg id="map" viewBox="0 0 760 470"></svg>
+</main>
+<script>
+// Each picture's hex sits inside a 256×256 image; these are the hex's edges in it (measured).
+const FLOORS = [
+  { key: "plain", name: "Default" },
+  { key: "asphalt", name: "Asphalt", box: [23, 248, 25, 230] },
+  { key: "concrete", name: "Concrete", box: [10, 237, 25, 230] },
+  { key: "industrial-steel", name: "Industrial", box: [3, 233, 25, 229] },
+  { key: "paving", name: "Paving", box: [15, 241, 25, 229] },
+];
+const SHADES = [["Bright", 1], ["Dim", 0.7], ["Dark", 0.5]];
+let floor = FLOORS[1], shade = SHADES[1];
+const R = 34, COLS = 13, ROWS = 7, H = Math.sqrt(3) * R;
+const center = (c, r) => ({ x: 40 + c * 1.5 * R, y: 36 + r * H + (c % 2 ? H / 2 : 0) });
+const corners = ({ x, y }) => Array.from({ length: 6 }, (_, i) => `${(x + R * Math.cos(i * Math.PI / 3)).toFixed(1)},${(y + R * Math.sin(i * Math.PI / 3)).toFixed(1)}`).join(" ");
+const reach = new Set(["4,2", "4,3", "5,2", "5,3", "5,4", "6,2", "6,3", "3,2", "3,3", "4,4", "6,4"]);
+
+function draw() {
+  let out = `<defs><filter id="shade"><feComponentTransfer><feFuncR type="linear" slope="${shade[1]}"/><feFuncG type="linear" slope="${shade[1]}"/><feFuncB type="linear" slope="${shade[1]}"/></feComponentTransfer></filter></defs><g filter="url(#shade)">`;
+  for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) {
+    const p = center(c, r);
+    if (!floor.box) { out += `<polygon class="plain" points="${corners(p)}"/>`; continue; }
+    const [x0, x1, y0, y1] = floor.box;
+    const sx = (2 * R) / (x1 - x0 + 1), sy = H / (y1 - y0 + 1);
+    out += `<image href="img/floors/${floor.key}.png" x="${(p.x - R - x0 * sx).toFixed(1)}" y="${(p.y - H / 2 - y0 * sy).toFixed(1)}" width="${(256 * sx).toFixed(1)}" height="${(256 * sy).toFixed(1)}" preserveAspectRatio="none" style="image-rendering:pixelated"/>`;
+  }
+  out += `</g>`;
+  for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) {
+    const p = center(c, r), k = `${c},${r}`;
+    out += `<polygon class="${reach.has(k) ? "reach" : k === "9,3" ? "target" : "grid"}" points="${corners(p)}"/>`;
+  }
+  const tok = (c, r, col, t) => { const p = center(c, r); return `<g class="token"><circle cx="${p.x}" cy="${p.y}" r="17" fill="${col}"/><text x="${p.x}" y="${p.y}">${t}</text></g>`; };
+  out += tok(5, 3, "#2563eb", "JD") + tok(9, 3, "#b91c1c", "OP") + tok(10, 5, "#7c3aed", "ST");
+  document.getElementById("map").innerHTML = out;
+}
+function buttons(id, list, get, set, label) {
+  const row = document.getElementById(id);
+  for (const item of list) {
+    const b = document.createElement("button");
+    b.textContent = label(item);
+    b.onclick = () => { set(item); [...row.querySelectorAll("button")].forEach((x) => x.classList.toggle("on", x === b)); draw(); };
+    if (item === get()) b.classList.add("on");
+    row.appendChild(b);
+  }
+}
+buttons("floors", FLOORS, () => floor, (f) => (floor = f), (f) => f.name);
+buttons("shades", SHADES, () => shade, (s) => (shade = s), (s) => s[0]);
+draw();
+</script>
+</body>
+</html>

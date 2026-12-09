@@ -138,6 +138,10 @@ button:disabled { cursor: default; }
 .hex.flat-grid, .hex.flat-grid.placeable:hover { transition: none; fill: #121b16; }
 .flat-in { animation: flatGridIn .9s ease-out both; }
 @keyframes flatGridIn { from { opacity: 0; } }
+/* Map floors (ui/floors.js): the picture fills ground-level hexes; raised levels, targets and highlights keep their colours. */
+:where(.map[data-floor]) .hex { fill: url(#floorTex); }
+:where(.map[data-floor]) .hex.flat-grid, :where(.map[data-floor]) .hex.flat-grid.placeable:hover { fill: url(#floorTile); }
+:where(.map[data-floor]) .hex.placeable:hover { fill: url(#floorTex); stroke: rgba(74, 222, 128, .55); }
 .hex.flat-hover { fill: rgba(74, 222, 128, .1); stroke: rgba(74, 222, 128, .55); pointer-events: none; }
 .flat-marks .hex { pointer-events: none; }
 /* Terrain levels (Jason: "slightly brighter green the taller they are"):

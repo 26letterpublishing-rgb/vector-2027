@@ -3,6 +3,7 @@
 // below, each overshooting by its own amount, and settle level. Hovering (or
 // touching) the map tilts it slightly so the lower edges show. Characters are
 // top-down sprites that rotate freely and stay upright when the map tilts.
+import { floorDefs, floorOf } from "./floors.js";
 import { allHexes, boardSize, hexCenter, hexCorners, hexAt, inBoard, sameHex } from "../engine/hexgrid.js";
 import { PHASE_COLORS } from "./stopwatch.js";
 import { nearestWall, snapPoint } from "../engine/walls.js";
@@ -121,7 +122,9 @@ export class HexMap {
     defs.innerHTML = `<linearGradient id="hexEdgeShade" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#2c4437"/><stop offset=".55" stop-color="#16251d"/><stop offset="1" stop-color="#070c09"/></linearGradient>
       <filter id="hitRed" color-interpolation-filters="sRGB"><feFlood flood-color="#ff2a2a"/><feComposite in2="SourceAlpha" operator="in"/></filter>`;
-    svg.append(defs, this.world);
+    this.floorDefsEl = el("defs"); // the map floor's pictures (ui/floors.js)
+    this.floor = "plain";
+    svg.append(defs, this.floorDefsEl, this.world);
     this.confirmLabel = el("text", { class: "hex-confirm", visibility: "hidden" });
     this.confirmLabel.textContent = "Confirm";
     this.labelLayer.append(this.confirmLabel);
@@ -184,6 +187,19 @@ export class HexMap {
     this.appliedTilt = -1;
     this.cam = null;
     this.buildHexes();
+    this.drawFloor();
+  }
+
+  // Map floors (Jason, 2026-12-08): the GM's pick for this fight. "plain" is the original look.
+  setFloor(key) {
+    const next = floorOf(key).key;
+    if (next === this.floor) return;
+    this.floor = next;
+    this.drawFloor();
+  }
+  drawFloor() {
+    this.floorDefsEl.innerHTML = floorDefs(this.floor, this.board, HEX_INSET);
+    if (this.floor === "plain") this.svg.removeAttribute("data-floor"); else this.svg.setAttribute("data-floor", this.floor);
   }
 
   get arenaSize() { return boardSize(this.board); }

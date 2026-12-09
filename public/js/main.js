@@ -717,6 +717,8 @@ export function maybeStartRoll() {
 
 // ---------- map ----------
 export const map = new HexMap($("map"), board, { onHexTap });
+// Map floor (Jason, 2026-12-08): the GM's pick in Encounter setup; phones follow it in followArena().
+if (!guest) { combat.state.arena.floor = ENCOUNTER?.floor || "plain"; map.setFloor(combat.state.arena.floor); }
 const objectsView = new MapObjectsView(map); // map objects (engine/mapobjects.js)
 setUpDrones(); // Drone Shepherd (fight/drones.js): the Drones on the map
 
@@ -754,6 +756,7 @@ function setArena(arena) {
 function followArena() {
   const a = combat.state.arena;
   if (!a) return;
+  map.setFloor(a.floor); // the GM's map floor
   const resized = a.cols !== board.cols || a.rows !== board.rows;
   const reshaped = (a.terrainVersion || 0) !== (app.terrainVersion || 0);
   if (!resized && !reshaped) return;
