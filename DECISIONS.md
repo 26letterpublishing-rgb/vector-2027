@@ -6266,3 +6266,19 @@ Jason, after watching a throw in the grenade playtest: "Let's double the time it
 - A Sticky Bomb goes off 10 s after it sticks (was 5).
 - Cooking: up to 9 s (was 4.5)*, so a fully cooked grenade still has the same share of its fuse left.
 - Unchanged: the Impact Grenade has no fuse (it explodes on landing), and the Cluster Grenade's bomblets still pop a moment after they scatter.
+
+## Called Shot built (2026-12-08)
+
+Jason OK'd the details from 2026-12-07 ("Those rules look right"), asked for "a new ability card icon", and added: "make sure that when the player chooses Called Shot they see that their damage gets a huge nerf." Then: "Once this is finished go ahead and push. I don't need to check it." (No preview, at his word.)
+- Melee 3 opens it in the Punch and melee weapon windows; Firearms 3 in the Fire Gun window. Each has a CALLED SHOT UNLOCKED! card with a new 16-bit picture (`assets/icons/unlock-called-shot.png`: a helmet with a lock-on bracket, which I drew; Jason can swap in a GPT/Codex version under the same name).
+- The window's Called Shot row: Off, each armor piece the target still has intact, and Exposed area when a slot is bare.
+- Picking one shows a magenta "HUGE DAMAGE CUT −N%" box: a normal critical hit's dice and multiplier next to the Called Shot's dice × 1 (with rough averages), plus: no multipliers, only a critical hits, Preparation ×2, and where the hit goes. The Damage line also reads "only (Called Shot: no multipliers)".
+- Only a critical To-Hit (double their Dodge) hits; otherwise the log says it missed because it needed a critical. The damage is the plain dice.
+- Engine: `engine/calledshot.js`; windows: `fight/calledui.js`; tests: `tests/calledshot.test.js`.
+- **My calls, still to OK (*):**
+  - Damage left over after the chosen piece (a broken Shell's excess) goes on to Stability and Core, skipping every other piece.
+  - Feet can be aimed at on its own.
+  - Natural Square Armor (Cyborg Ninja skin) still protects against a Called Shot.
+  - The Core penalty still comes off (it isn't a multiplier).
+  - No Called Shot with Full Auto, bursts, Both Barrels, Fan the Hammer, Suppressing Fire, cones, rail lines, akimbo volleys or Ground Pound (one aimed hit only).
+  - Abilities that trigger on a critical (Carnage, Luck Snowball and the like) still trigger, since every Called Shot hit is a critical; only the damage multipliers are gone.

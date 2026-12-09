@@ -1405,3 +1405,18 @@ body.reduced .telemetry { display: none; }
 .fx-lob { pointer-events: none; }
 .fx-lob image { image-rendering: pixelated; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .8)); }
 .fx-lob-shadow { fill: #000; pointer-events: none; }
+
+/* Called Shot (Jason, 2026-12-08: the player must see "that their damage gets a huge nerf"). Magenta: a warning, not a pause. */
+.called-wrap { margin-top: 8px; }
+.called-seg button small { opacity: .7; }
+.called-warn { margin: 6px 0 10px; padding: 10px 12px; border: 2px solid var(--magenta); border-radius: 8px; background: rgba(255, 60, 200, .1); box-shadow: 0 0 14px rgba(255, 60, 200, .25); font-size: 12px; }
+.called-warn[hidden] { display: none; }
+.called-head { color: var(--magenta); font-weight: 800; letter-spacing: .08em; font-size: 14px; }
+.called-head b { font-size: 20px; margin-left: 6px; }
+.called-compare { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+.called-compare span { flex: 1; display: flex; flex-direction: column; gap: 2px; opacity: .65; }
+.called-compare span b { font-size: 15px; }
+.called-compare span small { display: block; font-weight: 400; font-size: 11px; opacity: .8; }
+.called-compare .called-now { opacity: 1; color: var(--magenta); }
+.called-compare i { font-style: normal; font-size: 18px; color: var(--magenta); }
+.called-warn ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }

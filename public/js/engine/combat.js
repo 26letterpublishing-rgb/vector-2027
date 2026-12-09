@@ -42,6 +42,7 @@ import * as MO from "./mapobjects.js"; // map objects: cars, barrels, furniture,
 import * as AF from "./aftermarket.js"; // Black Courier: Aftermarket weapon buffs
 import * as CT from "./chaostricks.js"; // Chaos Engineer: Double or Nothing, Critical Mass
 import * as FT from "./fighttricks.js"; // Return to Sender, Unobserved, Static Touch, Signal Jam, Wireless Takeover
+import * as CS from "./calledshot.js"; // Called Shot (Melee 3 / Firearms 3)
 import * as DT from "./dicetricks.js"; // Dice tricks: Second Guess, Weighted Dice, Inverted Outcome, Lucky Glitch, Probability Bend
 
 const EPS = 1e-9;
@@ -1893,7 +1894,7 @@ export class Combat {
       const g = this.guns(unit).find((x) => x.weapon.kind === "melee");
       return this.strikeTiming(gunTiming(unit.character, g?.weapon || WEAPONS.katana, { draw: g ? !g.drawn : true }), this.strikeFor(unit, opts.strike));
     }
-    if (actionId === "punch") return this.strikeTiming(actionTiming(unit.character, "punch"), this.strikeFor(unit, opts.strike));
+    if (actionId === "punch") { const t = this.strikeTiming(actionTiming(unit.character, "punch"), this.strikeFor(unit, opts.strike)); return opts.called ? CS.calledTiming(t) : t; }
     if (actionId === "rocket") {
       const g = this.guns(unit).find((x) => x.weapon.splash);
       const w = g?.weapon || WEAPONS["rocket-launcher"];
@@ -1992,7 +1993,7 @@ export class Combat {
     // Spin-Up (Lawnmower): spun up from the last shot, Preparation is short.
     const spun = g.weapon.spinUp && unit.spunUid === g.uid;
     const used = suppress ? g.weapon.suppress.rounds : fan ? g.mag : auto ? g.weapon.auto.rounds : burst ? g.weapon.burst.rounds : both ? g.weapon.both.count || 2 : g.weapon.roundsPerShot || 1;
-    const timing = gunTiming(unit.character, spun ? { ...g.weapon, phases: { ...g.weapon.phases, preparation: { ...g.weapon.phases.preparation, base: g.weapon.spinUp } } } : g.weapon, { aims, draw: draw && !noon, reload, burst, auto: auto || Boolean(suppress), fan, reloadRounds: this.reloadRounds(unit, g, used) });
+    let timing = gunTiming(unit.character, spun ? { ...g.weapon, phases: { ...g.weapon.phases, preparation: { ...g.weapon.phases.preparation, base: g.weapon.spinUp } } } : g.weapon, { aims, draw: draw && !noon, reload, burst, auto: auto || Boolean(suppress), fan, reloadRounds: this.reloadRounds(unit, g, used) });
     if (spun) timing.preparation.causes.push("spun up");
     // Overheats (Whisper SMG): two Full Autos in a row add Recovery.
     if (auto && g.weapon.overheat && unit.lastAutoUid === g.uid) {
@@ -2004,7 +2005,12 @@ export class Combat {
     const profile = this.gunProfile(unit.character, g.weapon, { aims: ownsAbility(target.character, "ce:unpredictable") ? 0 : aims + held, twoHanded, distance, high: this.heightAdvantage(unit, target), burst, both, targetProne: Boolean(target.prone), shooterProne: Boolean(unit.prone), tripod: unit.tripodUid === g.uid, fan, noon, bank, grape: Boolean(choice.grape) && Boolean(g.weapon.grape) && g.item.grape !== false });
     const bm = BM.bmFirePlan(this, unit, choice, { g, target, distance, aims, held, fire }); // Black Market weapons: reach, X-Ray Scope, Sweep
     if (bm.error) return { ok: false, error: bm.error };
-    return { ok: true, bank, grape: Boolean(choice.grape) && Boolean(g.weapon.grape) && g.item.grape !== false, gun: g, target, aims, heldAims: held, draw, twoHanded, reload, burst, auto, both, fan, noon, split, suppress, group, timing, profile, close, ...bm };
+    // Called Shot: one aimed shot, double Preparation.
+    const cs = CS.calledFor(this, unit, target, "fire", choice.called, { multi: Boolean(auto || burst || both || fan || suppress || group || split || g.weapon.volley || g.weapon.cone || g.weapon.railLine) });
+    if (cs.error) return { ok: false, error: cs.error };
+    const called = cs.slot;
+    if (called) timing = CS.calledTiming(timing);
+    return { ok: true, called, bank, grape: Boolean(choice.grape) && Boolean(g.weapon.grape) && g.item.grape !== false, gun: g, target, aims, heldAims: held, draw, twoHanded, reload, burst, auto, both, fan, noon, split, suppress, group, timing, profile, close, ...bm };
   }
 
   // Katana (melee weapon): { gunUid, targetId, twoHanded }. Two hands need
@@ -2026,9 +2032,13 @@ export class Combat {
     // Iaido (Masterwork Nodachi): drawing and striking at once: no draw time, +3 To-Hit.
     const iaido = draw && Boolean(g.weapon.iaido);
     const strike = this.strikeFor(unit, choice.strike);
-    const timing = this.strikeTiming(gunTiming(unit.character, g.weapon, { draw: draw && !iaido }), strike);
+    let timing = this.strikeTiming(gunTiming(unit.character, g.weapon, { draw: draw && !iaido }), strike);
     const profile = this.withStrike(this.meleeProfile(unit.character, g.weapon, { twoHanded, high: this.heightAdvantage(unit, target), iaido, distance: hexDistance(this.hexOf(unit), this.hexOf(target)) }), strike);
-    return { ok: true, gun: g, target, twoHanded, draw, iaido, timing, profile, strike };
+    // Called Shot: one aimed hit (not Ground Pound), double Preparation.
+    const cs = CS.calledFor(this, unit, target, "slash", choice.called, { multi: Boolean(g.weapon.groundPound) });
+    if (cs.error) return { ok: false, error: cs.error };
+    if (cs.slot) timing = CS.calledTiming(timing);
+    return { ok: true, gun: g, target, twoHanded, draw, iaido, timing, profile, strike, called: cs.slot };
   }
 
   // Rocket Launcher: { gunUid, targetHex: { col, row }, aims, reload }. It
@@ -2463,7 +2473,7 @@ export class Combat {
     } else if (choice.id === "fire") {
       const plan = this.firePlan(unit, choice);
       if (!plan.ok) return plan;
-      const { gun: g, target, aims, heldAims, draw, twoHanded, reload, burst, auto, both, fan, noon, split, suppress, group, timing } = plan;
+      const { gun: g, target, aims, heldAims, draw, twoHanded, reload, burst, auto, both, fan, noon, split, suppress, group, timing, called } = plan;
       unit.facing = headingDegrees(unit.pos, target.pos);
       // Full Auto: Execution is several bursts, each its own To-Hit (like the
       // Mech's Minigun). Akimbo pairs always fire a volley the same way.
@@ -2471,11 +2481,11 @@ export class Combat {
       // Who each burst goes at: split (1st, 2nd, 1st …), the line, or one target.
       const order = group || (suppress ? suppress.ids : split ? Array.from({ length: v.bursts }, (_, i) => split[i % split.length]) : Array(v?.bursts || 0).fill(target.id));
       const bursts = v ? { auto: !group, bursts: v.bursts, burstIndex: 0, burstTargets: order, ...(group ? { shared: true, group: true } : {}), ...(suppress ? { suppress: true } : {}), ...(split ? { targets: split } : {}) } : {};
-      unit.action = { id: "fire", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, aims, heldAims, draw, twoHanded, reload, burst, both, fan, noon, bank: plan.bank, grape: plan.grape, ...bursts, timing: phaseSeconds(timing), detail: timing };
+      unit.action = { id: "fire", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, aims, heldAims, draw, twoHanded, reload, burst, both, fan, noon, bank: plan.bank, grape: plan.grape, ...bursts, ...(called ? { called } : {}), timing: phaseSeconds(timing), detail: timing };
       unit.lastAutoUid = auto ? g.uid : null;
       BM.bmChooseFire(this, unit, plan); // Black Market weapons: Sweep, the Erasure Beam's line
       unit.atb = 0;
-      const extras = [group ? `${g.weapon.cone ? "Cone" : "Rail line"}: ${group.map((id) => this.unit(id).character.name).join(", ")}` : "", suppress ? `Suppressing Fire at ${suppress.ids.map((id) => this.unit(id).character.name).join(", ")}` : "", split ? `Full Auto split ${split.map((id) => this.unit(id).character.name).join(" / ")}` : "", fan ? `Fan the Hammer, ${g.mag} shots` : "", noon ? "High Noon" : "", auto ? `Full Auto, ${g.weapon.auto.bursts} bursts` : g.weapon.volley ? `Akimbo, ${g.weapon.volley.bursts} shots` : "", both ? "Both Barrels" : "", heldAims ? `Held Aim ×${heldAims}` : "", burst ? "3-Round Burst" : "", draw ? "Draw" : "", aims ? `Aim ×${aims}` : "", twoHanded ? "two-handed" : "", reload ? "Reload" : ""].filter(Boolean);
+      const extras = [called ? `Called Shot: ${CS.slotName(called)}` : "", group ? `${g.weapon.cone ? "Cone" : "Rail line"}: ${group.map((id) => this.unit(id).character.name).join(", ")}` : "", suppress ? `Suppressing Fire at ${suppress.ids.map((id) => this.unit(id).character.name).join(", ")}` : "", split ? `Full Auto split ${split.map((id) => this.unit(id).character.name).join(" / ")}` : "", fan ? `Fan the Hammer, ${g.mag} shots` : "", noon ? "High Noon" : "", auto ? `Full Auto, ${g.weapon.auto.bursts} bursts` : g.weapon.volley ? `Akimbo, ${g.weapon.volley.bursts} shots` : "", both ? "Both Barrels" : "", heldAims ? `Held Aim ×${heldAims}` : "", burst ? "3-Round Burst" : "", draw ? "Draw" : "", aims ? `Aim ×${aims}` : "", twoHanded ? "two-handed" : "", reload ? "Reload" : ""].filter(Boolean);
       this.log(`${unit.character.name} → Fire ${g.weapon.name} → ${target.character.name}${extras.length ? ` (${extras.join(", ")})` : ""}`, {
         kind: "action", unitId,
         detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s · ${g.mag}/${g.weapon.magazine} in the magazine`],
@@ -2483,7 +2493,7 @@ export class Combat {
     } else if (choice.id === "slash") {
       const plan = this.slashPlan(unit, choice);
       if (!plan.ok) return plan;
-      const { gun: g, target, twoHanded, draw, iaido, timing, strike } = plan;
+      const { gun: g, target, twoHanded, draw, iaido, timing, strike, called } = plan;
       unit.facing = headingDegrees(unit.pos, target.pos);
       // Ground Pound (Sledgehammer): everyone on the target's hex, one roll.
       // Flurry (Twin Daggers): two stabs, each its own To-Hit.
@@ -2492,9 +2502,9 @@ export class Combat {
       const swings = pound && pound.length > 1 ? { shared: true, bursts: pound.length, burstIndex: 0, burstTargets: pound }
         : g.weapon.flurry ? { bursts: g.weapon.flurry.stabs, burstIndex: 0, burstTargets: Array(g.weapon.flurry.stabs).fill(target.id) } : {};
       unit.action = { id: "slash", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, draw, twoHanded, iaido, ...swings,
-        ...(g.weapon.rocketBoost ? { momentumHexes: Math.max(unit.momentum || 0, g.weapon.rocketBoost) } : {}), timing: phaseSeconds(timing), detail: timing, ...(strike ? { strike } : {}) };
+        ...(g.weapon.rocketBoost ? { momentumHexes: Math.max(unit.momentum || 0, g.weapon.rocketBoost) } : {}), timing: phaseSeconds(timing), detail: timing, ...(strike ? { strike } : {}), ...(called ? { called } : {}) };
       unit.atb = 0;
-      const extras = [strike ? strikeLabel(strike) : "", draw ? "Draw" : "", twoHanded || (g.weapon.hands || 1) === 2 ? "two hands" : "one hand"].filter(Boolean);
+      const extras = [called ? `Called Shot: ${CS.slotName(called)}` : "", strike ? strikeLabel(strike) : "", draw ? "Draw" : "", twoHanded || (g.weapon.hands || 1) === 2 ? "two hands" : "one hand"].filter(Boolean);
       this.log(`${unit.character.name} → ${g.weapon.name} → ${target.character.name} (${extras.join(", ")})`, {
         kind: "action", unitId,
         detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s`],
@@ -2652,13 +2662,18 @@ export class Combat {
       if (!options || !options.enabled) return { ok: false, error: "Punching needs a free hand." };
       if (!options.targets.includes(targetId)) return { ok: false, error: "No target in reach." };
       const strike = this.strikeFor(unit, choice.strike);
-      const timing = this.strikeTiming(actionTiming(unit.character, "punch"), strike);
+      let timing = this.strikeTiming(actionTiming(unit.character, "punch"), strike);
       const target = this.unit(targetId);
+      const cs = CS.calledFor(this, unit, target, "punch", choice.called);
+      if (cs.error) return { ok: false, error: cs.error };
+      const called = cs.slot;
+      if (called) timing = CS.calledTiming(timing);
       unit.facing = headingDegrees(unit.pos, target.pos);
       // Exertion is chosen in the To-Hit prompt when the punch lands.
-      unit.action = { id: "punch", targetId, timing: phaseSeconds(timing), detail: timing, ...(strike ? { strike } : {}) };
+      unit.action = { id: "punch", targetId, timing: phaseSeconds(timing), detail: timing, ...(strike ? { strike } : {}), ...(called ? { called } : {}) };
       unit.atb = 0;
-      this.log(`${unit.character.name} → Punch → ${target.character.name}${strike ? ` (${strikeLabel(strike)})` : ""}`, {
+      const tags = [called ? `Called Shot: ${CS.slotName(called)}` : "", strike ? strikeLabel(strike) : ""].filter(Boolean);
+      this.log(`${unit.character.name} → Punch → ${target.character.name}${tags.length ? ` (${tags.join(", ")})` : ""}`, {
         kind: "action", unitId,
         detail: [`PREP ${fmt(timing.preparation.seconds)}s · EXEC ${fmt(timing.execution.seconds)}s · REC ${fmt(timing.recovery.seconds)}s = ${fmt(timing.total)}s`],
       });
@@ -3219,6 +3234,8 @@ export class Combat {
     // Aftermarket (Black Courier): the weapon's buffs (dice now; ×1.5 and Amp ×1.2 in attackDamage).
     const amItem = ["fire", "slash", "throw-spear", "rocket"].includes(a?.id) && a.gunUid ? this.gun(attacker, a.gunUid)?.item : null;
     if (amItem?.aftermarket && profile && !profile.aftermarket) profile = AF.withAftermarket(profile, amItem.aftermarket);
+    // Called Shot: only on a Punch, a melee weapon or a gun shot, never at a Mech.
+    if (a?.called && ["fire", "slash", "punch"].includes(a.id) && profile && !this.inMech(target)) profile = { ...profile, called: a.called };
     if (!attacker.detainedBy && !attacker.detaining) attacker.facing = headingDegrees(attacker.pos, target.pos);
     // The attacker is prompted (Roll for Me, optional Exertion) before the To-Hit dice roll.
     // One roll for several people (Ground Pound, cones): after the first, the
@@ -3343,6 +3360,8 @@ export class Combat {
 
   attackDamage(A, p, raw) {
     const pf = this.profileOf(p);
+    // Called Shot: the plain dice, no multipliers at all (the Core penalty still comes off*).
+    if (pf.called) { const d = computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: 1, attr: pf.damageAttr, critical: false, targetPhase: null, phaseMult: 1 }); d.called = pf.called; return d; }
     const boost = p.damageBoost ? { boost: p.damageBoost.points * POWER_PER_EXERTION, boostName: p.damageBoost.name } : {};
     // Poise Under Pressure spent after the Dodge: no stopwatch-phase multiplier.
     const targetPhase = p.phaseIgnored ? null : p.targetPhase;
@@ -3996,6 +4015,8 @@ export class Combat {
     // Signal Hunter: Habits / Predictive Model count the attack; The Opening makes a hit critical; a Mark is spent on a hit.
     SH.noteAttack(attacker, target);
     if (SH.openingCritical(attacker, outcome)) this.log(`${attacker.character.name}: The Opening! A critical hit.`, { kind: "action", unitId: attacker.id });
+    // Called Shot: only a critical hits.
+    if (pf.called && outcome?.winner === "attacker" && !outcome.critical) { outcome.winner = "defender"; outcome.calledMiss = true; }
     p.markMult = outcome?.winner === "attacker" ? SH.takeMark(target) : 1;
     if (outcome?.winner === "attacker") p.overwriteAmp = FT.takeOverwrite(attacker); // Overwrite (Ghost Eyes): spent by a hit
     if (p.markMult > 1) this.log(`${target.character.name} was Marked: this hit deals ×${p.markMult}.`, { kind: "action", unitId: attacker.id });
@@ -4032,7 +4053,7 @@ export class Combat {
           const fg = this.gun(attacker, attacker.action?.gunUid);
           if (fg) { fg.item.broken = true; this.log(`${A.name}'s ${cfw.name} BREAKS! It needs a repair.`, { kind: "warn", unitId: A.id }); this.emit({ type: "jam", unitId: A.id, uid: fg.uid, broken: true }); }
         }
-        this.log(outcome.criticalFailure ? `${A.name} → ${verb} CRITICAL FAIL` : `${T.name} dodges.`, {
+        this.log(outcome.criticalFailure ? `${A.name} → ${verb} CRITICAL FAIL` : outcome.calledMiss ? `${A.name}'s Called Shot misses: it needed a critical.` : `${T.name} dodges.`, {
           kind: "miss", unitId: A.id, detail: [vs + (outcome.criticalFailure ? ` · DEF ≥ 2×ATK` : "")],
         });
         // Counterattack (Ability, a buff to Guard Up): offered first.
@@ -4053,7 +4074,7 @@ export class Combat {
       // The attacker confirms the damage roll (Roll for Me) before the dice roll
       // (after the GM's Showstopper call, if it wasn't made in the Dodge window).
       p.step = this.afterHitStep(p);
-      this.log(outcome.critical ? `${A.name} → ${verb} CRITICAL HIT` : `${A.name} → ${verb} HITS`, {
+      this.log(pf.called ? `${A.name} → Called Shot HITS: ${CS.slotName(pf.called)}` : outcome.critical ? `${A.name} → ${verb} CRITICAL HIT` : `${A.name} → ${verb} HITS`, {
         kind: outcome.critical ? "crit" : "hit", unitId: A.id, detail: [vs + (outcome.critical ? ` · ATK ≥ 2×DEF` : "")],
       });
       // Poise Under Pressure: after a failed Dodge the target may spend a
@@ -4606,7 +4627,8 @@ export class Combat {
       this.emit({ type: "damage", attackerId: A.id, targetId: T.id, amount: 0, critical, before: { ...T.hp }, after: { ...T.hp }, raw, multipliers: [], kind: pf.kind, armor: null });
       return { applied: { stabilityLost: 0, coreLost: 0, hp: T.hp }, armor: { remaining: 0, broke: [] }, reachedHp: false };
     }
-    const armor = hitArmor(wornArmor(T), damage.applied, pf.ignoresShields ? (pt) => pt.shape !== "shield" : undefined, { piercing: Boolean(pf.piercing), shieldHalf: Boolean(pf.shieldHalf) });
+    const shieldsIgnored = pf.ignoresShields ? (pt) => pt.shape !== "shield" : undefined;
+    const armor = hitArmor(wornArmor(T), damage.applied, pf.called ? CS.calledCovers(pf.called, shieldsIgnored) : shieldsIgnored, { piercing: Boolean(pf.piercing), shieldHalf: Boolean(pf.shieldHalf) });
     const applied = applyDamage(T.hp, armor.remaining, threshold, coreThreshold(T));
     // Non-lethal (Beanbag Riot Gun): it can't take anyone below 1 Core mark.
     if (pf.nonLethal && applied.hp.core < 1 && T.hp.core >= 1) {

@@ -21,6 +21,7 @@ import { wornArmor } from "../engine/shop.js";
 import { skullSVG } from "../ui/blackmarket.js";
 import { BM_RULES } from "../engine/blackmarket.js";
 import { maxDrones } from "../engine/drones.js"; // Drone Shepherd
+import { CALLED_RULES } from "../engine/calledshot.js"; // Called Shot
 // ---------- Insight cards and tutorials (players only) ----------
 // Cards wait their turn: never on top of a roll window, the damage show, a
 // dice roll or another card.
@@ -323,6 +324,8 @@ export function checkAiming(c) {
 export const UNLOCK_ART = {
   hold: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="34" r="20"/><path d="M32 34V22M32 34l8 6"/><path d="M26 8h12M32 8v6"/><rect x="24" y="52" width="6" height="8" rx="1" fill="currentColor" fill-opacity=".35"/><rect x="34" y="52" width="6" height="8" rx="1" fill="currentColor" fill-opacity=".35"/></svg>`,
   tackle: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="14" r="5"/><path d="M20 20l12 8 14 2M32 28l-6 12-10 4M40 30l4 12"/><path d="M8 54h48" stroke-width="2"/><path d="M42 40c4 2 8 6 10 12" stroke-dasharray="3 4"/><circle cx="50" cy="44" r="4" fill="currentColor" fill-opacity=".3"/></svg>`,
+  // Called Shot: a crosshair on a helmet (the stand-in drawing under the 16-bit picture).
+  called: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 40c0-12 8-22 18-22s18 10 18 22v6H14z" fill="currentColor" fill-opacity=".2"/><path d="M14 40h36"/><circle cx="32" cy="32" r="14" stroke-width="2"/><path d="M32 12v10M32 42v10M12 32h10M42 32h10" stroke-width="2"/><circle cx="32" cy="32" r="2.5" fill="currentColor"/></svg>`,
   prone: `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="40" r="5"/><path d="M17 42h22l8 4M26 42l4 -6h10M34 36h20" /><path d="M54 36l4-2" stroke-width="2"/><path d="M6 50h52" stroke-width="2"/><path d="M44 18c4-4 10-4 14 0M48 22c2-2 4-2 6 0" stroke-width="2"/></svg>`,
 };
 export function checkActionUnlocks(c) {
@@ -369,6 +372,30 @@ export function checkActionUnlocks(c) {
         affects: [["Pay with", "Yomi (Karma is worthless here)"], ["Find it", "near the bottom of your Equipment tab"], ["Delivery", "a drop: the time and place come by message"]],
         button: "Connect.",
         where: "You'll find it on your Equipment tab.",
+      },
+    },
+    {
+      // Called Shot (Jason, 2026-12-07/08): Melee 3 opens it for your Punches and melee weapons.
+      ok: skillLevel(c, "Melee") >= CALLED_RULES.meleeLevel, key: "called-melee-unlocked",
+      info: {
+        key: "called-melee-unlocked", title: "CALLED SHOT UNLOCKED!", name: "Called Shot", req: `Melee ${CALLED_RULES.meleeLevel}`, attr: "DEX", art: UNLOCK_ART.called, icon: "unlock-called-shot",
+        tagline: "Pick the spot. Make it count.",
+        text: `Your Punches and melee weapons can now aim at one piece of their target's armor (Chest, Arms, Legs, Feet or Head), or at a gap where they wear none. The price is steep: only a critical To-Hit (double their Dodge) hits, the damage is just the dice with no multipliers at all, and Preparation takes twice as long.`,
+        affects: [["Aim at", "one armor piece, or an exposed area"], ["To hit", "a critical only (double their Dodge)"], ["Damage", "the dice alone: no multipliers"], ["Preparation", `×${CALLED_RULES.prepFactor}`]],
+        button: "Line it up.",
+        where: "You'll find it in the Punch and melee weapon windows.",
+      },
+    },
+    {
+      // Called Shot (Jason, 2026-12-07/08): Firearms 3 opens it for your gun shots.
+      ok: skillLevel(c, "Firearms") >= CALLED_RULES.firearmsLevel, key: "called-firearms-unlocked",
+      info: {
+        key: "called-firearms-unlocked", title: "CALLED SHOT UNLOCKED!", name: "Called Shot", req: `Firearms ${CALLED_RULES.firearmsLevel}`, attr: "PER", art: UNLOCK_ART.called, icon: "unlock-called-shot",
+        tagline: "Pick the spot. Make it count.",
+        text: `Your gun shots can now aim at one piece of their target's armor (Chest, Arms, Legs, Feet or Head), or at a gap where they wear none. The price is steep: only a critical To-Hit (double their Dodge) hits, the damage is just the dice with no multipliers at all, and Preparation takes twice as long.`,
+        affects: [["Aim at", "one armor piece, or an exposed area"], ["To hit", "a critical only (double their Dodge)"], ["Damage", "the dice alone: no multipliers"], ["Preparation", `×${CALLED_RULES.prepFactor}`]],
+        button: "Steady.",
+        where: "You'll find it in the Fire Gun window.",
       },
     },
   ];

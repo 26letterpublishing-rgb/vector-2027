@@ -7,6 +7,7 @@ import { ACTIONS, CONFIG, DETAIN_RULES, DISARM_RULES, GRENADES, GRENADE_RULES, G
 import { hexCenter, hexDistance } from "../engine/hexgrid.js";
 import { actionTiming, aimSecondsFor, attributeDice, rollingDice, attributeRating, canAim, corePenalty } from "../engine/rules.js";
 import { ammoCount } from "../engine/shop.js";
+import { bindCalled, calledRowHTML, updateCalled } from "./calledui.js"; // Called Shot
 import { weaponAmp } from "../engine/bmweapons.js"; // Black Market weapons: the Amp line
 import { escapeHtml } from "../ui/history.js";
 import { closePrompt, openPrompt } from "../ui/rollprompt.js";
@@ -33,6 +34,15 @@ export function openAttackPrompt(unitId) {
   // High ground: +1 To-Hit per level above the target (Jason, 2026-11-28).
   const high = combat.heightAdvantage(unit, target);
   const strike = { panel: strikePanelHTML(c), pick: {} };
+  // Called Shot (Melee 3): its row and warning; the stopwatch follows it.
+  const called = { called: null };
+  const refreshCalled = (node) => {
+    const who = combat.unit(node.querySelector("[data-target]")?.value || target.id);
+    updateCalled(node, called, { character: c, kind: "punch", target: who, dice: rollingDice(c, "STR"), attr: "STR", extra: (() => { const st = combat.strikeFor(unit, strike.pick.strike); return st ? strikeEffects(st).damage : 1; })() });
+    const t = combat.previewTiming(unitId, "punch", null, { strike: strike.pick.strike, called: called.called });
+    const top = node.querySelector("[data-prompt-timing]");
+    if (top) top.innerHTML = swRowHTML(t, [called.called ? "Called Shot" : "", strike.pick.strike?.name || "Punch"].filter(Boolean).join(" · "));
+  };
   openPrompt({
     kind: "attack",
     key: `attack:${unitId}`,
@@ -51,21 +61,25 @@ export function openAttackPrompt(unitId) {
     selectedTarget: target.id,
     option: null,
     // Custom Strikes: sliders and saved moves change this punch.
-    extraHTML: strike.panel ? `${strike.panel}<div class="vector-roll-summary" data-strike-summary></div>` : "",
-    onMount: strike.panel ? (node) => bindStrikePanel(node, unitId, strike.pick, () => {
-      const t = combat.previewTiming(unitId, "punch", null, { strike: strike.pick.strike });
-      const top = node.querySelector("[data-prompt-timing]");
-      if (top) top.innerHTML = swRowHTML(t, strike.pick.strike?.name || "Punch");
+    extraHTML: `<div class="fire-controls called-wrap">${calledRowHTML()}</div>` + (strike.panel ? `${strike.panel}<div class="vector-roll-summary" data-strike-summary></div>` : ""),
+    onMount: (node) => {
+      bindCalled(node, called, () => refreshCalled(node));
+      node.querySelector("[data-target]")?.addEventListener("change", () => refreshCalled(node));
+      refreshCalled(node);
+      if (strike.panel) bindStrikePanel(node, unitId, strike.pick, () => {
+      refreshCalled(node);
+      const t = combat.previewTiming(unitId, "punch", null, { strike: strike.pick.strike, called: called.called });
       const s = combat.strikeFor(unit, strike.pick.strike);
       const fx = s ? strikeEffects(s) : null;
       node.querySelector("[data-strike-summary]").innerHTML = fx
         ? `<div class="line"><span>${escapeHtml(s.name || "Custom Strike")}</span><b>${fx.toHit >= 0 ? "+" : ""}${fx.toHit} To-Hit · ×${fmt(fx.damage, 1)} damage · ${fmt(t.total, 1)}s in all</b></div>`
         : `<div class="line"><span>Normal punch</span><b>${fmt(t.total, 1)}s in all</b></div>`;
-    }) : undefined,
+    });
+    },
     confirmLabel: "Punch!",
     cancelLabel: "Cancel",
     onConfirm: ({ targetId }) => {
-      const result = combat.choose(unitId, { id: "punch", targetId, ...(strike.pick.strike ? { strike: strike.pick.strike } : {}) });
+      const result = combat.choose(unitId, { id: "punch", targetId, ...(strike.pick.strike ? { strike: strike.pick.strike } : {}), ...(called.called ? { called: called.called } : {}) });
       app.sel = null;
       app.sig = "";
       if (!result.ok) combat.log(result.error, { kind: "warn" });
@@ -402,10 +416,16 @@ export function openFirePrompt(unitId) {
       <div class="fire-row" data-auto-row hidden><span class="fire-label">Full Auto<small data-auto-note></small></span><div class="fire-seg" data-auto></div></div>
       <div class="fire-row"><span class="fire-label">Hands</span><div class="fire-seg" data-hands></div></div>
       <div class="fire-row"><span class="fire-label">Reload after<small>+${GUN_RULES.reloadSeconds}s Recovery</small></span><div class="fire-seg" data-reload></div></div>
+      ${calledRowHTML()}
     </div>
     <div class="vector-roll-summary" data-fire-summary></div>`;
   const update = (node) => {
     const g = gunInfo();
+    // Called Shot (Firearms 3): one aimed shot only.
+    const base = combat.firePlan(unit, { ...pick, called: null });
+    const bw = WEAPONS[g.weapon];
+    updateCalled(node, pick, { character: c, kind: "fire", target: combat.unit(pick.targetId || fire.targets[0]), dice: base.ok ? base.profile.damageDice : bw?.damageDice || [], attr: base.ok ? base.profile.damageAttr || "PER" : "PER", critMult: 2 * (bw?.critExtra || 1),
+      multi: Boolean(bw?.volley || bw?.cone || bw?.railLine || (base.ok && (base.auto || base.burst || base.both || base.fan || base.suppress || base.group || base.split))) });
     const plan = combat.firePlan(unit, pick);
     const hands = node.querySelector("[data-hands]");
     // Combat Rifle: the 3-Round Burst switch (needs 3 rounds in the magazine).
@@ -515,7 +535,7 @@ export function openFirePrompt(unitId) {
     if (!plan.ok) { sum.innerHTML = `<div class="note">${escapeHtml(plan.error)}</div>`; return; }
     // The stopwatch at the top follows the choices (Aim, Draw, Reload).
     const top = node.querySelector("[data-prompt-timing]");
-    if (top) top.innerHTML = swRowHTML(plan.timing, `Fire Gun${plan.burst ? " · Burst" : ""}${plan.auto ? " · Full Auto" : ""}${plan.both ? " · Both Barrels" : ""}${plan.fan ? " · Fan the Hammer" : ""}${plan.suppress ? " · Suppressing Fire" : ""}${plan.aims ? ` · Aim ×${plan.aims}` : ""}`);
+    if (top) top.innerHTML = swRowHTML(plan.timing, `Fire Gun${plan.called ? " · Called Shot" : ""}${plan.burst ? " · Burst" : ""}${plan.auto ? " · Full Auto" : ""}${plan.both ? " · Both Barrels" : ""}${plan.fan ? " · Fan the Hammer" : ""}${plan.suppress ? " · Suppressing Fire" : ""}${plan.aims ? ` · Aim ×${plan.aims}` : ""}`);
     const pf = plan.profile;
     const T = plan.target.character;
     const phase = combat.effectivePhase(plan.target);
@@ -527,7 +547,7 @@ export function openFirePrompt(unitId) {
     const line = (a, b) => `<div class="line"><span>${escapeHtml(a)}</span><b>${escapeHtml(b)}</b></div>`;
     sum.innerHTML = line("To-Hit", `DEX ${diceText(rollingDice(c, "DEX"))}${pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)}` : ""}${keep2([...attributeDice(c, "DEX"), ...pf.extraDice])} + Firearms ${c.skills.Firearms || 0} · ${mods} = ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}`)
       + line("vs Dodge", `${T.name}: REA ${diceText(rollingDice(T, "REA"))}${keep2(attributeDice(T, "REA"))} + Dodge ${T.skills?.Dodge || 0} · ${PHASE_NAMES[phase] || phase} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}`)
-      + line("Damage", `${diceText(pf.damageDice)} × ${fmt(1 + 0.1 * attributeRating(c, "PER") * (attributeRating(c, "PER") - 1), 1)} PER`)
+      + line("Damage", plan.called ? `${diceText(pf.damageDice)} only (Called Shot: no multipliers)` : `${diceText(pf.damageDice)} × ${fmt(1 + 0.1 * attributeRating(c, "PER") * (attributeRating(c, "PER") - 1), 1)} PER`)
       + line("Timing", `Prep ${fmt(t.preparation.seconds, 2)}s · Exec ${fmt(t.execution.seconds, 2)}s · Rec ${fmt(t.recovery.seconds, 2)}s = ${fmt(t.total, 1)}s`)
       + bmLines(c, g, plan, line)
       + line("Magazine", `${g.mag}/${g.magazine} ${g.ammo}${plan.burst ? " · uses 3" : plan.auto ? ` · uses ${g.auto.bursts * g.auto.rounds} (${g.auto.rounds} a burst)` : ""}`)
@@ -575,6 +595,7 @@ export function openFirePrompt(unitId) {
         if (b.dataset.swp) { const id = b.dataset.swp; pick.sweepIds = (pick.sweepIds || []).includes(id) ? pick.sweepIds.filter((x) => x !== id) : [...(pick.sweepIds || []), id]; }
         if (b.dataset.fn) { pick.fan = b.dataset.fn === "1"; if (pick.fan) pick.aims = 0; }
         if (b.dataset.fa) { pick.auto = b.dataset.fa === "1"; if (pick.auto) pick.aims = 0; }
+        if (b.dataset.cs !== undefined) pick.called = b.dataset.cs || null; // Called Shot
         update(node);
       });
       update(node);
@@ -615,10 +636,14 @@ export function openSlashPrompt(unitId) {
   const extraHTML = `<div class="fire-controls">
       <div class="fire-row"><span class="fire-label">Sheath</span><span class="fire-draw" data-draw-note></span></div>
       <div class="fire-row"><span class="fire-label">Hands</span><div class="fire-seg" data-hands></div></div>
+      ${calledRowHTML()}
     </div>
     ${strikePanelHTML(c)}
     <div class="vector-roll-summary" data-fire-summary></div>`;
   const update = (node) => {
+    // Called Shot (Melee 3): not with Ground Pound.
+    const base = combat.slashPlan(unit, { ...pick, called: null });
+    updateCalled(node, pick, { character: c, kind: "slash", target: combat.unit(pick.targetId || option.targets[0]), dice: base.ok ? base.profile.damageDice : w.damageDice, attr: "STR", extra: base.ok ? base.profile.strike?.damage || 1 : 1, critMult: 2 * (w.critExtra || 1), multi: Boolean(w.groundPound) });
     const plan = combat.slashPlan(unit, pick);
     const canTwo = combat.canTwoHand(unit, combat.gun(unit, pick.gunUid));
     if (!canTwo) pick.twoHanded = false;
@@ -629,7 +654,7 @@ export function openSlashPrompt(unitId) {
     const sum = node.querySelector("[data-fire-summary]");
     if (!plan.ok) { sum.innerHTML = `<div class="note">${escapeHtml(plan.error)}</div>`; return; }
     const top = node.querySelector("[data-prompt-timing]");
-    if (top) top.innerHTML = swRowHTML(plan.timing, w.name);
+    if (top) top.innerHTML = swRowHTML(plan.timing, plan.called ? `${w.name} · Called Shot` : w.name);
     const T = plan.target.character;
     const phase = combat.effectivePhase(plan.target);
     const dodgeMod = (CONFIG.dodgeModifierByPhase[phase] ?? 0) + (combat.sprinting(plan.target, phase) ? SPRINT.dodge : 0) + combat.guardShift(plan.target, phase); // Sprint: +2 while running
@@ -639,7 +664,7 @@ export function openSlashPrompt(unitId) {
     const strikeBit = plan.profile.strike ? ` · ${plan.profile.strike.name || "Strike"} ${plan.profile.strike.toHit >= 0 ? "+" : ""}${plan.profile.strike.toHit}` : "";
     sum.innerHTML = line("To-Hit", `DEX ${diceText(rollingDice(c, "DEX"))}${keep2(attributeDice(c, "DEX"))} + Melee ${c.skills.Melee || 0} · ${w.name} +${w.toHit}${plan.profile.mods.HIGH ? ` · High ground +${plan.profile.mods.HIGH}` : ""}${strikeBit} = ${plan.profile.modifier >= 0 ? "+" : ""}${plan.profile.modifier}`)
       + line("vs Dodge", `${T.name}: REA ${diceText(rollingDice(T, "REA"))}${keep2(attributeDice(T, "REA"))} + Dodge ${T.skills?.Dodge || 0} · ${PHASE_NAMES[phase] || phase} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}`)
-      + line("Damage", `${diceText(plan.profile.damageDice)} × ${fmt(1 + 0.1 * str * (str - 1), 1)} STR${plan.profile.strike && plan.profile.strike.damage !== 1 ? ` × ${fmt(plan.profile.strike.damage, 1)} ${plan.profile.strike.name || "strike"}` : ""} · a critical adds ×${w.critExtra}`)
+      + line("Damage", plan.called ? `${diceText(plan.profile.damageDice)} only (Called Shot: no multipliers)` : `${diceText(plan.profile.damageDice)} × ${fmt(1 + 0.1 * str * (str - 1), 1)} STR${plan.profile.strike && plan.profile.strike.damage !== 1 ? ` × ${fmt(plan.profile.strike.damage, 1)} ${plan.profile.strike.name || "strike"}` : ""} · a critical adds ×${w.critExtra}`)
       + line("Timing", `Prep ${fmt(t.preparation.seconds, 2)}s · Exec ${fmt(t.execution.seconds, 2)}s · Rec ${fmt(t.recovery.seconds, 2)}s = ${fmt(t.total, 1)}s`)
       + `<div class="note">The blade lands ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s after you commit. Its long Recovery (${fmt(t.recovery.seconds, 2)}s) is when hits on you count ×2.</div>`;
   };
@@ -663,6 +688,7 @@ export function openSlashPrompt(unitId) {
         const b = e.target.closest("button");
         if (!b || b.disabled) return;
         if (b.dataset.two) pick.twoHanded = b.dataset.two === "1";
+        if (b.dataset.cs !== undefined) pick.called = b.dataset.cs || null; // Called Shot
         update(node);
       });
       bindStrikePanel(node, unitId, pick, () => update(node));

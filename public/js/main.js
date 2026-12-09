@@ -498,6 +498,8 @@ function handleIntent(seat, { action, args = {} }) {
       if (choice.id === "slash") clean.twoHanded = Boolean(choice.twoHanded);
       // Custom Strikes: the engine re-checks the steps and the Ability.
       if ((choice.id === "punch" || choice.id === "slash") && choice.strike && typeof choice.strike === "object") clean.strike = clampStrike(choice.strike);
+      // Called Shot: the slot aimed at (the engine re-checks the Skill, the target and the slot).
+      if (["punch", "slash", "fire"].includes(choice.id) && typeof choice.called === "string") clean.called = choice.called.slice(0, 12);
       // Grenades: which one, where, and how long to cook it (the engine re-checks).
       if (choice.id === "throw" || choice.id === "throw-back") {
         const h = choice.targetHex;
