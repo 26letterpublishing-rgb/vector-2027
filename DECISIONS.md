@@ -6175,3 +6175,7 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
 - Preview public/jumpscare-preview.html (js/ui/jumpscare.js). Jason asked to see 0.2 s too, then: "0.2 s, add it".
   Hallucination #52, jumpscare. *The picture fits the screen whole (black at the sides on wide screens); *it's loaded
   before the screen goes black; *the tap can't press anything underneath; *in or out of a fight.
+
+## Ghost Eyes timing confirmed (2026-12-08)
+- Jason asked whether hallucination timing is random ("I don't want the players to be able to predict the exact time"). The wait
+  stays at ±25% around the Null-based time (offered ±50%; Jason: "Keep ±25%").
