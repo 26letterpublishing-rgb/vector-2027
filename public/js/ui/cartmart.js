@@ -23,6 +23,7 @@ import { SLOT_NAMES } from "../engine/armor.js";
 import { GEAR_MOVE, gearMoveOf } from "../engine/gearmove.js";
 import { aftermarketLine } from "../engine/aftermarket.js"; // Black Courier: Aftermarket
 import { WEAPONS } from "../engine/config.js";
+import { ammoFit } from "../engine/ammofor.js";
 
 let app = null; // { layer, adapter, cart: Map(id -> qty), view, category, query, timer, placing }
 
@@ -214,6 +215,12 @@ function shopItems() {
   const stock = app.adapter.stock?.();
   return CATALOG.filter((i) => cartMartSells(i, stock?.ids || null, app.adapter.character?.()) && (!personalized() || hasGameUse(i)));
 }
+// What the ammo is for, and whether one of your guns takes it (Jason, 2026-12-08).
+function fitLine(type) {
+  const c = app.adapter.character?.();
+  const fit = ammoFit(type, c?.items ? c : null);
+  return `<p class="cm-fit${c?.items && !fit.mine.length ? " none" : ""}">${escapeHtml(fit.text)}</p>`;
+}
 const isNew = (item) => Boolean((isLotteryItem(item) && app.adapter.stock?.()?.fresh?.has(item.id)) || (item.ammo && app.adapter.stock?.() && ammoIsNew(item, app.adapter.character?.())));
 function categories() {
   const shop = shopItems();
@@ -256,6 +263,7 @@ function storeHTML() {
       <div class="cm-price">${i.price} <small>${escapeHtml(i.currency)}</small></div>
       <div class="cm-eta">Arrives in ${etaHTML(i.deliverySeconds)} by drone</div>
       <p class="cm-blurb">${escapeHtml(i.blurb)}</p>
+      ${i.ammo ? fitLine(i.ammo) : ""}
       ${i.stats ? `<dl class="cm-stats">${i.stats.map(([k, v]) => `<div class="${k === "Special" ? "wide" : ""}"><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join("")}</dl>` : ""}
       ${i.colors?.length > 1 ? `<div class="cm-colors" role="radiogroup" aria-label="${escapeHtml(i.name)} colour">${i.colors.map((col) => `<button type="button" class="cm-swatch ${col === pick ? "on" : ""}" style="--sw:${swatchPaint(col)}" data-cm="color" data-id="${i.id}" data-v="${escapeHtml(col)}" title="${escapeHtml(col)}" aria-label="${escapeHtml(col)}"></button>`).join("")}<span class="cm-color-name">${escapeHtml(pick)}</span></div>` : `<div class="cm-colors"><span class="cm-color-name">${escapeHtml(pick)}</span></div>`}
       <button type="button" class="cm-add" data-cm="add" data-id="${i.id}">${inCart ? `Add another (${inCart} in cart)` : "Add to Cart"}</button>

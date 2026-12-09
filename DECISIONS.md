@@ -6196,3 +6196,12 @@ Jason: "Yes, add the art". All 43 pictures from `03 Other Resources/Image Assets
 - The 22 Cart Mart armor and clothing pictures, made 256 px, are in `public/assets/items/` and listed in `ui/itempictures.js`. Colour choices tint their grey parts like the other items.
 - The Legs slot in Cart Mart uses the new pants icon (`assets/cartmart/slot-legs-pants.png`) instead of the Knee Pads picture.
 - The 8 Black Market armor pictures are in `ui/bmart.js`, copied exactly from `black-market-armor.txt`.
+
+## What each ammo is for (2026-12-08)
+
+Jason bought Warheads for a pistol by mistake: "It should be more clear what ammo is used for in their descriptions so players don't accidently purchase the wrong thing." Every ammo in Cart Mart and on the Black Market (Amp rounds too) now has a line under its description (`engine/ammofor.js`):
+- Up to 3 guns take it: they're named ("For the Sunrise Launcher."). Otherwise the kind of gun ("For SMGs.", or "For most pistols." when some pistols take something else).
+- *When one of the shopper's guns takes it: "Fits your M2911." in green. When none do: "… None of your weapons use it." in magenta. Nothing stops the purchase.
+- Mech Rockets: "For Mechs."
+
+Also from Jason (2026-12-08): the XP to spend number is bigger and fades green → yellow; the Learn a new Skill list scrolls with the sheet (its own 320 px scroll box cut the last row).

@@ -60,3 +60,7 @@ body.bm-on .modal-layer { z-index: 190; }
 /* Aftermarket (Black Courier): a lucky weapon's buffs, once picked up. */
 .bm-am { color: #b9ffcf; text-shadow: 0 0 10px rgba(60,225,95,.9); animation: bmAmBlink 1s steps(2) 3; }
 @keyframes bmAmBlink { 50% { opacity: .2; } }
+
+/* What an ammo is for (2026-12-08); magenta when none of your guns take it */
+.bm-fit { color: #7fe39a; }
+.bm-fit.none { color: #ff3fa4; }

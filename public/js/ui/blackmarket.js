@@ -18,6 +18,7 @@ import { ITEM_ART, pixelURL } from "./bmart.js";
 import { openModal } from "./playerui.js";
 import { SLOT_NAMES, pointText } from "../engine/armor.js";
 import { sound } from "./sound.js";
+import { ammoFit } from "../engine/ammofor.js";
 
 const GREEN = "#3ce15f", RED = "#ff3434";
 // 16-wide pixel art; "#" green, "R" red.
@@ -196,6 +197,12 @@ function ordersHTML(c) {
   return `\n${g("> orders")}\n${rows.join("\n")}\n`;
 }
 
+// What the ammo is for, and whether one of your guns takes it (Jason, 2026-12-08).
+function fitLine(type, c) {
+  const fit = ammoFit(type, c?.items ? c : null);
+  return `<span class="bm-fit${c?.items && !fit.mine.length ? " none" : ""}">${esc(fit.text)}</span>`;
+}
+
 function itemHTML(s, c, listing) {
   const it = bmItem(listing.id);
   if (!it) return "";
@@ -214,7 +221,8 @@ function itemHTML(s, c, listing) {
 <div>${g(it.name)}${fresh}
 ${g("price")} :: ¥ ${price}${price !== it.price ? ` <span class="bm-d">(${g("list")} ¥${it.price})</span>` : ""}
 ${g("seller")} :: ${dealerTag(s, c, listing.dealer)}
-<span class="bm-d">${esc(it.text)}</span>${it.kind === "wear" ? `
+<span class="bm-d">${esc(it.text)}</span>${it.kind === "ammo" ? `
+${fitLine(it.ammo, c)}` : ""}${it.kind === "wear" ? `
 ${g(SLOT_NAMES[it.slot].toLowerCase())} :: ${it.armor.map(pointText).join(" ")}` : ""}
 ${buy}</div></div>`;
 }

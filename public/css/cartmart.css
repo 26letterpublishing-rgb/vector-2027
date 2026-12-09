@@ -374,3 +374,7 @@ body.reduced .cm-aftermarket { animation: none; }
 .cm-heli .cm-ico { transform: scaleX(-1); } /* undo .cm-heli's flip: the drone faces front */
 .cm-art-box .generic-item-art { width: 70%; height: auto; image-rendering: pixelated; }
 .generic-item-art { width: 100%; height: auto; image-rendering: pixelated; }
+
+/* What an ammo is for (2026-12-08); magenta when none of your guns take it */
+.cm-fit { margin: 2px 0 6px; font-size: 12px; font-weight: 700; color: #1f8a4c; }
+.cm-fit.none { color: #d1137a; }
