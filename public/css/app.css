@@ -1444,3 +1444,13 @@ body.reduced .telemetry { display: none; }
 .called-row .called-select { flex: 1; min-width: 0; max-width: 240px; margin-left: auto; padding: 6px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,.2); background: #0b1018; color: var(--text); font: inherit; font-size: 13px; letter-spacing: .04em; }
 .called-warn { margin: 2px 0 8px; padding: 5px 9px; border-width: 1px; box-shadow: none; color: var(--magenta); font-size: 12px; line-height: 1.35; }
 .called-warn b { font-size: 13px; }
+/* Called Shot dropdown with the game's coloured HP icons (Jason's picture, 2026-12-08). */
+.called-row .cs-dd { margin-left: auto; width: 210px; max-width: 60%; display: grid; gap: 3px; }
+.vector-modal .cs-dd button { min-height: 0; width: 100%; display: flex; align-items: center; gap: 8px; padding: 5px 9px; border-radius: 6px; border: 1px solid rgba(255,255,255,.16); background: #0b1018; box-shadow: none; text-shadow: none; color: #e8f1ff; font-weight: 700; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.vector-modal .cs-dd button::before { display: none; }
+.vector-modal .cs-dd button:hover { filter: none; border-color: rgba(255,255,255,.4); }
+.vector-modal .cs-dd .cs-dd-btn i { margin-left: auto; font-style: normal; opacity: .7; }
+.vector-modal .cs-dd .cs-dd-item.on { border-color: var(--magenta); background: rgba(255,63,164,.08); }
+.cs-dd .cs-part { width: 44px; flex: none; text-align: left; }
+.cs-dd .cs-marks { display: flex; gap: 3px; }
+.cs-dd-list { display: grid; gap: 3px; }
