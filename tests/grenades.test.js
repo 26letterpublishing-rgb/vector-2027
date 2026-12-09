@@ -176,3 +176,13 @@ test("Set Up Tripod: only while prone, then +5 To-Hit until you stand", () => {
     assert.equal(combat.gunProfile(john, g.weapon, { distance: 8, shooterProne: true, tripod: true }).mods.TRIPOD, 5);
   });
 });
+
+// Bug (2026-12-08): the throw's roll window crashed ("attacker is not defined"), so a player could never roll a throw.
+test("the throw's roll window describes the roll", () => {
+  const { combat } = setup();
+  untilJohn(combat);
+  assert.equal(combat.choose("john", { id: "throw", grenade: "frag-grenade", targetHex: { col: 4, row: 2 } }).ok, true);
+  for (let t = 0; t < 30 && combat.state.pending?.step !== "attack-exertion"; t += 0.05) { const p = combat.state.pending; if (p?.type === "decision") combat.hold(p.unitId); else combat.advance(0.05); }
+  assert.equal(combat.state.pending?.step, "attack-exertion");
+  assert.match(combat.rollDescription(), /Athletics .* to land on the hex/);
+});
