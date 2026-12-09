@@ -3,7 +3,8 @@
 // Exposed area) and, while one is picked, a magenta warning: the damage before and after, the critical it needs,
 // and the doubled Preparation.
 import { calledTargets, canCall, CALLED_RULES, EXPOSED } from "../engine/calledshot.js";
-import { ARMOR_SLOTS, SLOT_NAMES, pointIcon, pointText } from "../engine/armor.js";
+import { ARMOR_SLOTS, SLOT_NAMES } from "../engine/armor.js";
+import { markIconSVG } from "../ui/rings.js";
 import { wornArmor } from "../engine/shop.js";
 import { diceText, fmt } from "../engine/combat.js";
 import { attributeRating } from "../engine/rules.js";
@@ -32,8 +33,8 @@ export function updateCalled(node, pick, o) {
   const map = node.querySelector("[data-called-map]");
   if (map) { map.hidden = !open; if (open) map.innerHTML = armorMapHTML(T, pick.called); }
   if (!open) { warn.hidden = true; return; }
-  row.querySelector("[data-called]").innerHTML = `<button type="button" data-cs="" class="${pick.called ? "" : "on"}">Off</button>`
-    + spots.map((s) => `<button type="button" data-cs="${s.slot}" class="${pick.called === s.slot ? "on" : ""}">${escapeHtml(s.name)}${s.slot === EXPOSED ? "" : ` <small>${s.intact}/${s.total} intact</small>`}</button>`).join("");
+  // The body parts below are the choices; this row only turns it off.
+  row.querySelector("[data-called]").innerHTML = `<button type="button" data-cs="" class="${pick.called ? "" : "on"}">Off</button>`;
   warn.hidden = !pick.called;
   if (!pick.called) return;
   const dice = o.dice || [];
@@ -54,22 +55,25 @@ export function updateCalled(node, pick, o) {
     </ul>`;
 }
 
-// What each body part wears (Jason, 2026-12-08: "does it give a preview of what areas have what armor?"): every slot
-// with its points (Shell □ / Shield △ and the Threshold; broken ones struck out), or "exposed". Tap a row to aim there.
+// What each body part wears (Jason, 2026-12-08: "when the players choose a body part just show the next 5 hp icons that
+// are targeted" ... "don't bother listing thresholds. i want it basic" ... "instead of saying 'exposed' show 5 circles").
+// Each part: the first 5 marks a hit there would meet: its intact armor (□ Shell, △ Shield), Natural Square Armor if
+// any, then the body's Stability ○ and Core ✕. Tap a part to aim there.
+const PREVIEW_MARKS = 5;
+function nextMarks(T, worn, slot) {
+  const types = [...(worn[slot] || []), ...(worn.skin || [])].filter((p) => !p.broken).map((p) => p.shape);
+  for (let i = 0; i < (T.hp?.stability || 0) && types.length < PREVIEW_MARKS; i++) types.push("S");
+  for (let i = 0; i < (T.hp?.core || 0) && types.length < PREVIEW_MARKS; i++) types.push("C");
+  return types.slice(0, PREVIEW_MARKS);
+}
 function armorMapHTML(T, picked) {
   const worn = wornArmor(T) || {};
   const rows = ARMOR_SLOTS.map((slot) => {
-    const pts = worn[slot] || [];
-    const intact = pts.some((p) => !p.broken);
-    const aim = intact ? slot : EXPOSED;
-    const body = pts.length
-      ? pts.map((p) => `<span class="cm-pt ${p.broken ? "broken" : ""}" title="${p.shape === "shell" ? "Shell" : "Shield"}, Threshold ${p.threshold}${p.broken ? " (broken)" : ""}">${pointIcon(p)}${p.threshold}</span>`).join("")
-      : "";
+    const aim = (worn[slot] || []).some((p) => !p.broken) ? slot : EXPOSED;
     const on = picked && picked === aim;
-    return `<button type="button" class="cm-row ${intact ? "" : "bare"} ${on ? "on" : ""}" data-cs="${aim}"><span class="cm-slot">${SLOT_NAMES[slot]}</span><span class="cm-pts">${body}${intact ? "" : `<em>${pts.length ? "all broken: " : ""}exposed</em>`}</span></button>`;
+    return `<button type="button" class="cm-row ${on ? "on" : ""}" data-cs="${aim}"><span class="cm-slot">${SLOT_NAMES[slot]}</span><span class="cm-pts">${nextMarks(T, worn, slot).map((t) => markIconSVG(t, false, 16)).join("")}</span></button>`;
   }).join("");
-  const skin = (worn.skin || []).filter((p) => !p.broken);
-  return `<div class="cm-head">Their armor <small>□ Shell · △ Shield · the number is its Threshold</small></div>${rows}${skin.length ? `<div class="cm-note">Under it all: Natural Square Armor (${skin.map(pointText).join(" ")}) still protects.</div>` : ""}`;
+  return `<div class="cm-head">Aim at <small>what a hit there meets first</small></div>${rows}`;
 }
 
 // Clicks on the row: pick a spot (or Off), then redraw through onChange.
