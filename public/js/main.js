@@ -1,6 +1,7 @@
 // Vector - naked combat playtest. Wires the engine to the screen.
 // One tester runs both sides: GM view controls OP Johnson (NPC), the
 // John Doe view controls John (PC). Both views share one combat.
+import { firstArrival, cleanHeldId } from "./net/held.js";
 import { PhysicalDiceRoller } from "./dice-roller.js";
 import { CARRY_RULES, LOOT_RULES, CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECH_WEAPONS } from "./engine/config.js";
 import { SKILL_TEXT, skillFamily } from "./engine/creation.js";
@@ -219,6 +220,15 @@ export const host = roomCode ? null : new HostRoom({
   combat, onIntent: handleIntent, onChange: () => { app.sig = ""; renderRoomPanel(); if (gmMenuReady) toGmMenu({ type: "players", players: host.players }); },
   onOther: (playerId, message) => {
     if (!ENCOUNTER) return;
+    // A held change from a phone (net/held.js): Cart Mart and equipment are handled here, once, then confirmed.
+    if (message.heldId && ["buy", "equip"].includes(message.type)) {
+      const id = cleanHeldId(message.heldId);
+      const { heldId, ...rest } = message;
+      if (firstArrival(ENCOUNTER.code, id)) host.onOther(playerId, rest);
+      const c = readRoster()[playerId];
+      host.toPlayers({ type: "held-ack", id, character: c ? playerViewOf(c) : null }, playerId);
+      return;
+    }
     if (message.type === "buy") fightBuy(playerId, message.cart);
     if (message.type === "prime") fightPrime(playerId, message);
     // Armor and holsters can change mid-fight (Jason, 2026-11-28).
@@ -2493,6 +2503,10 @@ function renderRoomChip() {
     const live = guest.status === "live" && guest.gmOnline;
     chip.className = `room-chip ${live ? "live" : "warn"}`;
     chip.textContent = `room ${guest.code}${live ? "" : guest.status === "kicked" ? " · removed" : guest.gmOnline ? " · reconnecting" : " · gm offline"}`;
+    // The caution line (Jason, 2026-12-08): the GM's room can't be reached, or changes made here still wait for it.
+    // (Not while first connecting: only once the GM's room has been reached, or a change is held.)
+    if (live) app.gmReached = true;
+    $("gmCaution")?.classList.toggle("hidden", !(lobbyClient && (lobbyClient.held.length || (app.gmReached && !live))));
   } else if (host?.code) {
     const online = host.players.filter((p) => p.online).length;
     chip.className = `room-chip ${host.status === "live" ? "live" : "warn"}`;
@@ -2612,6 +2626,8 @@ async function startGuest(name) {
   const popups = createPlayerPopups({ getCharacter: () => lobbyClient?.character, lobby: { sendCheckResult: (...a) => lobbyClient.sendCheckResult(...a), spendReverence: (...a) => lobbyClient.spendReverence(...a), invertCheck: (id) => lobbyClient.invertCheck(id) }, getRoller: () => roller, inFight: () => combat.state.status === "running" });
   lobbyClient = new LobbyGuest({
     code: roomCode, name, playerId,
+    gmLive: () => guest?.status === "live" && guest?.gmOnline,
+    onHeld: renderRoomChip,
     onLobby: () => {
       app.lobbyRoom = true;
       if (!lobbyClient.character) { location.href = `./?join=${roomCode}`; return; } // no character yet: go make one

@@ -17,6 +17,8 @@ import { ATTRIBUTES, ALL_SKILLS, CONFIG } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, skillForRolls, corePenalty, restoreFighter, rollingDice, exertionMax } from "../engine/rules.js";
 import { buy } from "../engine/advancement.js";
+import { firstArrival, cleanHeldId, newHeldId } from "./held.js"; // held changes (a phone that couldn't reach the GM)
+const HELD_WAIT_MS = 4000; // no answer from the GM's computer in this long: the phone does it itself*
 import { cleanCharacter } from "../engine/charfile.js";
 import { gameDate, isBirthday, cleanStartDate, CLOCK_KEY, newClock, loadClock, saveClock, clockMs, clockView, viewMs, isRunning, beginSession, pauseClock, resumeClock, passTime } from "../engine/playclock.js";
 import { refreshArmorStats, sellItem, discardItem, BIRTHDAY_DISCOUNT, placeOrder, deliverDue, wearItem, primeBill, primeAction, attachTo, detachFrom, repairItem } from "../engine/shop.js";
@@ -1067,6 +1069,16 @@ export class LobbyHost {
   }
 
   fromPlayer(playerId, message) {
+    // A change the phone made while it couldn't reach this computer (or one it's sending again): applied once,
+    // then confirmed with the character as it is now (net/held.js).
+    if (message.heldId) {
+      const id = cleanHeldId(message.heldId);
+      const { heldId, ...rest } = message;
+      if (firstArrival(this.code, id)) this.fromPlayer(playerId, rest);
+      const c = this.characters[playerId];
+      this.send({ type: "held-ack", id, character: c ? this.playerView(c) : null }, playerId);
+      return;
+    }
     if (message.type === "check-result") return this.checkResult(playerId, message);
     if (message.type === "gm-message") {
       const text = String(message.text || "").trim();
@@ -1491,7 +1503,7 @@ export class LobbyHost {
 
 export class LobbyGuest {
   // playerId: this tab's identity (see identity.js claimPlayerId).
-  constructor({ code, name, playerId, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm }) {
+  constructor({ code, name, playerId, gmLive, onHeld, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm }) {
     this.code = code.toUpperCase();
     this.name = name;
     this.handlers = { onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm };
@@ -1502,6 +1514,61 @@ export class LobbyGuest {
     this.characters = {};
     this.gmOnline = false;
     this.status = "connecting"; // connecting | live | closed | kicked
+    this.gmLiveCheck = gmLive || null; // the fight page knows the GM's connection better (its own stream)
+    this.onHeld = onHeld || null;
+    this.inflight = new Map(); // id -> timer: sent, waiting for the GM's computer to confirm
+    this.held = this.loadHeld();
+    this.pumpAt = 0;
+    if (this.held.length) this.startPump();
+  }
+
+  // ---- Held changes (Jason, 2026-12-08; net/held.js) ----
+  get heldKey() { return `vector.held.${this.code}.${this.playerId}`; }
+  loadHeld() { try { const a = JSON.parse(localStorage.getItem(this.heldKey) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } }
+  saveHeld() { try { if (this.held.length) localStorage.setItem(this.heldKey, JSON.stringify(this.held)); else localStorage.removeItem(this.heldKey); } catch { /* storage blocked */ } }
+  gmLive() { return this.gmLiveCheck ? this.gmLiveCheck() : this.status === "live" && this.gmOnline; }
+  // The small yellow caution: the GM's computer can't be reached, or changes are still waiting for it.
+  get cautious() { return this.held.length > 0 || !this.gmLive(); }
+  // Send a change that the phone can make on its own if the GM's computer doesn't answer.
+  // apply(c) changes this phone's copy and returns { ok, error, after }.
+  sendHeld(message, apply, fail) {
+    const m = { ...message, heldId: newHeldId() };
+    if (this.held.length || !this.gmLive()) return this.holdLocal(m, apply, fail);
+    const giveUp = () => { if (!this.inflight.has(m.heldId)) return false; clearTimeout(this.inflight.get(m.heldId)); this.inflight.delete(m.heldId); return true; };
+    // No answer in a few seconds (the GM's tab asleep in the background): do it here and keep it.
+    this.inflight.set(m.heldId, setTimeout(() => { if (giveUp()) this.holdLocal(m, apply, fail); }, HELD_WAIT_MS));
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: m })
+      .catch((error) => { if (!giveUp()) return; if (error.offline || error.status === 409) this.holdLocal(m, apply, fail); else fail?.(error.message); });
+  }
+  holdLocal(m, apply, fail) {
+    const c = this.character;
+    const result = c ? apply(c) : { ok: false, error: "No character yet." };
+    if (!result?.ok) return fail?.(result?.error || "That didn't go through.");
+    this.held.push(m);
+    this.saveHeld();
+    this.onHeld?.();
+    result.after?.();
+    this.handlers.onLobby?.();
+    this.startPump();
+  }
+  startPump() { if (!this.pumpTimer) this.pumpTimer = setInterval(() => this.pump(), 1500); }
+  // Send the oldest held change again (every few seconds until it's confirmed; the GM applies it once).
+  pump() {
+    if (!this.held.length) { clearInterval(this.pumpTimer); this.pumpTimer = null; return; }
+    if (!this.gmLive() || Date.now() - this.pumpAt < HELD_WAIT_MS) return;
+    this.pumpAt = Date.now();
+    post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: this.held[0] }).catch(() => {});
+  }
+  heldAck(msg) {
+    if (this.inflight.has(msg.id)) { clearTimeout(this.inflight.get(msg.id)); this.inflight.delete(msg.id); }
+    const i = this.held.findIndex((h) => h.heldId === msg.id);
+    if (i < 0) return;
+    this.held.splice(i, 1);
+    this.saveHeld();
+    this.pumpAt = 0;
+    if (!this.held.length && msg.character) { this.characters[this.playerId] = msg.character; this.handlers.onLobby?.(); }
+    this.onHeld?.();
+    this.pump();
   }
 
   get character() { return this.characters[this.playerId] || null; }
@@ -1530,7 +1597,9 @@ export class LobbyGuest {
     if (msg.clock) { this.clock = msg.clock; this.clockAt = Date.now(); this.handlers.onClock?.(); }
     // The GM's computer sends our character with shop news (also mid-fight,
     // when the lobby itself is quiet).
-    if (msg.character && ["delivered", "order-placed", "prime-done", "shop-update"].includes(msg.type)) this.characters[this.playerId] = msg.character;
+    if (msg.type === "held-ack") return this.heldAck(msg);
+    // (While changes are held, this phone's copy of the character is the newest: it waits for the confirmations.)
+    if (msg.character && !this.held.length && ["delivered", "order-placed", "prime-done", "shop-update"].includes(msg.type)) this.characters[this.playerId] = msg.character;
     if (msg.type === "clock") return;
     if (msg.type === "prime-done") return this.handlers.onPrimeDone?.(msg);
     if (msg.type === "shop-update") return this.handlers.onShopUpdate?.(msg);
@@ -1539,11 +1608,15 @@ export class LobbyGuest {
     if (msg.type === "delivered") return this.handlers.onDelivered?.(msg);
     if (msg.type === "order-placed") { this.buying = false; return this.handlers.onOrderPlaced?.(msg); }
     if (msg.type === "shop-error") { this.buying = false; return this.handlers.onShopError?.(msg.text); }
-    if (msg.type === "gm") { this.gmOnline = msg.online; this.handlers.onStatus?.(); }
+    if (msg.type === "gm") { this.gmOnline = msg.online; this.handlers.onStatus?.(); this.onHeld?.(); this.pump(); }
     else if (msg.type === "lobby") {
       this.gmOnline = true;
       this.players = msg.players || [];
+      const mine = this.character;
       this.characters = msg.characters || {};
+      if (this.held.length && mine) this.characters[this.playerId] = mine;
+      this.onHeld?.();
+      this.pump();
       this.setup = msg.setup || null;
       this.handlers.onLobby?.();
     } else if (msg.type === "created") this.handlers.onCreated?.();
@@ -1584,8 +1657,12 @@ export class LobbyGuest {
 
   // Spend XP on an Attribute die or a Skill level (the GM's computer applies it).
   spendXp(purchase) {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "spend-xp", purchase } })
-      .catch((error) => this.handlers.onError?.(error.message));
+    return this.sendHeld({ type: "spend-xp", purchase }, (c) => {
+      const r = buy(c, purchase || {});
+      if (r.stale) return { ok: false, error: "That's already bought." };
+      if (!r.ok) return r;
+      return { ok: true, after: () => this.handlers.onPurchased?.({ type: "purchased", text: r.text, cost: r.cost, revealed: r.revealed || null }) };
+    }, (text) => this.handlers.onError?.(text));
   }
 
   // Spend Reverence (a reroll). Shown at once here; the GM keeps the real count.
@@ -1617,15 +1694,27 @@ export class LobbyGuest {
 
   // Put on (uid) or take off (null) a wearable. Between fights only.
   equip(slot, uid, extra = {}) {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "equip", slot, uid, ...extra } })
-      .catch((error) => this.handlers.onShopError?.(error.message));
+    return this.sendHeld({ type: "equip", slot, uid, ...extra }, (c) => {
+      // The same as the GM's computer does (fromPlayer "equip").
+      const a = extra.attach;
+      return extra.sell ? sellItem(c, extra.sell) : extra.discard ? discardItem(c, extra.discard)
+        : extra.repair ? repairItem(c, extra.repair, this.clockMs ?? Date.now()) : a ? (a.remove ? detachFrom(c, a.uid, a.id) : attachTo(c, a.uid, a.id)) : wearItem(c, slot, uid || null);
+    }, (text) => this.handlers.onShopError?.(text));
   }
 
   // Cart Mart checkout: the GM's computer checks it, takes the Karma and books the drone.
   buy(cart) {
     this.buying = true;
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "buy", cart } })
-      .catch((error) => { this.buying = false; this.handlers.onShopError?.(error.message); });
+    return this.sendHeld({ type: "buy", cart }, (c) => {
+      // The same checks as the GM's computer (LobbyHost.buy), with what this phone knows.
+      const now = this.clockMs;
+      if (now == null) return { ok: false, error: "Cart Mart needs the GM's clock first. Try again once the GM is connected." };
+      const discount = this.clock?.startDate && isBirthday(c.birthday, gameDate(this.clock.startDate, now)) ? BIRTHDAY_DISCOUNT : 0;
+      const r = placeOrder(c, cart, now, undefined, { ...(Array.isArray(c.shopStock) ? { stock: new Set(c.shopStock) } : {}), discount, coupon: c.coupon ? COUPON_DISCOUNT : 0, aftermarket: aftermarketRolls(Object.values(this.characters)) });
+      if (!r.ok) return r;
+      delete c.coupon;
+      return { ok: true, after: () => { this.buying = false; this.handlers.onOrderPlaced?.({ type: "order-placed", order: r.order, orders: r.orders }); } };
+    }, (text) => { this.buying = false; this.handlers.onShopError?.(text); });
   }
 
   // Black Market: order one item (the GM's computer takes the Yomi).

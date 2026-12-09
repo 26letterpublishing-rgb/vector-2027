@@ -6235,3 +6235,12 @@ Jason, on the four hex tiles in the art batch (`fight-map/terrain/hex-*.png`): "
 - Files: `ui/floors.js` (the list and the map's patterns), `img/floors/`.
 
 Jason: the sniper ammo picture "looked like a candybar". `assets/items/ammo-snp.png` is now the new picture ("new sniper ammo icon", shrunk to 256).
+
+## When the GM's room can't be reached (2026-12-08)
+
+Jason: "When the GM cannot be connected to, the players should still be able to use the app to spend experience and buy things, etc. but a yellow 'Caution:  GM Room not connected.  Recent changes may not be saved.' message appears in very small text at the top of the app. It goes away after the GMs room is connected." (He was GM and player on one phone; the GM tab in the background never answered, so XP couldn't be spent.)
+- Held changes*: spending XP, Cart Mart orders, and equipment changes (wear, holster, attach, sell, discard, repair). If the GM's computer is offline, or doesn't answer within 4 seconds*, the phone makes the change on its own copy of the character, with the same rules, and keeps it.
+- The phone sends kept changes again every few seconds until the GM's computer confirms them. Each one has an id, so the GM's computer applies it once even if it arrives several times (a sleeping GM tab that wakes up). The GM's computer still checks each change; one it refuses doesn't stick ("may not be saved").
+- The Black Market, checks, Milestones, messages and everything else still need the GM's computer*.
+- The caution line shows on the player's screen while the GM's room can't be reached or a change is still waiting, and only after the GM's room has been reached once (no flash while connecting)*.
+- Files: `net/held.js`; `LobbyGuest.sendHeld` / `LobbyHost.fromPlayer` in `net/lobby.js`; the fight page (`main.js`) confirms Cart Mart and equipment changes during a fight.
