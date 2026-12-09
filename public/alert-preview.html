@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ghost Eyes hallucination preview: the phone alert</title>
+<style>
+  :root { --ink: #8fe3b0; --dim: #4b7d60; --bg: #050a07; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { background: radial-gradient(ellipse at 50% 30%, #0d1f15, var(--bg) 70%); color: var(--ink);
+    font: 14px/1.45 ui-monospace, Consolas, monospace; display: grid; grid-template-rows: auto 1fr auto; min-height: 100vh; }
+  header { padding: 96px 18px 4px; text-align: center; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: .5em; text-shadow: 0 0 12px rgba(143,227,176,.5); }
+  header p { margin: 6px auto 0; color: var(--dim); max-width: 600px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; padding: 14px 18px; align-content: start; }
+  .card { border: 1px solid #1f4a31; border-radius: 10px; padding: 12px; background: #07130c; }
+  .card b { display: block; font-size: 20px; }
+  footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 10px 18px 22px; }
+  button { font: inherit; color: var(--ink); background: #0d2016; border: 1px solid #2c6b46; border-radius: 8px; padding: 10px 16px; cursor: pointer; }
+  button:hover { background: #12301f; }
+</style>
+</head>
+<body>
+<header>
+  <h1>VECTOR</h1>
+  <p>Ghost Eyes · new hallucination · the phone alert. A text message slides down from the top with a loud ding, sits there for a few seconds, then slides back up, like a real phone notification. One of two messages, at random. Tapping it sends it away early. Nothing real changes.</p>
+</header>
+<div class="cards">
+  <div class="card">STR<b>4</b></div><div class="card">DEX<b>6</b></div><div class="card">INT<b>5</b></div>
+  <div class="card">PER<b>3</b></div><div class="card">REA<b>7</b></div><div class="card">NUL<b>2</b></div>
+  <div class="card">Karma<b>1,240</b></div><div class="card">Network<b>3 tasks</b></div>
+</div>
+<footer>
+  <button type="button" data-a="0">LifeLease in 2 seconds</button>
+  <button type="button" data-a="1">unknown in 2 seconds</button>
+  <button type="button" data-a="random">Random in 2 seconds</button>
+</footer>
+<script type="module">
+import { showPhoneAlert, PHONE_ALERTS, alertShowing } from "./js/ui/phonealert.js";
+import { sound } from "./js/ui/sound.js";
+let waiting = false;
+document.querySelectorAll("[data-a]").forEach((b) => b.addEventListener("click", async () => {
+  if (waiting || alertShowing()) return;
+  waiting = true; sound.unlock?.();
+  await new Promise((r) => setTimeout(r, 2000));
+  waiting = false;
+  await showPhoneAlert(b.dataset.a === "random" ? undefined : PHONE_ALERTS[Number(b.dataset.a)]);
+}));
+</script>
+</body>
+</html>
