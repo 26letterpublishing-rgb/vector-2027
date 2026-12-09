@@ -6188,3 +6188,11 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
   *If they're on the Network tab when it starts, it waits for them to leave and come back; *the date leaves off the weekday
   ("RIP Mar 14, 2082"); *the ID's glitch effect can't bring the real name back while it shows; *in or out of a fight.
   Explore Features (no play clock) uses the campaign's default start date*.
+
+## Art Handoff 3 added (2026-12-08)
+
+Jason: "Yes, add the art". All 43 pictures from `03 Other Resources/Image Assets/GPT Generated Images 1282026/Art Handoff 3/` (the source files are unchanged):
+- The 12 Class pictures (Male and Other) are in `public/assets/creation/`; creation picks them by the character's sex, as with the Races.
+- The 22 Cart Mart armor and clothing pictures, made 256 px, are in `public/assets/items/` and listed in `ui/itempictures.js`. Colour choices tint their grey parts like the other items.
+- The Legs slot in Cart Mart uses the new pants icon (`assets/cartmart/slot-legs-pants.png`) instead of the Knee Pads picture.
+- The 8 Black Market armor pictures are in `ui/bmart.js`, copied exactly from `black-market-armor.txt`.

@@ -206,9 +206,8 @@ const categoryIcon = (name) => (CATEGORY_ICON_FILES.has(name) ? cmIcon(iconFile(
 // "Everything" or "Personalized" (only items with a use in the game). Remembered on this device.
 const PERSONAL_KEY = "vector.cmPersonalized";
 const personalized = () => { try { return localStorage.getItem(PERSONAL_KEY) === "1"; } catch { return false; } };
-// Feet (2026-12-08): the old Legs icon (a pair of boots) is the Feet icon now. Legs shows the Knee Pads picture until a
-// pants icon arrives (Art Handoff 3).
-const SLOT_ICONS = { head: cmIcon("slot-head"), chest: cmIcon("slot-chest"), arms: cmIcon("slot-arms"), legs: `<img class="cm-ico" src="assets/items/knee-pads.png" alt="">`, feet: cmIcon("slot-feet") };
+// Feet (2026-12-08): the old Legs icon (a pair of boots) is the Feet icon now; Legs has a pants icon (Art Handoff 3).
+const SLOT_ICONS = { head: cmIcon("slot-head"), chest: cmIcon("slot-chest"), arms: cmIcon("slot-arms"), legs: cmIcon("slot-legs-pants"), feet: cmIcon("slot-feet") };
 // What this shop sells: everything, except weapons the campaign's lottery
 // hasn't added yet.
 function shopItems() {
