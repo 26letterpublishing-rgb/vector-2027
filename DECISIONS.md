@@ -6118,5 +6118,6 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
   just like a phone alert." Two messages (LifeLease: "Your latest payment did not go through. Please call us at
   (270) 558-1710"; unknown: "please call me asap..."). Preview: public/alert-preview.html (js/ui/phonealert.js).
 - Jason kept (270) 558-1710 when asked about a fictional 555-01xx number instead.
-- *Drawn in HTML to match Jason's pictures; *4.5 s down; *a tap sends it up early; *one of the two at random. Not in the
-  game until Jason approves the preview.
+- *Drawn in HTML to match Jason's pictures; *4.5 s down; *a tap sends it up early; *one of the two at random; *in or out
+  of a fight. Jason: the second sentence on its own line; the chime "more like Facebooks sound", then "more like a water
+  drop" (two rising sine plips). Approved 2026-12-08 ("Approved, add it"): hallucination #51, phone-alert.
