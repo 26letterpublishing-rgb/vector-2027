@@ -6250,4 +6250,3 @@ Jason: "When the GM cannot be connected to, the players should still be able to 
 Jason: the Marked grenade demo "shoots a missile" and "I still haven't seen how the grenades function in the app. Can you set up a playtest room so I can look it over?"
 - A thrown grenade (in real fights, the Sticky Bomb, and the Animations tab) now flies as that grenade's own picture, tumbling along an arc with a shadow under it*. Before, every throw used the rocket's flight. Rockets are unchanged. (The thrown spear still uses the rocket flight; not changed here.)
 - Grenade playtest: `duel.html?playtest=grenades` is Explore Features with two of every grenade already delivered to each PC (John Doe and Jane Doe)*. Nothing reaches a real game.
-- (The grenade-drawing lines in main.js and app.css landed in commit e3354ff with the offline failsafe.)

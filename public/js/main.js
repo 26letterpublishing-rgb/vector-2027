@@ -3,7 +3,7 @@
 // John Doe view controls John (PC). Both views share one combat.
 import { firstArrival, cleanHeldId } from "./net/held.js";
 import { PhysicalDiceRoller } from "./dice-roller.js";
-import { CARRY_RULES, LOOT_RULES, CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECH_WEAPONS } from "./engine/config.js";
+import { CARRY_RULES, LOOT_RULES, CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS, WEAPONS, GRENADES, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECH_WEAPONS } from "./engine/config.js";
 import { SKILL_TEXT, skillFamily } from "./engine/creation.js";
 import { insightTier, MAX_TIER, INSIGHT_LEVELS } from "./engine/insight.js";
 import { NETWORK_STATS, newNetwork, randomProfile, rng, hashSeed, creditTick, playerNetworkView } from "./engine/network.js";
@@ -125,7 +125,21 @@ function buildFighter(id) {
   // Explore Features can hand PCs some Reverence to try rerolls.
   if (s.reverence > 0) Object.assign(c, { reverence: s.reverence, reverenceUnlocked: true });
   giveExploreGun(c, EXPLORE_GUNS[id]);
+  if (PLAYTEST === "grenades" && s.team === "pc") giveExploreGrenades(c);
   return c;
+}
+
+// Grenade playtest (Jason, 2026-12-08: "I still haven't seen how the grenades function in the app"):
+// duel.html?playtest=grenades gives each PC two of every grenade, already delivered. Explore Features only.
+const PLAYTEST = new URLSearchParams(location.search).get("playtest") || "";
+function giveExploreGrenades(c) {
+  const ids = Object.keys(GRENADES).filter((id) => catalogItem(id));
+  const karma = c.karma;
+  c.karma = 1e6;
+  placeOrder(c, ids.map((id) => ({ id, qty: 2, color: catalogItem(id).colors?.[0] })), 0, undefined, { fixedDeliveryMs: 0 });
+  deliverDue(c, 0);
+  delete c.itemsBought;
+  c.karma = karma;
 }
 
 // Explore Features only (Jason, 2026-11-28: "I'm sick of buying them every
@@ -2250,7 +2264,11 @@ export function playAttackFx(event) {
   }
   // Rocket Launcher: launch, flight (as long as its real flight time), boom.
   if (event.type === "rocket-fire" && event.from) { map.lunge(event.attackerId, event.to, -8, 260); sound.rocketLaunch(); }
-  if (event.type === "rocket-flight") map.rocket(event.from, event.to, (event.seconds * 1000) / Math.max(0.1, app.clockScale || 1), { zigzag: Boolean(event.zigzag) });
+  if (event.type === "rocket-flight") {
+    const ms = (event.seconds * 1000) / Math.max(0.1, app.clockScale || 1);
+    if (event.grenade) map.lob(event.from, event.to, ms, event.grenade); // a thrown grenade arcs, it doesn't fly like a rocket
+    else map.rocket(event.from, event.to, ms, { zigzag: Boolean(event.zigzag) });
+  }
   if (event.type === "explosion") { map.explosion(event.at, event.reach ?? 3); sound.explosion(); if (event.flash) map.callout(event.at, "FLASH!", 900); if (event.object) map.callout(event.at, "BOOM!", 1100); }
   if (event.type === "object-broken" && event.at) map.callout(event.at, "SMASH!", 900);
   // Grenades: the throw, a dropped grenade, a wall blown open.

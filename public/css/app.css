@@ -1394,3 +1394,8 @@ body.reduced .telemetry { display: none; }
 .am-tag.am-amp { background: #ff2bd6; color: #fff; }
 .am-dmg { display: block; margin-top: 2px; }
 .am-dmg s { opacity: .5; }
+
+/* A thrown grenade in flight (ui/map.js lob): its picture tumbling on an arc, and its shadow on the ground. */
+.fx-lob { pointer-events: none; }
+.fx-lob image { image-rendering: pixelated; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .8)); }
+.fx-lob-shadow { fill: #000; pointer-events: none; }
