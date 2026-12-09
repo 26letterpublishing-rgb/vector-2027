@@ -250,7 +250,7 @@ export function renderSheet() {
     const xp = mine ? lobbyClient.character.xp || 0 : 0;
     const spend = mine && atHome() && xp > 0 ? { xp } : null;
     const xpLine = spend
-      ? `<div class="xp-bar"><b>${spend.xp} XP</b> to spend · tap a die to grow it (+1 Rating) or <b>+</b> to add a d4.</div>`
+      ? `<div class="xp-bar"><b class="xp-num">${spend.xp} XP</b> to spend · tap a die to grow it (+1 Rating) or <b>+</b> to add a d4.</div>`
       : mine && xp > 0 ? `<div class="xp-bar locked"><b>${xp} XP</b> · spend XP between fights.</div>` : "";
     const footer = mine ? skillsXpHTML(c, spend)
       : guest || ENCOUNTER ? skillsListHTML(c)
