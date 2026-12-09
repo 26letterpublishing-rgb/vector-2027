@@ -22,6 +22,8 @@ import { showCrackedScreen, crackShowing } from "./crackscreen.js";
 import { showIncomingCall, callShowing } from "./phonecall.js";
 import { showPhoneAlert, alertShowing } from "./phonealert.js";
 import { showJumpscare, jumpscareShowing } from "./jumpscare.js";
+import { deceasedPatch, ripDate } from "./deceased.js";
+import { gameDate as gameDateOf, formatGameDate, DEFAULT_START_DATE } from "../engine/playclock.js";
 import { attributeRating, hpThreshold } from "../engine/rules.js";
 import { CONFIG } from "../engine/config.js";
 import { NETWORK_STATS, ELIMINATION } from "../engine/network.js";
@@ -255,6 +257,24 @@ async function critStorm() {
   }
   await wait(1200); await tapped();
   flash(); ov.remove();
+}
+
+// #53, the Deceased ID: waits for the next visit to the Network tab, shows while they stay there, ends when they leave.
+function armDeceased() {
+  const st = { away: !sheetOpen("network"), shown: false };
+  ensure("h53", () => {
+    const onNet = sheetOpen("network");
+    if (!st.shown) {
+      if (!onNet) { st.away = true; return; }
+      if (!st.away) return;
+    } else if (!onNet) { unensure("h53"); return; } // they changed tabs: the real ID is back
+    const card = sheetBody()?.querySelector(".np-card");
+    if (!card || card.hasAttribute("data-ge-dead")) return;
+    const shown = $("gameDateText")?.textContent || formatGameDate(gameDateOf(DEFAULT_START_DATE, 0));
+    deceasedPatch(sheetBody(), ripDate(shown));
+    card.setAttribute("data-ge-dead", "");
+    st.shown = true;
+  });
 }
 
 // ------------------------------------------------------------ sheet patches ---
@@ -530,6 +550,10 @@ const H = [
   { n: 52, name: "Black screen, then a face", fight: "any", run() {
     showJumpscare().catch((e) => console.warn("hallucination 52", e));
   } },
+  // #53 (Jason, 2026-12-08; approved on public/deceased-preview.html): the next time the player goes to the Network tab,
+  // their ID shows the skull, DECEASED, Aliases DEAD and Age "RIP <in-game date>"; changing tabs puts it back. *If they're
+  // on the Network tab when it starts, it waits for them to leave and come back. *In or out of a fight.
+  { n: 53, name: "Your Network ID says you're dead", fight: "any", run() { armDeceased(); } },
   { n: 28, name: "A whisper through the fight music", fight: "in", run() { untilTapSound(() => whisper(6, "music"), 8000); } },
   { n: 29, name: "A dealer's real honesty", fight: "out", truth: true, ok: () => Object.keys(intel()?.dealers || {}).length > 0, run() {
     const [name, honesty] = pick(Object.entries(intel().dealers));
@@ -656,7 +680,7 @@ const IDS = {
   29: ["dealer-honesty", "Dealer's honesty"], 30: ["network-rating", "Secret rating"], 31: ["enemy-threshold", "Enemy Threshold"], 32: ["kill-tasks", "Kill tasks"],
   33: ["hidden-attribute", "Hidden Attribute"], 34: ["order-fate", "Order's fate"], 35: ["vector-score-title", "Vector Score title"], 36: ["task-death", "Task's hidden reward"],
   37: ["next-to-act", "Who acts next"], 40: ["chapter-banner", "Next chapter banner"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
-  44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"],
+  44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]

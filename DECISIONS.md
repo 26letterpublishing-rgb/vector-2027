@@ -6179,3 +6179,12 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
 ## Ghost Eyes timing confirmed (2026-12-08)
 - Jason asked whether hallucination timing is random ("I don't want the players to be able to predict the exact time"). The wait
   stays at ±25% around the Null-based time (offered ±50%; Jason: "Keep ±25%").
+
+## Ghost Eyes hallucination: the Deceased ID (2026-12-08)
+- Jason: "the next time the player goes to the Network tab, their icon is replaced by this, and their name is replaced with
+  DECEASED. Their age number will show "RIP (current date in game)" Their Aliases will change to DEAD. After they change
+  tabs it will go back to normal." The picture: Art Handoff 3/network-id-skull.png (assets/hallucinations/).
+- Preview public/deceased-preview.html (js/ui/deceased.js); approved ("Approved, add it"): hallucination #53, deceased-id.
+  *If they're on the Network tab when it starts, it waits for them to leave and come back; *the date leaves off the weekday
+  ("RIP Mar 14, 2082"); *the ID's glitch effect can't bring the real name back while it shows; *in or out of a fight.
+  Explore Features (no play clock) uses the campaign's default start date*.
