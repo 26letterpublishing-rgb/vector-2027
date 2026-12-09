@@ -6258,3 +6258,11 @@ Jason: "4 seconds before a PCs command window expires, there should be a warning
 - Window expired (everyone else at 0.2×): a quiet stopwatch ticker, five small ticks a second (`sound.stopwatch`), until they pick an action, the fight pauses or ends.
 - The sounds and the flash only on the device of the player who is choosing*: their phone, or Explore Features when nobody else is connected. The GM's screen stays quiet.
 - The decision puck (the ring) glows a subtle, slowly breathing red on any screen showing that fighter. Red here is Jason's call (red is otherwise kept for game-wide pauses).
+
+## Grenade fuses doubled (2026-12-08)
+
+Jason, after watching a throw in the grenade playtest: "Let's double the time it takes for grenades to explode." Then: "*all grenades".
+- The fuse from pulling the pin is 10 s (was 5). It still starts at the pin, so the throw's wind-up uses part of it.
+- A Sticky Bomb goes off 10 s after it sticks (was 5).
+- Cooking: up to 9 s (was 4.5)*, so a fully cooked grenade still has the same share of its fuse left.
+- Unchanged: the Impact Grenade has no fuse (it explodes on landing), and the Cluster Grenade's bomblets still pop a moment after they scatter.

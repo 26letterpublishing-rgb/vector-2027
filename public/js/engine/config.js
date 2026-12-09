@@ -226,8 +226,8 @@ export function withAttachments(w, list) {
 // (prone: half). To-Hit: DEX + Athletics vs 6, +1 per 2 hexes thrown (prone
 // −2). Miss: drifts 1 hex (2 if missed by 4+). Double the number: lands
 // exactly (not a critical). Timing 1.5 / 0.5 / 1.5 s (DEX + Athletics, STR +
-// Athletics, REA + Composure). Pulling the pin starts a 5 s fuse; cooking
-// holds it up to 4.5 s first. It flies 0.25 s per hex. Anyone on or next to
+// Athletics, REA + Composure). Pulling the pin starts a 10 s fuse (Jason, 2026-12-08: doubled from 5);
+// cooking holds it up to 9 s first*. It flies 0.25 s per hex. Anyone on or next to
 // a landed grenade with a full Decision meter can throw it back: 1 s
 // Preparation, half their range. Damage × the thrower's STR; the blast is
 // the rocket's (100 / 75 / 50 / 25% by distance, pushing people back).
@@ -237,7 +237,7 @@ export const GRENADE_RULES = {
     execution: { base: 0.5, attribute: "STR", skill: "Athletics" },
     recovery: { base: 1.5, attribute: "REA", skill: "Composure" },
   },
-  throwBackPrep: 1, fuse: 5, maxCook: 4.5, flightPerHex: 0.25,
+  throwBackPrep: 1, fuse: 10, maxCook: 9, flightPerHex: 0.25,
   targetNumber: 6, perHexes: 2, proneToHit: -2, driftFarMiss: 4,
 };
 // A blast reaching N hexes: 100% / 75% / 50% / 25%.
@@ -251,7 +251,7 @@ export const GRENADES = {
   flashbang: { id: "flashbang", name: "Flashbang", kind: "grenade", type: "Grenade", damageDice: [], damageAttribute: "STR", splash: { shares: BLAST(2) }, flash: { seconds: 5, toHit: -4 }, text: "No damage. Everyone within 2 hexes: Decision meter to 0, actions in Preparation or Execution interrupted, −4 To-Hit for 5 s. You too, if you're close." },
   "cluster-grenade": { id: "cluster-grenade", name: "Cluster Grenade", kind: "grenade", type: "Grenade", damageDice: [10, 10], damageAttribute: "STR", splash: { shares: BLAST(1) }, cluster: { bomblets: 4, spread: 2 }, breach: true, text: "Splits into 4 bomblets that land on random hexes within 2; each 2d10 × STR with its own 1-hex blast." },
   "smoke-grenade": { id: "smoke-grenade", name: "Smoke Grenade", kind: "grenade", type: "Grenade", strange: true, damageDice: [], damageAttribute: "STR", splash: { shares: BLAST(2) }, smoke: { seconds: 20 }, text: "No damage. Blocks line of sight through every hex within 2 of it for 20 s (yours too)." },
-  "sticky-bomb": { id: "sticky-bomb", name: "Sticky Bomb", kind: "grenade", type: "Grenade", strange: true, damageDice: [10, 10, 10, 10], damageAttribute: "STR", splash: { shares: BLAST(1) }, sticky: { fuse: 5, check: 16, pullSeconds: 0.5 }, breach: true, text: "4d10 × STR, blast 1 hex. Thrown at a person (To-Hit vs their Dodge): it sticks and explodes 5 s later. To pull it off and throw it back they need REA + Awareness vs 16 (0.5 s)." },
+  "sticky-bomb": { id: "sticky-bomb", name: "Sticky Bomb", kind: "grenade", type: "Grenade", strange: true, damageDice: [10, 10, 10, 10], damageAttribute: "STR", splash: { shares: BLAST(1) }, sticky: { fuse: 10, check: 16, pullSeconds: 0.5 }, breach: true, text: "4d10 × STR, blast 1 hex. Thrown at a person (To-Hit vs their Dodge): it sticks and explodes 10 s later. To pull it off and throw it back they need REA + Awareness vs 16 (0.5 s)." },
   "concussion-grenade": { id: "concussion-grenade", name: "Concussion Grenade", kind: "grenade", type: "Grenade", damageDice: [10], damageAttribute: "STR", splash: { shares: BLAST(2) }, concussion: { push: 2 }, breach: true, text: "1d10 × STR, blast 2 hexes. Pushes everyone 2 hexes out and knocks them prone." },
 };
 

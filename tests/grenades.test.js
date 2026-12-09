@@ -66,7 +66,7 @@ test("Throw Grenade: range STR + Athletics, To-Hit vs 6 +1 per 2 hexes, prone âˆ
   assert.equal(combat.throwPlan(unit, { grenade: "frag-grenade", targetHex: { col: 2, row: 2 } }).profile.modifier, -2);
 });
 
-test("a thrown Frag Grenade explodes 5 s after the pin is pulled and hurts the target", () => {
+test("a thrown Frag Grenade explodes 10 s after the pin is pulled and hurts the target", () => {
   const { combat, john } = setup();
   untilJohn(combat);
   const op = combat.unit("op");
@@ -75,8 +75,8 @@ test("a thrown Frag Grenade explodes 5 s after the pin is pulled and hurts the t
   assert.equal(combat.choose("john", { id: "throw", grenade: "frag-grenade", targetHex: { col: 4, row: 2 } }).ok, true);
   assert.equal(grenadesOf(john)["frag-grenade"], 1, "one used");
   const rec = combat.liveGrenades()[0];
-  assert.ok(Math.abs(rec.explodeAt - start - 5) < 1e-6, "5 s fuse from the pin");
-  playOut(combat, 8);
+  assert.ok(Math.abs(rec.explodeAt - start - 10) < 1e-6, "10 s fuse from the pin");
+  playOut(combat, 13);
   assert.equal(combat.liveGrenades().length, 0, "it went off");
   assert.ok(op.character.hp.stability + op.character.hp.core < before || op.defeated);
 });
