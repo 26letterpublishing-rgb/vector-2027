@@ -171,11 +171,11 @@ function gmHTML() {
     <div class="sec">HP Threshold</div>
     <div class="thr">
       <input type="number" min="1" max="999" step="1" inputmode="numeric" data-thr value="${t.threshold ?? ""}" placeholder="${auto}" aria-label="HP Threshold">
-      <span class="auto">${t.threshold == null ? `Auto: <b>${auto}</b> from Health. Type a number to set it exactly.` : `Exactly <b>${t.threshold}</b>. Auto would be ${auto}.`}</span>
+      <span class="auto">${t.threshold == null ? `Auto: <b>${auto}</b> from Health. Type a number to set it.` : `Auto would be ${auto}.`}</span>
       ${t.threshold != null ? `<button class="mini-btn" type="button" data-thr-auto>Back to auto</button>` : ""}
     </div>
 
-    <div class="sec">Weapon <span style="color:#9bb0a2;letter-spacing:0;text-transform:none">· one per NPC</span></div>
+    <div class="sec">Weapon</div>
     <div class="wsel"><div class="pic">${weaponPic(w)}</div><div class="grow"><b>${w ? escapeHtml(w.name) : "No weapon"}</b><small>${weaponLine(w)}</small></div></div>
     <div class="wtabs"><button type="button" data-wtab="cm" class="${wTab === "cm" ? "on" : ""}">Cart Mart (${CM_WEAPONS.length})</button><button type="button" data-wtab="bm" class="${wTab === "bm" ? "on" : ""}">Black Market (${BM_WEAPON_LIST.length})</button></div>
     <div class="wgrid">${tiles}</div>
@@ -241,7 +241,7 @@ gm.addEventListener("input", (e) => {
 document.getElementById("notes").innerHTML = `<b>How it works in the game:</b>
   the GM changes these only in the GM Menu's NPCs tab (nothing new in the combat menu). Saving updates every copy of that NPC already in a fight.
   Damage they've taken stays.* Armor they already wore keeps its damage; new pieces arrive whole.* A new weapon arrives loaded; if they were holding the old one, they hold the new one.*
-  A gun comes with 2 spare magazines so they can reload.* Leaving Threshold empty keeps today's math (from Health, Race rules included). A typed number is exactly that Threshold, Race rules don't change it; a Grey's Core still uses half.*
+  A gun comes with 2 spare magazines so they can reload.* Leaving Threshold empty keeps today's math (from Health, Race rules included). A typed number is the Threshold, Race rules don't change it; a Grey's Core still uses half.*
   Fight effects like Patchwork's +6 still add on top.* Quick NPCs made with + New NPC in a fight can be edited here once they're saved to the library.*
   <br>* = my call, not a ruling yet.`;
 
