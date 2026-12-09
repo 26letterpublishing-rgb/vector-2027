@@ -6250,3 +6250,11 @@ Jason: "When the GM cannot be connected to, the players should still be able to 
 Jason: the Marked grenade demo "shoots a missile" and "I still haven't seen how the grenades function in the app. Can you set up a playtest room so I can look it over?"
 - A thrown grenade (in real fights, the Sticky Bomb, and the Animations tab) now flies as that grenade's own picture, tumbling along an arc with a shadow under it*. Before, every throw used the rocket's flight. Rockets are unchanged. (The thrown spear still uses the rocket flight; not changed here.)
 - Grenade playtest: `duel.html?playtest=grenades` is Explore Features with two of every grenade already delivered to each PC (John Doe and Jane Doe)*. Nothing reaches a real game.
+
+## Command Window warning, stopwatch ticker and red glow (2026-12-08)
+
+Jason: "4 seconds before a PCs command window expires, there should be a warning noise. After the timer expires and the ATB clock starts to count up slowly, there should be a tick tock sound that plays in the background, and a very very subtle red glow will come from the decision 'puck'." Tuned and approved on `command-window-preview.html`: a stopwatch ticker instead of a tick-tock ("Get rid of the one second tick"), the "Subtle" glow, ticker volume "Soft", and the warning as quiet low buzzes ("two quiet buzz sounds", lower, "split the difference", "faster", "three times in a row with a short pause", "very slightly longer pause"). Then: "when the buzzes play, the command window meter should flash white rapidly."
+- 4 seconds left: a quick, low buzz-buzz, three times (`sound.commandWarning`), and the Command Window meter flashes white while it plays.
+- Window expired (everyone else at 0.2×): a quiet stopwatch ticker, five small ticks a second (`sound.stopwatch`), until they pick an action, the fight pauses or ends.
+- The sounds and the flash only on the device of the player who is choosing*: their phone, or Explore Features when nobody else is connected. The GM's screen stays quiet.
+- The decision puck (the ring) glows a subtle, slowly breathing red on any screen showing that fighter. Red here is Jason's call (red is otherwise kept for game-wide pauses).

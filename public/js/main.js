@@ -1729,10 +1729,26 @@ function onActionTap(actionId) {
   app.sig = "";
 }
 
+// Command Window cues (Jason, 2026-12-08; approved on command-window-preview.html): with 4 seconds left, a warning
+// buzz; once it has run out, a quiet stopwatch ticker. Both only on the device of the player who is choosing*
+// (their phone; Explore Features when nobody else is connected). The decision puck glows a subtle red on every
+// screen that shows that fighter.
+function commandCues(p) {
+  const waiting = p?.type === "decision" && p.commandTotal != null && combat.state.status === "running" ? p : null;
+  const mine = waiting && (guest ? guest.seat === waiting.unitId : !host?.code && !ENCOUNTER);
+  if (!waiting || app.cueFor !== waiting.unitId) { app.cueFor = waiting?.unitId || null; app.cueWarned = waiting ? waiting.expired || waiting.commandRemaining <= 4 : false; }
+  if (mine && !app.cueWarned && !waiting.expired && waiting.commandRemaining <= 4) { app.cueWarned = true; sound.commandWarning(); app.cueFlashUntil = performance.now() + 1650; }
+  // While the buzzes play, the Command Window meter flashes white (Jason, 2026-12-08).
+  app.refs?.cmdline?.classList.toggle("cw-flash", Boolean(waiting) && performance.now() < (app.cueFlashUntil || 0));
+  sound.stopwatch(Boolean(mine && waiting.expired && !combat.state.paused));
+  $("ring")?.classList.toggle("overtime", Boolean(waiting?.expired && focusUnit()?.id === waiting.unitId));
+}
+
 // Values that change every frame, without rebuilding the box.
 function updateLive() {
   const r = app.refs;
   const p = combat.state.pending;
+  commandCues(p);
   if (r.cmd && p?.type === "decision" && p.commandTotal != null) {
     r.cmd.textContent = p.expired ? "window expired · others at 0.2×" : `${p.commandRemaining.toFixed(1)}s`;
     r.cmdline.classList.toggle("expired", p.expired);

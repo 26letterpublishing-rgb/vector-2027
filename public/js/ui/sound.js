@@ -751,6 +751,52 @@ class SoundBoard {
   }
 
   // Time speeds back up: a quiet, rising whoosh.
+  // ----- Command Window (Jason, 2026-12-08; approved on command-window-preview.html) -----
+  // 4 seconds left: a quick, low buzz-buzz, three times.
+  commandWarning() {
+    if (!this.ready()) return;
+    const ctx = this.ctx;
+    const pulse = (at, freq, dur) => {
+      for (const f of [freq, freq * 1.06]) {
+        const o = ctx.createOscillator();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(f, at);
+        o.frequency.linearRampToValueAtTime(f * 0.97, at + dur);
+        const lp = ctx.createBiquadFilter();
+        lp.type = "lowpass"; lp.frequency.value = 1100;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.exponentialRampToValueAtTime(0.045, at + 0.01);
+        g.gain.setValueAtTime(0.045, at + dur * 0.7);
+        g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+        o.connect(lp).connect(g).connect(this.characterBus());
+        o.start(at); o.stop(at + dur + 0.02);
+      }
+    };
+    const t = ctx.currentTime + 0.01;
+    for (let i = 0; i < 3; i++) { pulse(t + i * 0.66, 127, 0.14); pulse(t + i * 0.66 + 0.19, 127, 0.14); }
+  }
+  // The window ran out: a quiet stopwatch ticker (five small, dry ticks a second) until they pick an action.
+  stopwatchTick() {
+    if (!this.ready()) return;
+    const ctx = this.ctx;
+    const when = ctx.currentTime + 0.005;
+    const src = ctx.createBufferSource();
+    src.buffer = this.whiteNoise();
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass"; bp.frequency.value = 5200; bp.Q.value = 3;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(0.3, when + 0.0015);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.025);
+    src.connect(bp).connect(g).connect(this.fx);
+    src.start(when); src.stop(when + 0.04);
+  }
+  stopwatch(on) {
+    if (on && !this.stopwatchTimer) { this.stopwatchTick(); this.stopwatchTimer = setInterval(() => this.stopwatchTick(), 200); }
+    if (!on && this.stopwatchTimer) { clearInterval(this.stopwatchTimer); this.stopwatchTimer = null; }
+  }
+
   timeResume() {
     if (!this.ready()) return;
     const ctx = this.ctx;

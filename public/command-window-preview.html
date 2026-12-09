@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview: Command Window warning</title>
+<style>
+  body { margin: 0; background: #070b09; color: #cfe8d6; font: 14px/1.45 Consolas, monospace; }
+  main { max-width: 640px; margin: 0 auto; padding: 18px; }
+  h1 { font-size: 18px; color: #4ade80; margin: 0 0 4px; }
+  p.note { color: #8fae99; margin: 0 0 14px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  .row b { color: #8fae99; font-weight: normal; min-width: 70px; }
+  button { background: #0f1a14; color: #cfe8d6; border: 1px solid #2f4236; border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  button.on { background: #1b5230; border-color: #4ade80; color: #fff; }
+  button.go { border-color: #4ade80; }
+  .stage { margin: 18px 0; display: grid; place-items: center; gap: 14px; padding: 26px 0; background: radial-gradient(ellipse at 50% 30%, #10261a, #050806 70%); border: 1px solid #1d2a22; border-radius: 12px; }
+  /* A stand-in for the decision puck: the real one is the 3D ring at the top of the fight screen. */
+  .puck { width: 190px; height: 190px; border-radius: 50%; position: relative;
+    background: conic-gradient(#4ade80 0 var(--fill, 0%), #1c2b22 var(--fill, 0%) 100%);
+    box-shadow: inset 0 0 0 14px #0b130e, inset 0 0 0 16px #2f4236, 0 6px 18px rgba(0,0,0,.6); transition: box-shadow .4s; }
+  .puck::after { content: ""; position: absolute; inset: 58px; border-radius: 50%; background: #0b130e; box-shadow: inset 0 0 0 2px #2f4236; }
+  .puck .lbl { position: absolute; inset: 0; display: grid; place-items: center; z-index: 1; font-size: 12px; color: #8fae99; text-align: center; }
+  /* The glow: a slow breathe of red around the puck once the window has run out. */
+  .puck.overtime { animation: overtimeGlow 2.4s ease-in-out infinite; }
+  @keyframes overtimeGlow {
+    0%, 100% { box-shadow: inset 0 0 0 14px #0b130e, inset 0 0 0 16px #2f4236, 0 6px 18px rgba(0,0,0,.6), 0 0 calc(var(--glow-size) * .6) rgba(255, 40, 40, calc(var(--glow) * .5)); }
+    50% { box-shadow: inset 0 0 0 14px #0b130e, inset 0 0 0 16px #2f4236, 0 6px 18px rgba(0,0,0,.6), 0 0 var(--glow-size) rgba(255, 40, 40, var(--glow)); }
+  }
+  .bar { width: 260px; height: 6px; border-radius: 3px; background: #1c2b22; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: #4ade80; width: 100%; }
+  .bar.low i { background: #ffe14d; }
+  .readout { font-size: 13px; color: #cfe8d6; min-height: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Command Window warning: preview</h1>
+  <p class="note">A PC's Command Window counts down. With 4 seconds left: a warning sound. Once it runs out (everyone else's clock slows to 0.2×): a quiet stopwatch ticker in the background and a subtle red glow around the decision puck, until the player picks an action. Turn your sound on.</p>
+  <div class="row"><b>Window</b><span id="lens"></span></div>
+  <div class="row"><button class="go" id="start">▶ Start the window</button><button id="pick">Pick an action</button><button id="warn">Play the warning</button></div>
+  <div class="stage">
+    <div class="puck" id="puck"><div class="lbl" id="lbl">John Doe<br>Decision</div></div>
+    <div class="bar" id="bar"><i id="barFill"></i></div>
+    <div class="readout" id="readout">Press Start.</div>
+  </div>
+</main>
+<script type="module">
+import { sound } from "./js/ui/sound.js";
+
+// ---- The sounds (they'd move into ui/sound.js once approved) ----
+// Warning (4 s left; Jason: "two quiet buzz sounds", then "three times in a row with a short pause"): a quick, low buzz-buzz, three times.
+function commandWarning() {
+  if (!sound.ready()) return;
+  const ctx = sound.ctx;
+  const pulse = (at, freq, dur) => {
+    for (const f of [freq, freq * 1.06]) {
+      const o = ctx.createOscillator();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(f, at);
+      o.frequency.linearRampToValueAtTime(f * 0.97, at + dur);
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass"; lp.frequency.value = 1100;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(0.045, at + 0.01);
+      g.gain.setValueAtTime(0.045, at + dur * 0.7);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      o.connect(lp).connect(g).connect(sound.characterBus());
+      o.start(at); o.stop(at + dur + 0.02);
+    }
+  };
+  const t = ctx.currentTime + 0.01;
+  // Buzz-buzz, three times, with a short pause between.
+  for (let i = 0; i < 3; i++) {
+    pulse(t + i * 0.66, 127, 0.14);
+    pulse(t + i * 0.66 + 0.19, 127, 0.14);
+  }
+}
+// Overtime (Jason: "a stopwatch ticker sound"): a small, dry mechanical tick five times a second, quiet, all alike.
+function overtimeTick(level) {
+  if (!sound.ready()) return;
+  const ctx = sound.ctx;
+  const when = ctx.currentTime + 0.005;
+  const src = ctx.createBufferSource();
+  src.buffer = sound.whiteNoise();
+  const hp = ctx.createBiquadFilter();
+  hp.type = "bandpass"; hp.frequency.value = 5200; hp.Q.value = 3;
+  const g = ctx.createGain();
+  const peak = 0.3 * level;
+  g.gain.setValueAtTime(0.0001, when);
+  g.gain.exponentialRampToValueAtTime(peak, when + 0.0015);
+  g.gain.exponentialRampToValueAtTime(0.0001, when + 0.025);
+  src.connect(hp).connect(g).connect(sound.fx);
+  src.start(when); src.stop(when + 0.04);
+}
+
+// ---- The demo ----
+const LENS = [[8, "8 s"], [20, "20 s"]];
+const GLOWS = [["Very faint", 0.18, 14], ["Faint", 0.3, 20], ["Subtle", 0.45, 28]];
+const VOLS = [["Quieter", 0.5], ["Soft", 1], ["Louder", 1.6]];
+let len = LENS[0][0], glow = GLOWS[2], vol = VOLS[1];
+const puck = document.getElementById("puck");
+function seg(id, list, get, set, label) {
+  const host = document.getElementById(id);
+  for (const item of list) {
+    const b = document.createElement("button");
+    b.textContent = label(item);
+    if (item === get()) b.classList.add("on");
+    b.onclick = () => { set(item); [...host.children].forEach((x) => x.classList.toggle("on", x === b)); applyGlow(); };
+    host.append(b);
+  }
+}
+seg("lens", LENS, () => LENS.find((l) => l[0] === len), (l) => (len = l[0]), (l) => l[1]);
+function applyGlow() { puck.style.setProperty("--glow", glow[1]); puck.style.setProperty("--glow-size", `${glow[2]}px`); }
+applyGlow();
+
+let run = null;
+function stop(text) {
+  if (run) { cancelAnimationFrame(run.raf); clearInterval(run.tick); }
+  run = null;
+  puck.classList.remove("overtime");
+  document.getElementById("readout").textContent = text;
+}
+document.getElementById("start").onclick = () => {
+  sound.unlock?.();
+  stop("");
+  const start = performance.now();
+  run = { warned: false, over: false, fill: 40, raf: 0, tick: 0, n: 0 };
+  const frame = (now) => {
+    const left = len - (now - start) / 1000;
+    const bar = document.getElementById("bar");
+    document.getElementById("barFill").style.width = `${Math.max(0, (left / len) * 100)}%`;
+    bar.classList.toggle("low", left <= 4);
+    if (left <= 4 && !run.warned) { run.warned = true; commandWarning(); }
+    if (left > 0) document.getElementById("readout").textContent = `Choose an action · ${left.toFixed(1)} s`;
+    else if (!run.over) {
+      run.over = true;
+      puck.classList.add("overtime");
+      document.getElementById("readout").textContent = "Command Window expired · everyone else at 0.2×";
+      overtimeTick(vol[1]);
+      run.tick = setInterval(() => overtimeTick(vol[1]), 200);
+    }
+    if (run.over) { run.fill = Math.min(100, run.fill + 0.02); puck.style.setProperty("--fill", `${run.fill}%`); }
+    run.raf = requestAnimationFrame(frame);
+  };
+  puck.style.setProperty("--fill", "40%");
+  run.raf = requestAnimationFrame(frame);
+};
+document.getElementById("pick").onclick = () => stop("Action picked: the ticker and glow stop.");
+document.getElementById("warn").onclick = () => { sound.unlock?.(); commandWarning(); };
+</script>
+</body>
+</html>
