@@ -2154,6 +2154,9 @@ prefSeg("endCards", "cards");
 prefSeg("resultText", "resultText");
 prefSeg("resultTextFight", "resultTextFight");
 prefSeg("npcDiceMute", "npcDiceMute");
+// Skip pointless rolls (Jason, 2026-12-08): the GM's computer runs the fight, so its switch is the one that counts.
+prefSeg("skipPointless", "skipPointless", undefined, undefined, () => { combat.skipPointless = !guest && audioPrefs().skipPointless === true; });
+combat.skipPointless = !roomCode && audioPrefs().skipPointless === true;
 for (const [id, name] of [["volMaster", "master"], ["volMusic", "music"], ["volEffects", "effects"]]) {
   const input = $(id);
   input.value = Math.round(audioPrefs()[name] * 100);
@@ -2251,6 +2254,7 @@ export function playAttackFx(event) {
     if (guest ? guest.seat === event.unitId : app.view === event.unitId || app.view === "gm") showCounterfeit(event.name);
   }
   if (event.type === "erased" && pos(event.unitId)) map.callout(pos(event.unitId), "ERASED", 1500);
+  if (event.type === "cant-fail" && pos(event.unitId)) map.callout(pos(event.unitId), event.purpose === "dodge" ? "CAN'T FAIL DODGE" : "CAN'T FAIL", 1600);
   if (event.type === "nanites" && pos(event.unitId)) map.callout(pos(event.unitId), event.on ? "NANITES!" : "PURGED!", 1100);
   if (event.type === "mine" && event.triggered) { const m = event.by && pos(event.by); if (m) map.callout(m, "CLICK!", 900); }
   if (event.type === "revive" && pos(event.unitId)) map.callout(pos(event.unitId), "BACK UP!", 1200);

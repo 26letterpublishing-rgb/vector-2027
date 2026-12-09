@@ -14,6 +14,7 @@ const DEFAULTS = {
   master: 1, music: 0.7, effects: 1,
   sound: true, musicOn: true, riffs: "all", crits: true, cards: true,
   resultText: true, resultTextFight: true, // the roll reveal after rolls (Jason, 2026-12-04: every roll but damage)
+  skipPointless: false, // the GM's computer: a Dodge that can't fail rolls itself (Jason, 2026-12-08; off by default*)
   npcDiceMute: false, // the GM's screen: NPC rolls without sound (Jason, 2026-12-08; off by default*)
 };
 export const GM_DEFAULTS = {

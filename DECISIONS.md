@@ -6216,3 +6216,12 @@ Jason: "the GM gets the full animations for defense rolls for NPCs. Let's give t
 ## Computers 5: a clean Black Market (2026-12-08)
 
 Jason: "If a player gets Computers 5, the Black Market is no longer glitchy. Don't add any new card though, just add this silently in the background as an easter egg kind of thing." At Computers 5 or more, the Black Market terminal shows plain letters: no lookalike characters and no dimmed letters, in the boot lines and the listings. Nothing announces it. The noise beside the skull and the ¥ stay*.
+
+## Skip pointless rolls (2026-12-08)
+
+Jason: "If a character 'Can't fail' a defense roll (mathematically it's impossible) allow the GM to have a toggle in settings 'Skip pointless rolls'. When it's on, after a character is targeted and it's impossible for them to fail, that small text appears above their icon that says 'can't fail dodge' and the prompts to roll dice never shows up."
+- Settings > **Skip pointless rolls** (GM only, off by default*).
+- Can't fail*: even if every Dodge die lands on 1, with no Exertion and the Core penalty counted, the Dodge still beats the To-Hit. A possible tie doesn't count, since the tie rules could go either way.
+- Then there is no Exertion prompt and no dice. **CAN'T FAIL DODGE** shows over the fighter, and the log says the Dodge rolled itself.
+- *The Dodge is still rolled behind the scenes, so a big enough Dodge is still the attacker's critical fail, and everything after it plays as usual.
+- `combat.js` `dodgeCantFail(p)` and `autoDodge(p)`; `combat.skipPointless` is set from the GM's Settings.

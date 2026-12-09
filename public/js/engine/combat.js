@@ -3815,6 +3815,33 @@ export class Combat {
   }
 
   // The Core penalty that applies to this roll (0 if Exertion negated it).
+  // Skip pointless rolls (Jason, 2026-12-08: "If a character 'Can't fail' a defense roll (mathematically it's
+  // impossible) ... the prompts to roll dice never shows up"). Can't fail: even every die landing on 1 (no Exertion,
+  // the Core penalty counted) beats the To-Hit outright*. A tie isn't counted, since the tie rules could go either way.
+  dodgeCantFail(p = this.state.pending) {
+    const target = this.unit(p?.targetId);
+    const total = p?.attack?.check?.total;
+    if (!target || total == null || target.defeated) return false;
+    const T = target.character;
+    const def = this.defenseOf(p);
+    const ones = rollingDice(T, def.attribute).map(() => 1);
+    if (!ones.length) return false;
+    const least = checkTotal({ results: ones, skill: skillLevel(T, def.skill), modifier: this.dodgeModifier(p), corePenalty: corePenalty(T), discardHighest: this.dropsHighDie(target, p.targetPhase) }).total;
+    return least > total;
+  }
+  // *The Dodge is still rolled (in the background, by the GM's computer), so a big enough Dodge is still the
+  // attacker's critical fail, and everything that follows from it plays as usual.
+  autoDodge(p) {
+    this.log(`${this.unit(p.targetId).character.name} can't fail this Dodge: rolled automatically.`, { kind: "system", unitId: p.targetId });
+    this.emit({ type: "cant-fail", unitId: p.targetId, purpose: this.defenseOf(p).skill === "Dodge" ? "dodge" : "defense" });
+    this.chooseExertion(false);
+    for (let i = 0; i < 20 && this.state.pending === p && p.step === "defense-roll"; i++) {
+      const spec = this.rollSpec();
+      if (!spec) break;
+      this.submitRoll(spec.sides.map((s) => 1 + Math.floor(this.rng() * s)));
+    }
+  }
+
   rollPenalty(character, part) {
     return part?.negateCore ? 0 : corePenalty(character);
   }
@@ -3906,6 +3933,8 @@ export class Combat {
       // The defender is always prompted before their Dodge (they may spend Exertion).
       p.step = "defense-exertion";
       this.log(`${A.name} ${pf.kind === "tackle" || pf.wrestle ? pf.name : "To-Hit"} ${check.total}`, { kind: "roll", unitId: A.id, detail: [rollMath(pf.extraDice.length ? "DEX+PER" : pf.toHitAttr, pf.skillShort, results, check, pf.mods, p.attack.negateCore)] });
+      // Skip pointless rolls (GM Settings): a Dodge that can't fail rolls itself, with no prompts.
+      if (this.skipPointless && this.dodgeCantFail(p)) { this.autoDodge(p); return true; }
       this.emit({ type: "pending", pending: p });
       return true;
     }
