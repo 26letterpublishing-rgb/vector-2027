@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>App icon preview</title>
+<style>
+  body { margin: 0; background: #0b0f0c; color: #cfe; font: 14px system-ui, sans-serif; padding: 24px; }
+  h1 { font-size: 18px; margin: 0 0 16px; }
+  .row { display: flex; gap: 32px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 28px; }
+  .cell { text-align: center; }
+  .cell small { display: block; margin-top: 6px; opacity: .7; }
+  canvas, img { display: block; border-radius: 18%; }
+  .home { background: linear-gradient(160deg, #23314a, #101624); padding: 22px; border-radius: 16px; display: flex; gap: 22px; }
+</style>
+</head>
+<body>
+<h1>Vector app icon: the V from the VECTOR logo (A7)</h1>
+<div class="row">
+  <div class="cell"><img src="assets/app-icon/icon-512.png" width="256" height="256" alt=""><small>Now</small></div>
+  <div class="cell"><canvas id="big" width="512" height="512" style="width:256px;height:256px"></canvas><small>New</small></div>
+</div>
+<div class="row">
+  <div class="home">
+    <div class="cell"><canvas data-s="180" width="180" height="180" style="width:76px;height:76px"></canvas><small>Phone home screen</small></div>
+    <div class="cell"><canvas data-s="32" width="32" height="32" style="width:32px;height:32px;border-radius:4px"></canvas><small>Browser tab</small></div>
+  </div>
+</div>
+<script>
+// The logo's V (js/ui/terminal.js VEC.V, VLINE, VCUT), straightened (Jason: "skew the new V so that it is centered
+// and symmetrical"): no lean, and each left/right pair of points averaged about the middle (x 44).
+const V = "M-8 -12 L25 3 L44 66 L63 3 L96 -12 L54 102 L44 132 L34 102 Z";
+const VLINE = "M-8 -12 L96 -12 L90.5 -9.5 L-2.5 -9.5 Z";
+const VCUT = "M43.15 60 L44.85 60 L44.85 133 L43.15 133 Z";
+const GREEN = "#4ade80"; // the logo's solid green
+const M = new DOMMatrix(); // no skew
+function bounds() {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const d of [V, VLINE]) for (const [, x, y] of d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)) {
+    const p = M.transformPoint(new DOMPoint(+x, +y));
+    x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y);
+  }
+  return { x0, y0, x1, y1 };
+}
+function draw(cv) {
+  const s = cv.width, g = cv.getContext("2d");
+  g.fillStyle = "#000"; g.fillRect(0, 0, s, s);
+  // faint grid like the menu's terminal background (skipped when tiny)
+  if (s >= 120) {
+    g.strokeStyle = "rgba(74,222,128,.07)"; g.lineWidth = Math.max(1, s / 512);
+    for (let i = 1; i < 8; i++) { const p = Math.round((i * s) / 8) + 0.5; g.beginPath(); g.moveTo(p, 0); g.lineTo(p, s); g.moveTo(0, p); g.lineTo(s, p); g.stroke(); }
+  }
+  const b = bounds(), w = b.x1 - b.x0, h = b.y1 - b.y0;
+  const k = (s * (s >= 120 ? 0.66 : 0.82)) / Math.max(w, h);
+  g.save();
+  g.translate(s / 2 - (b.x0 + w / 2) * k, s / 2 - (b.y0 + h / 2) * k);
+  g.scale(k, k);
+  g.transform(M.a, M.b, M.c, M.d, M.e, M.f);
+  // the solid V (no glow: Jason) with its centre cut, then the thin top line
+  const shape = () => {
+    const p = new Path2D(V);
+    g.save(); g.beginPath(); g.rect(-60, -60, 240, 240); g.clip(new Path2D("M-60 -60 H180 V180 H-60 Z " + VCUT.replace(/Z$/, "") + "Z"), "evenodd");
+    g.fill(p); g.restore();
+    g.fill(new Path2D(VLINE));
+  };
+  g.fillStyle = GREEN;
+  shape();
+  g.restore();
+}
+draw(document.getElementById("big"));
+document.querySelectorAll("canvas[data-s]").forEach(draw);
+window.iconPNG = (size) => { const c = document.createElement("canvas"); c.width = c.height = size; draw(c); return c.toDataURL("image/png"); };
+</script>
+</body>
+</html>

@@ -6304,3 +6304,9 @@ Jason: "I want the GMs to have the ability to direct modify an NPCs multiplier v
 - * Melee covers Punch, Tackle and melee weapons; Firearms covers guns and rocket launchers. Grenades and thrown objects keep the plain Attribute multiplier.
 - * Allowed range −999 to +999, steps of 0.1.
 - The attack windows' Damage line shows it, e.g. "1d8 × 30.0 PER (GM +5)".
+
+## App icon: the logo's V (2026-12-09)
+
+Jason: "Can you recreate this with the 'V' in the vector logo that was made before?", then "skew the new V so that it is centered and symmetrical. Get rid of the outer glow too.", then "Yes, swap it".
+- The app icon (public/assets/app-icon, 512/192/180/32) is the A7 VECTOR logo's V, straightened: upright, left and right sides evened out, with its thin top line and the thin cut down to the point. Logo green #4ade80 on black with a faint grid; no glow. The 32 px tab icon has no grid.
+- Preview: public/app-icon-preview.html. The PNGs come from tools/make-app-icon.cjs.
