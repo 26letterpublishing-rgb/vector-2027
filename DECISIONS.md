@@ -6310,3 +6310,9 @@ Jason: "I want the GMs to have the ability to direct modify an NPCs multiplier v
 Jason: "Can you recreate this with the 'V' in the vector logo that was made before?", then "skew the new V so that it is centered and symmetrical. Get rid of the outer glow too.", then "Yes, swap it".
 - The app icon (public/assets/app-icon, 512/192/180/32) is the A7 VECTOR logo's V, straightened: upright, left and right sides evened out, with its thin top line and the thin cut down to the point. Logo green #4ade80 on black with a faint grid; no glow. The 32 px tab icon has no grid.
 - Preview: public/app-icon-preview.html. The PNGs come from tools/make-app-icon.cjs.
+
+## Race and Class pictures: 16-bit versions (2026-12-09)
+
+Jason: "I decided I don't like the images for races and classes. They didn't fit the theme, so I'm having Codex recreate them all as 16 bit versions." Then: "The new art is done. In a folder called 16 bit version."
+- All 30 pictures in public/assets/creation (6 Classes, 4 Races, each default, -male and -other) are the 16-bit versions from `03 Other Resources/Image Assets/GPT Generated Images 1282026/16 bit version/`.
+- The originals there are 1448 × 1086 PNGs (about 1.9 MB each). The game's copies are scaled to 1200 × 900 JPGs (about 270 KB each, same as the old ones) with the same names, so no code changed.
