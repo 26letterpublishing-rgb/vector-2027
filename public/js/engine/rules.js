@@ -407,6 +407,25 @@ export function strengthMultiplier(rating) {
   return 1 + 0.1 * rating * (rating - 1);
 }
 
+// The GM's own NPC multipliers (Jason, 2026-12-08: "I want the GMs to have the ability to direct modify an NPCs
+// multiplier values for melee and firearms"). When set, the number replaces the Attribute multiplier (STR for melee,
+// PER for guns) on that kind of attack*; criticals, phase and the rest still stack on top.
+export const NPC_MULT_MAX = 999; // *
+export function attackFamily(pf) {
+  if (!pf || pf.noMult) return null;
+  if (pf.kind === "gun") return "firearms";
+  if (pf.kind === "punch" || pf.kind === "melee" || pf.kind === "tackle") return "melee";
+  return null; // grenades, objects and the rest keep the Attribute*
+}
+export function npcMultFor(character, pf) {
+  const v = character?.npcMult?.[attackFamily(pf)];
+  return Number.isFinite(v) ? v : null;
+}
+// The multiplier an attack's damage Attribute gives this fighter (the GM's NPC number when it has one).
+export function damageAttrMult(character, attr, pf) {
+  return npcMultFor(character, pf) ?? strengthMultiplier(attributeRating(character, attr));
+}
+
 // Safety net (Jason, 2026-11-28: players "will find a way to break this game"). It was one quadrillion; Jason
 // (2026-12-08) took that off: damage now goes as high as a number can go (about 1.8e308, shown as "∞ INFINITE").
 // It stops there so nothing downstream sees Infinity or "not a number" (Infinity doesn't survive the room sync).
@@ -445,7 +464,7 @@ export function computeDamage(inputs) {
   Object.defineProperty(d, "inputs", { value: inputs, enumerable: false });
   return d;
 }
-function damageFrom({ raw, strRating, critical, targetPhase, attr = "STR", critExtra = 1, halve = false, blast = 1, boost = 0, boostName = null, momentum = 1, momentumHexes = 0, show = 1, strike = 1, strikeName = null, share = 1, shareName = null, electric = 1, phaseMult = null, stim = 1, stimName = null, mark = 1, mults = [], amp = 1, ampName = null, core = 0, joker = false }) {
+function damageFrom({ raw, strRating, attrMult = null, critical, targetPhase, attr = "STR", critExtra = 1, halve = false, blast = 1, boost = 0, boostName = null, momentum = 1, momentumHexes = 0, show = 1, strike = 1, strikeName = null, share = 1, shareName = null, electric = 1, phaseMult = null, stim = 1, stimName = null, mark = 1, mults = [], amp = 1, ampName = null, core = 0, joker = false }) {
   // Core penalty (Jason, 2026-12-06: Core affects every dice roll, "it should even affect damage"; "It's
   // applied last"): it comes off the final damage, after every multiplier and the Amp, never below 0*.
   // Hurt Me More (Cyborg Ninja; core < 0) is the other way round (Jason: "Their damage is increased before
@@ -454,7 +473,7 @@ function damageFrom({ raw, strRating, critical, targetPhase, attr = "STR", critE
   const rolled = raw;
   raw += coreBonus;
   const h = halve ? halveBonus : (m) => m;
-  const str = h(strengthMultiplier(strRating));
+  const str = h(attrMult ?? strengthMultiplier(strRating)); // attrMult: the GM's NPC multiplier, if set
   const power = h(1 + boost);
   const run = h(momentum);
   const flair = h(show);

@@ -16,7 +16,7 @@ import { MINI_RULES, GUARD_RULES, COUNTER_RULES, CARRY_RULES, LOOT_RULES, DETAIN
 import {
   actionTiming, attributeRating, attributeDice, skillLevel, skillForRolls, gearSkillNames, decisionSpeed, commandWindowSeconds,
   corePenalty, hpThreshold, coreThreshold, resolveOpposed, computeDamage, damageMultipliers, applyDamage, restoreFighter, travelSeconds, moveSpeed, exertionMax,
-  canAim, rangePenalty, hexesBetween, aimDice, aimModifier, gunTiming, soloGunTiming, strengthMultiplier,
+  canAim, rangePenalty, hexesBetween, aimDice, aimModifier, gunTiming, soloGunTiming, strengthMultiplier, npcMultFor,
   drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming, makeDuelFighter, rollingDice, mechTiming, damageAmp,
 } from "./rules.js";
 import { parseArmor } from "./armor.js";
@@ -3390,7 +3390,7 @@ export class Combat {
     // Signal Hunter: Kill Window (Staggered or in Recovery: double the multipliers).
     FT.withOverwrite(zap, p.overwriteAmp); // Overwrite (Ghost Eyes)
     if (SH.killWindow(this, this.unit(p.attackerId), this.unit(p.targetId), p.targetPhase)) Object.assign(zap, { amp: (zap.amp || 1) * 2, ampName: zap.ampName ? `${zap.ampName} + Kill Window` : "Kill Window" });
-    return computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: pf.noMult ? 1 : attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase, phaseMult: this.phaseDamage(this.unit(p.attackerId), this.unit(p.targetId), targetPhase), critExtra: pf.critExtra || 1, halve: Boolean(pf.burst) && !pf.mech, ...boost, ...momentum, ...show, ...strike, ...zap, joker: ownsAbility(A, "joker") });
+    return computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: pf.noMult ? 1 : attributeRating(A, pf.damageAttr), attrMult: npcMultFor(A, pf), attr: pf.damageAttr, critical: p.outcome?.critical, targetPhase, phaseMult: this.phaseDamage(this.unit(p.attackerId), this.unit(p.targetId), targetPhase), critExtra: pf.critExtra || 1, halve: Boolean(pf.burst) && !pf.mech, ...boost, ...momentum, ...show, ...strike, ...zap, joker: ownsAbility(A, "joker") });
   }
 
   // What a set of dice results would total for the current roll step, so the
@@ -4165,7 +4165,7 @@ export class Combat {
     if (pf.shockwave) {
       const around = this.state.units.filter((u) => u !== attacker && u !== target && !u.defeated && u.pos && hexDistance(this.hexOf(u), this.hexOf(target)) <= 1);
       for (const u of around) {
-        const half = computeDamage({ raw: damageSum(results), core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: false, targetPhase: this.effectivePhase(u), phaseMult: this.phaseDamage(attacker, u, this.effectivePhase(u)), share: pf.shockwave, shareName: "Shockwave", ...FT.withOverwrite(this.armAmpFor(A, pf), p.overwriteAmp), ...this.splashMults(attacker, u), joker: ownsAbility(A, "joker") });
+        const half = computeDamage({ raw: damageSum(results), core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attrMult: npcMultFor(A, pf), attr: pf.damageAttr, critical: false, targetPhase: this.effectivePhase(u), phaseMult: this.phaseDamage(attacker, u, this.effectivePhase(u)), share: pf.shockwave, shareName: "Shockwave", ...FT.withOverwrite(this.armAmpFor(A, pf), p.overwriteAmp), ...this.splashMults(attacker, u), joker: ownsAbility(A, "joker") });
         this.dealDamage(attacker, u, half, { ...opts, label: "shockwave" });
         if (!u.defeated) this.pushBack(u, target.pos, 1, attacker);
       }
@@ -4900,7 +4900,7 @@ export class Combat {
       if (!unit || unit.defeated) continue;
       const phase = this.effectivePhase(unit);
       const share = pf.volley ? { share: MECH_WEAPONS["mech-rockets"].share, shareName: "Triple Rockets ÷3" } : {};
-      const damage = computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: phase, phaseMult: this.phaseDamage(attacker, unit, phase), blast: v.share, ...(p.showstopper > 1 ? { show: p.showstopper } : {}), ...share, ...FT.withOverwrite(this.armAmpFor(A, pf), overwrite), ...this.splashMults(attacker, unit), ...(AF.aftermarketMult(pf) ? { mults: [AF.aftermarketMult(pf)] } : {}), joker: ownsAbility(A, "joker") });
+      const damage = computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attrMult: npcMultFor(A, pf), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: phase, phaseMult: this.phaseDamage(attacker, unit, phase), blast: v.share, ...(p.showstopper > 1 ? { show: p.showstopper } : {}), ...share, ...FT.withOverwrite(this.armAmpFor(A, pf), overwrite), ...this.splashMults(attacker, unit), ...(AF.aftermarketMult(pf) ? { mults: [AF.aftermarketMult(pf)] } : {}), joker: ownsAbility(A, "joker") });
       const r = this.dealDamage(attacker, unit, damage, { results, raw, pf, critical: p.outcome.critical, targetPhase: phase, label: v.distance ? `blast, ${v.distance} hex${v.distance === 1 ? "" : "es"} away` : "blast, same hex" });
       // Grenades: On Fire (Incendiary), or pushed 2 hexes and knocked prone (Concussion).
       if (pf.fire && !unit.defeated) this.setOnFire(unit, Math.max(1, Math.floor(damage.applied / FIRE_RULES.perDamage)), attacker.id);
@@ -4911,7 +4911,7 @@ export class Combat {
       if (!unit.defeated && r.reachedHp && ["preparation", "execution"].includes(unit.phase) && !unit.awaitingResolution && !unit.finishedExecution) this.interrupt(unit);
     }
     // Map objects in the blast (no phase: as a fighter in Decision would take it).
-    this.blastObjects(p.blast.objects, (v) => computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: "decision", blast: v.share }).applied, attacker.id);
+    this.blastObjects(p.blast.objects, (v) => computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attrMult: npcMultFor(A, pf), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: "decision", blast: v.share }).applied, attacker.id);
     if ((p.blast.objects || []).length) this.objectsChanged();
     this.state.pending = null;
     this.emit({ type: "resolved", attackerId: attacker.id });

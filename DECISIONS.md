@@ -6294,3 +6294,12 @@ Jason: "I could make an npc with arms, legs, and feet with 99Tx6 armor but their
 Jason: "Explore Features is not going to be in the public build without some hoops. I plan on charging $5 to unlock the ability to host a room. if someone buys it, it unlocks host a game. in the core rulebook, it will tell you gms can enter the classic konami code on a keyboard (up up down down left right left right B A) to have explore features show up."
 - Hosting a game: unlocked by a $5 purchase.
 - Explore Features: hidden until a GM types the Konami code (↑ ↑ ↓ ↓ ← → ← → B A) on a keyboard. The core rulebook tells GMs; the app never hints at it. Jason: "only gms (people who bought it) can enter the code": without the $5 purchase, the code does nothing.
+
+## NPC damage multipliers set by the GM (2026-12-08)
+
+Jason: "I want the GMs to have the ability to direct modify an NPCs multiplier values for melee and firearms. Add that to the Encounter Control tab when Edit is clicked for an NPC."
+- The NPC editor (NPCs tab → Edit; the only NPC Edit button) has **Damage multipliers: Melee × and Firearms ×**. Blank = auto (the STR or PER multiplier, shown as the hint). A number replaces that Attribute multiplier.
+- Criticals (×2 and weapon extras), the target's phase, blast shares and the rest still multiply on top. Called Shot still uses no multipliers.
+- * Melee covers Punch, Kick/Tackle and melee weapons; Firearms covers guns and rocket launchers. Grenades and thrown objects keep the Attribute.
+- * Allowed range 0 to 999, steps of 0.1. 0 means that kind of attack deals no damage.
+- The attack windows' Damage line shows the GM's number as "(GM's multiplier)".

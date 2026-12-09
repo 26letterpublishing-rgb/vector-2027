@@ -8,7 +8,7 @@ import { NPC_CM_WEAPONS, NPC_BM_WEAPONS, NPC_WEAR_ORDER, NPC_THRESHOLD_MAX, npcW
 import { SLOT_NAMES, pointText } from "./engine/armor.js";
 import { GEAR_MOVE } from "./engine/gearmove.js";
 import { itemArt } from "./ui/itemart.js";
-import { decisionFillSeconds, actionTiming, hpThreshold, exertionMax } from "./engine/rules.js";
+import { decisionFillSeconds, actionTiming, hpThreshold, exertionMax, attributeRating, strengthMultiplier, NPC_MULT_MAX } from "./engine/rules.js";
 import { GIFT_KINDS } from "./net/lobby.js";
 import { BM_RULES, BM_OUTCOMES, maxTellMinutes } from "./engine/blackmarket.js";
 import { bmArtURL } from "./ui/blackmarket.js";
@@ -346,6 +346,7 @@ const npcArmorText = (c) => {
   const move = GEAR_MOVE[c?.id] ? ` · Move Speed ${GEAR_MOVE[c.id] > 0 ? "+" : "−"}${Math.abs(GEAR_MOVE[c.id])}` : "";
   return (c?.armor?.length ? `Armor ${c.armor.map(pointText).join(" ")}` : "Clothing, no armor") + move;
 };
+const fmtMult = (n) => String(Math.round(n * 10) / 10);
 function npcAutoThreshold(t) { return hpThreshold(buildNpc({ ...t, threshold: null }, "preview")); }
 function npcGearHTML(t) {
   const auto = npcAutoThreshold(t);
@@ -369,7 +370,13 @@ function npcGearHTML(t) {
       ${custom ? `<input type="text" class="npc-custom" data-npc-custom="${s}" value="${escapeHtml(text)}" placeholder="e.g. 5S 5S 3T" aria-label="${SLOT_NAMES[s]} armor points" spellcheck="false">` : ""}
       <small>${note}</small></div></div>`;
   }).join("");
+  // Damage multipliers (Jason, 2026-12-08): blank = from STR (melee) or PER (guns); a number replaces it.
+  const pc = buildNpc({ ...t, meleeMult: null, firearmsMult: null }, "preview");
+  const autoMult = { meleeMult: strengthMultiplier(attributeRating(pc, "STR")), firearmsMult: strengthMultiplier(attributeRating(pc, "PER")) };
+  const multRow = (k, label, from) => `<label class="npc-mult"><span>${label}</span><span class="npc-mult-x">×</span><input type="number" min="0" max="${NPC_MULT_MAX}" step="0.1" inputmode="decimal" data-npc-mult="${k}" value="${t[k] ?? ""}" placeholder="${fmtMult(autoMult[k])}" aria-label="${label} damage multiplier"><small>${t[k] == null ? `Auto: ×${fmtMult(autoMult[k])} from ${from}` : `Set by you (auto would be ×${fmtMult(autoMult[k])} from ${from})`}</small></label>`;
   return `<div class="npc-gear">
+    <div class="field-label">Damage multipliers</div>
+    <div class="npc-mults">${multRow("meleeMult", "Melee", "STR")}${multRow("firearmsMult", "Firearms", "PER")}</div>
     <div class="field-label">HP Threshold</div>
     <div class="npc-thr">
       <input type="number" min="1" max="${NPC_THRESHOLD_MAX}" step="1" inputmode="numeric" data-npc-thr value="${t.threshold ?? ""}" placeholder="${auto ?? ""}" aria-label="HP Threshold">
@@ -855,6 +862,17 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
       if (msg) { if (error) msg.textContent = error; else msg.remove(); }
     });
     root.querySelector("[data-npc-thr-auto]")?.addEventListener("click", () => { e.threshold = null; keepScroll(); });
+    // Damage multipliers: blank = auto. Typing updates without a redraw (like the Threshold); leaving the box redraws.
+    root.querySelectorAll("[data-npc-mult]").forEach((inp) => {
+      const set = () => {
+        const v = inp.value.trim();
+        e[inp.dataset.npcMult] = v === "" ? null : Number(v);
+        const error = validateNpc(e), save = root.querySelector("[data-npc-save]");
+        if (save) save.disabled = Boolean(error);
+      };
+      inp.addEventListener("input", set);
+      inp.addEventListener("change", () => { set(); keepScroll(); });
+    });
     root.querySelectorAll("[data-npc-wtab]").forEach((b) => b.addEventListener("click", () => { npcWeaponTab = b.dataset.npcWtab; keepScroll(); }));
     root.querySelectorAll("[data-npc-weapon]").forEach((b) => b.addEventListener("click", () => {
       e.weapon = b.dataset.npcWeapon ? { from: b.dataset.from, id: b.dataset.npcWeapon } : null;

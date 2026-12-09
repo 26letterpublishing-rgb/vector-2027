@@ -614,3 +614,10 @@ body.reduced .bs-all:not([open]) summary .bs-all-text { animation: none; }
 /* NPC custom armor per body part (2026-12-08). */
 .npc-custom { width: 100%; margin-top: 4px; font-family: inherit; }
 .npc-custom-err { color: var(--magenta, #ff3fa4); }
+/* NPC damage multipliers (Jason, 2026-12-08) */
+.npc-mults { display: flex; gap: 18px; flex-wrap: wrap; }
+.npc-mult { display: flex; align-items: center; gap: 8px; }
+.npc-mult > span:first-child { min-width: 64px; font-weight: 700; }
+.npc-mult-x { color: var(--muted, #8aa); }
+.npc-mult input { width: 90px; font-size: 18px; text-align: center; background: #050a07; border: 1px solid var(--border); border-radius: 10px; color: var(--text); padding: 8px; }
+.npc-mult small { color: var(--muted, #8aa); }

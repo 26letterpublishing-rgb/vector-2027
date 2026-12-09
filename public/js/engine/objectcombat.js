@@ -11,7 +11,7 @@
 import { OBJECT_TYPES, OBJECT_TO_HIT, objectHexes, objectCenter, breakable } from "./mapobjects.js";
 import { hexCenter, hexDistance, headingDegrees } from "./hexgrid.js";
 import { lineOfSight, punchClear, levelGapOk, heightOf } from "./terrain.js";
-import { actionTiming, gunTiming, computeDamage, attributeRating, corePenalty } from "./rules.js";
+import { actionTiming, gunTiming, computeDamage, attributeRating, corePenalty, npcMultFor } from "./rules.js";
 import { damageSum } from "./dice.js";
 import * as CT from "./chaostricks.js"; // Chaos Engineer: Double or Nothing, Critical Mass
 import { ownsAbility } from "./abilities.js";
@@ -127,7 +127,7 @@ export const objectMethods = {
     }
     const results = (pf.damageDice || []).map((s) => 1 + Math.floor(this.rng() * s));
     const raw = damageSum(results);
-    const damage = CT.withChaos(this, computeDamage({ raw, core: corePenalty(A), strRating: pf.noMult ? 1 : attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: outcome.critical, critExtra: pf.critExtra || 1, targetPhase: null, halve: Boolean(pf.burst) && !pf.mech, joker: ownsAbility(A, "joker") })); // Chaos Engineer
+    const damage = CT.withChaos(this, computeDamage({ raw, core: corePenalty(A), strRating: pf.noMult ? 1 : attributeRating(A, pf.damageAttr), attrMult: npcMultFor(A, pf), attr: pf.damageAttr, critical: outcome.critical, critExtra: pf.critExtra || 1, targetPhase: null, halve: Boolean(pf.burst) && !pf.mech, joker: ownsAbility(A, "joker") })); // Chaos Engineer
     this.log(`${A.name} To-Hit ${total} vs ${need}: ${outcome.critical ? "CRITICAL HIT" : "hits"} the ${name} for ${damage.applied} (${results.join(" + ")} = ${raw}).`, { kind: outcome.critical ? "crit" : "hit", unitId: attacker.id });
     this.hitMapObject(o.id, damage.applied, { byId: attacker.id });
     this.afterAttack(attacker);

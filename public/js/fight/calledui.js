@@ -3,7 +3,7 @@ import { canCall, CALLED_RULES, EXPOSED } from "../engine/calledshot.js";
 import { ARMOR_SLOTS, SLOT_NAMES } from "../engine/armor.js";
 import { wornArmor } from "../engine/shop.js";
 import { diceText, fmt } from "../engine/combat.js";
-import { attributeRating } from "../engine/rules.js";
+import { damageAttrMult } from "../engine/rules.js";
 import { combat } from "../main.js";
 import { markIconSVG } from "../ui/rings.js";
 
@@ -14,7 +14,8 @@ export const calledRowHTML = () => `<div class="fire-row called-row" data-called
   <div class="called-warn" data-called-warn hidden></div>`;
 
 const avg = (dice) => dice.reduce((sum, s) => sum + (s + 1) / 2, 0);
-const attrMult = (c, attr) => { const r = attributeRating(c, attr); return 1 + 0.1 * r * (r - 1); };
+// The GM's NPC multiplier counts too (rules.js); "fire" is a gun, "slash" a melee weapon.
+const attrMult = (c, attr, kind) => damageAttrMult(c, attr, { kind: kind === "fire" ? "gun" : kind === "slash" ? "melee" : kind });
 
 // The next 5 marks a hit on this part meets: its intact armor, Natural Square Armor if any, then Stability and Core.
 // (Jason: "just show the next 5 hp icons that are targeted", "don't bother listing thresholds", "instead of saying
@@ -51,7 +52,7 @@ export function updateCalled(node, pick, o) {
   warn.hidden = !pick.called;
   if (!pick.called) return;
   const dice = o.dice || [];
-  const crit = (o.critMult || 2) * attrMult(o.character, o.attr) * (o.extra || 1);
+  const crit = (o.critMult || 2) * attrMult(o.character, o.attr, o.kind) * (o.extra || 1);
   const plain = avg(dice);
   const cut = plain * crit > 0 ? Math.round((1 - 1 / crit) * 100) : 0;
   warn.innerHTML = `⚠ Damage <b>−${cut}%</b>: ${diceText(dice)} × 1, no multipliers · critical only · Prep ×${CALLED_RULES.prepFactor}`;
