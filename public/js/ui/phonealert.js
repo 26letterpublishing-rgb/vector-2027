@@ -35,24 +35,28 @@ let styled = false;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-// A loud, bright message ding: two bell tones a fourth apart, each with a glassy overtone and a long ring.
+// The message chime.
 export function dingSound() {
   sound.unlock?.();
   const a = sound.ctx;
   if (!a || !sound.fx) return;
   const t = a.currentTime + 0.02;
-  const bus = a.createGain(); bus.gain.value = 0.9; bus.connect(sound.fx);
-  const bell = (freq, at, vol) => {
-    for (const [mult, v, len] of [[1, vol, 1.4], [2.76, vol * 0.35, 0.5], [5.4, vol * 0.12, 0.25]]) {
+  // Jason (2026-12-08): "a bit more like Facebooks sound. Just close not the same." A soft, bubbly rising "bloop-bloop":
+  // two short rounded pops a fifth apart, each dipping into its pitch from above like a water drop, with a warm
+  // marimba-like overtone and a quick fade. Loud, but round rather than ringing.
+  const bus = a.createGain(); bus.gain.value = 1; bus.connect(sound.fx);
+  const pop = (freq, at, vol) => {
+    for (const [mult, v, len, type] of [[1, vol, 0.32, "sine"], [2, vol * 0.22, 0.14, "triangle"], [4.01, vol * 0.06, 0.06, "sine"]]) {
       const o = a.createOscillator(), g = a.createGain();
-      o.type = "sine"; o.frequency.value = freq * mult;
-      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(v, at + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+      o.type = type;
+      o.frequency.setValueAtTime(freq * mult * 1.18, at); o.frequency.exponentialRampToValueAtTime(freq * mult, at + 0.035);
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(v, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
       o.connect(g).connect(bus); o.start(at); o.stop(at + len + 0.05);
     }
   };
-  bell(1318.5, t, 0.5);        // E6
-  bell(1760, t + 0.13, 0.55);  // A6
-  setTimeout(() => bus.disconnect(), 2000);
+  pop(740, t, 0.7);           // F#5
+  pop(1109, t + 0.1, 0.75);   // C#6
+  setTimeout(() => bus.disconnect(), 1200);
 }
 
 let showing = false;
