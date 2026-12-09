@@ -393,11 +393,11 @@ function landHit(ev, kind, critical = false) {
 const meleeHit = (ev, extra) => { playAttackFx({ type: "swing", ...ev, ...extra }); setTimeout(() => landHit(ev, "punch"), 120); };
 const gunHit = (ev, extra, delay = 230) => { playAttackFx({ type: "shot", ...ev, ...extra }); setTimeout(() => landHit(ev, "gun"), delay); };
 // A rocket (or a thrown grenade): launch, its flight, the boom where it lands.
-function rocketAt(ev, { seconds = 0.6, zigzag = false, reach = 3, flash = false, thrown = false, count = 1 } = {}) {
+function rocketAt(ev, { seconds = 0.6, zigzag = false, reach = 3, flash = false, thrown = false, count = 1, grenade = null } = {}) {
   playAttackFx({ type: thrown ? "throw" : "rocket-fire", ...ev });
   for (let i = 0; i < count; i += 1) {
     const s = seconds + i * 0.15;
-    playAttackFx({ type: "rocket-flight", ...ev, seconds: s, zigzag });
+    playAttackFx({ type: "rocket-flight", ...ev, seconds: s, zigzag, grenade: thrown ? grenade || "frag-grenade" : undefined });
     setTimeout(() => playAttackFx({ type: "explosion", at: { ...ev.to }, reach, flash }), flightMs(s));
   }
 }
@@ -417,7 +417,7 @@ const MORE_FX = {
   rocket: ["🚀 Rocket", (ev) => rocketAt(ev, { weapon: "rocket-launcher" })],
   "mech-rockets": ["Mech Rockets", (ev) => rocketAt(ev, { zigzag: true, count: 3, reach: 2 })],
   grenade: ["💣 Grenade", (ev) => rocketAt(ev, { thrown: true, reach: 2 })],
-  flashbang: ["Flashbang", (ev) => rocketAt(ev, { thrown: true, reach: 2, flash: true })],
+  flashbang: ["Flashbang", (ev) => rocketAt(ev, { thrown: true, reach: 2, flash: true, grenade: "flashbang" })],
   crit: ["💥 Critical burst", (ev, a, t) => {
     landHit(ev, "punch", true);
     map.burst(t.pos);

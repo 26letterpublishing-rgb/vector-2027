@@ -1225,6 +1225,35 @@ export class HexMap {
   // Rocket: a projectile with a smoke trail flies from the launcher to where
   // it lands, over `ms` milliseconds (its flight time).
   // zigzag (Triple Rockets, Jason): small rockets that weave side to side.
+  // A thrown grenade (Jason, 2026-12-08: the throw looked like a missile): the grenade's own picture, tumbling along
+  // an arc, with no smoke trail.
+  lob(fromGround, toGround, ms = 400, grenadeId = "frag-grenade") {
+    const a = this.lifted(fromGround), b = this.lifted(toGround);
+    const R = this.board.radius;
+    const size = R * 0.8;
+    const arc = Math.min(R * 2.6, Math.hypot(b.x - a.x, b.y - a.y) * 0.35 + R * 0.6); // how high it goes
+    const art = catalogItem(grenadeId) ? grenadeId : "frag-grenade";
+    const g = el("g", { class: "fx-lob" });
+    const img = el("image", { x: (-size / 2).toFixed(1), y: (-size / 2).toFixed(1), width: size.toFixed(1), height: size.toFixed(1), preserveAspectRatio: "xMidYMid meet" });
+    groundPicture(art, catalogItem(art)?.colors?.[0], img);
+    const shadow = el("ellipse", { class: "fx-lob-shadow", rx: (size * 0.32).toFixed(1), ry: (size * 0.12).toFixed(1) });
+    g.append(img);
+    this.fxLayer.append(shadow, g);
+    const start = performance.now();
+    const spin = (Math.random() < 0.5 ? -1 : 1) * (540 + Math.random() * 360); // degrees over the flight
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / Math.max(60, ms));
+      const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
+      const up = Math.sin(t * Math.PI) * arc;
+      shadow.setAttribute("cx", x.toFixed(1));
+      shadow.setAttribute("cy", y.toFixed(1));
+      shadow.setAttribute("opacity", (0.25 + 0.25 * (1 - Math.sin(t * Math.PI))).toFixed(2));
+      g.setAttribute("transform", `translate(${x.toFixed(1)} ${(y - up).toFixed(1)}) rotate(${(spin * t).toFixed(1)})`);
+      if (t < 1) requestAnimationFrame(step); else { g.remove(); shadow.remove(); }
+    };
+    requestAnimationFrame(step);
+  }
+
   rocket(fromGround, toGround, ms = 400, { zigzag = false } = {}) {
     const a = this.lifted(fromGround), b = this.lifted(toGround);
     const baseAngle = Math.atan2(b.y - a.y, b.x - a.x);

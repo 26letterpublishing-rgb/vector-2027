@@ -6244,3 +6244,10 @@ Jason: "When the GM cannot be connected to, the players should still be able to 
 - The Black Market, checks, Milestones, messages and everything else still need the GM's computer*.
 - The caution line shows on the player's screen while the GM's room can't be reached or a change is still waiting, and only after the GM's room has been reached once (no flash while connecting)*.
 - Files: `net/held.js`; `LobbyGuest.sendHeld` / `LobbyHost.fromPlayer` in `net/lobby.js`; the fight page (`main.js`) confirms Cart Mart and equipment changes during a fight.
+
+## Thrown grenades arc; grenade playtest (2026-12-08)
+
+Jason: the Marked grenade demo "shoots a missile" and "I still haven't seen how the grenades function in the app. Can you set up a playtest room so I can look it over?"
+- A thrown grenade (in real fights, the Sticky Bomb, and the Animations tab) now flies as that grenade's own picture, tumbling along an arc with a shadow under it*. Before, every throw used the rocket's flight. Rockets are unchanged. (The thrown spear still uses the rocket flight; not changed here.)
+- Grenade playtest: `duel.html?playtest=grenades` is Explore Features with two of every grenade already delivered to each PC (John Doe and Jane Doe)*. Nothing reaches a real game.
+- (The grenade-drawing lines in main.js and app.css landed in commit e3354ff with the offline failsafe.)
