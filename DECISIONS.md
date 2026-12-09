@@ -6127,3 +6127,19 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
   the portrait's name (an older ID's number still maps to one). *The Xithx (NPCs only) use the Human ones. The drawn
   silhouettes stay in the code only for that fallback. Ghost Eyes characters get the "-ghost" version.
 - All Race pictures in: Male and Other versions for every Race (the plain file is the Female one).
+
+## NPC gear and Threshold (2026-12-08)
+- Jason: "When the GM creates an NPC they need to be able to set the characters Threshold and give them a weapon."
+  Then: "1- exact number 2- One weapon per NPC, but allow GMs to equip them with Armor/clothing as well. 3- Let's have it
+  so that after an NPC is created, the GM can give the NPCs gear and adjust their threshold. If that character is in the
+  middle of combat, it's updated (no additional option in the combat menu, only the GMs NPC tab.)"
+- Preview public/npcgear-preview.html; Jason dropped the words "exactly" and "one per NPC" from it, then approved it
+  ("Approved, add it"). Code: engine/npcgear.js (applyNpcGear), the NPC editor in gmtools.js, the fight's update in main.js.
+- HP Threshold: empty = auto from Health as before; a number is the Threshold. *Race rules don't change a typed number
+  (no Nordic ×2), *a Grey's Core is still half of it, *Stims (Patchwork +6, Lazarus Fusion −1) still add.
+- Weapon: any Cart Mart weapon or Black Market weapon (not the mine), arriving loaded in its holster. *Guns come with
+  2 spare magazines.
+- Armor and clothing: one Cart Mart wearable per slot (Head, Chest, Arms, Legs).
+- In a fight: saving in the NPCs tab updates every copy of that NPC. *Damage taken stays; *pieces that didn't change keep
+  their damage, new ones arrive whole; *a held old weapon is replaced in the hand by the new one; *nothing goes in the
+  fight log. *Quick NPCs made in a fight can be edited here once saved to the library.

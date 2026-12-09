@@ -7,6 +7,7 @@ import { makeDuelFighter, exertionMax } from "./rules.js";
 import { darkTint, RACES } from "./creation.js";
 import { playerNetworkView } from "./network.js";
 import { clampArena } from "./hexgrid.js";
+import { applyNpcGear, npcGearError } from "./npcgear.js";
 
 const KEY = "vector.npcs";
 
@@ -35,7 +36,7 @@ export function validateNpc(t) {
   if (!/^#[0-9a-fA-F]{6}$/.test(t.color || "")) return "Pick an ATB color.";
   if (t.race && !RACES.includes(t.race)) return "Unknown Race.";
   if (t.poise != null && !(t.poise >= 0 && t.poise <= 10)) return "Poise is 0 to 10.";
-  return null;
+  return npcGearError(t); // Threshold, weapon, armor and clothing (npcgear.js)
 }
 
 // A full fighter (same shape the combat engine uses) from a template.
@@ -50,6 +51,7 @@ export function buildNpc(template, id, name = template.name) {
   c.exertion.max = exertionMax(c);
   c.exertion.current = c.exertion.max;
   c.hp = { stability: CONFIG.stabilityMarks, core: CONFIG.coreMarks };
+  applyNpcGear(c, template); // the GM's Threshold, weapon, armor and clothing
   return c;
 }
 

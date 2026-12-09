@@ -303,6 +303,27 @@ body.reduced .menu-backdrop, body.reduced .cover { animation: none; }
 .npc-card small { display: block; color: var(--muted); font-size: 11px; }
 .npc-preview { font-size: 12px; color: var(--muted); padding: 8px 10px; border-radius: 10px; background: #0b1610; border: 1px solid var(--border); }
 .npc-preview b { color: var(--text); }
+/* NPC gear and Threshold (gmtools.js npcGearHTML; approved preview npcgear-preview.html) */
+.npc-gear { display: flex; flex-direction: column; gap: 8px; }
+.npc-thr { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.npc-thr input { width: 110px; font-size: 18px; text-align: center; background: #050a07; border: 1px solid var(--border); border-radius: 10px; color: var(--text); padding: 8px; }
+.npc-thr-auto { color: var(--muted); font-size: 13px; } .npc-thr-auto b { color: var(--text); }
+.npc-wsel { display: flex; gap: 12px; align-items: center; padding: 8px 10px; border: 1px solid #2c6a3d; border-radius: 12px; background: #0b140f; }
+.npc-wsel .grow, .npc-slot .grow { flex: 1; min-width: 0; } .npc-wsel small { display: block; color: var(--muted); font-size: 12px; }
+.npc-pic { width: 64px; height: 48px; display: grid; place-items: center; flex: none; } .npc-pic .cm-art { width: 64px; max-height: 48px; }
+.npc-bm-art { width: 40px; height: 40px; image-rendering: pixelated; } .npc-none { font-size: 26px; line-height: 46px; color: #4b5d52; }
+.npc-wtabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.npc-wtabs button { background: #0b120e; border: 1px solid var(--border); color: var(--text); border-radius: 999px; padding: 5px 12px; cursor: pointer; font: inherit; font-size: 12px; }
+.npc-wtabs button.on { border-color: var(--green); background: #12221a; }
+.npc-wgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; max-height: 300px; overflow: auto; padding: 2px; }
+.npc-wtile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px; border: 1px solid #1c2a22; border-radius: 10px; background: #0b120e; color: var(--text); cursor: pointer; font: inherit; font-size: 11.5px; text-align: center; min-height: 92px; }
+.npc-wtile:hover { border-color: #2c6a3d; } .npc-wtile.on { border-color: var(--green); box-shadow: 0 0 0 1px var(--green) inset; }
+.npc-wtile .cm-art { width: 70px; max-height: 46px; }
+.npc-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 8px; }
+.npc-slot { display: flex; gap: 10px; align-items: center; padding: 6px 8px; border: 1px solid #1c2a22; border-radius: 10px; background: #0b120e; }
+.npc-slot .npc-pic { width: 46px; height: 40px; } .npc-slot .npc-pic .cm-art { width: 46px; max-height: 40px; }
+.npc-slot .grow { display: flex; flex-direction: column; gap: 3px; } .npc-slot label { color: var(--muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.npc-slot select { background: #050a07; border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 5px 6px; font: inherit; font-size: 13px; } .npc-slot small { color: var(--muted); font-size: 11.5px; }
 
 /* Prompt & Give */
 .tool-card { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: rgba(8, 16, 12, .85); }

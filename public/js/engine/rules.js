@@ -52,6 +52,8 @@ export function hpThreshold(character) {
   const hth = character.attributes.HTH;
   const mod = (character.thresholdMod || 0) + (character.stimThreshold || 0) + platingThreshold(character);
   const race = character.race === "Nordic Flaxen" ? 2 : 1;
+  // The GM set this NPC's Threshold (engine/npcgear.js): exactly that, Race rules don't change it; Stims still add*.
+  if (Number.isInteger(character.fixedThreshold)) return Math.max(1, character.fixedThreshold + mod);
   if (!hth || !hth.visible) return mod || race > 1 ? Math.max(1, 1 + mod) * race : null;
   return Math.max(1, ratingForDice(hth.dice) * largestDie(hth.dice) + mod) * race;
 }

@@ -4,6 +4,9 @@
 // their buttons. Everything the GM does goes through ui.host (LobbyHost).
 import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
 import { loadNpcs, saveNpcs, validateNpc, buildNpc } from "./engine/npcs.js";
+import { NPC_CM_WEAPONS, NPC_BM_WEAPONS, NPC_WEAR_ORDER, NPC_THRESHOLD_MAX, npcWearChoices, npcWeaponListing } from "./engine/npcgear.js";
+import { SLOT_NAMES } from "./engine/armor.js";
+import { itemArt } from "./ui/itemart.js";
 import { decisionFillSeconds, actionTiming, hpThreshold, exertionMax } from "./engine/rules.js";
 import { GIFT_KINDS } from "./net/lobby.js";
 import { BM_RULES, BM_OUTCOMES, maxTellMinutes } from "./engine/blackmarket.js";
@@ -319,10 +322,45 @@ function npcsHTML(ui) {
   </div>`;
 }
 
+// NPC gear and Threshold (Jason, 2026-12-08; engine/npcgear.js, approved preview npcgear-preview.html).
+let npcWeaponTab = "cm";
+const npcWeaponPic = (w) => (!w ? `<span class="npc-none">∅</span>` : w.bm ? `<img class="npc-bm-art" src="${bmArtURL(w.name)}" alt="">` : itemArt(w));
+const npcArmorText = (c) => (c?.armor?.length ? `${c.armor.length} armor point${c.armor.length > 1 ? "s" : ""}, Threshold ${c.armor.map((p) => p.threshold).join(", ")}` : "Clothing, no armor");
+function npcAutoThreshold(t) { return hpThreshold(buildNpc({ ...t, threshold: null }, "preview")); }
+function npcGearHTML(t) {
+  const auto = npcAutoThreshold(t);
+  const w = npcWeaponListing(t.weapon);
+  const list = npcWeaponTab === "bm" ? NPC_BM_WEAPONS.map((i) => ({ ...i, bm: true })) : NPC_CM_WEAPONS;
+  const tiles = [`<button type="button" class="npc-wtile ${!t.weapon ? "on" : ""}" data-npc-weapon=""><span class="npc-none">∅</span>No weapon</button>`]
+    .concat(list.map((x) => `<button type="button" class="npc-wtile ${t.weapon?.id === x.id ? "on" : ""}" data-npc-weapon="${x.id}" data-from="${x.bm ? "bm" : "cm"}" title="${escapeHtml(x.name)}">${npcWeaponPic(x)}${escapeHtml(x.name)}</button>`)).join("");
+  const slots = NPC_WEAR_ORDER.map((s) => {
+    const choices = npcWearChoices(s);
+    const pick = choices.find((c) => c.id === t.wear?.[s]);
+    return `<div class="npc-slot"><div class="npc-pic">${pick ? itemArt(pick) : ""}</div><div class="grow">
+      <label for="npc-slot-${s}">${SLOT_NAMES[s]}</label>
+      <select id="npc-slot-${s}" data-npc-wear="${s}"><option value="">Nothing</option>${choices.map((c) => `<option value="${c.id}" ${t.wear?.[s] === c.id ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}</select>
+      <small>${pick ? npcArmorText(pick) : "&nbsp;"}</small></div></div>`;
+  }).join("");
+  return `<div class="npc-gear">
+    <div class="field-label">HP Threshold</div>
+    <div class="npc-thr">
+      <input type="number" min="1" max="${NPC_THRESHOLD_MAX}" step="1" inputmode="numeric" data-npc-thr value="${t.threshold ?? ""}" placeholder="${auto ?? ""}" aria-label="HP Threshold">
+      <span class="npc-thr-auto">${t.threshold == null ? `Auto: <b>${auto ?? "—"}</b> from Health. Type a number to set it.` : `Auto would be ${auto ?? "—"}.`}</span>
+      ${t.threshold != null ? `<button class="mini-btn" type="button" data-npc-thr-auto>Back to auto</button>` : ""}
+    </div>
+    <div class="field-label">Weapon</div>
+    <div class="npc-wsel"><div class="npc-pic">${npcWeaponPic(w)}</div><div class="grow"><b>${w ? escapeHtml(w.name) : "No weapon"}</b><small>${!w ? "Fights unarmed (Punch, Kick…)" : w.bm ? `Black Market · ${escapeHtml(w.text || "")}` : escapeHtml(w.tag || "")}</small></div></div>
+    <div class="npc-wtabs"><button type="button" data-npc-wtab="cm" class="${npcWeaponTab === "cm" ? "on" : ""}">Cart Mart (${NPC_CM_WEAPONS.length})</button><button type="button" data-npc-wtab="bm" class="${npcWeaponTab === "bm" ? "on" : ""}">Black Market (${NPC_BM_WEAPONS.length})</button></div>
+    <div class="npc-wgrid">${tiles}</div>
+    <div class="field-label">Armor and clothing</div>
+    <div class="npc-slots">${slots}</div>
+  </div>`;
+}
+
 function npcSummary(t) {
   const c = buildNpc(t, "preview");
   const punch = actionTiming(c, "punch");
-  return `Decides in ${decisionFillSeconds(c).toFixed(1)} s · Punch ${(punch.preparation.seconds + punch.execution.seconds + punch.recovery.seconds).toFixed(1)} s · HP Threshold ${hpThreshold(c) ?? "—"} · Exertion ${exertionMax(c)}`;
+  return `Decides in ${decisionFillSeconds(c).toFixed(1)} s · Punch ${(punch.preparation.seconds + punch.execution.seconds + punch.recovery.seconds).toFixed(1)} s · HP Threshold ${hpThreshold(c) ?? "—"} · Exertion ${exertionMax(c)}${npcWeaponListing(t.weapon) ? ` · ${npcWeaponListing(t.weapon).name}` : ""}`;
 }
 
 function npcEditorHTML(t) {
@@ -345,6 +383,7 @@ function npcEditorHTML(t) {
       <label class="swatch custom ${ATB_SWATCHES.includes(t.color) ? "" : "on"}" style="--c:${escapeHtml(t.color)}"><input type="color" data-npc-field="color" value="${escapeHtml(t.color)}" aria-label="Any color"><span>+</span></label></div>
     <div class="field-label">Icon</div>
     <div class="icon-grid">${SPRITES.map((s) => `<button type="button" class="icon-pick ${t.sprite === s ? "on" : ""}" data-npc-sprite="${s}" title="${s.replaceAll("-", " ")}" style="--c:${escapeHtml(t.color)}">${spriteHTML(s, 48)}</button>`).join("")}</div>
+    ${npcGearHTML(t)}
     ${error ? `<div class="menu-msg">${escapeHtml(error)}</div>` : ""}
     <div class="wizard-nav"><button class="menu-btn" type="button" data-npc-cancel>Cancel</button><button class="menu-btn primary" type="button" data-npc-save ${error ? "disabled" : ""}>Save NPC</button></div>
   </div>`;
@@ -738,7 +777,7 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
     g.edit = { id: `npc${Date.now().toString(36)}`, name: "", sprite: "Laborer", color: "#f43f5e", rating: 2, skill: 1, isNew: true };
     render();
   });
-  root.querySelectorAll("[data-npc-edit]").forEach((b) => b.addEventListener("click", () => { g.edit = { ...findNpc(b.dataset.npcEdit) }; render(); }));
+  root.querySelectorAll("[data-npc-edit]").forEach((b) => b.addEventListener("click", () => { const t = findNpc(b.dataset.npcEdit); g.edit = JSON.parse(JSON.stringify(t)); npcWeaponTab = t.weapon?.from === "bm" ? "bm" : "cm"; render(); }));
   root.querySelectorAll("[data-npc-copy]").forEach((b) => b.addEventListener("click", () => {
     const t = findNpc(b.dataset.npcCopy);
     g.npcs.push({ ...t, id: `npc${Date.now().toString(36)}`, name: `${t.name} (copy)` });
@@ -767,6 +806,33 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
     });
     root.querySelectorAll("[data-npc-color]").forEach((b) => b.addEventListener("click", () => { e.color = b.dataset.npcColor; keepScroll(); }));
     root.querySelectorAll("[data-npc-sprite]").forEach((b) => b.addEventListener("click", () => { e.sprite = b.dataset.npcSprite; keepScroll(); }));
+    // Gear and Threshold (engine/npcgear.js).
+    const thr = root.querySelector("[data-npc-thr]");
+    // Typing updates the template without redrawing (a redraw would swallow a click on Save).
+    thr?.addEventListener("input", () => {
+      const v = thr.value.trim();
+      e.threshold = v === "" ? null : Number(v);
+      const auto = root.querySelector(".npc-thr-auto"), a = thr.placeholder || "—";
+      if (auto) auto.innerHTML = e.threshold == null ? `Auto: <b>${a}</b> from Health. Type a number to set it.` : `Auto would be ${a}.`;
+      const error = validateNpc(e), save = root.querySelector("[data-npc-save]");
+      if (save) save.disabled = Boolean(error);
+      let msg = root.querySelector(".npc-editor > .menu-msg");
+      if (error && !msg) { msg = document.createElement("div"); msg.className = "menu-msg"; root.querySelector(".npc-editor > .wizard-nav")?.before(msg); }
+      if (msg) { if (error) msg.textContent = error; else msg.remove(); }
+    });
+    root.querySelector("[data-npc-thr-auto]")?.addEventListener("click", () => { e.threshold = null; keepScroll(); });
+    root.querySelectorAll("[data-npc-wtab]").forEach((b) => b.addEventListener("click", () => { npcWeaponTab = b.dataset.npcWtab; keepScroll(); }));
+    root.querySelectorAll("[data-npc-weapon]").forEach((b) => b.addEventListener("click", () => {
+      e.weapon = b.dataset.npcWeapon ? { from: b.dataset.from, id: b.dataset.npcWeapon } : null;
+      const grid = root.querySelector(".npc-wgrid"), top = grid?.scrollTop;
+      keepScroll();
+      const again = document.querySelector(".npc-wgrid"); if (again && top != null) again.scrollTop = top;
+    }));
+    root.querySelectorAll("[data-npc-wear]").forEach((sel) => sel.addEventListener("change", () => {
+      e.wear = { ...(e.wear || {}) };
+      if (sel.value) e.wear[sel.dataset.npcWear] = sel.value; else delete e.wear[sel.dataset.npcWear];
+      keepScroll();
+    }));
     root.querySelector("[data-npc-cancel]")?.addEventListener("click", () => { g.edit = null; render(); });
     root.querySelector("[data-npc-save]")?.addEventListener("click", () => {
       if (validateNpc(e)) return;

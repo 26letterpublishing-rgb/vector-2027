@@ -54,6 +54,7 @@ import { autoRollOn, setAutoRoll, rollWindowHasChoice, somethingNewButtonOn, set
 import { showRollConfirm, REROLL_COST } from "./ui/rollconfirm.js";
 import { playRollReveal, revealOn } from "./ui/rollreveal.js";
 import { startingHexes, loadNpcs, saveNpcs, buildNpc, buildEncounter } from "./engine/npcs.js";
+import { applyNpcGear } from "./engine/npcgear.js";
 import { newQuickCard, mountQuickCard } from "./ui/quicknpc.js";
 import { openModal } from "./ui/playerui.js";
 import { answerAsGm } from "./net/gmpresence.js";
@@ -2815,6 +2816,30 @@ if (ENCOUNTER) {
   $("exitLink").textContent = "↩ Lobby";
   $("exitLink").href = `./?join=${roomCode}`;
 }
+
+// NPC gear and Threshold (Jason, 2026-12-08: "If that character is in the middle of combat, it's updated (no additional
+// option in the combat menu, only the GMs NPC tab.)"). Saving an NPC in the NPCs tab (the GM Menu frame here, or another
+// tab) writes the library; every copy of that NPC in this fight takes the new gear and Threshold. Damage stays*. If they
+// held the old weapon, they hold the new one when their hands allow*. Quietly: nothing in the fight log*.
+if (ENCOUNTER) addEventListener("storage", (e) => {
+  if (e.key !== "vector.npcs" || guest) return;
+  let list;
+  try { list = JSON.parse(e.newValue || "[]"); } catch { return; }
+  if (!Array.isArray(list)) return;
+  let changed = false;
+  for (const unit of combat.state.units) {
+    const t = unit.character.npcTemplate && list.find((x) => x?.id === unit.character.npcTemplate);
+    if (!t) continue;
+    const { weaponFrom, weaponTo } = applyNpcGear(unit.character, t);
+    if (weaponFrom && (unit.hands || []).includes(weaponFrom)) {
+      unit.hands = unit.hands.filter((u) => u !== weaponFrom);
+      const g = weaponTo && combat.gun(unit, weaponTo);
+      if (g && combat.freeHands(unit) >= (g.weapon.hands || 1)) unit.hands.push(weaponTo);
+    }
+    changed = true;
+  }
+  if (changed) app.sig = "";
+});
 
 typeLogo();
 startHallucinations(); // Ghost Eyes hallucinations: this player's own device only (ui/hallucinations.js)
