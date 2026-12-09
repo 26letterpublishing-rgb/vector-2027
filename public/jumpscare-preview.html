@@ -24,7 +24,7 @@
 <body>
 <header>
   <h1>VECTOR</h1>
-  <p>Ghost Eyes · new hallucination · the jumpscare. The screen goes pure black. When the player taps, the picture shows for 0.35 s, then the app is back as it was. No sound, no transitions. Nothing real changes.</p>
+  <p>Ghost Eyes · new hallucination · the jumpscare. The screen goes pure black. When the player taps, the picture shows for a split second (try 0.35 s or 0.2 s), then the app is back as it was. No sound, no transitions. Nothing real changes.</p>
 </header>
 <div class="cards">
   <div class="card">STR<b>4</b></div><div class="card">DEX<b>6</b></div><div class="card">INT<b>5</b></div>
@@ -32,18 +32,20 @@
   <div class="card">Karma<b>1,240</b></div><div class="card">Network<b>3 tasks</b></div>
 </div>
 <footer>
-  <button type="button" data-go>Black screen in 2 seconds</button>
+  <button type="button" data-go="350">0.35 s version: black screen in 2 seconds</button>
+  <button type="button" data-go="200">0.2 s version: black screen in 2 seconds</button>
 </footer>
 <script type="module">
-import { showJumpscare, jumpscareShowing } from "./js/ui/jumpscare.js";
+import { showJumpscare, jumpscareShowing, JUMPSCARE_RULES } from "./js/ui/jumpscare.js";
 let waiting = false;
-document.querySelector("[data-go]").addEventListener("click", async () => {
+document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", async () => {
   if (waiting || jumpscareShowing()) return;
+  JUMPSCARE_RULES.showMs = Number(b.dataset.go);
   waiting = true;
   await new Promise((r) => setTimeout(r, 2000));
   waiting = false;
   await showJumpscare();
-});
+}));
 </script>
 </body>
 </html>
