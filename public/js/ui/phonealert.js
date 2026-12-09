@@ -6,7 +6,7 @@
 import { sound } from "./sound.js";
 
 export const PHONE_ALERTS = [
-  { app: "LifeLease", text: "Your latest payment did not go through. Please call us at (270) 558-1710" },
+  { app: "LifeLease", text: "Your latest payment did not go through.\nPlease call us at (270) 558-1710" }, // the second sentence on its own line (Jason)
   { app: "unknown", text: "please call me asap..." },
 ];
 // *How long it stays down before sliding back up, and the slide times (ms).
@@ -28,7 +28,7 @@ const STYLE = `
 .ge-alert-icon svg{width:36px;height:36px}
 .ge-alert-app{font-weight:700;font-size:18px;letter-spacing:-.01em;align-self:end}
 .ge-alert-time{color:#6b7a8f;font-size:14px;font-weight:600;align-self:start;padding-top:2px}
-.ge-alert-text{grid-column:2/4;font-size:16px;color:#1b2b45}
+.ge-alert-text{grid-column:2/4;font-size:16px;color:#1b2b45;white-space:pre-line}
 .ge-alert-bar{grid-column:1/4;height:3px;border-radius:2px;background:#6aa9f5;margin-top:12px}`;
 let styled = false;
 
