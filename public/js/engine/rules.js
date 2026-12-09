@@ -407,9 +407,10 @@ export function strengthMultiplier(rating) {
   return 1 + 0.1 * rating * (rating - 1);
 }
 
-// The GM's own NPC multipliers (Jason, 2026-12-08: "I want the GMs to have the ability to direct modify an NPCs
-// multiplier values for melee and firearms"). When set, the number replaces the Attribute multiplier (STR for melee,
-// PER for guns) on that kind of attack*; criticals, phase and the rest still stack on top.
+// The GM's own NPC multiplier modifiers (Jason, 2026-12-08: "I want the GMs to have the ability to direct modify an
+// NPCs multiplier values for melee and firearms" ... "It would be a direct + or - modifer to their normal value").
+// The number is added to the Attribute multiplier (STR for melee, PER for guns) on that kind of attack, never below
+// ×0*; criticals, phase and the rest still stack on top.
 export const NPC_MULT_MAX = 999; // *
 export function attackFamily(pf) {
   if (!pf || pf.noMult) return null;
@@ -417,13 +418,20 @@ export function attackFamily(pf) {
   if (pf.kind === "punch" || pf.kind === "melee" || pf.kind === "tackle") return "melee";
   return null; // grenades, objects and the rest keep the Attribute*
 }
-export function npcMultFor(character, pf) {
+// The GM's + or − for this kind of attack, or null.
+export function npcMultMod(character, pf) {
   const v = character?.npcMult?.[attackFamily(pf)];
-  return Number.isFinite(v) ? v : null;
+  return Number.isFinite(v) && v !== 0 ? v : null;
 }
-// The multiplier an attack's damage Attribute gives this fighter (the GM's NPC number when it has one).
+// The multiplier an attack's damage Attribute gives this fighter, with the GM's NPC modifier added.
 export function damageAttrMult(character, attr, pf) {
-  return npcMultFor(character, pf) ?? strengthMultiplier(attributeRating(character, attr));
+  const base = strengthMultiplier(attributeRating(character, attr));
+  const mod = npcMultMod(character, pf);
+  return mod == null ? base : Math.max(0, base + mod);
+}
+// For computeDamage's attrMult: the modified multiplier, or null when the GM set none.
+export function npcMultFor(character, pf) {
+  return npcMultMod(character, pf) == null ? null : damageAttrMult(character, pf.damageAttr, pf);
 }
 
 // Safety net (Jason, 2026-11-28: players "will find a way to break this game"). It was one quadrillion; Jason

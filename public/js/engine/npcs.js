@@ -37,7 +37,7 @@ export function validateNpc(t) {
   if (t.race && !RACES.includes(t.race)) return "Unknown Race.";
   if (t.poise != null && !(t.poise >= 0 && t.poise <= 10)) return "Poise is 0 to 10.";
   for (const [k, label] of [["meleeMult", "Melee"], ["firearmsMult", "Firearms"]]) {
-    if (t[k] != null && !(Number.isFinite(t[k]) && t[k] >= 0 && t[k] <= NPC_MULT_MAX)) return `${label} multiplier is 0 to ${NPC_MULT_MAX}.`;
+    if (t[k] != null && !(Number.isFinite(t[k]) && Math.abs(t[k]) <= NPC_MULT_MAX)) return `${label} multiplier modifier is −${NPC_MULT_MAX} to +${NPC_MULT_MAX}.`;
   }
   return npcGearError(t); // Threshold, weapon, armor and clothing (npcgear.js)
 }
@@ -51,7 +51,7 @@ export function buildNpc(template, id, name = template.name) {
   c.npcTemplate = template.id;
   if (template.race) c.race = template.race; // optional; Xithx are NPC-only
   if (Number.isFinite(template.poise)) c.npcPoise = template.poise; // the GM's Poise (else 1 + Composure ÷ 2)
-  // The GM's damage multipliers (rules.js npcMultFor): replace STR's for melee and PER's for guns.
+  // The GM's damage multiplier modifiers (rules.js npcMultMod): + or − on STR's for melee and PER's for guns.
   const mult = {};
   if (Number.isFinite(template.meleeMult)) mult.melee = template.meleeMult;
   if (Number.isFinite(template.firearmsMult)) mult.firearms = template.firearmsMult;

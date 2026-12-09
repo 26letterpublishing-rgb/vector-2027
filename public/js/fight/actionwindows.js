@@ -5,7 +5,9 @@ import { SPRINT, STRIKE_RULES, clampStrike, isPlainStrike, ownsAbility, savedStr
 import { Combat, diceText, fmt, rocketFlightSeconds } from "../engine/combat.js";
 import { ACTIONS, CONFIG, DETAIN_RULES, DISARM_RULES, GRENADES, GRENADE_RULES, GUN_RULES, MECH_WEAPONS, ROCKET_RULES, TACKLE_RULES, WEAPONS } from "../engine/config.js";
 import { hexCenter, hexDistance } from "../engine/hexgrid.js";
-import { actionTiming, aimSecondsFor, attributeDice, rollingDice, attributeRating, canAim, corePenalty, damageAttrMult, npcMultFor } from "../engine/rules.js";
+import { actionTiming, aimSecondsFor, attributeDice, rollingDice, attributeRating, canAim, corePenalty, damageAttrMult, npcMultMod } from "../engine/rules.js";
+// "(GM +5)" after a damage multiplier the GM changed on this NPC.
+const gmModText = (c, pf) => { const m = npcMultMod(c, pf); return m == null ? "" : ` (GM ${m > 0 ? "+" : "−"}${fmt(Math.abs(m), 1)})`; };
 import { ammoCount } from "../engine/shop.js";
 import { bindCalled, calledRowHTML, updateCalled } from "./calledui.js"; // Called Shot
 import { weaponAmp } from "../engine/bmweapons.js"; // Black Market weapons: the Amp line
@@ -53,7 +55,7 @@ export function openAttackPrompt(unitId) {
     lines: [
       ["To-Hit", `DEX ${diceText(rollingDice(c, "DEX"))}${keep2(attributeDice(c, "DEX"))} + Melee ${c.skills.Melee} + Punch +${ACTIONS.punch.toHitAdvantage}${high ? ` + High ground +${high}` : ""}${core}`],
       ["vs Dodge", `REA ${diceText(rollingDice(T, "REA"))}${keep2(attributeDice(T, "REA"))} + Dodge ${T.skills.Dodge}`],
-      ["Damage", `STR ${diceText(rollingDice(c, "STR"))} × ${fmt(strMult, 1)}${npcMultFor(c, { kind: "punch" }) != null ? " (GM's multiplier)" : ""}`],
+      ["Damage", `STR ${diceText(rollingDice(c, "STR"))} × ${fmt(strMult, 1)}${gmModText(c, { kind: "punch" })}`],
       ["Timing", `Prep ${fmt(timing.preparation.seconds, 2)}s · Exec ${fmt(timing.execution.seconds, 2)}s · Rec ${fmt(timing.recovery.seconds, 2)}s`],
     ],
     note: `The punch lands ${fmt(timing.preparation.seconds + timing.execution.seconds, 2)}s after you commit. You'll roll To-Hit then (and can spend Exertion). The target's phase may change by then.`,
@@ -547,7 +549,7 @@ export function openFirePrompt(unitId) {
     const line = (a, b) => `<div class="line"><span>${escapeHtml(a)}</span><b>${escapeHtml(b)}</b></div>`;
     sum.innerHTML = line("To-Hit", `DEX ${diceText(rollingDice(c, "DEX"))}${pf.extraDice.length ? ` + PER ${diceText(pf.extraDice)}` : ""}${keep2([...attributeDice(c, "DEX"), ...pf.extraDice])} + Firearms ${c.skills.Firearms || 0} · ${mods} = ${pf.modifier >= 0 ? "+" : ""}${pf.modifier}`)
       + line("vs Dodge", `${T.name}: REA ${diceText(rollingDice(T, "REA"))}${keep2(attributeDice(T, "REA"))} + Dodge ${T.skills?.Dodge || 0} · ${PHASE_NAMES[phase] || phase} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}`)
-      + line("Damage", plan.called ? `${diceText(pf.damageDice)} only (Called Shot: no multipliers)` : `${diceText(pf.damageDice)} × ${fmt(damageAttrMult(c, "PER", pf), 1)} ${npcMultFor(c, pf) != null ? "(GM's multiplier)" : "PER"}`)
+      + line("Damage", plan.called ? `${diceText(pf.damageDice)} only (Called Shot: no multipliers)` : `${diceText(pf.damageDice)} × ${fmt(damageAttrMult(c, "PER", pf), 1)} PER${gmModText(c, pf)}`)
       + line("Timing", `Prep ${fmt(t.preparation.seconds, 2)}s · Exec ${fmt(t.execution.seconds, 2)}s · Rec ${fmt(t.recovery.seconds, 2)}s = ${fmt(t.total, 1)}s`)
       + bmLines(c, g, plan, line)
       + line("Magazine", `${g.mag}/${g.magazine} ${g.ammo}${plan.burst ? " · uses 3" : plan.auto ? ` · uses ${g.auto.bursts * g.auto.rounds} (${g.auto.rounds} a burst)` : ""}`)
@@ -664,7 +666,7 @@ export function openSlashPrompt(unitId) {
     const strikeBit = plan.profile.strike ? ` · ${plan.profile.strike.name || "Strike"} ${plan.profile.strike.toHit >= 0 ? "+" : ""}${plan.profile.strike.toHit}` : "";
     sum.innerHTML = line("To-Hit", `DEX ${diceText(rollingDice(c, "DEX"))}${keep2(attributeDice(c, "DEX"))} + Melee ${c.skills.Melee || 0} · ${w.name} +${w.toHit}${plan.profile.mods.HIGH ? ` · High ground +${plan.profile.mods.HIGH}` : ""}${strikeBit} = ${plan.profile.modifier >= 0 ? "+" : ""}${plan.profile.modifier}`)
       + line("vs Dodge", `${T.name}: REA ${diceText(rollingDice(T, "REA"))}${keep2(attributeDice(T, "REA"))} + Dodge ${T.skills?.Dodge || 0} · ${PHASE_NAMES[phase] || phase} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}`)
-      + line("Damage", plan.called ? `${diceText(plan.profile.damageDice)} only (Called Shot: no multipliers)` : `${diceText(plan.profile.damageDice)} × ${fmt(damageAttrMult(c, "STR", plan.profile), 1)} ${npcMultFor(c, plan.profile) != null ? "(GM's multiplier)" : "STR"}${plan.profile.strike && plan.profile.strike.damage !== 1 ? ` × ${fmt(plan.profile.strike.damage, 1)} ${plan.profile.strike.name || "strike"}` : ""} · a critical adds ×${w.critExtra}`)
+      + line("Damage", plan.called ? `${diceText(plan.profile.damageDice)} only (Called Shot: no multipliers)` : `${diceText(plan.profile.damageDice)} × ${fmt(damageAttrMult(c, "STR", plan.profile), 1)} STR${gmModText(c, plan.profile)}${plan.profile.strike && plan.profile.strike.damage !== 1 ? ` × ${fmt(plan.profile.strike.damage, 1)} ${plan.profile.strike.name || "strike"}` : ""} · a critical adds ×${w.critExtra}`)
       + line("Timing", `Prep ${fmt(t.preparation.seconds, 2)}s · Exec ${fmt(t.execution.seconds, 2)}s · Rec ${fmt(t.recovery.seconds, 2)}s = ${fmt(t.total, 1)}s`)
       + `<div class="note">The blade lands ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s after you commit. Its long Recovery (${fmt(t.recovery.seconds, 2)}s) is when hits on you count ×2.</div>`;
   };

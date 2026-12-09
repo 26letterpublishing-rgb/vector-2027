@@ -347,6 +347,8 @@ const npcArmorText = (c) => {
   return (c?.armor?.length ? `Armor ${c.armor.map(pointText).join(" ")}` : "Clothing, no armor") + move;
 };
 const fmtMult = (n) => String(Math.round(n * 10) / 10);
+// "×25 from PER" or "×25 from PER → ×30".
+const multHint = (base, mod, from) => `×${fmtMult(base)} from ${from}${Number.isFinite(mod) && mod !== 0 ? ` → <b>×${fmtMult(Math.max(0, base + mod))}</b>` : ""}`;
 function npcAutoThreshold(t) { return hpThreshold(buildNpc({ ...t, threshold: null }, "preview")); }
 function npcGearHTML(t) {
   const auto = npcAutoThreshold(t);
@@ -370,10 +372,10 @@ function npcGearHTML(t) {
       ${custom ? `<input type="text" class="npc-custom" data-npc-custom="${s}" value="${escapeHtml(text)}" placeholder="e.g. 5S 5S 3T" aria-label="${SLOT_NAMES[s]} armor points" spellcheck="false">` : ""}
       <small>${note}</small></div></div>`;
   }).join("");
-  // Damage multipliers (Jason, 2026-12-08): blank = from STR (melee) or PER (guns); a number replaces it.
+  // Damage multipliers (Jason, 2026-12-08): a + or − on the STR (melee) or PER (guns) multiplier; blank = none.
   const pc = buildNpc({ ...t, meleeMult: null, firearmsMult: null }, "preview");
   const autoMult = { meleeMult: strengthMultiplier(attributeRating(pc, "STR")), firearmsMult: strengthMultiplier(attributeRating(pc, "PER")) };
-  const multRow = (k, label, from) => `<label class="npc-mult"><span>${label}</span><span class="npc-mult-x">×</span><input type="number" min="0" max="${NPC_MULT_MAX}" step="0.1" inputmode="decimal" data-npc-mult="${k}" value="${t[k] ?? ""}" placeholder="${fmtMult(autoMult[k])}" aria-label="${label} damage multiplier"><small>${t[k] == null ? `Auto: ×${fmtMult(autoMult[k])} from ${from}` : `Set by you (auto would be ×${fmtMult(autoMult[k])} from ${from})`}</small></label>`;
+  const multRow = (k, label, from) => `<label class="npc-mult"><span>${label}</span><span class="npc-mult-x">±</span><input type="number" min="-${NPC_MULT_MAX}" max="${NPC_MULT_MAX}" step="0.1" inputmode="decimal" data-npc-mult="${k}" value="${t[k] ?? ""}" placeholder="+0" aria-label="${label} damage multiplier, plus or minus"><small>${multHint(autoMult[k], t[k], from)}</small></label>`;
   return `<div class="npc-gear">
     <div class="field-label">Damage multipliers</div>
     <div class="npc-mults">${multRow("meleeMult", "Melee", "STR")}${multRow("firearmsMult", "Firearms", "PER")}</div>

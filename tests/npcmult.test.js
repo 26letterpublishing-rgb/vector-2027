@@ -1,32 +1,40 @@
-// The GM's NPC damage multipliers (Jason, 2026-12-08).
+// The GM's NPC damage multiplier modifiers (Jason, 2026-12-08: "a direct + or - modifer to their normal value").
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildNpc, validateNpc } from "../public/js/engine/npcs.js";
-import { computeDamage, npcMultFor, damageAttrMult, attackFamily, strengthMultiplier, attributeRating } from "../public/js/engine/rules.js";
+import { computeDamage, npcMultFor, npcMultMod, damageAttrMult, attackFamily, strengthMultiplier, attributeRating } from "../public/js/engine/rules.js";
 
 const base = { id: "t", name: "Test", rating: 16, skill: 3, color: "#ff8800", sprite: "Laborer" };
+const gun = { kind: "gun", damageAttr: "PER" }, punch = { kind: "punch", damageAttr: "STR" };
 
-test("blank multipliers keep the Attribute's", () => {
+test("blank modifiers keep the Attribute's multiplier", () => {
   const c = buildNpc(base, "n1");
   assert.equal(c.npcMult, undefined);
-  assert.equal(damageAttrMult(c, "PER", { kind: "gun" }), strengthMultiplier(attributeRating(c, "PER")));
+  assert.equal(npcMultFor(c, gun), null);
+  assert.equal(damageAttrMult(c, "PER", gun), strengthMultiplier(attributeRating(c, "PER")));
 });
 
-test("the GM's numbers replace STR for melee and PER for guns only", () => {
-  const c = buildNpc({ ...base, meleeMult: 3, firearmsMult: 0.5 }, "n2");
-  assert.equal(npcMultFor(c, { kind: "punch" }), 3);
-  assert.equal(npcMultFor(c, { kind: "melee" }), 3);
-  assert.equal(npcMultFor(c, { kind: "tackle" }), 3);
-  assert.equal(npcMultFor(c, { kind: "gun" }), 0.5);
-  assert.equal(npcMultFor(c, { kind: "grenade" }), null);
-  assert.equal(npcMultFor(c, { kind: "gun", noMult: true }), null);
-  assert.equal(attackFamily({ kind: "gun" }), "firearms");
-  const d = computeDamage({ raw: 10, strRating: 16, attrMult: npcMultFor(c, { kind: "gun" }), critical: true, targetPhase: "recovery" });
-  assert.equal(d.applied, 10 * 0.5 * 2 * 2); // critical and phase still stack
+test("the GM's + or − is added to STR's for melee and PER's for guns only", () => {
+  const c = buildNpc({ ...base, meleeMult: 5, firearmsMult: -10 }, "n2");
+  const per = strengthMultiplier(attributeRating(c, "PER")), str = strengthMultiplier(attributeRating(c, "STR"));
+  assert.equal(per, 25);
+  assert.equal(npcMultFor(c, punch), str + 5);
+  assert.equal(npcMultFor(c, { kind: "melee", damageAttr: "STR" }), str + 5);
+  assert.equal(npcMultFor(c, gun), 15);
+  assert.equal(npcMultMod(c, { kind: "grenade", damageAttr: "STR" }), null);
+  assert.equal(npcMultMod(c, { ...gun, noMult: true }), null);
+  assert.equal(attackFamily(gun), "firearms");
+  const d = computeDamage({ raw: 10, strRating: 16, attrMult: npcMultFor(c, gun), critical: true, targetPhase: "recovery" });
+  assert.equal(d.applied, 10 * 15 * 2 * 2); // critical and phase still stack
 });
 
-test("multipliers are checked", () => {
-  assert.equal(validateNpc({ ...base, meleeMult: 2.5 }), null);
-  assert.match(validateNpc({ ...base, firearmsMult: -1 }), /Firearms multiplier/);
+test("a big minus stops at ×0", () => {
+  const c = buildNpc({ ...base, firearmsMult: -100 }, "n3");
+  assert.equal(npcMultFor(c, gun), 0);
+});
+
+test("modifiers are checked", () => {
+  assert.equal(validateNpc({ ...base, meleeMult: -2.5 }), null);
+  assert.match(validateNpc({ ...base, firearmsMult: -5000 }), /Firearms multiplier/);
   assert.match(validateNpc({ ...base, meleeMult: 5000 }), /Melee multiplier/);
 });

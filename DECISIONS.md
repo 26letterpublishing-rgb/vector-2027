@@ -6297,9 +6297,10 @@ Jason: "Explore Features is not going to be in the public build without some hoo
 
 ## NPC damage multipliers set by the GM (2026-12-08)
 
-Jason: "I want the GMs to have the ability to direct modify an NPCs multiplier values for melee and firearms. Add that to the Encounter Control tab when Edit is clicked for an NPC."
-- The NPC editor (NPCs tab → Edit; the only NPC Edit button) has **Damage multipliers: Melee × and Firearms ×**. Blank = auto (the STR or PER multiplier, shown as the hint). A number replaces that Attribute multiplier.
+Jason: "I want the GMs to have the ability to direct modify an NPCs multiplier values for melee and firearms. Add that to the Encounter Control tab when Edit is clicked for an NPC." Then: "It would be a direct + or - modifer to their normal value."
+- The NPC editor (NPCs tab → Edit; the only NPC Edit button) has **Damage multipliers: Melee ± and Firearms ±**. The number is added to the normal STR (melee) or PER (guns) multiplier: PER ×25 with +5 is ×30, with −10 is ×15. Blank or 0 = no change. The hint shows "×25 from PER → ×30".
 - Criticals (×2 and weapon extras), the target's phase, blast shares and the rest still multiply on top. Called Shot still uses no multipliers.
-- * Melee covers Punch, Kick/Tackle and melee weapons; Firearms covers guns and rocket launchers. Grenades and thrown objects keep the Attribute.
-- * Allowed range 0 to 999, steps of 0.1. 0 means that kind of attack deals no damage.
-- The attack windows' Damage line shows the GM's number as "(GM's multiplier)".
+- * Never below ×0 (a big minus means that kind of attack deals no damage).
+- * Melee covers Punch, Tackle and melee weapons; Firearms covers guns and rocket launchers. Grenades and thrown objects keep the plain Attribute multiplier.
+- * Allowed range −999 to +999, steps of 0.1.
+- The attack windows' Damage line shows it, e.g. "1d8 × 30.0 PER (GM +5)".
