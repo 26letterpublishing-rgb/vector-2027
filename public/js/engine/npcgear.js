@@ -6,10 +6,12 @@
 // On the template:
 //   threshold: a whole number (the HP Threshold, exactly) or null/absent (auto from Health, as before)
 //   weapon:    { from: "cm" | "bm", id } (a Cart Mart weapon or a Black Market weapon) or null
-//   wear:      { head|chest|arms|legs|feet: Cart Mart catalog id, or a Black Market id }
+//   wear:      { head|chest|arms|legs|feet: Cart Mart catalog id, a Black Market id, or "custom:<points>" }
+// Custom armor (Jason, 2026-12-08: "npcs will need an option for the gm to customize specific body part armor"): the GM
+// types the points for one body part, e.g. "99T 99T 5S" or "99Tx6" (×N repeats a point).
 // Everything the GM gives is marked npcGear, so a later change swaps only the GM's own pieces.
 import { CATALOG, catalogItem, addCatalogLine, wearItem } from "./shop.js";
-import { ARMOR_SLOTS } from "./armor.js";
+import { ARMOR_SLOTS, parseArmor } from "./armor.js";
 import { WEAPONS, AMMO } from "./config.js";
 import { BM_SHOP_ITEMS, BM_WEAPONS, BM_AMMO } from "./bmweapondefs.js";
 import { BM_WEAR } from "./blackmarket.js";
@@ -24,7 +26,27 @@ export const NPC_BM_WEAPONS = BM_SHOP_ITEMS.filter((i) => i.kind === "weapon" &&
 // Cart Mart pieces, then the Black Market's (bm: true).
 export const npcWearChoices = (slot) => (ARMOR_SLOTS.includes(slot) ? [...CATALOG.filter((c) => c.slot === slot), ...BM_WEAR.filter((i) => i.slot === slot).map((i) => ({ ...i, bm: true }))] : []);
 const wearChoice = (slot, id) => npcWearChoices(slot).find((c) => c.id === id) || null;
-const wearId = (item) => item?.catalogId || item?.blackMarket || null;
+const wearId = (item) => item?.npcCustom || item?.catalogId || item?.blackMarket || null;
+
+export const CUSTOM_PREFIX = "custom:";
+export const MAX_CUSTOM_POINTS = 20;
+export const isCustomWear = (id) => typeof id === "string" && id.startsWith(CUSTOM_PREFIX);
+// "99Tx6 5S" → the points (throws with a plain message when it can't read them).
+export function parseNpcArmor(text) {
+  // "99T x6" (a space before the ×N) reads the same as "99Tx6".
+  const joined = String(text || "").trim().replace(/(\d\s*[ST])\s*([x×*])\s*(\d)/gi, "$1$2$3");
+  const tokens = joined.split(/[\s,]+/).filter(Boolean).flatMap((tok) => {
+    const m = /^(\d+\s*[ST])\s*[x×*]\s*(\d+)$/i.exec(tok);
+    if (!m) return [tok];
+    const n = Number(m[2]);
+    if (!(n >= 1 && n <= MAX_CUSTOM_POINTS)) throw new Error(`"${tok}": repeat a point 1 to ${MAX_CUSTOM_POINTS} times.`);
+    return Array(n).fill(m[1].replace(/\s+/g, ""));
+  });
+  const points = parseArmor(tokens.join(" "));
+  if (points.length > MAX_CUSTOM_POINTS) throw new Error(`At most ${MAX_CUSTOM_POINTS} points on one body part.`);
+  if (points.some((p) => p.threshold > 999)) throw new Error("A Threshold goes up to 999.");
+  return points;
+}
 
 // The listing behind a template's weapon ({ ...listing, bm }) or null.
 export function npcWeaponListing(ref) {
@@ -38,7 +60,12 @@ const weaponKey = (ref) => (ref?.id ? `${ref.from === "bm" ? "bm" : "cm"}:${ref.
 export function npcGearError(t) {
   if (t.threshold != null && !(Number.isInteger(t.threshold) && t.threshold >= 1 && t.threshold <= NPC_THRESHOLD_MAX)) return `HP Threshold is a whole number from 1 to ${NPC_THRESHOLD_MAX}.`;
   if (t.weapon && !npcWeaponListing(t.weapon)) return "Unknown weapon.";
-  for (const [slot, id] of Object.entries(t.wear || {})) if (id && !npcWearChoices(slot).some((c) => c.id === id)) return "Unknown armor or clothing.";
+  for (const [slot, id] of Object.entries(t.wear || {})) {
+    if (isCustomWear(id)) {
+      if (!ARMOR_SLOTS.includes(slot)) return "Unknown body part.";
+      try { parseNpcArmor(id.slice(CUSTOM_PREFIX.length)); } catch (e) { return `Custom armor (${slot}): ${e.message}`; }
+    } else if (id && !npcWearChoices(slot).some((c) => c.id === id)) return "Unknown armor or clothing.";
+  }
   return null;
 }
 
@@ -71,8 +98,14 @@ export function applyNpcGear(c, t) {
     if (!cur && !want) continue;
     delete c.worn[slot];
     if (cur?.npcGear) c.items = c.items.filter((i) => i !== cur);
-    const pick = want && wearChoice(slot, want);
-    if (pick?.bm) {
+    const pick = want && !isCustomWear(want) && wearChoice(slot, want);
+    if (isCustomWear(want)) {
+      let points = [];
+      try { points = parseNpcArmor(want.slice(CUSTOM_PREFIX.length)); } catch { points = []; }
+      const item = { kind: "Item", name: "Custom armor", amount: 1, uid: npcUid(), slot, color: null, points, npcGear: true, npcCustom: want };
+      c.items.push(item);
+      wearItem(c, slot, item.uid);
+    } else if (pick?.bm) {
       const item = { kind: "Item", name: pick.name, amount: 1, blackMarket: pick.id, uid: npcUid(), slot, color: null, points: pick.armor.map((p) => ({ ...p })), npcGear: true };
       c.items.push(item);
       wearItem(c, slot, item.uid);

@@ -611,3 +611,6 @@ body.reduced .bs-all:not([open]) summary .bs-all-text { animation: none; }
 .floor-pick .floor-opts button.on { border-color: var(--green, #4ade80); color: var(--text); background: rgba(74, 222, 128, .12); }
 .floor-pick .floor-tile { width: 80px; height: 80px; flex: none; display: grid; place-items: center; }
 .floor-pick .floor-tile img, .floor-pick .floor-tile svg { width: 80px; height: 80px; image-rendering: pixelated; }
+/* NPC custom armor per body part (2026-12-08). */
+.npc-custom { width: 100%; margin-top: 4px; font-family: inherit; }
+.npc-custom-err { color: var(--magenta, #ff3fa4); }

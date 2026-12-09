@@ -6282,3 +6282,9 @@ Jason OK'd the details from 2026-12-07 ("Those rules look right"), asked for "a 
   - The Core penalty still comes off (it isn't a multiplier).
   - No Called Shot with Full Auto, bursts, Both Barrels, Fan the Hammer, Suppressing Fire, cones, rail lines, akimbo volleys or Ground Pound (one aimed hit only).
   - Abilities that trigger on a critical (Carnage, Luck Snowball and the like) still trigger, since every Called Shot hit is a critical; only the damage multipliers are gone.
+
+## Called Shot armor map, and NPC custom armor per body part (2026-12-08)
+
+Jason: "I could make an npc with arms, legs, and feet with 99Tx6 armor but their head is exposed, and the players would need to shoot the head. Question: When players choose a body part does it give a preview of what areas have what armor? if not please add. also npcs will need an option for the gm to customize specific body part armor."
+- **Armor map:** whenever the Called Shot row shows, a "Their armor" list sits under it: Chest, Arms, Legs, Feet and Head, each with its points (□ Shell / △ Shield and the Threshold; broken ones struck out), or "exposed" in magenta. Tapping a row aims there. Natural Square Armor is noted when the target has it.
+- **NPC custom armor:** each body part in the NPC editor has a "Custom armor…" choice with a box for the points, in the usual armor notation ("99T 99T 5S"), plus ×N to repeat one ("99Tx6", "99T x6"). The editor shows what it read, or the problem in magenta, and won't save until it reads. Up to 20 points a part, Thresholds up to 999*. An empty box means that part is exposed. It appears in fights as "Custom armor" and updates mid-fight like the other NPC gear.

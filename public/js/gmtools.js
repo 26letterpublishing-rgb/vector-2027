@@ -4,7 +4,7 @@
 // their buttons. Everything the GM does goes through ui.host (LobbyHost).
 import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
 import { loadNpcs, saveNpcs, validateNpc, buildNpc } from "./engine/npcs.js";
-import { NPC_CM_WEAPONS, NPC_BM_WEAPONS, NPC_WEAR_ORDER, NPC_THRESHOLD_MAX, npcWearChoices, npcWeaponListing } from "./engine/npcgear.js";
+import { NPC_CM_WEAPONS, NPC_BM_WEAPONS, NPC_WEAR_ORDER, NPC_THRESHOLD_MAX, npcWearChoices, npcWeaponListing, CUSTOM_PREFIX, isCustomWear, parseNpcArmor } from "./engine/npcgear.js";
 import { SLOT_NAMES, pointText } from "./engine/armor.js";
 import { GEAR_MOVE } from "./engine/gearmove.js";
 import { itemArt } from "./ui/itemart.js";
@@ -356,10 +356,18 @@ function npcGearHTML(t) {
   const slots = NPC_WEAR_ORDER.map((s) => {
     const choices = npcWearChoices(s);
     const pick = choices.find((c) => c.id === t.wear?.[s]);
-    return `<div class="npc-slot"><div class="npc-pic">${!pick ? "" : pick.bm ? `<img class="npc-bm-art" src="${bmArtURL(pick.name)}" alt="">` : itemArt(pick)}</div><div class="grow">
+    // Custom armor (Jason, 2026-12-08): the GM types this body part's points.
+    const custom = isCustomWear(t.wear?.[s]);
+    const text = custom ? t.wear[s].slice(CUSTOM_PREFIX.length) : "";
+    let note = "&nbsp;";
+    if (custom) {
+      try { const pts = parseNpcArmor(text); note = pts.length ? `Armor ${pts.map(pointText).join(" ")}` : "No points yet: this body part is exposed."; } catch (err) { note = `<span class="npc-custom-err">${escapeHtml(err.message)}</span>`; }
+    } else if (pick) note = npcArmorText(pick);
+    return `<div class="npc-slot"><div class="npc-pic">${custom ? `<span class="npc-none">⛨</span>` : !pick ? "" : pick.bm ? `<img class="npc-bm-art" src="${bmArtURL(pick.name)}" alt="">` : itemArt(pick)}</div><div class="grow">
       <label for="npc-slot-${s}">${SLOT_NAMES[s]}</label>
-      <select id="npc-slot-${s}" data-npc-wear="${s}"><option value="">Nothing</option>${choices.map((c) => `<option value="${c.id}" ${t.wear?.[s] === c.id ? "selected" : ""}>${escapeHtml(c.name)}${c.bm ? " (Black Market)" : ""}</option>`).join("")}</select>
-      <small>${pick ? npcArmorText(pick) : "&nbsp;"}</small></div></div>`;
+      <select id="npc-slot-${s}" data-npc-wear="${s}"><option value="">Nothing</option><option value="custom" ${custom ? "selected" : ""}>Custom armor…</option>${choices.map((c) => `<option value="${c.id}" ${t.wear?.[s] === c.id ? "selected" : ""}>${escapeHtml(c.name)}${c.bm ? " (Black Market)" : ""}</option>`).join("")}</select>
+      ${custom ? `<input type="text" class="npc-custom" data-npc-custom="${s}" value="${escapeHtml(text)}" placeholder="e.g. 99T 99T 5S or 99Tx6" aria-label="${SLOT_NAMES[s]} armor points" spellcheck="false">` : ""}
+      <small>${note}</small></div></div>`;
   }).join("");
   return `<div class="npc-gear">
     <div class="field-label">HP Threshold</div>
@@ -856,7 +864,13 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
     }));
     root.querySelectorAll("[data-npc-wear]").forEach((sel) => sel.addEventListener("change", () => {
       e.wear = { ...(e.wear || {}) };
-      if (sel.value) e.wear[sel.dataset.npcWear] = sel.value; else delete e.wear[sel.dataset.npcWear];
+      if (sel.value === "custom") e.wear[sel.dataset.npcWear] = CUSTOM_PREFIX; // then type the points
+      else if (sel.value) e.wear[sel.dataset.npcWear] = sel.value; else delete e.wear[sel.dataset.npcWear];
+      keepScroll();
+      if (sel.value === "custom") document.querySelector(`[data-npc-custom="${sel.dataset.npcWear}"]`)?.focus();
+    }));
+    root.querySelectorAll("[data-npc-custom]").forEach((inp) => inp.addEventListener("change", () => {
+      e.wear = { ...(e.wear || {}), [inp.dataset.npcCustom]: CUSTOM_PREFIX + inp.value.trim().slice(0, 200) };
       keepScroll();
     }));
     root.querySelector("[data-npc-cancel]")?.addEventListener("click", () => { g.edit = null; render(); });

@@ -72,3 +72,31 @@ test("changing gear keeps what didn't change and swaps the rest", () => {
   assert.ok(c.items.some((i) => i.uid === "own"));
   assert.equal(c.items.filter((i) => i.npcGear).length, 0);
 });
+
+// Custom armor per body part (Jason, 2026-12-08: an NPC "with arms, legs, and feet with 99Tx6 armor but their head is
+// exposed, and the players would need to shoot the head").
+import { wornArmor } from "../public/js/engine/shop.js";
+import { calledTargets, EXPOSED } from "../public/js/engine/calledshot.js";
+import { parseNpcArmor } from "../public/js/engine/npcgear.js";
+test("custom armor: 99Tx6 on arms, legs and feet, the head left exposed", () => {
+  assert.equal(parseNpcArmor("99Tx6").length, 6);
+  assert.equal(parseNpcArmor("99T x6").length, 6, "a space before x6 is fine");
+  assert.equal(parseNpcArmor("99T x 6, 5S").length, 7);
+  assert.deepEqual(parseNpcArmor("5S 99T×2").map((p) => p.threshold), [5, 99, 99]);
+  assert.throws(() => parseNpcArmor("99Q"));
+  const t = { ...base, wear: { arms: "custom:99Tx6", legs: "custom:99Tx6", feet: "custom:99Tx6" } };
+  assert.equal(validateNpc(t), null);
+  assert.ok(validateNpc({ ...base, wear: { arms: "custom:lots" } }), "unreadable points are refused");
+  const c = buildNpc(t, "a");
+  const worn = wornArmor(c);
+  for (const slot of ["arms", "legs", "feet"]) assert.deepEqual(worn[slot].map((p) => `${p.threshold}${p.shape}`), Array(6).fill("99shield"));
+  assert.equal(worn.head, undefined);
+  const spots = calledTargets(c).map((s) => s.slot);
+  assert.deepEqual(spots, ["arms", "legs", "feet", EXPOSED]);
+  // Changing the text swaps the piece; the same text leaves it alone.
+  const uid = c.worn.arms;
+  applyNpcGear(c, t);
+  assert.equal(c.worn.arms, uid);
+  applyNpcGear(c, { ...t, wear: { ...t.wear, arms: "custom:10S" } });
+  assert.deepEqual(wornArmor(c).arms.map((p) => p.threshold), [10]);
+});
