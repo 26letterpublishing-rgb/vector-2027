@@ -15,7 +15,7 @@ import { characterFile, characterFileName, readCharacterFile } from "../engine/c
 import { wornItems, catalogItem } from "../engine/shop.js";
 import { ARMOR_SLOTS, SLOT_NAMES } from "../engine/armor.js";
 import { ATTRIBUTE_COLORS } from "./attrcolors.js";
-import { silhouetteSVG } from "./networkprofile.js";
+import { portraitHTML } from "./networkprofile.js";
 import { escapeHtml } from "./history.js";
 
 const PHYSICAL = ["STR", "DEX", "HTH", "WIL"];
@@ -162,7 +162,8 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
   .lists ul { margin: 0; padding-left: 14px; } .empty { margin: 0; color: #8a8590; font-style: italic; }
   .net-card { display: grid; grid-template-columns: 1.7in 1fr; gap: .16in; }
   .sil { border: 1.5px solid #15121a; border-radius: 6px; background: #0e1a12; display: grid; place-items: center; padding: 6px; }
-  .sil svg { width: 100%; height: auto; }
+  .sil svg, .sil .portrait { width: 100%; height: auto; }
+  .sil .portrait { image-rendering: pixelated; }
   .id-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 12px; align-content: start; }
   .score { display: flex; align-items: baseline; gap: 10px; margin-top: 8px; padding-top: 6px; border-top: 1px solid #ccc; }
   .score b { font-size: 24pt; color: #15803d; } .score span { font-size: 8pt; color: #6b6670; }
@@ -281,7 +282,7 @@ export function buildPrintSheet(c, { player = "", room = "" } = {}) {
     </header>
 
     <section class="panel"><h2>Network ID</h2><div class="body net-card">
-      <div class="sil">${silhouetteSVG(silhouetteFor(c.race, p.silhouette), { color: "#5f6661", race: c.race, ghostEyes: Boolean(c.cybernetics?.["ghost-eye"]) })}</div>
+      <div class="sil">${portraitHTML(silhouetteFor(c.race, p.silhouette), { ghostEyes: Boolean(c.cybernetics?.["ghost-eye"]) })}</div>
       <div>
         <div class="id-grid">
           <div class="field"><span>Name</span><b>${escapeHtml(name)}</b></div>

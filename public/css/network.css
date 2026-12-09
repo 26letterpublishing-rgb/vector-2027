@@ -121,3 +121,8 @@ body.reduced .np-card *, body.reduced .np-card::after { animation: none !importa
 .np-bs-empty { color: #8aa396; font-style: italic; }
 .bs-edit { width: 100%; box-sizing: border-box; min-height: 260px; resize: vertical; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(74, 222, 128, .35); background: #07110c; color: #e6efe9; font: 13.5px/1.5 system-ui, sans-serif; }
 .bs-edit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+
+/* Network ID portraits (Codex, 2026-12-08): 128 px pixel art, shown crisp. */
+.np-sil .portrait, .sil-pick .portrait { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; image-rendering: pixelated; display: block; }
+.np-sil .portrait { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--np-ink) 45%, transparent)); }
+body.term .term-clearing .sil-pick .portrait { visibility: hidden; }

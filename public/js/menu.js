@@ -23,7 +23,7 @@ import { clockMs, isRunning, formatPlayTime, formatGameDate, gameDate, MONTHS } 
 import { buildEncounter, loadNpcs } from "./engine/npcs.js";
 import { PhysicalDiceRoller } from "./dice-roller.js";
 import { ID_FIELDS, silhouetteChoices, silhouetteFor, randomProfile, randomIdValue } from "./engine/network.js";
-import { networkProfileHTML, silhouetteSVG } from "./ui/networkprofile.js";
+import { networkProfileHTML, portraitHTML } from "./ui/networkprofile.js";
 import { setupHTML, bindSetup } from "./ui/setupui.js";
 import { classicSetup } from "./engine/roomsetup.js";
 import { storyPageHTML, bindStory, storyCount, storyPageError } from "./ui/backstoryui.js";
@@ -705,13 +705,13 @@ function networkIdHTML() {
   w.profile ||= randomProfile(w.race);
   if (storyMode()) storyProfile(w);
   const p = w.profile;
-  p.silhouette = silhouetteFor(w.race, p.silhouette);
   if (w.sex) p.sex = w.sex;
+  p.silhouette = silhouetteFor(w.race, p.silhouette, p.sex); // a portrait for this Race and Sex
   const locked = (key) => (key === "sex" && w.sex) || (storyMode() && FROM_STORY.has(key));
   return `<h1>Your Network ID</h1>
     <p class="fine">What the Network has on file about you. It shows on your <b>Network Profile</b>. Keep these, type your own, or tap 🎲 to re-roll one.</p>
-    <div class="field-label">Silhouette</div>
-    <div class="sil-picks">${silhouetteChoices(w.race).map((i, n) => `<button type="button" class="sil-pick ${p.silhouette === i ? "on" : ""}" data-sil="${i}" aria-label="Silhouette ${n + 1}">${silhouetteSVG(i, { race: w.race, ghostEyes: w.className === "Ghostwalker" })}</button>`).join("")}</div>
+    <div class="field-label">Picture</div>
+    <div class="sil-picks">${silhouetteChoices(w.race, p.sex).map((i, n) => `<button type="button" class="sil-pick ${p.silhouette === i ? "on" : ""}" data-sil="${i}" aria-label="Picture ${n + 1}">${portraitHTML(i, { ghostEyes: w.className === "Ghostwalker" })}</button>`).join("")}</div>
     <div class="id-grid">${ID_FIELDS.map((f) => locked(f.key)
       ? `<label class="id-${f.key}">${f.label}<span class="id-input"><input value="${escapeHtml(p[f.key] || "")}" disabled title="${f.key === "sex" ? "Chosen at the start" : "From your backstory"}"></span></label>`
       : `<label class="id-${f.key}">${f.label}<span class="id-input"><input data-id-field="${f.key}" maxlength="${f.max}" value="${escapeHtml(p[f.key] || "")}"><button type="button" class="dice-btn" data-id-roll="${f.key}" aria-label="Re-roll ${f.label}">🎲</button></span></label>`).join("")}</div>
@@ -1168,7 +1168,7 @@ function bind() {
     const y = window.scrollY; render(); window.scrollTo({ top: y });
   }));
   root.querySelectorAll("[data-sil]").forEach((b) => b.addEventListener("click", () => {
-    w.profile.silhouette = Number(b.dataset.sil);
+    w.profile.silhouette = b.dataset.sil;
     const y = window.scrollY; render(); window.scrollTo({ top: y });
   }));
 }

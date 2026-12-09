@@ -117,6 +117,12 @@ function withGhostEyes(svg, index) {
   const glow = `<defs><filter id="${id}" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="2"/></filter></defs>`;
   return svg.replace(/<\/svg>$/, `${glow}${at.map(eye).join("")}</svg>`);
 }
+// The ID picture (Jason, 2026-12-08): Codex's portrait for the key (engine/network.js PORTRAITS), its Ghost Eyes
+// version for a character with Ghost Eyes. The drawn silhouettes below stay only for an older numbered ID.
+export function portraitHTML(key, { ghostEyes = false, cls = "portrait" } = {}) {
+  if (typeof key !== "string") return silhouetteSVG(key, { ghostEyes });
+  return `<img class="${cls}" src="assets/portraits/${key}${ghostEyes ? "-ghost" : ""}.png" alt="" draggable="false">`;
+}
 export function silhouetteSVG(index = 0, opts = {}) {
   const svg = plainSilhouetteSVG(index, opts);
   return opts.ghostEyes ? withGhostEyes(svg, index % SILHOUETTE_PATHS.length) : svg;
@@ -194,7 +200,7 @@ export function networkProfileHTML(c) {
   return `<div class="np-card ${degraded ? "degraded" : ""} ${look.degrade > 0.6 ? "heavy" : ""}" style="--np-ink:${ink};--np-degrade:${look.degrade}" data-np-score="${score}">
     <div class="np-top"><span class="kicker">network profile</span><span class="np-id">ID ${idNo}</span></div>
     <div class="np-id-row">
-      <div class="np-pics"><div class="np-sil">${silhouetteSVG(silhouetteFor(c.race, p.silhouette), { color: ink, race: c.race, ghostEyes: Boolean(c.cybernetics?.["ghost-eye"]) })}</div><div class="np-thumb">${thumb}</div></div>
+      <div class="np-pics"><div class="np-sil">${portraitHTML(silhouetteFor(c.race, p.silhouette), { ghostEyes: Boolean(c.cybernetics?.["ghost-eye"]) })}</div><div class="np-thumb">${thumb}</div></div>
       <div class="np-fields"><div class="np-name" data-glitch data-name>${escapeHtml(c.name || "Unnamed")}</div>${fields}</div>
     </div>
     <div class="np-score ${look.pulse ? "pulsing" : ""} ${look.flashing ? "flashing" : ""}" style="--vs:${look.color};--pulse:${look.pulse || 1}s">Vector Score: <b data-glitch data-num>${score}%</b></div>

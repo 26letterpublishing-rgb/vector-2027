@@ -6121,3 +6121,9 @@ too many edge cases." Approved list ("I like this"; my suggested answers, Kill W
 - *Drawn in HTML to match Jason's pictures; *4.5 s down; *a tap sends it up early; *one of the two at random; *in or out
   of a fight. Jason: the second sentence on its own line; the chime "more like Facebooks sound", then "more like a water
   drop" (two rising sine plips). Approved 2026-12-08 ("Approved, add it"): hallucination #51, phone-alert.
+- Network ID portraits in (2026-12-08, Jason: "All the images are done. Please add to app"): Codex's 100 portraits
+  (50 plus a Ghost Eyes version of each) in assets/portraits/ replace the drawn silhouettes on the Network Profile, the
+  printed sheet and the creation picker. The picker shows the Race's portraits for the character's Sex; the profile keeps
+  the portrait's name (an older ID's number still maps to one). *The Xithx (NPCs only) use the Human ones. The drawn
+  silhouettes stay in the code only for that fallback. Ghost Eyes characters get the "-ghost" version.
+- All Race pictures in: Male and Other versions for every Race (the plain file is the Female one).

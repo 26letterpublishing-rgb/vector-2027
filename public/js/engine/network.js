@@ -364,21 +364,37 @@ export const ID_FIELDS = [
   { key: "birthday", label: "Birthday", max: 16 },
   { key: "ssn", label: "SS#", max: 16 },
 ];
-// Silhouettes (Jason, 2026-12-04): 10 human ones (Humans, Nordic Flaxen, and Draco Prime, who get reptile
-// eyes) and 5 of the Greys' own. One numbering: 0-9 human, 10-14 Grey.
-// Playtest (Jason, 2026-12-04): two more human ones (15, 16) so both rows of the picker are full: 12 in all.
-export const SILHOUETTES = 17;
-export const HUMAN_SILHOUETTES = 10;
-export const GREY_SILHOUETTES = [10, 11, 12, 13, 14];
-export const isGreySilhouette = (i) => GREY_SILHOUETTES.includes(i);
-export const silhouetteChoices = (race) => (race === "Grey"
-  ? GREY_SILHOUETTES.slice()
-  : [...Array.from({ length: HUMAN_SILHOUETTES }, (_, i) => i), 15, 16]);
-// The silhouette a race actually shows for a stored number (a race change after picking keeps a sensible one)
-export function silhouetteFor(race, index = 0) {
-  const n = Math.max(0, Math.floor(Number(index) || 0));
-  const list = silhouetteChoices(race);
-  return list.includes(n) ? n : list[n % list.length];
+// Network ID portraits (Jason, 2026-12-08: Codex's portraits instead of the drawn silhouettes, "at least 3 choices per
+// gender (male, female, other)"; Nordic Flaxen tall and blonde; Draco Prime the Human ones with lizard eyes). Files in
+// assets/portraits/<key>.png, with a <key>-ghost.png version for Ghost Eyes. The profile keeps the key in `silhouette`.
+const nums = (prefix, from, to) => Array.from({ length: to - from + 1 }, (_, i) => `${prefix}${String(from + i).padStart(2, "0")}`);
+export const PORTRAITS = {
+  Human: { Male: nums("human-", 1, 6), Female: nums("human-", 7, 12), Other: nums("human-other-", 1, 3) },
+  "Draco Prime": { Male: nums("draco-", 1, 6), Female: nums("draco-", 7, 12), Other: nums("draco-other-", 1, 3) },
+  "Nordic Flaxen": { Male: nums("nordic-male-", 1, 3), Female: nums("nordic-female-", 1, 3), Other: nums("nordic-other-", 1, 3) },
+  Grey: { Male: nums("grey-male-", 1, 3), Female: nums("grey-female-", 1, 3), Other: nums("grey-", 1, 5) },
+};
+export const ALL_PORTRAITS = Object.values(PORTRAITS).flatMap((bySex) => Object.values(bySex).flat());
+// Sex as typed on an older ID ("m", "female"...) → Male, Female or Other; null when blank.
+export function sexKey(sex) {
+  const t = String(sex ?? "").trim().toLowerCase();
+  if (!t) return null;
+  return t.startsWith("m") ? "Male" : t.startsWith("f") ? "Female" : "Other";
+}
+// The portraits to choose from: the Race's for that Sex (every one of the Race's with no Sex). *A Race with none of
+// its own (the Xithx, NPCs only) uses the Human ones.
+export function silhouetteChoices(race, sex = null) {
+  const bySex = PORTRAITS[race] || PORTRAITS.Human;
+  const k = sexKey(sex);
+  return k ? bySex[k].slice() : Object.values(bySex).flat();
+}
+// The portrait shown for a stored one: kept while it's one of the Race's (a Race change picks a sensible one); an
+// older ID's number (the drawn silhouettes, 0-16) becomes the portrait in that place.
+export function silhouetteFor(race, stored = 0, sex = null) {
+  const list = silhouetteChoices(race, sex);
+  if (typeof stored === "string" && silhouetteChoices(race).includes(stored)) return sex && !list.includes(stored) ? list[0] : stored;
+  const n = Math.max(0, Math.floor(Number(stored) || 0));
+  return list[n % list.length];
 }
 
 const ALIASES = ["Ghost", "Static", "Patch", "Juniper", "Low Tide", "Wrench", "Sable", "Echo", "Mosaic", "Nine", "Cinder", "Halftone", "Rook", "Velvet", "Switch", "Ledger"];
@@ -411,7 +427,7 @@ export function randomIdValue(key, race, random = Math.random) {
 }
 export function randomProfile(race, random = Math.random) {
   const profile = Object.fromEntries(ID_FIELDS.map((f) => [f.key, randomIdValue(f.key, race, random)]));
-  const sils = silhouetteChoices(race);
+  const sils = silhouetteChoices(race, profile.sex);
   profile.silhouette = sils[Math.floor(random() * sils.length)];
   profile.thumbSeed = Math.floor(random() * 1e9);
   return profile;
@@ -421,7 +437,7 @@ export function randomProfile(race, random = Math.random) {
 export function cleanProfile(profile = {}) {
   const out = {};
   for (const f of ID_FIELDS) out[f.key] = String(profile[f.key] ?? "").replace(/[<>]/g, "").trim().slice(0, f.max);
-  out.silhouette = Math.max(0, Math.min(SILHOUETTES - 1, Math.floor(Number(profile.silhouette) || 0)));
+  out.silhouette = ALL_PORTRAITS.includes(profile.silhouette) ? profile.silhouette : Math.max(0, Math.min(16, Math.floor(Number(profile.silhouette) || 0)));
   out.thumbSeed = Math.max(0, Math.floor(Number(profile.thumbSeed) || 0)) % 1e9;
   return out;
 }
