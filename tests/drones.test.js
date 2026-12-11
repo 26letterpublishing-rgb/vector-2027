@@ -1,13 +1,13 @@
 // The Drone Shepherd's Drones (Jason, 2026-12-06): engine/drones.js and its hooks in combat.js.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeDuelFighter } from "../public/js/engine/rules.js";
+import { makeDuelFighter, decisionFillSeconds } from "../public/js/engine/rules.js";
 import { Combat } from "../public/js/engine/combat.js";
 import { createBoard } from "../public/js/engine/hexgrid.js";
 import { dicePoolForRating } from "../public/js/engine/dice.js";
 import { cleanCharacter } from "../public/js/engine/charfile.js";
 import { placeOrder, deliverDue, wearItem } from "../public/js/engine/shop.js";
-import { DRONE_RULES, maxDrones, workingDrones, awardDrone, repairDrones, droneShotSeconds, droneRecord, cleanDroneChoice } from "../public/js/engine/drones.js";
+import { DRONE_RULES, maxDrones, workingDrones, awardDrone, repairDrones, droneShotSeconds, droneWaveSeconds, droneRecord, cleanDroneChoice } from "../public/js/engine/drones.js";
 
 const give = (c, ...ids) => { c.abilities = [...(c.abilities || []), ...ids.map((id) => ({ id, name: id, milestone: 1 }))]; };
 function shepherd({ int = 4, have = 3, abilities = [] } = {}) {
@@ -113,23 +113,37 @@ test("Character files keep the Drones", () => {
   assert.deepEqual(cleanCharacter({ ...JSON.parse(JSON.stringify(c)), drones: { have: 2, broken: 9 } }).drones, { have: 2, broken: 2 });
 });
 
-test("Entering a fight: no Drones up; each action brings a wave (1, then 2 more, then 3 more)", () => {
+test("Entering a fight: no Drones up; waves come on their own INT + Initiative timer (1, then 2 more, then 3 more)", () => {
   const { combat, events, jane } = fight({ have: 4, int: 4 });
   const f = combat.state.drones.jane;
+  const T = droneWaveSeconds(jane.character);
+  assert.ok(T > 0);
   assert.equal(f.setting, "observe");
   assert.equal(f.flock.length, 4);
   assert.equal(air(combat), 0);
-  untilDecides(combat, "jane");
-  assert.equal(combat.choose("jane", { id: "prone" }).ok, true);
+  const runTo = (t) => { while (combat.state.time < t - 1e-6) { const q = combat.state.pending; if (q?.type === "decision") combat.hold(q.unitId); else if (q) throw new Error(q.step); combat.advance(Math.min(0.05, t - combat.state.time)); } };
+  runTo(T - 0.1);
+  assert.equal(air(combat), 0, "not before the timer fills, whatever Jane does");
+  runTo(T + 0.01);
   assert.equal(air(combat), 1);
   assert.ok(events.some((e) => e.type === "drones-in"));
-  untilDecides(combat, "jane");
-  combat.choose("jane", { id: "stand" });
+  runTo(2 * T + 0.01);
   assert.equal(air(combat), 3);
-  untilDecides(combat, "jane");
-  combat.choose("jane", { id: "prone" });
+  runTo(3 * T + 0.01);
   assert.equal(air(combat), 4, "the whole flock (4)");
   assert.equal(jane.character.drones.have, 4);
+});
+
+test("The incoming-Drone timer: the Decision meter's formula with INT + Initiative in place of REA + Initiative", () => {
+  const c = shepherd({ int: 2 });
+  const slow = droneWaveSeconds(c);
+  c.attributes.INT = { dice: dicePoolForRating(6), visible: true };
+  assert.ok(droneWaveSeconds(c) < slow, "more INT, sooner");
+  const before = droneWaveSeconds(c);
+  c.skills = { ...(c.skills || {}), Initiative: 3 };
+  assert.ok(droneWaveSeconds(c) < before, "Initiative helps too");
+  const sameREA = { ...c, attributes: { ...c.attributes, REA: c.attributes.INT } };
+  assert.ok(Math.abs(decisionFillSeconds(sameREA) - droneWaveSeconds(c)) < 1e-9, "same numbers as a Decision meter with REA = INT");
 });
 
 test("Only working Drones fly, up to the INT limit", () => {
@@ -266,9 +280,10 @@ test("Kamikaze Drone: once per fight, a hex up to 10 away, 6d10 × INT, half 1 h
   const { combat, jane } = fight({ abilities: ["ds:kamikaze-drone"], enemyHex: { col: 6, row: 2 } });
   untilDecides(combat, "jane");
   const k = combat.availableActions("jane").find((a) => a.id === "ds-kamikaze");
-  assert.equal(k.enabled, false, "needs a Drone in the air");
+  assert.equal(k.enabled, air(combat) > 0, "needs a Drone in the air");
   combat.choose("jane", { id: "prone" });
   untilDecides(combat, "jane");
+  while (!air(combat)) { combat.hold("jane"); combat.advance(0.05); untilDecides(combat, "jane"); }
   assert.equal(combat.choose("jane", { id: "ds-kamikaze", targetHex: { col: 13, row: 2 } }).ok, false, "12 away: too far");
   assert.equal(combat.choose("jane", { id: "ds-kamikaze", targetHex: { col: 6, row: 2 } }).ok, true);
   runUntil(combat, () => combat.state.pending?.type === "resolution");

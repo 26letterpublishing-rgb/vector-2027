@@ -7,7 +7,7 @@
 //   broken: destroyed in fights; a rest repairs them all.
 //   Most at once = INT Rating (Flock+: INT × 1.25 rounded down, at least +1).
 // In a fight (combat.state.drones, synced to phones with the rest of the state):
-//   drones[shepherdUnitId] = { setting, wave, flock: [{ n, status, shield, nextShot }], used, hunter }
+//   drones[shepherdUnitId] = { setting, wave, nextWaveAt, flock: [{ n, status, shield, nextShot }], used, hunter }
 //   status: "waiting" (not flown in yet) | "air" | "down" (destroyed) | "gone" (Kamikaze).
 //
 // Combat.prototype gets `droneMethods` (combat.js, at the bottom); combat.js calls them from
@@ -101,6 +101,14 @@ export function repairDrones(c) {
   return n;
 }
 // One Drone shot's timer: 20 s, −1 s per level of Mechanics and of Technology, 2 s at the least.
+// The incoming-Drone timer (Jason, 2026-12-11: "INT + Initiative based and use its own timer, rather than occur
+// when the pcs turn comes up"): the Decision meter's formula with INT in place of REA. Each time it fills, the next
+// wave flies in (1, then 2 more, then 3 more...) until every Drone is up. Reflex Wiring doesn't speed it up.
+export function droneWaveSeconds(c) {
+  const { scale, offset, power, minimumSeconds = 0 } = CONFIG.decisionFill;
+  const x = attributeRating(c, "INT") + skillLevel(c, "Initiative");
+  return Math.max(minimumSeconds, scale * Math.pow(Math.max(0.01, x + offset), -power));
+}
 export function droneShotSeconds(c) {
   const off = DRONE_RULES.shotSkills.reduce((s, k) => s + skillLevel(c, k), 0);
   return Math.max(DRONE_RULES.minShotSeconds, DRONE_RULES.shotSeconds - off);
@@ -155,7 +163,7 @@ export const droneMethods = {
     let f = s.drones[unit.id];
     if (!f && isShepherd(unit.character) && s.status === "running") {
       const n = workingDrones(unit.character);
-      f = s.drones[unit.id] = { setting: "observe", wave: 0, flock: Array.from({ length: n }, (_, i) => ({ n: i, status: "waiting", shield: true, nextShot: null })), used: {}, hunter: null };
+      f = s.drones[unit.id] = { setting: "observe", wave: 0, nextWaveAt: s.time + droneWaveSeconds(unit.character), flock: Array.from({ length: n }, (_, i) => ({ n: i, status: "waiting", shield: true, nextShot: null })), used: {}, hunter: null };
     }
     return f || null;
   },
@@ -194,7 +202,7 @@ export const droneMethods = {
     s.dronesStart = {};
   },
 
-  // Each time the Shepherd starts an action (hook at the end of choose): the next wave flies in, 1, then 2 more, then 3 more…
+  // Each time the incoming-Drone timer fills (tickDrones): the next wave flies in, 1, then 2 more, then 3 more…
   droneWave(unit) {
     const f = this.flockOf(unit);
     if (!f || unit.defeated) return;
@@ -241,6 +249,7 @@ export const droneMethods = {
   nextDroneDelay() {
     let best = Infinity;
     for (const { owner, f } of this.activeFlocks()) {
+      if (f.nextWaveAt != null && f.flock.some((d) => d.status === "waiting")) best = Math.min(best, Math.max(0, f.nextWaveAt - this.state.time));
       if (f.setting !== "offense") continue;
       for (const d of f.flock) if (d.status === "air" && d.nextShot != null) best = Math.min(best, Math.max(0, d.nextShot - this.state.time));
     }
@@ -248,6 +257,14 @@ export const droneMethods = {
   },
   tickDrones() {
     if (this.state.status !== "running") return;
+    // Incoming Drones: their own timer, not the Shepherd's turns.
+    for (const { owner, f } of this.activeFlocks()) {
+      f.nextWaveAt ??= this.state.time + droneWaveSeconds(owner.character);
+      for (let guard = 0; guard < 20 && f.nextWaveAt <= this.state.time + EPS && f.flock.some((d) => d.status === "waiting"); guard += 1) {
+        this.droneWave(owner);
+        f.nextWaveAt += droneWaveSeconds(owner.character);
+      }
+    }
     for (const { owner, f } of this.activeFlocks()) {
       if (f.setting !== "offense") continue;
       const timer = droneShotSeconds(owner.character);

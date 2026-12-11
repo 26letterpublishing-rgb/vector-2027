@@ -6373,3 +6373,11 @@ encounter from a save file."
   the GM ticked; its rules and floor are picked for the GM, who can still change them. More NPCs can be added on
   top. The PCs and added NPCs keep their usual spots; one whose spot is taken (a saved NPC, any hex of a car or
   other object, a Mech) moves to the nearest free hex.
+
+## 2026-12-11 — Incoming Drones run on their own timer
+Jason: "Drone Shepherd incoming drone timing should be INT + Initiative based and use its own timer, rather than
+occur when the pcs turn comes up." Replaces the 2026-12-06 rule "each time the Shepherd starts an action, the next
+wave flies in". Each Shepherd's flock now has its own timer from Begin Combat: the Decision meter's formula with
+INT in place of REA (INT + Initiative; Reflex Wiring doesn't speed it up), `droneWaveSeconds` in engine/drones.js.
+Each time it fills, the next wave flies in (1, then 2 more, then 3 more...) until every Drone is up. Examples:
+INT 2 = 16.7 s, INT 4 = 9.1 s, INT 6 + Initiative 2 = 4.5 s. (My call: same wave sizes as before.)

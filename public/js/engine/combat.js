@@ -2853,7 +2853,6 @@ export class Combat {
     s.queue = s.queue.filter((id) => id !== unitId);
     s.pending = null;
     this.enterPhase(unit, startPhase);
-    this.droneWave(unit); // Drone Shepherd (engine/drones.js): each action brings the next wave
     this.startNextPending();
     this.emit({ type: "chosen", unitId, choice });
     return { ok: true };
