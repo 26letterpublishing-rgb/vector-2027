@@ -427,7 +427,7 @@ export function checkActionUnlocks(c) {
     if (readSeen(c, key)) continue;
     writeSeen(c, key, "1");
     queueCard((done) => showActionUnlockCard({ ...c }, {
-      key, title: `+1 ${t.skill.toUpperCase()}!`, name: "Taught", req: `Milestone ${t.n}`, attr: "CHA", icon: "mentor",
+      key, title: `+1 ${t.skill.toUpperCase()}!`, name: "Taught", req: `Milestone ${t.n}`, attr: "CHA", icon: "taught",
       tagline: `${t.by} showed you how.`,
       text: `${t.by} taught you: +1 ${t.skill}, on top of your Milestone choice. Your ${t.skill} is now ${skillLevel(c, t.skill)}.`,
       affects: [[t.skill, String(skillLevel(c, t.skill))]],
