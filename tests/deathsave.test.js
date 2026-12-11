@@ -126,3 +126,9 @@ test("Stubborn Pulse joins the draw at Resist Death 1 (6 balls), Long Fade at 3 
   assert.equal(ball(2)["long-fade"], undefined);
   assert.equal(ball(3)["long-fade"], 4);
 });
+
+test("Calm Beast joins the draw at Animal Ken 3, 2 balls", () => {
+  const ball = (lv) => Object.fromEntries(lottery({ skills: { "Animal Ken": lv }, attributes: {}, abilities: [] }).map((e) => [e.id, e.balls]));
+  assert.equal(ball(2)["calm-beast"], undefined);
+  assert.equal(ball(3)["calm-beast"], 2);
+});

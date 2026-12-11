@@ -6406,5 +6406,10 @@ death save difficulties by 5." Answers (2026-12-11):
   for a fighter nobody is seated in) and alone sees Game Over. A death is DECEASED, carried to the roster on Back to
   lobby (as Permanently Kill). c.deathSaves is kept on the character. No Core penalty on the death save (the rule
   is Willpower + Resist Death × 2 only).
-- The two Abilities' names are mine, not Jason's yet: "Stubborn Pulse" (−5, Resist Death 1+, 6 balls) and
+- Jason: "All good" (the names are kept): "Stubborn Pulse" (−5, Resist Death 1+, 6 balls) and
   "Long Fade" (30 s, Resist Death 3+, 4 balls). Both in the Stamina section.
+
+## 2026-12-11 — Animal Ken Ability: Calm Beast
+Jason picked the "animals never attack you" idea: "Let's make it Animal Ken 3, 2 balls. It also says you gain 1
+reverence for each new animal you pet." In the Milestone draw at Animal Ken 3+, 2 balls; roleplay (the GM runs it and
+gives the Reverence). The name "Calm Beast" is mine (from the idea list).

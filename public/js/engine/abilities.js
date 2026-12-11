@@ -83,6 +83,13 @@ SKILL_ABILITIES["long-fade"] = {
   balls: { 3: 4 },
   text: "You hold on longer: your death save comes after 30 seconds instead of 20 (still 1 second sooner for every death save you've rolled before).",
 };
+// Animal Ken (Jason, 2026-12-11: "making it so animals never attack you. Animal Ken 3, 2 balls. It also says you
+// gain 1 reverence for each new animal you pet"). Roleplay: the GM runs it and gives the Reverence.
+SKILL_ABILITIES["calm-beast"] = {
+  title: "Calm Beast", skill: "Animal Ken", attr: "CHA", requires: {}, requiresSkills: { "Animal Ken": 3 },
+  balls: { 3: 2 },
+  text: "Animals never attack you: guard dogs, police K9s and wild animals all leave you alone. Gain 1 Reverence for each new animal you pet.",
+};
 // Sprint (Jason, 2026-11-28).
 export const SPRINT = { prepSeconds: 2, speed: 1.8, dodge: 2 };
 
@@ -701,6 +708,7 @@ const CARD_RULES = {
   "wm-firearms": ["Gun damage dice one size bigger", "Never past d12 · not rockets", "Added dice grow too"],
   brutal: ["Damage dice explode and fuse", "A fused pair counts double (5+5 → 20)", "Needs STR Fusion or Explosions"],
   cascade: ["A critical hit rolls", "twice as many damage dice", "Added dice included"],
+  "calm-beast": ["Animals never attack you", "+1 Reverence per new animal you pet", "The GM runs it"],
   "stubborn-pulse": ["Death save difficulty −5", "Every death save", "Always on"],
   "long-fade": ["Death save after 30 s, not 20", "−1 s per death save rolled before", "Needs Resist Death 3"],
   sprint: ["2 s run-up, then ×1.8 Move Speed", "Dodge +2 while running", "Keep going during your next Recovery"],
