@@ -120,3 +120,20 @@ test("the shared build refuses what the GM's computer would refuse", () => {
   assert.match(buildRoomCharacter("p1", { name: "X", race: "Nope", className: CLASSES[0], skills: [] }, setup).error, /Race/);
   assert.match(buildRoomCharacter("p1", {}, null).error, /setting up/);
 });
+
+test("the sheet's extra INT detail waits too (Jason: 'the extra data on the sheet also waits')", async () => {
+  const { insightInt } = await import("../public/js/engine/insight.js");
+  const h = host();
+  const c = smart();
+  h.characters = { p1: c };
+  assert.equal(insightInt(c), 0, "new: nothing extra yet");
+  h.beginSession();
+  const int = insightInt(c);
+  assert.ok(int >= 2);
+  c.attributes.INT.dice = [12, 12, 12, 12, 12];
+  assert.equal(insightInt(c), int, "raised mid-session: the sheet waits");
+  h.milestoneComplete(() => 0.5);
+  assert.ok(insightInt(c) > int);
+  const old = smart(); delete old.insightUnlocked; delete old.insightInt;
+  assert.ok(insightInt(old) >= 2, "older characters keep what they see");
+});

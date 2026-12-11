@@ -7,7 +7,7 @@ import { fmt } from "../engine/combat.js";
 import { ATTRIBUTES, CONFIG, SHEET_REVEAL } from "../engine/config.js";
 import { skillFamily } from "../engine/creation.js";
 import { ratingForDice } from "../engine/dice.js";
-import { MAX_TIER, insightTier } from "../engine/insight.js";
+import { MAX_TIER, insightTier, insightInt } from "../engine/insight.js";
 import { attributeDice, attributeRating, commandWindowSeconds, corePenalty, decisionSpeed, exertionMax, hpThreshold, coreThreshold, moveSpeed } from "../engine/rules.js";
 import { canRest } from "../engine/rest.js";
 import { wornArmor } from "../engine/shop.js";
@@ -172,7 +172,7 @@ export function ownSheet(c) {
 // The INT the sheet counts for its viewer: a player's own character's INT
 // (0 while hidden) on their own phone; everything (99) for the GM and Explore.
 export function viewerInt(c) {
-  return ownSheet(c) ? (c.attributes.INT?.visible ? attributeRating(c, "INT") : 0) : 99;
+  return ownSheet(c) ? insightInt(c) : 99; // held back until a Milestone or session (Jason, 2026-12-11)
 }
 
 // How much of the system's math a sheet shows (engine/insight.js). A phone

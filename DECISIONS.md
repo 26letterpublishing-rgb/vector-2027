@@ -6320,9 +6320,11 @@ Jason: "I decided I don't like the images for races and classes. They didn't fit
 ## 2026-12-11 — Insight gate, Null unlock, creation without the GM
 - Jason: "Make sure all the insight cards appear when unlocked. New requirement needed for insight - At least one
   milestone or session must pass before it's unlocked."
-  - *Each Insight layer opens at the next Milestone or the next session begin after INT reaches it
+  - Each Insight layer opens at the next Milestone or the next session begin after INT reaches it
     (`character.insightUnlocked`, set by the GM's computer; `engine/insight.js`). New characters start at 0.
-    Characters made before this keep what they see.
+    Characters made before this keep what they see. Jason confirmed (2026-12-11): "yes, insight waits. and the
+    extra data on the sheet also waits": the INT the sheet reveals by (SHEET_REVEAL, ABILITIES_REVEAL; `viewerInt`)
+    is held at the same moment (`character.insightInt`, `insightInt()`).
   - Cards: an Insight card is marked seen only when it shows (a reload no longer loses it), and a card that
     fails to open no longer blocks every card behind it (`runCardQueue`).
 - Jason: "When Null is unlocked i didn't see a new attribute card appear." Cause: Null had no entry in

@@ -265,7 +265,7 @@ export function createCharacter(choices) {
   // Hold unlocks after the first Milestone (Jason, 2026-11-29). Characters
   // made before that rule (and the GM's NPCs) keep it.
   // Insight waits for the first Milestone or session (Jason, 2026-12-11; engine/insight.js).
-  return { ...buildCharacter(choices), holdLocked: true, insightUnlocked: 0 };
+  return { ...buildCharacter(choices), holdLocked: true, insightUnlocked: 0, insightInt: 0 };
 }
 
 // The same build without validation, for the live preview while choosing

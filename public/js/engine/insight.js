@@ -44,6 +44,16 @@ export function insightTier(character) {
   return open == null ? tier : Math.min(tier, Math.max(0, Number(open) || 0));
 }
 // Called by the GM's computer when a Milestone is awarded or a session begins.
+// Jason (2026-12-11): "insight waits. and the extra data on the sheet also waits" — so the INT the
+// sheet reveals by (SHEET_REVEAL, ABILITIES_REVEAL) is held at the same moment (insightInt).
 export function passInsightGate(character) {
-  if (character) character.insightUnlocked = insightTierFromInt(character);
+  if (!character) return;
+  character.insightUnlocked = insightTierFromInt(character);
+  character.insightInt = character.attributes?.INT?.visible ? attributeRating(character, "INT") : 0;
+}
+// The INT a player's own sheet reveals by: their INT, held back until a Milestone or session passes.
+export function insightInt(character) {
+  const int = character?.attributes?.INT?.visible ? attributeRating(character, "INT") : 0;
+  if (character?.insightUnlocked == null) return int;
+  return Math.min(int, Math.max(0, Number(character.insightInt) || 0));
 }
