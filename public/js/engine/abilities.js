@@ -90,6 +90,13 @@ SKILL_ABILITIES["calm-beast"] = {
   balls: { 3: 2 },
   text: "Animals never attack you: guard dogs, police K9s and wild animals all leave you alone. Gain 1 Reverence for each new animal you pet.",
 };
+// Teaching (Jason, 2026-12-11): "Teaching - 4 new ability 1 ball. Each Milestone a random PC gets +1 to a random
+// skill you have higher than them." (engine/teaching.js). The name is a placeholder.
+SKILL_ABILITIES.mentor = {
+  title: "Mentor", skill: "Teaching", attr: "CHA", requires: {}, requiresSkills: { Teaching: 4 },
+  balls: { 4: 1 },
+  text: "Every Milestone, a random PC in your party gets +1 to a random Skill you have higher than they do.",
+};
 // Sprint (Jason, 2026-11-28).
 export const SPRINT = { prepSeconds: 2, speed: 1.8, dodge: 2 };
 
@@ -708,6 +715,7 @@ const CARD_RULES = {
   "wm-firearms": ["Gun damage dice one size bigger", "Never past d12 · not rockets", "Added dice grow too"],
   brutal: ["Damage dice explode and fuse", "A fused pair counts double (5+5 → 20)", "Needs STR Fusion or Explosions"],
   cascade: ["A critical hit rolls", "twice as many damage dice", "Added dice included"],
+  mentor: ["Every Milestone", "a random PC: +1 to a random Skill", "One you have higher than they do"],
   "calm-beast": ["Animals never attack you", "+1 Reverence per new animal you pet", "The GM runs it"],
   "stubborn-pulse": ["Death save difficulty −5", "Every death save", "Always on"],
   "long-fade": ["Death save after 30 s, not 20", "−1 s per death save rolled before", "Needs Resist Death 3"],
@@ -745,7 +753,7 @@ const SECTION_OF = {
   Defense: ["guard-up", "counterattack", "sidestep", "poise", "committed", "coiled", "quick-recovery", "thick-hide", "low-guard", "shrug-it-off", "clear-eyes"],
   Speed: ["anticipation", "anticipation-2", "quick-aim-1", "quick-aim-2", "quick-aim-3", "quick-aim-4", "quick-aim-5", "steady-aim", "sprint", "quick-change", "quick-hands", "pickpocket", "kip-up", "hit-the-deck", "first-off-the-line", "door-knocker", "pack-mule"],
   Stamina: ["stubborn-pulse", "long-fade", "cool-head", "slow-panic", "energy", "energy-2", "adrenaline", "deep-breath", "practice-roll"],
-  Milestones: ["jidohanbaiki", "lock-on", "ban-hammer", "rarity-detector", "one-free-reroll", "well-rounded"],
+  Milestones: ["mentor", "jidohanbaiki", "lock-on", "ban-hammer", "rarity-detector", "one-free-reroll", "well-rounded"],
 };
 const SECTION_BY_KIND = Object.fromEntries(Object.entries(SECTION_OF).flatMap(([sec, ids]) => ids.map((id) => [id, sec])));
 // Which section an Ability goes in (an old or unknown one: Other).

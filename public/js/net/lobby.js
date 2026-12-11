@@ -43,6 +43,7 @@ import { ghostIntel, hasGhostEyes } from "../engine/hallucinations.js"; // Ghost
 import { READ_RECEIPTS, LEAKED_SCRIPT, shUses, startReadReceipts, readReceiptsActive, hackedThreads, canLeakScript, useLeakScript, scriptPatch, leakReadable } from "../engine/signalhunter.js"; // Signal Hunter hacks (2026-12-07)
 import { hostCheckTricks, offerInverts, invertCheck } from "../engine/dicetricks.js"; // Dice tricks (2026-12-07)
 import { awardDrone, repairDrones } from "../engine/drones.js"; // Drone Shepherd
+import { teachAtMilestone } from "../engine/teaching.js"; // Mentor (Teaching)
 
 // Requests a player can send to the GM's inbox (approve / deny). Each action:
 // { label, approve(host, playerId, request) → text sent back to the player }.
@@ -919,6 +920,11 @@ export class LobbyHost {
       (c.pendingMilestones ||= []).push(locked.length ? { n, options, locked } : { n, options });
       c.milestonesSeen = n;
       passInsightGate(c); // a Milestone passed: Insight layers their INT has reached open up (Jason, 2026-12-11)
+    }
+    // Mentor (Teaching): a random PC learns +1 in a Skill the teacher has higher (engine/teaching.js).
+    for (const t of teachAtMilestone(this.characters, n, rng)) {
+      const teacher = this.characters[t.teacher], student = this.characters[t.student];
+      this.toInbox({ from: t.teacher, fromName: teacher.name, to: "gm", toName: "GM", unread: false, text: `Mentor: ${teacher.name} taught ${student.name} +1 ${t.skill} (now ${student.skills[t.skill]}).` });
     }
     this.save();
     this.broadcast();

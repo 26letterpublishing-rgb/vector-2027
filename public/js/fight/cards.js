@@ -421,6 +421,33 @@ export function checkActionUnlocks(c) {
     writeSeen(c, card.key, "1");
     queueCard((done) => showActionUnlockCard({ ...c }, card.info, done));
   }
+  // Mentor (Teaching): the student's +1 Skill, and the teacher's note (engine/teaching.js).
+  for (const t of c.taught || []) {
+    const key = `taught-${t.n}-${t.skill}`;
+    if (readSeen(c, key)) continue;
+    writeSeen(c, key, "1");
+    queueCard((done) => showActionUnlockCard({ ...c }, {
+      key, title: `+1 ${t.skill.toUpperCase()}!`, name: "Taught", req: `Milestone ${t.n}`, attr: "CHA", icon: "mentor",
+      tagline: `${t.by} showed you how.`,
+      text: `${t.by} taught you: +1 ${t.skill}, on top of your Milestone choice. Your ${t.skill} is now ${skillLevel(c, t.skill)}.`,
+      affects: [[t.skill, String(skillLevel(c, t.skill))]],
+      button: "Thanks.",
+      where: "It's on your sheet now.",
+    }, done));
+  }
+  for (const t of c.teaching || []) {
+    const key = `teaching-${t.n}`;
+    if (readSeen(c, key)) continue;
+    writeSeen(c, key, "1");
+    queueCard((done) => showActionUnlockCard({ ...c }, {
+      key, title: "MENTOR", name: "Mentor", req: `Milestone ${t.n}`, attr: "CHA", icon: "mentor",
+      tagline: "Pass it on.",
+      text: `You taught ${t.to}: +1 ${t.skill}.`,
+      affects: [["Taught", `${t.to}: +1 ${t.skill}`]],
+      button: "Nice.",
+      where: "Every Milestone, someone learns from you.",
+    }, done));
+  }
   // Drone Shepherd (Jason, 2026-12-06): +1 Drone every 5th Milestone, free on top of the choice.
   // (The award isn't given when the flock is already at its most, so no card then.)
   for (const n of c.droneAwards || []) {

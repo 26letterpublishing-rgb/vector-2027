@@ -6413,3 +6413,10 @@ death save difficulties by 5." Answers (2026-12-11):
 Jason picked the "animals never attack you" idea: "Let's make it Animal Ken 3, 2 balls. It also says you gain 1
 reverence for each new animal you pet." In the Milestone draw at Animal Ken 3+, 2 balls; roleplay (the GM runs it and
 gives the Reverence). The name "Calm Beast" is mine (from the idea list).
+
+## 2026-12-11 — Teaching Ability: Mentor
+Jason: "Teaching - 4 new ability 1 ball. Each Milestone a random PC gets +1 to a random skill you have higher than
+them." Built (engine/teaching.js): when the GM presses Milestone Complete!, each Mentor picks a random living PC
+who has at least one Skill lower than the Mentor's, and a random one of those Skills goes up by 1 (on top of the
+Milestone choice). The student gets a "+1 SKILL!" card, the Mentor a "MENTOR" card, and the GM Inbox keeps a note.
+The name "Mentor" is a placeholder.
