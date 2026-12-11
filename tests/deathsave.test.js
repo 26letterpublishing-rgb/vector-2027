@@ -42,11 +42,11 @@ test("difficulty 10, 11, 13, 16, 20 and never resets; Stubborn Pulse takes 5 off
   assert.equal(deathSaveDifficulty(c), 15);
 });
 
-test("wait 20 s, −1 s per save rolled, never below 1 s; Long Fade 30 s", () => {
+test("wait 20 s, −1 s per save rolled, never below 1 s; Long Fade 60 s", () => {
   assert.equal(deathSaveWait({ deathSaves: 0 }), 20);
   assert.equal(deathSaveWait({ deathSaves: 3 }), 17);
   assert.equal(deathSaveWait({ deathSaves: 25 }), 1);
-  assert.equal(deathSaveWait({ deathSaves: 2, abilities: [{ id: "long-fade" }] }), 28);
+  assert.equal(deathSaveWait({ deathSaves: 2, abilities: [{ id: "long-fade" }] }), 58);
 });
 
 test("the roll: Willpower best two + Resist Death × 2", () => {

@@ -81,7 +81,7 @@ SKILL_ABILITIES["stubborn-pulse"] = {
 SKILL_ABILITIES["long-fade"] = {
   title: "Long Fade", skill: "Resist Death", attr: "HTH", requires: {}, requiresSkills: { "Resist Death": 3 },
   balls: { 3: 4 },
-  text: "You hold on longer: your death save comes after 30 seconds instead of 20 (still 1 second sooner for every death save you've rolled before).",
+  text: "You hold on longer: your death save comes after 60 seconds instead of 20 (still 1 second sooner for every death save you've rolled before).",
 };
 // Animal Ken (Jason, 2026-12-11: "making it so animals never attack you. Animal Ken 3, 2 balls. It also says you
 // gain 1 reverence for each new animal you pet"). Roleplay: the GM runs it and gives the Reverence.
@@ -718,7 +718,7 @@ const CARD_RULES = {
   mentor: ["Every Milestone", "a random PC: +1 to a random Skill", "One you have higher than they do"],
   "calm-beast": ["Animals never attack you", "+1 Reverence per new animal you pet", "The GM runs it"],
   "stubborn-pulse": ["Death save difficulty −5", "Every death save", "Always on"],
-  "long-fade": ["Death save after 30 s, not 20", "−1 s per death save rolled before", "Needs Resist Death 3"],
+  "long-fade": ["Death save after 60 s, not 20", "−1 s per death save rolled before", "Needs Resist Death 3"],
   sprint: ["2 s run-up, then ×1.8 Move Speed", "Dodge +2 while running", "Keep going during your next Recovery"],
   momentum: ["Move, then Punch or Slash next", "+0.25 damage multiplier per hex", "Up to your Move Speed · needs Athletics 3"],
 };

@@ -6423,3 +6423,5 @@ The name "Mentor" is a placeholder.
 - 16-bit icons (2026-12-11): heart (Stubborn Pulse), hourglass (Long Fade), paw (Calm Beast), graduation cap (Mentor),
   open book (the student's +1 Skill card). Jason: "looks good"; "i liked the old paws" (the first paw is back).
   Source: ../Ability Icons/2026-12-11 new icons/make.cjs.
+- Long Fade (2026-12-11): Jason: "increase the death save window for that ability from 30 seconds to 60". Now 60 s
+  (still −1 s per death save rolled before).

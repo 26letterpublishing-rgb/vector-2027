@@ -2,7 +2,7 @@
 //
 // A PC who goes down (0 Core) in a fight: the GM picks Death save / Knocked out / Instant death, and the clock
 // waits for that choice. Death save: after a wait (20 s, −1 s for every death save this character has ever rolled,
-// never below 1 s; 30 s with Long Fade) they roll Willpower (keep the best two) + Resist Death × 2 against
+// never below 1 s; 60 s with Long Fade) they roll Willpower (keep the best two) + Resist Death × 2 against
 // 10, 11, 13, 16, 20... (+1, +2, +3... for each death save ever rolled; Stubborn Pulse: −5). It never resets.
 // Healed before the roll: back up, and no roll. A success: they stay down, alive, until healed. A failure (or
 // Instant death): the character dies (DECEASED), and Game Over plays on that player's screen only.
@@ -15,7 +15,7 @@ import { rollingDice, skillLevel } from "./rules.js";
 import { checkTotal } from "./dice.js";
 import { ownsAbility } from "./abilities.js";
 
-export const DEATH_SAVE = { difficulty: 10, waitSeconds: 20, longWaitSeconds: 30, minSeconds: 1, skillTimes: 2, pulse: 5 };
+export const DEATH_SAVE = { difficulty: 10, waitSeconds: 20, longWaitSeconds: 60, minSeconds: 1, skillTimes: 2, pulse: 5 };
 export const DEATH_CHOICES = ["save", "knockout", "kill"];
 
 const rolled = (c) => Math.max(0, Math.floor(c?.deathSaves || 0));
@@ -24,7 +24,7 @@ export function deathSaveDifficulty(c) {
   const n = rolled(c);
   return DEATH_SAVE.difficulty + (n * (n + 1)) / 2 - (ownsAbility(c, "stubborn-pulse") ? DEATH_SAVE.pulse : 0);
 }
-// 20 s (Long Fade: 30 s), −1 s per death save already rolled, never below 1 s.
+// 20 s (Long Fade: 60 s), −1 s per death save already rolled, never below 1 s.
 export function deathSaveWait(c) {
   const base = ownsAbility(c, "long-fade") ? DEATH_SAVE.longWaitSeconds : DEATH_SAVE.waitSeconds;
   return Math.max(DEATH_SAVE.minSeconds, base - rolled(c));
