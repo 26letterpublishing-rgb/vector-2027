@@ -441,6 +441,55 @@ function raceText(race) {
     Grey: "As a Grey, you stood out everywhere you went, and on quiet nights you wondered whether you had a soul like everyone else.",
   }[race] || "";
 }
+// ---- Aliens who were alive before the disclosure (Jason, 2026-12-11) ----
+// The 2058 leak is the disclosure. An alien who was 1 or older then gets a paragraph about the years of
+// hiding, by how old they were: Young (1-20) remembers it but it didn't change much; Middle-aged (21-60)
+// lived through it as a major event; Elder (61+) remembers the best and worst of humanity and keeps their
+// head down. Draco Prime who aren't Elders believed they were humanity's guardians and expected thanks,
+// not a hunt. The Grey's childhood follows age: Elders were held in government custody, younger Grey
+// grew up in deep ocean bases.
+export const DISCLOSURE_YEAR = 2058;
+const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+export function numberWords(n) {
+  n = Math.max(0, Math.floor(n));
+  if (n < 20) return ONES[n];
+  if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? `-${ONES[n % 10]}` : "");
+  if (n < 1000) return `${ONES[Math.floor(n / 100)]} hundred${n % 100 ? ` ${numberWords(n % 100)}` : ""}`;
+  return `${numberWords(Math.floor(n / 1000))} thousand${n % 1000 ? ` ${numberWords(n % 1000)}` : ""}`;
+}
+export const disclosureStage = (ageAt) => (ageAt < 1 ? null : ageAt <= 20 ? "young" : ageAt <= 60 ? "middle" : "elder");
+const DISCLOSURE_TEXT = {
+  "Nordic Flaxen": {
+    young: (n) => `You were ${n} when the file leaked in 2058. Before that, you were just the tall, pale kid with eyes a little too bright, and your parents told everyone the family was Scandinavian. You remember the feeds going wild and your teacher stopping class to watch. By the next week the other kids were back to arguing about games, and your life barely changed.`,
+    middle: (n) => `You were ${n} when the file leaked in 2058, and you had spent every one of those years pretending. You dyed your hair darker, wore tinted lenses, and laughed off every question about where your family was really from. The day the leak hit the feeds, you sat in your kitchen and cried, then walked outside without the lenses for the first time in your adult life. The stares came, but so did the relief. You never had to pretend again.`,
+    elder: (n) => `You were ${n} when the file leaked in 2058, and you had lived through all of it already. You remember the decades of hiding, the friends who went cold when they guessed the truth, and the strangers who risked everything to keep your secret. You've seen humanity at its kindest and its cruelest, sometimes in the same afternoon. Disclosure didn't make you trust them. You keep your head down and smile when you have to, and you never tell anyone more than they need to know.`,
+  },
+  "Draco Prime": {
+    young: (n) => `You grew up believing your family were humanity's guardians. Your parents wore human faces at the dinner table, at school pickup and at the doctor's office, and they told you why: the humans weren't ready to know, and the Draco Prime had been quietly keeping them safe for centuries. You were ${n} when the 2058 leak named your people, and you waited for the humans to say thank you. Instead the feeds called you monsters, and your father stopped answering the door. You never understood why. You kept your human face on, and in time the questions stopped.`,
+    middle: (n) => `For ${n} years you wore a human face and believed you were doing something noble. The Draco Prime had guided humanity through wars and plagues and its own worst instincts, and someday, you were told, the world would be ready to know. When the file leaked in 2058, you thought that day had finally come. You imagined people thanking you, and you imagined finally stepping out of the shadows. Instead came the hearings, the hunts, and the neighbors checking each other's eyes. You still don't understand what your people did wrong, and you still wear the human face.`,
+    elder: (n) => `You were ${n} when the 2058 leak named the Draco Prime, and by then you had worn a dozen human names. You remember the witch hunts whenever rumors spread, the families who took you in without asking questions, and the neighbors who sold each other out for a reward. You've seen the best and worst of humanity up close, and the leak didn't change your opinion of them. Your true face stays hidden, and you like it that way.`,
+  },
+  Grey: {
+    young: (n) => `You were ${n} when the file leaked in 2058, and you had never seen the sky. Your family lived in a sealed base on the floor of the Pacific, where the only windows looked out at black water. You remember the night the adults crowded around the one working screen, and the long ride to the surface a few months later. The sky was much bigger than you'd imagined, but after a while it was just the sky.`,
+    middle: (n) => `You were ${n} when the file leaked in 2058, and you had spent your whole life beneath the Pacific. You grew up in a sealed base on the ocean floor, learned to stay silent when the hull groaned, and saw the surface only through stolen feeds. When the leak broke, your people voted to come up. You still remember the first warm sun on your skin and the strange freedom of walking down a street without hiding. You never want to go back down.`,
+    elder: (n) => `You were ${n} when the file leaked in 2058, and you remember the white rooms. Long before the world admitted the Grey existed, you were a government file: blood draws on Mondays, scans on Thursdays, and men with clipboards who never told you their names. Some of the doctors were secretly kind, and some were not kind at all. When the leak dragged the program into the open, you walked out with a new ID card and no apology. You've seen the best and worst humanity has to offer, and these days you keep your head down.`,
+  },
+};
+DISCLOSURE_TEXT.Greys = DISCLOSURE_TEXT.Grey;
+// How old the character was in 2058 (null: born after it, a Human, or a game set before it).
+export function ageAtDisclosure(race, bornYear) {
+  if (!DISCLOSURE_TEXT[race] || !Number.isFinite(bornYear)) return null;
+  const at = DISCLOSURE_YEAR - bornYear;
+  return at >= 1 ? at : null;
+}
+export function disclosureText(race, bornYear, gameYear = Infinity) {
+  if (gameYear <= DISCLOSURE_YEAR) return "";
+  const at = ageAtDisclosure(race, bornYear);
+  const stage = at == null ? null : disclosureStage(at);
+  return stage ? DISCLOSURE_TEXT[race][stage](numberWords(at)) : "";
+}
+
 function seasonText(month) {
   if (!month) return "";
   return month === 12 || month <= 2 ? "You were a winter baby, born in the middle of a blackout."
@@ -787,7 +836,10 @@ export function varyStory(text, seed = 0) {
 // The whole backstory as paragraphs (plain text, blank line between them).
 export function writeBackstory(raw, setup, race = null) {
   const a = cleanAnswers(raw);
-  const born = `${monthName(a.birthday?.month || 1, race, a.age)} ${a.birthday?.day || 1}, ${birthYear(setup.date, a.age, a.birthday)}`;
+  const bornYear = birthYear(setup.date, a.age, a.birthday);
+  const born = `${monthName(a.birthday?.month || 1, race, a.age)} ${a.birthday?.day || 1}, ${bornYear}`;
+  // Alive before the 2058 leak: the hiding years get their own paragraph, in place of the race line.
+  const hidden = disclosureText(race, bornYear, parseDate(setup.date).getUTCFullYear());
   const lost = knewParent(a) ? lostText(a) : "";
   const early = a.lostAge !== null && a.lostAge < 6;
   const late = a.lostAge !== null && a.lostAge >= 19;
@@ -795,9 +847,9 @@ export function writeBackstory(raw, setup, race = null) {
   const season = seasonText(a.birthday?.month);
   const cut = opening.indexOf(". ");
   opening = cut < 0 ? `${opening} ${season}` : `${opening.slice(0, cut + 1)} ${season} ${opening.slice(cut + 2)}`;
-  const childhood = [opening, early ? lost : "", kidText(a), raceText(race), friendsText(a), !early && !late ? lost : ""].filter(Boolean).join(" ");
+  const childhood = [opening, early ? lost : "", kidText(a), hidden ? "" : raceText(race), friendsText(a), !early && !late ? lost : ""].filter(Boolean).join(" ");
   const young = [youngText(a), late ? lost : ""].filter(Boolean).join(" ");
-  const story = [childhood, young, adultText(a), ...howText(a, setup)].filter(Boolean).map((p) => p.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n\n");
+  const story = [childhood, hidden, young, adultText(a), ...howText(a, setup)].filter(Boolean).map((p) => p.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n\n");
   return varyStory(story, a.seed || 0);
 }
 // The line added once the character is made.

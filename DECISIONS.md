@@ -6339,3 +6339,14 @@ Jason: "I decided I don't like the images for races and classes. They didn't fit
   home, and holds the Create until the GM's computer confirms (it rebuilds it, keeping the same "made" time). Phones
   keep the room as they last saw it (`vector.guestLobby.CODE.PLAYER`), so setup and the character show while the GM
   is away. Creation still needs the room's setup from the GM once.
+
+## 2026-12-11 — Aliens alive before the disclosure get a hiding-years paragraph
+Jason: "add more to the backstory of PCs who are aliens who were around before the disclosure."
+The disclosure is the **2058** leak (Jason picked 2058 over 2062). A Nordic Flaxen, Draco Prime or Grey who
+was 1 or older in 2058 gets a paragraph after the childhood one (`disclosureText` in `engine/backstory.js`),
+in place of the old race line. Three age groups (Jason's): **Young** (1-20 at the leak: remembers it, it
+didn't change much), **Middle-aged** (21-60: a major event, glad to stop hiding), **Elder** (61+: has seen
+the best and worst of humanity, keeps their head down). Flaxen and Draco blend in normally. Draco Prime who
+aren't Elders believed they were humanity's guardians and expected thanks, not a hunt (Jason). The Grey's
+childhood follows age (Jason: "You decide how"): Elders were held in government custody; younger Grey grew
+up in deep ocean bases. Characters born after the leak, Humans, and games set before 2058 get nothing extra.

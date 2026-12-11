@@ -48,7 +48,7 @@ test("the story's details: birth year, parents, losing touch placed by age", () 
   const t = writeBackstory(base, setup);
   assert.match(t, /^You were born on March 4, 2052\. You were a spring baby, [^.]+\. Your mother named you Mara Quill\./);
   // Jason, 2026-12-04: the Race line, the hobby and the new kid types
-  assert.match(writeBackstory(base, setup, "Grey"), /As a Grey|Being a Grey/);
+  assert.match(writeBackstory({ ...base, age: 21 }, setup, "Grey"), /As a Grey|Being a Grey/);
   assert.match(t, /That's how you got good at /);
   for (const kid of ["troublemaker", "bookworm", "caretaker", "curious"]) for (const m of ["debt", "blackmarket", "agency", "corporate", "kizmet"])
     assert.doesNotMatch(writeBackstory({ ...base, kid }, { ...setup, meetup: m }, "Human"), /undefined|null/);
