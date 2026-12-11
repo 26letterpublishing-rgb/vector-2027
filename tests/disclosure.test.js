@@ -41,7 +41,7 @@ test("each race and age gets its own paragraph in the story, in place of the rac
     }
   }
   assert.match(writeBackstory({ ...base, age: 35 }, setup, "Grey"), /floor of the Pacific/);
-  assert.match(writeBackstory({ ...base, age: 100 }, setup, "Grey"), /white rooms/);
+  assert.match(writeBackstory({ ...base, age: 100 }, setup, "Grey"), /government file/);
   assert.match(writeBackstory({ ...base, age: 58 }, setup, "Draco Prime"), /thanking you/);
   const young = writeBackstory({ ...base, age: 21 }, setup, "Grey"); // born after the leak: no paragraph
   assert.doesNotMatch(young, /file leaked/);

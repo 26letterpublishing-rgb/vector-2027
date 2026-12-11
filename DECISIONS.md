@@ -6349,4 +6349,5 @@ didn't change much), **Middle-aged** (21-60: a major event, glad to stop hiding)
 the best and worst of humanity, keeps their head down). Flaxen and Draco blend in normally. Draco Prime who
 aren't Elders believed they were humanity's guardians and expected thanks, not a hunt (Jason). The Grey's
 childhood follows age (Jason: "You decide how"): Elders were held in government custody; younger Grey grew
-up in deep ocean bases. Characters born after the leak, Humans, and games set before 2058 get nothing extra.
+up in deep ocean bases (and came up hooded once grown); Elders were taken as small children and sent home
+with a handler, so the rest of the story still fits. Characters born after the leak, Humans, and games set before 2058 get nothing extra.
