@@ -764,6 +764,19 @@ function placeStartingHexes() {
 }
 placeStartingHexes();
 
+// Explore Features' small arena starts with set pieces (Jason, 2026-12-11: "a Mech right next to John Doe",
+// "level hexes and a couple of objects"). The GM can still move, remove or flatten them before Begin Combat.
+function exploreSetPieces() {
+  if (ENCOUNTER || guest || board.cols !== 8 || board.rows !== 4) return;
+  combat.placeMech({ col: 2, row: 1 }); // next to John (1,1)
+  combat.paintTerrain([{ col: 4, row: 0 }, { col: 5, row: 0 }, { col: 3, row: 0 }, { col: 7, row: 2 }, { col: 7, row: 3 }], 1);
+  combat.paintTerrain([{ col: 4, row: 0 }, { col: 7, row: 3 }], 1); // two of them at level 2
+  combat.placeMapObject("crate", { col: 4, row: 1 });
+  combat.placeMapObject("red-barrel", { col: 5, row: 3 });
+  map.refreshTerrain(); // the "terrain" event listener isn't wired up yet on first load
+}
+exploreSetPieces();
+
 // GM, before Begin Combat: resize the arena and set everyone back on their
 // starting sides.
 function setArena(arena) {
@@ -775,6 +788,7 @@ function setArena(arena) {
   map.rebuild();
   app.startHexes = defaultHexes();
   placeStartingHexes();
+  exploreSetPieces(); // back to Explore's small arena: its set pieces return
   app.sig = "";
 }
 

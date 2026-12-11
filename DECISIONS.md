@@ -6354,3 +6354,9 @@ with a handler, so the rest of the story still fits. Characters born after the l
 - **Very old aliens' first job** (Jason, 2026-12-11: "Very old aliens should adjust it to a later age"): a character
   older than 70 (only aliens can be) gets their first real job 20 years before the game, worded "At 380, after a
   long life of odd work under borrowed names, you got your first real job, as..." (`firstJobAge`).
+
+## 2026-12-11 — Explore Features sandbox set pieces
+Jason: "update Explore Features Sandbox so there is a Mech right next to John Doe. Also add level hexes and a
+couple of objects." The small 8 x 4 Explore arena starts with an empty Mech next to John Doe, five raised hexes
+(two at level 2, three at level 1), a Crate and a Red Barrel (`exploreSetPieces` in main.js). The GM can move or
+remove them before Begin Combat; switching back to Small puts them back. Encounters are unchanged.
