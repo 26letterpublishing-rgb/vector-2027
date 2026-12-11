@@ -35,7 +35,7 @@ import { HexMap } from "./ui/map.js";
 import { MapObjectsView } from "./ui/mapobjectsview.js";
 import { exportEncounter, encounterFileName, mergeStartHexes } from "./engine/encounterfile.js";
 import { downloadJSON } from "./ui/printsheet.js";
-import { OBJECT_TYPES, OBJECT_TO_HIT, PICKER, breakable as objectBreakable } from "./engine/mapobjects.js";
+import { OBJECT_TYPES, OBJECT_TO_HIT, PICKER, breakable as objectBreakable, objectHexes } from "./engine/mapobjects.js";
 import { ringSVG, rotationFor, markIconSVG, isUrgent } from "./ui/rings.js";
 import { ratingForDice } from "./engine/dice.js";
 import { stopwatchSVG, miniDialStyle, PHASE_COLORS } from "./ui/stopwatch.js";
@@ -760,7 +760,9 @@ function defaultHexes() {
   const hexes = startingHexes(ENCOUNTER ? ENCOUNTER.fighters : FIGHTER_IDS.map((id) => ({ id, team: setup[id].team })), board);
   // A loaded encounter file: its NPCs on their saved hexes, the party around them.
   const layout = ENCOUNTER?.layout;
-  return layout && board.cols === ENCOUNTER.arena.cols && board.rows === ENCOUNTER.arena.rows ? mergeStartHexes(hexes, layout, board, PC_IDS) : hexes;
+  if (!layout || board.cols !== ENCOUNTER.arena.cols || board.rows !== ENCOUNTER.arena.rows) return hexes;
+  const blocked = [...(combat.state.objects || []).flatMap(objectHexes), ...(combat.state.mechs || []).map((m) => combat.mechHex(m))];
+  return mergeStartHexes(hexes, layout, board, FIGHTER_IDS.filter((id) => !layout.hexes[id]), blocked);
 }
 // A loaded encounter file's map goes down before anyone is placed.
 if (ENCOUNTER?.layout && !guest) { combat.applyLayout(ENCOUNTER.layout); map.refreshTerrain(); }

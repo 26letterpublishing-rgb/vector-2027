@@ -65,7 +65,7 @@ test("loading it with the party: NPCs keep their hexes, the map comes back, PCs 
   assert.ok(board.objectHeights["6,3"] >= 1);
 
   // The PC's usual hex (1,1 here) has the Mech on it: they move to the nearest free hex.
-  const hexes = mergeStartHexes({ pc1: { col: 1, row: 1 }, "npc-file-1": { col: 10, row: 0 } }, built.layout, board, ["pc1"]);
+  const hexes = mergeStartHexes({ pc1: { col: 1, row: 1 }, "npc-file-1": { col: 10, row: 0 } }, built.layout, board, ["pc1"], combat.state.objects.flatMap((o) => (o.roof ? [o.hex, o.roof] : [o.hex])));
   assert.deepEqual(hexes["npc-file-1"], { col: 9, row: 2 });
   assert.notDeepEqual(hexes.pc1, { col: 1, row: 1 });
   for (const [id, h] of Object.entries(hexes)) assert.ok(combat.place(id, h) !== false, id);

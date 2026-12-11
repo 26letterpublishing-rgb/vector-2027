@@ -6371,4 +6371,5 @@ encounter from a save file."
   objects and parked Mechs (`engine/encounterfile.js`). PCs are never saved in it.
 - The Encounter tab has **Saved encounter → ⇧ Load encounter file**. The file's NPCs, arena and map join the PCs
   the GM ticked; its rules and floor are picked for the GM, who can still change them. More NPCs can be added on
-  top. The PCs start on the left; one whose usual hex is taken moves to the nearest free hex.
+  top. The PCs and added NPCs keep their usual spots; one whose spot is taken (a saved NPC, any hex of a car or
+  other object, a Mech) moves to the nearest free hex.

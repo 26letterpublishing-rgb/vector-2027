@@ -99,14 +99,15 @@ export function encounterSummary(e) {
   return bits.join(" · ");
 }
 
-// Starting hexes once the party joins: the NPCs keep their saved hexes; each PC keeps its usual
-// spot unless something saved is on it, then takes the nearest free hex.
-export function mergeStartHexes(defaults, layout, board, pcIds) {
+// Starting hexes once the party joins: the saved NPCs keep their saved hexes; everyone else (the PCs and any
+// NPCs added on top) keeps their usual spot unless it's taken, then takes the nearest free hex.
+// blocked: more hexes nobody starts on (every hex of every object, a car's roof too, and the Mechs).
+export function mergeStartHexes(defaults, layout, board, movableIds, blocked = []) {
   const out = { ...defaults, ...layout.hexes };
-  const taken = new Set([...Object.values(layout.hexes), ...layout.mechs.map((m) => m.hex), ...layout.objects.map((o) => o.hex)].map((h) => `${h.col},${h.row}`));
+  const taken = new Set([...Object.values(layout.hexes), ...layout.mechs.map((m) => m.hex), ...layout.objects.map((o) => o.hex), ...blocked].map((h) => `${h.col},${h.row}`));
   const all = [];
   for (let col = 0; col < board.cols; col += 1) for (let row = 0; row < board.rows; row += 1) all.push({ col, row });
-  for (const id of pcIds) {
+  for (const id of movableIds) {
     const want = defaults[id];
     if (!want) continue;
     let best = want;

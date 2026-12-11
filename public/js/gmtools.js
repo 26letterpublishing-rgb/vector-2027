@@ -280,7 +280,7 @@ function encounterHTML(ui) {
     <div class="enc-list">${pcs}</div>
     <h2>Saved encounter <span class="count">${loaded ? "loaded" : "none"}</span></h2>
     ${saved}
-    <h2>${loaded ? "More NPCs" : "NPCs"} <span class="count">${npcCount} in this fight · build more in the NPCs tab</span></h2>
+    <h2>${loaded ? "More NPCs" : "NPCs"} <span class="count">${loaded ? `${npcCount - loaded.npcs.length} added · ${npcCount} NPCs in this fight` : `${npcCount} in this fight`} · build more in the NPCs tab</span></h2>
     <div class="enc-list">${npcs || `<div class="empty">No NPCs saved yet. Add a Quick NPC, or make some in the NPCs tab.</div>`}${quick}</div>
     ${g.qcard ? `<div data-qn-host></div>` : `<button type="button" class="qn-btn ghost" data-enc-quick-new>＋ Quick NPC</button>`}
     <h2>Rules</h2>
