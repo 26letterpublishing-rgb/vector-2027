@@ -6420,3 +6420,6 @@ them." Built (engine/teaching.js): when the GM presses Milestone Complete!, each
 who has at least one Skill lower than the Mentor's, and a random one of those Skills goes up by 1 (on top of the
 Milestone choice). The student gets a "+1 SKILL!" card, the Mentor a "MENTOR" card, and the GM Inbox keeps a note.
 The name "Mentor" is a placeholder.
+- 16-bit icons (2026-12-11): heart (Stubborn Pulse), hourglass (Long Fade), paw (Calm Beast), graduation cap (Mentor),
+  open book (the student's +1 Skill card). Jason: "looks good"; "i liked the old paws" (the first paw is back).
+  Source: ../Ability Icons/2026-12-11 new icons/make.cjs.
