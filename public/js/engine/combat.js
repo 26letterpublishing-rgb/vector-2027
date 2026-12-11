@@ -414,6 +414,18 @@ export class Combat {
     this.objectsChanged();
     return true;
   }
+  // GM, setup only: a saved encounter's map (engine/encounterfile.js): raised hexes, walls, objects, Mechs.
+  applyLayout({ heights = {}, walls = [], objects = [], mechs = [] } = {}) {
+    if (this.state.status !== "setup") return false;
+    this.board.heights = Object.fromEntries(Object.entries(heights).filter(([k]) => { const [col, row] = k.split(",").map(Number); return inBoard(this.board, { col, row }); }));
+    this.board.walls = walls.map((w, i) => ({ id: `w${i + 1}`, a: { ...w.a }, b: { ...w.b }, type: w.type }));
+    this.board.wallSeq = this.board.walls.length;
+    this.state.objects = [];
+    for (const o of objects) MO.placeObject(this.board, this.state.objects, o.type, o.hex, o.dir, `o${++this.state.seq}`);
+    for (const m of mechs) this.placeMech(m.hex, { type: m.type, color: m.color });
+    this.objectsChanged();
+    return true;
+  }
   mapObject(id) { return (this.state.objects || []).find((o) => o.id === id) || null; }
   mapObjectAt(hex) { return MO.objectAt(this.state.objects || [], hex); }
   // The heights they add go on the board (terrain.js heightOf) and to phones.

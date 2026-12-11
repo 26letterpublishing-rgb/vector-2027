@@ -33,6 +33,8 @@ import { newEndless, endlessHTML, takeReward, fastForward } from "./ui/endless.j
 import { createBoard, hexCenter, sameHex, hexDistance, clampArena, ARENA_PRESETS, ARENA_LIMITS, arenaPreset } from "./engine/hexgrid.js";
 import { HexMap } from "./ui/map.js";
 import { MapObjectsView } from "./ui/mapobjectsview.js";
+import { exportEncounter, encounterFileName, mergeStartHexes } from "./engine/encounterfile.js";
+import { downloadJSON } from "./ui/printsheet.js";
 import { OBJECT_TYPES, OBJECT_TO_HIT, PICKER, breakable as objectBreakable } from "./engine/mapobjects.js";
 import { ringSVG, rotationFor, markIconSVG, isUrgent } from "./ui/rings.js";
 import { ratingForDice } from "./engine/dice.js";
@@ -755,8 +757,13 @@ setUpDrones(); // Drone Shepherd (fight/drones.js): the Drones on the map
 function defaultHexes() {
   const small = board.cols === 8 && board.rows === 4;
   if (!ENCOUNTER && small) return { john: { col: 1, row: 1 }, jane: { col: 3, row: 3 }, op: { col: 6, row: 1 } };
-  return startingHexes(ENCOUNTER ? ENCOUNTER.fighters : FIGHTER_IDS.map((id) => ({ id, team: setup[id].team })), board);
+  const hexes = startingHexes(ENCOUNTER ? ENCOUNTER.fighters : FIGHTER_IDS.map((id) => ({ id, team: setup[id].team })), board);
+  // A loaded encounter file: its NPCs on their saved hexes, the party around them.
+  const layout = ENCOUNTER?.layout;
+  return layout && board.cols === ENCOUNTER.arena.cols && board.rows === ENCOUNTER.arena.rows ? mergeStartHexes(hexes, layout, board, PC_IDS) : hexes;
 }
+// A loaded encounter file's map goes down before anyone is placed.
+if (ENCOUNTER?.layout && !guest) { combat.applyLayout(ENCOUNTER.layout); map.refreshTerrain(); }
 app.startHexes = defaultHexes();
 function placeStartingHexes() {
   for (const [id, hex] of Object.entries(app.startHexes)) combat.place(id, hex);
@@ -1311,7 +1318,9 @@ function setupHTML() {
     <div class="setup-grid">${FIGHTER_IDS.map(card).join("")}</div>
     <div class="hint">${rules}</div>
     <div class="hint">Drag a fighter on the map to move them (or tap a card, then a hex).${ENCOUNTER ? "" : " Each Rating sets every Attribute (cheapest dice) with every Skill at 1. Reverence lets a PC spend 2 to reroll."}</div>
-    <div class="hint">Click <b>Begin Combat</b> above the ring when ready.</div>`;
+    <div class="hint">Click <b>Begin Combat</b> above the ring when ready.</div>
+    ${ENCOUNTER && app.view === "gm" && !guest ? `<div class="export-enc"><button class="chip-btn" data-export-encounter type="button">⇩ Export Encounter</button>
+      <small class="sub">Saves the NPCs and where they stand, the arena, floor, rules, raised hexes, walls, objects and Mechs to a file. PCs are left out. Load it later in the lobby's Encounter tab.</small></div>` : ""}`;
 }
 
 // The Abilities tab's dropdowns stay open or shut across redraws ("toggle"
@@ -1555,6 +1564,13 @@ function bindActionBox(box) {
     app.sig = "";
   }));
   box.querySelectorAll("[data-tool]").forEach((n) => n.addEventListener("click", () => { app.tool = n.dataset.tool; app.sig = ""; }));
+  box.querySelector("[data-export-encounter]")?.addEventListener("click", () => {
+    if (!combat.state.units.some((u) => u.character.team !== "pc")) { alert("There are no NPCs in this fight to save."); return; }
+    const name = prompt("Name this encounter:", ENCOUNTER?.layout?.name || "");
+    if (name === null) return;
+    const file = exportEncounter(combat, { name });
+    downloadJSON(encounterFileName(file.name), JSON.stringify(file, null, 2), `${file.name} (Vector encounter)`);
+  });
   box.querySelector("[data-flatten]")?.addEventListener("click", () => {
     if (confirm("Flatten every raised hex back to the ground?")) combat.flattenTerrain();
   });

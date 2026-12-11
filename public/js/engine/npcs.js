@@ -67,7 +67,10 @@ export function buildNpc(template, id, name = template.name) {
 //   pcs:  [{ character, playerId }] from the party
 //   npcs: [{ template, count }]
 // NPCs picked more than once are numbered ("Street Thug 1", "Street Thug 2").
-export function buildEncounter({ pcs, npcs, mode = "teams", arena = null, floor = "plain" }) {
+// loaded: an encounter file (engine/encounterfile.js). Its NPCs join the fight on their saved hexes, and its
+// arena and map (raised hexes, walls, objects, Mechs) replace the GM's; the Encounter tab starts its rules
+// and floor at the file's, and the GM can still change those.
+export function buildEncounter({ pcs, npcs, mode = "teams", arena = null, floor = "plain", loaded = null }) {
   const fighters = [];
   const seats = {};
   for (const { character, playerId } of pcs) {
@@ -85,7 +88,17 @@ export function buildEncounter({ pcs, npcs, mode = "teams", arena = null, floor 
       fighters.push(buildNpc(template, `npc-${template.id}-${i}`, name));
     }
   }
-  return { fighters, seats, mode: mode === "ffa" ? "ffa" : "teams", arena: clampArena(arena || {}), floor: typeof floor === "string" ? floor : "plain" };
+  let layout = null;
+  if (loaded) {
+    const hexes = {};
+    for (const { character, hex } of loaded.npcs) {
+      fighters.push(JSON.parse(JSON.stringify(character)));
+      if (hex) hexes[character.id] = { ...hex };
+    }
+    arena = loaded.arena;
+    layout = { name: loaded.name, heights: loaded.heights, walls: loaded.walls, objects: loaded.objects, mechs: loaded.mechs, hexes };
+  }
+  return { fighters, seats, mode: mode === "ffa" ? "ffa" : "teams", arena: clampArena(arena || {}), floor: typeof floor === "string" ? floor : "plain", ...(layout ? { layout } : {}) };
 }
 
 // Starting hexes: PCs down the left edge, NPCs down the right, each column

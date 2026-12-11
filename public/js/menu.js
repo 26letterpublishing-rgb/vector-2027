@@ -16,7 +16,7 @@ import { escapeHtml } from "./ui/history.js";
 import { startAttributeTinting, ATTRIBUTE_COLORS } from "./ui/attrcolors.js";
 import { markTerms, bindTerms, termNotesFor } from "./ui/glossary.js";
 import { creationPanelHTML, PANEL_COLORS } from "./ui/creationpanel.js";
-import { gmTabBarHTML, gmTabHTML, bindGmTools, loadRequestHTML, gmState, offerBackup, showItemUse } from "./gmtools.js";
+import { gmTabBarHTML, gmTabHTML, bindGmTools, loadRequestHTML, gmState, offerBackup, showItemUse, canStartEncounter } from "./gmtools.js";
 import { takeSnapshot, SNAP_EVERY_MS, BACKUP_EVERY_MS, lastBackup } from "./ui/snapshots.js";
 import { pickCharacterFile } from "./ui/printsheet.js";
 import { clockMs, isRunning, formatPlayTime, formatGameDate, gameDate, MONTHS } from "./engine/playclock.js";
@@ -553,7 +553,8 @@ function partyHTML() {
 // same room. Players' screens follow.
 function startEncounter(choice) {
   const encounter = buildEncounter(choice);
-  if (encounter.fighters.length < 2) return;
+  const pcs = encounter.fighters.filter((f) => f.team === "pc").length;
+  if (!canStartEncounter(pcs, encounter.fighters.length - pcs)) return;
   const h = ui.host;
   sessionStorage.setItem("vector.encounter", JSON.stringify({ code: h.code, token: h.token, ...encounter }));
   h.announceEncounter().finally(() => { location.href = "duel.html?encounter=1"; });

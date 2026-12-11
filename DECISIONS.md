@@ -6360,3 +6360,15 @@ Jason: "update Explore Features Sandbox so there is a Mech right next to John Do
 couple of objects." The small 8 x 4 Explore arena starts with an empty Mech next to John Doe, five raised hexes
 (two at level 2, three at level 1), a Crate and a Red Barrel (`exploreSetPieces` in main.js). The GM can move or
 remove them before Begin Combat; switching back to Small puts them back. Encounters are unchanged.
+
+## 2026-12-11 — Export and load encounters
+Jason: "The GM should be able to set up combat with NPCs only, then go to settings or something and click export
+encounter. Then, when the gm goes to set up a combat encounter, they could select all pcs involved and then load the
+encounter from a save file."
+- The Encounter tab can start a fight with NPCs only (one or more), so the GM can build an encounter to save.
+- The fight's setup screen (GM, encounters only) has **⇩ Export Encounter**: it asks for a name and saves a
+  "(Vector encounter).json" file with the NPCs and their hexes, arena size, floor, rules, raised hexes, walls,
+  objects and parked Mechs (`engine/encounterfile.js`). PCs are never saved in it.
+- The Encounter tab has **Saved encounter → ⇧ Load encounter file**. The file's NPCs, arena and map join the PCs
+  the GM ticked; its rules and floor are picked for the GM, who can still change them. More NPCs can be added on
+  top. The PCs start on the left; one whose usual hex is taken moves to the nearest free hex.

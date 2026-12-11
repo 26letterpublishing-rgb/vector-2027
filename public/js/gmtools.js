@@ -23,6 +23,7 @@ import { sound } from "./ui/sound.js";
 import { music } from "./ui/music.js";
 import { gmAudio, setGmAudio } from "./ui/audioprefs.js";
 import { openPrintSheet, downloadCharacter, pickCharacterFile, downloadJSON, pickJSONFile } from "./ui/printsheet.js";
+import { parseEncounterFile, encounterSummary, ENCOUNTER_FILE_MAX } from "./engine/encounterfile.js";
 import { campaignFile, campaignFileName, readCampaignFile } from "./engine/campaignfile.js";
 import { openModal } from "./ui/playerui.js";
 import { openBoard, fileChipHTML } from "./ui/whiteboard.js";
@@ -249,8 +250,16 @@ function encounterHTML(ui) {
   const chosenPc = (pid) => (g.enc.pcs ? Boolean(g.enc.pcs[pid]) : true);
   const pcCount = party.filter((e) => chosenPc(e.pid)).length;
   g.enc.quick ||= [];
-  const npcCount = Object.values(g.enc.npcs).reduce((a, b) => a + b, 0) + g.enc.quick.reduce((a, q) => a + q.count, 0);
+  const loaded = g.enc.loaded || null;
+  const npcCount = Object.values(g.enc.npcs).reduce((a, b) => a + b, 0) + g.enc.quick.reduce((a, q) => a + q.count, 0) + (loaded ? loaded.npcs.length : 0);
   const total = pcCount + npcCount;
+  const ready = canStartEncounter(pcCount, npcCount);
+  // An encounter file (Jason, 2026-12-11): load the NPCs and map saved with Export Encounter on the fight's setup screen.
+  const saved = loaded
+    ? `<div class="enc-loaded"><span><b>${escapeHtml(loaded.name)}</b><small>${escapeHtml(encounterSummary(loaded))}</small></span>
+        <button class="mini-btn" type="button" data-enc-load>Load another</button><button class="mini-btn warn" type="button" data-enc-unload>Remove</button></div>`
+    : `<button type="button" class="qn-btn ghost" data-enc-load>⇧ Load encounter file</button>
+      <small class="fine">Pick a file saved with Export Encounter on a fight's setup screen. Its NPCs, arena and map join the PCs you picked above.</small>`;
   const pcs = party.length
     ? party.map(({ pid, c, online }) => `<label class="enc-pick ${chosenPc(pid) ? "on" : ""}" style="--c:${escapeHtml(c.color || "#14b8a6")}">
         <input type="checkbox" data-enc-pc="${pid}" ${chosenPc(pid) ? "checked" : ""}>
@@ -265,11 +274,13 @@ function encounterHTML(ui) {
   const quick = g.enc.quick.map((q, i) => `<div class="enc-npc on" style="--c:${escapeHtml(q.template.color)}">${spriteHTML(q.template.sprite, 36)}
       <span><b>${escapeHtml(q.template.name)}</b><span class="qn-tag">one-off</span><small>Rating ${q.template.rating} · Skills ${q.template.skill}</small></span>
       <span class="stepper"><button type="button" data-enc-quick="${i}" data-d="-1" aria-label="One fewer">−</button><b>${q.count}</b><button type="button" data-enc-quick="${i}" data-d="1" aria-label="One more">+</button></span></div>`).join("");
-  const why = total < 2 ? "Pick at least two fighters." : "";
+  const why = ready ? "" : "Pick at least two fighters (or just NPCs, to set up an encounter to export).";
   return `<div class="gm-panel">
     <h2>Party <span class="count">${pcCount} of ${party.length} in this fight</span></h2>
     <div class="enc-list">${pcs}</div>
-    <h2>NPCs <span class="count">${npcCount} in this fight · build more in the NPCs tab</span></h2>
+    <h2>Saved encounter <span class="count">${loaded ? "loaded" : "none"}</span></h2>
+    ${saved}
+    <h2>${loaded ? "More NPCs" : "NPCs"} <span class="count">${npcCount} in this fight · build more in the NPCs tab</span></h2>
     <div class="enc-list">${npcs || `<div class="empty">No NPCs saved yet. Add a Quick NPC, or make some in the NPCs tab.</div>`}${quick}</div>
     ${g.qcard ? `<div data-qn-host></div>` : `<button type="button" class="qn-btn ghost" data-enc-quick-new>＋ Quick NPC</button>`}
     <h2>Rules</h2>
@@ -277,17 +288,17 @@ function encounterHTML(ui) {
       <button type="button" class="seg-opt ${g.enc.mode === "teams" ? "on" : ""}" data-enc-mode="teams"><b>Party vs NPCs</b><small>PCs fight NPCs together</small></button>
       <button type="button" class="seg-opt ${g.enc.mode === "ffa" ? "on" : ""}" data-enc-mode="ffa"><b>Free-for-all</b><small>Everyone fights everyone</small></button>
     </div>
-    <h2>Arena <span class="count">${escapeHtml(arenaLabel(g.enc.arena))}</span></h2>
+    ${loaded ? `<h2>Arena <span class="count">${escapeHtml(arenaLabel(loaded.arena))} · from the encounter file</span></h2>` : `<h2>Arena <span class="count">${escapeHtml(arenaLabel(g.enc.arena))}</span></h2>
     <div class="seg-row arena-row">
       ${ARENA_PRESETS.map((p) => `<button type="button" class="seg-opt ${g.enc.arena.cols === p.cols && g.enc.arena.rows === p.rows ? "on" : ""}" data-enc-arena="${p.cols}x${p.rows}"><b>${p.label}</b><small>${p.cols} × ${p.rows} hexes</small></button>`).join("")}
       <label class="seg-opt ${arenaPreset(g.enc.arena) ? "" : "on"}"><b>Custom</b><small><input type="number" data-enc-arena-cols min="${ARENA_LIMITS.cols[0]}" max="${ARENA_LIMITS.cols[1]}" value="${g.enc.arena.cols}" aria-label="Arena width"> × <input type="number" data-enc-arena-rows min="${ARENA_LIMITS.rows[0]}" max="${ARENA_LIMITS.rows[1]}" value="${g.enc.arena.rows}" aria-label="Arena height"></small></label>
     </div>
-    <small class="fine">Bigger arenas zoom the map out; it zooms back in automatically as fighters close in. You can still change it on the fight's setup screen.</small>
+    <small class="fine">Bigger arenas zoom the map out; it zooms back in automatically as fighters close in. You can still change it on the fight's setup screen.</small>`}
     ${floorPickHTML(g)}
     <h2>Command Window bonus <span class="count">${cwBonus() ? `+${cwBonus()}s for every PC` : "off"}</span></h2>
     <label class="field cw-field">Extra seconds for every PC to choose an action (for tables that don't want to rush players)<span><input type="number" data-cw-bonus min="0" max="3600" step="1" value="${cwBonus()}"> s</span></label>
     <small class="fine">Saved on this computer for every fight you run. You can also change it mid-fight in the fight's Settings.</small>
-    <button class="menu-btn primary start-combat" type="button" data-enc-start ${total < 2 ? "disabled" : ""}>Start Combat<small>${total} fighter${total === 1 ? "" : "s"} · every player's screen moves to the fight</small></button>
+    <button class="menu-btn primary start-combat" type="button" data-enc-start ${ready ? "" : "disabled"}>Start Combat<small>${total} fighter${total === 1 ? "" : "s"} · every player's screen moves to the fight</small></button>
     ${why ? `<div class="menu-msg">${why}</div>` : ""}
   </div>`;
 }
@@ -312,13 +323,16 @@ function cwBonus() {
   try { return Math.max(0, Math.min(3600, Math.round(Number(localStorage.getItem(CW_BONUS_KEY)) || 0))); } catch { return 0; }
 }
 
+// Two fighters, or NPCs alone (a GM setting up an encounter to export).
+export const canStartEncounter = (pcCount, npcCount) => pcCount + npcCount >= 2 || (pcCount === 0 && npcCount >= 1);
+
 // What the GM picked, ready for buildEncounter().
 export function encounterChoice(ui) {
   const g = gmState(ui);
   const pcs = partyEntries(ui).filter(({ pid }) => (g.enc.pcs ? g.enc.pcs[pid] : true)).map(({ pid, c }) => ({ character: c, playerId: pid }));
   const npcs = g.npcs.filter((t) => g.enc.npcs[t.id]).map((t) => ({ template: t, count: g.enc.npcs[t.id] }));
   for (const q of g.enc.quick || []) if (q.count > 0) npcs.push({ template: q.template, count: q.count });
-  return { pcs, npcs, mode: g.enc.mode, arena: g.enc.arena, floor: floorOf(g.enc.floor).key };
+  return { pcs, npcs, mode: g.enc.mode, arena: g.enc.arena, floor: floorOf(g.enc.floor).key, loaded: g.enc.loaded || null };
 }
 
 // ----------------------------------------------------------------- NPCs ----
@@ -815,6 +829,19 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
     keepScroll();
   }));
   root.querySelector("[data-enc-start]")?.addEventListener("click", () => startEncounter(encounterChoice(ui)));
+  root.querySelectorAll("[data-enc-load]").forEach((b) => b.addEventListener("click", async () => {
+    const text = await pickJSONFile(ENCOUNTER_FILE_MAX, "That file is too big to be an encounter.");
+    if (!text) return;
+    if (text.error) { say(text.error); return; }
+    const r = parseEncounterFile(text);
+    if (!r.ok) { say(r.error); return; }
+    g.enc.loaded = r.encounter;
+    g.enc.mode = r.encounter.mode;
+    g.enc.floor = floorOf(r.encounter.floor).key;
+    say(`Loaded "${r.encounter.name}": ${encounterSummary(r.encounter)}.`);
+    keepScroll();
+  }));
+  root.querySelector("[data-enc-unload]")?.addEventListener("click", () => { g.enc.loaded = null; keepScroll(); });
 
   // NPCs
   const findNpc = (id) => g.npcs.find((t) => t.id === id);

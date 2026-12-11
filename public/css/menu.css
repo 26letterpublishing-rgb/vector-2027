@@ -621,3 +621,8 @@ body.reduced .bs-all:not([open]) summary .bs-all-text { animation: none; }
 .npc-mult-x { color: var(--muted, #8aa); }
 .npc-mult input { width: 90px; font-size: 18px; text-align: center; background: #050a07; border: 1px solid var(--border); border-radius: 10px; color: var(--text); padding: 8px; }
 .npc-mult small { color: var(--muted, #8aa); }
+
+/* Encounter tab: a loaded encounter file (2026-12-11) */
+.enc-loaded { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--accent, #4ade80); border-radius: 10px; background: rgba(74, 222, 128, 0.06); }
+.enc-loaded > span { flex: 1; min-width: 12em; }
+.enc-loaded small { display: block; color: var(--muted); font-size: 11px; }
