@@ -125,6 +125,9 @@ export function cleanCharacter(raw) {
   if (Array.isArray(raw.boughtAmmo)) { const types = raw.boughtAmmo.filter((t) => typeof t === "string" && /^[A-Z]{2,4}$/.test(t)).slice(0, 30); if (types.length) c.boughtAmmo = types; }
   // Yomi (Black Market): only the GM gives it.
   if (raw.yomiUnlocked) { c.yomiUnlocked = true; c.yomi = int(raw.yomi, 0, 1e6, 0); }
+  // Insight's Milestone/session gate (engine/insight.js) and the GM's Null note.
+  if (raw.insightUnlocked != null) c.insightUnlocked = int(raw.insightUnlocked, 0, 5, 0);
+  if (raw.nullNoted) c.nullNoted = true;
   if (raw.reverenceUnlocked) {
     c.reverenceUnlocked = true;
     c.reverence = int(raw.reverence, 0, REVERENCE_MAX, 0);

@@ -482,12 +482,14 @@ function inboxHTML(ui, g) {
         : `<p class="inbox-status ${r.status}">${r.status === "approved" ? "✓ Approved" : "✗ Denied"}</p>`}`;
     } else if (e.kind === "hallucination") {
       tag = "hallucination"; // Ghost Eyes (2026-12-06): a quiet line, already read, no Reply
+    } else if (e.kind === "unlock") {
+      tag = "unlock"; // Null unlocked (2026-12-11): what it can do, no Reply
     } else if (e.kind === "hack") {
       tag = "hack"; // Signal Hunter (2026-12-07): Read Receipts / Leaked Script, a quiet line, no Reply
     }
     return `<article class="inbox-entry ${e.from === "gm" ? "sent" : "got"} ${tag} ${fresh(e) ? "fresh" : ""}">
       <header><b>${who}</b><span class="inbox-tag">${tag}</span><time>${inboxTime(e.at)}</time></header>${body}
-      ${e.from !== "gm" && e.from !== "network" && e.kind !== "request" && e.kind !== "drop" && e.kind !== "item-use" && e.kind !== "hallucination" && e.kind !== "hack" ? `<button type="button" class="mini-btn" data-inbox-reply="${escapeHtml(e.from)}">Reply</button>` : ""}</article>`;
+      ${e.from !== "gm" && e.from !== "network" && e.kind !== "request" && e.kind !== "drop" && e.kind !== "item-use" && e.kind !== "hallucination" && e.kind !== "hack" && e.kind !== "unlock" ? `<button type="button" class="mini-btn" data-inbox-reply="${escapeHtml(e.from)}">Reply</button>` : ""}</article>`;
   };
   const noParty = !Object.keys(h.characters).length;
   return `<div class="gm-panel">

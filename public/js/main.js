@@ -2811,6 +2811,9 @@ async function startGuest(name) {
   combat.useLucky = (unitId) => { const u = combat.unit(unitId); if (u) u.luckyUsed = true; return send("useLucky", { unitId }); };
   combat.place = () => false;
   guest.connect();
+  // The GM's computer can't be reached yet: the room as this phone last saw it (a character just made
+  // here, held until the GM's computer confirms it, included). The real lobby replaces it (2026-12-11).
+  if (lobbyClient) setTimeout(() => { if (!lobbyClient.gotLobby) lobbyClient.restoreCache(); }, 1500);
   setView(PC_IDS[0]);
   renderRoomPanel();
 }

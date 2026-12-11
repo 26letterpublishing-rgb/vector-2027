@@ -80,6 +80,16 @@ export const ATTRIBUTE_INFO = {
       ["Social and luck rolls", dice(attributeDice(c, "CHA"))],
     ],
   },
+  // Null (Ghost Eyes). Jason, 2026-12-11: "Null can be used to become unseen, take back actions,
+  // and even slightly alter reality itself. Each request is up to the GM if they decide to offer a difficulty."
+  NUL: {
+    tagline: "The space between what's real and what isn't.",
+    text: "Null can be used to become unseen, take back actions, and even slightly alter reality itself. Ask the GM for what you want to do: each request is up to them, and they decide whether to offer you a difficulty to roll against.",
+    affects: (c) => [
+      ["Null roll", dice(attributeDice(c, "NUL"))],
+      ["Requests", "the GM decides each one"],
+    ],
+  },
   REA: {
     tagline: "Reflexes.",
     text: "Reaction is rolled to Dodge. It also sets how quickly you recover after acting and how fast your Decision meter fills.",

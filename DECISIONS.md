@@ -6316,3 +6316,24 @@ Jason: "Can you recreate this with the 'V' in the vector logo that was made befo
 Jason: "I decided I don't like the images for races and classes. They didn't fit the theme, so I'm having Codex recreate them all as 16 bit versions." Then: "The new art is done. In a folder called 16 bit version."
 - All 30 pictures in public/assets/creation (6 Classes, 4 Races, each default, -male and -other) are the 16-bit versions from `03 Other Resources/Image Assets/GPT Generated Images 1282026/16 bit version/`.
 - The originals there are 1448 × 1086 PNGs (about 1.9 MB each). The game's copies are scaled to 1200 × 900 JPGs (about 270 KB each, same as the old ones) with the same names, so no code changed.
+
+## 2026-12-11 — Insight gate, Null unlock, creation without the GM
+- Jason: "Make sure all the insight cards appear when unlocked. New requirement needed for insight - At least one
+  milestone or session must pass before it's unlocked."
+  - *Each Insight layer opens at the next Milestone or the next session begin after INT reaches it
+    (`character.insightUnlocked`, set by the GM's computer; `engine/insight.js`). New characters start at 0.
+    Characters made before this keep what they see.
+  - Cards: an Insight card is marked seen only when it shows (a reload no longer loses it), and a card that
+    fails to open no longer blocks every card behind it (`runCardQueue`).
+- Jason: "When Null is unlocked i didn't see a new attribute card appear." Cause: Null had no entry in
+  `ATTRIBUTE_INFO`, so its card threw. It now has one, "Unlocked by Ghost Eyes".
+- Jason: "When Null is unlocked for a player the GM should get an inbox notification explaining that Null can be
+  used to become unseen, take back actions, and even slightly alter reality itself. Each request is up to the GM if
+  they decide to offer a difficulty. The player who unlocks Null gets a similar explaination with the unlock card."
+  GM inbox kind "unlock" (once per character, `nullNoted`); the same words are on the Null card.
+- Jason: "Make sure character creation can be done even if disconnected from the GMs room. I had an issue where the
+  app froze just before attributes appear." Create no longer needs the GM online: if the GM's computer is offline
+  or doesn't answer in 4 s, the phone builds the character itself (`buildRoomCharacter`, shared with the GM), goes
+  home, and holds the Create until the GM's computer confirms (it rebuilds it, keeping the same "made" time). Phones
+  keep the room as they last saw it (`vector.guestLobby.CODE.PLAYER`), so setup and the character show while the GM
+  is away. Creation still needs the room's setup from the GM once.

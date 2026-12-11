@@ -53,7 +53,11 @@ export function runCardQueue() {
   document.querySelector(".tap-to-open")?.remove();
   sound.wake(); // the card's fanfare needs the sound running (playtest, 2026-12-04: no sound on the tutorial's cards)
   app.cardOpen = true;
-  app.cardQueue.shift()(() => { app.cardOpen = false; renderInbox(); });
+  // A card that fails to open must not hold up every card behind it (2026-12-11: the Null card
+  // had no text, threw, and nothing after it ever showed).
+  let closed = false;
+  const done = () => { if (closed) return; closed = true; app.cardOpen = false; renderInbox(); setTimeout(runCardQueue, 0); };
+  try { app.cardQueue.shift()(done); } catch (err) { console.error("unlock card failed", err); done(); }
 }
 
 // An arrow at the Character tab with a line saying what's there; it goes when the tab is tapped (or the note is).
@@ -152,7 +156,9 @@ export function checkRevealedAttributes(c) {
   if (app.purchase) { fresh.forEach(markSeen); return; }
   for (const k of fresh) {
     app.attrQueued.add(`${c.id}:${k}`);
-    queueCard((done) => { markSeen(k); showAttributeCard(lobbyClient?.character || c, { key: k, unlocked: true, via: "the GM's check" }, "the GM's check", done); });
+    // Null comes with Ghost Eyes (installed, or a Ghostwalker's own), not a check.
+    const via = k === "NUL" ? "Ghost Eyes" : "the GM's check";
+    queueCard((done) => { markSeen(k); showAttributeCard(lobbyClient?.character || c, { key: k, unlocked: true, via }, via, done); });
   }
 }
 
@@ -200,8 +206,18 @@ export function checkInsight(c) {
   if (!c) return;
   const seen = Number(readSeen(c, "insight") || 0);
   const tier = insightTier(c);
-  for (const level of INSIGHT_LEVELS) if (level.tier > seen && level.tier <= tier) queueCard((done) => showInsightCard(c, level, done));
-  if (tier > seen) writeSeen(c, "insight", String(tier));
+  // Every layer reached gets its card, marked seen only once it shows (a reload or a fight starting
+  // before then no longer loses it). Queued once per page.
+  app.insightQueued ||= new Set();
+  for (const level of INSIGHT_LEVELS) {
+    const id = `${c.id}:${level.tier}`;
+    if (level.tier <= seen || level.tier > tier || app.insightQueued.has(id)) continue;
+    app.insightQueued.add(id);
+    queueCard((done) => {
+      if (Number(readSeen(c, "insight") || 0) < level.tier) writeSeen(c, "insight", String(level.tier));
+      showInsightCard(lobbyClient?.character || c, level, done);
+    });
+  }
 }
 
 // EXERTION UNLOCKED: once per character, the first time it has Exertion

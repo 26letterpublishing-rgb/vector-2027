@@ -11,6 +11,7 @@
 //                { type: "check", check }            the GM asks for a roll
 //                { type: "gift", kind, amount, text } the GM gave you something
 //                { type: "message", text }           a message from the GM
+import { passInsightGate } from "../engine/insight.js";
 import { raceName, applyRaceStart, shapeshift, SHAPESHIFT_RACE, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName, colorOwner } from "../engine/creation.js";
 import { useCoinFlip, coinTotal, SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility, rerollOptions, wellRoundedXp } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS, CONFIG } from "../engine/config.js";
@@ -95,6 +96,40 @@ const HOST_KEY = "vector.host";
 const LAST_HOSTED_KEY = "vector.lastHostedRoom";
 const rosterKey = (code) => `vector.roster.${code}`;
 
+// A new character from a player's choices and the room's setup. The GM's computer does this (the
+// real one); a phone that can't reach it does the same to its own copy so creation never waits
+// (Jason, 2026-12-11), and the GM's computer builds it again when the held Create arrives.
+// Returns { character } or { error }.
+export function buildRoomCharacter(playerId, rawChoices, setup, others = []) {
+  if (!setup) return { error: "The GM is still setting up the campaign. Try again in a moment." };
+  let choices = { ...(rawChoices || {}) };
+  if (!setup.races.includes(choices.race)) return { error: "That Race isn't allowed in this campaign." };
+  // Backstory questions (engine/backstory.js): the answers decide the name,
+  // birthday, four Skills and part of the Network ID; the story itself is
+  // written from the answers, never taken as text from the player's device.
+  let backstory = null;
+  if (setup.backstory !== "unused" && choices.answers) {
+    const answers = cleanAnswers(choices.answers);
+    const problem = answersError(answers, setup, raceName(choices.race));
+    if (problem) return { error: `Backstory: ${problem}` };
+    const profile = { ...(choices.profile || {}), aliases: answers.nickname, sex: answers.sex, age: String(answers.age) };
+    choices = { ...choices, name: answers.name, birthday: answers.birthday, skills: answerSkills(answers), profile };
+    backstory = cleanBackstory(`${writeBackstory(answers, setup, raceName(choices.race))}\n\n${classLine(answers.name, choices.className)}`);
+  } else if (setup.backstory === "mandatory") return { error: "This campaign needs the backstory questions answered." };
+  const error = validateChoices(choices);
+  if (error) return { error };
+  const owner = colorOwner(others, choices.color);
+  if (owner) return { error: `${owner} already has that Color ID. Go back and pick another.` };
+  const character = createCharacter({ ...choices, id: `pc-${String(playerId).slice(0, 8)}` });
+  // Made on the phone first (held): keep that moment, so the unlock cards it already showed stay shown.
+  const made = Date.parse(choices.created || "");
+  if (Number.isFinite(made) && Math.abs(Date.now() - made) < 30 * 864e5) character.created = new Date(made).toISOString();
+  character.playerId = playerId;
+  if (backstory) character.backstory = backstory;
+  applyStart(character, setup);
+  return { character };
+}
+
 export class LobbyHost {
   constructor({ onChange }) {
     this.onChange = onChange || (() => {});
@@ -133,6 +168,8 @@ export class LobbyHost {
   beginSession() {
     const session = beginSession(this.clock);
     const drops = this.newSession();
+    // A session passed: Insight layers the characters' INT has reached open up (Jason, 2026-12-11).
+    for (const c of Object.values(this.characters)) passInsightGate(c);
     this.saveClock();
     return { session, drops };
   }
@@ -498,6 +535,16 @@ export class LobbyHost {
     this.passTime(hours * 3600000, `the party rests for ${hours} hour${hours === 1 ? "" : "s"}`);
     this.toInbox({ from: "gm", fromName: "GM", to: "all", toName: "Everyone", text: `Rest, ${hours} h. ${lines.join(" · ")}` });
     return "";
+  }
+  // Null unlocked (Jason, 2026-12-11): the GM's inbox says what it can do, once per character.
+  noteNullUnlocks() {
+    for (const [pid, c] of Object.entries(this.characters || {})) {
+      if (!c?.attributes?.NUL?.visible || c.nullNoted) continue;
+      c.nullNoted = true;
+      this.save();
+      this.toInbox({ kind: "unlock", from: pid, fromName: c.name, to: "gm", toName: "GM",
+        text: `${c.name} unlocked Null. Null can be used to become unseen, take back actions, and even slightly alter reality itself. Each request is up to you: you decide whether to offer a difficulty.` });
+    }
   }
   toInbox(fields) {
     const entry = inboxEntry(fields);
@@ -871,6 +918,7 @@ export class LobbyHost {
       const { options, locked } = drawWithLocks(c, rng, 3, waiting);
       (c.pendingMilestones ||= []).push(locked.length ? { n, options, locked } : { n, options });
       c.milestonesSeen = n;
+      passInsightGate(c); // a Milestone passed: Insight layers their INT has reached open up (Jason, 2026-12-11)
     }
     this.save();
     this.broadcast();
@@ -1191,30 +1239,9 @@ export class LobbyHost {
     if (message.type === "set-backstory") return this.setBackstory(playerId, message.text);
     if (message.type !== "create") return;
     if (this.characters[playerId]) return this.send({ type: "error", text: "You already have a character in this room. Ask the GM if you need a new one." }, playerId);
-    const setup = this.setup;
-    if (!setup) return this.send({ type: "error", text: "The GM is still setting up the campaign. Try again in a moment." }, playerId);
-    let choices = { ...(message.choices || {}) };
-    if (!setup.races.includes(choices.race)) return this.send({ type: "error", text: "That Race isn't allowed in this campaign." }, playerId);
-    // Backstory questions (engine/backstory.js): the answers decide the name,
-    // birthday, four Skills and part of the Network ID; the story itself is
-    // written here, never taken from the player's device.
-    let backstory = null;
-    if (setup.backstory !== "unused" && choices.answers) {
-      const answers = cleanAnswers(choices.answers);
-      const problem = answersError(answers, setup, raceName(choices.race));
-      if (problem) return this.send({ type: "error", text: `Backstory: ${problem}` }, playerId);
-      const profile = { ...(choices.profile || {}), aliases: answers.nickname, sex: answers.sex, age: String(answers.age) };
-      choices = { ...choices, name: answers.name, birthday: answers.birthday, skills: answerSkills(answers), profile };
-      backstory = cleanBackstory(`${writeBackstory(answers, setup, raceName(choices.race))}\n\n${classLine(answers.name, choices.className)}`);
-    } else if (setup.backstory === "mandatory") return this.send({ type: "error", text: "This campaign needs the backstory questions answered." }, playerId);
-    const error = validateChoices(choices);
+    const others = Object.entries(this.characters).filter(([pid]) => pid !== playerId).map(([, c]) => c);
+    const { character, error } = buildRoomCharacter(playerId, message.choices, this.setup, others);
     if (error) return this.send({ type: "error", text: error }, playerId);
-    const owner = colorOwner(Object.entries(this.characters).filter(([pid]) => pid !== playerId).map(([, c]) => c), choices.color);
-    if (owner) return this.send({ type: "error", text: `${owner} already has that Color ID. Go back and pick another.` }, playerId);
-    const character = createCharacter({ ...choices, id: `pc-${playerId.slice(0, 8)}` });
-    character.playerId = playerId;
-    if (backstory) character.backstory = backstory;
-    applyStart(character, setup);
     this.characters[playerId] = character;
     this.save();
     this.send({ type: "created" }, playerId);
@@ -1494,6 +1521,7 @@ export class LobbyHost {
 
   broadcast(to) {
     if (!this.code) return;
+    this.noteNullUnlocks();
     this.checkBlackMarket();
     // Players' devices never receive Network ratings that haven't bled through yet.
     const characters = Object.fromEntries(Object.entries(this.characters).map(([pid, c]) => [pid, this.playerView(c)]));
@@ -1546,6 +1574,7 @@ export class LobbyGuest {
     if (!result?.ok) return fail?.(result?.error || "That didn't go through.");
     this.held.push(m);
     this.saveHeld();
+    this.saveCache();
     this.onHeld?.();
     result.after?.();
     this.handlers.onLobby?.();
@@ -1566,12 +1595,31 @@ export class LobbyGuest {
     this.held.splice(i, 1);
     this.saveHeld();
     this.pumpAt = 0;
-    if (!this.held.length && msg.character) { this.characters[this.playerId] = msg.character; this.handlers.onLobby?.(); }
+    if (!this.held.length && msg.character) { this.characters[this.playerId] = msg.character; this.saveCache(); this.handlers.onLobby?.(); }
     this.onHeld?.();
     this.pump();
   }
 
   get character() { return this.characters[this.playerId] || null; }
+
+  // The room as this phone last saw it (Jason, 2026-12-11: creation must work while the GM's computer
+  // can't be reached). Kept per room and player; shown until the GM's computer sends the real one.
+  get cacheKey() { return `vector.guestLobby.${this.code}.${this.playerId}`; }
+  saveCache() {
+    try { localStorage.setItem(this.cacheKey, JSON.stringify({ players: this.players, characters: this.characters, setup: this.setup || null, at: Date.now() })); } catch { /* storage full or blocked */ }
+  }
+  // Call once the page is ready: true if a saved copy was used (it then fires onLobby).
+  restoreCache() {
+    if (this.gotLobby) return false;
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(this.cacheKey) || "null"); } catch { saved = null; }
+    if (!saved || typeof saved !== "object") return false;
+    this.players = Array.isArray(saved.players) ? saved.players : [];
+    this.characters = saved.characters && typeof saved.characters === "object" ? saved.characters : {};
+    this.setup = saved.setup || null;
+    this.handlers.onLobby?.();
+    return true;
+  }
 
   connect() {
     const source = new EventSource(`/api/room/${this.code}/stream?player=${this.playerId}&name=${encodeURIComponent(this.name)}`);
@@ -1611,6 +1659,7 @@ export class LobbyGuest {
     if (msg.type === "gm") { this.gmOnline = msg.online; this.handlers.onStatus?.(); this.onHeld?.(); this.pump(); }
     else if (msg.type === "lobby") {
       this.gmOnline = true;
+      this.gotLobby = true;
       this.players = msg.players || [];
       const mine = this.character;
       this.characters = msg.characters || {};
@@ -1618,6 +1667,7 @@ export class LobbyGuest {
       this.onHeld?.();
       this.pump();
       this.setup = msg.setup || null;
+      this.saveCache();
       this.handlers.onLobby?.();
     } else if (msg.type === "created") this.handlers.onCreated?.();
     else if (msg.type === "error") this.handlers.onError?.(msg.text);
@@ -1650,9 +1700,28 @@ export class LobbyGuest {
     return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "set-backstory", text } });
   }
 
+  // Create a character. If the GM's computer is offline (or doesn't answer within a few seconds: its
+  // tab asleep), the phone builds it here, goes home with it, and keeps sending the Create until the
+  // GM's computer confirms; its own build then replaces this copy (Jason, 2026-12-11).
   create(choices) {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "create", choices } })
-      .catch((error) => this.handlers.onError?.(error.message));
+    const m = { type: "create", choices: { ...choices, created: new Date().toISOString() }, heldId: newHeldId() };
+    const buildHere = () => {
+      const others = Object.entries(this.characters).filter(([pid]) => pid !== this.playerId).map(([, c]) => c);
+      const { character, error } = buildRoomCharacter(this.playerId, m.choices, this.setup, others);
+      if (error) return this.handlers.onError?.(error);
+      this.characters[this.playerId] = character;
+      this.held.push(m);
+      this.saveHeld();
+      this.saveCache();
+      this.onHeld?.();
+      this.startPump();
+      this.handlers.onCreated?.();
+    };
+    if (this.held.length || !this.gmLive()) return buildHere();
+    const giveUp = () => { if (!this.inflight.has(m.heldId)) return false; clearTimeout(this.inflight.get(m.heldId)); this.inflight.delete(m.heldId); return true; };
+    this.inflight.set(m.heldId, setTimeout(() => { if (giveUp()) buildHere(); }, HELD_WAIT_MS));
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: m })
+      .catch((error) => { if (!giveUp()) return; if (error.offline || error.status === 409) buildHere(); else this.handlers.onError?.(error.message); });
   }
 
   // Spend XP on an Attribute die or a Skill level (the GM's computer applies it).

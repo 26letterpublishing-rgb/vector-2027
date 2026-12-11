@@ -23,12 +23,27 @@ export const INSIGHT_LEVELS = [
 
 export const MAX_TIER = 5;
 
-// The Insight tier of a character (what their sheet shows them).
-export function insightTier(character) {
+// The tier the character's INT has reached, before the Milestone/session gate.
+export function insightTierFromInt(character) {
   const int = character?.attributes?.INT;
   if (!int?.visible) return 0;
   const rating = attributeRating(character, "INT");
   let tier = 0;
   for (const level of INSIGHT_LEVELS) if (rating >= level.int) tier = level.tier;
   return tier;
+}
+
+// The Insight tier of a character (what their sheet shows them).
+// Jason (2026-12-11): "At least one milestone or session must pass before it's unlocked."
+// character.insightUnlocked = the tier their INT had reached when the last Milestone was awarded or
+// the last session began (the GM's computer sets it then). A new layer waits for the next one.
+// Characters made before this rule don't have it and keep what they see.
+export function insightTier(character) {
+  const tier = insightTierFromInt(character);
+  const open = character?.insightUnlocked;
+  return open == null ? tier : Math.min(tier, Math.max(0, Number(open) || 0));
+}
+// Called by the GM's computer when a Milestone is awarded or a session begins.
+export function passInsightGate(character) {
+  if (character) character.insightUnlocked = insightTierFromInt(character);
 }

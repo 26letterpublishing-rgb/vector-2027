@@ -375,6 +375,8 @@ async function join(code, name, { fresh = false, remember = true } = {}) {
   });
   ui.guest.connect();
   go("player");
+  // The GM's computer offline: the room setup this phone already has, so creation can go on (2026-12-11).
+  setTimeout(() => { if (ui.guest && !ui.guest.gotLobby) ui.guest.restoreCache(); }, 1500);
 }
 
 // Save failsafes (Jason, 2026-12-04): a snapshot of the campaign every 15 minutes (Milestones take one
@@ -640,9 +642,9 @@ function renderPlayerSoft() {
   if (load) load.disabled = !g.gmOnline;
   const create = root.querySelector('[data-wiz="create"]');
   if (create) {
-    create.disabled = Boolean(stepError()) || ui.sending || !g.gmOnline;
+    create.disabled = Boolean(stepError()) || ui.sending;
     const msg = root.querySelector(".wizard-nav")?.previousElementSibling;
-    if (msg?.classList.contains("menu-msg") && !ui.message) msg.textContent = g.gmOnline ? "" : "Waiting for the GM's computer to connect…";
+    if (msg?.classList.contains("menu-msg") && !ui.message) msg.textContent = g.gmOnline ? "" : OFFLINE_CREATE;
   }
 }
 
@@ -664,6 +666,8 @@ const creationPanel = (kind, name) => {
 const CLASSIC_STEPS = [["sex", "Sex"], ["name", "Name & Color"], ["race", "Race"], ["class", "Class"], ["skills", "Skills"], ["id", "Network ID"], ["icon", "Icon"]];
 const STORY_STEPS = [["sex", "Sex"], ["race", "Race"], ["story", "Your Story"], ["class", "Class"], ["id", "Network ID"], ["color", "Color"], ["icon", "Icon"]];
 const roomSetup = () => ui.guest?.setup || null;
+// Creating while the GM's computer is offline (2026-12-11): made on this phone, sent when it's back.
+const OFFLINE_CREATE = "The GM's computer is offline. Your character will be made on this phone and sent to the GM when they're back.";
 const storyMode = () => Boolean(roomSetup() && roomSetup().backstory !== "unused" && ui.wizard.mode !== "classic");
 // Optional backstory, skipped: the Race was already chosen, so it isn't asked
 // again (Jason, 2026-11-30: "it asks you for your race twice").
@@ -836,11 +840,11 @@ function wizardHTML() {
     ? `<button class="menu-btn primary race-confirm" data-wiz="next" data-type-key="race-next" type="button" ${error ? "disabled" : ""} style="min-width: 22ch; min-height: 2.6em">${w.race && !error ? `CHOOSE ${escapeHtml(w.race.toUpperCase())}` : ""}</button>`
     : w.step < STEPS.length - 1
     ? `<button class="menu-btn primary" data-wiz="next" type="button" ${error ? "disabled" : ""}>Next</button>`
-    : `<button class="menu-btn primary" data-wiz="create" type="button" ${error || ui.sending || !ui.guest.gmOnline ? "disabled" : ""}>${ui.sending ? "Creating…" : "Create character"}</button>`;
+    : `<button class="menu-btn primary" data-wiz="create" type="button" ${error || ui.sending ? "disabled" : ""}>${ui.sending ? "Creating…" : "Create character"}</button>`;
   return `<div class="kicker">room ${escapeHtml(ui.guest.code)} · ${escapeHtml(ui.guest.name)}</div>
     <div class="steps">${dots}</div>
     <div class="wizard-body fade-in">${body}</div>
-    <div class="menu-msg">${escapeHtml(ui.message || (w.step === STEPS.length - 1 && !ui.guest.gmOnline ? "Waiting for the GM's computer to connect…" : ""))}</div>
+    <div class="menu-msg">${escapeHtml(ui.message || (w.step === STEPS.length - 1 && !ui.guest.gmOnline ? OFFLINE_CREATE : ""))}</div>
     <div class="wizard-nav">${w.step || (id === "story" && w.storyPage) || skippedStory() ? `<button class="menu-btn" data-wiz="back" type="button">Back</button>` : ""}${next}</div>`;
 }
 
