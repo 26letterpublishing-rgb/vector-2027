@@ -1,7 +1,7 @@
 // Aliens alive before the 2058 leak get a paragraph about the hiding years (Jason, 2026-12-11).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { writeBackstory, disclosureText, disclosureStage, numberWords, ageAtDisclosure } from "../public/js/engine/backstory.js";
+import { firstJobAge, writeBackstory, disclosureText, disclosureStage, numberWords, ageAtDisclosure } from "../public/js/engine/backstory.js";
 import { newSetup } from "../public/js/engine/roomsetup.js";
 
 const setup = { ...newSetup(), meetup: "debt", org: "Jail Break", recruiter: "Vash Okoro", location: "Pier 9", date: "2081-01-01", time: "20:00", locked: true };
@@ -46,4 +46,12 @@ test("each race and age gets its own paragraph in the story, in place of the rac
   const young = writeBackstory({ ...base, age: 21 }, setup, "Grey"); // born after the leak: no paragraph
   assert.doesNotMatch(young, /file leaked/);
   assert.match(young, /stood out everywhere you went/);
+});
+
+test("very old aliens get their first real job 20 years before the game", () => {
+  assert.equal(firstJobAge(28), 19);
+  assert.equal(firstJobAge(70), 19);
+  assert.equal(firstJobAge(400), 380);
+  assert.match(writeBackstory({ ...base, age: 400 }, setup, "Draco Prime"), /At 380, after a long life of odd work under borrowed names, you got your first real job/);
+  assert.match(writeBackstory(base, setup, "Draco Prime"), /At 19 you got your first real job/);
 });

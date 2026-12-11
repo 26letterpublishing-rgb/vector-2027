@@ -6351,3 +6351,6 @@ aren't Elders believed they were humanity's guardians and expected thanks, not a
 childhood follows age (Jason: "You decide how"): Elders were held in government custody; younger Grey grew
 up in deep ocean bases (and came up hooded once grown); Elders were taken as small children and sent home
 with a handler, so the rest of the story still fits. Characters born after the leak, Humans, and games set before 2058 get nothing extra.
+- **Very old aliens' first job** (Jason, 2026-12-11: "Very old aliens should adjust it to a later age"): a character
+  older than 70 (only aliens can be) gets their first real job 20 years before the game, worded "At 380, after a
+  long life of odd work under borrowed names, you got your first real job, as..." (`firstJobAge`).

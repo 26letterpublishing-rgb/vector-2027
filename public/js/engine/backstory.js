@@ -567,8 +567,12 @@ function lostText(a) {
     fight: `At ${age} you had a fight with ${p.the}. Neither of you took it back, and neither of you called first.`,
   }[a.lostWhy] || "";
 }
+// Aliens older than any Human can be (over 70): the first real job comes 20 years before the game, so the
+// modern jobs land in modern times (Jason, 2026-12-11: "Very old aliens should adjust it to a later age").
+export const firstJobAge = (age) => (age > AGE_MAX ? age - 20 : Math.min(19, age));
 function youngText(a) {
-  const age = Math.min(19, a.age);
+  const age = firstJobAge(a.age);
+  const start = a.age > AGE_MAX ? `At ${age}, after a long life of odd work under borrowed names, you got your first real job` : `At ${age} you got your first real job`;
   const ended = {
     score: "Then your Vector Score dipped below the company's line, and HR walked you out before lunch.",
     automation: "Then they brought in a machine that did your job for less than your coffee budget. You trained it yourself.",
@@ -579,7 +583,7 @@ function youngText(a) {
     better: "Then something better came along, or it looked that way at the time. The lead on that better job turned out to be a scam.",
     hurt: "Then you got hurt on the job, and the company's insurance covered exactly none of it.",
   }[a.jobWhy] || "";
-  return `At ${age} you got your first real job, as ${jobFor(a.skill2)}, which is where you learned ${a.skill2}. That's where people started calling you ${a.nickname}. ${NICK_ORIGINS[(a.seed || 0) % NICK_ORIGINS.length]}, and it stuck. ${ended}`;
+  return `${start}, as ${jobFor(a.skill2)}, which is where you learned ${a.skill2}. That's where people started calling you ${a.nickname}. ${NICK_ORIGINS[(a.seed || 0) % NICK_ORIGINS.length]}, and it stuck. ${ended}`;
 }
 function adultText(a) {
   const rough = {
