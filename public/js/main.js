@@ -83,6 +83,7 @@ import { maybeStartTutorial } from "./fight/tutorial.js";
 import { startHallucinations } from "./ui/hallucinations.js"; // Ghost Eyes (2026-12-06)
 import { setUpDrones, droneActionTap, droneHexTap, droneHint, droneHighlights, droneAimText, isDroneHexPick, DRONE_ACTION_NAMES } from "./fight/drones.js"; // Drone Shepherd (fight/drones.js)
 import { isDroneAction, cleanDroneChoice } from "./engine/drones.js"; // Drone Shepherd (fight/drones.js)
+import { syncDeathSaves, deathEvent } from "./fight/deathsave.js"; // Death saves (engine/deathsave.js)
 import { checkThresholdTutorial, fightReveal, queueStartingCards, checkRevealedAttributes, celebratePurchase, checkActionUnlocks, checkAiming, checkExertion, checkInsight, checkMilestones, checkReverence, checkTutorials, queueCard, readSeen, animationBusy, renderInbox, runCardQueue, teach } from "./fight/cards.js";
 
 
@@ -205,6 +206,7 @@ export function setAtbColor(id, color) {
 export const combat = new Combat({ board, fighters: FIGHTER_IDS.map(buildFighter), rng: secureRandom, freeForAll: ENCOUNTER ? ENCOUNTER.mode === "ffa" : true, carryOver: Boolean(ENCOUNTER) });
 // Once-per-fight Class Abilities (a phone's copy sends them to the GM instead).
 combat.useFightAbility = (unitId, id, opts = {}) => useFightAbility(combat, unitId, id, opts);
+combat.on((event) => deathEvent(event)); // Death saves: Game Over on the dying player's screen only (fight/deathsave.js)
 combat.on((event) => courierEvent(event)); // Hot Delivery / Care Package drops (fight/courier.js)
 combat.on((event) => shapeshiftEvent(event)); // Draco Prime's Shapeshift into the party roster (fight/shapeshift.js)
 // Dice tricks (engine/dicetricks.js; a phone's copy sends them to the GM instead).
@@ -345,6 +347,9 @@ function returnToLobby() {
         const mine = roster[playerId].attributes?.[k];
         if (a?.visible && roster[playerId].attributes && !mine?.visible) roster[playerId].attributes[k] = { ...(mine || {}), dice: mine?.dice?.length ? mine.dice : [...(a.dice || [4])], visible: true };
       }
+      // Death saves (engine/deathsave.js): the count never resets; a death in the fight is for good.
+      if (c.deathSaves) roster[playerId].deathSaves = c.deathSaves;
+      if (c.deceased) roster[playerId].deceased = true;
       // HP and Exertion carry over to the next fight (until resting exists).
       roster[playerId].hp = { ...c.hp };
       if (c.drones) roster[playerId].drones = { ...c.drones }; // Drone Shepherd (fight/drones.js): destroyed (and Kamikaze) Drones carry over
@@ -468,7 +473,7 @@ if (playClock) {
 
 export const pendingKey = (p) => (p ?`${p.type}:${p.step || ""}:${p.unitId || ""}:${p.attackerId || ""}:${p.targetId || ""}:${p.batchId ?? ""}:${p.rollRound ?? ""}` : "");
 // The phone player sitting in this fighter's seat (GM side), if connected.
-const remotePlayer = (unitId) => host?.remotePlayer(unitId) || null;
+export const remotePlayer = (unitId) => host?.remotePlayer(unitId) || null;
 
 // GM side: a phone asked to do something for its own fighter. Returns an
 // error message for the phone, or null.
@@ -556,6 +561,9 @@ function handleIntent(seat, { action, args = {} }) {
     else error = answer(combat.submitRoll(results, { trick: cleanTrick(args.trick) })); // (a dice trick: engine/dicetricks.js)
   } else if (action === "answerPoise") {
     error = !["poise-dodge", "poise-hit", "poise-tackle"].includes(p?.step) || p.targetId !== seat ? "That choice isn't yours." : answer(combat.answerPoise({ spend: Boolean(args.spend), ignore: Array.isArray(args.ignore) ? args.ignore.filter((w) => w === "interrupt" || w === "stagger") : [] }));
+  } else if (action === "rollDeathSave") {
+    // Death saves (engine/deathsave.js): only the dying fighter's own seat rolls.
+    error = args.unitId !== seat ? "That roll isn't yours." : answer(combat.rollDeathSave(seat, Array.isArray(args.results) ? args.results : []));
   } else if (action === "answerCounter") {
     error = p?.step !== "counter" || p.targetId !== seat ? "That choice isn't yours." : answer(combat.answerCounter(Boolean(args.accept)));
   } else if (action === "answerSidestep") {
@@ -2543,6 +2551,7 @@ function frame(now) {
     maybeStartRoll();
     syncPrompts();
   }
+  syncDeathSaves(); // Death saves (fight/deathsave.js)
   renderRings(dt, show);
   map.forcedTilt = Boolean(show); // the map goes isometric for the damage show
   renderMap(now);
@@ -2833,6 +2842,7 @@ async function startGuest(name) {
   combat.answerPoise = (choice = {}) => answered("answerPoise", choice);
   combat.answerSidestep = (hex = null) => answered("answerSidestep", { hex });
   combat.answerCounter = (accept) => answered("answerCounter", { accept: Boolean(accept) });
+  combat.rollDeathSave = (unitId, results) => send("rollDeathSave", { unitId, results });
   combat.submitRoll = (results, opts = {}) => send("submitRoll", { results, ...(opts.trick ? { trick: opts.trick } : {}) });
   // Dice tricks (fight/dicetricks.js): marked here at once; the GM's computer counts them.
   combat.useOwnLuckyGlitch = (unitId) => { DT.markTrick(combat.unit(unitId)?.character, DT.LUCKY_GLITCH); return send("dtLucky", { unitId }); };

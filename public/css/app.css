@@ -1454,3 +1454,13 @@ body.reduced .telemetry { display: none; }
 .cs-dd .cs-part { width: 44px; flex: none; text-align: left; }
 .cs-dd .cs-marks { display: flex; gap: 3px; }
 .cs-dd-list { display: grid; gap: 3px; }
+
+/* ---------- death saves (fight/deathsave.js): the countdown strip, for everyone ---------- */
+.death-strip {
+  position: fixed; left: 50%; top: 44px; translate: -50% 0; z-index: 30; pointer-events: none;
+  display: grid; gap: 3px; padding: 6px 14px; border-radius: 10px; background: rgba(36, 4, 24, .92);
+  border: 1px solid var(--magenta); color: #ffc2e3; font: 700 12px var(--mono); letter-spacing: .06em;
+  white-space: nowrap; box-shadow: 0 0 18px rgba(255, 63, 164, .4); animation: deathPulse 1.2s ease-in-out infinite;
+}
+.death-strip.hidden { display: none; }
+@keyframes deathPulse { 50% { box-shadow: 0 0 6px rgba(255, 63, 164, .15); } }

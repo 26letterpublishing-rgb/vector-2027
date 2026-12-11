@@ -33,6 +33,7 @@ import { DOOR_SECONDS, hasWalls, crossings, addWall, removeWall, cutOpening, add
 import { armorTrack, hitArmor, ARMOR_SLOTS } from "./armor.js";
 import { wornArmor, holsteredGuns, ammoItem, wearItem, autoHolster, wornMech, loadMechRockets, grenadesOf, useGrenade, repairKit } from "./shop.js";
 import { droneMethods, isDroneAction } from "./drones.js"; // Drone Shepherd (engine/drones.js)
+import { deathSaveMethods } from "./deathsave.js"; // Death saves (engine/deathsave.js)
 import { objectMethods } from "./objectcombat.js"; // Hit Object: attacking map objects (engine/objectcombat.js)
 import * as Courier from "./couriertricks.js"; // Black Courier: Hot Delivery drops, Smuggler's Pockets
 // Black Market weapons: their fight rules. Every hook below says "Black Market weapons".
@@ -993,6 +994,8 @@ export class Combat {
     for (const unit of s.units) for (const i of unit.character.items || []) delete i.thrown;
     s.pending = null;
     s.victory = null;
+    s.deathChoices = [];
+    for (const unit of s.units) delete unit.deathSave;
     for (const unit of s.units) {
       const c = unit.character;
       // Jason, 2026-11-28: HP and Exertion carry over between fights (resting
@@ -1201,6 +1204,8 @@ export class Combat {
     for (const unit of s.units) for (const i of unit.character.items || []) delete i.thrown;
     s.pending = null;
     s.victory = null;
+    s.deathChoices = [];
+    for (const unit of s.units) delete unit.deathSave;
     for (const unit of s.units) {
       // A rematch starts as the last fight did (fresh, outside encounters).
       const start = unit.startVitals;
@@ -1227,6 +1232,7 @@ export class Combat {
   advance(realSeconds, clockScale = 1) {
     const s = this.state;
     if (s.status !== "running" || s.paused || realSeconds <= 0) return;
+    if (this.deathWaiting()) return; // Death saves: the GM's choice, or a death save to roll
     const pending = s.pending;
     if (pending?.type === "decision" && pending.commandRemaining != null && !pending.expired) {
       const used = Math.min(realSeconds, pending.commandRemaining);
@@ -1260,6 +1266,8 @@ export class Combat {
       Courier.courierTick(this); // Black Courier (engine/couriertricks.js): Hot Delivery drops land
       BM.bmTick(this); // Black Market weapons: locks, beams, mines, nanites
       FT.tickTricks(this); // Ghost Eyes: Unobserved
+      this.tickDeathSaves(); // a death save comes due
+      if (this.deathWaiting()) break;
       const due = this.dueUnits(skipId);
       if (skipId && this.state.pending?.expired) this.interruptExpired();
       this.takeDueRockets(); // rockets that land now explode first
@@ -1269,7 +1277,7 @@ export class Combat {
   }
 
   nextEventDelay(skipId) {
-    let best = Math.min(this.nextRocketDelay(), this.nextMechDelay(), this.nextFireDelay(), this.nextDroneDelay() /* Drone Shepherd */, Courier.courierNextDelay(this) /* Hot Delivery */, BM.bmNextDelay(this), this.state.freeze ? Math.max(0, this.state.freeze.until - this.state.time) : Infinity);
+    let best = Math.min(this.nextRocketDelay(), this.nextMechDelay(), this.nextFireDelay(), this.nextDroneDelay() /* Drone Shepherd */, this.nextDeathDelay() /* death saves */, Courier.courierNextDelay(this) /* Hot Delivery */, BM.bmNextDelay(this), this.state.freeze ? Math.max(0, this.state.freeze.until - this.state.time) : Infinity);
     for (const unit of this.activeUnits(skipId)) {
       const frozen = this.staggerLeft(unit); // a Staggered stopwatch waits first
       if (unit.phase === "decision") {
@@ -5032,6 +5040,7 @@ export class Combat {
     const carrier = this.state.units.find((u) => u.carrying === unit.id);
     if (carrier) this.dropBody(carrier, `${unit.character.name} gets up`);
     unit.defeated = false;
+    this.clearDeathSave(unit); // healed before the death save: no roll
     this.toDecision(unit, 0);
     this.log(`${unit.character.name} is back up!`, { kind: "action", unitId: unit.id });
     this.emit({ type: "revive", unitId: unit.id });
@@ -5095,6 +5104,7 @@ export class Combat {
     this.state.queue = this.state.queue.filter((id) => id !== unit.id);
     this.log(`${unit.character.name} is down.`, { kind: "defeat", unitId: unit.id });
     this.emit({ type: "defeat", unitId: unit.id });
+    this.askDeathChoice(unit); // Death saves (engine/deathsave.js): the GM decides
     this.updateVictory();
   }
 
@@ -5276,4 +5286,5 @@ function knucklesOn(character) { return (character?.items || []).some((i) => i.k
 
 // Drone Shepherd (engine/drones.js): the Drones' rules live there.
 Object.assign(Combat.prototype, droneMethods);
+Object.assign(Combat.prototype, deathSaveMethods);
 Object.assign(Combat.prototype, objectMethods);

@@ -82,17 +82,20 @@ test("Defibrillator and Back-Alley Stim get someone down on your hex back up", (
   untilJohn(combat);
   jane.hp = { stability: 0, core: 0 };
   combat.defeat(combat.unit("jane"));
+  combat.deathChoice("jane", "save"); // the GM: a death save (engine/deathsave.js)
   const opt = combat.availableActions("john").find((a) => a.id === "use-item");
   assert.deepEqual(opt.items.map((i) => i.targets), [["jane"], ["jane"]]);
   assert.equal(use(combat, 0, "Defibrillator", "jane").ok, true);
   finish(combat);
   assert.equal(combat.unit("jane").defeated, false);
   assert.equal(jane.hp.core, 1);
+  assert.equal(combat.unit("jane").deathSave, null, "healed in time: no death save");
   assert.equal(john.items[0].charges, 2);
   // Down again: the Back-Alley Stim, 1 s, full Core and Stability.
   untilJohn(combat);
   jane.hp = { stability: 0, core: 0 };
   combat.defeat(combat.unit("jane"));
+  combat.deathChoice("jane", "save"); // the GM: a death save (engine/deathsave.js)
   assert.equal(combat.previewTiming("john", "use-item", null, { index: 1 }).total, 1);
   use(combat, 1, "Back-Alley Stim", "jane");
   finish(combat);

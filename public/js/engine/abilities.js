@@ -72,6 +72,17 @@ SKILL_ABILITIES.sprint = {
   balls: { 3: 1, 4: 2, 5: 4, 6: 8 },
   text: "A Sprint button next to Move: a 2 s run-up, then ×1.8 Move Speed, with +2 to Dodge while running. During your next action's Recovery you keep going the same way at your normal Move Speed.",
 };
+// Death saves (Jason, 2026-12-11; engine/deathsave.js). Names are placeholders until Jason names them.
+SKILL_ABILITIES["stubborn-pulse"] = {
+  title: "Stubborn Pulse", skill: "Resist Death", attr: "HTH", requires: {},
+  balls: { 1: 6 },
+  text: "Your death saves are 5 easier: every death save difficulty is 5 lower.",
+};
+SKILL_ABILITIES["long-fade"] = {
+  title: "Long Fade", skill: "Resist Death", attr: "HTH", requires: {}, requiresSkills: { "Resist Death": 3 },
+  balls: { 3: 4 },
+  text: "You hold on longer: your death save comes after 30 seconds instead of 20 (still 1 second sooner for every death save you've rolled before).",
+};
 // Sprint (Jason, 2026-11-28).
 export const SPRINT = { prepSeconds: 2, speed: 1.8, dodge: 2 };
 
@@ -690,6 +701,8 @@ const CARD_RULES = {
   "wm-firearms": ["Gun damage dice one size bigger", "Never past d12 · not rockets", "Added dice grow too"],
   brutal: ["Damage dice explode and fuse", "A fused pair counts double (5+5 → 20)", "Needs STR Fusion or Explosions"],
   cascade: ["A critical hit rolls", "twice as many damage dice", "Added dice included"],
+  "stubborn-pulse": ["Death save difficulty −5", "Every death save", "Always on"],
+  "long-fade": ["Death save after 30 s, not 20", "−1 s per death save rolled before", "Needs Resist Death 3"],
   sprint: ["2 s run-up, then ×1.8 Move Speed", "Dodge +2 while running", "Keep going during your next Recovery"],
   momentum: ["Move, then Punch or Slash next", "+0.25 damage multiplier per hex", "Up to your Move Speed · needs Athletics 3"],
 };
@@ -723,7 +736,7 @@ const SECTION_OF = {
   Offense: ["broken-vessel", "mega-melee", "carnage", "wm-melee", "wm-firearms", "showstopper", "joker", "momentum", "opportunist", "stagger", "custom-strikes"],
   Defense: ["guard-up", "counterattack", "sidestep", "poise", "committed", "coiled", "quick-recovery", "thick-hide", "low-guard", "shrug-it-off", "clear-eyes"],
   Speed: ["anticipation", "anticipation-2", "quick-aim-1", "quick-aim-2", "quick-aim-3", "quick-aim-4", "quick-aim-5", "steady-aim", "sprint", "quick-change", "quick-hands", "pickpocket", "kip-up", "hit-the-deck", "first-off-the-line", "door-knocker", "pack-mule"],
-  Stamina: ["cool-head", "slow-panic", "energy", "energy-2", "adrenaline", "deep-breath", "practice-roll"],
+  Stamina: ["stubborn-pulse", "long-fade", "cool-head", "slow-panic", "energy", "energy-2", "adrenaline", "deep-breath", "practice-roll"],
   Milestones: ["jidohanbaiki", "lock-on", "ban-hammer", "rarity-detector", "one-free-reroll", "well-rounded"],
 };
 const SECTION_BY_KIND = Object.fromEntries(Object.entries(SECTION_OF).flatMap(([sec, ids]) => ids.map((id) => [id, sec])));

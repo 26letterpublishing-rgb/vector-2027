@@ -6382,7 +6382,7 @@ INT in place of REA (INT + Initiative; Reflex Wiring doesn't speed it up), `dron
 Each time it fills, the next wave flies in (1, then 2 more, then 3 more...) until every Drone is up. Examples:
 INT 2 = 16.7 s, INT 4 = 9.1 s, INT 6 + Initiative 2 = 4.5 s. (My call: same wave sizes as before.)
 
-## 2026-12-11 — Death saves (Resist Death) — rules agreed, NOT BUILT YET
+## 2026-12-11 — Death saves (Resist Death)
 Jason: "When a character goes below 0 HP they get to roll Willpower + (Resist Death x2). The difficulty is 10 but it
 goes up by cumulative 1 every time the death save is rolled (10, 11, 13, 16, etc). If the roll fails, the game over
 screen plays and the character dies. The GM is asked if the player should roll a death save first. The attack could
@@ -6398,4 +6398,13 @@ death save difficulties by 5." Answers (2026-12-11):
 - Timing: the death save is rolled after 20 s, minus 1 s for each death save they've rolled before. Healed before then:
   they revive with 1 HP.
 - Second new Ability: Resist Death 3+, 4 balls, in the draw: the death save period is 30 s instead of 20.
-- Open: what "below zero" means (Core stops at 0 today and extra damage is ignored).
+- Jason (follow-up): "0 hp triggers it then." Shortest timer 1 s. "if fight ends the atb clock keeps going so players
+  can rush to save them" (the clock already keeps running after a Victory).
+- Built (engine/deathsave.js, fight/deathsave.js): the GM's card (Knocked out / Instant death / Death save) when a PC
+  hits 0 Core; the clock waits for the GM's pick and for the roll. A magenta strip on every screen counts down
+  ("Jane Doe: death save in 17 s · heal them!"). The dying fighter's own screen rolls (a phone, or the GM's screen
+  for a fighter nobody is seated in) and alone sees Game Over. A death is DECEASED, carried to the roster on Back to
+  lobby (as Permanently Kill). c.deathSaves is kept on the character. No Core penalty on the death save (the rule
+  is Willpower + Resist Death × 2 only).
+- The two Abilities' names are mine, not Jason's yet: "Stubborn Pulse" (−5, Resist Death 1+, 6 balls) and
+  "Long Fade" (30 s, Resist Death 3+, 4 balls). Both in the Stamina section.
