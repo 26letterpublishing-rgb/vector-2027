@@ -6442,3 +6442,12 @@ Jason approved the preview: "You can add episode 1. I'll give you links to the o
 - Each episode plays once per player. A new character's tutorial and first cards come first; otherwise a video comes
   before waiting award cards. A fight or a GM check closes it. With several waiting there's also "Skip all" (my addition).
 - The inbox line is called "Lore Videos", to match the GM's setting.
+
+## 2026-12-12 — A live game's arena starts flat and empty
+Jason: "I created a live game but when the arena loaded it showed Explore Features. The default arena should be flat and
+empty." A player's screen (duel.html?room=CODE) used to load Explore Features' board first: its John/Jane/OP, Mech, crate
+and barrel showed until the GM's room answered, and its raised hexes stayed for the whole fight.
+- Explore Features' set pieces and fighters never appear in a room. Until the GM answers, a player sees an empty board
+  and "connecting to room CODE" (my wording).
+- A GM fight tab that has lost its fight goes back to the menu instead of opening Explore Features.
+- The playtest sandbox itself keeps its set pieces.

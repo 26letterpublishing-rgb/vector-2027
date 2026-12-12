@@ -104,7 +104,13 @@ const secureRandom = () => crypto.getRandomValues(new Uint32Array(1))[0] / 42949
 // is Explore Features (John, Jane and OP Johnson).
 export const ENCOUNTER = (() => {
   if (!new URLSearchParams(location.search).has("encounter")) return null;
-  try { return JSON.parse(sessionStorage.getItem("vector.encounter") || "null"); } catch { return null; }
+  try {
+    const saved = JSON.parse(sessionStorage.getItem("vector.encounter") || "null");
+    if (saved) return saved;
+  } catch { /* storage may be blocked */ }
+  // The fight isn't in this tab any more: back to the GM's menu, never Explore Features in its place (Jason, 2026-12-12).
+  location.replace("./");
+  return null;
 })();
 
 // The arena: the size the GM picked for this encounter (Small 8 x 4 otherwise).
@@ -786,7 +792,7 @@ placeStartingHexes();
 // Explore Features' small arena starts with set pieces (Jason, 2026-12-11: "a Mech right next to John Doe",
 // "level hexes and a couple of objects"). The GM can still move, remove or flatten them before Begin Combat.
 function exploreSetPieces() {
-  if (ENCOUNTER || guest || board.cols !== 8 || board.rows !== 4) return;
+  if (ENCOUNTER || roomCode || board.cols !== 8 || board.rows !== 4) return; // (roomCode: `guest` isn't set yet when this first runs)
   combat.placeMech({ col: 2, row: 1 }); // next to John (1,1)
   combat.paintTerrain([{ col: 4, row: 0 }, { col: 5, row: 0 }, { col: 3, row: 0 }, { col: 7, row: 2 }, { col: 7, row: 3 }], 1);
   combat.paintTerrain([{ col: 4, row: 0 }, { col: 7, row: 3 }], 1); // two of them at level 2
@@ -795,6 +801,8 @@ function exploreSetPieces() {
   map.refreshTerrain(); // the "terrain" event listener isn't wired up yet on first load
 }
 exploreSetPieces();
+// A player's screen starts flat and empty (Jason, 2026-12-12): no Explore Features fighters while the GM's room answers.
+if (roomCode) combat.state.units = [];
 
 // GM, before Begin Combat: resize the arena and set everyone back on their
 // starting sides.
@@ -817,7 +825,7 @@ function followArena() {
   if (!a) return;
   map.setFloor(a.floor); // the GM's map floor
   const resized = a.cols !== board.cols || a.rows !== board.rows;
-  const reshaped = (a.terrainVersion || 0) !== (app.terrainVersion || 0);
+  const reshaped = (a.terrainVersion || 0) !== (app.terrainVersion ?? -1); // -1: the first one always draws
   if (!resized && !reshaped) return;
   app.terrainVersion = a.terrainVersion || 0;
   board.cols = a.cols;
@@ -2544,6 +2552,15 @@ function frame(now) {
   last = now;
   app.frameMs = app.frameMs * 0.9 + dtMs * 0.1;
   const dt = dtMs / 1000;
+  // A player's screen before the GM's room has answered: an empty board and nothing to play yet.
+  if (roomCode && !combat.state.units.length) {
+    renderMap(now);
+    renderClock();
+    const waiting = `<div class="turn-row"><span class="prompt"><span class="pulse-dot-inline"></span>connecting to room ${roomCode}</span></div><div class="status-line">Waiting for the GM's room to answer.</div>`;
+    if (app.sig !== "connecting") { app.sig = "connecting"; app.refs = {}; $("actionBox").innerHTML = waiting; }
+    requestAnimationFrame(frame);
+    return;
+  }
   // Only the GM's device runs the clock; guests mirror it.
   // The damage show holds the clock (and new roll prompts) until it ends.
   const show = damageShow.frame(now);
