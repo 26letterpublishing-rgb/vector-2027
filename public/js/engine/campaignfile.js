@@ -89,7 +89,7 @@ export function readCampaignFile(source) {
     if (c) party[playerId] = c; else skipped.push(String(raw?.name || "a character"));
   }
   const k = data.clock || {};
-  const clock = { ...newClock(), totalMs: int(k.totalMs, 0, 1e13, 0), session: int(k.session, 0, 1e6, 0), startDate: cleanStartDate(k.startDate) };
+  const clock = { ...newClock(), totalMs: int(k.totalMs, 0, 1e13, 0), session: int(k.session, 0, 1e6, 0), startDate: cleanStartDate(k.startDate), ended: Math.min(int(k.ended, 0, 1e6, 0), int(k.session, 0, 1e6, 0)) };
   const npcs = (Array.isArray(data.npcs) ? data.npcs : []).slice(0, MAX_NPCS)
     .filter((t) => t && typeof t === "object" && typeof t.id === "string" && !validateNpc(t))
     .map((t) => ({ id: t.id.slice(0, 60), name: String(t.name).trim().slice(0, 32), sprite: /^[\w-]{1,40}$/.test(t.sprite) ? t.sprite : "Commuter", color: t.color, rating: int(t.rating, 1, 16, 1), skill: int(t.skill, 0, 6, 1) }));

@@ -17,4 +17,11 @@ export function videoToPlay(over, shown = [], list = LORE_VIDEOS) {
   const last = unlockedVideos(over, list).pop();
   return last && !shown.includes(last.n) ? last : null;
 }
+// What the inbox lists: everything unlocked up to the newest one that has played here (the video comes first, then the inbox).
+export function inboxVideos(over, shown = [], list = LORE_VIDEOS) {
+  const top = Math.max(0, ...shown);
+  return unlockedVideos(over, list).filter((v) => v.n <= top);
+}
+// Whose videos: the character, not the room (a campaign can move to a new room code).
+export const loreKey = (c) => (c?.id ? `${c.id}.${String(c.created || "").replace(/\D/g, "").slice(-14)}` : "");
 export const videoLength = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;

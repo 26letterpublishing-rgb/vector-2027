@@ -40,6 +40,7 @@ the working build; `../Vector 2027/` is Codex's old build.
   + `css/terminal.css`. menu.js turns on `body.term` for the menu, Join, Explore, campaign setup and character creation
   (`termScreen()`); changing screens clears then types (`drawTerm`); same-screen redraws show at once except `[data-type-key]`
   elements, which delete and retype. The intro plays once per browser session (`vector.introSeen`).
+- Story videos (2026-12-12): `engine/lorevideos.js` (episode list, unlock rule), `ui/lorevideos.js` (player with Skip, inbox dropdown), `css/lorevideos.css`; main.js `loreOnJoining()`.
 - `public/js/ui/sheetview.js`: read-only sheet used by the menu. `ui/sprites.js`: icon list.
 - Edit files with the Edit tool or Node, not PowerShell `Get-Content`/`Set-Content`
   (Windows PowerShell 5.1 misreads UTF-8 and garbles symbols like "·").

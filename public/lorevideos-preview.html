@@ -24,11 +24,12 @@
   <div class="inbox-head">Tutorial Notifications</div><div class="inbox-body"><details class="inbox-note pinned"><summary>📌 Replay tutorial</summary></details></div></div>
 <script type="module">
 import { LORE_VIDEOS, sessionsOver } from "./js/engine/lorevideos.js";
-import { autoPlayLore, loreBoxHTML, wireLoreBox } from "./js/ui/lorevideos.js";
+import { shownVideos, autoPlayLore, loreBoxHTML, wireLoreBox } from "./js/ui/lorevideos.js";
 const $ = (id) => document.getElementById(id), WHO = "preview";
 const MANY = [...LORE_VIDEOS, ...["The Holloman Film", "The Cover-Up", "Linkup"].map((title, i) => ({ n: i + 2, title, yt: LORE_VIDEOS[0].yt, seconds: 140 + i * 7, after: i + 2 }))];
 let over = 0, list = LORE_VIDEOS;
-const inbox = (opened) => { $("lore").innerHTML = loreBoxHTML(over, { list, opened }); wireLoreBox($("lore"), over, { list }); };
+const shown = () => (list === MANY ? [4] : shownVideos(WHO));
+const inbox = (opened) => { $("lore").innerHTML = loreBoxHTML(over, shown(), { list, opened }); wireLoreBox($("lore"), over, shown(), { list }); };
 const show = (on) => $("inboxPanel").classList.toggle("open", on);
 document.querySelectorAll("[data-join]").forEach((b) => b.addEventListener("click", () => {
   show(false); list = LORE_VIDEOS; over = sessionsOver({ session: 1, ended: Number(b.dataset.join) }); inbox();

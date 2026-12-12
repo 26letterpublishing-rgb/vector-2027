@@ -1,13 +1,12 @@
 /* Story videos (ui/lorevideos.js): the full-screen player and the inbox dropdown. */
-.lore-layer { position: fixed; inset: 0; z-index: 300; display: flex; flex-direction: column; background: #000; animation: loreIn .3s ease-out both;
+.lore-layer { position: fixed; inset: 0; z-index: 300; display: flex; flex-direction: column; background: #000;
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
-@keyframes loreIn { from { opacity: 0; } }
 .lore-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px 8px 14px; color: var(--text, #e4efe6); font-size: 14px; }
 .lore-bar small { display: block; color: var(--green, #4ade80); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; }
 .lore-skip { flex: none; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--green, #4ade80); background: #10261a; color: #eafff1; font: 600 14px/1 inherit; font-family: inherit; cursor: pointer; }
 .lore-skip:hover, .lore-skip:focus-visible { background: #1a3d2a; }
-.lore-frame { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; }
-.lore-frame iframe { border: 0; height: 100%; width: auto; aspect-ratio: 9 / 16; max-width: 100%; background: #000; }
+.lore-frame { position: relative; flex: 1; min-height: 0; }
+.lore-frame iframe { position: absolute; inset: 0; margin: auto; border: 0; height: 100%; width: auto; aspect-ratio: 9 / 16; max-width: 100%; background: #000; }
 .lore-sound { position: absolute; left: 50%; bottom: 18%; transform: translateX(-50%); min-height: 48px; padding: 0 22px; border-radius: 999px; border: 0; background: #4ade80; color: #04140b; font: 700 15px/1 inherit; font-family: inherit; cursor: pointer; box-shadow: 0 4px 24px rgba(0, 0, 0, .6); }
 .lore-sound[hidden] { display: none; }
 .lore-box { margin: 0 0 12px; border: 1px solid rgba(74, 222, 128, .45); border-radius: 10px; background: rgba(10, 18, 14, .8); }
@@ -23,4 +22,4 @@
 .lore-name { flex: 1; min-width: 0; }
 .lore-name small { display: block; color: var(--muted, #9bb0a2); font-size: 10.5px; }
 .lore-list time { color: var(--muted, #9bb0a2); font-size: 11px; }
-@media (prefers-reduced-motion: reduce) { .lore-layer { animation: none; } .lore-arrow { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .lore-arrow { transition: none; } }

@@ -11,6 +11,8 @@ import { loadMessages, markMessagesRead, saveMessage, loadNotes, showActionUnloc
 import { isPromptOpen } from "../ui/rollprompt.js";
 import { sound } from "../ui/sound.js";
 import { music } from "../ui/music.js";
+import { loreBoxHTML, wireLoreBox, shownVideos, loreUnread } from "../ui/lorevideos.js";
+import { loreKey } from "../engine/lorevideos.js"; // Story videos
 import { $, app, combat, damageShow, guest, lobbyClient, map, ring } from "../main.js";
 import { openBoard, fileChipHTML } from "../ui/whiteboard.js";
 import { startTutorial } from "./tutorial.js";
@@ -44,7 +46,7 @@ export function runCardQueue() {
   // The "Something New Button" setting: the cards wait for a tap; one tap opens everything waiting
   if (!app.cardQueue.length) app.cardsTapped = false;
   if (app.cardQueue.length && !app.cardOpen && !app.cardsTapped && somethingNewButtonOn()) { tapToOpen(); return; }
-  if (!app.cardQueue.length || app.cardOpen || app.holdCards || document.querySelector(".modal-layer") || isPromptOpen() || damageShow.active || app.rolling) return;
+  if (!app.cardQueue.length || app.cardOpen || app.holdCards || document.querySelector(".modal-layer, .lore-layer") || isPromptOpen() || damageShow.active || app.rolling) return;
   // Phones only allow sound after a tap on the page (Jason, 2026-11-29: the
   // Tackle card right after creating a character had no sound). Until then,
   // a "tap to open" banner holds the cards, so the tap starts the sound and
@@ -472,7 +474,16 @@ export function renderInbox() {
   const notes = loadNotes();
   const room = lobbyClient?.code;
   const messages = room ? loadMessages(room) : [];
-  $("inboxDot")?.classList.toggle("hidden", !notes.some((n) => n.unread && n.key !== "tut-intro") && !messages.some((m) => m.unread));
+  $("inboxDot")?.classList.toggle("hidden", !notes.some((n) => n.unread && n.key !== "tut-intro") && !messages.some((m) => m.unread) && !(room && loreUnread(loreKey(lobbyClient.character))));
+  // The story videos: one line with an arrow, every video unlocked so far (Jason, 2026-12-12).
+  const lore = $("loreBox");
+  if (lore) {
+    const who = room ? loreKey(lobbyClient.character) : "";
+    const over = who ? lobbyClient.clock?.over || 0 : 0;
+    const html = who ? loreBoxHTML(over, shownVideos(who), { opened: Boolean(lore.querySelector("details[open]")) }) : "";
+    if (lore.innerHTML !== html) lore.innerHTML = html;
+    wireLoreBox(lore, over, who ? shownVideos(who) : []);
+  }
   // Messages with the GM (only in a game room).
   const box = $("inboxMessages");
   if (box) {

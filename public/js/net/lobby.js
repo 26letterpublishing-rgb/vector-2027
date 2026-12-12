@@ -191,6 +191,7 @@ export class LobbyHost {
   // every inbox (the GM's, the players', and the server's copy). Returns how many were cleared.
   endSession() {
     if (isRunning(this.clock)) pauseClock(this.clock);
+    this.clock.ended = this.clock.session || 0; // its story video is unlocked
     const auto = this.inbox.filter((e) => e.file?.keep === "auto");
     if (auto.length) {
       this.inbox = this.inbox.filter((e) => e.file?.keep !== "auto");

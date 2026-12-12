@@ -6425,3 +6425,14 @@ The name "Mentor" is a placeholder.
   Source: ../Ability Icons/2026-12-11 new icons/make.cjs.
 - Long Fade (2026-12-11): Jason: "increase the death save window for that ability from 30 seconds to 60". Now 60 s
   (still −1 s per death save rolled before).
+
+## 2026-12-12 — Story videos in the app
+Jason: "after session 1 is finished, when players log in to Vector, after they join the room, it auto-plays this video
+in the app? Add a "skip" button ... and then they get a new inbox link that takes them to these videos. Don't add each
+video link as a new inbox message. Have a dropdown arrow that shows all the videos they've "unlocked" so far."
+Jason approved the preview: "You can add episode 1. I'll give you links to the other episodes later on."
+- Built: engine/lorevideos.js (the episode list: YouTube id, `after` = the session that must be over), ui/lorevideos.js.
+- A session is over when the GM taps End Session, or when the next session begins.
+- Plays once per character per device, on joining; waits for the tutorial and cards; a fight or a GM check closes it.
+  Not after a fight's reload. The inbox's "Story videos" line appears once the first video has played.
+- The sessions for Episodes 2 and later: Jason will send them with the links.

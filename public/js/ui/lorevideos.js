@@ -1,10 +1,10 @@
 // The story videos on a player's screen (rules: engine/lorevideos.js): the full-screen player with Skip, and the inbox
 // dropdown. The video is YouTube's own player, told what to do by messages, so none of YouTube's code runs in the app.
 // Styles: css/lorevideos.css.
-import { unlockedVideos, videoToPlay, videoLength } from "../engine/lorevideos.js";
+import { inboxVideos, videoToPlay, videoLength } from "../engine/lorevideos.js";
 import { escapeHtml } from "./history.js";
 
-// Episode numbers this character was already shown, kept on this device. `who` = the room and the character.
+// Episode numbers this character was already shown, kept on this device. `who` = loreKey(character).
 const key = (who) => `vector.loreVideos.${who}`;
 export function shownVideos(who) {
   try { const l = JSON.parse(localStorage.getItem(key(who)) || "[]"); return Array.isArray(l) ? l.map(Number) : []; } catch { return []; }
@@ -13,8 +13,13 @@ export function markShown(who, n) {
   try { localStorage.setItem(key(who), JSON.stringify([...new Set([...shownVideos(who), n])])); } catch { /* storage may be blocked */ }
 }
 
+// The inbox's dot, until the inbox is opened.
+export const loreUnread = (who) => { try { return localStorage.getItem(`${key(who)}.new`) === "1"; } catch { return false; } };
+export const setLoreUnread = (who, on) => { try { if (on) localStorage.setItem(`${key(who)}.new`, "1"); else localStorage.removeItem(`${key(who)}.new`); } catch { /* storage may be blocked */ } };
+
 let open = null; // { close }
 export const videoOpen = () => Boolean(open);
+export const closeLoreVideo = () => open?.close();
 
 // Plays one video. auto: it opened by itself (the button says Skip); otherwise the player chose it (Close).
 export function playLoreVideo(video, { auto = false, onClose } = {}) {
@@ -69,20 +74,21 @@ export function autoPlayLore(over, who, { onClose, list } = {}) {
   const v = videoToPlay(over, shownVideos(who), list);
   if (!v) return false;
   markShown(who, v.n);
+  setLoreUnread(who, true);
   playLoreVideo(v, { auto: true, onClose });
   return true;
 }
 
 // The inbox: one line that opens to every video unlocked so far. Nothing at all before the first.
-export function loreBoxHTML(over, { opened = false, list } = {}) {
-  const all = unlockedVideos(over, list);
+export function loreBoxHTML(over, shown, { opened = false, list } = {}) {
+  const all = inboxVideos(over, shown, list);
   if (!all.length) return "";
   return `<details class="lore-box" ${opened ? "open" : ""}><summary><span class="lore-arrow" aria-hidden="true">▸</span>Story videos<span class="lore-count">${all.length}</span></summary>
     <div class="lore-list">${all.map((v) => `<button type="button" data-lore="${v.n}"><span class="lore-play" aria-hidden="true">▶</span><span class="lore-name"><small>Episode ${v.n}</small>${escapeHtml(v.title)}</span><time>${videoLength(v.seconds)}</time></button>`).join("")}</div></details>`;
 }
-export function wireLoreBox(root, over, { onClose, list } = {}) {
+export function wireLoreBox(root, over, shown, { onClose, list } = {}) {
   root.querySelectorAll("[data-lore]").forEach((b) => b.addEventListener("click", () => {
-    const v = unlockedVideos(over, list).find((x) => x.n === Number(b.dataset.lore));
+    const v = inboxVideos(over, shown, list).find((x) => x.n === Number(b.dataset.lore));
     if (v) playLoreVideo(v, { onClose });
   }));
 }

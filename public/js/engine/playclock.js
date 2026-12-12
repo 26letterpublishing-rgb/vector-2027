@@ -7,7 +7,10 @@
 //
 // State is plain data, saved on the GM's computer per room:
 //   { totalMs, runningSince (wall-clock ms) | null, session, heldByFight }
+//   ended: the last session the GM ended (End Session); the story videos follow it (engine/lorevideos.js).
 // The clock's reading = totalMs + time since runningSince.
+
+import { sessionsOver } from "./lorevideos.js";
 
 export const CLOCK_KEY = (code) => `vector.clock.${code}`;
 
@@ -92,7 +95,7 @@ export function holdForFight(clock, paused, now = Date.now()) {
 
 // What players are sent: the reading at sending time and whether it runs.
 export function clockView(clock, now = Date.now()) {
-  return { ms: clockMs(clock, now), running: isRunning(clock), session: clock?.session || 0, startDate: cleanStartDate(clock?.startDate) };
+  return { ms: clockMs(clock, now), running: isRunning(clock), session: clock?.session || 0, over: sessionsOver(clock), startDate: cleanStartDate(clock?.startDate) };
 }
 
 // A player's local reading of a view received at `receivedAt`.
