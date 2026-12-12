@@ -22,6 +22,7 @@ import { firstArrival, cleanHeldId, newHeldId } from "./held.js"; // held change
 const HELD_WAIT_MS = 4000; // no answer from the GM's computer in this long: the phone does it itself*
 import { cleanCharacter } from "../engine/charfile.js";
 import { gameDate, isBirthday, cleanStartDate, CLOCK_KEY, newClock, loadClock, saveClock, clockMs, clockView, viewMs, isRunning, beginSession, pauseClock, resumeClock, passTime } from "../engine/playclock.js";
+import { cleanLore, releaseLore } from "../engine/lorevideos.js";
 import { refreshArmorStats, sellItem, discardItem, BIRTHDAY_DISCOUNT, placeOrder, deliverDue, wearItem, primeBill, primeAction, attachTo, detachFrom, repairItem } from "../engine/shop.js";
 import { drawWeapons, stockKey, readStock, shopView } from "../engine/weaponlottery.js";
 import { cleanStory, findKeyword } from "../engine/story.js";
@@ -30,6 +31,7 @@ import { cleanAnswers, answersError, answerSkills, writeBackstory, classLine, cl
 const storyKey = (code) => `vector.story.${code}`;
 const inboxKey = (code) => `vector.inbox.${code}`;
 const netKey = (code) => `vector.netroom.${code}`;
+const loreRoomKey = (code) => `vector.lore.${code}`; // Lore Videos
 import { cleanNetRoom, cleanWords, networkTick, playerTasksView, claimTask, dismissTask, abandonTask, finishTask, approveTask, rejectTask, makeRequest, gmRequest, answerPrice, gmTaskError, queueTask, chainNext, endChain, giveRandomTask, wordsReady, APOLOGY } from "../engine/networktasks.js";
 import { inboxEntry, cleanInbox, addToInbox, unreadCount, FILE_MAX, fileKind } from "../engine/inbox.js";
 import { aftermarketRolls } from "../engine/aftermarket.js"; // Black Courier: Aftermarket (the whole party's purchases)
@@ -164,10 +166,22 @@ export class LobbyHost {
     this.onChange();
   }
 
+  // ---- Lore Videos (engine/lorevideos.js): the setting, what's released, and what each player has been shown ----
+  // Read fresh each time: the GM Menu inside a fight is another page with the same room.
+  get lore() {
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(loreRoomKey(this.code)) || "null"); } catch { /* start over */ }
+    return cleanLore(raw, this.clock);
+  }
+  set lore(value) { try { localStorage.setItem(loreRoomKey(this.code), JSON.stringify(cleanLore(value, this.clock))); } catch { /* storage full or blocked */ } }
+  setLore(change) { this.lore = { ...this.lore, ...change }; this.broadcast(); this.onChange(); }
+  releaseLore(what) { this.lore = releaseLore(this.lore, what, { clock: this.clock, milestones: this.milestones }); }
+
   // Begin Session N: the clock runs, and every PC's Vector Score drops and
   // Credit Score moves (what "New session" did). Returns { session, drops }.
   beginSession() {
     const session = beginSession(this.clock);
+    this.releaseLore("begin");
     const drops = this.newSession();
     // A session passed: Insight layers the characters' INT has reached open up (Jason, 2026-12-11).
     for (const c of Object.values(this.characters)) passInsightGate(c);
@@ -191,7 +205,8 @@ export class LobbyHost {
   // every inbox (the GM's, the players', and the server's copy). Returns how many were cleared.
   endSession() {
     if (isRunning(this.clock)) pauseClock(this.clock);
-    this.clock.ended = this.clock.session || 0; // its story video is unlocked
+    this.clock.ended = this.clock.session || 0;
+    this.releaseLore("end");
     const auto = this.inbox.filter((e) => e.file?.keep === "auto");
     if (auto.length) {
       this.inbox = this.inbox.filter((e) => e.file?.keep !== "auto");
@@ -839,7 +854,7 @@ export class LobbyHost {
   async claimRoom(wanted) {
     const { code, gmToken } = await post("/api/room", wanted ? { code: wanted } : {});
     if (wanted && code !== wanted) {
-      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, stockKey, storyKey, inboxKey, setupKey, netKey]) {
+      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, stockKey, storyKey, inboxKey, setupKey, netKey, loreRoomKey]) {
         const value = localStorage.getItem(key(wanted));
         if (value != null) localStorage.setItem(key(code), value);
       }
@@ -899,6 +914,7 @@ export class LobbyHost {
   milestoneComplete(rng = Math.random) {
     const n = this.milestones + 1;
     localStorage.setItem(this.milestoneKey, String(n));
+    this.releaseLore("milestone"); // sent with the awards; the phone plays it first
     // Cart Mart's weapon lottery: new weapons join the shop.
     // Wholesale (Black Courier): 2 new weapons instead of 1 when anyone in the party has it.
     const wholesale = Object.values(this.characters).some((c) => ownsAbility(c, "bc:wholesale"));
@@ -1089,7 +1105,7 @@ export class LobbyHost {
   // ---- Campaign files (Jason, 2026-11-29) ----
   // Everything this room keeps on the GM's computer, for engine/campaignfile.js.
   campaignData({ npcs = [], commandWindowBonus = 0 } = {}) {
-    return { room: this.code, characters: this.characters, clock: this.clock, milestones: this.milestones, npcs, commandWindowBonus, weaponStock: this.weaponStock, story: this.story, setup: this.setup, blackMarket: this.bmUnlocked, networkRoom: this.net };
+    return { room: this.code, characters: this.characters, clock: this.clock, milestones: this.milestones, npcs, commandWindowBonus, weaponStock: this.weaponStock, story: this.story, setup: this.setup, blackMarket: this.bmUnlocked, networkRoom: this.net, lore: this.lore };
   }
 
   // Replace this room's campaign with one read from a file (readCampaignFile).
@@ -1107,6 +1123,7 @@ export class LobbyHost {
     if (campaign.setup) this.setup = { ...campaign.setup, locked: true };
     if (campaign.networkRoom) this.net = campaign.networkRoom;
     this.clock = { ...campaign.clock, runningSince: null };
+    this.lore = campaign.lore;
     this.saveClock(); // also delivers anything due, tells the players and redraws
   }
 
@@ -1135,6 +1152,11 @@ export class LobbyHost {
       return;
     }
     if (message.type === "check-result") return this.checkResult(playerId, message);
+    if (message.type === "lore-seen") {
+      const lore = this.lore, n = Math.min(lore.due, Math.floor(Number(message.n) || 0));
+      if (this.characters[playerId] && n > (lore.seen[playerId] || 0)) { lore.seen[playerId] = n; this.lore = lore; }
+      return;
+    }
     if (message.type === "gm-message") {
       const text = String(message.text || "").trim();
       if (text) this.toInbox({ from: playerId, fromName: this.nameOf(playerId), to: "gm", toName: "GM", text });
@@ -1532,7 +1554,7 @@ export class LobbyHost {
     this.checkBlackMarket();
     // Players' devices never receive Network ratings that haven't bled through yet.
     const characters = Object.fromEntries(Object.entries(this.characters).map(([pid, c]) => [pid, this.playerView(c)]));
-    this.send({ type: "lobby", players: this.players, characters, clock: clockView(this.clock), setup: this.setup }, to);
+    this.send({ type: "lobby", players: this.players, characters, clock: clockView(this.clock), setup: this.setup, lore: this.lore }, to);
   }
 }
 
@@ -1674,6 +1696,7 @@ export class LobbyGuest {
       this.onHeld?.();
       this.pump();
       this.setup = msg.setup || null;
+      this.lore = msg.lore || null; // Lore Videos: the setting and what has played
       this.saveCache();
       this.handlers.onLobby?.();
     } else if (msg.type === "created") this.handlers.onCreated?.();
@@ -1839,6 +1862,11 @@ export class LobbyGuest {
   // Inverted Outcome (Chaos Engineer) on another player's critical check.
   invertCheck(checkId) { return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "dt-invert", checkId } }).catch(() => {}); }
   leakScript() { return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "sh-leak" } }); }
+
+  // A Lore Video started here: the GM's computer remembers it for this player (it's also kept on this device).
+  loreSeen(n) {
+    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "lore-seen", n } }).catch(() => {});
+  }
 
   messageGm(text) {
     return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "gm-message", text: String(text).slice(0, 400) } });

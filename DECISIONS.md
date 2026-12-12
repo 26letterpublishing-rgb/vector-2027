@@ -6426,13 +6426,19 @@ The name "Mentor" is a placeholder.
 - Long Fade (2026-12-11): Jason: "increase the death save window for that ability from 30 seconds to 60". Now 60 s
   (still −1 s per death save rolled before).
 
-## 2026-12-12 — Story videos in the app
+## 2026-12-12 — Lore Videos in the app
 Jason: "after session 1 is finished, when players log in to Vector, after they join the room, it auto-plays this video
 in the app? Add a "skip" button ... and then they get a new inbox link that takes them to these videos. Don't add each
 video link as a new inbox message. Have a dropdown arrow that shows all the videos they've "unlocked" so far."
 Jason approved the preview: "You can add episode 1. I'll give you links to the other episodes later on."
-- Built: engine/lorevideos.js (the episode list: YouTube id, `after` = the session that must be over), ui/lorevideos.js.
-- A session is over when the GM taps End Session, or when the next session begins.
-- Plays once per character per device, on joining; waits for the tutorial and cards; a fight or a GM check closes it.
-  Not after a fight's reload. The inbox's "Story videos" line appears once the first video has played.
-- The sessions for Episodes 2 and later: Jason will send them with the links.
+- The GM's setting (Jason, same day): "Add a settings toggle for the GM that says "Show Lore Videos" By default it's on.
+  The GM can toggle this to "Each Session" or "Each Milestone". If it's toggled to each Milestone, the video plays first,
+  before any awards are given. If the GM switches settings the app will "catch players up" to the setting and play all
+  videos not shown to them yet during the next award/session."
+- Built: engine/lorevideos.js (the episode list and rules), ui/lorevideos.js, GM Settings tab, saved per room and in
+  campaign files. The nth episode goes with the nth session that's over, or the nth Milestone.
+- A session is over when the GM taps End Session, or when the next one begins. It plays when the player joins, or at
+  Begin Session if they're already in the room. Switching plays nothing until the next session or Milestone.
+- Each episode plays once per player. A new character's tutorial and first cards come first; otherwise a video comes
+  before waiting award cards. A fight or a GM check closes it. With several waiting there's also "Skip all" (my addition).
+- The inbox line is called "Lore Videos", to match the GM's setting.

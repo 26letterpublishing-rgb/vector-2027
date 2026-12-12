@@ -15,6 +15,7 @@
 import { cleanCharacter } from "./charfile.js";
 import { cleanSetup } from "./roomsetup.js";
 import { cleanStartDate, clockMs, newClock } from "./playclock.js";
+import { cleanLore } from "./lorevideos.js";
 import { validateNpc } from "./npcs.js";
 
 export const CAMPAIGN_FORMAT = "vector-campaign";
@@ -32,7 +33,7 @@ const int = (v, lo, hi, fallback = lo) => {
 };
 
 // What goes in the file. The clock is saved paused (its reading right now).
-export function campaignFile({ room = null, characters = {}, clock = null, milestones = 0, npcs = [], commandWindowBonus = 0, weaponStock = null, story = null, setup = null, blackMarket = false, networkRoom = null }, now = new Date()) {
+export function campaignFile({ room = null, characters = {}, clock = null, milestones = 0, npcs = [], commandWindowBonus = 0, weaponStock = null, story = null, setup = null, blackMarket = false, networkRoom = null, lore = null }, now = new Date()) {
   const c = clock || newClock();
   return {
     format: CAMPAIGN_FORMAT,
@@ -40,7 +41,7 @@ export function campaignFile({ room = null, characters = {}, clock = null, miles
     savedAt: now.toISOString(),
     room,
     party: JSON.parse(JSON.stringify(characters)),
-    clock: { totalMs: clockMs(c, now.getTime()), runningSince: null, session: c.session || 0, heldByFight: false, startDate: cleanStartDate(c.startDate) },
+    clock: { totalMs: clockMs(c, now.getTime()), runningSince: null, session: c.session || 0, heldByFight: false, startDate: cleanStartDate(c.startDate), ended: c.ended || 0 },
     milestones: int(milestones, 0, 1e6, 0),
     // Cart Mart's weapon lottery: which weapons the Milestones have added.
     weaponStock: cleanStock(weaponStock),
@@ -52,6 +53,8 @@ export function campaignFile({ room = null, characters = {}, clock = null, miles
     npcs: JSON.parse(JSON.stringify(npcs || [])),
     // The Network: the GM's campaign words, waiting tasks, chains, who finished what.
     networkRoom: cleanNetRoom(networkRoom),
+    // Lore Videos: the setting, what's released, who has been shown what.
+    lore: cleanLore(lore, c),
     settings: { commandWindowBonus: int(commandWindowBonus, 0, 3600, 0) },
   };
 }
@@ -106,6 +109,7 @@ export function readCampaignFile(source) {
     setup: cleanSetup(data.setup), // older files: null (the room keeps its own)
     npcs: npcs.length ? npcs : null, // null: keep the GM's current library
     commandWindowBonus: int(data.settings?.commandWindowBonus, 0, 3600, 0),
+    lore: cleanLore(data.lore, clock),
     networkRoom: data.networkRoom ? cleanNetRoom(data.networkRoom) : null, // older files: the room keeps its own
   };
   return { ok: true, campaign, skipped };

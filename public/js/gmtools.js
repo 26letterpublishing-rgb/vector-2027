@@ -144,6 +144,18 @@ function fightMusicHTML() {
     </section>`;
 }
 
+// Show Lore Videos (Jason, 2026-12-12): on by default; a new one each session or each Milestone.
+function loreHTML(h) {
+  const l = h.lore;
+  const btn = (attr, v, label, on) => `<button type="button" class="mini-btn ${on ? "go" : ""}" ${attr}="${v}" aria-pressed="${on}">${label}</button>`;
+  return `<section class="tool-card"><h2>Show Lore Videos</h2>
+      <p class="fine">Vector's story, one short episode at a time, on every player's screen. They can skip it, and find it again in their inbox.</p>
+      <div class="roster-actions">${btn("data-lore-on", 1, "On", l.on)}${btn("data-lore-on", 0, "Off", !l.on)}</div>
+      ${l.on ? `<div class="roster-actions">${btn("data-lore-every", "session", "Each Session", l.every === "session")}${btn("data-lore-every", "milestone", "Each Milestone", l.every === "milestone")}</div>
+      <p class="fine">${l.every === "session" ? "Plays when players join after a session ends, or at Begin Session if they're already here." : "Plays at each Milestone, before the awards."} If you switch, players catch up on any they missed at the next ${l.every === "session" ? "session" : "Milestone"}.</p>` : ""}
+    </section>`;
+}
+
 function settingsHTML(ui) {
   const g = gmState(ui);
   const h = ui.host;
@@ -169,6 +181,7 @@ function settingsHTML(ui) {
       <small class="fine">Loading replaces this room's party, play clock and Milestones with the file's. Players get their characters back when they join this room from the same device.</small>
     </section>
     ${snapshotsHTML(g)}
+    ${loreHTML(h)}
     ${fightMusicHTML()}
     <section class="tool-card"><h2>Interface sounds</h2>
       <p class="fine">A quiet tick when you change tabs and a soft click on other buttons, on this computer.</p>
@@ -1011,6 +1024,9 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
     if (b.dataset.gmClicks === "1") sound.uiToggle(true);
     render();
   }));
+  // Settings: Lore Videos.
+  root.querySelectorAll("[data-lore-on]").forEach((b) => b.addEventListener("click", () => h.setLore({ on: b.dataset.loreOn === "1" })));
+  root.querySelectorAll("[data-lore-every]").forEach((b) => b.addEventListener("click", () => h.setLore({ every: b.dataset.loreEvery })));
   // Settings: fight music.
   root.querySelector("[data-gm-song]")?.addEventListener("change", (e) => { setGmAudio("song", e.target.value); render(); });
   root.querySelectorAll("[data-gm-audio]").forEach((b) => b.addEventListener("click", () => { setGmAudio(b.dataset.gmAudio, b.dataset.v === "1"); render(); }));

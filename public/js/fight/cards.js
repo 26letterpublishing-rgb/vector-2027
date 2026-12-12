@@ -11,9 +11,8 @@ import { loadMessages, markMessagesRead, saveMessage, loadNotes, showActionUnloc
 import { isPromptOpen } from "../ui/rollprompt.js";
 import { sound } from "../ui/sound.js";
 import { music } from "../ui/music.js";
-import { loreBoxHTML, wireLoreBox, shownVideos, loreUnread } from "../ui/lorevideos.js";
-import { loreKey } from "../engine/lorevideos.js"; // Story videos
-import { $, app, combat, damageShow, guest, lobbyClient, map, ring } from "../main.js";
+import { loreBoxHTML, wireLoreBox, loreUnread } from "../ui/lorevideos.js"; // Lore Videos
+import { $, app, combat, damageShow, guest, lobbyClient, loreSeen, loreWho, map, ring } from "../main.js";
 import { openBoard, fileChipHTML } from "../ui/whiteboard.js";
 import { startTutorial } from "./tutorial.js";
 import { hpThreshold } from "../engine/rules.js";
@@ -39,6 +38,7 @@ export function animationBusy() {
   return Boolean(app.animEndAt) && now - app.animEndAt < 1000;
 }
 export function runCardQueue() {
+  if (app.loreHold) return; // a Lore Video plays before any awards (Jason, 2026-12-12)
   if (app.tut && !app.tut.cardsFree) return; // the first-run tutorial lets them out at "Something new!"
   if (app.cardQueue.length && animationBusy()) { clearTimeout(app.cardRetry); app.cardRetry = setTimeout(runCardQueue, 300); return; }
   if (!app.cardQueue.length && !app.tut && app.coachCharacterTab && !app.cardOpen && !document.querySelector(".modal-layer")) { app.coachCharacterTab = false; coachCharacterTab(); }
@@ -474,15 +474,13 @@ export function renderInbox() {
   const notes = loadNotes();
   const room = lobbyClient?.code;
   const messages = room ? loadMessages(room) : [];
-  $("inboxDot")?.classList.toggle("hidden", !notes.some((n) => n.unread && n.key !== "tut-intro") && !messages.some((m) => m.unread) && !(room && loreUnread(loreKey(lobbyClient.character))));
-  // The story videos: one line with an arrow, every video unlocked so far (Jason, 2026-12-12).
+  $("inboxDot")?.classList.toggle("hidden", !notes.some((n) => n.unread && n.key !== "tut-intro") && !messages.some((m) => m.unread) && !(room && loreUnread(loreWho())));
+  // The Lore Videos: one line with an arrow, every video that has played so far (Jason, 2026-12-12).
   const lore = $("loreBox");
   if (lore) {
-    const who = room ? loreKey(lobbyClient.character) : "";
-    const over = who ? lobbyClient.clock?.over || 0 : 0;
-    const html = who ? loreBoxHTML(over, shownVideos(who), { opened: Boolean(lore.querySelector("details[open]")) }) : "";
-    if (lore.innerHTML !== html) lore.innerHTML = html;
-    wireLoreBox(lore, over, who ? shownVideos(who) : []);
+    const seen = room ? loreSeen() : 0;
+    const html = loreBoxHTML(seen, { opened: Boolean(lore.querySelector("details[open]")) });
+    if (lore.innerHTML !== html) { lore.innerHTML = html; wireLoreBox(lore, seen); }
   }
   // Messages with the GM (only in a game room).
   const box = $("inboxMessages");

@@ -60,8 +60,8 @@ import { startingHexes, loadNpcs, saveNpcs, buildNpc, buildEncounter } from "./e
 import { applyNpcGear } from "./engine/npcgear.js";
 import { newQuickCard, mountQuickCard } from "./ui/quicknpc.js";
 import { openModal } from "./ui/playerui.js";
-import { autoPlayLore, closeLoreVideo, setLoreUnread } from "./ui/lorevideos.js";
-import { loreKey } from "./engine/lorevideos.js";
+import { playLoreQueue, closeLoreVideo, setLoreUnread, seenHere, markSeen } from "./ui/lorevideos.js";
+import { loreQueue } from "./engine/lorevideos.js";
 import { answerAsGm } from "./net/gmpresence.js";
 import { LobbyGuest } from "./net/lobby.js";
 import { saveNote, takeHeldMessages, clearAutoFiles } from "./ui/playerui.js";
@@ -2203,7 +2203,7 @@ function renderSheetSetting() {
     });
   });
 }
-$("inboxBtn").addEventListener("click", () => { renderInbox(); if (lobbyClient) setLoreUnread(loreKey(lobbyClient.character), false); openPanel("inboxPanel"); markNotesRead(); if (lobbyClient) markMessagesRead(lobbyClient.code); $("inboxDot")?.classList.add("hidden"); });
+$("inboxBtn").addEventListener("click", () => { renderInbox(); if (lobbyClient) setLoreUnread(loreWho(), false); openPanel("inboxPanel"); markNotesRead(); if (lobbyClient) markMessagesRead(lobbyClient.code); $("inboxDot")?.classList.add("hidden"); });
 $("scrim").addEventListener("click", closePanels);
 document.querySelectorAll("[data-close]").forEach((n) => n.addEventListener("click", closePanels));
 
@@ -2696,24 +2696,39 @@ function messagesWait() {
   return Boolean(app.tut) || tour || app.cardOpen || app.cardQueue.length > 0 || animationBusy() || Boolean(document.querySelector(".modal-layer, .tap-to-open, .lore-layer"));
 }
 
-// The story video of the last session that's over (Jason, 2026-12-12): plays once, right after joining the room. It
-// waits for the tutorial and cards, and never starts in or after a fight (the screen reloads when one ends).
-const LORE_LATER = "vector.loreLater";
-let loreChecked = false;
-function loreOnJoining() {
-  if (loreChecked || !lobbyClient?.gotLobby || !lobbyClient.clock || !lobbyClient.character) return;
-  loreChecked = true;
-  renderInbox(); // the videos already unlocked, now that the GM has answered
-  try { if (sessionStorage.getItem(LORE_LATER)) { sessionStorage.removeItem(LORE_LATER); return; } } catch { /* storage blocked */ }
-  const who = loreKey(lobbyClient.character);
-  const over = lobbyClient.clock.over || 0; // as it was on joining
+// ---- Lore Videos (Jason, 2026-12-12; engine/lorevideos.js) ----
+// Everything this player hasn't been shown plays on joining the room, at Begin Session, and at a Milestone (before its
+// award cards), whichever the GM's setting asks for. Never in a fight: it waits for the screen to come home.
+export const loreWho = () => (lobbyClient ? `${lobbyClient.code}.${lobbyClient.playerId}` : "");
+export const loreSeen = () => Math.max(seenHere(loreWho()), lobbyClient?.lore?.seen?.[lobbyClient.playerId] || 0);
+let loreCue = null;
+let loreTimer = 0;
+// A new character: the tutorial and the first cards come before the videos.
+let loreAfterCards = false;
+const firstRun = () => {
+  try { if (sessionStorage.getItem("vector.newChar") || (sessionStorage.getItem("vector.tutorial") && !readSeen(lobbyClient.character, "introTutorial"))) return true; } catch { /* storage blocked */ }
+  return Boolean(app.tut) || Boolean(app.holdCards);
+};
+function loreCheck() {
+  const lore = lobbyClient?.gotLobby ? lobbyClient.lore : null;
+  if (!lore || !lobbyClient.character || lobbyClient.character.deceased || lore.cue === loreCue) return;
+  loreCue = lore.cue;
+  if (loreTimer || !loreQueue(lore, loreSeen()).length) return;
+  if (firstRun()) loreAfterCards = true; else app.loreHold = true;
+  const stop = () => { clearInterval(loreTimer); loreTimer = 0; app.loreHold = false; };
   const began = Date.now();
-  const timer = setInterval(() => {
-    if (app.fightLive || lobbyClient.character?.deceased) { clearInterval(timer); return; }
-    if (Date.now() - began < 1500 || app.holdCards || isPromptOpen() || messagesWait()) return;
-    clearInterval(timer);
-    autoPlayLore(over, who, { onClose: () => { renderInbox(); runCardQueue(); } });
-  }, 300);
+  loreTimer = setInterval(() => {
+    if (app.fightLive) { stop(); return; } // the page comes home with a reload, and checks again
+    if (Date.now() - began < 800) return;
+    if (loreAfterCards ? firstRun() || messagesWait() : app.cardOpen || animationBusy() || document.querySelector(".modal-layer, .lore-layer")) return;
+    if (isPromptOpen() || app.rolling) return;
+    clearInterval(loreTimer);
+    const who = loreWho();
+    playLoreQueue(loreQueue(lobbyClient.lore, loreSeen()), {
+      onShown: (n) => { markSeen(who, n); setLoreUnread(who, true); lobbyClient.loreSeen(n); },
+      onDone: () => { stop(); loreAfterCards = false; renderInbox(); runCardQueue(); },
+    });
+  }, 250);
 }
 
 // Replace the GM-only game actions with messages to the GM.
@@ -2760,10 +2775,11 @@ async function startGuest(name) {
       maybeStartTutorial(lobbyClient.character);
       // An Attribute the GM revealed (a check): its unlock card, even mid-fight.
       checkRevealedAttributes(lobbyClient.character);
+      loreCheck(); // before the home screen queues any award cards
       if (!app.fightLive) showPartyAtHome();
       celebratePurchase();
       cartMartRefresh();
-      loreOnJoining();
+      renderInbox(); // the Lore Videos line, now that the GM has answered
     },
     onEncounter: () => { closeLoreVideo();  app.lobbyRoom = true; if (!app.fightLive) combat.log("The GM is starting a fight…", { kind: "system" }); },
     onPurchased: (msg) => { if (app.purchase) app.purchase.result = msg; celebratePurchase(); },
@@ -2852,7 +2868,7 @@ async function startGuest(name) {
     onStatus: () => { renderRoomPanel(); if (!$("joinOverlay").classList.contains("hidden") && !app.lobbyRoom) showJoinOverlay(); },
     onKicked: () => { renderRoomPanel(); showJoinOverlay(); },
     // The fight is over: back to the party at home (a fresh start of this screen).
-    onEncounterOver: () => { if (!app.leaving) { app.leaving = true; try { sessionStorage.setItem(LORE_LATER, "1"); } catch { /* storage blocked */ } location.reload(); } },
+    onEncounterOver: () => { if (!app.leaving) { app.leaving = true; location.reload(); } },
   });
   const send = (action, args) => { guest.intent(action, args); app.sig = ""; return { ok: true }; };
   const answered = (action, args) => { app.answeredKey = pendingKey(combat.state.pending); return send(action, args); };
