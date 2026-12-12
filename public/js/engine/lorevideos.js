@@ -5,6 +5,15 @@
 export const LORE_VIDEOS = [
   { n: 1, title: "First Contact", yt: "6_IgE6CWTnw", seconds: 144 },
   { n: 2, title: "The Holloman Film", yt: "_3kCh1KdF8c", seconds: 119 },
+  { n: 3, title: "The Cover-Up", yt: "DchxMJKGxZ8", seconds: 154 },
+  { n: 4, title: "Linkup", yt: "9hDMyJrk1YQ", seconds: 169 },
+  { n: 5, title: "The Distraction", yt: "kItq25lXPOA", seconds: 173 },
+  { n: 6, title: "Karma", yt: "f588T_a9k9E", seconds: 166 },
+  { n: 7, title: "Requests", yt: "HphQAbLAVU0", seconds: 98 },
+  { n: 8, title: "Convergence", yt: "ODPY-jxFQIU", seconds: 89 },
+  { n: 9, title: "The Takeover", yt: "OFLHLj_8HHw", seconds: 154 },
+  { n: 10, title: "The Perfect Assassination", yt: "22DZRvN7iV4", seconds: 114 },
+  { n: 11, title: "The Megacorps", yt: "loP3wtOfxNM", seconds: 150 },
 ];
 
 // The room's state, kept on the GM's computer:
