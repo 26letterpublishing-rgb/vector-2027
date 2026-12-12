@@ -4,6 +4,7 @@
 // session that's over, or the nth Milestone.
 export const LORE_VIDEOS = [
   { n: 1, title: "First Contact", yt: "6_IgE6CWTnw", seconds: 144 },
+  { n: 2, title: "The Holloman Film", yt: "_3kCh1KdF8c", seconds: 119 },
 ];
 
 // The room's state, kept on the GM's computer:
