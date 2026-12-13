@@ -4,11 +4,12 @@
 import { attributeOptions } from "../engine/advancement.js";
 import { armorTrack } from "../engine/armor.js";
 import { fmt } from "../engine/combat.js";
-import { ATTRIBUTES, CONFIG, SHEET_REVEAL } from "../engine/config.js";
+import { ATTRIBUTES, CONFIG, SHEET_REVEAL, attributeKeys } from "../engine/config.js";
 import { skillFamily } from "../engine/creation.js";
 import { ratingForDice } from "../engine/dice.js";
 import { MAX_TIER, insightTier, insightInt } from "../engine/insight.js";
-import { attributeDice, attributeRating, commandWindowSeconds, corePenalty, decisionSpeed, exertionMax, hpThreshold, coreThreshold, moveSpeed } from "../engine/rules.js";
+import { attributeDice, rollingDice, skillLevel, attributeRating, commandWindowSeconds, corePenalty, decisionSpeed, exertionMax, hpThreshold, coreThreshold, moveSpeed } from "../engine/rules.js";
+import { averageOf, chanceOf, checkSpread, deathSavesAhead } from "../engine/odds.js";
 import { canRest } from "../engine/rest.js";
 import { wornArmor } from "../engine/shop.js";
 import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
@@ -129,7 +130,7 @@ export function vitalsHTML(c) {
     // Low INT: the marks, plus the Threshold once Health is unlocked (Jason, 2026-11-30).
     : `<div class="vital"><div class="vital-head"><strong>HP</strong></div><div class="marks">${marks}</div>${hthShown ? `<div class="hp-sub"><b>Threshold</b> <span>${attrNum("HTH", threshold)}</span></div>` : ""}</div>`;
   // Exertion shows once the character has some (it comes with Willpower);
-  // INT 3 adds its numbers and text. Rest sits under it (Willpower 4, the
+  // INT 4 adds its numbers and text. Rest sits under it (Willpower 4, the
   // player's own sheet in a game room).
   const restBtn = canRest(c) && guest && lobbyClient?.character && c.id === lobbyClient.character.id
     ? `<button type="button" class="chip-btn rest-btn" data-rest>Rest</button>` : "";
@@ -150,15 +151,42 @@ export function vitalsHTML(c) {
   const moveText = shows("moveText");
   return `${armorBlock}
     ${hpBox}
+    ${tier >= 7 ? deathSaveBoxHTML(c) : ""}
     ${exertionBox}
     ${decisionBox}
     ${commandBox}
+    ${tier >= 6 ? oddsBoxHTML(c) : ""}
     <div class="vital"><div class="vital-head"><strong>Move Speed${moveText ? ` ${speed}` : ""}</strong>${moveText ? `<span>${fmt(CONFIG.secondsPerMoveSpeed / speed, 2)}s per hex</span>` : ""}</div>
       <svg class="move-demo" viewBox="0 0 ${rowW.toFixed(1)} ${DEMO_HEX_R * 2 + 6}">${hexes}
         <g data-vital="walker"><g transform="rotate(0)"><svg x="-14" y="-14" width="28" height="28" viewBox="0 0 64 64" overflow="hidden" data-vital="walkerFrame"><image href="assets/sprites/${c.sprite}-256x64.png" width="256" height="64" preserveAspectRatio="none"/></svg></g></g>
       </svg>
       ${moveText ? calc(`Walking ten hexes at real speed.${at(1, ` ${feeds("DEX", "Athletics")}`)}`) : ""}
       ${moveText ? at(2, calc(`ceil(DEX ${attrNum("DEX", dex)} ÷ 2) + Athletics ${attrNum("HTH", ath)} = ${speed}. A hex takes ${CONFIG.secondsPerMoveSpeed} ÷ ${speed} = ${fmt(CONFIG.secondsPerMoveSpeed / speed, 2)}s.`)) : ""}</div>`;
+}
+
+const percent = (p) => (p <= 0 ? "0%" : p >= 1 ? "100%" : p < 0.01 ? "<1%" : p > 0.99 ? ">99%" : `${Math.round(p * 100)}%`);
+
+// Insight "The odds" (INT 8): what each unlocked Attribute's dice usually roll.
+export function oddsBoxHTML(c) {
+  const keys = attributeKeys(c).filter((k) => c.attributes[k]?.visible);
+  if (!keys.length) return "";
+  const rows = keys.map((k) => {
+    const spread = checkSpread(c, k);
+    return `<tr><th>${attrNum(k, k)}</th><td><b>${fmt(averageOf(spread), 1)}</b></td>${[10, 15, 20].map((n) => `<td>${percent(chanceOf(spread, n))}</td>`).join("")}</tr>`;
+  }).join("");
+  return `<div class="vital"><div class="vital-head"><strong>The odds</strong></div>
+      <table class="insight-table"><thead><tr><th></th><th>average</th><th>10+</th><th>15+</th><th>20+</th></tr></thead><tbody>${rows}</tbody></table>
+      ${calc("Your dice alone, keeping the two highest. A Skill adds its level on top: with a Skill of 3, look for 3 less than the number you need.")}</div>`;
+}
+
+// Insight "Cheating death" (INT 9): the death saves ahead. Willpower still hidden: no chance to live shown.
+export function deathSaveBoxHTML(c) {
+  const known = Boolean(c.attributes.WIL?.visible);
+  const resist = skillLevel(c, "Resist Death");
+  const rows = deathSavesAhead(c).map((s, i) => `<tr><th>${i ? `+${i}` : "next"}</th><td>${s.wait}s</td><td>${s.difficulty}+</td>${known ? `<td><b>${percent(s.chance)}</b></td>` : ""}</tr>`).join("");
+  return `<div class="vital"><div class="vital-head"><strong>Death saves</strong><span>${c.deathSaves ? `${c.deathSaves} rolled so far` : "none rolled"}</span></div>
+      <table class="insight-table"><thead><tr><th></th><th>time left</th><th>you need</th>${known ? "<th>you live</th>" : ""}</tr></thead><tbody>${rows}</tbody></table>
+      ${calc(`If your last ✕ Core mark goes, you have this long to be healed before you roll ${known ? `Willpower ${attrNum("WIL", rollingDice(c, "WIL").map((d) => `d${d}`).join(" + "))} (two highest)` : "Willpower"} + Resist Death ${resist} × 2. Every death save you ever roll makes the next one shorter and harder. It never resets.`)}</div>`;
 }
 
 // Is this the viewer's own character? On a player's device: their lobby

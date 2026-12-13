@@ -202,22 +202,26 @@ export function queueStartingCards(c) {
   app.cardQueue.unshift(...cards);
 }
 
-// Each Insight layer a character opens (INT 2 to 6; one per session or Milestone) gets an INSIGHT UNLOCKED
-// card (once per character, remembered on this device by its INT; "insight" is the old memory, by the five old tiers).
+// Each Insight layer a character opens (INT 3 to 11; one per session or Milestone) gets an INSIGHT UNLOCKED
+// card (once per character, remembered on this device by its tier; "insightInt" and "insight" are older memories).
 export function checkInsight(c) {
   if (!c) return;
-  const seenInt = () => Number(readSeen(c, "insightInt") || [0, 2, 3, 4, 6, 8][Number(readSeen(c, "insight") || 0)] || 0);
-  const seen = seenInt();
+  const seenTier = () => {
+    if (readSeen(c, "insightTier")) return Number(readSeen(c, "insightTier"));
+    const oldInt = Number(readSeen(c, "insightInt") || 0); // the layers sat at INT 2 to 6
+    return oldInt ? [2, 3, 4, 5, 6].filter((int) => oldInt >= int).length : [0, 1, 2, 3, 5, 5][Number(readSeen(c, "insight") || 0)] || 0;
+  };
+  const seen = seenTier();
   const tier = insightTier(c);
   // Every layer reached gets its card, marked seen only once it shows (a reload or a fight starting
   // before then no longer loses it). Queued once per page.
   app.insightQueued ||= new Set();
   for (const level of INSIGHT_LEVELS) {
     const id = `${c.id}:${level.tier}`;
-    if (level.int <= seen || level.tier > tier || app.insightQueued.has(id)) continue;
+    if (level.tier <= seen || level.tier > tier || app.insightQueued.has(id)) continue;
     app.insightQueued.add(id);
     queueCard((done) => {
-      if (seenInt() < level.int) writeSeen(c, "insightInt", String(level.int));
+      if (seenTier() < level.tier) writeSeen(c, "insightTier", String(level.tier));
       showInsightCard(lobbyClient?.character || c, level, done);
     });
   }

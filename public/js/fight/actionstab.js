@@ -6,6 +6,7 @@ import { ATTRIBUTES } from "../engine/config.js";
 import { app } from "../main.js";
 import { diceText, fmt } from "../engine/combat.js";
 import { ABILITIES_REVEAL, ACTIONS, CONFIG, DETAIN_RULES, DISARM_RULES, GUN_RULES, PRONE_RULES, ROCKET_RULES, TACKLE_RULES, WEAPONS, WRESTLE_NEEDS } from "../engine/config.js";
+import { averageDamage, punchDice } from "../engine/odds.js";
 import { actionTiming, aimSecondsFor, attributeDice, rollingDice, attributeRating, canAim, drawSecondsOf, gunTiming, moveSpeed, phaseShareOff, reloadSecondsOf, skillLevel } from "../engine/rules.js";
 import { CARRY_SLOTS, HOLSTER_NAMES, ammoCount, catalogItem, diceLabel, holsteredGuns } from "../engine/shop.js";
 import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
@@ -19,12 +20,12 @@ import { calc, feeds, viewerInt, viewerTier } from "./vitals.js";
 import { raceAbilityHTML } from "./shapeshift.js";
 
 // What this tab shows the viewer (ABILITIES_REVEAL): reveal(c).times etc.
-// The point math (INT 6) waits for its own Insight.
+// The point math (INT 7) waits for its own Insight.
 function reveal(c) {
   const int = viewerInt(c);
   return { times: int >= ABILITIES_REVEAL.times, rows: int >= ABILITIES_REVEAL.rows, all: int >= ABILITIES_REVEAL.all, tier: viewerTier(c) };
 }
-// Below INT 4: no small explanation text; below INT 2: no numbers either.
+// Below INT 5: no small explanation text; below INT 3: no numbers either.
 function trimmed(c, html) {
   const r = reveal(c);
   let out = r.all ? html : html.replace(/<small class="calc">[\s\S]*?<\/small>/g, "");
@@ -48,7 +49,7 @@ export function phaseMathHTML(c, phase) {
   const floored = raw < min;
   const label = { preparation: "Preparation", execution: "Execution", recovery: "Recovery" }[phase];
   const tier = reveal(c).tier;
-  // INT 2 shows what drives each phase; INT 6 the full point math.
+  // INT 3 shows what drives each phase; INT 7 the full point math.
   return `<div class="phase-math">
     <div class="pm-head"><i style="background:${PHASE_COLORS[phase]}"></i>${label}<span>${tier >= 1 ? `${spec.attribute} ${attrNum(spec.attribute, a)} · ${spec.skill} ${s}` : ""}</span><b>${fmt(final, 3)}s</b></div>
     ${tier >= 5 ? `<div class="pm-line">points = ${pa}×(${spec.attribute} ${attrNum(spec.attribute, a)} − 1) + ${ps}×(${spec.skill} ${s} − 1) = <b>${points}</b></div>
@@ -75,6 +76,24 @@ export function reverenceCardHTML(c) {
   </div>`;
 }
 
+// Insight "The odds" (INT 8) and "Damage over time" (INT 10): an attack's average damage, and that per second.
+function averageRowsHTML(c, dice, mult, seconds) {
+  const { tier } = reveal(c);
+  if (tier < 6) return "";
+  const average = averageDamage(c, dice, mult);
+  return `<div>Average damage <b>${fmt(average, 1)}</b><small class="calc">A plain hit: no critical, and the target is between actions.</small></div>
+          ${tier >= 8 ? `<div>Damage per second <b>${fmt(average / seconds, 2)}</b><small class="calc">${fmt(average, 1)} ÷ ${fmt(seconds, 2)}s, from Preparation to the end of Recovery, if every attack hits.</small></div>` : ""}`;
+}
+// Insight "Attack matchups" (INT 11): what the target is doing when the attack lands.
+export function matchupsHTML() {
+  const times = { decision: "Deciding", preparation: "Preparation", execution: "Execution", recovery: "Recovery" };
+  const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "±0");
+  const rows = Object.entries(times).map(([phase, name]) => `<tr><th>${name}</th><td>${signed(CONFIG.dodgeModifierByPhase[phase])}${phase === "recovery" ? "*" : ""}</td><td><b>×${CONFIG.damageMultiplierByPhase[phase]}</b></td></tr>`).join("");
+  return `<div class="vital"><div class="vital-head"><strong>Attack matchups</strong></div>
+      <table class="insight-table"><thead><tr><th>your target is in</th><th>their Dodge</th><th>your damage</th></tr></thead><tbody>${rows}</tbody></table>
+      ${calc("* In Recovery they also lose their highest die. What counts is what they're doing when your attack lands, not when you start it. The same goes for you when you're the target.")}</div>`;
+}
+
 export function actionsHTML(c) {
   const punch = actionTiming(c, "punch");
   const impact = punch.preparation.seconds + punch.execution.seconds;
@@ -86,8 +105,8 @@ export function actionsHTML(c) {
   const adv = ACTIONS.punch.toHitAdvantage;
   const r = reveal(c);
   const tier = r.tier;
-  // INT 1 the stopwatch; INT 2 the times; INT 3 To-Hit, Damage, Reach; INT 4
-  // the explanations (ABILITIES_REVEAL); INT 6 the point math and the multiplier's formula.
+  // INT 1-2 the stopwatch; INT 3 the times; INT 4 To-Hit, Damage, Reach; INT 5
+  // the explanations (ABILITIES_REVEAL); INT 7 the point math and the multiplier's formula.
   return `${reverenceCardHTML(c)}
     <div class="vital"><div class="vital-head"><strong>Punch</strong>${r.times ? `<span>${fmt(punch.total, 2)}s total · lands at ${fmt(impact, 2)}s</span>` : ""}</div>
       <div class="punch-demo"><svg viewBox="0 -22 100 122" data-vital="punch"></svg>
@@ -97,9 +116,11 @@ export function actionsHTML(c) {
           <div>Damage <b>STR ${attrNum("STR", strDice)} × ${attrNum("STR", fmt(mult, 1))}</b>
             ${tier >= 5 ? `<small class="calc">× ${attrNum("STR", fmt(mult, 1))} = 1 + 0.1 × STR ${attrNum("STR", str)} × (STR ${attrNum("STR", str)} − 1) = 1 + ${fmt(0.1 * str * (str - 1), 1)}. Rolled damage is multiplied, then rounded down.</small>` : ""}</div>
           <div>Reach <b>same or adjacent hex</b></div>
+          ${averageRowsHTML(c, punchDice(c), mult, punch.total)}
           ${r.all ? `<small>Second hand runs at real speed and pauses where the punch lands.</small>` : ""}</div>` : ""}</div>
       ${r.times ? `${phaseMathHTML(c, "preparation")}${phaseMathHTML(c, "execution")}${phaseMathHTML(c, "recovery")}` : ""}
       ${tier >= 5 ? `<small>Each Attribute level above 1 is worth ${CONFIG.phaseReduction.pointsPerAttributeLevel} points and each Skill level above 1 is worth ${CONFIG.phaseReduction.pointsPerSkillLevel}. Every point takes the same share off every phase, Punch and guns alike: ${CONFIG.phaseReduction.benchmarkPoints} points take 99.5% off (1.99s of a 2s phase). No phase goes below ${fmt(CONFIG.phaseReduction.minimumSeconds, 2)}s.</small>` : ""}</div>
+    ${tier >= 9 ? matchupsHTML() : ""}
     ${moveCardHTML(c)}
     ${weaponCardsHTML(c)}
     ${otherActionsHTML(c)}
@@ -150,13 +171,14 @@ export function weaponCardsHTML(c) {
     // The Katana: Slash takes the place of Punch.
     const rv = reveal(c);
     const head = (title) => `<div class="vital-head"><strong>${pic}${title}</strong>${rv.times ? `<span>${fmt(t.total, 2)}s · lands at ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s</span>` : ""}</div>`;
-    // INT 1-2: the weapon's name (and its times at INT 2); its rows at INT 3.
+    // INT 1-3: the weapon's name (and its times at INT 3); its rows at INT 4.
     if (!rv.rows) return `<div class="vital weapon-card">${head(w.kind === "melee" ? `Slash · ${name}` : `${w.splash ? "Fire Rocket" : "Fire Gun"} · ${name}`)}</div>`;
     if (w.kind === "melee") {
       return trimmed(c, `<div class="vital weapon-card"><div class="vital-head"><strong>${pic}Slash · ${name}</strong><span>${fmt(t.total, 2)}s · lands at ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s</span></div>
         <div class="rows">${timing}
           <div>To-Hit <b>DEX ${attrNum("DEX", diceText(rollingDice(c, "DEX")))} + Melee ${c.skills?.Melee || 0} ${signed(w.toHit)}</b><small class="calc">Reach: adjacent hexes, within 1 level. Carrying it replaces Punch.</small></div>
           <div>Damage <b>${dice} × ${attrNum("STR", fmt(strMult, 1))} STR (two hands)</b><small class="calc">One hand: ${diceLabel(w.oneHandDice || w.damageDice)}. A critical adds ×${w.critExtra} on top of the ×2.</small></div>
+          ${averageRowsHTML(c, w.damageDice, strMult, t.total)}
           ${special}</div></div>`);
     }
     const action = w.splash ? "Fire Rocket" : "Fire Gun";
@@ -165,6 +187,7 @@ export function weaponCardsHTML(c) {
       <div class="rows">${timing}
         <div>To-Hit <b>DEX ${attrNum("DEX", diceText(rollingDice(c, "DEX")))} + ${w.skill || "Firearms"} ${c.skills?.[w.skill || "Firearms"] || 0} ${signed(w.toHit)} ${w.splash ? `vs ${ROCKET_RULES.targetNumber}` : "gun"}</b><small class="calc">${hands} · −1 per ${w.range} hex${w.range === 1 ? "" : "es"} between you and the target</small></div>
         <div>Damage <b>${dice} × ${attrNum("PER", fmt(perMult, 1))} PER${w.splash ? " · blast" : ""}</b></div>
+        ${averageRowsHTML(c, w.damageDice, perMult, t.total)}
         ${w.burst ? `<div>3-Round Burst <b>+${w.burst.toHit} To-Hit · Recovery ×${w.burst.recoveryFactor}</b><small class="calc">Uses 3 rounds; multipliers keep half their bonus; hits 3 times if the Dodge misses by 6+, twice by 2-5, once by 0-1.</small></div>` : ""}
         <div>Aim <b>+${w.aimBonus} To-Hit and +1 PER die each, +${aimSecondsFor(c)}s Prep</b><small class="calc">${aims}</small></div>
         <div>Magazine <b>${item.mag ?? 0}/${w.magazine} ${escapeHtml(w.ammo)} · ${ammoCount(c, w.ammo)} spare</b><small class="calc">Reload ${reloadSecondsOf(w)}s (counts as Recovery)</small></div>

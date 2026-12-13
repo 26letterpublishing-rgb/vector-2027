@@ -6518,3 +6518,18 @@ Jason: "if reverence is owned, the player still gets the option to spend to rero
 - Jason: "Insight 8 would no longer unlock something". *Its formulas (Decision speed, Skill prices) come with INT 6.
 - *INT 2 Connections stays, and counts as one unlock.
 - *Card texts for INT 2 to 5 rewritten to match what the sheet really shows. *Characters who already see more keep it.
+
+## 2026-12-13 — Insight runs from INT 3 to INT 11 (replaces the INT numbers in the entry above)
+- Jason: "Lets have INT 7 unlock 1. INT 8 unlocks 2, INT 9 unlocks 3, and INT 10 unlocks 4. But i have a bigger change...
+  Everything should be pushed up one rank. So int 2 doesn't do anything, and the final unlock would be INT 11."
+- INT 3 Connections, 4 Formulas, 5 Foresight, 6 Anatomy, 7 The timing engine, 8 The odds, 9 Cheating death,
+  10 Damage over time, 11 Attack matchups. Still one per session or Milestone, in order, each with a card.
+- The odds (Vitals + attack cards): average roll and chance of 10/15/20 per unlocked Attribute, average damage.
+  *Dice alone, no Skill. *Damage is a plain hit: no critical, target between actions. Dice Explosions!, Die Fusion and
+  Brutal Dice count (`engine/odds.js`).
+- Cheating death (Vitals): *the next five death saves: time left, number needed, chance to live (chance only once
+  Willpower is unlocked).
+- Damage over time (attack cards): *average damage ÷ the attack's full time, if every attack hits.
+- Attack matchups (Actions & Abilities): *the target's Dodge modifier and damage multiplier in each phase.
+- *Characters saved earlier keep their opened layers as far as their INT still allows under the new numbers; the four
+  new layers always come one at a time.

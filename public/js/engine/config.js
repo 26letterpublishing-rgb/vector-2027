@@ -1057,15 +1057,15 @@ export const PRONE_ACTIONS = ["Carry Body", "Loot"];
 // these, the box (or its text) isn't shown. The GM and Explore Features see
 // everything.
 // The Exertion box itself shows as soon as the character has Exertion (it
-// comes with Willpower); INT 3 adds its numbers and text (Jason, 2026-11-29:
-// "INT unlocks the metadata (small text)").
-export const SHEET_REVEAL = { moveText: 3, exertion: 3, decision: 4, command: 4, hpText: 5 };
+// comes with Willpower); INT 4 adds its numbers and text (Jason, 2026-11-29:
+// "INT unlocks the metadata (small text)"). Everything moved up one INT on 2026-12-13.
+export const SHEET_REVEAL = { moveText: 4, exertion: 4, decision: 5, command: 5, hpText: 6 };
 // The Abilities tab (Jason, 2026-11-29: "INT1 would only show the stopwatch,
 // with the words Punch and Move ... by INT4 all the data would be shown"):
-// INT 1 names and stopwatches; INT 2 the times; INT 3 To-Hit, Damage and
-// the other rows; INT 4 every explanation. The point math and the damage-multiplier
-// formula wait for INT 6 (Jason, 2026-12-13; engine/insight.js).
-export const ABILITIES_REVEAL = { times: 2, rows: 3, all: 4 };
+// now INT 1-2 names and stopwatches; INT 3 the times; INT 4 To-Hit, Damage and
+// the other rows; INT 5 every explanation. The point math and the damage-multiplier
+// formula wait for INT 7 (Jason, 2026-12-13; engine/insight.js).
+export const ABILITIES_REVEAL = { times: 3, rows: 4, all: 5 };
 
 export const ATTRIBUTES = ["STR", "DEX", "HTH", "WIL", "INT", "PER", "CHA", "REA"];
 export const ATTRIBUTE_NAMES = {

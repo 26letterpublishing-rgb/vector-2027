@@ -31,6 +31,7 @@ function host() {
 test("a new character's Insight waits for the first Milestone", () => {
   const h = host();
   const c = smart();
+  c.attributes.INT.dice = [6, 4, 4, 4]; // INT 5
   assert.ok(insightTierFromInt(c) >= 1, "their INT reaches a layer");
   assert.equal(insightTier(c), 0, "but nothing shows before a Milestone or session");
   h.characters = { p1: c };
@@ -41,6 +42,7 @@ test("a new character's Insight waits for the first Milestone", () => {
 test("a session beginning also opens Insight; a later INT raise waits for the next one", () => {
   const h = host();
   const c = smart();
+  c.attributes.INT.dice = [6, 4, 4, 4]; // INT 5
   h.characters = { p1: c };
   h.beginSession();
   const before = insightTier(c);
@@ -125,34 +127,43 @@ test("the sheet's extra INT detail waits too (Jason: 'the extra data on the shee
   const { insightInt } = await import("../public/js/engine/insight.js");
   const h = host();
   const c = smart();
+  c.attributes.INT.dice = [6, 4, 4, 4]; // INT 5
   h.characters = { p1: c };
   assert.equal(insightInt(c), 0, "new: nothing extra yet");
   h.beginSession();
   const int = insightInt(c);
-  assert.ok(int >= 2);
+  assert.equal(int, 3);
   c.attributes.INT.dice = [12, 12, 12, 12, 12];
   assert.equal(insightInt(c), int, "raised mid-session: the sheet waits");
   h.milestoneComplete(() => 0.5);
   assert.ok(insightInt(c) > int);
-  const old = smart(); delete old.insightUnlocked; delete old.insightInt;
-  assert.ok(insightInt(old) >= 2, "older characters keep what they see");
+  const old = smart(); old.attributes.INT.dice = [6, 4, 4, 4]; delete old.insightUnlocked; delete old.insightInt;
+  assert.equal(insightInt(old), 5, "older characters keep what they see");
 });
 
-test("one Insight per session or Milestone, in order (Jason, 2026-12-13)", async () => {
+test("one Insight per session or Milestone, in order, INT 3 to 11 (Jason, 2026-12-13)", async () => {
   const { insightInt, passInsightGate } = await import("../public/js/engine/insight.js");
   const { dicePoolForRating } = await import("../public/js/engine/dice.js");
+  const withInt = (n, more = {}) => ({ attributes: { INT: { dice: dicePoolForRating(n), visible: true } }, ...more });
   const h = host();
   const c = smart();
-  c.attributes.INT = { dice: dicePoolForRating(6), visible: true };
+  c.attributes.INT = { dice: dicePoolForRating(11), visible: true };
   h.characters = { p1: c };
-  assert.equal(insightInt(c), 0, "INT 6, and nothing yet");
+  assert.equal(insightInt(c), 0, "INT 11, and nothing yet");
   const seen = [];
-  for (let i = 0; i < 6; i += 1) { if (i % 2) h.milestoneComplete(() => 0.5); else h.beginSession(); seen.push(insightInt(c)); }
-  assert.deepEqual(seen, [2, 3, 4, 5, 6, 6], "then there's nothing more to open");
-  assert.equal(insightInt(cleanCharacter(JSON.parse(JSON.stringify(c)))), 6, "kept in the character file");
-  // Saved under the old five tiers (everything up to INT 6 open at once): nothing is taken away
-  const was = { attributes: { INT: { dice: dicePoolForRating(6), visible: true } }, insightUnlocked: 4, insightInt: 6 };
-  assert.equal(insightInt(was), 6);
+  for (let i = 0; i < 10; i += 1) { if (i % 2) h.milestoneComplete(() => 0.5); else h.beginSession(); seen.push(insightInt(c)); }
+  assert.deepEqual(seen, [3, 4, 5, 6, 7, 8, 9, 10, 11, 11], "then there's nothing more to open");
+  assert.equal(insightInt(cleanCharacter(JSON.parse(JSON.stringify(c)))), 11, "kept in the character file");
+  // INT 2 opens nothing
+  const low = withInt(2, { insightUnlocked: 0 });
+  passInsightGate(low);
+  assert.equal(insightTier(low), 0);
+  // Saved when the five layers sat at INT 2 to 6: the same layers stay open, and the new ones still come one at a time
+  const was = withInt(11, { insightUnlocked: 5, insightInt: 6 });
+  assert.equal(insightTier(was), 5);
   passInsightGate(was);
-  assert.equal(insightInt(was), 6);
+  assert.equal(insightTier(was), 6);
+  assert.equal(was.insightInt, undefined);
+  // Made before there was any gate: the first five, never the new four for free
+  assert.equal(insightTier(withInt(11)), 5);
 });

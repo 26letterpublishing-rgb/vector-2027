@@ -5293,8 +5293,8 @@ function rollMath(attr, skill, results, check, extras, coreNegated = false) {
 // die one size bigger (d4 → d6 → d8 → d10 → d12 → d20) and you still punch
 // unarmed.
 const DIE_STEPS = [4, 6, 8, 10, 12, 20];
-function biggerDie(sides) { const i = DIE_STEPS.indexOf(sides); return i >= 0 && i < DIE_STEPS.length - 1 ? DIE_STEPS[i + 1] : sides; }
-function knucklesOn(character) { return (character?.items || []).some((i) => i.knuckles && i.amount > 0); }
+export function biggerDie(sides) { const i = DIE_STEPS.indexOf(sides); return i >= 0 && i < DIE_STEPS.length - 1 ? DIE_STEPS[i + 1] : sides; }
+export function knucklesOn(character) { return (character?.items || []).some((i) => i.knuckles && i.amount > 0); }
 
 // Drone Shepherd (engine/drones.js): the Drones' rules live there.
 Object.assign(Combat.prototype, droneMethods);

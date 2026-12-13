@@ -80,15 +80,15 @@ export function skillsXpHTML(c, spend) {
     const o = skillOption(c, s);
     const ok = spend && spend.xp >= o.cost;
     const d = o.detail;
-    // INT 2: which Attribute sets the price. INT 4: how good a deal it is.
-    // INT 6: the exact price formula.
+    // INT 3: which Attribute sets the price. INT 5: how good a deal it is.
+    // INT 7: the exact price formula.
     const deal = tier >= 3 ? `<span class="deal ${d.label === "Efficient" ? "good" : d.label === "Expensive" ? "meh" : "bad"}">${d.label}</span>` : "";
     const formula = tier >= 5 && d.C != null ? `<small class="price-math">level ${o.to} × ${d.multiplier} = ${o.cost}: ${o.priceAttr} ${attrNum(o.priceAttr, d.A)} vs C ${d.C} (${d.rule})</small>` : "";
     return `<div class="skill-xp-row"${hue(s)}><span>${skillNameButton(s, `<b>${escapeHtml(s)}</b>`)} <span class="lvl">${o.from}</span>${tier >= 1 ? `<small>${o.priceAttr}</small>` : ""}${deal}${formula}</span>
       ${spend ? `<button type="button" class="chip-btn ${ok ? "go" : ""}" ${ok ? `data-buy="skill" data-skill="${escapeHtml(s)}" data-cost="${o.cost}" data-from="${o.from}"` : "disabled"}>+1 · ${o.cost} XP</button>` : ""}</div>${skillInfoHTML(c, s)}`;
   };
   const tier = viewerTier(c);
-  // Jason, 2026-11-28: Skills take their Attribute's colour from INT 3 (tier 2).
+  // Jason, 2026-11-28: Skills take their Attribute's colour with the second Insight (tier 2, now INT 4).
   const hue = (s) => tier >= 2 ? ` style="--attr:${ATTRIBUTE_COLORS[skillFamily(s)]}"` : "";
   const learnable = ALL_SKILLS.filter((s) => !(c.skills[s] > 0)).map((s) => ({ s, o: skillOption(c, s) }));
   // A fold-out list (phones ignore colours in a plain dropdown): each Skill
