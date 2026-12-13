@@ -4,6 +4,9 @@
 // - First Aid: the medic's own screen rolls INT + Medical, and shows SUCCESS! / FAILURE.
 // - The dying fighter's own screen (their phone, or the GM's for a fighter nobody is seated in): the Willpower
 //   roll when it comes due, and Game Over if they die. Nobody else sees the Game Over.
+// - That same screen plays the death save scene (ui/deathscene.js; Jason, 2026-12-13): it glitches more and more as the
+//   countdown runs, melts when it's up, and the roll happens in the black. On the GM's computer, which shows everyone,
+//   the slow glitch is only on that fighter's own tab*.
 import { combat, app, guest, roller, remotePlayer, $ } from "../main.js";
 import { openModal, diceLabel } from "../ui/playerui.js";
 import { escapeHtml } from "../ui/history.js";
@@ -12,6 +15,7 @@ import { showResultText } from "../ui/resulttext.js";
 import { showRollConfirm } from "../ui/rollconfirm.js";
 import { rerollCost, ownsAbility } from "../engine/abilities.js";
 import { diceRun } from "../ui/dicerun.js";
+import * as scene from "../ui/deathscene.js";
 import { deathSaveTotal } from "../engine/deathsave.js";
 
 const MAGENTA = "#ff5fa2";
@@ -66,6 +70,71 @@ export function deathReroll(unit) {
     },
   };
 }
+// The scene, from the melt to the end. Healed or reset before the roll: it's dropped and the screen is normal again.
+let playing = null; // { id, sent, cancel }
+let plain = null; // a fighter whose scene broke: the plain card below does the roll instead
+const DROPPED = Symbol("dropped");
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+// After the dice go in: "died", "lived", or "again" if the GM's computer never took them.
+async function outcome(unitId, throws) {
+  for (let i = 0; i < 200; i += 1) {
+    const unit = combat.unit(unitId);
+    if (unit?.character.deceased) return "died";
+    if (!unit?.deathSave) return "lived";
+    if (i && i % 50 === 0) combat.rollDeathSave(unitId, throws); // a phone's message can get lost: the same dice again
+    await pause(100);
+  }
+  return "again";
+}
+async function playScene(unitId) {
+  const me = { id: unitId, sent: false };
+  playing = me;
+  const gone = new Promise((_, no) => { me.cancel = () => no(DROPPED); });
+  gone.catch(() => {});
+  const live = (step) => Promise.race([step, gone]);
+  try {
+    await live(scene.melt());
+    for (let end = "again"; end === "again";) {
+      me.sent = false;
+      const spec = combat.deathSaveSpec(unitId);
+      if (!spec) throw DROPPED;
+      const c = combat.unit(unitId).character;
+      await live(scene.prompt({ title: `${c.name}\nRoll to live`, text: `Roll Willpower (${diceLabel(spec.sides)}${best(spec.sides)}) + Resist Death ${spec.resistDeath} × 2. You need ${spec.difficulty} or more.` }));
+      const run = await live(scene.roll(roller, {
+        makeRun: () => diceRun(c, "WIL", spec.sides), difficulty: spec.difficulty,
+        total: (values) => deathSaveTotal(c, values), reroll: () => deathReroll(combat.unit(unitId)),
+        subtitle: `Willpower ${diceLabel(spec.sides)}${best(spec.sides) ? " (best two)" : ""} + Resist Death ${spec.resistDeath} × 2`,
+      }));
+      me.sent = true;
+      combat.rollDeathSave(unitId, run.throws());
+      end = await outcome(unitId, run.throws());
+      if (end === "lived") await scene.revive();
+      if (end === "died") await scene.gameOver(async (done) => {
+        music.end("lose", { sound: true, card: true, onClose: done });
+        while (music.ending) await pause(300);
+        done(); // the fight ended under the card
+      });
+    }
+  } catch (e) {
+    if (e !== DROPPED) { console.error("death save scene", e); plain = unitId; }
+    roller.stop();
+    scene.abort();
+  } finally { playing = null; app.sig = ""; }
+}
+// Every frame: the slow glitch, then the scene.
+function syncScene(due) {
+  if (playing) {
+    if (!playing.sent && !combat.unit(playing.id)?.deathSave?.due) playing.cancel();
+    return;
+  }
+  const s = combat.state;
+  const dying = s.units.find((u) => u.deathSave && dyingHere(u.id) && (guest || app.view === u.id));
+  const { at, wait } = dying?.deathSave || {};
+  scene.setGlitch(dying ? (dying.deathSave.due ? 1 : 1 - Math.max(0, at - s.time) / wait) : 0);
+  if (due && plain !== due.id && combat.deathSaveSpec(due.id) && !roller.active && !app.rolling && !aidThrowing) playScene(due.id);
+}
+
+// The plain card and dice, only if the scene can't play.
 function openRoll(unit) {
   const spec = combat.deathSaveSpec(unit.id);
   if (!spec) return;
@@ -146,7 +215,9 @@ export function syncDeathSaves() {
   const due = s.units.find((u) => u.deathSave?.due && dyingHere(u.id));
   if (rollOpen && (!rollOpen.layer.isConnected || rollOpen.id !== due?.id)) { if (rollOpen.layer.isConnected) rollOpen.layer.remove(); rollOpen = null; }
   if (throwing && throwing !== due?.id) throwing = null;
-  if (due && !rollOpen && !throwing && !document.querySelector(".modal-layer")) openRoll(due);
+  if (!due) plain = null;
+  syncScene(due);
+  if (due && plain === due.id && !playing && !rollOpen && !throwing && !document.querySelector(".modal-layer")) openRoll(due);
   // The countdown, for everyone.
   const lines = [];
   for (const id of s.deathChoices || []) lines.push(`💀 ${combat.unit(id)?.character.name}: down, the GM is deciding`);
@@ -165,5 +236,6 @@ export function syncDeathSaves() {
 export function deathEvent(event) {
   if (event.type === "first-aid" && dyingHere(event.unitId)) showResultText(event.critical === "success" ? "crit-win" : event.critical === "fail" ? "crit-lose" : event.success ? "win" : "lose");
   if (event.type !== "death" || !dyingHere(event.unitId)) return;
+  if (playing?.id === event.unitId && playing.sent) return; // the scene shows it
   music.end("lose", { sound: true, card: true });
 }

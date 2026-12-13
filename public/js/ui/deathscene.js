@@ -10,6 +10,8 @@
 //   await roll(roller, {..}) grey dice in slow motion; resolves with the dice
 //   await revive()           the same tone backwards, the screen runs back up
 //   await gameOver(show)     show(done) puts up the Game Over card and calls done when it closes
+//   abort()                  drop everything at once (healed, the fight was reset); what was awaited never resolves
+// In fights: fight/deathsave.js (Jason, 2026-12-13: "Yes, add it").
 import { sound } from "./sound.js";
 import { audioPrefs } from "./audioprefs.js";
 import { screenPicture } from "./screenpicture.js";
@@ -252,12 +254,16 @@ function run(host, ms, up) {
 }
 
 let scene = null;
+let turn = 0; // goes up when a scene starts or is dropped, so an old one can't carry on
+let quiet = () => {}; // stops the heartbeat
 export const deathSceneShowing = () => Boolean(scene);
 
 export async function melt() {
   build();
   if (scene) scene.remove();
+  const mine = ++turn;
   if (sound.ctx) tonePair ||= await makeTone().catch(() => null);
+  if (mine !== turn) return;
   setGlitch(0); // the page has to be still and whole for its picture
   const layer = document.createElement("div"); layer.className = "ds-scene ds-own";
   layer.innerHTML = `<div class="ds-black"></div><img class="ds-skull" src="${SKULL}" alt="">`;
@@ -267,6 +273,7 @@ export async function melt() {
   const melting = run(layer, DEATH_SCENE.meltMs, false);
   document.body.append(layer);
   await melting;
+  if (mine !== turn) return;
   await wait(500); // black, and no sound at all
   layer.querySelector(".ds-skull").classList.add("on");
   await wait(DEATH_SCENE.skullMs);
@@ -290,7 +297,7 @@ export function prompt({ kicker = "DEATH SAVE", title, text, button = "Roll" }) 
 // player may spend Reverence and throw again, as often as they can pay.
 export function roll(roller, { makeRun, title = "Death save", subtitle = "", difficulty, total, reroll = () => null }) {
   document.body.classList.add("ds-rolling");
-  let quiet = () => {};
+  const mine = turn;
   const score = document.createElement("div"); score.className = "ds-score ds-own"; score.setAttribute("role", "status");
   score.innerHTML = `<div class="you">YOUR RESULT: <span></span></div><div>DIFFICULTY: ${Number(difficulty)}</div>`;
   document.body.append(score);
@@ -302,13 +309,13 @@ export function roll(roller, { makeRun, title = "Death save", subtitle = "", dif
       sides, title, subtitle: run.note() || subtitle, ...run.options(), table: run.options().table.map((d) => ({ ...d, tint: DEATH_SCENE.grey })), greyFused: true, keepDice: true, slow: DEATH_SCENE.slow, colors: sides.map(() => DEATH_SCENE.grey),
       onSettled: async (results) => {
         run.take(results);
-        if (run.dice()) { await wait(500); throwDice(); return; }
+        if (run.dice()) { await wait(500); if (mine === turn) throwDice(); return; }
         quiet();
         const result = total(run.values());
         score.querySelector("span").textContent = result;
         score.querySelector(".you").classList.add("on");
         const again = result < difficulty ? reroll() : null;
-        if (!again) { await wait(DEATH_SCENE.resultMs); finish(); return; }
+        if (!again) { await wait(DEATH_SCENE.resultMs); if (mine === turn) finish(); return; }
         const row = document.createElement("div"); row.className = "ds-again";
         row.innerHTML = `<button type="button" class="spend">Spend ${again.cost} Reverence to Reroll${again.cost < 2 ? (again.kismet ? " (Kismet)" : " (Practice Roll)") : ""}<small>You have ${again.have}</small></button><button type="button" class="keep">Confirm Result</button>`;
         row.querySelector(".keep").addEventListener("click", () => { row.remove(); finish(); });
@@ -326,6 +333,15 @@ export function roll(roller, { makeRun, title = "Death save", subtitle = "", dif
 }
 
 function clear() { scene?.remove(); scene = null; document.body.classList.remove("ds-rolling", "ds-over"); }
+
+export function abort() {
+  turn += 1;
+  quiet(); quiet = () => {};
+  setGlitch(0);
+  document.querySelectorAll(".ds-score").forEach((el) => el.remove());
+  clear();
+  cutSound(false);
+}
 
 export async function revive() {
   if (!scene) return;

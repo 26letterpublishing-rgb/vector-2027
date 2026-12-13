@@ -6495,3 +6495,10 @@ Jason: "if reverence is owned, the player still gets the option to spend to rero
   fuses comes down to meet the new one. *With exploded dice the result text shows under the dice, not over them.
 - Death save dice are the same size as any other roll's (Jason). Dice only shrink when a big pool wouldn't fit, and no
   roll lets a die land off the screen (phones could before).
+
+## 2026-12-13 — The death save scene is in real fights (Jason: "Yes, add it")
+- The dying player's own screen glitches more and more over the whole countdown (20 s, 60 s with Long Fade), melts when
+  it's up, and the roll happens in the black: grey slow-motion dice, Reverence reroll, then Game Over or back to normal.
+- Nobody else's screen changes. On the GM's computer, for a fighter nobody is seated in, the slow glitch shows only on
+  that fighter's own tab*; the melt and the roll play there whichever tab is open*.
+- Healed, or the fight reset, before the roll is done: the scene is dropped at once and the screen is normal again*.
