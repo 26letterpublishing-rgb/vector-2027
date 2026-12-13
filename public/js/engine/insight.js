@@ -13,8 +13,8 @@
 //   tier 2  INT 3             To-Hit/Damage/Reach, Move Speed and Exertion with their formulas, Skill colours
 //   tier 3  INT 4             Decision speed, Command Window, "one more point →", Skill deals, what each action's numbers mean
 //   tier 4  INT 5             HP, Threshold (and what growing it does), the Core penalty, how armor works
-//   tier 5  INT 6             the timing engine: 235-point phase math, damage-multiplier formula
-//   tier 6  INT 8             the deepest layer: the Decision curve, the exact Skill-price formula
+//   tier 5  INT 6             the timing engine: 235-point phase math, damage-multiplier formula, the Decision curve, the exact
+//                             Skill-price formula (INT 8's, until Jason dropped INT 8 on 2026-12-13)
 // The INTs also live in SHEET_REVEAL and ABILITIES_REVEAL (config.js).
 import { attributeRating } from "./rules.js";
 
@@ -23,8 +23,7 @@ export const INSIGHT_LEVELS = [
   { tier: 2, int: 3, name: "Formulas", text: "You can now see your To-Hit, Damage and Reach, how your Move Speed and Exertion are worked out, and every Skill in its Attribute's colour." },
   { tier: 3, int: 4, name: "Foresight", text: "You can now see your Decision speed and Command Window, what one more point would do, how good a deal each Skill price is, and what each action's numbers mean." },
   { tier: 4, int: 5, name: "Anatomy", text: "You can now see how your body holds up: how your Threshold is worked out and what would raise it, what lost Core marks cost you, and how armor takes a hit." },
-  { tier: 5, int: 6, name: "The timing engine", text: "You can now see the point math behind every Preparation, Execution and Recovery, and the formula behind your damage multiplier." },
-  { tier: 6, int: 8, name: "The deepest layer", text: "You can now see the Decision curve itself and the exact formula behind every Skill price." },
+  { tier: 5, int: 6, name: "The timing engine", text: "You can now see the point math behind every Preparation, Execution and Recovery, and the exact formulas behind your damage multiplier, your Decision speed and every Skill price." },
 ];
 
 export const MAX_TIER = INSIGHT_LEVELS.length;

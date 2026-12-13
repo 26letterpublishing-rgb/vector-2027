@@ -5,8 +5,8 @@ import { dicePoolForRating } from "../public/js/engine/dice.js";
 
 const withInt = (rating, visible = true) => ({ attributes: { INT: { dice: dicePoolForRating(rating), visible } } });
 
-test("INT 2, 3, 4, 5, 6 and 8 each reach a layer", () => {
-  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 12].map((r) => insightTier(withInt(r))), [0, 1, 2, 3, 4, 5, 5, 6, 6]);
+test("INT 2 to 6 each reach a layer; nothing past 6", () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 12].map((r) => insightTier(withInt(r))), [0, 1, 2, 3, 4, 5, 5, 5, 5]);
 });
 
 test("hidden INT shows values and plain effects only", () => {

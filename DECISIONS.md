@@ -6515,5 +6515,6 @@ Jason: "if reverence is owned, the player still gets the option to spend to rero
 - INT 3 Formulas, INT 4 Foresight, INT 5 *Anatomy (new card: HP, Threshold, Core penalty, armor), INT 6 The timing engine
   (the phase point math and the damage-multiplier formula moved here from INT 4; replaces "by INT4 all the data would be
   shown" for those two).
-- *INT 2 Connections and INT 8 The deepest layer stay as they were, and count as one unlock each.
+- Jason: "Insight 8 would no longer unlock something". *Its formulas (Decision speed, Skill prices) come with INT 6.
+- *INT 2 Connections stays, and counts as one unlock.
 - *Card texts for INT 2 to 5 rewritten to match what the sheet really shows. *Characters who already see more keep it.
