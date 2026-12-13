@@ -6502,3 +6502,6 @@ Jason: "if reverence is owned, the player still gets the option to spend to rero
 - Nobody else's screen changes. On the GM's computer, for a fighter nobody is seated in, the slow glitch shows only on
   that fighter's own tab*; the melt and the roll play there whichever tab is open*.
 - Healed, or the fight reset, before the roll is done: the scene is dropped at once and the screen is normal again*.
+- The fight's Game Over waits for the last death save (Jason: "Yes, wait"), and for the GM's choice. Survived or knocked
+  out: it shows after that. Died: the Game Over in the scene is the only one on that screen; everyone else gets theirs then.
+  Someone back up in the meantime: none. Victory doesn't wait*.

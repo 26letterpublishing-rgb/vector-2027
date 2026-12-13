@@ -15,6 +15,7 @@ import { showResultText } from "../ui/resulttext.js";
 import { showRollConfirm } from "../ui/rollconfirm.js";
 import { rerollCost, ownsAbility } from "../engine/abilities.js";
 import { diceRun } from "../ui/dicerun.js";
+import { gameOverSeen } from "./fightmusic.js";
 import * as scene from "../ui/deathscene.js";
 import { deathSaveTotal } from "../engine/deathsave.js";
 
@@ -110,6 +111,7 @@ async function playScene(unitId) {
       end = await outcome(unitId, run.throws());
       if (end === "lived") await scene.revive();
       if (end === "died") await scene.gameOver(async (done) => {
+        gameOverSeen();
         music.end("lose", { sound: true, card: true, onClose: done });
         while (music.ending) await pause(300);
         done(); // the fight ended under the card
@@ -237,5 +239,6 @@ export function deathEvent(event) {
   if (event.type === "first-aid" && dyingHere(event.unitId)) showResultText(event.critical === "success" ? "crit-win" : event.critical === "fail" ? "crit-lose" : event.success ? "win" : "lose");
   if (event.type !== "death" || !dyingHere(event.unitId)) return;
   if (playing?.id === event.unitId && playing.sent) return; // the scene shows it
+  gameOverSeen();
   music.end("lose", { sound: true, card: true });
 }

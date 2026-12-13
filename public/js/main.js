@@ -45,7 +45,7 @@ import { openPrompt, openPhysicalDice, openManualTotal, closePrompt, isPromptOpe
 import { sound } from "./ui/sound.js";
 import { audioPrefs, setAudioPref, gmAudio, setGmAudio } from "./ui/audioprefs.js";
 import { music } from "./ui/music.js";
-import { fightMusicEvent, endOfFight, shareGmAudio, syncMusic } from "./fight/fightmusic.js";
+import { fightMusicEvent, endOfFight, releaseEnd, shareGmAudio, syncMusic } from "./fight/fightmusic.js";
 import { ATTRIBUTE_COLORS, startAttributeTinting } from "./ui/attrcolors.js";
 import { HostRoom, GuestRoom, lanInfo, joinOrigins, sameWifiNote } from "./net/room.js";
 import { claimPlayerId, tabPlayerName, lastPlayerName, savePlayerName } from "./net/identity.js";
@@ -2579,6 +2579,7 @@ function frame(now) {
     syncPrompts();
   }
   syncDeathSaves(); // Death saves (fight/deathsave.js)
+  releaseEnd(); // the fight's Game Over waits for them (fight/fightmusic.js)
   renderRings(dt, show);
   map.forcedTilt = Boolean(show); // the map goes isometric for the damage show
   renderMap(now);

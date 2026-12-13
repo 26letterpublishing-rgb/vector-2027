@@ -7,10 +7,12 @@
 import { combat, guest } from "../main.js";
 import { music } from "../ui/music.js";
 import { musicStart, musicOnDamage, musicOnDefeat, endingFor } from "../engine/musicrules.js";
+import { deathSceneShowing } from "../ui/deathscene.js";
 import { audioPrefs, fightAudio, startFightSong, GM_DEFAULTS, GM_AUDIO_KEY } from "../ui/audioprefs.js";
 
 let st = musicStart();
 let over = false;
+let held = null; // a Game Over waiting for the last death save: { side, after, seen }
 
 // The GM's switches: on the GM's own computer from its settings, on a phone from the fight.
 export const gmSwitches = () => (guest ? { ...GM_DEFAULTS, ...(combat.state.audio || {}) } : fightAudio()); // the song is this fight's song (Random Music, Jason, 2026-12-02)
@@ -35,8 +37,8 @@ export function syncMusic() {
 }
 
 export function fightMusicEvent(event) {
-  if (event.type === "begin") { if (!guest) startFightSong(music.songs().map((s) => s.id)); st = musicStart(); over = false; music.stop(); } // Random Music: the GM rolls the fight's song (Jason, 2026-12-02)
-  if (event.type === "reset" || event.type === "end") { st = musicStart(); over = false; music.stop(); music.closeCard(); return; }
+  if (event.type === "begin") { held = null; if (!guest) startFightSong(music.songs().map((s) => s.id)); st = musicStart(); over = false; music.stop(); } // Random Music: the GM rolls the fight's song (Jason, 2026-12-02)
+  if (event.type === "reset" || event.type === "end") { st = musicStart(); over = false; held = null; music.stop(); music.closeCard(); return; }
   if (event.type === "audio" || event.type === "begin") { syncMusic(); return; }
   if (!fighting()) return;
   if (!music.playing && musicHere() && !over) syncMusic(); // joined or reloaded mid-fight
@@ -58,10 +60,25 @@ function playHit(event) {
 }
 
 // The fight is over: the finale and its card, then `after` (the old "X wins" banner).
+// Game Over waits until everyone's death save is settled (Jason, 2026-12-13: "Yes, wait").
+const deathsOpen = () => Boolean(combat.state.deathChoices?.length) || combat.state.units.some((u) => u.deathSave) || deathSceneShowing();
 export function endOfFight(side, after) {
+  held = null;
   if (over || !side) { after(); return; }
+  if (endingFor(side) === "lose" && deathsOpen()) { held = { side, after, seen: false }; return; }
   over = true;
   const kind = endingFor(side);
   const card = audioPrefs().cards;
   music.end(kind, { sound: musicHere(), card, onClose: after });
+}
+// A fighter's own Game Over is on this screen: the fight's doesn't play a second one after it.
+export function gameOverSeen() { if (held) held.seen = true; }
+// Every frame: the waiting Game Over goes once nobody is dying any more.
+export function releaseEnd() {
+  if (!held || deathsOpen() || music.ending) return;
+  const { side, after, seen } = held;
+  held = null;
+  if (combat.state.victory !== side) return; // someone got back up
+  if (seen) { over = true; after(); return; }
+  endOfFight(side, after);
 }
