@@ -16,7 +16,7 @@ import { sound } from "./sound.js";
 import { audioPrefs } from "./audioprefs.js";
 import { screenPicture } from "./screenpicture.js";
 
-export const DEATH_SCENE = { meltMs: 3400, skullMs: 1900, reviveMs: 2400, slow: 0.2, beatMs: 1000, resultMs: 3000, grey: "#8d9094" };
+export const DEATH_SCENE = { meltMs: 3400, skullMs: 1900, reviveMs: 2400, slow: 0.24, beatMs: 1000, resultMs: 3000, grey: "#8d9094" };
 const SKULL = "assets/hallucinations/death-skull.png";
 const GLYPHS = "█▓▒░#%&/\\<>[]{}=+*?!01";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
