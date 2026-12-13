@@ -6546,3 +6546,14 @@ Jason: "if reverence is owned, the player still gets the option to spend to rero
 - INT 15 Ability growth: "+2 Abilities" beside an Attribute or Skill the player can raise or learn. An agreed exception
   to "never hint at locked things": a number only, never a name. *Nothing shows when a purchase adds none.
 - INT 16 stays the Unlearned Ability number. Rarity stays with Rarity Detector.
+
+## 2026-12-13: Ability tweaks from Jason's card review
+Full list with every new bullet: doc-updates/batch-2026-12-13-ability-tweaks.txt. Built locally when Jason asked for the updated PDF.
+- **Shrapnel**: "Exploding dice on To-Hit rolls increase your damage dice by +1". Needs DEX Dice Explosions! only. Balls: Ordnance 2: 1 · 3: 2 · 4: 4 ·
+  5: 8 · 6: 16 · 7+: 32 (over the old cap of 8).
+- **Shatterpoint**: needs DEX Die Fusion only, the same balls from Mathematics; still +1d20 per fused pair ("keep the mechanics the same").
+- **Brutal Dice**: PER everywhere STR was: needs STR or PER Die Fusion or Dice Explosions!; balls from both Ratings, added up (max 16).
+- **Critical Cascade**: the "Added dice included" bullet is gone (they still double).
+- **Mastery!**: Rating 14: 1 · 15: 2 · 16: 4.
+- **Clearer bullets** on every awkward card (Jason: "Yes, all of them"): each bullet is a plain sentence that reads on its own. No rules changed.
+- *Shrapnel's and Shatterpoint's longer descriptions now say the same sentence as their bullet.

@@ -25,7 +25,7 @@ export const DRONE_SHEPHERD = [
   { id: "ds:messenger", title: "Messenger", kind: "roleplay", attr: "CHA", from: sk("Computers"), text: "A drone finds a person you name in your area, plays them a spoken message from you, then wipes it. Nothing about it is logged." },
   { id: "ds:relay-chain", title: "Relay Chain", kind: "roleplay", attr: "INT", from: sk("Technology"), text: "Your drones pass signal along: you and your party have phone and data anywhere in your area, even underground or in a dead zone." },
   { id: "ds:advanced-lift", title: "Advanced Lift", kind: "roleplay", attr: "INT", from: sk("Mechanics"), text: "Your drones can carry up to 10 pounds. With Fetch, each item can be worth 25 Karma more (35 Karma or less)." },
-  { id: "ds:flock-plus", title: "Flock+", kind: "roleplay", attr: "PER", from: sk("Technology"), needs: ["ds:eye-in-the-sky"], text: "Raise the most Drones you can have by 25% (INT × 1.25, rounded down, always at least +1)." },
+  { id: "ds:flock-plus", title: "Flock+", kind: "roleplay", attr: "PER", from: sk("Technology"), needs: ["ds:eye-in-the-sky"], text: "You can have 25% more Drones (INT × 1.25, rounded down, always at least +1)." },
   { id: "ds:long-leash", title: "Long Leash", kind: "roleplay", attr: "INT", from: at("INT", 4), needs: ["ds:lay-of-the-land"], rating: { INT: 4 }, text: "Triple the distance your Drones can fly away from you (3 miles instead of 1)." },
   { id: "ds:fetch", title: "Fetch", kind: "between", attr: "DEX", from: sk("Thievery"), needs: ["ds:advanced-lift"], text: "Every session, each Drone you have on standby brings you a random valuable item worth 10 Karma or less (35 with Advanced Lift)." },
   { id: "ds:spotter-drone", title: "Spotter Drone", kind: "between", attr: "PER", from: sk("Intuition"), needs: ["ds:eye-in-the-sky"], text: "A drone shadows one person for an hour, and your whole party knows where they are while they're outdoors." },
@@ -71,7 +71,7 @@ export const CHAOS_ENGINEER = [
   { id: "ce:luck-snowball", title: "Luck Snowball", kind: "both", attr: "CHA", from: sk("Gambling", 3), ownClass: 3, text: "Every time you roll a Critical Success, gain +1 Reverence." },
   // Jason (2026-12-08): two late-game fight actions. Each needs 5 Chaos Engineer Abilities owned; standard balls.
   { id: "ce:double-or-nothing", title: "Double or Nothing", kind: "combat", attr: "CHA", from: sk("Gambling"), ownClass: 5, text: "Once per fight, take an action (0.5 s Preparation, 1 s Execution, 0.5 s Recovery): for the rest of the fight every hit by anyone, allies, enemies and you, deals ×2. Two Chaos Engineers make it ×4." },
-  { id: "ce:critical-mass", title: "Critical Mass", kind: "combat", attr: "INT", from: sk("Mathematics"), ownClass: 5, text: "Take an action (5 s Preparation, 4 s Execution, 0.5 s Recovery). For those 4 s, every hit by anyone gets Amp ×1, +0.1 for each point of a fresh d20 (a 20 is Amp ×3), and you can't take damage. If you're interrupted, it ends." },
+  { id: "ce:critical-mass", title: "Critical Mass", kind: "combat", attr: "INT", from: sk("Mathematics"), ownClass: 5, text: "Take an action (5 s Preparation, 4 s Execution, 0.5 s Recovery). For those 4 s, you can't take damage, and a d20 sets an Amp for every hit by anyone: ×1, +0.1 per point (a 20 is Amp ×3). If you're interrupted, it ends." },
   { id: "ce:weighted-dice", title: "Weighted Dice", kind: "both", attr: "INT", from: sk("Gambling", 4), ownClass: 6, text: "Once per session, make one of your own rolls come up with every die on its maximum. Any extra dice this adds (Dice Explosions!) roll normally." },
 ];
 
@@ -144,7 +144,7 @@ export const GHOST_EYES = [
   { id: "ge:static-touch", title: "Static Touch", kind: "both", balls: 5, text: "Touch an electronic device and it glitches for Null × 30 seconds." },
   { id: "ge:lucky-glitch", title: "Lucky Glitch", kind: "both", balls: 7, text: "Once per session, reroll any one roll: yours, or one made against you." },
   { id: "ge:unobserved", title: "Unobserved", kind: "both", balls: 6, text: "While no one has line of sight to you, add +Null to Stealth and Thievery. In a fight, your next Dodge gets +Null." },
-  { id: "ge:afterimage", title: "Afterimage", kind: "combat", balls: 8, text: "The first time you take damage each fight, it was an afterimage: no damage, and you're on a different hex (a random empty hex next to where you stood)." },
+  { id: "ge:afterimage", title: "Afterimage", kind: "combat", balls: 8, text: "The first time you would take damage each fight, you take none and appear on a random empty hex next to you." },
   { id: "ge:unwritten", title: "Unwritten", kind: "roleplay", nul: 4, text: "Your Vector Score doesn't go down when you do Network Tasks (it can still go up)." },
   { id: "ge:probability-bend", title: "Probability Bend", kind: "both", nul: 5, text: "Once per session, set one die to the face you choose." },
   { id: "ge:door-that-wasnt-there", title: "The Door That Wasn't There", kind: "roleplay", nul: 5, text: "While no one is watching, walk through one wall or locked door." },
@@ -158,7 +158,7 @@ export const GHOST_EYES = [
   // Balls (Jason, 2026-12-08): "1 Ball for every 10 milestones that have been awarded" (none before 10).
   // "it unlocks only for the ghostwalker class" (Ghost Eyes bought on the Black Market aren't enough); "remove the null 9
   // requirement".
-  { id: "ge:overwrite", title: "Overwrite", kind: "combat", ballsPerMilestones: 10, className: "Ghostwalker", text: "In a fight, spend 1 Reverence and roll Null: your next hit gets Amp ×1, +0.1 for each point rolled (a roll of 3 is Amp ×1.3). It multiplies with your other Amps. A miss doesn't use it up." },
+  { id: "ge:overwrite", title: "Overwrite", kind: "combat", ballsPerMilestones: 10, className: "Ghostwalker", text: "In a fight, spend 1 Reverence and roll Null to Amp your next hit: +0.1 for each point rolled (a 3 is Amp ×1.3). It multiplies with your other Amps. A miss doesn't use it up." },
   { id: "ge:nullification", title: "Nullification", kind: "combat", nul: 10, text: "Once per fight, after the damage of one attack against you is rolled and before it's applied, cancel all of it." },
   { id: "ge:superior-reverence", title: "Superior Reverence", kind: "roleplay", nul: 10, text: "Spend 3 Reverence to gain a Milestone. Once per session." },
 ];
@@ -170,7 +170,7 @@ export const GHOST_HIGH_BALLS = 4;
 export const CYBORG_NINJA = [
   { id: "cn:hidden-holsters", title: "Hidden Holsters", kind: "both", attr: "DEX", balls: 8, cyber: ["cyber-arm", "hydraulic-legs"], text: "Your holsters are built into your Cybernetic Arm or Hydraulic Legs. Searches, scanners and looting never find the guns in them." },
   { id: "cn:heat-vision", title: "Heat Vision", kind: "both", attr: "PER", balls: 8, cyber: ["targeting-eye"], text: "Your Targeting Eye sees heat. Smoke doesn't block your sight, and you get +2 To-Hit with firearms. Out of a fight, you see body heat through darkness and thin walls." },
-  { id: "cn:natural-square-armor", title: "Natural Square Armor", kind: "combat", attr: "HTH", from: sk("Resilience"), text: "5 Shells under your skin, each with your Stability Threshold. Hits meet them after any armor you wear. They mend after every fight." },
+  { id: "cn:natural-square-armor", title: "Natural Square Armor", kind: "combat", attr: "HTH", from: sk("Resilience"), text: "You have 5 Shells under your skin, each with your Stability Threshold. They take hits after any armor you wear, and come back after every fight." },
   { id: "cn:hurt-me-more", title: "Hurt Me More", kind: "combat", attr: "WIL", balls: 8, cyber: ["pain-editor"], text: "Your Pain Editor runs backwards: each lost ✕ Core mark gives +1 to every roll you make instead of −1. On damage, it adds to your dice before the multipliers." },
   { id: "cn:blade-deflect", title: "Blade Deflect", kind: "combat", attr: "DEX", from: { skill: "Melee", start: 2 }, noBonus: true, skills: { Melee: 2 }, text: "While you hold a bladed melee weapon, +8 Dodge against bullets. A successful Dodge against a bullet drops it to +0; it climbs back +1 every time your Decision meter fills (up to +8). Every fight starts at +8." },
 ];

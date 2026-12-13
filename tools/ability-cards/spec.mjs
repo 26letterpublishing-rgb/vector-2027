@@ -11,12 +11,11 @@ import { attributeRating, skillLevel, canAim } from "/js/engine/rules.js";
 const attrNeed = (a, n) => ({ text: `${a} ${n} or higher`, gate: [a, n], ok: (c) => attributeRating(c, a) >= n });
 const skillNeed = (s, n) => ({ text: `${s} ${n} or higher`, gate: [s, n], ok: (c) => skillLevel(c, s) >= n });
 const ownNeed = (id) => ({ text: `Own ${abilityInfo(id).name}`, ok: (c) => ownsAbility(c, id) });
-const anyOf = (kind) => ({ text: `Own any ${UNIVERSAL[kind].title.replace(/!$/, "")} Ability`, ok: (c) => ATTRIBUTES.some((a) => ownsAbility(c, `${kind}:${a}`)) });
 const WILL = { text: "Willpower unlocked", ok: (c) => Boolean(c.attributes.WIL?.visible) };
 // The `needs` written as code in abilities.js, in words.
 const NEEDS = {
-  shrapnel: [anyOf("explode")], shatterpoint: [anyOf("fusion")],
-  brutal: [{ text: "Own STR Die Fusion or STR Dice Explosions!", ok: (c) => ownsAbility(c, "fusion:STR") || ownsAbility(c, "explode:STR") }],
+  shrapnel: [ownNeed("explode:DEX")], shatterpoint: [ownNeed("fusion:DEX")],
+  brutal: [{ text: "Own Die Fusion or Dice Explosions! for STR or PER", ok: (c) => ["fusion:STR", "explode:STR", "fusion:PER", "explode:PER"].some((id) => ownsAbility(c, id)) }],
   energy: [WILL], "energy-2": [ownNeed("energy"), WILL], "deep-breath": [WILL],
   counterattack: [ownNeed("guard-up")], "anticipation-2": [ownNeed("anticipation")],
   "steady-aim": [{ text: `Aim (PER unlocked, ${GUN_RULES.aimUnlockPER} or higher)`, ok: canAim }],

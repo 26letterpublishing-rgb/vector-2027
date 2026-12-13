@@ -69,7 +69,7 @@ window.show = async (i) => {
     <span class="ability-pick-tag">${esc(a.tag || "Ability")}</span>
     <span class="ability-pick-icon">${abilityIcon(a.kind, { color })}</span>
     <b class="ability-pick-name">${esc(a.name)}</b>
-    ${rules.length ? `<ul class="ability-pick-rules">${rules.map((r) => `<li>${esc(r)}</li>`).join("")}</ul><div class="full">${esc(a.text)}</div>` : `<ul class="ability-pick-rules"><li>${esc(a.text)}</li></ul>`}
+    ${rules.length ? `<ul class="ability-pick-rules">${rules.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>${rules.length === 1 && rules[0].replace(/\.$/, "") === a.text.replace(/\.$/, "") ? "" : `<div class="full">${esc(a.text)}</div>`}` : `<ul class="ability-pick-rules"><li>${esc(a.text)}</li></ul>`}
     </div><div class="balls"><h3><i></i>Ball formula</h3>${ballsHTML(s)}</div></div>`;
   const t0 = performance.now();
   while (el.querySelector(".tinting") && performance.now() - t0 < 5000) await new Promise((r) => setTimeout(r, 15));

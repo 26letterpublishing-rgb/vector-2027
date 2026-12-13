@@ -21,10 +21,10 @@ const withRatings = (ratings, abilities = []) => ({
   abilities: abilities.map((id) => ({ id, name: abilityInfo(id).name, milestone: 1 })),
 });
 
-test("balls follow Jason's tables (Fusion 6–10, Explosions 13–16, Mastery 15–16)", () => {
+test("balls follow Jason's tables (Fusion 6–10, Explosions 13–16, Mastery 14–16)", () => {
   assert.deepEqual([5, 6, 7, 8, 9, 10, 16].map((r) => ballsAt("fusion", r)), [0, 1, 2, 4, 8, 16, 16]);
   assert.deepEqual([12, 13, 14, 15, 16].map((r) => ballsAt("explode", r)), [0, 1, 2, 4, 8]);
-  assert.deepEqual([14, 15, 16].map((r) => ballsAt("mastery", r)), [0, 1, 2]);
+  assert.deepEqual([14, 15, 16].map((r) => ballsAt("mastery", r)), [1, 2, 4]);
   assert.equal(Object.keys(UNIVERSAL).length, 3);
 });
 
@@ -36,7 +36,7 @@ test("the lottery holds every Ability the Ratings qualify for; owned ones leave 
   assert.ok(fresh.filter((e) => SKILL_ABILITIES[e.id]?.mini).every((e) => e.balls <= 2));
   const c = withRatings({ STR: 16, DEX: 7 }, QUIET);
   assert.deepEqual(lottery(c), [
-    { id: "fusion:STR", balls: 16 }, { id: "explode:STR", balls: 8 }, { id: "mastery:STR", balls: 2 },
+    { id: "fusion:STR", balls: 16 }, { id: "explode:STR", balls: 8 }, { id: "mastery:STR", balls: 4 },
     { id: "fusion:DEX", balls: 2 }, { id: "stagger", balls: 2 }, { id: "carnage", balls: 1 },
   ]);
   const owned = withRatings({ STR: 16, DEX: 7 }, ["fusion:STR", ...QUIET]);
@@ -398,16 +398,21 @@ test("Sprint: 2 s run-up, ×1.8 speed, Dodge +2 while running, then a coast duri
   assert.equal(u.action.coast.stopped, true, "stops at the arena edge");
 });
 
-test("damage dice Abilities: balls cap at 8, and the ones that need another Ability wait for it", () => {
+test("damage dice Abilities: their balls, and the ones that need another Ability wait for it", () => {
   assert.deepEqual([6, 8, 10, 12, 16].map((r) => ballsAt("carnage", r)), [1, 2, 4, 8, 8]);
-  assert.deepEqual([3, 4, 5, 6, 7, 9].map((r) => ballsAt("shrapnel", r)), [0, 1, 2, 4, 8, 8]);
-  assert.deepEqual([7, 8, 14, 16].map((r) => ballsAt("brutal", r)), [0, 1, 8, 8]);
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 9].map((r) => ballsAt("shrapnel", r)), [0, 1, 2, 4, 8, 16, 32, 32]);
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 9].map((r) => ballsAt("shatterpoint", r)), [0, 1, 2, 4, 8, 16, 32, 32]);
+  // Brutal Dice: STR or PER, their balls add up; any STR or PER Fusion or Explosions opens it.
+  const brutal = (ratings, ability) => lottery(withRatings(ratings, [ability])).find((e) => e.id === "brutal")?.balls || 0;
+  assert.deepEqual([brutal({ STR: 7, PER: 7 }, "fusion:PER"), brutal({ PER: 8 }, "explode:PER"), brutal({ STR: 10, PER: 12 }, "fusion:STR"), brutal({ STR: 16, PER: 16 }, "explode:STR"), brutal({ STR: 16, PER: 16 }, "fusion:DEX")], [0, 1, 6, 16, 0]);
   const c = withRatings({ STR: 10, CHA: 12, DEX: 12 });
   c.skills = { Ordnance: 5, Mathematics: 6, Melee: 4, Firearms: 7 };
   const ids = () => lottery(c).map((e) => e.id);
   assert.ok(!ids().includes("shrapnel") && !ids().includes("shatterpoint") && !ids().includes("brutal"), "need an explosion / fusion Ability first");
   assert.ok(["carnage", "wm-melee", "wm-firearms", "cascade"].every((id) => ids().includes(id)));
-  c.abilities = [{ id: "explode:DEX", name: "x", milestone: 1 }, { id: "fusion:STR", name: "y", milestone: 2 }];
+  c.abilities = [{ id: "explode:STR", name: "x", milestone: 1 }, { id: "fusion:INT", name: "y", milestone: 2 }];
+  assert.ok(!ids().includes("shrapnel") && !ids().includes("shatterpoint"), "only the DEX ones open them");
+  c.abilities = [{ id: "explode:DEX", name: "x", milestone: 1 }, { id: "fusion:DEX", name: "z", milestone: 1 }, { id: "fusion:STR", name: "y", milestone: 2 }];
   assert.ok(["shrapnel", "shatterpoint", "brutal"].every((id) => ids().includes(id)));
   assert.equal(masteryUp(10), 12);
   assert.equal(masteryUp(12), 12, "Weapon Mastery never makes a d20");
