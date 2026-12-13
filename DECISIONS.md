@@ -6582,3 +6582,9 @@ Items 7 to 28 of doc-updates/batch-2026-12-13-ability-tweaks.txt.
   Masterwork Nodachi 2 hexes, Bullwhip 3), and the 10 sniper rifles with a minimum range say "closer than N hexes", not "within". No rules changed.
 - **Melee text on the sheet** (later the same day; Jason: "remove to match how they work"): the extra-critical sentence shows only on weapons that have one (Katana, Machete).
   *Two-handed melee weapons say "two hands only" on the sheet and in Cart Mart, instead of listing one-handed damage.
+
+## 2026-12-13: Balance fixes after the item card review
+Jason: "Make all fixes except for [First] Aid Kit" (Claude's suggested numbers, approved).
+- Damage: Sunrise Launcher 10d12 → 16d12 · Heavy Top Sniper 4d10 → 7d10 · Lance Rail Sniper 4d12 → 6d12 · Elephant Cannon 5d10 → 7d12 · Skyshot Flak Gun 1d10 → 4d10.
+- Prices: Combat Boots 37 → 15 Karma · Leather Jacket 18 → 35 Karma. The First Aid Kit stays 25.
+- *The Thunderclap .50's blurb says "One of the biggest shots in the game" (it was "The biggest single shot in the game", which wasn't true).

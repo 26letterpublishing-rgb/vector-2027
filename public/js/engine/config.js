@@ -636,7 +636,7 @@ export const WEAPONS = {
     special: "Prone +5. −5 To-Hit against anyone closer than 5 hexes. Piercing: meets only the first armor piece; past a broken Shell, straight to Stability/Core. Firing leaves you prone.",
   }),
   "lance-rail-sniper": gun("lance-rail-sniper", "Lance Rail Sniper", {
-    type: "Sniper Rifle", ammo: "SNP", toHit: -10, range: 30, minRange: 4, aimBonus: 5, damageDice: [12, 12, 12, 12], magazine: 3,
+    type: "Sniper Rifle", ammo: "SNP", toHit: -10, range: 30, minRange: 4, aimBonus: 5, damageDice: [12, 12, 12, 12, 12, 12], magazine: 3,
     proneToHit: 4, leavesProne: true, piercing: true, throughWalls: true, roundsPerShot: 2, phases: PISTOL_PHASES(10, 1, 4),
     special: "Prone +4. −5 To-Hit against anyone closer than 4 hexes. Piercing, and it shoots through walls. 10 s charge; each shot uses 2 rounds. Firing leaves you prone.",
   }),
@@ -668,15 +668,15 @@ export const WEAPONS = {
     special: "3-Round Burst, and Full Auto: 3 bursts of 4 rounds. Reloads take twice as long.",
   }),
   "elephant-cannon": gun("elephant-cannon", "Elephant Cannon", {
-    type: "Heavy", ammo: "HVY", toHit: -2, range: 8, aimBonus: 2, damageDice: [10, 10, 10, 10, 10], magazine: 1,
+    type: "Heavy", ammo: "HVY", toHit: -2, range: 8, aimBonus: 2, damageDice: [12, 12, 12, 12, 12, 12, 12], magazine: 1,
     leavesProne: true, reloadFactor: 2.5, phases: PISTOL_PHASES(5, 2, 5),
     special: "One Shot: the biggest single hit of any carried gun. Firing it always leaves you prone. 15 s reload.",
   }),
   // ---- Phase 3, batch A (2026-11-29) ----
   "heavy-top-sniper": gun("heavy-top-sniper", "Heavy Top Sniper", {
-    type: "Sniper Rifle", ammo: "SNP", toHit: -20, range: 30, minRange: 5, aimBonus: 4, damageDice: [10, 10, 10, 10], magazine: 6,
+    type: "Sniper Rifle", ammo: "SNP", toHit: -20, range: 30, minRange: 5, aimBonus: 4, damageDice: [10, 10, 10, 10, 10, 10, 10], magazine: 6,
     proneToHit: 5, leavesProne: true, phases: PISTOL_PHASES(6, 0.5, 5),
-    special: "Jason's extreme sniper. Prone +5. −5 To-Hit against anyone closer than 5 hexes. Firing leaves you prone. With 4 Aims, prone and a Tripod: +6 To-Hit for 4d10 a shot.",
+    special: "Jason's extreme sniper. Prone +5. −5 To-Hit against anyone closer than 5 hexes. Firing leaves you prone. With 4 Aims, prone and a Tripod: +6 To-Hit for 7d10 a shot.",
   }),
   "sovereign-auto-mag": pistol("sovereign-auto-mag", "Sovereign Auto-Mag", {
     type: "Pistol", toHit: 1, range: 7, aimBonus: 2, damageDice: [8, 8, 8], magazine: 8, twoHandBonus: 2,
@@ -800,7 +800,7 @@ export const WEAPONS = {
   }),
   // Fired at a hex like a small rocket.
   "skyshot-flak-gun": gun("skyshot-flak-gun", "Skyshot Flak Gun", {
-    type: "Heavy", ammo: "HVY", toHit: -2, range: 12, aimBonus: 2, damageDice: [10], magazine: 8,
+    type: "Heavy", ammo: "HVY", toHit: -2, range: 12, aimBonus: 2, damageDice: [10, 10, 10, 10], magazine: 8,
     splash: { shares: [1] }, noBreach: true, minHex: 3, hexLabel: "Airburst", phases: PISTOL_PHASES(4, 1, 2),
     special: "Airburst: aimed at a hex; hits everyone on that hex (no Dodge, like a small rocket). Can't hit anything within 2 hexes of you.",
   }),

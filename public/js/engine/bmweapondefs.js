@@ -106,7 +106,7 @@ export const BM_WEAPONS = {
     skill: "Ordnance", phases: P(15, 1, 4, "Ordnance"),
     special: "15 s charge. A target who stays in the beam's line for the whole charge can't Dodge. Anyone it takes out leaves nothing behind: no body to Carry or Loot." }),
   "sunrise-launcher": long({ id: "sunrise-launcher", name: "Sunrise Launcher", type: "Rocket Launcher", yomi: 500, amp: null,
-    ammo: "WHD", toHit: -5, range: 8, aimBonus: 1, damageDice: d(10, 12), magazine: 1, minHex: 4,
+    ammo: "WHD", toHit: -5, range: 8, aimBonus: 1, damageDice: d(16, 12), magazine: 1, minHex: 4,
     splash: { shares: [1, 0.8, 0.6, 0.4, 0.2] }, burnSeconds: 30, skill: "Ordnance", phases: P(30, 3, 10, "Ordnance"),
     special: "Fired at a hex at least 4 away, can't be Dodged; a miss drifts. Blast: full, 80%, 60%, 40%, 20%, pushing people back. Every blast hex burns for 30 s." }),
   // Not carried in a holster: a Bag item, set with the Set Mine action.
