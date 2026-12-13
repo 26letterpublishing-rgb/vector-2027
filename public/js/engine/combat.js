@@ -3925,7 +3925,7 @@ export class Combat {
       if (run.pending) {
         p.rollRound = (p.rollRound || 0) + 1;
         this.log(`${who.name}: Dice Explosion! ${run.pending.sides.map((s) => `d${s}`).join(" + ")} sprout${run.pending.sides.length === 1 ? "s" : ""}.`, { kind: "roll", unitId: who.id, detail: [`max rolled: ${run.throws[last].sides.map((s, i) => (run.throws[last].results[i] === s ? `d${s}=${s}` : null)).filter(Boolean).join(" · ")}`] });
-        this.emit({ type: "explosion", unitId: who.id, sides: run.pending.sides });
+        this.emit({ type: "dice-explosion", unitId: who.id, sides: run.pending.sides });
         this.emit({ type: "pending", pending: p });
         return true;
       }

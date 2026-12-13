@@ -142,7 +142,10 @@ test("in combat an exploded To-Hit throws the new dice before the Dodge", () => 
   combat.chooseExertion(false);
   assert.deepEqual(combat.rollSpec().sides, [4]);
   assert.equal(combat.rollPreview([4]), 4 + 1 + 2, "preview counts what's rolled so far");
+  const seen = [];
+  combat.on((e) => seen.push(e.type));
   combat.submitRoll([4]);
+  assert.ok(seen.includes("dice-explosion") && !seen.includes("explosion"), "a die exploding isn't a blast on the map");
   assert.equal(p.step, "attack-roll", "still rolling: the d4 exploded");
   assert.deepEqual(combat.rollSpec().sides, [6]);
   assert.equal(combat.rollSpec().sprouts, true);
