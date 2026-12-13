@@ -509,12 +509,12 @@ export const WEAPONS = {
   "longbow-sniper": gun("longbow-sniper", "Longbow Sniper", {
     type: "Sniper Rifle", ammo: "SNP", toHit: -6, range: 20, minRange: 3, aimBonus: 4, damageDice: [12, 12, 12], magazine: 5,
     proneToHit: 3, leavesProne: true, phases: PISTOL_PHASES(6, 1, 4),
-    special: "Prone +3. −5 To-Hit within 3 hexes. Firing leaves you prone.",
+    special: "Prone +3. −5 To-Hit against anyone closer than 3 hexes. Firing leaves you prone.",
   }),
   "old-faithful": gun("old-faithful", "Old Faithful", {
     type: "Sniper Rifle", ammo: "SNP", toHit: -4, range: 18, minRange: 3, aimBonus: 3, damageDice: [10, 10, 10], magazine: 4,
     proneToHit: 2, leavesProne: true, phases: PISTOL_PHASES(6, 1, 5),
-    special: "Prone +2. −5 To-Hit within 3 hexes. Firing leaves you prone.",
+    special: "Prone +2. −5 To-Hit against anyone closer than 3 hexes. Firing leaves you prone.",
   }),
   // Melee.
   // ---- Phase 2 (2026-11-29): weapons that share a rule ----
@@ -577,7 +577,7 @@ export const WEAPONS = {
   "nightjar-suppressed": gun("nightjar-suppressed", "Nightjar Suppressed", {
     type: "Sniper Rifle", ammo: "SNP", toHit: -5, range: 14, minRange: 2, aimBonus: 4, damageDice: [10, 10, 10], magazine: 5,
     proneToHit: 3, leavesProne: true, ambush: true, phases: PISTOL_PHASES(6, 1, 3),
-    special: "Prone +3. −5 within 2 hexes. Suppressed: no Dodge for someone who hasn't filled their Decision meter yet. Firing leaves you prone.",
+    special: "Prone +3. −5 To-Hit against anyone closer than 2 hexes. Suppressed: no Dodge for someone who hasn't filled their Decision meter yet. Firing leaves you prone.",
   }),
   // Held Aim: Aims carry over to the next shot at the same target if you haven't moved.
   "marksman-dmr": gun("marksman-dmr", "Marksman DMR", {
@@ -587,7 +587,7 @@ export const WEAPONS = {
   "rattler-semi-auto": gun("rattler-semi-auto", "Rattler Semi-Auto", {
     type: "Sniper Rifle", ammo: "SNP", toHit: -4, range: 18, minRange: 2, aimBonus: 3, damageDice: [12, 12], magazine: 10,
     proneToHit: 2, leavesProne: true, heldAim: true, phases: PISTOL_PHASES(5, 1, 2),
-    special: "Prone +2. −5 within 2 hexes. Held Aim: Aims carry over to the next shot at the same target if you haven't moved. Firing leaves you prone.",
+    special: "Prone +2. −5 To-Hit against anyone closer than 2 hexes. Held Aim: Aims carry over to the next shot at the same target if you haven't moved. Firing leaves you prone.",
   }),
   "shortstop-bullpup": gun("shortstop-bullpup", "Shortstop Bullpup", {
     type: "Sniper Rifle", ammo: "SNP", toHit: -2, range: 12, aimBonus: 3, damageDice: [10, 10, 10], magazine: 5,
@@ -633,12 +633,12 @@ export const WEAPONS = {
   "thunderclap-50": gun("thunderclap-50", "Thunderclap .50", {
     type: "Sniper Rifle", ammo: "SNP", toHit: -12, range: 22, minRange: 5, aimBonus: 5, damageDice: [12, 12, 12, 12, 12], magazine: 3,
     proneToHit: 5, leavesProne: true, piercing: true, phases: PISTOL_PHASES(7, 1, 5),
-    special: "Prone +5. −5 within 5 hexes. Piercing: meets only the first armor piece; past a broken Shell, straight to Stability/Core. Firing leaves you prone.",
+    special: "Prone +5. −5 To-Hit against anyone closer than 5 hexes. Piercing: meets only the first armor piece; past a broken Shell, straight to Stability/Core. Firing leaves you prone.",
   }),
   "lance-rail-sniper": gun("lance-rail-sniper", "Lance Rail Sniper", {
     type: "Sniper Rifle", ammo: "SNP", toHit: -10, range: 30, minRange: 4, aimBonus: 5, damageDice: [12, 12, 12, 12], magazine: 3,
     proneToHit: 4, leavesProne: true, piercing: true, throughWalls: true, roundsPerShot: 2, phases: PISTOL_PHASES(10, 1, 4),
-    special: "Prone +4. −5 within 4 hexes. Piercing, and it shoots through walls. 10 s charge; each shot uses 2 rounds. Firing leaves you prone.",
+    special: "Prone +4. −5 To-Hit against anyone closer than 4 hexes. Piercing, and it shoots through walls. 10 s charge; each shot uses 2 rounds. Firing leaves you prone.",
   }),
   "anti-materiel-50": gun("anti-materiel-50", "Anti-Materiel .50", {
     type: "Heavy", ammo: "HVY", toHit: -2, range: 20, aimBonus: 3, damageDice: [12, 12, 12, 12], magazine: 5,
@@ -676,7 +676,7 @@ export const WEAPONS = {
   "heavy-top-sniper": gun("heavy-top-sniper", "Heavy Top Sniper", {
     type: "Sniper Rifle", ammo: "SNP", toHit: -20, range: 30, minRange: 5, aimBonus: 4, damageDice: [10, 10, 10, 10], magazine: 6,
     proneToHit: 5, leavesProne: true, phases: PISTOL_PHASES(6, 0.5, 5),
-    special: "Jason's extreme sniper. Prone +5. −5 within 5 hexes. Firing leaves you prone. With 4 Aims, prone and a Tripod: +6 To-Hit for 4d10 a shot.",
+    special: "Jason's extreme sniper. Prone +5. −5 To-Hit against anyone closer than 5 hexes. Firing leaves you prone. With 4 Aims, prone and a Tripod: +6 To-Hit for 4d10 a shot.",
   }),
   "sovereign-auto-mag": pistol("sovereign-auto-mag", "Sovereign Auto-Mag", {
     type: "Pistol", toHit: 1, range: 7, aimBonus: 2, damageDice: [8, 8, 8], magazine: 8, twoHandBonus: 2,
@@ -686,7 +686,7 @@ export const WEAPONS = {
   "twin-fang": gun("twin-fang", "Twin Fang", {
     type: "Sniper Rifle", strange: true, ammo: "SNP", toHit: -7, range: 16, minRange: 3, aimBonus: 4, damageDice: [12, 12], magazine: 4,
     volley: { bursts: 2, rounds: 1 }, proneToHit: 3, leavesProne: true, phases: PISTOL_PHASES(7, 1, 4),
-    special: "Twin Barrels: two shots in one, each its own To-Hit. Prone +3. −5 within 3 hexes. Firing leaves you prone.",
+    special: "Twin Barrels: two shots in one, each its own To-Hit. Prone +3. −5 To-Hit against anyone closer than 3 hexes. Firing leaves you prone.",
   }),
   "tempest-smg": gun("tempest-smg", "Tempest SMG", {
     type: "SMG", ammo: "SMG", toHit: 1, range: 5, aimBonus: 1, damageDice: [8], magazine: 60,
@@ -846,12 +846,12 @@ export const WEAPONS = {
   "marker-spotter-rifle": gun("marker-spotter-rifle", "Marker Spotter Rifle", {
     type: "Sniper Rifle", strange: true, ammo: "SNP", toHit: -3, range: 20, minRange: 2, aimBonus: 4, damageDice: [10], magazine: 5,
     proneToHit: 2, leavesProne: true, tag: { toHit: 2, seconds: 10 }, phases: PISTOL_PHASES(5, 1, 2),
-    special: "Tag: a hit marks the target; your allies get +2 To-Hit against them for 10 s. Prone +2. −5 within 2 hexes. Firing leaves you prone.",
+    special: "Tag: a hit marks the target; your allies get +2 To-Hit against them for 10 s. Prone +2. −5 To-Hit against anyone closer than 2 hexes. Firing leaves you prone.",
   }),
   phantom: gun("phantom", "Phantom", {
     type: "Sniper Rifle", ammo: "SNP", toHit: -8, range: 20, minRange: 4, aimBonus: 5, damageDice: [12, 12, 12], magazine: 5,
     proneToHit: 4, leavesProne: true, unseen: 10, phases: PISTOL_PHASES(8, 1, 4),
-    special: "Unseen: your first shot at someone more than 10 hexes away can't be Dodged. Prone +4. −5 within 4 hexes. Firing leaves you prone.",
+    special: "Unseen: your first shot at someone more than 10 hexes away can't be Dodged. Prone +4. −5 To-Hit against anyone closer than 4 hexes. Firing leaves you prone.",
   }),
   "gold-plated-showpiece": pistol("gold-plated-showpiece", "Gold-Plated Showpiece", {
     type: "Pistol", strange: true, toHit: 1, range: 5, aimBonus: 2, damageDice: [8], magazine: 8, twoHandBonus: 2,

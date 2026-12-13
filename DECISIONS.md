@@ -6578,3 +6578,5 @@ Items 7 to 28 of doc-updates/batch-2026-12-13-ability-tweaks.txt.
 - **Black Swan**: once per session. **Tiny Guns**: + Computers to the Drones' To-Hit and damage (*joins the dice before the multipliers; *not Kamikaze or Swarm Strike).
 - **Replay** (later the same day): the last sentence, about cameras on corporate ground refusing, is gone from the card (Jason).
 - **Tell-Tale** (later the same day): needs Intuition 1, not 3 (Jason). *Its balls start there too: Intuition 1: +1 · 2: +2 · 3: +4 · 4: +8 · 5+: +16, over the Class +4.
+- **Shop wording** (later the same day; Jason: "fix both to match how the game plays"): Cart Mart and the sheet list a melee weapon's real reach (Spear, Electro-Staff and
+  Masterwork Nodachi 2 hexes, Bullwhip 3), and the 10 sniper rifles with a minimum range say "closer than N hexes", not "within". No rules changed.

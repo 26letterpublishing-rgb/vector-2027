@@ -9,7 +9,7 @@ import { diceText, fmt } from "../engine/combat.js";
 import { ABILITIES_REVEAL, ACTIONS, CONFIG, DETAIN_RULES, DISARM_RULES, GUN_RULES, PRONE_RULES, ROCKET_RULES, TACKLE_RULES, WEAPONS, WRESTLE_NEEDS } from "../engine/config.js";
 import { averageDamage, punchDice } from "../engine/odds.js";
 import { actionTiming, aimSecondsFor, attributeDice, rollingDice, attributeRating, canAim, drawSecondsOf, gunTiming, moveSpeed, phaseShareOff, reloadSecondsOf, skillLevel } from "../engine/rules.js";
-import { CARRY_SLOTS, HOLSTER_NAMES, ammoCount, catalogItem, diceLabel, holsteredGuns } from "../engine/shop.js";
+import { CARRY_SLOTS, HOLSTER_NAMES, ammoCount, catalogItem, diceLabel, holsteredGuns, reachLabel } from "../engine/shop.js";
 import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
 import { cartMartArt } from "../ui/cartmart.js";
 import { bmArtURL } from "../ui/blackmarket.js";
@@ -177,7 +177,7 @@ export function weaponCardsHTML(c) {
     if (w.kind === "melee") {
       return trimmed(c, `<div class="vital weapon-card"><div class="vital-head"><strong>${pic}Slash · ${name}</strong><span>${fmt(t.total, 2)}s · lands at ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s</span></div>
         <div class="rows">${timing}
-          <div>To-Hit <b>DEX ${attrNum("DEX", diceText(rollingDice(c, "DEX")))} + Melee ${c.skills?.Melee || 0} ${signed(w.toHit)}</b><small class="calc">Reach: adjacent hexes, within 1 level. Carrying it replaces Punch.</small></div>
+          <div>To-Hit <b>DEX ${attrNum("DEX", diceText(rollingDice(c, "DEX")))} + Melee ${c.skills?.Melee || 0} ${signed(w.toHit)}</b><small class="calc">Reach: ${reachLabel(w)}, within 1 level. Carrying it replaces Punch.</small></div>
           <div>Damage <b>${dice} × ${attrNum("STR", fmt(strMult, 1))} STR (two hands)</b><small class="calc">One hand: ${diceLabel(w.oneHandDice || w.damageDice)}. A critical adds ×${w.critExtra} on top of the ×2.</small></div>
           ${averageRowsHTML(c, w.damageDice, strMult, t.total)}
           ${special}</div></div>`);

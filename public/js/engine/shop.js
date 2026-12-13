@@ -240,12 +240,13 @@ const GUNS = [
 // A weapon's numbers for its Cart Mart card.
 const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n)}`;
 export const diceLabel = (dice) => Object.entries(dice.reduce((m, d) => ({ ...m, [d]: (m[d] || 0) + 1 }), {})).map(([d, n]) => `${n}d${d}`).join(" + ");
+export const reachLabel = (w) => ((w.reach || 1) > 1 ? `up to ${w.reach} hexes away` : "adjacent hexes");
 function gunStats(w) {
   const time = ["Time", `${w.phases.preparation.base} / ${w.phases.execution.base} / ${w.phases.recovery.base} s`];
   const special = w.special ? [["Special", w.special]] : [];
   if (w.kind === "melee") {
     return [
-      ["To-Hit", signed(w.toHit)], ["Damage", `${diceLabel(w.damageDice)} × ${w.damageAttribute}`], ["Reach", "adjacent hexes"],
+      ["To-Hit", signed(w.toHit)], ["Damage", `${diceLabel(w.damageDice)} × ${w.damageAttribute}`], ["Reach", reachLabel(w)],
       ["One hand", w.oneHandDice ? `${diceLabel(w.oneHandDice)} damage` : "no change"], ["Two hands", "no change"], time, ...special,
     ];
   }
