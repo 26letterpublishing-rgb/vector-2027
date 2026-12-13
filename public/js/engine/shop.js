@@ -118,7 +118,7 @@ const EVERYDAY = [
 // Equipment tab (engine/itemuse.js). [id, name, blurb, emoji, Karma, delivery seconds, charges]
 const MEDICAL = [
   ["cm-first-aid", "First Aid Kit", "Restores Stability and Core to full. Yours, or an ally's. Someone who is down gets back up with 5 Core. Single use.", "🩹", 25, MIN, null],
-  ["cm-defib", "Defibrillator", "Brings someone who is down back to 1 Core. 3 charges; they recharge when you rest.", "⚡", 120, 20 * MIN, 3],
+  ["cm-defib", "Defibrillator", "Brings someone who is down back to 1 Core. 3 charges; they recharge when you rest.", "⚡", 60, 20 * MIN, 3],
 ];
 
 // Guns (Jason, 2026-11-28): stats live in config.js WEAPONS. A gun goes in a

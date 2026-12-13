@@ -6465,3 +6465,4 @@ someone down (0 Core), in a fight or between fights, it brings them back up with
 stays where it was*, and a waiting death save is cancelled. Someone still standing is restored to full, as before. If an
 ally goes down while the kit is being used on them, they get 5 Core*. Same timing (1.5 / 4 / 1.5). The shop text says it
 and the fight window marks who is "(down)". Saving someone without an item (a Medical roll) was asked, not answered.
+- Defibrillator price (Jason, 2026-12-12): "Make it cheaper. 60 karma" (was 120). Nothing else about it changes.
