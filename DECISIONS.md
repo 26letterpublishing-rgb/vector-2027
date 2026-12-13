@@ -6588,3 +6588,16 @@ Jason: "Make all fixes except for [First] Aid Kit" (Claude's suggested numbers, 
 - Damage: Sunrise Launcher 10d12 → 16d12 · Heavy Top Sniper 4d10 → 7d10 · Lance Rail Sniper 4d12 → 6d12 · Elephant Cannon 5d10 → 7d12 · Skyshot Flak Gun 1d10 → 4d10.
 - Prices: Combat Boots 37 → 15 Karma · Leather Jacket 18 → 35 Karma. The First Aid Kit stays 25.
 - *The Thunderclap .50's blurb says "One of the biggest shots in the game" (it was "The biggest single shot in the game", which wasn't true).
+
+## 2026-12-13: Mechs on the Black Market; nothing for sale is unreachable
+Jason: "Lets do #1. Check that there aren't any other 'never show up' items. Also double check that players can 'wear' mechs
+and in combat they show up on the combat map." (#1: Black Market, from Milestone 9, 500 Yomi.)
+- The Titan Frame Mk I has its own "Mechs" section at the top of the Black Market, always listed once the party has finished
+  Milestone 9, outside the 8 rotating listings. Nothing shows before that. Explore Features lists it too.
+  - *Sold by the usual dealers (a new one if theirs goes offline), so the price runs 350 to 625 Yomi like everything else there.
+  - *Never a counterfeit: Late, Ghost and Snitch can still happen; the GM isn't offered Fake for it.
+  - *It comes in Grey, loaded. Cart Mart doesn't buy it back. Cart Mart repairs it (25% of 25,000 = 6,250 Karma, 2 weeks).
+- Fixed: 40 mm Grenades could never be bought in a campaign (only underbarrel guns fire them: Two-Way Grenade Rifle, Hydra).
+  Cart Mart now sells ammo for underbarrels too, Fuel for the Hydra, and Rockets to a Rocket Hammer's owner.
+- Checked (tests/mechmarket.test.js): every weapon can be drawn, every gun's ammo can be bought, every Black Market item can
+  be listed (the second Cybernetic Arm once the first is in).

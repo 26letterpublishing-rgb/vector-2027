@@ -13,17 +13,18 @@ const list = (names) => (names.length < 3 ? names.join(" and ") : `${names.slice
 export function gunsFor(type) {
   const t = base(type);
   const names = [];
-  for (const w of Object.values(WEAPONS)) if (w.ammo === t && !names.includes(gunOf(w).name)) names.push(gunOf(w).name);
+  for (const w of Object.values(WEAPONS)) if ((w.ammo === t || w.ammoPerSwing === t) && !names.includes(gunOf(w).name)) names.push(gunOf(w).name);
   return names;
 }
 
 // Every ammo type a held gun loads (its own and its modes' / underbarrel's).
-function ammoOfGun(id) {
+// And what each swing burns (Rocket Hammer). Cart Mart sells ammo by this (shop.js cartMartSells).
+export function ammoOfGun(id) {
   const w = WEAPONS[id];
   if (!w) return [];
   const under = [].concat(w.underbarrel || []).map((u) => WEAPONS[u]?.ammo);
   const modes = Object.values(WEAPONS).filter((m) => m.parent === id).map((m) => m.ammo);
-  return [w.ammo, ...under, ...modes].filter(Boolean);
+  return [w.ammo, w.ammoPerSwing, ...under, ...modes].filter(Boolean);
 }
 
 // { mine: [names of the shopper's guns that take it], text }
@@ -34,7 +35,7 @@ export function ammoFit(type, character = null) {
     return { mine: mech ? ["Mech"] : [], text: character && !mech ? "For Mechs. You don't have one." : "For Mechs." };
   }
   const guns = gunsFor(t);
-  const types = [...new Set(Object.values(WEAPONS).filter((w) => w.ammo === t).map((w) => gunOf(w).type))];
+  const types = [...new Set(Object.values(WEAPONS).filter((w) => w.ammo === t || w.ammoPerSwing === t).map((w) => gunOf(w).type))];
   // A few guns: by name. Many of one kind: "For pistols." ("most pistols" when some pistols take something else).
   const others = types.length === 1 && Object.values(WEAPONS).some((w) => !w.parent && w.type === types[0] && w.ammo !== t);
   const forText = guns.length <= 3 || types.length !== 1 ? `For the ${list(guns)}.` : `For ${others ? "most " : ""}${plural(types[0])}.`;

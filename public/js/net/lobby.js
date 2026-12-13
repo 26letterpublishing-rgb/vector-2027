@@ -293,6 +293,7 @@ export class LobbyHost {
       this._bmRoomCode = this.code;
       this.saveBmRoom();
     }
+    this._bmRoom.milestones = this.milestones; // Mechs are listed from Milestone 9
     return this._bmRoom;
   }
   saveBmRoom() { localStorage.setItem(`vector.bmroom.${this.code}`, JSON.stringify(this._bmRoom)); }

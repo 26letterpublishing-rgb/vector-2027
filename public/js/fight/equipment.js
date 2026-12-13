@@ -253,7 +253,7 @@ export function equipmentHTML(c) {
   const holsteredUids = new Set(Object.values(holstered).map((i) => i.uid));
   const magText = (i) => { const w = gunStatsOf(i); return !w ? "" : `${i.broken ? "⚠️ BROKEN · " : ""}${w.kind === "melee" ? `Melee · ${w.hands === 2 ? "two hands" : "one or two hands"}` : `${w.ammo} · ${i.mag || 0}/${w.magazine} loaded${w.hands === 2 ? " · two hands" : ""}`}`; };
   // Repairs: a Repair button on anything broken (between fights).
-  const repairBtn = (i) => (unlocked && !fightingUnit() && needsRepair(i) ? `<button type="button" class="chip-btn repair" data-repair="${escapeHtml(i.uid)}" title="A drone takes it away; a new one arrives like a fresh order">🔧 Repair · ${repairCost(i)} Karma</button>` : "");
+  const repairBtn = (i) => (unlocked && !fightingUnit() && needsRepair(i) && repairCost(i) != null ? `<button type="button" class="chip-btn repair" data-repair="${escapeHtml(i.uid)}" title="A drone takes it away; a new one arrives like a fresh order">🔧 Repair · ${repairCost(i)} Karma</button>` : "");
   // Aftermarket (Black Courier): the weapon's buffs, for good.
   const amHTML = (i) => {
     const tags = aftermarketTags(i.aftermarket);
@@ -408,7 +408,7 @@ export function openBlackMarketFor() {
   });
 }
 // ---- Explore Features: the Black Market with no GM ----
-const exploreRoom = cleanBmRoom(null);
+const exploreRoom = Object.assign(cleanBmRoom(null), { milestones: BM_RULES.mechMilestone }); // Mechs listed too
 // What a player's phone would get from the GM (see LobbyHost.bmView).
 function exploreBmView(c) {
   bmState(c, exploreRoom, Date.now());

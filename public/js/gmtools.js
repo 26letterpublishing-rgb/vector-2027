@@ -10,7 +10,7 @@ import { GEAR_MOVE } from "./engine/gearmove.js";
 import { itemArt } from "./ui/itemart.js";
 import { decisionFillSeconds, actionTiming, hpThreshold, exertionMax, attributeRating, strengthMultiplier, NPC_MULT_MAX } from "./engine/rules.js";
 import { GIFT_KINDS } from "./net/lobby.js";
-import { BM_RULES, BM_OUTCOMES, maxTellMinutes } from "./engine/blackmarket.js";
+import { BM_RULES, bmOutcomesFor, maxTellMinutes } from "./engine/blackmarket.js";
 import { bmArtURL } from "./ui/blackmarket.js";
 import { FLOORS, floorOf, floorSrc, FLOOR_SHADE } from "./ui/floors.js";
 import { ARENA_PRESETS, ARENA_LIMITS, clampArena, arenaPreset, arenaLabel } from "./engine/hexgrid.js";
@@ -476,7 +476,7 @@ function inboxHTML(ui, g) {
       // The dealer's honesty and what was rolled (Jason, 2026-12-06: the GM sees it and can change it).
       const OUT = { clean: "Clean deal", late: "Late (+2d20 minutes)", fake: "Fake (counterfeit)", ghost: "Ghost (nothing at the drop)", snitch: "Snitch (Vector Score −1D4%)" };
       const outcome = d.dealer ? `<p class="fine">@${escapeHtml(d.dealer)} is <b>${escapeHtml(d.honesty)}</b>. Rolled: <b>${escapeHtml(OUT[d.outcome] || d.outcome)}</b>. Only you see this.</p>` : "";
-      const pickOutcome = d.dealer && d.stage !== "done" ? `<label class="field">What happens<select data-drop-outcome="${e.id}">${BM_OUTCOMES.map((k) => `<option value="${k}" ${k === d.outcome ? "selected" : ""}>${OUT[k]}</option>`).join("")}</select></label>` : "";
+      const pickOutcome = d.dealer && d.stage !== "done" ? `<label class="field">What happens<select data-drop-outcome="${e.id}">${bmOutcomesFor(d.item).map((k) => `<option value="${k}" ${k === d.outcome ? "selected" : ""}>${OUT[k]}</option>`).join("")}</select></label>` : "";
       const sg = d.suggest || {};
       body = `<p>${escapeHtml(e.text)}</p>${outcome}${d.stage === "schedule"
         ? `<div class="bm-drop-form" data-drop-form="${e.id}">

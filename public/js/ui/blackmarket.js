@@ -251,10 +251,10 @@ function renderList(instant = false) {
   if (!s.seen) s.seen = knownNames(c);
   watchReveals(s, c);
   glitchN = 0;
-  const showing = c.bm?.showing || [];
+  const showing = c.bm?.showing || [], mechs = c.bm?.mechs || [];
   s.out.innerHTML = `${g("> listing available transactions...")}
 ¥${g("omi")} :: ${Math.floor(c.yomi || 0)}
-${s.error ? `<span class="bm-err">${esc(s.error)}</span>\n` : ""}${ordersHTML(c)}${showing.length ? showing.map((l) => itemHTML(s, c, l)).join("") : g("connecting...")}`;
+${s.error ? `<span class="bm-err">${esc(s.error)}</span>\n` : ""}${ordersHTML(c)}${mechs.length ? `${g("> mechs")}\n${mechs.map((l) => itemHTML(s, c, l)).join("")}\n${g("> everything else")}\n` : ""}${showing.length ? showing.map((l) => itemHTML(s, c, l)).join("") : g("connecting...")}`;
   // The first time, it types itself out like the intro; after that, redraws are instant*.
   if (!s.typed && !instant && showing.length) { s.typed = true; typeOut(s.out); }
 }

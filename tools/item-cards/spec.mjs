@@ -30,7 +30,7 @@ function firstDraw(w) { for (let m = 1; m < 60; m += 1) if (lotteryBalls(w, m) >
 function saleText(i) {
   const w = draw.get(i.id);
   if (w) return w.starter ? "On sale from session 1" : `Can be drawn from Milestone ${firstDraw(w)} on (tier ${w.tier}${w.strange ? ", strange" : ""})`;
-  if (i.mech) return "Only in Explore Features; campaigns don't list it";
+  if (i.mech) return "Only in Explore Features; in a campaign the Black Market sells it";
   if (i.ammo === "MRK") return "On sale once you own or order a Mech";
   if (i.ammo) return "On sale once you own or order a gun that uses it";
   if (i.attachment) return "On sale once you own or order a gun it fits";
@@ -117,7 +117,7 @@ export function allCards() {
       const guns = Object.entries(ATTACHMENT_FITS).filter(([, l]) => l.includes(i.attachment)).map(([id]) => WEAPONS[id].name);
       c.rows = [[`Fits ${guns.length} guns`, guns.join(", ")], ["Attach", i.stats[2][1]]]; c.special = i.stats[0][1]; c.tag = "Gun attachment";
     } else if (i.ammo) {
-      const w = i.ammo === "MRK" ? ["Mech (Triple Rockets)"] : [...gunsFor(i.ammo), ...Object.values(WEAPONS).filter((x) => x.ammoPerSwing === i.ammo).map((x) => `${x.name} (1 a swing)`)];
+      const w = i.ammo === "MRK" ? ["Mech (Triple Rockets)"] : gunsFor(i.ammo).map((n) => (Object.values(WEAPONS).some((x) => x.name === n && x.ammoPerSwing === i.ammo) ? `${n} (1 a swing)` : n));
       c.grid = [["In the box", String(i.rounds), i.rounds === 1 ? "single" : "rounds"], ["Each round", `${round(i.price / i.rounds)} Karma`]]; c.rows = [["Used by", w.join(", ")]]; c.quote = "";
     } else if (i.medical) {
       const u = ITEM_USES[i.id]; c.special = i.blurb; c.quote = ""; const t = timing(u.fight.phases);
@@ -126,7 +126,7 @@ export function allCards() {
     else Object.assign(c, wearParts(i, i.id), { folder: `Wearables/${SLOT_NAMES[i.slot]}`, tag: `${SLOT_NAMES[i.slot]} · ${i.category}` });
     out.push(c);
   }
-  const KINDS = { gear: ["Gear", "Gear"], stim: ["Stims", "Stim"], cyber: ["Cybernetics", "Cybernetic"], ammo: ["Ammo", "Ammo"], wear: ["Wearables", "Wearable"], weapon: ["Weapons", "Weapon"] };
+  const KINDS = { gear: ["Gear", "Gear"], stim: ["Stims", "Stim"], cyber: ["Cybernetics", "Cybernetic"], ammo: ["Ammo", "Ammo"], wear: ["Wearables", "Wearable"], mech: ["Mechs", "Mech"], weapon: ["Weapons", "Weapon"] };
   for (const i of BM_ITEMS) {
     const c = { id: `bm:${i.id}`, store: "Black Market", name: i.name, price: num(i.price), amount: i.price, unit: "Yomi", bm: true, item: i, quote: "", special: i.text, folder: `Black Market/${KINDS[i.kind][0]}`, tag: KINDS[i.kind][1], grid: [], rows: [],
       dealers: `${Math.max(1, Math.round(i.price * Math.min(...rates)))} to ${Math.max(1, Math.round(i.price * Math.max(...rates)))} Yomi, depending on the dealer` };
@@ -136,6 +136,7 @@ export function allCards() {
       for (const x of [].concat(w.underbarrel || [])) (c.modes ||= []).push({ name: WEAPONS[x].name, ...weaponParts(WEAPONS[x]) });
     } else if (i.ammo) { const amp = i.ammo.startsWith("AMP-"); c.grid = [["In the box", String(i.rounds), i.rounds === 1 ? "single" : "rounds"], ["Each round", `${round(i.price / i.rounds)} Yomi`], ...(amp ? [["Amp", `×${BM_AMP_ROUNDS}`]] : [])];
       const base = i.ammo.replace("AMP-", ""); c.rows = [["Used by", (amp ? gunsFor(base).filter((n) => Object.values(WEAPONS).some((w) => w.name === n && w.blackMarket)) : gunsFor(base)).join(", ")]]; }
+    else if (i.kind === "mech") { const cm = out.find((x) => x.item.mech === i.id); Object.assign(c, { rows: [["For sale", "Always listed from Milestone 9, once the Black Market is open"], ...cm.rows], mechArmor: cm.mechArmor, modes: cm.modes }); }
     else if (i.kind === "wear") { Object.assign(c, wearParts(i, i.id), { tag: `${SLOT_NAMES[i.slot]} · Armor`, quote: i.text, special: "" }); }
     else if (u) {
       if (u.fight === "stim") c.grid.push(["In a fight", `${STIM_SECONDS} s to use`]);
@@ -146,7 +147,7 @@ export function allCards() {
     }
     out.push(c);
   }
-  const ORDER = [...WEAPON_TYPES.map(plural), "Black Market/Weapons", "Attachments", "Ammo", "Wearables", "Mechs", "Medical", "Black Market/Ammo", "Black Market/Wearables", "Black Market/Stims", "Black Market/Cybernetics", "Black Market/Gear", "Everyday"];
+  const ORDER = [...WEAPON_TYPES.map(plural), "Black Market/Weapons", "Black Market/Mechs", "Attachments", "Ammo", "Wearables", "Mechs", "Medical", "Black Market/Ammo", "Black Market/Wearables", "Black Market/Stims", "Black Market/Cybernetics", "Black Market/Gear", "Everyday"];
   const at = (f) => { const n = ORDER.findIndex((o) => f === o || f.startsWith(`${o}/`)); if (n < 0) throw new Error(`No place for ${f}`); return n; };
   const slots = Object.values(SLOT_NAMES);
   // By kind, then (wearables) body part or (everyday) aisle, then cheapest first.

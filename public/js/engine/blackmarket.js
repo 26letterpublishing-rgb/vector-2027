@@ -18,12 +18,14 @@
 import { cyberBlocked } from "./cybernetics.js";
 import { BM_SHOP_ITEMS, BM_WEAPONS } from "./bmweapondefs.js";
 import { parseArmor } from "./armor.js";
+import { MECHS } from "./config.js";
 import { skillLevel } from "./rules.js";
 import { canBuff, rollAftermarket } from "./aftermarket.js"; // Black Courier: Aftermarket
 
 export const BM_RULES = {
   pointsPerPc: 25, unlockSkill: "Computers", yomiInKarma: 250, tellDie: 20, exploreYomi: 99, exploreTellMs: 5000,
   shown: 8, online: 10, stepMs: 30000, startChance: 1, growOdds: 0.5, maxSteps: 2000,
+  mechMilestone: 9, // the Mechs section opens (Jason, 2026-12-13)
   trustStep: 5, snitchDie: 4, lateDice: 2, keepDone: 6,
   // Insight: cheat-chance change in percentage points, by result.
   insight: { "crit-win": -55, win: -10, lose: 5, "crit-lose": 20 },
@@ -155,6 +157,12 @@ export const BM_WEAR = [
   ["iron-tread-boots", "Iron Tread Boots", "feet", "5T 5T 8S", 20, "You won't outrun anyone. You won't need to. Move Speed −2."],
 ].map(([id, name, slot, armor, price, text]) => ({ id, name, price, text, kind: "wear", slot, armor: parseArmor(armor) }));
 BM_ITEMS.push(...BM_WEAR);
+// Mechs (Jason, 2026-12-13): their own section, always listed once the party has finished Milestone 9, outside the 8
+// rotating listings. Sold by the usual dealers (a new one each session)*; never a counterfeit*. id = its MECHS id.
+export const BM_MECHS = [
+  ["titan-mk1", 500, "A walking tank with your name on it. Armor that stands in front of yours, Triple Rockets, a Minigun and a Laser Sword, all on Ordnance. It can't Dodge, and electricity hurts it. Arrives loaded."],
+].map(([id, price, text]) => ({ id, name: MECHS[id].name, price, text, kind: "mech" }));
+BM_ITEMS.push(...BM_MECHS);
 const RETIRED = [];
 export const bmItem = (id) => BM_ITEMS.find((i) => i.id === id) || RETIRED.find((i) => i.id === id) || null;
 
@@ -213,7 +221,7 @@ export function bmNewSession(room, rng = Math.random) {
 // ---- A character's side: their 8 listings, Insight reads, trust.
 // c.bm = { showing: [{ id, dealer, chance, fresh }], at, session, reads: { name: { ok } }, mods: { name: pts }, trust: { name: deals } }
 // A Cybernetic the character can't buy (has it, or the one it rules out) isn't listed.
-const listable = (c) => BM_ITEMS.filter((i) => i.kind !== "cyber" || !cyberBlocked(c, i.id));
+const listable = (c) => BM_ITEMS.filter((i) => i.kind !== "mech" && (i.kind !== "cyber" || !cyberBlocked(c, i.id)));
 function newListing(c, room, rng) {
   const taken = new Set(c.bm.showing.map((l) => l.id));
   const pool = listable(c).filter((i) => !taken.has(i.id));
@@ -237,6 +245,12 @@ export function bmState(c, room, nowMs = 0, rng = Math.random) {
     if (!l) break;
     s.showing.push(l);
   }
+  // Mechs: room.milestones is the party's count (set by the GM's computer). NEW until the next time it closes.
+  const had = Array.isArray(s.mechs) ? s.mechs : [];
+  s.mechs = (room.milestones || 0) < BM_RULES.mechMilestone ? [] : BM_MECHS.map((m) => {
+    const l = had.find((x) => x?.id === m.id) || { id: m.id, fresh: true };
+    return room.online.includes(l.dealer) ? l : { ...l, dealer: pick(room.online, rng) };
+  });
   return s;
 }
 // Time passes while the Black Market is closed: every 30 s of play clock each
@@ -260,7 +274,11 @@ export function bmRotate(c, room, nowMs, rng = Math.random) {
   return changed;
 }
 // The Black Market closed: the clock for changes starts from now.
-export function bmLeave(c, nowMs) { if (c.bm) c.bm.at = nowMs; }
+export function bmLeave(c, nowMs) {
+  if (!c.bm) return;
+  c.bm.at = nowMs;
+  for (const l of c.bm.mechs || []) delete l.fresh;
+}
 
 export const bmPrice = (item, dealerName) => Math.max(1, Math.round(item.price * (bmDealer(dealerName)?.rate ?? 1)));
 // The chance (%) this dealer cheats you: their honesty's odds, less trust (5 per
@@ -276,10 +294,13 @@ export function cheatChance(c, dealerName) {
   const chance = Math.max(0, Math.min(100, base - trust + (c?.bm?.mods?.[dealerName] || 0)));
   return ownsPerk(c, "bc:vouched-for") ? Math.round(chance / 2) : chance;
 }
-export function rollOutcome(c, dealerName, rng = Math.random) {
+// item: a Mech is never a counterfeit*.
+const canFake = (item) => item?.kind !== "mech";
+export const bmOutcomesFor = (itemName) => (canFake(BM_MECHS.find((m) => m.name === itemName)) ? BM_OUTCOMES : BM_OUTCOMES.filter((k) => k !== "fake"));
+export function rollOutcome(c, dealerName, rng = Math.random, item = null) {
   if (rng() * 100 >= cheatChance(c, dealerName)) return "clean";
   const odds = BM_ODDS[bmDealer(dealerName).honesty];
-  const bad = ownsPerk(c, "bc:off-the-books") ? BAD.filter((k) => k !== "snitch") : BAD;
+  const bad = BAD.filter((k) => !(k === "snitch" && ownsPerk(c, "bc:off-the-books")) && !(k === "fake" && !canFake(item)));
   const total = bad.reduce((s, k) => s + odds[k], 0);
   if (!total) return "late";
   let r = rng() * total;
@@ -310,7 +331,7 @@ const newId = () => `bm-${Date.now().toString(36)}-${Math.random().toString(36).
 // aftermarket: how many Black Couriers in the party have Aftermarket (the weapon's buffs are rolled when it's picked up).
 export function placeBmOrder(c, room, itemId, nowMs = Date.now(), rng = Math.random, aftermarket = 0) {
   const s = bmState(c, room, nowMs, rng);
-  const listing = s.showing.find((l) => l.id === itemId);
+  const listing = [...s.mechs, ...s.showing].find((l) => l.id === itemId);
   const item = listing && bmItem(itemId);
   if (!item) return { ok: false, error: "That isn't for sale." };
   const blocked = cyberBlocked(c, item.id);
@@ -318,7 +339,7 @@ export function placeBmOrder(c, room, itemId, nowMs = Date.now(), rng = Math.ran
   const price = bmPrice(item, listing.dealer);
   if ((c.yomi || 0) < price) return { ok: false, error: `Not enough Yomi: it costs ${price}.` };
   c.yomi -= price;
-  const outcome = rollOutcome(c, listing.dealer, rng);
+  const outcome = rollOutcome(c, listing.dealer, rng, item);
   const order = {
     id: newId(), itemId: item.id, name: item.name, price, dealer: listing.dealer, outcome, placedAt: nowMs, status: "placed",
     suggest: { minutes: rollTellMinutes(rng, outcome), time: pick(BM_TIMES, rng), place: pick(BM_PLACES, rng) },
@@ -333,6 +354,7 @@ export const bmOrder = (c, id) => (c?.bmOrders || []).find((o) => o.id === id) |
 // The GM changes what happens (before it's received).
 export function setOutcome(order, outcome, c = null) {
   if (!order || order.status === "done" || !BM_OUTCOMES.includes(outcome)) return false;
+  if (outcome === "fake" && !canFake(bmItem(order.itemId))) return false;
   if (outcome === "snitch" && ownsPerk(c, "bc:off-the-books")) return false;
   order.outcome = outcome;
   return true;
@@ -405,7 +427,11 @@ function bmWeaponItem(item, listing, rng) {
     Object.assign(item, { uid: `bm-${Date.now().toString(36)}${(bmUidCount++).toString(36)}${Math.floor(rng() * 1e6).toString(36)}`, slot: CARRY_SLOT[w.carry || "hip"], weapon: w.id, color: null });
     if (w.magazine) item.mag = w.magazine;
   } else if (listing?.kind === "ammo" && !item.fake) Object.assign(item, { ammo: listing.ammo, amount: listing.rounds });
-  else if (listing?.kind === "wear") {
+  else if (listing?.kind === "mech") {
+    // A real Mech, like Cart Mart's in Explore Features: loaded, whole, Grey*. Its catalogId lets a drone repair it.
+    const m = MECHS[listing.id];
+    Object.assign(item, { uid: `bm-${Date.now().toString(36)}${(bmUidCount++).toString(36)}${Math.floor(rng() * 1e6).toString(36)}`, catalogId: m.id, slot: "mech", mech: m.id, color: "Grey", rockets: m.rockets, points: parseArmor(m.armor) });
+  } else if (listing?.kind === "wear") {
     // A counterfeit looks right, but every armor point is already broken* (and its Move Speed does nothing*).
     Object.assign(item, { uid: `bm-${Date.now().toString(36)}${(bmUidCount++).toString(36)}${Math.floor(rng() * 1e6).toString(36)}`, slot: listing.slot, color: null,
       points: listing.armor.map((p) => ({ ...p, ...(item.fake ? { broken: true } : {}) })) });

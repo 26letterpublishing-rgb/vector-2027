@@ -20,6 +20,7 @@ import { parseArmor, ARMOR_SLOTS } from "./armor.js";
 import { hpThreshold } from "./rules.js";
 import { canBuff, rollAftermarket } from "./aftermarket.js"; // Black Courier: Aftermarket
 import { skinArmor } from "./ninja.js";
+import { ammoOfGun } from "./ammofor.js";
 import { WEAPONS, AMMO, MECHS, GRENADES, ATTACHMENTS, ATTACHMENT_FITS, MAX_ATTACHMENTS, withAttachments } from "./config.js";
 
 // Jason's starter list (early game), 2026-11-28. armor: Chest/Head as listed,
@@ -453,7 +454,7 @@ export const isLotteryItem = (i) => Boolean(i && (i.weapon || i.grenade || i.lot
 // put on sale (null = Explore Features, which sells everything).
 // - Weapons, grenades, pocket weapons: only once the lottery adds them.
 // - Ammo and gun attachments: only for a gun you own (or have on order).
-// - Mechs: not in Cart Mart; they will be sold on the Black Market.
+// - Mechs: not in Cart Mart; the Black Market sells them (blackmarket.js BM_MECHS).
 export function cartMartSells(item, stock, character = null) {
   if (!item || item.blackMarket) return false;
   if (!stock) return true;
@@ -464,7 +465,7 @@ export function cartMartSells(item, stock, character = null) {
     const ordered = (character?.orders || []).flatMap((o) => o.lines || []).map((l) => catalogItem(l.id)).filter(Boolean);
     const guns = new Set([...(character?.items || []).filter((i) => i.weapon).map((i) => i.weapon), ...ordered.filter((i) => i.weapon).map((i) => i.weapon)]);
     if (item.ammo === "MRK") return (character?.items || []).some((i) => i.mech) || ordered.some((i) => i.mech);
-    if (item.ammo) return [...guns].some((g) => WEAPONS[g]?.ammo === item.ammo);
+    if (item.ammo) return [...guns].some((g) => ammoOfGun(g).includes(item.ammo)); // underbarrels and the Rocket Hammer too (2026-12-13)
     return [...guns].some((g) => (ATTACHMENT_FITS[g] || []).includes(item.attachment));
   }
   return true;
@@ -697,6 +698,7 @@ export function addCatalogLine(character, line, makeUid = newUid, rng = Math.ran
         // Wearables: one each, with their own colour and armor.
         for (let i = 0; i < line.qty; i += 1) {
           const item = { uid: makeUid(), kind: "Item", catalogId: line.id, name: line.name, color: line.color || cat.colors?.[0] || null, slot: cat.slot, amount: 1, points: cat.armor.map((p) => ({ ...p })) };
+          if (line.blackMarket) item.blackMarket = line.blackMarket; // a Black Market Mech back from repair
           if (line.coupon && i === 0) item.couponed = true; // bought with a Coupon Exploit: no resale
           if (cat.weapon) { item.weapon = cat.weapon; if (WEAPONS[cat.weapon].magazine) item.mag = WEAPONS[cat.weapon].magazine; delete item.points; }
           // Aftermarket: a lucky weapon arrives with buffs (line.aftermarket: what each copy got, for the delivery card).
@@ -811,7 +813,7 @@ export function ammoIsNew(item, character) {
   const ordered = (character.orders || []).flatMap((o) => o.lines || []).map((l) => catalogItem(l.id)).filter(Boolean);
   if (ordered.some((i) => i.ammo === item.ammo)) return false;
   const guns = [...(character.items || []).filter((i) => i.weapon).map((i) => i.weapon), ...ordered.filter((i) => i.weapon).map((i) => i.weapon)];
-  return item.ammo === "MRK" ? (character.items || []).some((i) => i.mech) || ordered.some((i) => i.mech) : guns.some((g) => WEAPONS[g]?.ammo === item.ammo);
+  return item.ammo === "MRK" ? (character.items || []).some((i) => i.mech) || ordered.some((i) => i.mech) : guns.some((g) => ammoOfGun(g).includes(item.ammo));
 }
 export const ammoCount = (character, type) => ammoItem(character, type)?.amount || 0;
 // ---- Gun attachments ----
@@ -877,7 +879,7 @@ function ownedItem(character, ref) {
 // null for things Cart Mart never sold (the GM's gifts).
 export function sellValue(item) {
   const cat = item && catalogItem(item.catalogId);
-  if (!cat || item.couponed) return null;
+  if (!cat || item.couponed || item.blackMarket) return null; // Cart Mart doesn't buy a Black Market Mech*
   if (item.ammo) return Math.floor((cat.price * (item.amount || 0)) / (cat.rounds || 1) / 2);
   return Math.floor(cat.price / 2);
 }
@@ -964,7 +966,7 @@ export function repairItem(character, uid, nowMs, opts = {}) {
   const prime = Boolean(character.prime);
   const order = {
     id: `rep-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-    lines: [{ id: cat.id, name: cat.name, qty: 1, color: item.color || null }],
+    lines: [{ id: cat.id, name: cat.name, qty: 1, color: item.color || null, ...(item.blackMarket ? { blackMarket: item.blackMarket } : {}) }],
     total: cost, placedAt: nowMs, arriveAt: nowMs + (opts.fixedDeliveryMs ?? deliveryMs(expressSeconds(character, cat.deliverySeconds), prime)), repair: true,
     ...(prime ? { prime: true } : {}),
   };
