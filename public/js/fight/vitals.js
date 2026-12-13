@@ -139,7 +139,7 @@ export function vitalsHTML(c) {
   const decisionBox = shows("decision") ? `<div class="vital"><div class="vital-head"><strong>Decision speed</strong><span>fills in ${fmt(fillSeconds, 1)}s</span></div>
       <div class="vital-meter fill"><div data-vital="decision"></div><span class="readout" data-vital="decisionText"></span></div>
       ${calc(`How long until you can act again. Shown at real speed.${at(1, ` ${feeds("REA", "Initiative")}`)}${at(3, ` One more point of REA or Initiative → ${fmt(nextFill, 2)}s.`)}`)}
-      ${at(5, calc(`fill = ${scale} × (REA ${attrNum("REA", rea)} + Initiative ${attrNum("INT", init)} + ${offset})<sup>−${power}</sup> = ${fmt(fillSeconds, 2)}s, never under ${fmt(minimumSeconds, 1)}s.`))}</div>` : "";
+      ${at(6, calc(`fill = ${scale} × (REA ${attrNum("REA", rea)} + Initiative ${attrNum("INT", init)} + ${offset})<sup>−${power}</sup> = ${fmt(fillSeconds, 2)}s, never under ${fmt(minimumSeconds, 1)}s.`))}</div>` : "";
   const commandBox = shows("command") ? `<div class="vital"><div class="vital-head"><strong>Command Window</strong><span>${c.team === "pc" ? `${command}s to choose` : "no time limit"}</span></div>
       ${c.team === "pc" ? `<div class="vital-meter drain"><div data-vital="command"></div><span class="readout" data-vital="commandText"></span></div>` : ""}
       ${calc(c.team === "pc"

@@ -6507,3 +6507,13 @@ Jason: "if reverence is owned, the player still gets the option to spend to rero
   Someone back up in the meantime: none. Victory doesn't wait*.
 - No glitch once the melt starts: nothing after the skull glitches (Jason). The preview page now plays the fight's own scene
   (it had two glitches running at once).
+
+## 2026-12-13 — Insight: INT 3 to 6 each unlock something, one per session or Milestone
+- Jason: "id like INT 3 through 6 to each unlock something. each unlock would get a card. And characters cannot unlock
+  more than 1 insight per session and milestone." A session beginning opens one, a Milestone opens one, in order, never
+  past the character's INT. The sheet's extra detail follows the opened layer, not the raw INT.
+- INT 3 Formulas, INT 4 Foresight, INT 5 *Anatomy (new card: HP, Threshold, Core penalty, armor), INT 6 The timing engine
+  (the phase point math and the damage-multiplier formula moved here from INT 4; replaces "by INT4 all the data would be
+  shown" for those two).
+- *INT 2 Connections and INT 8 The deepest layer stay as they were, and count as one unlock each.
+- *Card texts for INT 2 to 5 rewritten to match what the sheet really shows. *Characters who already see more keep it.

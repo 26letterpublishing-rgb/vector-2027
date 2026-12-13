@@ -6,7 +6,6 @@ import { ATTRIBUTES } from "../engine/config.js";
 import { app } from "../main.js";
 import { diceText, fmt } from "../engine/combat.js";
 import { ABILITIES_REVEAL, ACTIONS, CONFIG, DETAIN_RULES, DISARM_RULES, GUN_RULES, PRONE_RULES, ROCKET_RULES, TACKLE_RULES, WEAPONS, WRESTLE_NEEDS } from "../engine/config.js";
-import { MAX_TIER } from "../engine/insight.js";
 import { actionTiming, aimSecondsFor, attributeDice, rollingDice, attributeRating, canAim, drawSecondsOf, gunTiming, moveSpeed, phaseShareOff, reloadSecondsOf, skillLevel } from "../engine/rules.js";
 import { CARRY_SLOTS, HOLSTER_NAMES, ammoCount, catalogItem, diceLabel, holsteredGuns } from "../engine/shop.js";
 import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
@@ -20,10 +19,10 @@ import { calc, feeds, viewerInt, viewerTier } from "./vitals.js";
 import { raceAbilityHTML } from "./shapeshift.js";
 
 // What this tab shows the viewer (ABILITIES_REVEAL): reveal(c).times etc.
-// At INT 4 every formula shows (the rest of the sheet waits for Insight).
+// The point math (INT 6) waits for its own Insight.
 function reveal(c) {
   const int = viewerInt(c);
-  return { times: int >= ABILITIES_REVEAL.times, rows: int >= ABILITIES_REVEAL.rows, all: int >= ABILITIES_REVEAL.all, tier: int >= ABILITIES_REVEAL.all ? MAX_TIER : viewerTier(c) };
+  return { times: int >= ABILITIES_REVEAL.times, rows: int >= ABILITIES_REVEAL.rows, all: int >= ABILITIES_REVEAL.all, tier: viewerTier(c) };
 }
 // Below INT 4: no small explanation text; below INT 2: no numbers either.
 function trimmed(c, html) {
@@ -52,7 +51,7 @@ export function phaseMathHTML(c, phase) {
   // INT 2 shows what drives each phase; INT 6 the full point math.
   return `<div class="phase-math">
     <div class="pm-head"><i style="background:${PHASE_COLORS[phase]}"></i>${label}<span>${tier >= 1 ? `${spec.attribute} ${attrNum(spec.attribute, a)} · ${spec.skill} ${s}` : ""}</span><b>${fmt(final, 3)}s</b></div>
-    ${tier >= 4 ? `<div class="pm-line">points = ${pa}×(${spec.attribute} ${attrNum(spec.attribute, a)} − 1) + ${ps}×(${spec.skill} ${s} − 1) = <b>${points}</b></div>
+    ${tier >= 5 ? `<div class="pm-line">points = ${pa}×(${spec.attribute} ${attrNum(spec.attribute, a)} − 1) + ${ps}×(${spec.skill} ${s} − 1) = <b>${points}</b></div>
     <div class="pm-line">share off = 99.5% × ${Math.min(points, bp)} ÷ ${bp} = <b>${fmt(share * 100, 1)}%</b> of ${fmt(spec.base, 2)}s = <b>${fmt(reduction, 3)}s</b></div>
     <div class="pm-line">${fmt(spec.base, 2)}s base − ${fmt(reduction, 3)}s = ${fmt(raw, 3)}s${floored ? ` → <b>minimum ${fmt(min, 2)}s</b>` : ` → <b>${fmt(final, 3)}s</b>`}</div>` : ""}
   </div>`;
@@ -88,7 +87,7 @@ export function actionsHTML(c) {
   const r = reveal(c);
   const tier = r.tier;
   // INT 1 the stopwatch; INT 2 the times; INT 3 To-Hit, Damage, Reach; INT 4
-  // every formula (ABILITIES_REVEAL).
+  // the explanations (ABILITIES_REVEAL); INT 6 the point math and the multiplier's formula.
   return `${reverenceCardHTML(c)}
     <div class="vital"><div class="vital-head"><strong>Punch</strong>${r.times ? `<span>${fmt(punch.total, 2)}s total · lands at ${fmt(impact, 2)}s</span>` : ""}</div>
       <div class="punch-demo"><svg viewBox="0 -22 100 122" data-vital="punch"></svg>
@@ -96,11 +95,11 @@ export function actionsHTML(c) {
           <div>To-Hit <b>DEX ${attrNum("DEX", dexDice)} + Melee ${attrNum("DEX", melee)} + ${adv}</b>
             ${r.all ? `<small class="calc">roll ${attrNum("DEX", dexDice)}${attributeDice(c, "DEX").length >= 3 ? ", keep the two highest," : ""} + Melee ${attrNum("DEX", melee)} + Punch ${adv}</small>` : ""}</div>
           <div>Damage <b>STR ${attrNum("STR", strDice)} × ${attrNum("STR", fmt(mult, 1))}</b>
-            ${r.all ? `<small class="calc">× ${attrNum("STR", fmt(mult, 1))} = 1 + 0.1 × STR ${attrNum("STR", str)} × (STR ${attrNum("STR", str)} − 1) = 1 + ${fmt(0.1 * str * (str - 1), 1)}. Rolled damage is multiplied, then rounded down.</small>` : ""}</div>
+            ${tier >= 5 ? `<small class="calc">× ${attrNum("STR", fmt(mult, 1))} = 1 + 0.1 × STR ${attrNum("STR", str)} × (STR ${attrNum("STR", str)} − 1) = 1 + ${fmt(0.1 * str * (str - 1), 1)}. Rolled damage is multiplied, then rounded down.</small>` : ""}</div>
           <div>Reach <b>same or adjacent hex</b></div>
           ${r.all ? `<small>Second hand runs at real speed and pauses where the punch lands.</small>` : ""}</div>` : ""}</div>
       ${r.times ? `${phaseMathHTML(c, "preparation")}${phaseMathHTML(c, "execution")}${phaseMathHTML(c, "recovery")}` : ""}
-      ${tier >= 4 ? `<small>Each Attribute level above 1 is worth ${CONFIG.phaseReduction.pointsPerAttributeLevel} points and each Skill level above 1 is worth ${CONFIG.phaseReduction.pointsPerSkillLevel}. Every point takes the same share off every phase, Punch and guns alike: ${CONFIG.phaseReduction.benchmarkPoints} points take 99.5% off (1.99s of a 2s phase). No phase goes below ${fmt(CONFIG.phaseReduction.minimumSeconds, 2)}s.</small>` : ""}</div>
+      ${tier >= 5 ? `<small>Each Attribute level above 1 is worth ${CONFIG.phaseReduction.pointsPerAttributeLevel} points and each Skill level above 1 is worth ${CONFIG.phaseReduction.pointsPerSkillLevel}. Every point takes the same share off every phase, Punch and guns alike: ${CONFIG.phaseReduction.benchmarkPoints} points take 99.5% off (1.99s of a 2s phase). No phase goes below ${fmt(CONFIG.phaseReduction.minimumSeconds, 2)}s.</small>` : ""}</div>
     ${moveCardHTML(c)}
     ${weaponCardsHTML(c)}
     ${otherActionsHTML(c)}

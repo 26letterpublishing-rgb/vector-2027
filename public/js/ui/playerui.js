@@ -169,7 +169,7 @@ export function showInsightCard(character, level, onDone = () => {}) {
   layer.querySelector("[data-ok]").addEventListener("click", close);
   layer.querySelector("[data-ok]").focus({ preventScroll: true });
   sound.unlockFanfare();
-  saveNote({ key: `insight-${level.tier}`, title: `Insight: ${level.name} (INT ${level.int})`, text: level.text });
+  saveNote({ key: `insight-int${level.int}`, title: `Insight: ${level.name} (INT ${level.int})`, text: level.text });
 }
 
 // A short "how this works" tutorial, shown when something first matters.

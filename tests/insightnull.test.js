@@ -35,7 +35,7 @@ test("a new character's Insight waits for the first Milestone", () => {
   assert.equal(insightTier(c), 0, "but nothing shows before a Milestone or session");
   h.characters = { p1: c };
   h.milestoneComplete(() => 0.5);
-  assert.equal(insightTier(c), insightTierFromInt(c), "a Milestone opens what INT reached");
+  assert.equal(insightTier(c), 1, "a Milestone opens the first layer");
 });
 
 test("a session beginning also opens Insight; a later INT raise waits for the next one", () => {
@@ -44,12 +44,12 @@ test("a session beginning also opens Insight; a later INT raise waits for the ne
   h.characters = { p1: c };
   h.beginSession();
   const before = insightTier(c);
-  assert.equal(before, insightTierFromInt(c));
+  assert.equal(before, 1);
   c.attributes.INT.dice = [12, 12, 12, 12, 12];
   assert.ok(insightTierFromInt(c) > before);
   assert.equal(insightTier(c), before, "raised mid-session: still the old layer");
   h.beginSession();
-  assert.equal(insightTier(c), insightTierFromInt(c));
+  assert.equal(insightTier(c), 2, "one at a time");
 });
 
 test("characters made before the rule keep their Insight; the gate survives a character file", () => {
@@ -136,4 +136,23 @@ test("the sheet's extra INT detail waits too (Jason: 'the extra data on the shee
   assert.ok(insightInt(c) > int);
   const old = smart(); delete old.insightUnlocked; delete old.insightInt;
   assert.ok(insightInt(old) >= 2, "older characters keep what they see");
+});
+
+test("one Insight per session or Milestone, in order (Jason, 2026-12-13)", async () => {
+  const { insightInt, passInsightGate } = await import("../public/js/engine/insight.js");
+  const { dicePoolForRating } = await import("../public/js/engine/dice.js");
+  const h = host();
+  const c = smart();
+  c.attributes.INT = { dice: dicePoolForRating(6), visible: true };
+  h.characters = { p1: c };
+  assert.equal(insightInt(c), 0, "INT 6, and nothing yet");
+  const seen = [];
+  for (let i = 0; i < 6; i += 1) { if (i % 2) h.milestoneComplete(() => 0.5); else h.beginSession(); seen.push(insightInt(c)); }
+  assert.deepEqual(seen, [2, 3, 4, 5, 6, 6], "INT 8's layer stays shut");
+  assert.equal(insightInt(cleanCharacter(JSON.parse(JSON.stringify(c)))), 6, "kept in the character file");
+  // Saved under the old five tiers (everything up to INT 6 open at once): nothing is taken away
+  const was = { attributes: { INT: { dice: dicePoolForRating(6), visible: true } }, insightUnlocked: 4, insightInt: 6 };
+  assert.equal(insightInt(was), 6);
+  passInsightGate(was);
+  assert.equal(insightInt(was), 6);
 });

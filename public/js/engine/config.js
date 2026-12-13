@@ -1063,7 +1063,8 @@ export const SHEET_REVEAL = { moveText: 3, exertion: 3, decision: 4, command: 4,
 // The Abilities tab (Jason, 2026-11-29: "INT1 would only show the stopwatch,
 // with the words Punch and Move ... by INT4 all the data would be shown"):
 // INT 1 names and stopwatches; INT 2 the times; INT 3 To-Hit, Damage and
-// the other rows; INT 4 every explanation and formula.
+// the other rows; INT 4 every explanation. The point math and the damage-multiplier
+// formula wait for INT 6 (Jason, 2026-12-13; engine/insight.js).
 export const ABILITIES_REVEAL = { times: 2, rows: 3, all: 4 };
 
 export const ATTRIBUTES = ["STR", "DEX", "HTH", "WIL", "INT", "PER", "CHA", "REA"];

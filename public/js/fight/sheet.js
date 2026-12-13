@@ -83,7 +83,7 @@ export function skillsXpHTML(c, spend) {
     // INT 2: which Attribute sets the price. INT 4: how good a deal it is.
     // INT 8: the exact price formula.
     const deal = tier >= 3 ? `<span class="deal ${d.label === "Efficient" ? "good" : d.label === "Expensive" ? "meh" : "bad"}">${d.label}</span>` : "";
-    const formula = tier >= 5 && d.C != null ? `<small class="price-math">level ${o.to} × ${d.multiplier} = ${o.cost}: ${o.priceAttr} ${attrNum(o.priceAttr, d.A)} vs C ${d.C} (${d.rule})</small>` : "";
+    const formula = tier >= 6 && d.C != null ? `<small class="price-math">level ${o.to} × ${d.multiplier} = ${o.cost}: ${o.priceAttr} ${attrNum(o.priceAttr, d.A)} vs C ${d.C} (${d.rule})</small>` : "";
     return `<div class="skill-xp-row"${hue(s)}><span>${skillNameButton(s, `<b>${escapeHtml(s)}</b>`)} <span class="lvl">${o.from}</span>${tier >= 1 ? `<small>${o.priceAttr}</small>` : ""}${deal}${formula}</span>
       ${spend ? `<button type="button" class="chip-btn ${ok ? "go" : ""}" ${ok ? `data-buy="skill" data-skill="${escapeHtml(s)}" data-cost="${o.cost}" data-from="${o.from}"` : "disabled"}>+1 · ${o.cost} XP</button>` : ""}</div>${skillInfoHTML(c, s)}`;
   };
