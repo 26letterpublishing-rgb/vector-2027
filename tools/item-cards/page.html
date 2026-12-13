@@ -1,0 +1,64 @@
+<!doctype html><meta charset="utf-8"><base href="/">
+<style>
+*{box-sizing:border-box;animation:none!important}
+html,body{margin:0;background:#050807}
+#shot{width:520px;padding:18px;background:#050807;font:16px/1.4 "Segoe UI",Arial,sans-serif;color:#e4efe6}
+.card{--c:#5ee0c8;border:2px solid color-mix(in srgb,var(--c) 60%,#111);border-radius:18px;background:#0b110f;overflow:hidden}
+.card.bm{--c:#3ce15f;background:#031108}
+.top{display:flex;justify-content:space-between;align-items:center;padding:11px 18px;background:color-mix(in srgb,var(--c) 14%,#0b110f);font-size:14px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--c)}
+.art{height:190px;display:grid;place-items:center;background:linear-gradient(180deg,#f7f8f8,#dfe4e3)}
+.bm .art{background:#031a0a}
+.art img{height:172px;width:auto;max-width:88%;object-fit:contain;image-rendering:auto}
+.bm .art img{height:150px;image-rendering:pixelated}
+.body{padding:16px 18px 18px}
+h1{margin:0;font-size:27px;line-height:1.15}
+.quote{margin-top:4px;color:#a9bcb1;font-style:italic}
+.price{display:flex;align-items:baseline;gap:8px;margin-top:10px}.price b{font-size:36px;line-height:1;color:var(--c)}.price span{font-size:18px;font-weight:700;color:var(--c)}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin-top:14px}
+.cell{grid-column:span 2;border:1px solid #24332b;border-radius:10px;background:#111a16;padding:7px 9px}
+.cell.wide{grid-column:span 3}.cell.full{grid-column:span 6}
+.cell em{display:block;font-style:normal;font-size:13px;color:#9bb0a2;text-transform:uppercase;letter-spacing:.05em}
+.cell b{display:block;font-size:19px;line-height:1.2}.cell b.t{white-space:nowrap;font-size:17px;line-height:1.34}.cell small{display:block;font-size:13px;line-height:1.25;color:#9bb0a2;margin-top:2px}
+.sp{margin-top:14px;padding:11px 13px;border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 8%,#0b110f);border-radius:0 10px 10px 0}
+dl{margin:13px 0 0;display:grid;grid-template-columns:112px 1fr;gap:6px 10px;font-size:15px}dt{color:#9bb0a2;font-weight:600}dd{margin:0}dd div+div{margin-top:1px}
+.mode{margin-top:15px;border-top:1px solid #24332b;padding-top:11px}.mode h2{margin:0;font-size:18px;color:var(--c)}.mode .grid{margin-top:8px}
+.pts{display:flex;flex-wrap:wrap;gap:6px;margin-top:13px}.pts span{font-weight:800;font-size:18px;padding:3px 9px;border-radius:8px;border:2px solid #cbd5e1;color:#f1f5f9;background:#1a2320}.pts .shield{border-color:#ff9f3a;color:#ffbf73;background:#2a1c0c}
+.pts+.key{font-size:13px;color:#9bb0a2;margin-top:5px}
+</style><div id="shot"></div>
+<script type="module">
+import { allCards, check } from "/item-cards/spec.mjs";
+import { itemArt, hasPicture } from "/js/ui/itemart.js";
+import { ITEM_ART } from "/js/ui/bmart.js";
+import { bmArtURL } from "/js/ui/blackmarket.js";
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const cards = allCards();
+// Rows of three; one left over makes the last four two rows of two, two left over share a row.
+const grid = (g) => { if (!g.length) return ""; const r = g.length % 3, rest = r === 1 && g.length > 3 ? 4 : r; return `<div class="grid">${g.map(([l, v, s], i) => `<div class="cell${i >= g.length - rest ? (g.length === 1 ? " full" : " wide") : ""}"><em>${esc(l)}</em><b${/ s$/.test(v) && v.includes("/") ? ' class="t"' : ""}>${esc(v)}</b>${s ? `<small>${esc(s)}</small>` : ""}</div>`).join("")}</div>`; };
+const rows = (r) => (r.length ? `<dl>${r.map(([l, v]) => `<dt>${esc(l)}</dt><dd>${Array.isArray(v) ? v.map((x) => `<div>${esc(x)}</div>`).join("") : esc(v)}</dd>`).join("")}</dl>` : "");
+const sign = (p) => (p.shape === "shell" ? "□" : "△");
+const KEY = (pts) => `<div class="key">${[pts.some((p) => p.shape === "shell") && "□ Shell", pts.some((p) => p.shape === "shield") && "△ Shield"].filter(Boolean).join(" · ")} (the number is its threshold)</div>`;
+function armor(c) {
+  if (c.armor?.length) return `<div class="pts">${c.armor.map((p) => `<span class="${p.shape}">${sign(p)}${p.n}</span>`).join("")}</div>${KEY(c.armor)}`;
+  if (c.mechArmor) { const runs = []; for (const p of c.mechArmor) { const l = runs.at(-1); if (l && l.shape === p.shape && l.n === p.n) l.k += 1; else runs.push({ ...p, k: 1 }); }
+    return `<div class="pts">${runs.map((p) => `<span class="${p.shape}">${sign(p)}${p.n}${p.k > 1 ? ` ×${p.k}` : ""}</span>`).join("")}</div>${KEY(c.mechArmor).replace(")", "), hit in this order")}`; }
+  return "";
+}
+window.cards = cards.map((c) => ({ id: c.id, folder: c.folder, name: c.name }));
+window.check = check;
+window.show = async (i) => {
+  const c = cards[i], el = document.getElementById("shot");
+  const art = c.bm ? `<img src="${bmArtURL(c.name, 10)}" alt="">` : itemArt(c.item, c.color);
+  const sell = c.bm ? [["Dealers ask", c.dealers]] : [["For sale", c.sale], ["Delivery", c.delivery], ...(c.item.colors?.length > 1 ? [["Colors", c.item.colors.join(", ")]] : [])];
+  el.innerHTML = `<div class="card${c.bm ? " bm" : ""}"><div class="top"><span>${esc(c.tag)}</span><span>${c.store}</span></div><div class="art">${art}</div><div class="body">
+    <h1>${esc(c.name)}</h1>${c.quote ? `<div class="quote">${esc(c.quote)}</div>` : ""}<div class="price"><b>${c.price}</b><span>${c.unit}</span></div>
+    ${armor(c)}${grid(c.grid)}${c.special ? `<div class="sp">${esc(c.special)}</div>` : ""}${rows([...c.rows, ...sell])}
+    ${(c.modes || []).map((m) => `<div class="mode"><h2>${esc(m.name)}</h2>${grid(m.grid)}${rows(m.rows)}</div>`).join("")}</div></div>`;
+  const t0 = performance.now();
+  while (el.querySelector(".tinting") && performance.now() - t0 < 5000) await new Promise((r) => setTimeout(r, 15));
+  await Promise.all([...el.querySelectorAll("img")].map((im) => im.decode()));
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const over = [...el.querySelectorAll("*")].some((x) => x.scrollWidth > x.clientWidth + 1 && x.clientWidth);
+  return { w: 520, h: Math.ceil(el.getBoundingClientRect().height), over, noArt: c.bm ? !ITEM_ART[c.name] : !hasPicture(c.item), untinted: Boolean(el.querySelector(".tinting")) };
+};
+window.ready = true;
+</script>
