@@ -12,6 +12,7 @@
 //   await gameOver(show)     show(done) puts up the Game Over card and calls done when it closes
 import { sound } from "./sound.js";
 import { audioPrefs } from "./audioprefs.js";
+import { screenPicture } from "./screenpicture.js";
 
 export const DEATH_SCENE = { meltMs: 3400, skullMs: 1900, reviveMs: 2400, slow: 0.35, grey: "#8d9094" };
 const SKULL = "assets/hallucinations/network-id-skull.png";
@@ -29,8 +30,7 @@ const STYLE = `
 .ds-tear{position:absolute;left:0;right:0}
 .ds-scene{z-index:2300;background:transparent;touch-action:none;user-select:none;-webkit-user-select:none}
 .ds-black{position:absolute;inset:0;background:#000}
-.ds-strip{position:absolute;inset:0;overflow:hidden;will-change:transform;transform-origin:50% 0;pointer-events:none}
-.ds-strip *{animation:none!important;transition:none!important}
+.ds-melt{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .ds-skull{position:absolute;left:50%;top:46%;width:min(88vw,62vh);translate:-50% -50%;opacity:0;filter:grayscale(1) blur(1.5px);pointer-events:none;
   -webkit-mask-image:radial-gradient(closest-side,#000 55%,transparent);mask-image:radial-gradient(closest-side,#000 55%,transparent);transition:opacity 1.6s ease-in}
 .ds-skull.on{opacity:.2}
@@ -185,61 +185,40 @@ function cutSound(cut) {
 }
 
 // ---------------------------------------------------------------- the melt ---
-// A picture of the screen: a copy of what's visible now, cut into thin columns that run down the glass.
-function pageCopy() {
-  const copy = document.createElement("div");
-  copy.style.cssText = `position:absolute;inset:0;background:${getComputedStyle(document.body).background}`;
-  const flow = document.createElement("div");
-  const box = document.body.getBoundingClientRect();
-  flow.style.cssText = `position:absolute;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
-  const keep = (el) => !el.matches("script, style, link, iframe, .ds-own") && getComputedStyle(el).display !== "none";
-  // Leaves out everything off the screen, so a long page stays light on a phone
-  const clone = (el) => {
-    const out = el.cloneNode(false);
-    if (el instanceof SVGSVGElement) return el.cloneNode(true);
-    for (const child of el.childNodes) {
-      if (child.nodeType !== 1) { out.append(child.cloneNode()); continue; }
-      if (!keep(child)) continue;
-      const r = child.getBoundingClientRect();
-      if (r.height && (r.top > innerHeight + 60 || r.bottom < -60)) {
-        const gap = child.cloneNode(false); gap.style.boxSizing = "border-box"; gap.style.height = `${child.offsetHeight ?? r.height}px`; gap.style.visibility = "hidden"; out.append(gap);
-      } else out.append(clone(child));
-    }
-    return out;
-  };
-  for (const el of document.body.children) {
-    if (!keep(el)) continue;
-    (getComputedStyle(el).position === "fixed" ? copy : flow).append(clone(el));
-  }
-  copy.prepend(flow);
-  return copy;
-}
-function strips(host) {
-  const copy = pageCopy(), n = Math.max(24, Math.min(48, Math.round(innerWidth / 11))), w = 100 / n, list = [];
+// One picture of the screen (ui/screenpicture.js), redrawn in thin columns that run down the glass. Never copies of the
+// page: 34 of those crashed Jason's iPhone (2026-12-13).
+const easeIn = (x, power) => Math.max(0, Math.min(1, x)) ** power;
+function run(host, ms, up) {
+  const shot = screenPicture(), W = shot.width, H = shot.height;
+  const canvas = document.createElement("canvas"); canvas.className = "ds-melt"; canvas.width = W; canvas.height = H;
+  const g = canvas.getContext("2d", { alpha: false });
+  const step = Math.max(2, Math.round(W / 190)), n = Math.ceil(W / step);
   // How late each column starts: long waves with a little roughness, so it runs in drips
-  const waves = [[rand(1, 2), 0.5], [rand(3, 4.5), 0.35], [rand(7, 9), 0.2]].map(([f, size]) => [f * Math.PI * 2, size, rand(0, 6.3)]);
-  for (let i = 0; i < n; i += 1) {
-    const s = document.createElement("div"); s.className = "ds-strip";
-    s.style.clipPath = `inset(0 ${Math.max(0, 100 - (i + 1) * w - 0.05)}% 0 ${i * w}%)`;
-    s.append(i === n - 1 ? copy : copy.cloneNode(true));
-    host.append(s);
-    const lag = Math.max(0, Math.min(1, 0.5 + waves.reduce((sum, [f, size, at]) => sum + Math.sin((i / n) * f + at) * size, 0) * 0.55 + rand(-0.04, 0.04)));
-    list.push({ el: s, lag });
-  }
-  return list;
-}
-// Down (the screen runs away) or back up.
-function run(list, ms, up) {
-  return Promise.all(list.map(({ el, lag }) => {
-    const delay = lag * ms * 0.42;
-    const frames = [
-      { transform: "translateY(0) scaleY(1)", easing: "cubic-bezier(.6,0,.9,.6)" },
-      { transform: `translateY(${2 + (1 - lag) * 8}vh) scaleY(${1.5 + (1 - lag) * 0.7})`, offset: 0.5, easing: "cubic-bezier(.5,0,.8,.5)" },
-      { transform: "translateY(112vh) scaleY(3)" },
-    ];
-    const a = el.animate(frames, { duration: ms - delay, delay: up ? 0 : delay, fill: "both", direction: up ? "reverse" : "normal" });
-    return a.finished.catch(() => {});
-  }));
+  const waves = [[rand(1, 2), 0.5], [rand(3, 4.5), 0.35], [rand(7, 9), 0.2], [rand(16, 22), 0.1]].map(([f, size]) => [f * Math.PI * 2, size, rand(0, 6.3)]);
+  const lags = Array.from({ length: n }, (_, i) => Math.max(0, Math.min(1, 0.5 + waves.reduce((sum, [f, size, at]) => sum + Math.sin((i / n) * f + at) * size, 0) * 0.55)));
+  const draw = (p) => { // p: 0 = the screen as it was, 1 = all gone
+    g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < n; i += 1) {
+      const delay = lags[i] * 0.42, q = Math.max(0, (p - delay) / (1 - delay));
+      const top = (0.1 * easeIn(q, 2) + 1.02 * easeIn(q, 5)) * H; // sags first, then lets go
+      if (top >= H) continue;
+      g.drawImage(shot, i * step, 0, step, H, i * step, top, step, H * (1 + 0.9 * easeIn(q, 1.6) + 1.2 * easeIn(q, 4)));
+    }
+  };
+  draw(up ? 1 : 0);
+  host.append(canvas);
+  return new Promise((resolve) => {
+    const start = performance.now();
+    const frame = () => {
+      const t = Math.min(1, (performance.now() - start) / ms);
+      draw(up ? 1 - t : t);
+      if (t < 1) { requestAnimationFrame(frame); return; }
+      // Hand the memory back right away (iPhones hold on to canvases)
+      const done = () => { canvas.remove(); for (const c of [canvas, shot]) c.width = c.height = 0; };
+      if (up) resolve(done); else { done(); resolve(); }
+    };
+    requestAnimationFrame(frame);
+  });
 }
 
 let scene = null;
@@ -249,18 +228,15 @@ export async function melt() {
   build();
   if (scene) scene.remove();
   if (sound.ctx) tonePair ||= await makeTone().catch(() => null);
-  ungarble();
+  setGlitch(0); // the page has to be still and whole for its picture
   const layer = document.createElement("div"); layer.className = "ds-scene ds-own";
   layer.innerHTML = `<div class="ds-black"></div><img class="ds-skull" src="${SKULL}" alt="">`;
-  const list = strips(layer);
-  document.body.append(layer);
   scene = layer;
   cutSound(true);
   playTone("down", DEATH_SCENE.meltMs / 1000);
-  setTimeout(() => setGlitch(0), 500); // the last glitches run down with it
-  await run(list, DEATH_SCENE.meltMs, false);
-  setGlitch(0);
-  list.forEach((s) => s.el.remove());
+  const melting = run(layer, DEATH_SCENE.meltMs, false);
+  document.body.append(layer);
+  await melting;
   await wait(500); // black, and no sound at all
   layer.querySelector(".ds-skull").classList.add("on");
   await wait(DEATH_SCENE.skullMs);
@@ -291,11 +267,11 @@ function clear() { scene?.remove(); scene = null; document.body.classList.remove
 
 export async function revive() {
   if (!scene) return;
-  const list = strips(scene);
   scene.querySelector(".ds-skull").classList.remove("on");
   playTone("up", DEATH_SCENE.reviveMs / 1000);
-  await run(list, DEATH_SCENE.reviveMs, true);
+  const done = await run(scene, DEATH_SCENE.reviveMs, true);
   clear();
+  done();
   cutSound(false);
 }
 
