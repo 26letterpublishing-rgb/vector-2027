@@ -117,7 +117,7 @@ const EVERYDAY = [
 // Medical (Jason, 2026-12-06; the sheet's "Cart Mart Medical" tab): used from the
 // Equipment tab (engine/itemuse.js). [id, name, blurb, emoji, Karma, delivery seconds, charges]
 const MEDICAL = [
-  ["cm-first-aid", "First Aid Kit", "Restores Stability and Core to full. Yours, or an ally's. Single use.", "🩹", 25, MIN, null],
+  ["cm-first-aid", "First Aid Kit", "Restores Stability and Core to full. Yours, or an ally's. Someone who is down gets back up with 5 Core. Single use.", "🩹", 25, MIN, null],
   ["cm-defib", "Defibrillator", "Brings someone who is down back to 1 Core. 3 charges; they recharge when you rest.", "⚡", 120, 20 * MIN, 3],
 ];
 

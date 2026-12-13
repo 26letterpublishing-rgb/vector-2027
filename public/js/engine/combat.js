@@ -4984,8 +4984,8 @@ export class Combat {
 
   // ---- Using items in a fight (Jason, 2026-12-06) ----
   // The items this fighter can use now: [{ index, name, target, targets, enabled }].
-  // Targets: yourself or an ally on your hex (First Aid Kit), or someone down
-  // on your hex (Defibrillator, Back-Alley Stim).
+  // Targets: yourself or an ally on your hex, standing or down (First Aid Kit),
+  // or only someone down on your hex (Defibrillator, Back-Alley Stim).
   fightItems(unit) {
     const c = unit.character;
     const here = unit.pos ? this.hexOf(unit) : null;
@@ -4993,7 +4993,7 @@ export class Combat {
     return (c.items || []).map((item, index) => ({ item, index })).filter(({ item }) => usable(item, { fight: true })).map(({ item, index }) => {
       const rule = useRule(item);
       const target = rule.target === "ally" || rule.target === "downed" ? rule.target : null;
-      const targets = target === "ally" ? near.filter((u) => !u.defeated).map((u) => u.id)
+      const targets = target === "ally" ? near.filter((u) => !u.defeated || (u.character.hp?.core ?? 1) <= 0).map((u) => u.id)
         : target === "downed" ? near.filter((u) => u.defeated && (u.character.hp?.core ?? 1) <= 0).map((u) => u.id) : [];
       const blocked = rule.check?.({ user: c, session: this.session ?? null }) || ""; // Lazarus: one at a time
       return { index, name: item.name, target, targets, enabled: !blocked && (!target || targets.length > 0), blocked, kind: rule.kind, charges: item.charges ?? null };
@@ -5035,7 +5035,7 @@ export class Combat {
     this.emit({ type: "item-used", unitId: unit.id, targetId: target?.id || null, name: a.name, text: r.text, kind: r.rule.kind, counterfeit: Boolean(r.counterfeit), cost, use: r.use });
     BM.bmItemUsed(this, unit, r); // Black Market weapons: a Widowmaker Mine is set
   }
-  // Someone down is back up (Defibrillator, Back-Alley Stim).
+  // Someone down is back up (First Aid Kit, Defibrillator, Back-Alley Stim).
   revive(unit) {
     const carrier = this.state.units.find((u) => u.carrying === unit.id);
     if (carrier) this.dropBody(carrier, `${unit.character.name} gets up`);

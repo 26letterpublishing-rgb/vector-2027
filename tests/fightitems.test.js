@@ -103,6 +103,45 @@ test("Defibrillator and Back-Alley Stim get someone down on your hex back up", (
   assert.equal(combat.unit("jane").defeated, false);
 });
 
+test("First Aid Kit on someone down: back up with 5 Core, no death save (Jason, 2026-12-12)", () => {
+  const { combat, john, jane } = fight([FAK()]);
+  untilJohn(combat);
+  jane.hp = { stability: 0, core: 0 };
+  combat.defeat(combat.unit("jane"));
+  combat.deathChoice("jane", "save");
+  const opt = combat.availableActions("john").find((a) => a.id === "use-item");
+  assert.deepEqual([...opt.items[0].targets].sort(), ["jane", "john"]);
+  assert.equal(use(combat, 0, "First Aid Kit", "jane").ok, true);
+  finish(combat);
+  assert.deepEqual(jane.hp, { stability: 0, core: 5 });
+  assert.equal(combat.unit("jane").defeated, false);
+  assert.equal(combat.unit("jane").deathSave, null);
+  assert.equal(john.items.length, 0, "used up");
+});
+
+test("First Aid Kit: an ally who goes down while it's being used gets 5 Core, not full", () => {
+  const { combat, jane } = fight([FAK()]);
+  untilJohn(combat);
+  jane.hp = { stability: 1, core: 2 };
+  use(combat, 0, "First Aid Kit", "jane");
+  jane.hp = { stability: 0, core: 0 };
+  combat.defeat(combat.unit("jane"));
+  combat.deathChoice("jane", "save");
+  finish(combat);
+  assert.equal(jane.hp.core, 5);
+  assert.equal(combat.unit("jane").defeated, false);
+});
+
+test("First Aid Kit between fights: the same 5 Core for someone down, and Undo puts it back", () => {
+  const party = { a: { name: "A", hp: { stability: 10, core: 10 }, items: [FAK()] }, b: { name: "B", hp: { stability: 0, core: 0 }, items: [] } };
+  const r = useItem({ party, userId: "a", index: 0, target: "b" });
+  assert.equal(r.text, "B is back up with 5 Core.");
+  assert.equal(party.b.hp.core, 5);
+  undoUse(party, r.use);
+  assert.equal(party.b.hp.core, 0);
+  assert.equal(party.a.items.length, 1);
+});
+
 test("Second Wind: Exertion full, +2 per Exertion spent this fight", () => {
   const { combat, john } = fight([bm("second-wind", "Second Wind")]);
   untilJohn(combat);

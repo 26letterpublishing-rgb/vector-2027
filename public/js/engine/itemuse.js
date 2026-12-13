@@ -27,6 +27,9 @@ import { exertionMax } from "./rules.js";
 import { CYBERNETICS, installCyber } from "./cybernetics.js";
 
 export const DEFIB_CHARGES = 3;
+// A First Aid Kit on someone who is down: back up with 5 Core (Jason, 2026-12-12).
+export const FIRST_AID_DOWN_CORE = 5;
+export const isDown = (c) => (c?.hp?.core ?? 1) <= 0;
 export const COUPON_DISCOUNT = 0.85;
 
 const fullHp = (t) => { t.hp = { stability: CONFIG.stabilityMarks, core: CONFIG.coreMarks }; };
@@ -46,7 +49,11 @@ const roleplay = (text, extra = {}) => ({ kind: "roleplay", single: true, effect
 // Keyed by Cart Mart catalog id, or "bm:" + Black Market id.
 export const ITEM_USES = {
   "cm-first-aid": { kind: "auto", single: true, target: "ally", timing: "1.5 / 4 / 1.5", fight: { phases: medPhases(1.5, 4, 1.5) },
-    apply: ({ target }) => { fullHp(target); return `${target.name}: Stability and Core back to full.`; } },
+    apply: ({ target }) => {
+      if (isDown(target)) { target.hp = { stability: Math.max(0, target.hp.stability), core: FIRST_AID_DOWN_CORE }; return `${target.name} is back up with ${FIRST_AID_DOWN_CORE} Core.`; }
+      fullHp(target);
+      return `${target.name}: Stability and Core back to full.`;
+    } },
   "cm-defib": { kind: "auto", charges: DEFIB_CHARGES, target: "downed", timing: "2 / 3 / 2", fight: { phases: medPhases(2, 3, 2) },
     apply: ({ target }) => { target.hp = { stability: Math.max(0, target.hp.stability), core: 1 }; return `${target.name} is back up with 1 Core.`; } },
   "bm:vector-inhibitor": { kind: "auto", single: true, target: "updown",
@@ -155,7 +162,7 @@ export function loseRating(c, rng = Math.random) {
 export function useTargets(rule, party, userId) {
   const list = Object.entries(party || {}).filter(([, c]) => c && !c.deceased);
   if (rule.target === "ally") return list.map(([pid, c]) => ({ id: pid, name: pid === userId ? "Yourself" : c.name }));
-  if (rule.target === "downed") return list.filter(([, c]) => (c.hp?.core ?? 1) <= 0).map(([pid, c]) => ({ id: pid, name: pid === userId ? "Yourself" : c.name }));
+  if (rule.target === "downed") return list.filter(([, c]) => isDown(c)).map(([pid, c]) => ({ id: pid, name: pid === userId ? "Yourself" : c.name }));
   return [];
 }
 

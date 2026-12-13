@@ -1,7 +1,7 @@
 // Using items in a fight (Jason, 2026-12-06): the Use Item action's window,
 // and what the GM's fight page does when someone uses one.
 // - The window: pick the item and who it's for (yourself or an ally on your
-//   hex, or someone down on your hex); the timing shows like any action.
+//   hex, standing or down, or only someone down on your hex); the timing shows like any action.
 // - The GM: the small card slides in (smaller in fights); roleplay items and
 //   counterfeits stay until OK is clicked*, so the fight isn't blocked.
 // - The party roster on this computer is kept up to date at once (used up,
@@ -23,7 +23,7 @@ export function openUseItemPrompt(unitId) {
   if (!option?.enabled) return;
   const c = unit.character;
   const items = option.items.filter((i) => i.enabled);
-  const nameOf = (id) => (id === unitId ? "Yourself" : combat.unit(id)?.character.name || "?");
+  const nameOf = (id) => (id === unitId ? "Yourself" : `${combat.unit(id)?.character.name || "?"}${combat.unit(id)?.defeated ? " (down)" : ""}`);
   const label = (i) => `${i.name}${i.charges != null ? ` (${i.charges} charge${i.charges === 1 ? "" : "s"})` : ""}`;
   const timingOf = (i) => combat.previewTiming(unitId, "use-item", null, { index: i.index });
   const timeText = (t) => `${t.preparation.seconds.toFixed(1)} / ${t.execution.seconds.toFixed(1)} / ${t.recovery.seconds.toFixed(1)} s`;

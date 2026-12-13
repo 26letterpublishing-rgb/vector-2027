@@ -6458,3 +6458,10 @@ everything." Return to room closed the old room first, which forgot its code, so
 code. A room closed while the server was still answering (Host tapped twice) can't replace the saved one either.
 - Every room's party, setup and story stay in the GM's browser. `/?reopen=CODE`, opened in that same browser, brings one
   back (same code if it's free; otherwise everything moves to a new code). Nothing in the menu shows this link.
+
+## 2026-12-12 — First Aid Kit on someone who is down
+Jason: "The first aid kit should be usable on a downed character, but it would only bring them to 5 Core." Built: on
+someone down (0 Core), in a fight or between fights, it brings them back up with 5 Core instead of full; Stability
+stays where it was*, and a waiting death save is cancelled. Someone still standing is restored to full, as before. If an
+ally goes down while the kit is being used on them, they get 5 Core*. Same timing (1.5 / 4 / 1.5). The shop text says it
+and the fight window marks who is "(down)". Saving someone without an item (a Medical roll) was asked, not answered.
