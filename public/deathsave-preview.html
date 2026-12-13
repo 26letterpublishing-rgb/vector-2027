@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Death save preview</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050a07; }
+  body { display: grid; grid-template-rows: 1fr auto; height: 100dvh; font: 14px/1.4 ui-monospace, Consolas, monospace; color: #8fe3b0; }
+  iframe { width: 100%; height: 100%; border: 0; min-height: 0; }
+  footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid #1f4a31; }
+  button { font: inherit; color: inherit; background: #0d2016; border: 1px solid #2c6b46; border-radius: 8px; padding: 9px 12px; cursor: pointer; }
+  button:disabled { opacity: .4; cursor: default; }
+  #say { flex-basis: 100%; text-align: center; }
+</style>
+</head>
+<body>
+<iframe id="app" src="duel.html" title="Vector"></iframe>
+<footer>
+  <div id="say">Loading Vector…</div>
+  <button type="button" data-go="real" disabled>Roll for real</button>
+  <button type="button" data-go="live" disabled>Lives</button>
+  <button type="button" data-go="die" disabled>Dies</button>
+  <button type="button" id="skip" disabled>Skip to the last 5 s</button>
+</footer>
+<script type="module">
+// The real fight screen in a frame, with the scene played on top of it. Nothing is saved.
+const frame = document.getElementById("app"), say = document.getElementById("say"), skip = document.getElementById("skip");
+const buttons = [...document.querySelectorAll("[data-go]")];
+const until = async (test) => { for (;;) { const v = test(); if (v) return v; await new Promise((r) => setTimeout(r, 100)); } };
+const ready = (text) => { say.textContent = text; buttons.forEach((b) => { b.disabled = false; }); skip.disabled = true; };
+await until(() => frame.contentDocument?.readyState === "complete" && frame.contentDocument.getElementById("diceRollShell"));
+const doc = frame.contentDocument, win = frame.contentWindow;
+const script = doc.createElement("script"); script.type = "module";
+script.textContent = `import * as main from "/js/main.js"; import * as scene from "/js/ui/deathscene.js"; import { music } from "/js/ui/music.js"; import { sound } from "/js/ui/sound.js"; window.dsPreview = { main, scene, music, sound };`;
+doc.body.append(script);
+const { main, scene, music, sound } = await until(() => win.dsPreview);
+const { combat, roller, app } = main;
+combat.begin();
+combat.advance = () => {}; // the fight stands still; only the death save's countdown moves
+await new Promise((r) => setTimeout(r, 300));
+[...doc.querySelectorAll("button")].find((b) => /^john doe$/i.test(b.textContent.trim()))?.click();
+ready("John Doe goes down with 20 seconds on the clock. How should it end?");
+
+buttons.forEach((b) => b.addEventListener("click", async () => {
+  buttons.forEach((x) => { x.disabled = true; });
+  skip.disabled = false;
+  sound.unlock(); music.start();
+  const s = combat.state, john = combat.unit("john"), before = { ...john.character.hp };
+  john.character.hp = { ...before, stability: 0, core: 0 };
+  combat.defeat(john); combat.deathChoice("john", "save");
+  const start = s.time, end = john.deathSave.at, length = end - start;
+  let t = 0, last = performance.now();
+  skip.onclick = () => { t = Math.max(t, length - 5); };
+  say.textContent = "Waiting for help…";
+  while (t < length) {
+    await new Promise((r) => setTimeout(r, 50));
+    const now = performance.now(); t += (now - last) / 1000; last = now;
+    s.time = Math.min(end - 0.001, start + t);
+    scene.setGlitch(Math.min(1, t / length));
+  }
+  skip.disabled = true;
+  say.textContent = "Time's up.";
+  await scene.melt();
+  const sides = [6, 6, 8], resist = 1, need = { real: 10, live: 2, die: 40 }[b.dataset.go];
+  await scene.prompt({ title: "John Doe: roll to live", text: `Roll Willpower (2D6 + 1D8, best two) + Resist Death ${resist} × 2. You need ${need} or more.` });
+  const dice = await scene.roll(roller, { sides, subtitle: `Willpower 2D6 + 1D8 (best two) + Resist Death ${resist} × 2 · need ${need}` });
+  const total = [...dice].sort((x, y) => y - x).slice(0, 2).reduce((x, y) => x + y, 0) + resist * 2;
+  // Put John back on their feet for the next go, under the black
+  combat.clearDeathSave?.(john); john.character.hp = before; combat.revive(john); s.time = start; app.sig = "";
+  await new Promise((r) => setTimeout(r, 200));
+  if (total >= need) await scene.revive(); else await scene.gameOver((done) => music.end("lose", { sound: true, card: true, onClose: done }));
+  ready(`Rolled ${dice.join(", ")}: total ${total}, needed ${need}. ${total >= need ? "They lived." : "They died."} Play it again?`);
+}));
+</script>
+</body>
+</html>

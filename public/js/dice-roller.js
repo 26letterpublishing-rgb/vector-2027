@@ -504,7 +504,8 @@ export class PhysicalDiceRoller {
   // fusePartners: unfused dice already in the pool a new die may fuse with.
   // fuseValue(face) (optional): what a fused pair is worth (default: both dice).
   // speed (optional, default 1): the whole throw plays this many times faster (the GM's x2/x4/x8 for NPC rolls).
-  rollPool({ sides, title, subtitle, onResolved, onSettled, anchor, fusion = true, damage = false, colors = null, fuseGroups = null, holdFused = null, carryFused = false, fusePartners = [], fuseValue = null, keepDice = false, speed = 1 }) {
+  // slow (optional, 0 to 1): slow motion, e.g. 0.35 (the death save). The throw runs that much slower.
+  rollPool({ sides, title, subtitle, onResolved, onSettled, anchor, fusion = true, damage = false, colors = null, fuseGroups = null, holdFused = null, carryFused = false, fusePartners = [], fuseValue = null, keepDice = false, speed = 1, slow = 0 }) {
     this.speed = speed > 1 ? speed : 1;
     this.keepDice = keepDice;
     this.fuseGroups = fuseGroups;
@@ -530,11 +531,15 @@ export class PhysicalDiceRoller {
       anchor,
       fusion,
       pool: true,
+      slow,
     });
   }
 
-  async rollDice({ dice, title, subtitle, config, onConfig, onResolved, onSettled, anchor, fusion = false, pool = false }) {
+  async rollDice({ dice, title, subtitle, config, onConfig, onResolved, onSettled, anchor, fusion = false, pool = false, slow = 0 }) {
     this.stop();
+    this.slow = slow > 0 && slow < 1 ? slow : 0;
+    this.slowClock = 0;
+    this.slowLast = performance.now();
     try {
       this.onRollStart?.({ dice });
     } catch {
@@ -551,6 +556,10 @@ export class PhysicalDiceRoller {
 
     this.scene = new THREE.Scene();
     this.viewHalfHeight = pool ? Math.max(4.7, Math.ceil(dice.length / 4) * 1.15 + 1.35) : 2.9;
+    // Slow motion keeps every die inside the screen, however narrow it is (phones held upright).
+    const shape = this.slow ? Math.max(180, this.canvasHost.clientWidth) / Math.max(140, this.canvasHost.clientHeight) : 0;
+    if (shape) this.viewHalfHeight = Math.max(this.viewHalfHeight, 3.1 / shape);
+    this.sideWall = shape ? Math.min(4.7, this.viewHalfHeight * shape - 0.1) : 0;
     this.camera = new THREE.OrthographicCamera(-3.7, 3.7, this.viewHalfHeight, -this.viewHalfHeight, 0.1, 30);
     this.camera.position.set(0, 12, 0);
     this.camera.up.set(0, 0, -1);
@@ -629,6 +638,7 @@ export class PhysicalDiceRoller {
       });
       const throwConfig = throwConfigs[index] || generatedThrow(index, dice.length);
       body.position.set(...throwConfig.position);
+      if (this.sideWall) body.position.x = Math.max(1.2 - this.sideWall, Math.min(this.sideWall - 1.2, body.position.x));
       body.quaternion.set(...throwConfig.quaternion);
       body.velocity.set(...throwConfig.velocity);
       body.angularVelocity.set(...throwConfig.angularVelocity);
@@ -674,7 +684,7 @@ export class PhysicalDiceRoller {
   }
 
   addWalls(pool = false) {
-    const halfWidth = pool ? 4.7 : 3.4;
+    const halfWidth = this.sideWall || (pool ? 4.7 : 3.4);
     const halfDepth = pool ? 3.15 : 2.45;
     const walls = [
       { half: [halfWidth, 1.6, 0.12], position: [0, 1.5, -halfDepth] },
@@ -694,6 +704,12 @@ export class PhysicalDiceRoller {
     // Faster rolls run on a sped-up clock: the physics, the settle and every timing after it.
     const speed = this.speed || 1;
     if (speed > 1) time = this.startedAt + (time - this.startedAt) * speed;
+    // Slow motion: its own clock, a little quicker once the dice have landed.
+    if (this.slow) {
+      this.slowClock += Math.min(50, Math.max(0, time - this.slowLast)) * (this.active.resolved ? Math.max(this.slow, 0.7) : this.slow);
+      this.slowLast = time;
+      time = this.startedAt + this.slowClock;
+    }
     if (!this.lastPositionTime || time - this.lastPositionTime > 100) {
       this.positionAt(this.positionAnchor);
       this.lastPositionTime = time;
@@ -702,7 +718,7 @@ export class PhysicalDiceRoller {
     this.lastTime = time;
 
     if (!this.active.resolved) {
-      this.world.step(1 / 60, elapsed, 4 * speed);
+      this.world.step((1 / 60) * (this.slow || 1), elapsed, 4 * speed); // smaller steps keep slow motion smooth
       for (const item of this.active.dice) {
         item.visual.group.position.copy(item.body.position);
         item.visual.group.quaternion.copy(item.body.quaternion);
