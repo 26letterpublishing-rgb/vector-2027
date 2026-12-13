@@ -505,7 +505,8 @@ export class PhysicalDiceRoller {
   // fuseValue(face) (optional): what a fused pair is worth (default: both dice).
   // speed (optional, default 1): the whole throw plays this many times faster (the GM's x2/x4/x8 for NPC rolls).
   // slow (optional, 0 to 1): slow motion, e.g. 0.35 (the death save). The throw runs that much slower.
-  rollPool({ sides, title, subtitle, onResolved, onSettled, anchor, fusion = true, damage = false, colors = null, fuseGroups = null, holdFused = null, carryFused = false, fusePartners = [], fuseValue = null, keepDice = false, speed = 1, slow = 0 }) {
+  rollPool({ sides, title, subtitle, onResolved, onSettled, anchor, fusion = true, damage = false, colors = null, fuseGroups = null, holdFused = null, carryFused = false, fusePartners = [], fuseValue = null, keepDice = false, speed = 1, slow = 0, greyFused = false }) {
+    this.greyFused = greyFused; // (optional) fused dice shimmer white instead of rainbow
     this.speed = speed > 1 ? speed : 1;
     this.keepDice = keepDice;
     this.fuseGroups = fuseGroups;
@@ -686,11 +687,12 @@ export class PhysicalDiceRoller {
   addWalls(pool = false) {
     const halfWidth = this.sideWall || (pool ? 4.7 : 3.4);
     const halfDepth = pool ? 3.15 : 2.45;
+    const tall = this.sideWall ? 8 : 1.6; // slow motion: too high to bounce over
     const walls = [
-      { half: [halfWidth, 1.6, 0.12], position: [0, 1.5, -halfDepth] },
-      { half: [halfWidth, 1.6, 0.12], position: [0, 1.5, halfDepth] },
-      { half: [0.12, 1.6, halfDepth], position: [-halfWidth, 1.5, 0] },
-      { half: [0.12, 1.6, halfDepth], position: [halfWidth, 1.5, 0] },
+      { half: [halfWidth, tall, 0.12], position: [0, 1.5, -halfDepth] },
+      { half: [halfWidth, tall, 0.12], position: [0, 1.5, halfDepth] },
+      { half: [0.12, tall, halfDepth], position: [-halfWidth, 1.5, 0] },
+      { half: [0.12, tall, halfDepth], position: [halfWidth, 1.5, 0] },
     ];
     for (const wall of walls) {
       const body = new CANNON.Body({ mass: 0, shape: new CANNON.Box(new CANNON.Vec3(...wall.half)) });
@@ -720,6 +722,13 @@ export class PhysicalDiceRoller {
     if (!this.active.resolved) {
       this.world.step((1 / 60) * (this.slow || 1), elapsed, 4 * speed); // smaller steps keep slow motion smooth
       for (const item of this.active.dice) {
+        // Slow motion: whatever the bounces do, no die ever leaves the screen
+        if (this.sideWall) {
+          const { position: at, velocity: v } = item.body;
+          for (const [axis, edge] of [["x", this.sideWall - 0.75], ["z", 2.4]]) {
+            if (Math.abs(at[axis]) > edge) { at[axis] = Math.sign(at[axis]) * edge; if (v[axis] * at[axis] > 0) v[axis] *= -0.3; }
+          }
+        }
         item.visual.group.position.copy(item.body.position);
         item.visual.group.quaternion.copy(item.body.quaternion);
       }
@@ -742,8 +751,7 @@ export class PhysicalDiceRoller {
       const v = item.visual;
       v.group.rotation.y += 0.055;
       const t = time - this.startedAt;
-      v.material.color.setHSL((t / 850) % 1, 0.88, 0.58);
-      v.material.emissive.setHSL((t / 850 + 0.16) % 1, 0.92, 0.42);
+      this.shimmer(v.material, t);
       const age = this.active.resolved ? time - this.active.resolvedAt : 0;
       if (age > 1380 && !this.active.hold && !this.active.keep) fadeGroup(v.group, Math.max(0, 1 - (age - 1380) / 420));
     }
@@ -821,6 +829,12 @@ export class PhysicalDiceRoller {
     }
   }
 
+  shimmer(material, t) {
+    if (this.greyFused) { material.color.setHSL(0, 0, 0.72 + Math.sin(t / 260) * 0.14); material.emissive.setHSL(0, 0, 0.3); return; }
+    material.color.setHSL((t / 850) % 1, 0.88, 0.58);
+    material.emissive.setHSL((t / 850 + 0.16) % 1, 0.92, 0.42);
+  }
+
   animateResolution(time) {
     const age = time - this.active.resolvedAt;
     const pairedIndices = new Set(this.active.fusionPairs.flatMap((pair) => pair.indices));
@@ -864,8 +878,7 @@ export class PhysicalDiceRoller {
         const birth = Math.max(0, age - 390);
         const scale = Math.min(1, birth / 190);
         pair.visual.group.scale.setScalar((1 - (1 - scale) ** 3) * (1 + Math.sin(birth / 62) * 0.06));
-        pair.visual.material.color.setHSL((birth / 850) % 1, 0.88, 0.58);
-        pair.visual.material.emissive.setHSL((birth / 850 + 0.16) % 1, 0.92, 0.42);
+        this.shimmer(pair.visual.material, birth);
         pair.visual.group.rotation.y += 0.055;
         if (age > 1380 && !this.active.hold && !this.active.keep) fadeGroup(pair.visual.group, Math.max(0, 1 - (age - 1380) / 420));
       }

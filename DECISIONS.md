@@ -6485,3 +6485,7 @@ Jason: "if reverence is owned, the player still gets the option to spend to rero
 - Same cost as any check (2; 1 with Practice Roll or Kismet), again and again while they can pay. The GM's computer
   checks and charges it (`spendReverence`), only while the death save is being rolled.
 - *Offered only after a failed roll: rerolling a death save you passed could only kill you.
+- The reroll throws the whole death save again*, exploded dice included.
+- Die Fusion and Dice Explosions! (Jason: "make sure abilities that add exploding dice or dice fusion are also not
+  going to cause issues"): WIL ones now work on death saves and INT ones on First Aid, as on any check (ui/dicerun.js;
+  the GM's computer replays the throws). Before, both were ignored there.

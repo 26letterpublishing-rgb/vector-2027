@@ -147,3 +147,31 @@ test("Reverence can reroll a death save while it's being rolled (Jason, 2026-12-
   assert.equal(combat.spendReverence("john").ok, false, "can't afford another");
   assert.equal(combat.spendReverence("jane").ok, false, "not Jane's roll");
 });
+
+test("Die Fusion and Dice Explosions! work on a death save (2026-12-13)", () => {
+  const dying = (abilities) => {
+    const { combat } = fight();
+    down(combat, "john");
+    combat.deathChoice("john", "save");
+    const unit = combat.unit("john");
+    unit.character.abilities = abilities.map((id) => ({ id }));
+    unit.deathSave.due = true;
+    return { combat, sides: combat.deathSaveSpec("john").sides, plus: deathSaveTotal(unit.character, [0]) };
+  };
+  // Every die on its max: each sprouts one a size bigger, thrown next
+  const a = dying(["explode:WIL"]);
+  assert.equal(a.combat.rollDeathSave("john", a.sides).ok, false, "the sprouted dice are still to come");
+  const next = a.sides.map(() => 1);
+  const r = a.combat.rollDeathSave("john", [a.sides, next]);
+  const top = [...a.sides, ...next].sort((x, y) => y - x).slice(0, 2);
+  assert.equal(r.total, top.reduce((x, y) => x + y, 0) + a.plus);
+  // A matching pair becomes one die worth both, so the best two can hold more
+  const b = dying(["fusion:WIL"]);
+  const same = b.sides.map(() => 3);
+  const pairs = Math.floor(same.length / 2), values = [...Array(pairs).fill(6), ...same.slice(pairs * 2)];
+  assert.equal(b.combat.rollDeathSave("john", [same]).total, deathSaveTotal({ ...b.combat.unit("john").character }, values));
+  // Without them, extra throws are refused
+  const c = dying([]);
+  assert.equal(c.combat.rollDeathSave("john", [c.sides, next]).ok, false);
+  assert.equal(c.combat.rollDeathSave("john", c.sides).ok, true);
+});

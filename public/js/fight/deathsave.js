@@ -11,6 +11,7 @@ import { music } from "../ui/music.js";
 import { showResultText } from "../ui/resulttext.js";
 import { showRollConfirm } from "../ui/rollconfirm.js";
 import { rerollCost, ownsAbility } from "../engine/abilities.js";
+import { diceRun } from "../ui/dicerun.js";
 import { deathSaveTotal } from "../engine/deathsave.js";
 
 const MAGENTA = "#ff5fa2";
@@ -69,24 +70,28 @@ function openRoll(unit) {
   const spec = combat.deathSaveSpec(unit.id);
   if (!spec) return;
   const c = unit.character;
+  let run = null;
+  const start = () => { run = diceRun(c, "WIL", spec.sides); throwDice(); };
   const throwDice = () => { throwing = unit.id; roller.rollPool({
-    sides: spec.sides,
+    sides: run.dice(), ...run.options(),
     title: "Death save",
-    subtitle: `Willpower ${diceLabel(spec.sides)}${best(spec.sides) ? " (best two)" : ""} + Resist Death ${spec.resistDeath} × 2 · need ${spec.difficulty}`,
+    subtitle: run.note() || `Willpower ${diceLabel(spec.sides)}${best(spec.sides) ? " (best two)" : ""} + Resist Death ${spec.resistDeath} × 2 · need ${spec.difficulty}`,
     onSettled: (results) => {
-      const finish = () => { roller.stop(); throwing = null; combat.rollDeathSave(unit.id, results); app.sig = ""; };
-      const total = deathSaveTotal(c, results), again = total < spec.difficulty ? deathReroll(unit) : null;
+      run.take(results);
+      if (run.dice()) { throwDice(); return; } // Dice Explosions!
+      const finish = () => { roller.stop(); throwing = null; combat.rollDeathSave(unit.id, run.throws()); app.sig = ""; };
+      const total = deathSaveTotal(c, run.values()), again = total < spec.difficulty ? deathReroll(unit) : null;
       if (!again) { finish(); return; }
       showRollConfirm({
         host: $("diceRollActions"), total, label: "Death save", reverence: again.have, cost: again.cost, kismet: again.kismet,
-        onConfirm: finish, onReroll: () => { if (again.spend()) throwDice(); else finish(); },
+        onConfirm: finish, onReroll: () => { if (again.spend()) start(); else finish(); },
       });
     },
   }); };
   const { layer } = card({
     kicker: "DEATH SAVE", title: `${c.name}: roll to live`,
     text: `Roll Willpower (${diceLabel(spec.sides)}${best(spec.sides)}) + Resist Death ${spec.resistDeath} × 2. You need ${spec.difficulty} or more.`,
-    buttons: [{ label: "Roll", primary: true, onClick: throwDice }],
+    buttons: [{ label: "Roll", primary: true, onClick: start }],
   });
   rollOpen = { id: unit.id, layer };
 }
@@ -96,11 +101,15 @@ function openAid(unit) {
   if (!spec) return;
   const who = combat.unit(spec.targetId).character.name;
   const extra = [spec.modifier ? `Stims ${spec.modifier > 0 ? "+" : "−"}${Math.abs(spec.modifier)}` : "", spec.corePenalty ? `wounds ${spec.corePenalty > 0 ? "−" : "+"}${Math.abs(spec.corePenalty)}` : ""].filter(Boolean).map((t) => `, ${t}`).join("");
+  const run = diceRun(unit.character, "INT", spec.sides);
   const throwDice = () => { aidThrowing = unit.id; roller.rollPool({
-    sides: spec.sides,
+    sides: run.dice(), ...run.options(),
     title: "First Aid",
-    subtitle: `INT ${diceLabel(spec.sides)}${best(spec.sides) ? " (best two)" : ""} + Medical ${spec.medical}${extra} · need ${spec.difficulty}`,
-    onSettled: (results) => { roller.stop(); aidThrowing = null; combat.rollFirstAid(unit.id, results); app.sig = ""; },
+    subtitle: run.note() || `INT ${diceLabel(spec.sides)}${best(spec.sides) ? " (best two)" : ""} + Medical ${spec.medical}${extra} · need ${spec.difficulty}`,
+    onSettled: (results) => {
+      run.take(results);
+      if (run.dice()) { throwDice(); return; } // Dice Explosions!
+      roller.stop(); aidThrowing = null; combat.rollFirstAid(unit.id, run.throws()); app.sig = ""; },
   }); };
   const { layer } = card({
     kicker: "FIRST AID", title: `${unit.character.name} helps ${who}`,

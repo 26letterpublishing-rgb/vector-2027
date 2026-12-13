@@ -283,38 +283,45 @@ export function prompt({ kicker = "DEATH SAVE", title, text, button = "Roll" }) 
   });
 }
 
+// makeRun(): a fresh ui/dicerun.js run (Die Fusion and Dice Explosions! throw again until the pool is done; the heartbeat
+// keeps going). Resolves with the finished run; total(values) works out the result.
 // difficulty shows under the dice from the start; once they've landed and pulsed, total(results) shows above it and
 // everything holds still long enough to read. reroll(): after a failed roll, null or { cost, have, kismet, spend() }: the
 // player may spend Reverence and throw again, as often as they can pay.
-export function roll(roller, { sides, title = "Death save", subtitle = "", difficulty, total, reroll = () => null }) {
+export function roll(roller, { makeRun, title = "Death save", subtitle = "", difficulty, total, reroll = () => null }) {
   document.body.classList.add("ds-rolling");
   let quiet = () => {};
   const score = document.createElement("div"); score.className = "ds-score ds-own"; score.setAttribute("role", "status");
   score.innerHTML = `<div class="you">YOUR RESULT: <span></span></div><div>DIFFICULTY: ${Number(difficulty)}</div>`;
   document.body.append(score);
   return new Promise((resolve) => {
-    const finish = (results) => { roller.stop(); score.remove(); document.body.classList.remove("ds-rolling"); resolve(results); };
-    const throwDice = () => { quiet = heartbeat(); roller.rollPool({
-      sides, title, subtitle, fusion: false, keepDice: true, slow: DEATH_SCENE.slow, colors: sides.map(() => DEATH_SCENE.grey),
+    let run = null;
+    const finish = () => { roller.stop(); score.remove(); document.body.classList.remove("ds-rolling"); resolve(run); };
+    const start = () => { run = makeRun(); quiet = heartbeat(); throwDice(); };
+    const throwDice = () => { const sides = run.dice(); roller.rollPool({
+      sides, title, subtitle: run.note() || subtitle, ...run.options(), greyFused: true, keepDice: true, slow: DEATH_SCENE.slow, colors: sides.map(() => DEATH_SCENE.grey),
       onSettled: async (results) => {
+        run.take(results);
+        if (run.dice()) { await wait(500); throwDice(); return; }
         quiet();
-        score.querySelector("span").textContent = total(results);
+        const result = total(run.values());
+        score.querySelector("span").textContent = result;
         score.querySelector(".you").classList.add("on");
-        const again = total(results) < difficulty ? reroll() : null;
-        if (!again) { await wait(DEATH_SCENE.resultMs); finish(results); return; }
+        const again = result < difficulty ? reroll() : null;
+        if (!again) { await wait(DEATH_SCENE.resultMs); finish(); return; }
         const row = document.createElement("div"); row.className = "ds-again";
         row.innerHTML = `<button type="button" class="spend">Spend ${again.cost} Reverence to Reroll${again.cost < 2 ? (again.kismet ? " (Kismet)" : " (Practice Roll)") : ""}<small>You have ${again.have}</small></button><button type="button" class="keep">Confirm Result</button>`;
-        row.querySelector(".keep").addEventListener("click", () => { row.remove(); finish(results); });
+        row.querySelector(".keep").addEventListener("click", () => { row.remove(); finish(); });
         row.querySelector(".spend").addEventListener("click", () => {
           row.remove();
-          if (!again.spend()) { finish(results); return; }
+          if (!again.spend()) { finish(); return; }
           score.querySelector(".you").classList.remove("on");
-          throwDice();
+          start();
         });
         score.append(row);
       },
     }); };
-    throwDice();
+    start();
   });
 }
 

@@ -23,6 +23,7 @@
   <button type="button" data-go="live" disabled>Lives</button>
   <button type="button" data-go="die" disabled>Dies</button>
   <label><input type="checkbox" id="rev" checked> John has 4 Reverence</label>
+  <label><input type="checkbox" id="tricks"> Exploding and fusing dice</label>
   <button type="button" id="skip" disabled>Skip to the last 5 s</button>
 </footer>
 <script type="module">
@@ -34,9 +35,9 @@ const ready = (text) => { say.textContent = text; buttons.forEach((b) => { b.dis
 await until(() => frame.contentDocument?.readyState === "complete" && frame.contentDocument.getElementById("diceRollShell"));
 const doc = frame.contentDocument, win = frame.contentWindow;
 const script = doc.createElement("script"); script.type = "module";
-script.textContent = `import * as main from "/js/main.js"; import * as scene from "/js/ui/deathscene.js"; import { music } from "/js/ui/music.js"; import { sound } from "/js/ui/sound.js"; window.dsPreview = { main, scene, music, sound };`;
+script.textContent = `import * as main from "/js/main.js"; import * as scene from "/js/ui/deathscene.js"; import { music } from "/js/ui/music.js"; import { sound } from "/js/ui/sound.js"; import { diceRun } from "/js/ui/dicerun.js"; window.dsPreview = { main, scene, music, sound, diceRun };`;
 doc.body.append(script);
-const { main, scene, music, sound } = await until(() => win.dsPreview);
+const { main, scene, music, sound, diceRun } = await until(() => win.dsPreview);
 const { combat, roller, app } = main;
 combat.begin();
 combat.advance = () => {}; // the fight stands still; only the death save's countdown moves
@@ -64,13 +65,16 @@ buttons.forEach((b) => b.addEventListener("click", async () => {
   skip.disabled = true;
   say.textContent = "Time's up.";
   await scene.melt();
-  const sides = [6, 6, 8], resist = 1, need = { real: 10, live: 2, die: 40 }[b.dataset.go];
-  await scene.prompt({ title: "John Doe\nRoll to live", text: `Roll Willpower (2D6 + 1D8, best two) + Resist Death ${resist} × 2. You need ${need} or more.` });
+  // Small dice explode and fuse often, so they're easy to see here
+  const tricks = document.getElementById("tricks").checked, sides = tricks ? [4, 4, 4] : [6, 6, 8], pool = tricks ? "3D4" : "2D6 + 1D8";
+  const who = { abilities: tricks ? [{ id: "fusion:WIL" }, { id: "explode:WIL" }] : [] };
+  const resist = 1, need = { real: 10, live: 2, die: 40 }[b.dataset.go];
+  await scene.prompt({ title: "John Doe\nRoll to live", text: `Roll Willpower (${pool}, best two) + Resist Death ${resist} × 2. You need ${need} or more.` });
   const add = (dice) => [...dice].sort((x, y) => y - x).slice(0, 2).reduce((x, y) => x + y, 0) + resist * 2;
   let have = document.getElementById("rev").checked ? 4 : 0;
   const reroll = () => (have >= 2 ? { cost: 2, have, spend: () => { have -= 2; return true; } } : null);
-  const dice = await scene.roll(roller, { sides, reroll, difficulty: need, total: add, subtitle: `Willpower 2D6 + 1D8 (best two) + Resist Death ${resist} × 2` });
-  const total = add(dice);
+  const run = await scene.roll(roller, { makeRun: () => diceRun(who, "WIL", sides), reroll, difficulty: need, total: add, subtitle: `Willpower ${pool} (best two) + Resist Death ${resist} × 2` });
+  const dice = run.values(), total = add(dice);
   // Put John back on their feet for the next go, under the black
   combat.clearDeathSave?.(john); john.character.hp = before; combat.revive(john); s.time = start; app.sig = "";
   await new Promise((r) => setTimeout(r, 200));
