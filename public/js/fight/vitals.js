@@ -164,7 +164,7 @@ export function vitalsHTML(c) {
       ${moveText ? at(2, calc(`ceil(DEX ${attrNum("DEX", dex)} ÷ 2) + Athletics ${attrNum("HTH", ath)} = ${speed}. A hex takes ${CONFIG.secondsPerMoveSpeed} ÷ ${speed} = ${fmt(CONFIG.secondsPerMoveSpeed / speed, 2)}s.`)) : ""}</div>`;
 }
 
-const percent = (p) => (p <= 0 ? "0%" : p >= 1 ? "100%" : p < 0.01 ? "<1%" : p > 0.99 ? ">99%" : `${Math.round(p * 100)}%`);
+export const percent = (p) => (p <= 0 ? "0%" : p >= 1 ? "100%" : p < 0.01 ? "<1%" : p > 0.99 ? ">99%" : `${Math.round(p * 100)}%`);
 
 // Insight "The odds" (INT 8): what each unlocked Attribute's dice usually roll.
 export function oddsBoxHTML(c) {

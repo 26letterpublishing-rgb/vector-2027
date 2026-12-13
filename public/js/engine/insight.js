@@ -6,7 +6,7 @@
 //
 // Jason (2026-12-13): every INT from 3 to 11 unlocks something, each with its card, and a character opens at most one
 // Insight per session or Milestone, in order. ("Everything should be pushed up one rank. So int 2 doesn't do anything,
-// and the final unlock would be INT 11.") INT 16 was added the same day.
+// and the final unlock would be INT 11.") INT 12 to 16, about the Ability pool, came the same day.
 //
 //   tier 0  INT hidden, 1, 2  values, prices, plain-language effects
 //   tier 1  INT 3             action times, what drives each phase, each Skill's Attribute
@@ -19,7 +19,11 @@
 //   tier 7  INT 9             cheating death: the next death saves
 //   tier 8  INT 10            damage over time: damage per second of each attack
 //   tier 9  INT 11            attack matchups: what the target's phase does to a hit
-//   tier 10 INT 16            how many different Abilities are in their Milestone pool right now
+//   tier 10 INT 12            which Attributes their Ability pool leans towards (engine/abilitypool.js, to INT 15)
+//   tier 11 INT 13            how much of the pool is Class, Race and the rest
+//   tier 12 INT 14            the chance of each type of Ability at the next Milestone
+//   tier 13 INT 15            how many Abilities each XP purchase would add to the pool
+//   tier 14 INT 16            how many different Abilities are in their Milestone pool right now
 // The INTs also live in SHEET_REVEAL and ABILITIES_REVEAL (config.js).
 import { attributeRating } from "./rules.js";
 
@@ -33,7 +37,11 @@ export const INSIGHT_LEVELS = [
   { tier: 7, int: 9, name: "Cheating death", text: "You can now see the death saves ahead of you: how long you'd have, what you'd need to roll, your chance to live, and how each one gets harder." },
   { tier: 8, int: 10, name: "Damage over time", text: "You can now see how much damage each attack deals per second, so you can compare fast, light attacks with slow, heavy ones." },
   { tier: 9, int: 11, name: "Attack matchups", text: "You can now see how your target's timing changes a hit: when they dodge well, when they dodge badly, and when your damage multiplies." },
-  { tier: 10, int: 16, name: "Unlearned Ability number", text: "You can now see how many different Abilities are in your pool right now: every one a Milestone could offer you." },
+  { tier: 10, int: 12, name: "Ability leanings", text: "You can now see which of your Attributes have the most Abilities in your pool, the ones a Milestone could offer you." },
+  { tier: 11, int: 13, name: "Ability sources", text: "You can now see how much of your Ability pool comes from who you are, and how much from everything else." },
+  { tier: 12, int: 14, name: "Milestone forecast", text: "You can now see how likely your next Milestone is to offer each type of Ability." },
+  { tier: 13, int: 15, name: "Ability growth", text: "You can now see how many Abilities each Attribute or Skill purchase would add to your pool." },
+  { tier: 14, int: 16, name: "Unlearned Ability number", text: "You can now see how many different Abilities are in your pool right now: every one a Milestone could offer you." },
 ];
 
 export const MAX_TIER = INSIGHT_LEVELS.length;

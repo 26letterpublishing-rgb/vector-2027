@@ -1,6 +1,7 @@
 // The Actions & Abilities tab: phase maths, weapons, Custom Strikes, Abilities.
 // Split out of main.js (2026-11-29) so each part of the fight screen is its
 // own smaller file; the code itself is unchanged.
+import { milestoneForecast, poolLeanings, poolSources } from "../engine/abilitypool.js";
 import { STRIKE_RULES, abilityInfo, lottery, ownsAbility, savedStrikes, strikeEffects, ABILITY_SECTIONS, SECTIONS_AT, abilitySection, SUPERIOR_COST } from "../engine/abilities.js";
 import { ATTRIBUTES } from "../engine/config.js";
 import { app } from "../main.js";
@@ -16,7 +17,7 @@ import { escapeHtml } from "../ui/history.js";
 import { REROLL_COST } from "../ui/rollconfirm.js";
 import { PHASE_COLORS } from "../ui/stopwatch.js";
 import { armorSeconds } from "./equipment.js";
-import { calc, feeds, viewerInt, viewerTier } from "./vitals.js";
+import { calc, feeds, percent, viewerInt, viewerTier } from "./vitals.js";
 import { raceAbilityHTML } from "./shapeshift.js";
 
 // What this tab shows the viewer (ABILITIES_REVEAL): reveal(c).times etc.
@@ -230,13 +231,28 @@ export function otherActionsHTML(c) {
 }
 
 // Abilities chosen at milestones, each as a card in its Attribute's colour.
+// Insights about the Ability pool: "Ability leanings" (INT 12), "Ability sources" (13), "Milestone forecast" (14).
+function poolHTML(c, tier) {
+  if (tier < 10) return "";
+  const leanings = poolLeanings(c);
+  const sources = tier >= 11 ? poolSources(c) : null;
+  const forecast = tier >= 12 ? milestoneForecast(c) : [];
+  return `${leanings.length ? `<div class="hp-sub"><b>Your pool leans towards</b></div>
+    <div class="pool-lean">${leanings.map((keys) => keys.map((k) => attrNum(k, k)).join(" = ")).join(" › ")}</div>` : ""}
+    ${sources ? `<div class="hp-sub"><b>Where your pool comes from</b></div>
+    <table class="insight-table"><tbody>${[["Your Class", sources.class], ["Your Race", sources.race], ["Everything else", sources.other]].filter(([, p]) => p > 1e-9).map(([name, p]) => `<tr><th>${name}</th><td><b>${percent(p)}</b></td></tr>`).join("")}</tbody></table>` : ""}
+    ${forecast.length ? `<div class="hp-sub"><b>Your next Milestone</b></div>
+    <table class="insight-table"><thead><tr><th>type of Ability</th><th>chance of at least one</th></tr></thead><tbody>${forecast.map((r) => `<tr><th>${r.section}</th><td><b>${percent(r.chance)}</b></td></tr>`).join("")}</tbody></table>` : ""}`;
+}
+
 export function abilitiesHTML(c) {
   const list = c.abilities || [];
   const waiting = c.pendingMilestones?.length || 0;
   // Not shown until there's an Ability (or a Milestone reward to choose).
   // Insight "Unlearned Ability number" (INT 16): how many different Abilities the next Milestone could draw from.
-  const unlearned = reveal(c).tier >= 10 ? lottery(c).length : null;
-  if (!list.length && !waiting && unlearned == null) return "";
+  const { tier } = reveal(c);
+  const unlearned = tier >= 14 ? lottery(c).length : null;
+  if (!list.length && !waiting && tier < 10) return "";
   const card = (a) => {
     const info = abilityInfo(a.id || a.name);
     const color = ATTRIBUTE_COLORS[info.attr] || "#9fb3a8";
@@ -265,6 +281,7 @@ export function abilitiesHTML(c) {
   }).join("") : "";
   return `<div class="vital"><div class="vital-head"><strong>Abilities</strong><span>${list.length ? `${list.length} earned` : ""}</span></div>
     ${!list.length ? "" : sectioned ? `<div class="ab-sections">${sections}</div>` : `<div class="ability-list">${list.map(card).join("")}</div>`}
+    ${poolHTML(c, tier)}
     ${unlearned == null ? "" : `<div class="hp-sub"><b>Unlearned Ability number</b> <span>${unlearned}</span></div>`}
     <small>${waiting ? `🏆 ${waiting} milestone reward${waiting === 1 ? "" : "s"} waiting to be chosen. ` : ""}When the GM completes a milestone, you choose a new ability or XP.</small></div>`;
 }

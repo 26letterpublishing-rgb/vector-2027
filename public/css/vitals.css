@@ -62,3 +62,8 @@
 .insight-table thead th { border-top: 0; color: var(--muted); font-size: 10.5px; }
 .insight-table th:first-child { text-align: left; }
 .insight-table b { font-weight: 600; }
+/* Insights about the Ability pool. */
+.pool-lean { margin: 4px 0 2px; font-size: 12px; font-weight: 600; line-height: 1.6; color: var(--muted); }
+small.pool-growth { color: #cdb8ff; white-space: nowrap; }
+.character-attribute .pool-growth { display: block; margin-top: 4px; font-size: 10.5px; text-align: center; }
+.skill-xp-row > .chip-btn { white-space: nowrap; flex-shrink: 0; }

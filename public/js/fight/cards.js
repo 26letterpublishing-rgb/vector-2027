@@ -202,7 +202,7 @@ export function queueStartingCards(c) {
   app.cardQueue.unshift(...cards);
 }
 
-// Each Insight layer a character opens (INT 3 to 11, and 16; one per session or Milestone) gets an INSIGHT UNLOCKED
+// Each Insight layer a character opens (INT 3 to 16; one per session or Milestone) gets an INSIGHT UNLOCKED
 // card (once per character, remembered on this device by its tier; "insightInt" and "insight" are older memories).
 export function checkInsight(c) {
   if (!c) return;

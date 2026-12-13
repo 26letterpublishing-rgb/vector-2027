@@ -6535,3 +6535,14 @@ Jason: "if reverence is owned, the player still gets the option to spend to rero
 - Attack matchups (Actions & Abilities): *the target's Dodge modifier and damage multiplier in each phase.
 - *Characters saved earlier keep their opened layers as far as their INT still allows under the new numbers; the four
   new layers always come one at a time.
+
+## 2026-12-13 — Insight INT 12 to 15: the Ability pool
+- Jason: "Feels odd to have 12-15 without unlocks", "with such high int maybe we can show more Abilitiy info", then
+  "Yes, all four" to this list (`engine/abilitypool.js`):
+- INT 12 Ability leanings: unlocked Attributes ranked by how many Abilities in the pool are theirs, no numbers.
+- INT 13 Ability sources: the pool's share from Class, Race and everything else. *A source at 0% isn't listed.
+- INT 14 Milestone forecast: the chance the next Milestone offers at least one Ability of each type (the Abilities
+  tab's sections), from the real draw: balls, locked cards, cards still waiting.
+- INT 15 Ability growth: "+2 Abilities" beside an Attribute or Skill the player can raise or learn. An agreed exception
+  to "never hint at locked things": a number only, never a name. *Nothing shows when a purchase adds none.
+- INT 16 stays the Unlearned Ability number. Rarity stays with Rarity Detector.

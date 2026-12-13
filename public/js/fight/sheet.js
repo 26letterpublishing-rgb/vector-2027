@@ -25,6 +25,7 @@ import { DAMAGE_PREVIEWS, animTabAllowed, animationsHTML, bindAnimations, demoNe
 import { changeArmor, changeAttachment, equipmentHTML, openShop, openBlackMarketFor, repairGear, sellGear, useItemFor, mandelaFor, courierAct } from "./equipment.js";
 import { openShapeshift } from "./shapeshift.js"; // Draco Prime
 import { viewerTier, vitalsHTML } from "./vitals.js";
+import { poolGrowth } from "../engine/abilitypool.js";
 import { $, ENCOUNTER, app, atHome, combat, guest, lobbyClient, map, ring, roller, setAtbColor, atbColorTaken, viewUnitId } from "../main.js";
 // ---------- character sheet (filing-cabinet tabs, right edge) ----------
 // Attribute colours from the Codex prototype; CHA takes Charisma's pink and
@@ -43,6 +44,12 @@ export function attributeHeader(key, visibleCount) {
   if (visibleCount >= 8) return key;
   if (visibleCount === 7) return `${ATTRIBUTE_NAMES[key]} (${key})`;
   return ATTRIBUTE_NAMES[key];
+}
+
+// Insight "Ability growth" (INT 15): how many Abilities this purchase would add to their pool.
+function growthHTML(c, purchase) {
+  const n = viewerTier(c) >= 13 ? poolGrowth(c, purchase) : 0;
+  return n ? `<small class="pool-growth">+${n} ${n === 1 ? "Ability" : "Abilities"}</small>` : "";
 }
 
 // spend: { xp } when this player may spend XP on this sheet right now.
@@ -67,7 +74,7 @@ export function attributeCard(c, key, visibleCount, spend = null) {
   const addDie = spend && pool.length < 4 ? `<button type="button" class="character-die-choice add-die${spend && addOption && spend.xp >= addOption.cost ? " can-buy" : ""}" ${buyAttrs(addOption)} title="Add d4: 4 XP"><strong>+</strong><small>4 XP</small></button>` : "";
   return `<article class="character-attribute${key === "NUL" ? " null-attr" : ""}" style="--attribute-accent:${ATTRIBUTE_COLORS[key]}">
     <header><h3>${attributeHeader(key, visibleCount)}</h3><div class="character-attribute-rating"><strong>${rating}</strong><span>${key}</span></div></header>
-    <div class="character-dice" aria-label="${ATTRIBUTE_NAMES[key]} dice pool">${dice}${addDie}</div>
+    <div class="character-dice" aria-label="${ATTRIBUTE_NAMES[key]} dice pool">${dice}${addDie}</div>${spend && options.length ? growthHTML(c, { attr: key }) : ""}
   </article>`;
 }
 
@@ -84,7 +91,7 @@ export function skillsXpHTML(c, spend) {
     // INT 7: the exact price formula.
     const deal = tier >= 3 ? `<span class="deal ${d.label === "Efficient" ? "good" : d.label === "Expensive" ? "meh" : "bad"}">${d.label}</span>` : "";
     const formula = tier >= 5 && d.C != null ? `<small class="price-math">level ${o.to} × ${d.multiplier} = ${o.cost}: ${o.priceAttr} ${attrNum(o.priceAttr, d.A)} vs C ${d.C} (${d.rule})</small>` : "";
-    return `<div class="skill-xp-row"${hue(s)}><span>${skillNameButton(s, `<b>${escapeHtml(s)}</b>`)} <span class="lvl">${o.from}</span>${tier >= 1 ? `<small>${o.priceAttr}</small>` : ""}${deal}${formula}</span>
+    return `<div class="skill-xp-row"${hue(s)}><span>${skillNameButton(s, `<b>${escapeHtml(s)}</b>`)} <span class="lvl">${o.from}</span>${tier >= 1 ? `<small>${o.priceAttr}</small>` : ""}${deal}${spend ? growthHTML(c, { skill: s }) : ""}${formula}</span>
       ${spend ? `<button type="button" class="chip-btn ${ok ? "go" : ""}" ${ok ? `data-buy="skill" data-skill="${escapeHtml(s)}" data-cost="${o.cost}" data-from="${o.from}"` : "disabled"}>+1 · ${o.cost} XP</button>` : ""}</div>${skillInfoHTML(c, s)}`;
   };
   const tier = viewerTier(c);
@@ -98,7 +105,7 @@ export function skillsXpHTML(c, spend) {
   learnable.sort((a, b) => order(a.s) - order(b.s) || a.s.localeCompare(b.s));
   const learn = spend ? `<details class="skill-learn" ${app.learnOpen ? "open" : ""}><summary>Learn a new Skill…</summary><div class="learn-list">${learnable.map(({ s, o }) => {
     const ok = spend.xp >= o.cost;
-    return `<button type="button" class="learn-skill"${hue(s)} ${ok ? `data-learn="${escapeHtml(s)}"` : "disabled"}><b>${escapeHtml(s)}</b>${tier >= 1 ? `<small>${o.priceAttr}</small>` : ""}<span>${o.cost} XP</span></button>`;
+    return `<button type="button" class="learn-skill"${hue(s)} ${ok ? `data-learn="${escapeHtml(s)}"` : "disabled"}><b>${escapeHtml(s)}</b>${tier >= 1 ? `<small>${o.priceAttr}</small>` : ""}${growthHTML(c, { skill: s })}<span>${o.cost} XP</span></button>`;
   }).join("")}</div></details>` : "";
   return `<h4 class="sheet-h">Skills</h4><div class="skill-xp-list">${owned.map(row).join("")}</div>${learn}`;
 }
