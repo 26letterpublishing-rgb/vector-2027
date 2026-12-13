@@ -44,7 +44,13 @@ const STYLE = `
   font:700 clamp(22px,6.6vw,38px)/1.2 var(--mono,ui-monospace,Consolas,monospace);letter-spacing:.04em;color:#ff3b47}
 .ds-score .you{color:#fff;opacity:0;transform:scale(1.25);transition:opacity .35s,transform .35s}
 .ds-score .you.on{opacity:1;transform:none}
+.ds-again{display:flex;justify-content:center;gap:10px;margin:8px 14px 0;pointer-events:auto;animation:ds-in .4s ease-out .5s both}
+@keyframes ds-in{from{opacity:0}}
+.ds-again button{font:600 15px/1.3 var(--mono,ui-monospace,Consolas,monospace);letter-spacing:0;flex:0 1 230px;min-height:72px;padding:6px 10px;border-radius:4px;cursor:pointer;color:#fff;background:#000;border:1px solid #fff}
+.ds-again .spend{color:#fff2c4;background:#3d2f0a;border-color:#ffcf42}
+.ds-again small{display:block;font-weight:400;font-size:12px;color:#e6cf8a}
 body.ds-rolling .dice-roll-shell{z-index:2310;background:transparent;backdrop-filter:none}
+body.ds-rolling .dice-roll-canvas{bottom:calc(6vh + env(safe-area-inset-bottom) + 190px)} /* the dice stay clear of the score and the buttons */
 body.ds-rolling .dice-roll-copy strong,body.ds-rolling .dice-roll-copy span,body.ds-rolling .dice-roll-copy span *{color:#fff!important;text-shadow:none!important}
 body.ds-over .ko{z-index:2320;background:rgba(10,0,3,.94)}
 `;
@@ -278,24 +284,37 @@ export function prompt({ kicker = "DEATH SAVE", title, text, button = "Roll" }) 
 }
 
 // difficulty shows under the dice from the start; once they've landed and pulsed, total(results) shows above it and
-// everything holds still long enough to read.
-export function roll(roller, { sides, title = "Death save", subtitle = "", difficulty, total }) {
+// everything holds still long enough to read. reroll(): after a failed roll, null or { cost, have, kismet, spend() }: the
+// player may spend Reverence and throw again, as often as they can pay.
+export function roll(roller, { sides, title = "Death save", subtitle = "", difficulty, total, reroll = () => null }) {
   document.body.classList.add("ds-rolling");
-  const quiet = heartbeat();
+  let quiet = () => {};
   const score = document.createElement("div"); score.className = "ds-score ds-own"; score.setAttribute("role", "status");
   score.innerHTML = `<div class="you">YOUR RESULT: <span></span></div><div>DIFFICULTY: ${Number(difficulty)}</div>`;
   document.body.append(score);
   return new Promise((resolve) => {
-    roller.rollPool({
+    const finish = (results) => { roller.stop(); score.remove(); document.body.classList.remove("ds-rolling"); resolve(results); };
+    const throwDice = () => { quiet = heartbeat(); roller.rollPool({
       sides, title, subtitle, fusion: false, keepDice: true, slow: DEATH_SCENE.slow, colors: sides.map(() => DEATH_SCENE.grey),
       onSettled: async (results) => {
         quiet();
         score.querySelector("span").textContent = total(results);
         score.querySelector(".you").classList.add("on");
-        await wait(DEATH_SCENE.resultMs);
-        roller.stop(); score.remove(); document.body.classList.remove("ds-rolling"); resolve(results);
+        const again = total(results) < difficulty ? reroll() : null;
+        if (!again) { await wait(DEATH_SCENE.resultMs); finish(results); return; }
+        const row = document.createElement("div"); row.className = "ds-again";
+        row.innerHTML = `<button type="button" class="spend">Spend ${again.cost} Reverence to Reroll${again.cost < 2 ? (again.kismet ? " (Kismet)" : " (Practice Roll)") : ""}<small>You have ${again.have}</small></button><button type="button" class="keep">Confirm Result</button>`;
+        row.querySelector(".keep").addEventListener("click", () => { row.remove(); finish(results); });
+        row.querySelector(".spend").addEventListener("click", () => {
+          row.remove();
+          if (!again.spend()) { finish(results); return; }
+          score.querySelector(".you").classList.remove("on");
+          throwDice();
+        });
+        score.append(row);
       },
-    });
+    }); };
+    throwDice();
   });
 }
 

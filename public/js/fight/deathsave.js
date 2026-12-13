@@ -9,6 +9,9 @@ import { openModal, diceLabel } from "../ui/playerui.js";
 import { escapeHtml } from "../ui/history.js";
 import { music } from "../ui/music.js";
 import { showResultText } from "../ui/resulttext.js";
+import { showRollConfirm } from "../ui/rollconfirm.js";
+import { rerollCost, ownsAbility } from "../engine/abilities.js";
+import { deathSaveTotal } from "../engine/deathsave.js";
 
 const MAGENTA = "#ff5fa2";
 // This screen rolls (and sees the Game Over) for the fighter.
@@ -46,6 +49,22 @@ function openChoice(unit) {
 
 // "best two" only once a roll has 3 or more dice (DECISIONS.md).
 const best = (sides) => (sides.length >= 3 ? ", best two" : "");
+// A failed death save can be rerolled for Reverence, like any other roll (Jason, 2026-12-13): the same cost, only when
+// the player can afford it. null: no reroll. spend() pays and says whether the dice can be thrown again.
+export function deathReroll(unit) {
+  const c = unit.character, cost = rerollCost(c, { check: true });
+  if (c.team !== "pc" || !c.reverenceUnlocked || (c.reverence || 0) < cost) return null;
+  const kismet = ownsAbility(c, "ce:kismet");
+  return {
+    cost, have: c.reverence, kismet,
+    spend: () => {
+      const r = combat.spendReverence(unit.id);
+      // A phone's spend goes to the GM; its own count updates with the next sync
+      if (guest) { c.reverence -= cost; if (cost === 1 && !kismet) c.practiceRollSpent = true; }
+      return r?.ok !== false;
+    },
+  };
+}
 function openRoll(unit) {
   const spec = combat.deathSaveSpec(unit.id);
   if (!spec) return;
@@ -54,7 +73,15 @@ function openRoll(unit) {
     sides: spec.sides,
     title: "Death save",
     subtitle: `Willpower ${diceLabel(spec.sides)}${best(spec.sides) ? " (best two)" : ""} + Resist Death ${spec.resistDeath} × 2 · need ${spec.difficulty}`,
-    onSettled: (results) => { roller.stop(); throwing = null; combat.rollDeathSave(unit.id, results); app.sig = ""; },
+    onSettled: (results) => {
+      const finish = () => { roller.stop(); throwing = null; combat.rollDeathSave(unit.id, results); app.sig = ""; };
+      const total = deathSaveTotal(c, results), again = total < spec.difficulty ? deathReroll(unit) : null;
+      if (!again) { finish(); return; }
+      showRollConfirm({
+        host: $("diceRollActions"), total, label: "Death save", reverence: again.have, cost: again.cost, kismet: again.kismet,
+        onConfirm: finish, onReroll: () => { if (again.spend()) throwDice(); else finish(); },
+      });
+    },
   }); };
   const { layer } = card({
     kicker: "DEATH SAVE", title: `${c.name}: roll to live`,

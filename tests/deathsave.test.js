@@ -132,3 +132,18 @@ test("Calm Beast joins the draw at Animal Ken 3, 2 balls", () => {
   assert.equal(ball(2)["calm-beast"], undefined);
   assert.equal(ball(3)["calm-beast"], 2);
 });
+
+test("Reverence can reroll a death save while it's being rolled (Jason, 2026-12-13)", () => {
+  const { combat } = fight();
+  down(combat, "john");
+  combat.deathChoice("john", "save");
+  const unit = combat.unit("john"), c = unit.character;
+  Object.assign(c, { reverence: 3, reverenceUnlocked: true });
+  assert.equal(combat.spendReverence("john").ok, false, "not due yet");
+  unit.deathSave.due = true;
+  assert.equal(combat.spendReverence("john").ok, true);
+  assert.equal(c.reverence, 1);
+  assert.ok(combat.deathSaveSpec("john"), "still waiting for the new dice");
+  assert.equal(combat.spendReverence("john").ok, false, "can't afford another");
+  assert.equal(combat.spendReverence("jane").ok, false, "not Jane's roll");
+});

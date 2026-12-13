@@ -6479,3 +6479,9 @@ a critical failure makes it 1 harder; it changes this death save only; one try p
   dying allies on the hex: the one with the least time. The countdown strip shows the difficulty.
 - No allies in Explore Features (everyone fights everyone), so it only shows up in real encounters.
 - Defibrillator with unlimited uses: Jason dropped the idea (they had read the 3 charges as 3 uses).
+
+## 2026-12-13 — Reverence can reroll a death save
+Jason: "if reverence is owned, the player still gets the option to spend to reroll."
+- Same cost as any check (2; 1 with Practice Roll or Kismet), again and again while they can pay. The GM's computer
+  checks and charges it (`spendReverence`), only while the death save is being rolled.
+- *Offered only after a failed roll: rerolling a death save you passed could only kill you.
