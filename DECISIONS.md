@@ -6576,3 +6576,4 @@ Items 7 to 28 of doc-updates/batch-2026-12-13-ability-tweaks.txt.
 - **Coin Flip**: heads gives +1 Reverence, up to 10. *Coin Flip II's flips too, for the flip that counts.
 - **Change of Plans**: the new action has 0 s of Preparation, *whatever is in it (drawing, Aims, Critical Mass). Only that one action.
 - **Black Swan**: once per session. **Tiny Guns**: + Computers to the Drones' To-Hit and damage (*joins the dice before the multipliers; *not Kamikaze or Swarm Strike).
+- **Replay** (later the same day): the last sentence, about cameras on corporate ground refusing, is gone from the card (Jason).
