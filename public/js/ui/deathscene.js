@@ -148,15 +148,15 @@ async function makeTone() {
   const rate = sound.ctx.sampleRate, len = DEATH_SCENE.meltMs / 1000;
   const a = new OfflineAudioContext(2, Math.ceil(rate * len), rate);
   const bus = a.createGain(), low = a.createBiquadFilter();
-  low.type = "lowpass"; low.Q.value = 5; low.frequency.setValueAtTime(2400, 0); low.frequency.exponentialRampToValueAtTime(160, len);
+  low.type = "lowpass"; low.Q.value = 5; low.frequency.setValueAtTime(4200, 0); low.frequency.exponentialRampToValueAtTime(520, len);
   bus.gain.setValueAtTime(0.0001, 0); bus.gain.exponentialRampToValueAtTime(0.5, 0.25); bus.gain.setValueAtTime(0.5, len - 0.7); bus.gain.exponentialRampToValueAtTime(0.0001, len);
   low.connect(bus).connect(a.destination);
   const wobble = a.createOscillator(), depth = a.createGain();
   wobble.frequency.setValueAtTime(7, 0); wobble.frequency.linearRampToValueAtTime(2, len); depth.gain.value = 45; wobble.connect(depth); wobble.start();
-  // Two notes that clash (a tritone), each doubled slightly out of tune, sliding down past hearing
-  for (const [f, type, vol, side] of [[440, "sawtooth", 0.2, -0.6], [446, "sawtooth", 0.2, 0.6], [622, "triangle", 0.22, 0.3], [629, "triangle", 0.22, -0.3], [110, "sine", 0.5, 0]]) {
+  // Two notes that clash (a tritone), each doubled slightly out of tune, sliding down three octaves (high enough for a phone's speaker)
+  for (const [f, type, vol, side] of [[880, "sawtooth", 0.24, -0.6], [890, "sawtooth", 0.24, 0.6], [1244, "triangle", 0.26, 0.3], [1256, "triangle", 0.26, -0.3], [220, "sine", 0.2, 0]]) {
     const o = a.createOscillator(), g = a.createGain(), p = a.createStereoPanner();
-    o.type = type; o.frequency.setValueAtTime(f, 0); o.frequency.exponentialRampToValueAtTime(f / 11, len);
+    o.type = type; o.frequency.setValueAtTime(f, 0); o.frequency.exponentialRampToValueAtTime(f / 8, len);
     depth.connect(o.detune); g.gain.value = vol; p.pan.value = side;
     o.connect(g).connect(p).connect(low); o.start();
   }
