@@ -24,6 +24,7 @@
   <button type="button" data-go="die" disabled>Dies</button>
   <label><input type="checkbox" id="rev" checked> John has 4 Reverence</label>
   <label><input type="checkbox" id="tricks"> Exploding and fusing dice</label>
+  <label><input type="checkbox" id="fade"> Long Fade (60 seconds)</label>
   <button type="button" id="skip" disabled>Skip to the last 5 s</button>
 </footer>
 <script type="module">
@@ -43,7 +44,7 @@ combat.begin();
 combat.advance = () => {}; // the fight stands still; only the death save's countdown moves
 await new Promise((r) => setTimeout(r, 300));
 [...doc.querySelectorAll("button")].find((b) => /^john doe$/i.test(b.textContent.trim()))?.click();
-ready("John Doe goes down with 20 seconds on the clock. How should it end?");
+ready("John Doe goes down, waiting for a death save. How should it end?");
 
 buttons.forEach((b) => b.addEventListener("click", async () => {
   buttons.forEach((x) => { x.disabled = true; });
@@ -51,6 +52,8 @@ buttons.forEach((b) => b.addEventListener("click", async () => {
   sound.unlock(); music.start();
   const s = combat.state, john = combat.unit("john"), before = { ...john.character.hp };
   john.character.hp = { ...before, stability: 0, core: 0 };
+  const others = (john.character.abilities || []).filter((a) => a.id !== "long-fade");
+  john.character.abilities = document.getElementById("fade").checked ? [...others, { id: "long-fade", name: "Long Fade" }] : others;
   combat.defeat(john); combat.deathChoice("john", "save");
   const start = s.time, end = john.deathSave.at, length = end - start;
   let t = 0, last = performance.now();
