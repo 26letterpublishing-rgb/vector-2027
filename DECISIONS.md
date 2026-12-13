@@ -6524,6 +6524,8 @@ Jason: "if reverence is owned, the player still gets the option to spend to rero
   Everything should be pushed up one rank. So int 2 doesn't do anything, and the final unlock would be INT 11."
 - INT 3 Connections, 4 Formulas, 5 Foresight, 6 Anatomy, 7 The timing engine, 8 The odds, 9 Cheating death,
   10 Damage over time, 11 Attack matchups. Still one per session or Milestone, in order, each with a card.
+- INT 16 Unlearned Ability number (Jason: "an insight that tells the player the number of different Abilities currently in
+  their pool"): on the Abilities card; counts what `lottery()` holds now. *Owned and banned Abilities don't count.
 - The odds (Vitals + attack cards): average roll and chance of 10/15/20 per unlocked Attribute, average damage.
   *Dice alone, no Skill. *Damage is a plain hit: no critical, target between actions. Dice Explosions!, Die Fusion and
   Brutal Dice count (`engine/odds.js`).

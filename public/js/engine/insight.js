@@ -6,7 +6,7 @@
 //
 // Jason (2026-12-13): every INT from 3 to 11 unlocks something, each with its card, and a character opens at most one
 // Insight per session or Milestone, in order. ("Everything should be pushed up one rank. So int 2 doesn't do anything,
-// and the final unlock would be INT 11.")
+// and the final unlock would be INT 11.") INT 16 was added the same day.
 //
 //   tier 0  INT hidden, 1, 2  values, prices, plain-language effects
 //   tier 1  INT 3             action times, what drives each phase, each Skill's Attribute
@@ -19,6 +19,7 @@
 //   tier 7  INT 9             cheating death: the next death saves
 //   tier 8  INT 10            damage over time: damage per second of each attack
 //   tier 9  INT 11            attack matchups: what the target's phase does to a hit
+//   tier 10 INT 16            how many different Abilities are in their Milestone pool right now
 // The INTs also live in SHEET_REVEAL and ABILITIES_REVEAL (config.js).
 import { attributeRating } from "./rules.js";
 
@@ -32,6 +33,7 @@ export const INSIGHT_LEVELS = [
   { tier: 7, int: 9, name: "Cheating death", text: "You can now see the death saves ahead of you: how long you'd have, what you'd need to roll, your chance to live, and how each one gets harder." },
   { tier: 8, int: 10, name: "Damage over time", text: "You can now see how much damage each attack deals per second, so you can compare fast, light attacks with slow, heavy ones." },
   { tier: 9, int: 11, name: "Attack matchups", text: "You can now see how your target's timing changes a hit: when they dodge well, when they dodge badly, and when your damage multiplies." },
+  { tier: 10, int: 16, name: "Unlearned Ability number", text: "You can now see how many different Abilities are in your pool right now: every one a Milestone could offer you." },
 ];
 
 export const MAX_TIER = INSIGHT_LEVELS.length;

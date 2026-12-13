@@ -1,7 +1,7 @@
 // The Actions & Abilities tab: phase maths, weapons, Custom Strikes, Abilities.
 // Split out of main.js (2026-11-29) so each part of the fight screen is its
 // own smaller file; the code itself is unchanged.
-import { STRIKE_RULES, abilityInfo, ownsAbility, savedStrikes, strikeEffects, ABILITY_SECTIONS, SECTIONS_AT, abilitySection, SUPERIOR_COST } from "../engine/abilities.js";
+import { STRIKE_RULES, abilityInfo, lottery, ownsAbility, savedStrikes, strikeEffects, ABILITY_SECTIONS, SECTIONS_AT, abilitySection, SUPERIOR_COST } from "../engine/abilities.js";
 import { ATTRIBUTES } from "../engine/config.js";
 import { app } from "../main.js";
 import { diceText, fmt } from "../engine/combat.js";
@@ -234,7 +234,9 @@ export function abilitiesHTML(c) {
   const list = c.abilities || [];
   const waiting = c.pendingMilestones?.length || 0;
   // Not shown until there's an Ability (or a Milestone reward to choose).
-  if (!list.length && !waiting) return "";
+  // Insight "Unlearned Ability number" (INT 16): how many different Abilities the next Milestone could draw from.
+  const unlearned = reveal(c).tier >= 10 ? lottery(c).length : null;
+  if (!list.length && !waiting && unlearned == null) return "";
   const card = (a) => {
     const info = abilityInfo(a.id || a.name);
     const color = ATTRIBUTE_COLORS[info.attr] || "#9fb3a8";
@@ -263,5 +265,6 @@ export function abilitiesHTML(c) {
   }).join("") : "";
   return `<div class="vital"><div class="vital-head"><strong>Abilities</strong><span>${list.length ? `${list.length} earned` : ""}</span></div>
     ${!list.length ? "" : sectioned ? `<div class="ab-sections">${sections}</div>` : `<div class="ability-list">${list.map(card).join("")}</div>`}
+    ${unlearned == null ? "" : `<div class="hp-sub"><b>Unlearned Ability number</b> <span>${unlearned}</span></div>`}
     <small>${waiting ? `🏆 ${waiting} milestone reward${waiting === 1 ? "" : "s"} waiting to be chosen. ` : ""}When the GM completes a milestone, you choose a new ability or XP.</small></div>`;
 }
