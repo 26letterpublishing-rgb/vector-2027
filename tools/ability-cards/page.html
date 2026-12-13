@@ -1,0 +1,82 @@
+<!doctype html><meta charset="utf-8"><base href="/">
+<link rel="stylesheet" href="css/app.css"><link rel="stylesheet" href="css/celebrate.css">
+<style>
+html,body{margin:0;background:#050807!important;overflow:visible!important;height:auto!important;min-height:0!important}
+*{animation:none!important;transition:none!important}
+#shot{position:static;inset:auto;display:block;width:520px;box-sizing:border-box;padding:22px;background:#050807;overflow:visible;--mono:Consolas,"Cascadia Mono",monospace}
+#shot::before{display:none}
+#shot .ability-pick{width:100%;box-sizing:border-box;cursor:default;min-height:0;padding:40px 24px 24px;gap:14px;transform:none}
+#shot .ability-pick-tag{font-size:14px;padding:5px 16px}
+#shot .ability-pick-icon{width:124px;height:124px}
+#shot .ability-pick-icon svg,#shot .ability-pick-icon .ab-icon{width:92px;height:92px}
+#shot .ability-pick-name{font-size:27px}
+#shot .ability-pick-rules{font-size:18px;gap:9px;padding-top:14px;line-height:1.35}
+#shot .ability-pick-rules li::before{font-size:13px}
+.full{width:100%;font-size:16px;line-height:1.45;color:#a9bcb1;border-top:1px solid color-mix(in srgb,var(--ab) 25%,transparent);padding-top:13px}
+.balls{margin-top:14px;border:1px solid color-mix(in srgb,var(--ab) 45%,#222);border-radius:14px;background:#0a0f0d;padding:16px 20px 18px;font-size:16px;line-height:1.4;color:#e4efe6}
+.balls h3{margin:0 0 10px;font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:var(--ab);display:flex;align-items:center;gap:9px}
+.balls h3 i{width:15px;height:15px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--ab) 45%,color-mix(in srgb,var(--ab) 45%,#000))}
+.big{font-size:21px;font-weight:700}
+.src{margin-top:12px}.src b{color:#fff}.src small{color:#9bb0a2;font-size:14px}
+.steps{display:flex;flex-wrap:wrap;gap:7px;margin-top:7px}
+.steps span{flex:1 0 60px;max-width:84px;text-align:center;border:1px solid #2a3a30;border-radius:8px;overflow:hidden;font-size:15px}
+.steps em{display:block;font-style:normal;background:#16201b;color:#b9cbc0;padding:3px 2px}
+.steps strong{display:block;font-size:20px;color:var(--ab);padding:3px 2px}
+.op{color:#9bb0a2;margin-top:12px;font-size:15px}
+.need{margin-top:14px;padding-top:12px;border-top:1px solid #22302a}.need b{color:#9bb0a2;font-size:14px;letter-spacing:.08em;text-transform:uppercase}
+.need ul{margin:5px 0 0;padding-left:20px}
+</style><div id="shot" class="modal-layer"></div>
+<script type="module">
+import { allSpecs, check } from "/ability-cards/spec.mjs";
+import { abilityIcon } from "/js/ui/abilityicons.js";
+import { abilityColor } from "/js/ui/attrcolors.js";
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ORDER = ["Dice", "Offense", "Defense", "Speed", "Stamina", "Milestones", "Other", "Class", "Ghost Eyes", "Races"];
+const place = (s) => ORDER.indexOf(s.folder.split(" - ")[0]);
+const specs = allSpecs().sort((a, b) => place(a) - place(b) || a.folder.localeCompare(b.folder)); // the PDF's order
+const n = (b) => `${b} ball${b === 1 ? "" : "s"}`;
+function stepsHTML(s, plus) {
+  const list = s.fn ? s.show.map((v) => [v, s.fn(v)]) : Object.entries(s.table);
+  const runs = list.map(([v, b], i) => {
+    const next = list[i + 1]; const last = i === list.length - 1;
+    const span = s.fn ? (last && s.openEnd ? `${v}+` : `${v}`) : last ? `${v}+` : Number(next[0]) - 1 > Number(v) ? `${v}–${Number(next[0]) - 1}` : `${v}`;
+    return `<span><em>${span}</em><strong>${plus ? "+" : ""}${b}</strong></span>`;
+  }).join("");
+  return `<div class="src"><b>${esc(s.label)}</b> <small>${s.unit} on top, balls below</small><div class="steps">${runs}</div></div>`;
+}
+// The first step is already a need, so there is no "below it".
+const gated = (s) => s.sources.length === 1 && s.needs.some((x) => x.gate && x.gate[0] === s.sources[0].key && x.gate[1] >= Number(Object.keys(s.sources[0].table || {})[0]));
+function ballsHTML(s) {
+  if (s.none) return `<div>${esc(s.none)}</div>`;
+  let h = "";
+  if (s.fixed) h = `<div class="big">Always ${n(s.base)}</div>`;
+  else {
+    if (s.base) h += `<div class="big">${n(s.base)} + ${esc(s.sources[0].label)}</div><div class="op" style="margin-top:2px">${s.base} is the ${esc(s.baseText)}.${gated(s) ? "" : ` Below the first step it stays at ${s.base}.`}</div>`;
+    else if (s.sources.length > 1) h += `<div>Add up the balls from ${s.sources.length === 2 ? "both" : `all ${s.sources.length}`}:</div>`;
+    h += s.sources.map((x) => stepsHTML(x, s.base > 0 || s.sources.length > 1)).join("");
+    if (s.note) h += `<div class="op">${esc(s.note)}</div>`;
+    else if (!s.base && !gated(s)) h += `<div class="op">Below the first step: no balls${s.sources.length > 1 ? " from that one" : ""}.</div>`;
+  }
+  if (s.needs.length) h += `<div class="need"><b>Only in the draw with</b><ul>${s.needs.map((x) => `<li>${esc(x.text)}</li>`).join("")}</ul></div>`;
+  return h;
+}
+window.cards = specs.map((s) => ({ id: s.id, folder: s.folder, name: s.name }));
+window.check = check;
+window.show = async (i) => {
+  const s = specs[i], a = s.info, color = abilityColor(a), el = document.getElementById("shot");
+  const rules = (a.rules || []).filter(Boolean);
+  el.innerHTML = `<div style="--ab:${color}"><div class="ability-pick">
+    <span class="ability-pick-tag">${esc(a.tag || "Ability")}</span>
+    <span class="ability-pick-icon">${abilityIcon(a.kind, { color })}</span>
+    <b class="ability-pick-name">${esc(a.name)}</b>
+    ${rules.length ? `<ul class="ability-pick-rules">${rules.map((r) => `<li>${esc(r)}</li>`).join("")}</ul><div class="full">${esc(a.text)}</div>` : `<ul class="ability-pick-rules"><li>${esc(a.text)}</li></ul>`}
+    </div><div class="balls"><h3><i></i>Ball formula</h3>${ballsHTML(s)}</div></div>`;
+  const t0 = performance.now();
+  while (el.querySelector(".tinting") && performance.now() - t0 < 5000) await new Promise((r) => setTimeout(r, 15));
+  await Promise.all([...el.querySelectorAll("img")].map((im) => im.decode()));
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const b = el.getBoundingClientRect();
+  return { w: b.width, h: Math.ceil(b.height), over: el.scrollWidth > el.clientWidth, noIcon: !el.querySelector(".ability-pick-icon img, .ability-pick-icon svg"), untinted: Boolean(el.querySelector(".tinting")), def: Boolean(el.querySelector('img[data-tint-key*="_default"]')) };
+};
+window.ready = true;
+</script>
