@@ -806,6 +806,11 @@ export class LobbyHost {
 
   static forget() { sessionStorage.removeItem(HOST_KEY); }
 
+  // Does this browser still hold a game for this room (its party, or its campaign setup)?
+  static hasSaved(code) {
+    try { return Object.keys(JSON.parse(localStorage.getItem(rosterKey(code)) || "{}")).length > 0 || localStorage.getItem(setupKey(code)) != null; } catch { return false; }
+  }
+
   static saved() {
     try { return JSON.parse(sessionStorage.getItem(HOST_KEY) || "null"); } catch { return null; }
   }
@@ -853,8 +858,10 @@ export class LobbyHost {
   // to someone else, the party (and play clock) move to the new code.
   async claimRoom(wanted) {
     const { code, gmToken } = await post("/api/room", wanted ? { code: wanted } : {});
+    // Closed while the server was answering: this room is no longer the tab's, so it mustn't replace the saved one.
+    if (this.closed) throw new Error("This room was closed.");
     if (wanted && code !== wanted) {
-      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, stockKey, storyKey, inboxKey, setupKey, netKey, loreRoomKey]) {
+      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, stockKey, storyKey, inboxKey, setupKey, netKey, loreRoomKey, (c) => `vector.blackmarket.${c}`, (c) => `vector.bmroom.${c}`, (c) => `vector.ghostChapter.${c}`]) {
         const value = localStorage.getItem(key(wanted));
         if (value != null) localStorage.setItem(key(code), value);
       }
@@ -867,7 +874,7 @@ export class LobbyHost {
   // The server forgot the room (restart, or Render waking from sleep): get
   // the same code back and carry on. Retries while the server is waking up.
   async reopen(attempt = 0) {
-    if (this.unloading || this.reopening) return;
+    if (this.unloading || this.reopening || this.closed) return;
     this.reopening = true;
     this.status = "reconnecting";
     this.onChange();
@@ -877,6 +884,7 @@ export class LobbyHost {
       this.connect();
     } catch {
       this.reopening = false;
+      if (this.closed) return;
       if (attempt < 40) setTimeout(() => this.reopen(attempt + 1), Math.min(5000, 1000 + attempt * 500));
       else { this.status = "closed"; this.onChange(); }
     }
@@ -1091,10 +1099,12 @@ export class LobbyHost {
     source.onmessage = (event) => this.receive(JSON.parse(event.data));
   }
 
-  close() {
+  // keep: this tab goes on with the same room (Return to room), so the room stays remembered.
+  close({ keep = false } = {}) {
+    this.closed = true;
     this.source?.close();
     this.source = null;
-    sessionStorage.removeItem(HOST_KEY);
+    if (!keep) sessionStorage.removeItem(HOST_KEY);
     this.status = "off";
   }
 

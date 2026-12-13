@@ -6451,3 +6451,10 @@ and barrel showed until the GM's room answered, and its raised hexes stayed for 
   and "connecting to room CODE" (my wording).
 - A GM fight tab that has lost its fight goes back to the menu instead of opening Explore Features.
 - The playtest sandbox itself keeps its set pieces.
+
+## 2026-12-12 — Return to room opened a new, empty room
+Jason: "As a GM I created a room with code HENJ. I accidentally hit menu, but the return room code was wrong so i lost
+everything." Return to room closed the old room first, which forgot its code, so a new room was made. Now it keeps the
+code. A room closed while the server was still answering (Host tapped twice) can't replace the saved one either.
+- Every room's party, setup and story stay in the GM's browser. `/?reopen=CODE`, opened in that same browser, brings one
+  back (same code if it's free; otherwise everything moves to a new code). Nothing in the menu shows this link.

@@ -400,18 +400,21 @@ setInterval(() => {
 
 // --------------------------------------------------------------- GM -----
 async function hostGame({ reopenCode = null } = {}) {
-  ui.host?.close();
-  ui.host = new LobbyHost({ onChange: () => { if (ui.screen === "gm") render(); } });
+  // Return to room: keep the room this tab remembers (closing it forgot the code, so a new empty room opened).
+  ui.host?.close({ keep: true });
+  const mine = ui.host = new LobbyHost({ onChange: () => { if (ui.screen === "gm" && ui.host === mine) render(); } });
   ui.host.onMilestone = () => takeSnapshot(ui.host, "milestone").then(() => { gmState(ui).snaps = null; });
   ui.host.onItemUse = showItemUse;
   // No answer from the server: keep quietly trying for about 30 seconds (it may be waking up or restarting)
   const started = Date.now();
   for (;;) {
     try {
-      await ui.host.open({ reopenCode });
+      await mine.open({ reopenCode });
+      if (ui.host !== mine) return; // Host was tapped again meanwhile
       go("gm");
       return;
     } catch (error) {
+      if (ui.host !== mine) return;
       if (error.offline && Date.now() - started < 30000) { go("title", "Connecting to the server…"); await new Promise((r) => setTimeout(r, 3000)); continue; }
       go("title", error.offline ? error.message : `Couldn't create a room: ${error.message}`);
       return;
@@ -1221,6 +1224,13 @@ const joinParam = (params.get("join") || "").toUpperCase();
 // The GM Menu inside a running fight (duel.html shows this page on top).
 const EMBEDDED = params.has("embedded") && window.parent !== window;
 if (EMBEDDED) startEmbedded();
+// ?reopen=CODE: the GM's own browser opens a room it still has saved.
+else if (params.get("reopen")) {
+  const code = params.get("reopen").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+  history.replaceState(null, "", "./");
+  if (LobbyHost.hasSaved(code)) { LobbyHost.forget(); hostGame({ reopenCode: code }); }
+  else go("title", `Room ${code} isn't saved in this browser. Open this link in the browser that hosted it.`);
+}
 else if (params.get("newbie")) startNewbiePlayer(params.get("newbie"), params.get("code"));
 else if (joinParam) {
   // Rejoin straight away only if this tab joined before (a reload); a new
