@@ -146,7 +146,7 @@ export function allCards() {
     }
     out.push(c);
   }
-  const ORDER = [...WEAPON_TYPES.map(plural), "Attachments", "Ammo", "Wearables", "Mechs", "Medical", "Black Market/Weapons", "Black Market/Ammo", "Black Market/Wearables", "Black Market/Stims", "Black Market/Cybernetics", "Black Market/Gear", "Everyday"];
+  const ORDER = [...WEAPON_TYPES.map(plural), "Black Market/Weapons", "Attachments", "Ammo", "Wearables", "Mechs", "Medical", "Black Market/Ammo", "Black Market/Wearables", "Black Market/Stims", "Black Market/Cybernetics", "Black Market/Gear", "Everyday"];
   const at = (f) => { const n = ORDER.findIndex((o) => f === o || f.startsWith(`${o}/`)); if (n < 0) throw new Error(`No place for ${f}`); return n; };
   const slots = Object.values(SLOT_NAMES);
   // By kind, then (wearables) body part or (everyday) aisle, then cheapest first.

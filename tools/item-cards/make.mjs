@@ -1,5 +1,6 @@
-// Saves a picture of every weapon and item for sale, with its stats and cost, to "../Item Cards" (and one PDF of them all).
-// Run from the app folder: node tools/item-cards/make.mjs [--check] [--only=text]
+// Saves a picture of every weapon and item for sale, with its stats and cost, to "../Item Cards" (and two PDFs: the weapons, and everything else;
+// one file of all of them is too big to send to a phone).
+// Run from the app folder: node tools/item-cards/make.mjs [--check] [--only=text] [--pdf]  (--pdf: just the PDFs, from the pictures already there)
 import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import os from "node:os";
 import { spawn } from "node:child_process"; import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url)); const app = path.resolve(here, "../.."); const out = path.resolve(app, "../Item Cards");
@@ -32,22 +33,27 @@ try {
   const c = await run("check()"); console.log("check", JSON.stringify(c)); if (c.wrong.length) throw new Error("A card doesn't match the game");
   if (!process.argv.includes("--check")) {
     const cards = await run("cards"); const files = []; const used = new Set();
+    const pdfOnly = process.argv.includes("--pdf");
     for (let i = 0; i < cards.length; i += 1) {
       const k = cards[i]; if (only && !`${k.folder}/${k.name}`.includes(only)) continue;
+      const rel = `${k.folder}/${k.name.replace(/[\\/:*?"<>|]/g, "")}.png`; if (used.has(rel)) throw new Error(`Two cards named ${rel}`); used.add(rel);
+      if (pdfOnly) { files.push([rel, fs.readFileSync(path.join(out, rel)).readUInt32BE(20) / 2]); continue; } // a PNG's height; pictures are 2x
       const b = await run(`show(${i})`); if (b.over || b.noArt || b.untinted) console.log("look at", k.name, JSON.stringify(b));
       const shot = await S("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width: b.w, height: b.h, scale: 1 } });
-      const rel = `${k.folder}/${k.name.replace(/[\\/:*?"<>|]/g, "")}.png`; if (used.has(rel)) throw new Error(`Two cards named ${rel}`); used.add(rel);
       fs.mkdirSync(path.join(out, k.folder), { recursive: true }); fs.writeFileSync(path.join(out, rel), Buffer.from(shot.data, "base64")); files.push([rel, b.h]);
     }
     console.log("pictures", files.length);
     if (!only) {
-      // Each page is as tall as its own card.
-      const hs = [...new Set(files.map((f) => f[1]))];
-      fs.writeFileSync(path.join(out, "_all.html"), `<!doctype html><meta charset=utf-8><style>${hs.map((h) => `@page p${h}{size:520px ${h}px;margin:0}.p${h}{page:p${h};height:${h}px}`).join("")}html,body{margin:0;background:#050807}div{width:520px;overflow:hidden;background:#050807;-webkit-print-color-adjust:exact}img{width:520px;display:block}</style>${files.map(([f, h]) => `<div class="p${h}"><img src="/out/${f.split("/").map(encodeURIComponent).join("/")}"></div>`).join("")}`);
-      await S("Page.navigate", { url: `${base}/out/_all.html` }); await until(`document.images.length===${files.length}&&[...document.images].every(i=>i.complete&&i.naturalWidth)`);
-      const pdf = await S("Page.printToPDF", { printBackground: true, preferCSSPageSize: true });
-      fs.writeFileSync(path.join(out, "All Item Cards.pdf"), Buffer.from(pdf.data, "base64")); fs.rmSync(path.join(out, "_all.html"));
-      console.log("pdf MB", (pdf.data.length * 0.75 / 1e6).toFixed(1));
+      const last = files.findLastIndex(([f]) => f.startsWith("Black Market/Weapons/")) + 1; // weapons come first
+      for (const [title, list] of [["Weapon Cards", files.slice(0, last)], ["Gear and Item Cards", files.slice(last)]]) {
+        // Each page is as tall as its own card.
+        const hs = [...new Set(list.map((f) => f[1]))];
+        fs.writeFileSync(path.join(out, "_all.html"), `<!doctype html><meta charset=utf-8><style>${hs.map((h) => `@page p${h}{size:520px ${h}px;margin:0}.p${h}{page:p${h};height:${h}px}`).join("")}html,body{margin:0;background:#050807}div{width:520px;overflow:hidden;background:#050807;-webkit-print-color-adjust:exact}img{width:520px;display:block}</style>${list.map(([f, h]) => `<div class="p${h}"><img src="/out/${f.split("/").map(encodeURIComponent).join("/")}"></div>`).join("")}`);
+        await S("Page.navigate", { url: `${base}/out/_all.html` }); await until(`document.images.length===${list.length}&&[...document.images].every(i=>i.complete&&i.naturalWidth)`);
+        const pdf = await S("Page.printToPDF", { printBackground: true, preferCSSPageSize: true });
+        fs.writeFileSync(path.join(out, `${title}.pdf`), Buffer.from(pdf.data, "base64")); fs.rmSync(path.join(out, "_all.html"));
+        console.log(title, list.length, "cards, MB", (pdf.data.length * 0.75 / 1e6).toFixed(1));
+      }
     }
   }
 } finally { try { await send("Browser.close"); } catch {} server.close(); ws.close(); }
