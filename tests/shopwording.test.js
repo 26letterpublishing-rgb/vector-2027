@@ -9,6 +9,7 @@ test("Cart Mart lists each melee weapon's real reach", () => {
     const w = WEAPONS[i.weapon];
     if (w?.kind !== "melee") continue;
     assert.equal(Object.fromEntries(i.stats).Reach, w.reach > 1 ? `up to ${w.reach} hexes away` : "adjacent hexes", w.name);
+    assert.equal(Object.fromEntries(i.stats).Hands, w.hands === 2 ? "two hands only" : undefined, w.name);
   }
 });
 test("Every minimum range says closer than, with the weapon's own number", () => {

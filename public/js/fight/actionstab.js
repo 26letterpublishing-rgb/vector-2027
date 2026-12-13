@@ -178,7 +178,7 @@ export function weaponCardsHTML(c) {
       return trimmed(c, `<div class="vital weapon-card"><div class="vital-head"><strong>${pic}Slash · ${name}</strong><span>${fmt(t.total, 2)}s · lands at ${fmt(t.preparation.seconds + t.execution.seconds, 2)}s</span></div>
         <div class="rows">${timing}
           <div>To-Hit <b>DEX ${attrNum("DEX", diceText(rollingDice(c, "DEX")))} + Melee ${c.skills?.Melee || 0} ${signed(w.toHit)}</b><small class="calc">Reach: ${reachLabel(w)}, within 1 level. Carrying it replaces Punch.</small></div>
-          <div>Damage <b>${dice} × ${attrNum("STR", fmt(strMult, 1))} STR (two hands)</b><small class="calc">One hand: ${diceLabel(w.oneHandDice || w.damageDice)}. A critical adds ×${w.critExtra} on top of the ×2.</small></div>
+          <div>Damage <b>${dice} × ${attrNum("STR", fmt(strMult, 1))} STR (two hands)</b><small class="calc">${w.hands === 2 ? "Two hands only." : `One hand: ${diceLabel(w.oneHandDice || w.damageDice)}.`}${w.critExtra ? ` A critical adds ×${w.critExtra} on top of the ×2.` : ""}</small></div>
           ${averageRowsHTML(c, w.damageDice, strMult, t.total)}
           ${special}</div></div>`);
     }

@@ -247,7 +247,7 @@ function gunStats(w) {
   if (w.kind === "melee") {
     return [
       ["To-Hit", signed(w.toHit)], ["Damage", `${diceLabel(w.damageDice)} × ${w.damageAttribute}`], ["Reach", reachLabel(w)],
-      ["One hand", w.oneHandDice ? `${diceLabel(w.oneHandDice)} damage` : "no change"], ["Two hands", "no change"], time, ...special,
+      ...(w.hands === 2 ? [["Hands", "two hands only"]] : [["One hand", w.oneHandDice ? `${diceLabel(w.oneHandDice)} damage` : "no change"], ["Two hands", "no change"]]), time, ...special,
     ];
   }
   return [

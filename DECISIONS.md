@@ -6580,3 +6580,5 @@ Items 7 to 28 of doc-updates/batch-2026-12-13-ability-tweaks.txt.
 - **Tell-Tale** (later the same day): needs Intuition 1, not 3 (Jason). *Its balls start there too: Intuition 1: +1 · 2: +2 · 3: +4 · 4: +8 · 5+: +16, over the Class +4.
 - **Shop wording** (later the same day; Jason: "fix both to match how the game plays"): Cart Mart and the sheet list a melee weapon's real reach (Spear, Electro-Staff and
   Masterwork Nodachi 2 hexes, Bullwhip 3), and the 10 sniper rifles with a minimum range say "closer than N hexes", not "within". No rules changed.
+- **Melee text on the sheet** (later the same day; Jason: "remove to match how they work"): the extra-critical sentence shows only on weapons that have one (Katana, Machete).
+  *Two-handed melee weapons say "two hands only" on the sheet and in Cart Mart, instead of listing one-handed damage.
