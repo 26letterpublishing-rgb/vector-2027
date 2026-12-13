@@ -286,7 +286,12 @@ test("Kamikaze Drone: once per fight, a hex up to 10 away, 6d10 × INT, half 1 h
   while (!air(combat)) { combat.hold("jane"); combat.advance(0.05); untilDecides(combat, "jane"); }
   assert.equal(combat.choose("jane", { id: "ds-kamikaze", targetHex: { col: 13, row: 2 } }).ok, false, "12 away: too far");
   assert.equal(combat.choose("jane", { id: "ds-kamikaze", targetHex: { col: 6, row: 2 } }).ok, true);
+  runUntil(combat, () => combat.state.strikes.length);
+  assert.ok(Math.abs(combat.state.strikes[0].at - combat.state.time - 5) < 0.06, "5 seconds away");
+  assert.equal(combat.state.drones.jane.flock.filter((d) => d.status === "diving").length, 1);
+  const sent = combat.state.time;
   runUntil(combat, () => combat.state.pending?.type === "resolution");
+  assert.ok(Math.abs(combat.state.time - sent - 5) < 0.1);
   const p = combat.state.pending;
   assert.ok(p.blast);
   assert.deepEqual(p.blast.victims.map((v) => [v.id, v.share]), [["op", 1]]);

@@ -2,7 +2,7 @@
 // spec: { id, folder, name, needs: [{ text, ok(c) }], base, baseText, sources: [{ label, value(c), table, rows }], fixed, notes }
 // ballsOf(spec, c) works out the balls from what the card says; check.mjs compares it with the real lottery.
 import { ATTRIBUTES, ATTRIBUTE_NAMES, GUN_RULES } from "/js/engine/config.js";
-import { UNIVERSAL, SKILL_ABILITIES, GUARD_BALLS, WELL_ROUNDED, ratingTotal, abilityInfo, abilitySection, ownsAbility, ownedFromPool } from "/js/engine/abilities.js";
+import { UNIVERSAL, SKILL_ABILITIES, GUARD_BALLS, VECTOR_AFTER, WELL_ROUNDED, ratingTotal, abilityInfo, abilitySection, ownsAbility, ownedFromPool } from "/js/engine/abilities.js";
 import { REAL_CLASS_ABILITIES, GHOST_EYES, CLASS_BONUS, GHOST_HIGH_BALLS } from "/js/engine/classabilities.js";
 import { CYBERNETICS, cyberCount, characterMilestones } from "/js/engine/cybernetics.js";
 import { RACE_ABILITY } from "/js/engine/creation.js";
@@ -15,8 +15,10 @@ const WILL = { text: "Willpower unlocked", ok: (c) => Boolean(c.attributes.WIL?.
 // The `needs` written as code in abilities.js, in words.
 const NEEDS = {
   shrapnel: [ownNeed("explode:DEX")], shatterpoint: [ownNeed("fusion:DEX")],
-  brutal: [{ text: "Own Die Fusion or Dice Explosions! for STR or PER", ok: (c) => ["fusion:STR", "explode:STR", "fusion:PER", "explode:PER"].some((id) => ownsAbility(c, id)) }],
-  energy: [WILL], "energy-2": [ownNeed("energy"), WILL], "deep-breath": [WILL],
+  "brutal-fusion": [{ text: "Own Die Fusion for STR or PER", ok: (c) => ["fusion:STR", "fusion:PER"].some((id) => ownsAbility(c, id)) }],
+  "brutal-explosions": [{ text: "Own Dice Explosions! for STR or PER", ok: (c) => ["explode:STR", "explode:PER"].some((id) => ownsAbility(c, id)) }],
+  "adrenaline-2": [ownNeed("adrenaline")],
+  energy: [WILL], "energy-2": [ownNeed("energy"), WILL], "deep-breath": [{ text: `Aim (PER unlocked, ${GUN_RULES.aimUnlockPER} or higher)`, ok: canAim }, WILL],
   counterattack: [ownNeed("guard-up")], "anticipation-2": [ownNeed("anticipation")],
   "steady-aim": [{ text: `Aim (PER unlocked, ${GUN_RULES.aimUnlockPER} or higher)`, ok: canAim }],
   ...Object.fromEntries([2, 3, 4, 5].map((i) => [`quick-aim-${i}`, [ownNeed(`quick-aim-${i - 1}`)]])),
@@ -43,6 +45,7 @@ export function allSpecs() {
     if (id === "guard-up") rest = { sources: [{ label: "Which Milestone it is", unit: "Milestone", value: (c) => characterMilestones(c) + 1, fn: (m) => Math.max(GUARD_BALLS.min, GUARD_BALLS.first - GUARD_BALLS.perMilestone * (m - 1)),
       show: [1, 2, 3, 5, 10, (GUARD_BALLS.first - GUARD_BALLS.min) / GUARD_BALLS.perMilestone + 1], openEnd: true }], note: `Starts at ${GUARD_BALLS.first} and loses ${GUARD_BALLS.perMilestone} each Milestone, never below ${GUARD_BALLS.min}.` };
     else if (id === "well-rounded") rest = { sources: [{ label: "All 8 Attribute Ratings added up", unit: "Total", value: ratingTotal, table: Object.fromEntries([...WELL_ROUNDED.balls].reverse()) }] };
+    else if (id === "vector") rest = { sources: [{ label: "Milestones behind you", unit: "Milestones", value: characterMilestones, table: { [VECTOR_AFTER]: 1 } }] };
     else if (s.ballsFor) rest = { base: s.ballsFor({}), fixed: true };
     else if (s.sources) rest = { sources: s.sources.map((x) => source(x)) };
     else rest = { sources: [source(s)] };
@@ -54,7 +57,7 @@ export function allSpecs() {
       ...(e.ownClass ? [{ text: `Own ${e.ownClass} other ${cls} Abilities`, ok: (c) => ownedFromPool(c, "class") >= e.ownClass }] : []),
       ...(e.cyber ? [{ text: `${e.cyber.map((x) => CYBERNETICS[x].name).join(" or ")} installed`, ok: (c) => e.cyber.some((x) => cyberCount(c, x) > 0) }] : [])];
     const folder = `Class - ${cls}`;
-    if (e.from) add(e.id, folder, { needs, base: e.noBonus ? 0 : CLASS_BONUS, baseText: "Class bonus", sources: [source(e.from, doubling(e.from.start))] });
+    if (e.from) add(e.id, folder, { needs, base: e.noBonus ? 0 : CLASS_BONUS, baseText: "Class bonus", sources: [].concat(e.from).map((f) => source(f, doubling(f.start))) });
     else if (e.balls) add(e.id, folder, { needs, base: e.balls, fixed: true });
     else throw new Error(`No ball rule for ${e.id}`);
   }

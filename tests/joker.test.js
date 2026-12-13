@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { computeDamage, damageMultipliers, makeDuelFighter } from "../public/js/engine/rules.js";
 import { lottery } from "../public/js/engine/abilities.js";
+import { dicePoolForRating } from "../public/js/engine/dice.js";
 
 test("Joker doubles the biggest multiplier", () => {
   const base = { raw: 10, strRating: 6, critical: true, targetPhase: null }; // STR ×4, critical ×2
@@ -33,12 +34,16 @@ test("Joker with Amp: the doubled multiplier is Amped, the doubling isn't", () =
   assert.equal(damageMultipliers(joker, null).at(-1).amped, undefined);
 });
 
-test("Joker's balls: 1 at Gambling 7, 1 at Null 12, 2 with both", () => {
+test("Joker's balls: Gambling 6: 1, 7: 2; Null 12: 1, 14: 2; they add up", () => {
   const c = makeDuelFighter({ id: "j", name: "J", team: "pc", rating: 3 });
   const balls = () => lottery(c).find((e) => e.id === "joker")?.balls || 0;
   assert.equal(balls(), 0);
-  c.skills = { ...(c.skills || {}), Gambling: 7 };
+  c.skills = { ...(c.skills || {}), Gambling: 6 };
   assert.equal(balls(), 1);
-  c.attributes.NUL = { dice: [10, 10, 10], visible: true }; // Rating 12
+  c.skills.Gambling = 7;
   assert.equal(balls(), 2);
+  c.attributes.NUL = { dice: [10, 10, 10], visible: true }; // Rating 12
+  assert.equal(balls(), 3);
+  c.attributes.NUL.dice = dicePoolForRating(14);
+  assert.equal(balls(), 4);
 });

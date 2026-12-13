@@ -10,7 +10,7 @@ import { dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
 import { CYBERNETICS, revealNull, giveGhostwalkerEyes } from "./cybernetics.js";
 import { cleanBackstory } from "./backstory.js";
-import { raceName, cleanBirthday, darkTint, upgradeClassName, upgradeSkills, upgradeSkillName } from "./creation.js";
+import { raceName, splitBrutal, cleanBirthday, darkTint, upgradeClassName, upgradeSkills, upgradeSkillName } from "./creation.js";
 import { ARMOR_SLOTS } from "./armor.js";
 import { abilityInfo } from "./abilities.js";
 import { CARRY_SLOTS, carryFits, RENAMED_ITEMS, fixMovedSlots } from "./shop.js";
@@ -188,7 +188,7 @@ export function cleanCharacter(raw) {
   }
   if (items.some((it) => it.slot === "mech" && it.uid === raw.worn?.mech)) worn.mech = raw.worn.mech; // the Mech they pilot
   if (Object.keys(worn).length) c.worn = worn;
-  const abilities = (Array.isArray(raw.abilities) ? raw.abilities : []).slice(0, 100)
+  const abilities = splitBrutal({ abilities: Array.isArray(raw.abilities) ? raw.abilities : [] }).abilities.slice(0, 100)
     .map((a) => {
       const info = abilityInfo(a?.id);
       // Known Abilities keep their id (that's what gives them their effect).

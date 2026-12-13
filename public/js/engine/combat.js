@@ -20,7 +20,7 @@ import {
   drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming, makeDuelFighter, rollingDice, mechTiming, damageAmp,
 } from "./rules.js";
 import { parseArmor } from "./armor.js";
-import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, luckSnowball, clampShowstopper, earlyDecisionPhases, clampStrike, strikeEffects, isPlainStrike } from "./abilities.js";
+import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, brutalOf, brutalName, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, luckSnowball, clampShowstopper, earlyDecisionPhases, clampStrike, strikeEffects, isPlainStrike } from "./abilities.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { armAmp, cyberCount, targetingEye, CYBER_RULES } from "./cybernetics.js";
 import { NINJA_RULES, BLADED, hasHiddenHolsters, hasHeatVision, hasBladeDeflect, isBullet, mendSkin, coreSigned } from "./ninja.js";
@@ -41,6 +41,7 @@ import * as BM from "./bmweapons.js";
 import * as SH from "./huntercombat.js"; // Signal Hunter fight Abilities (engine/huntercombat.js)
 import * as MO from "./mapobjects.js"; // map objects: cars, barrels, furniture, cameras, crates (engine/mapobjects.js)
 import * as AF from "./aftermarket.js"; // Black Courier: Aftermarket weapon buffs
+import * as ST from "./strikes.js"; // Special Delivery and the Kamikaze Drone: 5 s on their way to a marked hex
 import * as CT from "./chaostricks.js"; // Chaos Engineer: Double or Nothing, Critical Mass
 import * as FT from "./fighttricks.js"; // Return to Sender, Unobserved, Static Touch, Signal Jam, Wireless Takeover
 import * as CS from "./calledshot.js"; // Called Shot (Melee 3 / Firearms 3)
@@ -750,7 +751,7 @@ export class Combat {
       if (!f || unit.defeated || f.nextAt > t) continue;
       const results = Array.from({ length: f.intensity }, () => 1 + Math.floor(this.rng() * FIRE_RULES.die));
       // Critical Mass: the Chaos Engineer can't take damage in the window; Double or Nothing and its Amp reach fire too.
-      const amount = CT.inCriticalMass(unit) ? 0 : CT.chaosFire(this, results.reduce((a, b) => a + b, 0));
+      const amount = CT.inCriticalMass(unit) ? 0 : CT.chaosFire(this, results.reduce((a, b) => a + b, 0), this.unit(f.sourceId));
       const T = unit.character;
       const before = { ...T.hp };
       const armorBefore = armorTrack(wornArmor(T)).map((pt) => ({ ...pt }));
@@ -983,6 +984,7 @@ export class Combat {
     s.queue = [];
     s.resolutions = [];
     s.rockets = [];
+    s.strikes = []; // engine/strikes.js
     s.burning = [];
     s.smoke = [];
     s.loose = [];
@@ -1011,11 +1013,6 @@ export class Combat {
         const before = c.exertion.current;
         c.exertion.current = Math.min(c.exertion.max, before + ADRENALINE_EXERTION);
         this.log(`${c.name}: Adrenaline! +${c.exertion.current - before} Exertion (${c.exertion.current}/${c.exertion.max}).`, { kind: "action", unitId: unit.id });
-      }
-      // Deep Breath (mini Ability): +1 Exertion at the start, up to the maximum.
-      if (ownsAbility(c, "deep-breath") && c.exertion.current < c.exertion.max) {
-        c.exertion.current = Math.min(c.exertion.max, c.exertion.current + MINI_RULES.deepBreath);
-        this.log(`${c.name}: Deep Breath, +1 Exertion (${c.exertion.current}/${c.exertion.max}).`, { kind: "action", unitId: unit.id });
       }
       // Guns already owned start the fight holstered (free hips only).
       autoHolster(c);
@@ -1193,6 +1190,7 @@ export class Combat {
     s.queue = [];
     s.resolutions = [];
     s.rockets = [];
+    s.strikes = []; // engine/strikes.js
     s.burning = [];
     s.smoke = [];
     s.loose = [];
@@ -1271,13 +1269,14 @@ export class Combat {
       const due = this.dueUnits(skipId);
       if (skipId && this.state.pending?.expired) this.interruptExpired();
       this.takeDueRockets(); // rockets that land now explode first
+      ST.takeDueStrikes(this); // Special Delivery, Kamikaze Drone
       this.processBatch(due);
       if (this.state.pending || this.deathWaiting()) break;
     }
   }
 
   nextEventDelay(skipId) {
-    let best = Math.min(this.nextRocketDelay(), this.nextMechDelay(), this.nextFireDelay(), this.nextDroneDelay() /* Drone Shepherd */, this.nextDeathDelay() /* death saves */, Courier.courierNextDelay(this) /* Hot Delivery */, BM.bmNextDelay(this), this.state.freeze ? Math.max(0, this.state.freeze.until - this.state.time) : Infinity);
+    let best = Math.min(this.nextRocketDelay(), ST.nextStrikeDelay(this), this.nextMechDelay(), this.nextFireDelay(), this.nextDroneDelay() /* Drone Shepherd */, this.nextDeathDelay() /* death saves */, Courier.courierNextDelay(this) /* Hot Delivery */, BM.bmNextDelay(this), this.state.freeze ? Math.max(0, this.state.freeze.until - this.state.time) : Infinity);
     for (const unit of this.activeUnits(skipId)) {
       const frozen = this.staggerLeft(unit); // a Staggered stopwatch waits first
       if (unit.phase === "decision") {
@@ -1317,7 +1316,7 @@ export class Combat {
     return this.phaseDodgeFor(this.unit(p?.targetId), p?.targetPhase);
   }
   // A unit's phase modifier on defense. Mini Abilities: Committed (no −2 in
-  // Execution), Coiled (+1 in Preparation).
+  // Execution), Coiled (+2 in Preparation).
   phaseDodgeFor(unit, phase) {
     if (this.guarding(unit, "execution") && phase === "execution") return 0;
     const base = CONFIG.dodgeModifierByPhase[phase] ?? 0;
@@ -1450,7 +1449,7 @@ export class Combat {
       this.interrupt(unit);
     }
     this.endGuard(unit, "knocked down");
-    this.log(`${unit.character.name} is knocked prone! (−${-TACKLE_RULES.proneMeleeDefense} Defense vs Melee; Stand Up before moving)`, { kind: "warn", unitId: unit.id });
+    this.log(`${unit.character.name} is knocked prone! (${ownsAbility(unit.character, "low-guard") ? "" : `−${-TACKLE_RULES.proneMeleeDefense} Defense vs Melee; `}Stand Up before moving)`, { kind: "warn", unitId: unit.id });
     this.emit({ type: "prone", unitId: unit.id, prone: true });
   }
 
@@ -1550,6 +1549,7 @@ export class Combat {
         unit.atb = CONFIG.atbThreshold;
         this.state.queue.push(unit.id);
         this.log(`${unit.character.name}: Decision 100%.`, { kind: "ready", unitId: unit.id });
+        this.turnExertion(unit);
         if (hasBladeDeflect(unit.character)) unit.deflect = Math.min(NINJA_RULES.deflectMax, (unit.deflect ?? NINJA_RULES.deflectMax) + 1);
       } else if (unit.phase === "preparation") {
         // Fire Gun / Fire Rocket / Katana with Draw: in hand once Preparation ends.
@@ -1634,9 +1634,28 @@ export class Combat {
         const early = Math.min(CONFIG.atbThreshold, unit.preFill || 0);
         if (early > 0) this.log(`${unit.character.name}: Anticipation! Decision already at ${Math.round((early / CONFIG.atbThreshold) * 100)}%.`, { kind: "ready", unitId: unit.id });
         this.toDecision(unit, early);
+        if (unit.ready) this.turnExertion(unit); // the meter filled during their last action
       }
     }
     this.startNextPending();
+  }
+
+  // Adrenaline II (Jason, 2026-12-13): 1 Exertion back at the start of each turn: *every time the Decision meter fills,
+  // not the extra go after a Move. Never past the maximum.
+  turnExertion(unit) {
+    const e = unit.character.exertion;
+    if (!ownsAbility(unit.character, "adrenaline-2") || !(e?.current < e?.max)) return;
+    e.current += 1;
+    this.log(`${unit.character.name}: Adrenaline II, +1 Exertion (${e.current}/${e.max}).`, { kind: "action", unitId: unit.id });
+  }
+  // Deep Breath (Jason, 2026-12-13): 1 Exertion adds one Aim that takes no time. Only where an Aim is allowed at all;
+  // held: Aims already kept from the last shot. *Four Aims at most, this one included.
+  breathFor(unit, wanted, held = 0) {
+    return Boolean(wanted) && ownsAbility(unit.character, "deep-breath") && (unit.character.exertion?.current || 0) >= 1 && held < GUN_RULES.maxAims;
+  }
+  spendBreath(unit) {
+    unit.character.exertion.current -= 1;
+    this.log(`${unit.character.name}: Deep Breath, 1 Exertion for an Aim that takes no time.`, { kind: "action", unitId: unit.id });
   }
 
   enterPhase(unit, phase) {
@@ -2008,7 +2027,10 @@ export class Combat {
     const both = Boolean(choice.both) && Boolean(g.weapon.both) && g.mag >= (g.weapon.both?.count || 2) && (g.weapon.both.maxDistance == null || distance <= g.weapon.both.maxDistance);
     // Held Aim: Aims from the last shot at this target, if you haven't moved.
     const held = g.weapon.heldAim && unit.heldAim && unit.heldAim.uid === g.uid && unit.heldAim.targetId === target.id && sameHex(unit.heldAim.hex, this.hexOf(unit)) ? unit.heldAim.aims : 0;
-    const aims = canAim(unit.character) && !close && !auto && !fan && !suppress && !g.weapon.noAim ? Math.min(GUN_RULES.maxAims - held, GUN_RULES.maxAims, Math.max(0, Math.floor(Number(choice.aims) || 0))) : 0;
+    const canAimNow = canAim(unit.character) && !close && !auto && !fan && !suppress && !g.weapon.noAim;
+    const breath = canAimNow && this.breathFor(unit, choice.breath, held); // Deep Breath: one Aim with no time
+    const timedAims = canAimNow ? Math.min(GUN_RULES.maxAims - held - (breath ? 1 : 0), Math.max(0, Math.floor(Number(choice.aims) || 0))) : 0;
+    const aims = timedAims + (breath ? 1 : 0);
     const draw = !g.drawn;
     // High Noon (Big Iron): drawing and firing at once costs no draw time, +2 To-Hit.
     const noon = draw && Boolean(g.weapon.highNoon);
@@ -2020,7 +2042,7 @@ export class Combat {
     // Spin-Up (Lawnmower): spun up from the last shot, Preparation is short.
     const spun = g.weapon.spinUp && unit.spunUid === g.uid;
     const used = suppress ? g.weapon.suppress.rounds : fan ? g.mag : auto ? g.weapon.auto.rounds : burst ? g.weapon.burst.rounds : both ? g.weapon.both.count || 2 : g.weapon.roundsPerShot || 1;
-    let timing = gunTiming(unit.character, spun ? { ...g.weapon, phases: { ...g.weapon.phases, preparation: { ...g.weapon.phases.preparation, base: g.weapon.spinUp } } } : g.weapon, { aims, draw: draw && !noon, reload, burst, auto: auto || Boolean(suppress), fan, reloadRounds: this.reloadRounds(unit, g, used) });
+    let timing = gunTiming(unit.character, spun ? { ...g.weapon, phases: { ...g.weapon.phases, preparation: { ...g.weapon.phases.preparation, base: g.weapon.spinUp } } } : g.weapon, { aims: timedAims, draw: draw && !noon, reload, burst, auto: auto || Boolean(suppress), fan, reloadRounds: this.reloadRounds(unit, g, used) });
     if (spun) timing.preparation.causes.push("spun up");
     // Overheats (Whisper SMG): two Full Autos in a row add Recovery.
     if (auto && g.weapon.overheat && unit.lastAutoUid === g.uid) {
@@ -2037,7 +2059,7 @@ export class Combat {
     if (cs.error) return { ok: false, error: cs.error };
     const called = cs.slot;
     if (called) timing = CS.calledTiming(timing);
-    return { ok: true, called, bank, grape: Boolean(choice.grape) && Boolean(g.weapon.grape) && g.item.grape !== false, gun: g, target, aims, heldAims: held, draw, twoHanded, reload, burst, auto, both, fan, noon, split, suppress, group, timing, profile, close, ...bm };
+    return { ok: true, called, bank, grape: Boolean(choice.grape) && Boolean(g.weapon.grape) && g.item.grape !== false, gun: g, target, aims, breath, canAimNow, heldAims: held, draw, twoHanded, reload, burst, auto, both, fan, noon, split, suppress, group, timing, profile, close, ...bm };
   }
 
   // Katana (melee weapon): { gunUid, targetId, twoHanded }. Two hands need
@@ -2092,13 +2114,15 @@ export class Combat {
     if (onHex && ownsAbility(onHex.character, "ce:unpredictable")) return { ok: false, error: `Lock-On can't lock on to ${onHex.character.name}.` };
     const lock = onHex;
     if (g.weapon.lockOn && !lock && !jammed) return { ok: false, error: "Lock-On: pick a hex with a person on it." };
-    const aims = canAim(unit.character) ? Math.min(GUN_RULES.maxAims, Math.max(0, Math.floor(Number(choice.aims) || 0))) : 0;
+    const breath = canAim(unit.character) && this.breathFor(unit, choice.breath); // Deep Breath: one Aim with no time
+    const timedAims = canAim(unit.character) ? Math.min(GUN_RULES.maxAims - (breath ? 1 : 0), Math.max(0, Math.floor(Number(choice.aims) || 0))) : 0;
+    const aims = timedAims + (breath ? 1 : 0);
     const draw = !g.drawn;
     const reload = Boolean(choice.reload) && (ammoItem(unit.character, g.weapon.ammo)?.amount || 0) > 0;
-    const timing = gunTiming(unit.character, g.weapon, { aims, draw, reload });
+    const timing = gunTiming(unit.character, g.weapon, { aims: timedAims, draw, reload });
     const high = Math.max(0, heightOf(this.board, this.hexOf(unit)) - heightOf(this.board, hex));
     const profile = { ...this.gunProfile(unit.character, g.weapon, { aims, distance, high }), rocket: true, targetNumber: ROCKET_RULES.targetNumber, ...(lock ? { lockOn: g.weapon.lockOn } : {}) };
-    return { ok: true, gun: g, targetHex: { col: hex.col, row: hex.row }, lockId: lock?.id || null, aims, draw, reload, timing, profile, inBlast: this.blastVictims(hex, g.weapon).map((v) => ({ id: v.unit.id, share: v.share })) };
+    return { ok: true, gun: g, targetHex: { col: hex.col, row: hex.row }, lockId: lock?.id || null, aims, breath, draw, reload, timing, profile, inBlast: this.blastVictims(hex, g.weapon).map((v) => ({ id: v.unit.id, share: v.share })) };
   }
 
   // ---------- Grenades (GRENADE_RULES, GRENADES) ----------
@@ -2510,6 +2534,7 @@ export class Combat {
       const bursts = v ? { auto: !group, bursts: v.bursts, burstIndex: 0, burstTargets: order, ...(group ? { shared: true, group: true } : {}), ...(suppress ? { suppress: true } : {}), ...(split ? { targets: split } : {}) } : {};
       unit.action = { id: "fire", targetId: target.id, gunUid: g.uid, weapon: g.weapon.id, aims, heldAims, draw, twoHanded, reload, burst, both, fan, noon, bank: plan.bank, grape: plan.grape, ...bursts, ...(called ? { called } : {}), timing: phaseSeconds(timing), detail: timing };
       unit.lastAutoUid = auto ? g.uid : null;
+      if (plan.breath) this.spendBreath(unit);
       BM.bmChooseFire(this, unit, plan); // Black Market weapons: Sweep, the Erasure Beam's line
       unit.atb = 0;
       const extras = [called ? `Called Shot: ${CS.slotName(called)}` : "", group ? `${g.weapon.cone ? "Cone" : "Rail line"}: ${group.map((id) => this.unit(id).character.name).join(", ")}` : "", suppress ? `Suppressing Fire at ${suppress.ids.map((id) => this.unit(id).character.name).join(", ")}` : "", split ? `Full Auto split ${split.map((id) => this.unit(id).character.name).join(" / ")}` : "", fan ? `Fan the Hammer, ${g.mag} shots` : "", noon ? "High Noon" : "", auto ? `Full Auto, ${g.weapon.auto.bursts} bursts` : g.weapon.volley ? `Akimbo, ${g.weapon.volley.bursts} shots` : "", both ? "Both Barrels" : "", heldAims ? `Held Aim ×${heldAims}` : "", burst ? "3-Round Burst" : "", draw ? "Draw" : "", aims ? `Aim ×${aims}` : "", twoHanded ? "two-handed" : "", reload ? "Reload" : ""].filter(Boolean);
@@ -2649,6 +2674,7 @@ export class Combat {
       const { gun: g, targetHex, aims, draw, reload, timing } = plan;
       unit.facing = headingDegrees(unit.pos, hexCenter(this.board, targetHex));
       unit.action = { id: "rocket", targetHex, gunUid: g.uid, weapon: g.weapon.id, aims, draw, reload, lockId: plan.lockId || null, timing: phaseSeconds(timing), detail: timing };
+      if (plan.breath) this.spendBreath(unit);
       unit.atb = 0;
       const extras = [draw ? "Draw" : "", aims ? `Aim ×${aims}` : "", reload ? "Reload" : ""].filter(Boolean);
       this.log(`${unit.character.name} → Fire ${g.weapon.name} → hex ${targetHex.col + 1},${targetHex.row + 1}${extras.length ? ` (${extras.join(", ")})` : ""}`, {
@@ -2867,6 +2893,13 @@ export class Combat {
     }
     unit.recoilPrep = 0;
     unit.recoilDodge = 0;
+    // Change of Plans (Jason, 2026-12-13): the action you switch to has 0 seconds of Preparation, *whatever is in it.
+    if (unit.planSwitch && startPhase === "preparation" && unit.action?.timing) {
+      unit.action.timing.preparation = 0;
+      if (unit.action.detail?.preparation) unit.action.detail = { ...unit.action.detail, total: Math.max(0, (unit.action.detail.total || 0) - unit.action.detail.preparation.seconds), preparation: { ...unit.action.detail.preparation, seconds: 0, causes: ["Change of Plans"] } };
+      this.log(`${unit.character.name}: Change of Plans, no Preparation.`, { kind: "action", unitId });
+    }
+    unit.planSwitch = false;
     unit.ready = false;
     s.queue = s.queue.filter((id) => id !== unitId);
     s.pending = null;
@@ -3041,7 +3074,8 @@ export class Combat {
   }
 
   // ---------- attack resolution ----------
-  beginResolution({ attackerId, targetId, batchId, blast }) {
+  beginResolution({ attackerId, targetId, batchId, blast, strike }) {
+    if (strike) return ST.landStrike(this, strike, batchId); // Special Delivery, Kamikaze Drone (engine/strikes.js)
     // A rocket in flight reaching its hex: the explosion (no Dodge).
     if (blast) return this.beginBlast(blast, batchId);
     const attacker = this.unit(attackerId);
@@ -3334,7 +3368,7 @@ export class Combat {
       // A punch rolls STR dice; a gun rolls its own damage dice (coloured by its
       // Attribute). Damage dice Abilities set the dice when the roll is confirmed.
       const sides = [...(p.damageDice || pf.damageDice)];
-      const brutal = ownsAbility(attacker.character, "brutal");
+      const brutal = brutalOf(attacker.character);
       return {
         roller: attacker.id, purpose: "Damage", attribute: pf.damageAttr, exertion: 0, sides, damage: true, weapon: pf.kind === "gun" ? pf.weapon : null,
         brutal, owners: sides.map(() => "DMG"),
@@ -3438,7 +3472,7 @@ export class Combat {
     return addThrow(run, who, results);
   }
 
-  // Brutal Dice: this damage roll is built throw by throw (explosions and fusions).
+  // Brutal Fusion / Brutal Explosions: this damage roll is built throw by throw.
   // Physical dice: the player works everything out, Dice Explosions! and Die
   // Fusion included, and types one number (Jason, 2026-11-30). The game never
   // needs each die; it only asks for a count a rule actually uses
@@ -3496,7 +3530,7 @@ export class Combat {
     };
     if (p.step === "damage-roll") {
       rules.push("Add up every die.");
-      if (this.brutalRoll(p)) rules.push("Brutal Dice: your damage dice explode and fuse, and a fused pair counts double (5+5 → 20).");
+      if (this.brutalRoll(p)) for (const id of ["brutal-fusion", "brutal-explosions"]) if (ownsAbility(who, id)) rules.push(`${abilityInfo(id).name}: ${abilityInfo(id).text}`);
       const core = this.rollPenalty(A, p.attack);
       rules.push("The game applies the damage multipliers after you enter your total.");
       if (core) rules.push(core > 0 ? `Then it takes your Core penalty (−${core}) off the final damage.` : `Hurt Me More adds +${-core} to your total before the multipliers.`);
@@ -3572,7 +3606,7 @@ export class Combat {
   }
 
   brutalRoll(p = this.state.pending) {
-    return p?.step === "damage-roll" && ownsAbility(this.unit(p.attackerId)?.character, "brutal");
+    return p?.step === "damage-roll" && Boolean(brutalOf(this.unit(p.attackerId)?.character));
   }
 
   // The damage dice for this hit, once the attacker confirms the roll:
@@ -3910,7 +3944,7 @@ export class Combat {
     const verb = pf.rocket ? "Rocket" : pf.kind === "gun" ? "Shot" : pf.kind === "melee" ? "Slash" : pf.kind === "tackle" ? "Tackle" : "Punch";
     // Checks: fuse matching dice (Die Fusion); dice at their max sprout bigger
     // dice (Dice Explosions!), which are thrown before the check resolves.
-    // Brutal Dice does the same to a damage roll (a fused pair counts double).
+    // Brutal Fusion and Brutal Explosions do the same to a damage roll (a fused pair counts double).
     if (!p.typedTotal && (p.step === "attack-roll" || p.step === "defense-roll" || this.brutalRoll(p))) { // (typed: the player worked it out)
       const run = this.checkRun(results);
       p.diceRun = run;
@@ -3919,7 +3953,7 @@ export class Combat {
       const fusedNow = run.fused.slice(run.fusedLogged || 0);
       run.fusedLogged = run.fused.length;
       if (fusedNow.length) {
-        this.log(`${who.name}: ${run.damage ? "Brutal Dice! Fused" : "Die Fusion!"} ${fusedNow.map((f) => `${f.from}+${f.from} → ${f.value}${f.withPool ? " (with a die already in the pool)" : ""}`).join(", ")}`, { kind: "roll", unitId: who.id });
+        this.log(`${who.name}: ${run.damage ? "Brutal Fusion! Fused" : "Die Fusion!"} ${fusedNow.map((f) => `${f.from}+${f.from} → ${f.value}${f.withPool ? " (with a die already in the pool)" : ""}`).join(", ")}`, { kind: "roll", unitId: who.id });
         this.emit({ type: "fusion", unitId: who.id, fused: fusedNow });
       }
       if (run.pending) {
@@ -4626,7 +4660,7 @@ export class Combat {
       this.emit({ type: "damage", attackerId: A.id, targetId: T.id, amount: 0, critical, before: { ...T.hp }, after: { ...T.hp }, raw, multipliers: [], kind: pf.kind, armor: null });
       return { applied: { stabilityLost: 0, coreLost: 0, hp: T.hp }, armor: { remaining: 0, broke: [] }, reachedHp: false };
     }
-    damage = CT.withChaos(this, damage); // Double or Nothing (×2) and Critical Mass (Amp ×1.1 to ×3)
+    damage = CT.withChaos(this, damage, pf.kind === "object-blast" ? null : attacker); // Vector (the attacker's Vector Score); Double or Nothing (×2) and Critical Mass (Amp ×1.1 to ×3)
     const before = { ...T.hp };
     const armorBefore = armorTrack(wornArmor(T)).map((pt) => ({ ...pt }));
     // Laser Sword: skips every △ Shield (□ Shells still block it).
@@ -4942,7 +4976,7 @@ export class Combat {
       if (!unit.defeated && r.reachedHp && ["preparation", "execution"].includes(unit.phase) && !unit.awaitingResolution && !unit.finishedExecution) this.interrupt(unit);
     }
     // Map objects in the blast (no phase: as a fighter in Decision would take it).
-    this.blastObjects(p.blast.objects, (v) => computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attrMult: npcMultFor(A, pf), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: "decision", blast: v.share }).applied, attacker.id);
+    this.blastObjects(p.blast.objects, (v) => CT.withVector(attacker, computeDamage({ raw, core: this.rollPenalty(A, p.attack), strRating: attributeRating(A, pf.damageAttr), attrMult: npcMultFor(A, pf), attr: pf.damageAttr, critical: p.outcome.critical, targetPhase: "decision", blast: v.share })).applied, attacker.id);
     if ((p.blast.objects || []).length) this.objectsChanged();
     this.state.pending = null;
     this.emit({ type: "resolved", attackerId: attacker.id });
@@ -5255,7 +5289,7 @@ function freshCombatFields() {
   // fire: On Fire; filledOnce: their Decision meter has filled this fight
   // (Suppressed guns); heldAim: Aims kept for the next shot; recoilPrep /
   // recoilDodge: a big gun's kick on the next action.
-  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false, mechId: null, fire: null, filledOnce: false, heldAim: null, recoilPrep: 0, recoilDodge: 0, lastAutoUid: null, flashUntil: 0, tripodUid: null, luckyUsed: false, used: {}, cursed: 0, deployedUid: null, spunUid: null, sedatedUntil: 0, taggedUntil: 0, taggedTeam: null, intimidatedBy: [], shotAt: [], secondWind: false, overclockAt: null, redlineAt: null, doses: {}, fusionUsed: false, eyeShots: {}, nullArmed: false, nulling: null, unobserved: false, signalJamUntil: 0 };
+  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, planSwitch: false, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false, mechId: null, fire: null, filledOnce: false, heldAim: null, recoilPrep: 0, recoilDodge: 0, lastAutoUid: null, flashUntil: 0, tripodUid: null, luckyUsed: false, used: {}, cursed: 0, deployedUid: null, spunUid: null, sedatedUntil: 0, taggedUntil: 0, taggedTeam: null, intimidatedBy: [], shotAt: [], secondWind: false, overclockAt: null, redlineAt: null, doses: {}, fusionUsed: false, eyeShots: {}, nullArmed: false, nulling: null, unobserved: false, signalJamUntil: 0 };
 }
 
 function phaseSeconds(timing) {

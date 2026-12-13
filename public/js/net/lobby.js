@@ -13,7 +13,7 @@
 //                { type: "message", text }           a message from the GM
 import { passInsightGate } from "../engine/insight.js";
 import { raceName, applyRaceStart, shapeshift, SHAPESHIFT_RACE, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName, colorOwner } from "../engine/creation.js";
-import { useCoinFlip, coinTotal, SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility, rerollOptions, wellRoundedXp } from "../engine/abilities.js";
+import { useCoinFlip, coinTotal, coinReverence, SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility, rerollOptions, wellRoundedXp } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS, CONFIG } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, skillForRolls, corePenalty, restoreFighter, rollingDice, exertionMax } from "../engine/rules.js";
@@ -1417,6 +1417,9 @@ export class LobbyHost {
       const t = coinTotal(character, entry.dc, coin === "heads");
       Object.assign(entry, { status: "done", results: [], coin, total: t, ...checkVerdict(t, entry.dc), doneAt: Date.now() });
       entry.text = `${entry.text ? `${entry.text} ` : ""}(Coin Flip: ${coin})`;
+      // Winning the toss: +1 Reverence (Jason, 2026-12-13)
+      if (coin === "heads" && coinReverence(character)) this.send({ type: "message", text: "🪙 Heads: +1 Reverence." }, playerId);
+      this.save();
       this.afterCheck(playerId, entry, character);
       this.broadcast();
       return;

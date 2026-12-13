@@ -5,7 +5,7 @@ import {
   UNIVERSAL, ballsAt, lottery, drawAbilities, abilityInfo, newDiceRun, addThrow, replayRun, checkOwners, dieUp, fusePartners,
 } from "../public/js/engine/abilities.js";
 import { rollingDice, makeDuelFighter, computeDamage, damageMultipliers, moveSpeed } from "../public/js/engine/rules.js";
-import { powerAbilityFor, poiseMax, masteryUp, rerollCost, clampShowstopper, SKILL_ABILITIES } from "../public/js/engine/abilities.js";
+import { brutalOf, powerAbilityFor, poiseMax, masteryUp, rerollCost, clampShowstopper, SKILL_ABILITIES } from "../public/js/engine/abilities.js";
 import { WEAPONS } from "../public/js/engine/config.js";
 import { dicePoolForRating } from "../public/js/engine/dice.js";
 import { ATTRIBUTES, CONFIG } from "../public/js/engine/config.js";
@@ -50,12 +50,12 @@ test("three different Abilities are drawn, weighted by balls; fewer when the lot
   assert.deepEqual(drawAbilities(c, () => seq[i++]), ["fusion:STR", "explode:STR", "mastery:STR"]);
   // A draw near the top lands on the last ball (Carnage, from DEX 7).
   assert.equal(drawAbilities(c, () => 0.999, 1)[0], "carnage");
-  assert.deepEqual(drawAbilities(withRatings({ WIL: 6 }, QUIET), Math.random).sort(), ["adrenaline", "energy", "fusion:WIL"]);
+  assert.deepEqual(drawAbilities(withRatings({ WIL: 6, PER: 1 }, [...QUIET, "deep-breath"]), Math.random).sort(), ["adrenaline", "energy", "fusion:WIL"]);
   assert.deepEqual(drawAbilities(withRatings({}, QUIET), Math.random), []);
-  // Weighting: STR Fusion (16 of 31 balls) comes first about 52% of the time.
+  // Weighting: STR Fusion (16 of 33 balls) comes first about 48% of the time.
   let n = 0;
   for (let k = 0; k < 4000; k++) if (drawAbilities(c, Math.random, 1)[0] === "fusion:STR") n++;
-  assert.ok(Math.abs(n / 4000 - 16 / 31) < 0.04, `${n / 4000}`);
+  assert.ok(Math.abs(n / 4000 - 16 / 33) < 0.04, `${n / 4000}`);
 });
 
 test("Mastery! makes every die of that Attribute one size bigger (d10→d12, d12→d20)", () => {
@@ -161,9 +161,11 @@ test("Broken Vessel Shot / Mega-Power Melee: Skill balls, Attribute requirements
   const these = () => lottery(c).filter((e) => e.id === "broken-vessel" || e.id === "mega-melee");
   assert.deepEqual(these(), [{ id: "broken-vessel", balls: 4 }], "Mega-Power Melee needs STR 3");
   c.attributes.STR.dice = dicePoolForRating(3);
-  assert.deepEqual(these(), [{ id: "broken-vessel", balls: 4 }, { id: "mega-melee", balls: 16 }]);
-  c.skills.Firearms = 2;
-  assert.deepEqual(these().map((e) => e.id), ["mega-melee"], "Firearms 3 unlocks it");
+  assert.deepEqual(these(), [{ id: "broken-vessel", balls: 4 }, { id: "mega-melee", balls: 8 }]);
+  c.skills.Melee = 6;
+  assert.equal(these()[1].balls, 16);
+  c.skills.Firearms = 1;
+  assert.deepEqual(these().map((e) => e.id), ["mega-melee"], "Firearms 2 unlocks it");
   assert.equal(abilityInfo("broken-vessel").name, "Broken Vessel Shot");
   assert.equal(powerAbilityFor({ kind: "gun", rocket: true }), null, "not for rocket launchers");
   assert.equal(powerAbilityFor({ kind: "melee" }), "mega-melee");
@@ -402,18 +404,23 @@ test("damage dice Abilities: their balls, and the ones that need another Ability
   assert.deepEqual([6, 8, 10, 12, 16].map((r) => ballsAt("carnage", r)), [1, 2, 4, 8, 8]);
   assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 9].map((r) => ballsAt("shrapnel", r)), [0, 1, 2, 4, 8, 16, 32, 32]);
   assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 9].map((r) => ballsAt("shatterpoint", r)), [0, 1, 2, 4, 8, 16, 32, 32]);
-  // Brutal Dice: STR or PER, their balls add up; any STR or PER Fusion or Explosions opens it.
-  const brutal = (ratings, ability) => lottery(withRatings(ratings, [ability])).find((e) => e.id === "brutal")?.balls || 0;
-  assert.deepEqual([brutal({ STR: 7, PER: 7 }, "fusion:PER"), brutal({ PER: 8 }, "explode:PER"), brutal({ STR: 10, PER: 12 }, "fusion:STR"), brutal({ STR: 16, PER: 16 }, "explode:STR"), brutal({ STR: 16, PER: 16 }, "fusion:DEX")], [0, 1, 6, 16, 0]);
+  // Brutal Fusion / Brutal Explosions: STR or PER, their balls add up; each needs its own kind of dice Ability.
+  const brutal = (id, ratings, ability) => lottery(withRatings(ratings, [ability])).find((e) => e.id === id)?.balls || 0;
+  for (const [id, own, other] of [["brutal-fusion", "fusion", "explode"], ["brutal-explosions", "explode", "fusion"]]) {
+    assert.deepEqual([8, 9, 10, 11, 13, 15, 16].map((r) => brutal(id, { STR: r }, `${own}:PER`)), [0, 1, 1, 2, 4, 8, 8]);
+    assert.equal(brutal(id, { STR: 16, PER: 16 }, `${own}:STR`), 16);
+    assert.equal(brutal(id, { STR: 16, PER: 16 }, `${other}:STR`), 0);
+    assert.equal(brutal(id, { STR: 16, PER: 16 }, `${own}:DEX`), 0);
+  }
   const c = withRatings({ STR: 10, CHA: 12, DEX: 12 });
   c.skills = { Ordnance: 5, Mathematics: 6, Melee: 4, Firearms: 7 };
   const ids = () => lottery(c).map((e) => e.id);
-  assert.ok(!ids().includes("shrapnel") && !ids().includes("shatterpoint") && !ids().includes("brutal"), "need an explosion / fusion Ability first");
+  assert.ok(!ids().includes("shrapnel") && !ids().includes("shatterpoint") && !ids().some((id) => id.startsWith("brutal")), "need an explosion / fusion Ability first");
   assert.ok(["carnage", "wm-melee", "wm-firearms", "cascade"].every((id) => ids().includes(id)));
   c.abilities = [{ id: "explode:STR", name: "x", milestone: 1 }, { id: "fusion:INT", name: "y", milestone: 2 }];
   assert.ok(!ids().includes("shrapnel") && !ids().includes("shatterpoint"), "only the DEX ones open them");
   c.abilities = [{ id: "explode:DEX", name: "x", milestone: 1 }, { id: "fusion:DEX", name: "z", milestone: 1 }, { id: "fusion:STR", name: "y", milestone: 2 }];
-  assert.ok(["shrapnel", "shatterpoint", "brutal"].every((id) => ids().includes(id)));
+  assert.ok(["shrapnel", "shatterpoint", "brutal-fusion"].every((id) => ids().includes(id)));
   assert.equal(masteryUp(10), 12);
   assert.equal(masteryUp(12), 12, "Weapon Mastery never makes a d20");
 });
@@ -440,15 +447,25 @@ test("the damage dice plan: Weapon Mastery, Carnage, Shrapnel, Shatterpoint, the
   assert.equal(plain.dice.length, 14);
 });
 
-test("Brutal Dice: damage dice explode, and a fused pair counts double", () => {
-  const c = withRatings({ STR: 10 }, ["brutal"]);
-  const run = newDiceRun([8, 8, 8], ["DMG", "DMG", "DMG"], { damage: true, brutal: true });
+test("Brutal Fusion + Brutal Explosions: damage dice explode, and a fused pair counts double; alone, each does its half", () => {
+  const c = withRatings({ STR: 10 }, ["brutal-fusion", "brutal-explosions"]);
+  assert.deepEqual(brutalOf(c), { fuse: true, explode: true });
+  const half = (id) => brutalOf(withRatings({}, [id]));
+  const f = newDiceRun([8, 8, 8], ["DMG", "DMG", "DMG"], { damage: true, brutal: half("brutal-fusion") });
+  addThrow(f, c, [5, 5, 8]);
+  assert.deepEqual(f.values.sort((a, b) => b - a), [20, 8]);
+  assert.equal(f.pending?.sides?.length || 0, 0, "Fusion alone: no explosions");
+  const x = newDiceRun([8, 8, 8], ["DMG", "DMG", "DMG"], { damage: true, brutal: half("brutal-explosions") });
+  addThrow(x, c, [5, 5, 8]);
+  assert.deepEqual(x.values.sort((a, b) => b - a), [8, 5, 5], "Explosions alone: no fusions");
+  assert.deepEqual(x.pending.sides, [10]);
+  const run = newDiceRun([8, 8, 8], ["DMG", "DMG", "DMG"], { damage: true, brutal: brutalOf(c) });
   addThrow(run, c, [5, 5, 8]);
   assert.deepEqual(run.values.sort((a, b) => b - a), [20, 8], "5 + 5 → 20; the 8 stays");
   assert.deepEqual(run.pending.sides, [10], "the 8 on a d8 sprouts a d10");
   addThrow(run, c, [3]);
   assert.equal(run.values.reduce((s, v) => s + v, 0), 31);
-  const none = addThrow(newDiceRun([8, 8], ["DMG", "DMG"], { damage: true, brutal: false }), c, [5, 5]);
+  const none = addThrow(newDiceRun([8, 8], ["DMG", "DMG"], { damage: true, brutal: null }), c, [5, 5]);
   assert.deepEqual(none.values, [5, 5], "without Brutal Dice nothing fuses");
 });
 
@@ -463,7 +480,7 @@ test("everyday Abilities: balls from several sources add up", () => {
   assert.ok(!lottery(none).some((e) => ["quick-change", "adrenaline", "practice-roll", "sidestep"].includes(e.id)));
   const step = withRatings({ REA: 6 });
   step.skills = { Composure: 2 };
-  assert.equal(lottery(step).find((e) => e.id === "sidestep").balls, 3 + 2);
+  assert.equal(lottery(step).find((e) => e.id === "sidestep").balls, 4 + 2);
 });
 
 test("Practice Roll: the first check reroll each session costs 1", () => {

@@ -1014,20 +1014,19 @@ export const DETAIN_RULES = { holderShare: 0.25, heldShare: 0.75, breakFreeSecon
 // each a small change to one rule.
 export const MINI_RULES = {
   balls: 2, quickRecoveryBalls: 1,
-  coiledDefense: 1,              // Coiled: +1 defense in Preparation (normally 0)
+  coiledDefense: 2,              // Coiled: +2 defense in Preparation (normally 0)
   thickHidePrep: 1.25,           // Thick Hide: hits on you in Preparation ×1.25, not ×1.5
   opportunistRecovery: 2.25,     // Opportunist: your hits on someone in Recovery ×2.25, not ×2
   coolHeadSeconds: 8,            // Cool Head: +8 s Command Window
   slowPanic: 0.1,                // Slow Panic: expired Command Window, others at 0.1×, not 0.2×
   firstOffPercent: 30,           // First Off the Line: Decision meter starts the fight at 30%
-  lowGuardMelee: -2,             // Low Guard: prone, −2 vs melee, not −4
+  lowGuardMelee: 0,              // Low Guard: prone, no penalty vs melee (normally −4)
   doorShare: 0.5,                // Door Knocker: doors cost half the extra time
   packMuleSpeed: 0.75,           // Pack Mule: carry a body at ¾ speed, not ½
   quickHands: 0.25,              // Quick Hands: Draw 0.25 s faster
   pickpocketSeconds: 1,          // Pickpocket: Loot in 1 s, not 2
   steadyAim: 0.25,               // Steady Aim: Aim 0.25 s faster (never below 0.25 s)
-  shrugStagger: 1.5,             // Shrug It Off: Stagger stops you 1.5 s, not 2
-  deepBreath: 1,                 // Deep Breath: +1 Exertion at the start of each fight
+  shrugStagger: 1.25,            // Shrug It Off: Stagger stops you 1.25 s, not 2
 };
 // Guard Up (Jason, 2026-12-01): fixed phases (the 235-point rule doesn't
 // touch them). During Execution: +(Dodge x 2) + 3 to every defense roll,

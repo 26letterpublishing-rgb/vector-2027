@@ -180,7 +180,11 @@ export function setUpDroneMap({ map, combat, board }) {
         floatText(at, e.result === "shield" ? "SHIELD" : e.result === "bounce" ? "CLANG" : "DOWN");
       }, e.shield ? 360 : 120);
     }
-    // Kamikaze: the Drone dives into the hex (the explosion is the usual one).
+    // Kamikaze: the Drone flies over the hex for its 5 seconds, then dives in (the explosion is the usual one).
+    if (e.type === "drone-dive") {
+      const sp = spriteOf(e.ownerId, e.n);
+      if (sp) { flyTo(sp, { x: e.at.x, y: e.at.y + ALTITUDE / squash() - 6 }, now, 900); sp.busyUntil = now + 1200; }
+    }
     if (e.type === "drone-kamikaze") {
       const sp = spriteOf(e.ownerId, e.n);
       if (!sp) return;
@@ -288,6 +292,8 @@ export function setUpDroneMap({ map, combat, board }) {
             flyTo(sp, spotAbove(owner, f.setting), now, rand(1400, 2200), true);
             sp.nextFlavor = ctime() + rand(MOVE_EVERY * 0.8, MOVE_EVERY * 1.2);
           }
+        } else if (d.status === "diving") {
+          if (sp) seen.add(key); // a Kamikaze on its way: it hovers over the marked hex
         } else if (sp && !sp.dying) {
           // Destroyed: it tumbles down and fades. Gone (Kamikaze): its dive was started by the event.
           sp.dying = { kind: d.status === "down" ? "fall" : "fade", t0: now + (d.status === "down" ? 450 : 0), ms: 700 };

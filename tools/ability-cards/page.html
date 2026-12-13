@@ -51,7 +51,7 @@ function ballsHTML(s) {
   let h = "";
   if (s.fixed) h = `<div class="big">Always ${n(s.base)}</div>`;
   else {
-    if (s.base) h += `<div class="big">${n(s.base)} + ${esc(s.sources[0].label)}</div><div class="op" style="margin-top:2px">${s.base} is the ${esc(s.baseText)}.${gated(s) ? "" : ` Below the first step it stays at ${s.base}.`}</div>`;
+    if (s.base) h += `<div class="big">${n(s.base)} + ${esc(s.sources.map((x) => x.label).join(" + "))}</div><div class="op" style="margin-top:2px">${s.base} is the ${esc(s.baseText)}.${gated(s) ? "" : ` Below the first step it stays at ${s.base}.`}</div>`;
     else if (s.sources.length > 1) h += `<div>Add up the balls from ${s.sources.length === 2 ? "both" : `all ${s.sources.length}`}:</div>`;
     h += s.sources.map((x) => stepsHTML(x, s.base > 0 || s.sources.length > 1)).join("");
     if (s.note) h += `<div class="op">${esc(s.note)}</div>`;

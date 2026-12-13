@@ -41,12 +41,12 @@ export const POWER_PER_EXERTION = 0.5;
 export const SKILL_ABILITIES = {
   "broken-vessel": {
     title: "Broken Vessel Shot", skill: "Firearms", attr: "PER", requires: { PER: 3, DEX: 3 },
-    balls: { 3: 1, 4: 4, 5: 16 },
+    balls: { 2: 1, 3: 2, 4: 4, 5: 8, 6: 16 },
     text: "When you're about to roll a gun's damage, spend Exertion for a damage multiplier of its own: ×1.5 for 1 point, +0.5 more per point. Not for rocket launchers.",
   },
   "mega-melee": {
     title: "Mega-Power Melee", skill: "Melee", attr: "STR", requires: { STR: 3, DEX: 3 },
-    balls: { 3: 1, 4: 4, 5: 16 },
+    balls: { 2: 1, 3: 2, 4: 4, 5: 8, 6: 16 },
     text: "When you're about to roll Punch or melee weapon damage, spend Exertion for a damage multiplier of its own: ×1.5 for 1 point, +0.5 more per point.",
   },
   // Balls by DEX Rating (`rating` instead of `skill`).
@@ -58,7 +58,7 @@ export const SKILL_ABILITIES = {
   // Jason: "Composure is the skill name. Poise is the points name."
   poise: {
     title: "Poise Under Pressure", skill: "Composure", attr: "DEX", requires: {},
-    balls: { 2: 1, 3: 4, 4: 8, 5: 16 },
+    balls: { 2: 1, 3: 4, 4: 8, 5: 16, 6: 32 },
     text: "1 Poise point per 2 levels of Composure, full again every fight. Spend one to ignore a Stagger or an interrupt, or after a failed Dodge to cancel the damage multiplier from your stopwatch phase.",
   },
 };
@@ -76,7 +76,7 @@ SKILL_ABILITIES.sprint = {
 SKILL_ABILITIES["stubborn-pulse"] = {
   title: "Stubborn Pulse", skill: "Resist Death", attr: "HTH", requires: {},
   balls: { 1: 6 },
-  text: "Your death saves are 5 easier: every death save difficulty is 5 lower.",
+  text: "Your death save difficulties are reduced by 5.",
 };
 SKILL_ABILITIES["long-fade"] = {
   title: "Long Fade", skill: "Resist Death", attr: "HTH", requires: {}, requiresSkills: { "Resist Death": 3 },
@@ -131,11 +131,19 @@ Object.assign(SKILL_ABILITIES, {
     balls: { 4: 1, 5: 2, 6: 4, 7: 8 },
     text: "Gun damage dice are one size bigger, never past d12 (not the Rocket Launcher, an Ordnance weapon). Dice added to a shot grow too.",
   },
-  brutal: {
-    title: "Brutal Dice", attr: "STR", requires: {}, // STR or PER (Jason, 2026-12-13); their balls add up
-    needs: (c) => ["fusion:STR", "explode:STR", "fusion:PER", "explode:PER"].some((id) => ownsAbility(c, id)), needsText: "STR or PER Die Fusion or Dice Explosions!",
-    sources: [{ rating: "STR", balls: { 8: 1, 10: 2, 12: 4, 14: 8 } }, { rating: "PER", balls: { 8: 1, 10: 2, 12: 4, 14: 8 } }],
-    text: "Your damage dice explode and fuse. A die on its max sprouts a die one size bigger into the damage; a matching pair fuses and counts double (5 + 5 → 20).",
+  // Brutal Dice became two Abilities (Jason, 2026-12-13): one fuses damage dice, one explodes them. STR or PER; their
+  // balls add up. splitBrutal (creation.js) gives both to anyone who had Brutal Dice.
+  "brutal-fusion": {
+    title: "Brutal Fusion", attr: "STR", requires: {},
+    needs: (c) => ["fusion:STR", "fusion:PER"].some((id) => ownsAbility(c, id)), needsText: "STR or PER Die Fusion",
+    sources: ["STR", "PER"].map((rating) => ({ rating, balls: { 9: 1, 11: 2, 13: 4, 15: 8 } })),
+    text: "Your damage dice fuse: a matching pair becomes one die that counts double (5 + 5 → 20).",
+  },
+  "brutal-explosions": {
+    title: "Brutal Explosions", attr: "STR", requires: {},
+    needs: (c) => ["explode:STR", "explode:PER"].some((id) => ownsAbility(c, id)), needsText: "STR or PER Dice Explosions!",
+    sources: ["STR", "PER"].map((rating) => ({ rating, balls: { 9: 1, 11: 2, 13: 4, 15: 8 } })),
+    text: "Your damage dice explode: a die on its max adds a new die one size bigger to the damage (up to a d20).",
   },
   cascade: {
     title: "Critical Cascade", rating: "CHA", attr: "CHA", requires: {},
@@ -158,6 +166,13 @@ Object.assign(SKILL_ABILITIES, {
     sources: [{ rating: "WIL", balls: { 3: 1, 4: 2 } }, { skill: "Self-Control", balls: { 1: 1, 2: 2, 3: 4 } }],
     text: "Gain +2 Exertion at the start of each fight (never past your maximum).",
   },
+  // Jason, 2026-12-13. *A turn starts when the Decision meter fills (not straight after a Move).
+  "adrenaline-2": {
+    title: "Adrenaline II", attr: "WIL", requires: {},
+    needs: (c) => ownsAbility(c, "adrenaline"), needsText: "Adrenaline",
+    sources: [{ rating: "WIL", balls: { 6: 1, 8: 2 } }, { skill: "Self-Control", balls: { 2: 1, 3: 2, 4: 4 } }],
+    text: "In a fight, gain 1 Exertion back every time your Decision meter fills and your turn starts (never past your maximum).",
+  },
   "practice-roll": {
     title: "Practice Roll", attr: "CHA", requires: {},
     sources: [{ rating: "CHA", balls: { 4: 1, 5: 2 } }, { skill: "Gambling", balls: { 1: 1, 2: 2, 3: 4 } }, { skill: "Mathematics", balls: { 1: 1, 2: 2, 3: 4 } }],
@@ -165,7 +180,7 @@ Object.assign(SKILL_ABILITIES, {
   },
   sidestep: {
     title: "Sidestep", attr: "REA", requires: {},
-    sources: [{ rating: "REA", balls: { 4: 1, 5: 2, 6: 3 } }, { skill: "Composure", balls: { 1: 1, 2: 2, 3: 4 } }],
+    sources: [{ rating: "REA", balls: { 4: 1, 5: 2, 6: 4, 8: 8 } }, { skill: "Composure", balls: { 1: 1, 2: 2, 3: 4 } }],
     text: "After you Dodge an attack, you may hop 1 hex in any direction at once. Your stopwatch and action carry on.",
   },
 });
@@ -220,7 +235,7 @@ SKILL_ABILITIES["quick-recovery"] = {
 SKILL_ABILITIES["coiled"] = {
   title: "Coiled", attr: "REA", requires: {}, mini: true, // REA like Dodge (Jason, 2026-12-02)
   ballsFor: () => MINI_RULES.balls, tagText: "Rare",
-  text: "+1 Defense during Preparation.",
+  text: "+2 Defense during Preparation.",
 };
 SKILL_ABILITIES["thick-hide"] = {
   title: "Thick Hide", attr: "HTH", requires: {}, mini: true,
@@ -260,7 +275,7 @@ SKILL_ABILITIES["hit-the-deck"] = {
 SKILL_ABILITIES["low-guard"] = {
   title: "Low Guard", attr: "DEX", requires: {}, mini: true,
   ballsFor: () => MINI_RULES.balls, tagText: "Rare",
-  text: "While prone you get −2 Defense against melee instead of −4.",
+  text: "Being prone no longer lowers your Defense against melee.",
 };
 SKILL_ABILITIES["door-knocker"] = {
   title: "Door Knocker", attr: "STR", requires: {}, mini: true,
@@ -270,7 +285,7 @@ SKILL_ABILITIES["door-knocker"] = {
 SKILL_ABILITIES["pack-mule"] = {
   title: "Pack Mule", attr: "STR", requires: {}, mini: true,
   ballsFor: () => MINI_RULES.balls, tagText: "Rare",
-  text: "Carrying a body, you move at ¾ speed instead of ½.",
+  text: "You move at 75% speed while carrying a body, instead of 50%.",
 };
 SKILL_ABILITIES["quick-hands"] = {
   title: "Quick Hands", attr: "DEX", requires: {}, mini: true,
@@ -289,20 +304,22 @@ SKILL_ABILITIES["steady-aim"] = {
   text: "Each Aim takes 0.25 s less (an Aim never goes below 0.25 s).",
 };
 SKILL_ABILITIES["clear-eyes"] = {
-  title: "Clear Eyes", attr: "PER", requires: {}, mini: true,
+  title: "Clear Eyes", attr: "PER", requires: { PER: 8 }, mini: true,
   ballsFor: () => MINI_RULES.balls, tagText: "Rare",
   text: "Flashbangs no longer interrupt your actions (the rest of the flash still hits you).",
 };
 SKILL_ABILITIES["shrug-it-off"] = {
   title: "Shrug It Off", attr: "WIL", requires: {}, mini: true,
   ballsFor: () => MINI_RULES.balls, tagText: "Rare",
-  text: "A Stagger stops your stopwatch for 1.5 s instead of 2.",
+  text: "A Stagger stops your stopwatch for 1.25 s instead of 2.",
 };
 SKILL_ABILITIES["deep-breath"] = {
-  title: "Deep Breath", attr: "WIL", requires: {}, mini: true,
-  needs: (c) => Boolean(c?.attributes?.WIL?.visible), needsText: "Willpower",
-  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
-  text: "+1 Exertion at the start of each fight (never past your maximum).",
+  // Jason, 2026-12-13: it helps aiming now (it was +1 Exertion at the start of a fight). The effect is in combat.js
+  // (breathFor): one Aim that takes no time, up to the usual 4 in all*.
+  title: "Deep Breath", attr: "WIL", requires: {},
+  needs: (c) => canAim(c) && Boolean(c?.attributes?.WIL?.visible), needsText: "Aim and Willpower",
+  sources: [{ rating: "WIL", balls: { 4: 1, 6: 2, 8: 4 } }, { skill: "Firearms", balls: { 2: 1, 3: 2, 4: 4 } }],
+  text: "When you shoot, you can spend 1 Exertion to add one Aim that takes no time. Once per shot, up to the usual 4 Aims.",
 };
 // Showstopper (Jason, 2026-11-29; first called "Narrative Advantage"): the
 // GM rewards a well-narrated attack with ×1.0 to ×1.5 damage.
@@ -311,13 +328,23 @@ SKILL_ABILITIES.showstopper = {
   sources: [{ rating: "CHA", balls: { 4: 1, 5: 2 } }, { skill: "Persuade", balls: { 1: 2, 2: 4 } }],
   text: "Narrate your attack well: the GM rewards it with up to ×1.5 damage (×1.0 to ×1.5, in steps of 0.1), its own multiplier.",
 };
-// Joker (Jason, 2026-12-07): a special rare Ability. 1 ball at Gambling 7 and 1 at Null 12 (*they add up: 2 with
-// both). The effect is in rules.js computeDamage (joker).
+// Joker (Jason, 2026-12-07): a special rare Ability. Gambling 6: 1 ball, 7: 2; Null 12: 1, 14: 2 (*they
+// add up; Jason's numbers, 2026-12-13). The effect is in rules.js computeDamage (joker).
 SKILL_ABILITIES.joker = {
   title: "Joker", attr: "CHA", requires: {},
-  sources: [{ skill: "Gambling", balls: { 7: 1 } }, { rating: "NUL", balls: { 12: 1 } }], tagText: "Rare · Gambling 7 · Null 12",
+  sources: [{ skill: "Gambling", balls: { 6: 1, 7: 2 } }, { rating: "NUL", balls: { 12: 1, 14: 2 } }], tagText: "Rare · Gambling 6 · Null 12",
   text: "Your biggest damage multiplier is doubled.",
 };
+// Vector (Jason, 2026-12-13): "Multiply all your damage by your Vector score (Vector score of 60 multiplies your damage by
+// 1.6)" and "1 ball added after Milestone 5, period": first possible at Milestone 6*, for everyone. Its own multiplier on
+// every hit they deal (chaostricks.js withChaos). *No Attribute: gold card with the rainbow sheen.
+export const VECTOR_AFTER = 5;
+SKILL_ABILITIES.vector = {
+  title: "Vector", attr: null, requires: {}, tagText: "Rare",
+  ballsFor: (c) => (characterMilestones(c) >= VECTOR_AFTER ? 1 : 0),
+  text: "Multiply all your damage by your Vector Score (a Score of 60 is ×1.6).",
+};
+export const vectorMult = (c) => (ownsAbility(c, "vector") ? 1 + Math.max(0, Number(c?.network?.vectorScore) || 0) / 100 : 1);
 // Anticipation (Jason, 2026-11-29; first called "Fast thinker"): the Decision
 // meter starts filling during Recovery (II: already during Execution). The
 // turn still begins only once Recovery is over and Decision is full.
@@ -580,6 +607,13 @@ export function luckSnowball(character) {
   character.reverenceUnlocked = true;
   return character.reverence > before;
 }
+// Coin Flip (Jason, 2026-12-13): winning the toss gives +1 Reverence too (*Coin Flip II's flips as well). True if it did.
+export function coinReverence(character) {
+  const before = character.reverence || 0;
+  character.reverence = Math.min(REVERENCE_CAP, before + 1);
+  character.reverenceUnlocked = true;
+  return character.reverence > before;
+}
 // Superior Reverence (Ghost Eyes, Null 10): spend 3 Reverence for a Milestone of their own (Jason, 2026-12-06); once per session (Jason, 2026-12-07).
 // The entry's n is unique (the party's Milestone + .01, .02 …); xp is what it's worth (the party's Milestone count)*.
 export const SUPERIOR_COST = 3;
@@ -680,15 +714,17 @@ const CARD_RULES = {
   "anticipation-2": ["Your Decision meter starts filling during Execution"],
   showstopper: ["Describe your attack well and the GM can multiply its damage by up to ×1.5"],
   joker: ["Your biggest damage multiplier is doubled (×3 becomes ×6)"],
+  vector: ["Multiply all your damage by your Vector Score (a Score of 60 is ×1.6)"],
   "quick-change": ["Changing armor in a fight takes 5 seconds instead of 10"],
   adrenaline: ["Start every fight with +2 Exertion (never past your maximum)"],
+  "adrenaline-2": ["Gain 1 Exertion back at the start of your turn", "Needs Adrenaline"],
   energy: ["+1 Max Exertion", "Refills when you rest", "One more d12 to spend"],
   "energy-2": ["Another +1 Max Exertion", "Refills when you rest", "Needs Energy"],
   "practice-roll": ["Your first reroll of a check each session costs 1 Reverence instead of 2"],
   sidestep: ["After you Dodge an attack, you can hop 1 hex in any direction"],
   committed: ["You no longer get −2 Defense during Execution"],
   "quick-recovery": ["You keep your highest defense die during Recovery"],
-  coiled: ["+1 Defense during Preparation"],
+  coiled: ["+2 Defense during Preparation"],
   "thick-hide": ["Hits on you during Preparation do ×1.25 damage instead of ×1.5"],
   opportunist: ["Your hits on someone in Recovery do ×2.25 damage instead of ×2"],
   "cool-head": ["Your Command Window lasts 8 seconds longer"],
@@ -696,15 +732,15 @@ const CARD_RULES = {
   "first-off-the-line": ["Your Decision meter starts every fight at 30%"],
   "kip-up": ["You can act the moment you stand up"],
   "hit-the-deck": ["You can act the moment you go prone"],
-  "low-guard": ["While prone, you get −2 Defense against melee instead of −4"],
+  "low-guard": ["Being prone no longer lowers your Defense against melee"],
   "door-knocker": ["Closed doors slow you down half as much"],
-  "pack-mule": ["You move at ¾ speed while carrying a body, instead of ½"],
+  "pack-mule": ["You move at 75% speed while carrying a body, instead of 50%"],
   "quick-hands": ["Drawing a weapon takes 0.25 seconds less"],
   pickpocket: ["Looting takes 1 second instead of 2"],
   "steady-aim": ["Each Aim takes 0.25 seconds less (never below 0.25)"],
   "clear-eyes": ["Flashbangs no longer interrupt your actions"],
-  "shrug-it-off": ["A Stagger stops you for 1.5 seconds instead of 2"],
-  "deep-breath": ["Start every fight with +1 Exertion (never past your maximum)"],
+  "shrug-it-off": ["A Stagger stops you for 1.25 seconds instead of 2"],
+  "deep-breath": ["Spend 1 Exertion when you shoot to add one Aim that takes no time"],
   "guard-up": ["Guard for 5 seconds: add (Dodge × 2) + 3 to every defense roll", "After 1 second, the bonus drops by 1 every half second", "You can't do anything else while guarding"],
   counterattack: ["When a melee attack critically fails against your Guard Up, time freezes for 3 seconds", "Attack as much as you can, but you can't move"],
   carnage: ["+1 damage die for every 5 points your To-Hit beats the Dodge"],
@@ -712,11 +748,12 @@ const CARD_RULES = {
   shatterpoint: ["Fused dice on To-Hit rolls add +1d20 to your damage"],
   "wm-melee": ["Your Melee damage dice are one size bigger, up to d12"],
   "wm-firearms": ["Your gun damage dice are one size bigger, up to d12", "Doesn't work with rocket launchers"],
-  brutal: ["Damage dice explode and fuse", "A fused pair counts double (5+5 → 20)", "Needs STR or PER Fusion or Explosions"],
+  "brutal-fusion": ["Two matching damage dice fuse into one worth double their total (5 + 5 → 20)", "Needs STR or PER Die Fusion"],
+  "brutal-explosions": ["A damage die that rolls its max adds a new die one size bigger", "The new die can explode too", "Needs STR or PER Dice Explosions!"],
   cascade: ["A critical hit rolls twice as many damage dice"],
   mentor: ["Every Milestone, a random party member gets +1 to a random Skill you're better at"],
   "calm-beast": ["Animals never attack you", "+1 Reverence per new animal you pet", "The GM runs it"],
-  "stubborn-pulse": ["Your death saves are 5 easier"],
+  "stubborn-pulse": ["Your death save difficulties are reduced by 5"],
   "long-fade": ["You have 60 seconds before a death save instead of 20", "1 second less for each death save you've already rolled"],
   sprint: ["After a 2-second run-up, you move at ×1.8 speed", "+2 Dodge while running", "You keep running during your next action's Recovery"],
   momentum: ["Move, then Punch or Slash right away for bonus damage", "+0.25 to the multiplier for each hex you moved"],
@@ -747,11 +784,11 @@ export function abilityInfo(idOrName) {
 export const ABILITY_SECTIONS = ["Dice", "Offense", "Defense", "Speed", "Stamina", "Milestones", "Null", "Class", "Race", "Other"];
 export const SECTIONS_AT = 10;
 const SECTION_OF = {
-  Dice: ["fusion", "explode", "mastery", "brutal", "shrapnel", "shatterpoint", "cascade"],
-  Offense: ["broken-vessel", "mega-melee", "carnage", "wm-melee", "wm-firearms", "showstopper", "joker", "momentum", "opportunist", "stagger", "custom-strikes"],
+  Dice: ["fusion", "explode", "mastery", "brutal-fusion", "brutal-explosions", "shrapnel", "shatterpoint", "cascade"],
+  Offense: ["broken-vessel", "mega-melee", "carnage", "wm-melee", "wm-firearms", "showstopper", "joker", "vector", "momentum", "opportunist", "stagger", "custom-strikes"],
   Defense: ["guard-up", "counterattack", "sidestep", "poise", "committed", "coiled", "quick-recovery", "thick-hide", "low-guard", "shrug-it-off", "clear-eyes"],
-  Speed: ["anticipation", "anticipation-2", "quick-aim-1", "quick-aim-2", "quick-aim-3", "quick-aim-4", "quick-aim-5", "steady-aim", "sprint", "quick-change", "quick-hands", "pickpocket", "kip-up", "hit-the-deck", "first-off-the-line", "door-knocker", "pack-mule"],
-  Stamina: ["stubborn-pulse", "long-fade", "cool-head", "slow-panic", "energy", "energy-2", "adrenaline", "deep-breath", "practice-roll"],
+  Speed: ["anticipation", "anticipation-2", "quick-aim-1", "quick-aim-2", "quick-aim-3", "quick-aim-4", "quick-aim-5", "steady-aim", "deep-breath", "sprint", "quick-change", "quick-hands", "pickpocket", "kip-up", "hit-the-deck", "first-off-the-line", "door-knocker", "pack-mule"],
+  Stamina: ["stubborn-pulse", "long-fade", "cool-head", "slow-panic", "energy", "energy-2", "adrenaline", "adrenaline-2", "practice-roll"],
   Milestones: ["mentor", "jidohanbaiki", "lock-on", "ban-hammer", "rarity-detector", "one-free-reroll", "well-rounded"],
 };
 const SECTION_BY_KIND = Object.fromEntries(Object.entries(SECTION_OF).flatMap(([sec, ids]) => ids.map((id) => [id, sec])));
@@ -803,9 +840,12 @@ export const RACE_ABILITIES = {};
 // The +4 formula (Jason, 2026-12-05): Class bonus + balls from one Skill or Attribute, doubling as it rises.
 export function formulaBalls(character, from, noBonus = false) {
   if (!from) return CLASS_BONUS;
-  const level = from.skill ? skillLevel(character || {}, from.skill) : character?.attributes ? attributeRating(character, from.rating) : 0;
-  const steps = level - from.start;
-  return (noBonus ? 0 : CLASS_BONUS) + (steps < 0 ? 0 : 2 ** Math.min(4, steps));
+  // Several sources add up (Loyalty Card: Gambling and Persuade).
+  return [].concat(from).reduce((sum, f) => {
+    const level = f.skill ? skillLevel(character || {}, f.skill) : character?.attributes ? attributeRating(character, f.rating) : 0;
+    const steps = level - f.start;
+    return sum + (steps < 0 ? 0 : 2 ** Math.min(4, steps));
+  }, noBonus ? 0 : CLASS_BONUS);
 }
 // Commons halve once the Mid-game tier opens (Jason, 2026-11-30: weaker
 // ones "loose balls after 8 so that they become more rare later on"; timed
@@ -991,14 +1031,18 @@ export { dieUp, rollingDice };
 // `values` is the pool the check keeps its top two from (fused dice, then
 // the unfused ones); `loose` the unfused dice, [{ attr, value }].
 //
-// A damage roll can run the same way (opts.damage): with Brutal Dice
-// (opts.brutal) every damage die fuses and explodes, and a fused pair counts
-// double (5 + 5 → 20; Jason: "Double is good").
-export function newDiceRun(sides, owners, opts = {}) {
-  return { values: [], loose: [], throws: [], fused: [], damage: Boolean(opts.damage), brutal: Boolean(opts.brutal), pending: { sides: [...sides], owners: [...owners] } };
+// A damage roll can run the same way (opts.damage): opts.brutal = { fuse, explode } (brutalOf). With Brutal Fusion
+// damage dice fuse and a pair counts double (5 + 5 → 20; Jason: "Double is good"); with Brutal Explosions they explode.
+export function brutalOf(character) {
+  const fuse = ownsAbility(character, "brutal-fusion"), explode = ownsAbility(character, "brutal-explosions");
+  return fuse || explode ? { fuse, explode } : null;
 }
-const runFuses = (run, character, attr) => (run.damage ? run.brutal : Boolean(attr) && hasAbility(character, "fusion", attr));
-const runExplodes = (run, character, attr) => (run.damage ? run.brutal : Boolean(attr) && hasAbility(character, "explode", attr));
+export const brutalName = (b) => (b?.fuse && b?.explode ? "Brutal Fusion and Brutal Explosions" : b?.fuse ? "Brutal Fusion" : "Brutal Explosions");
+export function newDiceRun(sides, owners, opts = {}) {
+  return { values: [], loose: [], throws: [], fused: [], damage: Boolean(opts.damage), brutal: opts.brutal || null, pending: { sides: [...sides], owners: [...owners] } };
+}
+const runFuses = (run, character, attr) => (run.damage ? Boolean(run.brutal?.fuse) : Boolean(attr) && hasAbility(character, "fusion", attr));
+const runExplodes = (run, character, attr) => (run.damage ? Boolean(run.brutal?.explode) : Boolean(attr) && hasAbility(character, "explode", attr));
 // What a fused pair of face v is worth: both dice (checks), doubled for damage.
 export const fusedValue = (run, v) => (run?.damage ? v * 4 : v * 2);
 

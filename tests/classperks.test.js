@@ -211,6 +211,34 @@ test("Fight Abilities: Wildcard, Mandela Teleport, Change of Plans, once per fig
   assert.deepEqual(combat.hexOf(combat.unit("op")), a);
 });
 
+// Runs `seconds` of fight time, holding anyone whose turn comes up.
+function landStrikes(combat, seconds) {
+  const end = combat.state.time + seconds + 0.01;
+  for (let i = 0; i < 2000 && combat.state.time < end; i += 1) {
+    const q = combat.state.pending;
+    if (q?.type === "decision") combat.hold(q.unitId);
+    combat.advance(0.05);
+  }
+}
+test("Special Delivery: whoever walks away in time is safe", async () => {
+  const { Combat } = await import("../public/js/engine/combat.js");
+  const { makeDuelFighter } = await import("../public/js/engine/rules.js");
+  const { createBoard } = await import("../public/js/engine/hexgrid.js");
+  const { useFightAbility } = await import("../public/js/engine/fightabilities.js");
+  const fighters = ["john", "op"].map((id, i) => makeDuelFighter({ id, name: id, team: i ? "npc" : "pc", rating: 4 }));
+  fighters[0].abilities = [{ id: "bc:special-delivery", name: "Special Delivery" }];
+  const combat = new Combat({ board: createBoard({ cols: 20, rows: 6 }), fighters, rng: () => 0.95 });
+  combat.place("john", { col: 1, row: 1 });
+  combat.place("op", { col: 5, row: 2 });
+  combat.begin();
+  useFightAbility(combat, "john", "bc:special-delivery", { targetId: "op" });
+  const before = JSON.stringify(combat.unit("op").character.hp);
+  combat.unit("op").pos = { ...combat.unit("op").pos, x: combat.unit("op").pos.x + 400 };
+  landStrikes(combat, 5);
+  assert.equal(combat.state.strikes.length, 0);
+  assert.equal(JSON.stringify(combat.unit("op").character.hp), before);
+});
+
 test("Special Delivery: 8d10 × INT on a hex up to 10 away, half next to it, once per fight", async () => {
   const { Combat } = await import("../public/js/engine/combat.js");
   const { makeDuelFighter } = await import("../public/js/engine/rules.js");
@@ -228,6 +256,10 @@ test("Special Delivery: 8d10 × INT on a hex up to 10 away, half next to it, onc
   assert.deepEqual(opt.targets.map((t) => t.id), ["op"], "only within 10 hexes");
   const before = JSON.stringify(combat.unit("op").character.hp);
   assert.equal(useFightAbility(combat, "john", "bc:special-delivery", { targetId: "op" }).ok, true);
+  assert.equal(JSON.stringify(combat.unit("op").character.hp), before, "not yet: 5 seconds");
+  assert.deepEqual(combat.state.strikes.map((s) => [s.kind, s.hex, s.at - combat.state.time]), [["package", { col: 5, row: 2 }, 5]]);
+  landStrikes(combat, 5);
+  assert.equal(combat.state.strikes.length, 0);
   assert.notEqual(JSON.stringify(combat.unit("op").character.hp), before);
   assert.equal(useFightAbility(combat, "john", "bc:special-delivery", { targetId: "op" }).ok, false);
 });

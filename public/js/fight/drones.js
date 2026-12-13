@@ -83,7 +83,7 @@ export function droneHighlights(unitId) {
 export function droneAimText(sel) {
   const id = sel?.actionId;
   const again = sel?.destHex ? "then tap it again (Confirm)" : null;
-  if (id === "ds-kamikaze") return again || `for the Kamikaze Drone to dive into (up to ${DRONE_RULES.kamikaze.range} hexes · half damage 1 hex around it)`;
+  if (id === "ds-kamikaze") return again || `for the Kamikaze Drone to dive into (up to ${DRONE_RULES.kamikaze.range} hexes · it hits after 5 s · half damage 1 hex around it)`;
   if (id === "ds-emp") return again || `for the EMP Burst (enemies within ${DRONE_RULES.emp.radius} hexes)`;
   if (id === "ds-smoke") return again || `to drop smoke on (it hides ${DRONE_RULES.smoke.radius} hexes around it)`;
   if (id === "ds-swarm") return "with the enemy to swarm";

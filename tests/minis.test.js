@@ -8,7 +8,7 @@ import { lottery, SKILL_ABILITIES } from "../public/js/engine/abilities.js";
 import { CONFIG, WEAPONS, MINI_RULES } from "../public/js/engine/config.js";
 import { dicePoolForRating } from "../public/js/engine/dice.js";
 
-const MINIS = ["committed", "quick-recovery", "coiled", "thick-hide", "opportunist", "cool-head", "slow-panic", "first-off-the-line", "kip-up", "hit-the-deck", "low-guard", "door-knocker", "pack-mule", "quick-hands", "pickpocket", "steady-aim", "clear-eyes", "shrug-it-off", "deep-breath"];
+const MINIS = ["committed", "quick-recovery", "coiled", "thick-hide", "opportunist", "cool-head", "slow-panic", "first-off-the-line", "kip-up", "hit-the-deck", "low-guard", "door-knocker", "pack-mule", "quick-hands", "pickpocket", "steady-aim", "clear-eyes", "shrug-it-off"];
 const give = (c, ...ids) => { c.abilities = [...(c.abilities || []), ...ids.map((id) => ({ id, name: id, milestone: 1 }))]; return c; };
 const fighter = (id, ...ids) => give(makeDuelFighter({ id, name: id, team: id === "op" ? "npc" : "pc", rating: 3 }), ...ids);
 function duel(johnAbilities = [], opAbilities = []) {
@@ -20,8 +20,8 @@ function duel(johnAbilities = [], opAbilities = []) {
   return { combat, john: combat.unit("john"), op: combat.unit("op") };
 }
 
-test("19 mini Abilities, all 2 balls (Quick Recovery 1), whatever the Milestone or Ratings", () => {
-  assert.equal(MINIS.filter((id) => SKILL_ABILITIES[id]?.mini).length, 19);
+test("18 mini Abilities, all 2 balls (Quick Recovery 1), whatever the Milestone or Ratings", () => {
+  assert.equal(MINIS.filter((id) => SKILL_ABILITIES[id]?.mini).length, 18);
   const c = makeDuelFighter({ id: "x", name: "X", team: "pc", rating: 1 });
   c.abilities = [];
   c.attributes.DEX.dice = dicePoolForRating(3);
@@ -44,12 +44,12 @@ test("Committed, Coiled, Quick Recovery, Low Guard: the defense phase rules", ()
   const plain = duel();
   assert.equal(combat.phaseDodgeFor(john, "execution"), 0, "Committed: no −2");
   assert.equal(plain.combat.phaseDodgeFor(plain.john, "execution"), -2);
-  assert.equal(combat.phaseDodgeFor(john, "preparation"), 1, "Coiled: +1");
+  assert.equal(combat.phaseDodgeFor(john, "preparation"), 2, "Coiled: +2");
   assert.equal(combat.phaseDodgeFor(john, "recovery"), -2, "Recovery's −2 stays");
   assert.equal(combat.dropsHighDie(john, "recovery"), false, "Quick Recovery keeps the high die");
   assert.equal(plain.combat.dropsHighDie(plain.john, "recovery"), true);
   john.prone = true;
-  assert.equal(combat.proneModifier({ targetId: "john", profile: { kind: "punch" } }), -2, "Low Guard");
+  assert.equal(combat.proneModifier({ targetId: "john", profile: { kind: "punch" } }), 0, "Low Guard: no penalty");
 });
 
 test("Thick Hide and Opportunist: phase damage", () => {
@@ -60,20 +60,20 @@ test("Thick Hide and Opportunist: phase damage", () => {
   assert.equal(computeDamage({ raw: 10, strRating: 1, critical: false, targetPhase: "recovery", phaseMult: 2.25 }).phase, 2.25);
 });
 
-test("Cool Head +8 s; First Off the Line 30%; Deep Breath +1 Exertion", () => {
+test("Cool Head +8 s; First Off the Line 30%; Deep Breath no longer gives Exertion", () => {
   const a = makeDuelFighter({ id: "a", name: "A", team: "pc", rating: 3 });
   const base = commandWindowSeconds(a);
   assert.equal(commandWindowSeconds(give(a, "cool-head")), base + 8);
   const { john, op } = duel(["first-off-the-line"]);
   assert.ok(john.atb >= CONFIG.atbThreshold * 0.3 - 1e-9 && op.atb < john.atb, "a head start");
-  // A real fight keeps Exertion from before (carryOver): +1 at the start.
+  // A real fight keeps Exertion from before (carryOver).
   const J = fighter("john", "deep-breath");
   J.exertion = { current: 0, max: 3 };
   const c2 = new Combat({ board: createBoard({ cols: 6, rows: 4 }), fighters: [J, fighter("op")], rng: () => 0.25, carryOver: true });
   c2.place("john", { col: 1, row: 1 });
   c2.place("op", { col: 3, row: 1 });
   c2.begin();
-  assert.equal(c2.unit("john").character.exertion.current, 1);
+  assert.equal(c2.unit("john").character.exertion.current, 0);
 });
 
 test("Kip-Up / Hit the Deck: Stand Up and Prone end at a full Decision meter", () => {
@@ -104,10 +104,10 @@ test("Pack Mule ¾ speed, Pickpocket 1 s, Door Knocker half, Quick Hands, Steady
   assert.equal(aimSecondsFor(aimer), 0.25, "never 0");
 });
 
-test("Shrug It Off 1.5 s Stagger; Clear Eyes: no Flashbang interrupt; Slow Panic number", () => {
+test("Shrug It Off 1.25 s Stagger; Clear Eyes: no Flashbang interrupt; Slow Panic number", () => {
   const { combat, john, op } = duel(["shrug-it-off", "clear-eyes"]);
   combat.stagger(john, op);
-  assert.ok(Math.abs(combat.staggerLeft(john) - 1.5) < 1e-9);
+  assert.ok(Math.abs(combat.staggerLeft(john) - 1.25) < 1e-9);
   combat.stagger(op, john);
   assert.ok(Math.abs(combat.staggerLeft(op) - 2) < 1e-9);
   // Mid-action when a Flashbang goes off on their hex.

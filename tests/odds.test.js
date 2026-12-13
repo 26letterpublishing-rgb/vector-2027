@@ -25,7 +25,9 @@ test("Dice Explosions! raise the average; the same character always reads the sa
 test("average damage: every die counts, times the multiplier, rounded down", () => {
   close(averageDamage(who([4]), [6, 6], 1), 7);
   close(averageDamage(who([4]), [4], 1.2), (1 + 2 + 3 + 4) / 4); // 1.2, 2.4, 3.6, 4.8 round down
-  assert.ok(averageDamage(who([4], { abilities: [{ id: "brutal" }] }), [6, 6], 1) > 7.5, "Brutal Dice");
+  const fused = averageDamage(who([4], { abilities: [{ id: "brutal-fusion" }] }), [6, 6], 1), burst = averageDamage(who([4], { abilities: [{ id: "brutal-explosions" }] }), [6, 6], 1);
+  const both = averageDamage(who([4], { abilities: [{ id: "brutal-fusion" }, { id: "brutal-explosions" }] }), [6, 6], 1);
+  assert.ok(fused > 7.5 && burst > 7.5 && both > fused && both > burst, `${fused} ${burst} ${both}`);
 });
 
 test("death saves ahead: 10, 11, 13, 16, 20, a second less each time, Resist Death counted twice", () => {

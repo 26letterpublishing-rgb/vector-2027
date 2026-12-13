@@ -4,7 +4,7 @@
 // touching) the map tilts it slightly so the lower edges show. Characters are
 // top-down sprites that rotate freely and stay upright when the map tilts.
 import { floorDefs, floorOf } from "./floors.js";
-import { allHexes, boardSize, hexCenter, hexCorners, hexAt, inBoard, sameHex } from "../engine/hexgrid.js";
+import { allHexes, boardSize, hexCenter, hexCorners, hexAt, hexDistance, inBoard, sameHex } from "../engine/hexgrid.js";
 import { PHASE_COLORS } from "./stopwatch.js";
 import { nearestWall, snapPoint } from "../engine/walls.js";
 import { MECHS } from "../engine/config.js";
@@ -786,13 +786,49 @@ export class HexMap {
     this.grenadeEl = g;
   }
 
-  render(units, now, { selectedId = null, preview = null, frameAll = false, pickAround = null, openedDoors = {}, mechs = [], cone = null, grenades = [], burning = [], smoke = [], loose = [], frozenId = null } = {}) {
+  // Hexes about to be hit (Special Delivery, Kamikaze Drone; engine/strikes.js): the hex, the ring of hexes around it,
+  // and the seconds left. Everyone sees them. Amber: red is for pauses.
+  renderStrikes(strikes) {
+    const key = strikes.map((s) => `${s.id}:${this.levelOf(s.hex)}`).join(";");
+    if (key !== this.strikeKey) {
+      this.strikeKey = key;
+      this.strikeEl?.remove();
+      this.strikeNums?.remove();
+      this.strikeEl = this.strikeNums = null;
+      if (strikes.length) {
+        const g = el("g", { class: "strike-layer" });
+        const nums = el("g", { class: "strike-nums" }); // above the characters, at the hex's lower edge
+        for (const s of strikes) {
+          for (const h of allHexes(this.board).filter((x) => hexDistance(x, s.hex) === 1)) g.append(el("polygon", { class: "strike-near", points: this.strikePoints(h) }));
+          g.append(el("polygon", { class: "strike-hex", points: this.strikePoints(s.hex) }));
+          const c = this.lifted(hexCenter(this.board, s.hex));
+          nums.append(el("text", { class: "strike-count", "data-strike": s.id, x: c.x.toFixed(1), y: (c.y + this.board.radius * 1.05).toFixed(1), "text-anchor": "middle", "font-size": (this.board.radius * 0.75).toFixed(1) }));
+        }
+        this.lineLayer.after(g);
+        this.tokenLayer.after(nums);
+        this.strikeEl = g;
+        this.strikeNums = nums;
+      }
+    }
+    for (const s of strikes) {
+      const t = this.strikeNums?.querySelector(`[data-strike="${s.id}"]`);
+      const n = String(Math.ceil(s.left - 1e-6));
+      if (t && t.textContent !== n) t.textContent = n;
+    }
+  }
+  strikePoints(hex) {
+    const c = this.lifted(hexCenter(this.board, hex)), flat = hexCenter(this.board, hex);
+    return hexCorners(this.board, hex).map((p) => `${(p.x + c.x - flat.x).toFixed(1)},${(p.y + c.y - flat.y).toFixed(1)}`).join(" ");
+  }
+
+  render(units, now, { selectedId = null, preview = null, frameAll = false, pickAround = null, openedDoors = {}, mechs = [], cone = null, grenades = [], burning = [], smoke = [], loose = [], strikes = [], frozenId = null } = {}) {
     // Counterattack's freeze: the map loses most of its colour, except the
     // one striking back (Jason: like Bayonetta's slow-down).
     this.svg.classList.toggle("time-frozen", Boolean(frozenId));
     this.renderMechs(mechs);
     this.renderCone(cone);
     this.renderGrenades(grenades, burning, smoke, loose);
+    this.renderStrikes(strikes);
     const piloting = new Map(mechs.filter((m) => m.pilotId).map((m) => [m.pilotId, m]));
     const dt = Math.min(0.1, (now - (this.lastRender ?? now)) / 1000);
     this.renderWalls(openedDoors);

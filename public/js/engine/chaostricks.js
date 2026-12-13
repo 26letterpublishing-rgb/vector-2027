@@ -6,8 +6,11 @@
 //     Interrupted, the window ends.
 // Both reach every hit that goes through combat.dealDamage (attacks, blasts, Shockwaves, packages, nanites, Drones),
 // hits on Drones and map objects, and fire.
+// Vector (Jason, 2026-12-13) joins a hit here too: ×(1 + the attacker's Vector Score ÷ 100), on every kind of damage
+// they deal. *Not a Called Shot's (no multipliers at all) and not a map object's own blast.
 // State: unit.used["double-or-nothing"] = it went off (per fight; it stays on even if they go down).
 import { computeDamage } from "./rules.js";
+import { vectorMult } from "./abilities.js";
 
 export const CHAOS_RULES = { doubleMult: 2, massDie: 20, massPerPoint: 0.1, massSeconds: 4 };
 
@@ -31,11 +34,13 @@ const massLine = (cb, rolls) => {
 
 // A hit's damage (from computeDamage) with Double or Nothing and Critical Mass added, worked out again from the
 // same inputs so the multiplier and the Amp follow every damage rule (bursts, Joker, Core).
-export function withChaos(cb, damage) {
-  if (!damage?.inputs || !chaosActive(cb)) return damage;
+export function withChaos(cb, damage, attacker = null) {
+  const vec = damage?.called ? 1 : vectorMult(attacker?.character);
+  if (!damage?.inputs || (vec === 1 && !chaosActive(cb))) return damage;
   const c = rollChaos(cb);
   const inp = damage.inputs;
   const mults = [...(inp.mults || [])];
+  if (vec !== 1) mults.push({ key: "vector", label: "Vector", value: vec });
   if (c.mult !== 1) mults.push({ key: "double", label: c.n > 1 ? `Double or Nothing ×${c.n}` : "Double or Nothing", value: c.mult });
   const next = { ...inp, mults };
   if (c.rolls.length) {
@@ -46,13 +51,20 @@ export function withChaos(cb, damage) {
   return computeDamage(next);
 }
 
+// Only Vector's multiplier (map objects caught in a blast, which Double or Nothing doesn't reach).
+export function withVector(attacker, damage) {
+  const vec = vectorMult(attacker?.character);
+  return vec === 1 || !damage?.inputs ? damage : computeDamage({ ...damage.inputs, mults: [...(damage.inputs.mults || []), { key: "vector", label: "Vector", value: vec }] });
+}
+
 // Fire: plain damage with no multipliers, so it gets the ×2 (and the Amp scales that ×2).
-export function chaosFire(cb, amount) {
-  if (!chaosActive(cb)) return amount;
+export function chaosFire(cb, amount, source = null) {
+  const vec = vectorMult(source?.character);
+  if (vec === 1 && !chaosActive(cb)) return amount;
   const c = rollChaos(cb);
   massLine(cb, c.rolls);
-  const m = c.mult > 1 ? c.mult * c.amp : c.mult;
-  return Math.floor(amount * m + 1e-9);
+  const amped = (x) => (x > 1 ? x * c.amp : x);
+  return Math.floor(amount * amped(c.mult) * amped(vec) + 1e-9);
 }
 
 // Critical Mass slows down with use (Jason, 2026-12-08): each earlier use this session adds +0.1 s to its Preparation

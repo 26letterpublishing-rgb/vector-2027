@@ -1294,6 +1294,10 @@ button.ability-machine:hover { box-shadow: inset 3px 0 0 var(--ab), 0 0 14px col
 @keyframes grenade-tick { from { opacity: .7; } to { opacity: 1; } }
 .burning-hex { fill: rgba(255, 110, 20, .28); stroke: rgba(255, 170, 60, .7); stroke-width: 1.5; pointer-events: none; animation: grenade-tick .7s ease-in-out infinite alternate; }
 /* Widowmaker Mine (Black Market weapons): only its owner and the GM see it. */
+/* Hexes a Special Delivery or a Kamikaze Drone is about to hit (amber: red is for pauses) */
+.strike-hex { fill: rgba(255, 190, 40, .42); stroke: #ffcf42; stroke-width: 3; pointer-events: none; animation: grenade-tick .5s ease-in-out infinite alternate; }
+.strike-near { fill: rgba(255, 190, 40, .14); stroke: rgba(255, 207, 66, .55); stroke-width: 1.2; stroke-dasharray: 5 4; pointer-events: none; }
+.strike-count { fill: #fff; stroke: #1a1200; stroke-width: 3; paint-order: stroke; font-weight: 800; font-family: inherit; pointer-events: none; }
 .mine-mark { fill: #3a0632; stroke: #ff2bd6; stroke-width: 2; pointer-events: none; }
 .mine-mark.armed { fill: #ff2bd6; animation: grenade-tick .5s ease-in-out infinite alternate; }
 .rubble { fill: #6b6258; stroke: #2b2622; stroke-width: 1; }

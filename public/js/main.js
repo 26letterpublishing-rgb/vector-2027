@@ -527,6 +527,7 @@ function handleIntent(seat, { action, args = {} }) {
         const h = choice.targetHex;
         if (h && Number.isInteger(h.col) && Number.isInteger(h.row)) clean.targetHex = { col: h.col, row: h.row };
         clean.aims = Math.max(0, Math.min(GUN_RULES.maxAims, Math.floor(Number(choice.aims) || 0)));
+        clean.breath = Boolean(choice.breath); // Deep Breath
         clean.reload = Boolean(choice.reload);
       }
       if (choice.id === "fire") {
@@ -539,6 +540,7 @@ function handleIntent(seat, { action, args = {} }) {
         clean.sweep = Boolean(choice.sweep); // Black Market weapons: Heliostat Sweep
         if (Array.isArray(choice.targetIds)) clean.targetIds = choice.targetIds.filter((id) => typeof id === "string").slice(0, 3);
         clean.aims = Math.max(0, Math.min(GUN_RULES.maxAims, Math.floor(Number(choice.aims) || 0)));
+        clean.breath = Boolean(choice.breath); // Deep Breath
         clean.twoHanded = Boolean(choice.twoHanded);
         clean.reload = Boolean(choice.reload);
       }
@@ -671,7 +673,7 @@ export function maybeStartRoll() {
     if (!combat.rollNeedsDice(spec)) {
       openManualTotal({
         key: `physical:${rollKey(p)}`, title, subtitle: combat.rollDescription(), guide: combat.manualGuide(spec),
-        note: spec.damage ? "Roll your damage dice and add them up (Brutal Dice included). The game applies the multipliers." : "Roll your real dice and do all the math, Dice Explosions! and Die Fusion included, then type your final result.",
+        note: spec.damage ? "Roll your damage dice and add them up (Brutal Fusion and Brutal Explosions included). The game applies the multipliers." : "Roll your real dice and do all the math, Dice Explosions! and Die Fusion included, then type your final result.",
         extras: combat.rollExtras(spec),
         reverence: canReroll() ? reverence() : null, cost, onReroll: () => combat.spendReverence(spec.roller),
         onSubmit: (total, extras) => { app.rolling = false; app.physicalRoll = null; combat.submitTotal(total, extras); app.sig = ""; },
@@ -697,9 +699,9 @@ export function maybeStartRoll() {
     return;
   }
   // Die Fusion: only that Attribute's dice fuse (Exertion d12s never do).
-  // Brutal Dice: every damage die fuses, and a fused pair counts double.
+  // Brutal Fusion: every damage die fuses, and a fused pair counts double.
   const fuseGroups = spec.damage
-    ? (spec.brutal ? spec.sides.map(() => "DMG") : null)
+    ? (spec.brutal?.fuse ? spec.sides.map(() => "DMG") : null)
     : (spec.owners || []).map((attr) => (attr && hasAbility(roller_, "fusion", attr) ? attr : null));
   const runs = !spec.damage || spec.brutal; // built throw by throw
   // The roll reveal (Jason, 2026-12-04): every roll but damage, unless Settings turned it off for fights
@@ -716,7 +718,7 @@ export function maybeStartRoll() {
     sides: spec.sides,
     fusion: Boolean(fuseGroups?.some(Boolean)),
     fuseGroups,
-    fuseValue: spec.damage && spec.brutal ? (v) => v * 4 : null,
+    fuseValue: spec.damage && spec.brutal?.fuse ? (v) => v * 4 : null,
     // Dice Explosions!: fused dice stay on the table while the new dice roll in.
     holdFused: runs ? (results) => Boolean(combat.checkRun(results, true).pending) : null,
     table: spec.sprouts ? (diceColorsOn() ? tintTable(tableDice(p.diceRun), spec.damage) : tableDice(p.diceRun)) : null,
@@ -2002,7 +2004,7 @@ function renderMap(now) {
   const picking = isMoveId(app.sel?.actionId) && p?.type === "decision" ? combat.unit(p.unitId) : null;
   const frameAll = s.status === "setup" || app.wholeArena;
   // Black Market weapons: someone Erased leaves nothing on the map; a mine shows only to its owner (and the GM).
-  map.render(s.units.filter((u) => !u.bm?.erased), now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll, pickAround: picking?.pos || null, openedDoors: s.openedDoors || {}, mechs: s.mechs || [], grenades: [...(s.rockets || []).filter((r) => r.grenade && !r.held && !r.follow && r.landAt != null && r.landAt <= s.time), ...visibleMines(s, guest ? guest.seat || "-" : null).map((m) => ({ id: `mine${m.id}${m.armed ? "a" : ""}`, hex: m.hex, mine: true, armed: Boolean(m.armed) }))], burning: s.burning || [], smoke: (s.smoke || []).filter((c) => c.until > s.time), loose: s.loose || [], frozenId: s.freeze?.unitId || null, cone: ["minigun", "fire"].includes(app.sel?.actionId) ? app.cone || null : null });
+  map.render(s.units.filter((u) => !u.bm?.erased), now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll, pickAround: picking?.pos || null, openedDoors: s.openedDoors || {}, mechs: s.mechs || [], grenades: [...(s.rockets || []).filter((r) => r.grenade && !r.held && !r.follow && r.landAt != null && r.landAt <= s.time), ...visibleMines(s, guest ? guest.seat || "-" : null).map((m) => ({ id: `mine${m.id}${m.armed ? "a" : ""}`, hex: m.hex, mine: true, armed: Boolean(m.armed) }))], burning: s.burning || [], smoke: (s.smoke || []).filter((c) => c.until > s.time), loose: s.loose || [], strikes: s.status === "running" ? (s.strikes || []).map((x) => ({ ...x, left: Math.max(0, x.at - s.time) })) : [], frozenId: s.freeze?.unitId || null, cone: ["minigun", "fire"].includes(app.sel?.actionId) ? app.cone || null : null });
   objectsView.render(s.objects || [], { time: s.time || 0, pcs: s.units.filter((u) => u.character.team === "pc" && u.pos && !u.defeated && !u.bm?.erased), opened: s.openedDoors || {}, selectedId: app.view === "gm" ? app.objTarget : null });
   const allBtn = $("arenaAll");
   if (allBtn) {

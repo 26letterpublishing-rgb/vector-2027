@@ -386,6 +386,17 @@ export function openLaserPrompt(unitId, dashHex) {
   });
 }
 
+// Deep Breath (Jason, 2026-12-13): 1 Exertion for one Aim that takes no time. Only for characters who have it.
+const breathHTML = (c) => (ownsAbility(c, "deep-breath")
+  ? `<div class="fire-row" data-breath-row><span class="fire-label">Deep Breath<small>1 Exertion: one Aim that takes no time</small></span><div class="fire-seg" data-breath></div></div>` : "");
+function drawBreath(node, c, pick, plan, usable) {
+  const row = node.querySelector("[data-breath]");
+  if (!row) return;
+  const left = c.exertion?.current || 0;
+  const can = usable && left >= 1;
+  const on = plan.ok ? plan.breath : pick.breath && can;
+  row.innerHTML = `<button type="button" data-brt="0" class="${on ? "" : "on"}">No</button><button type="button" data-brt="1" class="${on ? "on" : ""}" ${can ? "" : "disabled"}>Yes <small>${left} left</small></button>`;
+}
 // Fire Gun (Jason, 2026-11-28): pick the target, the gun, how many times to
 // Aim (0-4, unlocked at PER 4), one or two hands, and whether to Reload after.
 // Everything below updates live as the choices change.
@@ -400,7 +411,7 @@ export function openFirePrompt(unitId) {
     ? `<div class="fire-row"><span class="fire-label">Gun</span><div class="fire-seg" data-guns>${fire.guns.map((g) => `<button type="button" data-gun="${escapeHtml(g.uid)}" ${g.fireable ? "" : "disabled"}>${escapeHtml(g.color ? `${g.color} ` : "")}${escapeHtml(g.name)} <small>${g.jammed ? "JAMMED" : `${g.mag}/${g.magazine}`}${g.drawn ? " · in hand" : ""}</small></button>`).join("")}</div></div>` : "";
   const aimHTML = fire.canAim
     ? `<div class="fire-row"><span class="fire-label">Aim<small>each: +${aimSecondsFor(c)}s Prep, +${gunInfo().aimBonus} To-Hit, +1 PER die</small></span>
-        <div class="fire-stepper"><button type="button" data-aim="-1" aria-label="Aim less">−</button><b data-aims>0</b><button type="button" data-aim="1" aria-label="Aim more">+</button></div></div>`
+        <div class="fire-stepper"><button type="button" data-aim="-1" aria-label="Aim less">−</button><b data-aims>0</b><button type="button" data-aim="1" aria-label="Aim more">+</button></div></div>${breathHTML(c)}`
     : ""; // no Aim yet: nothing shown (no hint of what's to come)
   // Drawing (Jason, 2026-11-28: "it needs to be clearer"): a holstered gun
   // is drawn as part of the shot, adding the draw time to Preparation.
@@ -533,6 +544,7 @@ export function openFirePrompt(unitId) {
     node.querySelectorAll("[data-gun]").forEach((b) => b.classList.toggle("on", b.dataset.gun === pick.gunUid));
     const aims = node.querySelector("[data-aims]");
     if (aims) aims.textContent = String(plan.ok ? plan.aims : pick.aims);
+    drawBreath(node, c, pick, plan, plan.ok && plan.canAimNow && plan.heldAims < GUN_RULES.maxAims);
     const sum = node.querySelector("[data-fire-summary]");
     if (!plan.ok) { sum.innerHTML = `<div class="note">${escapeHtml(plan.error)}</div>`; return; }
     // The stopwatch at the top follows the choices (Aim, Draw, Reload).
@@ -586,7 +598,8 @@ export function openFirePrompt(unitId) {
         const b = e.target.closest("button");
         if (!b || b.disabled) return;
         if (b.dataset.gun) { pick.gunUid = b.dataset.gun; pick.twoHanded = false; }
-        if (b.dataset.aim) pick.aims = Math.max(0, Math.min(GUN_RULES.maxAims, pick.aims + Number(b.dataset.aim)));
+        if (b.dataset.aim) pick.aims = Math.max(0, Math.min(GUN_RULES.maxAims - (pick.breath ? 1 : 0), pick.aims + Number(b.dataset.aim)));
+        if (b.dataset.brt) { pick.breath = b.dataset.brt === "1"; if (pick.breath) pick.aims = Math.min(pick.aims, GUN_RULES.maxAims - 1); }
         if (b.dataset.two) pick.twoHanded = b.dataset.two === "1";
         if (b.dataset.rel) pick.reload = b.dataset.rel === "1";
         if (b.dataset.bst) pick.burst = b.dataset.bst === "1";
@@ -717,7 +730,7 @@ export function openRocketPrompt(unitId, hex) {
   const pick = { gunUid: launcher.uid, targetHex: { col: hex.col, row: hex.row }, aims: 0, reload: false };
   const aimHTML = option.canAim
     ? `<div class="fire-row"><span class="fire-label">Aim<small>each: +${aimSecondsFor(c)}s Prep, +${launcher.aimBonus} To-Hit, +1 PER die</small></span>
-        <div class="fire-stepper"><button type="button" data-aim="-1" aria-label="Aim less">−</button><b data-aims>0</b><button type="button" data-aim="1" aria-label="Aim more">+</button></div></div>`
+        <div class="fire-stepper"><button type="button" data-aim="-1" aria-label="Aim less">−</button><b data-aims>0</b><button type="button" data-aim="1" aria-label="Aim more">+</button></div></div>${breathHTML(c)}`
     : ""; // no Aim yet: nothing shown (no hint of what's to come)
   const extraHTML = `<div class="fire-controls">
       <div class="fire-row"><span class="fire-label">Back strap</span><span class="fire-draw" data-draw-note></span></div>
@@ -734,6 +747,7 @@ export function openRocketPrompt(unitId, hex) {
     node.querySelector("[data-reload]").innerHTML = `<button type="button" data-rel="0" class="${pick.reload ? "" : "on"}">No</button><button type="button" data-rel="1" class="${pick.reload ? "on" : ""}" ${ammo > 0 ? "" : "disabled"}>Yes <small>${ammo} left</small></button>`;
     const aims = node.querySelector("[data-aims]");
     if (aims) aims.textContent = String(plan.ok ? plan.aims : pick.aims);
+    drawBreath(node, c, pick, plan, plan.ok);
     const sum = node.querySelector("[data-fire-summary]");
     if (!plan.ok) { sum.innerHTML = `<div class="note">${escapeHtml(plan.error)}</div>`; return; }
     const top = node.querySelector("[data-prompt-timing]");
@@ -771,7 +785,8 @@ export function openRocketPrompt(unitId, hex) {
       node.querySelector(".fire-controls").addEventListener("click", (e) => {
         const b = e.target.closest("button");
         if (!b || b.disabled) return;
-        if (b.dataset.aim) pick.aims = Math.max(0, Math.min(GUN_RULES.maxAims, pick.aims + Number(b.dataset.aim)));
+        if (b.dataset.aim) pick.aims = Math.max(0, Math.min(GUN_RULES.maxAims - (pick.breath ? 1 : 0), pick.aims + Number(b.dataset.aim)));
+        if (b.dataset.brt) { pick.breath = b.dataset.brt === "1"; if (pick.breath) pick.aims = Math.min(pick.aims, GUN_RULES.maxAims - 1); }
         if (b.dataset.rel) pick.reload = b.dataset.rel === "1";
         update(node);
       });

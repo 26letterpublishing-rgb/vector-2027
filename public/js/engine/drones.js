@@ -8,13 +8,14 @@
 //   Most at once = INT Rating (Flock+: INT × 1.25 rounded down, at least +1).
 // In a fight (combat.state.drones, synced to phones with the rest of the state):
 //   drones[shepherdUnitId] = { setting, wave, nextWaveAt, flock: [{ n, status, shield, nextShot }], used, hunter }
-//   status: "waiting" (not flown in yet) | "air" | "down" (destroyed) | "gone" (Kamikaze).
+//   status: "waiting" (not flown in yet) | "air" | "down" (destroyed) | "gone" (Kamikaze); "diving": a Kamikaze on its way (engine/strikes.js).
 //
 // Combat.prototype gets `droneMethods` (combat.js, at the bottom); combat.js calls them from
 // small hooks marked "Drone Shepherd (engine/drones.js)".
 import { attributeRating, skillLevel, corePenalty, rollingDice, resolveOpposed, computeDamage, phaseSeconds, travelSeconds, gunTiming } from "./rules.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { ownsAbility } from "./abilities.js";
+import { sendStrike, STRIKE_SECONDS } from "./strikes.js";
 import * as CT from "./chaostricks.js"; // Chaos Engineer: Double or Nothing, Critical Mass
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, headingDegrees } from "./hexgrid.js";
 import { CONFIG } from "./config.js";
@@ -276,13 +277,15 @@ export const droneMethods = {
       }
     }
   },
-  // Rolled out of sight: no windows, no dice. To-Hit 4D8 + 4 vs the enemy's Defense; 2D8 damage (Gun Drone: × INT).
+  // Rolled out of sight: no windows, no dice. To-Hit 4D8 + 4 + the Shepherd's Computers vs the enemy's Defense;
+  // 2D8 + Computers damage (Gun Drone: × INT). Computers: Jason, 2026-12-13; *it joins the dice, so multipliers scale it.
   droneShoot(owner, d) {
     const targets = this.state.units.filter((u) => !u.defeated && !u.left && u.pos && this.isEnemy(owner, u) && !this.inSmoke(u));
     if (!targets.length) return;
     const T = targets[Math.floor(this.rng() * targets.length) % targets.length];
     const roll = (dice) => dice.map((s) => 1 + Math.floor(this.rng() * s));
-    const atk = checkTotal({ results: roll(DRONE_RULES.checkDice), modifier: DRONE_RULES.checkBonus });
+    const computers = skillLevel(owner.character, "Computers");
+    const atk = checkTotal({ results: roll(DRONE_RULES.checkDice), skill: computers, modifier: DRONE_RULES.checkBonus });
     const phase = this.effectivePhase(T);
     let outcome;
     let defText;
@@ -304,7 +307,7 @@ export const droneMethods = {
     const name = `${owner.character.name}'s Drone`;
     let amount = 0;
     if (hit) {
-      const results = roll(DRONE_RULES.damageDice);
+      const results = [...roll(DRONE_RULES.damageDice), ...(computers ? [computers] : [])];
       const raw = damageSum(results);
       const gun = has(owner, "ds:gun-drone");
       const damage = computeDamage({ raw, strRating: gun ? attributeRating(owner.character, "INT") : 1, attr: "INT", critical: outcome.critical, targetPhase: phase, phaseMult: this.phaseDamage(owner, T, phase) });
@@ -391,7 +394,7 @@ export const droneMethods = {
     const results = roll(pf.damageDice || []);
     const raw = damageSum(results);
     const damage = computeDamage({ raw, core: corePenalty(A), strRating: pf.noMult ? 1 : attributeRating(A, pf.damageAttr), attr: pf.damageAttr, critical: outcome.critical, targetPhase: null, halve: Boolean(pf.burst) && !pf.mech, joker: ownsAbility(A, "joker") });
-    const result = this.hitDrone(owner, d, CT.withChaos(this, damage).applied); // Chaos Engineer: Double or Nothing, Critical Mass
+    const result = this.hitDrone(owner, d, CT.withChaos(this, damage, attacker).applied); // Vector; Chaos Engineer: Double or Nothing, Critical Mass
     const said = { shield: "its Shield breaks", destroyed: "the Drone is destroyed!", bounce: `it bounces off the Shell (${DRONE_RULES.shell}+ needed)` }[result];
     this.log(`${A.name} To-Hit ${check.total} vs ${whose} Defense ${def.total}: ${outcome.critical ? "CRITICAL HIT" : "hit"} for ${damage.applied}: ${said}.`, { kind: result === "destroyed" ? "crit" : "hit", unitId: attacker.id });
     this.emit({ type: "drone-hit", ownerId, n, attackerId: attacker.id, result, amount: damage.applied, critical: Boolean(outcome.critical), shield: Boolean(p.droneTarget.shield) });
@@ -644,28 +647,40 @@ export const droneMethods = {
     }
     if (a.id === "ds-kamikaze") {
       f.used.kamikaze = true;
-      d.status = "gone";
+      d.status = "diving";
       d.nextShot = null;
       const r = droneRecord(attacker.character);
       writeRecord(attacker.character, { have: r.have - 1, broken: r.broken });
-      const K = DRONE_RULES.kamikaze;
-      const victims = s.units.filter((u) => !u.defeated && !u.left && u.pos && hexDistance(this.hexOf(u), hex) <= 1)
-        .map((u) => { const distance = hexDistance(this.hexOf(u), hex); return { id: u.id, distance, share: distance ? K.nearShare : 1 }; });
-      this.log(`${name}: KAMIKAZE DRONE! It dives into hex ${hex.col + 1},${hex.row + 1}${victims.length ? `, catching ${victims.map((v) => this.unit(v.id).character.name).join(", ")}` : " (no one there)"}. That Drone is gone for good.`, { kind: "crit", unitId: attacker.id });
-      this.emit({ type: "drone-kamikaze", ownerId: attacker.id, n: d.n, hex, at });
-      this.emit({ type: "explosion", attackerId: attacker.id, at, hex, reach: 1 });
-      this.afterAttack(attacker, { advance: false });
-      if (!victims.length) return false;
-      s.pending = {
-        type: "resolution", attackerId: attacker.id, targetId: null, batchId, step: "damage-confirm",
-        attack: { exertion: 0 }, defense: null, damage: null, targetPhase: null, profile: { ...KAMIKAZE_PROFILE }, attackStats: {},
-        outcome: { winner: "attacker", critical: false }, blast: { hex: { ...hex }, victims },
-      };
-      s.pending.step = this.afterHitStep(s.pending);
-      this.emit({ type: "pending", pending: s.pending });
-      return true;
+      // Jason, 2026-12-13: it dives for 5 seconds onto a hex everyone sees marked; the Shepherd is free meanwhile.
+      const strike = sendStrike(this, attacker, "kamikaze", hex, { n: d.n });
+      this.log(`${name}: KAMIKAZE DRONE! It dives at hex ${hex.col + 1},${hex.row + 1} and hits in ${STRIKE_SECONDS} s. That Drone is gone for good.`, { kind: "crit", unitId: attacker.id });
+      this.emit({ type: "drone-dive", ownerId: attacker.id, n: d.n, hex, at, id: strike.id });
+      return done();
     }
     return done();
+  },
+  // A Kamikaze Drone reaching its hex (engine/strikes.js): the Shepherd rolls the damage once for everyone.
+  landKamikaze(attacker, { hex, n }, batchId) {
+    const s = this.state;
+    const name = attacker.character.name;
+    const at = hexCenter(this.board, hex);
+    const d = this.state.drones?.[attacker.id]?.flock.find((x) => x.n === n);
+    if (d) d.status = "gone";
+    const K = DRONE_RULES.kamikaze;
+    const victims = s.units.filter((u) => !u.defeated && !u.left && u.pos && hexDistance(this.hexOf(u), hex) <= 1)
+      .map((u) => { const distance = hexDistance(this.hexOf(u), hex); return { id: u.id, distance, share: distance ? K.nearShare : 1 }; });
+    this.log(`BOOM! ${name}'s Kamikaze Drone hits hex ${hex.col + 1},${hex.row + 1}${victims.length ? `, catching ${victims.map((v) => this.unit(v.id).character.name).join(", ")}` : " (no one there)"}.`, { kind: "crit", unitId: attacker.id });
+    this.emit({ type: "drone-kamikaze", ownerId: attacker.id, n, hex, at });
+    this.emit({ type: "explosion", attackerId: attacker.id, at, hex, reach: 1 });
+    if (!victims.length) return false;
+    s.pending = {
+      type: "resolution", attackerId: attacker.id, targetId: null, batchId, step: "damage-confirm",
+      attack: { exertion: 0 }, defense: null, damage: null, targetPhase: null, profile: { ...KAMIKAZE_PROFILE }, attackStats: {},
+      outcome: { winner: "attacker", critical: false }, blast: { hex: { ...hex }, victims },
+    };
+    s.pending.step = this.afterHitStep(s.pending);
+    this.emit({ type: "pending", pending: s.pending });
+    return true;
   },
   // Shoot Drone: the enemy's own To-Hit, as usual (window and all); the Drone's Defense is automatic.
   beginShootDrone(attacker, batchId, finishMiss) {

@@ -1,11 +1,11 @@
 // Once-per-fight Class Abilities you set off yourself (Jason, 2026-12-05/06). None of them costs a turn.
 //   Wildcard (Chaos Engineer): the Decision meter jumps to 90% at once (while it's filling).
-//   Change of Plans (Chaos Engineer): during Preparation, drop the action and choose another, no time lost.
+//   Change of Plans (Chaos Engineer): during Preparation, drop the action and choose another; the new one has no Preparation (2026-12-13).
 //   Mandela Teleport (Ghost Eyes): swap places with any character in the fight, any distance.
 //   Bulk Order (Black Courier): every ally's guns are fully reloaded (a drone drop of ammo; no ammo is used)*.
 //   Nullification (Ghost Eyes): armed ahead of time*; the next attack that would damage them does no damage (every
 //     hit of it). Set off in engine/combat.js dealDamage.
-//   Special Delivery (Black Courier): a drone drops a booby-trapped package on a hex up to 10 away: 8d10 × INT to
+//   Special Delivery (Black Courier): a drone drops a booby-trapped package on a hex up to 10 away, 5 s later (strikes.js): 8d10 × INT to
 //     everyone on it, half to everyone 1 hex away; it can't be Dodged. The hex is a chosen character's*.
 //   Signal Hunter (engine/huntercombat.js): Mark and Call Out (a quick opposed roll on an enemy), The Opening (your
 //     next hit is a critical), Predictive Model (name an enemy who hasn't attacked you: their first attack misses),
@@ -15,22 +15,22 @@
 // when one Ability has two buttons. combat: an engine/combat.js Combat.
 import { CONFIG } from "./config.js";
 import { ownSprite, shapeshift, canShapeshiftTo } from "./creation.js";
-import { computeDamage, attributeRating } from "./rules.js";
 import { hexDistance } from "./hexgrid.js";
 import { ownsAbility } from "./abilities.js";
+import { PACKAGE, STRIKE_SECONDS, sendStrike } from "./strikes.js";
 import { SH_RULES, quickOpposed } from "./huntercombat.js";
 import { trickOptions, useTrick, TRICK_IDS, rollOverwrite } from "./fighttricks.js"; // Return to Sender, Unobserved, Static Touch, Signal Jam, Wireless Takeover
 import { courierFightOptions, useCourierAbility, isCourierAbility } from "./couriertricks.js"; // Hot Delivery, Care Package
-export const SPECIAL_DELIVERY = { dice: 8, sides: 10, range: 10 };
+export const SPECIAL_DELIVERY = PACKAGE; // engine/strikes.js
 
 export const FIGHT_ABILITIES = [
   { id: "ce:wildcard", label: "Wildcard", text: "Decision meter to 90%" },
-  { id: "ce:change-of-plans", label: "Change of Plans", text: "pick a new action, no time lost" },
+  { id: "ce:change-of-plans", label: "Change of Plans", text: "pick a new action: it has no Preparation time" },
   { id: "ge:mandela-teleport", label: "Mandela Teleport", text: "swap places with anyone", target: true },
   { id: "ge:overwrite", label: "Overwrite", text: "1 Reverence: roll Null, your next hit gets Amp ×1 +0.1 per point", repeat: true },
   { id: "ge:nullification", label: "Nullification", text: "the next attack that would hurt you does nothing" },
   { id: "bc:bulk-order", label: "Bulk Order", text: "every ally's guns reloaded" },
-  { id: "bc:special-delivery", label: "Special Delivery", text: "8d10 × INT on their hex, half next to it", target: true },
+  { id: "bc:special-delivery", label: "Special Delivery", text: "a package lands on their hex after 5 seconds: 8d10 × INT, half next to it", target: true },
   { id: "sh:mark", label: "Mark", text: "INT + Psychology vs CHA + Deceive: the party's next hit on them ×2", target: true },
   { id: "sh:call-out", label: "Call Out", text: "CHA + Psychology vs WIL + Composure: Stagger them", target: true },
   { id: "sh:the-opening", label: "The Opening", text: "your next hit is a critical" },
@@ -125,7 +125,8 @@ export function useFightAbility(combat, unitId, id, { targetId = null, sprite = 
     combat.log(`${name}: Wildcard! The Decision meter jumps to 90%.`, { kind: "action", unitId });
   } else if (id === "ce:change-of-plans") {
     combat.toDecision(unit, CONFIG.atbThreshold);
-    combat.log(`${name}: Change of Plans! A new action, no time lost.`, { kind: "action", unitId });
+    unit.planSwitch = true; // the next action has no Preparation (combat.js choose)
+    combat.log(`${name}: Change of Plans! The new action has no Preparation time.`, { kind: "action", unitId });
   } else if (id === "ge:overwrite") {
     unit.character.reverence -= 1;
     combat.emit({ type: "reverence", unitId, left: unit.character.reverence });
@@ -160,19 +161,9 @@ export function useFightAbility(combat, unitId, id, { targetId = null, sprite = 
     if (!target) return { ok: false, error: "Pick where the package lands." };
     (unit.used ||= {})[id] = true;
     const hex = combat.hexOf(target);
-    const results = Array.from({ length: SPECIAL_DELIVERY.dice }, () => 1 + Math.floor(combat.rng() * SPECIAL_DELIVERY.sides));
-    const raw = results.reduce((a, b) => a + b, 0);
-    combat.log(`${name}: Special Delivery! A drone drops a package on ${target.character.name}'s hex: 8d10 = ${raw}.`, { kind: "action", unitId, detail: [results.join(" + ")] });
-    const pf = { kind: "blast", name: "Special Delivery", damageAttr: "INT" };
-    for (const u of [...combat.state.units]) {
-      if (!u.pos || u.defeated) continue;
-      const d = hexDistance(hex, combat.hexOf(u));
-      if (d > 1) continue;
-      const phase = combat.effectivePhase(u);
-      const damage = computeDamage({ raw, strRating: attributeRating(unit.character, "INT"), attr: "INT", critical: false, targetPhase: phase, phaseMult: combat.phaseDamage(unit, u, phase), blast: d ? 0.5 : 1, ...combat.splashMults(unit, u), joker: ownsAbility(unit.character, "joker") });
-      const r = combat.dealDamage(unit, u, damage, { results, raw, pf, critical: false, targetPhase: phase, label: d ? "package, 1 hex away" : "package, same hex" });
-      if (!u.defeated && r?.reachedHp && ["preparation", "execution"].includes(u.phase) && !u.awaitingResolution && !u.finishedExecution) combat.interrupt(u);
-    }
+    const strike = sendStrike(combat, unit, "package", hex); // engine/strikes.js: it lands there after 5 s
+    combat.log(`${name}: Special Delivery! A drone is bringing a package to hex ${hex.col + 1},${hex.row + 1}. It lands in ${STRIKE_SECONDS} s.`, { kind: "action", unitId });
+    combat.emit({ type: "strike-sent", unitId, id: strike.id, hex, what: "package" });
   }
   else if (id.startsWith("sh:")) {
     const picked = option.targets?.some((t) => t.id === targetId) ? combat.unit(targetId) : null;

@@ -41,6 +41,7 @@ the working build; `../Vector 2027/` is Codex's old build.
   (`termScreen()`); changing screens clears then types (`drawTerm`); same-screen redraws show at once except `[data-type-key]`
   elements, which delete and retype. The intro plays once per browser session (`vector.introSeen`).
 - Lore Videos (2026-12-12): `engine/lorevideos.js` (episode list, release rules; room state `h.lore`), `ui/lorevideos.js` (player with Skip, inbox dropdown), `css/lorevideos.css`; main.js `loreCheck()` holds the award cards (`app.loreHold`) until the video is done; GM setting in gmtools `loreHTML`.
+- Delayed strikes (2026-12-13): `engine/strikes.js` (Special Delivery, Kamikaze Drone: `state.strikes`, 5 s, marked hexes drawn by map.js `renderStrikes`).
 - Death saves: `engine/deathsave.js` (rules), `fight/deathsave.js` (`playScene`/`syncScene` run the scene on the dying player's screen), `ui/deathscene.js` (glitch, melt, slow grey dice, tone, heartbeat), `ui/screenpicture.js` (the melt's one canvas picture; page copies crashed iPhones), `ui/dicerun.js` (Die Fusion / Dice Explosions! for these rolls).
 - `public/js/ui/sheetview.js`: read-only sheet used by the menu. `ui/sprites.js`: icon list.
 - Edit files with the Edit tool or Node, not PowerShell `Get-Content`/`Set-Content`

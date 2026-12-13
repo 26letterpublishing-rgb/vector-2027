@@ -24,7 +24,22 @@ export const NPC_ONLY_RACES = ["Xithx"];
 export const HUMAN_START_XP = 20;
 // Race starting Abilities (Jason, 2026-12-07) replace Race Abilities from the Milestone draws. Characters made before
 // get them when their room or campaign loads: the blank Race cards they drew go*, and a Human gets the 20 XP once*.
+// Brutal Dice became Brutal Fusion and Brutal Explosions (Jason, 2026-12-13): whoever had it gets both. Cards already
+// offered or locked become Brutal Fusion*; a ban covers both*.
+export function splitBrutal(c) {
+  const had = (c?.abilities || []).find((a) => a?.id === "brutal");
+  if (had) {
+    const { name: _, ...rest } = had;
+    c.abilities = c.abilities.flatMap((a) => (a?.id !== "brutal" ? [a] : [["brutal-fusion", "Brutal Fusion"], ["brutal-explosions", "Brutal Explosions"]]
+      .filter(([id]) => !c.abilities.some((x) => x?.id === id)).map(([id, name]) => ({ ...rest, id, name }))));
+  }
+  if (c?.bannedAbilities?.includes("brutal")) c.bannedAbilities = [...new Set(c.bannedAbilities.flatMap((id) => (id === "brutal" ? ["brutal-fusion", "brutal-explosions"] : [id])))];
+  for (const [slot, id] of Object.entries(c?.lockedAbilities || {})) if (id === "brutal") c.lockedAbilities[slot] = "brutal-fusion";
+  for (const m of c?.pendingMilestones || []) if (Array.isArray(m?.options)) m.options = m.options.map((id) => (id === "brutal" ? "brutal-fusion" : id));
+  return c;
+}
 export function applyRaceStart(c) {
+  splitBrutal(c);
   if (!c || c.team === "npc") return c;
   if (Array.isArray(c.abilities)) c.abilities = c.abilities.filter((a) => !/^ph:race:/.test(String(a?.id || "")));
   if (!c.raceStart) {

@@ -6557,3 +6557,22 @@ Full list with every new bullet: doc-updates/batch-2026-12-13-ability-tweaks.txt
 - **Mastery!**: Rating 14: 1 · 15: 2 · 16: 4.
 - **Clearer bullets** on every awkward card (Jason: "Yes, all of them"): each bullet is a plain sentence that reads on its own. No rules changed.
 - *Shrapnel's and Shatterpoint's longer descriptions now say the same sentence as their bullet.
+
+## 2026-12-13: Ability tweaks, round two (Jason's "#commit")
+Items 7 to 28 of doc-updates/batch-2026-12-13-ability-tweaks.txt.
+- **Brutal Dice is now two Abilities**: Brutal Fusion (needs STR or PER Die Fusion) and Brutal Explosions (needs STR or PER Dice Explosions!). Balls for both:
+  STR and PER 9: 1 · 11: 2 · 13: 4 · 15+: 8, added up. Anyone who had Brutal Dice gets both (`splitBrutal`, on rooms, campaign files and character files).
+- **Balls**: Broken Vessel Shot / Mega-Power Melee 2: 1 · 3: 2 · 4: 4 · 5: 8 · 6+: 16. Joker Gambling 6: 1 · 7+: 2, Null 12: 1 · 14+: 2. Poise Under Pressure adds
+  Composure 6+: 32. Sidestep REA 4: 1 · 5: 2 · 6: 4 · 8+: 8. Clear Eyes needs PER 8. Loyalty Card: Persuade as well as Gambling (*the same table, max 36).
+- **Numbers**: Coiled +2; Low Guard no penalty; Shrug It Off 1.25 s. **Text**: Pack Mule (no fractions), Stubborn Pulse, Double or Nothing.
+- **Adrenaline II** (new, needs Adrenaline): +1 Exertion at the start of each turn. WIL 6: 1 · 8+: 2; Self-Control 2: 1 · 3: 2 · 4+: 4. *Whenever the Decision meter
+  fills, not on the go that follows a Move, Kip-Up, Counterattack or Change of Plans; *never past the maximum.
+- **Deep Breath** (new effect; the +1 Exertion at the start of a fight is gone): 1 Exertion adds one Aim that takes no time. WIL 4: 1 · 6: 2 · 8+: 4; Firearms
+  2: 1 · 3: 2 · 4+: 4. *Once per shot, within the 4-Aim limit, rocket launchers too; *the Exertion is spent even if the shot is interrupted.
+- **Vector** (new): all your damage × (1 + Vector Score ÷ 100). 1 ball once 5 Milestones are behind you (*so first possible at the 6th). *Not on a Called Shot
+  ("no multipliers at all") or a barrel's or car's own explosion; *fire you start counts.
+- **5-second strikes** (`engine/strikes.js`): Special Delivery and the Kamikaze Drone mark a hex for everyone (amber, with a countdown) and land 5 s of fight time later.
+  *The hex is fixed when it's sent; *it lands even if the sender goes down; *a diving Drone can't be shot down.
+- **Coin Flip**: heads gives +1 Reverence, up to 10. *Coin Flip II's flips too, for the flip that counts.
+- **Change of Plans**: the new action has 0 s of Preparation, *whatever is in it (drawing, Aims, Critical Mass). Only that one action.
+- **Black Swan**: once per session. **Tiny Guns**: + Computers to the Drones' To-Hit and damage (*joins the dice before the multipliers; *not Kamikaze or Swarm Strike).

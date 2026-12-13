@@ -1,9 +1,9 @@
 // The numbers behind the last four Insights (Jason, 2026-12-13; engine/insight.js): what a pool of dice usually rolls,
 // average damage, and the chance to live through a death save. Pure rules, no DOM.
 //
-// Plain dice are worked out exactly. Dice Explosions!, Die Fusion and Brutal Dice are played out many times with a fixed
+// Plain dice are worked out exactly. Dice Explosions!, Die Fusion and the Brutal Abilities are played out many times with a fixed
 // seed (the same character always reads the same), through the fight's own dice run.
-import { addThrow, hasAbility, newDiceRun, ownsAbility } from "./abilities.js";
+import { addThrow, brutalOf, hasAbility, newDiceRun } from "./abilities.js";
 import { biggerDie, knucklesOn } from "./combat.js";
 import { DEATH_SAVE, deathSaveDice, deathSaveDifficulty, deathSaveWait } from "./deathsave.js";
 import { keepHighestTwo } from "./dice.js";
@@ -54,16 +54,16 @@ export function checkSpread(character, attr) {
 export const averageOf = (spread) => [...spread].reduce((t, [v, p]) => t + v * p, 0);
 export const chanceOf = (spread, need) => Math.min(1, [...spread].reduce((t, [v, p]) => t + (v >= need ? p : 0), 0));
 
-// Damage dice with Brutal Dice, times the Attribute multiplier, rounded down: the average hit on someone between
+// Damage dice with Brutal Fusion / Brutal Explosions, times the Attribute multiplier, rounded down: the average hit on someone between
 // actions, with no critical and nothing else added.
 export function averageDamage(character, sides, mult = 1) {
-  const brutal = ownsAbility(character, "brutal");
+  const brutal = brutalOf(character);
   const plain = () => sides.reduce((spread, d) => {
     const next = new Map();
     for (const [t, p] of spread) for (let v = 1; v <= d; v += 1) next.set(t + v, (next.get(t + v) || 0) + p / d);
     return next;
   }, new Map([[0, 1]]));
-  const spread = remember(`damage:${sides}:${brutal}`, () => (brutal ? played(sides, character, "DMG", { damage: true, brutal: true }, sum) : plain()));
+  const spread = remember(`damage:${sides}:${brutal?.fuse}:${brutal?.explode}`, () => (brutal ? played(sides, character, "DMG", { damage: true, brutal }, sum) : plain()));
   return [...spread].reduce((t, [v, p]) => t + Math.floor(v * mult + 1e-9) * p, 0);
 }
 // The dice a Punch rolls for damage (Third-Eye Knuckles: one size bigger).
