@@ -36,53 +36,51 @@ const ready = (text) => { say.textContent = text; buttons.forEach((b) => { b.dis
 await until(() => frame.contentDocument?.readyState === "complete" && frame.contentDocument.getElementById("diceRollShell"));
 const doc = frame.contentDocument, win = frame.contentWindow;
 const script = doc.createElement("script"); script.type = "module";
-script.textContent = `import * as main from "/js/main.js"; import * as scene from "/js/ui/deathscene.js"; import { music } from "/js/ui/music.js"; import { sound } from "/js/ui/sound.js"; import { diceRun } from "/js/ui/dicerun.js"; window.dsPreview = { main, scene, music, sound, diceRun };`;
+script.textContent = `import * as main from "/js/main.js"; import * as scene from "/js/ui/deathscene.js"; import { music } from "/js/ui/music.js"; import { sound } from "/js/ui/sound.js"; window.dsPreview = { main, scene, music, sound };`;
 doc.body.append(script);
-const { main, scene, music, sound, diceRun } = await until(() => win.dsPreview);
-const { combat, roller, app } = main;
+const { main, scene, music, sound } = await until(() => win.dsPreview);
+const { combat, app } = main;
 combat.begin();
 combat.advance = () => {}; // the fight stands still; only the death save's countdown moves
 await new Promise((r) => setTimeout(r, 300));
 [...doc.querySelectorAll("button")].find((b) => /^john doe$/i.test(b.textContent.trim()))?.click();
 ready("John Doe goes down, waiting for a death save. How should it end?");
 
+// The fight itself plays the scene (fight/deathsave.js); this page only sets John up, runs the countdown and tidies up.
 buttons.forEach((b) => b.addEventListener("click", async () => {
   buttons.forEach((x) => { x.disabled = true; });
   skip.disabled = false;
   sound.unlock(); music.start();
-  const s = combat.state, john = combat.unit("john"), before = { ...john.character.hp };
-  john.character.hp = { ...before, stability: 0, core: 0 };
-  const others = (john.character.abilities || []).filter((a) => a.id !== "long-fade");
-  john.character.abilities = document.getElementById("fade").checked ? [...others, { id: "long-fade", name: "Long Fade" }] : others;
+  const on = (id) => document.getElementById(id).checked;
+  const s = combat.state, john = combat.unit("john"), c = john.character, before = JSON.stringify(c), start = s.time;
+  // Small dice explode and fuse often, so they're easy to see here
+  c.attributes.WIL.dice = on("tricks") ? [4, 4, 4] : [6, 6, 8];
+  c.abilities = [...(on("tricks") ? ["fusion:WIL", "explode:WIL"] : []), ...(on("fade") ? ["long-fade"] : [])].map((id) => ({ id, name: id }));
+  c.reverenceUnlocked = true; c.reverence = on("rev") ? 4 : 0; c.deathSaves = 0;
+  c.hp = { ...c.hp, stability: 0, core: 0 };
   combat.defeat(john); combat.deathChoice("john", "save");
-  const start = s.time, end = john.deathSave.at, length = end - start;
-  let t = 0, last = performance.now();
+  const need = { real: 10, live: 2, die: 40 }[b.dataset.go];
+  john.deathSave.aid = need - combat.deathDifficulty(john);
+  const end = john.deathSave.at, length = end - start;
+  let t = 0, last = performance.now(), result = null;
+  const listen = (e) => { if (e.type === "death-save" && e.unitId === "john") result = e; };
+  combat.on(listen);
   skip.onclick = () => { t = Math.max(t, length - 5); };
   say.textContent = "Waiting for help…";
   while (t < length) {
     await new Promise((r) => setTimeout(r, 50));
     const now = performance.now(); t += (now - last) / 1000; last = now;
-    s.time = Math.min(end - 0.001, start + t);
-    scene.setGlitch(Math.min(1, t / length));
+    s.time = Math.min(end, start + t);
   }
   skip.disabled = true;
   say.textContent = "Time's up.";
-  await scene.melt();
-  // Small dice explode and fuse often, so they're easy to see here
-  const tricks = document.getElementById("tricks").checked, sides = tricks ? [4, 4, 4] : [6, 6, 8], pool = tricks ? "3D4" : "2D6 + 1D8";
-  const who = { abilities: tricks ? [{ id: "fusion:WIL" }, { id: "explode:WIL" }] : [] };
-  const resist = 1, need = { real: 10, live: 2, die: 40 }[b.dataset.go];
-  await scene.prompt({ title: "John Doe\nRoll to live", text: `Roll Willpower (${pool}, best two) + Resist Death ${resist} × 2. You need ${need} or more.` });
-  const add = (dice) => [...dice].sort((x, y) => y - x).slice(0, 2).reduce((x, y) => x + y, 0) + resist * 2;
-  let have = document.getElementById("rev").checked ? 4 : 0;
-  const reroll = () => (have >= 2 ? { cost: 2, have, spend: () => { have -= 2; return true; } } : null);
-  const run = await scene.roll(roller, { makeRun: () => diceRun(who, "WIL", sides), reroll, difficulty: need, total: add, subtitle: `Willpower ${pool} (best two) + Resist Death ${resist} × 2` });
-  const dice = run.values(), total = add(dice);
-  // Put John back on their feet for the next go, under the black
-  combat.clearDeathSave?.(john); john.character.hp = before; combat.revive(john); s.time = start; app.sig = "";
-  await new Promise((r) => setTimeout(r, 200));
-  if (total >= need) await scene.revive(); else await scene.gameOver((done) => music.end("lose", { sound: true, card: true, onClose: done }));
-  ready(`Rolled ${dice.join(", ")}: total ${total}, needed ${need}. ${total >= need ? "They lived." : "They died."} Play it again?`);
+  combat.tickDeathSaves();
+  await until(() => result && !scene.deathSceneShowing());
+  // Put John back on their feet for the next go
+  for (const k of Object.keys(c)) delete c[k];
+  Object.assign(c, JSON.parse(before));
+  combat.revive(john); s.time = start; app.sig = "";
+  ready(`Total ${result.total}, needed ${result.difficulty}. ${result.ok ? "They lived." : "They died."} Play it again?`);
 }));
 </script>
 </body>

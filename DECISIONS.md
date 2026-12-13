@@ -6505,3 +6505,5 @@ Jason: "if reverence is owned, the player still gets the option to spend to rero
 - The fight's Game Over waits for the last death save (Jason: "Yes, wait"), and for the GM's choice. Survived or knocked
   out: it shows after that. Died: the Game Over in the scene is the only one on that screen; everyone else gets theirs then.
   Someone back up in the meantime: none. Victory doesn't wait*.
+- No glitch once the melt starts: nothing after the skull glitches (Jason). The preview page now plays the fight's own scene
+  (it had two glitches running at once).
