@@ -27,14 +27,22 @@ function words(g, node, s) {
   if (!text.trim()) return;
   const range = document.createRange();
   g.fillStyle = s.color; g.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; g.textBaseline = "middle"; g.textAlign = "left";
+  const spaced = parseFloat(s.letterSpacing) > 1; // spread-out letters go one by one
   const up = s.textTransform === "uppercase";
+  if (s.writingMode !== "horizontal-tb") { // sideways tabs
+    range.selectNodeContents(node);
+    const r = range.getBoundingClientRect();
+    g.save(); g.translate(r.left + r.width / 2, r.top + r.height / 2); g.rotate(Math.PI / 2); g.textAlign = "center";
+    g.fillText(up ? text.trim().toUpperCase() : text.trim(), 0, 0, r.height); g.restore();
+    return;
+  }
   let line = "", start = null;
   const put = () => { if (line.trim()) g.fillText(up ? line.toUpperCase() : line, start.left, start.top + start.height / 2, start.width); line = ""; start = null; };
-  for (const bit of text.matchAll(/\S+\s*/g)) {
+  for (const bit of text.matchAll(spaced ? /\S/g : /\S+\s*/g)) {
     range.setStart(node, bit.index); range.setEnd(node, bit.index + bit[0].trimEnd().length);
     const r = range.getBoundingClientRect();
     if (!r.width || r.bottom < 0 || r.top > innerHeight) continue;
-    if (start && Math.abs(r.top - start.top) > 3) put();
+    if (start && (spaced || Math.abs(r.top - start.top) > 3)) put();
     if (!start) start = { left: r.left, top: r.top, height: r.height, width: 0 };
     start.width = Math.max(1, r.right - start.left);
     line += bit[0].replace(/\s+/g, " ");
@@ -89,13 +97,21 @@ function paint(g, el, alpha, scale) {
   if (s.display === "none") return;
   alpha *= Number(s.opacity);
   if (alpha < 0.02) return;
-  const r = el.getBoundingClientRect(), seen = s.visibility !== "hidden", inSvg = el instanceof SVGElement && !(el instanceof SVGSVGElement);
+  const r = el.getBoundingClientRect(), seen = s.visibility !== "hidden", nested = el instanceof SVGSVGElement && el.ownerSVGElement, inSvg = el instanceof SVGElement && !(el instanceof SVGSVGElement);
   const off = r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth;
-  if (off && (inSvg || s.overflow !== "visible")) return;
+  if (off && (inSvg || nested || s.overflow !== "visible")) return;
   g.save();
   g.globalAlpha = alpha;
   if (inSvg) { if (seen && el.localName !== "g") { try { shape(g, el, s, scale); } catch { /* an odd shape */ } } g.setTransform(scale, 0, 0, scale, 0, 0); if (el.localName === "text") { g.restore(); return; } }
-  else {
+  else if (nested) {
+    // One frame cut out of a sprite sheet: only its own window shows
+    const m = el.parentNode.getScreenCTM?.(), n = (k) => el[k].baseVal.value;
+    if (m && s.overflow !== "visible") {
+      g.setTransform(scale * m.a, scale * m.b, scale * m.c, scale * m.d, scale * m.e, scale * m.f);
+      g.beginPath(); g.rect(n("x"), n("y"), n("width"), n("height")); g.clip();
+      g.setTransform(scale, 0, 0, scale, 0, 0);
+    }
+  } else {
     const round = parseFloat(s.borderTopLeftRadius);
     if (seen && !off && r.width) {
       if (color(s.backgroundColor)) { box(g, r, round); g.fillStyle = s.backgroundColor; g.fill(); }
