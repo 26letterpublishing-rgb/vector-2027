@@ -63,9 +63,10 @@ buttons.forEach((b) => b.addEventListener("click", async () => {
   say.textContent = "Time's up.";
   await scene.melt();
   const sides = [6, 6, 8], resist = 1, need = { real: 10, live: 2, die: 40 }[b.dataset.go];
-  await scene.prompt({ title: "John Doe: roll to live", text: `Roll Willpower (2D6 + 1D8, best two) + Resist Death ${resist} × 2. You need ${need} or more.` });
-  const dice = await scene.roll(roller, { sides, subtitle: `Willpower 2D6 + 1D8 (best two) + Resist Death ${resist} × 2 · need ${need}` });
-  const total = [...dice].sort((x, y) => y - x).slice(0, 2).reduce((x, y) => x + y, 0) + resist * 2;
+  await scene.prompt({ title: "John Doe\nRoll to live", text: `Roll Willpower (2D6 + 1D8, best two) + Resist Death ${resist} × 2. You need ${need} or more.` });
+  const add = (dice) => [...dice].sort((x, y) => y - x).slice(0, 2).reduce((x, y) => x + y, 0) + resist * 2;
+  const dice = await scene.roll(roller, { sides, difficulty: need, total: add, subtitle: `Willpower 2D6 + 1D8 (best two) + Resist Death ${resist} × 2` });
+  const total = add(dice);
   // Put John back on their feet for the next go, under the black
   combat.clearDeathSave?.(john); john.character.hp = before; combat.revive(john); s.time = start; app.sig = "";
   await new Promise((r) => setTimeout(r, 200));

@@ -14,7 +14,7 @@ import { sound } from "./sound.js";
 import { audioPrefs } from "./audioprefs.js";
 import { screenPicture } from "./screenpicture.js";
 
-export const DEATH_SCENE = { meltMs: 3400, skullMs: 1900, reviveMs: 2400, slow: 0.2, beatMs: 1000, grey: "#8d9094" };
+export const DEATH_SCENE = { meltMs: 3400, skullMs: 1900, reviveMs: 2400, slow: 0.2, beatMs: 1000, resultMs: 3000, grey: "#8d9094" };
 const SKULL = "assets/hallucinations/death-skull.png";
 const GLYPHS = "█▓▒░#%&/\\<>[]{}=+*?!01";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -36,10 +36,14 @@ const STYLE = `
 .ds-prompt{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;text-align:center;color:#fff;opacity:0;transition:opacity .9s;font-family:var(--mono,ui-monospace,Consolas,monospace)}
 .ds-prompt.on{opacity:1}
 .ds-prompt small{letter-spacing:.4em;font-size:12px;color:#fff;opacity:.75;margin-right:-.4em}
-.ds-prompt h2{margin:0;font-size:clamp(24px,7vw,40px);color:#fff;font-weight:600}
+.ds-prompt h2{margin:0;font-size:clamp(24px,7vw,40px);color:#fff;font-weight:600;white-space:pre-line}
 .ds-prompt p{margin:0;max-width:34ch;font-size:16px;line-height:1.55;color:#fff}
 .ds-prompt button{margin-top:14px;min-width:190px;padding:14px 26px;font:inherit;font-size:18px;color:#fff;background:#a3121c;border:1px solid #ff4a55;border-radius:4px;cursor:pointer}
 .ds-prompt button:hover,.ds-prompt button:focus-visible{background:#c91a26}
+.ds-score{position:fixed;left:0;right:0;bottom:calc(6vh + env(safe-area-inset-bottom));z-index:2311;display:grid;gap:10px;text-align:center;pointer-events:none;
+  font:700 clamp(22px,6.6vw,38px)/1.2 var(--mono,ui-monospace,Consolas,monospace);letter-spacing:.04em;color:#ff3b47}
+.ds-score .you{color:#fff;opacity:0;transform:scale(1.25);transition:opacity .35s,transform .35s}
+.ds-score .you.on{opacity:1;transform:none}
 body.ds-rolling .dice-roll-shell{z-index:2310;background:transparent;backdrop-filter:none}
 body.ds-rolling .dice-roll-copy strong,body.ds-rolling .dice-roll-copy span,body.ds-rolling .dice-roll-copy span *{color:#fff!important;text-shadow:none!important}
 body.ds-over .ko{z-index:2320;background:rgba(10,0,3,.94)}
@@ -273,13 +277,24 @@ export function prompt({ kicker = "DEATH SAVE", title, text, button = "Roll" }) 
   });
 }
 
-export function roll(roller, { sides, title = "Death save", subtitle = "" }) {
+// difficulty shows under the dice from the start; once they've landed and pulsed, total(results) shows above it and
+// everything holds still long enough to read.
+export function roll(roller, { sides, title = "Death save", subtitle = "", difficulty, total }) {
   document.body.classList.add("ds-rolling");
   const quiet = heartbeat();
+  const score = document.createElement("div"); score.className = "ds-score ds-own"; score.setAttribute("role", "status");
+  score.innerHTML = `<div class="you">YOUR RESULT: <span></span></div><div>DIFFICULTY: ${Number(difficulty)}</div>`;
+  document.body.append(score);
   return new Promise((resolve) => {
     roller.rollPool({
-      sides, title, subtitle, fusion: false, slow: DEATH_SCENE.slow, colors: sides.map(() => DEATH_SCENE.grey),
-      onSettled: (results) => { quiet(); roller.stop(); document.body.classList.remove("ds-rolling"); resolve(results); },
+      sides, title, subtitle, fusion: false, keepDice: true, slow: DEATH_SCENE.slow, colors: sides.map(() => DEATH_SCENE.grey),
+      onSettled: async (results) => {
+        quiet();
+        score.querySelector("span").textContent = total(results);
+        score.querySelector(".you").classList.add("on");
+        await wait(DEATH_SCENE.resultMs);
+        roller.stop(); score.remove(); document.body.classList.remove("ds-rolling"); resolve(results);
+      },
     });
   });
 }
