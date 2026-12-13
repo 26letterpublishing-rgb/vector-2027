@@ -995,7 +995,7 @@ export class Combat {
     s.pending = null;
     s.victory = null;
     s.deathChoices = [];
-    for (const unit of s.units) delete unit.deathSave;
+    for (const unit of s.units) { delete unit.deathSave; delete unit.firstAid; }
     for (const unit of s.units) {
       const c = unit.character;
       // Jason, 2026-11-28: HP and Exertion carry over between fights (resting
@@ -1205,7 +1205,7 @@ export class Combat {
     s.pending = null;
     s.victory = null;
     s.deathChoices = [];
-    for (const unit of s.units) delete unit.deathSave;
+    for (const unit of s.units) { delete unit.deathSave; delete unit.firstAid; }
     for (const unit of s.units) {
       // A rematch starts as the last fight did (fresh, outside encounters).
       const start = unit.startVitals;
@@ -1272,7 +1272,7 @@ export class Combat {
       if (skipId && this.state.pending?.expired) this.interruptExpired();
       this.takeDueRockets(); // rockets that land now explode first
       this.processBatch(due);
-      if (this.state.pending) break;
+      if (this.state.pending || this.deathWaiting()) break;
     }
   }
 
@@ -1590,6 +1590,9 @@ export class Combat {
         } else if (unit.action.id === "mech-enter" || unit.action.id === "mech-exit") {
           this.finishMechStep(unit);
           if (!unit.defeated && unit.phase === "execution") this.enterPhase(unit, "recovery");
+        } else if (unit.action.id === "first-aid") {
+          this.finishFirstAid(unit); // engine/deathsave.js
+          if (!unit.defeated) this.enterPhase(unit, "recovery");
         } else if (unit.action.id === "purge-nanites") {
           BM.bmFinishPurge(this, unit); // Black Market weapons
           if (!unit.defeated) this.enterPhase(unit, "recovery");
@@ -1811,6 +1814,9 @@ export class Combat {
     // Use Item (Jason, 2026-12-06): Medical items, the Back-Alley Stim and Stims.
     const usableNow = this.fightItems(unit);
     if (usableNow.length) list.push({ id: "use-item", label: "Use Item", enabled: usableNow.some((i) => i.enabled), note: usableNow.some((i) => i.enabled) ? undefined : usableNow.every((i) => i.blocked) ? "Lazarus still waiting" : "no one to use it on", items: usableNow });
+    // First Aid (engine/deathsave.js): an ally on your hex waiting for a death save.
+    const dying = this.firstAidTargets(unit);
+    if (dying.length) list.push({ id: "first-aid", label: "First Aid", enabled: true, targets: dying.map((u) => u.id) });
     // Tripod: while prone, set it up on a gun that has one.
     const tripods = unit.prone ? this.guns(unit).filter((g) => g.weapon.tripod && unit.tripodUid !== g.uid) : [];
     if (tripods.length) list.push({ id: "tripod", label: "Set Up Tripod", enabled: true, guns: tripods.map((g) => ({ uid: g.uid, name: g.weapon.name })) });
@@ -1948,6 +1954,7 @@ export class Combat {
       const real = g && this.gun(unit, g.uid);
       return soloGunTiming(actionId, real ? real.weapon : g ? WEAPONS[g.weapon] : null, real ? this.reloadRounds(unit, real) : null, unit.character);
     }
+    if (actionId === "first-aid") return this.firstAidTiming(unit);
     if (actionId === "purge-nanites") return BM.bmTiming(this, unit, actionId); // Black Market weapons
     return actionTiming(unit.character, actionId);
   }
@@ -2818,6 +2825,9 @@ export class Combat {
             ? `SPRINT: PREP ${fmt(SPRINT.prepSeconds)}s run-up · MOVE SPD ${spd} ×${SPRINT.speed} · TRAVEL ${fmt(timing.execution.seconds)}s · Dodge +${SPRINT.dodge} while running`
             : `MOVE SPD ${spd} · ${CONFIG.secondsPerMoveSpeed}s per ${spd} hex · TRAVEL ${fmt(timing.execution.seconds)}s`],
       });
+    } else if (choice.id === "first-aid") {
+      const r = this.chooseFirstAid(unit, choice); // engine/deathsave.js
+      if (!r.ok) return r;
     } else if (choice.id === "purge-nanites") {
       // Black Market weapons: a Medical check on someone's nanites.
       const r = BM.bmChoosePurge(this, unit, choice);

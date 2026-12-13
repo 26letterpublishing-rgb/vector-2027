@@ -6466,3 +6466,16 @@ stays where it was*, and a waiting death save is cancelled. Someone still standi
 ally goes down while the kit is being used on them, they get 5 Core*. Same timing (1.5 / 4 / 1.5). The shop text says it
 and the fight window marks who is "(down)". Saving someone without an item (a Medical roll) was asked, not answered.
 - Defibrillator price (Jason, 2026-12-12): "Make it cheaper. 60 karma" (was 120). Nothing else about it changes.
+
+## 2026-12-12 — First Aid on a dying ally
+Jason: "make it so an ally can roll INT + First Aid difficulty equal to the targets Death Save. If they succeed, lower the
+Death Save difficulty by 1. If its a critical success, by 2, and a critical failure, -1." Answers: the Skill is Medical;
+a critical failure makes it 1 harder; it changes this death save only; one try per ally per countdown; 1 / 3 / 1 s.
+- Built (engine/deathsave.js, fight/deathsave.js): a First Aid action, offered while an ally on your hex is waiting for a
+  death save. DEX + Medical / INT + Medical / REA + Composure shorten it*. At the end of Execution the medic rolls on
+  their own screen and the clock waits. Criticals as on GM checks: double or more, half or less. A plain failure: nothing.
+- *INT keeps the best two dice; wounds (Core penalty) and Stims count; no Exertion or Reverence reroll. First Aid from a
+  second ally rolls against the already changed difficulty. Interrupted before the roll: the try isn't used up. Two
+  dying allies on the hex: the one with the least time. The countdown strip shows the difficulty.
+- No allies in Explore Features (everyone fights everyone), so it only shows up in real encounters.
+- Defibrillator with unlimited uses: Jason dropped the idea (they had read the 3 charges as 3 uses).

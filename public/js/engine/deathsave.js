@@ -11,11 +11,21 @@
 // On the character: c.deathSaves (how many death saves they've ever rolled).
 // In a fight: combat.state.deathChoices (unit ids the GM still has to decide), unit.deathSave = { at, wait, due }.
 
-import { rollingDice, skillLevel } from "./rules.js";
-import { checkTotal } from "./dice.js";
+// First Aid (Jason, 2026-12-12): an ally on their hex rolls INT (best two) + Medical against that death save's
+// difficulty. Success: 1 easier. Critical success (double): 2 easier. Critical failure (half or less): 1 harder.
+// Only this death save changes (unit.deathSave.aid), and each ally gets one try per countdown (unit.deathSave.tried).
+// An action, 1 / 3 / 1 s; the clock waits for the medic's roll (medic.firstAid = { targetId }).
+
+import { rollingDice, skillLevel, gunTiming, corePenalty } from "./rules.js";
+import { checkTotal, checkVerdict } from "./dice.js";
+import { sameHex } from "./hexgrid.js";
 import { ownsAbility } from "./abilities.js";
 
 export const DEATH_SAVE = { difficulty: 10, waitSeconds: 20, longWaitSeconds: 60, minSeconds: 1, skillTimes: 2, pulse: 5 };
+export const FIRST_AID = {
+  success: -1, critical: -2, criticalFail: 1,
+  phases: { preparation: { base: 1, attribute: "DEX", skill: "Medical" }, execution: { base: 3, attribute: "INT", skill: "Medical" }, recovery: { base: 1, attribute: "REA", skill: "Composure" } },
+};
 export const DEATH_CHOICES = ["save", "knockout", "kill"];
 
 const rolled = (c) => Math.max(0, Math.floor(c?.deathSaves || 0));
@@ -44,7 +54,7 @@ export const deathSaveMethods = {
     this.emit({ type: "death-choice", unitId: unit.id });
   },
   deathWaiting() {
-    return Boolean(this.state.deathChoices?.length) || this.state.units.some((u) => u.deathSave?.due);
+    return Boolean(this.state.deathChoices?.length) || this.state.units.some((u) => u.deathSave?.due || this.firstAidSpec(u.id));
   },
   // The GM: "save" (the countdown starts), "knockout" (down, no roll) or "kill".
   deathChoice(unitId, choice) {
@@ -78,11 +88,74 @@ export const deathSaveMethods = {
       this.emit({ type: "death-roll", unitId: u.id });
     }
   },
+  // This death save's difficulty, First Aid included.
+  deathDifficulty(unit) {
+    return deathSaveDifficulty(unit.character) + (unit.deathSave?.aid || 0);
+  },
+  // ---- First Aid (an action) ----
+  // Allies on your hex waiting for a death save that you haven't tried to help yet; the soonest one first*.
+  firstAidTargets(unit) {
+    if (!unit?.pos || unit.defeated) return [];
+    const here = this.hexOf(unit);
+    return this.state.units.filter((u) => u !== unit && u.pos && !u.left && u.deathSave && !u.deathSave.due && !u.character.deceased && !this.isEnemy(unit, u)
+      && !(u.deathSave.tried || []).includes(unit.id) && sameHex(here, this.hexOf(u))).sort((a, b) => a.deathSave.at - b.deathSave.at);
+  },
+  firstAidTiming(unit) {
+    return gunTiming(unit.character, { phases: FIRST_AID.phases });
+  },
+  chooseFirstAid(unit, choice) {
+    const targets = this.firstAidTargets(unit);
+    const target = choice.targetId ? targets.find((u) => u.id === choice.targetId) : targets[0];
+    if (!target) return { ok: false, error: "No one dying on your hex you can still help." };
+    const timing = this.firstAidTiming(unit);
+    unit.action = { id: "first-aid", targetId: target.id, timing: { preparation: timing.preparation.seconds, execution: timing.execution.seconds, recovery: timing.recovery.seconds }, detail: timing };
+    unit.atb = 0;
+    this.log(`${unit.character.name} → First Aid → ${target.character.name}`, { kind: "action", unitId: unit.id });
+    return { ok: true };
+  },
+  // The end of Execution: the medic rolls (the clock waits).
+  finishFirstAid(unit) {
+    const target = this.unit(unit.action?.targetId);
+    if (!target || !this.firstAidTargets(unit).includes(target)) {
+      this.log(`${unit.character.name} can't help ${target?.character.name || "them"} any more.`, { kind: "warn", unitId: unit.id });
+      return;
+    }
+    (target.deathSave.tried ||= []).push(unit.id);
+    unit.firstAid = { targetId: target.id };
+    this.emit({ type: "first-aid-roll", unitId: unit.id, targetId: target.id });
+  },
+  // What the medic rolls now, or null.
+  firstAidSpec(unitId) {
+    const unit = this.unit(unitId);
+    const target = unit?.firstAid && !unit.defeated ? this.unit(unit.firstAid.targetId) : null;
+    if (!target?.deathSave) return null;
+    const c = unit.character;
+    return { roller: unit.id, targetId: target.id, sides: rollingDice(c, "INT"), medical: skillLevel(c, "Medical"), modifier: this.stimRollMod(unit), corePenalty: corePenalty(c), difficulty: this.deathDifficulty(target) };
+  },
+  rollFirstAid(unitId, results) {
+    const spec = this.firstAidSpec(unitId);
+    if (!spec) return false;
+    const top = Math.max(...spec.sides);
+    if (!Array.isArray(results) || results.length !== spec.sides.length || !results.every((v) => Number.isInteger(v) && v >= 1 && v <= top)) return { ok: false, error: "Those dice don't match the roll." };
+    const unit = this.unit(unitId);
+    const target = this.unit(spec.targetId);
+    const { total } = checkTotal({ results, skill: spec.medical, modifier: spec.modifier, corePenalty: spec.corePenalty });
+    const v = checkVerdict(total, spec.difficulty);
+    const change = v.critical === "success" ? FIRST_AID.critical : v.critical === "fail" ? FIRST_AID.criticalFail : v.success ? FIRST_AID.success : 0;
+    target.deathSave.aid = (target.deathSave.aid || 0) + change;
+    unit.firstAid = null;
+    const now = this.deathDifficulty(target);
+    const word = v.critical === "success" ? "critical success" : v.critical === "fail" ? "critical failure" : v.success ? "success" : "failed";
+    this.log(`${unit.character.name}'s First Aid on ${target.character.name}: INT + Medical ${total} vs ${spec.difficulty}, ${word}. ${change ? `The death save is now ${now}.` : `The death save stays ${now}.`}`, { kind: change > 0 ? "warn" : "action", unitId });
+    this.emit({ type: "first-aid", unitId, targetId: target.id, total, change, difficulty: now, success: v.success, critical: v.critical || null });
+    return { ok: true, total, change, difficulty: now, success: v.success, critical: v.critical || null };
+  },
   deathSaveSpec(unitId) {
     const unit = this.unit(unitId);
     if (!unit?.deathSave?.due) return null;
+    if (this.state.units.some((u) => u.firstAid?.targetId === unitId && this.firstAidSpec(u.id))) return null; // the medic rolls first
     const c = unit.character;
-    return { roller: unit.id, sides: deathSaveDice(c), resistDeath: skillLevel(c, "Resist Death"), difficulty: deathSaveDifficulty(c) };
+    return { roller: unit.id, sides: deathSaveDice(c), resistDeath: skillLevel(c, "Resist Death"), difficulty: this.deathDifficulty(unit) };
   },
   rollDeathSave(unitId, results) {
     const spec = this.deathSaveSpec(unitId);

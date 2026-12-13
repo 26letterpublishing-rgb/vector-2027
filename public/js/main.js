@@ -493,7 +493,7 @@ function handleIntent(seat, { action, args = {} }) {
     const choice = args.choice || {};
     if (args.unitId !== seat) error = "That is not your fighter.";
     else if (isDroneAction(choice.id)) error = answer(combat.choose(seat, cleanDroneChoice(choice))); // Drone Shepherd (fight/drones.js)
-    else if (!["hit-object", "punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "detain", "disarm", "break-free", "keep-hold", "release", "carry", "put-down", "loot", "guard-up", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach", "deploy", "pack-up", "throw-spear", "grab", "use-item", "purge-nanites", "double-or-nothing", "critical-mass"].includes(choice.id)) error = "Unknown action.";
+    else if (!["hit-object", "punch", "move", "sprint", "fire", "draw", "reload", "armor", "slash", "rocket", "tackle", "detain", "disarm", "break-free", "keep-hold", "release", "carry", "put-down", "loot", "guard-up", "stand", "prone", "mech-enter", "mech-exit", "mech-rockets", "minigun", "laser", "rocket-feet", "throw", "throw-back", "tripod", "breach", "deploy", "pack-up", "throw-spear", "grab", "use-item", "first-aid", "purge-nanites", "double-or-nothing", "critical-mass"].includes(choice.id)) error = "Unknown action.";
     else {
       const clean = { id: choice.id };
       // Mech actions (the engine re-checks everything).
@@ -572,6 +572,9 @@ function handleIntent(seat, { action, args = {} }) {
   } else if (action === "rollDeathSave") {
     // Death saves (engine/deathsave.js): only the dying fighter's own seat rolls.
     error = args.unitId !== seat ? "That roll isn't yours." : answer(combat.rollDeathSave(seat, Array.isArray(args.results) ? args.results : []));
+  } else if (action === "rollFirstAid") {
+    // First Aid (engine/deathsave.js): only the medic's own seat rolls.
+    error = args.unitId !== seat ? "That roll isn't yours." : answer(combat.rollFirstAid(seat, Array.isArray(args.results) ? args.results : []));
   } else if (action === "answerCounter") {
     error = p?.step !== "counter" || p.targetId !== seat ? "That choice isn't yours." : answer(combat.answerCounter(Boolean(args.accept)));
   } else if (action === "answerSidestep") {
@@ -1350,7 +1353,7 @@ document.addEventListener("toggle", (e) => {
   if (key) (app.abOpen ||= {})[key] = e.target.open;
 }, true);
 
-const ACTION_NAMES = { "hit-object": "Hit Object", "guard-up": "Guard Up", carry: "Carry Body", "put-down": "Put Down", loot: "Loot", detain: "Detain", disarm: "Disarm", "break-free": "Break Free", "keep-hold": "Keep Holding", release: "Release", punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor", tackle: "Tackle", stand: "Stand Up", prone: "Prone", "mech-enter": "Enter Mech", "mech-exit": "Exit Mech", "mech-rockets": "Triple Rockets", minigun: "Minigun", laser: "Laser Sword", "rocket-feet": "Rocket Feet", "purge-nanites": "Purge Nanites", "double-or-nothing": "Double or Nothing", "critical-mass": "Critical Mass" };
+const ACTION_NAMES = { "hit-object": "Hit Object", "guard-up": "Guard Up", carry: "Carry Body", "put-down": "Put Down", loot: "Loot", detain: "Detain", disarm: "Disarm", "break-free": "Break Free", "keep-hold": "Keep Holding", release: "Release", punch: "Punch", move: "Move", sprint: "Sprint", fire: "Fire Gun", reload: "Reload", draw: "Draw", slash: "Slash", rocket: "Fire Rocket", armor: "Armor", tackle: "Tackle", stand: "Stand Up", prone: "Prone", "mech-enter": "Enter Mech", "mech-exit": "Exit Mech", "mech-rockets": "Triple Rockets", minigun: "Minigun", laser: "Laser Sword", "rocket-feet": "Rocket Feet", "first-aid": "First Aid", "purge-nanites": "Purge Nanites", "double-or-nothing": "Double or Nothing", "critical-mass": "Critical Mass" };
 const actionName = (id) => ACTION_NAMES[id] || DRONE_ACTION_NAMES[id] /* Drone Shepherd */ || "Action";
 
 function phaseRows(timing, current = null, elapsedInPhase = 0) {
@@ -1435,6 +1438,10 @@ function decisionHTML(unit) {
   if (app.sel.actionId === "carry") hint = `<b>Tap Carry Body again</b> to pick them up (${fmt(CARRY_RULES.pickUpSeconds, 1)}s, counts as Recovery). While carrying you can only Move, at half speed, or Put Down.`;
   if (app.sel.actionId === "put-down") hint = `<b>Tap Put Down again</b> to set them down here (${fmt(CARRY_RULES.putDownSeconds, 1)}s, counts as Recovery).`;
   if (app.sel.actionId === "loot") hint = `<b>Tap Loot again</b> to take the weapons in their hands, on their shoulders or in a sheath or bag (${fmt(LOOT_RULES.seconds, 1)}s, counts as Recovery). They go into your inventory.`;
+  if (app.sel.actionId === "first-aid") {
+    const who = combat.unit(actions.find((a) => a.id === "first-aid")?.targets?.[0]);
+    if (who) hint = `<b>Tap First Aid again</b> to help <b>${escapeHtml(who.character.name)}</b>: roll INT + Medical against ${combat.deathDifficulty(who)}. Success makes their death save 1 easier (a critical success, 2). A critical failure makes it 1 harder. One try each.`;
+  }
   if (app.sel.actionId === "double-or-nothing") hint = `<b>Tap Double or Nothing again</b> to start it. When its Execution ends, every hit by anyone, allies, enemies and you, deals ×2 for the rest of the fight. Once per fight.`;
   if (app.sel.actionId === "critical-mass") hint = `<b>Tap Critical Mass again</b> to start it. For its 4 s Execution, every hit by anyone gets Amp ×1 +0.1 per point of a fresh d20, and you can't take damage. Interrupted, it ends.`;
   if (app.sel.actionId === "guard-up") hint = `<b>Tap Guard Up again</b> to raise your guard: 0.1s, then for 5s every defense roll gets +${actions.find((a) => a.id === "guard-up")?.bonus ?? "?"} (full for 1s, then −1 every 0.5s). You can't do anything else meanwhile; no Recovery afterwards.`;
@@ -2356,6 +2363,7 @@ export function playAttackFx(event) {
   if (event.type === "cant-fail" && pos(event.unitId)) map.callout(pos(event.unitId), event.purpose === "dodge" ? "CAN'T FAIL DODGE" : "CAN'T FAIL", 1600);
   if (event.type === "nanites" && pos(event.unitId)) map.callout(pos(event.unitId), event.on ? "NANITES!" : "PURGED!", 1100);
   if (event.type === "mine" && event.triggered) { const m = event.by && pos(event.by); if (m) map.callout(m, "CLICK!", 900); }
+  if (event.type === "first-aid" && pos(event.targetId)) map.callout(pos(event.targetId), event.change ? `DEATH SAVE ${event.change > 0 ? "+" : "−"}${Math.abs(event.change)}` : "NO CHANGE", 1500);
   if (event.type === "revive" && pos(event.unitId)) map.callout(pos(event.unitId), "BACK UP!", 1200);
   if (event.type === "lazarus" && pos(event.unitId)) map.callout(pos(event.unitId), "LAZARUS!", 1400);
   if ((event.type === "item-used" || event.type === "lazarus") && !guest) {
@@ -2901,6 +2909,7 @@ async function startGuest(name) {
   combat.answerSidestep = (hex = null) => answered("answerSidestep", { hex });
   combat.answerCounter = (accept) => answered("answerCounter", { accept: Boolean(accept) });
   combat.rollDeathSave = (unitId, results) => send("rollDeathSave", { unitId, results });
+  combat.rollFirstAid = (unitId, results) => send("rollFirstAid", { unitId, results });
   combat.submitRoll = (results, opts = {}) => send("submitRoll", { results, ...(opts.trick ? { trick: opts.trick } : {}) });
   // Dice tricks (fight/dicetricks.js): marked here at once; the GM's computer counts them.
   combat.useOwnLuckyGlitch = (unitId) => { DT.markTrick(combat.unit(unitId)?.character, DT.LUCKY_GLITCH); return send("dtLucky", { unitId }); };

@@ -1,12 +1,14 @@
 // Death saves on screen (Jason, 2026-12-11; the rules are in engine/deathsave.js).
 // - The GM's screen: a PC goes down → "Death save / Knocked out / Instant death" (the clock waits).
 // - Everyone: a countdown strip while someone is dying ("Jane: death save in 12 s"), so the party can rush in.
+// - First Aid: the medic's own screen rolls INT + Medical, and shows SUCCESS! / FAILURE.
 // - The dying fighter's own screen (their phone, or the GM's for a fighter nobody is seated in): the Willpower
 //   roll when it comes due, and Game Over if they die. Nobody else sees the Game Over.
 import { combat, app, guest, roller, remotePlayer, $ } from "../main.js";
 import { openModal, diceLabel } from "../ui/playerui.js";
 import { escapeHtml } from "../ui/history.js";
 import { music } from "../ui/music.js";
+import { showResultText } from "../ui/resulttext.js";
 
 const MAGENTA = "#ff5fa2";
 // This screen rolls (and sees the Game Over) for the fighter.
@@ -16,6 +18,8 @@ export const dyingHere = (unitId) => (guest ? guest.seat === unitId : !remotePla
 let choiceOpen = null;
 let rollOpen = null;
 let throwing = null; // the unit whose death save dice are rolling
+let aidOpen = null;
+let aidThrowing = null; // the medic whose First Aid dice are rolling
 
 function card({ kicker, title, text, buttons }) {
   const { layer, close } = openModal(`<div class="confirm-card pop-in" style="--attr:${MAGENTA}" role="dialog" aria-label="${escapeHtml(title)}">
@@ -60,6 +64,25 @@ function openRoll(unit) {
   rollOpen = { id: unit.id, layer };
 }
 
+function openAid(unit) {
+  const spec = combat.firstAidSpec(unit.id);
+  if (!spec) return;
+  const who = combat.unit(spec.targetId).character.name;
+  const extra = [spec.modifier ? `Stims ${spec.modifier > 0 ? "+" : "−"}${Math.abs(spec.modifier)}` : "", spec.corePenalty ? `wounds ${spec.corePenalty > 0 ? "−" : "+"}${Math.abs(spec.corePenalty)}` : ""].filter(Boolean).map((t) => `, ${t}`).join("");
+  const throwDice = () => { aidThrowing = unit.id; roller.rollPool({
+    sides: spec.sides,
+    title: "First Aid",
+    subtitle: `INT ${diceLabel(spec.sides)}${best(spec.sides) ? " (best two)" : ""} + Medical ${spec.medical}${extra} · need ${spec.difficulty}`,
+    onSettled: (results) => { roller.stop(); aidThrowing = null; combat.rollFirstAid(unit.id, results); app.sig = ""; },
+  }); };
+  const { layer } = card({
+    kicker: "FIRST AID", title: `${unit.character.name} helps ${who}`,
+    text: `Roll INT (${diceLabel(spec.sides)}${best(spec.sides)}) + Medical ${spec.medical}${extra}. ${spec.difficulty} or more makes ${who}'s death save 1 easier; ${spec.difficulty * 2} or more, 2 easier. ${Math.floor(spec.difficulty / 2)} or less makes it 1 harder.`,
+    buttons: [{ label: "Roll", primary: true, onClick: throwDice }],
+  });
+  aidOpen = { id: unit.id, layer };
+}
+
 function strip() {
   let el = $("deathStrip");
   if (!el) {
@@ -78,6 +101,11 @@ export function syncDeathSaves() {
   const next = s.deathChoices?.[0];
   if (choiceOpen && (!choiceOpen.layer.isConnected || choiceOpen.id !== next)) { if (choiceOpen.layer.isConnected) choiceOpen.layer.remove(); choiceOpen = null; }
   if (!guest && next && !choiceOpen && !document.querySelector(".modal-layer")) openChoice(combat.unit(next));
+  // First Aid: the medic rolls on their own screen.
+  const medic = s.units.find((u) => u.firstAid && dyingHere(u.id) && combat.firstAidSpec(u.id));
+  if (aidOpen && (!aidOpen.layer.isConnected || aidOpen.id !== medic?.id)) { if (aidOpen.layer.isConnected) aidOpen.layer.remove(); aidOpen = null; }
+  if (aidThrowing && aidThrowing !== medic?.id) aidThrowing = null;
+  if (medic && !aidOpen && !aidThrowing && !document.querySelector(".modal-layer")) openAid(medic);
   // A death save comes due on the dying fighter's own screen.
   const due = s.units.find((u) => u.deathSave?.due && dyingHere(u.id));
   if (rollOpen && (!rollOpen.layer.isConnected || rollOpen.id !== due?.id)) { if (rollOpen.layer.isConnected) rollOpen.layer.remove(); rollOpen = null; }
@@ -87,8 +115,9 @@ export function syncDeathSaves() {
   const lines = [];
   for (const id of s.deathChoices || []) lines.push(`💀 ${combat.unit(id)?.character.name}: down, the GM is deciding`);
   for (const u of s.units) {
+    if (u.firstAid && combat.firstAidSpec(u.id)) lines.push(`🩹 ${u.character.name}: rolling First Aid on ${combat.unit(u.firstAid.targetId).character.name}`);
     if (!u.deathSave) continue;
-    lines.push(u.deathSave.due ? `💀 ${u.character.name}: rolling the death save` : `💀 ${u.character.name}: death save in ${Math.ceil(Math.max(0, u.deathSave.at - s.time))} s · heal them!`);
+    lines.push(u.deathSave.due ? `💀 ${u.character.name}: rolling the death save` : `💀 ${u.character.name}: death save (${combat.deathDifficulty(u)}) in ${Math.ceil(Math.max(0, u.deathSave.at - s.time - 1e-6))} s · heal them!`);
   }
   const el = strip();
   const html = lines.map((l) => `<div>${escapeHtml(l)}</div>`).join("");
@@ -98,6 +127,7 @@ export function syncDeathSaves() {
 
 // The Game Over plays only on the dying player's own screen.
 export function deathEvent(event) {
+  if (event.type === "first-aid" && dyingHere(event.unitId)) showResultText(event.critical === "success" ? "crit-win" : event.critical === "fail" ? "crit-lose" : event.success ? "win" : "lose");
   if (event.type !== "death" || !dyingHere(event.unitId)) return;
   music.end("lose", { sound: true, card: true });
 }
