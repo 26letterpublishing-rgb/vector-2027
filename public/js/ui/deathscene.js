@@ -299,7 +299,7 @@ export function roll(roller, { makeRun, title = "Death save", subtitle = "", dif
     const finish = () => { roller.stop(); score.remove(); document.body.classList.remove("ds-rolling"); resolve(run); };
     const start = () => { run = makeRun(); quiet = heartbeat(); throwDice(); };
     const throwDice = () => { const sides = run.dice(); roller.rollPool({
-      sides, title, subtitle: run.note() || subtitle, ...run.options(), greyFused: true, keepDice: true, slow: DEATH_SCENE.slow, colors: sides.map(() => DEATH_SCENE.grey),
+      sides, title, subtitle: run.note() || subtitle, ...run.options(), table: run.options().table.map((d) => ({ ...d, tint: DEATH_SCENE.grey })), greyFused: true, keepDice: true, slow: DEATH_SCENE.slow, colors: sides.map(() => DEATH_SCENE.grey),
       onSettled: async (results) => {
         run.take(results);
         if (run.dice()) { await wait(500); throwDice(); return; }

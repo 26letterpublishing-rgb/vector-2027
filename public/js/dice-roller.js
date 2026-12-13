@@ -413,7 +413,68 @@ function topFace(visual, body) {
   return best;
 }
 
+
+// How a die turns so this face is on top with its number the right way up, starting from `from`.
+function faceUp(face, from) {
+  const normal = face.normal.clone().applyQuaternion(from).normalize();
+  const target = new THREE.Quaternion().setFromUnitVectors(normal, UP).multiply(from.clone()).normalize();
+  const labelUp = new THREE.Vector3(0, 1, 0).applyQuaternion(face.label.quaternion).applyQuaternion(target);
+  labelUp.y = 0;
+  if (labelUp.lengthSq() <= 0.0001) return target;
+  labelUp.normalize();
+  const screenUp = new THREE.Vector3(0, 0, -1);
+  const angle = Math.atan2(UP.dot(labelUp.clone().cross(screenUp)), labelUp.dot(screenUp));
+  return new THREE.Quaternion().setFromAxisAngle(UP, angle).multiply(target).normalize();
+}
+
+// Dice from earlier throws of the same roll wait in rows at the top of the table, a little smaller than the live ones.
+const TABLE_SCALE = 0.72;
+const TABLE_CELL = 1.2;
+const DIE_ROOM = 3.2; // floor each rolling die needs
+
 export class PhysicalDiceRoller {
+  // Where a pool rolls (Jason, 2026-12-13): the part of the table that's on the screen. Dice are the same size in every
+  // roll (4.7 units to half the dice screen) and only get smaller when there are too many to fit.
+  layOut(count, kept) {
+    const full = Math.max(140, this.stage.clientHeight || this.canvasHost.clientHeight);
+    const w = Math.max(180, this.canvasHost.clientWidth), h = Math.max(140, this.canvasHost.clientHeight);
+    // Below the title, however many lines it takes
+    const words = this.title.parentElement?.getBoundingClientRect().bottom - this.canvasHost.getBoundingClientRect().top;
+    const clear = Math.max(84, Math.min(h * 0.35, (words || 0) + 12));
+    const base = Math.max(4.7, Math.ceil(count / 4) * 1.15 + 1.35);
+    for (let grow = 1; ; grow *= 1.05) {
+      const unit = (base * grow * 2) / full; // table units in one pixel
+      const seen = (unit * h) / 2, x = Math.min(4.7 * grow, (unit * w) / 2 - 0.08);
+      const top = Math.max(-3.15 * grow, -seen + unit * clear);
+      const under = kept && h >= 700 ? 235 : 0; // tall screens: room under the dice for the result text
+      const front = Math.min(3.15 * grow, seen - Math.max(0.08, unit * under));
+      const perRow = Math.max(1, Math.floor((2 * x) / TABLE_CELL));
+      const rows = Math.ceil(kept / perRow);
+      const first = -seen + unit * clear < top ? Math.max(-seen + unit * clear, top - rows * TABLE_CELL) : top; // use the room above, when there is some
+      const back = kept ? Math.max(top, first + rows * TABLE_CELL) : top;
+      const depth = front - back;
+      if ((depth > 2 && x > 1 && 2 * x * depth >= count * DIE_ROOM) || grow > 4) return { seen, x, back, front, first, perRow };
+    }
+  }
+
+  tableSpot(index, count) {
+    const { first, perRow } = this.field, row = Math.floor(index / perRow);
+    const inRow = Math.min(perRow, count - row * perRow);
+    return new THREE.Vector3(((index % perRow) - (inRow - 1) / 2) * TABLE_CELL, 0.82, first + (row + 0.5) * TABLE_CELL);
+  }
+
+  // Start the dice apart from each other inside the field
+  spread(config, index, count) {
+    const { x, back, front } = this.field, gap = 1.5;
+    const fitX = Math.max(1, Math.floor((2 * x - 1.7) / gap) + 1), fitZ = Math.max(1, Math.floor((front - back - 1.7) / gap) + 1);
+    const columns = Math.min(fitX, Math.max(Math.ceil(Math.sqrt(count)), Math.ceil(count / fitZ)));
+    const rows = Math.min(fitZ, Math.ceil(count / columns));
+    const row = Math.floor(index / columns) % rows, layer = Math.floor(index / (columns * rows));
+    const dx = ((index % columns) - (columns - 1) / 2) * gap, dz = (row - (rows - 1) / 2) * gap;
+    return { ...config, position: [dx + randomBetween(-0.1, 0.1), config.position[1] + layer * 1.8, (back + front) / 2 + dz + randomBetween(-0.1, 0.1)] };
+  }
+
+
   constructor(elements) {
     this.shell = elements.shell;
     this.stage = elements.stage;
@@ -497,15 +558,15 @@ export class PhysicalDiceRoller {
 
   // colors (optional): one CSS colour per die to tint it (Settings > Dice
   // colours). Without it the dice look exactly as before.
+  // table (optional): the dice already in this roll's pool, from throws before it (Dice Explosions!; engine/abilities.js
+  //   tableDice): { sides, value, group, tint } or { fused: true, value }. They stay on the table in view.
   // holdFused(results) (optional): true when more dice will be thrown after
   // this one (Dice Explosions!), so fused dice stay lit instead of fading.
-  // carryFused: this throw follows one like that; the fused dice from it are
-  // still on the table while the new dice roll in.
   // fusePartners: unfused dice already in the pool a new die may fuse with.
   // fuseValue(face) (optional): what a fused pair is worth (default: both dice).
   // speed (optional, default 1): the whole throw plays this many times faster (the GM's x2/x4/x8 for NPC rolls).
   // slow (optional, 0 to 1): slow motion, e.g. 0.35 (the death save). The throw runs that much slower.
-  rollPool({ sides, title, subtitle, onResolved, onSettled, anchor, fusion = true, damage = false, colors = null, fuseGroups = null, holdFused = null, carryFused = false, fusePartners = [], fuseValue = null, keepDice = false, speed = 1, slow = 0, greyFused = false }) {
+  rollPool({ sides, title, subtitle, onResolved, onSettled, anchor, fusion = true, damage = false, colors = null, fuseGroups = null, holdFused = null, fusePartners = [], fuseValue = null, keepDice = false, speed = 1, slow = 0, greyFused = false, table = null }) {
     this.greyFused = greyFused; // (optional) fused dice shimmer white instead of rainbow
     this.speed = speed > 1 ? speed : 1;
     this.keepDice = keepDice;
@@ -513,8 +574,7 @@ export class PhysicalDiceRoller {
     this.fuseValue = fuseValue;
     this.fusePartners = fusePartners || [];
     this.holdFused = holdFused;
-    this.carry = carryFused ? this.lastFused || [] : [];
-    this.lastFused = [];
+    const look = (dieSides) => (damage ? { color: 0xa40d20, alternate: 0x670817, accent: "#fff0e9" } : palette[dieSides] || palette[6]);
     const palette = {
       4: { color: 0x3f1955, accent: "#eac5ff" },
       6: { color: 0x18354e, accent: "#b9f4ff" },
@@ -524,7 +584,8 @@ export class PhysicalDiceRoller {
       20: { color: 0x28396c, accent: "#c7d3ff" },
     };
     return this.rollDice({
-      dice: sides.map((dieSides, index) => ({ sides: dieSides, ...(damage?{color:0xa40d20,alternate:0x670817,accent:'#fff0e9'}:palette[dieSides] || palette[6]), tint: colors?.[index] || null })),
+      dice: sides.map((dieSides, index) => ({ sides: dieSides, ...look(dieSides), tint: colors?.[index] || null })),
+      table: (table || []).map((item) => (item.fused ? item : { ...look(item.sides || 6), ...item, sides: item.sides || 6 })),
       title,
       subtitle,
       onResolved,
@@ -536,7 +597,7 @@ export class PhysicalDiceRoller {
     });
   }
 
-  async rollDice({ dice, title, subtitle, config, onConfig, onResolved, onSettled, anchor, fusion = false, pool = false, slow = 0 }) {
+  async rollDice({ dice, title, subtitle, config, onConfig, onResolved, onSettled, anchor, fusion = false, pool = false, slow = 0, table = [] }) {
     this.stop();
     this.slow = slow > 0 && slow < 1 ? slow : 0;
     this.slowClock = 0;
@@ -556,11 +617,9 @@ export class PhysicalDiceRoller {
     this.positionAt(pool ? null : anchor);
 
     this.scene = new THREE.Scene();
-    this.viewHalfHeight = pool ? Math.max(4.7, Math.ceil(dice.length / 4) * 1.15 + 1.35) : 2.9;
-    // Slow motion keeps every die inside the screen, however narrow it is (phones held upright).
-    const shape = this.slow ? Math.max(180, this.canvasHost.clientWidth) / Math.max(140, this.canvasHost.clientHeight) : 0;
-    if (shape) this.viewHalfHeight = Math.max(this.viewHalfHeight, 3.1 / shape);
-    this.sideWall = shape ? Math.min(4.7, this.viewHalfHeight * shape - 0.1) : 0;
+    this.shell.classList.toggle("has-table", table.length > 0);
+    this.field = pool ? this.layOut(dice.length, table.length) : null;
+    this.viewHalfHeight = pool ? this.field.seen : 2.9;
     this.camera = new THREE.OrthographicCamera(-3.7, 3.7, this.viewHalfHeight, -this.viewHalfHeight, 0.1, 30);
     this.camera.position.set(0, 12, 0);
     this.camera.up.set(0, 0, -1);
@@ -582,7 +641,7 @@ export class PhysicalDiceRoller {
     rim.position.set(3, 4, -2);
     this.scene.add(rim);
 
-    const shadowFloor = new THREE.Mesh(new THREE.PlaneGeometry(pool ? 10 : 8, pool ? 7 : 6), new THREE.ShadowMaterial({ opacity: 0.28 }));
+    const shadowFloor = new THREE.Mesh(new THREE.PlaneGeometry(pool ? 40 : 8, pool ? 40 : 6), new THREE.ShadowMaterial({ opacity: 0.28 }));
     shadowFloor.rotation.x = -Math.PI / 2;
     shadowFloor.receiveShadow = true;
     this.scene.add(shadowFloor);
@@ -597,37 +656,9 @@ export class PhysicalDiceRoller {
     this.addWalls(pool);
 
     const throwConfigs = config || dice.map((_, index) => generatedThrow(index, dice.length));
+    const crowded = pool && (table.length || this.field.x < 3.6 || this.field.back > -2.6 || dice.length > 12);
     const activeDice = dice.map((spec, index) => {
-      const visual = visualFor(spec);
-      if(VECTOR_DICE){
-        const bodies=[];visual.group.traverse(child=>{if(child.isMesh&&child.material?.isMeshPhysicalMaterial)bodies.push(child);if(child.isLineSegments){child.material.color.set('#38ff9b');child.material.opacity=1;}});
-        for(const body of bodies){const edges=new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry,18),new THREE.LineBasicMaterial({color:0x38ff9b,transparent:true,opacity:1,blending:THREE.AdditiveBlending}));body.add(edges);}
-      }
-      if (spec.tint) tintVisual(visual.group, spec.tint);
-      visual.group.traverse((child) => {
-        if (child.isMesh) {
-          child.castShadow = true;
-          child.receiveShadow = true;
-        }
-      });
-      // Glass while it rolls; once it settles, the lines on its far side
-      // vanish as if it were solid (Jason). An invisible copy of the body
-      // writes depth only, so lines behind its front faces are hidden while
-      // the edges on its surface (pushed just in front) still show.
-      if (VECTOR_DICE) {
-        visual.depthMasks = [];
-        const bodies = [];
-        visual.group.traverse((child) => { if (child.isMesh && child.material?.isMeshPhysicalMaterial) bodies.push(child); });
-        for (const glass of bodies) {
-          const mask = new THREE.Mesh(glass.geometry, new THREE.MeshBasicMaterial({
-            colorWrite: false, depthWrite: true, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2,
-          }));
-          mask.visible = false;
-          mask.renderOrder = -1;
-          glass.add(mask);
-          visual.depthMasks.push(mask);
-        }
-      }
+      const visual = this.makeDie(spec);
       this.scene.add(visual.group);
       const body = new CANNON.Body({
         mass: 1,
@@ -637,9 +668,9 @@ export class PhysicalDiceRoller {
         sleepSpeedLimit: 0.1,
         sleepTimeLimit: 0.42,
       });
-      const throwConfig = throwConfigs[index] || generatedThrow(index, dice.length);
+      let throwConfig = throwConfigs[index] || generatedThrow(index, dice.length);
+      if (crowded) throwConfig = this.spread(throwConfig, index, dice.length);
       body.position.set(...throwConfig.position);
-      if (this.sideWall) body.position.x = Math.max(1.2 - this.sideWall, Math.min(this.sideWall - 1.2, body.position.x));
       body.quaternion.set(...throwConfig.quaternion);
       body.velocity.set(...throwConfig.velocity);
       body.angularVelocity.set(...throwConfig.angularVelocity);
@@ -665,17 +696,29 @@ export class PhysicalDiceRoller {
       hold: false,
       fusionPairs: [],
       fusedVisuals: [],
-      carried: [],
+      table: [],
     };
-    // Fused dice from the throw before stay where they were.
-    for (const item of pool ? this.carry || [] : []) {
-      const visual = fusedResultVisual(item.value);
-      visual.group.position.copy(item.position);
+    // The pool so far slides from where it landed into rows at the top.
+    const landed = [...(this.landed || [])];
+    table.forEach((spec, index) => {
+      const visual = spec.fused ? fusedResultVisual(spec.value) : this.makeDie(spec);
+      const spot = this.tableSpot(index, table.length);
+      const was = landed.findIndex((l) => l.value === spec.value && Boolean(l.fused) === Boolean(spec.fused) && (spec.fused || l.sides === spec.sides));
+      const from = was >= 0 ? landed.splice(was, 1)[0] : { position: spot.clone(), scale: TABLE_SCALE };
+      const item = { spec, value: spec.value, group: spec.group ?? null, fused: Boolean(spec.fused), visual, spot, from, face: null, used: false };
+      if (!spec.fused) {
+        item.face = visual.normals.find((f) => f.value === spec.value) || visual.normals[0];
+        visual.group.quaternion.copy(faceUp(item.face, new THREE.Quaternion()));
+        for (const mask of visual.depthMasks || []) mask.visible = true;
+        item.face.label.material.blending = THREE.AdditiveBlending;
+      }
+      visual.group.position.copy(from.position);
+      visual.group.scale.setScalar(from.scale);
       this.scene.add(visual.group);
-      this.active.fusedVisuals.push(visual);
-      this.active.carried.push({ ...item, visual });
-    }
-    if (!pool) this.carry = [];
+      this.active.table.push(item);
+    });
+    this.landed = [];
+    this.slideFrom = performance.now();
     this.startedAt = performance.now();
     this.settleStart = 0;
     this.lastTime = performance.now();
@@ -684,15 +727,50 @@ export class PhysicalDiceRoller {
     this.frame = requestAnimationFrame((time) => this.tick(time));
   }
 
+  makeDie(spec) {
+    const visual = visualFor(spec);
+    if(VECTOR_DICE){
+      const bodies=[];visual.group.traverse(child=>{if(child.isMesh&&child.material?.isMeshPhysicalMaterial)bodies.push(child);if(child.isLineSegments){child.material.color.set('#38ff9b');child.material.opacity=1;}});
+      for(const body of bodies){const edges=new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry,18),new THREE.LineBasicMaterial({color:0x38ff9b,transparent:true,opacity:1,blending:THREE.AdditiveBlending}));body.add(edges);}
+    }
+    if (spec.tint) tintVisual(visual.group, spec.tint);
+    visual.group.traverse((child) => {
+      if (child.isMesh) {
+        child.castShadow = true;
+        child.receiveShadow = true;
+      }
+    });
+    // Glass while it rolls; once it settles, the lines on its far side
+    // vanish as if it were solid (Jason). An invisible copy of the body
+    // writes depth only, so lines behind its front faces are hidden while
+    // the edges on its surface (pushed just in front) still show.
+    if (VECTOR_DICE) {
+      visual.depthMasks = [];
+      const bodies = [];
+      visual.group.traverse((child) => { if (child.isMesh && child.material?.isMeshPhysicalMaterial) bodies.push(child); });
+      for (const glass of bodies) {
+        const mask = new THREE.Mesh(glass.geometry, new THREE.MeshBasicMaterial({
+          colorWrite: false, depthWrite: true, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2,
+        }));
+        mask.visible = false;
+        mask.renderOrder = -1;
+        glass.add(mask);
+        visual.depthMasks.push(mask);
+      }
+    }
+    return visual;
+  }
+
   addWalls(pool = false) {
-    const halfWidth = this.sideWall || (pool ? 4.7 : 3.4);
-    const halfDepth = pool ? 3.15 : 2.45;
-    const tall = this.sideWall ? 8 : 1.6; // slow motion: too high to bounce over
+    const halfWidth = pool ? this.field.x : 3.4;
+    const back = pool ? this.field.back : -2.45, front = pool ? this.field.front : 2.45;
+    const middle = (back + front) / 2, halfDepth = (front - back) / 2;
+    const tall = pool ? 10 : 1.6; // too high to bounce over
     const walls = [
-      { half: [halfWidth, tall, 0.12], position: [0, 1.5, -halfDepth] },
-      { half: [halfWidth, tall, 0.12], position: [0, 1.5, halfDepth] },
-      { half: [0.12, tall, halfDepth], position: [-halfWidth, 1.5, 0] },
-      { half: [0.12, tall, halfDepth], position: [halfWidth, 1.5, 0] },
+      { half: [halfWidth, tall, 0.12], position: [0, 1.5, back] },
+      { half: [halfWidth, tall, 0.12], position: [0, 1.5, front] },
+      { half: [0.12, tall, halfDepth], position: [-halfWidth, 1.5, middle] },
+      { half: [0.12, tall, halfDepth], position: [halfWidth, 1.5, middle] },
     ];
     for (const wall of walls) {
       const body = new CANNON.Body({ mass: 0, shape: new CANNON.Box(new CANNON.Vec3(...wall.half)) });
@@ -722,11 +800,12 @@ export class PhysicalDiceRoller {
     if (!this.active.resolved) {
       this.world.step((1 / 60) * (this.slow || 1), elapsed, 4 * speed); // smaller steps keep slow motion smooth
       for (const item of this.active.dice) {
-        // Slow motion: whatever the bounces do, no die ever leaves the screen
-        if (this.sideWall) {
-          const { position: at, velocity: v } = item.body;
-          for (const [axis, edge] of [["x", this.sideWall - 0.75], ["z", 2.4]]) {
-            if (Math.abs(at[axis]) > edge) { at[axis] = Math.sign(at[axis]) * edge; if (v[axis] * at[axis] > 0) v[axis] *= -0.3; }
+        // Whatever the bounces do, no die ever leaves the screen
+        if (this.field) {
+          const { position: at, velocity: v } = item.body, { x, back, front } = this.field;
+          for (const [axis, low, high] of [["x", -x + 0.72, x - 0.72], ["z", back + 0.72, front - 0.72]]) {
+            if (at[axis] < low) { at[axis] = low; if (v[axis] < 0) v[axis] *= -0.3; }
+            else if (at[axis] > high) { at[axis] = high; if (v[axis] > 0) v[axis] *= -0.3; }
           }
         }
         item.visual.group.position.copy(item.body.position);
@@ -745,15 +824,16 @@ export class PhysicalDiceRoller {
     }
 
     if (!this.active || !this.renderer || !this.scene || !this.camera) return;
-    // Carried fused dice keep spinning and shimmering; they fade with the
-    // rest of this throw unless still more dice are coming.
-    for (const item of this.active.carried || []) {
-      const v = item.visual;
-      v.group.rotation.y += 0.055;
-      const t = time - this.startedAt;
-      this.shimmer(v.material, t);
+    // Dice already in the pool: slide to their places, then wait there; they fade with the rest of this throw unless
+    // still more dice are coming.
+    const slide = 1 - (1 - Math.min(1, ((performance.now() - this.slideFrom) / 380) * speed)) ** 3;
+    for (const item of this.active.table || []) {
+      if (item.used) continue; // fusing with a new die (animateResolution)
+      item.visual.group.position.lerpVectors(item.from.position, item.spot, slide);
+      item.visual.group.scale.setScalar(item.from.scale + (TABLE_SCALE - item.from.scale) * slide);
+      if (item.fused) this.shimmer(item.visual.material, time - this.startedAt);
       const age = this.active.resolved ? time - this.active.resolvedAt : 0;
-      if (age > 1380 && !this.active.hold && !this.active.keep) fadeGroup(v.group, Math.max(0, 1 - (age - 1380) / 420));
+      if (age > 1380 && !this.active.hold && !this.active.keep) fadeGroup(item.visual.group, Math.max(0, 1 - (age - 1380) / 420));
     }
     this.renderer.render(this.scene, this.camera);
     if (this.active) this.frame = requestAnimationFrame((nextTime) => this.tick(nextTime));
@@ -772,20 +852,7 @@ export class PhysicalDiceRoller {
       const landed = item.winningFace.value;
       if (showOnes) item.winningFace = item.visual.normals.find((f) => f.value === 1) || item.winningFace;
       item.settleQuaternion = item.visual.group.quaternion.clone();
-      const winningNormal = item.winningFace.normal.clone().applyQuaternion(item.settleQuaternion).normalize();
-      const correction = new THREE.Quaternion().setFromUnitVectors(winningNormal, UP);
-      item.targetQuaternion = correction.multiply(item.settleQuaternion.clone()).normalize();
-      const labelUp = new THREE.Vector3(0, 1, 0)
-        .applyQuaternion(item.winningFace.label.quaternion)
-        .applyQuaternion(item.targetQuaternion);
-      labelUp.y = 0;
-      if (labelUp.lengthSq() > 0.0001) {
-        labelUp.normalize();
-        const screenUp = new THREE.Vector3(0, 0, -1);
-        const angle = Math.atan2(UP.dot(labelUp.clone().cross(screenUp)), labelUp.dot(screenUp));
-        const yaw = new THREE.Quaternion().setFromAxisAngle(UP, angle);
-        item.targetQuaternion = yaw.multiply(item.targetQuaternion).normalize();
-      }
+      item.targetQuaternion = faceUp(item.winningFace, item.settleQuaternion);
       item.settlePosition = item.visual.group.position.clone();
       item.targetPosition = item.settlePosition.clone();
       item.targetPosition.y = Math.max(item.targetPosition.y, 0.82);
@@ -799,14 +866,18 @@ export class PhysicalDiceRoller {
       const worth = this.fuseValue;
       this.active.fusionPairs = matchingPairs(this.active.results, this.active.fuseGroups, this.active.fusePartners).map((pair) => {
         if (worth) pair.value = worth(pair.sourceValue);
-        // A die fusing with one already in the pool fuses where it landed.
+        // A die fusing with one already in the pool: that one comes down from its row to meet it.
         const second = this.active.dice[pair.indices[1]];
-        const first = this.active.dice[pair.indices[0]] || second;
+        const waiting = pair.indices[0] < 0 ? this.active.fusePartners[-1 - pair.indices[0]] : null;
+        const partner = waiting ? this.active.table.find((d) => !d.used && !d.fused && d.group === (waiting.group ?? null) && d.value === waiting.value) || null : null;
+        if (partner) partner.used = true;
+        const first = partner || this.active.dice[pair.indices[0]] || second;
         const midpoint = first.visual.group.position.clone().add(second.visual.group.position).multiplyScalar(0.5);
         midpoint.y = Math.max(0.82, midpoint.y + 0.5);
         return {
           ...pair,
-          midpoint,
+          partner,
+          midpoint: partner ? second.visual.group.position.clone().setY(1.32) : midpoint,
           starts: [first.visual.group.position.clone(), second.visual.group.position.clone()],
           visual: null,
         };
@@ -817,11 +888,18 @@ export class PhysicalDiceRoller {
     } catch {
       this.active.hold = false;
     }
-    // What a following throw keeps on the table: the carried dice and these.
-    this.lastFused = [
-      ...this.active.carried.map(({ value, position }) => ({ value, position })),
-      ...this.active.fusionPairs.map((pair) => ({ value: pair.value, position: pair.midpoint.clone() })),
+    // Where everything is now, so a following throw can start its table from here.
+    const fusing = new Set(this.active.fusionPairs.flatMap((pair) => pair.indices));
+    this.landed = [
+      ...this.active.table.filter((d) => !d.used).map((d) => ({ value: d.value, sides: d.spec.sides, fused: d.fused, position: d.spot.clone(), scale: TABLE_SCALE })),
+      ...this.active.fusionPairs.map((pair) => ({ value: pair.value, fused: true, position: pair.midpoint.clone(), scale: 1 })),
+      ...this.active.dice.flatMap((d, i) => (fusing.has(i) ? [] : [{ value: this.active.results[i], sides: d.spec.sides, position: d.targetPosition.clone(), scale: 1 }])),
     ];
+    // With dice waiting on the table, the result text goes under the lowest die (css/resulttext.css)
+    if (this.active.table.length) {
+      const h = this.canvasHost.clientHeight, low = Math.max(...this.active.dice.map((d) => d.targetPosition.z)) + 1;
+      this.shell.style.setProperty("--dice-low", `${Math.round(h / 2 + (low * h) / (2 * this.viewHalfHeight))}px`);
+    }
     try {
       this.active.onResolved?.(this.active.results);
     } catch {
@@ -838,7 +916,9 @@ export class PhysicalDiceRoller {
   animateResolution(time) {
     const age = time - this.active.resolvedAt;
     const pairedIndices = new Set(this.active.fusionPairs.flatMap((pair) => pair.indices));
-    const topTwo=new Set(this.active.results.map((value,index)=>({value,index})).sort((a,b)=>b.value-a.value||a.index-b.index).slice(0,2).map(entry=>entry.index));
+    // The two best in the whole pool pulse (dice on the table count from -1 down)
+    const topTwo=new Set([...this.active.results.map((value,index)=>({value,index})),...this.active.table.filter((d)=>!d.used).map((d,j)=>({value:d.value,index:-1-j}))].sort((a,b)=>b.value-a.value||Math.abs(a.index)-Math.abs(b.index)).slice(0,2).map(entry=>entry.index));
+    this.active.table.filter((d)=>!d.used).forEach((d,j)=>d.face?.label.scale.setScalar(!topTwo.has(-1-j)?1:age < 1350 ? 1.16 * (1 + Math.sin(age / 85) * 0.12) : 1.08));
     for (const [index, item] of this.active.dice.entries()) {
       const settleProgress = Math.min(1, age / 260);
       const settleEase = 1 - (1 - settleProgress) ** 3;
@@ -848,15 +928,15 @@ export class PhysicalDiceRoller {
       const pulse = 1 + Math.sin(age / 85) * 0.12;
       item.winningFace.label.scale.setScalar(VECTOR_DICE&&!topTwo.has(index)?1:age < 1350 ? 1.16 * pulse : 1.08);
       item.winningFace.label.material.blending = THREE.AdditiveBlending;
-      if (age > 1420 && !this.active.keep) fadeGroup(item.visual.group, Math.max(0, 1 - (age - 1420) / 360));
+      if (age > 1420 && !this.active.keep && !this.active.hold) fadeGroup(item.visual.group, Math.max(0, 1 - (age - 1420) / 360));
     }
 
     for (const pair of this.active.fusionPairs) {
       const progress = Math.min(1, age / 430);
       const eased = 1 - (1 - progress) ** 3;
       pair.indices.forEach((diceIndex, pairIndex) => {
-        const item = this.active.dice[diceIndex];
-        if (!item) return; // the partner already in the pool isn't on the table
+        const item = diceIndex < 0 ? pair.partner : this.active.dice[diceIndex];
+        if (!item) return;
         if (age < 430) {
           item.visual.group.visible = true;
           item.visual.group.position.lerpVectors(pair.starts[pairIndex], pair.midpoint, eased);
@@ -887,7 +967,7 @@ export class PhysicalDiceRoller {
     const deliveryAge = this.active.fusionPairs.length ? 1840 : 1800;
     if (age >= deliveryAge && !this.active.delivered) {
       this.active.delivered = true;
-      if (!this.active.keep) {
+      if (!this.active.keep && !this.active.hold) {
         this.active.dice.forEach((item) => { item.visual.group.visible = false; });
         this.active.fusedVisuals.forEach((item) => { item.group.visible = false; });
       }
@@ -942,6 +1022,7 @@ export class PhysicalDiceRoller {
     this.frame = null;
     this.resizeObserver.disconnect();
     if (this.active?.dice) this.active.dice.forEach((item) => disposeObject(item.visual.group));
+    if (this.active?.table) this.active.table.forEach((item) => disposeObject(item.visual.group));
     if (this.active?.fusedVisuals) this.active.fusedVisuals.forEach((item) => disposeObject(item.group));
     this.renderer?.dispose?.();
     this.canvasHost?.replaceChildren();

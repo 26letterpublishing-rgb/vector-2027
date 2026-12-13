@@ -1,7 +1,7 @@
 // A check built throw by throw, for the death save and First Aid: Die Fusion and Dice Explosions! (engine/abilities.js)
 // work on them as on any Attribute check (2026-12-13). The screen throws dice() until it's null; throws() is what goes
 // to the GM's computer, which replays it (replayRun).
-import { newDiceRun, addThrow, fusePartners, hasAbility } from "../engine/abilities.js";
+import { newDiceRun, addThrow, fusePartners, tableDice, hasAbility } from "../engine/abilities.js";
 import { diceLabel } from "./playerui.js";
 
 export function diceRun(c, attr, pool) {
@@ -18,7 +18,7 @@ export function diceRun(c, attr, pool) {
     options: () => ({
       fusion: fuses, fuseGroups: fuses ? run.pending.sides.map(() => attr) : null,
       holdFused: (results) => Boolean(addThrow(JSON.parse(JSON.stringify(run)), c, results).pending),
-      carryFused: run.throws.length > 0, fusePartners: fusePartners(run, c),
+      table: tableDice(run), fusePartners: fusePartners(run, c),
     }),
   };
 }

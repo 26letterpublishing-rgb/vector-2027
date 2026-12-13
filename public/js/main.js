@@ -23,7 +23,7 @@ import {
   makeDuelFighter, decisionSpeed, commandWindowSeconds, moveSpeed, hpThreshold, actionTiming, attributeRating, coreMarksLost,
   attributeDice, corePenalty, exertionMax, capDamage, canAim, gunTiming, drawSecondsOf, reloadSecondsOf, phaseShareOff, skillLevel, aimSecondsFor,
 } from "./engine/rules.js";
-import { hasAbility, abilityInfo, fusePartners, poiseMax, STAGGER_SECONDS, drawWithLocks, SPRINT, rerollCost, ownsAbility, QUICK_CHANGE_SECONDS, lottery, clampStrike, savedStrikes, isPlainStrike, strikeEffects, STRIKE_RULES } from "./engine/abilities.js";
+import { hasAbility, abilityInfo, fusePartners, tableDice, poiseMax, STAGGER_SECONDS, drawWithLocks, SPRINT, rerollCost, ownsAbility, QUICK_CHANGE_SECONDS, lottery, clampStrike, savedStrikes, isPlainStrike, strikeEffects, STRIKE_RULES } from "./engine/abilities.js";
 import { openVendingMachine } from "./ui/vending.js";
 // Move and Sprint pick a hex the same way.
 const isMoveId = (id) => id === "move" || id === "sprint" || id === "rocket-feet";
@@ -52,7 +52,7 @@ import { claimPlayerId, tabPlayerName, lastPlayerName, savePlayerName } from "./
 import { SPRITES } from "./ui/sprites.js";
 import { DamageShow } from "./ui/damageshow.js";
 import { playShowAudio } from "./ui/showaudio.js";
-import { diceColorsOn, setDiceColors, colorsForRoll } from "./ui/dicecolors.js";
+import { diceColorsOn, setDiceColors, colorsForRoll, tintTable } from "./ui/dicecolors.js";
 import { autoRollOn, setAutoRoll, rollWindowHasChoice, somethingNewButtonOn, setSomethingNewButton } from "./ui/autoroll.js";
 import { showRollConfirm, REROLL_COST } from "./ui/rollconfirm.js";
 import { playRollReveal, revealOn } from "./ui/rollreveal.js";
@@ -719,7 +719,7 @@ export function maybeStartRoll() {
     fuseValue: spec.damage && spec.brutal ? (v) => v * 4 : null,
     // Dice Explosions!: fused dice stay on the table while the new dice roll in.
     holdFused: runs ? (results) => Boolean(combat.checkRun(results, true).pending) : null,
-    carryFused: Boolean(spec.sprouts),
+    table: spec.sprouts ? (diceColorsOn() ? tintTable(tableDice(p.diceRun), spec.damage) : tableDice(p.diceRun)) : null,
     fusePartners: spec.sprouts ? fusePartners(p.diceRun, roller_) : [],
     damage: Boolean(spec.damage),
     colors: diceColorsOn() ? colorsForRoll(spec) : null, // Settings > Dice colors

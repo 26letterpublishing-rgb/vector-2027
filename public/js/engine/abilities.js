@@ -1009,6 +1009,11 @@ export function fusePartners(run, character) {
   return (run?.loose || []).filter((d) => runFuses(run, character, d.attr)).map((d) => ({ group: d.attr, value: d.value }));
 }
 
+// The whole pool so far, for the 3D table: fused dice first, then the rest (rollPool's `table`).
+export function tableDice(run) {
+  return [...(run?.fused || []).map((f) => ({ fused: true, value: f.value })), ...(run?.loose || []).map((d) => ({ sides: d.sides, value: d.value, group: d.attr }))];
+}
+
 export function addThrow(run, character, results) {
   const { sides, owners } = run.pending;
   run.loose ||= [];
@@ -1039,7 +1044,7 @@ export function addThrow(run, character, results) {
   run.loose = run.loose.filter((_, j) => !usedLoose.has(j));
   const next = { sides: [], owners: [] };
   results.forEach((v, i) => {
-    if (!fusedIdx.has(i)) run.loose.push({ attr: owners[i], value: v });
+    if (!fusedIdx.has(i)) run.loose.push({ attr: owners[i], value: v, sides: sides[i] });
     // A die at its max still explodes when it fused (Jason: 2d6 both on 6
     // fuse into a 12, and 2d8 are added to the pool).
     const attr = owners[i];

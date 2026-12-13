@@ -120,6 +120,8 @@
 .rr { position: absolute; z-index: 5; left: 50%; top: clamp(84px, 16vh, 150px); translate: -50% 0; width: min(92vw, 620px);
   display: grid; justify-items: center; gap: 10px; pointer-events: none; font-family: "Press Start 2P", ui-monospace, monospace;
   padding: 14px 10px; border-radius: 18px; background: radial-gradient(ellipse at center, rgba(0, 8, 12, .72), rgba(0, 8, 12, 0) 75%); }
+/* Dice Explosions!: below the dice, so the whole pool stays readable */
+.has-table .rr { top: max(84px, min(var(--dice-low, 45vh), 100% - 240px)); }
 .rr-line { font-size: clamp(.8rem, 3.6vw, 1.15rem); line-height: 1.5; color: #e8fff0; letter-spacing: .04em; text-align: center;
   text-shadow: 0 3px 0 #000, 0 0 14px rgba(74, 222, 128, .45); animation: rr-slap .26s cubic-bezier(.2, 1.6, .4, 1) both; }
 .rr-line b { color: #b6ffcf; font-size: 1.35em; margin-left: .35em; }

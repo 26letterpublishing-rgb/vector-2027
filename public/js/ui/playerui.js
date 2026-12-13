@@ -9,11 +9,11 @@ import { showResultText, resultKind } from "./resulttext.js";
 import { playRollReveal, revealOn } from "./rollreveal.js";
 import { audioPrefs } from "./audioprefs.js";
 import { attributeDice, skillLevel, skillForRolls, gearSkillNames, corePenalty, exertionMax, rollingDice } from "../engine/rules.js";
-import { coinFlipsLeft, coinTotal, coinReflipCost, checkBonus, newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
+import { coinFlipsLeft, coinTotal, coinReflipCost, checkBonus, newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, tableDice, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
 import { openVendingMachine } from "./vending.js";
 import { abilityIcon, cardIcon } from "./abilityicons.js";
 import { ATTRIBUTE_COLORS, abilityColor } from "./attrcolors.js";
-import { diceColorsOn, colorsForRoll } from "./dicecolors.js";
+import { diceColorsOn, colorsForRoll, tintTable } from "./dicecolors.js";
 import { spinDice } from "./die3d.js";
 import { sound } from "./sound.js";
 import { flipCoin } from "./coinflip.js";
@@ -701,7 +701,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
         keepDice: reveal,
         sides, colors: checkColors(), fusion: fuses, fuseGroups: fuses ? sides.map(() => check.attr) : null, title: throwTitle(),
         holdFused: (results) => Boolean(addThrow(JSON.parse(JSON.stringify(run)), c, results).pending),
-        carryFused: run.throws.length > 0,
+        table: diceColorsOn() ? tintTable(tableDice(run)) : tableDice(run),
         fusePartners: fusePartners(run, c),
         subtitle: run.throws.length ? `Dice Explosion! ${poolText(sides)} sprouted` : describe,
         onResolved: (results) => { $("diceRollTitle").textContent = reveal ? title : `${title} ${total(peek(results))}`; },

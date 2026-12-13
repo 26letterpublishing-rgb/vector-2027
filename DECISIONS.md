@@ -6489,3 +6489,9 @@ Jason: "if reverence is owned, the player still gets the option to spend to rero
 - Die Fusion and Dice Explosions! (Jason: "make sure abilities that add exploding dice or dice fusion are also not
   going to cause issues"): WIL ones now work on death saves and INT ones on First Aid, as on any check (ui/dicerun.js;
   the GM's computer replays the throws). Before, both were ignored there.
+- Jason (2026-12-13): "When additional dice are added to the pool you need to be able to see the previous dice still on
+  the table." Every roll (To-Hit, Dodge, Brutal damage, checks, First Aid, death saves): the pool so far slides into rows
+  under the title, and the exploded dice roll below (rollPool's `table`, from abilities.js tableDice). A waiting die that
+  fuses comes down to meet the new one. *With exploded dice the result text shows under the dice, not over them.
+- Death save dice are the same size as any other roll's (Jason). Dice only shrink when a big pool wouldn't fit, and no
+  roll lets a die land off the screen (phones could before).
