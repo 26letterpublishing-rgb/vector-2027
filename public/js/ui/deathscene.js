@@ -14,8 +14,8 @@ import { sound } from "./sound.js";
 import { audioPrefs } from "./audioprefs.js";
 import { screenPicture } from "./screenpicture.js";
 
-export const DEATH_SCENE = { meltMs: 3400, skullMs: 1900, reviveMs: 2400, slow: 0.35, grey: "#8d9094" };
-const SKULL = "assets/hallucinations/network-id-skull.png";
+export const DEATH_SCENE = { meltMs: 3400, skullMs: 1900, reviveMs: 2400, slow: 0.2, beatMs: 1000, grey: "#8d9094" };
+const SKULL = "assets/hallucinations/death-skull.png";
 const GLYPHS = "█▓▒░#%&/\\<>[]{}=+*?!01";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -31,16 +31,15 @@ const STYLE = `
 .ds-scene{z-index:2300;background:transparent;touch-action:none;user-select:none;-webkit-user-select:none}
 .ds-black{position:absolute;inset:0;background:#000}
 .ds-melt{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.ds-skull{position:absolute;left:50%;top:46%;width:min(88vw,62vh);translate:-50% -50%;opacity:0;filter:grayscale(1) blur(1.5px);pointer-events:none;
-  -webkit-mask-image:radial-gradient(closest-side,#000 55%,transparent);mask-image:radial-gradient(closest-side,#000 55%,transparent);transition:opacity 1.6s ease-in}
+.ds-skull{position:absolute;left:50%;top:47%;width:min(90vw,54vh);translate:-50% -50%;opacity:0;filter:grayscale(1) blur(1.5px);pointer-events:none;transition:opacity 1.6s ease-in}
 .ds-skull.on{opacity:.2}
 .ds-prompt{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;text-align:center;color:#fff;opacity:0;transition:opacity .9s;font-family:var(--mono,ui-monospace,Consolas,monospace)}
 .ds-prompt.on{opacity:1}
 .ds-prompt small{letter-spacing:.4em;font-size:12px;color:#fff;opacity:.75;margin-right:-.4em}
 .ds-prompt h2{margin:0;font-size:clamp(24px,7vw,40px);color:#fff;font-weight:600}
 .ds-prompt p{margin:0;max-width:34ch;font-size:16px;line-height:1.55;color:#fff}
-.ds-prompt button{margin-top:14px;min-width:190px;padding:14px 26px;font:inherit;font-size:18px;color:#fff;background:#000;border:1px solid #fff;border-radius:4px;cursor:pointer}
-.ds-prompt button:hover,.ds-prompt button:focus-visible{background:#fff;color:#000}
+.ds-prompt button{margin-top:14px;min-width:190px;padding:14px 26px;font:inherit;font-size:18px;color:#fff;background:#a3121c;border:1px solid #ff4a55;border-radius:4px;cursor:pointer}
+.ds-prompt button:hover,.ds-prompt button:focus-visible{background:#c91a26}
 body.ds-rolling .dice-roll-shell{z-index:2310;background:transparent;backdrop-filter:none}
 body.ds-rolling .dice-roll-copy strong,body.ds-rolling .dice-roll-copy span,body.ds-rolling .dice-roll-copy span *{color:#fff!important;text-shadow:none!important}
 body.ds-over .ko{z-index:2320;background:rgba(10,0,3,.94)}
@@ -177,6 +176,27 @@ async function playTone(which, seconds) {
     src.connect(g).connect(sound.out); src.start();
   } catch (e) { console.warn("death scene tone", e); }
 }
+// A heartbeat (lub-dub) while the dice turn over. Returns stop().
+function heartbeat() {
+  const a = sound.ctx;
+  if (!a || !sound.out) return () => {};
+  const bus = a.createGain(); bus.gain.value = audioPrefs().effects; bus.connect(sound.out);
+  const thump = (at, vol) => {
+    // A deep knock, and a higher one over it so a phone's small speaker carries it
+    for (const [from, to, size, len] of [[92, 42, 0.75, 0.22], [230, 95, 0.4, 0.13]]) {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = from > 100 ? "triangle" : "sine";
+      o.frequency.setValueAtTime(from, at); o.frequency.exponentialRampToValueAtTime(to, at + len);
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol * size, at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+      o.connect(g).connect(bus); o.start(at); o.stop(at + len + 0.02);
+    }
+  };
+  let next = a.currentTime + 0.1;
+  const fill = () => { while (next < a.currentTime + 0.5) { thump(next, 0.95); thump(next + 0.27, 0.65); next += DEATH_SCENE.beatMs / 1000; } };
+  fill();
+  const timer = setInterval(fill, 150);
+  return () => { clearInterval(timer); bus.gain.setTargetAtTime(0, a.currentTime, 0.06); setTimeout(() => bus.disconnect(), 1200); };
+}
 // Everything else goes quiet (music and effects), without touching the player's settings.
 function cutSound(cut) {
   if (!sound.ctx || !sound.fx) return;
@@ -255,10 +275,11 @@ export function prompt({ kicker = "DEATH SAVE", title, text, button = "Roll" }) 
 
 export function roll(roller, { sides, title = "Death save", subtitle = "" }) {
   document.body.classList.add("ds-rolling");
+  const quiet = heartbeat();
   return new Promise((resolve) => {
     roller.rollPool({
       sides, title, subtitle, fusion: false, slow: DEATH_SCENE.slow, colors: sides.map(() => DEATH_SCENE.grey),
-      onSettled: (results) => { roller.stop(); document.body.classList.remove("ds-rolling"); resolve(results); },
+      onSettled: (results) => { quiet(); roller.stop(); document.body.classList.remove("ds-rolling"); resolve(results); },
     });
   });
 }
