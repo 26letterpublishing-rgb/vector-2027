@@ -6577,3 +6577,4 @@ Items 7 to 28 of doc-updates/batch-2026-12-13-ability-tweaks.txt.
 - **Change of Plans**: the new action has 0 s of Preparation, *whatever is in it (drawing, Aims, Critical Mass). Only that one action.
 - **Black Swan**: once per session. **Tiny Guns**: + Computers to the Drones' To-Hit and damage (*joins the dice before the multipliers; *not Kamikaze or Swarm Strike).
 - **Replay** (later the same day): the last sentence, about cameras on corporate ground refusing, is gone from the card (Jason).
+- **Tell-Tale** (later the same day): needs Intuition 1, not 3 (Jason). *Its balls start there too: Intuition 1: +1 · 2: +2 · 3: +4 · 4: +8 · 5+: +16, over the Class +4.
