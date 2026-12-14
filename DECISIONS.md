@@ -6612,4 +6612,4 @@ and in combat they show up on the combat map." (#1: Black Market, from Milestone
 - Hosting: a monthly paid Render account until more is needed. The downloadable app waits.
 - Captions for the lore videos come from YouTube.
 - On hold: the Ability Cards PDF, Episode 20's city clip, the Episode 12 to 21 links, the showcase episodes.
-- Back up the whole Vector folder to E: once a week.
+- Back up the whole Vector folder once a week, to a folder on the main drive (not the E: thumb drive).
