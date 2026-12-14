@@ -6620,3 +6620,8 @@ Jason: "i think Milestone 1 should start off awarding 4 XP instead of 1."
   Superior Reverence and Well Rounded Master pay the same amounts. *Choices already waiting pay the new amount; XP already
   taken isn't topped up. A player who only takes XP now maxes every Attribute around Milestone 39 (was 42).
 - *The card's small line "one XP for every milestone so far" is no longer true: now "to spend on Attributes and Skills".
+
+## 2026-12-14: Website and Patreon
+- Jason: "no play button until launch, early access for patreon supporters." The website (`../Vector Website`, preview only, not
+  published) has no link to the live game until launch. Patreon supporters get expansions and adventure modules early.
+- Draft of the Patreon page: `../Patreon page draft.md` (*the wording, *one $5 tier).
