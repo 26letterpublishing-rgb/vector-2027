@@ -6650,3 +6650,8 @@ These are now rulings, even where an older entry above still shows a *:
   uses (`engine/abilitydetails.js`). *The wording is Claude's. Class and Ghost Eyes Abilities keep Jason's full text, plus
   the game words; no invented examples for them.
 - Escape closes only the window on top.
+
+## 2026-12-14: The 26 Letter Publishing mark's sound starts with the picture
+- Jason: "when the 26letterpublishing logo first appears, the sound of it materializing plays a bit too late." The sound
+  only played as each cell locked, about 1.5 s after the first cells showed. Now each cell also sounds as it first shows
+  (`early` in terminal.js `formCells`). *The VECTOR title keeps its old timing.

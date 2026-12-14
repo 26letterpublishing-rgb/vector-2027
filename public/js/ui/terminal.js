@@ -397,7 +397,7 @@ const logoCell = (x, y, on, start, fin = "#") => {
 // The colors of each stage: dark gibberish (empty cells), gibberish, angled shapes, solid
 const LOGO_PAL = { off: "#145c33", gib: "#2c9a5a", ang: "#3cc46e", solid: "#4ade80" };
 // Gibberish, then angled shapes, then each cell's final shape; the last tenth glitches a long time
-function formCells(cv, cols, cells, { pal = LOGO_PAL, late = [5000, 14000], done: onDone = null } = {}) {
+function formCells(cv, cols, cells, { pal = LOGO_PAL, late = [5000, 14000], early = false, done: onDone = null } = {}) {
   const g = cv.getContext("2d"), cs = cv.width / cols;
   const onCells = cells.filter((c) => c.on).sort((a, b) => a.tSolid - b.tSolid);
   onCells.slice(Math.floor(onCells.length * 0.9)).forEach((c) => { c.late = true; c.tSolid = rand(...late); });
@@ -412,6 +412,7 @@ function formCells(cv, cols, cells, { pal = LOGO_PAL, late = [5000, 14000], done
     else { g.moveTo(X, Y); g.lineTo(X + s, Y); g.lineTo(X, Y + s); }
     g.closePath(); g.fill();
   };
+  const ring = () => { if (cv.isConnected && !cv.closest("[hidden]")) thunk(); };
   const t0 = performance.now();
   const frame = (now) => {
     if (!cv.isConnected && now - t0 > 500) return;
@@ -424,13 +425,15 @@ function formCells(cv, cols, cells, { pal = LOGO_PAL, late = [5000, 14000], done
       if (t < c.tGib) { done = false; return; }
       const cx = c.x * cs + cs / 2, cy = c.y * cs + cs / 2;
       if (!c.on) { if (t < c.tOff) { done = false; g.fillStyle = pal.off; g.fillText(glyphs[i], cx, cy); } return; }
+      // early: it also sounds as the cell first shows, not only as it locks, so the sound starts with the picture
+      if (early && !c.shown) { c.shown = true; ring(); }
       if (t < c.tAng) { done = false; g.fillStyle = pal.gib; g.fillText(glyphs[i], cx, cy); }
       else if (t < c.tSolid) {
         done = false;
         if (c.late && Math.random() < 0.82) shape(c.fin, c.x, c.y, pal.solid);
         else if (c.late && Math.random() < 0.5) { g.fillStyle = pal.gib; g.fillText(glyphs[i], cx, cy); }
         else shape(angs[i], c.x, c.y, pal.ang);
-      } else { shape(c.fin, c.x, c.y, pal.solid); if (!c.rang) { c.rang = true; if (cv.isConnected && !cv.closest("[hidden]")) thunk(); } }
+      } else { shape(c.fin, c.x, c.y, pal.solid); if (!c.rang) { c.rang = true; ring(); } }
     });
     if (!done) requestAnimationFrame(frame);
     else onDone?.();
@@ -620,7 +623,7 @@ export function formSignature() {
     await typeLine(by);
     await sleep(450);
     const half = Math.floor(name.length / 2);
-    await typeLine(name, (i) => { if (i === half) formCells(cv, SIG_MARK.length, cells, { pal: SIG_PAL, late: [3000, 6500] }); });
+    await typeLine(name, (i) => { if (i === half) formCells(cv, SIG_MARK.length, cells, { pal: SIG_PAL, late: [3000, 6500], early: true }); });
     if (el.isConnected) glitchZombiemouse(el);
   })();
 }
