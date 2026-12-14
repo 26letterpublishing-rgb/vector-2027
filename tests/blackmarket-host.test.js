@@ -78,7 +78,10 @@ test("A fake: the player's view hides it; using it shows the counterfeit and mar
   h.give("p1", "Yomi", 1000); // enough for any listing (Black Market weapons go up to 500)
   h.bmOpen("p1");
   // Something usable between fights by yourself (not passive, not fight-only, not for someone down).
-  const listing = c.bm.showing.find((l) => !["kill-agent-alarm", "qr-glasses", "burner-phone", "faraday-pouch", "overclock", "redline", "back-alley-stim"].includes(l.id) && !["weapon", "ammo", "wear"].includes(bmItem(l.id).kind)); // weapons, ammo and armor aren't Used
+  const usable = (l) => !["kill-agent-alarm", "qr-glasses", "burner-phone", "faraday-pouch", "overclock", "redline", "back-alley-stim"].includes(l.id) && !["weapon", "ammo", "wear"].includes(bmItem(l.id).kind); // weapons, ammo and armor aren't Used
+  // The 8 listings are random: now and then none of them can be Used, so put one in.
+  if (!c.bm.showing.some(usable)) c.bm.showing[0].id = "rumor-mill";
+  const listing = c.bm.showing.find(usable);
   h.fromPlayer("p1", { type: "bm-buy", itemId: listing.id });
   const ask = h.inbox.find((e) => e.drop?.stage === "schedule");
   h.bmSetOutcome(ask.id, "fake");
