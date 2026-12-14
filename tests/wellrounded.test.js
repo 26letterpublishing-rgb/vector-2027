@@ -12,6 +12,7 @@ globalThis.sessionStorage ||= globalThis.localStorage;
 const realInterval = globalThis.setInterval;
 globalThis.setInterval = (fn, ms) => { const t = realInterval(fn, ms); t.unref?.(); return t; };
 const { lottery, wellRoundedXp, ratingTotal, abilityInfo, abilitySection } = await import("../public/js/engine/abilities.js");
+const { milestoneXp } = await import("../public/js/engine/abilities.js");
 const { dicePoolForRating } = await import("../public/js/engine/dice.js");
 const { makeDuelFighter } = await import("../public/js/engine/rules.js");
 const { ATTRIBUTES } = await import("../public/js/engine/config.js");
@@ -72,20 +73,20 @@ test("GM: at Milestone 5 the XP alone is refused; the Ability comes with the XP"
   assert.equal(c.xp, 0);
   assert.equal(c.pendingMilestones.length, 2, "still waiting");
   h.chooseMilestone("p1", { n: 5, pick: "sprint" });
-  assert.equal(c.xp, 5);
+  assert.equal(c.xp, 8);
   assert.ok(c.abilities.some((a) => a.id === "sprint"));
-  assert.match(h.sent.find((m) => m.type === "milestone-done").text, /Sprint and \+5 XP/);
+  assert.match(h.sent.find((m) => m.type === "milestone-done").text, /Sprint and \+8 XP/);
   h.chooseMilestone("p1", { n: 6, pick: "xp" });
-  assert.equal(c.xp, 11, "other Milestones as usual");
+  assert.equal(c.xp, 17, "other Milestones as usual");
 });
 
 test("GM: no Abilities, or every card banned, leaves the XP open", () => {
   const c = { ...pc(), xp: 0, abilities: [{ id: "well-rounded" }, { id: "ban-hammer" }], pendingMilestones: [{ n: 5, options: [] }, { n: 10, options: ["sprint"] }] };
   const h = host(c);
   h.chooseMilestone("p1", { n: 5, pick: "xp" });
-  assert.equal(c.xp, 5);
+  assert.equal(c.xp, 8);
   h.chooseMilestone("p1", { n: 10, pick: "xp", bans: ["sprint"] });
-  assert.equal(c.xp, 15);
+  assert.equal(c.xp, 21);
 });
 
 test("Level Up Endless keeps spending XP past the first die upgrade (bug fix)", () => {
@@ -95,4 +96,15 @@ test("Level Up Endless keeps spending XP past the first die upgrade (bug fix)", 
   assert.ok(total >= 40, `Ratings add up to ${total}`);
   assert.ok((st.c.xp || 0) < 30, `XP left: ${st.c.xp}`);
   assert.equal(typeof spendXp, "function");
+});
+
+// Jason, 2026-12-14: Milestone 1 pays 4 XP, then 1 more each Milestone.
+test("Milestone XP starts at 4; the GM's computer pays it, Superior Reverence too", () => {
+  assert.deepEqual([1, 2, 3, 10].map(milestoneXp), [4, 5, 6, 13]);
+  const c = { ...pc(), xp: 0, abilities: [], pendingMilestones: [{ n: 1, options: [] }, { n: 2.01, xp: 2, superior: true, options: [] }] };
+  const h = host(c);
+  h.chooseMilestone("p1", { n: 1, pick: "xp" });
+  assert.equal(c.xp, 4);
+  h.chooseMilestone("p1", { n: 2.01, pick: "xp" });
+  assert.equal(c.xp, 9, "worth the party's Milestone 2: 5 XP");
 });

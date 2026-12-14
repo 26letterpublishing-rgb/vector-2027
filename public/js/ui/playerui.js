@@ -9,7 +9,7 @@ import { showResultText, resultKind } from "./resulttext.js";
 import { playRollReveal, revealOn } from "./rollreveal.js";
 import { audioPrefs } from "./audioprefs.js";
 import { attributeDice, skillLevel, skillForRolls, gearSkillNames, corePenalty, exertionMax, rollingDice } from "../engine/rules.js";
-import { coinFlipsLeft, coinTotal, coinReflipCost, checkBonus, newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, tableDice, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
+import { milestoneXp, coinFlipsLeft, coinTotal, coinReflipCost, checkBonus, newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, tableDice, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
 import { openVendingMachine } from "./vending.js";
 import { abilityIcon, cardIcon } from "./abilityicons.js";
 import { ATTRIBUTE_COLORS, abilityColor } from "./attrcolors.js";
@@ -390,8 +390,8 @@ export function showActionUnlockCard(character, info, onDone = () => {}) {
 }
 
 // "MILESTONE COMPLETE!" (the GM's end-of-session award): choose one of up to
-// three Abilities drawn from the hidden lottery, or XP equal to the
-// milestone's number. Only the drawn Abilities are shown, never the lottery.
+// three Abilities drawn from the hidden lottery, or the
+// Milestone's XP (milestoneXp). Only the drawn Abilities are shown, never the lottery.
 // onPick(pick) with "xp" or the ability name; closing without a choice leaves
 // it waiting (onLater).
 export function showMilestoneCard(character, entry, handlers) {
@@ -405,6 +405,7 @@ export function showMilestoneCard(character, entry, handlers) {
 
 function milestoneCards(character, { n: entryN, xp = null, options, locked = [], rerolled = false }, { onPick, onLater = () => {}, onReroll = null }) {
   const n = xp ?? entryN; // Superior Reverence: worth the party's Milestone
+  const reward = milestoneXp(n);
   // Rarity Detector (Jason, 2026-12-02): a rarity word on each card, from its balls in this lottery.
   const pool = ownsAbility(character, "rarity-detector") ? lottery(character) : null;
   const rarityOf = (id) => rarityWord(pool?.find((e) => e.id === id)?.balls ?? (pool ? 1 : 0));
@@ -461,7 +462,7 @@ function milestoneCards(character, { n: entryN, xp = null, options, locked = [],
             <svg class="or-word" viewBox="0 0 70 40"><text x="35" y="31" text-anchor="middle">OR</text></svg>
             <svg class="or-arrow" viewBox="0 0 110 70"><path class="or-swoosh" d="M2 40 Q 40 -6 84 36 L 94 30 L 98 66 L 66 50 L 76 44 Q 40 12 2 40 Z"/></svg>
           </div>` : `<p class="fine">No Abilities came up this time.</p>`}
-          <button type="button" class="milestone-choice xp" data-pick="xp"><span class="xp-shine" aria-hidden="true"></span><b class="xp-big" data-xp-count data-text="+0 XP">+0 XP</b><small data-xp-note>one XP for every milestone so far</small></button>
+          <button type="button" class="milestone-choice xp" data-pick="xp"><span class="xp-shine" aria-hidden="true"></span><b class="xp-big" data-xp-count data-text="+0 XP">+0 XP</b><small data-xp-note>to spend on Attributes and Skills</small></button>
         </div>
         ${canReroll ? `<button type="button" class="chip-btn milestone-reroll" data-reroll>🎲 Reroll</button>` : ""}
         ${canBan && options.length ? `<p class="fine ban-count" data-ban-count></p>` : ""}
@@ -476,7 +477,7 @@ function milestoneCards(character, { n: entryN, xp = null, options, locked = [],
     const lockedXp = wellRoundedXp(character, entryN, options, [...bans]);
     xpButton.disabled = lockedXp;
     xpButton.classList.toggle("wr-locked", lockedXp);
-    xpButton.querySelector("[data-xp-note]").textContent = lockedXp ? "Well Rounded Master: comes with the Ability you choose" : "one XP for every milestone so far";
+    xpButton.querySelector("[data-xp-note]").textContent = lockedXp ? "Well Rounded Master: comes with the Ability you choose" : "to spend on Attributes and Skills";
   };
   const showBans = () => {
     showXpLock();
@@ -548,12 +549,12 @@ function milestoneCards(character, { n: entryN, xp = null, options, locked = [],
   const count = layer.querySelector("[data-xp-count]");
   const xpBtn = layer.querySelector(".milestone-choice.xp");
   const delay = options.length ? 900 : 500;
-  const ms = Math.min(1400, 500 + n * 40);
+  const ms = Math.min(1400, 500 + reward * 40);
   const t0 = performance.now() + delay;
   const tick = (now) => {
     if (!count.isConnected) return;
     const t = Math.max(0, Math.min(1, (now - t0) / ms));
-    const text = `+${Math.round(n * (1 - (1 - t) ** 3)).toLocaleString()} XP`;
+    const text = `+${Math.round(reward * (1 - (1 - t) ** 3)).toLocaleString()} XP`;
     if (count.textContent !== text) { count.textContent = text; count.dataset.text = text; }
     if (t < 1) requestAnimationFrame(tick);
     else { xpBtn.classList.add("xp-landed"); sound.raiseChime?.(); }

@@ -13,7 +13,7 @@ import { PLAYABLE_RACES, CLASSES, STARTING_SKILLS, createCharacter } from "../en
 import { NINJA_CLASS, randomNinjaPicks } from "../engine/cybernetics.js";
 import { attributeOptions, skillOption, buy } from "../engine/advancement.js";
 import { attributeRating, skillLevel } from "../engine/rules.js";
-import { lottery, drawWithLocks, applyMilestoneMarks, abilityInfo, TIER_WORD, wellRoundedXp } from "../engine/abilities.js";
+import { lottery, drawWithLocks, applyMilestoneMarks, abilityInfo, TIER_WORD, wellRoundedXp, milestoneXp } from "../engine/abilities.js";
 import { ATTRIBUTE_COLORS, POOL_COLORS, abilityColor } from "./attrcolors.js";
 import { abilityIcon } from "./abilityicons.js";
 import { escapeHtml } from "./history.js";
@@ -80,16 +80,16 @@ export function takeReward(state, n, pickId, { options, locks, bans } = {}) {
   c.milestonesSeen = n; // Guard Up's balls go down Milestone by Milestone
   if (options) applyMilestoneMarks(c, options, pickId, { locks, bans });
   if (pickId === "xp") {
-    c.xp = (c.xp || 0) + n;
+    c.xp = (c.xp || 0) + milestoneXp(n);
     const bought = spendXp(state);
-    state.log.unshift(`Milestone ${n}: +${n} XP${bought.length ? ` → ${bought.join(", ")}` : " (saved)"}`);
+    state.log.unshift(`Milestone ${n}: +${milestoneXp(n)} XP${bought.length ? ` → ${bought.join(", ")}` : " (saved)"}`);
   } else {
     const info = abilityInfo(pickId);
     (c.abilities ||= []).push({ id: info.id, name: info.name, milestone: n });
     if (bonusXp) {
-      c.xp = (c.xp || 0) + n;
+      c.xp = (c.xp || 0) + milestoneXp(n);
       const bought = spendXp(state);
-      state.log.unshift(`Milestone ${n}: took ${info.name} and +${n} XP${bought.length ? ` → ${bought.join(", ")}` : " (saved)"}`);
+      state.log.unshift(`Milestone ${n}: took ${info.name} and +${milestoneXp(n)} XP${bought.length ? ` → ${bought.join(", ")}` : " (saved)"}`);
     } else state.log.unshift(`Milestone ${n}: took ${info.name}`);
   }
   state.log = state.log.slice(0, 40);

@@ -13,7 +13,7 @@
 //                { type: "message", text }           a message from the GM
 import { passInsightGate } from "../engine/insight.js";
 import { raceName, applyRaceStart, shapeshift, SHAPESHIFT_RACE, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName, colorOwner } from "../engine/creation.js";
-import { useCoinFlip, coinTotal, coinReverence, SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility, rerollOptions, wellRoundedXp } from "../engine/abilities.js";
+import { useCoinFlip, coinTotal, coinReverence, SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility, rerollOptions, wellRoundedXp, milestoneXp } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS, CONFIG } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, skillForRolls, corePenalty, restoreFighter, rollingDice, exertionMax } from "../engine/rules.js";
@@ -912,7 +912,7 @@ export class LobbyHost {
 
   // ---- Milestones (Jason, 2026-11-28; Workflow r11262026) ----
   // The GM presses "Milestone Complete!": every PC chooses between three
-  // abilities or XP equal to the number of milestones completed so far. The
+  // abilities or XP (milestoneXp: 4, then 1 more each Milestone). The
   // three are drawn from the character's hidden lottery (engine/abilities.js)
   // when the GM presses the button; there may be fewer (or none) while few
   // Abilities exist. A choice waits on the character until the player makes
@@ -1006,14 +1006,15 @@ export class LobbyHost {
     applyMilestoneMarks(c, entry.options, pick, { locks, bans });
     let text;
     const worth = entry.xp ?? n; // Superior Reverence: its own n, worth the party's Milestone
+    const xp = milestoneXp(worth);
     if (pick === "xp") {
-      c.xp = (c.xp || 0) + worth;
-      text = `+${worth} XP`;
+      c.xp = (c.xp || 0) + xp;
+      text = `+${xp} XP`;
     } else if (entry.options.includes(pick)) {
       const info = abilityInfo(pick);
       (c.abilities ||= []).push(info.kind ? { id: info.id, name: info.name, milestone: worth } : { name: pick, milestone: worth });
       text = info.name;
-      if (bonusXp) { c.xp = (c.xp || 0) + worth; text += ` and +${worth} XP`; }
+      if (bonusXp) { c.xp = (c.xp || 0) + xp; text += ` and +${xp} XP`; }
       // Energy: the new point of Exertion is there to use straight away.
       if (c.exertion && exertionMax(c) > c.exertion.max) {
         c.exertion.current = (c.exertion.current || 0) + exertionMax(c) - c.exertion.max;

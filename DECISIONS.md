@@ -6613,3 +6613,10 @@ and in combat they show up on the combat map." (#1: Black Market, from Milestone
 - Captions for the lore videos come from YouTube.
 - On hold: the Ability Cards PDF, Episode 20's city clip, the Episode 12 to 21 links, the showcase episodes.
 - Back up the whole Vector folder once a week, to a folder on the main drive (not the E: thumb drive).
+
+## 2026-12-14: Milestone 1 pays 4 XP
+Jason: "i think Milestone 1 should start off awarding 4 XP instead of 1."
+- `milestoneXp(n)` in engine/abilities.js: 4 at Milestone 1, *then 1 more each Milestone as before (4, 5, 6 …; was 1, 2, 3 …).
+  Superior Reverence and Well Rounded Master pay the same amounts. *Choices already waiting pay the new amount; XP already
+  taken isn't topped up. A player who only takes XP now maxes every Attribute around Milestone 39 (was 42).
+- *The card's small line "one XP for every milestone so far" is no longer true: now "to spend on Attributes and Skills".

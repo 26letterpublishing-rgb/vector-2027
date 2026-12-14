@@ -493,6 +493,10 @@ SKILL_ABILITIES["well-rounded"] = {
   ballsFor: (c) => (WELL_ROUNDED.balls.find(([total]) => ratingTotal(c) >= total) || [0, 0])[1],
   text: "At every 5th Milestone (5, 10, 15 …) the XP is greyed out, but the Ability you choose comes with the XP too.",
 };
+// A Milestone's XP reward (Jason, 2026-12-14: "Milestone 1 should start off awarding 4 XP instead of 1").
+// *Still 1 more each Milestone: 4, 5, 6 …
+export const MILESTONE_START_XP = 4;
+export const milestoneXp = (n) => Math.max(1, Math.floor(n)) + MILESTONE_START_XP - 1;
 // Is the XP greyed out at Milestone n? options: the offered Ability ids; bans: the ones smashed (Ban Hammer).
 export function wellRoundedXp(character, n, options = [], bans = []) {
   if (!ownsAbility(character, "well-rounded") || !(n > 0) || n % WELL_ROUNDED.every) return false;

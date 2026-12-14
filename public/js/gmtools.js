@@ -2,6 +2,7 @@
 // (the Script tab and the floating Quick Check panel are in gmstory.js).
 // menu.js owns the screen; this module renders the tab contents and wires
 // their buttons. Everything the GM does goes through ui.host (LobbyHost).
+import { milestoneXp } from "./engine/abilities.js";
 import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
 import { loadNpcs, saveNpcs, validateNpc, buildNpc } from "./engine/npcs.js";
 import { NPC_CM_WEAPONS, NPC_BM_WEAPONS, NPC_WEAR_ORDER, NPC_THRESHOLD_MAX, npcWearChoices, npcWeaponListing, CUSTOM_PREFIX, isCustomWear, parseNpcArmor } from "./engine/npcgear.js";
@@ -559,7 +560,7 @@ function promptHTML(ui) {
   return `<div class="gm-panel">
     ${noParty ? `<div class="empty">Prompts and rewards go to characters. None in the party yet.</div>` : ""}
     <section class="tool-card milestone-card"><h2>Milestone <span class="count">${h.milestones ? `${h.milestones} completed` : "none yet"}</span></h2>
-      <p class="fine">At the end of a session: every player chooses one of up to three Abilities drawn at random from their own lottery (weighted by their Attributes) or <b>${nextN} XP</b>, the number of milestones completed so far.</p>
+      <p class="fine">At the end of a session: every player chooses one of up to three Abilities drawn at random from their own lottery (weighted by their Attributes) or <b>${milestoneXp(nextN)} XP</b> (4 XP at Milestone 1, then 1 more each Milestone).</p>
       <button class="menu-btn primary milestone-btn" type="button" data-milestone ${noParty ? "disabled" : ""}>🏆 Milestone Complete!<small>milestone ${nextN} · every player chooses a reward</small></button>
       ${waiting.length ? `<div class="check-list">${waiting.map(({ c }) => `<div class="check-row"><span><b>${escapeHtml(c.name)}</b></span><span class="waiting">choosing a reward (${c.pendingMilestones.map((m) => `milestone ${m.n}`).join(", ")})…</span></div>`).join("")}</div>` : ""}
     </section>
@@ -951,7 +952,7 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
   // Milestone Complete!
   root.querySelector("[data-milestone]")?.addEventListener("click", () => {
     const n = h.milestones + 1;
-    if (!confirm(`Milestone ${n} complete? Every player chooses one of three abilities or ${n} XP.`)) return;
+    if (!confirm(`Milestone ${n} complete? Every player chooses one of three abilities or ${milestoneXp(n)} XP.`)) return;
     h.milestoneComplete();
     const fresh = (h.newWeapons || []).map((p) => `${p.name}${p.forced ? " (gap filler)" : ""}`);
     say(`Milestone ${n} complete! Every player is choosing a reward.${fresh.length ? ` New at Cart Mart: ${fresh.join(", ")}.` : ""}`);
