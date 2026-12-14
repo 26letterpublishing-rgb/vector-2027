@@ -6594,9 +6594,10 @@ Jason: "Lets do #1. Check that there aren't any other 'never show up' items. Als
 and in combat they show up on the combat map." (#1: Black Market, from Milestone 9, 500 Yomi.)
 - The Titan Frame Mk I has its own "Mechs" section at the top of the Black Market, always listed once the party has finished
   Milestone 9, outside the 8 rotating listings. Nothing shows before that. Explore Features lists it too.
-  - *Sold by the usual dealers (a new one if theirs goes offline), so the price runs 350 to 625 Yomi like everything else there.
-  - *Never a counterfeit: Late, Ghost and Snitch can still happen; the GM isn't offered Fake for it.
-  - *It comes in Grey, loaded. Cart Mart doesn't buy it back. Cart Mart repairs it (25% of 25,000 = 6,250 Karma, 2 weeks).
+  - Sold by the usual dealers (a new one if theirs goes offline), so the price runs 350 to 625 Yomi like everything else there.
+  - Never a counterfeit: Late, Ghost and Snitch can still happen; the GM isn't offered Fake for it.
+  - It comes in Grey, loaded. Cart Mart doesn't buy it back. Cart Mart repairs it (25% of 25,000 = 6,250 Karma, 2 weeks).
+  - Jason (2026-12-13) approved these Mech details: "keep all four".
 - Fixed: 40 mm Grenades could never be bought in a campaign (only underbarrel guns fire them: Two-Way Grenade Rifle, Hydra).
   Cart Mart now sells ammo for underbarrels too, Fuel for the Hydra, and Rockets to a Rocket Hammer's owner.
 - Checked (tests/mechmarket.test.js): every weapon can be drawn, every gun's ammo can be bought, every Black Market item can
