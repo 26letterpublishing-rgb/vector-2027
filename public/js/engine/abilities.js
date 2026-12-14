@@ -91,7 +91,7 @@ SKILL_ABILITIES["calm-beast"] = {
   text: "Animals never attack you: guard dogs, police K9s and wild animals all leave you alone. Gain 1 Reverence for each new animal you pet.",
 };
 // Teaching (Jason, 2026-12-11): "Teaching - 4 new ability 1 ball. Each Milestone a random PC gets +1 to a random
-// skill you have higher than them." (engine/teaching.js). The name is a placeholder.
+// skill you have higher than them." (engine/teaching.js). Jason kept the name.
 SKILL_ABILITIES.mentor = {
   title: "Mentor", skill: "Teaching", attr: "CHA", requires: {}, requiresSkills: { Teaching: 4 },
   balls: { 4: 1 },

@@ -6419,7 +6419,7 @@ Jason: "Teaching - 4 new ability 1 ball. Each Milestone a random PC gets +1 to a
 them." Built (engine/teaching.js): when the GM presses Milestone Complete!, each Mentor picks a random living PC
 who has at least one Skill lower than the Mentor's, and a random one of those Skills goes up by 1 (on top of the
 Milestone choice). The student gets a "+1 SKILL!" card, the Mentor a "MENTOR" card, and the GM Inbox keeps a note.
-The name "Mentor" is a placeholder.
+The name "Mentor" is final (Jason, 2026-12-13: "call it Mentor").
 - 16-bit icons (2026-12-11): heart (Stubborn Pulse), hourglass (Long Fade), paw (Calm Beast), graduation cap (Mentor),
   open book (the student's +1 Skill card). Jason: "looks good"; "i liked the old paws" (the first paw is back).
   Source: ../Ability Icons/2026-12-11 new icons/make.cjs.
@@ -6602,3 +6602,14 @@ and in combat they show up on the combat map." (#1: Black Market, from Milestone
   Cart Mart now sells ammo for underbarrels too, Fuel for the Hydra, and Rockets to a Rocket Hammer's owner.
 - Checked (tests/mechmarket.test.js): every weapon can be drawn, every gun's ammo can be bought, every Black Market item can
   be listed (the second Cybernetic Arm once the first is in).
+
+## 2026-12-13: Jason's answers to the "still unfinished" list
+- Mechs: one Mech (the Titan) in the base game; more come in an expansion. This replaces the plan for five.
+- "Mentor" (Teaching 4) is the Ability's final name.
+- Money: "I decided to only charge for expansions and adventure modules." This replaces the $5 hosting unlock (2026-12-08):
+  hosting a game is free. The Konami code for Explore Features is on hold; who may enter it needs a new answer, because the
+  old rule was "only people who bought hosting".
+- Hosting: a monthly paid Render account until more is needed. The downloadable app waits.
+- Captions for the lore videos come from YouTube.
+- On hold: the Ability Cards PDF, Episode 20's city clip, the Episode 12 to 21 links, the showcase episodes.
+- Back up the whole Vector folder to E: once a week.
