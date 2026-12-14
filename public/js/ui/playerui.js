@@ -22,6 +22,7 @@ import { openPrompt, openPhysicalDice, openManualTotal } from "./rollprompt.js";
 import { showRollConfirm, REROLL_COST } from "./rollconfirm.js";
 import { checkTrickOptions, markTrick, maxFaces, invertTotal, WEIGHTED_DICE, PROBABILITY_BEND, LUCKY_GLITCH, INVERTED_OUTCOME, INVERT_COST } from "../engine/dicetricks.js"; // Dice tricks
 import { pickDieFace, listenForTrickOffers, styleTricks } from "./dicetricks.js";
+import { abilityDetails } from "../engine/abilitydetails.js";
 
 export function openModal(html, { onClose } = {}) {
   const layer = document.createElement("div");
@@ -34,7 +35,8 @@ export function openModal(html, { onClose } = {}) {
     document.removeEventListener("keydown", onKey);
     setTimeout(() => { layer.remove(); onClose?.(); }, 180);
   };
-  const onKey = (e) => { if (e.key === "Escape") close(); };
+  // Only the window on top closes (a confirm window over the Milestone cards).
+  const onKey = (e) => { if (e.key === "Escape" && [...document.querySelectorAll(".modal-layer:not(.closing)")].pop() === layer) { e.stopImmediatePropagation(); close(); } };
   document.addEventListener("keydown", onKey);
   return { layer, close };
 }
@@ -466,7 +468,7 @@ function milestoneCards(character, { n: entryN, xp = null, options, locked = [],
         </div>
         ${canReroll ? `<button type="button" class="chip-btn milestone-reroll" data-reroll>🎲 Reroll</button>` : ""}
         ${canBan && options.length ? `<p class="fine ban-count" data-ban-count></p>` : ""}
-        <p class="fine">You can close this and choose later; it waits for you.</p>
+        <p class="fine">${options.length ? "Tap a reward to read more. Nothing is chosen until you confirm. " : ""}You can close this and choose later; it waits for you.</p>
       </div>
     </div>`, { onClose: () => { if (!picked) onLater(); } });
   const banCount = layer.querySelector("[data-ban-count]");
@@ -539,10 +541,19 @@ function milestoneCards(character, { n: entryN, xp = null, options, locked = [],
   });
   layer.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => {
     if (b.classList.contains("banned") || b.disabled) return;
-    picked = true;
-    sound.unlockFanfare();
-    onPick(b.dataset.pick, { locks: [...locks], bans: [...bans] });
-    close();
+    // A tap only opens the details (Jason, 2026-12-14: "Players will probably click an ability assuming it will offer
+    // more detailed information, but it would count as their selection"). Confirming is what chooses it.
+    sound.blip?.(660);
+    const pick = b.dataset.pick;
+    const onYes = () => {
+      if (picked || !layer.isConnected) return;
+      picked = true;
+      sound.unlockFanfare();
+      onPick(pick, { locks: [...locks], bans: [...bans] });
+      close();
+    };
+    if (pick === "xp") confirmXp({ character, n, reward, hasAbilities: options.length > 0, onYes });
+    else confirmAbility({ id: pick, character, bonusXp: wellRoundedXp(character, entryN, options, [...bans]) ? reward : 0, onYes });
   }));
   sound.raiseChime();
   // The XP reward counts up (big), then pops, once the cards have landed.
@@ -560,6 +571,63 @@ function milestoneCards(character, { n: entryN, xp = null, options, locked = [],
     else { xpBtn.classList.add("xp-landed"); sound.raiseChime?.(); }
   };
   requestAnimationFrame(tick);
+}
+
+// The confirm windows over the Milestone cards. The choose button ignores the first moment, so a double tap on a
+// card can't choose it.
+const CONFIRM_GUARD_MS = 400;
+function bindConfirm({ layer, close }, onYes) {
+  const opened = performance.now();
+  layer.addEventListener("click", (e) => { if (e.target === layer && performance.now() - opened > CONFIRM_GUARD_MS) close(); });
+  layer.querySelector('[data-answer="no"]').addEventListener("click", close);
+  let done = false;
+  layer.querySelector('[data-answer="yes"]').addEventListener("click", () => {
+    if (done || performance.now() - opened < CONFIRM_GUARD_MS) return;
+    done = true;
+    close();
+    onYes();
+  });
+  layer.querySelector('[data-answer="no"]').focus({ preventScroll: true });
+}
+function confirmAbility({ id, character, bonusXp = 0, onYes }) {
+  const d = abilityDetails(id, character);
+  const color = abilityColor(d.info);
+  const part = (title, html) => (html ? `<section><h3>${title}</h3>${html}</section>` : "");
+  const p = (t) => (t ? `<p>${escapeHtml(t)}</p>` : "");
+  bindConfirm(openModal(`
+    <div class="confirm-card ability-confirm pop-in" style="--attr:${color};--ab:${color}" role="dialog" aria-modal="true" aria-label="${escapeHtml(d.info.name)}">
+      <div class="ability-confirm-head">
+        <span class="ability-pick-icon">${abilityIcon(d.info.kind, { color, rainbow: !d.info.attr, sheen: true })}</span>
+        <div><div class="kicker">${escapeHtml(d.info.tag || "Ability")}</div><h2>${escapeHtml(d.info.name)}</h2></div>
+      </div>
+      <div class="ability-confirm-body" tabindex="0">
+        ${p(d.text)}
+        ${part("How you use it", p(d.use))}
+        ${part("Example", p(d.example))}
+        ${part("For you", p(d.you))}
+        ${part("Words to know", d.words.length ? `<dl>${d.words.map(([w, m]) => `<div><dt>${escapeHtml(w)}</dt><dd>${escapeHtml(m)}</dd></div>`).join("")}</dl>` : "")}
+        ${bonusXp ? p(`You also get +${bonusXp} XP with it (Well Rounded Master).`) : ""}
+      </div>
+      <div class="confirm-actions">
+        <button class="menu-btn" data-answer="no" type="button">Cancel</button>
+        <button class="menu-btn primary" data-answer="yes" type="button">Choose this</button>
+      </div>
+    </div>`), onYes);
+}
+function confirmXp({ character, n, reward, hasAbilities, onYes }) {
+  const have = character?.xp || 0;
+  bindConfirm(openModal(`
+    <div class="confirm-card pop-in" style="--attr:#4ade80" role="dialog" aria-modal="true" aria-label="Take ${reward} XP">
+      <div class="kicker">Milestone ${n}</div>
+      <h2>Take +${reward} XP?</h2>
+      <p>XP makes you better at what you already do. Spend it on your sheet's Stats tab to grow an Attribute's dice, raise a Skill or learn a new one. Save it up if you like: it doesn't run out.</p>
+      ${have ? `<p>You have ${have} XP now, so you'd have <b>${have + reward}</b>.</p>` : ""}
+      ${hasAbilities ? "<p>If you take the XP, you don't get an Ability from this Milestone.</p>" : ""}
+      <div class="confirm-actions">
+        <button class="menu-btn" data-answer="no" type="button">Cancel</button>
+        <button class="menu-btn primary" data-answer="yes" type="button">Take +${reward} XP</button>
+      </div>
+    </div>`), onYes);
 }
 
 // A simple popup (GM message, gift, check result).

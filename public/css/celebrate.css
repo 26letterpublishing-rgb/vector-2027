@@ -404,3 +404,16 @@ body.reduced .ability-rarity.r-rare span { animation: none; }
 /* Well Rounded Master: every 5th Milestone the XP comes with the Ability, so its button is greyed out. */
 .milestone-choice.xp.wr-locked, .milestone-choice.xp.wr-locked:hover { filter: grayscale(1) brightness(.5); cursor: not-allowed; box-shadow: none; }
 .milestone-choice.xp.wr-locked .xp-shine { display: none; }
+/* A Milestone Ability's details, with Cancel / Choose this (Jason, 2026-12-14). Long text scrolls; the buttons stay in view. */
+.ability-confirm { width: min(100%, 420px); max-height: min(86dvh, 720px); }
+.ability-confirm-head { display: flex; align-items: center; gap: 12px; flex: none; }
+.ability-confirm-head .ability-pick-icon { flex: none; width: 64px; height: 64px; }
+.ability-confirm-head h2 { font-size: 21px; line-height: 1.15; }
+.ability-confirm-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 4px; font-size: 15px; line-height: 1.4; outline: none; }
+.ability-confirm-body section { display: grid; gap: 3px; }
+.ability-confirm-body h3 { margin: 0; font: 700 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ab); }
+.ability-confirm-body dl { margin: 0; display: grid; gap: 5px; font-size: 13.5px; }
+.ability-confirm-body dt { display: inline; font-weight: 700; color: #fff; }
+.ability-confirm-body dt::after { content: ": "; }
+.ability-confirm-body dd { display: inline; margin: 0; color: var(--muted); }
+.ability-confirm .confirm-actions { flex: none; }

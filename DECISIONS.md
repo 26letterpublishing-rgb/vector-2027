@@ -6639,3 +6639,14 @@ These are now rulings, even where an older entry above still shows a *:
   can't be shot down.
 - **Everything else:** hitting an object needs 6+, 12+ is a critical; object blasts do half 1 hex away, no Dodge; First Aid on
   a dying ally has no Exertion or Reverence reroll; counterfeit armor arrives broken; a GM's damage modifier stops at ×0.
+
+## 2026-12-14: Milestone rewards ask before they count
+- Jason: "Players will probably click an ability assuming it will offer more detailed information, but it would count as
+  their selection. Same for XP. Each should have a confirmation/cancel. Abilities should show more details on how they work
+  in the confirmation window."
+- Tapping a card or the XP opens a window with Cancel and Choose this / Take +N XP (ui/playerui.js `confirmAbility`,
+  `confirmXp`). Nothing is sent until that button. *It ignores the first 0.4 s, so a double tap can't choose.
+- The window shows the Ability's full text, how you use it, an example, sometimes your own numbers, and the game words it
+  uses (`engine/abilitydetails.js`). *The wording is Claude's. Class and Ghost Eyes Abilities keep Jason's full text, plus
+  the game words; no invented examples for them.
+- Escape closes only the window on top.
