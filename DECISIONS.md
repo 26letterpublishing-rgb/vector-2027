@@ -6625,3 +6625,17 @@ Jason: "i think Milestone 1 should start off awarding 4 XP instead of 1."
 - Jason: "no play button until launch, early access for patreon supporters." The website (`../Vector Website`, preview only, not
   published) has no link to the live game until launch. Patreon supporters get expansions and adventure modules early.
 - Draft of the Patreon page: `../Patreon page draft.md` (*the wording, *one $5 tier).
+
+## 2026-12-14: Jason approved 20 of my * choices ("the 20 too")
+These are now rulings, even where an older entry above still shows a *:
+- **Called Shot:** leftover damage goes on to Stability and Core, skipping other armor; Feet can be targeted on their own;
+  Natural Square Armor still protects; the Core penalty still lowers the damage; not with bursts, Full Auto, cones or other
+  multi-hit attacks; Abilities that trigger on a critical still trigger; never on Mechs.
+- **Class Abilities:** Return to Sender is automatic on the first grenade or rocket aimed at you; Signal Jam 15 s, once per
+  fight; Wireless Takeover within 10 hexes, stops a Mech 10 s, once per fight; Static Touch once per fight, Null × 3 s; Talk
+  Them Through can go past an ally's Poise maximum.
+- **Newer Abilities:** Deep Breath once per shot, its Exertion is lost if interrupted; Vector doesn't boost Called Shots or
+  exploding barrels and cars; Special Delivery and Kamikaze Drone land even if the sender goes down, and a diving Drone
+  can't be shot down.
+- **Everything else:** hitting an object needs 6+, 12+ is a critical; object blasts do half 1 hex away, no Dodge; First Aid on
+  a dying ally has no Exertion or Reverence reroll; counterfeit armor arrives broken; a GM's damage modifier stops at ×0.
