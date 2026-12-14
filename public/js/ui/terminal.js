@@ -388,7 +388,7 @@ function buildLogo(cv, onDone, late) {
     LETTERS[L].forEach((row, y) => [...row].forEach((ch, x) => cells.push(logoCell(x0 + x, y, ch !== ".", start))));
     x0 += LETTERS[L][0].length + 1;
   });
-  formCells(cv, W, cells, { done: onDone, ...(late ? { late } : {}) });
+  formCells(cv, W, cells, { done: onDone, early: true, ...(late ? { late } : {}) });
 }
 const logoCell = (x, y, on, start, fin = "#") => {
   const tGib = start + rand(0, 350);

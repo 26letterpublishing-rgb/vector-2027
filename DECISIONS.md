@@ -6654,4 +6654,4 @@ These are now rulings, even where an older entry above still shows a *:
 ## 2026-12-14: The 26 Letter Publishing mark's sound starts with the picture
 - Jason: "when the 26letterpublishing logo first appears, the sound of it materializing plays a bit too late." The sound
   only played as each cell locked, about 1.5 s after the first cells showed. Now each cell also sounds as it first shows
-  (`early` in terminal.js `formCells`). *The VECTOR title keeps its old timing.
+  (`early` in terminal.js `formCells`). Jason: "same with the Vector logo itself", so the VECTOR title does it too.
