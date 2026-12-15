@@ -77,8 +77,8 @@ export function vitalsHTML(c) {
   const thresholdBlock = hthShown
     ? `<div class="vital-head"><strong>Threshold</strong><span>${attrNum("HTH", threshold)} damage per mark${core !== threshold ? ` · ✕ ${core}` : ""}</span></div>${raceLine}
       ${calc(`Each mark absorbs up to ${threshold} damage. Stability ○ marks break first, then Core ✕.${at(1, ` ${feeds("HTH")}`)}`)}
-      ${at(2, calc(`Threshold = half your largest Health die (d${attrNum("HTH", largest)} → ${largest / 2})${tankyThreshold(c) ? ` + half your Resilience (Tanky)` : ""} × HTH Rating ${attrNum("HTH", hth)} = ${attrNum("HTH", threshold)}. A hit breaks 1 mark for every ${threshold} damage, rounded up: ${example} damage breaks ${Math.ceil(example / t)} marks.`))}
-      ${at(3, choices.length ? `<div class="what-if">${choices.map((o) => `<span>${o.label} (${o.cost} XP) → Rating ${attrNum("HTH", o.rating)} × half d${attrNum("HTH", o.largest)} = <b>${attrNum("HTH", o.threshold)}</b></span>`).join("")}</div>` : "")}`
+      ${at(4, calc(`Threshold = half your largest Health die (d${attrNum("HTH", largest)} → ${largest / 2})${tankyThreshold(c) ? ` + half your Resilience (Tanky)` : ""} × HTH Rating ${attrNum("HTH", hth)} = ${attrNum("HTH", threshold)}. A hit breaks 1 mark for every ${threshold} damage, rounded up: ${example} damage breaks ${Math.ceil(example / t)} marks.`))}
+      ${at(4, choices.length ? `<div class="what-if">${choices.map((o) => `<span>${o.label} (${o.cost} XP) → Rating ${attrNum("HTH", o.rating)} × half d${attrNum("HTH", o.largest)} = <b>${attrNum("HTH", o.threshold)}</b></span>`).join("")}</div>` : "")}`
     : `<div class="vital-head"><strong>Threshold</strong><span>${t} damage per mark</span></div>${raceLine}
       ${calc("Every point of damage breaks one mark. Stability ○ marks break first, then Core ✕.")}`;
   const exertionMath = c.attributes.WIL?.visible

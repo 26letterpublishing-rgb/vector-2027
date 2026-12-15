@@ -6777,3 +6777,12 @@ more balls with Resilience and WIL"): Threshold = (half die + floor(Resilience Ã
   Grey's Core marks still soak half of the whole Threshold.
 Code: rules.js hpThreshold + tankyThreshold, abilities.js SKILL_ABILITIES.tanky, the Vitals what-if and the
 Threshold card texts; icon borrows Natural Square Armor's. Tests: tests/tanky.test.js, old numbers halved.
+
+## 2026-12-15: The Threshold formula waits for the Anatomy Insight
+
+Jason: "This new formula would be shown only after a later insight unlocks it. Early on the game only tells you your
+threshold, and later you would see the full complicated formula." Before the Anatomy Insight (INT 6, tier 4, whose card
+already promises "how your Threshold is worked out and what would raise it") a player sees only the number: the first
+Threshold card and the Vitals tab drop the formula line, and the Vitals "what if" HTH purchases also wait for Anatomy
+(they were INT 4 and 5). Tanky's card says only that Resilience raises the Threshold (example: 18 becomes 30), no maths.
+The GM and Explore Features still see everything.

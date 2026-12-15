@@ -205,7 +205,7 @@ SKILL_ABILITIES.tanky = {
   title: "Tanky", attr: "HTH", requires: {},
   needs: (c) => skillLevel(c, "Resilience") >= 2, needsText: "Resilience 2",
   sources: [{ skill: "Resilience", balls: { 1: 2, 2: 4, 3: 6, 4: 8 } }, { rating: "WIL", balls: { 2: 1, 3: 2, 4: 3 } }],
-  text: "Add half your Resilience (rounded down) to half your biggest Health die when working out your Threshold.",
+  text: "Your Resilience raises your Threshold: the more Resilience, the more damage each mark soaks up.",
 };
 // Guard Up (Jason, 2026-12-01; first called "Defense"): a combat action,
 // 0.1 s Preparation, 5 s Execution, no Recovery (combat.js guardBonus). In
