@@ -27,7 +27,7 @@ import { openShapeshift } from "./shapeshift.js"; // Draco Prime
 import { viewerTier, vitalsHTML } from "./vitals.js";
 import { priceFx } from "./formulas.js";
 import { poolGrowth } from "../engine/abilitypool.js";
-import { $, ENCOUNTER, app, atHome, combat, guest, lobbyClient, map, ring, roller, setAtbColor, atbColorTaken, viewUnitId } from "../main.js";
+import { $, ENCOUNTER, PRACTICE, app, atHome, combat, guest, lobbyClient, map, ring, roller, setAtbColor, atbColorTaken, viewUnitId } from "../main.js";
 // ---------- character sheet (filing-cabinet tabs, right edge) ----------
 // Attribute colours from the Codex prototype; CHA takes Charisma's pink and
 // REA takes Luck's amber (the old sheet had Luck and Charisma instead).
@@ -289,7 +289,8 @@ export function renderSheet() {
   } else if (tab === "animations" && animTabAllowed()) {
     html = animationsHTML(c);
   } else {
-    html = equipmentHTML(c);
+    // Practice (Jason, 2026-12-15): "going to the equipment tab would warn 'exit practice mode to use/equip items first'".
+    html = (PRACTICE ? `<div class="practice-warn" role="note">⚠ Exit practice mode to use or equip items first.</div>` : "") + equipmentHTML(c);
   }
   $("sheetBody").innerHTML = `<div class="fade-in">${html}</div>`;
   bindAnimations($("sheetBody"));

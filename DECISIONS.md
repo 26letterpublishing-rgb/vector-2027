@@ -6826,3 +6826,5 @@ anywhere like that"): real healing is unchanged (the home screen's Use button go
 Use Item is only the motions: nothing is used, nothing heals, and no dose counts. Counterfeits aren't found out in
 practice (an item or a Black Market gun would otherwise show it's fake for free). Practice also has no shop (it used to
 get Explore's 9,999 Karma).
+Also: in practice the Equipment tab warns "Exit practice mode to use or equip items first." (Jason's wording: "exit
+practice mode to use/equip items first").

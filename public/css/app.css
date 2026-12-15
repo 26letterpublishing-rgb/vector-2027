@@ -1468,3 +1468,6 @@ body.reduced .telemetry { display: none; }
 }
 .death-strip.hidden { display: none; }
 @keyframes deathPulse { 50% { box-shadow: 0 0 6px rgba(255, 63, 164, .15); } }
+
+/* Practice: the Equipment tab's warning (fight/sheet.js) */
+.practice-warn { margin: 0 0 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255, 207, 66, .55); background: rgba(70, 54, 10, .55); color: #ffcf42; font-weight: 700; font-size: .9em; }
