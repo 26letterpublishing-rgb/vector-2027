@@ -716,3 +716,8 @@ body.reduced .bs-all:not([open]) summary .bs-all-text { animation: none; }
 .song-level { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #8fbf9f; margin: 4px 0 10px; }
 .song-level b { min-width: 9ch; color: var(--green, #4ade80); font-weight: 600; }
 .song-level input { width: 120px; height: 14px; accent-color: var(--green, #4ade80); }
+
+/* GM Settings → Calendar: set the session number back (Jason, 2026-12-14). Small, one line. */
+.session-fix { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; color: #8fbf9f; }
+.session-fix select { width: auto; padding: 3px 6px; font: inherit; font-size: 12px; color: var(--text, #d1fae5); background: #08120d; border: 1px solid var(--border, #1d3a28); border-radius: 6px; }
+.session-fix small { opacity: .8; }

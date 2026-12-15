@@ -190,6 +190,19 @@ export class LobbyHost {
     return { session, drops };
   }
 
+  // Set the session number back (Jason, 2026-12-14: for a session begun by mistake). Only the number changes;
+  // what Begin Session did (scores, Insight, lore) stays. Session 0 = before the first session (clock paused).
+  setSession(n) {
+    const now = this.clock.session || 0;
+    const to = Math.max(0, Math.min(now, Math.floor(Number(n) || 0)));
+    if (to === now) return now;
+    this.clock.session = to;
+    this.clock.ended = Math.min(this.clock.ended || 0, to);
+    if (!to && isRunning(this.clock)) pauseClock(this.clock);
+    this.saveClock();
+    return to;
+  }
+
   // The in-game date the campaign starts on (Settings).
   setStartDate(iso) {
     this.clock.startDate = cleanStartDate(iso);

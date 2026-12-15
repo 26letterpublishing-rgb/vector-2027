@@ -6735,3 +6735,9 @@ These are now rulings, even where an older entry above still shows a *:
   each. The preview stops when the GM leaves the Settings tab. In the GM menu opened from a running fight, Preview is off
   (the fight's music is already playing). *My reading of "level of the songs": the fight's intensity levels, not volume.
 - Jason ("That's important"): the Explore Features button is gone from the Party tab. The main menu's Explore Features stays.
+
+## 2026-12-14: Set the session number back (GM Settings → Calendar)
+- Jason: "an option for the GM to change the Session number to a previous one, in case they accidentally progressed a session."
+  Compact: one line in the Calendar box (only once Session 1 has begun): Session [menu of now…0] Set. Only lower numbers.
+- Only the number changes (LobbyHost.setSession). What Begin Session did stays (Vector Score and Credit Score changes, Insight,
+  lore videos); the warning says so. Session 0 = not begun: the play clock pauses. The next Begin Session starts N+1.

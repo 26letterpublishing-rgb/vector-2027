@@ -202,6 +202,7 @@ function settingsHTML(ui) {
     <section class="tool-card"><h2>Calendar <span class="count">today: ${formatGameDate(gameDate(h.clock.startDate, clockMs(h.clock)))}</span></h2>
       <p class="fine">The campaign's first day. The in-game date counts from it with the play clock (Pass time and resting move it too). Characters' birthdays follow this calendar.</p>
       <label class="field">Campaign starts on<input type="date" data-start-date value="${cleanStartDate(h.clock.startDate)}" min="1900-01-01" max="9999-12-31"></label>
+      ${h.clock.session > 0 ? `<div class="session-fix"><span>Session</span><select data-session-to aria-label="Session number">${Array.from({ length: h.clock.session + 1 }, (_, n) => h.clock.session - n).map((n) => `<option value="${n}">${n}${n === h.clock.session ? " (now)" : ""}</option>`).join("")}</select><button type="button" class="mini-btn" data-session-set disabled>Set</button><small>Began one by mistake? Set it back.</small></div>` : ""}
     </section>`;
   return `<div class="gm-panel">
     ${campaign}
@@ -1061,6 +1062,18 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
   });
   if (!root.querySelector("[data-song-preview]")) stopSongPreview(); // left the Settings tab
   root.querySelectorAll("[data-gm-audio]").forEach((b) => b.addEventListener("click", () => { setGmAudio(b.dataset.gmAudio, b.dataset.v === "1"); render(); }));
+  // Settings: set the session number back.
+  root.querySelector("[data-session-to]")?.addEventListener("change", (e) => {
+    root.querySelector("[data-session-set]").disabled = Number(e.target.value) === h.clock.session;
+  });
+  root.querySelector("[data-session-set]")?.addEventListener("click", () => {
+    const to = Number(root.querySelector("[data-session-to]").value);
+    const from = h.clock.session;
+    if (to >= from) return;
+    if (!confirm(`Set the session back from ${from} to ${to}?\n\nOnly the number changes. Vector Score and Credit Score changes, Insight and lore videos from Begin Session stay as they are.${to === 0 ? "\n\nSession 0 means the campaign hasn't begun: the play clock pauses." : ""}`)) return;
+    h.setSession(to);
+    say(`The session is now ${to}${to ? "" : " (not begun)"}. Begin Session will start Session ${to + 1}.`);
+  });
   // Settings: the campaign's start date.
   root.querySelector("[data-start-date]")?.addEventListener("change", (e) => {
     const set = h.setStartDate(e.target.value);
