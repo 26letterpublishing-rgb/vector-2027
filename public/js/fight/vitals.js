@@ -8,7 +8,7 @@ import { ATTRIBUTES, CONFIG, SHEET_REVEAL, attributeKeys } from "../engine/confi
 import { skillFamily } from "../engine/creation.js";
 import { ratingForDice } from "../engine/dice.js";
 import { MAX_TIER, insightTier, insightInt } from "../engine/insight.js";
-import { attributeDice, rollingDice, skillLevel, attributeRating, commandWindowSeconds, corePenalty, decisionSpeed, exertionMax, hpThreshold, coreThreshold, moveSpeed } from "../engine/rules.js";
+import { attributeDice, rollingDice, skillLevel, attributeRating, commandWindowSeconds, corePenalty, decisionSpeed, exertionMax, hpThreshold, coreThreshold, moveSpeed, tankyThreshold } from "../engine/rules.js";
 import { averageOf, chanceOf, checkSpread, deathSavesAhead } from "../engine/odds.js";
 import { canRest } from "../engine/rest.js";
 import { wornArmor } from "../engine/shop.js";
@@ -40,7 +40,7 @@ export function thresholdChoices(c) {
   return attributeOptions(c, "HTH").map((o) => {
     const dice = o.type === "die-add" ? [...hth.dice, 4] : hth.dice.map((d, i) => (i === o.index ? d + 2 : d));
     const rating = ratingForDice(dice);
-    return { label: o.type === "die-add" ? "add a d4" : `grow a d${o.from} → d${o.to}`, cost: o.cost, rating, largest: Math.max(...dice), threshold: rating * Math.max(...dice) };
+    return { label: o.type === "die-add" ? "add a d4" : `grow a d${o.from} → d${o.to}`, cost: o.cost, rating, largest: Math.max(...dice), threshold: rating * (Math.max(...dice) / 2) + tankyThreshold(c, rating) };
   });
 }
 
@@ -77,8 +77,8 @@ export function vitalsHTML(c) {
   const thresholdBlock = hthShown
     ? `<div class="vital-head"><strong>Threshold</strong><span>${attrNum("HTH", threshold)} damage per mark${core !== threshold ? ` · ✕ ${core}` : ""}</span></div>${raceLine}
       ${calc(`Each mark absorbs up to ${threshold} damage. Stability ○ marks break first, then Core ✕.${at(1, ` ${feeds("HTH")}`)}`)}
-      ${at(2, calc(`Threshold = HTH Rating ${attrNum("HTH", hth)} × largest Health die d${attrNum("HTH", largest)} = ${attrNum("HTH", threshold)}. A hit breaks 1 mark for every ${threshold} damage, rounded up: ${example} damage breaks ${Math.ceil(example / t)} marks.`))}
-      ${at(3, choices.length ? `<div class="what-if">${choices.map((o) => `<span>${o.label} (${o.cost} XP) → Rating ${attrNum("HTH", o.rating)} × d${attrNum("HTH", o.largest)} = <b>${attrNum("HTH", o.threshold)}</b></span>`).join("")}</div>` : "")}`
+      ${at(2, calc(`Threshold = half your largest Health die (d${attrNum("HTH", largest)} → ${largest / 2})${tankyThreshold(c) ? ` + half your Resilience (Tanky)` : ""} × HTH Rating ${attrNum("HTH", hth)} = ${attrNum("HTH", threshold)}. A hit breaks 1 mark for every ${threshold} damage, rounded up: ${example} damage breaks ${Math.ceil(example / t)} marks.`))}
+      ${at(3, choices.length ? `<div class="what-if">${choices.map((o) => `<span>${o.label} (${o.cost} XP) → Rating ${attrNum("HTH", o.rating)} × half d${attrNum("HTH", o.largest)} = <b>${attrNum("HTH", o.threshold)}</b></span>`).join("")}</div>` : "")}`
     : `<div class="vital-head"><strong>Threshold</strong><span>${t} damage per mark</span></div>${raceLine}
       ${calc("Every point of damage breaks one mark. Stability ○ marks break first, then Core ✕.")}`;
   const exertionMath = c.attributes.WIL?.visible

@@ -56,8 +56,8 @@ test("235-point rule as a share of the phase, 0.1 s minimum (ATB Speed reduction
 test("derived stats for the duel fighters", () => {
   const low = makeDuelFighter({ id: "a", name: "A", team: "pc", rating: 1 });
   const high = makeDuelFighter({ id: "b", name: "B", team: "npc", rating: 16 });
-  assert.equal(hpThreshold(low), 4);
-  assert.equal(hpThreshold(high), 160, "HTH 16 makes each mark soak 160");
+  assert.equal(hpThreshold(low), 2, "half the d4 x Rating 1");
+  assert.equal(hpThreshold(high), 80, "HTH 16 (d10s): half of 10 x 16 = 80");
   // Jason, 2026-11-29: WIL ÷ 2, rounded down.
   assert.equal(exertionMax(low), 0, "WIL 1: no Exertion yet");
   assert.equal(exertionMax(makeDuelFighter({ id: "w", name: "W", team: "pc", rating: 2 })), 1);

@@ -6761,3 +6761,19 @@ These are now rulings, even where an older entry above still shows a *:
   Render bandwidth per table per hour of fighting (Render Hobby includes 5 GB a month, then $0.15 per GB).
 - Jason: "Yes, compress them." The server now gzips every live stream (players, GM, whiteboard) when the browser accepts
   it, flushing after each message so nothing waits. Measured: 23 KB → about 0.5 KB per update. Nothing else changes.
+
+## 2026-12-15: Threshold is half the biggest Health die × HTH Rating; new Ability Tanky
+
+Jason: "Lets use the half max die threshold formula. (threshold = half max die x HTH rating)". Every Threshold is
+half of the old HTH Rating × largest die (HTH 4: 8, HTH 5: 15, HTH 8: 24, HTH 12: 48, HTH 16: 80). Reason: the
+session-5 balance runs had damage PCs needing 9–12 pistol hits on tanks; with half, 5–7 (Jason's 5–6 round target).
+Plating, Patchwork and Lazarus still add or take their flat amounts; Nordic ×2 and Grey's half Core still apply.
+
+Tanky (Jason: "an early common Ability that adds half Resilience (rounded down) to the half max die value. ...
+more balls with Resilience and WIL"): Threshold = (half die + floor(Resilience ÷ 2)) × HTH Rating.
+- Balls (Jason picked the draft): Resilience 1/2/3/4+ → 2/4/6/8, plus WIL 2/3/4+ → +1/+2/+3.
+- Offered only from Resilience 2 (Jason: "Resilience 2+"), where it first adds something.
+- Nordic Flaxen doubles only the half-die part; Tanky's part is added undoubled (Jason: "Tanky not doubled").
+  Grey's Core marks still soak half of the whole Threshold.
+Code: rules.js hpThreshold + tankyThreshold, abilities.js SKILL_ABILITIES.tanky, the Vitals what-if and the
+Threshold card texts; icon borrows Natural Square Armor's. Tests: tests/tanky.test.js, old numbers halved.

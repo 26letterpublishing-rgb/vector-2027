@@ -92,8 +92,8 @@ test("a Punch resolves after Preparation + Execution and applies damage", () => 
   assert.equal(combat.rollSpec(), null, "no dice until confirmed");
   combat.confirmDamageRoll();
   combat.submitRoll([3]);
-  // 3 x STR 1 x crit 2 x 1.5 = 9 -> threshold 4: three circles erased.
-  assert.equal(combat.unit("op").character.hp.stability, 7);
+  // 3 x STR 1 x crit 2 x 1.5 = 9 -> threshold 2 (half of d4 x 1): five circles erased.
+  assert.equal(combat.unit("op").character.hp.stability, 5);
   assert.equal(combat.unit("op").phase, "decision");
   assert.equal(combat.unit("op").atb, 0, "interrupted: Decision reset to 0%");
   assert.equal(combat.unit("john").phase, "recovery");
@@ -162,8 +162,8 @@ test("Recovery target takes double damage and Dodge drops its highest die", () =
   rollThrough(combat, { attack: [4], defense: [4, 1], damage: [4] });
   const p = combat.state.log.filter((e) => e.text.includes("Dodge")).pop();
   assert.ok(p.text.includes("RECOVERY -2, drop high die"));
-  // Dodge: 1 + Dodge 1 - 2 = 0; To-Hit 7 -> crit. 4 x 2 crit x 2 recovery = 16 vs threshold 2x4=8 -> 2 marks.
-  assert.equal(op.character.hp.stability, 8);
+  // Dodge: 1 + Dodge 1 - 2 = 0; To-Hit 7 -> crit. 4 x 2 crit x 2 recovery = 16 vs threshold 2x(4/2)=4 -> 4 marks.
+  assert.equal(op.character.hp.stability, 6);
   assert.equal(op.phase, "recovery", "Recovery is not interrupted");
 });
 

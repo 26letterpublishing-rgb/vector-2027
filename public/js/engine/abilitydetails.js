@@ -67,6 +67,7 @@ export const ABILITY_DETAILS = {
   "long-fade": { use: "Always on. It matters when you're dying.", example: "Your friends have a full minute to reach you before your first death save." },
   "cool-head": { use: ALWAYS, example: "Your turn starts, and you have 8 more seconds to think before you must choose." },
   "slow-panic": { use: "Always on. It matters when you run out of time to choose.", example: "Others cover half as much ground while your time is up." },
+  tanky: { use: ALWAYS, example: "HTH Rating 6 with a d6 and Resilience 4: (3 + 2) × 6 = 30 Threshold instead of 18." },
   energy: { use: ALWAYS, example: "If your maximum is 2, it becomes 3." },
   "energy-2": { use: ALWAYS, example: "If your maximum is 3, it becomes 4." },
   adrenaline: { use: "Happens by itself when a fight starts.", example: "You're down to 1 Exertion of 4. The next fight starts you at 3." },

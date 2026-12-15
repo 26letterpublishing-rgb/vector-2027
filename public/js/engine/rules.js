@@ -41,7 +41,9 @@ export function gearSkillNames(character, name) {
 // The level used when rolling: the Skill plus any gear bonus.
 export const skillForRolls = (character, name) => skillLevel(character, name) + gearSkillBonus(character, name);
 
-// HTH Threshold = HTH Rating x the largest face in the HTH pool.
+// HTH Threshold = half the largest face in the HTH pool x HTH Rating (Jason, 2026-12-15; was the whole face).
+// Tanky (Ability, Jason 2026-12-15) adds half Resilience (rounded down) to that half face, so + floor(Res/2) x
+// Rating; Nordic Flaxen's x2 doesn't double Tanky's part (Jason: "Tanky not doubled").
 // Returns null while HTH is hidden (each damage point removes one mark).
 // Stims: Patchwork +6 for the rest of the fight (stimThreshold, cleared at
 // Begin Combat and End Combat), Lazarus Fusion −1 for good (thresholdMod).
@@ -56,7 +58,14 @@ export function hpThreshold(character) {
   // The GM set this NPC's Threshold (engine/npcgear.js): exactly that, Race rules don't change it; Stims still add*.
   if (Number.isInteger(character.fixedThreshold)) return Math.max(1, character.fixedThreshold + mod);
   if (!hth || !hth.visible) return mod || race > 1 ? Math.max(1, 1 + mod) * race : null;
-  return Math.max(1, ratingForDice(hth.dice) * largestDie(hth.dice) + mod) * race;
+  const rating = ratingForDice(hth.dice);
+  return Math.max(1, rating * (largestDie(hth.dice) / 2) + mod) * race + tankyThreshold(character, rating);
+}
+// Tanky's share of the Threshold: half Resilience, rounded down, x HTH Rating. (Checked by id: rules.js can't
+// import abilities.js, which imports it.)
+export function tankyThreshold(character, rating = ratingForDice(character.attributes.HTH?.dice || [])) {
+  if (!(character.abilities || []).some((a) => (a.id || a.name) === "tanky")) return 0;
+  return Math.floor(skillLevel(character, "Resilience") / 2) * rating;
 }
 // The Core marks' Threshold: the same as Stability's, except Grey (Race, Jason 2026-12-07: "Reduce Core Threshold by
 // half"): half, rounded up*, never below 1. null (HTH hidden) means each point erases a mark, as for Stability.

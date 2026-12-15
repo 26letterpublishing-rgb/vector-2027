@@ -83,7 +83,7 @@ test("every Attribute has a definition and live effects", async () => {
     const card = attributeCardData(c, key);
     assert.ok(card.affects.length > 0 && card.affects.every(([l, v]) => l && v && !String(v).includes("NaN")), key);
   }
-  assert.equal(attributeCardData(c, "HTH").affects.find(([l]) => l.startsWith("Threshold"))[1], "4");
+  assert.equal(attributeCardData(c, "HTH").affects.find(([l]) => l.startsWith("Threshold"))[1], "2");
 });
 
 test("every Skill has a description", () => {

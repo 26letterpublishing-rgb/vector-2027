@@ -199,6 +199,14 @@ SKILL_ABILITIES["energy-2"] = {
   sources: [{ rating: "WIL", balls: { 5: 1, 6: 2, 7: 4, 8: 8 } }, { skill: "Self-Control", balls: { 2: 1 } }, { skill: "Athletics", balls: { 2: 1 } }, { skill: "Brawn", balls: { 2: 1 } }],
   text: "Gain another +1 Max Exertion.",
 };
+// Tanky (Jason, 2026-12-15): half Resilience (rounded down) joins the half Health die in the Threshold
+// (rules.js tankyThreshold). In the draw from Resilience 2, where it first adds something.
+SKILL_ABILITIES.tanky = {
+  title: "Tanky", attr: "HTH", requires: {},
+  needs: (c) => skillLevel(c, "Resilience") >= 2, needsText: "Resilience 2",
+  sources: [{ skill: "Resilience", balls: { 1: 2, 2: 4, 3: 6, 4: 8 } }, { rating: "WIL", balls: { 2: 1, 3: 2, 4: 3 } }],
+  text: "Add half your Resilience (rounded down) to half your biggest Health die when working out your Threshold.",
+};
 // Guard Up (Jason, 2026-12-01; first called "Defense"): a combat action,
 // 0.1 s Preparation, 5 s Execution, no Recovery (combat.js guardBonus). In
 // every lottery from the start: 32 balls at the first Milestone, 2 fewer each
