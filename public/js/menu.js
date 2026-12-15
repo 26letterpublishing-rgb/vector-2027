@@ -547,7 +547,6 @@ function partyHTML() {
     <h2>Party <span class="count">${made} character${made === 1 ? "" : "s"} · ${players.filter((p) => p.online).length} online</span></h2>
     <div class="roster">${roster}${away}</div>
     <div class="gm-tools">
-      <a class="tool link" href="duel.html"><b>Explore Features ›</b><small>Naked combat playtest (dev preview, removed before launch).</small></a>
       <button class="tool danger" data-go="close-room" type="button"><b>Close room</b><small>Disconnects everyone. Saved characters stay on this computer.</small></button>
     </div>
   </div>`;

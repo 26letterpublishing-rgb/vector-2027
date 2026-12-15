@@ -22,6 +22,7 @@ import { newQuickCard, mountQuickCard } from "./ui/quicknpc.js";
 import { escapeHtml } from "./ui/history.js";
 import { sound } from "./ui/sound.js";
 import { music } from "./ui/music.js";
+import { MUSIC_LEVELS } from "./engine/musicrules.js";
 import { gmAudio, setGmAudio } from "./ui/audioprefs.js";
 import { openPrintSheet, downloadCharacter, pickCharacterFile, downloadJSON, pickJSONFile } from "./ui/printsheet.js";
 import { parseEncounterFile, encounterSummary, ENCOUNTER_FILE_MAX } from "./engine/encounterfile.js";
@@ -132,12 +133,18 @@ export function loadRequestHTML(ui, pid) {
 // Fight music (Jason, 2026-12-01): the song and who hears what. Saved on this computer and sent
 // to every phone with the fight. Change it mid-fight from here (⇦ GM Menu): it switches on the next bar.
 // Random Music (Jason, 2026-12-02): on, each fight rolls its own song and the Song picker dims.
-function fightMusicHTML() {
+// Song preview (Jason, 2026-12-14): play the chosen song on this computer at the level picked on the slider
+// (the levels a fight climbs through: Lounge to Last Stand). It stops when the GM leaves the Settings tab.
+const songPreview = { on: false, level: 0 };
+function stopSongPreview() { if (songPreview.on) { songPreview.on = false; music.stop(); } }
+function fightMusicHTML(ui) {
   const a = gmAudio();
   const onOff = (name) => `<div class="roster-actions"><button type="button" class="mini-btn ${a[name] ? "go" : ""}" data-gm-audio="${name}" data-v="1" aria-pressed="${a[name]}">On</button><button type="button" class="mini-btn ${a[name] ? "" : "go"}" data-gm-audio="${name}" data-v="0" aria-pressed="${!a[name]}">Off</button></div>`;
   return `<section class="tool-card"><h2>Fight music</h2>
       <p class="fine">Music plays during fights, getting more intense as the fight does. Your speaker plays it; players' phones play the hit sounds. Each player sets their own volumes in their Settings.</p>
       <label class="field"${a.randomSong ? ` style="opacity:.45" title="Random Music is on"` : ""}>Song<select data-gm-song>${music.songs().map((x) => `<option value="${x.id}" ${x.id === a.song ? "selected" : ""}>${escapeHtml(x.name)}: ${escapeHtml(x.desc)}</option>`).join("")}</select></label>
+      <div class="roster-actions song-preview">${ui?.embedded ? `<button type="button" class="mini-btn" disabled title="The fight's music is playing">▶ Preview (not during a fight)</button>` : `<button type="button" class="mini-btn ${songPreview.on ? "go" : ""}" data-song-preview aria-pressed="${songPreview.on}">${songPreview.on ? "■ Stop" : "▶ Preview"}</button>`}</div>
+      <label class="song-level">Level <b data-song-level-name>${MUSIC_LEVELS[songPreview.level]}</b><input type="range" data-song-level min="0" max="${MUSIC_LEVELS.length - 1}" step="1" value="${songPreview.level}" aria-label="Song level"></label>
       <div class="fine">Random Music: a different song each fight</div>${onOff("randomSong")}
       <div class="fine">Music on players' phones</div>${onOff("musicOnPhones")}
       <div class="fine">Hit riffs and crit sounds on players' phones</div>${onOff("hitsOnPhones")}
@@ -183,7 +190,11 @@ function settingsHTML(ui) {
     </section>
     ${snapshotsHTML(g)}
     ${loreHTML(h)}
-    ${fightMusicHTML()}
+    ${fightMusicHTML(ui)}
+    <section class="tool-card"><h2>Command Window bonus <span class="count">${cwBonus() ? `+${cwBonus()}s for every PC` : "off"}</span></h2>
+      <label class="field cw-field">Extra seconds for every PC to choose an action (for tables that don't want to rush players)<span><input type="number" data-cw-bonus min="0" max="3600" step="1" value="${cwBonus()}"> s</span></label>
+      <small class="fine">Saved on this computer for every fight you run. You can also change it mid-fight in the fight's Settings.</small>
+    </section>
     <section class="tool-card"><h2>Interface sounds</h2>
       <p class="fine">A quiet tick when you change tabs and a soft click on other buttons, on this computer.</p>
       <div class="roster-actions"><button type="button" class="mini-btn ${gmClicksOn() ? "go" : ""}" data-gm-clicks="1" aria-pressed="${gmClicksOn()}">On</button><button type="button" class="mini-btn ${gmClicksOn() ? "" : "go"}" data-gm-clicks="0" aria-pressed="${!gmClicksOn()}">Off</button></div>
@@ -309,9 +320,6 @@ function encounterHTML(ui) {
     </div>
     <small class="fine">Bigger arenas zoom the map out; it zooms back in automatically as fighters close in. You can still change it on the fight's setup screen.</small>`}
     ${floorPickHTML(g)}
-    <h2>Command Window bonus <span class="count">${cwBonus() ? `+${cwBonus()}s for every PC` : "off"}</span></h2>
-    <label class="field cw-field">Extra seconds for every PC to choose an action (for tables that don't want to rush players)<span><input type="number" data-cw-bonus min="0" max="3600" step="1" value="${cwBonus()}"> s</span></label>
-    <small class="fine">Saved on this computer for every fight you run. You can also change it mid-fight in the fight's Settings.</small>
     <button class="menu-btn primary start-combat" type="button" data-enc-start ${ready ? "" : "disabled"}>Start Combat<small>${total} fighter${total === 1 ? "" : "s"} · every player's screen moves to the fight</small></button>
     ${why ? `<div class="menu-msg">${why}</div>` : ""}
   </div>`;
@@ -1036,7 +1044,22 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
   root.querySelectorAll("[data-lore-on]").forEach((b) => b.addEventListener("click", () => h.setLore({ on: b.dataset.loreOn === "1" })));
   root.querySelectorAll("[data-lore-every]").forEach((b) => b.addEventListener("click", () => h.setLore({ every: b.dataset.loreEvery })));
   // Settings: fight music.
-  root.querySelector("[data-gm-song]")?.addEventListener("change", (e) => { setGmAudio("song", e.target.value); render(); });
+  root.querySelector("[data-gm-song]")?.addEventListener("change", (e) => { setGmAudio("song", e.target.value); if (songPreview.on) music.setSong(e.target.value); render(); });
+  root.querySelector("[data-song-preview]")?.addEventListener("click", () => {
+    if (songPreview.on) stopSongPreview();
+    else if (!music.playing) {
+      music.setSong(gmAudio().song);
+      if (music.start()) { songPreview.on = true; music.setLevel(songPreview.level); }
+    }
+    render();
+  });
+  root.querySelector("[data-song-level]")?.addEventListener("input", (e) => {
+    songPreview.level = Number(e.target.value) || 0;
+    if (songPreview.on) music.setLevel(songPreview.level);
+    const name = root.querySelector("[data-song-level-name]");
+    if (name) name.textContent = MUSIC_LEVELS[songPreview.level];
+  });
+  if (!root.querySelector("[data-song-preview]")) stopSongPreview(); // left the Settings tab
   root.querySelectorAll("[data-gm-audio]").forEach((b) => b.addEventListener("click", () => { setGmAudio(b.dataset.gmAudio, b.dataset.v === "1"); render(); }));
   // Settings: the campaign's start date.
   root.querySelector("[data-start-date]")?.addEventListener("change", (e) => {

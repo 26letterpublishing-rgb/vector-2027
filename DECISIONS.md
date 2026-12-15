@@ -6726,3 +6726,12 @@ These are now rulings, even where an older entry above still shows a *:
 - Icon names (Jason): "Female-Sprites-Transparent" shows as "Incognito Female", "Grey-Female" as "Grey Citizen"
   (sprites.js spriteLabel; files and saved characters keep the old names).
 - The GM's NPC editor keeps the grid.
+
+## 2026-12-14: GM Settings tweaks; Explore Features off the Party tab
+- The Command Window bonus moved from the Encounter tab to the Settings tab (its own box, under Fight music). Same setting,
+  same saved value.
+- Fight music: a Preview button under the Song (plays the chosen song on the GM's computer; Stop ends it) and a small
+  Level slider under it: the levels a fight climbs through (Lounge, Tension, Combat, Critical, Last Stand), so the GM can hear
+  each. The preview stops when the GM leaves the Settings tab. In the GM menu opened from a running fight, Preview is off
+  (the fight's music is already playing). *My reading of "level of the songs": the fight's intensity levels, not volume.
+- Jason ("That's important"): the Explore Features button is gone from the Party tab. The main menu's Explore Features stays.
