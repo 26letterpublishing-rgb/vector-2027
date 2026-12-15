@@ -16,7 +16,7 @@ globalThis.setInterval = (fn, ms) => { const t = realInterval(fn, ms); t.unref?.
 const SW = await import("../public/js/engine/switches.js");
 const S = await import("../public/js/engine/story.js");
 const { exportChain, parseChainFile } = await import("../public/js/engine/chainfile.js");
-const { lineTokens } = await import("../public/js/engine/signalhunter.js");
+const { lineTokens, chipText, scriptPatch } = await import("../public/js/engine/signalhunter.js");
 const { LobbyHost } = await import("../public/js/net/lobby.js");
 const { createCharacter, RACES, CLASSES } = await import("../public/js/engine/creation.js");
 
@@ -60,8 +60,16 @@ test("Keywords keep Only if switch / On success, turn; the script's switch chip"
   const pieces = S.scriptPieces({ id: "c1", text: `If they burn it: ${S.switchChip("dock burned")} then ::Keyword:FOLLOW::` });
   assert.deepEqual(pieces[1].chip, { type: "switch", name: "DOCK BURNED" });
   assert.equal(pieces[3].chip.type, "keyword");
-  // A Signal Hunter leak never shows a switch.
-  assert.ok(!lineTokens("Burn it ::Switch:DOCK BURNED:: now").some((t) => t.chip));
+  // A Signal Hunter leak shows switches too (Jason, 2026-12-14).
+  assert.ok(lineTokens("Burn it ::Switch:DOCK BURNED:: now").some((t) => t.chip?.type === "switch"));
+  const on = (n) => n === "DOCK BURNED";
+  assert.equal(chipText({ type: "switch", name: "DOCK BURNED" }, undefined, on), "Switch: DOCK BURNED · ON");
+  assert.equal(chipText({ type: "switch", name: "MECH SENT" }, undefined, on), "Switch: MECH SENT · off");
+  assert.equal(chipText({ type: "keyword", keyword: "FOLLOW" }, () => ({ attr: "DEX", skill: "", dc: 14, onIf: "VAN SPOTTED" })), "DEX / 14 · only if VAN SPOTTED");
+  assert.equal(chipText({ type: "keyword", keyword: "MECH" }, () => ({ onIf: "MECH SENT" })), "Keyword: MECH · only if MECH SENT");
+  assert.equal(chipText({ type: "keyword", keyword: "SPOT" }, () => ({ attr: "PER", skill: "Awareness", dc: 12, turns: { name: "VAN SPOTTED", to: "on" } })), "PER + Awareness / 12 · success turns on VAN SPOTTED");
+  const patch = scriptPatch("Burn it ::Switch:DOCK BURNED::", { computers: 10, switchOn: on });
+  assert.ok(patch.lines.flat().some((t) => t.check === "Switch: DOCK BURNED · ON"), "all readable at Computers 10");
 });
 
 test("a Network step turns its switch on when it's approved, and a chain file keeps it", () => {

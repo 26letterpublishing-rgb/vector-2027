@@ -6693,5 +6693,8 @@ These are now rulings, even where an older entry above still shows a *:
   [on/off] NAME". Any Keyword: "Only if switch NAME" (dimmed chip while off; clicking asks "Use it anyway?", Cancel
   green). `::Switch:NAME::` in the script is a toggle chip ("Insert switch" in Write). The Switches line under the
   script flips any switch by hand. Typing a name suggests ones in use; capitals and extra spaces don't matter.
-- Flips from tasks and checks leave a read note in the inbox ("Switch X is on: Tess passed SPOT VAN")*.
-  Signal Hunter leaks never show switch chips*. Spaceship Architect's timers and file rules were left out.
+- Flips from tasks and checks leave a read note in the inbox ("Switch X is on: Tess passed SPOT VAN"). Jason:
+  "Inbox notes are good." Spaceship Architect's timers and file rules were left out.
+- Signal Hunter: "Signal Hunter absolutely should be able to see all of this! That would be so fun." A Leaked Script
+  shows readable switch chips with their state right now ("Switch: DOCK BURNED · ON"), and readable Keyword chips show
+  the switch they wait for and the one their success turns ("· only if VAN SPOTTED", "· success turns on X").

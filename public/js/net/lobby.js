@@ -610,8 +610,14 @@ export class LobbyHost {
     if (!canLeakScript(c, session)) return this.send({ type: "sh-error", text: "Leaked Script is used up this session." }, playerId);
     const story = this.story;
     const chapter = story.chapters.find((ch) => ch.id === story.active);
-    const keywordCheck = (name) => { const k = story.keywords.find((kw) => kw.keyword.toLowerCase() === String(name).toLowerCase()); return k && k.does !== "file" ? { attr: k.attr, skill: k.skill, dc: k.dc } : null; };
-    const patch = chapter ? scriptPatch(chapter.text, { seed: Math.floor(rng() * 2 ** 31), computers: Math.round(leakReadable(c) * 10), keywordCheck }) : null;
+    const keywordCheck = (name) => {
+      const k = story.keywords.find((kw) => kw.keyword.toLowerCase() === String(name).toLowerCase());
+      if (!k) return null;
+      const sw = { ...(k.onIf ? { onIf: k.onIf } : {}), ...(k.turns ? { turns: k.turns } : {}) };
+      return k.does !== "file" ? { attr: k.attr, skill: k.skill, dc: k.dc, ...sw } : sw;
+    };
+    const switchOn = (name) => Boolean(story.switches?.[name]?.on);
+    const patch = chapter ? scriptPatch(chapter.text, { seed: Math.floor(rng() * 2 ** 31), computers: Math.round(leakReadable(c) * 10), keywordCheck, switchOn }) : null;
     // No notes for this chapter: nothing leaks, and the use isn't spent.
     if (!patch) return this.send({ type: "sh-error", text: "Nothing leaks: there are no notes to pull." }, playerId);
     useLeakScript(c, session);

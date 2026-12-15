@@ -102,8 +102,7 @@ export function lineTokens(line) {
   for (const m of src.matchAll(/::([\s\S]*?)::/g)) {
     words(src.slice(last, m.index));
     const chip = parseChip(m[1]);
-    if (chip?.type === "switch") { /* switches are the GM's alone: a leak never shows them */ }
-    else if (chip) out.push({ chip, raw: m[0] }); else words(m[0]);
+    if (chip) out.push({ chip, raw: m[0] }); else words(m[0]);
     last = m.index + m[0].length;
   }
   words(src.slice(last));
@@ -111,10 +110,15 @@ export function lineTokens(line) {
 }
 
 // What a readable chip shows: "PER + Awareness / 14"; a keyword chip shows its check when it has one.
-export function chipText(chip, keywordCheck = () => null) {
+// Switches leak too (Jason, 2026-12-14: "Signal Hunter absolutely should be able to see all of this!"):
+// a switch chip shows its name and whether it's on right now; a Keyword shows the switch it waits for
+// and the one its success turns.
+export function chipText(chip, keywordCheck = () => null, switchOn = () => false) {
+  if (chip?.type === "switch") return `Switch: ${chip.name} · ${switchOn(chip.name) ? "ON" : "off"}`;
   if (chip?.type === "keyword") {
     const k = keywordCheck(chip.keyword);
-    return k ? chipText({ type: "check", ...k }) : `Keyword: ${chip.keyword}`;
+    const base = k?.attr ? chipText({ type: "check", ...k }) : `Keyword: ${chip.keyword}`;
+    return `${base}${k?.onIf ? ` · only if ${k.onIf}` : ""}${k?.turns ? ` · success turns ${k.turns.to} ${k.turns.name}` : ""}`;
   }
   return `${chip.attr}${chip.skill ? ` + ${chip.skill}` : ""}${chip.dc ? ` / ${chip.dc}` : ""}`;
 }
@@ -123,7 +127,7 @@ export function chipText(chip, keywordCheck = () => null) {
 // readable leaves the GM's computer: every other word is static.
 // Returns null when the chapter has no notes. Otherwise
 //   { lines: [[{ text } | { check } | { noise }]], words, readable }
-export function scriptPatch(chapterText, { seed = 1, computers = 0, keywordCheck } = {}) {
+export function scriptPatch(chapterText, { seed = 1, computers = 0, keywordCheck, switchOn } = {}) {
   const lines = String(chapterText || "").split(/\r?\n/).map((l) => l.trim()).filter((l) => lineTokens(l).length);
   if (!lines.length) return null;
   const rng = seeded(seed);
@@ -147,7 +151,7 @@ export function scriptPatch(chapterText, { seed = 1, computers = 0, keywordCheck
   const out = picked.map((line) => line.map((tok) => {
     const ok = open.has(i++);
     if (!ok) return { noise: staticOf(tok.word ?? tok.raw.slice(2, -2), rng) };
-    return tok.chip ? { check: chipText(tok.chip, keywordCheck) } : { text: tok.word };
+    return tok.chip ? { check: chipText(tok.chip, keywordCheck, switchOn) } : { text: tok.word };
   }));
   return { lines: out, words: flat.length, readable };
 }
