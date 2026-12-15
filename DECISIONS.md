@@ -6715,3 +6715,14 @@ These are now rulings, even where an older entry above still shows a *:
     reward as ON SUCCESS 1 and that switch as ON SUCCESS 2.
   - * Both can stay No Effect, and both can pick the same kind (two switches, say).
 - * The Prompt & Give tab's "Prompt a check" and the Quick Check panel have no ON SUCCESS, so they are unchanged.
+
+## 2026-12-14: Choosing your icon is a scrolling strip
+- Jason: the icon grid was too small to pick from; "a long horizontal scrollbar that shows the icons larger ... The icon in the
+  centermost area would animate." Approved preview: public/icon-carousel-preview.html ("Yes, add it").
+- Character creation's icon step (menu.js) shows every player icon in one row (js/ui/iconstrip.js). The icon in the ring
+  (the player's Color ID) is the pick and walks in place; others shrink and fade with distance. Name and "N of 45" below.
+- Swipe, drag, mouse wheel, arrows, arrow keys or tap. A flick keeps the finger's speed and slows to a stop on an icon, like a
+  phone list (Jason: "flow left/right and slow down"); past the ends it gives a little and springs back. A quiet tick as icons pass.
+- Icon names (Jason): "Female-Sprites-Transparent" shows as "Incognito Female", "Grey-Female" as "Grey Citizen"
+  (sprites.js spriteLabel; files and saved characters keep the old names).
+- The GM's NPC editor keeps the grid.

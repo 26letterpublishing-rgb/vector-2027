@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview: choosing your icon (scroll strip)</title>
+<style>
+  :root { --green: #4ade80; --bright: #bbf7d0; --dim: #3f7a55; --bg: #030805; --c: #22d3ee; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 50% 30%, #0a1a10, var(--bg) 70%); color: var(--bright);
+    font: 15px/1.45 "Consolas", "Courier New", monospace; display: grid; place-items: start center; padding: 18px 0 40px; }
+  .wrap { width: min(560px, 100vw); padding: 0 14px; }
+  .note { border: 1px dashed var(--dim); color: #9cc9ab; font-size: 12px; padding: 8px 10px; border-radius: 8px; margin-bottom: 18px; }
+  h1 { font-size: 22px; margin: 0 0 4px; color: var(--green); letter-spacing: .02em; }
+  .fine { color: #8fbf9f; font-size: 13px; margin: 0 0 14px; }
+
+  /* The strip: scrolls sideways, snaps the nearest icon to the middle. */
+  .strip-box { position: relative; margin: 0 -14px; }
+  .strip { display: flex; align-items: center; gap: 4px; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab;
+    padding: 52px calc(50% - 48px); scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  .strip::-webkit-scrollbar { display: none; }
+  .strip { -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
+  /* The ring in the middle stays put; icons slide through it. */
+  .ring { position: absolute; left: 50%; top: 50%; width: 168px; height: 168px; margin: -84px 0 0 -84px; border-radius: 50%;
+    border: 4px solid var(--c); box-shadow: 0 0 22px var(--c), inset 0 0 18px color-mix(in srgb, var(--c) 35%, transparent);
+    background: #08120d; pointer-events: none; z-index: 0; }
+  .pick { flex: none; width: 96px; height: 96px; display: grid; place-items: center; border: 0; padding: 0;
+    background: none; cursor: pointer; position: relative; z-index: 1; transform: scale(var(--s, .6)); opacity: var(--o, .35);
+    transition: transform .12s linear, opacity .12s linear; -webkit-tap-highlight-color: transparent; }
+  .pick:focus-visible { outline: 2px dashed var(--green); outline-offset: 4px; border-radius: 50%; }
+  .sprite { width: 96px; height: 96px; background-repeat: no-repeat; background-size: 400% 100%; background-position: 0 0;
+    image-rendering: pixelated; transform: rotate(-90deg); }
+  /* Only the middle icon walks (stand, right arm, stand, left arm: the map's walk cycle). */
+  .pick.mid .sprite { animation: walk 1s steps(1, end) infinite; }
+  @keyframes walk { 0% { background-position: 0% 0; } 25% { background-position: 66.667% 0; } 50% { background-position: 0% 0; } 75% { background-position: 33.333% 0; } }
+  @media (prefers-reduced-motion: reduce) { .pick.mid .sprite { animation: none; } .pick { transition: none; } }
+
+  .arrow { position: absolute; top: 50%; z-index: 3; width: 44px; height: 44px; margin-top: -22px; border-radius: 50%;
+    border: 1px solid var(--dim); background: rgba(3, 12, 7, .85); color: var(--green); font: 20px/1 monospace; cursor: pointer; }
+  .arrow:hover { border-color: var(--green); }
+  .arrow.l { left: 6px; } .arrow.r { right: 6px; }
+  .arrow:disabled { opacity: .25; cursor: default; }
+
+  .label { text-align: center; margin-top: -6px; min-height: 2.8em; }
+  .label b { display: block; font-size: 18px; color: var(--green); letter-spacing: .03em; }
+  .label small { color: #7fae8e; }
+
+  .demo { margin-top: 26px; border-top: 1px solid #13301f; padding-top: 14px; font-size: 13px; color: #8fbf9f; }
+  .demo .sw { display: inline-block; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #0008; margin: 0 4px; vertical-align: middle; cursor: pointer; }
+  .demo .sw.on { outline: 2px solid var(--bright); outline-offset: 2px; }
+  .old { margin-top: 16px; }
+  .old summary { cursor: pointer; color: var(--green); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; max-height: 300px; overflow-y: auto; margin-top: 8px; }
+  .grid span { display: grid; place-items: center; padding: 4px; border-radius: 10px; border: 1px solid #1d3a28; background: rgba(8, 16, 12, .85); }
+  .grid .sprite { width: 48px; height: 48px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="note">PREVIEW ONLY. Nothing in Vector has changed. This is the new "Choose your icon" step from character creation.
+    Swipe or flick the strip (or drag it with the mouse, use the arrows, the arrow keys, or tap an icon). The icon in the ring is your pick.</div>
+
+  <h1>Choose your icon</h1>
+  <p class="fine">Any icon, any race. This is you on the map.</p>
+
+  <div class="strip-box">
+    <div class="ring" aria-hidden="true"></div>
+    <div class="strip" id="strip" role="listbox" aria-label="Icons" tabindex="0"></div>
+    <button class="arrow l" id="prev" type="button" aria-label="Previous icon">&#9664;</button>
+    <button class="arrow r" id="next" type="button" aria-label="Next icon">&#9654;</button>
+  </div>
+  <div class="label" aria-live="polite"><b id="name"></b><small id="count"></small></div>
+
+  <div class="demo">Your Color ID (only to show the ring changes with it):
+    <span id="swatches"></span>
+  </div>
+
+  <details class="old"><summary>Compare: the grid players see now</summary><div class="grid" id="grid"></div></details>
+</div>
+
+<script type="module">
+import { PC_SPRITES, spriteLabel } from "./js/ui/sprites.js";
+
+const strip = document.getElementById("strip");
+const nameEl = document.getElementById("name"), countEl = document.getElementById("count");
+const nice = spriteLabel;
+strip.innerHTML = PC_SPRITES.map((s, i) => `<button type="button" class="pick" role="option" data-i="${i}" aria-label="${nice(s)}"><span class="sprite" style="background-image:url('assets/sprites/${encodeURIComponent(s)}-256x64.png')"></span></button>`).join("");
+document.getElementById("grid").innerHTML = PC_SPRITES.map((s) => `<span><span class="sprite" style="background-image:url('assets/sprites/${encodeURIComponent(s)}-256x64.png')"></span></span>`).join("");
+const picks = [...strip.children];
+let current = -1;
+
+// Size and fade each icon by how far it is from the middle.
+function layout() {
+  const mid = strip.scrollLeft + strip.clientWidth / 2;
+  let best = 0, bestD = Infinity;
+  picks.forEach((p, i) => {
+    const d = Math.abs(p.offsetLeft + p.offsetWidth / 2 - mid);
+    const t = Math.min(1, d / 220);
+    p.style.setProperty("--s", (1.75 - 1.05 * t).toFixed(3));
+    p.style.setProperty("--o", (1 - 0.7 * t).toFixed(3));
+    if (d < bestD) { bestD = d; best = i; }
+  });
+  if (best !== current) choose(best);
+}
+function choose(i) {
+  if (current >= 0) { picks[current].classList.remove("mid"); picks[current].setAttribute("aria-selected", "false"); }
+  current = i;
+  picks[i].classList.add("mid"); picks[i].setAttribute("aria-selected", "true");
+  nameEl.textContent = nice(PC_SPRITES[i]);
+  countEl.textContent = `${i + 1} of ${PC_SPRITES.length}`;
+  document.getElementById("prev").disabled = i === 0;
+  document.getElementById("next").disabled = i === picks.length - 1;
+  tick();
+}
+// The strip moves only by this code (no browser snapping), so a flick can glide and slow down like a phone list.
+const xOf = (i) => picks[i].offsetLeft + picks[i].offsetWidth / 2 - strip.clientWidth / 2;
+const maxX = () => strip.scrollWidth - strip.clientWidth;
+const nearest = (x) => { let best = 0; picks.forEach((_, i) => { if (Math.abs(xOf(i) - x) < Math.abs(xOf(best) - x)) best = i; }); return best; };
+let anim = 0;
+const stop = () => { cancelAnimationFrame(anim); anim = 0; };
+// Glide from here to x, fast at first and slowing to a stop (an exponential ease, like iOS lists).
+function glideTo(x, ms = 325) {
+  stop();
+  const from = strip.scrollLeft, to = Math.max(0, Math.min(maxX(), x)), t0 = performance.now();
+  const step = (now) => {
+    const k = 1 - Math.exp(-(now - t0) / (ms / 3.5));
+    if (k > 0.999 || Math.abs(to - from) < 0.5) { strip.scrollLeft = to; anim = 0; return; }
+    strip.scrollLeft = from + (to - from) * k; anim = requestAnimationFrame(step);
+  };
+  anim = requestAnimationFrame(step);
+}
+const goTo = (i, smooth = true) => {
+  i = Math.max(0, Math.min(picks.length - 1, i));
+  if (smooth) glideTo(xOf(i), 300); else { stop(); strip.scrollLeft = xOf(i); }
+};
+
+// A soft tick each time a new icon reaches the ring (like a dial).
+let ctx = null, ready = false;
+addEventListener("pointerdown", () => { ready = true; ctx ||= new AudioContext(); }, { once: true });
+function tick() {
+  if (!ready || !ctx) return;
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = "square"; o.frequency.value = 1800;
+  g.gain.setValueAtTime(0.04, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.03);
+  o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.035);
+}
+
+strip.addEventListener("scroll", () => requestAnimationFrame(layout), { passive: true });
+picks.forEach((p, i) => p.addEventListener("click", () => goTo(i)));
+document.getElementById("prev").onclick = () => goTo(current - 1);
+document.getElementById("next").onclick = () => goTo(current + 1);
+strip.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft") { e.preventDefault(); goTo(current - 1); }
+  if (e.key === "ArrowRight") { e.preventDefault(); goTo(current + 1); }
+});
+// Swipe (finger) or drag (mouse): the strip follows the finger; let go and it keeps the finger's speed,
+// slows down, and settles with the nearest icon in the ring. A faster flick travels further.
+let drag = null, justDragged = false;
+strip.addEventListener("pointerdown", (e) => {
+  if (e.button > 0) return;
+  stop();
+  drag = { id: e.pointerId, x: e.clientX, left: strip.scrollLeft, moved: false, samples: [[performance.now(), e.clientX]] };
+});
+strip.addEventListener("pointermove", (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x;
+  if (!drag.moved && Math.abs(dx) > 6) { drag.moved = true; strip.setPointerCapture(e.pointerId); strip.style.cursor = "grabbing"; }
+  if (!drag.moved) return;
+  // Past either end the strip only gives a little (rubber band).
+  let x = drag.left - dx;
+  if (x < 0) x /= 3; else if (x > maxX()) x = maxX() + (x - maxX()) / 3;
+  strip.style.transform = x < 0 ? `translateX(${-x}px)` : x > maxX() ? `translateX(${maxX() - x}px)` : "";
+  strip.scrollLeft = x;
+  const now = performance.now();
+  drag.samples.push([now, e.clientX]);
+  while (drag.samples.length > 2 && now - drag.samples[0][0] > 100) drag.samples.shift();
+});
+function release(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag; drag = null; strip.style.cursor = "";
+  const back = strip.style.transform; strip.style.transform = "";
+  if (!d.moved) return;
+  justDragged = true; setTimeout(() => { justDragged = false; }, 0);
+  // Finger speed over the last 100 ms (px per ms), ignoring a finger that stopped before letting go.
+  const [t0, x0] = d.samples[0], now = performance.now();
+  const v = now - d.samples[d.samples.length - 1][0] > 80 ? 0 : (e.clientX - x0) / Math.max(16, now - t0);
+  const target = strip.scrollLeft - v * 325;            // how far the glide would carry it
+  const i = nearest(target);
+  if (back) strip.scrollLeft = Math.max(0, Math.min(maxX(), strip.scrollLeft));
+  glideTo(xOf(i), Math.min(1600, 325 + Math.abs(v) * 260));
+}
+strip.addEventListener("pointerup", release);
+strip.addEventListener("pointercancel", release);
+strip.addEventListener("click", (e) => { if (justDragged) { e.stopPropagation(); e.preventDefault(); } }, true);
+strip.addEventListener("dragstart", (e) => e.preventDefault());
+// Mouse wheel or trackpad: scroll sideways, then settle on the nearest icon.
+let wheelRest = 0;
+strip.addEventListener("wheel", (e) => {
+  e.preventDefault(); stop();
+  strip.scrollLeft += Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+  clearTimeout(wheelRest); wheelRest = setTimeout(() => goTo(nearest(strip.scrollLeft)), 140);
+}, { passive: false });
+
+// Color ID demo.
+const colors = ["#22d3ee", "#f472b6", "#facc15", "#a78bfa", "#4ade80", "#fb923c"];
+const sw = document.getElementById("swatches");
+sw.innerHTML = colors.map((c, i) => `<span class="sw${i ? "" : " on"}" style="background:${c}" data-c="${c}"></span>`).join("");
+sw.onclick = (e) => { const c = e.target.dataset.c; if (!c) return; document.documentElement.style.setProperty("--c", c); sw.querySelectorAll(".sw").forEach((s) => s.classList.toggle("on", s === e.target)); };
+
+// Start in the middle of the list.
+requestAnimationFrame(() => { goTo(Math.floor(PC_SPRITES.length / 2), false); layout(); });
+</script>
+</body>
+</html>

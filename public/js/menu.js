@@ -11,6 +11,7 @@ import { lanInfo, joinOrigins, sameWifiNote } from "./net/room.js";
 import { answerAsGm, gmElsewhere } from "./net/gmpresence.js";
 import { lastPlayerInUse, adoptPlayerId, claimPlayerId, freshPlayerId, tabPlayerName, lastPlayerName, savePlayerName } from "./net/identity.js";
 import { PC_SPRITES as SPRITES } from "./ui/sprites.js";
+import { iconStripHTML, bindIconStrip } from "./ui/iconstrip.js";
 import { sheetHTML, spriteHTML } from "./ui/sheetview.js";
 import { escapeHtml } from "./ui/history.js";
 import { startAttributeTinting, ATTRIBUTE_COLORS } from "./ui/attrcolors.js";
@@ -832,7 +833,7 @@ function wizardHTML() {
     const effects = steps.map((s) => `<li><b>${escapeHtml(s.skill)}</b> ${s.revealed ? "reveals" : "raises"} ${ATTRIBUTE_NAMES[s.attribute]} (${s.attribute}) ${s.revealed ? "at" : "to"} ${s.rating}</li>`).join("");
     body = `<h1>Choose your icon</h1>
       <p class="fine">Any icon, any race. This is you on the map.</p>
-      <div class="icon-grid">${SPRITES.map((s) => `<button type="button" class="icon-pick ${w.sprite === s ? "on" : ""}" data-sprite="${s}" title="${s.replaceAll("-", " ")}" style="--c:${escapeHtml(w.color)}">${spriteHTML(s, 48)}</button>`).join("")}</div>
+      ${iconStripHTML(SPRITES, w.sprite, w.color)}
       <div class="kicker" style="margin-top:6px">your character</div>
       <div class="char-head"><span class="token-preview" style="--c:${escapeHtml(w.color)}">${spriteHTML(w.sprite, 56)}</span><div><h1>${escapeHtml(cw.name)}</h1><small>${escapeHtml(w.race)} · ${escapeHtml(w.className)}</small></div></div>
       ${storyMode() ? `<p class="fine">Your backstory is saved on your <b>Network Profile</b>, where you can change or add to it any time.</p>` : ""}
@@ -1060,11 +1061,13 @@ function bind() {
     const label = root.querySelector(".color-preview b");
     if (label) label.textContent = w.name || "Your character";
   });
-  root.querySelectorAll("[data-sprite]").forEach((b) => b.addEventListener("click", () => {
-    sound.answerPick();
-    w.sprite = b.dataset.sprite;
-    const y = window.scrollY; render(); window.scrollTo({ top: y });
-  }));
+  // The icon strip (Jason, 2026-12-14): the icon in the ring is the pick; no redraw, so the strip keeps moving.
+  bindIconStrip(root, SPRITES, { selected: w.sprite, onTick: () => sound.uiTick(), onPick: (s) => {
+    w.sprite = s;
+    try { sessionStorage.setItem("vector.wizard", JSON.stringify(w)); } catch { /* storage may be blocked */ }
+    const head = root.querySelector(".char-head .token-preview");
+    if (head) head.innerHTML = spriteHTML(s, 56);
+  } });
   root.querySelectorAll("[data-color]").forEach((b) => b.addEventListener("click", () => { sound.answerPick(); w.color = b.dataset.color; w.colorChosen = true; render(); }));
   $("wColor")?.addEventListener("input", (e) => {
     w.color = e.target.value;

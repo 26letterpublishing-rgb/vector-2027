@@ -46,7 +46,7 @@ the working build; `../Vector 2027/` is Codex's old build.
 - Lore Videos (2026-12-12): `engine/lorevideos.js` (episode list, release rules; room state `h.lore`), `ui/lorevideos.js` (player with Skip, inbox dropdown), `css/lorevideos.css`; main.js `loreCheck()` holds the award cards (`app.loreHold`) until the video is done; GM setting in gmtools `loreHTML`.
 - Delayed strikes (2026-12-13): `engine/strikes.js` (Special Delivery, Kamikaze Drone: `state.strikes`, 5 s, marked hexes drawn by map.js `renderStrikes`).
 - Death saves: `engine/deathsave.js` (rules), `fight/deathsave.js` (`playScene`/`syncScene` run the scene on the dying player's screen), `ui/deathscene.js` (glitch, melt, slow grey dice, tone, heartbeat), `ui/screenpicture.js` (the melt's one canvas picture; page copies crashed iPhones), `ui/dicerun.js` (Die Fusion / Dice Explosions! for these rolls).
-- `public/js/ui/sheetview.js`: read-only sheet used by the menu. `ui/sprites.js`: icon list.
+- `public/js/ui/sheetview.js`: read-only sheet used by the menu. `ui/sprites.js`: icon list (`spriteLabel` = shown names). `ui/iconstrip.js`: the creation icon strip (preview `icon-carousel-preview.html`).
 - Edit files with the Edit tool or Node, not PowerShell `Get-Content`/`Set-Content`
   (Windows PowerShell 5.1 misreads UTF-8 and garbles symbols like "·").
 - `public/js/net/room.js`: `HostRoom` (GM: authoritative, sends ~30 Hz `sync` snapshots + events)

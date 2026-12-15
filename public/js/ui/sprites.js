@@ -7,6 +7,9 @@ export const SPRITES = ["Analyst", "Anti-Network-Rebel", "Bike-Messenger", "Blac
 // 2026-11-30: "also remove the top down xithx inspired icon from pc
 // selection"). The GM's NPC editor still offers every icon.
 export const PC_SPRITES = SPRITES.filter((s) => s !== "Xithx");
+// The name shown for an icon (Jason, 2026-12-14). Only the label changes: saved characters keep the file name.
+const SPRITE_LABELS = { "Female-Sprites-Transparent": "Incognito Female", "Grey-Female": "Grey Citizen" };
+export const spriteLabel = (s) => SPRITE_LABELS[s] || String(s).replaceAll("-", " ");
 
 // How many 64x64 frames a sheet has (4, or 6 with melee and shoot), read
 // from the picture's width (Jason, 2026-12-02). 4 until the picture loads;

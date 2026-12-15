@@ -684,3 +684,29 @@ body.reduced .bs-all:not([open]) summary .bs-all-text { animation: none; }
 .sw-opt input[type=text], .sw-opt select, .story-insert input[type=text] { background: rgba(8, 18, 12, .9); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font: 16px var(--mono); }
 .sw-opt select { padding: 6px 8px; }
 .sw-opt input[type=text]:focus, .story-insert input[type=text]:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(74, 222, 128, .15); }
+
+/* The icon strip (character creation, Jason 2026-12-14; js/ui/iconstrip.js). The ring is the Color ID. */
+.istrip { --c: #4ade80; margin: 4px 0 6px; }
+.istrip-box { position: relative; margin: 0 -12px; }
+.istrip-row { display: flex; align-items: center; gap: 4px; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none;
+  cursor: grab; padding: 52px calc(50% - 48px); outline: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
+.istrip-row.grabbing { cursor: grabbing; }
+.istrip-row:focus-visible ~ .istrip-ring { outline: 2px dashed var(--green, #4ade80); outline-offset: 6px; }
+.istrip-ring { position: absolute; left: 50%; top: 50%; width: 168px; height: 168px; margin: -84px 0 0 -84px; border-radius: 50%;
+  border: 4px solid var(--c); box-shadow: 0 0 22px var(--c), inset 0 0 18px color-mix(in srgb, var(--c) 35%, transparent);
+  background: #08120d; pointer-events: none; }
+.istrip-pick { flex: none; width: 96px; height: 96px; display: grid; place-items: center; border: 0 !important; padding: 0; background: none !important;
+  box-shadow: none !important; cursor: inherit; position: relative; transform: scale(var(--s, .6)); opacity: var(--o, .35);
+  transition: transform .12s linear, opacity .12s linear; -webkit-tap-highlight-color: transparent; }
+.istrip-sprite { width: 96px; height: 96px; background-repeat: no-repeat; background-size: 400% 100%; background-position: 0 0;
+  image-rendering: pixelated; transform: rotate(-90deg); pointer-events: none; }
+.istrip-pick.mid .istrip-sprite { animation: walkInPlace 1s steps(1, end) infinite; }
+.istrip-arrow { position: absolute; top: 50%; width: 44px; height: 44px; margin-top: -22px; border-radius: 50%; border: 1px solid #3f7a55;
+  background: rgba(3, 12, 7, .85); color: var(--green, #4ade80); font: 20px/1 monospace; cursor: pointer; padding: 0; }
+.istrip-arrow.l { left: 6px; } .istrip-arrow.r { right: 6px; }
+.istrip-arrow:disabled { opacity: .25; cursor: default; }
+.istrip-label { text-align: center; margin-top: -6px; }
+.istrip-label b { display: block; font-size: 18px; color: var(--green, #4ade80); letter-spacing: .03em; }
+.istrip-label small { color: #7fae8e; }
+@media (prefers-reduced-motion: reduce) { .istrip-pick.mid .istrip-sprite { animation: none; } .istrip-pick { transition: none; } }
