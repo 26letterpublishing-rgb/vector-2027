@@ -6754,3 +6754,10 @@ These are now rulings, even where an older entry above still shows a *:
 - Class Ability counts stay as they are (Chaos Engineer 27, Black Courier 26); "25 each" is no longer a rule.
 - Mini Abilities are labelled "Uncommon" (2 balls), matching the Rarity Detector. Quick Recovery (1 ball) stays "Rare".
 - The GM Handbook can run past SCP.2e's ~200 pages ("Bigger is fine").
+
+## 2026-12-14: Live streams are compressed (server.js)
+- A 30-player test on the live server (6 tables × 5 players, all in fights, 45 s) lost nothing and kept phones about
+  53 ms behind the GM. But each fight update is about 23 KB and went out uncompressed: about 1.6 GB per phone and 8 GB of
+  Render bandwidth per table per hour of fighting (Render Hobby includes 5 GB a month, then $0.15 per GB).
+- Jason: "Yes, compress them." The server now gzips every live stream (players, GM, whiteboard) when the browser accepts
+  it, flushing after each message so nothing waits. Measured: 23 KB → about 0.5 KB per update. Nothing else changes.

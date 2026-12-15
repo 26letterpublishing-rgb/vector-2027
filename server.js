@@ -11,6 +11,7 @@ import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { exec } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { createGzip, constants as zlibConstants } from "node:zlib";
 
 const ROOT = resolve(fileURLToPath(new URL("./public", import.meta.url)));
 const FIRST_PORT = Number(process.env.PORT) || 3000;
@@ -95,7 +96,7 @@ function newCode() {
 }
 
 function send(stream, message) {
-  if (!stream || stream.writableEnded) return;
+  if (!stream || stream.writableEnded || stream.destroyed) return;
   stream.write(`data: ${JSON.stringify(message)}\n\n`);
 }
 
@@ -134,16 +135,30 @@ function tellGm(room, message) {
   send(room.gm, message);
 }
 
+// Returns what to write messages to. When the browser accepts gzip (they all do), the stream is
+// compressed and flushed after every message, so nothing waits in a buffer. A fight update is about
+// 23 KB of JSON; compressed it is about a tenth of that, and repeated updates shrink further
+// (Jason, 2026-12-14: a 30-player test sent about 8 GB per table per hour of fighting uncompressed).
 function openStream(request, response) {
+  const gzip = /\bgzip\b/.test(String(request.headers["accept-encoding"] || ""));
   response.writeHead(200, {
     "Content-Type": "text/event-stream; charset=utf-8",
-    "Cache-Control": "no-store",
+    "Cache-Control": "no-store, no-transform",
     Connection: "keep-alive",
     "X-Accel-Buffering": "no",
+    ...(gzip ? { "Content-Encoding": "gzip", Vary: "Accept-Encoding" } : {}),
   });
-  response.write("retry: 1500\n\n");
-  const keepAlive = setInterval(() => response.write(": keepalive\n\n"), 15000);
+  let out = response;
+  if (gzip) {
+    out = createGzip({ flush: zlibConstants.Z_SYNC_FLUSH, level: 6 });
+    out.pipe(response);
+    out.on("error", () => response.destroy());
+    response.on("close", () => out.destroy());
+  }
+  out.write("retry: 1500\n\n");
+  const keepAlive = setInterval(() => { if (!out.destroyed && !out.writableEnded) out.write(": keepalive\n\n"); }, 15000);
   request.on("close", () => clearInterval(keepAlive));
+  return out;
 }
 
 async function handleApi(request, response, url) {
@@ -211,10 +226,10 @@ async function handleApi(request, response, url) {
     if (!b) return json(response, 404, { error: "That picture is no longer on the server." });
     const token = url.searchParams.get("token");
     if (token ? token !== room.gmToken : !room.players.has(String(url.searchParams.get("player") || ""))) return json(response, 403, { error: "Join the room first." });
-    openStream(request, response);
-    b.streams.add(response);
-    send(response, { type: "state", strokes: boardStrokes(b), fade: b.fade, fadeMs: BOARD_FADE_MS });
-    request.on("close", () => b.streams.delete(response));
+    const out = openStream(request, response);
+    b.streams.add(out);
+    send(out, { type: "state", strokes: boardStrokes(b), fade: b.fade, fadeMs: BOARD_FADE_MS });
+    request.on("close", () => b.streams.delete(out));
     return;
   }
 
@@ -230,11 +245,11 @@ async function handleApi(request, response, url) {
         send(room.gm, { type: "replaced" });
         room.gm.end();
       }
-      openStream(request, response);
-      room.gm = response;
-      send(response, { type: "players", players: playerList(room) });
+      const out = openStream(request, response);
+      room.gm = out;
+      send(out, { type: "players", players: playerList(room) });
       request.on("close", () => {
-        if (room.gm === response) room.gm = null;
+        if (room.gm === out) room.gm = null;
         for (const p of room.players.values()) for (const s of p.streams) send(s, { type: "gm", online: false });
       });
       for (const p of room.players.values()) for (const s of p.streams) send(s, { type: "gm", online: true });
@@ -249,13 +264,13 @@ async function handleApi(request, response, url) {
       room.players.set(id, player);
     }
     player.name = name;
-    openStream(request, response);
-    player.streams.add(response);
-    send(response, { type: "gm", online: Boolean(room.gm) });
+    const out = openStream(request, response);
+    player.streams.add(out);
+    send(out, { type: "gm", online: Boolean(room.gm) });
     tellGm(room, { type: "players", players: playerList(room) });
     tellGm(room, { type: "hello", from: id, name });
     request.on("close", () => {
-      player.streams.delete(response);
+      player.streams.delete(out);
       tellGm(room, { type: "players", players: playerList(room) });
     });
     return;
