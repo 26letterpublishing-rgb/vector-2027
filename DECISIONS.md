@@ -6818,3 +6818,6 @@ screen". The home screen (between fights) has a Practice button; practice opens 
 connected, and it closes by itself when the GM starts a fight. Code: engine/practice.js, combat.js (state.practice,
 character.trainingDummy, resolveVsDummy), main.js (duel.html?practice, openPractice), sound.mute; tests/practice.test.js.
 The dummy uses the Box Utility Robot sprite for now.
+Same day: practice starts with the character's current HP and Exertion, not a refill (Jason: "Have hp and Exertion be
+current. it will remind the players they need to rest/heal"). An injured player practises with their Core penalty. HP
+also comes back after each action, like everything else (only your own blast could hurt you there).

@@ -65,3 +65,18 @@ test("practice: Luck Snowball's Reverence from a critical on the dummy doesn't s
   until(combat, () => combat.unit("me").phase === "decision", 30);
   assert.deepEqual({ reverence: me.reverence || 0, unlocked: me.reverenceUnlocked, xp: me.xp, karma: me.karma }, before);
 });
+
+test("practice: an injured, tired character practises as they are (current HP and Exertion)", () => {
+  const board = createBoard({ cols: 8, rows: 4 });
+  const me = makeDuelFighter({ id: "me", name: "Me", team: "pc", rating: 6 });
+  me.hp = { stability: 0, core: 6 };
+  me.exertion.current = 1;
+  const combat = new Combat({ board, fighters: [me, makeTrainingDummy()], rng: () => 0.5, carryOver: true });
+  combat.state.practice = true;
+  combat.place("me", { col: 1, row: 1 });
+  combat.place("dummy", { col: 2, row: 1 });
+  combat.begin();
+  const c = combat.unit("me").character;
+  assert.deepEqual(c.hp, { stability: 0, core: 6 });
+  assert.equal(c.exertion.current, 1);
+});

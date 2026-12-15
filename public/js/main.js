@@ -224,7 +224,7 @@ export function setAtbColor(id, color) {
 // the rules the GM picked (Party vs NPCs, or Free-for-all).
 // Encounters carry HP and Exertion over from earlier fights (Jason: only
 // resting refills them, coming later); the Explore duel starts fresh.
-export const combat = new Combat({ board, fighters: FIGHTER_IDS.map(buildFighter), rng: secureRandom, freeForAll: ENCOUNTER ? ENCOUNTER.mode === "ffa" : true, carryOver: Boolean(ENCOUNTER) });
+export const combat = new Combat({ board, fighters: FIGHTER_IDS.map(buildFighter), rng: secureRandom, freeForAll: ENCOUNTER ? ENCOUNTER.mode === "ffa" : true, carryOver: Boolean(ENCOUNTER || PRACTICE) }); // practice: current HP and Exertion (Jason, 2026-12-15)
 if (PRACTICE) combat.state.practice = true;
 // Once-per-fight Class Abilities (a phone's copy sends them to the GM instead).
 combat.useFightAbility = (unitId, id, opts = {}) => useFightAbility(combat, unitId, id, opts);

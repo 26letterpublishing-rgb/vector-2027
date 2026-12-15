@@ -18,10 +18,12 @@ export const isDummy = (unit) => Boolean(unit?.character?.trainingDummy);
 export function refillDummy(c) {
   c.hp = { stability: CONFIG.stabilityMarks, core: CONFIG.coreMarks };
 }
-// Nothing is spent in practice: what the character had when practice began.
-export const practiceSnapshot = (c) => JSON.parse(JSON.stringify({ items: c.items || [], exertion: c.exertion?.current ?? 0, ammoSpent: c.ammoSpent || null, karma: c.karma, reverence: c.reverence, reverenceUnlocked: c.reverenceUnlocked, xp: c.xp }));
+// Nothing is spent in practice: what the character had when practice began. Practice starts with the character's
+// current HP and Exertion, not a refill (Jason, 2026-12-15: "it will remind the players they need to rest/heal").
+export const practiceSnapshot = (c) => JSON.parse(JSON.stringify({ hp: c.hp, items: c.items || [], exertion: c.exertion?.current ?? 0, ammoSpent: c.ammoSpent || null, karma: c.karma, reverence: c.reverence, reverenceUnlocked: c.reverenceUnlocked, xp: c.xp }));
 export function practiceRefill(c, snap) {
   if (!snap) return;
+  if (snap.hp) c.hp = { ...snap.hp }; // a grenade too close to yourself
   c.items = JSON.parse(JSON.stringify(snap.items));
   if (c.exertion) c.exertion.current = snap.exertion;
   if (snap.ammoSpent) c.ammoSpent = { ...snap.ammoSpent }; else delete c.ammoSpent;
