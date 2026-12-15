@@ -80,3 +80,32 @@ test("practice: an injured, tired character practises as they are (current HP an
   assert.deepEqual(c.hp, { stability: 0, core: 6 });
   assert.equal(c.exertion.current, 1);
 });
+
+test("practice: using an item is only the motions (no healing, nothing used, a fake isn't found out)", () => {
+  for (const fake of [false, true]) {
+    const board = createBoard({ cols: 8, rows: 4 });
+    const me = makeDuelFighter({ id: "me", name: "Me", team: "pc", rating: 6 });
+    me.hp = { stability: 3, core: 10 };
+    me.items = [{ kind: "Item", catalogId: "cm-first-aid", name: "First Aid Kit", amount: 1, ...(fake ? { fake: true } : {}) }];
+    const combat = new Combat({ board, fighters: [me, makeTrainingDummy()], rng: () => 0.5, carryOver: true });
+    combat.state.practice = true;
+    combat.place("me", { col: 1, row: 1 });
+    combat.place("dummy", { col: 4, row: 1 });
+    combat.begin();
+    until(combat, () => combat.state.pending?.type === "decision");
+    const r = combat.choose("me", { id: "use-item", index: 0, name: "First Aid Kit", targetId: "me" });
+    assert.notEqual(r?.ok, false, r?.error);
+    until(combat, () => combat.state.log.some((e) => e.text.includes("goes through the motions")), 30);
+    const c = combat.unit("me").character;
+    assert.deepEqual(c.hp, { stability: 3, core: 10 }, "no healing in practice");
+    assert.equal(c.items[0].amount, 1);
+    assert.ok(!combat.state.log.some((e) => /counterfeit/i.test(e.text)));
+  }
+});
+
+test("practice: a counterfeit Black Market gun isn't found out", async () => {
+  const { bmCounterfeit } = await import("../public/js/engine/bmweapons.js");
+  const g = { item: { fake: true }, weapon: { blackMarket: true, name: "X" } };
+  assert.equal(bmCounterfeit({ state: { practice: true }, log() {}, emit() {} }, { character: { name: "Me" } }, g), null);
+  assert.equal(g.item.broken, undefined);
+});

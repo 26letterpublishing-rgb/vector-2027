@@ -5078,6 +5078,9 @@ export class Combat {
     const items = c.items || [];
     const index = items[a.index]?.name === a.name ? a.index : items.findIndex((i) => i.name === a.name && usable(i, { fight: true }));
     if (index < 0) { this.log(`${c.name} no longer has the ${a.name}.`, { kind: "warn", unitId: unit.id }); return; }
+    // Practice: only the motions. Nothing is used, nothing heals, and a counterfeit isn't found out (that would be free
+    // information); real healing happens between fights.
+    if (this.state.practice) { this.log(`${c.name} goes through the motions with the ${a.name}. Practice: nothing is used.`, { kind: "action", unitId: unit.id }); return; }
     const it = this.fightItems(unit).find((i) => i.index === index);
     let target = null;
     if (it?.target) {

@@ -6821,3 +6821,8 @@ The dummy uses the Box Utility Robot sprite for now.
 Same day: practice starts with the character's current HP and Exertion, not a refill (Jason: "Have hp and Exertion be
 current. it will remind the players they need to rest/heal"). An injured player practises with their Core penalty. HP
 also comes back after each action, like everything else (only your own blast could hurt you there).
+Same day, checking healing (Jason: "Make sure the players can still use items to heal for real, and it doesn't conflict
+anywhere like that"): real healing is unchanged (the home screen's Use button goes to the GM as before). Inside practice,
+Use Item is only the motions: nothing is used, nothing heals, and no dose counts. Counterfeits aren't found out in
+practice (an item or a Black Market gun would otherwise show it's fake for free). Practice also has no shop (it used to
+get Explore's 9,999 Karma).

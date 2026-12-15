@@ -30,13 +30,13 @@ export function openUseItemPrompt(unitId) {
   const whoHTML = (i) => (i.target
     ? `<label class="vector-roll-option">${i.target === "downed" ? "Who's down" : "Who is it for"}<select data-use-who>${i.targets.map((id) => `<option value="${escapeHtml(id)}">${escapeHtml(nameOf(id))}</option>`).join("")}</select></label>`
     : "");
-  const textOf = (i) => (useRule(c.items[i.index])?.kind === "roleplay" ? "The GM handles what happens." : "");
+  const textOf = (i) => (combat.state.practice ? "Practice: you go through the motions. Nothing is used and nothing heals." : useRule(c.items[i.index])?.kind === "roleplay" ? "The GM handles what happens." : "");
   // The next dose of this Stim would cost a Rating (Jason, 2026-12-06: warn in the fight window only).
   const warnOf = (i) => {
     const item = c.items[i.index];
     const rule = useRule(item);
     const taken = (rule?.sessionDoses ? c.stimDoses?.[useKey(item)] : unit.doses?.[useKey(item)]) || 0;
-    if (!rule?.stim || taken < freeDoses(rule)) return "";
+    if (!rule?.stim || taken < freeDoses(rule) || combat.state.practice) return "";
     const times = taken === 1 ? "" : taken === 2 ? " twice" : ` ${taken} times`;
     return `⚠ You've already taken ${i.name}${times} this ${rule.sessionDoses ? "session" : "fight"}. Another dose lowers one random Attribute Rating by 1, for good.`;
   };

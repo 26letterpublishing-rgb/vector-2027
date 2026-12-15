@@ -25,12 +25,12 @@ import { resultKind } from "../ui/resulttext.js";
 import { confirmBox, showNotice, openModal, createPlayerPopups } from "../ui/playerui.js";
 import { sound } from "../ui/sound.js";
 import { renderSheet, sheetUnit } from "./sheet.js";
-import { $, ENCOUNTER, app, combat, guest, host, lobbyClient, map, mirrorShop, playClock, playerViewOf, readRoster, writeRoster, roller } from "../main.js";
+import { $, ENCOUNTER, app, combat, guest, host, lobbyClient, map, mirrorShop, playClock, playerViewOf, readRoster, writeRoster, roller, PRACTICE } from "../main.js";
 // ---------- Equipment tab and Cart Mart ----------
 // A player shops for their own character (the GM's computer runs the order).
 // Explore Features: each fighter starts with 100 Karma to try Cart Mart, and
 // deliveries run on the real clock, so the whole thing can be tried alone.
-export const exploreShop = () => !guest && !ENCOUNTER;
+export const exploreShop = () => !guest && !ENCOUNTER && !PRACTICE; // practice: no shop, no Explore Karma
 // Explore Features only (Jason, 2026-11-28: "to test guns"): every fighter
 // has 9,999 Karma and every delivery takes 5 seconds. Real games (lobby,
 // encounters, players' phones) never come through here.

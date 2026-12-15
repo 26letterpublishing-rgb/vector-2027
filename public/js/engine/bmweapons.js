@@ -146,6 +146,7 @@ export const baseUid = (uid) => String(uid).replace(/:(gl|u\d)$/, "");
 // apart (broken for good) and the attack misses. Returns the miss reason or null.
 export function bmCounterfeit(cb, unit, g) {
   if (!g?.item?.fake || !g.weapon.blackMarket) return null;
+  if (cb.state?.practice) return null; // Practice: a counterfeit isn't found out (free information otherwise)
   if (!g.item.broken) {
     g.item.broken = true;
     const name = g.item.name || g.weapon.name;
