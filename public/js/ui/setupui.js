@@ -112,7 +112,7 @@ export function setupHTML(ui) {
         <select data-su-date="m" aria-label="Month">${MONTHS.map((name, i) => `<option value="${i + 1}" ${m === i + 1 ? "selected" : ""}>${name}</option>`).join("")}</select>
         <input data-su-date="y" type="number" min="1900" max="9999" value="${y}" aria-label="Year">
       </div>
-      <div class="birthday-row"><select data-su-time aria-label="Time">${hours.map((h) => `<option value="${h}" ${d.time === h ? "selected" : ""}>${timeLabel(h)}</option>`).join("")}</select></div>`;
+      <div class="birthday-row"><select class="su-time" data-su-time aria-label="Time">${hours.map((h) => `<option value="${h}" ${d.time === h ? "selected" : ""}>${timeLabel(h)}</option>`).join("")}</select></div>`;
   } else if (id === "start") {
     const items = startingGearItems();
     const cats = [...new Set(items.map((i) => i.category))];

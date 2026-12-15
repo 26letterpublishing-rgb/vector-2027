@@ -721,3 +721,5 @@ body.reduced .bs-all:not([open]) summary .bs-all-text { animation: none; }
 .session-fix { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; color: #8fbf9f; }
 .session-fix select { width: auto; padding: 3px 6px; font: inherit; font-size: 12px; color: var(--text, #d1fae5); background: #08120d; border: 1px solid var(--border, #1d3a28); border-radius: 6px; }
 .session-fix small { opacity: .8; }
+/* Session 1 time (setupui.js): wide enough for "12:30 PM" with the arrow (Jason, 2026-12-15: the box cut the time off). */
+.birthday-row select.su-time { flex: 0 0 auto; width: auto; min-width: 10em; }
