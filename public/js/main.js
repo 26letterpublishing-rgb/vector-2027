@@ -1564,7 +1564,7 @@ function watchHTML() {
   if (unit.phase === "decision") {
     return `<div class="turn-row"><span class="prompt">${escapeHtml(c.name)} · decision</span><span class="secs" data-live="atb"></span></div>
       <div class="turn-line"><div data-live="atbbar" style="background:${c.color}"></div></div>
-      <div class="status-line">${status || `Decision fills in ${fmt(100 / decisionSpeed(c), 1)}s (REA ${attributeRating(c, "REA")} + Initiative ${c.skills.Initiative}).`}</div>`;
+      <div class="status-line">${status || `Decision fills in ${fmt(100 / decisionSpeed(c), 1)}s (REA ${attributeRating(c, "REA")} + Initiative ${c.skills.Initiative || 0}).`}</div>`;
   }
   const timing = unit.action.detail;
   const name = actionName(unit.action.sprint ? "sprint" : unit.action.id);
