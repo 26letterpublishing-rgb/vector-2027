@@ -304,6 +304,7 @@ export function invertCheck(h, pid, { checkId } = {}, now = Date.now()) {
     entry.rewarded = true;
     if (kw.reward.kind === "message") h.send({ type: "message", text: `🔑 ${kw.reward.text || kw.keyword}` }, entry.playerId);
     else h.give(entry.playerId, kw.reward.kind, kw.reward.amount, kw.reward.text);
+    if (kw.turns) h.flipSwitch?.(kw.turns.name, kw.turns.to !== "off", `${c.name} passed ${kw.keyword} (Inverted Outcome)`);
   }
   h.send({ type: "dt-note", title: "Inverted Outcome", text: `${c.name} turned your ${title} into a ${word} (${flipped}, needed ${entry.dc}).` }, entry.playerId);
   h.send({ type: "dt-note", title: "Inverted Outcome", text: `${entry.name}'s ${title} is now a ${word}. 1 Reverence spent.` }, pid);

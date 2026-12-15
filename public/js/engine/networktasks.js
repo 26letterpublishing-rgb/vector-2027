@@ -99,6 +99,8 @@ export function makeTask(spec, { now, words, rng = Math.random, key = null, forY
   if (chain) t.chain = chain;
   if (share) t.share = share;
   if (gm) t.gm = true;
+  // Switches (2026-12-14): the GM's step can turn a switch on or off when it's done. Players never see it.
+  if (spec.sw?.name) t.sw = { name: String(spec.sw.name).slice(0, 40), to: spec.sw.to === "off" ? "off" : "on" };
   // Every task gets a requester; corporate jobs pay +15% Karma (rounded).
   // The GM's own tasks keep the Karma the GM typed: they show "Anonymous User"*.
   const who = gm ? { name: "Anonymous User", kind: "anonymous" } : rollRequester(rng);

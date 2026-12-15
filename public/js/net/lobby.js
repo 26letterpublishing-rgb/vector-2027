@@ -26,6 +26,7 @@ import { cleanLore, releaseLore } from "../engine/lorevideos.js";
 import { refreshArmorStats, sellItem, discardItem, BIRTHDAY_DISCOUNT, placeOrder, deliverDue, wearItem, primeBill, primeAction, attachTo, detachFrom, repairItem } from "../engine/shop.js";
 import { drawWeapons, stockKey, readStock, shopView } from "../engine/weaponlottery.js";
 import { cleanStory, findKeyword } from "../engine/story.js";
+import { setSwitch, switchName, cleanSwitchAction } from "../engine/switches.js";
 import { setupKey, cleanSetup, classicSetup, setupError, applyStart } from "../engine/roomsetup.js";
 import { cleanAnswers, answersError, answerSkills, writeBackstory, classLine, cleanBackstory } from "../engine/backstory.js";
 const storyKey = (code) => `vector.story.${code}`;
@@ -519,6 +520,16 @@ export class LobbyHost {
     try { localStorage.setItem(storyKey(this.code), JSON.stringify(this._story)); } catch { /* storage full or blocked */ }
   }
   saveStory() { this.story = this._story || this.story; }
+  // Switches (engine/switches.js): turn one on or off and note why in the inbox (read, so it doesn't nag).
+  flipSwitch(name, on, why = "") {
+    const s = this._story || this.story;
+    if (!setSwitch(s, name, on)) return false;
+    this.story = s;
+    const n = switchName(name);
+    if (why) this.toInbox({ from: "gm", fromName: "Switch", to: "gm", toName: "GM", text: `Switch ${n} is ${on ? "on" : "off"}: ${why}.`, unread: false });
+    this.onChange();
+    return true;
+  }
 
   // ---- The GM's inbox (engine/inbox.js): messages both ways, players'
   // self-checks, and requests to approve or deny. One per room.
@@ -700,6 +711,7 @@ export class LobbyHost {
   netApprove(pid, taskId) {
     const done = approveTask(this.net, this.characters, pid, taskId, this.clockNow);
     if (!done) return "That task is gone.";
+    if (done.task.sw) this.flipSwitch(done.task.sw.name, done.task.sw.to !== "off", `${this.nameOf(pid)} finished "${done.task.teaser}"`);
     this.netSaved();
     return `+${done.task.karma} Karma.`;
   }
@@ -712,6 +724,8 @@ export class LobbyHost {
   // steps (a chain): more specs, each with `to` ("same" | "any" | "random" | pid).
   netSendTask({ spec, target = "any", delay = 0, forYou = false, steps = [] }) {
     for (const s of [spec, ...steps]) { const error = gmTaskError(s); if (error) return error; }
+    // A step's switch (engine/switches.js): a clean name, or none.
+    for (const s of [spec, ...steps]) { const sw = cleanSwitchAction(s.sw); if (sw) s.sw = sw; else delete s.sw; }
     if (forYou && !this.characters[target]) return "Pick the player it's just for.";
     const now = this.clockNow;
     const id = `q-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -750,6 +764,9 @@ export class LobbyHost {
   netChainDecision(entryId, keepGoing) {
     const entry = this.inbox.find((e) => e.id === entryId && e.net?.kind === "chain" && !e.net.done);
     if (!entry) return false;
+    // "NPC completed this" counts as done: the step's switch flips too.
+    const missed = keepGoing && this.net.chains?.[entry.net.chainId]?.steps?.[entry.net.step];
+    if (missed?.sw) this.flipSwitch(missed.sw.name, missed.sw.to !== "off", `an NPC completed "${missed.teaser}"`);
     if (keepGoing) chainNext(this.net, entry.net.chainId, null, this.clockNow); else endChain(this.net, entry.net.chainId);
     entry.net.done = keepGoing ? "continued" : "ended";
     entry.unread = false;
@@ -1487,6 +1504,7 @@ export class LobbyHost {
       entry.rewarded = true;
       if (kw.reward.kind === "message") this.send({ type: "message", text: `🔑 ${kw.reward.text || kw.keyword}` }, playerId);
       else this.give(playerId, kw.reward.kind, kw.reward.amount, kw.reward.text);
+      if (kw.turns) this.flipSwitch(kw.turns.name, kw.turns.to !== "off", `${character.name} passed ${kw.keyword}`);
     }
     this.onChange();
   }

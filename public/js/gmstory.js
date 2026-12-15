@@ -7,7 +7,9 @@
 import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
 import { escapeHtml } from "./ui/history.js";
 import { downloadJSON, pickJSONFile } from "./ui/printsheet.js";
-import { defaultDifficulty, scriptPieces, checkChip, keywordChip, findKeyword, REWARD_KINDS, STORY_LIMITS, storyFile, storyFileName, readStoryFile, mergeStory, isFileKeyword, FILE_KEYWORD_TYPES, FILE_KEYWORD_NAMES } from "./engine/story.js";
+import { defaultDifficulty, scriptPieces, checkChip, keywordChip, findKeyword, REWARD_KINDS, STORY_LIMITS, storyFile, storyFileName, readStoryFile, mergeStory, isFileKeyword, FILE_KEYWORD_TYPES, FILE_KEYWORD_NAMES, switchChip } from "./engine/story.js";
+import { isSwitchOn, switchName } from "./engine/switches.js";
+import { switchDatalist, switchLine, bindSwitchLines, switchBarHTML, switchOffPopup } from "./ui/switchui.js";
 import { openFileKeyword } from "./gmkeywordfiles.js";
 
 const attrOptions = (sel) => [...ATTRIBUTES, "NUL"].map((a) => `<option value="${a}" ${a === sel ? "selected" : ""}>${a} · ${ATTRIBUTE_NAMES[a]}</option>`).join("");
@@ -19,6 +21,9 @@ const party = (ui) => Object.entries(ui.host.characters || {}).map(([pid, c]) =>
 function chapterOf(story) {
   return story.chapters.find((c) => c.id === story.active) || story.chapters[0];
 }
+
+// A Keyword row's switch notes (engine/switches.js).
+const swTags = (k) => `${k.onIf ? ` · <span class="sw-tag">only if ${escapeHtml(k.onIf)}</span>` : ""}${k.turns ? ` · <span class="sw-tag">success turns ${k.turns.to} ${escapeHtml(k.turns.name)}</span>` : ""}`;
 
 // ------------------------------------------------------------ Script tab ---
 export function scriptHTML(ui, g) {
@@ -36,10 +41,13 @@ export function scriptHTML(ui, g) {
     return `<div class="story-run">${pieces.map((p) => {
       if (!p.chip) return `<span class="${p.bad ? "story-bad" : ""}">${escapeHtml(p.text)}</span>`;
       const sent = story.sent[p.key];
+      // A switch chip is a toggle: clicking it flips the switch.
+      if (p.chip.type === "switch") { const on = isSwitchOn(story, p.chip.name); return `<button type="button" role="switch" aria-checked="${on}" class="story-chip switch ${on ? "on" : ""}" data-chip="${p.key}" title="Click to turn it ${on ? "off" : "on"}"><span class="sw-knob" aria-hidden="true"></span>${escapeHtml(p.chip.name)}</button>`; }
       if (p.chip.type === "keyword") {
         const kw = findKeyword(story, p.chip.keyword);
-        if (isFileKeyword(kw)) return `<button type="button" class="story-chip keyword file ${sent ? "sent" : ""}" data-chip="${p.key}" title="${escapeHtml(kw.keyword)}: ${kw.type === "picture" ? "sends" : "loads"} ${escapeHtml(FILE_KEYWORD_NAMES[kw.type])} file">📂 ${escapeHtml(kw.keyword)}${sent ? " ✓" : ""}</button>`;
-        return `<button type="button" class="story-chip keyword ${sent ? "sent" : ""} ${kw ? "" : "missing"}" data-chip="${p.key}" title="${kw ? `${escapeHtml(kw.keyword)}: ${checkText(kw)}, reward: ${REWARD_NAMES[kw.reward.kind]}` : "No Keyword with that name yet"}">🔑 ${escapeHtml(p.chip.keyword)}${kw ? ` · ${checkText(kw)}` : " · missing"}${sent ? " ✓" : ""}</button>`;
+        const wait = kw?.onIf && !isSwitchOn(story, kw.onIf) ? ` waiting" data-wait="${escapeHtml(kw.onIf)}` : "";
+        if (isFileKeyword(kw)) return `<button type="button" class="story-chip keyword file ${sent ? "sent" : ""}${wait}" data-chip="${p.key}" title="${escapeHtml(kw.keyword)}: ${kw.type === "picture" ? "sends" : "loads"} ${escapeHtml(FILE_KEYWORD_NAMES[kw.type])} file">📂 ${escapeHtml(kw.keyword)}${sent ? " ✓" : ""}</button>`;
+        return `<button type="button" class="story-chip keyword ${sent ? "sent" : ""} ${kw ? "" : "missing"}${wait}" data-chip="${p.key}" title="${kw ? `${escapeHtml(kw.keyword)}: ${checkText(kw)}, reward: ${REWARD_NAMES[kw.reward.kind]}` : "No Keyword with that name yet"}">🔑 ${escapeHtml(p.chip.keyword)}${kw ? ` · ${checkText(kw)}` : " · missing"}${sent ? " ✓" : ""}</button>`;
       }
       return `<button type="button" class="story-chip ${sent ? "sent" : ""}" data-chip="${p.key}">🎲 ${checkText(p.chip)}${sent ? " ✓" : ""}</button>`;
     }).join("")}</div>`;
@@ -52,15 +60,16 @@ export function scriptHTML(ui, g) {
       <input data-ins="dc" type="number" min="0" max="9999" value="${st.insDc ?? 12}" aria-label="Difficulty" title="Difficulty (0 = open roll)">
       <button type="button" class="mini-btn go" data-insert-check>Insert check</button>
       ${story.keywords.length ? `<select data-ins="kw" aria-label="Keyword">${story.keywords.map((k) => `<option value="${escapeHtml(k.keyword)}">${isFileKeyword(k) ? "📂" : "🔑"} ${escapeHtml(k.keyword)}</option>`).join("")}</select><button type="button" class="mini-btn go" data-insert-keyword>Insert Keyword</button>` : ""}
+      <input data-ins="sw" type="text" maxlength="40" list="vector-switch-names" placeholder="SWITCH NAME" aria-label="Switch name" style="width:150px;text-transform:uppercase"><button type="button" class="mini-btn go" data-insert-switch>Insert switch</button>
     </div>
-    <small class="fine">Checks look like <code>::PER + Awareness / 14::</code> (Attribute, optional Skill, optional Difficulty). Keywords look like <code>::Keyword:VAULT::</code>. Switch to <b>Run</b> to click them during play.</small>`;
+    <small class="fine">Checks look like <code>::PER + Awareness / 14::</code> (Attribute, optional Skill, optional Difficulty). Keywords look like <code>::Keyword:VAULT::</code>. Switches look like <code>::Switch:DOCK BURNED::</code>. Switch to <b>Run</b> to click them during play.</small>`;
   // Keywords: saved checks with a reward on success.
   const editing = st.kwEdit ? story.keywords.find((k) => k.id === st.kwEdit) : null;
   const kw = st.kwDraft || editing || { keyword: "", does: "check", attr: "PER", skill: "", dc: 12, reward: { kind: "message", amount: 1, text: "" }, type: "chain", file: "", note: "" };
   const fileKw = kw.does === "file";
   kw.reward ||= { kind: "message", amount: 1, text: "" };
-  const kwRows = story.keywords.map((k) => isFileKeyword(k) ? `<div class="check-row"><span><b>📂 ${escapeHtml(k.keyword)}</b><small>${k.type === "picture" ? "Sends" : "Loads"}: ${FILE_KEYWORD_NAMES[k.type]}${k.file ? ` · ${escapeHtml(k.file)}` : ""}${k.note ? ` · "${escapeHtml(k.note.slice(0, 60))}"` : ""}</small></span>
-    <span class="roster-actions"><button type="button" class="mini-btn go" data-kw-file="${k.id}">${k.type === "picture" ? "Send" : "Load"}</button><button type="button" class="mini-btn" data-kw-edit="${k.id}">Edit</button><button type="button" class="mini-btn warn" data-kw-del="${k.id}">Delete</button></span></div>` : `<div class="check-row"><span><b>🔑 ${escapeHtml(k.keyword)}</b> · ${checkText(k)}<small>Success: ${REWARD_NAMES[k.reward.kind]}${k.reward.kind === "message" ? ` "${escapeHtml(k.reward.text.slice(0, 60))}"` : ` ${k.reward.kind === "Item" || k.reward.kind === "Award" ? escapeHtml(k.reward.text || k.reward.kind) : k.reward.amount}`}</small></span>
+  const kwRows = story.keywords.map((k) => isFileKeyword(k) ? `<div class="check-row"><span><b>📂 ${escapeHtml(k.keyword)}</b><small>${k.type === "picture" ? "Sends" : "Loads"}: ${FILE_KEYWORD_NAMES[k.type]}${k.file ? ` · ${escapeHtml(k.file)}` : ""}${k.note ? ` · "${escapeHtml(k.note.slice(0, 60))}"` : ""}${swTags(k)}</small></span>
+    <span class="roster-actions"><button type="button" class="mini-btn go" data-kw-file="${k.id}">${k.type === "picture" ? "Send" : "Load"}</button><button type="button" class="mini-btn" data-kw-edit="${k.id}">Edit</button><button type="button" class="mini-btn warn" data-kw-del="${k.id}">Delete</button></span></div>` : `<div class="check-row"><span><b>🔑 ${escapeHtml(k.keyword)}</b> · ${checkText(k)}<small>Success: ${REWARD_NAMES[k.reward.kind]}${k.reward.kind === "message" ? ` "${escapeHtml(k.reward.text.slice(0, 60))}"` : ` ${k.reward.kind === "Item" || k.reward.kind === "Award" ? escapeHtml(k.reward.text || k.reward.kind) : k.reward.amount}`}${swTags(k)}</small></span>
     <span class="roster-actions"><button type="button" class="mini-btn go" data-kw-send="${k.id}">Send</button><button type="button" class="mini-btn" data-kw-edit="${k.id}">Edit</button><button type="button" class="mini-btn warn" data-kw-del="${k.id}">Delete</button></span></div>`).join("");
   return `<div class="gm-panel">
     <section class="tool-card story-console"><h2>Story Console <span class="count">${story.chapters.length} chapter${story.chapters.length === 1 ? "" : "s"}</span></h2>
@@ -71,6 +80,7 @@ export function scriptHTML(ui, g) {
         <span class="story-ch-tools"><button type="button" class="mini-btn" data-ch-rename>Rename</button><button type="button" class="mini-btn warn" data-ch-delete ${story.chapters.length < 2 ? "disabled" : ""}>Delete chapter</button></span>
       </div>
       ${st.mode === "write" ? write : run()}
+      ${switchBarHTML(story, h.net)}${switchDatalist(story, h.net)}
       <div class="story-files"><button type="button" class="mini-btn" data-story-save>Save story to file</button><button type="button" class="mini-btn" data-story-load>Load story from file…</button>${Object.keys(story.sent).length ? `<button type="button" class="mini-btn" data-story-unsend>Unmark sent checks</button>` : ""}
         <small class="fine">Story files hold your chapters and Keywords, to prep adventures ahead or reuse them. Loading one adds its chapters to this story. Your story is also saved in campaign files.</small></div>
       <label class="story-ghost fine" style="display:block;margin-top:8px"><input type="checkbox" data-ghost-chapter ${h.ghostChapterOn ? "checked" : ""}> Ghost Eyes: a hallucination can show your <b>next chapter's title</b> on a Ghost-Eyed player's Cart Mart banner</label>
@@ -93,6 +103,8 @@ export function scriptHTML(ui, g) {
         <label class="field">Amount <small>XP, Karma, Reverence</small><input data-kw="amount" type="number" min="1" max="999999" value="${kw.reward.amount || 1}"></label>
       </div>
       <label class="field" ${fileKw ? "hidden" : ""}>Message, or the Item / Award's name<input data-kw="text" maxlength="400" value="${escapeHtml(kw.reward.text || "")}" placeholder="e.g. You notice the crown is a fake."></label>
+      ${switchLine({ label: "Only if switch", on: kw.onIfOn ?? Boolean(kw.onIf), name: kw.onIf, check: 'data-kw-sw="onIf"', nameAttr: 'data-kw="onIf"' })}
+      ${fileKw ? "" : switchLine({ label: "On success, turn", on: kw.turnsOn ?? Boolean(kw.turns), name: kw.turns?.name, to: kw.turns?.to || "on", check: 'data-kw-sw="turns"', toAttr: 'data-kw="turnsTo"', nameAttr: 'data-kw="turnsName"' })}
       <div class="roster-actions"><button type="button" class="menu-btn primary small" data-kw-save>${editing ? "Save changes" : "Save Keyword"}</button>${editing ? `<button type="button" class="mini-btn" data-kw-cancel>Cancel</button>` : ""}</div>
     </section>
   </div>`;
@@ -163,10 +175,25 @@ export function bindScript(root, ui, g, { render, say, loadEncounter = () => {} 
   }));
   root.querySelector("[data-insert-check]")?.addEventListener("click", () => insert(checkChip({ attr: val('[data-ins="attr"]'), skill: val('[data-ins="skill"]'), dc: Number(val('[data-ins="dc"]')) || 0 })));
   root.querySelector("[data-insert-keyword]")?.addEventListener("click", () => insert(keywordChip(val('[data-ins="kw"]'))));
+  root.querySelector("[data-insert-switch]")?.addEventListener("click", () => {
+    const name = switchName(val('[data-ins="sw"]'));
+    if (!name) return say("Type the switch's name first.");
+    insert(switchChip(name));
+  });
+  // Switches (engine/switches.js): the toggle line and the editor's one-line options.
+  bindSwitchLines(root);
+  const flip = (name) => { h.flipSwitch(name, !isSwitchOn(story(), name)); render(); };
+  root.querySelectorAll("[data-sw-flip]").forEach((b) => b.addEventListener("click", () => flip(b.dataset.swFlip)));
   // Run: click a chip to send it.
   root.querySelectorAll("[data-chip]").forEach((b) => b.addEventListener("click", () => {
     const piece = scriptPieces(ch()).find((p) => p.key === b.dataset.chip);
     if (!piece) return;
+    if (piece.chip.type === "switch") return flip(piece.chip.name);
+    const waits = piece.chip.type === "keyword" && findKeyword(story(), piece.chip.keyword);
+    if (waits?.onIf && !isSwitchOn(story(), waits.onIf)) return switchOffPopup(waits.onIf, waits.keyword, () => useChip(piece));
+    useChip(piece);
+  }));
+  const useChip = (piece) => {
     const fileKw = piece.chip.type === "keyword" && findKeyword(story(), piece.chip.keyword);
     if (isFileKeyword(fileKw)) return openFile(fileKw, () => { story().sent[piece.key] = true; save(); });
     if (story().sent[piece.key] && !confirm("You already sent this one. Send it again?")) return;
@@ -180,7 +207,7 @@ export function bindScript(root, ui, g, { render, say, loadEncounter = () => {} 
     story().sent[piece.key] = true;
     save();
     say(`Check sent to ${n} character${n === 1 ? "" : "s"}. The results show under Rolls.`);
-  }));
+  };
   // Ghost Eyes (2026-12-06): the GM's switch for hallucination #40 (default on).
   root.querySelector("[data-ghost-chapter]")?.addEventListener("change", (e) => { h.ghostChapterOn = e.target.checked; });
   root.querySelector("[data-story-unsend]")?.addEventListener("click", () => { story().sent = {}; save(); render(); });
@@ -208,7 +235,18 @@ export function bindScript(root, ui, g, { render, say, loadEncounter = () => {} 
     if (val('[data-kw="dc"]') != null) d.dc = Number(val('[data-kw="dc"]')) || 0;
     d.reward = { ...(d.reward || {}), kind: val('[data-kw="kind"]') || d.reward?.kind || "message", amount: Number(val('[data-kw="amount"]')) || 1, text: val('[data-kw="text"]') ?? d.reward?.text ?? "" };
     d.type ||= "chain";
+    // The switch lines: kept as typed (a ticked box with no name yet stays ticked).
+    const box = (k) => root.querySelector(`[data-kw-sw="${k}"]`);
+    if (box("onIf")) { d.onIfOn = box("onIf").checked; d.onIf = val('[data-kw="onIf"]') || ""; }
+    if (box("turns")) { d.turnsOn = box("turns").checked; d.turns = { name: val('[data-kw="turnsName"]') || "", to: val('[data-kw="turnsTo"]') || "on" }; }
     return d;
+  };
+  // What the switch lines say, for saving: "" / null when the box isn't ticked or has no name.
+  const swPicked = () => {
+    const ticked = (k) => root.querySelector(`[data-kw-sw="${k}"]`)?.checked;
+    const onIf = ticked("onIf") ? switchName(val('[data-kw="onIf"]')) : "";
+    const name = ticked("turns") ? switchName(val('[data-kw="turnsName"]')) : "";
+    return { onIf, turns: name ? { name, to: val('[data-kw="turnsTo"]') === "off" ? "off" : "on" } : null };
   };
   root.querySelectorAll("[data-kw-redraw]").forEach((el) => el.addEventListener("change", () => { st.kwDraft = draft(); render(); }));
   const openFile = (k, onDone = () => {}) => openFileKeyword(k, ui, { say, loadEncounter, onDone });
@@ -224,11 +262,12 @@ export function bindScript(root, ui, g, { render, say, loadEncounter = () => {} 
       const clash = findKeyword(s, name);
       if (clash && clash.id !== st.kwEdit) return say(`There's already a Keyword named "${clash.keyword}".`);
       const type = FILE_KEYWORD_TYPES.includes(val('[data-kw="type"]')) ? val('[data-kw="type"]') : "chain";
-      const entry = { id: st.kwEdit || `kw-${Date.now().toString(36)}`, keyword: name.slice(0, STORY_LIMITS.name), does: "file", type, file: String(val('[data-kw="file"]') || "").trim().slice(0, 180), note: String(val('[data-kw="note"]') || "").trim().slice(0, 200) };
+      const { onIf } = swPicked();
+      const entry = { id: st.kwEdit || `kw-${Date.now().toString(36)}`, keyword: name.slice(0, STORY_LIMITS.name), does: "file", type, file: String(val('[data-kw="file"]') || "").trim().slice(0, 180), note: String(val('[data-kw="note"]') || "").trim().slice(0, 200), ...(onIf ? { onIf } : {}) };
       const old = st.kwEdit && s.keywords.find((k) => k.id === st.kwEdit);
       if (old) {
         if (old.keyword !== entry.keyword) for (const c of s.chapters) c.text = c.text.split(keywordChip(old.keyword)).join(keywordChip(entry.keyword));
-        for (const f of ["attr", "skill", "dc", "reward"]) delete old[f];
+        for (const f of ["attr", "skill", "dc", "reward", "onIf", "turns"]) delete old[f];
         Object.assign(old, entry);
       } else s.keywords.push(entry);
       st.kwEdit = null;
@@ -243,12 +282,15 @@ export function bindScript(root, ui, g, { render, say, loadEncounter = () => {} 
     if (clash && clash.id !== st.kwEdit) return say(`There's already a Keyword named "${clash.keyword}".`);
     const entry = { id: st.kwEdit || `kw-${Date.now().toString(36)}`, keyword: name.slice(0, STORY_LIMITS.name), attr: val('[data-kw="attr"]'), skill: val('[data-kw="skill"]') || "", dc,
       reward: { kind: val('[data-kw="kind"]'), amount: Number(val('[data-kw="amount"]')) || 1, text: String(val('[data-kw="text"]') || "").slice(0, 400) } };
+    const sw = swPicked();
+    if (sw.onIf) entry.onIf = sw.onIf;
+    if (sw.turns) entry.turns = sw.turns;
     if (entry.reward.kind === "message" && !entry.reward.text.trim()) return say("Write the message they get on a success.");
     const old = st.kwEdit && s.keywords.find((k) => k.id === st.kwEdit);
     if (old) {
       // Renaming a Keyword renames the chips in the script that call it.
       if (old.keyword !== entry.keyword) for (const c of s.chapters) c.text = c.text.split(keywordChip(old.keyword)).join(keywordChip(entry.keyword));
-      for (const f of ["does", "type", "file", "note"]) delete old[f];
+      for (const f of ["does", "type", "file", "note", "onIf", "turns"]) delete old[f];
       Object.assign(old, entry);
     } else s.keywords.push(entry);
     st.kwEdit = null;

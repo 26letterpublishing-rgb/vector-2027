@@ -6682,3 +6682,16 @@ These are now rulings, even where an older entry above still shows a *:
 - Jason (on the "VAN SPOTTED is off. Use it anyway?" window): "in windows like this "cancel" should be highlighted in
   green". A popup that warns (going ahead may be a mistake) makes Cancel the green, focused button and the risky choice
   plain. Done for the File Keyword popups when they warn (a different file, or one used before) and the Switches preview.
+
+## 2026-12-14: Switches
+- Jason: "If a task/chain was not stopped by the players, load mech encounter, type of thing. Network tasks and script
+  checks would toggle them ... one extra checkbox for a network task, type in a toggle name. One checkbox for a Keyword".
+  After the preview (switches-preview.html): "Functionally its good" (asked for toggling on or off), then "Go ahead and
+  add it to the app locally".
+- Switches are on/off names only the GM sees (engine/switches.js, kept in the room's story). A Network step:
+  "When done, turn [on/off] NAME" (an approved Done, or "NPC completed this"). A check Keyword: "On success, turn
+  [on/off] NAME". Any Keyword: "Only if switch NAME" (dimmed chip while off; clicking asks "Use it anyway?", Cancel
+  green). `::Switch:NAME::` in the script is a toggle chip ("Insert switch" in Write). The Switches line under the
+  script flips any switch by hand. Typing a name suggests ones in use; capitals and extra spaces don't matter.
+- Flips from tasks and checks leave a read note in the inbox ("Switch X is on: Tess passed SPOT VAN")*.
+  Signal Hunter leaks never show switch chips*. Spaceship Architect's timers and file rules were left out.

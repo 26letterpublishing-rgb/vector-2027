@@ -7,6 +7,7 @@ import { clockText } from "./ui/netsection.js";
 import { sound } from "./ui/sound.js";
 import { downloadJSON } from "./ui/printsheet.js";
 import { exportChain, chainFileName } from "./engine/chainfile.js";
+import { switchLine, switchDatalist } from "./ui/switchui.js";
 
 const blankStep = () => ({ teaser: "", info: "", text: "", karma: "", answer: "", limit: "", liveIn: "", to: "same" });
 function form(g) {
@@ -24,7 +25,8 @@ function taskFields(s, prefix, { first }) {
       <label class="field">Time to finish (minutes, blank: none)<input type="number" min="1" data-nf="${prefix}limit" value="${v("limit")}"></label>
       ${first ? "" : `<label class="field">Goes live (minutes after the last step)<input type="number" min="0" data-nf="${prefix}liveIn" value="${v("liveIn")}"></label>`}
       <label class="field">On Done, ask for<select data-nf="${prefix}answer"><option value="">nothing</option><option value="number" ${s.answer === "number" ? "selected" : ""}>a number</option><option value="text" ${s.answer === "text" ? "selected" : ""}>a report</option></select></label>
-    </div>`;
+    </div>
+    ${switchLine({ label: "When done, turn", on: Boolean(s.swOn), name: s.swName, to: s.swTo || "on", check: `data-nf="${prefix}swOn"`, toAttr: `data-nf="${prefix}swTo"`, nameAttr: `data-nf="${prefix}swName" data-keep="${prefix}swName"` })}`;
 }
 
 export function netToolsHTML(ui, g, party) {
@@ -72,7 +74,7 @@ export function netToolsHTML(ui, g, party) {
     ${done.length ? `<optgroup label="The player who completed…">${done.map((d, i) => `<option value="${escapeHtml(d.pid)}" data-done="${i}">${escapeHtml(d.teaser)} (${escapeHtml(d.name)})</option>`).join("")}</optgroup>` : ""}`;
   const stepTo = (s, i) => `<label class="field">Send to<select data-nf="s${i}.to"><option value="same" ${s.to === "same" ? "selected" : ""}>The player who finished the last step</option><option value="any" ${s.to === "any" ? "selected" : ""}>Anyone (first to claim)</option><option value="random" ${s.to === "random" ? "selected" : ""}>A random player</option>${party.map(({ pid, c }) => `<option value="${pid}" ${s.to === pid ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}</select></label>`;
   const pcTarget = party.some(({ pid }) => pid === f.target);
-  const make = `<section class="tool-card gnw-form"><h2>Make a task</h2>
+  const make = `<section class="tool-card gnw-form"><h2>Make a task</h2>${switchDatalist(h.story, net)}
       ${taskFields(f, "", { first: true })}
       <div class="gnw-line">
         <label class="field">Send to<select data-nf="target">${targetOpts}</select></label>
@@ -116,7 +118,7 @@ export function bindNetTools(root, ui, g, { render, say }) {
   }));
   root.querySelector("[data-nf-step]")?.addEventListener("click", () => { f.steps.push(blankStep()); render(); });
   root.querySelectorAll("[data-nf-del]").forEach((b) => b.addEventListener("click", () => { f.steps.splice(Number(b.dataset.nfDel), 1); render(); }));
-  const spec = (s) => ({ teaser: s.teaser, ...(s.info?.trim() ? { info: s.info } : {}), text: s.text, karma: Number(s.karma) || 0, ...(s.answer ? { answer: s.answer } : {}), ...(Number(s.limit) > 0 ? { limit: Number(s.limit) } : {}), ...(Number(s.liveIn) > 0 ? { liveIn: Number(s.liveIn) } : {}), ...(s.to ? { to: s.to } : {}) });
+  const spec = (s) => ({ teaser: s.teaser, ...(s.info?.trim() ? { info: s.info } : {}), text: s.text, karma: Number(s.karma) || 0, ...(s.answer ? { answer: s.answer } : {}), ...(Number(s.limit) > 0 ? { limit: Number(s.limit) } : {}), ...(Number(s.liveIn) > 0 ? { liveIn: Number(s.liveIn) } : {}), ...(s.to ? { to: s.to } : {}), ...(s.swOn && String(s.swName || "").trim() ? { sw: { name: s.swName, to: s.swTo === "off" ? "off" : "on" } } : {}) });
   // Save to file (Jason, 2026-12-14): the task and its steps, for a file Keyword (engine/chainfile.js).
   root.querySelector("[data-nf-file]")?.addEventListener("click", async () => {
     const r = exportChain(f.name || f.teaser, [spec(f), ...f.steps.map(spec)]);

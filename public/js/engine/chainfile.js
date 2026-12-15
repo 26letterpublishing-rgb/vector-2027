@@ -4,6 +4,7 @@
 // (whoever finished the last step), "any" or "random". A step sent to a named player becomes "any" in the
 // file, because that player may not be in the game that loads it.
 import { gmTaskError } from "./networktasks.js";
+import { cleanSwitchAction } from "./switches.js";
 
 export const CHAIN_FILE_KIND = "vector-chain";
 export const CHAIN_FILE_VERSION = 1;
@@ -22,6 +23,8 @@ function cleanStep(s, first) {
   if (s?.answer === "number" || s?.answer === "text") out.answer = s.answer;
   const limit = num(s?.limit, 1, 100000);
   if (limit) out.limit = limit;
+  const sw = cleanSwitchAction(s?.sw);
+  if (sw) out.sw = sw;
   if (!first) {
     const liveIn = num(s?.liveIn, 1, 100000);
     if (liveIn) out.liveIn = liveIn;

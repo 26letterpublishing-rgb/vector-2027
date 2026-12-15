@@ -654,3 +654,25 @@ body.reduced .bs-all:not([open]) summary .bs-all-text { animation: none; }
 .kwf-actions { display: flex; gap: 10px; margin-top: 4px; }
 .kwf-actions .menu-btn:disabled { opacity: .45; cursor: default; }
 .form-grid[hidden], .field[hidden] { display: none; }
+
+/* Switches (2026-12-14; js/ui/switchui.js, engine/switches.js) */
+.sw-opt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13px; margin: 4px 0; }
+.sw-opt label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.sw-opt input[type=text] { width: 190px; max-width: 100%; text-transform: uppercase; }
+.sw-opt input[type=text]:disabled, .sw-opt select:disabled { opacity: .35; }
+.sw-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.sw-pill { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--border); background: #0d1611; color: var(--muted); border-radius: 999px; padding: 3px 10px 3px 4px; font: inherit; font-size: 11px; cursor: pointer; }
+.sw-pill.on { border-color: #c084fc; color: #e9d5ff; background: rgba(192, 132, 252, .12); }
+.sw-knob { position: relative; width: 28px; height: 16px; border-radius: 999px; background: #26352c; flex: none; transition: background .15s; }
+.sw-knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #9bb0a2; transition: left .15s, background .15s; }
+.sw-pill.on .sw-knob { background: #7c3aed; }
+.sw-pill.on .sw-knob::after { left: 14px; background: #fff; }
+.story-chip.switch { display: inline-flex; align-items: center; gap: 7px; vertical-align: middle; border-color: #c084fc; background: rgba(192, 132, 252, .08); padding: 1px 10px 1px 4px; }
+.story-chip.switch.on { background: rgba(192, 132, 252, .2); }
+.story-chip.switch.on .sw-knob { background: #7c3aed; }
+.story-chip.switch.on .sw-knob::after { left: 14px; background: #fff; }
+.story-chip.waiting { opacity: .4; border-style: dashed; }
+.sw-tag { color: #c084fc; }
+.sw-opt input[type=text], .sw-opt select, .story-insert input[type=text] { background: rgba(8, 18, 12, .9); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font: 16px var(--mono); }
+.sw-opt select { padding: 6px 8px; }
+.sw-opt input[type=text]:focus, .story-insert input[type=text]:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(74, 222, 128, .15); }

@@ -102,7 +102,8 @@ export function lineTokens(line) {
   for (const m of src.matchAll(/::([\s\S]*?)::/g)) {
     words(src.slice(last, m.index));
     const chip = parseChip(m[1]);
-    if (chip) out.push({ chip, raw: m[0] }); else words(m[0]);
+    if (chip?.type === "switch") { /* switches are the GM's alone: a leak never shows them */ }
+    else if (chip) out.push({ chip, raw: m[0] }); else words(m[0]);
     last = m.index + m[0].length;
   }
   words(src.slice(last));

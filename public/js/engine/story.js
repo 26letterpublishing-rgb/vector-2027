@@ -10,6 +10,9 @@
 //   or a file Keyword (Jason, 2026-12-14; Spaceship Architect's file prompts):
 //     { id, keyword, does: "file", type, file, note }   clicking it asks the GM to pick a file
 //     type: "chain" | "encounter" | "story" | "picture"; file: the name to pick (a reminder)
+//   Any Keyword: onIf: "SWITCH" (it waits for that switch; engine/switches.js). A check Keyword: turns: { name, to }
+//     (passing it turns that switch on or off).
+//   switches: { NAME: { on, at } }   the room's switches (only the GM sees them)
 //   loads: { <file fingerprint>: ISO time }   files a Keyword loaded or sent (to warn about repeats)
 //   quick: { all: [...], <playerId>: [...] }   Quick Check buttons
 //     each: { id, name, attr, skill, dc }
@@ -18,7 +21,9 @@
 // Chips in the text (written between double colons):
 //   ::PER + Awareness / 14::   a check (Attribute, optional Skill, optional Difficulty)
 //   ::Keyword:SPOT CROWN::      sends that keyword's check
+//   ::Switch:DOCK BURNED::      a toggle chip: clicking it flips that switch (engine/switches.js)
 import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./config.js";
+import { switchName, cleanSwitchAction, cleanSwitches } from "./switches.js";
 
 export const STORY_FORMAT = "vector-story";
 export const STORY_VERSION = 1;
@@ -69,13 +74,16 @@ function cleanKeyword(raw) {
   const keyword = text(raw?.keyword, STORY_LIMITS.name).trim().replace(/::/g, "");
   if (raw?.does === "file") {
     if (!keyword || !FILE_KEYWORD_TYPES.includes(raw.type)) return null;
-    return { id: typeof raw.id === "string" ? raw.id.slice(0, 40) : uid("kw"), keyword, does: "file", type: raw.type, file: text(raw.file, 180).trim(), note: text(raw.note, 200).trim() };
+    const onIf = switchName(raw.onIf);
+    return { id: typeof raw.id === "string" ? raw.id.slice(0, 40) : uid("kw"), keyword, does: "file", type: raw.type, file: text(raw.file, 180).trim(), note: text(raw.note, 200).trim(), ...(onIf ? { onIf } : {}) };
   }
   const check = cleanCheck(raw);
   if (!check || !keyword) return null;
   const r = raw.reward || {};
   const kind = REWARD_KINDS.includes(r.kind) ? r.kind : "message";
-  return { id: typeof raw.id === "string" ? raw.id.slice(0, 40) : uid("kw"), keyword, ...check, reward: { kind, amount: int(r.amount, 1, 999999, 1), text: text(r.text, 400) } };
+  const onIf = switchName(raw.onIf);
+  const turns = cleanSwitchAction(raw.turns);
+  return { id: typeof raw.id === "string" ? raw.id.slice(0, 40) : uid("kw"), keyword, ...check, reward: { kind, amount: int(r.amount, 1, 999999, 1), text: text(r.text, 400) }, ...(onIf ? { onIf } : {}), ...(turns ? { turns } : {}) };
 }
 function cleanQuick(raw) {
   const check = cleanCheck(raw);
@@ -102,7 +110,7 @@ export function cleanStory(raw) {
   const active = chapters.some((c) => c.id === raw.active) ? raw.active : chapters[0].id;
   const loads = {};
   for (const [k, v] of Object.entries(raw.loads && typeof raw.loads === "object" ? raw.loads : {}).slice(-LOADS_KEPT)) if (k.length <= 300 && typeof v === "string") loads[k] = v.slice(0, 40);
-  return { chapters, active, keywords, quick, sent, loads };
+  return { chapters, active, keywords, quick, sent, loads, switches: cleanSwitches(raw.switches) };
 }
 
 // ---- chips ----
@@ -112,6 +120,8 @@ export function parseChip(body) {
   const s = String(body || "").trim();
   const kw = s.match(/^keyword\s*:\s*(.+)$/i);
   if (kw) return { type: "keyword", keyword: kw[1].trim() };
+  const sw = s.match(/^switch\s*:\s*(.+)$/i);
+  if (sw) return switchName(sw[1]) ? { type: "switch", name: switchName(sw[1]) } : null;
   const m = s.match(/^([A-Za-z]+)\s*(?:\+\s*([A-Za-z -]+?))?\s*(?:\/\s*(\d+))?$/);
   if (!m) return null;
   const attr = attrOf(m[1]);
@@ -131,6 +141,7 @@ export function defaultDifficulty(milestones) {
 }
 export const checkChip = ({ attr, skill, dc }) => `::${attr}${skill ? ` + ${skill}` : ""}${dc ? ` / ${dc}` : ""}::`;
 export const keywordChip = (keyword) => `::Keyword:${keyword}::`;
+export const switchChip = (name) => `::Switch:${switchName(name)}::`;
 
 // The chapter's text split into pieces: { text } and { chip, raw, key, index }.
 // key: what marks a chip as sent (chapter id + its place among the chips).
