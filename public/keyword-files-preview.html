@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b100e" />
+  <title>VECTOR · Keywords that load files (preview)</title>
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/menu.css" />
+  <style>
+    body { padding: 0 0 40px; }
+    .kp-head { padding: 14px 14px 4px; text-align: center; }
+    .kp-head h1 { margin: 0; font-size: 18px; letter-spacing: .4em; color: var(--green-3); text-shadow: 0 0 12px rgba(74, 222, 128, .45); }
+    .kp-head p { margin: 6px auto 0; max-width: 760px; color: var(--muted); font-size: 13px; }
+    .kp-only { max-width: 900px; margin: 10px auto 0; padding: 8px 12px; border: 1px dashed #f5a742; border-radius: 10px; color: #ffd9a8; font-size: 12px; }
+    .kp-only .roster-actions { margin-top: 6px; }
+    .kp-wrap { max-width: 900px; margin: 10px auto 0; padding: 0 10px; display: flex; flex-direction: column; gap: 12px; }
+    .kp-wrap .gm-panel { border-top: 1px solid var(--border); border-radius: 14px; }
+    .story-chip.file { border-color: #c084fc; background: rgba(192, 132, 252, .14); }
+    .story-chip.file:hover { background: rgba(192, 132, 252, .3); }
+    .kp-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+    .seg button { border: 0; background: none; color: var(--muted); padding: 6px 14px; font: inherit; font-size: 12px; cursor: pointer; }
+    .seg button.on { background: rgba(74, 222, 128, .18); color: var(--green-3); }
+    textarea, input[type=text], input[type=number], select { font: inherit; font-size: 13px; color: var(--text); background: #08110c; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; max-width: 100%; }
+    textarea { width: 100%; }
+    .kp-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); flex: 1 1 180px; min-width: 0; }
+    .kp-line { display: flex; flex-wrap: wrap; gap: 10px; }
+    .kp-edit { display: flex; flex-direction: column; gap: 10px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: #0a140e; }
+    .kp-edit h3 { margin: 0; font-size: 13px; color: var(--green-3); }
+    .kp-new { align-self: flex-start; font-size: 10px; letter-spacing: .12em; color: #c084fc; border: 1px solid #c084fc; border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: middle; }
+    .check-row { align-items: center; }
+    .kp-step { padding: 8px 10px; border-left: 2px solid var(--green); background: #0b1610; border-radius: 0 8px 8px 0; font-size: 12px; }
+    .kp-step + .kp-step { margin-top: 6px; }
+    .kp-step b { color: var(--green-3); }
+    .kp-step small { display: block; color: var(--muted); }
+    .menu-btn { border: 1px solid var(--border); background: #0d1611; color: var(--text); border-radius: 10px; padding: 9px 14px; font: inherit; font-size: 13px; cursor: pointer; }
+    .menu-btn.primary { border-color: var(--green); background: rgba(16, 52, 30, .85); color: var(--green-3); }
+    .menu-btn:disabled { opacity: .45; cursor: default; }
+    /* the popup */
+    .kp-layer { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(2, 6, 4, .78); backdrop-filter: blur(5px); }
+    .kp-pop { width: min(520px, 100%); max-height: calc(100dvh - 28px); overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid #c084fc; border-radius: 14px; background: #08110c; box-shadow: 0 0 28px rgba(192, 132, 252, .25); }
+    .kp-pop h2 { margin: 0; font-size: 15px; color: #e9d5ff; }
+    .kp-kicker { font-size: 10.5px; letter-spacing: .18em; text-transform: uppercase; color: #c084fc; }
+    .kp-pop p { margin: 0; }
+    .kp-file { padding: 8px 10px; border-radius: 8px; background: #0b1610; font-size: 12px; word-break: break-word; }
+    .kp-file b { color: var(--green-3); }
+    .kp-warn { padding: 8px 10px; border-radius: 8px; border: 1px solid #f5a742; color: #ffd9a8; font-size: 12px; }
+    .kp-err { padding: 8px 10px; border-radius: 8px; border: 1px solid #ff3fa4; color: #ffc2e3; font-size: 12px; }
+    .kp-pop .roster-actions { justify-content: flex-end; margin-top: 4px; }
+    .kp-note { font-style: italic; color: var(--text); }
+    .kp-toast { position: fixed; left: 50%; bottom: 18px; translate: -50% 0; z-index: 60; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--green); background: #0b1d12; color: var(--green-3); font-size: 13px; }
+    .kp-pic { display: block; max-width: 100%; max-height: 260px; margin: 0 auto; border: 1px solid var(--border); border-radius: 8px; }
+    .kp-pop > .kp-field, .kp-edit > .kp-field { flex: none; }
+    .kp-keep { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; }
+    .kp-saved { font-size: 12px; color: var(--green-3); }
+  </style>
+</head>
+<body>
+  <header class="kp-head">
+    <h1>KEYWORD FILES</h1>
+    <p>Preview: a Keyword in the GM's script can load a saved file (a Network chain, an encounter, or story chapters) or send a picture or PDF, instead of sending a check. Nothing here touches a real game.</p>
+  </header>
+  <div class="kp-only">
+    <b>Preview only.</b> On a phone, use the sample buttons in the popup. On a computer you can also download the samples and pick them for real.
+    <div class="roster-actions">
+      <button type="button" class="mini-btn" data-dl="chain">Download sample chain</button>
+      <button type="button" class="mini-btn" data-dl="encounter">Download sample encounter</button>
+      <button type="button" class="mini-btn" data-dl="story">Download sample story</button>
+    </div>
+  </div>
+  <main class="kp-wrap" id="app"></main>
+
+<script>
+// ---------------------------------------------------------------- data ----
+const PARTY = [{ pid: "p1", name: "Tess" }, { pid: "p2", name: "Rook" }, { pid: "p3", name: "Juno" }];
+const TYPES = {
+  chain: { label: "Network chain", ext: " (Vector chain).json", kind: "vector-chain" },
+  encounter: { label: "Encounter", ext: " (Vector encounter).json", kind: "vector-encounter" },
+  story: { label: "Story chapters", ext: ".vector-story.json", kind: "vector-story" },
+  picture: { label: "Picture or PDF", ext: ".png", picture: true },
+};
+const PIC_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf"];
+// A sample picture for the preview (a phone has no files to pick).
+function samplePicture() {
+  const c = Object.assign(document.createElement("canvas"), { width: 480, height: 320 }), x = c.getContext("2d");
+  x.fillStyle = "#0b1a10"; x.fillRect(0, 0, 480, 320); x.strokeStyle = "#4ade80"; x.lineWidth = 3;
+  x.strokeRect(40, 60, 400, 200); x.strokeRect(70, 90, 120, 80); x.strokeRect(290, 150, 120, 80);
+  x.fillStyle = "#c084fc"; x.beginPath(); x.arc(350, 190, 9, 0, 7); x.fill();
+  x.fillStyle = "#b6f5cf"; x.font = "bold 22px monospace"; x.fillText("WAREHOUSE 9: FLOOR PLAN", 70, 40);
+  x.font = "14px monospace"; x.fillText("OFFICE", 100, 135); x.fillText("SAFE ROOM", 300, 140);
+  return c.toDataURL("image/png");
+}
+const an = (w) => (/^[aeiou]/i.test(w) ? "an " : "a ") + w;
+const kindOf = (f) => f?.kind || f?.format;
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const SAMPLES = {
+  chain: { kind: "vector-chain", version: 1, name: "Courier Job", saved: "2026-12-14T20:00:00Z", steps: [
+    { teaser: "Pick up an order. Deliver it.", text: "Collect the package waiting under the counter at (public). Don't open it.", karma: 40, limit: 30, to: "first" },
+    { teaser: "Wait on a corner.", text: "Stand at (street) for ten minutes. Note the colour of the third van that passes.", karma: 25, answer: "text", liveIn: 5, to: "same" },
+    { teaser: "Hold the door.", text: "Hold the door at (private) for whoever arrives at 9.", karma: 60, to: "any" },
+  ] },
+  encounter: { kind: "vector-encounter", version: 1, name: "Loading Dock Ambush", saved: "2026-12-14T20:00:00Z", arena: { cols: 10, rows: 6 }, floor: "concrete", mode: "teams", heights: { "3,2": 2 }, walls: [], objects: [{ type: "crate", hex: { col: 4, row: 2 } }, { type: "barrel", hex: { col: 6, row: 4 } }], mechs: [],
+    npcs: [{ character: { name: "Dock Boss" }, hex: { col: 8, row: 2 } }, { character: { name: "Loader" }, hex: { col: 9, row: 1 } }, { character: { name: "Loader" }, hex: { col: 9, row: 4 } }] },
+  story: { format: "vector-story", version: 1, savedAt: "2026-12-14T20:00:00Z", chapters: [{ id: "a", name: "The Dock", text: "The trucks are already here..." }, { id: "b", name: "Aftermath", text: "Sirens, far off." }], keywords: [] },
+};
+const sampleName = (t) => (t === "story" ? "vector-story-the-dock-2026-12-14" : SAMPLES[t].name) + TYPES[t].ext;
+
+const story = {
+  chapters: [{ id: "c1", name: "Chapter 1", text: `The party wakes to a text from an unknown number: "You looked at the right thing."
+
+Anyone who studies the van outside rolls ::PER + Awareness / 14::. On a success, ::Keyword:STRANGE VAN::
+
+When they go downstairs, the Network notices. ::Keyword:COURIER JOB::
+
+If they get into the office, the computer has the building plans. ::Keyword:FLOOR PLAN::
+
+If they follow the van to the docks, it's a trap. ::Keyword:DOCK AMBUSH::
+
+Afterwards: ::Keyword:ACT TWO::` }, { id: "c2", name: "Chapter 2", text: "" }],
+  active: "c1",
+  keywords: [
+    { id: "k1", keyword: "STRANGE VAN", does: "check", attr: "PER", skill: "Awareness", dc: 14, reward: { kind: "message", text: "The plates are fake. Someone scraped the Cart Mart logo off the side." } },
+    { id: "k2", keyword: "COURIER JOB", does: "file", type: "chain", file: "Courier Job (Vector chain).json", note: "Only if they didn't call the police." },
+    { id: "k3", keyword: "DOCK AMBUSH", does: "file", type: "encounter", file: "Loading Dock Ambush (Vector encounter).json", note: "" },
+    { id: "k5", keyword: "FLOOR PLAN", does: "file", type: "picture", file: "warehouse-floor-plan.png", note: "Only once they've hacked the office computer." },
+    { id: "k4", keyword: "ACT TWO", does: "file", type: "story", file: "vector-story-the-dock-2026-12-14.vector-story.json", note: "Adds the next chapters." },
+  ],
+  loaded: {}, // file fingerprint -> when it was loaded (the real thing keeps this in the campaign)
+};
+const ui = { mode: "run", edit: null, net: { name: "Courier Job", steps: SAMPLES.chain.steps.map((s) => ({ ...s })) } };
+
+// ------------------------------------------------------------ drawing ----
+const findKw = (name) => story.keywords.find((k) => k.keyword.toLowerCase() === name.trim().toLowerCase());
+const checkText = (k) => `${k.attr}${k.skill ? ` + ${esc(k.skill)}` : ""}${k.dc ? ` vs ${k.dc}` : " (open)"}`;
+const chapter = () => story.chapters.find((c) => c.id === story.active);
+
+function runHTML() {
+  const ch = chapter();
+  if (!ch.text.trim()) return `<p class="fine">This chapter is empty. Switch to <b>Write</b> to add your notes and checks.</p>`;
+  return `<div class="story-run">${ch.text.split(/(::[^:]+(?::[^:]+)?::)/).map((part) => {
+    const m = part.match(/^::(.+)::$/);
+    if (!m) return esc(part);
+    const kw = m[1].match(/^Keyword\s*:\s*(.+)$/i);
+    if (!kw) return `<button type="button" class="story-chip" data-check="${esc(m[1])}">${esc(m[1])}</button>`;
+    const k = findKw(kw[1]);
+    if (!k) return `<button type="button" class="story-chip keyword missing">🔑 ${esc(kw[1])}</button>`;
+    return k.does === "file"
+      ? `<button type="button" class="story-chip file" data-kw="${k.id}" title="Loads ${an(TYPES[k.type].label)} file">📂 ${esc(k.keyword)}</button>`
+      : `<button type="button" class="story-chip keyword" data-kw="${k.id}" title="${checkText(k)}">🔑 ${esc(k.keyword)}</button>`;
+  }).join("")}</div>`;
+}
+
+function writeHTML() {
+  return `<textarea rows="11" data-text>${esc(chapter().text)}</textarea>
+    <div class="story-insert"><select data-ins-kw>${story.keywords.map((k) => `<option value="${esc(k.keyword)}">${k.does === "file" ? "📂" : "🔑"} ${esc(k.keyword)}</option>`).join("")}</select><button type="button" class="mini-btn go" data-insert>Insert Keyword</button></div>
+    <small class="fine">Keywords look like <code>::Keyword:VAULT::</code>. Switch to <b>Run</b> to click them during play.</small>`;
+}
+
+function kwRow(k) {
+  const what = k.does === "file"
+    ? `${k.type === "picture" ? "Sends" : "Loads"}: ${TYPES[k.type].label} · ${esc(k.file)}${k.note ? ` · "${esc(k.note)}"` : ""}`
+    : `${checkText(k)} · Success: private message "${esc(k.reward.text.slice(0, 50))}"`;
+  return `<div class="check-row"><span><b>${k.does === "file" ? "📂" : "🔑"} ${esc(k.keyword)}</b><small>${what}</small></span>
+    <span class="roster-actions"><button type="button" class="mini-btn go" data-kw="${k.id}">${k.does === "file" && k.type !== "picture" ? "Load" : "Send"}</button><button type="button" class="mini-btn" data-kw-edit="${k.id}">Edit</button></span></div>`;
+}
+
+function editorHTML() {
+  const k = ui.edit;
+  const file = k.does === "file";
+  return `<div class="kp-edit"><h3>${k.id ? "Edit" : "New"} Keyword</h3>
+    <div class="kp-line">
+      <label class="kp-field">Keyword<input type="text" maxlength="40" data-e="keyword" value="${esc(k.keyword)}"></label>
+      <label class="kp-field">Clicking it<span class="kp-new">NEW</span><select data-e="does"><option value="check" ${file ? "" : "selected"}>Sends a check (reward on success)</option><option value="file" ${file ? "selected" : ""}>Loads or sends a file</option></select></label>
+    </div>
+    ${file ? `<div class="kp-line">
+      <label class="kp-field">File type<select data-e="type">${Object.entries(TYPES).map(([id, t]) => `<option value="${id}" ${k.type === id ? "selected" : ""}>${t.label}</option>`).join("")}</select></label>
+      <label class="kp-field">File name (a reminder of which file to pick)<input type="text" maxlength="180" data-e="file" value="${esc(k.file)}" placeholder="e.g. ${k.type === "picture" ? "floor-plan.png" : esc(sampleName(k.type))}"></label>
+    </div>
+    <label class="kp-field">Note to yourself, shown in the popup (optional)<input type="text" maxlength="200" data-e="note" value="${esc(k.note)}"></label>`
+    : `<div class="kp-line">
+      <label class="kp-field">Attribute<select data-e="attr">${["STR", "DEX", "CON", "INT", "PER", "CHA"].map((a) => `<option ${k.attr === a ? "selected" : ""}>${a}</option>`).join("")}</select></label>
+      <label class="kp-field">Skill<input type="text" data-e="skill" value="${esc(k.skill)}"></label>
+      <label class="kp-field">Difficulty<input type="number" data-e="dc" value="${esc(k.dc)}"></label>
+    </div>
+    <label class="kp-field">On success: private message<input type="text" data-e="msg" value="${esc(k.reward?.text)}"></label>
+    <small class="fine">(The real editor keeps all six rewards: Message, XP, Karma, Reverence, Item, Award.)</small>`}
+    <div class="roster-actions"><button type="button" class="menu-btn primary" data-e-save>Save Keyword</button><button type="button" class="menu-btn" data-e-cancel>Cancel</button></div></div>`;
+}
+
+function netHTML() {
+  const steps = ui.net.steps.map((s, i) => `<div class="kp-step"><b>Step ${i + 1}:</b> ${esc(s.teaser)} <small>${s.karma} Karma${s.limit ? ` · ${s.limit} min to finish` : ""}</small></div>`).join("");
+  return `<section class="tool-card"><h2>Network tab: Make a task <span class="count">shortened</span></h2>
+    <p class="fine">The task form stays as it is (teaser, the task, Karma, time, + Add a next step). This is a chain already filled in:</p>
+    ${steps}
+    <label class="kp-field">Chain name (for the file)<span class="kp-new">NEW</span><input type="text" maxlength="60" data-net-name value="${esc(ui.net.name)}"></label>
+    <div class="roster-actions"><button type="button" class="mini-btn" data-net-save>💾 Save chain to file</button><button type="button" class="menu-btn primary" disabled title="Not in this preview">Send task</button></div>
+    <small class="fine">Saving doesn't send anything. A saved chain's steps can go to "anyone", "a random player" or "the player who finished the last step". When it's loaded, you pick who gets step 1.</small>
+  </section>`;
+}
+
+function render() {
+  document.getElementById("app").innerHTML = `<div class="gm-panel">
+    <section class="tool-card"><h2>Script tab: Story Console <span class="count">${story.chapters.length} chapters</span></h2>
+      <div class="kp-tools">${story.chapters.map((c) => `<button type="button" class="mini-btn ${c.id === story.active ? "go" : ""}" data-ch="${c.id}">${esc(c.name)}</button>`).join("")}
+        <div class="seg"><button type="button" class="${ui.mode === "write" ? "on" : ""}" data-mode="write">Write</button><button type="button" class="${ui.mode === "run" ? "on" : ""}" data-mode="run">Run</button></div></div>
+      ${ui.mode === "write" ? writeHTML() : runHTML()}
+    </section>
+    <section class="tool-card"><h2>Keywords <span class="count">${story.keywords.length}</span></h2>
+      ${story.keywords.map(kwRow).join("")}
+      ${ui.edit ? editorHTML() : `<div class="roster-actions"><button type="button" class="mini-btn go" data-kw-new>+ New Keyword</button></div>`}
+    </section>
+    ${netHTML()}
+  </div>`;
+  bind();
+}
+
+function bind() {
+  const $$ = (s) => document.querySelectorAll(s);
+  $$("[data-mode]").forEach((b) => (b.onclick = () => { ui.mode = b.dataset.mode; render(); }));
+  $$("[data-ch]").forEach((b) => (b.onclick = () => { story.active = b.dataset.ch; render(); }));
+  document.querySelector("[data-text]")?.addEventListener("input", (e) => { chapter().text = e.target.value; });
+  document.querySelector("[data-insert]")?.addEventListener("click", () => {
+    const ta = document.querySelector("[data-text]"), chip = `::Keyword:${document.querySelector("[data-ins-kw]").value}::`;
+    const at = ta.selectionStart ?? ta.value.length;
+    chapter().text = ta.value.slice(0, at) + chip + ta.value.slice(ta.selectionEnd ?? at);
+    render();
+  });
+  $$("[data-check]").forEach((b) => (b.onclick = () => toast(`(The check ${b.dataset.check} would go out as it does now.)`)));
+  $$("[data-kw]").forEach((b) => (b.onclick = () => {
+    const k = story.keywords.find((x) => x.id === b.dataset.kw);
+    if (k.does === "file") openLoad(k); else toast(`(${k.keyword}: the check goes out as it does now.)`);
+  }));
+  $$("[data-kw-edit]").forEach((b) => (b.onclick = () => { ui.edit = JSON.parse(JSON.stringify(story.keywords.find((x) => x.id === b.dataset.kwEdit))); render(); }));
+  document.querySelector("[data-kw-new]")?.addEventListener("click", () => { ui.edit = { keyword: "", does: "file", type: "chain", file: "", note: "", attr: "PER", skill: "", dc: 12, reward: { kind: "message", text: "" } }; render(); });
+  $$("[data-e]").forEach((el) => el.addEventListener(el.tagName === "SELECT" ? "change" : "input", () => {
+    const k = ui.edit, f = el.dataset.e;
+    if (f === "msg") k.reward = { kind: "message", text: el.value }; else k[f] = el.value;
+    if (f === "type" && !k.file) k.file = "";
+    if (el.tagName === "SELECT") { k.type ||= "chain"; render(); }
+  }));
+  document.querySelector("[data-e-cancel]")?.addEventListener("click", () => { ui.edit = null; render(); });
+  document.querySelector("[data-e-save]")?.addEventListener("click", () => {
+    const k = ui.edit;
+    k.keyword = k.keyword.trim().toUpperCase().replace(/::/g, "");
+    if (!k.keyword) return toast("Give the Keyword a name.");
+    if (k.does === "file" && k.type !== "picture" && k.file.trim() && !/\.json$/i.test(k.file.trim())) k.file = k.file.trim() + TYPES[k.type].ext;
+    if (k.id) story.keywords[story.keywords.findIndex((x) => x.id === k.id)] = k; else story.keywords.push({ ...k, id: "k" + Date.now() });
+    ui.edit = null;
+    render();
+  });
+  document.querySelector("[data-net-name]")?.addEventListener("input", (e) => { ui.net.name = e.target.value; });
+  document.querySelector("[data-net-save]")?.addEventListener("click", () => {
+    const name = ui.net.name.trim() || "Network chain";
+    download({ ...SAMPLES.chain, name, saved: new Date().toISOString(), steps: ui.net.steps }, name.replace(/[^\w -]+/g, "").trim() + TYPES.chain.ext);
+    toast(`Saved "${name}" to a file.`);
+  });
+}
+
+// ------------------------------------------------------------- popups ----
+let layer = null;
+function popup(html, onBind) {
+  closePop();
+  layer = document.createElement("div");
+  layer.className = "kp-layer";
+  layer.innerHTML = `<div class="kp-pop" role="dialog" aria-modal="true">${html}</div>`;
+  layer.addEventListener("click", (e) => { if (e.target === layer) closePop(); });
+  document.body.append(layer);
+  onBind(layer);
+  layer.querySelector("button")?.focus();
+}
+function closePop() { layer?.remove(); layer = null; }
+addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(); });
+
+// Step 1: the Keyword was clicked.
+function openLoad(k, problem = "") {
+  const t = TYPES[k.type];
+  popup(`<div class="kp-kicker">📂 Keyword · ${esc(k.keyword)}</div>
+    <h2>${t.picture ? "Send a picture or PDF" : `Load ${an(t.label)}`}</h2>
+    ${k.note ? `<p class="kp-note">${esc(k.note)}</p>` : ""}
+    <div class="kp-file">File: <b>${esc(k.file || `any ${t.label} file`)}</b></div>
+    ${problem ? `<div class="kp-err">${problem}</div>` : ""}
+    <div class="roster-actions"><button type="button" class="menu-btn" data-x>Cancel</button><button type="button" class="menu-btn primary" data-pick>Choose file…</button></div>
+    <div class="kp-only" style="margin:0">Preview only: <span class="roster-actions" style="display:inline-flex"><button type="button" class="mini-btn" data-sample="${k.type}">Use the sample file</button><button type="button" class="mini-btn" data-sample="${k.type === "chain" ? "encounter" : k.type === "picture" ? "text" : "chain"}">Use a wrong file</button></span></div>`, (l) => {
+    l.querySelector("[data-x]").onclick = closePop;
+    l.querySelector("[data-pick]").onclick = () => (t.picture ? pickPicture() : pickFile()).then((r) => r && (t.picture ? gotPicture(k, r) : gotFile(k, r.name, r.text)));
+    l.querySelectorAll("[data-sample]").forEach((b) => (b.onclick = () => (t.picture
+      ? (b.dataset.sample === "picture" ? gotPicture(k, { name: "warehouse-floor-plan.png", type: "image/png", url: samplePicture(), size: 40000 }) : gotPicture(k, { name: "notes.txt", type: "text/plain", size: 200 }))
+      : gotFile(k, sampleName(b.dataset.sample), JSON.stringify(SAMPLES[b.dataset.sample])))));
+  });
+}
+
+function pickFile() {
+  return new Promise((resolve) => {
+    const el = Object.assign(document.createElement("input"), { type: "file", accept: ".json,application/json" });
+    el.onchange = async () => { const f = el.files[0]; if (!f) return resolve(null); if (f.size > 2 * 1024 * 1024) { toast("That file is too big."); return resolve(null); } resolve({ name: f.name, text: await f.text() }); };
+    el.oncancel = () => resolve(null);
+    el.click();
+  });
+}
+
+function pickPicture() {
+  return new Promise((resolve) => {
+    const el = Object.assign(document.createElement("input"), { type: "file", accept: PIC_TYPES.join(",") });
+    el.onchange = () => { const f = el.files[0]; resolve(f ? { name: f.name, type: f.type, size: f.size, url: URL.createObjectURL(f) } : null); };
+    el.oncancel = () => resolve(null);
+    el.click();
+  });
+}
+
+// A picture or PDF: the same as the Inbox's "Attach a picture or PDF", sent from the script.
+function gotPicture(k, p) {
+  if (!PIC_TYPES.includes(p.type)) return openLoad(k, "That isn't a picture or a PDF. Pick a PNG, JPEG, WebP, GIF or PDF.");
+  if (p.size > 10 * 1024 * 1024) return openLoad(k, "That file is over 10 MB.");
+  const before = story.loaded["pic:" + p.name];
+  const warns = [
+    k.file && p.name.toLowerCase() !== k.file.toLowerCase() ? `The script expected <b>${esc(k.file)}</b>. You picked <b>${esc(p.name)}</b>.` : "",
+    before ? `You sent this file before (${before}).` : "",
+  ].filter(Boolean).map((w) => `<div class="kp-warn">${w}</div>`).join("");
+  const pdf = p.type === "application/pdf";
+  popup(`<div class="kp-kicker">📂 Keyword · ${esc(k.keyword)}</div><h2>Send this ${pdf ? "PDF" : "picture"}?</h2>${warns}
+    ${pdf ? `<div class="kp-file">📄 <b>${esc(p.name)}</b></div>` : `<img class="kp-pic" src="${p.url}" alt="${esc(p.name)}">`}
+    <label class="kp-field">Send to<select data-to><option value="all">All PCs</option>${PARTY.map((x) => `<option value="${x.pid}">${esc(x.name)}</option>`).join("")}</select></label>
+    <label class="kp-field">Message with it (optional)<input type="text" maxlength="400" data-msg placeholder="e.g. The office printer spits this out."></label>
+    <div class="kp-keep"><label><input type="radio" name="kp-keep" value="auto" checked> Auto-delete at End Session</label><label><input type="radio" name="kp-keep" value="pin"> 📌 Pin</label></div>
+    ${pdf ? "" : `<p class="fine">It opens on their phones as a shared whiteboard everyone can draw on, the same as pictures sent from your Inbox.</p>`}
+    <div class="roster-actions"><button type="button" class="menu-btn" data-x>Cancel</button><button type="button" class="menu-btn primary" data-go>Send</button></div>`, (l) => {
+    l.querySelector("[data-x]").onclick = closePop;
+    l.querySelector("[data-go]").onclick = () => {
+      const to = l.querySelector("[data-to]"), who = to.value === "all" ? "everyone" : to.options[to.selectedIndex].text;
+      story.loaded["pic:" + p.name] = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      closePop();
+      toast(`Sent ${p.name} to ${who}.`);
+    };
+  });
+}
+
+// Step 2: a file was picked. Check it, then show what it holds.
+function gotFile(k, name, text) {
+  let file = null;
+  try { file = JSON.parse(text); } catch { /* below */ }
+  const t = TYPES[k.type];
+  const found = Object.entries(TYPES).find(([, x]) => x.kind === kindOf(file));
+  if (!found) return openLoad(k, "That file isn't a Vector save file. Pick another one.");
+  if (found[0] !== k.type) return openLoad(k, `That's ${an(found[1].label)} file. This Keyword loads ${an(t.label)}.`);
+  const fp = k.type + ":" + text.length + ":" + text.slice(0, 200);
+  const before = story.loaded[fp];
+  const warns = [
+    k.file && name.toLowerCase() !== k.file.toLowerCase() ? `The script expected <b>${esc(k.file)}</b>. You picked <b>${esc(name)}</b>.` : "",
+    before ? `You loaded this file before (${before}). Loading it again ${k.type === "chain" ? "starts a second copy of the chain" : k.type === "story" ? "adds its chapters again" : "replaces the encounter you set up"}.` : "",
+  ].filter(Boolean).map((w) => `<div class="kp-warn">${w}</div>`).join("");
+  const head = `<div class="kp-kicker">📂 Keyword · ${esc(k.keyword)}</div>`;
+  const done = (msg) => { story.loaded[fp] = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); closePop(); toast(msg); };
+
+  if (k.type === "chain") {
+    const toText = { same: "the player who finished the last step", any: "anyone (first to claim)", random: "a random player" };
+    popup(`${head}<h2>Start "${esc(file.name)}"?</h2>${warns}
+      ${file.steps.map((s, i) => `<div class="kp-step"><b>Step ${i + 1}:</b> ${esc(s.teaser)}<small>${s.karma} Karma${s.limit ? ` · ${s.limit} min to finish` : ""}${i ? ` · goes to ${toText[s.to] || toText.same}${s.liveIn ? `, ${s.liveIn} min after the last step` : ""}` : ""}</small></div>`).join("")}
+      <div class="kp-line">
+        <label class="kp-field">Step 1 goes to<select data-to><option value="any">Anyone (first to claim)</option><option value="random">A random player</option>${PARTY.map((p) => `<option value="${p.pid}">${esc(p.name)}</option>`).join("")}</select></label>
+        <label class="kp-field">When<select data-when><option value="now">Right away</option><option value="random">At a random time within…</option><option value="in">In…</option></select></label>
+      </div>
+      <p class="fine">Players never see that it's a chain. You can still end it from your inbox if a step is missed.</p>
+      <div class="roster-actions"><button type="button" class="menu-btn" data-x>Cancel</button><button type="button" class="menu-btn primary" data-go>Start chain</button></div>`, (l) => {
+      l.querySelector("[data-x]").onclick = closePop;
+      l.querySelector("[data-go]").onclick = () => {
+        const to = l.querySelector("[data-to]"), who = to.options[to.selectedIndex].text;
+        done(`Chain started: step 1 goes to ${who.toLowerCase().startsWith("anyone") ? "anyone" : who}.`);
+      };
+    });
+  } else if (k.type === "encounter") {
+    popup(`${head}<h2>Set up "${esc(file.name)}"?</h2>${warns}
+      <div class="kp-file">${file.npcs.length} NPCs (${esc([...new Set(file.npcs.map((n) => n.character.name))].join(", "))}) · ${file.arena.cols} × ${file.arena.rows} · ${file.objects.length} objects</div>
+      <p class="fine">This opens the Encounter tab with the file loaded, the same as "Load encounter file" there. You pick which PCs fight, then start it.</p>
+      <div class="roster-actions"><button type="button" class="menu-btn" data-x>Cancel</button><button type="button" class="menu-btn primary" data-go>Open in Encounter tab</button></div>`, (l) => {
+      l.querySelector("[data-x]").onclick = closePop;
+      l.querySelector("[data-go]").onclick = () => done(`(The Encounter tab would open with ${file.name} loaded.)`);
+    });
+  } else {
+    popup(`${head}<h2>Add these chapters?</h2>${warns}
+      ${file.chapters.map((c) => `<div class="kp-step"><b>${esc(c.name)}</b></div>`).join("")}
+      <p class="fine">They're added after your chapters, the same as "Load story from file". The first one opens.</p>
+      <div class="roster-actions"><button type="button" class="menu-btn" data-x>Cancel</button><button type="button" class="menu-btn primary" data-go>Add chapters</button></div>`, (l) => {
+      l.querySelector("[data-x]").onclick = closePop;
+      l.querySelector("[data-go]").onclick = () => {
+        const first = story.chapters.length;
+        file.chapters.forEach((c, i) => story.chapters.push({ id: "n" + Date.now() + i, name: c.name, text: c.text }));
+        story.active = story.chapters[first].id;
+        render();
+        done(`Added ${file.chapters.length} chapters.`);
+      };
+    });
+  }
+}
+
+// ------------------------------------------------------------- helpers ----
+function toast(msg) {
+  document.querySelector(".kp-toast")?.remove();
+  const t = Object.assign(document.createElement("div"), { className: "kp-toast", role: "status", textContent: msg });
+  document.body.append(t);
+  setTimeout(() => t.remove(), 3200);
+}
+function download(obj, name) {
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" })), download: name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+document.querySelectorAll("[data-dl]").forEach((b) => (b.onclick = () => download(SAMPLES[b.dataset.dl], sampleName(b.dataset.dl))));
+render();
+</script>
+</body>
+</html>

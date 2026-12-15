@@ -5,10 +5,12 @@ import { WORD_KINDS, WORDS_EACH, wordsReady, NET_RULES, DEMO_WORDS } from "./eng
 import { escapeHtml } from "./ui/history.js";
 import { clockText } from "./ui/netsection.js";
 import { sound } from "./ui/sound.js";
+import { downloadJSON } from "./ui/printsheet.js";
+import { exportChain, chainFileName } from "./engine/chainfile.js";
 
 const blankStep = () => ({ teaser: "", info: "", text: "", karma: "", answer: "", limit: "", liveIn: "", to: "same" });
 function form(g) {
-  return (g.nf ||= { teaser: "", info: "", text: "", karma: "", answer: "", limit: "", target: "any", forYou: false, when: "now", whenMin: "", steps: [] });
+  return (g.nf ||= { name: "", teaser: "", info: "", text: "", karma: "", answer: "", limit: "", target: "any", forYou: false, when: "now", whenMin: "", steps: [] });
 }
 const STATUS = { open: "open", claimed: "claimed", waiting: "done?", taken: "claimed", expired: "expired" };
 
@@ -81,8 +83,12 @@ export function netToolsHTML(ui, g, party) {
         ${f.when === "now" ? "" : `<label class="field">Minutes of play time<input type="number" min="1" data-nf="whenMin" value="${escapeHtml(f.whenMin)}"></label>`}
       </div>
       ${f.steps.map((s, i) => `<div class="gnw-step"><h3>Then, step ${i + 2} <button type="button" class="mini-btn" data-nf-del="${i}">Remove</button></h3>${taskFields(s, `s${i}.`, { first: false })}${stepTo(s, i)}</div>`).join("")}
+      <div class="gnw-line gnw-save">
+        <label class="field">Name, for saving it to a file<input type="text" maxlength="60" data-nf="name" data-keep="nf-name" value="${escapeHtml(f.name || "")}" placeholder="e.g. Courier Job"></label>
+        <button type="button" class="mini-btn" data-nf-file>💾 Save to file</button>
+      </div>
       <div class="roster-actions"><button type="button" class="mini-btn" data-nf-step>+ Add a next step (chain of events)</button><button type="button" class="menu-btn primary small" data-nf-send ${party.length ? "" : "disabled"}>Send task</button>${g.nwSent ? `<span class="gnw-sent fade-in" role="status">Task created</span>` : ""}</div>
-      <small class="fine">A chain's next step goes out when the last one is finished (you approve its Done). Players are never told it's a chain. If a step is missed, your inbox asks whether an NPC completed it.</small>
+      <small class="fine">A chain's next step goes out when the last one is finished (you approve its Done). Players are never told it's a chain. If a step is missed, your inbox asks whether an NPC completed it. Save to file keeps the task (and its steps) without sending it, for a file Keyword in your script to load later.</small>
     </section>`;
   const log = done.length ? `<section class="tool-card"><h2>Completed</h2>${done.slice(0, 12).map((d) => `<div class="gnw-task"><span class="st">${escapeHtml(d.name)}</span><span>${escapeHtml(d.teaser)}</span><span class="k">${d.karma} K</span></div>`).join("")}</section>` : "";
   return `${ready ? "" : words}${requests}${tasks}${make}${log}${ready ? words : ""}`;
@@ -111,6 +117,13 @@ export function bindNetTools(root, ui, g, { render, say }) {
   root.querySelector("[data-nf-step]")?.addEventListener("click", () => { f.steps.push(blankStep()); render(); });
   root.querySelectorAll("[data-nf-del]").forEach((b) => b.addEventListener("click", () => { f.steps.splice(Number(b.dataset.nfDel), 1); render(); }));
   const spec = (s) => ({ teaser: s.teaser, ...(s.info?.trim() ? { info: s.info } : {}), text: s.text, karma: Number(s.karma) || 0, ...(s.answer ? { answer: s.answer } : {}), ...(Number(s.limit) > 0 ? { limit: Number(s.limit) } : {}), ...(Number(s.liveIn) > 0 ? { liveIn: Number(s.liveIn) } : {}), ...(s.to ? { to: s.to } : {}) });
+  // Save to file (Jason, 2026-12-14): the task and its steps, for a file Keyword (engine/chainfile.js).
+  root.querySelector("[data-nf-file]")?.addEventListener("click", async () => {
+    const r = exportChain(f.name || f.teaser, [spec(f), ...f.steps.map(spec)]);
+    if (!r.ok) return say(r.error);
+    const ok = await downloadJSON(chainFileName(r.file.name), JSON.stringify(r.file, null, 2), `${r.file.name} (Vector chain)`);
+    if (ok) say(`Saved "${r.file.name}" (${r.file.steps.length} step${r.file.steps.length === 1 ? "" : "s"}).${r.changed ? ` ${r.changed} step${r.changed === 1 ? " sent to a named player is" : "s sent to named players are"} saved as "anyone".` : ""}`);
+  });
   root.querySelector("[data-nf-send]")?.addEventListener("click", () => {
     const m = Number(f.whenMin);
     if (f.when !== "now" && !(m > 0)) return say("Set the minutes.");

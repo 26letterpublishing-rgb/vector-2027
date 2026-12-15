@@ -7,6 +7,10 @@
 //   active: chapter id
 //   keywords: [{ id, keyword, attr, skill, dc, reward }]   a check with a reward
 //     reward: { kind: "message" | "XP" | "Karma" | "Reverence" | "Item" | "Award", amount, text }
+//   or a file Keyword (Jason, 2026-12-14; Spaceship Architect's file prompts):
+//     { id, keyword, does: "file", type, file, note }   clicking it asks the GM to pick a file
+//     type: "chain" | "encounter" | "story" | "picture"; file: the name to pick (a reminder)
+//   loads: { <file fingerprint>: ISO time }   files a Keyword loaded or sent (to warn about repeats)
 //   quick: { all: [...], <playerId>: [...] }   Quick Check buttons
 //     each: { id, name, attr, skill, dc }
 //   sent: { <chip key>: true }   chips already sent (marked in the script)
@@ -21,6 +25,10 @@ export const STORY_VERSION = 1;
 export const STORY_EXTENSION = ".vector-story.json";
 export const STORY_LIMITS = { chapters: 100, text: 50000, keywords: 250, quickPerColumn: 10, name: 40 };
 export const REWARD_KINDS = ["message", "XP", "Karma", "Reverence", "Item", "Award"];
+// What a file Keyword can load (or, for a picture or PDF, send).
+export const FILE_KEYWORD_TYPES = ["chain", "encounter", "story", "picture"];
+export const FILE_KEYWORD_NAMES = { chain: "Network chain", encounter: "Encounter", story: "Story chapters", picture: "Picture or PDF" };
+const LOADS_KEPT = 300;
 
 const uid = (prefix) => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const int = (v, lo, hi, fallback = lo) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : fallback; };
@@ -58,8 +66,12 @@ function cleanCheck(raw) {
   return { attr, skill, dc: int(raw?.dc, 0, 9999, 0) };
 }
 function cleanKeyword(raw) {
-  const check = cleanCheck(raw);
   const keyword = text(raw?.keyword, STORY_LIMITS.name).trim().replace(/::/g, "");
+  if (raw?.does === "file") {
+    if (!keyword || !FILE_KEYWORD_TYPES.includes(raw.type)) return null;
+    return { id: typeof raw.id === "string" ? raw.id.slice(0, 40) : uid("kw"), keyword, does: "file", type: raw.type, file: text(raw.file, 180).trim(), note: text(raw.note, 200).trim() };
+  }
+  const check = cleanCheck(raw);
   if (!check || !keyword) return null;
   const r = raw.reward || {};
   const kind = REWARD_KINDS.includes(r.kind) ? r.kind : "message";
@@ -88,7 +100,9 @@ export function cleanStory(raw) {
   const sent = {};
   for (const [k, v] of Object.entries(raw.sent && typeof raw.sent === "object" ? raw.sent : {})) if (v && k.length <= 120) sent[k] = true;
   const active = chapters.some((c) => c.id === raw.active) ? raw.active : chapters[0].id;
-  return { chapters, active, keywords, quick, sent };
+  const loads = {};
+  for (const [k, v] of Object.entries(raw.loads && typeof raw.loads === "object" ? raw.loads : {}).slice(-LOADS_KEPT)) if (k.length <= 300 && typeof v === "string") loads[k] = v.slice(0, 40);
+  return { chapters, active, keywords, quick, sent, loads };
 }
 
 // ---- chips ----
@@ -134,6 +148,22 @@ export function scriptPieces(chapter) {
   }
   if (last < src.length) out.push({ text: src.slice(last) });
   return out;
+}
+
+export const isFileKeyword = (k) => k?.does === "file";
+// A file's fingerprint, to notice the same file loaded twice: its kind, name and a hash of what's in it.
+export function fileFingerprint(type, name, content = "") {
+  let h = 2166136261;
+  const s = String(content);
+  for (let i = 0; i < s.length; i += 1) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return `${type}:${String(name).toLowerCase().slice(0, 180)}:${s.length}:${(h >>> 0).toString(36)}`;
+}
+export function markLoaded(story, key, now = new Date()) {
+  story.loads ||= {};
+  delete story.loads[key];
+  story.loads[key] = now.toISOString();
+  const keys = Object.keys(story.loads);
+  for (const k of keys.slice(0, Math.max(0, keys.length - LOADS_KEPT))) delete story.loads[k];
 }
 
 export const findKeyword = (story, name) => (story?.keywords || []).find((k) => k.keyword.toLowerCase() === String(name || "").trim().toLowerCase()) || null;

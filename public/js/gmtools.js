@@ -687,7 +687,14 @@ export function bindGmTools(root, ui, { render, startEncounter }) {
   const keepScroll = () => { const y = window.scrollY; render(); window.scrollTo({ top: y }); };
 
   // The Story Console (Script tab) and the Quick Check panel (gmstory.js).
-  if (g.tab === "script") bindScript(root, ui, g, { render, say });
+  // A file Keyword's encounter (gmkeywordfiles.js): the same as "Load encounter file" on the Encounter tab.
+  if (g.tab === "script") bindScript(root, ui, g, { render, say, loadEncounter: (encounter) => {
+    g.enc.loaded = encounter;
+    g.enc.mode = encounter.mode;
+    g.enc.floor = floorOf(encounter.floor).key;
+    g.tab = "encounter";
+    render();
+  } });
   bindQuickCheck(root, ui, g, { render, say });
   root.querySelector("[data-clear-rolls]")?.addEventListener("click", () => { h.checks = (h.checks || []).filter((k) => k.status === "waiting"); render(); });
   root.querySelectorAll("[data-gm-tab]").forEach((b) => b.addEventListener("click", () => {

@@ -6662,3 +6662,18 @@ These are now rulings, even where an older entry above still shows a *:
   `picture`), falling back to the human picture. Every Grey sees the same Class picture whatever their Sex.
 - Jason made the six on Hugging Face; Black Courier uses the Grey reference picture (Jason: "Let's just use that
   image"). Claude greyed the skin the generator left human-coloured. Jason approved the preview (`grey-class-preview.html`).
+
+## 2026-12-14: File Keywords (load a saved file from the script)
+- Jason: a GM with a long campaign wants "a keyword in their script to activate a Network chain when they click it",
+  with "no check, it would instead give a popup to the gm to activate a chain", and "the GM to load other saveable
+  things, like a combat encounter. Clicking the keyword would prompt the user to load a local file", like Spaceship
+  Architect's file prompts. Then: "Maybe GMs could also add an option to send a specific image file too?"
+- A Keyword's "Clicking it" is either "Sends a check" (as before) or "Opens a file": a Network chain, an Encounter,
+  Story chapters, or a Picture or PDF (sent like the Inbox's attachment). The Keyword holds the file name as a reminder
+  and an optional note shown in the popup. Purple 📂 chips in the script; the check Keywords stay gold 🔑.
+- The popup asks for the file, refuses the wrong kind, warns when the name differs from the one in the script or the
+  file was loaded/sent before (the room's story remembers), shows what's inside, then: a chain asks who gets step 1
+  and when; an encounter opens the Encounter tab with it loaded; chapters are added and the first opens.
+- The Network tab's task form has a name and "💾 Save to file" (a `(Vector chain).json` file). A later step sent to a
+  named player is saved as "anyone", since that player may not be in the game that loads it.
+- Jason approved the preview (`keyword-files-preview.html`): "That all sounds great!" ... "Yes build it".

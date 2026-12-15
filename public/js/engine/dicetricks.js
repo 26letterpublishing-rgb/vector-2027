@@ -299,7 +299,7 @@ export function invertCheck(h, pid, { checkId } = {}, now = Date.now()) {
   const word = entry.critical === "success" ? "Critical Success" : "Critical Failure";
   const title = `${entry.attr}${entry.skill ? ` + ${entry.skill}` : ""}`;
   // A Keyword check that now succeeds earns its reward (one already given stays given)*.
-  const kw = entry.keywordId && h.story?.keywords?.find((k) => k.id === entry.keywordId);
+  const kw = entry.keywordId && h.story?.keywords?.find((k) => k.id === entry.keywordId && k.reward);
   if (kw && entry.success && !entry.rewarded) {
     entry.rewarded = true;
     if (kw.reward.kind === "message") h.send({ type: "message", text: `🔑 ${kw.reward.text || kw.keyword}` }, entry.playerId);

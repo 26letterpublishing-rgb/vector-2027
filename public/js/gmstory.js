@@ -7,7 +7,8 @@
 import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
 import { escapeHtml } from "./ui/history.js";
 import { downloadJSON, pickJSONFile } from "./ui/printsheet.js";
-import { defaultDifficulty, scriptPieces, checkChip, keywordChip, findKeyword, REWARD_KINDS, STORY_LIMITS, storyFile, storyFileName, readStoryFile, mergeStory } from "./engine/story.js";
+import { defaultDifficulty, scriptPieces, checkChip, keywordChip, findKeyword, REWARD_KINDS, STORY_LIMITS, storyFile, storyFileName, readStoryFile, mergeStory, isFileKeyword, FILE_KEYWORD_TYPES, FILE_KEYWORD_NAMES } from "./engine/story.js";
+import { openFileKeyword } from "./gmkeywordfiles.js";
 
 const attrOptions = (sel) => [...ATTRIBUTES, "NUL"].map((a) => `<option value="${a}" ${a === sel ? "selected" : ""}>${a} · ${ATTRIBUTE_NAMES[a]}</option>`).join("");
 const skillOptions = (sel) => `<option value="">No Skill</option>${ALL_SKILLS.map((s) => `<option ${s === sel ? "selected" : ""}>${escapeHtml(s)}</option>`).join("")}`;
@@ -37,6 +38,7 @@ export function scriptHTML(ui, g) {
       const sent = story.sent[p.key];
       if (p.chip.type === "keyword") {
         const kw = findKeyword(story, p.chip.keyword);
+        if (isFileKeyword(kw)) return `<button type="button" class="story-chip keyword file ${sent ? "sent" : ""}" data-chip="${p.key}" title="${escapeHtml(kw.keyword)}: ${kw.type === "picture" ? "sends" : "loads"} ${escapeHtml(FILE_KEYWORD_NAMES[kw.type])} file">📂 ${escapeHtml(kw.keyword)}${sent ? " ✓" : ""}</button>`;
         return `<button type="button" class="story-chip keyword ${sent ? "sent" : ""} ${kw ? "" : "missing"}" data-chip="${p.key}" title="${kw ? `${escapeHtml(kw.keyword)}: ${checkText(kw)}, reward: ${REWARD_NAMES[kw.reward.kind]}` : "No Keyword with that name yet"}">🔑 ${escapeHtml(p.chip.keyword)}${kw ? ` · ${checkText(kw)}` : " · missing"}${sent ? " ✓" : ""}</button>`;
       }
       return `<button type="button" class="story-chip ${sent ? "sent" : ""}" data-chip="${p.key}">🎲 ${checkText(p.chip)}${sent ? " ✓" : ""}</button>`;
@@ -49,13 +51,16 @@ export function scriptHTML(ui, g) {
       <select data-ins="skill" aria-label="Skill">${skillOptions(st.insSkill || "")}</select>
       <input data-ins="dc" type="number" min="0" max="9999" value="${st.insDc ?? 12}" aria-label="Difficulty" title="Difficulty (0 = open roll)">
       <button type="button" class="mini-btn go" data-insert-check>Insert check</button>
-      ${story.keywords.length ? `<select data-ins="kw" aria-label="Keyword">${story.keywords.map((k) => `<option>${escapeHtml(k.keyword)}</option>`).join("")}</select><button type="button" class="mini-btn go" data-insert-keyword>Insert Keyword</button>` : ""}
+      ${story.keywords.length ? `<select data-ins="kw" aria-label="Keyword">${story.keywords.map((k) => `<option value="${escapeHtml(k.keyword)}">${isFileKeyword(k) ? "📂" : "🔑"} ${escapeHtml(k.keyword)}</option>`).join("")}</select><button type="button" class="mini-btn go" data-insert-keyword>Insert Keyword</button>` : ""}
     </div>
     <small class="fine">Checks look like <code>::PER + Awareness / 14::</code> (Attribute, optional Skill, optional Difficulty). Keywords look like <code>::Keyword:VAULT::</code>. Switch to <b>Run</b> to click them during play.</small>`;
   // Keywords: saved checks with a reward on success.
   const editing = st.kwEdit ? story.keywords.find((k) => k.id === st.kwEdit) : null;
-  const kw = editing || { keyword: "", attr: "PER", skill: "", dc: 12, reward: { kind: "message", amount: 1, text: "" } };
-  const kwRows = story.keywords.map((k) => `<div class="check-row"><span><b>🔑 ${escapeHtml(k.keyword)}</b> · ${checkText(k)}<small>Success: ${REWARD_NAMES[k.reward.kind]}${k.reward.kind === "message" ? ` "${escapeHtml(k.reward.text.slice(0, 60))}"` : ` ${k.reward.kind === "Item" || k.reward.kind === "Award" ? escapeHtml(k.reward.text || k.reward.kind) : k.reward.amount}`}</small></span>
+  const kw = st.kwDraft || editing || { keyword: "", does: "check", attr: "PER", skill: "", dc: 12, reward: { kind: "message", amount: 1, text: "" }, type: "chain", file: "", note: "" };
+  const fileKw = kw.does === "file";
+  kw.reward ||= { kind: "message", amount: 1, text: "" };
+  const kwRows = story.keywords.map((k) => isFileKeyword(k) ? `<div class="check-row"><span><b>📂 ${escapeHtml(k.keyword)}</b><small>${k.type === "picture" ? "Sends" : "Loads"}: ${FILE_KEYWORD_NAMES[k.type]}${k.file ? ` · ${escapeHtml(k.file)}` : ""}${k.note ? ` · "${escapeHtml(k.note.slice(0, 60))}"` : ""}</small></span>
+    <span class="roster-actions"><button type="button" class="mini-btn go" data-kw-file="${k.id}">${k.type === "picture" ? "Send" : "Load"}</button><button type="button" class="mini-btn" data-kw-edit="${k.id}">Edit</button><button type="button" class="mini-btn warn" data-kw-del="${k.id}">Delete</button></span></div>` : `<div class="check-row"><span><b>🔑 ${escapeHtml(k.keyword)}</b> · ${checkText(k)}<small>Success: ${REWARD_NAMES[k.reward.kind]}${k.reward.kind === "message" ? ` "${escapeHtml(k.reward.text.slice(0, 60))}"` : ` ${k.reward.kind === "Item" || k.reward.kind === "Award" ? escapeHtml(k.reward.text || k.reward.kind) : k.reward.amount}`}</small></span>
     <span class="roster-actions"><button type="button" class="mini-btn go" data-kw-send="${k.id}">Send</button><button type="button" class="mini-btn" data-kw-edit="${k.id}">Edit</button><button type="button" class="mini-btn warn" data-kw-del="${k.id}">Delete</button></span></div>`).join("");
   return `<div class="gm-panel">
     <section class="tool-card story-console"><h2>Story Console <span class="count">${story.chapters.length} chapter${story.chapters.length === 1 ? "" : "s"}</span></h2>
@@ -70,24 +75,31 @@ export function scriptHTML(ui, g) {
         <small class="fine">Story files hold your chapters and Keywords, to prep adventures ahead or reuse them. Loading one adds its chapters to this story. Your story is also saved in campaign files.</small></div>
       <label class="story-ghost fine" style="display:block;margin-top:8px"><input type="checkbox" data-ghost-chapter ${h.ghostChapterOn ? "checked" : ""}> Ghost Eyes: a hallucination can show your <b>next chapter's title</b> on a Ghost-Eyed player's Cart Mart banner</label>
     </section>
-    <section class="tool-card"><h2>Keywords <span class="count">checks with a reward</span></h2>
-      <p class="fine">A Keyword is a check with a reward: whoever beats its Difficulty gets a private message or a reward (XP, Karma, Reverence, an Item or Award). Failing gets nothing. Put it in your script as <code>::Keyword:NAME::</code> or send it from here.</p>
+    <section class="tool-card"><h2>Keywords <span class="count">checks and files</span></h2>
+      <p class="fine">A Keyword is a check with a reward: whoever beats its Difficulty gets a private message or a reward (XP, Karma, Reverence, an Item or Award). Failing gets nothing. Or it loads a file when you click it: a Network chain, an encounter or story chapters, or sends a picture or PDF. Put it in your script as <code>::Keyword:NAME::</code> or use it from here.</p>
       ${kwRows ? `<div class="check-list">${kwRows}</div>` : ""}
       <div class="form-grid">
         <label class="field">Keyword<input data-kw="keyword" maxlength="${STORY_LIMITS.name}" value="${escapeHtml(kw.keyword)}" placeholder="e.g. SPOT CROWN"></label>
-        <label class="field">Attribute<select data-kw="attr">${attrOptions(kw.attr)}</select></label>
+        <label class="field">Clicking it<select data-kw="does" data-kw-redraw><option value="check" ${fileKw ? "" : "selected"}>Sends a check</option><option value="file" ${fileKw ? "selected" : ""}>Opens a file</option></select></label>
+      ${fileKw ? `<label class="field">File type<select data-kw="type" data-kw-redraw>${FILE_KEYWORD_TYPES.map((t) => `<option value="${t}" ${kw.type === t ? "selected" : ""}>${FILE_KEYWORD_NAMES[t]}</option>`).join("")}</select></label>
+      </div>
+      <label class="field">File name <small>a reminder of which file to pick</small><input data-kw="file" maxlength="180" value="${escapeHtml(kw.file || "")}" placeholder="${kw.type === "picture" ? "e.g. floor-plan.png" : kw.type === "encounter" ? "e.g. Loading Dock (Vector encounter).json" : kw.type === "story" ? "e.g. vector-story-act-two.vector-story.json" : "e.g. Courier Job (Vector chain).json"}"></label>
+      <label class="field">Note to yourself <small>shown in the popup (optional)</small><input data-kw="note" maxlength="200" value="${escapeHtml(kw.note || "")}" placeholder="e.g. Only if they didn't call the police."></label>
+      <div class="form-grid" hidden>` : ""}
+        <label class="field" ${fileKw ? "hidden" : ""}>Attribute<select data-kw="attr">${attrOptions(kw.attr)}</select></label>
         <label class="field">Skill<select data-kw="skill">${skillOptions(kw.skill)}</select></label>
         <label class="field">Difficulty<input data-kw="dc" type="number" min="1" max="9999" value="${kw.dc || 12}"></label>
         <label class="field">On success<select data-kw="kind">${REWARD_KINDS.map((k) => `<option value="${k}" ${kw.reward.kind === k ? "selected" : ""}>${REWARD_NAMES[k]}</option>`).join("")}</select></label>
         <label class="field">Amount <small>XP, Karma, Reverence</small><input data-kw="amount" type="number" min="1" max="999999" value="${kw.reward.amount || 1}"></label>
       </div>
-      <label class="field">Message, or the Item / Award's name<input data-kw="text" maxlength="400" value="${escapeHtml(kw.reward.text || "")}" placeholder="e.g. You notice the crown is a fake."></label>
+      <label class="field" ${fileKw ? "hidden" : ""}>Message, or the Item / Award's name<input data-kw="text" maxlength="400" value="${escapeHtml(kw.reward.text || "")}" placeholder="e.g. You notice the crown is a fake."></label>
       <div class="roster-actions"><button type="button" class="menu-btn primary small" data-kw-save>${editing ? "Save changes" : "Save Keyword"}</button>${editing ? `<button type="button" class="mini-btn" data-kw-cancel>Cancel</button>` : ""}</div>
     </section>
   </div>`;
 }
 
-export function bindScript(root, ui, g, { render, say }) {
+// loadEncounter(encounter): open the Encounter tab with it loaded (gmtools.js).
+export function bindScript(root, ui, g, { render, say, loadEncounter = () => {} }) {
   const h = ui.host;
   const st = g.story;
   const story = () => h.story;
@@ -155,6 +167,8 @@ export function bindScript(root, ui, g, { render, say }) {
   root.querySelectorAll("[data-chip]").forEach((b) => b.addEventListener("click", () => {
     const piece = scriptPieces(ch()).find((p) => p.key === b.dataset.chip);
     if (!piece) return;
+    const fileKw = piece.chip.type === "keyword" && findKeyword(story(), piece.chip.keyword);
+    if (isFileKeyword(fileKw)) return openFile(fileKw, () => { story().sent[piece.key] = true; save(); });
     if (story().sent[piece.key] && !confirm("You already sent this one. Send it again?")) return;
     const to = st.to || "all";
     let n;
@@ -187,9 +201,41 @@ export function bindScript(root, ui, g, { render, say }) {
     say(`Story loaded: ${read.chapters.length} chapter${read.chapters.length === 1 ? "" : "s"} and ${read.keywords.length} Keyword${read.keywords.length === 1 ? "" : "s"} added.${renamed ? ` ${renamed} Keyword${renamed === 1 ? " was" : "s were"} renamed so names don't clash.` : ""}`);
   });
   // Keywords.
+  // The editor's draft, so switching "Clicking it" or the file type keeps what's typed.
+  const draft = () => {
+    const d = { ...(st.kwDraft || (st.kwEdit && story().keywords.find((k) => k.id === st.kwEdit)) || {}) };
+    for (const f of ["keyword", "does", "attr", "skill", "type", "file", "note"]) { const v = val(`[data-kw="${f}"]`); if (v != null) d[f] = v; }
+    if (val('[data-kw="dc"]') != null) d.dc = Number(val('[data-kw="dc"]')) || 0;
+    d.reward = { ...(d.reward || {}), kind: val('[data-kw="kind"]') || d.reward?.kind || "message", amount: Number(val('[data-kw="amount"]')) || 1, text: val('[data-kw="text"]') ?? d.reward?.text ?? "" };
+    d.type ||= "chain";
+    return d;
+  };
+  root.querySelectorAll("[data-kw-redraw]").forEach((el) => el.addEventListener("change", () => { st.kwDraft = draft(); render(); }));
+  const openFile = (k, onDone = () => {}) => openFileKeyword(k, ui, { say, loadEncounter, onDone });
+  root.querySelectorAll("[data-kw-file]").forEach((b) => b.addEventListener("click", () => {
+    const k = story().keywords.find((x) => x.id === b.dataset.kwFile);
+    if (k) openFile(k);
+  }));
   root.querySelector("[data-kw-save]")?.addEventListener("click", () => {
     const name = String(val('[data-kw="keyword"]') || "").trim().replace(/::/g, "");
     if (!name) return say("Give the Keyword a name.");
+    if (val('[data-kw="does"]') === "file") {
+      const s = story();
+      const clash = findKeyword(s, name);
+      if (clash && clash.id !== st.kwEdit) return say(`There's already a Keyword named "${clash.keyword}".`);
+      const type = FILE_KEYWORD_TYPES.includes(val('[data-kw="type"]')) ? val('[data-kw="type"]') : "chain";
+      const entry = { id: st.kwEdit || `kw-${Date.now().toString(36)}`, keyword: name.slice(0, STORY_LIMITS.name), does: "file", type, file: String(val('[data-kw="file"]') || "").trim().slice(0, 180), note: String(val('[data-kw="note"]') || "").trim().slice(0, 200) };
+      const old = st.kwEdit && s.keywords.find((k) => k.id === st.kwEdit);
+      if (old) {
+        if (old.keyword !== entry.keyword) for (const c of s.chapters) c.text = c.text.split(keywordChip(old.keyword)).join(keywordChip(entry.keyword));
+        for (const f of ["attr", "skill", "dc", "reward"]) delete old[f];
+        Object.assign(old, entry);
+      } else s.keywords.push(entry);
+      st.kwEdit = null;
+      st.kwDraft = null;
+      save();
+      return say(`Keyword ${entry.keyword} saved.`);
+    }
     const dc = Number(val('[data-kw="dc"]')) || 0;
     if (dc < 1) return say("A Keyword needs a Difficulty (its reward is for beating it).");
     const s = story();
@@ -202,14 +248,16 @@ export function bindScript(root, ui, g, { render, say }) {
     if (old) {
       // Renaming a Keyword renames the chips in the script that call it.
       if (old.keyword !== entry.keyword) for (const c of s.chapters) c.text = c.text.split(keywordChip(old.keyword)).join(keywordChip(entry.keyword));
+      for (const f of ["does", "type", "file", "note"]) delete old[f];
       Object.assign(old, entry);
     } else s.keywords.push(entry);
     st.kwEdit = null;
+    st.kwDraft = null;
     save();
     say(`Keyword ${entry.keyword} saved.`);
   });
-  root.querySelector("[data-kw-cancel]")?.addEventListener("click", () => { st.kwEdit = null; render(); });
-  root.querySelectorAll("[data-kw-edit]").forEach((b) => b.addEventListener("click", () => { st.kwEdit = b.dataset.kwEdit; render(); }));
+  root.querySelector("[data-kw-cancel]")?.addEventListener("click", () => { st.kwEdit = null; st.kwDraft = null; render(); });
+  root.querySelectorAll("[data-kw-edit]").forEach((b) => b.addEventListener("click", () => { st.kwEdit = b.dataset.kwEdit; st.kwDraft = null; render(); }));
   root.querySelectorAll("[data-kw-del]").forEach((b) => b.addEventListener("click", () => {
     const k = story().keywords.find((x) => x.id === b.dataset.kwDel);
     if (!k || !confirm(`Delete the Keyword ${k.keyword}?`)) return;

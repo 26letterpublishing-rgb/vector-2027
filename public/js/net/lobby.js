@@ -599,7 +599,7 @@ export class LobbyHost {
     if (!canLeakScript(c, session)) return this.send({ type: "sh-error", text: "Leaked Script is used up this session." }, playerId);
     const story = this.story;
     const chapter = story.chapters.find((ch) => ch.id === story.active);
-    const keywordCheck = (name) => { const k = story.keywords.find((kw) => kw.keyword.toLowerCase() === String(name).toLowerCase()); return k ? { attr: k.attr, skill: k.skill, dc: k.dc } : null; };
+    const keywordCheck = (name) => { const k = story.keywords.find((kw) => kw.keyword.toLowerCase() === String(name).toLowerCase()); return k && k.does !== "file" ? { attr: k.attr, skill: k.skill, dc: k.dc } : null; };
     const patch = chapter ? scriptPatch(chapter.text, { seed: Math.floor(rng() * 2 ** 31), computers: Math.round(leakReadable(c) * 10), keywordCheck }) : null;
     // No notes for this chapter: nothing leaks, and the use isn't spent.
     if (!patch) return this.send({ type: "sh-error", text: "Nothing leaks: there are no notes to pull." }, playerId);
@@ -1482,7 +1482,7 @@ export class LobbyHost {
     // Luck Snowball (Chaos Engineer): a Critical Success gives +1 Reverence.
     if (entry.critical === "success" && luckSnowball(character)) { this.send({ type: "message", text: "🍀 Luck Snowball: +1 Reverence." }, playerId); this.save(); this.broadcast(); }
     // A Keyword check that succeeded: its reward goes to that player only.
-    const kw = entry.keywordId && this.story.keywords.find((k) => k.id === entry.keywordId);
+    const kw = entry.keywordId && this.story.keywords.find((k) => k.id === entry.keywordId && k.reward); // (a Keyword since changed to a file Keyword has no reward)
     if (kw && entry.success) {
       entry.rewarded = true;
       if (kw.reward.kind === "message") this.send({ type: "message", text: `🔑 ${kw.reward.text || kw.keyword}` }, playerId);
@@ -1494,7 +1494,7 @@ export class LobbyHost {
   // Send a Keyword's check (by name or id) to someone (or "all").
   sendKeyword(to, nameOrId, text = "") {
     const kw = this.story.keywords.find((k) => k.id === nameOrId) || findKeyword(this.story, nameOrId);
-    if (!kw) return 0;
+    if (!kw || kw.does === "file") return 0; // a file Keyword opens a popup on the GM's screen instead
     return this.sendCheck(to, { attr: kw.attr, skill: kw.skill, dc: kw.dc, text: text || kw.keyword, keywordId: kw.id });
   }
 

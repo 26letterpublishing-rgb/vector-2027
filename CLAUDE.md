@@ -20,6 +20,7 @@ the working build; `../Vector 2027/` is Codex's old build.
 - `public/js/engine/inbox.js`: the GM inbox entries (LobbyHost `h.inbox`, per room; `REQUEST_ACTIONS` in lobby.js for approve/deny requests).
 - `public/js/gmtools.js`: GM lobby tabs (Party, Inbox, Script, Encounter, NPCs, Prompt & Give, Network, Settings) and the Rolls strip.
 - `public/js/gmstory.js` + `engine/story.js`: the Story Console (Script tab: chapters, check chips, Keywords, story files) and the Quick Check panel; the story lives on LobbyHost (`h.story`, per room, in campaign files).
+- File Keywords (2026-12-14): `gmkeywordfiles.js` (the popup: load a chain/encounter/story file or send a picture/PDF from a script Keyword; `does: "file"` in engine/story.js), `engine/chainfile.js` (Network tab "Save to file").
 - `public/js/engine/npcs.js`: NPC library + `buildEncounter`/`startingHexes`. An encounter is handed to
   `duel.html?encounter=1` via sessionStorage `vector.encounter` ({code, token, fighters, seats, mode});
   main.js then runs in ENCOUNTER mode in the lobby's room (HostRoom.useRoom, storageKey vector.encounterHost).
