@@ -6786,3 +6786,15 @@ already promises "how your Threshold is worked out and what would raise it") a p
 Threshold card and the Vitals tab drop the formula line, and the Vitals "what if" HTH purchases also wait for Anatomy
 (they were INT 4 and 5). Tanky's card says only that Resilience raises the Threshold (example: 18 becomes 30), no maths.
 The GM and Explore Features still see everything.
+
+## 2026-12-15: Insight formulas are shorthand math with every modifier
+
+Jason: "use shorthand language whenever possible. The formulas should never read like sentences. The sheet should look
+borderline confusing to players just starting, but players trying to min/max specific stats should get a general idea
+of what they should focus on. Its okay if the formulas are small, colorful, and look like crazy math equations."
+Approved from the preview the same day. fight/formulas.js builds every Insight formula line (Threshold and its HTH
+what-ifs, Core penalty, Exertion, Decision, Command Window, Move Speed, phase timing, the damage multiplier, Skill
+prices): Attributes/Skills in their colour with the value as a subscript (HTH₅), each Ability, item, Cybernetic or Race
+that changes the value as a magenta term with a tiny tag (+4ᴾᴸ, ×2ᴺᶠ), result in bold. A term shows only while it
+applies, so the sum always matches the rules. The HTH what-ifs now use the real Threshold (Nordic ×2, Plating, stims,
+Tanky); they used to show about half for a Nordic Flaxen.

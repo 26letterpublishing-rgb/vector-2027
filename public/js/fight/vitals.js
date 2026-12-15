@@ -16,6 +16,7 @@ import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
 import { armorChipsHTML } from "../ui/cartmart.js";
 import { markIconSVG } from "../ui/rings.js";
 import { attrNum } from "./actionstab.js";
+import { thresholdFx, corePenaltyFx, exertionFx, decisionFx, commandWindowFx, moveFx, v as fxv, fx } from "./formulas.js";
 import { $, app, combat, guest, lobbyClient, map } from "../main.js";
 // ---------- Vitals tab: live demonstrations at the character's real timings ----------
 export const DEMO_HEX_R = 17;
@@ -40,7 +41,7 @@ export function thresholdChoices(c) {
   return attributeOptions(c, "HTH").map((o) => {
     const dice = o.type === "die-add" ? [...hth.dice, 4] : hth.dice.map((d, i) => (i === o.index ? d + 2 : d));
     const rating = ratingForDice(dice);
-    return { label: o.type === "die-add" ? "add a d4" : `grow a d${o.from} → d${o.to}`, cost: o.cost, rating, largest: Math.max(...dice), threshold: rating * (Math.max(...dice) / 2) + tankyThreshold(c, rating) };
+    return { label: o.type === "die-add" ? "+d4" : `d${o.from}→d${o.to}`, cost: o.cost, rating, largest: Math.max(...dice), threshold: hpThreshold({ ...c, attributes: { ...c.attributes, HTH: { ...hth, dice } } }) };
   });
 }
 
@@ -77,12 +78,12 @@ export function vitalsHTML(c) {
   const thresholdBlock = hthShown
     ? `<div class="vital-head"><strong>Threshold</strong><span>${attrNum("HTH", threshold)} damage per mark${core !== threshold ? ` · ✕ ${core}` : ""}</span></div>${raceLine}
       ${calc(`Each mark absorbs up to ${threshold} damage. Stability ○ marks break first, then Core ✕.${at(1, ` ${feeds("HTH")}`)}`)}
-      ${at(4, calc(`Threshold = half your largest Health die (d${attrNum("HTH", largest)} → ${largest / 2})${tankyThreshold(c) ? ` + half your Resilience (Tanky)` : ""} × HTH Rating ${attrNum("HTH", hth)} = ${attrNum("HTH", threshold)}. A hit breaks 1 mark for every ${threshold} damage, rounded up: ${example} damage breaks ${Math.ceil(example / t)} marks.`))}
-      ${at(4, choices.length ? `<div class="what-if">${choices.map((o) => `<span>${o.label} (${o.cost} XP) → Rating ${attrNum("HTH", o.rating)} × half d${attrNum("HTH", o.largest)} = <b>${attrNum("HTH", o.threshold)}</b></span>`).join("")}</div>` : "")}`
+      ${at(4, thresholdFx(c))}
+      ${at(4, choices.length ? `<div class="what-if fx">${choices.map((o) => `<span>${o.label} ·${o.cost}xp → ${fxv("HTH", "HTH", o.rating)} T=<b>${o.threshold}</b></span>`).join("")}</div>` : "")}`
     : `<div class="vital-head"><strong>Threshold</strong><span>${t} damage per mark</span></div>${raceLine}
       ${calc("Every point of damage breaks one mark. Stability ○ marks break first, then Core ✕.")}`;
   const exertionMath = c.attributes.WIL?.visible
-    ? tier >= 2 ? `${CONFIG.exertion.base ? `${CONFIG.exertion.base} + ` : ""}WIL Rating ${attrNum("WIL", attributeRating(c, "WIL"))} ÷ ${CONFIG.exertion.perWillpower}, rounded down = ${attrNum("WIL", c.exertion.max)}. ` : at(1, `${feeds("WIL")}. `)
+    ? tier >= 2 ? "" : at(1, `${feeds("WIL")}. `)
     : "";
   const rea = attributeRating(c, "REA");
   const init = c.skills.Initiative || 0;
@@ -122,7 +123,7 @@ export function vitalsHTML(c) {
       <div class="hp-sub"><b>Threshold</b> <span>${hthShown ? `${attrNum("HTH", threshold)} damage per mark${core !== threshold ? ` · ✕ ${core}` : ""}` : `${t} damage per mark`}</span></div>${thresholdText}
       <div class="hp-sub"><b>${corePenalty(c) < 0 ? "Hurt Me More" : "Core penalty"}</b> <span>${corePenalty(c) ? `${corePenalty(c) > 0 ? "−" : "+"}${Math.abs(corePenalty(c))}` : "none"}</span></div>
       ${calc(`Lost ✕ Core marks make every roll you make worse, damage included. Spending any Exertion on an attack or Dodge ignores it for that roll (and that attack's damage).${at(1, ` ${feeds("Resilience")} cancels some of it.`)}`)}
-      ${at(2, calc(`−1 for each lost ✕, minus 1 for each level of Resilience, never below 0. Now: ${lostC} lost ✕ − Resilience ${attrNum("HTH", resilience)} = <b>−${corePenalty(c)}</b>.`))}`;
+      ${at(2, corePenaltyFx(c))}`;
   const hpBox = shows("hpText")
     ? `<div class="vital hp-vital ${app.hpOpen ? "open" : ""}" data-hp-toggle role="button" tabindex="0" aria-expanded="${Boolean(app.hpOpen)}"><div class="vital-head"><strong>HP</strong><span>${c.hp.stability} ○ · ${c.hp.core} ✕</span></div>
       <div class="marks">${marks}</div>
@@ -136,18 +137,18 @@ export function vitalsHTML(c) {
     ? `<button type="button" class="chip-btn rest-btn" data-rest>Rest</button>` : "";
   const exertionBox = exertionMax(c) > 0 ? `<div class="vital"><div class="vital-head"><strong>Exertion</strong>${shows("exertion") ? `<span>${c.exertion.current}/${c.exertion.max}</span>` : ""}</div>
       <div class="exertion-meter" aria-label="Exertion ${c.exertion.current} of ${c.exertion.max}">${exertionMeterHTML(c.exertion.current, c.exertion.max)}</div>
-      ${shows("exertion") ? calc(`${exertionMath}Each point adds a d12 to a To-Hit or Dodge roll, or ignores the Core penalty. Spent Exertion stays spent until you rest.`) : ""}${restBtn}</div>` : "";
+      ${shows("exertion") ? calc(`${exertionMath}Each point adds a d12 to a To-Hit or Dodge roll, or ignores the Core penalty. Spent Exertion stays spent until you rest.`) : ""}${shows("exertion") ? at(2, exertionFx(c)) : ""}${restBtn}</div>` : "";
   const decisionBox = shows("decision") ? `<div class="vital"><div class="vital-head"><strong>Decision speed</strong><span>fills in ${fmt(fillSeconds, 1)}s</span></div>
       <div class="vital-meter fill"><div data-vital="decision"></div><span class="readout" data-vital="decisionText"></span></div>
-      ${calc(`How long until you can act again. Shown at real speed.${at(1, ` ${feeds("REA", "Initiative")}`)}${at(3, ` One more point of REA or Initiative → ${fmt(nextFill, 2)}s.`)}`)}
-      ${at(5, calc(`fill = ${scale} × (REA ${attrNum("REA", rea)} + Initiative ${attrNum("INT", init)} + ${offset})<sup>−${power}</sup> = ${fmt(fillSeconds, 2)}s, never under ${fmt(minimumSeconds, 1)}s.`))}</div>` : "";
+      ${calc(`How long until you can act again. Shown at real speed.${at(1, ` ${feeds("REA", "Initiative")}`)}`)}
+      ${at(3, fx(`+1 ${fxv("REA", "REA", "↑")}|${fxv("Initiative", "Ini", "↑")} → ${fmt(nextFill, 2)}s`))}${at(5, decisionFx(c))}</div>` : "";
   const commandBox = shows("command") ? `<div class="vital"><div class="vital-head"><strong>Command Window</strong><span>${c.team === "pc" ? `${command}s to choose` : "no time limit"}</span></div>
       ${c.team === "pc" ? `<div class="vital-meter drain"><div data-vital="command"></div><span class="readout" data-vital="commandText"></span></div>` : ""}
       ${calc(c.team === "pc"
         ? `When your Decision meter fills, the fight freezes and this timer starts. It is how long you have, in real seconds, to pick your action. Pick in time and the fight carries on from where it stopped. If the timer runs out, the fight starts moving again at ${CONFIG.expiredCommandSlowdown}× speed; you can still pick until the next thing happens in the fight, and then your turn is lost and your Decision meter starts over. Holding saves the time you have left for when you resume.${at(1, ` ${feeds("INT", "Awareness")}`)}`
         : "When this character's Decision meter fills, the fight freezes while the GM picks their action. There is no timer: the fight waits as long as the GM needs.")}
       ${c.team === "pc" && cwBonus ? calc(`Includes the GM's bonus: +${cwBonus}s for every PC.`) : ""}
-      ${c.team === "pc" ? at(2, calc(`INT ${attrNum("INT", intR)} × ${CONFIG.commandWindow.attributeWeight} + Awareness ${attrNum("PER", aware)} × ${CONFIG.commandWindow.skillWeight}${cwBonus ? ` + GM bonus ${cwBonus}` : ""} = ${command}s.`)) : ""}</div>` : "";
+      ${c.team === "pc" ? at(2, commandWindowFx(c, cwBonus)) : ""}</div>` : "";
   const moveText = shows("moveText");
   return `${armorBlock}
     ${hpBox}
@@ -161,7 +162,7 @@ export function vitalsHTML(c) {
         <g data-vital="walker"><g transform="rotate(0)"><svg x="-14" y="-14" width="28" height="28" viewBox="0 0 64 64" overflow="hidden" data-vital="walkerFrame"><image href="assets/sprites/${c.sprite}-256x64.png" width="256" height="64" preserveAspectRatio="none"/></svg></g></g>
       </svg>
       ${moveText ? calc(`Walking ten hexes at real speed.${at(1, ` ${feeds("DEX", "Athletics")}`)}`) : ""}
-      ${moveText ? at(2, calc(`ceil(DEX ${attrNum("DEX", dex)} ÷ 2) + Athletics ${attrNum("HTH", ath)} = ${speed}. A hex takes ${CONFIG.secondsPerMoveSpeed} ÷ ${speed} = ${fmt(CONFIG.secondsPerMoveSpeed / speed, 2)}s.`)) : ""}</div>`;
+      ${moveText ? at(2, moveFx(c)) : ""}</div>`;
 }
 
 export const percent = (p) => (p <= 0 ? "0%" : p >= 1 ? "100%" : p < 0.01 ? "<1%" : p > 0.99 ? ">99%" : `${Math.round(p * 100)}%`);

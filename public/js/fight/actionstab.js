@@ -18,6 +18,7 @@ import { REROLL_COST } from "../ui/rollconfirm.js";
 import { PHASE_COLORS } from "../ui/stopwatch.js";
 import { armorSeconds } from "./equipment.js";
 import { calc, feeds, percent, viewerInt, viewerTier } from "./vitals.js";
+import { phaseFx, multFx } from "./formulas.js";
 import { raceAbilityHTML } from "./shapeshift.js";
 
 // What this tab shows the viewer (ABILITIES_REVEAL): reveal(c).times etc.
@@ -53,9 +54,7 @@ export function phaseMathHTML(c, phase) {
   // INT 3 shows what drives each phase; INT 7 the full point math.
   return `<div class="phase-math">
     <div class="pm-head"><i style="background:${PHASE_COLORS[phase]}"></i>${label}<span>${tier >= 1 ? `${spec.attribute} ${attrNum(spec.attribute, a)} · ${spec.skill} ${s}` : ""}</span><b>${fmt(final, 3)}s</b></div>
-    ${tier >= 5 ? `<div class="pm-line">points = ${pa}×(${spec.attribute} ${attrNum(spec.attribute, a)} − 1) + ${ps}×(${spec.skill} ${s} − 1) = <b>${points}</b></div>
-    <div class="pm-line">share off = 99.5% × ${Math.min(points, bp)} ÷ ${bp} = <b>${fmt(share * 100, 1)}%</b> of ${fmt(spec.base, 2)}s = <b>${fmt(reduction, 3)}s</b></div>
-    <div class="pm-line">${fmt(spec.base, 2)}s base − ${fmt(reduction, 3)}s = ${fmt(raw, 3)}s${floored ? ` → <b>minimum ${fmt(min, 2)}s</b>` : ` → <b>${fmt(final, 3)}s</b>`}</div>` : ""}
+    ${tier >= 5 ? `<div class="pm-line fx">${phaseFx(c, spec)}</div>` : ""}
   </div>`;
 }
 
@@ -115,12 +114,12 @@ export function actionsHTML(c) {
           <div>To-Hit <b>DEX ${attrNum("DEX", dexDice)} + Melee ${attrNum("DEX", melee)} + ${adv}</b>
             ${r.all ? `<small class="calc">roll ${attrNum("DEX", dexDice)}${attributeDice(c, "DEX").length >= 3 ? ", keep the two highest," : ""} + Melee ${attrNum("DEX", melee)} + Punch ${adv}</small>` : ""}</div>
           <div>Damage <b>STR ${attrNum("STR", strDice)} × ${attrNum("STR", fmt(mult, 1))}</b>
-            ${tier >= 5 ? `<small class="calc">× ${attrNum("STR", fmt(mult, 1))} = 1 + 0.1 × STR ${attrNum("STR", str)} × (STR ${attrNum("STR", str)} − 1) = 1 + ${fmt(0.1 * str * (str - 1), 1)}. Rolled damage is multiplied, then rounded down.</small>` : ""}</div>
+            ${tier >= 5 ? `<small class="calc fx">${multFx("STR", str)}</small>` : ""}</div>
           <div>Reach <b>same or adjacent hex</b></div>
           ${averageRowsHTML(c, punchDice(c), mult, punch.total)}
           ${r.all ? `<small>Second hand runs at real speed and pauses where the punch lands.</small>` : ""}</div>` : ""}</div>
       ${r.times ? `${phaseMathHTML(c, "preparation")}${phaseMathHTML(c, "execution")}${phaseMathHTML(c, "recovery")}` : ""}
-      ${tier >= 5 ? `<small>Each Attribute level above 1 is worth ${CONFIG.phaseReduction.pointsPerAttributeLevel} points and each Skill level above 1 is worth ${CONFIG.phaseReduction.pointsPerSkillLevel}. Every point takes the same share off every phase, Punch and guns alike: ${CONFIG.phaseReduction.benchmarkPoints} points take 99.5% off (1.99s of a 2s phase). No phase goes below ${fmt(CONFIG.phaseReduction.minimumSeconds, 2)}s.</small>` : ""}</div>
+      ${tier >= 5 ? `<small class="fx">${CONFIG.phaseReduction.pointsPerAttributeLevel}/Attr↑ · ${CONFIG.phaseReduction.pointsPerSkillLevel}/Skill↑ · ${CONFIG.phaseReduction.benchmarkPoints}pts ⇒ −99.5% · ≥${CONFIG.phaseReduction.minimumSeconds}s</small>` : ""}</div>
     ${tier >= 9 ? matchupsHTML() : ""}
     ${moveCardHTML(c)}
     ${weaponCardsHTML(c)}
