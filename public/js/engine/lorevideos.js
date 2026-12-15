@@ -14,6 +14,16 @@ export const LORE_VIDEOS = [
   { n: 9, title: "The Takeover", yt: "OFLHLj_8HHw", seconds: 154 },
   { n: 10, title: "The Perfect Assassination", yt: "22DZRvN7iV4", seconds: 114 },
   { n: 11, title: "The Megacorps", yt: "loP3wtOfxNM", seconds: 150 },
+  { n: 12, title: "The Leak", yt: "NrDGxEkLBnw", seconds: 145 },
+  { n: 13, title: "The Mechs", yt: "S8RfKpzuROk", seconds: 97 },
+  { n: 14, title: "Cybernetics", yt: "3O4U5BVUJW4", seconds: 140 },
+  { n: 15, title: "Partitions", yt: "h9NQgh4dhbY", seconds: 77 },
+  { n: 16, title: "Vectors", yt: "4cLvu5bD5OQ", seconds: 155 },
+  { n: 17, title: "Signal Hunters and Cyborg Ninjas", yt: "k1vTmen_Yjk", seconds: 146 },
+  { n: 18, title: "Black Couriers and Chaos Engineers", yt: "L9b1rJO4eR8", seconds: 120 },
+  { n: 19, title: "Ghostwalkers", yt: "cb-Zg9Clrwg", seconds: 179 },
+  { n: 20, title: "The World Now", yt: "GuT8WZe2bAY", seconds: 171 },
+  { n: 21, title: "Finale", yt: "Si8Kq3X0I8E", seconds: 78 },
 ];
 
 // The room's state, kept on the GM's computer:
