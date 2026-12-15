@@ -6798,3 +6798,11 @@ prices): Attributes/Skills in their colour with the value as a subscript (HTH₅
 that changes the value as a magenta term with a tiny tag (+4ᴾᴸ, ×2ᴺᶠ), result in bold. A term shows only while it
 applies, so the sum always matches the rules. The HTH what-ifs now use the real Threshold (Nordic ×2, Plating, stims,
 Tanky); they used to show about half for a Nordic Flaxen.
+
+## 2026-12-15: Debt Jail campaigns start at a 300 Credit Score
+
+Jason: "debt prison background option should lower starting credit score by about 500 points." He picked the
+campaign setup choice "Debt / Debt Jail Extraction" (every PC broke out of Debt Prison), not the backstory answer
+about a family member. 720 − 500 is below the 300 floor, so they start at 300 (Jason: "300 (the floor)").
+Code: roomsetup.js applyStart (DEBT_JAIL_CREDIT_DROP); test tests/debtcredit.test.js. Characters made before this keep
+their score.

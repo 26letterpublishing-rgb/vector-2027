@@ -14,6 +14,11 @@
 import { PLAYABLE_RACES, raceName } from "./creation.js";
 import { CATALOG, catalogItem, deliverDue, hasGameUse } from "./shop.js";
 import { tierOf } from "./weaponlottery.js";
+import { CREDIT_START, clampCredit, newNetwork } from "./network.js";
+
+// Debt / Debt Jail Extraction campaigns (Jason, 2026-12-15): "debt prison background option should lower starting
+// credit score by about 500 points". 720 − 500 stops at the 300 floor (Jason: "300 (the floor)").
+export const DEBT_JAIL_CREDIT_DROP = 500;
 
 export const setupKey = (code) => `vector.setup.${code}`;
 export const BACKSTORY_MODES = [
@@ -97,9 +102,13 @@ export function setupError(s) {
   return null;
 }
 
-// A new character's starting Karma, XP, Reverence and gear.
+// A new character's starting Karma, XP, Reverence, gear and (Debt Jail) Credit Score.
 export function applyStart(character, setup) {
   if (!setup) return character;
+  if (setup.meetup === "debt") {
+    character.network ||= newNetwork();
+    character.network.creditScore = clampCredit(CREDIT_START - DEBT_JAIL_CREDIT_DROP);
+  }
   if (setup.karma) character.karma = (character.karma || 0) + setup.karma;
   if (setup.xp) character.xp = (character.xp || 0) + setup.xp;
   if (setup.reverence) { character.reverence = Math.min(10, setup.reverence); character.reverenceUnlocked = true; }
