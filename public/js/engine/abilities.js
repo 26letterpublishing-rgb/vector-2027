@@ -224,7 +224,7 @@ SKILL_ABILITIES.counterattack = {
 // rules.js, numbers in config.js MINI_RULES).
 SKILL_ABILITIES["committed"] = {
   title: "Committed", attr: "REA", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
   text: "You no longer get −2 Defense during Execution.",
 };
 SKILL_ABILITIES["quick-recovery"] = {
@@ -234,83 +234,83 @@ SKILL_ABILITIES["quick-recovery"] = {
 };
 SKILL_ABILITIES["coiled"] = {
   title: "Coiled", attr: "REA", requires: {}, mini: true, // REA like Dodge (Jason, 2026-12-02)
-  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
   text: "+2 Defense during Preparation.",
 };
 SKILL_ABILITIES["thick-hide"] = {
   title: "Thick Hide", attr: "HTH", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
   text: "Hits on you during Preparation do ×1.25 damage instead of ×1.5.",
 };
 SKILL_ABILITIES["opportunist"] = {
   title: "Opportunist", attr: "STR", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
   text: "Your hits on someone in Recovery do ×2.25 damage instead of ×2.",
 };
 SKILL_ABILITIES["cool-head"] = {
   title: "Cool Head", attr: "INT", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
   text: "+8 seconds on your Command Window.",
 };
 SKILL_ABILITIES["slow-panic"] = {
   title: "Slow Panic", attr: "WIL", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
   text: "When your Command Window runs out, everyone else moves at 0.1× speed instead of 0.2×.",
 };
 SKILL_ABILITIES["first-off-the-line"] = {
   title: "First Off the Line", attr: "REA", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
   text: "Your Decision meter starts every fight at 30% instead of 0%.",
 };
 SKILL_ABILITIES["kip-up"] = {
   title: "Kip-Up", attr: "DEX", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
   text: "Stand Up works like a Move: when you're up, you act right away.",
 };
 SKILL_ABILITIES["hit-the-deck"] = {
   title: "Hit the Deck", attr: "DEX", requires: {DEX: 3}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
   text: "Going Prone works like a Move: once you're down, you act right away.",
 };
 SKILL_ABILITIES["low-guard"] = {
   title: "Low Guard", attr: "DEX", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
   text: "Being prone no longer lowers your Defense against melee.",
 };
 SKILL_ABILITIES["door-knocker"] = {
   title: "Door Knocker", attr: "STR", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
   text: "Closed doors cost you half the usual extra time.",
 };
 SKILL_ABILITIES["pack-mule"] = {
   title: "Pack Mule", attr: "STR", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
   text: "You move at 75% speed while carrying a body, instead of 50%.",
 };
 SKILL_ABILITIES["quick-hands"] = {
   title: "Quick Hands", attr: "DEX", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
   text: "Drawing a weapon takes 0.25 s less.",
 };
 SKILL_ABILITIES["pickpocket"] = {
   title: "Pickpocket", attr: "DEX", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
   text: "Loot takes 1 second instead of 2.",
 };
 SKILL_ABILITIES["steady-aim"] = {
   title: "Steady Aim", attr: "PER", requires: {}, mini: true,
   needs: (c) => canAim(c), needsText: "Aim",
-  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
   text: "Each Aim takes 0.25 s less (an Aim never goes below 0.25 s).",
 };
 SKILL_ABILITIES["clear-eyes"] = {
   title: "Clear Eyes", attr: "PER", requires: { PER: 8 }, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
   text: "Flashbangs no longer interrupt your actions (the rest of the flash still hits you).",
 };
 SKILL_ABILITIES["shrug-it-off"] = {
   title: "Shrug It Off", attr: "WIL", requires: {}, mini: true,
-  ballsFor: () => MINI_RULES.balls, tagText: "Rare",
+  ballsFor: () => MINI_RULES.balls, tagText: "Uncommon",
   text: "A Stagger stops your stopwatch for 1.25 s instead of 2.",
 };
 SKILL_ABILITIES["deep-breath"] = {

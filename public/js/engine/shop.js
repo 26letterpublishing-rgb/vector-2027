@@ -454,11 +454,13 @@ export const isLotteryItem = (i) => Boolean(i && (i.weapon || i.grenade || i.lot
 // put on sale (null = Explore Features, which sells everything).
 // - Weapons, grenades, pocket weapons: only once the lottery adds them.
 // - Ammo and gun attachments: only for a gun you own (or have on order).
-// - Mechs: not in Cart Mart; the Black Market sells them (blackmarket.js BM_MECHS).
+// - Mechs: never in Cart Mart, Explore Features included (Jason, 2026-12-14); the
+//   Black Market sells them (blackmarket.js BM_MECHS). The catalog entry stays:
+//   Black Market deliveries and Cart Mart repairs use it.
 export function cartMartSells(item, stock, character = null) {
   if (!item || item.blackMarket) return false;
-  if (!stock) return true;
   if (item.mech) return false;
+  if (!stock) return true;
   if (isLotteryItem(item)) return stock.has(item.id);
   if (item.ammo || item.attachment) {
     // Guns the character owns or has on the way (a drone is bringing it).

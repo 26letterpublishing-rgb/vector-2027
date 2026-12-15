@@ -6741,3 +6741,16 @@ These are now rulings, even where an older entry above still shows a *:
   Compact: one line in the Calendar box (only once Session 1 has begun): Session [menu of now…0] Set. Only lower numbers.
 - Only the number changes (LobbyHost.setSession). What Begin Session did stays (Vector Score and Credit Score changes, Insight,
   lore videos); the warning says so. Session 0 = not begun: the play clock pauses. The next Begin Session starts N+1.
+
+## 2026-12-14: Rulings for the GM Handbook (Jason answered the outline's open questions)
+- Called Shot: Chaos still applies. Double or Nothing and Critical Mass boost a Called Shot; every other multiplier stays off.
+- The Vector Ability is a normal multiplier: Amp boosts it and a 3-round burst halves its bonus. Keep it.
+- Rocket and grenade blasts use only their own multipliers. They skip Kill Window, Broken Vessel Shot / Mega-Power Melee,
+  Momentum, weapon critical extras (Katana, Machete) and burst halving. Intended.
+- Begin Session notice: the sign is now "+N%" (the Vector Score rises). Fixed in gmtools.js.
+- Campaign start date: the app's default stays 2081-01-01, 8 PM. This replaces the older 2082-01-01 entry.
+- Titan Frame Mk I: removed from Cart Mart, Explore Features included (shop.js cartMartSells). Only the Black Market sells it.
+  Its catalog entry stays, because Black Market deliveries and Cart Mart repairs (6,250 Karma) use it.
+- Class Ability counts stay as they are (Chaos Engineer 27, Black Courier 26); "25 each" is no longer a rule.
+- Mini Abilities are labelled "Uncommon" (2 balls), matching the Rarity Detector. Quick Recovery (1 ball) stays "Rare".
+- The GM Handbook can run past SCP.2e's ~200 pages ("Bigger is fine").
