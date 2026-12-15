@@ -25,7 +25,7 @@ import { gameDate, isBirthday, cleanStartDate, CLOCK_KEY, newClock, loadClock, s
 import { cleanLore, releaseLore } from "../engine/lorevideos.js";
 import { refreshArmorStats, sellItem, discardItem, BIRTHDAY_DISCOUNT, placeOrder, deliverDue, wearItem, primeBill, primeAction, attachTo, detachFrom, repairItem } from "../engine/shop.js";
 import { drawWeapons, stockKey, readStock, shopView } from "../engine/weaponlottery.js";
-import { cleanStory, findKeyword } from "../engine/story.js";
+import { cleanStory, findKeyword, applyKeywordEffects, effectSwitches } from "../engine/story.js";
 import { setSwitch, switchName, cleanSwitchAction } from "../engine/switches.js";
 import { setupKey, cleanSetup, classicSetup, setupError, applyStart } from "../engine/roomsetup.js";
 import { cleanAnswers, answersError, answerSkills, writeBackstory, classLine, cleanBackstory } from "../engine/backstory.js";
@@ -613,7 +613,8 @@ export class LobbyHost {
     const keywordCheck = (name) => {
       const k = story.keywords.find((kw) => kw.keyword.toLowerCase() === String(name).toLowerCase());
       if (!k) return null;
-      const sw = { ...(k.onIf ? { onIf: k.onIf } : {}), ...(k.turns ? { turns: k.turns } : {}) };
+      const turns = k.does !== "file" ? effectSwitches(k) : [];
+      const sw = { ...(k.onIf ? { onIf: k.onIf } : {}), ...(turns.length ? { turns } : {}) };
       return k.does !== "file" ? { attr: k.attr, skill: k.skill, dc: k.dc, ...sw } : sw;
     };
     const switchOn = (name) => Boolean(story.switches?.[name]?.on);
@@ -996,6 +997,22 @@ export class LobbyHost {
     const { options, locked } = drawWithLocks(c, rng, 3, waiting);
     (c.pendingMilestones ||= []).push({ n, xp: Math.max(1, party), superior: true, options, ...(locked.length ? { locked } : {}) });
     this.toInbox({ from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `${c.name} spent ${SUPERIOR_COST} Reverence on a Milestone (Superior Reverence).` });
+    this.save();
+    this.broadcast();
+    this.onChange();
+  }
+
+  // A Keyword's Milestone effect (Jason, 2026-12-14): a Milestone of the player's own, like Superior
+  // Reverence (three Abilities or the XP). The party's Milestone count, Cart Mart and Lore Videos don't move.
+  keywordMilestone(playerId, keyword = "", rng = Math.random) {
+    const c = this.characters[playerId];
+    if (!c) return;
+    const party = this.milestones;
+    const n = superiorMilestoneN(c, party);
+    const waiting = (c.pendingMilestones || []).flatMap((m) => m.options);
+    const { options, locked } = drawWithLocks(c, rng, 3, waiting);
+    (c.pendingMilestones ||= []).push({ n, xp: Math.max(1, party), options, ...(locked.length ? { locked } : {}) });
+    this.toInbox({ from: playerId, fromName: c.name, to: "gm", toName: "GM", unread: false, text: `${c.name} earned a Milestone: passed ${keyword}.` });
     this.save();
     this.broadcast();
     this.onChange();
@@ -1505,12 +1522,11 @@ export class LobbyHost {
     // Luck Snowball (Chaos Engineer): a Critical Success gives +1 Reverence.
     if (entry.critical === "success" && luckSnowball(character)) { this.send({ type: "message", text: "🍀 Luck Snowball: +1 Reverence." }, playerId); this.save(); this.broadcast(); }
     // A Keyword check that succeeded: its reward goes to that player only.
-    const kw = entry.keywordId && this.story.keywords.find((k) => k.id === entry.keywordId && k.reward); // (a Keyword since changed to a file Keyword has no reward)
+    // Both ON SUCCESS effects (Jason, 2026-12-14). A Keyword since changed to a file Keyword has none.
+    const kw = entry.keywordId && this.story.keywords.find((k) => k.id === entry.keywordId && k.does !== "file");
     if (kw && entry.success) {
       entry.rewarded = true;
-      if (kw.reward.kind === "message") this.send({ type: "message", text: `🔑 ${kw.reward.text || kw.keyword}` }, playerId);
-      else this.give(playerId, kw.reward.kind, kw.reward.amount, kw.reward.text);
-      if (kw.turns) this.flipSwitch(kw.turns.name, kw.turns.to !== "off", `${character.name} passed ${kw.keyword}`);
+      applyKeywordEffects(this, kw, playerId, `${character.name} passed ${kw.keyword}`);
     }
     this.onChange();
   }

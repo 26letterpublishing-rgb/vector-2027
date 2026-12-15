@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b100e" />
+  <title>VECTOR · Keyword effects (preview)</title>
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/menu.css" />
+  <style>
+    body { padding: 0 0 40px; }
+    .sp-head { padding: 14px 14px 4px; text-align: center; }
+    .sp-head h1 { margin: 0; font-size: 18px; letter-spacing: .4em; color: var(--green-3); text-shadow: 0 0 12px rgba(74, 222, 128, .45); }
+    .sp-head p { margin: 6px auto 0; max-width: 760px; color: var(--muted); font-size: 13px; }
+    .sp-wrap { max-width: 900px; margin: 10px auto 0; padding: 0 10px; display: flex; flex-direction: column; gap: 12px; }
+    .sp-only { padding: 8px 12px; border: 1px dashed #f5a742; border-radius: 10px; color: #ffd9a8; font-size: 12px; }
+    .sp-only ol { margin: 6px 0 0; padding-left: 18px; }
+    .sp-only li { margin: 4px 0; }
+    input[type=text], input[type=number], select { font: inherit; font-size: 13px; color: var(--text); background: #08110c; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; max-width: 100%; }
+    .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .fx-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+    .fx { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: #0a140e; }
+    .fx.on { border-color: rgba(74, 222, 128, .55); }
+    .fx b.t { font-size: 11px; letter-spacing: .12em; color: var(--muted); }
+    .f { display: flex; flex-direction: column; gap: 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); min-width: 0; }
+    .f small { text-transform: none; letter-spacing: 0; font-size: 10px; }
+    .sw-row { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--text); flex-wrap: wrap; }
+    .sw-row input[type=text] { flex: 1 1 140px; text-transform: uppercase; }
+    .need { border-color: #e879f9 !important; box-shadow: 0 0 0 1px #e879f9; }
+    .need-note { color: #f0abfc; font-size: 11px; text-transform: none; letter-spacing: 0; }
+    .row-sum { font-size: 12px; color: var(--muted); }
+    .log { font-size: 12px; display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+    .log div { padding: 6px 8px; border-radius: 8px; background: #08110c; border: 1px solid var(--border); }
+    .sw-pill { display: inline-flex; gap: 6px; align-items: center; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); font-size: 12px; margin: 2px 4px 2px 0; }
+    .sw-pill.on { border-color: var(--green-3); color: var(--green-3); }
+    @media (max-width: 640px) { .grid, .fx-grid { grid-template-columns: 1fr 1fr; } .fx-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="sp-head">
+    <h1>KEYWORD EFFECTS</h1>
+    <p>Preview only: nothing here touches Vector. The Keyword editor's single ON SUCCESS dropdown becomes two, both starting at <b>No Effect</b>.</p>
+  </header>
+  <div class="sp-wrap">
+    <div class="sp-only">
+      <b>Approved by Jason (2026-12-14: "Yes, build it")</b>, with these answers:
+      <ol>
+        <li>* <b>Milestone</b> gives that one player a Milestone of their own: they pick from three Abilities or the XP, the same choice as Milestone Complete (like Superior Reverence). The party's Milestone count, Cart Mart's new weapons and Lore Videos don't move. OK?</li>
+        <li>* <b>Toggle Switch</b> keeps the on/off picker you asked for in the Switches preview ("turn [on] NAME"). Or should it always flip (on becomes off, off becomes on)?</li>
+        <li>* The old "On success, turn [on/off] SWITCH" line under the editor goes away, since Toggle Switch does its job. Old Keywords that used it open with it as a Toggle Switch effect.</li>
+        <li>* Both dropdowns can be left on No Effect (the check just shows its result under Rolls), and both can pick the same kind (for example two Toggle Switches for two switches).</li>
+      </ol>
+    </div>
+
+    <section class="tool-card">
+      <h2>Keywords <span class="count">checks and files</span></h2>
+      <div class="grid">
+        <label class="f">Keyword<input type="text" id="kw-name" value="SPOT DUDE"></label>
+        <label class="f">Clicking it<select><option>Sends a check</option><option>Opens a file</option></select></label>
+        <label class="f">Attribute<select><option>PER · Perception</option></select></label>
+        <label class="f">Skill<select><option>Awareness</option></select></label>
+        <label class="f">Difficulty<input type="number" id="kw-dc" value="8" min="1"></label>
+      </div>
+      <div class="fx-grid" style="margin-top:10px">
+        <div class="fx" data-slot="0"></div>
+        <div class="fx" data-slot="1"></div>
+      </div>
+      <div class="sw-row" style="margin-top:10px"><label><input type="checkbox"> Only if switch</label><input type="text" placeholder="SWITCH NAME" disabled style="flex:0 1 170px"></div>
+      <div class="roster-actions" style="margin-top:10px"><button type="button" class="menu-btn primary small" id="save">Save Keyword</button></div>
+      <p class="fine" id="save-msg"></p>
+      <div class="check-list" id="saved"></div>
+    </section>
+
+    <section class="tool-card">
+      <h2>Try it <span class="count">pretend a player rolls</span></h2>
+      <p class="fine">Pretend Tess rolls against the saved Keyword. Switches right now: <span id="switches"></span></p>
+      <div class="roster-actions"><button type="button" class="mini-btn go" id="pass">Tess passes</button><button type="button" class="mini-btn" id="fail">Tess fails</button><button type="button" class="mini-btn" id="old">Load an old Keyword (one ON SUCCESS)</button></div>
+      <div class="log" id="log"></div>
+    </section>
+  </div>
+
+<datalist id="sw-names"><option value="VAN SPOTTED"><option value="DOCK BURNED"></datalist>
+<script>
+const KINDS = [["none", "No Effect"], ["message", "Private message"], ["XP", "XP"], ["Karma", "Karma"], ["Reverence", "Reverence"], ["Item", "Item"], ["Award", "Award"], ["switch", "Toggle Switch"], ["milestone", "Milestone"]];
+const NAME = Object.fromEntries(KINDS);
+const fx = [{ kind: "XP", amount: 1, text: "", name: "", to: "on" }, { kind: "none", amount: 1, text: "", name: "", to: "on" }];
+const switches = { "VAN SPOTTED": false, "DOCK BURNED": true };
+let saved = null;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function slotHTML(i) {
+  const e = fx[i];
+  const opts = KINDS.map(([k, n]) => `<option value="${k}" ${e.kind === k ? "selected" : ""}>${n}</option>`).join("");
+  let extra = "";
+  if (["XP", "Karma", "Reverence"].includes(e.kind)) extra = `<label class="f">Amount<input type="number" min="1" data-f="amount" value="${e.amount}"></label>`;
+  if (e.kind === "message") extra = `<label class="f">Message<input type="text" data-f="text" value="${esc(e.text)}" placeholder="e.g. You notice the crown is a fake." class="${e.need ? "need" : ""}">${e.need ? `<span class="need-note">Write the message they get.</span>` : ""}</label>`;
+  if (e.kind === "Item" || e.kind === "Award") extra = `<label class="f">${e.kind}'s name<input type="text" data-f="text" value="${esc(e.text)}" placeholder="${e.kind === "Item" ? "e.g. Burner phone" : "e.g. Sharp Eyes"}"></label>`;
+  if (e.kind === "switch") extra = `<label class="f">Switch <small>required</small><span class="sw-row">turn <select data-f="to"><option value="on" ${e.to === "on" ? "selected" : ""}>on</option><option value="off" ${e.to === "off" ? "selected" : ""}>off</option></select><input type="text" list="sw-names" data-f="name" value="${esc(e.name)}" placeholder="SWITCH NAME" class="${e.need ? "need" : ""}"></span>${e.need ? `<span class="need-note">Type the switch's name.</span>` : ""}</label>`;
+  if (e.kind === "milestone") extra = `<span class="fine">They choose from three Abilities or the XP, like Milestone Complete, just for them.</span>`;
+  return `<b class="t">ON SUCCESS ${i + 1}</b><select data-f="kind">${opts}</select>${extra}`;
+}
+function draw() {
+  document.querySelectorAll("[data-slot]").forEach((box) => {
+    const i = Number(box.dataset.slot);
+    box.innerHTML = slotHTML(i);
+    box.classList.toggle("on", fx[i].kind !== "none");
+    box.querySelectorAll("[data-f]").forEach((el) => el.addEventListener(el.tagName === "SELECT" ? "change" : "input", () => {
+      const f = el.dataset.f;
+      fx[i][f] = f === "amount" ? Math.max(1, Number(el.value) || 1) : el.value;
+      fx[i].need = false;
+      if (el.tagName === "SELECT") draw();
+    }));
+  });
+  document.getElementById("switches").innerHTML = Object.entries(switches).map(([n, on]) => `<span class="sw-pill ${on ? "on" : ""}">${esc(n)} · ${on ? "ON" : "off"}</span>`).join("");
+}
+function summary(e) {
+  if (e.kind === "message") return `Private message "${esc(e.text.slice(0, 40))}"`;
+  if (["XP", "Karma", "Reverence"].includes(e.kind)) return `${e.amount} ${e.kind}`;
+  if (e.kind === "Item" || e.kind === "Award") return `${e.kind}: ${esc(e.text || e.kind)}`;
+  if (e.kind === "switch") return `turns ${e.to} ${esc(e.name.toUpperCase())}`;
+  if (e.kind === "milestone") return "a Milestone";
+  return "";
+}
+function drawSaved() {
+  const el = document.getElementById("saved");
+  if (!saved) { el.innerHTML = ""; return; }
+  const parts = saved.fx.filter((e) => e.kind !== "none").map(summary);
+  el.innerHTML = `<div class="check-row"><span><b>🔑 ${esc(saved.name)}</b> · PER + Awareness vs ${saved.dc}<small>Success: ${parts.length ? parts.join(" · ") : "No Effect"}</small></span><span class="roster-actions"><button type="button" class="mini-btn go">Send</button><button type="button" class="mini-btn">Edit</button><button type="button" class="mini-btn warn">Delete</button></span></div>`;
+}
+document.getElementById("save").addEventListener("click", () => {
+  const msg = document.getElementById("save-msg");
+  let bad = "";
+  fx.forEach((e) => {
+    if (e.kind === "switch" && !e.name.trim()) { e.need = true; bad ||= "Type the switch's name for Toggle Switch."; }
+    if (e.kind === "message" && !e.text.trim()) { e.need = true; bad ||= "Write the message they get on a success."; }
+  });
+  if (bad) { msg.textContent = bad; draw(); return; }
+  saved = { name: document.getElementById("kw-name").value || "SPOT DUDE", dc: document.getElementById("kw-dc").value, fx: fx.map((e) => ({ ...e })) };
+  msg.textContent = `Keyword ${saved.name} saved.`;
+  drawSaved();
+});
+const log = (t) => { const d = document.createElement("div"); d.innerHTML = t; document.getElementById("log").prepend(d); };
+document.getElementById("pass").addEventListener("click", () => {
+  if (!saved) return log("Save the Keyword first.");
+  const out = [];
+  for (const e of saved.fx) {
+    if (e.kind === "none") continue;
+    if (e.kind === "message") out.push(`Tess's phone: 🔑 ${esc(e.text)}`);
+    else if (["XP", "Karma", "Reverence"].includes(e.kind)) out.push(`Tess gets ${e.amount} ${e.kind} (the usual gift card on the phone).`);
+    else if (e.kind === "Item" || e.kind === "Award") out.push(`Tess gets the ${e.kind} "${esc(e.text || e.kind)}" on the sheet.`);
+    else if (e.kind === "switch") { const n = e.name.trim().toUpperCase(); switches[n] = e.to === "on"; out.push(`Switch ${esc(n)} is ${e.to}. GM inbox (read): "Switch ${esc(n)} is ${e.to}: Tess passed ${esc(saved.name)}."`); }
+    else if (e.kind === "milestone") out.push("Tess gets a Milestone: the reward picker opens on the phone (three Abilities or the XP).");
+  }
+  log(`<b>Tess passed ${esc(saved.name)} (PER + Awareness 11 vs ${saved.dc}).</b><br>${out.length ? out.join("<br>") : "No Effect: the result just shows under Rolls."}`);
+  draw();
+});
+document.getElementById("fail").addEventListener("click", () => log(saved ? `<b>Tess failed ${esc(saved.name)} (5 vs ${saved.dc}).</b> Nothing happens.` : "Save the Keyword first."));
+document.getElementById("old").addEventListener("click", () => {
+  // An old Keyword: reward { kind: "XP", amount: 1 } plus the old "On success, turn on VAN SPOTTED" line.
+  fx[0] = { kind: "XP", amount: 1, text: "", name: "", to: "on" };
+  fx[1] = { kind: "switch", amount: 1, text: "", name: "VAN SPOTTED", to: "on" };
+  document.getElementById("kw-name").value = "SPOT DUDE";
+  document.getElementById("kw-dc").value = 8;
+  draw();
+  log('Loaded an old Keyword: its one ON SUCCESS (1 XP) is ON SUCCESS 1, and its old "On success, turn on VAN SPOTTED" line became ON SUCCESS 2.');
+});
+draw();
+</script>
+</body>
+</html>

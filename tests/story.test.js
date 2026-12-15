@@ -48,7 +48,7 @@ test("chips: checks by short or full Attribute name, Skills, Difficulty; keyword
 
 test("stories are cleaned, saved to files and merged (keywords renamed on a clash)", () => {
   const s = cleanStory({ chapters: [{ id: "a", name: "Intro", text: "::Keyword:VAULT::" }], keywords: [{ keyword: "VAULT", attr: "INT", skill: "Computers", dc: 15, reward: { kind: "Karma", amount: 50 } }] });
-  assert.equal(s.keywords[0].reward.kind, "Karma");
+  assert.equal(s.keywords[0].effects[0].kind, "Karma", "an old reward is ON SUCCESS 1");
   assert.ok(s.quick.all, "Quick Checks default");
   const file = readStoryFile(JSON.stringify(storyFile(s)));
   assert.equal(file.ok, true);

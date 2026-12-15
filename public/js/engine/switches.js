@@ -39,7 +39,7 @@ export function setSwitch(story, name, on, now = new Date()) {
 export function switchNames(story, net = null) {
   const all = new Set(Object.keys(story?.switches || {}));
   for (const c of story?.chapters || []) for (const m of String(c.text || "").matchAll(/::\s*switch\s*:([^:]+)::/gi)) all.add(switchName(m[1]));
-  for (const k of story?.keywords || []) { if (k.onIf) all.add(k.onIf); if (k.turns?.name) all.add(k.turns.name); }
+  for (const k of story?.keywords || []) { if (k.onIf) all.add(k.onIf); if (k.turns?.name) all.add(k.turns.name); for (const e of k.effects || []) if (e.kind === "switch" && e.name) all.add(e.name); }
   const steps = [...Object.values(net?.chains || {}).flatMap((c) => c.steps || []), ...(net?.queue || []).map((q) => q.task)];
   for (const s of steps) if (s?.sw?.name) all.add(s.sw.name);
   return [...all].filter(Boolean).sort();

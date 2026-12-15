@@ -673,6 +673,14 @@ body.reduced .bs-all:not([open]) summary .bs-all-text { animation: none; }
 .story-chip.switch.on .sw-knob::after { left: 14px; background: #fff; }
 .story-chip.waiting { opacity: .4; border-style: dashed; }
 .sw-tag { color: #c084fc; }
+/* A check Keyword's two ON SUCCESS effects (2026-12-14) */
+.kw-effects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 8px 0; }
+.kw-fx { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: rgba(0, 0, 0, .18); min-width: 0; }
+.kw-fx.on { border-color: rgba(74, 222, 128, .5); }
+.kw-fx .field { margin: 0; }
+.kw-fx-sw { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.kw-fx-sw input[type=text] { flex: 1 1 120px; min-width: 0; text-transform: uppercase; }
+@media (max-width: 640px) { .kw-effects { grid-template-columns: 1fr; } }
 .sw-opt input[type=text], .sw-opt select, .story-insert input[type=text] { background: rgba(8, 18, 12, .9); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font: 16px var(--mono); }
 .sw-opt select { padding: 6px 8px; }
 .sw-opt input[type=text]:focus, .story-insert input[type=text]:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(74, 222, 128, .15); }

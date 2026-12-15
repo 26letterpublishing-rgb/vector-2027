@@ -5,13 +5,16 @@
 // campaign files:
 //   chapters: [{ id, name, text }]   the GM's notes; check chips live in the text
 //   active: chapter id
-//   keywords: [{ id, keyword, attr, skill, dc, reward }]   a check with a reward
-//     reward: { kind: "message" | "XP" | "Karma" | "Reverence" | "Item" | "Award", amount, text }
+//   keywords: [{ id, keyword, attr, skill, dc, effects }]   a check with up to two effects on success
+//     effects: [effect, effect] (Jason, 2026-12-14: two ON SUCCESS dropdowns, both "No Effect" to start)
+//     effect: { kind, amount, text, name, to }; kind: "none" | "message" | "XP" | "Karma" | "Reverence" | "Item"
+//       | "Award" | "switch" (turns switch `name` on or off, `to`) | "milestone" (a Milestone of their own)
+//     Older stories had one reward { kind, amount, text } and maybe turns { name, to }: they become
+//     effect 1 and effect 2 when the story is read (cleanKeyword).
 //   or a file Keyword (Jason, 2026-12-14; Spaceship Architect's file prompts):
 //     { id, keyword, does: "file", type, file, note }   clicking it asks the GM to pick a file
 //     type: "chain" | "encounter" | "story" | "picture"; file: the name to pick (a reminder)
-//   Any Keyword: onIf: "SWITCH" (it waits for that switch; engine/switches.js). A check Keyword: turns: { name, to }
-//     (passing it turns that switch on or off).
+//   Any Keyword: onIf: "SWITCH" (it waits for that switch; engine/switches.js).
 //   switches: { NAME: { on, at } }   the room's switches (only the GM sees them)
 //   loads: { <file fingerprint>: ISO time }   files a Keyword loaded or sent (to warn about repeats)
 //   quick: { all: [...], <playerId>: [...] }   Quick Check buttons
@@ -30,6 +33,12 @@ export const STORY_VERSION = 1;
 export const STORY_EXTENSION = ".vector-story.json";
 export const STORY_LIMITS = { chapters: 100, text: 50000, keywords: 250, quickPerColumn: 10, name: 40 };
 export const REWARD_KINDS = ["message", "XP", "Karma", "Reverence", "Item", "Award"];
+// A check Keyword's ON SUCCESS choices (two dropdowns, each its own effect).
+export const EFFECT_KINDS = ["none", ...REWARD_KINDS, "switch", "milestone"];
+export const EFFECT_NAMES = { none: "No Effect", message: "Private message", XP: "XP", Karma: "Karma", Reverence: "Reverence", Item: "Item", Award: "Award", switch: "Toggle Switch", milestone: "Milestone" };
+export const EFFECT_SLOTS = 2;
+export const AMOUNT_KINDS = ["XP", "Karma", "Reverence"];
+export const NO_EFFECT = Object.freeze({ kind: "none", amount: 1, text: "", name: "", to: "on" });
 // What a file Keyword can load (or, for a picture or PDF, send).
 export const FILE_KEYWORD_TYPES = ["chain", "encounter", "story", "picture"];
 export const FILE_KEYWORD_NAMES = { chain: "Network chain", encounter: "Encounter", story: "Story chapters", picture: "Picture or PDF" };
@@ -79,11 +88,51 @@ function cleanKeyword(raw) {
   }
   const check = cleanCheck(raw);
   if (!check || !keyword) return null;
-  const r = raw.reward || {};
-  const kind = REWARD_KINDS.includes(r.kind) ? r.kind : "message";
   const onIf = switchName(raw.onIf);
-  const turns = cleanSwitchAction(raw.turns);
-  return { id: typeof raw.id === "string" ? raw.id.slice(0, 40) : uid("kw"), keyword, ...check, reward: { kind, amount: int(r.amount, 1, 999999, 1), text: text(r.text, 400) }, ...(onIf ? { onIf } : {}), ...(turns ? { turns } : {}) };
+  return { id: typeof raw.id === "string" ? raw.id.slice(0, 40) : uid("kw"), keyword, ...check, effects: cleanEffects(raw), ...(onIf ? { onIf } : {}) };
+}
+// One ON SUCCESS effect. A Toggle Switch with no name does nothing, so it reads as No Effect.
+export function cleanEffect(raw) {
+  const kind = EFFECT_KINDS.includes(raw?.kind) ? raw.kind : "none";
+  const out = { kind, amount: int(raw?.amount, 1, 999999, 1), text: text(raw?.text, 400), name: switchName(raw?.name), to: raw?.to === "off" ? "off" : "on" };
+  return kind === "switch" && !out.name ? { ...NO_EFFECT } : out;
+}
+// A check Keyword's two effects. An older Keyword's one reward is effect 1 and its
+// "On success, turn" switch is effect 2.
+export function cleanEffects(raw) {
+  let list;
+  if (Array.isArray(raw?.effects)) list = raw.effects.slice(0, EFFECT_SLOTS).map(cleanEffect);
+  else {
+    const r = raw?.reward || {};
+    const turns = cleanSwitchAction(raw?.turns);
+    list = [cleanEffect({ ...r, kind: REWARD_KINDS.includes(r.kind) ? r.kind : "message" })];
+    if (turns) list.push(cleanEffect({ kind: "switch", ...turns }));
+  }
+  while (list.length < EFFECT_SLOTS) list.push({ ...NO_EFFECT });
+  return list;
+}
+// The effects that do something (No Effect left out).
+export const activeEffects = (kw) => (Array.isArray(kw?.effects) ? kw.effects : cleanEffects(kw)).filter((e) => e.kind !== "none");
+// The switches a Keyword's success turns: [{ name, to }].
+export const effectSwitches = (kw) => activeEffects(kw).filter((e) => e.kind === "switch" && e.name).map((e) => ({ name: e.name, to: e.to }));
+// "1 XP", "Private message \"...\"", "turns on VAN SPOTTED", "a Milestone".
+export function effectText(e) {
+  if (e.kind === "message") return `Private message "${e.text.slice(0, 60)}"`;
+  if (AMOUNT_KINDS.includes(e.kind)) return `${e.amount} ${e.kind}`;
+  if (e.kind === "Item" || e.kind === "Award") return `${e.kind}: ${e.text || e.kind}`;
+  if (e.kind === "switch") return `turns ${e.to} ${e.name}`;
+  if (e.kind === "milestone") return "a Milestone";
+  return EFFECT_NAMES.none;
+}
+// Someone passed a check Keyword: every effect goes to that player (h: LobbyHost or a stand-in with
+// send, give, flipSwitch, keywordMilestone). why: the inbox note for a switch ("Tess passed SPOT VAN").
+export function applyKeywordEffects(h, kw, playerId, why) {
+  for (const e of activeEffects(kw)) {
+    if (e.kind === "message") h.send({ type: "message", text: `🔑 ${e.text || kw.keyword}` }, playerId);
+    else if (e.kind === "switch") h.flipSwitch?.(e.name, e.to !== "off", why);
+    else if (e.kind === "milestone") h.keywordMilestone?.(playerId, kw.keyword);
+    else h.give(playerId, e.kind, e.amount, e.text);
+  }
 }
 function cleanQuick(raw) {
   const check = cleanCheck(raw);

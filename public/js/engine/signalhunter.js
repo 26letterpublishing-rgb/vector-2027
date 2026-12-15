@@ -118,7 +118,7 @@ export function chipText(chip, keywordCheck = () => null, switchOn = () => false
   if (chip?.type === "keyword") {
     const k = keywordCheck(chip.keyword);
     const base = k?.attr ? chipText({ type: "check", ...k }) : `Keyword: ${chip.keyword}`;
-    return `${base}${k?.onIf ? ` · only if ${k.onIf}` : ""}${k?.turns ? ` · success turns ${k.turns.to} ${k.turns.name}` : ""}`;
+    return `${base}${k?.onIf ? ` · only if ${k.onIf}` : ""}${[].concat(k?.turns || []).map((t) => ` · success turns ${t.to} ${t.name}`).join("")}`;
   }
   return `${chip.attr}${chip.skill ? ` + ${chip.skill}` : ""}${chip.dc ? ` / ${chip.dc}` : ""}`;
 }

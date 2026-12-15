@@ -51,10 +51,10 @@ test("Keywords keep Only if switch / On success, turn; the script's switch chip"
     { id: "b", keyword: "FOLLOW", attr: "DEX", dc: 14, reward: { kind: "message", text: "You tail it." }, onIf: "van spotted" },
     { id: "c", keyword: "MECH", does: "file", type: "encounter", onIf: "mech sent", turns: { name: "ignored" } },
   ] });
-  assert.deepEqual(story.keywords[0].turns, { name: "VAN SPOTTED", to: "on" });
+  assert.deepEqual(story.keywords[0].effects[1], { kind: "switch", amount: 1, text: "", name: "VAN SPOTTED", to: "on" }, "an old On success, turn is ON SUCCESS 2");
   assert.equal(story.keywords[1].onIf, "VAN SPOTTED");
   assert.equal(story.keywords[2].onIf, "MECH SENT");
-  assert.equal(story.keywords[2].turns, undefined, "a file Keyword has no success");
+  assert.equal(story.keywords[2].turns ?? story.keywords[2].effects, undefined, "a file Keyword has no success");
   assert.deepEqual(SW.switchNames(story), ["MECH SENT", "VAN SPOTTED"]);
   assert.deepEqual(SW.switchNames({ ...story, chapters: [{ text: "Burn it ::Switch: dock burned ::" }] }), ["DOCK BURNED", "MECH SENT", "VAN SPOTTED"], "a chip in the script counts too");
   const pieces = S.scriptPieces({ id: "c1", text: `If they burn it: ${S.switchChip("dock burned")} then ::Keyword:FOLLOW::` });

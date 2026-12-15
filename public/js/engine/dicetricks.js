@@ -18,6 +18,7 @@
 // a new session starts them over). Second Guess is per fight (unit.used, like engine/fightabilities.js).
 import { ownsAbility } from "./abilities.js";
 import { checkVerdict } from "./dice.js";
+import { applyKeywordEffects } from "./story.js";
 
 export const SECOND_GUESS = "ce:second-guess";
 export const WEIGHTED_DICE = "ce:weighted-dice";
@@ -299,12 +300,10 @@ export function invertCheck(h, pid, { checkId } = {}, now = Date.now()) {
   const word = entry.critical === "success" ? "Critical Success" : "Critical Failure";
   const title = `${entry.attr}${entry.skill ? ` + ${entry.skill}` : ""}`;
   // A Keyword check that now succeeds earns its reward (one already given stays given)*.
-  const kw = entry.keywordId && h.story?.keywords?.find((k) => k.id === entry.keywordId && k.reward);
+  const kw = entry.keywordId && h.story?.keywords?.find((k) => k.id === entry.keywordId && k.does !== "file");
   if (kw && entry.success && !entry.rewarded) {
     entry.rewarded = true;
-    if (kw.reward.kind === "message") h.send({ type: "message", text: `🔑 ${kw.reward.text || kw.keyword}` }, entry.playerId);
-    else h.give(entry.playerId, kw.reward.kind, kw.reward.amount, kw.reward.text);
-    if (kw.turns) h.flipSwitch?.(kw.turns.name, kw.turns.to !== "off", `${c.name} passed ${kw.keyword} (Inverted Outcome)`);
+    applyKeywordEffects(h, kw, entry.playerId, `${entry.name} passed ${kw.keyword} (Inverted Outcome)`);
   }
   h.send({ type: "dt-note", title: "Inverted Outcome", text: `${c.name} turned your ${title} into a ${word} (${flipped}, needed ${entry.dc}).` }, entry.playerId);
   h.send({ type: "dt-note", title: "Inverted Outcome", text: `${entry.name}'s ${title} is now a ${word}. 1 Reverence spent.` }, pid);

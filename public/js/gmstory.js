@@ -7,23 +7,35 @@
 import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
 import { escapeHtml } from "./ui/history.js";
 import { downloadJSON, pickJSONFile } from "./ui/printsheet.js";
-import { defaultDifficulty, scriptPieces, checkChip, keywordChip, findKeyword, REWARD_KINDS, STORY_LIMITS, storyFile, storyFileName, readStoryFile, mergeStory, isFileKeyword, FILE_KEYWORD_TYPES, FILE_KEYWORD_NAMES, switchChip } from "./engine/story.js";
+import { defaultDifficulty, scriptPieces, checkChip, keywordChip, findKeyword, STORY_LIMITS, EFFECT_KINDS, EFFECT_NAMES, EFFECT_SLOTS, AMOUNT_KINDS, NO_EFFECT, cleanEffects, activeEffects, effectText, storyFile, storyFileName, readStoryFile, mergeStory, isFileKeyword, FILE_KEYWORD_TYPES, FILE_KEYWORD_NAMES, switchChip } from "./engine/story.js";
 import { isSwitchOn, switchName } from "./engine/switches.js";
-import { switchDatalist, switchLine, bindSwitchLines, switchBarHTML, switchOffPopup } from "./ui/switchui.js";
+import { switchDatalist, switchLine, bindSwitchLines, switchBarHTML, switchOffPopup, SWITCH_LIST_ID } from "./ui/switchui.js";
 import { openFileKeyword } from "./gmkeywordfiles.js";
 
 const attrOptions = (sel) => [...ATTRIBUTES, "NUL"].map((a) => `<option value="${a}" ${a === sel ? "selected" : ""}>${a} · ${ATTRIBUTE_NAMES[a]}</option>`).join("");
 const skillOptions = (sel) => `<option value="">No Skill</option>${ALL_SKILLS.map((s) => `<option ${s === sel ? "selected" : ""}>${escapeHtml(s)}</option>`).join("")}`;
 const checkText = (k) => `${k.attr}${k.skill ? ` + ${escapeHtml(k.skill)}` : ""}${k.dc ? ` vs ${k.dc}` : " (open)"}`;
-const REWARD_NAMES = { message: "Private message", XP: "XP", Karma: "Karma", Reverence: "Reverence", Item: "Item", Award: "Award" };
+// What a Keyword's success does: "1 XP · turns on VAN SPOTTED" (both ON SUCCESS effects).
+const successText = (k) => activeEffects(k).map(effectText).join(" · ") || EFFECT_NAMES.none;
 const party = (ui) => Object.entries(ui.host.characters || {}).map(([pid, c]) => ({ pid, c }));
 
 function chapterOf(story) {
   return story.chapters.find((c) => c.id === story.active) || story.chapters[0];
 }
 
-// A Keyword row's switch notes (engine/switches.js).
-const swTags = (k) => `${k.onIf ? ` · <span class="sw-tag">only if ${escapeHtml(k.onIf)}</span>` : ""}${k.turns ? ` · <span class="sw-tag">success turns ${k.turns.to} ${escapeHtml(k.turns.name)}</span>` : ""}`;
+// A Keyword row's switch note (engine/switches.js).
+const swTags = (k) => `${k.onIf ? ` · <span class="sw-tag">only if ${escapeHtml(k.onIf)}</span>` : ""}`;
+// One ON SUCCESS dropdown (Jason, 2026-12-14: two of them, "No Effect" to start) and the box its choice needs.
+function effectBox(e, i) {
+  const at = (f) => `data-fx="${i}" data-f="${f}"`;
+  let extra = "";
+  if (AMOUNT_KINDS.includes(e.kind)) extra = `<label class="field">Amount<input ${at("amount")} type="number" min="1" max="999999" value="${e.amount || 1}"></label>`;
+  else if (e.kind === "message") extra = `<label class="field">Message<input ${at("text")} maxlength="400" value="${escapeHtml(e.text || "")}" placeholder="e.g. You notice the crown is a fake."></label>`;
+  else if (e.kind === "Item" || e.kind === "Award") extra = `<label class="field">${e.kind}'s name<input ${at("text")} maxlength="80" value="${escapeHtml(e.text || "")}" placeholder="${e.kind === "Item" ? "e.g. Burner phone" : "e.g. Sharp Eyes"}"></label>`;
+  else if (e.kind === "switch") extra = `<label class="field">Switch <small>required</small><span class="kw-fx-sw">turn <select ${at("to")} aria-label="On or off"><option value="on" ${e.to !== "off" ? "selected" : ""}>on</option><option value="off" ${e.to === "off" ? "selected" : ""}>off</option></select><input ${at("name")} type="text" list="${SWITCH_LIST_ID}" maxlength="40" value="${escapeHtml(e.name || "")}" placeholder="SWITCH NAME" aria-label="Switch name" required></span></label>`;
+  else if (e.kind === "milestone") extra = `<small class="fine">They choose from three Abilities or the XP, like Milestone Complete, just for them.</small>`;
+  return `<div class="kw-fx ${e.kind !== "none" ? "on" : ""}"><label class="field">On success ${i + 1}<select ${at("kind")} data-kw-redraw>${EFFECT_KINDS.map((k) => `<option value="${k}" ${e.kind === k ? "selected" : ""}>${EFFECT_NAMES[k]}</option>`).join("")}</select></label>${extra}</div>`;
+}
 
 // ------------------------------------------------------------ Script tab ---
 export function scriptHTML(ui, g) {
@@ -47,7 +59,7 @@ export function scriptHTML(ui, g) {
         const kw = findKeyword(story, p.chip.keyword);
         const wait = kw?.onIf && !isSwitchOn(story, kw.onIf) ? ` waiting" data-wait="${escapeHtml(kw.onIf)}` : "";
         if (isFileKeyword(kw)) return `<button type="button" class="story-chip keyword file ${sent ? "sent" : ""}${wait}" data-chip="${p.key}" title="${escapeHtml(kw.keyword)}: ${kw.type === "picture" ? "sends" : "loads"} ${escapeHtml(FILE_KEYWORD_NAMES[kw.type])} file">📂 ${escapeHtml(kw.keyword)}${sent ? " ✓" : ""}</button>`;
-        return `<button type="button" class="story-chip keyword ${sent ? "sent" : ""} ${kw ? "" : "missing"}${wait}" data-chip="${p.key}" title="${kw ? `${escapeHtml(kw.keyword)}: ${checkText(kw)}, reward: ${REWARD_NAMES[kw.reward.kind]}` : "No Keyword with that name yet"}">🔑 ${escapeHtml(p.chip.keyword)}${kw ? ` · ${checkText(kw)}` : " · missing"}${sent ? " ✓" : ""}</button>`;
+        return `<button type="button" class="story-chip keyword ${sent ? "sent" : ""} ${kw ? "" : "missing"}${wait}" data-chip="${p.key}" title="${kw ? `${escapeHtml(kw.keyword)}: ${checkText(kw)}, on success: ${escapeHtml(successText(kw))}` : "No Keyword with that name yet"}">🔑 ${escapeHtml(p.chip.keyword)}${kw ? ` · ${checkText(kw)}` : " · missing"}${sent ? " ✓" : ""}</button>`;
       }
       return `<button type="button" class="story-chip ${sent ? "sent" : ""}" data-chip="${p.key}">🎲 ${checkText(p.chip)}${sent ? " ✓" : ""}</button>`;
     }).join("")}</div>`;
@@ -63,13 +75,13 @@ export function scriptHTML(ui, g) {
       <input data-ins="sw" type="text" maxlength="40" list="vector-switch-names" placeholder="SWITCH NAME" aria-label="Switch name" style="width:150px;text-transform:uppercase"><button type="button" class="mini-btn go" data-insert-switch>Insert switch</button>
     </div>
     <small class="fine">Checks look like <code>::PER + Awareness / 14::</code> (Attribute, optional Skill, optional Difficulty). Keywords look like <code>::Keyword:VAULT::</code>. Switches look like <code>::Switch:DOCK BURNED::</code>. Switch to <b>Run</b> to click them during play.</small>`;
-  // Keywords: saved checks with a reward on success.
+  // Keywords: saved checks with up to two effects on success.
   const editing = st.kwEdit ? story.keywords.find((k) => k.id === st.kwEdit) : null;
-  const kw = st.kwDraft || editing || { keyword: "", does: "check", attr: "PER", skill: "", dc: 12, reward: { kind: "message", amount: 1, text: "" }, type: "chain", file: "", note: "" };
+  const kw = st.kwDraft || editing || { keyword: "", does: "check", attr: "PER", skill: "", dc: 12, effects: [{ ...NO_EFFECT }, { ...NO_EFFECT }], type: "chain", file: "", note: "" };
   const fileKw = kw.does === "file";
-  kw.reward ||= { kind: "message", amount: 1, text: "" };
+  const fx = Array.isArray(kw.effects) && kw.effects.length === EFFECT_SLOTS ? kw.effects : cleanEffects(kw);
   const kwRows = story.keywords.map((k) => isFileKeyword(k) ? `<div class="check-row"><span><b>📂 ${escapeHtml(k.keyword)}</b><small>${k.type === "picture" ? "Sends" : "Loads"}: ${FILE_KEYWORD_NAMES[k.type]}${k.file ? ` · ${escapeHtml(k.file)}` : ""}${k.note ? ` · "${escapeHtml(k.note.slice(0, 60))}"` : ""}${swTags(k)}</small></span>
-    <span class="roster-actions"><button type="button" class="mini-btn go" data-kw-file="${k.id}">${k.type === "picture" ? "Send" : "Load"}</button><button type="button" class="mini-btn" data-kw-edit="${k.id}">Edit</button><button type="button" class="mini-btn warn" data-kw-del="${k.id}">Delete</button></span></div>` : `<div class="check-row"><span><b>🔑 ${escapeHtml(k.keyword)}</b> · ${checkText(k)}<small>Success: ${REWARD_NAMES[k.reward.kind]}${k.reward.kind === "message" ? ` "${escapeHtml(k.reward.text.slice(0, 60))}"` : ` ${k.reward.kind === "Item" || k.reward.kind === "Award" ? escapeHtml(k.reward.text || k.reward.kind) : k.reward.amount}`}${swTags(k)}</small></span>
+    <span class="roster-actions"><button type="button" class="mini-btn go" data-kw-file="${k.id}">${k.type === "picture" ? "Send" : "Load"}</button><button type="button" class="mini-btn" data-kw-edit="${k.id}">Edit</button><button type="button" class="mini-btn warn" data-kw-del="${k.id}">Delete</button></span></div>` : `<div class="check-row"><span><b>🔑 ${escapeHtml(k.keyword)}</b> · ${checkText(k)}<small>Success: ${escapeHtml(successText(k))}${swTags(k)}</small></span>
     <span class="roster-actions"><button type="button" class="mini-btn go" data-kw-send="${k.id}">Send</button><button type="button" class="mini-btn" data-kw-edit="${k.id}">Edit</button><button type="button" class="mini-btn warn" data-kw-del="${k.id}">Delete</button></span></div>`).join("");
   return `<div class="gm-panel">
     <section class="tool-card story-console"><h2>Story Console <span class="count">${story.chapters.length} chapter${story.chapters.length === 1 ? "" : "s"}</span></h2>
@@ -86,7 +98,7 @@ export function scriptHTML(ui, g) {
       <label class="story-ghost fine" style="display:block;margin-top:8px"><input type="checkbox" data-ghost-chapter ${h.ghostChapterOn ? "checked" : ""}> Ghost Eyes: a hallucination can show your <b>next chapter's title</b> on a Ghost-Eyed player's Cart Mart banner</label>
     </section>
     <section class="tool-card"><h2>Keywords <span class="count">checks and files</span></h2>
-      <p class="fine">A Keyword is a check with a reward: whoever beats its Difficulty gets a private message or a reward (XP, Karma, Reverence, an Item or Award). Failing gets nothing. Or it loads a file when you click it: a Network chain, an encounter or story chapters, or sends a picture or PDF. Put it in your script as <code>::Keyword:NAME::</code> or use it from here.</p>
+      <p class="fine">A Keyword is a check: whoever beats its Difficulty gets up to two effects (a private message, XP, Karma, Reverence, an Item or Award, a Milestone, or a switch turned on or off). Failing gets nothing. Or it loads a file when you click it: a Network chain, an encounter or story chapters, or sends a picture or PDF. Put it in your script as <code>::Keyword:NAME::</code> or use it from here.</p>
       ${kwRows ? `<div class="check-list">${kwRows}</div>` : ""}
       <div class="form-grid">
         <label class="field">Keyword<input data-kw="keyword" maxlength="${STORY_LIMITS.name}" value="${escapeHtml(kw.keyword)}" placeholder="e.g. SPOT CROWN"></label>
@@ -99,12 +111,9 @@ export function scriptHTML(ui, g) {
         <label class="field" ${fileKw ? "hidden" : ""}>Attribute<select data-kw="attr">${attrOptions(kw.attr)}</select></label>
         <label class="field">Skill<select data-kw="skill">${skillOptions(kw.skill)}</select></label>
         <label class="field">Difficulty<input data-kw="dc" type="number" min="1" max="9999" value="${kw.dc || 12}"></label>
-        <label class="field">On success<select data-kw="kind">${REWARD_KINDS.map((k) => `<option value="${k}" ${kw.reward.kind === k ? "selected" : ""}>${REWARD_NAMES[k]}</option>`).join("")}</select></label>
-        <label class="field">Amount <small>XP, Karma, Reverence</small><input data-kw="amount" type="number" min="1" max="999999" value="${kw.reward.amount || 1}"></label>
       </div>
-      <label class="field" ${fileKw ? "hidden" : ""}>Message, or the Item / Award's name<input data-kw="text" maxlength="400" value="${escapeHtml(kw.reward.text || "")}" placeholder="e.g. You notice the crown is a fake."></label>
+      ${fileKw ? "" : `<div class="kw-effects">${fx.map(effectBox).join("")}</div>`}
       ${switchLine({ label: "Only if switch", on: kw.onIfOn ?? Boolean(kw.onIf), name: kw.onIf, check: 'data-kw-sw="onIf"', nameAttr: 'data-kw="onIf"' })}
-      ${fileKw ? "" : switchLine({ label: "On success, turn", on: kw.turnsOn ?? Boolean(kw.turns), name: kw.turns?.name, to: kw.turns?.to || "on", check: 'data-kw-sw="turns"', toAttr: 'data-kw="turnsTo"', nameAttr: 'data-kw="turnsName"' })}
       <div class="roster-actions"><button type="button" class="menu-btn primary small" data-kw-save>${editing ? "Save changes" : "Save Keyword"}</button>${editing ? `<button type="button" class="mini-btn" data-kw-cancel>Cancel</button>` : ""}</div>
     </section>
   </div>`;
@@ -233,20 +242,30 @@ export function bindScript(root, ui, g, { render, say, loadEncounter = () => {} 
     const d = { ...(st.kwDraft || (st.kwEdit && story().keywords.find((k) => k.id === st.kwEdit)) || {}) };
     for (const f of ["keyword", "does", "attr", "skill", "type", "file", "note"]) { const v = val(`[data-kw="${f}"]`); if (v != null) d[f] = v; }
     if (val('[data-kw="dc"]') != null) d.dc = Number(val('[data-kw="dc"]')) || 0;
-    d.reward = { ...(d.reward || {}), kind: val('[data-kw="kind"]') || d.reward?.kind || "message", amount: Number(val('[data-kw="amount"]')) || 1, text: val('[data-kw="text"]') ?? d.reward?.text ?? "" };
+    d.effects = readEffects(d.effects || cleanEffects(d));
     d.type ||= "chain";
     // The switch lines: kept as typed (a ticked box with no name yet stays ticked).
     const box = (k) => root.querySelector(`[data-kw-sw="${k}"]`);
     if (box("onIf")) { d.onIfOn = box("onIf").checked; d.onIf = val('[data-kw="onIf"]') || ""; }
-    if (box("turns")) { d.turnsOn = box("turns").checked; d.turns = { name: val('[data-kw="turnsName"]') || "", to: val('[data-kw="turnsTo"]') || "on" }; }
     return d;
   };
-  // What the switch lines say, for saving: "" / null when the box isn't ticked or has no name.
+  // The two ON SUCCESS effects as shown (a box that isn't shown keeps what it had).
+  function readEffects(before = []) {
+    return Array.from({ length: EFFECT_SLOTS }, (_, i) => {
+      const e = { ...NO_EFFECT, ...(before[i] || {}) };
+      const get = (f) => val(`[data-fx="${i}"][data-f="${f}"]`);
+      if (get("kind") != null) e.kind = get("kind");
+      if (get("amount") != null) e.amount = Math.max(1, Math.min(999999, Math.floor(Number(get("amount"))) || 1));
+      if (get("text") != null) e.text = get("text");
+      if (get("name") != null) e.name = get("name");
+      if (get("to") != null) e.to = get("to") === "off" ? "off" : "on";
+      return e;
+    });
+  }
+  // What the "Only if switch" line says, for saving: "" when the box isn't ticked or has no name.
   const swPicked = () => {
     const ticked = (k) => root.querySelector(`[data-kw-sw="${k}"]`)?.checked;
-    const onIf = ticked("onIf") ? switchName(val('[data-kw="onIf"]')) : "";
-    const name = ticked("turns") ? switchName(val('[data-kw="turnsName"]')) : "";
-    return { onIf, turns: name ? { name, to: val('[data-kw="turnsTo"]') === "off" ? "off" : "on" } : null };
+    return { onIf: ticked("onIf") ? switchName(val('[data-kw="onIf"]')) : "" };
   };
   root.querySelectorAll("[data-kw-redraw]").forEach((el) => el.addEventListener("change", () => { st.kwDraft = draft(); render(); }));
   const openFile = (k, onDone = () => {}) => openFileKeyword(k, ui, { say, loadEncounter, onDone });
@@ -267,7 +286,7 @@ export function bindScript(root, ui, g, { render, say, loadEncounter = () => {} 
       const old = st.kwEdit && s.keywords.find((k) => k.id === st.kwEdit);
       if (old) {
         if (old.keyword !== entry.keyword) for (const c of s.chapters) c.text = c.text.split(keywordChip(old.keyword)).join(keywordChip(entry.keyword));
-        for (const f of ["attr", "skill", "dc", "reward", "onIf", "turns"]) delete old[f];
+        for (const f of ["attr", "skill", "dc", "reward", "effects", "onIf", "turns"]) delete old[f];
         Object.assign(old, entry);
       } else s.keywords.push(entry);
       st.kwEdit = null;
@@ -280,17 +299,21 @@ export function bindScript(root, ui, g, { render, say, loadEncounter = () => {} 
     const s = story();
     const clash = findKeyword(s, name);
     if (clash && clash.id !== st.kwEdit) return say(`There's already a Keyword named "${clash.keyword}".`);
-    const entry = { id: st.kwEdit || `kw-${Date.now().toString(36)}`, keyword: name.slice(0, STORY_LIMITS.name), attr: val('[data-kw="attr"]'), skill: val('[data-kw="skill"]') || "", dc,
-      reward: { kind: val('[data-kw="kind"]'), amount: Number(val('[data-kw="amount"]')) || 1, text: String(val('[data-kw="text"]') || "").slice(0, 400) } };
+    // Both ON SUCCESS effects; a Toggle Switch needs its switch's name, a private message its text.
+    const effects = readEffects(st.kwDraft?.effects || (st.kwEdit && s.keywords.find((k) => k.id === st.kwEdit)?.effects) || []).map((e) => ({
+      kind: EFFECT_KINDS.includes(e.kind) ? e.kind : "none", amount: e.amount || 1, text: String(e.text || "").slice(0, e.kind === "message" ? 400 : 80), name: switchName(e.name), to: e.to === "off" ? "off" : "on" }));
+    const missing = effects.findIndex((e) => e.kind === "switch" && !e.name);
+    if (missing >= 0) { root.querySelector(`[data-fx="${missing}"][data-f="name"]`)?.focus(); return say(`Type the switch's name for On success ${missing + 1} (Toggle Switch).`); }
+    const blank = effects.findIndex((e) => e.kind === "message" && !e.text.trim());
+    if (blank >= 0) { root.querySelector(`[data-fx="${blank}"][data-f="text"]`)?.focus(); return say("Write the message they get on a success."); }
+    const entry = { id: st.kwEdit || `kw-${Date.now().toString(36)}`, keyword: name.slice(0, STORY_LIMITS.name), attr: val('[data-kw="attr"]'), skill: val('[data-kw="skill"]') || "", dc, effects };
     const sw = swPicked();
     if (sw.onIf) entry.onIf = sw.onIf;
-    if (sw.turns) entry.turns = sw.turns;
-    if (entry.reward.kind === "message" && !entry.reward.text.trim()) return say("Write the message they get on a success.");
     const old = st.kwEdit && s.keywords.find((k) => k.id === st.kwEdit);
     if (old) {
       // Renaming a Keyword renames the chips in the script that call it.
       if (old.keyword !== entry.keyword) for (const c of s.chapters) c.text = c.text.split(keywordChip(old.keyword)).join(keywordChip(entry.keyword));
-      for (const f of ["does", "type", "file", "note", "onIf", "turns"]) delete old[f];
+      for (const f of ["does", "type", "file", "note", "onIf", "turns", "reward"]) delete old[f];
       Object.assign(old, entry);
     } else s.keywords.push(entry);
     st.kwEdit = null;

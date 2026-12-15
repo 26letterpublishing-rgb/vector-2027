@@ -22,6 +22,7 @@ the working build; `../Vector 2027/` is Codex's old build.
 - `public/js/gmstory.js` + `engine/story.js`: the Story Console (Script tab: chapters, check chips, Keywords, story files) and the Quick Check panel; the story lives on LobbyHost (`h.story`, per room, in campaign files).
 - File Keywords (2026-12-14): `gmkeywordfiles.js` (the popup: load a chain/encounter/story file or send a picture/PDF from a script Keyword; `does: "file"` in engine/story.js), `engine/chainfile.js` (Network tab "Save to file").
 - Switches (2026-12-14): `engine/switches.js` (names, on/off in `story.switches`; LobbyHost `flipSwitch`), `ui/switchui.js` (the one-line options, the toggle line, the "is off" popup); `::Switch:NAME::` chips in engine/story.js. `switches-preview.html` is the approved preview.
+- Keyword effects (2026-12-14): a check Keyword has two ON SUCCESS effects (`effects`, `applyKeywordEffects` in engine/story.js; Toggle Switch, Milestone via LobbyHost `keywordMilestone`); old `reward`/`turns` are read as effects 1 and 2. `keyword-effects-preview.html` is the approved preview.
 - `public/js/engine/npcs.js`: NPC library + `buildEncounter`/`startingHexes`. An encounter is handed to
   `duel.html?encounter=1` via sessionStorage `vector.encounter` ({code, token, fighters, seats, mode});
   main.js then runs in ENCOUNTER mode in the lobby's room (HostRoom.useRoom, storageKey vector.encounterHost).

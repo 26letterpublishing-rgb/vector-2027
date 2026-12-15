@@ -6698,3 +6698,20 @@ These are now rulings, even where an older entry above still shows a *:
 - Signal Hunter: "Signal Hunter absolutely should be able to see all of this! That would be so fun." A Leaked Script
   shows readable switch chips with their state right now ("Switch: DOCK BURNED · ON"), and readable Keyword chips show
   the switch they wait for and the one their success turns ("· only if VAN SPOTTED", "· success turns on X").
+
+## 2026-12-14: A Keyword's two ON SUCCESS effects (Toggle Switch, Milestone)
+- Jason: "So for the ON SUCCESS dropdown, let's have two dropdowns. Both will show a default of 'No Effect'. But you
+  can then add one or two options to keywords. One of those options would be 'Toggle Switch' and then a new required
+  box would pop up to have the GM type in a switch. Additionally, I'd like another option for keywords to give a
+  Milestone."
+- A check Keyword has ON SUCCESS 1 and 2 (`effects` in engine/story.js), each No Effect, Private message, XP, Karma,
+  Reverence, Item, Award, Toggle Switch or Milestone, each with only the box its choice needs. Passing the check
+  applies both (`applyKeywordEffects`, also after an Inverted Outcome).
+- Jason approved the preview (`keyword-effects-preview.html`, "Yes, build it") with Claude's suggested answers:
+  - * Milestone: a Milestone of that player's own, like Superior Reverence (three Abilities or the XP). The party's
+    Milestone count, Cart Mart's new weapons and Lore Videos don't move. The GM's inbox gets a read note.
+  - * Toggle Switch keeps the on/off picker ("turn [on] NAME") from the Switches preview; the name is required.
+  - * The old "On success, turn [on/off] SWITCH" line is gone. Older Keywords and story files load with their one
+    reward as ON SUCCESS 1 and that switch as ON SUCCESS 2.
+  - * Both can stay No Effect, and both can pick the same kind (two switches, say).
+- * The Prompt & Give tab's "Prompt a check" and the Quick Check panel have no ON SUCCESS, so they are unchanged.
