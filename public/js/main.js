@@ -2641,6 +2641,7 @@ function renderRoomPanel() {
   renderRoomChip();
   const box = $("roomSetting");
   if (!box) return;
+  if (PRACTICE) { box.hidden = true; return; } // practice stays on this device: no hosting or joining from here
   if (!guest && !host) { box.innerHTML = `<div>Room <b class="room-code">${roomCode}</b><small>Enter your name to join.</small></div>`; return; }
   if (guest) {
     const seatName = guest.seat ? combat.unit(guest.seat)?.character.name : null;

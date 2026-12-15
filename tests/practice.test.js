@@ -46,3 +46,22 @@ test("practice: the dummy dodges a flat 6 and never loses a mark; Exertion comes
   assert.ok(combat.state.log.some((e) => e.text.includes("vs Training Dummy 6")));
   assert.equal(me.exertion.current, before, "Exertion spent in practice comes back");
 });
+
+test("practice: Luck Snowball's Reverence from a critical on the dummy doesn't stay", () => {
+  const combat = practice();
+  const me = combat.unit("me").character;
+  me.abilities = [...(me.abilities || []), { id: "ce:luck-snowball" }];
+  me.skills.Brawn = 10; // a punch that doubles the dummy's 6
+  until(combat, () => combat.state.pending?.type === "decision");
+  const before = { reverence: me.reverence || 0, unlocked: me.reverenceUnlocked, xp: me.xp, karma: me.karma };
+  combat.choose("me", { id: "punch", targetId: "dummy" });
+  until(combat, () => ["attack-exertion", "attack-roll"].includes(combat.state.pending?.step));
+  if (combat.state.pending.step === "attack-exertion") combat.chooseExertion(false);
+  combat.submitRoll(combat.rollSpec().sides.map((s) => s));
+  assert.equal(combat.state.pending.outcome.critical, true);
+  assert.equal(me.reverence, before.reverence + 1, "the Snowball fires during the action");
+  if (combat.state.pending?.step === "damage-confirm") combat.confirmDamageRoll();
+  if (combat.state.pending?.step === "damage-roll") combat.submitRoll(combat.rollSpec().sides.map((s) => s));
+  until(combat, () => combat.unit("me").phase === "decision", 30);
+  assert.deepEqual({ reverence: me.reverence || 0, unlocked: me.reverenceUnlocked, xp: me.xp, karma: me.karma }, before);
+});

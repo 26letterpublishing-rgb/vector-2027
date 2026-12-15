@@ -19,13 +19,15 @@ export function refillDummy(c) {
   c.hp = { stability: CONFIG.stabilityMarks, core: CONFIG.coreMarks };
 }
 // Nothing is spent in practice: what the character had when practice began.
-export const practiceSnapshot = (c) => JSON.parse(JSON.stringify({ items: c.items || [], exertion: c.exertion?.current ?? 0, ammoSpent: c.ammoSpent || null, karma: c.karma, reverence: c.reverence }));
+export const practiceSnapshot = (c) => JSON.parse(JSON.stringify({ items: c.items || [], exertion: c.exertion?.current ?? 0, ammoSpent: c.ammoSpent || null, karma: c.karma, reverence: c.reverence, reverenceUnlocked: c.reverenceUnlocked, xp: c.xp }));
 export function practiceRefill(c, snap) {
   if (!snap) return;
   c.items = JSON.parse(JSON.stringify(snap.items));
   if (c.exertion) c.exertion.current = snap.exertion;
   if (snap.ammoSpent) c.ammoSpent = { ...snap.ammoSpent }; else delete c.ammoSpent;
   c.karma = snap.karma;
-  if (snap.reverence != null) c.reverence = snap.reverence;
+  c.reverence = snap.reverence;
+  c.reverenceUnlocked = snap.reverenceUnlocked;
+  c.xp = snap.xp;
   delete c.stimThreshold;
 }
