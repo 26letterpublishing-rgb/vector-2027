@@ -48,6 +48,12 @@ function popup(html, bind) {
   addEventListener("keydown", onKey, true);
   document.body.append(layer);
   bind(layer);
+  // A warning (a different file, or one used before): Cancel is the green, focused choice (Jason, 2026-12-14).
+  if (layer.querySelector(".kwf-warn")) {
+    layer.querySelector("[data-kwf-x]")?.classList.add("primary");
+    layer.querySelector("[data-kwf-go]")?.classList.remove("primary");
+    return layer.querySelector("[data-kwf-x]")?.focus();
+  }
   layer.querySelector("[data-kwf-go], [data-kwf-pick], button")?.focus();
 }
 

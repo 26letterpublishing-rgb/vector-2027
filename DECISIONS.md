@@ -6677,3 +6677,8 @@ These are now rulings, even where an older entry above still shows a *:
 - The Network tab's task form has a name and "💾 Save to file" (a `(Vector chain).json` file). A later step sent to a
   named player is saved as "anyone", since that player may not be in the game that loads it.
 - Jason approved the preview (`keyword-files-preview.html`): "That all sounds great!" ... "Yes build it".
+
+## 2026-12-14: In a warning, Cancel is the green button
+- Jason (on the "VAN SPOTTED is off. Use it anyway?" window): "in windows like this "cancel" should be highlighted in
+  green". A popup that warns (going ahead may be a mistake) makes Cancel the green, focused button and the risky choice
+  plain. Done for the File Keyword popups when they warn (a different file, or one used before) and the Switches preview.

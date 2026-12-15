@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b100e" />
+  <title>VECTOR · Switches (preview)</title>
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/menu.css" />
+  <style>
+    body { padding: 0 0 40px; }
+    .sp-head { padding: 14px 14px 4px; text-align: center; }
+    .sp-head h1 { margin: 0; font-size: 18px; letter-spacing: .4em; color: var(--green-3); text-shadow: 0 0 12px rgba(74, 222, 128, .45); }
+    .sp-head p { margin: 6px auto 0; max-width: 760px; color: var(--muted); font-size: 13px; }
+    .sp-only { padding: 8px 12px; border: 1px dashed #f5a742; border-radius: 10px; color: #ffd9a8; font-size: 12px; }
+    .sp-only .roster-actions { margin-top: 6px; }
+    .sp-wrap { max-width: 900px; margin: 10px auto 0; padding: 0 10px; display: flex; flex-direction: column; gap: 12px; }
+    .sp-wrap .gm-panel { border-top: 1px solid var(--border); border-radius: 14px; }
+    .story-chip.keyword.file { border-color: #c084fc; background: rgba(192, 132, 252, .14); }
+    .story-chip.off { opacity: .4; border-style: dashed; }
+    .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+    .seg button { border: 0; background: none; color: var(--muted); padding: 6px 14px; font: inherit; font-size: 12px; cursor: pointer; }
+    .seg button.on { background: rgba(74, 222, 128, .18); color: var(--green-3); }
+    textarea, input[type=text], input[type=number], select { font: inherit; font-size: 13px; color: var(--text); background: #08110c; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; max-width: 100%; }
+    .sp-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); flex: 1 1 170px; min-width: 0; }
+    .sp-line { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+    .sp-edit { display: flex; flex-direction: column; gap: 10px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: #0a140e; }
+    .sp-edit h3 { margin: 0; font-size: 13px; color: var(--green-3); }
+    /* the new bits */
+    .sw-opt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 12px; color: var(--text); }
+    .sw-opt input[type=text] { width: 170px; text-transform: uppercase; }
+    .sw-opt input[type=text]:disabled { opacity: .35; }
+    .sw-new { font-size: 9.5px; letter-spacing: .12em; color: #c084fc; border: 1px solid #c084fc; border-radius: 999px; padding: 0 6px; }
+    .sw-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+    .sw-pill { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--border); background: #0d1611; color: var(--muted); border-radius: 999px; padding: 3px 10px 3px 4px; font: inherit; font-size: 11px; cursor: pointer; }
+    .sw-pill.on { border-color: #c084fc; color: #e9d5ff; background: rgba(192, 132, 252, .12); }
+    .sw-knob { position: relative; width: 28px; height: 16px; border-radius: 999px; background: #26352c; flex: none; transition: background .15s; }
+    .sw-knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #9bb0a2; transition: left .15s, background .15s; }
+    .sw-pill.on .sw-knob { background: #7c3aed; }
+    .sw-pill.on .sw-knob::after { left: 14px; background: #fff; }
+    .sw-opt select { padding: 4px 6px; }
+    .sw-tag { font-size: 10.5px; color: #c084fc; }
+    .check-row { align-items: center; }
+    .sp-task { padding: 8px 10px; border-left: 2px solid var(--green); background: #0b1610; border-radius: 0 8px 8px 0; font-size: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; align-items: center; }
+    .sp-task.done { opacity: .5; }
+    .menu-btn { border: 1px solid var(--border); background: #0d1611; color: var(--text); border-radius: 10px; padding: 9px 14px; font: inherit; font-size: 13px; cursor: pointer; }
+    .menu-btn.primary { border-color: var(--green); background: rgba(16, 52, 30, .85); color: var(--green-3); }
+    .sp-layer { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(2, 6, 4, .78); backdrop-filter: blur(5px); }
+    .sp-pop { width: min(420px, 100%); display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid #c084fc; border-radius: 14px; background: #08110c; }
+    .sp-pop h2 { margin: 0; font-size: 15px; color: #e9d5ff; }
+    .sp-pop p { margin: 0; }
+    .sp-pop .roster-actions { justify-content: flex-end; }
+    .sp-toast { position: fixed; left: 50%; bottom: 18px; translate: -50% 0; z-index: 60; max-width: calc(100% - 24px); padding: 9px 16px; border-radius: 14px; border: 1px solid var(--green); background: #0b1d12; color: var(--green-3); font-size: 13px; text-align: center; }
+  </style>
+</head>
+<body>
+  <header class="sp-head">
+    <h1>SWITCHES</h1>
+    <p>Preview: on/off switches only the GM sees. A Network task or a passed check turns one on or off; a Keyword can wait for one; you can flip any of them by hand. Nothing here touches a real game.</p>
+  </header>
+  <main class="sp-wrap" id="app"></main>
+  <datalist id="sw-names"></datalist>
+
+<script>
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const norm = (s) => String(s || "").trim().toUpperCase().replace(/\s+/g, " ").slice(0, 40);
+
+// switches: name -> on (they only exist once something names them)
+const state = {
+  switches: {},
+  keywords: [
+    { id: "k1", keyword: "SPOT VAN", does: "check", check: "PER + Awareness vs 12", onIf: "", turnsOn: "VAN SPOTTED" },
+    { id: "k2", keyword: "COURIER JOB", does: "file", type: "Network chain", onIf: "" },
+    { id: "k3", keyword: "MECH ATTACK", does: "file", type: "Encounter", onIf: "COURIER JOB DONE" },
+    { id: "k4", keyword: "FOLLOW THE VAN", does: "check", check: "DEX + Athletics vs 14", onIf: "VAN SPOTTED", turnsOn: "" },
+  ],
+  chain: [
+    { teaser: "Pick up an order.", done: false },
+    { teaser: "Wait on a corner.", done: false },
+    { teaser: "Hold the door.", done: false, turnsOn: "COURIER JOB DONE" },
+  ],
+  text: `The party wakes to a text: "You looked at the right thing."
+
+Outside, a van idles. ::Keyword:SPOT VAN:: If they spotted it, they can tail it: ::Keyword:FOLLOW THE VAN::
+
+The Network notices them. ::Keyword:COURIER JOB::
+
+Next session, if nobody stopped the courier job: ::Keyword:MECH ATTACK::`,
+  mode: "run", edit: null,
+  task: { teaser: "Hold the door.", on: true, name: "COURIER JOB DONE", to: "on" },
+};
+// Switch names already used anywhere, for the suggestions.
+function names() {
+  const all = new Set(Object.keys(state.switches));
+  for (const k of state.keywords) { if (k.onIf) all.add(k.onIf); if (k.turnsOn) all.add(k.turnsOn); }
+  for (const s of state.chain) if (s.turnsOn) all.add(s.turnsOn);
+  return [...all].sort();
+}
+const isOn = (n) => Boolean(state.switches[n]);
+function turn(n, to, why) {
+  if (!n) return;
+  state.switches[n] = to !== "off";
+  toast(`Switch ${n} is ${to === "off" ? "off" : "on"} (${why}).`);
+}
+
+// --------------------------------------------------------------- drawing ----
+function switchBar() {
+  const list = names();
+  if (!list.length) return "";
+  return `<div class="sw-bar">Switches: ${list.map((n) => `<button type="button" role="switch" aria-checked="${isOn(n)}" class="sw-pill ${isOn(n) ? "on" : ""}" data-flip="${esc(n)}" title="Click to turn it ${isOn(n) ? "off" : "on"}"><span class="sw-knob" aria-hidden="true"></span>${esc(n)}</button>`).join("")}</div>`;
+}
+function runHTML() {
+  return `<div class="story-run">${state.text.split(/(::Keyword:[^:]+::)/).map((part) => {
+    const m = part.match(/^::Keyword:(.+)::$/);
+    if (!m) return esc(part);
+    const k = state.keywords.find((x) => x.keyword === m[1].trim());
+    if (!k) return `<button type="button" class="story-chip keyword missing">🔑 ${esc(m[1])}</button>`;
+    const waiting = k.onIf && !isOn(k.onIf);
+    return `<button type="button" class="story-chip keyword ${k.does === "file" ? "file" : ""} ${waiting ? "off" : ""}" data-kw="${k.id}" title="${waiting ? `Waits for ${esc(k.onIf)}` : ""}">${k.does === "file" ? "📂" : "🔑"} ${esc(k.keyword)}</button>`;
+  }).join("")}</div>`;
+}
+// to: "on" | "off" gives the line an on/off choice ("When done, turn [on] SWITCH").
+function swOpt(label, key, value, enabled, to = null) {
+  const pick = to ? ` <select data-sw-to="${key}" aria-label="On or off" ${enabled ? "" : "disabled"}><option value="on" ${to === "on" ? "selected" : ""}>on</option><option value="off" ${to === "off" ? "selected" : ""}>off</option></select>` : "";
+  return `<label class="sw-opt"><input type="checkbox" data-sw-check="${key}" ${enabled ? "checked" : ""}> ${label}${pick} <input type="text" list="sw-names" maxlength="40" data-sw-name="${key}" value="${esc(value)}" placeholder="SWITCH NAME" ${enabled ? "" : "disabled"}><span class="sw-new">NEW</span></label>`;
+}
+function editorHTML() {
+  const k = state.edit;
+  return `<div class="sp-edit"><h3>Edit Keyword: ${esc(k.keyword)}</h3>
+    <p class="fine">(The rest of the editor stays as it is: ${k.does === "file" ? "file type, file name, note" : "Attribute, Skill, Difficulty, reward"}.)</p>
+    ${swOpt("Only if switch", "onIf", k.onIf, Boolean(k.onIf))}
+    ${k.does === "check" ? swOpt("On success, turn", "turnsOn", k.turnsOn, Boolean(k.turnsOn), k.turnsTo || "on") : ""}
+    <div class="roster-actions"><button type="button" class="menu-btn primary" data-save>Save Keyword</button><button type="button" class="menu-btn" data-cancel>Cancel</button></div></div>`;
+}
+function kwRow(k) {
+  const bits = [k.does === "file" ? `Loads: ${k.type}` : k.check];
+  if (k.onIf) bits.push(`<span class="sw-tag">only if ${esc(k.onIf)}</span>`);
+  if (k.turnsOn) bits.push(`<span class="sw-tag">success turns ${k.turnsTo || "on"} ${esc(k.turnsOn)}</span>`);
+  return `<div class="check-row"><span><b>${k.does === "file" ? "📂" : "🔑"} ${esc(k.keyword)}</b><small>${bits.join(" · ")}</small></span>
+    <span class="roster-actions"><button type="button" class="mini-btn" data-edit="${k.id}">Edit</button></span></div>`;
+}
+function render() {
+  document.getElementById("sw-names").innerHTML = names().map((n) => `<option value="${esc(n)}">`).join("");
+  const t = state.task;
+  document.getElementById("app").innerHTML = `
+  <div class="sp-only"><b>Preview only.</b> Try it: click SPOT VAN and pretend the check passed; finish the courier chain (or let an NPC do it); watch the dimmed chips wake up. Tap a switch's toggle in the Switches line to flip it by hand.
+    <div class="roster-actions"><button type="button" class="mini-btn" data-reset>Start over</button></div></div>
+  <div class="gm-panel">
+    <section class="tool-card"><h2>Script tab: Story Console</h2>
+      <div class="sw-bar" style="justify-content:space-between"><div class="seg"><button type="button" class="${state.mode === "write" ? "on" : ""}" data-mode="write">Write</button><button type="button" class="${state.mode === "run" ? "on" : ""}" data-mode="run">Run</button></div></div>
+      ${state.mode === "run" ? runHTML() : `<textarea rows="9" data-text style="width:100%">${esc(state.text)}</textarea>`}
+      ${switchBar()}
+    </section>
+    <section class="tool-card"><h2>Keywords</h2>
+      ${state.keywords.map(kwRow).join("")}
+      ${state.edit ? editorHTML() : ""}
+    </section>
+    <section class="tool-card"><h2>Network tab <span class="count">shortened</span></h2>
+      <p class="fine">Make a task: the form stays as it is. The new line, under each step:</p>
+      <div class="sp-edit"><h3>Step 3: ${esc(t.teaser)}</h3><p class="fine">(teaser, the task, Karma, time…)</p>
+        ${swOpt("When done, turn", "task", t.name, t.on, t.to)}</div>
+      <p class="fine" style="margin-top:6px">The courier chain, already running:</p>
+      ${state.chain.map((s, i) => `<div class="sp-task ${s.done ? "done" : ""}"><span><b>Step ${i + 1}:</b> ${esc(s.teaser)}${s.turnsOn ? ` <span class="sw-tag">turns ${s.turnsTo || "on"} ${esc(s.turnsOn)}</span>` : ""}</span>
+        ${s.done ? `<span class="fine">${esc(s.done)}</span>` : state.chain.slice(0, i).every((x) => x.done) ? `<span class="roster-actions"><button type="button" class="mini-btn go" data-step="${i}" data-by="player">A player finished it</button><button type="button" class="mini-btn" data-step="${i}" data-by="npc">Missed: NPC completed this</button></span>` : `<span class="fine">waiting</span>`}</div>`).join("")}
+    </section>
+  </div>`;
+  bind();
+}
+
+function bind() {
+  const $ = (s) => document.querySelector(s), $$ = (s) => document.querySelectorAll(s);
+  $$("[data-mode]").forEach((b) => (b.onclick = () => { state.mode = b.dataset.mode; render(); }));
+  $("[data-text]")?.addEventListener("input", (e) => { state.text = e.target.value; });
+  $("[data-reset]").onclick = () => location.reload();
+  $$("[data-flip]").forEach((b) => (b.onclick = () => { const n = b.dataset.flip; state.switches[n] = !isOn(n); render(); }));
+  $$("[data-edit]").forEach((b) => (b.onclick = () => { state.edit = { ...state.keywords.find((k) => k.id === b.dataset.edit) }; render(); }));
+  $$("[data-sw-check]").forEach((c) => (c.onchange = () => {
+    const box = document.querySelector(`[data-sw-name="${c.dataset.swCheck}"]`);
+    box.disabled = !c.checked;
+    const sel = document.querySelector(`[data-sw-to="${c.dataset.swCheck}"]`);
+    if (sel) sel.disabled = !c.checked;
+    if (c.checked) box.focus();
+  }));
+  // The Network task's switch: the courier chain's last step follows it.
+  const taskBox = $('[data-sw-name="task"]'), taskCheck = $('[data-sw-check="task"]');
+  const taskTo = $('[data-sw-to="task"]');
+  const syncTask = () => { state.task.on = taskCheck.checked; state.task.name = norm(taskBox.value); state.task.to = taskTo.value; state.chain[2].turnsOn = state.task.on ? state.task.name : ""; state.chain[2].turnsTo = state.task.to; };
+  taskBox.onchange = () => { syncTask(); render(); };
+  taskTo.onchange = () => { syncTask(); render(); };
+  taskCheck.addEventListener("change", () => { syncTask(); render(); });
+  $("[data-cancel]")?.addEventListener("click", () => { state.edit = null; render(); });
+  $("[data-save]")?.addEventListener("click", () => {
+    const k = state.edit;
+    for (const key of ["onIf", "turnsOn"]) {
+      const c = $(`[data-sw-check="${key}"]`);
+      if (c) k[key] = c.checked ? norm($(`[data-sw-name="${key}"]`).value) : "";
+    }
+    if ($('[data-sw-to="turnsOn"]')) k.turnsTo = $('[data-sw-to="turnsOn"]').value;
+    state.keywords[state.keywords.findIndex((x) => x.id === k.id)] = k;
+    state.edit = null;
+    render();
+  });
+  $$("[data-kw]").forEach((b) => (b.onclick = () => {
+    const k = state.keywords.find((x) => x.id === b.dataset.kw);
+    if (k.onIf && !isOn(k.onIf)) return popup(`<h2>${esc(k.onIf)} is off</h2><p>${esc(k.keyword)} waits for that switch. Use it anyway?</p>
+      <div class="roster-actions"><button type="button" class="menu-btn primary" data-x>Cancel</button><button type="button" class="menu-btn" data-go>Use it anyway</button></div>`, () => use(k), true);
+    use(k);
+  }));
+  $$("[data-step]").forEach((b) => (b.onclick = () => {
+    const s = state.chain[Number(b.dataset.step)];
+    s.done = b.dataset.by === "npc" ? "an NPC completed it" : "finished by Tess";
+    render();
+    if (s.turnsOn) turn(s.turnsOn, s.turnsTo, b.dataset.by === "npc" ? "an NPC completed the task" : "the task was done");
+    render();
+  }));
+}
+
+function use(k) {
+  if (k.does === "file") return toast(`(The ${k.type} file popup opens, as it does now.)`);
+  popup(`<h2>${esc(k.keyword)} sent</h2><p class="fine">${esc(k.check)}. The check goes out as it does now.</p>
+    <p class="sp-only" style="margin:0">Preview only: what did Tess roll?</p>
+    <div class="roster-actions"><button type="button" class="menu-btn" data-x>Failed</button><button type="button" class="menu-btn primary" data-go>Passed</button></div>`, () => {
+    if (k.turnsOn) turn(k.turnsOn, k.turnsTo, `Tess passed ${k.keyword}`); else toast(`Tess passed ${k.keyword}.`);
+    render();
+  });
+}
+// warn: a warning, so Cancel is the green, focused choice (Jason, 2026-12-14).
+function popup(html, onGo, warn = false) {
+  const l = Object.assign(document.createElement("div"), { className: "sp-layer" });
+  l.innerHTML = `<div class="sp-pop" role="dialog" aria-modal="true">${html}</div>`;
+  const close = () => l.remove();
+  l.onclick = (e) => { if (e.target === l) close(); };
+  document.body.append(l);
+  l.querySelector("[data-x]").onclick = close;
+  l.querySelector("[data-go]").onclick = () => { close(); onGo(); };
+  l.querySelector(warn ? "[data-x]" : "[data-go]").focus();
+}
+addEventListener("keydown", (e) => { if (e.key === "Escape") document.querySelector(".sp-layer")?.remove(); });
+function toast(msg) {
+  document.querySelector(".sp-toast")?.remove();
+  const t = Object.assign(document.createElement("div"), { className: "sp-toast", role: "status", textContent: msg });
+  document.body.append(t);
+  setTimeout(() => t.remove(), 3400);
+}
+render();
+</script>
+</body>
+</html>
