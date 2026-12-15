@@ -6655,3 +6655,10 @@ These are now rulings, even where an older entry above still shows a *:
 - Jason: "when the 26letterpublishing logo first appears, the sound of it materializing plays a bit too late." The sound
   only played as each cell locked, about 1.5 s after the first cells showed. Now each cell also sounds as it first shows
   (`early` in terminal.js `formCells`). Jason: "same with the Vector logo itself", so the VECTOR title does it too.
+
+## 2026-12-14: Grey characters see the Grey Class pictures
+- Jason: "when the Grey class is chosen, we will use the Grey Class pictures. Otherwise we are using the humans."
+  The Class panels in creation show `assets/creation/grey/class-*.jpg` when the Race is Grey (ui/creationpanel.js
+  `picture`), falling back to the human picture. Every Grey sees the same Class picture whatever their Sex.
+- Jason made the six on Hugging Face; Black Courier uses the Grey reference picture (Jason: "Let's just use that
+  image"). Claude greyed the skin the generator left human-coloured. Jason approved the preview (`grey-class-preview.html`).

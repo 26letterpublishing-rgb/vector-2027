@@ -664,7 +664,7 @@ function renderPlayerSoft() {
 const creationPanel = (kind, name) => {
   if (!name) return "";
   const key = kind + ":" + name;
-  return `<div class="lore-panel${ui.panelKey === key ? " open" : ""}" data-panel="${escapeHtml(key)}"><div class="lp-inner">${creationPanelHTML(kind, name, { sex: ui.wizard?.sex })}</div></div>`;
+  return `<div class="lore-panel${ui.panelKey === key ? " open" : ""}" data-panel="${escapeHtml(key)}"><div class="lp-inner">${creationPanelHTML(kind, name, { sex: ui.wizard?.sex, race: ui.wizard?.race })}</div></div>`;
 };
 // Sex comes first (Jason, 2026-12-08), so the Race and Class pictures can match it.
 const CLASSIC_STEPS = [["sex", "Sex"], ["name", "Name & Color"], ["race", "Race"], ["class", "Class"], ["skills", "Skills"], ["id", "Network ID"], ["icon", "Icon"]];

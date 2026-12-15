@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VECTOR · Grey Class pictures preview</title>
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/menu.css" />
+  <link rel="stylesheet" href="css/terminal.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
+  <style>
+    body.term { min-height: 100svh; }
+    .gp { max-width: 1180px; margin: 0 auto; padding: 24px 14px 60px; }
+    .gp h1 { font-size: .9rem; text-align: center; }
+    .gp-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 14px 0; }
+    .gp-row button { font: inherit; font-size: .55rem; padding: 8px 12px; background: none; color: var(--t-muted); border: 1px solid var(--t-dim); cursor: pointer; }
+    .gp-row button.on { color: var(--t-bright); border-color: var(--t-green); }
+    .gp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; align-items: start; }
+  </style>
+</head>
+<body class="term">
+  <div class="gp">
+    <h1>GREY CLASS PICTURES · PREVIEW</h1>
+    <div class="gp-row" id="races"></div>
+    <div class="gp-grid" id="grid"></div>
+  </div>
+  <script type="module">
+    // Standalone preview (2026-12-14): a Grey sees the Grey Class pictures, every other Race the human ones.
+    import { creationPanelHTML, CLASS_LORE } from "./js/ui/creationpanel.js";
+    let race = "Grey";
+    function draw() {
+      document.getElementById("races").innerHTML = ["Grey", "Human", "Nordic Flaxen", "Draco Prime"].map((r) => `<button type="button" class="${r === race ? "on" : ""}" data-r="${r}">${r}</button>`).join("");
+      document.getElementById("grid").innerHTML = Object.keys(CLASS_LORE).map((name) => {
+        return creationPanelHTML("class", name, { race });
+      }).join("");
+      document.querySelectorAll("[data-r]").forEach((b) => b.addEventListener("click", () => { race = b.dataset.r; draw(); }));
+    }
+    draw();
+  </script>
+</body>
+</html>
