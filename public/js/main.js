@@ -43,6 +43,7 @@ import { HistoryCard, Telemetry, clockText, escapeHtml } from "./ui/history.js";
 import { openPrintSheet, downloadCharacter, pickCharacterFile } from "./ui/printsheet.js";
 import { openPrompt, openPhysicalDice, openManualTotal, closePrompt, isPromptOpen, promptKey } from "./ui/rollprompt.js";
 import { sound } from "./ui/sound.js";
+import { PRACTICE_RULES, makeTrainingDummy } from "./engine/practice.js";
 import { audioPrefs, setAudioPref, gmAudio, setGmAudio } from "./ui/audioprefs.js";
 import { music } from "./ui/music.js";
 import { fightMusicEvent, endOfFight, releaseEnd, shareGmAudio, syncMusic } from "./fight/fightmusic.js";
@@ -113,6 +114,14 @@ export const ENCOUNTER = (() => {
   return null;
 })();
 
+// Practice (engine/practice.js, Jason 2026-12-15): duel.html?practice. A player's own character (handed over in
+// sessionStorage "vector.practice") against the Training Dummy, on this device only. Without one, John Doe practises.
+export const PRACTICE = !ENCOUNTER && new URLSearchParams(location.search).has("practice");
+const PRACTICE_CHAR = (() => {
+  if (!PRACTICE) return null;
+  try { return JSON.parse(sessionStorage.getItem("vector.practice") || "null"); } catch { return null; }
+})();
+
 // The arena: the size the GM picked for this encounter (Small 8 x 4 otherwise).
 // The GM can still change it before Begin Combat; phones follow the GM's size.
 export const board = createBoard(clampArena(ENCOUNTER?.arena || {}));
@@ -120,7 +129,9 @@ export const board = createBoard(clampArena(ENCOUNTER?.arena || {}));
 // Explore Features fighters: two PCs (John and Jane Doe) and OP Johnson.
 const setup = ENCOUNTER
   ? Object.fromEntries(ENCOUNTER.fighters.map((f) => [f.id, { name: f.name, team: f.team, sprite: f.sprite }]))
-  : {
+  : PRACTICE
+    ? { [PRACTICE_CHAR?.id || "john"]: { name: PRACTICE_CHAR?.name || "John Doe", team: "pc", rating: 1, sprite: PRACTICE_CHAR?.sprite || "Commuter" }, [PRACTICE_RULES.dummyId]: { name: "Training Dummy", team: "npc", sprite: PRACTICE_RULES.dummySprite } }
+    : {
     john: { name: "John Doe", team: "pc", rating: 1, sprite: "Commuter", reverence: 0 },
     jane: { name: "Jane Doe", team: "pc", rating: 1, sprite: "Night-Shift-Nurse", reverence: 0 },
     op: { name: "OP Johnson", team: "npc", rating: 1, sprite: "Combat-Specialist" },
@@ -131,6 +142,8 @@ const PC_IDS = FIGHTER_IDS.filter((id) => setup[id].team === "pc");
 
 function buildFighter(id) {
   if (ENCOUNTER) return JSON.parse(JSON.stringify(ENCOUNTER.fighters.find((f) => f.id === id)));
+  if (PRACTICE && id === PRACTICE_RULES.dummyId) return makeTrainingDummy();
+  if (PRACTICE_CHAR && id === PRACTICE_CHAR.id) return { ...JSON.parse(JSON.stringify(PRACTICE_CHAR)), team: "pc" };
   const s = setup[id];
   const c = Object.assign(makeDuelFighter({ id, name: s.name, team: s.team, rating: s.rating, sprite: s.sprite }), IDENTITY[id]);
   // Explore Features can hand PCs some Reverence to try rerolls.
@@ -212,6 +225,7 @@ export function setAtbColor(id, color) {
 // Encounters carry HP and Exertion over from earlier fights (Jason: only
 // resting refills them, coming later); the Explore duel starts fresh.
 export const combat = new Combat({ board, fighters: FIGHTER_IDS.map(buildFighter), rng: secureRandom, freeForAll: ENCOUNTER ? ENCOUNTER.mode === "ffa" : true, carryOver: Boolean(ENCOUNTER) });
+if (PRACTICE) combat.state.practice = true;
 // Once-per-fight Class Abilities (a phone's copy sends them to the GM instead).
 combat.useFightAbility = (unitId, id, opts = {}) => useFightAbility(combat, unitId, id, opts);
 combat.on((event) => deathEvent(event)); // Death saves: Game Over on the dying player's screen only (fight/deathsave.js)
@@ -777,6 +791,7 @@ setUpDrones(); // Drone Shepherd (fight/drones.js): the Drones on the map
 // original spots.
 function defaultHexes() {
   const small = board.cols === 8 && board.rows === 4;
+  if (PRACTICE) return { [PC_IDS[0]]: { col: 1, row: 1 }, [PRACTICE_RULES.dummyId]: { col: 4, row: 1 } };
   if (!ENCOUNTER && small) return { john: { col: 1, row: 1 }, jane: { col: 3, row: 3 }, op: { col: 6, row: 1 } };
   const hexes = startingHexes(ENCOUNTER ? ENCOUNTER.fighters : FIGHTER_IDS.map((id) => ({ id, team: setup[id].team })), board);
   // A loaded encounter file: its NPCs on their saved hexes, the party around them.
@@ -797,7 +812,7 @@ placeStartingHexes();
 // Explore Features' small arena starts with set pieces (Jason, 2026-12-11: "a Mech right next to John Doe",
 // "level hexes and a couple of objects"). The GM can still move, remove or flatten them before Begin Combat.
 function exploreSetPieces() {
-  if (ENCOUNTER || roomCode || board.cols !== 8 || board.rows !== 4) return; // (roomCode: `guest` isn't set yet when this first runs)
+  if (ENCOUNTER || roomCode || PRACTICE || board.cols !== 8 || board.rows !== 4) return; // (roomCode: `guest` isn't set yet when this first runs)
   combat.placeMech({ col: 2, row: 1 }); // next to John (1,1)
   combat.paintTerrain([{ col: 4, row: 0 }, { col: 5, row: 0 }, { col: 3, row: 0 }, { col: 7, row: 2 }, { col: 7, row: 3 }], 1);
   combat.paintTerrain([{ col: 4, row: 0 }, { col: 7, row: 3 }], 1); // two of them at level 2
@@ -1485,7 +1500,7 @@ function decisionHTML(unit) {
   if (unit.carrying && !app.sel.actionId) hint = `You're carrying <b>${escapeHtml(combat.unit(unit.carrying)?.character.name || "")}</b>: Move at half speed, or Put Down.`;
   if (unit.detaining) hint = `You're holding <b>${escapeHtml(combat.unit(unit.detaining)?.character.name || "")}</b>. <b>Keep Holding</b>, or <b>Release</b> them and choose another action.`;
   return `
-    <div class="turn-row"><span class="prompt">${escapeHtml(unit.character.name)} · choose an action</span><span class="secs" data-live="cmd">${p.commandTotal == null ? "no limit" : ""}</span></div>
+    <div class="turn-row"><span class="prompt">${escapeHtml(unit.character.name)} · choose an action</span><span class="secs" data-live="cmd">${p.commandTotal == null ? (combat.state.practice ? "∞" : "no limit") : ""}</span></div>
     <div class="turn-line" data-live="cmdline"><div></div></div>
     <div class="sw-row" data-preview-row data-unit="${escapeHtml(unit.id)}" data-shown="${previewId}">${previewRowHTML(unit, previewId)}</div>
     <div class="action-row">${buttons}${unit.character.holdLocked || unit.detainedBy || unit.detaining ? "" : app.holdArmed
@@ -1564,6 +1579,7 @@ function watchHTML() {
 
 function bindActionBox(box) {
   box.querySelectorAll("[data-open-sheet]").forEach((n) => n.addEventListener("click", () => openSheet(n.dataset.openSheet)));
+  box.querySelector("[data-practice-open]")?.addEventListener("click", openPractice);
   box.querySelector("[data-milestone-open]")?.addEventListener("click", () => {
     app.milestoneShown.clear();
     checkMilestones(lobbyClient?.character);
@@ -2935,6 +2951,25 @@ export let lobbyClient = null;
 
 // The party stands in the middle of the map; this player's own character is
 // "their seat" (its sheet is in the side tabs, its slice on the ring).
+// Practice from the home screen (Jason, 2026-12-15): duel.html?practice in a frame over this screen, so the room stays
+// connected. It closes by itself when the GM starts a fight. The frame shares this tab's sessionStorage.
+let practiceLayer = null;
+function openPractice() {
+  if (practiceLayer || !lobbyClient?.character) return;
+  try { sessionStorage.setItem("vector.practice", JSON.stringify(lobbyClient.character)); } catch { return; }
+  practiceLayer = document.createElement("div");
+  practiceLayer.className = "gm-menu-layer practice-layer";
+  practiceLayer.innerHTML = `<iframe title="Practice" src="./duel.html?practice"></iframe>`;
+  document.body.append(practiceLayer);
+}
+export function closePractice() {
+  practiceLayer?.remove();
+  practiceLayer = null;
+}
+addEventListener("message", (e) => {
+  if (e.origin === location.origin && e.data?.type === "close-practice" && e.source === practiceLayer?.querySelector("iframe")?.contentWindow) closePractice();
+});
+
 function showPartyAtHome() {
   const me = lobbyClient.character;
   setNoteOwner(me); // the inbox's notes are this character's
@@ -2966,6 +3001,7 @@ function homeHTML() {
     <div class="status-line">You are <b>${escapeHtml(me.name)}</b>. When the GM starts a fight, it begins right here.</div>
     ${me.pendingMilestones?.length ? `<div class="home-xp milestone"><span>🏆 <b>Milestone ${me.pendingMilestones[0].n}</b> reward waiting</span><button class="chip-btn go" type="button" data-milestone-open>Choose ›</button></div>` : ""}
     ${xp ? `<div class="home-xp"><span><b>${xp} XP</b> to spend</span><button class="chip-btn go" type="button" data-open-sheet="attributes">Spend XP ›</button></div>` : ""}
+    <div class="home-xp practice"><span>🎯 <b>Practice</b> on the Training Dummy</span><button class="chip-btn go" type="button" data-practice-open>Practice ›</button></div>
     ${others.length ? `<div class="hint">Party: ${others.map((c) => `<b>${escapeHtml(c.name)}</b>`).join(", ")}</div>` : ""}`;
 }
 
@@ -2975,6 +3011,7 @@ app.milestoneShown = new Set();
 
 // Keep the guest's own colours and seat-dependent UI in step with the GM.
 function afterRemoteState() {
+  if (practiceLayer && !atHome()) closePractice(); // the GM started a fight: practice is over
   for (const u of combat.state.units) IDENTITY[u.id] = { color: u.character.color, colorDark: u.character.colorDark };
   // In a room-lobby fight, teach this player things as they first come up.
   if (app.fightLive && app.lobbyRoom && guest.seat) checkTutorials(combat.unit(guest.seat)?.character, { inFight: true });
@@ -3000,6 +3037,7 @@ if (roomCode) {
   // An encounter uses the lobby's room, with each player already seated as
   // their own character. Explore Features resumes its own room, if any.
   if (ENCOUNTER) { host.useRoom({ code: ENCOUNTER.code, token: ENCOUNTER.token, seats: ENCOUNTER.seats }); setUpGmMenu(); }
+  else if (PRACTICE) startPractice();
   else host.resumeIfHosting();
   // Keep phones updated even while the GM's tab is in the background
   // (browsers stop animation frames there, but phone answers still arrive).
@@ -3007,6 +3045,26 @@ if (roomCode) {
 }
 renderRoomPanel();
 renderInbox();
+
+// Practice: straight in, as the player's own view, the dummy a few hexes away, the clock running, every sound off.
+function startPractice() {
+  const me = PC_IDS[0];
+  document.body.classList.add("practice");
+  combat.begin();
+  setView(me);
+  $("viewGm").hidden = true;
+  sound.mute(true);
+  $("exitLabel").innerHTML = "Leave practice<small>Back to where you were.</small>";
+  $("exitLink").textContent = "↩ Back";
+  const leave = (e) => { e?.preventDefault(); if (window.parent !== window) window.parent.postMessage({ type: "close-practice" }, location.origin); else location.replace("./"); };
+  $("exitLink").addEventListener("click", leave);
+  const pill = document.createElement("button");
+  pill.className = "pill practice-leave";
+  pill.type = "button";
+  pill.textContent = "↩ leave practice";
+  pill.addEventListener("click", leave);
+  $("viewGm").parentElement.appendChild(pill);
+}
 
 // Settings › Return to main menu (Explore Features), or back to the room
 // lobby (an encounter: GM ends it for everyone; a phone just heads back).
@@ -3049,7 +3107,9 @@ startHallucinations(); // Ghost Eyes hallucinations: this player's own device on
 startAttributeTinting(); // colour every Attribute mention (STR, DEX, ...) in its card colour
 combat.log(roomCode
   ? "Connected. Waiting for the GM."
-  : ENCOUNTER
+  : PRACTICE
+    ? "Practice: hit the Training Dummy as much as you like. Nothing is used up."
+    : ENCOUNTER
     ? `Encounter: ${combat.state.units.length} fighters. GM: drag fighters to any hex, then Begin Combat.`
     : "VECTOR naked combat playtest. GM: drag fighters to any hex, then Begin Combat.", { kind: "system" });
 requestAnimationFrame(frame);

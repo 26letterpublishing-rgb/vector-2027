@@ -1,0 +1,48 @@
+// Practice with the Training Dummy (Jason, 2026-12-15; engine/practice.js).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Combat } from "../public/js/engine/combat.js";
+import { makeDuelFighter } from "../public/js/engine/rules.js";
+import { createBoard } from "../public/js/engine/hexgrid.js";
+import { makeTrainingDummy } from "../public/js/engine/practice.js";
+
+function practice() {
+  const board = createBoard({ cols: 8, rows: 4 });
+  const me = makeDuelFighter({ id: "me", name: "Me", team: "pc", rating: 6 });
+  const combat = new Combat({ board, fighters: [me, makeTrainingDummy()], rng: () => 0.5 });
+  combat.state.practice = true;
+  combat.place("me", { col: 1, row: 1 });
+  combat.place("dummy", { col: 2, row: 1 });
+  combat.begin();
+  return combat;
+}
+const until = (combat, fn, max = 60) => { for (let t = 0; t < max && !fn(); t += 0.05) combat.advance(0.05); };
+
+test("practice: no Command Window limit, the dummy never acts", () => {
+  const combat = practice();
+  until(combat, () => combat.state.pending?.type === "decision");
+  assert.equal(combat.state.pending.unitId, "me");
+  assert.equal(combat.state.pending.commandTotal, null, "∞");
+  assert.equal(combat.unit("dummy").atb, 0);
+});
+
+test("practice: the dummy dodges a flat 6 and never loses a mark; Exertion comes back", () => {
+  const combat = practice();
+  until(combat, () => combat.state.pending?.type === "decision");
+  const me = combat.unit("me").character;
+  const before = me.exertion.current;
+  combat.choose("me", { id: "punch", targetId: "dummy" });
+  until(combat, () => combat.state.pending?.step === "attack-exertion" || combat.state.pending?.step === "attack-roll");
+  if (combat.state.pending.step === "attack-exertion") combat.chooseExertion(true);
+  combat.submitRoll(combat.rollSpec().sides.map((s) => s)); // best roll
+  const p = combat.state.pending;
+  assert.equal(p.defense.check.total, 6);
+  if (p.step === "damage-confirm") combat.confirmDamageRoll();
+  if (combat.state.pending?.step === "damage-roll") combat.submitRoll(combat.rollSpec().sides.map((s) => s));
+  until(combat, () => combat.unit("me").phase === "decision", 30);
+  const dummy = combat.unit("dummy");
+  assert.deepEqual(dummy.character.hp, { stability: 10, core: 10 });
+  assert.equal(dummy.defeated, false);
+  assert.ok(combat.state.log.some((e) => e.text.includes("vs Training Dummy 6")));
+  assert.equal(me.exertion.current, before, "Exertion spent in practice comes back");
+});

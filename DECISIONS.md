@@ -6806,3 +6806,15 @@ campaign setup choice "Debt / Debt Jail Extraction" (every PC broke out of Debt 
 about a family member. 720 − 500 is below the 300 floor, so they start at 300 (Jason: "300 (the floor)").
 Code: roomsetup.js applyStart (DEBT_JAIL_CREDIT_DROP); test tests/debtcredit.test.js. Characters made before this keep
 their score.
+
+## 2026-12-15: Practice with a Training Dummy
+
+Jason: "Players not in combat should be able to practice their actions. The non-encounter map should have a training
+dummy that has 'infinite hp'. The command window would be infinite (show infinity symbol) and players can target the
+dummy like an NPC. it would always 'dodge' with a rating of 6. Range modifiers would be standard. While in this
+'non-encounter' arena, no actions make sounds." His answers: a flat 6 (no roll), each phone practises alone (no GM),
+nothing is spent (ammo, Exertion, items come back; no XP or Karma). Preview approved: "i approve, add it to the home
+screen". The home screen (between fights) has a Practice button; practice opens over it in a frame, so the room stays
+connected, and it closes by itself when the GM starts a fight. Code: engine/practice.js, combat.js (state.practice,
+character.trainingDummy, resolveVsDummy), main.js (duel.html?practice, openPractice), sound.mute; tests/practice.test.js.
+The dummy uses the Box Utility Robot sprite for now.

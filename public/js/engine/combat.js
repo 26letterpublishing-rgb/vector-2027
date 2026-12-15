@@ -11,6 +11,7 @@
 //   attack that needs rolls (state.pending.type === "resolution").
 //   Combat time is frozen while anything is pending, except that a PC whose
 //   Command Window expired lets everyone else run at 0.2x speed.
+import { PRACTICE_RULES, isDummy, refillDummy, practiceSnapshot, practiceRefill } from "./practice.js";
 import { fmtDamage } from "./bignum.js";
 import { MINI_RULES, GUARD_RULES, COUNTER_RULES, CARRY_RULES, LOOT_RULES, DETAIN_RULES, DISARM_RULES, CONFIG, ACTIONS, WRESTLE_NEEDS, PRONE_ACTIONS, WEAPONS, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECHS, MECH_WEAPONS, MECH_RULES, FIRE_RULES, GRENADES, GRENADE_RULES, ATTACHMENTS, withAttachments, weaponById } from "./config.js";
 import {
@@ -115,6 +116,7 @@ export class Combat {
 
   // A PC's full Command Window, including the GM's bonus.
   commandWindowFor(character) {
+    if (this.state.practice) return null; // Practice (engine/practice.js): no limit, shown as ∞
     return character.team === "pc" ? commandWindowSeconds(character) + (this.state.commandWindowBonus || 0) : null;
   }
 
@@ -712,6 +714,7 @@ export class Combat {
 
   // Decision meter speed (sedated by a Tranquilizer dart: half).
   fillSpeed(unit) {
+    if (isDummy(unit)) return 0; // the Training Dummy never acts
     return decisionSpeed(unit.character) * ((unit.sedatedUntil || 0) > this.state.time ? WEAPONS["tranquilizer-rifle"].sedate.factor : 1);
   }
   // Bank Shot (Ricochet Special): a wall within 2 hexes of both of you.
@@ -1022,6 +1025,7 @@ export class Combat {
       if (ownsAbility(c, "first-off-the-line")) unit.atb = CONFIG.atbThreshold * (MINI_RULES.firstOffPercent / 100);
       // Remember the start, so Reset Combat (a rematch) can put it back.
       unit.startVitals = { hp: { ...c.hp }, exertion: c.exertion.current };
+      if (s.practice) unit.practiceStart = practiceSnapshot(c); // practice: put back after every action
       // …and the ammo: every magazine and every spare round (Jason, 2026-11-28:
       // "When you click reset combat, reset all the ammo as well").
       // Mech Rockets are loaded outside combat: Begin Combat tops a worn Mech up.
@@ -1067,6 +1071,7 @@ export class Combat {
       autoHolster(c);
       delete c.stimThreshold;
       unit.startVitals = { hp: { ...c.hp }, exertion: c.exertion.current };
+      if (s.practice) unit.practiceStart = practiceSnapshot(c); // practice: put back after every action
       unit.startAmmo = {
         mags: Object.fromEntries((c.items || []).filter((i) => i.uid && i.weapon).map((i) => [i.uid, i.mag])),
         mechRockets: {},
@@ -1665,6 +1670,7 @@ export class Combat {
   }
 
   toDecision(unit, atb) {
+    if (this.state.practice && !isDummy(unit)) practiceRefill(unit.character, unit.practiceStart); // nothing is spent in practice
     unit.phase = "decision";
     unit.action = null;
     unit.elapsed = 0;
@@ -4012,6 +4018,8 @@ export class Combat {
       if (pf.kind === "grenade" && !pf.stickTo) return this.launchGrenade(attacker, p, check);
       // Rocket: no Dodge. Where does it land? (A Homing rocket's target may Dodge.)
       if (pf.rocket && !pf.lockOn) return pf.swarm ? BM.bmLaunchSwarm(this, attacker, p, check) /* Black Market weapons: Hornet Swarm */ : pf.volley ? this.launchVolley(attacker, p, check) : this.launchRocket(attacker, p, check);
+      // The Training Dummy (practice) "dodges" with a flat 6: no roll.
+      if (target && isDummy(target)) return this.resolveVsDummy(attacker, target, p, pf, check);
       // A Mech can't Dodge: a fixed number instead.
       if (target && this.inMech(target) && pf.kind !== "tackle") return this.resolveVsMech(attacker, target, p, pf, check);
       // The defender is always prompted before their Dodge (they may spend Exertion).
@@ -4063,6 +4071,17 @@ export class Combat {
 
   // A Mech can't Dodge (Jason): the To-Hit must reach 10 + the pilot's
   // Ordnance. Double it for a critical; half of it or less is a critical fail.
+  resolveVsDummy(attacker, target, p, pf, check) {
+    const need = PRACTICE_RULES.dummyDodge;
+    const total = check.total;
+    const outcome = { winner: total >= need ? "attacker" : "defender", tieStep: null, critical: total >= need * 2, criticalFailure: total * 2 <= need };
+    p.defense = { exertion: 0, results: [], check: { total: need, remaining: [] }, fixed: true };
+    p.outcome = outcome;
+    const A = attacker.character;
+    this.log(`${A.name} To-Hit ${total} vs Training Dummy ${need}`, { kind: "roll", unitId: A.id, detail: [rollMath(pf.extraDice.length ? "DEX+PER" : pf.toHitAttr, pf.skillShort, p.attack.results, check, pf.mods, p.attack.negateCore)] });
+    return this.afterOutcome(attacker, target, p, pf, outcome, `ATK ${total} vs DUMMY ${need}`);
+  }
+
   resolveVsMech(attacker, target, p, pf, check) {
     const need = this.mechDefense(target);
     const total = check.total;
@@ -4702,6 +4721,7 @@ export class Combat {
       applied.defeated = false;
     }
     T.hp = applied.hp;
+    if (T.trainingDummy) { refillDummy(T); applied.defeated = false; } // infinite HP: the hit shows, the marks stay
     const armorLine = armorBefore.some((pt) => !pt.broken)
       ? `Armor: ${armor.broke.length ? `broke ${armor.broke.map((pt) => `${pt.shape === "shell" ? "□" : "△"}${pt.threshold}`).join(" ")}` : "nothing broke"}${armor.stoppedBy && !armor.remaining ? ` · ${armor.stoppedBy.shape === "shell" ? "□" : "△"}${armor.stoppedBy.threshold} stopped the hit` : ""} · ${armor.remaining} got through`
       : null;
@@ -5137,6 +5157,7 @@ export class Combat {
   }
 
   defeat(unit) {
+    if (isDummy(unit)) { refillDummy(unit.character); return; } // the Training Dummy can't go down (fire, sleep...)
     if (this.lazarusRevive(unit)) return;
     if (unit.carrying) this.dropBody(unit, `${unit.character.name} goes down`);
     if (unit.detainedBy || unit.detaining) this.endDetain(unit, `${unit.character.name} is down`);

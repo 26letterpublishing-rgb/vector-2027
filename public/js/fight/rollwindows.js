@@ -1,6 +1,7 @@
 // Roll windows: To-Hit, Dodge, damage, Showstopper, Sidestep, Poise, and syncPrompts (which one to show, Auto-roll).
 // Split out of main.js (2026-11-29) so each part of the fight screen is its
 // own smaller file; the code itself is unchanged.
+import { PRACTICE_RULES } from "../engine/practice.js";
 import { STAGGER_SECONDS, poiseMax, npcPoiseAnswer } from "../engine/abilities.js";
 import { diceText, fmt } from "../engine/combat.js";
 import { CONFIG, ROCKET_RULES, TACKLE_RULES } from "../engine/config.js";
@@ -157,16 +158,17 @@ export function openToHitPrompt(p) {
   const def = combat.defenseOf(p);
   const tackle = p.profile?.kind === "tackle";
   const defName = def.skill === "Dodge" ? "Dodge" : `${def.attribute} + ${def.skill}`;
+  const dummy = target.character.trainingDummy; // Practice (engine/practice.js): a flat 6, no roll
   openPrompt({
     kind: "tohit",
     urgent: true, // red: the game is waiting for this player
     key: `tohit:${p.attackerId}:${p.targetId}:${p.batchId}`,
     kicker: tackle ? "Tackle · roll STR + Brawn" : p.profile?.kind === "gun" ? `${p.profile.name} fires${p.profile.burst ? " a burst" : ""} · roll To-Hit` : p.profile?.kind === "melee" ? `${p.profile.name} slashes · roll To-Hit` : "Punch lands · roll To-Hit",
     title: `${A.name} → ${target.character.name}`,
-    target: `${target.character.name} is in ${PHASE_NAMES[phase] || phase}${target.prone ? " and prone" : ""} (${defName} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}${combat.dropsHighDie(target, phase) ? ", drops high die" : ""})`,
+    target: dummy ? `Always dodges ${PRACTICE_RULES.dummyDodge}. No roll.` : `${target.character.name} is in ${PHASE_NAMES[phase] || phase}${target.prone ? " and prone" : ""} (${defName} ${dodgeMod >= 0 ? "+" : ""}${dodgeMod}${combat.dropsHighDie(target, phase) ? ", drops high die" : ""})`,
     lines: [
       [tackle ? "Tackle" : "To-Hit", combat.rollDescription()],
-      [`vs ${defName}`, `${def.attribute} ${diceText(rollingDice(target.character, def.attribute))}${keep2(attributeDice(target.character, def.attribute))} + ${def.skill} ${target.character.skills[def.skill] || 0}`],
+      dummy ? ["vs Dummy", `${PRACTICE_RULES.dummyDodge}`] : [`vs ${defName}`, `${def.attribute} ${diceText(rollingDice(target.character, def.attribute))}${keep2(attributeDice(target.character, def.attribute))} + ${def.skill} ${target.character.skills[def.skill] || 0}`],
     ],
     note: tackle ? "Beat them and you both go down (prone). Double them and only they go down. If they double you, you go down." : "Beat their Dodge to hit. Double it for a critical hit.",
     exertion: A.exertion.max > 0 ? { current: A.exertion.current, max: A.exertion.max } : null,
