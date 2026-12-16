@@ -3095,6 +3095,8 @@ function startPractice() {
   // The practice-only hallucination (Jason, 2026-12-15: "Add the scarecrow hallucination to practice mode"; approved
   // on scarecrow-preview.html). The home screen behind this frame keeps the hallucination clock: when one comes due
   // while practising, it calls this. true: it started.
+  // A hit on the Training Dummy: the home screen plays a scarecrow that was picked away from practice.
+  combat.on((event) => { if (event.type === "damage" && event.targetId === PRACTICE_RULES.dummyId && event.amount > 0) window.vectorOnDummyHit?.(); });
   window.vectorScarecrow = ({ noFlash = false } = {}) => {
     const tok = (id) => document.querySelector(`#map .token[data-unit="${CSS.escape(String(id))}"]`);
     const dummy = tok(PRACTICE_RULES.dummyId), mine = tok(me);

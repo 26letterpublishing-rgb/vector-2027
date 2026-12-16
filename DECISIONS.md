@@ -7030,3 +7030,17 @@ Jason: "Add the scarecrow hallucination to practice mode" (approved on public/sc
 - The home screen keeps the clock (ui/hallucinations.js `playScarecrow`); the practice frame plays it
   (main.js `window.vectorScarecrow`). The GM's Inbox gets the quiet line, as for any hallucination.
 - It never comes up outside practice.
+
+## 2026-12-15: The scarecrow is one of the random hallucinations
+
+Jason: "Im a little worried now that the scarecrow hallucination will show up all the time. Can you make it so that a
+random hallucination is picked even if the player is testing in practice mode? The hallucination would simply "wait"
+for the exit if its not the scarecrow. and if the scarecrow is picked outside of practice, it will simply activate in
+the next practice session after the player hits the scarecrow."
+
+- Replaces the entry above (practice always played the scarecrow). The scarecrow is now #54, in the random pool with
+  the rest.
+- In practice, each one that comes due is picked at random then. The scarecrow plays at once; any other is kept (up
+  to 3, `clock.held`) and plays once practice is over and nothing else is in the way.
+- Picked anywhere else, the scarecrow is saved (`clock.scarecrow`) and plays in the next practice, just after the
+  player's first hit on the Training Dummy. The GM's Inbox line comes when it plays.
