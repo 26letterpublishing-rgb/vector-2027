@@ -23,6 +23,7 @@ import { showIncomingCall, callShowing } from "./phonecall.js";
 import { showPhoneAlert, alertShowing } from "./phonealert.js";
 import { showJumpscare, jumpscareShowing } from "./jumpscare.js";
 import { showEmergencyAlert, emergencyShowing } from "./emergencyalert.js";
+import { showFakeDeath, fakeDeathShowing } from "./fakedeath.js";
 import { deceasedPatch, ripDate } from "./deceased.js";
 import { playBrokenJingle, JINGLE } from "./brokenjingle.js";
 import { videoApp } from "./videoapp.js";
@@ -640,6 +641,13 @@ const H = [
   { n: 70, name: "A loud emergency alert about an outbreak", fight: "any", run() {
     showEmergencyAlert({ noFlash: noFlashOn() }).catch((e) => console.warn("hallucination 70", e));
   } },
+  // #71 (Jason, 2026-12-16; approved on public/fake-death-preview.html): a backstory-style page asks how the character
+  // died, then who gets their loot (the other PCs, made-up names filling up to 4); once that has typed in, the death
+  // save glitch for 2 s and the app is back. Nothing real changes. *Any time.
+  { n: 71, name: "A backstory question about how you died", fight: "any", run() {
+    const c = me();
+    showFakeDeath({ name: c?.name || joinName(), sex: c?.profile?.sex, others: partyNames() }).catch((e) => console.warn("hallucination 71", e));
+  } },
   { n: 52, name: "Black screen, then a face", fight: "any", run() {
     showJumpscare().catch((e) => console.warn("hallucination 52", e));
   } },
@@ -836,7 +844,7 @@ const IDS = {
   37: ["next-to-act", "Who acts next"], 38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
-  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 
+  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]
@@ -1048,7 +1056,7 @@ function scarecrowOnHit() {
 let backAt = 0, wasHere = true;
 // The first-run tutorial, a new character's cards or an open popup: a hallucination waits for them. So does practice
 // (Jason, 2026-12-15): it covers the home screen, so ones that come due wait and play once the player is back.
-const busy = () => Boolean(document.querySelector(".practice-layer") || app.tut || app.cardOpen || app.cardQueue?.length || installing || fakeAppShowing() || crackShowing() || callShowing() || alertShowing() || jumpscareShowing() || emergencyShowing() || document.querySelector(".modal-layer"));
+const busy = () => Boolean(document.querySelector(".practice-layer") || app.tut || app.cardOpen || app.cardQueue?.length || installing || fakeAppShowing() || crackShowing() || callShowing() || alertShowing() || jumpscareShowing() || emergencyShowing() || fakeDeathShowing() || document.querySelector(".modal-layer"));
 // Practice (duel.html?practice in a frame over this screen): its own hallucination, the Training Dummy grows and kills
 // the player (ui/scarecrowattack.js; the frame runs it, window.vectorScarecrow).
 const practiceFrame = () => document.querySelector(".practice-layer iframe");

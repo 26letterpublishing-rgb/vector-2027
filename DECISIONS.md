@@ -7271,3 +7271,11 @@ Jason: "Any time. VERY LOUD ALARM that sounds like a weather emergency alert. An
 - ui/emergencyalert.js: two tones at 853 and 960 Hz in a long-short-short rhythm, pushed through a limiter as loud as the device goes (Effects volume still applies)*; the phone buzzes along where the browser allows*. The alarm stops after 20 s or at Dismiss; the alert stays until Dismiss.
 - A black card with red text and a red border (red here at Jason's word). The top band flashes red on white / white on red twice a second*; with No flashing (or reduce motion) it fades slowly*. The wording* never says zombie. Nothing underneath can be tapped until Dismiss. Nothing real changes. Any time, in or out of fights.
 - Preview: public/emergency-alert-preview.html.
+
+## 2026-12-16: Hallucination #71, the fake backstory death
+
+Jason: "A fakeout backstory death. A question pops up just like the backstory questions. "....and then [character name] met (his/her/their) fate. What killed them?" Choices The Final Boss / A bad roll / Pissed off the GM / Went insane. After a choice is clicked the next question is "Now that you're dead, who gets all your loot?" Answers (4 choices. each other pc name. if 4 aren't available use made up names.) Before the second question finishes its loading animation, the "death save" glitch happens for 2 seconds and the app returns to normal." Then: "The loading animation is too fast. Add a short paragraph after each question. Have the glitch occur after the animation is totally finished". Approved: "approved, add it and push".
+
+- ui/fakedeath.js: the backstory page look in green pixel letters, typed at the creation screens' pace (each sentence of a paragraph at once). Pronoun from the character's Sex (Male his, Female her, else their).
+- *Mine: whole screen; heading "How it ends"; the two paragraphs' wording; the made-up names; the first question waits for a pick however long; the glitch 0.4 s after the second page has finished typing. Any time*, in or out of fights. Nothing real changes.
+- Preview: public/fake-death-preview.html.
