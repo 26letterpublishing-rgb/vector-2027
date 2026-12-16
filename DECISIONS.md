@@ -6959,3 +6959,6 @@ this feature, we wont need your old zoom function", and "I don't want to change 
 - Jason: "A few animated areas still glitch. Like if you try to zoom in on an ability card." Animations in the lens are
   now frozen where they end instead of switched off (some things, like cards that deal in, are hidden until theirs
   plays, so with it off they showed half-in or not at all).
+- Jason: "not the abilities tab. the cards that appear when you unlock something". The spinning 3D die on those cards
+  showed as an empty dark circle in the lens. The lens now copies the die's picture every frame (it spins in the lens
+  too), and the small 3D views (unlock-card dice, the vending machine) keep their last picture so it can be copied.

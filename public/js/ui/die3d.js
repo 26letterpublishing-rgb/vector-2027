@@ -74,7 +74,7 @@ export function spinDice(host, pool, color = "#4ade80") {
   const height = host.clientHeight || 200;
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }) /* keeps its picture so the pinch lens can copy it */;
   } catch {
     host.textContent = pool.map((d) => `d${d}`).join(" ");
     return { stop() {} };

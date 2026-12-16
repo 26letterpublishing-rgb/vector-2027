@@ -212,7 +212,7 @@ export function openVendingMachine({ character, pool = [], drawn = null, onDone 
   const stage = layer.querySelector("[data-stage]");
 
   // ---- the 3D scene ----
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }) /* keeps its picture so the pinch lens can copy it */;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;

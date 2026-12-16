@@ -57,7 +57,18 @@ function pickSource(x, y) {
   return best;
 }
 
+let mirrors = [], mirrorLoop = 0;
+function copyCanvases() {
+  for (const [a, b] of mirrors) { try { b.clearRect(0, 0, b.canvas.width, b.canvas.height); b.drawImage(a, 0, 0); } catch { /* skip */ } }
+}
+function mirrorTick() {
+  mirrorLoop = 0;
+  if (!lens || !mirrors.length) return;
+  copyCanvases();
+  mirrorLoop = requestAnimationFrame(mirrorTick);
+}
 function close() {
+  mirrors = [];
   lens?.remove();
   lens = clone = source = null;
 }
@@ -81,9 +92,13 @@ export function magnifyAt(x, y, across = size) {
     clone.removeAttribute("id");
     for (const c of clone.querySelectorAll("[id]")) c.removeAttribute("id");
     if (el.tagName === "svg") clone.setAttribute("width", el.getBoundingClientRect().width), clone.setAttribute("height", el.getBoundingClientRect().height);
-    // Pictures drawn on canvases don't copy by themselves.
-    const from = el.querySelectorAll("canvas"), to = clone.querySelectorAll("canvas");
-    to.forEach((cv, i) => { try { cv.getContext("2d")?.drawImage(from[i], 0, 0); } catch { /* skip */ } });
+    // Pictures drawn on canvases don't copy by themselves. 3D ones (the spinning dice) wipe themselves after every frame,
+    // so they are copied again each frame, just after they are drawn (Jason, 2026-12-15: unlock cards glitched in the lens).
+    const all = (n) => (n.tagName === "CANVAS" ? [n] : [...n.querySelectorAll("canvas")]);
+    const from = all(el), to = all(clone);
+    mirrors = to.map((cv, i) => [from[i], cv.getContext("2d")]).filter(([a, b]) => a && b);
+    copyCanvases();
+    if (mirrors.length && !mirrorLoop) mirrorLoop = requestAnimationFrame(mirrorTick);
     // The copy sits inside bare copies of the boxes around the original (same names, none of their size, position or
     // background), so every style that depends on where it is still applies. The lens itself goes on top of the page.
     let inner = clone;
