@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dead battery preview</title>
+<meta name="claude:search" content="A preview of a game hallucination: a grey screen with a blinking low battery, black, then bright red glitching away.">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#030604;color:#c9d6cd;font:15px/1.5 ui-monospace,Consolas,monospace;min-height:100vh}
+.wrap{max-width:480px;margin:0 auto;padding:14px}
+.top{color:#9bb0a2;font-size:13px;margin-bottom:12px;font-family:system-ui,sans-serif}
+.top b{color:#4ade80;letter-spacing:.12em;margin-right:8px}
+.sheet{border:1px solid #17452a;border-radius:10px;background:#07150d;padding:14px}
+.sheet h2{margin:0 0 4px;color:#d6ffe3;font-size:18px}
+.sheet .who{color:#4ade80;font-size:12px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grid div{border:1px solid #1f4a31;border-radius:8px;padding:8px;background:#05100a}
+.grid b{display:block;color:#d6ffe3;font-size:18px}
+.ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:14px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><b>VECTOR</b>Preview: the dead battery. In the game it plays once a fight or a practice ends. A grey screen with a blinking low battery for 3 seconds, black, then bright red that glitches away.</div>
+  <div class="sheet" aria-hidden="true">
+    <h2>Rook Novak</h2><div class="who">Ghostwalker</div>
+    <div class="grid"><div>STR<b>3</b></div><div>DEX<b>6</b></div><div>NUL<b>12</b></div><div>REA<b>5</b></div><div>PER<b>4</b></div><div>INT<b>5</b></div></div>
+  </div>
+  <div class="ctl">
+    <button type="button" class="go" id="go">Start</button>
+    <label><input type="checkbox" id="nf"> No flashing (the game setting)</label>
+  </div>
+</div>
+<script type="module">
+import { showLowBattery } from "./js/ui/lowbattery.js";
+document.getElementById("go").addEventListener("click", async (e) => {
+  await showLowBattery({ noFlash: document.getElementById("nf").checked });
+  e.target.focus();
+});
+</script>
+</body>
+</html>
