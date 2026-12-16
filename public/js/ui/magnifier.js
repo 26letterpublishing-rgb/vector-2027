@@ -2,21 +2,24 @@
 // magnification area?"; then "With this feature, we wont need your old zoom function", so the Text size setting went).
 // Pinch-zoom itself is off: zooming redrew every glow, blur and animation bigger until an iPhone ran out of memory and
 // the browser killed the page ("Can't open this page"). Two fingers down now show a round
-// lens over the spot between them, the text under it shown bigger; spreading the fingers magnifies more, pinching in
-// less; lifting a finger closes it. Nothing is photographed: the lens holds a copy of only the small part of the page
+// lens centred between them, everything under it 3× bigger; spreading the fingers makes the lens bigger (more of the
+// page magnified, still 3×), pinching in makes it smaller; lifting a finger closes it (Jason, 2026-12-15: "The circle
+// should zoom x3 the size. Zooming more should increase the area it zooms instead. also the zoom area should aim to be
+// between the fingers"). Nothing is photographed: the lens holds a copy of only the small part of the page
 // under the fingers (one card, one line), inside bare copies of the boxes around it so it keeps every style. That copy is tiny, so it
 // can't run the phone out of memory the way a whole-page zoom did.
-const LENS = 190;            // lens size, px
-const K_MIN = 1.6, K_MAX = 3.2, K_START = 2;
+const LENS = 190;            // the lens's size when two fingers go down, px
+const LENS_MIN = 110;        // smallest, pinched in
+const K = 3;                 // how much bigger everything in the lens is
 const MAX_NODES = 600;       // the copy never holds more than this many elements
 
-let lens = null, clone = null, source = null, k = K_START;
+let lens = null, clone = null, source = null, size = LENS;
 const BARE = { position: "static", display: "block", transform: "none", margin: "0", padding: "0", border: "0", width: "auto",
   height: "auto", "min-height": "0", "max-height": "none", overflow: "visible", background: "none", "box-shadow": "none",
   animation: "none", transition: "none", filter: "none", opacity: "1", "pointer-events": "none" };
 
 const CSS = `
-.mag-lens { position: fixed; width: ${LENS}px; height: ${LENS}px; border-radius: 50%; overflow: hidden; pointer-events: none;
+.mag-lens { position: fixed; border-radius: 50%; overflow: hidden; pointer-events: none;
   z-index: 2147483600; background: #070d0a; box-shadow: 0 0 0 2px rgba(143, 227, 176, .85), 0 0 0 5px rgba(0, 0, 0, .55), 0 10px 30px rgba(0, 0, 0, .6);
   margin: 0; padding: 0; transform: none; animation: mag-in .14s ease-out both; }
 @keyframes mag-in { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
@@ -35,7 +38,7 @@ function addStyles() {
 function pickSource(x, y) {
   let el = document.elementFromPoint(x, y);
   if (!el || el === document.documentElement || el === document.body) return null;
-  const need = (LENS / K_START) ** 2;
+  const need = (size / K) ** 2;
   let best = el;
   for (let e = el; e && e !== document.body; e = e.parentElement) {
     const r = e.getBoundingClientRect();
@@ -51,9 +54,9 @@ function close() {
   lens = clone = source = null;
 }
 
-// Show (or move) the lens centred on (x, y), magnified k times.
-export function magnifyAt(x, y, zoom = k) {
-  k = Math.min(K_MAX, Math.max(K_MIN, zoom));
+// Show (or move) the lens centred on (x, y), `across` px wide.
+export function magnifyAt(x, y, across = size) {
+  size = Math.round(Math.min(Math.min(innerWidth, innerHeight) - 8, Math.max(LENS_MIN, across)));
   const el = pickSource(x, y);
   if (!el) return close();
   addStyles();
@@ -83,37 +86,33 @@ export function magnifyAt(x, y, zoom = k) {
     document.body.append(lens);
   }
   const r = el.getBoundingClientRect();
-  Object.assign(clone.style, { width: `${r.width}px`, height: `${r.height}px`, transform: `scale(${k})` });
-  // The lens sits above the fingers so they don't cover it (below them near the top of the screen).
-  const lx = Math.min(innerWidth - LENS - 4, Math.max(4, x - LENS / 2));
-  const above = y - LENS - 40;
-  const ly = above >= 4 ? above : Math.min(innerHeight - LENS - 4, y + 40);
-  // position: fixed is relative to the nearest moved/transformed parent: measure and correct.
-  lens.style.left = "0px"; lens.style.top = "0px";
-  const o = lens.getBoundingClientRect();
-  lens.style.left = `${lx - o.left}px`;
-  lens.style.top = `${ly - o.top}px`;
+  Object.assign(clone.style, { width: `${r.width}px`, height: `${r.height}px`, transform: `scale(${K})` });
+  Object.assign(lens.style, { width: `${size}px`, height: `${size}px` });
+  // Centred between the fingers.
+  const lx = x - size / 2, ly = y - size / 2;
+  lens.style.left = `${lx}px`;
+  lens.style.top = `${ly}px`;
   // The spot under the fingers in the middle of the lens.
-  clone.style.left = `${LENS / 2 - (x - r.left) * k}px`;
-  clone.style.top = `${LENS / 2 - (y - r.top) * k}px`;
+  clone.style.left = `${size / 2 - (x - r.left) * K}px`;
+  clone.style.top = `${size / 2 - (y - r.top) * K}px`;
 }
 export const magnifierShowing = () => Boolean(lens);
 export const closeMagnifier = close;
 
-// Two fingers: open and follow; spread to magnify more.
-let startDist = 0, startK = K_START, pinching = false;
+// Two fingers: open and follow; spread for a bigger lens.
+let startDist = 0, pinching = false;
 const mid = (t) => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
 const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
 document.addEventListener("touchstart", (e) => {
   if (e.touches.length !== 2) return;
-  startDist = dist(e.touches); startK = K_START; pinching = true;
+  startDist = dist(e.touches); pinching = true;
   const m = mid(e.touches);
-  magnifyAt(m.x, m.y, K_START);
+  magnifyAt(m.x, m.y, LENS);
 }, { passive: true });
 document.addEventListener("touchmove", (e) => {
   if (e.touches.length !== 2 || !pinching) return;
   const m = mid(e.touches);
-  magnifyAt(m.x, m.y, startK * (dist(e.touches) / startDist));
+  magnifyAt(m.x, m.y, LENS * (dist(e.touches) / startDist));
 }, { passive: true });
 for (const type of ["touchend", "touchcancel"]) document.addEventListener(type, (e) => { if (e.touches.length < 2) { pinching = false; close(); } }, { passive: true });
 addEventListener("scroll", close, { passive: true, capture: true });

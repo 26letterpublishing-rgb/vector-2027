@@ -13,8 +13,8 @@
 </style>
 </head>
 <body>
-<p class="intro"><b>Preview: pinch to magnify.</b> On a phone, put two fingers on the screen: a round lens shows what's between them,
-  bigger. Spread your fingers to magnify more, pinch in for less, lift a finger to close it. (On a computer: hold Alt and move the mouse.)</p>
+<p class="intro"><b>Preview: pinch to magnify.</b> On a phone, put two fingers on the screen: a round lens between them shows what's under it 3×
+  bigger. Spread your fingers for a bigger lens, pinch in for a smaller one, lift a finger to close it. (On a computer: hold Alt and move the mouse.)</p>
 <div class="vital"><div class="vital-head"><strong>Abilities</strong><span>4 earned</span></div>
   <div class="ability-list">
     <div class="ability-row ability-card" style="--ab:#7cc7ff"><b>Probability Bend</b><small>Once per session, set one die to the face you choose.</small><small>Milestone 11 · Null</small></div>
@@ -25,10 +25,10 @@
   <small>When the GM completes a milestone, you choose a new ability or XP.</small></div>
 <script type="module">
 import { magnifyAt, closeMagnifier } from "./js/ui/magnifier.js";
-// Computer only: Alt + mouse moves the lens, the wheel changes how much it magnifies.
-let k = 2;
+// Computer only: Alt + mouse moves the lens, the wheel changes the lens size.
+let k = 190;
 addEventListener("mousemove", (e) => { if (e.altKey) magnifyAt(e.clientX, e.clientY, k); else closeMagnifier(); });
-addEventListener("wheel", (e) => { if (!e.altKey) return; e.preventDefault(); k = Math.min(3.2, Math.max(1.6, k - e.deltaY / 400)); magnifyAt(e.clientX, e.clientY, k); }, { passive: false });
+addEventListener("wheel", (e) => { if (!e.altKey) return; e.preventDefault(); k = Math.min(360, Math.max(110, k - e.deltaY / 2)); magnifyAt(e.clientX, e.clientY, k); }, { passive: false });
 addEventListener("keyup", (e) => { if (e.key === "Alt") closeMagnifier(); });
 window.magnifyAt = magnifyAt;
 </script>

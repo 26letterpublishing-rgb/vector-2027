@@ -6933,3 +6933,7 @@ this feature, we wont need your old zoom function", and "I don't want to change 
 - It copies only the small part of the page under the fingers (one card or line), so it can't run an iPhone out of
   memory. ui/magnifier.js, loaded on every page; magnifier-preview.html is the preview.
 - The Text size setting is gone; no font sizes changed.
+- Changed the same day. Jason: "The circle should zoom x3 the size. Zooming more should increase the area it zooms
+  instead. also the zoom area should aim to be between the fingers. Currently it follows the top most finger." Now
+  the lens is always 3×; it starts 190px across and spreading the fingers makes it bigger (up to nearly the screen's
+  width), pinching in smaller (down to 110px); it is centred on the point between the two fingers.
