@@ -65,11 +65,14 @@ export function tickGhostQueue(clock, { playMs, nul, pick, rng = Math.random }) 
 }
 // Every one equally likely, wherever the player is (they wait in the queue until they can play).
 export const pickAny = (list, rng = Math.random) => (list.length ? list[Math.floor(rng() * list.length)] : null);
-// Jason, 2026-12-16: "Hallucinations shouldn't repeat": picked at random from the ones not picked yet this round
-// (clock.used); once every one has been picked, a new round starts. ids: every hallucination's id.
+// Jason, 2026-12-16: "Hallucinations shouldn't repeat", then "don't start to repeat until 59 hallucinations happen":
+// picked at random from the ones not picked yet this round (clock.used); after 59 picks (or once every one has been
+// picked) a new round starts, and *then any can come again, the next 59 again without repeats. ids: every id.
+export const NO_REPEAT_FOR = 59;
 export function pickFresh(ids, clock, rng = Math.random) {
   if (!ids.length) return null;
   if (!Array.isArray(clock.used)) clock.used = [];
+  if (clock.used.length >= NO_REPEAT_FOR) clock.used = [];
   let left = ids.filter((id) => !clock.used.includes(id));
   if (!left.length) { clock.used = []; left = ids; }
   const id = pickAny(left, rng);

@@ -7255,3 +7255,5 @@ Jason: "Hallucinations shouldn't repeat. I thought you said a while back the sam
 - Replaces "the same one can be picked twice" (2026-12-15). Each pick is random from the ones not picked yet this round (engine/hallucinations.js 'pickFresh', saved in the clock as 'used'); once all 69 have been picked, a new round starts. Every one is still equally likely among those left, and a picked one still always plays.
 - Correction: the renumbering entry above said seen ones were saved "so nobody sees one again". Untrue then: only the waiting queue was saved by name.
 - *A clock saved before this starts its first round fresh (nothing recorded which ones a player had already seen).
+
+Then: "Have it so that they don't start to repeat until 59 hallucinations happen". A round is now 59 picks ('NO_REPEAT_FOR'): no repeats inside it; then a new round starts in which any of the 69 can come again*, and again none repeats for 59.
