@@ -25,18 +25,13 @@ label{display:flex;gap:8px;align-items:center;min-height:36px}
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><b>VECTOR</b>Preview: the Reverence glitch. Once it's armed, the next time you spend Reverence (and you're under 10), the sheet glitches and you get 1 Reverence instead. That change is real and stays.</div>
+  <div class="top"><b>VECTOR</b>Preview: the Reverence glitch. Once it's armed, the next time you spend Reverence (and you're under 10), the sheet glitches and you get 1 Reverence instead, and what you were buying still happens, free. That change is real and stays.</div>
   <div id="card"></div>
   <div class="row">
     <button type="button" id="spend">Spend 2 Reverence to reroll</button>
     <button type="button" id="arm">Arm the glitch</button>
     <button type="button" id="reset">Back to 4</button>
   </div>
-  <fieldset>
-    <legend>What you were buying (the reroll)</legend>
-    <label><input type="radio" name="buy" value="no" checked> Doesn't happen: the glitch eats the purchase</label>
-    <label><input type="radio" name="buy" value="yes"> Still happens, for free</label>
-  </fieldset>
   <div id="log"></div>
 </div>
 <script type="module">
@@ -61,8 +56,7 @@ document.getElementById("spend").addEventListener("click", async () => {
     const before = rev; rev += 1;
     await reverenceGlitch(cardBox.querySelector(".reverence-card"), { before, after: rev, draw });
     busy = false; draw(rev);
-    const bought = document.querySelector('input[name="buy"]:checked').value === "yes";
-    say(`Glitch: ${before} → ${rev} Reverence. ${bought ? "The reroll still happened." : "No reroll."}`);
+    say(`Glitch: ${before} → ${rev} Reverence. The dice reroll anyway, free.`);
   } else {
     rev -= 2; draw(rev); say(`Spent 2: the dice reroll. ${rev} left.`);
   }

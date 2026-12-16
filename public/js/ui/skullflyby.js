@@ -2,11 +2,11 @@
 // happen to players who had the sinistar hallucination eat them in the past. The sinistar inspired skull flys past the
 // Ghostwalkers screen, roaring. Then it happens again to each active PC one after another."
 // *Mine: the same flaming skull as #47 (its three frames and its T-Rex roar and growl) swoops across the screen from
-// one side to the other in an arc, chomping, swelling as it passes closest, with a fading trail; the screen dims a
-// little while it's there. It doesn't bite anyone. About 2.8 seconds.
+// one side to the other in an arc, chomping, starting smaller and growing as it passes (Jason), with a fading trail; the screen
+// dims a little while it's there. It doesn't bite anyone. 3.2 seconds.
 import { loadSkullFrames, skullFrames, skullTrexRoar, skullGrowl } from "./skullattack.js";
 
-export const FLYBY = { flySec: 2.8 };
+export const FLYBY = { flySec: 3.2 }; // Jason: "a tiny bit longer" than 2.8
 const rand = (a, b) => a + Math.random() * (b - a);
 
 // box: play inside this element (it should clip, e.g. overflow:hidden; the previews' phones) instead of the whole screen.
@@ -27,7 +27,7 @@ export async function skullFlyBy({ box = null, fromLeft = Math.random() < 0.5, s
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   requestAnimationFrame(() => { dim.style.opacity = "0.35"; });
   if (sound) { try { skullTrexRoar(2); skullGrowl(0.9); } catch { /* no sound yet */ } }
-  const big = Math.min(W, H) * 0.62;
+  const big = Math.min(W, H) * 0.5; // the size it ends at, leaving the screen
   const y0 = H * rand(0.25, 0.5), y1 = H * rand(0.2, 0.55), dip = H * rand(0.08, 0.18);
   const sx = fromLeft ? -big : W + big, ex = fromLeft ? W + big : -big;
   const trail = [];
@@ -39,7 +39,7 @@ export async function skullFlyBy({ box = null, fromLeft = Math.random() < 0.5, s
       const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; // eases in and out of the screen
       const x = sx + (ex - sx) * e;
       const y = y0 + (y1 - y0) * e + Math.sin(k * Math.PI) * dip + Math.sin(k * 23) * 5;
-      const size = big * (0.7 + 0.45 * Math.sin(k * Math.PI)) + Math.sin(k * 40) * 4; // swells as it passes closest; flames flicker
+      const size = big * (0.3 + 0.7 * e) + Math.sin(k * 40) * 4; // small coming in, growing as it passes; flames flicker
       const frame = [0, 1, 2, 1][Math.floor(k * 22) % 4]; // chomping
       trail.push({ x, y, size, frame }); if (trail.length > 8) trail.shift();
       const shake = Math.sin(k * Math.PI) * 3;
