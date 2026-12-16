@@ -6971,3 +6971,6 @@ its every 15 minutes. Can we adjust the formula so by 16 hallucinations occur on
 - The wait is now 90 − 89 × (Null − 1) / 15 play-clock minutes, still ±25% at random: Null 1 = 90 min (unchanged),
   Null 16 = 1 min (was 10; with the ±25% it could reach 12.5). Still a straight line between them (Null 8 ≈ 48.5,
   Null 12 ≈ 30.7, Null 15 ≈ 6.9). Also in the Ghost Eyes preview page.
+- Jason, same day: "90 minutes might be too long in practice. lets reduce that to 60 minutes and create a new formula".
+  The wait is now 60 − 59 × (Null − 1) / 15 play-clock minutes, ±25%: Null 1 = 60, Null 4 ≈ 48, Null 8 ≈ 32.5,
+  Null 12 ≈ 16.7, Null 15 ≈ 4.9, Null 16 = 1.

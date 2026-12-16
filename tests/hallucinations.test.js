@@ -5,17 +5,17 @@ import { waitMinutes, rollWaitMs, isPresent, newGhostClock, tickGhostClock, Pres
 
 const MIN = 60000;
 
-test("the wait: Null 1 = 90 min, Null 16 = 1 min, in a straight line", () => {
-  assert.equal(waitMinutes(1), 90);
+test("the wait: Null 1 = 60 min, Null 16 = 1 min, in a straight line", () => {
+  assert.equal(waitMinutes(1), 60);
   assert.equal(waitMinutes(16), 1);
-  assert.ok(Math.abs(waitMinutes(4) - 72.2) < 1e-9);
-  assert.equal(waitMinutes(0), 90);  // never below Null 1
+  assert.ok(Math.abs(waitMinutes(4) - 48.2) < 1e-9);
+  assert.equal(waitMinutes(0), 60);  // never below Null 1
   assert.equal(waitMinutes(40), 1); // never past Null 16
 });
 
 test("±25% at random", () => {
-  assert.equal(rollWaitMs(1, () => 0), 90 * MIN * 0.75);
-  assert.equal(rollWaitMs(1, () => 1), 90 * MIN * 1.25);
+  assert.equal(rollWaitMs(1, () => 0), 60 * MIN * 0.75);
+  assert.equal(rollWaitMs(1, () => 1), 60 * MIN * 1.25);
   assert.equal(rollWaitMs(16, () => 0.5), 1 * MIN);
 });
 

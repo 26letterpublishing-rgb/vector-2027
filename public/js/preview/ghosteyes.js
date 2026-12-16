@@ -534,7 +534,7 @@ const ABILITY_DRAFT = [
 ];
 const WHERE = { anywhere: "Anywhere", sheet: "Sheet", shop: "Cart Mart & Black Market", rolls: "Rolls", combat: "Combat" };
 // Jason (2026-12-06): Null 1 = every 90 min, Null 16 = every 10 min.
-const waitMinutes = (n) => 90 - (89 * (Math.max(1, n) - 1)) / 15;
+const waitMinutes = (n) => 60 - (59 * (Math.max(1, n) - 1)) / 15;
 const freqText = (n) => {
   const m = waitMinutes(n);
   return `About every <b class="freq">${Math.round(m)} min</b> of play clock (${Math.round(m * 0.75)}–${Math.round(m * 1.25)}, at random).`;
