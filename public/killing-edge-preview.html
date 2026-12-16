@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b100e" />
+  <title>VECTOR · Killing Edge preview</title>
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/celebrate.css" />
+  <style>
+    /* Preview only: Killing Edge I–V (Jason, 2026-12-15). */
+    html, body { margin: 0; background: #070b09; color: #d9e4dc; font-family: system-ui, sans-serif; }
+    .ke { max-width: 980px; margin: 0 auto; padding: 18px 14px 60px; }
+    .ke h1 { font-size: 20px; margin: 0 0 4px; color: #ff6673; letter-spacing: .04em; }
+    .ke h2 { font-size: 15px; margin: 28px 0 8px; color: #ff9aa3; }
+    .ke p { margin: 4px 0 10px; line-height: 1.45; color: #a9b8ae; font-size: 14px; }
+    .ke-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    .ke-cards .ability-pick { min-height: 230px; cursor: default; }
+    .ke table { border-collapse: collapse; width: 100%; font-size: 14px; margin-top: 6px; }
+    .ke th, .ke td { border: 1px solid #22302a; padding: 6px 8px; text-align: center; }
+    .ke th { background: #121a16; color: #ffb3ba; }
+    .ke td.zero { color: #3d4a43; }
+    .ke td.max { color: #fff; font-weight: 700; background: rgba(255, 102, 115, .18); }
+    .ke .row-h { text-align: left; color: #d9e4dc; }
+    .ke-controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 8px 0; font-size: 14px; }
+    .ke-controls select, .ke-controls input { background: #121a16; color: #fff; border: 1px solid #2e4238; border-radius: 6px; padding: 4px 6px; }
+    .ke-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .ke-chip { padding: 4px 9px; border-radius: 8px; border: 1px solid #ff6673; background: rgba(255, 102, 115, .12); font: 700 14px ui-monospace, monospace; }
+    .ke-chip.amped { border-color: #ff3fa4; background: rgba(255, 63, 164, .16); }
+    .ke-total { font: 800 22px ui-monospace, monospace; color: #fff; }
+    .ke-note { font-size: 12.5px; color: #7f9187; }
+  </style>
+</head>
+<body>
+  <main class="ke">
+    <h1>Killing Edge I–V</h1>
+    <p>Five Abilities, taken in order. Each one adds its own ×1.25 damage multiplier to Punches and melee weapon hits. They're kept as separate multipliers, so Amps raise each one.</p>
+
+    <h2>The Milestone cards</h2>
+    <div class="ke-cards" id="cards"></div>
+    <p class="ke-note">Proposed card wording. The icon is the default placeholder until its 16-bit picture is made.</p>
+
+    <h2>Balls in the Milestone draw</h2>
+    <p>Melee and Brawn each add balls at the same rate, so a character with both can reach up to 16. Each level starts one Skill level later than the one before, and can only be drawn once you own the level before it.</p>
+    <table id="balls"></table>
+
+    <h2>What it does to a hit</h2>
+    <div class="ke-controls">
+      <label>Killing Edge owned
+        <select id="owned"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select></label>
+      <label>Amp
+        <select id="amp">
+          <option value="1">None</option>
+          <option value="1.25">Black Market ×1.25</option>
+          <option value="arm1">One Cybernetic Arm</option>
+          <option value="arm2">Two Cybernetic Arms</option>
+        </select></label>
+      <label>Milestones <input id="ms" type="number" min="1" max="60" value="12" style="width:60px" /></label>
+    </div>
+    <div class="ke-chips" id="chips"></div>
+    <div>Killing Edge alone: <span class="ke-total" id="total"></span></div>
+    <p class="ke-note" id="ampnote"></p>
+  </main>
+
+  <script type="module">
+    import { abilityIcon } from "./js/ui/abilityicons.js";
+    import { CYBER_RULES } from "./js/engine/cybernetics.js";
+
+    const STR = "#ff6673";
+    const ROMAN = ["I", "II", "III", "IV", "V"];
+    const total = (n) => Math.pow(1.25, n);
+    const fmt = (v) => (Math.round(v * 100) / 100).toFixed(2).replace(/\.?0+$/, "");
+
+    // Balls: level L starts at Skill L + 2 with 1 ball, then 2, 4, 8 (max 8), per Skill (Melee, Brawn).
+    const ballsAt = (L, skill) => (skill >= L + 5 ? 8 : skill >= L + 4 ? 4 : skill >= L + 3 ? 2 : skill >= L + 2 ? 1 : 0);
+
+    const rules = (L) => L === 1
+      ? ["Your Punches and melee weapon hits get a ×1.25 damage multiplier"]
+      : [`Another ×1.25 damage multiplier on your melee hits`, `×${fmt(total(L))} with Killing Edge ${ROMAN.slice(0, L - 1).join(", ")}`];
+
+    document.getElementById("cards").innerHTML = ROMAN.map((r, i) => `
+      <div class="ability-pick" style="--ab:${STR};--i:${i}">
+        <span class="ability-pick-tag">Melee · Brawn</span>
+        <span class="ability-pick-icon">${abilityIcon(`killing-edge-${i + 1}`, { color: STR, sheen: true }) || ""}</span>
+        <b class="ability-pick-name">Killing Edge ${r}</b>
+        <ul class="ability-pick-rules">${rules(i + 1).map((t) => `<li>${t}</li>`).join("")}</ul>
+      </div>`).join("");
+
+    const levels = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    document.getElementById("balls").innerHTML = `
+      <tr><th class="row-h">Melee or Brawn level</th>${ROMAN.map((r) => `<th>${r}</th>`).join("")}</tr>
+      ${levels.map((s) => `<tr><td class="row-h">${s}</td>${ROMAN.map((_, i) => { const b = ballsAt(i + 1, s); return `<td class="${b === 0 ? "zero" : b === 8 ? "max" : ""}">${b || "–"}</td>`; }).join("")}</tr>`).join("")}`;
+
+    const $ = (id) => document.getElementById(id);
+    function update() {
+      const n = Number($("owned").value);
+      const ms = Math.max(1, Number($("ms").value) || 1);
+      const a = $("amp").value;
+      const amp = a === "arm1" ? 1 + CYBER_RULES.armAmpPerMilestone[1] * ms : a === "arm2" ? 1 + CYBER_RULES.armAmpPerMilestone[2] * ms : Number(a);
+      const each = 1.25 * amp;
+      $("chips").innerHTML = Array.from({ length: n }, (_, i) => `<span class="ke-chip${amp > 1 ? " amped" : ""}">${ROMAN[i]} ×${fmt(each)}</span>`).join("");
+      $("total").textContent = `×${fmt(Math.pow(each, n))}`;
+      $("ampnote").textContent = amp > 1
+        ? `The Amp (×${fmt(amp)}) raises each ×1.25 to ×${fmt(each)}. Without it, the same ${n} would be ×${fmt(total(n))}. Other multipliers on the hit (STR, phase, Momentum…) are Amped and multiplied in as usual.`
+        : `Other multipliers on the hit (STR, phase, Momentum…) multiply in as usual.`;
+    }
+    ["owned", "amp", "ms"].forEach((id) => $(id).addEventListener("input", update));
+    update();
+  </script>
+</body>
+</html>

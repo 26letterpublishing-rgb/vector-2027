@@ -388,6 +388,28 @@ QUICK_AIM_TABLES.forEach((t, i) => {
     text: `Each Aim takes 0.25 s less${i ? ` (on top of Quick Aim ${ROMAN[i - 1]})` : ""}: ${(1.5 - 0.25 * (i + 1)).toFixed(2)} s per Aim with ${i ? "every level so far" : "this"}.`,
   };
 });
+// Killing Edge I–V (Jason, 2026-12-15: "I want to make Melee very strong"). Each level is its own ×1.25 damage
+// multiplier on Punches and melee weapon hits (separate multipliers, so an Amp scales each one). Rare balls: level L
+// gets 1 ball at Skill L + 2, then 2, 4, 8 (max 8), from Melee and from Brawn alike (up to 16 together). Each needs
+// the level before it. (The effect is in combat.js, attackDamage.)
+export const KILLING_EDGE = { mult: 1.25, levels: 5 };
+const keBalls = (L) => ({ [L + 2]: 1, [L + 3]: 2, [L + 4]: 4, [L + 5]: 8 });
+for (let i = 1; i <= KILLING_EDGE.levels; i += 1) {
+  const prev = i > 1 ? `killing-edge-${i - 1}` : null;
+  SKILL_ABILITIES[`killing-edge-${i}`] = {
+    title: `Killing Edge ${ROMAN[i - 1]}`, attr: "STR", requires: {},
+    ...(prev ? { needs: (c) => ownsAbility(c, prev), needsText: `Killing Edge ${ROMAN[i - 2]}` } : {}),
+    sources: [{ skill: "Melee", balls: keBalls(i) }, { skill: "Brawn", balls: keBalls(i) }],
+    text: i === 1 ? "Your Punches and melee weapon hits get a ×1.25 damage multiplier."
+      : `Another ×1.25 damage multiplier on your melee hits: ×${(KILLING_EDGE.mult ** i).toFixed(2).replace(/0$/, "")} with Killing Edge ${ROMAN.slice(0, i - 1).join(", ")}.`,
+  };
+}
+// How many Killing Edge levels this character owns (I, II … in order).
+export function killingEdgeLevels(c) {
+  let n = 0;
+  while (n < KILLING_EDGE.levels && ownsAbility(c, `killing-edge-${n + 1}`)) n += 1;
+  return n;
+}
 // Custom Strikes (Jason, 2026-11-29): build your own Punch and Katana
 // attacks with three sliders. Each phase moves −50% to +50% of its time in
 // 10% steps:
@@ -717,6 +739,11 @@ const CARD_RULES = {
   "well-rounded": ["At every 5th Milestone, you get the XP and an Ability"],
   jidohanbaiki: ["Tap this on your Abilities tab to see every ball in your draw", "At a Milestone, your Abilities drop out of the machine"],
   "custom-strikes": ["Design your own Punch and Katana attacks", "A slower wind-up hits more often, a slower swing hits harder", "Save up to 3 moves"],
+  "killing-edge-1": ["Your Punches and melee weapon hits get a ×1.25 damage multiplier"],
+  "killing-edge-2": ["Another ×1.25 damage multiplier on your melee hits", "×1.56 with Killing Edge I"],
+  "killing-edge-3": ["Another ×1.25 damage multiplier on your melee hits", "×1.95 with Killing Edge I, II"],
+  "killing-edge-4": ["Another ×1.25 damage multiplier on your melee hits", "×2.44 with Killing Edge I, II, III"],
+  "killing-edge-5": ["Another ×1.25 damage multiplier on your melee hits", "×3.05 with Killing Edge I, II, III, IV"],
   "quick-aim-1": ["Each Aim takes 1.25 seconds instead of 1.5"],
   "quick-aim-2": ["Each Aim now takes 1 second"],
   "quick-aim-3": ["Each Aim now takes 0.75 seconds"],
@@ -797,7 +824,7 @@ export const ABILITY_SECTIONS = ["Dice", "Offense", "Defense", "Speed", "Stamina
 export const SECTIONS_AT = 10;
 const SECTION_OF = {
   Dice: ["fusion", "explode", "mastery", "brutal-fusion", "brutal-explosions", "shrapnel", "shatterpoint", "cascade"],
-  Offense: ["broken-vessel", "mega-melee", "carnage", "wm-melee", "wm-firearms", "showstopper", "joker", "vector", "momentum", "opportunist", "stagger", "custom-strikes"],
+  Offense: ["broken-vessel", "mega-melee", "carnage", "wm-melee", "wm-firearms", "showstopper", "joker", "vector", "momentum", "opportunist", "stagger", "custom-strikes", "killing-edge-1", "killing-edge-2", "killing-edge-3", "killing-edge-4", "killing-edge-5"],
   Defense: ["guard-up", "counterattack", "sidestep", "poise", "committed", "coiled", "quick-recovery", "thick-hide", "low-guard", "shrug-it-off", "clear-eyes"],
   Speed: ["anticipation", "anticipation-2", "quick-aim-1", "quick-aim-2", "quick-aim-3", "quick-aim-4", "quick-aim-5", "steady-aim", "deep-breath", "sprint", "quick-change", "quick-hands", "pickpocket", "kip-up", "hit-the-deck", "first-off-the-line", "door-knocker", "pack-mule"],
   Stamina: ["stubborn-pulse", "long-fade", "cool-head", "slow-panic", "energy", "energy-2", "adrenaline", "adrenaline-2", "practice-roll"],

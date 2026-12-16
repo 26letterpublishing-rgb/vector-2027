@@ -21,7 +21,7 @@ import {
   drawSecondsOf, reloadSecondsOf, closeRangeToHit, recoveryOnlyTiming, makeDuelFighter, rollingDice, mechTiming, damageAmp,
 } from "./rules.js";
 import { parseArmor } from "./armor.js";
-import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, brutalOf, brutalName, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, luckSnowball, clampShowstopper, earlyDecisionPhases, clampStrike, strikeEffects, isPlainStrike } from "./abilities.js";
+import { newDiceRun, addThrow, checkOwners, powerAbilityFor, ownsAbility, abilityInfo, brutalOf, brutalName, POWER_PER_EXERTION, STAGGER_SECONDS, poiseMax, MOMENTUM_PER_HEX, SPRINT, CARNAGE_POINTS, masteryUp, QUICK_CHANGE_SECONDS, ADRENALINE_EXERTION, rerollCost, luckSnowball, clampShowstopper, earlyDecisionPhases, clampStrike, strikeEffects, isPlainStrike, KILLING_EDGE, killingEdgeLevels } from "./abilities.js";
 import { checkTotal, damageSum } from "./dice.js";
 import { armAmp, cyberCount, targetingEye, CYBER_RULES } from "./cybernetics.js";
 import { NINJA_RULES, BLADED, hasHiddenHolsters, hasHeatVision, hasBladeDeflect, isBullet, mendSkin, coreSigned } from "./ninja.js";
@@ -3452,6 +3452,8 @@ export class Combat {
     Object.assign(zap, this.redline(this.unit(p.attackerId)));
     const am = AF.aftermarketMult(pf); // Aftermarket: ×1.5
     if (am) mults.push(am);
+    // Killing Edge I–V: ×1.25 each on Punches and melee weapon hits, each its own multiplier.
+    if (pf.kind === "punch" || pf.kind === "melee") for (let i = 1; i <= killingEdgeLevels(A); i += 1) mults.push({ key: `killing-edge-${i}`, label: `Killing Edge ${["I", "II", "III", "IV", "V"][i - 1]}`, value: KILLING_EDGE.mult });
     if (p.pairShare) mults.push({ key: "detain", label: p.pairShare === DETAIN_RULES.heldShare ? "Detain: held 75%" : "Detain: holder 25%", value: p.pairShare });
     if (mults.length) zap.mults = mults;
     if (p.markMult > 1) zap.mark = p.markMult; // Signal Hunter: Mark (its own multiplier, so the Amp scales it on its own)

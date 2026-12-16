@@ -6828,3 +6828,15 @@ practice (an item or a Black Market gun would otherwise show it's fake for free)
 get Explore's 9,999 Karma).
 Also: in practice the Equipment tab warns "Exit practice mode to use or equip items first." (Jason's wording: "exit
 practice mode to use/equip items first").
+
+## 2026-12-15: Killing Edge I–V
+
+- Jason: "I want to make Melee very strong." Five Abilities, Killing Edge I–V (his name pick). Each adds its own
+  ×1.25 damage multiplier to Punches and melee weapon hits, "each one applied separately", so an Amp scales each one
+  (all five with two Cybernetic Arms at Milestone 12, Amp ×2.8: ×3.5 each, ×525 together; Jason kept it after seeing this).
+- Balls, rare: Melee 3 gives 1 ball of I, 4 → 2, 5 → 4, 6+ → 8 (max 8). "Brawn would add balls too at the same rate."
+  "Each level above would bump each by 1": II starts at Melee/Brawn 4, … V at 7 (8 balls at 10). Melee and Brawn count
+  separately (8 each, up to 16 together). Each level needs the one before it, like Quick Aim.
+- Card wording approved from killing-edge-preview.html with one change: "Remove 'of their own'". I: "Your Punches and
+  melee weapon hits get a ×1.25 damage multiplier"; II–V: "Another ×1.25 damage multiplier on your melee hits" + the
+  running total. Offense section. Icon: the default until its 16-bit picture is made.
