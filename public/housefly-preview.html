@@ -45,8 +45,9 @@ button:focus-visible{outline:2px solid #4ade80;outline-offset:2px}
 <canvas id="bug" aria-hidden="true"></canvas>
 <div class="ctl">
   <button type="button" id="go">Start</button><span id="clock"></span>
-  <label>Speed <input type="range" id="spd" min="0.5" max="3" step="0.25" value="1"> <span id="spv">1×</span></label>
-  <label>Size <input type="range" id="siz" min="0.5" max="3" step="0.25" value="1"> <span id="szv">1×</span></label>
+  <label>Speed <input type="range" id="spd" min="0.5" max="3" step="0.25" value="2.25"> <span id="spv">2.25×</span></label>
+  <label>Size <input type="range" id="siz" min="0.5" max="3" step="0.25" value="2.25"> <span id="szv">2.25×</span></label>
+  <label>Darkness <input type="range" id="drk" min="0" max="80" step="5" value="0"> <span id="dkv">0%</span></label>
 </div>
 <script>
 {
@@ -55,7 +56,8 @@ button:focus-visible{outline:2px solid #4ade80;outline-offset:2px}
 // *Mine: seen from above, about 1.5 cm long at 1×. It zips in from off screen on a jittery path, lands, walks in short
 // darting steps (turning between them), rubs its front legs together, hops to a second spot, does it again, then
 // flies off. The speed slider speeds up everything it does.
-let mult = 1, size = 1;
+let mult = 2.25, size = 2.25; // Jason's picks on the sliders
+let dark = 0; // darkness slider: dims the fly's colours (0 = as drawn)
 const cv = document.getElementById("bug"), ctx = cv.getContext("2d");
 let W = 0, H = 0, dpr = 1;
 function resize() { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; }
@@ -218,6 +220,8 @@ const spd = document.getElementById("spd"), spv = document.getElementById("spv")
 spd.addEventListener("input", () => { mult = Number(spd.value); spv.textContent = `${mult}×`; });
 const siz = document.getElementById("siz"), szv = document.getElementById("szv");
 siz.addEventListener("input", () => { size = Number(siz.value); szv.textContent = `${size}×`; });
+const drk = document.getElementById("drk"), dkv = document.getElementById("dkv");
+drk.addEventListener("input", () => { dark = Number(drk.value) / 100; dkv.textContent = `${drk.value}%`; cv.style.filter = dark ? `brightness(${(1 - dark).toFixed(2)})` : ""; });
 const go = document.getElementById("go"), clock = document.getElementById("clock");
 go.addEventListener("click", async () => {
   go.disabled = true; const t0 = performance.now();
