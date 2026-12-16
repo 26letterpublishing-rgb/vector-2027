@@ -1073,6 +1073,7 @@ function renderActionBox() {
   const s = combat.state;
   const p = s.pending;
   let html = "";
+  practicePill();
   if (atHome()) html = homeHTML();
   else if (s.status === "setup") html = app.view === "gm" ? setupHTML() : `<div class="turn-row"><span class="prompt">waiting for the GM to begin combat</span></div><div class="status-line">${guest ? (guest.seat ? `You are playing <b>${escapeHtml(combat.unit(guest.seat).character.name)}</b>. The GM places the fighters and begins combat.` : "Pick a fighter to play (Settings › Room).") : "Switch to <b>GM view</b> to place the fighters and click Begin Combat."}</div>`;
   else if (s.status === "ended") html = `<div class="turn-row"><span class="prompt">combat ended</span></div><div class="status-line">${app.view === "gm" ? "Reset Combat for a rematch." : "Waiting for the GM."}</div>`;
@@ -1580,7 +1581,6 @@ function watchHTML() {
 
 function bindActionBox(box) {
   box.querySelectorAll("[data-open-sheet]").forEach((n) => n.addEventListener("click", () => openSheet(n.dataset.openSheet)));
-  box.querySelector("[data-practice-open]")?.addEventListener("click", openPractice);
   box.querySelector("[data-milestone-open]")?.addEventListener("click", () => {
     app.milestoneShown.clear();
     checkMilestones(lobbyClient?.character);
@@ -2995,6 +2995,28 @@ function showPartyAtHome() {
 }
 
 // The action box at home: waiting for the GM, the party, unspent XP.
+// Practice from the top bar, beside the character's name (Jason, 2026-12-15: "instead of having the practice mode
+// button be near the bottom just have the toggle be my screenshot"): the same pill practice shows as "↩ leave practice".
+function practicePill() {
+  let pill = document.getElementById("practiceOpen");
+  let name = document.getElementById("homeName");
+  if (!atHome()) { pill?.remove(); name?.remove(); return; }
+  if (!name) {
+    name = document.createElement("span");
+    name.className = "pill on";
+    name.id = "homeName";
+    $("viewGm").parentElement.appendChild(name);
+  }
+  name.textContent = lobbyClient.character.name;
+  if (pill) return;
+  pill = document.createElement("button");
+  pill.className = "pill practice-leave";
+  pill.id = "practiceOpen";
+  pill.type = "button";
+  pill.textContent = "🎯 practice";
+  pill.addEventListener("click", openPractice);
+  $("viewGm").parentElement.appendChild(pill);
+}
 function homeHTML() {
   const me = lobbyClient.character;
   const others = Object.values(lobbyClient.characters).filter((c) => c.id !== me.id);
@@ -3003,7 +3025,6 @@ function homeHTML() {
     <div class="status-line">You are <b>${escapeHtml(me.name)}</b>. When the GM starts a fight, it begins right here.</div>
     ${me.pendingMilestones?.length ? `<div class="home-xp milestone"><span>🏆 <b>Milestone ${me.pendingMilestones[0].n}</b> reward waiting</span><button class="chip-btn go" type="button" data-milestone-open>Choose ›</button></div>` : ""}
     ${xp ? `<div class="home-xp"><span><b>${xp} XP</b> to spend</span><button class="chip-btn go" type="button" data-open-sheet="attributes">Spend XP ›</button></div>` : ""}
-    <div class="home-xp practice"><span>🎯 <b>Practice</b> on the Training Dummy</span><button class="chip-btn go" type="button" data-practice-open>Practice ›</button></div>
     ${others.length ? `<div class="hint">Party: ${others.map((c) => `<b>${escapeHtml(c.name)}</b>`).join(", ")}</div>` : ""}`;
 }
 

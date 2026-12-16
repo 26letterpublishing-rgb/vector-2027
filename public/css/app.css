@@ -1471,3 +1471,6 @@ body.reduced .telemetry { display: none; }
 
 /* Practice: the Equipment tab's warning (fight/sheet.js) */
 .practice-warn { margin: 0 0 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255, 207, 66, .55); background: rgba(70, 54, 10, .55); color: #ffcf42; font-weight: 700; font-size: .9em; }
+/* Practice (Jason, 2026-12-15): no sheet tabs while practising. */
+body.practice .cabinet { display: none !important; }
+#homeName, #practiceOpen, body.practice .pills .pill { white-space: nowrap; }

@@ -6901,3 +6901,13 @@ Jason: "Until skills are color coded by their attributes, list them alphabetical
 the Skills you have and "Learn a new Skill…") the Skills are plain A to Z until they take their Attribute's colour
 (the second Insight layer); after that they're grouped by Attribute as before. The GM's and Explore's sheets always
 show the colours, so they keep the groups. Creation's Skill pickers were already A to Z.
+
+## 2026-12-15: Practice: no sheet tabs, and a pill in the top bar
+
+Jason: "Let's make it so you can't open tabs while in practice mode. Also instead of having the practice mode button be
+near the bottom just have the toggle be my screenshot." (The screenshot: the top bar in practice, "jamie (newbie)" beside
+"↩ leave practice".)
+- In practice the character sheet's side tabs (Stats, Vitals, Abilities, Network, Equipment) are gone.
+- At home the top bar shows the character's name beside a "🎯 practice" pill, which opens practice; the old
+  "Practice on the Training Dummy" row near the bottom is gone. Both pills stay on one line on a phone.
+- Hallucinations wait while practice is open and play once the player is back (up to 3), Jason: "2" (hold them).
