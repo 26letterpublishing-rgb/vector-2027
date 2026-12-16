@@ -11,6 +11,7 @@ import { MECHS } from "../engine/config.js";
 import { catalogItem } from "../engine/shop.js";
 import { tintPicture } from "./itemart.js";
 import { sheetFrames } from "./sprites.js";
+import { playReveal } from "./unseen.js";
 
 // Things lying on the map show their Cart Mart picture, tinted in the item's
 // colour (Jason, 2026-12-01: "get rid of any emoji on the combat field ...
@@ -111,6 +112,7 @@ export class HexMap {
     this.labelLayer = el("g");
     this.lineLayer = el("g");
     this.tokenLayer = el("g", { class: "token-layer" });
+    this.revealHold = new Map(); // Unseen Movement: unitId -> where the reveal starts
     this.mechLayer = el("g", { class: "mech-layer" }); // empty Mechs (set pieces, or left behind)
     this.mechEls = new Map();
     this.fxLayer = el("g");
@@ -681,6 +683,22 @@ export class HexMap {
     }
   }
 
+  // Unseen Movement (Ghostwalker): on your own screen, a dashed ring where everyone else still sees you.
+  renderUnseenMarks(marks) {
+    if (!this.unseenLayer) { this.unseenLayer = el("g", { class: "unseen-marks" }); this.tokenLayer.before(this.unseenLayer); }
+    const key = marks.map((m) => `${m.pos.x.toFixed(1)},${m.pos.y.toFixed(1)}`).join(";");
+    if (key === this.unseenKey) return;
+    this.unseenKey = key;
+    this.unseenLayer.innerHTML = marks.map((m) => `<g transform="translate(${m.pos.x.toFixed(1)} ${(m.pos.y - this.liftAt(m.pos)).toFixed(1)})"><circle r="17" fill="none" stroke="#c58cff" stroke-width="2" stroke-dasharray="4 4" opacity=".75"><animate attributeName="stroke-dashoffset" from="0" to="16" dur="1.2s" repeatCount="indefinite"/></circle><text y="30" text-anchor="middle" font-size="8.5" fill="#c58cff" font-family="system-ui, sans-serif">they see you</text></g>`).join("");
+  }
+  // Unseen Movement: someone is seen again. Their token glitches out where it was seen, then fades in where they are.
+  unseenReveal(unitId, from) {
+    const token = this.tokens.get(unitId);
+    if (!token || !from) return;
+    this.revealHold.set(unitId, { ...from });
+    playReveal(token.body, () => this.revealHold.delete(unitId)).finally(() => this.revealHold.delete(unitId));
+  }
+
   ensureToken(unit) {
     if (this.tokens.has(unit.id)) return this.tokens.get(unit.id);
     const g = el("g", { class: "token", "data-unit": unit.id });
@@ -698,11 +716,15 @@ export class HexMap {
     hit.setAttribute("preserveAspectRatio", "none");
     viewport.append(image, hit);
     spin.append(viewport);
-    g.append(mech, base, ring, watch, spin);
+    // body: everything drawn for the token, so an effect can squash it (Unseen Movement's reveal) without
+    // touching the position the outer <g> carries
+    const body = el("g", { class: "token-body" });
+    body.append(mech, base, ring, watch, spin);
+    g.append(body);
     g.style.opacity = "0";
     g.style.transition = "opacity .4s";
     this.tokenLayer.append(g);
-    const token = { g, mech, base, ring, watch, spin, viewport, image, hit, sprite: unit.character.sprite, sheetWidth: 256, mechKey: null };
+    const token = { g, body, mech, base, ring, watch, spin, viewport, image, hit, sprite: unit.character.sprite, sheetWidth: 256, mechKey: null };
     this.tokens.set(unit.id, token);
     requestAnimationFrame(() => { g.style.opacity = "1"; });
     return token;
@@ -821,7 +843,8 @@ export class HexMap {
     return hexCorners(this.board, hex).map((p) => `${(p.x + c.x - flat.x).toFixed(1)},${(p.y + c.y - flat.y).toFixed(1)}`).join(" ");
   }
 
-  render(units, now, { selectedId = null, preview = null, frameAll = false, pickAround = null, openedDoors = {}, mechs = [], cone = null, grenades = [], burning = [], smoke = [], loose = [], strikes = [], frozenId = null } = {}) {
+  render(units, now, { selectedId = null, preview = null, frameAll = false, pickAround = null, openedDoors = {}, mechs = [], cone = null, grenades = [], burning = [], smoke = [], loose = [], strikes = [], frozenId = null, unseenMarks = [] } = {}) {
+    this.renderUnseenMarks(unseenMarks);
     // Counterattack's freeze: the map loses most of its colour, except the
     // one striking back (Jason: like Bayonetta's slow-down).
     this.svg.classList.toggle("time-frozen", Boolean(frozenId));
@@ -881,7 +904,8 @@ export class HexMap {
       token.g.setAttribute("visibility", "visible");
       // Characters stay upright (not squashed) when the map tilts.
       // While the GM drags one, it follows the pointer.
-      const shown = this.drag?.unitId === unit.id && this.drag.moved ? this.drag.pos : unit.pos;
+      const held = this.revealHold.get(unit.id); // Unseen Movement: the reveal starts where they were seen
+      const shown = held || (this.drag?.unitId === unit.id && this.drag.moved ? this.drag.pos : unit.pos);
       // Standing on a raised hex lifts the icon; it steps up or down smoothly.
       const liftGoal = this.drag?.unitId === unit.id ? 0 : this.liftAt(unit.pos);
       token.lift = token.lift == null ? liftGoal : token.lift + (liftGoal - token.lift) * Math.min(1, ((now - (token.lastNow ?? now)) / 1000) * 12);

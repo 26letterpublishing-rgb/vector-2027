@@ -1,0 +1,124 @@
+// Unseen Movement (Ghostwalker, Jason 2026-12-16).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Combat } from "../public/js/engine/combat.js";
+import { makeDuelFighter } from "../public/js/engine/rules.js";
+import { createBoard, hexCenter, hexAt, sameHex } from "../public/js/engine/hexgrid.js";
+import { createCharacter } from "../public/js/engine/creation.js";
+import { lottery } from "../public/js/engine/abilities.js";
+import { dicePoolForRating } from "../public/js/engine/dice.js";
+import { seenUnits } from "../public/js/engine/unseen.js";
+
+function duel() {
+  const board = createBoard({ cols: 8, rows: 5 });
+  const john = makeDuelFighter({ id: "john", name: "John", team: "pc", rating: 1 });
+  john.abilities = [{ id: "ge:unseen-movement", name: "Unseen Movement" }];
+  const op = makeDuelFighter({ id: "op", name: "OP", team: "npc", rating: 1 });
+  const combat = new Combat({ board, fighters: [john, op], rng: () => 0.25 });
+  combat.place("john", { col: 1, row: 1 });
+  combat.place("op", { col: 2, row: 1 });
+  combat.begin();
+  return combat;
+}
+function run(combat, seconds) {
+  for (let t = 0; t < seconds - 1e-9; t += 0.05) {
+    if (combat.state.pending?.type === "decision" && combat.state.pending.commandRemaining != null) combat.state.pending.commandRemaining = combat.state.pending.commandTotal;
+    combat.advance(Math.min(0.05, seconds - t));
+  }
+}
+const hexOf = (combat, id) => hexAt(combat.board, combat.unit(id).pos);
+
+test("Unseen Movement: balls by Null 13/14/15/16, Ghostwalkers only", () => {
+  const g = createCharacter({ id: "t", name: "T", race: "Human", className: "Ghostwalker", skills: ["Athletics", "Brawn", "Melee", "Firearms"] });
+  const balls = () => lottery(g).find((e) => e.id === "ge:unseen-movement")?.balls || 0;
+  for (const [rating, want] of [[12, 0], [13, 1], [14, 2], [15, 4], [16, 8]]) {
+    g.attributes.NUL.dice = dicePoolForRating(rating);
+    assert.equal(balls(), want, `Null ${rating}`);
+  }
+  const d = createCharacter({ id: "d", name: "D", race: "Human", className: "Drone Shepherd", skills: ["Athletics", "Brawn", "Melee", "Firearms"] });
+  d.cybernetics = { "ghost-eye": 1 };
+  d.attributes.NUL = { dice: dicePoolForRating(16), visible: true };
+  assert.ok(!lottery(d).some((e) => e.id === "ge:unseen-movement"), "Ghost Eyes alone aren't enough");
+});
+
+test("Unseen Movement: a Move hides the real spot; others aim at the old one; a hit there deals no damage and reveals", () => {
+  const combat = duel();
+  const events = [];
+  combat.on((e) => events.push(e));
+  run(combat, 16.8);
+  assert.equal(combat.choose("john", { id: "move", dest: hexCenter(combat.board, { col: 1, row: 4 }) }).ok, true);
+  const john = combat.unit("john");
+  assert.ok(sameHex(hexAt(combat.board, john.unseen.pos), { col: 1, row: 1 }), "seen where they started");
+  // OP still sees John next to them, so the Punch is offered
+  assert.ok(combat.availableActions("op").find((a) => a.id === "punch")?.targets?.includes("john"));
+  assert.equal(combat.choose("op", { id: "punch", targetId: "john" }).ok, true);
+  run(combat, 4.01);
+  assert.ok(!sameHex(hexOf(combat, "john"), { col: 1, row: 1 }), "John really walked away");
+  assert.ok(john.unseen, "still unseen while the Punch flies");
+  // Everyone else's screen draws John on the old spot; John's own screen shows the real one
+  assert.ok(sameHex(hexAt(combat.board, seenUnits(combat.state.units, null).find((u) => u.id === "john").pos), { col: 1, row: 1 }));
+  assert.equal(seenUnits(combat.state.units, "john").find((u) => u.id === "john").pos, john.pos);
+  const p = combat.state.pending;
+  assert.equal(p?.type, "resolution", "the Punch reaches the old spot");
+  const hp = { ...john.character.hp };
+  if (p.step === "attack-exertion") combat.chooseExertion(false);
+  combat.submitRoll([4, 4]);
+  if (combat.state.pending?.step === "defense-exertion") combat.chooseExertion(false);
+  combat.submitRoll([1, 1]);
+  assert.deepEqual(john.character.hp, hp, "no damage");
+  assert.equal(john.unseen, null, "revealed");
+  assert.ok(combat.state.log.some((e) => e.text.includes("nobody there")));
+  assert.ok(events.some((e) => e.type === "unseen-reveal" && e.moved));
+});
+
+test("Unseen Movement: an action that isn't a move, or any damage, reveals; a miss keeps them hidden", () => {
+  const combat = duel();
+  run(combat, 16.8);
+  combat.choose("john", { id: "move", dest: hexCenter(combat.board, { col: 1, row: 3 }) });
+  const john = combat.unit("john");
+  assert.ok(john.unseen);
+  // Damage from anything (here: straight to the engine) reveals
+  const damage = { applied: 5, exact: 5, str: 1, crit: 1, extra: 1, power: 1, momentum: 1, show: 1, phase: 1 };
+  combat.dealDamage(combat.unit("op"), john, damage, { results: [5], raw: 5, pf: { kind: "gun", damageAttr: "PER" }, critical: false, targetPhase: null });
+  assert.equal(john.unseen, null);
+  // Fire reveals too
+  john.unseen = { pos: { ...john.pos }, facing: 0 };
+  combat.setOnFire(john, 1);
+  assert.equal(john.unseen, null);
+  // A Ghostwalker's next Move after being seen hides them again; a different action shows them
+  john.fire = null;
+  john.unseen = { pos: { ...john.pos }, facing: 0 };
+  assert.equal(combat.unit("john").unseen != null, true);
+});
+
+test("Unseen Movement: without the Ability a Move hides nothing", () => {
+  const combat = duel();
+  combat.unit("john").character.abilities = [];
+  run(combat, 16.8);
+  combat.choose("john", { id: "move", dest: hexCenter(combat.board, { col: 1, row: 3 }) });
+  assert.equal(combat.unit("john").unseen, null);
+});
+
+test("Unseen Movement: a miss on the old spot keeps them hidden; an action that isn't a move shows them", () => {
+  const combat = duel();
+  run(combat, 16.8);
+  combat.choose("john", { id: "move", dest: hexCenter(combat.board, { col: 1, row: 4 }) });
+  combat.choose("op", { id: "punch", targetId: "john" });
+  run(combat, 4.01);
+  const john = combat.unit("john");
+  if (combat.state.pending?.step === "attack-exertion") combat.chooseExertion(false);
+  combat.submitRoll([1, 1]);
+  if (combat.state.pending?.step === "defense-exertion") combat.chooseExertion(false);
+  combat.submitRoll([4, 4]);
+  if (combat.state.pending?.step === "sidestep") combat.answerSidestep(null);
+  assert.ok(john.unseen, "a miss keeps them unseen");
+});
+
+test("Unseen Movement: choosing an action that isn't a move shows them", () => {
+  const combat = duel();
+  run(combat, 16.8);
+  const john = combat.unit("john");
+  john.unseen = { pos: { ...john.pos }, facing: 0 }; // as if a Move had just finished here
+  assert.equal(combat.choose("john", { id: "punch", targetId: "op" }).ok, true);
+  assert.equal(john.unseen, null);
+});

@@ -961,7 +961,10 @@ export const heritageOpen = (character, e) => (e.tier !== "mid" || ownedFromPool
 export const hasGhostEyes = (character) => cyberCount(character, "ghost-eye") > 0;
 const GHOST_BY_ID = Object.fromEntries(GHOST_EYES.map((e) => [e.id, e]));
 export const ghostOpen = (character, e) => hasGhostEyes(character) && (!e.className || character?.className === e.className) && (!e.nul || (character?.attributes?.NUL ? attributeRating(character, "NUL") : 0) >= e.nul);
-export const ghostBalls = (e, character = null) => (e.ballsPerMilestones ? Math.floor(characterMilestones(character) / e.ballsPerMilestones) : e.balls ?? GHOST_HIGH_BALLS);
+const nulRating = (character) => (character?.attributes?.NUL ? attributeRating(character, "NUL") : 0);
+// ballsByNul: balls by Null Rating (the highest Rating it reaches counts; 16 is the top Rating)
+const ballsByNul = (table, character) => { let n = 0; for (const [at, balls] of Object.entries(table)) if (nulRating(character) >= Number(at)) n = balls; return n; };
+export const ghostBalls = (e, character = null) => (e.ballsPerMilestones ? Math.floor(characterMilestones(character) / e.ballsPerMilestones) : e.ballsByNul ? ballsByNul(e.ballsByNul, character) : e.balls ?? GHOST_HIGH_BALLS);
 
 function heritageInfo(id) {
   const g = GHOST_BY_ID[id];

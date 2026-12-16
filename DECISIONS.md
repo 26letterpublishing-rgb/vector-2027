@@ -7136,3 +7136,16 @@ With Dice colors on, Null's dice no longer use the pale blue. Jason: "Lets make 
 - White edges and numbers; 2 sparks at a time crackle along the edges (size 6, three strands thick, with a fork).
 - "No flashing" in Settings holds one colour and turns the sparks off.
 - Code: dice-roller.js NEGATIVE_STROBE / NEGATIVE_TINT; ui/dicecolors.js gives "negative" to NUL dice.
+
+## 2026-12-16: Unseen Movement (Ghostwalker)
+
+Jason: "I want to add one more Ghostwalker ability. It unlocks at NUL 13 1 ball. 14 2 balls. 15 4, and 16 8. Unseen Movement: When you use the Move action only you can see where you move to until you take another non - move action. Characters that attack your previous position that hit deal no damage but reveal your true location. Not even the gm can see your real location."
+
+Answers: "1 ghostwalker class only"; "2 you can't get null 17+, right?" (right: 16 is the top Rating); "3 yes if you take damage from anything it goes away (on fire would also reveal)"; "4 not even your allies can see." Plus: "have a fade in/out effect and a new sound plsy when others see you "teleport"". Preview: unseen-movement-preview.html; "if everything goes well push".
+
+- Ghost Eyes Ability ge:unseen-movement, Ghostwalker only, balls by Null: 13 = 1, 14 = 2, 15 = 4, 16 = 8 (ballsByNul).
+- A Move (Sprint, Rocket Feet too) hides the real spot; the old spot is where they were when the first hidden Move began. Moving again keeps it.
+- Shown again by: choosing any action that isn't a move; a hit on the old spot (no damage); damage from anything; catching fire; someone stopping on their real hex. A miss keeps them hidden.
+- Everyone else (GM view, allies, enemies) sees and aims at the old spot; only the Ghostwalker's own screen (their phone, or their PC view on the GM's computer when no phone plays them) shows the real spot, with a dashed "they see you" ring on the old one.
+- The reveal on others' screens: the token glitches out at the old spot and fades in at the real one, with a new synth "teleport" sound (ui/unseen.js).
+- Code: engine/unseen.js (asSeen, reveal, seenUnits); combat.js wraps availableActions, choose and beginResolution.

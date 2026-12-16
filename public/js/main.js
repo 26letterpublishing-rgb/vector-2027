@@ -44,6 +44,7 @@ import { HistoryCard, Telemetry, clockText, escapeHtml } from "./ui/history.js";
 import { openPrintSheet, downloadCharacter, pickCharacterFile } from "./ui/printsheet.js";
 import { openPrompt, openPhysicalDice, openManualTotal, closePrompt, isPromptOpen, promptKey } from "./ui/rollprompt.js";
 import { sound } from "./ui/sound.js";
+import * as UN from "./engine/unseen.js"; // Unseen Movement (Ghostwalker)
 import { PRACTICE_RULES, makeTrainingDummy } from "./engine/practice.js";
 import { scarecrowAttack, scarecrowShowing } from "./ui/scarecrowattack.js";
 import { audioPrefs, setAudioPref, gmAudio, setGmAudio } from "./ui/audioprefs.js";
@@ -231,6 +232,8 @@ export const combat = new Combat({ board, fighters: FIGHTER_IDS.map(buildFighter
 if (PRACTICE) combat.state.practice = true;
 // Once-per-fight Class Abilities (a phone's copy sends them to the GM instead).
 combat.useFightAbility = (unitId, id, opts = {}) => useFightAbility(combat, unitId, id, opts);
+// Unseen Movement: everyone but the Ghostwalker sees them "teleport" from their old spot (fade, glitch, sound).
+combat.on((event) => { if (event.type === "unseen-reveal" && event.moved && event.unitId !== ownSeenId()) map.unseenReveal(event.unitId, event.from); });
 combat.on((event) => deathEvent(event)); // Death saves: Game Over on the dying player's screen only (fight/deathsave.js)
 combat.on((event) => courierEvent(event)); // Hot Delivery / Care Package drops (fight/courier.js)
 combat.on((event) => shapeshiftEvent(event)); // Draco Prime's Shapeshift into the party roster (fight/shapeshift.js)
@@ -1007,6 +1010,9 @@ function onHexTap(hex) {
 }
 
 // ---------- helpers ----------
+// Unseen Movement: the one fighter whose real spot this screen may show. A phone: its own fighter. The GM's
+// computer: only a PC view the GM is playing here (no phone answers for them); the GM view never.
+export const ownSeenId = () => (guest ? guest.seat || null : app.view && app.view !== "gm" && !remotePlayer(app.view) ? app.view : null);
 export const controls = (unit) => {
   if (!unit) return false;
   if (guest) return unit.id === guest.seat;
@@ -1701,7 +1707,9 @@ function disarmHold() {
   app.holdArmed = null;
 }
 
-function onActionTap(actionId) {
+// Unseen Movement: picking an action (its targets, ranges and prompts) uses the map as this screen sees it.
+function onActionTap(actionId) { return UN.asSeen(combat, ownSeenId(), () => onActionTapSeen(actionId)); }
+function onActionTapSeen(actionId) {
   const p = combat.state.pending;
   if (p?.type !== "decision") return;
   const unitId = p.unitId;
@@ -1983,7 +1991,9 @@ function renderClock() {
   }
 }
 
-function renderMap(now) {
+// Unseen Movement: the whole map (and what it highlights) is drawn as this screen sees it.
+function renderMap(now) { return UN.asSeen(combat, ownSeenId(), () => renderMapSeen(now)); }
+function renderMapSeen(now) {
   const s = combat.state;
   const p = s.pending;
   let targets = [];
@@ -2028,7 +2038,8 @@ function renderMap(now) {
   const picking = isMoveId(app.sel?.actionId) && p?.type === "decision" ? combat.unit(p.unitId) : null;
   const frameAll = s.status === "setup" || app.wholeArena;
   // Black Market weapons: someone Erased leaves nothing on the map; a mine shows only to its owner (and the GM).
-  map.render(s.units.filter((u) => !u.bm?.erased), now, { selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll, pickAround: picking?.pos || null, openedDoors: s.openedDoors || {}, mechs: s.mechs || [], grenades: [...(s.rockets || []).filter((r) => r.grenade && !r.held && !r.follow && r.landAt != null && r.landAt <= s.time), ...visibleMines(s, guest ? guest.seat || "-" : null).map((m) => ({ id: `mine${m.id}${m.armed ? "a" : ""}`, hex: m.hex, mine: true, armed: Boolean(m.armed) }))], burning: s.burning || [], smoke: (s.smoke || []).filter((c) => c.until > s.time), loose: s.loose || [], strikes: s.status === "running" ? (s.strikes || []).map((x) => ({ ...x, left: Math.max(0, x.at - s.time) })) : [], frozenId: s.freeze?.unitId || null, cone: ["minigun", "fire"].includes(app.sel?.actionId) ? app.cone || null : null });
+  const own = ownSeenId();
+  map.render(UN.seenUnits(s.units.filter((u) => !u.bm?.erased), own), now, { unseenMarks: s.units.filter((u) => u.id === own && UN.isUnseen(u)).map((u) => ({ pos: u.unseen.pos })), selectedId: s.status === "setup" && app.view === "gm" ? app.placing : p?.type === "decision" ? p.unitId : null, preview, frameAll, pickAround: picking?.pos || null, openedDoors: s.openedDoors || {}, mechs: s.mechs || [], grenades: [...(s.rockets || []).filter((r) => r.grenade && !r.held && !r.follow && r.landAt != null && r.landAt <= s.time), ...visibleMines(s, guest ? guest.seat || "-" : null).map((m) => ({ id: `mine${m.id}${m.armed ? "a" : ""}`, hex: m.hex, mine: true, armed: Boolean(m.armed) }))], burning: s.burning || [], smoke: (s.smoke || []).filter((c) => c.until > s.time), loose: s.loose || [], strikes: s.status === "running" ? (s.strikes || []).map((x) => ({ ...x, left: Math.max(0, x.at - s.time) })) : [], frozenId: s.freeze?.unitId || null, cone: ["minigun", "fire"].includes(app.sel?.actionId) ? app.cone || null : null });
   objectsView.render(s.objects || [], { time: s.time || 0, pcs: s.units.filter((u) => u.character.team === "pc" && u.pos && !u.defeated && !u.bm?.erased), opened: s.openedDoors || {}, selectedId: app.view === "gm" ? app.objTarget : null });
   const allBtn = $("arenaAll");
   if (allBtn) {
@@ -2336,7 +2347,8 @@ const telemetry = new Telemetry($("telemetry"));
 //   missed  the defender dodged: a gun's round ricochets past
 //   damage  a hit lands: shockwave (punch) or sparks (gun)
 export function playAttackFx(event) {
-  const pos = (id) => combat.unit(id)?.pos;
+  // Unseen Movement: effects on a hidden fighter show where this screen sees them
+  const pos = (id) => { const u = combat.unit(id); return u && UN.isUnseen(u) && u.id !== ownSeenId() ? u.unseen.pos : u?.pos; };
   if (event.type === "swing" && event.from && event.to) {
     map.lunge(event.attackerId, event.to, 10);
     // Katana (and the Mech's Laser Sword): a bright slash and a "schwing".

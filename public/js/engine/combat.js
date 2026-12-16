@@ -44,6 +44,7 @@ import * as MO from "./mapobjects.js"; // map objects: cars, barrels, furniture,
 import * as AF from "./aftermarket.js"; // Black Courier: Aftermarket weapon buffs
 import * as ST from "./strikes.js"; // Special Delivery and the Kamikaze Drone: 5 s on their way to a marked hex
 import * as CT from "./chaostricks.js"; // Chaos Engineer: Double or Nothing, Critical Mass
+import * as UN from "./unseen.js"; // Unseen Movement (Ghostwalker)
 import * as FT from "./fighttricks.js"; // Return to Sender, Unobserved, Static Touch, Signal Jam, Wireless Takeover
 import * as CS from "./calledshot.js"; // Called Shot (Melee 3 / Firearms 3)
 import * as DT from "./dicetricks.js"; // Dice tricks: Second Guess, Weighted Dice, Inverted Outcome, Lucky Glitch, Probability Bend
@@ -926,6 +927,11 @@ export class Combat {
   on(listener) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
   emit(event) {
     if (event.type === "pending") this.revealForRoll(event.pending);
+    // Unseen Movement: damage from anything, or catching fire, shows where they really are
+    if ((event.type === "damage" && event.amount > 0) || event.type === "fire") {
+      const u = event.type === "fire" ? this.unit(event.unitId) : this.state.units.find((x) => x.id === event.targetId || x.character?.id === event.targetId);
+      if (u?.unseen) UN.reveal(this, u, event.type === "fire" ? "fire" : "damage");
+    }
     for (const listener of this.listeners) listener(event);
   }
 
@@ -1727,7 +1733,9 @@ export class Combat {
   }
 
   // ---------- choosing an action ----------
-  availableActions(unitId) {
+  // Unseen Movement: what you can pick, you pick as you see the map (hidden characters on their old spot).
+  availableActions(unitId) { return UN.asSeen(this, unitId, () => this.availableActionsSeen(unitId)); }
+  availableActionsSeen(unitId) {
     const unit = this.unit(unitId);
     if (!unit || unit.defeated) return [];
     // Inside a Mech: only its actions (Jason).
@@ -2453,7 +2461,18 @@ export class Combat {
     };
   }
 
+  // Unseen Movement: others choose as they see the map; a Ghostwalker's Move hides them, any other action shows them.
   choose(unitId, choice) {
+    const unit = this.unit(unitId);
+    const from = unit?.pos ? { ...unit.pos } : null, facing = unit?.facing;
+    const result = UN.asSeen(this, unitId, () => this.chooseSeen(unitId, choice));
+    if (result?.ok !== false && unit) {
+      if (UN.MOVE_CHOICES.includes(choice?.id)) { if (unit.action?.id === "move") UN.startUnseen(this, unit, from, facing); }
+      else UN.reveal(this, unit, "action");
+    }
+    return result;
+  }
+  chooseSeen(unitId, choice) {
     const s = this.state;
     const unit = this.unit(unitId);
     if (s.paused) return { ok: false, error: "The GM has paused the game." };
@@ -2975,6 +2994,7 @@ export class Combat {
     this.countHexes(unit);
     const hex = unit.action.destHex;
     this.log(`${unit.character.name} arrives.`, { kind: "move", unitId: unit.id });
+    UN.bumpCheck(this, unit); // Unseen Movement: walking into a hidden character finds them
     this.recordMomentum(unit);
     this.layoutHex(hex);
     this.faceNearestEnemy(unit);
@@ -3080,7 +3100,9 @@ export class Combat {
   }
 
   // ---------- attack resolution ----------
-  beginResolution({ attackerId, targetId, batchId, blast, strike }) {
+  // Unseen Movement: reach and sight when an attack lands are checked against where the attacker saw the target.
+  beginResolution(r) { return UN.asSeen(this, r.attackerId, () => this.beginResolutionSeen(r)); }
+  beginResolutionSeen({ attackerId, targetId, batchId, blast, strike }) {
     if (strike) return ST.landStrike(this, strike, batchId); // Special Delivery, Kamikaze Drone (engine/strikes.js)
     // A rocket in flight reaching its hex: the explosion (no Dodge).
     if (blast) return this.beginBlast(blast, batchId);
@@ -4103,6 +4125,8 @@ export class Combat {
     if (SH.openingCritical(attacker, outcome)) this.log(`${attacker.character.name}: The Opening! A critical hit.`, { kind: "action", unitId: attacker.id });
     // Called Shot: only a critical hits.
     if (pf.called && outcome?.winner === "attacker" && !outcome.critical) { outcome.winner = "defender"; outcome.calledMiss = true; }
+    // Unseen Movement: a hit on a hidden character's old spot deals no damage and shows where they really are.
+    if (outcome?.winner === "attacker" && UN.isUnseen(target) && target !== attacker) return UN.hitOldSpot(this, attacker, target);
     p.markMult = outcome?.winner === "attacker" ? SH.takeMark(target) : 1;
     if (outcome?.winner === "attacker") p.overwriteAmp = FT.takeOverwrite(attacker); // Overwrite (Ghost Eyes): spent by a hit
     if (p.markMult > 1) this.log(`${target.character.name} was Marked: this hit deals ×${p.markMult}.`, { kind: "action", unitId: attacker.id });
@@ -4472,6 +4496,7 @@ export class Combat {
     };
   }
   disarmOutcome(attacker, target, outcome, vs) {
+    if (outcome?.winner === "attacker" && UN.isUnseen(target) && target !== attacker) return UN.hitOldSpot(this, attacker, target); // Unseen Movement
     const p = this.state.pending;
     const A = attacker.character;
     const T = target.character;
@@ -4504,6 +4529,7 @@ export class Combat {
     this.emit({ type: "disarmed", attackerId: attacker.id, targetId: target.id, uid });
   }
   detainOutcome(attacker, target, outcome, vs) {
+    if (outcome?.winner === "attacker" && UN.isUnseen(target) && target !== attacker) return UN.hitOldSpot(this, attacker, target); // Unseen Movement
     const p = this.state.pending;
     const A = attacker.character;
     const T = target.character;
@@ -4576,6 +4602,7 @@ export class Combat {
 
   // Interrupt and/or Stagger after a hit, in that order.
   tackleOutcome(attacker, target, outcome, vs) {
+    if (outcome?.winner === "attacker" && UN.isUnseen(target) && target !== attacker) return UN.hitOldSpot(this, attacker, target); // Unseen Movement
     const p = this.state.pending;
     const A = attacker.character;
     const T = target.character;
@@ -5315,7 +5342,7 @@ function freshCombatFields() {
   // fire: On Fire; filledOnce: their Decision meter has filled this fight
   // (Suppressed guns); heldAim: Aims kept for the next shot; recoilPrep /
   // recoilDodge: a big gun's kick on the next action.
-  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, planSwitch: false, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false, mechId: null, fire: null, filledOnce: false, heldAim: null, recoilPrep: 0, recoilDodge: 0, lastAutoUid: null, flashUntil: 0, tripodUid: null, luckyUsed: false, used: {}, cursed: 0, deployedUid: null, spunUid: null, sedatedUntil: 0, taggedUntil: 0, taggedTeam: null, intimidatedBy: [], shotAt: [], secondWind: false, overclockAt: null, redlineAt: null, doses: {}, fusionUsed: false, eyeShots: {}, nullArmed: false, nulling: null, unobserved: false, signalJamUntil: 0 };
+  return { phase: "decision", atb: 0, elapsed: 0, action: null, ready: false, awaitingResolution: false, finishedExecution: false, defeated: false, hold: null, commandCarry: null, planSwitch: false, hands: [], staggerUntil: null, poiseUsed: 0, momentum: 0, coast: null, preFill: 0, prone: false, mechId: null, fire: null, filledOnce: false, heldAim: null, recoilPrep: 0, recoilDodge: 0, lastAutoUid: null, flashUntil: 0, tripodUid: null, luckyUsed: false, used: {}, cursed: 0, deployedUid: null, spunUid: null, sedatedUntil: 0, taggedUntil: 0, taggedTeam: null, intimidatedBy: [], shotAt: [], secondWind: false, overclockAt: null, redlineAt: null, doses: {}, fusionUsed: false, eyeShots: {}, nullArmed: false, nulling: null, unobserved: false, signalJamUntil: 0, unseen: null };
 }
 
 function phaseSeconds(timing) {

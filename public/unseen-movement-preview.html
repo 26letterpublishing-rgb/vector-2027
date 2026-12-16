@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b100e" />
+<title>Preview: Unseen Movement</title>
+<link rel="stylesheet" href="css/app.css" />
+<style>
+  html, body { height: auto; }
+  body { overflow-y: auto; padding: 14px 12px calc(160px + env(safe-area-inset-bottom)); background: #070b09; color: #e4efe6; font: 14px/1.45 system-ui, sans-serif; }
+  h1 { font: 12px "Press Start 2P", monospace; color: #c58cff; margin: 4px auto 8px; max-width: 640px; }
+  .card { max-width: 640px; margin: 0 auto 12px; border: 1px solid #23402f; border-radius: 10px; padding: 10px 12px; background: rgba(8, 20, 13, .7); }
+  .card p { margin: 4px 0; color: #b9cdbf; font-size: 13px; }
+  .boards { display: grid; gap: 8px; max-width: 640px; margin: 0 auto 12px; }
+  .board { border: 1px solid #23402f; border-radius: 10px; padding: 6px 8px 8px; background: #0a120e; }
+  .board h2 { margin: 2px 0 4px; font: 600 12px ui-monospace, Consolas, monospace; color: #ffcf42; letter-spacing: .04em; text-transform: uppercase; }
+  .board h2 small { color: #8aa596; text-transform: none; letter-spacing: 0; font-weight: 400; }
+  svg { width: 100%; height: auto; display: block; touch-action: manipulation; }
+  .hex { fill: #0f1c16; stroke: #1f3a2c; stroke-width: 1.2; }
+  .mine .hex { cursor: pointer; }
+  .mine .hex:hover { fill: #15281f; }
+  .tok text { font: 700 13px system-ui, sans-serif; fill: #fff; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+  .tok, .seen { transition: transform .35s ease; }
+  .seen text { font: 600 9px system-ui, sans-serif; fill: #c58cff; text-anchor: middle; pointer-events: none; }
+  .badge { font: 700 10px ui-monospace, monospace; fill: #c58cff; }
+  .controls { position: fixed; z-index: 50; left: 50%; bottom: calc(8px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(94vw, 640px);
+    display: grid; gap: 6px; border: 1px solid #2c6a3d; border-radius: 12px; padding: 8px 10px; background: rgba(6, 14, 10, .94); box-shadow: 0 8px 30px rgba(0,0,0,.6); }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .row button { flex: 1 1 auto; font: inherit; font-size: 12.5px; color: #e4efe6; background: #12201a; border: 1px solid #3c5a4a; border-radius: 7px; padding: 7px 8px; cursor: pointer; }
+  .row button:active { background: #1d3328; }
+  #log { font: 12px ui-monospace, Consolas, monospace; color: #ffcf42; min-height: 1.4em; }
+</style>
+</head>
+<body>
+  <h1>UNSEEN MOVEMENT <small style="font:12px system-ui;color:#8aa596">· tap a hex on your screen to Move</small></h1>
+  <div class="boards">
+    <div class="board"><h2>Your screen <small>(Jane, the Ghostwalker)</small></h2><svg id="mine" class="mine"></svg></div>
+    <div class="board"><h2>Everyone else <small>(GM, allies, enemies)</small></h2><svg id="theirs"></svg></div>
+  </div>
+
+  <div class="card">
+    <h1>THE ABILITY</h1>
+    <p><b>Ghostwalker only.</b> Unlocks at Null 13 (1 ball), 14 (2), 15 (4), 16 (8).</p>
+    <p>When you use the Move action, only you can see where you move to, until you take another action that isn't a move. Characters that attack your previous position and hit deal no damage, but reveal your true location. Not even the GM or your allies can see your real location. Taking damage from anything (fire too) reveals you.</p>
+    <p>Tap a hex on <b>your screen</b> to move there. The lower board is what the GM, your allies and your enemies see.</p>
+  </div>
+
+  <div class="controls">
+    <div id="log">Tap a hex on your screen to Move.</div>
+    <div class="row">
+      <button type="button" id="hit">Enemy attacks you: hits</button>
+      <button type="button" id="miss">Enemy attacks you: misses</button>
+    </div>
+    <div class="row">
+      <button type="button" id="act">Jane punches (not a move)</button>
+      <button type="button" id="fire">Jane catches fire</button>
+      <button type="button" id="reset">Start over</button>
+    </div>
+  </div>
+
+<script type="module">
+import { playReveal, unseenStyles, UNSEEN } from "./js/ui/unseen.js";
+unseenStyles();
+const $ = (id) => document.getElementById(id);
+const S = 30, COLS = 8, ROWS = 5, H = Math.sqrt(3) * S;
+const center = (c, r) => [S + c * 1.5 * S + 4, H / 2 + r * H + (c % 2 ? H / 2 : 0) + 4];
+const hexPts = (x, y) => Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 3 * i; return `${(x + S * Math.cos(a)).toFixed(1)},${(y + S * Math.sin(a)).toFixed(1)}`; }).join(" ");
+const W = center(COLS - 1, 0)[0] + S + 4, HT = center(1, ROWS - 1)[1] + H / 2 + 4;
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); parent?.append(e); return e; };
+
+const state = { real: [2, 2], seen: [2, 2], hidden: false, enemy: [6, 2], busy: false };
+const boards = {};
+function build(id, mine) {
+  const svg = $(id);
+  svg.setAttribute("viewBox", `0 0 ${W} ${HT}`);
+  for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) {
+    const [x, y] = center(c, r);
+    const h = el("polygon", { points: hexPts(x, y), class: "hex" }, svg);
+    if (mine) h.addEventListener("click", () => move(c, r));
+  }
+  const b = { svg };
+  if (mine) { // the faint outline where everyone else thinks you are
+    b.seen = el("g", { class: "seen", opacity: 0 }, svg);
+    el("circle", { r: 17, fill: "none", stroke: "#c58cff", "stroke-width": 2, "stroke-dasharray": "4 4", opacity: .7 }, b.seen);
+    el("text", { y: 27 }, b.seen).textContent = "they see you";
+  }
+  b.enemy = token(svg, "#d97706", "T");
+  b.me = token(svg, "#7c3aed", "J");
+  if (mine) { b.badge = el("text", { class: "badge", x: 6, y: 14, opacity: 0 }, svg); b.badge.textContent = "UNSEEN"; }
+  return b;
+}
+function token(svg, color, letter) {
+  const g = el("g", { class: "tok" }, svg);
+  const inner = el("g", {}, g); // the reveal animates this, the outer <g> holds the position
+  el("circle", { r: 16, fill: color, stroke: "#fff", "stroke-width": 2 }, inner);
+  el("text", {}, inner).textContent = letter;
+  g.inner = inner;
+  return g;
+}
+const place = (g, [c, r]) => { const [x, y] = center(c, r); g.style.transform = `translate(${x}px, ${y}px)`; };
+const log = (t) => { $("log").textContent = t; };
+const same = (a, b) => a[0] === b[0] && a[1] === b[1];
+
+function draw() {
+  place(boards.mine.me, state.real);
+  place(boards.mine.enemy, state.enemy);
+  place(boards.mine.seen, state.seen);
+  boards.mine.seen.setAttribute("opacity", state.hidden && !same(state.seen, state.real) ? 1 : 0);
+  boards.mine.badge.setAttribute("opacity", state.hidden ? 1 : 0);
+  place(boards.theirs.enemy, state.enemy);
+  place(boards.theirs.me, state.hidden ? state.seen : state.real);
+}
+
+function move(c, r) {
+  if (state.busy || same([c, r], state.enemy)) return;
+  if (!state.hidden) { state.seen = [...state.real]; state.hidden = true; }
+  state.real = [c, r];
+  draw();
+  log(same(state.real, state.seen) ? "You moved back to where they see you." : "Moved. Only you can see where you are.");
+}
+
+async function reveal(why) {
+  state.busy = true;
+  state.hidden = false;
+  boards.mine.badge.setAttribute("opacity", 0);
+  boards.mine.seen.setAttribute("opacity", 0);
+  log(why);
+  const g = boards.theirs.me;
+  if (same(state.seen, state.real)) { await playReveal(g.inner, null, { silent: true }); }
+  else {
+    g.style.transition = "none";
+    await playReveal(g.inner, () => place(g, state.real));
+    void g.getBoundingClientRect();
+    g.style.transition = "";
+  }
+  state.seen = [...state.real];
+  state.busy = false;
+}
+
+$("hit").onclick = () => { if (state.busy) return;
+  if (state.hidden) reveal("Hit on your old spot: no damage, but now everyone sees where you really are."); else log("Hit: Jane takes damage as normal (she wasn't hidden)."); };
+$("miss").onclick = () => { if (state.busy) return; log(state.hidden ? "Missed your old spot. You're still unseen." : "Missed."); };
+$("act").onclick = () => { if (state.busy) return; if (state.hidden) reveal("You took an action that isn't a move: you're seen again."); else log("Jane punches."); };
+$("fire").onclick = () => { if (state.busy) return; if (state.hidden) reveal("Damage from anything reveals you: the fire gave you away."); else log("Jane is on fire."); };
+$("reset").onclick = () => { if (state.busy) return; Object.assign(state, { real: [2, 2], seen: [2, 2], hidden: false }); draw(); log("Tap a hex on your screen to Move."); };
+
+boards.mine = build("mine", true);
+boards.theirs = build("theirs", false);
+draw();
+</script>
+</body>
+</html>
