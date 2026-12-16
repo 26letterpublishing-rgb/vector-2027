@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Psychedelic colors preview</title>
+<meta name="claude:search" content="A preview of a game screen effect: a dark green game interface slowly turns psychedelic, with shifting rainbow colors, swirling glowing blobs, and a gentle breathing, melting wobble, then fades back to normal. Acid trip style.">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#050a07;color:#c9d6cd;font:15px/1.5 system-ui,sans-serif;min-height:100vh;overflow-x:clip}
+.top{padding:12px 16px;border-bottom:1px solid #2a3a30;color:#9bb0a2;font-size:14px}
+.top b{color:#4ade80;letter-spacing:.12em;margin-right:10px}
+.wrap{max-width:560px;margin:0 auto;padding:14px 14px 90px}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs span{flex:1;text-align:center;font-size:14px;padding:11px 0;border-radius:10px;border:1px solid #2a3a30;background:#0b120e}
+.tabs span:first-child{border-color:#4ade80;background:#12221a;color:#e4efe6}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.grid div{border:1px solid #1f4a31;border-radius:10px;padding:12px;background:#07130c;font-size:13px;color:#9bb0a2}
+.grid b{display:block;font-size:20px;color:#e4efe6}
+p.note{color:#9bb0a2;font-size:14px}
+.ctl{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(5,10,7,.92);border-top:1px solid #2a3a30;font-size:14px}
+.ctl button{font:inherit;min-height:44px;color:#e4efe6;background:#12221a;border:1px solid #2c6a3d;border-radius:8px;padding:8px 14px;cursor:pointer}
+.ctl label{display:flex;gap:6px;align-items:center}
+#clock{min-width:4.5em;color:#4ade80}
+button:focus-visible{outline:2px solid #4ade80;outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="app">
+<div class="top"><b>VECTOR</b>Preview: the app slowly turns psychedelic (acid trip style) for about 30 seconds, then fades back to normal. Press Start.</div>
+<div class="wrap">
+  <div class="tabs"><span>Stats</span><span>Vitals</span><span>Abilities</span><span>Network</span></div>
+  <div class="grid">
+    <div>STR<b>4</b></div><div>DEX<b>6</b></div><div>INT<b>5</b></div>
+    <div>PER<b>3</b></div><div>REA<b>7</b></div><div>NUL<b>12</b></div>
+    <div>Stability<b>10○</b></div><div>Core<b>10✕</b></div><div>Credits<b>720</b></div>
+  </div>
+  <p class="note">Rook Novak · Human Ghostwalker · Milestone 9. Everything keeps working while the colors swim.</p>
+  <div class="grid">
+    <div>Athletics<b>2</b></div><div>Brawn<b>3</b></div><div>Melee<b>1</b></div>
+    <div>Firearms<b>4</b></div><div>Stealth<b>2</b></div><div>Hacking<b>0</b></div>
+  </div>
+</div>
+</div>
+<div class="ctl">
+  <button type="button" id="go">Start</button>
+  <span id="clock"></span>
+  <label><input type="checkbox" id="calm"> "No flashing" on</label>
+</div>
+<script>
+{
+// Psychedelic colors (Ghost Eyes hallucination idea, Jason 2026-12-16): "App starts to show psychedelic colors.
+// Acid trip style."
+// *Mine: it creeps in over 6 s, peaks for about 18 s, and drains away over 6 s (30 s in all). Three things at once:
+//  - the whole app's colours cycle around the rainbow, oversaturated (a CSS filter: works on iPhones too);
+//  - a slowly turning rainbow swirl tints everything, and soft glowing blobs drift across it;
+//  - the screen breathes and sways, a slow "melting" wobble.
+// Nothing flashes: every change is a smooth drift (No flashing slows it to half speed and softens it).
+const ACID = { inSec: 6, peakSec: 18, outSec: 6, huePeriod: 7 };
+function acidTrip({ calm = false, target = document.getElementById("app") } = {}) {
+  const pace = calm ? 0.5 : 1, depth = calm ? 0.6 : 1;
+  const swirl = document.createElement("div"), blobs = document.createElement("div");
+  const base = "position:fixed;inset:-25%;pointer-events:none;z-index:9700;opacity:0;";
+  swirl.style.cssText = base + "background:conic-gradient(from 0deg,#ff0080,#ff8c00,#ffe600,#00ff6a,#00e5ff,#3d5afe,#d500f9,#ff0080);mix-blend-mode:color;";
+  blobs.style.cssText = base + "mix-blend-mode:screen;";
+  const B = [["#ff00c8", 0.0], ["#00ffd5", 2.1], ["#ffe100", 4.2], ["#7a00ff", 1.3], ["#ff5a00", 3.4]];
+  blobs.innerHTML = B.map(([c]) => `<i style="position:absolute;width:55vmax;height:55vmax;border-radius:50%;background:radial-gradient(circle,${c} 0%,transparent 62%);left:0;top:0"></i>`).join("");
+  document.body.append(swirl, blobs);
+  const dots = [...blobs.children];
+  const total = ACID.inSec + ACID.peakSec + ACID.outSec;
+  const t0 = performance.now();
+  return new Promise((done) => {
+    const frame = (now) => {
+      const t = (now - t0) / 1000;
+      // how strong it is right now: eases in, holds, eases out
+      const k = depth * (t < ACID.inSec ? Math.pow(t / ACID.inSec, 1.6) : t < ACID.inSec + ACID.peakSec ? 1 : Math.max(0, 1 - (t - ACID.inSec - ACID.peakSec) / ACID.outSec));
+      const s = t * pace;
+      const hue = (s / ACID.huePeriod) * 360;
+      target.style.filter = `hue-rotate(${(hue * k).toFixed(1)}deg) saturate(${(1 + 2.2 * k).toFixed(2)}) contrast(${(1 + 0.15 * k).toFixed(2)})`;
+      // breathing and swaying
+      const sx = 1 + 0.025 * k * Math.sin(s * 1.1), sy = 1 + 0.025 * k * Math.sin(s * 0.83 + 1);
+      target.style.transform = `scale(${sx.toFixed(4)},${sy.toFixed(4)}) skewX(${(1.6 * k * Math.sin(s * 0.6)).toFixed(3)}deg) skewY(${(0.9 * k * Math.sin(s * 0.47 + 2)).toFixed(3)}deg) rotate(${(0.8 * k * Math.sin(s * 0.31)).toFixed(3)}deg)`;
+      target.style.transformOrigin = "50% 40%";
+      swirl.style.opacity = (0.42 * k).toFixed(3);
+      swirl.style.transform = `rotate(${(s * 24).toFixed(2)}deg) scale(${(1.1 + 0.1 * Math.sin(s * 0.5)).toFixed(3)})`;
+      blobs.style.opacity = (0.5 * k).toFixed(3);
+      dots.forEach((d, i) => {
+        const ph = B[i][1];
+        const x = 50 + 42 * Math.sin(s * (0.21 + i * 0.04) + ph), y = 50 + 42 * Math.cos(s * (0.17 + i * 0.05) + ph * 1.3);
+        d.style.transform = `translate(calc(${x.toFixed(2)}vw - 50%), calc(${y.toFixed(2)}vh - 50%)) scale(${(0.8 + 0.35 * Math.sin(s * 0.7 + ph)).toFixed(3)})`;
+      });
+      if (t < total) { requestAnimationFrame(frame); return; }
+      target.style.filter = ""; target.style.transform = ""; target.style.transformOrigin = "";
+      swirl.remove(); blobs.remove();
+      done();
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
+const go = document.getElementById("go"), clock = document.getElementById("clock");
+go.addEventListener("click", async () => {
+  go.disabled = true;
+  const t0 = performance.now();
+  const tick = setInterval(() => { clock.textContent = `${Math.floor((performance.now() - t0) / 1000)} s`; }, 250);
+  await acidTrip({ calm: document.getElementById("calm").checked });
+  clearInterval(tick); clock.textContent = "done"; go.disabled = false;
+});
+}
+</script>
+</body>
+</html>

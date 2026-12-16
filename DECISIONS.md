@@ -7191,3 +7191,10 @@ Jason: "photo realistic blood slowly flowing from the top right corner of the sc
 - Drawn with WebGL (ui/bloodflow.js, BLOOD timings at 1x; speed 4): about 13 s to cover the screen, washes away at 15 s. The 3.2 s wash plays at normal speed*.
 - 3 quick taps (within 0.9 s) wash it early; taps still reach the game. Out of fights only*: it hides the whole screen. Skipped on a device without WebGL.
 - Preview: public/blood-preview.html (1x, with a speed slider).
+
+## 2026-12-16: Hallucination #67, psychedelic colors
+
+Jason: "App starts to show psychedelic colors. Acid trip style." Approved on acid-preview.html: "approved, add it".
+
+- About 30 s (ui/acidtrip.js, ACID): creeps in over 6 s, peaks about 18 s, drains over 6 s*. Colours cycle round the rainbow, oversaturated; a turning rainbow swirl and drifting glowing blobs; the screen breathes and sways*.
+- Nothing flashes; with No flashing on it runs at half speed and softer*. Out of fights only*: the wobble moves what you tap.
