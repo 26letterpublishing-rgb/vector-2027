@@ -6999,3 +6999,23 @@ reestablished? Can those things be smoothed over somehow?" Then, of the plan: "G
 - Unchanged: loading a character from a file still waits for the GM to accept (on purpose), and fights still pause
   while the GM's computer is away (it runs the fight).
 - Tests: tests/gmoffline.test.js.
+
+## 2026-12-15: Every Milestone award draws from all the balls
+
+Jason: "I just gave a newbie character 20 Milestones. i only chose XP. At a certain point it no longer offered me any
+ability choices. Im guessing its because the "balls" didn't reset between awards. If thats the case please fix."
+and "check that balls are "reset" each new Milestone award."
+
+- The cause: an award left out every Ability already showing on the character's other unanswered awards. A newbie
+  qualifies for few, so with 20 awards waiting, awards 10 to 20 offered none (checked on the old code: 3 3 3 3 3 3 3
+  3 3 0 0 0 0 0 0 0 0 0 0 0).
+- Now every award draws from all the balls: the GM's Milestone, Superior Reverence, a Keyword's or Give's Milestone,
+  and the Free Reroll (which still leaves out its own cards). The same Ability can show on two waiting cards; once
+  it's taken, the other cards get a fresh one in its place (`refreshOffers`), or lose it if nothing is left. An
+  Ability can't be taken twice.
+- Jason also: "as the GM i gave three more milestone awards to the player. but it took a very long time before the
+  player received them." Not reproduced: awards reached the player tab within 0.1 s; the card shows once the tab is
+  looked at (a browser holds animations in a tab that isn't showing). One real cause found and fixed: while a phone
+  had its own changes waiting for the GM's computer to confirm, it ignored the GM's copy of its character, new awards
+  included, until all were confirmed. New awards now come through meanwhile.
+- Tests: tests/milestoneballs.test.js.

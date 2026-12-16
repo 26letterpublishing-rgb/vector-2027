@@ -13,7 +13,7 @@
 //                { type: "message", text }           a message from the GM
 import { passInsightGate } from "../engine/insight.js";
 import { raceName, applyRaceStart, shapeshift, SHAPESHIFT_RACE, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName, colorOwner } from "../engine/creation.js";
-import { useCoinFlip, coinTotal, coinReverence, SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility, rerollOptions, wellRoundedXp, milestoneXp } from "../engine/abilities.js";
+import { useCoinFlip, coinTotal, coinReverence, SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility, rerollOptions, wellRoundedXp, milestoneXp, drawAbilities } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS, CONFIG } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, skillForRolls, corePenalty, restoreFighter, rollingDice, exertionMax } from "../engine/rules.js";
@@ -977,14 +977,13 @@ export class LobbyHost {
       // The first Milestone unlocks Hold (its unlock card shows on the phone).
       if (c.holdLocked) { delete c.holdLocked; c.holdUnlockedAt = n; }
       awardDrone(c, n); // Drone Shepherd: +1 Drone every 5th Milestone, on top of the choice (engine/drones.js)
-      // Not offered twice: Abilities waiting in an earlier, unanswered milestone stay out.
-      // (Left out of the draw, but not counted as owned: an Ability that
-      // needs one of them, like Quick Aim II, can't be offered yet.)
-      const waiting = (c.pendingMilestones || []).flatMap((m) => m.options);
+      // Every award draws from all the balls (Jason, 2026-12-15: "check that balls are \"reset\" each new Milestone
+      // award"): Abilities showing on other unanswered awards are no longer left out (20 awards in a row ran a newbie
+      // out of offers). One taken from another card is swapped on the rest (refreshOffers).
       // Lock-On: locked Abilities keep their slot.
       // Guard Up's balls go down Milestone by Milestone (milestonesSeen).
       c.milestonesSeen = n - 1;
-      const { options, locked } = drawWithLocks(c, rng, 3, waiting);
+      const { options, locked } = drawWithLocks(c, rng, 3);
       (c.pendingMilestones ||= []).push(locked.length ? { n, options, locked } : { n, options });
       c.milestonesSeen = n;
       passInsightGate(c); // a Milestone passed: Insight layers their INT has reached open up (Jason, 2026-12-11)
@@ -1011,8 +1010,7 @@ export class LobbyHost {
     c.reverence -= SUPERIOR_COST;
     const party = this.milestones;
     const n = superiorMilestoneN(c, party);
-    const waiting = (c.pendingMilestones || []).flatMap((m) => m.options);
-    const { options, locked } = drawWithLocks(c, rng, 3, waiting);
+    const { options, locked } = drawWithLocks(c, rng, 3); // all the balls, every award
     (c.pendingMilestones ||= []).push({ n, xp: Math.max(1, party), superior: true, options, ...(locked.length ? { locked } : {}) });
     this.toInbox({ from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `${c.name} spent ${SUPERIOR_COST} Reverence on a Milestone (Superior Reverence).` });
     this.save();
@@ -1035,8 +1033,7 @@ export class LobbyHost {
   ownMilestone(c, rng = Math.random) {
     const party = this.milestones;
     const n = superiorMilestoneN(c, party);
-    const waiting = (c.pendingMilestones || []).flatMap((m) => m.options);
-    const { options, locked } = drawWithLocks(c, rng, 3, waiting);
+    const { options, locked } = drawWithLocks(c, rng, 3); // all the balls, every award
     (c.pendingMilestones ||= []).push({ n, xp: Math.max(1, party), options, ...(locked.length ? { locked } : {}) });
   }
 
@@ -1046,8 +1043,7 @@ export class LobbyHost {
     const c = this.characters[playerId];
     const entry = c?.pendingMilestones?.find((m) => m.n === n);
     if (!entry) return;
-    const waiting = c.pendingMilestones.filter((m) => m !== entry).flatMap((m) => m.options);
-    const out = rerollOptions(c, entry, Array.isArray(locks) ? locks : [], Math.random, waiting);
+    const out = rerollOptions(c, entry, Array.isArray(locks) ? locks : [], Math.random); // all the balls, but its own cards
     if (!out) return;
     entry.options = out.options;
     if (out.locked.length) entry.locked = out.locked; else delete entry.locked;
@@ -1061,6 +1057,7 @@ export class LobbyHost {
     const c = this.characters[playerId];
     const r = applyMilestoneChoice(c, { n, pick, locks, bans });
     if (!r.ok) return;
+    refreshOffers(c);
     const text = r.text;
     this.save();
     this.send({ type: "milestone-done", n, text }, playerId);
@@ -1615,11 +1612,33 @@ export class LobbyHost {
   }
 }
 
+// Other waiting Milestone cards offering an Ability the character now owns get a fresh one in its place (the same
+// Ability can show on two waiting cards, since every award draws from all the balls; Jason, 2026-12-15). The GM's
+// computer does this after each pick.
+export function refreshOffers(c, rng = Math.random) {
+  for (const m of c?.pendingMilestones || []) {
+    m.options.forEach((id, i) => {
+      if (id === "xp" || !ownsAbility(c, id)) return;
+      const [fresh] = drawAbilities(c, rng, 1, m.options);
+      if (fresh) m.options[i] = fresh;
+      if (m.locked) { m.locked = m.locked.filter((k) => k !== i); if (!m.locked.length) delete m.locked; }
+    });
+    // Nothing left to swap in: the owned one goes.
+    const keep = m.options.map((id, i) => [id, i]).filter(([id]) => id === "xp" || !ownsAbility(c, id));
+    if (keep.length !== m.options.length) {
+      const map = new Map(keep.map(([, i], j) => [i, j]));
+      m.options = keep.map(([id]) => id);
+      if (m.locked) { m.locked = m.locked.filter((k) => map.has(k)).map((k) => map.get(k)); if (!m.locked.length) delete m.locked; }
+    }
+  }
+}
+
 // Picking a Milestone reward: the GM's computer does it, and a phone that can't reach it does the same to its own copy.
 export function applyMilestoneChoice(c, { n, pick, locks, bans }) {
   const entry = c?.pendingMilestones?.find((m) => m.n === n);
   if (!entry) return { ok: false, error: "That reward is already chosen." };
   if (pick !== "xp" && !entry.options.includes(pick)) return { ok: false, error: "That isn't one of the offers." };
+  if (pick !== "xp" && ownsAbility(c, pick)) return { ok: false, error: "You already have that Ability." };
   // Well Rounded Master: at every 5th Milestone the XP can't be taken on its own; it comes with the Ability.
   const bonusXp = wellRoundedXp(c, n, entry.options, Array.isArray(bans) ? bans : []);
   if (pick === "xp" && bonusXp) return { ok: false, error: "This XP comes with the Ability you choose." };
@@ -1799,7 +1818,15 @@ export class LobbyGuest {
       this.players = msg.players || [];
       const mine = this.character;
       this.characters = msg.characters || {};
-      if (this.held.length && mine) this.characters[this.playerId] = mine;
+      if (this.held.length && mine) {
+        // This phone's copy is the newest while its changes wait, but new Milestone awards still come through
+        // (Jason, 2026-12-15: "it took a very long time before the player received them").
+        const theirs = this.characters[this.playerId];
+        this.characters[this.playerId] = mine;
+        const have = new Set([...(mine.pendingMilestones || []).map((m) => m.n), ...this.held.filter((h) => h.type === "milestone-choice").map((h) => h.n)]);
+        const fresh = (theirs?.pendingMilestones || []).filter((m) => !have.has(m.n));
+        if (fresh.length) (mine.pendingMilestones ||= []).push(...fresh.map((m) => JSON.parse(JSON.stringify(m))));
+      }
       this.onHeld?.();
       this.pump();
       this.setup = msg.setup || null;
