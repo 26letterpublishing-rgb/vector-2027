@@ -25,6 +25,7 @@ import { showJumpscare, jumpscareShowing } from "./jumpscare.js";
 import { deceasedPatch, ripDate } from "./deceased.js";
 import { playBrokenJingle, JINGLE } from "./brokenjingle.js";
 import { videoApp } from "./videoapp.js";
+import { bloodFlow } from "./bloodflow.js";
 import { settingsGlitch, showBug, selfMessageText, fakeItemHTML, wireFakeItem, countdown, mirrorScreen, gameAd, cardPermission, notificationPing } from "./hallucinations-extra.js";
 import { deathSceneShowing } from "./deathscene.js";
 import { gameDate as gameDateOf, formatGameDate, DEFAULT_START_DATE } from "../engine/playclock.js";
@@ -298,6 +299,13 @@ function armDeceased() {
 
 // #64, the broken jingle: waits for the next visit to the Network tab, then 30 s (counted while the page is showing,
 // wherever they go meanwhile), then plays.
+// Can this device draw #66? Asked once (each test makes a WebGL context, and a page may only have a few).
+let webgl = null;
+function hasWebGL() {
+  if (webgl == null) { const g = document.createElement("canvas").getContext("webgl"); webgl = Boolean(g); g?.getExtension("WEBGL_lose_context")?.loseContext(); }
+  return webgl;
+}
+
 function armBrokenJingle() {
   const st = { away: !sheetOpen("network") };
   ensure("h64", () => {
@@ -653,6 +661,10 @@ const H = [
   // #65 (Jason, 2026-12-16; approved on video-app-preview.html): a video app's start screen fills the screen; tapped, a
   // grey bar loads to 98%, unloads, static, an old TV turning off, a glitchy flash, normal. Covers the screen: out of fights.
   { n: 65, name: "A video app's start screen, then the TV turns off", fight: "out", run() { return videoApp({ sound, noFlash: noFlashOn() }); } },
+  // #66 (Jason, 2026-12-16; approved on blood-preview.html at "4x speed"): blood seeps from the top right corner, its drips
+  // merge, it takes over the screen right to left, then washes away (3 quick taps, or after 15 s). *Out of fights: it
+  // hides the whole screen. Needs WebGL.
+  { n: 66, name: "Blood floods the screen from the top right corner", fight: "out", ok: () => hasWebGL(), run() { return bloodFlow(); } },
   { n: 28, name: "A whisper through the fight music", fight: "in", run() { untilTapSound(() => whisper(6, "music"), 8000); } },
   { n: 29, name: "A dealer's real honesty", fight: "out", truth: true, ok: () => Object.keys(intel()?.dealers || {}).length > 0, run() {
     const [name, honesty] = pick(Object.entries(intel().dealers));
@@ -781,7 +793,7 @@ const IDS = {
   37: ["next-to-act", "Who acts next"], 40: ["chapter-banner", "Next chapter banner"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
-  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["video-app", "Video app"],
+  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["video-app", "Video app"], 66: ["blood", "Blood"],
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]

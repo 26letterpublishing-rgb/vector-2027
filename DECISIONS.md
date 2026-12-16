@@ -7183,3 +7183,11 @@ Jason (with a screenshot of a video app starting up): "Fill the screen with this
 - After the tap the bar replaces the logo: about 7 s to 98% in spurts, stuck a moment, about 3 s backwards; static at 6%; quiet hiss; the picture squeezes to a line and a dot; black; colour-bar flash (a fade with No flashing). About 14 s.
 - Out of fights only (it covers the screen). ui/videoapp.js (VIDEO_APP timings).
 - I warned the logo is the real one (trademark); Jason approved it as is.
+
+## 2026-12-16: Hallucination #66, blood
+
+Jason: "photo realistic blood slowly flowing from the top right corner of the screen ... If it looks too cheesy ill cancel this hallucination idea". Then: "When the streaks get close to each other they would merge together. Make it so it starts at the top right, then it slowly merges left, so eventually the whole screen is covered. If the app is tapped 3 times rapidly it will wash away. Otherwise the full animation lasts 60 seconds before it washes away naturally." "get rid of [the popcorn effect] ... Make it flow right to left in a smooth takeover". "These areas in the larger pool would fade away. Make the color red darker". Approved: "lets go 4x speed and add it".
+
+- Drawn with WebGL (ui/bloodflow.js, BLOOD timings at 1x; speed 4): about 13 s to cover the screen, washes away at 15 s. The 3.2 s wash plays at normal speed*.
+- 3 quick taps (within 0.9 s) wash it early; taps still reach the game. Out of fights only*: it hides the whole screen. Skipped on a device without WebGL.
+- Preview: public/blood-preview.html (1x, with a speed slider).
