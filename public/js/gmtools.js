@@ -21,6 +21,7 @@ import { spriteHTML } from "./ui/sheetview.js";
 import { newQuickCard, mountQuickCard } from "./ui/quicknpc.js";
 import { escapeHtml } from "./ui/history.js";
 import { sound } from "./ui/sound.js";
+import { textSizeRowHTML } from "./ui/textsize.js";
 import { music } from "./ui/music.js";
 import { MUSIC_LEVELS } from "./engine/musicrules.js";
 import { gmAudio, setGmAudio } from "./ui/audioprefs.js";
@@ -206,6 +207,7 @@ function settingsHTML(ui) {
     </section>`;
   return `<div class="gm-panel">
     ${campaign}
+    ${textSizeRowHTML() ? `<section class="tool-card"><h2>This screen</h2><div class="settings-list">${textSizeRowHTML()}</div></section>` : ""}
     ${requests.length ? `<section class="tool-card"><h2>Requests from players</h2>${requests.map((pid) => `<div class="req-who">${escapeHtml(playerName(pid))}</div>${loadRequestHTML(ui, pid)}`).join("")}</section>` : ""}
     <section class="tool-card"><h2>Character sheets</h2>
       <p class="fine"><b>Print</b> opens a two-sided US Letter (8.5 × 11) sheet ready to print or save as a PDF. <b>Export</b> saves the character to a file on this computer.</p>

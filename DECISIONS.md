@@ -6911,3 +6911,14 @@ near the bottom just have the toggle be my screenshot." (The screenshot: the top
 - At home the top bar shows the character's name beside a "🎯 practice" pill, which opens practice; the old
   "Practice on the Training Dummy" row near the bottom is gone. Both pills stay on one line on a phone.
 - Hallucinations wait while practice is open and play once the player is back (up to 3), Jason: "2" (hold them).
+
+## 2026-12-15: Pinch-zoom off; a Text size setting instead
+
+Jason (iPhone): pinch-zooming showed Chrome's "Can't open this page" (the page ran out of memory and was killed: zooming
+redraws every glow, blur and animation at the bigger size). Jason: "Turn it off, but we will need a way to enlarge
+text. Maybe a zoom function in the app?"
+- Pinch-zoom is blocked on every page (the viewport tag, plus Safari's gesture events and two-finger moves stopped).
+- Settings › Text size: 100% / 115% / 130% / 150%, saved on this device (ui/textsize.js). It enlarges the whole page the
+  way a browser's zoom does (laid out narrower, shown bigger), so anything sized to the screen still fits. Phones and
+  tablets only; a computer has its own zoom (Ctrl +). On the fight screen's Settings and the GM's Settings tab.
+- On a narrow layout the top bar wraps onto a second line.
