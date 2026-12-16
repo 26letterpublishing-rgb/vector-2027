@@ -865,8 +865,9 @@ function tickClock() {
   if ((fire || Date.now() - savedAt > 5000) && JSON.stringify(clock) !== before) { savedAt = Date.now(); try { localStorage.setItem(key, JSON.stringify(clock)); } catch { /* storage blocked */ } }
 }
 let backAt = 0, wasHere = true;
-// The first-run tutorial, a new character's cards or an open popup: a hallucination waits for them.
-const busy = () => Boolean(app.tut || app.cardOpen || app.cardQueue?.length || installing || fakeAppShowing() || crackShowing() || callShowing() || alertShowing() || jumpscareShowing() || document.querySelector(".modal-layer"));
+// The first-run tutorial, a new character's cards or an open popup: a hallucination waits for them. So does practice
+// (Jason, 2026-12-15): it covers the home screen, so ones that come due wait and play once the player is back (up to 3).
+const busy = () => Boolean(document.querySelector(".practice-layer") || app.tut || app.cardOpen || app.cardQueue?.length || installing || fakeAppShowing() || crackShowing() || callShowing() || alertShowing() || jumpscareShowing() || document.querySelector(".modal-layer"));
 // #48 (Jason, 2026-12-06): after 3 minutes with no touch, out of a fight, a hallucination that comes due is this one*.
 const AFK_MS = 3 * 60000;
 

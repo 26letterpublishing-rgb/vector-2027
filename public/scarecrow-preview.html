@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghost Eyes hallucination preview: the scarecrow</title>
+<style>
+  :root { --ink: #8fe3b0; --dim: #4b7d60; --bg: #050a07; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 50% 30%, #0d1f15, var(--bg) 70%); color: var(--ink);
+    font: 14px/1.45 ui-monospace, Consolas, monospace; display: grid; grid-template-rows: auto 1fr auto; }
+  header { padding: 14px 18px 0; }
+  h1 { margin: 0; font-size: 15px; letter-spacing: .12em; text-transform: uppercase; }
+  header p { margin: 4px 0 0; color: var(--dim); max-width: 760px; }
+  .stage { position: relative; overflow: hidden; margin: 12px; border: 1px solid #16301f; border-radius: 12px; min-height: 420px; background: #07110b; }
+  .stage svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .token { position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; background: #0b1a12; overflow: hidden; }
+  .token .spr { position: absolute; left: 4px; top: 4px; width: 56px; height: 56px; background-size: 224px 56px; image-rendering: pixelated; }
+  .token.me { box-shadow: 0 0 0 3px #38bdf8, 0 0 18px rgba(56,189,248,.35); }
+  .token.dummy { box-shadow: 0 0 0 3px #d946ef, 0 0 18px rgba(217,70,239,.3); }
+  footer { display: flex; gap: 10px; align-items: center; padding: 0 18px 16px; }
+  button { font: inherit; color: var(--ink); background: #0d2016; border: 1px solid #2c6b46; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  .note { color: var(--dim); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ghost Eyes · practice only · the scarecrow</h1>
+  <p>In practice: the Training Dummy twitches, grows huge in heavy steps, lurches across the map and swings. The player goes down,
+    the screen greys and "YOU ARE DEAD" comes up. Then it all glitches back: nothing real happened. Press Play (turn your sound up).</p>
+</header>
+<div class="stage" id="stage">
+  <svg id="hexes" aria-hidden="true"></svg>
+  <div class="token me" id="me"><div class="spr" style="background-image:url(assets/sprites/Black-Courier-256x64.png)"></div></div>
+  <div class="token dummy" id="dummy"><div class="spr" style="background-image:url(assets/sprites/Training-Dummy-256x64.png)"></div></div>
+</div>
+<footer><button type="button" id="play">▶ Play</button><span class="note" id="note"></span></footer>
+<script type="module">
+import { scarecrowAttack } from "./js/ui/scarecrowattack.js";
+import { sound } from "./js/ui/sound.js";
+const $ = (id) => document.getElementById(id), stage = $("stage");
+function layout() {
+  const r = stage.getBoundingClientRect(), R = 34, w = Math.sqrt(3) * R;
+  let h = "";
+  for (let row = -1; row * R * 1.5 < r.height + R; row++) for (let col = -1; col * w < r.width + w; col++) {
+    const cx = col * w + (row % 2 ? w / 2 : 0), cy = row * R * 1.5;
+    const pts = Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 6 + (i * Math.PI) / 3; return `${(cx + R * Math.cos(a)).toFixed(1)},${(cy + R * Math.sin(a)).toFixed(1)}`; }).join(" ");
+    h += `<polygon points="${pts}" fill="none" stroke="#173322" stroke-width="1.5"/>`;
+  }
+  $("hexes").innerHTML = h;
+  const y = r.height * 0.5;
+  Object.assign($("me").style, { left: `${r.width * 0.18}px`, top: `${y}px` });
+  Object.assign($("dummy").style, { left: `${r.width * 0.82}px`, top: `${y}px` });
+}
+addEventListener("resize", layout);
+layout();
+$("play").onclick = async () => {
+  sound.unlock?.();
+  $("play").disabled = true; $("note").textContent = "playing…";
+  await scarecrowAttack($("dummy"), $("me"), { stage });
+  $("play").disabled = false; $("note").textContent = "";
+};
+</script>
+</body>
+</html>
