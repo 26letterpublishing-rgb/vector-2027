@@ -72,11 +72,12 @@ function shaper(amount) { const n = 1024, k = new Float32Array(n); for (let i = 
 //  - rough and wet: two uneven tremolos and a noisy throat through moving "aah→ooh" formants;
 //  - a raw screech on top through the loudest part;
 //  - all driven into heavy distortion, then a big cave echo.
-function trexRoar(seconds = 2) {
+// pitch: multiplies every frequency (1 = as approved; the skull's fly-past raises it phone by phone).
+function trexRoar(seconds = 2, pitch = 1) {
   const a = audio(), t = a.currentTime, end = t + seconds;
   const at = (k) => t + seconds * k;
   const bus = a.createGain(), dist = shaper(5), lp = a.createBiquadFilter(), loud = a.createGain();
-  lp.type = "lowpass"; lp.frequency.setValueAtTime(1800, t); lp.frequency.linearRampToValueAtTime(4200, at(0.35)); lp.frequency.linearRampToValueAtTime(1400, end);
+  lp.type = "lowpass"; lp.frequency.setValueAtTime(1800 * pitch, t); lp.frequency.linearRampToValueAtTime(4200 * pitch, at(0.35)); lp.frequency.linearRampToValueAtTime(1400 * pitch, end);
   loud.gain.value = 1.6;
   bus.gain.setValueAtTime(0.0001, t);
   bus.gain.exponentialRampToValueAtTime(0.6, at(0.08));
@@ -94,7 +95,7 @@ function trexRoar(seconds = 2) {
   const rough = a.createGain(); rough.gain.value = 0.6; rough.connect(bus);
   for (const [f, depth] of [[23, 0.35], [31.5, 0.2]]) { const l = a.createOscillator(), lg = a.createGain(); l.frequency.value = f; lg.gain.value = depth; l.connect(lg).connect(rough.gain); l.start(t); l.stop(end + 0.1); }
   // Body.
-  const glide = (p, k) => { p.setValueAtTime(42 * k, t); p.exponentialRampToValueAtTime(96 * k, at(0.28)); p.linearRampToValueAtTime(84 * k, at(0.65)); p.exponentialRampToValueAtTime(38 * k, end); };
+  const glide = (p, k0) => { const k = k0 * pitch; p.setValueAtTime(42 * k, t); p.exponentialRampToValueAtTime(96 * k, at(0.28)); p.linearRampToValueAtTime(84 * k, at(0.65)); p.exponentialRampToValueAtTime(38 * k, end); };
   for (const [k, det, vol, type] of [[1, 0, 0.35, "sawtooth"], [1, 9, 0.3, "sawtooth"], [1.5, -6, 0.2, "sawtooth"], [0.5, 0, 0.5, "sine"]]) {
     const o = a.createOscillator(), og = a.createGain(); o.type = type; o.detune.value = det; glide(o.frequency, k); og.gain.value = vol;
     o.connect(og).connect(rough); o.start(t); o.stop(end + 0.1);
@@ -104,40 +105,40 @@ function trexRoar(seconds = 2) {
   const ng = a.createGain(); ng.gain.value = 1.1;
   for (const [f0, f1, f2, qv] of [[650, 900, 420, 5], [1100, 1400, 800, 7], [2500, 2900, 2200, 9]]) {
     const bp = a.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = qv;
-    bp.frequency.setValueAtTime(f0, t); bp.frequency.linearRampToValueAtTime(f1, at(0.35)); bp.frequency.linearRampToValueAtTime(f2, end);
+    bp.frequency.setValueAtTime(f0 * pitch, t); bp.frequency.linearRampToValueAtTime(f1 * pitch, at(0.35)); bp.frequency.linearRampToValueAtTime(f2 * pitch, end);
     n.connect(bp).connect(ng);
   }
   ng.connect(rough); n.start(t); n.stop(end + 0.1);
   // Screech.
   const s = a.createOscillator(), sg = a.createGain(), sbp = a.createBiquadFilter(), vib = a.createOscillator(), vg = a.createGain();
-  s.type = "sawtooth"; s.frequency.setValueAtTime(330, at(0.12)); s.frequency.exponentialRampToValueAtTime(560, at(0.35)); s.frequency.exponentialRampToValueAtTime(280, at(0.85));
+  s.type = "sawtooth"; s.frequency.setValueAtTime(330 * pitch, at(0.12)); s.frequency.exponentialRampToValueAtTime(560 * pitch, at(0.35)); s.frequency.exponentialRampToValueAtTime(280 * pitch, at(0.85));
   vib.frequency.value = 7; vg.gain.value = 14; vib.connect(vg).connect(s.frequency);
-  sbp.type = "bandpass"; sbp.frequency.value = 1300; sbp.Q.value = 2;
+  sbp.type = "bandpass"; sbp.frequency.value = 1300 * pitch; sbp.Q.value = 2;
   sg.gain.setValueAtTime(0, t); sg.gain.linearRampToValueAtTime(0, at(0.12)); sg.gain.linearRampToValueAtTime(0.28, at(0.32)); sg.gain.linearRampToValueAtTime(0.2, at(0.6)); sg.gain.linearRampToValueAtTime(0, at(0.9));
   s.connect(sbp).connect(sg).connect(bus); s.start(t); s.stop(end + 0.1); vib.start(t); vib.stop(end + 0.1);
 }
 // The growl as it closes in (after the T-Rex roar). delay: real seconds before it starts.
-function roar(seconds = 1.7, delay = 0) {
+function roar(seconds = 1.7, delay = 0, pitch = 1) {
   const a = audio(), t = a.currentTime + delay, end = t + seconds * slowK;
   const bus = a.createGain(), dist = shaper(3.5), lp = a.createBiquadFilter();
-  lp.type = "lowpass"; lp.frequency.setValueAtTime(900, t); lp.frequency.linearRampToValueAtTime(3200, end - 0.2);
+  lp.type = "lowpass"; lp.frequency.setValueAtTime(900 * pitch, t); lp.frequency.linearRampToValueAtTime(3200 * pitch, end - 0.2);
   bus.gain.setValueAtTime(0.0001, t); bus.gain.exponentialRampToValueAtTime(0.5, t + 0.25); bus.gain.linearRampToValueAtTime(1, end - 0.25); bus.gain.exponentialRampToValueAtTime(0.0001, end + 0.25);
   bus.connect(dist).connect(lp).connect(out);
   const trem = a.createOscillator(), tremG = a.createGain(); trem.frequency.value = 27; tremG.gain.value = 0.45; trem.connect(tremG);
   const voice = a.createGain(); voice.gain.value = 0.55; tremG.connect(voice.gain); voice.connect(bus);
   for (const det of [0, 7, -11, 1200 - 3]) {
     const o = a.createOscillator(); o.type = "sawtooth"; o.detune.value = det;
-    o.frequency.setValueAtTime(70, t); o.frequency.linearRampToValueAtTime(118, t + seconds * slowK * 0.6); o.frequency.exponentialRampToValueAtTime(52, end);
+    o.frequency.setValueAtTime(70 * pitch, t); o.frequency.linearRampToValueAtTime(118 * pitch, t + seconds * slowK * 0.6); o.frequency.exponentialRampToValueAtTime(52 * pitch, end);
     const og = a.createGain(); og.gain.value = det === 1197 ? 0.12 : 0.3; o.connect(og).connect(voice); o.start(t); o.stop(end + 0.3);
   }
   const n = a.createBufferSource(); n.buffer = noiseBuf(seconds * slowK + 0.4);
   const ng = a.createGain(); ng.gain.value = 0.9; tremG.connect(ng.gain);
   for (const [f0, f1, qv] of [[420, 700, 4], [1100, 1700, 6], [2600, 3400, 8]]) {
-    const bp = a.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = qv; bp.frequency.setValueAtTime(f0, t); bp.frequency.linearRampToValueAtTime(f1, end - 0.1);
+    const bp = a.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = qv; bp.frequency.setValueAtTime(f0 * pitch, t); bp.frequency.linearRampToValueAtTime(f1 * pitch, end - 0.1);
     n.connect(bp).connect(ng);
   }
   ng.connect(bus); n.start(t); n.stop(end + 0.3);
-  const sc = a.createOscillator(), scg = a.createGain(); sc.type = "square"; sc.frequency.setValueAtTime(1500, t + seconds * slowK * 0.5); sc.frequency.exponentialRampToValueAtTime(2900, end);
+  const sc = a.createOscillator(), scg = a.createGain(); sc.type = "square"; sc.frequency.setValueAtTime(1500 * pitch, t + seconds * slowK * 0.5); sc.frequency.exponentialRampToValueAtTime(2900 * pitch, end);
   scg.gain.setValueAtTime(0, t); scg.gain.linearRampToValueAtTime(0, t + seconds * slowK * 0.5); scg.gain.linearRampToValueAtTime(0.07, end - 0.05); scg.gain.linearRampToValueAtTime(0, end + 0.1);
   sc.connect(scg).connect(bus); sc.start(t); sc.stop(end + 0.3);
   trem.start(t); trem.stop(end + 0.3);

@@ -43,7 +43,7 @@ button:focus-visible{outline:2px solid #4ade80;outline-offset:2px}
 <div class="phones" id="phones"></div>
 <div class="tl">
   <div class="track" id="track"><div class="head" id="head"></div></div>
-  <table><thead><tr><th>Phone</th><th>Who</th><th>Skull arrives</th><th>Gone</th></tr></thead><tbody id="rows"></tbody></table>
+  <table><thead><tr><th>Phone</th><th>Who</th><th>Skull arrives</th><th>Gone</th><th>Roar pitch</th></tr></thead><tbody id="rows"></tbody></table>
 </div>
 <div class="ctl">
   <button type="button" id="go">Start</button><span id="clock"></span>
@@ -51,7 +51,7 @@ button:focus-visible{outline:2px solid #4ade80;outline-offset:2px}
   <label><input type="checkbox" id="snd" checked> Sound</label>
 </div>
 <script type="module">
-import { skullFlyBy, FLYBY } from "./js/ui/skullflyby.js";
+import { skullFlyBy, FLYBY, pitchFor } from "./js/ui/skullflyby.js";
 import { sound } from "./js/ui/sound.js";
 // *My timing: the Ghostwalker's phone first; each next phone starts once the skull has left the one before plus a gap
 // (now overlapping by 0.5 s; the slider changes it). Phones in seat order, so on a table laid out like this it seems to
@@ -78,7 +78,7 @@ function drawTimeline() {
     track.append(s);
   });
   for (let t = 0; t <= Math.floor(T); t++) { const k = document.createElement("div"); k.className = "tick"; k.style.left = `${(t / T) * 100}%`; k.textContent = `${t}s`; track.append(k); }
-  document.getElementById("rows").innerHTML = PCS.map((p, i) => `<tr><td>Phone ${i + 1}</td><td>${p.name} <small style="color:#6b7f72">(${p.who})</small></td><td>${startAt(i).toFixed(2)} s</td><td>${(startAt(i) + FLYBY.flySec).toFixed(2)} s</td></tr>`).join("");
+  document.getElementById("rows").innerHTML = PCS.map((p, i) => `<tr><td>Phone ${i + 1}</td><td>${p.name} <small style="color:#6b7f72">(${p.who})</small></td><td>${startAt(i).toFixed(2)} s</td><td>${(startAt(i) + FLYBY.flySec).toFixed(2)} s</td><td>${i ? `+${3 * i} semitones` : "as approved"}</td></tr>`).join("");
 }
 drawTimeline();
 document.getElementById("gap").addEventListener("input", (e) => { gap = Number(e.target.value); document.getElementById("gapl").textContent = gap < 0 ? "Overlap between phones" : "Gap between phones"; document.getElementById("gapv").textContent = `${Math.abs(gap)} s`; drawTimeline(); });
@@ -91,7 +91,7 @@ go.addEventListener("click", async () => {
   const runs = PCS.map((p, i) => new Promise((ok) => setTimeout(async () => {
     const ph = phones.querySelector(`.phone[data-i="${i}"]`);
     ph.classList.add("active");
-    await skullFlyBy({ box: ph, fromLeft: true, sound: document.getElementById("snd").checked });
+    await skullFlyBy({ box: ph, fromLeft: true, sound: document.getElementById("snd").checked, pitch: pitchFor(i) });
     ph.classList.remove("active");
     ok();
   }, startAt(i) * 1000)));

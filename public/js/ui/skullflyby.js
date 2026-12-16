@@ -7,11 +7,14 @@
 import { loadSkullFrames, skullFrames, skullTrexRoar, skullGrowl } from "./skullattack.js";
 
 export const FLYBY = { flySec: 3.2 }; // Jason: "a tiny bit longer" than 2.8
+// *Each next phone's roar is 3 semitones higher (×1.19 each: 1, 1.19, 1.41, 1.68 ...).
+export const pitchFor = (order) => Math.pow(2, (3 * order) / 12);
 const rand = (a, b) => a + Math.random() * (b - a);
 
 // box: play inside this element (it should clip, e.g. overflow:hidden; the previews' phones) instead of the whole screen.
-// fromLeft: which side it comes in from. sound: play the roar. Resolves when it has gone.
-export async function skullFlyBy({ box = null, fromLeft = Math.random() < 0.5, sound = true } = {}) {
+// fromLeft: which side it comes in from. sound: play the roar. pitch: the roar's pitch (1 = as on #47; Jason: "up the
+// sound effect pitch each time", so each next phone's is higher). Resolves when it has gone.
+export async function skullFlyBy({ box = null, fromLeft = Math.random() < 0.5, sound = true, pitch = 1 } = {}) {
   await loadSkullFrames();
   const rect = box ? box.getBoundingClientRect() : { width: innerWidth, height: innerHeight };
   const W = rect.width, H = rect.height, dpr = Math.min(2, devicePixelRatio || 1);
@@ -26,7 +29,7 @@ export async function skullFlyBy({ box = null, fromLeft = Math.random() < 0.5, s
   const g = cv.getContext("2d");
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   requestAnimationFrame(() => { dim.style.opacity = "0.35"; });
-  if (sound) { try { skullTrexRoar(2); skullGrowl(0.9); } catch { /* no sound yet */ } }
+  if (sound) { try { skullTrexRoar(2, pitch); skullGrowl(0.9, 0, pitch); } catch { /* no sound yet */ } }
   const big = Math.min(W, H) * 0.5; // the size it ends at, leaving the screen
   const y0 = H * rand(0.25, 0.5), y1 = H * rand(0.2, 0.55), dip = H * rand(0.08, 0.18);
   const sx = fromLeft ? -big : W + big, ex = fromLeft ? W + big : -big;
