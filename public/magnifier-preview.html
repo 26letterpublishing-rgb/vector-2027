@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Preview: pinch to magnify</title>
+<link rel="stylesheet" href="css/app.css" />
+<link rel="stylesheet" href="css/vitals.css" />
+<style>
+  body { padding: 14px; max-width: 520px; margin: 0 auto; }
+  .intro { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+  .intro b { color: var(--green); }
+</style>
+</head>
+<body>
+<p class="intro"><b>Preview: pinch to magnify.</b> On a phone, put two fingers on the screen: a round lens shows what's between them,
+  bigger. Spread your fingers to magnify more, pinch in for less, lift a finger to close it. (On a computer: hold Alt and move the mouse.)</p>
+<div class="vital"><div class="vital-head"><strong>Abilities</strong><span>4 earned</span></div>
+  <div class="ability-list">
+    <div class="ability-row ability-card" style="--ab:#7cc7ff"><b>Probability Bend</b><small>Once per session, set one die to the face you choose.</small><small>Milestone 11 · Null</small></div>
+    <div class="ability-row ability-card" style="--ab:#7cc7ff"><b>Erase Witness</b><small>Someone forgets the last minute. Roll Null against their Intellect.</small><small>Milestone 12 · Null</small></div>
+    <div class="ability-row ability-card" style="--ab:#f472b6"><b>Practice Roll</b><small>The first time each session you spend Reverence to reroll a check (To-Hit, Dodge or a GM's check), it costs 1 instead of 2.</small><small>Milestone 13 · Universal</small></div>
+    <div class="ability-row ability-card" style="--ab:#f472b6"><b>One Free Reroll</b><small>Once at every Milestone award, tap Reroll to draw new Abilities. Cards you locked stay put.</small><small>Milestone 14 · Universal</small></div>
+  </div>
+  <small>When the GM completes a milestone, you choose a new ability or XP.</small></div>
+<script type="module">
+import { magnifyAt, closeMagnifier } from "./js/ui/magnifier.js";
+// Computer only: Alt + mouse moves the lens, the wheel changes how much it magnifies.
+let k = 2;
+addEventListener("mousemove", (e) => { if (e.altKey) magnifyAt(e.clientX, e.clientY, k); else closeMagnifier(); });
+addEventListener("wheel", (e) => { if (!e.altKey) return; e.preventDefault(); k = Math.min(3.2, Math.max(1.6, k - e.deltaY / 400)); magnifyAt(e.clientX, e.clientY, k); }, { passive: false });
+addEventListener("keyup", (e) => { if (e.key === "Alt") closeMagnifier(); });
+window.magnifyAt = magnifyAt;
+</script>
+</body>
+</html>
