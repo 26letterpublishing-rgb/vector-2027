@@ -130,17 +130,17 @@ void main(){
   float hy = height(v_uv + vec2(0.0, e.y)) - height(v_uv - vec2(0.0, e.y));
   vec3 n = normalize(vec3(-hx * 3.0, -hy * 3.0, 1.0));
   vec3 L = normalize(vec3(-0.45, 0.65, 1.0)), V = vec3(0.0, 0.0, 1.0), H = normalize(L + V);
-  vec3 thin = vec3(0.78, 0.04, 0.05), thick = vec3(0.24, 0.0, 0.01);
+  vec3 thin = vec3(0.50, 0.02, 0.03), thick = vec3(0.12, 0.0, 0.006); // darker (Jason)
   vec3 base = mix(thin, thick, smoothstep(0.05, 0.95, h));
   // Washing: the blood thins out, paler and see-through, as the water carries it off
-  base = mix(base, vec3(0.85, 0.22, 0.24), u_wash * 0.55);
+  base = mix(base, vec3(0.7, 0.16, 0.18), u_wash * 0.55);
   float diff = 0.55 + 0.45 * max(dot(n, L), 0.0);
   float nh = max(dot(n, H), 0.0);
   float spec = pow(nh, 90.0) * 1.5 + pow(nh, 16.0) * 0.22;
   float rim = pow(1.0 - n.z, 2.0) * 0.35;
   // a broad, soft reflection of the room across the wet surface, bent by its ripples
-  float sheen = smoothstep(0.75, 0.0, length((v_uv - vec2(0.25, 0.8)) * vec2(1.0, 1.6) + n.xy * 1.4)) * 0.16;
-  vec3 col = base * diff + vec3(1.0, 0.93, 0.92) * spec + vec3(0.5, 0.02, 0.03) * rim * (1.0 - h) + vec3(0.9, 0.55, 0.55) * sheen;
+  float sheen = smoothstep(0.75, 0.0, length((v_uv - vec2(0.25, 0.8)) * vec2(1.0, 1.6) + n.xy * 1.4)) * 0.11;
+  vec3 col = base * diff + vec3(1.0, 0.93, 0.92) * spec + vec3(0.5, 0.02, 0.03) * rim * (1.0 - h) + vec3(0.75, 0.38, 0.38) * sheen;
   float k = 1.0 - u_wash * 0.65;
   float a = (m + (1.0 - m) * sh) * k;
   gl_FragColor = vec4(col * m * k, a);
@@ -253,10 +253,14 @@ function balls() {
   const add = (x, y, r, seed) => out.push([x, y, r, seed]);
   const P = Math.min(W, H) * 0.16 * (1 - Math.exp(-t / 5)) + 6;
   for (const b of pool) { const wob = 1 + 0.04 * Math.sin(t * b.sp + b.ph); add(W + Math.cos(b.a) * P * b.d * wob, Math.sin(b.a) * P * b.d * wob - 2, b.r * Math.min(1, 0.4 + t / 5), b.ph); }
+  // Once the pool has covered a streak, the streak melts into it over a few seconds (Jason: "These areas in the
+  // larger pool would fade away")
+  const melt = (x, y) => { const under = t - (B.startSec + B.sweepSec * (1 - x / W) + B.downSec * (y / H)) - 1.5; return under <= 0 ? 1 : Math.max(0, 1 - under / 4); };
   for (const d of drips) {
     // the trails keep widening as more blood runs down them, so neighbours merge
-    for (const p of d.pts) add(p.x, p.y, p.r + Math.min(9, (t - p.born) * 0.32), p.born);
-    if (!d.joined) { add(d.x, d.y, d.bead, d.p1); add(d.x, d.y - d.bead * 0.7, d.bead * 0.8, d.p2); }
+    for (const p of d.pts) { const k = melt(p.x, p.y); if (k > 0) add(p.x, p.y, (p.r + Math.min(9, (t - p.born) * 0.32)) * k, p.born); }
+    const k = melt(d.x, d.y);
+    if (!d.joined && k > 0) { add(d.x, d.y, d.bead * k, d.p1); add(d.x, d.y - d.bead * 0.7, d.bead * 0.8 * k, d.p2); }
   }
   if (state === "wash") {
     // The water comes down from the top: everything slides down and off, faster as it goes, thinning as it goes
