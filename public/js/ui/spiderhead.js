@@ -1,15 +1,24 @@
 // The head in the lens (Ghost Eyes hallucination idea, Jason 2026-12-16): "While zooming with the magnifier, a creepy
 // human head with a creepy smile is hidden somewhere on screen, only findable with the lens. After spotted it sprouts
 // spider legs and runs off."
-// *Mine: a small pale bald head (about 15px across on the page, so 45px in the 3× lens) sits at a random spot. It is
-// drawn only inside the lens, never on the page itself. Once the whole head has been in the lens for about a third of
-// a second, it sprouts eight spider legs and scuttles off the nearest edge of the screen, at the lens's size, on top
-// of everything (the lens no longer matters).
+// Then: black skin, red eyes, "the legs already there when you find it. After you find it, wait 1 second, then it
+// has a twitchy eye for the rest of the animation. Then 2 seconds later it moves about an inch in a random direction,
+// then it scuttles away."
+// *Mine: the head is about 15px across on the page (45px in the 3× lens) and sits at a random spot, drawn only inside
+// the lens, never on the page itself. It counts as found once the whole head has been in the lens for about a third
+// of a second. From then on it is drawn on top of everything at the lens's size (the lens no longer matters), and it
+// scuttles off the nearest edge of the screen.
 import { lensHooks } from "./magnifier.js";
 
 // size, skin (any colour, Jason: "i need all colors for the face, not just human skin tones") and smile (1 = as first
 // drawn) are the preview's controls.
-export const SPIDERHEAD = { headPx: 15, size: 1, skin: "#c3b6a7", smile: 1, findSec: 0.35, sproutSec: 0.7, staresSec: 0.25, runSpeed: 560 };
+export const SPIDERHEAD = {
+  headPx: 15, size: 1, skin: "#141414", smile: 1, findSec: 0.35,
+  stillSec: 1, // found: it stays still this long, then its eye starts twitching...
+  twitchSec: 2, // ...and this long later...
+  stepPx: 96, stepSec: 0.55, // ...it walks about an inch (96px on screen) in a random direction...
+  runSpeed: 560, // ...then scuttles away
+};
 // The face's shades from its one colour: [highlight, mid, edge, ear]
 function tone(hex, i) {
   const n = parseInt(String(hex).replace("#", ""), 16) || 0xc3b6a7;
@@ -26,7 +35,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 
 // ----------------------------------------------------------------------------- the drawing ---
 // Centred on (0,0); R = half the head's width. legs 0..1 = how far the legs have grown; ph = the legs' gait.
-export function drawHead(g, R, { legs = 0, ph = 0, t = 0, skin = SPIDERHEAD.skin, smile = 1 } = {}) {
+export function drawHead(g, R, { legs = 0, ph = 0, t = 0, skin = SPIDERHEAD.skin, smile = 1, twitch = false } = {}) {
   g.lineCap = "round"; g.lineJoin = "round";
   if (legs > 0) {
     for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) {
@@ -71,10 +80,20 @@ export function drawHead(g, R, { legs = 0, ph = 0, t = 0, skin = SPIDERHEAD.skin
     const so = g.createRadialGradient(ex, ey, 0, ex, ey, 0.27 * R);
     so.addColorStop(0, "rgba(20,8,5,.95)"); so.addColorStop(0.6, "rgba(40,20,14,.6)"); so.addColorStop(1, "rgba(60,40,30,0)");
     g.fillStyle = so; g.beginPath(); g.ellipse(ex, ey, 0.27 * R, 0.21 * R, 0, 0, 7); g.fill();
-    g.fillStyle = "#e3dcbf"; g.beginPath(); g.ellipse(ex, ey + 0.01 * R, 0.13 * R, 0.075 * R, 0, 0, 7); g.fill();
-    g.fillStyle = "#050302"; g.beginPath(); g.arc(ex + sd * -0.015 * R + Math.sin(t * 0.7) * 0.01 * R, ey + 0.01 * R, 0.04 * R, 0, 7); g.fill();
+    // a twitchy eye (Jason): the left eye's lid spasms shut in jerks and the eye flicks about
+    let open = 1, jx = 0, jy = 0;
+    if (twitch && sd < 0) {
+      const sp = Math.sin(t * 31) + Math.sin(t * 17.3 + 1) + Math.sin(t * 7.1);
+      open = sp > 1.4 ? 0.15 : sp > 0.9 ? 0.55 : 1;
+      jx = (Math.sin(t * 53) * 0.5 + Math.sin(t * 89)) * 0.02 * R; jy = Math.sin(t * 71) * 0.012 * R;
+    }
+    // red eyes (Jason), glowing a little
+    const ir = g.createRadialGradient(ex, ey, 0, ex, ey, 0.14 * R);
+    ir.addColorStop(0, "#ff3b2f"); ir.addColorStop(0.6, "#b3120c"); ir.addColorStop(1, "#4a0503");
+    g.fillStyle = ir; g.beginPath(); g.ellipse(ex + jx, ey + 0.01 * R + jy, 0.13 * R, 0.075 * R * open, 0, 0, 7); g.fill();
+    if (open > 0.3) { g.fillStyle = "#050302"; g.beginPath(); g.arc(ex + jx + sd * -0.015 * R + Math.sin(t * 0.7) * 0.01 * R, ey + 0.01 * R + jy, 0.035 * R * Math.min(1, open * 1.4), 0, 7); g.fill(); }
     g.strokeStyle = "rgba(30,15,10,.7)"; g.lineWidth = 0.03 * R;
-    g.beginPath(); g.ellipse(ex, ey + 0.01 * R, 0.13 * R, 0.075 * R, 0, Math.PI * 1.05, Math.PI * 1.95); g.stroke(); // heavy lid
+    g.beginPath(); g.ellipse(ex + jx, ey + 0.01 * R + jy, 0.13 * R, 0.075 * R * open, 0, Math.PI * 1.05, Math.PI * 1.95); g.stroke(); // heavy lid
     g.strokeStyle = "rgba(70,45,35,.45)"; g.lineWidth = 0.02 * R; // bags
     g.beginPath(); g.arc(ex, ey + 0.03 * R, 0.17 * R, 0.25 * Math.PI, 0.75 * Math.PI); g.stroke();
   }
@@ -148,7 +167,7 @@ function paint(now, dt) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, size, size);
   const R = SPIDERHEAD.headPx * SPIDERHEAD.size / 2;
   const lx = size / 2 + (hidden.x - x) * k, ly = size / 2 + (hidden.y - y) * k;
-  g.save(); g.translate(lx, ly); drawHead(g, R * k, { t: now / 1000, skin: SPIDERHEAD.skin, smile: SPIDERHEAD.smile }); g.restore();
+  g.save(); g.translate(lx, ly); drawHead(g, R * k, { legs: 1, t: now / 1000, skin: SPIDERHEAD.skin, smile: SPIDERHEAD.smile }); g.restore(); // legs already out (Jason)
   // found: the whole head inside the lens for a moment
   const inside = Math.hypot(lx - size / 2, ly - size / 2) + R * k * 1.15 < size / 2;
   hidden.seen = inside ? hidden.seen + dt : 0;
@@ -160,7 +179,7 @@ function paint(now, dt) {
   return true;
 }
 
-// It sprouts legs where it was found, stares for a beat, then scuttles off the nearest edge.
+// Found: it holds still, its eye starts twitching, it walks about an inch, then scuttles off the nearest edge.
 function runOff(px, py, R) {
   const cv = document.createElement("canvas");
   cv.setAttribute("aria-hidden", "true");
@@ -170,32 +189,37 @@ function runOff(px, py, R) {
   let W = 0, H = 0, dpr = 1;
   const size = () => { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; };
   size();
-  const d = [py, W - px, H - py, px];
-  const dir = [-Math.PI / 2, 0, Math.PI / 2, Math.PI][d.indexOf(Math.min(...d))] + rand(-0.4, 0.4);
-  let t = 0, ph = 0, x = px, y = py, wob = rand(0, 6);
+  const { stillSec, twitchSec, stepPx, stepSec, runSpeed } = SPIDERHEAD;
+  // the step: a random direction, turned back inward if it would leave the screen
+  let sa = rand(0, Math.PI * 2);
+  if (px + Math.cos(sa) * stepPx < R * 2 || px + Math.cos(sa) * stepPx > W - R * 2) sa = Math.PI - sa;
+  if (py + Math.sin(sa) * stepPx < R * 2 || py + Math.sin(sa) * stepPx > H - R * 2) sa = -sa;
+  const stepAt = stillSec + twitchSec, runAt = stepAt + stepSec;
+  let t = 0, ph = 0, x = px, y = py, wob = rand(0, 6), dir = 0;
   return new Promise((done) => {
     let last = performance.now();
     const frame = (now) => {
       const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
-      const { sproutSec, staresSec, runSpeed } = SPIDERHEAD;
-      const legs = Math.min(1, t / sproutSec);
-      const running = t > sproutSec + staresSec;
-      let bob = 0, jit = 0;
-      if (!running) { ph += dt * 6; jit = (1 - legs) * 1.5; }
-      else {
-        const v = runSpeed * Math.min(1, (t - sproutSec - staresSec) / 0.25) * (R / 22);
+      let bob = 0;
+      if (t >= stepAt && t < runAt) {
+        // the step: a quick, smooth inch
+        const f = (t - stepAt) / stepSec, f0 = Math.max(0, (t - dt - stepAt) / stepSec);
+        const e = (q) => q * q * (3 - 2 * q);
+        x += Math.cos(sa) * stepPx * (e(f) - e(f0)); y += Math.sin(sa) * stepPx * (e(f) - e(f0));
+        ph += dt * 24; bob = Math.abs(Math.sin(ph)) * R * 0.06;
+      } else if (t >= runAt) {
+        if (!dir) { const d = [y, W - x, H - y, x]; dir = [-Math.PI / 2, 0, Math.PI / 2, Math.PI][d.indexOf(Math.min(...d))] + rand(-0.4, 0.4); }
+        const v = runSpeed * Math.min(1, (t - runAt) / 0.2) * (R / 22);
         wob += dt * 9;
         const a = dir + Math.sin(wob) * 0.35;
         x += Math.cos(a) * v * dt; y += Math.sin(a) * v * dt;
         ph += dt * 32; bob = Math.abs(Math.sin(ph)) * R * 0.08;
       }
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-      const off = x < -3.5 * R || x > W + 3.5 * R || y < -3.5 * R || y > H + 3.5 * R;
-      if (off) { cv.remove(); done(); return; }
-      g.save(); g.translate(x + rand(-jit, jit), y - bob);
-      // a soft shadow under it
-      g.save(); g.filter = `blur(${R * 0.25}px)`; g.fillStyle = "rgba(0,0,0,.45)"; g.beginPath(); g.ellipse(R * 0.15, R * 1.35 + bob, R * (0.8 + legs * 1.4), R * 0.3, 0, 0, 7); g.fill(); g.restore();
-      drawHead(g, R, { legs: legs * legs * (3 - 2 * legs), ph, t, skin: SPIDERHEAD.skin, smile: SPIDERHEAD.smile });
+      if (x < -3.5 * R || x > W + 3.5 * R || y < -3.5 * R || y > H + 3.5 * R) { cv.remove(); done(); return; }
+      g.save(); g.translate(x, y - bob);
+      g.save(); g.filter = `blur(${R * 0.25}px)`; g.fillStyle = "rgba(0,0,0,.45)"; g.beginPath(); g.ellipse(R * 0.15, R * 1.35 + bob, R * 2.2, R * 0.3, 0, 0, 7); g.fill(); g.restore();
+      drawHead(g, R, { legs: 1, ph, t, skin: SPIDERHEAD.skin, smile: SPIDERHEAD.smile, twitch: t >= stillSec });
       g.restore();
       requestAnimationFrame(frame);
     };

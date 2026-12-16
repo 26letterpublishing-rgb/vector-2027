@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Head in the lens preview</title>
-<meta name="claude:search" content="A preview of a hidden game effect: a creepy pale human head with a wide toothy grin is hidden on a dark green game screen and can only be seen through the pinch-to-magnify lens. Once found, it sprouts spider legs and scuttles off the screen.">
+<meta name="claude:search" content="A preview of a hidden game effect: a creepy black-skinned head with red eyes, a wide toothy grin and spider legs is hidden on a dark green game screen and can only be seen through the pinch-to-magnify lens. Once found, its eye twitches, it takes a step, then scuttles off the screen.">
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -47,7 +47,7 @@ button:focus-visible{outline:2px solid #4ade80;outline-offset:2px}
 <div class="ctl">
   <button type="button" id="go">Hide the head</button>
   <label><input type="checkbox" id="cheat"> Show where it is</label>
-  <label>Face color <input type="color" id="skin" value="#c3b6a7" style="width:44px;height:36px;padding:0;border:1px solid #2a3a30;border-radius:6px;background:none"></label>
+  <label>Face color <input type="color" id="skin" value="#141414" style="width:44px;height:36px;padding:0;border:1px solid #2a3a30;border-radius:6px;background:none"></label>
   <label>Size <input type="range" id="hsize" min="0.5" max="3" step="0.25" value="1"> <span id="hsv">1×</span></label>
   <label>Smile <input type="range" id="smile" min="0.5" max="1.6" step="0.1" value="1"> <span id="smv">1×</span></label>
   <canvas id="look" width="120" height="120" style="width:60px;height:60px;border:1px solid #2a3a30;border-radius:8px;background:#07130c" title="How the head looks"></canvas>
