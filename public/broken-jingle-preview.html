@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ghost Eyes hallucination preview: the broken jingle</title>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/sheet.css">
+<link rel="stylesheet" href="css/network.css">
+<style>
+  body { color: #c9d6cd; min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
+  .pv-top { width: 100%; padding: 10px 16px; border-bottom: 1px solid #2a3a30; color: #9bb0a2; font-size: 13px; }
+  .pv-top b { color: #4ade80; letter-spacing: .12em; margin-right: 10px; }
+  .pv-wrap { width: min(560px, 100%); padding: 14px; }
+  .pv-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .pv-tabs button { flex: 1; font: inherit; font-size: 13px; padding: 9px; border-radius: 10px; border: 1px solid #2a3a30; background: #0b120e; color: #c9d6cd; cursor: pointer; }
+  .pv-tabs button.on { border-color: #4ade80; color: #e4efe6; background: #12221a; }
+  .pv-body { min-height: 380px; }
+  .pv-attrs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .pv-attrs div { border: 1px solid #1f4a31; border-radius: 10px; padding: 12px; background: #07130c; font-size: 12px; color: #9bb0a2; }
+  .pv-attrs b { display: block; font-size: 20px; color: #e4efe6; }
+  .pv-ctl { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px dashed #2a3a30; font-size: 13px; color: #9bb0a2; }
+  .pv-ctl button { font: inherit; color: #e4efe6; background: #12221a; border: 1px solid #2c6a3d; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  .pv-ctl button:disabled { opacity: .45; cursor: default; }
+  .pv-ctl b { color: #4ade80; }
+</style>
+</head>
+<body>
+<div class="pv-top"><b>VECTOR</b>Preview: Ghost Eyes hallucination, the broken jingle. Once it's set off, 30 seconds after you next open the Network tab, the title screen's broken jingle plays 4 times, with a glitch glyph flashing somewhere on the screen for every note. Sound must be on.</div>
+<div class="pv-wrap">
+  <div class="pv-tabs"><button type="button" data-tab="attributes">Attributes</button><button type="button" data-tab="network">Network</button><button type="button" data-tab="equipment">Equipment</button></div>
+  <div class="pv-body" id="body"></div>
+  <div class="pv-ctl">
+    <button type="button" data-arm>Set off the hallucination</button>
+    <button type="button" data-skip disabled>Skip the 30 seconds</button>
+    <span id="state"></span>
+  </div>
+</div>
+<script type="module">
+import { networkProfileHTML, startProfileFx } from "./js/ui/networkprofile.js";
+import { playBrokenJingle, JINGLE } from "./js/ui/brokenjingle.js";
+import { sound } from "./js/ui/sound.js";
+
+const c = {
+  id: "p1", name: "Rook Novak", race: "Human",
+  network: { vectorScore: 12, ratings: {} },
+  profile: { silhouette: "human-03", aliases: "Ghost, R.N.", sex: "Male", age: "29", height: "5'11\"", weight: "170 lb", eyes: "Grey", bloodType: "O-", birthday: "Mar 3", ssn: "***-**-4417" },
+};
+let tab = "attributes", armed = false, countdown = null, playing = null;
+const body = document.getElementById("body"), state = document.getElementById("state");
+const skipBtn = document.querySelector("[data-skip]"), armBtn = document.querySelector("[data-arm]");
+
+function draw() {
+  document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+  if (tab === "network") { body.innerHTML = networkProfileHTML(c); startProfileFx(body); }
+  else if (tab === "attributes") body.innerHTML = `<div class="pv-attrs"><div>STR<b>4</b></div><div>DEX<b>6</b></div><div>INT<b>5</b></div><div>PER<b>3</b></div><div>REA<b>7</b></div><div>NUL<b>12</b></div></div>`;
+  else body.innerHTML = `<div class="pv-attrs"><div>Chest<b>Hoodie</b></div><div>Legs<b>Cargo Pants</b></div><div>Feet<b>Combat Boots</b></div></div>`;
+}
+function play() {
+  clearInterval(countdown?.id); countdown = null;
+  skipBtn.disabled = true;
+  playing = playBrokenJingle({ onPlay: (n) => { state.innerHTML = `<b>Playing</b> ${n} of ${JINGLE.plays}`; } });
+  playing.done.then((ok) => { state.innerHTML = ok ? "Done. Set it off again to hear it again." : "Sound is off: tap the page once, then set it off again."; armBtn.disabled = false; playing = null; });
+}
+// "After the Network tab is accessed, wait 30 seconds": the wait starts when they open Network, and keeps going
+// wherever they go after that.
+function startWait() {
+  armed = false;
+  let left = JINGLE.waitSec;
+  skipBtn.disabled = false;
+  state.innerHTML = `Network opened. Waiting <b>${left}</b> s...`;
+  countdown = { id: setInterval(() => { left -= 1; if (left <= 0) play(); else state.innerHTML = `Network opened. Waiting <b>${left}</b> s...`; }, 1000) };
+}
+document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => {
+  const from = tab; tab = b.dataset.tab;
+  if (tab !== from) draw();
+  if (armed && tab === "network" && from !== "network") startWait();
+}));
+armBtn.addEventListener("click", () => {
+  sound.unlock();
+  armed = true; armBtn.disabled = true;
+  state.innerHTML = "<b>Set.</b> " + (tab === "network" ? "Go to another tab, then back to Network." : "Open the Network tab.");
+});
+skipBtn.addEventListener("click", () => { sound.unlock(); play(); });
+draw();
+</script>
+</body>
+</html>
