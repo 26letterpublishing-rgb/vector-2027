@@ -1,12 +1,15 @@
 // Ghost Eyes hallucination idea, the emergency alert (Jason, 2026-12-16): "Any time. VERY LOUD ALARM that sounds like a
 // weather emergency alert. An emergency alert pops up on the phone. Reading it the alert describes a zombie outbreak but
 // doesn't mention zombies. Theres a dismiss button that can be clicked to stop the alarm and return to the app."
-// *Mine: the look (a dark system-style alert card over a dimmed screen, an amber warning sign, no red: red is for
-// game-wide pauses), the wording, the tone (two tones together at 853 and 960 Hz, the pitch emergency alerts use,
-// in the long-short-short rhythm, pushed hard through a limiter so it is as loud as the device allows), the phone
-// buzzing along where the browser can, and that the alarm keeps going until Dismiss is tapped. Nothing real changes.
+// Then: "Lets make the alarm stop after 20 seconds. Change it so its red text on a black background" (red here at
+// Jason's word, though red is otherwise kept for game-wide pauses). The alert itself stays until Dismiss.
+// *Mine: the card over a dimmed screen, the wording, the tone (two tones together at 853 and 960 Hz, the pitch emergency alerts use,
+// in the long-short-short rhythm, pushed hard through a limiter so it is as loud as the device allows), and the phone
+// buzzing along where the browser can. Nothing real changes.
 import { sound } from "./sound.js";
 
+export const ALARM_SECONDS = 20; // Jason: "stop after 20 seconds" (Dismiss stops it sooner)
+const RED = "#ff2a2a";
 export const EMERGENCY_ALERT = {
   kind: "Emergency Alert",
   title: "Civil Danger Warning",
@@ -23,26 +26,26 @@ export const EMERGENCY_ALERT = {
 const STYLE = `
 .ge-eas{position:fixed;inset:0;z-index:2300;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.72);
   -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:ge-eas-in .25s ease-out both}
-.ge-eas-card{width:min(92vw,420px);max-height:86vh;overflow:auto;border-radius:22px;background:#26262a;color:#f2f2f5;
+.ge-eas-card{width:min(92vw,420px);max-height:86vh;overflow:auto;border-radius:22px;background:#000;color:${RED};border:1px solid ${RED};
   box-shadow:0 20px 60px rgba(0,0,0,.6);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   animation:ge-eas-pop .3s cubic-bezier(.2,1.3,.4,1) both}
 .ge-eas-head{display:flex;align-items:center;gap:10px;padding:18px 20px 4px}
 .ge-eas-head svg{width:30px;height:30px;flex:none}
 .ge-eas-kind{font-weight:700;font-size:17px;letter-spacing:.01em}
-.ge-eas-title{padding:2px 20px 10px;font-weight:700;font-size:20px;color:#ffd25a}
-.ge-eas-text{padding:0 20px 16px;color:#e4e4ea;font-size:15.5px}
+.ge-eas-title{padding:2px 20px 10px;font-weight:700;font-size:20px;color:${RED}}
+.ge-eas-text{padding:0 20px 16px;color:${RED};font-size:15.5px}
 .ge-eas-text p{margin:0 0 10px}
-.ge-eas-from{padding:0 20px 18px;color:#a1a1aa;font-size:13.5px}
-.ge-eas-dismiss{display:block;width:100%;min-height:54px;border:0;border-top:1px solid rgba(255,255,255,.14);background:none;
-  color:#6cb4ff;font-family:inherit;font-size:18px;font-weight:600;line-height:1;cursor:pointer;border-radius:0 0 22px 22px}
-.ge-eas-dismiss:active{background:rgba(255,255,255,.08)}
-.ge-eas-dismiss:focus-visible{outline:3px solid #6cb4ff;outline-offset:-3px}
+.ge-eas-from{padding:0 20px 18px;color:${RED};opacity:.8;font-size:13.5px}
+.ge-eas-dismiss{display:block;width:100%;min-height:54px;border:0;border-top:1px solid ${RED};background:none;
+  color:${RED};font-family:inherit;font-size:18px;font-weight:600;line-height:1;cursor:pointer;border-radius:0 0 22px 22px}
+.ge-eas-dismiss:active{background:rgba(255,42,42,.15)}
+.ge-eas-dismiss:focus-visible{outline:3px solid ${RED};outline-offset:-3px}
 @keyframes ge-eas-in{from{opacity:0}to{opacity:1}}
 @keyframes ge-eas-pop{from{transform:scale(1.08)}to{transform:none}}
 @media (prefers-reduced-motion: reduce){.ge-eas,.ge-eas-card{animation:none}}`;
 let styled = false;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const SIGN = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 30 28H2z" fill="#ffc42e" stroke="#ffc42e" stroke-width="2" stroke-linejoin="round"/><path d="M16 11v9" stroke="#1d1d1f" stroke-width="3.2" stroke-linecap="round"/><circle cx="16" cy="24" r="1.9" fill="#1d1d1f"/></svg>`;
+const SIGN = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 30 28H2z" fill="${RED}" stroke="${RED}" stroke-width="2" stroke-linejoin="round"/><path d="M16 11v9" stroke="#000" stroke-width="3.2" stroke-linecap="round"/><circle cx="16" cy="24" r="1.9" fill="#000"/></svg>`;
 
 // The alarm: 853 Hz and 960 Hz together, in a long-short-short rhythm, loud. Returns stop().
 // volume: 0–1 on top of the player's Effects and Master volumes (1 = as loud as it goes).
@@ -105,11 +108,12 @@ export function showEmergencyAlert({ host = document.body, volume = 1, alert = E
     <button type="button" class="ge-eas-dismiss">Dismiss</button></div>`;
   host.append(wrap);
   const stop = alarm(volume);
+  const quiet = setTimeout(stop, ALARM_SECONDS * 1000); // the alarm stops; the alert stays until Dismiss
   const btn = wrap.querySelector(".ge-eas-dismiss");
   btn.focus({ preventScroll: true });
   // Taps anywhere but Dismiss do nothing (the app underneath can't be used until it's dismissed).
   wrap.addEventListener("pointerdown", (e) => { if (e.target !== btn) e.preventDefault(); });
   return new Promise((done) => {
-    btn.addEventListener("click", () => { stop(); wrap.remove(); showing = false; done(true); }, { once: true });
+    btn.addEventListener("click", () => { clearTimeout(quiet); stop(); wrap.remove(); showing = false; done(true); }, { once: true });
   });
 }
