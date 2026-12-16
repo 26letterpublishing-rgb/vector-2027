@@ -13,7 +13,7 @@ const LENS_MIN = 110;        // smallest, pinched in
 const K = 3;                 // how much bigger everything in the lens is
 const MAX_NODES = 600;       // the copy never holds more than this many elements
 
-let lens = null, clone = null, source = null, size = LENS;
+let lens = null, clone = null, source = null, size = LENS, builtAt = 0;
 const BARE = { position: "static", display: "block", transform: "none", margin: "0", padding: "0", border: "0", width: "auto",
   height: "auto", "min-height": "0", "max-height": "none", overflow: "visible", background: "none", "box-shadow": "none",
   animation: "none", transition: "none", filter: "none", opacity: "1", "pointer-events": "none" };
@@ -22,6 +22,7 @@ const CSS = `
 .mag-lens { position: fixed; border-radius: 50%; overflow: hidden; pointer-events: none;
   z-index: 2147483600; background: #070d0a; box-shadow: 0 0 0 2px rgba(143, 227, 176, .85), 0 0 0 5px rgba(0, 0, 0, .55), 0 10px 30px rgba(0, 0, 0, .6);
   margin: 0; padding: 0; transform: none; animation: mag-in .14s ease-out both; }
+.mag-lens.still { animation: none; }
 @keyframes mag-in { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
 .mag-lens .mag-copy { position: absolute; left: 0; top: 0; margin: 0 !important; transform-origin: 0 0; pointer-events: none; animation: none !important; }
 .mag-lens::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 18px rgba(0, 0, 0, .55); }
@@ -38,6 +39,8 @@ function addStyles() {
 function pickSource(x, y) {
   let el = document.elementFromPoint(x, y);
   if (!el || el === document.documentElement || el === document.body) return null;
+  // A drawing (the combat map, the rings) is copied whole: a piece of one loses its scale and shows nothing.
+  for (let svg = el.closest?.("svg"); svg; svg = svg.parentElement?.closest("svg")) el = svg;
   const need = (size / K) ** 2;
   let best = el;
   for (let e = el; e && e !== document.body; e = e.parentElement) {
@@ -60,16 +63,20 @@ export function magnifyAt(x, y, across = size) {
   const el = pickSource(x, y);
   if (!el) return close();
   addStyles();
-  if (el !== source) {
+  const live = el.tagName === "svg" || el.querySelector?.("svg, canvas");
+  const had = Boolean(lens);
+  if (el !== source || (live && performance.now() - builtAt > 200)) {
     lens?.remove();
     source = el;
+    builtAt = performance.now();
     lens = document.createElement("div");
-    lens.className = "mag-lens";
+    lens.className = had ? "mag-lens still" : "mag-lens";
     lens.setAttribute("aria-hidden", "true");
     clone = el.cloneNode(true);
     clone.classList.add("mag-copy");
     clone.removeAttribute("id");
     for (const c of clone.querySelectorAll("[id]")) c.removeAttribute("id");
+    if (el.tagName === "svg") clone.setAttribute("width", el.getBoundingClientRect().width), clone.setAttribute("height", el.getBoundingClientRect().height);
     // Pictures drawn on canvases don't copy by themselves.
     const from = el.querySelectorAll("canvas"), to = clone.querySelectorAll("canvas");
     to.forEach((cv, i) => { try { cv.getContext("2d")?.drawImage(from[i], 0, 0); } catch { /* skip */ } });
@@ -103,18 +110,35 @@ export const closeMagnifier = close;
 let startDist = 0, pinching = false;
 const mid = (t) => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
 const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
+let quietUntil = 0;
 document.addEventListener("touchstart", (e) => {
+  if (e.touches.length < 2) return;
+  if (e.cancelable) e.preventDefault(); // no zoom, no tap from these fingers
+  quietUntil = Infinity;
+  // The first finger may already have started a drag on the map: call it off.
+  try { e.touches[0].target.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerType: "touch", isPrimary: true })); } catch { /* old browser */ }
   if (e.touches.length !== 2) return;
   startDist = dist(e.touches); pinching = true;
   const m = mid(e.touches);
   magnifyAt(m.x, m.y, LENS);
-}, { passive: true });
+}, { passive: false, capture: true });
 document.addEventListener("touchmove", (e) => {
   if (e.touches.length !== 2 || !pinching) return;
   const m = mid(e.touches);
   magnifyAt(m.x, m.y, LENS * (dist(e.touches) / startDist));
 }, { passive: true });
-for (const type of ["touchend", "touchcancel"]) document.addEventListener(type, (e) => { if (e.touches.length < 2) { pinching = false; close(); } }, { passive: true });
+for (const type of ["touchend", "touchcancel"]) document.addEventListener(type, (e) => {
+  if (e.touches.length < 2 && quietUntil === Infinity) { pinching = false; close(); quietUntil = performance.now() + 450; }
+}, { passive: true });
+// While two fingers are down, and just after, the page doesn't see them as taps or drags.
+const quiet = () => performance.now() < quietUntil;
+for (const type of ["pointerdown", "pointermove", "pointerup", "click"]) {
+  window.addEventListener(type, (e) => {
+    if (!quiet() || (e.pointerType && e.pointerType !== "touch")) return;
+    e.stopPropagation();
+    if (type === "click") e.preventDefault();
+  }, { capture: true });
+}
 addEventListener("scroll", close, { passive: true, capture: true });
 
 // Block pinch-zoom. iPhones ignore the page's "no zoom" setting, so the pinch itself is stopped: Safari's gesture

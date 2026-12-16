@@ -6937,3 +6937,11 @@ this feature, we wont need your old zoom function", and "I don't want to change 
   instead. also the zoom area should aim to be between the fingers. Currently it follows the top most finger." Now
   the lens is always 3×; it starts 190px across and spreading the fingers makes it bigger (up to nearly the screen's
   width), pinching in smaller (down to 110px); it is centred on the point between the two fingers.
+- Fixed the same day. Jason: "If i try to pinch zoom from a very small start (both my fingers are very close together)
+  the phone still pinch zooms as normal, and the app crashes. Also, zooming in on the combat map causes a bug."
+  - The browser itself now only lets a page scroll (touch-action: pan-x pan-y on the page, the map, the rings and the
+    mini-map; the map used to allow pinch-zoom), and two fingers going down are stopped before the phone can zoom.
+  - Over the map the lens showed nothing (it copied one piece of the drawing, which lost its scale). It now copies the
+    whole map drawing, again every 0.2 s while it's open, so moving tokens show.
+  - Two fingers never count as a tap or a drag (on the map that could move or target), until half a second after
+    they lift.
