@@ -6864,3 +6864,12 @@ call you' 'were you fired or did you quit' Can you reword these? you could even 
   minutes with no touch, out of a fight.
 - Jason: "make a newbie character a ghostwalker": the Newbie Room's character is always a Ghostwalker now (Ghost Eyes,
   Null showing), so the hallucinations can be tested there. Race, name and Skills are still random.
+
+## 2026-12-15: The GM's Give: Milestone, and an Award needs a name
+
+Jason, after a blank Award showed "The GM gave you Award": "Add Milestone as its own option in the list. If Award is
+chosen, grey out the Give button. If the GM tries to press it, the Item Name or Note box will highlight."
+- Milestone (after Reverence): a Milestone of the player's own, like a Keyword's (three Abilities or the XP; the
+  party's count, Cart Mart and Lore Videos don't move). Amount = how many, up to 10. Its card is the popup (no gift note).
+- Award: while the note box is empty the Give button is greyed out; pressing it lights up the note box (amber) and puts
+  the cursor there. Typing a name makes Give work again. The other rewards are unchanged.

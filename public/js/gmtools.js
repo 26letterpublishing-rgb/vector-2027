@@ -599,7 +599,7 @@ function promptHTML(ui) {
         <label class="field">Who<select data-g="to">${recipientOptions(ui)}</select></label>
         <label class="field">Reward<select data-g="kind">${GIFT_KINDS.map((k) => `<option value="${k}">${k === "Restore" ? "Restore HP & Exertion (until resting exists)" : k}</option>`).join("")}</select></label>
         <label class="field">Amount<input data-g="amount" type="number" min="1" max="999999" value="1"></label>
-        <label class="field">Item name or note<input data-g="text" maxlength="80" placeholder="e.g. Burner phone"></label>
+        <label class="field">Item name or note<input data-g="text" maxlength="80" placeholder="e.g. Burner phone, Key to the City"></label>
       </div>
       <button class="menu-btn primary small" type="button" data-give ${noParty ? "disabled" : ""}>Give</button>
     </section>
@@ -1086,7 +1086,28 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
     const n = h.sendCheck(val('[data-p="to"]'), { attr: val('[data-p="attr"]'), skill: val('[data-p="skill"]'), dc: Number(val('[data-p="dc"]')), text: val('[data-p="text"]') });
     say(n ? `Check sent to ${n} character${n === 1 ? "" : "s"}.` : "Nobody to send it to.");
   });
-  root.querySelector("[data-give]")?.addEventListener("click", () => {
+  // Award (Jason, 2026-12-15): it needs a name. Until the note box has one the Give button is greyed out; pressing it
+  // anyway lights up the note box.
+  const giveBtn = root.querySelector("[data-give]"), giveNote = root.querySelector('[data-g="text"]');
+  const awardBlank = () => val('[data-g="kind"]') === "Award" && !String(giveNote?.value || "").trim();
+  const showGiveState = () => {
+    if (!giveBtn || giveBtn.disabled) return;
+    const blank = awardBlank();
+    giveBtn.classList.toggle("greyed", blank);
+    giveBtn.setAttribute("aria-disabled", String(blank));
+    if (!blank) giveNote?.classList.remove("needs-fill");
+  };
+  root.querySelector('[data-g="kind"]')?.addEventListener("change", showGiveState);
+  giveNote?.addEventListener("input", showGiveState);
+  showGiveState();
+  giveBtn?.addEventListener("click", () => {
+    if (awardBlank()) {
+      giveNote.classList.remove("needs-fill");
+      void giveNote.offsetWidth; // restart the pulse
+      giveNote.classList.add("needs-fill");
+      giveNote.focus();
+      return;
+    }
     const kind = val('[data-g="kind"]');
     const n = h.give(val('[data-g="to"]'), kind, Number(val('[data-g="amount"]')), val('[data-g="text"]'));
     say(n ? `${kind} given to ${n} character${n === 1 ? "" : "s"}.` : "Nobody to give it to.");

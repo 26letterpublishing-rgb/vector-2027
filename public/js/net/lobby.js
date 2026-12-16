@@ -76,7 +76,10 @@ import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRat
 // "Restore" (HP and Exertion to full) is the GM's stand-in until resting
 // exists (Jason, 2026-11-28: resting will refill them; they carry over
 // between fights).
-export const GIFT_KINDS = ["XP", "Karma", "Yomi", "Reverence", "Restore", "Item", "Award"];
+// Milestone (Jason, 2026-12-15: "Add Milestone as its own option in the list"): a Milestone of the player's own, like a
+// Keyword's (three Abilities or the XP); Amount = how many (up to GIFT_MILESTONE_MAX).
+export const GIFT_KINDS = ["XP", "Karma", "Yomi", "Reverence", "Milestone", "Restore", "Item", "Award"];
+export const GIFT_MILESTONE_MAX = 10;
 export const REVERENCE_MAX = 10;
 
 // The server didn't answer at all (Jason, 2026-12-04: "Couldn't create a room: Failed to fetch" after the server's
@@ -1020,15 +1023,19 @@ export class LobbyHost {
   keywordMilestone(playerId, keyword = "", rng = Math.random) {
     const c = this.characters[playerId];
     if (!c) return;
+    this.ownMilestone(c, rng);
+    this.toInbox({ from: playerId, fromName: c.name, to: "gm", toName: "GM", unread: false, text: `${c.name} earned a Milestone: passed ${keyword}.` });
+    this.save();
+    this.broadcast();
+    this.onChange();
+  }
+  // One Milestone of this character's own (a Keyword's, or the GM's Give): its cards wait on their screen.
+  ownMilestone(c, rng = Math.random) {
     const party = this.milestones;
     const n = superiorMilestoneN(c, party);
     const waiting = (c.pendingMilestones || []).flatMap((m) => m.options);
     const { options, locked } = drawWithLocks(c, rng, 3, waiting);
     (c.pendingMilestones ||= []).push({ n, xp: Math.max(1, party), options, ...(locked.length ? { locked } : {}) });
-    this.toInbox({ from: playerId, fromName: c.name, to: "gm", toName: "GM", unread: false, text: `${c.name} earned a Milestone: passed ${keyword}.` });
-    this.save();
-    this.broadcast();
-    this.onChange();
   }
 
   // One Free Reroll (Jason, 2026-12-02): new offers for a waiting Milestone, once per award.
@@ -1571,6 +1578,9 @@ export class LobbyHost {
         amount = c.reverence - before;
         if (amount < n) text = `Reverence is capped at ${REVERENCE_MAX}; you now have ${c.reverence}.`;
         if (!amount) continue; // already full: nothing to celebrate
+      } else if (kind === "Milestone") {
+        for (let i = 0; i < Math.min(n, GIFT_MILESTONE_MAX); i += 1) this.ownMilestone(c);
+        continue; // the Milestone card itself pops up on their screen
       } else if (kind === "Restore") {
         restoreFighter(c);
         amount = 1;

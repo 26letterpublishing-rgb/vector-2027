@@ -723,3 +723,7 @@ body.reduced .bs-all:not([open]) summary .bs-all-text { animation: none; }
 .session-fix small { opacity: .8; }
 /* Session 1 time (setupui.js): wide enough for "12:30 PM" with the arrow (Jason, 2026-12-15: the box cut the time off). */
 .birthday-row select.su-time { flex: 0 0 auto; width: auto; min-width: 10em; }
+/* GM Give (2026-12-15): Award needs a name. The button greys out; pressing it lights up the note box (amber, not red). */
+.menu-btn.greyed { opacity: .4; filter: grayscale(1); cursor: not-allowed; }
+input.needs-fill { border-color: #ffcf42 !important; box-shadow: 0 0 0 2px rgba(255, 207, 66, .55), 0 0 14px rgba(255, 207, 66, .45); animation: needs-fill .9s ease-out 2; }
+@keyframes needs-fill { 0% { box-shadow: 0 0 0 6px rgba(255, 207, 66, .8), 0 0 22px rgba(255, 207, 66, .8); } 100% { box-shadow: 0 0 0 2px rgba(255, 207, 66, .55), 0 0 14px rgba(255, 207, 66, .45); } }
