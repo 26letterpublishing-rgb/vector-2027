@@ -6776,7 +6776,7 @@ more balls with Resilience and WIL"): Threshold = (half die + floor(Resilience �
 - Nordic Flaxen doubles only the half-die part; Tanky's part is added undoubled (Jason: "Tanky not doubled").
   Grey's Core marks still soak half of the whole Threshold.
 Code: rules.js hpThreshold + tankyThreshold, abilities.js SKILL_ABILITIES.tanky, the Vitals what-if and the
-Threshold card texts; icon borrows Natural Square Armor's. Tests: tests/tanky.test.js, old numbers halved.
+Threshold card texts; icon borrows Natural Square Armor's (later the same day Jason: "Make Tanky its own icon": a dented shield with sparks glancing off, assets/icons/tanky.png). Tests: tests/tanky.test.js, old numbers halved.
 
 ## 2026-12-15: The Threshold formula waits for the Anatomy Insight
 
@@ -6817,7 +6817,7 @@ nothing is spent (ammo, Exertion, items come back; no XP or Karma). Preview appr
 screen". The home screen (between fights) has a Practice button; practice opens over it in a frame, so the room stays
 connected, and it closes by itself when the GM starts a fight. Code: engine/practice.js, combat.js (state.practice,
 character.trainingDummy, resolveVsDummy), main.js (duel.html?practice, openPractice), sound.mute; tests/practice.test.js.
-The dummy uses the Box Utility Robot sprite for now.
+The dummy used the Box Utility Robot sprite at first. Same day, Jason approved a scarecrow (straw hat, burlap, red sleeves; assets/sprites/Training-Dummy-256x64.png; frames 2–3 a wobble, 4 knocked flat): "Use it. Move the training dummy to the right side of the map and put the player on the left side." Practice starts with the player in the second column from the left and the dummy in the second from the right, both mid-height (Jason: "Move the dummy one hex left and the player one hex right").
 Same day: practice starts with the character's current HP and Exertion, not a refill (Jason: "Have hp and Exertion be
 current. it will remind the players they need to rest/heal"). An injured player practises with their Core penalty. HP
 also comes back after each action, like everything else (only your own blast could hurt you there).
@@ -6839,4 +6839,19 @@ practice mode to use/equip items first").
   separately (8 each, up to 16 together). Each level needs the one before it, like Quick Aim.
 - Card wording approved from killing-edge-preview.html with one change: "Remove 'of their own'". I: "Your Punches and
   melee weapon hits get a ×1.25 damage multiplier"; II–V: "Another ×1.25 damage multiplier on your melee hits" + the
-  running total. Offense section. Icon: the default until its 16-bit picture is made.
+  running total. Offense section. Later the same day Jason: the running total line was "way too confusing"; "Get rid of mentioning
+  previous Killing Edge bonuses". II–V now say only "Another ×1.25 damage multiplier on your melee hits"; the examples
+  name only that card's own ×1.25. Icon: the default until its 16-bit picture is made.
+
+## 2026-12-15: A Thief's backstory questions
+
+Jason: "When a player chooses a Thief as their job, the rest of the questions feel strange. 'what did your coworkers
+call you' 'were you fired or did you quit' Can you reword these? you could even alter the answers, for example ...
+'the police knew you by name'". When the first job's Skill is Thievery (engine/backstory.js isThiefJob):
+- "What did people on the street start calling you?"; "Did that life end because you got caught, or because you walked
+  away?" (Got caught / Walked away; saved as the same fired / quit).
+- Got caught: The police knew you by name / A camera caught your face / Your partner sold you out / You robbed the wrong
+  person. Walked away: A job went too close / Your fence stopped paying your cut / Something better came along / You got
+  hurt on a job.
+- The story: "At 19 you started stealing for a living", a thief's nickname origins (a fence, a fake ID, a cop's file...),
+  and its own endings and rough-years lead-ins. Other jobs are unchanged.

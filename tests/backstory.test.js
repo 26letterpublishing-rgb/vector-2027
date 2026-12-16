@@ -186,3 +186,13 @@ test("playtest 2026-12-04: 'Question X of Y', and no British spellings in storie
     assert.doesNotMatch(writeBackstory(answered(m, kid), { ...setup, meetup: m }), /labour|neighbour|maths\b/i);
   }
 });
+
+test("A Thief's first job: no coworkers, no firing (Jason, 2026-12-15)", async () => {
+  const { jobQuestions, jobEndOptions, THIEF_END } = await import("../public/js/engine/backstory.js");
+  const a = { skill2: "Thievery" };
+  assert.match(jobQuestions(a).nickname, /street/);
+  assert.equal(jobQuestions(a).fired, "Got caught");
+  assert.equal(jobEndOptions(a), THIEF_END);
+  assert.equal(jobEndOptions({ skill2: "Brawn" }), JOB_END);
+  assert.ok(THIEF_END.fired.some((o) => o.label === "The police knew you by name"));
+});

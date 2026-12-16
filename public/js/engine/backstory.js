@@ -69,6 +69,19 @@ export const JOB_END = {
   fired: opts([["score", "Your Vector Score jumped", "vectorScore"], ["automation", "Replaced by automation"], ["boss", "You told the boss what you really thought"], ["blame", "Something went missing and you got the blame"]]),
   quit: opts([["burnout", "Burned out"], ["unpaid", "The pay never came"], ["better", "Something better came along"], ["hurt", "Got hurt on the job"]]),
 };
+// A thief's first "job" (Jason, 2026-12-15: "When a player chooses a Thief as their job, the rest of the questions
+// feel strange"): no coworkers, no boss. The same answer keys ("fired" = got caught, "quit" = walked away), with a
+// thief's own questions, reasons and story lines.
+export const isThiefJob = (a = {}) => a.skill2 === "Thievery";
+export const THIEF_END = {
+  fired: opts([["cops", "The police knew you by name"], ["camera", "A camera caught your face"], ["partner", "Your partner sold you out"], ["mark", "You robbed the wrong person"]]),
+  quit: opts([["close", "A job went too close"], ["cut", "Your fence stopped paying your cut"], ["better", "Something better came along"], ["hurt", "You got hurt on a job"]]),
+};
+export const jobEndOptions = (a = {}) => (isThiefJob(a) ? THIEF_END : JOB_END);
+// The three questions after "Your first real job used…", worded for the job.
+export const jobQuestions = (a = {}) => isThiefJob(a)
+  ? { nickname: "What did people on the street start calling you?", end: "Did that life end because you got caught, or because you walked away?", fired: "Got caught", quit: "Walked away", whyFired: "How did you get caught?", whyQuit: "Why did you walk away?" }
+  : { nickname: "What did people at work start calling you?", end: "Did that job end because you were fired, or because you quit?", fired: "Fired", quit: "Quit", whyFired: "Why were you fired?", whyQuit: "Why did you quit?" };
 export const ROUGH = opts([["couch", "Couch-surfing"], ["car", "Living in your car"], ["collectors", "Collectors at the door"], ["crowd", "A bad crowd"], ["loss", "Losing someone close"], ["homeless", "Homeless"], ["survive", "I did what I had to do to survive…"]]);
 
 // ---- Skills: suggestions for each question, and a job for the story ----
@@ -185,6 +198,13 @@ export function leadIn(step, a = {}) {
     automation: "The machines took the next job too, and the one after that.",
     boss: "Word got around about what you told the boss. Nobody else would hire you.",
     blame: "The blame followed you, and no one wanted to hire a thief.",
+    // a thief's (THIEF_END)
+    cops: "With the police watching your every move, you had to lie low.",
+    camera: "Once your face was in the system, no honest job would take you.",
+    partner: "With your partner talking, you had to disappear for a while.",
+    mark: "The person you robbed had friends, and they were looking for you.",
+    close: "Going straight was harder than it looked.",
+    cut: "Your fence had kept your money, and your savings ran out fast.",
     burnout: "You needed rest, but the rent never does.",
     unpaid: "You'd worked for nothing, and your savings ran out fast.",
     better: "It turns out your lead on a better job was a scam.",
@@ -303,7 +323,7 @@ export function cleanAnswers(raw = {}) {
   a.lostAge = raw.lostAge == null || raw.lostAge === "" ? null : Math.floor(Number(raw.lostAge));
   a.lostWhy = raw.lostWhy || null;
   a.jobEnd = raw.jobEnd === "fired" || raw.jobEnd === "quit" ? raw.jobEnd : null;
-  a.jobWhy = a.jobEnd && inList(JOB_END[a.jobEnd], raw.jobWhy) ? raw.jobWhy : null;
+  a.jobWhy = a.jobEnd && inList(jobEndOptions(raw)[a.jobEnd], raw.jobWhy) ? raw.jobWhy : null;
   a.nickname = clean(raw.nickname, 40);
   a.rough = inList(ROUGH, raw.rough) ? raw.rough : null;
   for (const n of [1, 2, 3, 4]) a[`skill${n}`] = ALL_SKILLS.includes(raw[`skill${n}`]) ? raw[`skill${n}`] : null;
@@ -341,7 +361,7 @@ export function pageError(page, a, setup, race = null) {
     case "young":
       if (!ALL_SKILLS.includes(a.skill2)) return "Choose a Skill.";
       if (!String(a.nickname || "").trim()) return "What did people call you?";
-      if (!a.jobEnd || !inList(JOB_END[a.jobEnd], a.jobWhy)) return "How did the job end?";
+      if (!a.jobEnd || !inList(jobEndOptions(a)[a.jobEnd], a.jobWhy)) return isThiefJob(a) ? "How did that life end?" : "How did the job end?";
       return null;
     case "adult":
       if (!inList(ROUGH, a.rough)) return "What was the worst of it?";
@@ -497,6 +517,15 @@ function seasonText(month) {
     : month <= 8 ? "You were a summer baby, born in a heatwave that broke three city records."
     : "You were an autumn baby, born the same week the rent went up.";
 }
+// Where a thief's nickname came from (no coworkers or lockers).
+const THIEF_NICK_ORIGINS = [
+  "Your fence called you that the first time you sold to them",
+  "It was the name on your first fake ID",
+  "A cop wrote it in your file",
+  "Your crew gave it to you after your first job",
+  "Somebody shouted it after you as you ran",
+  "It was what the neighborhood whispered when things went missing",
+];
 const NICK_ORIGINS = [
   "It started as a joke on your first day",
   "Your supervisor said it once over the radio",
@@ -583,6 +612,20 @@ function youngText(a) {
     better: "Then something better came along, or it looked that way at the time. The lead on that better job turned out to be a scam.",
     hurt: "Then you got hurt on the job, and the company's insurance covered exactly none of it.",
   }[a.jobWhy] || "";
+  if (isThiefJob(a)) {
+    const theft = {
+      cops: "Then the police started greeting you by name. A thief everyone recognizes isn't a thief for long.",
+      camera: "Then a camera caught your face clean, and the Network matched it before you got home.",
+      partner: "Then your partner got picked up and traded your name for a lighter sentence.",
+      mark: "Then you robbed the wrong person. They didn't call the police. They did worse.",
+      close: "Then one job went too close: someone was home who shouldn't have been. You walked away that night and didn't go back.",
+      cut: "Then your fence stopped paying your cut, and there was nobody you could complain to.",
+      better: "Then something better came along, or it looked that way at the time. The lead turned out to be a scam.",
+      hurt: "Then you got hurt on a job, and there's no insurance for a thief.",
+    }[a.jobWhy] || "";
+    const thiefStart = a.age > AGE_MAX ? `At ${age}, after a long life of odd work under borrowed names, you started stealing for a living` : `At ${age} you started stealing for a living`;
+    return `${thiefStart}, which is where you learned Thievery. That's where people started calling you ${a.nickname}. ${THIEF_NICK_ORIGINS[(a.seed || 0) % THIEF_NICK_ORIGINS.length]}, and it stuck. ${theft}`;
+  }
   return `${start}, as ${jobFor(a.skill2)}, which is where you learned ${a.skill2}. That's where people started calling you ${a.nickname}. ${NICK_ORIGINS[(a.seed || 0) % NICK_ORIGINS.length]}, and it stuck. ${ended}`;
 }
 function adultText(a) {

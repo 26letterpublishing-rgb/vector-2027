@@ -7,7 +7,7 @@
 import { makeDuelFighter } from "./rules.js";
 import { CONFIG } from "./config.js";
 
-export const PRACTICE_RULES = { dummyDodge: 6, dummyId: "dummy", dummySprite: "Box-Utility-Robot" };
+export const PRACTICE_RULES = { dummyDodge: 6, dummyId: "dummy", dummySprite: "Training-Dummy" };
 
 export function makeTrainingDummy() {
   const c = makeDuelFighter({ id: PRACTICE_RULES.dummyId, name: "Training Dummy", team: "npc", rating: 1, sprite: PRACTICE_RULES.dummySprite });

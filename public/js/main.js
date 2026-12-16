@@ -791,7 +791,8 @@ setUpDrones(); // Drone Shepherd (fight/drones.js): the Drones on the map
 // original spots.
 function defaultHexes() {
   const small = board.cols === 8 && board.rows === 4;
-  if (PRACTICE) return { [PC_IDS[0]]: { col: 1, row: 1 }, [PRACTICE_RULES.dummyId]: { col: 4, row: 1 } };
+  // Practice (Jason, 2026-12-15): the player one hex in from the left side, the Training Dummy one hex in from the right, both mid-height.
+  if (PRACTICE) { const row = Math.floor((board.rows - 1) / 2); return { [PC_IDS[0]]: { col: 1, row }, [PRACTICE_RULES.dummyId]: { col: board.cols - 2, row } }; }
   if (!ENCOUNTER && small) return { john: { col: 1, row: 1 }, jane: { col: 3, row: 3 }, op: { col: 6, row: 1 } };
   const hexes = startingHexes(ENCOUNTER ? ENCOUNTER.fighters : FIGHTER_IDS.map((id) => ({ id, team: setup[id].team })), board);
   // A loaded encounter file: its NPCs on their saved hexes, the party around them.

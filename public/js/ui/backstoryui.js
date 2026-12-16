@@ -4,7 +4,7 @@
 // backstory and "So now you've decided to become a professional…" (the Class
 // step comes next).
 import {
-  AGE_MIN, AGE_MAX, ageMax, monthName, SEXES, RAISED_BY, KIDS, FRIENDS, lostWhyFor, JOB_END, ROUGH, followUps,
+  AGE_MIN, AGE_MAX, ageMax, monthName, SEXES, RAISED_BY, KIDS, FRIENDS, lostWhyFor, JOB_END, jobEndOptions, jobQuestions, ROUGH, followUps,
   suggestedSkills, knewParent, writeBackstory, jobFor, LORE, howIntro, leadIn, throughQuestion, naturalQuestion, followUpLabel,
 } from "../engine/backstory.js";
 import { ALL_SKILLS } from "../engine/config.js";
@@ -83,9 +83,10 @@ export function storyQuestions(w, setup) {
   }
   // Young adult
   add("young", leadLine(leadIn("firstJob", a)) + q("Your first real job used…", skillPicker(2, a), "Skill 2 of 4"), a.skill2);
-  add("young", q("What did people at work start calling you?", textBox("nickname", a.nickname, "Your nickname", 40), "your Alias on the Network"), String(a.nickname || "").trim());
-  add("young", q("Did that job end because you were fired, or because you quit?", pick("jobEnd", [{ id: "fired", label: "Fired" }, { id: "quit", label: "Quit" }], a.jobEnd)), a.jobEnd);
-  if (a.jobEnd) add("young", q(a.jobEnd === "fired" ? "Why were you fired?" : "Why did you quit?", pick("jobWhy", JOB_END[a.jobEnd], a.jobWhy)), JOB_END[a.jobEnd].some((o) => o.id === a.jobWhy));
+  const jq = jobQuestions(a), jobEnds = jobEndOptions(a); // a Thief gets its own wording (Jason, 2026-12-15)
+  add("young", q(jq.nickname, textBox("nickname", a.nickname, "Your nickname", 40), "your Alias on the Network"), String(a.nickname || "").trim());
+  add("young", q(jq.end, pick("jobEnd", [{ id: "fired", label: jq.fired }, { id: "quit", label: jq.quit }], a.jobEnd)), a.jobEnd);
+  if (a.jobEnd) add("young", q(a.jobEnd === "fired" ? jq.whyFired : jq.whyQuit, pick("jobWhy", jobEnds[a.jobEnd], a.jobWhy)), jobEnds[a.jobEnd].some((o) => o.id === a.jobWhy));
   // The rough years
   add("adult", leadLine(`${leadIn("rough", a)} Then things got rough.`.trim()) + q("What was the worst of it?", pick("rough", ROUGH, a.rough)), a.rough);
   add("adult", leadLine(leadIn("through", a)) + q(throughQuestion(a), skillPicker(3, a), "Skill 3 of 4"), a.skill3);

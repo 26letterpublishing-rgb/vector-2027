@@ -38,7 +38,7 @@
 
     <h2>The Milestone cards</h2>
     <div class="ke-cards" id="cards"></div>
-    <p class="ke-note">Proposed card wording. The icon is the default placeholder until its 16-bit picture is made.</p>
+    <p class="ke-note">The approved card wording, with the new 16-bit icons: 1 to 5 slash marks show the level.</p>
 
     <h2>Balls in the Milestone draw</h2>
     <p>Melee and Brawn each add balls at the same rate, so a character with both can reach up to 16. Each level starts one Skill level later than the one before, and can only be drawn once you own the level before it.</p>
@@ -76,7 +76,7 @@
 
     const rules = (L) => L === 1
       ? ["Your Punches and melee weapon hits get a ×1.25 damage multiplier"]
-      : [`Another ×1.25 damage multiplier on your melee hits`, `×${fmt(total(L))} with Killing Edge ${ROMAN.slice(0, L - 1).join(", ")}`];
+      : [`Another ×1.25 damage multiplier on your melee hits`];
 
     document.getElementById("cards").innerHTML = ROMAN.map((r, i) => `
       <div class="ability-pick" style="--ab:${STR};--i:${i}">

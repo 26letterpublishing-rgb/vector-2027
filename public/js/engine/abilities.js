@@ -401,7 +401,7 @@ for (let i = 1; i <= KILLING_EDGE.levels; i += 1) {
     ...(prev ? { needs: (c) => ownsAbility(c, prev), needsText: `Killing Edge ${ROMAN[i - 2]}` } : {}),
     sources: [{ skill: "Melee", balls: keBalls(i) }, { skill: "Brawn", balls: keBalls(i) }],
     text: i === 1 ? "Your Punches and melee weapon hits get a ×1.25 damage multiplier."
-      : `Another ×1.25 damage multiplier on your melee hits: ×${(KILLING_EDGE.mult ** i).toFixed(2).replace(/0$/, "")} with Killing Edge ${ROMAN.slice(0, i - 1).join(", ")}.`,
+      : "Another ×1.25 damage multiplier on your melee hits.",
   };
 }
 // How many Killing Edge levels this character owns (I, II … in order).
@@ -740,10 +740,10 @@ const CARD_RULES = {
   jidohanbaiki: ["Tap this on your Abilities tab to see every ball in your draw", "At a Milestone, your Abilities drop out of the machine"],
   "custom-strikes": ["Design your own Punch and Katana attacks", "A slower wind-up hits more often, a slower swing hits harder", "Save up to 3 moves"],
   "killing-edge-1": ["Your Punches and melee weapon hits get a ×1.25 damage multiplier"],
-  "killing-edge-2": ["Another ×1.25 damage multiplier on your melee hits", "×1.56 with Killing Edge I"],
-  "killing-edge-3": ["Another ×1.25 damage multiplier on your melee hits", "×1.95 with Killing Edge I, II"],
-  "killing-edge-4": ["Another ×1.25 damage multiplier on your melee hits", "×2.44 with Killing Edge I, II, III"],
-  "killing-edge-5": ["Another ×1.25 damage multiplier on your melee hits", "×3.05 with Killing Edge I, II, III, IV"],
+  "killing-edge-2": ["Another ×1.25 damage multiplier on your melee hits"],
+  "killing-edge-3": ["Another ×1.25 damage multiplier on your melee hits"],
+  "killing-edge-4": ["Another ×1.25 damage multiplier on your melee hits"],
+  "killing-edge-5": ["Another ×1.25 damage multiplier on your melee hits"],
   "quick-aim-1": ["Each Aim takes 1.25 seconds instead of 1.5"],
   "quick-aim-2": ["Each Aim now takes 1 second"],
   "quick-aim-3": ["Each Aim now takes 0.75 seconds"],
