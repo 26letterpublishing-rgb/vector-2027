@@ -363,6 +363,7 @@ async function join(code, name, { fresh = false, remember = true } = {}) {
       goHome();
     },
     onError: (text) => { ui.sending = false; ui.message = text; render(); },
+    onQueued: (text) => { ui.message = text; render(); }, // waits for the GM's computer (2026-12-15)
     onStatus: () => { if (ui.screen === "player") renderPlayerSoft(); },
     onKicked: () => { forgetJoin(); render(); },
     // The GM started a fight: go to the fight screen, seated as our character.

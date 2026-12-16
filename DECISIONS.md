@@ -6974,3 +6974,28 @@ its every 15 minutes. Can we adjust the formula so by 16 hallucinations occur on
 - Jason, same day: "90 minutes might be too long in practice. lets reduce that to 60 minutes and create a new formula".
   The wait is now 60 − 59 × (Null − 1) / 15 play-clock minutes, ±25%: Null 1 = 60, Null 4 ≈ 48, Null 8 ≈ 32.5,
   Null 12 ≈ 16.7, Null 15 ≈ 4.9, Null 16 = 1.
+
+## 2026-12-15: Players keep going while the GM's computer is away
+
+Jason: "There are a ton of things the players get stuck at while the GM connection is lost. Can you run a test, with
+the GM disconnected every other 20 seconds or so, and list everything that "waits" for the GM connection to be
+reestablished? Can those things be smoothed over somehow?" Then, of the plan: "Groups 1 and 2".
+
+- The test (GM cut off 20 s, back 20 s, in two tabs): spending XP, equipping and buying already carried on (held
+  changes, 2026-12-08). A check rolled while the GM was away was lost (the phone said "Sent to the GM", then "Not
+  this time"; the GM's screen said "rolling…" for good), and many other actions failed or stuck.
+- Bug fixed: the server's "GM not connected" answer lost its code on the way, so a held change sent just as the GM
+  dropped showed an error and was dropped instead of kept.
+- Group 1, the phone finishes it and sends it later (net/lobby.js `sendLater`): check results, Reverence spends (they
+  used to come back for free), Milestone reward picks (`applyMilestoneChoice`, the same step as the GM's computer),
+  Cart Mart Prime, backstory edits, messages to the GM, Exchange Rate, Shapeshift, the GM's hallucination and Lore
+  Video notes.
+- Group 2, only the GM's computer can do it: it waits in the same queue and the player sees "Waiting for the GM:
+  ... goes through as soon as the GM's computer is back." (amber). Self-checks, Network tasks, asking to rest,
+  Black Market (open, close, orders, Insight, Burn), using items, Mandela Catalog, Fence, Superior Reverence, the
+  Milestone Free Reroll, starting over after a death, Read Receipts, Leaked Script, Inverted Outcome.
+- Also: a shop error from the sheet (no shop open) shows a toast instead of nothing; a Free Reroll that really
+  can't be sent lets the card open again (it stayed shut until a reload).
+- Unchanged: loading a character from a file still waits for the GM to accept (on purpose), and fights still pause
+  while the GM's computer is away (it runs the fight).
+- Tests: tests/gmoffline.test.js.

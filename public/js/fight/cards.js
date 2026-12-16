@@ -319,7 +319,12 @@ export function checkMilestones(c) {
       showMilestoneCard(lobbyClient.character, entry, {
         onPick: (pick, marks) => { lobbyClient.chooseMilestone(entry.n, pick, marks); done(); },
         onLater: () => { app.milestoneLater = true; done(); app.sig = ""; },
-        onReroll: (locks) => { app.milestoneRerolling = entry.n; lobbyClient.rerollMilestone(entry.n, locks); done(); },
+        onReroll: (locks) => {
+          app.milestoneRerolling = entry.n;
+          // If it really can't be sent, the card can be opened again (it used to stay shut until a reload).
+          lobbyClient.rerollMilestone(entry.n, locks).catch((e) => { app.milestoneRerolling = null; app.milestoneShown.delete(entry.n); showNotice("Not this time", e.message, "#ff3fa4"); });
+          done();
+        },
       });
     });
   }

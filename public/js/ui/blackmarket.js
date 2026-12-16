@@ -118,7 +118,7 @@ export function closeBlackMarket() {
 export const blackMarketOpen = () => Boolean(bm);
 // The GM's computer answered (an order booked, a drop told, a read done).
 export function blackMarketRefresh() { if (bm && bm.view === "list") { bm.confirm = null; renderList(); } }
-export function blackMarketError(text) { if (bm) { bm.error = text; bm.confirm = null; if (bm.view === "list") renderList(); } }
+export function blackMarketError(text) { if (!bm) return false; bm.error = text; bm.confirm = null; if (bm.view === "list") renderList(); return true; }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function type(s, text, speed) {

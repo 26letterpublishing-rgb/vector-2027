@@ -95,7 +95,9 @@ async function post(url, body) {
   try { response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
   catch { throw Object.assign(new Error(serverDownText()), { offline: true }); }
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+  // The status goes with the error (409: the GM's computer isn't connected): a held change is then kept, not dropped
+  // (Jason, 2026-12-15: "There are a ton of things the players get stuck at while the GM connection is lost").
+  if (!response.ok) throw Object.assign(new Error(data.error || `HTTP ${response.status}`), { status: response.status });
   return data;
 }
 
@@ -1057,32 +1059,9 @@ export class LobbyHost {
 
   chooseMilestone(playerId, { n, pick, locks, bans }) {
     const c = this.characters[playerId];
-    const entry = c?.pendingMilestones?.find((m) => m.n === n);
-    if (!entry) return;
-    if (pick !== "xp" && !entry.options.includes(pick)) return;
-    // Well Rounded Master: at every 5th Milestone the XP can't be taken on its own; it comes with the Ability.
-    const bonusXp = wellRoundedXp(c, n, entry.options, Array.isArray(bans) ? bans : []);
-    if (pick === "xp" && bonusXp) return;
-    applyMilestoneMarks(c, entry.options, pick, { locks, bans });
-    let text;
-    const worth = entry.xp ?? n; // Superior Reverence: its own n, worth the party's Milestone
-    const xp = milestoneXp(worth);
-    if (pick === "xp") {
-      c.xp = (c.xp || 0) + xp;
-      text = `+${xp} XP`;
-    } else if (entry.options.includes(pick)) {
-      const info = abilityInfo(pick);
-      (c.abilities ||= []).push(info.kind ? { id: info.id, name: info.name, milestone: worth } : { name: pick, milestone: worth });
-      text = info.name;
-      if (bonusXp) { c.xp = (c.xp || 0) + xp; text += ` and +${xp} XP`; }
-      // Energy: the new point of Exertion is there to use straight away.
-      if (c.exertion && exertionMax(c) > c.exertion.max) {
-        c.exertion.current = (c.exertion.current || 0) + exertionMax(c) - c.exertion.max;
-        c.exertion.max = exertionMax(c);
-      }
-    } else return;
-    c.pendingMilestones = c.pendingMilestones.filter((m) => m !== entry);
-    if (!c.pendingMilestones.length) delete c.pendingMilestones;
+    const r = applyMilestoneChoice(c, { n, pick, locks, bans });
+    if (!r.ok) return;
+    const text = r.text;
     this.save();
     this.send({ type: "milestone-done", n, text }, playerId);
     this.broadcast();
@@ -1636,12 +1615,46 @@ export class LobbyHost {
   }
 }
 
+// Picking a Milestone reward: the GM's computer does it, and a phone that can't reach it does the same to its own copy.
+export function applyMilestoneChoice(c, { n, pick, locks, bans }) {
+  const entry = c?.pendingMilestones?.find((m) => m.n === n);
+  if (!entry) return { ok: false, error: "That reward is already chosen." };
+  if (pick !== "xp" && !entry.options.includes(pick)) return { ok: false, error: "That isn't one of the offers." };
+  // Well Rounded Master: at every 5th Milestone the XP can't be taken on its own; it comes with the Ability.
+  const bonusXp = wellRoundedXp(c, n, entry.options, Array.isArray(bans) ? bans : []);
+  if (pick === "xp" && bonusXp) return { ok: false, error: "This XP comes with the Ability you choose." };
+  applyMilestoneMarks(c, entry.options, pick, { locks, bans });
+  let text;
+  const worth = entry.xp ?? n; // Superior Reverence: its own n, worth the party's Milestone
+  const xp = milestoneXp(worth);
+  if (pick === "xp") {
+    c.xp = (c.xp || 0) + xp;
+    text = `+${xp} XP`;
+  } else {
+    const info = abilityInfo(pick);
+    (c.abilities ||= []).push(info.kind ? { id: info.id, name: info.name, milestone: worth } : { name: pick, milestone: worth });
+    text = info.name;
+    if (bonusXp) { c.xp = (c.xp || 0) + xp; text += ` and +${xp} XP`; }
+    // Energy: the new point of Exertion is there to use straight away.
+    if (c.exertion && exertionMax(c) > c.exertion.max) {
+      c.exertion.current = (c.exertion.current || 0) + exertionMax(c) - c.exertion.max;
+      c.exertion.max = exertionMax(c);
+    }
+  }
+  c.pendingMilestones = c.pendingMilestones.filter((m) => m !== entry);
+  if (!c.pendingMilestones.length) delete c.pendingMilestones;
+  return { ok: true, text };
+}
+
+// What a player sees when something has to wait for the GM's computer (Jason, 2026-12-15).
+const WAITS = (what) => `${what} goes through as soon as the GM's computer is back.`;
+
 export class LobbyGuest {
   // playerId: this tab's identity (see identity.js claimPlayerId).
-  constructor({ code, name, playerId, gmLive, onHeld, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm }) {
+  constructor({ code, name, playerId, gmLive, onHeld, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm, onQueued }) {
     this.code = code.toUpperCase();
     this.name = name;
-    this.handlers = { onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm };
+    this.handlers = { onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm, onQueued };
     this.clock = null;        // play clock view from the GM, and when it arrived
     this.clockAt = 0;
     this.playerId = playerId;
@@ -1674,6 +1687,22 @@ export class LobbyGuest {
     this.inflight.set(m.heldId, setTimeout(() => { if (giveUp()) this.holdLocal(m, apply, fail); }, HELD_WAIT_MS));
     return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: m })
       .catch((error) => { if (!giveUp()) return; if (error.offline || error.status === 409) this.holdLocal(m, apply, fail); else fail?.(error.message); });
+  }
+  // Send something that can wait for the GM's computer (Jason, 2026-12-15: "Can those things be smoothed over
+  // somehow?"). apply(c) (optional) makes the change on this phone's copy at once, the same way the GM's computer
+  // will; waiting: what to tell the player when it has to wait. Resolves once sent or kept; rejects (or calls
+  // fail) only when it really can't happen.
+  sendLater(message, { apply = null, waiting = "", fail = null } = {}) {
+    return new Promise((resolve, reject) => {
+      let failed = false;
+      const bad = (text) => { failed = true; if (fail) { fail(text); resolve(null); } else reject(new Error(text)); };
+      const result = this.sendHeld(message, (c) => {
+        const r = apply ? apply(c) : { ok: true };
+        if (!r?.ok) return r;
+        return { ...r, after: () => { r.after?.(); if (waiting) this.handlers.onQueued?.(WAITS(waiting)); resolve({ held: true }); } };
+      }, bad);
+      Promise.resolve(result).then((v) => { if (!failed) resolve(v || {}); }, () => {});
+    });
   }
   holdLocal(m, apply, fail) {
     const c = this.character;
@@ -1805,7 +1834,7 @@ export class LobbyGuest {
 
   // Save an edited backstory (Network Profile).
   setBackstory(text) {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "set-backstory", text } });
+    return this.sendLater({ type: "set-backstory", text }, { apply: (c) => { c.backstory = cleanBackstory(text); return { ok: true }; } });
   }
 
   // Create a character. If the GM's computer is offline (or doesn't answer within a few seconds: its
@@ -1847,26 +1876,26 @@ export class LobbyGuest {
   spendReverence(amount, reason, practice = false) {
     const c = this.character;
     if (c && (c.reverence || 0) >= amount) { c.reverence -= amount; if (practice) c.practiceRollSpent = true; }
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "spend-reverence", amount, reason, practice } })
-      .catch((error) => this.handlers.onError?.(error.message));
+    // Kept and sent again until the GM's computer has it (it used to be lost, and the Reverence came back).
+    return this.sendLater({ type: "spend-reverence", amount, reason, practice }, { fail: (text) => this.handlers.onError?.(text) });
   }
 
   // Superior Reverence: spend 3 Reverence for a Milestone.
   superiorReverence() {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "superior-reverence" } })
-      .catch((error) => this.handlers.onError?.(error.message));
+    return this.sendLater({ type: "superior-reverence" }, { waiting: "Superior Reverence", fail: (text) => this.handlers.onError?.(text) });
   }
 
   // One Free Reroll: ask the GM's computer for new offers (locks: slots to keep).
   rerollMilestone(n, locks = []) {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "milestone-reroll", n, locks } })
-      .catch((error) => this.handlers.onError?.(error.message));
+    return this.sendLater({ type: "milestone-reroll", n, locks }, { waiting: "Your Free Reroll" });
   }
 
   // Pick a milestone reward: "xp" or one of the offered abilities.
   chooseMilestone(n, pick, { locks = [], bans = [] } = {}) {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "milestone-choice", n, pick, locks, bans } })
-      .catch((error) => this.handlers.onError?.(error.message));
+    return this.sendLater({ type: "milestone-choice", n, pick, locks, bans }, {
+      apply: (c) => { const r = applyMilestoneChoice(c, { n, pick, locks, bans }); return r.ok ? { ok: true, after: () => this.handlers.onMilestoneDone?.({ type: "milestone-done", n, text: r.text }) } : r; },
+      fail: (text) => this.handlers.onError?.(text),
+    });
   }
 
   // Put on (uid) or take off (null) a wearable. Between fights only.
@@ -1895,14 +1924,21 @@ export class LobbyGuest {
   }
 
   // Black Market: order one item (the GM's computer takes the Yomi).
-  bmBuy(itemId) {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "bm-buy", itemId } })
-      .catch((error) => this.handlers.onShopError?.(error.message));
-  }
+  bmBuy(itemId) { return this.bmTell({ type: "bm-buy", itemId }); }
 
   // Black Market: opening and closing (listings only change while it's closed), Insight, Burned.
   bmTell(message) {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message }).catch((error) => this.handlers.onShopError?.(error.message));
+    const fail = (text) => this.handlers.onShopError?.(text);
+    if (message.type === "shapeshift") {
+      return this.sendLater(message, { fail, apply: (c) => (c.race !== SHAPESHIFT_RACE ? { ok: false, error: "Only a Draco Prime can shapeshift." }
+        : shapeshift(c, message.sprite) ? { ok: true, after: () => this.handlers.onShopUpdate?.({ type: "shop-update", character: c }) } : { ok: false, error: "That look isn't available." }) });
+    }
+    if (message.type === "courier" && message.op === "exchange") {
+      return this.sendLater(message, { fail, apply: (c) => { const r = exchange(c, String(message.dir || ""), 1); return r.ok ? { ok: true, after: () => { this.handlers.onShopUpdate?.({ type: "shop-update", character: c }); this.handlers.onItemUsed?.({ type: "item-used", name: "Exchange Rate", text: r.text, counterfeit: false }); } } : r; } });
+    }
+    // The rest needs the GM's computer (listings, dealers, counterfeits, other players): it waits for it.
+    const what = { "bm-buy": "Your Black Market order", "bm-open": "The Black Market", "bm-close": "Closing the Black Market", "bm-insight": "Your Insight check", "bm-burn": "Burning that dealer", "use-item": "Using that item", mandela: "The Mandela Catalog", courier: "Fencing that item" }[message.type] || "That";
+    return this.sendLater(message, { fail, waiting: what });
   }
   bmOpen() { return this.bmTell({ type: "bm-open" }); }
   bmClose() { return this.bmTell({ type: "bm-close" }); }
@@ -1913,8 +1949,15 @@ export class LobbyGuest {
 
   // Cart Mart Prime: action "join" | "cancel" | "survey" (with answers).
   prime(action, answers) {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "prime", action, answers } })
-      .catch((error) => this.handlers.onShopError?.(error.message));
+    return this.sendLater({ type: "prime", action, answers }, {
+      apply: (c) => {
+        const now = this.clockMs;
+        if (now == null) return { ok: false, error: "Cart Mart needs the GM's clock first. Try again once the GM is connected." };
+        const r = primeAction(c, { type: "prime", action, answers }, now);
+        return r.ok ? { ok: true, after: () => this.handlers.onPrimeDone?.({ type: "prime-done", action, character: c, clock: this.clock }) } : r;
+      },
+      fail: (text) => this.handlers.onShopError?.(text),
+    });
   }
 
   // Ask the GM to use a character from a saved file (the GM accepts or declines).
@@ -1927,47 +1970,47 @@ export class LobbyGuest {
   // The inbox: a message to the GM, a self-check on a Skill, a request.
   // After a permanent death: make a new character.
   startOver() {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "new-after-death" } }).catch(() => {});
+    return this.sendLater({ type: "new-after-death" }, { waiting: "Starting over", fail: (text) => this.handlers.onError?.(text) });
   }
 
   // Ghost Eyes (2026-12-06): tell the GM's inbox which hallucination just played here.
   hallucinated(name, truth = false) {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "hallucination", name: String(name).slice(0, 120), truth: Boolean(truth) } }).catch(() => {});
+    return this.sendLater({ type: "hallucination", name: String(name).slice(0, 120), truth: Boolean(truth) }, { fail: () => {} });
   }
 
   // Signal Hunter (2026-12-07): Read Receipts / Leaked Script; the GM's computer checks the session's use.
-  readReceipts() { return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "sh-read-receipts" } }); }
+  readReceipts() { return this.sendLater({ type: "sh-read-receipts" }, { waiting: "Read Receipts" }); }
   // Inverted Outcome (Chaos Engineer) on another player's critical check.
-  invertCheck(checkId) { return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "dt-invert", checkId } }).catch(() => {}); }
-  leakScript() { return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "sh-leak" } }); }
+  invertCheck(checkId) { return this.sendLater({ type: "dt-invert", checkId }, { waiting: "Inverted Outcome", fail: (text) => this.handlers.onError?.(text) }); }
+  leakScript() { return this.sendLater({ type: "sh-leak" }, { waiting: "Leaked Script" }); }
 
   // A Lore Video started here: the GM's computer remembers it for this player (it's also kept on this device).
   loreSeen(n) {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "lore-seen", n } }).catch(() => {});
+    return this.sendLater({ type: "lore-seen", n }, { fail: () => {} });
   }
 
   messageGm(text) {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "gm-message", text: String(text).slice(0, 400) } });
+    return this.sendLater({ type: "gm-message", text: String(text).slice(0, 400) }, { waiting: "Your message" });
   }
 
   selfCheck(skill, text = "") {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "self-check", skill, text } })
-      .catch((error) => this.handlers.onError?.(error.message));
+    return this.sendLater({ type: "self-check", skill, text }, { waiting: `Your ${skill} check`, fail: (t) => this.handlers.onError?.(t) });
   }
 
   // The Network: { op: "claim" | "dismiss" | "abandon" | "done" | "request" | "price", ... }
   net(op, fields = {}) {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { ...fields, type: "net", op } });
+    const what = { claim: "Claiming that task", dismiss: "Dismissing that task", abandon: "Abandoning that task", done: "Handing in that task", request: "Your request", price: "Your price" }[op] || "That";
+    return this.sendLater({ ...fields, type: "net", op }, { waiting: what });
   }
 
   request(action, fields = {}) {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { ...fields, type: "request", action } });
+    return this.sendLater({ ...fields, type: "request", action }, { waiting: action === "rest" ? "Your request to rest" : "Your request" });
   }
 
   // total: a result the player worked out by hand (physical dice).
   sendCheckResult(id, results, throws = null, total = null, extra = {}) {
-    return post(`/api/room/${this.code}/to-gm`, { player: this.playerId, message: { type: "check-result", id, results, throws, ...(total != null ? { total } : {}), ...(extra?.coin ? { coin: extra.coin } : {}), ...(extra?.tricks?.length ? { tricks: extra.tricks } : {}), ...(extra?.invert ? { invert: true } : {}) } })
-      .catch((error) => this.handlers.onError?.(error.message));
+    // Kept and sent again until the GM's computer has it (it used to be lost: the GM saw "rolling…" for good).
+    return this.sendLater( { type: "check-result", id, results, throws, ...(total != null ? { total } : {}), ...(extra?.coin ? { coin: extra.coin } : {}), ...(extra?.tricks?.length ? { tricks: extra.tricks } : {}), ...(extra?.invert ? { invert: true } : {}) }, { fail: (text) => this.handlers.onError?.(text) });
   }
 }
 

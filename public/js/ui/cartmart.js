@@ -121,10 +121,11 @@ export function cartMartPrimeDone(action) {
 }
 
 export function cartMartError(text) {
-  if (!app) return;
+  if (!app) return false;
   app.placing = false;
   app.error = text;
   render();
+  return true; // shown (Cart Mart is open)
 }
 
 export function cartMartRefresh() { if (app && app.view !== "splash") render(); }

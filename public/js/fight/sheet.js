@@ -312,7 +312,7 @@ export function renderSheet() {
       hours: REST_RULES.hours,
       describe: (h) => `Everyone in the party: ${restText(h)}.`,
       onPick: (hours) => lobbyClient.request("rest", { hours })
-        .then(() => showNotice("Rest requested", `Your request to rest ${hours} hour${hours === 1 ? "" : "s"} is in the GM's inbox.`, "#7dd3fc"))
+        .then((r) => r?.held || showNotice("Rest requested", `Your request to rest ${hours} hour${hours === 1 ? "" : "s"} is in the GM's inbox.`, "#7dd3fc"))
         .catch(() => showNotice("Not sent", "The GM's computer isn't reachable right now. Try again in a moment.", "#ff3fa4")),
     });
   });

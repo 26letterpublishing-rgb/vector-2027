@@ -2836,7 +2836,10 @@ async function startGuest(name) {
     // next lobby update) or declined.
     // Cart Mart: the GM's computer booked the order / said no / a drone landed.
     onOrderPlaced: (msg) => { cartMartOrderPlaced(msg.orders || msg.order); refreshEquipment(); },
-    onShopError: (text) => { cartMartError(text); blackMarketError(text); },
+    // From the sheet (no shop open), a toast instead of nothing (Jason, 2026-12-15).
+    onShopError: (text) => { const a = cartMartError(text), b = blackMarketError(text); if (!a && !b) showNotice("Not this time", text, "#ff3fa4"); },
+    // Something that has to wait for the GM's computer (Jason, 2026-12-15: "Can those things be smoothed over somehow?").
+    onQueued: (text) => showNotice("Waiting for the GM", text, "#ffcf42"),
     onPrimeDone: (msg) => { cartMartPrimeDone(msg.action); refreshEquipment(); },
     onShopUpdate: () => { refreshEquipment(); blackMarketRefresh(); },
     // Using items (Jason, 2026-12-06): the GM's computer applied it; a counterfeit shows its card.
