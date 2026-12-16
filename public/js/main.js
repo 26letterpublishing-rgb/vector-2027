@@ -85,7 +85,8 @@ import { syncAnimTab } from "./fight/animtab.js";
 import { openUseItemPrompt, fightUseCard, fightUseToRoster } from "./fight/useitem.js";
 import { DEMO_HEXES, DEMO_HEX_R } from "./fight/vitals.js";
 import { maybeStartTutorial } from "./fight/tutorial.js";
-import { startHallucinations } from "./ui/hallucinations.js"; // Ghost Eyes (2026-12-06)
+import { startHallucinations, patheticNow } from "./ui/hallucinations.js"; // Ghost Eyes (2026-12-06)
+import { playPathetic } from "./ui/pathetic.js"; // Ghost Eyes #25 on the damage dice (2026-12-15)
 import { setUpDrones, droneActionTap, droneHexTap, droneHint, droneHighlights, droneAimText, isDroneHexPick, DRONE_ACTION_NAMES } from "./fight/drones.js"; // Drone Shepherd (fight/drones.js)
 import { isDroneAction, cleanDroneChoice } from "./engine/drones.js"; // Drone Shepherd (fight/drones.js)
 import { syncDeathSaves, deathEvent } from "./fight/deathsave.js"; // Death saves (engine/deathsave.js)
@@ -728,9 +729,11 @@ export function maybeStartRoll() {
   const speed = npcRoll ? npcRollSpeed() : 1;
   app.quietDice = npcRoll && audioPrefs().npcDiceMute === true;
   showSpeedSwitch(npcRoll);
+  // Ghost Eyes #25 Pathetic! plays while the damage dice are still on the table.
+  const pathetic = spec.damage && patheticNow(spec.roller, p.targetId, { peek: true });
   const throwDice = () => roller.rollPool({
     speed,
-    keepDice: reveal,
+    keepDice: reveal || pathetic,
     sides: spec.sides,
     fusion: Boolean(fuseGroups?.some(Boolean)),
     fuseGroups,
@@ -748,6 +751,8 @@ export function maybeStartRoll() {
       $("diceRollTitle").textContent = reveal ? spec.purpose : `${spec.purpose} ${total ?? ""}`;
     },
     onSettled: async (results) => {
+      // Ghost Eyes #25 Pathetic!: a fake-out on the dice screen; at its Confirm the roll goes on as normal.
+      if (spec.damage && patheticNow(spec.roller, p.targetId)) await playPathetic({ total: combat.rollPreview(results), title: $("diceRollTitle"), actions: $("diceRollActions"), purpose: spec.purpose });
       const readout = reveal ? combat.rollReadout(results) : null;
       if (readout) await playRollReveal({ host: $("diceRollShell"), ...readout, speed, silent: app.quietDice });
       // Lucky (Family Heirloom): a free To-Hit reroll once per fight.

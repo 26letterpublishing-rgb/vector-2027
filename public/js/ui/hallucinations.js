@@ -236,14 +236,19 @@ function overrideDamage(text, after = () => {}) {
   };
   requestAnimationFrame(step);
 }
+// #25 Pathetic! (Jason, 2026-12-15): armed, it plays on this player's next damage roll on an enemy, on the dice screen
+// (ui/pathetic.js; main.js calls this when the damage dice settle). true: play it now (it's used up).
+export function patheticNow(attackerId, targetId, { peek = false } = {}) {
+  const mine = myUnitId();
+  if (!armed.pathetic || !mine || attackerId !== mine || !targetId || targetId === mine) return false;
+  if (!peek) armed.pathetic = false;
+  return true;
+}
 function onCombatEvent(e) {
   if (e.type !== "damage") return;
   const mine = mySeat();
   if (!mine) return;
-  if (armed.pathetic && e.attackerId === mine && e.targetId !== mine) {
-    armed.pathetic = false;
-    overrideDamage("1", () => popAt(tokenEl(e.targetId), "Pathetic!", "huge"));
-  } else if (armed.huge && e.targetId === mine && e.attackerId !== mine) {
+  if (armed.huge && e.targetId === mine && e.attackerId !== mine) {
     const n = armed.huge.text; armed.huge = null;
     overrideDamage(n, () => { thud(); flash(true); });
   }
@@ -518,7 +523,7 @@ const H = [
   { n: 22, name: "After a roll: Critical Fail ×5, overlapping", fight: "any", run() { armed.crits = true; armed.sawRoll = false; } },
   { n: 23, name: "Skill check dice all land on 1 (real result used)", fight: "any", run() { roller.showOnes = true; } },
   { n: 24, name: "Blue screen when your turn arrives (timer keeps going)", fight: "in", ok: () => Boolean(combat.unit(mySeat())), run() { armed.bsod = true; } },
-  { n: 25, name: "1 damage and \"Pathetic!\" (real damage applied)", fight: "in", ok: () => Boolean(combat.unit(mySeat())), run() { armed.pathetic = true; } },
+  { n: 25, name: "Damage counts down to 1, \"Pathetic!\" (a fake-out: real damage applied)", fight: "in", ok: () => Boolean(combat.unit(mySeat())), run() { armed.pathetic = true; } },
   { n: 26, name: "A 7-digit hit on an enemy's turn", fight: "in", ok: () => Boolean(combat.unit(mySeat())), run() {
     const text = (1000000 + Math.floor(Math.random() * 8999999)).toLocaleString("en-US");
     armed.huge = { text };

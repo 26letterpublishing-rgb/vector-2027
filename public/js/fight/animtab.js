@@ -185,7 +185,7 @@ const GHOST_STAGE = {
   "crit-fail-storm": { after: async (c) => { await wait(400); exploreSelfCheck(c, firstSkill(c)); }, hint: (c) => `Rolling ${firstSkill(c)}: Critical Fail comes when the dice close.` },
   "dice-all-ones": { after: async (c) => { await wait(400); exploreSelfCheck(c, firstSkill(c)); }, hint: (c) => `Rolling ${firstSkill(c)}: the dice land on 1 (the real result is used).` },
   "blue-screen": { hint: (c) => `Wait for ${c.name}'s turn.` },
-  "pathetic": { hint: (c) => `Attack ${enemyName(c)}: the hit shows 1 (real damage applied).` },
+  "pathetic": { hint: (c) => `Attack ${enemyName(c)}: when your damage dice land, it counts down to 1 (a fake-out: the real damage still lands).` },
   "seven-digit-hit": { hint: (c) => `When ${enemyName(c)} hits ${c.name} (or in 45 s), a 7-digit hit shows.` },
   "whispers": { hint: () => "Tap anywhere to stop the whispers." },
   "reversed-text": { hint: () => "Tap anywhere: the text reverses for 10 s." },

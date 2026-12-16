@@ -7076,3 +7076,22 @@ Jason: "Only real play time counts"
   `passTime`), sent to players as `skipped`. The hallucination clock runs on play time minus that
   (`realViewMs`, LobbyGuest `realPlayMs`). Play time, the in-game date and Cart Mart drones are unchanged.
 - Skips made before today were already counted and stay counted.
+
+## 2026-12-15: Pathetic! (hallucination #25) plays on the damage dice
+
+Jason: "The hallucination should wait until damage is determined, then reduce it to 1. Then while the damage dice
+rolled is still on screen, and "1" damage shows, the word "pathetic!" should show up, animated in some way, in
+colorful balloon letters"; then "The damage value should move to the center of the screen and the damage number
+should look bigger. The damage should quickly reduce, counting down with a decending tick sound. The word pathetic
+currently goes off screen. Make the font easier to read."; "Remove the "strings" below the letters";
+"its just a fake out. Normal damage is still applied."; "Approved. After confirmation the normal damage animation
+plays with actual damage" (public/pathetic-preview.html).
+
+- Armed, it waits for the player's next damage roll on an enemy (their own roll, 3D dice). When the dice settle,
+  they stay on the table; the total flies to the middle of the screen, big, and counts down to 1 (every number for
+  small totals, about 24 steps for big ones) with a falling tick; "Pathetic!" inflates above it in balloon letters
+  (a different colour each, bobbing, fitted to the screen width).
+- "Rolled damage 1 · Confirm": the letters float away, the title shows the real total again, and the roll goes on
+  as normal (a reroll row if they have one), then the normal damage show with the actual damage.
+- Replaces the old version (the damage show's number said 1, then "Pathetic!" over the target).
+- Code: ui/pathetic.js; ui/hallucinations.js `patheticNow`; main.js (the dice screen's onSettled).
