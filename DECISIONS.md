@@ -7044,3 +7044,25 @@ the next practice session after the player hits the scarecrow."
   to 3, `clock.held`) and plays once practice is over and nothing else is in the way.
 - Picked anywhere else, the scarecrow is saved (`clock.scarecrow`) and plays in the next practice, just after the
   player's first hit on the Training Dummy. The GM's Inbox line comes when it plays.
+
+## 2026-12-15: Every hallucination equally likely; once picked, it always plays
+
+Jason: "its important that all hallucinations have an equal chance to be selected, and after they've been picked,
+they will always activate at some point. It might be wise to extend the queue of effects to more than just 3"
+Asked what to do, Jason chose: queue "No limit"; a saved fight one plays "Random, any time" in the next fight;
+one that needs something real to show will "Wait until it can"; the two away ones "Join the pool".
+
+- Replaces "up to 3 wait" and the practice holding above. Each one that comes due is picked at once from all of
+  them, every one equally likely, wherever the player is, and joins a queue with no limit (the same one can be
+  picked twice). Nothing in the queue is dropped.
+- Out of a fight (page showing, nothing in the way): they play one at a time, 1.5 s apart, oldest first.
+- In a fight: one picked during this fight plays at once. Saved ones (fight-only ones picked outside a fight) play at
+  a random moment, about one a minute each; any still waiting when the fight ends carry over to the next fight.
+  Out-of-fight ones picked during a fight wait for it to end.
+- The away ones (#48 different app, #49 cracked screen) are picked like the rest and play once the player is away
+  (no touch for 3 minutes, out of a fight). A due one no longer turns into an away one.
+- The scarecrow (#54): picked in practice it plays at once; otherwise on the next practice hit on the Training Dummy.
+- Ones that need something real to show (a dealer's honesty, an enemy's Threshold, a task where someone dies...)
+  wait in the queue until it's there.
+- Code: engine/hallucinations.js `tickGhostQueue`, `pickAny`; ui/hallucinations.js `drain`. Older saved clocks
+  keep what was waiting.

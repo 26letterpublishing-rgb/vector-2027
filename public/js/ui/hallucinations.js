@@ -29,7 +29,7 @@ import { CONFIG } from "../engine/config.js";
 import { NETWORK_STATS, ELIMINATION } from "../engine/network.js";
 import { hexCenter } from "../engine/hexgrid.js";
 import { bmDealer } from "../engine/blackmarket.js";
-import { hasGhostEyes, isPresent, newGhostClock, tickGhostClock, PresentTimers, pickHallucination, ghostIntel, GHOST_RULES } from "../engine/hallucinations.js";
+import { hasGhostEyes, isPresent, newGhostClock, tickGhostQueue, pickAny, PresentTimers, ghostIntel } from "../engine/hallucinations.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -529,12 +529,13 @@ const H = [
   { n: 47, name: "The flaming skull bites you (nothing real happens)", fight: "in", ok: () => Boolean(myUnitId() && tokenEl(myUnitId())), run() {
     skullAttack(tokenEl(myUnitId()), { noFlash: noFlashOn(), unitId: myUnitId() }).catch((e) => console.warn("hallucination 47", e));
   } },
-  // #48 never comes up at random: it is the one that plays while the player is away (tickClock, AFK_MS).
-  { n: 48, name: "Away from the screen: it became a different app", fight: "out", ok: () => false, run() {
+  // #48: picked at random like the rest (Jason, 2026-12-15: "Join the pool"); it waits until the player is away
+  // (no touch for 3 minutes, out of a fight: AFK_MS) to play.
+  { n: 48, name: "Away from the screen: it became a different app", fight: "out", away: true, run() {
     showFakeApp().catch((e) => console.warn("hallucination 48", e));
   } },
   // #49 (Jason, 2026-12-07; approved on public/crack-preview.html): the other one that plays while the player is away.
-  { n: 49, name: "Away from the screen: cracks across it", fight: "out", ok: () => false, run() {
+  { n: 49, name: "Away from the screen: cracks across it", fight: "out", away: true, run() {
     showCrackedScreen().catch((e) => console.warn("hallucination 49", e));
   } },
   // #50 (Jason, 2026-12-07; approved on public/call-preview.html): an unknown caller, at random, in or out of a fight*.
@@ -556,16 +557,9 @@ const H = [
   // their ID shows the skull, DECEASED, Aliases DEAD and Age "RIP <in-game date>"; changing tabs puts it back. *If they're
   // on the Network tab when it starts, it waits for them to leave and come back. *In or out of a fight.
   { n: 53, name: "Your Network ID says you're dead", fight: "any", run() { armDeceased(); } },
-  // #54 (Jason, 2026-12-15): the scarecrow, one of the random ones like the rest. In practice it plays at once; picked
-  // anywhere else, it waits for the next practice and plays when the player hits the Training Dummy ("later": the
-  // GM's Inbox line comes when it plays).
-  { n: 54, name: "The Training Dummy grows and kills you", fight: "any", run() {
-    if (inPractice()) return playScarecrow();
-    if (!clock) return false;
-    clock.scarecrow = true;
-    saveClock();
-    return "later";
-  } },
+  // #54 (Jason, 2026-12-15): the scarecrow, one of the random ones like the rest. Picked in practice it plays at once;
+  // picked anywhere else, it waits for the next practice and plays when the player hits the Training Dummy.
+  { n: 54, name: "The Training Dummy grows and kills you", fight: "any", practice: true, run() { return inPractice() ? playScarecrow() : false; } },
   { n: 28, name: "A whisper through the fight music", fight: "in", run() { untilTapSound(() => whisper(6, "music"), 8000); } },
   { n: 29, name: "A dealer's real honesty", fight: "out", truth: true, ok: () => Object.keys(intel()?.dealers || {}).length > 0, run() {
     const [name, honesty] = pick(Object.entries(intel().dealers));
@@ -816,7 +810,6 @@ function play(h, { forced = false } = {}) {
   let result;
   try { result = h.run(); } catch (e) { console.warn("hallucination", h.n, e); return false; }
   if (result === false) return false;
-  if (result === "later") return true; // it plays later; the Inbox line comes then
   // The GM's quiet Inbox line (a real room only).
   if (ROOM && lobbyClient && !forced) lobbyClient.hallucinated(h.gmName, Boolean(h.truth));
   return true;
@@ -837,23 +830,21 @@ export async function playHallucination(id, { character = null, chapter = "" } =
   return ok ? { ok: true } : { ok: false, reason: h.fight === "in" && !inFight() ? "needs a running fight" : "nothing real to show here" };
 }
 const canPlay = (h) => { try { return !h.ok || Boolean(h.ok()); } catch { return false; } };
-function playRandom(skip = new Set()) {
-  for (let tries = 0; tries < 6; tries++) {
-    const h = pickHallucination(H.filter((x) => !skip.has(x)), { inFight: inFight(), can: canPlay });
-    if (!h) return false;
-    skip.add(h);
-    if (play(h)) return true;
-  }
-  return false;
-}
-// Several that stacked up while the player was away: each a different one, a moment apart*.
-function playStack(n) {
-  const skip = new Set();
-  for (let i = 0; i < n; i++) setTimeout(() => playRandom(skip), i * 1500);
-}
 
 // ------------------------------------------------------------ the clock ---
-let clock = null, clockKey = "";
+// Jason, 2026-12-15: "its important that all hallucinations have an equal chance to be selected, and after they've
+// been picked, they will always activate at some point." Each one that comes due is picked at once from all of them
+// (pickAny) and waits in the queue (clock.queue, no limit) until it can play:
+// - out of a fight, page showing, nothing in the way: one at a time, a moment apart*, oldest first;
+// - in a fight: one picked during this fight plays at once; ones saved from before play at a random moment
+//   (about one a minute each), and any still waiting when it ends carry over to the next fight;
+// - the away ones (#48/#49): once the player is away (no touch for 3 minutes, out of a fight);
+// - the scarecrow (#54): picked in practice it plays at once; saved, it plays on the next hit on the Training Dummy;
+// - one that needs something real to show (ok()) waits until it's there, however long.
+let clock = null, clockKey = "", lastPlayAt = 0;
+const GAP_MS = 1500;          // *a moment apart
+const FIGHT_EACH_MS = 60000;  // a saved one in a fight: about once a minute each
+const byId = (id) => H.find((h) => h.id === id);
 function loadClock(key) { try { return { ...newGhostClock(), ...JSON.parse(localStorage.getItem(key) || "null") }; } catch { return newGhostClock(); } }
 let savedAt = 0;
 function tickClock() {
@@ -863,47 +854,50 @@ function tickClock() {
   const key = `vector.ghostClock.${lobbyClient.code}.${c.id}`;
   if (key !== clockKey) { clockKey = key; clock = loadClock(key); }
   const before = JSON.stringify(clock);
-  // Back from being away: give them a moment before it starts.
-  // Away (no touch for 3 minutes, out of a fight): the one that comes due is an away one (#48/#49) instead.
+  const fresh = tickGhostQueue(clock, { playMs: lobbyClient.clockMs, nul: attributeRating(c, "NUL"), pick: () => pickAny(H)?.id });
+  // The scarecrow, picked while practising: at once.
+  if (fresh.includes("scarecrow") && inPractice() && playScarecrow()) { take("scarecrow"); logScarecrow(); }
+  drain(fresh);
+  // A saved scarecrow: it plays when the player hits the Training Dummy in practice.
+  if (clock.queue.includes("scarecrow") && inPractice()) { try { practiceFrame().contentWindow.vectorOnDummyHit = scarecrowOnHit; } catch { /* not loaded yet */ } }
+  if ((fresh.length || Date.now() - savedAt > 5000) && JSON.stringify(clock) !== before) saveClock();
+}
+function take(id) { const i = clock.queue.indexOf(id); if (i >= 0) clock.queue.splice(i, 1); }
+// Can this one play here and now (apart from the moment and pacing)?
+function fits(h, away) {
+  if (!h || h.practice) return false;
+  if (h.away) return away;
+  if (away) return false;
+  if (h.fight === "in" && !inFight()) return false;
+  if (h.fight === "out" && inFight()) return false;
+  return canPlay(h);
+}
+function drain(fresh) {
+  if (!clock.queue.length || Date.now() - lastPlayAt < GAP_MS) return;
+  if (!present() || Date.now() - backAt <= 400 || busy()) return; // back from being away: a moment first
   const away = Date.now() - lastInput >= AFK_MS && !inFight();
-  const here = present() && Date.now() - backAt > 400 && !busy() && !away;
-  const fire = tickGhostClock(clock, { playMs: lobbyClient.clockMs, nul: attributeRating(c, "NUL"), present: here });
-  if (fire) { playStack(fire); }
-  else if (clock.pending > 0 && inPractice() && present()) {
-    // Practising (Jason, 2026-12-15: "a random hallucination is picked even if the player is testing in practice mode.
-    // The hallucination would simply "wait" for the exit if its not the scarecrow"): each one that comes due is picked
-    // now. The scarecrow plays; any other is kept (clock.held, up to 3) and plays once practice is over.
-    clock.pending -= 1;
-    const h = pickHallucination(H, { inFight: false, can: canPlay });
-    if (h?.n === 54) { if (playScarecrow()) logScarecrow(); }
-    else if (h) clock.held = [...(clock.held || []), h.id].slice(-GHOST_RULES.maxStack);
-  } else if (here && clock.held?.length) {
-    const ids = clock.held; delete clock.held;
-    playHeld(ids);
-  } else if (clock.pending > 0 && Date.now() - lastInput >= AFK_MS && !inFight() && !busy()) {
-    clock.pending -= 1; // it uses up the one that came due; any others still wait for the player
-    play(H.find((h) => h.n === (Math.random() < 0.5 ? 48 : 49))); // *either away one, at random
+  const ready = clock.queue.filter((id) => fits(byId(id), away));
+  if (!ready.length) return;
+  let id = ready[0];
+  if (inFight() && !away) {
+    const now = ready.find((x) => fresh.includes(x)); // picked during this fight: at once
+    if (now) id = now;
+    else if (Math.random() >= Math.min(1, (ready.length * 250) / FIGHT_EACH_MS)) return; // saved: a random moment
+    else id = ready[Math.floor(Math.random() * ready.length)];
   }
-  // A scarecrow picked away from practice: it plays when the player hits the Training Dummy there.
-  if (clock.scarecrow && inPractice()) { try { practiceFrame().contentWindow.vectorOnDummyHit = scarecrowOnHit; } catch { /* not loaded yet */ } }
-  if ((fire || Date.now() - savedAt > 5000) && JSON.stringify(clock) !== before) saveClock();
+  lastPlayAt = Date.now();
+  take(id);
+  if (!play(byId(id))) clock.queue.push(id); // it couldn't show after all: back in line
+  saveClock();
 }
 function saveClock() { if (!clock || !clockKey) return; savedAt = Date.now(); try { localStorage.setItem(clockKey, JSON.stringify(clock)); } catch { /* storage blocked */ } }
-// Ones picked during practice, after it: each in turn, a moment apart*. One that can't play now: another instead.
-function playHeld(ids) {
-  const skip = new Set();
-  ids.forEach((id, i) => setTimeout(() => {
-    const h = H.find((x) => x.id === id);
-    if (h && canPlay(h) && play(h)) skip.add(h); else playRandom(skip);
-  }, i * 1500));
-}
 function scarecrowOnHit() {
-  if (!clock?.scarecrow) return;
-  setTimeout(() => { if (clock?.scarecrow && playScarecrow()) { delete clock.scarecrow; saveClock(); logScarecrow(); } }, 700); // after the hit lands
+  if (!clock?.queue.includes("scarecrow")) return;
+  setTimeout(() => { if (clock?.queue.includes("scarecrow") && playScarecrow()) { take("scarecrow"); saveClock(); logScarecrow(); } }, 700); // after the hit lands
 }
 let backAt = 0, wasHere = true;
 // The first-run tutorial, a new character's cards or an open popup: a hallucination waits for them. So does practice
-// (Jason, 2026-12-15): it covers the home screen, so ones that come due wait and play once the player is back (up to 3).
+// (Jason, 2026-12-15): it covers the home screen, so ones that come due wait and play once the player is back.
 const busy = () => Boolean(document.querySelector(".practice-layer") || app.tut || app.cardOpen || app.cardQueue?.length || installing || fakeAppShowing() || crackShowing() || callShowing() || alertShowing() || jumpscareShowing() || document.querySelector(".modal-layer"));
 // Practice (duel.html?practice in a frame over this screen): its own hallucination, the Training Dummy grows and kills
 // the player (ui/scarecrowattack.js; the frame runs it, window.vectorScarecrow).
@@ -913,7 +907,7 @@ function playScarecrow() {
   try { return Boolean(practiceFrame()?.contentWindow?.vectorScarecrow?.({ noFlash: noFlashOn() })); } catch { return false; }
 }
 function logScarecrow() { if (ROOM && lobbyClient) lobbyClient.hallucinated(H.find((h) => h.n === 54).gmName, false); }
-// #48 (Jason, 2026-12-06): after 3 minutes with no touch, out of a fight, a hallucination that comes due is this one*.
+// #48/#49 (Jason, 2026-12-06): "away" = 3 minutes with no touch, out of a fight.
 const AFK_MS = 3 * 60000;
 
 // ------------------------------------------------------------ install moment ---

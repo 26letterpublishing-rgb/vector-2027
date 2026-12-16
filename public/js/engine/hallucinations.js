@@ -16,7 +16,6 @@ export const GHOST_RULES = {
   nullMax: 16,
   spread: 0.25,      // ±25%
   idleMs: 2 * 60000, // "present" = touched in the last 2 minutes
-  maxStack: 3,       // most that can pile up while the player is away*
 };
 
 export const hasGhostEyes = (c) => cyberCount(c, "ghost-eye") > 0;
@@ -36,23 +35,36 @@ export function isPresent({ hidden = false, lastInput = 0, now = Date.now(), idl
 }
 
 // ---- The hallucination clock ----
-// { left: ms of play clock still to wait | null, at: the play-clock reading last seen | null, pending: how many wait }
-export const newGhostClock = () => ({ left: null, at: null, pending: 0 });
+// { left: ms of play clock still to wait | null, at: the play-clock reading last seen | null, queue: ids picked, waiting }
+export const newGhostClock = () => ({ left: null, at: null, queue: [] });
 
-// Call it often. playMs: the play clock now (null before the GM sent it). Returns how many should play
-// right now (0: none); the next wait is already running.
-export function tickGhostClock(clock, { playMs, nul, present, rng = Math.random }) {
-  if (playMs == null) return 0;
-  if (clock.at == null || playMs < clock.at) clock.at = playMs; // first reading, or the clock went back
-  if (clock.left == null) clock.left = rollWaitMs(nul, rng);
-  if (clock.waiting) { clock.pending = Math.max(clock.pending || 0, 1); clock.left = rollWaitMs(nul, rng); delete clock.waiting; } // a clock saved before stacking
-  clock.left -= playMs - clock.at;
-  clock.at = playMs;
-  // Each wait that runs out adds one; the next wait starts at once (it keeps going while they wait).
-  while (clock.left <= 0) { clock.pending = Math.min(GHOST_RULES.maxStack, (clock.pending || 0) + 1); clock.left += rollWaitMs(nul, rng); }
-  if (present && clock.pending) { const n = clock.pending; clock.pending = 0; return n; }
-  return 0;
+// Jason, 2026-12-15: "its important that all hallucinations have an equal chance to be selected, and after they've
+// been picked, they will always activate at some point", with no limit on how many wait. Each one that comes due is
+// picked at once (pick(): an id, every hallucination equally likely) and joins clock.queue; it plays when it can.
+// Call it often. playMs: the play clock now (null before the GM sent it). Returns the ids added this time.
+export function tickGhostQueue(clock, { playMs, nul, pick, rng = Math.random }) {
+  if (!Array.isArray(clock.queue)) clock.queue = [];
+  // Clocks saved before the queue: how many were waiting (not picked yet), and a scarecrow saved for practice.
+  let due = (clock.pending || 0) + (clock.waiting ? 1 : 0);
+  if (clock.waiting) clock.left = null; // that one's wait was over: a new one starts
+  delete clock.pending; delete clock.waiting;
+  if (clock.held) { clock.queue.push(...clock.held); delete clock.held; }
+  if (clock.scarecrow) { clock.queue.push("scarecrow"); delete clock.scarecrow; }
+  if (playMs != null) {
+    if (clock.at == null || playMs < clock.at) clock.at = playMs; // first reading, or the clock went back
+    if (clock.left == null) clock.left = rollWaitMs(nul, rng);
+    clock.left -= playMs - clock.at;
+    clock.at = playMs;
+    // Each wait that runs out adds one; the next wait starts at once (it keeps going while they wait).
+    while (clock.left <= 0) { due += 1; clock.left += rollWaitMs(nul, rng); }
+  }
+  const added = [];
+  for (let i = 0; i < due; i++) { const id = pick(); if (id) added.push(id); }
+  clock.queue.push(...added);
+  return added;
 }
+// Every one equally likely, wherever the player is (they wait in the queue until they can play).
+export const pickAny = (list, rng = Math.random) => (list.length ? list[Math.floor(rng() * list.length)] : null);
 
 // ---- Timers that count down only while the player is present ----
 export class PresentTimers {

@@ -1,7 +1,7 @@
 // Ghost Eyes hallucinations: the timing rules (engine/hallucinations.js).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { waitMinutes, rollWaitMs, isPresent, newGhostClock, tickGhostClock, PresentTimers, pickHallucination, canPlayNow, ghostIntel, hasGhostEyes, GHOST_RULES } from "../public/js/engine/hallucinations.js";
+import { waitMinutes, rollWaitMs, isPresent, newGhostClock, tickGhostQueue, pickAny, PresentTimers, pickHallucination, canPlayNow, ghostIntel, hasGhostEyes, GHOST_RULES } from "../public/js/engine/hallucinations.js";
 
 const MIN = 60000;
 
@@ -26,53 +26,57 @@ test("present = page showing and touched in the last 2 minutes", () => {
   assert.equal(isPresent({ hidden: false, lastInput: now - GHOST_RULES.idleMs, now }), false);
 });
 
-test("the clock runs on play time and fires when the wait is over", () => {
-  const k = newGhostClock();
-  const rng = () => 0.5; // exactly the wait
-  assert.equal(tickGhostClock(k, { playMs: null, nul: 16, present: true, rng }), 0); // no clock yet
-  assert.equal(tickGhostClock(k, { playMs: 0, nul: 16, present: true, rng }), 0);
-  assert.equal(tickGhostClock(k, { playMs: 9 * MIN / 10, nul: 16, present: true, rng }), 0);
-  assert.equal(tickGhostClock(k, { playMs: 10 * MIN / 10, nul: 16, present: true, rng }), 1);
+const ids = () => { let n = 0; return () => `h${++n}`; };
+const tick = (k, playMs, pick, rng = () => 0.5) => tickGhostQueue(k, { playMs, nul: 16, pick, rng });
+
+test("the clock runs on play time; each one that comes due is picked at once and queued", () => {
+  const k = newGhostClock(), pick = ids();
+  assert.deepEqual(tick(k, null, pick), []); // no clock yet
+  assert.deepEqual(tick(k, 0, pick), []);
+  assert.deepEqual(tick(k, 9 * MIN / 10, pick), []);
+  assert.deepEqual(tick(k, 10 * MIN / 10, pick), ["h1"]);
   assert.equal(k.left, 10 * MIN / 10); // the next wait has started
-  assert.equal(tickGhostClock(k, { playMs: 15 * MIN / 10, nul: 16, present: true, rng }), 0);
+  assert.deepEqual(k.queue, ["h1"]);
+  assert.deepEqual(tick(k, 15 * MIN / 10, pick), []);
 });
 
 test("a paused play clock holds the wait", () => {
-  const k = newGhostClock();
-  const rng = () => 0.5;
-  tickGhostClock(k, { playMs: 5 * MIN / 10, nul: 16, present: true, rng });
-  for (let i = 0; i < 100; i++) assert.equal(tickGhostClock(k, { playMs: 5 * MIN / 10, nul: 16, present: true, rng }), 0);
+  const k = newGhostClock(), pick = ids();
+  tick(k, 5 * MIN / 10, pick);
+  for (let i = 0; i < 100; i++) assert.deepEqual(tick(k, 5 * MIN / 10, pick), []);
   assert.equal(k.left, 10 * MIN / 10);
 });
 
-test("away: they stack up while one waits (up to 3), then all play once the player is back", () => {
-  const k = newGhostClock();
-  const rng = () => 0.5;
-  tickGhostClock(k, { playMs: 0, nul: 16, present: false, rng });
-  assert.equal(tickGhostClock(k, { playMs: 10 * MIN / 10, nul: 16, present: false, rng }), 0);
-  assert.equal(k.pending, 1);
-  assert.equal(k.left, 10 * MIN / 10, "the clock keeps going while one waits");
-  assert.equal(tickGhostClock(k, { playMs: 25 * MIN / 10, nul: 16, present: false, rng }), 0);
-  assert.equal(k.pending, 2);
-  assert.equal(tickGhostClock(k, { playMs: 90 * MIN / 10, nul: 16, present: false, rng }), 0);
-  assert.equal(k.pending, 3, "never more than 3");
-  // Back: all three play; the wait that was running carries on.
-  assert.equal(tickGhostClock(k, { playMs: 91 * MIN / 10, nul: 16, present: true, rng }), 3);
-  assert.equal(tickGhostClock(k, { playMs: 91 * MIN / 10 + 1, nul: 16, present: true, rng }), 0);
-  assert.equal(tickGhostClock(k, { playMs: 100 * MIN / 10 + 1, nul: 16, present: true, rng }), 1);
+test("no limit: every one that comes due is picked and waits (Jason, 2026-12-15)", () => {
+  const k = newGhostClock(), pick = ids();
+  tick(k, 0, pick);
+  assert.equal(tick(k, 100 * MIN / 10, pick).length, 10, "10 minutes at Null 16: 10 of them");
+  assert.equal(k.queue.length, 10);
+  assert.equal(tick(k, 100 * MIN / 10 + 1, pick).length, 0);
 });
 
-test("a clock saved while one waited (before stacking) still plays it", () => {
-  const k = { left: 0, at: 0, waiting: true };
-  assert.equal(tickGhostClock(k, { playMs: 0, nul: 16, present: true, rng: () => 0.5 }), 1);
+test("clocks saved before the queue keep what was waiting", () => {
+  const k = { left: 5000, at: 0, pending: 2, held: ["skull"], scarecrow: true };
+  const added = tick(k, 0, ids());
+  assert.deepEqual(added, ["h1", "h2"], "the 2 not picked yet are picked now");
+  assert.deepEqual(k.queue, ["skull", "scarecrow", "h1", "h2"]);
+  assert.equal(k.pending, undefined);
+  const old = { left: 0, at: 0, waiting: true };
+  assert.equal(tick(old, 0, ids()).length, 1);
 });
 
 test("a clock that goes back (a new room) doesn't count negative time", () => {
-  const k = newGhostClock();
-  const rng = () => 0.5;
-  tickGhostClock(k, { playMs: 100 * MIN / 10, nul: 16, present: true, rng });
-  tickGhostClock(k, { playMs: 0, nul: 16, present: true, rng });
+  const k = newGhostClock(), pick = ids();
+  tick(k, 100 * MIN / 10, pick);
+  tick(k, 0, pick);
   assert.equal(k.left, 10 * MIN / 10);
+});
+
+test("every hallucination is equally likely, wherever the player is", () => {
+  const list = ["a", "b", "c", "d"];
+  const seen = list.map((_, i) => pickAny(list, () => (i + 0.5) / list.length));
+  assert.deepEqual(seen, list);
+  assert.equal(pickAny([], Math.random), null);
 });
 
 test("timed ones count down only while the player is present", () => {
