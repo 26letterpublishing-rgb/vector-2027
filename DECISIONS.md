@@ -7263,3 +7263,11 @@ Then: "Have it so that they don't start to repeat until 59 hallucinations happen
 Jason: "Lets make the ceiling of NUL 16 have hallucinations occur every 3 minutes instead of 1. Recalculate the formula".
 
 - The wait is now 60 − 57 × (Null − 1) / 15 play-clock minutes (was 60 − 59 × …): Null 1 → 60, Null 16 → 3, still ±25% at random (engine/hallucinations.js GHOST_RULES.fastMinutes).
+
+## 2026-12-16: Hallucination #70, the emergency alert
+
+Jason: "Any time. VERY LOUD ALARM that sounds like a weather emergency alert. An emergency alert pops up on the phone. Reading it the alert describes a zombie outbreak but doesn't mention zombies. Theres a dismiss button that can be clicked to stop the alarm and return to the app." Then: "Lets make the alarm stop after 20 seconds. Change it so its red text on a black background", "Have the top area that says emergency alert civil danger have a flashing white/red background. The text would adjust color to compensate". Approved: "approved, add it and push".
+
+- ui/emergencyalert.js: two tones at 853 and 960 Hz in a long-short-short rhythm, pushed through a limiter as loud as the device goes (Effects volume still applies)*; the phone buzzes along where the browser allows*. The alarm stops after 20 s or at Dismiss; the alert stays until Dismiss.
+- A black card with red text and a red border (red here at Jason's word). The top band flashes red on white / white on red twice a second*; with No flashing (or reduce motion) it fades slowly*. The wording* never says zombie. Nothing underneath can be tapped until Dismiss. Nothing real changes. Any time, in or out of fights.
+- Preview: public/emergency-alert-preview.html.
