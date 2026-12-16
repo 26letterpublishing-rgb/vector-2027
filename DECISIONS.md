@@ -7174,3 +7174,12 @@ Jason: "Remember that little jingle we created for the musical easter egg? It pl
 - One bright glitch glyph per note, anywhere on the screen.
 - Waits for the next visit to the Network tab; the 30 s count only while the page is showing and keep going on other tabs. Waits for the game sound to be on. In or out of a fight.
 - ui/brokenjingle.js (JINGLE timings); public/broken-jingle-preview.html.
+
+## 2026-12-16: Hallucination #65, the video app
+
+Jason (with a screenshot of a video app starting up): "Fill the screen with this image. After it is tapped, a grey loading bar shows up small and centered. After it loads to 98% have to unload (backwards) and when its nearly done make the app go to static, look like an old timey tv turning off, then a quick glitchy flash and normal again." Preview approved: "approved, add it".
+
+- The logo is cut from the screenshot (assets/hallucinations/video-app-logo.png) on its dark grey (#1c1c1e).
+- After the tap the bar replaces the logo: about 7 s to 98% in spurts, stuck a moment, about 3 s backwards; static at 6%; quiet hiss; the picture squeezes to a line and a dot; black; colour-bar flash (a fade with No flashing). About 14 s.
+- Out of fights only (it covers the screen). ui/videoapp.js (VIDEO_APP timings).
+- I warned the logo is the real one (trademark); Jason approved it as is.
