@@ -7095,3 +7095,35 @@ plays with actual damage" (public/pathetic-preview.html).
   as normal (a reroll row if they have one), then the normal damage show with the actual damage.
 - Replaces the old version (the damage show's number said 1, then "Pathetic!" over the target).
 - Code: ui/pathetic.js; ui/hallucinations.js `patheticNow`; main.js (the dice screen's onSettled).
+
+## 2026-12-16: Nine more Ghost Eyes hallucinations (#55-#63)
+
+Jason: "I want to make more hallucinations. Im afraid repeating hallucinations would get dull fast." Then his list
+(approved on public/new-hallucinations-preview.html: "it works now. approved"):
+
+- #55 "Use the death save glitch animation you already created. Activated 12-30 seconds after the settings menu is
+  accessed." Picked, it waits for the next time Settings opens; creeps in over ~6 s, holds 1.5 s, snaps back.
+- #56 "A tiny bug crawls around the screen. Tapping it kills it and then it vanishes" ("make it look like a squished
+  bug"). Left alone 2 minutes, it walks off the edge.
+- #57 A message from yourself, three possible: "Don't." / "You shouldn't have done that." / "Avoid the time rift.
+  Trust me." "Closing the message deletes it." In the Inbox, from the player's own character, dated tomorrow (the
+  game's date).
+- #58 A "???" item in Equipment; tapping it, it glitches out of existence.
+- #59 A countdown: "instead of just kidding, it says "Times Up!" with no explanation. The timer beeps loud, starting at
+  20 seconds, and after it gets to 15 seconds the seconds count down faster and faster." Then: "prevent the time from
+  speeding up after 11. i want it longer". "Times Up!" shows on a solid black screen.
+- #60 Mirror: "Triggers when inbox is clicked. lasts for 8 seconds."
+- #61 "A full screen ad plays like a mobile game. Theres a timer for skipping the ad that starts at 999 seconds. After
+  5 seconds a bottom popup shows "OPEN APP STORE AND PURCHASE" Clicking that glitches the screen and returns to
+  normal." A parody pull-the-pin game; then "All of them" for: playable (rigged: Pete always gets the lava), the ad's
+  frame (made-up name Lava Pete: Pin Panic, rating, progress bar, speaker, ⓘ, an ✕ that runs away), a jingle and coin
+  sounds, better graphics, and an end card. Out of fights only (it covers the screen).
+- #62 "Vector would like to access your credit card number." with only "Okay", which says "(just kidding)". Out of
+  fights only.
+- #63 "play this audio clip": Jason's notification sound, once (assets/hallucinations/notification-ping.m4a); it waits
+  until the game's sound is on.
+- All join the equal-chance pool. Text outlines on these use shadows, not -webkit-text-stroke: the iPhone's fallback font
+  has overlapping pieces that a stroke traces (a box in the "e").
+- The glitch they borrow has its own level (deathscene.js `setGlitchExtra`), because the fight screen resets the death
+  save's level to 0 many times a second.
+- Code: ui/hallucinations-extra.js, ui/fakead.js; entries in ui/hallucinations.js.

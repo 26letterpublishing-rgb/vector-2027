@@ -23,6 +23,8 @@ import { showIncomingCall, callShowing } from "./phonecall.js";
 import { showPhoneAlert, alertShowing } from "./phonealert.js";
 import { showJumpscare, jumpscareShowing } from "./jumpscare.js";
 import { deceasedPatch, ripDate } from "./deceased.js";
+import { settingsGlitch, showBug, selfMessageText, fakeItemHTML, wireFakeItem, countdown, mirrorScreen, gameAd, cardPermission, notificationPing } from "./hallucinations-extra.js";
+import { deathSceneShowing } from "./deathscene.js";
 import { gameDate as gameDateOf, formatGameDate, DEFAULT_START_DATE } from "../engine/playclock.js";
 import { attributeRating, hpThreshold } from "../engine/rules.js";
 import { CONFIG } from "../engine/config.js";
@@ -200,6 +202,14 @@ function untilTapSound(play, every) {
 }
 let deadTaps = null; // #4: buttons stop working
 function installInput() {
+  // #55: 12-30 s after Settings is opened. #60: as the Inbox opens.
+  window.addEventListener("click", (ev) => {
+    if (armed.settings && ev.target.closest?.("#settingsBtn")) {
+      armed.settings = false;
+      setTimeout(() => { if (!deathSceneShowing()) settingsGlitch().catch((e) => console.warn("hallucination 55", e)); }, 12000 + Math.random() * 18000);
+    }
+    if (armed.mirror && ev.target.closest?.("#inboxBtn")) { armed.mirror = false; mirrorScreen(8000); }
+  }, true);
   window.addEventListener("click", (ev) => {
     if (deadTaps) { ev.stopPropagation(); ev.preventDefault(); deadTaps(); return; }
     if (!hooks.length) return;
@@ -217,7 +227,7 @@ function installInput() {
 }
 
 // ------------------------------------------------------------ the fight ---
-const armed = { bsod: false, pathetic: false, huge: null, crits: false, sawRoll: false };
+const armed = { bsod: false, pathetic: false, huge: null, crits: false, sawRoll: false, settings: false, mirror: false };
 function bsod() {
   let taps = 0;
   sound.hush?.(true); // Jason (2026-12-06): every sound and the music go quiet while it shows
@@ -281,6 +291,45 @@ function armDeceased() {
     deceasedPatch(sheetBody(), ripDate(shown));
     card.setAttribute("data-ge-dead", "");
     st.shown = true;
+  });
+}
+
+// #57, a message from yourself (Jason, 2026-12-16): in the Inbox, from the player's own character, dated tomorrow
+// (the game's date); closing it (×) deletes it. It stays until they do.
+function armSelfMessage() {
+  const text = selfMessageText(), who = me()?.name || "You";
+  const shown = $("gameDateText")?.textContent || formatGameDate(gameDateOf(DEFAULT_START_DATE, 0));
+  const t = Date.parse(`${shown.replace(/^\w+,\s*/, "")} UTC`);
+  const date = Number.isFinite(t) ? formatGameDate(new Date(t + 86400000)) : "Tomorrow";
+  ensure("h57", () => {
+    $("inboxDot")?.classList.add("ge-dot-on");
+    const box = $("inboxMessages");
+    if (!box) return;
+    let thread = box.querySelector(".inbox-thread");
+    if (!thread) { box.insertAdjacentHTML("afterbegin", `<div class="inbox-head">Messages with the GM</div><div class="inbox-thread"></div>`); thread = box.querySelector(".inbox-thread"); }
+    if (thread.querySelector(".ge-self")) return;
+    thread.insertAdjacentHTML("beforeend", `<div class="inbox-msg theirs unread ge-self" style="position:relative;padding-right:26px"><small>${esc(who)} · ${esc(date)}</small><span>${esc(text)}</span><button type="button" class="ge-self-x" aria-label="Delete" style="position:absolute;top:2px;right:4px;background:none;border:0;font-size:16px;line-height:1;opacity:.7">×</button></div>`);
+    thread.scrollTop = thread.scrollHeight;
+  });
+  const tap = (ev) => {
+    if (!ev.target.closest?.(".ge-self-x")) { onNextTap(tap); return; }
+    unensure("h57");
+    $("inboxDot")?.classList.remove("ge-dot-on");
+    document.querySelectorAll(".ge-self").forEach((n) => n.remove());
+  };
+  onNextTap(tap);
+}
+// #58, the "???" item (Jason, 2026-12-16): in the Equipment tab until it's tapped; then it glitches out of existence.
+function armMysteryItem() {
+  ensure("h58", () => {
+    const body = sheetBody();
+    if (!sheetOpen("equipment") || !body || body.querySelector("[data-hx-item]")) return;
+    const list = [...body.querySelectorAll(".equip-list")].pop();
+    const holder = document.createElement("div");
+    holder.innerHTML = fakeItemHTML();
+    const item = holder.firstElementChild;
+    if (list) list.append(item); else (body.querySelector("[data-blackmarket], .yomi-line")?.before(item) ?? body.firstElementChild?.append(item));
+    wireFakeItem(item, () => unensure("h58"));
   });
 }
 
@@ -565,6 +614,25 @@ const H = [
   // #54 (Jason, 2026-12-15): the scarecrow, one of the random ones like the rest. Picked in practice it plays at once;
   // picked anywhere else, it waits for the next practice and plays when the player hits the Training Dummy.
   { n: 54, name: "The Training Dummy grows and kills you", fight: "any", practice: true, run() { return inPractice() ? playScarecrow() : false; } },
+  // #55-#63 (Jason, 2026-12-16; approved on public/new-hallucinations-preview.html). Code: ui/hallucinations-extra.js, ui/fakead.js.
+  // #55: "Use the death save glitch animation you already created. Activated 12-30 seconds after the settings menu is accessed."
+  { n: 55, name: "The death save glitch, 12-30 s after Settings opens", fight: "any", run() { armed.settings = true; } },
+  // #56: "A tiny bug crawls around the screen. Tapping it kills it and then it vanishes"
+  { n: 56, name: "A tiny bug crawls around the screen", fight: "any", run() { showBug(); } },
+  // #57: a message from your own character, dated tomorrow: "Don't." / "You shouldn't have done that." / "Avoid the time rift.  Trust me."
+  { n: 57, name: "A message from yourself, dated tomorrow", fight: "any", run() { armSelfMessage(); } },
+  // #58: a "???" item in Equipment that glitches out of existence when tapped
+  { n: 58, name: "A \"???\" item in Equipment", fight: "any", run() { armMysteryItem(); } },
+  // #59: a loud countdown from 20, faster from 15 to 11, then "Times Up!" with no explanation
+  { n: 59, name: "A countdown, then \"Times Up!\"", fight: "any", run() { countdown(); } },
+  // #60: "Triggers when inbox is clicked. lasts for 8 seconds."
+  { n: 60, name: "The screen mirrors when the Inbox opens", fight: "any", run() { armed.mirror = true; } },
+  // #61: a full-screen ad for a dreadful pin-pulling game (Lava Pete: Pin Panic); covers the screen, so out of fights
+  { n: 61, name: "A full-screen game ad (Skip in 999)", fight: "out", run() { gameAd(); } },
+  // #62: "Vector would like to access your credit card number." Okay → (just kidding)
+  { n: 62, name: "\"Vector would like to access your credit card number.\"", fight: "out", run() { cardPermission(); } },
+  // #63: Jason's notification sound clip, once; it waits until the game's sound is on
+  { n: 63, name: "A notification sound", fight: "any", ok: () => Boolean(sound.ready?.()), run() { notificationPing(); } },
   { n: 28, name: "A whisper through the fight music", fight: "in", run() { untilTapSound(() => whisper(6, "music"), 8000); } },
   { n: 29, name: "A dealer's real honesty", fight: "out", truth: true, ok: () => Object.keys(intel()?.dealers || {}).length > 0, run() {
     const [name, honesty] = pick(Object.entries(intel().dealers));
@@ -692,6 +760,8 @@ const IDS = {
   33: ["hidden-attribute", "Hidden Attribute"], 34: ["order-fate", "Order's fate"], 35: ["vector-score-title", "Vector Score title"], 36: ["task-death", "Task's hidden reward"],
   37: ["next-to-act", "Who acts next"], 40: ["chapter-banner", "Next chapter banner"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
+  55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
+  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"],
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]

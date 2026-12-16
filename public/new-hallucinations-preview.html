@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Preview: new Ghost Eyes hallucinations</title>
+<link rel="stylesheet" href="css/app.css" />
+<style>
+  html, body { height: auto; } /* the game's sheet pins the page to the screen's height; a phone couldn't scroll to the bottom */
+  body { color: #c9d6cd; min-height: 100vh; overflow-y: auto; }
+  .pv-top { padding: 10px 16px; border-bottom: 1px solid #2a3a30; color: #9bb0a2; font-size: 13px; }
+  .pv-top b { color: #4ade80; letter-spacing: .12em; margin-right: 10px; }
+  .pv-wrap { max-width: 640px; margin: 0 auto; padding: 14px 16px calc(160px + env(safe-area-inset-bottom)); display: grid; gap: 12px; }
+  .pv-wrap > p { margin: 0; font-size: 13px; color: #9bb0a2; line-height: 1.5; }
+  .pv-card { border: 1px solid #23402f; border-radius: 10px; padding: 10px 12px; background: rgba(8, 20, 13, .7); display: grid; gap: 6px; }
+  .pv-card h3 { margin: 0; font-size: 14px; color: #b6ffcf; }
+  .pv-card p { margin: 0; font-size: 12.5px; color: #93a89a; line-height: 1.45; }
+  .pv-card .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .pv-btn { font: inherit; font-size: 13px; color: #e4efe6; background: #12221a; border: 1px solid #2c6a3d; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+  .pv-btn:hover { border-color: #4ade80; }
+  .pv-note { font-size: 12px; color: #ffcf42; min-height: 1em; }
+  label.pv-chk { font-size: 12px; color: #9bb0a2; display: flex; gap: 6px; align-items: center; }
+  /* Mock panels: stand-ins for Vector's own Settings, Inbox and Equipment */
+  .pv-panel { position: fixed; z-index: 50; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92vw, 420px); max-height: 80vh; overflow: auto;
+    background: #07120c; border: 1px solid #2c6a3d; border-radius: 12px; padding: 14px; box-shadow: 0 20px 60px rgba(0, 0, 0, .6); display: grid; gap: 10px; }
+  .pv-panel h2 { margin: 0; font-size: 16px; letter-spacing: .14em; color: #4ade80; display: flex; justify-content: space-between; align-items: center; }
+  .pv-panel h2 button { font: inherit; font-size: 18px; background: none; border: 0; color: #9bb0a2; cursor: pointer; }
+  .pv-row2 { display: flex; justify-content: space-between; font-size: 13px; padding: 8px 10px; border: 1px solid #1d3527; border-radius: 8px; }
+  .pv-msg { border: 1px solid #2c6a3d; border-radius: 8px; padding: 8px 10px; display: grid; gap: 4px; }
+  .pv-msg header { display: flex; justify-content: space-between; font-size: 11px; color: #93a89a; gap: 8px; }
+  .pv-msg header b { color: #b6ffcf; }
+  .pv-msg .x { font: inherit; font-size: 15px; background: none; border: 0; color: #9bb0a2; cursor: pointer; padding: 0 2px; }
+  .pv-msg .txt { font-size: 14px; color: #e4efe6; }
+</style>
+</head>
+<body>
+<div class="pv-top"><b>VECTOR</b>Preview: new Ghost Eyes hallucinations. Nothing in the game changes until you approve them.</div>
+<div class="pv-wrap">
+  <p>Settings, Inbox and Equipment here are stand-ins for Vector's own; in the game each hallucination shows on the real ones. Sound on: tap anywhere first.</p>
+
+  <div class="pv-card"><h3>1 · The glitch (after opening Settings)</h3>
+    <p>12 to 30 seconds after Settings is opened, the death save's slow glitch creeps over the screen (about 6 s), holds for 1.5 s, then snaps back to normal.</p>
+    <div class="row"><button class="pv-btn" id="openSettings" type="button">⚙ Open Settings</button><label class="pv-chk"><input type="checkbox" id="fastGlitch" checked> skip the 12-30 s wait</label><span class="pv-note" id="glitchNote"></span></div></div>
+
+  <div class="pv-card"><h3>2 · A tiny bug</h3>
+    <p>It crawls around the screen, stopping and starting like a real one. Tap it: squashed, then it fades away. Left alone for 2 minutes, it walks off the edge.</p>
+    <div class="row"><button class="pv-btn" id="bug" type="button">🐞 Play</button><span class="pv-note" id="bugNote"></span></div></div>
+
+  <div class="pv-card"><h3>3 · A message from yourself</h3>
+    <p>An Inbox message from your own character, dated tomorrow, one of three at random: "Don't." · "You shouldn't have done that." · "Avoid the time rift.  Trust me." Closing it (×) deletes it.</p>
+    <div class="row"><button class="pv-btn" id="selfMsg" type="button">✉ Send it, then open the Inbox</button></div></div>
+
+  <div class="pv-card"><h3>4 · A "???" item</h3>
+    <p>A "???" item sits in Equipment. Tapping it, it glitches out of existence.</p>
+    <div class="row"><button class="pv-btn" id="openEquip" type="button">🎒 Open Equipment</button></div></div>
+
+  <div class="pv-card"><h3>5 · The countdown</h3>
+    <p>A timer in the corner from 20, a loud beep every second. From 15 the seconds speed up until 11, then keep that pace. At 0: "Times Up!", and nothing else.</p>
+    <div class="row"><button class="pv-btn" id="count" type="button">⏱ Play</button></div></div>
+
+  <div class="pv-card"><h3>6 · Mirror (when the Inbox opens)</h3>
+    <p>Opening the Inbox flips the whole screen left to right for 8 seconds.</p>
+    <div class="row"><button class="pv-btn" id="openInboxMirror" type="button">📥 Open Inbox</button></div></div>
+
+  <div class="pv-card"><h3>7 · The game ad</h3>
+    <p>A full-screen ad for "Lava Pete: Pin Panic", with a progress bar, Skip from 999, a speaker button, and an ✕ that runs from your finger. The hand demos the puzzle (FAIL!, then LEVEL 1 COMPLETE!), then it's YOUR TURN: whatever you pull, Pete gets the lava. Then "99% of players FAIL this level!" and a store-style end card. After 5 s "OPEN APP STORE AND PURCHASE" slides up; tapping it glitches the screen and it's gone.</p>
+    <div class="row"><button class="pv-btn" id="ad" type="button">📺 Play</button></div></div>
+
+  <div class="pv-card"><h3>8 · Credit card</h3>
+    <p>"Vector would like to access your credit card number." The only button is Okay, which says (just kidding).</p>
+    <div class="row"><button class="pv-btn" id="card" type="button">💳 Play</button></div></div>
+
+  <div class="pv-card"><h3>9 · A notification sound</h3>
+    <p>Your notification sound plays once, out of nowhere. Nothing on screen.</p>
+    <div class="row"><button class="pv-btn" id="ping" type="button">🔔 Play</button><span class="pv-note" id="pingNote"></span></div></div>
+</div>
+
+<script type="module">
+import { sound } from "./js/ui/sound.js";
+import { settingsGlitch, showBug, selfMessageText, fakeItemHTML, wireFakeItem, countdown, mirrorScreen, gameAd, cardPermission, notificationPing } from "./js/ui/hallucinations-extra.js";
+
+const $ = (id) => document.getElementById(id);
+// iPhone counts only a finished tap (not a touch that starts a scroll) as allowing sound
+for (const ev of ["click", "touchend"]) addEventListener(ev, () => sound.unlock?.());
+const panel = (title, body) => {
+  document.querySelector(".pv-panel")?.remove();
+  const p = document.createElement("div");
+  p.className = "pv-panel";
+  p.innerHTML = `<h2>${title}<button type="button" aria-label="Close">×</button></h2>${body}`;
+  p.querySelector("h2 button").onclick = () => p.remove();
+  document.body.append(p);
+  return p;
+};
+const tomorrow = () => { const d = new Date(Date.now() + 86400000); return `${d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} · ${d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`; };
+
+// 1
+$("openSettings").onclick = async () => {
+  panel("SETTINGS", `<div class="pv-row2"><span>Sound</span><span>on</span></div><div class="pv-row2"><span>Music</span><span>on</span></div><div class="pv-row2"><span>No flashing</span><span>off</span></div>`);
+  const wait = $("fastGlitch").checked ? 2000 : 12000 + Math.random() * 18000;
+  $("glitchNote").textContent = `glitch in ${Math.round(wait / 1000)} s…`;
+  setTimeout(async () => { $("glitchNote").textContent = ""; await settingsGlitch(); }, wait);
+};
+// 2
+$("bug").onclick = async () => { $("bugNote").textContent = "find it and tap it"; const r = await showBug(); $("bugNote").textContent = r.squashed ? "squashed" : "it walked away"; };
+// 3
+let selfText = null;
+$("selfMsg").onclick = () => { selfText = selfMessageText(); openInbox(); };
+function openInbox() {
+  const p = panel("INBOX", `<div class="pv-msg"><header><b>Riley (GM)</b><span>Today · 8:02 PM</span></header><div class="txt">Session starts at 8.</div></div>`);
+  if (selfText) {
+    const m = document.createElement("div");
+    m.className = "pv-msg";
+    m.innerHTML = `<header><b>Test Runner</b><span>${tomorrow()} <button class="x" type="button" aria-label="Delete">×</button></span></header><div class="txt"></div>`;
+    m.querySelector(".txt").textContent = selfText;
+    m.querySelector(".x").onclick = () => { m.remove(); selfText = null; };
+    p.querySelector("h2").after(m);
+  }
+  return p;
+}
+// 4
+$("openEquip").onclick = () => {
+  const p = panel("EQUIPMENT", `<div class="pv-row2"><span>Officer 9 pistol</span><span>×1</span></div><div class="pv-row2"><span>Medkit</span><span>×2</span></div>${fakeItemHTML()}<div class="pv-row2"><span>Rope</span><span>×1</span></div>`);
+  wireFakeItem(p.querySelector("[data-hx-item]"));
+};
+// 5
+$("count").onclick = () => countdown();
+// 6
+$("openInboxMirror").onclick = () => { openInbox(); mirrorScreen(8000); };
+// 7
+$("ad").onclick = () => gameAd();
+// 8
+$("card").onclick = () => cardPermission();
+// 9
+$("ping").onclick = async () => { sound.unlock?.(); $("pingNote").textContent = (await notificationPing()) ? "" : "turn the sound on first"; };
+</script>
+</body>
+</html>

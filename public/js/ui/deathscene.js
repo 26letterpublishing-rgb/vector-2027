@@ -82,8 +82,14 @@ let level = 0, ticker = null, fx = null;
 const garbled = new Map(); // text node → { real, shown }
 const ungarble = () => { for (const [node, g] of garbled) if (node.data === g.shown) node.data = g.real; garbled.clear(); };
 
-export function setGlitch(value) {
-  level = Math.max(0, Math.min(1, value || 0));
+// The fight screen sets the death save's level many times a second (0 when nobody is dying); a hallucination
+// borrows the same glitch with its own level (setGlitchExtra, ui/hallucinations-extra.js and ui/fakead.js), and the
+// screen shows whichever is worse, so neither cancels the other.
+let base = 0, extra = 0;
+export function setGlitch(value) { base = Math.max(0, Math.min(1, value || 0)); applyGlitch(); }
+export function setGlitchExtra(value) { extra = Math.max(0, Math.min(1, value || 0)); applyGlitch(); }
+function applyGlitch() {
+  level = Math.max(base, extra);
   if (level > 0 && !ticker) startGlitch();
   if (level === 0 && ticker) stopGlitch();
 }
@@ -264,7 +270,7 @@ export async function melt() {
   const mine = ++turn;
   if (sound.ctx) tonePair ||= await makeTone().catch(() => null);
   if (mine !== turn) return;
-  setGlitch(0); // the page has to be still and whole for its picture
+  extra = 0; setGlitch(0); // the page has to be still and whole for its picture (a hallucination's glitch too)
   const layer = document.createElement("div"); layer.className = "ds-scene ds-own";
   layer.innerHTML = `<div class="ds-black"></div><img class="ds-skull" src="${SKULL}" alt="">`;
   scene = layer;
