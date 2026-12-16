@@ -8,7 +8,15 @@
 // their choice, the reach and sight checks when it lands) runs inside asSeen(), which stands hidden characters on
 // that old spot for the moment. The screens draw the old spot to everyone but the Ghostwalker (seenUnits).
 import { ownsAbility } from "./abilities.js";
-import { hexAt, sameHex } from "./hexgrid.js";
+import { hexAt, sameHex, hexDistance, SQRT3 } from "./hexgrid.js";
+import { attributeRating } from "./rules.js";
+
+// Jason 2026-12-16 (so it isn't too strong): "the invisibility doesn't trigger until after the second hex has been
+// moved from... If you move 2 hexes away, it will look like you only moved 1 hex away. And then additional movement
+// after that, you remain invisible." "the amount of seconds that it can last has a maximum equal to your null rating
+// times 1.25."
+export const UNSEEN_RULES = { shownHexes: 1, secondsPerNul: 1.25 };
+export const unseenSeconds = (unit) => (unit?.character?.attributes?.NUL ? attributeRating(unit.character, "NUL") : 0) * UNSEEN_RULES.secondsPerNul;
 
 export const UNSEEN_ID = "ge:unseen-movement";
 export const MOVE_CHOICES = ["move", "sprint", "rocket-feet"];
@@ -37,10 +45,37 @@ export function asSeen(combat, viewerId, fn) {
   }
 }
 
-// A move was chosen: from now on only they see where they go (the old spot stays the first one).
+// A move was chosen. Everyone still watches the first hex of it; once they leave the second hex, only they see where
+// they go, and everyone else sees them 1 hex from where they started. Already hidden: they stay on the old spot.
 export function startUnseen(combat, unit, from, facing) {
-  if (!canGoUnseen(unit) || unit.unseen || !from) return;
-  unit.unseen = { pos: { ...from }, facing: facing ?? unit.facing ?? 0 };
+  if (!canGoUnseen(unit) || unit.unseen || !from || unit.action?.id !== "move") return;
+  unit.action.unseenArm = { from: { ...from }, facing: facing ?? unit.facing ?? 0, mark: null };
+}
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+// Each step of a Move: find the point 1 hex along it, then hide once they leave the second hex.
+export function moveStep(combat, unit, prev) {
+  const arm = unit.action?.unseenArm;
+  if (!arm || unit.unseen || !unit.pos) return;
+  const step = SQRT3 * combat.board.radius * UNSEEN_RULES.shownHexes;
+  if (!arm.mark && dist(unit.pos, arm.from) >= step) {
+    const p = prev || arm.from, d0 = dist(p, arm.from), d1 = dist(unit.pos, arm.from);
+    const t = d1 - d0 > 1e-9 ? Math.min(1, Math.max(0, (step - d0) / (d1 - d0))) : 1;
+    arm.mark = { x: p.x + (unit.pos.x - p.x) * t, y: p.y + (unit.pos.y - p.y) * t };
+    arm.markFacing = unit.facing ?? arm.facing;
+  }
+  if (arm.mark && hexDistance(hexAt(combat.board, arm.from), hexAt(combat.board, unit.pos)) > UNSEEN_RULES.shownHexes) {
+    unit.unseen = { pos: arm.mark, facing: arm.markFacing, until: combat.state.time + unseenSeconds(unit) };
+    delete unit.action.unseenArm;
+  }
+}
+// The time limit: seconds until the first one runs out.
+export function nextUnseenDelay(combat) {
+  let best = Infinity;
+  for (const u of combat.state.units || []) if (isUnseen(u) && u.unseen.until != null) best = Math.min(best, Math.max(0, u.unseen.until - combat.state.time));
+  return best;
+}
+export function tickUnseen(combat) {
+  for (const u of combat.state.units || []) if (isUnseen(u) && u.unseen.until != null && u.unseen.until <= combat.state.time + 1e-6) reveal(combat, u, "time");
 }
 
 const WHY = {
@@ -48,6 +83,7 @@ const WHY = {
   hit: (n) => `${n} appears somewhere else!`,
   damage: (n) => `${n} is hurt, and appears somewhere else!`,
   fire: (n) => `${n} catches fire, and appears somewhere else!`,
+  time: (n) => `${n}'s Unseen Movement runs out: they appear somewhere else!`,
   bump: (n) => `Someone walks into ${n}: they were here all along!`,
 };
 // Seen again: everyone else's screen plays the "teleport" from the old spot to the real one.
@@ -83,8 +119,17 @@ export function bumpCheck(combat, unit) {
 // What one screen draws: hidden characters at their old spot, except for the one who is hidden (ownId).
 // Their move is not shown either (no path, no walking).
 export function seenUnits(units, ownId) {
-  return units.map((u) => (!isUnseen(u) || u.id === ownId ? u : {
+  return units.map((u) => {
+    if (u.id === ownId) return u;
+    const arm = u.action?.unseenArm;
+    if (arm && !u.unseen && u.pos && !u.defeated) {
+      // Still on the first hex they're shown: no path past it; past the point, they stop there.
+      if (arm.mark) return { ...u, pos: { ...arm.mark }, facing: arm.markFacing ?? u.facing, action: null, phase: "decision" };
+      return { ...u, action: { ...u.action, path: null, to: { ...u.pos } } };
+    }
+    return !isUnseen(u) ? u : {
     ...u, pos: { ...u.unseen.pos }, facing: u.unseen.facing ?? u.facing,
     action: u.action?.id === "move" ? null : u.action, phase: u.action?.id === "move" ? "decision" : u.phase,
-  }));
+  };
+  });
 }

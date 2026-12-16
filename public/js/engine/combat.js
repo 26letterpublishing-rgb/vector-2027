@@ -1275,6 +1275,7 @@ export class Combat {
       Courier.courierTick(this); // Black Courier (engine/couriertricks.js): Hot Delivery drops land
       BM.bmTick(this); // Black Market weapons: locks, beams, mines, nanites
       FT.tickTricks(this); // Ghost Eyes: Unobserved
+      UN.tickUnseen(this); // Unseen Movement: its time runs out
       this.tickDeathSaves(); // a death save comes due
       if (this.deathWaiting()) break;
       const due = this.dueUnits(skipId);
@@ -1287,7 +1288,7 @@ export class Combat {
   }
 
   nextEventDelay(skipId) {
-    let best = Math.min(this.nextRocketDelay(), ST.nextStrikeDelay(this), this.nextMechDelay(), this.nextFireDelay(), this.nextDroneDelay() /* Drone Shepherd */, this.nextDeathDelay() /* death saves */, Courier.courierNextDelay(this) /* Hot Delivery */, BM.bmNextDelay(this), this.state.freeze ? Math.max(0, this.state.freeze.until - this.state.time) : Infinity);
+    let best = Math.min(this.nextRocketDelay(), ST.nextStrikeDelay(this), this.nextMechDelay(), this.nextFireDelay(), this.nextDroneDelay() /* Drone Shepherd */, this.nextDeathDelay() /* death saves */, Courier.courierNextDelay(this) /* Hot Delivery */, BM.bmNextDelay(this), UN.nextUnseenDelay(this), this.state.freeze ? Math.max(0, this.state.freeze.until - this.state.time) : Infinity);
     for (const unit of this.activeUnits(skipId)) {
       const frozen = this.staggerLeft(unit); // a Staggered stopwatch waits first
       if (unit.phase === "decision") {
@@ -1495,7 +1496,7 @@ export class Combat {
         if (!unit.ready && !unit.hold) unit.atb = Math.min(CONFIG.atbThreshold, unit.atb + this.fillSpeed(unit) * dt);
       } else if (PHASES.includes(unit.phase)) {
         unit.elapsed = Math.min(this.phaseDuration(unit), unit.elapsed + dt);
-        if (unit.action?.id === "move" && unit.phase === "execution") this.updateMovePosition(unit);
+        if (unit.action?.id === "move" && unit.phase === "execution") { const prev = unit.pos && { ...unit.pos }; this.updateMovePosition(unit); UN.moveStep(this, unit, prev); }
         if (unit.action?.dash && unit.phase === "preparation") this.updateDash(unit);
         if (unit.action?.id === "ds-lift" && unit.phase === "execution") this.updateLift(unit); // Drone Shepherd (engine/drones.js): Sky Lift
         // Anticipation (Ability): the Decision meter fills early (not on a Move,
@@ -2989,7 +2990,9 @@ export class Combat {
   }
 
   arrive(unit) {
+    const prev = unit.pos && { ...unit.pos };
     unit.pos = { ...unit.action.to };
+    UN.moveStep(this, unit, prev); // Unseen Movement: the last bit of the Move counts too
     this.crossDoors(unit);
     this.countHexes(unit);
     const hex = unit.action.destHex;

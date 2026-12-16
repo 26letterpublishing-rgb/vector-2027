@@ -7156,3 +7156,12 @@ Jason: "If you shoot where they were and hit, you deal "0" damage and their real
 
 - A hit on the old spot deals no damage and reveals the real spot (already built).
 - Hold and Resume don't reveal; the next action that isn't a move does. Test: tests/unseen.test.js.
+
+## 2026-12-16: Unseen Movement: first hex shown, Null × 1.25 seconds
+
+Jason: "so this thing doesn't become too overpowered... the invisibility doesn't trigger until after the second hex has been moved from... If you move 2 hexes away, it will look like you only moved 1 hex away. And then additional movement after that, you remain invisible." "the amount of seconds that it can last has a maximum equal to your null rating times 1.25."
+
+- Everyone watches the first hex of the Move (no path past it). Leaving the second hex hides them; everyone else sees them 1 hex from where they started. A Move of 1 hex hides nothing.
+- The clock starts when they're hidden: Null 13 = 16.25 s, 14 = 17.5 s, 15 = 18.75 s, 16 = 20 s. When it runs out, everyone sees the teleport and the log says it ran out.
+- More Moves while hidden don't reset the clock. Once seen again, a new Move can hide them again with a fresh clock.
+- engine/unseen.js (UNSEEN_RULES), tests/unseen.test.js.

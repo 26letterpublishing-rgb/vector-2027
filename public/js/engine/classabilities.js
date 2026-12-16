@@ -163,7 +163,7 @@ export const GHOST_EYES = [
   { id: "ge:superior-reverence", title: "Superior Reverence", kind: "roleplay", nul: 10, text: "Spend 3 Reverence to gain a Milestone. Once per session." },
   // Unseen Movement (Jason, 2026-12-16): Ghostwalker only; balls by Null: "NUL 13 1 ball. 14 2 balls. 15 4, and 16 8."
   // "if you take damage from anything it goes away (on fire would also reveal)"; "not even your allies can see".
-  { id: "ge:unseen-movement", title: "Unseen Movement", kind: "combat", nul: 13, ballsByNul: { 13: 1, 14: 2, 15: 4, 16: 8 }, className: "Ghostwalker", text: "When you use the Move action, only you can see where you move to, until you take another action that isn't a move. Characters that attack your previous position and hit deal no damage, but reveal your true location. Taking damage from anything reveals you too. Not even the GM or your allies can see your real location." },
+  { id: "ge:unseen-movement", title: "Unseen Movement", kind: "combat", nul: 13, ballsByNul: { 13: 1, 14: 2, 15: 4, 16: 8 }, className: "Ghostwalker", text: "When you use the Move action, everyone sees your first hex of movement. Once you leave your second hex, only you can see where you move to, until you take another action that isn't a move or Null × 1.25 seconds pass. Characters that attack where you were last seen and hit deal no damage, but reveal your true location. Taking damage from anything reveals you too. Not even the GM or your allies can see your real location." },
 ];
 export const GHOST_HIGH_BALLS = 4;
 
