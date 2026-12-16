@@ -7149,3 +7149,10 @@ Answers: "1 ghostwalker class only"; "2 you can't get null 17+, right?" (right: 
 - Everyone else (GM view, allies, enemies) sees and aims at the old spot; only the Ghostwalker's own screen (their phone, or their PC view on the GM's computer when no phone plays them) shows the real spot, with a dashed "they see you" ring on the old one.
 - The reveal on others' screens: the token glitches out at the old spot and fades in at the real one, with a new synth "teleport" sound (ui/unseen.js).
 - Code: engine/unseen.js (asSeen, reveal, seenUnits); combat.js wraps availableActions, choose and beginResolution.
+
+## 2026-12-16: Unseen Movement: Hold keeps you hidden
+
+Jason: "If you shoot where they were and hit, you deal "0" damage and their real location is revealed. Also the hold action would not deactivate the cloak".
+
+- A hit on the old spot deals no damage and reveals the real spot (already built).
+- Hold and Resume don't reveal; the next action that isn't a move does. Test: tests/unseen.test.js.

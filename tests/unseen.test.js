@@ -122,3 +122,14 @@ test("Unseen Movement: choosing an action that isn't a move shows them", () => {
   assert.equal(combat.choose("john", { id: "punch", targetId: "op" }).ok, true);
   assert.equal(john.unseen, null);
 });
+
+test("Unseen Movement: Hold and Resume keep them hidden (Jason 2026-12-16)", () => {
+  const combat = duel();
+  run(combat, 16.8);
+  const john = combat.unit("john");
+  john.unseen = { pos: { ...john.pos }, facing: 0 }; // as if a Move had just finished here
+  assert.equal(combat.hold("john").ok, true);
+  assert.ok(john.unseen, "Hold doesn't show them");
+  assert.equal(combat.resumeHold("john").ok, true);
+  assert.ok(john.unseen, "Resume doesn't show them");
+});
