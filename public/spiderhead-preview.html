@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Head in the lens preview</title>
+<meta name="claude:search" content="A preview of a hidden game effect: a creepy pale human head with a wide toothy grin is hidden on a dark green game screen and can only be seen through the pinch-to-magnify lens. Once found, it sprouts spider legs and scuttles off the screen.">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#050a07;color:#c9d6cd;font:15px/1.5 system-ui,sans-serif;min-height:100vh;overflow-x:clip;-webkit-user-select:none;user-select:none}
+.top{padding:12px 16px;border-bottom:1px solid #2a3a30;color:#9bb0a2;font-size:14px}
+.top b{color:#4ade80;letter-spacing:.12em;margin-right:10px}
+.wrap{max-width:560px;margin:0 auto;padding:14px 14px 120px}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs span{flex:1;text-align:center;font-size:14px;padding:11px 0;border-radius:10px;border:1px solid #2a3a30;background:#0b120e}
+.tabs span:first-child{border-color:#4ade80;background:#12221a;color:#e4efe6}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.grid div{border:1px solid #1f4a31;border-radius:10px;padding:12px;background:#07130c;font-size:13px;color:#9bb0a2}
+.grid b{display:block;font-size:20px;color:#e4efe6}
+p.note{color:#9bb0a2;font-size:14px}
+.ctl{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(5,10,7,.92);border-top:1px solid #2a3a30;font-size:14px}
+.ctl button{font:inherit;min-height:44px;color:#e4efe6;background:#12221a;border:1px solid #2c6a3d;border-radius:8px;padding:8px 14px;cursor:pointer}
+.ctl label{display:flex;gap:6px;align-items:center}
+button:focus-visible{outline:2px solid #4ade80;outline-offset:2px}
+#status{color:#4ade80}
+#hint{position:fixed;width:26px;height:26px;margin:-13px 0 0 -13px;border:2px dashed #f59e0b;border-radius:50%;pointer-events:none;z-index:15;display:none}
+</style>
+</head>
+<body>
+<div class="top"><b>VECTOR</b>Preview: press Hide, then pinch with two fingers to open the magnifier and hunt for the head. It can only be seen through the lens. (On a computer: hold Alt and move the mouse.)</div>
+<div class="wrap">
+  <div class="tabs"><span>Stats</span><span>Vitals</span><span>Abilities</span><span>Network</span></div>
+  <div class="grid">
+    <div>STR<b>4</b></div><div>DEX<b>6</b></div><div>INT<b>5</b></div>
+    <div>PER<b>3</b></div><div>REA<b>7</b></div><div>NUL<b>12</b></div>
+    <div>Stability<b>10○</b></div><div>Core<b>10✕</b></div><div>Credits<b>720</b></div>
+  </div>
+  <p class="note">Rook Novak · Human Ghostwalker · Milestone 9. Hackers say the Network leaves things behind in the corners of your screen.</p>
+  <div class="grid">
+    <div>Athletics<b>2</b></div><div>Brawn<b>3</b></div><div>Melee<b>1</b></div>
+    <div>Firearms<b>4</b></div><div>Stealth<b>2</b></div><div>Hacking<b>0</b></div>
+  </div>
+  <p class="note">Credits earned this session: 140. Next Milestone at 3 completed chapters.</p>
+</div>
+<div id="hint"></div>
+<div class="ctl">
+  <button type="button" id="go">Hide the head</button>
+  <label><input type="checkbox" id="cheat"> Show where it is</label>
+  <span id="status"></span>
+</div>
+<script type="module">
+import { magnifyAt, closeMagnifier } from "./js/ui/magnifier.js";
+import { hideSpiderHead, spiderHeadSpot } from "./js/ui/spiderhead.js";
+const status = document.getElementById("status"), hint = document.getElementById("hint"), cheat = document.getElementById("cheat");
+const showHint = () => { const s = spiderHeadSpot(); hint.style.display = s && cheat.checked ? "block" : "none"; if (s) { hint.style.left = `${s.x}px`; hint.style.top = `${s.y}px`; } };
+cheat.addEventListener("change", showHint);
+document.getElementById("go").addEventListener("click", async () => {
+  status.textContent = "hidden somewhere… find it with the lens";
+  const p = hideSpiderHead();
+  showHint();
+  await p;
+  showHint();
+  status.textContent = "found it";
+});
+// Computer only: Alt + mouse moves the lens, the wheel changes its size.
+let k = 190;
+addEventListener("mousemove", (e) => { if (e.altKey) magnifyAt(e.clientX, e.clientY, k); else closeMagnifier(); });
+addEventListener("wheel", (e) => { if (!e.altKey) return; e.preventDefault(); k = Math.min(360, Math.max(110, k - e.deltaY / 2)); magnifyAt(e.clientX, e.clientY, k); }, { passive: false });
+addEventListener("keyup", (e) => { if (e.key === "Alt") closeMagnifier(); });
+window.magnifyAt = magnifyAt; window.closeMagnifier = closeMagnifier; window.spiderHeadSpot = spiderHeadSpot;
+</script>
+</body>
+</html>

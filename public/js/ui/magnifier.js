@@ -14,6 +14,10 @@ const K = 3;                 // how much bigger everything in the lens is
 const MAX_NODES = 600;       // the copy never holds more than this many elements
 
 let lens = null, clone = null, source = null, size = LENS, builtAt = 0;
+// Others can draw into the lens (a hallucination hides something only the lens shows): each hook is called with
+// { lens, x, y, size, k } whenever the lens shows or moves, and with null when it closes.
+export const lensHooks = new Set();
+const tellHooks = (v) => { for (const f of lensHooks) { try { f(v); } catch { /* a hook never breaks the lens */ } } };
 const BARE = { position: "static", display: "block", transform: "none", margin: "0", padding: "0", border: "0", width: "auto",
   height: "auto", "min-height": "0", "max-height": "none", overflow: "visible", background: "none", "box-shadow": "none",
   animation: "none", transition: "none", filter: "none", opacity: "1", "pointer-events": "none" };
@@ -70,6 +74,7 @@ function mirrorTick() {
 function close() {
   mirrors = [];
   lens?.remove();
+  if (lens) tellHooks(null);
   lens = clone = source = null;
 }
 
@@ -123,6 +128,7 @@ export function magnifyAt(x, y, across = size) {
   // The spot under the fingers in the middle of the lens.
   clone.style.left = `${size / 2 - (x - r.left) * K}px`;
   clone.style.top = `${size / 2 - (y - r.top) * K}px`;
+  tellHooks({ lens, x, y, size, k: K });
 }
 export const magnifierShowing = () => Boolean(lens);
 export const closeMagnifier = close;
