@@ -8,13 +8,20 @@
 // tinks, the lead-in line, the question, the choice boxes). *Mine: it covers the whole screen; the page heading "How it
 // ends"; the made-up names; the glitch starts 0.8 s into the second question's typing; the first question waits for
 // a pick however long. Nothing real changes.
+// Then: "The loading animation is too fast. Add a short paragraph after each question. Have the glitch occur after
+// the animation is totally finished": typing at the creation screens' speed; *the paragraphs' wording; the glitch
+// *0.4 s after the last letter is in.
 import { tink } from "./terminal.js";
 import { setGlitchExtra } from "./deathscene.js";
 
 export const FAKE_DEATH = {
   causes: ["The Final Boss", "A bad roll", "Pissed off the GM", "Went insane"],
   madeUp: ["Vince Calloway", "Dee Marsh", "Owen Pike", "Tasha Reyes", "Milo Kade", "June Harrow", "Rex Dunmore", "Lena Voight"],
-  glitchAfterMs: 800, // into the second question's typing
+  notes: [
+    "Every story ends somewhere. Yours ended here, far from anyone who could have helped. Pick the one that fits.",
+    "Your gear won't do you any good now. Someone should get some use out of it. Choose carefully: they'll know it was you.",
+  ],
+  glitchAfterMs: 400, // after the second page has finished typing
   glitchMs: 2000,
 };
 const PRONOUN = { Male: "his", Female: "her" }; // anything else: "their"
@@ -26,7 +33,8 @@ const STYLE = `
 .fd h1{margin:0 0 6px;font-size:1rem;line-height:1.5;color:#b6ffcf;text-shadow:0 0 10px rgba(74,222,128,.45);text-transform:uppercase;letter-spacing:.04em;font-weight:400}
 .fd-count{font-size:.5rem;letter-spacing:.1em;text-transform:uppercase;color:#2c7a4a;margin:0 0 12px}
 .fd-intro,.fd-label{margin:14px 0 0;font-size:.62rem;line-height:2;color:#4ade80}
-.fd-label{margin:0 0 10px}
+.fd-label{margin:0 0 6px}
+.fd-note{margin:0 0 12px;font-size:.55rem;line-height:2;color:#2c7a4a}
 .fd-choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .fd-choice{font:inherit;font-size:.62rem;line-height:1.8;text-align:left;padding:11px 12px;color:#4ade80;background:transparent;border:1px solid #0f3d22;border-radius:0;cursor:pointer}
 .fd-choice:hover,.fd-choice:focus-visible{border-color:#4ade80;color:#b6ffcf;outline:none;box-shadow:0 0 12px rgba(74,222,128,.25)}
@@ -52,16 +60,19 @@ async function typeIn(root, stop = () => false) {
     return chars;
   });
   await Promise.all(lines.map(async (chars) => {
-    await sleep(rand(0, 900));
-    const speed = rand(40, 85);
+    await sleep(rand(0, 1800)); // the creation screens' pace (ui/terminal.js)
+    const speed = rand(55, 130);
     for (let i = 0; i < chars.length; i++) {
       if (stop()) return;
       chars[i].classList.remove("cur"); chars[i].classList.add("on");
       chars[i + 1]?.classList.add("cur");
-      if (chars[i].textContent !== " " && Math.random() < 0.6) tink();
+      if (chars[i].textContent !== " ") tink();
       await sleep(speed * rand(0.6, 1.4));
+      if (Math.random() < 0.05) await sleep(rand(250, 900)); // now and then a line hangs a moment
+      if (chars[i].textContent === "." && chars[i + 1]?.textContent === ".") await sleep(rand(120, 380));
     }
   }));
+  root.querySelectorAll(".ch.cur").forEach((c) => c.classList.remove("cur"));
 }
 
 // name: the character's name. sex: "Male" | "Female" | anything else. others: the other PCs' names.
@@ -79,26 +90,24 @@ export async function showFakeDeath({ name = "you", sex = null, others = [], hos
   if (host !== document.body) wrap.style.position = "absolute";
   wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-modal", "true"); wrap.setAttribute("aria-label", "How it ends");
   host.append(wrap);
-  const page = (count, intro, label, choices) => {
+  const page = (count, intro, label, note, choices) => {
     wrap.innerHTML = `<div class="fd-in"><h1>How it ends</h1><div class="fd-count">${count}</div>
-      ${intro ? `<p class="fd-intro">${esc(intro)}</p>` : ""}<div class="fd-label">${esc(label)}</div>
+      ${intro ? `<p class="fd-intro">${esc(intro)}</p>` : ""}<div class="fd-label">${esc(label)}</div><p class="fd-note">${note.split(/(?<=[.!?:]) /).map((s) => `<span>${esc(s)} </span>`).join("")}</p>
       <div class="fd-choices">${choices.map((c) => `<button type="button" class="fd-choice" data-v="${esc(c)}">${esc(c)}</button>`).join("")}</div></div>`;
   };
   try {
     // 1. What killed them? (waits for a pick)
-    page("Question 1 of 2", `....and then ${name} met ${PRONOUN[sex] || "their"} fate.`, "What killed them?", FAKE_DEATH.causes);
+    page("Question 1 of 2", `....and then ${name} met ${PRONOUN[sex] || "their"} fate.`, "What killed them?", FAKE_DEATH.notes[0], FAKE_DEATH.causes);
     const picked = new Promise((r) => wrap.addEventListener("click", (e) => { const b = e.target.closest(".fd-choice"); if (b) { b.classList.add("on"); r(b.dataset.v); } }));
     typeIn(wrap, () => !wrap.isConnected);
     await picked;
     await sleep(350);
-    // 2. Who gets the loot? The glitch hits before it has typed in.
-    page("Question 2 of 2", "", "Now that you're dead, who gets all your loot?", heirs);
-    let cut = false;
-    typeIn(wrap, () => cut);
+    // 2. Who gets the loot? Once it has all typed in, the glitch hits.
+    page("Question 2 of 2", "", "Now that you're dead, who gets all your loot?", FAKE_DEATH.notes[1], heirs);
+    await typeIn(wrap, () => !wrap.isConnected);
     await sleep(FAKE_DEATH.glitchAfterMs);
     glitch(1);
     await sleep(FAKE_DEATH.glitchMs);
-    cut = true;
     return true;
   } finally {
     wrap.remove();
