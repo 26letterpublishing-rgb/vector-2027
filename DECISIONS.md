@@ -6962,3 +6962,12 @@ this feature, we wont need your old zoom function", and "I don't want to change 
 - Jason: "not the abilities tab. the cards that appear when you unlock something". The spinning 3D die on those cards
   showed as an empty dark circle in the lens. The lens now copies the die's picture every frame (it spins in the lens
   too), and the small 3D views (unlock-card dice, the vending machine) keep their last picture so it can be copied.
+
+## 2026-12-15: Hallucinations once a minute at Null 16
+
+Jason: "im not satisfied with how long it takes for a NULL 16 character to wait before a hallucination occurs. currently
+its every 15 minutes. Can we adjust the formula so by 16 hallucinations occur once every minute?"
+
+- The wait is now 90 − 89 × (Null − 1) / 15 play-clock minutes, still ±25% at random: Null 1 = 90 min (unchanged),
+  Null 16 = 1 min (was 10; with the ±25% it could reach 12.5). Still a straight line between them (Null 8 ≈ 48.5,
+  Null 12 ≈ 30.7, Null 15 ≈ 6.9). Also in the Ghost Eyes preview page.
