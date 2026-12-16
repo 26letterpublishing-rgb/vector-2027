@@ -24,7 +24,8 @@ const CSS = `
   margin: 0; padding: 0; transform: none; }
 /* Nothing in the lens moves or fades (Jason, 2026-12-15: "The map keeps trying to animate during the zoom", "the zoom
    flickers": every refresh of the copy replayed its fade-ins). */
-.mag-lens *, .mag-lens *::before, .mag-lens *::after { animation: none !important; transition: none !important; }
+/* Frozen where each animation ends, not switched off: some things (cards that deal in) are hidden until theirs plays. */
+.mag-lens *, .mag-lens *::before, .mag-lens *::after { animation-delay: -600s !important; animation-play-state: paused !important; transition: none !important; }
 .mag-lens .mag-copy { position: absolute; left: 0; top: 0; margin: 0 !important; transform-origin: 0 0; pointer-events: none; animation: none !important; }
 .mag-lens::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 18px rgba(0, 0, 0, .55); }
 `;

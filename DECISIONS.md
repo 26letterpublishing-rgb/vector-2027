@@ -6956,3 +6956,6 @@ this feature, we wont need your old zoom function", and "I don't want to change 
 - Jason: "For the most part, I think you fixed it! There's a couple of areas where the text didn't look quite right"
   (the Death saves and The odds tables: in the lens the columns squashed together). The lens now copies a whole table,
   so its columns keep their spacing.
+- Jason: "A few animated areas still glitch. Like if you try to zoom in on an ability card." Animations in the lens are
+  now frozen where they end instead of switched off (some things, like cards that deal in, are hidden until theirs
+  plays, so with it off they showed half-in or not at all).
