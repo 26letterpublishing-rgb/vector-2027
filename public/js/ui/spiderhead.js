@@ -260,12 +260,35 @@ function paint(now, dt = 0) {
   }
 }
 
-// Hides the head somewhere on screen. Resolves once it has been found and has run off.
+// A random spot the lens can open over (it shows nothing over bare background), away from the screen's edges.
+function pickSpot() {
+  let best = null;
+  for (let i = 0; i < 60; i++) {
+    const x = rand(0.12, 0.88) * innerWidth, y = rand(0.12, 0.82) * innerHeight;
+    best = { x, y };
+    // the spot and the area around it (where fingers would be) must all be something the lens can show
+    const ok = [[0, 0], [-24, 0], [24, 0], [0, -24], [0, 24]].every(([dx, dy]) => {
+      const el = document.elementFromPoint(x + dx, y + dy);
+      return el && el !== document.body && el !== document.documentElement && !el.closest?.(".mag-lens");
+    });
+    if (ok) return best;
+  }
+  return best;
+}
+
+// Hides the head somewhere on screen. Resolves once it has been found and has run off. The promise's id names this
+// head, for forgetSpiderHead.
+let lastId = 0;
 export function hideSpiderHead({ x, y } = {}) {
-  return new Promise((done) => {
-    head = { x: x ?? rand(0.15, 0.85) * innerWidth, y: y ?? rand(0.15, 0.8) * innerHeight, seen: 0, found: false, t: 0, ph: 0, wob: rand(0, 6), sa: null, dir: null, free: false, done };
+  const id = ++lastId;
+  if (x == null || y == null) ({ x, y } = pickSpot());
+  const p = new Promise((done) => {
+    head = { id, x, y, seen: 0, found: false, t: 0, ph: 0, wob: rand(0, 6), sa: null, dir: null, free: false, done };
     if (lensShowing()) wake();
   });
+  p.id = id;
+  return p;
 }
 export const spiderHeadSpot = () => (head && !head.found ? { x: head.x, y: head.y } : null);
-export function forgetSpiderHead() { if (head) finish(); }
+// Takes the head away (only that one, if an id is given; never one that has been found and is running off).
+export function forgetSpiderHead(id) { if (head && (id == null || (head.id === id && !head.found))) finish(); }

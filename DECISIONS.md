@@ -7221,3 +7221,12 @@ Jason: "do the same thing for a housefly" (as the centipede). Then: "Make it's e
 - ui/housefly.js: seen from above; zips in, lands, sits still, darts about, rubs its front legs, hops to a second spot, then flies off*. 2.25x speed, 2.25x size, 35% darker (Jason).
 - Can happen in or out of fights*, like the centipede: small, and taps go through it.
 - Preview: public/housefly-preview.html (speed, size and darkness sliders).
+
+## 2026-12-16: Hallucination #67, the head in the lens
+
+Jason: "While zooming with the magnifier, a creepy human head with a creepy smile is hidden somewhere on screen, only findable with the lens. After spotted it sprouts spider legs and runs off." Then: "The movement should match the background as the zoom pans around", "Make the skin black, the eyes red, the legs already there when you find it. After you find it, wait 1 second, then it has a twitchy eye for the rest of the animation. Then 2 seconds later it moves about an inch in a random direction, then it scuttles away." Approved: "approved, add it and push".
+
+- ui/spiderhead.js: the head sits at a random spot and is drawn only inside the magnifier lens (ui/magnifier.js lensHooks), locked to the page however the lens pans. Found once the whole head has been in the lens for about a third of a second*.
+- Found: still 1 s, then a twitchy eye; 2 s later about an inch (96px as seen) in a random direction; then it scuttles off the nearest edge. While the lens stays open it all plays in the lens; if the lens closes, it carries on on top of the screen at the size it was seen*.
+- Touch screens only*; gone if not found within 20 minutes of play*. In or out of fights. It only hides where the lens can open (never over bare background)*.
+- Preview: public/spiderhead-preview.html (face color, size and smile controls; the head is 15px across on the page, smile 1x).
