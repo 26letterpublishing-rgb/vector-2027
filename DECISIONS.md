@@ -7127,3 +7127,12 @@ Jason: "I want to make more hallucinations. Im afraid repeating hallucinations w
 - The glitch they borrow has its own level (deathscene.js `setGlitchExtra`), because the fight screen resets the death
   save's level to 0 many times a second.
 - Code: ui/hallucinations-extra.js, ui/fakead.js; entries in ui/hallucinations.js.
+
+## 2026-12-16: Null dice are "negative" dice
+
+With Dice colors on, Null's dice no longer use the pale blue. Jason: "Lets make the Null dice color (when dice colors is turned on in settings) look like "negative" dice. They will be black and rapidly pulse a dark purple color". After several rounds ("i was picturing more of a strobe effect with two closly matching colors", "The dice outlines and numbers should be white", "The dice lost their "see through" effect", "can you create a slider for speed and color picker?", "Can you add a subtle electricity effect on the white dice lines?", "The electricity max setting is too subtle"), Jason picked the final values on null-dice-preview.html: "lets do this".
+
+- See-through glass (78% clear) that strobes between #36fffb and #d600a6, 17 switches a second, glow x0.5.
+- White edges and numbers; 2 sparks at a time crackle along the edges (size 6, three strands thick, with a fork).
+- "No flashing" in Settings holds one colour and turns the sparks off.
+- Code: dice-roller.js NEGATIVE_STROBE / NEGATIVE_TINT; ui/dicecolors.js gives "negative" to NUL dice.

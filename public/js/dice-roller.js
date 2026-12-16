@@ -296,7 +296,123 @@ function polyVisual(sides, { color = 0x17354e, accent = "#b9f4ff" } = {}) {
 
 // Optional per-die colour (Claude Code, 2026-11-28): glowing edges in the
 // colour, the glass faintly lit with it, and the face numbers tinted.
+// "negative" (Jason, 2026-12-16, Null dice): black dice with a strobe, "more of a strobe effect with two closely
+// matching colors" (not a fade); then "The dice outlines and numbers should be white. Triple the strobe speed". So white
+// edges and numbers on a black glass die whose glow snaps between magenta and purple, six times a second.
+// The game's "No flashing" setting (vector.noFlash) holds them on the first colour.
+export const NEGATIVE_TINT = "negative";
+export const NEGATIVE_STROBE = {
+  // Jason, 2026-12-16, picked on null-dice-preview.html: "28 a second", #800083 and #ff5cee ("i think these settings are oksy")
+  hz: 17, // final pick ("lets do this"): 17 a second, #36fffb / #d600a6, glow ×0.5, 78% clear, 2 sparks, size 6, ×3
+  edge: [new THREE.Color("#ffffff"), new THREE.Color("#ffffff")],
+  num: [new THREE.Color("#ffffff"), new THREE.Color("#ffffff")],
+  glow: [new THREE.Color("#36fffb"), new THREE.Color("#d600a6")],
+  // "I wish the hot pink color didn't get muted on the actual dice": the glass is mostly see-through, so the glow is
+  // turned up (and the glass itself takes the colour) to show the picked colours close to true.
+  strength: 0.5,
+  opacity: 0.22, // a coloured die's glass is 0.36; a bit more body keeps the pink from washing out (still see-through)
+  // "a subtle electricity effect on the white dice lines": a few jagged sparks crawl along the edges.
+  // "The electricity max setting is too subtle": bigger zigzags, drawn three strands thick, with forks.
+  sparks: { count: 2, everyMs: 55, color: new THREE.Color("#ffffff"), opacity: 1, jag: 0.06, strands: 3, forks: true },
+};
+const noFlash = () => { try { return localStorage.getItem("vector.noFlash") === "1"; } catch { return false; } };
+function negativeVisual(group) {
+  const pulse = { edges: [], numbers: [], bodies: [], sparks: null };
+  let edgeLines = null;
+  group.traverse((child) => {
+    const material = child.material;
+    if (!material) return;
+    if (child.isLineSegments) {
+      material.color.copy(NEGATIVE_STROBE.edge[0]); material.blending = THREE.NormalBlending; pulse.edges.push(material);
+      if (!edgeLines && child.geometry?.attributes?.position) edgeLines = child;
+    } else if (material.isMeshPhysicalMaterial) {
+      // Glass, still see-through like every other die (Jason: "The dice lost their "see through" effect"),
+      // lit from inside by the strobe.
+      material.emissiveIntensity = NEGATIVE_STROBE.strength;
+      material.transmission = Math.min(material.transmission, 0.3);
+      pulse.bodies.push(material);
+    } else if (material.isMeshBasicMaterial && material.map && child.userData.faceValue != null) {
+      material.map.dispose();
+      material.map = numberTexture(child.userData.faceValue, "#ffffff", child.userData.faceStroke);
+      pulse.numbers.push(material);
+    }
+  });
+  // The sparks: one more set of lines on top of the edges, redrawn as fresh jagged bolts every few frames.
+  if (edgeLines) {
+    const src = edgeLines.geometry.attributes.position.array;
+    const pieces = 6, max = SPARK_MAX * (pieces + 3) * 4 * 2; // room for the most sparks, strands and forks
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(max * 3), 3));
+    geometry.setDrawRange(0, 0);
+    const material = new THREE.LineBasicMaterial({ color: NEGATIVE_STROBE.sparks.color, transparent: true, opacity: NEGATIVE_STROBE.sparks.opacity, blending: THREE.AdditiveBlending, depthWrite: false });
+    const lines = new THREE.LineSegments(geometry, material);
+    lines.renderOrder = 10;
+    edgeLines.parent.add(lines);
+    lines.position.copy(edgeLines.position); lines.quaternion.copy(edgeLines.quaternion); lines.scale.copy(edgeLines.scale);
+    pulse.sparks = { src, geometry, material, lines, pieces, next: 0 };
+  }
+  group.userData.negative = pulse;
+}
+const SPARK_MAX = 24;
+const sparkA = new THREE.Vector3(), sparkB = new THREE.Vector3(), sparkD = new THREE.Vector3(), sparkN = new THREE.Vector3(), sparkP = new THREE.Vector3(), sparkQ = new THREE.Vector3();
+function drawSparks(sp) {
+  const cfg = NEGATIVE_STROBE.sparks, out = sp.geometry.attributes.position.array, edges = sp.src.length / 6;
+  const strands = Math.max(1, Math.min(4, cfg.strands || 1));
+  let w = 0;
+  const seg = (p, q) => { if (w + 6 > out.length) return; p.toArray(out, w); q.toArray(out, w + 3); w += 6; };
+  const bolt = [];
+  for (let n = 0; n < Math.min(SPARK_MAX, cfg.count); n++) {
+    const e = Math.floor(Math.random() * edges) * 6;
+    sparkA.fromArray(sp.src, e); sparkB.fromArray(sp.src, e + 3);
+    sparkD.subVectors(sparkB, sparkA);
+    const len = sparkD.length(), amp = len * cfg.jag;
+    bolt.length = 0;
+    for (let i = 0; i <= sp.pieces; i++) {
+      const q = sparkA.clone().addScaledVector(sparkD, i / sp.pieces);
+      if (i > 0 && i < sp.pieces) { // jagged in between, pinned at both ends of the edge
+        sparkN.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5);
+        sparkN.addScaledVector(sparkD, -sparkN.dot(sparkD) / (len * len || 1)).normalize().multiplyScalar(amp * (0.4 + Math.random()));
+        q.add(sparkN);
+      }
+      bolt.push(q);
+    }
+    // Lines are one pixel wide, so a thicker bolt is the same zigzag drawn again, nudged a hair each time
+    for (let t = 0; t < strands; t++) {
+      sparkN.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(t ? len * 0.012 : 0);
+      for (let i = 0; i < bolt.length - 1; i++) seg(sparkP.copy(bolt[i]).add(sparkN), sparkQ.copy(bolt[i + 1]).add(sparkN));
+    }
+    if (cfg.forks) { // a short branch off a middle corner
+      const from = bolt[1 + Math.floor(Math.random() * (bolt.length - 2))];
+      sparkN.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(len * 0.18);
+      sparkQ.copy(from).add(sparkN);
+      seg(sparkP.copy(from), sparkQ);
+      sparkP.copy(sparkQ); sparkQ.addScaledVector(sparkD, (Math.random() - 0.5) * 0.15).add(sparkN.multiplyScalar(0.5));
+      seg(sparkP, sparkQ);
+    }
+  }
+  sp.geometry.attributes.position.needsUpdate = true;
+  sp.geometry.setDrawRange(0, w / 3);
+}
+// Called every frame: which of the two colours this moment is, and fresh sparks now and then.
+function pulseNegative(group, time) {
+  const pulse = group.userData.negative;
+  if (!pulse) return;
+  const calm = noFlash();
+  const k = calm ? 0 : Math.floor((time / 1000) * NEGATIVE_STROBE.hz) % 2;
+  for (const m of pulse.edges) m.color.copy(NEGATIVE_STROBE.edge[k]);
+  for (const m of pulse.numbers) m.color.copy(NEGATIVE_STROBE.num[k]);
+  for (const m of pulse.bodies) { m.emissive.copy(NEGATIVE_STROBE.glow[k]); m.color.copy(NEGATIVE_STROBE.glow[k]); // A bright colour pushed past full brightness washes out to white (the hot pink did), so the boost stops there
+    const c = NEGATIVE_STROBE.glow[k];
+    m.emissiveIntensity = Math.min(NEGATIVE_STROBE.strength, 1 / Math.max(0.05, c.r, c.g, c.b)); m.opacity = NEGATIVE_STROBE.opacity; }
+  const sp = pulse.sparks;
+  if (sp) {
+    sp.lines.visible = !calm && NEGATIVE_STROBE.sparks.count > 0; // No flashing: no sparks
+    sp.material.opacity = NEGATIVE_STROBE.sparks.opacity;
+    if (sp.lines.visible && time >= sp.next) { drawSparks(sp); sp.next = time + NEGATIVE_STROBE.sparks.everyMs * (0.6 + Math.random() * 0.8); }
+  }
+}
 function tintVisual(group, color) {
+  if (color === NEGATIVE_TINT) { negativeVisual(group); return; }
   const white = new THREE.Color("#ffffff");
   group.traverse((child) => {
     const material = child.material;
@@ -781,6 +897,7 @@ export class PhysicalDiceRoller {
 
   tick(time) {
     if (!this.active) return;
+    for (const item of this.active.dice) pulseNegative(item.visual.group, time); // Null's negative dice
     // Faster rolls run on a sped-up clock: the physics, the settle and every timing after it.
     const speed = this.speed || 1;
     if (speed > 1) time = this.startedAt + (time - this.startedAt) * speed;

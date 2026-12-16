@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Preview: Null dice</title>
+<link rel="stylesheet" href="css/app.css" />
+<link rel="stylesheet" href="css/dice.css" />
+<style>
+  html, body { height: auto; }
+  body { color: #c9d6cd; min-height: 100vh; overflow-y: auto; }
+  .pv-top { padding: 10px 16px; border-bottom: 1px solid #2a3a30; color: #9bb0a2; font-size: 13px; }
+  .pv-top b { color: #4ade80; letter-spacing: .12em; margin-right: 10px; }
+  .pv-wrap { max-width: 620px; margin: 0 auto; padding: 16px 16px calc(220px + env(safe-area-inset-bottom)); display: grid; gap: 14px; }
+  .pv-wrap p { margin: 0; font-size: 13px; color: #9bb0a2; line-height: 1.5; }
+  .pv-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pv-row button { font: inherit; font-size: 13px; color: #e4efe6; background: #12221a; border: 1px solid #2c6a3d; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+  .pv-row button:hover { border-color: #4ade80; }
+  .pv-row button:disabled { opacity: .5; cursor: default; }
+  .pv-tune { position: fixed; z-index: 99999; left: 50%; bottom: calc(8px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(94vw, 560px);
+    display: grid; gap: 8px; border: 1px solid #2c6a3d; border-radius: 12px; padding: 10px 12px; background: rgba(6, 14, 10, .92); box-shadow: 0 8px 30px rgba(0, 0, 0, .6); }
+  .pv-tune p { font-size: 11.5px !important; }
+  .pv-tune label { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #e4efe6; }
+  .pv-tune input[type=range] { flex: 1; accent-color: #b0137f; }
+  .pv-tune input[type=color] { width: 48px; height: 34px; border: 1px solid #2c6a3d; border-radius: 6px; background: none; padding: 0; }
+  .pv-tune b { font: 600 13px ui-monospace, Consolas, monospace; color: #ffcf42; min-width: 9ch; }
+  .pv-ok { font: inherit; font-size: 15px; color: #04130a; background: #4ade80; border: 0; border-radius: 10px; padding: 12px 22px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="pv-top"><b>VECTOR</b>Preview: Null dice with Dice colors on. Nothing in the game changes until you approve it.</div>
+<div class="pv-wrap">
+  <p>With <b>Dice colors</b> on in Settings, Null dice become "negative" dice: black, with their edges and numbers rapidly pulsing a dark purple. Every other Attribute keeps its colour; the second button rolls Null dice next to DEX dice to compare.</p>
+  <div class="pv-tune">
+    <label>Strobe speed <input type="range" id="hz" min="1" max="30" step="1"> <b id="hzOut"></b></label>
+    <label>Colour 1 <input type="color" id="c1"> <b id="c1Out"></b></label>
+    <label>Colour 2 <input type="color" id="c2"> <b id="c2Out"></b></label>
+    <label>Glow <input type="range" id="glow" min="0.5" max="4" step="0.1"> <b id="glowOut"></b></label>
+    <label>See-through <input type="range" id="op" min="0.2" max="1" step="0.02"> <b id="opOut"></b></label>
+    <label>Sparks <input type="range" id="sparks" min="0" max="24" step="1"> <b id="sparksOut"></b></label>
+    <label>Spark size <input type="range" id="jag" min="0.04" max="0.3" step="0.01"> <b id="jagOut"></b></label>
+    <label>Spark thickness <input type="range" id="strands" min="1" max="4" step="1"> <b id="strandsOut"></b></label>
+    <p>Changes show at once, on dice already on the table too. Tell me the numbers you like and the game will use them.</p>
+    <div class="pv-row">
+      <button type="button" data-roll="null">🎲 Null check</button>
+      <button type="button" data-roll="mix">🎲 Null next to DEX</button>
+      <button type="button" id="pvOk" disabled>Close dice</button>
+    </div>
+  </div>
+</div>
+
+<section id="diceRollShell" class="dice-roll-shell" hidden aria-live="polite">
+  <div id="diceRollStage" class="dice-roll-stage">
+    <div class="dice-roll-copy"><strong id="diceRollTitle">Rolling</strong><span id="diceRollSubtitle"></span></div>
+    <div id="diceRollCanvas" class="dice-roll-canvas"></div>
+    <strong id="diceRollResult" class="dice-roll-result" hidden></strong>
+    <div id="diceRollActions" class="dice-roll-actions"></div>
+  </div>
+</section>
+
+<script type="module">
+import { PhysicalDiceRoller, NEGATIVE_TINT, NEGATIVE_STROBE } from "./js/dice-roller.js";
+import { ATTRIBUTE_COLORS } from "./js/ui/attrcolors.js";
+import { sound } from "./js/ui/sound.js";
+
+const $ = (id) => document.getElementById(id);
+const roller = new PhysicalDiceRoller({
+  shell: $("diceRollShell"), stage: $("diceRollStage"), title: $("diceRollTitle"), subtitle: $("diceRollSubtitle"),
+  result: $("diceRollResult"), actions: $("diceRollActions"), canvasHost: $("diceRollCanvas"),
+  onRollStart: () => sound.diceRoll?.(),
+});
+
+// The tuning controls: they change the strobe live
+const hex = (c) => `#${c.getHexString()}`;
+$("hz").value = NEGATIVE_STROBE.hz; $("c1").value = hex(NEGATIVE_STROBE.glow[0]); $("c2").value = hex(NEGATIVE_STROBE.glow[1]);
+$("op").value = NEGATIVE_STROBE.opacity; $("op").addEventListener("input", () => { NEGATIVE_STROBE.opacity = Number($("op").value); show(); });
+const SP = NEGATIVE_STROBE.sparks;
+$("jag").value = SP.jag; $("strands").value = SP.strands;
+$("jag").addEventListener("input", () => { SP.jag = Number($("jag").value); show(); });
+$("strands").addEventListener("input", () => { SP.strands = Number($("strands").value); show(); });
+$("glow").value = NEGATIVE_STROBE.strength; $("sparks").value = NEGATIVE_STROBE.sparks.count;
+$("glow").addEventListener("input", () => { NEGATIVE_STROBE.strength = Number($("glow").value); show(); });
+$("sparks").addEventListener("input", () => { NEGATIVE_STROBE.sparks.count = Number($("sparks").value); show(); });
+const show = () => { $("jagOut").textContent = `${Math.round(SP.jag * 100)}`; $("strandsOut").textContent = `×${SP.strands}`; $("opOut").textContent = `${Math.round((1 - NEGATIVE_STROBE.opacity) * 100)}% clear`; $("glowOut").textContent = `×${NEGATIVE_STROBE.strength}`; $("sparksOut").textContent = NEGATIVE_STROBE.sparks.count ? `${NEGATIVE_STROBE.sparks.count} at a time` : "off"; $("hzOut").textContent = `${NEGATIVE_STROBE.hz} a second`; $("c1Out").textContent = $("c1").value; $("c2Out").textContent = $("c2").value; };
+$("hz").addEventListener("input", () => { NEGATIVE_STROBE.hz = Number($("hz").value); show(); });
+$("c1").addEventListener("input", () => { NEGATIVE_STROBE.glow[0].set($("c1").value); show(); });
+$("c2").addEventListener("input", () => { NEGATIVE_STROBE.glow[1].set($("c2").value); show(); });
+show();
+const ROLLS = {
+  null: { sides: [8, 6, 6], colors: [NEGATIVE_TINT, NEGATIVE_TINT, NEGATIVE_TINT], title: "Null check", who: "NUL 1d8 + 2d6" },
+  mix: { sides: [8, 6, 6, 8, 6], colors: [NEGATIVE_TINT, NEGATIVE_TINT, NEGATIVE_TINT, ATTRIBUTE_COLORS.DEX, ATTRIBUTE_COLORS.DEX], title: "Null and DEX", who: "NUL (black) · DEX (blue)" },
+};
+const btns = [...document.querySelectorAll("[data-roll]")];
+btns.forEach((btn) => btn.addEventListener("click", () => {
+  sound.unlock?.();
+  const r = ROLLS[btn.dataset.roll];
+  btns.forEach((b) => (b.disabled = true));
+  roller.rollPool({
+    keepDice: true, sides: r.sides, colors: r.colors, title: r.title, subtitle: r.who, fusion: false,
+    onResolved: (results) => { $("diceRollTitle").textContent = `${r.title} ${results.reduce((a, b) => a + b, 0)}`; },
+    onSettled: async () => {
+      $("pvOk").disabled = false;
+      await new Promise((res) => { $("pvOk").onclick = res; });
+      $("pvOk").disabled = true;
+      roller.stop?.();
+      $("diceRollShell").hidden = true;
+      $("diceRollActions").innerHTML = "";
+      btns.forEach((b) => (b.disabled = false));
+    },
+  });
+}));
+</script>
+</body>
+</html>
