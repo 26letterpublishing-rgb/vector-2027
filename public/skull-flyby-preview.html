@@ -24,7 +24,7 @@ body{margin:0;background:#030604;color:#c9d6cd;font:15px/1.5 system-ui,sans-seri
 .label{text-align:center;font-size:13px;color:#9bb0a2;margin-top:6px}
 .label b{color:#e4efe6}
 .tl{max-width:900px;margin:10px auto 0;padding:0 16px}
-.track{position:relative;height:74px;border:1px solid #2a3a30;border-radius:10px;background:#07100b;overflow:hidden}
+.track{position:relative;height:100px;border:1px solid #2a3a30;border-radius:10px;background:#07100b;overflow:hidden}
 .seg{position:absolute;top:10px;height:22px;border-radius:6px;background:#7c2d12;border:1px solid #f97316;color:#ffedd5;font-size:11px;padding:2px 6px;white-space:nowrap;overflow:hidden}
 .tick{position:absolute;bottom:4px;font-size:10px;color:#6b7f72;transform:translateX(-50%)}
 .head{position:absolute;top:0;bottom:0;width:2px;background:#4ade80;left:0}
@@ -47,14 +47,14 @@ button:focus-visible{outline:2px solid #4ade80;outline-offset:2px}
 </div>
 <div class="ctl">
   <button type="button" id="go">Start</button><span id="clock"></span>
-  <label>Gap between phones <input type="range" id="gap" min="0" max="2" step="0.05" value="0.3"> <span id="gapv">0.3 s</span></label>
+  <label><span id="gapl">Overlap between phones</span> <input type="range" id="gap" min="-2" max="2" step="0.05" value="-0.5" aria-describedby="gapv"> <span id="gapv">0.5 s</span></label>
   <label><input type="checkbox" id="snd" checked> Sound</label>
 </div>
 <script type="module">
 import { skullFlyBy, FLYBY } from "./js/ui/skullflyby.js";
 import { sound } from "./js/ui/sound.js";
 // *My timing: the Ghostwalker's phone first; each next phone starts once the skull has left the one before plus a gap
-// (0.3 s; the slider changes it). Phones in seat order, so on a table laid out like this it seems to
+// (now overlapping by 0.5 s; the slider changes it). Phones in seat order, so on a table laid out like this it seems to
 // fly from phone to phone, always left to right.
 const PCS = [
   { name: "Rook Novak", who: "Ghostwalker · the skull bit them before · starts it" },
@@ -65,7 +65,7 @@ const phones = document.getElementById("phones");
 phones.innerHTML = PCS.map((p, i) => `<div><div class="phone" data-i="${i}"><div class="screen"><h3>${p.name}</h3><div class="who">${i === 0 ? "Ghostwalker" : "PC"}</div>
   <div class="mini"><div>STR<b>${3 + i}</b></div><div>DEX<b>${6 - i}</b></div><div>NUL<b>${i ? 0 : 12}</b></div><div>REA<b>${5 + i}</b></div><div>PER<b>${4}</b></div><div>INT<b>${5 - i}</b></div></div>
   <div class="hexes"></div></div></div><div class="label"><b>Phone ${i + 1}</b> · ${p.name}</div></div>`).join("");
-let gap = 0.3; // Jason: "much more rapid between phones"
+let gap = -0.5; // Jason: "overlap by about .5 seconds" (negative = the next phone starts before this one ends)
 const total = () => PCS.length * FLYBY.flySec + (PCS.length - 1) * gap;
 const startAt = (i) => i * (FLYBY.flySec + gap);
 function drawTimeline() {
@@ -73,7 +73,7 @@ function drawTimeline() {
   track.querySelectorAll(".seg,.tick").forEach((n) => n.remove());
   PCS.forEach((p, i) => {
     const s = document.createElement("div"); s.className = "seg";
-    s.style.left = `${(startAt(i) / T) * 100}%`; s.style.width = `${(FLYBY.flySec / T) * 100}%`; s.style.top = `${8 + i * 0}px`;
+    s.style.left = `${(startAt(i) / T) * 100}%`; s.style.width = `${(FLYBY.flySec / T) * 100}%`; s.style.top = `${6 + i * 24}px`;
     s.textContent = `Phone ${i + 1}`;
     track.append(s);
   });
@@ -81,7 +81,7 @@ function drawTimeline() {
   document.getElementById("rows").innerHTML = PCS.map((p, i) => `<tr><td>Phone ${i + 1}</td><td>${p.name} <small style="color:#6b7f72">(${p.who})</small></td><td>${startAt(i).toFixed(2)} s</td><td>${(startAt(i) + FLYBY.flySec).toFixed(2)} s</td></tr>`).join("");
 }
 drawTimeline();
-document.getElementById("gap").addEventListener("input", (e) => { gap = Number(e.target.value); document.getElementById("gapv").textContent = `${gap} s`; drawTimeline(); });
+document.getElementById("gap").addEventListener("input", (e) => { gap = Number(e.target.value); document.getElementById("gapl").textContent = gap < 0 ? "Overlap between phones" : "Gap between phones"; document.getElementById("gapv").textContent = `${Math.abs(gap)} s`; drawTimeline(); });
 const go = document.getElementById("go"), head = document.getElementById("head"), clock = document.getElementById("clock");
 go.addEventListener("click", async () => {
   go.disabled = true; sound.unlock?.();
