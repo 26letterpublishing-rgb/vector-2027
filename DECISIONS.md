@@ -6884,3 +6884,13 @@ row on every screen (engine/network.js silhouetteChoices; preview portrait-grid-
 - Other: the androgynous ones, then male and female in turn.
 - Nordic Flaxen has 9 in all, so it gets one Human androgynous picture too (Jason: "For Nordic Flaxen, just add an
   androgynous human image. its fine if one option has dark hair").
+
+## 2026-12-15: The getaway driver's backstory, like the Thief's
+
+Jason: "Make the Getaway Driver backstory like the Thief one." A first job of Vehicles (a getaway driver) gets the same
+questions as a Thief (street nickname; got caught or walked away) with its own answers and story:
+- Got caught: The police knew your car / A traffic camera caught your plates / Your crew sold you out / You drove for
+  the wrong people. Walked away: A chase went too far / The crew stopped paying your cut / Something better came along /
+  You crashed on a job.
+- "At 19 you started driving getaway cars", driver nickname origins (a crew boss on the radio, fake plates, police
+  scanners...), its own endings and rough-years lead-ins. Both live in engine/backstory.js CRIME_JOBS.

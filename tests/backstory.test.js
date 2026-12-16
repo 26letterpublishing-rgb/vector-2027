@@ -196,3 +196,14 @@ test("A Thief's first job: no coworkers, no firing (Jason, 2026-12-15)", async (
   assert.equal(jobEndOptions({ skill2: "Brawn" }), JOB_END);
   assert.ok(THIEF_END.fired.some((o) => o.label === "The police knew you by name"));
 });
+
+test("A getaway driver's first job reads like the Thief's (Jason, 2026-12-15)", async () => {
+  const { jobQuestions, jobEndOptions, DRIVER_END, leadIn, cleanAnswers, writeBackstory } = await import("../public/js/engine/backstory.js");
+  const a = { skill2: "Vehicles" };
+  assert.equal(jobQuestions(a).fired, "Got caught");
+  assert.equal(jobEndOptions(a), DRIVER_END);
+  assert.ok(DRIVER_END.fired.some((o) => o.label === "A traffic camera caught your plates"));
+  const full = cleanAnswers({ ...base, skill2: "Vehicles", jobEnd: "quit", jobWhy: "hurt" });
+  assert.match(String(writeBackstory(full, { meetup: "debt" })), /you started driving getaway cars[^]*you crashed on a job/);
+  assert.equal(leadIn("rough", full), "The crash healed slower than the bills piled up.");
+});

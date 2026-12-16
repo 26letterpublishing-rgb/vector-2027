@@ -69,17 +69,86 @@ export const JOB_END = {
   fired: opts([["score", "Your Vector Score jumped", "vectorScore"], ["automation", "Replaced by automation"], ["boss", "You told the boss what you really thought"], ["blame", "Something went missing and you got the blame"]]),
   quit: opts([["burnout", "Burned out"], ["unpaid", "The pay never came"], ["better", "Something better came along"], ["hurt", "Got hurt on the job"]]),
 };
-// A thief's first "job" (Jason, 2026-12-15: "When a player chooses a Thief as their job, the rest of the questions
-// feel strange"): no coworkers, no boss. The same answer keys ("fired" = got caught, "quit" = walked away), with a
-// thief's own questions, reasons and story lines.
-export const isThiefJob = (a = {}) => a.skill2 === "Thievery";
-export const THIEF_END = {
-  fired: opts([["cops", "The police knew you by name"], ["camera", "A camera caught your face"], ["partner", "Your partner sold you out"], ["mark", "You robbed the wrong person"]]),
-  quit: opts([["close", "A job went too close"], ["cut", "Your fence stopped paying your cut"], ["better", "Something better came along"], ["hurt", "You got hurt on a job"]]),
+// Crime jobs (Jason, 2026-12-15: "When a player chooses a Thief as their job, the rest of the questions feel
+// strange"; then "Make the Getaway Driver backstory like the Thief one"): no coworkers, no boss. The same answer keys
+// ("fired" = got caught, "quit" = walked away), with each job's own reasons, lead-ins and story lines. Keyed by the
+// first job's Skill (SKILL_JOBS: Thievery = a thief, Vehicles = a getaway driver).
+const CRIME_JOBS = {
+  Thievery: {
+    start: "you started stealing for a living",
+    end: {
+      fired: opts([["cops", "The police knew you by name"], ["camera", "A camera caught your face"], ["partner", "Your partner sold you out"], ["mark", "You robbed the wrong person"]]),
+      quit: opts([["close", "A job went too close"], ["cut", "Your fence stopped paying your cut"], ["better", "Something better came along"], ["hurt", "You got hurt on a job"]]),
+    },
+    story: {
+      cops: "Then the police started greeting you by name. A thief everyone recognizes isn't a thief for long.",
+      camera: "Then a camera caught your face clean, and the Network matched it before you got home.",
+      partner: "Then your partner got picked up and traded your name for a lighter sentence.",
+      mark: "Then you robbed the wrong person. They didn't call the police. They did worse.",
+      close: "Then one job went too close: someone was home who shouldn't have been. You walked away that night and didn't go back.",
+      cut: "Then your fence stopped paying your cut, and there was nobody you could complain to.",
+      better: "Then something better came along, or it looked that way at the time. The lead turned out to be a scam.",
+      hurt: "Then you got hurt on a job, and there's no insurance for a thief.",
+    },
+    lead: {
+      cops: "With the police watching your every move, you had to lie low.",
+      camera: "Once your face was in the system, no honest job would take you.",
+      partner: "With your partner talking, you had to disappear for a while.",
+      mark: "The person you robbed had friends, and they were looking for you.",
+      close: "Going straight was harder than it looked.",
+      cut: "Your fence had kept your money, and your savings ran out fast.",
+    },
+    nick: [
+      "Your fence called you that the first time you sold to them",
+      "It was the name on your first fake ID",
+      "A cop wrote it in your file",
+      "Your crew gave it to you after your first job",
+      "Somebody shouted it after you as you ran",
+      "It was what the neighborhood whispered when things went missing",
+    ],
+  },
+  Vehicles: {
+    start: "you started driving getaway cars",
+    end: {
+      fired: opts([["cops", "The police knew your car"], ["camera", "A traffic camera caught your plates"], ["partner", "Your crew sold you out"], ["mark", "You drove for the wrong people"]]),
+      quit: opts([["close", "A chase went too far"], ["cut", "The crew stopped paying your cut"], ["better", "Something better came along"], ["hurt", "You crashed on a job"]]),
+    },
+    story: {
+      cops: "Then the police started spotting your car before they saw your face. A getaway driver everyone recognizes isn't a getaway driver for long.",
+      camera: "Then a traffic camera caught your plates mid-chase, and the Network had your name before you ditched the car.",
+      partner: "Then your crew got picked up and traded your name for a lighter sentence.",
+      mark: "Then you drove for the wrong people. When the job went bad, they decided you knew too much.",
+      close: "Then one chase went too far: a red light, a crosswalk, someone who barely got out of the way. You parked the car that night and didn't go back.",
+      cut: "Then the crew stopped paying your cut, and there was nobody you could complain to.",
+      better: "Then something better came along, or it looked that way at the time. The lead turned out to be a scam.",
+      hurt: "Then you crashed on a job, and there's no insurance for a getaway driver.",
+    },
+    lead: {
+      cops: "With every patrol car looking for yours, you had to lie low.",
+      camera: "Once your plates were flagged, no honest job would take you.",
+      partner: "With your crew talking, you had to disappear for a while.",
+      mark: "The people you drove for wanted you quiet, and they were looking for you.",
+      close: "Going straight was harder than it looked.",
+      cut: "The crew had kept your money, and your savings ran out fast.",
+      hurt: "The crash healed slower than the bills piled up.",
+    },
+    nick: [
+      "A crew boss called you that over the radio",
+      "It was the name on your first set of fake plates",
+      "A cop wrote it in your file",
+      "Your crew gave it to you after your first clean getaway",
+      "The police scanners started calling you that",
+      "The other drivers called you that after you lost your first chase car",
+    ],
+  },
 };
-export const jobEndOptions = (a = {}) => (isThiefJob(a) ? THIEF_END : JOB_END);
+export const crimeJob = (a = {}) => CRIME_JOBS[a.skill2] || null;
+export const isThiefJob = (a = {}) => a.skill2 === "Thievery";
+export const THIEF_END = CRIME_JOBS.Thievery.end;
+export const DRIVER_END = CRIME_JOBS.Vehicles.end;
+export const jobEndOptions = (a = {}) => crimeJob(a)?.end || JOB_END;
 // The three questions after "Your first real job used…", worded for the job.
-export const jobQuestions = (a = {}) => isThiefJob(a)
+export const jobQuestions = (a = {}) => crimeJob(a)
   ? { nickname: "What did people on the street start calling you?", end: "Did that life end because you got caught, or because you walked away?", fired: "Got caught", quit: "Walked away", whyFired: "How did you get caught?", whyQuit: "Why did you walk away?" }
   : { nickname: "What did people at work start calling you?", end: "Did that job end because you were fired, or because you quit?", fired: "Fired", quit: "Quit", whyFired: "Why were you fired?", whyQuit: "Why did you quit?" };
 export const ROUGH = opts([["couch", "Couch-surfing"], ["car", "Living in your car"], ["collectors", "Collectors at the door"], ["crowd", "A bad crowd"], ["loss", "Losing someone close"], ["homeless", "Homeless"], ["survive", "I did what I had to do to survive…"]]);
@@ -193,18 +262,12 @@ export function leadIn(step, a = {}) {
     }[a.raisedBy] || "";
     return "";
   }
+  if (step === "rough" && crimeJob(a)?.lead[a.jobWhy]) return crimeJob(a).lead[a.jobWhy];
   if (step === "rough") return {
     score: "With a Vector Score like yours, nobody else would hire you either.",
     automation: "The machines took the next job too, and the one after that.",
     boss: "Word got around about what you told the boss. Nobody else would hire you.",
     blame: "The blame followed you, and no one wanted to hire a thief.",
-    // a thief's (THIEF_END)
-    cops: "With the police watching your every move, you had to lie low.",
-    camera: "Once your face was in the system, no honest job would take you.",
-    partner: "With your partner talking, you had to disappear for a while.",
-    mark: "The person you robbed had friends, and they were looking for you.",
-    close: "Going straight was harder than it looked.",
-    cut: "Your fence had kept your money, and your savings ran out fast.",
     burnout: "You needed rest, but the rent never does.",
     unpaid: "You'd worked for nothing, and your savings ran out fast.",
     better: "It turns out your lead on a better job was a scam.",
@@ -361,7 +424,7 @@ export function pageError(page, a, setup, race = null) {
     case "young":
       if (!ALL_SKILLS.includes(a.skill2)) return "Choose a Skill.";
       if (!String(a.nickname || "").trim()) return "What did people call you?";
-      if (!a.jobEnd || !inList(jobEndOptions(a)[a.jobEnd], a.jobWhy)) return isThiefJob(a) ? "How did that life end?" : "How did the job end?";
+      if (!a.jobEnd || !inList(jobEndOptions(a)[a.jobEnd], a.jobWhy)) return crimeJob(a) ? "How did that life end?" : "How did the job end?";
       return null;
     case "adult":
       if (!inList(ROUGH, a.rough)) return "What was the worst of it?";
@@ -517,15 +580,6 @@ function seasonText(month) {
     : month <= 8 ? "You were a summer baby, born in a heatwave that broke three city records."
     : "You were an autumn baby, born the same week the rent went up.";
 }
-// Where a thief's nickname came from (no coworkers or lockers).
-const THIEF_NICK_ORIGINS = [
-  "Your fence called you that the first time you sold to them",
-  "It was the name on your first fake ID",
-  "A cop wrote it in your file",
-  "Your crew gave it to you after your first job",
-  "Somebody shouted it after you as you ran",
-  "It was what the neighborhood whispered when things went missing",
-];
 const NICK_ORIGINS = [
   "It started as a joke on your first day",
   "Your supervisor said it once over the radio",
@@ -612,19 +666,10 @@ function youngText(a) {
     better: "Then something better came along, or it looked that way at the time. The lead on that better job turned out to be a scam.",
     hurt: "Then you got hurt on the job, and the company's insurance covered exactly none of it.",
   }[a.jobWhy] || "";
-  if (isThiefJob(a)) {
-    const theft = {
-      cops: "Then the police started greeting you by name. A thief everyone recognizes isn't a thief for long.",
-      camera: "Then a camera caught your face clean, and the Network matched it before you got home.",
-      partner: "Then your partner got picked up and traded your name for a lighter sentence.",
-      mark: "Then you robbed the wrong person. They didn't call the police. They did worse.",
-      close: "Then one job went too close: someone was home who shouldn't have been. You walked away that night and didn't go back.",
-      cut: "Then your fence stopped paying your cut, and there was nobody you could complain to.",
-      better: "Then something better came along, or it looked that way at the time. The lead turned out to be a scam.",
-      hurt: "Then you got hurt on a job, and there's no insurance for a thief.",
-    }[a.jobWhy] || "";
-    const thiefStart = a.age > AGE_MAX ? `At ${age}, after a long life of odd work under borrowed names, you started stealing for a living` : `At ${age} you started stealing for a living`;
-    return `${thiefStart}, which is where you learned Thievery. That's where people started calling you ${a.nickname}. ${THIEF_NICK_ORIGINS[(a.seed || 0) % THIEF_NICK_ORIGINS.length]}, and it stuck. ${theft}`;
+  const crime = crimeJob(a);
+  if (crime) {
+    const lead = a.age > AGE_MAX ? `At ${age}, after a long life of odd work under borrowed names, ${crime.start}` : `At ${age} ${crime.start}`;
+    return `${lead}, which is where you learned ${a.skill2}. That's where people started calling you ${a.nickname}. ${crime.nick[(a.seed || 0) % crime.nick.length]}, and it stuck. ${crime.story[a.jobWhy] || ""}`;
   }
   return `${start}, as ${jobFor(a.skill2)}, which is where you learned ${a.skill2}. That's where people started calling you ${a.nickname}. ${NICK_ORIGINS[(a.seed || 0) % NICK_ORIGINS.length]}, and it stuck. ${ended}`;
 }
