@@ -7165,3 +7165,12 @@ Jason: "so this thing doesn't become too overpowered... the invisibility doesn't
 - The clock starts when they're hidden: Null 13 = 16.25 s, 14 = 17.5 s, 15 = 18.75 s, 16 = 20 s. When it runs out, everyone sees the teleport and the log says it ran out.
 - More Moves while hidden don't reset the clock. Once seen again, a new Move can hide them again with a fresh clock.
 - engine/unseen.js (UNSEEN_RULES), tests/unseen.test.js.
+
+## 2026-12-16: Hallucination #64, the broken jingle
+
+Jason: "Remember that little jingle we created for the musical easter egg? It played random tones that slowly merged into the tune, while showing those glitch characters? New hallucination. After the Network tab is accessed, wait 30 seconds and play the broken jingle 4 times with the glitch sprites." Preview approved: "approved, add it".
+
+- One jingle = the title song morph: 8 background alerts sliding from random chirps toward the chorus. The gaps are short (0.9 s down to 0.3 s), 1.6 s between plays: about 37 s in all.
+- One bright glitch glyph per note, anywhere on the screen.
+- Waits for the next visit to the Network tab; the 30 s count only while the page is showing and keep going on other tabs. Waits for the game sound to be on. In or out of a fight.
+- ui/brokenjingle.js (JINGLE timings); public/broken-jingle-preview.html.
