@@ -35,6 +35,7 @@ label{display:flex;gap:8px;align-items:center;font-family:system-ui,sans-serif;f
   <div class="ctl">
     <button type="button" class="go" id="go">Start</button>
     <label>Loudness <input type="range" id="vol" min="0.1" max="1" step="0.05" value="1"> <span id="volv">100%</span></label>
+    <label><input type="checkbox" id="nf"> No flashing (the game setting)</label>
   </div>
   <p class="note" id="note"></p>
 </div>
@@ -46,7 +47,7 @@ vol.addEventListener("input", () => { document.getElementById("volv").textConten
 document.getElementById("go").addEventListener("click", async (e) => {
   sound.unlock?.();
   const t0 = performance.now();
-  await showEmergencyAlert({ volume: Number(vol.value) });
+  await showEmergencyAlert({ volume: Number(vol.value), noFlash: document.getElementById("nf").checked });
   note.textContent = `Dismissed after ${((performance.now() - t0) / 1000).toFixed(1)} s.`;
   e.target.focus();
 });

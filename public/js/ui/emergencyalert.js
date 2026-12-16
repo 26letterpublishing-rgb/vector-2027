@@ -3,6 +3,8 @@
 // doesn't mention zombies. Theres a dismiss button that can be clicked to stop the alarm and return to the app."
 // Then: "Lets make the alarm stop after 20 seconds. Change it so its red text on a black background" (red here at
 // Jason's word, though red is otherwise kept for game-wide pauses). The alert itself stays until Dismiss.
+// Then: "Have the top area that says emergency alert civil danger have a flashing white/red background. The text would
+// adjust color to compensate": red on white, then white on red, *twice a second; with No flashing on, *a slow fade.
 // *Mine: the card over a dimmed screen, the wording, the tone (two tones together at 853 and 960 Hz, the pitch emergency alerts use,
 // in the long-short-short rhythm, pushed hard through a limiter so it is as loud as the device allows), and the phone
 // buzzing along where the browser can. Nothing real changes.
@@ -29,10 +31,14 @@ const STYLE = `
 .ge-eas-card{width:min(92vw,420px);max-height:86vh;overflow:auto;border-radius:22px;background:#000;color:${RED};border:1px solid ${RED};
   box-shadow:0 20px 60px rgba(0,0,0,.6);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   animation:ge-eas-pop .3s cubic-bezier(.2,1.3,.4,1) both}
+.ge-eas-top{--fg:${RED};--bg:#fff;background:var(--bg);color:var(--fg);border-radius:21px 21px 0 0;margin-bottom:14px;animation:ge-eas-flash 1s steps(1,end) infinite}
+.ge-eas-top.soft{animation:ge-eas-fade 3s ease-in-out infinite alternate}
+@keyframes ge-eas-flash{0%{--fg:${RED};--bg:#fff;background:#fff;color:${RED}}50%{--fg:#fff;--bg:${RED};background:${RED};color:#fff}}
+@keyframes ge-eas-fade{from{background:#fff;color:${RED}}to{background:${RED};color:#fff}}
 .ge-eas-head{display:flex;align-items:center;gap:10px;padding:18px 20px 4px}
 .ge-eas-head svg{width:30px;height:30px;flex:none}
 .ge-eas-kind{font-weight:700;font-size:17px;letter-spacing:.01em}
-.ge-eas-title{padding:2px 20px 10px;font-weight:700;font-size:20px;color:${RED}}
+.ge-eas-title{padding:2px 20px 14px;font-weight:700;font-size:20px;color:inherit}
 .ge-eas-text{padding:0 20px 16px;color:${RED};font-size:15.5px}
 .ge-eas-text p{margin:0 0 10px}
 .ge-eas-from{padding:0 20px 18px;color:${RED};opacity:.8;font-size:13.5px}
@@ -42,10 +48,10 @@ const STYLE = `
 .ge-eas-dismiss:focus-visible{outline:3px solid ${RED};outline-offset:-3px}
 @keyframes ge-eas-in{from{opacity:0}to{opacity:1}}
 @keyframes ge-eas-pop{from{transform:scale(1.08)}to{transform:none}}
-@media (prefers-reduced-motion: reduce){.ge-eas,.ge-eas-card{animation:none}}`;
+@media (prefers-reduced-motion: reduce){.ge-eas,.ge-eas-card{animation:none}.ge-eas-top{animation:ge-eas-fade 3s ease-in-out infinite alternate}}`;
 let styled = false;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const SIGN = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 30 28H2z" fill="${RED}" stroke="${RED}" stroke-width="2" stroke-linejoin="round"/><path d="M16 11v9" stroke="#000" stroke-width="3.2" stroke-linecap="round"/><circle cx="16" cy="24" r="1.9" fill="#000"/></svg>`;
+const SIGN = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 30 28H2z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M16 11v9" class="ge-eas-mark" stroke="#000" stroke-width="3.2" stroke-linecap="round"/><circle cx="16" cy="24" r="1.9" class="ge-eas-dot" fill="#000"/></svg>`;
 
 // The alarm: 853 Hz and 960 Hz together, in a long-short-short rhythm, loud. Returns stop().
 // volume: 0–1 on top of the player's Effects and Master volumes (1 = as loud as it goes).
@@ -93,7 +99,8 @@ export function alarm(volume = 1) {
 let showing = false;
 export const emergencyShowing = () => showing;
 // Shows the alert and sounds the alarm until Dismiss. Resolves when dismissed. host: where to put it (default the page).
-export function showEmergencyAlert({ host = document.body, volume = 1, alert = EMERGENCY_ALERT } = {}) {
+// noFlash: the player's "No flashing" setting (the top band fades slowly instead).
+export function showEmergencyAlert({ host = document.body, volume = 1, alert = EMERGENCY_ALERT, noFlash = false } = {}) {
   if (showing) return Promise.resolve(false);
   showing = true;
   if (!styled) { const s = document.createElement("style"); s.textContent = STYLE; document.head.append(s); styled = true; }
@@ -101,8 +108,8 @@ export function showEmergencyAlert({ host = document.body, volume = 1, alert = E
   wrap.className = "ge-eas";
   if (host !== document.body) wrap.style.position = "absolute";
   wrap.innerHTML = `<div class="ge-eas-card" role="alertdialog" aria-modal="true" aria-labelledby="ge-eas-t" aria-describedby="ge-eas-d">
-    <div class="ge-eas-head">${SIGN}<span class="ge-eas-kind">${esc(alert.kind)}</span></div>
-    <div class="ge-eas-title" id="ge-eas-t">${esc(alert.title)}</div>
+    <div class="ge-eas-top${noFlash ? " soft" : ""}"><div class="ge-eas-head">${SIGN}<span class="ge-eas-kind">${esc(alert.kind)}</span></div>
+    <div class="ge-eas-title" id="ge-eas-t">${esc(alert.title)}</div></div>
     <div class="ge-eas-text" id="ge-eas-d">${alert.text.map((p) => `<p>${esc(p)}</p>`).join("")}</div>
     <div class="ge-eas-from">${esc(alert.from)}</div>
     <button type="button" class="ge-eas-dismiss">Dismiss</button></div>`;
