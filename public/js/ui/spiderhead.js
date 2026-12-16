@@ -7,24 +7,26 @@
 // of everything (the lens no longer matters).
 import { lensHooks } from "./magnifier.js";
 
-// size, skin (0 = pale, 0.5 = brown, 1 = dark) and smile (1 = as first drawn) are the preview's sliders.
-export const SPIDERHEAD = { headPx: 15, size: 1, skin: 0, smile: 1, findSec: 0.35, sproutSec: 0.7, staresSec: 0.25, runSpeed: 560 };
-// Skin tones along the slider: [highlight, mid, edge, ear]
-const TONES = [
-  [[236, 227, 215], [195, 182, 167], [94, 84, 74], [156, 143, 129]],
-  [[214, 172, 136], [164, 118, 84], [72, 46, 30], [140, 98, 70]],
-  [[132, 90, 66], [88, 56, 38], [30, 18, 12], [74, 47, 32]],
-];
-function tone(v, i) {
-  const p = Math.max(0, Math.min(1, v)) * (TONES.length - 1), a = Math.floor(Math.min(p, TONES.length - 2)), f = p - a;
-  const c = TONES[a][i].map((x, j) => Math.round(x + (TONES[a + 1][i][j] - x) * f));
-  return `rgb(${c.join(",")})`;
+// size, skin (any colour, Jason: "i need all colors for the face, not just human skin tones") and smile (1 = as first
+// drawn) are the preview's controls.
+export const SPIDERHEAD = { headPx: 15, size: 1, skin: "#c3b6a7", smile: 1, findSec: 0.35, sproutSec: 0.7, staresSec: 0.25, runSpeed: 560 };
+// The face's shades from its one colour: [highlight, mid, edge, ear]
+function tone(hex, i) {
+  const n = parseInt(String(hex).replace("#", ""), 16) || 0xc3b6a7;
+  let r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  let h = d === 0 ? 0 : mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h = (h * 60 + 360) % 360;
+  const L = [Math.min(0.93, l + 0.2), l, Math.max(0.04, l - 0.38), Math.max(0.05, l - 0.12)][i];
+  const S = [sat * 0.8, sat, sat * 0.9, sat][i];
+  return `hsl(${h.toFixed(0)}, ${(S * 100).toFixed(0)}%, ${(L * 100).toFixed(0)}%)`;
 }
 const rand = (a, b) => a + Math.random() * (b - a);
 
 // ----------------------------------------------------------------------------- the drawing ---
 // Centred on (0,0); R = half the head's width. legs 0..1 = how far the legs have grown; ph = the legs' gait.
-export function drawHead(g, R, { legs = 0, ph = 0, t = 0, skin = 0, smile = 1 } = {}) {
+export function drawHead(g, R, { legs = 0, ph = 0, t = 0, skin = SPIDERHEAD.skin, smile = 1 } = {}) {
   g.lineCap = "round"; g.lineJoin = "round";
   if (legs > 0) {
     for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) {
@@ -78,12 +80,12 @@ export function drawHead(g, R, { legs = 0, ph = 0, t = 0, skin = 0, smile = 1 } 
   }
   // nose
   g.strokeStyle = "rgba(70,45,35,.55)"; g.lineWidth = 0.035 * R;
-  g.beginPath(); g.moveTo(0.02 * R, -0.02 * R); g.quadraticCurveTo(0.08 * R, 0.17 * R, 0.0, 0.2 * R); g.stroke();
+  g.beginPath(); g.moveTo(0.02 * R, -0.04 * R); g.quadraticCurveTo(0.07 * R, 0.07 * R, 0.0, 0.09 * R); g.stroke();
   g.fillStyle = "rgba(30,15,10,.7)";
-  for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(sd * 0.07 * R, 0.21 * R, 0.04 * R, 0.025 * R, 0, 0, 7); g.fill(); }
+  for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(sd * 0.065 * R, 0.1 * R, 0.035 * R, 0.022 * R, 0, 0, 7); g.fill(); }
   // the grin: far too wide, corners pulled up toward the ears, packed with teeth
   const sm = Math.max(0.4, Math.min(1.6, smile));
-  const Rr = Math.min(0.74, 0.6 * (0.55 + 0.45 * sm)) * R, L = -Rr, cy = 0.33 * R;
+  const Rr = Math.min(0.74, 0.6 * (0.55 + 0.45 * sm)) * R, L = -Rr, cy = 0.2 * R; // higher (Jason)
   const top = (x) => cy + 0.2 * sm * R * (1 - (x / Rr) ** 2) - 0.06 * R * (x / Rr) ** 4;
   const bot = (x) => cy + Math.min(0.6, 0.42 * sm) * R * (1 - (x / Rr) ** 2) ** 0.8;
   g.fillStyle = "#1c0605";
@@ -108,7 +110,7 @@ export function drawHead(g, R, { legs = 0, ph = 0, t = 0, skin = 0, smile = 1 } 
   g.beginPath(); for (let x = L; x <= Rr; x += R * 0.04) (x === L ? g.moveTo : g.lineTo).call(g, x, bot(x)); g.stroke();
   // creases at the mouth's corners
   g.strokeStyle = "rgba(60,35,25,.5)"; g.lineWidth = 0.03 * R;
-  for (const sd of [-1, 1]) { g.beginPath(); g.arc(sd * (Rr - 0.05 * R), 0.25 * R, 0.16 * R, sd > 0 ? -0.5 : Math.PI - 1.3, sd > 0 ? 1.3 : Math.PI + 0.5); g.stroke(); }
+  for (const sd of [-1, 1]) { g.beginPath(); g.arc(sd * (Rr - 0.05 * R), cy - 0.08 * R, 0.16 * R, sd > 0 ? -0.5 : Math.PI - 1.3, sd > 0 ? 1.3 : Math.PI + 0.5); g.stroke(); }
   // chin shadow
   g.fillStyle = "rgba(40,25,20,.25)"; g.beginPath(); g.ellipse(0, 0.86 * R, 0.4 * R, 0.1 * R, 0, 0, 7); g.fill();
 }
