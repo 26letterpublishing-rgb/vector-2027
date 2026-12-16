@@ -79,7 +79,10 @@ export function beginSession(clock, now = Date.now()) {
 }
 
 export function passTime(clock, ms) {
-  clock.totalMs = (clock.totalMs || 0) + Math.max(0, Math.floor(Number(ms) || 0));
+  const add = Math.max(0, Math.floor(Number(ms) || 0));
+  clock.totalMs = (clock.totalMs || 0) + add;
+  // Kept apart too: hallucinations count only real play time (Jason, 2026-12-15: "Only real play time counts").
+  clock.skippedMs = (clock.skippedMs || 0) + add;
   return clock;
 }
 
@@ -93,7 +96,7 @@ export function holdForFight(clock, paused, now = Date.now()) {
 
 // What players are sent: the reading at sending time and whether it runs.
 export function clockView(clock, now = Date.now()) {
-  return { ms: clockMs(clock, now), running: isRunning(clock), session: clock?.session || 0, startDate: cleanStartDate(clock?.startDate) };
+  return { ms: clockMs(clock, now), running: isRunning(clock), session: clock?.session || 0, startDate: cleanStartDate(clock?.startDate), skipped: clock?.skippedMs || 0 };
 }
 
 // A player's local reading of a view received at `receivedAt`.
@@ -101,6 +104,8 @@ export function viewMs(view, receivedAt, now = Date.now()) {
   if (!view) return 0;
   return view.ms + (view.running ? Math.max(0, now - receivedAt) : 0);
 }
+// Real play time: the play clock without the GM's Skip ahead and the party's rests (passTime).
+export const realViewMs = (view, receivedAt, now = Date.now()) => Math.max(0, viewMs(view, receivedAt, now) - (view?.skipped || 0));
 
 // "6h 22m 18s" (days appear once there are any: "2d 3h 05m 00s").
 export function formatPlayTime(ms) {

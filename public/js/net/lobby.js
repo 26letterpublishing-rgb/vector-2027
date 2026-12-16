@@ -21,7 +21,7 @@ import { buy } from "../engine/advancement.js";
 import { firstArrival, cleanHeldId, newHeldId } from "./held.js"; // held changes (a phone that couldn't reach the GM)
 const HELD_WAIT_MS = 4000; // no answer from the GM's computer in this long: the phone does it itself*
 import { cleanCharacter } from "../engine/charfile.js";
-import { gameDate, isBirthday, cleanStartDate, CLOCK_KEY, newClock, loadClock, saveClock, clockMs, clockView, viewMs, isRunning, beginSession, pauseClock, resumeClock, passTime } from "../engine/playclock.js";
+import { gameDate, isBirthday, cleanStartDate, CLOCK_KEY, newClock, loadClock, saveClock, clockMs, clockView, viewMs, realViewMs, isRunning, beginSession, pauseClock, resumeClock, passTime } from "../engine/playclock.js";
 import { cleanLore, releaseLore } from "../engine/lorevideos.js";
 import { refreshArmorStats, sellItem, discardItem, BIRTHDAY_DISCOUNT, placeOrder, deliverDue, wearItem, primeBill, primeAction, attachTo, detachFrom, repairItem } from "../engine/shop.js";
 import { drawWeapons, stockKey, readStock, shopView } from "../engine/weaponlottery.js";
@@ -1795,6 +1795,7 @@ export class LobbyGuest {
 
   // The play clock as this device reads it now (ms), or null before the GM sent it.
   get clockMs() { return this.clock ? viewMs(this.clock, this.clockAt) : null; }
+  get realPlayMs() { return this.clock ? realViewMs(this.clock, this.clockAt) : null; } // without skips and rests
 
   receive(msg) {
     if (msg.clock) { this.clock = msg.clock; this.clockAt = Date.now(); this.handlers.onClock?.(); }

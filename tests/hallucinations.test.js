@@ -129,3 +129,16 @@ test("the GM's computer adds real hidden information only for Ghost Eyes", () =>
   assert.equal(ghostIntel(c, { honesty, story, chapterOn: false }).chapter, undefined);
   assert.equal(ghostIntel(c, { honesty, story: { ...story, active: "b" } }).chapter, undefined);
 });
+
+test("hallucinations count only real play time: Skip ahead and rests don't add any (Jason, 2026-12-15)", async () => {
+  const { newClock, beginSession, passTime, clockView, viewMs, realViewMs } = await import("../public/js/engine/playclock.js");
+  const clock = newClock();
+  beginSession(clock, 0);
+  passTime(clock, 8 * 3600000); // the GM skips 8 hours
+  const view = clockView(clock, 60000); // a minute of real play
+  assert.equal(viewMs(view, 60000, 60000), 8 * 3600000 + 60000);
+  assert.equal(realViewMs(view, 60000, 60000), 60000);
+  const k = newGhostClock();
+  tick(k, 0, ids());
+  assert.equal(tick(k, realViewMs(view, 60000, 60000), ids()).length, 1, "Null 16: one for the real minute, none for the 8 hours");
+});

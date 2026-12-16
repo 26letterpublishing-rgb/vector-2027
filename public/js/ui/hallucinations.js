@@ -854,7 +854,7 @@ function tickClock() {
   const key = `vector.ghostClock.${lobbyClient.code}.${c.id}`;
   if (key !== clockKey) { clockKey = key; clock = loadClock(key); }
   const before = JSON.stringify(clock);
-  const fresh = tickGhostQueue(clock, { playMs: lobbyClient.clockMs, nul: attributeRating(c, "NUL"), pick: () => pickAny(H)?.id });
+  const fresh = tickGhostQueue(clock, { playMs: lobbyClient.realPlayMs ?? lobbyClient.clockMs, nul: attributeRating(c, "NUL"), pick: () => pickAny(H)?.id });
   // The scarecrow, picked while practising: at once.
   if (fresh.includes("scarecrow") && inPractice() && playScarecrow()) { take("scarecrow"); logScarecrow(); }
   drain(fresh);

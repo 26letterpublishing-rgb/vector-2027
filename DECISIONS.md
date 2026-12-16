@@ -7066,3 +7066,13 @@ one that needs something real to show will "Wait until it can"; the two away one
   wait in the queue until it's there.
 - Code: engine/hallucinations.js `tickGhostQueue`, `pickAny`; ui/hallucinations.js `drain`. Older saved clocks
   keep what was waiting.
+
+## 2026-12-15: Hallucinations count only real play time
+
+Asked whether the GM's Skip ahead should add hallucinations (8 hours skipped at Null 16 would queue about 480),
+Jason: "Only real play time counts"
+
+- The play clock now also keeps how much was skipped (`skippedMs`: Skip ahead and the party's rests, both
+  `passTime`), sent to players as `skipped`. The hallucination clock runs on play time minus that
+  (`realViewMs`, LobbyGuest `realPlayMs`). Play time, the in-game date and Cart Mart drones are unchanged.
+- Skips made before today were already counted and stay counted.
