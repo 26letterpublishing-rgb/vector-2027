@@ -5,7 +5,7 @@ import { firstJobAge, writeBackstory, disclosureText, disclosureStage, numberWor
 import { newSetup } from "../public/js/engine/roomsetup.js";
 
 const setup = { ...newSetup(), meetup: "debt", org: "Jail Break", recruiter: "Vash Okoro", location: "Pier 9", date: "2081-01-01", time: "20:00", locked: true };
-const base = { sex: "Female", age: 28, birthday: { month: 3, day: 4 }, mother: true, father: false, name: "Mara Quill", kid: "quiet", skill1: "Stealth", friends: "one", lostAge: 14, lostWhy: "debt", skill2: "Vehicles", nickname: "Ghost", jobEnd: "fired", jobWhy: "blame", rough: "car", skill3: "Computers", skill4: "Gambling", f1: "declined", leased: "chemical", seed: 4242 };
+const base = { sex: "Female", age: 28, birthday: { month: 3, day: 4 }, mother: true, father: false, name: "Mara Quill", kid: "quiet", skill1: "Stealth", friends: "one", lostAge: 14, lostWhy: "debt", skill2: "Mechanics", nickname: "Ghost", jobEnd: "fired", jobWhy: "blame", rough: "car", skill3: "Computers", skill4: "Gambling", f1: "declined", leased: "chemical", seed: 4242 };
 
 test("the age bands: 1-20 young, 21-60 middle, 61+ elder", () => {
   assert.equal(disclosureStage(0), null);

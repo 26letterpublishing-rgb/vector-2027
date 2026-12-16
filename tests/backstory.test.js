@@ -8,7 +8,7 @@ import { createCharacter } from "../public/js/engine/creation.js";
 import { tierOf } from "../public/js/engine/weaponlottery.js";
 
 const setup = { ...newSetup(), meetup: "debt", org: "Jail Break", recruiter: "Vash Okoro", location: "Pier 9", date: "2081-01-01", time: "20:00", locked: true };
-const base = { sex: "Female", age: 28, birthday: { month: 3, day: 4 }, mother: true, father: false, name: "Mara Quill", kid: "quiet", skill1: "Stealth", friends: "one", lostAge: 14, lostWhy: "debt", skill2: "Vehicles", nickname: "Ghost", jobEnd: "fired", jobWhy: "blame", rough: "car", skill3: "Computers", skill4: "Gambling", f1: "declined", leased: "chemical", seed: 4242 };
+const base = { sex: "Female", age: 28, birthday: { month: 3, day: 4 }, mother: true, father: false, name: "Mara Quill", kid: "quiet", skill1: "Stealth", friends: "one", lostAge: 14, lostWhy: "debt", skill2: "Vehicles", nickname: "Ghost", jobEnd: "fired", jobWhy: "partner", rough: "car", skill3: "Computers", skill4: "Gambling", f1: "declined", leased: "chemical", seed: 4242 };
 
 // Answers every follow-up for a start and kind of kid with its first choice.
 function answered(meetup, kid) {
