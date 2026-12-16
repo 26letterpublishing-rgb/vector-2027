@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ghost Eyes hallucination preview: the video app</title>
+<link rel="stylesheet" href="css/app.css">
+<style>
+  body { color: #c9d6cd; min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
+  .pv-top { width: 100%; padding: 10px 16px; border-bottom: 1px solid #2a3a30; color: #9bb0a2; font-size: 13px; }
+  .pv-top b { color: #4ade80; letter-spacing: .12em; margin-right: 10px; }
+  .pv-wrap { width: min(560px, 100%); padding: 14px; }
+  .pv-attrs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .pv-attrs div { border: 1px solid #1f4a31; border-radius: 10px; padding: 12px; background: #07130c; font-size: 12px; color: #9bb0a2; }
+  .pv-attrs b { display: block; font-size: 20px; color: #e4efe6; }
+  .pv-ctl { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px dashed #2a3a30; font-size: 13px; color: #9bb0a2; }
+  .pv-ctl button { font: inherit; color: #e4efe6; background: #12221a; border: 1px solid #2c6a3d; border-radius: 8px; padding: 10px 14px; cursor: pointer; }
+  .pv-ctl label { display: flex; gap: 6px; align-items: center; }
+</style>
+</head>
+<body>
+<div class="pv-top"><b>VECTOR</b>Preview: Ghost Eyes hallucination, the video app. The screen fills with a video app's start screen. Tap it: a small grey bar loads to 98%, sticks, unloads backwards, then the screen goes to static, turns off like an old TV, flashes, and the game is back.</div>
+<div class="pv-wrap">
+  <div class="pv-attrs"><div>STR<b>4</b></div><div>DEX<b>6</b></div><div>INT<b>5</b></div><div>PER<b>3</b></div><div>REA<b>7</b></div><div>NUL<b>12</b></div></div>
+  <div class="pv-ctl">
+    <button type="button" data-go>Set off the hallucination</button>
+    <label><input type="checkbox" data-noflash> "No flashing" setting on</label>
+  </div>
+</div>
+<script type="module">
+import { videoApp } from "./js/ui/videoapp.js";
+import { sound } from "./js/ui/sound.js";
+const go = document.querySelector("[data-go]");
+go.addEventListener("click", async () => {
+  sound.unlock();
+  go.disabled = true;
+  await videoApp({ sound, noFlash: document.querySelector("[data-noflash]").checked });
+  go.disabled = false;
+});
+</script>
+</body>
+</html>
