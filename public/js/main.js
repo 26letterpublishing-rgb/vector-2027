@@ -3,7 +3,7 @@
 // John Doe view controls John (PC). Both views share one combat.
 import { firstArrival, cleanHeldId } from "./net/held.js";
 import { PhysicalDiceRoller } from "./dice-roller.js";
-import { textSizeRowHTML } from "./ui/textsize.js";
+import "./ui/magnifier.js";
 import { CARRY_RULES, LOOT_RULES, CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS, WEAPONS, GRENADES, GUN_RULES, ARMOR_RULES, ROCKET_RULES, TACKLE_RULES, PRONE_RULES, MECH_WEAPONS } from "./engine/config.js";
 import { SKILL_TEXT, skillFamily } from "./engine/creation.js";
 import { insightTier, MAX_TIER, INSIGHT_LEVELS } from "./engine/insight.js";
@@ -3090,7 +3090,6 @@ function startPractice() {
   $("viewGm").parentElement.appendChild(pill);
 }
 
-$("textSizeSetting").outerHTML = textSizeRowHTML(); // Text size (ui/textsize.js)
 // Settings › Return to main menu (Explore Features), or back to the room
 // lobby (an encounter: GM ends it for everyone; a phone just heads back).
 if (ENCOUNTER) {

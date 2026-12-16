@@ -6912,7 +6912,7 @@ near the bottom just have the toggle be my screenshot." (The screenshot: the top
   "Practice on the Training Dummy" row near the bottom is gone. Both pills stay on one line on a phone.
 - Hallucinations wait while practice is open and play once the player is back (up to 3), Jason: "2" (hold them).
 
-## 2026-12-15: Pinch-zoom off; a Text size setting instead
+## 2026-12-15: Pinch-zoom off; a Text size setting instead (replaced the same day: see the magnifier)
 
 Jason (iPhone): pinch-zooming showed Chrome's "Can't open this page" (the page ran out of memory and was killed: zooming
 redraws every glow, blur and animation at the bigger size). Jason: "Turn it off, but we will need a way to enlarge
@@ -6922,3 +6922,14 @@ text. Maybe a zoom function in the app?"
   way a browser's zoom does (laid out narrower, shown bigger), so anything sized to the screen still fits. Phones and
   tablets only; a computer has its own zoom (Ctrl +). On the fight screen's Settings and the GM's Settings tab.
 - On a narrow layout the top bar wraps onto a second line.
+
+## 2026-12-15: Pinch to magnify (replaces Text size)
+
+Jason: "if a player tries to pinch zoom, would it be possible to create a circular magnification area?" Then "With
+this feature, we wont need your old zoom function", and "I don't want to change font sizes."
+- Pinch-zoom stays off. Two fingers down show a round lens (190px) over the spot between them, about 2× bigger;
+  spreading the fingers magnifies up to about 3×, pinching in down to about 1.6×; it follows the fingers and closes
+  when one lifts. It sits above the fingers (below them near the top of the screen).
+- It copies only the small part of the page under the fingers (one card or line), so it can't run an iPhone out of
+  memory. ui/magnifier.js, loaded on every page; magnifier-preview.html is the preview.
+- The Text size setting is gone; no font sizes changed.
