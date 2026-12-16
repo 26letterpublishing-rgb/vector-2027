@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shared skull preview</title>
+<meta name="claude:search" content="A preview of a shared game hallucination on three phones side by side: a flaming skull flies past the Ghostwalker's phone roaring, then past each other player's phone one after another, with a timeline showing when it reaches each phone.">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#030604;color:#c9d6cd;font:15px/1.5 system-ui,sans-serif;min-height:100vh}
+.top{padding:12px 16px;border-bottom:1px solid #2a3a30;color:#9bb0a2;font-size:14px;max-width:1100px;margin:0 auto}
+.top b{color:#4ade80;letter-spacing:.12em;margin-right:10px}
+.phones{display:flex;gap:clamp(8px,2vw,28px);justify-content:center;padding:18px 10px 8px;flex-wrap:nowrap}
+.phone{flex:0 1 250px;aspect-ratio:9/18.5;border-radius:28px;border:3px solid #26332b;background:#050a07;position:relative;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+.phone.active{border-color:#4ade80}
+.screen{position:absolute;inset:0;padding:22px 10px 10px;font-size:11px;color:#9bb0a2}
+.screen h3{margin:0 0 2px;color:#e4efe6;font-size:13px}
+.screen .who{color:#4ade80;font-size:10px;margin-bottom:8px}
+.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:8px}
+.mini div{border:1px solid #1f4a31;border-radius:6px;padding:5px;background:#07130c}
+.mini b{display:block;color:#e4efe6;font-size:13px}
+.hexes{height:30%;border:1px solid #1f4a31;border-radius:8px;background:repeating-linear-gradient(60deg,#0a1a10 0 10px,#07130c 10px 20px)}
+.label{text-align:center;font-size:13px;color:#9bb0a2;margin-top:6px}
+.label b{color:#e4efe6}
+.tl{max-width:900px;margin:10px auto 0;padding:0 16px}
+.track{position:relative;height:74px;border:1px solid #2a3a30;border-radius:10px;background:#07100b;overflow:hidden}
+.seg{position:absolute;top:10px;height:22px;border-radius:6px;background:#7c2d12;border:1px solid #f97316;color:#ffedd5;font-size:11px;padding:2px 6px;white-space:nowrap;overflow:hidden}
+.tick{position:absolute;bottom:4px;font-size:10px;color:#6b7f72;transform:translateX(-50%)}
+.head{position:absolute;top:0;bottom:0;width:2px;background:#4ade80;left:0}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #1d2a22}
+th{color:#9bb0a2;font-weight:500}
+.ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center;padding:14px 12px 40px}
+.ctl button{font:inherit;min-height:44px;color:#e4efe6;background:#12221a;border:1px solid #2c6a3d;border-radius:8px;padding:8px 16px;cursor:pointer}
+.ctl label{display:flex;gap:6px;align-items:center}
+button:focus-visible{outline:2px solid #4ade80;outline-offset:2px}
+#clock{color:#4ade80;min-width:4em}
+</style>
+</head>
+<body>
+<div class="top"><b>VECTOR</b>Preview: the shared skull. It can only start for a Ghostwalker whom the skull hallucination has bitten before. It flies past their phone first, roaring, then past every other active PC's phone in turn, even players without Ghost Eyes. Press Start.</div>
+<div class="phones" id="phones"></div>
+<div class="tl">
+  <div class="track" id="track"><div class="head" id="head"></div></div>
+  <table><thead><tr><th>Phone</th><th>Who</th><th>Skull arrives</th><th>Gone</th></tr></thead><tbody id="rows"></tbody></table>
+</div>
+<div class="ctl">
+  <button type="button" id="go">Start</button><span id="clock"></span>
+  <label>Gap between phones <input type="range" id="gap" min="0" max="4" step="0.25" value="1.25"> <span id="gapv">1.25 s</span></label>
+  <label><input type="checkbox" id="snd" checked> Sound</label>
+</div>
+<script type="module">
+import { skullFlyBy, FLYBY } from "./js/ui/skullflyby.js";
+import { sound } from "./js/ui/sound.js";
+// *My timing: the Ghostwalker's phone first; each next phone starts once the skull has left the one before plus a gap
+// (1.25 s to start with; the slider changes it). Phones in seat order, so on a table laid out like this it seems to
+// fly from phone to phone, always left to right.
+const PCS = [
+  { name: "Rook Novak", who: "Ghostwalker · the skull bit them before · starts it" },
+  { name: "Mara Voss", who: "Active PC" },
+  { name: "Dex Calder", who: "Active PC" },
+];
+const phones = document.getElementById("phones");
+phones.innerHTML = PCS.map((p, i) => `<div><div class="phone" data-i="${i}"><div class="screen"><h3>${p.name}</h3><div class="who">${i === 0 ? "Ghostwalker" : "PC"}</div>
+  <div class="mini"><div>STR<b>${3 + i}</b></div><div>DEX<b>${6 - i}</b></div><div>NUL<b>${i ? 0 : 12}</b></div><div>REA<b>${5 + i}</b></div><div>PER<b>${4}</b></div><div>INT<b>${5 - i}</b></div></div>
+  <div class="hexes"></div></div></div><div class="label"><b>Phone ${i + 1}</b> · ${p.name}</div></div>`).join("");
+let gap = 1.25;
+const total = () => PCS.length * FLYBY.flySec + (PCS.length - 1) * gap;
+const startAt = (i) => i * (FLYBY.flySec + gap);
+function drawTimeline() {
+  const track = document.getElementById("track"), T = total();
+  track.querySelectorAll(".seg,.tick").forEach((n) => n.remove());
+  PCS.forEach((p, i) => {
+    const s = document.createElement("div"); s.className = "seg";
+    s.style.left = `${(startAt(i) / T) * 100}%`; s.style.width = `${(FLYBY.flySec / T) * 100}%`; s.style.top = `${8 + i * 0}px`;
+    s.textContent = `Phone ${i + 1}`;
+    track.append(s);
+  });
+  for (let t = 0; t <= Math.floor(T); t++) { const k = document.createElement("div"); k.className = "tick"; k.style.left = `${(t / T) * 100}%`; k.textContent = `${t}s`; track.append(k); }
+  document.getElementById("rows").innerHTML = PCS.map((p, i) => `<tr><td>Phone ${i + 1}</td><td>${p.name} <small style="color:#6b7f72">(${p.who})</small></td><td>${startAt(i).toFixed(2)} s</td><td>${(startAt(i) + FLYBY.flySec).toFixed(2)} s</td></tr>`).join("");
+}
+drawTimeline();
+document.getElementById("gap").addEventListener("input", (e) => { gap = Number(e.target.value); document.getElementById("gapv").textContent = `${gap} s`; drawTimeline(); });
+const go = document.getElementById("go"), head = document.getElementById("head"), clock = document.getElementById("clock");
+go.addEventListener("click", async () => {
+  go.disabled = true; sound.unlock?.();
+  const T = total(), t0 = performance.now();
+  const tick = () => { const t = (performance.now() - t0) / 1000; head.style.left = `${Math.min(100, (t / T) * 100)}%`; clock.textContent = `${t.toFixed(1)} s`; if (t < T + 0.3) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+  const runs = PCS.map((p, i) => new Promise((ok) => setTimeout(async () => {
+    const ph = phones.querySelector(`.phone[data-i="${i}"]`);
+    ph.classList.add("active");
+    await skullFlyBy({ box: ph, fromLeft: true, sound: document.getElementById("snd").checked });
+    ph.classList.remove("active");
+    ok();
+  }, startAt(i) * 1000)));
+  await Promise.all(runs);
+  go.disabled = false;
+});
+</script>
+</body>
+</html>

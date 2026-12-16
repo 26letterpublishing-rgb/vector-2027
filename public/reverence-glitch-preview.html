@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reverence glitch preview</title>
+<meta name="claude:search" content="A preview of a game hallucination where spending Reverence on the character sheet glitches and gives the player 1 Reverence instead.">
+<link rel="stylesheet" href="css/app.css">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#030604;color:#c9d6cd;font:15px/1.5 system-ui,sans-serif;min-height:100vh}
+.wrap{max-width:460px;margin:0 auto;padding:14px}
+.top{color:#9bb0a2;font-size:14px;margin-bottom:12px}
+.top b{color:#4ade80;letter-spacing:.12em;margin-right:8px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+button{font:inherit;min-height:44px;color:#e4efe6;background:#12221a;border:1px solid #2c6a3d;border-radius:8px;padding:8px 14px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible{outline:2px solid #4ade80;outline-offset:2px}
+fieldset{border:1px solid #2a3a30;border-radius:8px;margin:12px 0;padding:8px 12px}
+legend{color:#9bb0a2;font-size:13px}
+label{display:flex;gap:8px;align-items:center;min-height:36px}
+#log{font:12px/1.5 ui-monospace,monospace;color:#9bb0a2;border-top:1px solid #1d2a22;margin-top:10px;padding-top:8px;min-height:3em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><b>VECTOR</b>Preview: the Reverence glitch. Once it's armed, the next time you spend Reverence (and you're under 10), the sheet glitches and you get 1 Reverence instead. That change is real and stays.</div>
+  <div id="card"></div>
+  <div class="row">
+    <button type="button" id="spend">Spend 2 Reverence to reroll</button>
+    <button type="button" id="arm">Arm the glitch</button>
+    <button type="button" id="reset">Back to 4</button>
+  </div>
+  <fieldset>
+    <legend>What you were buying (the reroll)</legend>
+    <label><input type="radio" name="buy" value="no" checked> Doesn't happen: the glitch eats the purchase</label>
+    <label><input type="radio" name="buy" value="yes"> Still happens, for free</label>
+  </fieldset>
+  <div id="log"></div>
+</div>
+<script type="module">
+import { reverenceGlitch } from "./js/ui/reverenceglitch.js";
+let rev = 4, armed = true, busy = false;
+const cardBox = document.getElementById("card"), log = document.getElementById("log");
+function draw(n) {
+  const slots = Array.from({ length: 10 }, (_, i) => `<span class="reverence-slot ${i < n ? "filled" : ""}"></span>`).join("");
+  cardBox.innerHTML = `<div class="reverence-card" aria-label="Reverence ${n}"><div class="reverence-heading"><span>Reverence</span><strong>${n}</strong></div>
+    <div class="reverence-meter" aria-hidden="true">${slots}</div><small class="reverence-note">Spend 2 to reroll all the dice of a roll (Exertion dice too). Only the GM awards it.</small></div>`;
+  document.getElementById("spend").disabled = n < 2 || busy;
+  document.getElementById("arm").textContent = armed ? "Glitch armed" : "Arm the glitch";
+}
+const say = (t) => { log.innerHTML = `${t}<br>${log.innerHTML}`; };
+draw(rev);
+document.getElementById("arm").addEventListener("click", () => { armed = true; draw(rev); say("Armed: the next spend glitches."); });
+document.getElementById("reset").addEventListener("click", () => { rev = 4; draw(rev); log.innerHTML = ""; });
+document.getElementById("spend").addEventListener("click", async () => {
+  if (busy || rev < 2) return;
+  if (armed && rev < 10) {
+    armed = false; busy = true; draw(rev);
+    const before = rev; rev += 1;
+    await reverenceGlitch(cardBox.querySelector(".reverence-card"), { before, after: rev, draw });
+    busy = false; draw(rev);
+    const bought = document.querySelector('input[name="buy"]:checked').value === "yes";
+    say(`Glitch: ${before} → ${rev} Reverence. ${bought ? "The reroll still happened." : "No reroll."}`);
+  } else {
+    rev -= 2; draw(rev); say(`Spent 2: the dice reroll. ${rev} left.`);
+  }
+});
+</script>
+</body>
+</html>

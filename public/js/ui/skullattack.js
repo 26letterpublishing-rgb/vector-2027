@@ -316,3 +316,6 @@ export async function skullAttack(token, { noFlash = false, unitId = null } = {}
     document.getElementById("map")?.classList.remove("ge-skull-shake");
   }
 }
+
+// Shared with the skull's fly-past (ui/skullflyby.js): its three frames and its sounds.
+export { loadFrames as loadSkullFrames, frames as skullFrames, trexRoar as skullTrexRoar, roar as skullGrowl };
