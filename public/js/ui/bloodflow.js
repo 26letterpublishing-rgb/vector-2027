@@ -1,4 +1,4 @@
-// Blood (Ghost Eyes hallucination #66, Jason 2026-12-16; approved on blood-preview.html, then "lets go 4x speed and
+// Blood (Ghost Eyes hallucination #39 (first numbered #66), Jason 2026-12-16; approved on blood-preview.html, then "lets go 4x speed and
 // add it"): glossy blood seeps from the top right corner, its drips run down and merge, and it takes over the screen
 // right to left. 3 quick taps wash it away; otherwise it washes away by itself when its time is up.
 //   "photo realistic blood slowly flowing from the top right corner of the screen"

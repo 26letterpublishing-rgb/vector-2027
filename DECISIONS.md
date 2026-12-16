@@ -7198,3 +7198,10 @@ Jason: "App starts to show psychedelic colors. Acid trip style." Approved on aci
 
 - About 30 s (ui/acidtrip.js, ACID): creeps in over 6 s, peaks about 18 s, drains over 6 s*. Colours cycle round the rainbow, oversaturated; a turning rainbow swirl and drifting glowing blobs; the screen breathes and sways*.
 - Nothing flashes; with No flashing on it runs at half speed and softer*. Out of fights only*: the wobble moves what you tap.
+
+## 2026-12-16: Hallucinations renumbered into the gaps
+
+Jason: "Can you take 65-67 and relabel them to fill the 38, 39, and 41 gaps?" (38, 39 and 41 were cut on 2026-12-06.)
+
+- Video app #65 is now #38, Blood #66 is now #39, Psychedelic colors #67 is now #41. The list runs 1 to 64 with no gaps.
+- Only the numbers changed. Seen hallucinations are saved by name, so nobody sees one again.

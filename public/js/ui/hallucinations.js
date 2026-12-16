@@ -300,7 +300,7 @@ function armDeceased() {
 
 // #64, the broken jingle: waits for the next visit to the Network tab, then 30 s (counted while the page is showing,
 // wherever they go meanwhile), then plays.
-// Can this device draw #66? Asked once (each test makes a WebGL context, and a page may only have a few).
+// Can this device draw #39 (blood)? Asked once (each test makes a WebGL context, and a page may only have a few).
 let webgl = null;
 function hasWebGL() {
   if (webgl == null) { const g = document.createElement("canvas").getContext("webgl"); webgl = Boolean(g); g?.getExtension("WEBGL_lose_context")?.loseContext(); }
@@ -659,16 +659,16 @@ const H = [
   // #64 (Jason, 2026-12-16; approved on the broken jingle preview): 30 s after the Network tab is opened, the title
   // screen's broken jingle plays 4 times, a glitch glyph flashing for every note
   { n: 64, name: "The title screen's broken jingle, 4 times", fight: "any", ok: () => Boolean(sound.ready?.()), run() { armBrokenJingle(); } },
-  // #65 (Jason, 2026-12-16; approved on video-app-preview.html): a video app's start screen fills the screen; tapped, a
+  // #38 (was #65; Jason, 2026-12-16; approved on video-app-preview.html): a video app's start screen fills the screen; tapped, a
   // grey bar loads to 98%, unloads, static, an old TV turning off, a glitchy flash, normal. Covers the screen: out of fights.
-  { n: 65, name: "A video app's start screen, then the TV turns off", fight: "out", run() { return videoApp({ sound, noFlash: noFlashOn() }); } },
-  // #66 (Jason, 2026-12-16; approved on blood-preview.html at "4x speed"): blood seeps from the top right corner, its drips
+  { n: 38, name: "A video app's start screen, then the TV turns off", fight: "out", run() { return videoApp({ sound, noFlash: noFlashOn() }); } },
+  // #39 (was #66; Jason, 2026-12-16; approved on blood-preview.html at "4x speed"): blood seeps from the top right corner, its drips
   // merge, it takes over the screen right to left, then washes away (3 quick taps, or after 15 s). *Out of fights: it
   // hides the whole screen. Needs WebGL.
-  { n: 66, name: "Blood floods the screen from the top right corner", fight: "out", ok: () => hasWebGL(), run() { return bloodFlow(); } },
-  // #67 (Jason, 2026-12-16; approved on acid-preview.html): the app turns psychedelic for about 30 s, acid trip style.
+  { n: 39, name: "Blood floods the screen from the top right corner", fight: "out", ok: () => hasWebGL(), run() { return bloodFlow(); } },
+  // #41 (was #67; Jason, 2026-12-16; approved on acid-preview.html): the app turns psychedelic for about 30 s, acid trip style.
   // *Out of fights: the wobble moves what you tap.
-  { n: 67, name: "The app turns psychedelic, acid trip style", fight: "out", run() { return acidTrip({ calm: noFlashOn() }); } },
+  { n: 41, name: "The app turns psychedelic, acid trip style", fight: "out", run() { return acidTrip({ calm: noFlashOn() }); } },
   { n: 28, name: "A whisper through the fight music", fight: "in", run() { untilTapSound(() => whisper(6, "music"), 8000); } },
   { n: 29, name: "A dealer's real honesty", fight: "out", truth: true, ok: () => Object.keys(intel()?.dealers || {}).length > 0, run() {
     const [name, honesty] = pick(Object.entries(intel().dealers));
@@ -794,10 +794,10 @@ const IDS = {
   25: ["pathetic", "Pathetic!"], 26: ["seven-digit-hit", "7-digit hit"], 27: ["phantom-enemy", "Phantom enemy"], 28: ["fight-whisper", "Fight whisper"],
   29: ["dealer-honesty", "Dealer's honesty"], 30: ["network-rating", "Secret rating"], 31: ["enemy-threshold", "Enemy Threshold"], 32: ["kill-tasks", "Kill tasks"],
   33: ["hidden-attribute", "Hidden Attribute"], 34: ["order-fate", "Order's fate"], 35: ["vector-score-title", "Vector Score title"], 36: ["task-death", "Task's hidden reward"],
-  37: ["next-to-act", "Who acts next"], 40: ["chapter-banner", "Next chapter banner"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
+  37: ["next-to-act", "Who acts next"], 38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
-  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["video-app", "Video app"], 66: ["blood", "Blood"], 67: ["acid-trip", "Psychedelic colors"],
+  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]
@@ -1070,7 +1070,7 @@ function exploreDebug() {
   const row = document.createElement("div");
   row.className = "setting";
   row.innerHTML = `<div>Ghost Eyes hallucinations<small>Explore Features only: play one here, on the fighter whose sheet is showing. Fight ones need a running fight.</small></div>
-    <div class="ge-debug" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><select data-ge-pick aria-label="Hallucination" style="max-width:220px">${H.map((h) => `<option value="${h.n}">${h.n}. ${esc(h.name)}${h.truth ? " (true)" : ""}</option>`).join("")}</select>
+    <div class="ge-debug" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><select data-ge-pick aria-label="Hallucination" style="max-width:220px">${[...H].sort((x, y) => x.n - y.n).map((h) => `<option value="${h.n}">${h.n}. ${esc(h.name)}${h.truth ? " (true)" : ""}</option>`).join("")}</select>
     <button type="button" class="chip-btn" data-ge-play>Play</button><button type="button" class="chip-btn" data-ge-install>Install moment</button><small data-ge-said></small></div>`;
   panel.append(row);
   const said = row.querySelector("[data-ge-said]");

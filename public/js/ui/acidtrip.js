@@ -1,4 +1,4 @@
-// Psychedelic colors (Ghost Eyes hallucination #67, Jason 2026-12-16): "App starts to show psychedelic colors. Acid
+// Psychedelic colors (Ghost Eyes hallucination #41 (first numbered #67), Jason 2026-12-16): "App starts to show psychedelic colors. Acid
 // trip style." Approved on acid-preview.html: "approved, add it".
 // *Mine: it creeps in over 6 s, peaks for about 18 s, and drains away over 6 s (30 s in all). Three things at once:
 //  - the whole app's colours cycle around the rainbow, oversaturated (a CSS filter: works on iPhones too);
