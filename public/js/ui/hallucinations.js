@@ -858,7 +858,11 @@ function tickClock() {
   const here = present() && Date.now() - backAt > 400 && !busy() && !away;
   const fire = tickGhostClock(clock, { playMs: lobbyClient.clockMs, nul: attributeRating(c, "NUL"), present: here });
   if (fire) playStack(fire);
-  else if (clock.pending > 0 && Date.now() - lastInput >= AFK_MS && !inFight() && !busy()) {
+  else if (clock.pending > 0 && inPractice() && present()) {
+    // Practising (Jason, 2026-12-15): the one that comes due is the scarecrow, inside practice. It uses up that one;
+    // any others still wait until practice is over.
+    if (playScarecrow()) clock.pending -= 1;
+  } else if (clock.pending > 0 && Date.now() - lastInput >= AFK_MS && !inFight() && !busy()) {
     clock.pending -= 1; // it uses up the one that came due; any others still wait for the player
     play(H.find((h) => h.n === (Math.random() < 0.5 ? 48 : 49))); // *either away one, at random
   }
@@ -868,6 +872,16 @@ let backAt = 0, wasHere = true;
 // The first-run tutorial, a new character's cards or an open popup: a hallucination waits for them. So does practice
 // (Jason, 2026-12-15): it covers the home screen, so ones that come due wait and play once the player is back (up to 3).
 const busy = () => Boolean(document.querySelector(".practice-layer") || app.tut || app.cardOpen || app.cardQueue?.length || installing || fakeAppShowing() || crackShowing() || callShowing() || alertShowing() || jumpscareShowing() || document.querySelector(".modal-layer"));
+// Practice (duel.html?practice in a frame over this screen): its own hallucination, the Training Dummy grows and kills
+// the player (ui/scarecrowattack.js; the frame runs it, window.vectorScarecrow).
+const practiceFrame = () => document.querySelector(".practice-layer iframe");
+const inPractice = () => Boolean(practiceFrame());
+function playScarecrow() {
+  let ok = false;
+  try { ok = Boolean(practiceFrame()?.contentWindow?.vectorScarecrow?.({ noFlash: noFlashOn() })); } catch { ok = false; }
+  if (ok && ROOM && lobbyClient) lobbyClient.hallucinated("Practice: the Training Dummy grew and killed them");
+  return ok;
+}
 // #48 (Jason, 2026-12-06): after 3 minutes with no touch, out of a fight, a hallucination that comes due is this one*.
 const AFK_MS = 3 * 60000;
 

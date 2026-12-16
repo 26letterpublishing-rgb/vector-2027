@@ -7019,3 +7019,14 @@ and "check that balls are "reset" each new Milestone award."
   had its own changes waiting for the GM's computer to confirm, it ignored the GM's copy of its character, new awards
   included, until all were confirmed. New awards now come through meanwhile.
 - Tests: tests/milestoneballs.test.js.
+
+## 2026-12-15: The scarecrow hallucination plays in practice
+
+Jason: "Add the scarecrow hallucination to practice mode" (approved on public/scarecrow-preview.html).
+
+- A hallucination that comes due while the player is practising is the scarecrow: the Training Dummy grows, kills
+  the player, then it all glitches back. Nothing real changes. It uses up that one; any others still wait until
+  practice is over, as before.
+- The home screen keeps the clock (ui/hallucinations.js `playScarecrow`); the practice frame plays it
+  (main.js `window.vectorScarecrow`). The GM's Inbox gets the quiet line, as for any hallucination.
+- It never comes up outside practice.

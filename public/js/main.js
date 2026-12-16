@@ -45,6 +45,7 @@ import { openPrintSheet, downloadCharacter, pickCharacterFile } from "./ui/print
 import { openPrompt, openPhysicalDice, openManualTotal, closePrompt, isPromptOpen, promptKey } from "./ui/rollprompt.js";
 import { sound } from "./ui/sound.js";
 import { PRACTICE_RULES, makeTrainingDummy } from "./engine/practice.js";
+import { scarecrowAttack, scarecrowShowing } from "./ui/scarecrowattack.js";
 import { audioPrefs, setAudioPref, gmAudio, setGmAudio } from "./ui/audioprefs.js";
 import { music } from "./ui/music.js";
 import { fightMusicEvent, endOfFight, releaseEnd, shareGmAudio, syncMusic } from "./fight/fightmusic.js";
@@ -3091,6 +3092,16 @@ function startPractice() {
   pill.textContent = "↩ leave practice";
   pill.addEventListener("click", leave);
   $("viewGm").parentElement.appendChild(pill);
+  // The practice-only hallucination (Jason, 2026-12-15: "Add the scarecrow hallucination to practice mode"; approved
+  // on scarecrow-preview.html). The home screen behind this frame keeps the hallucination clock: when one comes due
+  // while practising, it calls this. true: it started.
+  window.vectorScarecrow = ({ noFlash = false } = {}) => {
+    const tok = (id) => document.querySelector(`#map .token[data-unit="${CSS.escape(String(id))}"]`);
+    const dummy = tok(PRACTICE_RULES.dummyId), mine = tok(me);
+    if (!dummy || !mine || scarecrowShowing()) return false;
+    scarecrowAttack(dummy, mine, { noFlash, stage: document.body }).catch((e) => console.warn("scarecrow", e));
+    return true;
+  };
 }
 
 // Settings › Return to main menu (Explore Features), or back to the room
