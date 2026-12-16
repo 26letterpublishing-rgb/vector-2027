@@ -6953,3 +6953,6 @@ this feature, we wont need your old zoom function", and "I don't want to change 
   - Pull-down-to-reload is off for the whole page (overscroll-behavior: none).
   - Fingers that start very close together can count as one finger at first: any touch move that scales the page is
     now stopped too, and if the page gets zoomed anyway it snaps straight back to normal size.
+- Jason: "For the most part, I think you fixed it! There's a couple of areas where the text didn't look quite right"
+  (the Death saves and The odds tables: in the lens the columns squashed together). The lens now copies a whole table,
+  so its columns keep their spacing.

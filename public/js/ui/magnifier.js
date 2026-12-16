@@ -42,6 +42,9 @@ function pickSource(x, y) {
   if (!el || el === document.documentElement || el === document.body) return null;
   // A drawing (the combat map, the rings) is copied whole: a piece of one loses its scale and shows nothing.
   for (let svg = el.closest?.("svg"); svg; svg = svg.parentElement?.closest("svg")) el = svg;
+  // So is a table: one row on its own loses its columns (Jason, 2026-12-15: the death saves and odds tables).
+  const table = el.closest?.("table");
+  if (table) el = table;
   const need = (size / K) ** 2;
   let best = el;
   for (let e = el; e && e !== document.body; e = e.parentElement) {
