@@ -31,6 +31,8 @@ import { setupKey, cleanSetup, classicSetup, setupError, applyStart } from "../e
 import { cleanAnswers, answersError, answerSkills, writeBackstory, classLine, cleanBackstory } from "../engine/backstory.js";
 const storyKey = (code) => `vector.story.${code}`;
 const inboxKey = (code) => `vector.inbox.${code}`;
+const bdayKey = (code) => `vector.bdays.${code}`; // birthday notes already sent: "year:birthdayPid:toPid"
+export const birthdayNote = (name) => `Today is ${name}'s birthday.`;
 const netKey = (code) => `vector.netroom.${code}`;
 const loreRoomKey = (code) => `vector.lore.${code}`; // Lore Videos
 import { cleanNetRoom, cleanWords, networkTick, playerTasksView, claimTask, dismissTask, abandonTask, finishTask, approveTask, rejectTask, makeRequest, gmRequest, answerPrice, gmTaskError, queueTask, chainNext, endChain, giveRandomTask, wordsReady, APOLOGY } from "../engine/networktasks.js";
@@ -161,7 +163,7 @@ export class LobbyHost {
     });
     // Cart Mart deliveries arrive on the play clock: check every second.
     this.clock = newClock();
-    setInterval(() => { if (this.code && this.status === "live") { this.deliverAll(); this.netTick(); } }, 1000);
+    setInterval(() => { if (this.code && this.status === "live") { this.deliverAll(); this.netTick(); this.noteBirthdays(); } }, 1000);
   }
 
   // ---- Play clock (Begin Session, Pause / Resume, Pass time) ----
@@ -906,7 +908,7 @@ export class LobbyHost {
     // Closed while the server was answering: this room is no longer the tab's, so it mustn't replace the saved one.
     if (this.closed) throw new Error("This room was closed.");
     if (wanted && code !== wanted) {
-      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, stockKey, storyKey, inboxKey, setupKey, netKey, loreRoomKey, (c) => `vector.blackmarket.${c}`, (c) => `vector.bmroom.${c}`, (c) => `vector.ghostChapter.${c}`]) {
+      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, stockKey, storyKey, inboxKey, bdayKey, setupKey, netKey, loreRoomKey, (c) => `vector.blackmarket.${c}`, (c) => `vector.bmroom.${c}`, (c) => `vector.ghostChapter.${c}`]) {
         const value = localStorage.getItem(key(wanted));
         if (value != null) localStorage.setItem(key(code), value);
       }
@@ -1619,6 +1621,36 @@ export class LobbyHost {
   // Everyone heads to the fight screen (the GM's tab goes there next).
   announceEncounter() {
     return this.send({ type: "encounter-start" });
+  }
+
+  // Birthdays (Jason, 2026-12-16): "When a character has a birthday, I want all the other PCs to get an inbox
+  // notification if they're playing the same day that that character is active that tells them it's that character's
+  // birthday." On the in-game date of a character's birthday, while that character's player is online, every other
+  // online player with a living character gets a note from the Network, once per birthday (*the in-game date, *the
+  // Network as the sender, *the wording). Someone who comes online later that in-game day gets it then.
+  get birthdaysTold() {
+    if (!this._bdays || this._bdaysCode !== this.code) {
+      try { this._bdays = JSON.parse(localStorage.getItem(bdayKey(this.code)) || "[]"); } catch { this._bdays = []; }
+      if (!Array.isArray(this._bdays)) this._bdays = [];
+      this._bdaysCode = this.code;
+    }
+    return this._bdays;
+  }
+  noteBirthdays() {
+    if (!this.clock?.startDate) return;
+    const date = gameDate(this.clock.startDate, this.clockNow), year = date.getUTCFullYear();
+    const here = this.onlineIds.filter((id) => this.characters[id] && !this.characters[id].deceased);
+    for (const pid of here) {
+      const c = this.characters[pid];
+      if (!isBirthday(c.birthday, date)) continue;
+      for (const to of here) {
+        const key = `${year}:${pid}:${to}`;
+        if (to === pid || this.birthdaysTold.includes(key)) continue;
+        this._bdays = [...this.birthdaysTold, key].slice(-500);
+        try { localStorage.setItem(bdayKey(this.code), JSON.stringify(this._bdays)); } catch { /* storage full or blocked */ }
+        this.send({ type: "message", from: "network", text: birthdayNote(c.name) }, to);
+      }
+    }
   }
 
   // #69 (2026-12-16): a Ghostwalker the skull (#47) bit before this was added: their GM Inbox still has the line.

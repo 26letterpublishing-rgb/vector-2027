@@ -7279,3 +7279,10 @@ Jason: "A fakeout backstory death. A question pops up just like the backstory qu
 - ui/fakedeath.js: the backstory page look in green pixel letters, typed at the creation screens' pace (each sentence of a paragraph at once). Pronoun from the character's Sex (Male his, Female her, else their).
 - *Mine: whole screen; heading "How it ends"; the two paragraphs' wording; the made-up names; the first question waits for a pick however long; the glitch 0.4 s after the second page has finished typing. Any time*, in or out of fights. Nothing real changes.
 - Preview: public/fake-death-preview.html.
+
+## 2026-12-16: Birthday notes to the other PCs
+
+Jason: "This isn't a hallucination, but I want to add it to the app anyways. When a character has a birthday, I want all the other PCs to get an inbox notification if they're playing the same day that that character is active that tells them it's that character's birthday."
+
+- net/lobby.js 'noteBirthdays' (every second on the GM's computer): on the in-game date of a character's birthday*, while that character's player is online, each other online player with a living character gets one inbox message from the Network*: "Today is NAME's birthday."* Once per birthday; someone who comes online later that in-game day gets it then. Sent notes are kept per room ('vector.bdays.CODE').
+- Test: tests/birthdays.test.js.
