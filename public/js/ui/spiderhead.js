@@ -135,104 +135,137 @@ export function drawHead(g, R, { legs = 0, ph = 0, t = 0, skin = SPIDERHEAD.skin
 }
 
 // ------------------------------------------------------------------------ hiding and running ---
-let hidden = null; // { x, y, seen, done } in page (screen) px
-let view = null; // the lens as it is now: { lens, x, y, size, k }
-let lensCanvas = null, loop = 0, lastT = 0;
+// The head lives on the page (page px). While the lens is open it is drawn inside the lens, moved by the same sums as
+// the page copy there, so it stays locked to the background however the lens pans (Jason: "The movement should match
+// the background as the zoom pans around", "it still seems to slide around"), also after it's found. If the lens
+// closes after it was found, it carries on at the size it was seen, on top of the screen, and runs off from there.
+// Distances it moves (the inch, its running speed) are as seen: in the lens they're a third as far across the page.
+let head = null; // { x, y, seen, found, t, ph, wob, sa, dir, free, done }
+let view = null, lastView = null; // the lens: { lens, x, y, size, k }
+let lensCanvas = null, overlay = null, loop = 0, lastT = 0;
+const R0 = () => SPIDERHEAD.headPx * SPIDERHEAD.size / 2; // the head's half-width on the page
 
-// The head is redrawn the moment the lens moves (in the same step, so it never lags a frame behind the page in the
-// lens: Jason, "The movement should match the background as the zoom pans around"), and every frame besides, for the
-// time it has been seen.
 lensHooks.add((v) => {
   view = v;
-  if (!hidden || !v) return;
-  paint(performance.now(), 0);
-  if (!loop) { lastT = performance.now(); loop = requestAnimationFrame(tick); }
+  if (v) lastView = v;
+  if (!head) return;
+  if (!v && head.found && !head.free) goFree();
+  paint(performance.now());
+  wake();
 });
+function wake() { if (!loop) { lastT = performance.now(); loop = requestAnimationFrame(tick); } }
 
 function tick(now) {
   loop = 0;
+  if (!head) return;
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
-  if (paint(now, dt)) loop = requestAnimationFrame(tick);
+  if (head.found) move(dt);
+  if (!head) return;
+  if (!head.found && !lensShowing()) return; // nothing to do until the lens opens again
+  paint(now, dt);
+  if (head) loop = requestAnimationFrame(tick);
+}
+const lensShowing = () => Boolean(view && view.lens.isConnected);
+
+// Found: still for a second, then a twitchy eye; 2 seconds later about an inch in a random direction; then it runs.
+function move(dt) {
+  const h = head, { stillSec, twitchSec, stepPx, stepSec, runSpeed } = SPIDERHEAD;
+  h.t += dt;
+  // seen-px → the units it lives in (page px in the lens, screen px once free)
+  const k = h.free ? 1 : (lastView?.k || 3);
+  const R = h.free ? h.R : R0() * k;
+  const W = innerWidth, H = innerHeight;
+  const stepAt = stillSec + twitchSec, runAt = stepAt + stepSec;
+  h.bob = 0;
+  if (h.t >= stepAt && h.t < runAt) {
+    if (h.sa == null) {
+      // a random direction, turned back inward if it would leave the screen
+      let sa = rand(0, Math.PI * 2); const d = stepPx / k, m = (R / k) * 2;
+      if (h.x + Math.cos(sa) * d < m || h.x + Math.cos(sa) * d > W - m) sa = Math.PI - sa;
+      if (h.y + Math.sin(sa) * d < m || h.y + Math.sin(sa) * d > H - m) sa = -sa;
+      h.sa = sa;
+    }
+    const e = (q) => q * q * (3 - 2 * q);
+    const f = Math.min(1, (h.t - stepAt) / stepSec), f0 = Math.max(0, (h.t - dt - stepAt) / stepSec);
+    h.x += Math.cos(h.sa) * (stepPx / k) * (e(f) - e(f0)); h.y += Math.sin(h.sa) * (stepPx / k) * (e(f) - e(f0));
+    h.ph += dt * 24; h.bob = Math.abs(Math.sin(h.ph)) * R * 0.06;
+  } else if (h.t >= runAt) {
+    if (h.dir == null) { const d = [h.y, W - h.x, H - h.y, h.x]; h.dir = [-Math.PI / 2, 0, Math.PI / 2, Math.PI][d.indexOf(Math.min(...d))] + rand(-0.4, 0.4); }
+    const v = runSpeed * Math.min(1, (h.t - runAt) / 0.2) * (R / 22) / k;
+    h.wob += dt * 9;
+    const a = h.dir + Math.sin(h.wob) * 0.35;
+    h.x += Math.cos(a) * v * dt; h.y += Math.sin(a) * v * dt;
+    h.ph += dt * 32; h.bob = Math.abs(Math.sin(h.ph)) * R * 0.08;
+    // gone once it's off the screen (on the page, or for real once free)
+    const r = R / k * 3.5;
+    if (h.x < -r || h.x > W + r || h.y < -r || h.y > H + r) finish();
+  }
 }
 
-// Draws the head in the lens; false once there's nothing more to draw.
-function paint(now, dt) {
-  if (!hidden || !view || !view.lens.isConnected) { lensCanvas?.remove(); return false; }
+// The lens closed after it was found: carry on at the size and spot it was last seen.
+function goFree() {
+  const v = lastView, k = v?.k || 3;
+  head.free = true;
+  if (v) { head.x = v.x + (head.x - v.x) * k; head.y = v.y + (head.y - v.y) * k; }
+  head.R = R0() * k;
+  lensCanvas?.remove();
+  overlay = document.createElement("canvas");
+  overlay.setAttribute("aria-hidden", "true");
+  overlay.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2147483601";
+  document.body.append(overlay);
+}
+
+function finish() {
+  const done = head.done;
+  head = null;
+  lensCanvas?.remove(); overlay?.remove(); overlay = null;
+  done?.();
+}
+
+function drawAt(g, x, y, R) {
+  const h = head;
+  g.save(); g.translate(x, y - (h.bob || 0));
+  if (h.found) { g.save(); g.filter = `blur(${R * 0.25}px)`; g.fillStyle = "rgba(0,0,0,.45)"; g.beginPath(); g.ellipse(R * 0.15, R * 1.35 + (h.bob || 0), R * 2.2, R * 0.3, 0, 0, 7); g.fill(); g.restore(); }
+  drawHead(g, R, { legs: 1, ph: h.ph, t: h.found ? h.t : performance.now() / 1000, skin: SPIDERHEAD.skin, smile: SPIDERHEAD.smile, twitch: h.found && h.t >= SPIDERHEAD.stillSec });
+  g.restore();
+}
+
+function paint(now, dt = 0) {
+  const h = head;
+  if (!h) return;
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  if (h.free) {
+    const W = innerWidth, H = innerHeight;
+    if (overlay.width !== Math.round(W * dpr) || overlay.height !== Math.round(H * dpr)) { overlay.width = Math.round(W * dpr); overlay.height = Math.round(H * dpr); }
+    const g = overlay.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    drawAt(g, h.x, h.y, h.R);
+    return;
+  }
+  if (!lensShowing()) { lensCanvas?.remove(); return; }
   const { lens, x, y, size, k } = view;
   if (!lensCanvas) { lensCanvas = document.createElement("canvas"); lensCanvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none"; }
   if (lensCanvas.parentElement !== lens) lens.append(lensCanvas);
-  const dpr = Math.min(2, devicePixelRatio || 1);
   if (lensCanvas.width !== Math.round(size * dpr)) { lensCanvas.width = lensCanvas.height = Math.round(size * dpr); }
   const g = lensCanvas.getContext("2d");
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, size, size);
-  const R = SPIDERHEAD.headPx * SPIDERHEAD.size / 2;
-  const lx = size / 2 + (hidden.x - x) * k, ly = size / 2 + (hidden.y - y) * k;
-  g.save(); g.translate(lx, ly); drawHead(g, R * k, { legs: 1, t: now / 1000, skin: SPIDERHEAD.skin, smile: SPIDERHEAD.smile }); g.restore(); // legs already out (Jason)
-  // found: the whole head inside the lens for a moment
-  const inside = Math.hypot(lx - size / 2, ly - size / 2) + R * k * 1.15 < size / 2;
-  hidden.seen = inside ? hidden.seen + dt : 0;
-  if (hidden.seen >= SPIDERHEAD.findSec) {
-    const h = hidden; hidden = null; lensCanvas.remove();
-    runOff(x + (h.x - x) * k, y + (h.y - y) * k, R * k).then(h.done);
-    return false;
+  // the same sum the magnifier uses for the page copy: page point p shows at size/2 + (p - finger) * k
+  const lx = size / 2 + (h.x - x) * k, ly = size / 2 + (h.y - y) * k, R = R0() * k;
+  drawAt(g, lx, ly, R);
+  if (!h.found) {
+    // found: the whole head inside the lens for a moment
+    const inside = Math.hypot(lx - size / 2, ly - size / 2) + R * 1.15 < size / 2;
+    h.seen = inside ? h.seen + dt : 0;
+    if (h.seen >= SPIDERHEAD.findSec) { h.found = true; h.t = 0; }
   }
-  return true;
-}
-
-// Found: it holds still, its eye starts twitching, it walks about an inch, then scuttles off the nearest edge.
-function runOff(px, py, R) {
-  const cv = document.createElement("canvas");
-  cv.setAttribute("aria-hidden", "true");
-  cv.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2147483601";
-  document.body.append(cv);
-  const g = cv.getContext("2d");
-  let W = 0, H = 0, dpr = 1;
-  const size = () => { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; };
-  size();
-  const { stillSec, twitchSec, stepPx, stepSec, runSpeed } = SPIDERHEAD;
-  // the step: a random direction, turned back inward if it would leave the screen
-  let sa = rand(0, Math.PI * 2);
-  if (px + Math.cos(sa) * stepPx < R * 2 || px + Math.cos(sa) * stepPx > W - R * 2) sa = Math.PI - sa;
-  if (py + Math.sin(sa) * stepPx < R * 2 || py + Math.sin(sa) * stepPx > H - R * 2) sa = -sa;
-  const stepAt = stillSec + twitchSec, runAt = stepAt + stepSec;
-  let t = 0, ph = 0, x = px, y = py, wob = rand(0, 6), dir = 0;
-  return new Promise((done) => {
-    let last = performance.now();
-    const frame = (now) => {
-      const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
-      let bob = 0;
-      if (t >= stepAt && t < runAt) {
-        // the step: a quick, smooth inch
-        const f = (t - stepAt) / stepSec, f0 = Math.max(0, (t - dt - stepAt) / stepSec);
-        const e = (q) => q * q * (3 - 2 * q);
-        x += Math.cos(sa) * stepPx * (e(f) - e(f0)); y += Math.sin(sa) * stepPx * (e(f) - e(f0));
-        ph += dt * 24; bob = Math.abs(Math.sin(ph)) * R * 0.06;
-      } else if (t >= runAt) {
-        if (!dir) { const d = [y, W - x, H - y, x]; dir = [-Math.PI / 2, 0, Math.PI / 2, Math.PI][d.indexOf(Math.min(...d))] + rand(-0.4, 0.4); }
-        const v = runSpeed * Math.min(1, (t - runAt) / 0.2) * (R / 22);
-        wob += dt * 9;
-        const a = dir + Math.sin(wob) * 0.35;
-        x += Math.cos(a) * v * dt; y += Math.sin(a) * v * dt;
-        ph += dt * 32; bob = Math.abs(Math.sin(ph)) * R * 0.08;
-      }
-      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-      if (x < -3.5 * R || x > W + 3.5 * R || y < -3.5 * R || y > H + 3.5 * R) { cv.remove(); done(); return; }
-      g.save(); g.translate(x, y - bob);
-      g.save(); g.filter = `blur(${R * 0.25}px)`; g.fillStyle = "rgba(0,0,0,.45)"; g.beginPath(); g.ellipse(R * 0.15, R * 1.35 + bob, R * 2.2, R * 0.3, 0, 0, 7); g.fill(); g.restore();
-      drawHead(g, R, { legs: 1, ph, t, skin: SPIDERHEAD.skin, smile: SPIDERHEAD.smile, twitch: t >= stillSec });
-      g.restore();
-      requestAnimationFrame(frame);
-    };
-    requestAnimationFrame(frame);
-  });
 }
 
 // Hides the head somewhere on screen. Resolves once it has been found and has run off.
 export function hideSpiderHead({ x, y } = {}) {
   return new Promise((done) => {
-    hidden = { x: x ?? rand(0.15, 0.85) * innerWidth, y: y ?? rand(0.15, 0.8) * innerHeight, seen: 0, done };
-    if (view && !loop) { lastT = performance.now(); loop = requestAnimationFrame(tick); }
+    head = { x: x ?? rand(0.15, 0.85) * innerWidth, y: y ?? rand(0.15, 0.8) * innerHeight, seen: 0, found: false, t: 0, ph: 0, wob: rand(0, 6), sa: null, dir: null, free: false, done };
+    if (lensShowing()) wake();
   });
 }
-export const spiderHeadSpot = () => (hidden ? { x: hidden.x, y: hidden.y } : null);
-export function forgetSpiderHead() { hidden = null; }
+export const spiderHeadSpot = () => (head && !head.found ? { x: head.x, y: head.y } : null);
+export function forgetSpiderHead() { if (head) finish(); }
