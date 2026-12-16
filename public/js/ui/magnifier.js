@@ -21,9 +21,10 @@ const BARE = { position: "static", display: "block", transform: "none", margin: 
 const CSS = `
 .mag-lens { position: fixed; border-radius: 50%; overflow: hidden; pointer-events: none;
   z-index: 2147483600; background: #070d0a; box-shadow: 0 0 0 2px rgba(143, 227, 176, .85), 0 0 0 5px rgba(0, 0, 0, .55), 0 10px 30px rgba(0, 0, 0, .6);
-  margin: 0; padding: 0; transform: none; animation: mag-in .14s ease-out both; }
-.mag-lens.still { animation: none; }
-@keyframes mag-in { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+  margin: 0; padding: 0; transform: none; }
+/* Nothing in the lens moves or fades (Jason, 2026-12-15: "The map keeps trying to animate during the zoom", "the zoom
+   flickers": every refresh of the copy replayed its fade-ins). */
+.mag-lens *, .mag-lens *::before, .mag-lens *::after { animation: none !important; transition: none !important; }
 .mag-lens .mag-copy { position: absolute; left: 0; top: 0; margin: 0 !important; transform-origin: 0 0; pointer-events: none; animation: none !important; }
 .mag-lens::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 18px rgba(0, 0, 0, .55); }
 `;
@@ -63,14 +64,13 @@ export function magnifyAt(x, y, across = size) {
   const el = pickSource(x, y);
   if (!el) return close();
   addStyles();
-  const live = el.tagName === "svg" || el.querySelector?.("svg, canvas");
-  const had = Boolean(lens);
-  if (el !== source || (live && performance.now() - builtAt > 200)) {
-    lens?.remove();
+  const live = el.matches?.("svg.map");
+  if (el !== source || (live && performance.now() - builtAt > 250)) {
+    const old = lens;
     source = el;
     builtAt = performance.now();
     lens = document.createElement("div");
-    lens.className = had ? "mag-lens still" : "mag-lens";
+    lens.className = "mag-lens";
     lens.setAttribute("aria-hidden", "true");
     clone = el.cloneNode(true);
     clone.classList.add("mag-copy");
@@ -90,7 +90,9 @@ export function magnifyAt(x, y, across = size) {
       inner = w;
     }
     lens.append(inner);
+    // The new lens goes in before the old one leaves, so it never blinks.
     document.body.append(lens);
+    old?.remove();
   }
   const r = el.getBoundingClientRect();
   Object.assign(clone.style, { width: `${r.width}px`, height: `${r.height}px`, transform: `scale(${K})` });
@@ -145,4 +147,19 @@ addEventListener("scroll", close, { passive: true, capture: true });
 // events, and any move with two fingers down (the lens above still gets them).
 const stop = (e) => e.preventDefault();
 for (const type of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(type, stop, { passive: false });
-document.addEventListener("touchmove", (e) => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+// Fingers that start very close together can count as one finger at first, so a move that scales the page is stopped
+// too (iPhones report the pinch's scale on every touch move).
+document.addEventListener("touchmove", (e) => {
+  if ((e.touches && e.touches.length > 1) || (typeof e.scale === "number" && Math.abs(e.scale - 1) > 0.001)) e.preventDefault();
+}, { passive: false });
+// Last line of defence: if the page gets zoomed anyway, snap it straight back to normal size before it can use up the
+// phone's memory (rewriting the page's viewport tag makes the phone reset the zoom).
+const viewportTag = document.querySelector('meta[name="viewport"]');
+const unzoom = () => {
+  if (!viewportTag || !window.visualViewport || visualViewport.scale <= 1.01) return;
+  const tag = viewportTag.getAttribute("content");
+  viewportTag.setAttribute("content", "width=device-width, initial-scale=1.0001, maximum-scale=1.0001, user-scalable=no, viewport-fit=cover");
+  requestAnimationFrame(() => viewportTag.setAttribute("content", tag));
+};
+window.visualViewport?.addEventListener("resize", unzoom);
+window.visualViewport?.addEventListener("scroll", unzoom);

@@ -6945,3 +6945,11 @@ this feature, we wont need your old zoom function", and "I don't want to change 
     whole map drawing, again every 0.2 s while it's open, so moving tokens show.
   - Two fingers never count as a tap or a drag (on the map that could move or target), until half a second after
     they lift.
+- Fixed again the same day, from Jason's screen recording: "The map keeps trying to animate during the zoom, and ... the
+  zoom flickers, and dragging down activates a reload of the app. Pinch zooming from a small zone still triggers
+  phone-zoom."
+  - Nothing inside the lens animates (each refresh of the copy was replaying its fade-ins), the lens no longer pops in,
+    and a new copy goes in before the old one leaves. Only the combat map is refreshed while open (every 0.25 s).
+  - Pull-down-to-reload is off for the whole page (overscroll-behavior: none).
+  - Fingers that start very close together can count as one finger at first: any touch move that scales the page is
+    now stopped too, and if the page gets zoomed anyway it snaps straight back to normal size.

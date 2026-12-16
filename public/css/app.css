@@ -1476,4 +1476,6 @@ body.practice .cabinet { display: none !important; }
 #homeName, #practiceOpen, body.practice .pills .pill { white-space: nowrap; }
 /* Pinch-zoom off (Jason, 2026-12-15: it crashed iPhones): one finger scrolls, two fingers open the magnifier. */
 html { touch-action: pan-x pan-y; }
+/* No pull-down-to-reload (Jason, 2026-12-15: "dragging down activates a reload of the app"). */
+html, body { overscroll-behavior: none; }
 .map, .rings svg, .mini-map { touch-action: pan-x pan-y !important; }
