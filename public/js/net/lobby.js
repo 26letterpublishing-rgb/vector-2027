@@ -45,6 +45,8 @@ import { REST_RULES, canRest, restText, applyRest, restSummary } from "../engine
 import { ghostIntel, hasGhostEyes } from "../engine/hallucinations.js"; // Ghost Eyes hallucinations (2026-12-06)
 import { READ_RECEIPTS, LEAKED_SCRIPT, shUses, startReadReceipts, readReceiptsActive, hackedThreads, canLeakScript, useLeakScript, scriptPatch, leakReadable } from "../engine/signalhunter.js"; // Signal Hunter hacks (2026-12-07)
 import { hostCheckTricks, offerInverts, invertCheck } from "../engine/dicetricks.js"; // Dice tricks (2026-12-07)
+import { spendReverence as spendRev, armRevGlitch } from "../engine/revglitch.js"; // #68 the Reverence glitch (2026-12-16)
+const SKULL_BITE = "The flaming skull bites you"; // the start of #47's GM Inbox line (ui/hallucinations.js)
 import { awardDrone, repairDrones } from "../engine/drones.js"; // Drone Shepherd
 import { teachAtMilestone } from "../engine/teaching.js"; // Mentor (Teaching)
 
@@ -1007,12 +1009,13 @@ export class LobbyHost {
     if (!c || !ownsAbility(c, "ge:superior-reverence") || (c.reverence || 0) < SUPERIOR_COST) return;
     if (c.superiorSession === this.bmRoom.session) return this.send({ type: "shop-error", text: "Superior Reverence is used up this session." }, playerId);
     c.superiorSession = this.bmRoom.session;
-    c.reverence -= SUPERIOR_COST;
+    const spent = spendRev(c, SUPERIOR_COST); // #68: a glitch gives +1 and the Milestone still comes
+    if (spent.glitch) this.send({ type: "rev-glitch", before: spent.before, after: spent.after }, playerId);
     const party = this.milestones;
     const n = superiorMilestoneN(c, party);
     const { options, locked } = drawWithLocks(c, rng, 3); // all the balls, every award
     (c.pendingMilestones ||= []).push({ n, xp: Math.max(1, party), superior: true, options, ...(locked.length ? { locked } : {}) });
-    this.toInbox({ from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `${c.name} spent ${SUPERIOR_COST} Reverence on a Milestone (Superior Reverence).` });
+    this.toInbox({ from: playerId, fromName: c.name, to: "gm", toName: "GM", text: spent.glitch ? `${c.name} used Superior Reverence for a Milestone. A glitch: +1 Reverence instead of spending ${SUPERIOR_COST}.` : `${c.name} spent ${SUPERIOR_COST} Reverence on a Milestone (Superior Reverence).` });
     this.save();
     this.broadcast();
     this.onChange();
@@ -1244,7 +1247,25 @@ export class LobbyHost {
     if (message.type === "hallucination") {
       const c = this.characters[playerId];
       if (!c || !hasGhostEyes(c)) return;
+      // #47 bit them: remembered for #69 (2026-12-16).
+      if (String(message.name || "").startsWith(SKULL_BITE) && !c.skullBitten) { c.skullBitten = true; this.save(); this.broadcast(); }
       return this.toInbox({ kind: "hallucination", from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `${c.name} just hallucinated: ${String(message.name || "").slice(0, 120)}${message.truth ? " (true)" : ""}`, unread: false });
+    }
+    // #68 (2026-12-16): arm the Reverence glitch for this player's next spend (engine/revglitch.js).
+    if (message.type === "rev-glitch-arm") {
+      const c = this.characters[playerId];
+      if (!c || !hasGhostEyes(c)) return;
+      armRevGlitch(c);
+      this.save(); this.broadcast(); this.onChange();
+      return;
+    }
+    // #69 (2026-12-16): the skull flew past this Ghostwalker; it flies past every other active PC in turn.
+    if (message.type === "skull-flyby") {
+      const c = this.characters[playerId];
+      if (!c || !hasGhostEyes(c) || !c.skullBitten) return;
+      const others = this.players.filter((p) => p.online && p.id !== playerId && this.characters[p.id] && !this.characters[p.id].deceased);
+      others.forEach((p, i) => this.send({ type: "skull-flyby", order: i + 1 }, p.id));
+      return;
     }
     if (message.type === "milestone-reroll") return this.rerollMilestone(playerId, { n: Number(message.n), locks: message.locks });
     if (message.type === "milestone-choice") return this.chooseMilestone(playerId, { n: Number(message.n), pick: message.pick, locks: message.locks, bans: message.bans });
@@ -1296,8 +1317,9 @@ export class LobbyHost {
         if (!ownsAbility(c, "practice-roll") || c.practiceRollSpent) n = 0;
       }
       if (c?.reverenceUnlocked && n > 0 && (c.reverence || 0) >= n) {
-        c.reverence -= n;
-        if (message.practice && n === 1) c.practiceRollSpent = true;
+        const spent = spendRev(c, n); // #68: a glitch gives +1 (the reroll already happened on the phone)
+        if (spent.glitch) this.send({ type: "rev-glitch", before: spent.before, after: spent.after }, playerId);
+        else if (message.practice && n === 1) c.practiceRollSpent = true;
         this.save();
         this.broadcast();
         this.onChange();
@@ -1482,6 +1504,7 @@ export class LobbyHost {
     // Dice tricks (engine/dicetricks.js): count Weighted Dice / Probability Bend / Lucky Glitch; Inverted Outcome flips a critical.
     const dt = tricks?.length || invert ? hostCheckTricks(character, entry, { tricks, invert, throws }, check.total, this.bmRoom.session) : null;
     if (dt?.unchecked) entry.unchecked = true;
+    if (dt?.glitch) this.send({ type: "rev-glitch", before: dt.glitch.before, after: dt.glitch.after }, playerId);
     if (dt?.notes.length) entry.text = `${entry.text ? `${entry.text} ` : ""}(${dt.notes.join(", ")})`;
     const final = dt ? dt.total : check.total;
     Object.assign(entry, { status: "done", results, total: final, ...checkVerdict(final, entry.dc), doneAt: Date.now() });
@@ -1598,12 +1621,21 @@ export class LobbyHost {
     return this.send({ type: "encounter-start" });
   }
 
+  // #69 (2026-12-16): a Ghostwalker the skull (#47) bit before this was added: their GM Inbox still has the line.
+  noteSkullBites() {
+    for (const e of this.inbox || []) {
+      const c = e.kind === "hallucination" && this.characters[e.from];
+      if (c && !c.skullBitten && String(e.text || "").includes(`just hallucinated: ${SKULL_BITE}`)) c.skullBitten = true;
+    }
+  }
+
   send(message, to) {
     return post(`/api/room/${this.code}/to-players`, { token: this.token, to, message }).catch(() => {});
   }
 
   broadcast(to) {
     if (!this.code) return;
+    this.noteSkullBites();
     this.noteNullUnlocks();
     this.checkBlackMarket();
     // Players' devices never receive Network ratings that haven't bled through yet.
@@ -1808,6 +1840,8 @@ export class LobbyGuest {
     if (msg.type === "prime-done") return this.handlers.onPrimeDone?.(msg);
     if (msg.type === "shop-update") return this.handlers.onShopUpdate?.(msg);
     if (msg.type === "item-used") return this.handlers.onItemUsed?.(msg);
+    if (msg.type === "rev-glitch") return this.handlers.onRevGlitch?.(msg); // #68
+    if (msg.type === "skull-flyby") return this.handlers.onSkullFlyBy?.(msg); // #69
     if (msg.type === "alarm") return this.handlers.onAlarm?.(msg);
     if (msg.type === "delivered") return this.handlers.onDelivered?.(msg);
     if (msg.type === "order-placed") { this.buying = false; return this.handlers.onOrderPlaced?.(msg); }
@@ -2005,6 +2039,9 @@ export class LobbyGuest {
   hallucinated(name, truth = false) {
     return this.sendLater({ type: "hallucination", name: String(name).slice(0, 120), truth: Boolean(truth) }, { fail: () => {} });
   }
+  // #68 / #69 (2026-12-16): arm the Reverence glitch; the skull flew past me (the other PCs next).
+  armRevGlitch() { return this.sendLater({ type: "rev-glitch-arm" }, { fail: () => {} }); }
+  skullFlyBy() { return this.sendLater({ type: "skull-flyby" }, { fail: () => {} }); }
 
   // Signal Hunter (2026-12-07): Read Receipts / Leaked Script; the GM's computer checks the session's use.
   readReceipts() { return this.sendLater({ type: "sh-read-receipts" }, { waiting: "Read Receipts" }); }

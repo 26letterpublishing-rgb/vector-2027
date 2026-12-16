@@ -7230,3 +7230,20 @@ Jason: "While zooming with the magnifier, a creepy human head with a creepy smil
 - Found: still 1 s, then a twitchy eye; 2 s later about an inch (96px as seen) in a random direction; then it scuttles off the nearest edge. While the lens stays open it all plays in the lens; if the lens closes, it carries on on top of the screen at the size it was seen*.
 - Touch screens only*; gone if not found within 20 minutes of play*. In or out of fights. It only hides where the lens can open (never over bare background)*.
 - Preview: public/spiderhead-preview.html (face color, size and smile controls; the head is 15px across on the page, smile 1x).
+
+## 2026-12-16: Hallucination #68, the Reverence glitch
+
+Jason: "Hallucination where the next time you spend reverence (and have room) the game glitches and gives you 1 reverence instead. This change is real." Then: "Yes its free, and the reroll still happens." Approved: "then approved".
+
+- engine/revglitch.js: the hallucination arms it on the character (the GM computer does it, from the player's phone); every Reverence spend goes through 'spendReverence' (rerolls in and out of fights, death-save rerolls, Inverted Outcome, Overwrite, Talk Them Through, Superior Reverence).
+- Armed and under 10: +1 Reverence instead, and what was bought still happens. At 10 it stays armed for a later spend. Practice Roll is not used up by a glitched reroll*.
+- Look (reverence-glitch-preview.html): the Reverence card scrambles and tears in cyan and magenta for about 1.4 s with an 8-bit stutter, then settles on the new count. If no Reverence card is on screen, a copy drops in at the top for it*. Nothing shows when it is armed*.
+
+## 2026-12-16: Hallucination #69, the skull flies past everyone
+
+Jason: "A shared hallucination that can only happen to players who had the sinistar hallucination eat them in the past. The sinistar inspired skull flys past the Ghostwalkers screen, roaring. Then it happens again to each active PC one after another. This would be the only hallucination that affects other players." Then: "make the skull a bit smaller, getting larger as it passes. Have each pass take a tiny bit longer", "increase the overlap to 1.45 seconds", "up the sound effect pitch each time". Approved: "then approved".
+
+- ui/skullflyby.js: #47's skull and roar cross the screen left to right in 3.2 s, small coming in and growing as it passes; it bites no one.
+- Only for a Ghostwalker #47 has bitten (the GM computer remembers the bite from #47's Inbox line, including bites from before this). Their screen first; then each other online PC with a character, in the room's player order*, each starting 1.45 s before the last one ends. Each next roar is 3 semitones higher*. In or out of fights*.
+
+- Preview: public/skull-flyby-preview.html (three phones and the timeline).

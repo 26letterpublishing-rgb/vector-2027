@@ -27,6 +27,7 @@ import { armAmp, cyberCount, targetingEye, CYBER_RULES } from "./cybernetics.js"
 import { NINJA_RULES, BLADED, hasHiddenHolsters, hasHeatVision, hasBladeDeflect, isBullet, mendSkin, coreSigned } from "./ninja.js";
 import { useItem, usable, useRule, useKey, fightPhases, loseRating, doseCosts, STIM_SECONDS, OVERCLOCK, REDLINE, SECOND_WIND_PER_EXERTION } from "./itemuse.js";
 import { hexAt, hexCenter, hexDistance, inBoard, sameHex, distanceInHexes, headingDegrees, turnBetween, SQRT3 } from "./hexgrid.js";
+import { spendReverence as spendRev } from "./revglitch.js"; // #68 the Reverence glitch
 import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear, lineOfSight, heightOf, neighbors } from "./terrain.js";
 import { straightHexes } from "./terrain.js";
 import { segmentsCross } from "./walls.js";
@@ -3908,8 +3909,14 @@ export class Combat {
     // Practice Roll (Ability): the first check reroll each session costs 1.
     const cost = rerollCost(c, { check: !spec.damage });
     if ((c.reverence || 0) < cost) return { ok: false, error: `${cost} Reverence needed.` };
-    c.reverence -= cost;
+    const spent = spendRev(c, cost);
     const kismet = ownsAbility(c, "ce:kismet");
+    if (spent.glitch) {
+      // #68: the reroll is free and Reverence goes up by 1 (*Practice Roll isn't used up).
+      this.log(`${c.name} rerolls ${spec.purpose}. A glitch: +1 Reverence instead of spending it.`, { kind: "action", unitId });
+      this.emit({ type: "reverence", unitId, left: c.reverence, glitch: true, before: spent.before });
+      return { ok: true };
+    }
     if (cost === 1 && !kismet) c.practiceRollSpent = true;
     this.log(`${c.name} spends ${cost} Reverence to reroll ${spec.purpose}${kismet ? " (Kismet)" : cost === 1 ? " (Practice Roll)" : ""}.`, { kind: "action", unitId });
     this.emit({ type: "reverence", unitId, left: c.reverence });

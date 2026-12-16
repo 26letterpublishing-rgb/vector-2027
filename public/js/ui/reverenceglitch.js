@@ -33,6 +33,31 @@ function stutter() {
   } catch { /* no sound */ }
 }
 
+// The glitch wherever the player is (#68): on the Reverence card if one is on screen; otherwise *a copy of the card
+// drops in at the top of the screen for the glitch and then goes. before/after: the real counts.
+const onScreen = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight && el.offsetParent !== null; };
+export async function showReverenceGlitch({ before, after }) {
+  before = Math.max(0, Math.floor(Number(before) || 0)); after = Math.max(0, Math.floor(Number(after) || 0));
+  const fill = (card, n) => {
+    const num = card.querySelector(".reverence-heading strong"); if (num) num.textContent = String(n);
+    card.querySelectorAll(".reverence-slot").forEach((s, i) => s.classList.toggle("filled", i < n));
+    card.setAttribute("aria-label", `Reverence ${n}`);
+  };
+  const shown = [...document.querySelectorAll(".reverence-card")].find(onScreen);
+  if (shown) { fill(shown, before); return reverenceGlitch(shown, { before, after, draw: (n) => fill(shown, n) }); }
+  const box = document.createElement("div");
+  box.style.cssText = "position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);width:min(92vw,380px);z-index:2150;pointer-events:none;transition:opacity .4s";
+  box.innerHTML = `<div class="reverence-card" role="status"><div class="reverence-heading"><span>Reverence</span><strong></strong></div>
+    <div class="reverence-meter" aria-hidden="true">${'<span class="reverence-slot"></span>'.repeat(10)}</div></div>`;
+  document.body.append(box);
+  const card = box.firstElementChild;
+  fill(card, before);
+  await reverenceGlitch(card, { before, after, draw: (n) => fill(card, n) });
+  await new Promise((r) => setTimeout(r, 1600));
+  box.style.opacity = "0";
+  setTimeout(() => box.remove(), 450);
+}
+
 // card: the .reverence-card element. before/after: the count before and after (after = before + 1).
 // draw(n): redraws the card with count n (the sheet's own drawing), so the glitch ends on the real card.
 export async function reverenceGlitch(card, { before, after, draw }) {
@@ -60,6 +85,6 @@ export async function reverenceGlitch(card, { before, after, draw }) {
   tears.forEach((t) => t.remove());
   card.classList.remove("rg-glitch");
   draw?.(after);
-  const slots = document.querySelectorAll(".reverence-card .reverence-slot");
+  const slots = card.isConnected ? card.querySelectorAll(".reverence-slot") : document.querySelectorAll(".reverence-card .reverence-slot");
   slots[after - 1]?.classList.add("rg-new");
 }

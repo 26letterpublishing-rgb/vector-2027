@@ -132,6 +132,10 @@ export function cleanCharacter(raw) {
     c.reverenceUnlocked = true;
     c.reverence = int(raw.reverence, 0, REVERENCE_MAX, 0);
   }
+  // Ghost Eyes (2026-12-16): #68 armed (an id), the id it last used; #47 bit them (for #69).
+  if (raw.revGlitch) c.revGlitch = int(raw.revGlitch, 1, 1e15, 1);
+  if (raw.revGlitchDone) c.revGlitchDone = int(raw.revGlitchDone, 1, 1e15, 1);
+  if (raw.skullBitten) c.skullBitten = true;
   const items = (Array.isArray(raw.items) ? raw.items : []).slice(0, 100)
     .map((i) => {
       const item = { kind: text(i?.kind, 20) || "Item", name: text(i?.name, 80) || "Item", amount: int(i?.amount, 1, 999999, 1) };

@@ -6,7 +6,11 @@
 // dims a little while it's there. It doesn't bite anyone. 3.2 seconds.
 import { loadSkullFrames, skullFrames, skullTrexRoar, skullGrowl } from "./skullattack.js";
 
-export const FLYBY = { flySec: 3.2 }; // Jason: "a tiny bit longer" than 2.8
+// Jason: each pass "a tiny bit longer" than 2.8 s; the next phone's starts while this one's is still going ("increase
+// the overlap to 1.45 seconds").
+export const FLYBY = { flySec: 3.2, overlapSec: 1.45 };
+// How long after the Ghostwalker's pass the order-th next phone's starts (ms).
+export const delayFor = (order) => order * (FLYBY.flySec - FLYBY.overlapSec) * 1000;
 // *Each next phone's roar is 3 semitones higher (×1.19 each: 1, 1.19, 1.41, 1.68 ...).
 export const pitchFor = (order) => Math.pow(2, (3 * order) / 12);
 const rand = (a, b) => a + Math.random() * (b - a);

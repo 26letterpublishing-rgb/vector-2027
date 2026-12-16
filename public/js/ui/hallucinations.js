@@ -30,6 +30,7 @@ import { acidTrip } from "./acidtrip.js";
 import { crawlCentipede } from "./centipede.js";
 import { buzzAround } from "./housefly.js";
 import { hideSpiderHead, forgetSpiderHead } from "./spiderhead.js";
+import { skullFlyBy } from "./skullflyby.js";
 import { settingsGlitch, showBug, selfMessageText, fakeItemHTML, wireFakeItem, countdown, mirrorScreen, gameAd, cardPermission, notificationPing } from "./hallucinations-extra.js";
 import { deathSceneShowing } from "./deathscene.js";
 import { gameDate as gameDateOf, formatGameDate, DEFAULT_START_DATE } from "../engine/playclock.js";
@@ -607,7 +608,9 @@ const H = [
   } },
   { n: 27, name: "A phantom enemy on the map", fight: "in", ok: () => enemies().length > 0, run() { return phantom(); } },
   { n: 47, name: "The flaming skull bites you (nothing real happens)", fight: "in", ok: () => Boolean(myUnitId() && tokenEl(myUnitId())), run() {
-    skullAttack(tokenEl(myUnitId()), { noFlash: noFlashOn(), unitId: myUnitId() }).catch((e) => console.warn("hallucination 47", e));
+    // In a room the GM's computer remembers the bite from this one's Inbox line (for #69); Explore Features, here.
+    const c = me();
+    skullAttack(tokenEl(myUnitId()), { noFlash: noFlashOn(), unitId: myUnitId() }).then((ok) => { if (ok && !ROOM && c) c.skullBitten = true; }).catch((e) => console.warn("hallucination 47", e));
   } },
   // #48: picked at random like the rest (Jason, 2026-12-15: "Join the pool"); it waits until the player is away
   // (no touch for 3 minutes, out of a fight: AFK_MS) to play.
@@ -672,6 +675,21 @@ const H = [
   // on screen, seen only through the pinch magnifier; found, it stares, its eye twitches, it steps, then scuttles off.
   // *Only on touch screens (the magnifier needs two fingers); if it isn't found within 20 minutes of play, it's gone.
   // In and out of fights: it can't be seen without the lens, and taps go through it.
+  // #68 (Jason, 2026-12-16; approved on reverence-glitch-preview.html): the next time they spend Reverence with room
+  // for more (under 10), it glitches: +1 instead, and what they bought still happens, free. Real (engine/revglitch.js:
+  // the GM's computer arms it; every spend goes through it). Nothing shows when it's armed.
+  { n: 68, name: "Reverence glitch: their next spend gives +1 instead (real; the thing bought is free)", fight: "any", ok: () => Boolean(me()?.reverenceUnlocked && !me()?.revGlitch), run() {
+    if (ROOM) { lobbyClient.armRevGlitch(); return; }
+    const c = me(); if (!c) return false;
+    c.revGlitch = Date.now();
+  } },
+  // #69 (Jason, 2026-12-16; approved on skull-flyby-preview.html): only for a Ghostwalker the skull (#47) has bitten.
+  // It flies past their screen roaring, then past every other active PC's, one after another, each starting 1.45 s
+  // before the last one's is over, each roar 3 semitones higher. The only hallucination other players see.
+  { n: 69, name: "The skull flies past them, then past every other PC (shared)", fight: "any", ok: () => Boolean(me()?.skullBitten), run() {
+    skullFlyBy({ fromLeft: true, pitch: 1 }).catch((e) => console.warn("hallucination 69", e));
+    if (ROOM) lobbyClient.skullFlyBy();
+  } },
   { n: 67, name: "A spider-legged head hides where only the magnifier can see it", fight: "any", ok: () => navigator.maxTouchPoints > 1, run() { const p = hideSpiderHead(); later(() => forgetSpiderHead(p.id), 20 * 60000); } },
   // #38 (was #65; Jason, 2026-12-16; approved on video-app-preview.html): a video app's start screen fills the screen; tapped, a
   // grey bar loads to 98%, unloads, static, an old TV turning off, a glitchy flash, normal. Covers the screen: out of fights.
@@ -811,7 +829,7 @@ const IDS = {
   37: ["next-to-act", "Who acts next"], 38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
-  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 
+  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]

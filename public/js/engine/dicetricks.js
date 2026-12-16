@@ -17,6 +17,7 @@
 // Uses per session live on the character: c.diceTricks = { session, used: [ids] } (the GM's computer counts them;
 // a new session starts them over). Second Guess is per fight (unit.used, like engine/fightabilities.js).
 import { ownsAbility } from "./abilities.js";
+import { spendReverence as spendRev } from "./revglitch.js"; // #68 the Reverence glitch
 import { checkVerdict } from "./dice.js";
 import { applyKeywordEffects } from "./story.js";
 
@@ -100,6 +101,7 @@ export function checkTrickOptions(c, { first = false, final = false, kind = null
 // msg: { tricks: [ids], invert, throws }. Returns { total, unchecked, notes: [text] }.
 export function hostCheckTricks(c, entry, msg, total, session = null) {
   const notes = [];
+  let glitch = null; // #68: { before, after } when the Reverence glitched
   let unchecked = false;
   const list = Array.isArray(msg?.tricks) ? [...new Set(msg.tricks.filter((id) => SESSION_TRICKS.includes(id) && id !== INVERTED_OUTCOME))] : [];
   for (const id of list) {
@@ -116,12 +118,13 @@ export function hostCheckTricks(c, entry, msg, total, session = null) {
     const flipped = invertTotal(total, entry.dc);
     if (flipped != null && canInvert(c, session)) {
       markTrick(c, INVERTED_OUTCOME, session);
-      c.reverence -= INVERT_COST;
+      const spent = spendRev(c, INVERT_COST);
+      if (spent.glitch) glitch = spent;
       total = flipped;
       notes.push("Inverted Outcome");
     }
   }
-  return { total, unchecked, notes };
+  return { total, unchecked, notes, glitch };
 }
 
 // ---- Fights (engine/combat.js hooks) ----
@@ -246,8 +249,8 @@ export function answerInvert(combat, unitId, accept) {
   if (accept) {
     if (!canInvert(c, s)) return { ok: false, error: "1 Reverence needed." };
     markTrick(c, INVERTED_OUTCOME, s);
-    c.reverence -= INVERT_COST;
-    combat.emit({ type: "reverence", unitId, left: c.reverence });
+    const spent = spendRev(c, INVERT_COST);
+    combat.emit({ type: "reverence", unitId, left: c.reverence, ...(spent.glitch ? { glitch: true, before: spent.before } : {}) });
     const wasHit = p.outcome.critical;
     p.outcome = wasHit
       ? { ...p.outcome, winner: "defender", tieStep: null, critical: false, criticalFailure: true }
@@ -294,7 +297,8 @@ export function invertCheck(h, pid, { checkId } = {}, now = Date.now()) {
   const flipped = invertTotal(entry.total, entry.dc);
   if (flipped == null) return error("That roll isn't a critical.");
   markTrick(c, INVERTED_OUTCOME, session);
-  c.reverence -= INVERT_COST;
+  const spent = spendRev(c, INVERT_COST);
+  if (spent.glitch) h.send({ type: "rev-glitch", before: spent.before, after: spent.after }, pid);
   Object.assign(entry, { total: flipped, ...checkVerdict(flipped, entry.dc), inverted: c.name });
   entry.text = `${entry.text ? `${entry.text} ` : ""}(Inverted Outcome: ${c.name})`;
   const word = entry.critical === "success" ? "Critical Success" : "Critical Failure";

@@ -87,6 +87,9 @@ import { openUseItemPrompt, fightUseCard, fightUseToRoster } from "./fight/useit
 import { DEMO_HEXES, DEMO_HEX_R } from "./fight/vitals.js";
 import { maybeStartTutorial } from "./fight/tutorial.js";
 import { startHallucinations, patheticNow } from "./ui/hallucinations.js"; // Ghost Eyes (2026-12-06)
+import { showReverenceGlitch } from "./ui/reverenceglitch.js"; // #68 (2026-12-16)
+import { skullFlyBy, delayFor, pitchFor } from "./ui/skullflyby.js"; // #69 (2026-12-16)
+import { syncRevGlitch, returnRevGlitch } from "./engine/revglitch.js";
 import { playPathetic } from "./ui/pathetic.js"; // Ghost Eyes #25 on the damage dice (2026-12-15)
 import { setUpDrones, droneActionTap, droneHexTap, droneHint, droneHighlights, droneAimText, isDroneHexPick, DRONE_ACTION_NAMES } from "./fight/drones.js"; // Drone Shepherd (fight/drones.js)
 import { isDroneAction, cleanDroneChoice } from "./engine/drones.js"; // Drone Shepherd (fight/drones.js)
@@ -337,6 +340,7 @@ function setUpGmMenu() {
       const rc = roster[playerId];
       if (!c || !rc) continue;
       for (const key of ["xp", "reverence", "reverenceUnlocked", "abilities", "pendingMilestones"]) if (rc[key] !== undefined) c[key] = JSON.parse(JSON.stringify(rc[key]));
+      syncRevGlitch(c, rc); // #68 armed in the room reaches the fighter (once)
       mirrorShop(playerId, rc);
     }
     app.sig = "";
@@ -367,6 +371,7 @@ function returnToLobby() {
       const c = combat.unit(unitId)?.character;
       if (!c || !roster[playerId]) continue;
       if (c.reverenceUnlocked) roster[playerId].reverence = c.reverence || 0;
+      returnRevGlitch(c, roster[playerId]); // #68 used in the fight: not armed in the room any more
       if (c.practiceRollSpent) roster[playerId].practiceRollSpent = true; // Practice Roll used this session
       if (c.diceTricks) roster[playerId].diceTricks = DT.mergeTricks(roster[playerId].diceTricks, c.diceTricks); // Dice tricks used this session
       if (c.criticalMassUses) roster[playerId].criticalMassUses = mergeMassUses(roster[playerId].criticalMassUses, c.criticalMassUses); // Critical Mass: uses this session
@@ -2390,6 +2395,8 @@ export function playAttackFx(event) {
   // Items (Jason, 2026-12-06): a callout for everyone; the GM gets the small
   // card, the roster catches up and the GM Inbox keeps a note.
   // A Widowmaker Mine is only seen by the one who set it (and the GM).
+  // #68: the Reverence glitch, on the spender's own screen.
+  if (event.type === "reverence" && event.glitch && (guest ? guest.seat === event.unitId : event.unitId === viewUnitId())) showReverenceGlitch({ before: event.before, after: event.left });
   const secretMine = event.type === "item-used" && event.use?.key === "bm:widowmaker-mine" && guest && guest.seat !== event.unitId;
   if (event.type === "item-used" && pos(event.unitId) && !secretMine) map.callout(pos(event.unitId), event.counterfeit ? "FAKE!" : event.name.toUpperCase() + "!", 1100);
   // Black Market weapons: a counterfeit falls apart, Erased, Nanites, a mine going off.
@@ -2863,6 +2870,9 @@ async function startGuest(name) {
     // Using items (Jason, 2026-12-06): the GM's computer applied it; a counterfeit shows its card.
     onItemUsed: (msg) => itemUsed(msg),
     onAlarm: (msg) => killAgentAlarm(msg),
+    // Ghost Eyes (2026-12-16): #68 the Reverence glitch (out of a fight); #69 the skull flying past, after the Ghostwalker's.
+    onRevGlitch: (msg) => showReverenceGlitch(msg),
+    onSkullFlyBy: (msg) => { const order = Math.max(1, Math.min(20, Math.floor(Number(msg.order) || 1))); setTimeout(() => skullFlyBy({ fromLeft: true, pitch: pitchFor(order) }).catch(() => {}), delayFor(order)); },
     onDelivered: (msg) => droneArrived(msg.orders, msg.character?.name || lobbyClient?.character?.name || ""),
     onLoadDone: (msg) => {
       showNotice(msg.ok ? "Character loaded" : "Not loaded", msg.text, msg.ok ? "#4ade80" : "#ff3fa4", "Settings");
