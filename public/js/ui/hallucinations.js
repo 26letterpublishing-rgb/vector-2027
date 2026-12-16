@@ -28,6 +28,7 @@ import { videoApp } from "./videoapp.js";
 import { bloodFlow } from "./bloodflow.js";
 import { acidTrip } from "./acidtrip.js";
 import { crawlCentipede } from "./centipede.js";
+import { buzzAround } from "./housefly.js";
 import { settingsGlitch, showBug, selfMessageText, fakeItemHTML, wireFakeItem, countdown, mirrorScreen, gameAd, cardPermission, notificationPing } from "./hallucinations-extra.js";
 import { deathSceneShowing } from "./deathscene.js";
 import { gameDate as gameDateOf, formatGameDate, DEFAULT_START_DATE } from "../engine/playclock.js";
@@ -663,6 +664,9 @@ const H = [
   // #65 (Jason, 2026-12-16; approved on centipede-preview.html at 3× speed, 1.25× size): a centipede crawls across the
   // screen. *In and out of fights: it only covers a strip of the screen and taps go through it.
   { n: 65, name: "A centipede crawls across the screen", fight: "any", run() { return crawlCentipede(); } },
+  // #66 (Jason, 2026-12-16; approved on housefly-preview.html at 2.25× speed, 2.25× size, 35% darker): a housefly lands,
+  // walks, grooms and lingers, then flies off. *In and out of fights, like the centipede: small, and taps go through it.
+  { n: 66, name: "A housefly lands on the screen and lingers", fight: "any", run() { return buzzAround(); } },
   // #38 (was #65; Jason, 2026-12-16; approved on video-app-preview.html): a video app's start screen fills the screen; tapped, a
   // grey bar loads to 98%, unloads, static, an old TV turning off, a glitchy flash, normal. Covers the screen: out of fights.
   { n: 38, name: "A video app's start screen, then the TV turns off", fight: "out", run() { return videoApp({ sound, noFlash: noFlashOn() }); } },
@@ -801,7 +805,7 @@ const IDS = {
   37: ["next-to-act", "Who acts next"], 38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
-  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 
+  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]

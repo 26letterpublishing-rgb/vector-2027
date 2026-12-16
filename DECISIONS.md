@@ -7213,3 +7213,11 @@ Jason: "Animate a realistic centipede crawling across the screen". Then: "Make t
 - ui/centipede.js: a dark-brown centipede comes in from a random edge, wanders across, stops once for 1.2 to 2.2 s with its antennae twitching*, then hurries off. 3x speed, 1.25x size (Jason).
 - Can happen in or out of fights*: it covers only a strip of the screen and taps go through it.
 - Preview: public/centipede-preview.html (speed and size sliders).
+
+## 2026-12-16: Hallucination #66, the housefly
+
+Jason: "do the same thing for a housefly" (as the centipede). Then: "Make it's eyes black with a hint of greenish blue. Have the fly linger and pause longer", speed 2.25x and size 2.25x on the sliders, "Give me a darkness slider", "Darkness is 35% Push it".
+
+- ui/housefly.js: seen from above; zips in, lands, sits still, darts about, rubs its front legs, hops to a second spot, then flies off*. 2.25x speed, 2.25x size, 35% darker (Jason).
+- Can happen in or out of fights*, like the centipede: small, and taps go through it.
+- Preview: public/housefly-preview.html (speed, size and darkness sliders).
