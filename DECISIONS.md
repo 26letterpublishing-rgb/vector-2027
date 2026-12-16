@@ -7257,3 +7257,9 @@ Jason: "Hallucinations shouldn't repeat. I thought you said a while back the sam
 - *A clock saved before this starts its first round fresh (nothing recorded which ones a player had already seen).
 
 Then: "Have it so that they don't start to repeat until 59 hallucinations happen". A round is now 59 picks ('NO_REPEAT_FOR'): no repeats inside it; then a new round starts in which any of the 69 can come again*, and again none repeats for 59.
+
+## 2026-12-16: Null 16 hallucinations every 3 minutes
+
+Jason: "Lets make the ceiling of NUL 16 have hallucinations occur every 3 minutes instead of 1. Recalculate the formula".
+
+- The wait is now 60 − 57 × (Null − 1) / 15 play-clock minutes (was 60 − 59 × …): Null 1 → 60, Null 16 → 3, still ±25% at random (engine/hallucinations.js GHOST_RULES.fastMinutes).

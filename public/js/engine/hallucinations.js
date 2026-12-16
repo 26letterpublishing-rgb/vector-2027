@@ -1,7 +1,8 @@
 // Ghost Eyes hallucinations: the timing rules (Jason, 2026-12-06). Pure, no DOM.
 // The screens themselves are in ui/hallucinations.js (the player's own device only).
 // - Only for a character with Ghost Eyes. The wait between two is
-//   60 − 59 × (Null − 1) / 15 play-clock minutes (Null 1 → 60, Null 16 → 1), ±25% at random.
+//   60 − 57 × (Null − 1) / 15 play-clock minutes (Null 1 → 60, Null 16 → 3), ±25% at random.
+//   (Jason, 2026-12-16: "make the ceiling of NUL 16 have hallucinations occur every 3 minutes instead of 1".)
 //   (Jason, 2026-12-15: "by 16 hallucinations occur once every minute"; it was 10 minutes at Null 16. Same day: "lets reduce that to 60 minutes" at Null 1, was 90.)
 // - They can't be missed: one starts only while the page is showing; timed ones count down only then.
 //   (Jason, 2026-12-15: touching the screen isn't needed any more; it used to be "touched in the last 2 minutes".)
@@ -12,7 +13,7 @@ import { cyberCount } from "./cybernetics.js";
 
 export const GHOST_RULES = {
   slowMinutes: 60,   // Null 1
-  fastMinutes: 1,    // Null 16
+  fastMinutes: 3,    // Null 16
   nullMax: 16,
   spread: 0.25,      // ±25%
   idleMs: 2 * 60000, // "present" = touched in the last 2 minutes
