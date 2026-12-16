@@ -47,11 +47,23 @@ button:focus-visible{outline:2px solid #4ade80;outline-offset:2px}
 <div class="ctl">
   <button type="button" id="go">Hide the head</button>
   <label><input type="checkbox" id="cheat"> Show where it is</label>
+  <label>Skin <input type="range" id="skin" min="0" max="100" step="5" value="0"> <span id="skv">pale</span></label>
+  <label>Size <input type="range" id="hsize" min="0.5" max="3" step="0.25" value="1"> <span id="hsv">1×</span></label>
+  <label>Smile <input type="range" id="smile" min="0.5" max="1.6" step="0.1" value="1"> <span id="smv">1×</span></label>
+  <canvas id="look" width="120" height="120" style="width:60px;height:60px;border:1px solid #2a3a30;border-radius:8px;background:#07130c" title="How the head looks"></canvas>
   <span id="status"></span>
 </div>
 <script type="module">
 import { magnifyAt, closeMagnifier } from "./js/ui/magnifier.js";
-import { hideSpiderHead, spiderHeadSpot } from "./js/ui/spiderhead.js";
+import { hideSpiderHead, spiderHeadSpot, SPIDERHEAD, drawHead } from "./js/ui/spiderhead.js";
+// The sliders change the head straight away, even while it's hiding; the little box shows how it looks.
+const look = document.getElementById("look").getContext("2d");
+const drawLook = () => { look.setTransform(1, 0, 0, 1, 0, 0); look.clearRect(0, 0, 120, 120); look.translate(60, 58); drawHead(look, 40, { skin: SPIDERHEAD.skin, smile: SPIDERHEAD.smile }); };
+const slide = (id, out, set, label) => { const el = document.getElementById(id), o = document.getElementById(out); el.addEventListener("input", () => { set(Number(el.value)); o.textContent = label(Number(el.value)); drawLook(); }); };
+slide("skin", "skv", (v) => { SPIDERHEAD.skin = v / 100; }, (v) => (v < 20 ? "pale" : v < 45 ? "tan" : v < 70 ? "brown" : "dark"));
+slide("hsize", "hsv", (v) => { SPIDERHEAD.size = v; }, (v) => `${v}×`);
+slide("smile", "smv", (v) => { SPIDERHEAD.smile = v; }, (v) => `${v}×`);
+drawLook();
 const status = document.getElementById("status"), hint = document.getElementById("hint"), cheat = document.getElementById("cheat");
 const showHint = () => { const s = spiderHeadSpot(); hint.style.display = s && cheat.checked ? "block" : "none"; if (s) { hint.style.left = `${s.x}px`; hint.style.top = `${s.y}px`; } };
 cheat.addEventListener("change", showHint);

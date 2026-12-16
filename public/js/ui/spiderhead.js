@@ -7,12 +7,24 @@
 // of everything (the lens no longer matters).
 import { lensHooks } from "./magnifier.js";
 
-export const SPIDERHEAD = { headPx: 15, findSec: 0.35, sproutSec: 0.7, staresSec: 0.25, runSpeed: 560 };
+// size, skin (0 = pale, 0.5 = brown, 1 = dark) and smile (1 = as first drawn) are the preview's sliders.
+export const SPIDERHEAD = { headPx: 15, size: 1, skin: 0, smile: 1, findSec: 0.35, sproutSec: 0.7, staresSec: 0.25, runSpeed: 560 };
+// Skin tones along the slider: [highlight, mid, edge, ear]
+const TONES = [
+  [[236, 227, 215], [195, 182, 167], [94, 84, 74], [156, 143, 129]],
+  [[214, 172, 136], [164, 118, 84], [72, 46, 30], [140, 98, 70]],
+  [[132, 90, 66], [88, 56, 38], [30, 18, 12], [74, 47, 32]],
+];
+function tone(v, i) {
+  const p = Math.max(0, Math.min(1, v)) * (TONES.length - 1), a = Math.floor(Math.min(p, TONES.length - 2)), f = p - a;
+  const c = TONES[a][i].map((x, j) => Math.round(x + (TONES[a + 1][i][j] - x) * f));
+  return `rgb(${c.join(",")})`;
+}
 const rand = (a, b) => a + Math.random() * (b - a);
 
 // ----------------------------------------------------------------------------- the drawing ---
 // Centred on (0,0); R = half the head's width. legs 0..1 = how far the legs have grown; ph = the legs' gait.
-export function drawHead(g, R, { legs = 0, ph = 0, t = 0 } = {}) {
+export function drawHead(g, R, { legs = 0, ph = 0, t = 0, skin = 0, smile = 1 } = {}) {
   g.lineCap = "round"; g.lineJoin = "round";
   if (legs > 0) {
     for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) {
@@ -41,11 +53,11 @@ export function drawHead(g, R, { legs = 0, ph = 0, t = 0 } = {}) {
     }
   }
   // ears
-  g.fillStyle = "#9c8f81";
+  g.fillStyle = tone(skin, 3);
   for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(sd * 0.76 * R, 0.02 * R, 0.13 * R, 0.24 * R, 0, 0, 7); g.fill(); }
   // skull: pale, bald, a little long
   const sk = g.createRadialGradient(-0.25 * R, -0.4 * R, 0.1 * R, 0, 0, 1.1 * R);
-  sk.addColorStop(0, "#ece3d7"); sk.addColorStop(0.55, "#c3b6a7"); sk.addColorStop(1, "#5e544a");
+  sk.addColorStop(0, tone(skin, 0)); sk.addColorStop(0.55, tone(skin, 1)); sk.addColorStop(1, tone(skin, 2));
   g.fillStyle = sk; g.beginPath(); g.ellipse(0, -0.05 * R, 0.76 * R, R, 0, 0, 7); g.fill();
   // brow and cheekbone shadows
   g.fillStyle = "rgba(60,40,30,.28)";
@@ -70,9 +82,10 @@ export function drawHead(g, R, { legs = 0, ph = 0, t = 0 } = {}) {
   g.fillStyle = "rgba(30,15,10,.7)";
   for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(sd * 0.07 * R, 0.21 * R, 0.04 * R, 0.025 * R, 0, 0, 7); g.fill(); }
   // the grin: far too wide, corners pulled up toward the ears, packed with teeth
-  const L = -0.6 * R, Rr = 0.6 * R, cy = 0.33 * R;
-  const top = (x) => cy + 0.2 * R * (1 - (x / Rr) ** 2) - 0.06 * R * (x / Rr) ** 4;
-  const bot = (x) => cy + 0.42 * R * (1 - (x / Rr) ** 2) ** 0.8;
+  const sm = Math.max(0.4, Math.min(1.6, smile));
+  const Rr = Math.min(0.74, 0.6 * (0.55 + 0.45 * sm)) * R, L = -Rr, cy = 0.33 * R;
+  const top = (x) => cy + 0.2 * sm * R * (1 - (x / Rr) ** 2) - 0.06 * R * (x / Rr) ** 4;
+  const bot = (x) => cy + Math.min(0.6, 0.42 * sm) * R * (1 - (x / Rr) ** 2) ** 0.8;
   g.fillStyle = "#1c0605";
   g.beginPath(); g.moveTo(L, cy);
   for (let x = L; x <= Rr; x += R * 0.04) g.lineTo(x, top(x));
@@ -80,7 +93,7 @@ export function drawHead(g, R, { legs = 0, ph = 0, t = 0 } = {}) {
   g.closePath(); g.fill();
   g.save(); g.clip();
   // teeth: a top and a bottom row, slightly yellow, uneven
-  const n = 16;
+  const n = Math.round(10 + 6 * sm);
   for (let k = 0; k < n; k++) {
     const x0 = L + (Rr - L) * (k / n), x1 = L + (Rr - L) * ((k + 1) / n), xm = (x0 + x1) / 2;
     const shade = 0.82 + 0.18 * Math.abs(Math.sin(k * 2.7));
@@ -95,7 +108,7 @@ export function drawHead(g, R, { legs = 0, ph = 0, t = 0 } = {}) {
   g.beginPath(); for (let x = L; x <= Rr; x += R * 0.04) (x === L ? g.moveTo : g.lineTo).call(g, x, bot(x)); g.stroke();
   // creases at the mouth's corners
   g.strokeStyle = "rgba(60,35,25,.5)"; g.lineWidth = 0.03 * R;
-  for (const sd of [-1, 1]) { g.beginPath(); g.arc(sd * 0.55 * R, 0.25 * R, 0.16 * R, sd > 0 ? -0.5 : Math.PI - 1.3, sd > 0 ? 1.3 : Math.PI + 0.5); g.stroke(); }
+  for (const sd of [-1, 1]) { g.beginPath(); g.arc(sd * (Rr - 0.05 * R), 0.25 * R, 0.16 * R, sd > 0 ? -0.5 : Math.PI - 1.3, sd > 0 ? 1.3 : Math.PI + 0.5); g.stroke(); }
   // chin shadow
   g.fillStyle = "rgba(40,25,20,.25)"; g.beginPath(); g.ellipse(0, 0.86 * R, 0.4 * R, 0.1 * R, 0, 0, 7); g.fill();
 }
@@ -105,12 +118,25 @@ let hidden = null; // { x, y, seen, done } in page (screen) px
 let view = null; // the lens as it is now: { lens, x, y, size, k }
 let lensCanvas = null, loop = 0, lastT = 0;
 
-lensHooks.add((v) => { view = v; if (hidden && v && !loop) { lastT = performance.now(); loop = requestAnimationFrame(tick); } });
+// The head is redrawn the moment the lens moves (in the same step, so it never lags a frame behind the page in the
+// lens: Jason, "The movement should match the background as the zoom pans around"), and every frame besides, for the
+// time it has been seen.
+lensHooks.add((v) => {
+  view = v;
+  if (!hidden || !v) return;
+  paint(performance.now(), 0);
+  if (!loop) { lastT = performance.now(); loop = requestAnimationFrame(tick); }
+});
 
 function tick(now) {
   loop = 0;
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
-  if (!hidden || !view || !view.lens.isConnected) { lensCanvas?.remove(); return; }
+  if (paint(now, dt)) loop = requestAnimationFrame(tick);
+}
+
+// Draws the head in the lens; false once there's nothing more to draw.
+function paint(now, dt) {
+  if (!hidden || !view || !view.lens.isConnected) { lensCanvas?.remove(); return false; }
   const { lens, x, y, size, k } = view;
   if (!lensCanvas) { lensCanvas = document.createElement("canvas"); lensCanvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none"; }
   if (lensCanvas.parentElement !== lens) lens.append(lensCanvas);
@@ -118,18 +144,18 @@ function tick(now) {
   if (lensCanvas.width !== Math.round(size * dpr)) { lensCanvas.width = lensCanvas.height = Math.round(size * dpr); }
   const g = lensCanvas.getContext("2d");
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, size, size);
-  const R = SPIDERHEAD.headPx / 2;
+  const R = SPIDERHEAD.headPx * SPIDERHEAD.size / 2;
   const lx = size / 2 + (hidden.x - x) * k, ly = size / 2 + (hidden.y - y) * k;
-  g.save(); g.translate(lx, ly); drawHead(g, R * k, { t: now / 1000 }); g.restore();
+  g.save(); g.translate(lx, ly); drawHead(g, R * k, { t: now / 1000, skin: SPIDERHEAD.skin, smile: SPIDERHEAD.smile }); g.restore();
   // found: the whole head inside the lens for a moment
   const inside = Math.hypot(lx - size / 2, ly - size / 2) + R * k * 1.15 < size / 2;
   hidden.seen = inside ? hidden.seen + dt : 0;
   if (hidden.seen >= SPIDERHEAD.findSec) {
     const h = hidden; hidden = null; lensCanvas.remove();
     runOff(x + (h.x - x) * k, y + (h.y - y) * k, R * k).then(h.done);
-    return;
+    return false;
   }
-  loop = requestAnimationFrame(tick);
+  return true;
 }
 
 // It sprouts legs where it was found, stares for a beat, then scuttles off the nearest edge.
@@ -167,7 +193,7 @@ function runOff(px, py, R) {
       g.save(); g.translate(x + rand(-jit, jit), y - bob);
       // a soft shadow under it
       g.save(); g.filter = `blur(${R * 0.25}px)`; g.fillStyle = "rgba(0,0,0,.45)"; g.beginPath(); g.ellipse(R * 0.15, R * 1.35 + bob, R * (0.8 + legs * 1.4), R * 0.3, 0, 0, 7); g.fill(); g.restore();
-      drawHead(g, R, { legs: legs * legs * (3 - 2 * legs), ph, t });
+      drawHead(g, R, { legs: legs * legs * (3 - 2 * legs), ph, t, skin: SPIDERHEAD.skin, smile: SPIDERHEAD.smile });
       g.restore();
       requestAnimationFrame(frame);
     };
