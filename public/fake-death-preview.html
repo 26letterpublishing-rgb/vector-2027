@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fake death preview</title>
+<meta name="claude:search" content="A preview of a game hallucination: a fake backstory question about how your character died, then a glitch and back to normal.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#030604;color:#c9d6cd;font:15px/1.5 ui-monospace,Consolas,monospace;min-height:100vh}
+.wrap{max-width:480px;margin:0 auto;padding:14px}
+.top{color:#9bb0a2;font-size:13px;margin-bottom:12px;font-family:system-ui,sans-serif}
+.top b{color:#4ade80;letter-spacing:.12em;margin-right:8px}
+.sheet{border:1px solid #17452a;border-radius:10px;background:#07150d;padding:14px}
+.sheet h2{margin:0 0 4px;color:#d6ffe3;font-size:18px}
+.sheet .who{color:#4ade80;font-size:12px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grid div{border:1px solid #1f4a31;border-radius:8px;padding:8px;background:#05100a}
+.grid b{display:block;color:#d6ffe3;font-size:18px}
+.ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:14px 0}
+select{font:inherit;background:#05100a;color:#c9d6cd;border:1px solid #1f4a31;border-radius:6px;padding:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><b>VECTOR</b>Preview: the fake backstory death. A backstory-style question asks how your character died, then who gets the loot; before that one finishes typing in, the death save glitch hits for 2 seconds and the app is back.</div>
+  <div class="sheet" aria-hidden="true">
+    <h2>Rook Novak</h2><div class="who">Ghostwalker</div>
+    <div class="grid"><div>STR<b>3</b></div><div>DEX<b>6</b></div><div>NUL<b>12</b></div><div>REA<b>5</b></div><div>PER<b>4</b></div><div>INT<b>5</b></div></div>
+  </div>
+  <div class="ctl">
+    <button type="button" class="go" id="go">Start</button>
+    <label>Sex <select id="sex"><option>Male</option><option>Female</option><option>Other</option></select></label>
+    <label>Other PCs <select id="n"><option>0</option><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+  </div>
+  <p class="note">With fewer than 4 other PCs, made-up names fill the rest.</p>
+</div>
+<script type="module">
+import { showFakeDeath } from "./js/ui/fakedeath.js";
+import { sound } from "./js/ui/sound.js";
+const PCS = ["Ash Corrigan", "Mara Quill", "Theo Vance", "Pip Okafor"];
+document.getElementById("go").addEventListener("click", async (e) => {
+  sound.unlock?.();
+  await showFakeDeath({ name: "Rook Novak", sex: document.getElementById("sex").value, others: PCS.slice(0, Number(document.getElementById("n").value)) });
+  e.target.focus();
+});
+</script>
+</body>
+</html>
