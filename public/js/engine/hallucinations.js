@@ -36,7 +36,7 @@ export function isPresent({ hidden = false, lastInput = 0, now = Date.now(), idl
 
 // ---- The hallucination clock ----
 // { left: ms of play clock still to wait | null, at: the play-clock reading last seen | null, queue: ids picked, waiting }
-export const newGhostClock = () => ({ left: null, at: null, queue: [] });
+export const newGhostClock = () => ({ left: null, at: null, queue: [], used: [] });
 
 // Jason, 2026-12-15: "its important that all hallucinations have an equal chance to be selected, and after they've
 // been picked, they will always activate at some point", with no limit on how many wait. Each one that comes due is
@@ -65,6 +65,17 @@ export function tickGhostQueue(clock, { playMs, nul, pick, rng = Math.random }) 
 }
 // Every one equally likely, wherever the player is (they wait in the queue until they can play).
 export const pickAny = (list, rng = Math.random) => (list.length ? list[Math.floor(rng() * list.length)] : null);
+// Jason, 2026-12-16: "Hallucinations shouldn't repeat": picked at random from the ones not picked yet this round
+// (clock.used); once every one has been picked, a new round starts. ids: every hallucination's id.
+export function pickFresh(ids, clock, rng = Math.random) {
+  if (!ids.length) return null;
+  if (!Array.isArray(clock.used)) clock.used = [];
+  let left = ids.filter((id) => !clock.used.includes(id));
+  if (!left.length) { clock.used = []; left = ids; }
+  const id = pickAny(left, rng);
+  clock.used.push(id);
+  return id;
+}
 
 // ---- Timers that count down only while the player is present ----
 export class PresentTimers {

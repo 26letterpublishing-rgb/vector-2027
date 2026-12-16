@@ -39,7 +39,7 @@ import { CONFIG } from "../engine/config.js";
 import { NETWORK_STATS, ELIMINATION } from "../engine/network.js";
 import { hexCenter } from "../engine/hexgrid.js";
 import { bmDealer } from "../engine/blackmarket.js";
-import { hasGhostEyes, isPresent, newGhostClock, tickGhostQueue, pickAny, PresentTimers, ghostIntel } from "../engine/hallucinations.js";
+import { hasGhostEyes, isPresent, newGhostClock, tickGhostQueue, pickFresh, PresentTimers, ghostIntel } from "../engine/hallucinations.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -977,7 +977,7 @@ const canPlay = (h) => { try { return !h.ok || Boolean(h.ok()); } catch { return
 // ------------------------------------------------------------ the clock ---
 // Jason, 2026-12-15: "its important that all hallucinations have an equal chance to be selected, and after they've
 // been picked, they will always activate at some point." Each one that comes due is picked at once from all of them
-// (pickAny) and waits in the queue (clock.queue, no limit) until it can play:
+// (pickFresh: never one already picked this round, until all have been) and waits in the queue (clock.queue, no limit) until it can play:
 // - out of a fight, page showing, nothing in the way: one at a time, a moment apart*, oldest first;
 // - in a fight: one picked during this fight plays at once; ones saved from before play at a random moment
 //   (about one a minute each), and any still waiting when it ends carry over to the next fight;
@@ -997,7 +997,7 @@ function tickClock() {
   const key = `vector.ghostClock.${lobbyClient.code}.${c.id}`;
   if (key !== clockKey) { clockKey = key; clock = loadClock(key); }
   const before = JSON.stringify(clock);
-  const fresh = tickGhostQueue(clock, { playMs: lobbyClient.realPlayMs ?? lobbyClient.clockMs, nul: attributeRating(c, "NUL"), pick: () => pickAny(H)?.id });
+  const fresh = tickGhostQueue(clock, { playMs: lobbyClient.realPlayMs ?? lobbyClient.clockMs, nul: attributeRating(c, "NUL"), pick: () => pickFresh(H.map((h) => h.id), clock) });
   // The scarecrow, picked while practising: at once.
   if (fresh.includes("scarecrow") && inPractice() && playScarecrow()) { take("scarecrow"); logScarecrow(); }
   drain(fresh);

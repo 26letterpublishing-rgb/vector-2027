@@ -7247,3 +7247,11 @@ Jason: "A shared hallucination that can only happen to players who had the sinis
 - Only for a Ghostwalker #47 has bitten (the GM computer remembers the bite from #47's Inbox line, including bites from before this). Their screen first; then each other online PC with a character, in the room's player order*, each starting 1.45 s before the last one ends. Each next roar is 3 semitones higher*. In or out of fights*.
 
 - Preview: public/skull-flyby-preview.html (three phones and the timeline).
+
+## 2026-12-16: Hallucinations don't repeat until all have been picked
+
+Jason: "Hallucinations shouldn't repeat. I thought you said a while back the same hallucination won't show twice until all have been activated".
+
+- Replaces "the same one can be picked twice" (2026-12-15). Each pick is random from the ones not picked yet this round (engine/hallucinations.js 'pickFresh', saved in the clock as 'used'); once all 69 have been picked, a new round starts. Every one is still equally likely among those left, and a picked one still always plays.
+- Correction: the renumbering entry above said seen ones were saved "so nobody sees one again". Untrue then: only the waiting queue was saved by name.
+- *A clock saved before this starts its first round fresh (nothing recorded which ones a player had already seen).

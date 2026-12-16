@@ -142,3 +142,17 @@ test("hallucinations count only real play time: Skip ahead and rests don't add a
   tick(k, 0, ids());
   assert.equal(tick(k, realViewMs(view, 60000, 60000), ids()).length, 1, "Null 16: one for the real minute, none for the 8 hours");
 });
+
+// Jason, 2026-12-16: "Hallucinations shouldn't repeat" until every one has been picked.
+test("pickFresh: no repeats until all have been picked, then a new round", async () => {
+  const { pickFresh } = await import("../public/js/engine/hallucinations.js");
+  const ids = Array.from({ length: 69 }, (_, i) => `h${i + 1}`);
+  const clock = newGhostClock();
+  const first = Array.from({ length: 69 }, () => pickFresh(ids, clock));
+  assert.equal(new Set(first).size, 69);
+  const next = pickFresh(ids, clock);
+  assert.ok(ids.includes(next));
+  assert.deepEqual(clock.used, [next]);
+  const old = { left: null, at: null, queue: [] }; // a clock saved before this rule
+  assert.ok(ids.includes(pickFresh(ids, old)));
+});
