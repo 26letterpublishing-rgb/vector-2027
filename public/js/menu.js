@@ -1276,8 +1276,9 @@ function cyberStepHTML(w) {
     <p class="fine">Part machine. These are built into you, and they're yours for good.</p>
     <div class="choice-grid cy-grid">${NINJA_CHOICES.map((id) => `<button type="button" class="choice ${picks.includes(id) ? "on" : ""}" data-cy="${id}" ${cyberBlockedPick(w, id) ? "disabled" : ""}>${escapeHtml(cyberName(id))}<small class="choice-sub">${escapeHtml(cyberText(id))}</small></button>`).join("")}</div>`;
 }
-// The Newbie Room's quick character: a random Class (a Cyborg Ninja gets 3 random Cybernetics).
+// The Newbie Room's quick character: always a Ghostwalker (Jason, 2026-12-15: "make a newbie character a ghostwalker",
+// to test the Ghost Eyes hallucinations; it was a random Class). A Cyborg Ninja would get 3 random Cybernetics.
 function newbieClass() {
-  const className = pickOne(CLASSES);
+  const className = "Ghostwalker";
   return className === NINJA_CLASS ? { className, cybernetics: randomNinjaPicks() } : { className };
 }

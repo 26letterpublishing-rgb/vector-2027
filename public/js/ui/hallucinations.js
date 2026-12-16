@@ -84,7 +84,9 @@ const tokenEl = (id) => document.querySelector(`#map .token[data-unit="${CSS.esc
 
 // ------------------------------------------------------------ presence ---
 let lastInput = Date.now();
-const present = () => isPresent({ hidden: document.hidden, lastInput, now: Date.now() });
+// Jason, 2026-12-15: "The hallucinations should activate regardless of whether or not the player is actively touching
+// the screen": present = the page is showing (a hidden page would only waste them). lastInput still picks the away ones (#48).
+const present = () => isPresent({ hidden: document.hidden, lastInput: Date.now(), now: Date.now() });
 // Something already on screen keeps counting down while the page is showing, touched or not (Jason,
 // 2026-12-06: the black and white "seemed to remain indefinitely" while they just watched)*.
 const showing = () => !document.hidden;
@@ -851,7 +853,9 @@ function tickClock() {
   if (key !== clockKey) { clockKey = key; clock = loadClock(key); }
   const before = JSON.stringify(clock);
   // Back from being away: give them a moment before it starts.
-  const here = present() && Date.now() - backAt > 400 && !busy();
+  // Away (no touch for 3 minutes, out of a fight): the one that comes due is an away one (#48/#49) instead.
+  const away = Date.now() - lastInput >= AFK_MS && !inFight();
+  const here = present() && Date.now() - backAt > 400 && !busy() && !away;
   const fire = tickGhostClock(clock, { playMs: lobbyClient.clockMs, nul: attributeRating(c, "NUL"), present: here });
   if (fire) playStack(fire);
   else if (clock.pending > 0 && Date.now() - lastInput >= AFK_MS && !inFight() && !busy()) {

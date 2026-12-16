@@ -6855,3 +6855,12 @@ call you' 'were you fired or did you quit' Can you reword these? you could even 
   hurt on a job.
 - The story: "At 19 you started stealing for a living", a thief's nickname origins (a fence, a fake ID, a cop's file...),
   and its own endings and rough-years lead-ins. Other jobs are unchanged.
+
+## 2026-12-15: Hallucinations don't wait for a touch; the Newbie Room is a Ghostwalker
+
+- Jason: "The hallucinations should activate regardless of whether or not the player is actively touching the screen."
+  One now starts whenever it comes due and the page is showing (it used to wait for a touch in the last 2 minutes). A
+  hidden page still holds them, so none are lost. The away ones (#48/#49) still play when one comes due after 3
+  minutes with no touch, out of a fight.
+- Jason: "make a newbie character a ghostwalker": the Newbie Room's character is always a Ghostwalker now (Ghost Eyes,
+  Null showing), so the hallucinations can be tested there. Race, name and Skills are still random.

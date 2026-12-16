@@ -2,9 +2,9 @@
 // The screens themselves are in ui/hallucinations.js (the player's own device only).
 // - Only for a character with Ghost Eyes. The wait between two is
 //   90 − 80 × (Null − 1) / 15 play-clock minutes (Null 1 → 90, Null 16 → 10), ±25% at random.
-// - They can't be missed: one starts only while the player is present (the page is showing and
-//   they touched, typed or scrolled in the last 2 minutes); timed ones count down only while present.
-// - While one waits for the player to come back (touch the screen), the clock keeps going and more can
+// - They can't be missed: one starts only while the page is showing; timed ones count down only then.
+//   (Jason, 2026-12-15: touching the screen isn't needed any more; it used to be "touched in the last 2 minutes".)
+// - While one waits for the page to show again, the clock keeps going and more can
 //   pile up behind it (Jason, 2026-12-06: "allow other hallucinations to stack"); they all play when the
 //   player is back, a moment apart. At most GHOST_RULES.maxStack wait at once*.
 import { cyberCount } from "./cybernetics.js";
