@@ -7205,3 +7205,11 @@ Jason: "Can you take 65-67 and relabel them to fill the 38, 39, and 41 gaps?" (3
 
 - Video app #65 is now #38, Blood #66 is now #39, Psychedelic colors #67 is now #41. The list runs 1 to 64 with no gaps.
 - Only the numbers changed. Seen hallucinations are saved by name, so nobody sees one again.
+
+## 2026-12-16: Hallucination #65, the centipede
+
+Jason: "Animate a realistic centipede crawling across the screen". Then: "Make the colors darker and desaturated a bit more and increase the speed by 50%", "its too slow" (a speed slider), "x3 speed is perfect", "1.25 is perfect [size]. add it."
+
+- ui/centipede.js: a dark-brown centipede comes in from a random edge, wanders across, stops once for 1.2 to 2.2 s with its antennae twitching*, then hurries off. 3x speed, 1.25x size (Jason).
+- Can happen in or out of fights*: it covers only a strip of the screen and taps go through it.
+- Preview: public/centipede-preview.html (speed and size sliders).
