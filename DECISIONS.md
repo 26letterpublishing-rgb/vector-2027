@@ -6894,3 +6894,10 @@ questions as a Thief (street nickname; got caught or walked away) with its own a
   You crashed on a job.
 - "At 19 you started driving getaway cars", driver nickname origins (a crew boss on the radio, fake plates, police
   scanners...), its own endings and rough-years lead-ins. Both live in engine/backstory.js CRIME_JOBS.
+
+## 2026-12-15: Skills A to Z until they're coloured
+
+Jason: "Until skills are color coded by their attributes, list them alphabetically." On a player's own sheet (Stats tab,
+the Skills you have and "Learn a new Skill…") the Skills are plain A to Z until they take their Attribute's colour
+(the second Insight layer); after that they're grouped by Attribute as before. The GM's and Explore's sheets always
+show the colours, so they keep the groups. Creation's Skill pickers were already A to Z.

@@ -101,7 +101,9 @@ export function skillsXpHTML(c, spend) {
   const learnable = ALL_SKILLS.filter((s) => !(c.skills[s] > 0)).map((s) => ({ s, o: skillOption(c, s) }));
   // A fold-out list (phones ignore colours in a plain dropdown): each Skill
   // in its governing Attribute's colour, grouped by Attribute.
-  const order = (s) => ATTRIBUTES.indexOf(skillFamily(s));
+  // Grouped by Attribute only once they wear its colour (tier 2); until then plain A to Z (Jason, 2026-12-15: "Until
+  // skills are color coded by their attributes, list them alphabetically").
+  const order = (s) => (tier >= 2 ? ATTRIBUTES.indexOf(skillFamily(s)) : 0);
   owned.sort((a, b) => order(a) - order(b) || a.localeCompare(b));
   learnable.sort((a, b) => order(a.s) - order(b.s) || a.s.localeCompare(b.s));
   const learn = spend ? `<details class="skill-learn" ${app.learnOpen ? "open" : ""}><summary>Learn a new Skill…</summary><div class="learn-list">${learnable.map(({ s, o }) => {
