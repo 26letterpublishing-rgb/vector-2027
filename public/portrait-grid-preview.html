@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#020d05" />
+  <title>VECTOR · Picture grid preview</title>
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/network.css" />
+  <style>
+    /* Preview only: two rows of 5 pictures (Jason, 2026-12-15). */
+    html, body { margin: 0; background: #020d05; color: #c9d6cd; font-family: system-ui, sans-serif; }
+    main { max-width: 760px; margin: 0 auto; padding: 16px 14px 60px; }
+    h1 { font-size: 18px; color: #4ade80; margin: 0 0 6px; }
+    p { color: #8ea597; font-size: 14px; line-height: 1.45; margin: 4px 0 12px; }
+    .ctl { display: flex; gap: 12px; flex-wrap: wrap; margin: 10px 0 14px; font-size: 14px; }
+    .ctl select { background: #07100b; color: #e4efe6; border: 1px solid #2a3a30; border-radius: 6px; padding: 4px 6px; }
+    h2 { font-size: 12px; letter-spacing: .14em; color: #7fb895; margin: 18px 0 8px; text-transform: uppercase; }
+    .sil-picks.five { grid-template-columns: repeat(5, minmax(0, 76px)); }
+    .sil-picks.five .sil-pick { width: auto; height: 84px; position: relative; }
+    .tag { position: absolute; top: 3px; left: 4px; font: 700 9px ui-monospace, monospace; color: #9bb0a2; background: rgba(0, 0, 0, .6); padding: 1px 3px; border-radius: 3px; }
+    .tag.O { color: #e09aff; } .tag.X { color: #ffcf42; }
+    .count { font-size: 12px; color: #7f9187; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Picture: two rows of 5</h1>
+    <p>Your own sex's pictures come first, then the androgynous ones, then the other sex's, until there are 10.
+      "Other" gets the androgynous pictures first, then male and female ones in turn. The little tags are only on this page,
+      to show where each picture comes from: <b style="color:#9bb0a2">M/F</b> your own, <b style="color:#e09aff">A</b> androgynous,
+      <b style="color:#ffcf42">M/F</b> in yellow the other sex's.</p>
+    <div class="ctl">
+      <label>Race <select id="race"><option>Human</option><option>Draco Prime</option><option>Nordic Flaxen</option><option>Grey</option></select></label>
+      <label>Sex <select id="sex"><option>Male</option><option>Female</option><option>Other</option></select></label>
+    </div>
+    <h2>Picture</h2>
+    <div class="sil-picks five" id="grid"></div>
+    <div class="count" id="count"></div>
+  </main>
+  <script type="module">
+    import { PORTRAITS } from "./js/engine/network.js";
+    import { portraitHTML } from "./js/ui/networkprofile.js";
+    const ROWS = 10;
+    // The proposal: own sex, then androgynous, then the other sex (Other: androgynous, then male and female in turn).
+    function proposed(race, sex) {
+      const p = PORTRAITS[race] || PORTRAITS.Human;
+      const out = [];
+      const add = (list, tag) => { for (const k of list) if (out.length < ROWS && !out.some((o) => o.k === k)) out.push({ k, tag }); };
+      if (sex === "Other") {
+        add(p.Other, "A");
+        const m = [...p.Male], f = [...p.Female];
+        while (out.length < ROWS && (m.length || f.length)) { if (m.length) add([m.shift()], "M"); if (f.length) add([f.shift()], "F"); }
+      } else {
+        const other = sex === "Male" ? "Female" : "Male";
+        add(p[sex], sex[0]);
+        add(p.Other, "A");
+        add(p[other], other[0] + "x");
+      }
+      return out;
+    }
+    const $ = (id) => document.getElementById(id);
+    function draw() {
+      const race = $("race").value, sex = $("sex").value;
+      const list = proposed(race, sex);
+      $("grid").innerHTML = list.map(({ k, tag }, i) => {
+        const own = tag === sex[0];
+        const cls = tag === "A" ? "O" : own ? "" : "X";
+        return `<button type="button" class="sil-pick${i === 0 ? " on" : ""}"><span class="tag ${cls}">${tag === "A" ? "A" : tag[0]}</span>${portraitHTML(k)}</button>`;
+      }).join("");
+      $("count").textContent = list.length < ROWS ? `${list.length} pictures: this Race only has ${list.length} in all, so the last row is one short.` : "10 pictures.";
+    }
+    $("race").addEventListener("change", draw);
+    $("sex").addEventListener("change", draw);
+    draw();
+  </script>
+</body>
+</html>

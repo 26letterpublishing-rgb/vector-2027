@@ -381,12 +381,31 @@ export function sexKey(sex) {
   if (!t) return null;
   return t.startsWith("m") ? "Male" : t.startsWith("f") ? "Female" : "Other";
 }
-// The portraits to choose from: the Race's for that Sex (every one of the Race's with no Sex). *A Race with none of
-// its own (the Xithx, NPCs only) uses the Human ones.
+// The portraits to choose from (Jason, 2026-12-15: "Can you make two rows of 5? The androgynous images might be used to
+// fill the gaps. And if character is androgynous, you could add male/female mixes"): 10 for each Sex. Your own Sex's
+// first, then the androgynous ones, then the other Sex's until there are 10. Other: the androgynous ones, then male and
+// female in turn. A Race with fewer than 10 in all (Nordic Flaxen, 9) is topped up with a Human androgynous one ("its
+// fine if one option has dark hair"). No Sex: every one of the Race's (and its top-up). *A Race with none of its own
+// (the Xithx, NPCs only) uses the Human ones.
+export const PORTRAIT_CHOICES = 10;
+const portraitTopUp = (race) => (race === "Nordic Flaxen" ? PORTRAITS.Human.Other.slice(0, 1) : []);
 export function silhouetteChoices(race, sex = null) {
   const bySex = PORTRAITS[race] || PORTRAITS.Human;
   const k = sexKey(sex);
-  return k ? bySex[k].slice() : Object.values(bySex).flat();
+  if (!k) return [...Object.values(bySex).flat(), ...portraitTopUp(race)];
+  const out = [];
+  const add = (list) => { for (const p of list) if (out.length < PORTRAIT_CHOICES && !out.includes(p)) out.push(p); };
+  if (k === "Other") {
+    add(bySex.Other);
+    const m = [...bySex.Male], f = [...bySex.Female];
+    while (out.length < PORTRAIT_CHOICES && (m.length || f.length)) { if (m.length) add([m.shift()]); if (f.length) add([f.shift()]); }
+  } else {
+    add(bySex[k]);
+    add(bySex.Other);
+    add(bySex[k === "Male" ? "Female" : "Male"]);
+  }
+  add(portraitTopUp(race));
+  return out;
 }
 // The portrait shown for a stored one: kept while it's one of the Race's (a Race change picks a sensible one); an
 // older ID's number (the drawn silhouettes, 0-16) becomes the portrait in that place.

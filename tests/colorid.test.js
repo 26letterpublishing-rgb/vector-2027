@@ -13,7 +13,12 @@ test("Color IDs: an exact match is taken, a close shade is fine", () => {
 
 test("Network ID portraits by Race and Sex: at least 3 each (Jason, 2026-12-08)", () => {
   for (const race of ["Human", "Nordic Flaxen", "Draco Prime", "Grey"]) for (const sex of ["Male", "Female", "Other"]) assert.ok(silhouetteChoices(race, sex).length >= 3, `${race} ${sex}`);
-  assert.deepEqual(silhouetteChoices("Grey", "Other"), ["grey-01", "grey-02", "grey-03", "grey-04", "grey-05"]);
+  // Two rows of 5 (Jason, 2026-12-15): own Sex, then androgynous, then the other Sex; Other mixes male and female.
+  for (const race of ["Human", "Nordic Flaxen", "Draco Prime", "Grey"]) for (const sex of ["Male", "Female", "Other"]) assert.equal(silhouetteChoices(race, sex).length, 10, `${race} ${sex}`);
+  assert.deepEqual(silhouetteChoices("Grey", "Other"), ["grey-01", "grey-02", "grey-03", "grey-04", "grey-05", "grey-male-01", "grey-female-01", "grey-male-02", "grey-female-02", "grey-male-03"]);
+  assert.deepEqual(silhouetteChoices("Human", "Male").slice(5), ["human-06", "human-other-01", "human-other-02", "human-other-03", "human-07"]);
+  assert.equal(silhouetteChoices("Nordic Flaxen", "Female").at(-1), "human-other-01"); // Nordic's 9, topped up with a Human one
+  assert.equal(silhouetteFor("Nordic Flaxen", "human-other-01"), "human-other-01"); // and it's kept
   assert.equal(silhouetteChoices("Draco Prime", "Female")[0], "draco-07"); // the Human ones with lizard eyes
   assert.equal(silhouetteChoices("Human").length, 15); // no Sex: every one of the Race's
   assert.equal(silhouetteFor("Human", "human-03"), "human-03"); // kept

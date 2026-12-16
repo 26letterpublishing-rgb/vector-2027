@@ -6873,3 +6873,14 @@ chosen, grey out the Give button. If the GM tries to press it, the Item Name or 
   party's count, Cart Mart and Lore Videos don't move). Amount = how many, up to 10. Its card is the popup (no gift note).
 - Award: while the note box is empty the Give button is greyed out; pressing it lights up the note box (amber) and puts
   the cursor there. Typing a name makes Give work again. The other rewards are unchanged.
+
+## 2026-12-15: The ID picture: two rows of 5
+
+Jason, about the gap under 6 pictures: "Can you make two rows of 5? The androgynous images might be used to fill the
+gaps. And if character is androgynous, you could add male/female mixes". Every Race and Sex now offers 10, five per
+row on every screen (engine/network.js silhouetteChoices; preview portrait-grid-preview.html):
+- Male / Female: your own Sex's pictures, then the androgynous ones, then the other Sex's until there are 10 (a Human
+  Male: 6 male, 3 androgynous, 1 female).
+- Other: the androgynous ones, then male and female in turn.
+- Nordic Flaxen has 9 in all, so it gets one Human androgynous picture too (Jason: "For Nordic Flaxen, just add an
+  androgynous human image. its fine if one option has dark hair").
