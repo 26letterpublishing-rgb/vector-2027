@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Housefly preview</title>
+<meta name="claude:search" content="A preview of a game screen effect: a realistic housefly zips onto a dark green game interface, lands, walks in short darting steps, rubs its front legs together, hops to another spot, then flies off the screen.">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#050a07;color:#c9d6cd;font:15px/1.5 system-ui,sans-serif;min-height:100vh;overflow-x:clip}
+.top{padding:12px 16px;border-bottom:1px solid #2a3a30;color:#9bb0a2;font-size:14px}
+.top b{color:#4ade80;letter-spacing:.12em;margin-right:10px}
+.wrap{max-width:560px;margin:0 auto;padding:14px 14px 110px}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs span{flex:1;text-align:center;font-size:14px;padding:11px 0;border-radius:10px;border:1px solid #2a3a30;background:#0b120e}
+.tabs span:first-child{border-color:#4ade80;background:#12221a;color:#e4efe6}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.grid div{border:1px solid #1f4a31;border-radius:10px;padding:12px;background:#07130c;font-size:13px;color:#9bb0a2}
+.grid b{display:block;font-size:20px;color:#e4efe6}
+p.note{color:#9bb0a2;font-size:14px}
+#bug{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10}
+.ctl{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(5,10,7,.92);border-top:1px solid #2a3a30;font-size:14px}
+.ctl button{font:inherit;min-height:44px;color:#e4efe6;background:#12221a;border:1px solid #2c6a3d;border-radius:8px;padding:8px 14px;cursor:pointer}
+.ctl label{display:flex;gap:6px;align-items:center}
+button:focus-visible{outline:2px solid #4ade80;outline-offset:2px}
+#clock{min-width:4.5em;color:#4ade80}
+</style>
+</head>
+<body>
+<div class="top"><b>VECTOR</b>Preview: a housefly zips in, lands, walks around, rubs its legs, hops once, then flies off. Press Start (each run is different).</div>
+<div class="wrap">
+  <div class="tabs"><span>Stats</span><span>Vitals</span><span>Abilities</span><span>Network</span></div>
+  <div class="grid">
+    <div>STR<b>4</b></div><div>DEX<b>6</b></div><div>INT<b>5</b></div>
+    <div>PER<b>3</b></div><div>REA<b>7</b></div><div>NUL<b>12</b></div>
+    <div>Stability<b>10○</b></div><div>Core<b>10✕</b></div><div>Credits<b>720</b></div>
+  </div>
+  <p class="note">Rook Novak · Human Ghostwalker · Milestone 9. Taps still reach the game underneath.</p>
+  <div class="grid">
+    <div>Athletics<b>2</b></div><div>Brawn<b>3</b></div><div>Melee<b>1</b></div>
+    <div>Firearms<b>4</b></div><div>Stealth<b>2</b></div><div>Hacking<b>0</b></div>
+  </div>
+</div>
+<canvas id="bug" aria-hidden="true"></canvas>
+<div class="ctl">
+  <button type="button" id="go">Start</button><span id="clock"></span>
+  <label>Speed <input type="range" id="spd" min="0.5" max="3" step="0.25" value="1"> <span id="spv">1×</span></label>
+  <label>Size <input type="range" id="siz" min="0.5" max="3" step="0.25" value="1"> <span id="szv">1×</span></label>
+</div>
+<script>
+{
+// Housefly (Ghost Eyes hallucination idea, Jason 2026-12-16): "do the same thing for a housefly" (as the centipede:
+// realistic, across the screen, with speed and size sliders).
+// *Mine: seen from above, about 1.5 cm long at 1×. It zips in from off screen on a jittery path, lands, walks in short
+// darting steps (turning between them), rubs its front legs together, hops to a second spot, does it again, then
+// flies off. The speed slider speeds up everything it does.
+let mult = 1, size = 1;
+const cv = document.getElementById("bug"), ctx = cv.getContext("2d");
+let W = 0, H = 0, dpr = 1;
+function resize() { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; }
+const rand = (a, b) => a + Math.random() * (b - a);
+const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+function housefly() {
+  const S0 = Math.max(0.85, Math.min(1.3, Math.min(W, H) / 430));
+  let S = S0 * size;
+  const spot = () => ({ x: rand(0.18, 0.82) * W, y: rand(0.18, 0.75) * H });
+  const offEdge = () => { const a = rand(0, Math.PI * 2), r = Math.hypot(W, H) * 0.65; return { x: W / 2 + Math.cos(a) * r, y: H / 2 + Math.sin(a) * r }; };
+  const start = offEdge();
+  let x = start.x, y = start.y, vx = 0, vy = 0, heading = 0, t = 0;
+  let plan = [{ do: "fly", to: spot() }, { do: "walk", n: Math.floor(rand(2, 4)) }, { do: "groom", sec: rand(1.2, 2) }, { do: "walk", n: 1 },
+    { do: "fly", to: spot(), hop: true }, { do: "walk", n: Math.floor(rand(1, 3)) }, { do: "groom", sec: rand(0.8, 1.5) }, { do: "fly", to: offEdge(), away: true }];
+  let cur = null, curT = 0, flying = false, walkPh = 0, groomPh = 0, wingPh = 0, done = false;
+  let dart = null; // a walking dart: { fromX, fromY, toX, toY, dur, t } or a pause { wait }
+  function next() {
+    cur = plan.shift(); curT = 0;
+    if (!cur) { done = true; return; }
+    if (cur.do === "fly") { flying = true; if (cur.hop) { vx += Math.cos(heading) * 120 * S; vy += Math.sin(heading) * 120 * S; } }
+    if (cur.do === "walk") { cur.left = cur.n; dart = { wait: rand(0.15, 0.4) }; }
+  }
+  next();
+  function step(dt) {
+    S = S0 * size; t += dt; curT += dt;
+    if (!cur) return;
+    if (cur.do === "fly") {
+      wingPh += dt * 60;
+      // fly toward the target with a jittery, zigzag path; slow down to land
+      const dx = cur.to.x - x, dy = cur.to.y - y, d = Math.hypot(dx, dy);
+      const top = (cur.hop ? 380 : 620) * S;
+      const want = Math.min(top, d * 3.2 + (cur.away ? top : 0));
+      const jit = cur.away ? 900 : Math.min(900, d * 6);
+      vx += ((dx / (d || 1)) * want - vx) * Math.min(1, dt * 6) + rand(-1, 1) * jit * S * dt;
+      vy += ((dy / (d || 1)) * want - vy) * Math.min(1, dt * 6) + rand(-1, 1) * jit * S * dt;
+      x += vx * dt; y += vy * dt;
+      const sp = Math.hypot(vx, vy);
+      if (sp > 30 * S) heading += angDiff(heading, Math.atan2(vy, vx)) * Math.min(1, dt * 10);
+      if (cur.away && (x < -60 || x > W + 60 || y < -60 || y > H + 60)) { done = true; return; }
+      if (!cur.away && d < 2 * S && sp < 40 * S) { flying = false; vx = vy = 0; heading += rand(-0.6, 0.6); next(); }
+      if (!cur.away && curT > 6) { x = cur.to.x; y = cur.to.y; flying = false; next(); }
+      return;
+    }
+    if (cur.do === "walk") {
+      if (dart.wait != null) {
+        dart.wait -= dt;
+        if (dart.wait <= 0) {
+          if (cur.left-- <= 0) { next(); return; }
+          // turn a bit, then dart forward (keep on screen)
+          let a = heading + rand(-1.2, 1.2), L = rand(14, 38) * S;
+          const tx = x + Math.cos(a) * L, ty = y + Math.sin(a) * L;
+          if (tx < 30 || tx > W - 30 || ty < 30 || ty > H - 30) a = Math.atan2(H / 2 - y, W / 2 - x);
+          dart = { fromX: x, fromY: y, a0: heading, a, L, dur: L / (70 * S), t: 0 };
+        }
+        return;
+      }
+      dart.t += dt;
+      const turn = Math.min(1, dart.t / 0.12);
+      heading = dart.a0 + angDiff(dart.a0, dart.a) * turn;
+      const f = Math.min(1, Math.max(0, (dart.t - 0.08) / dart.dur));
+      const e = f * f * (3 - 2 * f);
+      x = dart.fromX + Math.cos(dart.a) * dart.L * e; y = dart.fromY + Math.sin(dart.a) * dart.L * e;
+      walkPh += dt * 28 * (f > 0 && f < 1 ? 1 : 0);
+      if (f >= 1) dart = { wait: rand(0.25, 0.9) };
+      return;
+    }
+    if (cur.do === "groom") { groomPh += dt * 16; if (curT >= cur.sec) next(); }
+  }
+  // ---- drawing (seen from above; +x is the fly's front) ----
+  function legs(grooming) {
+    ctx.strokeStyle = "#0c0c0c"; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    // [base x, base y, knee angle, length] per side; tripod gait: legs 0,2 of one side move with leg 1 of the other
+    const L = [[3, 2.2, -0.55, 1.0], [0.5, 2.6, 0.05, 1.05], [-2.4, 2.4, 0.7, 1.25]];
+    for (const sd of [-1, 1]) L.forEach(([bx, by, ang, len], i) => {
+      const tri = (i % 2 === 0) === (sd > 0) ? 1 : -1;
+      let sw = flying ? 0.35 : Math.sin(walkPh) * 0.28 * tri;
+      let a = (Math.PI / 2 + ang + sw) * sd;
+      let reach = (flying ? 0.75 : 1) * len;
+      if (i === 0 && grooming) { a = sd * (0.25 + Math.sin(groomPh) * 0.12); reach = 0.85; } // front legs rubbing together
+      const kx = bx * S + Math.cos(a) * 5.5 * S * reach, ky = by * S * sd + Math.sin(a) * 5.5 * S * reach;
+      const b2 = a + sd * (i === 0 ? -0.5 : i === 2 ? 0.5 : 0.1) * (grooming && i === 0 ? -1.4 : 1);
+      const fx = kx + Math.cos(b2) * 6 * S * reach, fy = ky + Math.sin(b2) * 6 * S * reach;
+      ctx.lineWidth = 1.3 * S; ctx.beginPath(); ctx.moveTo(bx * S, by * S * sd); ctx.lineTo(kx, ky); ctx.stroke();
+      ctx.lineWidth = 0.9 * S; ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(fx, fy); ctx.stroke();
+    });
+  }
+  function wing(sd, open, alpha) {
+    ctx.save(); ctx.rotate(sd * open); ctx.globalAlpha = alpha;
+    const g = ctx.createLinearGradient(0, 0, -15 * S, 0);
+    g.addColorStop(0, "rgba(190,190,200,.55)"); g.addColorStop(1, "rgba(150,160,175,.3)");
+    ctx.fillStyle = g; ctx.strokeStyle = "rgba(40,40,45,.5)"; ctx.lineWidth = 0.5 * S;
+    ctx.beginPath(); ctx.moveTo(1 * S, 0.5 * S * sd); ctx.quadraticCurveTo(-6 * S, 5.5 * S * sd, -15 * S, 3.2 * S * sd); ctx.quadraticCurveTo(-17 * S, 0.8 * S * sd, -12 * S, -0.2 * S * sd); ctx.quadraticCurveTo(-5 * S, -0.6 * S * sd, 1 * S, 0.5 * S * sd); ctx.fill(); ctx.stroke();
+    // veins
+    ctx.strokeStyle = "rgba(30,30,35,.35)"; ctx.lineWidth = 0.4 * S;
+    for (const k of [0.8, 2, 3.2]) { ctx.beginPath(); ctx.moveTo(0, 0.5 * S * sd); ctx.quadraticCurveTo(-7 * S, k * 1.1 * S * sd, -14 * S, k * 0.75 * S * sd); ctx.stroke(); }
+    ctx.restore();
+  }
+  function draw() {
+    const lift = flying ? 1 : 0;
+    // shadow: tight when it's standing, soft and further off while it flies
+    ctx.save(); ctx.translate(x + (3 + lift * 9) * S, y + (4 + lift * 14) * S); ctx.rotate(heading);
+    ctx.filter = `blur(${(1.5 + lift * 3) * S}px)`; ctx.fillStyle = `rgba(0,0,0,${flying ? 0.25 : 0.5})`;
+    ctx.beginPath(); ctx.ellipse(-2 * S, 0, 9 * S, 4.2 * S, 0, 0, 7); ctx.fill(); ctx.restore(); ctx.filter = "none";
+    ctx.save(); ctx.translate(x, y); ctx.rotate(heading);
+    legs(cur?.do === "groom");
+    // wings: folded back in a V when standing, a fast blur when flying
+    if (flying) { for (let k = 0; k < 5; k++) { const o = 0.35 + 0.9 * (0.5 + 0.5 * Math.sin(wingPh + k * 1.2)); for (const sd of [-1, 1]) wing(sd, o, 0.32); } }
+    // abdomen: grey and black checkered, slight shine
+    const ab = ctx.createRadialGradient(-6 * S, -1.5 * S, 0.5, -6 * S, 0, 6.5 * S);
+    ab.addColorStop(0, "#6b6a66"); ab.addColorStop(0.6, "#3a3936"); ab.addColorStop(1, "#141413");
+    ctx.fillStyle = ab; ctx.beginPath(); ctx.ellipse(-6 * S, 0, 6.3 * S, 4.4 * S, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = "rgba(0,0,0,.45)";
+    for (const [px, py] of [[-4, -1.8], [-7.5, 1.6], [-4, 1.8], [-7.5, -1.6], [-10, 0]]) { ctx.beginPath(); ctx.ellipse(px * S, py * S, 1.4 * S, 1.1 * S, 0, 0, 7); ctx.fill(); }
+    ctx.fillStyle = "rgba(200,180,140,.12)"; ctx.beginPath(); ctx.ellipse(-6 * S, -1.6 * S, 3.5 * S, 1 * S, 0, 0, 7); ctx.fill();
+    if (!flying) { wing(-1, 0.22, 1); wing(1, 0.22, 1); }
+    // thorax: grey with four dark stripes, bristly
+    ctx.fillStyle = "#4d4c48"; ctx.beginPath(); ctx.ellipse(1.4 * S, 0, 4.3 * S, 3.5 * S, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = "rgba(10,10,10,.75)"; ctx.lineWidth = 0.75 * S;
+    for (const k of [-1.9, -0.65, 0.65, 1.9]) { ctx.beginPath(); ctx.moveTo(-1.8 * S, k * S); ctx.lineTo(4.6 * S, k * 0.8 * S); ctx.stroke(); }
+    ctx.fillStyle = "#151514";
+    for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; ctx.fillRect(1.4 * S + Math.cos(a) * 3.9 * S, Math.sin(a) * 3.1 * S, 0.5 * S, 0.5 * S); }
+    // head with the big red-brown eyes
+    ctx.fillStyle = "#2a2a28"; ctx.beginPath(); ctx.ellipse(6.4 * S, 0, 2.2 * S, 3.4 * S, 0, 0, 7); ctx.fill();
+    for (const sd of [-1, 1]) {
+      const eg = ctx.createRadialGradient(6.6 * S, sd * 1.9 * S - 0.6 * S, 0.3, 6.4 * S, sd * 2 * S, 2.2 * S);
+      eg.addColorStop(0, "#c2573a"); eg.addColorStop(0.55, "#7a2414"); eg.addColorStop(1, "#300a05");
+      ctx.fillStyle = eg; ctx.beginPath(); ctx.ellipse(6.4 * S, sd * 1.95 * S, 2.1 * S, 1.9 * S, sd * 0.3, 0, 7); ctx.fill();
+      ctx.fillStyle = "rgba(255,240,230,.55)"; ctx.beginPath(); ctx.arc(6.9 * S, sd * 1.5 * S, 0.45 * S, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+  }
+  return { step, draw, get done() { return done; } };
+}
+
+function buzzAround() {
+  resize();
+  const f = housefly();
+  return new Promise((ok) => {
+    let last = performance.now();
+    const frame = (now) => {
+      const dt = Math.min(0.05, (now - last) / 1000) * mult; last = now;
+      // small sub-steps so fast speeds stay smooth
+      const n = Math.ceil(dt / 0.016); for (let i = 0; i < n && !f.done; i++) f.step(dt / n);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+      if (f.done) { ok(); return; }
+      f.draw();
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
+addEventListener("resize", resize);
+const spd = document.getElementById("spd"), spv = document.getElementById("spv");
+spd.addEventListener("input", () => { mult = Number(spd.value); spv.textContent = `${mult}×`; });
+const siz = document.getElementById("siz"), szv = document.getElementById("szv");
+siz.addEventListener("input", () => { size = Number(siz.value); szv.textContent = `${size}×`; });
+const go = document.getElementById("go"), clock = document.getElementById("clock");
+go.addEventListener("click", async () => {
+  go.disabled = true; const t0 = performance.now();
+  const tick = setInterval(() => { clock.textContent = `${Math.floor((performance.now() - t0) / 1000)} s`; }, 250);
+  await buzzAround();
+  clearInterval(tick); clock.textContent = `done (${Math.round((performance.now() - t0) / 1000)} s)`; go.disabled = false;
+});
+}
+</script>
+</body>
+</html>
