@@ -374,7 +374,7 @@ async function join(code, name, { fresh = false, remember = true } = {}) {
     ...popups,
     // A GM message mid-creation waits for the home screen, after the tutorial (Jason, 2026-12-04)
     // A picture or PDF goes straight to the inbox, no popup (Jason, 2026-12-04).
-    onMessage: (text, msg) => (msg?.file ? holdMessage({ text, file: msg.file }) : ui.guest?.character ? popups.onMessage(text) : holdMessage(text)),
+    onMessage: (text, msg) => (msg?.file ? holdMessage({ text, file: msg.file }) : ui.guest?.character ? popups.onMessage(text, msg) : holdMessage(text)),
   });
   ui.guest.connect();
   go("player");

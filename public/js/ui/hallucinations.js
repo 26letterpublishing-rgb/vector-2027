@@ -25,6 +25,7 @@ import { showJumpscare, jumpscareShowing } from "./jumpscare.js";
 import { showEmergencyAlert, emergencyShowing } from "./emergencyalert.js";
 import { showFakeDeath, fakeDeathShowing } from "./fakedeath.js";
 import { showLowBattery, lowBatteryShowing } from "./lowbattery.js";
+import { netCardShowing } from "./netachievement.js";
 import { deceasedPatch, ripDate } from "./deceased.js";
 import { playBrokenJingle, JINGLE } from "./brokenjingle.js";
 import { videoApp } from "./videoapp.js";
@@ -1061,7 +1062,7 @@ function scarecrowOnHit() {
 let backAt = 0, wasHere = true;
 // The first-run tutorial, a new character's cards or an open popup: a hallucination waits for them. So does practice
 // (Jason, 2026-12-15): it covers the home screen, so ones that come due wait and play once the player is back.
-const busy = () => Boolean(document.querySelector(".practice-layer") || app.tut || app.cardOpen || app.cardQueue?.length || installing || fakeAppShowing() || crackShowing() || callShowing() || alertShowing() || jumpscareShowing() || emergencyShowing() || fakeDeathShowing() || lowBatteryShowing() || document.querySelector(".modal-layer"));
+const busy = () => Boolean(document.querySelector(".practice-layer") || app.tut || app.cardOpen || app.cardQueue?.length || installing || fakeAppShowing() || crackShowing() || callShowing() || alertShowing() || jumpscareShowing() || emergencyShowing() || fakeDeathShowing() || lowBatteryShowing() || netCardShowing() || document.querySelector(".modal-layer"));
 // Practice (duel.html?practice in a frame over this screen): its own hallucination, the Training Dummy grows and kills
 // the player (ui/scarecrowattack.js; the frame runs it, window.vectorScarecrow).
 const practiceFrame = () => document.querySelector(".practice-layer iframe");

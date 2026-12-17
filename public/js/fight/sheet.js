@@ -14,6 +14,7 @@ import { playRollReveal, revealOn } from "../ui/rollreveal.js";
 import { escapeHtml } from "../ui/history.js";
 import { networkProfileHTML, startProfileFx } from "../ui/networkprofile.js";
 import { netSectionHTML, bindNetSection } from "../ui/netsection.js";
+import { showNetResult } from "../ui/netachievement.js";
 import { seedExploreTasks, playerTasksView, networkTick, claimTask, dismissTask, abandonTask, finishTask, approveTask, makeRequest, answerPrice, DEMO_WORDS } from "../engine/networktasks.js";
 import { BACKSTORY_MAX } from "../engine/backstory.js";
 import { confirmBox, showNotice, showRestPicker } from "../ui/playerui.js";
@@ -382,7 +383,7 @@ function netSectionFor(c, explore) {
   if (explore && c.team === "pc") {
     const pcs = explorePcs();
     for (const x of Object.values(pcs)) seedExploreTasks(x, pcs, exploreClock());
-    networkTick(exploreNet, pcs, exploreClock(), { online: Object.keys(pcs) });
+    exploreTimeouts(networkTick(exploreNet, pcs, exploreClock(), { online: Object.keys(pcs) }));
     return netSectionHTML(playerTasksView(c, exploreClock()), { karma: c.karma || 0, now: exploreClock() });
   }
   if (explore || !ownNet(c)) return "";
@@ -399,7 +400,12 @@ function netHooks(c) {
       if (op === "claim") error = claimTask(c, f.id, pcs, now);
       else if (op === "dismiss") error = dismissTask(c, f.id);
       else if (op === "abandon") abandonTask(c, f.id);
-      else if (op === "done") { error = finishTask(c, f.id, f.answer, now); if (!error && unit) approveTask(exploreNet, pcs, unit[0], f.id, now); }
+      else if (op === "done") {
+        error = finishTask(c, f.id, f.answer, now);
+        const done = !error && unit ? approveTask(exploreNet, pcs, unit[0], f.id, now) : null;
+        // NEW ACHIEVEMENT (Jason, 2026-12-16): Explore has no GM, so it plays at once.
+        if (done) { renderSheet(); showNetResult(exploreResult("done", done.task)); }
+      }
       else if (op === "request") error = makeRequest(c, f.text, f.karma, now);
       else if (op === "price") error = answerPrice(c, f.pay);
       if (error) showNotice("The Network", error, "#ff3fa4");
@@ -412,13 +418,18 @@ function netHooks(c) {
     clock: () => lobbyClient.clockMs ?? 0,
   };
 }
+// Explore Features' Network results on this screen (Jason, 2026-12-16).
+const exploreResult = (result, t, reason = "") => ({ result, task: t.text || t.teaser || "", karma: Number(t.karma) || 0, ...(reason ? { reason } : {}) });
+function exploreTimeouts(events) {
+  for (const e of events || []) if (e.type === "timeout") showNetResult(exploreResult("fail", e.task, "Time ran out"));
+}
 // Explore Features: the clock keeps running (CLAIMED by others, timers) while the Network tab is open.
 setInterval(() => {
   if (guest || ENCOUNTER || app.sheetTab !== "network" || !document.querySelector("#sheetBody .nw-app")) return;
   const pcs = explorePcs();
   const look = () => JSON.stringify(Object.values(pcs).map((x) => (x.netTasks || []).map((t) => t.status)));
   const before = look();
-  networkTick(exploreNet, pcs, exploreClock(), { online: Object.keys(pcs) });
+  exploreTimeouts(networkTick(exploreNet, pcs, exploreClock(), { online: Object.keys(pcs) }));
   if (look() !== before || document.querySelector("#sheetBody .nw-task.taken, #sheetBody .nw-task.expired")) renderSheet();
 }, 5000);
 

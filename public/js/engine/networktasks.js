@@ -226,6 +226,8 @@ function expireAndFade(all, at, events) {
     if (!c.netTasks?.length) continue;
     for (const t of c.netTasks) {
       if ((t.status === "open" || t.status === "claimed") && t.endsAt != null && t.endsAt <= at) {
+        // A claimed task that ran out: OBJECTIVE FAILED on the player's screen (Jason, 2026-12-16).
+        if (t.status === "claimed") events.push({ type: "timeout", pid, task: { ...t } });
         t.status = "expired";
         t.goneAt = t.endsAt + NET_RULES.fadeMs;
         // A chain step that ran out (an "anyone" step: only once, when no copy was claimed).

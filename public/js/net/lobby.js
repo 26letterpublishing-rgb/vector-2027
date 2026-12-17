@@ -56,6 +56,8 @@ import { teachAtMilestone } from "../engine/teaching.js"; // Mentor (Teaching)
 // { label, approve(host, playerId, request) → text sent back to the player }.
 // Empty until resting exists (Jason, 2026-11-29: "players will be able to
 // request a rest ... Approving it will auto-pass time").
+// What the player's full-screen Network card needs (ui/netachievement.js): the task's full text and its Karma.
+export const netResult = (result, t, reason = "") => ({ result, task: t.text || t.teaser || "", karma: Number(t.karma) || 0, ...(reason ? { reason } : {}) });
 export const REQUEST_ACTIONS = {
   // Rest (Jason, 2026-11-29): approving it passes the time and rests EVERY
   // player character (engine/rest.js).
@@ -662,11 +664,13 @@ export class LobbyHost {
     const entry = this.inbox.find((e) => e.id === id && e.request?.status === "pending");
     if (!entry) return false;
     const action = REQUEST_ACTIONS[entry.request.action];
+    // A Network task: the player's screen shows NEW ACHIEVEMENT or OBJECTIVE FAILED with the task (Jason, 2026-12-16).
+    const netTask = entry.request.action === "net-task" ? (this.characters[entry.from]?.netTasks || []).find((t) => t.id === entry.request.taskId) : null;
     const extra = approve && action ? action.approve(this, entry.from, entry.request) : !approve && action?.deny ? action.deny(this, entry.from, entry.request) : "";
     entry.request.status = approve ? "approved" : "denied";
     entry.unread = false;
     this.inbox = [...this.inbox];
-    if (action?.reply) this.send({ type: "message", from: "network", text: action.reply(approve, entry.request, extra) }, entry.from);
+    if (action?.reply) this.send({ type: "message", from: "network", text: action.reply(approve, entry.request, extra), ...(netTask ? { net: netResult(approve ? "done" : "fail", netTask, approve ? "" : "Task not verified") } : {}) }, entry.from);
     else this.send({ type: "message", from: "gm", text: `The GM ${approve ? "approved" : "denied"} your request: ${entry.request.label}.${extra ? ` ${extra}` : ""}` }, entry.from);
     this.onChange();
     return true;
@@ -700,6 +704,9 @@ export class LobbyHost {
     const name = this.nameOf(e.pid);
     if (e.type === "chain-broken") {
       this.toInbox({ kind: "network", from: "network", fromName: "The Network", to: "gm", toName: "GM", text: `A chain of events broke: "${e.task.teaser}" (${name}) was ${e.task.status === "taken" ? "claimed by someone else" : e.task.status === "expired" ? "not finished in time" : "abandoned"}.`, net: { kind: "chain", chainId: e.task.chain.id, step: e.task.chain.step, pid: e.pid } });
+    } else if (e.type === "timeout") {
+      // Time ran out on a claimed task: OBJECTIVE FAILED (ui/netachievement.js; Jason, 2026-12-16).
+      this.send({ type: "message", from: "network", text: `Objective failed: "${e.task.teaser}". Time ran out.`, net: netResult("fail", e.task, "Time ran out") }, e.pid);
     } else if (e.type === "fulfilled") {
       this.send({ type: "message", from: "network", text: "Request fulfilled." }, e.pid);
       this.toInbox({ kind: "network", from: "network", fromName: "The Network", to: "gm", toName: "GM", text: `${name}'s request is fulfilled: "${e.request.text}". Make it happen in the story.` });

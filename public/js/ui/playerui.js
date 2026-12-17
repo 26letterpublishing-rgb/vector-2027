@@ -8,6 +8,7 @@ import { verdictText, checkTotal } from "../engine/dice.js";
 import { showResultText, resultKind } from "./resulttext.js";
 import { playRollReveal, revealOn } from "./rollreveal.js";
 import { audioPrefs } from "./audioprefs.js";
+import { showNetResult } from "./netachievement.js";
 import { attributeDice, skillLevel, skillForRolls, gearSkillNames, corePenalty, exertionMax, rollingDice } from "../engine/rules.js";
 import { milestoneXp, coinFlipsLeft, coinTotal, coinReflipCost, checkBonus, newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, tableDice, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
 import { openVendingMachine } from "./vending.js";
@@ -902,6 +903,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
       setTimeout(tryOpen, 400);
     },
     onGift: showGift,
-    onMessage: (text, msg) => showNotice(msg?.from === "network" ? "The Network" : "Message from the GM", text, "#4ade80", getCharacter()?.name || ""),
+    // A Network task's result: the full-screen NEW ACHIEVEMENT / OBJECTIVE FAILED card (Jason, 2026-12-16).
+    onMessage: (text, msg) => (msg?.net ? showNetResult(msg.net) : showNotice(msg?.from === "network" ? "The Network" : "Message from the GM", text, "#4ade80", getCharacter()?.name || "")),
   };
 }

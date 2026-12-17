@@ -7294,3 +7294,20 @@ Jason: "Another hallucination: Grey screen with a flashing low battery icon for 
 - ui/lowbattery.js: a blinking white battery on black (3 s), black (8.2 s), bright red (3.35 s; red at Jason's word), then the red breaks into sideways-jumping bands that drop away (about 1.2 s)*. Taps do nothing while it plays*. With No flashing: a slow pulse, the red fades in, gentler bands*.
 - Picked at any time, it waits for a fight or a practice to end (a fight picked during counts*), then for the end-of-fight cards to close*, and plays while the page is showing.
 - Preview: public/low-battery-preview.html.
+
+## 2026-12-16: The Network's NEW ACHIEVEMENT card
+
+Jason: "The popup is too bare. This is supposed to be from "The Network". A very central piece to the game. I want a new chime to play once a Task is complete and Karma is awarded. On my PC I have a font called "01 Digit". I want the text "NEW ACHIEVEMENT" to show at the top of the notification in that font. The Task should be displayed in it's full text, as an animated strikethrough goes through the text. The "+X Karma" should look digital, but also very exciting with some sort of animation and/or color changing." Later: "I want to see what it looks like with some type of border around the edges though." Then: "I approve this version, but now we need an "OBJECTIVE FAILED" version."
+
+- public/js/ui/netachievement.js; preview: network-achievement-preview.html. The font is public/fonts/01-digit.ttf (copied from Jason's PC; the file names David Chung, 2002, and carries no licence text).
+- Full screen, The Network's look: the top bar, the pin, a glowing frame with corner brackets and a light running round it. NEW ACHIEVEMENT types in (01 Digit), "TASK COMPLETE", the task's full text struck through word by word, "VERIFIED", then +X KARMA counts up in 01 Digit, cycling green/cyan/gold/pink, with a ring, flying 0s/1s/diamonds and a gold flash of the frame. Continue closes it.
+- Its own chime (blip, rising arpeggio, held chord, sparkle), ticks while the Karma counts, a "ka-ching" at the end.
+- No flashing: no colour cycling, burst or running light.
+
+## 2026-12-16: OBJECTIVE FAILED, and when the two Network cards show
+
+Jason: "I approve this version, but now we need an "OBJECTIVE FAILED" version." Asked when it shows: "GM denies or time runs out".
+
+- The same full-screen card gone wrong, in magenta and amber (red stays for game-wide pauses)*: the frame flickers and its light jerks round, OBJECTIVE FAILED in 01 Digit jitters now and then, "TASK NOT VERIFIED" or "TIME RAN OUT" under it*, each word of the task scrambles into noise and settles greyed out with a magenta slash*, "NOT VERIFIED", then the Karma shows what it would have paid and drains to 0, which crashes and goes grey*. Its own sound: two error blips, a falling four-note line, a sinking buzz*. No flashing: no scrambling, jitter or crash*.
+- NEW ACHIEVEMENT shows when the GM approves a finished task. OBJECTIVE FAILED shows when the GM denies it (the task still goes back to Done, so they can try again while there's time) and when the timer runs out on a task they've claimed (not on one they never claimed)*.
+- The plain popup is replaced; the inbox still keeps the text ("+X Karma.", "Not verified: ...", "Objective failed: ... Time ran out.")*. Explore Features shows NEW ACHIEVEMENT at once (no GM) and OBJECTIVE FAILED when a claimed timer runs out*. One card at a time*; hallucinations wait while one is up*. The sound goes through the Effects volume*.

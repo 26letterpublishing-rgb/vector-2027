@@ -323,3 +323,38 @@ test("the GM's Pass time (16 days) brings the party new tasks at once", () => {
   const held = Object.values(h.characters).reduce((n, c) => n + (c.netTasks || []).length, 0);
   assert.ok(held > 0, "tasks arrived");
 });
+
+test("the player's full-screen card: approve sends NEW ACHIEVEMENT, deny and a claimed task's timer send OBJECTIVE FAILED (Jason, 2026-12-16)", () => {
+  const h = host();
+  h.setNetWords(N.DEMO_WORDS);
+  const c = h.characters.p1;
+  const finish = () => {
+    h.netDropTask("p1");
+    const t = c.netTasks.at(-1);
+    t.liveAt = h.clockNow;
+    h.fromPlayer("p1", { type: "net", op: "claim", id: t.id });
+    t.claimedAt -= 60000;
+    h.fromPlayer("p1", { type: "net", op: "done", id: t.id, answer: t.answer === "number" ? "3" : "a man" });
+    return [t, h.inbox.find((e) => e.request?.action === "net-task" && e.request.taskId === t.id && e.request.status === "pending")];
+  };
+  const [a, ea] = finish();
+  h.resolveRequest(ea.id, true);
+  assert.deepEqual(h.sent.at(-1).net, { result: "done", task: a.text, karma: a.karma });
+  const [b, eb] = finish();
+  h.resolveRequest(eb.id, false);
+  assert.deepEqual(h.sent.at(-1).net, { result: "fail", task: b.text, karma: b.karma, reason: "Task not verified" });
+  // Time runs out on a claimed task: OBJECTIVE FAILED once; an unclaimed one that runs out sends nothing.
+  const net = room();
+  const d = pc();
+  N.networkTick(net, { p1: d }, 0, { online: [], rng: () => 0.99 });
+  N.giveTask(d, N.makeTask(NETWORK_TASKS[3], { now: 0, words: N.DEMO_WORDS }));
+  N.giveTask(d, N.makeTask(NETWORK_TASKS[3], { now: 0, words: N.DEMO_WORDS }));
+  d.netTasks[0].status = "claimed";
+  const events = N.networkTick(net, { p1: d }, 61 * MIN, { online: [], rng: () => 0.99 });
+  const outs = events.filter((e) => e.type === "timeout");
+  assert.equal(outs.length, 1);
+  assert.equal(outs[0].task.id, d.netTasks[0].id);
+  assert.equal(N.networkTick(net, { p1: d }, 62 * MIN, { online: [], rng: () => 0.99 }).filter((e) => e.type === "timeout").length, 0);
+  h.netEvent({ ...outs[0], pid: "p1" });
+  assert.deepEqual(h.sent.at(-1).net, { result: "fail", task: outs[0].task.text, karma: outs[0].task.karma, reason: "Time ran out" });
+});

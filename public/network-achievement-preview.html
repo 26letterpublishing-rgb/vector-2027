@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Network task complete preview</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#030604;color:#c9d6cd;font:15px/1.5 system-ui,sans-serif;min-height:100vh}
+.wrap{max-width:480px;margin:0 auto;padding:14px}
+.top{color:#9bb0a2;font-size:13px;margin-bottom:12px}
+.top b{color:#4ade80;letter-spacing:.12em;margin-right:8px}
+label{display:block;margin:10px 0 4px;font-size:13px;color:#93ab9e}
+textarea,input[type=number]{width:100%;font:inherit;padding:8px 10px;border-radius:10px;border:1px solid #24392f;background:#0e1915;color:#eaf5ee}
+.ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:14px 0}
+button.go.fail{background:#ff3fa4;color:#1a0610}
+button.go{font:700 15px system-ui;padding:11px 22px;border-radius:999px;border:0;background:#3fd68a;color:#062014;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><b>VECTOR</b>Preview: what a player's phone shows when the GM approves a finished Network task (Task complete) or the objective fails (Objective failed). The sound needs a tap.</div>
+  <label for="t">Task text</label>
+  <textarea id="t" rows="3">Go to Kessler Avenue and count every white parked car.</textarea>
+  <label for="k">Karma</label>
+  <input id="k" type="number" value="6" min="1">
+  <div class="ctl">
+    <button type="button" class="go" id="go">Task complete</button>
+    <button type="button" class="go fail" id="fail">Objective failed</button>
+    <label style="margin:0"><input type="checkbox" id="nf"> No flashing (the game setting)</label>
+  </div>
+</div>
+<script type="module">
+import { showNetAchievement, showNetFailed } from "./js/ui/netachievement.js";
+const $ = (id) => document.getElementById(id);
+$("go").addEventListener("click", async () => {
+  await showNetAchievement({ task: $("t").value, karma: Math.max(1, Number($("k").value) || 1), noFlash: $("nf").checked });
+  $("go").focus();
+});
+$("fail").addEventListener("click", async () => {
+  await showNetFailed({ task: $("t").value, karma: Math.max(1, Number($("k").value) || 1), noFlash: $("nf").checked });
+  $("fail").focus();
+});
+</script>
+</body>
+</html>
