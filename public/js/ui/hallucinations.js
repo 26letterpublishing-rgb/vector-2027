@@ -669,19 +669,19 @@ const H = [
   // #55: "Use the death save glitch animation you already created. Activated 12-30 seconds after the settings menu is accessed."
   { n: 55, name: "The death save glitch, 12-30 s after Settings opens", fight: "any", run() { armed.settings = true; } },
   // #56: "A tiny bug crawls around the screen. Tapping it kills it and then it vanishes"
-  { n: 56, name: "A tiny bug crawls around the screen", fight: "any", run() { showBug(); } },
+  { n: 56, name: "A tiny bug crawls around the screen", fight: "any", run() { return showBug(); } },
   // #57: a message from your own character, dated tomorrow: "Don't." / "You shouldn't have done that." / "Avoid the time rift.  Trust me."
   { n: 57, name: "A message from yourself, dated tomorrow", fight: "any", run() { armSelfMessage(); } },
   // #58: a "???" item in Equipment that glitches out of existence when tapped
   { n: 58, name: "A \"???\" item in Equipment", fight: "any", run() { armMysteryItem(); } },
   // #59: a loud countdown from 20, faster from 15 to 11, then "Times Up!" with no explanation
-  { n: 59, name: "A countdown, then \"Times Up!\"", fight: "any", run() { countdown(); } },
+  { n: 59, name: "A countdown, then \"Times Up!\"", fight: "any", run() { return countdown(); } },
   // #60: "Triggers when inbox is clicked. lasts for 8 seconds."
   { n: 60, name: "The screen mirrors when the Inbox opens", fight: "any", run() { armed.mirror = true; } },
   // #61: a full-screen ad for a dreadful pin-pulling game (Lava Pete: Pin Panic); covers the screen, so out of fights
-  { n: 61, name: "A full-screen game ad (Skip in 999)", fight: "out", run() { gameAd(); } },
+  { n: 61, name: "A full-screen game ad (Skip in 999)", fight: "out", run() { return gameAd(); } },
   // #62: "Vector would like to access your credit card number." Okay → (just kidding)
-  { n: 62, name: "\"Vector would like to access your credit card number.\"", fight: "out", run() { cardPermission(); } },
+  { n: 62, name: "\"Vector would like to access your credit card number.\"", fight: "out", run() { return cardPermission(); } },
   // #63: Jason's notification sound clip, once; it waits until the game's sound is on
   { n: 63, name: "A notification sound", fight: "any", ok: () => Boolean(sound.ready?.()), run() { notificationPing(); } },
   // #64 (Jason, 2026-12-16; approved on the broken jingle preview): 30 s after the Network tab is opened, the title
@@ -970,11 +970,28 @@ function wobbleToast() {
 }
 
 // ------------------------------------------------------------ playing one ---
+// Jason (2026-12-17): "a lot of the hallucinations overlap" (the countdown, then the emergency alert at once; the
+// credit card popup over "I SEE YOU"). The next one waits while any is still on screen: its overlay, the extra batch's
+// screens, the crawling canvases, the upside-down or grey page, or an unfinished one that runs on its own time.
+let running = null;
+const ON_SCREEN = ".ge-ov, .ge-pop, .hx-bug, .hx-count, .hx-up, .hx-perm-back, .hx-ad, html.ge-upside, html.ge-gray";
+function hallucinationOnScreen() {
+  if (running && Date.now() < running.until) return true;
+  if (document.querySelector(ON_SCREEN)) return true;
+  return [...document.body.children].some((e) => e.tagName === "CANVAS" && e.style.zIndex === "9850");
+}
 function play(h, { forced = false } = {}) {
   if (h.fight === "out" && inFight() && !forced) return false;
   let result;
   try { result = h.run(); } catch (e) { console.warn("hallucination", h.n, e); return false; }
   if (result === false) return false;
+  // One that runs on its own time (a Promise): the next waits until it's over (at most 3 minutes).
+  if (typeof result?.then === "function") {
+    const me = { until: Date.now() + 180000 };
+    running = me;
+    const done = () => { if (running === me) running = null; };
+    result.then(done, done);
+  }
   // The GM's quiet Inbox line (a real room only).
   if (ROOM && lobbyClient && !forced) lobbyClient.hallucinated(h.gmName, Boolean(h.truth));
   return true;
@@ -1086,7 +1103,7 @@ function scarecrowOnHit() {
 let backAt = 0, wasHere = true;
 // The first-run tutorial, a new character's cards or an open popup: a hallucination waits for them. So does practice
 // (Jason, 2026-12-15): it covers the home screen, so ones that come due wait and play once the player is back.
-const busy = () => Boolean(document.querySelector(".practice-layer") || app.tut || app.cardOpen || app.cardQueue?.length || installing || fakeAppShowing() || crackShowing() || callShowing() || alertShowing() || jumpscareShowing() || emergencyShowing() || fakeDeathShowing() || lowBatteryShowing() || netCardShowing() || giftShowing() || document.querySelector(".modal-layer"));
+const busy = () => Boolean(hallucinationOnScreen() || document.querySelector(".practice-layer") || app.tut || app.cardOpen || app.cardQueue?.length || installing || fakeAppShowing() || crackShowing() || callShowing() || alertShowing() || jumpscareShowing() || emergencyShowing() || fakeDeathShowing() || lowBatteryShowing() || netCardShowing() || giftShowing() || document.querySelector(".modal-layer"));
 // Practice (duel.html?practice in a frame over this screen): its own hallucination, the Training Dummy grows and kills
 // the player (ui/scarecrowattack.js; the frame runs it, window.vectorScarecrow).
 const practiceFrame = () => document.querySelector(".practice-layer iframe");

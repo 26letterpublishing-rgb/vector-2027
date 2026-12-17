@@ -7348,3 +7348,9 @@ Jason: "In the Newbie room, give the GM a new option. "Queue all Hallucinations"
 - A Newbie Room remembers it is one (on the GM's computer) and tells the players. In the GM's Party tab, a PC with Ghost Eyes gets "👁 Queue all Hallucinations"*: every hallucination not already waiting joins that player's queue in a random order*. Each still plays only where it can (a fight-only one waits for a fight; the scarecrow for practice).
 - In a Newbie Room the gap between two hallucinations is always 5 s, counted from when the last one finished. The normal NUL countdown is unchanged*.
 - Newbie Rooms made before this don't have the button; start a new Newbie Room.
+
+## 2026-12-17: Hallucinations never overlap
+
+Jason: "in testing, a lot of the hallucinations overlap. I had the countdown timer show and immediately after the emergency alert. The screen said I SEE YOU and then the fake credit card popup was over top of it."
+
+- The next hallucination now waits while any is still on screen: the black/white overlays ("i see you", reformatting, GAME OVER...), the countdown, the credit card popup, the game ad, the bug, the crawling canvases, the upside-down or grey page, and any that runs on its own time until it's over (at most 3 minutes)*. The gap (5 s in the Newbie Room; 5, 10, 20, 40 s elsewhere) counts from when it's gone.
