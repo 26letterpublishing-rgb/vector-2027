@@ -7325,3 +7325,13 @@ Jason: "can we soup up the GM awards a bit? Nothing like the Network popup, but 
 Jason: "The Menu button for the GM needs a confirmation popup so the GM doesn't accidently click it."
 
 - "Go to the main menu?" "The room stays open. Use Return to Room on the menu to come back."* Stay (green, focused) or Exit Campaign (Jason: "Change the text from Go to menu to "Exit Campaign""). Then: "Make the "Go to menu" button smaller. Not the text, just the button/outline": a warning's go-ahead button is a smaller box with the same text size. confirmBox has a safe option for warnings like this.
+
+## 2026-12-16: Campaign Ends (the end credits), preview
+
+Jason: "At the very bottom of the GMs settings menu, I'd like a new option to appear called "Campaign Ends" ... It acts as the "End credits" of a campaign. It would play the song you hear as the easter egg in the title screen." Skip, or the song ending, goes back with "no changes made, no campaign deleted. It's just a visual aid."
+
+- Order: ROOM [code] → the cast ("Derek Mercer / played by Jason") → the GM's own NPCs → Directed by the GM → Presented by with the 26 Letter Publishing mark → "Thanks for playing" – Zombiemouse, "now the last line of credits".
+- Then "the vector logo shows up but it's the 8 bit version", "escape the network" types out, and at the bass drop "the screen goes red and the vector logo turns into the vector Vector logo like in the easter egg, and does that screen shake thing". The drop is the easter egg's 1:20 (Jason guessed about 1:38).
+- "Have their Network ID pictures fade in and fade out next to each of the PCs." "list the credits one after another. Don't have that large gap between names." "about 15 seconds for it to appear from the bottom and leave through the top", and the screen starts blank.
+- "Make the white pulsing effect on the logo about 20% more transparent." Failsafe: a long list (lots of NPCs) rolls faster so the drop stays at 1:20 (*up to 2.5 times; past that, the easter egg's next big hit).
+- *Mine: glitch characters in the dark on the beat, scanlines and flicker, names decode out of glitch characters, an ID and Vector Score tag under each PC, a CAMPAIGN RECORD block, the logo tears as it settles and pulses on the beat, the easter egg's later shakes after the drop. Jason: "Other than that it's freakin perfect." Preview: end-credits-preview.html; not in Settings yet.
