@@ -7369,3 +7369,16 @@ Jason: "The scarecrow seemed to attack off screen. Audio keeps coming and going.
 Jason's recording: the Newbie Room's fight froze on his iPhone with the GM tab in the background (Safari freezes hidden tabs, and the GM's screen runs the fight: a limit of one phone, not a bug). Jason: "Instead of a note, add a very tiny red network icon with a slash through it at the top of the screen."
 
 - On a player's fight screen: a 14 px red Wi-Fi icon with a slash*, top centre, while no fight update has come from the GM's screen for 2.5 s* (while the page shows). It goes as soon as one arrives. Red here is Jason's own choice (red is otherwise for game-wide pauses).
+
+## 2026-12-17: Sounds wait for a paused sound instead of vanishing
+
+Jason: "Can you look for previously resolved audio issues, and how the solutions to those issues were implemented, then look for similar issues and apply the same logic? ... im always finding a random thing without sound, but i can't reproduce it consistently."
+
+Past fixes and the pattern behind each: the iPhone's "interrupted" sound never restarted (2026-11-29: restart on any tap); cards opened before sound could play (tap-to-open); a sound scheduled before "now" threw and killed the damage show (2026-12-08); the blue screen's mute could be left on (2026-12-17); paused sound only woke on a tab switch (2026-12-17).
+
+The same mistake was still in about 40 places: every sound asked "is the sound running this instant?" and quietly dropped itself if not (sound.js ready()). The sound is paused for a moment often: the browser's own pauses, an iPhone after a notification or call, the second before the wake-up restarts it. Fixed:
+- A sound that comes while the sound is paused (page showing, and the page has been tapped) wakes it and waits: it plays as soon as the sound runs again, usually a few milliseconds later.
+- *If the wait was longer than half a second, the sound is closed for 0.35 s as it comes back, so a pile of stale sounds doesn't burst out at once.
+- A new page in the same browser tab (the fight after the lobby) sets its sound up straight away instead of at its first tap; on most computers it then plays before any tap.
+- The two scheduling mistakes that throw in Web Audio (a fade to exactly 0, a start time before 0) are made harmless everywhere, so a sound error can't cut off the rest of a show.
+- Unseen Movement's sound and the notification-ping hallucination waited for the sound to restart; on a phone that wait could last until the next tap. Now they wait at most 0.8 s.

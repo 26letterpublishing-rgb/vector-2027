@@ -228,8 +228,7 @@ let pingBuf = null;
 export async function notificationPing() {
   try {
     // iPhone: sound switches on only once a tap has finished, and resume() takes a moment, so wait for it
-    if (!sound.ctx) sound.unlock?.();
-    if (sound.ctx && sound.ctx.state !== "running") await sound.ctx.resume();
+    await sound.resumeSoon?.(); // never waits for ever (a phone can hold resume() until the next tap)
     if (!sound.ready?.()) return false;
     pingBuf ??= await fetch(PING_URL).then((r) => r.arrayBuffer()).then((a) => sound.ctx.decodeAudioData(a));
     sound.playBuffer(pingBuf, sound.ctx.currentTime + 0.01, 1);

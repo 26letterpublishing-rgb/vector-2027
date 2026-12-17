@@ -60,8 +60,7 @@ export async function playReveal(tokenEl, moveTo, { silent = false } = {}) {
 // The "teleport" sound: a glitchy zip down as the token vanishes, then a bright shimmer up as it appears.
 export async function revealSound() {
   try {
-    if (!sound.ctx) sound.unlock?.();
-    if (sound.ctx && sound.ctx.state !== "running") await sound.ctx.resume();
+    await sound.resumeSoon?.(); // never waits for ever (a phone can hold resume() until the next tap)
     if (!sound.ready?.()) return false;
     const ctx = sound.ctx, out = sound.fx || sound.out || ctx.destination, t = ctx.currentTime + 0.01;
     const bus = ctx.createGain();

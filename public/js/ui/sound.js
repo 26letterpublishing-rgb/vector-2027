@@ -30,6 +30,25 @@ const GUN_SOUNDS = {
   silenced: { crack: 5200, crackGain: 0.18, blast: 0.07, blastTo: 900, body: 1600, thump: 260, thumpGain: 0.2, verb: 0.15, click: 0.03 },
   sniper: { crack: 1800, crackGain: 1.2, blast: 0.55, blastTo: 140, body: 650, thump: 95, thumpGain: 1.5, verb: 1.6, click: 0.5 },
 };
+// Two scheduling mistakes throw inside Web Audio and silence the rest of whatever was playing (2026-12-08: a hit in
+// "e" range scheduled a sound before "now" and the whole damage show died). Make both harmless everywhere, once:
+// a fade to exactly 0 (or a broken number) fades to almost 0, and a start time below 0 starts now.
+let safe = false;
+function safeScheduling() {
+  if (safe || typeof AudioParam === "undefined") return;
+  safe = true;
+  const ramp = AudioParam.prototype.exponentialRampToValueAtTime;
+  AudioParam.prototype.exponentialRampToValueAtTime = function (value, time) {
+    const v = Number.isFinite(value) && value !== 0 ? value : 0.0001;
+    return ramp.call(this, v, Number.isFinite(time) ? Math.max(0, time) : 0);
+  };
+  // Buffer sources have a start() of their own (offset, duration), so both get it.
+  for (const Src of [window.AudioScheduledSourceNode, window.AudioBufferSourceNode]) {
+    if (!Src || !Object.prototype.hasOwnProperty.call(Src.prototype, "start")) continue;
+    const start = Src.prototype.start;
+    Src.prototype.start = function (when, ...rest) { return start.call(this, Number.isFinite(when) ? Math.max(0, when) : 0, ...rest); };
+  }
+}
 class SoundBoard {
   constructor() {
     this.ctx = null;
@@ -47,7 +66,7 @@ class SoundBoard {
     // - The iPhone's Ring/Silent switch mutes web sound by default. Ask for
     //   "playback" sound like a video (navigator.audioSession, Safari 17+);
     //   on older iOS, a silent looping <audio> does the same.
-    const unlock = () => this.unlock();
+    const unlock = () => { this.tapped = true; this.unlock(); };
     for (const type of ["pointerdown", "pointerup", "touchstart", "touchend", "click", "keydown"]) window.addEventListener(type, unlock, { passive: true, capture: true });
     // Jason, 2026-12-04: "I close the app and the background sounds still play." The
     // "playback" setting below makes a phone treat the page like a music player, so
@@ -62,6 +81,20 @@ class SoundBoard {
     // Jason (2026-12-17): "Audio keeps coming and going. Switching tabs sometimes helps." While the page shows, a
     // paused sound is woken again every second, not only when the tab comes back.
     setInterval(() => this.wake(), 1000);
+    // Jason (2026-12-17): "im always finding a random thing without sound, but i can't reproduce it". A new page (the
+    // fight after the lobby, say) had no sound at all until its first tap. Once this browser tab has made sound, the
+    // next page sets it up straight away; where the browser allows it (most computers), it plays before any tap.
+    try { if (sessionStorage.getItem("vector.soundUsed") === "1") this.unlock(); } catch { /* storage blocked */ }
+  }
+
+  // Would the browser let a paused sound start again now? Only after a tap on this page.
+  mayResume() { return navigator.userActivation ? navigator.userActivation.hasBeenActive : Boolean(this.tapped); }
+
+  // Start a paused sound and wait for it, at most ms (resume() can wait for ever on a phone until the next tap).
+  async resumeSoon(ms = 800) {
+    if (!this.ctx) this.unlock();
+    if (!this.ctx || this.ctx.state === "running") return;
+    await Promise.race([this.ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, ms))]);
   }
 
   // Resume a context the browser paused or iOS interrupted (only while the page is showing).
@@ -109,7 +142,13 @@ class SoundBoard {
       // Volume (Jason, 2026-12-01): out = the Master slider; fx = Effects; music = Music.
       // "master" stays the name of the effects mix that every sound already uses.
       this.out = this.ctx.createGain();
-      this.out.connect(this.outputLimiter(this.ctx)).connect(this.ctx.destination);
+      // The gate: closes for a moment when sound comes back after a long pause, so a pile of old sounds queued
+      // while it was paused doesn't all burst out at once (see ready()).
+      this.gate = this.ctx.createGain();
+      this.out.connect(this.gate).connect(this.outputLimiter(this.ctx)).connect(this.ctx.destination);
+      this.ctx.addEventListener?.("statechange", () => this.onState());
+      safeScheduling();
+      try { sessionStorage.setItem("vector.soundUsed", "1"); } catch { /* storage blocked */ }
       this.fx = this.ctx.createGain();
       this.fx.connect(this.out);
       this.music = this.ctx.createGain();
@@ -298,8 +337,28 @@ class SoundBoard {
     }
   }
 
+  // Can a sound play? Before 2026-12-17 every sound that came while the sound was paused for a moment (the browser's
+  // own pause, an iPhone "interrupted" after a notification or call, the second before wake() restarts it) was
+  // dropped without a trace: the random silent moments Jason kept finding. Now, while the page shows and the browser
+  // will allow it, the sound is woken and the sound is queued: it plays the moment the sound runs again.
   ready() {
-    return this.enabled && this.ctx && this.ctx.state === "running";
+    if (!this.enabled || !this.ctx) return false;
+    const state = this.ctx.state;
+    if (state === "running") return true;
+    if (state === "closed" || typeof document === "undefined" || document.visibilityState !== "visible" || !this.mayResume()) return false;
+    this.queuedAt ??= performance.now();
+    this.wake();
+    return true;
+  }
+  // Back to running: if sounds waited more than half a second, close the gate for a moment so the stale ones are
+  // swallowed instead of all playing at once.
+  onState() {
+    if (this.ctx.state !== "running" || this.queuedAt == null) return;
+    const waited = performance.now() - this.queuedAt;
+    this.queuedAt = null;
+    if (waited < 500 || !this.gate) return;
+    const t = this.ctx.currentTime, g = this.gate.gain;
+    g.cancelScheduledValues(t); g.setValueAtTime(0, t); g.setValueAtTime(0, t + 0.35); g.linearRampToValueAtTime(1, t + 0.45);
   }
 
   // ----- Dice roll sound: copied from Spaceship Architect -----
