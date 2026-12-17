@@ -2,6 +2,7 @@
 // temporary Explore Features button (the naked-combat playtest, duel.html).
 import { RACE_TEXT, PLAYABLE_RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily, cleanBirthday, randomBirthday, createCharacter, newbieSkills, colorOwner } from "./engine/creation.js";
 import { openModal, showAttributeCard, createPlayerPopups, holdMessage, confirmBox } from "./ui/playerui.js";
+import { showEndCredits } from "./ui/endcredits.js";
 import { sound } from "./ui/sound.js";
 import "./ui/magnifier.js";
 import { startBackground, startAmbience, typeScreen, retype, clearScreen, logoCanvas, statusHTML, startLiveScores, chooseTick, countAnswer, swell, tink, formSignature, showSignature, resetSignature, resetTitleLooks } from "./ui/terminal.js";
@@ -351,6 +352,7 @@ async function join(code, name, { fresh = false, remember = true } = {}) {
   const popups = createPlayerPopups({ getCharacter: () => ui.guest?.character, lobby: { sendCheckResult: (...a) => ui.guest.sendCheckResult(...a), spendReverence: (...a) => ui.guest.spendReverence(...a), invertCheck: (id) => ui.guest.invertCheck(id) }, getRoller: diceRoller });
   ui.guest = new LobbyGuest({
     code, name, playerId,
+    onCredits: (msg) => showEndCredits(msg.data || {}),
     onLobby: () => {
       if (ui.guest.character) return goHome();
       if (ui.screen === "player") renderPlayerSoft();

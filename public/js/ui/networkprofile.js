@@ -151,6 +151,8 @@ export function creditHTML(net) {
 }
 
 // ------------------------------------------------------------- the card ---
+// The ID number on a character's Network profile (also in the end credits).
+export const networkIdNo = (c) => String(hashSeed(`${c.id}:${c.name}`) % 1e8).padStart(8, "0");
 export function networkProfileHTML(c) {
   const net = c.network || { vectorScore: DEFAULT_VECTOR_SCORE };
   const score = net.vectorScore;
@@ -160,7 +162,7 @@ export function networkProfileHTML(c) {
   const seed = p.thumbSeed || hashSeed(c.id || c.name);
   const degraded = look.degrade > 0;
   const ink = inkColor(look.degrade);
-  const idNo = String(hashSeed(`${c.id}:${c.name}`) % 1e8).padStart(8, "0");
+  const idNo = networkIdNo(c);
   const field = (label, value) => `<div class="np-field"><span>${label}</span><b data-glitch>${escapeHtml(value || "—")}</b></div>`;
   const fields = [field("Race", c.race || "Unknown"), ...ID_FIELDS.map((f) => field(f.label, p[f.key]))].join("");
 

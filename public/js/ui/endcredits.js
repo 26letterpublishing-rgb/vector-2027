@@ -145,7 +145,7 @@ export function showEndCredits(data = {}, { volume = 1, startAt = 0, timing = {}
   // Each name is its own part, so the space between parts can spread evenly (a heading rides with its first name).
   const blocks = [];
   if (cast.length) blocks.push(`<div class="ec-block"><div class="ec-head">THE CAST</div>${cast.map((c) => `<div class="ec-person">${c.portrait ? `<img class="ec-pic" src="${esc(c.portrait)}" alt="" draggable="false">` : ""}<div class="ec-who">
-      <div class="ec-name" data-decode>${esc(c.character)}</div><div class="ec-by">played by <b>${esc(c.player || "someone")}</b></div>
+      <div class="ec-name" data-decode>${esc(c.character)}</div>${c.player ? `<div class="ec-by">played by <b>${esc(c.player)}</b></div>` : ""}
       ${c.id || c.score != null ? `<div class="ec-tag">${c.id ? `ID ${esc(c.id)}` : ""}${c.id && c.score != null ? " · " : ""}${c.score != null ? `VECTOR SCORE ${esc(c.score)}%` : ""}</div>` : ""}</div></div>`).join("")}</div>`);
   if (npcs.length) blocks.push(`<div class="ec-block"><div class="ec-head">ALSO STARRING</div>${npcs.map((n) => `<div class="ec-npc" data-decode>${esc(n)}</div>`).join("")}</div>`);
   if (record) blocks.push(`<div class="ec-block"><div class="ec-head">CAMPAIGN RECORD</div><div class="ec-rec">

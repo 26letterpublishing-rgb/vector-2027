@@ -27,7 +27,11 @@ import { gmAudio, setGmAudio } from "./ui/audioprefs.js";
 import { openPrintSheet, downloadCharacter, pickCharacterFile, downloadJSON, pickJSONFile } from "./ui/printsheet.js";
 import { parseEncounterFile, encounterSummary, ENCOUNTER_FILE_MAX } from "./engine/encounterfile.js";
 import { campaignFile, campaignFileName, readCampaignFile } from "./engine/campaignfile.js";
-import { openModal } from "./ui/playerui.js";
+import { openModal, confirmBox } from "./ui/playerui.js";
+import { showEndCredits } from "./ui/endcredits.js";
+import { networkIdNo } from "./ui/networkprofile.js";
+import { silhouetteFor } from "./engine/network.js";
+import { DEFAULT_NPCS } from "./engine/npcs.js";
 import { openBoard, fileChipHTML } from "./ui/whiteboard.js";
 import { netToolsHTML, bindNetTools } from "./gmnetwork.js";
 import { FILE_MAX, fileKind } from "./engine/inbox.js";
@@ -215,7 +219,32 @@ function settingsHTML(ui) {
       <p class="fine">Bring in a character saved with Export (from this room, another room or a player's device) and give it to a player. It replaces their current character.</p>
       ${loadBox || `<button class="menu-btn small" type="button" data-sheet-load>Load from file…</button>`}
     </section>
+    <section class="tool-card"><h2>Campaign Ends</h2>
+      <p class="fine">Roll the end credits on your screen and every player's: the cast, your NPCs and the campaign's record, over the Vector Theme. It's only a show: nothing is changed or deleted, and Skip or the song ending brings everyone back.</p>
+      <button class="menu-btn small" type="button" data-campaign-ends>End Campaign</button>
+    </section>
   </div>`;
+}
+
+// Campaign Ends (Jason, 2026-12-16): the credits' cast, NPCs and record, from the GM's room.
+export function creditsData(ui) {
+  const h = ui.host, g = gmState(ui);
+  const cast = partyEntries(ui).map(({ pid, c }) => {
+    const key = silhouetteFor(c.race, c.profile?.silhouette);
+    return {
+      character: c.name || "Unnamed",
+      player: h.players.find((p) => p.id === pid)?.name || "",
+      id: networkIdNo(c),
+      score: c.network?.vectorScore != null ? Math.round(c.network.vectorScore) : null,
+      portrait: typeof key === "string" ? `assets/portraits/${key}${c.cybernetics?.["ghost-eye"] ? "-ghost" : ""}.png` : "",
+    };
+  });
+  // the GM's own NPCs (not the three Vector starts with)
+  const builtIn = new Set(DEFAULT_NPCS.map((n) => n.id));
+  const npcs = [...new Set((g.npcs || []).filter((n) => !builtIn.has(n.id)).map((n) => String(n.name || "").trim()).filter(Boolean))];
+  const ms = clockMs(h.clock), start = cleanStartDate(h.clock.startDate);
+  const record = { playTime: formatPlayTime(ms), milestones: h.milestones || 0, from: formatGameDate(gameDate(start, 0)), to: formatGameDate(gameDate(start, ms)) };
+  return { room: h.code || "", cast, npcs, record };
 }
 
 // ------------------------------------------------------------- Network -----
@@ -1035,6 +1064,13 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
     });
   } else g.freshInbox = null;
 
+  // Campaign Ends: a warning first (Jason: "are you sure you want to roll credits and end the campaign?"), then the
+  // credits on every player's screen and this one.
+  root.querySelector("[data-campaign-ends]")?.addEventListener("click", () => confirmBox({
+    kicker: "Campaign Ends", title: "Are you sure you want to roll credits and end the campaign?",
+    text: "Every player sees the credits too. Nothing is changed or deleted.", yes: "Roll credits", no: "Cancel", color: "#4ade80", safe: true,
+    onYes: () => { const data = creditsData(ui); ui.host.send({ type: "credits", data }); showEndCredits(data); },
+  }));
   // Settings: interface sounds on or off.
   root.querySelectorAll("[data-gm-clicks]").forEach((b) => b.addEventListener("click", () => {
     try { localStorage.setItem(GM_CLICKS_KEY, b.dataset.gmClicks); } catch { /* storage blocked */ }

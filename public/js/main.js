@@ -64,6 +64,7 @@ import { startingHexes, loadNpcs, saveNpcs, buildNpc, buildEncounter } from "./e
 import { applyNpcGear } from "./engine/npcgear.js";
 import { newQuickCard, mountQuickCard } from "./ui/quicknpc.js";
 import { openModal } from "./ui/playerui.js";
+import { showEndCredits } from "./ui/endcredits.js";
 import { playLoreQueue, closeLoreVideo, setLoreUnread, seenHere, markSeen } from "./ui/lorevideos.js";
 import { loreQueue } from "./engine/lorevideos.js";
 import { answerAsGm } from "./net/gmpresence.js";
@@ -2870,6 +2871,8 @@ async function startGuest(name) {
     // Using items (Jason, 2026-12-06): the GM's computer applied it; a counterfeit shows its card.
     onItemUsed: (msg) => itemUsed(msg),
     onAlarm: (msg) => killAgentAlarm(msg),
+    // Campaign Ends (2026-12-16): the GM rolled the end credits
+    onCredits: (msg) => showEndCredits(msg.data || {}),
     // Ghost Eyes (2026-12-16): #68 the Reverence glitch (out of a fight); #69 the skull flying past, after the Ghostwalker's.
     onRevGlitch: (msg) => showReverenceGlitch(msg),
     onSkullFlyBy: (msg) => { const order = Math.max(1, Math.min(20, Math.floor(Number(msg.order) || 1))); setTimeout(() => skullFlyBy({ fromLeft: true, pitch: pitchFor(order) }).catch(() => {}), delayFor(order)); },
