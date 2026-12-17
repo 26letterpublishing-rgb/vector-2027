@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GM awards preview</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#030604;color:#c9d6cd;font:15px/1.5 system-ui,sans-serif;min-height:100vh}
+.wrap{max-width:520px;margin:0 auto;padding:14px}
+.top{color:#9bb0a2;font-size:13px;margin-bottom:12px}
+.top b{color:#4ade80;letter-spacing:.12em;margin-right:8px}
+.snd{font-size:13px;padding:8px 10px;border-radius:10px;border:1px solid #24392f;background:#0e1915;margin-bottom:12px}
+.snd.off{border-color:#f5a742;color:#f5a742}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button.go{font:700 14px system-ui;padding:11px 10px;border-radius:12px;border:0;cursor:pointer;color:#111}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0;font-size:13px;color:#93ab9e}
+input[type=number],input[type=text]{width:80px;font:inherit;padding:5px 8px;border-radius:8px;border:1px solid #24392f;background:#0e1915;color:#eaf5ee}
+input[type=text]{width:180px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><b>VECTOR</b>Preview: every GM award, each with its own look and sound. Today each is a plain popup with OK.</div>
+  <div class="snd" id="snd"></div>
+  <div class="grid">
+    <button type="button" class="go" style="background:#ffcf42" data-g="karma">Karma</button>
+    <button type="button" class="go" style="background:#2bd8ff" data-g="rev">Reverence</button>
+    <button type="button" class="go" style="background:#ffe680" data-g="ms">Personal Milestone</button>
+    <button type="button" class="go" style="background:#b48cff" data-g="xp">XP</button>
+    <button type="button" class="go" style="background:#3ce15f" data-g="yomi">Yomi</button>
+    <button type="button" class="go" style="background:#4ade80" data-g="heal">Heal (+HP)</button>
+    <button type="button" class="go" style="background:#4ade80" data-g="restore">Restore</button>
+    <button type="button" class="go" style="background:#4ade80" data-g="revive">Revive</button>
+    <button type="button" class="go" style="background:#ff7ac8" data-g="item">Item</button>
+    <button type="button" class="go" style="background:#ffcf42" data-g="award">Award</button>
+  </div>
+  <div class="row">Amount <input id="n" type="number" value="5" min="1"> Name (Item / Award) <input id="nm" type="text" value="Medkit"></div>
+  <div class="row"><label><input type="checkbox" id="nf"> No flashing (the game setting)</label></div>
+  <p class="row">After "Open it" on the Milestone, the game goes on to the usual MILESTONE COMPLETE cards (not shown here).</p>
+</div>
+<script type="module">
+import { showKarmaGift, showReverenceGift, showPersonalMilestone, showXpGift, showYomiGift, showHealGift, showRestoreGift, showReviveGift, showItemGift, showAwardGift } from "./js/ui/giftcards.js";
+import { audioPrefs } from "./js/ui/audioprefs.js";
+const $ = (id) => document.getElementById(id);
+const p = audioPrefs();
+const quiet = !p.sound || !p.master || !p.effects;
+$("snd").className = `snd${quiet ? " off" : ""}`;
+$("snd").textContent = quiet
+  ? `This browser's game sound is ${!p.sound ? "switched off" : `turned down (Master ${Math.round(p.master * 100)}%, Effects ${Math.round(p.effects * 100)}%)`} in Vector's settings, so these will be silent here.`
+  : `Sound: on (Master ${Math.round(p.master * 100)}%, Effects ${Math.round(p.effects * 100)}%). The side panel in the Claude app can't play sound; use a normal browser.`;
+$("nf").checked = localStorage.getItem("vector.noFlash") === "1";
+$("nf").addEventListener("change", () => localStorage.setItem("vector.noFlash", $("nf").checked ? "1" : "0"));
+const n = () => Math.max(1, +$("n").value || 1);
+const run = {
+  karma: () => showKarmaGift({ amount: n() * 10, total: 120 + n() * 10 }),
+  rev: () => { const a = Math.min(n(), 7); showReverenceGift({ amount: a, total: 3 + a }); },
+  ms: () => showPersonalMilestone({ name: "Rook Novak" }),
+  xp: () => showXpGift({ amount: n() }),
+  yomi: () => showYomiGift({ amount: n() * 100 }),
+  heal: () => showHealGift({ amount: n() }),
+  restore: () => showRestoreGift({}),
+  revive: () => showReviveGift({}),
+  item: () => showItemGift({ name: $("nm").value || "Item", amount: 1 }),
+  award: () => showAwardGift({ name: $("nm").value || "Award" }),
+};
+document.querySelectorAll("[data-g]").forEach((b) => b.addEventListener("click", () => run[b.dataset.g]()));
+</script>
+</body>
+</html>

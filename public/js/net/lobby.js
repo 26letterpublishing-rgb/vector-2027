@@ -57,6 +57,13 @@ import { teachAtMilestone } from "../engine/teaching.js"; // Mentor (Teaching)
 // Empty until resting exists (Jason, 2026-11-29: "players will be able to
 // request a rest ... Approving it will auto-pass time").
 // What the player's full-screen Network card needs (ui/netachievement.js): the task's full text and its Karma.
+// How full a character's HP and Exertion are (0–1), for the GM award cards (ui/giftcards.js). shift: HP marks to add.
+const hpBars = (c, shift = 0) => {
+  const max = CONFIG.coreMarks + CONFIG.stabilityMarks;
+  const hp = Math.max(0, Math.min(max, (c.hp?.core || 0) + Math.max(0, c.hp?.stability || 0) + shift));
+  const ex = c.exertion?.max ? Math.max(0, Math.min(1, (c.exertion.current || 0) / c.exertion.max)) : 1;
+  return [hp / max, ex];
+};
 export const netResult = (result, t, reason = "") => ({ result, task: t.text || t.teaser || "", karma: Number(t.karma) || 0, ...(reason ? { reason } : {}) });
 export const REQUEST_ACTIONS = {
   // Rest (Jason, 2026-11-29): approving it passes the time and rests EVERY
@@ -1046,7 +1053,8 @@ export class LobbyHost {
     const party = this.milestones;
     const n = superiorMilestoneN(c, party);
     const { options, locked } = drawWithLocks(c, rng, 3); // all the balls, every award
-    (c.pendingMilestones ||= []).push({ n, xp: Math.max(1, party), options, ...(locked.length ? { locked } : {}) });
+    // personal: the GM gave it to this player alone; their screen opens with A PERSONAL MILESTONE (Jason, 2026-12-16).
+    (c.pendingMilestones ||= []).push({ n, xp: Math.max(1, party), options, personal: true, ...(locked.length ? { locked } : {}) });
   }
 
   // One Free Reroll (Jason, 2026-12-02): new offers for a waiting Milestone, once per award.
@@ -1412,8 +1420,9 @@ export class LobbyHost {
     c.hp.core += core; left -= core;
     const stability = Math.min(left, CONFIG.stabilityMarks - c.hp.stability);
     c.hp.stability += stability;
+    const before = hpBars(c, -(core + stability));
     if (amount === Infinity) { c.exertion.max = exertionMax(c); c.exertion.current = c.exertion.max; }
-    this.send({ type: "gift", kind: "Heal", amount: core + stability, text: amount === Infinity ? "full" : "" }, playerId);
+    this.send({ type: "gift", kind: "Heal", amount: core + stability, text: amount === Infinity ? "full" : "", bars: [before[0], hpBars(c)[0]] }, playerId);
     this.save(); this.broadcast(); this.onChange();
   }
 
@@ -1574,9 +1583,9 @@ export class LobbyHost {
     const list = this.targets(to);
     for (const pid of list) {
       const c = this.characters[pid];
-      let amount = n, text = note;
+      let amount = n, text = note, extra = {};
       if (kind === "XP") c.xp = (c.xp || 0) + n;
-      else if (kind === "Karma") c.karma = (c.karma || 0) + n;
+      else if (kind === "Karma") { c.karma = (c.karma || 0) + n; extra = { total: c.karma }; }
       else if (kind === "Yomi") giveYomi(c, n);
       else if (kind === "Reverence") {
         // Capped at 10, like Spaceship Architect (Jason, 2026-11-28).
@@ -1585,15 +1594,17 @@ export class LobbyHost {
         c.reverenceUnlocked = true;
         amount = c.reverence - before;
         if (amount < n) text = `Reverence is capped at ${REVERENCE_MAX}; you now have ${c.reverence}.`;
+        extra = { total: c.reverence, capped: amount < n };
         if (!amount) continue; // already full: nothing to celebrate
       } else if (kind === "Milestone") {
         for (let i = 0; i < Math.min(n, GIFT_MILESTONE_MAX); i += 1) this.ownMilestone(c);
         continue; // the Milestone card itself pops up on their screen
       } else if (kind === "Restore") {
+        extra = { bars: hpBars(c) }; // how full HP and Exertion were, for the card
         restoreFighter(c);
         amount = 1;
       } else (c.items ||= []).push({ kind, name: note || kind, amount: n });
-      this.send({ type: "gift", kind, amount, text }, pid);
+      this.send({ type: "gift", kind, amount, text, ...extra }, pid);
     }
     this.save();
     this.broadcast();

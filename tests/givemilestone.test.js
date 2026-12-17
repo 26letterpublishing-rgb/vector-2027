@@ -34,3 +34,27 @@ test("Milestone is in the Give list; it gives that player their own Milestone ca
   h.give("all", "Milestone", 99);
   assert.equal(h.characters.p2.pendingMilestones.length, GIFT_MILESTONE_MAX);
 });
+
+test("GM award cards get what they show: personal Milestones, Karma and Reverence totals, HP bars (Jason, 2026-12-16)", () => {
+  const h = host();
+  const gift = () => h.sent.filter((m) => m.type === "gift").at(-1);
+  h.give("p1", "Milestone", 1);
+  assert.equal(h.characters.p1.pendingMilestones[0].personal, true);
+  h.characters.p1.karma = 120;
+  h.give("p1", "Karma", 50);
+  assert.equal(gift().total, 170);
+  h.characters.p1.reverence = 9;
+  h.characters.p1.reverenceUnlocked = true;
+  h.give("p1", "Reverence", 3);
+  assert.deepEqual([gift().amount, gift().total, gift().capped], [1, 10, true]);
+  const c = h.characters.p1;
+  c.hp = { core: 1, stability: 0 };
+  h.give("p1", "Restore", 1);
+  const bars = gift().bars;
+  assert.ok(bars[0] > 0 && bars[0] < 1, "how full HP was before the Restore");
+  c.hp = { core: 1, stability: 0 };
+  h.heal("p1", 2);
+  const heal = gift();
+  assert.equal(heal.kind, "Heal");
+  assert.ok(heal.bars[1] > heal.bars[0], "the bar goes up");
+});

@@ -2,6 +2,7 @@
 // Split out of main.js (2026-11-29) so each part of the fight screen is its
 // own smaller file; the code itself is unchanged.
 import { somethingNewButtonOn } from "../ui/autoroll.js";
+import { showPersonalMilestone } from "../ui/giftcards.js";
 import { CONFIG, PRONE_RULES, TACKLE_RULES } from "../engine/config.js";
 import { startingRatings } from "../engine/creation.js";
 import { INSIGHT_LEVELS, insightTier } from "../engine/insight.js";
@@ -316,6 +317,13 @@ export function checkMilestones(c) {
     queueCard((done) => {
       // Already chosen (e.g. on another device) by the time it's this card's turn?
       if (!lobbyClient.character?.pendingMilestones?.some((m) => m.n === entry.n)) { done(); return; }
+      // One the GM gave this player alone: A PERSONAL MILESTONE first, once (ui/giftcards.js; Jason, 2026-12-16).
+      const introKey = `${lobbyClient.character.id || lobbyClient.character.name}:${entry.n}`;
+      if (entry.personal && !entry.rerolled && !personalSeen().includes(introKey)) {
+        markPersonalSeen(introKey);
+        showPersonalMilestone({ name: lobbyClient.character.name || "" }).then(() => openCard());
+      } else openCard();
+      function openCard() {
       showMilestoneCard(lobbyClient.character, entry, {
         onPick: (pick, marks) => { lobbyClient.chooseMilestone(entry.n, pick, marks); done(); },
         onLater: () => { app.milestoneLater = true; done(); app.sig = ""; },
@@ -326,9 +334,14 @@ export function checkMilestones(c) {
           done();
         },
       });
+      }
     });
   }
 }
+// Which personal Milestones this device has already opened with A PERSONAL MILESTONE.
+const PERSONAL_KEY = "vector.personalMilestones";
+function personalSeen() { try { return JSON.parse(localStorage.getItem(PERSONAL_KEY) || "[]"); } catch { return []; } }
+function markPersonalSeen(key) { try { localStorage.setItem(PERSONAL_KEY, JSON.stringify([...personalSeen(), key].slice(-200))); } catch { /* storage may be blocked */ } }
 
 // REVERENCE UNLOCKED: once per character, after the GM's first award.
 export function checkReverence(c) {

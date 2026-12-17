@@ -9,6 +9,7 @@ import { showResultText, resultKind } from "./resulttext.js";
 import { playRollReveal, revealOn } from "./rollreveal.js";
 import { audioPrefs } from "./audioprefs.js";
 import { showNetResult } from "./netachievement.js";
+import { showGmGift } from "./giftcards.js";
 import { attributeDice, skillLevel, skillForRolls, gearSkillNames, corePenalty, exertionMax, rollingDice } from "../engine/rules.js";
 import { milestoneXp, coinFlipsLeft, coinTotal, coinReflipCost, checkBonus, newDiceRun, addThrow, hasAbility, abilityInfo, fusePartners, tableDice, rerollCost, ownsAbility, lottery, bansLeft, BAN_LIMIT, rarityWord, wellRoundedXp } from "../engine/abilities.js";
 import { openVendingMachine } from "./vending.js";
@@ -881,17 +882,9 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     });
   }
 
-  function showGift({ kind, amount, text }) {
-    // The GM's Party-tab HP tools (2026-12-04)
-    if (kind === "Heal") { sound.raiseChime(); return showNotice("The GM healed you", text === "full" ? "Your HP and Exertion are full again." : `+${amount} HP`, "#4ade80", getCharacter()?.name || ""); }
-    if (kind === "Revive") { sound.raiseChime(); return showNotice("Back on your feet", "The GM brought you back to 1 HP.", "#4ade80", getCharacter()?.name || ""); }
-    const what = kind === "XP" ? `+${amount} XP` : kind === "Karma" ? `+${amount} Karma` : kind === "Reverence" ? `+${amount} Reverence` : kind === "Restore" ? "a full restore" : `${text || kind}${amount > 1 ? ` ×${amount}` : ""}`;
-    const extra = kind === "Restore" ? `Your HP and Exertion are full again.${text ? ` ${text}` : ""}`
-      : kind === "Reverence" ? `Spend 2 Reverence to reroll any of your rolls.${text ? ` ${text}` : ""}`
-      : kind === "XP" ? "Spend XP on the Stats tab of your character sheet." : kind === "Item" || kind === "Award" ? kind : "";
-    sound.raiseChime();
-    showNotice(`The GM gave you ${what}`, extra || text || "", "#ffcf42", getCharacter()?.name || "");
-  }
+  // Every GM gift (and the Party tab's Heal and Revive) has its own card and sound (ui/giftcards.js;
+  // Jason, 2026-12-16), one at a time.
+  function showGift(msg) { showGmGift(msg); }
 
   // Inverted Outcome on another player's critical check (the GM's computer offers it; engine/dicetricks.js).
   if (lobby?.invertCheck) listenForTrickOffers({ confirmBox, showNotice, invertCheck: (id) => lobby.invertCheck(id) });
