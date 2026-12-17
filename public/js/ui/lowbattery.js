@@ -5,13 +5,15 @@
 // the red holding 0.35 s, then breaking up in sideways-shifting bands with colour fringes that drop away over about
 // 1.2 s. With No flashing on, the battery pulses slowly, the red fades in, and the bands go more gently.
 // Taps do nothing while it plays. Nothing real changes.
+// Then: "wait like 7 seconds longer before the red flash. Keep the screen red for 3 more seconds before the glitch
+// transition. instead of grey, have the screen black with a white battery icon." (black 8.2 s, red 3.35 s)
 
-export const LOW_BATTERY = { greySec: 3, blackSec: 1.2, redSec: 0.35, glitchSec: 1.2, bands: 22 };
+export const LOW_BATTERY = { greySec: 3, blackSec: 8.2, redSec: 3.35, glitchSec: 1.2, bands: 22 };
 const RED = "#ff1a1a";
 
 const STYLE = `
 .lb{position:fixed;inset:0;z-index:2290;touch-action:none;cursor:default}
-.lb-grey{position:absolute;inset:0;background:#7d7f84;display:grid;place-items:center}
+.lb-grey{position:absolute;inset:0;background:#000;display:grid;place-items:center}
 .lb-grey svg{width:min(34vw,150px);height:auto;animation:lb-blink 1s steps(1,end) infinite}
 .lb.soft .lb-grey svg{animation:lb-pulse 2s ease-in-out infinite alternate}
 @keyframes lb-blink{50%{opacity:0}}
@@ -21,8 +23,8 @@ const STYLE = `
 .lb.soft .lb-red-in{animation:lb-fade .4s ease-out both}
 @keyframes lb-fade{from{opacity:0}}
 @media (prefers-reduced-motion: reduce){.lb-grey svg{animation:lb-pulse 2s ease-in-out infinite alternate}}`;
-const BATTERY = `<svg viewBox="0 0 120 60" aria-hidden="true"><rect x="3" y="3" width="104" height="54" rx="10" fill="none" stroke="#1b1c1f" stroke-width="5"/>
-<rect x="108" y="20" width="9" height="20" rx="3" fill="#1b1c1f"/><rect x="10" y="10" width="11" height="40" rx="4" fill="${RED}"/></svg>`;
+const BATTERY = `<svg viewBox="0 0 120 60" aria-hidden="true"><rect x="3" y="3" width="104" height="54" rx="10" fill="none" stroke="#fff" stroke-width="5"/>
+<rect x="108" y="20" width="9" height="20" rx="3" fill="#fff"/><rect x="10" y="10" width="11" height="40" rx="4" fill="#fff"/></svg>`;
 
 let styled = false, showing = false;
 export const lowBatteryShowing = () => showing;
