@@ -7363,3 +7363,9 @@ Jason: "The scarecrow seemed to attack off screen. Audio keeps coming and going.
 - The sound wakes itself every second while the page shows (before, only coming back to the tab did that).
 - The FATAL ERROR screen (it silences everything until it's tapped 5 times) brings the sound back however it goes away.
 - *Not found for certain: what paused the sound in Jason's test. With the GM tab and the player tab in the same window, the hidden one is silent on purpose (Jason, 2026-12-04).
+
+## 2026-12-17: A tiny red icon when the GM's screen stops sending the fight
+
+Jason's recording: the Newbie Room's fight froze on his iPhone with the GM tab in the background (Safari freezes hidden tabs, and the GM's screen runs the fight: a limit of one phone, not a bug). Jason: "Instead of a note, add a very tiny red network icon with a slash through it at the top of the screen."
+
+- On a player's fight screen: a 14 px red Wi-Fi icon with a slash*, top centre, while no fight update has come from the GM's screen for 2.5 s* (while the page shows). It goes as soon as one arrives. Red here is Jason's own choice (red is otherwise for game-wide pauses).

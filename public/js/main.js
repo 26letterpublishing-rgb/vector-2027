@@ -2923,6 +2923,7 @@ async function startGuest(name) {
     },
     onSync: (msg) => {
       app.fightLive = true;
+      app.lastSyncAt = Date.now();
       const log = combat.state.log;
       combat.state = { ...msg.state, log };
       followArena();
@@ -2953,6 +2954,7 @@ async function startGuest(name) {
     // The fight is over: back to the party at home (a fresh start of this screen).
     onEncounterOver: () => { if (!app.leaving) { app.leaving = true; location.reload(); } },
   });
+  watchGmUpdates();
   const send = (action, args) => { guest.intent(action, args); app.sig = ""; return { ok: true }; };
   const answered = (action, args) => { app.answeredKey = pendingKey(combat.state.pending); return send(action, args); };
   combat.choose = (unitId, choice) => answered("choose", { unitId, choice });
@@ -3105,6 +3107,26 @@ if (roomCode) {
 }
 renderRoomPanel();
 renderInbox();
+
+// No updates from the GM's screen (Jason, 2026-12-17: the fight froze on a phone with the GM tab in the background;
+// "add a very tiny red network icon with a slash through it at the top of the screen"). The GM's screen runs the fight
+// and sends it about 30 times a second; after *2.5 s with none (while this page shows) the icon comes up, and it goes
+// as soon as one arrives.
+function watchGmUpdates() {
+  const icon = document.createElement("div");
+  icon.className = "gm-lost";
+  icon.hidden = true;
+  icon.setAttribute("role", "img");
+  icon.setAttribute("aria-label", "No updates from the GM's screen");
+  icon.title = "No updates from the GM's screen";
+  icon.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#ef4444" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 8.5a15 15 0 0 1 20 0"/><path d="M5.5 12.2a10 10 0 0 1 13 0"/><path d="M9 15.8a5 5 0 0 1 6 0"/><circle cx="12" cy="19.3" r="1.2" fill="#ef4444" stroke="none"/><path d="M3 3l18 18"/></svg>`;
+  icon.style.cssText = "position:fixed;top:calc(4px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:2350;pointer-events:none;line-height:0;filter:drop-shadow(0 0 3px rgba(0,0,0,.9))";
+  document.body.append(icon);
+  setInterval(() => {
+    const lost = Boolean(app.fightLive && app.lastSyncAt && !document.hidden && Date.now() - app.lastSyncAt > 2500);
+    if (icon.hidden === lost) icon.hidden = !lost;
+  }, 500);
+}
 
 // Practice: straight in, as the player's own view, the dummy a few hexes away, the clock running, every sound off.
 function startPractice() {
