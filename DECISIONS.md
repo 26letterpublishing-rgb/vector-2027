@@ -7324,4 +7324,4 @@ Jason: "can we soup up the GM awards a bit? Nothing like the Network popup, but 
 
 Jason: "The Menu button for the GM needs a confirmation popup so the GM doesn't accidently click it."
 
-- "Go to the main menu?" "The room stays open. Use Return to Room on the menu to come back."* Stay (green, focused) or Go to menu*. confirmBox has a safe option for warnings like this.
+- "Go to the main menu?" "The room stays open. Use Return to Room on the menu to come back."* Stay (green, focused) or Go to menu*. Then: "Make the "Go to menu" button smaller. Not the text, just the button/outline": a warning's go-ahead button is a smaller box with the same text size. confirmBox has a safe option for warnings like this.

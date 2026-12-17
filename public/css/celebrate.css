@@ -56,6 +56,8 @@
 .confirm-card p { margin: 0; color: var(--text); }
 .confirm-actions { display: flex; gap: 10px; margin-top: 6px; }
 .confirm-actions .menu-btn { align-items: center; text-align: center; }
+/* A warning's go-ahead button (Jason, 2026-12-16): a smaller box, the same text size. */
+.confirm-actions .menu-btn.small { flex: 0 0 auto; width: auto; align-self: center; padding: 7px 12px; }
 
 /* ---------- NEW ATTRIBUTE UNLOCKED! ---------- */
 .celebrate { position: relative; width: min(100%, 440px); display: grid; place-items: center; }

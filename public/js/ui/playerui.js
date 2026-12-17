@@ -683,7 +683,7 @@ export function confirmBox({ kicker = "", title, text = "", yes = "Yes", no = "N
       ${text ? `<p>${escapeHtml(text)}</p>` : ""}
       <div class="confirm-actions">
         <button class="menu-btn${safe ? " primary" : ""}" data-answer="no" type="button">${escapeHtml(no)}</button>
-        <button class="menu-btn${safe ? "" : " primary"}" data-answer="yes" type="button">${escapeHtml(yes)}</button>
+        <button class="menu-btn${safe ? " small" : " primary"}" data-answer="yes" type="button">${escapeHtml(yes)}</button>
       </div>
     </div>`);
   layer.addEventListener("click", (e) => { if (e.target === layer) close(); });
