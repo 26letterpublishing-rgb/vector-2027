@@ -7319,3 +7319,9 @@ Jason: "can we soup up the GM awards a bit? Nothing like the Network popup, but 
 - public/js/ui/giftcards.js; preview: gm-awards-preview.html. Every GM gift replaces the plain popup with its own card and sound*, in the game's celebration look: Karma (spinning gem, gems raining, count-up, the new total; coin pings, cha-ching), Reverence (the 10 slots fill one by one; choir swell and bells; the cap noted), XP (star, bar; 8-bit power-up), Yomi (Black Market green, the number decodes; modem chirps), Heal (pluses, the HP bar rises; shimmer), Restore (HP and Exertion bars fill; longer shimmer), Revive (flat line to heartbeat; flatline tone, two beats, chime), Item (a present shakes and pops open; rattle, pop, jingle), Award (a medal on a ribbon; a brassy salute).
 - A personal Milestone (one the GM gave this player alone, from Give or a Keyword's Milestone effect): spotlight, trophy, A PERSONAL MILESTONE, drum roll and fanfare, then "Open it" goes on to the usual MILESTONE COMPLETE cards. Once per Milestone on each device*.
 - One card at a time*; hallucinations wait while one is up*. The sounds go through the Effects volume*. No flashing: no rain, pluses, shaking or confetti*. The side panel in the Claude app can't play sound out loud; the preview says so.
+
+## 2026-12-16: The GM screen's Menu button asks first
+
+Jason: "The Menu button for the GM needs a confirmation popup so the GM doesn't accidently click it."
+
+- "Go to the main menu?" "The room stays open. Use Return to Room on the menu to come back."* Stay (green, focused) or Go to menu*. confirmBox has a safe option for warnings like this.

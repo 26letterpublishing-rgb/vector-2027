@@ -674,22 +674,23 @@ export function showRestPicker({ hours, describe, onPick }) {
   layer.querySelector('[data-answer="yes"]').addEventListener("click", () => { close(); onPick(pick); });
 }
 
-export function confirmBox({ kicker = "", title, text = "", yes = "Yes", no = "Not now", color = "#4ade80", onYes }) {
+// safe: a warning (Jason, 2026-12-14): the stay-safe button (no) is the green one and has the focus.
+export function confirmBox({ kicker = "", title, text = "", yes = "Yes", no = "Not now", color = "#4ade80", safe = false, onYes }) {
   const { layer, close } = openModal(`
     <div class="confirm-card pop-in" style="--attr:${color}" role="dialog" aria-label="${escapeHtml(title)}">
       <div class="kicker">${escapeHtml(kicker)}</div>
       <h2>${escapeHtml(title)}</h2>
       ${text ? `<p>${escapeHtml(text)}</p>` : ""}
       <div class="confirm-actions">
-        <button class="menu-btn" data-answer="no" type="button">${escapeHtml(no)}</button>
-        <button class="menu-btn primary" data-answer="yes" type="button">${escapeHtml(yes)}</button>
+        <button class="menu-btn${safe ? " primary" : ""}" data-answer="no" type="button">${escapeHtml(no)}</button>
+        <button class="menu-btn${safe ? "" : " primary"}" data-answer="yes" type="button">${escapeHtml(yes)}</button>
       </div>
     </div>`);
   layer.addEventListener("click", (e) => { if (e.target === layer) close(); });
   layer.querySelector('[data-answer="no"]').addEventListener("click", close);
   const button = layer.querySelector('[data-answer="yes"]');
   button.addEventListener("click", () => { sound.blip(1046); close(); onYes(); });
-  button.focus();
+  (safe ? layer.querySelector('[data-answer="no"]') : button).focus();
 }
 
 const poolText = (pool) => {

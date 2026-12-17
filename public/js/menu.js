@@ -1,7 +1,7 @@
 // Vector main menu: Host a Game (GM), Join a Game (player), and the
 // temporary Explore Features button (the naked-combat playtest, duel.html).
 import { RACE_TEXT, PLAYABLE_RACES, CLASSES, CLASS_TEXT, STARTING_SKILLS, STARTING_SKILL_LEVEL, SKILL_TEXT, startingRatings, buildCharacter, validateChoices, skillFamily, cleanBirthday, randomBirthday, createCharacter, newbieSkills, colorOwner } from "./engine/creation.js";
-import { openModal, showAttributeCard, createPlayerPopups, holdMessage } from "./ui/playerui.js";
+import { openModal, showAttributeCard, createPlayerPopups, holdMessage, confirmBox } from "./ui/playerui.js";
 import { sound } from "./ui/sound.js";
 import "./ui/magnifier.js";
 import { startBackground, startAmbience, typeScreen, retype, clearScreen, logoCanvas, statusHTML, startLiveScores, chooseTick, countAnswer, swell, tink, formSignature, showSignature, resetSignature, resetTitleLooks } from "./ui/terminal.js";
@@ -450,7 +450,7 @@ function gmHTML() {
   if (ui.inSetup) return `<div class="term-status-slot"><div data-status="${ui.setup?.page ? "setup" : "host"}:1"></div></div>${setupHTML(ui)}`;
   const online = h.players.filter((p) => p.online).length;
   return `<section class="panel-screen fade-in">
-    <div class="screen-top"><button class="back-link" data-go="title" type="button">‹ Menu</button><span class="status-pill ${h.status === "live" || h.embedded ? "live" : "warn"}">${h.embedded ? `fight running · ${online} online` : h.status === "live" ? `room open · ${online} online` : "connecting…"}</span></div>
+    <div class="screen-top"><button class="back-link" data-go="gm-menu" type="button">‹ Menu</button><span class="status-pill ${h.status === "live" || h.embedded ? "live" : "warn"}">${h.embedded ? `fight running · ${online} online` : h.status === "live" ? `room open · ${online} online` : "connecting…"}</span></div>
     <header class="room-head compact">
       <div><div class="kicker">GM · room code</div><div class="big-code">${escapeHtml(h.code)}</div></div>
       <div class="join-links"><div class="kicker">players open</div>${joinLinks(h.code).map((l) => `<code>${escapeHtml(l)}</code>`).join("")}<small>or Join a Game on the menu with the code.${sameWifiNote(" Same Wi-Fi as this computer.")}</small></div>
@@ -963,6 +963,8 @@ function bind() {
     else if (where === "explore") go("explore");
     else if (where === "newbie") startNewbieRoom();
     else if (where === "title") go("title");
+    // The GM screen's Menu button asks first (Jason, 2026-12-16: "so the GM doesn't accidently click it").
+    else if (where === "gm-menu") confirmBox({ kicker: "GM · room " + (ui.host?.code || ""), title: "Go to the main menu?", text: "The room stays open. Use Return to Room on the menu to come back.", yes: "Go to menu", no: "Stay", color: "#f5a742", safe: true, onYes: () => go("title") });
     else if (where === "resume-gm") hostGame();
     else if (where === "reopen-gm") { LobbyHost.forget(); hostGame({ reopenCode: b.dataset.code }); }
     else if (where === "take-over") ui.host.connect();
