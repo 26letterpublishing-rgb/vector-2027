@@ -1000,14 +1000,15 @@ const canPlay = (h) => { try { return !h.ok || Boolean(h.ok()); } catch { return
 // Jason, 2026-12-15: "its important that all hallucinations have an equal chance to be selected, and after they've
 // been picked, they will always activate at some point." Each one that comes due is picked at once from all of them
 // (pickFresh: never one already picked this round, until all have been) and waits in the queue (clock.queue, no limit) until it can play:
-// - out of a fight, page showing, nothing in the way: one at a time, a moment apart*, oldest first;
+// - out of a fight, page showing, nothing in the way: one at a time, 40 s apart, oldest first (Jason, 2026-12-16: a
+//   pile-up from time away played 1.5 s apart; "Space them out about 40 seconds apart");
 // - in a fight: one picked during this fight plays at once; ones saved from before play at a random moment
 //   (about one a minute each), and any still waiting when it ends carry over to the next fight;
 // - the away ones (#48/#49): once the player is away (no touch for 3 minutes, out of a fight);
 // - the scarecrow (#54): picked in practice it plays at once; saved, it plays on the next hit on the Training Dummy;
 // - one that needs something real to show (ok()) waits until it's there, however long.
 let clock = null, clockKey = "", lastPlayAt = 0;
-const GAP_MS = 1500;          // *a moment apart
+const GAP_MS = 40000;         // 40 s between two (Jason, 2026-12-16; was 1.5 s)
 const FIGHT_EACH_MS = 60000;  // a saved one in a fight: about once a minute each
 const byId = (id) => H.find((h) => h.id === id);
 function loadClock(key) { try { return { ...newGhostClock(), ...JSON.parse(localStorage.getItem(key) || "null") }; } catch { return newGhostClock(); } }
