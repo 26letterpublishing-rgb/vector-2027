@@ -34,7 +34,7 @@ let ac = null, out = null;
 function audio() {
   sound.unlock?.();
   ac = sound.ctx;
-  if (ac && !out && sound.fx) { out = ac.createGain(); out.gain.value = 1; out.connect(sound.fx); }
+  if (ac && (!out || out.context !== ac) && sound.fx) { out = ac.createGain(); out.gain.value = 1; out.connect(sound.fx); }
   return ac && out ? ac : null;
 }
 // A loud old-phone trill: two notes swapping 20 times a second, in "brrring ... brrring" bursts.

@@ -35,7 +35,7 @@ let ac = null, out = null;
 function audio() {
   sound.unlock?.();
   ac = sound.ctx;
-  if (ac && !out) { out = ac.createGain(); out.gain.value = 0.8; out.connect(sound.fx); }
+  if (ac && (!out || out.context !== ac)) { out = ac.createGain(); out.gain.value = 0.8; out.connect(sound.fx); }
   return ac && out ? ac : null;
 }
 // Digital tearing: chunky noise in stuttering bursts.

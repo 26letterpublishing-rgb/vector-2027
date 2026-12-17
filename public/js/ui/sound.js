@@ -80,11 +80,37 @@ class SoundBoard {
     window.addEventListener("pageshow", () => { if (document.visibilityState === "visible") this.wake(); });
     // Jason (2026-12-17): "Audio keeps coming and going. Switching tabs sometimes helps." While the page shows, a
     // paused sound is woken again every second, not only when the tab comes back.
-    setInterval(() => this.wake(), 1000);
+    setInterval(() => { this.wake(); this.checkHealth(); }, 1000);
+    document.addEventListener("visibilitychange", () => { this.health = null; });
     // Jason (2026-12-17): "im always finding a random thing without sound, but i can't reproduce it". A new page (the
     // fight after the lobby, say) had no sound at all until its first tap. Once this browser tab has made sound, the
     // next page sets it up straight away; where the browser allows it (most computers), it plays before any tap.
     try { if (sessionStorage.getItem("vector.soundUsed") === "1") this.unlock(); } catch { /* storage blocked */ }
+  }
+
+  // Jason (2026-12-17): "if i click roll credits, then go to a different tab and back again, ill never be able to
+  // trigger the audio/music again. Its permanently muted." A phone can leave the sound stuck after a tab or app
+  // switch: paused for good however often it's woken, or "running" with its clock frozen (no sound at all). Once a
+  // second, while the page shows and has been tapped: stuck for 3 s means broken, and the next tap builds a fresh one.
+  checkHealth() {
+    const c = this.ctx;
+    if (!c || !this.enabled || c.state === "closed" || document.visibilityState !== "visible" || !this.mayResume()) { this.health = null; return; }
+    const now = performance.now(), h = this.health;
+    if (!h || h.state !== c.state) { this.health = { at: now, t: c.currentTime, state: c.state }; return; }
+    if (now - h.at < 3000) return;
+    const stuck = c.state !== "running" || c.currentTime - h.t < 0.1;
+    this.health = { at: now, t: c.currentTime, state: c.state };
+    if (stuck && !this.broken) { this.broken = true; console.info(`sound: stuck (${c.state}); a fresh one on the next tap`); }
+  }
+
+  // Throw the stuck sound away and build a new one (inside a tap, so a phone lets it play). Anything holding pieces
+  // of the old one (the fight music, the menu hum) hears "vector-sound-rebuilt" and starts again on the new one.
+  rebuild() {
+    const old = this.ctx;
+    this.broken = false; this.health = null; this.queuedAt = null; this.ctx = null;
+    try { old?.close?.().catch(() => {}); } catch { /* already gone */ }
+    this.unlock();
+    window.dispatchEvent(new Event("vector-sound-rebuilt"));
   }
 
   // Would the browser let a paused sound start again now? Only after a tap on this page.
@@ -134,6 +160,13 @@ class SoundBoard {
   }
 
   unlock() {
+    // Stuck (checkHealth): first try waking it in this tap; if it still won't run, build a fresh one.
+    if (this.ctx && this.broken && !this.fixing) {
+      if (this.ctx.state === "running") { this.rebuild(); return; } // running with a frozen clock: no point waking it
+      this.fixing = true;
+      this.wake();
+      setTimeout(() => { this.fixing = false; if (this.broken && this.ctx?.state !== "running") this.rebuild(); else this.broken = false; }, 300);
+    }
     if (!this.ctx) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return;

@@ -7382,3 +7382,13 @@ The same mistake was still in about 40 places: every sound asked "is the sound r
 - A new page in the same browser tab (the fight after the lobby) sets its sound up straight away instead of at its first tap; on most computers it then plays before any tap.
 - The two scheduling mistakes that throw in Web Audio (a fade to exactly 0, a start time before 0) are made harmless everywhere, so a sound error can't cut off the rest of a show.
 - Unseen Movement's sound and the notification-ping hallucination waited for the sound to restart; on a phone that wait could last until the next tap. Now they wait at most 0.8 s.
+
+## 2026-12-17: A stuck sound is rebuilt on the next tap
+
+Jason: "if i click roll credits, then go to a different tab and back again, ill never be able to trigger the audio/music again. Its permanently muted."
+
+- On a computer (Chrome) the sound came back fine after hiding and showing the page, credits or not. The likely cause is a phone (iPhone) leaving the sound stuck after a tab or app switch: paused for good however often it's woken, or "running" with its clock frozen. Waking it, the old fix, can't help either case.
+- Once a second, while the page shows and has been tapped, the sound checks itself. *Stuck for 3 s (not running despite being woken, or its clock not moving) counts as broken. The next tap first tries to wake it; if it still won't run 0.3 s later, a fresh one is built and the old one is thrown away.
+- Everything that kept pieces of the old sound moves to the new one: the fight music loop starts again, the menu's hum and alerts start again, the end credits pick their song up at the same spot, and the AFK app, phone call and skull sounds make new pieces.
+- Tested in the browser by forcing the sound stuck mid-credits: caught in about 3 s, one tap rebuilt it, the credits song played on the new one, and the fight music started on it.
+- Not tested on an iPhone.

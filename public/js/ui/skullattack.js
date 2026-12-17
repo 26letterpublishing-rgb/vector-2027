@@ -60,7 +60,7 @@ let ac = null, out = null;
 function audio() {
   sound.unlock?.();
   ac = sound.ctx;
-  if (ac && !out) { out = ac.createGain(); out.gain.value = 0.9; out.connect(sound.fx); }
+  if (ac && (!out || out.context !== ac)) { out = ac.createGain(); out.gain.value = 0.9; out.connect(sound.fx); }
   return ac;
 }
 function noiseBuf(sec) { const b = ac.createBuffer(1, Math.floor(ac.sampleRate * sec), ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }

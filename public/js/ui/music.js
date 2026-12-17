@@ -123,7 +123,8 @@ function chain(dest, level) {
   return g;
 }
 function init() {
-  if (ctx) return true;
+  if (ctx && ctx === sound.ctx) return true;
+  if (ctx) { ctx = null; } // the sound was rebuilt (ui/sound.js rebuild): set the music up again on the new one
   if (!sound.ctx || !sound.music) return false; // sound starts on the first tap
   ctx = sound.ctx;
   endBus = chain(sound.music, 0.8);  // loop and endings: the Music slider
@@ -762,3 +763,10 @@ export const music = {
   },
   closeCard: () => closeCard(true),
 };
+
+// The sound was rebuilt after getting stuck (ui/sound.js): a loop that was playing starts again on the new one.
+if (typeof window !== "undefined") window.addEventListener("vector-sound-rebuilt", () => {
+  const was = playing;
+  if (was) music.stop();
+  if (was) music.start();
+});

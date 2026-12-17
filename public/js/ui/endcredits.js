@@ -182,26 +182,33 @@ export function showEndCredits(data = {}, { volume = 1, startAt = 0, timing = {}
   el.dataset.dropSec = dropSec.toFixed(1);
 
   // Sound: the Vector Theme through the Music bus, with an analyser for the bass (the red pulses with it).
-  let src = null, gain = null, an = null, bins = null;
+  // startSong() runs again, at the same place in the song, if the sound gets rebuilt after getting stuck (ui/sound.js).
+  let src = null, gain = null, an = null, bins = null, a = null, songBuf = null;
   sound.unlock?.();
-  const a = sound.ctx;
-  if (a && sound.music) {
+  const startSong = () => {
+    a = sound.ctx;
+    if (!a || !sound.music) return;
     gain = a.createGain(); gain.gain.value = 0; gain.connect(sound.music);
     an = a.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.3; gain.connect(an);
     bins = new Uint8Array(an.frequencyBinCount);
-    fetch(SONG_URL).then((r) => r.arrayBuffer()).then((b) => a.decodeAudioData(b)).then((buf) => {
-      if (!el.isConnected || ended) return;
+    const ctxNow = a;
+    (songBuf ? Promise.resolve(songBuf) : fetch(SONG_URL).then((r) => r.arrayBuffer()).then((b) => a.decodeAudioData(b))).then((buf) => {
+      songBuf = buf;
+      if (!el.isConnected || ended || ctxNow !== sound.ctx) return;
       src = a.createBufferSource(); src.buffer = buf; src.connect(gain);
       const now = a.currentTime, off = Math.min(buf.duration - 0.1, (performance.now() - t0) / 1000);
       gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(volume, now + 1.5);
       src.start(now, Math.max(0, off));
     }).catch(() => {});
-  }
+  };
+  const rebuilt = () => { if (!el.isConnected || ended) return; try { src?.stop(); } catch { /* gone */ } src = null; startSong(); };
+  window.addEventListener("vector-sound-rebuilt", rebuilt);
   // The clock: performance time, started startAt seconds in (the song starts at the same moment, so this is song time).
   // (the preview can name a moment: "thanks" a little before Thanks for playing, "logo", "drop")
   const at = { thanks: logoSec - T.logoAfter - 8, logo: logoSec - 1, drop: dropSec - 4 }[startAt] ?? Number(startAt) ?? 0;
   const t0 = performance.now() - at * 1000;
   const now = () => (performance.now() - t0) / 1000;
+  startSong();
 
   const pics = [...roll.querySelectorAll(".ec-pic")];
   const box = el.querySelector(".ec-logobox"), red = el.querySelector(".ec-red"), flash = el.querySelector(".ec-flash");
@@ -329,6 +336,7 @@ export function showEndCredits(data = {}, { volume = 1, startAt = 0, timing = {}
   function finish() {
     if (ended) return;
     ended = true;
+    window.removeEventListener("vector-sound-rebuilt", rebuilt);
     cancelAnimationFrame(raf);
     if (gain && a) { gain.gain.cancelScheduledValues(a.currentTime); gain.gain.setTargetAtTime(0, a.currentTime, 0.6); }
     el.classList.add("out");

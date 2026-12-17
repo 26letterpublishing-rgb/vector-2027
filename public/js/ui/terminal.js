@@ -671,3 +671,11 @@ export function startLiveScores(rootEl) {
     }, 6000);
   }
 }
+
+// The sound was rebuilt after getting stuck (ui/sound.js): the hum and the alerts start again on the new one.
+if (typeof window !== "undefined") window.addEventListener("vector-sound-rebuilt", () => {
+  if (!humOn) return;
+  clearTimeout(alertTimer);
+  humOn = false;
+  startAmbience();
+});
