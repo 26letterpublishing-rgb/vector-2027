@@ -1000,15 +1000,18 @@ const canPlay = (h) => { try { return !h.ok || Boolean(h.ok()); } catch { return
 // Jason, 2026-12-15: "its important that all hallucinations have an equal chance to be selected, and after they've
 // been picked, they will always activate at some point." Each one that comes due is picked at once from all of them
 // (pickFresh: never one already picked this round, until all have been) and waits in the queue (clock.queue, no limit) until it can play:
-// - out of a fight, page showing, nothing in the way: one at a time, 40 s apart, oldest first (Jason, 2026-12-16: a
-//   pile-up from time away played 1.5 s apart; "Space them out about 40 seconds apart");
+// - out of a fight, page showing, nothing in the way: one at a time, oldest first. A pile-up (from time away) plays
+//   the first at once, the 2nd 5 s later, then 10, then 20, then 40 s apart for the rest (Jason, 2026-12-16: "the 2nd
+//   shows up after 5 seconds, then 10, then 20, then 40 for the rest"; they were 1.5 s apart);
 // - in a fight: one picked during this fight plays at once; ones saved from before play at a random moment
 //   (about one a minute each), and any still waiting when it ends carry over to the next fight;
 // - the away ones (#48/#49): once the player is away (no touch for 3 minutes, out of a fight);
 // - the scarecrow (#54): picked in practice it plays at once; saved, it plays on the next hit on the Training Dummy;
 // - one that needs something real to show (ok()) waits until it's there, however long.
 let clock = null, clockKey = "", lastPlayAt = 0;
-const GAP_MS = 40000;         // 40 s between two (Jason, 2026-12-16; was 1.5 s)
+const RUN_GAPS_MS = [5000, 10000, 20000]; // after the 1st, 2nd and 3rd of a run...
+const GAP_MS = 40000;                     // ...then 40 s for the rest
+let runPlayed = 0; // how many have played since nothing was left to play (a new run starts at once)
 const FIGHT_EACH_MS = 60000;  // a saved one in a fight: about once a minute each
 const byId = (id) => H.find((h) => h.id === id);
 function loadClock(key) { try { return { ...newGhostClock(), ...JSON.parse(localStorage.getItem(key) || "null") }; } catch { return newGhostClock(); } }
@@ -1039,11 +1042,14 @@ function fits(h, away) {
   return canPlay(h);
 }
 function drain(fresh) {
-  if (!clock.queue.length || Date.now() - lastPlayAt < GAP_MS) return;
-  if (!present() || Date.now() - backAt <= 400 || busy()) return; // back from being away: a moment first
+  if (!clock.queue.length) { runPlayed = 0; return; }
+  // (the gaps count from when the last one finished: while one is still on screen the count starts over)
+  if (busy()) { lastPlayAt = Date.now(); return; }
+  if (!present() || Date.now() - backAt <= 400) return; // back from being away: a moment first
   const away = Date.now() - lastInput >= AFK_MS && !inFight();
   const ready = clock.queue.filter((id) => fits(byId(id), away));
-  if (!ready.length) return;
+  if (!ready.length) { runPlayed = 0; return; }
+  if (runPlayed && Date.now() - lastPlayAt < (RUN_GAPS_MS[runPlayed - 1] ?? GAP_MS)) return;
   let id = ready[0];
   if (inFight() && !away) {
     const now = ready.find((x) => fresh.includes(x)); // picked during this fight: at once
@@ -1052,6 +1058,7 @@ function drain(fresh) {
     else id = ready[Math.floor(Math.random() * ready.length)];
   }
   lastPlayAt = Date.now();
+  runPlayed += 1;
   take(id);
   if (!play(byId(id))) clock.queue.push(id); // it couldn't show after all: back in line
   saveClock();

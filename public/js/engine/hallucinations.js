@@ -8,7 +8,7 @@
 //   (Jason, 2026-12-15: touching the screen isn't needed any more; it used to be "touched in the last 2 minutes".)
 // - While one waits for the page to show again, the clock keeps going and more can
 //   pile up behind it (Jason, 2026-12-06: "allow other hallucinations to stack"); they all play when the
-//   player is back, 40 s apart (ui/hallucinations.js GAP_MS), with no limit on how many wait.
+//   player is back: the 2nd 5 s after the 1st, then 10, 20, and 40 s apart for the rest (ui/hallucinations.js), with no limit on how many wait.
 import { cyberCount } from "./cybernetics.js";
 
 export const GHOST_RULES = {

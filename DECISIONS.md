@@ -7339,4 +7339,4 @@ Jason: "At the very bottom of the GMs settings menu, I'd like a new option to ap
 
 ## 2026-12-16: Waiting hallucinations play 40 seconds apart
 
-Jason asked whether NUL 16 and 30 minutes away means being "bombarded with halucinations over and over". Missed ones pile up (about 10 for 30 minutes of play at NUL 16) and played 1.5 s apart. Jason: "Space them out about 40 seconds apart." Every one still plays; the gap between two is now 40 s.
+Jason asked whether NUL 16 and 30 minutes away means being "bombarded with halucinations over and over". Missed ones pile up (about 10 for 30 minutes of play at NUL 16) and played 1.5 s apart. Jason: "Space them out about 40 seconds apart." Then: "The timing after a long wait is the 2nd shows up after 5 seconds, then 10, then 20, then 40 for the rest." Every one still plays; the first at once, and each gap counts from when the one before finished*. A run starts over once nothing is left that can play.
