@@ -87,7 +87,7 @@ import { syncAnimTab } from "./fight/animtab.js";
 import { openUseItemPrompt, fightUseCard, fightUseToRoster } from "./fight/useitem.js";
 import { DEMO_HEXES, DEMO_HEX_R } from "./fight/vitals.js";
 import { maybeStartTutorial } from "./fight/tutorial.js";
-import { startHallucinations, patheticNow } from "./ui/hallucinations.js"; // Ghost Eyes (2026-12-06)
+import { startHallucinations, patheticNow, queueAllHallucinations } from "./ui/hallucinations.js"; // Ghost Eyes (2026-12-06)
 import { showReverenceGlitch } from "./ui/reverenceglitch.js"; // #68 (2026-12-16)
 import { skullFlyBy, delayFor, pitchFor } from "./ui/skullflyby.js"; // #69 (2026-12-16)
 import { syncRevGlitch, returnRevGlitch } from "./engine/revglitch.js";
@@ -2873,6 +2873,8 @@ async function startGuest(name) {
     onAlarm: (msg) => killAgentAlarm(msg),
     // Campaign Ends (2026-12-16): the GM rolled the end credits
     onCredits: (msg) => showEndCredits(msg.data || {}),
+    // Newbie Room: the GM queued every hallucination
+    onGhostQueueAll: () => queueAllHallucinations(),
     // Ghost Eyes (2026-12-16): #68 the Reverence glitch (out of a fight); #69 the skull flying past, after the Ghostwalker's.
     onRevGlitch: (msg) => showReverenceGlitch(msg),
     onSkullFlyBy: (msg) => { const order = Math.max(1, Math.min(20, Math.floor(Number(msg.order) || 1))); setTimeout(() => skullFlyBy({ fromLeft: true, pitch: pitchFor(order) }).catch(() => {}), delayFor(order)); },

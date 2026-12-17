@@ -1011,6 +1011,7 @@ const canPlay = (h) => { try { return !h.ok || Boolean(h.ok()); } catch { return
 let clock = null, clockKey = "", lastPlayAt = 0;
 const RUN_GAPS_MS = [5000, 10000, 20000]; // after the 1st, 2nd and 3rd of a run...
 const GAP_MS = 40000;                     // ...then 40 s for the rest
+const NEWBIE_GAP_MS = 5000;               // the Newbie Room: always 5 s
 let runPlayed = 0; // how many have played since nothing was left to play (a new run starts at once)
 const FIGHT_EACH_MS = 60000;  // a saved one in a fight: about once a minute each
 const byId = (id) => H.find((h) => h.id === id);
@@ -1031,6 +1032,17 @@ function tickClock() {
   if (clock.queue.includes("scarecrow") && inPractice()) { try { practiceFrame().contentWindow.vectorOnDummyHit = scarecrowOnHit; } catch { /* not loaded yet */ } }
   if ((fresh.length || Date.now() - savedAt > 5000) && JSON.stringify(clock) !== before) saveClock();
 }
+// "Queue all Hallucinations" (the GM, Newbie Room only): every hallucination not already waiting joins the queue, in
+// a random order; they play as usual (each where it can), 5 s apart.
+export function queueAllHallucinations() {
+  if (!lobbyClient?.newbie) return 0;
+  tickClock();
+  if (!clock) return 0;
+  const add = H.map((h) => h.id).filter((id) => !clock.queue.includes(id)).sort(() => Math.random() - 0.5);
+  clock.queue.push(...add);
+  saveClock();
+  return add.length;
+}
 function take(id) { const i = clock.queue.indexOf(id); if (i >= 0) clock.queue.splice(i, 1); }
 // Can this one play here and now (apart from the moment and pacing)?
 function fits(h, away) {
@@ -1049,7 +1061,10 @@ function drain(fresh) {
   const away = Date.now() - lastInput >= AFK_MS && !inFight();
   const ready = clock.queue.filter((id) => fits(byId(id), away));
   if (!ready.length) { runPlayed = 0; return; }
-  if (runPlayed && Date.now() - lastPlayAt < (RUN_GAPS_MS[runPlayed - 1] ?? GAP_MS)) return;
+  // The Newbie Room: always 5 s (Jason, 2026-12-16: "In the Newbie room only, the timer only waits 5 seconds ever
+  // between hallucinations").
+  const gap = lobbyClient?.newbie ? NEWBIE_GAP_MS : (RUN_GAPS_MS[runPlayed - 1] ?? GAP_MS);
+  if (runPlayed && Date.now() - lastPlayAt < gap) return;
   let id = ready[0];
   if (inFight() && !away) {
     const now = ready.find((x) => fresh.includes(x)); // picked during this fight: at once

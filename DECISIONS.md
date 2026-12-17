@@ -7340,3 +7340,11 @@ Jason: "At the very bottom of the GMs settings menu, I'd like a new option to ap
 ## 2026-12-16: Waiting hallucinations play 40 seconds apart
 
 Jason asked whether NUL 16 and 30 minutes away means being "bombarded with halucinations over and over". Missed ones pile up (about 10 for 30 minutes of play at NUL 16) and played 1.5 s apart. Jason: "Space them out about 40 seconds apart." Then: "The timing after a long wait is the 2nd shows up after 5 seconds, then 10, then 20, then 40 for the rest." Every one still plays; the first at once, and each gap counts from when the one before finished*. A run starts over once nothing is left that can play.
+
+## 2026-12-16: Newbie Room: Queue all Hallucinations
+
+Jason: "In the Newbie room, give the GM a new option. "Queue all Hallucinations" for the ghostwalker PC. In the Newbie room only, the timer only waits 5 seconds ever between hallucinations. I want to test this."
+
+- A Newbie Room remembers it is one (on the GM's computer) and tells the players. In the GM's Party tab, a PC with Ghost Eyes gets "👁 Queue all Hallucinations"*: every hallucination not already waiting joins that player's queue in a random order*. Each still plays only where it can (a fight-only one waits for a fight; the scarecrow for practice).
+- In a Newbie Room the gap between two hallucinations is always 5 s, counted from when the last one finished. The normal NUL countdown is unchanged*.
+- Newbie Rooms made before this don't have the button; start a new Newbie Room.

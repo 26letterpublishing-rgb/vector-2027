@@ -303,6 +303,11 @@ export class LobbyHost {
   // The GM's switch in the Script tab: hallucination #40 (the next chapter's title on a Cart Mart banner). Default on.
   get ghostChapterOn() { try { return localStorage.getItem(`vector.ghostChapter.${this.code}`) !== "0"; } catch { return true; } }
   set ghostChapterOn(on) { try { localStorage.setItem(`vector.ghostChapter.${this.code}`, on ? "1" : "0"); } catch { /* storage blocked */ } this.broadcast(); }
+  // The Newbie Room (Jason, 2026-12-16): marked on the GM's computer, told to the players (hallucination testing).
+  get newbie() { try { return localStorage.getItem(`vector.newbieRoom.${this.code}`) === "1"; } catch { return false; } }
+  set newbie(on) { try { localStorage.setItem(`vector.newbieRoom.${this.code}`, on ? "1" : "0"); } catch { /* storage blocked */ } }
+  // "Queue all Hallucinations" (Newbie Room only): every hallucination waits on that player's phone.
+  queueAllHallucinations(playerId) { if (this.newbie) this.send({ type: "ghost-queue-all" }, playerId); }
   bmView(c) {
     const room = this.bmRoom;
     const known = {};
@@ -1690,7 +1695,7 @@ export class LobbyHost {
     this.checkBlackMarket();
     // Players' devices never receive Network ratings that haven't bled through yet.
     const characters = Object.fromEntries(Object.entries(this.characters).map(([pid, c]) => [pid, this.playerView(c)]));
-    this.send({ type: "lobby", players: this.players, characters, clock: clockView(this.clock), setup: this.setup, lore: this.lore }, to);
+    this.send({ type: "lobby", players: this.players, characters, clock: clockView(this.clock), setup: this.setup, lore: this.lore, newbie: this.newbie || undefined }, to);
   }
 }
 
@@ -1752,10 +1757,10 @@ const WAITS = (what) => `${what} goes through as soon as the GM's computer is ba
 
 export class LobbyGuest {
   // playerId: this tab's identity (see identity.js claimPlayerId).
-  constructor({ code, name, playerId, gmLive, onHeld, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm, onQueued, onCredits, onRevGlitch, onSkullFlyBy }) {
+  constructor({ code, name, playerId, gmLive, onHeld, onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm, onQueued, onCredits, onRevGlitch, onSkullFlyBy, onGhostQueueAll }) {
     this.code = code.toUpperCase();
     this.name = name;
-    this.handlers = { onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm, onQueued, onCredits, onRevGlitch, onSkullFlyBy };
+    this.handlers = { onLobby, onCreated, onError, onStatus, onKicked, onEncounter, onCheck, onGift, onMessage, onPurchased, onMilestoneDone, onLoadDone, onDelivered, onOrderPlaced, onShopError, onClock, onPrimeDone, onShopUpdate, onClearAuto, onItemUsed, onAlarm, onQueued, onCredits, onRevGlitch, onSkullFlyBy, onGhostQueueAll };
     this.clock = null;        // play clock view from the GM, and when it arrived
     this.clockAt = 0;
     this.playerId = playerId;
@@ -1895,6 +1900,7 @@ export class LobbyGuest {
     if (msg.type === "alarm") return this.handlers.onAlarm?.(msg);
     // Campaign Ends (Jason, 2026-12-16): the GM rolls the end credits on every player's screen too.
     if (msg.type === "credits") return this.handlers.onCredits?.(msg);
+    if (msg.type === "ghost-queue-all") return this.handlers.onGhostQueueAll?.(msg);
     if (msg.type === "delivered") return this.handlers.onDelivered?.(msg);
     if (msg.type === "order-placed") { this.buying = false; return this.handlers.onOrderPlaced?.(msg); }
     if (msg.type === "shop-error") { this.buying = false; return this.handlers.onShopError?.(msg.text); }
@@ -1918,6 +1924,7 @@ export class LobbyGuest {
       this.pump();
       this.setup = msg.setup || null;
       this.lore = msg.lore || null; // Lore Videos: the setting and what has played
+      this.newbie = Boolean(msg.newbie); // the Newbie Room (hallucination testing)
       this.saveCache();
       this.handlers.onLobby?.();
     } else if (msg.type === "created") this.handlers.onCreated?.();

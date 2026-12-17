@@ -234,6 +234,7 @@ async function startNewbieRoom() {
   });
   c.playerId = pid;
   h.characters[pid] = c;
+  h.newbie = true; // (the room remembers it: Queue all Hallucinations, 5 s between hallucinations)
   h.save();
   h.broadcast();
   ui.newbieLink = `./?newbie=${pid}&code=${h.code}`;
@@ -582,6 +583,7 @@ function rosterCardHTML(player, c) {
     : `<div class="roster-hp ${down ? "down" : ""}"><span>HP ${hp}${down ? " · <b>DOWN</b>" : ""}</span>
       ${down ? `<button class="mini-btn" data-revive="${player.id}" type="button">Restore to 1 HP</button><button class="mini-btn warn" data-kill="${player.id}" type="button">Permanently Kill</button>` : ""}
       <span class="heal-row"><input type="number" min="1" max="40" value="5" data-heal-amt="${player.id}" aria-label="HP to heal"><button class="mini-btn" data-heal="${player.id}" type="button">Heal</button><button class="mini-btn" data-heal-full="${player.id}" type="button">Heal full</button></span>
+      ${ui.host?.newbie && (c.cybernetics?.["ghost-eye"] || 0) > 0 ? `<button class="mini-btn" data-queue-ghosts="${player.id}" type="button" title="Newbie Room only: every hallucination waits on their phone, then they play 5 seconds apart">👁 Queue all Hallucinations</button>` : ""}
       ${(c.items || []).some((i) => i.blackMarket === "kill-agent-alarm") ? `<button class="mini-btn warn" data-kill-alarm="${player.id}" type="button" title="They own a Kill Agent Alarm: it beeps and flashes red on their phone">🚨 Kill Agent Alarm</button>` : ""}</div>`;
   return `<article class="roster-card ${c.deceased ? "deceased" : ""}">
     <div class="who">${spriteHTML(c.sprite, 44)}<div><b>${escapeHtml(c.name)}</b><small>${escapeHtml(c.race)} · ${escapeHtml(c.className)}</small><small>${status}</small></div></div>
@@ -1035,6 +1037,8 @@ function bind() {
   }));
   root.querySelectorAll("[data-heal]").forEach((b) => b.addEventListener("click", () => ui.host.heal(b.dataset.heal, Number(root.querySelector(`[data-heal-amt="${b.dataset.heal}"]`)?.value) || 0)));
   root.querySelectorAll("[data-heal-full]").forEach((b) => b.addEventListener("click", () => ui.host.heal(b.dataset.healFull, Infinity)));
+  // Newbie Room: Queue all Hallucinations (Jason, 2026-12-16: "I want to test this.")
+  root.querySelectorAll("[data-queue-ghosts]").forEach((b) => b.addEventListener("click", () => { ui.host.queueAllHallucinations(b.dataset.queueGhosts); b.textContent = "👁 Queued"; b.disabled = true; }));
   root.querySelectorAll("[data-revive]").forEach((b) => b.addEventListener("click", () => ui.host.reviveOne(b.dataset.revive)));
   root.querySelectorAll("[data-kill-alarm]").forEach((b) => b.addEventListener("click", () => ui.host.killAgentAlarm(b.dataset.killAlarm)));
   root.querySelectorAll("[data-kill]").forEach((b) => b.addEventListener("click", () => {
