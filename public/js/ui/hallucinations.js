@@ -246,6 +246,9 @@ function bsod() {
   sound.hush?.(true); // Jason (2026-12-06): every sound and the music go quiet while it shows
   const ov = overlay("bsod", `<h1>FATAL ERROR</h1><p>A fatal exception 0E has occurred at 0028:C0011E36.</p><p>The current application will be terminated.</p><p>* Press any key to continue _</p><p style="opacity:.6;margin-top:40px" data-left>5</p>`);
   ov.addEventListener("click", () => { taps += 1; ov.querySelector("[data-left]").textContent = String(5 - taps); if (taps >= 5) { ov.remove(); sound.hush?.(false); } });
+  // However it goes away (the fight ends, the screen redraws), the sound comes back (Jason, 2026-12-17: "the audio
+  // keeps going away. all of it").
+  const t = setInterval(() => { if (!ov.isConnected) { clearInterval(t); sound.hush?.(false); } }, 500);
 }
 // The damage show's number reads `text` (the real damage is still applied and logged).
 function overrideDamage(text, after = () => {}) {

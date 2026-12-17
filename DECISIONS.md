@@ -7354,3 +7354,12 @@ Jason: "In the Newbie room, give the GM a new option. "Queue all Hallucinations"
 Jason: "in testing, a lot of the hallucinations overlap. I had the countdown timer show and immediately after the emergency alert. The screen said I SEE YOU and then the fake credit card popup was over top of it."
 
 - The next hallucination now waits while any is still on screen: the black/white overlays ("i see you", reformatting, GAME OVER...), the countdown, the credit card popup, the game ad, the bug, the crawling canvases, the upside-down or grey page, and any that runs on its own time until it's over (at most 3 minutes)*. The gap (5 s in the Newbie Room; 5, 10, 20, 40 s elsewhere) counts from when it's gone.
+
+## 2026-12-17: The scarecrow stays on screen; the sound keeps coming back
+
+Jason: "The scarecrow seemed to attack off screen. Audio keeps coming and going. Switching tabs sometimes helps but the audio keeps going away. all of it"
+
+- The scarecrow (#54) first scrolls the Training Dummy into view, and anything still outside the window is pulled inside it.
+- The sound wakes itself every second while the page shows (before, only coming back to the tab did that).
+- The FATAL ERROR screen (it silences everything until it's tapped 5 times) brings the sound back however it goes away.
+- *Not found for certain: what paused the sound in Jason's test. With the GM tab and the player tab in the same window, the hidden one is silent on purpose (Jason, 2026-12-04).

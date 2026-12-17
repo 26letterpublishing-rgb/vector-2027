@@ -56,14 +56,20 @@ export async function scarecrowAttack(dummyTok, playerTok, { noFlash = false, st
   if (running || !dummyTok || !playerTok) return;
   running = true;
   addStyles();
+  // Jason (2026-12-17): "The scarecrow seemed to attack off screen." Bring the two into view first; whatever is still
+  // outside the window is pulled inside it.
+  try { dummyTok.scrollIntoView?.({ block: "center", inline: "center" }); } catch { /* old browser */ }
+  await sleep(250);
   const layer = document.createElement("div");
   layer.className = "sc-layer";
   layer.innerHTML = `<div class="sc-dim"></div><div class="sc-giant"></div><div class="sc-flash"></div><div class="sc-dead"><b>YOU ARE DEAD</b></div>`;
   document.body.append(layer);
   const dim = layer.querySelector(".sc-dim"), giant = layer.querySelector(".sc-giant"), flashEl = layer.querySelector(".sc-flash"), dead = layer.querySelector(".sc-dead");
-  const d = box(dummyTok), p = centre(box(playerTok));
+  const d = box(dummyTok);
   const size = Math.max(40, Math.min(d.width, d.height) * 1.15);
-  const home = centre(d);
+  const W = window.innerWidth, Hh = window.innerHeight;
+  const inView = (c, m) => ({ x: Math.max(m, Math.min(W - m, c.x)), y: Math.max(m, Math.min(Hh - m, c.y)) });
+  const home = inView(centre(d), size), p = inView(centre(box(playerTok)), size);
   Object.assign(giant.style, { width: `${size}px`, height: `${size}px`, left: `${home.x - size / 2}px`, top: `${home.y - size / 2}px`,
     backgroundImage: `url('${SHEET}')`, backgroundSize: `${size * 4}px ${size}px` });
   const frame = (n) => { giant.style.backgroundPosition = `${-n * size}px 0`; };

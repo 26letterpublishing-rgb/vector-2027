@@ -59,6 +59,9 @@ class SoundBoard {
     });
     window.addEventListener("pagehide", () => this.sleep());
     window.addEventListener("pageshow", () => { if (document.visibilityState === "visible") this.wake(); });
+    // Jason (2026-12-17): "Audio keeps coming and going. Switching tabs sometimes helps." While the page shows, a
+    // paused sound is woken again every second, not only when the tab comes back.
+    setInterval(() => this.wake(), 1000);
   }
 
   // Resume a context the browser paused or iOS interrupted (only while the page is showing).
