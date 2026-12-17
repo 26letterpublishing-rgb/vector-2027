@@ -7286,3 +7286,11 @@ Jason: "This isn't a hallucination, but I want to add it to the app anyways. Whe
 
 - net/lobby.js 'noteBirthdays' (every second on the GM's computer): on the in-game date of a character's birthday*, while that character's player is online, each other online player with a living character gets one inbox message from the Network*: "Today is NAME's birthday."* Once per birthday; someone who comes online later that in-game day gets it then. Sent notes are kept per room ('vector.bdays.CODE').
 - Test: tests/birthdays.test.js.
+
+## 2026-12-16: Hallucination #72, the dead battery
+
+Jason: "Another hallucination: Grey screen with a flashing low battery icon for 3 seconds. Screen goes black. Then it goes bright red and digitally glitches back to normal. Activated after combat or practice ends." Then: "wait like 7 seconds longer before the red flash. Keep the screen red for 3 more seconds before the glitch transition. instead of grey, have the screen black with a white battery icon." Approved: "Add it".
+
+- ui/lowbattery.js: a blinking white battery on black (3 s), black (8.2 s), bright red (3.35 s; red at Jason's word), then the red breaks into sideways-jumping bands that drop away (about 1.2 s)*. Taps do nothing while it plays*. With No flashing: a slow pulse, the red fades in, gentler bands*.
+- Picked at any time, it waits for a fight or a practice to end (a fight picked during counts*), then for the end-of-fight cards to close*, and plays while the page is showing.
+- Preview: public/low-battery-preview.html.
