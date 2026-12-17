@@ -964,7 +964,7 @@ function bind() {
     else if (where === "newbie") startNewbieRoom();
     else if (where === "title") go("title");
     // The GM screen's Menu button asks first (Jason, 2026-12-16: "so the GM doesn't accidently click it").
-    else if (where === "gm-menu") confirmBox({ kicker: "GM · room " + (ui.host?.code || ""), title: "Go to the main menu?", text: "The room stays open. Use Return to Room on the menu to come back.", yes: "Go to menu", no: "Stay", color: "#f5a742", safe: true, onYes: () => go("title") });
+    else if (where === "gm-menu") confirmBox({ kicker: "GM · room " + (ui.host?.code || ""), title: "Go to the main menu?", text: "The room stays open. Use Return to Room on the menu to come back.", yes: "Exit Campaign", no: "Stay", color: "#f5a742", safe: true, onYes: () => go("title") });
     else if (where === "resume-gm") hostGame();
     else if (where === "reopen-gm") { LobbyHost.forget(); hostGame({ reopenCode: b.dataset.code }); }
     else if (where === "take-over") ui.host.connect();
