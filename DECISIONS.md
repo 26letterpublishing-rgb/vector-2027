@@ -7411,3 +7411,14 @@ Jason: "If it helps, add a loading screen for the credits"
 - *After 20 s, or if the song can't load, or the game's sound is switched off, the credits roll without waiting (the song joins if it arrives later).
 - Each screen waits for its own download, so the players' phones may start a few seconds apart.
 - Preview: end-credits-preview.html has a "Slow connection" switch that makes the song take about 8 s, to see the loading screen.
+
+## 2026-12-17: The end credits start at the same moment on every screen
+
+Jason: "Can you have the loading screen make a slight attempt to synchronize everyones phones to play at the same time? Don't make the game freeze but use the loading period to try to have everything play simotaniously"
+
+- Every screen asks the server for its clock a few times (it uses the quickest answer), so they all share one clock.
+- When the GM presses Roll credits, the credits are sent with a start moment on that clock, *4 s ahead. Every screen loads the song meanwhile.
+- A screen that's ready early waits on the loading screen, now reading "SYNCING WITH THE ROOM", and starts at that moment.
+- A screen that's late doesn't hold anyone up: it starts as soon as its song is ready, jumping to the spot the others have reached (song and credits alike), so it plays in step from then on.
+- Nothing else waits: the loading screen still gives up after 20 s, and the game itself never pauses.
+- Tested on one computer: an on-time screen started 0.02 s after the start moment; a slow one started 4.46 s late, 4.46 s into the song (in step). Not tried across real phones.
