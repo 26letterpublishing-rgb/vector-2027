@@ -400,7 +400,7 @@ async function handle(request, response) {
       return;
     }
     const body = await readFile(file);
-    response.writeHead(200, { "Content-Type": type, "Cache-Control": "no-cache", "Last-Modified": modified.toUTCString() });
+    response.writeHead(200, { "Content-Type": type, "Content-Length": body.length, "Cache-Control": "no-cache", "Last-Modified": modified.toUTCString() });
     response.end(body);
   } catch (error) {
     if (!response.headersSent) response.writeHead(500, { "Content-Type": "text/plain" }).end("Server error");

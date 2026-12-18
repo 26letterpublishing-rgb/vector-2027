@@ -44,9 +44,10 @@ Mama Ruiz
 Officer Dale Whitcombe
 The Courier</textarea>
   <div class="row"><label><input type="checkbox" id="nf"> No flashing (the game setting)</label></div>
+  <div class="row"><label><input type="checkbox" id="slow"> Slow connection (the song takes about 8 s to download, to see the loading screen)</label></div>
 </div>
 <script type="module">
-import { showEndCredits } from "./js/ui/endcredits.js";
+import { showEndCredits, forgetEndCreditsSong } from "./js/ui/endcredits.js";
 const $ = (id) => document.getElementById(id);
 $("nf").checked = localStorage.getItem("vector.noFlash") === "1";
 $("nf").addEventListener("change", () => localStorage.setItem("vector.noFlash", $("nf").checked ? "1" : "0"));
@@ -57,8 +58,23 @@ function sample() {
   const npcs = npcPart.split("\n").map((s) => s.trim()).filter(Boolean);
   return { room: "DGLV", cast, npcs, record: { playTime: "41h 12m", milestones: 14, from: "Jan 1, 2081", to: "Mar 18, 2081" } };
 }
-$("go").addEventListener("click", () => showEndCredits(sample()));
-document.querySelectorAll("[data-at]").forEach((b) => b.addEventListener("click", () => showEndCredits(sample(), { startAt: b.dataset.at })));
+// Slow connection: the song's download is dripped out over about 8 s (only on this page).
+const realFetch = window.fetch.bind(window);
+window.fetch = async (url, ...rest) => {
+  const r = await realFetch(url, ...rest);
+  if (!$("slow").checked || !String(url).includes("vector-theme")) return r;
+  const bytes = new Uint8Array(await r.arrayBuffer()), steps = 40, size = Math.ceil(bytes.length / steps);
+  let i = 0;
+  const body = new ReadableStream({ async pull(c) {
+    if (i >= steps) { c.close(); return; }
+    await new Promise((res) => setTimeout(res, 200));
+    c.enqueue(bytes.slice(i * size, (i + 1) * size)); i++;
+  } });
+  return new Response(body, { headers: { "content-length": String(bytes.length), "content-type": "audio/mp4" } });
+};
+const roll = (opts) => { if ($("slow").checked) forgetEndCreditsSong(); showEndCredits(sample(), opts); };
+$("go").addEventListener("click", () => roll());
+document.querySelectorAll("[data-at]").forEach((b) => b.addEventListener("click", () => roll({ startAt: b.dataset.at })));
 </script>
 </body>
 </html>

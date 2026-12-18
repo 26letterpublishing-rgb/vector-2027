@@ -7401,3 +7401,13 @@ Jason: "Now the credits music pops in way later than normal. I didn't change tab
 - The server now lets the browser keep a copy of every file and asks only "has it changed?" each time (no download when it hasn't). Code changes still show up at once, as before.
 - *The song starts downloading as soon as the GM opens the Campaign Ends warning, so it's usually ready by the time they press Roll credits.
 - Tested locally: the song starts about 0.3 s after the click, and a second roll doesn't download it again.
+
+## 2026-12-17: A loading screen for the end credits
+
+Jason: "If it helps, add a loading screen for the credits"
+
+- The credits wait for the song, then the song and the credits start together from the beginning (before, the credits rolled at once and the song joined late, partway in).
+- *While waiting: a black screen with the drifting glitch characters, "LOADING THE SOUNDTRACK..." and a green bar with a percentage. The words only show if the wait is longer than 0.3 s, so a fast connection never sees them. Skip works while loading.
+- *After 20 s, or if the song can't load, or the game's sound is switched off, the credits roll without waiting (the song joins if it arrives later).
+- Each screen waits for its own download, so the players' phones may start a few seconds apart.
+- Preview: end-credits-preview.html has a "Slow connection" switch that makes the song take about 8 s, to see the loading screen.
