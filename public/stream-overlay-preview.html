@@ -4,23 +4,24 @@
 <meta charset="utf-8">
 <title>Vector stream overlay (preview)</title>
 <!-- PREVIEW ONLY (Jason signs off before it goes into Vector). Sample fighters and sample rolls; nothing is live yet.
-     1920x1080, made for an OBS / Streamlabs "Browser Source". Add ?obs=1 and the four webcam boxes turn see-through,
-     so the players' cameras (placed under this layer in OBS) show through them. -->
+     1920x1080, made for an OBS / Streamlabs "Browser Source". Add ?obs=1 and the five webcam boxes turn see-through,
+     so the cameras (placed under this layer in OBS) show through them.
+     Rolls use the app's own 3D dice (dice-roller.js) and roll reveal (rollreveal.js), one dice table per camera. -->
+<link rel="stylesheet" href="css/dice.css">
+<link rel="stylesheet" href="css/resulttext.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Press+Start+2P&family=VT323&display=swap">
 <style>
-  :root { --green: #4ade80; --bright: #b6ffcf; --dim: #1f4a31; --muted: #6f9c80; --magenta: #ff4fd8; --cyan: #4ad8ff; --amber: #f2c94c; --purple: #b48cff; --bg: #050a07; }
+  :root { --green: #4ade80; --bright: #b6ffcf; --dim: #1f4a31; --muted: #6f9c80; --magenta: #ff4fd8; --cyan: #4ad8ff; --amber: #f2c94c; --purple: #b48cff; }
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   body.obs { background: transparent; }
   #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; font-family: "VT323", monospace; color: var(--bright); }
-  /* the background and faint scanlines; with ?obs=1 four holes are cut in it for the cameras */
+  /* the background and faint scanlines; with ?obs=1 a hole is cut in it for each camera (set from the script) */
   #bg { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 2px, transparent 2px 5px), radial-gradient(ellipse at 50% 40%, #0b2215 0%, #050a07 60%, #020403 100%); }
-  body.obs #bg { --hole: linear-gradient(#000, #000);
-    -webkit-mask: var(--hole) 24px 88px / 420px 300px no-repeat, var(--hole) 24px 560px / 420px 300px no-repeat, var(--hole) 1476px 88px / 420px 300px no-repeat, var(--hole) 1476px 560px / 420px 300px no-repeat, var(--hole);
-    -webkit-mask-composite: xor; mask-composite: exclude; }
+  body.obs #bg { -webkit-mask-composite: xor; mask-composite: exclude; }
 
   /* ---- top bar ---- */
-  #top { position: absolute; left: 24px; right: 24px; top: 14px; height: 58px; display: flex; align-items: center; gap: 18px; border-bottom: 2px solid var(--dim); }
-  #top img { width: 44px; height: 44px; image-rendering: pixelated; filter: drop-shadow(0 0 8px var(--green)); }
+  #top { position: absolute; left: 24px; right: 24px; top: 12px; height: 56px; display: flex; align-items: center; gap: 18px; border-bottom: 2px solid var(--dim); }
+  #top img { width: 42px; height: 42px; image-rendering: pixelated; filter: drop-shadow(0 0 8px var(--green)); }
   #top .title { font: 26px "Press Start 2P"; color: var(--green); letter-spacing: 6px; text-shadow: 0 0 12px rgba(74,222,128,.7); }
   #top .live { font: 12px "Press Start 2P"; color: #04140a; background: var(--green); padding: 6px 10px; border-radius: 4px; box-shadow: 0 0 14px rgba(74,222,128,.6); }
   #top .live::before { content: "● "; animation: blink 1.2s steps(2) infinite; }
@@ -29,64 +30,64 @@
   #top .site { font-size: 30px; color: var(--muted); margin-left: 26px; }
   @keyframes blink { 50% { opacity: 0; } }
 
-  /* ---- player cameras ---- */
-  .seat { position: absolute; width: 420px; }
-  .cam { position: relative; width: 420px; height: 300px; border-radius: 10px; overflow: hidden; outline: 3px solid var(--c); outline-offset: 0;
+  /* ---- cameras (the G.M. + four players) ---- */
+  .seat { position: absolute; width: 320px; }
+  .cam { position: relative; width: 320px; height: 240px; border-radius: 10px; overflow: hidden; outline: 3px solid var(--c);
     box-shadow: 0 0 22px color-mix(in srgb, var(--c) 55%, transparent), inset 0 0 0 1px rgba(255,255,255,.06); }
   .cam .fake { position: absolute; inset: 0; background: linear-gradient(160deg, #13231a, #070d0a); display: grid; place-items: center; }
-  .cam .fake::before { content: ""; width: 120px; height: 150px; margin-top: 70px; border-radius: 60px 60px 18px 18px; background: rgba(182,255,207,.08); box-shadow: 0 -96px 0 -28px rgba(182,255,207,.08); }
-  .cam .fake span { position: absolute; bottom: 10px; right: 14px; font-size: 22px; color: var(--muted); }
+  .cam .fake::before { content: ""; width: 96px; height: 120px; margin-top: 56px; border-radius: 48px 48px 14px 14px; background: rgba(182,255,207,.08); box-shadow: 0 -76px 0 -22px rgba(182,255,207,.08); }
+  .cam .fake span { position: absolute; bottom: 8px; right: 12px; font-size: 20px; color: var(--muted); }
   body.obs .cam .fake { display: none; }
-  .cam .corner { position: absolute; width: 22px; height: 22px; border: 3px solid var(--c); z-index: 2; }
-  .cam .corner.a { left: 6px; top: 6px; border-right: 0; border-bottom: 0; } .cam .corner.b { right: 6px; top: 6px; border-left: 0; border-bottom: 0; }
-  .cam .corner.c { left: 6px; bottom: 6px; border-right: 0; border-top: 0; } .cam .corner.d { right: 6px; bottom: 6px; border-left: 0; border-top: 0; }
+  .cam .corner { position: absolute; width: 18px; height: 18px; border: 3px solid var(--c); z-index: 8; }
+  .cam .corner.a { left: 5px; top: 5px; border-right: 0; border-bottom: 0; } .cam .corner.b { right: 5px; top: 5px; border-left: 0; border-bottom: 0; }
+  .cam .corner.c { left: 5px; bottom: 5px; border-right: 0; border-top: 0; } .cam .corner.d { right: 5px; bottom: 5px; border-left: 0; border-top: 0; }
   .cam.acting { animation: acting 1.1s ease-in-out infinite; }
   @keyframes acting { 50% { box-shadow: 0 0 44px var(--c), inset 0 0 0 1px rgba(255,255,255,.06); } }
+  .seat.gm .cam::after { content: "G.M."; position: absolute; z-index: 8; left: 12px; top: 10px; font: 11px "Press Start 2P"; color: #1a0716; background: var(--c); padding: 4px 6px; border-radius: 4px; }
 
-  .plate { position: relative; margin-top: 10px; height: 92px; background: rgba(2,10,5,.92); border: 2px solid var(--c); border-radius: 8px; padding: 10px 14px 0 84px; box-sizing: border-box; }
-  .plate .tok { position: absolute; left: 10px; top: 10px; width: 64px; height: 64px; border-radius: 50%; border: 3px solid var(--c); background-color: #0b1710; background-size: 400% 100%; background-position: 0 0; image-rendering: pixelated; box-shadow: 0 0 12px var(--c); }
-  .plate .name { font: 17px "Press Start 2P"; color: var(--c); text-shadow: 0 0 10px color-mix(in srgb, var(--c) 70%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .plate .who { font-size: 24px; color: var(--muted); margin-top: 4px; white-space: nowrap; }
+  .plate { position: relative; margin-top: 8px; height: 60px; background: rgba(2,10,5,.92); border: 2px solid var(--c); border-radius: 8px; padding: 7px 10px 0 64px; box-sizing: border-box; }
+  .plate .tok { position: absolute; left: 8px; top: 6px; width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--c); background-color: #0b1710; background-size: 400% 100%; image-rendering: pixelated; box-shadow: 0 0 10px var(--c); }
+  .seat.gm .plate .tok { background-size: cover; }
+  .plate .name { font: 13px "Press Start 2P"; color: var(--c); text-shadow: 0 0 10px color-mix(in srgb, var(--c) 70%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .plate .who { font-size: 21px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .plate .who b { color: var(--bright); font-weight: normal; }
-  .plate .hp { position: absolute; left: 84px; right: 14px; bottom: 10px; height: 8px; background: rgba(255,255,255,.08); border-radius: 4px; overflow: hidden; }
+  .plate .hp { position: absolute; left: 64px; right: 10px; bottom: 6px; height: 6px; background: rgba(255,255,255,.08); border-radius: 3px; overflow: hidden; }
   .plate .hp i { display: block; height: 100%; width: var(--hp); background: var(--c); transition: width .6s; }
 
-  /* ---- the dice roll over a player's face ---- */
-  .roll { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: rgba(2,8,5,.58); backdrop-filter: blur(2px); opacity: 0; transition: opacity .25s; pointer-events: none; }
-  .roll.on { opacity: 1; }
-  .roll .what { position: absolute; top: 12px; left: 0; right: 0; text-align: center; font: 13px "Press Start 2P"; color: var(--c); letter-spacing: 2px; text-shadow: 0 0 8px #000; }
-  .roll .dice { display: flex; gap: 10px; margin-top: -26px; }
-  .roll .die { width: 54px; height: 54px; display: grid; place-items: center; font: 22px "Press Start 2P"; color: #04140a; background: var(--bright); border-radius: 9px; box-shadow: 0 0 14px var(--c); transform: rotate(var(--r, 0deg)); transition: transform .25s, opacity .25s, background .25s; }
-  .roll .die.d8 { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); border-radius: 0; width: 62px; height: 62px; font-size: 18px; }
-  .roll .die.out { opacity: .28; background: #6f7d74; box-shadow: none; }
-  .roll .die.boom { background: var(--amber); box-shadow: 0 0 22px var(--amber); }
-  .roll .total { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; font: 46px "Bangers"; letter-spacing: 2px; color: #fff; text-shadow: 0 0 14px var(--c), 3px 3px 0 #000; transform: scale(1.6); opacity: 0; transition: transform .22s cubic-bezier(.2,1.6,.4,1), opacity .15s; }
-  .roll .total.on { transform: scale(1); opacity: 1; }
-  .roll .total small { font-size: 26px; color: var(--muted); }
-  .roll .verdict { position: absolute; right: 12px; bottom: 18px; font: 14px "Press Start 2P"; padding: 7px 9px; border-radius: 5px; opacity: 0; transform: translateY(8px); transition: .2s; }
-  .roll .verdict.on { opacity: 1; transform: none; }
-  .verdict.hit { background: var(--green); color: #04140a; } .verdict.miss { background: #3b4a41; color: #cfe3d6; }
-  .verdict.crit { background: linear-gradient(90deg, var(--magenta), var(--amber)); color: #1a0716; box-shadow: 0 0 18px var(--magenta); }
+  /* ---- the app's dice, shrunk into a camera box (over the face) ---- */
+  .cam .dice-roll-shell { position: absolute; inset: 0; z-index: 5; background: radial-gradient(circle at center, rgba(4,16,22,.55), rgba(0,3,6,.78)); backdrop-filter: blur(1px); }
+  .cam .dice-roll-copy { top: 8px; width: 100%; }
+  .cam .dice-roll-copy strong { font-size: 17px; color: #fff; text-shadow: 0 2px 0 #000; }
+  .cam .dice-roll-copy span { font-size: 13px; }
+  .cam .rr { top: 34px; width: 150%; transform: scale(.6); transform-origin: top center; translate: -50% 0; }
+  /* the result word (SUCCESS! / FAILURE / criticals): the app's own animations, copied at camera size by the script (cam-rt-*) */
+  .cam .rt { position: absolute; z-index: 7; }
+  .cam .rt .px-word { --px: 4px !important; } .cam .rt .px-word.px-small { --px: 3px !important; }
+  .cam .rt.crit-lose .px-word.px-small { --px: 4px !important; }
+  .cam .rt.win .rt-word { animation-name: cam-rt-win; } .cam .rt.crit-win .rt-word { animation-name: cam-rt-crit-win; }
+  .cam .rt.lose .rt-word { animation-name: cam-rt-lose; } .cam .rt.crit-lose .rt-word { animation-name: cam-rt-crit-lose; }
+  .cam .rt.win .rt-ghost .rt-word { animation-name: cam-rt-ghost; }
 
   /* ---- the battle map (always on screen) ---- */
-  #mapbox { position: absolute; left: 468px; top: 88px; width: 984px; height: 860px; border: 3px solid var(--green); border-radius: 12px; background: rgba(2,12,6,.94);
-    box-shadow: 0 0 30px rgba(74,222,128,.35), inset 0 0 60px rgba(0,0,0,.7); overflow: hidden; }
+  #mapbox { position: absolute; left: 368px; top: 84px; width: 1184px; height: 964px; border: 3px solid var(--green); border-radius: 12px; background: rgba(2,12,6,.94);
+    box-shadow: 0 0 30px rgba(74,222,128,.35), inset 0 0 60px rgba(0,0,0,.7); overflow: hidden; box-sizing: border-box; }
   #mapbox .label { position: absolute; left: 18px; top: 12px; font: 12px "Press Start 2P"; color: var(--muted); letter-spacing: 2px; z-index: 3; }
   #mapbox .label b { color: var(--green); font-weight: normal; }
   #mapbox svg { position: absolute; inset: 0; }
-  .token { position: absolute; width: 74px; height: 74px; margin: -37px 0 0 -37px; border-radius: 50%; border: 4px solid var(--c); background-color: #0b1710; background-size: 400% 100%; image-rendering: pixelated;
+  .token { position: absolute; width: 66px; height: 66px; margin: -33px 0 0 -33px; border-radius: 50%; border: 4px solid var(--c); background-color: #0b1710; background-size: 400% 100%; image-rendering: pixelated;
     box-shadow: 0 0 16px var(--c); transition: left .9s ease-in-out, top .9s ease-in-out; z-index: 2; }
   .token.npc { --c: var(--magenta); }
-  .token .tag { position: absolute; top: 76px; left: 50%; transform: translateX(-50%); font: 10px "Press Start 2P"; color: var(--c); white-space: nowrap; text-shadow: 0 0 6px #000, 0 0 6px #000; }
+  .token .tag { position: absolute; top: 68px; left: 50%; transform: translateX(-50%); font: 10px "Press Start 2P"; color: var(--c); white-space: nowrap; text-shadow: 0 0 6px #000, 0 0 6px #000; }
   .token.flash { animation: flash .5s 2; }
   @keyframes flash { 50% { filter: brightness(2.4); transform: scale(1.12); } }
-  .pop { position: absolute; z-index: 4; font: 44px "Bangers"; color: #fff; text-shadow: 0 0 12px var(--c), 3px 3px 0 #000; transform: translate(-50%, -50%); animation: pop 1.6s ease-out forwards; pointer-events: none; }
+  .pop { position: absolute; z-index: 4; font: 48px "Bangers"; color: #fff; text-shadow: 0 0 12px var(--c), 3px 3px 0 #000; transform: translate(-50%, -50%); animation: pop 1.6s ease-out forwards; pointer-events: none; }
   @keyframes pop { 0% { opacity: 0; transform: translate(-50%, -20%) scale(1.8); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -160%) scale(1); } }
 
-  /* ---- what just happened (under the map) ---- */
-  #feed { position: absolute; left: 468px; top: 962px; width: 984px; height: 100px; border: 2px solid var(--dim); border-radius: 10px; background: rgba(2,10,5,.92); box-sizing: border-box; padding: 6px 16px; overflow: hidden; }
-  #feed div { font-size: 26px; line-height: 29px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #feed div:first-child { color: var(--bright); }
+  /* ---- what just happened (the sixth box, right column) ---- */
+  #feed { position: absolute; left: 1576px; top: 700px; width: 320px; height: 308px; border: 2px solid var(--dim); border-radius: 10px; background: rgba(2,10,5,.92); box-sizing: border-box; padding: 8px 14px; overflow: hidden; }
+  #feed h3 { margin: 0 0 6px; font: 11px "Press Start 2P"; color: var(--muted); letter-spacing: 2px; }
+  #feed div { font-size: 22px; line-height: 24px; color: var(--muted); padding: 5px 0; border-top: 1px solid rgba(31,74,49,.6); }
+  #feed div:first-of-type { color: var(--bright); }
   #feed div span { color: var(--c, var(--green)); }
 
   /* ---- preview helper (not part of the overlay) ---- */
@@ -104,49 +105,77 @@
     <div class="clock"><small>COMBAT</small><span id="clock">t+00:00.0</span></div>
     <div class="site">vector-ttrpg.pages.dev</div>
   </div>
-  <div id="mapbox"><div class="label"><b>■</b> BATTLE MAP · <span id="where">KESSLER AVENUE</span></div><svg id="hex" width="984" height="860" viewBox="0 0 984 860"></svg></div>
-  <div id="feed"></div>
+  <div id="mapbox"><div class="label"><b>■</b> BATTLE MAP · <span id="where">KESSLER AVENUE</span></div><svg id="hex" width="1184" height="964" viewBox="0 0 1184 964"></svg></div>
+  <div id="feed"><h3>WHAT JUST HAPPENED</h3></div>
 </div>
 <div id="help">Preview: sample players and sample rolls. Add <b>?obs=1</b> to the address for see-through camera boxes.</div>
 
-<script>
+<script type="module">
+import { PhysicalDiceRoller } from "./js/dice-roller.js";
+import { playRollReveal } from "./js/ui/rollreveal.js";
+import { resultKind } from "./js/ui/resulttext.js";
+
 // ---- sample table (the real one will come from the G.M.'s game) ----
+const GM = { id: "gm", name: "GAME MASTER", player: "Jason", cls: "runs the Network", c: "#ff4fd8", gm: true };
 const PLAYERS = [
-  { id: "p1", name: "JOHN DOE",     player: "Jason",  cls: "Cyborg Ninja",   sprite: "Combat-Specialist", c: "#4ade80", hp: 0.82, hex: [2, 3] },
-  { id: "p2", name: "MARA VOSS",    player: "Player 2", cls: "Signal Hunter", sprite: "Signal-Hunter",     c: "#4ad8ff", hp: 1.00, hex: [1, 5] },
-  { id: "p3", name: "KESTREL",      player: "Player 3", cls: "Black Courier", sprite: "Black-Courier",     c: "#f2c94c", hp: 0.55, hex: [3, 6] },
-  { id: "p4", name: "NULL",         player: "Player 4", cls: "Ghostwalker",   sprite: "Ghostwalker",       c: "#b48cff", hp: 0.68, hex: [2, 1] },
+  { id: "p1", name: "JOHN DOE",  player: "Player 1", cls: "Cyborg Ninja",  sprite: "Combat-Specialist", c: "#4ade80", hp: 0.82, hex: [3, 4] },
+  { id: "p2", name: "MARA VOSS", player: "Player 2", cls: "Signal Hunter", sprite: "Signal-Hunter",     c: "#4ad8ff", hp: 1.00, hex: [1, 6] },
+  { id: "p3", name: "KESTREL",   player: "Player 3", cls: "Black Courier", sprite: "Black-Courier",     c: "#f2c94c", hp: 0.75, hex: [4, 7] },
+  { id: "p4", name: "NULL",      player: "Player 4", cls: "Ghostwalker",   sprite: "Ghostwalker",       c: "#b48cff", hp: 0.68, hex: [2, 2] },
 ];
 const NPCS = [
-  { id: "n1", name: "OP JOHNSON", sprite: "Businessman", hex: [7, 3] },
-  { id: "n2", name: "ENFORCER",   sprite: "Heavy-Service-Robot", hex: [8, 5] },
-  { id: "n3", name: "ENFORCER",   sprite: "Box-Utility-Robot", hex: [6, 1] },
+  { id: "n1", name: "OP JOHNSON", sprite: "Businessman", hex: [10, 4] },
+  { id: "n2", name: "ENFORCER",   sprite: "Heavy-Service-Robot", hex: [11, 6] },
+  { id: "n3", name: "ENFORCER",   sprite: "Box-Utility-Robot", hex: [9, 2] },
 ];
-const SEATS = [[24, 88], [24, 560], [1476, 88], [1476, 560]]; // left top, left bottom, right top, right bottom
+// left column: G.M., player 1, player 2 · right column: player 3, player 4, then the feed
+const SLOTS = [[24, 84], [24, 392], [24, 700], [1576, 84], [1576, 392]];
+const CAM_W = 320, CAM_H = 240;
 const stage = document.getElementById("stage");
-if (new URLSearchParams(location.search).get("obs") === "1") document.body.classList.add("obs");
+const obs = new URLSearchParams(location.search).get("obs") === "1";
+if (obs) {
+  document.body.classList.add("obs");
+  const hole = "linear-gradient(#000,#000)", bg = document.getElementById("bg");
+  bg.style.webkitMask = bg.style.mask = [...SLOTS.map(([x, y]) => `${hole} ${x}px ${y}px / ${CAM_W}px ${CAM_H}px no-repeat`), hole].join(", ");
+  bg.style.webkitMaskComposite = "xor"; bg.style.maskComposite = "exclude"; // after the shorthand, which resets them
+}
+// The result words move by screen sizes (vh/vw). Copy those animations with the camera box as the "screen".
+for (const sheet of document.styleSheets) {
+  let rules; try { rules = [...sheet.cssRules]; } catch { continue; }
+  for (const r of rules) if (r instanceof CSSKeyframesRule && /^rt-(win|crit-win|lose|crit-lose|ghost)$/.test(r.name)) {
+    const text = r.cssText.replace(/@keyframes\s+rt-/, "@keyframes cam-rt-")
+      .replace(/(-?[\d.]+)vh/g, (_, n) => `${(n * CAM_H / 100).toFixed(1)}px`).replace(/(-?[\d.]+)vw/g, (_, n) => `${(n * CAM_W / 100).toFixed(1)}px`);
+    document.head.appendChild(document.createElement("style")).textContent = text;
+  }
+}
 const fit = () => { const k = Math.min(innerWidth / 1920, innerHeight / 1080); stage.style.transform = `scale(${k})`; };
 addEventListener("resize", fit); fit();
 const spriteUrl = (s) => `url('assets/sprites/${s}-256x64.png')`;
 
-// ---- seats: camera box, name plate, roll layer ----
+// ---- seats: camera box (with its own dice table), name plate ----
 const seat = {};
-PLAYERS.forEach((p, i) => {
-  const el = document.createElement("div"); el.className = "seat"; el.style.left = SEATS[i][0] + "px"; el.style.top = SEATS[i][1] + "px"; el.style.setProperty("--c", p.c);
+[GM, ...PLAYERS].forEach((p, i) => {
+  const el = document.createElement("div"); el.className = "seat" + (p.gm ? " gm" : ""); el.style.left = SLOTS[i][0] + "px"; el.style.top = SLOTS[i][1] + "px"; el.style.setProperty("--c", p.c);
+  const tokImg = p.gm ? "url('assets/app-icon/icon-192.png')" : spriteUrl(p.sprite);
   el.innerHTML = `<div class="cam"><div class="fake"><span>${p.player}'s camera</span></div><i class="corner a"></i><i class="corner b"></i><i class="corner c"></i><i class="corner d"></i>
-      <div class="roll"><div class="what"></div><div class="dice"></div><div class="total"></div><div class="verdict"></div></div></div>
-    <div class="plate"><div class="tok" style="background-image:${spriteUrl(p.sprite)}"></div><div class="name">${p.name}</div>
-      <div class="who"><b>${p.player}</b> · ${p.cls}</div><div class="hp" style="--hp:${p.hp * 100}%"><i></i></div></div>`;
-  stage.append(el); seat[p.id] = el;
+      <section class="dice-roll-shell" hidden><div class="dice-roll-stage"><div class="dice-roll-copy"><strong>Rolling</strong><span></span></div>
+        <div class="dice-roll-canvas"></div><strong class="dice-roll-result" hidden></strong><div class="dice-roll-actions"></div></div></section></div>
+    <div class="plate"><div class="tok" style="background-image:${tokImg}"></div><div class="name">${p.name}</div>
+      <div class="who"><b>${p.player}</b> · ${p.cls}</div>${p.gm ? "" : `<div class="hp" style="--hp:${p.hp * 100}%"><i></i></div>`}</div>`;
+  stage.append(el);
+  const q = (s) => el.querySelector(s), shell = q(".dice-roll-shell");
+  const roller = new PhysicalDiceRoller({ shell, stage: q(".dice-roll-stage"), title: q(".dice-roll-copy strong"), subtitle: q(".dice-roll-copy span"),
+    result: q(".dice-roll-result"), actions: q(".dice-roll-actions"), canvasHost: q(".dice-roll-canvas") });
+  seat[p.id] = { el, cam: q(".cam"), shell, roller, hp: q(".hp") };
 });
 
 // ---- the battle map: flat-topped hexes, tokens on top ----
-const COLS = 10, ROWS = 8, R = 56, W = R * 2, H = Math.sqrt(3) * R, OX = 96, OY = 110;
+const COLS = 14, ROWS = 10, R = 52, W = R * 2, H = Math.sqrt(3) * R, OX = 74, OY = 96;
 const center = ([c, r]) => [OX + c * W * 0.75, OY + r * H + (c % 2) * H / 2];
-const COVER = new Set(["4,2", "4,3", "5,5", "3,4", "6,6", "8,2"]);
+const COVER = new Set(["6,3", "6,4", "7,6", "5,5", "8,7", "10,2", "7,1"]);
 let svg = "";
 for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) {
-  const [x, y] = center([c, r]); if (y > 820) continue;
+  const [x, y] = center([c, r]); if (y > 930 || x > 1130) continue;
   const pts = Array.from({ length: 6 }, (_, k) => { const a = (Math.PI / 3) * k; return `${(x + (R - 3) * Math.cos(a)).toFixed(1)},${(y + (R - 3) * Math.sin(a)).toFixed(1)}`; }).join(" ");
   const cover = COVER.has(`${c},${r}`);
   svg += `<polygon points="${pts}" fill="${cover ? "rgba(74,222,128,.28)" : "rgba(74,222,128,.035)"}" stroke="${cover ? "#4ade80" : "#1f4a31"}" stroke-width="${cover ? 3 : 2}"/>`;
@@ -156,40 +185,38 @@ const box = document.getElementById("mapbox"), tok = {};
 [...PLAYERS, ...NPCS.map((n) => ({ ...n, npc: true }))].forEach((u) => {
   const t = document.createElement("div"); t.className = "token" + (u.npc ? " npc" : ""); if (!u.npc) t.style.setProperty("--c", u.c);
   t.style.backgroundImage = spriteUrl(u.sprite); const [x, y] = center(u.hex); t.style.left = x + "px"; t.style.top = y + "px";
-  t.innerHTML = `<span class="tag">${u.name}</span>`; box.append(t); tok[u.id] = t; u.at = u.hex;
+  t.innerHTML = `<span class="tag">${u.name}</span>`; box.append(t); tok[u.id] = t;
 });
-const all = Object.fromEntries([...PLAYERS, ...NPCS].map((u) => [u.id, u]));
+const all = Object.fromEntries([GM, ...PLAYERS, ...NPCS].map((u) => [u.id, u]));
 
-// ---- the feed under the map ----
+// ---- the feed ----
 const feed = document.getElementById("feed");
-function say(html, c) { const d = document.createElement("div"); d.innerHTML = html; if (c) d.style.setProperty("--c", c); feed.prepend(d); while (feed.children.length > 3) feed.lastChild.remove(); }
+function say(html, c) { const d = document.createElement("div"); d.innerHTML = html; if (c) d.style.setProperty("--c", c); feed.querySelector("h3").after(d); while (feed.children.length > 6) feed.lastChild.remove(); }
 
-// ---- a roll over a player's face ----
+// ---- a roll over a camera: the app's 3D dice, then its roll reveal (Difficulty, Result, Skill, total, SUCCESS!/FAILURE) ----
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-async function showRoll(pid, { what, dice, keep = 2, bonus = 0, vs, verdict, damage, target }) {
-  const p = all[pid], el = seat[pid], cam = el.querySelector(".cam"), roll = el.querySelector(".roll");
-  const diceEl = roll.querySelector(".dice"), total = roll.querySelector(".total"), ver = roll.querySelector(".verdict");
-  roll.querySelector(".what").textContent = what; total.className = "total"; ver.className = "verdict"; total.innerHTML = ""; ver.textContent = "";
-  diceEl.innerHTML = dice.map(([s]) => `<div class="die${s === 8 ? " d8" : ""}">?</div>`).join("");
-  cam.classList.add("acting"); roll.classList.add("on");
-  const faces = [...diceEl.children];
-  for (let k = 0; k < 9; k++) { faces.forEach((f, i) => { f.textContent = 1 + Math.floor(Math.random() * dice[i][0]); f.style.setProperty("--r", `${(Math.random() - 0.5) * 60}deg`); }); await wait(70); }
-  faces.forEach((f, i) => { f.textContent = dice[i][1]; f.style.setProperty("--r", "0deg"); if (dice[i][1] === dice[i][0]) f.classList.add("boom"); });
-  await wait(350);
-  const order = dice.map((d, i) => [d[1], i]).sort((a, b) => b[0] - a[0]), kept = new Set(order.slice(0, keep).map((o) => o[1]));
-  faces.forEach((f, i) => { if (!kept.has(i)) f.classList.add("out"); });
-  await wait(300);
-  const sum = order.slice(0, keep).reduce((s, o) => s + o[0], 0) + bonus;
-  total.innerHTML = `${sum}${vs ? ` <small>vs ${vs}</small>` : ""}`; total.classList.add("on");
-  await wait(320);
-  if (verdict) { ver.textContent = verdict.toUpperCase(); ver.classList.add("on", verdict === "crit!" ? "crit" : verdict === "miss" ? "miss" : "hit"); }
-  const tgt = target && all[target];
-  say(`<span>${p.name}</span> ${what.toLowerCase()} ${sum}${vs ? " vs " + vs : ""}${verdict ? " · " + verdict.toUpperCase() : ""}${damage && tgt ? ` · ${damage} damage to ${tgt.name}` : ""}`, p.c);
-  if (damage && tgt) { const t = tok[target]; t.classList.remove("flash"); void t.offsetWidth; t.classList.add("flash");
-    const pop = document.createElement("div"); pop.className = "pop"; pop.style.setProperty("--c", verdict === "crit!" ? "#ff4fd8" : p.c); pop.textContent = damage.toLocaleString();
-    pop.style.left = t.style.left; pop.style.top = t.style.top; box.append(pop); setTimeout(() => pop.remove(), 1700); }
-  await wait(2600);
-  roll.classList.remove("on"); cam.classList.remove("acting");
+const WORD = { win: "SUCCESS", lose: "FAILURE", "crit-win": "CRITICAL SUCCESS", "crit-lose": "CRITICAL FAILURE" };
+async function rollAt(sid, { who, title, sides, skill, difficulty, target, hit, crit }) {
+  const s = seat[sid], by = all[who] || all[sid], color = by.c || "#ff4fd8";
+  s.cam.classList.add("acting");
+  const results = await new Promise((done) => s.roller.rollPool({ keepDice: true, sides, title: `${by.name} · ${title}`, subtitle: skill ? `${skill.name} +${skill.value}` : "", onSettled: done }));
+  const kept = results.slice().sort((a, b) => b - a).slice(0, 2), total = kept[0] + kept[1] + (skill?.value || 0);
+  const kind = difficulty ? resultKind(total, difficulty) : null;
+  // the reveal's big result word is made for the whole screen: catch it and put it in this camera instead
+  const mo = new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.classList?.contains("rt") && s.shell.append(n))));
+  mo.observe(document.body, { childList: true });
+  try { await playRollReveal({ host: s.shell, difficulty, kept, skill, mods: [], total, kind, silent: true }); } finally { mo.disconnect(); }
+  const tgt = target && all[target], won = kind === "win" || kind === "crit-win", dmg = won && tgt ? (kind === "crit-win" ? crit : hit) : 0;
+  say(`<span>${by.name}</span> ${title.toLowerCase()} ${total}${difficulty ? " vs " + difficulty : ""} · ${WORD[kind] || ""}${dmg ? ` · ${dmg.toLocaleString()} damage to ${tgt.name}` : ""}`, color);
+  if (dmg) {
+    const t = tok[target]; t.classList.remove("flash"); void t.offsetWidth; t.classList.add("flash");
+    const pop = document.createElement("div"); pop.className = "pop"; pop.style.setProperty("--c", kind === "crit-win" ? "#ff4fd8" : color); pop.textContent = dmg.toLocaleString();
+    pop.style.left = t.style.left; pop.style.top = t.style.top; box.append(pop); setTimeout(() => pop.remove(), 1700);
+    if (seat[target]?.hp) { const p = all[target]; p.hp = Math.max(0.1, p.hp - 0.15); seat[target].hp.style.setProperty("--hp", p.hp * 100 + "%"); }
+  }
+  await wait(1400);
+  s.roller.stop(); s.shell.hidden = true; s.shell.querySelectorAll(".rr, .rt").forEach((n) => n.remove());
+  s.cam.classList.remove("acting");
 }
 function move(id, hex) { const [x, y] = center(hex); tok[id].style.left = x + "px"; tok[id].style.top = y + "px"; }
 
@@ -197,15 +224,16 @@ function move(id, hex) { const [x, y] = center(hex); tok[id].style.left = x + "p
 let t0 = performance.now();
 setInterval(() => { const s = (performance.now() - t0) / 1000; document.getElementById("clock").textContent = `t+${String(Math.floor(s / 60)).padStart(2, "0")}:${(s % 60).toFixed(1).padStart(4, "0")}`; }, 100);
 const SCRIPT = [
-  () => (move("p1", [5, 3]), say(`<span>JOHN DOE</span> runs 3 hexes toward OP JOHNSON`, "#4ade80"), wait(1200)),
-  () => showRoll("p1", { what: "TO-HIT · KATANA", dice: [[8, 7], [6, 6], [6, 2]], bonus: 3, vs: 11, verdict: "crit!", damage: 3692, target: "n1" }),
-  () => showRoll("p2", { what: "PERCEPTION CHECK", dice: [[6, 4], [6, 5]], bonus: 2, vs: 9, verdict: "hit" }),
-  () => (move("n2", [6, 5]), say(`<span>ENFORCER</span> closes in on KESTREL`, "#ff4fd8"), wait(1200)),
-  () => showRoll("p3", { what: "DODGE", dice: [[6, 1], [6, 3], [8, 2]], bonus: 1, vs: 10, verdict: "miss" }),
-  () => showRoll("p4", { what: "TO-HIT · REVOLVER", dice: [[8, 8], [6, 5], [6, 4]], bonus: 4, vs: 12, verdict: "hit", damage: 141, target: "n3" }),
-  () => (move("p1", [2, 3]), move("n2", [8, 5]), wait(1500)),
+  () => (move("p1", [8, 4]), say(`<span>JOHN DOE</span> runs 5 hexes toward OP JOHNSON`, "#4ade80"), wait(1200)),
+  () => rollAt("p1", { title: "To-Hit", sides: [6, 6, 8], skill: { name: "Melee", value: 3 }, difficulty: 11, target: "n1", hit: 412, crit: 3692 }),
+  () => (move("n2", [6, 7]), say(`<span>ENFORCER</span> closes in on KESTREL`, "#ff4fd8"), wait(1200)),
+  () => rollAt("gm", { who: "n2", title: "To-Hit", sides: [6, 6], skill: { name: "Brawl", value: 2 }, difficulty: 10, target: "p3", hit: 96, crit: 240 }),
+  () => rollAt("p2", { title: "Perception", sides: [6, 6], skill: { name: "Perception", value: 2 }, difficulty: 9 }),
+  () => rollAt("p4", { title: "To-Hit", sides: [6, 6, 8], skill: { name: "Firearms", value: 4 }, difficulty: 12, target: "n3", hit: 141, crit: 980 }),
+  () => rollAt("p3", { title: "Sidestep", sides: [6, 6, 6], skill: { name: "Dodge", value: 1 }, difficulty: 10 }),
+  () => (move("p1", [3, 4]), move("n2", [11, 6]), wait(1500)),
 ];
-(async () => { await wait(800); for (let i = 0; ; i = (i + 1) % SCRIPT.length) { await SCRIPT[i](); await wait(700); if (i === SCRIPT.length - 1) t0 = performance.now(); } })();
+(async () => { await wait(800); for (let i = 0; ; i = (i + 1) % SCRIPT.length) { await SCRIPT[i](); await wait(600); if (i === SCRIPT.length - 1) t0 = performance.now(); } })();
 </script>
 </body>
 </html>
