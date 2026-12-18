@@ -693,6 +693,28 @@ export function confirmBox({ kicker = "", title, text = "", yes = "Yes", no = "N
   (safe ? layer.querySelector('[data-answer="no"]') : button).focus();
 }
 
+// A popup that asks for a line of text (the GM's name for the end credits). Enter or yes answers with the text.
+export function textBox({ kicker = "", title, text = "", value = "", placeholder = "", max = 40, yes = "OK", no = "Cancel", color = "#4ade80", onYes }) {
+  const { layer, close } = openModal(`
+    <div class="confirm-card pop-in" style="--attr:${color}" role="dialog" aria-label="${escapeHtml(title)}">
+      <div class="kicker">${escapeHtml(kicker)}</div>
+      <h2>${escapeHtml(title)}</h2>
+      ${text ? `<p>${escapeHtml(text)}</p>` : ""}
+      <input class="confirm-input" type="text" maxlength="${max}" autocomplete="off" spellcheck="false" placeholder="${escapeHtml(placeholder)}" value="${escapeHtml(value)}" aria-label="${escapeHtml(title)}">
+      <div class="confirm-actions">
+        <button class="menu-btn" data-answer="no" type="button">${escapeHtml(no)}</button>
+        <button class="menu-btn primary" data-answer="yes" type="button">${escapeHtml(yes)}</button>
+      </div>
+    </div>`);
+  const input = layer.querySelector(".confirm-input");
+  const answer = () => { sound.blip(1046); close(); onYes(input.value.trim()); };
+  layer.addEventListener("click", (e) => { if (e.target === layer) close(); });
+  layer.querySelector('[data-answer="no"]').addEventListener("click", close);
+  layer.querySelector('[data-answer="yes"]').addEventListener("click", answer);
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); answer(); } });
+  input.focus(); input.select();
+}
+
 const poolText = (pool) => {
   const n = {};
   for (const d of pool) n[d] = (n[d] || 0) + 1;

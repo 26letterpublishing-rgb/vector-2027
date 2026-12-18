@@ -7434,3 +7434,13 @@ Jason: "Now the loading screen just blocks the view of the credits. Get rid of t
 - *No song (the game's sound off, it can't load in 10 s, or the sound stops for 2 s while the page shows): the credits roll on the page's clock, and the song joins at the right spot if it comes back (one tap rebuilds a stuck sound).
 - Also fixed: after a stuck sound was rebuilt, every click sound failed and stopped the button's own action (Roll credits did nothing). Two sound pieces were left on the old sound; they're now built again on the new one.
 - Tested (Explore Features → Newbie Room, GM and player screens): song heard at about 0.65 s, room code first seen at about 1.95 s at full fade-in, roll below the screen until the song. Slow download (6–8 s): black until the song, then the room code 1.3 s after it. Leaving and coming back: roll and song paused and resumed together. Stuck sound then a tap: song back at the right spot, Roll credits works again. Not tried on a phone.
+
+## 2026-12-17: The GM's name in the credits; "Created by Zombiemouse"; a quicker start
+
+Jason: "when the gm presses the conformation to end the campaign, another prompt asks the GM what their name is. That name will replace "The GM" in the credits. also before the room Code shows, add a new credit. "created by zombiemouse"" Also: "there's still a bit of a delay before the credits start. if that's required, leave it. but if its a leftover from an earlier fix that isn't needed, remove it. Have the glitch characters in the background start off scarce, and only are at their full twinkle by the time the room code displays"
+
+- After the warning's Roll credits, a second popup asks "What's your name?" (*filled in with the name used last time on that computer; empty means THE GM; Cancel rolls nothing). The name replaces THE GM in "Directed by", on every screen.
+- The credits now open with *CREATED BY / ZOMBIEMOUSE (styled like DIRECTED BY), before the room code.
+- The delay: half of it was unpacking the song after the click (about 0.4 s), the other half my own head start for the song (1.5 s after a 1.2 s fade-in). The GM's warning now unpacks the song ahead of time, and *the head start is 0.7 s after a 0.6 s fade-in. The song still always starts before anything scrolls. A player's phone still unpacks the song when the credits arrive.
+- *The glitch characters start at a tenth as many and build up (faster towards the end) to the full amount when the room code comes up.
+- Tested in Explore Features: the song heard 0.3 s after Roll credits (was 0.65 s), Created by Zombiemouse first seen at 0.8 s at full fade-in, the room code at 4.2 s; glitch characters on screen per second: 0, 0, 3, 7, 18, 22 (full). The preview has a GM's name box.

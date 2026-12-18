@@ -20,13 +20,26 @@ export function preloadEndCreditsSong() {
   songBytes ??= fetch(SONG_URL).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch((e) => { songBytes = null; throw e; });
   return songBytes;
 }
+// The GM's warning also unpacks the song for playing (Jason, 2026-12-17: "a bit of a delay before the credits
+// start"; unpacking a 4-minute song took about half a second), so it's ready the moment they roll the credits.
+let unpacked = null; // { ctx, buf: Promise<AudioBuffer> }; dropped when the credits end (it's big)
+export function prepareEndCreditsSong() {
+  sound.unlock?.();
+  const ctx = sound.ctx;
+  const bytes = preloadEndCreditsSong();
+  bytes.catch(() => {});
+  if (!ctx || unpacked?.ctx === ctx) return;
+  unpacked = { ctx, buf: bytes.then((b) => ctx.decodeAudioData(b.slice(0))) };
+  unpacked.buf.catch(() => { unpacked = null; });
+}
 // The preview's "slow connection" test: forget the downloaded song so the next roll fetches it again.
-export function forgetEndCreditsSong() { songBytes = null; }
+export function forgetEndCreditsSong() { songBytes = null; unpacked = null; }
 export const END_CREDITS = {
   songSec: 239,        // the Vector Theme is 3:59
   // Jason (2026-12-17): "Make sure the song plays before you see the room code scroll from the bottom." *The roll
-  // starts moving this long (s of song) after the song starts; the screen's 1.2 s fade-in is over by then.
-  lead: 1.5,
+  // starts moving this long (s of song) after the song starts; the screen's 0.6 s fade-in is over by then. (Jason,
+  // 2026-12-17: "if it's a leftover from an earlier fix that isn't needed, remove it": was 1.5 s after a 1.2 s fade.)
+  lead: 0.7,
   crossSec: 15,        // Jason (2026-12-16): a line takes "about 15 seconds" from the bottom edge to leaving the top
   logoAfter: 5,        // the VECTOR logo starts to rise this long after Thanks for playing reaches the middle
   // The bass drop: song time 1:20, where the title screen easter egg goes bright red. The logo must start rising at
@@ -49,7 +62,7 @@ const MARK_SVG = `<svg class="ec-mark" viewBox="-1 -1 373 374" aria-hidden="true
 
 const CSS = `
 .ec { position: fixed; inset: 0; z-index: 2400; background: #000; box-shadow: 0 0 0 80px #000; color: ${GREEN}; overflow: hidden; cursor: default;
-  font: 16px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, "Cascadia Mono", monospace; animation: ecIn 1.2s ease-out both; }
+  font: 16px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, "Cascadia Mono", monospace; animation: ecIn .6s ease-out both; }
 @keyframes ecIn { from { opacity: 0; } }
 .ec.out { transition: opacity 2.5s; opacity: 0; }
 .ec::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 5;
@@ -164,11 +177,12 @@ export function showEndCredits(data = {}, { volume = 1, startAt = 0, timing = {}
       ${record.playTime ? `<span>PLAY TIME</span><b>${esc(record.playTime)}</b>` : ""}
       ${record.milestones != null ? `<span>MILESTONES</span><b>${esc(record.milestones)}</b>` : ""}
       ${record.from ? `<span>IN-GAME</span><b>${esc(record.from)}${record.to && record.to !== record.from ? ` → ${esc(record.to)}` : ""}</b>` : ""}</div></div>`);
-  blocks.push(`<div class="ec-block"><div class="ec-dir">DIRECTED BY<b data-decode>THE GM</b></div></div>`);
+  // Jason (2026-12-17): the GM's name (asked after the warning) in place of THE GM.
+  blocks.push(`<div class="ec-block"><div class="ec-dir">DIRECTED BY<b data-decode>${esc(String(data.director || "").trim() || "THE GM")}</b></div></div>`);
   blocks.push(`<div class="ec-block"><div class="ec-pres">PRESENTED BY</div>${MARK_SVG}<div class="ec-co">26 LETTER PUBLISHING</div></div>`);
   // Jason (2026-12-16): "Thanks for playing - Zombiemouse" is now the last line of the credits.
   blocks.push(`<div class="ec-block ec-thx"><div class="t">Thanks for playing</div><div class="z">– ZOMBIEMOUSE</div></div>`);
-  el.innerHTML = `<div class="ec-red"></div><div class="ec-roll"><div class="ec-block ec-room"><small>ROOM</small><span data-decode>${esc(room)}</span></div>${blocks.join("")}</div>
+  el.innerHTML = `<div class="ec-red"></div><div class="ec-roll"><div class="ec-block ec-made"><div class="ec-dir">CREATED BY<b data-decode>ZOMBIEMOUSE</b></div></div><div class="ec-block ec-room"><small>ROOM</small><span data-decode>${esc(room)}</span></div>${blocks.join("")}</div>
     <div class="ec-end"><div class="ec-logobox">${LOGO_SVG}</div><div class="ec-tagline"></div></div>
     <div class="ec-flash"></div>
     <button type="button" class="ec-skip">SKIP ▸</button>`;
@@ -189,6 +203,11 @@ export function showEndCredits(data = {}, { volume = 1, startAt = 0, timing = {}
   el.dataset.speedUp = (speed / (vh() / T.crossSec)).toFixed(2);
   const yAt = (t) => vh() - parts[0].offsetTop - Math.max(0, t - T.lead) * speed;
   const logoSec = T.logoSec ?? T.lead + need / speed + T.logoAfter;
+  // Jason (2026-12-17): the glitch characters "start off scarce, and only are at their full twinkle by the time the
+  // room code displays". roomSec: when the room code comes up from the bottom edge. *From a tenth, building up faster
+  // towards the end.
+  const roomSec = T.lead + (roll.querySelector(".ec-room").offsetTop - parts[0].offsetTop) / speed;
+  const twinkle = (t) => { const p = Math.max(0, Math.min(1, t / roomSec)); return 0.1 + 0.9 * p * p; };
   const dropSec = T.dropSec ?? (T.drops.find((d) => d >= logoSec + T.dropGap) ?? logoSec + T.dropGap);
   el.dataset.logoSec = logoSec.toFixed(1);
   el.dataset.dropSec = dropSec.toFixed(1);
@@ -234,7 +253,7 @@ export function showEndCredits(data = {}, { volume = 1, startAt = 0, timing = {}
     an = a.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.3; gain.connect(an);
     bins = new Uint8Array(an.frequencyBinCount);
     const ctxNow = a;
-    (songBuf ? Promise.resolve(songBuf) : preloadEndCreditsSong().then((b) => a.decodeAudioData(b.slice(0)))).then((buf) => {
+    (songBuf ? Promise.resolve(songBuf) : unpacked?.ctx === a ? unpacked.buf : preloadEndCreditsSong().then((b) => a.decodeAudioData(b.slice(0)))).then((buf) => {
       songBuf = buf;
       if (!el.isConnected || ended || ctxNow !== sound.ctx) return;
       songReady = true;
@@ -345,11 +364,12 @@ export function showEndCredits(data = {}, { volume = 1, startAt = 0, timing = {}
     }
     if (dropped && !soft) red.style.opacity = (0.45 + 0.55 * shown).toFixed(3);
     // glitch characters: a few at random, a bright one on the beat (more once it's red)
-    if (Math.random() < (dropped ? 0.35 : 0.18)) spawn(false);
+    const busy = twinkle(t);
+    if (Math.random() < (dropped ? 0.35 : 0.18 * busy)) spawn(false);
     const beat = Math.floor((t * T.bpm) / 60);
     if (beat !== lastBeat) {
       lastBeat = beat;
-      if (dropped || beat % 2 === 0) spawn(true);
+      if (dropped || (beat % 2 === 0 && Math.random() < busy)) spawn(true);
       // *the risen logo pulses on the beat
       if (logoUp && !soft) { box.classList.add("beat"); setTimeout(() => box.classList.remove("beat"), 90); }
       // the easter egg's later shakes, on the beat nearest their time
@@ -388,6 +408,7 @@ export function showEndCredits(data = {}, { volume = 1, startAt = 0, timing = {}
   function finish() {
     if (ended) return;
     ended = true;
+    unpacked = null;
     window.removeEventListener("vector-sound-rebuilt", rebuilt);
     cancelAnimationFrame(raf);
     if (gain && a) { gain.gain.cancelScheduledValues(a.currentTime); gain.gain.setTargetAtTime(0, a.currentTime, 0.6); }

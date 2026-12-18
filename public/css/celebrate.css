@@ -55,6 +55,9 @@
 .confirm-card h2 { margin: 0; font-size: 24px; color: color-mix(in srgb, var(--attr) 45%, #fff); }
 .confirm-card p { margin: 0; color: var(--text); }
 .confirm-actions { display: flex; gap: 10px; margin-top: 6px; }
+.confirm-input { font: 16px var(--mono, ui-monospace, Consolas, monospace); color: var(--text); background: #08110c; border: 1px solid var(--attr);
+  border-radius: 10px; padding: 10px 12px; width: 100%; box-sizing: border-box; outline: none; }
+.confirm-input:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--attr) 30%, transparent); }
 .confirm-actions .menu-btn { align-items: center; text-align: center; }
 /* A warning's go-ahead button (Jason, 2026-12-16): a smaller box, the same text size. */
 .confirm-actions .menu-btn.small { flex: 0 0 auto; width: auto; align-self: center; padding: 7px 12px; }

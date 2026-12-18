@@ -34,6 +34,7 @@ label{font-size:12px;color:#93ab9e}
     <button type="button" class="ghost" data-at="logo">Jump to the logo</button>
     <button type="button" class="ghost" data-at="drop">Jump to the drop</button>
   </div>
+  <div class="row"><label>GM's name (in the game the GM is asked after the warning; empty = THE GM) <input id="gm" type="text" maxlength="40" value="Jason" style="font:14px ui-monospace,Consolas,monospace;background:#0e1915;color:#eaf5ee;border:1px solid #24392f;border-radius:8px;padding:6px 8px"></label></div>
   <label>Sample campaign (edit to try your own: one "Character | Player" per line, then NPCs after a blank line)</label>
   <textarea id="data" rows="10">Derek Mercer | Jason
 Rook Novak | Sam
@@ -56,7 +57,7 @@ function sample() {
   const cast = castPart.split("\n").map((l) => l.split("|").map((s) => s.trim())).filter(([c]) => c)
     .map(([character, player], i) => ({ character, player, id: String(96261839 + i * 7310457).slice(0, 8), score: [35, 12, 61, 8][i % 4], portrait: `assets/portraits/${["human-03", "draco-05", "nordic-female-02", "grey-male-01"][i % 4]}.png` }));
   const npcs = npcPart.split("\n").map((s) => s.trim()).filter(Boolean);
-  return { room: "DGLV", cast, npcs, record: { playTime: "41h 12m", milestones: 14, from: "Jan 1, 2081", to: "Mar 18, 2081" } };
+  return { room: "DGLV", director: $("gm").value, cast, npcs, record: { playTime: "41h 12m", milestones: 14, from: "Jan 1, 2081", to: "Mar 18, 2081" } };
 }
 // Slow connection: the song's download is dripped out over about 8 s (only on this page).
 const realFetch = window.fetch.bind(window);

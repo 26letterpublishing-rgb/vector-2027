@@ -27,8 +27,8 @@ import { gmAudio, setGmAudio } from "./ui/audioprefs.js";
 import { openPrintSheet, downloadCharacter, pickCharacterFile, downloadJSON, pickJSONFile } from "./ui/printsheet.js";
 import { parseEncounterFile, encounterSummary, ENCOUNTER_FILE_MAX } from "./engine/encounterfile.js";
 import { campaignFile, campaignFileName, readCampaignFile } from "./engine/campaignfile.js";
-import { openModal, confirmBox } from "./ui/playerui.js";
-import { showEndCredits, preloadEndCreditsSong } from "./ui/endcredits.js";
+import { openModal, confirmBox, textBox } from "./ui/playerui.js";
+import { showEndCredits, prepareEndCreditsSong } from "./ui/endcredits.js";
 import { networkIdNo } from "./ui/networkprofile.js";
 import { silhouetteFor } from "./engine/network.js";
 import { DEFAULT_NPCS } from "./engine/npcs.js";
@@ -1066,10 +1066,23 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
 
   // Campaign Ends: a warning first (Jason: "are you sure you want to roll credits and end the campaign?"), then the
   // credits on every player's screen and this one.
-  root.querySelector("[data-campaign-ends]")?.addEventListener("click", () => (preloadEndCreditsSong().catch(() => {}), confirmBox({
+  root.querySelector("[data-campaign-ends]")?.addEventListener("click", () => (prepareEndCreditsSong(), confirmBox({
     kicker: "Campaign Ends", title: "Are you sure you want to roll credits and end the campaign?",
     text: "Every player sees the credits too. Nothing is changed or deleted.", yes: "Roll credits", no: "Cancel", color: "#4ade80", safe: true,
-    onYes: () => { const data = creditsData(ui); ui.host.send({ type: "credits", data }); showEndCredits(data); },
+    // Jason (2026-12-17): then "another prompt asks the GM what their name is. That name will replace 'The GM' in
+    // the credits." *Filled in with the name used last time; left empty, it stays THE GM.
+    onYes: () => {
+      let last = ""; try { last = localStorage.getItem("vector.gmCreditName") || ""; } catch { /* storage blocked */ }
+      textBox({
+        kicker: "Campaign Ends", title: "What's your name?", text: "It goes in the credits: Directed by … Leave it empty for THE GM.",
+        value: last, placeholder: "THE GM", yes: "Roll credits", no: "Cancel",
+        onYes: (name) => {
+          try { localStorage.setItem("vector.gmCreditName", name); } catch { /* storage blocked */ }
+          const data = { ...creditsData(ui), director: name };
+          ui.host.send({ type: "credits", data }); showEndCredits(data);
+        },
+      });
+    },
   })));
   // Settings: interface sounds on or off.
   root.querySelectorAll("[data-gm-clicks]").forEach((b) => b.addEventListener("click", () => {
