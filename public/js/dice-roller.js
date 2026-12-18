@@ -569,7 +569,8 @@ export class PhysicalDiceRoller {
       const first = -seen + unit * clear < top ? Math.max(-seen + unit * clear, top - rows * TABLE_CELL) : top; // use the room above, when there is some
       const back = kept ? Math.max(top, first + rows * TABLE_CELL) : top;
       const depth = front - back;
-      if ((depth > 2 && x > 1 && 2 * x * depth >= count * DIE_ROOM) || grow > 4) return { seen, x, back, front, first, perRow };
+      // deeper than a die turned corner-up (1.48 cube, 2.56 across, plus the walls), or a tilted die wedges between them and hangs in the air
+      if ((depth > 2.9 && x > 1 && 2 * x * depth >= count * DIE_ROOM) || grow > 4) return { seen, x, back, front, first, perRow };
     }
   }
 
