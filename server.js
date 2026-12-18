@@ -390,12 +390,17 @@ async function handle(request, response) {
       response.writeHead(404, { "Content-Type": "text/plain" }).end("Not found");
       return;
     }
+    // Always serve the newest code while playtesting, but let the browser keep a copy and only ask "changed?" each
+    // time (Jason, 2026-12-17: the credits song came in late; the 5.8 MB song was downloaded again on every roll).
+    const modified = new Date(Math.floor(info.mtimeMs / 1000) * 1000);
+    const since = Date.parse(request.headers["if-modified-since"] || "");
+    const type = TYPES[extname(file).toLowerCase()] || "application/octet-stream";
+    if (!Number.isNaN(since) && since >= modified.getTime()) {
+      response.writeHead(304, { "Cache-Control": "no-cache", "Last-Modified": modified.toUTCString() }).end();
+      return;
+    }
     const body = await readFile(file);
-    response.writeHead(200, {
-      "Content-Type": TYPES[extname(file).toLowerCase()] || "application/octet-stream",
-      // Always serve the newest code while playtesting.
-      "Cache-Control": "no-store",
-    });
+    response.writeHead(200, { "Content-Type": type, "Cache-Control": "no-cache", "Last-Modified": modified.toUTCString() });
     response.end(body);
   } catch (error) {
     if (!response.headersSent) response.writeHead(500, { "Content-Type": "text/plain" }).end("Server error");

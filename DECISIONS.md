@@ -7392,3 +7392,12 @@ Jason: "if i click roll credits, then go to a different tab and back again, ill 
 - Everything that kept pieces of the old sound moves to the new one: the fight music loop starts again, the menu's hum and alerts start again, the end credits pick their song up at the same spot, and the AFK app, phone call and skull sounds make new pieces.
 - Tested in the browser by forcing the sound stuck mid-credits: caught in about 3 s, one tap rebuilt it, the credits song played on the new one, and the fight music started on it.
 - Not tested on an iPhone.
+
+## 2026-12-17: The credits song is kept, not downloaded again each time
+
+Jason: "Now the credits music pops in way later than normal. I didn't change tabs or anything and the credits song came in way later than it should have."
+
+- The song can't play until its whole file (5.8 MB) has downloaded. The live server took 12 s to start sending it the first time (it was likely still waking up after the push); straight after, it took 0.3 s. The server also told browsers never to keep files, so every roll of the credits downloaded the song again.
+- The server now lets the browser keep a copy of every file and asks only "has it changed?" each time (no download when it hasn't). Code changes still show up at once, as before.
+- *The song starts downloading as soon as the GM opens the Campaign Ends warning, so it's usually ready by the time they press Roll credits.
+- Tested locally: the song starts about 0.3 s after the click, and a second roll doesn't download it again.

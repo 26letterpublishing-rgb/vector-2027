@@ -13,6 +13,13 @@ import { sound } from "./sound.js";
 import { GIB, MARK_PATH, logoCanvas } from "./terminal.js";
 
 const SONG_URL = new URL("../../assets/music/vector-theme.m4a", import.meta.url).href;
+// The song is 5.8 MB: one download, shared, started as early as possible (the GM's Campaign Ends warning calls
+// this), so the music doesn't come in late on a slow connection (Jason, 2026-12-17).
+let songBytes = null;
+export function preloadEndCreditsSong() {
+  songBytes ??= fetch(SONG_URL).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch((e) => { songBytes = null; throw e; });
+  return songBytes;
+}
 export const END_CREDITS = {
   songSec: 239,        // the Vector Theme is 3:59
   crossSec: 15,        // Jason (2026-12-16): a line takes "about 15 seconds" from the bottom edge to leaving the top
@@ -192,7 +199,7 @@ export function showEndCredits(data = {}, { volume = 1, startAt = 0, timing = {}
     an = a.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.3; gain.connect(an);
     bins = new Uint8Array(an.frequencyBinCount);
     const ctxNow = a;
-    (songBuf ? Promise.resolve(songBuf) : fetch(SONG_URL).then((r) => r.arrayBuffer()).then((b) => a.decodeAudioData(b))).then((buf) => {
+    (songBuf ? Promise.resolve(songBuf) : preloadEndCreditsSong().then((b) => a.decodeAudioData(b.slice(0)))).then((buf) => {
       songBuf = buf;
       if (!el.isConnected || ended || ctxNow !== sound.ctx) return;
       src = a.createBufferSource(); src.buffer = buf; src.connect(gain);

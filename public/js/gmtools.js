@@ -28,7 +28,7 @@ import { openPrintSheet, downloadCharacter, pickCharacterFile, downloadJSON, pic
 import { parseEncounterFile, encounterSummary, ENCOUNTER_FILE_MAX } from "./engine/encounterfile.js";
 import { campaignFile, campaignFileName, readCampaignFile } from "./engine/campaignfile.js";
 import { openModal, confirmBox } from "./ui/playerui.js";
-import { showEndCredits } from "./ui/endcredits.js";
+import { showEndCredits, preloadEndCreditsSong } from "./ui/endcredits.js";
 import { networkIdNo } from "./ui/networkprofile.js";
 import { silhouetteFor } from "./engine/network.js";
 import { DEFAULT_NPCS } from "./engine/npcs.js";
@@ -1066,11 +1066,11 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
 
   // Campaign Ends: a warning first (Jason: "are you sure you want to roll credits and end the campaign?"), then the
   // credits on every player's screen and this one.
-  root.querySelector("[data-campaign-ends]")?.addEventListener("click", () => confirmBox({
+  root.querySelector("[data-campaign-ends]")?.addEventListener("click", () => (preloadEndCreditsSong().catch(() => {}), confirmBox({
     kicker: "Campaign Ends", title: "Are you sure you want to roll credits and end the campaign?",
     text: "Every player sees the credits too. Nothing is changed or deleted.", yes: "Roll credits", no: "Cancel", color: "#4ade80", safe: true,
     onYes: () => { const data = creditsData(ui); ui.host.send({ type: "credits", data }); showEndCredits(data); },
-  }));
+  })));
   // Settings: interface sounds on or off.
   root.querySelectorAll("[data-gm-clicks]").forEach((b) => b.addEventListener("click", () => {
     try { localStorage.setItem(GM_CLICKS_KEY, b.dataset.gmClicks); } catch { /* storage blocked */ }
