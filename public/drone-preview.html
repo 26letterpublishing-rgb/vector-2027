@@ -177,6 +177,10 @@
     #dronePanel small { color: #8aa596; display: block; }
     #dpHide { flex: 0; padding: 0 6px; font-size: 10px; }
   </style>
+  <!-- Settings the game added after this preview was made; main.js expects them, so they are here (hidden) -->
+  <div hidden><div class="gm-caution hidden" id="gmCaution" role="status"></div><div class="seg" id="npcDiceMute"><button data-v="1">on</button><button data-v="0">off</button></div><div class="seg" id="skipPointless"><button data-v="1">on</button><button data-v="0">off</button></div><div class="seg" id="noFlash"><button data-v="0" class="on">off</button><button data-v="1">on</button></div></div>
+  <div id="shHack" hidden></div>
+  <div id="loreBox"></div>
   <div id="dronePanel">
     <h3>DRONE PREVIEW <button id="dpHide" type="button" title="Shrink">_</button></h3>
     <small>John Doe is the Drone Shepherd. Start the fight as usual: each time John acts, a new wave flies in (1, then 2 more, then 3 more...). Numbers are made up; only the look is being checked.</small>
