@@ -7422,3 +7422,15 @@ Jason: "Can you have the loading screen make a slight attempt to synchronize eve
 - A screen that's late doesn't hold anyone up: it starts as soon as its song is ready, jumping to the spot the others have reached (song and credits alike), so it plays in step from then on.
 - Nothing else waits: the loading screen still gives up after 20 s, and the game itself never pauses.
 - Tested on one computer: an on-time screen started 0.02 s after the start moment; a slow one started 4.46 s late, 4.46 s into the song (in step). Not tried across real phones.
+
+## 2026-12-17: No loading screen; the song always starts before the credits move
+
+Jason: "Now the loading screen just blocks the view of the credits. Get rid of the loading screen. Make sure the song plays before you see the room code scroll from the bottom." His test: Explore Features, roll the credits; fail if the song fades in late, the credits fade in mid roll, or the song doesn't play.
+
+- The loading screen and the "start together on every screen" wait are gone (the 4 s "SYNCING WITH THE ROOM" was what blocked the view). Each screen starts as soon as its own song is ready.
+- The credits now run on the song's own clock: until the song is actually playing, the screen stays black with the drifting glitch characters and the roll waits below the screen. If the sound pauses, the roll waits with it.
+- *The song plays 1.5 s before the room code starts rising (the screen's 1.2 s fade-in is over by then). The song starts at full volume (the old 1.5 s fade-in made its start sound late).
+- The song starts only while the credits are being drawn (not in a tab in the background).
+- *No song (the game's sound off, it can't load in 10 s, or the sound stops for 2 s while the page shows): the credits roll on the page's clock, and the song joins at the right spot if it comes back (one tap rebuilds a stuck sound).
+- Also fixed: after a stuck sound was rebuilt, every click sound failed and stopped the button's own action (Roll credits did nothing). Two sound pieces were left on the old sound; they're now built again on the new one.
+- Tested (Explore Features → Newbie Room, GM and player screens): song heard at about 0.65 s, room code first seen at about 1.95 s at full fade-in, roll below the screen until the song. Slow download (6–8 s): black until the song, then the room code 1.3 s after it. Leaving and coming back: roll and song paused and resumed together. Stuck sound then a tap: song back at the right spot, Roll credits works again. Not tried on a phone.

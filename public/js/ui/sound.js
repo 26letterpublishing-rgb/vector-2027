@@ -172,6 +172,9 @@ class SoundBoard {
       if (!Ctx) return;
       try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch { /* not allowed */ }
       this.ctx = new Ctx();
+      // Pieces built on demand belong to one sound: after a rebuild they're built again on the new one (a bus left
+      // on the old one made every click sound fail, and with it the button's own action).
+      this.charBus = null; this.gunIn = null;
       // Volume (Jason, 2026-12-01): out = the Master slider; fx = Effects; music = Music.
       // "master" stays the name of the effects mix that every sound already uses.
       this.out = this.ctx.createGain();

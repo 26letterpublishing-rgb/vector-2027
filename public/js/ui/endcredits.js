@@ -11,35 +11,22 @@
 // director; the logo tears once as it settles. Skip at any time. Preview: end-credits-preview.html (not wired in).
 import { sound } from "./sound.js";
 import { GIB, MARK_PATH, logoCanvas } from "./terminal.js";
-import { serverNow, syncServerTime } from "../net/servertime.js";
 
 const SONG_URL = new URL("../../assets/music/vector-theme.m4a", import.meta.url).href;
 // The song is 5.8 MB: one download, shared, started as early as possible (the GM's Campaign Ends warning calls
 // this), so the music doesn't come in late on a slow connection (Jason, 2026-12-17).
-// songLoad: bytes in so far and the file's size (the loading screen's bar).
 let songBytes = null;
-export const songLoad = { got: 0, total: 0 };
-// Starting together (Jason, 2026-12-17): the GM's Roll credits names a moment on the server's clock this far ahead
-// (ms); every screen loads the song meanwhile and starts at that moment. A screen that's late joins at the same spot
-// as the others. *4 s.
-export const CREDITS_SYNC_LEAD = 4000;
 export function preloadEndCreditsSong() {
-  songBytes ??= fetch(SONG_URL).then(async (r) => {
-    if (!r.ok) throw new Error(r.status);
-    songLoad.got = 0; songLoad.total = Number(r.headers.get("content-length")) || 0;
-    if (!r.body?.getReader) return r.arrayBuffer();
-    const reader = r.body.getReader(), chunks = [];
-    for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); songLoad.got += value.length; }
-    const all = new Uint8Array(songLoad.got);
-    let at = 0; for (const c of chunks) { all.set(c, at); at += c.length; }
-    return all.buffer;
-  }).catch((e) => { songBytes = null; throw e; });
+  songBytes ??= fetch(SONG_URL).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch((e) => { songBytes = null; throw e; });
   return songBytes;
 }
 // The preview's "slow connection" test: forget the downloaded song so the next roll fetches it again.
-export function forgetEndCreditsSong() { songBytes = null; songLoad.got = songLoad.total = 0; }
+export function forgetEndCreditsSong() { songBytes = null; }
 export const END_CREDITS = {
   songSec: 239,        // the Vector Theme is 3:59
+  // Jason (2026-12-17): "Make sure the song plays before you see the room code scroll from the bottom." *The roll
+  // starts moving this long (s of song) after the song starts; the screen's 1.2 s fade-in is over by then.
+  lead: 1.5,
   crossSec: 15,        // Jason (2026-12-16): a line takes "about 15 seconds" from the bottom edge to leaving the top
   logoAfter: 5,        // the VECTOR logo starts to rise this long after Thanks for playing reaches the middle
   // The bass drop: song time 1:20, where the title screen easter egg goes bright red. The logo must start rising at
@@ -126,14 +113,6 @@ const CSS = `
 .ec-skip { position: absolute; right: 14px; bottom: 14px; z-index: 6; font: 12px ui-monospace, Consolas, monospace; letter-spacing: .2em; color: #2a9152;
   background: transparent; border: 1px solid #1f4a31; border-radius: 8px; padding: 7px 12px; cursor: pointer; opacity: .55; }
 .ec-skip:hover { opacity: 1; color: ${GREEN}; }
-/* Loading screen (Jason, 2026-12-17): the credits wait for the song, so they start together. */
-.ec-load { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); z-index: 3; text-align: center; letter-spacing: .4em;
-  font-size: 13px; color: #7fb895; opacity: 0; transition: opacity .5s; pointer-events: none; }
-.ec-load.on { opacity: 1; }
-.ec-load .bar { margin-top: 14px; letter-spacing: .12em; font-size: 15px; color: ${GREEN}; text-shadow: 0 0 10px rgba(74,222,128,.5); white-space: pre; }
-.ec-load .bar i { font-style: normal; color: #1f4a31; text-shadow: none; }
-.ec-load .dots::after { content: ""; animation: ecDots 1.2s steps(4) infinite; }
-@keyframes ecDots { 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
 .ec.soft .ec-g, .ec.soft::after { animation: none !important; }
 `;
 let styled = false;
@@ -192,7 +171,6 @@ export function showEndCredits(data = {}, { volume = 1, startAt = 0, timing = {}
   el.innerHTML = `<div class="ec-red"></div><div class="ec-roll"><div class="ec-block ec-room"><small>ROOM</small><span data-decode>${esc(room)}</span></div>${blocks.join("")}</div>
     <div class="ec-end"><div class="ec-logobox">${LOGO_SVG}</div><div class="ec-tagline"></div></div>
     <div class="ec-flash"></div>
-    <div class="ec-load" aria-live="polite"><div><span class="lbl">LOADING THE SOUNDTRACK</span><span class="dots"></span></div><div class="bar"></div></div>
     <button type="button" class="ec-skip">SKIP ▸</button>`;
   document.body.append(el);
 
@@ -206,47 +184,47 @@ export function showEndCredits(data = {}, { volume = 1, startAt = 0, timing = {}
   // Jason (2026-12-16): each line about 15 s from the bottom to off the top, and the screen starts blank (ROOM comes
   // up from below). The logo rises once Thanks for playing has reached the middle.
   const need = vh() / 2 + lastMid; // px the roll travels until Thanks for playing reaches the middle
-  const fit = need / Math.max(1, T.drops[0] - T.dropGap - T.logoAfter);
+  const fit = need / Math.max(1, T.drops[0] - T.dropGap - T.logoAfter - T.lead);
   const speed = Math.min(Math.max(vh() / T.crossSec, fit), (vh() / T.crossSec) * T.maxSpeedUp);
   el.dataset.speedUp = (speed / (vh() / T.crossSec)).toFixed(2);
-  const yAt = (t) => vh() - parts[0].offsetTop - Math.max(0, t) * speed;
-  const logoSec = T.logoSec ?? need / speed + T.logoAfter;
+  const yAt = (t) => vh() - parts[0].offsetTop - Math.max(0, t - T.lead) * speed;
+  const logoSec = T.logoSec ?? T.lead + need / speed + T.logoAfter;
   const dropSec = T.dropSec ?? (T.drops.find((d) => d >= logoSec + T.dropGap) ?? logoSec + T.dropGap);
   el.dataset.logoSec = logoSec.toFixed(1);
   el.dataset.dropSec = dropSec.toFixed(1);
 
   // Sound: the Vector Theme through the Music bus, with an analyser for the bass (the red pulses with it).
-  // startSong() runs again, at the same place in the song, if the sound gets rebuilt after getting stuck (ui/sound.js).
-  // Loading (Jason, 2026-12-17: "add a loading screen for the credits"): the clock waits at its start until the song
-  // is ready, then song and credits start together. *The words only show if it takes more than 0.3 s; after 20 s, or
-  // if the song can't load or the game's sound is off, the credits roll without it (the song joins if it arrives).
-  // Starting together: data.syncAt (the server's clock, from the GM) is when every screen starts. Ready early: wait
-  // ("SYNCING WITH THE ROOM"). Late: start at once, at the spot the others have reached, song and roll alike.
-  let src = null, gain = null, an = null, bins = null, a = null, songBuf = null, loading = true, songReady = false, noSong = false;
-  const loadEl = el.querySelector(".ec-load"), barEl = loadEl.querySelector(".bar"), lblEl = loadEl.querySelector(".lbl");
-  const loadStart = performance.now();
-  const syncAt = Number(data.syncAt) || 0;
-  let clockReady = !syncAt;
-  if (syncAt) Promise.race([syncServerTime(), new Promise((r) => setTimeout(r, 3000))]).finally(() => { clockReady = true; });
-  const go = () => {
-    if (!loading) return;
-    loading = false;
-    const late = syncAt ? Math.max(0, (serverNow() - syncAt) / 1000) : 0;
-    t0 = performance.now() - (at + late) * 1000;
-    el.dataset.lateSec = late.toFixed(2);
-    loadEl.classList.remove("on");
-    playSong();
+  // The clock (song time, s): while the song plays it IS the song, read from the sound's own clock, so the roll can
+  // never get ahead of the music (Jason, 2026-12-17: "Make sure the song plays before you see the room code scroll
+  // from the bottom"; no loading screen). The screen sits black, the glitch characters drifting, until the song
+  // starts; a paused sound holds the roll too. Without a song (the game's sound off, *it can't load in 10 s, or its
+  // clock stops for 2 s while the page shows) the page's clock takes over; if the song turns up later it joins in
+  // at the same spot.
+  // The song itself starts from the screen's own drawing loop (watchClock), so it can't begin while the credits aren't
+  // being drawn (a tab in the background); the roll waits below the screen from the first moment.
+  let src = null, gain = null, an = null, bins = null, a = null, songBuf = null, noSong = false, songReady = false;
+  let clock = null; // { song: true, ctx, ctxAt, songAt } or { song: false, pageAt, songAt }
+  const at = { thanks: logoSec - T.logoAfter - 8, logo: logoSec - 1, drop: dropSec - 4 }[startAt] ?? Number(startAt) ?? 0;
+  const now = () => {
+    if (!clock) return at;
+    if (clock.song) return clock.songAt + Math.max(0, clock.ctx.currentTime - clock.ctxAt);
+    return clock.songAt + (performance.now() - clock.pageAt) / 1000;
   };
-  // The song from where the clock is now (0 when on time), fading in.
-  const playSong = () => {
-    if (!songBuf || !a || !gain || src || ended || !el.isConnected || a !== sound.ctx) return;
-    const off = (performance.now() - t0) / 1000;
-    if (off >= songBuf.duration - 0.1) return;
+  const pageClock = () => { clock = { song: false, pageAt: performance.now(), songAt: now() }; };
+  roll.style.transform = `translateY(${yAt(at)}px)`;
+  let firstFrameAt = 0;
+  let lastCtxTime = -1, lastCtxMove = performance.now();
+  // Play the song from song time "from" and hand the clock to it.
+  const playSong = (from) => {
+    if (!songBuf || !a || !gain || ended || !el.isConnected || a !== sound.ctx || from >= songBuf.duration - 0.1) return;
+    try { src?.stop(); } catch { /* not started */ }
     src = a.createBufferSource(); src.buffer = songBuf; src.connect(gain);
-    const now = a.currentTime;
-    gain.gain.cancelScheduledValues(now);
-    gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(volume, now + 1.5);
-    src.start(now, Math.max(0, off));
+    const when = a.currentTime + 0.05;
+    gain.gain.cancelScheduledValues(a.currentTime);
+    gain.gain.setValueAtTime(0, a.currentTime); gain.gain.linearRampToValueAtTime(volume, when + 0.03);
+    src.start(when, Math.max(0, from));
+    clock = { song: true, ctx: a, ctxAt: when, songAt: Math.max(0, from) };
+    lastCtxTime = -1; lastCtxMove = performance.now();
   };
   sound.unlock?.();
   const startSong = () => {
@@ -260,16 +238,27 @@ export function showEndCredits(data = {}, { volume = 1, startAt = 0, timing = {}
       songBuf = buf;
       if (!el.isConnected || ended || ctxNow !== sound.ctx) return;
       songReady = true;
-      if (!loading) playSong();
+      if (clock) playSong(now()); // already rolling (no song for 10 s, or a rebuilt sound): join at the same spot
     }).catch(() => { noSong = true; });
   };
-  const rebuilt = () => { if (!el.isConnected || ended) return; try { src?.stop(); } catch { /* gone */ } src = null; startSong(); };
+  // A stuck sound rebuilt (ui/sound.js): hold the place on the page's clock, then the song picks up there.
+  const rebuilt = () => { if (!el.isConnected || ended) return; if (clock?.song) pageClock(); try { src?.stop(); } catch { /* gone */ } src = null; startSong(); };
   window.addEventListener("vector-sound-rebuilt", rebuilt);
-  // The clock: performance time, started startAt seconds in (the song starts at the same moment, so this is song time).
-  // (the preview can name a moment: "thanks" a little before Thanks for playing, "logo", "drop")
-  const at = { thanks: logoSec - T.logoAfter - 8, logo: logoSec - 1, drop: dropSec - 4 }[startAt] ?? Number(startAt) ?? 0;
-  let t0 = performance.now() - at * 1000;
-  const now = () => (loading ? at : (performance.now() - t0) / 1000);
+  // Once a frame: start without the song when there's none; leave a stopped song's clock; go back to the song when
+  // its sound runs again.
+  const watchClock = () => {
+    if (!clock) {
+      firstFrameAt ||= performance.now();
+      if (songReady) playSong(at);
+      else if (noSong || performance.now() - firstFrameAt > 10000) pageClock();
+      return;
+    }
+    if (!a || a !== sound.ctx || !songBuf) return;
+    const ct = a.currentTime;
+    if (ct !== lastCtxTime) { lastCtxTime = ct; lastCtxMove = performance.now(); }
+    if (clock.song && document.visibilityState === "visible" && performance.now() - lastCtxMove > 2000) pageClock();
+    else if (!clock.song && a.state === "running" && performance.now() - lastCtxMove < 200 && lastCtxTime >= 0) playSong(now());
+  };
   startSong();
 
   const pics = [...roll.querySelectorAll(".ec-pic")];
@@ -329,20 +318,7 @@ export function showEndCredits(data = {}, { volume = 1, startAt = 0, timing = {}
   };
   const frame = () => {
     if (!el.isConnected) return;
-    if (loading) {
-      roll.style.transform = `translateY(${yAt(at)}px)`;
-      const waited = performance.now() - loadStart;
-      const ready = songReady || noSong, due = !syncAt || (clockReady && serverNow() >= syncAt);
-      if (waited > 20000 || (ready && due)) go();
-      else if (waited > 300) {
-        loadEl.classList.add("on");
-        lblEl.textContent = ready ? "SYNCING WITH THE ROOM" : "LOADING THE SOUNDTRACK";
-        const { got, total } = songLoad, n = 20, p = ready ? 1 : total ? Math.min(1, got / total) : 0;
-        const full = Math.round(p * n);
-        barEl.innerHTML = total || ready ? `${"█".repeat(full)}<i>${"░".repeat(n - full)}</i> ${String(Math.round(p * 100)).padStart(3)}%` : "";
-      }
-      if (loading) { if (Math.random() < 0.12) spawn(false); raf = requestAnimationFrame(frame); return; }
-    }
+    watchClock();
     const t = now();
     roll.style.transform = `translateY(${yAt(t)}px)`;
     for (const p of pics) {

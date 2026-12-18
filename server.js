@@ -164,9 +164,6 @@ function openStream(request, response) {
 async function handleApi(request, response, url) {
   const parts = url.pathname.split("/").filter(Boolean); // ["api", ...]
 
-  // The server's clock, so every screen in a room can start the end credits at the same moment (net/servertime.js).
-  if (parts[1] === "time" && request.method === "GET") return json(response, 200, { now: Date.now() });
-
   if (parts[1] === "info" && request.method === "GET") {
     // Online (Render) there's no Wi-Fi to share: players use the site's own address.
     return json(response, 200, { port: activePort, addresses: process.env.RENDER ? [] : lanAddresses() });
