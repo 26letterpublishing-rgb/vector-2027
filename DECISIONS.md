@@ -7414,7 +7414,7 @@ Jason: "If it helps, add a loading screen for the credits"
 
 ## 2026-12-17: The end credits start at the same moment on every screen
 
-Jason: "Can you have the loading screen make a slight attempt to synchronize everyones phones to play at the same time? Don't make the game freeze but use the loading period to try to have everything play simotaniously"
+Jason: "Can you have the loading screen make a slight attempt to synchronize everyones phones to play at the same time? Don't make the game freeze but use the loading period to try to have everything play simultaneously"
 
 - Every screen asks the server for its clock a few times (it uses the quickest answer), so they all share one clock.
 - When the GM presses Roll credits, the credits are sent with a start moment on that clock, *4 s ahead. Every screen loads the song meanwhile.
