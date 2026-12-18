@@ -57,7 +57,7 @@ function sample() {
   const cast = castPart.split("\n").map((l) => l.split("|").map((s) => s.trim())).filter(([c]) => c)
     .map(([character, player], i) => ({ character, player, id: String(96261839 + i * 7310457).slice(0, 8), score: [35, 12, 61, 8][i % 4], portrait: `assets/portraits/${["human-03", "draco-05", "nordic-female-02", "grey-male-01"][i % 4]}.png` }));
   const npcs = npcPart.split("\n").map((s) => s.trim()).filter(Boolean);
-  return { room: "DGLV", director: $("gm").value, cast, npcs, record: { playTime: "41h 12m", milestones: 14, from: "Jan 1, 2081", to: "Mar 18, 2081" } };
+  return { room: "DGLV", director: $("gm").value, cast, npcs, record: { playTime: "41h 12m", milestones: 14, from: "Jan 1, 2081", to: "Mar 18, 2081", topDamage: { amount: 412, by: cast[0]?.character || "Derek Mercer" } } };
 }
 // Slow connection: the song's download is dripped out over about 8 s (only on this page).
 const realFetch = window.fetch.bind(window);

@@ -122,7 +122,7 @@ const CSS = `
 @keyframes ecTear { 0% { transform: translateX(-12px); filter: drop-shadow(4px 0 #ff3fa4) drop-shadow(-4px 0 #3ff0ff); } 50% { transform: translateX(9px); } 100% { transform: none; } }
 .ec-tagline { font-size: clamp(13px, 3.4vw, 20px); letter-spacing: .55em; color: #9bd8b0; min-height: 1.5em; }
 .ec-thx .t { font-size: clamp(26px, 7vw, 46px); color: #d6ffe3; text-shadow: 0 0 18px rgba(74,222,128,.6); letter-spacing: .06em; }
-.ec-thx .z { margin-top: 10px;  font-size: clamp(15px, 4vw, 22px); letter-spacing: .3em; color: ${GREEN}; }
+.ec-game { font-size: clamp(18px, 4.6vw, 30px); letter-spacing: .18em; color: #d6ffe3; text-shadow: 0 0 16px rgba(74,222,128,.55); margin-bottom: 18px; }
 .ec-skip { position: absolute; right: 14px; bottom: 14px; z-index: 6; font: 12px ui-monospace, Consolas, monospace; letter-spacing: .2em; color: #2a9152;
   background: transparent; border: 1px solid #1f4a31; border-radius: 8px; padding: 7px 12px; cursor: pointer; opacity: .55; }
 .ec-skip:hover { opacity: 1; color: ${GREEN}; }
@@ -168,21 +168,27 @@ export function showEndCredits(data = {}, { volume = 1, startAt = 0, timing = {}
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-label", "End credits");
   // Each name is its own part, so the space between parts can spread evenly (a heading rides with its first name).
+  // Order (Jason, 2026-12-17): Directed by (the GM's name), the cast, the NPCs, the room code, the campaign record,
+  // "Vector: Escape the Network created by Zombiemouse (j.keech)", Presented by 26 Letter Publishing, Thanks for playing.
   const blocks = [];
+  // Jason (2026-12-17): the GM's name (asked after the warning) in place of THE GM.
+  blocks.push(`<div class="ec-block"><div class="ec-dir">DIRECTED BY<b data-decode>${esc(String(data.director || "").trim() || "THE GM")}</b></div></div>`);
   if (cast.length) blocks.push(`<div class="ec-block"><div class="ec-head">THE CAST</div>${cast.map((c) => `<div class="ec-person">${c.portrait ? `<img class="ec-pic" src="${esc(c.portrait)}" alt="" draggable="false">` : ""}<div class="ec-who">
       <div class="ec-name" data-decode>${esc(c.character)}</div>${c.player ? `<div class="ec-by">played by <b>${esc(c.player)}</b></div>` : ""}
       ${c.id || c.score != null ? `<div class="ec-tag">${c.id ? `ID ${esc(c.id)}` : ""}${c.id && c.score != null ? " · " : ""}${c.score != null ? `VECTOR SCORE ${esc(c.score)}%` : ""}</div>` : ""}</div></div>`).join("")}</div>`);
   if (npcs.length) blocks.push(`<div class="ec-block"><div class="ec-head">ALSO STARRING</div>${npcs.map((n) => `<div class="ec-npc" data-decode>${esc(n)}</div>`).join("")}</div>`);
+  blocks.push(`<div class="ec-block ec-room"><small>ROOM</small><span data-decode>${esc(room)}</span></div>`);
   if (record) blocks.push(`<div class="ec-block"><div class="ec-head">CAMPAIGN RECORD</div><div class="ec-rec">
       ${record.playTime ? `<span>PLAY TIME</span><b>${esc(record.playTime)}</b>` : ""}
       ${record.milestones != null ? `<span>MILESTONES</span><b>${esc(record.milestones)}</b>` : ""}
-      ${record.from ? `<span>IN-GAME</span><b>${esc(record.from)}${record.to && record.to !== record.from ? ` → ${esc(record.to)}` : ""}</b>` : ""}</div></div>`);
-  // Jason (2026-12-17): the GM's name (asked after the warning) in place of THE GM.
-  blocks.push(`<div class="ec-block"><div class="ec-dir">DIRECTED BY<b data-decode>${esc(String(data.director || "").trim() || "THE GM")}</b></div></div>`);
+      ${record.from ? `<span>IN-GAME</span><b>${esc(record.from)}${record.to && record.to !== record.from ? ` → ${esc(record.to)}` : ""}</b>` : ""}
+      ${record.topDamage ? `<span>HIGHEST DAMAGE</span><b>${esc(record.topDamage.amount)} by ${esc(record.topDamage.by)}</b>` : ""}</div></div>`);
+  // *The game's name on its own line, then "created by" as Directed by is set. ZOMBIEMOUSE keeps its title-screen glitch.
+  blocks.push(`<div class="ec-block"><div class="ec-game">VECTOR: ESCAPE THE NETWORK</div><div class="ec-dir">CREATED BY<b><span class="z">ZOMBIEMOUSE</span> (J.KEECH)</b></div></div>`);
   blocks.push(`<div class="ec-block"><div class="ec-pres">PRESENTED BY</div>${MARK_SVG}<div class="ec-co">26 LETTER PUBLISHING</div></div>`);
-  // Jason (2026-12-16): "Thanks for playing - Zombiemouse" is now the last line of the credits.
-  blocks.push(`<div class="ec-block ec-thx"><div class="t">Thanks for playing</div><div class="z">– ZOMBIEMOUSE</div></div>`);
-  el.innerHTML = `<div class="ec-red"></div><div class="ec-roll"><div class="ec-block ec-made"><div class="ec-dir">CREATED BY<b data-decode>ZOMBIEMOUSE</b></div></div><div class="ec-block ec-room"><small>ROOM</small><span data-decode>${esc(room)}</span></div>${blocks.join("")}</div>
+  // Jason (2026-12-17): the last line is "Thanks for playing" (without Zombiemouse, who moved up).
+  blocks.push(`<div class="ec-block ec-thx"><div class="t">Thanks for playing</div></div>`);
+  el.innerHTML = `<div class="ec-red"></div><div class="ec-roll">${blocks.join("")}</div>
     <div class="ec-end"><div class="ec-logobox">${LOGO_SVG}</div><div class="ec-tagline"></div></div>
     <div class="ec-flash"></div>
     <button type="button" class="ec-skip">SKIP ▸</button>`;
@@ -195,7 +201,7 @@ export function showEndCredits(data = {}, { volume = 1, startAt = 0, timing = {}
   const gap = 90;
   parts.forEach((p, i) => { if (i) p.style.marginTop = `${gap}px`; });
   const last = parts.at(-1), lastMid = last.offsetTop + last.offsetHeight / 2;
-  // Jason (2026-12-16): each line about 15 s from the bottom to off the top, and the screen starts blank (ROOM comes
+  // Jason (2026-12-16): each line about 15 s from the bottom to off the top, and the screen starts blank (the first credit comes
   // up from below). The logo rises once Thanks for playing has reached the middle.
   const need = vh() / 2 + lastMid; // px the roll travels until Thanks for playing reaches the middle
   const fit = need / Math.max(1, T.drops[0] - T.dropGap - T.logoAfter - T.lead);
@@ -204,9 +210,9 @@ export function showEndCredits(data = {}, { volume = 1, startAt = 0, timing = {}
   const yAt = (t) => vh() - parts[0].offsetTop - Math.max(0, t - T.lead) * speed;
   const logoSec = T.logoSec ?? T.lead + need / speed + T.logoAfter;
   // Jason (2026-12-17): the glitch characters "start off scarce, and only are at their full twinkle by the time the
-  // room code displays". roomSec: when the room code comes up from the bottom edge. *From a tenth, building up faster
-  // towards the end.
-  const roomSec = T.lead + (roll.querySelector(".ec-room").offsetTop - parts[0].offsetTop) / speed;
+  // room code displays" (the room code was the first credit then; now Directed by is). *Full when the credit after
+  // Directed by comes up from the bottom edge; from a tenth, building up faster towards the end.
+  const roomSec = T.lead + ((parts[1] || parts[0]).offsetTop - parts[0].offsetTop) / speed;
   const twinkle = (t) => { const p = Math.max(0, Math.min(1, t / roomSec)); return 0.1 + 0.9 * p * p; };
   const dropSec = T.dropSec ?? (T.drops.find((d) => d >= logoSec + T.dropGap) ?? logoSec + T.dropGap);
   el.dataset.logoSec = logoSec.toFixed(1);
@@ -394,10 +400,10 @@ export function showEndCredits(data = {}, { volume = 1, startAt = 0, timing = {}
   // ZOMBIEMOUSE glitches now and then, as on the title screen
   const zombieGlitch = () => {
     if (soft) return;
-    const z = el.querySelector(".ec-thx .z"), real = z.textContent;
+    const z = el.querySelector(".ec-dir .z"), real = z.textContent;
     const burst = () => {
       if (!z.isConnected || ended) return;
-      const chars = [...real], picks = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].sort(() => Math.random() - 0.5).slice(0, 2);
+      const chars = [...real], picks = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].sort(() => Math.random() - 0.5).slice(0, 2);
       let f = 0;
       const tick = () => { if (f++ < 4) { z.textContent = chars.map((c, i) => (picks.includes(i) ? gib() : c)).join(""); setTimeout(tick, 60); } else z.textContent = real; };
       tick();

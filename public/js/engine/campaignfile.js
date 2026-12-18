@@ -22,6 +22,7 @@ export const CAMPAIGN_FORMAT = "vector-campaign";
 import { cleanStock } from "./weaponlottery.js";
 import { cleanStory } from "./story.js";
 import { cleanNetRoom } from "./networktasks.js";
+import { cleanTopDamage } from "./topdamage.js";
 export const CAMPAIGN_VERSION = 1;
 export const CAMPAIGN_EXTENSION = ".vector-campaign.json";
 const MAX_PARTY = 40;
@@ -33,7 +34,7 @@ const int = (v, lo, hi, fallback = lo) => {
 };
 
 // What goes in the file. The clock is saved paused (its reading right now).
-export function campaignFile({ room = null, characters = {}, clock = null, milestones = 0, npcs = [], commandWindowBonus = 0, weaponStock = null, story = null, setup = null, blackMarket = false, networkRoom = null, lore = null }, now = new Date()) {
+export function campaignFile({ room = null, characters = {}, clock = null, milestones = 0, npcs = [], commandWindowBonus = 0, weaponStock = null, story = null, setup = null, blackMarket = false, networkRoom = null, lore = null, topDamage = null }, now = new Date()) {
   const c = clock || newClock();
   return {
     format: CAMPAIGN_FORMAT,
@@ -55,6 +56,8 @@ export function campaignFile({ room = null, characters = {}, clock = null, miles
     networkRoom: cleanNetRoom(networkRoom),
     // Lore Videos: the setting, what's released, who has been shown what.
     lore: cleanLore(lore, c),
+    // The highest damage of the campaign and who dealt it (the end credits).
+    topDamage: cleanTopDamage(topDamage),
     settings: { commandWindowBonus: int(commandWindowBonus, 0, 3600, 0) },
   };
 }
@@ -110,6 +113,7 @@ export function readCampaignFile(source) {
     npcs: npcs.length ? npcs : null, // null: keep the GM's current library
     commandWindowBonus: int(data.settings?.commandWindowBonus, 0, 3600, 0),
     lore: cleanLore(data.lore, clock),
+    topDamage: cleanTopDamage(data.topDamage), // older files: none yet
     networkRoom: data.networkRoom ? cleanNetRoom(data.networkRoom) : null, // older files: the room keeps its own
   };
   return { ok: true, campaign, skipped };

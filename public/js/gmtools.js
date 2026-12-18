@@ -243,7 +243,7 @@ export function creditsData(ui) {
   const builtIn = new Set(DEFAULT_NPCS.map((n) => n.id));
   const npcs = [...new Set((g.npcs || []).filter((n) => !builtIn.has(n.id)).map((n) => String(n.name || "").trim()).filter(Boolean))];
   const ms = clockMs(h.clock), start = cleanStartDate(h.clock.startDate);
-  const record = { playTime: formatPlayTime(ms), milestones: h.milestones || 0, from: formatGameDate(gameDate(start, 0)), to: formatGameDate(gameDate(start, ms)) };
+  const record = { playTime: formatPlayTime(ms), milestones: h.milestones || 0, from: formatGameDate(gameDate(start, 0)), to: formatGameDate(gameDate(start, ms)), topDamage: h.topDamage };
   return { room: h.code || "", cast, npcs, record };
 }
 

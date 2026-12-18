@@ -94,6 +94,7 @@ import { syncRevGlitch, returnRevGlitch } from "./engine/revglitch.js";
 import { playPathetic } from "./ui/pathetic.js"; // Ghost Eyes #25 on the damage dice (2026-12-15)
 import { setUpDrones, droneActionTap, droneHexTap, droneHint, droneHighlights, droneAimText, isDroneHexPick, DRONE_ACTION_NAMES } from "./fight/drones.js"; // Drone Shepherd (fight/drones.js)
 import { isDroneAction, cleanDroneChoice } from "./engine/drones.js"; // Drone Shepherd (fight/drones.js)
+import { topDamageKey, withHit } from "./engine/topdamage.js";
 import { syncDeathSaves, deathEvent } from "./fight/deathsave.js"; // Death saves (engine/deathsave.js)
 import { checkThresholdTutorial, fightReveal, queueStartingCards, checkRevealedAttributes, celebratePurchase, checkActionUnlocks, checkAiming, checkExertion, checkInsight, checkMilestones, checkReverence, checkTutorials, queueCard, readSeen, animationBusy, renderInbox, runCardQueue, teach } from "./fight/cards.js";
 
@@ -238,6 +239,16 @@ if (PRACTICE) combat.state.practice = true;
 combat.useFightAbility = (unitId, id, opts = {}) => useFightAbility(combat, unitId, id, opts);
 // Unseen Movement: everyone but the Ghostwalker sees them "teleport" from their old spot (fade, glitch, sound).
 combat.on((event) => { if (event.type === "unseen-reveal" && event.moved && event.unitId !== ownSeenId()) map.unseenReveal(event.unitId, event.from); });
+// The campaign's highest damage (engine/topdamage.js): the GM's fight screen keeps the record for the end credits.
+combat.on((event) => {
+  if (!ENCOUNTER || guest || (event.type !== "damage" && event.type !== "drone-damage") || !(event.amount > 0)) return;
+  const by = combat.unit(event.attackerId)?.character?.name;
+  try {
+    const key = topDamageKey(ENCOUNTER.code), now = JSON.parse(localStorage.getItem(key) || "null");
+    const next = withHit(now, event.amount, by);
+    if (next && next.amount !== now?.amount) localStorage.setItem(key, JSON.stringify(next));
+  } catch { /* storage blocked */ }
+});
 combat.on((event) => deathEvent(event)); // Death saves: Game Over on the dying player's screen only (fight/deathsave.js)
 combat.on((event) => courierEvent(event)); // Hot Delivery / Care Package drops (fight/courier.js)
 combat.on((event) => shapeshiftEvent(event)); // Draco Prime's Shapeshift into the party roster (fight/shapeshift.js)

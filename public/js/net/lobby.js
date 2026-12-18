@@ -81,6 +81,7 @@ export const REQUEST_ACTIONS = {
   },
 };
 import { runFetch, listNames } from "../engine/couriertricks.js"; // Drone Shepherd: Fetch
+import { topDamageKey, cleanTopDamage } from "../engine/topdamage.js";
 import { NETWORK_STATS, newNetwork, cleanProfile, hashSeed, clampScore, clampRating, sessionRise, upgradeNetwork, playerNetworkView, CREDIT_START, clampCredit, creditTick } from "../engine/network.js";
 
 // Reverence (from Spaceship Architect): a player meta-currency. Spend 2 to
@@ -927,7 +928,7 @@ export class LobbyHost {
     // Closed while the server was answering: this room is no longer the tab's, so it mustn't replace the saved one.
     if (this.closed) throw new Error("This room was closed.");
     if (wanted && code !== wanted) {
-      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, stockKey, storyKey, inboxKey, bdayKey, setupKey, netKey, loreRoomKey, (c) => `vector.blackmarket.${c}`, (c) => `vector.bmroom.${c}`, (c) => `vector.ghostChapter.${c}`]) {
+      for (const key of [rosterKey, CLOCK_KEY, (c) => `vector.milestones.${c}`, stockKey, storyKey, inboxKey, bdayKey, setupKey, netKey, loreRoomKey, (c) => `vector.blackmarket.${c}`, (c) => `vector.bmroom.${c}`, (c) => `vector.ghostChapter.${c}`, topDamageKey]) {
         const value = localStorage.getItem(key(wanted));
         if (value != null) localStorage.setItem(key(code), value);
       }
@@ -983,6 +984,9 @@ export class LobbyHost {
   // Abilities exist. A choice waits on the character until the player makes
   // it (even if offline).
   get milestoneKey() { return `vector.milestones.${this.code}`; }
+  // The campaign's highest damage and who dealt it (engine/topdamage.js; the GM's fight screen writes it).
+  get topDamage() { try { return cleanTopDamage(JSON.parse(localStorage.getItem(topDamageKey(this.code)) || "null")); } catch { return null; } }
+  set topDamage(v) { try { const t = cleanTopDamage(v); if (t) localStorage.setItem(topDamageKey(this.code), JSON.stringify(t)); else localStorage.removeItem(topDamageKey(this.code)); } catch { /* storage blocked */ } }
   get milestones() { return Number(localStorage.getItem(this.milestoneKey)) || 0; }
 
   milestoneComplete(rng = Math.random) {
@@ -1178,7 +1182,7 @@ export class LobbyHost {
   // ---- Campaign files (Jason, 2026-11-29) ----
   // Everything this room keeps on the GM's computer, for engine/campaignfile.js.
   campaignData({ npcs = [], commandWindowBonus = 0 } = {}) {
-    return { room: this.code, characters: this.characters, clock: this.clock, milestones: this.milestones, npcs, commandWindowBonus, weaponStock: this.weaponStock, story: this.story, setup: this.setup, blackMarket: this.bmUnlocked, networkRoom: this.net, lore: this.lore };
+    return { room: this.code, characters: this.characters, clock: this.clock, milestones: this.milestones, npcs, commandWindowBonus, weaponStock: this.weaponStock, story: this.story, setup: this.setup, blackMarket: this.bmUnlocked, networkRoom: this.net, lore: this.lore, topDamage: this.topDamage };
   }
 
   // Replace this room's campaign with one read from a file (readCampaignFile).
@@ -1197,6 +1201,7 @@ export class LobbyHost {
     if (campaign.networkRoom) this.net = campaign.networkRoom;
     this.clock = { ...campaign.clock, runningSince: null };
     this.lore = campaign.lore;
+    this.topDamage = campaign.topDamage;
     this.saveClock(); // also delivers anything due, tells the players and redraws
   }
 
