@@ -242,7 +242,10 @@ combat.on((event) => { if (event.type === "unseen-reveal" && event.moved && even
 // The campaign's highest damage (engine/topdamage.js): the GM's fight screen keeps the record for the end credits.
 combat.on((event) => {
   if (!ENCOUNTER || guest || (event.type !== "damage" && event.type !== "drone-damage") || !(event.amount > 0)) return;
-  const by = combat.unit(event.attackerId)?.character?.name;
+  // Jason (2026-12-17): "I don't like the idea of NPCs holding the highest damage record. Make it PC exclusive."
+  const attacker = combat.unit(event.attackerId)?.character;
+  if (attacker?.team !== "pc") return;
+  const by = attacker.name;
   try {
     const key = topDamageKey(ENCOUNTER.code), now = JSON.parse(localStorage.getItem(key) || "null");
     const next = withHit(now, event.amount, by);

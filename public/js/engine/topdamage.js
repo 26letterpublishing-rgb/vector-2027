@@ -1,7 +1,7 @@
 // The campaign's highest damage (Jason, 2026-12-17: "a new stat 'highest damage achieved' which remembers the
 // highest damage applied through the whole campaign, and who delt it"; the end credits show "Highest Damage: 99999
 // by (character name)"). The GM's fight screen keeps it on the GM's computer, per room, and it travels in campaign
-// files. *Every hit counts, the GM's NPCs' too; a tie keeps the first.
+// files. Only the PCs' hits count (Jason, 2026-12-17: "Make it PC exclusive"); *a tie keeps the first.
 export const topDamageKey = (code) => `vector.topDamage.${code}`;
 
 export function cleanTopDamage(v) {

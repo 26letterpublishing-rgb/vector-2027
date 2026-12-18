@@ -122,6 +122,7 @@ const CSS = `
 @keyframes ecTear { 0% { transform: translateX(-12px); filter: drop-shadow(4px 0 #ff3fa4) drop-shadow(-4px 0 #3ff0ff); } 50% { transform: translateX(9px); } 100% { transform: none; } }
 .ec-tagline { font-size: clamp(13px, 3.4vw, 20px); letter-spacing: .55em; color: #9bd8b0; min-height: 1.5em; }
 .ec-thx .t { font-size: clamp(26px, 7vw, 46px); color: #d6ffe3; text-shadow: 0 0 18px rgba(74,222,128,.6); letter-spacing: .06em; }
+.ec-same { display: block; margin-top: 6px; }
 .ec-game { font-size: clamp(18px, 4.6vw, 30px); letter-spacing: .18em; color: #d6ffe3; text-shadow: 0 0 16px rgba(74,222,128,.55); margin-bottom: 18px; }
 .ec-skip { position: absolute; right: 14px; bottom: 14px; z-index: 6; font: 12px ui-monospace, Consolas, monospace; letter-spacing: .2em; color: #2a9152;
   background: transparent; border: 1px solid #1f4a31; border-radius: 8px; padding: 7px 12px; cursor: pointer; opacity: .55; }
@@ -183,8 +184,9 @@ export function showEndCredits(data = {}, { volume = 1, startAt = 0, timing = {}
       ${record.milestones != null ? `<span>MILESTONES</span><b>${esc(record.milestones)}</b>` : ""}
       ${record.from ? `<span>IN-GAME</span><b>${esc(record.from)}${record.to && record.to !== record.from ? ` → ${esc(record.to)}` : ""}</b>` : ""}
       ${record.topDamage ? `<span>HIGHEST DAMAGE</span><b>${esc(record.topDamage.amount)} by ${esc(record.topDamage.by)}</b>` : ""}</div></div>`);
-  // *The game's name on its own line, then "created by" as Directed by is set. ZOMBIEMOUSE keeps its title-screen glitch.
-  blocks.push(`<div class="ec-block"><div class="ec-game">VECTOR: ESCAPE THE NETWORK</div><div class="ec-dir">CREATED BY<b><span class="z">ZOMBIEMOUSE</span> (J.KEECH)</b></div></div>`);
+  // *The game's name on its own line, then "CREATED BY"; under it ZOMBIEMOUSE (J.KEECH) in the same font and size as
+  // "CREATED BY" (Jason, 2026-12-17). ZOMBIEMOUSE keeps its title-screen glitch.
+  blocks.push(`<div class="ec-block"><div class="ec-game">VECTOR: ESCAPE THE NETWORK</div><div class="ec-dir">CREATED BY<span class="ec-same"><span class="z">ZOMBIEMOUSE</span> (J.KEECH)</span></div></div>`);
   blocks.push(`<div class="ec-block"><div class="ec-pres">PRESENTED BY</div>${MARK_SVG}<div class="ec-co">26 LETTER PUBLISHING</div></div>`);
   // Jason (2026-12-17): the last line is "Thanks for playing" (without Zombiemouse, who moved up).
   blocks.push(`<div class="ec-block ec-thx"><div class="t">Thanks for playing</div></div>`);
@@ -200,6 +202,9 @@ export function showEndCredits(data = {}, { volume = 1, startAt = 0, timing = {}
   // Jason (2026-12-16): "list the credits one after another. Don't have that large gap between names." *A fixed 90px between sections.
   const gap = 90;
   parts.forEach((p, i) => { if (i) p.style.marginTop = `${gap}px`; });
+  // Jason (2026-12-17): "a much much wider gap" between 26 Letter Publishing and Thanks for playing. *Most of a screen (70%).
+  const thx = roll.querySelector(".ec-thx");
+  if (thx) thx.style.marginTop = `${Math.round(Math.max(gap, vh() * 0.7))}px`;
   const last = parts.at(-1), lastMid = last.offsetTop + last.offsetHeight / 2;
   // Jason (2026-12-16): each line about 15 s from the bottom to off the top, and the screen starts blank (the first credit comes
   // up from below). The logo rises once Thanks for playing has reached the middle.

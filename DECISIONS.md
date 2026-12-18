@@ -7454,3 +7454,11 @@ Jason: "1 - Remove created by Zombiemouse 2 - Just before the 26letterpublishing
 - Highest Damage: the GM's fight screen keeps the campaign's biggest single hit and who dealt it, on the GM's computer per room (engine/topdamage.js). It goes in campaign files and moves with the room. In the Campaign Record: "HIGHEST DAMAGE 99999 by NAME"; not shown until a hit has landed. *Every hit counts, NPCs' too; a tie keeps the first.
 - *The glitch characters now reach their full amount when the credit after Directed by comes up (the room code was the first credit when Jason asked for that; it's further down now).
 - Tested: in the Newbie Room's fight, hits of 37 (Robin), 12 (Robin), 52 (OP Johnson) left "52 by OP Johnson"; the credits showed the new order with that line. Campaign file round trip in the tests.
+
+## 2026-12-17: Highest Damage is PCs only; Zombiemouse line matches; a wide gap before Thanks for playing
+
+Jason: "I don't like the idea if NPCs holding the highest damage record. Make it PC exclusive. The text "Zombiemouse jkeech should be the same font and size of the text "created by" Theres hardly any gap at all between the 26letterpublishing logo and thanks for playing. (see screenshot). make it a much much wider gap"
+
+- Highest Damage only counts hits by PCs.
+- "ZOMBIEMOUSE (J.KEECH)" is now set exactly like "CREATED BY" above it (same font, size, spacing and colour), still on its own line.
+- *The gap before Thanks for playing is 70% of the screen's height (568 px on a phone, was 90 px). The logo and the drop still land at the same song times (checked on a phone-sized screen: no speed-up needed).
