@@ -1110,7 +1110,7 @@ function renderActionBox() {
   let html = "";
   practicePill();
   if (atHome()) html = homeHTML();
-  else if (s.status === "setup") html = app.view === "gm" ? setupHTML() : `<div class="turn-row"><span class="prompt">waiting for the GM to begin combat</span></div><div class="status-line">${guest ? (guest.seat ? `You are playing <b>${escapeHtml(combat.unit(guest.seat).character.name)}</b>. The GM places the fighters and begins combat.` : "Pick a fighter to play (Settings › Room).") : "Switch to <b>GM view</b> to place the fighters and click Begin Combat."}</div>`;
+  else if (s.status === "setup") html = app.view === "gm" && !WATCH_CODE ? setupHTML() : `<div class="turn-row"><span class="prompt">waiting for the GM to begin combat</span></div><div class="status-line">${WATCH_CODE ? "The GM is placing the fighters." : guest ? (guest.seat ? `You are playing <b>${escapeHtml(combat.unit(guest.seat).character.name)}</b>. The GM places the fighters and begins combat.` : "Pick a fighter to play (Settings › Room).") : "Switch to <b>GM view</b> to place the fighters and click Begin Combat."}</div>`;
   else if (s.status === "ended") html = `<div class="turn-row"><span class="prompt">combat ended</span></div><div class="status-line">${app.view === "gm" ? "Reset Combat for a rematch." : "Waiting for the GM."}</div>`;
   else if (p?.type === "decision" && controls(combat.unit(p.unitId))) html = decisionHTML(combat.unit(p.unitId));
   else if (p?.type === "resolution" && (p.step.endsWith("-exertion") || p.step === "damage-confirm")) html = exertionHTML(p);
@@ -2047,7 +2047,7 @@ function renderMapSeen(now) {
       targets = (a?.targets || []).map((id) => combat.mapObject(id)?.hex).filter(Boolean);
     }
   }
-  map.setHighlights({ targets, dest, placeable: s.status === "setup" && app.view === "gm", picking: isMoveId(app.sel?.actionId) || ["mech-rockets", "laser-dash"].includes(app.sel?.actionId) || isDroneHexPick(app.sel?.actionId) /* Drone Shepherd */ });
+  map.setHighlights({ targets, dest, placeable: s.status === "setup" && app.view === "gm" && !WATCH_CODE, picking: isMoveId(app.sel?.actionId) || ["mech-rockets", "laser-dash"].includes(app.sel?.actionId) || isDroneHexPick(app.sel?.actionId) /* Drone Shepherd */ });
   // Map brushes: only the GM, only before Begin Combat (terrain: 3D arenas only).
   const brush = s.status === "setup" && app.view === "gm" && !guest ? TOOL_BRUSH[app.tool] || null : null;
   map.brush = brush && !(brush.kind === "terrain" && map.flat) ? brush : null;
@@ -2618,6 +2618,7 @@ function renderLogo() {
 
 let last = performance.now();
 function frame(now) {
+  if (WATCH_CODE) requestAnimationFrame(frame); // a stream keeps drawing even if one frame fails
   const dtMs = Math.min(100, now - last);
   last = now;
   app.frameMs = app.frameMs * 0.9 + dtMs * 0.1;
@@ -2628,7 +2629,7 @@ function frame(now) {
     renderClock();
     const waiting = `<div class="turn-row"><span class="prompt"><span class="pulse-dot-inline"></span>connecting to room ${roomCode}</span></div><div class="status-line">Waiting for the GM's room to answer.</div>`;
     if (app.sig !== "connecting") { app.sig = "connecting"; app.refs = {}; $("actionBox").innerHTML = waiting; }
-    requestAnimationFrame(frame);
+    if (!WATCH_CODE) requestAnimationFrame(frame);
     return;
   }
   // Only the GM's device runs the clock; guests mirror it.
@@ -2653,7 +2654,7 @@ function frame(now) {
   runCardQueue();
   telemetry.tick(dt);
   updateVitals(now);
-  requestAnimationFrame(frame);
+  if (!WATCH_CODE) requestAnimationFrame(frame);
 }
 
 // ---------- room UI (Settings › Room, the room chip, the phone join screen) ----------
