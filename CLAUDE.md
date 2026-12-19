@@ -45,6 +45,11 @@ the working build; `../Vector 2027/` is Codex's old build.
   elements, which delete and retype. The intro plays once per browser session (`vector.introSeen`).
 - Lore Videos (2026-12-12): `engine/lorevideos.js` (episode list, release rules; room state `h.lore`), `ui/lorevideos.js` (player with Skip, inbox dropdown), `css/lorevideos.css`; main.js `loreCheck()` holds the award cards (`app.loreHold`) until the video is done; GM setting in gmtools `loreHTML`.
 - Delayed strikes (2026-12-13): `engine/strikes.js` (Special Delivery, Kamikaze Drone: `state.strikes`, 5 s, marked hexes drawn by map.js `renderStrikes`).
+- Stream overlay (2026-12-18): `stream-overlay.html?room=CODE&obs=1` (OBS Browser Source, 1920×1080; no room = samples). G.M. camera left,
+  players 2×2 right, the fight screen in the middle as `duel.html?watch=CODE` (main.js `startWatch`: watch-only, muted, GM view).
+  Server: `stream?watch=ID` watchers get every to-players message, are never players; HostRoom keeps syncing while one watches.
+  Rolls: combat.js `announceDice` emits `dice-roll` from `submitRoll`; the overlay replays it with `rollPool({ showValues })`.
+  GM Settings › Stream overlay shows the address.
 - Death saves: `engine/deathsave.js` (rules), `fight/deathsave.js` (`playScene`/`syncScene` run the scene on the dying player's screen), `ui/deathscene.js` (glitch, melt, slow grey dice, tone, heartbeat), `ui/screenpicture.js` (the melt's one canvas picture; page copies crashed iPhones), `ui/dicerun.js` (Die Fusion / Dice Explosions! for these rolls).
 - `public/js/ui/sheetview.js`: read-only sheet used by the menu. `ui/sprites.js`: icon list (`spriteLabel` = shown names). `ui/iconstrip.js`: the creation icon strip (preview `icon-carousel-preview.html`).
 - Edit files with the Edit tool or Node, not PowerShell `Get-Content`/`Set-Content`

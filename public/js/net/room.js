@@ -44,6 +44,7 @@ export class HostRoom {
     this.code = null;
     this.token = null;
     this.players = [];        // [{ id, name, online }]
+    this.watchers = 0;        // stream overlays watching (stream-overlay.html)
     this.seats = {};          // unitId -> playerId
     this.events = [];
     this.lastSync = 0;
@@ -161,6 +162,8 @@ export class HostRoom {
       this.players = msg.players;
       for (const p of this.players) if (p.online && !before.has(p.id)) this.sendFull(p.id);
       this.onChange();
+    } else if (msg.type === "watchers") {
+      this.watchers = msg.count || 0;
     } else if (msg.type === "hello") {
       this.sendFull(msg.from);
     } else if (msg.type === "from-player") {
@@ -236,7 +239,7 @@ export class HostRoom {
   // Called every animation frame.
   tick(now) {
     if (!this.code || this.status !== "live") return;
-    if (!this.players.some((p) => p.online)) { this.events = []; return; }
+    if (!this.players.some((p) => p.online) && !this.watchers) { this.events = []; return; }
     if (this.inFlight || now - this.lastSync < SYNC_MS) return;
     this.lastSync = now;
     const events = this.events;
@@ -252,11 +255,13 @@ export class GuestRoom {
   // playerId: this tab's identity (see identity.js claimPlayerId).
   // onOther(msg): room-lobby messages (party, checks, gifts…) for the
   // player's home screen, which shares this one connection.
-  constructor({ code, name, playerId, onFull, onSync, onSeat, onError, onStatus, onKicked, onEncounterOver, onOther }) {
+  // watch: a stream overlay (no name, no seat; the server never lists it as a player).
+  constructor({ code, name, playerId, watch = false, onFull, onSync, onSeat, onError, onStatus, onKicked, onEncounterOver, onOther }) {
     this.code = code.toUpperCase();
     this.name = name;
     this.handlers = { onFull, onSync, onSeat, onError, onStatus, onKicked, onEncounterOver, onOther };
     this.playerId = playerId;
+    this.watch = watch;
     this.seat = null;
     this.seats = {};
     this.gmOnline = false;
@@ -264,7 +269,7 @@ export class GuestRoom {
   }
 
   connect() {
-    const url = `/api/room/${this.code}/stream?player=${this.playerId}&name=${encodeURIComponent(this.name)}`;
+    const url = this.watch ? `/api/room/${this.code}/stream?watch=${this.playerId}` : `/api/room/${this.code}/stream?player=${this.playerId}&name=${encodeURIComponent(this.name)}`;
     const source = new EventSource(url);
     this.source = source;
     source.onopen = () => { this.status = "live"; this.handlers.onStatus?.(); };

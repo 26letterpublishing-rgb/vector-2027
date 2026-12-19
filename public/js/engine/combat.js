@@ -3707,6 +3707,17 @@ export class Combat {
   // { difficulty (null = unknown), kept, skill: { name, value }, mods: [[label, value]], total, kind }.
   // kind is SUCCESS!/FAILURE from the roller's side ("win", "lose", "crit-win", "crit-lose"), or null.
   // null for damage, while Dice Explosions! are still coming, or for any other step.
+  // Stream overlays (stream-overlay.html, 2026-12-18): every thrown roll goes out as an event, so a watching screen can
+  // throw the same dice over the roller's camera and land them on the same faces. Nothing in the game listens to it.
+  announceDice(results) {
+    if (!results?.length) return;
+    const spec = this.rollSpec();
+    if (!spec) return;
+    const safe = (fn) => { try { return fn(); } catch { return null; } };
+    this.emit({ type: "dice-roll", unitId: spec.roller, purpose: spec.purpose, sides: [...spec.sides], results: [...results], damage: Boolean(spec.damage),
+      readout: safe(() => this.rollReadout(results)), total: safe(() => this.rollPreview(results)) });
+  }
+
   rollReadout(results) {
     const p = this.state.pending;
     if (p?.type !== "resolution" || (p.step !== "attack-roll" && p.step !== "defense-roll")) return null;
@@ -3975,6 +3986,7 @@ export class Combat {
     if (p?.type !== "resolution") return false;
     results = DT.beforeSubmit(this, results, opts.trick); // Dice tricks (engine/dicetricks.js): Weighted Dice, Probability Bend
     if (!results) return false;
+    this.announceDice(results);
     const attacker = this.unit(p.attackerId);
     const target = this.unit(p.targetId);
     const A = attacker.character;

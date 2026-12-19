@@ -1214,7 +1214,7 @@ export class LobbyHost {
       return;
     }
     if (msg.type === "players") { this.players = msg.players; this.broadcast(); this.onChange(); }
-    else if (msg.type === "hello") { this.broadcast(msg.from); this.sendSignal(msg.from); }
+    else if (msg.type === "hello") { if (!msg.watch) { this.broadcast(msg.from); this.sendSignal(msg.from); } } // a stream overlay only needs the fight
     else if (msg.type === "from-player") this.fromPlayer(msg.from, msg.message || {});
   }
 

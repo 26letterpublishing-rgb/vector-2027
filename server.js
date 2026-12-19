@@ -134,6 +134,10 @@ function playerList(room) {
 function tellGm(room, message) {
   send(room.gm, message);
 }
+// Stream overlays (stream-overlay.html): watch-only screens. They get what every player gets, take no seat and never
+// show up as players. id -> Set of streams.
+function watchersOf(room) { return (room.watchers ||= new Map()); }
+function watcherCount(room) { return [...watchersOf(room).values()].reduce((n, set) => n + set.size, 0); }
 
 // Returns what to write messages to. When the browser accepts gzip (they all do), the stream is
 // compressed and flushed after every message, so nothing waits in a buffer. A fight update is about
@@ -248,11 +252,33 @@ async function handleApi(request, response, url) {
       const out = openStream(request, response);
       room.gm = out;
       send(out, { type: "players", players: playerList(room) });
+      send(out, { type: "watchers", count: watcherCount(room) });
       request.on("close", () => {
         if (room.gm === out) room.gm = null;
         for (const p of room.players.values()) for (const s of p.streams) send(s, { type: "gm", online: false });
+        for (const set of watchersOf(room).values()) for (const s of set) send(s, { type: "gm", online: false });
       });
       for (const p of room.players.values()) for (const s of p.streams) send(s, { type: "gm", online: true });
+      for (const set of watchersOf(room).values()) for (const s of set) send(s, { type: "gm", online: true });
+      return;
+    }
+    // A stream overlay: ?watch=ID (no name, no seat).
+    const watch = url.searchParams.get("watch");
+    if (watch != null) {
+      const wid = String(watch).slice(0, 64);
+      if (!/^watch-[a-zA-Z0-9_-]{6,58}$/.test(wid)) return json(response, 400, { error: "Bad watcher id." });
+      const out = openStream(request, response);
+      const set = watchersOf(room).get(wid) || new Set();
+      watchersOf(room).set(wid, set);
+      set.add(out);
+      send(out, { type: "gm", online: Boolean(room.gm) });
+      tellGm(room, { type: "watchers", count: watcherCount(room) });
+      tellGm(room, { type: "hello", from: wid, watch: true });
+      request.on("close", () => {
+        set.delete(out);
+        if (!set.size) watchersOf(room).delete(wid);
+        tellGm(room, { type: "watchers", count: watcherCount(room) });
+      });
       return;
     }
     const id = String(url.searchParams.get("player") || "").slice(0, 64);
@@ -331,6 +357,10 @@ async function handleApi(request, response, url) {
     for (const p of room.players.values()) {
       if (targets && !targets.has(p.id)) continue;
       for (const s of p.streams) send(s, body.message);
+    }
+    for (const [wid, set] of watchersOf(room)) {
+      if (targets && !targets.has(wid)) continue;
+      for (const s of set) send(s, body.message);
     }
     return json(response, 200, { ok: true });
   }

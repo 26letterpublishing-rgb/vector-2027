@@ -2,15 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Vector stream overlay (preview)</title>
-<!-- PREVIEW ONLY (Jason signs off before it goes into Vector).
-     1920x1080 for an OBS / Streamlabs "Browser Source". Add ?obs=1 and the camera boxes turn see-through,
-     so the cameras (placed under this layer in OBS) show through them.
-     Jason (2026-12-18): G.M. camera on the left, the players' cameras on the right in a 2x2 grid, and in the middle
-     the game's own phone fight screen (ring, map, history log) as a watcher sees it, so the map keeps the app's shape
-     and almost nothing new is drawn. Players still decide on their own phones.
-     Rolls use the app's own 3D dice (dice-roller.js) and roll reveal (rollreveal.js), one dice table per camera.
-     Here the middle screen is the local practice duel and the rolls over the cameras are samples. -->
+<title>Vector stream overlay</title>
+<!-- The stream overlay (Jason approved the layout 2026-12-18: "Looks good, wire it").
+     1920x1080 for an OBS / Streamlabs "Browser Source": stream-overlay.html?room=CODE&obs=1
+       room=CODE  follow that room's fight (a watch-only connection: no seat, never listed as a player)
+       obs=1      the camera boxes turn see-through, so the cameras (placed under this layer in OBS) show through them
+     Without room= it plays sample players and sample rolls.
+     G.M. camera on the left, the players' cameras 2x2 on the right, and in the middle the game's own phone fight screen
+     (ring, map, history log) in watch mode, so the map keeps the app's shape and almost nothing new is drawn.
+     Players still decide on their own phones. Every real roll is thrown again over the roller's camera with the app's
+     own 3D dice (landing on the same faces) and roll reveal; NPC rolls go over the G.M.'s camera. -->
 <link rel="stylesheet" href="css/dice.css">
 <link rel="stylesheet" href="css/resulttext.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
@@ -24,7 +25,8 @@
 
   /* ---- the game's phone screen, in the middle ---- */
   #phone { position: absolute; left: 696px; top: 12px; width: 528px; height: 1056px; border: 2px solid var(--dim); border-radius: 18px; overflow: hidden; background: #070d0a; }
-  #phone iframe { width: 440px; height: 880px; border: 0; transform: scale(1.2); transform-origin: 0 0; display: block; }
+  #phone iframe { width: 440px; height: 880px; border: 0; transform: scale(1.2); transform-origin: 0 0; display: block; pointer-events: none; }
+  .seat.empty { opacity: .35; }
 
   /* ---- cameras ---- */
   .seat { position: absolute; }
@@ -69,30 +71,25 @@
 <body>
 <div id="stage">
   <div id="bg"></div>
-  <div id="phone"><iframe id="game" src="duel.html" title="Vector fight screen"></iframe></div>
+  <div id="phone"><iframe id="game" title="Vector fight screen"></iframe></div>
 </div>
-<div id="help">Preview: the middle is the practice duel; the rolls over the cameras are samples. Add <b>?obs=1</b> for see-through camera boxes.</div>
+<div id="help">Sample players and sample rolls. For a real game add <b>?room=CODE</b>; add <b>&obs=1</b> for see-through camera boxes.</div>
 
 <script type="module">
 import { PhysicalDiceRoller } from "./js/dice-roller.js";
 import { playRollReveal } from "./js/ui/rollreveal.js";
 import { resultKind } from "./js/ui/resulttext.js";
 
-// ---- sample table (the real one will come from the G.M.'s game) ----
-const GM = { id: "gm", name: "GAME MASTER", player: "Jason", c: "#4ade80", gm: true };
-const PLAYERS = [
-  { id: "p1", name: "JOHN DOE",  player: "Player 1", cls: "Cyborg Ninja",  sprite: "Combat-Specialist", c: "#4ad8ff" },
-  { id: "p2", name: "MARA VOSS", player: "Player 2", cls: "Signal Hunter", sprite: "Signal-Hunter",     c: "#4ad8ff" },
-  { id: "p3", name: "KESTREL",   player: "Player 3", cls: "Black Courier", sprite: "Black-Courier",     c: "#4ad8ff" },
-  { id: "p4", name: "NULL",      player: "Player 4", cls: "Ghostwalker",   sprite: "Ghostwalker",       c: "#4ad8ff" },
-];
-const NPCS = { n1: "OP JOHNSON", n2: "ENFORCER" };
+const params = new URLSearchParams(location.search);
+const ROOM = (params.get("room") || "").toUpperCase().replace(/[^A-Z]/g, "");
+if (ROOM) document.getElementById("help").remove();
+
 // [x, y, camera width, camera height]: the G.M. big on the left, the players 2x2 on the right
 const GM_SLOT = [24, 300, 648, 486];
 const PW = 320, PH = 240, PX = [1248, 1588], PY = [210, 576];
 const SLOTS = [GM_SLOT, [PX[0], PY[0], PW, PH], [PX[1], PY[0], PW, PH], [PX[0], PY[1], PW, PH], [PX[1], PY[1], PW, PH]];
 const stage = document.getElementById("stage");
-if (new URLSearchParams(location.search).get("obs") === "1") {
+if (params.get("obs") === "1") {
   document.body.classList.add("obs");
   const hole = "linear-gradient(#000,#000)", bg = document.getElementById("bg");
   bg.style.webkitMask = bg.style.mask = [...SLOTS.map(([x, y, w, h]) => `${hole} ${x}px ${y}px / ${w}px ${h}px no-repeat`), hole].join(", ");
@@ -109,61 +106,134 @@ for (const sheet of document.styleSheets) {
 }
 const fit = () => { const k = Math.min(innerWidth / 1920, innerHeight / 1080); stage.style.transform = `scale(${k})`; };
 addEventListener("resize", fit); fit();
-
-// ---- the game's phone screen: hide what only the G.M. or one player uses (buttons, tabs, drawers, popups) ----
-const STREAM_CSS = `#inboxBtn, #settingsBtn, nav.viewbar, #gmBar, #telemetry, #cabinet, #scrim, .popover, #diceRollShell, #joinOverlay { display: none !important; } html, body { overflow: hidden !important; scrollbar-width: none; }`;
-const game = document.getElementById("game");
-game.addEventListener("load", () => {
-  const doc = game.contentDocument;
-  doc.head.appendChild(doc.createElement("style")).textContent = STREAM_CSS;
-  // the practice duel waits for Begin Combat; a real stream would follow the G.M.'s fight instead
-  const t = setInterval(() => { const b = doc.querySelector('[data-gm="begin"]:not([disabled])'); if (b) { clearInterval(t); b.click(); } }, 300);
-});
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 // ---- seats: camera box (with its own dice table), name plate ----
-const seat = {};
-[GM, ...PLAYERS].forEach((p, i) => {
-  const [x, y, w, h] = SLOTS[i];
-  const el = document.createElement("div"); el.className = "seat" + (p.gm ? " gm" : ""); el.style.cssText = `left:${x}px;top:${y}px;width:${w}px;--c:${p.c}`;
-  el.innerHTML = `<div class="cam" style="width:${w}px;height:${h}px"><div class="fake"><span>${p.player}'s camera</span></div>
+const seats = []; // index 0 = the G.M., 1-4 = players
+SLOTS.forEach(([x, y, w, h], i) => {
+  const el = document.createElement("div"); el.className = "seat" + (i ? " empty" : " gm"); el.style.cssText = `left:${x}px;top:${y}px;width:${w}px;--c:${i ? "#4ad8ff" : "#4ade80"}`;
+  el.innerHTML = `<div class="cam" style="width:${w}px;height:${h}px"><div class="fake"><span></span></div>
       <section class="dice-roll-shell" hidden><div class="dice-roll-stage"><div class="dice-roll-copy"><strong>Rolling</strong><span></span></div>
         <div class="dice-roll-canvas"></div><strong class="dice-roll-result" hidden></strong><div class="dice-roll-actions"></div></div></section></div>
-    <div class="plate">${p.gm ? "" : `<div class="tok" style="background-image:url('assets/sprites/${p.sprite}-256x64.png')"></div>`}<div class="name">${p.name}</div>
-      <div class="who">${p.gm ? `<b>${p.player}</b>` : `<b>${p.player}</b> · ${p.cls}`}</div></div>`;
+    <div class="plate">${i ? `<div class="tok"></div>` : ""}<div class="name"></div><div class="who"></div></div>`;
   stage.append(el);
   const q = (s) => el.querySelector(s), shell = q(".dice-roll-shell");
   const roller = new PhysicalDiceRoller({ shell, stage: q(".dice-roll-stage"), title: q(".dice-roll-copy strong"), subtitle: q(".dice-roll-copy span"),
     result: q(".dice-roll-result"), actions: q(".dice-roll-actions"), canvasHost: q(".dice-roll-canvas") });
-  seat[p.id] = { cam: q(".cam"), shell, roller };
+  seats.push({ el, cam: q(".cam"), shell, roller, title: q(".dice-roll-copy strong"), unitId: null, key: "" });
 });
-const all = Object.fromEntries([GM, ...PLAYERS].map((u) => [u.id, u]));
+// What a plate shows. who: { name, player, cls, sprite, color } or null (an empty player spot)
+function setPlate(i, who) {
+  const s = seats[i], key = JSON.stringify(who);
+  if (s.key === key) return;
+  s.key = key;
+  const q = (sel) => s.el.querySelector(sel);
+  if (i === 0) {
+    q(".name").textContent = "GAME MASTER"; q(".who").innerHTML = who?.player ? `<b>${esc(who.player)}</b>` : ""; q(".fake span").textContent = "G.M. camera";
+    return;
+  }
+  s.el.classList.toggle("empty", !who);
+  s.el.style.setProperty("--c", who?.color || "#4ad8ff");
+  q(".tok").style.backgroundImage = who?.sprite ? `url('assets/sprites/${encodeURIComponent(who.sprite)}-256x64.png')` : "none";
+  q(".name").textContent = who ? String(who.name || "").toUpperCase() : "OPEN SEAT";
+  q(".who").innerHTML = who ? `<b>${esc(who.player)}</b>${who.cls ? ` · ${esc(who.cls)}` : ""}` : "";
+  q(".fake span").textContent = who ? `${who.player}'s camera` : "";
+}
 
 // ---- a roll over a camera: the app's 3D dice, then its roll reveal (Difficulty, Result, Skill, total, SUCCESS!/FAILURE) ----
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-async function rollAt(sid, { who, title, sides, skill, difficulty }) {
-  const s = seat[sid], name = NPCS[who] || all[sid].name;
+// roll: { title, sides, values (the faces to land on; none = random), readout (the app's roll reveal) | null, total, damage }
+async function rollOn(i, roll, fast = 1) {
+  const s = seats[i];
   s.cam.classList.add("acting");
-  const results = await new Promise((done) => s.roller.rollPool({ keepDice: true, sides, title: `${name} · ${title}`, subtitle: skill ? `${skill.name} +${skill.value}` : "", onSettled: done }));
-  const kept = results.slice().sort((a, b) => b - a).slice(0, 2), total = kept[0] + kept[1] + (skill?.value || 0);
-  const kind = difficulty ? resultKind(total, difficulty) : null;
-  // the reveal's big result word is made for the whole screen: catch it and put it in this camera instead
-  const mo = new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.classList?.contains("rt") && s.shell.append(n))));
-  mo.observe(document.body, { childList: true });
-  try { await playRollReveal({ host: s.shell, difficulty, kept, skill, mods: [], total, kind, silent: true }); } finally { mo.disconnect(); }
-  await wait(1400);
+  const results = await new Promise((done) => s.roller.rollPool({ keepDice: true, sides: roll.sides, showValues: roll.values || null, fusion: false, damage: Boolean(roll.damage),
+    speed: fast, title: roll.title, subtitle: roll.subtitle || "", onSettled: done }));
+  let readout = roll.readout;
+  if (!readout && roll.sample) {
+    const kept = results.slice().sort((a, b) => b - a).slice(0, 2), total = kept[0] + kept[1] + roll.sample.skill.value;
+    readout = { difficulty: roll.sample.difficulty, kept, skill: roll.sample.skill, mods: [], total, kind: resultKind(total, roll.sample.difficulty) };
+  }
+  if (readout) {
+    // the reveal's big result word is made for the whole screen: catch it and put it in this camera instead
+    const mo = new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.classList?.contains("rt") && s.shell.append(n))));
+    mo.observe(document.body, { childList: true });
+    try { await playRollReveal({ host: s.shell, ...readout, speed: fast, silent: true }); } finally { mo.disconnect(); }
+  } else if (roll.total != null) s.title.textContent = `${roll.title} ${roll.total}`; // damage: the total in the title, as in the app
+  await wait(1400 / fast);
   s.roller.stop(); s.shell.hidden = true; s.shell.querySelectorAll(".rr, .rt").forEach((n) => n.remove());
   s.cam.classList.remove("acting");
 }
+// One roll at a time (the result word is shared), sped up when they pile up.
+const queue = [];
+let busy = false;
+async function enqueue(i, roll) {
+  queue.push([i, roll]);
+  if (busy) return;
+  busy = true;
+  while (queue.length) { const [k, r] = queue.shift(); try { await rollOn(k, r, queue.length >= 2 ? 4 : queue.length ? 2 : 1); } catch (e) { console.warn("overlay roll", e); } }
+  busy = false;
+}
 
-// ---- sample rolls, on a loop ----
-const SCRIPT = [
-  () => rollAt("p1", { title: "To-Hit", sides: [6, 6, 8], skill: { name: "Melee", value: 3 }, difficulty: 11 }),
-  () => rollAt("gm", { who: "n2", title: "To-Hit", sides: [6, 6], skill: { name: "Brawl", value: 2 }, difficulty: 10 }),
-  () => rollAt("p2", { title: "Perception", sides: [6, 6], skill: { name: "Perception", value: 2 }, difficulty: 9 }),
-  () => rollAt("p4", { title: "To-Hit", sides: [6, 6, 8], skill: { name: "Firearms", value: 4 }, difficulty: 12 }),
-  () => rollAt("p3", { title: "Dodge", sides: [6, 6, 6], skill: { name: "Dodge", value: 1 }, difficulty: 10 }),
-];
-(async () => { await wait(2500); for (let i = 0; ; i = (i + 1) % SCRIPT.length) { await SCRIPT[i](); await wait(1500); } })();
+// ---- the game's phone screen: hide what only the G.M. or one player uses (buttons, tabs, drawers, popups) ----
+const STREAM_CSS = `#inboxBtn, #settingsBtn, nav.viewbar, #gmBar, #telemetry, #cabinet, #scrim, .popover, #diceRollShell, #joinOverlay, .gm-lost, .setup-selects, .setup-grid select, .export-enc { display: none !important; } html, body { overflow: hidden !important; scrollbar-width: none; }`;
+const game = document.getElementById("game");
+game.addEventListener("load", () => {
+  const doc = game.contentDocument;
+  doc.head.appendChild(doc.createElement("style")).textContent = STREAM_CSS;
+  if (!ROOM) { const t = setInterval(() => { const b = doc.querySelector('[data-gm="begin"]:not([disabled])'); if (b) { clearInterval(t); b.click(); } }, 300); }
+});
+game.src = ROOM ? `duel.html?watch=${ROOM}` : "duel.html";
+
+if (ROOM) {
+  // ---- a real game: names from the G.M.'s fight, rolls as they happen ----
+  setPlate(0, null);
+  for (let i = 1; i <= 4; i++) setPlate(i, null);
+  let watching = null; // the frame's combat we listen to
+  const slotOf = {};    // unitId -> player camera (1-4), kept for the whole stream
+  setInterval(() => {
+    const v = game.contentWindow?.vector;
+    if (!v?.combat || !v.guest) return;
+    const seatInfo = v.guest.seats || {}, units = v.combat.state.units || [];
+    // Each seated player keeps their camera; new ones take the first free one.
+    const seated = units.filter((u) => seatInfo[u.id] && u.character?.team === "pc");
+    const live = new Set(seated.map((u) => u.id));
+    for (const id of Object.keys(slotOf)) if (!live.has(id)) delete slotOf[id];
+    for (const u of seated) {
+      if (slotOf[u.id]) continue;
+      const used = new Set(Object.values(slotOf));
+      const free = [1, 2, 3, 4].find((k) => !used.has(k));
+      if (free) slotOf[u.id] = free;
+    }
+    for (let i = 1; i <= 4; i++) {
+      const id = Object.keys(slotOf).find((k) => slotOf[k] === i), u = id && units.find((x) => x.id === id);
+      setPlate(i, u ? { name: u.character.name, player: seatInfo[id]?.name || "Player", cls: u.character.className || "", sprite: u.character.sprite, color: u.character.color } : null);
+    }
+    if (watching !== v.combat) {
+      watching = v.combat;
+      v.combat.on((event) => {
+        if (event?.type !== "dice-roll" || !Array.isArray(event.sides) || !event.sides.length) return;
+        const u = v.combat.unit(event.unitId);
+        const i = slotOf[event.unitId] || 0; // NPCs and unseated fighters: the G.M.'s camera
+        enqueue(i, { title: `${u?.character?.name || "?"} · ${event.purpose || "Roll"}`, sides: event.sides, values: event.results, readout: event.readout, total: event.total, damage: event.damage });
+      });
+    }
+  }, 500);
+} else {
+  // ---- no room: sample players and sample rolls, on a loop ----
+  setPlate(0, { player: "Jason" });
+  [["JOHN DOE", "Player 1", "Cyborg Ninja", "Combat-Specialist"], ["MARA VOSS", "Player 2", "Signal Hunter", "Signal-Hunter"],
+   ["KESTREL", "Player 3", "Black Courier", "Black-Courier"], ["NULL", "Player 4", "Ghostwalker", "Ghostwalker"]]
+    .forEach(([name, player, cls, sprite], i) => setPlate(i + 1, { name, player, cls, sprite, color: "#4ad8ff" }));
+  const sample = (i, title, sides, name, value, difficulty) => () => rollOn(i, { title, sides, sample: { skill: { name, value }, difficulty }, subtitle: `${name} +${value}` });
+  const SCRIPT = [
+    sample(1, "JOHN DOE · To-Hit", [6, 6, 8], "Melee", 3, 11),
+    sample(0, "ENFORCER · To-Hit", [6, 6], "Brawl", 2, 10),
+    sample(2, "MARA VOSS · Perception", [6, 6], "Perception", 2, 9),
+    sample(4, "NULL · To-Hit", [6, 6, 8], "Firearms", 4, 12),
+    sample(3, "KESTREL · Dodge", [6, 6, 6], "Dodge", 1, 10),
+  ];
+  (async () => { await wait(2500); for (let i = 0; ; i = (i + 1) % SCRIPT.length) { await SCRIPT[i](); await wait(1500); } })();
+}
 </script>
 </body>
 </html>

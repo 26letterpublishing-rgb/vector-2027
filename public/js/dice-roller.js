@@ -683,7 +683,10 @@ export class PhysicalDiceRoller {
   // fuseValue(face) (optional): what a fused pair is worth (default: both dice).
   // speed (optional, default 1): the whole throw plays this many times faster (the GM's x2/x4/x8 for NPC rolls).
   // slow (optional, 0 to 1): slow motion, e.g. 0.35 (the death save). The throw runs that much slower.
-  rollPool({ sides, title, subtitle, onResolved, onSettled, anchor, fusion = true, damage = false, colors = null, fuseGroups = null, holdFused = null, fusePartners = [], fuseValue = null, keepDice = false, speed = 1, slow = 0, greyFused = false, table = null }) {
+  // showValues (optional, 2026-12-18): one number per die; each die turns to that face as it settles, and that is the
+  //   result (the stream overlay replays a roll made on another screen). Without it nothing changes.
+  rollPool({ sides, title, subtitle, onResolved, onSettled, anchor, fusion = true, damage = false, colors = null, fuseGroups = null, holdFused = null, fusePartners = [], fuseValue = null, keepDice = false, speed = 1, slow = 0, greyFused = false, table = null, showValues = null }) {
+    this.showValues = Array.isArray(showValues) ? showValues : null;
     this.greyFused = greyFused; // (optional) fused dice shimmer white instead of rainbow
     this.speed = speed > 1 ? speed : 1;
     this.keepDice = keepDice;
@@ -965,10 +968,15 @@ export class PhysicalDiceRoller {
     // the real result (what landed) is still the one used and reported.
     const showOnes = this.showOnes;
     this.showOnes = false;
-    this.active.results = this.active.dice.map((item) => {
+    const showValues = this.showValues;
+    this.showValues = null;
+    this.active.results = this.active.dice.map((item, index) => {
       item.winningFace = topFace(item.visual, item.body);
-      const landed = item.winningFace.value;
+      let landed = item.winningFace.value;
       if (showOnes) item.winningFace = item.visual.normals.find((f) => f.value === 1) || item.winningFace;
+      const want = showValues?.[index];
+      const shown = want != null && item.visual.normals.find((f) => f.value === want);
+      if (shown) { item.winningFace = shown; landed = want; }
       item.settleQuaternion = item.visual.group.quaternion.clone();
       item.targetQuaternion = faceUp(item.winningFace, item.settleQuaternion);
       item.settlePosition = item.visual.group.position.clone();

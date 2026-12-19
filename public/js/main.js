@@ -278,7 +278,9 @@ export const app = {
 // ---------- multi-device rooms ----------
 // The GM's device runs the game ("host"). A phone that opens ?room=CODE is a
 // guest: it mirrors the GM's game and sends its choices to the GM.
-const roomCode = (new URLSearchParams(location.search).get("room") || "").toUpperCase().replace(/[^A-Z]/g, "");
+// A stream overlay (stream-overlay.html) opens ?watch=CODE: the same mirror of the GM's game, but watch-only.
+const WATCH_CODE = (new URLSearchParams(location.search).get("watch") || "").toUpperCase().replace(/[^A-Z]/g, "");
+const roomCode = WATCH_CODE || (new URLSearchParams(location.search).get("room") || "").toUpperCase().replace(/[^A-Z]/g, "");
 export let guest = null;
 export const host = roomCode ? null : new HostRoom({
   combat, onIntent: handleIntent, onChange: () => { app.sig = ""; renderRoomPanel(); if (gmMenuReady) toGmMenu({ type: "players", players: host.players }); },
@@ -3108,7 +3110,8 @@ if (roomCode) {
   const tabName = tabPlayerName();
   // The seat picker only appears for a fight that isn't a room-lobby fight
   // (see onFull); a room-lobby player is seated by the GM or watches.
-  if (tabName) startGuest(tabName); else showJoinOverlay();
+  if (WATCH_CODE) startWatch();
+  else if (tabName) startGuest(tabName); else showJoinOverlay();
 } else {
   // An encounter uses the lobby's room, with each player already seated as
   // their own character. Explore Features resumes its own room, if any.
@@ -3121,6 +3124,48 @@ if (roomCode) {
 }
 renderRoomPanel();
 renderInbox();
+
+// Stream overlay (stream-overlay.html, Jason 2026-12-18: "the display should mimic the actual phone display, just
+// showing all players"). A watch-only mirror of the GM's fight: no name, no seat, no lobby, no sounds (the stream has the
+// GM's), no hallucinations; the GM view, so every fighter shows. It never sends anything to the GM.
+function startWatch() {
+  document.body.classList.add("watch");
+  sound.mute(true);
+  let id = sessionStorage.getItem("vector.watchId");
+  if (!/^watch-[a-z0-9]{10}$/.test(id || "")) { id = `watch-${Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("")}`; sessionStorage.setItem("vector.watchId", id); }
+  guest = new GuestRoom({
+    code: roomCode, name: "Stream", playerId: id, watch: true,
+    onFull: (msg) => {
+      app.fightLive = true;
+      combat.state = { ...msg.state, log: msg.log || [] };
+      followArena();
+      history.clear();
+      for (const entry of combat.state.log.slice(-10)) history.push(entry);
+      afterRemoteState();
+      app.sig = "";
+    },
+    onSync: (msg) => {
+      app.fightLive = true;
+      app.lastSyncAt = Date.now();
+      const log = combat.state.log;
+      combat.state = { ...msg.state, log };
+      followArena();
+      for (const event of msg.events || []) {
+        if (event.type === "log") { log.push(event.entry); if (log.length > 400) log.shift(); }
+        combat.emit(event);
+      }
+      if (msg.events?.length) app.sig = "";
+      afterRemoteState();
+    },
+    onStatus: () => { app.sig = ""; },
+    onError: () => {},
+    onOther: () => {},
+    onEncounterOver: () => { combat.log("The fight is over.", { kind: "system" }); },
+  });
+  combat.place = () => false;
+  guest.connect();
+  setView("gm");
+}
 
 // No updates from the GM's screen (Jason, 2026-12-17: the fight froze on a phone with the GM tab in the background;
 // "add a very tiny red network icon with a slash through it at the top of the screen"). The GM's screen runs the fight
@@ -3211,9 +3256,11 @@ if (ENCOUNTER) addEventListener("storage", (e) => {
 });
 
 typeLogo();
-startHallucinations(); // Ghost Eyes hallucinations: this player's own device only (ui/hallucinations.js)
+if (!WATCH_CODE) startHallucinations(); // Ghost Eyes hallucinations: this player's own device only (ui/hallucinations.js)
 startAttributeTinting(); // colour every Attribute mention (STR, DEX, ...) in its card colour
-combat.log(roomCode
+combat.log(WATCH_CODE
+  ? "Watching. Waiting for the GM's fight."
+  : roomCode
   ? "Connected. Waiting for the GM."
   : PRACTICE
     ? "Practice: hit the Training Dummy as much as you like. Nothing is used up."

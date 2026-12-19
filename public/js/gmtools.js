@@ -156,6 +156,19 @@ function fightMusicHTML(ui) {
     </section>`;
 }
 
+// Stream overlay (Jason, 2026-12-18): the address to paste into OBS or Streamlabs as a Browser Source (1920 × 1080).
+// It follows this room's fights: the G.M.'s camera on the left, the fight screen in the middle, the players' cameras on
+// the right, every roll thrown over the roller's camera.
+function streamHTML(h) {
+  if (!h.code) return "";
+  const url = `${location.origin}/stream-overlay.html?room=${h.code}&obs=1`;
+  return `<section class="tool-card"><h2>Stream overlay</h2>
+      <p class="fine">For streaming on Twitch or YouTube with OBS or Streamlabs. Add a <b>Browser Source</b> with this address, 1920 × 1080, above your camera sources, and put each camera under its box. It shows this room's fights as they happen; players still play on their phones.</p>
+      <label class="field">Overlay address<input type="text" readonly value="${escapeHtml(url)}" onfocus="this.select()"></label>
+      <div class="roster-actions"><a class="mini-btn" href="${escapeHtml(url.replace("&obs=1", ""))}" target="_blank" rel="noopener">Open it to look</a></div>
+    </section>`;
+}
+
 // Show Lore Videos (Jason, 2026-12-12): on by default; a new one each session or each Milestone.
 function loreHTML(h) {
   const l = h.lore;
@@ -195,6 +208,7 @@ function settingsHTML(ui) {
     ${snapshotsHTML(g)}
     ${loreHTML(h)}
     ${fightMusicHTML(ui)}
+    ${streamHTML(h)}
     <section class="tool-card"><h2>Command Window bonus <span class="count">${cwBonus() ? `+${cwBonus()}s for every PC` : "off"}</span></h2>
       <label class="field cw-field">Extra seconds for every PC to choose an action (for tables that don't want to rush players)<span><input type="number" data-cw-bonus min="0" max="3600" step="1" value="${cwBonus()}"> s</span></label>
       <small class="fine">Saved on this computer for every fight you run. You can also change it mid-fight in the fight's Settings.</small>
