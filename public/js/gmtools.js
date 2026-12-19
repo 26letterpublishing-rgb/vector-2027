@@ -163,9 +163,18 @@ function streamHTML(h) {
   if (!h.code) return "";
   const url = `${location.origin}/stream-overlay.html?room=${h.code}&obs=1`;
   return `<section class="tool-card"><h2>Stream overlay</h2>
-      <p class="fine">For streaming on Twitch or YouTube with OBS or Streamlabs. Add a <b>Browser Source</b> with this address, 1920 × 1080, above your camera sources, and put each camera under its box. It shows this room's fights as they happen; players still play on their phones.</p>
+      <p class="fine">For streaming on Twitch or YouTube with OBS or Streamlabs. It shows this room's fights as they happen; players still play on their phones.</p>
       <label class="field">Overlay address<input type="text" readonly value="${escapeHtml(url)}" data-overlay-url onfocus="this.select()"></label>
       <div class="roster-actions"><button type="button" class="mini-btn go" data-overlay-copy>Copy address</button><a class="mini-btn" href="${escapeHtml(url.replace("&obs=1", ""))}" target="_blank" rel="noopener">Open it to look</a></div>
+      <ol class="fine" style="margin:12px 0 0;padding-left:22px;display:grid;gap:6px">
+        <li>Press <b>Copy address</b>.</li>
+        <li>In OBS, under <b>Sources</b>, press <b>+</b>, choose <b>Browser</b> and press <b>OK</b>.</li>
+        <li>In the window that opens, paste the address into <b>URL</b>.</li>
+        <li>In the same window, set <b>Width</b> to <b>1920</b> and <b>Height</b> to <b>1080</b> (OBS starts them at 800 and 600), then press <b>OK</b>.</li>
+        <li>If it doesn't fill the picture: open OBS <b>Settings</b> › <b>Video</b> and set <b>Base (Canvas) Resolution</b> to <b>1920x1080</b>. Then click the overlay and press <b>Ctrl+F</b> to fit it to the screen.</li>
+        <li>In the Sources list, drag the overlay <b>above</b> your cameras, then move each camera behind its box.</li>
+      </ol>
+      <p class="fine">Streamlabs works the same way; its source is called <b>Browser Source</b>. A new room has a new address, so copy it again.</p>
     </section>`;
 }
 
