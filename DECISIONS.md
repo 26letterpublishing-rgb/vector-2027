@@ -7515,3 +7515,4 @@ Jason: "I don't like the idea if NPCs holding the highest damage record. Make it
   VECTOR spot goes too: the box under the map and the glow already say who is deciding.
 - Claude Code's picks (*not yet confirmed by Jason): the combat text is 40% bigger; the running action's stopwatch is drawn
   smaller so the history keeps its room; buttons in that box are hidden on the stream.
+- Jason (same day), on the changing lines under the G.M.: "Add the extra lines" (the other menu screens' status lines too).

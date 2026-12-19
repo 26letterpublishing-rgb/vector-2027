@@ -292,7 +292,8 @@ function spawnGlyph() {
 }
 spawnGlyph();
 (async () => {
-  const lines = STATUS.title.filter((l) => !/•/.test(l) && l.length < 42), box = document.getElementById("status");
+  // every menu screen's lines (Jason, 2026-12-19), but the ones too long for the space or with a phone number in them
+  const lines = Object.values(STATUS).flat().map((l) => (typeof l === "function" ? l() : l)).filter((l) => !/•/.test(l) && l.length <= 44).sort(() => Math.random() - 0.5), box = document.getElementById("status");
   for (;;) {
     const line = document.createElement("div"), text = lines.splice(Math.floor(Math.random() * (lines.length - 3)), 1)[0];
     lines.push(text); // not again until the others have had a turn
