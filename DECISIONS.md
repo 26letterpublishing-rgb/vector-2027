@@ -7502,7 +7502,16 @@ Jason: "I don't like the idea if NPCs holding the highest damage record. Make it
 - Jason: "Instead of attribute ratings under the screen, i want them very small in a single vertical column overtop the players
   screen itself." Each reads like STR09 in a pill of that Attribute's colour with black letters; room for 9, NUL at the bottom
   once it's unlocked (black pill, white letters); small enough to see the screen between the pills.
+- Jason (same day): "the vertical column of pills should be on the right side of the screen".
 - So an unlocked Null's rating now shows on the stream. Its card and its checks still don't.
-- Claude Code's picks (*not yet confirmed by Jason): the column is on the left; only revealed Attributes show, stacked from the
+- Claude Code's picks (*not yet confirmed by Jason): only revealed Attributes show, stacked from the
   top; the one being rolled grows a little and flashes; the pills are a third bigger in the large 1- and 2-player windows; the
   name plates are shorter, and the cameras stay exactly where they were.
+
+## Stream overlay: the fight screen starts at the turn ring, with bigger combat text (2026-12-19)
+- Jason: "The center display can be cropped so the word vector is no longer showing and the turn puck is at the top. The extra
+  space at the bottom can be used for more combat data. For the stream, enlarge the font size of the combat data."
+- Stream only (STREAM_CSS in stream-overlay.html); phones and the GM's screen are unchanged. The WAITING line that shares the
+  VECTOR spot goes too: the box under the map and the glow already say who is deciding.
+- Claude Code's picks (*not yet confirmed by Jason): the combat text is 40% bigger; the running action's stopwatch is drawn
+  smaller so the history keeps its room; buttons in that box are hidden on the stream.

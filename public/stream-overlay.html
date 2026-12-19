@@ -65,6 +65,7 @@
   .cam .fake { position: absolute; inset: 0; background: linear-gradient(160deg, #13231a, #070d0a); display: grid; place-items: center; }
   .cam .fake::before { content: ""; width: 30%; height: 50%; margin-top: 22%; border-radius: 999px 999px 14px 14px; background: rgba(182,255,207,.08); }
   .cam .fake span { position: absolute; bottom: 8px; right: 12px; font-size: 22px; color: var(--muted); }
+  .seat:not(.gm) .cam .fake span { right: auto; left: 12px; } /* clear of the Attribute pills */
   body.obs .cam .fake { display: none; }
   /* not on camera: the picture from their Network ID (it covers the see-through box) */
   .cam .idpic { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(74,222,128,.05) 0 2px, transparent 2px 6px), radial-gradient(circle at 50% 45%, #0b3a1f, #020a05 75%); }
@@ -78,10 +79,10 @@
   .seat:not(.gm) .plate .tok { top: 4px; }
   .seat:not(.gm) .plate .who { font-size: 19px; line-height: 17px; margin-top: 1px; }
   .hp { display: flex; height: 12px; margin-top: 2px; } .hp svg { width: 12.4px; height: 12px; flex: none; } .hp .gap { width: 4px; }
-  /* Attributes: a column of small pills down the left of the window itself (Jason, 2026-12-19), room for 9 with gaps to see
+  /* Attributes: a column of small pills down the right of the window itself (Jason, 2026-12-19), room for 9 with gaps to see
      through. They stay over the dice, so the one being rolled can flash; cards and big hits cover them. */
-  .attrs { --p: min(1.35, var(--k)); position: absolute; z-index: 6; left: calc(6px * var(--p)); top: calc(7px * var(--p)); display: flex; flex-direction: column; gap: calc(9px * var(--p)); pointer-events: none; }
-  .attrs span { width: calc(47px * var(--p)); height: calc(17px * var(--p)); border-radius: 99px; background: var(--a); color: #000; font-size: calc(19px * var(--p)); line-height: calc(17px * var(--p)); text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.6); transform-origin: 0 50%; }
+  .attrs { --p: min(1.35, var(--k)); position: absolute; z-index: 6; right: calc(6px * var(--p)); top: calc(7px * var(--p)); display: flex; flex-direction: column; gap: calc(9px * var(--p)); pointer-events: none; }
+  .attrs span { width: calc(47px * var(--p)); height: calc(17px * var(--p)); border-radius: 99px; background: var(--a); color: #000; font-size: calc(19px * var(--p)); line-height: calc(17px * var(--p)); text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.6); transform-origin: 100% 50%; }
   .attrs span[data-a="NUL"] { background: #000; color: #fff; }
   .attrs span.lit { animation: litattr .5s steps(2) infinite; scale: 1.12; }
   @keyframes litattr { 50% { box-shadow: 0 0 0 2px #fff, 0 0 14px 3px var(--a); } }
@@ -510,7 +511,12 @@ function deciding(state) {
 }
 
 // ---- the game's phone screen: hide what only the G.M. or one player uses (buttons, tabs, drawers, popups) ----
-const STREAM_CSS = `#inboxBtn, #settingsBtn, nav.viewbar, #gmBar, #telemetry, #cabinet, #scrim, .popover, #diceRollShell, #joinOverlay, .gm-lost, .setup-selects, .setup-grid select, .export-enc { display: none !important; } html, body { overflow: hidden !important; scrollbar-width: none; }`;
+const STREAM_CSS = `#inboxBtn, #settingsBtn, nav.viewbar, #gmBar, #telemetry, #cabinet, #scrim, .popover, #diceRollShell, #joinOverlay, .gm-lost, .setup-selects, .setup-grid select, .export-enc, #actionBox button { display: none !important; } html, body { overflow: hidden !important; scrollbar-width: none; }
+  /* Jason, 2026-12-19: no VECTOR line, the turn ring at the top, and the room it leaves goes to bigger combat text */
+  .logo-row { display: none !important; } .app { height: 100vh; min-height: 0; padding: 0 0 10px; box-sizing: border-box; display: flex; flex-direction: column; } .app > * { flex: none; } .rings svg { margin-top: -42px; }
+  .blackbox { zoom: 1.4; flex: 1 1 0; min-height: 0; margin: 4px 8px 0; padding: 6px; display: flex; flex-direction: column; } .actionbox { flex: none; min-height: 74px; padding: 6px 10px; }
+  .sw-row { grid-template-columns: 76px 1fr; margin-top: 2px !important; } .sw-row svg { width: 76px; height: 93px; } .status-line:empty { display: none; }
+  .history { flex: 1 1 0; min-height: 0; margin-top: 6px; display: flex; flex-direction: column; } .history-head { flex: none; padding: 2px 9px; } .history-lines { flex: 1 1 0; min-height: 0; height: auto; overflow: hidden; padding: 5px 9px; }`;
 const game = document.getElementById("game");
 game.addEventListener("load", () => {
   const doc = game.contentDocument;
