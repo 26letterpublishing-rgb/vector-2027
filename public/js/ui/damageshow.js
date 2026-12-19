@@ -217,12 +217,13 @@ export function damageFontSize(amount, viewportWidth) {
 }
 
 export class DamageShow {
-  constructor({ getName, anchor, shakeTarget, onMarkBreak, onStart }) {
+  constructor({ getName, anchor, shakeTarget, onMarkBreak, onStart, onRecord }) {
     this.getName = getName;            // unitId -> display name
     this.anchor = anchor;              // () => DOMRect to centre the number over (the ring)
     this.shakeTarget = shakeTarget;    // element to shake
     this.onMarkBreak = onMarkBreak || (() => {});
     this.onStart = onStart || (() => null); // (plan, event) -> { stop() } soundtrack handle
+    this.onRecord = onRecord || (() => {});
     this.queue = [];
     this.show = null;
     this.after = [];                   // callbacks to run once the stage is clear
@@ -478,6 +479,18 @@ export class DamageShow {
     }
   }
 
+  // The campaign's highest damage was just beaten (Jason, 2026-12-19: "Have it show in the game too, but label it
+  // 'new record!'"): stamped over the label once the final number lands.
+  recordStamp() {
+    if (!this.stageEl) return;
+    const el = document.createElement("div");
+    el.className = "dmg-record";
+    el.textContent = "NEW RECORD!";
+    this.stageEl.prepend(el);
+    this.fitChips();
+    try { this.onRecord(); } catch (err) { console.warn("record sound:", err); }
+  }
+
   // AMPLIFIED ×(Amp) slaps down big over the number, then rises and fades
   // while the multipliers count up (weapon Amp, Amp rounds and a Cybernetic
   // Arm make one combined value).
@@ -657,6 +670,8 @@ export class DamageShow {
         armorPops.push({ unitId: event.targetId, type: b.shape, index: event.armor.before.findIndex((x) => key(x) === key(b)), t: p });
       });
     }
+
+    if (event.record && !s.recorded && t >= plan.lead) { s.recorded = true; this.recordStamp(); }
 
     // Just before armor or HP marks break, the number gets out of the ring's
     // way (Jason, 2026-11-28: it was covering the marks as they went away).

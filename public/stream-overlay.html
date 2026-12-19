@@ -16,7 +16,7 @@
      own 3D dice (landing on the same faces) and roll reveal; NPC rolls go over the G.M.'s camera.
      Also (Jason, 2026-12-18: "Make everything we discussed"; each has a G.M. switch, STREAM_FEATURES in engine/streamlayout.js):
      skill checks, Attribute chips and HP marks on the plates, cards and achievements, a glow on whoever is deciding, critical
-     hits and new highest damage, death saves, and the party in the middle between fights. Checks and cards come from the
+     hits and new records, death saves, and the party in the middle between fights. Checks and cards come from the
      G.M.'s computer as "stream-event" messages that only overlays get (LobbyHost.streamEvent), with nothing private in them. -->
 <link rel="stylesheet" href="css/dice.css">
 <link rel="stylesheet" href="css/resulttext.css">
@@ -389,10 +389,10 @@ async function playCheck(i, ev) {
 }
 const light = (i, attr, on) => seats[i].el.querySelector(`.attrs [data-a="${attr}"]`)?.classList.toggle("lit", on);
 
-// ---- a critical hit, or a new highest damage for the campaign ----
+// ---- a critical hit, or a new record (the campaign's highest damage) ----
 async function showHit(s, { critical, amount, record }) {
   const el = document.createElement("div"); el.className = "hit";
-  el.innerHTML = `<small>${critical ? "CRITICAL HIT" : ""}${critical && record ? "<br>" : ""}${record ? "NEW HIGHEST DAMAGE" : ""}</small><b>${Number(amount).toLocaleString("en-US")}</b>`;
+  el.innerHTML = `<small>${critical ? "CRITICAL HIT" : ""}${critical && record ? "<br>" : ""}${record ? "NEW RECORD!" : ""}</small><b>${Number(amount).toLocaleString("en-US")}</b>`;
   s.cam.append(el); await wait(s.waiting ? 1500 : 2300); el.classList.add("out"); await wait(350); el.remove();
 }
 

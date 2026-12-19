@@ -996,6 +996,11 @@ button.skill-chip.on { background: color-mix(in srgb, var(--attr) 25%, transpare
   animation: dmgChip .36s cubic-bezier(.2, 1.7, .35, 1) both, crit-rainbow 1.25s linear infinite; text-shadow: 0 2px 0 rgba(0, 0, 0, .45);
 }
 .dmg-mult.last { transform-origin: 50% 80%; }
+/* NEW RECORD! over the label, once the final number lands. */
+.dmg-record {
+  font: 900 clamp(22px, 7vw, 34px)/1.1 var(--mono); letter-spacing: .08em; color: #ffcf42; -webkit-text-stroke: 1px #5a3a00;
+  text-shadow: 0 3px 0 #5a3a00, 0 0 18px rgba(255, 207, 66, .85); margin-bottom: 6px; animation: dmgChip .36s cubic-bezier(.2, 1.7, .35, 1) both;
+}
 @keyframes dmgChip {
   0% { transform: translateY(-140px) scale(2.6) rotate(-14deg); opacity: 0; filter: blur(4px); }
   55% { transform: translateY(6px) scale(.82) rotate(3deg); opacity: 1; filter: none; }

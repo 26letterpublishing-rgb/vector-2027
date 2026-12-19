@@ -251,6 +251,7 @@ combat.on((event) => {
     const next = withHit(now, event.amount, by);
     if (next && next.amount !== now?.amount) {
       localStorage.setItem(key, JSON.stringify(next));
+      if (now) event.record = true; // every screen's damage show stamps NEW RECORD! (it travels with the event to the phones)
       if (now) combat.emit({ type: "top-damage", unitId: event.attackerId, amount: next.amount }); // the stream overlay shows a new record
     }
   } catch { /* storage blocked */ }
@@ -2464,6 +2465,8 @@ export function playAttackFx(event) {
     }
   }
   if (event.type === "damage" && pos(event.targetId)) map.impact(pos(event.targetId), event.kind === "gun" ? "gun" : "punch");
+  // A Drone's automatic shot has no damage show, so its record is called out on the map.
+  if (event.type === "drone-damage" && event.record && pos(event.targetId)) map.callout(pos(event.targetId), "NEW RECORD!", 1400);
   // Stagger lasts 2 s of combat time; on screen it lasts that long at the current clock speed.
   if (event.type === "stagger" && pos(event.unitId)) map.stagger(pos(event.unitId), (event.seconds * 1000) / Math.max(0.1, app.clockScale || 1));
   // Tell-Tale (Signal Hunter): whoever has it sees the action an enemy picked while it's still in Preparation.
@@ -2499,6 +2502,7 @@ export const damageShow = new DamageShow({
   shakeTarget: $("app"),
   // The whole soundtrack is scheduled on the audio clock when the show starts.
   onStart: (plan, event) => playShowAudio(plan, event),
+  onRecord: () => sound.raiseChime(),
 });
 
 combat.on((event) => {

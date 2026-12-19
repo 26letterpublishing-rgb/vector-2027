@@ -50,7 +50,7 @@ export const STREAM_FEATURES = [
   { id: "health", label: "Health", on: true },
   { id: "cards", label: "Cards and achievements", on: true },
   { id: "turn", label: "Glow on whoever is deciding", on: true },
-  { id: "hits", label: "Critical hits and highest damage", on: true },
+  { id: "hits", label: "Critical hits and new records", on: true },
   { id: "deaths", label: "Death saves", on: true },
   { id: "party", label: "The party between fights", on: true },
 ];

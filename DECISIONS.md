@@ -7490,3 +7490,10 @@ Jason: "I don't like the idea if NPCs holding the highest damage record. Make it
   Keywords too) and hides the number from the player as well; self-checks start off; NEW ACHIEVEMENT shows the Karma but not
   the task; items stay off; the amber glow; a first-ever hit isn't called a new highest damage; DECEASED stays over the window.
 - The windows for 2 to 6 players moved a little to fit the taller plates (3 players: also slightly smaller).
+
+## NEW RECORD! in the game (2026-12-19)
+- Jason, on the stream's "new highest damage" pop-up: "Have it show in the game too, but label it "new record!" instead".
+- When a PC's hit beats the campaign's highest damage, NEW RECORD! stamps over the number in the damage show on every screen
+  (the GM marks the damage event with `record`, which travels to the phones); the stream's pop-up says the same.
+- Claude Code's picks (*not yet confirmed by Jason): gold lettering, dropped in once the final number lands, with the short
+  two-note chime; a Drone's automatic shot (no damage show) gets it as a map callout; a campaign's first hit isn't a record.
