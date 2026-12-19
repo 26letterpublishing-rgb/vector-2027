@@ -164,8 +164,8 @@ function streamHTML(h) {
   const url = `${location.origin}/stream-overlay.html?room=${h.code}&obs=1`;
   return `<section class="tool-card"><h2>Stream overlay</h2>
       <p class="fine">For streaming on Twitch or YouTube with OBS or Streamlabs. Add a <b>Browser Source</b> with this address, 1920 × 1080, above your camera sources, and put each camera under its box. It shows this room's fights as they happen; players still play on their phones.</p>
-      <label class="field">Overlay address<input type="text" readonly value="${escapeHtml(url)}" onfocus="this.select()"></label>
-      <div class="roster-actions"><a class="mini-btn" href="${escapeHtml(url.replace("&obs=1", ""))}" target="_blank" rel="noopener">Open it to look</a></div>
+      <label class="field">Overlay address<input type="text" readonly value="${escapeHtml(url)}" data-overlay-url onfocus="this.select()"></label>
+      <div class="roster-actions"><button type="button" class="mini-btn go" data-overlay-copy>Copy address</button><a class="mini-btn" href="${escapeHtml(url.replace("&obs=1", ""))}" target="_blank" rel="noopener">Open it to look</a></div>
     </section>`;
 }
 
@@ -1109,6 +1109,15 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
   root.querySelectorAll("[data-lore-every]").forEach((b) => b.addEventListener("click", () => h.setLore({ every: b.dataset.loreEvery })));
   // Settings: fight music.
   root.querySelector("[data-gm-song]")?.addEventListener("change", (e) => { setGmAudio("song", e.target.value); if (songPreview.on) music.setSong(e.target.value); render(); });
+  // Stream overlay: copy its address, room code included (Jason, 2026-12-18).
+  root.querySelector("[data-overlay-copy]")?.addEventListener("click", async (e) => {
+    const b = e.currentTarget, input = root.querySelector("[data-overlay-url]");
+    let ok = true;
+    // A plain http address (a phone or tablet on the home network) has no clipboard API: select and copy.
+    try { await navigator.clipboard.writeText(input.value); } catch { input.focus(); input.select(); ok = document.execCommand("copy"); }
+    b.textContent = ok ? "Copied!" : "Press Ctrl+C";
+    setTimeout(() => { b.textContent = "Copy address"; }, 2000);
+  });
   root.querySelector("[data-song-preview]")?.addEventListener("click", () => {
     if (songPreview.on) stopSongPreview();
     else if (!music.playing) {
