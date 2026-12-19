@@ -9,11 +9,15 @@
        players=N  1-6 player cameras to start with (the G.M.'s choice in Settings › Stream overlay replaces it)
        ids=2,4    samples only: those players show their Network ID picture instead of a camera
        obs=1      the camera boxes turn see-through, so the cameras (placed under this layer in OBS) show through them
-     Without room= it plays sample players and sample rolls.
+     Without room= it plays sample players and shows every feature in turn (demo=0: stays still; overlayDemo in the console).
      G.M. camera on the left under the VECTOR logo, 1-6 players' cameras on the right (engine/streamlayout.js), and in the middle the game's own phone fight screen
      (ring, map, history log) in watch mode, so the map keeps the app's shape and almost nothing new is drawn.
      Players still decide on their own phones. Every real roll is thrown again over the roller's camera with the app's
-     own 3D dice (landing on the same faces) and roll reveal; NPC rolls go over the G.M.'s camera. -->
+     own 3D dice (landing on the same faces) and roll reveal; NPC rolls go over the G.M.'s camera.
+     Also (Jason, 2026-12-18: "Make everything we discussed"; each has a G.M. switch, STREAM_FEATURES in engine/streamlayout.js):
+     skill checks, Attribute chips and HP marks on the plates, cards and achievements, a glow on whoever is deciding, critical
+     hits and new highest damage, death saves, and the party in the middle between fights. Checks and cards come from the
+     G.M.'s computer as "stream-event" messages that only overlays get (LobbyHost.streamEvent), with nothing private in them. -->
 <link rel="stylesheet" href="css/dice.css">
 <link rel="stylesheet" href="css/resulttext.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
@@ -68,6 +72,57 @@
   .cam.acting { animation: acting 1.1s ease-in-out infinite; }
   @keyframes acting { 50% { box-shadow: 0 0 40px var(--c); } }
 
+  /* a player's plate: token, name, HP marks, then the Attributes they have revealed */
+  .seat:not(.gm) .plate { margin-top: 5px; height: 84px; padding-top: 4px; }
+  .seat:not(.gm) .plate .name { line-height: 15px; }
+  .seat:not(.gm) .plate .tok { top: 4px; }
+  .seat:not(.gm) .plate .who { font-size: 19px; line-height: 17px; margin-top: 1px; }
+  .hp { display: flex; height: 12px; margin-top: 2px; } .hp svg { width: 12.4px; height: 12px; flex: none; } .hp .gap { width: 4px; }
+  .attrs { position: absolute; left: 5px; right: 5px; bottom: 2px; height: 26px; display: flex; gap: 3px; }
+  .attrs span { flex: 1 1 0; max-width: 78px; display: flex; flex-direction: column; align-items: center; border-radius: 4px; color: var(--a); background: color-mix(in srgb, var(--a) 15%, #04100a); border: 1px solid color-mix(in srgb, var(--a) 55%, transparent); box-sizing: border-box; transition: background .2s, color .2s; }
+  .attrs small { font-size: 13px; line-height: 10px; opacity: .9; } .attrs b { font-size: 21px; line-height: 13px; font-weight: normal; color: #fff; }
+  .attrs span.lit { background: var(--a); border-color: #fff; color: #000; animation: litattr .5s steps(2) infinite; } .attrs span.lit b { color: #000; }
+  @keyframes litattr { 50% { filter: brightness(1.35); } }
+  .seat.big .attrs span { flex-direction: row; justify-content: center; align-items: center; gap: 5px; } .seat.big .attrs small { font-size: 19px; line-height: 25px; } .seat.big .attrs b { font-size: 25px; line-height: 25px; }
+  .seat.big .hp svg { width: 15px; height: 13px; }
+
+  /* whoever the fight is waiting on */
+  .seat.turn .cam, .seat.turn .plate { animation: turn 1s ease-in-out infinite; }
+  @keyframes turn { 0%, 100% { outline-color: #fbbf24; border-color: #fbbf24; box-shadow: 0 0 12px rgba(251,191,36,.5); } 50% { outline-color: #fff3c4; border-color: #fff3c4; box-shadow: 0 0 38px #fbbf24; } }
+
+  /* a card over a camera: the game's own cards, drawn at phone size and scaled to the box */
+  .cardbox { position: absolute; inset: 0; z-index: 8; transform-origin: 50% 100%; }
+  .cardin { position: absolute; left: 0; top: 0; transform-origin: 0 0; } /* its scale keeps the cards' "fixed" inside it */
+  .cardin .gfx-ok, .cardin .nwa-ok { display: none; } .cardin .gfx { background: rgba(2,6,4,.6); padding: 6px; } .cardin .nwa-task { display: none; }
+  .ability { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .ability .pic { width: 104px; height: 104px; } .ability .pic img, .ability .pic svg { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 0 14px var(--c)); } .ability .pic .ab-icon { display: block; width: 100%; height: 100%; }
+  .ability .nm { font-size: 25px; font-weight: 800; color: #fff; line-height: 1.15; } .ability .num { font-size: 74px; font-weight: 800; line-height: 1; color: var(--c); text-shadow: 0 0 22px var(--c); }
+
+  /* a big hit */
+  .hit { position: absolute; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; gap: calc(8px * var(--k)); text-align: center; font-family: "Press Start 2P"; color: #fff; background: radial-gradient(circle, rgba(255,194,61,.5), rgba(0,0,0,.55) 75%); animation: hitin .35s ease-out both; }
+  .hit small { font-size: calc(15px * var(--k)); color: #ffe08a; text-shadow: 2px 2px 0 #000; line-height: 1.5; } .hit b { font-size: calc(52px * var(--k)); color: #fff; text-shadow: 0 0 24px #ffc23d, 4px 4px 0 #7a4a00; animation: hitnum .45s cubic-bezier(.2,1.8,.4,1) both; }
+  .hit.out { opacity: 0; transition: opacity .35s; }
+  @keyframes hitin { from { background-color: rgba(255,255,255,.85); } } @keyframes hitnum { from { scale: 3; opacity: 0; } }
+
+  /* dying: static and a countdown; then the game's death save (black runs down, the skull, slow grey dice) */
+  .dying { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; gap: calc(10px * var(--k)); text-align: center; background: repeating-linear-gradient(0deg, rgba(0,0,0,.55) 0 1px, rgba(40,42,44,.5) 1px 4px); font-family: "Press Start 2P"; color: #fff; }
+  .dying[hidden], .doom[hidden] { display: none; }
+  .dying small { font-size: calc(14px * var(--k)); letter-spacing: .2em; } .dying b { font-size: calc(46px * var(--k)); animation: beat 1s ease-in-out infinite; } @keyframes beat { 12% { scale: 1.18; } 24% { scale: 1; } 36% { scale: 1.1; } 48% { scale: 1; } }
+  .doom { position: absolute; inset: 0; z-index: 4; } .doom canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .doom img { position: absolute; left: 50%; top: 50%; height: 96%; translate: -50% -50%; filter: grayscale(1); opacity: 0; transition: opacity 1.2s; } .doom.skull img { opacity: .28; }
+  .doom p { position: absolute; left: 0; right: 0; bottom: 7%; margin: 0; text-align: center; font: calc(15px * var(--k))/1.6 "Press Start 2P"; color: #ff3b47; } .doom p b { color: #fff; font-weight: normal; }
+  .doom.dead p { bottom: 42%; font-size: calc(24px * var(--k)); color: #fff; }
+  .cam.grim .dice-roll-shell { background: transparent; backdrop-filter: none; } .cam.grim .dice-roll-canvas { bottom: 22%; }
+
+  /* between fights: the party, where the fight screen goes */
+  #party { position: absolute; inset: 0; z-index: 3; background: radial-gradient(ellipse at 50% 0%, #0d2a1a, #070d0a 60%); padding: 22px 16px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; }
+  #party[hidden] { display: none; }
+  #party h1 { margin: 0; font: 26px "Press Start 2P"; text-align: center; color: var(--green); text-shadow: 0 0 16px rgba(74,222,128,.5); } #party h2 { margin: 0; font-size: 24px; font-weight: normal; text-align: center; color: var(--muted); }
+  #party .pc { position: relative; flex: 1 1 0; max-height: 300px; border: 2px solid var(--c); border-radius: 12px; overflow: hidden; background: #07110b; }
+  #party .pc i.art { position: absolute; left: 0; top: 0; bottom: 0; width: 45%; background: center 12% / cover; -webkit-mask: linear-gradient(90deg, #000 82%, transparent); mask: linear-gradient(90deg, #000 82%, transparent); }
+  #party .pc div { position: absolute; left: 46%; right: 12px; top: 50%; translate: 0 -50%; } #party .pc b { display: block; font: 18px/1.35 "Press Start 2P"; color: var(--c); text-shadow: 2px 2px 0 #000; overflow-wrap: anywhere; }
+  #party .pc span { display: block; font-size: 25px; line-height: 24px; color: #fff; margin: 6px 0; } #party .hp { flex-wrap: wrap; height: auto; row-gap: 3px; } #party .hp svg { width: 22px; height: 18px; } #party .hp .gap { width: 100%; height: 0; }
+
   .plate { position: relative; margin-top: 8px; height: 58px; background: rgba(2,10,5,.92); border: 2px solid var(--c); border-radius: 8px; padding: 7px 10px 0 62px; box-sizing: border-box; }
   .plate .tok { position: absolute; left: 8px; top: 5px; width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--c); background-color: #0b1710; background-size: 400% 100%; image-rendering: pixelated; }
   .plate .name { font: 14px "Press Start 2P"; color: var(--c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -103,15 +158,25 @@
   <div id="glyphs" aria-hidden="true"></div>
   <div id="logo"></div>
   <div id="status" aria-hidden="true"></div>
-  <div id="phone"><iframe id="game" title="Vector fight screen"></iframe></div>
+  <div id="phone"><iframe id="game" title="Vector fight screen"></iframe><div id="party" hidden></div></div>
 </div>
 <div id="help">Sample players and sample rolls. For a real game add <b>?room=CODE</b>; add <b>&obs=1</b> for see-through camera boxes.</div>
 
 <script type="module">
 import { PhysicalDiceRoller } from "./js/dice-roller.js";
 import { playRollReveal } from "./js/ui/rollreveal.js";
-import { resultKind } from "./js/ui/resulttext.js";
-import { GM_SLOT, PLATE_H, STREAM_MAX, clampPlayers, playerSlots } from "./js/engine/streamlayout.js";
+import { resultKind, showResultText, RESULT_LENGTH } from "./js/ui/resulttext.js";
+import { giftCardIn } from "./js/ui/giftcards.js";
+import { showNetAchievement } from "./js/ui/netachievement.js";
+import { abilityIcon } from "./js/ui/abilityicons.js";
+import { ATTRIBUTE_COLORS, abilityColor } from "./js/ui/attrcolors.js";
+import { markIconSVG } from "./js/ui/rings.js";
+import { DEATH_SCENE } from "./js/ui/deathscene.js";
+import { sound } from "./js/ui/sound.js";
+import { abilityInfo } from "./js/engine/abilities.js";
+import { attributeRating } from "./js/engine/rules.js";
+import { ATTRIBUTES, ATTRIBUTE_NAMES, CONFIG } from "./js/engine/config.js";
+import { GM_SLOT, GM_PLATE_H, PLATE_H, STREAM_MAX, clampPlayers, cleanStreamShow, playerSlots } from "./js/engine/streamlayout.js";
 import { silhouetteFor } from "./js/engine/network.js";
 import { STATUS, gib, vectorLogo } from "./js/ui/terminal.js";
 
@@ -119,6 +184,7 @@ const params = new URLSearchParams(location.search);
 const ROOM = (params.get("room") || "").toUpperCase().replace(/[^A-Z]/g, "");
 if (ROOM) document.getElementById("help").remove();
 
+sound.mute(true); // the stream has the G.M.'s sounds
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const OBS = params.get("obs") === "1";
 if (OBS) document.body.classList.add("obs");
@@ -141,18 +207,19 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const seats = []; // index 0 = the G.M., 1-6 = players
 for (let i = 0; i <= STREAM_MAX; i++) {
   const el = document.createElement("div"); el.className = "seat" + (i ? " empty" : " gm"); el.style.setProperty("--c", i ? "#4ad8ff" : "#4ade80");
-  el.innerHTML = `<div class="cam"><div class="fake"><span></span></div><div class="idpic" hidden><img alt=""></div>
+  el.innerHTML = `<div class="cam"><div class="fake"><span></span></div><div class="idpic" hidden><img alt=""></div>${i ? `<div class="dying" hidden><small>DYING</small><b></b></div><div class="doom" hidden><canvas width="160" height="120"></canvas><img src="assets/hallucinations/death-skull.png" alt=""><p></p></div>` : ""}
       <section class="dice-roll-shell" hidden><div class="dice-roll-stage"><div class="dice-roll-copy"><strong>Rolling</strong><span></span></div>
         <div class="dice-roll-canvas"></div><strong class="dice-roll-result" hidden></strong><div class="dice-roll-actions"></div></div></section></div>
-    <div class="plate">${i ? `<div class="tok"></div>` : ""}<div class="name"></div><div class="who"></div></div>`;
+    <div class="plate">${i ? `<div class="tok"></div>` : ""}<div class="name"></div><div class="who"></div>${i ? `<div class="hp"></div><div class="attrs"></div>` : ""}</div>`;
   stage.append(el);
   const q = (s) => el.querySelector(s), shell = q(".dice-roll-shell");
   const roller = new PhysicalDiceRoller({ shell, stage: q(".dice-roll-stage"), title: q(".dice-roll-copy strong"), subtitle: q(".dice-roll-copy span"),
     result: q(".dice-roll-result"), actions: q(".dice-roll-actions"), canvasHost: q(".dice-roll-canvas") });
-  seats.push({ el, cam: q(".cam"), shell, roller, title: q(".dice-roll-copy strong"), unitId: null, key: "" });
+  seats.push({ el, cam: q(".cam"), shell, roller, title: q(".dice-roll-copy strong"), key: "", sheet: "", lane: Promise.resolve(), waiting: 0, seen: null });
 }
 
 // ---- the layout: 1 to 6 players (the G.M. picks in Settings › Stream overlay) ----
+const plateH = (i) => (i ? PLATE_H : GM_PLATE_H);
 const svgEl = document.getElementById("decor");
 const hexPath = (x, y, r) => "M" + [0, 1, 2, 3, 4, 5].map((k) => `${(x + r * Math.cos(k * Math.PI / 3)).toFixed(1)} ${(y + r * Math.sin(k * Math.PI / 3)).toFixed(1)}`).join("L") + "Z";
 let boxes = []; // everything the glitch characters and lit hexes keep clear of: [left, top, right, bottom]
@@ -164,6 +231,7 @@ function setLayout(n) {
   slots = [GM_SLOT, ...playerSlots(n)];
   seats.forEach((s, i) => {
     s.el.hidden = !slots[i];
+    s.el.classList.toggle("big", Boolean(slots[i]) && slots[i][2] >= 480);
     if (!slots[i]) return;
     const [x, y, w, h] = slots[i];
     Object.assign(s.el.style, { left: `${x}px`, top: `${y}px`, width: `${w}px` });
@@ -175,7 +243,7 @@ function setLayout(n) {
     back.style.webkitMask = back.style.mask = [...slots.map(([x, y, w, h]) => `${hole} ${x}px ${y}px / ${w}px ${h}px no-repeat`), hole].join(", ");
     back.style.webkitMaskComposite = "xor"; back.style.maskComposite = "exclude"; // after the shorthand, which resets them
   }
-  boxes = [[696, 0, 1224, 1080], [50, 60, 650, 250], [50, 905, 660, 1020], ...slots.map(([x, y, w, h]) => [x, y, x + w, y + h + PLATE_H])];
+  boxes = [[696, 0, 1224, 1080], [50, 60, 650, 250], [50, 905, 660, 1020], ...slots.map(([x, y, w, h], i) => [x, y, x + w, y + h + plateH(i)])];
   drawDecor();
 }
 function drawDecor() {
@@ -192,7 +260,7 @@ function drawDecor() {
   for (let y = 40; y <= 1040; y += 20) { const n = y % 100 === 40 ? 14 : 7; out += `<path class="tick" d="M4 ${y}h${n}M1916 ${y}h-${n}"/>`; }
   // a line from each camera's name plate to the fight in the middle
   slots.forEach(([x, y, w, h], i) => {
-    const bottom = y + h + PLATE_H, col = i && slots.some((o, k) => k && o[1] === y && o[0] < x) ? 1 : 0;
+    const bottom = y + h + plateH(i), col = i && slots.some((o, k) => k && o[1] === y && o[0] < x) ? 1 : 0;
     const from = i ? x + w * (col ? .5 : .35) : x + w * .6, edge = i ? 1226 : 694, yy = bottom + 9 + col * 8, dir = i ? -1 : 1;
     out += `<g data-wire="${i}"><path class="wire" d="M${from} ${bottom}V${yy - 4}L${from + 4 * dir} ${yy}H${edge - 8 * dir}L${edge} ${yy + (col ? -0 : 0)}"/><circle class="node" cx="${from}" cy="${bottom + 2}" r="5"/><rect class="node" x="${edge - 4}" y="${yy - 5}" width="8" height="10"/></g>`;
     // brackets outside each camera's corners
@@ -255,12 +323,120 @@ function setPlate(i, who) {
 
 const idPicture = (c) => `assets/portraits/${silhouetteFor(c.race, c.profile?.silhouette)}${c.cybernetics?.["ghost-eye"] ? "-ghost" : ""}.png`;
 
+// ---- what's under the name: HP marks and the Attributes they have revealed (never Null, which is a secret) ----
+let show = cleanStreamShow(null); // the G.M.'s switches
+const marksHTML = (c) => { const n = (v, max) => Math.max(0, Math.min(max, Math.floor(v || 0))), row = (t, left, max) => Array.from({ length: max }, (_, j) => markIconSVG(t, j >= left)).join("");
+  return row("S", n(c.hp?.stability, CONFIG.stabilityMarks), CONFIG.stabilityMarks) + `<i class="gap"></i>` + row("C", n(c.hp?.core, CONFIG.coreMarks), CONFIG.coreMarks); };
+const revealed = (c) => ATTRIBUTES.filter((a) => c?.attributes?.[a]?.visible);
+function setSheet(i, c) {
+  const s = seats[i], list = c && show.attributes ? revealed(c).map((a) => [a, attributeRating(c, a)]) : [];
+  const key = JSON.stringify([c?.hp, show.health, list, Boolean(c)]);
+  if (s.sheet === key) return;
+  s.sheet = key;
+  s.el.querySelector(".hp").innerHTML = c?.hp && show.health ? marksHTML(c) : "";
+  s.el.querySelector(".attrs").innerHTML = list.map(([a, v]) => `<span data-a="${a}" style="--a:${ATTRIBUTE_COLORS[a]}"><small>${a}</small><b>${v}</b></span>`).join("");
+}
+
+// Each window plays one thing at a time (rolls, cards, hits, death saves); different windows can play at once, so a check
+// for the whole party rolls on every camera together.
+function onSeat(i, fn) {
+  const s = seats[i];
+  s.waiting += 1;
+  s.lane = s.lane.then(async () => { s.waiting -= 1; try { await fn(s); } catch (e) { console.warn("overlay", e); } });
+  return s.lane;
+}
+
+// ---- cards: the game's own, over that player's window for about 5 s (shorter when something is waiting), then shrunk away ----
+async function showCard(s, make, height = 330) {
+  const box = document.createElement("div"), host = document.createElement("div");
+  box.className = "cardbox"; host.className = "cardin"; box.append(host);
+  const w = s.cam.clientWidth, h = s.cam.clientHeight, k = h / height;
+  Object.assign(host.style, { width: `${w / k}px`, height: `${height}px`, transform: `scale(${k})` });
+  s.cam.append(box);
+  make(host);
+  for (let t = 0; t < 5000 && !(t >= 2600 && s.waiting); t += 100) await wait(100);
+  await box.animate([{ transform: "none", opacity: 1 }, { transform: "scale(.05)", opacity: .2 }], { duration: 320, easing: "ease-in", fill: "forwards" }).finished;
+  box.remove();
+}
+// The same card frame for things that are a whole screen on the phone
+const plainCard = (color, kick, body, sub = "") => (host) => { host.innerHTML = `<div class="gfx" style="--c:${color}"><div class="gfx-rays"></div><div class="gfx-card"><div class="ability"><div class="gfx-kick">${esc(kick)}</div>${body}${sub ? `<div class="gfx-kick">${esc(sub)}</div>` : ""}</div></div></div>`; };
+function cardFor(ev, name) {
+  if (ev.what === "gift") return [(host) => giftCardIn(host, { ...ev, name }), ev.kind === "Milestone" ? 330 : 350];
+  if (ev.what === "achievement") return [(host) => { showNetAchievement({ task: "", karma: ev.karma, host, sound: false, noFlash: true }); }, 400];
+  if (ev.what === "milestone") return [plainCard("#ffcf42", "Milestone", `<div class="num">${Number(ev.n) || 0}</div>`, "Complete")];
+  if (ev.what === "attribute") return [plainCard(ATTRIBUTE_COLORS[ev.attr], "New Attribute", `<div class="nm">${esc(ATTRIBUTE_NAMES[ev.attr])}</div><div class="num">${ev.rating}</div>`)];
+  if (ev.what === "ability") { const a = abilityInfo(ev.id), color = abilityColor(a); return [plainCard(color, "New Ability", `<div class="pic">${abilityIcon(a.kind, { color, rainbow: !a.attr })}</div><div class="nm">${esc(a.name)}</div>`, a.tag || "")]; }
+  return null;
+}
+giftCardIn(document.createElement("div"), { kind: "Award" }); // (adds the card styles to this page)
+
+// ---- a skill check: every throw, then the total and SUCCESS!/FAILURE. No Difficulty line unless the G.M.'s computer sent one ----
+async function playCheck(i, ev) {
+  const title = `${ev.skill || ATTRIBUTE_NAMES[ev.attr] || "Skill"} check`, rolls = ev.rolls || [];
+  const readout = { difficulty: ev.difficulty || null, hideDifficulty: !ev.difficulty, kept: ev.kept?.length ? ev.kept : null, skill: ev.skill ? { name: ev.skill, value: ev.skillValue || 0 } : null, mods: ev.mods || [], total: ev.total, kind: ev.kind };
+  if (!rolls.length) { // physical dice (only the total is known) or a Coin Flip
+    const s = seats[i];
+    s.title.textContent = ev.coin ? `${title} · ${ev.coin === "heads" ? "HEADS" : "TAILS"}` : title;
+    s.shell.querySelector(".dice-roll-copy span").textContent = ""; s.shell.hidden = false;
+    light(i, ev.attr, true);
+    if (ev.coin) { await wait(900); if (ev.kind) { showResultText(ev.kind, { silent: true, host: s.shell }); await wait(RESULT_LENGTH[ev.kind] * 1000); } }
+    else await playRollReveal({ host: s.shell, ...readout, kept: null, skill: null, mods: [], silent: true, wordHost: s.shell });
+    await wait(900);
+    s.shell.hidden = true; light(i, ev.attr, false);
+    return;
+  }
+  for (const [k, r] of rolls.entries()) await rollOn(i, { title: k ? `${title} · Dice Explosion!` : title, sides: r.sides, values: r.values, readout: k === rolls.length - 1 ? readout : null, attr: ev.attr, subtitle: ev.skill ? `${ev.attr} + ${ev.skill}` : ev.attr, brief: k < rolls.length - 1 });
+}
+const light = (i, attr, on) => seats[i].el.querySelector(`.attrs [data-a="${attr}"]`)?.classList.toggle("lit", on);
+
+// ---- a critical hit, or a new highest damage for the campaign ----
+async function showHit(s, { critical, amount, record }) {
+  const el = document.createElement("div"); el.className = "hit";
+  el.innerHTML = `<small>${critical ? "CRITICAL HIT" : ""}${critical && record ? "<br>" : ""}${record ? "NEW HIGHEST DAMAGE" : ""}</small><b>${Number(amount).toLocaleString("en-US")}</b>`;
+  s.cam.append(el); await wait(s.waiting ? 1500 : 2300); el.classList.add("out"); await wait(350); el.remove();
+}
+
+// ---- death saves: the game's scene at camera size (its look: ui/deathscene.js) ----
+// Black runs down the window in drips (up: it runs back).
+function drip(s, up = false) {
+  const canvas = s.cam.querySelector(".doom canvas"), g = canvas.getContext("2d"), W = canvas.width, H = canvas.height, n = W / 2, ms = up ? DEATH_SCENE.reviveMs : 2200;
+  const waves = [[1.5, .5], [4, .35], [8, .2], [19, .1]].map(([f, size]) => [f * Math.PI * 2, size, Math.random() * 6.3]);
+  const lag = Array.from({ length: n }, (_, i) => Math.max(0, Math.min(1, .5 + waves.reduce((sum, [f, size, at]) => sum + Math.sin((i / n) * f + at) * size, 0) * .55)));
+  return new Promise((done) => { const start = performance.now(); (function frame() {
+    const t = Math.min(1, (performance.now() - start) / ms), p = up ? 1 - t : t;
+    g.clearRect(0, 0, W, H); g.fillStyle = "#000";
+    for (let i = 0; i < n; i++) { const d = lag[i] * .42, q = Math.max(0, (p - d) / (1 - d)); g.fillRect(i * 2, 0, 2, Math.ceil(H * 1.02 * q * q)); }
+    if (t < 1) requestAnimationFrame(frame); else done();
+  })(); });
+}
+function setDead(s, dead) { // DECEASED stays up
+  const doom = s.cam.querySelector(".doom");
+  if (doom.classList.contains("dead") === dead) return;
+  doom.classList.toggle("dead", dead); doom.classList.toggle("skull", dead); doom.hidden = !dead;
+  doom.querySelector("p").textContent = dead ? "DECEASED" : "";
+  if (dead) { const c = doom.querySelector("canvas"), g = c.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height); }
+}
+async function playDeathSave(i, ev) {
+  const s = seats[i], doom = s.cam.querySelector(".doom"), line = doom.querySelector("p");
+  s.scene = true; s.cam.classList.add("grim"); s.cam.querySelector(".dying").hidden = true;
+  doom.classList.remove("dead", "skull"); line.textContent = ""; doom.hidden = false;
+  await drip(s);
+  doom.classList.add("skull"); line.innerHTML = `DIFFICULTY: ${Number(ev.difficulty)}`;
+  light(i, "WIL", true);
+  for (const { sides, values } of ev.throws || []) await new Promise((done) => s.roller.rollPool({ keepDice: true, sides, showValues: values, fusion: false, title: "Death save", subtitle: "", slow: DEATH_SCENE.slow, colors: values.map(() => DEATH_SCENE.grey), onSettled: done }));
+  line.innerHTML = `<b>RESULT: ${Number(ev.total)}</b><br>DIFFICULTY: ${Number(ev.difficulty)}`;
+  await wait(DEATH_SCENE.resultMs);
+  s.roller.stop(); s.shell.hidden = true; s.cam.classList.remove("grim"); light(i, "WIL", false); line.textContent = "";
+  if (ev.ok) { doom.classList.remove("skull"); await wait(500); await drip(s, true); doom.hidden = true; } else setDead(s, true);
+  s.scene = false;
+}
+
 // ---- a roll over a camera: the app's 3D dice, then its roll reveal (Difficulty, Result, Skill, total, SUCCESS!/FAILURE) ----
 // roll: { title, sides, values (the faces to land on; none = random), readout (the app's roll reveal) | null, total, damage }
 async function rollOn(i, roll, fast = 1) {
   const s = seats[i];
   const wire = () => document.querySelector(`[data-wire="${i}"]`);
-  s.cam.classList.add("acting"); wire()?.classList.add("live");
+  s.cam.classList.add("acting"); wire()?.classList.add("live"); if (roll.attr) light(i, roll.attr, true);
   const results = await new Promise((done) => s.roller.rollPool({ keepDice: true, sides: roll.sides, showValues: roll.values || null, fusion: false, damage: Boolean(roll.damage),
     speed: fast, title: roll.title, subtitle: roll.subtitle || "", onSettled: done }));
   let readout = roll.readout;
@@ -269,24 +445,66 @@ async function rollOn(i, roll, fast = 1) {
     readout = { difficulty: roll.sample.difficulty, kept, skill: roll.sample.skill, mods: [], total, kind: resultKind(total, roll.sample.difficulty) };
   }
   if (readout) {
-    // the reveal's big result word is made for the whole screen: catch it and put it in this camera instead
-    const mo = new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.classList?.contains("rt") && s.shell.append(n))));
-    mo.observe(document.body, { childList: true });
-    try { await playRollReveal({ host: s.shell, ...readout, speed: fast, silent: true }); } finally { mo.disconnect(); }
+    await playRollReveal({ host: s.shell, ...readout, speed: fast, silent: true, wordHost: s.shell });
   } else if (roll.total != null) s.title.textContent = `${roll.title} ${roll.total}`; // damage: the total in the title, as in the app
-  await wait(1400 / fast);
+  await wait((roll.brief ? 500 : 1400) / fast);
   s.roller.stop(); s.shell.hidden = true; s.shell.querySelectorAll(".rr, .rt").forEach((n) => n.remove());
-  s.cam.classList.remove("acting"); wire()?.classList.remove("live");
+  s.cam.classList.remove("acting"); wire()?.classList.remove("live"); if (roll.attr) light(i, roll.attr, false);
 }
-// One roll at a time (the result word is shared), sped up when they pile up.
+// A fight goes in order (attack, then dodge, then damage, then the hit), one window at a time, sped up when it piles up.
 const queue = [];
 let busy = false;
-async function enqueue(i, roll) {
-  queue.push([i, roll]);
+async function enqueue(i, play) { // play(speed, seat)
+  queue.push([i, play]);
   if (busy) return;
   busy = true;
-  while (queue.length) { const [k, r] = queue.shift(); try { await rollOn(k, r, queue.length >= 2 ? 4 : queue.length ? 2 : 1); } catch (e) { console.warn("overlay roll", e); } }
+  while (queue.length) { const [k, fn] = queue.shift(); await onSeat(k, (s) => fn(queue.length >= 2 ? 4 : queue.length ? 2 : 1, s)); }
   busy = false;
+}
+
+// ---- between fights: the party, with each Class's picture from character creation ----
+const classArt = (c) => { const base = `assets/creation/class-${String(c.className || "").toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, sex = { Male: "-male", Other: "-other" }[c.profile?.sex] || ""; return `url('${base}${sex}.jpg'), url('${base}.jpg')`; };
+let partyKey = "";
+function setParty(list) { // characters, or null while a fight is on
+  const el = document.getElementById("party"), on = Boolean(list?.length) && show.party;
+  el.hidden = !on;
+  const key = on ? JSON.stringify(list.map((c) => [c.name, c.race, c.className, c.color, c.hp, c.profile?.sex, show.health])) : "";
+  if (!on || key === partyKey) return;
+  partyKey = key;
+  el.innerHTML = `<h1>THE PARTY</h1><h2>Between fights</h2>${list.map((c) => `<div class="pc" style="--c:${esc(c.color || "#4ad8ff")}"><i class="art" style="background-image:${classArt(c)}"></i><div><b>${esc(String(c.name || "").toUpperCase())}</b><span>${esc([c.race, c.className].filter(Boolean).join(" "))}</span>${show.health && c.hp ? `<p class="hp" style="margin:0">${marksHTML(c)}</p>` : ""}</div></div>`).join("")}`;
+}
+
+// ---- who sits where. people: { [camera]: { id, player, picture, c (the character), unit (in a fight) } } ----
+function setPeople(people) {
+  for (let i = 1; i <= count; i++) {
+    const p = people[i], c = p?.c, s = seats[i];
+    setPlate(i, p ? { name: c.name, player: p.player, cls: c.className || "", sprite: c.sprite, color: c.color, picture: p.picture || null } : null);
+    setSheet(i, c || null);
+    // a newly revealed Attribute gets its card
+    const now = c ? revealed(c) : [];
+    if (c && s.seen?.id === p.id && show.cards) for (const a of now) if (!s.seen.list.includes(a)) onSeat(i, (seat) => showCard(seat, ...cardFor({ what: "attribute", attr: a, rating: attributeRating(c, a) })));
+    s.seen = c ? { id: p.id, list: now } : null;
+    if (!s.scene && !s.waiting) setDead(s, Boolean(show.deaths && c?.deceased));
+  }
+}
+// The countdown to a death save, and the glow.
+function setMoment(people, decider, time) {
+  seats.forEach((s, i) => {
+    s.el.classList.toggle("turn", Boolean(show.turn && decider != null && decider === i));
+    const el = s.cam.querySelector(".dying"), d = people[i]?.unit?.deathSave;
+    if (!el) return;
+    el.hidden = !(show.deaths && d && !s.scene);
+    if (!el.hidden) { el.querySelector("small").textContent = d.due ? "DEATH SAVE" : "DYING"; el.querySelector("b").textContent = d.due ? "ROLL" : Math.max(0, Math.ceil(d.at - time)); }
+  });
+}
+// The unit a fight is waiting on, or null.
+function deciding(state) {
+  const p = state?.pending;
+  const dying = state?.units?.find((u) => u.firstAid || u.deathSave?.due);
+  if (!p) return state?.status === "running" && dying ? dying.id : null;
+  if (p.type === "decision") return p.expired ? null : p.unitId;
+  if (p.step === "invert") return p.invert?.ask?.[0] || null;
+  return /^(defense|poise|counter|sidestep)/.test(p.step || "") ? p.targetId : p.step === "showstopper" ? null : p.attackerId;
 }
 
 // ---- the game's phone screen: hide what only the G.M. or one player uses (buttons, tabs, drawers, popups) ----
@@ -304,55 +522,105 @@ if (ROOM) {
   setPlate(0, null);
   for (let i = 1; i <= STREAM_MAX; i++) setPlate(i, null);
   let watching = null; // the frame's combat we listen to
-  const slotOf = {};    // unitId -> player camera (1-6), kept for the whole stream
+  const slotOf = {};    // player id -> camera (1-6), kept for the whole stream, in fights and between them
+  let people = {};      // camera -> who's there now
+  const seatOf = (unitId) => Number(Object.keys(people).find((i) => people[i].unit?.id === unitId)) || 0; // 0 = the G.M.'s camera: NPCs and unseated fighters
   setInterval(() => {
     const v = game.contentWindow?.vector;
     if (!v?.combat || !v.guest) return;
-    const stream = v.app?.stream;
-    if (stream) setLayout(stream.players);
-    const seatInfo = v.guest.seats || {}, units = v.combat.state.units || [];
-    // Each seated player keeps their camera; new ones take the first free one.
-    const seated = units.filter((u) => seatInfo[u.id] && u.character?.team === "pc");
-    const live = new Set(seated.map((u) => u.id));
-    for (const id of Object.keys(slotOf)) if (!live.has(id) || slotOf[id] > count) delete slotOf[id];
-    for (const u of seated) {
-      if (slotOf[u.id]) continue;
-      const used = new Set(Object.values(slotOf));
-      const free = Array.from({ length: count }, (_, k) => k + 1).find((k) => !used.has(k));
-      if (free) slotOf[u.id] = free;
+    const stream = v.app?.stream, fight = Boolean(v.app?.fightLive);
+    if (stream) { setLayout(stream.players); show = cleanStreamShow(stream.show); }
+    // In a fight: the seated fighters. Between fights: the party from the G.M.'s lobby, whoever is here.
+    const who = []; // { id (the player), player (their name), c, unit }
+    if (fight) {
+      const seatInfo = v.guest.seats || {};
+      for (const u of v.combat.state.units || []) if (seatInfo[u.id] && u.character?.team === "pc") who.push({ id: seatInfo[u.id].player, player: seatInfo[u.id].name || "Player", c: u.character, unit: u });
+    } else if (v.app?.streamParty) {
+      const { players, characters } = v.app.streamParty;
+      for (const p of players) if (characters[p.id] && (p.online || slotOf[p.id])) who.push({ id: p.id, player: p.name || "Player", c: characters[p.id], away: !p.online });
     }
-    for (let i = 1; i <= count; i++) {
-      const id = Object.keys(slotOf).find((k) => slotOf[k] === i), u = id && units.find((x) => x.id === id);
-      setPlate(i, u ? { name: u.character.name, player: seatInfo[id]?.name || "Player", cls: u.character.className || "", sprite: u.character.sprite, color: u.character.color,
-        picture: stream?.ids?.includes(seatInfo[id]?.player) ? idPicture(u.character) : null } : null);
+    // Each player keeps their camera; new ones take the first free one (someone who left gives theirs up if it's needed).
+    if (fight || v.app?.streamParty) for (const id of Object.keys(slotOf)) if (!who.some((w) => w.id === id) || slotOf[id] > count) delete slotOf[id];
+    for (const w of who) {
+      if (slotOf[w.id]) continue;
+      const free = Array.from({ length: count }, (_, k) => k + 1).find((k) => !Object.values(slotOf).includes(k)) || slotOf[who.find((x) => x.away && slotOf[x.id])?.id];
+      if (!free) continue;
+      for (const id of Object.keys(slotOf)) if (slotOf[id] === free) delete slotOf[id];
+      slotOf[w.id] = free;
     }
-    if (watching !== v.combat) {
-      watching = v.combat;
-      v.combat.on((event) => {
-        if (event?.type !== "dice-roll" || !Array.isArray(event.sides) || !event.sides.length) return;
-        const u = v.combat.unit(event.unitId);
-        const i = slotOf[event.unitId] || 0; // NPCs and unseated fighters: the G.M.'s camera
-        enqueue(i, { title: `${u?.character?.name || "?"} · ${event.purpose || "Roll"}`, sides: event.sides, values: event.results, readout: event.readout, total: event.total, damage: event.damage });
-      });
+    people = {};
+    for (const w of who) if (slotOf[w.id]) people[slotOf[w.id]] = { ...w, picture: stream?.ids?.includes(w.id) ? idPicture(w.c) : null };
+    setPeople(people);
+    setParty(fight ? null : Object.keys(people).sort().map((i) => people[i].c));
+    // Checks and cards from the G.M.'s computer
+    for (const ev of v.app.streamEvents?.splice(0) || []) {
+      const i = slotOf[ev.playerId];
+      if (!i) continue;
+      if (ev.what === "check") onSeat(i, () => playCheck(i, ev));
+      else { const card = cardFor(ev, people[i]?.c.name); if (card) onSeat(i, (s) => showCard(s, ...card)); }
     }
+    if (watching === v.combat) return;
+    watching = v.combat;
+    let hit = null; // a critical and a new record from the same hit show together
+    const big = (unitId, part) => {
+      if (!show.hits) return;
+      if (hit?.unitId === unitId) { Object.assign(hit, part); return; }
+      const mine = hit = { unitId, ...part };
+      setTimeout(() => { if (hit === mine) hit = null; enqueue(seatOf(unitId), (_, s) => showHit(s, mine)); }, 250);
+    };
+    v.combat.on((event) => {
+      if (event?.type === "dice-roll" && event.sides?.length) {
+        const i = seatOf(event.unitId), roll = { title: `${v.combat.unit(event.unitId)?.character?.name || "?"} · ${event.purpose || "Roll"}`, sides: event.sides, values: event.results, readout: event.readout, total: event.total, damage: event.damage, attr: event.attribute };
+        enqueue(i, (speed) => rollOn(i, roll, speed));
+      } else if (event?.type === "damage" && event.critical && event.amount > 0) big(event.attackerId, { critical: true, amount: event.amount });
+      else if (event?.type === "top-damage") big(event.unitId, { record: true, amount: event.amount });
+      else if (event?.type === "death-save" && show.deaths && seatOf(event.unitId)) { const i = seatOf(event.unitId); onSeat(i, () => playDeathSave(i, event)); }
+    });
   }, 500);
+  setInterval(() => { // the glow and the dying countdown keep up with the fight
+    const v = game.contentWindow?.vector, s = v?.app?.fightLive ? v.combat.state : null, id = deciding(s);
+    for (const p of Object.values(people)) if (p.unit && s) p.unit = s.units.find((u) => u.id === p.unit.id) || p.unit;
+    setMoment(people, id ? seatOf(id) : null, s?.time || 0);
+  }, 150);
 } else {
   // ---- no room: sample players and sample rolls, on a loop ----
   setPlate(0, { player: "Jason" });
+  const people = {};
   [["JOHN DOE", "Player 1", "Cyborg Ninja", "Combat-Specialist"], ["MARA VOSS", "Player 2", "Signal Hunter", "Signal-Hunter"],
    ["KESTREL", "Player 3", "Black Courier", "Black-Courier"], ["NULL", "Player 4", "Ghostwalker", "Ghostwalker"],
-   ["ROOK REYES", "Player 5", "Gadgeteer", "Gadgeteer"], ["IVY STRAND", "Player 6", "Data Auditor", "Data-Auditor"]]
-    .forEach(([name, player, cls, sprite], i) => setPlate(i + 1, { name, player, cls, sprite, color: "#4ad8ff",
-      picture: (params.get("ids") || "").split(",").includes(String(i + 1)) ? idPicture({ race: ["Human", "Human", "Nordic Flaxen", "Grey", "Draco Prime", "Human"][i], profile: { silhouette: [0, "human-08", 3, 1, 4, "human-11"][i] } }) : null }));
-  const sample = (i, title, sides, name, value, difficulty) => () => rollOn(i, { title, sides, sample: { skill: { name, value }, difficulty }, subtitle: `${name} +${value}` });
+   ["ROOK REYES", "Player 5", "Drone Shepherd", "Gadgeteer"], ["IVY STRAND", "Player 6", "Chaos Engineer", "Data-Auditor"]]
+    .forEach(([name, player, className, sprite], i) => {
+      const c = { name, className, sprite, color: ["#4ad8ff", "#ff82bd", "#f3b75c", "#7dd3fc", "#a3e635", "#c084fc"][i], race: ["Human", "Human", "Nordic Flaxen", "Grey", "Draco Prime", "Human"][i],
+        profile: { silhouette: [0, "human-08", 3, 1, 4, "human-11"][i], sex: i % 2 ? "Female" : "Male" }, hp: { stability: [10, 6, 10, 2, 0, 9][i], core: [10, 10, 10, 10, 7, 10][i] },
+        attributes: Object.fromEntries(ATTRIBUTES.map((a, k) => [a, { visible: (k + i) % 4 !== 3 || i === 5, dice: [[6, 6, 8], [6, 6], [4, 4], [8, 8, 8]][(k * 3 + i) % 4] }])) };
+      people[i + 1] = { id: `sample${i + 1}`, player, c, unit: { id: `s${i + 1}` }, picture: (params.get("ids") || "").split(",").includes(String(i + 1)) ? idPicture(c) : null };
+    });
+  for (const i of Object.keys(people)) if (i > count) delete people[i];
+  let turn = null;
+  const refresh = () => { setPeople(people); setMoment(people, turn, performance.now() / 1000); };
+  refresh(); setInterval(refresh, 200);
+  const sample = (i, title, sides, name, value, difficulty, attr) => async () => { turn = i; await wait(1800); turn = null; await onSeat(i, () => rollOn(i, { title, sides, attr, sample: { skill: { name, value }, difficulty }, subtitle: `${name} +${value}` })); };
+  const check = (i, values, difficulty, kind, secret) => { const kept = values.slice().sort((a, b) => b - a).slice(0, 2); return onSeat(i, () => playCheck(i, { attr: "PER", skill: "Awareness", rolls: [{ sides: values.map(() => 6), values }], kept, skillValue: 2, total: kept[0] + kept[1] + 2, difficulty: secret ? null : difficulty, kind })); };
+  const card = (i, ev) => () => onSeat(i, (s) => showCard(s, ...cardFor(ev, people[i].c.name)));
+  const everyone = (fn) => Promise.all(Object.keys(people).map((i) => fn(Number(i))));
+  const DEMO = {
+    partyCheck: () => everyone((i) => check(i, [[6, 5], [4, 2], [6, 6], [1, 2], [5, 4], [3, 6]][i - 1], 9, ["win", "lose", "win", "lose", "win", "win"][i - 1])),
+    secretCheck: () => check(1, [5, 6], 9, "win", true),
+    ability: card(1, { what: "ability", id: "fusion:STR" }), reverence: card(1, { what: "gift", kind: "Reverence", amount: 2, total: 5 }), achievement: card(1, { what: "achievement", karma: 12 }),
+    milestone: () => everyone((i) => card(i, { what: "milestone", n: 11 })()), award: card(1, { what: "gift", kind: "Award", text: "Hero of Pier 9" }), attribute: card(1, { what: "attribute", attr: "WIL", rating: 6 }), personal: card(1, { what: "gift", kind: "Milestone" }),
+    hit: () => onSeat(1, (s) => showHit(s, { critical: true, record: true, amount: 1280 })),
+    dying: async () => { const u = people[1].unit; u.deathSave = { at: performance.now() / 1000 + 6 }; await wait(6000); u.deathSave.due = true; await wait(1500); u.deathSave = null; await onSeat(1, () => playDeathSave(1, { throws: [{ sides: [6, 6], values: [5, 4] }], total: 13, difficulty: 11, ok: true })); },
+    death: () => onSeat(1, () => playDeathSave(1, { throws: [{ sides: [6, 6], values: [1, 4] }], total: 5, difficulty: 11, ok: false })),
+    party: async () => { setParty(Object.values(people).map((p) => p.c)); await wait(9000); setParty(null); },
+  };
+  window.overlayDemo = DEMO;
   const SCRIPT = [
-    sample(1, "JOHN DOE · To-Hit", [6, 6, 8], "Melee", 3, 11),
-    sample(0, "ENFORCER · To-Hit", [6, 6], "Brawl", 2, 10),
-    sample(2, "MARA VOSS · Perception", [6, 6], "Perception", 2, 9),
-    sample(4, "NULL · To-Hit", [6, 6, 8], "Firearms", 4, 12),
-    sample(3, "KESTREL · Dodge", [6, 6, 6], "Dodge", 1, 10),
-  ].filter((_, k) => [1, 0, 2, 4, 3][k] <= count);
-  (async () => { await wait(2500); for (let i = 0; ; i = (i + 1) % SCRIPT.length) { await SCRIPT[i](); await wait(1500); } })();
+    sample(1, "JOHN DOE · To-Hit", [6, 6, 8], "Melee", 3, 11, "DEX"), DEMO.hit, DEMO.partyCheck, DEMO.ability, DEMO.secretCheck,
+    sample(0, "ENFORCER · To-Hit", [6, 6], "Brawl", 2, 10), DEMO.reverence, DEMO.dying, DEMO.milestone, DEMO.party, DEMO.achievement,
+    ...(count >= 4 ? [sample(4, "NULL · To-Hit", [6, 6, 8], "Firearms", 4, 12, "DEX")] : []),
+    ...(count >= 3 ? [sample(3, "KESTREL · Dodge", [6, 6, 6], "Dodge", 1, 10, "REA")] : []),
+  ];
+  if (params.get("demo") !== "0") (async () => { await wait(2500); for (let i = 0; ; i = (i + 1) % SCRIPT.length) { await SCRIPT[i](); await wait(1500); } })();
 }
 </script>
 </body>

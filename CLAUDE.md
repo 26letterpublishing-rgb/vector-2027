@@ -50,6 +50,9 @@ the working build; `../Vector 2027/` is Codex's old build.
   Server: `stream?watch=ID` watchers get every to-players message, are never players; HostRoom keeps syncing while one watches.
   Rolls: combat.js `announceDice` emits `dice-roll` from `submitRoll`; the overlay replays it with `rollPool({ showValues })`.
   GM Settings › Stream overlay shows the address.
+  More on the stream (same day): `STREAM_FEATURES` in streamlayout.js (the GM's switches), `LobbyHost.streamEvent` / `streamCheck` send checks and public
+  cards as `stream-event` messages `to: "watch"` (overlays only, never players; nothing private in them). `secretDc` = the Secret Difficulty switch.
+  The overlay draws the rest itself (HP, Attributes, glow, hits, death saves, the party between fights); `overlayDemo` in the console plays each.
 - Death saves: `engine/deathsave.js` (rules), `fight/deathsave.js` (`playScene`/`syncScene` run the scene on the dying player's screen), `ui/deathscene.js` (glitch, melt, slow grey dice, tone, heartbeat), `ui/screenpicture.js` (the melt's one canvas picture; page copies crashed iPhones), `ui/dicerun.js` (Die Fusion / Dice Explosions! for these rolls).
 - `public/js/ui/sheetview.js`: read-only sheet used by the menu. `ui/sprites.js`: icon list (`spriteLabel` = shown names). `ui/iconstrip.js`: the creation icon strip (preview `icon-carousel-preview.html`).
 - Edit files with the Edit tool or Node, not PowerShell `Get-Content`/`Set-Content`

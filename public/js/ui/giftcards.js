@@ -176,6 +176,7 @@ function drumRollFanfare(o) {
   for (const f of [523.25, 659.25, 783.99, 1046.5]) tone(o, f, hit + 0.55, 0.9, 0.04, "square");
 }
 
+let hostNow = null; // the stream overlay's card box, while its card is being made
 function open({ color, html, extra = "", cls = "" }) {
   addStyle();
   const soft = isSoft();
@@ -183,7 +184,7 @@ function open({ color, html, extra = "", cls = "" }) {
   el.className = `gfx ${cls}${soft ? " soft" : ""}`;
   el.style.setProperty("--c", color);
   el.innerHTML = `${extra}<div class="gfx-card" role="dialog">${html}</div>`;
-  document.body.append(el);
+  (hostNow || document.body).append(el);
   const timers = [];
   const later = (ms, fn) => timers.push(setTimeout(fn, soft ? Math.min(ms, 50) : ms));
   let done;
@@ -431,6 +432,11 @@ function giftCard({ kind, amount = 1, text = "", total = null, capped = false, b
     case "Award": return showAwardGift({ name: note || "Award" });
     default: return showItemGift({ name: note || kind, amount }); // Item (and anything new): a present
   }
+}
+// The same card inside another element, at once (the stream overlay, over a camera).
+export function giftCardIn(host, msg) {
+  hostNow = host;
+  try { return Promise.resolve(msg.kind === "Milestone" ? showPersonalMilestone({ name: msg.name || "" }) : giftCard(msg)); } finally { hostNow = null; }
 }
 export function showGmGift(msg) {
   const run = () => { giftOpen += 1; return Promise.resolve(giftCard(msg)).finally(() => { giftOpen -= 1; }); };

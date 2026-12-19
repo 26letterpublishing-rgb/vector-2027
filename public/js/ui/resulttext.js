@@ -153,11 +153,12 @@ const SOUNDS = {
 
 let layer = null, timer = null;
 // speed (optional, default 1): the words play that many times faster (the GM's x2/x4/x8 for NPC rolls).
-export function showResultText(kind, { speed = 1, silent = false } = {}) {
+export function showResultText(kind, { speed = 1, silent = false, host = null } = {}) {
   if (!WORDS[kind]) return;
   const fast = speed > 1 ? speed : 1;
   if (ready() && !silent) SOUNDS[kind](ctx.currentTime + 0.03);
-  layer?.remove(); clearTimeout(timer);
+  if (!host) { layer?.remove(); clearTimeout(timer); } // one at a time on a phone; the stream's cameras each have their own
+  const before = layer;
   const len = LENGTH[kind];
   layer = document.createElement("div");
   layer.className = `rt ${kind}`;
@@ -174,7 +175,8 @@ export function showResultText(kind, { speed = 1, silent = false } = {}) {
     .map(([o, d]) => `<div class="rt-copy echo" aria-hidden="true" style="opacity:${o};--delay:${d}s"><div class="rt-word"><span class="rt-in">${word}</span></div></div>`).join("");
   const ghost = kind === "win" ? `<div class="rt-ghost" aria-hidden="true"><div class="rt-word"><span class="rt-in">${word}</span></div></div>` : "";
     layer.innerHTML = `${echoes}${ghost}<div class="rt-copy lead"><div class="rt-word"><span class="rt-in">${word}</span></div></div>${sparks}`;
-  document.body.append(layer);
+  (host || document.body).append(layer);
   if (fast > 1) for (const a of layer.getAnimations({ subtree: true })) a.playbackRate = fast;
+  if (host) { const mine = layer; layer = before; setTimeout(() => mine.remove(), ((len + 0.25) * 1000) / fast); return; }
   timer = setTimeout(() => { layer?.remove(); layer = null; }, ((len + 0.25) * 1000) / fast);
 }

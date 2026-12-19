@@ -3714,7 +3714,7 @@ export class Combat {
     const spec = this.rollSpec();
     if (!spec) return;
     const safe = (fn) => { try { return fn(); } catch { return null; } };
-    this.emit({ type: "dice-roll", unitId: spec.roller, purpose: spec.purpose, sides: [...spec.sides], results: [...results], damage: Boolean(spec.damage),
+    this.emit({ type: "dice-roll", unitId: spec.roller, purpose: spec.purpose, attribute: spec.attribute || null, sides: [...spec.sides], results: [...results], damage: Boolean(spec.damage),
       readout: safe(() => this.rollReadout(results)), total: safe(() => this.rollPreview(results)) });
   }
 

@@ -173,7 +173,7 @@ export const deathSaveMethods = {
     unit.deathSave = null;
     const ok = total >= spec.difficulty;
     this.log(`${c.name}'s death save: WIL ${run.values.join("+")}${run.values.length >= 3 ? " (best two)" : ""}${run.fused.length ? ", Die Fusion" : ""}${run.throws.length > 1 ? ", Dice Explosion" : ""} + Resist Death ${spec.resistDeath} × 2 = ${total} vs ${spec.difficulty}: ${ok ? "they hang on. Still down, but alive." : "it fails."}`, { kind: ok ? "action" : "defeat", unitId });
-    this.emit({ type: "death-save", unitId, total, difficulty: spec.difficulty, ok });
+    this.emit({ type: "death-save", unitId, total, difficulty: spec.difficulty, ok, throws: run.throws.map((t) => ({ sides: [...t.sides], values: [...t.results] })) }); // the dice: the stream overlay throws them again
     if (!ok) this.die(unit, "save");
     return { ok: true, total, difficulty: spec.difficulty, success: ok };
   },

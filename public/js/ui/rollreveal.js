@@ -28,7 +28,10 @@ function tick(i) { sound.uiTone(1300 + (i % 6) * 90, 0.018, 0.025, "square", 110
 // Resolves when it's all done.
 // speed (optional, default 1): plays it that many times faster (the GM's x2/x4/x8 for NPC rolls).
 // silent: no sounds (the GM's Mute NPC dice).
-export async function playRollReveal({ host, difficulty = null, kept = [], skill = null, mods = [], total = 0, kind = null, speed = 1, silent = false }) {
+// hideDifficulty: no Difficulty line at all (a secret Difficulty); the result word still plays if there's a kind.
+// wordHost: put SUCCESS! / FAILURE in this element instead of over the whole screen (the stream overlay's cameras).
+// kept null: only the total (typed-in physical dice).
+export async function playRollReveal({ host, difficulty = null, kept = [], skill = null, mods = [], total = 0, kind = null, speed = 1, silent = false, hideDifficulty = false, wordHost = null }) {
   if (!host) return;
   const fast = speed > 1 ? speed : 1;
   const wait = (ms) => waitMs(ms / fast);
@@ -46,9 +49,9 @@ export async function playRollReveal({ host, difficulty = null, kept = [], skill
     return line;
   };
   try {
-    slap(difficulty ? `DIFFICULTY <b>${difficulty}</b>` : "UNKNOWN DIFFICULTY", "rr-diff");
-    await wait(650);
-    const parts = [slap(`RESULT <b>${kept.length ? kept.join(" + ") : 0}</b>`)];
+    if (!hideDifficulty) slap(difficulty ? `DIFFICULTY <b>${difficulty}</b>` : "UNKNOWN DIFFICULTY", "rr-diff");
+    await wait(hideDifficulty ? 200 : 650);
+    const parts = !kept ? [] : [slap(`RESULT <b>${kept.length ? kept.join(" + ") : 0}</b>`)];
     await wait(380);
     if (skill && skill.value) { parts.push(slap(`SKILL <small>${esc(skill.name)}</small> <b>${signed(skill.value)}</b>`)); await wait(380); }
     for (const [label, value] of mods) {
@@ -56,7 +59,7 @@ export async function playRollReveal({ host, difficulty = null, kept = [], skill
       parts.push(slap(`${esc(label).toUpperCase()} <b>${signed(value)}</b>`));
       await wait(380);
     }
-    await wait(650);
+    if (parts.length) await wait(650);
     parts.forEach((p) => { p.classList.add("rr-out"); if (fast > 1) for (const a of p.getAnimations()) a.playbackRate = fast; });
     await wait(280);
     parts.forEach((p) => p.remove());
@@ -73,8 +76,8 @@ export async function playRollReveal({ host, difficulty = null, kept = [], skill
     line.classList.add("rr-done");
     if (fast > 1) for (const a of line.getAnimations({ subtree: true })) a.playbackRate = fast;
     await wait(450);
-    if (difficulty && kind && RESULT_LENGTH[kind]) {
-      showResultText(kind, { speed: fast, silent });
+    if ((difficulty || hideDifficulty) && kind && RESULT_LENGTH[kind]) {
+      showResultText(kind, { speed: fast, silent, host: wordHost });
       await wait(RESULT_LENGTH[kind] * 1000 + 150);
     } else await wait(500);
   } finally {

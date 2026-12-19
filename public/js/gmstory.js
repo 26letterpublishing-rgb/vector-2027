@@ -359,6 +359,7 @@ export function quickCheckHTML(ui, g) {
       <select data-qc="col" aria-label="Column">${cols.map((c) => `<option value="${escapeHtml(c.id)}" ${qc.col === c.id ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}</select>
       <button type="button" class="mini-btn go" data-qc-add>Add button</button>
       <button type="button" class="mini-btn" data-qc-now>Send now</button>
+      <button type="button" class="mini-btn ${h.secretDc ? "go" : ""}" data-secret-dc aria-pressed="${h.secretDc}" title="Players and the stream see the roll and SUCCESS! or FAILURE, never the number">Secret Difficulty: ${h.secretDc ? "on" : "off"}</button>
     </div>
     <small class="fine">Click a button to send that check (Everyone's column goes to every PC). Results show under Rolls.</small>
   </section>`;
@@ -409,6 +410,7 @@ export function bindQuickCheck(root, ui, g, { render, say }) {
     h.saveStory();
     render();
   });
+  root.querySelectorAll("[data-secret-dc]").forEach((b) => b.addEventListener("click", () => { h.secretDc = !h.secretDc; render(); })); // also on Prompt & Give
   root.querySelector("[data-qc-now]")?.addEventListener("click", () => {
     read();
     const n = h.sendCheck(qc.col, { attr: qc.attr, skill: qc.skill || "", dc: dc(), text: qc.name });

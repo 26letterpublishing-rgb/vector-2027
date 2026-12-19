@@ -13,7 +13,7 @@
 //                { type: "message", text }           a message from the GM
 import { passInsightGate } from "../engine/insight.js";
 import { raceName, applyRaceStart, shapeshift, SHAPESHIFT_RACE, createCharacter, validateChoices, upgradeClassName, upgradeSkills, upgradeSkillName, colorOwner } from "../engine/creation.js";
-import { useCoinFlip, coinTotal, coinReverence, SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, ownsAbility, rerollOptions, wellRoundedXp, milestoneXp, drawAbilities } from "../engine/abilities.js";
+import { useCoinFlip, coinTotal, coinReverence, SUPERIOR_COST, superiorMilestoneN, luckSnowball, checkBonus, drawWithLocks, applyMilestoneMarks, abilityInfo, replayRun, newDiceRun, addThrow, ownsAbility, rerollOptions, wellRoundedXp, milestoneXp, drawAbilities } from "../engine/abilities.js";
 import { ATTRIBUTES, ALL_SKILLS, CONFIG } from "../engine/config.js";
 import { checkVerdict, checkTotal } from "../engine/dice.js";
 import { attributeDice, skillLevel, skillForRolls, corePenalty, restoreFighter, rollingDice, exertionMax } from "../engine/rules.js";
@@ -23,7 +23,7 @@ const HELD_WAIT_MS = 4000; // no answer from the GM's computer in this long: the
 import { cleanCharacter } from "../engine/charfile.js";
 import { gameDate, isBirthday, cleanStartDate, CLOCK_KEY, newClock, loadClock, saveClock, clockMs, clockView, viewMs, realViewMs, isRunning, beginSession, pauseClock, resumeClock, passTime } from "../engine/playclock.js";
 import { cleanLore, releaseLore } from "../engine/lorevideos.js";
-import { streamSettings, saveStreamPlayers, setStreamId } from "../engine/streamlayout.js";
+import { streamSettings, saveStreamPlayers, setStreamId, streamShow, setStreamShow } from "../engine/streamlayout.js";
 import { refreshArmorStats, sellItem, discardItem, BIRTHDAY_DISCOUNT, placeOrder, deliverDue, wearItem, primeBill, primeAction, attachTo, detachFrom, repairItem } from "../engine/shop.js";
 import { drawWeapons, stockKey, readStock, shopView } from "../engine/weaponlottery.js";
 import { cleanStory, findKeyword, applyKeywordEffects, effectSwitches } from "../engine/story.js";
@@ -199,6 +199,15 @@ export class LobbyHost {
   sendStream(to) { if (this.code) this.send({ type: "stream", stream: streamSettings() }, to); }
   setStreamPlayers(n) { saveStreamPlayers(n); this.sendStream(); this.onChange(); }
   setStreamId(playerId, on) { setStreamId(playerId, on); this.sendStream(); this.onChange(); } // their ID picture instead of a camera
+  setStreamShow(id, on) { setStreamShow(id, on); this.sendStream(); this.onChange(); }
+  // Something to play over that player's camera. Only stream overlays get it ("watch"), never players. Nothing private may go
+  // in: no GM notes, task words, gift notes or a secret Difficulty.
+  streamEvent(feature, playerId, event) {
+    if (this.code && streamShow()[feature]) this.send({ type: "stream-event", playerId, ...event }, "watch");
+  }
+  // Secret Difficulty (2026-12-18): while on, checks the GM sends show neither the players nor the stream the number.
+  get secretDc() { try { return localStorage.getItem(`vector.secretDc.${this.code}`) === "1"; } catch { return false; } }
+  set secretDc(on) { try { localStorage.setItem(`vector.secretDc.${this.code}`, on ? "1" : "0"); } catch { /* storage blocked */ } this.onChange(); }
   setLore(change) { this.lore = { ...this.lore, ...change }; this.broadcast(); this.onChange(); }
   releaseLore(what) { this.lore = releaseLore(this.lore, what, { clock: this.clock, milestones: this.milestones }); }
 
@@ -767,6 +776,7 @@ export class LobbyHost {
     if (!done) return "That task is gone.";
     if (done.task.sw) this.flipSwitch(done.task.sw.name, done.task.sw.to !== "off", `${this.nameOf(pid)} finished "${done.task.teaser}"`);
     this.netSaved();
+    this.streamEvent("cards", pid, { what: "achievement", karma: done.task.karma }); // never the task's words
     return `+${done.task.karma} Karma.`;
   }
   netReject(pid, taskId) { rejectTask(this.characters[pid], taskId); this.netSaved(); return ""; }
@@ -1025,6 +1035,7 @@ export class LobbyHost {
       const teacher = this.characters[t.teacher], student = this.characters[t.student];
       this.toInbox({ from: t.teacher, fromName: teacher.name, to: "gm", toName: "GM", unread: false, text: `Mentor: ${teacher.name} taught ${student.name} +1 ${t.skill} (now ${student.skills[t.skill]}).` });
     }
+    for (const pid of Object.keys(this.characters)) this.streamEvent("cards", pid, { what: "milestone", n });
     this.save();
     this.broadcast();
     this.onChange();
@@ -1095,6 +1106,7 @@ export class LobbyHost {
     const text = r.text;
     this.save();
     this.send({ type: "milestone-done", n, text }, playerId);
+    if (pick === "xp" || abilityInfo(pick).pool !== "null") this.streamEvent("cards", playerId, pick === "xp" ? { what: "gift", kind: "XP", amount: Number(text.replace(/\D/g, "")) || 0 } : { what: "ability", id: pick });
     this.broadcast();
     this.onChange();
   }
@@ -1219,7 +1231,7 @@ export class LobbyHost {
       return;
     }
     if (msg.type === "players") { this.players = msg.players; this.broadcast(); this.onChange(); }
-    else if (msg.type === "hello") { if (msg.watch) this.sendStream(msg.from); else { this.broadcast(msg.from); this.sendSignal(msg.from); } } // a stream overlay only needs the fight
+    else if (msg.type === "hello") { if (msg.watch) { this.sendStream(msg.from); this.broadcast(msg.from); } else { this.broadcast(msg.from); this.sendSignal(msg.from); } } // a stream overlay shows the party between fights
     else if (msg.type === "from-player") this.fromPlayer(msg.from, msg.message || {});
   }
 
@@ -1438,6 +1450,7 @@ export class LobbyHost {
     const before = hpBars(c, -(core + stability));
     if (amount === Infinity) { c.exertion.max = exertionMax(c); c.exertion.current = c.exertion.max; }
     this.send({ type: "gift", kind: "Heal", amount: core + stability, text: amount === Infinity ? "full" : "", bars: [before[0], hpBars(c)[0]] }, playerId);
+    this.streamEvent("cards", playerId, { what: "gift", kind: "Heal", amount: core + stability, text: amount === Infinity ? "full" : "", bars: [before[0], hpBars(c)[0]] });
     this.save(); this.broadcast(); this.onChange();
   }
 
@@ -1447,6 +1460,7 @@ export class LobbyHost {
     if (!c || c.deceased || c.hp.core > 0) return;
     c.hp = { stability: Math.max(0, c.hp.stability), core: 1 };
     this.send({ type: "gift", kind: "Revive", amount: 1, text: "" }, playerId);
+    this.streamEvent("cards", playerId, { what: "gift", kind: "Revive", amount: 1 });
     this.save(); this.broadcast(); this.onChange();
   }
 
@@ -1485,7 +1499,7 @@ export class LobbyHost {
       // hidden Attribute could reach the phone before the reveal did, so it
       // rolled other dice and the GM threw the result away).
       const pool = rollingDice(c, attr);
-      const check = { id: `chk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, attr, skill, dc: Math.max(0, Math.floor(dc) || 0), text: String(text).slice(0, 200), pool, ...(self ? { self: true } : {}), ...(insight ? { kicker: "Insight", quiet: true } : {}) };
+      const check = { id: `chk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, attr, skill, dc: Math.max(0, Math.floor(dc) || 0), text: String(text).slice(0, 200), pool, ...(dc && !self && !insight && this.secretDc ? { secret: true } : {}), ...(self ? { self: true } : {}), ...(insight ? { kicker: "Insight", quiet: true } : {}) };
       this.checks.unshift({ ...check, playerId: pid, name: c.name, status: "waiting", sentAt: Date.now(), ...(keywordId ? { keywordId } : {}), ...(insight ? { insight } : {}), ...(secondOf ? { secondOf } : {}) });
       outgoing.push([check, pid]);
     }
@@ -1513,6 +1527,7 @@ export class LobbyHost {
       // Winning the toss: +1 Reverence (Jason, 2026-12-13)
       if (coin === "heads" && coinReverence(character)) this.send({ type: "message", text: "🪙 Heads: +1 Reverence." }, playerId);
       this.save();
+      this.streamCheck(playerId, entry);
       this.afterCheck(playerId, entry, character);
       this.broadcast();
       return;
@@ -1521,6 +1536,7 @@ export class LobbyHost {
       const t = Math.floor(Number(total));
       if (!Number.isFinite(t) || t < 0 || t > 9999) return;
       Object.assign(entry, { status: "done", results: [], typed: true, total: t, ...checkVerdict(t, entry.dc), doneAt: Date.now() });
+      this.streamCheck(playerId, entry);
       this.afterCheck(playerId, entry, character);
       return;
     }
@@ -1542,7 +1558,26 @@ export class LobbyHost {
     const final = dt ? dt.total : check.total;
     Object.assign(entry, { status: "done", results, total: final, ...checkVerdict(final, entry.dc), doneAt: Date.now() });
     if (dt) { this.save(); this.broadcast(); } // the player's uses (and Reverence) on their sheet
+    this.streamCheck(playerId, entry, { pool, throws: run ? (Array.isArray(throws) ? throws : [results]) : null, check, character });
     this.afterCheck(playerId, entry, character);
+  }
+
+  // The finished check for the stream overlay: the dice as thrown, the parts of the total and the result. Never the GM's
+  // words, and no Difficulty when it's secret. Insight on a dealer stays private; self-checks have their own switch.
+  streamCheck(playerId, entry, { pool = [], throws = null, check = null, character = null } = {}) {
+    if (entry.insight || entry.attr === "NUL") return; // Null is a secret Attribute: it never goes on the stream
+    const rolls = [];
+    if (throws) { // each throw with its dice (Dice Explosions! add more)
+      const run = newDiceRun(pool, pool.map(() => entry.attr));
+      for (const values of throws) { if (!run.pending) break; rolls.push({ sides: [...run.pending.sides], values: [...values] }); addThrow(run, character, values); }
+    }
+    const core = character ? corePenalty(character) : 0, skill = entry.skill && character ? skillForRolls(character, entry.skill) : 0;
+    const other = check ? entry.total - (check.kept || []).reduce((a, b) => a + b, 0) - skill + core : 0; // Lucky 7's, dice tricks…
+    const kind = entry.critical === "success" ? "crit-win" : entry.critical === "fail" ? "crit-lose" : entry.success == null ? null : entry.success ? "win" : "lose";
+    this.streamEvent(entry.self ? "self" : "checks", playerId, {
+      what: "check", attr: entry.attr, skill: entry.skill || "", rolls, coin: entry.coin || null, total: entry.coin ? null : entry.total, kind,
+      difficulty: entry.dc && !entry.secret ? entry.dc : null, kept: check?.kept || [], skillValue: skill, mods: [["Core", -core], ["Other", other]].filter(([, v]) => v),
+    });
   }
 
   // A check is in: the self-check's inbox note, a Keyword's reward.
@@ -1613,6 +1648,7 @@ export class LobbyHost {
         if (!amount) continue; // already full: nothing to celebrate
       } else if (kind === "Milestone") {
         for (let i = 0; i < Math.min(n, GIFT_MILESTONE_MAX); i += 1) this.ownMilestone(c);
+        this.streamEvent("cards", pid, { what: "gift", kind });
         continue; // the Milestone card itself pops up on their screen
       } else if (kind === "Restore") {
         extra = { bars: hpBars(c) }; // how full HP and Exertion were, for the card
@@ -1620,6 +1656,8 @@ export class LobbyHost {
         amount = 1;
       } else (c.items ||= []).push({ kind, name: note || kind, amount: n });
       this.send({ type: "gift", kind, amount, text, ...extra }, pid);
+      // The stream: no notes and no totals; Items and Yomi could be secrets, so they never go*. An Award's note is its name.
+      if (!["Item", "Yomi"].includes(kind)) this.streamEvent("cards", pid, { what: "gift", kind, amount, ...(kind === "Award" ? { text: note } : {}), ...(kind === "Reverence" ? { total: c.reverence } : {}), ...(extra.bars ? { bars: extra.bars } : {}) });
     }
     this.save();
     this.broadcast();

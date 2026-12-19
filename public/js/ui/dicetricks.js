@@ -61,7 +61,7 @@ export function listenForTrickOffers(ui) {
     phoneUi.confirmBox({
       kicker: "Inverted Outcome", color: MAGENTA,
       title: `${msg.name || "Someone"}: ${was}`,
-      text: `${msg.title} ${msg.total} (needed ${msg.dc}). Spend 1 Reverence to make it a ${now}? Once a session.`,
+      text: `${msg.title} ${msg.total}${msg.dc ? ` (needed ${msg.dc})` : ""}. Spend 1 Reverence to make it a ${now}? Once a session.`,
       yes: "Spend 1 Reverence", no: "Not now",
       onYes: () => phoneUi.invertCheck?.(msg.checkId),
     });

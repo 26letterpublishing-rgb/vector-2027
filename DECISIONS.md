@@ -7476,3 +7476,17 @@ Jason: "I don't like the idea if NPCs holding the highest damage record. Make it
   rows of 2 and one centred; the map's hexes, corner brackets and edge marks as the design; a line from each name plate
   to the fight that lights up during that player's roll; title-screen status lines under the GM; about three glitch
   characters a second; the logo flickers every 11 s.
+
+## Stream overlay: skill checks, Attributes, cards and more (2026-12-18)
+- Jason: Attribute ratings by the players' windows, achievements and cards over them, "Skill checks should definitely show",
+  "If the difficulty is secret it should only show the result", then "Make everything we discussed so far, including all your suggestions."
+- Built: skill checks (a party check rolls in every window at once); HP marks and revealed Attributes on the plates (the one
+  being rolled lights up); cards over the window for about 5 s; a glow on whoever the fight waits on; critical hits and new
+  highest damage; death saves; the party with their Class pictures between fights. Each has a switch in Settings › Stream overlay.
+- Secret Difficulty: a switch on Quick Check and Prompt a check. While it's on, players and the stream see the dice, the total
+  and SUCCESS!/FAILURE, never the number. An open roll (Difficulty 0) shows only the total on the stream.
+- Never on the stream: messages, notes, items, Yomi, a Network task's words, Insight on dealers, Null and its Abilities.
+- Claude Code's picks (*not yet confirmed by Jason): Secret Difficulty covers every check sent while it's on (script and
+  Keywords too) and hides the number from the player as well; self-checks start off; NEW ACHIEVEMENT shows the Karma but not
+  the task; items stay off; the amber glow; a first-ever hit isn't called a new highest damage; DECEASED stays over the window.
+- The windows for 2 to 6 players moved a little to fit the taller plates (3 players: also slightly smaller).

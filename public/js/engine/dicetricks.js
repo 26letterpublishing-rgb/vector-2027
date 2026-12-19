@@ -283,7 +283,7 @@ export function offerInverts(h, playerId, entry) {
   const title = `${entry.attr}${entry.skill ? ` + ${entry.skill}` : ""}`;
   for (const [pid, c] of Object.entries(h.characters || {})) {
     if (pid === playerId || c?.deceased || !canInvert(c, session)) continue;
-    h.send({ type: "dt-offer", checkId: entry.id, name: entry.name, title, total: entry.total, dc: entry.dc, critical: entry.critical }, pid);
+    h.send({ type: "dt-offer", checkId: entry.id, name: entry.name, title, total: entry.total, ...(entry.secret ? {} : { dc: entry.dc }), critical: entry.critical }, pid);
   }
 }
 export function invertCheck(h, pid, { checkId } = {}, now = Date.now()) {

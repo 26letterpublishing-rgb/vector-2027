@@ -249,7 +249,10 @@ combat.on((event) => {
   try {
     const key = topDamageKey(ENCOUNTER.code), now = JSON.parse(localStorage.getItem(key) || "null");
     const next = withHit(now, event.amount, by);
-    if (next && next.amount !== now?.amount) localStorage.setItem(key, JSON.stringify(next));
+    if (next && next.amount !== now?.amount) {
+      localStorage.setItem(key, JSON.stringify(next));
+      if (now) combat.emit({ type: "top-damage", unitId: event.attackerId, amount: next.amount }); // the stream overlay shows a new record
+    }
   } catch { /* storage blocked */ }
 });
 combat.on((event) => deathEvent(event)); // Death saves: Game Over on the dying player's screen only (fight/deathsave.js)
@@ -3145,7 +3148,7 @@ function startWatch() {
   guest = new GuestRoom({
     code: roomCode, name: "Stream", playerId: id, watch: true,
     onFull: (msg) => {
-      if (msg.stream) app.stream = msg.stream; // { players, ids }: the overlay reads it
+      if (msg.stream) app.stream = msg.stream; // { players, ids, show }: the overlay reads it
       app.fightLive = true;
       combat.state = { ...msg.state, log: msg.log || [] };
       followArena();
@@ -3169,8 +3172,12 @@ function startWatch() {
     },
     onStatus: () => { app.sig = ""; },
     onError: () => {},
-    onOther: (msg) => { if (msg.type === "stream") app.stream = msg.stream; },
-    onEncounterOver: () => { combat.log("The fight is over.", { kind: "system" }); },
+    onOther: (msg) => {
+      if (msg.type === "stream") app.stream = msg.stream;
+      else if (msg.type === "stream-event") (app.streamEvents ||= []).push(msg); // checks and cards: the overlay plays them
+      else if (msg.type === "lobby") app.streamParty = { players: msg.players || [], characters: msg.characters || {} };
+    },
+    onEncounterOver: () => { app.fightLive = false; combat.log("The fight is over.", { kind: "system" }); },
   });
   combat.place = () => false;
   guest.connect();

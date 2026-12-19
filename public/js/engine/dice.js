@@ -46,11 +46,12 @@ export function checkVerdict(total, dc) {
   if (!dc) return { success: null, critical: null };
   return { success: total >= dc, critical: total >= dc * 2 ? "success" : total <= dc / 2 ? "fail" : null };
 }
-export const verdictText = (total, dc) => {
+// secret: the Difficulty isn't told.
+export const verdictText = (total, dc, secret = false) => {
   const v = checkVerdict(total, dc);
   if (v.success == null) return null;
   const word = v.critical === "success" ? "Critical success" : v.critical === "fail" ? "Critical failure" : v.success ? "Success" : "Failed";
-  return `${word} (needed ${dc})`;
+  return secret ? word : `${word} (needed ${dc})`;
 };
 
 export function checkTotal({ results, skill = 0, modifier = 0, corePenalty = 0, discardHighest = false }) {

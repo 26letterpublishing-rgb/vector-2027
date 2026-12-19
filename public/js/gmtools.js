@@ -24,7 +24,7 @@ import { sound } from "./ui/sound.js";
 import { music } from "./ui/music.js";
 import { MUSIC_LEVELS } from "./engine/musicrules.js";
 import { gmAudio, setGmAudio } from "./ui/audioprefs.js";
-import { streamPlayers, streamIds, STREAM_MAX } from "./engine/streamlayout.js";
+import { streamPlayers, streamIds, streamShow, STREAM_FEATURES, STREAM_MAX } from "./engine/streamlayout.js";
 import { openPrintSheet, downloadCharacter, pickCharacterFile, downloadJSON, pickJSONFile } from "./ui/printsheet.js";
 import { parseEncounterFile, encounterSummary, ENCOUNTER_FILE_MAX } from "./engine/encounterfile.js";
 import { campaignFile, campaignFileName, readCampaignFile } from "./engine/campaignfile.js";
@@ -162,7 +162,7 @@ function fightMusicHTML(ui) {
 // the right, every roll thrown over the roller's camera.
 function streamHTML(h, party = []) {
   if (!h.code) return "";
-  const ids = streamIds();
+  const ids = streamIds(), show = streamShow();
   const pick = (pid, id, label) => { const on = ids.includes(pid) === id; return `<button type="button" class="mini-btn ${on ? "go" : ""}" data-stream-id="${escapeHtml(pid)}" data-v="${id ? 1 : 0}" aria-pressed="${on}">${label}</button>`; };
   const shown = party.length ? `<div class="field">What each player's box shows</div>
       <div class="sheet-list">${party.map(({ pid, c }) => `<div class="sheet-row">${spriteHTML(c.sprite, 32)}<span><b>${escapeHtml(c.name)}</b><small>${escapeHtml(h.players.find((p) => p.id === pid)?.name || "player away")}</small></span><div class="roster-actions">${pick(pid, false, "Camera")}${pick(pid, true, "ID picture")}</div></div>`).join("")}</div>` : "";
@@ -173,6 +173,9 @@ function streamHTML(h, party = []) {
       <div class="roster-actions" role="group" aria-label="Players on the stream">${Array.from({ length: STREAM_MAX }, (_, i) => i + 1).map((n) => `<button type="button" class="mini-btn ${n === streamPlayers() ? "go" : ""}" data-stream-players="${n}" aria-pressed="${n === streamPlayers()}">${n}</button>`).join("")}</div>
       <p class="fine">The camera boxes resize to fit. An open overlay changes right away; then move your cameras to match.</p>
       ${shown}
+      <div class="field">What else the stream shows</div>
+      <div class="roster-actions" role="group" aria-label="What else the stream shows">${STREAM_FEATURES.map((f) => `<button type="button" class="mini-btn ${show[f.id] ? "go" : ""}" data-stream-show="${f.id}" aria-pressed="${show[f.id]}">${escapeHtml(f.label)}: ${show[f.id] ? "on" : "off"}</button>`).join("")}</div>
+      <p class="fine">Messages, notes, items, Network task words and secret Difficulties never go on the stream.</p>
       <label class="field">Overlay address<input type="text" readonly value="${escapeHtml(url)}" data-overlay-url onfocus="this.select()"></label>
       <div class="roster-actions"><button type="button" class="mini-btn go" data-overlay-copy>Copy address</button><a class="mini-btn" href="${escapeHtml(url.replace("&obs=1", ""))}" target="_blank" rel="noopener">Open it to look</a></div>
       <ol class="fine" style="margin:12px 0 0;padding-left:22px;display:grid;gap:6px">
@@ -649,6 +652,7 @@ function promptHTML(ui) {
         <label class="field">Attribute<select data-p="attr">${[...ATTRIBUTES, "NUL"].map((a) => `<option value="${a}">${a} · ${ATTRIBUTE_NAMES[a]}</option>`).join("")}</select></label>
         <label class="field">Skill<select data-p="skill"><option value="">None</option>${ALL_SKILLS.map((s) => `<option>${escapeHtml(s)}</option>`).join("")}</select></label>
         <label class="field">Difficulty <small>0 = open roll · default ${defaultDifficulty(h.milestones)}</small><input data-p="dc" type="number" min="0" max="9999" value="${defaultDifficulty(h.milestones)}"></label>
+        <button type="button" class="mini-btn ${h.secretDc ? "go" : ""}" data-secret-dc aria-pressed="${h.secretDc}" title="Players and the stream see the roll and SUCCESS! or FAILURE, never the number">Secret Difficulty: ${h.secretDc ? "on" : "off"}</button>
       </div>
       <label class="field">What are they trying? <input data-p="text" maxlength="200" placeholder="e.g. Spot the drone tailing you"></label>
       <small class="fine">A hidden Attribute is revealed (Rating 1) when you ask for it, and the player sees it unlock.</small>
@@ -1128,6 +1132,7 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
   // Settings: fight music.
   root.querySelector("[data-gm-song]")?.addEventListener("change", (e) => { setGmAudio("song", e.target.value); if (songPreview.on) music.setSong(e.target.value); render(); });
   root.querySelectorAll("[data-stream-players]").forEach((b) => b.addEventListener("click", () => h.setStreamPlayers(Number(b.dataset.streamPlayers))));
+  root.querySelectorAll("[data-stream-show]").forEach((b) => b.addEventListener("click", () => h.setStreamShow(b.dataset.streamShow, b.getAttribute("aria-pressed") !== "true")));
   root.querySelectorAll("[data-stream-id]").forEach((b) => b.addEventListener("click", () => h.setStreamId(b.dataset.streamId, b.dataset.v === "1")));
   // Stream overlay: copy its address, room code included (Jason, 2026-12-18).
   root.querySelector("[data-overlay-copy]")?.addEventListener("click", async (e) => {

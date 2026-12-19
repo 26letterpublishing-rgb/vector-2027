@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { playerSlots, clampPlayers, GM_SLOT, PLATE_H, streamSettings, setStreamId, saveStreamPlayers } from "../public/js/engine/streamlayout.js";
+import { playerSlots, clampPlayers, GM_SLOT, PLATE_H, streamSettings, setStreamId, saveStreamPlayers, cleanStreamShow, setStreamShow } from "../public/js/engine/streamlayout.js";
 
 test("1 to 6 players: the right number of 4:3 windows, on screen, clear of the fight screen and each other", () => {
   for (let n = 1; n <= 6; n++) {
@@ -28,8 +28,11 @@ test("Camera or ID picture is remembered for each player", () => {
   const box = {};
   globalThis.localStorage = { getItem: (k) => box[k] ?? null, setItem: (k, v) => { box[k] = v; } };
   try {
-    assert.deepEqual(streamSettings(), { players: 4, ids: [] });
+    const show = cleanStreamShow(null);
+    assert.deepEqual(streamSettings(), { players: 4, ids: [], show });
     setStreamId("a", true); setStreamId("b", true); setStreamId("a", true); setStreamId("b", false); saveStreamPlayers(2);
-    assert.deepEqual(streamSettings(), { players: 2, ids: ["a"] });
+    assert.deepEqual(streamSettings(), { players: 2, ids: ["a"], show });
+    setStreamShow("cards", false); setStreamShow("self", true); setStreamShow("nonsense", true);
+    assert.deepEqual(streamSettings().show, { ...show, cards: false, self: true });
   } finally { delete globalThis.localStorage; }
 });

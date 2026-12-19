@@ -359,7 +359,7 @@ async function handleApi(request, response, url) {
       for (const s of p.streams) send(s, body.message);
     }
     for (const [wid, set] of watchersOf(room)) {
-      if (targets && !targets.has(wid)) continue;
+      if (targets && !targets.has(wid) && !targets.has("watch")) continue; // to: "watch" = stream overlays only, never a player
       for (const s of set) send(s, body.message);
     }
     return json(response, 200, { ok: true });
