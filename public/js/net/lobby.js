@@ -23,6 +23,7 @@ const HELD_WAIT_MS = 4000; // no answer from the GM's computer in this long: the
 import { cleanCharacter } from "../engine/charfile.js";
 import { gameDate, isBirthday, cleanStartDate, CLOCK_KEY, newClock, loadClock, saveClock, clockMs, clockView, viewMs, realViewMs, isRunning, beginSession, pauseClock, resumeClock, passTime } from "../engine/playclock.js";
 import { cleanLore, releaseLore } from "../engine/lorevideos.js";
+import { streamSettings, saveStreamPlayers, setStreamId } from "../engine/streamlayout.js";
 import { refreshArmorStats, sellItem, discardItem, BIRTHDAY_DISCOUNT, placeOrder, deliverDue, wearItem, primeBill, primeAction, attachTo, detachFrom, repairItem } from "../engine/shop.js";
 import { drawWeapons, stockKey, readStock, shopView } from "../engine/weaponlottery.js";
 import { cleanStory, findKeyword, applyKeywordEffects, effectSwitches } from "../engine/story.js";
@@ -194,6 +195,10 @@ export class LobbyHost {
     return cleanLore(raw, this.clock);
   }
   set lore(value) { try { localStorage.setItem(loreRoomKey(this.code), JSON.stringify(cleanLore(value, this.clock))); } catch { /* storage full or blocked */ } }
+  // Stream overlay: how many players' cameras it shows (1-6). An open overlay changes at once.
+  sendStream(to) { if (this.code) this.send({ type: "stream", stream: streamSettings() }, to); }
+  setStreamPlayers(n) { saveStreamPlayers(n); this.sendStream(); this.onChange(); }
+  setStreamId(playerId, on) { setStreamId(playerId, on); this.sendStream(); this.onChange(); } // their ID picture instead of a camera
   setLore(change) { this.lore = { ...this.lore, ...change }; this.broadcast(); this.onChange(); }
   releaseLore(what) { this.lore = releaseLore(this.lore, what, { clock: this.clock, milestones: this.milestones }); }
 
@@ -1214,7 +1219,7 @@ export class LobbyHost {
       return;
     }
     if (msg.type === "players") { this.players = msg.players; this.broadcast(); this.onChange(); }
-    else if (msg.type === "hello") { if (!msg.watch) { this.broadcast(msg.from); this.sendSignal(msg.from); } } // a stream overlay only needs the fight
+    else if (msg.type === "hello") { if (msg.watch) this.sendStream(msg.from); else { this.broadcast(msg.from); this.sendSignal(msg.from); } } // a stream overlay only needs the fight
     else if (msg.type === "from-player") this.fromPlayer(msg.from, msg.message || {});
   }
 

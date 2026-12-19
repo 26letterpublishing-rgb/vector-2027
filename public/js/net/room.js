@@ -12,6 +12,7 @@
 //   { type: "intent", action, args }         a game action for the player's own fighter
 
 import { serverDownText } from "./lobby.js";
+import { streamSettings } from "../engine/streamlayout.js";
 
 const SYNC_MS = 33;
 // The duel's room is separate from the main-menu game room ("vector.host").
@@ -233,7 +234,7 @@ export class HostRoom {
 
   sendFull(playerId) {
     const s = this.combat.state;
-    this.toPlayers({ type: "full", state: snapshotOf(s), log: s.log.slice(-120), seats: this.seatInfo() }, playerId);
+    this.toPlayers({ type: "full", state: snapshotOf(s), log: s.log.slice(-120), seats: this.seatInfo(), stream: streamSettings() }, playerId);
   }
 
   // Called every animation frame.

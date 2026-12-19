@@ -7466,3 +7466,13 @@ Jason: "I don't like the idea if NPCs holding the highest damage record. Make it
 - Highest Damage only counts hits by PCs.
 - "ZOMBIEMOUSE (J.KEECH)" is now set exactly like "CREATED BY" above it (same font, size, spacing and colour), still on its own line.
 - *The gap before Thanks for playing is 70% of the screen's height (568 px on a phone, was 90 px). The logo and the drop still land at the same song times (checked on a phone-sized screen: no speed-up needed).
+
+## Stream overlay: 1 to 6 players, logo and design (2026-12-18)
+- Jason: the GM picks 1 to 6 players and the layout adjusts; 6 is two columns of 3; 1 or 2 players get larger windows.
+  The VECTOR logo goes above the GM's camera, design elements and the title screen's glitch characters in the green.
+- Jason: players don't have to be on camera; the GM switches each one between their camera and their Network ID picture.
+- Settings › Stream overlay has both; an open overlay changes at once. Saved on the GM's computer.
+- Claude Code's picks (*not yet confirmed by Jason): 4 players and Camera to start; 3 players is one column; 5 is two
+  rows of 2 and one centred; the map's hexes, corner brackets and edge marks as the design; a line from each name plate
+  to the fight that lights up during that player's roll; title-screen status lines under the GM; about three glitch
+  characters a second; the logo flickers every 11 s.

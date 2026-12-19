@@ -3145,6 +3145,7 @@ function startWatch() {
   guest = new GuestRoom({
     code: roomCode, name: "Stream", playerId: id, watch: true,
     onFull: (msg) => {
+      if (msg.stream) app.stream = msg.stream; // { players, ids }: the overlay reads it
       app.fightLive = true;
       combat.state = { ...msg.state, log: msg.log || [] };
       followArena();
@@ -3168,7 +3169,7 @@ function startWatch() {
     },
     onStatus: () => { app.sig = ""; },
     onError: () => {},
-    onOther: () => {},
+    onOther: (msg) => { if (msg.type === "stream") app.stream = msg.stream; },
     onEncounterOver: () => { combat.log("The fight is over.", { kind: "system" }); },
   });
   combat.place = () => false;

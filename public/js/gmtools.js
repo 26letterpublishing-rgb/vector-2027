@@ -24,6 +24,7 @@ import { sound } from "./ui/sound.js";
 import { music } from "./ui/music.js";
 import { MUSIC_LEVELS } from "./engine/musicrules.js";
 import { gmAudio, setGmAudio } from "./ui/audioprefs.js";
+import { streamPlayers, streamIds, STREAM_MAX } from "./engine/streamlayout.js";
 import { openPrintSheet, downloadCharacter, pickCharacterFile, downloadJSON, pickJSONFile } from "./ui/printsheet.js";
 import { parseEncounterFile, encounterSummary, ENCOUNTER_FILE_MAX } from "./engine/encounterfile.js";
 import { campaignFile, campaignFileName, readCampaignFile } from "./engine/campaignfile.js";
@@ -159,11 +160,19 @@ function fightMusicHTML(ui) {
 // Stream overlay (Jason, 2026-12-18): the address to paste into OBS or Streamlabs as a Browser Source (1920 × 1080).
 // It follows this room's fights: the G.M.'s camera on the left, the fight screen in the middle, the players' cameras on
 // the right, every roll thrown over the roller's camera.
-function streamHTML(h) {
+function streamHTML(h, party = []) {
   if (!h.code) return "";
+  const ids = streamIds();
+  const pick = (pid, id, label) => { const on = ids.includes(pid) === id; return `<button type="button" class="mini-btn ${on ? "go" : ""}" data-stream-id="${escapeHtml(pid)}" data-v="${id ? 1 : 0}" aria-pressed="${on}">${label}</button>`; };
+  const shown = party.length ? `<div class="field">What each player's box shows</div>
+      <div class="sheet-list">${party.map(({ pid, c }) => `<div class="sheet-row">${spriteHTML(c.sprite, 32)}<span><b>${escapeHtml(c.name)}</b><small>${escapeHtml(h.players.find((p) => p.id === pid)?.name || "player away")}</small></span><div class="roster-actions">${pick(pid, false, "Camera")}${pick(pid, true, "ID picture")}</div></div>`).join("")}</div>` : "";
   const url = `${location.origin}/stream-overlay.html?room=${h.code}&obs=1`;
   return `<section class="tool-card"><h2>Stream overlay</h2>
       <p class="fine">For streaming on Twitch or YouTube with OBS or Streamlabs. It shows this room's fights as they happen; players still play on their phones.</p>
+      <div class="field">Players on the stream</div>
+      <div class="roster-actions" role="group" aria-label="Players on the stream">${Array.from({ length: STREAM_MAX }, (_, i) => i + 1).map((n) => `<button type="button" class="mini-btn ${n === streamPlayers() ? "go" : ""}" data-stream-players="${n}" aria-pressed="${n === streamPlayers()}">${n}</button>`).join("")}</div>
+      <p class="fine">The camera boxes resize to fit. An open overlay changes right away; then move your cameras to match.</p>
+      ${shown}
       <label class="field">Overlay address<input type="text" readonly value="${escapeHtml(url)}" data-overlay-url onfocus="this.select()"></label>
       <div class="roster-actions"><button type="button" class="mini-btn go" data-overlay-copy>Copy address</button><a class="mini-btn" href="${escapeHtml(url.replace("&obs=1", ""))}" target="_blank" rel="noopener">Open it to look</a></div>
       <ol class="fine" style="margin:12px 0 0;padding-left:22px;display:grid;gap:6px">
@@ -217,7 +226,7 @@ function settingsHTML(ui) {
     ${snapshotsHTML(g)}
     ${loreHTML(h)}
     ${fightMusicHTML(ui)}
-    ${streamHTML(h)}
+    ${streamHTML(h, party)}
     <section class="tool-card"><h2>Command Window bonus <span class="count">${cwBonus() ? `+${cwBonus()}s for every PC` : "off"}</span></h2>
       <label class="field cw-field">Extra seconds for every PC to choose an action (for tables that don't want to rush players)<span><input type="number" data-cw-bonus min="0" max="3600" step="1" value="${cwBonus()}"> s</span></label>
       <small class="fine">Saved on this computer for every fight you run. You can also change it mid-fight in the fight's Settings.</small>
@@ -1118,6 +1127,8 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
   root.querySelectorAll("[data-lore-every]").forEach((b) => b.addEventListener("click", () => h.setLore({ every: b.dataset.loreEvery })));
   // Settings: fight music.
   root.querySelector("[data-gm-song]")?.addEventListener("change", (e) => { setGmAudio("song", e.target.value); if (songPreview.on) music.setSong(e.target.value); render(); });
+  root.querySelectorAll("[data-stream-players]").forEach((b) => b.addEventListener("click", () => h.setStreamPlayers(Number(b.dataset.streamPlayers))));
+  root.querySelectorAll("[data-stream-id]").forEach((b) => b.addEventListener("click", () => h.setStreamId(b.dataset.streamId, b.dataset.v === "1")));
   // Stream overlay: copy its address, room code included (Jason, 2026-12-18).
   root.querySelector("[data-overlay-copy]")?.addEventListener("click", async (e) => {
     const b = e.currentTarget, input = root.querySelector("[data-overlay-url]");
