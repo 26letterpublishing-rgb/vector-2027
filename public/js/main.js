@@ -1115,7 +1115,7 @@ function renderActionBox() {
   else if (p?.type === "decision" && controls(combat.unit(p.unitId))) html = decisionHTML(combat.unit(p.unitId));
   else if (p?.type === "resolution" && (p.step.endsWith("-exertion") || p.step === "damage-confirm")) html = exertionHTML(p);
   else html = watchHTML();
-  if (s.status === "running" && !atHome()) html += fightAbilitiesHTML();
+  if (s.status === "running" && !atHome()) html += heldHTML() + fightAbilitiesHTML();
   box.innerHTML = `<div class="fade-in">${html}</div>`;
   bindActionBox(box);
   renderGmBar();
@@ -1577,6 +1577,15 @@ function exertionHTML(p) {
 }
 
 
+// End Hold: one button per fighter you control who is holding, so the GM picks which NPC resumes (Jason,
+// 2026-12-18). It stays up while someone else is choosing. The GM's buttons carry the NPC's name.
+function heldHTML() {
+  const held = combat.state.units.filter((u) => u.hold && !u.defeated && !u.left && controls(u));
+  if (!held.length) return "";
+  return `<div class="gm-row" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;margin-top:6px">${held.map((u) =>
+    `<button class="chip-btn go" data-resume-hold="${escapeHtml(u.id)}" type="button">▶ End Hold${app.view === "gm" ? `: ${escapeHtml(u.character.name)}` : ""}</button>`).join("")}</div>`;
+}
+
 function watchHTML() {
   const s = combat.state;
   const p = s.pending;
@@ -1593,10 +1602,9 @@ function watchHTML() {
   }
   if (unit.defeated) return `<div class="turn-row"><span class="prompt">${escapeHtml(c.name)} is down</span></div><div class="status-line">${status}</div>`;
   if (unit.hold) {
-    const resume = controls(unit) ? `<div class="gm-row" style="justify-content:flex-start"><button class="chip-btn go" data-resume-hold type="button">▶ End Hold</button></div>` : "";
     return `<div class="turn-row"><span class="prompt">${escapeHtml(c.name)} · holding</span><span class="secs">${CONFIG.holdDecisionPercent}%</span></div>
       <div class="turn-line"><div style="background:${c.color};transform:scaleX(${CONFIG.holdDecisionPercent / 100})"></div></div>
-      ${resume}<div class="status-line">${status || "Holding: the Decision meter waits at 99% until you End Hold."}</div>`;
+      <div class="status-line">${status || "Holding: the Decision meter waits at 99% until you End Hold."}</div>`;
   }
   if (unit.phase === "decision") {
     return `<div class="turn-row"><span class="prompt">${escapeHtml(c.name)} · decision</span><span class="secs" data-live="atb"></span></div>
@@ -1711,7 +1719,7 @@ function bindActionBox(box) {
   });
   // Tapping any other action cancels an armed Hold.
   box.querySelectorAll("[data-act]").forEach((n) => n.addEventListener("click", () => { if (app.holdArmed) { disarmHold(); app.sig = ""; } }, true));
-  box.querySelector("[data-resume-hold]")?.addEventListener("click", () => { combat.resumeHold(focusUnit().id); app.sig = ""; });
+  box.querySelectorAll("[data-resume-hold]").forEach((b) => b.addEventListener("click", () => { combat.resumeHold(b.dataset.resumeHold); app.sig = ""; }));
   box.querySelector("[data-release-hold]")?.addEventListener("click", () => { const r = combat.releaseDetain(focusUnit().id); if (r?.ok === false) combat.log(r.error, { kind: "warn" }); app.sig = ""; });
   app.refs = {
     cmd: box.querySelector('[data-live="cmd"]'),

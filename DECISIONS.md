@@ -532,7 +532,8 @@ Claude Code choices (for review):
   for 3 s. Tapping another action or waiting cancels it.
 - **Hold (copied from Spaceship Architect):** on their turn a character can Hold.
   Their meter waits at 99%, the turn passes to others, and the rest of their
-  Command Window is saved. **End Hold** lets the meter fill the last 1%, and the
+  Command Window is saved. (2026-12-18: the GM gets one End Hold button per
+  holding NPC, with its name, also while someone else is choosing.) **End Hold** lets the meter fill the last 1%, and the
   saved Command Window time carries over.
 - **Move confirm on the map:** after a destination is chosen, that hex turns
   light green and reads "Confirm". Tapping it again confirms the move
@@ -2013,6 +2014,9 @@ agreed with every default I proposed, plus his changes noted below.
     hard code a sniper bonus. The sniper bonuses will be listed with the
     sniper rifles when i make stats for them." No gun has one yet.
   - Jason: "Your numbers are right" (1 s to drop, 3+ hexes, −2).
+  - 2026-12-18: the lying-down picture shows as soon as Prone is chosen. The
+    1 s rule is unchanged; it used to look as if nothing had happened while
+    someone else was choosing.
 - **Unlocked cards** (Jason: "these new combat options would get their own
   'New ability unlocked' cards when their conditions are met"): TACKLE
   UNLOCKED! at Brawn 2 and PRONE UNLOCKED! at DEX 3. Each comes once per

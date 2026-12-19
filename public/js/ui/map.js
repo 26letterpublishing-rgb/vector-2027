@@ -930,7 +930,10 @@ export class HexMap {
       // Prone (Tackle or the Prone action): lying down, still in the fight.
       token.g.classList.toggle("prone", Boolean(unit.prone) && !unit.defeated);
       // A Mech never goes prone (Jason): its sheet has no prone frame to use.
-      if ((unit.defeated || unit.prone) && !mech) frame = FRAME.prone;
+      // Going prone shows at once: its 1 s can wait a long time while others choose (Jason, 2026-12-18).
+      // The dashed ring still waits until they are really prone.
+      const goingDown = unit.action?.id === "prone" && unit.phase === "recovery";
+      if ((unit.defeated || unit.prone || goingDown) && !mech) frame = FRAME.prone;
       else if (moving) {
         // Add up the distance walked since the move began. Each step is half
         // a hex (neighbouring hex centres are sqrt(3) x radius apart) and
