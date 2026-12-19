@@ -18,7 +18,7 @@
 <style>
   :root { --green: #4ade80; --bright: #b6ffcf; --dim: #1f4a31; --muted: #6f9c80; }
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-  body.obs { background: transparent; }
+  html:has(body.obs), body.obs { background: transparent; }
   #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; font-family: "VT323", monospace; color: var(--bright); }
   /* the app's fight-screen background; with ?obs=1 a hole is cut in it for each camera (set from the script) */
   #bg { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 0%, #0d2a1a 0%, #070d0a 55%, #050807 100%); }
