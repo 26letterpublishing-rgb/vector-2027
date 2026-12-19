@@ -2,8 +2,9 @@
 // windows resize to suit: "6 players would be two columns of 3. If only 1 or 2 players were joining, the overlay would
 // adjust to make their windows larger."
 export const STREAM_MAX = 6, STREAM_DEFAULT = 4;
-export const PLATE_H = 92; // what's under each player's camera: gap, name, HP marks, Attributes
-export const GM_PLATE_H = 66; // the G.M.'s name plate has neither
+export const PLATE_H = 64; // what's under each player's camera: gap, name, HP marks
+export const GM_PLATE_H = 66;
+const ROW_H = 92; // the height kept for it (Attributes were there until 2026-12-19): the cameras stay where the GMs lined them up
 export const clampPlayers = (n) => { const v = Math.round(Number(n)); return Number.isFinite(v) && v > 0 ? Math.min(STREAM_MAX, v) : STREAM_DEFAULT; };
 
 // All cameras are 4:3. The players' side runs from x 1248 to 1908; 1080 tall.
@@ -20,11 +21,11 @@ const SHAPES = { // rows of [how many], camera width, gap between rows
 // [x, y, width, height] for each player's camera, in order.
 export function playerSlots(count) {
   const { rows, w, gap } = SHAPES[clampPlayers(count)], h = (w * 3) / 4, across = 20;
-  const total = rows.length * (h + PLATE_H) + (rows.length - 1) * gap;
+  const total = rows.length * (h + ROW_H) + (rows.length - 1) * gap;
   const top = rows.length === 1 ? GM_SLOT[1] : Math.round((H - total) / 2); // one player: level with the G.M.
   return rows.flatMap((n, r) => {
     const width = n * w + (n - 1) * across, x0 = Math.round((LEFT + RIGHT - width) / 2);
-    return Array.from({ length: n }, (_, i) => [x0 + i * (w + across), top + r * (h + PLATE_H + gap), w, h]);
+    return Array.from({ length: n }, (_, i) => [x0 + i * (w + across), top + r * (h + ROW_H + gap), w, h]);
   });
 }
 

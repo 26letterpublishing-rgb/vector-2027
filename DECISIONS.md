@@ -7497,3 +7497,12 @@ Jason: "I don't like the idea if NPCs holding the highest damage record. Make it
   (the GM marks the damage event with `record`, which travels to the phones); the stream's pop-up says the same.
 - Claude Code's picks (*not yet confirmed by Jason): gold lettering, dropped in once the final number lands, with the short
   two-note chime; a Drone's automatic shot (no damage show) gets it as a map callout; a campaign's first hit isn't a record.
+
+## Stream overlay: Attributes are pills over the window (2026-12-19)
+- Jason: "Instead of attribute ratings under the screen, i want them very small in a single vertical column overtop the players
+  screen itself." Each reads like STR09 in a pill of that Attribute's colour with black letters; room for 9, NUL at the bottom
+  once it's unlocked (black pill, white letters); small enough to see the screen between the pills.
+- So an unlocked Null's rating now shows on the stream. Its card and its checks still don't.
+- Claude Code's picks (*not yet confirmed by Jason): the column is on the left; only revealed Attributes show, stacked from the
+  top; the one being rolled grows a little and flashes; the pills are a third bigger in the large 1- and 2-player windows; the
+  name plates are shorter, and the cameras stay exactly where they were.
