@@ -2,6 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { campaignFile, readCampaignFile, campaignFileName } from "../public/js/engine/campaignfile.js";
+import { buildNpc } from "../public/js/engine/npcs.js";
+import { npcWearChoices, NPC_BM_WEAPONS } from "../public/js/engine/npcgear.js";
 import { createCharacter } from "../public/js/engine/creation.js";
 import { characterFile, readCharacterFile } from "../public/js/engine/charfile.js";
 import { deliverDue, wearItem } from "../public/js/engine/shop.js";
@@ -38,6 +40,20 @@ test("a campaign round-trips: party, room-only extras, clock (paused), Milestone
   assert.equal(c.npcs.length, 1);
   assert.equal(c.commandWindowBonus, 15);
   assert.match(campaignFileName("ABCD", now), /^vector-campaign-abcd-2026-11-29\.vector-campaign\.json$/);
+});
+
+test("a campaign file keeps everything the GM set on an NPC (2026-12-20: only the first six fields survived)", () => {
+  const full = { id: "boss", name: "Boss", sprite: "Laborer", color: "#f43f5e", rating: 9, skill: 4, race: "Xithx", poise: 5, meleeMult: 2, firearmsMult: -1, threshold: 44, weapon: { from: "cm", id: "m2911" }, wear: { chest: "custom:99Tx6 5S", head: npcWearChoices("head")[0].id } };
+  const bm = { id: "bm", name: "Dealer", sprite: "Laborer", color: "#f43f5e", rating: 3, skill: 1, weapon: { from: "bm", id: NPC_BM_WEAPONS[0].id } };
+  const plain = { id: "thug", name: "Thug", sprite: "Laborer", color: "#f43f5e", rating: 2, skill: 1 };
+  const load = (npcs) => readCampaignFile(JSON.stringify(campaignFile({ room: "ABCD", npcs }))).campaign.npcs;
+  assert.deepEqual(load([full, bm, plain]), [full, bm, plain]);
+  // Blank (auto) boxes come back blank, unknown extras are dropped, and an NPC with a bad weapon is left out.
+  assert.deepEqual(load([{ ...plain, threshold: null, weapon: null, wear: {}, junk: "x" }]), [plain]);
+  assert.equal(load([{ ...plain, weapon: { from: "cm", id: "nope" } }]), null);
+  // The same fighter comes out of the loaded template.
+  const a = buildNpc(full, "n"), b = buildNpc(load([full])[0], "n");
+  assert.deepEqual([b.race, b.npcPoise, b.npcMult, b.fixedThreshold, b.items.length], [a.race, a.npcPoise, a.npcMult, a.fixedThreshold, a.items.length]);
 });
 
 test("bad campaign files are refused politely", () => {

@@ -7522,3 +7522,6 @@ Jason: "I don't like the idea if NPCs holding the highest damage record. Make it
 - Jason: "Keep 2081." Derek's Story keeps its printed date (April 17, 2081). Jason (same day) also dropped the old
   "the book never prints the year" rule: any chapter may print it.
 - Same day: Derek's Story moves to the end of the book. New chapters (and each of the story's six parts) start on a left-side page.
+
+## 2026-12-20: Campaign files keep NPC details
+Jason: "Yes, fix the campaign file bug". Loading a campaign file kept only an NPC’s name, icon, color, Rating and Skill level. It now also keeps Race, Poise, Threshold, weapon, armor and clothing, and the damage modifiers (`cleanNpc` in engine/npcs.js). Files saved before the fix already held these details, so they load whole too.

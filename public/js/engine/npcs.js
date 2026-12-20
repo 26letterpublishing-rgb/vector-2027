@@ -42,6 +42,18 @@ export function validateNpc(t) {
   return npcGearError(t); // Threshold, weapon, armor and clothing (npcgear.js)
 }
 
+// A template read from a file that already passed validateNpc: every field the NPC editor saves, and nothing else.
+// A new template field must be added here too, or campaign files lose it.
+export function cleanNpc(t) {
+  const out = { id: t.id.slice(0, 60), name: String(t.name).trim().slice(0, 32), sprite: /^[\w-]{1,40}$/.test(t.sprite) ? t.sprite : "Commuter", color: t.color, rating: Math.floor(t.rating), skill: Math.floor(t.skill) };
+  if (t.race) out.race = t.race;
+  for (const k of ["poise", "meleeMult", "firearmsMult", "threshold"]) if (Number.isFinite(t[k])) out[k] = t[k];
+  if (t.weapon?.id) out.weapon = { from: t.weapon.from === "bm" ? "bm" : "cm", id: t.weapon.id };
+  const wear = Object.entries(t.wear || {}).filter(([, id]) => id);
+  if (wear.length) out.wear = Object.fromEntries(wear);
+  return out;
+}
+
 // A full fighter (same shape the combat engine uses) from a template.
 export function buildNpc(template, id, name = template.name) {
   const c = makeDuelFighter({ id, name, team: "npc", rating: template.rating, sprite: template.sprite });
