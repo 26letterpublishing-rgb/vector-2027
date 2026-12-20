@@ -86,7 +86,19 @@ export function passTime(clock, ms) {
   return clock;
 }
 
-// A paused fight holds the clock; un-pausing lets it go again (only if it
+// During a fight (Jason, 2026-12-20): "When combat pauses time (while a players combat window is counting down) and when
+// time is slowed down (command window expires, time-slow effects) the in-game clock should match that speed."
+// While a fight is on, the clock is held and the fight's own seconds are added instead (fightMs). When the fight is
+// over, the clock runs on its own again, unless the GM had stopped it before the fight.
+export function followFight(clock, fighting, fightMs = 0, now = Date.now()) {
+  if (fighting) {
+    if (isRunning(clock)) { pauseClock(clock, now); clock.heldByFight = true; }
+    if (clock.heldByFight && fightMs > 0) clock.totalMs = (clock.totalMs || 0) + Math.floor(fightMs);
+  } else if (clock.heldByFight) resumeClock(clock, now);
+  return clock;
+}
+
+// (Before 2026-12-20) A paused fight holds the clock; un-pausing lets it go again (only if it
 // was the fight that stopped it, not the GM's own Pause).
 export function holdForFight(clock, paused, now = Date.now()) {
   if (paused && isRunning(clock)) { pauseClock(clock, now); clock.heldByFight = true; }

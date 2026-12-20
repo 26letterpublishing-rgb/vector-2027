@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { CATALOG, placeOrder, deliverDue, cleanCart, cartTotal, wearItem, wornArmor, wornItems, snapDelivery, deliveryLabel, DELIVERY_STEPS, primeUnlocked, primeJoin, primeCancel, primeBill, primeSurvey, primeAction } from "../public/js/engine/shop.js";
 import { hitArmor } from "../public/js/engine/armor.js";
-import { newClock, clockMs, beginSession, pauseClock, resumeClock, passTime, holdForFight, formatPlayTime, viewMs, clockView } from "../public/js/engine/playclock.js";
+import { newClock, clockMs, beginSession, pauseClock, resumeClock, passTime, holdForFight, followFight, formatPlayTime, viewMs, clockView } from "../public/js/engine/playclock.js";
 
 test("the Red Hat: 2 Karma, 45 seconds (snaps to 1 Minute), not black market", () => {
   const hat = CATALOG.find((i) => i.id === "red-hat");
@@ -195,4 +195,20 @@ test("rebalanced armor: owned Construction Helmets and Combat Boots get the new 
   assert.equal(refreshArmorStats(c), 1);
   assert.deepEqual(c.items[0].points, [{ shape: "shell", threshold: 12 }]);
   assert.equal(refreshArmorStats(c), 0, "only once");
+});
+
+test("during a fight the play clock follows the fight's own seconds (Jason, 2026-12-20)", () => {
+  const k = newClock();
+  beginSession(k, 0);
+  followFight(k, true, 0, 10_000);         // the fight starts: 10 real seconds have passed
+  assert.equal(clockMs(k, 70_000), 10_000); // a Command Window counts down for a minute: no fight time, no clock time
+  followFight(k, true, 2_000, 70_000);      // an expired window: 10 real seconds at 0.2x = 2 fight seconds
+  assert.equal(clockMs(k, 80_000), 12_000);
+  followFight(k, false, 0, 80_000);         // the fight is over: real time again
+  assert.equal(clockMs(k, 85_000), 17_000);
+  // The GM's own pause before the fight stays: nothing is added, nothing restarts.
+  pauseClock(k, 85_000);
+  followFight(k, true, 5_000, 86_000);
+  followFight(k, false, 0, 90_000);
+  assert.equal(clockMs(k, 99_000), 17_000);
 });

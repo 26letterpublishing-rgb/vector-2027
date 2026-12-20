@@ -8,7 +8,7 @@ import { CARRY_RULES, LOOT_RULES, CONFIG, ACTIONS, ATTRIBUTES, ATTRIBUTE_NAMES, 
 import { SKILL_TEXT, skillFamily } from "./engine/creation.js";
 import { insightTier, MAX_TIER, INSIGHT_LEVELS } from "./engine/insight.js";
 import { NETWORK_STATS, newNetwork, randomProfile, rng, hashSeed, creditTick, playerNetworkView } from "./engine/network.js";
-import { loadClock, saveClock, clockMs, clockView, holdForFight, formatPlayTime, formatCountdown, formatGameDate, gameDate, isBirthday } from "./engine/playclock.js";
+import { loadClock, saveClock, clockMs, clockView, followFight, formatPlayTime, formatCountdown, formatGameDate, gameDate, isBirthday } from "./engine/playclock.js";
 import { mergeMassUses } from "./engine/chaostricks.js"; // Critical Mass: uses this session
 import { aftermarketRolls } from "./engine/aftermarket.js"; // Black Courier: Aftermarket
 import { BIRTHDAY_DISCOUNT, placeOrder, deliverDue, primeBill, primeAction, catalogItem, wearItem, wornItems, wornArmor, holsteredGuns, HOLSTER_SLOTS, CARRY_SLOTS, slotFits, HOLSTER_NAMES, ammoCount, diceLabel } from "./engine/shop.js";
@@ -429,8 +429,8 @@ function returnToLobby() {
   host.toPlayers({ type: "encounter-over" }).finally(go);
 }
 // ---------- play clock and Cart Mart during an encounter (GM side) ----------
-// The play clock keeps running through fights (it's saved per room on this
-// computer, shared with the lobby) and holds while the GM pauses the fight.
+// The play clock runs at the fight's own speed during a fight (it's saved per room on this
+// computer, shared with the lobby): Jason, 2026-12-20.
 // Drones keep delivering, and players can still shop: the party roster on
 // this computer is the record, and seated fighters get the change too.
 export const playClock = ENCOUNTER ? loadClock(ENCOUNTER.code) : null;
@@ -500,15 +500,20 @@ function fightBuy(playerId, cart) {
   host.toPlayers({ type: "order-placed", order: result.order, orders: result.orders, character: playerViewOf(c), clock: clockView(playClock) }, playerId);
 }
 if (playClock) {
-  let lastHeld = null;
+  let lastFightTime = null;
   let lastBeat = 0;
   setInterval(() => {
-    const paused = Boolean(combat.state.paused);
-    if (paused !== lastHeld) {
-      holdForFight(playClock, paused);
+    // The clock moves at the fight's speed (playclock.js followFight): still while a Command Window counts down or the
+    // fight is paused, slow while a window has run out. The playtest Combat clock speed (2x-10x) doesn't speed it up.
+    const fighting = combat.state.status === "running";
+    const t = combat.state.time || 0;
+    const fightMs = fighting && lastFightTime != null ? (Math.max(0, t - lastFightTime) * 1000) / Math.max(0.1, app.clockScale || 1) : 0;
+    lastFightTime = fighting ? t : null;
+    const wasHeld = Boolean(playClock.heldByFight);
+    followFight(playClock, fighting, fightMs);
+    if (fightMs > 0 || wasHeld !== Boolean(playClock.heldByFight)) {
       saveClock(ENCOUNTER.code, playClock);
-      lastHeld = paused;
-      lastBeat = 0; // tell the players now
+      lastBeat = 0; // tell the players now: a held clock doesn't tick on their phones
     }
     const roster = readRoster();
     let changed = false;

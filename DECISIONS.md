@@ -7530,3 +7530,12 @@ Jason: "Yes, fix the campaign file bug". Loading a campaign file kept only an NP
 Jason: "Just for the Street Thug, let's reduce their default threshold to 1." The built-in Street Thug (`DEFAULT_NPCS` in
 engine/npcs.js) now has `threshold: 1` (it was automatic, 4). OP Johnson and the Network Enforcer are unchanged. A GM's saved
 NPC library keeps whatever it already holds; only libraries made fresh start with the new number.
+
+## 2026-12-20: The play clock runs at the fight's speed
+Jason: "When combat pauses time (while a players combat window is counting down) and when time is slowed down (command
+window expires, time-slow effects) the in-game clock should match that speed." During a fight the play clock is held and
+the fight's own seconds are added instead (`followFight` in engine/playclock.js, called from main.js once a second): it
+stands still while a Command Window counts down, the fight is paused, dice are rolling or a death card waits, and creeps
+at 0.2x (Slow Panic 0.1x) after a window runs out. When the fight ends the clock runs in real time again.
+- Claude Code's picks (*not yet confirmed by Jason): the playtest Combat clock speed (2x-10x) does not speed up the play
+  clock; a GM who stopped the clock before the fight keeps it stopped (nothing is added).
