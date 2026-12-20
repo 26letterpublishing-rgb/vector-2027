@@ -7525,3 +7525,8 @@ Jason: "I don't like the idea if NPCs holding the highest damage record. Make it
 
 ## 2026-12-20: Campaign files keep NPC details
 Jason: "Yes, fix the campaign file bug". Loading a campaign file kept only an NPC’s name, icon, color, Rating and Skill level. It now also keeps Race, Poise, Threshold, weapon, armor and clothing, and the damage modifiers (`cleanNpc` in engine/npcs.js). Files saved before the fix already held these details, so they load whole too.
+
+## 2026-12-20: Street Thug starts at Threshold 1
+Jason: "Just for the Street Thug, let's reduce their default threshold to 1." The built-in Street Thug (`DEFAULT_NPCS` in
+engine/npcs.js) now has `threshold: 1` (it was automatic, 4). OP Johnson and the Network Enforcer are unchanged. A GM's saved
+NPC library keeps whatever it already holds; only libraries made fresh start with the new number.

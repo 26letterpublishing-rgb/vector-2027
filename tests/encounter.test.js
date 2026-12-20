@@ -20,6 +20,13 @@ test("an NPC template builds a full fighter at its Rating and Skill level", () =
   assert.match(validateNpc({ ...t, name: " " }), /name/);
 });
 
+test("the built-in Street Thug starts with Threshold 1 (Jason, 2026-12-20)", async () => {
+  const { hpThreshold } = await import("../public/js/engine/rules.js");
+  const thug = buildNpc(DEFAULT_NPCS.find((n) => n.id === "street-thug"), "npc-street-thug-1");
+  assert.equal(hpThreshold(thug), 1);
+  assert.equal(validateNpc(DEFAULT_NPCS[1]), null);
+});
+
 test("one character plus NPCs makes an encounter; repeated NPCs are numbered", () => {
   const enc = buildEncounter({ pcs: [{ character: ana, playerId: "p1" }], npcs: [{ template: DEFAULT_NPCS[1], count: 2 }], mode: "teams" });
   assert.deepEqual(enc.fighters.map((f) => f.name), ["Ana", "Street Thug 1", "Street Thug 2"]);
