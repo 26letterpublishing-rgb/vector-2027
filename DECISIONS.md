@@ -7539,3 +7539,11 @@ stands still while a Command Window counts down, the fight is paused, dice are r
 at 0.2x (Slow Panic 0.1x) after a window runs out. When the fight ends the clock runs in real time again.
 - Claude Code's picks (*not yet confirmed by Jason): the playtest Combat clock speed (2x-10x) does not speed up the play
   clock; a GM who stopped the clock before the fight keeps it stopped (nothing is added).
+
+## 2026-12-20: Explore Features is hidden
+Jason: "I think it's time to hide the Explore Features option. There are two ways to unlock it. The first is the Konami
+Code, typed on a keyboard. Do not mention this one. The second is by tapping on the title "Vector" to spell out the word
+"Covert". This will be mentioned in the GM handbook... It is not intended for players." Built in `ui/secretexplore.js`
+(title screen only; works on the pixel logo and the vector logo). Never mention the Konami code in player or GM text.
+- Claude Code's picks (*not yet confirmed by Jason): the unlock is remembered in that browser; doing either again hides
+  it again; a speller who pauses more than 4 seconds between taps starts over; a soft swell plays when it opens.

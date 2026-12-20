@@ -7,6 +7,7 @@ import { sound } from "./ui/sound.js";
 import "./ui/magnifier.js";
 import { startBackground, startAmbience, typeScreen, retype, clearScreen, logoCanvas, statusHTML, startLiveScores, chooseTick, countAnswer, swell, tink, formSignature, showSignature, resetSignature, resetTitleLooks } from "./ui/terminal.js";
 import { startTitleSong, stopTitleSong, TIMING as SONG_TIMING } from "./ui/titlesong.js";
+import { exploreOpen, watchSecretExplore } from "./ui/secretexplore.js";
 import { ALL_SKILLS, ATTRIBUTE_NAMES } from "./engine/config.js";
 import { LobbyHost, LobbyGuest, roomExists } from "./net/lobby.js";
 import { lanInfo, joinOrigins, sameWifiNote } from "./net/room.js";
@@ -300,7 +301,7 @@ function titleHTML() {
       ${notes ? "" : resume}
       <button class="term-opt" data-go="host" type="button">&gt; HOST A GAME</button>
       <button class="term-opt" data-go="join" type="button">&gt; JOIN A GAME</button>
-      <button class="term-opt" data-go="explore" type="button">&gt; EXPLORE FEATURES</button>
+      ${exploreOpen() ? `<button class="term-opt" data-go="explore" type="button">&gt; EXPLORE FEATURES</button>` : ""}
     </nav>
     ${notes}
     ${ui.message ? `<div class="term-msg">${escapeHtml(ui.message)}</div>` : ""}
@@ -1261,6 +1262,8 @@ else if (savedJoin()) {
 else startIntro(() => go("title"));
 startAttributeTinting();
 bindTerms(); // tap-to-read terms (Karma, Ghost Eyes) in character creation
+// Explore Features is hidden until unlocked on the title screen (ui/secretexplore.js, Jason 2026-12-20).
+watchSecretExplore({ isTitle: () => ui.screen === "title" && !ui.embedded, onChange: (open) => { if (open) swell(); else tink(); render(); } });
 
 // ---------------------------------------------------------------- Cyborg Ninja: the Cybernetics step ---
 // Jason (2026-12-06): pick 3, any but Ghost Eyes, and "the player cannot see the price in Yomi".
