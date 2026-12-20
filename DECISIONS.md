@@ -7519,4 +7519,5 @@ Jason: "I don't like the idea if NPCs holding the highest damage record. Make it
 
 ## 2026-12-20: GM Handbook, chapter order and the year
 - Jason approved the 18-chapter order (GM screens first) on 2026-12-19; it is in `../_Vector GM Handbook/Vector GM Handbook outline.docx`.
-- Jason: "Keep 2081." Derek's Story keeps its printed date (April 17, 2081). The rest of the book still never prints the year.
+- Jason: "Keep 2081." Derek's Story keeps its printed date (April 17, 2081). Jason (same day) also dropped the old
+  "the book never prints the year" rule: any chapter may print it.
