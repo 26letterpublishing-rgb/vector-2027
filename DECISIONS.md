@@ -7516,3 +7516,7 @@ Jason: "I don't like the idea if NPCs holding the highest damage record. Make it
 - Claude Code's picks (*not yet confirmed by Jason): the combat text is 40% bigger; the running action's stopwatch is drawn
   smaller so the history keeps its room; buttons in that box are hidden on the stream.
 - Jason (same day), on the changing lines under the G.M.: "Add the extra lines" (the other menu screens' status lines too).
+
+## 2026-12-20: GM Handbook, chapter order and the year
+- Jason approved the 18-chapter order (GM screens first) on 2026-12-19; it is in `../_Vector GM Handbook/Vector GM Handbook outline.docx`.
+- Jason: "Keep 2081." Derek's Story keeps its printed date (April 17, 2081). The rest of the book still never prints the year.
