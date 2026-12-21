@@ -4,6 +4,7 @@
 // all glitches back: the dummy is back on its hex at its size, the player is standing. Nothing real changes.
 // dummyTok / playerTok: the two tokens on the map (any elements; their screen boxes are used).
 import { sound } from "./sound.js";
+import { tokenBox, tokenBody } from "./tokenbox.js";
 
 const SHEET = "assets/sprites/Training-Dummy-256x64.png";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -32,6 +33,7 @@ const CSS = `
 @keyframes sc-shake { 10%, 90% { transform: translate(-3px, 2px); } 20%, 80% { transform: translate(6px, -4px); }
   30%, 50%, 70% { transform: translate(-10px, 6px); } 40%, 60% { transform: translate(10px, -6px); } }
 .sc-fallen { transition: transform .5s cubic-bezier(.5, 0, .8, .4), filter .5s; transform: rotate(90deg) translateY(10%) !important; filter: grayscale(1) brightness(.6); }
+.token-body.sc-fallen { transform: rotate(90deg) translateY(4px) !important; }
 .sc-glitch-in { animation: sc-glitch-in .7s steps(7) both; }
 @keyframes sc-glitch-in { 0% { opacity: 0; filter: hue-rotate(90deg); transform: skewX(20deg); } 40% { opacity: 1; transform: skewX(-12deg); }
   70% { opacity: .4; transform: none; } 100% { opacity: 1; filter: none; transform: none; } }
@@ -49,8 +51,8 @@ function creak() { sound.uiTone?.(70, 0.45, 0.22, "sawtooth", 46); }
 function thoom(strength = 1) { try { if (sound.ready()) sound.bash(sound.ctx.currentTime + 0.01, { strength }); } catch { /* no sound */ } }
 function smash() { try { sound.explosion?.(); } catch { /* no sound */ } }
 
-const box = (el) => el.getBoundingClientRect();
-const centre = (r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+const box = tokenBox;
+const centre = (r) => ({ x: r.x, y: r.y });
 
 export async function scarecrowAttack(dummyTok, playerTok, { noFlash = false, stage = document.body } = {}) {
   if (running || !dummyTok || !playerTok) return;
@@ -60,6 +62,7 @@ export async function scarecrowAttack(dummyTok, playerTok, { noFlash = false, st
   // outside the window is pulled inside it.
   try { dummyTok.scrollIntoView?.({ block: "center", inline: "center" }); } catch { /* old browser */ }
   await sleep(250);
+  const down = tokenBody(playerTok), stood = [tokenBody(dummyTok), down];
   const layer = document.createElement("div");
   layer.className = "sc-layer";
   layer.innerHTML = `<div class="sc-dim"></div><div class="sc-giant"></div><div class="sc-flash"></div><div class="sc-dead"><b>YOU ARE DEAD</b></div>`;
@@ -121,7 +124,7 @@ export async function scarecrowAttack(dummyTok, playerTok, { noFlash = false, st
     pop.textContent = `-${(1000000 + Math.floor(Math.random() * 8999999)).toLocaleString("en-US")}`;
     Object.assign(pop.style, { left: `${p.x}px`, top: `${p.y}px` });
     layer.append(pop);
-    playerTok.classList.add("sc-fallen");
+    down.classList.add("sc-fallen");
     await sleep(900);
     // 5. Dead.
     stage.classList.add("sc-grey");
@@ -131,15 +134,15 @@ export async function scarecrowAttack(dummyTok, playerTok, { noFlash = false, st
     // 6. It glitches back: nothing happened.
     layer.remove();
     stage.classList.remove("sc-grey", "sc-shake");
-    playerTok.classList.remove("sc-fallen");
+    down.classList.remove("sc-fallen");
     dummyTok.style.visibility = "";
-    for (const t of [dummyTok, playerTok]) { t.classList.remove("sc-glitch-in"); void t.offsetWidth; t.classList.add("sc-glitch-in"); }
+    for (const t of stood) { t.classList.remove("sc-glitch-in"); void t.offsetWidth; t.classList.add("sc-glitch-in"); }
     await sleep(750);
-    for (const t of [dummyTok, playerTok]) t.classList.remove("sc-glitch-in");
+    for (const t of stood) t.classList.remove("sc-glitch-in");
   } finally {
     layer.remove();
     stage.classList.remove("sc-grey", "sc-shake");
-    playerTok.classList.remove("sc-fallen");
+    down.classList.remove("sc-fallen");
     dummyTok.style.visibility = "";
     running = false;
   }

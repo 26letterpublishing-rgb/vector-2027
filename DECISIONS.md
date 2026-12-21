@@ -7640,3 +7640,8 @@ Before, only what was on screen counted, plus ones running on their own time for
 - *The wheel's question mark stands still in a fight and gives up its place meanwhile, so fight hallucinations still play.
 - *The shared skull fly-by skips a player whose own hallucination is active.
 - Not covered: the Reverence glitch (#68). The GM's computer applies it, and that computer doesn't know what's on the player's screen.
+
+## Effects land exactly on the character (2026-12-21)
+Jason, on the drones preview: "The drones kind of have the same issue as the scarecrow. They are close to matching the location of the character but its still off slightly".
+- Cause: a token's picture strip has several pictures with one showing, and the browser counted the hidden ones, so its "middle" was about 1.5 pictures to the right. `ui/tokenbox.js` now gives the real place, size and facing; the drones, scarecrow (#54), skull (#47) and the huge damage number use it.
+- The scarecrow's hit also threw the player's token off its hex (the fall replaced its place on the map). They now fall where they stand.

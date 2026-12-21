@@ -6,6 +6,7 @@
 // so the player's volume settings apply: a T-Rex roar as it shows up with a growl under it ("muddy the
 // sounds together"), the bite, then an 8-bit pixel burst.
 import { sound } from "./sound.js";
+import { tokenBox } from "./tokenbox.js";
 
 const slowK = 3;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -255,7 +256,7 @@ export async function skullAttack(token, { noFlash = false, unitId = null } = {}
     g = canvas.getContext("2d"); g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
     const dim = document.createElement("div"); dim.className = "ge-skull-dim";
     document.body.append(dim, canvas);
-    const where = () => { const el = document.querySelector(`#map .token[data-unit="${CSS.escape(String(unitId ?? token.dataset.unit))}"]`) || token; return el.getBoundingClientRect(); };
+    const where = () => { const el = document.querySelector(`#map .token[data-unit="${CSS.escape(String(unitId ?? token.dataset.unit))}"]`) || token; return tokenBox(el); };
     // 1. The room darkens; the roar starts as the skull comes in from off-screen (a random side).
     requestAnimationFrame(() => dim.classList.add("on"));
     await sleep(250);

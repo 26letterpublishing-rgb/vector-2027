@@ -10,6 +10,7 @@
 //                                                      crosses with them already in its grip); sprite: their picture sheet
 import { sound } from "./sound.js";
 import { droneBuzz, BUZZ_LEVEL } from "./dronebuzz.js";
+import { tokenBox } from "./tokenbox.js";
 
 export const DRONE_GAPS = [3 * 60000, 2 * 60000]; // to the three, then to the swarm
 const ART = "assets/drones/scout-drone-isometric-spinning-64.png"; // its nose points down-left
@@ -129,16 +130,17 @@ export async function flyBy(count = 1, { drop = () => false } = {}) {
 // ---- The swarm: pours in, circles the character, lifts them away. Then one drone brings them back. ----
 export async function droneRaid({ token = () => null, sprite = "", drop = () => false } = {}) {
   const s = open(drop), W = innerWidth, H = innerHeight, dir = Math.random() < 0.5 ? 1 : -1;
-  const mine = token(), box = mine?.getBoundingClientRect(), seen = Boolean(box && box.width && box.right > 0 && box.left < W && box.bottom > 0 && box.top < H);
-  const spot = seen ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null;
+  const mine = token(), box = mine && tokenBox(mine), seen = Boolean(box && box.width && box.right > 0 && box.left < W && box.bottom > 0 && box.top < H);
+  const spot = seen ? box : null;
+  let size = seen ? box.width / 64 : 1, turn0 = seen ? box.turn : 0; // the copy is as big as the token and starts out facing its way
   const buzz = rotors(8, BUZZ_LEVEL * 8); s.onStop(() => buzz.stop());
   if (seen) s.onStop(() => { mine.style.visibility = ""; });
   s.layer.innerHTML = `<svg class="dr-lines"><path/></svg>`;
   const lines = s.layer.querySelector("path");
   const who = document.createElement("div"); who.className = "dr-who"; who.style.backgroundImage = `url("${sprite}")`; who.style.visibility = "hidden"; s.layer.append(who);
-  const at = (x, y, turn = 0, sx = 1, sy = 1) => { who.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${turn.toFixed(1)}deg) scale(${sx}, ${sy})`; };
+  const at = (x, y, turn = 0, sx = 1, sy = 1) => { who.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${turn.toFixed(1)}deg) scale(${sx * size}, ${sy * size})`; };
   // The carriers hold a line each to the character's shoulders.
-  const hold = (list, x, y) => lines.setAttribute("d", list.map((d) => `M${d.x.toFixed(1)} ${(d.y + 6).toFixed(1)}L${(x + (d.x > x ? 9 : -9)).toFixed(1)} ${(y - 12).toFixed(1)}`).join(""));
+  const hold = (list, x, y) => lines.setAttribute("d", list.map((d) => `M${d.x.toFixed(1)} ${(d.y + 6).toFixed(1)}L${(x + (d.x > x ? 9 : -9) * size).toFixed(1)} ${(y - 12 * size).toFixed(1)}`).join(""));
   const flock = Array.from({ length: SWARM }, (_, i) => ({
     d: drone(s.layer, i < CARRY ? 44 : rand(26, 60)), i, lag: i < CARRY ? 0.35 + i * 0.1 : rand(0, 1.3), a: rand(0, Math.PI * 2), r: rand(0.55, 1.25), spin: rand(2.1, 3.6),
     y: rand(-0.1, 0.9) * H, off: [rand(-150, 150), rand(-130, 130)],
@@ -165,7 +167,7 @@ export async function droneRaid({ token = () => null, sprite = "", drop = () => 
       }
       if (t > grab - 0.1) {
         if (who.style.visibility) { who.style.visibility = ""; mine.style.visibility = "hidden"; who.classList.add("kick"); try { sound.uiTone?.(300, 0.18, 0.07, "triangle", 900); } catch { /* no sound */ } }
-        at(cx, cy, swing); hold(flock.slice(0, CARRY).map((f) => f.d), cx, cy);
+        at(cx, cy, turn0 * (1 - up) + swing); hold(flock.slice(0, CARRY).map((f) => f.d), cx, cy);
       }
       buzz.set(clamp(t / 1.4) * (1 - g2), dir * (go * 1.4 - (1 - clamp(t / 1.5))), 1 + up * 0.12 - g2 * 0.2);
       return go >= 1;
@@ -190,7 +192,8 @@ export async function droneRaid({ token = () => null, sprite = "", drop = () => 
   if (ok && seen) {
     ok = await s.run((t) => t > 5);
     if (ok) {
-      const now = mine.isConnected ? mine.getBoundingClientRect() : null, home = now?.width ? { x: now.left + now.width / 2, y: now.top + now.height / 2 } : spot;
+      const now = mine.isConnected ? tokenBox(mine) : null, home = now?.width ? now : spot; // the map may have moved or zoomed
+      size = home.width / 64; turn0 = home.turn;
       const d = drone(s.layer, 56), one = rotors(1, BUZZ_LEVEL); s.onStop(() => one.stop());
       who.style.visibility = "";
       let landed = false;
@@ -199,10 +202,10 @@ export async function droneRaid({ token = () => null, sprite = "", drop = () => 
         const hx = home.x + (1 - inK) * dir * W * 0.35, hy = mix(-90, home.y - 52, inK), wy = mix(hy, home.y, fall * fall);
         d.place(hx + dir * out * out * W, hy - 56 - out * out * H * 0.5, t);
         one.set((1 - out) * inK, (hx / W) * 2 - 1, 1 + out * 0.2);
-        if (fall < 1) { at(hx, wy, (1 - fall) * Math.sin(t * 6) * 9); if (t < 2.1) hold([d], hx, hy); else lines.setAttribute("d", ""); }
+        if (fall < 1) { at(hx, wy, turn0 * fall + (1 - fall) * Math.sin(t * 6) * 9); if (t < 2.1) hold([d], hx, hy); else lines.setAttribute("d", ""); }
         else {
-          if (!landed) { landed = true; thud(); who.classList.remove("kick"); puffs(s.layer, home); }
-          const q = clamp((t - 2.4) / 0.35), sq = Math.sin(q * Math.PI) * 0.28; at(home.x, home.y + sq * 14, 0, 1 + sq, 1 - sq);
+          if (!landed) { landed = true; thud(); who.classList.remove("kick"); puffs(s.layer, home, size); }
+          const q = clamp((t - 2.4) / 0.35), sq = Math.sin(q * Math.PI) * 0.28; at(home.x, home.y + sq * 14 * size, turn0, 1 + sq, 1 - sq);
           if (q >= 1 && !who.style.visibility) { who.style.visibility = "hidden"; mine.style.visibility = ""; }
         }
         return out >= 1;
@@ -212,9 +215,9 @@ export async function droneRaid({ token = () => null, sprite = "", drop = () => 
   s.close();
   return ok;
 }
-function puffs(layer, { x, y }) {
+function puffs(layer, { x, y }, size) {
   for (let i = 0; i < 10; i += 1) {
-    const p = document.createElement("i"); p.className = "dr-puff"; p.style.left = `${x}px`; p.style.top = `${y + 20}px`; layer.append(p);
+    const p = document.createElement("i"); p.className = "dr-puff"; p.style.left = `${x}px`; p.style.top = `${y + 20 * size}px`; layer.append(p);
     const side = i % 2 ? 1 : -1;
     p.animate([{ transform: "scale(.6)", opacity: 0.8 }, { transform: `translate(${side * rand(16, 48)}px, ${rand(-16, 4)}px) scale(1.7)`, opacity: 0 }], { duration: rand(380, 620), easing: "ease-out", fill: "forwards" }).onfinish = () => p.remove();
   }

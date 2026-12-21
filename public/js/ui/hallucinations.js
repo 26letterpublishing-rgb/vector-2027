@@ -46,6 +46,7 @@ import { fakeDelete, fakeDeleteOn } from "./fakedelete.js";
 import { burgerPuck, burgerOn } from "./burger.js";
 import { helper, helperOn } from "./helper.js";
 import { hold, slotTaken, setProbe } from "./ghostslot.js"; // one at a time
+import { tokenBox } from "./tokenbox.js";
 import { gameDate as gameDateOf, formatGameDate, DEFAULT_START_DATE } from "../engine/playclock.js";
 import { attributeRating } from "../engine/rules.js";
 import { CONFIG } from "../engine/config.js";
@@ -162,7 +163,7 @@ function overlay(cls, html = "") { const d = document.createElement("div"); d.cl
 function flash(soft = false) { const f = overlay(`flash ${soft || noFlashOn() ? "soft" : ""}`); later(() => f.remove(), 1500); }
 function popAt(el, text, cls = "") {
   if (!el) return;
-  const r = el.getBoundingClientRect();
+  const r = tokenBox(el);
   const d = document.createElement("div");
   d.className = `ge-pop ${cls}`; d.textContent = text;
   d.style.left = `${r.left + r.width / 2}px`; d.style.top = `${r.top - 10}px`;
