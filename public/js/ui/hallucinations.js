@@ -43,6 +43,7 @@ import { skullFlyBy } from "./skullflyby.js";
 import { settingsGlitch, showBug, selfMessageText, fakeItemHTML, wireFakeItem, countdown, mirrorScreen, gameAd, cardPermission, notificationPing, helloVoice } from "./hallucinations-extra.js";
 import { deathSceneShowing } from "./deathscene.js";
 import { fakeDelete, fakeDeleteOn } from "./fakedelete.js";
+import { burgerPuck, burgerOn } from "./burger.js";
 import { gameDate as gameDateOf, formatGameDate, DEFAULT_START_DATE } from "../engine/playclock.js";
 import { attributeRating } from "../engine/rules.js";
 import { CONFIG } from "../engine/config.js";
@@ -237,7 +238,17 @@ function installInput() {
 }
 
 // ------------------------------------------------------------ the fight ---
-const armed = { bsod: false, pathetic: false, huge: null, crits: false, sawRoll: false, settings: false, mirror: false, battery: false, sawFight: false, jelly: false, del: false, sawSettings: false };
+const armed = { bsod: false, pathetic: false, huge: null, crits: false, sawRoll: false, settings: false, mirror: false, battery: false, sawFight: false, jelly: false, del: false, sawSettings: false, burger: false };
+// #78: the character tabs are open and have finished sliding over the Turn Puck: it becomes a cheeseburger behind them.
+let sheetOpenAt = 0; // (a timer, not the slide's own "finished": that can stall while the page isn't redrawing)
+function checkBurger() {
+  if (!$("cabinet")?.classList.contains("open")) { sheetOpenAt = 0; return; }
+  sheetOpenAt ||= Date.now();
+  if (!armed.burger || burgerOn() || inFight() || !showing() || deathSceneShowing()) return;
+  if (Date.now() - sheetOpenAt < 600) return;
+  armed.burger = false;
+  burgerPuck($("ring")?.closest(".ring-wrap"), { drop: inFight }).catch((e) => console.warn("hallucination 78", e));
+}
 // #77: Settings opened, then closed with nothing else up: the fake "delete your character". In a fight it keeps waiting.
 function checkFakeDelete() {
   if (!armed.del || fakeDeleteOn()) return;
@@ -728,6 +739,9 @@ const H = [
   // #77 (Jason, 2026-12-21; approved on fakedelete-preview.html, "i love it"): the next time Settings is closed (outside a
   // fight), "Are you sure you want to delete your character permanently?"; any answer "deletes" it (ui/fakedelete.js).
   { n: 77, name: "Closing Settings \"deletes\" the character (nothing real happens)", fight: "any", run() { armed.del = true; armed.sawSettings = false; } },
+  // #78 (Jason, 2026-12-21; approved on burger-preview.html): the next time the character tabs are opened (outside a fight),
+  // the Turn Puck is a cheeseburger once they close; 5 taps eat it, and covering it puts the puck back (ui/burger.js).
+  { n: 78, name: "The Turn Puck is a cheeseburger; 5 taps eat it", fight: "any", ok: () => !burgerOn(), run() { armed.burger = true; } },
   // #64 (Jason, 2026-12-16; approved on the broken jingle preview): 30 s after the Network tab is opened, the title
   // screen's broken jingle plays 4 times, a glitch glyph flashing for every note
   { n: 64, name: "The title screen's broken jingle, 4 times", fight: "any", ok: () => Boolean(sound.ready?.()), run() { armBrokenJingle(); } },
@@ -889,7 +903,7 @@ const IDS = {
   38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
-  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["fake-delete", "Delete your character"],
+  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["fake-delete", "Delete your character"], 78: ["burger", "Cheeseburger puck"],
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]
@@ -1247,6 +1261,7 @@ export function startHallucinations() {
     const shell = $("diceRollShell");
     if (armed.crits && shell) { if (!shell.hidden) armed.sawRoll = true; else if (armed.sawRoll) { armed.crits = false; armed.sawRoll = false; critStorm(); } }
     checkFakeDelete();
+    checkBurger();
     if (armed.jelly && showing() && !hallucinationOnScreen()) armJelly();
     // #72: a fight (or practice) seen, then over.
     if (armed.battery) {

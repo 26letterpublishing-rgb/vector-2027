@@ -7616,3 +7616,9 @@ Jason: the next time the player leaves the settings menu, a popup in the app's s
 - *The bar takes 14 s and stalls. *The title screen glitches after 7 s, or at once when tapped. *A screen nobody answers moves on after 60 s.
 - *Outside fights only: closing Settings in a fight doesn't start it (it keeps waiting), and a fight that starts ends it.
 There are 75 hallucinations now.
+
+## Hallucination #78: the cheeseburger puck (2026-12-21)
+Jason: after the character tabs are opened and closed, "the turn puck will look like a cheeseburger in the shape of the puck. And if you tap on the cheeseburger, it will take a bite out of it. And if you tap it 5 times, the cheeseburger will be eaten and it will go back to normal. Otherwise, if you open up the character tab or something that hides the cheeseburger, it will go back to normal." Then: "Have the cheeseburger already changed before the tab closes". Approved on `burger-preview.html`. Code: `ui/burger.js`; armed in `ui/hallucinations.js` (`checkBurger`).
+- Only a picture over the puck; the puck itself is never touched.
+- *Outside fights only (it hides the Decision meters): it waits through a fight, and a fight that starts brings the puck back.
+There are 76 hallucinations now.
