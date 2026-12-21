@@ -2,10 +2,10 @@
 // pool. The player gets 3 chances, with a 25% chance of success each time. increase or decrease this chance by 5-10%
 // depending on skill." Skill here is how well the claw is centred on the ball when it drops. The show: ui/clawmachine.js.
 // "Don't show the odds. Also lets have the first attempt get -15% odds, and the 2nd attempt gets -5% odds" (Jason, same day).
-// "Let's add a pity bonus of +10% to the final attempt."
+// "Let's add a pity bonus of +10% to the final attempt." Then: "increase the odds of the second attempt by 10% and the third attempt gets an additional +15%".
 // "Once the claw starts moving from pushing the stick, start a 20 second timer. Once its up the claw goes down
 // automatically with a -5% penalty." idle: *a stick nobody touches for this long starts the timer too, so it always ends.
-export const CLAW = { tries: 3, base: 0.25, byTry: [-0.15, -0.05, 0.1], seconds: 20, late: -0.05, idle: 60 };
+export const CLAW = { tries: 3, base: 0.25, byTry: [-0.15, 0.05, 0.25], seconds: 20, late: -0.05, idle: 60 };
 
 // How far off the ball's centre the claw came down, in ball radii: the chance changes by 5 or 10 points.
 export const CLAW_AIM = [
