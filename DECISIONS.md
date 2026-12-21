@@ -7581,3 +7581,11 @@ Jason: "make it possible for NPCs to have more Stability, in the same way that a
 ## The "enemy's Threshold" hallucination is gone (2026-12-20)
 Jason: players can already see an enemy's Threshold, so a hallucination that reveals it "should be removed". Checked: the fight's history prints "vs T15" to everyone on each hit. #31 is out (the other numbers stay as they were); a phone that had it waiting drops it.
 Jason, same day: "Who acts next" (#37) goes too. Everyone can already watch the Decision meters on the Turn Puck.
+
+## Hallucination #73: the jelly screen (2026-12-20, approved 2026-12-21)
+Jason: "The app takes a screenshot of its current state. The next time the player tries to tap or interact with the app, whatever they touch warps like a pond of clear jelly, with slow ripples coming from what they tap or drag. The effect gets the most effect by "scribbling" over everything, which would get rid of the hallucination and reveal the true app underneath." Approved on `jelly-preview.html` ("i approve the jelly"). Code: `ui/jelly.js`.
+- Unseen until the next touch; that touch pictures the screen. Buttons work again once it's wiped away; about two thirds wiped, the rest slides off by itself.
+- *Out of fights only. A fight that starts before anyone touches it puts it off until after; one that starts during it takes it away.
+- *It slides off by itself 60 seconds after the first touch, so nobody is ever stuck. Two fingers scribble too (no magnifier meanwhile).
+- The screen picture (`ui/screenpicture.js`, shared with the death save's melt) now draws dice symbols, side tabs, one-sided borders and sliders the way they look.
+There are 71 hallucinations now.

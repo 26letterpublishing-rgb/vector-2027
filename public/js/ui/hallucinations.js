@@ -32,6 +32,7 @@ import { playBrokenJingle, JINGLE } from "./brokenjingle.js";
 import { videoApp } from "./videoapp.js";
 import { bloodFlow } from "./bloodflow.js";
 import { acidTrip } from "./acidtrip.js";
+import { jellyScreen, canJelly, jellyShowing } from "./jelly.js";
 import { crawlCentipede } from "./centipede.js";
 import { buzzAround } from "./housefly.js";
 import { hideSpiderHead, forgetSpiderHead } from "./spiderhead.js";
@@ -232,7 +233,13 @@ function installInput() {
 }
 
 // ------------------------------------------------------------ the fight ---
-const armed = { bsod: false, pathetic: false, huge: null, crits: false, sawRoll: false, settings: false, mirror: false, battery: false, sawFight: false };
+const armed = { bsod: false, pathetic: false, huge: null, crits: false, sawRoll: false, settings: false, mirror: false, battery: false, sawFight: false, jelly: false };
+// #73: laid over the screen whenever nothing else is on it; a fight that starts first only puts it off.
+function armJelly() {
+  if (!armed.jelly || inFight() || jellyShowing()) return;
+  armed.jelly = false;
+  jellyScreen({ drop: inFight }).then((how) => { if (how === "untouched") armed.jelly = true; });
+}
 function bsod() {
   let taps = 0;
   sound.hush?.(true); // Jason (2026-12-06): every sound and the music go quiet while it shows
@@ -718,6 +725,9 @@ const H = [
   // #41 (was #67; Jason, 2026-12-16; approved on acid-preview.html): the app turns psychedelic for about 30 s, acid trip style.
   // *Out of fights: the wobble moves what you tap.
   { n: 41, name: "The app turns psychedelic, acid trip style", fight: "out", run() { return acidTrip({ calm: noFlashOn() }); } },
+  // #73 (Jason, 2026-12-20; approved 2026-12-21 on jelly-preview.html): the next touch turns the screen into clear jelly;
+  // scribbling wipes it away. *Out of fights: it hides the screen. It waits, unseen, until they touch (armJelly).
+  { n: 73, name: "The screen turns to jelly until they scribble it away", fight: "out", ok: () => canJelly(), run() { armed.jelly = true; armJelly(); } },
   { n: 28, name: "A whisper through the fight music", fight: "in", run() { untilTapSound(() => whisper(6, "music"), 8000); } },
   { n: 29, name: "A dealer's real honesty", fight: "out", truth: true, ok: () => Object.keys(intel()?.dealers || {}).length > 0, run() {
     const [name, honesty] = pick(Object.entries(intel().dealers));
@@ -837,7 +847,7 @@ const IDS = {
   38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
-  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 
+  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"],
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]
@@ -1194,6 +1204,7 @@ export function startHallucinations() {
     }
     const shell = $("diceRollShell");
     if (armed.crits && shell) { if (!shell.hidden) armed.sawRoll = true; else if (armed.sawRoll) { armed.crits = false; armed.sawRoll = false; critStorm(); } }
+    if (armed.jelly && showing() && !hallucinationOnScreen()) armJelly();
     // #72: a fight (or practice) seen, then over.
     if (armed.battery) {
       const fighting = (inFight() && !combat.state.victory) || Boolean(document.querySelector(".practice-layer"));
