@@ -1,15 +1,16 @@
 // The black cat (Jason, 2026-12-21): "A black cat comes on screen (view from above) and starts knocking things off of the map.
 // Ill let you decide more details, like petting the cat, etc"
-//   blackCat({ calm, audio, drop, hush, speed }) -> "over" | "asleep" | "scared" | "dropped"
+//   blackCat({ calm, audio, drop, hush, speed }) -> "over" | "asleep" | "petted" | "scared" | "dropped"
 // She walks past twice (deja vu), then sits down to work: a paw, a look at you, a push. Stroke her and she purrs and stops;
-// enough of it and she curls up on the map. Tap somewhere else and she pounces on it. Scroll or open something: she's gone.
+// one long stroke and she curls up on the map, the 4th one and she's had enough and runs. Tap somewhere else and she pounces on it. Scroll or open something: she's gone.
 // Everything is drawn over the page; what she knocks off is a picture of it, and it all pops back when she leaves. Only the cat
 // herself catches a touch: the rest of the screen works as always.
 import { screenPicture } from "./screenpicture.js";
 
 const R = Math.random, pick = (a) => a[Math.floor(R() * a.length)], clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), lerp = (a, b, k) => a + (b - a) * k, ease = (k) => k * k * (3 - 2 * k);
 const near = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)); // the short way round from a to b
-export const PETS_TO_SLEEP = 7; // seconds of stroking
+export const PETS_TO_SLEEP = 7; // seconds of one stroke
+export const PETS_TO_RUN = 4; // Jason, 2026-12-21: "if the cat is pet 4 times it runs away"
 const WALK = 105, MAX_THINGS = 6;
 
 const CSS = `
@@ -26,29 +27,30 @@ function tail(g, t, mood) {
   for (const [w, c] of [[puff + 2.4, RIM], [puff, FUR]]) { g.strokeStyle = c; g.lineWidth = w; g.lineCap = "round"; g.beginPath(); g.moveTo(-40, 0); g.bezierCurveTo(-60, sway * 0.3, -70, sway * 1.2, -88, sway * 0.9 + Math.sin(t * 2.2 - 1) * 9); g.stroke(); }
 }
 const blob = (g, x, y, rx, ry, a = 0) => { g.beginPath(); g.ellipse(x, y, rx, ry, a, 0, 7); g.fill(); };
-function topHead(g, x, y, a, ear = 0) {
-  g.save(); g.translate(x, y); g.rotate(a);
-  for (const m of [-1, 1]) { g.save(); g.translate(-3, m * 10); g.rotate(m * (0.5 + ear * 0.5)); g.fillStyle = RIM; g.beginPath(); g.moveTo(-9, -m * 3); g.lineTo(3, m * 12); g.lineTo(8, -m * 3); g.closePath(); g.fill(); g.fillStyle = INNER; g.beginPath(); g.moveTo(-5, -m * 2); g.lineTo(2.5, m * 8); g.lineTo(5.5, -m * 2); g.closePath(); g.fill(); g.restore(); }
-  g.fillStyle = RIM; blob(g, 0, 0, 17.4, 15.9); blob(g, 13, 0, 8.4, 7.6); g.fillStyle = FUR; blob(g, 0, 0, 16, 14.5); blob(g, 13, 0, 7, 6.2);
-  g.fillStyle = INNER; blob(g, 19, 0, 1.8, 2.3); g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 0.8;
-  for (const m of [-1, 1]) for (const k of [0.5, 0.85, 1.2]) { g.beginPath(); g.moveTo(14, m * 5); g.lineTo(14 + Math.cos(k) * 15, m * (5 + Math.sin(k) * 15)); g.stroke(); }
-  g.restore();
-}
-// Looking up at you: always the right way up, whichever way she stands
-function face(g, x, y, t, { shut = 0, wide = 0, pop = 1, talk = false }) {
-  g.save(); g.translate(x, y); g.scale(pop, pop); g.rotate(Math.sin(t * 1.4) * 0.05);
-  for (const m of [-1, 1]) { const twitch = Math.sin(t * 5 + m) > 0.97 ? 3 : 0; g.fillStyle = RIM; g.beginPath(); g.moveTo(m * 5, -12); g.lineTo(m * 17 + twitch, -29); g.lineTo(m * 20, -4); g.closePath(); g.fill(); g.fillStyle = INNER; g.beginPath(); g.moveTo(m * 9, -13); g.lineTo(m * 15.5 + twitch, -23); g.lineTo(m * 17, -8); g.closePath(); g.fill(); }
-  g.fillStyle = RIM; blob(g, 0, 0, 21.4, 18.4); g.fillStyle = FUR; blob(g, 0, 0, 20, 17);
-  const lid = t % 4.1 < 0.13 ? 1 : shut;
+// Her head at (x, y), nose toward angle a. k 0: seen from above. k 1: looking straight up at you, the right way up. In between
+// it really tilts: the face comes over the front of the head as the ears go back.
+function head(g, x, y, a, k, t, { shut = 0, wide = 0, pop = 1, talk = false, flat = 0 } = {}) {
+  const L = (p, q) => lerp(p, q, k), show = (from, to) => clamp((k - from) / (to - from)), P = (pts, fill) => { g.fillStyle = fill; g.beginPath(); pts.forEach(([u, v]) => g.lineTo(u, v)); g.closePath(); g.fill(); };
+  const turn = a - Math.PI / 2, up = turn + near(turn, 0) * ease(clamp(k * 1.15));
+  g.save(); g.translate(x, y - Math.sin(k * Math.PI) * 2); g.rotate(up + Math.sin(t * 1.4) * 0.05 * k); g.scale(L(1, pop), L(1, pop));
   for (const m of [-1, 1]) {
-    if (lid > 0.8) { g.strokeStyle = EYES; g.lineWidth = 1.8; g.lineCap = "round"; g.beginPath(); g.moveTo(m * 8.5 - 4.5, -1); g.quadraticCurveTo(m * 8.5, 3.5, m * 8.5 + 4.5, -1); g.stroke(); continue; }
-    g.fillStyle = EYES; blob(g, m * 8.5, -1, 5.6 + wide, (5.6 + wide) * (1 - lid)); g.fillStyle = "#0a0710"; blob(g, m * 8.5, -1, wide ? 4.4 : 1.7, (5 + wide) * (1 - lid)); g.fillStyle = "#fff"; blob(g, m * 8.5 + 1.6, -3, 1.2, 1.2);
+    const tw = Math.sin(t * 5 + m) > 0.97 ? 3 * k : 0, f = flat * 5;
+    P([[m * L(10, 5), L(8, -12)], [m * (L(25, 17) + f + tw), L(-5, -29) + f * 1.6], [m * L(9, 20), L(-13, -4)]], RIM); P([[m * L(12, 9), L(4, -13)], [m * (L(22, 15.5) + f + tw), L(-4, -23) + f * 1.6], [m * L(12, 17), L(-9, -8)]], INNER);
   }
-  g.fillStyle = INNER; g.beginPath(); g.moveTo(-2.4, 5); g.lineTo(2.4, 5); g.lineTo(0, 7.6); g.closePath(); g.fill();
-  if (talk) { g.fillStyle = "#e05c7e"; blob(g, 0, 11, 3, 3.4); } else { g.strokeStyle = "#8c7fa8"; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-4, 9.5); g.quadraticCurveTo(-1.5, 11.5, 0, 8.5); g.quadraticCurveTo(1.5, 11.5, 4, 9.5); g.stroke(); }
-  g.strokeStyle = "rgba(255,255,255,.6)"; g.lineWidth = 0.8; for (const m of [-1, 1]) for (const k of [-3, 0, 3]) { g.beginPath(); g.moveTo(m * 8, 6 + k * 0.4); g.lineTo(m * 26, 4 + k * 1.6); g.stroke(); }
+  g.fillStyle = RIM; blob(g, 0, 0, L(15.9, 21.4), L(17.4, 18.4)); blob(g, 0, L(13, 7), L(7.6, 9.4), L(8.4, 6.4)); g.fillStyle = FUR; blob(g, 0, 0, L(14.5, 20), L(16, 17)); blob(g, 0, L(13, 7), L(6.2, 8), L(7, 5));
+  const lid = t % 4.1 < 0.13 ? 1 : shut, open = Math.sin(show(0.18, 1) * Math.PI / 2), ey = L(16, -1);
+  if (open > 0) for (const m of [-1, 1]) {
+    const ex = m * L(5.5, 8.5);
+    if (lid > 0.8) { g.globalAlpha = open; g.strokeStyle = EYES; g.lineWidth = 1.8; g.lineCap = "round"; g.beginPath(); g.moveTo(ex - 4.5, ey); g.quadraticCurveTo(ex, ey + 4.5 * open, ex + 4.5, ey); g.stroke(); g.globalAlpha = 1; continue; }
+    const h = (1 - lid) * open; g.fillStyle = EYES; blob(g, ex, ey, L(3.4, 5.6) + wide * k, (5.6 + wide) * h); g.fillStyle = "#0a0710"; blob(g, ex, ey, 1.7 + wide * 0.9, (5 + wide) * h); g.fillStyle = "#fff"; blob(g, ex + 1.6, ey - 2 * h, 1.2, 1.2 * h);
+  }
+  const ny = L(19, 6); P([[-2.4, ny - 1], [2.4, ny - 1], [0, ny + 1.8]], INNER);
+  g.globalAlpha = show(0.55, 0.9); if (talk) { g.fillStyle = "#e05c7e"; blob(g, 0, 11, 3, 3.4); } else { g.strokeStyle = "#8c7fa8"; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-4, 9.5); g.quadraticCurveTo(-1.5, 11.5, 0, 8.5); g.quadraticCurveTo(1.5, 11.5, 4, 9.5); g.stroke(); }
+  g.globalAlpha = 1; g.strokeStyle = "rgba(255,255,255,.58)"; g.lineWidth = 0.8;
+  for (const m of [-1, 1]) for (const i of [-1, 0, 1]) { g.beginPath(); g.moveTo(m * L(5, 8), L(14, 6 + i)); g.lineTo(m * L(16 - i * 3, 26), L(24 + i * 4, 4 + i * 5)); g.stroke(); }
   g.restore();
 }
+const face = (g, x, y, t, o) => head(g, x, y, Math.PI / 2, 1, t, o);
 function drawCat(g, c, t) {
   g.save(); g.translate(c.x, c.y);
   if (c.curl > 0.02) { // asleep: a loaf of a circle
@@ -73,8 +75,7 @@ function drawCat(g, c, t) {
   g.strokeStyle = "#ff7ac8"; g.lineWidth = 3.4; g.beginPath(); g.arc(24, wag, 13.5, -1.15, 1.15); g.stroke(); g.fillStyle = "#ffcf42"; blob(g, 38, wag, 3.2, 3.2);
   g.restore();
   const hx = 44 * long, hy = wag;
-  if (c.look < 0.5) topHead(g, hx, hy, c.head, c.puff ? 1 : 0);
-  else { g.save(); g.translate(hx, hy); g.rotate(-c.a); face(g, 0, 0, t, { shut: c.shut, wide: c.wide, pop: 0.9 + 0.25 * Math.min(1, c.look), talk: c.talk > 0 }); g.restore(); }
+  g.save(); g.translate(hx, hy); g.rotate(-c.a); head(g, 0, 0, c.a + c.head * (1 - c.look), ease(c.look), t, { shut: c.shut, wide: c.wide, pop: 1.15, talk: c.talk > 0, flat: c.puff }); g.restore();
   g.restore();
 }
 
@@ -138,15 +139,15 @@ export function blackCat({ calm = false, audio = null, drop = () => false, speed
     o.img = c; o.gone = true; o.dx = 0; o.dy = 0; o.turn = 0; o.fall = 0;
   }
 
-  const cat = { x: -90, y: mid.y, a: 0, step: 0, go: 0, sit: 0, look: 0, head: 0, paw: 0, leap: 0, curl: 0, shut: 0, wide: 0, talk: 0, puff: 0, tail: 2.2 };
-  let t = 0, done = "", petted = 0, stroking = 0, holding = false, lastPoint = null, told = 0, plan = null, mode = "", scared = false, call = null, wonAt = 0, returning = 0, backAt = 0, purring = 0;
+  const cat = { x: -90, y: mid.y, a: 0, step: 0, go: 0, sit: 0, look: 0, up: 0, head: 0, paw: 0, leap: 0, curl: 0, shut: 0, shutTo: 0, wide: 0, wideTo: 0, talk: 0, puff: 0, tail: 2.2 };
+  let t = 0, done = "", petted = 0, pets = 0, fed = false, napping = false, settled = false, stroking = 0, holding = false, lastPoint = null, told = 0, plan = null, mode = "", scared = false, call = null, wonAt = 0, returning = 0, backAt = 0, purring = 0;
   const hearts = [], zs = [], marks = [];
   const speak = (text, secs = 1.2) => { say.textContent = text; say.classList.add("on"); told = secs; };
 
   // Her day, one step after another. Each `yield` is a frame; the value sent in is the time since the last.
   function* rest(secs) { for (let s = 0; s < secs;) s += yield; }
   function* walk(x, y, v = WALK, stop = 6) {
-    cat.look = 0;
+    cat.up = 0;
     for (let far = Infinity; far > stop;) {
       const dt = yield, dx = x - cat.x, dy = y - cat.y; far = Math.hypot(dx, dy); const turn = near(cat.a, Math.atan2(dy, dx));
       cat.a += clamp(turn, -5 * dt, 5 * dt); const s = Math.min(far, v * dt * (Math.abs(turn) > 0.9 ? 0.35 : 1)); cat.x += Math.cos(cat.a) * s; cat.y += Math.sin(cat.a) * s; if (Math.abs(turn) > 0.9) { cat.x += (dx / far) * s; cat.y += (dy / far) * s; }
@@ -155,27 +156,28 @@ export function blackCat({ calm = false, audio = null, drop = () => false, speed
     cat.go = 0;
   }
   function* face1(a) { while (Math.abs(near(cat.a, a)) > 0.05) { const dt = yield, k = near(cat.a, a); cat.a += clamp(k, -4.5 * dt, 4.5 * dt); cat.step += dt * 9; cat.go = 0.5; } cat.go = 0; }
-  function* lookUp(secs, wide = 0) { cat.wide = wide; for (let s = 0; s < secs;) { const dt = yield; s += dt; cat.look = Math.min(1, cat.look + dt * 7); } cat.look = 0; cat.wide = 0; }
-  function* bat(o, push, a) { for (let s = 0, hitIt = false; s < 0.34;) { const dt = yield; s += dt; cat.paw = Math.sin(clamp(s / 0.34) * Math.PI); if (!hitIt && s > 0.15) { hitIt = true; if (!o.gone) lift(o); noise.tap(); o.go = [Math.cos(a) * push, Math.sin(a) * push, (R() - 0.5) * 0.5]; } } cat.paw = 0; }
+  function* lookUp(secs, wide = 0) { cat.wideTo = wide; for (let s = 0; s < secs + 0.35;) { s += yield; cat.up = 1; } cat.up = 0; cat.wideTo = 0; yield* rest(0.28); }
+  function* bat(o, push, a) { cat.paw = 0.001; for (let s = 0, hitIt = false; s < 0.34;) { const dt = yield; s += dt; cat.paw = Math.sin(clamp(s / 0.34) * Math.PI); if (!hitIt && s > 0.15) { hitIt = true; if (!o.gone) lift(o); noise.tap(); o.go = [Math.cos(a) * push, Math.sin(a) * push, (R() - 0.5) * 0.5]; } } cat.paw = 0; }
   function* knock(o) {
     // From whichever side has room for her, pushing toward the nearer edge of the map
     const side = o.x < mid.x ? -1 : 1, a = o.big ? (side > 0 ? 0 : Math.PI) : side > 0 ? (R() - 0.5) * 0.9 : Math.PI + (R() - 0.5) * 0.9, off = (o.big ? o.w * 0.34 : o.w / 2) + 52;
     const sx = clamp(o.x - Math.cos(a) * off, 34, W - 34), sy = clamp(o.y - Math.sin(a) * off, 60, H - 60);
-    yield* walk(sx, sy, o.big ? WALK * 1.2 : WALK); const to = Math.atan2(o.y - cat.y, o.x - cat.x); yield* face1(to); cat.sit = 1;
+    let to = 0;
+    const there = function* () { if (Math.hypot(sx - cat.x, sy - cat.y) > 8) { cat.sit = 0; yield* walk(sx, sy, o.big ? WALK * 1.2 : WALK); } to = Math.atan2(o.y - cat.y, o.x - cat.x); yield* face1(to); cat.sit = 1; }; // (again, if something called her away)
+    yield* there();
     yield* lookUp(o.big ? 1.5 : 0.8);
-    for (let i = 0; i < (o.big ? 4 : R() < 0.5 ? 1 : 2); i++) { yield* bat(o, o.big ? 6 : 5, to); yield* rest(0.25 + R() * 0.25); if (i === 0 || o.big) yield* lookUp(o.big ? 0.55 : 0.7); }
-    yield* bat(o, 0, to); noise.shove(); // the one that does it
-    const edge = Math.min(o.big ? 90 : 130, Math.max(34, Math.cos(to) > 0 ? box.r - o.x : o.x - box.l));
-    const v = [Math.cos(to), Math.sin(to)]; for (let s = 0; s < 1;) { const dt = yield; s = Math.min(1, s + dt * 3); const k = 1 - (1 - s) ** 2; o.dx += (v[0] * edge * k - o.dx) * 0.5; o.dy += (v[1] * edge * k - o.dy) * 0.5; o.turn += dt * 3; }
-    noise.fall(o.big); o.v = v; let crashed = false;
-    for (let s = 0; s < (o.big ? 1.7 : 1.15);) { const dt = yield; s += dt; o.fall = Math.min(1, s / (o.big ? 1.1 : 0.75)); cat.head = Math.sin(s * 9) * 0.12; if (o.fall === 1 && !crashed) { crashed = true; noise.crash(o.big); cat.head = 0; } }
-    cat.head = 0; wonAt++;
+    for (let i = 0; i < (o.big ? 4 : R() < 0.5 ? 1 : 2); i++) { yield* there(); yield* bat(o, o.big ? 6 : 5, to); yield* rest(0.25 + R() * 0.25); if (i === 0 || o.big) yield* lookUp(o.big ? 0.55 : 0.7); }
+    do yield* there(); while (Math.hypot(sx - cat.x, sy - cat.y) > 8);
+    yield* bat(o, 0, to); noise.shove(); // the one that does it: from here it slides and falls by itself (step), whatever she does
+    o.push = { v: [Math.cos(to), Math.sin(to)], k: 0, edge: Math.min(o.big ? 90 : 130, Math.max(34, Math.cos(to) > 0 ? box.r - o.x : o.x - box.l)) }; o.pushedFrom = Math.hypot(o.x - cat.x, o.y - cat.y);
+    for (let s = 0; o.fall < 1;) { s += yield; cat.head = Math.sin(s * 9) * 0.12; }
+    cat.head = 0; yield* rest(0.35);
     if (o.big) { speak("oops"); noise.mrrp(); yield* lookUp(1.6, 1); } else if (R() < 0.45) yield* lookUp(0.9);
     cat.sit = 0;
   }
   function* wash() { cat.sit = 1; for (let s = 0; s < 1.7;) { const dt = yield; s += dt; cat.paw = 0.35 + Math.sin(s * 15) * 0.12; cat.head = -0.35 + Math.sin(s * 15) * 0.16; } cat.paw = 0; cat.head = 0; cat.sit = 0; }
   function* pounce(x, y) {
-    x = clamp(x, 40, W - 40); y = clamp(y, 60, H - 50); const a = Math.atan2(y - cat.y, x - cat.x); cat.sit = 0; cat.paw = 0; cat.look = 0; yield* face1(a);
+    x = clamp(x, 40, W - 40); y = clamp(y, 60, H - 50); const a = Math.atan2(y - cat.y, x - cat.x); cat.sit = 0; cat.paw = 0; cat.up = 0; yield* face1(a);
     for (let s = 0; s < 0.55;) { const dt = yield; s += dt; cat.a = a + Math.sin(s * 38) * 0.07; cat.tail = 12; } // the wiggle
     const fx = cat.x, fy = cat.y; noise.pounce(); for (let s = 0; s < 1;) { const dt = yield; s = Math.min(1, s + dt * 3.6); cat.leap = Math.sin(s * Math.PI); cat.x = lerp(fx, x - Math.cos(a) * 34, s); cat.y = lerp(fy, y - Math.sin(a) * 34, s); }
     cat.leap = 0; cat.tail = 2.2; for (let i = 0; i < 2; i++) { for (let s = 0; s < 0.2;) { const dt = yield; s += dt; cat.paw = Math.sin(clamp(s / 0.2) * Math.PI) * 0.6; } } cat.paw = 0;
@@ -186,17 +188,17 @@ export function blackCat({ calm = false, audio = null, drop = () => false, speed
     cat.go = 0; cat.curl = 1; mode = "asleep"; for (let s = 0; s < secs;) { const dt = yield; s += dt; if (R() < dt * 1.1) zs.push({ x: cat.x + 30, y: cat.y - 24, k: 0 }); }
     mode = ""; for (let s = 1; s > 0;) { const dt = yield; s -= dt * 2; cat.curl = Math.max(0, s); } cat.curl = 0;
   }
-  function* leave(v = WALK) { returning = 1; const right = cat.x > W / 2; yield* walk(right ? W + 110 : -110, cat.y + (R() - 0.5) * 60, v, 12); while (things.some((o) => o.gone)) yield; }
+  function* leave(v = WALK) { returning ||= 1; const right = cat.x > W / 2; yield* walk(right ? W + 110 : -110, cat.y + (R() - 0.5) * 60, v, 12); while (things.some((o) => o.gone)) yield; }
   function* day() {
     // The same cat walks past, twice, in exactly the same way
     const y = clamp(box.t + 40, 90, H - 90);
     for (let i = 0; i < 2; i++) { cat.x = -90; cat.y = y; cat.a = 0; cat.step = 0; let looked = false; while (cat.x < W + 100) { const dt = yield; cat.x += WALK * 1.9 * dt; cat.step += WALK * 1.9 * dt * 0.075; cat.go = 1; if (!looked && cat.x > W * 0.45) { looked = true; cat.go = 0; yield* lookUp(0.6); noise.mrrp(); } } yield* rest(0.35); if (!i && !calm) glitch = 0.22; }
     cat.x = W + 90; cat.y = mid.y; cat.a = Math.PI; yield* walk(W - 70, mid.y); cat.sit = 1; noise.meow(); cat.talk = 0.6; yield* lookUp(1.1); cat.sit = 0;
-    let n = 0; for (const o of things) { yield* knock(o); if (++n === 3 || (n > 3 && R() < 0.2)) yield* wash(); }
+    settled = true; let n = 0; for (const o of things) { yield* knock(o); if (++n === 3 || (n > 3 && R() < 0.2)) yield* wash(); }
     yield* sleep(6); yield* walk(cat.x + 20, cat.y, 60); noise.meow(); cat.talk = 0.6; yield* lookUp(1); yield* leave(); done ||= "over";
   }
-  function* nap() { speak("prrrr"); yield* sleep(9); noise.mrrp(); cat.shut = 1; yield* lookUp(1.4); cat.shut = 0; yield* leave(WALK * 0.9); done ||= "asleep"; }
-  function* bolt() { cat.curl = 0; cat.sit = 0; cat.puff = 1; cat.leap = 0; cat.paw = 0; noise.yowl(); returning = 2; yield* leave(620); done ||= "scared"; }
+  function* nap() { napping = true; speak("prrrr"); yield* sleep(9); noise.mrrp(); cat.shutTo = 1; yield* lookUp(1.4); cat.shutTo = 0; yield* leave(WALK * 0.9); done ||= "asleep"; }
+  function* bolt() { cat.curl = 0; cat.sit = 0; cat.puff = 1; cat.leap = 0; cat.paw = 0; cat.shutTo = 0; noise.yowl(); if (fed) { hearts.length = 0; returning = 0.5; cat.up = 1; cat.wideTo = 1; yield* rest(0.85); cat.wideTo = 0; } returning = 2; yield* leave(620); done ||= fed ? "petted" : "scared"; }
   let glitch = 0;
   const begin = (gen) => { plan = gen; plan.next(); };
   const day1 = day(); day1.next(); plan = day1; let paused = null;
@@ -204,10 +206,10 @@ export function blackCat({ calm = false, audio = null, drop = () => false, speed
   // ---- hands
   const spot = (x, y) => { const dx = x - cat.x, dy = y - cat.y; return { along: dx * Math.cos(cat.a) + dy * Math.sin(cat.a), far: Math.hypot(dx, dy) }; };
   let nope = 0;
-  hit.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); hit.setPointerCapture?.(e.pointerId); holding = true; lastPoint = [e.clientX, e.clientY]; if (mode === "asleep") { noise.mrrp(); speak("mrrp"); return; } if (!cat.curl && spot(e.clientX, e.clientY).along < -52) { nope = 0.9; speak("not the tail"); noise.yowl(); } else stroking = 0.5; });
+  hit.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); hit.setPointerCapture?.(e.pointerId); holding = true; lastPoint = [e.clientX, e.clientY]; if (mode === "asleep") { noise.mrrp(); speak("mrrp"); return; } if (!cat.curl && spot(e.clientX, e.clientY).along < -52) { nope = 0.9; speak("not the tail"); noise.yowl(); } else { stroking = 0.5; petted = 0; if (!returning) pets++; } });
   hit.addEventListener("pointermove", (e) => { if (!holding || !lastPoint) return; const d = Math.hypot(e.clientX - lastPoint[0], e.clientY - lastPoint[1]); if (d > 3) { stroking = 0.55; lastPoint = [e.clientX, e.clientY]; if (hearts.length < 12 && R() < 0.22) hearts.push({ x: e.clientX, y: e.clientY - 14, k: 0, s: 0.7 + R() * 0.7 }); } });
   for (const k of ["pointerup", "pointercancel", "lostpointercapture"]) hit.addEventListener(k, () => { holding = false; lastPoint = null; });
-  const elsewhere = (e) => { if (e.target === hit || !e.isTrusted && !e.catTest) return; if (e.target.closest?.("#map") && !call && !returning && !cat.curl && !stroking && cat.x > 0 && cat.x < W) { call = [e.clientX, e.clientY]; marks.push({ x: e.clientX, y: e.clientY, k: 0 }); } };
+  const elsewhere = (e) => { if (e.target === hit || !e.isTrusted && !e.catTest) return; if (e.target.closest?.("#map") && settled && !call && !returning && !cat.curl && !stroking && cat.x > 0 && cat.x < W) { call = [e.clientX, e.clientY]; marks.push({ x: e.clientX, y: e.clientY, k: 0 }); } };
   const fright = () => { if (!scared && !returning) scared = true; };
 
   function step(dt) {
@@ -215,19 +217,25 @@ export function blackCat({ calm = false, audio = null, drop = () => false, speed
     if (document.getElementById("scrim")?.classList.contains("on")) fright();
     if (scared && !returning) { begin(bolt()); paused = null; }
     const petting = stroking > 0 && !returning && !cat.leap && mode !== "asleep" && !cat.curl;
-    if (nope > 0) { cat.puff = 1; cat.look = 1; cat.wide = 1; }
+    if (nope > 0) { cat.puff = 1; cat.up = 1; cat.wideTo = 1; cat.shutTo = 0; }
     else if (petting) { // she stops whatever it was
-      petted += dt; purring = 1; cat.puff = 0; cat.wide = 0; cat.look = Math.min(1, cat.look + dt * 6); cat.shut = Math.min(1, cat.shut + dt * 3); cat.go = 0; cat.paw = 0; cat.head = 0; cat.tail = 1.3;
-      if (petted > PETS_TO_SLEEP) { cat.shut = 0; stroking = 0; paused = null; begin(nap()); }
+      petted += dt; purring = 1; cat.puff = 0; cat.wideTo = 0; cat.up = 1; cat.shutTo = 1; cat.go = 0; cat.paw = 0; cat.head = 0; cat.tail = 1.3;
+      if (pets >= PETS_TO_RUN && petted > 0.7) { fed = scared = true; stroking = 0; speak("that's enough", 1.6); } // one too many
+      else if (petted > PETS_TO_SLEEP && !napping) { cat.shutTo = 0; stroking = 0; petted = 0; paused = null; begin(nap()); }
     } else {
-      if (cat.shut && mode !== "asleep" && purring) { cat.shut = 0; cat.look = 0; cat.tail = 2.2; } if (!returning) { cat.puff = 0; cat.wide = nope ? 1 : cat.wide; } purring = 0;
+      if (cat.shutTo && mode !== "asleep" && purring) { cat.shutTo = 0; cat.up = 0; cat.tail = 2.2; } else if (cat.puff && !returning) { cat.up = 0; cat.wideTo = 0; } if (!returning) cat.puff = 0; purring = 0;
       if (call && !paused && plan === day1 && !cat.paw) { paused = plan; begin(pounce(...call)); }
       const r = plan.next(dt); if (r.done && paused) { plan = paused; paused = null; call = null; cat.sit = 0; }
     }
+    const ease1 = (k, to, v) => { cat[k] += clamp(to - cat[k], -v * dt, v * dt); }; ease1("look", cat.up, nope ? 7 : 2.9); ease1("shut", cat.shutTo, 4); ease1("wide", cat.wideTo, 6);
     noise.purr(petting ? 1 : mode === "asleep" ? 0.45 : 0);
     if (petting && navigator.vibrate && Math.floor(t * 8) !== Math.floor((t - dt) * 8)) { try { navigator.vibrate(14); } catch { /* not allowed */ } }
     for (const o of things) if (o.go) { const k = Math.min(1, dt * 16); o.dx += o.go[0] * k; o.dy += o.go[1] * k; o.turn += o.go[2] * k; o.go = o.go.map((v) => v * (1 - k)); if (Math.abs(o.go[0]) + Math.abs(o.go[1]) < 0.1) o.go = null; }
-    if (returning && (backAt -= dt) <= 0) { const o = things.filter((x) => x.gone && !x.home).pop(); if (o) { o.home = 0.001; noise.pop(things.indexOf(o)); } backAt = returning > 1 ? 0.05 : 0.2; }
+    for (const o of things) if (o.push && !o.home && o.fall < 1) {
+      const p = o.push; if (p.k < 1) { p.k = Math.min(1, p.k + dt * 3); const k = 1 - (1 - p.k) ** 2; o.dx += (p.v[0] * p.edge * k - o.dx) * 0.5; o.dy += (p.v[1] * p.edge * k - o.dy) * 0.5; o.turn += dt * 3; if (p.k === 1) { o.v = p.v; noise.fall(o.big); } }
+      else { o.fall = Math.min(1, o.fall + dt / (o.big ? 1.1 : 0.75)); if (o.fall === 1) { noise.crash(o.big); wonAt++; } }
+    }
+    if (returning >= 1 && (backAt -= dt) <= 0) { const o = things.filter((x) => x.gone && !x.home).pop(); if (o) { o.home = 0.001; noise.pop(things.indexOf(o)); } backAt = returning > 1 ? 0.05 : 0.2; }
     for (const o of things) if (o.home) { o.home += dt * 3.4; if (o.home >= 1) { o.gone = false; o.home = 0; } }
     for (const l of [hearts, zs, marks]) { for (const h of l) h.k += dt * (l === zs ? 0.5 : l === marks ? 2.4 : 0.9); while (l.length && l[0].k > 1) l.shift(); }
   }
@@ -246,7 +254,7 @@ export function blackCat({ calm = false, audio = null, drop = () => false, speed
     drawCat(g, cat, t);
     g.textAlign = "center"; for (const h of hearts) { g.save(); g.translate(h.x + Math.sin(h.k * 6) * 7, h.y - h.k * 52); g.scale(h.s, h.s); g.globalAlpha = 1 - h.k; g.fillStyle = "#ff7ac8"; g.beginPath(); g.moveTo(0, 6); g.bezierCurveTo(-13, -4, -6, -14, 0, -6); g.bezierCurveTo(6, -14, 13, -4, 0, 6); g.fill(); g.restore(); }
     g.fillStyle = "#cdb8ff"; for (const z of zs) { g.globalAlpha = 1 - z.k; g.font = `800 ${12 + z.k * 13}px ui-monospace, Consolas, monospace`; g.fillText("z", z.x + z.k * 26, z.y - z.k * 44); } g.globalAlpha = 1;
-    hit.style.transform = `translate(${cat.x}px, ${cat.y}px)`; const sw = say.offsetWidth || 60; say.style.transform = `translate(${clamp(cat.x - sw / 2, 6, W - sw - 6)}px, ${clamp(cat.y - 84, 8, H - 40)}px)`;
+    hit.style.transform = `translate(${cat.x}px, ${cat.y}px)`; const sw = say.offsetWidth || 60; say.style.transform = `translate(${clamp(cat.x - sw / 2, 6, W - sw - 6)}px, ${clamp(cat.y - 84 + Math.min(0, Math.sin(cat.a) * 40), 8, H - 40)}px)`;
   }
 
   return new Promise((over) => {
@@ -256,7 +264,7 @@ export function blackCat({ calm = false, audio = null, drop = () => false, speed
     const end = (how) => { if (dead) return; dead = true; cancelAnimationFrame(raf); clearInterval(iv); removeEventListener("scroll", fright, true); removeEventListener("resize", fright); document.removeEventListener("pointerdown", elsewhere, true); noise.stop(); layer.remove(); over(how); };
     const tick = () => {
       const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); if (dt < 0.004) return; last = now; if (drop()) return end("dropped");
-      try { let left = dt * speed({ cat, t, petted, mode, things, wonAt }); while (left > 0 && !done) { const d = Math.min(1 / 40, left); step(d); left -= d; } draw(); } catch (e) { console.error("black cat", e); return end("over"); }
+      try { let left = dt * speed({ cat, t, petted, pets, mode, things, wonAt }); while (left > 0 && !done) { const d = Math.min(1 / 40, left); step(d); left -= d; } draw(); } catch (e) { console.error("black cat", e); return end("over"); }
       if (done) end(done);
     };
     const frame = () => { tick(); if (!dead) raf = requestAnimationFrame(frame); };
