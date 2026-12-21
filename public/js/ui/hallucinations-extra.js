@@ -226,15 +226,22 @@ export { gameAd } from "./fakead.js";
 // ---------------------------------------------------------------- #74 "hello?" ---
 // Just a sound (Jason's own clips), through the Effects volume like every other sound.
 export const notificationPing = () => playClip("assets/hallucinations/notification-ping.m4a");
-export const helloVoice = () => playClip("assets/hallucinations/hello.m4a");
+export const helloVoice = (drop) => playClip("assets/hallucinations/hello.m4a", drop);
 const clips = {};
-async function playClip(url) {
+async function playClip(url, drop = () => false) {
   try {
     // iPhone: sound switches on only once a tap has finished, and resume() takes a moment, so wait for it
     await sound.resumeSoon?.(); // never waits for ever (a phone can hold resume() until the next tap)
     if (!sound.ready?.()) return false;
     clips[url] ??= await fetch(url).then((r) => r.arrayBuffer()).then((a) => sound.ctx.decodeAudioData(a));
-    sound.playBuffer(clips[url], sound.ctx.currentTime + 0.01, 1);
+    const src = sound.playBuffer(clips[url], sound.ctx.currentTime + 0.01, 1);
+    // Until it's over, or drop() says to stop it.
+    await new Promise((done) => {
+      const iv = setInterval(() => { if (drop()) { try { src.stop(); } catch { /* over already */ } end(); } }, 200);
+      const late = setTimeout(() => end(), clips[url].duration * 1000 + 500);
+      const end = () => { clearInterval(iv); clearTimeout(late); done(); };
+      src.onended = end;
+    });
     return true;
   } catch { return false; }
 }

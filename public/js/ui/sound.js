@@ -277,6 +277,7 @@ class SoundBoard {
     g.gain.value = gain;
     src.connect(g).connect(this.master);
     src.start(when);
+    return src; // so a long one can be stopped
   }
 
   // Whoosh: filtered noise sweeping up then down, with a rising square chirp.

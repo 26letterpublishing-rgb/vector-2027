@@ -8,7 +8,8 @@
 // Instant death): the character dies (DECEASED), and Game Over plays on that player's screen only.
 // The clock keeps running after a side wins, so the party can still rush to heal them.
 //
-// On the character: c.deathSaves (how many death saves they've ever rolled).
+// On the character: c.deathSaves (how many death saves they've ever rolled); c.deathSaveHarder (the wheel of
+// misfortune's skull, 2026-12-21: added to every difficulty, for good).
 // In a fight: combat.state.deathChoices (unit ids the GM still has to decide), unit.deathSave = { at, wait, due }.
 
 // First Aid (Jason, 2026-12-12): an ally on their hex rolls INT (best two) + Medical against that death save's
@@ -32,7 +33,7 @@ const rolled = (c) => Math.max(0, Math.floor(c?.deathSaves || 0));
 // 10, 11, 13, 16, 20, 25...; Stubborn Pulse takes 5 off.
 export function deathSaveDifficulty(c) {
   const n = rolled(c);
-  return DEATH_SAVE.difficulty + (n * (n + 1)) / 2 - (ownsAbility(c, "stubborn-pulse") ? DEATH_SAVE.pulse : 0);
+  return DEATH_SAVE.difficulty + (n * (n + 1)) / 2 + (Number(c?.deathSaveHarder) || 0) - (ownsAbility(c, "stubborn-pulse") ? DEATH_SAVE.pulse : 0);
 }
 // 20 s (Long Fade: 60 s), −1 s per death save already rolled, never below 1 s.
 export function deathSaveWait(c) {

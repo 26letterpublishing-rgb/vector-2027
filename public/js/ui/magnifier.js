@@ -139,7 +139,7 @@ const mid = (t) => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t
 const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
 let quietUntil = 0;
 document.addEventListener("touchstart", (e) => {
-  if (e.touches.length < 2 || e.target.closest?.(".jelly-layer")) return; // (the jelly screen takes every finger)
+  if (e.touches.length < 2 || e.target.closest?.(".jelly-layer, .misfortune-layer")) return; // (the jelly screen and the wheel take every finger)
   if (e.cancelable) e.preventDefault(); // no zoom, no tap from these fingers
   quietUntil = Infinity;
   // The first finger may already have started a drag on the map: call it off.

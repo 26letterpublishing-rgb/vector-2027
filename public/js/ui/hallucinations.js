@@ -33,6 +33,8 @@ import { videoApp } from "./videoapp.js";
 import { bloodFlow } from "./bloodflow.js";
 import { acidTrip } from "./acidtrip.js";
 import { jellyScreen, canJelly, jellyShowing } from "./jelly.js";
+import { questionMark, misfortune } from "./misfortune.js";
+import { applyWheelPrize } from "../engine/misfortune.js";
 import { crawlCentipede } from "./centipede.js";
 import { buzzAround } from "./housefly.js";
 import { hideSpiderHead, forgetSpiderHead } from "./spiderhead.js";
@@ -239,6 +241,17 @@ function armJelly() {
   if (!armed.jelly || inFight() || jellyShowing()) return;
   armed.jelly = false;
   jellyScreen({ drop: inFight }).then((how) => { if (how === "untouched") armed.jelly = true; });
+}
+// #75: the question mark, then the show. Dropped by a fight before the wheel stopped: the question mark again after it.
+let wheelUp = false;
+async function offerWheel() {
+  wheelUp = true;
+  while (await questionMark({ hide: () => inFight() || hallucinationOnScreen() })) {
+    const out = bus();
+    const prize = await misfortune({ audio: out ? { ctx: sound.ctx, out } : null, calm: noFlashOn(), drop: inFight, onPrize: (p) => { if (ROOM) lobbyClient.wheelPrize(p); else applyWheelPrize(me(), p); app.sig = ""; } });
+    if (prize) break;
+  }
+  wheelUp = false;
 }
 function bsod() {
   let taps = 0;
@@ -686,8 +699,13 @@ const H = [
   { n: 62, name: "\"Vector would like to access your credit card number.\"", fight: "out", run() { return cardPermission(); } },
   // #63: Jason's notification sound clip, once; it waits until the game's sound is on
   { n: 63, name: "A notification sound", fight: "any", ok: () => Boolean(sound.ready?.()), run() { notificationPing(); } },
-  // #74 (Jason, 2026-12-21): their own voice saying "hello?", once, at any time out of a fight; nothing to see
-  { n: 74, name: "A voice says \"hello?\"", fight: "out", ok: () => Boolean(sound.ready?.()), run() { helloVoice(); } },
+  // #74 (Jason, 2026-12-21): their own voice saying "hello?", once, at any time out of a fight; nothing to see.
+  // The whole recording plays (11.5 s; the word comes 5.5 s in); a fight that starts cuts it off*.
+  { n: 74, name: "A voice says \"hello?\"", fight: "out", ok: () => Boolean(sound.ready?.()), run() { return helloVoice(inFight); } },
+  // #75 (Jason, 2026-12-21; approved on misfortune-preview.html): a small question mark for 5 minutes; tapped, the game
+  // show and its wheel. Never tapped: skipped. The prizes are real (engine/misfortune.js). *Out of fights: it covers the
+  // screen. *While a fight runs the question mark hides and its time stands still.
+  { n: 75, name: "A question mark that opens the wheel of misfortune (its prizes are real)", fight: "out", ok: () => Boolean(me()) && !wheelUp, run() { offerWheel().catch((e) => { wheelUp = false; console.warn("hallucination 75", e); }); } },
   // #64 (Jason, 2026-12-16; approved on the broken jingle preview): 30 s after the Network tab is opened, the title
   // screen's broken jingle plays 4 times, a glitch glyph flashing for every note
   { n: 64, name: "The title screen's broken jingle, 4 times", fight: "any", ok: () => Boolean(sound.ready?.()), run() { armBrokenJingle(); } },
@@ -849,7 +867,7 @@ const IDS = {
   38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
-  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"],
+  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"],
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]

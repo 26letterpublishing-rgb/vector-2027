@@ -361,7 +361,7 @@ function setUpGmMenu() {
       const c = combat.unit(unitId)?.character;
       const rc = roster[playerId];
       if (!c || !rc) continue;
-      for (const key of ["xp", "reverence", "reverenceUnlocked", "abilities", "pendingMilestones"]) if (rc[key] !== undefined) c[key] = JSON.parse(JSON.stringify(rc[key]));
+      for (const key of ["xp", "reverence", "reverenceUnlocked", "abilities", "pendingMilestones", "deathSaveHarder"]) if (rc[key] !== undefined) c[key] = JSON.parse(JSON.stringify(rc[key]));
       syncRevGlitch(c, rc); // #68 armed in the room reaches the fighter (once)
       mirrorShop(playerId, rc);
     }

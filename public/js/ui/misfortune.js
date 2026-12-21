@@ -16,30 +16,37 @@ const back = (k) => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
 const mixN = (a, b, k) => a + (b - a) * k;
 
 // ------------------------------------------------------------ the question mark ---
-// Resolves true when it's tapped, false when it was ignored and faded away.
-export function questionMark({ ms = MARK_MS, fade = 4000 } = {}) {
+// Resolves true when it's tapped, false when nobody did and it faded away. While hide() is true (a fight) it's gone and
+// its time stands still, as it does while the page isn't showing.
+export function questionMark({ ms = MARK_MS, fade = 4000, hide = () => false } = {}) {
   return new Promise((resolve) => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "ds-own"; b.textContent = "?"; b.setAttribute("aria-label", "Question mark");
     b.style.cssText = `position:fixed;right:calc(4px + env(safe-area-inset-right));bottom:calc(4px + env(safe-area-inset-bottom));width:46px;height:46px;z-index:1900;padding:0;background:none;border:0;box-shadow:none;color:#e9d9ff;font:700 24px Georgia,serif;text-shadow:0 0 8px #b58cff,0 1px 2px #000;opacity:0;transition:opacity ${fade}ms ease;cursor:pointer`;
     document.body.append(b);
     requestAnimationFrame(() => requestAnimationFrame(() => { b.style.opacity = "0.75"; }));
-    const end = (hit) => { clearTimeout(gone); clearTimeout(off); b.remove(); resolve(hit); };
-    const gone = setTimeout(() => { b.style.opacity = "0"; }, Math.max(0, ms - fade));
-    const off = setTimeout(() => end(false), ms);
+    let left = ms, last = Date.now();
+    const end = (hit) => { clearInterval(iv); b.remove(); resolve(hit); };
+    const iv = setInterval(() => {
+      const dt = Math.min(1500, Date.now() - last); last = Date.now();
+      const away = hide(); b.style.display = away ? "none" : "";
+      if (away || document.hidden) return;
+      left -= dt;
+      if (left <= fade) b.style.opacity = "0";
+      if (left <= 0) end(false);
+    }, 250);
     b.addEventListener("click", () => end(true));
   });
 }
 
 const WEDGE = { goblet: ["#d79a1c", "#6d4306"], heart: ["#d43a8c", "#5c0c3b"], skull: ["#5d7a80", "#1c2b30"], dagger: ["#7a45c4", "#28104d"] };
 const SAY = { goblet: "A drink, on the house.", heart: "How generous of us.", skull: "Oh, dear. Oh, dear, dear.", dagger: "My favorite." };
-const WIN = { goblet: ["+50 KARMA", "#ffd95a"], heart: ["+3 REVERENCE", "#ff8cc8"], skull: ["DEATH SAVE DIFFICULTY +1", "#d5e6dd"], dagger: ["", "#d9b8ff"] };
-// The popup that explains it (Jason, 2026-12-21): [heading, what happens]
+const WIN = { goblet: ["+50 KARMA", "#ffd95a"], heart: ["+3 REVERENCE", "#ff8cc8"], skull: ["DEATH SAVE DIFFICULTY +1", "#d5e6dd"] };
+// The popup that explains it (Jason, 2026-12-21): [heading, what happens]. The dagger has none: it just comes
 const TELL = {
   goblet: ["THE GOLD GOBLET", "You gain 50 Karma."],
   heart: ["THE HEART", "You gain 3 Reverence. You can hold up to 10."],
   skull: ["THE SKULL", "Every Death Save you roll is now 1 harder. This is permanent."],
-  dagger: ["THE DAGGER", "The dagger flies off the wheel and hits you. You die."],
 };
 const TELL_MS = 45000; // *it closes by itself after this long, so nobody is ever stuck
 const FONT = "Rockwell, 'Rockwell Nova', 'Roboto Slab', Georgia, serif";
@@ -58,15 +65,16 @@ const T_LETTERS = 0.9, T_SCRAWL = 4.6, T_SHRINK = 9.3, T_READY = 12.3;
 
 // ------------------------------------------------------------ the show ---
 // audio: { ctx, out }. land: a prize to land on (otherwise all four are equally likely). calm: no flashing.
-// onPrize(id) fires when the wheel stops. Resolves with the prize once the show is over and gone.
-export function misfortune({ audio = null, land = null, calm = false, onPrize = () => {}, hostSpinsMs = 60000 } = {}) {
-  const cv = document.createElement("canvas"); cv.className = "ds-own";
+// onPrize(id) fires when the wheel stops. drop(): the show leaves at once when this says so (a fight started).
+// Resolves once it's over and gone: the prize, or null if it was dropped before the wheel stopped.
+export function misfortune({ audio = null, land = null, calm = false, onPrize = () => {}, drop = () => false, hostSpinsMs = 60000 } = {}) {
+  const cv = document.createElement("canvas"); cv.className = "misfortune-layer ds-own";
   cv.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:9850;touch-action:none;cursor:pointer";
   document.body.append(cv);
   const g = cv.getContext("2d"), snd = sounds(audio?.ctx, audio?.out);
   let W, H, D, u, cx, wy, R, wheel = null, logoY;
   let now = performance.now(), t0 = now, last = now, mode = "intro", m0 = 0, angle = 0.3, flap = 0, lastPeg = 0, prize = null, spin = null;
-  let sparks = [], coins = [], snap = null, crackLines = null, bands = [], bandsAt = 0, done = false, raf = 0, held = 0, button = null, loose = false, shards = null, resolveShow;
+  let sparks = [], coins = [], snap = null, crackLines = null, bands = [], bandsAt = 0, done = false, raf = 0, held = 0, button = null, landed = false, loose = false, shards = null, resolveShow;
   const cues = new Set(), cue = (id, when, fn) => { if (when && !cues.has(id)) { cues.add(id); fn(); } };
   const go = (m) => { mode = m; m0 = now; };
   const over = new Promise((r) => { resolveShow = r; });
@@ -288,10 +296,10 @@ export function misfortune({ audio = null, land = null, calm = false, onPrize = 
         lastPeg = peg;
       } else flap *= 0.86;
       if (m >= stop) { const q = m - stop; angle = spin.to; flap = 0.35 * Math.exp(-q * 5) * Math.cos(q * 24); }
-      if (m > stop + 0.85) { snd.drone(false); go(prize === "dagger" ? "told" : "won"); m = 0; onPrize(prize); }
+      if (m > stop + 0.85) { snd.drone(false); go(prize === "dagger" ? "lift" : "won"); m = 0; landed = true; onPrize(prize); }
     }
     if (mode !== "ready" && mode !== "spin") { lift = 1; grin = 1; look = [0, 0]; }
-    const zoom = mode === "spin" ? 1 + 0.1 * lean : mode === "won" || mode === "told" ? 1.1 - 0.1 * smooth(span(m, 0, 0.8)) : 1, zy = wy - R * 0.4;
+    const zoom = mode === "spin" ? 1 + 0.1 * lean : mode === "won" || mode === "lift" ? 1.1 - 0.1 * smooth(span(m, 0, 0.8)) : 1, zy = wy - R * 0.4;
     cover("#07030d", 1);
     g.save(); g.translate(cx + (Math.random() - 0.5) * shake, zy + (Math.random() - 0.5) * shake); g.scale(zoom, zoom); g.translate(-cx, -zy);
     stage(1); host(1, look, grin, lean); drawWheel(wy, blur); hands(1, lift); curtains(1);
@@ -300,7 +308,6 @@ export function misfortune({ audio = null, land = null, calm = false, onPrize = 
     logo(99, logoY, 0.5, 0.9);
     const line = mode === "ready" ? "Spin the wheel." : mode === "spin" ? "" : SAY[prize];
     if (mode === "won") { won(m); if (mode !== "won") return; }
-    if (mode === "told") { cover("#05010a", 0.55 * span(m, 0.5, 1)); popup(m - 0.9, H * 0.5); if (m * 1000 > TELL_MS) { go("lift"); return; } }
     if (mode === "lift") stabbing(m);
     if (line && mode !== "close" && !(mode === "lift" && m > 0.9)) text(line.slice(0, Math.floor(m * 22)), cx, H - Math.max(18, H * 0.032), 17 * u, "#e6dcf7", { weight: 400, font: "Georgia, serif", stroke: "#07030d", lw: 5 });
     if (mode === "close") { cue("cl", true, snd.curtain); curtains(1 - span(m, 0, 0.9)); cover("#000", span(m, 1, 1.5)); cv.style.opacity = String(1 - span(m, 1.6, 2.3)); if (m > 2.3) finish(); }
@@ -421,10 +428,11 @@ export function misfortune({ audio = null, land = null, calm = false, onPrize = 
       if (r > 0.7) { g.fillStyle = r > 0.85 ? "rgba(54,255,251,.25)" : "rgba(214,0,166,.25)"; g.fillRect(0, y, W, h); }
     }
   }
-  function finish() { if (done) return; done = true; cancelAnimationFrame(raf); removeEventListener("resize", size); snd.stop(); cv.remove(); resolveShow(prize); }
+  function finish() { if (done) return; done = true; cancelAnimationFrame(raf); removeEventListener("resize", size); snd.stop(); cv.remove(); resolveShow(landed ? prize : null); }
 
   function frame(time) {
     if (done) return;
+    if (drop()) { finish(); return; }
     now = time; if (held) m0 = now - held * 1000; const m = (now - m0) / 1000;
     g.setTransform(D, 0, 0, D, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, W, H);
     if (mode === "intro") intro((now - t0) / 1000); else if (mode === "over") gameOver(m); else if (mode === "glitch") glitching(m); else show(m);
@@ -433,7 +441,7 @@ export function misfortune({ audio = null, land = null, calm = false, onPrize = 
   cv.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     if (mode === "ready" && Math.hypot(e.clientX - cx, e.clientY - wy) < R * 1.12) startSpin();
-    else if (button && (mode === "won" || mode === "told") && e.clientX > button[0] && e.clientX < button[0] + button[2] && e.clientY > button[1] && e.clientY < button[1] + button[3]) { button = null; go(mode === "won" ? "close" : "lift"); }
+    else if (button && mode === "won" && e.clientX > button[0] && e.clientX < button[0] + button[2] && e.clientY > button[1] && e.clientY < button[1] + button[3]) { button = null; go("close"); }
   });
   cv.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
   addEventListener("resize", size); size();

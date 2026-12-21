@@ -49,6 +49,7 @@ import { ghostIntel, hasGhostEyes } from "../engine/hallucinations.js"; // Ghost
 import { READ_RECEIPTS, LEAKED_SCRIPT, shUses, startReadReceipts, readReceiptsActive, hackedThreads, canLeakScript, useLeakScript, scriptPatch, leakReadable } from "../engine/signalhunter.js"; // Signal Hunter hacks (2026-12-07)
 import { hostCheckTricks, offerInverts, invertCheck } from "../engine/dicetricks.js"; // Dice tricks (2026-12-07)
 import { spendReverence as spendRev, armRevGlitch } from "../engine/revglitch.js"; // #68 the Reverence glitch (2026-12-16)
+import { applyWheelPrize } from "../engine/misfortune.js"; // #75 the wheel of misfortune (2026-12-21)
 const SKULL_BITE = "The flaming skull bites you"; // the start of #47's GM Inbox line (ui/hallucinations.js)
 import { awardDrone, repairDrones } from "../engine/drones.js"; // Drone Shepherd
 import { teachAtMilestone } from "../engine/teaching.js"; // Mentor (Teaching)
@@ -1304,6 +1305,16 @@ export class LobbyHost {
       this.save(); this.broadcast(); this.onChange();
       return;
     }
+    // #75 (2026-12-21): the wheel of misfortune stopped; its prize is real.
+    if (message.type === "wheel-prize") {
+      const c = this.characters[playerId];
+      if (!c || !hasGhostEyes(c)) return;
+      const what = applyWheelPrize(c, message.prize);
+      if (!what) return;
+      this.toInbox({ kind: "hallucination", from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `${c.name}'s wheel landed on ${what}.`, unread: false });
+      this.save(); this.broadcast(); this.onChange();
+      return;
+    }
     // #69 (2026-12-16): the skull flew past this Ghostwalker; it flies past every other active PC in turn.
     if (message.type === "skull-flyby") {
       const c = this.characters[playerId];
@@ -2151,6 +2162,8 @@ export class LobbyGuest {
   }
   // #68 / #69 (2026-12-16): arm the Reverence glitch; the skull flew past me (the other PCs next).
   armRevGlitch() { return this.sendLater({ type: "rev-glitch-arm" }, { fail: () => {} }); }
+  // #75: the wheel stopped here. With the GM away it shows on this phone now and counts once they're back.
+  wheelPrize(prize) { return this.sendLater({ type: "wheel-prize", prize }, { apply: (c) => { applyWheelPrize(c, prize); return { ok: true }; }, fail: () => {} }); }
   skullFlyBy() { return this.sendLater({ type: "skull-flyby" }, { fail: () => {} }); }
 
   // Signal Hunter (2026-12-07): Read Receipts / Leaked Script; the GM's computer checks the session's use.

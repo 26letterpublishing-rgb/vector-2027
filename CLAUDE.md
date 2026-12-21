@@ -54,6 +54,7 @@ the working build; `../Vector 2027/` is Codex's old build.
   cards as `stream-event` messages `to: "watch"` (overlays only, never players; nothing private in them). `secretDc` = the Secret Difficulty switch.
   The overlay draws the rest itself (HP, Attributes, glow, hits, death saves, the party between fights); `overlayDemo` in the console plays each.
 - Jelly screen (2026-12-21): `ui/jelly.js` (hallucination #73; uses `ui/screenpicture.js`).
+- Wheel of misfortune (2026-12-21): hallucination #75, `ui/misfortune.js` + `ui/misfortune-parts.js` (question mark, game show), `engine/misfortune.js` (real prizes, given by the GM's computer).
 - Death saves: `engine/deathsave.js` (rules), `fight/deathsave.js` (`playScene`/`syncScene` run the scene on the dying player's screen), `ui/deathscene.js` (glitch, melt, slow grey dice, tone, heartbeat), `ui/screenpicture.js` (the melt's one canvas picture; page copies crashed iPhones), `ui/dicerun.js` (Die Fusion / Dice Explosions! for these rolls).
 - `public/js/ui/sheetview.js`: read-only sheet used by the menu. `ui/sprites.js`: icon list (`spriteLabel` = shown names). `ui/iconstrip.js`: the creation icon strip (preview `icon-carousel-preview.html`).
 - Edit files with the Edit tool or Node, not PowerShell `Get-Content`/`Set-Content`

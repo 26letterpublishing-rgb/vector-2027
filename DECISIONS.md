@@ -7591,6 +7591,13 @@ Jason: "The app takes a screenshot of its current state. The next time the playe
 There are 71 hallucinations now.
 
 ## Hallucination #74: "hello?" (2026-12-21)
-Jason sent a recording: "Its just an audio of me saying "hello?" It would play at any time out of combat. no visuals". The clip is `public/assets/hallucinations/hello.m4a` (trimmed to the word, 0.8 s, a little louder); `helloVoice()` in `ui/hallucinations-extra.js`.
-- It plays once, through the Effects volume, only outside fights; it waits until the game's sound is on (like #63).
-There are 72 hallucinations now.
+Jason sent a recording: "Its just an audio of me saying "hello?" It would play at any time out of combat. no visuals". The clip is `public/assets/hallucinations/hello.m4a`: the whole 11.5 s recording (Jason, same day: "For the "hello" clip, play the full audio"), a little louder; `helloVoice()` in `ui/hallucinations-extra.js`.
+- It plays once, through the Effects volume, only outside fights (*a fight that starts cuts it off); it waits until the game's sound is on (like #63).
+
+## Hallucination #75: the wheel of misfortune (2026-12-21)
+Jason: a small question mark fades in at the bottom right for 5 minutes; tapped, "an elaborate gameshow appears called Wheel of Fortune", with "mis" written in above a "v". A creepy cloaked host, a wheel with four icons, tapped to spin. "Whatever the wheel lands on is a real consequence. Gold Gobblet = + 50 Karma / Heart = +3 Reverence / Skull = +1 Death Save difficulty (perminant) / Dagger" (not real). Approved on `misfortune-preview.html` with changes: a clearer "m"; a popup explaining the result, but none for the dagger; the host says "Spin the wheel."; the dagger flies off the wheel and crashes into the phone's glass, then Game Over, a glitch, back to normal.
+- "if 5 minutes pass and the wheel question mark isn't pressed, the hallucination is skipped."
+- Code: `ui/misfortune.js` (the show), `ui/misfortune-parts.js` (icons, sounds), `engine/misfortune.js` (the prizes; the GM's computer gives them, message `wheel-prize`; a line in the GM's Inbox). The skull is `c.deathSaveHarder`, added to every death save's difficulty.
+- *All four are equally likely. *Reverence still stops at 10. *After 60 s untouched the host spins the wheel. *Popups close by themselves after 45 s. *With No flashing on: no strobing, a softer red.
+- *Outside fights only. A fight hides the question mark and stops its 5 minutes; a fight that starts during the show ends it: if the wheel hadn't stopped, the question mark is there again after the fight.
+There are 73 hallucinations now.

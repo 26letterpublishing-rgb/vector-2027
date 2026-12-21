@@ -136,6 +136,7 @@ export function cleanCharacter(raw) {
   if (raw.revGlitch) c.revGlitch = int(raw.revGlitch, 1, 1e15, 1);
   if (raw.revGlitchDone) c.revGlitchDone = int(raw.revGlitchDone, 1, 1e15, 1);
   if (raw.skullBitten) c.skullBitten = true;
+  if (raw.deathSaveHarder) c.deathSaveHarder = int(raw.deathSaveHarder, 1, 99, 1); // the wheel of misfortune's skull (#75)
   const items = (Array.isArray(raw.items) ? raw.items : []).slice(0, 100)
     .map((i) => {
       const item = { kind: text(i?.kind, 20) || "Item", name: text(i?.name, 80) || "Item", amount: int(i?.amount, 1, 999999, 1) };
