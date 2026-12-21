@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hallucination preview: the wheel</title>
+<style>
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%;background:#050a07;color:#dcebe2;font:15px/1.45 Consolas,ui-monospace,Menlo,monospace;-webkit-tap-highlight-color:transparent}
+  .app{max-width:430px;min-height:100%;margin:0 auto;padding:14px 16px 60px;display:flex;flex-direction:column;gap:12px}
+  .logo{text-align:center;letter-spacing:10px;font-size:26px;color:#8ef0b4;padding-left:10px}
+  .card{border:1px solid #24523a;border-radius:14px;background:#0a1711;padding:12px 14px}
+  .card h2{font-size:14px;letter-spacing:2px;color:#e6cf62;margin-bottom:6px}
+  .row{display:flex;justify-content:space-between;gap:10px;padding:5px 0}
+  .row b{color:#fff}.row b.up{color:#ffd95a}
+  .pv{border-color:#5a3f8a;background:#120b1e}.pv h2{color:#c9a8ff}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .btns button{font:inherit;color:#e9dcff;background:#24163f;border:1px solid #7d5cc0;border-radius:10px;padding:10px 12px}
+  .btns button[aria-pressed=true]{background:#7d5cc0;color:#fff}
+  #said{min-height:1.5em;color:#c9a8ff;margin-top:6px}
+</style>
+</head>
+<body>
+<main class="app">
+  <div class="logo">VECTOR</div>
+  <section class="card"><h2>MARA QUILL</h2>
+    <div class="row"><span>Karma</span><b id="karma">120</b></div>
+    <div class="row"><span>Reverence</span><b id="reverence">4</b></div>
+    <div class="row"><span>Death Save difficulty</span><b id="save">10</b></div>
+  </section>
+  <section class="card pv"><h2>PREVIEW CONTROLS</h2>
+    <p>Watch the bottom right corner, then tap what appears. These pick where the wheel lands:</p>
+    <div class="btns" id="pick"></div>
+    <div class="btns"><button type="button" id="fast">Show it being ignored (10 seconds)</button></div>
+    <p id="said" role="status"></p>
+  </section>
+</main>
+<script type="module">
+import { questionMark, misfortune } from "./js/ui/misfortune.js";
+const $ = (id) => document.getElementById(id);
+let ac, land = null, playing = false;
+const v = { karma: 120, reverence: 4, save: 10 };
+const set = (k, n) => { v[k] = n; $(k).textContent = n; $(k).className = "up"; };
+for (const [id, name] of [[null, "Random"], ["goblet", "Goblet"], ["heart", "Heart"], ["skull", "Skull"], ["dagger", "Dagger"]]) {
+  const b = document.createElement("button"); b.type = "button"; b.textContent = name; b.setAttribute("aria-pressed", String(id === null));
+  b.onclick = () => { land = id; for (const x of $("pick").children) x.setAttribute("aria-pressed", String(x === b)); };
+  $("pick").append(b);
+}
+async function mark(ms) {
+  document.querySelector("body > button")?.remove();
+  const hit = await questionMark(ms ? { ms } : {});
+  if (!hit) { $("said").textContent = "Ignored, so it faded away. It comes back in a moment."; setTimeout(() => { if (!playing) mark(); }, 3000); return; }
+  playing = true; $("said").textContent = "";
+  ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
+  const show = misfortune({ audio: { ctx: ac, out: ac.destination }, land }); window.show = show;
+  const prize = await show; playing = false; window.lastRoll = prize;
+  if (prize === "goblet") set("karma", v.karma + 50);
+  if (prize === "heart") set("reverence", Math.min(10, v.reverence + 3));
+  if (prize === "skull") set("save", v.save + 1);
+  setTimeout(() => mark(), 2500);
+}
+$("fast").onclick = () => mark(10000);
+setTimeout(() => mark(), 1200);
+</script>
+</body>
+</html>
