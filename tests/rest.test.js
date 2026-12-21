@@ -11,7 +11,7 @@ const realInterval = globalThis.setInterval;
 globalThis.setInterval = (fn, ms) => { const t = realInterval(fn, ms); t.unref?.(); return t; };
 const { LobbyHost } = await import("../public/js/net/lobby.js");
 const { createCharacter, RACES, CLASSES } = await import("../public/js/engine/creation.js");
-const { applyRest, canRest, restHeal } = await import("../public/js/engine/rest.js");
+const { applyRest, canRest, restHeal, restText } = await import("../public/js/engine/rest.js");
 const { attributeRating, exertionMax } = await import("../public/js/engine/rules.js");
 const { clockMs } = await import("../public/js/engine/playclock.js");
 
@@ -37,8 +37,12 @@ test("what each rest heals: Core first, then Stability; Exertion always full", (
   assert.equal(c.exertion.current, c.exertion.max);
   assert.equal(got.exertion, c.exertion.max);
   got = applyRest(c, 4);
-  assert.deepEqual(c.hp, { stability: 8, core: 10 }, "4 hours: 5 HP, 3 to Core then 2 to Stability");
-  assert.deepEqual([got.core, got.stability], [3, 2]);
+  assert.deepEqual(c.hp, { stability: 6, core: 10 }, "4 hours: up to 5 Core, never Stability");
+  assert.deepEqual([got.core, got.stability], [3, 0]);
+  hurt(c, 2, 1);
+  applyRest(c, 4);
+  assert.deepEqual(c.hp, { stability: 2, core: 6 }, "4 hours: 5 Core at most");
+  assert.match(restText(4), /5 Core marks/);
   hurt(c, 2, 5);
   applyRest(c, 6);
   assert.equal(restHeal(c, 6), attributeRating(c, "HTH"));

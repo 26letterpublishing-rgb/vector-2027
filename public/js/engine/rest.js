@@ -2,11 +2,11 @@
 // Vitals tab; when the GM approves, the time passes and EVERY player
 // character rests:
 //   1 hour  - Exertion restored
-//   4 hours - Exertion restored, +5 HP
+//   4 hours - Exertion restored, +5 Core ✕, no Stability (Jason, 2026-12-20; was 5 HP, Core first)
 //   6 hours - Exertion restored, + HP equal to their HTH Rating
 //   8 hours - Exertion restored, HP full
 // HP here means Stability ○ and Core ✕ marks (never armor): Core heals
-// first, then Stability. Lost marks never heal on their own after a fight.
+// first, then Stability (6 and 8 hours). Lost marks never heal on their own after a fight.
 import { CONFIG } from "./config.js";
 import { attributeRating, exertionMax } from "./rules.js";
 
@@ -27,12 +27,14 @@ export function restHeal(c, hours) {
   if (hours >= 4) return 5;
   return 0;
 }
+// The 4-hour rest heals Core only: what is left over never goes to Stability.
+export const restCoreOnly = (hours) => hours >= 4 && hours < 6;
 
 // What a rest does, in words (for the request and the GM's inbox).
 export function restText(hours) {
   if (hours >= 8) return "Exertion restored, HP full";
   if (hours >= 6) return "Exertion restored, heal HP equal to HTH";
-  if (hours >= 4) return "Exertion restored, heal 5 HP";
+  if (hours >= 4) return "Exertion restored, heal up to 5 Core marks";
   return "Exertion restored";
 }
 
@@ -46,7 +48,7 @@ export function applyRest(c, hours) {
   const core = Math.min(heal, CONFIG.coreMarks - c.hp.core);
   c.hp.core += core;
   heal -= core;
-  const stability = Math.min(heal, CONFIG.stabilityMarks - c.hp.stability);
+  const stability = restCoreOnly(hours) ? 0 : Math.min(heal, CONFIG.stabilityMarks - c.hp.stability);
   c.hp.stability += stability;
   return { exertion, core, stability };
 }

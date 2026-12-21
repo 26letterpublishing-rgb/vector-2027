@@ -7550,3 +7550,6 @@ Code, typed on a keyboard. Do not mention this one. The second is by tapping on 
 
 ## Turn Puck (2026-12-20)
 Jason: the round display at the top of the fight screen is officially the "Turn Puck". Don't call it the Decision ring, turn ring, tactical ring or decision puck in anything players or GMs read. The "Decision meter" (a fighter's slice filling) and the colored ring around a token on the map keep their names.
+
+## 4-hour rest: 5 Core marks (2026-12-20)
+Jason: "Let's update the 4 hour rest restore to '5 Core marks' instead of how it works currently." A 4-hour rest restores all Exertion and up to 5 Core marks. It no longer heals Stability, even when fewer than 5 Core are missing. The 1, 6 and 8 hour rests are unchanged (engine/rest.js).
