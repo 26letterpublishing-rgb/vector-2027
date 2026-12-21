@@ -3,7 +3,9 @@
 // gremlin's laugh, and everything is as it was.
 //   COSMOS_CARD                      what the fake card says (showInsightCard's level)
 //   cosmos({ who, calm, seconds, audio, laugh, drop, peek })  resolves "over" or "dropped"; peek(clock): previews may skip ahead
-// It never touches the page's own elements beyond an attribute (data-cz, drawn by ::after), and never catches a tap.
+// On the page's own elements it sets only an attribute (data-cz, drawn by ::after); inside the sheet it adds pieces of its
+// own (.cz-sec, ui/cosmos-tabs.js) and takes them out again. The rest never catches a tap.
+import { tabPieces, extraPiece, wireDigs, TAB_CSS, COLORS, esc, num, live } from "./cosmos-tabs.js";
 export const COSMOS_CARD = { tier: 0, int: "∞", name: "You feel the cosmos!", text: "You can now see everything." };
 export const COSMOS_SECONDS = 180;
 // How many popups are open, second by second (Jason, 2026-12-21: "The first 10 seconds should be none. Then 3 by the end of
@@ -14,12 +16,18 @@ export function popupsAt(t, full) {
   for (let i = 1; i < at.length; i++) if (t < at[i][0]) { const [t0, n0] = at[i - 1], [t1, n1] = at[i]; return Math.floor(n0 + (n1 - n0) * (t - t0) / (t1 - t0)); }
   return full;
 }
+// How many of a tab's n new pieces are in it: a few early, all of them by 2:30. From then on the tab never ends.
+const ENDLESS_AT = 150;
+export function piecesAt(t, n) {
+  const at = [[10, 0], [15, 1], [60, Math.min(n, 5)], [120, Math.min(n, 10)], [ENDLESS_AT, n]];
+  if (t < 10) return 0;
+  for (let i = 1; i < at.length; i++) if (t < at[i][0]) return Math.floor(at[i - 1][1] + (at[i][1] - at[i - 1][1]) * (t - at[i - 1][0]) / (at[i][0] - at[i - 1][0]));
+  return n;
+}
 const RUSH_AT = 120;    // the labels, crawling lines and INSIGHT UNLOCKED chips wait for the last minute
 const GLITCH_MS = 2600; // the ending
 
 const R = Math.random, pick = (a) => a[Math.floor(R() * a.length)], int = (a, b) => a + Math.floor(R() * (b - a + 1));
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const COLORS = ["#ad86ff", "#4ade80", "#48c8ff", "#ffcf42", "#ff7ac8", "#ff9d5c", "#e4efe6", "#7ff5d8"];
 
 // ---- What it says ---------------------------------------------------------------------------------------------------
 // [title, [[label, low, high, unit, decimals], ...]]: the numbers never stop moving.
@@ -145,11 +153,9 @@ const CSS = `
 `;
 function wearCss() {
   if (document.getElementById("cz-css")) return;
-  const s = document.createElement("style"); s.id = "cz-css"; s.textContent = CSS; document.head.append(s);
+  const s = document.createElement("style"); s.id = "cz-css"; s.textContent = CSS + TAB_CSS; document.head.append(s);
 }
 
-const num = (lo, hi, dec) => (lo + R() * (hi - lo)).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
-const live = (lo, hi, unit = "", dec = 0) => `<b data-live="${lo}|${hi}|${dec}|${esc(unit)}">${num(lo, hi, dec)}${esc(unit)}</b>`;
 const spark = () => { let y = 14; return Array.from({ length: 24 }, (_, i) => { y = Math.max(2, Math.min(26, y + (R() - 0.5) * 15)); return `${i * 5},${y.toFixed(1)}`; }).join(" "); };
 
 // A window's insides: [class, html, width (0: as wide as it needs)]. fact: one that's really true.
@@ -267,14 +273,14 @@ export function cosmos({ who = "", calm = false, seconds = COSMOS_SECONDS, audio
     const onScreen = (r) => r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < H && r.right > 0 && r.left < W;
     const clean = (e) => { delete e.dataset.cz; e.style.removeProperty("--cz"); if (!e.getAttribute("style")) e.removeAttribute("style"); };
     function remark() {
-      const words = [...document.querySelectorAll("b,strong,span,small,h1,h2,h3,h4,p,button,summary,td,th,label,em,a,li,div")].filter((e) => !e.dataset.cz && !e.firstElementChild && !e.closest(".cz-layer,[data-no-cz]") && e.textContent.length < 160 && e.textContent.trim());
+      const words = [...document.querySelectorAll("b,strong,span,small,h1,h2,h3,h4,p,button,summary,td,th,label,em,a,li,div")].filter((e) => !e.dataset.cz && !e.firstElementChild && !e.closest(".cz-layer,.cz-sec,[data-no-cz]") && e.textContent.length < 160 && e.textContent.trim());
       const seen = words.filter((e) => onScreen(e.getBoundingClientRect())).sort(() => R() - 0.5).slice(0, Math.round(1 + 34 * ramp()));
       for (const e of seen) { e.dataset.cz = noteFor(e.textContent.trim()); e.style.setProperty("--cz", pick(COLORS)); }
       for (const e of document.querySelectorAll("[data-cz]")) if (R() < 0.06) e.dataset.cz = noteFor(e.textContent.trim()); // some change their mind
     }
     function label() {
       for (const t of tags.splice(0)) t.remove();
-      const things = [...document.querySelectorAll("button,summary,img,svg,input,select,h2,h3")].filter((e) => !e.closest(".cz-layer,[data-no-cz]") && !e.parentElement?.closest("button,svg")).map((e) => e.getBoundingClientRect())
+      const things = [...document.querySelectorAll("button,summary,img,svg,input,select,h2,h3")].filter((e) => !e.closest(".cz-layer,.cz-sec,[data-no-cz]") && !e.parentElement?.closest("button,svg")).map((e) => e.getBoundingClientRect())
         .filter((r) => onScreen(r) && r.width > 14 && r.width < W * 0.98 && r.height < H * 0.6).sort(() => R() - 0.5).slice(0, Math.round(9 * ramp()));
       for (const r of things) {
         const c = pick(COLORS), box = document.createElement("div"), tag = document.createElement("div");
@@ -283,6 +289,29 @@ export function cosmos({ who = "", calm = false, seconds = COSMOS_SECONDS, audio
         front.append(box, tag); tags.push(box, tag);
       }
     }
+
+    // ---- inside the sheet: each tab's own pieces. The sheet redraws itself now and then; they go back in as they were.
+    const grown = {}; // tab: [{ el, into }]
+    function grow() {
+      const tab = openTab(), body = tab && document.getElementById("sheetBody"), home = body?.firstElementChild;
+      if (!home) return;
+      const g2 = grown[tab] ||= { all: tabPieces(tab), els: [] };
+      const add = (p) => { const el = document.createElement("div"); el.className = `cz-sec${p.bare ? " cz-bare" : ""}`; el.style.setProperty("--c", pick(COLORS)); el.innerHTML = p.html; g2.els.push({ el, into: p.into }); };
+      while (g2.els.length < Math.min(g2.all.length, piecesAt(clock, g2.all.length))) add(g2.all[g2.els.length]);
+      if (clock > ENDLESS_AT && g2.els.length < g2.all.length + 80) { const last = home.lastElementChild?.getBoundingClientRect(); if (last && last.bottom < H + 500) for (let i = 0; i < 3; i++) add(extraPiece()); }
+      const own = [...home.children].filter((e) => !e.classList.contains("cz-sec"));
+      g2.els.forEach(({ el, into }, i) => {
+        if (home.contains(el)) return;
+        const list = into && home.querySelector(into);
+        if (list) return list.append(el);
+        // Spread between the tab's own parts, the later ones further down; the endless ones at the bottom.
+        let after = i >= g2.all.length ? home.lastElementChild : own[Math.min(own.length - 1, Math.floor(i * own.length / g2.all.length))];
+        while (after?.nextElementSibling?.classList.contains("cz-sec")) after = after.nextElementSibling;
+        after ? after.after(el) : home.append(el);
+      });
+    }
+    const wither = () => { for (const k in grown) { for (const { el } of grown[k].els) el.remove(); delete grown[k]; } };
+    document.addEventListener("toggle", wireDigs, true);
 
     // ---- time. It stands still while nobody is looking: 3 FULL minutes.
     let tabWas = openTab(), nextRemark = 0, nextTag = 0, nextChip = 0, crawls = 0, raf = 0, skyAt = 0;
@@ -298,13 +327,14 @@ export function cosmos({ who = "", calm = false, seconds = COSMOS_SECONDS, audio
       const tab = openTab(); if (tab !== tabWas) { tabWas = tab; for (let i = wins.length - 1; i >= 0; i--) if (R() < 0.35) dropWindow(i); nextRemark = nextTag = 0; }
       const old = wins.length < full() ? -1 : wins.findIndex((o) => o.until < clock); if (old >= 0) dropWindow(old);
       if (crawls < CRAWLS.length && clock > RUSH_AT + 6 + crawls * 9) { if (!crawls) addRulers(); addCrawl(crawls++); }
+      if (clock > 10) grow();
       if (clock > 10 && clock > nextRemark) { nextRemark = clock + 6 - 5.3 * ramp(); remark(); }
       if (clock > RUSH_AT && clock > nextTag) { nextTag = clock + 2.4; label(); }
       if (clock > RUSH_AT + 10 && clock > nextChip) { nextChip = clock + 0.7 + R() * 1.6 + 5 * (1 - ramp()); addChip(); }
-      const nums = front.querySelectorAll("[data-live]");
-      for (let i = 0; i < 26 && nums.length; i++) { const e = pick(nums), [a, b, d, u] = e.dataset.live.split("|"); e.textContent = num(Number(a), Number(b), Number(d)) + u; }
+      const nums = document.querySelectorAll(".cz-layer [data-live], .cz-sec [data-live]");
+      for (let i = 0; i < 32 && nums.length; i++) { const e = pick(nums), [a, b, d, u] = e.dataset.live.split("|"); e.textContent = num(Number(a), Number(b), Number(d)) + u; }
       for (const e of front.querySelectorAll("[data-true]")) { const f = trueNow[e.dataset.true]; if (f) e.textContent = f(); }
-      if (tickN % 6 === 0) { for (const e of front.querySelectorAll("[data-spark]")) e.setAttribute("points", spark()); for (const e of front.querySelectorAll("[data-bar]")) if (R() < 0.5) e.style.transform = `scaleX(${R().toFixed(2)})`; }
+      if (tickN % 6 === 0) { for (const e of front.querySelectorAll("[data-spark]")) e.setAttribute("points", spark()); for (const e of document.querySelectorAll("[data-bar]")) if (R() < 0.5) e.style.transform = `scaleX(${R().toFixed(2)})`; }
     }, 100);
     const paint = (t) => { if (over === "gone") return; raf = requestAnimationFrame(paint); if (t - skyAt < 48) return; const dt = Math.min(0.2, (t - skyAt) / 1000); skyAt = t; drawSky(dt); };
     raf = requestAnimationFrame(paint);
@@ -324,11 +354,13 @@ export function cosmos({ who = "", calm = false, seconds = COSMOS_SECONDS, audio
         // It falls apart: more is gone each time.
         while (front.children.length > many * (1 - k)) pick(front.children).remove();
         for (const e of document.querySelectorAll("[data-cz]")) if (R() < 0.12 + k * 0.4) clean(e);
+        for (const e of document.querySelectorAll(".cz-sec")) { if (R() < 0.05 + k * 0.4) e.remove(); else if (!calm) e.style.transform = `translateX(${int(-14, 14)}px) skewX(${int(-10, 10)}deg)`; }
         sky.style.opacity = String(1 - k); if (!calm) sky.style.transform = `translateX(${int(-20, 20)}px) skewX(${int(-8, 8)}deg)`;
       }, 90);
     }
     function end(how) {
       over = "gone"; clearInterval(iv); cancelAnimationFrame(raf); removeEventListener("pointerdown", onTap, true); removeEventListener("resize", size);
+      document.removeEventListener("toggle", wireDigs, true); wither();
       layer.remove(); document.querySelectorAll("[data-cz]").forEach(clean); resolve(how);
     }
   });
