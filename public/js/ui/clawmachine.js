@@ -372,7 +372,7 @@ export function clawMachine({ pool, tint = null, audio = null, calm = false, for
   }
   function ready() {
     left = CLAW.seconds; ticking = false; button.disabled = false; go("aim");
-    if (tries === CLAW.tries) say("MOVE THE CLAW", "Let it stop swinging, then grab", CYAN, 3000); else say(`TRY ${CLAW.tries - tries + 1} OF ${CLAW.tries}`, "", CYAN, 1800);
+    if (tries === CLAW.tries) say("MOVE THE CLAW", "Let it stop swinging, then grab", CYAN, 3000);
   }
   function grab(late = false) {
     if (mode !== "aim") return;
@@ -381,7 +381,6 @@ export function clawMachine({ pool, tint = null, audio = null, calm = false, for
     const f = force(), win = Boolean(target) && (f === "win" || (f !== "lose" && clawHolds(target.d, CLAW.tries - tries, late, rng)));
     // Where it lets go: a moment on the way up, or on the way to the chute (never above it)
     plan = { win, grip: clawGrip(target ? target.d : 9, CLAW.tries - tries, late), slip: win ? null : Math.random() < 0.45 ? ["lift", mix(0.3, 0.9, Math.random())] : ["carry", mix(0.08, 0.55, Math.random())], scare: Math.random() < 0.7 ? ["lift", mix(0.25, 0.75, Math.random())] : ["carry", mix(0.1, 0.5, Math.random())] };
-    if (late) say("TIME'S UP", "", "#ffb15e", 1100);
     go("drop");
   }
   function takeBall() {
@@ -400,7 +399,7 @@ export function clawMachine({ pool, tint = null, audio = null, calm = false, for
     if (!held) { open = mix(open, 0.2, 0.05); return; }
     if (plan.scare && plan.scare[0] === part && k > plan.scare[1]) { plan.scare = null; sag = 1; snd.creak(); wz += 1.1 * (Math.random() < 0.5 ? -1 : 1); }
     const p = held.mesh.position, edge = part === "carry" && p.x < CHUTE.x + r * 1.1 && p.z > CHUTE.z - r * 1.1; // never over the chute
-    if (plan.slip && plan.slip[0] === part && (k > plan.slip[1] || edge)) { snd.slip(); open = 0.34; letGo(false); say("IT SLIPPED", "", PINK, 1500); }
+    if (plan.slip && plan.slip[0] === part && (k > plan.slip[1] || edge)) { snd.slip(); open = 0.34; letGo(false); }
   }
   function finish(out) {
     if (done) return; done = true; cancelAnimationFrame(raf); timers.forEach(clearTimeout); clearTimeout(sayT); ro.disconnect(); removeEventListener("keydown", onKey, true); removeEventListener("keyup", onUp, true); snd.stop();
@@ -442,7 +441,7 @@ export function clawMachine({ pool, tint = null, audio = null, calm = false, for
     if (mode === "drop") {
       const k = smooth(span(t, 0.12, 1.15)), y = target ? Math.max(r * 0.9, target.ball.body.position.y) : r;
       vx = vz = wx = wz = 0; ax = mix(from.ax, 0, k); az = mix(from.az, 0, k); open = mix(0.5, 0.62, k); L = mix(from.L, RAIL - y, k); cx = mix(from.cx, from.x, k); cz = mix(from.cz, from.z, k);
-      if (t > 1.2) { snd.clank(); if (target) { takeBall(); const g = plan.grip; say(g.word, "", g.change > 0 ? "#7dffb2" : g.change < 0 ? "#ffb15e" : GOLD, 2300); } go("close"); }
+      if (t > 1.2) { snd.clank(); if (target) { takeBall(); } go("close"); }
     } else if (mode === "close") {
       const k = smooth(span(t, 0, 0.4)); open = mix(0.62, 0.03, k); if (held) held.pull = k; if (t > 0.6) { from = { L }; go("lift"); }
     } else if (mode === "lift") {
@@ -452,14 +451,14 @@ export function clawMachine({ pool, tint = null, audio = null, calm = false, for
       cx = mix(from.cx, HOME.x, q); cz = mix(from.cz, HOME.z, q); vx = clamp((cx - ox) / dt, -1.5, 1.5); vz = clamp((cz - oz) / dt, -1.5, 1.5); hold("carry", k);
       if (k >= 1) { vx = vz = 0; go(held ? "let" : "miss"); }
     } else if (mode === "let") {
-      if (t > 0.45) { open = Math.min(0.55, open + dt * 3); if (held && open > 0.3) { letGo(true); say("YOU GOT ONE!", "", "#7dffb2", 2600); } }
+      if (t > 0.45) { open = Math.min(0.55, open + dt * 3); if (held && open > 0.3) { letGo(true); } }
       if (prize && prize.body.position.y < 0.05) { // it's down the chute: the ball is theirs
         result = prize.id; snd.chute(); onPrize(result); world.removeBody(prize.body); balls.splice(balls.indexOf(prize), 1); snd.music(false); snd.win();
         reveal = { mesh: prize.mesh, q: prize.mesh.quaternion.clone() }; reveal.mesh.castShadow = false; reveal.mesh.visible = false; go("prize");
       }
     } else if (mode === "miss") { open = mix(open, 0.5, 0.05); if (t > 0.9) { if (tries > 0) ready(); else go("lost"); } }
     else if (mode === "lost") {
-      if (!plan.said) { plan.said = true; snd.music(false); snd.aww(); say("OUT OF TRIES", "The machine keeps its balls", PINK, 2600); }
+      if (!plan.said) { plan.said = true; snd.music(false); snd.aww(); }
       power = calm ? 1 - span(t, 1.4, 2.4) : t < 1.4 ? 1 : Math.sin(t * 40) > t - 1.6 ? 0.7 : 0.08; if (t > 2.8) leave();
     } else if (mode === "prize") prizeShow(t); else if (mode === "off") power = Math.max(0, power - dt * 3);
     if (mode === "drop") return;
