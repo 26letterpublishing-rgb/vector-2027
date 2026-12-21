@@ -1306,6 +1306,14 @@ export class LobbyHost {
       this.save(); this.broadcast(); this.onChange();
       return;
     }
+    // #67 was found and ran off: remembered for #79 (2026-12-21), where it climbs out of the lens.
+    if (message.type === "lens-head-seen") {
+      const c = this.characters[playerId];
+      if (!c || !hasGhostEyes(c) || c.lensHeadSeen) return;
+      c.lensHeadSeen = true;
+      this.save(); this.broadcast();
+      return;
+    }
     // #76 (2026-12-21): an extra die for this player's next check outside a fight (engine/extradie.js).
     if (message.type === "extra-die-arm") {
       const c = this.characters[playerId];
@@ -2175,6 +2183,7 @@ export class LobbyGuest {
     return this.sendLater({ type: "hallucination", name: String(name).slice(0, 120), truth: Boolean(truth) }, { fail: () => {} });
   }
   // #68 / #69 (2026-12-16): arm the Reverence glitch; the skull flew past me (the other PCs next).
+  lensHeadSeen() { return this.sendLater({ type: "lens-head-seen" }, { fail: () => {} }); }
   armExtraDie() { return this.sendLater({ type: "extra-die-arm" }, { fail: () => {} }); }
   armRevGlitch() { return this.sendLater({ type: "rev-glitch-arm" }, { fail: () => {} }); }
   // #75: the wheel stopped here. With the GM away it shows on this phone now and counts once they're back.

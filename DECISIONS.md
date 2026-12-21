@@ -7653,3 +7653,10 @@ Jason: "one drone flys by randomly. And then after 3 minutes 3 drones fly by. An
 - *Outside fights only. A fight sends the drones away and stops their clock (fight hallucinations can play meanwhile); a pass it cut short starts over afterwards.
 - *If the character can't be seen (a tab covers the map), the swarm crosses already carrying them.
 There are 78 hallucinations now (1 to 78, no gaps).
+
+## Hallucination #79: it gets out of the lens (2026-12-21)
+Jason: "It starts off exactly like the magnify zoom spider thing, but instead of the spider skuttleing away, it jumps towards the "camera" and starts to crawl halfway outside of the zoom lens. Then it crawls out of it (larger now) and walks off screen. This hallucination would only occur after the original has occurred previously." Then: "wait only 2 seconds before it leaps. After it leaps have its legs crawl through the zoom lens ... as if its a hole." Approved on `spider-escape-preview.html`: "yes add the escaping spider to the app".
+- Only for a character who has found the original (#67) and seen it run off: *hidden but never found doesn't count. The room's copy of the character remembers it (`lensHeadSeen`, also in character files).
+- *Found, it doesn't take the original's small step; there's no time for it. *The lens turns dark inside, won't close until it's out, and reopens by itself if it was closed early. *It climbs out toward the side with the most room.
+- Like #67: touch screens only, in or out of fights, gone if not found within 20 minutes of play.
+There are 79 hallucinations now (1 to 79, no gaps).

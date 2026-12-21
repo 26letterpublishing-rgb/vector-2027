@@ -136,6 +136,7 @@ export function cleanCharacter(raw) {
   if (raw.revGlitch) c.revGlitch = int(raw.revGlitch, 1, 1e15, 1);
   if (raw.revGlitchDone) c.revGlitchDone = int(raw.revGlitchDone, 1, 1e15, 1);
   if (raw.skullBitten) c.skullBitten = true;
+  if (raw.lensHeadSeen) c.lensHeadSeen = true; // found #67 (for #79)
   if (raw.extraDie?.id) c.extraDie = { id: int(raw.extraDie.id, 1, 1e15, 1), sides: raw.extraDie.sides === 20 ? 20 : 12 }; // the extra die, waiting (#76)
   if (raw.deathSaveHarder) c.deathSaveHarder = int(raw.deathSaveHarder, 1, 99, 1); // the wheel of misfortune's skull (#75)
   const items = (Array.isArray(raw.items) ? raw.items : []).slice(0, 100)

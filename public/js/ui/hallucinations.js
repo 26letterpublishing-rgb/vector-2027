@@ -106,6 +106,15 @@ function enemies() {
   return combat.state.units.filter((u) => u.pos && !u.defeated && combat.isEnemy(mine, u));
 }
 const tokenEl = (id) => document.querySelector(`#map .token[data-unit="${CSS.escape(String(id))}"]`);
+// #67 and #79: hidden for up to 20 minutes of play. Resolves true once it has been found and is gone.
+function lensHead(escape) {
+  const p = hideSpiderHead({ escape }), t = later(() => forgetSpiderHead(p.id), 20 * 60000);
+  return p.then((found) => { timers.cancel(t); return found; });
+}
+function rememberLensHead() {
+  if (ROOM) { lobbyClient?.lensHeadSeen(); return; }
+  const c = me(); if (c) c.lensHeadSeen = true;
+}
 // #78: the player's token if they can see it (not behind an open tab), and the picture sheet it shows (a Mech's while piloting).
 let dronesHere = false;
 function myTokenInView() {
@@ -776,6 +785,9 @@ const H = [
     const h = hold(droneVisit({ token: myTokenInView, sprite: mySheet, drop: inFight, clear: () => !slotTaken(h) })
       .catch((e) => console.warn("hallucination 78", e)).finally(() => { dronesHere = false; }), { paused: inFight }); // a fight's own can play meanwhile
   } },
+  // #79 (Jason, 2026-12-21; approved on spider-escape-preview.html): #67 again, but 2 seconds after it's found the head leaps
+  // at the glass and climbs out of the lens. Only for a character who has found #67 and seen it run off (c.lensHeadSeen).
+  { n: 79, name: "The spider-legged head again, but it climbs out of the magnifier", fight: "any", ok: () => navigator.maxTouchPoints > 1 && Boolean(me()?.lensHeadSeen), run() { return lensHead(true); } },
   // #64 (Jason, 2026-12-16; approved on the broken jingle preview): 30 s after the Network tab is opened, the title
   // screen's broken jingle plays 4 times, a glitch glyph flashing for every note
   { n: 64, name: "The title screen's broken jingle, 4 times", fight: "any", ok: () => Boolean(sound.ready?.()), run() { armBrokenJingle(); } },
@@ -804,7 +816,7 @@ const H = [
     if (ROOM) lobbyClient.skullFlyBy();
     return skullFlyBy({ fromLeft: true, pitch: 1 }).catch((e) => console.warn("hallucination 69", e));
   } },
-  { n: 67, name: "A spider-legged head hides where only the magnifier can see it", fight: "any", ok: () => navigator.maxTouchPoints > 1, run() { const p = hideSpiderHead(), t = later(() => forgetSpiderHead(p.id), 20 * 60000); return p.then(() => timers.cancel(t)); } },
+  { n: 67, name: "A spider-legged head hides where only the magnifier can see it", fight: "any", ok: () => navigator.maxTouchPoints > 1, run() { return lensHead(false).then((found) => { if (found) rememberLensHead(); }); } },
   // #38 (was #65; Jason, 2026-12-16; approved on video-app-preview.html): a video app's start screen fills the screen; tapped, a
   // grey bar loads to 98%, unloads, static, an old TV turning off, a glitchy flash, normal. Covers the screen: out of fights.
   { n: 38, name: "A video app's start screen, then the TV turns off", fight: "out", run() { return videoApp({ sound, noFlash: noFlashOn() }); } },
@@ -937,7 +949,7 @@ const IDS = {
   37: ["burger", "Cheeseburger puck"], 38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
-  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"],
+  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"],
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]

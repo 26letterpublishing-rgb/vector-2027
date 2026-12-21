@@ -60,6 +60,7 @@ the working build; `../Vector 2027/` is Codex's old build.
 - Cheeseburger puck (2026-12-21): hallucination #37, `ui/burger.js` (drawn over `.ring-wrap`).
 - Helpful bullet (2026-12-21): hallucination #77, `ui/helper.js` (layer `.hp-layer`; tips in `TIPS`).
 - Drone swarm (2026-12-21): hallucination #78, `ui/droneraid.js` (layer `.dr-layer`), buzz shared with the Drones in `ui/dronebuzz.js`.
+- The head in the lens: `ui/spiderhead.js` (#67, and #79 where it climbs out: `hideSpiderHead({ escape })`, `holdLens` in `ui/magnifier.js`; `c.lensHeadSeen` unlocks #79).
 - One hallucination at a time (2026-12-21): `ui/ghostslot.js` (`hold(promise)`, `slotTaken()`). A new one returns a promise from `run()` that lasts until all of it, waits included, is over; armed ones check `slotTaken()` at their trigger and `hold()` what they play. Only #9 may overlap.
 - Effects aimed at a token use `ui/tokenbox.js` (`tokenBox`), never `getBoundingClientRect` (it counts the hidden pictures of the sheet); turn or squash `tokenBody(el)`, never the token itself.
 - Death saves: `engine/deathsave.js` (rules), `fight/deathsave.js` (`playScene`/`syncScene` run the scene on the dying player's screen), `ui/deathscene.js` (glitch, melt, slow grey dice, tone, heartbeat), `ui/screenpicture.js` (the melt's one canvas picture; page copies crashed iPhones), `ui/dicerun.js` (Die Fusion / Dice Explosions! for these rolls).

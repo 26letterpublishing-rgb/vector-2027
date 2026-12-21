@@ -9,7 +9,7 @@
 // of a second. From then on it is drawn on top of everything at the lens's size (the lens no longer matters), and it
 // scuttles off the nearest edge of the screen.
 //
-// The second one (Jason, 2026-12-21; preview: spider-escape-preview.html): "starts off exactly like the magnify zoom spider
+// The second one (Jason, 2026-12-21; hallucination #79, approved on spider-escape-preview.html): "starts off exactly like the magnify zoom spider
 // thing, but instead of the spider skuttleing away, it jumps towards the "camera" and starts to crawl halfway outside of the
 // zoom lens. Then it crawls out of it (larger now) and walks off screen." hideSpiderHead({ escape: true }).
 import { lensHooks, magnifyAt, holdLens } from "./magnifier.js";
@@ -335,11 +335,11 @@ function openOverlay() {
 }
 
 function finish() {
-  const done = head.done;
-  if (head.out) holdLens(false);
+  const { done, found, out } = head;
   head = null;
+  if (out) holdLens(false);
   lensCanvas?.remove(); overlay?.remove(); overlay = null;
-  done?.();
+  done?.(found);
 }
 
 function drawAt(g, x, y, R) {
@@ -459,11 +459,13 @@ function pickSpot() {
   return best;
 }
 
-// Hides the head somewhere on screen. Resolves once it has been found and has run off. The promise's id names this
+// Hides the head somewhere on screen. Resolves true once it has been found and has run off
+// (false if it was taken away unfound). The promise's id names this
 // head, for forgetSpiderHead.
 let lastId = 0;
 export function hideSpiderHead({ x, y, escape: escapes = false } = {}) {
   const id = ++lastId;
+  if (head) finish(); // one at a time
   if (x == null || y == null) ({ x, y } = pickSpot());
   const p = new Promise((done) => {
     head = { id, x, y, seen: 0, found: false, t: 0, ph: 0, wob: rand(0, 6), sa: null, dir: null, free: false, escape: escapes, done };

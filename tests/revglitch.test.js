@@ -72,6 +72,11 @@ test("room: Reverence glitch and the shared skull", async () => {
   assert.deepEqual(h.sent.filter((m) => m.type === "rev-glitch").map((m) => [m.before, m.after, m.to]), [[4, 5, "p1"]]);
   h.fromPlayer("p1", { type: "spend-reverence", amount: 2, reason: "reroll" });
   assert.equal(gw.reverence, 3);
+  // #79: remembered once #67 was found, only for Ghost Eyes.
+  h.fromPlayer("p2", { type: "lens-head-seen" });
+  assert.ok(!a.lensHeadSeen);
+  h.fromPlayer("p1", { type: "lens-head-seen" });
+  assert.equal(gw.lensHeadSeen, true);
   // #69: not until #47 bit them; then the other online PCs get it in order.
   h.fromPlayer("p1", { type: "skull-flyby" });
   assert.equal(h.sent.filter((m) => m.type === "skull-flyby").length, 0);
