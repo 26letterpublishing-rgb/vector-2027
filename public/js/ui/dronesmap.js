@@ -8,6 +8,7 @@
 // the one-off animations: shots, Drone Shield, hits, Kamikaze, EMP, Smoke, Swarm.
 // Drones don't take up a hex: they're drawn above the fighters, under the rolls, popups and rings.
 import { sound } from "./sound.js";
+import { droneBuzz, BUZZ_LEVEL } from "./dronebuzz.js";
 import { hexCenter } from "../engine/hexgrid.js";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -113,26 +114,13 @@ export function setUpDroneMap({ map, combat, board }) {
     const ctx = sound.ctx, t0 = ctx.currentTime + 0.02, end = t0 + 10;
     const out = ctx.createGain();
     out.gain.setValueAtTime(0.0001, t0);
-    out.gain.exponentialRampToValueAtTime(0.06, t0 + 1.2);
+    out.gain.exponentialRampToValueAtTime(BUZZ_LEVEL, t0 + 1.2);
     out.gain.exponentialRampToValueAtTime(0.0001, end);
     out.connect(sound.master);
-    const tone = ctx.createBiquadFilter(); tone.type = "lowpass"; tone.frequency.value = 1500;
-    const flutter = ctx.createGain(); flutter.gain.value = 0.65;
-    const lfo = ctx.createOscillator(), depth = ctx.createGain();
-    lfo.frequency.value = 41; depth.gain.value = 0.35; lfo.connect(depth).connect(flutter.gain);
-    tone.connect(flutter).connect(out);
-    const n = Math.max(1, Math.min(4, voices));
-    const oscs = [];
-    for (let v = 0; v < n; v += 1) {
-      for (const [m, type] of [[1, "sawtooth"], [2, "square"]]) {
-        const o = ctx.createOscillator(); o.type = type;
-        const f = (230 + v * 9) * m;
-        o.frequency.setValueAtTime(f * 1.1, t0); o.frequency.linearRampToValueAtTime(f, t0 + 1.6);
-        const g = ctx.createGain(); g.gain.value = (m === 2 ? 0.12 : 0.3) / n;
-        o.connect(g).connect(tone); oscs.push(o);
-      }
-    }
-    for (const o of [...oscs, lfo]) { o.start(t0); o.stop(end + 0.05); }
+    const b = droneBuzz(ctx, Math.max(1, Math.min(4, voices)));
+    b.out.connect(out);
+    for (const [o, f] of b.oscs) { o.frequency.setValueAtTime(f * 1.1, t0); o.frequency.linearRampToValueAtTime(f, t0 + 1.6); }
+    b.start(t0); b.stop(end + 0.05);
   }
   const spriteOf = (ownerId, n) => sprites.get(`${ownerId}:${n}`);
   const hexRadius = (hex, hexes) => {

@@ -9,6 +9,7 @@
 //   await droneRaid({ token, sprite, drop })           token(): the character's element on screen, or null (then the swarm
 //                                                      crosses with them already in its grip); sprite: their picture sheet
 import { sound } from "./sound.js";
+import { droneBuzz, BUZZ_LEVEL } from "./dronebuzz.js";
 
 export const DRONE_GAPS = [3 * 60000, 2 * 60000]; // to the three, then to the swarm
 const ART = "assets/drones/scout-drone-isometric-spinning-64.png"; // its nose points down-left
@@ -62,23 +63,24 @@ function drone(layer, size) {
   return d;
 }
 
-// The rotors: a few detuned buzzes through a band-pass; level(0..1), pan(-1..1) and pitch move with the drones.
+// The normal Drones' buzz (dronebuzz.js); its loudness, side and pitch move with the drones.
+// More voices share the same level (they average out quieter), so three and the swarm are turned up: measured, about 1.5x and 3x one drone.
 function rotors(voices, loud) {
   const none = { set() {}, stop() {} };
   try {
     if (!sound.ready?.() || !sound.master) return none;
-    const ctx = sound.ctx, out = ctx.createGain(), band = ctx.createBiquadFilter(), side = ctx.createStereoPanner?.();
-    out.gain.value = 0; band.type = "bandpass"; band.frequency.value = 520; band.Q.value = 0.7;
-    const oscs = Array.from({ length: voices }, (_, i) => { const o = ctx.createOscillator(), base = 118 + i * 13 + rand(-4, 4); o.type = i % 2 ? "square" : "sawtooth"; o.frequency.value = base; o.connect(band); o.start(); return [o, base]; });
-    band.connect(out); if (side) { out.connect(side); side.connect(sound.master); } else out.connect(sound.master);
+    const ctx = sound.ctx, b = droneBuzz(ctx, voices), out = ctx.createGain(), side = ctx.createStereoPanner?.();
+    out.gain.value = 0; b.out.connect(out);
+    if (side) { out.connect(side); side.connect(sound.master); } else out.connect(sound.master);
+    b.start(ctx.currentTime);
     return {
       set(level, pan = 0, pitch = 1) {
         const t = ctx.currentTime;
         out.gain.setTargetAtTime(clamp(level) * loud, t, 0.06);
         side?.pan.setTargetAtTime(Math.max(-0.9, Math.min(0.9, pan)), t, 0.06);
-        for (const [o, base] of oscs) o.frequency.setTargetAtTime(base * pitch, t, 0.08);
+        for (const [o, base] of b.oscs) o.frequency.setTargetAtTime(base * pitch, t, 0.08);
       },
-      stop() { const t = ctx.currentTime; out.gain.setTargetAtTime(0, t, 0.08); for (const [o] of oscs) o.stop(t + 0.5); },
+      stop() { const t = ctx.currentTime; out.gain.setTargetAtTime(0, t, 0.08); b.stop(t + 0.5); },
     };
   } catch { return none; }
 }
@@ -101,7 +103,7 @@ export async function droneVisit({ token, sprite, drop = () => false, clear = ()
 // ---- One drone, or three in a V. In the three, the last one stops for a look around, then hurries after the others. ----
 export async function flyBy(count = 1, { drop = () => false } = {}) {
   const s = open(drop), W = innerWidth, H = innerHeight, dir = Math.random() < 0.5 ? 1 : -1;
-  const y0 = H * rand(0.24, 0.5), y1 = y0 + H * rand(-0.14, 0.14), secs = count === 1 ? 3 : 3.4, buzz = rotors(count + 1, count === 1 ? 0.11 : 0.15);
+  const y0 = H * rand(0.24, 0.5), y1 = y0 + H * rand(-0.14, 0.14), secs = count === 1 ? 3 : 3.4, buzz = rotors(count, BUZZ_LEVEL * (count === 1 ? 1 : 2.6));
   s.onStop(() => buzz.stop());
   const from = dir > 0 ? -70 : W + 70, to = dir > 0 ? W + 70 : -70;
   const flock = Array.from({ length: count }, (_, i) => ({ d: drone(s.layer, count === 1 ? 60 : [58, 50, 50][i]), back: [0, 66, 74][i], up: [0, -46, 52][i], wait: i === 2 ? 1.5 : 0 }));
@@ -129,7 +131,7 @@ export async function droneRaid({ token = () => null, sprite = "", drop = () => 
   const s = open(drop), W = innerWidth, H = innerHeight, dir = Math.random() < 0.5 ? 1 : -1;
   const mine = token(), box = mine?.getBoundingClientRect(), seen = Boolean(box && box.width && box.right > 0 && box.left < W && box.bottom > 0 && box.top < H);
   const spot = seen ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null;
-  const buzz = rotors(7, 0.3); s.onStop(() => buzz.stop());
+  const buzz = rotors(8, BUZZ_LEVEL * 8); s.onStop(() => buzz.stop());
   if (seen) s.onStop(() => { mine.style.visibility = ""; });
   s.layer.innerHTML = `<svg class="dr-lines"><path/></svg>`;
   const lines = s.layer.querySelector("path");
@@ -189,7 +191,7 @@ export async function droneRaid({ token = () => null, sprite = "", drop = () => 
     ok = await s.run((t) => t > 5);
     if (ok) {
       const now = mine.isConnected ? mine.getBoundingClientRect() : null, home = now?.width ? { x: now.left + now.width / 2, y: now.top + now.height / 2 } : spot;
-      const d = drone(s.layer, 56), one = rotors(2, 0.12); s.onStop(() => one.stop());
+      const d = drone(s.layer, 56), one = rotors(1, BUZZ_LEVEL); s.onStop(() => one.stop());
       who.style.visibility = "";
       let landed = false;
       ok = await s.run((t) => {
