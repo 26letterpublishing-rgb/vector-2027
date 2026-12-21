@@ -1,4 +1,4 @@
-// Hallucination idea (Jason, 2026-12-21; preview: helper-preview.html): a cheerful cartoon bullet pops up in the corner: "It
+// Hallucination #77 (Jason, 2026-12-21; approved on helper-preview.html): a cheerful cartoon bullet pops up in the corner: "It
 // looks like you're trying to survive! Would you like help?" Every answer gets terrible advice. Closed (×), it says "I'll
 // remember this" and slowly sinks out of view, watching. The app under it keeps working; nothing real is touched.
 //   await helper({ drop })   drop(): true ends it at once (a fight started). "closed" | "done" | "gone"

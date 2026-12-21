@@ -7626,3 +7626,9 @@ There are 76 hallucinations now.
 ## Hallucinations renumbered into the gaps again (2026-12-21)
 Jason: "Renumber the hallucinations so there are no gaps, and give me the total". As on 2026-12-16, the newest ones move into the empty numbers and every other one keeps its number.
 - "Delete your character" #77 is now #31, the cheeseburger puck #78 is now #37 (the old #31 and #37 were removed on 2026-12-20). The list runs 1 to 76 with no gaps: 76 hallucinations.
+
+## Hallucination #77: the helpful bullet (2026-12-21)
+Claude's idea, picked by Jason ("you made me laugh while reading #3 so i guess that one has to go in!") and approved on `helper-preview.html` ("yes add the helpful bullet to the app"). A cheerful cartoon bullet: "It looks like you're trying to survive! Would you like help?" Every answer gets terrible advice; closed, it says "I'll remember this." and slowly sinks out of view. Code: `ui/helper.js`.
+- Nothing real changes, and the app under it keeps working.
+- *Ten tips; "No, thanks" is heard as "yes". *Outside fights only, and a fight that starts sends it away. *It leaves by itself after all ten tips, or a minute without an answer.
+There are 77 hallucinations now (1 to 77, no gaps).
