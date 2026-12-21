@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hallucination preview: the claw machine</title>
+<style>
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%;background:#050a07;color:#dcebe2;font:15px/1.45 Consolas,ui-monospace,Menlo,monospace;-webkit-tap-highlight-color:transparent}
+  .app{max-width:430px;min-height:100%;margin:0 auto;padding:14px 16px 60px;display:flex;flex-direction:column;gap:12px}
+  .logo{text-align:center;letter-spacing:10px;font-size:26px;color:#8ef0b4;padding-left:10px}
+  .card{border:1px solid #24523a;border-radius:14px;background:#0a1711;padding:12px 14px}
+  .card h2{font-size:14px;letter-spacing:2px;color:#e6cf62;margin-bottom:6px}
+  .row{display:flex;justify-content:space-between;gap:10px;padding:5px 0}
+  .row b{color:#fff}.row b.up{color:#ffd95a}
+  .pv{border-color:#5a3f8a;background:#120b1e}.pv h2{color:#c9a8ff}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .btns button{font:inherit;color:#e9dcff;background:#24163f;border:1px solid #7d5cc0;border-radius:10px;padding:10px 12px}
+  .btns button[aria-pressed=true]{background:#7d5cc0;color:#fff}
+  #said{min-height:1.5em;color:#c9a8ff;margin-top:6px}
+</style>
+</head>
+<body>
+<main class="app">
+  <div class="logo">VECTOR</div>
+  <section class="card"><h2>MARA QUILL</h2>
+    <p id="count"></p><div id="abilities"></div></section>
+  <section class="card pv"><h2>PREVIEW CONTROLS</h2>
+    <p>Watch the bottom right corner, then tap what appears. These pick what each grab does:</p>
+    <div class="btns" id="pick"></div>
+    <p id="said" role="status"></p>
+  </section>
+</main>
+<script type="module">
+import { questionMark } from "./js/ui/misfortune.js";
+import { clawMachine } from "./js/ui/clawmachine.js";
+import { tintPicture } from "./js/ui/itemart.js";
+// A made-up character's real Ability pool, worked out by the game's own rules
+let pool = [{"id":"quick-change","balls":1,"name":"Quick Change","tag":"CHA · Disguise · Incognito","text":"Putting on or taking off armor mid-fight takes 5 seconds instead of 10.","color":"#ff82bd","icon":"assets/icons/quick-change.png"},{"id":"energy","balls":2,"name":"Energy","tag":"WIL · Self-Control · Athletics · Brawn","text":"Gain +1 Max Exertion.","color":"#e09aff","icon":"assets/icons/energy.png"},{"id":"guard-up","balls":14,"name":"Guard Up","tag":"Every character","text":"A combat action: 0.1 s to raise your guard, then for 5 s add (Dodge × 2) + 3 to every defense roll. Full for 1 s, then −1 every 0.5 s. You can't do anything else while guarding; no Recovery afterwards. Being knocked down, pushed back or Detained ends it.","color":"#f3b75c","icon":"assets/icons/guard-up.png"},{"id":"committed","balls":2,"name":"Committed","tag":"Uncommon","text":"You no longer get −2 Defense during Execution.","color":"#f3b75c","icon":"assets/icons/committed.png"},{"id":"quick-recovery","balls":1,"name":"Quick Recovery","tag":"Rare","text":"Caught in Recovery, your highest defense die is no longer set aside (the −2 still applies).","color":"#f3b75c","icon":"assets/icons/quick-recovery.png"},{"id":"coiled","balls":2,"name":"Coiled","tag":"Uncommon","text":"+2 Defense during Preparation.","color":"#f3b75c","icon":"assets/icons/coiled.png"},{"id":"thick-hide","balls":2,"name":"Thick Hide","tag":"Uncommon","text":"Hits on you during Preparation do ×1.25 damage instead of ×1.5.","color":"#6de293","icon":"assets/icons/thick-hide.png"},{"id":"opportunist","balls":2,"name":"Opportunist","tag":"Uncommon","text":"Your hits on someone in Recovery do ×2.25 damage instead of ×2.","color":"#ff6673","icon":"assets/icons/opportunist.png"},{"id":"cool-head","balls":2,"name":"Cool Head","tag":"Uncommon","text":"+8 seconds on your Command Window.","color":"#ad86ff","icon":"assets/icons/cool-head.png"},{"id":"slow-panic","balls":2,"name":"Slow Panic","tag":"Uncommon","text":"When your Command Window runs out, everyone else moves at 0.1× speed instead of 0.2×.","color":"#e09aff","icon":"assets/icons/slow-panic.png"},{"id":"first-off-the-line","balls":2,"name":"First Off the Line","tag":"Uncommon","text":"Your Decision meter starts every fight at 30% instead of 0%.","color":"#f3b75c","icon":"assets/icons/first-off-the-line.png"},{"id":"kip-up","balls":2,"name":"Kip-Up","tag":"Uncommon","text":"Stand Up works like a Move: when you're up, you act right away.","color":"#45d7ff","icon":"assets/icons/kip-up.png"},{"id":"hit-the-deck","balls":2,"name":"Hit the Deck","tag":"Uncommon","text":"Going Prone works like a Move: once you're down, you act right away.","color":"#45d7ff","icon":"assets/icons/hit-the-deck.png"},{"id":"low-guard","balls":2,"name":"Low Guard","tag":"Uncommon","text":"Being prone no longer lowers your Defense against melee.","color":"#45d7ff","icon":"assets/icons/low-guard.png"},{"id":"door-knocker","balls":2,"name":"Door Knocker","tag":"Uncommon","text":"Closed doors cost you half the usual extra time.","color":"#ff6673","icon":"assets/icons/door-knocker.png"},{"id":"pack-mule","balls":2,"name":"Pack Mule","tag":"Uncommon","text":"You move at 75% speed while carrying a body, instead of 50%.","color":"#ff6673","icon":"assets/icons/pack-mule.png"},{"id":"quick-hands","balls":2,"name":"Quick Hands","tag":"Uncommon","text":"Drawing a weapon takes 0.25 s less.","color":"#45d7ff","icon":"assets/icons/quick-hands.png"},{"id":"pickpocket","balls":2,"name":"Pickpocket","tag":"Uncommon","text":"Loot takes 1 second instead of 2.","color":"#45d7ff","icon":"assets/icons/pickpocket.png"},{"id":"steady-aim","balls":2,"name":"Steady Aim","tag":"Uncommon","text":"Each Aim takes 0.25 s less (an Aim never goes below 0.25 s).","color":"#f7d85b","icon":"assets/icons/steady-aim.png"},{"id":"shrug-it-off","balls":2,"name":"Shrug It Off","tag":"Uncommon","text":"A Stagger stops your stopwatch for 1.25 s instead of 2.","color":"#e09aff","icon":"assets/icons/shrug-it-off.png"},{"id":"vector","balls":1,"name":"Vector","tag":"Rare","text":"Multiply all your damage by your Vector Score (a Score of 60 is ×1.6).","color":"#ffcf42","icon":"assets/icons/vector.png"},{"id":"quick-aim-1","balls":1,"name":"Quick Aim I","tag":"PER · Firearms","text":"Each Aim takes 0.25 s less: 1.25 s per Aim with this.","color":"#f7d85b","icon":"assets/icons/quick-aim-1.png"},{"id":"ce:second-guess","balls":4,"name":"Second Guess","tag":"Chaos Engineer Class","text":"Once per fight, after an enemy rolls To-Hit against you, make them roll it again. The second roll stands.","color":"#f1f5f9","icon":"assets/icons/ce-second-guess.png"},{"id":"ce:butterfly-effect","balls":4,"name":"Butterfly Effect","tag":"Chaos Engineer Class","text":"Once per session, make one tiny, odd move (prop a door open, swap two name tags, knock over a cup) and tell the GM. Before the session ends, the GM works in a consequence of it that helps you.","color":"#f1f5f9","icon":"assets/icons/ce-butterfly-effect.png"},{"id":"ce:snow-screen","balls":4,"name":"Snow Screen","tag":"Chaos Engineer Class","text":"Once per session, every camera in one building records static for 10 minutes.","color":"#f1f5f9","icon":"assets/icons/ce-snow-screen.png"},{"id":"ce:too-weird-to-doubt","balls":4,"name":"Too Weird to Doubt","tag":"Chaos Engineer Class","text":"When your lie is absurd instead of believable, roll Deceive at +2 instead of taking a penalty. People are too thrown to argue.","color":"#f1f5f9","icon":"assets/icons/ce-too-weird-to-doubt.png"},{"id":"ce:lucky-sevens","balls":4,"name":"Lucky 7's","tag":"Chaos Engineer Class","text":"Each time a die rolls a 7 on a Skill check, add +2 to the final result.","color":"#f1f5f9","icon":"assets/icons/ce-lucky-sevens.png"},{"id":"ce:false-trail","balls":4,"name":"False Trail","tag":"Chaos Engineer Class","text":"Once per session, the Network logs you somewhere you aren't for 1 hour. Anyone who checks where you are sees the fake place.","color":"#f1f5f9","icon":"assets/icons/ce-false-trail.png"},{"id":"ce:wildcard","balls":4,"name":"Wildcard","tag":"Chaos Engineer Class","text":"Once per fight, fill your Decision meter to 90% at once.","color":"#f1f5f9","icon":"assets/icons/ce-wildcard.png"},{"id":"ce:flash-crowd","balls":4,"name":"Flash Crowd","tag":"Chaos Engineer Class","text":"Once per session, start a commotion in a crowd (a scuffle, a stampede, a flash mob). For 10 minutes nobody there can be tracked or followed, you included.","color":"#f1f5f9","icon":"assets/icons/ce-flash-crowd.png"},{"id":"ce:change-of-plans","balls":4,"name":"Change of Plans","tag":"Chaos Engineer Class","text":"Once per fight, during Preparation, cancel your action and start a different one. The new action has no Preparation time.","color":"#f1f5f9","icon":"assets/icons/ce-change-of-plans.png"},{"id":"ce:kismet","balls":4,"name":"Kismet","tag":"Chaos Engineer Class","text":"Rerolling costs you 1 Reverence instead of 2.","color":"#f1f5f9","icon":"assets/icons/ce-kismet.png"},{"id":"ce:coin-flip-2","balls":4,"name":"Coin Flip II","tag":"Chaos Engineer Class","text":"Coin Flip works twice per session, and heads counts as a critical success. You can spend 2 Reverence to flip again (1 with Kismet).","color":"#f1f5f9","icon":"assets/icons/ce-coin-flip-2.png"},{"id":"ce:blackout","balls":4,"name":"Blackout","tag":"Chaos Engineer Class","text":"Your Planted Glitch can be big: a whole block loses power, every traffic light turns green, every sprinkler on a floor goes off.","color":"#f1f5f9","icon":"assets/icons/ce-blackout.png"},{"id":"ce:network-discount","balls":4,"name":"Network Discount","tag":"Chaos Engineer Class","text":"Network Requests cost you 50% less Karma.","color":"#f1f5f9","icon":"assets/icons/ce-network-discount.png"},{"id":"ce:luck-snowball","balls":4,"name":"Luck Snowball","tag":"Chaos Engineer Class","text":"Every time you roll a Critical Success, gain +1 Reverence.","color":"#f1f5f9","icon":"assets/icons/ce-luck-snowball.png"},{"id":"ce:double-or-nothing","balls":4,"name":"Double or Nothing","tag":"Chaos Engineer Class","text":"Once per fight, take an action (0.5 s Preparation, 1 s Execution, 0.5 s Recovery): for the rest of the fight every hit by anyone, allies, enemies and you, deals ×2.","color":"#f1f5f9","icon":"assets/icons/ce-double-or-nothing.png"},{"id":"ce:critical-mass","balls":4,"name":"Critical Mass","tag":"Chaos Engineer Class","text":"Take an action (5 s Preparation, 4 s Execution, 0.5 s Recovery). For those 4 s, you can't take damage, and a d20 sets an Amp for every hit by anyone: ×1, +0.1 per point (a 20 is Amp ×3). If you're interrupted, it ends.","color":"#f1f5f9","icon":"assets/icons/ce-critical-mass.png"}];
+const $ = (id) => document.getElementById(id);
+let ac, how = null;
+const count = () => { $("count").textContent = pool.reduce((s, e) => s + e.balls, 0) + " balls in the Ability pool"; };
+count();
+for (const [id, name] of [[null, "Real odds"], ["win", "Always win"], ["lose", "Always lose"]]) {
+  const b = document.createElement("button"); b.type = "button"; b.textContent = name; b.setAttribute("aria-pressed", String(id === null));
+  b.onclick = () => { how = id; for (const x of $("pick").children) x.setAttribute("aria-pressed", String(x === b)); };
+  $("pick").append(b);
+}
+async function mark() {
+  while (!(await questionMark()));
+  ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
+  const show = clawMachine({ pool, tint: tintPicture, audio: { ctx: ac, out: ac.destination }, force: () => how }); window.show = show;
+  const got = await show; window.lastGot = got;
+  const e = pool.find((x) => x.id === got);
+  if (e) { const d = document.createElement("div"), s = document.createElement("span"), b = document.createElement("b"); d.className = "row"; s.textContent = "New Ability"; b.className = "up"; b.textContent = e.name; d.append(s, b); $("abilities").append(d); pool = pool.filter((x) => x !== e); count(); }
+  setTimeout(mark, 2500);
+}
+setTimeout(mark, 1200);
+</script>
+</body>
+</html>
