@@ -22,3 +22,11 @@ test("every tab of the sheet has plenty of its own, a few early and all by 2:30"
   }
   for (let i = 0; i < 200; i++) assert.ok(!/undefined|NaN/.test(extraPiece().html));
 });
+
+test("the card's count goes from 3 to 9,999, never down", async () => {
+  const { boxesAt } = await import("../public/js/ui/cosmos-card.js");
+  assert.equal(boxesAt(0), 3);
+  assert.equal(boxesAt(1), 9999);
+  let last = 0;
+  for (let k = 0; k <= 1; k += 0.001) { assert.ok(boxesAt(k) >= last && boxesAt(k) <= 9999); last = boxesAt(k); }
+});
