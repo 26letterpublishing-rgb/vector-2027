@@ -674,7 +674,8 @@ export class LobbyHost {
     if (!patch) return this.send({ type: "sh-error", text: "Nothing leaks: there are no notes to pull." }, playerId);
     useLeakScript(c, session);
     this.save();
-    this.toInbox({ kind: "hack", from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `Script leaked to ${c.name} (${chapter.name}, ${patch.readable} of ${patch.words} words readable).`, unread: false });
+    // The GM learns who, never what (no chapter, no word count), and the Inbox lights up (Jason, 2026-12-20).
+    this.toInbox({ kind: "hack", from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `Alert! ${c.name} has hacked into your script! They were able to see portions of it, but you can't tell what they saw!` });
     this.send({ type: "sh-leak", lines: patch.lines, words: patch.words, readable: patch.readable }, playerId);
     this.sendSignal(playerId);
   }

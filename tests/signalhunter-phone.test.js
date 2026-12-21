@@ -112,7 +112,10 @@ test("The GM's computer: Leaked Script sends a patch from the active chapter; no
   const leak = h.sent.find((m) => m.type === "sh-leak");
   assert.equal(leak.to, "p1");
   assert.equal(leak.readable, Math.round(leak.words * 0.6));
-  assert.match(h.inbox.find((e) => e.kind === "hack").text, /^Script leaked to Kai/);
+  const alert = h.inbox.find((e) => e.kind === "hack");
+  assert.match(alert.text, /^Alert! Kai has hacked into your script!/);
+  assert.doesNotMatch(alert.text, /Chapter 1|\d/, "never says which part or how much");
+  assert.equal(alert.unread, true, "it lights the Inbox");
   h.sent = [];
   h.fromPlayer("p1", { type: "sh-leak" });
   assert.match(h.sent.find((m) => m.type === "sh-error").text, /used up/);

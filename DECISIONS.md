@@ -7556,3 +7556,6 @@ Jason: "Let's update the 4 hour rest restore to '5 Core marks' instead of how it
 
 ## Black Market outcome "Ghost" is now "No-show" (2026-12-20)
 Jason: "Ghost" is too close to Ghostwalker. The outcome where nobody comes and the Yomi is gone is called **No-show** wherever a GM reads it (the Inbox order menu, the GM Handbook). The code still uses the id `ghost`, so saved orders keep working. Ghost Eyes, Ghostwalker and the Ghost Key item keep their names.
+
+## Leaked Script: the GM knows who, not what (2026-12-20)
+Jason: the GM should be told that a PC hacked into the script, but not what they got. The Inbox now says "Alert! Kai has hacked into your script! They were able to see portions of it, but you can't tell what they saw!" and counts as unread. *The chapter's name and the count of readable words are gone from it. Read Receipts keeps its quiet line.
