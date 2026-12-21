@@ -7589,3 +7589,8 @@ Jason: "The app takes a screenshot of its current state. The next time the playe
 - *It slides off by itself 60 seconds after the first touch, so nobody is ever stuck. Two fingers scribble too (no magnifier meanwhile).
 - The screen picture (`ui/screenpicture.js`, shared with the death save's melt) now draws dice symbols, side tabs, one-sided borders and sliders the way they look.
 There are 71 hallucinations now.
+
+## Hallucination #74: "hello?" (2026-12-21)
+Jason sent a recording: "Its just an audio of me saying "hello?" It would play at any time out of combat. no visuals". The clip is `public/assets/hallucinations/hello.m4a` (trimmed to the word, 0.8 s, a little louder); `helloVoice()` in `ui/hallucinations-extra.js`.
+- It plays once, through the Effects volume, only outside fights; it waits until the game's sound is on (like #63).
+There are 72 hallucinations now.

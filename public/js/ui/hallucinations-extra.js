@@ -8,6 +8,7 @@
 //   gameAd()                a full-screen ad for a dreadful pull-the-pin game (#61)
 //   cardPermission()        "Vector would like to access your credit card number." Okay → (just kidding) (#62)
 //   notificationPing()      a message-app notification sound, nothing else (#63; Jason's clip, 2026-12-16)
+//   helloVoice()            Jason's voice: "hello?", nothing else (#74; 2026-12-21)
 // #58 (the "???" item) lives in the Equipment list; fakeItemHTML() draws it.
 import { sound } from "./sound.js";
 import { setGlitchExtra as setGlitch } from "./deathscene.js";
@@ -222,16 +223,18 @@ export function cardPermission() {
 export { gameAd } from "./fakead.js";
 
 // ---------------------------------------------------------------- #63 the notification ping ---
-// Just the sound (Jason's clip: assets/hallucinations/notification-ping.m4a), through the Effects volume like every other sound.
-const PING_URL = "assets/hallucinations/notification-ping.m4a";
-let pingBuf = null;
-export async function notificationPing() {
+// ---------------------------------------------------------------- #74 "hello?" ---
+// Just a sound (Jason's own clips), through the Effects volume like every other sound.
+export const notificationPing = () => playClip("assets/hallucinations/notification-ping.m4a");
+export const helloVoice = () => playClip("assets/hallucinations/hello.m4a");
+const clips = {};
+async function playClip(url) {
   try {
     // iPhone: sound switches on only once a tap has finished, and resume() takes a moment, so wait for it
     await sound.resumeSoon?.(); // never waits for ever (a phone can hold resume() until the next tap)
     if (!sound.ready?.()) return false;
-    pingBuf ??= await fetch(PING_URL).then((r) => r.arrayBuffer()).then((a) => sound.ctx.decodeAudioData(a));
-    sound.playBuffer(pingBuf, sound.ctx.currentTime + 0.01, 1);
+    clips[url] ??= await fetch(url).then((r) => r.arrayBuffer()).then((a) => sound.ctx.decodeAudioData(a));
+    sound.playBuffer(clips[url], sound.ctx.currentTime + 0.01, 1);
     return true;
   } catch { return false; }
 }
