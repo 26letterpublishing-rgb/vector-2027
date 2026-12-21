@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Hallucination preview: jelly screen</title>
+<style>
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%;background:#050a07;color:#dcebe2;font:16px/1.45 Consolas,ui-monospace,Menlo,monospace;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+  .app{width:100%;max-width:430px;height:100%;margin:0 auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+  .logo{text-align:center;letter-spacing:10px;font-size:26px;color:#8ef0b4;padding-left:10px}
+  .bar{display:flex;justify-content:space-between;font-size:13px;color:#e8c37a}
+  .card{border:1px solid #24523a;border-radius:14px;background:#0a1711;padding:12px 14px}
+  .card h2{font-size:14px;letter-spacing:2px;color:#e6cf62;margin-bottom:6px;font-weight:700}
+  .card p{font-size:15px}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;font-size:14px;color:#9fb8aa}
+  .hp{color:#ff8fb0;letter-spacing:3px;font-size:15px}
+  .core{color:#7fd7ff;letter-spacing:3px;font-size:15px}
+  button{font:inherit;color:#d8ffe6;background:#12301f;border:1px solid #45d483;border-radius:12px;padding:10px 14px}
+  .tabs{display:flex;gap:6px;margin-top:auto}
+  .tabs span{flex:1;text-align:center;font-size:12px;padding:10px 0;border-radius:10px;border:1px solid #2b3f35;background:#0b1410}
+  .tabs .on{border-color:#e6cf62;color:#e6cf62}
+  .new{border-color:#4cc9f0;background:#0a1a22}
+  .new h2{color:#4cc9f0}
+  [hidden]{display:none!important}
+  #jelly{position:fixed;inset:0;width:100%;height:100%;touch-action:none;z-index:5}
+  #tip{position:fixed;left:0;right:0;bottom:calc(76px + env(safe-area-inset-bottom));z-index:9;text-align:center;pointer-events:none}
+  #tip span{display:inline-block;background:#1b1030;border:1px solid #b58cff;color:#eadcff;border-radius:12px;padding:8px 14px;font-size:14px;max-width:92%}
+  #tip button{pointer-events:auto;background:#2a174a;border-color:#b58cff;color:#fff}
+</style>
+</head>
+<body>
+<main class="app">
+  <div class="logo">VECTOR</div>
+  <div class="bar"><span>MARA QUILL</span><span>PLAY TIME <b id="clock">3h 12m 04s</b></span></div>
+  <section class="card new" id="msg" hidden><h2>MESSAGE FROM THE GM</h2><p>“Did your screen just move?”</p></section>
+  <section class="card"><h2>VITALS</h2><div class="hp">○○○○○○○○○○</div><div class="core">✕✕✕✕✕✕✕✕✕✕</div><div class="row"><span>Exertion 4 of 4</span><button data-b="Rested">Rest</button></div></section>
+  <section class="card"><h2>NETWORK TASK</h2><p>Pick up a sealed case from Locker 41. Do not shake it.</p><div class="row"><span>+30 Karma</span><button data-b="Claimed">Claim</button></div></section>
+  <section class="card"><h2>NETWORK TASK</h2><p>Feed the stray cat behind Saucer Street Auto. It knows your name.</p><div class="row"><span>+10 Karma</span><button data-b="Claimed">Claim</button></div></section>
+  <div class="tabs"><span>Stats</span><span>Vitals</span><span>Abilities</span><span class="on">Network</span><span>Gear</span></div>
+</main>
+<canvas id="jelly"></canvas>
+<div id="tip"><span>Tap or drag anything. Scribble to get rid of it.</span></div>
+<script type="module">
+import { screenPicture } from "./js/ui/screenpicture.js"; /*INLINE*/
+
+const $ = (id) => document.getElementById(id);
+// ---- the pretend app underneath: it stays live the whole time ----
+let secs = 3 * 3600 + 12 * 60 + 4;
+setInterval(() => { secs += 1; $("clock").textContent = `${Math.floor(secs / 3600)}h ${Math.floor(secs / 60) % 60}m ${String(secs % 60).padStart(2, "0")}s`; }, 1000);
+document.querySelectorAll("[data-b]").forEach((b) => { const was = b.textContent; b.onclick = () => { b.textContent = b.textContent === was ? `✓ ${b.dataset.b}` : was; }; });
+
+// ---- tunables ----
+const CELL = 5;            // px per simulation cell
+const BRUSH = 36;          // px, how wide a finger wipes
+const WIPE = 0.12;         // how much one 10 px of dragging wears away
+const ENOUGH = 0.65;       // this share wiped: the rest slides off by itself
+const RING_S = 0.55;       // seconds between ripples
+
+const cv = $("jelly");
+const gl = cv.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false });
+let W, H, nx, ny, h, hv, dx, dy, dvx, dvy, wear, data, rings, state, pic, tex, prog, u, last, acc, endT, msgTimer;
+
+const VS = `#version 300 es
+in vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
+const FS = `#version 300 es
+precision highp float; precision highp sampler2D;
+uniform sampler2D pic, sim; uniform vec2 size, grid; uniform float ratio; out vec4 o;
+vec4 S(vec2 p){ return texture(sim, (p / ${CELL.toFixed(1)} + .5) / grid); }
+float film(float w){ return 1. - smoothstep(.55, .72, w); }
+void main(){
+  vec2 p = vec2(gl_FragCoord.x, ratio * size.y - gl_FragCoord.y) / ratio;
+  float e = ${CELL.toFixed(1)} * 1.2;
+  vec4 c = S(p), l = S(p - vec2(e,0)), r = S(p + vec2(e,0)), t = S(p - vec2(0,e)), b = S(p + vec2(0,e));
+  vec2 g = vec2(r.z - l.z, b.z - t.z);                 // slope of the ripples
+  float a = film(c.w);
+  vec2 rim = vec2(film(r.w) - film(l.w), film(b.w) - film(t.w)); // rounded edge of what is left
+  vec2 n = g + rim * .55;
+  vec2 off = c.xy + g * 26. + rim * 7.;
+  vec2 q = p - off;
+  vec3 col = vec3(texture(pic, (q - off * .03) / size).r, texture(pic, q / size).g, texture(pic, (q + off * .03) / size).b);
+  vec3 N = normalize(vec3(-n * 1.6, 1.));
+  float shine = pow(max(dot(N, normalize(vec3(-.45, -.65, .9))), 0.), 46.) - pow(.7514, 46.);
+  float stir = clamp(length(n) * 1.5 + length(c.xy) * .012, 0., 1.);
+  col += vec3(.75, .95, 1.) * max(shine, 0.) * stir * .85;
+  col = mix(col, col * vec3(.93, 1.04, 1.06) + vec3(.012, .03, .035), stir);
+  col += vec3(.35, .5, .5) * smoothstep(.15, .75, length(rim)) * .35;
+  o = vec4(col, 1.) * a;
+}`;
+
+function setup() {
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const at = gl.getAttribLocation(prog, "a"); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+  u = Object.fromEntries(["pic", "sim", "size", "grid", "ratio"].map((k) => [k, gl.getUniformLocation(prog, k)]));
+  tex = [0, 1].map((i) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; });
+}
+
+// Armed: an empty sheet of glass over the app. The picture is taken at the first touch.
+function arm() {
+  W = innerWidth; H = innerHeight;
+  const ratio = Math.min(devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * ratio); cv.height = Math.round(H * ratio); cv.style.display = "";
+  nx = Math.ceil(W / CELL) + 1; ny = Math.ceil(H / CELL) + 1;
+  [h, hv, dx, dy, dvx, dvy, wear] = Array.from({ length: 7 }, () => new Float32Array(nx * ny));
+  data = new Float32Array(nx * ny * 4); rings = []; acc = 0; endT = 0; state = "armed";
+  gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.uniform1i(u.pic, 0); gl.uniform1i(u.sim, 1); gl.uniform2f(u.size, W, H); gl.uniform2f(u.grid, nx, ny); gl.uniform1f(u.ratio, cv.height / H);
+  $("msg").hidden = true; clearTimeout(msgTimer);
+  $("tip").innerHTML = "<span>Tap or drag anything. Scribble to get rid of it.</span>";
+}
+function begin() {
+  $("tip").innerHTML = "";
+  pic = screenPicture(2);
+  gl.activeTexture(gl.TEXTURE0); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pic);
+  state = "on"; last = performance.now(); requestAnimationFrame(frame);
+  msgTimer = setTimeout(() => { $("msg").hidden = false; }, 1200); // the real app moves on underneath
+}
+
+function brush(x, y, radius, fn) {
+  const R = radius / CELL, cx = x / CELL, cy = y / CELL;
+  for (let j = Math.max(0, Math.floor(cy - R)); j <= Math.min(ny - 1, Math.ceil(cy + R)); j += 1)
+    for (let i = Math.max(0, Math.floor(cx - R)); i <= Math.min(nx - 1, Math.ceil(cx + R)); i += 1) {
+      const d = Math.hypot(i - cx, j - cy) / R;
+      if (d < 1) fn(j * nx + i, (1 - d * d) ** 2);
+    }
+}
+function drip(x, y, amp) { rings.push({ x, y, t: 0, amp }); if (rings.length > 14) rings.shift(); }
+function drag(x0, y0, x1, y1) {
+  const len = Math.hypot(x1 - x0, y1 - y0), steps = Math.max(1, Math.ceil(len / 10));
+  for (let s = 1; s <= steps; s += 1) {
+    const x = x0 + ((x1 - x0) * s) / steps, y = y0 + ((y1 - y0) * s) / steps, px = (x1 - x0) / steps, py = (y1 - y0) / steps, k = len / steps / 10;
+    brush(x, y, BRUSH * 1.5, (i, f) => { dvx[i] += px * f * 0.034; dvy[i] += py * f * 0.034; });
+    brush(x, y, BRUSH, (i, f) => { wear[i] += WIPE * k * f ** 0.5; });
+  }
+}
+
+function step(dt) {
+  for (const r of rings) { r.t += dt; const a = r.amp * Math.sin((r.t / RING_S) * Math.PI * 2) * Math.exp(-r.t * 1.5); brush(r.x, r.y, 16, (i, f) => { hv[i] += a * f; }); }
+  rings = rings.filter((r) => r.t < 2.4);
+  const relax = (p, v, pull, back, drop) => {
+    for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
+      const k = j * nx + i;
+      const avg = (p[i ? k - 1 : k] + p[i < nx - 1 ? k + 1 : k] + p[j ? k - nx : k] + p[j < ny - 1 ? k + nx : k]) / 4;
+      v[k] = (v[k] + (avg - p[k]) * pull - p[k] * back) * drop;
+    }
+    for (let k = 0; k < p.length; k += 1) p[k] += v[k];
+  };
+  relax(h, hv, 0.36, 0.0008, 0.988);
+  relax(dx, dvx, 0.3, 0.012, 0.955); relax(dy, dvy, 0.3, 0.012, 0.955);
+  if (state === "ending") { // what is left thins out, from the wiped edges and from the top down
+    endT += dt;
+    for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) { const k = j * nx + i; wear[k] += 0.004 + 0.02 * Math.max(0, endT * 1.4 - j / ny); dvy[k] += 0.05 * (1 - Math.min(1, wear[k])); }
+  }
+}
+function frame(now) {
+  if (state !== "on" && state !== "ending") return;
+  acc = Math.min(acc + (now - last) / 1000, 0.05); last = now;
+  while (acc >= 1 / 60) { step(1 / 60); acc -= 1 / 60; }
+  let clear = 0;
+  for (let k = 0; k < wear.length; k += 1) { data[k * 4] = dx[k]; data[k * 4 + 1] = dy[k]; data[k * 4 + 2] = h[k]; data[k * 4 + 3] = wear[k]; if (wear[k] > 0.66) clear += 1; }
+  gl.activeTexture(gl.TEXTURE1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, nx, ny, 0, gl.RGBA, gl.FLOAT, data);
+  gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  const share = clear / wear.length;
+  window.jelly = { share, state };
+  if (state === "on" && share > ENOUGH) { state = "ending"; blub(70, 0.5, 0.5); }
+  if (share > 0.995) { finish(); return; }
+  requestAnimationFrame(frame);
+}
+function finish() {
+  state = "off"; cv.style.display = "none"; window.jelly = { share: 1, state };
+  $("tip").innerHTML = "<button>Play it again</button>"; $("tip").firstChild.onclick = arm;
+}
+
+// ---- a soft wet blub under the finger ----
+let ac, lastBlub = 0;
+function blub(f = 150, vol = 0.35, len = 0.22) {
+  ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== "running") ac.resume();
+  const t = ac.currentTime + 0.01, o = ac.createOscillator(), g = ac.createGain();
+  o.type = "sine"; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 2.3, t + len);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len + 0.02);
+}
+
+const fingers = new Map();
+cv.addEventListener("pointerdown", (e) => {
+  e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch { /* gone */ }
+  if (state === "armed") begin();
+  if (state !== "on") return;
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
+  drip(e.clientX, e.clientY, 0.075);
+  brush(e.clientX, e.clientY, BRUSH, (i, f) => { wear[i] += 0.1 * f; });
+  blub(120 + Math.random() * 60);
+});
+cv.addEventListener("pointermove", (e) => {
+  const f = fingers.get(e.pointerId); if (!f || state !== "on") return;
+  for (const p of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) { drag(f.x, f.y, p.clientX, p.clientY); f.x = p.clientX; f.y = p.clientY; }
+  if (Math.hypot(f.x - f.sx, f.y - f.sy) > 70) { f.sx = f.x; f.sy = f.y; drip(f.x, f.y, 0.035); if (e.timeStamp - lastBlub > 170) { lastBlub = e.timeStamp; blub(95 + Math.random() * 120, 0.14, 0.16); } }
+});
+for (const k of ["pointerup", "pointercancel"]) cv.addEventListener(k, (e) => fingers.delete(e.pointerId));
+addEventListener("resize", () => { if (state !== "off" && (innerWidth !== W || Math.abs(innerHeight - H) > 120)) arm(); });
+
+if (!gl) $("tip").innerHTML = "<span>This browser can't draw the jelly.</span>"; else { setup(); arm(); }
+</script>
+</body>
+</html>
