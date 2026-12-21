@@ -13,6 +13,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // The glass case, in metres or so; the chute is its front left corner.
 const X = 1, Z = 0.72, TOP = 2.72, CHUTE = { x: -0.46, z: 0.2, h: 0.62 }, HOME = { x: -0.73, z: 0.46 }, REST = 0.6, RAIL = 2.5;
+const STEP = 1 / 120; // physics always moves in equal steps: a short leftover step throws touching balls apart (Jason's phone, 2026-12-21)
 const CARD_MS = 45000; // *the card closes by itself after this long, so nobody is ever stuck
 const PINK = "#ff3fa4", CYAN = "#36fffb", GOLD = "#ffd95a";
 
@@ -306,12 +307,9 @@ export function clawMachine({ pool, tint = null, audio = null, calm = false, for
 
   // ---- the balls ----
   const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.8, 0) }); world.allowSleep = true; world.defaultContactMaterial.friction = 0.2; world.defaultContactMaterial.restitution = 0.28;
-  const wall = (x0, x1, y0, y1, z0, z1, group = 1) => {
-    const b = new CANNON.Body({ mass: 0, shape: new CANNON.Box(new CANNON.Vec3((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2)), collisionFilterGroup: group, collisionFilterMask: -1 });
-    b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); world.addBody(b);
-  };
-  wall(-X - 0.3, X + 0.3, -0.3, 0, -Z - 0.3, Z + 0.3, 2); wall(-X - 0.3, X + 0.3, 0, 4, -Z - 0.3, -Z); wall(-X - 0.3, X + 0.3, 0, 4, Z, Z + 0.3); wall(-X - 0.3, -X, -1, 4, -1, 1); wall(X, X + 0.3, 0, 4, -1, 1);
-  wall(-X, CHUTE.x, 0, 4, CHUTE.z, Z, 2); // the chute's space: shut to every ball but the one that's won (group 2)
+  // Floor and sides are endless planes, so nothing can get past them.
+  const plane = (x, y, z, rx, ry) => { const b = new CANNON.Body({ mass: 0, shape: new CANNON.Plane() }); b.position.set(x, y, z); b.quaternion.setFromEuler(rx, ry, 0); world.addBody(b); };
+  plane(0, 0, 0, -Math.PI / 2, 0); plane(0, 0, -Z, 0, 0); plane(0, 0, Z, 0, Math.PI); plane(-X, 0, 0, 0, Math.PI / 2); plane(X, 0, 0, 0, -Math.PI / 2);
   const ids = clawBalls(pool).sort(() => Math.random() - 0.5), r = clamp(Math.cbrt((2.5 * 0.36) / Math.max(1, ids.length) / 4.19), 0.12, 0.2);
   const ballGeo = new THREE.SphereGeometry(r, 28, 18), skins = new Map([...byId.values()].map((e) => [e.id, std({ map: ballSkin(e, tint), roughness: 0.14, metalness: 0.05 })]));
   const balls = ids.map((id, i) => {
@@ -321,8 +319,19 @@ export function clawMachine({ pool, tint = null, audio = null, calm = false, for
     body.position.set(left ? mix(-X + r, CHUTE.x, Math.random()) : mix(CHUTE.x + r, X - r, Math.random()), r + 0.1 + i * r * 0.55, mix(-Z + r, (left ? CHUTE.z : Z) - r, Math.random()));
     body.quaternion.setFromEuler(Math.random() * 6, Math.random() * 6, Math.random() * 6); world.addBody(body); return { id, mesh, body };
   });
-  for (let k = 0; k < 540; k += 1) world.step(1 / 60); // the pile settles before anyone sees it
+  // One step of the pile. The chute's column is kept clear by hand (a wall there kicked balls that were let go beside it), and nothing ever flies.
+  function tumble() {
+    world.step(STEP);
+    for (const { body: b } of balls) {
+      if (!b.collisionFilterMask || b.sleepState === 2) continue;
+      const p = b.position, v = b.velocity, dx = CHUTE.x + r - p.x, dz = p.z - CHUTE.z + r, n = v.length();
+      if (dx > 0 && dz > 0) { if (dx < dz) { p.x += dx; v.x = Math.max(0, v.x); } else { p.z -= dz; v.z = Math.min(0, v.z); } }
+      if (n > 6) v.scale(6 / n, v);
+    }
+  }
+  for (let k = 0; k < 1080; k += 1) tumble(); // the pile settles before anyone sees it
   for (const b of balls) b.body.sleep();
+  plane(0, TOP, 0, Math.PI / 2, 0); // a lid, once they're all in
 
   // ---- the claw ----
   const beam = box(0.09, 0.07, 2 * Z - 0.02, chrome, 0, RAIL + 0.08, 0), car = box(0.24, 0.13, 0.2, purple, 0, RAIL, 0), swing = new THREE.Group(); cab.add(swing);
@@ -345,7 +354,7 @@ export function clawMachine({ pool, tint = null, audio = null, calm = false, for
 
   // ---- the game ----
   let now = 0, m0 = 0, mode = "title", tries = CLAW.tries, left = CLAW.seconds, open = 0.5, cx = HOME.x, cz = HOME.z, vx = 0, vz = 0, L = REST, ax = 0, az = 0, wx = 0, wz = 0;
-  let target = null, held = null, plan = null, from = null, prize = null, reveal = null, power = 0, done = false, raf = 0, last = 0, result = null, over = null, card = null, sag = 0, hand = null;
+  let target = null, held = null, plan = null, from = null, prize = null, reveal = null, power = 0, done = false, raf = 0, last = 0, owed = 0, result = null, over = null, card = null, sag = 0, hand = null;
   const stick = { x: 0, z: 0 }, keys = new Set(), timers = [], lean = { k: 0, x: 0 }, later = (ms, fn) => timers.push(setTimeout(() => { if (!done) fn(); }, ms));
   const promise = new Promise((res) => { over = res; });
   const go = (m) => { mode = m; m0 = now; };
@@ -378,14 +387,15 @@ export function clawMachine({ pool, tint = null, audio = null, calm = false, for
   }
   function letGo(win) {
     const b = held; held = null; sag = 0; b.body.position.copy(b.mesh.position); b.body.velocity.set(win ? 0 : vx * 0.5 + (Math.random() - 0.5) * 0.3, 0, win ? 0 : vz * 0.5); b.body.angularVelocity.set(Math.random() * 5, 0, Math.random() * 5);
-    if (win) { b.body.collisionFilterMask = 1; prize = b; } else b.watch = true;
+    if (win) { b.body.collisionFilterMask = 0; prize = b; } else b.watch = true;
     world.addBody(b.body); b.body.wakeUp(); balls.push(b);
   }
   // While it carries a ball: one scare, and the moment it slips if it isn't a win
   function hold(part, k) {
-    if (!held) { open = mix(open, 0.2, 0.1); return; }
+    if (!held) { open = mix(open, 0.2, 0.05); return; }
     if (plan.scare && plan.scare[0] === part && k > plan.scare[1]) { plan.scare = null; sag = 1; snd.creak(); wz += 1.1 * (Math.random() < 0.5 ? -1 : 1); }
-    if (plan.slip && plan.slip[0] === part && k > plan.slip[1]) { snd.slip(); open = 0.34; letGo(false); say("IT SLIPPED", "", PINK, 1500); }
+    const p = held.mesh.position, edge = part === "carry" && p.x < CHUTE.x + r * 1.1 && p.z > CHUTE.z - r * 1.1; // never over the chute
+    if (plan.slip && plan.slip[0] === part && (k > plan.slip[1] || edge)) { snd.slip(); open = 0.34; letGo(false); say("IT SLIPPED", "", PINK, 1500); }
   }
   function finish(out) {
     if (done) return; done = true; cancelAnimationFrame(raf); timers.forEach(clearTimeout); clearTimeout(sayT); ro.disconnect(); removeEventListener("keydown", onKey, true); removeEventListener("keyup", onUp, true); snd.stop();
@@ -441,7 +451,7 @@ export function clawMachine({ pool, tint = null, audio = null, calm = false, for
         result = prize.id; snd.chute(); onPrize(result); world.removeBody(prize.body); balls.splice(balls.indexOf(prize), 1); snd.music(false); snd.win();
         reveal = { mesh: prize.mesh, q: prize.mesh.quaternion.clone() }; reveal.mesh.castShadow = false; reveal.mesh.visible = false; go("prize");
       }
-    } else if (mode === "miss") { open = mix(open, 0.5, 0.1); if (t > 0.9) { if (tries > 0) ready(); else go("lost"); } }
+    } else if (mode === "miss") { open = mix(open, 0.5, 0.05); if (t > 0.9) { if (tries > 0) ready(); else go("lost"); } }
     else if (mode === "lost") {
       if (!plan.said) { plan.said = true; snd.music(false); snd.aww(); say("OUT OF TRIES", "The machine keeps its balls", PINK, 2600); }
       power = calm ? 1 - span(t, 1.4, 2.4) : t < 1.4 ? 1 : Math.sin(t * 40) > t - 1.6 ? 0.7 : 0.08; if (t > 2.8) leave();
@@ -482,8 +492,8 @@ export function clawMachine({ pool, tint = null, audio = null, calm = false, for
   }
   function frame(time) {
     if (done) return; if (drop()) { finish(result); return; }
-    let dt = Math.min(0.25, (time - last) / 1000); last = time;
-    while (dt > 1e-4 && !done) { const s = Math.min(1 / 60, dt); dt -= s; now += s; sag = Math.max(0, sag - s * 1.2); play(s); if (balls.some((b) => b.body.sleepState !== 2)) world.step(s); }
+    owed = Math.min(0.25, owed + Math.max(0, time - last) / 1000); last = time;
+    while (owed >= STEP && !done) { owed -= STEP; now += STEP; sag = Math.max(0, sag - STEP * 1.2); play(STEP); if (balls.some((b) => b.body.sleepState !== 2)) tumble(); }
     if (done) return; draw(); raf = requestAnimationFrame(frame);
   }
   function size() {
