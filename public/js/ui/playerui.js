@@ -15,7 +15,9 @@ import { milestoneXp, coinFlipsLeft, coinTotal, coinReflipCost, checkBonus, newD
 import { openVendingMachine } from "./vending.js";
 import { abilityIcon, cardIcon } from "./abilityicons.js";
 import { ATTRIBUTE_COLORS, abilityColor } from "./attrcolors.js";
-import { diceColorsOn, colorsForRoll, tintTable } from "./dicecolors.js";
+import { diceColorsOn, colorsForRoll, tintTable, NULL_DIE_TINT } from "./dicecolors.js";
+import { addExtraDie } from "../engine/extradie.js"; // hallucination #76
+import { impLaugh, loadImpLaugh } from "./hallucinations-extra.js";
 import { spinDice } from "./die3d.js";
 import { sound } from "./sound.js";
 import { flipCoin } from "./coinflip.js";
@@ -736,6 +738,7 @@ const ask = ({ kicker, title, text = "", color = "#4ade80", buttons }) => new Pr
     <div class="confirm-actions">${buttons.map((b, i) => `<button class="menu-btn${b.primary ? " primary" : ""}" data-i="${i}" type="button">${escapeHtml(b.label)}</button>`).join("")}</div></div>`, { onClose: () => resolve(undefined) });
   layer.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => { resolve(buttons[Number(b.dataset.i)].value); close(); }));
 });
+const extraUsed = new Set(); // extra dice (#76) already spent here: an older copy of the sheet can still show one
 export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = () => false }) {
   // Result text after a check the GM sent with a target number (players' settings decide).
   const flashResult = (t, dc) => {
@@ -767,8 +770,10 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     // Dice tricks used on this check (engine/dicetricks.js); the GM's computer counts them.
     const tricksUsed = [];
     let inverted = false;
+    // The extra die (hallucination #76, engine/extradie.js): one that isn't theirs joins once their dice have settled.
+    const extraDie = () => { const e = getCharacter()?.extraDie; return e?.sides && !inFight() && !extraUsed.has(e.id) ? e : null; };
     const submit = () => {
-      lobby.sendCheckResult(check.id, run.values, run.throws.map((t) => t.results), null, { tricks: tricksUsed, invert: inverted });
+      lobby.sendCheckResult(check.id, run.values, run.throws.map((t) => t.results), null, { tricks: tricksUsed, invert: inverted, extra: Boolean(run.extra) });
       const t = inverted ? invertTotal(total(run.values), check.dc) ?? total(run.values) : total(run.values);
       const verdict = verdictText(t, check.dc, check.secret) || "Sent to the GM";
       // Insight (Black Market): no result card; the roll reveal said it (Jason, 2026-12-06).
@@ -794,17 +799,45 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
       const r = getRoller();
       const sides = run.pending.sides;
       const reveal = revealOn(inFight());
+      const visitor = extraDie();
+      if (visitor) loadImpLaugh();
       r.rollPool({
-        keepDice: reveal,
+        keepDice: reveal || Boolean(visitor),
         sides, colors: checkColors(), fusion: fuses, fuseGroups: fuses ? sides.map(() => check.attr) : null, title: throwTitle(),
         holdFused: (results) => Boolean(addThrow(JSON.parse(JSON.stringify(run)), c, results).pending),
         table: diceColorsOn() ? tintTable(tableDice(run)) : tableDice(run),
         fusePartners: fusePartners(run, c),
         subtitle: run.throws.length ? `Dice Explosion! ${poolText(sides)} sprouted` : describe,
-        onResolved: (results) => { $("diceRollTitle").textContent = reveal ? title : `${title} ${total(peek(results))}`; },
+        onResolved: (results) => { $("diceRollTitle").textContent = reveal && !visitor ? title : `${title} ${total(peek(results))}`; },
         onSettled: async (results) => {
           // The roll reveal (Jason, 2026-12-04), on the last throw (not while Dice Explosions! are still coming)
           const after = addThrow(JSON.parse(JSON.stringify(run)), c, results);
+          let extra = null; // what the extra die rolled
+          if (visitor && !after.pending) {
+            const shown = (values) => `${title} ${total(values)}`;
+            await new Promise((done) => { setTimeout(done, 600); }); // their own total first
+            impLaugh();
+            [extra] = await new Promise((done) => {
+              r.rollPool({
+                keepDice: true, fusion: false, sides: [visitor.sides], colors: [NULL_DIE_TINT], title: shown(after.values), subtitle: describe,
+                table: diceColorsOn() ? tintTable(tableDice(after)) : tableDice(after),
+                onResolved: ([v]) => { $("diceRollTitle").textContent = shown([...after.values, v]); }, onSettled: done,
+              });
+            });
+            addExtraDie(after, visitor.sides, extra);
+          }
+          // Keep this throw (and the extra die with it, once no Dice Explosions! are left to throw).
+          const keep = (values = results, joined = extra) => {
+            r.stop();
+            if (joined == null) { take(values, rollForMe); return; }
+            addThrow(run, c, values);
+            if (run.pending) { rollForMe(); return; }
+            addExtraDie(run, visitor.sides, joined);
+            extraUsed.add(visitor.id);
+            const sheet = getCharacter();
+            if (sheet) sheet.extraDie = null;
+            submit();
+          };
           if (reveal && !after.pending) {
             const ct = checkTotal({ results: after.values, skill: skillLv, corePenalty: corePenalty(c), modifier: bonus(after.values) });
             await playRollReveal({
@@ -820,27 +853,27 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
           const me = getCharacter();
           const tSession = me?.bmRoom?.session ?? null;
           const tricks = checkTrickOptions(me, { first: !run.throws.length, final: !after.pending, kind: after.pending ? null : resultKind(total(after.values), check.dc), session: tSession });
-          if (!canReroll() && !tricks.length) { r.stop(); take(results, rollForMe); return; }
+          if (!canReroll() && !tricks.length) { keep(); return; }
           const confirmRow = () => showRollConfirm({
-            host: $("diceRollActions"), total: total(peek(results)), label: title, reverence: reverenceOf(getCharacter()), cost: cost(), kismet: kismet(),
-            onConfirm: () => { r.stop(); take(results, rollForMe); },
-            onReroll: () => { spend(); rollForMe(); },
+            host: $("diceRollActions"), total: total(after.values), label: title, reverence: reverenceOf(getCharacter()), cost: cost(), kismet: kismet(),
+            onConfirm: () => keep(),
+            onReroll: () => { spend(); rollForMe(); }, // (the extra die comes back after a reroll)
             tricks,
             onTrick: async (id) => {
               const use = () => { markTrick(me, id, tSession); tricksUsed.push(id); };
               if (id === LUCKY_GLITCH) { use(); rollForMe(); return; }
               if (id === WEIGHTED_DICE) { use(); r.stop(); take(maxFaces(run.pending.sides), rollForMe); return; }
               if (id === PROBABILITY_BEND) {
-                const pick = await pickDieFace({ host: $("diceRollActions"), sides: run.pending.sides, results });
+                const pick = await pickDieFace({ host: $("diceRollActions"), sides: extra == null ? run.pending.sides : [...run.pending.sides, visitor.sides], results: extra == null ? results : [...results, extra] });
                 if (!pick) { confirmRow(); return; }
                 use();
+                if (pick.die === results.length) { keep(results, pick.face); return; }
                 const bent = [...results];
                 bent[pick.die] = pick.face;
-                r.stop();
-                take(bent, rollForMe);
+                keep(bent);
                 return;
               }
-              if (id === INVERTED_OUTCOME) { markTrick(me, id, tSession); me.reverence = (me.reverence || 0) - INVERT_COST; inverted = true; r.stop(); take(results, rollForMe); }
+              if (id === INVERTED_OUTCOME) { markTrick(me, id, tSession); me.reverence = (me.reverence || 0) - INVERT_COST; inverted = true; keep(); }
             },
           });
           styleTricks();

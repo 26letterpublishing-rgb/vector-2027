@@ -7601,3 +7601,11 @@ Jason: a small question mark fades in at the bottom right for 5 minutes; tapped,
 - *All four are equally likely. *Reverence still stops at 10. *After 60 s untouched the host spins the wheel. *Popups close by themselves after 45 s. *With No flashing on: no strobing, a softer red.
 - *Outside fights only. A fight hides the question mark and stops its 5 minutes; a fight that starts during the show ends it: if the wheel hadn't stopped, the question mark is there again after the fight.
 There are 73 hallucinations now.
+
+## Hallucination #76: the extra die (2026-12-21)
+Jason: "Make it a D12, with a 25% chance to be a D20. When it appears, have it look like the "Nul" dice. Add a funny gremlin laughing sound effect play when its rolled, and introduce the extra die after the other dice havs settled." The laugh is Jason's imp clip. Approved on `extra-die-preview.html`, with its number really counting ("yes i approve it").
+- It waits, unseen, for the player's next check rolled on the 3D dice outside a fight (GM checks, self-checks, Insight). Their dice settle, their total shows, then the die joins the pool (best two are kept).
+- *Not in fights and not in death saves. *Typed totals (physical dice) and Coin Flips don't use it up. *It never fuses or explodes. *A reroll throws their own dice again and the die comes back with them. *Probability Bend can set it.
+- The GM's computer arms it, picks its size and counts it once (`engine/extradie.js`, message `extra-die-arm`); the check in the GM's list says "(Extra die: d12 rolled 9)".
+- *The stream overlay doesn't show it, since hallucinations are private: what it added reads "Other".
+There are 74 hallucinations now.

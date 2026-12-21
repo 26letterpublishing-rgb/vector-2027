@@ -35,6 +35,7 @@ import { acidTrip } from "./acidtrip.js";
 import { jellyScreen, canJelly, jellyShowing } from "./jelly.js";
 import { questionMark, misfortune } from "./misfortune.js";
 import { applyWheelPrize } from "../engine/misfortune.js";
+import { armExtraDie } from "../engine/extradie.js";
 import { crawlCentipede } from "./centipede.js";
 import { buzzAround } from "./housefly.js";
 import { hideSpiderHead, forgetSpiderHead } from "./spiderhead.js";
@@ -706,6 +707,13 @@ const H = [
   // show and its wheel. Never tapped: skipped. The prizes are real (engine/misfortune.js). *Out of fights: it covers the
   // screen. *While a fight runs the question mark hides and its time stands still.
   { n: 75, name: "A question mark that opens the wheel of misfortune (its prizes are real)", fight: "out", ok: () => Boolean(me()) && !wheelUp, run() { offerWheel().catch((e) => { wheelUp = false; console.warn("hallucination 75", e); }); } },
+  // #76 (Jason, 2026-12-21; approved on extra-die-preview.html): their next check outside a fight gets one more die, a D12
+  // (25%: a D20) that looks like Null's, with an imp's laugh, after their own dice have settled. Real: its number goes in
+  // the pool (engine/extradie.js; the GM's computer arms it). Nothing shows when it's armed.
+  { n: 76, name: "An extra die joins their next check outside a fight (real)", fight: "any", ok: () => Boolean(me() && !me().extraDie), run() {
+    if (ROOM) { lobbyClient.armExtraDie(); return; }
+    return armExtraDie(me());
+  } },
   // #64 (Jason, 2026-12-16; approved on the broken jingle preview): 30 s after the Network tab is opened, the title
   // screen's broken jingle plays 4 times, a glitch glyph flashing for every note
   { n: 64, name: "The title screen's broken jingle, 4 times", fight: "any", ok: () => Boolean(sound.ready?.()), run() { armBrokenJingle(); } },
@@ -867,7 +875,7 @@ const IDS = {
   38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
-  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"],
+  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"],
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]

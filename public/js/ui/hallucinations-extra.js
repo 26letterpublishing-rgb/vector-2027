@@ -228,6 +228,12 @@ export { gameAd } from "./fakead.js";
 export const notificationPing = () => playClip("assets/hallucinations/notification-ping.m4a");
 export const helloVoice = (drop) => playClip("assets/hallucinations/hello.m4a", drop);
 const clips = {};
+// The extra die's laugh (#76): Jason's clip of an imp. loadImpLaugh() fetches it early, so it starts with the throw.
+const IMP = "assets/hallucinations/imp-laugh.m4a";
+export const impLaugh = () => playClip(IMP);
+export async function loadImpLaugh() {
+  try { if (sound.ctx) clips[IMP] ??= await fetch(IMP).then((r) => r.arrayBuffer()).then((a) => sound.ctx.decodeAudioData(a)); } catch { /* tried again when it plays */ }
+}
 async function playClip(url, drop = () => false) {
   try {
     // iPhone: sound switches on only once a tap has finished, and resume() takes a moment, so wait for it

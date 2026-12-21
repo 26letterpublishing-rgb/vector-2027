@@ -48,6 +48,7 @@ import { REST_RULES, canRest, restText, applyRest, restSummary } from "../engine
 import { ghostIntel, hasGhostEyes } from "../engine/hallucinations.js"; // Ghost Eyes hallucinations (2026-12-06)
 import { READ_RECEIPTS, LEAKED_SCRIPT, shUses, startReadReceipts, readReceiptsActive, hackedThreads, canLeakScript, useLeakScript, scriptPatch, leakReadable } from "../engine/signalhunter.js"; // Signal Hunter hacks (2026-12-07)
 import { hostCheckTricks, offerInverts, invertCheck } from "../engine/dicetricks.js"; // Dice tricks (2026-12-07)
+import { armExtraDie, replayExtra } from "../engine/extradie.js"; // #76 the extra die (2026-12-21)
 import { spendReverence as spendRev, armRevGlitch } from "../engine/revglitch.js"; // #68 the Reverence glitch (2026-12-16)
 import { applyWheelPrize } from "../engine/misfortune.js"; // #75 the wheel of misfortune (2026-12-21)
 const SKULL_BITE = "The flaming skull bites you"; // the start of #47's GM Inbox line (ui/hallucinations.js)
@@ -1305,6 +1306,13 @@ export class LobbyHost {
       this.save(); this.broadcast(); this.onChange();
       return;
     }
+    // #76 (2026-12-21): an extra die for this player's next check outside a fight (engine/extradie.js).
+    if (message.type === "extra-die-arm") {
+      const c = this.characters[playerId];
+      if (!c || !hasGhostEyes(c) || !armExtraDie(c)) return;
+      this.save(); this.broadcast(); this.onChange();
+      return;
+    }
     // #75 (2026-12-21): the wheel of misfortune stopped; its prize is real.
     if (message.type === "wheel-prize") {
       const c = this.characters[playerId];
@@ -1524,7 +1532,7 @@ export class LobbyHost {
     return list.length;
   }
 
-  checkResult(playerId, { id, results, throws, total, coin, tricks, invert }) {
+  checkResult(playerId, { id, results, throws, total, coin, tricks, invert, extra }) {
     const entry = this.checks?.find((c) => c.id === id && c.playerId === playerId && c.status === "waiting");
     const character = this.characters[playerId];
     if (!entry || !character) return;
@@ -1555,7 +1563,10 @@ export class LobbyHost {
     // The phone sends every throw; replaying them here checks the dice and
     // applies Die Fusion / Dice Explosions! the same way.
     const pool = Array.isArray(entry.pool) && entry.pool.length ? entry.pool : rollingDice(character, entry.attr);
-    const run = replayRun(character, pool, pool.map(() => entry.attr), Array.isArray(throws) ? throws : [results]);
+    const owners = pool.map(() => entry.attr);
+    // The extra die (hallucination #76) is the last throw.
+    const joined = extra && Array.isArray(throws) && throws.length > 1 && throws.every(Array.isArray) ? replayExtra(character, pool, owners, throws) : null;
+    const run = joined ? joined.run : replayRun(character, pool, owners, Array.isArray(throws) ? throws : [results]);
     // Dice that don't match the pool: keep the result anyway (marked), rather
     // than leaving the GM waiting forever.
     if (run) results = run.values;
@@ -1569,8 +1580,11 @@ export class LobbyHost {
     if (dt?.notes.length) entry.text = `${entry.text ? `${entry.text} ` : ""}(${dt.notes.join(", ")})`;
     const final = dt ? dt.total : check.total;
     Object.assign(entry, { status: "done", results, total: final, ...checkVerdict(final, entry.dc), doneAt: Date.now() });
-    if (dt) { this.save(); this.broadcast(); } // the player's uses (and Reverence) on their sheet
-    this.streamCheck(playerId, entry, { pool, throws: run ? (Array.isArray(throws) ? throws : [results]) : null, check, character });
+    if (joined?.sides) entry.text = `${entry.text ? `${entry.text} ` : ""}(Extra die: d${joined.sides} rolled ${joined.value})`;
+    if (dt || joined?.sides) { this.save(); this.broadcast(); } // the player's uses (and Reverence) on their sheet
+    // *The stream never shows the extra die (a hallucination is private): what it added counts as "Other".
+    if (joined) this.streamCheck(playerId, entry, { pool, throws: joined.mine, check: checkTotal({ results: joined.own.values }), character });
+    else this.streamCheck(playerId, entry, { pool, throws: run ? (Array.isArray(throws) ? throws : [results]) : null, check, character });
     this.afterCheck(playerId, entry, character);
   }
 
@@ -2161,6 +2175,7 @@ export class LobbyGuest {
     return this.sendLater({ type: "hallucination", name: String(name).slice(0, 120), truth: Boolean(truth) }, { fail: () => {} });
   }
   // #68 / #69 (2026-12-16): arm the Reverence glitch; the skull flew past me (the other PCs next).
+  armExtraDie() { return this.sendLater({ type: "extra-die-arm" }, { fail: () => {} }); }
   armRevGlitch() { return this.sendLater({ type: "rev-glitch-arm" }, { fail: () => {} }); }
   // #75: the wheel stopped here. With the GM away it shows on this phone now and counts once they're back.
   wheelPrize(prize) { return this.sendLater({ type: "wheel-prize", prize }, { apply: (c) => { applyWheelPrize(c, prize); return { ok: true }; }, fail: () => {} }); }
@@ -2198,7 +2213,7 @@ export class LobbyGuest {
   // total: a result the player worked out by hand (physical dice).
   sendCheckResult(id, results, throws = null, total = null, extra = {}) {
     // Kept and sent again until the GM's computer has it (it used to be lost: the GM saw "rolling…" for good).
-    return this.sendLater( { type: "check-result", id, results, throws, ...(total != null ? { total } : {}), ...(extra?.coin ? { coin: extra.coin } : {}), ...(extra?.tricks?.length ? { tricks: extra.tricks } : {}), ...(extra?.invert ? { invert: true } : {}) }, { fail: (text) => this.handlers.onError?.(text) });
+    return this.sendLater( { type: "check-result", id, results, throws, ...(total != null ? { total } : {}), ...(extra?.coin ? { coin: extra.coin } : {}), ...(extra?.tricks?.length ? { tricks: extra.tricks } : {}), ...(extra?.invert ? { invert: true } : {}), ...(extra?.extra ? { extra: true } : {}) }, { fail: (text) => this.handlers.onError?.(text) });
   }
 }
 
