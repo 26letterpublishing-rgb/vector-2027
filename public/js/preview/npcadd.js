@@ -31,10 +31,10 @@ function fresh() {
     ms: Number($("[data-ms-val]")?.textContent) || 0,
     library: DEFAULT_NPCS.map((t) => ({ ...t })),
     // The encounter being set up: library picks + quick ones.
-    enc: [{ t: DEFAULT_NPCS[1], n: 2 }],
+    enc: [{ t: DEFAULT_NPCS[0], n: 2 }],
     party: [{ name: "Jane", sprite: "Night-Shift-Nurse", color: "#14b8a6" }, { name: "John", sprite: "Mechanic", color: "#38bdf8" }],
     // The fight: who's on the map (by hex index).
-    map: { 9: { name: "Jane", sprite: "Night-Shift-Nurse", color: "#14b8a6" }, 17: { name: "John", sprite: "Mechanic", color: "#38bdf8" }, 14: { name: "Street Thug 1", sprite: DEFAULT_NPCS[1].sprite, color: DEFAULT_NPCS[1].color } },
+    map: { 9: { name: "Jane", sprite: "Night-Shift-Nurse", color: "#14b8a6" }, 17: { name: "John", sprite: "Mechanic", color: "#38bdf8" }, 14: { name: "Street Thug 1", sprite: DEFAULT_NPCS[0].sprite, color: DEFAULT_NPCS[0].color } },
     cards: { enc: null, fight: null },
     fightOpen: false,
     armed: null,

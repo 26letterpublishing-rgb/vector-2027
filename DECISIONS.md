@@ -7559,3 +7559,6 @@ Jason: "Ghost" is too close to Ghostwalker. The outcome where nobody comes and t
 
 ## Leaked Script: the GM knows who, not what (2026-12-20)
 Jason: the GM should be told that a PC hacked into the script, but not what they got. The Inbox now says "Alert! Kai has hacked into your script! They were able to see portions of it, but you can't tell what they saw!" and counts as unread. *The chapter's name and the count of readable words are gone from it. Read Receipts keeps its quiet line.
+
+## OP Johnson is maxed out (2026-12-20)
+Jason: OP Johnson is "almost a 'joke' character that's way too strong", not a default enemy. "Max out OP Johnson whenever he is mentioned." The built-in one (`DEFAULT_NPCS`) is now Rating 16 and Skill level 6 in everything, and comes last in the list, after the Street Thug and the Network Enforcer. As with the Street Thug, a GM's saved NPC library keeps what it already holds. In Explore Features the Rating 1 opponent is no longer OP Johnson; Jason asked for another name: *Jimmy Doe, to go with John and Jane Doe.

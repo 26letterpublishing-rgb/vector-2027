@@ -12,9 +12,9 @@ import { applyNpcGear, npcGearError } from "./npcgear.js";
 const KEY = "vector.npcs";
 
 export const DEFAULT_NPCS = [
-  { id: "op-johnson", name: "OP Johnson", sprite: "Combat-Specialist", color: "#fb923c", rating: 1, skill: 1 },
   { id: "street-thug", name: "Street Thug", sprite: "Laborer", color: "#f43f5e", rating: 2, skill: 1, threshold: 1 }, // Jason 2026-12-20: Threshold 1
   { id: "network-enforcer", name: "Network Enforcer", sprite: "Cyborg-Synthetic-Arm", color: "#ef4444", rating: 5, skill: 2 },
+  { id: "op-johnson", name: "OP Johnson", sprite: "Combat-Specialist", color: "#fb923c", rating: 16, skill: 6 }, // Jason 2026-12-20: a joke, far too strong; last in the list
 ];
 
 export function loadNpcs(storage = globalThis.localStorage) {

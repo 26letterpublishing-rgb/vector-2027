@@ -1,5 +1,5 @@
 // Vector - naked combat playtest. Wires the engine to the screen.
-// One tester runs both sides: GM view controls OP Johnson (NPC), the
+// One tester runs both sides: GM view controls Jimmy Doe (NPC), the
 // John Doe view controls John (PC). Both views share one combat.
 import { firstArrival, cleanHeldId } from "./net/held.js";
 import { PhysicalDiceRoller } from "./dice-roller.js";
@@ -111,7 +111,7 @@ const secureRandom = () => crypto.getRandomValues(new Uint32Array(1))[0] / 42949
 
 // Encounter mode: the GM started this fight from the room lobby (Encounter
 // tab) with the party's characters and NPCs from the library. Otherwise this
-// is Explore Features (John, Jane and OP Johnson).
+// is Explore Features (John, Jane and Jimmy Doe).
 export const ENCOUNTER = (() => {
   if (!new URLSearchParams(location.search).has("encounter")) return null;
   try {
@@ -135,7 +135,7 @@ const PRACTICE_CHAR = (() => {
 // The GM can still change it before Begin Combat; phones follow the GM's size.
 export const board = createBoard(clampArena(ENCOUNTER?.arena || {}));
 
-// Explore Features fighters: two PCs (John and Jane Doe) and OP Johnson.
+// Explore Features fighters: two PCs (John and Jane Doe) and Jimmy Doe, the one to hit (OP Johnson until 2026-12-20).
 const setup = ENCOUNTER
   ? Object.fromEntries(ENCOUNTER.fighters.map((f) => [f.id, { name: f.name, team: f.team, sprite: f.sprite }]))
   : PRACTICE
@@ -143,7 +143,7 @@ const setup = ENCOUNTER
     : {
     john: { name: "John Doe", team: "pc", rating: 1, sprite: "Commuter", reverence: 0 },
     jane: { name: "Jane Doe", team: "pc", rating: 1, sprite: "Night-Shift-Nurse", reverence: 0 },
-    op: { name: "OP Johnson", team: "npc", rating: 1, sprite: "Combat-Specialist" },
+    op: { name: "Jimmy Doe", team: "npc", rating: 1, sprite: "Combat-Specialist" },
   };
 if (ENCOUNTER) for (const f of ENCOUNTER.fighters) IDENTITY[f.id] = { color: f.color, colorDark: f.colorDark };
 const FIGHTER_IDS = Object.keys(setup);
@@ -1051,7 +1051,7 @@ export const controls = (unit) => {
   // GM view answers for the NPCs; each PC view answers for that one PC.
   return app.view === "gm" ? unit.character.team === "npc" : unit.id === app.view;
 };
-// The fighter a view is "about" (sheet, ring focus): the GM's is OP Johnson.
+// The fighter a view is "about" (sheet, ring focus): the GM's is Jimmy Doe.
 // (A phone's state comes from the GM, so fall back to any fighter that exists.)
 export const viewUnitId = () => {
   const id = app.view === "gm" ? FIGHTER_IDS.find((x) => setup[x].team === "npc") || FIGHTER_IDS[0] : app.view;

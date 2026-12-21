@@ -161,7 +161,7 @@ function hallucinationsHTML() {
     <small class="fine" data-anim-ghost-said aria-live="polite"></small>`;
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-// A short magenta line at the bottom of the screen: what to do next to see it (e.g. "Attack OP Johnson").
+// A short magenta line at the bottom of the screen: what to do next to see it (e.g. "Attack Jimmy Doe").
 function ghostHint(text) {
   document.querySelector(".ge-explore-hint")?.remove();
   if (!text) return;

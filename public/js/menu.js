@@ -202,7 +202,7 @@ function exploreHTML() {
   return `<section class="term-screen">
     <div data-status="explore:1"></div>
     <h1 class="term-head">EXPLORE FEATURES</h1>
-    <p class="term-line">The sandbox: John, Jane and OP Johnson, 9,999 Karma, everything on sale.</p>
+    <p class="term-line">The sandbox: John, Jane and Jimmy Doe, 9,999 Karma, everything on sale.</p>
     <p class="term-line">The Newbie Room is a real room, just like a new game: Cart Mart starts with only the starting weapons, the character has 0 XP and 0 Karma, and the sheet only shows what their INT allows. This tab is the GM; a second tab plays one brand-new random character. Keep both tabs open side by side.</p>
     <nav class="term-opts">
       <a class="term-opt" href="duel.html">&gt; PLAYTEST SANDBOX</a>

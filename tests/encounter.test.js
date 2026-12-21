@@ -24,11 +24,18 @@ test("the built-in Street Thug starts with Threshold 1 (Jason, 2026-12-20)", asy
   const { hpThreshold } = await import("../public/js/engine/rules.js");
   const thug = buildNpc(DEFAULT_NPCS.find((n) => n.id === "street-thug"), "npc-street-thug-1");
   assert.equal(hpThreshold(thug), 1);
-  assert.equal(validateNpc(DEFAULT_NPCS[1]), null);
+  assert.equal(validateNpc(DEFAULT_NPCS[0]), null);
+});
+
+test("OP Johnson is maxed out and last in the list (Jason, 2026-12-20)", () => {
+  const op = DEFAULT_NPCS.at(-1);
+  assert.deepEqual([op.id, op.rating, op.skill], ["op-johnson", 16, 6]);
+  assert.equal(validateNpc(op), null);
+  assert.ok(buildNpc(op, "npc-op-1"));
 });
 
 test("one character plus NPCs makes an encounter; repeated NPCs are numbered", () => {
-  const enc = buildEncounter({ pcs: [{ character: ana, playerId: "p1" }], npcs: [{ template: DEFAULT_NPCS[1], count: 2 }], mode: "teams" });
+  const enc = buildEncounter({ pcs: [{ character: ana, playerId: "p1" }], npcs: [{ template: DEFAULT_NPCS[0], count: 2 }], mode: "teams" });
   assert.deepEqual(enc.fighters.map((f) => f.name), ["Ana", "Street Thug 1", "Street Thug 2"]);
   assert.deepEqual(enc.seats, { "pc-ana": "p1" });
   assert.equal(enc.mode, "teams");
@@ -39,7 +46,7 @@ test("one character plus NPCs makes an encounter; repeated NPCs are numbered", (
 });
 
 function fightTo(step, { reverence }) {
-  const enc = buildEncounter({ pcs: [{ character: ana, playerId: "p1" }], npcs: [{ template: DEFAULT_NPCS[0], count: 1 }] });
+  const enc = buildEncounter({ pcs: [{ character: ana, playerId: "p1" }], npcs: [{ template: { ...DEFAULT_NPCS.find((n) => n.id === "op-johnson"), rating: 1, skill: 1 }, count: 1 }] });
   const c = new Combat({ board: createBoard({ cols: 8, rows: 4 }), fighters: enc.fighters, rng: () => 0.25 });
   c.place("pc-ana", { col: 1, row: 1 });
   c.place("npc-op-johnson-1", { col: 2, row: 1 });
