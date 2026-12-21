@@ -36,6 +36,11 @@ import { jellyScreen, canJelly, jellyShowing } from "./jelly.js";
 import { questionMark, misfortune } from "./misfortune.js";
 import { applyWheelPrize } from "../engine/misfortune.js";
 import { clawMachine } from "./clawmachine.js";
+import { cosmos, COSMOS_CARD } from "./cosmos.js";
+import { burstCard } from "./cosmos-card.js";
+import { showInsightCard } from "./playerui.js";
+import { queueCard, runCardQueue } from "../fight/cards.js";
+import { insightTier } from "../engine/insight.js";
 import { applyClawPrize } from "../engine/clawprize.js";
 import { lottery, abilityInfo } from "../engine/abilities.js";
 import { abilityColor } from "./attrcolors.js";
@@ -46,7 +51,7 @@ import { crawlCentipede } from "./centipede.js";
 import { buzzAround } from "./housefly.js";
 import { hideSpiderHead, forgetSpiderHead } from "./spiderhead.js";
 import { skullFlyBy } from "./skullflyby.js";
-import { settingsGlitch, showBug, selfMessageText, fakeItemHTML, wireFakeItem, countdown, mirrorScreen, gameAd, cardPermission, notificationPing, helloVoice } from "./hallucinations-extra.js";
+import { settingsGlitch, showBug, selfMessageText, fakeItemHTML, wireFakeItem, countdown, mirrorScreen, gameAd, cardPermission, notificationPing, helloVoice, impLaugh, loadImpLaugh } from "./hallucinations-extra.js";
 import { deathSceneShowing } from "./deathscene.js";
 import { fakeDelete, fakeDeleteOn } from "./fakedelete.js";
 import { burgerPuck, burgerOn } from "./burger.js";
@@ -60,7 +65,7 @@ import { CONFIG } from "../engine/config.js";
 import { NETWORK_STATS, ELIMINATION } from "../engine/network.js";
 import { hexCenter } from "../engine/hexgrid.js";
 import { bmDealer } from "../engine/blackmarket.js";
-import { hasGhostEyes, isPresent, newGhostClock, tickGhostQueue, pickFresh, PresentTimers, ghostIntel, markIgnored, markDone } from "../engine/hallucinations.js";
+import { hasGhostEyes, isPresent, newGhostClock, tickGhostQueue, pickFresh, PresentTimers, ghostIntel, markIgnored, markDone, watchMilestone } from "../engine/hallucinations.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -335,6 +340,34 @@ async function offerClaw() {
   }
   clawUp = false;
   markOver(own, "claw-machine", tapped);
+}
+// #81: it waits in the queue for a Milestone that brings no Insight card (clock.cosmos, watched every tick), then takes its
+// place among the unlock cards once the reward is chosen: a fake Insight card, and 3 minutes of too much information. A fight
+// ends it; one that starts before the card shows puts it off until after the fight.
+let cosmosAt = 0; // when it could first play: a moment later, in case another reward card is on its way
+function cosmosReady() {
+  if (!ROOM) return Boolean(me()); // Explore Features: at once
+  const ok = Boolean(clock?.cosmos?.due) && !app.milestoneQueued && app.milestonePicked == null;
+  if (!ok) { cosmosAt = 0; return false; }
+  cosmosAt ||= Date.now();
+  return Date.now() - cosmosAt > 1500;
+}
+function playCosmos() {
+  const own = clock, sound3 = () => { const out = bus(); return out ? { ctx: sound.ctx, out } : null; };
+  return new Promise((over) => {
+    queueCard(async (done) => {
+      if (inFight()) { if (own) { own.queue.push("cosmos"); saveClock(); } done(); return over(); }
+      if (own) { delete own.cosmos; saveClock(); }
+      loadImpLaugh();
+      try {
+        const { layer } = showInsightCard(me(), COSMOS_CARD), fight = setInterval(() => { if (inFight()) layer.remove(); }, 200);
+        await burstCard(layer, { calm: noFlashOn(), audio: sound3() }).finally(() => { clearInterval(fight); layer.remove(); });
+      } finally { done(); }
+      if (!inFight()) await cosmos({ who: me()?.name || "", calm: noFlashOn(), audio: sound3(), laugh: impLaugh, drop: inFight });
+      over();
+    });
+    runCardQueue();
+  });
 }
 function bsod() {
   let taps = 0;
@@ -825,6 +858,8 @@ const H = [
   // #80 (Jason, 2026-12-21; approved on claw-preview.html): the wheel's question mark, but it opens a claw machine full of the
   // balls in their own Ability pool. Three tries; a ball that's won is a real new Ability (engine/clawprize.js).
   { n: 80, name: "A question mark that opens a claw machine (a ball won is a real Ability)", fight: "out", ok: () => !clawUp && lottery(me()).length > 0, run() { clawHold = hold(offerClaw().catch((e) => { clawUp = false; console.warn("hallucination 80", e); }), { paused: inFight }); } },
+  // #81 (Jason, 2026-12-21; approved on the cosmos previews): needs 6 Insights, then a Milestone without a real Insight card.
+  { n: 81, name: "A fake Insight card, \"You feel the cosmos!\": 3 minutes of way too much information", fight: "out", ok: cosmosReady, run() { hold(playCosmos().catch((e) => console.warn("hallucination 81", e))); } },
   // #64 (Jason, 2026-12-16; approved on the broken jingle preview): 30 s after the Network tab is opened, the title
   // screen's broken jingle plays 4 times, a glitch glyph flashing for every note
   { n: 64, name: "The title screen's broken jingle, 4 times", fight: "any", ok: () => Boolean(sound.ready?.()), run() { armBrokenJingle(); } },
@@ -986,7 +1021,7 @@ const IDS = {
   37: ["burger", "Cheeseburger puck"], 38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
-  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"], 80: ["claw-machine", "Claw machine"],
+  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"], 80: ["claw-machine", "Claw machine"], 81: ["cosmos", "You feel the cosmos!"],
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]
@@ -1191,6 +1226,11 @@ function tickClock() {
   if (key !== clockKey) { clockKey = key; clock = loadClock(key); }
   const before = JSON.stringify(clock);
   const fresh = tickGhostQueue(clock, { playMs: lobbyClient.realPlayMs ?? lobbyClient.clockMs, nul: attributeRating(c, "NUL"), pick: () => pickFresh(H.map((h) => h.id), clock) });
+  if (clock.queue.includes("cosmos")) {
+    const was = JSON.stringify(clock.cosmos);
+    clock.cosmos = watchMilestone(clock.cosmos, { pending: (c.pendingMilestones || []).map((m) => m.n), tier: insightTier(c) });
+    if (JSON.stringify(clock.cosmos) !== was) saveClock();
+  }
   // The scarecrow, picked while practising: at once.
   if (fresh.includes("scarecrow") && inPractice() && !slotTaken() && playScarecrow()) { take("scarecrow"); logScarecrow(); }
   drain(fresh);
@@ -1230,8 +1270,9 @@ function drain(fresh) {
   // The Newbie Room: always 5 s (Jason, 2026-12-16: "In the Newbie room only, the timer only waits 5 seconds ever
   // between hallucinations").
   const gap = lobbyClient?.newbie ? NEWBIE_GAP_MS : (RUN_GAPS_MS[runPlayed - 1] ?? GAP_MS);
-  if (runPlayed && Date.now() - lastPlayAt < gap) return;
-  let id = ready[0];
+  const now81 = ready.includes("cosmos"); // right after its Milestone, ahead of the line
+  if (!now81 && runPlayed && Date.now() - lastPlayAt < gap) return;
+  let id = now81 ? "cosmos" : ready[0];
   if (inFight() && !away) {
     const now = ready.find((x) => fresh.includes(x)); // picked during this fight: at once
     if (now) id = now;

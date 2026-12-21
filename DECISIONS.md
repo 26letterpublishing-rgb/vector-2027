@@ -7677,3 +7677,15 @@ Jason: "Id like for if the question marks are missed from the 5 minute period, t
 - Untapped for its 5 minutes, it goes to the back of that player's queue. Tapped once, it's done; ignored 3 times (3 showings in all), it's done until it's picked again in a later round, with 3 new chances.
 - *At least 40 s pass before it shows again (5 s in the Newbie Room), and like the rest of the queue it waits for a touch if the player has been away 3 minutes. *The GM's Inbox reports the question mark only the first time.
 - The count is kept on the phone (`clock.ignored`, `markIgnored` in engine/hallucinations.js), so closing the app between showings doesn't reset it.
+
+## Hallucination #81: "You feel the cosmos!" (2026-12-21)
+Jason: "it requires a character to have at least 6 Insight unlocks. Next time that character gets a Milestone reward that doesn't include a real insight card, they get a fake one called Insight Unlocked: You feel the cosmos! Its a hallucination that ads WAY too much information all over the screen. Made up stuff, some could be real. It affects every tab. The screen is absolutely overwhelming. Lasts 3 full minutes before glitching with the gremlin laugh and returning to normal." Approved on the cosmos previews: "add it to the app".
+- The card: "I want the brain to pulseate and grow until it breaks the box. While that happens text shows up that says you unlocked 3 new info boxes! The number 3 gets bigger as the brain grows. up to 9,999". *A normal-looking card for 2 s, 8 s of growing; Got it only sets it off sooner. *It isn't kept in the Inbox's Tutorial Notifications.
+- Popups: none for 10 s, 3 by 1:00, 8 by 2:00, half by 2:30, the rest by 2:50 (Jason). *How many "all" is depends on the screen, about 43 on a phone.
+- "The new information in the tabs should be expanded": *11 to 17 made-up pieces in every tab, 5 by 1:00, 10 by 2:00, all by 2:30; from then on the tab never ends. Lines to tap that open more.
+- Picked from the queue like any other, it waits there (kept on the phone) until its Milestone. *Only Milestones awarded after it was picked count; every kind does (party, personal, Superior Reverence). It plays once the waiting rewards are chosen or put off, ahead of anything else in the queue. In Explore Features it plays at once.
+- *Outside fights only. A fight before the card shows puts it off until after the fight; one that starts during it ends it.
+- *No flashing: no shaking, flash or flying pieces.
+- An exception to "show only real game data": everything it adds is made up, over the player's own screen. The real buttons keep working under it.
+- Code: `ui/cosmos.js` (the 3 minutes), `ui/cosmos-tabs.js` (inside the sheet), `ui/cosmos-card.js` (the card), `watchMilestone` in engine/hallucinations.js, `playCosmos` in ui/hallucinations.js.
+There are 81 hallucinations now (1 to 81, no gaps).

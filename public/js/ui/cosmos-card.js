@@ -40,11 +40,12 @@ function noises(audio) {
 }
 
 export async function burstCard(layer, { calm = false, audio = null } = {}) {
-  const card = layer.querySelector(".celebrate-card"), stage = layer.querySelector(".brain-stage"), brain = stage.firstElementChild, ok = layer.querySelector("[data-ok]");
+  const card = layer.querySelector(".celebrate-card"), stage = layer.querySelector(".brain-stage"), brain = stage.firstElementChild, shut = layer.querySelector("[data-ok]"), ok = shut.cloneNode(true);
+  shut.replaceWith(ok); ok.focus({ preventScroll: true }); // (without the button's own closing)
   if (!document.getElementById("cz-card-css")) { const s = document.createElement("style"); s.id = "cz-card-css"; s.textContent = CSS; document.head.append(s); }
   const noise = noises(audio), wait = (ms) => new Promise((r) => setTimeout(r, ms));
   // Got it doesn't close this one: it only sets it off sooner.
-  await new Promise((go) => { ok.addEventListener("click", (e) => { e.stopImmediatePropagation(); go(); }, true); setTimeout(go, START_MS); });
+  await new Promise((go) => { ok.addEventListener("click", go); setTimeout(go, START_MS); });
   if (!layer.isConnected) return;
 
   layer.classList.add("cz-card"); layer.scrollTop = 0;

@@ -1,4 +1,4 @@
-// "You feel the cosmos!" (hallucination preview; Jason, 2026-12-21): a fake INSIGHT UNLOCKED card, then far too much
+// "You feel the cosmos!" (hallucination #81; Jason, 2026-12-21): a fake INSIGHT UNLOCKED card, then far too much
 // information over every screen and every tab for 3 full minutes. Some of it is even true. It ends in a glitch with the
 // gremlin's laugh, and everything is as it was.
 //   COSMOS_CARD                      what the fake card says (showInsightCard's level)

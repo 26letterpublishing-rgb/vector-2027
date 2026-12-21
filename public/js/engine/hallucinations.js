@@ -93,6 +93,17 @@ export function markIgnored(clock, id) {
 }
 export function markDone(clock, id) { if (clock.ignored) delete clock.ignored[id]; }
 
+// #81 (Jason, 2026-12-21): "it requires a character to have at least 6 Insight unlocks. Next time that character gets a
+// Milestone reward that doesn't include a real insight card, they get a fake one". Kept in the clock while it waits:
+// watch = { pending: the reward numbers waiting last time, tier: their Insight then, due }. Returns the new one.
+export const COSMOS_INSIGHTS = 6;
+export function watchMilestone(watch, { pending = [], tier = 0 }) {
+  const now = { pending: [...pending], tier, due: Boolean(watch?.due) };
+  if (!watch) return now; // only rewards from here on
+  if (pending.some((n) => !watch.pending.includes(n)) && tier >= COSMOS_INSIGHTS && tier <= watch.tier) now.due = true;
+  return now;
+}
+
 // ---- Timers that count down only while the player is present ----
 export class PresentTimers {
   constructor() { this.list = new Map(); this.next = 0; }

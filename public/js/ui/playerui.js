@@ -176,7 +176,9 @@ export function showInsightCard(character, level, onDone = () => {}) {
   layer.querySelector("[data-ok]").addEventListener("click", close);
   layer.querySelector("[data-ok]").focus({ preventScroll: true });
   sound.unlockFanfare();
-  saveNote({ key: `insight-card${level.tier}`, title: `Insight: ${level.name} (INT ${level.int})`, text: level.text });
+  // (tier 0: the fake one of hallucination #81, ui/cosmos-card.js. It isn't kept.)
+  if (level.tier) saveNote({ key: `insight-card${level.tier}`, title: `Insight: ${level.name} (INT ${level.int})`, text: level.text });
+  return { layer, close };
 }
 
 // A short "how this works" tutorial, shown when something first matters.
