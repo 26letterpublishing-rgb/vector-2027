@@ -38,11 +38,17 @@
 </section>
 <script type="module">
 import { PhysicalDiceRoller, NEGATIVE_TINT } from "./js/dice-roller.js";
-import { playGremlinLaugh } from "./js/ui/gremlinlaugh.js";
 
 const D20_CHANCE = 0.25; // Jason: "Make it a D12, with a 25% chance to be a D20"
 const PAUSE_MS = 600;    // the player's own total shows this long first
 const $ = (id) => document.getElementById(id);
+const LAUGH = "assets/hallucinations/imp-laugh.m4a"; // Jason's clip (2026-12-21), silence trimmed
+const laughBytes = LAUGH.startsWith("data:") ? Promise.resolve(Uint8Array.from(atob(LAUGH.split(",")[1]), (c) => c.charCodeAt(0)).buffer) : fetch(LAUGH).then((r) => r.arrayBuffer());
+let laughSound = null;
+async function laugh() {
+  const a = audio(); laughSound ||= await a.decodeAudioData((await laughBytes).slice(0));
+  const s = a.createBufferSource(); s.buffer = laughSound; s.connect(a.destination); s.start(); window.laughs = (window.laughs || 0) + 1;
+}
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let ac;
 const audio = () => { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== "running") ac.resume(); return ac; };
@@ -62,11 +68,11 @@ const throwDice = (options) => new Promise((done) => roller.rollPool({ keepDice:
 
 const buttons = [...document.querySelectorAll(".pv button")];
 async function check(force) {
-  buttons.forEach((b) => { b.disabled = true; }); $("last").textContent = ""; audio();
+  buttons.forEach((b) => { b.disabled = true; }); $("last").textContent = ""; audio(); 
   const own = await throwDice({ sides: OWN });
   await wait(PAUSE_MS);
   const sides = Number(force) || (Math.random() < D20_CHANCE ? 20 : 12), was = total(own);
-  playGremlinLaugh(audio(), audio().destination);
+  laugh();
   const [extra] = await throwDice({ sides: [sides], colors: [NEGATIVE_TINT], before: own, title: `Stealth ${was}`, table: own.map((value, i) => ({ sides: OWN[i], value, group: null })) });
   const now = total([...own, extra]);
   window.lastRoll = { own, sides, extra, was, now };
@@ -77,7 +83,7 @@ async function check(force) {
   buttons.forEach((b) => { b.disabled = false; });
 }
 document.querySelectorAll("[data-roll]").forEach((b) => { b.onclick = () => check(b.dataset.roll); });
-$("laugh").onclick = () => playGremlinLaugh(audio(), audio().destination);
+$("laugh").onclick = () => laugh();
 </script>
 </body>
 </html>
