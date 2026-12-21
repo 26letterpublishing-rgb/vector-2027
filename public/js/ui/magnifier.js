@@ -71,7 +71,11 @@ function mirrorTick() {
   copyCanvases();
   mirrorLoop = requestAnimationFrame(mirrorTick);
 }
+// While something is climbing out of the lens (ui/spiderhead.js) it stays put and won't close, fingers or not.
+let held = false;
+export function holdLens(on) { if (held === on) return; held = on; if (!on && !pinching) close(); }
 function close() {
+  if (held) return;
   mirrors = [];
   lens?.remove();
   if (lens) tellHooks(null);
@@ -80,6 +84,7 @@ function close() {
 
 // Show (or move) the lens centred on (x, y), `across` px wide.
 export function magnifyAt(x, y, across = size) {
+  if (held) return;
   size = Math.round(Math.min(Math.min(innerWidth, innerHeight) - 8, Math.max(LENS_MIN, across)));
   const el = pickSource(x, y);
   if (!el) return close();
