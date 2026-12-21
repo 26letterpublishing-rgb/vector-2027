@@ -24,9 +24,15 @@ export const SPIDERHEAD = {
   stepPx: 96, stepSec: 0.55, // ...it walks about an inch (96px on screen) in a random direction...
   runSpeed: 560, // ...then scuttles away
 };
-// The escape, in seconds after its step: it crouches, leaps at the glass, presses against it, climbs halfway over the rim,
-// stops there staring, pulls the rest of itself out, and walks off. glass and out: its half-width there, in lens widths.
-export const ESCAPE = { crouch: 0.5, leap: 0.2, press: 1.1, climb: 1.7, stare: 1, pull: 1.1, glass: 0.27, out: 0.36, walkSpeed: 150 };
+// Then: "wait only 2 seconds before it leaps. After it leaps have its legs crawl through the zoom lens ... as if its a hole."
+// The escape. leapAt: seconds after it's found (its eye twitches from stillSec; it crouches for the last bit). The rest is
+// in seconds after the leap lands. glass, risen, out: its half-width behind the hole, half out of it, and on the screen.
+export const ESCAPE = {
+  leapAt: 2, crouch: 0.4, leap: 0.2,
+  reach: [[0.5, 0.8], [1.25, 0.42], [1.6, 0.38], [1.9, 0.34], [2.2, 0.34], [2.45, 0.34]], // [start, length] of the first six legs over the rim
+  rise: [1.5, 1.5], stareTill: 3.9, pull: 1.3, last: [0.45, 0.75], // the last two legs, after the pull starts
+  glass: 0.21, risen: 0.27, out: 0.36, walkSpeed: 150,
+};
 // The face's shades from its one colour: [highlight, mid, edge, ear]
 function tone(hex, i) {
   const n = parseInt(String(hex).replace("#", ""), 16) || 0xc3b6a7;
@@ -185,6 +191,7 @@ function move(dt) {
   const W = innerWidth, H = innerHeight;
   const stepAt = stillSec + twitchSec, runAt = stepAt + stepSec;
   h.bob = 0;
+  if (h.escape) { const at = ESCAPE.leapAt - ESCAPE.crouch; if (h.t >= at) escape(h.t - at, dt); return; }
   if (h.t >= stepAt && h.t < runAt) {
     if (h.sa == null) {
       // a random direction, turned back inward if it would leave the screen
@@ -197,8 +204,6 @@ function move(dt) {
     const f = Math.min(1, (h.t - stepAt) / stepSec), f0 = Math.max(0, (h.t - dt - stepAt) / stepSec);
     h.x += Math.cos(h.sa) * (stepPx / k) * (e(f) - e(f0)); h.y += Math.sin(h.sa) * (stepPx / k) * (e(f) - e(f0));
     h.ph += dt * 24; h.bob = Math.abs(Math.sin(h.ph)) * R * 0.06;
-  } else if (h.t >= runAt && h.escape) {
-    escape(h.t - runAt, dt);
   } else if (h.t >= runAt) {
     if (h.dir == null) { const d = [h.y, W - h.x, H - h.y, h.x]; h.dir = [-Math.PI / 2, 0, Math.PI / 2, Math.PI][d.indexOf(Math.min(...d))] + rand(-0.4, 0.4); }
     const v = runSpeed * Math.min(1, (h.t - runAt) / 0.2) * (R / 22) / k;
@@ -212,52 +217,101 @@ function move(dt) {
   }
 }
 
-// It comes out. From here it is drawn on top of the screen, cut off by the lens's edge except on the side it climbs over.
+// It comes out: the lens is a hole in the screen. The legs reach out over the rim one by one, plant their feet on the
+// screen and stay there while the body hauls itself up between them; the back two come out last, and it walks off on them.
+const HOLE_AT = [-52, -18, 18, 55].map((d) => (d * Math.PI) / 180); // where each side's feet grip around the hole
+const smooth = (q) => { const k = Math.max(0, Math.min(1, q)); return k * k * (3 - 2 * k); };
+const mix = (a, b, k) => a + (b - a) * k;
+// Where a leg's foot rests under a body of half-width R, from the body's middle (the same pose drawHead draws).
+function homeFoot(l, R) {
+  const ka = -1 + l.i * 0.28, fa = 1.05 + l.i * 0.12, two = 2 * (0.75 + l.i * 0.08);
+  return { x: l.sd * (0.6 + Math.cos(ka) * 1.35 + Math.cos(fa) * two) * R, y: (-0.2 + l.i * 0.2 + Math.sin(ka) * 1.35 + Math.sin(fa) * two) * R };
+}
 function escape(t, dt) {
   const h = head, E = ESCAPE;
   if (!h.out) {
     // The lens was closed after it was found: it opens again around it, by itself.
     if (!lensShowing()) { magnifyAt(h.x, h.y); if (lensShowing()) h.free = false; }
-    const v = lensShowing() ? view : { x: h.x, y: h.y, size: 190, k: 1, none: true };
+    const v = lensShowing() ? view : { x: h.x, y: h.y, size: 190, k: 1 };
     holdLens(true);
     const from = h.free ? { x: h.x, y: h.y } : { x: v.x + (h.x - v.x) * v.k, y: v.y + (h.y - v.y) * v.k };
     // Out over the side with the most room to walk (down, toward the player, when it's close).
-    const room = [[Math.PI / 2, (innerHeight - v.y) * 1.3], [0, innerWidth - v.x], [Math.PI, v.x], [-Math.PI / 2, v.y * 0.8]].sort((a, b) => b[1] - a[1])[0][0];
-    h.out = { v, from, dir: room, rim: v.size / 2, ticks: 0, hit: false };
+    const dir = [[Math.PI / 2, (innerHeight - v.y) * 1.3], [0, innerWidth - v.x], [Math.PI, v.x], [-Math.PI / 2, v.y * 0.8]].sort((a, b) => b[1] - a[1])[0][0];
+    const legs = [];
+    for (const sd of [-1, 1]) for (let i = 0; i < 4; i += 1) legs.push({ sd, i, a: sd > 0 ? HOLE_AT[i] : Math.PI - HOLE_AT[i], x: 0, y: 0, lift: 0, open: 0.3, side: 0, outside: false, move: null });
+    // The legs on the side it climbs over come out first, left and right in turn.
+    const order = [...legs].sort((a, b) => Math.cos(b.a - dir) - Math.cos(a.a - dir) || a.sd - b.sd);
+    h.out = { v, from, dir, rim: v.size / 2, legs, order, hit: false, dark: 0, rise: 0, shake: 0, onPage: 0 };
     h.R = R0() * SPIDERHEAD_K; h.free = true;
     lensCanvas?.remove();
     openOverlay();
   }
-  const o = h.out, { v, from, dir, rim } = o, small = R0() * SPIDERHEAD_K, glass = v.size * E.glass, big = Math.min(v.size * E.out, innerWidth * 0.2);
-  const c = Math.cos(dir), s = Math.sin(dir), smooth = (q) => { const k = Math.max(0, Math.min(1, q)); return k * k * (3 - 2 * k); };
-  let along = 0; o.edge = rim * 1.1; o.shake = 0; // edge: past this line (from the lens's middle, the way it climbs) nothing cuts it off
-  const step = (rate, high) => { h.ph += dt * rate; h.bob = Math.abs(Math.sin(h.ph)) * h.R * high; if (Math.floor(h.ph / Math.PI) !== o.ticks) { o.ticks = Math.floor(h.ph / Math.PI); tap(); } };
+  const o = h.out, { v, from, dir, rim, legs, order } = o, small = R0() * SPIDERHEAD_K, glass = v.size * E.glass, risen = v.size * E.risen, big = Math.min(v.size * E.out, innerWidth * 0.2);
+  const c = Math.cos(dir), s = Math.sin(dir);
+  const inHole = (l, k = 0.72) => ({ x: v.x + Math.cos(l.a) * rim * k, y: v.y + Math.sin(l.a) * rim * k });
+  const grip = (l) => ({ x: v.x + Math.cos(l.a) * rim * 1.3, y: v.y + Math.sin(l.a) * rim * 1.3 });
+  o.shake = 0;
   let at = t - E.crouch;
   if (at < 0) { // sinks down, shivering
-    h.R = small * (1 - 0.12 * smooth(t / E.crouch)); h.x = from.x + Math.sin(t * 90) * 0.8; h.y = from.y + small * 0.2 * smooth(t / E.crouch); return;
+    const k = smooth(t / E.crouch);
+    h.R = small * (1 - 0.12 * k); h.x = from.x + Math.sin(t * 90) * 0.8; h.y = from.y + small * 0.2 * k; return;
   }
-  if (at < E.leap) { const k = (at / E.leap) ** 2; h.R = small + (glass * 1.3 - small) * k; h.x = from.x + (v.x - from.x) * k; h.y = from.y + (v.y - from.y) * k; h.ph = 1.2; return; }
-  at -= E.leap;
+  o.climbing = true;
+  if (at < E.leap) {
+    const k = (at / E.leap) ** 2;
+    h.R = mix(small, glass * 1.35, k); h.x = mix(from.x, v.x, k); h.y = mix(from.y, v.y, k); o.dark = k;
+    for (const l of legs) { const a = homeFoot(l, small), b = inHole(l); l.x = mix(from.x + a.x, b.x, k); l.y = mix(from.y + a.y, b.y, k); }
+    return;
+  }
+  at -= E.leap; o.dark = 1;
   if (!o.hit) { o.hit = true; bump(); }
-  h.x = v.x; h.y = v.y;
-  if (at < E.press) { h.R = glass * (1 + 0.3 * Math.exp(-at * 14)); o.shake = Math.exp(-at * 9) * Math.sin(at * 70) * 7; if (at > 0.45) step(5, 0); return; }
-  at -= E.press;
-  if (at < E.climb + E.stare) { // two heaves, then it hangs there half out
-    const q = at / E.climb, k = q < 0.5 ? smooth(q / 0.4) * 0.45 : 0.45 + smooth((q - 0.5) / 0.45) * 0.55;
-    along = rim * k; h.R = glass * (1 + 0.12 * k); o.edge = rim * (1 - k * 0.95);
-    if (at < E.climb) step((q > 0.4 && q < 0.5) || q > 0.95 ? 3 : 10, 0.05);
-  } else {
-    at -= E.climb + E.stare;
-    const k = smooth(at / E.pull), walked = Math.max(0, at - E.pull * 0.8);
-    along = rim * (1 + 0.75 * k) + walked * E.walkSpeed; h.R = glass * 1.12 + (big - glass * 1.12) * k; o.edge = rim * (0.05 - 3 * k);
-    step(k < 1 ? 12 : 9, 0.07);
-    o.free = k; o.sway = Math.sin(h.ph / 2) * h.R * 0.12 * k;
-    if (k >= 1 && !o.let) { o.let = true; o.edge = -Infinity; holdLens(false); }
-    if (o.let) o.edge = -Infinity;
+  o.shake = at < 0.6 ? Math.exp(-at * 9) * Math.sin(at * 70) * 7 : 0;
+
+  // The body: behind the hole, then up between its planted legs in heaves, then over the edge and away.
+  const up = (at - E.rise[0]) / E.rise[1], heave = up < 0.5 ? smooth(up / 0.4) * 0.5 : 0.5 + smooth((up - 0.55) / 0.45) * 0.5;
+  o.rise = heave;
+  const out = at - E.stareTill, k = smooth(out / E.pull), walked = Math.max(0, out - E.pull * 0.75) * E.walkSpeed;
+  const along = rim * (0.42 * heave + 1.3 * k) + walked;
+  h.R = mix(mix(glass, risen, heave), big, k) * (1 + 0.35 * Math.exp(-at * 14)) * (1 + 0.012 * Math.sin(at * 5));
+  o.onPage = k;
+  h.x = v.x + c * along; h.y = v.y + s * along + (out > 0 ? 0 : Math.sin(at * 3.1) * 1.5);
+
+  // A foot rests a little ahead, the way it's going, so the body passes over it.
+  const rest = (l) => { const p = homeFoot(l, h.R); return { x: h.x + p.x + c * h.R * 0.45, y: h.y + p.y * 0.8 + s * h.R * 0.45 }; };
+  // The legs.
+  const go = (l, to, dur, over, feel = false) => { l.move = { x: l.x, y: l.y, to, t: 0, dur, over, feel, taps: 0 }; l.outside = true; };
+  order.forEach((l, n) => {
+    if (n < 6 && !l.outside && at >= E.reach[n][0]) go(l, () => grip(l), E.reach[n][1], 0.5, n === 0);
+    if (n >= 6 && !l.outside && out >= E.last[n - 6]) go(l, () => rest(l), 0.36, 0.6);
+    if (!l.outside) { const p = inHole(l, 0.72 + 0.05 * Math.sin(at * 6 + l.i * 2 + l.sd)); l.x = p.x; l.y = p.y; }
+  });
+  const speed = out > 0 ? E.walkSpeed : 0;
+  if (out > 0) for (const g of [0, 1]) { // on the move: every other leg steps while the rest hold on
+    const mine = legs.filter((l) => (l.i + (l.sd > 0 ? 1 : 0)) % 2 === g), others = legs.filter((l) => !mine.includes(l));
+    if (others.some((l) => l.move)) continue;
+    const behind = mine.filter((l) => l.outside && !l.move).map((l) => { const p = rest(l); return Math.hypot(p.x - l.x, p.y - l.y); });
+    if (Math.max(0, ...behind) > h.R * 0.85) mine.forEach((l, n) => { if (l.outside && !l.move) go(l, () => rest(l), 0.17 + n * 0.02, 0.3); });
   }
-  h.x = v.x + c * along - s * (o.sway || 0); h.y = v.y + s * along + c * (o.sway || 0);
-  const r = h.R * 2.9;
-  if (h.x < -r || h.x > innerWidth + r || h.y < -r || h.y > innerHeight + r) finish();
+  for (const l of legs) {
+    const m = l.move;
+    l.open = mix(l.open, l.outside ? 1 : 0.3, Math.min(1, dt * 7));
+    if (!m) { l.lift = 0; continue; }
+    m.t += dt;
+    const q = Math.min(1, m.t / m.dur), to = m.to();
+    if (m.feel && q < 0.75) { // the very first leg: over the rim, then it pats the screen, feeling for a hold
+      const p = q / 0.75, e = smooth(p / 0.45), pat = Math.abs(Math.sin(Math.max(0, p - 0.45) * 11));
+      l.x = mix(m.x, to.x + (to.x - v.x) * 0.18, e); l.y = mix(m.y, to.y + (to.y - v.y) * 0.18, e); l.lift = p < 0.45 ? Math.sin(e * Math.PI) * 0.5 : pat * 0.16;
+      const n = Math.floor(Math.max(0, p - 0.45) * 11 / Math.PI); if (n > m.taps) { m.taps = n; tap(); }
+      if (p > 0.95) { m.x = l.x; m.y = l.y; }
+      continue;
+    }
+    const e = smooth(m.feel ? (q - 0.75) / 0.25 : q);
+    l.x = mix(m.x, to.x, e); l.y = mix(m.y, to.y, e); l.lift = Math.sin(e * Math.PI) * m.over;
+    if (q >= 1) { l.move = null; l.lift = 0; tap(); }
+  }
+  if (!o.let && k >= 1 && legs.every((l) => l.outside)) { o.let = true; holdLens(false); }
+  const r = h.R * 3.2;
+  if (speed && (h.x < -r || h.x > innerWidth + r || h.y < -r || h.y > innerHeight + r)) finish();
 }
 const SPIDERHEAD_K = 3; // the lens's zoom
 const bump = () => { try { sound.uiTone?.(95, 0.22, 0.3, "sine", 38); sound.uiTone?.(1500, 0.05, 0.05, "triangle", 500); } catch { /* no sound */ } };
@@ -326,27 +380,66 @@ function paint(now, dt = 0) {
   }
 }
 
-// Climbing out: inside the lens, or past the edge line, it shows; the rest of it is still behind the lens's rim.
+// One leg: hip, knee, foot (the same look as drawHead's legs).
+function drawLeg(g, R, sd, a, k, f) {
+  for (const [w, col] of [[0.17, "#1a110d"], [0.1, "#5e4a3e"]]) {
+    g.strokeStyle = col;
+    g.lineWidth = w * R; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(k.x, k.y); g.stroke();
+    g.lineWidth = w * 0.62 * R; g.beginPath(); g.moveTo(k.x, k.y); g.lineTo(f.x, f.y); g.stroke();
+  }
+  g.lineWidth = 0.03 * R; g.strokeStyle = "#2a1d17";
+  for (let n = 1; n < 6; n += 1) { const px = mix(k.x, f.x, n / 6), py = mix(k.y, f.y, n / 6); g.beginPath(); g.moveTo(px, py); g.lineTo(px + sd * 0.12 * R, py - 0.08 * R); g.stroke(); }
+  g.fillStyle = "#7a6455"; g.beginPath(); g.arc(k.x, k.y, 0.08 * R, 0, 7); g.fill();
+}
+// Hip, knee and foot now. The knee bends up and outward as far as the leg's length leaves over; inside the hole it stays folded.
+function joints(h, l) {
+  const R = h.R, a = { x: h.x + l.sd * 0.6 * R, y: h.y + (-0.2 + l.i * 0.2) * R }, f = { x: l.x, y: l.y - l.lift * R };
+  const dx = f.x - a.x, dy = f.y - a.y, d = Math.hypot(dx, dy) || 1, len = 3.1 * R;
+  const px = -dy / d, py = dx / d, want = l.sd * px * 0.8 - py >= 0 ? 1 : -1;
+  l.side = l.side ? mix(l.side, want, 0.2) : want;
+  const bend = Math.sqrt(Math.max((0.25 * R) ** 2, (len / 2) ** 2 - (d / 2) ** 2)) * l.open * l.side;
+  return { a, f, k: { x: a.x + dx * 0.42 + px * bend, y: a.y + dy * 0.42 + py * bend } };
+}
 function paintOut(g, h) {
-  const { v, dir, rim, edge, shake, free = 0 } = h.out, open = edge === -Infinity || v.none, far = innerWidth + innerHeight;
+  const o = h.out, { v, rim, shake, legs } = o, R = h.R;
   if (v.lens?.isConnected) v.lens.style.transform = shake ? `translate(${shake.toFixed(1)}px, ${(-shake * 0.6).toFixed(1)}px)` : "none";
   g.save(); g.translate(shake, -shake * 0.6);
-  const turned = (path) => { g.save(); g.translate(v.x, v.y); g.rotate(dir); g.beginPath(); path(); g.restore(); };
-  if (!open) { g.save(); turned(() => { g.arc(0, 0, rim, 0, Math.PI * 2); g.closePath(); g.rect(edge, -far, far * 2, far * 2); }); g.clip(); }
-  // Its shadow falls on the page, further away the more of it is out.
-  if (edge < rim) {
-    const R = h.R, sx = h.x + R * 0.2, sy = h.y + R * (0.9 + 0.35 * free), sh = g.createRadialGradient(0, 0, 0, 0, 0, R * 2.4);
-    sh.addColorStop(0, "rgba(0,0,0,.6)"); sh.addColorStop(1, "rgba(0,0,0,0)");
-    g.save(); g.translate(sx, sy); g.scale(1, 0.42); g.fillStyle = sh; g.beginPath(); g.arc(0, 0, R * 2.4, 0, 7); g.fill(); g.restore();
+  g.lineCap = "round"; g.lineJoin = "round";
+  const circle = () => { g.beginPath(); g.arc(v.x, v.y, rim, 0, Math.PI * 2); };
+  if (!o.climbing) { g.save(); circle(); g.clip(); drawAt(g, h.x, h.y, R); g.restore(); g.restore(); return; }
+  // The hole: dark, with its far wall just catching the light.
+  if (v.lens?.isConnected) {
+    const d = g.createRadialGradient(v.x, v.y + rim * 0.12, rim * 0.2, v.x, v.y, rim);
+    d.addColorStop(0, `rgba(0,0,0,${0.93 * o.dark})`); d.addColorStop(0.8, `rgba(2,6,4,${0.93 * o.dark})`); d.addColorStop(1, `rgba(20,44,31,${0.95 * o.dark})`);
+    g.fillStyle = d; circle(); g.fill();
   }
-  drawAt(g, h.x, h.y, h.R);
-  if (!open) {
-    g.restore();
-    // The rim goes over what is still inside.
-    g.save(); turned(() => g.rect(-far * 2, -far, far * 2 + edge, far * 2)); g.clip();
-    for (const [r, w, c] of [[rim + 1, 2, "rgba(143, 227, 176, .85)"], [rim + 3.5, 3, "rgba(0, 0, 0, .55)"]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(v.x, v.y, r, 0, 7); g.stroke(); }
-    g.restore();
+  const js = legs.map((l) => ({ l, ...joints(h, l) }));
+  // Shadows on the screen around the hole: the legs', then the body's once it is out.
+  g.save(); g.beginPath(); g.rect(-50, -50, innerWidth + 100, innerHeight + 100);
+  if (v.lens?.isConnected) g.arc(v.x, v.y, rim, 0, Math.PI * 2, true);
+  g.clip();
+  g.strokeStyle = "rgba(0,0,0,.38)"; g.lineWidth = 0.13 * R;
+  for (const { l, a, k, f } of js) if (l.outside) {
+    const lift = 0.12 * R + l.lift * R; // the foot's own shadow meets it when it's down
+    g.beginPath(); g.moveTo(a.x + 0.3 * R, a.y + 0.5 * R); g.lineTo(k.x + 0.25 * R, k.y + 0.45 * R); g.lineTo(f.x + lift - 0.12 * R, f.y + lift - 0.12 * R); g.stroke();
   }
+  if (o.onPage > 0) {
+    const sh = g.createRadialGradient(0, 0, 0, 0, 0, R * 2); sh.addColorStop(0, `rgba(0,0,0,${0.6 * o.onPage})`); sh.addColorStop(1, "rgba(0,0,0,0)");
+    g.translate(h.x + R * 0.25, h.y + R * 1.1); g.scale(1, 0.45); g.fillStyle = sh; g.beginPath(); g.arc(0, 0, R * 2, 0, 7); g.fill();
+  }
+  g.restore();
+  // Legs still down the hole are cut off by its edge; the ones that are out lie over the rim.
+  const down = !o.onPage;
+  if (down) { g.save(); circle(); g.clip(); }
+  for (const { l, a, k, f } of js) if (!l.outside) drawLeg(g, R, l.sd, a, k, f);
+  if (down) g.restore();
+  for (const { l, a, k, f } of js) if (l.outside) drawLeg(g, R, l.sd, a, k, f);
+  g.save();
+  if (o.rise < 0.5) { circle(); g.clip(); }
+  g.translate(h.x, h.y);
+  drawHead(g, R, { t: h.t, skin: SPIDERHEAD.skin, smile: SPIDERHEAD.smile, twitch: true });
+  if (o.rise < 1) { g.fillStyle = `rgba(0,0,0,${0.45 * o.dark * (1 - o.rise)})`; g.beginPath(); g.ellipse(0, -0.05 * R, 0.8 * R, R, 0, 0, 7); g.fill(); }
+  g.restore();
   g.restore();
 }
 
