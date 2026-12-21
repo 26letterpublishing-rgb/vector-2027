@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hallucination preview: the helpful bullet</title>
+<link rel="stylesheet" href="css/app.css" />
+<style>
+  .pv { max-width: 430px; margin: 0 auto; padding: 24px 18px; display: grid; gap: 14px; }
+  .pv h1 { margin: 0; font-size: 20px; letter-spacing: 2px; color: #8ef0b4; }
+  .pv p { margin: 0; font-size: 15px; line-height: 1.5; color: #b7ccbf; }
+  #go { min-height: 52px; border: 2px solid #4ade80; border-radius: 12px; background: #0d2a19; color: #d6ffe4; font: inherit; font-size: 17px; }
+  #go:disabled { opacity: .35; }
+</style>
+</head>
+<body>
+<main class="pv"><h1>THE APP</h1><p>Tap Start and wait a moment. Answer the bullet as often as you like, then close it with the ×.</p>
+<button id="go" type="button">Start</button><p id="said" role="status"></p></main>
+<script type="module">
+import { sound } from "./js/ui/sound.js";
+import { helper } from "./js/ui/helper.js";
+const $ = (id) => document.getElementById(id);
+$("go").onclick = async () => {
+  sound.unlock(); $("go").disabled = true; $("said").textContent = "";
+  await new Promise((r) => setTimeout(r, 1200));
+  await helper();
+  $("go").disabled = false; $("go").textContent = "Start again";
+};
+</script>
+</body>
+</html>
