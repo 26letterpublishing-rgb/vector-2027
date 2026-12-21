@@ -374,9 +374,9 @@ export function clawMachine({ pool, tint = null, audio = null, calm = false, for
     if (mode !== "aim") return;
     button.disabled = true; tries -= 1; lamps[tries].classList.remove("on"); snd.press();
     const h = headAt(); target = pick(h.x, h.z); from = { cx, cz, x: clamp(h.x, -X + r, X - r), z: clamp(h.z, -Z + r, Z - r), L, ax, az };
-    const f = force(), win = Boolean(target) && (f === "win" || (f !== "lose" && clawHolds(target.d, rng)));
+    const f = force(), win = Boolean(target) && (f === "win" || (f !== "lose" && clawHolds(target.d, CLAW.tries - tries, rng)));
     // Where it lets go: a moment on the way up, or on the way to the chute (never above it)
-    plan = { win, grip: clawGrip(target ? target.d : 9), slip: win ? null : Math.random() < 0.45 ? ["lift", mix(0.3, 0.9, Math.random())] : ["carry", mix(0.08, 0.55, Math.random())], scare: Math.random() < 0.7 ? ["lift", mix(0.25, 0.75, Math.random())] : ["carry", mix(0.1, 0.5, Math.random())] };
+    plan = { win, grip: clawGrip(target ? target.d : 9, CLAW.tries - tries), slip: win ? null : Math.random() < 0.45 ? ["lift", mix(0.3, 0.9, Math.random())] : ["carry", mix(0.08, 0.55, Math.random())], scare: Math.random() < 0.7 ? ["lift", mix(0.25, 0.75, Math.random())] : ["carry", mix(0.1, 0.5, Math.random())] };
     go("drop");
   }
   function takeBall() {
@@ -436,7 +436,7 @@ export function clawMachine({ pool, tint = null, audio = null, calm = false, for
     if (mode === "drop") {
       const k = smooth(span(t, 0.12, 1.15)), y = target ? Math.max(r * 0.9, target.ball.body.position.y) : r;
       vx = vz = wx = wz = 0; ax = mix(from.ax, 0, k); az = mix(from.az, 0, k); open = mix(0.5, 0.62, k); L = mix(from.L, RAIL - y, k); cx = mix(from.cx, from.x, k); cz = mix(from.cz, from.z, k);
-      if (t > 1.2) { snd.clank(); if (target) { takeBall(); const g = plan.grip; say(g.word, `${Math.round(g.chance * 100)}% GRIP`, g.chance > CLAW.base ? "#7dffb2" : g.chance < CLAW.base ? "#ffb15e" : GOLD, 2300); } go("close"); }
+      if (t > 1.2) { snd.clank(); if (target) { takeBall(); const g = plan.grip; say(g.word, "", g.change > 0 ? "#7dffb2" : g.change < 0 ? "#ffb15e" : GOLD, 2300); } go("close"); }
     } else if (mode === "close") {
       const k = smooth(span(t, 0, 0.4)); open = mix(0.62, 0.03, k); if (held) held.pull = k; if (t > 0.6) { from = { L }; go("lift"); }
     } else if (mode === "lift") {
