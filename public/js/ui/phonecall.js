@@ -4,6 +4,7 @@
 // screen pops up saying "unknown caller" with a timer counting up for 6 seconds. then the screen transitions to
 // Vector in a loud confusing way. If decline is clicked instead, the phone flashes white and makes a sharp snap
 // sound then goes black and fades to Vector." Nothing real changes. Sounds go through the Effects bus.
+import { leaving } from "./ghostslot.js";
 import { sound } from "./sound.js";
 import { lockPageScroll } from "./crackscreen.js";
 
@@ -115,13 +116,14 @@ let showing = false;
 export const callShowing = () => showing;
 
 // The whole call. Resolves "accept" or "decline" once Vector is back.
-export async function showIncomingCall({ noFlash = false, callSeconds = CALL_RULES.callSeconds } = {}) {
+export async function showIncomingCall({ noFlash = false, callSeconds = CALL_RULES.callSeconds, signal = null } = {}) {
+  const until = leaving(signal);
   if (showing) return null;
   showing = true;
   let layer = null, white = null, unlock = null, stopRing = () => {}, stopLine = () => {}, raf = 0, onResize = null;
   try {
     if (!styled) { const s = document.createElement("style"); s.textContent = STYLE; document.head.append(s); styled = true; }
-    const img = new Image(); img.src = SRC; await img.decode();
+    const img = new Image(); img.src = SRC; await until(img.decode());
     layer = document.createElement("div"); layer.className = "ge-call"; layer.setAttribute("role", "dialog"); layer.setAttribute("aria-label", "Incoming call");
     const cv = document.createElement("canvas"); layer.append(cv);
     const g = cv.getContext("2d");
@@ -169,7 +171,7 @@ export async function showIncomingCall({ noFlash = false, callSeconds = CALL_RUL
       b.place(); layer.append(b); return b;
     });
     placeAll = () => buttons.forEach((b) => b.place());
-    const choice = await new Promise((resolve) => {
+    const choice = await until(new Promise((resolve) => {
       let done = false;
       const pick = (ev) => {
         ev.preventDefault(); ev.stopPropagation();
@@ -179,7 +181,7 @@ export async function showIncomingCall({ noFlash = false, callSeconds = CALL_RUL
       for (const b of buttons) for (const type of ["touchend", "pointerup", "click"]) b.addEventListener(type, pick);
       // Taps anywhere else do nothing (and don't reach Vector).
       layer.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); });
-    });
+    }));
     buttons.forEach((b) => b.remove());
     cancelAnimationFrame(raf);
     stopRing();
@@ -191,11 +193,11 @@ export async function showIncomingCall({ noFlash = false, callSeconds = CALL_RUL
       snapSound();
       white.style.transition = "none"; white.style.opacity = noFlash ? "0.3" : "1";
       g.fillStyle = "#000"; g.fillRect(0, 0, box.W, box.H);
-      await sleep(70);
+      await until(sleep(70));
       white.style.transition = ""; white.style.opacity = "0";
-      await sleep(1100);
+      await until(sleep(1100));
       layer.classList.add("fade");
-      await sleep(1350);
+      await until(sleep(1350));
       return "decline";
     }
 
@@ -218,7 +220,7 @@ export async function showIncomingCall({ noFlash = false, callSeconds = CALL_RUL
     };
     const block = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
     layer.addEventListener("pointerdown", block);
-    await new Promise((done) => {
+    await until(new Promise((done) => {
       const frame = (now) => {
         settle();
         const secs = Math.floor((now - callAt) / 1000);
@@ -226,13 +228,13 @@ export async function showIncomingCall({ noFlash = false, callSeconds = CALL_RUL
         if (secs >= callSeconds) done(); else raf = requestAnimationFrame(frame);
       };
       raf = requestAnimationFrame(frame);
-    });
+    }));
     // ---- 3. Back to Vector, loud and confusing: torn slices, Vector bleeding through, the colours inverting.
     stopLine();
     chaosSound(1.8);
     const snap = document.createElement("canvas"); snap.width = cv.width; snap.height = cv.height; snap.getContext("2d").drawImage(cv, 0, 0);
     const c0 = performance.now(), len = 1800;
-    await new Promise((done) => {
+    await until(new Promise((done) => {
       const frame = (now) => {
         const k = Math.min(1, (now - c0) / len);
         g.clearRect(0, 0, box.W, box.H);
@@ -250,7 +252,7 @@ export async function showIncomingCall({ noFlash = false, callSeconds = CALL_RUL
         if (k < 1) raf = requestAnimationFrame(frame); else done();
       };
       raf = requestAnimationFrame(frame);
-    });
+    }));
     return "accept";
   } finally {
     cancelAnimationFrame(raf);

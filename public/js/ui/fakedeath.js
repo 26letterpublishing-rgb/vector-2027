@@ -11,6 +11,7 @@
 // Then: "The loading animation is too fast. Add a short paragraph after each question. Have the glitch occur after
 // the animation is totally finished": typing at the creation screens' speed; *the paragraphs' wording; the glitch
 // *0.4 s after the last letter is in.
+import { leaving } from "./ghostslot.js";
 import { tink } from "./terminal.js";
 import { setGlitchExtra } from "./deathscene.js";
 
@@ -79,7 +80,8 @@ async function typeIn(root, stop = () => false) {
 // host: where to put it (default the whole page). Resolves once the app is back.
 let showing = false;
 export const fakeDeathShowing = () => showing;
-export async function showFakeDeath({ name = "you", sex = null, others = [], host = document.body, glitch = setGlitchExtra } = {}) {
+export async function showFakeDeath({ name = "you", sex = null, others = [], host = document.body, glitch = setGlitchExtra, signal = null } = {}) {
+  const until = leaving(signal);
   if (showing) return false;
   showing = true;
   if (!styled) { const s = document.createElement("style"); s.textContent = STYLE; document.head.append(s); styled = true; }
@@ -100,14 +102,14 @@ export async function showFakeDeath({ name = "you", sex = null, others = [], hos
     page("Question 1 of 2", `....and then ${name} met ${PRONOUN[sex] || "their"} fate.`, "What killed them?", FAKE_DEATH.notes[0], FAKE_DEATH.causes);
     const picked = new Promise((r) => wrap.addEventListener("click", (e) => { const b = e.target.closest(".fd-choice"); if (b) { b.classList.add("on"); r(b.dataset.v); } }));
     typeIn(wrap, () => !wrap.isConnected);
-    await picked;
-    await sleep(350);
+    await until(picked);
+    await until(sleep(350));
     // 2. Who gets the loot? Once it has all typed in, the glitch hits.
     page("Question 2 of 2", "", "Now that you're dead, who gets all your loot?", FAKE_DEATH.notes[1], heirs);
-    await typeIn(wrap, () => !wrap.isConnected);
-    await sleep(FAKE_DEATH.glitchAfterMs);
+    await until(typeIn(wrap, () => !wrap.isConnected));
+    await until(sleep(FAKE_DEATH.glitchAfterMs));
     glitch(1);
-    await sleep(FAKE_DEATH.glitchMs);
+    await until(sleep(FAKE_DEATH.glitchMs));
     return true;
   } finally {
     wrap.remove();

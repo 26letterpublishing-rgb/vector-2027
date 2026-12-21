@@ -198,13 +198,14 @@ export async function mirrorScreen(ms = 8000) {
 }
 
 // ---------------------------------------------------------------- #62 the credit card ---
-export function cardPermission() {
+export function cardPermission({ signal = null } = {}) {
   addStyles();
   return new Promise((resolve) => {
     const back = document.createElement("div");
     back.className = "hx-perm-back";
     back.innerHTML = `<div class="hx-perm" role="alertdialog"><p>Vector would like to access your credit card number.</p><button type="button">Okay</button></div>`;
     document.body.append(back);
+    signal?.addEventListener("abort", () => { back.remove(); resolve(); }, { once: true });
     back.querySelector("button").addEventListener("click", async () => {
       const box = back.querySelector(".hx-perm");
       box.classList.add("joke");

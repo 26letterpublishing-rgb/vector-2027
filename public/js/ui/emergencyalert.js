@@ -100,7 +100,7 @@ let showing = false;
 export const emergencyShowing = () => showing;
 // Shows the alert and sounds the alarm until Dismiss. Resolves when dismissed. host: where to put it (default the page).
 // noFlash: the player's "No flashing" setting (the top band fades slowly instead).
-export function showEmergencyAlert({ host = document.body, volume = 1, alert = EMERGENCY_ALERT, noFlash = false } = {}) {
+export function showEmergencyAlert({ host = document.body, volume = 1, alert = EMERGENCY_ALERT, noFlash = false, signal = null } = {}) {
   if (showing) return Promise.resolve(false);
   showing = true;
   if (!styled) { const s = document.createElement("style"); s.textContent = STYLE; document.head.append(s); styled = true; }
@@ -121,6 +121,8 @@ export function showEmergencyAlert({ host = document.body, volume = 1, alert = E
   // Taps anywhere but Dismiss do nothing (the app underneath can't be used until it's dismissed).
   wrap.addEventListener("pointerdown", (e) => { if (e.target !== btn) e.preventDefault(); });
   return new Promise((done) => {
-    btn.addEventListener("click", () => { clearTimeout(quiet); stop(); wrap.remove(); showing = false; done(true); }, { once: true });
+    const end = () => { clearTimeout(quiet); stop(); wrap.remove(); showing = false; done(true); };
+    btn.addEventListener("click", end, { once: true });
+    if (signal?.aborted) end(); else signal?.addEventListener("abort", end, { once: true }); // a GM's check or a dice window
   });
 }

@@ -8,6 +8,7 @@
 // Then: "wait like 7 seconds longer before the red flash. Keep the screen red for 3 more seconds before the glitch
 // transition. instead of grey, have the screen black with a white battery icon." (black 8.2 s, red 3.35 s)
 
+import { leaving } from "./ghostslot.js";
 export const LOW_BATTERY = { greySec: 3, blackSec: 8.2, redSec: 3.35, glitchSec: 1.2, bands: 22 };
 const RED = "#ff1a1a";
 
@@ -32,7 +33,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rand = (a, b) => a + Math.random() * (b - a);
 
 // Resolves when the app is back.
-export async function showLowBattery({ host = document.body, noFlash = false, timing = LOW_BATTERY } = {}) {
+export async function showLowBattery({ host = document.body, noFlash = false, timing = LOW_BATTERY, signal = null } = {}) {
+  const until = leaving(signal);
   if (showing) return false;
   showing = true;
   if (!styled) { const s = document.createElement("style"); s.textContent = STYLE; document.head.append(s); styled = true; }
@@ -45,14 +47,14 @@ export async function showLowBattery({ host = document.body, noFlash = false, ti
   host.append(el);
   try {
     el.innerHTML = `<div class="lb-grey">${BATTERY}</div>`;
-    await sleep(timing.greySec * 1000);
+    await until(sleep(timing.greySec * 1000));
     el.innerHTML = `<div class="lb-black"></div>`;
-    await sleep(timing.blackSec * 1000);
+    await until(sleep(timing.blackSec * 1000));
     // Bright red, in bands that will break apart.
     const n = timing.bands, h = 100 / n;
     el.innerHTML = Array.from({ length: n }, (_, i) => `<div class="lb-band lb-red-in" style="top:${(i * h).toFixed(3)}%;height:${(h + 0.2).toFixed(3)}%"></div>`).join("");
     const bands = [...el.querySelectorAll(".lb-band")];
-    await sleep(timing.redSec * 1000 + (noFlash ? 400 : 0));
+    await until(sleep(timing.redSec * 1000 + (noFlash ? 400 : 0)));
     // Each band goes at its own moment; until then it jumps sideways with a colour fringe.
     const total = timing.glitchSec * 1000 * (noFlash ? 1.6 : 1);
     const goneAt = bands.map(() => rand(0.1, 1) * total);
@@ -66,7 +68,7 @@ export async function showLowBattery({ host = document.body, noFlash = false, ti
         b.style.boxShadow = jump ? `${(-jump * 0.3).toFixed(1)}vw 0 0 rgba(0,255,255,.55), ${(jump * 0.2).toFixed(1)}vw 0 0 rgba(255,255,255,.35)` : "none";
         b.style.opacity = noFlash ? String(1 - k * 0.5) : Math.random() < 0.15 ? "0" : "1";
       });
-      await sleep(noFlash ? 90 : 50);
+      await until(sleep(noFlash ? 90 : 50));
     }
     return true;
   } finally {

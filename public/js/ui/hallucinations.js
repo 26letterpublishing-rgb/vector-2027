@@ -13,7 +13,7 @@
 import { $, app, combat, guest, lobbyClient, roller, map, board, openSheet, closePanels, ENCOUNTER, viewUnitId } from "../main.js";
 import { renderSheet, attributeCard, PHYSICAL, MENTAL } from "../fight/sheet.js";
 import { openShop } from "../fight/equipment.js";
-import { showDroneDelivery, cartMartOpen } from "./cartmart.js";
+import { showDroneDelivery, cartMartOpen, closeCartMart } from "./cartmart.js";
 import { sound } from "./sound.js";
 import { tink, thunk } from "./terminal.js";
 import { skullAttack } from "./skullattack.js";
@@ -59,7 +59,7 @@ import { fakeDelete, fakeDeleteOn } from "./fakedelete.js";
 import { burgerPuck, burgerOn } from "./burger.js";
 import { helper, helperOn } from "./helper.js";
 import { droneVisit } from "./droneraid.js";
-import { hold, slotTaken, setProbe } from "./ghostslot.js"; // one at a time
+import { hold, slotTaken, setProbe, onMakeWay, makeWay, GONE } from "./ghostslot.js"; // one at a time
 import { tokenBox } from "./tokenbox.js";
 import { gameDate as gameDateOf, formatGameDate, DEFAULT_START_DATE } from "../engine/playclock.js";
 import { attributeRating } from "../engine/rules.js";
@@ -91,6 +91,18 @@ const mySeat = () => (ROOM ? guest?.seat || null : viewUnitId());
 // The fighter it plays on: the player's own, or in an Explore preview from the GM view, the one previewed.
 const myUnitId = () => mySeat() || (previewCharacter && combat.state.units.find((u) => u.character === previewCharacter || (previewCharacter.id && u.character?.id === previewCharacter.id))?.id) || null;
 const inFight = () => combat.state.status === "running";
+// Jason, 2026-12-21: dice come first. Something the player has to answer or watch: a GM's check (its window opens about a
+// second after it arrives), an open dice window, dice being rolled, a story video, the end credits, a death save.
+const playerNeeded = () => Boolean(document.querySelector(".vector-modal, .lore-layer, .ec")) || !($("diceRollShell")?.hidden ?? true) || Date.now() - (app.gmCallAt || 0) < 3000 || deathSceneShowing();
+// The out-of-fight ones that cover the screen leave for those, and for a fight that starts.
+const mustGo = () => inFight() || playerNeeded();
+// One that covers the screen and runs on its own time: run(signal) is told to stop when the player needs the screen.
+function leavable(run, { fight = false } = {}) {
+  const c = new AbortController(), off = onMakeWay(() => c.abort(), { fight });
+  return Promise.resolve(run(c.signal)).catch((e) => { if (e !== GONE) throw e; }).finally(off);
+}
+// The same for a plain overlay: it's simply taken away.
+const clearable = (ov, more = () => {}) => onMakeWay(() => { ov.remove(); more(); }, { fight: true, alive: () => ov.isConnected });
 const joinName = () => lobbyClient?.name || me()?.name || "you";
 // The other player characters on this device (whole characters, for #15).
 function partyCharacters() {
@@ -255,7 +267,7 @@ function installInput() {
     // (while another one is active they wait for the next time)
     if (armed.settings && ev.target.closest?.("#settingsBtn") && !slotTaken()) {
       armed.settings = false;
-      hold(new Promise((r) => setTimeout(r, 12000 + Math.random() * 18000)).then(() => (deathSceneShowing() ? null : settingsGlitch())).catch((e) => console.warn("hallucination 55", e)));
+      hold(new Promise((r) => setTimeout(r, 12000 + Math.random() * 18000)).then(() => { if (playerNeeded()) armed.settings = true; else return settingsGlitch(); }).catch((e) => console.warn("hallucination 55", e)));
     }
     if (armed.mirror && ev.target.closest?.("#inboxBtn") && !slotTaken()) { armed.mirror = false; hold(mirrorScreen(8000)); }
   }, true);
@@ -292,16 +304,16 @@ function checkFakeDelete() {
   if (!armed.del || fakeDeleteOn()) return;
   if ($("settingsPanel")?.classList.contains("open")) { armed.sawSettings = true; return; }
   if (!armed.sawSettings) return;
-  if (inFight() || slotTaken()) { armed.sawSettings = false; return; } // the next time, then
+  if (mustGo() || slotTaken()) { armed.sawSettings = false; return; } // the next time, then
   if (!showing() || $("scrim")?.classList.contains("on") || document.querySelector(".modal-layer") || app.cardOpen || deathSceneShowing()) return;
   armed.del = false; armed.sawSettings = false;
-  hold(fakeDelete({ drop: inFight, calm: noFlashOn() }).catch((e) => console.warn("hallucination 31", e)));
+  hold(fakeDelete({ drop: mustGo, calm: noFlashOn() }).catch((e) => console.warn("hallucination 31", e)));
 }
 // #73: laid over the screen whenever nothing else is on it; a fight that starts first only puts it off.
 function armJelly() {
-  if (!armed.jelly || inFight() || jellyShowing()) return;
+  if (!armed.jelly || mustGo() || jellyShowing()) return;
   armed.jelly = false;
-  hold(jellyScreen({ drop: inFight }).then((how) => { if (how === "untouched") armed.jelly = true; }));
+  hold(jellyScreen({ drop: mustGo }).then((how) => { if (how === "untouched") armed.jelly = true; }));
 }
 // #75: the question mark, then the show. Dropped by a fight before the wheel stopped: the question mark again after it.
 // (While a fight runs it stands still and gives up the slot; after it, it waits until nothing else is active.)
@@ -317,10 +329,10 @@ async function offerWheel() {
   const own = clock;
   let tapped = false;
   wheelUp = true;
-  while (await questionMark({ hide: () => inFight() || slotTaken(wheelHold) })) {
+  while (await questionMark({ hide: () => mustGo() || slotTaken(wheelHold) })) {
     tapped = true;
     const out = bus();
-    const prize = await misfortune({ audio: out ? { ctx: sound.ctx, out } : null, calm: noFlashOn(), drop: inFight, onPrize: (p) => { if (ROOM) lobbyClient.wheelPrize(p); else applyWheelPrize(me(), p); app.sig = ""; } });
+    const prize = await misfortune({ audio: out ? { ctx: sound.ctx, out } : null, calm: noFlashOn(), drop: mustGo, onPrize: (p) => { if (ROOM) lobbyClient.wheelPrize(p); else applyWheelPrize(me(), p); app.sig = ""; } });
     if (prize) break;
   }
   wheelUp = false;
@@ -332,12 +344,12 @@ async function offerClaw() {
   const own = clock;
   let tapped = false;
   clawUp = true;
-  while (await questionMark({ hide: () => inFight() || slotTaken(clawHold) })) {
+  while (await questionMark({ hide: () => mustGo() || slotTaken(clawHold) })) {
     tapped = true;
     const pool = lottery(me()).map((e) => { const i = abilityInfo(e.id); return { ...e, name: i.name, tag: i.tag, text: i.text, color: abilityColor(i), icon: abilityIconURL(i.kind) || "assets/icons/_default.png" }; });
     if (!pool.length) break;
     const out = bus();
-    const got = await clawMachine({ pool, tint: tintPicture, audio: out ? { ctx: sound.ctx, out } : null, calm: noFlashOn(), drop: inFight, onPrize: (id) => { if (ROOM) lobbyClient.clawPrize(id); else applyClawPrize(me(), id); app.sig = ""; } });
+    const got = await clawMachine({ pool, tint: tintPicture, audio: out ? { ctx: sound.ctx, out } : null, calm: noFlashOn(), drop: mustGo, onPrize: (id) => { if (ROOM) lobbyClient.clawPrize(id); else applyClawPrize(me(), id); app.sig = ""; } });
     if (got) break; // dropped by a fight before a ball was won or the tries ran out: the question mark again after it
   }
   clawUp = false;
@@ -431,6 +443,7 @@ function onCombatEvent(e) {
 }
 async function critStorm() {
   const ov = overlay("crits");
+  onMakeWay(() => ov.remove(), { alive: () => ov.isConnected });
   for (let i = 0; i < 5; i++) {
     const d = document.createElement("div");
     d.className = "cf"; d.textContent = "CRITICAL FAIL";
@@ -438,8 +451,8 @@ async function critStorm() {
     ov.append(d); thud();
     await wait(170);
   }
-  await wait(1200); await tapped();
-  flash(); ov.remove();
+  await wait(1200); if (!ov.isConnected) return; await tapped();
+  if (ov.isConnected) { flash(); ov.remove(); }
 }
 
 // #53, the Deceased ID: waits for the next visit to the Network tab, shows while they stay there, ends when they leave.
@@ -576,7 +589,7 @@ const H = [
     onNextTap(tap);
   } },
   { n: 2, name: "Black screen: \"i see you\"", fight: "out", run() {
-    const ov = overlay("black", "<p>i see you</p>");
+    const ov = overlay("black", "<p>i see you</p>"); clearable(ov);
     ov.addEventListener("click", () => { flash(); ov.remove(); });
   } },
   { n: 3, name: "Upside-down screen", fight: "any", run() {
@@ -586,14 +599,15 @@ const H = [
     again();
   } },
   { n: 4, name: "Buttons stop working → GAME OVER", fight: "out", run() {
-    let taps = 0;
-    deadTaps = () => {
+    let taps = 0, ov = null;
+    const mine = deadTaps = () => {
       taps += 1;
       if (taps < 5) return;
       deadTaps = null;
-      const ov = overlay("over", "<h1>GAME OVER</h1>"); gameOverSound(); flash();
+      ov = overlay("over", "<h1>GAME OVER</h1>"); gameOverSound(); flash();
       later(() => ov.remove(), 2200);
     };
+    onMakeWay(() => { if (deadTaps === mine) deadTaps = null; ov?.remove(); }, { fight: true, alive: () => deadTaps === mine || Boolean(ov?.isConnected) });
   } },
   { n: 5, name: "Whispers until you tap", fight: "any", run() { untilTapSound(() => whisper(30), 29500); } },
   { n: 6, name: "Text reversed for 10 s (after a tap)", fight: "out", run() {
@@ -612,7 +626,8 @@ const H = [
     }, 30));
   } },
   { n: 7, name: "Cart Mart delivery: \"Your ▓▒░ has arrived\"", fight: "out", run() {
-    showDroneDelivery([{ lines: [{ id: "", name: garble(9), qty: 1 }] }], me()?.name || "");
+    const close = showDroneDelivery([{ lines: [{ id: "", name: garble(9), qty: 1 }] }], me()?.name || ""), layer = [...document.querySelectorAll(".cm-delivery")].at(-1);
+    onMakeWay(close, { fight: true, alive: () => layer.isConnected });
     return new Promise((r) => {
       const t = setInterval(() => {
         const h2 = document.querySelector(".cm-delivery .cm-deliv-text h2");
@@ -656,7 +671,7 @@ const H = [
       <div class="row"><b>${esc(mine)}</b><small>Vector Score 12% · ⚠ marked for removal</small></div>
       ${others.map((n, i) => `<div class="row"><b>${esc(n)}</b><small>${esc(LINES[i % LINES.length].replace("NAME", mine))}</small></div>`).join("")}
       <p style="color:#9bb0a2">Script · next: "${esc(mine)} wakes up"</p>`);
-    ov.addEventListener("click", () => ov.remove());
+    ov.addEventListener("click", () => ov.remove()); clearable(ov);
   } },
   { n: 11, name: "Tabs out of order for 15 minutes", fight: "any", run() {
     const tabs = [...document.querySelectorAll("#cabinetTabs button[role=tab]:not(.hidden)")];
@@ -756,7 +771,7 @@ const H = [
     onNextTap(() => later(() => endSheetPatch("h20"), 60000));
   } },
   { n: 21, name: "Banner: \"Hello, [name]! It's time to wake up!\"", fight: "out", run() {
-    if (!cartMartOpen()) openShop();
+    shopForBanner("h21");
     heroBanner("h21", `Hello, ${joinName()}! It's time to wake up!`, { tapToEnd: true, plain: true, sub: "Today's deals are waiting for you." });
   } },
   { n: 22, name: "After a roll: Critical Fail ×5, overlapping", fight: "any", run() { armed.crits = true; armed.sawRoll = false; } },
@@ -778,7 +793,7 @@ const H = [
   // #48: picked at random like the rest (Jason, 2026-12-15: "Join the pool"); it waits until the player is away
   // (no touch for 3 minutes, out of a fight: AFK_MS) to play.
   { n: 48, name: "Away from the screen: it became a different app", fight: "out", away: true, run() {
-    return showFakeApp().catch((e) => console.warn("hallucination 48", e));
+    return leavable((signal) => showFakeApp({ signal }), { fight: true }).catch((e) => console.warn("hallucination 48", e));
   } },
   // #49 (Jason, 2026-12-07; approved on public/crack-preview.html): the other one that plays while the player is away.
   { n: 49, name: "Away from the screen: cracks across it", fight: "out", away: true, run() {
@@ -786,7 +801,7 @@ const H = [
   } },
   // #50 (Jason, 2026-12-07; approved on public/call-preview.html): an unknown caller, at random, in or out of a fight*.
   { n: 50, name: "An unknown caller rings", fight: "any", run() {
-    return showIncomingCall({ noFlash: noFlashOn() }).catch((e) => console.warn("hallucination 50", e));
+    return leavable((signal) => showIncomingCall({ noFlash: noFlashOn(), signal })).catch((e) => console.warn("hallucination 50", e));
   } },
   // #51 (Jason, 2026-12-08; approved on public/alert-preview.html): a text message slides down with a water-drop chime
   // and slides back up, like a phone notification. One of two messages, at random*; in or out of a fight*.
@@ -800,21 +815,21 @@ const H = [
   // 20 s) and a red-on-black emergency alert, its top band flashing white/red, describing an outbreak without saying
   // "zombie". Dismiss stops the alarm and returns to the app. Any time. With No flashing on, the band fades slowly.
   { n: 70, name: "A loud emergency alert about an outbreak", fight: "any", run() {
-    return showEmergencyAlert({ noFlash: noFlashOn() }).catch((e) => console.warn("hallucination 70", e));
+    return leavable((signal) => showEmergencyAlert({ noFlash: noFlashOn(), signal })).catch((e) => console.warn("hallucination 70", e));
   } },
   // #71 (Jason, 2026-12-16; approved on public/fake-death-preview.html): a backstory-style page asks how the character
   // died, then who gets their loot (the other PCs, made-up names filling up to 4); once that has typed in, the death
   // save glitch for 2 s and the app is back. Nothing real changes. *Any time.
   { n: 71, name: "A backstory question about how you died", fight: "any", run() {
     const c = me();
-    return showFakeDeath({ name: c?.name || joinName(), sex: c?.profile?.sex, others: partyNames() }).catch((e) => console.warn("hallucination 71", e));
+    return leavable((signal) => showFakeDeath({ name: c?.name || joinName(), sex: c?.profile?.sex, others: partyNames(), signal })).catch((e) => console.warn("hallucination 71", e));
   } },
   // #72 (Jason, 2026-12-16; approved on public/low-battery-preview.html): once a fight or a practice ends, a black
   // screen with a blinking white low battery (3 s), black (8.2 s), bright red (3.35 s), then it glitches back to normal.
   // *It waits for the end-of-fight cards to close; *picked during a fight, that fight counts.
   { n: 72, name: "The battery dies after a fight", fight: "any", run() { armed.battery = true; armed.sawFight = false; } },
   { n: 52, name: "Black screen, then a face", fight: "any", run() {
-    return showJumpscare().catch((e) => console.warn("hallucination 52", e));
+    return leavable((signal) => showJumpscare({ signal })).catch((e) => console.warn("hallucination 52", e));
   } },
   // #53 (Jason, 2026-12-08; approved on public/deceased-preview.html): the next time the player goes to the Network tab,
   // their ID shows the skull, DECEASED, Aliases DEAD and Age "RIP <in-game date>"; changing tabs puts it back. *If they're
@@ -837,9 +852,9 @@ const H = [
   // #60: "Triggers when inbox is clicked. lasts for 8 seconds."
   { n: 60, name: "The screen mirrors when the Inbox opens", fight: "any", run() { armed.mirror = true; } },
   // #61: a full-screen ad for a dreadful pin-pulling game (Lava Pete: Pin Panic); covers the screen, so out of fights
-  { n: 61, name: "A full-screen game ad (Skip in 999)", fight: "out", run() { return gameAd(); } },
+  { n: 61, name: "A full-screen game ad (Skip in 999)", fight: "out", run() { return leavable((signal) => gameAd({ signal }), { fight: true }); } },
   // #62: "Vector would like to access your credit card number." Okay → (just kidding)
-  { n: 62, name: "\"Vector would like to access your credit card number.\"", fight: "out", run() { return cardPermission(); } },
+  { n: 62, name: "\"Vector would like to access your credit card number.\"", fight: "out", run() { return leavable((signal) => cardPermission({ signal }), { fight: true }); } },
   // #63: Jason's notification sound clip, once; it waits until the game's sound is on
   { n: 63, name: "A notification sound", fight: "any", ok: () => Boolean(sound.ready?.()), run() { notificationPing(); } },
   // #74 (Jason, 2026-12-21): their own voice saying "hello?", once, at any time out of a fight; nothing to see.
@@ -863,7 +878,7 @@ const H = [
   // the Turn Puck is a cheeseburger once they close; 5 taps eat it, and covering it puts the puck back (ui/burger.js).
   { n: 37, name: "The Turn Puck is a cheeseburger; 5 taps eat it", fight: "any", ok: () => !burgerOn(), run() { armed.burger = true; } },
   // #77 (Jason, 2026-12-21; approved on helper-preview.html): a cartoon bullet offers help and gives terrible advice (ui/helper.js).
-  { n: 77, name: "A cheerful bullet gives terrible advice until it's closed", fight: "out", ok: () => !helperOn(), run() { return helper({ drop: inFight }); } },
+  { n: 77, name: "A cheerful bullet gives terrible advice until it's closed", fight: "out", ok: () => !helperOn(), run() { return helper({ drop: mustGo }); } },
   // #78 (Jason, 2026-12-21; approved on droneraid-preview.html): one drone, 3 minutes later three, 2 minutes later a swarm
   // that carries the player's character off (ui/droneraid.js). One hallucination from the first drone to the last.
   { n: 78, name: "Drones: one, then three, then a swarm that carries their character off (about 5 minutes)", fight: "out", ok: () => Boolean(me()?.sprite) && !dronesHere, run() {
@@ -915,7 +930,7 @@ const H = [
   { n: 67, name: "A spider-legged head hides where only the magnifier can see it", fight: "any", ok: () => navigator.maxTouchPoints > 1, run() { return lensHead(false).then((found) => { if (found) rememberLensHead(); }); } },
   // #38 (was #65; Jason, 2026-12-16; approved on video-app-preview.html): a video app's start screen fills the screen; tapped, a
   // grey bar loads to 98%, unloads, static, an old TV turning off, a glitchy flash, normal. Covers the screen: out of fights.
-  { n: 38, name: "A video app's start screen, then the TV turns off", fight: "out", run() { return videoApp({ sound, noFlash: noFlashOn() }); } },
+  { n: 38, name: "A video app's start screen, then the TV turns off", fight: "out", run() { return leavable((signal) => videoApp({ sound, noFlash: noFlashOn(), signal }), { fight: true }); } },
   // #39 (was #66; Jason, 2026-12-16; approved on blood-preview.html at "4x speed"): blood seeps from the top right corner, its drips
   // merge, it takes over the screen right to left, then washes away (3 quick taps, or after 15 s). *Out of fights: it
   // hides the whole screen. Needs WebGL.
@@ -987,7 +1002,7 @@ const H = [
   } },
   // (The old #37, who acts next, is gone too: Jason, 2026-12-20. Everyone sees the Decision meters on the Turn Puck.)
   { n: 40, name: "Banner: the GM's next chapter title", fight: "out", truth: true, ok: () => Boolean(intel()?.chapter), run() {
-    if (!cartMartOpen()) openShop();
+    shopForBanner("h40");
     heroBanner("h40", `COMING UP · ${intel().chapter}`);
     untilTap(() => endHero("h40"));
   } },
@@ -998,9 +1013,9 @@ const H = [
     untilTap(() => document.body.classList.remove("ge-bob"));
   } },
   { n: 44, name: "\"Reformatting phone memory\"", fight: "out", async run() {
-    const ov = overlay("format", `<div style="font-size:40px">⟳</div><div style="font-weight:600">Reformatting phone memory…</div><div class="bar"><i></i></div><div data-p>0%</div><small style="color:#666">Do not turn off your device.</small>`);
-    for (let p = 0; p <= 100; p += 1 + Math.floor(Math.random() * 4)) { ov.querySelector(".bar i").style.width = `${p}%`; ov.querySelector("[data-p]").textContent = `${p}%`; await wait(90); }
-    ov.querySelector(".bar i").style.width = "100%"; ov.querySelector("[data-p]").textContent = "100%"; await wait(700); await tapped(); ov.remove();
+    const ov = overlay("format", `<div style="font-size:40px">⟳</div><div style="font-weight:600">Reformatting phone memory…</div><div class="bar"><i></i></div><div data-p>0%</div><small style="color:#666">Do not turn off your device.</small>`); clearable(ov);
+    for (let p = 0; p <= 100 && ov.isConnected; p += 1 + Math.floor(Math.random() * 4)) { ov.querySelector(".bar i").style.width = `${p}%`; ov.querySelector("[data-p]").textContent = `${p}%`; await wait(90); }
+    ov.querySelector(".bar i").style.width = "100%"; ov.querySelector("[data-p]").textContent = "100%"; await wait(700); if (!ov.isConnected) return; await tapped(); ov.remove();
   } },
   { n: 45, name: "Fake ads along the bottom", fight: "out", async run() {
     const ADS = [
@@ -1018,7 +1033,7 @@ const H = [
   } },
   { n: 46, name: "\"Your Vector Trial has ended\" ($86.99)", fight: "out", run() {
     const ov = overlay("modal trial", `<div class="card"><h3>Your Vector Trial has ended.</h3><p>Please purchase the full experience at the app store.</p><div class="price">Price: $86.99</div>
-      <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" data-x>Not now</button><button type="button" class="buy" data-x>Purchase</button></div></div>`);
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" data-x>Not now</button><button type="button" class="buy" data-x>Purchase</button></div></div>`); clearable(ov);
     // Jason (2026-12-07): "thank you for your order!" as if it went through (nothing is bought), and "clicking
     // anywhere on the trial activates the fake purchase" (Not now and the dark around it too).
     let bought = false;
@@ -1074,6 +1089,12 @@ function heroBanner(key, text, { tapToEnd = false, plain = false, sub = "" } = {
     onNextTap(tap);
   }
 }
+// Opens Cart Mart for its banner; a fight that starts puts both away (only if the shop was opened for it).
+function shopForBanner(key) {
+  if (cartMartOpen()) return;
+  openShop();
+  setTimeout(() => onMakeWay(() => { endHero(key); closeCartMart(); }, { dice: false, fight: true, alive: () => ensures.has(key) }), 0);
+}
 function endHero(key) {
   unensure(key);
   const hero = document.querySelector(`.cm-app .cm-hero[data-ge="${key}"]`);
@@ -1105,6 +1126,7 @@ function wobbleToast() {
   const W = Math.min(innerWidth, 520), H = innerHeight;
   const ov = overlay("toastgame", `<canvas width="${W}" height="${H}"></canvas>`);
   const cv = ov.querySelector("canvas"), g = cv.getContext("2d");
+  clearable(ov, () => cancelAnimationFrame(raf));
   let state = "title", y = H * 0.43, vy = 0, x0 = 0, score = 0, started = 0, raf = 0, ended = false;
   const forks = [];
   const GAP = Math.max(190, H * 0.27);
@@ -1133,6 +1155,7 @@ function wobbleToast() {
     g.fillRect(x + 22, by + 78, 16, H - by);
   }
   function frame(now) {
+    if (!ov.isConnected) return;
     const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, "#7fd3ff"); sky.addColorStop(1, "#d6f3ff"); g.fillStyle = sky; g.fillRect(0, 0, W, H);
     x0 = (x0 + (state === "play" ? 2.2 : 0.6)) % W;
     g.fillStyle = "#ffffffd0";
@@ -1317,7 +1340,7 @@ function scarecrowOnHit() {
 let backAt = 0, wasHere = true;
 // The first-run tutorial, a new character's cards or an open popup: a hallucination waits for them. So does practice
 // (Jason, 2026-12-15): it covers the home screen, so ones that come due wait and play once the player is back.
-const busy = () => Boolean(slotTaken() || document.querySelector(".practice-layer") || app.tut || app.cardOpen || app.cardQueue?.length || installing || netCardShowing() || giftShowing() || document.querySelector(".modal-layer"));
+const busy = () => Boolean(slotTaken() || document.querySelector(".practice-layer") || app.tut || app.cardOpen || app.cardQueue?.length || installing || netCardShowing() || giftShowing() || document.querySelector(".modal-layer") || playerNeeded());
 // Practice (duel.html?practice in a frame over this screen): its own hallucination, the Training Dummy grows and kills
 // the player (ui/scarecrowattack.js; the frame runs it, window.vectorScarecrow).
 const practiceFrame = () => document.querySelector(".practice-layer iframe");
@@ -1410,6 +1433,7 @@ export function startHallucinations() {
     if (here && !wasHere) backAt = now;
     wasHere = here;
     timers.step(dt, showing()); freeTimers.step(dt, showing());
+    makeWay({ dice: playerNeeded(), fight: inFight() });
     // Armed ones waiting for their moment.
     // The turn arrives: this player's Command Window opens, or their Decision meter fills (waiting behind someone else's).
     stepOnes();
@@ -1418,7 +1442,7 @@ export function startHallucinations() {
       if ((p?.type === "decision" && p.unitId === mySeat() && !p.expired) || (u?.phase === "decision" && u.atb >= CONFIG.atbThreshold - 1e-6)) { armed.bsod = false; bsod(); }
     }
     const shell = $("diceRollShell");
-    if (armed.crits && shell) { if (!shell.hidden) armed.sawRoll = true; else if (armed.sawRoll) { armed.sawRoll = false; if (!slotTaken()) { armed.crits = false; hold(critStorm()); } } }
+    if (armed.crits && shell) { if (!shell.hidden) armed.sawRoll = true; else if (armed.sawRoll) { armed.sawRoll = false; if (!slotTaken() && !document.querySelector(".vector-modal")) { armed.crits = false; hold(critStorm()); } } }
     checkFakeDelete();
     checkBurger();
     if (armed.jelly && showing() && !slotTaken()) armJelly();
@@ -1426,9 +1450,9 @@ export function startHallucinations() {
     if (armed.battery) {
       const fighting = (inFight() && !combat.state.victory) || Boolean(document.querySelector(".practice-layer"));
       if (fighting) armed.sawFight = true;
-      else if (armed.sawFight && !slotTaken() && !app.cardOpen && !app.cardQueue?.length && showing()) {
+      else if (armed.sawFight && !slotTaken() && !playerNeeded() && !app.cardOpen && !app.cardQueue?.length && showing()) {
         armed.battery = false; armed.sawFight = false;
-        hold(showLowBattery({ noFlash: noFlashOn() }).catch((e) => console.warn("hallucination 72", e)));
+        hold(leavable((signal) => showLowBattery({ noFlash: noFlashOn(), signal })).catch((e) => console.warn("hallucination 72", e)));
       }
     }
     if (ensures.size) runEnsures();

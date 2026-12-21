@@ -151,7 +151,7 @@ const END = `${ICON}<h2>Lava Pete: Pin Panic</h2><div class="by">Totally Real Ga
 const TUNE = [523, 659, 784, 659, 523, 659, 784, 1047, 880, 784, 659, 784, 698, 659, 587, 523];
 const BASS = [131, 131, 165, 165, 175, 175, 196, 196];
 
-export function gameAd() {
+export function gameAd({ signal = null } = {}) {
   addStyles();
   return new Promise((resolve) => {
     const ad = document.createElement("div");
@@ -284,6 +284,8 @@ export function gameAd() {
       ad.querySelector(".hx-ad-end").classList.add("on");
     })();
 
+    // A GM's check, a dice window or a fight: gone at once
+    signal?.addEventListener("abort", () => { on = false; muted = true; timers.forEach((t) => { clearInterval(t); clearTimeout(t); }); ad.remove(); setGlitch(0); resolve(); }, { once: true });
     const buy = ad.querySelector(".hx-ad-buy");
     timers.push(setTimeout(() => buy.classList.add("on"), 5000));
     buy.addEventListener("click", async () => {

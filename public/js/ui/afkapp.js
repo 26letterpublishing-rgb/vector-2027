@@ -3,6 +3,7 @@
 // assets/hallucinations/fake-app.png, a local search for "food near me"). When they tap, it tears, drains to
 // green phosphor, collapses like an old TV switching off, and Vector switches back on. Nothing real changes.
 // Sounds go through the Effects bus (the player's volumes apply).
+import { leaving } from "./ghostslot.js";
 import { sound } from "./sound.js";
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -77,12 +78,14 @@ let showing = false;
 export const fakeAppShowing = () => showing;
 
 // Puts the fake app over everything. Resolves once the player has tapped and Vector is back.
-export async function showFakeApp() {
+export async function showFakeApp({ signal = null } = {}) {
   if (showing) return false;
   showing = true;
+  const until = leaving(signal);
+  let onResize = null;
   try {
     if (!styled) { const s = document.createElement("style"); s.textContent = STYLE; document.head.append(s); styled = true; }
-    const img = new Image(); img.src = SRC; await img.decode();
+    const img = new Image(); img.src = SRC; await until(img.decode());
     const layer = document.createElement("div"); layer.className = "ge-afk"; layer.setAttribute("role", "img"); layer.setAttribute("aria-label", "A local search app");
     const cv = document.createElement("canvas"); layer.append(cv);
     const g = cv.getContext("2d");
@@ -95,20 +98,20 @@ export async function showFakeApp() {
     };
     const plain = () => { g.fillStyle = "#fafbfc"; g.fillRect(0, 0, box.W, box.H); g.drawImage(img, box.x, box.y, box.w, box.h); };
     fit(); plain();
-    const onResize = () => { fit(); plain(); };
+    onResize = () => { fit(); plain(); };
     addEventListener("resize", onResize);
     document.body.append(layer);
     // The tap that brings Vector back does nothing else.
-    await new Promise((resolve) => {
+    await until(new Promise((resolve) => {
       const tap = (ev) => { ev.preventDefault(); ev.stopPropagation(); layer.removeEventListener("pointerdown", tap); resolve(); };
       layer.addEventListener("pointerdown", tap);
       layer.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); });
-    });
+    }));
     removeEventListener("resize", onResize);
     // 1. It tears: bands slide sideways, the colours split, it stutters; then it drains to green.
     tearSound(0.9);
     const t0 = performance.now();
-    await new Promise((done) => {
+    await until(new Promise((done) => {
       const step = (now) => {
         const k = (now - t0) / 900;
         plain();
@@ -125,27 +128,28 @@ export async function showFakeApp() {
         if (k < 1) requestAnimationFrame(step); else done();
       };
       requestAnimationFrame(step);
-    });
+    }));
     // 2. It switches off like an old TV: a line, a dot, black.
     const black = document.createElement("div"); black.className = "ge-afk-black"; document.body.append(black);
     offSound();
     layer.classList.add("off");
-    await sleep(480);
+    await until(sleep(480));
     const dot = document.createElement("div"); dot.className = "ge-afk-dot"; document.body.append(dot);
-    await sleep(450);
+    await until(sleep(450));
     layer.remove();
-    await sleep(250);
+    await until(sleep(250));
     // 3. Vector switches back on: a bright line opens into the screen and a scanline rolls down.
     black.remove();
     const top = document.createElement("div"), bottom = document.createElement("div"), line = document.createElement("div"), roll = document.createElement("div");
     top.className = "ge-afk-half top"; bottom.className = "ge-afk-half bottom"; line.className = "ge-afk-line"; roll.className = "ge-afk-roll";
     document.body.append(roll, top, bottom, line);
     onSound();
-    await sleep(1400);
+    await until(sleep(1400));
     for (const n of [top, bottom, line, roll, dot]) n.remove();
     return true;
   } finally {
     showing = false;
+    if (onResize) removeEventListener("resize", onResize);
     document.querySelectorAll(".ge-afk, .ge-afk-black, .ge-afk-dot, .ge-afk-half, .ge-afk-line, .ge-afk-roll").forEach((n) => n.remove());
   }
 }

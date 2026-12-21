@@ -3,6 +3,7 @@
 // screen they were on. No sound effects. No transitions. Just black>image>vector". The picture is Jason's
 // (03 Other Resources/Image Assets/jumpscare image), made smaller for phones. Nothing real changes.
 // Jason picked 0.2 s over 0.35 s on the preview ("0.2 s, add it").
+import { leaving } from "./ghostslot.js";
 export const JUMPSCARE_RULES = { showMs: 200 };
 const SRC = "assets/hallucinations/jumpscare.jpg";
 
@@ -27,16 +28,18 @@ const cover = (el) => Object.assign(el.style, {
 });
 
 // Black until the first tap, then the picture for 0.35 s, then gone. Resolves when it's over.
-export async function showJumpscare() {
+export async function showJumpscare({ signal = null } = {}) {
   if (showing) return;
   showing = true;
+  const until = leaving(signal);
+  let black = null;
   try {
-    const picture = await loadPicture();
-    const black = document.createElement("div");
+    const picture = await until(loadPicture());
+    black = document.createElement("div");
     cover(black);
     black.setAttribute("aria-hidden", "true");
     document.body.append(black);
-    await new Promise((resolve) => {
+    await until(new Promise((resolve) => {
       const tap = (e) => {
         e.preventDefault(); e.stopPropagation();
         black.removeEventListener("pointerdown", tap, true);
@@ -49,9 +52,9 @@ export async function showJumpscare() {
       black.addEventListener("pointerdown", tap, true);
       // Nothing under it reacts while it's up (clicks, a long press, the context menu).
       for (const type of ["click", "contextmenu", "touchstart"]) black.addEventListener(type, (e) => { e.preventDefault(); e.stopPropagation(); }, { capture: true, passive: false });
-    });
-    black.remove();
+    }));
   } finally {
+    black?.remove();
     showing = false;
   }
 }

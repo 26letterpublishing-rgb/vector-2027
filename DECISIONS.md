@@ -7709,3 +7709,10 @@ Jason: "Let's do a quick cute one.  A black cat comes on screen (view from above
 - *Outside fights, with nothing open and the map in view. Nothing in the game changes; the rest of the screen works as always. *No flashing: no glitch between the two walks.
 - No words. The only letters are the z's while he sleeps.
 There are 83 hallucinations now (1 to 83, no gaps).
+
+## Hallucinations make way for dice and fights (2026-12-21)
+Jason: "Please check the remaining hallucinations for potential issues with dice prompts, opening tabs, and potential overlapping." I played 80 of the 83 and reported; Jason: "yes please fix and push".
+- None starts while a dice window is open or dice are rolling. *Nor during a story video, the end credits or a death save.
+- A GM's check or a dice window that opens ends at once whatever covers the screen: #2, #4, #7, #10, #22, #31, #38, #42, #44, #46, #48, #50, #52, #61, #62, #70, #71, #72, #73, #75, #77, #80. The blue screen (#24) stays: covering your turn is its point.
+- A fight that starts clears the out-of-fight ones still up: #2, #4, #7, #10, #38, #42, #44, #46, #48, #61, #62; #21 and #40 also close Cart Mart if they opened it.
+- *One cut short isn't played again, except the wheel (#75) and the claw machine (#80) before they were over: their question mark comes back.

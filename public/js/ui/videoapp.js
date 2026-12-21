@@ -7,6 +7,7 @@
 // *My calls: the bar replaces the logo; it loads in uneven spurts; the static hisses quietly; noFlash turns the
 // flash into a fade.
 
+import { leaving } from "./ghostslot.js";
 export const VIDEO_APP = {
   logo: "assets/hallucinations/video-app-logo.png",
   bg: "#1c1c1e", // sampled from the screenshot
@@ -76,7 +77,10 @@ function hiss(sound, ms) {
 }
 
 // Runs the whole thing. Resolves when the screen is normal again.
-export async function videoApp({ sound = null, noFlash = false, timing = {} } = {}) {
+export async function videoApp({ sound = null, noFlash = false, timing = {}, signal = null } = {}) {
+  const until = leaving(signal);
+  let snowing = false, hush = () => {};
+  try {
   const T = { ...VIDEO_APP, ...timing };
   styles();
   const screen = document.createElement("div");
@@ -85,7 +89,7 @@ export async function videoApp({ sound = null, noFlash = false, timing = {} } = 
   screen.innerHTML = `<img src="${T.logo}" alt="">`;
   document.body.append(screen);
   // Wait for a tap anywhere on it
-  await new Promise((r) => screen.addEventListener("click", r, { once: true }));
+  await until(new Promise((r) => screen.addEventListener("click", r, { once: true })));
   screen.style.cursor = "default";
   screen.innerHTML = `<div class="va-bar"><i></i></div>`;
   const fill = screen.querySelector("i");
@@ -96,12 +100,12 @@ export async function videoApp({ sound = null, noFlash = false, timing = {} } = 
   const total = weights.reduce((a, b) => a + b, 0);
   for (let i = 0; i < weights.length; i++) {
     const a = marks[i], b = marks[i + 1];
-    await tween((T.loadMs * weights[i]) / total * 0.8, (p) => set(a + (b - a) * (1 - Math.pow(1 - p, 2))));
-    await sleep((T.loadMs * 0.2) / weights.length * (0.5 + Math.random()));
+    await until(tween((T.loadMs * weights[i]) / total * 0.8, (p) => set(a + (b - a) * (1 - Math.pow(1 - p, 2)))));
+    await until(sleep((T.loadMs * 0.2) / weights.length * (0.5 + Math.random())));
   }
-  await sleep(T.holdMs);
+  await until(sleep(T.holdMs));
   // Backwards, speeding up
-  await tween(T.unloadMs * (1 - T.staticAt / 0.98), (p) => set(0.98 - (0.98 - T.staticAt) * p * p));
+  await until(tween(T.unloadMs * (1 - T.staticAt / 0.98), (p) => set(0.98 - (0.98 - T.staticAt) * p * p)));
   // Static: the app's screen fills with snow
   const tv = document.createElement("div");
   tv.className = "va-tv";
@@ -109,7 +113,7 @@ export async function videoApp({ sound = null, noFlash = false, timing = {} } = 
   document.body.append(tv);
   screen.remove();
   const cv = tv.querySelector("canvas"), g = cv.getContext("2d"), img = g.createImageData(cv.width, cv.height);
-  let snowing = true;
+  snowing = true;
   const snow = () => {
     if (!snowing) return;
     for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
@@ -117,15 +121,15 @@ export async function videoApp({ sound = null, noFlash = false, timing = {} } = 
     requestAnimationFrame(snow);
   };
   snow();
-  hiss(sound, T.staticMs);
-  await sleep(T.staticMs);
+  hush = hiss(sound, T.staticMs);
+  await until(sleep(T.staticMs));
   // The old TV turning off: squeeze to a bright line, then to a dot that fades
   const dot = tv.querySelector(".dot");
-  await tween(T.tvOffMs * 0.45, (p) => { const k = 1 - p; cv.style.transform = `scale(1, ${Math.max(0.004, k * k)})`; cv.style.filter = `brightness(${1 + p * 2.5})`; });
-  await tween(T.tvOffMs * 0.3, (p) => { cv.style.transform = `scale(${Math.max(0.01, 1 - p)}, 0.004)`; dot.style.opacity = String(p); });
+  await until(tween(T.tvOffMs * 0.45, (p) => { const k = 1 - p; cv.style.transform = `scale(1, ${Math.max(0.004, k * k)})`; cv.style.filter = `brightness(${1 + p * 2.5})`; }));
+  await until(tween(T.tvOffMs * 0.3, (p) => { cv.style.transform = `scale(${Math.max(0.01, 1 - p)}, 0.004)`; dot.style.opacity = String(p); }));
   snowing = false; cv.style.opacity = "0";
-  await tween(T.tvOffMs * 0.25, (p) => { dot.style.opacity = String(1 - p); dot.style.transform = `scale(${1 - p * 0.8})`; });
-  await sleep(T.blackMs);
+  await until(tween(T.tvOffMs * 0.25, (p) => { dot.style.opacity = String(1 - p); dot.style.transform = `scale(${1 - p * 0.8})`; }));
+  await until(sleep(T.blackMs));
   // A quick glitchy flash, and back to normal
   const fl = document.createElement("div");
   fl.className = "va-flash";
@@ -133,7 +137,7 @@ export async function videoApp({ sound = null, noFlash = false, timing = {} } = 
   tv.remove();
   if (noFlash) {
     fl.style.background = "#000";
-    await tween(T.flashMs * 2, (p) => { fl.style.opacity = String(1 - p); });
+    await until(tween(T.flashMs * 2, (p) => { fl.style.opacity = String(1 - p); }));
   } else {
     const colors = ["#ff2a6d", "#05d9e8", "#ffffff", "#d1f7ff", "#ff2a6d"];
     const t0 = performance.now();
@@ -143,8 +147,12 @@ export async function videoApp({ sound = null, noFlash = false, timing = {} } = 
         return `<div style="top:${top}%;height:${h}%;background:${colors[Math.floor(Math.random() * colors.length)]};opacity:${0.35 + Math.random() * 0.6};transform:translateX(${(Math.random() * 2 - 1) * 12}%)"></div>`;
       }).join("");
       fl.style.background = Math.random() < 0.35 ? "rgba(255,255,255,.55)" : "transparent";
-      await sleep(40);
+      await until(sleep(40));
     }
   }
-  fl.remove();
+  } finally {
+    snowing = false;
+    if (signal?.aborted) hush();
+    document.querySelectorAll(".va-screen, .va-tv, .va-flash").forEach((n) => n.remove());
+  }
 }

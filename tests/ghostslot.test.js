@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { hold, slotTaken, setProbe, HOLD_MAX_MS } from "../public/js/ui/ghostslot.js";
+import { hold, slotTaken, setProbe, HOLD_MAX_MS, onMakeWay, makeWay, leaving, GONE } from "../public/js/ui/ghostslot.js";
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 test("a hold takes the slot until it's over, even when it fails", async () => {
@@ -26,4 +26,23 @@ test("only black and white is free to overlap", () => {
   assert.equal(s.split("freeTimers.add(").length, 2);
   assert.match(s.split("\n").find((l) => l.includes("freeTimers.add(")), /\{ n: 9,/);
   assert.doesNotMatch(s.match(/const ON_SCREEN = .*/)[0], /ge-gray/);
+});
+test("dice come first: what covers the screen leaves for a check, for a fight only if it's an out-of-fight one (Jason, 2026-12-21)", async () => {
+  const left = [];
+  onMakeWay(() => left.push("call")); // any time: a fight alone doesn't end it
+  onMakeWay(() => left.push("ad"), { fight: true });
+  onMakeWay(() => left.push("shop"), { dice: false, fight: true });
+  onMakeWay(() => left.push("over already"), { fight: true, alive: () => false });
+  onMakeWay(() => left.push("never mind"))();
+  makeWay({}); assert.deepEqual(left, []);
+  makeWay({ dice: true }); assert.deepEqual(left, ["call", "ad"]);
+  makeWay({ dice: true, fight: true }); assert.deepEqual(left, ["call", "ad", "shop"]); // each only once
+});
+test("a show told to leave stops where it is", async () => {
+  const c = new AbortController(), until = leaving(c.signal);
+  assert.equal(await until(Promise.resolve(5)), 5);
+  const stuck = until(new Promise(() => {})); c.abort();
+  await assert.rejects(stuck, (e) => e === GONE);
+  await assert.rejects(until(Promise.resolve(1)), (e) => e === GONE);
+  assert.equal(await leaving(null)(Promise.resolve(2)), 2);
 });
