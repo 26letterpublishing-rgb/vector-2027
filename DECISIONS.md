@@ -7547,3 +7547,6 @@ Code, typed on a keyboard. Do not mention this one. The second is by tapping on 
 (title screen only; works on the pixel logo and the vector logo). Never mention the Konami code in player or GM text.
 - Claude Code's picks (*not yet confirmed by Jason): the unlock is remembered in that browser; doing either again hides
   it again; a speller who pauses more than 4 seconds between taps starts over; a soft swell plays when it opens.
+
+## Turn Puck (2026-12-20)
+Jason: the round display at the top of the fight screen is officially the "Turn Puck". Don't call it the Decision ring, turn ring, tactical ring or decision puck in anything players or GMs read. The "Decision meter" (a fighter's slice filling) and the colored ring around a token on the map keep their names.
