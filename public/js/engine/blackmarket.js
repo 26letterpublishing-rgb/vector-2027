@@ -6,7 +6,7 @@
 //   Once reached, it stays open for everyone.
 // - Dealers (DECISIONS.md, "Black Market dealers"): 52 usernames with a hidden
 //   honesty. 10 are online each session; every listing has its own dealer.
-//   Honesty sets the price and what can go wrong (Late, Fake, Ghost, Snitch).
+//   Honesty sets the price and what can go wrong (Late, Fake, No-show = "ghost" in the code, Snitch).
 // - Listings: 8 at a time. Every 30 s of play clock each one has a chance to
 //   change (starts at 1%; when it doesn't change, 50% of the time the chance
 //   goes up 1%). Nothing changes while the Black Market is open.

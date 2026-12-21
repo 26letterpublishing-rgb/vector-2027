@@ -7553,3 +7553,6 @@ Jason: the round display at the top of the fight screen is officially the "Turn 
 
 ## 4-hour rest: 5 Core marks (2026-12-20)
 Jason: "Let's update the 4 hour rest restore to '5 Core marks' instead of how it works currently." A 4-hour rest restores all Exertion and up to 5 Core marks. It no longer heals Stability, even when fewer than 5 Core are missing. The 1, 6 and 8 hour rests are unchanged (engine/rest.js).
+
+## Black Market outcome "Ghost" is now "No-show" (2026-12-20)
+Jason: "Ghost" is too close to Ghostwalker. The outcome where nobody comes and the Yomi is gone is called **No-show** wherever a GM reads it (the Inbox order menu, the GM Handbook). The code still uses the id `ghost`, so saved orders keep working. Ghost Eyes, Ghostwalker and the Ghost Key item keep their names.

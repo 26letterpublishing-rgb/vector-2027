@@ -548,7 +548,7 @@ function inboxHTML(ui, g) {
       tag = "black market";
       const d = e.drop;
       // The dealer's honesty and what was rolled (Jason, 2026-12-06: the GM sees it and can change it).
-      const OUT = { clean: "Clean deal", late: "Late (+2d20 minutes)", fake: "Fake (counterfeit)", ghost: "Ghost (nothing at the drop)", snitch: "Snitch (Vector Score −1D4%)" };
+      const OUT = { clean: "Clean deal", late: "Late (+2d20 minutes)", fake: "Fake (counterfeit)", ghost: "No-show (nothing at the drop)", snitch: "Snitch (Vector Score −1D4%)" };
       const outcome = d.dealer ? `<p class="fine">@${escapeHtml(d.dealer)} is <b>${escapeHtml(d.honesty)}</b>. Rolled: <b>${escapeHtml(OUT[d.outcome] || d.outcome)}</b>. Only you see this.</p>` : "";
       const pickOutcome = d.dealer && d.stage !== "done" ? `<label class="field">What happens<select data-drop-outcome="${e.id}">${bmOutcomesFor(d.item).map((k) => `<option value="${k}" ${k === d.outcome ? "selected" : ""}>${OUT[k]}</option>`).join("")}</select></label>` : "";
       const sg = d.suggest || {};
