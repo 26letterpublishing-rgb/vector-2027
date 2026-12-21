@@ -5,7 +5,7 @@
 // one long stroke and she curls up on the map, the 4th one and she's had enough and runs. Tap somewhere else and she pounces on it. Scroll or open something: she's gone.
 // Everything is drawn over the page; what she knocks off is a picture of it, and it all pops back when she leaves. Only the cat
 // herself catches a touch: the rest of the screen works as always.
-import { screenPicture } from "./screenpicture.js";
+import { screenPicture, elementPicture } from "./screenpicture.js";
 
 const R = Math.random, pick = (a) => a[Math.floor(R() * a.length)], clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), lerp = (a, b, k) => a + (b - a) * k, ease = (k) => k * k * (3 - 2 * k);
 const near = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)); // the short way round from a to b
@@ -17,6 +17,7 @@ const CSS = `
 .ct-layer { position: fixed; inset: 0; z-index: 2600; pointer-events: none; overflow: hidden; }
 .ct-layer canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ct-hit { position: absolute; left: 0; top: 0; width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 50%; pointer-events: auto; touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.ct-gone { opacity: 0 !important; }
 .ct-head { width: 84px; height: 84px; margin: -42px 0 0 -42px; }
 `;
 
@@ -91,9 +92,8 @@ export function findThings() {
     for (const r of cells) if (out.length < MAX_THINGS - 1) add(r, "hex");
   }
   const things = out.sort((a, b) => (a.shape === "hex") - (b.shape === "hex") || R() - 0.5).slice(0, MAX_THINGS - 1);
-  const ring = document.getElementById("ring")?.getBoundingClientRect();
-  const low = ring && Math.min(ring.bottom, (document.getElementById("ringCaption")?.getBoundingClientRect().top || Infinity) - 1); // not the name under it
-  if (ring && ring.width > 60 && ring.top > 30 && low < H && low - ring.top > 60) things.push({ x: ring.left + ring.width / 2, y: (ring.top + low) / 2, w: ring.width, h: low - ring.top, shape: "puck", big: true });
+  const el = document.getElementById("ring"), ring = el?.getBoundingClientRect();
+  if (ring && ring.width > 60 && ring.top > 30 && ring.bottom < H) things.push({ x: ring.left + ring.width / 2, y: ring.top + ring.height / 2, w: ring.width, h: ring.height, shape: "puck", big: true, el });
   return things;
 }
 
@@ -132,6 +132,8 @@ export function blackCat({ calm = false, audio = null, drop = () => false, speed
   const outline = (q, o, w, h) => { q.beginPath(); if (o.shape === "hex") [[0.25, 0], [0.75, 0], [1, 0.5], [0.75, 1], [0.25, 1], [0, 0.5]].forEach(([x, y]) => q.lineTo((x - 0.5) * w, (y - 0.5) * h)); else if (o.shape === "round") q.ellipse(0, 0, w / 2, h / 2, 0, 0, 7); else q.rect(-w / 2, -h / 2, w, h); q.closePath(); };
   // Its picture, and the colour of what's under it
   function lift(o) {
+    // The Turn Puck: a picture of it alone (not its shadow), and the real one hidden while it's gone
+    if (o.el) { o.img = elementPicture(o.el, 2, o.el.querySelector(":scope > ellipse")); o.el.classList.add("ct-gone"); o.gone = true; o.dx = 0; o.dy = 0; o.turn = 0; o.fall = 0; return; }
     const c = document.createElement("canvas"); c.width = Math.ceil(o.w * px); c.height = Math.ceil(o.h * px); const q = c.getContext("2d", { willReadFrequently: true });
     q.save(); q.translate(c.width / 2, c.height / 2); outline(q, o, c.width, c.height); q.clip(); q.drawImage(shot, (o.x - o.w / 2) * px, (o.y - o.h / 2) * px, c.width, c.height, -c.width / 2, -c.height / 2, c.width, c.height); q.restore();
     o.under = o.shape === "round" ? "#0e1613" : back;
@@ -237,13 +239,13 @@ export function blackCat({ calm = false, audio = null, drop = () => false, speed
       else { o.fall = Math.min(1, o.fall + dt / (o.big ? 1.1 : 0.75)); if (o.fall === 1) { noise.crash(o.big); wonAt++; } }
     }
     if (returning >= 1 && (backAt -= dt) <= 0) { const o = things.filter((x) => x.gone && !x.home).pop(); if (o) { o.home = 0.001; noise.pop(things.indexOf(o)); } backAt = returning > 1 ? 0.05 : 0.2; }
-    for (const o of things) if (o.home) { o.home += dt * 3.4; if (o.home >= 1) { o.gone = false; o.home = 0; } }
+    for (const o of things) if (o.home) { o.home += dt * 3.4; if (o.home >= 1) { o.gone = false; o.home = 0; o.el?.classList.remove("ct-gone"); } }
     for (const l of [hearts, zs, marks]) { for (const h of l) h.k += dt * (l === zs ? 0.5 : l === marks ? 2.4 : 0.9); while (l.length && l[0].k > 1) l.shift(); }
   }
 
   function draw() {
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-    for (const o of things) if (o.gone) { g.save(); g.translate(o.x, o.y); outline(g, o, o.w + 2, o.h + 2); g.fillStyle = o.under; g.fill(); if (o.shape === "hex") { g.strokeStyle = "rgba(120,170,140,.12)"; g.lineWidth = 1; g.stroke(); } g.restore(); }
+    for (const o of things) if (o.gone && !o.el) { g.save(); g.translate(o.x, o.y); outline(g, o, o.w + 2, o.h + 2); g.fillStyle = o.under; g.fill(); if (o.shape === "hex") { g.strokeStyle = "rgba(120,170,140,.12)"; g.lineWidth = 1; g.stroke(); } g.restore(); }
     for (const o of things) if (o.gone) {
       const h = o.home || 0; if (o.fall >= 1 && !h) continue;
       g.save(); if (h) { const k = 1 + Math.sin(Math.min(1, h) * Math.PI) * 0.18; g.translate(o.x, o.y); g.scale(Math.min(1, h * 1.6) * k, Math.min(1, h * 1.6) * k); }
@@ -262,7 +264,7 @@ export function blackCat({ calm = false, audio = null, drop = () => false, speed
     document.body.append(layer);
     addEventListener("scroll", fright, true); addEventListener("resize", fright); document.addEventListener("pointerdown", elsewhere, true);
     let last = performance.now(), raf = 0, dead = false;
-    const end = (how) => { if (dead) return; dead = true; cancelAnimationFrame(raf); clearInterval(iv); removeEventListener("scroll", fright, true); removeEventListener("resize", fright); document.removeEventListener("pointerdown", elsewhere, true); noise.stop(); layer.remove(); over(how); };
+    const end = (how) => { if (dead) return; dead = true; cancelAnimationFrame(raf); clearInterval(iv); removeEventListener("scroll", fright, true); removeEventListener("resize", fright); document.removeEventListener("pointerdown", elsewhere, true); noise.stop(); for (const o of things) o.el?.classList.remove("ct-gone"); layer.remove(); over(how); };
     const tick = () => {
       const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); if (dt < 0.004) return; last = now; if (drop()) return end("dropped");
       try { let left = dt * speed({ cat, t, petted, pets, mode, things, wonAt }); while (left > 0 && !done) { const d = Math.min(1 / 40, left); step(d); left -= d; } draw(); } catch (e) { console.error("black cat", e); return end("over"); }

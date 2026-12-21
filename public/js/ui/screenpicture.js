@@ -109,8 +109,9 @@ function shape(g, el, s, scale) {
 }
 
 const SKIP = "script, style, link, iframe, template, .ds-own, defs, clipPath, mask, symbol, filter, linearGradient, radialGradient, pattern, title, desc";
+let leave = null;
 function paint(g, el, alpha, scale) {
-  if (el.matches(SKIP)) return;
+  if (el === leave || el.matches(SKIP)) return;
   const s = getComputedStyle(el);
   if (s.display === "none") return;
   alpha *= Number(s.opacity);
@@ -159,6 +160,16 @@ function paint(g, el, alpha, scale) {
     if (child.nodeType === 3) { if (seen && !off && !(el instanceof SVGElement)) words(g, child, s); } else if (child.nodeType === 1) paint(g, child, alpha, scale);
   }
   g.restore();
+}
+
+// One thing by itself, nothing behind it: cut out exactly along its own outline. `without`: a part of it to leave out.
+export function elementPicture(el, maxScale = 1.5, without = null) {
+  const scale = Math.min(devicePixelRatio || 1, maxScale), r = el.getBoundingClientRect(), all = document.createElement("canvas"), c = document.createElement("canvas");
+  all.width = Math.round(innerWidth * scale); all.height = Math.round(innerHeight * scale); c.width = Math.ceil(r.width * scale); c.height = Math.ceil(r.height * scale);
+  const g = all.getContext("2d"); g.scale(scale, scale); leave = without;
+  try { paint(g, el, 1, scale); } finally { leave = null; }
+  c.getContext("2d").drawImage(all, -r.left * scale, -r.top * scale);
+  return c;
 }
 
 // maxScale keeps it small: a phone's 3x screen doesn't need a 3x picture here.
