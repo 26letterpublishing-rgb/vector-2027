@@ -170,3 +170,24 @@ test("the hallucinations are numbered from 1 with no gaps, each with its own id"
   assert.deepEqual(ids.map((m) => Number(m[1])).sort((a, b) => a - b), nums);
   assert.equal(new Set(ids.map((m) => m[2])).size, nums.length);
 });
+
+test("a question mark nobody taps goes back in line, until it has been ignored 3 times", async () => {
+  const { markIgnored, markDone } = await import("../public/js/engine/hallucinations.js");
+  const { readFileSync } = await import("node:fs");
+  let clock = { ...newGhostClock(), queue: ["skull"] };
+  assert.equal(markIgnored(clock, "claw-machine"), true);
+  assert.deepEqual(clock.queue, ["skull", "claw-machine"]); // the back of the line
+  clock = JSON.parse(JSON.stringify(clock)); // the count survives closing the app
+  clock.queue = [];
+  assert.equal(markIgnored(clock, "claw-machine"), true);
+  clock.queue = [];
+  assert.equal(markIgnored(clock, "claw-machine"), false); // the 3rd time: over
+  assert.deepEqual(clock.queue, []);
+  assert.equal(markIgnored(clock, "claw-machine"), true); // picked again another round: 3 new chances
+  markDone(clock, "claw-machine");
+  assert.equal(clock.ignored["claw-machine"], undefined);
+  // The ids used by the question marks are the real ones of #75 and #80.
+  const s = readFileSync(new URL("../public/js/ui/hallucinations.js", import.meta.url), "utf8");
+  const used = [...s.matchAll(/markOver\(own, "([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(used, [75, 80].map((n) => s.match(new RegExp(n + ': \\["([^"]+)"'))[1]));
+});

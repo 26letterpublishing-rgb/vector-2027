@@ -81,6 +81,18 @@ export function pickFresh(ids, clock, rng = Math.random) {
   return id;
 }
 
+// Jason, 2026-12-21: a question mark (#75, #80) nobody tapped in its 5 minutes "goes back into the queue 3 times until
+// clicked or ignored 3 times". Counts it in clock.ignored and puts it at the back of the line; the 3rd time it's over.
+export const MARK_CHANCES = 3;
+export function markIgnored(clock, id) {
+  const n = (clock.ignored?.[id] || 0) + 1;
+  if (n >= MARK_CHANCES) { markDone(clock, id); return false; }
+  (clock.ignored ||= {})[id] = n;
+  if (!clock.queue.includes(id)) clock.queue.push(id);
+  return true;
+}
+export function markDone(clock, id) { if (clock.ignored) delete clock.ignored[id]; }
+
 // ---- Timers that count down only while the player is present ----
 export class PresentTimers {
   constructor() { this.list = new Map(); this.next = 0; }

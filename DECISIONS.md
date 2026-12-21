@@ -7671,3 +7671,9 @@ Jason: "the claw grabs ability balls in their current pool. The player gets 3 ch
 - *Outside fights only, like the wheel: a fight hides the question mark and stops its 5 minutes; one that starts during the game ends it, and the question mark is back after the fight unless a ball was already won. *The Ability card closes by itself after 45 s.
 - Physics must move in equal steps (`STEP`): uneven phone frames threw the pile out of the machine.
 There are 80 hallucinations now (1 to 80, no gaps).
+
+## An ignored question mark comes back (2026-12-21)
+Jason: "Id like for if the question marks are missed from the 5 minute period, the hallucination goes back into the queue 3 times until clicked or ignored 3 times". For the wheel (#75) and the claw machine (#80); replaces "the hallucination is skipped".
+- Untapped for its 5 minutes, it goes to the back of that player's queue. Tapped once, it's done; ignored 3 times (3 showings in all), it's done until it's picked again in a later round, with 3 new chances.
+- *At least 40 s pass before it shows again (5 s in the Newbie Room), and like the rest of the queue it waits for a touch if the player has been away 3 minutes. *The GM's Inbox reports the question mark only the first time.
+- The count is kept on the phone (`clock.ignored`, `markIgnored` in engine/hallucinations.js), so closing the app between showings doesn't reset it.

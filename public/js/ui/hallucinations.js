@@ -60,7 +60,7 @@ import { CONFIG } from "../engine/config.js";
 import { NETWORK_STATS, ELIMINATION } from "../engine/network.js";
 import { hexCenter } from "../engine/hexgrid.js";
 import { bmDealer } from "../engine/blackmarket.js";
-import { hasGhostEyes, isPresent, newGhostClock, tickGhostQueue, pickFresh, PresentTimers, ghostIntel } from "../engine/hallucinations.js";
+import { hasGhostEyes, isPresent, newGhostClock, tickGhostQueue, pickFresh, PresentTimers, ghostIntel, markIgnored, markDone } from "../engine/hallucinations.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -299,20 +299,34 @@ function armJelly() {
 // #75: the question mark, then the show. Dropped by a fight before the wheel stopped: the question mark again after it.
 // (While a fight runs it stands still and gives up the slot; after it, it waits until nothing else is active.)
 let wheelUp = false, wheelHold = null;
+// Jason, 2026-12-21: a question mark that fades away untapped goes back in line, until it's tapped or ignored 3 times.
+function markOver(own, id, tapped) {
+  if (!own || own !== clock) return; // Explore Features has no line
+  if (tapped) markDone(own, id);
+  else if (markIgnored(own, id)) { lastPlayAt = Date.now(); runPlayed = Math.max(runPlayed, RUN_GAPS_MS.length + 1); } // the long gap first, not back at once
+  saveClock();
+}
 async function offerWheel() {
+  const own = clock;
+  let tapped = false;
   wheelUp = true;
   while (await questionMark({ hide: () => inFight() || slotTaken(wheelHold) })) {
+    tapped = true;
     const out = bus();
     const prize = await misfortune({ audio: out ? { ctx: sound.ctx, out } : null, calm: noFlashOn(), drop: inFight, onPrize: (p) => { if (ROOM) lobbyClient.wheelPrize(p); else applyWheelPrize(me(), p); app.sig = ""; } });
     if (prize) break;
   }
   wheelUp = false;
+  markOver(own, "misfortune", tapped);
 }
 // #80: the same question mark, then the claw machine, full of the balls in this character's Ability pool right now.
 let clawUp = false, clawHold = null;
 async function offerClaw() {
+  const own = clock;
+  let tapped = false;
   clawUp = true;
   while (await questionMark({ hide: () => inFight() || slotTaken(clawHold) })) {
+    tapped = true;
     const pool = lottery(me()).map((e) => { const i = abilityInfo(e.id); return { ...e, name: i.name, tag: i.tag, text: i.text, color: abilityColor(i), icon: abilityIconURL(i.kind) || "assets/icons/_default.png" }; });
     if (!pool.length) break;
     const out = bus();
@@ -320,6 +334,7 @@ async function offerClaw() {
     if (got) break; // dropped by a fight before a ball was won or the tries ran out: the question mark again after it
   }
   clawUp = false;
+  markOver(own, "claw-machine", tapped);
 }
 function bsod() {
   let taps = 0;
@@ -1120,7 +1135,8 @@ function play(h, { forced = false } = {}) {
   // One that runs on its own time (a Promise): active until it's over.
   if (typeof result?.then === "function") hold(result);
   // The GM's quiet Inbox line (a real room only).
-  if (ROOM && lobbyClient && !forced) lobbyClient.hallucinated(h.gmName, Boolean(h.truth));
+  // (A question mark that came back after being ignored was already reported.)
+  if (ROOM && lobbyClient && !forced && !clock?.ignored?.[h.id]) lobbyClient.hallucinated(h.gmName, Boolean(h.truth));
   return true;
 }
 
