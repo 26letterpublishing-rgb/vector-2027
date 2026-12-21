@@ -33,16 +33,25 @@ export function questionMark({ ms = MARK_MS, fade = 4000 } = {}) {
 
 const WEDGE = { goblet: ["#d79a1c", "#6d4306"], heart: ["#d43a8c", "#5c0c3b"], skull: ["#5d7a80", "#1c2b30"], dagger: ["#7a45c4", "#28104d"] };
 const SAY = { goblet: "A drink, on the house.", heart: "How generous of us.", skull: "Oh, dear. Oh, dear, dear.", dagger: "My favorite." };
-const WIN = { goblet: ["+50 KARMA", "#ffd95a", ""], heart: ["+3 REVERENCE", "#ff8cc8", ""], skull: ["DEATH SAVE DIFFICULTY +1", "#d5e6dd", "PERMANENT"] };
+const WIN = { goblet: ["+50 KARMA", "#ffd95a"], heart: ["+3 REVERENCE", "#ff8cc8"], skull: ["DEATH SAVE DIFFICULTY +1", "#d5e6dd"], dagger: ["", "#d9b8ff"] };
+// The popup that explains it (Jason, 2026-12-21): [heading, what happens]
+const TELL = {
+  goblet: ["THE GOLD GOBLET", "You gain 50 Karma."],
+  heart: ["THE HEART", "You gain 3 Reverence. You can hold up to 10."],
+  skull: ["THE SKULL", "Every Death Save you roll is now 1 harder. This is permanent."],
+  dagger: ["THE DAGGER", "The dagger flies off the wheel and hits you. You die."],
+};
+const TELL_MS = 45000; // *it closes by itself after this long, so nobody is ever stuck
 const FONT = "Rockwell, 'Rockwell Nova', 'Roboto Slab', Georgia, serif";
 // The scrawl: "mis", then the "v" below it, as pen strokes
 const SCRAWL = [
-  [[4, 44], [8, 16], [10, 40], [18, 17], [22, 41], [30, 16], [34, 42]],
+  // a lowercase m: down the stem, back up, two round humps
+  [[1, 19], [2, 30], [2, 43], [2, 32], [5, 23], [10, 19], [15, 21], [17, 28], [17, 42], [17, 31], [20, 23], [26, 19], [31, 21], [34, 28], [34, 39], [37, 43]],
   [[48, 24], [47, 42]], [[50, 9], [51, 12]],
-  [[84, 18], [72, 14], [66, 22], [80, 30], [84, 38], [72, 46], [62, 40]],
+  [[82, 20], [76, 16], [69, 17], [66, 23], [70, 28], [78, 31], [82, 36], [79, 42], [71, 45], [63, 41]],
   [[34, 58], [49, 86], [66, 54]],
 ];
-const PEN = (s) => s.length * 0.075, LIFT = 0.13;
+const PEN = (s) => s.length * 0.06, LIFT = 0.13;
 const HEART = "M0 42 C-20 24 -46 8 -46 -15 C-46 -33 -33 -43 -20 -43 C-10 -43 -3 -37 0 -29 C3 -37 10 -43 20 -43 C33 -43 46 -33 46 -15 C46 8 20 24 0 42 Z";
 // Seconds: the letters start, the scrawl starts, the logo shrinks and the curtains open, the wheel is ready
 const T_LETTERS = 0.9, T_SCRAWL = 4.6, T_SHRINK = 9.3, T_READY = 12.3;
@@ -57,7 +66,7 @@ export function misfortune({ audio = null, land = null, calm = false, onPrize = 
   const g = cv.getContext("2d"), snd = sounds(audio?.ctx, audio?.out);
   let W, H, D, u, cx, wy, R, wheel = null, logoY;
   let now = performance.now(), t0 = now, last = now, mode = "intro", m0 = 0, angle = 0.3, flap = 0, lastPeg = 0, prize = null, spin = null;
-  let sparks = [], coins = [], snap = null, crackLines = null, bands = [], bandsAt = 0, done = false, raf = 0, held = 0, resolveShow;
+  let sparks = [], coins = [], snap = null, crackLines = null, bands = [], bandsAt = 0, done = false, raf = 0, held = 0, button = null, loose = false, shards = null, resolveShow;
   const cues = new Set(), cue = (id, when, fn) => { if (when && !cues.has(id)) { cues.add(id); fn(); } };
   const go = (m) => { mode = m; m0 = now; };
   const over = new Promise((r) => { resolveShow = r; });
@@ -66,6 +75,19 @@ export function misfortune({ audio = null, land = null, calm = false, onPrize = 
     W = innerWidth; H = innerHeight; D = Math.min(devicePixelRatio || 1, 2, 2000 / Math.max(W, H)); cv.width = W * D; cv.height = H * D;
     u = Math.min(W / 390, H / 760); cx = W / 2; R = Math.min(W * 0.44, H * 0.235); wy = H - R - Math.max(40, H * 0.08); logoY = 62 * u + Math.max(16, H * 0.025);
     paintWheel();
+  }
+  // The dagger as a picture (and its black outline: the hole it leaves in the wheel)
+  const blade = document.createElement("canvas"), hole = document.createElement("canvas"), BK = 9;
+  for (const c of [blade, hole]) { c.width = c.height = 120 * BK; const b = c.getContext("2d"); b.save(); b.scale(BK, BK); b.translate(60, 60); ICONS.dagger(b); b.restore(); if (c === hole) { b.globalCompositeOperation = "source-in"; b.fillStyle = "#000"; b.fillRect(0, 0, c.width, c.height); } }
+  // Drawn in thin slices so it can turn in depth: tilt 0 lies flat, more points it at the viewer. x, y: its tip.
+  function dagger3d(x, y, rot, s, tilt, alpha = 1) {
+    const n = s > 3 ? 140 : 48, len = 102, far = 90, cos = Math.cos(tilt), sin = Math.sin(tilt), at = (d) => far / (far + d * sin);
+    g.save(); g.globalAlpha = alpha; g.translate(x, y); g.rotate(rot); g.scale(s, s);
+    for (let i = n; i > 0; i -= 1) { // the far end first
+      const a = (i * len) / n, b = ((i - 1) * len) / n, y0 = -a * cos * at(a), y1 = -b * cos * at(b), w = 120 * at((a + b) / 2);
+      g.drawImage(blade, 0, (109 - a) * BK, 120 * BK, (a - b) * BK, -w / 2, y0, w, y1 - y0 + 0.35);
+    }
+    g.restore();
   }
   function paintWheel() { // drawn once; a spin only turns it
     wheel = document.createElement("canvas"); const S = Math.ceil((R + 14) * 2 * D); wheel.width = wheel.height = S;
@@ -79,7 +101,7 @@ export function misfortune({ audio = null, land = null, calm = false, onPrize = 
     PRIZES.forEach((id, i) => {
       const a = (i * TAU) / 4 - Math.PI / 2 - TAU / 8;
       w.strokeStyle = "#ffd95a"; w.lineWidth = 3; w.beginPath(); w.moveTo(0, 0); w.lineTo(Math.cos(a) * R * 0.93, Math.sin(a) * R * 0.93); w.stroke();
-      w.save(); w.rotate((i * TAU) / 4); w.translate(0, -R * 0.56); const s = R * 0.0058; w.scale(s, s); w.shadowColor = "rgba(0,0,0,.7)"; w.shadowBlur = 14; ICONS[id](w); w.restore();
+      w.save(); w.rotate((i * TAU) / 4); w.translate(0, -R * 0.56); const s = R * 0.0058; w.scale(s, s); w.shadowColor = "rgba(0,0,0,.7)"; w.shadowBlur = 14; if (id === "dagger" && loose) { w.shadowBlur = 0; w.globalAlpha = 0.6; w.drawImage(hole, -60, -60, 120, 120); } else ICONS[id](w); w.restore();
     });
     w.lineWidth = R * 0.085; w.strokeStyle = grad(w, -R, -R, R, R, "#fff2b0", "#c98a16", "#5f3a05", "#e8b23a"); w.beginPath(); w.arc(0, 0, R * 0.965, 0, TAU); w.stroke();
     w.lineWidth = 1.5; w.strokeStyle = "#2e1a02"; for (const r of [0.92, 1.008]) { w.beginPath(); w.arc(0, 0, R * r, 0, TAU); w.stroke(); }
@@ -162,7 +184,7 @@ export function misfortune({ audio = null, land = null, calm = false, onPrize = 
         }
       }
       const drip = span(wt, 1.6, 6);
-      if (drip) { g.strokeStyle = "#ff2f9c"; g.lineWidth = 2.6; for (const [a, b, l] of [[22, 42, 15], [64, 42, 20]]) { g.beginPath(); g.moveTo(a, b); g.lineTo(a, b + l * drip); g.stroke(); } }
+      if (drip) { g.strokeStyle = "#ff2f9c"; g.lineWidth = 2.6; for (const [a, b, l] of [[79, 42, 20]]) { g.beginPath(); g.moveTo(a, b); g.lineTo(a, b + l * drip); g.stroke(); } }
       g.restore();
     }
     g.restore();
@@ -252,8 +274,9 @@ export function misfortune({ audio = null, land = null, calm = false, onPrize = 
     spin = { from: angle, to, len: 8.2 + Math.random() }; snd.creak(); go("spin");
   }
   function show(m) {
+    if ((mode === "lift") !== loose) { loose = !loose; paintWheel(); }
     let blur = 0, lift = 0, lean = 0, grin = 0, shake = 0, look = [Math.sin(now / 2100) * 0.6, 0.6];
-    if (mode === "ready") { grin = 0.3 * span(m, 3, 6); if (m * 1000 > hostSpinsMs) startSpin(); }
+    if (mode === "ready") { grin = 0.3 * span(m, 3, 6); if (m * 1000 > hostSpinsMs) { startSpin(); m = 0; } } // a new scene starts its own clock
     if (mode === "spin") {
       const pull = 0.7, stop = pull + spin.len, before = angle; // back a little, then away it goes
       if (m < pull) angle = spin.from - 0.42 * Math.sin((smooth(m / pull) * Math.PI) / 2);
@@ -265,63 +288,114 @@ export function misfortune({ audio = null, land = null, calm = false, onPrize = 
         lastPeg = peg;
       } else flap *= 0.86;
       if (m >= stop) { const q = m - stop; angle = spin.to; flap = 0.35 * Math.exp(-q * 5) * Math.cos(q * 24); }
-      if (m > stop + 0.85) { snd.drone(false); go(prize === "dagger" ? "lift" : "won"); onPrize(prize); }
+      if (m > stop + 0.85) { snd.drone(false); go(prize === "dagger" ? "told" : "won"); m = 0; onPrize(prize); }
     }
     if (mode !== "ready" && mode !== "spin") { lift = 1; grin = 1; look = [0, 0]; }
-    const zoom = mode === "spin" ? 1 + 0.1 * lean : mode === "won" || mode === "lift" ? 1.1 - 0.1 * smooth(span(m, 0, 0.8)) : 1, zy = wy - R * 0.4;
+    const zoom = mode === "spin" ? 1 + 0.1 * lean : mode === "won" || mode === "told" ? 1.1 - 0.1 * smooth(span(m, 0, 0.8)) : 1, zy = wy - R * 0.4;
     cover("#07030d", 1);
     g.save(); g.translate(cx + (Math.random() - 0.5) * shake, zy + (Math.random() - 0.5) * shake); g.scale(zoom, zoom); g.translate(-cx, -zy);
     stage(1); host(1, look, grin, lean); drawWheel(wy, blur); hands(1, lift); curtains(1);
     g.fillStyle = "#ffe9a0"; for (const s of sparks) { s.x += s.vx / 60; s.y += s.vy / 60; s.vy += 9; s.a -= 0.035; g.globalAlpha = Math.max(0, s.a); g.fillRect(s.x, s.y, 3, 3); } sparks = sparks.filter((s) => s.a > 0);
     g.restore();
     logo(99, logoY, 0.5, 0.9);
-    const line = mode === "ready" ? "Go on. Touch it." : mode === "spin" ? "" : SAY[prize];
-    if (mode === "won") won(m);
+    const line = mode === "ready" ? "Spin the wheel." : mode === "spin" ? "" : SAY[prize];
+    if (mode === "won") { won(m); if (mode !== "won") return; }
+    if (mode === "told") { cover("#05010a", 0.55 * span(m, 0.5, 1)); popup(m - 0.9, H * 0.5); if (m * 1000 > TELL_MS) { go("lift"); return; } }
     if (mode === "lift") stabbing(m);
-    if (line && mode !== "close" && !(mode === "lift" && m > 2.75)) text(line.slice(0, Math.floor(m * 22)), cx, H - Math.max(18, H * 0.032), 17 * u, "#e6dcf7", { weight: 400, font: "Georgia, serif", stroke: "#07030d", lw: 5 });
+    if (line && mode !== "close" && !(mode === "lift" && m > 0.9)) text(line.slice(0, Math.floor(m * 22)), cx, H - Math.max(18, H * 0.032), 17 * u, "#e6dcf7", { weight: 400, font: "Georgia, serif", stroke: "#07030d", lw: 5 });
     if (mode === "close") { cue("cl", true, snd.curtain); curtains(1 - span(m, 0, 0.9)); cover("#000", span(m, 1, 1.5)); cv.style.opacity = String(1 - span(m, 1.6, 2.3)); if (m > 2.3) finish(); }
   }
   function won(m) {
-    const [title, color, small] = WIN[prize], k = smooth(span(m, 0.7, 1.5)), y = mixN(wy - R * 0.56, H * 0.42, k);
+    const [title, color] = WIN[prize], k = smooth(span(m, 0.7, 1.5)), y = mixN(wy - R * 0.56, H * 0.34, k);
     cover(prize === "skull" ? "#04090b" : "#0b0414", 0.8 * k);
     if (prize !== "skull") rays(y, 0.16 * k);
-    const pulse = (q) => Math.max(0, Math.sin(m * 6.6 - q)) ** 6, beat = prize === "heart" ? 1 + 0.16 * pulse(0) + 0.09 * pulse(1.5) : 1, s = mixN(R * 0.0058, 2.5 * u, k) * beat;
+    const pulse = (q) => Math.max(0, Math.sin(m * 6.6 - q)) ** 6, beat = prize === "heart" ? 1 + 0.16 * pulse(0) + 0.09 * pulse(1.5) : 1, s = mixN(R * 0.0058, 2.15 * u, k) * beat;
     cue("prize", m > 0.7, () => snd[{ goblet: "coins", heart: "heart", skull: "skull" }[prize]]());
     if (prize === "heart" && k > 0.9) for (let i = 0; i < 3; i += 1) { const q = (m * 0.7 + i / 3) % 1, z = s * (1 + q * 1.5); g.save(); g.globalAlpha = (1 - q) * 0.6; g.translate(cx, y); g.scale(z, z); g.lineWidth = 5 / z; g.strokeStyle = "#ff7ac0"; g.stroke(path(HEART)); g.restore(); }
     if (prize === "goblet") {
-      if (m > 1.3 && m < 3.6) for (let i = 0; i < 2; i += 1) coins.push({ x: cx + (Math.random() - 0.5) * 70 * u, y: y - 105 * u, vx: (Math.random() - 0.5) * 340, vy: -260 - Math.random() * 330, r: Math.random() * TAU });
+      if (m > 1.3 && m < 3.6) for (let i = 0; i < 2; i += 1) coins.push({ x: cx + (Math.random() - 0.5) * 70 * u, y: y - 90 * u, vx: (Math.random() - 0.5) * 340, vy: -260 - Math.random() * 330, r: Math.random() * TAU });
       for (const c of coins) { c.x += c.vx / 60; c.y += c.vy / 60; c.vy += 13; c.r += 0.16; }
       coins = coins.filter((c) => c.y < H + 30);
       const coin = (c) => { const w = Math.abs(Math.cos(c.r)), r = 11 * u; g.fillStyle = "#7a4a05"; g.beginPath(); g.ellipse(c.x + 1.5, c.y + 1.5, r * w + 1.5, r, 0, 0, TAU); g.fill(); g.fillStyle = w > 0.6 ? "#ffe278" : "#e5a51f"; g.beginPath(); g.ellipse(c.x, c.y, r * w + 1, r, 0, 0, TAU); g.fill(); };
       coins.filter((c) => c.vy <= 0).forEach(coin); icon("goblet", cx, y, s, Math.sin(m * 3) * 0.05 * k); coins.filter((c) => c.vy > 0).forEach(coin);
     } else icon(prize, cx, y, s, prize === "skull" ? Math.sin(m * 1.7) * 0.06 : 0, prize === "skull" && m > 1.7 && m < 2.6 ? Math.abs(Math.sin(m * 24)) : 0);
     const p = span(m, 1.5, 1.95);
-    if (p > 0) { g.save(); g.translate(cx, H * 0.67); const z = Math.max(0.01, back(p)); g.scale(z, z); text(title, 0, 0, 44 * u, color, { stroke: "#12041f", lw: 10 * u }); if (small) text(small, 0, 40 * u, 21 * u, "#ff8cc8", { stroke: "#12041f", lw: 7 * u }); g.restore(); }
-    if (m > 7) go("close");
+    if (p > 0) { g.save(); g.translate(cx, H * 0.545); const z = Math.max(0.01, back(p)); g.scale(z, z); text(title, 0, 0, 44 * u, color, { stroke: "#12041f", lw: 10 * u }); g.restore(); }
+    popup(m - 2.3, H * 0.6);
+    if (m * 1000 > TELL_MS) go("close"); // the next frame starts it
   }
-  function stabbing(m) { // it leaves the wheel, hangs over the hood, then comes at the viewer
-    const up = smooth(span(m, 0.5, 1.7)), hit = span(m, 2.75, 2.93) ** 2.2, big = 7.6 * u;
-    const s = mixN(mixN(R * 0.0058, 1.5 * u, up), big, hit), y = mixN(mixN(wy - R * 0.56, wy - R * 2.05, up), H * 0.56 - 48 * big, hit);
-    cover("#05010a", 0.6 * up);
-    cue("sh", m > 1.55, snd.shing);
-    if (hit >= 1) { cue("st", true, () => { snd.stab(); try { navigator.vibrate?.(120); } catch { /* not allowed */ } }); cracks(cx, H * 0.56, span(m, 2.93, 3.05)); }
-    const glint = span(m, 1.7, 2.2);
-    icon("dagger", cx, y, s, Math.sin(m * 34) * 0.018 * span(m, 2, 2.7) * (1 - hit));
-    if (glint > 0 && glint < 1) { g.save(); g.translate(cx, mixN(y - 10 * s, y + 46 * s, glint)); g.rotate(glint * 2); g.globalAlpha = Math.sin(glint * Math.PI); g.fillStyle = "#fff"; for (let i = 0; i < 4; i += 1) { g.rotate(TAU / 4); g.beginPath(); g.moveTo(-3, 0); g.lineTo(0, -26 * u); g.lineTo(3, 0); g.fill(); } g.restore(); }
-    if (hit >= 1) { const f = span(m, 2.93, calm ? 4.2 : 3.5); cover("#5a0010", 0.35 * f); cover("#e0001b", (1 - f) * (calm ? 0.4 : 0.92)); }
-    if (m > 4.1) { take(); go("over"); snd.gameOver(); }
+  function popup(t, top) { // what it means, in a small sign of its own, with an OK button
+    button = null; if (t <= 0) return;
+    const [head, body] = TELL[prize], w = Math.min(330 * u, W * 0.88), px = 18 * u, z = Math.max(0.01, back(span(t, 0, 0.35)));
+    g.save(); g.font = `400 ${px}px Georgia, serif`; const lines = [""];
+    for (const word of body.split(" ")) { const next = `${lines.at(-1)} ${word}`.trim(); if (g.measureText(next).width > w - 44 * u) lines.push(word); else lines[lines.length - 1] = next; }
+    const h = (56 + 62) * u + lines.length * px * 1.4, bw = 130 * u, bh = 44 * u, by = h - 58 * u;
+    cue("pop", true, () => snd.pop(2));
+    g.translate(cx, top + h / 2); g.scale(z, z); g.translate(0, -h / 2);
+    g.shadowColor = "rgba(0,0,0,.8)"; g.shadowBlur = 24; g.fillStyle = "#170726"; g.beginPath(); g.roundRect(-w / 2, 0, w, h, 16 * u); g.fill(); g.shadowBlur = 0; g.shadowColor = "transparent";
+    g.strokeStyle = "#ffcf42"; g.lineWidth = 2.5; g.stroke(); g.strokeStyle = "rgba(255,63,164,.7)"; g.lineWidth = 1.2; g.beginPath(); g.roundRect(-w / 2 + 6, 6, w - 12, h - 12, 12 * u); g.stroke();
+    text(head, 0, 30 * u, 21 * u, WIN[prize][1], { maxW: w - 40 * u });
+    lines.forEach((l, i) => text(l, 0, 50 * u + px * (0.75 + i * 1.4), px, "#f3ecff", { weight: 400, font: "Georgia, serif", maxW: w }));
+    g.fillStyle = grad(g, 0, by, 0, by + bh, "#ffe27a", "#e39a1c"); g.beginPath(); g.roundRect(-bw / 2, by, bw, bh, 10 * u); g.fill(); g.strokeStyle = "#5a3206"; g.lineWidth = 2; g.stroke();
+    text("OK", 0, by + bh / 2 + 1, 20 * u, "#2a1002");
+    g.restore();
+    if (t > 0.35) button = [cx - bw / 2 - 8, top + by - 6, bw + 16, bh + 12];
   }
-  function cracks(x, y, k) {
+  // It rattles loose, tears off the wheel, tumbles out into the room, turns its point on the viewer and hits the glass
+  // of the phone from the inside (Jason, 2026-12-21).
+  const OFF = 0.95, TURN = 2.0, RUN = 2.55, HIT = 2.73;
+  function stabbing(m) {
+    const th = angle + (3 * TAU) / 4, s0 = R * 0.0058, home = [cx + Math.sin(th) * R * 0.56, wy - Math.cos(th) * R * 0.56], hang = [cx + W * 0.12, H * 0.33], P = [cx - W * 0.04, H * 0.5];
+    const tipOf = (c, rot, s, tilt) => [c[0] - Math.sin(rot) * 49 * s * Math.cos(tilt), c[1] + Math.cos(rot) * 49 * s * Math.cos(tilt)];
+    const END = Math.round(th / TAU) * TAU + 2 * TAU + 0.42; // two full turns on the way out
+    const pose = (q) => { // where it is q seconds in: [x, y, turn, size, tilt]
+      if (q < OFF) { const j = span(q, 0.1, OFF) ** 2, rot = th + Math.sin(q * 70) * 0.13 * j; return [...tipOf([home[0] + Math.sin(q * 91) * 4 * j * u, home[1] + Math.cos(q * 83) * 4 * j * u], rot, s0 * (1 + 0.12 * j), 0), rot, s0 * (1 + 0.12 * j), 0]; }
+      const k = out3(span(q, OFF, TURN)), rot = mixN(th, END, k), s = mixN(s0 * 1.12, 2.1 * u, k), turn = smooth(span(q, TURN - 0.15, RUN)), tilt = 0.55 * Math.sin(k * Math.PI * 2) * (1 - turn) + 1.05 * turn;
+      const c = [mixN(home[0], hang[0], k) + Math.sin(k * Math.PI) * W * 0.24, mixN(home[1], hang[1], k)], t = tipOf(c, rot, s, tilt), go2 = span(q, RUN, HIT) ** 2;
+      return [mixN(t[0], P[0], go2), mixN(t[1], P[1], go2), rot, mixN(s, 8.6 * u, go2), tilt];
+    };
+    const hit = m >= HIT, after = m - HIT;
+    cue("rat", m > 0.1, () => snd.rattle(OFF - 0.1)); cue("rip", m > OFF, () => { snd.rip(); snd.whoosh(); }); cue("sh", m > TURN, snd.shing);
+    if (m > OFF && m < OFF + 0.12) for (let i = 0; i < 9; i += 1) sparks.push({ x: home[0], y: home[1], vx: (Math.random() - 0.5) * 620, vy: -Math.random() * 520, a: 1 });
+    cover("#05010a", 0.5 * smooth(span(m, OFF, TURN)));
+    if (hit) {
+      cue("st", true, () => { snd.stab(); snd.glass(); try { navigator.vibrate?.([140, 40, 60]); } catch { /* not allowed */ } });
+      cracks(P[0], P[1], span(after, 0, 0.12));
+    }
+    const p = pose(Math.min(m, HIT));
+    if (m > OFF && !hit) for (const [d, al] of [[0.09, 0.12], [0.06, 0.2], [0.03, 0.32]]) dagger3d(...pose(m - d), al); // a blur behind it
+    if (hit) p[2] += Math.sin(after * 60) * 0.05 * Math.exp(-after * 5); // stuck in the glass, quivering
+    dagger3d(...p);
+    const glint = span(m, TURN + 0.05, RUN - 0.05);
+    if (glint > 0 && glint < 1) { g.save(); g.translate(p[0], p[1]); g.rotate(glint * 2); g.globalAlpha = Math.sin(glint * Math.PI); g.fillStyle = "#fff"; for (let i = 0; i < 4; i += 1) { g.rotate(TAU / 4); g.beginPath(); g.moveTo(-4, 0); g.lineTo(0, -34 * u); g.lineTo(4, 0); g.fill(); } g.restore(); }
+    if (hit) {
+      splinters(P[0], P[1], after);
+      const f = span(after, 0, calm ? 1.3 : 0.6); cover("#5a0010", 0.35 * f); cover("#e0001b", (1 - f) * (calm ? 0.4 : 0.92));
+      const j = calm ? 0 : 16 * Math.exp(-after * 6); cv.style.transform = j > 0.4 ? `translate(${(Math.random() - 0.5) * j}px,${(Math.random() - 0.5) * j}px)` : "";
+    }
+    if (after > 1.5) { cv.style.transform = ""; take(); go("over"); snd.gameOver(); }
+  }
+  function splinters(x, y, t) { // the crushed spot where it went in, and bits of glass falling away
+    if (!shards) shards = Array.from({ length: 46 }, (_, i) => { const a = Math.random() * TAU, v = 120 + Math.random() * 620; return { a, still: i < 16, r: (i < 16 ? 6 + Math.random() * 30 : 0) * u, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 160, spin: (Math.random() - 0.5) * 14, size: (5 + Math.random() * 15) * u, tall: 0.35 + Math.random() * 0.9, shade: Math.random() }; });
+    for (const p of shards) {
+      g.save();
+      if (p.still) g.translate(x + Math.cos(p.a) * p.r, y + Math.sin(p.a) * p.r); else g.translate(x + p.vx * t, y + p.vy * t + 900 * t * t);
+      g.rotate(p.a + (p.still ? 0 : p.spin * t)); const z = p.size * (p.still ? 0.8 : 1 + t * 0.8);
+      g.fillStyle = `rgba(225,240,255,${0.25 + p.shade * 0.45})`; g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(-z * 0.5, z * 0.3); g.lineTo(z * 0.6, z * 0.4 * p.tall); g.lineTo(z * 0.1, -z * p.tall); g.closePath(); g.fill(); g.stroke(); g.restore();
+    }
+  }
+  function cracks(x, y, k) { // long cracks out from the hit, with broken rings round it
     if (!crackLines) {
       crackLines = [];
-      for (let i = 0; i < 17; i += 1) { let a = (i / 17) * TAU + Math.random() * 0.25, px = 0, py = 0; const pts = [[0, 0]]; for (let j = 0; j < 9; j += 1) { a += (Math.random() - 0.5) * 0.7; const l = (14 + Math.random() * 30) * (1 + j * 0.28) * u; px += Math.cos(a) * l; py += Math.sin(a) * l; pts.push([px, py]); } crackLines.push(pts); }
+      for (let i = 0; i < 24; i += 1) { let a = (i / 24) * TAU + (Math.random() - 0.5) * 0.18, px = 0, py = 0; const pts = [[0, 0]]; for (let j = 0; j < 11; j += 1) { a += (Math.random() - 0.5) * 0.45; const l = (9 + Math.random() * 15) * (1 + j * 0.55) * u; px += Math.cos(a) * l; py += Math.sin(a) * l; pts.push([px, py]); } pts.gaps = pts.map(() => Math.random() < 0.3); crackLines.push(pts); }
     }
-    const reach = 1 + Math.ceil(k * 9);
-    g.save(); g.translate(x, y);
-    for (const [c, w, o] of [["rgba(0,0,0,.6)", 3.4, 1.6], ["rgba(235,245,255,.9)", 1.4, 0]]) {
+    const reach = 1 + Math.ceil(k * 11);
+    g.save(); g.translate(x, y); g.lineJoin = "round";
+    for (const [c, w, o] of [["rgba(0,0,0,.6)", 3.2, 1.6], ["rgba(235,245,255,.92)", 1.3, 0]]) {
       g.strokeStyle = c; g.lineWidth = w; g.beginPath();
-      for (const pts of crackLines) pts.slice(0, reach).forEach(([a, b], i) => (i ? g.lineTo(a + o, b + o) : g.moveTo(a + o, b + o)));
-      for (const r of [2, 4, 6]) if (reach > r) crackLines.forEach((pts, i) => (i % 5 === r % 5 || !i ? g.moveTo(pts[r][0] + o, pts[r][1] + o) : g.lineTo(pts[r][0] + o, pts[r][1] + o)));
+      crackLines.forEach((pts, i) => pts.slice(0, i % 3 ? Math.min(reach, 7) : reach).forEach(([a, b], n) => (n ? g.lineTo(a + o, b + o) : g.moveTo(a + o, b + o))));
+      for (const r of [1, 2, 3, 4, 6]) if (reach > r) crackLines.forEach((pts, i) => { const q = crackLines[(i + 1) % 24]; if (!pts.gaps[r]) { g.moveTo(pts[r][0] + o, pts[r][1] + o); g.lineTo(q[r][0] + o, q[r][1] + o); } });
       g.stroke();
     }
     g.restore();
@@ -359,11 +433,11 @@ export function misfortune({ audio = null, land = null, calm = false, onPrize = 
   cv.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     if (mode === "ready" && Math.hypot(e.clientX - cx, e.clientY - wy) < R * 1.12) startSpin();
-    else if (mode === "won" && (now - m0) / 1000 > 3) go("close");
+    else if (button && (mode === "won" || mode === "told") && e.clientX > button[0] && e.clientX < button[0] + button[2] && e.clientY > button[1] && e.clientY < button[1] + button[3]) { button = null; go(mode === "won" ? "close" : "lift"); }
   });
   cv.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
   addEventListener("resize", size); size();
-  over.peek = { mode: () => mode, prize: () => prize, skip: (s) => { t0 -= s * 1000; m0 -= s * 1000; }, hold: (id, part, s) => { prize = id; angle = -(PRIZES.indexOf(id) * TAU) / 4; if (part === "over" || part === "glitch") take(); mode = part; held = s; } }; // for tests: jump ahead, freeze a moment
+  over.peek = { mode: () => mode, button: () => button, prize: () => prize, skip: (s) => { t0 -= s * 1000; m0 -= s * 1000; }, hold: (id, part, s) => { prize = id; angle = -(PRIZES.indexOf(id) * TAU) / 4; if (part === "over" || part === "glitch") take(); mode = part; held = s; } }; // for tests: jump ahead, freeze a moment
   raf = requestAnimationFrame((time) => { t0 = m0 = last = time; frame(time); });
   return over;
 }
