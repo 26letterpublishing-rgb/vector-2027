@@ -17,6 +17,7 @@ import { abilityIcon, cardIcon } from "./abilityicons.js";
 import { ATTRIBUTE_COLORS, abilityColor } from "./attrcolors.js";
 import { diceColorsOn, colorsForRoll, tintTable, NULL_DIE_TINT } from "./dicecolors.js";
 import { addExtraDie } from "../engine/extradie.js"; // hallucination #76
+import { slotTaken } from "./ghostslot.js";
 import { impLaugh, loadImpLaugh } from "./hallucinations-extra.js";
 import { spinDice } from "./die3d.js";
 import { sound } from "./sound.js";
@@ -771,7 +772,7 @@ export function createPlayerPopups({ getCharacter, lobby, getRoller, inFight = (
     const tricksUsed = [];
     let inverted = false;
     // The extra die (hallucination #76, engine/extradie.js): one that isn't theirs joins once their dice have settled.
-    const extraDie = () => { const e = getCharacter()?.extraDie; return e?.sides && !inFight() && !extraUsed.has(e.id) ? e : null; };
+    const extraDie = () => { const e = getCharacter()?.extraDie; return e?.sides && !inFight() && !extraUsed.has(e.id) && !slotTaken() ? e : null; }; // (never while another hallucination is active)
     const submit = () => {
       lobby.sendCheckResult(check.id, run.values, run.throws.map((t) => t.results), null, { tricks: tricksUsed, invert: inverted, extra: Boolean(run.extra) });
       const t = inverted ? invertTotal(total(run.values), check.dc) ?? total(run.values) : total(run.values);

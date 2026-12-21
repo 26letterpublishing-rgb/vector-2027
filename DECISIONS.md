@@ -7632,3 +7632,11 @@ Claude's idea, picked by Jason ("you made me laugh while reading #3 so i guess t
 - Nothing real changes, and the app under it keeps working.
 - *Ten tips; "No, thanks" is heard as "yes". *Outside fights only, and a fight that starts sends it away. *It leaves by itself after all ten tips, or a minute without an answer.
 There are 77 hallucinations now (1 to 77, no gaps).
+
+## One hallucination at a time, waits included (2026-12-21)
+Jason: "Double check that with these hallucinations, where there are timed events (like waiting for more drones) that these periods act as "one currently active hallucination" and they don't overlap with other hallucinations. The only hallucination that should be able to overlap is the one where the screen looses all colors for like 8 minutes". (That one is #9, black and white: 2 minutes from the first tap. Its length wasn't changed.)
+Before, only what was on screen counted, plus ones running on their own time for up to 3 minutes. Now one is active from its start until all of it is over (`ui/ghostslot.js`; `activeNow` in `ui/hallucinations.js`): its screens, timers, a tap it waits for, a changed screen. So the title showing your name holds the others for its full hour, the shuffled tabs 15 minutes, a fake Inbox message until it's closed.
+- *Ones that wait for the player to do something ("the next time you open Settings") show nothing and don't hold up the others. If their moment comes while another is active, they wait for the next one.
+- *The wheel's question mark stands still in a fight and gives up its place meanwhile, so fight hallucinations still play.
+- *The shared skull fly-by skips a player whose own hallucination is active.
+- Not covered: the Reverence glitch (#68). The GM's computer applies it, and that computer doesn't know what's on the player's screen.

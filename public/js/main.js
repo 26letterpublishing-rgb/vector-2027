@@ -91,6 +91,7 @@ import { maybeStartTutorial } from "./fight/tutorial.js";
 import { startHallucinations, patheticNow, queueAllHallucinations } from "./ui/hallucinations.js"; // Ghost Eyes (2026-12-06)
 import { showReverenceGlitch } from "./ui/reverenceglitch.js"; // #68 (2026-12-16)
 import { skullFlyBy, delayFor, pitchFor } from "./ui/skullflyby.js"; // #69 (2026-12-16)
+import { hold, slotTaken } from "./ui/ghostslot.js"; // one hallucination at a time
 import { syncRevGlitch, returnRevGlitch } from "./engine/revglitch.js";
 import { playPathetic } from "./ui/pathetic.js"; // Ghost Eyes #25 on the damage dice (2026-12-15)
 import { setUpDrones, droneActionTap, droneHexTap, droneHint, droneHighlights, droneAimText, isDroneHexPick, DRONE_ACTION_NAMES } from "./fight/drones.js"; // Drone Shepherd (fight/drones.js)
@@ -2915,7 +2916,8 @@ async function startGuest(name) {
     onGhostQueueAll: () => queueAllHallucinations(),
     // Ghost Eyes (2026-12-16): #68 the Reverence glitch (out of a fight); #69 the skull flying past, after the Ghostwalker's.
     onRevGlitch: (msg) => showReverenceGlitch(msg),
-    onSkullFlyBy: (msg) => { const order = Math.max(1, Math.min(20, Math.floor(Number(msg.order) || 1))); setTimeout(() => skullFlyBy({ fromLeft: true, pitch: pitchFor(order) }).catch(() => {}), delayFor(order)); },
+    onSkullFlyBy: (msg) => { const order = Math.max(1, Math.min(20, Math.floor(Number(msg.order) || 1))); setTimeout(() => { if (!slotTaken()) hold(skullFlyBy({ fromLeft: true, pitch: pitchFor(order) })); }, delayFor(order)); // (not over this player's own hallucination)
+     },
     onDelivered: (msg) => droneArrived(msg.orders, msg.character?.name || lobbyClient?.character?.name || ""),
     onLoadDone: (msg) => {
       showNotice(msg.ok ? "Character loaded" : "Not loaded", msg.text, msg.ok ? "#4ade80" : "#ff3fa4", "Settings");

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hallucination preview: the drones</title>
+<link rel="stylesheet" href="css/app.css" />
+<style>
+  .pv { max-width: 430px; margin: 0 auto; padding: 24px 18px; display: grid; gap: 14px; }
+  .pv h1 { margin: 0; font-size: 20px; letter-spacing: 2px; color: #8ef0b4; }
+  .pv p { margin: 0; font-size: 15px; line-height: 1.5; color: #b7ccbf; }
+  .pv button { min-height: 52px; border: 2px solid #4ade80; border-radius: 12px; background: #0d2a19; color: #d6ffe4; font: inherit; font-size: 16px; }
+  .pv button:disabled { opacity: .35; }
+  #field { width: 100%; height: auto; overflow: visible; }
+  #field image { image-rendering: pixelated; }
+</style>
+</head>
+<body>
+<main class="pv"><h1>THE APP</h1><p>Tap a button, then just watch. The character in the green ring is yours.</p>
+<svg id="field" viewBox="0 0 340 250" role="img" aria-label="A map with three characters"></svg>
+<button id="quick" type="button">Quick version (short waits)</button><button id="real" type="button">Real timing (5 minutes)</button><p id="said" role="status"></p></main>
+<script type="module">
+import { sound } from "./js/ui/sound.js";
+import { droneVisit, DRONE_GAPS } from "./js/ui/droneraid.js";
+const SHEETS = ["assets/sprites/Bike-Messenger-256x64.png", "assets/sprites/Businessman-256x64.png", "assets/sprites/Chaos-Engineer-256x64.png"];
+const $ = (id) => document.getElementById(id), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let out = "";
+for (let c = 0; c < 7; c += 1) for (let r = 0; r < 5; r += 1) { const x = 35 + c * 45, y = 32 + r * 46 + (c % 2 ? 23 : 0); out += `<path d="M${x - 29} ${y}l14.5-22h29l14.5 22-14.5 22h-29z" fill="#101a15" stroke="#24352b"/>`; }
+[[170, 124, "#4ade80"], [80, 78, "#a78bfa"], [260, 170, "#fb923c"]].forEach(([x, y, color], i) => { out += `<g class="token" id="t${i}" transform="translate(${x} ${y})"><circle r="21" fill="${color}" fill-opacity=".25" stroke="${color}" stroke-width="2.5"/><svg x="-28" y="-28" width="56" height="56" viewBox="0 0 64 64" overflow="hidden"><image href="${SHEETS[i]}" width="256" height="64"/></svg></g>`; });
+$("field").innerHTML = out;
+async function play(gaps) {
+  sound.unlock(); $("quick").disabled = $("real").disabled = true;
+  await wait(1500); await droneVisit({ token: () => $("t0"), sprite: SHEETS[0], gaps });
+  $("quick").disabled = $("real").disabled = false;
+}
+$("quick").onclick = () => play([4000, 4000]);
+$("real").onclick = () => play(DRONE_GAPS);
+</script>
+</body>
+</html>

@@ -45,6 +45,7 @@ import { deathSceneShowing } from "./deathscene.js";
 import { fakeDelete, fakeDeleteOn } from "./fakedelete.js";
 import { burgerPuck, burgerOn } from "./burger.js";
 import { helper, helperOn } from "./helper.js";
+import { hold, slotTaken, setProbe } from "./ghostslot.js"; // one at a time
 import { gameDate as gameDateOf, formatGameDate, DEFAULT_START_DATE } from "../engine/playclock.js";
 import { attributeRating } from "../engine/rules.js";
 import { CONFIG } from "../engine/config.js";
@@ -114,6 +115,7 @@ const present = () => isPresent({ hidden: document.hidden, lastInput: Date.now()
 const showing = () => !document.hidden;
 const timers = new PresentTimers(); // timed ones count down only while the player is here
 const later = (fn, ms) => timers.add(fn, ms);
+const freeTimers = new PresentTimers(); // black and white's (#9): the only one that may overlap others
 
 // "No flashing" (Settings): flashes become fades. Saved on this device like the other settings.
 const NO_FLASH_KEY = "vector.noFlash";
@@ -176,6 +178,7 @@ function unmask(el) { if (!el) return; el.classList.remove("ge-masked", "ge-cent
 // Patches that must survive a screen redrawing itself: re-applied after every change to the page.
 // Each one is idempotent (it checks before it changes anything).
 const ensures = new Map();
+const dormant = new Set(); // patches armed but showing nothing yet: they don't take the slot
 let observer = null, queued = false;
 function runEnsures() {
   queued = false;
@@ -186,7 +189,7 @@ function runEnsures() {
   observer.observe(document.body, { childList: true, subtree: true });
 }
 function ensure(key, fn) { ensures.set(key, fn); runEnsures(); }
-function unensure(key) { ensures.delete(key); }
+function unensure(key) { ensures.delete(key); dormant.delete(key); }
 
 // The sheet: open it on a tab (out of fights only), and put it back as it really is.
 const sheetOpen = (tab) => $("cabinet").classList.contains("open") && (app.sheetTab || "attributes") === tab;
@@ -198,7 +201,7 @@ const sheetBody = () => $("sheetBody");
 // Hallucinations listen for "the next tap". consume: that tap does nothing else.
 let hooks = [];
 let scrollHooks = [];
-const onNextTap = (fn, consume = false) => hooks.push({ fn, consume });
+const onNextTap = (fn, consume = false, free = false) => hooks.push({ fn, consume, free });
 const onScroll = (fn) => scrollHooks.push(fn);
 // Jason (2026-12-07): "make things like the inbox showing 99 so that they remain on screen until something is
 // clicked. i don't want afk players to miss any hallucinations." So nothing ends on a timer while nobody has
@@ -216,11 +219,12 @@ let deadTaps = null; // #4: buttons stop working
 function installInput() {
   // #55: 12-30 s after Settings is opened. #60: as the Inbox opens.
   window.addEventListener("click", (ev) => {
-    if (armed.settings && ev.target.closest?.("#settingsBtn")) {
+    // (while another one is active they wait for the next time)
+    if (armed.settings && ev.target.closest?.("#settingsBtn") && !slotTaken()) {
       armed.settings = false;
-      setTimeout(() => { if (!deathSceneShowing()) settingsGlitch().catch((e) => console.warn("hallucination 55", e)); }, 12000 + Math.random() * 18000);
+      hold(new Promise((r) => setTimeout(r, 12000 + Math.random() * 18000)).then(() => (deathSceneShowing() ? null : settingsGlitch())).catch((e) => console.warn("hallucination 55", e)));
     }
-    if (armed.mirror && ev.target.closest?.("#inboxBtn")) { armed.mirror = false; mirrorScreen(8000); }
+    if (armed.mirror && ev.target.closest?.("#inboxBtn") && !slotTaken()) { armed.mirror = false; hold(mirrorScreen(8000)); }
   }, true);
   window.addEventListener("click", (ev) => {
     if (deadTaps) { ev.stopPropagation(); ev.preventDefault(); deadTaps(); return; }
@@ -239,38 +243,39 @@ function installInput() {
 }
 
 // ------------------------------------------------------------ the fight ---
-const armed = { bsod: false, pathetic: false, huge: null, crits: false, sawRoll: false, settings: false, mirror: false, battery: false, sawFight: false, jelly: false, del: false, sawSettings: false, burger: false };
+const armed = { bsod: false, pathetic: false, huge: null, crits: false, sawRoll: false, settings: false, mirror: false, battery: false, sawFight: false, jelly: false, del: false, sawSettings: false, burger: false, ones: false, onesReady: false, onesRolling: false, patheticOk: false };
 // #37: the character tabs are open and have finished sliding over the Turn Puck: it becomes a cheeseburger behind them.
 let sheetOpenAt = 0; // (a timer, not the slide's own "finished": that can stall while the page isn't redrawing)
 function checkBurger() {
   if (!$("cabinet")?.classList.contains("open")) { sheetOpenAt = 0; return; }
   sheetOpenAt ||= Date.now();
-  if (!armed.burger || burgerOn() || inFight() || !showing() || deathSceneShowing()) return;
+  if (!armed.burger || burgerOn() || inFight() || !showing() || deathSceneShowing() || slotTaken()) return;
   if (Date.now() - sheetOpenAt < 600) return;
   armed.burger = false;
-  burgerPuck($("ring")?.closest(".ring-wrap"), { drop: inFight }).catch((e) => console.warn("hallucination 37", e));
+  hold(burgerPuck($("ring")?.closest(".ring-wrap"), { drop: inFight }).catch((e) => console.warn("hallucination 37", e)));
 }
 // #31: Settings opened, then closed with nothing else up: the fake "delete your character". In a fight it keeps waiting.
 function checkFakeDelete() {
   if (!armed.del || fakeDeleteOn()) return;
   if ($("settingsPanel")?.classList.contains("open")) { armed.sawSettings = true; return; }
   if (!armed.sawSettings) return;
-  if (inFight()) { armed.sawSettings = false; return; }
-  if (!showing() || $("scrim")?.classList.contains("on") || document.querySelector(".modal-layer") || app.cardOpen || deathSceneShowing() || hallucinationOnScreen()) return;
+  if (inFight() || slotTaken()) { armed.sawSettings = false; return; } // the next time, then
+  if (!showing() || $("scrim")?.classList.contains("on") || document.querySelector(".modal-layer") || app.cardOpen || deathSceneShowing()) return;
   armed.del = false; armed.sawSettings = false;
-  fakeDelete({ drop: inFight, calm: noFlashOn() }).catch((e) => console.warn("hallucination 31", e));
+  hold(fakeDelete({ drop: inFight, calm: noFlashOn() }).catch((e) => console.warn("hallucination 31", e)));
 }
 // #73: laid over the screen whenever nothing else is on it; a fight that starts first only puts it off.
 function armJelly() {
   if (!armed.jelly || inFight() || jellyShowing()) return;
   armed.jelly = false;
-  jellyScreen({ drop: inFight }).then((how) => { if (how === "untouched") armed.jelly = true; });
+  hold(jellyScreen({ drop: inFight }).then((how) => { if (how === "untouched") armed.jelly = true; }));
 }
 // #75: the question mark, then the show. Dropped by a fight before the wheel stopped: the question mark again after it.
-let wheelUp = false;
+// (While a fight runs it stands still and gives up the slot; after it, it waits until nothing else is active.)
+let wheelUp = false, wheelHold = null;
 async function offerWheel() {
   wheelUp = true;
-  while (await questionMark({ hide: () => inFight() || hallucinationOnScreen() })) {
+  while (await questionMark({ hide: () => inFight() || slotTaken(wheelHold) })) {
     const out = bus();
     const prize = await misfortune({ audio: out ? { ctx: sound.ctx, out } : null, calm: noFlashOn(), drop: inFight, onPrize: (p) => { if (ROOM) lobbyClient.wheelPrize(p); else applyWheelPrize(me(), p); app.sig = ""; } });
     if (prize) break;
@@ -303,7 +308,9 @@ function overrideDamage(text, after = () => {}) {
 export function patheticNow(attackerId, targetId, { peek = false } = {}) {
   const mine = myUnitId();
   if (!armed.pathetic || !mine || attackerId !== mine || !targetId || targetId === mine) return false;
-  if (!peek) armed.pathetic = false;
+  if (peek) { armed.patheticOk = !slotTaken(); return armed.patheticOk; } // (asked first as the dice are thrown)
+  if (!armed.patheticOk) return false;
+  armed.pathetic = false; armed.patheticOk = false;
   return true;
 }
 function onCombatEvent(e) {
@@ -331,18 +338,19 @@ async function critStorm() {
 // #53, the Deceased ID: waits for the next visit to the Network tab, shows while they stay there, ends when they leave.
 function armDeceased() {
   const st = { away: !sheetOpen("network"), shown: false };
+  dormant.add("h53");
   ensure("h53", () => {
     const onNet = sheetOpen("network");
     if (!st.shown) {
       if (!onNet) { st.away = true; return; }
-      if (!st.away) return;
+      if (!st.away || slotTaken()) return;
     } else if (!onNet) { unensure("h53"); return; } // they changed tabs: the real ID is back
     const card = sheetBody()?.querySelector(".np-card");
     if (!card || card.hasAttribute("data-ge-dead")) return;
     const shown = $("gameDateText")?.textContent || formatGameDate(gameDateOf(DEFAULT_START_DATE, 0));
     deceasedPatch(sheetBody(), ripDate(shown));
     card.setAttribute("data-ge-dead", "");
-    st.shown = true;
+    st.shown = true; dormant.delete("h53");
   });
 }
 
@@ -357,11 +365,12 @@ function hasWebGL() {
 
 function armBrokenJingle() {
   const st = { away: !sheetOpen("network") };
+  dormant.add("h64");
   ensure("h64", () => {
     if (!sheetOpen("network")) { st.away = true; return; }
-    if (!st.away) return;
+    if (!st.away || slotTaken()) return;
     unensure("h64");
-    later(() => playBrokenJingle(), JINGLE.waitSec * 1000);
+    later(() => { hold(playBrokenJingle().done); }, JINGLE.waitSec * 1000);
   });
 }
 
@@ -392,9 +401,10 @@ function armSelfMessage() {
 }
 // #58, the "???" item (Jason, 2026-12-16): in the Equipment tab until it's tapped; then it glitches out of existence.
 function armMysteryItem() {
+  dormant.add("h58"); // (active only while the player is looking at it: activeNow)
   ensure("h58", () => {
     const body = sheetBody();
-    if (!sheetOpen("equipment") || !body || body.querySelector("[data-hx-item]")) return;
+    if (!sheetOpen("equipment") || !body || body.querySelector("[data-hx-item]") || slotTaken()) return;
     const list = [...body.querySelectorAll(".equip-list")].pop();
     const holder = document.createElement("div");
     holder.innerHTML = fakeItemHTML();
@@ -496,11 +506,13 @@ const H = [
   } },
   { n: 7, name: "Cart Mart delivery: \"Your ▓▒░ has arrived\"", fight: "out", run() {
     showDroneDelivery([{ lines: [{ id: "", name: garble(9), qty: 1 }] }], me()?.name || "");
-    const t = setInterval(() => {
-      const h2 = document.querySelector(".cm-delivery .cm-deliv-text h2");
-      if (!h2) { clearInterval(t); return; }
-      h2.innerHTML = `Your <span class="ge-glitchy">${esc(garble(9))}</span> has arrived! 📦`;
-    }, 90);
+    return new Promise((r) => {
+      const t = setInterval(() => {
+        const h2 = document.querySelector(".cm-delivery .cm-deliv-text h2");
+        if (!h2) { clearInterval(t); r(); return; }
+        h2.innerHTML = `Your <span class="ge-glitchy">${esc(garble(9))}</span> has arrived! 📦`;
+      }, 90);
+    });
   } },
   // Jason (2026-12-07): "the year goes to 9999+ where the 9's spill off the screen. Then after something has been
   // clicked, after 2 seconds the timer says 'heat death of the universe' before returning to normal."
@@ -527,7 +539,7 @@ const H = [
     await new Promise((r) => later(r, 3500));
     [date, play].forEach(unmask);
   } },
-  { n: 9, name: "Black and white for 2 minutes", fight: "any", run() { document.documentElement.classList.add("ge-gray"); onNextTap(() => later(() => document.documentElement.classList.remove("ge-gray"), 2 * 60000)); } },
+  { n: 9, name: "Black and white for 2 minutes", fight: "any", run() { document.documentElement.classList.add("ge-gray"); onNextTap(() => freeTimers.add(() => document.documentElement.classList.remove("ge-gray"), 2 * 60000), false, true); } },
   { n: 10, name: "A fake GM menu until you tap", fight: "out", run() {
     const mine = me()?.name || joinName();
     const others = partyNames();
@@ -641,7 +653,7 @@ const H = [
     heroBanner("h21", `Hello, ${joinName()}! It's time to wake up!`, { tapToEnd: true, plain: true, sub: "Today's deals are waiting for you." });
   } },
   { n: 22, name: "After a roll: Critical Fail ×5, overlapping", fight: "any", run() { armed.crits = true; armed.sawRoll = false; } },
-  { n: 23, name: "Skill check dice all land on 1 (real result used)", fight: "any", run() { roller.showOnes = true; } },
+  { n: 23, name: "Skill check dice all land on 1 (real result used)", fight: "any", run() { armed.ones = true; } }, // (stepOnes hands it to the dice)
   { n: 24, name: "Blue screen when your turn arrives (timer keeps going)", fight: "in", ok: () => Boolean(combat.unit(mySeat())), run() { armed.bsod = true; } },
   { n: 25, name: "Damage counts down to 1, \"Pathetic!\" (a fake-out: real damage applied)", fight: "in", ok: () => Boolean(combat.unit(mySeat())), run() { armed.pathetic = true; } },
   { n: 26, name: "A 7-digit hit on an enemy's turn", fight: "in", ok: () => Boolean(combat.unit(mySeat())), run() {
@@ -654,25 +666,25 @@ const H = [
   { n: 47, name: "The flaming skull bites you (nothing real happens)", fight: "in", ok: () => Boolean(myUnitId() && tokenEl(myUnitId())), run() {
     // In a room the GM's computer remembers the bite from this one's Inbox line (for #69); Explore Features, here.
     const c = me();
-    skullAttack(tokenEl(myUnitId()), { noFlash: noFlashOn(), unitId: myUnitId() }).then((ok) => { if (ok && !ROOM && c) c.skullBitten = true; }).catch((e) => console.warn("hallucination 47", e));
+    return skullAttack(tokenEl(myUnitId()), { noFlash: noFlashOn(), unitId: myUnitId() }).then((ok) => { if (ok && !ROOM && c) c.skullBitten = true; }).catch((e) => console.warn("hallucination 47", e));
   } },
   // #48: picked at random like the rest (Jason, 2026-12-15: "Join the pool"); it waits until the player is away
   // (no touch for 3 minutes, out of a fight: AFK_MS) to play.
   { n: 48, name: "Away from the screen: it became a different app", fight: "out", away: true, run() {
-    showFakeApp().catch((e) => console.warn("hallucination 48", e));
+    return showFakeApp().catch((e) => console.warn("hallucination 48", e));
   } },
   // #49 (Jason, 2026-12-07; approved on public/crack-preview.html): the other one that plays while the player is away.
   { n: 49, name: "Away from the screen: cracks across it", fight: "out", away: true, run() {
-    showCrackedScreen().catch((e) => console.warn("hallucination 49", e));
+    return showCrackedScreen().catch((e) => console.warn("hallucination 49", e));
   } },
   // #50 (Jason, 2026-12-07; approved on public/call-preview.html): an unknown caller, at random, in or out of a fight*.
   { n: 50, name: "An unknown caller rings", fight: "any", run() {
-    showIncomingCall({ noFlash: noFlashOn() }).catch((e) => console.warn("hallucination 50", e));
+    return showIncomingCall({ noFlash: noFlashOn() }).catch((e) => console.warn("hallucination 50", e));
   } },
   // #51 (Jason, 2026-12-08; approved on public/alert-preview.html): a text message slides down with a water-drop chime
   // and slides back up, like a phone notification. One of two messages, at random*; in or out of a fight*.
   { n: 51, name: "A phone alert slides down", fight: "any", run() {
-    showPhoneAlert().catch((e) => console.warn("hallucination 51", e));
+    return showPhoneAlert().catch((e) => console.warn("hallucination 51", e));
   } },
   // #52 (Jason, 2026-12-08; approved on public/jumpscare-preview.html, the 0.2 s version): the screen goes pure black;
   // the player's tap shows Jason's jumpscare picture for 0.2 s, then the app is back. No sound, no transitions. In or out
@@ -681,21 +693,21 @@ const H = [
   // 20 s) and a red-on-black emergency alert, its top band flashing white/red, describing an outbreak without saying
   // "zombie". Dismiss stops the alarm and returns to the app. Any time. With No flashing on, the band fades slowly.
   { n: 70, name: "A loud emergency alert about an outbreak", fight: "any", run() {
-    showEmergencyAlert({ noFlash: noFlashOn() }).catch((e) => console.warn("hallucination 70", e));
+    return showEmergencyAlert({ noFlash: noFlashOn() }).catch((e) => console.warn("hallucination 70", e));
   } },
   // #71 (Jason, 2026-12-16; approved on public/fake-death-preview.html): a backstory-style page asks how the character
   // died, then who gets their loot (the other PCs, made-up names filling up to 4); once that has typed in, the death
   // save glitch for 2 s and the app is back. Nothing real changes. *Any time.
   { n: 71, name: "A backstory question about how you died", fight: "any", run() {
     const c = me();
-    showFakeDeath({ name: c?.name || joinName(), sex: c?.profile?.sex, others: partyNames() }).catch((e) => console.warn("hallucination 71", e));
+    return showFakeDeath({ name: c?.name || joinName(), sex: c?.profile?.sex, others: partyNames() }).catch((e) => console.warn("hallucination 71", e));
   } },
   // #72 (Jason, 2026-12-16; approved on public/low-battery-preview.html): once a fight or a practice ends, a black
   // screen with a blinking white low battery (3 s), black (8.2 s), bright red (3.35 s), then it glitches back to normal.
   // *It waits for the end-of-fight cards to close; *picked during a fight, that fight counts.
   { n: 72, name: "The battery dies after a fight", fight: "any", run() { armed.battery = true; armed.sawFight = false; } },
   { n: 52, name: "Black screen, then a face", fight: "any", run() {
-    showJumpscare().catch((e) => console.warn("hallucination 52", e));
+    return showJumpscare().catch((e) => console.warn("hallucination 52", e));
   } },
   // #53 (Jason, 2026-12-08; approved on public/deceased-preview.html): the next time the player goes to the Network tab,
   // their ID shows the skull, DECEASED, Aliases DEAD and Age "RIP <in-game date>"; changing tabs puts it back. *If they're
@@ -729,7 +741,7 @@ const H = [
   // #75 (Jason, 2026-12-21; approved on misfortune-preview.html): a small question mark for 5 minutes; tapped, the game
   // show and its wheel. Never tapped: skipped. The prizes are real (engine/misfortune.js). *Out of fights: it covers the
   // screen. *While a fight runs the question mark hides and its time stands still.
-  { n: 75, name: "A question mark that opens the wheel of misfortune (its prizes are real)", fight: "out", ok: () => Boolean(me()) && !wheelUp, run() { offerWheel().catch((e) => { wheelUp = false; console.warn("hallucination 75", e); }); } },
+  { n: 75, name: "A question mark that opens the wheel of misfortune (its prizes are real)", fight: "out", ok: () => Boolean(me()) && !wheelUp, run() { wheelHold = hold(offerWheel().catch((e) => { wheelUp = false; console.warn("hallucination 75", e); }), { paused: inFight }); } },
   // #76 (Jason, 2026-12-21; approved on extra-die-preview.html): their next check outside a fight gets one more die, a D12
   // (25%: a D20) that looks like Null's, with an imp's laugh, after their own dice have settled. Real: its number goes in
   // the pool (engine/extradie.js; the GM's computer arms it). Nothing shows when it's armed.
@@ -770,10 +782,10 @@ const H = [
   // It flies past their screen roaring, then past every other active PC's, one after another, each starting 1.45 s
   // before the last one's is over, each roar 3 semitones higher. The only hallucination other players see.
   { n: 69, name: "The skull flies past them, then past every other PC (shared)", fight: "any", ok: () => Boolean(me()?.skullBitten), run() {
-    skullFlyBy({ fromLeft: true, pitch: 1 }).catch((e) => console.warn("hallucination 69", e));
     if (ROOM) lobbyClient.skullFlyBy();
+    return skullFlyBy({ fromLeft: true, pitch: 1 }).catch((e) => console.warn("hallucination 69", e));
   } },
-  { n: 67, name: "A spider-legged head hides where only the magnifier can see it", fight: "any", ok: () => navigator.maxTouchPoints > 1, run() { const p = hideSpiderHead(); later(() => forgetSpiderHead(p.id), 20 * 60000); } },
+  { n: 67, name: "A spider-legged head hides where only the magnifier can see it", fight: "any", ok: () => navigator.maxTouchPoints > 1, run() { const p = hideSpiderHead(), t = later(() => forgetSpiderHead(p.id), 20 * 60000); return p.then(() => timers.cancel(t)); } },
   // #38 (was #65; Jason, 2026-12-16; approved on video-app-preview.html): a video app's start screen fills the screen; tapped, a
   // grey bar loads to 98%, unloads, static, an old TV turning off, a glitchy flash, normal. Covers the screen: out of fights.
   { n: 38, name: "A video app's start screen, then the TV turns off", fight: "out", run() { return videoApp({ sound, noFlash: noFlashOn() }); } },
@@ -1026,25 +1038,34 @@ function wobbleToast() {
 // Jason (2026-12-17): "a lot of the hallucinations overlap" (the countdown, then the emergency alert at once; the
 // credit card popup over "I SEE YOU"). The next one waits while any is still on screen: its overlay, the extra batch's
 // screens, the crawling canvases, the upside-down or grey page, or an unfinished one that runs on its own time.
-let running = null;
-const ON_SCREEN = ".fd-layer, .hp-layer, .ge-ov, .ge-pop, .hx-bug, .hx-count, .hx-up, .hx-perm-back, .hx-ad, html.ge-upside, html.ge-gray";
-function hallucinationOnScreen() {
-  if (running && Date.now() < running.until) return true;
+// Jason (2026-12-21): waits count too, for as long as they last ("one currently active hallucination"), and only black
+// and white may overlap. So one is active (ui/ghostslot.js) from the moment it starts until all of it is over: its
+// screens, its timers, a tap it waits for, a changed screen. One that still waits for its moment ("the next time you
+// open Settings") shows nothing and takes no slot; if its moment comes while another is active, it waits for the next.
+const ON_SCREEN = ".fd-layer, .hp-layer, .ge-ov, .ge-pop, .hx-bug, .hx-count, .hx-up, .hx-perm-back, .hx-ad, html.ge-upside, html.hx-mirror";
+function activeNow() {
+  if (deadTaps || armed.onesRolling || timers.size || hooks.some((h) => !h.free) || [...ensures.keys()].some((k) => !dormant.has(k))) return true;
+  if (sheetOpen("equipment") && sheetBody()?.querySelector("[data-hx-item]")) return true;
+  if (fakeAppShowing() || crackShowing() || callShowing() || alertShowing() || jumpscareShowing() || emergencyShowing() || fakeDeathShowing() || lowBatteryShowing()) return true;
   if (document.querySelector(ON_SCREEN)) return true;
   return [...document.body.children].some((e) => e.tagName === "CANVAS" && e.style.zIndex === "9850");
+}
+setProbe(activeNow);
+// #23: the dice turn to 1 on the next throw, unless another one is active or has that throw (#76, #25).
+function stepOnes() {
+  const rolling = !($("diceRollShell")?.hidden ?? true);
+  if (armed.onesReady && !roller.showOnes) { armed.onesReady = false; armed.ones = false; armed.onesRolling = true; } // thrown
+  if (armed.onesRolling && !rolling) armed.onesRolling = false;
+  if (!armed.ones || rolling) return;
+  armed.onesReady = roller.showOnes = !slotTaken() && !(me()?.extraDie && !inFight()) && !(armed.pathetic && inFight());
 }
 function play(h, { forced = false } = {}) {
   if (h.fight === "out" && inFight() && !forced) return false;
   let result;
   try { result = h.run(); } catch (e) { console.warn("hallucination", h.n, e); return false; }
   if (result === false) return false;
-  // One that runs on its own time (a Promise): the next waits until it's over (at most 3 minutes).
-  if (typeof result?.then === "function") {
-    const me = { until: Date.now() + 180000 };
-    running = me;
-    const done = () => { if (running === me) running = null; };
-    result.then(done, done);
-  }
+  // One that runs on its own time (a Promise): active until it's over.
+  if (typeof result?.then === "function") hold(result);
   // The GM's quiet Inbox line (a real room only).
   if (ROOM && lobbyClient && !forced) lobbyClient.hallucinated(h.gmName, Boolean(h.truth));
   return true;
@@ -1102,7 +1123,7 @@ function tickClock() {
   const before = JSON.stringify(clock);
   const fresh = tickGhostQueue(clock, { playMs: lobbyClient.realPlayMs ?? lobbyClient.clockMs, nul: attributeRating(c, "NUL"), pick: () => pickFresh(H.map((h) => h.id), clock) });
   // The scarecrow, picked while practising: at once.
-  if (fresh.includes("scarecrow") && inPractice() && playScarecrow()) { take("scarecrow"); logScarecrow(); }
+  if (fresh.includes("scarecrow") && inPractice() && !slotTaken() && playScarecrow()) { take("scarecrow"); logScarecrow(); }
   drain(fresh);
   // A saved scarecrow: it plays when the player hits the Training Dummy in practice.
   if (clock.queue.includes("scarecrow") && inPractice()) { try { practiceFrame().contentWindow.vectorOnDummyHit = scarecrowOnHit; } catch { /* not loaded yet */ } }
@@ -1157,12 +1178,12 @@ function drain(fresh) {
 function saveClock() { if (!clock || !clockKey) return; savedAt = Date.now(); try { localStorage.setItem(clockKey, JSON.stringify(clock)); } catch { /* storage blocked */ } }
 function scarecrowOnHit() {
   if (!clock?.queue.includes("scarecrow")) return;
-  setTimeout(() => { if (clock?.queue.includes("scarecrow") && playScarecrow()) { take("scarecrow"); saveClock(); logScarecrow(); } }, 700); // after the hit lands
+  setTimeout(() => { if (clock?.queue.includes("scarecrow") && !slotTaken() && playScarecrow()) { take("scarecrow"); saveClock(); logScarecrow(); } }, 700); // after the hit lands
 }
 let backAt = 0, wasHere = true;
 // The first-run tutorial, a new character's cards or an open popup: a hallucination waits for them. So does practice
 // (Jason, 2026-12-15): it covers the home screen, so ones that come due wait and play once the player is back.
-const busy = () => Boolean(hallucinationOnScreen() || document.querySelector(".practice-layer") || app.tut || app.cardOpen || app.cardQueue?.length || installing || fakeAppShowing() || crackShowing() || callShowing() || alertShowing() || jumpscareShowing() || emergencyShowing() || fakeDeathShowing() || lowBatteryShowing() || netCardShowing() || giftShowing() || document.querySelector(".modal-layer"));
+const busy = () => Boolean(slotTaken() || document.querySelector(".practice-layer") || app.tut || app.cardOpen || app.cardQueue?.length || installing || netCardShowing() || giftShowing() || document.querySelector(".modal-layer"));
 // Practice (duel.html?practice in a frame over this screen): its own hallucination, the Training Dummy grows and kills
 // the player (ui/scarecrowattack.js; the frame runs it, window.vectorScarecrow).
 const practiceFrame = () => document.querySelector(".practice-layer iframe");
@@ -1254,25 +1275,26 @@ export function startHallucinations() {
     const here = present();
     if (here && !wasHere) backAt = now;
     wasHere = here;
-    timers.step(dt, showing());
+    timers.step(dt, showing()); freeTimers.step(dt, showing());
     // Armed ones waiting for their moment.
     // The turn arrives: this player's Command Window opens, or their Decision meter fills (waiting behind someone else's).
-    if (armed.bsod && inFight()) {
+    stepOnes();
+    if (armed.bsod && inFight() && !slotTaken()) {
       const p = combat.state.pending, u = combat.unit(mySeat());
       if ((p?.type === "decision" && p.unitId === mySeat() && !p.expired) || (u?.phase === "decision" && u.atb >= CONFIG.atbThreshold - 1e-6)) { armed.bsod = false; bsod(); }
     }
     const shell = $("diceRollShell");
-    if (armed.crits && shell) { if (!shell.hidden) armed.sawRoll = true; else if (armed.sawRoll) { armed.crits = false; armed.sawRoll = false; critStorm(); } }
+    if (armed.crits && shell) { if (!shell.hidden) armed.sawRoll = true; else if (armed.sawRoll) { armed.sawRoll = false; if (!slotTaken()) { armed.crits = false; hold(critStorm()); } } }
     checkFakeDelete();
     checkBurger();
-    if (armed.jelly && showing() && !hallucinationOnScreen()) armJelly();
+    if (armed.jelly && showing() && !slotTaken()) armJelly();
     // #72: a fight (or practice) seen, then over.
     if (armed.battery) {
       const fighting = (inFight() && !combat.state.victory) || Boolean(document.querySelector(".practice-layer"));
       if (fighting) armed.sawFight = true;
-      else if (armed.sawFight && !app.cardOpen && !app.cardQueue?.length && showing()) {
+      else if (armed.sawFight && !slotTaken() && !app.cardOpen && !app.cardQueue?.length && showing()) {
         armed.battery = false; armed.sawFight = false;
-        showLowBattery({ noFlash: noFlashOn() }).catch((e) => console.warn("hallucination 72", e));
+        hold(showLowBattery({ noFlash: noFlashOn() }).catch((e) => console.warn("hallucination 72", e)));
       }
     }
     if (ensures.size) runEnsures();
