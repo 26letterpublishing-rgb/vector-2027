@@ -86,6 +86,21 @@ test("the Milestone step refuses what the GM's computer would refuse", () => {
   assert.equal(applyMilestoneChoice(c, { n: 3, pick: "zzz" }).ok, false, "not an offer");
 });
 
+test("Milestone rewards are chosen in the order received (Jason, 2026-12-20)", () => {
+  const c = made();
+  c.xp = 0;
+  // A Milestone of their own (2.01) came before the party's third.
+  c.pendingMilestones = [{ n: 2, options: ["a"] }, { n: 2.01, xp: 2, personal: true, options: ["b"] }, { n: 3, options: ["d"] }];
+  const h = host(c);
+  h.fromPlayer("p1", { type: "milestone-choice", n: 3, pick: "xp" });
+  h.fromPlayer("p1", { type: "milestone-choice", n: 2.01, pick: "b" });
+  h.fromPlayer("p1", { type: "milestone-reroll", n: 3 });
+  assert.equal(c.pendingMilestones.length, 3, "skipping ahead does nothing");
+  assert.equal(c.xp, 0);
+  for (const n of [2, 2.01, 3]) h.fromPlayer("p1", { type: "milestone-choice", n, pick: "xp" });
+  assert.equal(c.pendingMilestones, undefined, "in order, all three go through");
+});
+
 test("only the GM's computer can do it: it waits, and the player is told", async () => {
   const told = [];
   const g = offlinePhone({ onQueued: (t) => told.push(t) });

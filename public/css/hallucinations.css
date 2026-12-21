@@ -60,8 +60,6 @@ body.noflash .ge-ov.crits .cf { animation-name: ge-fade; }
 /* Pops and tags over the map */
 .ge-pop { position: fixed; z-index: 2010; font: 900 26px system-ui, sans-serif; color: #fff; text-shadow: 0 2px 0 #000, 0 0 12px var(--ge-mag); pointer-events: none; animation: ge-pop 1.6s ease-out forwards; white-space: nowrap; }
 .ge-pop.huge { font-size: 34px; color: #ffe16b; }
-.ge-tag { position: fixed; z-index: 2010; font: 11px var(--ge-mono); background: #000c; border: 1px solid var(--ge-g); color: var(--ge-g); border-radius: 6px; padding: 1px 6px; white-space: nowrap; pointer-events: none; transform: translate(-50%, -100%); animation: ge-flicker .15s steps(2) 8, ge-fade 2.8s forwards; }
-.token.ge-next .token-ring { stroke: #fff !important; stroke-width: 4px; }
 .token.ge-phantom { opacity: 0; animation: ge-phantom 4s ease-in-out forwards; pointer-events: none; }
 body.ge-bob .hex-cell { animation: ge-bob var(--d, .5s) ease-in-out infinite alternate; transform-box: fill-box; }
 

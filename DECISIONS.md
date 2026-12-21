@@ -7562,3 +7562,22 @@ Jason: the GM should be told that a PC hacked into the script, but not what they
 
 ## OP Johnson is maxed out (2026-12-20)
 Jason: OP Johnson is "almost a 'joke' character that's way too strong", not a default enemy. "Max out OP Johnson whenever he is mentioned." The built-in one (`DEFAULT_NPCS`) is now Rating 16 and Skill level 6 in everything, and comes last in the list, after the Street Thug and the Network Enforcer. As with the Street Thug, a GM's saved NPC library keeps what it already holds. In Explore Features the Rating 1 opponent is no longer OP Johnson; Jason asked for another name: *Jimmy Doe, to go with John and Jane Doe.
+
+## Milestone rewards: choose later, but in order (2026-12-20)
+- Jason: the Milestone window gets an X with "choose later" in very small text at its top right. (Before this only the Escape key closed it, so a phone couldn't.) The reward waits on the home screen until it's chosen.
+- Jason: "Players must choose milestones in the order they are received. They can't skip ahead." Only the oldest waiting reward ever opens; a new award opens that one again, and the next follows once it's chosen. The GM's computer refuses a pick or a Free Reroll on any later one. Milestones a player gets alone count in the same order. *The card and the home screen say how many more are waiting.
+
+## Drone Shepherd: +1 Drone every Milestone (2026-12-20)
+Jason: "75 Milestones is way too many. Let's allow +1 Drone each Milestone, up to INT." It was every 5th Milestone. The limit is unchanged (INT Rating; Flock+ ×1.25): raising INT every Milestone gives 16 Drones at Milestone 16. As before, a Shepherd already at the limit doesn't get that Milestone's Drone, and it isn't kept for later; only the party's Milestones count, not personal ones.
+The +1 DRONE! card now ends with "Raise INT to get more Drones." (left off at INT 16).
+
+## Extra Stability for NPCs (2026-12-20)
+Jason: "make it possible for NPCs to have more Stability, in the same way that armor adds it... like adding a third type of armor value", for boss fights: against a 9999 Threshold nobody gets anywhere, but with Stability every hit takes at least one mark. "Try to keep it a clean addition, only adding a small option to NPC stats."
+- NPC editor: one box, "Extra Stability", under HP Threshold (blank = none; *up to 90, so 100 with the usual 10). Template field `stability`; saved in campaign and encounter files; works mid-fight like the Threshold (lost marks stay lost).
+- In a fight (`engine/extrastability.js`): a layer of ○ under all worn armor and over the usual 10. Each mark uses the NPC's HP Threshold; damage above it carries on. *It is HP, not armor: Called Shots, piercing and Shield-skipping attacks still meet it, and breaking it counts as reaching their HP (interrupts, sedation).
+- *Shown as plain ○: the Puck counts it in the total, a raised slice shows the next 3 rows of it and then "+40 ○". It breaks with the Stability sound and pace.
+- Players, and NPCs without it: nothing changes.
+
+## The "enemy's Threshold" hallucination is gone (2026-12-20)
+Jason: players can already see an enemy's Threshold, so a hallucination that reveals it "should be removed". Checked: the fight's history prints "vs T15" to everyone on each hit. #31 is out (the other numbers stay as they were); a phone that had it waiting drops it.
+Jason, same day: "Who acts next" (#37) goes too. Everyone can already watch the Decision meters on the Turn Puck.

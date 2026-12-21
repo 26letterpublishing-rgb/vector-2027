@@ -19,6 +19,10 @@
 // between hits. A broken point stays broken until it's repaired (a repair
 // system comes later).
 
+// A third kind, for NPCs only: extra Stability ○ (extrastability.js), under everything worn. Any hit that reaches it
+// breaks at least one; the damage above its Threshold carries on.
+import { isExtra } from "./extrastability.js";
+
 // Feet (Jason, 2026-12-08: "I don't like how you have to take off your pants to put on shoes." "Add Feet"): shoes and
 // boots have their own slot; in a fight Feet armor joins Arms and Legs*.
 export const ARMOR_SLOTS = ["chest", "arms", "legs", "feet", "head"];
@@ -36,7 +40,7 @@ export function parseArmor(text) {
 }
 
 export const pointText = (p) => `${p.threshold}${p.shape === "shell" ? "S" : "T"}`;
-export const pointIcon = (p) => (p.shape === "shell" ? "□" : "△");
+export const pointIcon = (p) => (p.shape === "shell" ? "□" : p.shape === "stability" ? "○" : "△");
 
 // The order a hit meets the worn armor. worn = { chest, arms, legs, head },
 // each [{ shape, threshold, broken? }] (or absent). Returns every point as
@@ -55,11 +59,13 @@ export function armorTrack(worn = {}) {
     ...tag("head"),
     // Natural Square Armor (Cyborg Ninja): last, under everything worn.
     ...tag("skin"),
+    ...tag("extra"),
   ];
 }
 
-// One hit against the track. Returns { remaining, broke: [point], stoppedBy }
-// where remaining is the damage that goes on to Stability and Core.
+// One hit against the track. Returns { remaining, broke: [point], stoppedBy, through }
+// where remaining is the damage that goes on to Stability and Core, and through
+// what got past the armor (more, when extra Stability took some of it).
 // covers(point) can leave a point out (an attack it doesn't protect against).
 // opts.piercing (Jason, 2026-11-29): the hit meets only the first intact
 // piece. A Shell it breaks lets everything left go straight to Stability /
@@ -68,18 +74,26 @@ export function resolveArmorHit(track, damage, covers = () => true, opts = {}) {
   let left = Math.max(0, Math.floor(Number(damage) || 0));
   const broke = [];
   let stoppedBy = null;
+  let through = null, pierced = false;
   for (const p of track) {
     if (!left) break;
-    if (p.broken || !covers(p)) continue;
+    if (p.broken) continue;
+    if (isExtra(p)) {                                                  // HP, not armor: no attack skips it
+      through ??= left;
+      broke.push(p);
+      left = Math.max(0, left - p.threshold);
+      continue;
+    }
+    if (pierced || !covers(p)) continue;
     // Bullwhip: half damage against Shields (halved before the Threshold).
     const vs = opts.shieldHalf && p.shape === "shield" ? left / 2 : left;
     if (vs < p.threshold) { stoppedBy = p; left = 0; break; }          // absorbed, stays intact
     broke.push(p);
     if (p.shape === "shield") { stoppedBy = p; left = 0; break; }      // breaks, stops the hit
     left -= p.threshold;                                               // Shell: the excess carries on
-    if (opts.piercing) break;                                          // piercing: past the first Shell, straight through
+    if (opts.piercing) pierced = true;                                 // piercing: past the first Shell, straight through
   }
-  return { remaining: left, broke, stoppedBy };
+  return { remaining: left, broke, stoppedBy, through: through ?? left };
 }
 
 // Apply a hit to worn armor (mutates `worn`, marking broken points).
@@ -88,6 +102,13 @@ export function hitArmor(worn, damage, covers, opts = {}) {
   const result = resolveArmorHit(track, damage, covers, opts);
   for (const p of result.broke) worn[p.slot][p.index].broken = true;
   return result;
+}
+
+// The history's line about the armor (null when they had none left).
+export function armorLogLine(before, armor) {
+  if (!before.some((p) => !p.broken && !isExtra(p))) return null;
+  const broke = armor.broke.filter((p) => !isExtra(p)).map((p) => `${pointIcon(p)}${p.threshold}`);
+  return `Armor: ${broke.length ? `broke ${broke.join(" ")}` : "nothing broke"}${armor.stoppedBy && !armor.remaining ? ` · ${pointIcon(armor.stoppedBy)}${armor.stoppedBy.threshold} stopped the hit` : ""} · ${armor.through} got through`;
 }
 
 // Intact points, for display ("6 of 8 armor points").

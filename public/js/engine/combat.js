@@ -32,7 +32,8 @@ import { paintHeights, hasTerrain, planMove, pointAlong, levelGapOk, punchClear,
 import { straightHexes } from "./terrain.js";
 import { segmentsCross } from "./walls.js";
 import { DOOR_SECONDS, hasWalls, crossings, addWall, removeWall, cutOpening, addRoom, nearestWall } from "./walls.js";
-import { armorTrack, hitArmor, ARMOR_SLOTS } from "./armor.js";
+import { armorTrack, hitArmor, armorLogLine, ARMOR_SLOTS } from "./armor.js";
+import { spendExtra, refillExtra, extraLeft } from "./extrastability.js";
 import { wornArmor, holsteredGuns, ammoItem, wearItem, autoHolster, wornMech, loadMechRockets, grenadesOf, useGrenade, repairKit } from "./shop.js";
 import { droneMethods, isDroneAction } from "./drones.js"; // Drone Shepherd (engine/drones.js)
 import { deathSaveMethods } from "./deathsave.js"; // Death saves (engine/deathsave.js)
@@ -761,15 +762,17 @@ export class Combat {
       const before = { ...T.hp };
       const armorBefore = armorTrack(wornArmor(T)).map((pt) => ({ ...pt }));
       const armor = hitArmor(wornArmor(T), amount);
+      const extraBroke = spendExtra(T, armor.broke);
+      const armorLine = armorLogLine(armorBefore, armor);
       const applied = applyDamage(T.hp, armor.remaining, hpThreshold(T), coreThreshold(T));
       T.hp = applied.hp;
       this.log(`${T.name} burns: ${amount} fire damage (${f.intensity}d${FIRE_RULES.die}: ${results.join("+")})`, {
         kind: "hit", unitId: unit.id,
-        detail: [`${armorBefore.some((pt) => !pt.broken) ? `Armor: ${armor.broke.length ? `broke ${armor.broke.map((pt) => `${pt.shape === "shell" ? "□" : "△"}${pt.threshold}`).join(" ")}` : "nothing broke"} · ${armor.remaining} got through · ` : ""}vs T${hpThreshold(T) ?? 1}: broke ${applied.stabilityLost} ○ ${applied.coreLost} ✕ · ${T.hp.stability}○ ${T.hp.core}✕ left`],
+        detail: [`${armorLine ? `${armorLine} · ` : ""}vs T${hpThreshold(T) ?? 1}: broke ${applied.stabilityLost} ○ ${applied.coreLost} ✕ · ${T.hp.stability}○ ${T.hp.core}✕ left`],
       });
       this.emit({
         type: "damage", attackerId: f.sourceId || unit.id, targetId: unit.id, amount, critical: false, before, after: { ...T.hp }, raw: amount, multipliers: [], kind: "fire",
-        armor: armorBefore.length ? { before: armorBefore, broke: armor.broke.map((pt) => ({ slot: pt.slot, index: pt.index, shape: pt.shape, threshold: pt.threshold })), through: armor.remaining } : null,
+        armor: armorBefore.length ? { before: armorBefore, broke: armor.broke.map((pt) => ({ slot: pt.slot, index: pt.index, shape: pt.shape, threshold: pt.threshold })), through: armor.through } : null,
       });
       if (applied.defeated) { this.defeat(unit); unit.fire = null; continue; }
       f.intensity -= unit.prone ? FIRE_RULES.dropProne : FIRE_RULES.drop;
@@ -1001,7 +1004,7 @@ export class Combat {
     s.mines = []; // Black Market weapons: Widowmaker Mines
     s.freeze = null; // Counterattack's time freeze
     // Cyborg Ninja: Blade Deflect starts at +8, Natural Square Armor is whole again.
-    for (const unit of s.units) { delete unit.deflect; mendSkin(unit.character); }
+    for (const unit of s.units) { delete unit.deflect; mendSkin(unit.character); refillExtra(unit.character); }
     // A Spear thrown last fight is back with its owner.
     for (const unit of s.units) for (const i of unit.character.items || []) delete i.thrown;
     s.pending = null;
@@ -1209,7 +1212,7 @@ export class Combat {
     s.mines = []; // Black Market weapons: Widowmaker Mines
     s.freeze = null;
     // Cyborg Ninja: Blade Deflect starts at +8, Natural Square Armor is whole again.
-    for (const unit of s.units) { delete unit.deflect; mendSkin(unit.character); }
+    for (const unit of s.units) { delete unit.deflect; mendSkin(unit.character); refillExtra(unit.character); }
     // A Spear thrown last fight is back with its owner.
     for (const unit of s.units) for (const i of unit.character.items || []) delete i.thrown;
     s.pending = null;
@@ -4764,6 +4767,7 @@ export class Combat {
     }
     const shieldsIgnored = pf.ignoresShields ? (pt) => pt.shape !== "shield" : undefined;
     const armor = hitArmor(wornArmor(T), damage.applied, pf.called ? CS.calledCovers(pf.called, shieldsIgnored) : shieldsIgnored, { piercing: Boolean(pf.piercing), shieldHalf: Boolean(pf.shieldHalf) });
+    const extraBroke = spendExtra(T, armor.broke); // a boss's extra Stability
     const applied = applyDamage(T.hp, armor.remaining, threshold, coreThreshold(T));
     // Non-lethal (Beanbag Riot Gun): it can't take anyone below 1 Core mark.
     if (pf.nonLethal && applied.hp.core < 1 && T.hp.core >= 1) {
@@ -4773,9 +4777,7 @@ export class Combat {
     }
     T.hp = applied.hp;
     if (T.trainingDummy) { refillDummy(T); applied.defeated = false; } // infinite HP: the hit shows, the marks stay
-    const armorLine = armorBefore.some((pt) => !pt.broken)
-      ? `Armor: ${armor.broke.length ? `broke ${armor.broke.map((pt) => `${pt.shape === "shell" ? "□" : "△"}${pt.threshold}`).join(" ")}` : "nothing broke"}${armor.stoppedBy && !armor.remaining ? ` · ${armor.stoppedBy.shape === "shell" ? "□" : "△"}${armor.stoppedBy.threshold} stopped the hit` : ""} · ${armor.remaining} got through`
-      : null;
+    const armorLine = armorLogLine(armorBefore, armor);
     const mult = [
       `×${fmt(damage.str, 2)} ${pf.damageAttr}`,
       damage.crit > 1 ? `×${fmt(damage.crit, 2)} CRIT` : "",
@@ -4798,7 +4800,7 @@ export class Combat {
       detail: [
         `${pf.kind === "punch" ? "STR" : "DMG"} ${results.join("+")}=${raw}${damage.coreBonus ? ` +${damage.coreBonus} HURT ME MORE = ${damage.raw}` : ""} ${mult} = ${bigOr(damage.exact, fmt(damage.exact, 2))}${damage.core ? ` → ${bigOr(damage.preCore, damage.preCore)} CORE ${coreSigned(damage.core)}` : ""} → ${bigOr(damage.applied, damage.applied)}`,
         ...(armorLine ? [armorLine] : []),
-        `vs T${threshold ?? 1}${coreThreshold(T) !== threshold ? `/${coreThreshold(T) ?? 1}✕` : ""}: broke ${applied.stabilityLost} ○ ${applied.coreLost} ✕${applied.excessIgnored ? ", excess ignored" : ""} · ${T.hp.stability}○ ${T.hp.core}✕ left`,
+        `vs T${threshold ?? 1}${coreThreshold(T) !== threshold ? `/${coreThreshold(T) ?? 1}✕` : ""}: broke ${applied.stabilityLost + extraBroke} ○ ${applied.coreLost} ✕${applied.excessIgnored ? ", excess ignored" : ""} · ${T.hp.stability + extraLeft(T)}○ ${T.hp.core}✕ left`,
       ],
     });
     this.emit({
@@ -4807,10 +4809,10 @@ export class Combat {
       bonus: damage.coreBonus ? { value: damage.coreBonus, name: "Hurt Me More" } : null, // Cyborg Ninja: added before the multipliers
       amp: damageAmp(damage), kind: pf.kind, // amp: AMPLIFIED (Black Market weapons)
       // What the armor did (for the damage show).
-      armor: armorBefore.length ? { before: armorBefore, broke: armor.broke.map((pt) => ({ slot: pt.slot, index: pt.index, shape: pt.shape, threshold: pt.threshold })), through: armor.remaining } : null,
+      armor: armorBefore.length ? { before: armorBefore, broke: armor.broke.map((pt) => ({ slot: pt.slot, index: pt.index, shape: pt.shape, threshold: pt.threshold })), through: armor.through } : null,
     });
     if (applied.defeated) this.defeat(target);
-    return { applied, armor, reachedHp: armor.remaining > 0 };
+    return { applied, armor, reachedHp: armor.through > 0 };
   }
 
   // A thrown Spear: DEX + Athletics vs their Dodge, its two-hand damage × STR.

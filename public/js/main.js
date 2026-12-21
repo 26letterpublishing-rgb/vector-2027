@@ -14,6 +14,7 @@ import { aftermarketRolls } from "./engine/aftermarket.js"; // Black Courier: Af
 import { BIRTHDAY_DISCOUNT, placeOrder, deliverDue, primeBill, primeAction, catalogItem, wearItem, wornItems, wornArmor, holsteredGuns, HOLSTER_SLOTS, CARRY_SLOTS, slotFits, HOLSTER_NAMES, ammoCount, diceLabel } from "./engine/shop.js";
 import { ARMOR_SLOTS, SLOT_NAMES, armorTrack, hitArmor } from "./engine/armor.js";
 import { readStock, shopView } from "./engine/weaponlottery.js";
+import { extraLeft } from "./engine/extrastability.js";
 import { openCartMart, cartMartOrderPlaced, cartMartPrimeDone, cartMartError, cartMartRefresh, showDroneDelivery, cartMartLogoSVG, cartMartWordmark, cartMartArt, armorChipsHTML } from "./ui/cartmart.js";
 import { blackMarketError, blackMarketRefresh, showCounterfeit, bmArtURL } from "./ui/blackmarket.js";
 // Black Market weapons: the roster keeps what a fight changed on a weapon.
@@ -1634,7 +1635,7 @@ function watchHTML() {
 function bindActionBox(box) {
   box.querySelectorAll("[data-open-sheet]").forEach((n) => n.addEventListener("click", () => openSheet(n.dataset.openSheet)));
   box.querySelector("[data-milestone-open]")?.addEventListener("click", () => {
-    app.milestoneShown.clear();
+    app.milestoneShown.clear(); app.milestonePicked = null;
     checkMilestones(lobbyClient?.character);
   });
   box.querySelectorAll("[data-place]").forEach((n) => n.addEventListener("click", (e) => {
@@ -1987,7 +1988,7 @@ function renderRings(dt, show = null) {
   const u = units.find((x) => x.id === focusId) || combat.unit(focusId);
   const c = u.character;
   const side = combat.freeForAll ? (c.team === "pc" ? "PC" : "NPC") : (c.team === "pc" ? "ally" : "enemy");
-  const caption = `<b>${escapeHtml(c.name)}</b> · ${side} · <span class="o">${c.hp.stability}○</span> <span class="x">${c.hp.core}✕</span>${raisedId ? "" : " · tap to expand"}`;
+  const caption = `<b>${escapeHtml(c.name)}</b> · ${side} · <span class="o">${c.hp.stability + extraLeft(c)}○</span> <span class="x">${c.hp.core}✕</span>${raisedId ? "" : " · tap to expand"}`;
   if (caption !== app.ringCaption) { $("ringCaption").innerHTML = caption; app.ringCaption = caption; }
 }
 
@@ -3099,7 +3100,7 @@ function homeHTML() {
   const xp = me.xp || 0;
   return `<div class="turn-row"><span class="prompt"><span class="pulse-dot-inline"></span>waiting for the GM to start a fight</span></div>
     <div class="status-line">You are <b>${escapeHtml(me.name)}</b>. When the GM starts a fight, it begins right here.</div>
-    ${me.pendingMilestones?.length ? `<div class="home-xp milestone"><span>🏆 <b>Milestone ${me.pendingMilestones[0].n}</b> reward waiting</span><button class="chip-btn go" type="button" data-milestone-open>Choose ›</button></div>` : ""}
+    ${me.pendingMilestones?.length ? `<div class="home-xp milestone"><span>🏆 <b>Milestone ${me.pendingMilestones[0].xp ?? me.pendingMilestones[0].n}</b> reward waiting${me.pendingMilestones.length > 1 ? ` (+${me.pendingMilestones.length - 1} more)` : ""}</span><button class="chip-btn go" type="button" data-milestone-open>Choose ›</button></div>` : ""}
     ${xp ? `<div class="home-xp"><span><b>${xp} XP</b> to spend</span><button class="chip-btn go" type="button" data-open-sheet="attributes">Spend XP ›</button></div>` : ""}
     ${others.length ? `<div class="hint">Party: ${others.map((c) => `<b>${escapeHtml(c.name)}</b>`).join(", ")}</div>` : ""}`;
 }

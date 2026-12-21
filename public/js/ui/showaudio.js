@@ -222,9 +222,21 @@ export function playShowAudio(plan, event) {
   // △ Shield: a bright glassy SHATTER (cracking burst, ringing shards that
   // tinkle down). □ Shell: a heavy metallic CRUNCH (clank, grinding crumble,
   // low thud). Jason, 2026-11-28: a new sound for each.
-  (plan.armorMarks || []).forEach((mark, i) => {
-    const at = ms(plan.armorAt + i * plan.armorInterval);
-    if (mark.shape === "shield") {
+  // Extra Stability ○ (a boss's): the same glass as any Stability mark.
+  const stabilityBreak = (at, step) => {
+    noise("highpass", 3600, 7500, 0.9, at, 0.13, 0.5);
+    for (let k = 0; k < 3; k += 1) {
+      const f = (2400 + Math.random() * 2600) * step;
+      tone("square", f, f * 0.92, at + k * 0.014, 0.06 + Math.random() * 0.06, 0.06);
+    }
+    tone("square", 980 * step, 490 * step, at, 0.08, 0.09);
+    tone("sine", 180 * step, 60, at, 0.1, 0.35, { clean: true });
+  };
+  let extras = 0;
+  (plan.armorMarks || []).forEach((mark) => {
+    const at = ms(mark.at);
+    if (mark.shape === "stability") stabilityBreak(at, Math.pow(0.955, Math.min(20, extras++)));
+    else if (mark.shape === "shield") {
       noise("highpass", 2500, 9000, 0.8, at, 0.22, 0.75, { attack: 0.002 });
       noise("bandpass", 5200, 2600, 3, at + 0.01, 0.3, 0.35);
       for (let k = 0; k < 9; k += 1) {
@@ -246,17 +258,11 @@ export function playShowAudio(plan, event) {
   // ---- HP marks shatter ----
   plan.marks.forEach((mark, i) => {
     const at = ms(plan.marksAt + i * plan.interval);
-    const step = Math.pow(0.955, i);
+    const step = Math.pow(0.955, Math.min(20, i + extras));
     if (mark.type === "S") {
       // Stability ○: glass. A bright noise crack, random high pings and a
       // little thump so it has weight.
-      noise("highpass", 3600, 7500, 0.9, at, 0.13, 0.5);
-      for (let k = 0; k < 3; k += 1) {
-        const f = (2400 + Math.random() * 2600) * step;
-        tone("square", f, f * 0.92, at + k * 0.014, 0.06 + Math.random() * 0.06, 0.06);
-      }
-      tone("square", 980 * step, 490 * step, at, 0.08, 0.09);
-      tone("sine", 180 * step, 60, at, 0.1, 0.35, { clean: true });
+      stabilityBreak(at, step);
     } else {
       // Core ✕: a crunchier, lower break.
       noise("bandpass", 1200, 450, 1.3, at, 0.15, 0.65);

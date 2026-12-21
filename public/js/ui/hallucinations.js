@@ -39,7 +39,7 @@ import { skullFlyBy } from "./skullflyby.js";
 import { settingsGlitch, showBug, selfMessageText, fakeItemHTML, wireFakeItem, countdown, mirrorScreen, gameAd, cardPermission, notificationPing } from "./hallucinations-extra.js";
 import { deathSceneShowing } from "./deathscene.js";
 import { gameDate as gameDateOf, formatGameDate, DEFAULT_START_DATE } from "../engine/playclock.js";
-import { attributeRating, hpThreshold } from "../engine/rules.js";
+import { attributeRating } from "../engine/rules.js";
 import { CONFIG } from "../engine/config.js";
 import { NETWORK_STATS, ELIMINATION } from "../engine/network.js";
 import { hexCenter } from "../engine/hexgrid.js";
@@ -157,14 +157,6 @@ function popAt(el, text, cls = "") {
   const d = document.createElement("div");
   d.className = `ge-pop ${cls}`; d.textContent = text;
   d.style.left = `${r.left + r.width / 2}px`; d.style.top = `${r.top - 10}px`;
-  document.body.append(d); untilTap(() => d.remove());
-}
-function tagAt(el, text) {
-  if (!el) return;
-  const r = el.getBoundingClientRect();
-  const d = document.createElement("div");
-  d.className = "ge-tag"; d.textContent = text;
-  d.style.left = `${r.left + r.width / 2}px`; d.style.top = `${r.top - 4}px`;
   document.body.append(d); untilTap(() => d.remove());
 }
 function mask(el, text, center = false) {
@@ -746,10 +738,7 @@ const H = [
     });
     untilTap(() => endSheetPatch("h30"));
   } },
-  { n: 31, name: "An enemy's real Threshold over their head", fight: "in", truth: true, ok: () => enemies().length > 0, run() {
-    const en = pick(enemies());
-    tagAt(tokenEl(en.id), `Threshold ${hpThreshold(en.character)}`);
-  } },
+  // (#31, an enemy's Threshold, is gone: Jason, 2026-12-20. The fight's history already shows it on every hit.)
   { n: 32, name: "Every Network task: \"Kill [character]\"", fight: "out", ok: () => myTasks().length > 0 || explore(), run() {
     const others = partyNames();
     const who = others.length ? pick(others) : me()?.name || "yourself";
@@ -788,13 +777,7 @@ const H = [
     });
     untilTap(() => endSheetPatch("h36"));
   } },
-  { n: 37, name: "Who acts next, and their real Decision %", fight: "in", truth: true, ok: () => deciding().length > 0, run() {
-    const en = deciding()[0];
-    const tok = tokenEl(en.id);
-    tok?.classList.add("ge-next");
-    tagAt(tok, `Decision ${Math.round((en.atb / CONFIG.atbThreshold) * 100)}%`);
-    untilTap(() => tokenEl(en.id)?.classList.remove("ge-next"));
-  } },
+  // (#37, who acts next, is gone too: Jason, 2026-12-20. Everyone sees the Decision meters on the Turn Puck.)
   { n: 40, name: "Banner: the GM's next chapter title", fight: "out", truth: true, ok: () => Boolean(intel()?.chapter), run() {
     if (!cartMartOpen()) openShop();
     heroBanner("h40", `COMING UP · ${intel().chapter}`);
@@ -849,9 +832,9 @@ const IDS = {
   17: ["badge-99", "Inbox badge 99"], 18: ["dice-1d4", "Every die 1d4"], 19: ["abilities-20-min", "20-minute Abilities"], 20: ["no-skill", "No skill"],
   21: ["wake-up-banner", "Wake-up banner"], 22: ["crit-fail-storm", "Critical Fail ×5"], 23: ["dice-all-ones", "Dice all 1s"], 24: ["blue-screen", "Blue screen"],
   25: ["pathetic", "Pathetic!"], 26: ["seven-digit-hit", "7-digit hit"], 27: ["phantom-enemy", "Phantom enemy"], 28: ["fight-whisper", "Fight whisper"],
-  29: ["dealer-honesty", "Dealer's honesty"], 30: ["network-rating", "Secret rating"], 31: ["enemy-threshold", "Enemy Threshold"], 32: ["kill-tasks", "Kill tasks"],
+  29: ["dealer-honesty", "Dealer's honesty"], 30: ["network-rating", "Secret rating"], 32: ["kill-tasks", "Kill tasks"],
   33: ["hidden-attribute", "Hidden Attribute"], 34: ["order-fate", "Order's fate"], 35: ["vector-score-title", "Vector Score title"], 36: ["task-death", "Task's hidden reward"],
-  37: ["next-to-act", "Who acts next"], 38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
+  38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
   59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 
@@ -865,7 +848,6 @@ function liveFates() { const c = me(), f = intel()?.fates || {}; return (c?.bmOr
 // The Network tasks on this device (Explore Features keeps them on the fighter itself).
 const myTasks = () => (ROOM ? me()?.net?.tasks : me()?.netTasks) || [];
 function liveTasks() { const d = intel()?.dies || {}; return myTasks().filter((t) => t.id in d && !t.goneAt); }
-function deciding() { return enemies().filter((u) => u.phase === "decision" && !u.hold).sort((a, b) => b.atb - a.atb); }
 
 // Cart Mart's banner (#21, #40).
 // plain: it looks exactly like a real Cart Mart banner (Jason, 2026-12-06, for #21); otherwise a dark glitchy one.
@@ -903,7 +885,6 @@ function phantom() {
   const clone = real.cloneNode(true);
   clone.removeAttribute("data-unit");
   clone.classList.add("ge-phantom");
-  clone.classList.remove("ge-next");
   clone.setAttribute("transform", (real.getAttribute("transform") || "").replace(/translate\([^)]*\)/, `translate(${c.x.toFixed(2)} ${c.y.toFixed(2)})`));
   real.parentNode.append(clone);
   untilTap(() => clone.remove());
@@ -1035,7 +1016,13 @@ const NEWBIE_GAP_MS = 5000;               // the Newbie Room: always 5 s
 let runPlayed = 0; // how many have played since nothing was left to play (a new run starts at once)
 const FIGHT_EACH_MS = 60000;  // a saved one in a fight: about once a minute each
 const byId = (id) => H.find((h) => h.id === id);
-function loadClock(key) { try { return { ...newGhostClock(), ...JSON.parse(localStorage.getItem(key) || "null") }; } catch { return newGhostClock(); } }
+function loadClock(key) {
+  try {
+    const c = { ...newGhostClock(), ...JSON.parse(localStorage.getItem(key) || "null") };
+    if (Array.isArray(c.queue)) c.queue = c.queue.filter(byId); // one that has since been removed doesn't wait forever
+    return c;
+  } catch { return newGhostClock(); }
+}
 let savedAt = 0;
 function tickClock() {
   if (!ROOM) return;

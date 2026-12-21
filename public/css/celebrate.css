@@ -199,6 +199,15 @@
 /* Ability picks: three cards side by side (Jason: "like Mega-Bonk, or
    Vampire Hunters"), each with an icon and its basic rules. */
 .celebrate.milestone.has-cards { width: min(100%, 680px); }
+/* X / choose later, top right (Jason, 2026-12-20): the title starts below it, so they never touch. */
+.celebrate.milestone .celebrate-card { padding-top: 54px; }
+.milestone-later {
+  position: absolute; top: 6px; right: 8px; z-index: 3; min-width: 64px; min-height: 46px; padding: 4px 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  background: none; border: 0; border-radius: 10px; color: #ffe680; cursor: pointer;
+}
+.milestone-later b { font: 700 20px/1 system-ui, sans-serif; }
+.milestone-later small { font: 400 9.5px/1 var(--mono); color: var(--muted); white-space: nowrap; }
+.milestone-later:hover, .milestone-later:focus-visible { background: color-mix(in srgb, var(--attr) 16%, transparent); outline: none; }
 .ability-cards { display: flex; justify-content: center; gap: 10px; width: 100%; }
 .ability-cards > .ability-pick { flex: 0 1 calc((100% - 20px) / 3); min-width: 0; }
 .ability-pick {

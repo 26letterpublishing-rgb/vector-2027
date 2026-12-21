@@ -407,7 +407,7 @@ export function showMilestoneCard(character, entry, handlers) {
   milestoneCards(character, entry, handlers);
 }
 
-function milestoneCards(character, { n: entryN, xp = null, options, locked = [], rerolled = false }, { onPick, onLater = () => {}, onReroll = null }) {
+function milestoneCards(character, { n: entryN, xp = null, options, locked = [], rerolled = false, more = 0 }, { onPick, onLater = () => {}, onReroll = null }) {
   const n = xp ?? entryN; // Superior Reverence: worth the party's Milestone
   const reward = milestoneXp(n);
   // Rarity Detector (Jason, 2026-12-02): a rarity word on each card, from its balls in this lottery.
@@ -444,6 +444,7 @@ function milestoneCards(character, { n: entryN, xp = null, options, locked = [],
       <div class="rays" aria-hidden="true"></div>
       <div class="confetti" aria-hidden="true">${confetti}</div>
       <div class="celebrate-card">
+        <button type="button" class="milestone-later" data-later aria-label="Close and choose later"><b aria-hidden="true">✕</b><small>choose later</small></button>
         <h2 class="burst-title">${letters}</h2>
         <div class="attr-title"><span class="attr-name">Milestone ${n}</span> <span class="attr-key">reward</span></div>
         <p class="tagline">${escapeHtml(character?.name || "You")}, choose your reward.</p>
@@ -470,7 +471,7 @@ function milestoneCards(character, { n: entryN, xp = null, options, locked = [],
         </div>
         ${canReroll ? `<button type="button" class="chip-btn milestone-reroll" data-reroll>🎲 Reroll</button>` : ""}
         ${canBan && options.length ? `<p class="fine ban-count" data-ban-count></p>` : ""}
-        <p class="fine">${options.length ? "Tap a reward to read more. Nothing is chosen until you confirm. " : ""}You can close this and choose later; it waits for you.</p>
+        <p class="fine">${options.length ? "Tap a reward to read more. Nothing is chosen until you confirm. " : ""}You can close this and choose later; it waits for you.${more > 0 ? ` ${more} more reward${more === 1 ? "" : "s"} after this one.` : ""}</p>
       </div>
     </div>`, { onClose: () => { if (!picked) onLater(); } });
   const banCount = layer.querySelector("[data-ban-count]");
@@ -535,6 +536,8 @@ function milestoneCards(character, { n: entryN, xp = null, options, locked = [],
     el.addEventListener("click", toggle);
     el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") toggle(e); });
   });
+  // The way out on a phone (Jason, 2026-12-20): before this only Escape closed it. The choice waits (onLater).
+  layer.querySelector("[data-later]").addEventListener("click", () => { sound.blip?.(440); close(); });
   layer.querySelector("[data-reroll]")?.addEventListener("click", () => {
     picked = true;
     sound.blip?.(660);

@@ -67,7 +67,7 @@ function runUntil(combat, ok, limit = 200) {
 }
 const air = (combat) => combat.state.drones.jane.flock.filter((d) => d.status === "air").length;
 
-test("Drones on the character: 1 from the Class, INT Rating at most (Flock+ ×1.25, at least +1), +1 every 5th Milestone", () => {
+test("Drones on the character: 1 from the Class, INT Rating at most (Flock+ ×1.25, at least +1), +1 every Milestone", () => {
   const c = makeDuelFighter({ id: "x", name: "X", team: "pc", rating: 3 });
   assert.deepEqual(droneRecord(c), { have: 0, broken: 0 }, "not a Shepherd");
   c.className = "Drone Shepherd";
@@ -80,13 +80,12 @@ test("Drones on the character: 1 from the Class, INT Rating at most (Flock+ ×1.
   assert.equal(maxDrones(c), 11, "INT 9 × 1.25 = 11");
   c.attributes.INT = { dice: dicePoolForRating(2), visible: true };
   assert.equal(maxDrones(c), 3, "at least +1");
-  assert.equal(awardDrone(c, 4), false, "only every 5th Milestone");
-  assert.equal(awardDrone(c, 5), true);
+  assert.equal(awardDrone(c, 1), true);
   assert.deepEqual(c.drones, { have: 2, broken: 0 });
-  assert.deepEqual(c.droneAwards, [5]);
-  assert.equal(awardDrone(c, 10), true);
-  assert.equal(awardDrone(c, 15), false, "already at the most allowed (3)");
-  assert.deepEqual(c.droneAwards, [5, 10]);
+  assert.deepEqual(c.droneAwards, [1]);
+  assert.equal(awardDrone(c, 2), true);
+  assert.equal(awardDrone(c, 3), false, "already at the most allowed (3)");
+  assert.deepEqual(c.droneAwards, [1, 2]);
   c.drones.broken = 2;
   assert.equal(workingDrones(c), 1);
   assert.equal(repairDrones(c), 2, "a rest repairs them");
@@ -375,4 +374,16 @@ test("Hunter-Killer: pick an enemy (free); your shots at them +6 To-Hit", () => 
 test("A phone's Drone choice is cleaned", () => {
   assert.deepEqual(cleanDroneChoice({ id: "ds-lift", liftId: "al", targetHex: { col: 2, row: 3, x: 1 }, evil: true }), { id: "ds-lift", liftId: "al", targetHex: { col: 2, row: 3 } });
   assert.equal(DRONE_RULES.shell, 15);
+});
+
+// Jason, 2026-12-20: "if a Drone Shepherd raises INT every Milestone for 16 straight Milestones, they would max out their drones."
+test("A Shepherd who raises INT after every Milestone has 16 Drones at Milestone 16", () => {
+  const c = makeDuelFighter({ id: "x", name: "X", team: "pc", rating: 1 });
+  c.className = "Drone Shepherd";
+  for (let n = 1; n <= 16; n++) {
+    awardDrone(c, n);
+    c.attributes.INT = { dice: dicePoolForRating(Math.min(16, n + 1)), visible: true };
+  }
+  assert.deepEqual(droneRecord(c), { have: 16, broken: 0 });
+  assert.equal(awardDrone(c, 17), false, "16 is the most without Flock+");
 });

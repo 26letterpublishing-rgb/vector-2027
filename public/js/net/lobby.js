@@ -1019,7 +1019,7 @@ export class LobbyHost {
     for (const c of Object.values(this.characters)) {
       // The first Milestone unlocks Hold (its unlock card shows on the phone).
       if (c.holdLocked) { delete c.holdLocked; c.holdUnlockedAt = n; }
-      awardDrone(c, n); // Drone Shepherd: +1 Drone every 5th Milestone, on top of the choice (engine/drones.js)
+      awardDrone(c, n); // Drone Shepherd: +1 Drone every Milestone up to INT, on top of the choice (engine/drones.js)
       // Every award draws from all the balls (Jason, 2026-12-15: "check that balls are \"reset\" each new Milestone
       // award"): Abilities showing on other unanswered awards are no longer left out (20 awards in a row ran a newbie
       // out of offers). One taken from another card is swapped on the rest (refreshOffers).
@@ -1088,7 +1088,7 @@ export class LobbyHost {
   rerollMilestone(playerId, { n, locks }) {
     const c = this.characters[playerId];
     const entry = c?.pendingMilestones?.find((m) => m.n === n);
-    if (!entry) return;
+    if (!entry || entry !== c.pendingMilestones[0]) return; // only the one they can choose now
     const out = rerollOptions(c, entry, Array.isArray(locks) ? locks : [], Math.random); // all the balls, but its own cards
     if (!out) return;
     entry.options = out.options;
@@ -1773,6 +1773,8 @@ export function refreshOffers(c, rng = Math.random) {
 export function applyMilestoneChoice(c, { n, pick, locks, bans }) {
   const entry = c?.pendingMilestones?.find((m) => m.n === n);
   if (!entry) return { ok: false, error: "That reward is already chosen." };
+  // In the order they were received, never skipping ahead (Jason, 2026-12-20).
+  if (entry !== c.pendingMilestones[0]) return { ok: false, error: "Choose your earlier Milestone reward first." };
   if (pick !== "xp" && !entry.options.includes(pick)) return { ok: false, error: "That isn't one of the offers." };
   if (pick !== "xp" && ownsAbility(c, pick)) return { ok: false, error: "You already have that Ability." };
   // Well Rounded Master: at every 5th Milestone the XP can't be taken on its own; it comes with the Ability.

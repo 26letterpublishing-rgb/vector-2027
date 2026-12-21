@@ -14,6 +14,7 @@ import { canRest } from "../engine/rest.js";
 import { wornArmor } from "../engine/shop.js";
 import { ATTRIBUTE_COLORS } from "../ui/attrcolors.js";
 import { armorChipsHTML } from "../ui/cartmart.js";
+import { extraLeft } from "../engine/extrastability.js";
 import { markIconSVG } from "../ui/rings.js";
 import { attrNum } from "./actionstab.js";
 import { thresholdFx, corePenaltyFx, exertionFx, decisionFx, commandWindowFx, moveFx, v as fxv, fx } from "./formulas.js";
@@ -52,7 +53,8 @@ export const calc = (html) => `<small class="calc">${html}</small>`;
 export function vitalsHTML(c) {
   const lostS = CONFIG.stabilityMarks - c.hp.stability;
   const lostC = CONFIG.coreMarks - c.hp.core;
-  const marks = `<span class="mark-row">${Array.from({ length: CONFIG.stabilityMarks }, (_, i) => markIconSVG("S", i >= c.hp.stability)).join("")}</span>
+  // A boss's extra Stability (extrastability.js): how many are left, over the usual rows.
+  const marks = `${extraLeft(c) ? `<span class="mark-row extra">${markIconSVG("S")}<b>+${extraLeft(c)}</b></span>` : ""}<span class="mark-row">${Array.from({ length: CONFIG.stabilityMarks }, (_, i) => markIconSVG("S", i >= c.hp.stability)).join("")}</span>
     <span class="mark-row">${Array.from({ length: CONFIG.coreMarks }, (_, i) => markIconSVG("C", i >= c.hp.core)).join("")}</span>`;
   const fillSeconds = CONFIG.atbThreshold / Math.max(0.01, decisionSpeed(c));
   const baseCommand = commandWindowSeconds(c);
@@ -105,7 +107,7 @@ export function vitalsHTML(c) {
     return `<polygon class="mh" points="${pts}"/>`;
   }).join("");
   // Worn armor, in the order a hit meets it (before Stability and Core).
-  const armor = armorTrack(wornArmor(c));
+  const armor = armorTrack({ ...wornArmor(c), extra: null }); // a boss's extra Stability shows with the HP
   const armorIntact = armor.filter((pt) => !pt.broken).length;
   const armorBlock = armor.length
     ? `<div class="vital"><div class="vital-head"><strong>Armor</strong><span>${armorIntact} of ${armor.length} intact</span></div>
@@ -119,13 +121,13 @@ export function vitalsHTML(c) {
   // HP: Threshold and Core penalty live here, behind a tap (the text fades
   // out after 2 lines until it's opened).
   const thresholdText = thresholdBlock.replace(/^\s*<div class="vital-head">[\s\S]*?<\/div>/, "");
-  const hpMore = `${calc(`${CONFIG.stabilityMarks} Stability ○ and ${CONFIG.coreMarks} Core ✕. ${lostS || lostC ? `Lost: ${lostS} ○, ${lostC} ✕.` : "None lost."} Lost marks stay lost from fight to fight until you rest.`)}
+  const hpMore = `${calc(`${CONFIG.stabilityMarks + (c.extraStability?.max || 0)} Stability ○ and ${CONFIG.coreMarks} Core ✕. ${lostS || lostC || c.extraStability?.lost ? `Lost: ${lostS + (c.extraStability?.lost || 0)} ○, ${lostC} ✕.` : "None lost."} Lost marks stay lost from fight to fight until you rest.`)}
       <div class="hp-sub"><b>Threshold</b> <span>${hthShown ? `${attrNum("HTH", threshold)} damage per mark${core !== threshold ? ` · ✕ ${core}` : ""}` : `${t} damage per mark`}</span></div>${thresholdText}
       <div class="hp-sub"><b>${corePenalty(c) < 0 ? "Hurt Me More" : "Core penalty"}</b> <span>${corePenalty(c) ? `${corePenalty(c) > 0 ? "−" : "+"}${Math.abs(corePenalty(c))}` : "none"}</span></div>
       ${calc(`Lost ✕ Core marks make every roll you make worse, damage included. Spending any Exertion on an attack or Dodge ignores it for that roll (and that attack's damage).${at(1, ` ${feeds("Resilience")} cancels some of it.`)}`)}
       ${at(2, corePenaltyFx(c))}`;
   const hpBox = shows("hpText")
-    ? `<div class="vital hp-vital ${app.hpOpen ? "open" : ""}" data-hp-toggle role="button" tabindex="0" aria-expanded="${Boolean(app.hpOpen)}"><div class="vital-head"><strong>HP</strong><span>${c.hp.stability} ○ · ${c.hp.core} ✕</span></div>
+    ? `<div class="vital hp-vital ${app.hpOpen ? "open" : ""}" data-hp-toggle role="button" tabindex="0" aria-expanded="${Boolean(app.hpOpen)}"><div class="vital-head"><strong>HP</strong><span>${c.hp.stability + extraLeft(c)} ○ · ${c.hp.core} ✕</span></div>
       <div class="marks">${marks}</div>
       <div class="hp-more">${hpMore}</div>${app.hpOpen ? "" : `<small class="hp-more-hint">tap for more</small>`}</div>`
     // Low INT: the marks, plus the Threshold once Health is unlocked (Jason, 2026-11-30).

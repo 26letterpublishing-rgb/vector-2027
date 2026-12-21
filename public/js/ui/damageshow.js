@@ -153,13 +153,20 @@ export function damagePlan({ amount, before, after, critical = false, raw, multi
   // Armor breaks first, one piece at a time (a Shield shatters, a Shell
   // cracks), then the HP marks (Jason, 2026-11-28).
   const armorMarks = (armor?.broke || []).map((p) => ({ shape: p.shape, threshold: p.threshold }));
+  // A boss's extra Stability breaks like the HP marks, at their pace, after the armor.
+  const extras = armorMarks.filter((m) => m.shape === "stability").length;
   // Over a million (Jason, 2026-11-28): armor and HP marks rip away much
   // faster, about three times the usual pace.
   const rush = amount > 1e6;
   const armorAt = lead + 1050 * speed;
   const armorInterval = (rush ? 110 : 300) * speed;
-  const marksAt = armorAt + (armorMarks.length ? armorMarks.length * armorInterval + (rush ? 60 : 150) * speed : 0); // first HP mark breaks
-  const interval = marks.length ? (rush ? Math.max(22, Math.min(60, 330 / marks.length)) : Math.max(70, Math.min(190, 1000 / marks.length))) * speed : 0;
+  const breaking = marks.length + extras;
+  const interval = breaking ? (rush ? Math.max(22, Math.min(60, 330 / breaking)) : Math.max(extras ? 40 : 70, Math.min(190, 1000 / breaking))) * speed : 0;
+  // When each one breaks (from armorAt).
+  const wornMarks = armorMarks.length - extras;
+  const extraFrom = wornMarks ? wornMarks * armorInterval + (rush ? 60 : 150) * speed : 0;
+  armorMarks.forEach((m, i) => { m.at = armorAt + (i < wornMarks ? i * armorInterval : extraFrom + (i - wornMarks) * interval); });
+  const marksAt = armorAt + extraFrom + extras * interval; // first HP mark breaks
   const marksEnd = marksAt + marks.length * interval;
   const down = after.stability + after.core === 0 && before.stability + before.core > 0;
   const cosmic = amount >= 1e6;
@@ -651,7 +658,7 @@ export class DamageShow {
 
     // Armor breaks first, on the ring like the HP marks (Jason, 2026-11-28):
     // one piece at a time, a Shield shatters, a Shell cracks and crumbles.
-    const armorDue = t < plan.armorAt ? 0 : Math.min(plan.armorMarks.length, Math.floor((t - plan.armorAt) / plan.armorInterval) + 1);
+    const armorDue = plan.armorMarks.filter((m) => t >= m.at).length;
     while ((s.armorBroken || 0) < armorDue) {
       s.armorBroken = (s.armorBroken || 0) + 1;
       this.stageEl?.classList.remove("thump", "pump");
@@ -665,9 +672,10 @@ export class DamageShow {
       const brokenNow = new Set(event.armor.broke.slice(0, armorDue).map(key));
       armorNow = event.armor.before.map((p) => ({ ...p, broken: p.broken || brokenNow.has(key(p)) }));
       event.armor.broke.forEach((b, i) => {
-        const p = (t - (plan.armorAt + i * plan.armorInterval)) / 450;
+        const p = (t - plan.armorMarks[i].at) / 450;
         if (p < 0 || p > 1) return;
-        armorPops.push({ unitId: event.targetId, type: b.shape, index: event.armor.before.findIndex((x) => key(x) === key(b)), t: p });
+        const extra = b.shape === "stability";
+        armorPops.push({ unitId: event.targetId, type: extra ? "S" : b.shape, ...(extra ? { extra } : {}), index: event.armor.before.findIndex((x) => key(x) === key(b)), t: p });
       });
     }
 

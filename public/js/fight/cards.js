@@ -305,38 +305,54 @@ export function checkTutorials(c, { inFight }) {
     "You were hit while resetting after an action. Your best die was set aside before your Dodge was added up.\nThe stopwatch's purple part is when you're open to this.");
 }
 
-// MILESTONE COMPLETE!: each reward waiting on this character gets its card
-// (one at a time). Closing it without choosing leaves it waiting; the home
-// panel has a button to reopen it.
+// MILESTONE COMPLETE!: rewards are chosen in the order they were received (Jason, 2026-12-20: "They can't skip
+// ahead"), so only the oldest one waiting ever opens. A new award opens that one again; the next follows once it's
+// chosen. Closing it without choosing leaves it waiting; the home panel has a button to reopen it.
+const milestoneKey = (e) => (e.rerolled ? `${e.n}:r` : e.n); // One Free Reroll: back once the GM's computer has the new draw
 export function checkMilestones(c) {
-  for (const entry of c?.pendingMilestones || []) {
-    // One Free Reroll: the card comes back once the GM's computer has the new draw.
-    const key = entry.rerolled ? `${entry.n}:r` : entry.n;
-    if (app.milestoneShown.has(key) || (app.milestoneRerolling === entry.n && !entry.rerolled)) continue;
-    app.milestoneShown.add(key);
-    queueCard((done) => {
-      // Already chosen (e.g. on another device) by the time it's this card's turn?
-      if (!lobbyClient.character?.pendingMilestones?.some((m) => m.n === entry.n)) { done(); return; }
-      // One the GM gave this player alone: A PERSONAL MILESTONE first, once (ui/giftcards.js; Jason, 2026-12-16).
-      const introKey = `${lobbyClient.character.id || lobbyClient.character.name}:${entry.n}`;
-      if (entry.personal && !entry.rerolled && !personalSeen().includes(introKey)) {
-        markPersonalSeen(introKey);
-        showPersonalMilestone({ name: lobbyClient.character.name || "" }).then(() => openCard());
-      } else openCard();
-      function openCard() {
-      showMilestoneCard(lobbyClient.character, entry, {
-        onPick: (pick, marks) => { lobbyClient.chooseMilestone(entry.n, pick, marks); done(); },
-        onLater: () => { app.milestoneLater = true; done(); app.sig = ""; },
-        onReroll: (locks) => {
-          app.milestoneRerolling = entry.n;
-          // If it really can't be sent, the card can be opened again (it used to stay shut until a reload).
-          lobbyClient.rerollMilestone(entry.n, locks).catch((e) => { app.milestoneRerolling = null; app.milestoneShown.delete(entry.n); showNotice("Not this time", e.message, "#ff3fa4"); });
-          done();
-        },
-      });
-      }
-    });
+  const list = c?.pendingMilestones || [];
+  if (app.milestonePicked != null) {
+    if (list.some((m) => m.n === app.milestonePicked)) return; // on its way to the GM's computer
+    app.milestonePicked = null;
   }
+  const first = list[0];
+  if (!first || app.milestoneQueued || (app.milestoneRerolling === first.n && !first.rerolled)) return;
+  if (list.every((m) => app.milestoneShown.has(milestoneKey(m)))) return;
+  app.milestoneQueued = true;
+  const waiting = () => lobbyClient?.character?.pendingMilestones || [];
+  queueCard((done) => {
+    const finish = () => { app.milestoneQueued = false; done(); };
+    // The oldest one now (one may have been chosen on another device before this card's turn).
+    const entry = waiting()[0];
+    if (!entry) { finish(); return; }
+    const openCard = () => {
+      try {
+        showMilestoneCard(lobbyClient.character, { ...entry, more: waiting().length - 1 }, {
+          onPick: (pick, marks) => {
+            app.milestonePicked = entry.n;
+            app.milestoneShown.clear(); // the next one opens as soon as this one is in
+            app.milestoneQueued = false;
+            lobbyClient.chooseMilestone(entry.n, pick, marks);
+            done();
+          },
+          onLater: () => { for (const m of waiting()) app.milestoneShown.add(milestoneKey(m)); finish(); app.sig = ""; },
+          onReroll: (locks) => {
+            app.milestoneRerolling = entry.n;
+            for (const m of waiting()) app.milestoneShown.add(milestoneKey(m));
+            // If it really can't be sent, the card can be opened again (it used to stay shut until a reload).
+            lobbyClient.rerollMilestone(entry.n, locks).catch((e) => { app.milestoneRerolling = null; app.milestoneShown.delete(entry.n); showNotice("Not this time", e.message, "#ff3fa4"); });
+            finish();
+          },
+        });
+      } catch (err) { console.error("milestone card failed", err); finish(); }
+    };
+    // One the GM gave this player alone: A PERSONAL MILESTONE first, once (ui/giftcards.js; Jason, 2026-12-16).
+    const introKey = `${lobbyClient.character.id || lobbyClient.character.name}:${entry.n}`;
+    if (entry.personal && !entry.rerolled && !personalSeen().includes(introKey)) {
+      markPersonalSeen(introKey);
+      showPersonalMilestone({ name: lobbyClient.character.name || "" }).then(openCard);
+    } else openCard();
+  });
 }
 // Which personal Milestones this device has already opened with A PERSONAL MILESTONE.
 const PERSONAL_KEY = "vector.personalMilestones";
@@ -473,7 +489,7 @@ export function checkActionUnlocks(c) {
       where: "Every Milestone, someone learns from you.",
     }, done));
   }
-  // Drone Shepherd (Jason, 2026-12-06): +1 Drone every 5th Milestone, free on top of the choice.
+  // Drone Shepherd (Jason, 2026-12-06): +1 Drone every Milestone (every 5th until 2026-12-20), free on top of the choice.
   // (The award isn't given when the flock is already at its most, so no card then.)
   for (const n of c.droneAwards || []) {
     const key = `drone-award-${n}`;
@@ -483,7 +499,7 @@ export function checkActionUnlocks(c) {
       key, title: "+1 DRONE!", name: "New Drone", req: `Milestone ${n}`, attr: "INT", icon: "drone-award",
       art: `<img src="assets/drones/scout-drone-isometric-spinning-64.png" alt="" style="width:96px;height:96px;image-rendering:pixelated">`,
       tagline: "The flock grows.",
-      text: `A new Drone joins your flock, on top of your Milestone choice. You now have ${c.drones?.have ?? "more"} Drones.`,
+      text: `A new Drone joins your flock, on top of your Milestone choice. You now have ${c.drones?.have ?? "more"} Drones.${attributeRating(c, "INT") < 16 ? " Raise INT to get more Drones." : ""}`, // Jason, 2026-12-20
       affects: [["Drones", String(c.drones?.have ?? "")], ["Most at once", String(maxDrones(c))]],
       button: "Welcome aboard.",
       where: "Your Drones fly in during fights.",

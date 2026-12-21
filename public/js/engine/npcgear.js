@@ -5,6 +5,7 @@
 // approved preview.
 // On the template:
 //   threshold: a whole number (the HP Threshold, exactly) or null/absent (auto from Health, as before)
+//   stability: extra Stability marks on top of the usual 10 (extrastability.js), or null/absent (none)
 //   weapon:    { from: "cm" | "bm", id } (a Cart Mart weapon or a Black Market weapon) or null
 //   wear:      { head|chest|arms|legs|feet: Cart Mart catalog id, a Black Market id, or "custom:<points>" }
 // Custom armor (Jason, 2026-12-08: "npcs will need an option for the gm to customize specific body part armor"): the GM
@@ -13,6 +14,7 @@
 import { CATALOG, catalogItem, addCatalogLine, wearItem } from "./shop.js";
 import { ARMOR_SLOTS, parseArmor } from "./armor.js";
 import { WEAPONS, AMMO } from "./config.js";
+import { EXTRA_STABILITY_MAX, setExtra } from "./extrastability.js";
 import { BM_SHOP_ITEMS, BM_WEAPONS, BM_AMMO } from "./bmweapondefs.js";
 import { BM_WEAR } from "./blackmarket.js";
 
@@ -59,6 +61,7 @@ const weaponKey = (ref) => (ref?.id ? `${ref.from === "bm" ? "bm" : "cm"}:${ref.
 // Problems with the gear part of a template (null when fine).
 export function npcGearError(t) {
   if (t.threshold != null && !(Number.isInteger(t.threshold) && t.threshold >= 1 && t.threshold <= NPC_THRESHOLD_MAX)) return `HP Threshold is a whole number from 1 to ${NPC_THRESHOLD_MAX}.`;
+  if (t.stability != null && !(Number.isInteger(t.stability) && t.stability >= 0 && t.stability <= EXTRA_STABILITY_MAX)) return `Extra Stability is a whole number from 0 to ${EXTRA_STABILITY_MAX}.`;
   if (t.weapon && !npcWeaponListing(t.weapon)) return "Unknown weapon.";
   for (const [slot, id] of Object.entries(t.wear || {})) {
     if (isCustomWear(id)) {
@@ -90,6 +93,7 @@ export function applyNpcGear(c, t) {
   c.items ||= [];
   c.worn ||= {};
   if (Number.isInteger(t.threshold)) c.fixedThreshold = t.threshold; else delete c.fixedThreshold;
+  setExtra(c, t.stability);
 
   for (const slot of ARMOR_SLOTS) {
     const want = t.wear?.[slot] || null;

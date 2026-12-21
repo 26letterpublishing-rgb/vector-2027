@@ -617,6 +617,7 @@ body.guest #viewGm, body.guest .gm-only, body.guest .pc-pill { display: none; }
 /* Vitals: HP marks drawn like the pie's icons (flat), and the math lines. */
 .vital .marks { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 2px; }
 .vital .mark-row { display: flex; gap: 3px; flex-wrap: wrap; }
+.vital .mark-row.extra { align-items: center; color: #bae6fd; font-variant-numeric: tabular-nums; }
 .vital .mark-icon { flex: none; overflow: visible; }
 .vital small.calc { margin-top: 3px; line-height: 1.45; }
 .vital small.calc sup { font-size: 8px; }

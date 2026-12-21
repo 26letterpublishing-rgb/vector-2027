@@ -2,7 +2,7 @@
 // Pure rules, no DOM; randomness only through the Combat's rng.
 //
 // On the character (saved with it, see charfile.js): c.drones = { have, broken }.
-//   have:   Drones owned (the Class gives 1; +1 every 5th Milestone while under the limit;
+//   have:   Drones owned (the Class gives 1; +1 every Milestone while under the limit;
 //           a Kamikaze Drone is gone for good).
 //   broken: destroyed in fights; a rest repairs them all.
 //   Most at once = INT Rating (Flock+: INT × 1.25 rounded down, at least +1).
@@ -25,7 +25,7 @@ const spec = (base, attribute, skill) => ({ base, attribute, skill });
 
 export const DRONE_RULES = {
   className: "Drone Shepherd",
-  awardEvery: 5,            // a +1 Drone card every 5th Milestone
+  awardEvery: 1,            // a +1 Drone card every Milestone (Jason, 2026-12-20: it was every 5th)
   shell: 15,                // 1 Shield, then a 15 Shell: a hit of 15+ destroys it
   checkDice: [8, 8, 8, 8],  // To-Hit and Defense: 4D8 (keep 2) + 4
   checkBonus: 4,
@@ -82,7 +82,7 @@ export function workingDrones(c) {
   const r = droneRecord(c);
   return Math.max(0, Math.min(maxDrones(c), r.have - r.broken));
 }
-// Every 5th Milestone: +1 Drone, free on top of the Milestone's choice, unless they have the most allowed.
+// Every Milestone: +1 Drone, free on top of the Milestone's choice, unless they have the most allowed.
 // The phone shows a card for each number in c.droneAwards.
 export function awardDrone(c, milestone) {
   if (!isShepherd(c) || !milestone || milestone % DRONE_RULES.awardEvery) return false;

@@ -24,6 +24,7 @@ import { clampScore } from "./network.js";
 import { bmDealer } from "./blackmarket.js";
 import { ratingForDice, dicePoolForRating } from "./dice.js";
 import { exertionMax } from "./rules.js";
+import { refillExtra } from "./extrastability.js";
 import { CYBERNETICS, installCyber } from "./cybernetics.js";
 
 export const DEFIB_CHARGES = 3;
@@ -32,7 +33,7 @@ export const FIRST_AID_DOWN_CORE = 5;
 export const isDown = (c) => (c?.hp?.core ?? 1) <= 0;
 export const COUPON_DISCOUNT = 0.85;
 
-const fullHp = (t) => { t.hp = { stability: CONFIG.stabilityMarks, core: CONFIG.coreMarks }; };
+const fullHp = (t) => { t.hp = { stability: CONFIG.stabilityMarks, core: CONFIG.coreMarks }; refillExtra(t); };
 // Taking a Stim, or the Back-Alley Stim, in a fight: 1 s, all Preparation*.
 export const STIM_SECONDS = 1;
 // First Aid Kit 1.5 / 4 / 1.5 and Defibrillator 2 / 3 / 2 (Jason); the 235-point

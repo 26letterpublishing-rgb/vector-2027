@@ -3,7 +3,8 @@
 // menu.js owns the screen; this module renders the tab contents and wires
 // their buttons. Everything the GM does goes through ui.host (LobbyHost).
 import { milestoneXp } from "./engine/abilities.js";
-import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS } from "./engine/config.js";
+import { ATTRIBUTES, ATTRIBUTE_NAMES, ALL_SKILLS, CONFIG } from "./engine/config.js";
+import { EXTRA_STABILITY_MAX } from "./engine/extrastability.js";
 import { loadNpcs, saveNpcs, validateNpc, buildNpc } from "./engine/npcs.js";
 import { NPC_CM_WEAPONS, NPC_BM_WEAPONS, NPC_WEAR_ORDER, NPC_THRESHOLD_MAX, npcWearChoices, npcWeaponListing, CUSTOM_PREFIX, isCustomWear, parseNpcArmor } from "./engine/npcgear.js";
 import { SLOT_NAMES, pointText } from "./engine/armor.js";
@@ -451,6 +452,8 @@ const fmtMult = (n) => String(Math.round(n * 10) / 10);
 // "×25 from PER" or "×25 from PER → ×30".
 const multHint = (base, mod, from) => `×${fmtMult(base)} from ${from}${Number.isFinite(mod) && mod !== 0 ? ` → <b>×${fmtMult(Math.max(0, base + mod))}</b>` : ""}`;
 function npcAutoThreshold(t) { return hpThreshold(buildNpc({ ...t, threshold: null }, "preview")); }
+// Extra Stability (Jason, 2026-12-20; engine/extrastability.js): for boss fights.
+const extraStabilityText = (n) => (n > 0 ? `<b>${CONFIG.stabilityMarks + n} ○</b> Stability in all, plus ${CONFIG.coreMarks} ✕ Core. Every hit that gets past armor breaks at least one.` : `For bosses: ○ marks on top of the usual ${CONFIG.stabilityMarks}.`);
 function npcGearHTML(t) {
   const auto = npcAutoThreshold(t);
   const w = npcWeaponListing(t.weapon);
@@ -486,6 +489,11 @@ function npcGearHTML(t) {
       <span class="npc-thr-auto">${t.threshold == null ? `Auto: <b>${auto ?? "—"}</b> from Health. Type a number to set it.` : `Auto would be ${auto ?? "—"}.`}</span>
       ${t.threshold != null ? `<button class="mini-btn" type="button" data-npc-thr-auto>Back to auto</button>` : ""}
     </div>
+    <div class="field-label">Extra Stability</div>
+    <div class="npc-thr">
+      <input type="number" min="0" max="${EXTRA_STABILITY_MAX}" step="1" inputmode="numeric" data-npc-stab value="${t.stability || ""}" placeholder="0" aria-label="Extra Stability">
+      <span class="npc-thr-auto npc-stab-text">${extraStabilityText(t.stability)}</span>
+    </div>
     <div class="field-label">Weapon</div>
     <div class="npc-wsel"><div class="npc-pic">${npcWeaponPic(w)}</div><div class="grow"><b>${w ? escapeHtml(w.name) : "No weapon"}</b><small>${!w ? "Fights unarmed (Punch, Kick…)" : w.bm ? `Black Market · ${escapeHtml(w.text || "")}` : escapeHtml(w.tag || "")}</small></div></div>
     <div class="npc-wtabs"><button type="button" data-npc-wtab="cm" class="${npcWeaponTab === "cm" ? "on" : ""}">Cart Mart (${NPC_CM_WEAPONS.length})</button><button type="button" data-npc-wtab="bm" class="${npcWeaponTab === "bm" ? "on" : ""}">Black Market (${NPC_BM_WEAPONS.length})</button></div>
@@ -498,7 +506,7 @@ function npcGearHTML(t) {
 function npcSummary(t) {
   const c = buildNpc(t, "preview");
   const punch = actionTiming(c, "punch");
-  return `Decides in ${decisionFillSeconds(c).toFixed(1)} s · Punch ${(punch.preparation.seconds + punch.execution.seconds + punch.recovery.seconds).toFixed(1)} s · HP Threshold ${hpThreshold(c) ?? "—"} · Exertion ${exertionMax(c)}${npcWeaponListing(t.weapon) ? ` · ${npcWeaponListing(t.weapon).name}` : ""}`;
+  return `Decides in ${decisionFillSeconds(c).toFixed(1)} s · Punch ${(punch.preparation.seconds + punch.execution.seconds + punch.recovery.seconds).toFixed(1)} s · HP Threshold ${hpThreshold(c) ?? "—"}${t.stability > 0 ? ` · Stability ${CONFIG.stabilityMarks + t.stability}` : ""} · Exertion ${exertionMax(c)}${npcWeaponListing(t.weapon) ? ` · ${npcWeaponListing(t.weapon).name}` : ""}`;
 }
 
 function npcEditorHTML(t) {
@@ -635,7 +643,7 @@ function promptHTML(ui) {
     <section class="tool-card milestone-card"><h2>Milestone <span class="count">${h.milestones ? `${h.milestones} completed` : "none yet"}</span></h2>
       <p class="fine">At the end of a session: every player chooses one of up to three Abilities drawn at random from their own lottery (weighted by their Attributes) or <b>${milestoneXp(nextN)} XP</b> (4 XP at Milestone 1, then 1 more each Milestone).</p>
       <button class="menu-btn primary milestone-btn" type="button" data-milestone ${noParty ? "disabled" : ""}>🏆 Milestone Complete!<small>milestone ${nextN} · every player chooses a reward</small></button>
-      ${waiting.length ? `<div class="check-list">${waiting.map(({ c }) => `<div class="check-row"><span><b>${escapeHtml(c.name)}</b></span><span class="waiting">choosing a reward (${c.pendingMilestones.map((m) => `milestone ${m.n}`).join(", ")})…</span></div>`).join("")}</div>` : ""}
+      ${waiting.length ? `<div class="check-list">${waiting.map(({ c }) => `<div class="check-row"><span><b>${escapeHtml(c.name)}</b></span><span class="waiting">choosing a reward (${c.pendingMilestones.map((m) => `milestone ${m.xp ?? m.n}`).join(", ")})…</span></div>`).join("")}</div>` : ""}
     </section>
     <section class="tool-card pass-time-card"><h2>Pass time <span class="count">play time ${formatPlayTime(clockMs(h.clock))}</span></h2>
       <p class="fine">Skip ahead (travel, sleep, a quiet afternoon). It adds to the play clock, so Cart Mart drones arrive sooner, and every player is told.</p>
@@ -976,16 +984,27 @@ The campaign goes back to how it was then. Anything since is lost (a snapshot of
     // Gear and Threshold (engine/npcgear.js).
     const thr = root.querySelector("[data-npc-thr]");
     // Typing updates the template without redrawing (a redraw would swallow a click on Save).
-    thr?.addEventListener("input", () => {
-      const v = thr.value.trim();
-      e.threshold = v === "" ? null : Number(v);
-      const auto = root.querySelector(".npc-thr-auto"), a = thr.placeholder || "—";
-      if (auto) auto.innerHTML = e.threshold == null ? `Auto: <b>${a}</b> from Health. Type a number to set it.` : `Auto would be ${a}.`;
+    const checkTyped = () => {
       const error = validateNpc(e), save = root.querySelector("[data-npc-save]");
       if (save) save.disabled = Boolean(error);
       let msg = root.querySelector(".npc-editor > .menu-msg");
       if (error && !msg) { msg = document.createElement("div"); msg.className = "menu-msg"; root.querySelector(".npc-editor > .wizard-nav")?.before(msg); }
       if (msg) { if (error) msg.textContent = error; else msg.remove(); }
+    };
+    thr?.addEventListener("input", () => {
+      const v = thr.value.trim();
+      e.threshold = v === "" ? null : Number(v);
+      const auto = root.querySelector(".npc-thr-auto"), a = thr.placeholder || "—";
+      if (auto) auto.innerHTML = e.threshold == null ? `Auto: <b>${a}</b> from Health. Type a number to set it.` : `Auto would be ${a}.`;
+      checkTyped();
+    });
+    const stab = root.querySelector("[data-npc-stab]");
+    stab?.addEventListener("input", () => {
+      const v = stab.value.trim();
+      if (v === "" || Number(v) === 0) delete e.stability; else e.stability = Number(v);
+      const text = root.querySelector(".npc-stab-text");
+      if (text) text.innerHTML = extraStabilityText(e.stability);
+      checkTyped();
     });
     root.querySelector("[data-npc-thr-auto]")?.addEventListener("click", () => { e.threshold = null; keepScroll(); });
     // Damage multipliers: blank = auto. Typing updates without a redraw (like the Threshold); leaving the box redraws.

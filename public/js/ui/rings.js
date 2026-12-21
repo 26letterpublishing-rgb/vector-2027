@@ -9,6 +9,7 @@ import { CONFIG } from "../engine/config.js";
 import { hpThreshold } from "../engine/rules.js";
 import { armorTrack } from "../engine/armor.js";
 import { wornArmor } from "../engine/shop.js";
+import { isExtra } from "../engine/extrastability.js";
 
 const CX = 100;
 const CY = 64;
@@ -29,6 +30,8 @@ const ICON_COLORS = {
   // Colours from Jason's late-game reference: white squares, orange triangles.
   shell: { fill: "#e8ecf2", stroke: "#ffffff" }, shield: { fill: "#ff9f3a", stroke: "#ffd6a0" },
 };
+// A boss's extra Stability (engine/extrastability.js) is drawn as plain ○ rows: the next 3 rows, then "+40 ○".
+const EXTRA_ROWS = 3;
 const isArmor = (type) => type === "shell" || type === "shield";
 
 // A defeated character's slice keeps its shape and depth but is drained of
@@ -194,7 +197,17 @@ export function ringSVG(units, { rotation = 0, raise = {}, pops = [], urgent = {
     // the damage show the show supplies the armor as it is right now.
     const armor = c.armorView || armorTrack(wornArmor(c));
     const armorRows = [];
-    for (let i = 0; i < armor.length; i += 10) armorRows.push(armor.slice(i, i + 10).map((p, j) => ({ type: p.shape, lost: Boolean(p.broken), idx: i + j })));
+    const worn = armor.filter((p) => !isExtra(p)), extra = armor.slice(worn.length);
+    for (let i = 0; i < worn.length; i += 10) armorRows.push(worn.slice(i, i + 10).map((p, j) => ({ type: p.shape, lost: Boolean(p.broken), idx: i + j })));
+    // Extra Stability: rows already used up fold away (one breaking right now stays until it's gone).
+    const popping = new Set(pops.filter((p) => p.extra && p.unitId === unit.id).map((p) => p.index));
+    const extraRows = [];
+    for (let i = 0; i < extra.length; i += 10) {
+      const row = extra.slice(i, i + 10).map((p, j) => ({ type: "S", extra: true, lost: Boolean(p.broken), idx: worn.length + i + j }));
+      if (row.some((m) => !m.lost || popping.has(m.idx))) extraRows.push(row);
+    }
+    const extraMore = extraRows.slice(EXTRA_ROWS).flat().filter((m) => !m.lost).length;
+    armorRows.push(...extraRows.slice(0, EXTRA_ROWS));
     const rows = [
       ...armorRows,
       Array.from({ length: CONFIG.stabilityMarks }, (_, j) => ({ type: "S", lost: j >= c.hp.stability, idx: j })),
@@ -271,19 +284,23 @@ export function ringSVG(units, { rotation = 0, raise = {}, pops = [], urgent = {
           for (const pop of pops) {
             if (pop.unitId !== unit.id) continue;
             // Armor pops carry their place in the armor rows; HP pops their mark.
-            const j = marks.findIndex((m) => (isArmor(pop.type) ? isArmor(m.type) && m.idx === pop.index : m.type === pop.type && m.idx === pop.index));
+            const j = marks.findIndex((m) => (isArmor(pop.type) ? isArmor(m.type) && m.idx === pop.index : m.type === pop.type && Boolean(m.extra) === Boolean(pop.extra) && m.idx === pop.index));
             if (j < 0) continue;
             const t = angleFor(j);
             const [, y] = P(t, RX, RY, y0);
             popFx += paintedIcon(t, y, scale * 0.9, shatter(pop.type, pop.t, pop.index * 37));
           }
         });
+        if (extraMore) {
+          const [x, y] = P(centerFront, RX, RY, bottom + 11);
+          icons += `<text x="${f(x)}" y="${f(y)}" text-anchor="middle" font-size="9" font-weight="700" fill="#bae6fd" stroke="#04080a" stroke-width="2.5" paint-order="stroke">+${extraMore} ○</text>`;
+        }
       } else {
         // Resting: the next marks to be hit, in damage order (armor first),
         // centred on the part of this slice's wall that faces the viewer
         // (a slice off to the side only shows a strip, so it gets fewer marks).
         const intactArmor = armor.filter((p) => !p.broken);
-        const marks = [...intactArmor.map((p) => p.shape), ...Array(c.hp.stability).fill("S"), ...Array(c.hp.core).fill("C")];
+        const marks = [...intactArmor.map((p) => (isExtra(p) ? "S" : p.shape)), ...Array(c.hp.stability).fill("S"), ...Array(c.hp.core).fill("C")];
         const threshold = intactArmor.length ? intactArmor[0].threshold : hpThreshold(c) ?? 1;
         // Every slice lays its 10 marks out from its own centre, the same way.
         // A slice turned to the side just shows whichever of them are on the

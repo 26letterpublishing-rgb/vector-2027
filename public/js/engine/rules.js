@@ -1,5 +1,6 @@
 // Vector rules: derived stats, stopwatch timing, opposed rolls, damage.
 // Pure functions only. Every number comes from CONFIG or the character.
+import { refillExtra } from "./extrastability.js";
 import { CONFIG, ACTIONS, ATTRIBUTES, ALL_SKILLS, GUN_RULES, WEAPONS, MINI_RULES } from "./config.js";
 import { dicePoolForRating, largestDie, ratingForDice } from "./dice.js";
 import { platingThreshold, reflexFactor, legsFactor, lungsExertion, painEditor } from "./cybernetics.js";
@@ -156,6 +157,7 @@ export function makeDuelFighter({ id, name, team, rating, sprite, color }) {
 }
 
 export function restoreFighter(character) {
+  refillExtra(character);
   character.hp = { stability: CONFIG.stabilityMarks, core: CONFIG.coreMarks };
   character.exertion.max = exertionMax(character);
   character.exertion.current = character.exertion.max;
