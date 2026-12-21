@@ -1,4 +1,4 @@
-// The claw machine's rules (hallucination preview; Jason, 2026-12-21): "the claw grabs ability balls in their current
+// The claw machine's rules (hallucination #80; Jason, 2026-12-21): "the claw grabs ability balls in their current
 // pool. The player gets 3 chances, with a 25% chance of success each time. increase or decrease this chance by 5-10%
 // depending on skill." Skill here is how well the claw is centred on the ball when it drops. The show: ui/clawmachine.js.
 // "Don't show the odds. Also lets have the first attempt get -15% odds, and the 2nd attempt gets -5% odds" (Jason, same day).

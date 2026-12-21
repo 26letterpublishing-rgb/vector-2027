@@ -51,6 +51,7 @@ import { hostCheckTricks, offerInverts, invertCheck } from "../engine/dicetricks
 import { armExtraDie, replayExtra } from "../engine/extradie.js"; // #76 the extra die (2026-12-21)
 import { spendReverence as spendRev, armRevGlitch } from "../engine/revglitch.js"; // #68 the Reverence glitch (2026-12-16)
 import { applyWheelPrize } from "../engine/misfortune.js"; // #75 the wheel of misfortune (2026-12-21)
+import { applyClawPrize, gainAbility } from "../engine/clawprize.js"; // #80 the claw machine (2026-12-21)
 const SKULL_BITE = "The flaming skull bites you"; // the start of #47's GM Inbox line (ui/hallucinations.js)
 import { awardDrone, repairDrones } from "../engine/drones.js"; // Drone Shepherd
 import { teachAtMilestone } from "../engine/teaching.js"; // Mentor (Teaching)
@@ -1331,6 +1332,18 @@ export class LobbyHost {
       this.save(); this.broadcast(); this.onChange();
       return;
     }
+    // #80 (2026-12-21): the claw machine: the ball that fell down the chute is a real Ability. Offers of it are swapped.
+    if (message.type === "claw-prize") {
+      const c = this.characters[playerId];
+      if (!c || !hasGhostEyes(c)) return;
+      const info = applyClawPrize(c, message.id);
+      if (!info) return;
+      refreshOffers(c);
+      this.toInbox({ kind: "hallucination", from: playerId, fromName: c.name, to: "gm", toName: "GM", text: `${c.name} won a new Ability from the claw machine: ${info.name}.`, unread: false });
+      if (info.pool !== "null") this.streamEvent("cards", playerId, { what: "ability", id: info.id });
+      this.save(); this.broadcast(); this.onChange();
+      return;
+    }
     // #69 (2026-12-16): the skull flew past this Ghostwalker; it flies past every other active PC in turn.
     if (message.type === "skull-flyby") {
       const c = this.characters[playerId];
@@ -1821,15 +1834,8 @@ export function applyMilestoneChoice(c, { n, pick, locks, bans }) {
     c.xp = (c.xp || 0) + xp;
     text = `+${xp} XP`;
   } else {
-    const info = abilityInfo(pick);
-    (c.abilities ||= []).push(info.kind ? { id: info.id, name: info.name, milestone: worth } : { name: pick, milestone: worth });
-    text = info.name;
+    text = gainAbility(c, pick, worth).name;
     if (bonusXp) { c.xp = (c.xp || 0) + xp; text += ` and +${xp} XP`; }
-    // Energy: the new point of Exertion is there to use straight away.
-    if (c.exertion && exertionMax(c) > c.exertion.max) {
-      c.exertion.current = (c.exertion.current || 0) + exertionMax(c) - c.exertion.max;
-      c.exertion.max = exertionMax(c);
-    }
   }
   c.pendingMilestones = c.pendingMilestones.filter((m) => m !== entry);
   if (!c.pendingMilestones.length) delete c.pendingMilestones;
@@ -2188,6 +2194,8 @@ export class LobbyGuest {
   armRevGlitch() { return this.sendLater({ type: "rev-glitch-arm" }, { fail: () => {} }); }
   // #75: the wheel stopped here. With the GM away it shows on this phone now and counts once they're back.
   wheelPrize(prize) { return this.sendLater({ type: "wheel-prize", prize }, { apply: (c) => { applyWheelPrize(c, prize); return { ok: true }; }, fail: () => {} }); }
+  // #80: a ball fell down the claw machine's chute.
+  clawPrize(id) { return this.sendLater({ type: "claw-prize", id }, { apply: (c) => { if (applyClawPrize(c, id)) refreshOffers(c); return { ok: true }; }, fail: () => {} }); }
   skullFlyBy() { return this.sendLater({ type: "skull-flyby" }, { fail: () => {} }); }
 
   // Signal Hunter (2026-12-07): Read Receipts / Leaked Script; the GM's computer checks the session's use.

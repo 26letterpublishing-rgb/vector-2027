@@ -1,4 +1,4 @@
-// The claw machine (hallucination preview; Jason, 2026-12-21): a 3D arcade machine full of the character's own Ability
+// The claw machine (hallucination #80; Jason, 2026-12-21): a 3D arcade machine full of the character's own Ability
 // balls. Steer the claw, drop it, three tries. Rules: engine/clawmachine.js. The same balls and physics as the vending
 // machine (ui/vending.js). It opens from the wheel's question mark (questionMark in ui/misfortune.js).
 import * as THREE from "../vendor/three.module.min.js";

@@ -7660,3 +7660,14 @@ Jason: "It starts off exactly like the magnify zoom spider thing, but instead of
 - *Found, it doesn't take the original's small step; there's no time for it. *The lens turns dark inside, won't close until it's out, and reopens by itself if it was closed early. *It climbs out toward the side with the most room.
 - Like #67: touch screens only, in or out of fights, gone if not found within 20 minutes of play.
 There are 79 hallucinations now (1 to 79, no gaps).
+
+## Hallucination #80: the claw machine, "Grab your balls!" (2026-12-21)
+Jason: "the claw grabs ability balls in their current pool. The player gets 3 chances, with a 25% chance of success each time. increase or decrease this chance by 5-10% depending on skill. If a ball is obtained, the player actually gets the new ability! This game is triggered by the same question mark in the bottom right corner as the wheel of misfortune game." Title screen: "Grab your balls!", similar to the wheel's. Approved on `claw-preview.html`: "yes add the claw machine to the app".
+- Odds, never shown to the player ("Don't show the odds"). *"Skill" is how well the claw is centred on the ball: +10, +5, 0, -5, -10 points. By try, after several rounds with Jason: -10, +10, +35 points. Fair aim is 15%, 35%, 60%; dead center 25%, 45%, 70%; way off 5%, 25%, 50%.
+- "Once the claw starts moving from pushing the stick, start a 20 second timer. Once its up the claw goes down automatically with a -5% penalty. Show the timer somewhere." *A stick nobody touches for 60 s starts the timer too.
+- No pop-up text ("Remove the "off center" and "it slipped" text", "and other similar txt"); *only the opening "MOVE THE CLAW" line stays.
+- The balls are the character's real pool, in proportion (64 at most, at least one of each Ability). *The ball they grab is the Ability they get.
+- Code: `ui/clawmachine.js` (the show, three.js + cannon-es like the vending machine), `engine/clawmachine.js` (odds, balls), `engine/clawprize.js` (gives the Ability; the GM's computer does it, message `claw-prize`, a line in the GM's Inbox, only an Ability in their pool). *An unanswered Milestone offering the same Ability gets another in its place. *The stream overlay shows the new Ability like a Milestone's.
+- *Outside fights only, like the wheel: a fight hides the question mark and stops its 5 minutes; one that starts during the game ends it, and the question mark is back after the fight unless a ball was already won. *The Ability card closes by itself after 45 s.
+- Physics must move in equal steps (`STEP`): uneven phone frames threw the pile out of the machine.
+There are 80 hallucinations now (1 to 80, no gaps).

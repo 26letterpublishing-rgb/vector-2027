@@ -35,6 +35,12 @@ import { acidTrip } from "./acidtrip.js";
 import { jellyScreen, canJelly, jellyShowing } from "./jelly.js";
 import { questionMark, misfortune } from "./misfortune.js";
 import { applyWheelPrize } from "../engine/misfortune.js";
+import { clawMachine } from "./clawmachine.js";
+import { applyClawPrize } from "../engine/clawprize.js";
+import { lottery, abilityInfo } from "../engine/abilities.js";
+import { abilityColor } from "./attrcolors.js";
+import { abilityIconURL } from "./abilityicons.js";
+import { tintPicture } from "./itemart.js";
 import { armExtraDie } from "../engine/extradie.js";
 import { crawlCentipede } from "./centipede.js";
 import { buzzAround } from "./housefly.js";
@@ -301,6 +307,19 @@ async function offerWheel() {
     if (prize) break;
   }
   wheelUp = false;
+}
+// #80: the same question mark, then the claw machine, full of the balls in this character's Ability pool right now.
+let clawUp = false, clawHold = null;
+async function offerClaw() {
+  clawUp = true;
+  while (await questionMark({ hide: () => inFight() || slotTaken(clawHold) })) {
+    const pool = lottery(me()).map((e) => { const i = abilityInfo(e.id); return { ...e, name: i.name, tag: i.tag, text: i.text, color: abilityColor(i), icon: abilityIconURL(i.kind) || "assets/icons/_default.png" }; });
+    if (!pool.length) break;
+    const out = bus();
+    const got = await clawMachine({ pool, tint: tintPicture, audio: out ? { ctx: sound.ctx, out } : null, calm: noFlashOn(), drop: inFight, onPrize: (id) => { if (ROOM) lobbyClient.clawPrize(id); else applyClawPrize(me(), id); app.sig = ""; } });
+    if (got) break; // dropped by a fight before a ball was won or the tries ran out: the question mark again after it
+  }
+  clawUp = false;
 }
 function bsod() {
   let taps = 0;
@@ -788,6 +807,9 @@ const H = [
   // #79 (Jason, 2026-12-21; approved on spider-escape-preview.html): #67 again, but 2 seconds after it's found the head leaps
   // at the glass and climbs out of the lens. Only for a character who has found #67 and seen it run off (c.lensHeadSeen).
   { n: 79, name: "The spider-legged head again, but it climbs out of the magnifier", fight: "any", ok: () => navigator.maxTouchPoints > 1 && Boolean(me()?.lensHeadSeen), run() { return lensHead(true); } },
+  // #80 (Jason, 2026-12-21; approved on claw-preview.html): the wheel's question mark, but it opens a claw machine full of the
+  // balls in their own Ability pool. Three tries; a ball that's won is a real new Ability (engine/clawprize.js).
+  { n: 80, name: "A question mark that opens a claw machine (a ball won is a real Ability)", fight: "out", ok: () => !clawUp && lottery(me()).length > 0, run() { clawHold = hold(offerClaw().catch((e) => { clawUp = false; console.warn("hallucination 80", e); }), { paused: inFight }); } },
   // #64 (Jason, 2026-12-16; approved on the broken jingle preview): 30 s after the Network tab is opened, the title
   // screen's broken jingle plays 4 times, a glitch glyph flashing for every note
   { n: 64, name: "The title screen's broken jingle, 4 times", fight: "any", ok: () => Boolean(sound.ready?.()), run() { armBrokenJingle(); } },
@@ -949,7 +971,7 @@ const IDS = {
   37: ["burger", "Cheeseburger puck"], 38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
-  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"],
+  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"], 80: ["claw-machine", "Claw machine"],
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]
