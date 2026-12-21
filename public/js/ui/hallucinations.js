@@ -38,6 +38,7 @@ import { applyWheelPrize } from "../engine/misfortune.js";
 import { clawMachine } from "./clawmachine.js";
 import { cosmos, COSMOS_CARD } from "./cosmos.js";
 import { rollUp, findPieces } from "./rollup.js";
+import { blackCat, findThings } from "./blackcat.js";
 import { burstCard } from "./cosmos-card.js";
 import { showInsightCard } from "./playerui.js";
 import { queueCard, runCardQueue } from "../fight/cards.js";
@@ -372,7 +373,7 @@ function playCosmos() {
 }
 // #82: Gary plays on their screen for a minute and a half. He opens and closes the real sheet, so he starts only on a bare
 // screen. A fight, or anything that needs the player (a GM's check), ends it at once; unlock cards wait (runCardQueue).
-const POPUPS = ".modal-layer, .lore-layer";
+const POPUPS = ".modal-layer, .lore-layer, .vector-modal";
 const garyCan = () => Boolean(me()) && showing() && !$("scrim")?.classList.contains("on") && !$("cabinet")?.classList.contains("open") && !document.querySelector(`${POPUPS}, .ru-layer`) && !app.cardOpen && !app.cardQueue?.length
   && performance.now() > 15000 && findPieces([$("app")]).length > 40; // (not while the page is still drawing itself)
 async function playGary() {
@@ -381,6 +382,12 @@ async function playGary() {
     await rollUp({ who: me()?.name || "", calm: noFlashOn(), audio: out ? { ctx: sound.ctx, out } : null, drop: () => inFight() || app.gmCallAt > from || Boolean(document.querySelector(POPUPS)),
       openSheet: () => { if (!$("cabinet").classList.contains("open")) openSheet("attributes"); }, closeSheet: closePanels });
   } finally { runCardQueue(); }
+}
+// #83: the black cat, on a bare screen with the map in view. A fight ends it; a GM's check or anything that opens scares him off.
+const catCan = () => showing() && !$("scrim")?.classList.contains("on") && !document.querySelector(POPUPS) && !app.cardOpen && !app.cardQueue?.length && performance.now() > 10000 && findThings().length > 2;
+async function playCat() {
+  const out = bus(), from = Date.now() - 2000;
+  await blackCat({ calm: noFlashOn(), audio: out ? { ctx: sound.ctx, out } : null, drop: inFight, hush: () => app.gmCallAt > from });
 }
 function bsod() {
   let taps = 0;
@@ -875,6 +882,8 @@ const H = [
   { n: 81, name: "A fake Insight card, \"You feel the cosmos!\": 3 minutes of way too much information", fight: "out", ok: cosmosReady, run() { hold(playCosmos().catch((e) => console.warn("hallucination 81", e))); } },
   // #82 (Jason, 2026-12-21; approved on the Player 2 previews): "It should feel like someone else took over their game."
   { n: 82, name: "Somebody else plays: Gary rolls up the screen and the character sheet; a king gives him a trophy", fight: "out", ok: garyCan, run() { hold(playGary().catch((e) => console.warn("hallucination 82", e))); } },
+  // #83 (Jason, 2026-12-21; approved on the black cat previews)
+  { n: 83, name: "A black cat knocks things off the map (it can be petted)", fight: "out", ok: catCan, run() { hold(playCat().catch((e) => console.warn("hallucination 83", e))); } },
   // #64 (Jason, 2026-12-16; approved on the broken jingle preview): 30 s after the Network tab is opened, the title
   // screen's broken jingle plays 4 times, a glitch glyph flashing for every note
   { n: 64, name: "The title screen's broken jingle, 4 times", fight: "any", ok: () => Boolean(sound.ready?.()), run() { armBrokenJingle(); } },
@@ -1036,7 +1045,7 @@ const IDS = {
   37: ["burger", "Cheeseburger puck"], 38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
-  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"], 80: ["claw-machine", "Claw machine"], 81: ["cosmos", "You feel the cosmos!"], 82: ["player-2", "Player 2"],
+  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"], 79: ["lens-escape", "It gets out of the lens"], 80: ["claw-machine", "Claw machine"], 81: ["cosmos", "You feel the cosmos!"], 82: ["player-2", "Player 2"], 83: ["black-cat", "The black cat"],
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]

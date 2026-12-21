@@ -7700,3 +7700,12 @@ Jason: "Are you aware of the video game Katamari? What if we did a parody of it?
 - *No flashing: no shaking, less confetti.
 - Code: `ui/rollup.js` (all of it), `playGary` in ui/hallucinations.js.
 There are 82 hallucinations now (1 to 82, no gaps).
+
+## Hallucination #83: the black cat (2026-12-21)
+Jason: "Let's do a quick cute one.  A black cat comes on screen (view from above) and starts knocking things off of the map.  Ill let you decide more details, like petting the cat, etc". Then: more frames when the cat looks up; "if the cat is pet 4 times it runs away"; "Remove the text that shows up."; the puck falls along its own outline. Approved on preview 4: "add it to the app".
+- *He walks past twice in exactly the same way (deja vu), then knocks up to 5 things off the map (characters, crates, Drones; hexes if there aren't enough), last of all the Turn Puck. Then a nap, and he leaves and everything pops back. About 85 s.
+- Every touch is a pet; the 4th makes him run. *One long pet (7 s) puts him to sleep. *A tap on the map: he pounces on it.
+- *Opening something, scrolling, any popup or a GM's check scares him off; a fight ends it at once.
+- *Outside fights, with nothing open and the map in view. Nothing in the game changes; the rest of the screen works as always. *No flashing: no glitch between the two walks.
+- No words. The only letters are the z's while he sleeps.
+There are 83 hallucinations now (1 to 83, no gaps).

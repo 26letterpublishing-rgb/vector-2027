@@ -1,6 +1,6 @@
 // The black cat (Jason, 2026-12-21): "A black cat comes on screen (view from above) and starts knocking things off of the map.
 // Ill let you decide more details, like petting the cat, etc"
-//   blackCat({ calm, audio, drop, hush, speed }) -> "over" | "asleep" | "petted" | "scared" | "dropped"
+//   blackCat({ calm, audio, drop (true: over at once), hush (true: he runs), speed }) -> "over" | "asleep" | "petted" | "scared" | "dropped"
 // She walks past twice (deja vu), then sits down to work: a paw, a look at you, a push. Stroke her and she purrs and stops;
 // one long stroke and she curls up on the map, the 4th one and she's had enough and runs. Tap somewhere else and she pounces on it. Scroll or open something: she's gone.
 // Everything is drawn over the page; what she knocks off is a picture of it, and it all pops back when she leaves. Only the cat
@@ -119,7 +119,7 @@ function noises(audio) {
   };
 }
 
-export function blackCat({ calm = false, audio = null, drop = () => false, speed = () => 1 } = {}) {
+export function blackCat({ calm = false, audio = null, drop = () => false, hush = () => false, speed = () => 1 } = {}) {
   if (!document.getElementById("ct-css")) { const s = document.createElement("style"); s.id = "ct-css"; s.textContent = CSS; document.head.append(s); }
   const W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2), noise = noises(audio);
   const shot = screenPicture(2), px = shot.width / W, back = getComputedStyle(document.body).backgroundColor;
@@ -213,13 +213,14 @@ export function blackCat({ calm = false, audio = null, drop = () => false, speed
     for (const k of ["pointerup", "pointercancel", "lostpointercapture"]) el.addEventListener(k, () => { holding = false; lastPoint = null; });
   }
   const elsewhere = (e) => { if (layer.contains(e.target) || !e.isTrusted && !e.catTest) return; if (e.target.closest?.("#map") && settled && !call && !returning && !cat.curl && !stroking && cat.x > 0 && cat.x < W) { call = [e.clientX, e.clientY]; marks.push({ x: e.clientX, y: e.clientY, k: 0 }); } };
-  const fright = () => { if (!scared && !returning) scared = true; };
+  const fright = () => { if (!scared && returning <= 1) scared = true; };
 
   function step(dt) {
     t += dt; cat.talk = Math.max(0, cat.talk - dt); glitch = Math.max(0, glitch - dt); nope = Math.max(0, nope - dt); stroking = Math.max(0, stroking - dt);
-    if (document.getElementById("scrim")?.classList.contains("on")) fright();
+    if (document.getElementById("scrim")?.classList.contains("on") || document.querySelector(".modal-layer, .lore-layer, .vector-modal") || hush()) fright(); // something opened over the page
+    if (returning > 1) hit.style.pointerEvents = hitHead.style.pointerEvents = "none"; // not in the way of it
     if (enough > 0 && (enough -= dt) <= 0) scared = true;
-    if (scared && !bolting && (fed || !returning)) { bolting = true; mode = ""; begin(bolt()); paused = null; }
+    if (scared && !bolting) { bolting = true; mode = ""; begin(bolt()); paused = null; }
     const petting = stroking > 0 && !napping && (!returning || enough > 0) && !cat.leap && mode !== "asleep" && !cat.curl;
     if (nope > 0) { cat.puff = 1; cat.up = 1; cat.wideTo = 1; cat.shutTo = 0; }
     else if (petting) { // she stops whatever it was
