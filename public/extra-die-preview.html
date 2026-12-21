@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hallucination preview: the extra die</title>
+<link rel="stylesheet" href="css/app.css" />
+<link rel="stylesheet" href="css/dice.css" />
+<style>
+  html, body { height: auto; }
+  body { color: #dcebe2; min-height: 100vh; overflow-y: auto; }
+  .pv { max-width: 430px; margin: 0 auto; padding: 22px 16px 60px; display: grid; gap: 14px; }
+  .pv h1 { margin: 0; font-size: 20px; letter-spacing: 3px; color: #8ef0b4; }
+  .pv p { margin: 0; font-size: 15px; line-height: 1.5; color: #b7ccbf; }
+  .pv button { font: inherit; font-size: 16px; color: #d8ffe6; background: #12301f; border: 1px solid #45d483; border-radius: 12px; padding: 14px; cursor: pointer; }
+  .pv button:disabled { opacity: .4; }
+  body:has(#diceRollShell:not([hidden])) .pv { visibility: hidden; }
+  #last { color: #fff; min-height: 3em; }
+  #done { font: inherit; font-size: 16px; color: #04130a; background: #4ade80; border: 0; border-radius: 12px; padding: 12px 30px; }
+</style>
+</head>
+<body>
+<main class="pv">
+  <h1>THE EXTRA DIE</h1>
+  <p>Roll a check. Once your dice settle, one that isn't yours joins them.</p>
+  <button type="button" data-roll="">Roll a check</button>
+  <button type="button" data-roll="20">Roll with the rare D20</button>
+  <button type="button" id="laugh">Just the laugh</button>
+  <p id="last" role="status"></p>
+</main>
+<section id="diceRollShell" class="dice-roll-shell" hidden aria-live="polite">
+  <div id="diceRollStage" class="dice-roll-stage">
+    <div class="dice-roll-copy"><strong id="diceRollTitle">Rolling</strong><span id="diceRollSubtitle"></span></div>
+    <div id="diceRollCanvas" class="dice-roll-canvas"></div>
+    <strong id="diceRollResult" class="dice-roll-result" hidden></strong>
+    <div id="diceRollActions" class="dice-roll-actions"></div>
+  </div>
+</section>
+<script type="module">
+import { PhysicalDiceRoller, NEGATIVE_TINT } from "./js/dice-roller.js";
+import { playGremlinLaugh } from "./js/ui/gremlinlaugh.js";
+
+const D20_CHANCE = 0.25; // Jason: "Make it a D12, with a 25% chance to be a D20"
+const PAUSE_MS = 600;    // the player's own total shows this long first
+const $ = (id) => document.getElementById(id);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let ac;
+const audio = () => { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== "running") ac.resume(); return ac; };
+function clatter(count) { // a plain dice rattle
+  const a = audio(), n = Math.floor(a.sampleRate * 0.7), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0);
+  for (let k = 0; k < 5 + count * 4; k += 1) { const at = Math.floor((0.05 + Math.random() ** 1.4 * 0.5) * a.sampleRate); for (let i = 0; i < 700 && at + i < n; i += 1) d[at + i] += (Math.random() * 2 - 1) * Math.exp(-i / 90) * 0.35; }
+  const s = a.createBufferSource(), f = a.createBiquadFilter(); s.buffer = b; f.type = "bandpass"; f.frequency.value = 2300; f.Q.value = 0.8; s.connect(f).connect(a.destination); s.start();
+}
+const roller = new PhysicalDiceRoller({
+  shell: $("diceRollShell"), stage: $("diceRollStage"), title: $("diceRollTitle"), subtitle: $("diceRollSubtitle"),
+  result: $("diceRollResult"), actions: $("diceRollActions"), canvasHost: $("diceRollCanvas"), onRollStart: ({ dice }) => clatter(dice.length),
+});
+const SKILL = 2, OWN = [8, 6, 6];
+const total = (values) => [...values].sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a + b, 0) + SKILL; // keep 2, as in the game
+const throwDice = (options) => new Promise((done) => roller.rollPool({ keepDice: true, fusion: false, title: "Stealth", subtitle: "DEX 1d8 + 2d6 · keep 2 · Stealth +2", ...options,
+  onResolved: (r) => { $("diceRollTitle").textContent = `Stealth ${total([...(options.before || []), ...r])}`; }, onSettled: done }));
+
+const buttons = [...document.querySelectorAll(".pv button")];
+async function check(force) {
+  buttons.forEach((b) => { b.disabled = true; }); $("last").textContent = ""; audio();
+  const own = await throwDice({ sides: OWN });
+  await wait(PAUSE_MS);
+  const sides = Number(force) || (Math.random() < D20_CHANCE ? 20 : 12), was = total(own);
+  playGremlinLaugh(audio(), audio().destination);
+  const [extra] = await throwDice({ sides: [sides], colors: [NEGATIVE_TINT], before: own, title: `Stealth ${was}`, table: own.map((value, i) => ({ sides: OWN[i], value, group: null })) });
+  const now = total([...own, extra]);
+  window.lastRoll = { own, sides, extra, was, now };
+  $("diceRollActions").innerHTML = '<button type="button" id="done">OK</button>';
+  await new Promise((r) => { $("done").onclick = r; });
+  roller.stop?.(); $("diceRollShell").hidden = true; $("diceRollActions").innerHTML = "";
+  $("last").textContent = `Your dice: ${own.join(", ")}. The extra D${sides}: ${extra}. ${now > was ? `The total went from ${was} to ${now}.` : `Too low to be kept, so the total stayed ${was}.`}`;
+  buttons.forEach((b) => { b.disabled = false; });
+}
+document.querySelectorAll("[data-roll]").forEach((b) => { b.onclick = () => check(b.dataset.roll); });
+$("laugh").onclick = () => playGremlinLaugh(audio(), audio().destination);
+</script>
+</body>
+</html>
