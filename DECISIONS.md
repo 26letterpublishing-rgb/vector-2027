@@ -7689,3 +7689,14 @@ Jason: "it requires a character to have at least 6 Insight unlocks. Next time th
 - An exception to "show only real game data": everything it adds is made up, over the player's own screen. The real buttons keep working under it.
 - Code: `ui/cosmos.js` (the 3 minutes), `ui/cosmos-tabs.js` (inside the sheet), `ui/cosmos-card.js` (the card), `watchMilestone` in engine/hallucinations.js, `playCosmos` in ui/hallucinations.js.
 There are 81 hallucinations now (1 to 81, no gaps).
+
+## Hallucination #82: Player 2 (2026-12-21)
+Jason: "Are you aware of the video game Katamari? What if we did a parody of it? A little man rolls a ball that pickd up the app as he rolls. Then a parody of the King of the Cosmos awards the little man and there's a mini celebration." Then: "Do not let the player steer. It should feel like someone else took over their game." and "Id like the king of the Cosmos to have a "pill" shaped head similar to the video game. That is the onlt change". Approved on the Player 2 previews: "add it to the app".
+- A parody: *our own characters (Gary, in a traffic-cone hat; the King of Everything Else, with a crown of dice and a moustache of two arrows), drawings and music. Nothing comes from the real game.
+- *"PLAYER 2 PRESSED START"; Gary rolls up the screen, opens the player's character sheet himself and rolls that up too, then the background; the King judges the ball (3 mm to 9.4 km) and gives him the Smallest Trophy in the Cosmos; the ball becomes a star and everything drops back. About 95 s.
+- *A tap does nothing but get an answer ("PLAYER 1 IS NOT PLAYING RIGHT NOW"); the King counts the taps.
+- Only a picture of the screen is rolled up. Nothing on the sheet changes; it's really opened, then closed.
+- *Outside fights, on a bare screen (nothing open). A fight or a GM's check ends it at once, and the player has their screen back; unlock cards wait until it's over.
+- *No flashing: no shaking, less confetti.
+- Code: `ui/rollup.js` (all of it), `playGary` in ui/hallucinations.js.
+There are 82 hallucinations now (1 to 82, no gaps).

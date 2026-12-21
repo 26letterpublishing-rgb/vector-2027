@@ -318,8 +318,10 @@ export function rollUp({ who = "", calm = false, audio = null, drop = () => fals
   async function openIt() {
     let pic = null, rects = [], list = [];
     try {
-      await openSheet?.(); await new Promise((r) => setTimeout(r, 650));
+      await openSheet?.();
       const panel = sheet?.querySelector(".cabinet-panel");
+      // Until it has slid all the way in (a slow phone takes its time)
+      for (let still = 0, was = null, n = 0; panel && still < 4 && n < 45 && !dead; n++) { await new Promise((r) => setTimeout(r, 90)); const x = panel.getBoundingClientRect().left; still = x === was && x < W - 60 ? still + 1 : 0; was = x; }
       if (sheet?.classList.contains("open") && panel) {
         opened = true; pic = screenPicture(2);
         rects = [panel, ...sheet.querySelectorAll("#cabinetTabs button")].map((e) => e.getBoundingClientRect()).filter((r) => r.width);

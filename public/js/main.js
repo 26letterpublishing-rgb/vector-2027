@@ -2911,7 +2911,7 @@ async function startGuest(name) {
     onItemUsed: (msg) => itemUsed(msg),
     onAlarm: (msg) => killAgentAlarm(msg),
     // Campaign Ends (2026-12-16): the GM rolled the end credits
-    onCredits: (msg) => showEndCredits(msg.data || {}),
+    onCredits: (msg) => { app.gmCallAt = Date.now(); showEndCredits(msg.data || {}); },
     // Newbie Room: the GM queued every hallucination
     onGhostQueueAll: () => queueAllHallucinations(),
     // Ghost Eyes (2026-12-16): #68 the Reverence glitch (out of a fight); #69 the skull flying past, after the Ghostwalker's.
@@ -2940,6 +2940,7 @@ async function startGuest(name) {
     // then the check (Jason, 2026-11-30).
     onCheck: (check) => {
       closeLoreVideo(); // the GM is waiting on the roll; the video stays in the inbox
+      app.gmCallAt = Date.now(); // ends hallucination #82, which covers the whole screen
       const wait = () => (app.cardQueue.length || app.cardOpen ? setTimeout(wait, 300) : popups.onCheck(check));
       setTimeout(wait, 700);
     },
