@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hallucination preview: the cheeseburger</title>
+<link rel="stylesheet" href="css/app.css" />
+<style>
+  .pv { max-width: 430px; margin: 0 auto; padding: 24px 44px 24px 18px; display: grid; gap: 14px; }
+  .pv h1 { margin: 0; font-size: 20px; letter-spacing: 2px; color: #8ef0b4; }
+  .pv p { margin: 0; font-size: 15px; line-height: 1.5; color: #b7ccbf; }
+  .rings { margin-top: 26px; }
+  #said { padding: 0 24px; text-align: center; font-size: 15px; line-height: 1.5; color: #b7ccbf; }
+</style>
+</head>
+<body>
+<main class="pv"><h1>THE APP</h1><p>Open the Character tab on the right, then close it with the ×. Then look at the Turn Puck, and tap it.</p></main>
+<section class="rings"><div class="ring-wrap"><svg id="ring" viewBox="0 -36 200 188" role="img" aria-label="Turn Puck"></svg></div></section>
+<p id="said" role="status"></p>
+<div class="scrim" id="scrim"></div>
+<aside class="cabinet" id="cabinet" aria-label="Character sheet" data-tab="attributes">
+  <nav class="cabinet-tabs" id="cabinetTabs" role="tablist">
+    <button type="button" class="compact-tab" data-tab="attributes" aria-label="Open character sheet"><span>Character</span></button>
+    <button type="button" role="tab" data-tab="attributes"><span>Stats</span></button>
+    <button type="button" role="tab" data-tab="vitals"><span>Vitals</span></button>
+    <button type="button" role="tab" data-tab="equipment"><span>Equipment</span></button>
+  </nav>
+  <section class="cabinet-panel" role="tabpanel"><button class="close" type="button" id="close" aria-label="Close sheet">×</button><h2>character</h2><p>A stand-in for the character sheet. Close it now.</p></section>
+</aside>
+<script type="module">
+import { ringSVG } from "./js/ui/rings.js";
+import { sound } from "./js/ui/sound.js";
+import { burgerPuck, burgerOn } from "./js/ui/burger.js";
+const $ = (id) => document.getElementById(id);
+const unit = (id, color, colorDark, team, atb) => ({ id, phase: "decision", atb, character: { color, colorDark, team, hp: { stability: 10, core: 10 }, attributes: {}, skills: {}, abilities: [], equipment: {}, items: [] } });
+$("ring").innerHTML = ringSVG([unit("a", "#2dd4bf", "#123d3a", "pc", 0), unit("b", "#a78bfa", "#2d1f4f", "pc", 0), unit("c", "#fb923c", "#4a2a12", "npc", 0)], { rotation: 0 });
+const isOpen = () => $("cabinet").classList.contains("open");
+const show = (on, tab = "attributes") => { $("cabinet").classList.toggle("open", on); $("cabinet").dataset.tab = tab; $("scrim").classList.toggle("on", on); document.querySelectorAll("#cabinetTabs button").forEach((b) => b.classList.toggle("on", on && b.dataset.tab === tab)); };
+const close = () => {
+  if (!isOpen()) return;
+  show(false);
+  setTimeout(() => { if (isOpen() || burgerOn()) return; $("said").textContent = "";
+    burgerPuck(document.querySelector(".ring-wrap")).then((how) => { $("said").textContent = how === "eaten" ? "All eaten. Open and close the Character tab to do it again." : ""; }); }, 450);
+};
+document.querySelectorAll("#cabinetTabs button").forEach((b) => { b.onclick = () => { sound.unlock(); if (isOpen() && $("cabinet").dataset.tab === b.dataset.tab) close(); else show(true, b.dataset.tab); }; });
+$("close").onclick = close; $("scrim").onclick = close;
+</script>
+</body>
+</html>

@@ -7609,3 +7609,10 @@ Jason: "Make it a D12, with a 25% chance to be a D20. When it appears, have it l
 - The GM's computer arms it, picks its size and counts it once (`engine/extradie.js`, message `extra-die-arm`); the check in the GM's list says "(Extra die: d12 rolled 9)".
 - *The stream overlay doesn't show it, since hallucinations are private: what it added reads "Other".
 There are 74 hallucinations now.
+
+## Hallucination #77: "delete your character" (2026-12-21)
+Jason: the next time the player leaves the settings menu, a popup in the app's style asks "Are you sure you want to delete your character permanently?" with yes or no. "Regardless of what is pressed, the screen will say, "Now permanently deleting your character forever," as a bar increases slowly with a trash can icon below it." Then the first "tap" screen, the title screen, a glitch, and the app again. Approved on `fakedelete-preview.html` ("i love it"). Code: `ui/fakedelete.js`; armed in `ui/hallucinations.js` (`checkFakeDelete`).
+- Nothing real is touched; it's one layer over the app.
+- *The bar takes 14 s and stalls. *The title screen glitches after 7 s, or at once when tapped. *A screen nobody answers moves on after 60 s.
+- *Outside fights only: closing Settings in a fight doesn't start it (it keeps waiting), and a fight that starts ends it.
+There are 75 hallucinations now.
