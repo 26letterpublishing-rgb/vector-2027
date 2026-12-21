@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hallucination preview: police scanner</title>
+<style>
+  *{box-sizing:border-box;margin:0}
+  body{min-height:100vh;background:#050a07;color:#dcebe2;font:16px/1.5 Consolas,ui-monospace,Menlo,monospace;padding:18px 16px;max-width:430px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+  h1{font-size:20px;letter-spacing:3px;color:#8ef0b4}
+  p{font-size:15px;color:#b7ccbf}
+  .card{border:1px solid #24523a;border-radius:14px;background:#0a1711;padding:14px;display:flex;flex-direction:column;gap:10px}
+  h2{font-size:14px;letter-spacing:2px;color:#e6cf62}
+  button,.pick{font:inherit;color:#d8ffe6;background:#12301f;border:1px solid #45d483;border-radius:12px;padding:13px 14px;width:100%;text-align:center;cursor:pointer;display:block}
+  button.stop{background:#2c1030;border-color:#e879f9;color:#fbe2ff}
+  button:disabled{opacity:.35}
+  input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+  input:focus-visible+.pick,button:focus-visible{outline:2px solid #fff}
+  #state{font-size:17px;color:#fff}
+  #file{overflow-wrap:anywhere;font-size:14px}
+</style>
+</head>
+<body>
+<h1>POLICE SCANNER</h1>
+<section class="card">
+  <h2>THE AUDIO</h2>
+  <p id="file">Using a stand-in sound: garbled radio chatter.</p>
+  <input type="file" id="pick" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac"><label class="pick" for="pick">Use my own audio file</label>
+  <p>Your file stays on this device.</p>
+</section>
+<section class="card">
+  <h2>TRY IT</h2>
+  <p id="state" role="status">Silent.</p>
+  <button id="start">Start the hallucination</button>
+  <button id="combat" class="stop" disabled>Combat begins</button>
+  <button id="settings" class="stop" disabled>Open Settings</button>
+</section>
+<p>In the app it would start by itself at a random moment and loop until one of those two things happens. It then plays for 4 more seconds, and breaks up into static at the end.</p>
+<script>
+const $ = (id) => document.getElementById(id);
+const LAST_S = 4;      // seconds it keeps playing after combat begins or Settings opens
+const GLITCH_S = 0.9;  // the static takes over for the last part of that
+const VOLUME = 0.8;
+
+// ---- stand-in: mumbling radio voices and squelch clicks, as a small WAV ----
+function standIn() {
+  const sr = 16000, n = sr * 14, v = new DataView(new ArrayBuffer(44 + n * 2)), put = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  put(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); put(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); put(36, "data"); v.setUint32(40, n * 2, true);
+  let ph = 0, talk = 0, left = 0, pitch = 120, f1 = 600, f2 = 1500, syl = 0, sylLen = 1, a1 = 0, a2 = 0, b1 = 0, b2 = 0, click = 0;
+  for (let i = 0; i < n; i += 1) {
+    if (left-- <= 0) { talk = !talk; left = sr * (talk ? 1.4 + Math.random() * 1.8 : 0.3 + Math.random() * 0.6); pitch = 95 + Math.random() * 90; click = 900; }
+    if (syl-- <= 0) { sylLen = syl = sr * (0.09 + Math.random() * 0.13); f1 = 350 + Math.random() * 500; f2 = 1000 + Math.random() * 1300; }
+    ph = (ph + pitch * (1 + 0.1 * Math.sin(i / 2300)) / sr) % 1;
+    const env = Math.max(0, Math.sin(Math.PI * Math.max(0, syl) / sylLen)) ** 0.7, buzz = talk ? (ph < 0.25 ? 1 : -0.33) * env + (Math.random() - 0.5) * 0.25 * env : 0;
+    const res = (x, f, y1, y2, r) => 2 * r * Math.cos((2 * Math.PI * f) / sr) * y1 - r * r * y2 + x;
+    const y = res(buzz, f1, a1, a2, 0.965), z = res(buzz, f2, b1, b2, 0.955); a2 = a1; a1 = y; b2 = b1; b1 = z;
+    let s = Math.tanh((y * 0.05 + z * 0.045) * 1.6) * 0.6 + (Math.random() - 0.5) * (talk ? 0.05 : 0.025);
+    if (click > 0) { click -= 1; s += (Math.random() - 0.5) * 0.5; }
+    v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, s)) * 32000, true);
+  }
+  return new Blob([v], { type: "audio/wav" });
+}
+
+let ac, el, url, input, loop, out, noise, run = null, endTimer;
+function wire() {
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+  el = new Audio(); el.loop = true; el.src = url;
+  // el → input → out, plus a short delay line that repeats the last moment when its feedback opens (the stutter)
+  input = ac.createGain(); out = ac.createGain(); loop = ac.createGain(); const line = ac.createDelay(0.5); line.delayTime.value = 0.11; loop.gain.value = 0;
+  const wet = ac.createGain(); wet.gain.value = 0;
+  ac.createMediaElementSource(el).connect(input); input.connect(out); input.connect(line); line.connect(loop).connect(line); line.connect(wet).connect(out);
+  const b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i += 1) d[i] = Math.random() * 2 - 1;
+  const src = ac.createBufferSource(), hp = ac.createBiquadFilter(); src.buffer = b; src.loop = true; hp.type = "bandpass"; hp.frequency.value = 2600; hp.Q.value = 0.5; noise = ac.createGain(); noise.gain.value = 0;
+  src.connect(hp).connect(noise).connect(out); src.start(); out.connect(ac.destination);
+  wire.line = line; wire.wet = wet; wire.meter = ac.createAnalyser(); out.connect(wire.meter);
+}
+function hush() { for (const p of [input.gain, out.gain, loop.gain, noise.gain, wire.wet.gain, wire.line.delayTime]) p.cancelScheduledValues(0); }
+
+async function start() {
+  if (!ac) wire();
+  ac.resume();
+  hush(); input.gain.value = 1; out.gain.value = VOLUME; loop.gain.value = 0; noise.gain.value = 0; wire.wet.gain.value = 0; wire.line.delayTime.value = 0.11;
+  try { el.currentTime = 0; await el.play(); } catch { $("state").textContent = "This browser can't play that file."; return; }
+  run = { ending: false };
+  $("state").textContent = "Playing. It loops until combat or Settings.";
+  $("start").disabled = true; $("combat").disabled = $("settings").disabled = false;
+}
+function end(why) {
+  if (!run || run.ending) return;
+  run.ending = true; $("combat").disabled = $("settings").disabled = true;
+  $("state").textContent = `${why} 4 more seconds…`;
+  const t = ac.currentTime, T = t + LAST_S, g = T - GLITCH_S, at = (p, v, time) => p.setValueAtTime(v, time);
+  // a warning crackle or two on the way
+  for (const k of [1.3, 2.3]) { at(noise.gain, 0.35, t + k); at(noise.gain, 0, t + k + 0.05); at(input.gain, 0, t + k); at(input.gain, 1, t + k + 0.05); }
+  // the last moment sticks and repeats, shorter each time, while static climbs over it
+  at(loop.gain, 0.97, g); at(input.gain, 0, g + 0.11); at(wire.wet.gain, 1, g + 0.11);
+  at(wire.line.delayTime, 0.07, g + 0.42); at(wire.line.delayTime, 0.035, g + 0.62);
+  at(noise.gain, 0.08, g); noise.gain.linearRampToValueAtTime(0.7, T - 0.1);
+  for (let k = 0; k < 7; k += 1) { const x = g + 0.2 + k * 0.09 + Math.random() * 0.03; at(out.gain, k % 2 ? VOLUME : VOLUME * 0.15, x); }
+  at(out.gain, VOLUME, T - 0.08); at(out.gain, 0, T); // dead air
+  endTimer = setTimeout(() => { el.pause(); hush(); out.gain.value = 0; loop.gain.value = 0; noise.gain.value = 0; run = null; $("state").textContent = "Silent."; $("start").disabled = false; }, LAST_S * 1000 + 60);
+}
+
+url = URL.createObjectURL(standIn());
+$("start").onclick = start;
+$("combat").onclick = () => end("Combat began.");
+$("settings").onclick = () => end("Settings opened.");
+$("pick").onchange = (e) => {
+  const f = e.target.files[0]; if (!f) return; clearTimeout(endTimer);
+  if (el) el.pause(); if (run) { run = null; $("start").disabled = false; $("combat").disabled = $("settings").disabled = true; $("state").textContent = "Silent."; }
+  URL.revokeObjectURL(url); url = URL.createObjectURL(f); if (el) el.src = url; $("file").textContent = `Using: ${f.name}`;
+};
+</script>
+</body>
+</html>
