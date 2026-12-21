@@ -45,6 +45,7 @@ import { deathSceneShowing } from "./deathscene.js";
 import { fakeDelete, fakeDeleteOn } from "./fakedelete.js";
 import { burgerPuck, burgerOn } from "./burger.js";
 import { helper, helperOn } from "./helper.js";
+import { droneVisit } from "./droneraid.js";
 import { hold, slotTaken, setProbe } from "./ghostslot.js"; // one at a time
 import { tokenBox } from "./tokenbox.js";
 import { gameDate as gameDateOf, formatGameDate, DEFAULT_START_DATE } from "../engine/playclock.js";
@@ -105,6 +106,15 @@ function enemies() {
   return combat.state.units.filter((u) => u.pos && !u.defeated && combat.isEnemy(mine, u));
 }
 const tokenEl = (id) => document.querySelector(`#map .token[data-unit="${CSS.escape(String(id))}"]`);
+// #78: the player's token if they can see it (not behind an open tab), and the picture sheet it shows (a Mech's while piloting).
+let dronesHere = false;
+function myTokenInView() {
+  const el = myUnitId() ? tokenEl(myUnitId()) : null;
+  if (!el || el.getAttribute("visibility") === "hidden") return null;
+  const b = tokenBox(el);
+  return document.elementFromPoint(b.x, b.y)?.closest("#map") ? el : null;
+}
+const mySheet = () => (myUnitId() && tokenEl(myUnitId())?.querySelector("image")?.getAttribute("href")) || `assets/sprites/${me()?.sprite}-256x64.png`;
 
 // ------------------------------------------------------------ presence ---
 let lastInput = Date.now();
@@ -758,6 +768,14 @@ const H = [
   { n: 37, name: "The Turn Puck is a cheeseburger; 5 taps eat it", fight: "any", ok: () => !burgerOn(), run() { armed.burger = true; } },
   // #77 (Jason, 2026-12-21; approved on helper-preview.html): a cartoon bullet offers help and gives terrible advice (ui/helper.js).
   { n: 77, name: "A cheerful bullet gives terrible advice until it's closed", fight: "out", ok: () => !helperOn(), run() { return helper({ drop: inFight }); } },
+  // #78 (Jason, 2026-12-21; approved on droneraid-preview.html): one drone, 3 minutes later three, 2 minutes later a swarm
+  // that carries the player's character off (ui/droneraid.js). One hallucination from the first drone to the last.
+  { n: 78, name: "Drones: one, then three, then a swarm that carries their character off (about 5 minutes)", fight: "out", ok: () => Boolean(me()?.sprite) && !dronesHere, run() {
+    if (dronesHere) return false; // a second visit and the first would wait for each other
+    dronesHere = true;
+    const h = hold(droneVisit({ token: myTokenInView, sprite: mySheet, drop: inFight, clear: () => !slotTaken(h) })
+      .catch((e) => console.warn("hallucination 78", e)).finally(() => { dronesHere = false; }), { paused: inFight }); // a fight's own can play meanwhile
+  } },
   // #64 (Jason, 2026-12-16; approved on the broken jingle preview): 30 s after the Network tab is opened, the title
   // screen's broken jingle plays 4 times, a glitch glyph flashing for every note
   { n: 64, name: "The title screen's broken jingle, 4 times", fight: "any", ok: () => Boolean(sound.ready?.()), run() { armBrokenJingle(); } },
@@ -919,7 +937,7 @@ const IDS = {
   37: ["burger", "Cheeseburger puck"], 38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
-  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"],
+  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["helpful-bullet", "Helpful bullet"], 78: ["drone-swarm", "Drone swarm"],
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]

@@ -7645,3 +7645,11 @@ Before, only what was on screen counted, plus ones running on their own time for
 Jason, on the drones preview: "The drones kind of have the same issue as the scarecrow. They are close to matching the location of the character but its still off slightly".
 - Cause: a token's picture strip has several pictures with one showing, and the browser counted the hidden ones, so its "middle" was about 1.5 pictures to the right. `ui/tokenbox.js` now gives the real place, size and facing; the drones, scarecrow (#54), skull (#47) and the huge damage number use it.
 - The scarecrow's hit also threw the player's token off its hex (the fall replaced its place on the map). They now fall where they stand.
+
+## Hallucination #78: the drone swarm (2026-12-21)
+Jason: "one drone flys by randomly. And then after 3 minutes 3 drones fly by. And then 2 minutes later a swarm of drones fly by and sweep up the players character"; "use the normal drones' buzz"; "yes add the drone swarm to the app" (approved on `droneraid-preview.html`).
+- One hallucination from the first drone to the last: the waits hold the others back.
+- *One drone brings the character back after 5 seconds and drops them. *The last of the three stops to look around.
+- *Outside fights only. A fight sends the drones away and stops their clock (fight hallucinations can play meanwhile); a pass it cut short starts over afterwards.
+- *If the character can't be seen (a tab covers the map), the swarm crosses already carrying them.
+There are 78 hallucinations now (1 to 78, no gaps).

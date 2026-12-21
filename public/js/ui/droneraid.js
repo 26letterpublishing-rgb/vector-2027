@@ -1,4 +1,4 @@
-// Hallucination idea (Jason, 2026-12-21; preview: droneraid-preview.html): "one drone flys by randomly. And then after 3
+// Ghost Eyes hallucination #78 (Jason, 2026-12-21; approved on droneraid-preview.html): "one drone flys by randomly. And then after 3
 // minutes 3 drones fly by. And then 2 minutes later a swarm of drones fly by and sweep up the players character". They fly
 // over the whole app. The swarm lifts a copy of the character off the map (their token is only hidden); a few seconds later
 // one drone brings them back and drops them. Nothing real is touched.
@@ -7,7 +7,7 @@
 //                                                      and a pass it cut short starts over); clear(): nothing else is active
 //   await flyBy(1 | 3, { drop })                       a pass across the screen
 //   await droneRaid({ token, sprite, drop })           token(): the character's element on screen, or null (then the swarm
-//                                                      crosses with them already in its grip); sprite: their picture sheet
+//                                                      crosses with them already in its grip); sprite: their picture sheet (or a function giving it)
 import { sound } from "./sound.js";
 import { droneBuzz, BUZZ_LEVEL } from "./dronebuzz.js";
 import { tokenBox } from "./tokenbox.js";
@@ -137,7 +137,7 @@ export async function droneRaid({ token = () => null, sprite = "", drop = () => 
   if (seen) s.onStop(() => { mine.style.visibility = ""; });
   s.layer.innerHTML = `<svg class="dr-lines"><path/></svg>`;
   const lines = s.layer.querySelector("path");
-  const who = document.createElement("div"); who.className = "dr-who"; who.style.backgroundImage = `url("${sprite}")`; who.style.visibility = "hidden"; s.layer.append(who);
+  const who = document.createElement("div"); who.className = "dr-who"; who.style.backgroundImage = `url("${typeof sprite === "function" ? sprite() : sprite}")`; who.style.visibility = "hidden"; s.layer.append(who);
   const at = (x, y, turn = 0, sx = 1, sy = 1) => { who.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${turn.toFixed(1)}deg) scale(${sx * size}, ${sy * size})`; };
   // The carriers hold a line each to the character's shoulders.
   const hold = (list, x, y) => lines.setAttribute("d", list.map((d) => `M${d.x.toFixed(1)} ${(d.y + 6).toFixed(1)}L${(x + (d.x > x ? 9 : -9) * size).toFixed(1)} ${(y - 12 * size).toFixed(1)}`).join(""));
