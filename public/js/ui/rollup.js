@@ -127,7 +127,7 @@ function man(g, x, y, s, { run = 0, face = 1, push = false, cheer = 0, look = 0 
   g.restore();
 }
 
-// ---- the King of Everything Else: a head like a great hex nut, a moustache made of two vectors, a crown of dice
+// ---- the King of Everything Else: a head like a great pill lying down (Jason, 2026-12-21), a moustache made of two vectors, a crown of dice
 function king(g, x, y, s, { t, talk, arm = 0 }) {
   const sway = Math.sin(t * 1.3) * 0.03, jaw = talk ? Math.abs(Math.sin(t * 17)) * 9 : 0, wink = t % 3.7 < 0.13;
   const ink = "#1b1030";
@@ -142,9 +142,11 @@ function king(g, x, y, s, { t, talk, arm = 0 }) {
   // ruff
   for (let i = 0; i < 13; i++) { const a = Math.PI * (0.04 + 0.92 * i / 12); g.fillStyle = i % 2 ? "#fff" : "#ffd3ec"; g.beginPath(); g.ellipse(Math.cos(a) * 82, 62 + Math.sin(a) * 20, 15, 21, a - 1.57, 0, 7); g.fill(); g.lineWidth = 2.5; g.stroke(); }
   // head
-  g.lineWidth = 4; path([[-112, 0], [-66, -66], [66, -66], [112, 0], [66, 66], [-66, 66]]); g.fillStyle = "#7ff5d8"; g.fill(); g.stroke();
-  path([[-112, 0], [-66, -66], [-40, -66], [-76, 0], [-40, 66], [-66, 66]]); g.fillStyle = "#4fd3b6"; g.fill(); path([[112, 0], [66, -66], [52, -66], [94, 0], [52, 66], [66, 66]]); g.fillStyle = "#a8fff0"; g.fill();
-  path([[-112, 0], [-66, -66], [66, -66], [112, 0], [66, 66], [-66, 66]]); g.stroke();
+  g.lineWidth = 4; const pill = () => { g.beginPath(); g.roundRect(-140, -62, 280, 128, 64); };
+  g.save(); pill(); g.clip(); g.fillStyle = "#7ff5d8"; g.fillRect(-140, -62, 280, 128);
+  g.fillStyle = "#a8fff0"; g.fillRect(-140, -52, 280, 15); g.fillStyle = "#4fd3b6"; g.fillRect(-140, 44, 280, 24); // shiny on top, darker below
+  for (const m of [-1, 1]) { g.fillStyle = "#ffcf42"; g.beginPath(); g.ellipse(m * 146, 2, 32, 62, 0, 0, 7); g.fill(); g.stroke(); } // its two caps
+  g.restore(); pill(); g.stroke();
   for (const m of [-1, 1]) { g.fillStyle = "rgba(255,122,200,.55)"; g.beginPath(); g.ellipse(m * 62, 22, 15, 9, 0, 0, 7); g.fill(); }
   // eyes: huge lashes
   for (const m of [-1, 1]) {
