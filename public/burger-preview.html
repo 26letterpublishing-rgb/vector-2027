@@ -36,12 +36,15 @@ const unit = (id, color, colorDark, team, atb) => ({ id, phase: "decision", atb,
 $("ring").innerHTML = ringSVG([unit("a", "#2dd4bf", "#123d3a", "pc", 0), unit("b", "#a78bfa", "#2d1f4f", "pc", 0), unit("c", "#fb923c", "#4a2a12", "npc", 0)], { rotation: 0 });
 const isOpen = () => $("cabinet").classList.contains("open");
 const show = (on, tab = "attributes") => { $("cabinet").classList.toggle("open", on); $("cabinet").dataset.tab = tab; $("scrim").classList.toggle("on", on); document.querySelectorAll("#cabinetTabs button").forEach((b) => b.classList.toggle("on", on && b.dataset.tab === tab)); };
-const close = () => {
-  if (!isOpen()) return;
-  show(false);
-  setTimeout(() => { if (isOpen() || burgerOn()) return; $("said").textContent = "";
-    burgerPuck(document.querySelector(".ring-wrap")).then((how) => { $("said").textContent = how === "eaten" ? "All eaten. Open and close the Character tab to do it again." : ""; }); }, 450);
-};
+const close = () => show(false);
+// Once the open tab covers the puck, the burger takes its place behind it.
+let again = true;
+setInterval(() => {
+  if (!isOpen()) { again = true; return; }
+  if (!again || burgerOn() || $("cabinet").getAnimations().length) return;
+  again = false; $("said").textContent = "";
+  burgerPuck(document.querySelector(".ring-wrap")).then((how) => { $("said").textContent = how === "eaten" ? "All eaten. Open and close the Character tab to do it again." : ""; again = again || how !== "eaten"; });
+}, 50);
 document.querySelectorAll("#cabinetTabs button").forEach((b) => { b.onclick = () => { sound.unlock(); if (isOpen() && $("cabinet").dataset.tab === b.dataset.tab) close(); else show(true, b.dataset.tab); }; });
 $("close").onclick = close; $("scrim").onclick = close;
 </script>

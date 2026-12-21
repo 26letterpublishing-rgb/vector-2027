@@ -1,5 +1,6 @@
-// Hallucination idea (Jason, 2026-12-21; preview: burger-preview.html): once the character tabs are closed, the Turn Puck
-// is a cheeseburger, the puck's own shape. Each tap takes a bite; the 5th finishes it and the puck is back. Anything that
+// Hallucination idea (Jason, 2026-12-21; preview: burger-preview.html): when the character tabs close, the Turn Puck is
+// a cheeseburger, the puck's own shape. "Have the cheeseburger already changed before the tab closes": call this while the
+// open tab covers the puck; it counts as hidden only once it has been seen. Each tap takes a bite; the 5th finishes it and the puck is back. Anything that
 // covers it (a tab, a popup) puts the puck back too. Only a picture over the puck: the puck itself is never touched.
 //   await burgerPuck(wrap, { drop })   wrap: the puck's .ring-wrap; drop(): true ends it. "eaten" | "gone"
 import { sound } from "./sound.js";
@@ -127,7 +128,7 @@ export async function burgerPuck(wrap, { drop = () => false } = {}) {
   const kids = [...wrap.children].filter((e) => e !== svg); // the puck and its caption
   const was = kids.map((e) => e.style.visibility); kids.forEach((e) => { e.style.visibility = "hidden"; });
   const [out, inn] = svg.querySelectorAll("[data-m]"), left = { right: [...SPOTS.right], left: [...SPOTS.left] };
-  let bites = 0, timer = null;
+  let bites = 0, timer = null, seen = false;
   const how = await new Promise((done) => {
     timer = setInterval(() => {
       if (drop() || !svg.isConnected) { done("gone"); return; }
@@ -136,7 +137,8 @@ export async function burgerPuck(wrap, { drop = () => false } = {}) {
       // Covered? Look at three points of it.
       const r = svg.getBoundingClientRect();
       const covered = [0.3, 0.5, 0.7].filter((k) => { const el = document.elementFromPoint(r.left + r.width * k, r.top + r.height * 0.6); return el && !svg.contains(el) && !wrap.contains(el) && !el.contains(svg); }).length;
-      if (covered >= 2) done("gone");
+      if (!covered) seen = true;
+      else if (covered >= 2 && seen) done("gone");
     }, 150);
     svg.addEventListener("click", (e) => {
       e.stopPropagation();
