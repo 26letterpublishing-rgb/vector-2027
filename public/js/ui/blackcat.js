@@ -17,7 +17,7 @@ const CSS = `
 .ct-layer { position: fixed; inset: 0; z-index: 2600; pointer-events: none; overflow: hidden; }
 .ct-layer canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ct-hit { position: absolute; left: 0; top: 0; width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 50%; pointer-events: auto; touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.ct-say { position: absolute; left: 0; top: 0; padding: 4px 10px; border-radius: 12px; background: #fffbe8; color: #1b1030; font: 700 13px ui-monospace, Consolas, monospace; white-space: nowrap; opacity: 0; transition: opacity .15s; } .ct-say.on { opacity: 1; }
+.ct-head { width: 84px; height: 84px; margin: -42px 0 0 -42px; }
 `;
 
 // ---- the cat, from above. Her nose points along +x; about 130 px from nose to tail.
@@ -126,8 +126,8 @@ export function blackCat({ calm = false, audio = null, drop = () => false, speed
   const mapBox = document.getElementById("map")?.getBoundingClientRect() || { left: 0, right: W, top: H * 0.3, bottom: H * 0.7 };
   const box = { l: Math.max(0, mapBox.left), r: Math.min(W, mapBox.right), t: Math.max(0, mapBox.top), b: Math.min(H, mapBox.bottom) }, mid = { x: (box.l + box.r) / 2, y: clamp((box.t + box.b) / 2, 90, H - 90) };
   const things = findThings();
-  const layer = document.createElement("div"); layer.className = "ct-layer ds-own"; layer.dataset.noCz = ""; layer.setAttribute("aria-hidden", "true"); layer.innerHTML = `<canvas></canvas><div class="ct-hit"></div><div class="ct-say"></div>`;
-  const view = layer.querySelector("canvas"), g = view.getContext("2d"), hit = layer.querySelector(".ct-hit"), say = layer.querySelector(".ct-say"); view.width = W * dpr; view.height = H * dpr;
+  const layer = document.createElement("div"); layer.className = "ct-layer ds-own"; layer.dataset.noCz = ""; layer.setAttribute("aria-hidden", "true"); layer.innerHTML = `<canvas></canvas><div class="ct-hit"></div><div class="ct-hit ct-head"></div>`;
+  const view = layer.querySelector("canvas"), g = view.getContext("2d"), hit = layer.querySelector(".ct-hit"), hitHead = layer.querySelector(".ct-head"); view.width = W * dpr; view.height = H * dpr;
 
   const outline = (q, o, w, h) => { q.beginPath(); if (o.shape === "hex") [[0.25, 0], [0.75, 0], [1, 0.5], [0.75, 1], [0.25, 1], [0, 0.5]].forEach(([x, y]) => q.lineTo((x - 0.5) * w, (y - 0.5) * h)); else if (o.shape === "round") q.ellipse(0, 0, w / 2, h / 2, 0, 0, 7); else q.rect(-w / 2, -h / 2, w, h); q.closePath(); };
   // Its picture, and the colour of what's under it
@@ -140,9 +140,8 @@ export function blackCat({ calm = false, audio = null, drop = () => false, speed
   }
 
   const cat = { x: -90, y: mid.y, a: 0, step: 0, go: 0, sit: 0, look: 0, up: 0, head: 0, paw: 0, leap: 0, curl: 0, shut: 0, shutTo: 0, wide: 0, wideTo: 0, talk: 0, puff: 0, tail: 2.2 };
-  let t = 0, done = "", petted = 0, pets = 0, fed = false, napping = false, settled = false, stroking = 0, holding = false, lastPoint = null, told = 0, plan = null, mode = "", scared = false, call = null, wonAt = 0, returning = 0, backAt = 0, purring = 0;
+  let t = 0, done = "", petted = 0, pets = 0, fed = false, enough = 0, bolting = false, napping = false, settled = false, stroking = 0, holding = false, lastPoint = null, plan = null, mode = "", scared = false, call = null, wonAt = 0, returning = 0, backAt = 0, purring = 0;
   const hearts = [], zs = [], marks = [];
-  const speak = (text, secs = 1.2) => { say.textContent = text; say.classList.add("on"); told = secs; };
 
   // Her day, one step after another. Each `yield` is a frame; the value sent in is the time since the last.
   function* rest(secs) { for (let s = 0; s < secs;) s += yield; }
@@ -172,7 +171,7 @@ export function blackCat({ calm = false, audio = null, drop = () => false, speed
     o.push = { v: [Math.cos(to), Math.sin(to)], k: 0, edge: Math.min(o.big ? 90 : 130, Math.max(34, Math.cos(to) > 0 ? box.r - o.x : o.x - box.l)) }; o.pushedFrom = Math.hypot(o.x - cat.x, o.y - cat.y);
     for (let s = 0; o.fall < 1;) { s += yield; cat.head = Math.sin(s * 9) * 0.12; }
     cat.head = 0; yield* rest(0.35);
-    if (o.big) { speak("oops"); noise.mrrp(); yield* lookUp(1.6, 1); } else if (R() < 0.45) yield* lookUp(0.9);
+    if (o.big) { noise.mrrp(); yield* lookUp(1.6, 1); } else if (R() < 0.45) yield* lookUp(0.9);
     cat.sit = 0;
   }
   function* wash() { cat.sit = 1; for (let s = 0; s < 1.7;) { const dt = yield; s += dt; cat.paw = 0.35 + Math.sin(s * 15) * 0.12; cat.head = -0.35 + Math.sin(s * 15) * 0.16; } cat.paw = 0; cat.head = 0; cat.sit = 0; }
@@ -181,7 +180,7 @@ export function blackCat({ calm = false, audio = null, drop = () => false, speed
     for (let s = 0; s < 0.55;) { const dt = yield; s += dt; cat.a = a + Math.sin(s * 38) * 0.07; cat.tail = 12; } // the wiggle
     const fx = cat.x, fy = cat.y; noise.pounce(); for (let s = 0; s < 1;) { const dt = yield; s = Math.min(1, s + dt * 3.6); cat.leap = Math.sin(s * Math.PI); cat.x = lerp(fx, x - Math.cos(a) * 34, s); cat.y = lerp(fy, y - Math.sin(a) * 34, s); }
     cat.leap = 0; cat.tail = 2.2; for (let i = 0; i < 2; i++) { for (let s = 0; s < 0.2;) { const dt = yield; s += dt; cat.paw = Math.sin(clamp(s / 0.2) * Math.PI) * 0.6; } } cat.paw = 0;
-    speak(pick(["got it", "mine", "?"])); yield* lookUp(0.8);
+    yield* lookUp(0.8);
   }
   function* sleep(secs) {
     yield* walk(mid.x, mid.y, WALK * 0.7); for (let s = 0; s < 1;) { const dt = yield; s += dt * 0.9; cat.a += dt * 5.5; cat.curl = clamp(s * 1.4 - 0.4); cat.step += dt * 8; cat.go = 0.5; }
@@ -197,7 +196,7 @@ export function blackCat({ calm = false, audio = null, drop = () => false, speed
     settled = true; let n = 0; for (const o of things) { yield* knock(o); if (++n === 3 || (n > 3 && R() < 0.2)) yield* wash(); }
     yield* sleep(6); yield* walk(cat.x + 20, cat.y, 60); noise.meow(); cat.talk = 0.6; yield* lookUp(1); yield* leave(); done ||= "over";
   }
-  function* nap() { napping = true; speak("prrrr"); yield* sleep(9); noise.mrrp(); cat.shutTo = 1; yield* lookUp(1.4); cat.shutTo = 0; yield* leave(WALK * 0.9); done ||= "asleep"; }
+  function* nap() { napping = true; yield* sleep(9); noise.mrrp(); cat.shutTo = 1; yield* lookUp(1.4); cat.shutTo = 0; yield* leave(WALK * 0.9); done ||= "asleep"; }
   function* bolt() { cat.curl = 0; cat.sit = 0; cat.puff = 1; cat.leap = 0; cat.paw = 0; cat.shutTo = 0; noise.yowl(); if (fed) { hearts.length = 0; returning = 0.5; cat.up = 1; cat.wideTo = 1; yield* rest(0.85); cat.wideTo = 0; } returning = 2; yield* leave(620); done ||= fed ? "petted" : "scared"; }
   let glitch = 0;
   const begin = (gen) => { plan = gen; plan.next(); };
@@ -206,22 +205,24 @@ export function blackCat({ calm = false, audio = null, drop = () => false, speed
   // ---- hands
   const spot = (x, y) => { const dx = x - cat.x, dy = y - cat.y; return { along: dx * Math.cos(cat.a) + dy * Math.sin(cat.a), far: Math.hypot(dx, dy) }; };
   let nope = 0;
-  hit.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); hit.setPointerCapture?.(e.pointerId); holding = true; lastPoint = [e.clientX, e.clientY]; if (mode === "asleep") { noise.mrrp(); speak("mrrp"); return; } if (!cat.curl && spot(e.clientX, e.clientY).along < -52) { nope = 0.9; speak("not the tail"); noise.yowl(); } else { stroking = 0.5; petted = 0; if (!returning) pets++; } });
-  hit.addEventListener("pointermove", (e) => { if (!holding || !lastPoint) return; const d = Math.hypot(e.clientX - lastPoint[0], e.clientY - lastPoint[1]); if (d > 3) { stroking = 0.55; lastPoint = [e.clientX, e.clientY]; if (hearts.length < 12 && R() < 0.22) hearts.push({ x: e.clientX, y: e.clientY - 14, k: 0, s: 0.7 + R() * 0.7 }); } });
-  for (const k of ["pointerup", "pointercancel", "lostpointercapture"]) hit.addEventListener(k, () => { holding = false; lastPoint = null; });
-  const elsewhere = (e) => { if (e.target === hit || !e.isTrusted && !e.catTest) return; if (e.target.closest?.("#map") && settled && !call && !returning && !cat.curl && !stroking && cat.x > 0 && cat.x < W) { call = [e.clientX, e.clientY]; marks.push({ x: e.clientX, y: e.clientY, k: 0 }); } };
+  for (const el of [hit, hitHead]) {
+    el.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); el.setPointerCapture?.(e.pointerId); holding = true; if (returning <= 1 && ++pets >= PETS_TO_RUN && !fed) { fed = true; enough = 0.3; } lastPoint = [e.clientX, e.clientY]; if (mode === "asleep") { noise.mrrp(); return; } if (!cat.curl && spot(e.clientX, e.clientY).along < -52) { nope = 0.9; noise.yowl(); } else { stroking = 0.5; petted = 0; } });
+    el.addEventListener("pointermove", (e) => { if (!holding || !lastPoint) return; const d = Math.hypot(e.clientX - lastPoint[0], e.clientY - lastPoint[1]); if (d > 3) { stroking = 0.55; lastPoint = [e.clientX, e.clientY]; if (hearts.length < 12 && R() < 0.22) hearts.push({ x: e.clientX, y: e.clientY - 14, k: 0, s: 0.7 + R() * 0.7 }); } });
+    for (const k of ["pointerup", "pointercancel", "lostpointercapture"]) el.addEventListener(k, () => { holding = false; lastPoint = null; });
+  }
+  const elsewhere = (e) => { if (layer.contains(e.target) || !e.isTrusted && !e.catTest) return; if (e.target.closest?.("#map") && settled && !call && !returning && !cat.curl && !stroking && cat.x > 0 && cat.x < W) { call = [e.clientX, e.clientY]; marks.push({ x: e.clientX, y: e.clientY, k: 0 }); } };
   const fright = () => { if (!scared && !returning) scared = true; };
 
   function step(dt) {
-    t += dt; if ((told -= dt) < 0) say.classList.remove("on"); cat.talk = Math.max(0, cat.talk - dt); glitch = Math.max(0, glitch - dt); nope = Math.max(0, nope - dt); stroking = Math.max(0, stroking - dt);
+    t += dt; cat.talk = Math.max(0, cat.talk - dt); glitch = Math.max(0, glitch - dt); nope = Math.max(0, nope - dt); stroking = Math.max(0, stroking - dt);
     if (document.getElementById("scrim")?.classList.contains("on")) fright();
-    if (scared && !returning) { begin(bolt()); paused = null; }
-    const petting = stroking > 0 && !returning && !cat.leap && mode !== "asleep" && !cat.curl;
+    if (enough > 0 && (enough -= dt) <= 0) scared = true;
+    if (scared && !bolting && (fed || !returning)) { bolting = true; mode = ""; begin(bolt()); paused = null; }
+    const petting = stroking > 0 && !napping && (!returning || enough > 0) && !cat.leap && mode !== "asleep" && !cat.curl;
     if (nope > 0) { cat.puff = 1; cat.up = 1; cat.wideTo = 1; cat.shutTo = 0; }
     else if (petting) { // she stops whatever it was
       petted += dt; purring = 1; cat.puff = 0; cat.wideTo = 0; cat.up = 1; cat.shutTo = 1; cat.go = 0; cat.paw = 0; cat.head = 0; cat.tail = 1.3;
-      if (pets >= PETS_TO_RUN && petted > 0.7) { fed = scared = true; stroking = 0; speak("that's enough", 1.6); } // one too many
-      else if (petted > PETS_TO_SLEEP && !napping) { cat.shutTo = 0; stroking = 0; petted = 0; paused = null; begin(nap()); }
+      if (petted > PETS_TO_SLEEP && !napping && !fed) { cat.shutTo = 0; stroking = 0; petted = 0; paused = null; begin(nap()); }
     } else {
       if (cat.shutTo && mode !== "asleep" && purring) { cat.shutTo = 0; cat.up = 0; cat.tail = 2.2; } else if (cat.puff && !returning) { cat.up = 0; cat.wideTo = 0; } if (!returning) cat.puff = 0; purring = 0;
       if (call && !paused && plan === day1 && !cat.paw) { paused = plan; begin(pounce(...call)); }
@@ -254,7 +255,7 @@ export function blackCat({ calm = false, audio = null, drop = () => false, speed
     drawCat(g, cat, t);
     g.textAlign = "center"; for (const h of hearts) { g.save(); g.translate(h.x + Math.sin(h.k * 6) * 7, h.y - h.k * 52); g.scale(h.s, h.s); g.globalAlpha = 1 - h.k; g.fillStyle = "#ff7ac8"; g.beginPath(); g.moveTo(0, 6); g.bezierCurveTo(-13, -4, -6, -14, 0, -6); g.bezierCurveTo(6, -14, 13, -4, 0, 6); g.fill(); g.restore(); }
     g.fillStyle = "#cdb8ff"; for (const z of zs) { g.globalAlpha = 1 - z.k; g.font = `800 ${12 + z.k * 13}px ui-monospace, Consolas, monospace`; g.fillText("z", z.x + z.k * 26, z.y - z.k * 44); } g.globalAlpha = 1;
-    hit.style.transform = `translate(${cat.x}px, ${cat.y}px)`; const sw = say.offsetWidth || 60; say.style.transform = `translate(${clamp(cat.x - sw / 2, 6, W - sw - 6)}px, ${clamp(cat.y - 84 + Math.min(0, Math.sin(cat.a) * 40), 8, H - 40)}px)`;
+    hit.style.transform = `translate(${cat.x}px, ${cat.y}px)`; hitHead.style.transform = `translate(${cat.x + Math.cos(cat.a) * 52}px, ${cat.y + Math.sin(cat.a) * 52}px)`; hitHead.hidden = cat.curl > 0.5;
   }
 
   return new Promise((over) => {
