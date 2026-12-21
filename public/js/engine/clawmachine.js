@@ -2,7 +2,9 @@
 // pool. The player gets 3 chances, with a 25% chance of success each time. increase or decrease this chance by 5-10%
 // depending on skill." Skill here is how well the claw is centred on the ball when it drops. The show: ui/clawmachine.js.
 // "Don't show the odds. Also lets have the first attempt get -15% odds, and the 2nd attempt gets -5% odds" (Jason, same day).
-export const CLAW = { tries: 3, base: 0.25, byTry: [-0.15, -0.05, 0], seconds: 20 };
+// "Once the claw starts moving from pushing the stick, start a 20 second timer. Once its up the claw goes down
+// automatically with a -5% penalty." idle: *a stick nobody touches for this long starts the timer too, so it always ends.
+export const CLAW = { tries: 3, base: 0.25, byTry: [-0.15, -0.05, 0], seconds: 20, late: -0.05, idle: 60 };
 
 // How far off the ball's centre the claw came down, in ball radii: the chance changes by 5 or 10 points.
 export const CLAW_AIM = [
@@ -13,11 +15,11 @@ export const CLAW_AIM = [
   { within: Infinity, change: -0.10, word: "WAY OFF" },
 ];
 // attempt: 1, 2 or 3. The chance never goes below 0 (a first try that's way off can't win).
-export function clawGrip(offset, attempt) {
+export function clawGrip(offset, attempt, late = false) {
   const a = CLAW_AIM.find((x) => offset <= x.within) || CLAW_AIM[CLAW_AIM.length - 1];
-  return { word: a.word, change: a.change, chance: Math.max(0, Math.round((CLAW.base + a.change + CLAW.byTry[attempt - 1]) * 100) / 100) };
+  return { word: a.word, change: a.change, chance: Math.max(0, Math.round((CLAW.base + a.change + CLAW.byTry[attempt - 1] + (late ? CLAW.late : 0)) * 100) / 100) };
 }
-export const clawHolds = (offset, attempt, rng = Math.random) => rng() < clawGrip(offset, attempt).chance;
+export const clawHolds = (offset, attempt, late, rng = Math.random) => rng() < clawGrip(offset, attempt, late).chance;
 
 // The balls put in the machine: the pool in proportion, never more than `max`, at least one of each Ability.
 export function clawBalls(pool, max = 64) {

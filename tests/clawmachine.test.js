@@ -8,9 +8,11 @@ test("the claw: 3 tries, 25%, up or down 5 or 10 points by aim, 15 less on the f
   assert.deepEqual(at(1), [0.2, 0.15, 0.1, 0.05, 0]);
   assert.deepEqual(at(2), [0.3, 0.25, 0.2, 0.15, 0.1]);
   assert.deepEqual(at(3), [0.35, 0.3, 0.25, 0.2, 0.15]);
-  assert.equal(clawHolds(0.7, 1, () => 0.099), true);
-  assert.equal(clawHolds(0.7, 1, () => 0.1), false);
-  assert.equal(clawHolds(3, 1, () => 0), false);
+  assert.equal(clawHolds(0.7, 1, false, () => 0.099), true);
+  assert.equal(clawHolds(0.7, 1, false, () => 0.1), false);
+  assert.equal(clawHolds(3, 1, false, () => 0), false);
+  assert.deepEqual([1, 2, 3].map((n) => clawGrip(0.7, n, true).chance), [0.05, 0.15, 0.2]); // time ran out: 5 less
+  assert.equal(clawGrip(3, 1, true).chance, 0);
 });
 test("the claw machine holds every Ability of the pool", () => {
   assert.deepEqual(clawBalls([{ id: "a", balls: 2 }, { id: "b", balls: 1 }]), ["a", "a", "b"]);

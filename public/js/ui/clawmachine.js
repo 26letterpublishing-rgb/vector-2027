@@ -32,11 +32,15 @@ const CSS = `
 .claw-base::before{content:"";position:absolute;inset:7px;border-radius:50%;background:conic-gradient(from -8deg,${CYAN} 0 16deg,transparent 0 90deg,${CYAN} 0 106deg,transparent 0 180deg,${CYAN} 0 196deg,transparent 0 270deg,${CYAN} 0 286deg,transparent 0);-webkit-mask:radial-gradient(circle,transparent 48px,#000 49px 53px,transparent 54px);mask:radial-gradient(circle,transparent 48px,#000 49px 53px,transparent 54px)}
 .claw-knob{position:absolute;left:50%;top:50%;width:66px;height:66px;margin:-33px;border-radius:50%;background:radial-gradient(circle at 34% 28%,#fff 0 5%,#ff9ad0 14%,#ff2f9c 45%,#7d0a4c 100%);box-shadow:0 10px 14px rgba(0,0,0,.6);pointer-events:none}
 .claw-mid{text-align:center}
-.claw-lamps{display:flex;justify-content:center;gap:9px;margin:5px 0 9px}
+.claw-lamps{display:flex;justify-content:center;gap:9px;margin:4px 0 0}
 .claw-lamps i{width:15px;height:15px;border-radius:50%;background:#33204a;box-shadow:inset 0 2px 3px #000}
 .claw-lamps i.on{background:${GOLD};box-shadow:0 0 12px ${GOLD},inset 0 -2px 3px #b06a00}
 .claw-mid small{font-size:12px;letter-spacing:2px;color:#d9b8f2}
-.claw-time{font-size:34px;line-height:1;font-weight:700;color:${CYAN};text-shadow:0 0 12px ${CYAN};font-variant-numeric:tabular-nums}
+.claw-bar{height:7px;margin:7px 10px 10px;border-radius:4px;background:#33204a;overflow:hidden}
+.claw-bar i{display:block;height:100%;background:${CYAN};transform-origin:left}
+.claw-bar i.low{background:#ffb15e}
+.claw-time.low{color:#ffb15e!important;text-shadow:0 0 14px #ffb15e!important}
+.claw-time{font-size:46px;line-height:1;font-weight:700;color:${CYAN};text-shadow:0 0 12px ${CYAN};font-variant-numeric:tabular-nums}
 .claw-drop{width:108px;height:108px;border:0;border-radius:50%;padding:0;font-family:inherit;font-weight:900;font-size:21px;letter-spacing:1px;color:#3b1c00;background:radial-gradient(circle at 38% 26%,#fffbe0 0 6%,#ffe37a 22%,#ffb51f 58%,#b56200 100%);box-shadow:0 8px 0 #6d3800,0 12px 20px rgba(0,0,0,.6),0 0 26px rgba(255,190,50,.55);cursor:pointer;touch-action:none}
 .claw-drop:active,.claw-drop.down{transform:translateY(6px);box-shadow:0 2px 0 #6d3800,0 0 14px rgba(255,190,50,.4)}
 .claw-drop:disabled{filter:saturate(.35) brightness(.6)}
@@ -233,10 +237,10 @@ export function clawMachine({ pool, tint = null, audio = null, calm = false, for
   const layer = document.createElement("div"); layer.className = "claw-layer ds-own";
   layer.innerHTML = `<style>${CSS}</style><div class="claw-stage"></div><div class="claw-say" role="status"></div>
     <div class="claw-panel"><div class="claw-row"><div class="claw-base" aria-label="Joystick"><div class="claw-knob"></div></div>
-    <div class="claw-mid"><small>TRIES</small><div class="claw-lamps">${"<i class=on></i>".repeat(CLAW.tries)}</div><div class="claw-time">${CLAW.seconds}</div></div>
+    <div class="claw-mid"><small>TIME</small><div class="claw-time" role="timer">${CLAW.seconds}</div><div class="claw-bar"><i></i></div><small>TRIES</small><div class="claw-lamps">${"<i class=on></i>".repeat(CLAW.tries)}</div></div>
     <button type="button" class="claw-drop" disabled>GRAB</button></div></div>`;
   document.body.append(layer);
-  const $ = (s) => layer.querySelector(s), stage = $(".claw-stage"), knob = $(".claw-knob"), base = $(".claw-base"), button = $(".claw-drop"), sayEl = $(".claw-say"), clock = $(".claw-time"), lamps = [...layer.querySelectorAll(".claw-lamps i")];
+  const $ = (s) => layer.querySelector(s), stage = $(".claw-stage"), knob = $(".claw-knob"), base = $(".claw-base"), button = $(".claw-drop"), sayEl = $(".claw-say"), clock = $(".claw-time"), bar = $(".claw-bar i"), lamps = [...layer.querySelectorAll(".claw-lamps i")];
   let sayT = 0;
   const say = (text, small = "", color = GOLD, ms = 1900) => {
     sayEl.textContent = text; sayEl.style.color = color;
@@ -354,7 +358,7 @@ export function clawMachine({ pool, tint = null, audio = null, calm = false, for
 
   // ---- the game ----
   let now = 0, m0 = 0, mode = "title", tries = CLAW.tries, left = CLAW.seconds, open = 0.5, cx = HOME.x, cz = HOME.z, vx = 0, vz = 0, L = REST, ax = 0, az = 0, wx = 0, wz = 0;
-  let target = null, held = null, plan = null, from = null, prize = null, reveal = null, power = 0, done = false, raf = 0, last = 0, owed = 0, result = null, over = null, card = null, sag = 0, hand = null;
+  let target = null, held = null, plan = null, from = null, prize = null, reveal = null, power = 0, done = false, raf = 0, last = 0, owed = 0, result = null, over = null, card = null, sag = 0, hand = null, ticking = false;
   const stick = { x: 0, z: 0 }, keys = new Set(), timers = [], lean = { k: 0, x: 0 }, later = (ms, fn) => timers.push(setTimeout(() => { if (!done) fn(); }, ms));
   const promise = new Promise((res) => { over = res; });
   const go = (m) => { mode = m; m0 = now; };
@@ -367,16 +371,17 @@ export function clawMachine({ pool, tint = null, audio = null, calm = false, for
     return best;
   }
   function ready() {
-    left = CLAW.seconds; button.disabled = false; go("aim");
+    left = CLAW.seconds; ticking = false; button.disabled = false; go("aim");
     if (tries === CLAW.tries) say("MOVE THE CLAW", "Let it stop swinging, then grab", CYAN, 3000); else say(`TRY ${CLAW.tries - tries + 1} OF ${CLAW.tries}`, "", CYAN, 1800);
   }
-  function grab() {
+  function grab(late = false) {
     if (mode !== "aim") return;
     button.disabled = true; tries -= 1; lamps[tries].classList.remove("on"); snd.press();
     const h = headAt(); target = pick(h.x, h.z); from = { cx, cz, x: clamp(h.x, -X + r, X - r), z: clamp(h.z, -Z + r, Z - r), L, ax, az };
-    const f = force(), win = Boolean(target) && (f === "win" || (f !== "lose" && clawHolds(target.d, CLAW.tries - tries, rng)));
+    const f = force(), win = Boolean(target) && (f === "win" || (f !== "lose" && clawHolds(target.d, CLAW.tries - tries, late, rng)));
     // Where it lets go: a moment on the way up, or on the way to the chute (never above it)
-    plan = { win, grip: clawGrip(target ? target.d : 9, CLAW.tries - tries), slip: win ? null : Math.random() < 0.45 ? ["lift", mix(0.3, 0.9, Math.random())] : ["carry", mix(0.08, 0.55, Math.random())], scare: Math.random() < 0.7 ? ["lift", mix(0.25, 0.75, Math.random())] : ["carry", mix(0.1, 0.5, Math.random())] };
+    plan = { win, grip: clawGrip(target ? target.d : 9, CLAW.tries - tries, late), slip: win ? null : Math.random() < 0.45 ? ["lift", mix(0.3, 0.9, Math.random())] : ["carry", mix(0.08, 0.55, Math.random())], scare: Math.random() < 0.7 ? ["lift", mix(0.25, 0.75, Math.random())] : ["carry", mix(0.1, 0.5, Math.random())] };
+    if (late) say("TIME'S UP", "", "#ffb15e", 1100);
     go("drop");
   }
   function takeBall() {
@@ -431,7 +436,8 @@ export function clawMachine({ pool, tint = null, audio = null, calm = false, for
       if (Math.abs(cx) > ex) { cx = clamp(cx, -ex, ex); vx = 0; }
       if (Math.abs(cz) > ez) { cz = clamp(cz, -ez, ez); vz = 0; }
       snd.motor(Math.min(1, Math.hypot(vx, vz)));
-      const sec = Math.ceil(left); left -= dt; if (Math.ceil(left) !== sec && left < 5 && left > 0) snd.tick(); if (left <= 0) grab();
+      if (!ticking && (stick.x || stick.z || kx || kz || t > CLAW.idle)) ticking = true; // the timer starts with the first push
+      const sec = Math.ceil(left); if (ticking) left -= dt; if (Math.ceil(left) !== sec && left < 5 && left > 0) snd.tick(); if (left <= 0) grab(true);
     } else snd.motor(mode === "drop" || mode === "lift" || mode === "carry" ? 0.75 : 0);
     if (mode === "drop") {
       const k = smooth(span(t, 0.12, 1.15)), y = target ? Math.max(r * 0.9, target.ball.body.position.y) : r;
@@ -488,7 +494,7 @@ export function clawMachine({ pool, tint = null, audio = null, calm = false, for
     // The camera leans a little after the claw
     lean.k += ((mode === "drop" || mode === "close" || mode === "lift" ? 1 : 0) - lean.k) * 0.04; lean.x += (cx * 0.2 - lean.x) * 0.05;
     camera.position.copy(eye).lerp(look, 0.06 * lean.k); camera.position.x += lean.x; camera.lookAt(look.x + lean.x * 0.35, look.y - lean.k * 0.12, look.z);
-    clock.textContent = Math.max(0, Math.ceil(left)); knob.style.transform = `translate(${stick.x * 27}px,${stick.z * 27}px)`; renderer.render(scene, camera);
+    clock.textContent = Math.max(0, Math.ceil(left)); clock.classList.toggle("low", left <= 5); bar.style.transform = `scaleX(${clamp(left / CLAW.seconds)})`; bar.classList.toggle("low", left <= 5); knob.style.transform = `translate(${stick.x * 27}px,${stick.z * 27}px)`; renderer.render(scene, camera);
   }
   function frame(time) {
     if (done) return; if (drop()) { finish(result); return; }
