@@ -93,7 +93,7 @@ export const ABILITY_DETAILS = {
 export const GAME_WORDS = [
   ["Exertion", /\bExertion\b/, "Points you spend to push harder, such as adding a d12 to a roll. They come back when you rest."],
   ["Reverence", /\bReverence\b/, "A rare reward from the GM. You can spend it to reroll a bad roll."],
-  ["Decision meter", /\bDecision( meter)?\b/, "Your slice of the ring in a fight. When it's full, your turn starts."],
+  ["Decision meter", /\bDecision( meter)?\b/, "Your slice of the Turn Puck in a fight. When it's full, your turn starts."],
   ["Command Window", /\bCommand Window\b/, "The time you have to choose an action once your turn starts."],
   ["Preparation", /\bPreparation\b|[Ww]ind-up|winding up/, "The first part of an action: winding up."],
   ["Execution", /\bExecution\b/, "The middle part of an action: doing it. An attack lands at the end of this."],

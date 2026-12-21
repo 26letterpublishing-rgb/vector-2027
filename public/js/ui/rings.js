@@ -1,4 +1,4 @@
-// Decision ring (Visual Design handoff section 4). One tilted disc holds every
+// The Turn Puck, formerly "Decision ring" (Visual Design handoff section 4). One tilted disc holds every
 // participant: one slice per character in that character's identity colour.
 // The rim above each slice shows its side (green = allies, magenta = enemies).
 // A slice fills outward as that character's Decision meter fills; a full

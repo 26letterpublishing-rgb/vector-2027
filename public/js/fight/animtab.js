@@ -550,7 +550,7 @@ const SHOWS = {
   tutorial: ["Tutorial card", () => {
     const c = previewChar();
     noTrace(() => showTutorial(c.attributes?.HTH ? { key: "tut-threshold", title: "Threshold", text: "", html: thresholdHTML(c) }
-      : { key: "tut-fight", title: "Fights run in real time", text: "Your slice of the ring fills up. When it's full, choose an action before your Command Window runs out." }));
+      : { key: "tut-fight", title: "Fights run in real time", text: "Your slice of the Turn Puck fills up. When it's full, choose an action before your Command Window runs out." }));
   }],
   "something-new": ["Something new!", () => showSomethingNew()],
   "something-new-fresh": ["Something new! (new character)", () => {

@@ -1404,7 +1404,7 @@ function setupHTML() {
     <div class="setup-grid">${FIGHTER_IDS.map(card).join("")}</div>
     <div class="hint">${rules}</div>
     <div class="hint">Drag a fighter on the map to move them (or tap a card, then a hex).${ENCOUNTER ? "" : " Each Rating sets every Attribute (cheapest dice) with every Skill at 1. Reverence lets a PC spend 2 to reroll."}</div>
-    <div class="hint">Click <b>Begin Combat</b> above the ring when ready.</div>
+    <div class="hint">Click <b>Begin Combat</b> above the Turn Puck when ready.</div>
     ${ENCOUNTER && app.view === "gm" && !guest ? `<div class="export-enc"><button class="chip-btn" data-export-encounter type="button">⇩ Export Encounter</button>
       <small class="sub">Saves the NPCs and where they stand, the arena, floor, rules, raised hexes, walls, objects and Mechs to a file. PCs are left out. Load it later in the lobby's Encounter tab.</small></div>` : ""}`;
 }
@@ -2874,7 +2874,7 @@ async function startGuest(name) {
       }
       setNoteOwner(lobbyClient.character);
       // The tour can always be replayed from the inbox, from the start (Jason, 2026-12-04)
-      saveNote({ key: "tut-intro", title: "Replay tutorial", text: "The tour of your screen: the sheet's tabs, the decision puck, Settings, this inbox, and how dice work." });
+      saveNote({ key: "tut-intro", title: "Replay tutorial", text: "The tour of your screen: the sheet's tabs, the Turn Puck, Settings, this inbox, and how dice work." });
       // GM messages sent while this character was being made
       for (const m of takeHeldMessages()) {
         if (typeof m === "string") { saveMessage(roomCode, { from: "gm", text: m }); app.heldMessages.push(m); } else saveMessage(roomCode, { from: "gm", text: m.text, file: m.file });

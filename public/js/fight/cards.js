@@ -284,7 +284,7 @@ export function checkTutorials(c, { inFight }) {
   if (!c) return;
   const tier = insightTier(c);
   if (inFight) teach("tut-fight", "Fights run in real time",
-    "Your slice of the ring fills up. When it's full, choose an action before your Command Window runs out.\nEvery action has Preparation, Execution and Recovery. A punch lands at the end of Execution, and the clock waits for every roll.");
+    "Your slice of the Turn Puck fills up. When it's full, choose an action before your Command Window runs out.\nEvery action has Preparation, Execution and Recovery. A punch lands at the end of Execution, and the clock waits for every roll.");
   if (coreMarksLost(c) > 0) teach("tut-core", "Lost Core marks hurt your rolls",
     `Each lost ✕ Core mark is −1 on every roll you make, damage included.${tier >= 1 ? " Each level of Resilience cancels 1 point of it." : ""}\nPush through the pain: spending any Exertion on a roll also ignores what's left of it for that roll. Lost marks stay lost until you rest.`);
   if (c.exertion?.max && c.exertion.current < c.exertion.max) teach("tut-exertion", "Exertion",

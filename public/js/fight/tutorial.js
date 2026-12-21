@@ -69,7 +69,7 @@ function steps(replay) {
     { id: "to-equipment", target: tab("equipment"), text: "Next, tap Equipment.", go: "tap" },
     { id: "equipment", target: tab("equipment"), text: "Buy new gear here.\nTap the tab you're on to close this panel.", go: "tap", spot: panel },
     // "the decision puck", with the colour circle the player picked in creation (Jason, 2026-12-02)
-    { id: "puck", target: () => document.querySelector(".ring-wrap"), text: "This is the decision puck. In a fight, your color fills it. When it reaches the edge, it's your turn.", go: "next", color: true },
+    { id: "puck", target: () => document.querySelector(".ring-wrap"), text: "This is the Turn Puck. In a fight, your color fills it. When it reaches the edge, it's your turn.", go: "next", color: true },
     { id: "settings", target: () => $("settingsBtn"), text: "Preferences and settings live here.", go: "next" },
     { id: "inbox", target: () => $("inboxBtn"), text: "Your inbox. Reread any tutorial or send a message here.", go: "next" },
   );
@@ -349,7 +349,7 @@ function finish() {
   // Kept in the inbox, where it can be replayed.
   // The dice step already explained "top two" when there were 3+ dice: filed in the inbox, no popup later
   if (c && !t.replay && bigPools(c).length) saveNote({ key: "tut-keep-two", title: "Your top two dice", text: "When you roll 3 or more dice for a check, only your top 2 count.\nDamage is different: it still adds them all." });
-  saveNote({ key: "tut-intro", title: "Replay tutorial", text: "The tour of your screen: the sheet's tabs, the decision puck, Settings, this inbox, and how dice work." });
+  saveNote({ key: "tut-intro", title: "Replay tutorial", text: "The tour of your screen: the sheet's tabs, the Turn Puck, Settings, this inbox, and how dice work." });
   app.sig = "";
   runCardQueue(); // anything still waiting (a skip leaves the cards behind "Something new!")
 }
