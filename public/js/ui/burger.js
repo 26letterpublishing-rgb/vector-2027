@@ -1,4 +1,4 @@
-// Hallucination #78 (Jason, 2026-12-21; approved on burger-preview.html): when the character tabs close, the Turn Puck is
+// Hallucination #37 (Jason, 2026-12-21; approved on burger-preview.html): when the character tabs close, the Turn Puck is
 // a cheeseburger, the puck's own shape. "Have the cheeseburger already changed before the tab closes": call this while the
 // open tab covers the puck; it counts as hidden only once it has been seen. Each tap takes a bite; the 5th finishes it and the puck is back. Anything that
 // covers it (a tab, a popup) puts the puck back too. Only a picture over the puck: the puck itself is never touched.

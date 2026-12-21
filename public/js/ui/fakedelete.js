@@ -1,4 +1,4 @@
-// Hallucination #77 (Jason, 2026-12-21; approved on fakedelete-preview.html): closing the settings menu asks "Are you sure
+// Hallucination #31 (Jason, 2026-12-21; approved on fakedelete-preview.html): closing the settings menu asks "Are you sure
 // you want to delete your character permanently?" Yes and No do the same: "Now permanently deleting your character
 // forever", a slow bar and a trash can. Then TAP TO CONNECT, the loading line, the title screen, a glitch, and the app is back.
 // Nothing real is touched: it's one layer over the app.

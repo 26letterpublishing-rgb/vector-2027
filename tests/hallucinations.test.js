@@ -160,3 +160,13 @@ test("pickFresh: no repeats in the first 59, then a new round", async () => {
   const old = { left: null, at: null, queue: [] }; // a clock saved before this rule
   assert.ok(ids.includes(pickFresh(ids, old)));
 });
+
+test("the hallucinations are numbered from 1 with no gaps, each with its own id", async () => {
+  const { readFileSync } = await import("node:fs");
+  const s = readFileSync(new URL("../public/js/ui/hallucinations.js", import.meta.url), "utf8");
+  const nums = [...s.matchAll(/^\s*\{ n: (\d+), name:/gm)].map((m) => Number(m[1])).sort((a, b) => a - b);
+  assert.deepEqual(nums, nums.map((_, i) => i + 1));
+  const ids = [...s.slice(s.indexOf("const IDS")).split("};")[0].matchAll(/(\d+): \["([^"]+)"/g)];
+  assert.deepEqual(ids.map((m) => Number(m[1])).sort((a, b) => a - b), nums);
+  assert.equal(new Set(ids.map((m) => m[2])).size, nums.length);
+});

@@ -239,7 +239,7 @@ function installInput() {
 
 // ------------------------------------------------------------ the fight ---
 const armed = { bsod: false, pathetic: false, huge: null, crits: false, sawRoll: false, settings: false, mirror: false, battery: false, sawFight: false, jelly: false, del: false, sawSettings: false, burger: false };
-// #78: the character tabs are open and have finished sliding over the Turn Puck: it becomes a cheeseburger behind them.
+// #37: the character tabs are open and have finished sliding over the Turn Puck: it becomes a cheeseburger behind them.
 let sheetOpenAt = 0; // (a timer, not the slide's own "finished": that can stall while the page isn't redrawing)
 function checkBurger() {
   if (!$("cabinet")?.classList.contains("open")) { sheetOpenAt = 0; return; }
@@ -247,9 +247,9 @@ function checkBurger() {
   if (!armed.burger || burgerOn() || inFight() || !showing() || deathSceneShowing()) return;
   if (Date.now() - sheetOpenAt < 600) return;
   armed.burger = false;
-  burgerPuck($("ring")?.closest(".ring-wrap"), { drop: inFight }).catch((e) => console.warn("hallucination 78", e));
+  burgerPuck($("ring")?.closest(".ring-wrap"), { drop: inFight }).catch((e) => console.warn("hallucination 37", e));
 }
-// #77: Settings opened, then closed with nothing else up: the fake "delete your character". In a fight it keeps waiting.
+// #31: Settings opened, then closed with nothing else up: the fake "delete your character". In a fight it keeps waiting.
 function checkFakeDelete() {
   if (!armed.del || fakeDeleteOn()) return;
   if ($("settingsPanel")?.classList.contains("open")) { armed.sawSettings = true; return; }
@@ -257,7 +257,7 @@ function checkFakeDelete() {
   if (inFight()) { armed.sawSettings = false; return; }
   if (!showing() || $("scrim")?.classList.contains("on") || document.querySelector(".modal-layer") || app.cardOpen || deathSceneShowing() || hallucinationOnScreen()) return;
   armed.del = false; armed.sawSettings = false;
-  fakeDelete({ drop: inFight, calm: noFlashOn() }).catch((e) => console.warn("hallucination 77", e));
+  fakeDelete({ drop: inFight, calm: noFlashOn() }).catch((e) => console.warn("hallucination 31", e));
 }
 // #73: laid over the screen whenever nothing else is on it; a fight that starts first only puts it off.
 function armJelly() {
@@ -736,12 +736,12 @@ const H = [
     if (ROOM) { lobbyClient.armExtraDie(); return; }
     return armExtraDie(me());
   } },
-  // #77 (Jason, 2026-12-21; approved on fakedelete-preview.html, "i love it"): the next time Settings is closed (outside a
+  // #31 (was #77; Jason, 2026-12-21; approved on fakedelete-preview.html, "i love it"): the next time Settings is closed (outside a
   // fight), "Are you sure you want to delete your character permanently?"; any answer "deletes" it (ui/fakedelete.js).
-  { n: 77, name: "Closing Settings \"deletes\" the character (nothing real happens)", fight: "any", run() { armed.del = true; armed.sawSettings = false; } },
-  // #78 (Jason, 2026-12-21; approved on burger-preview.html): the next time the character tabs are opened (outside a fight),
+  { n: 31, name: "Closing Settings \"deletes\" the character (nothing real happens)", fight: "any", run() { armed.del = true; armed.sawSettings = false; } },
+  // #37 (was #78; Jason, 2026-12-21; approved on burger-preview.html): the next time the character tabs are opened (outside a fight),
   // the Turn Puck is a cheeseburger once they close; 5 taps eat it, and covering it puts the puck back (ui/burger.js).
-  { n: 78, name: "The Turn Puck is a cheeseburger; 5 taps eat it", fight: "any", ok: () => !burgerOn(), run() { armed.burger = true; } },
+  { n: 37, name: "The Turn Puck is a cheeseburger; 5 taps eat it", fight: "any", ok: () => !burgerOn(), run() { armed.burger = true; } },
   // #64 (Jason, 2026-12-16; approved on the broken jingle preview): 30 s after the Network tab is opened, the title
   // screen's broken jingle plays 4 times, a glitch glyph flashing for every note
   { n: 64, name: "The title screen's broken jingle, 4 times", fight: "any", ok: () => Boolean(sound.ready?.()), run() { armBrokenJingle(); } },
@@ -804,7 +804,7 @@ const H = [
     });
     untilTap(() => endSheetPatch("h30"));
   } },
-  // (#31, an enemy's Threshold, is gone: Jason, 2026-12-20. The fight's history already shows it on every hit.)
+  // (The old #31, an enemy's Threshold, is gone: Jason, 2026-12-20. The fight's history already shows it on every hit.)
   { n: 32, name: "Every Network task: \"Kill [character]\"", fight: "out", ok: () => myTasks().length > 0 || explore(), run() {
     const others = partyNames();
     const who = others.length ? pick(others) : me()?.name || "yourself";
@@ -843,7 +843,7 @@ const H = [
     });
     untilTap(() => endSheetPatch("h36"));
   } },
-  // (#37, who acts next, is gone too: Jason, 2026-12-20. Everyone sees the Decision meters on the Turn Puck.)
+  // (The old #37, who acts next, is gone too: Jason, 2026-12-20. Everyone sees the Decision meters on the Turn Puck.)
   { n: 40, name: "Banner: the GM's next chapter title", fight: "out", truth: true, ok: () => Boolean(intel()?.chapter), run() {
     if (!cartMartOpen()) openShop();
     heroBanner("h40", `COMING UP · ${intel().chapter}`);
@@ -898,12 +898,12 @@ const IDS = {
   17: ["badge-99", "Inbox badge 99"], 18: ["dice-1d4", "Every die 1d4"], 19: ["abilities-20-min", "20-minute Abilities"], 20: ["no-skill", "No skill"],
   21: ["wake-up-banner", "Wake-up banner"], 22: ["crit-fail-storm", "Critical Fail ×5"], 23: ["dice-all-ones", "Dice all 1s"], 24: ["blue-screen", "Blue screen"],
   25: ["pathetic", "Pathetic!"], 26: ["seven-digit-hit", "7-digit hit"], 27: ["phantom-enemy", "Phantom enemy"], 28: ["fight-whisper", "Fight whisper"],
-  29: ["dealer-honesty", "Dealer's honesty"], 30: ["network-rating", "Secret rating"], 32: ["kill-tasks", "Kill tasks"],
+  29: ["dealer-honesty", "Dealer's honesty"], 30: ["network-rating", "Secret rating"], 31: ["fake-delete", "Delete your character"], 32: ["kill-tasks", "Kill tasks"],
   33: ["hidden-attribute", "Hidden Attribute"], 34: ["order-fate", "Order's fate"], 35: ["vector-score-title", "Vector Score title"], 36: ["task-death", "Task's hidden reward"],
-  38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
+  37: ["burger", "Cheeseburger puck"], 38: ["video-app", "Video app"], 39: ["blood", "Blood"], 40: ["chapter-banner", "Next chapter banner"], 41: ["acid-trip", "Psychedelic colors"], 42: ["wobble-toast", "Wobble Toast"], 43: ["bobbing-hexes", "Bobbing hexes"],
   44: ["reformatting", "Reformatting"], 45: ["fake-ads", "Fake ads"], 46: ["trial-ended", "Trial ended"], 47: ["skull", "The skull"], 54: ["scarecrow", "The scarecrow"], 48: ["away-app", "Away: a different app"], 49: ["cracked-screen", "Away: cracked screen"], 50: ["incoming-call", "Incoming call"], 51: ["phone-alert", "Phone alert"], 52: ["jumpscare", "Jumpscare"], 53: ["deceased-id", "Deceased ID"],
   55: ["settings-glitch", "Settings glitch"], 56: ["bug", "A tiny bug"], 57: ["self-message", "Message from yourself"], 58: ["mystery-item", "??? item"],
-  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"], 77: ["fake-delete", "Delete your character"], 78: ["burger", "Cheeseburger puck"],
+  59: ["countdown", "Countdown"], 60: ["mirror", "Mirror"], 61: ["game-ad", "Game ad"], 62: ["card-access", "Credit card"], 63: ["notification-ping", "Notification sound"], 64: ["broken-jingle", "Broken jingle"], 65: ["centipede", "Centipede"], 66: ["housefly", "Housefly"], 67: ["lens-head", "Head in the lens"], 68: ["reverence-glitch", "Reverence glitch"], 69: ["skull-flyby", "The skull flies past everyone"], 70: ["emergency-alert", "Emergency alert"], 71: ["fake-death", "Fake backstory death"], 72: ["low-battery", "Dead battery"], 73: ["jelly", "Jelly screen"], 74: ["hello", "Hello?"], 75: ["misfortune", "Wheel of misfortune"], 76: ["extra-die", "The extra die"],
 };
 for (const h of H) { const [id, short] = IDS[h.n]; h.id = id; h.short = short; h.gmName = h.name; h.name = short; }
 // [{ id, n, name (short), gmName (the GM's Inbox line), fight: "in" | "out" | "any", truth }]

@@ -7622,3 +7622,7 @@ Jason: after the character tabs are opened and closed, "the turn puck will look 
 - Only a picture over the puck; the puck itself is never touched.
 - *Outside fights only (it hides the Decision meters): it waits through a fight, and a fight that starts brings the puck back.
 There are 76 hallucinations now.
+
+## Hallucinations renumbered into the gaps again (2026-12-21)
+Jason: "Renumber the hallucinations so there are no gaps, and give me the total". As on 2026-12-16, the newest ones move into the empty numbers and every other one keeps its number.
+- "Delete your character" #77 is now #31, the cheeseburger puck #78 is now #37 (the old #31 and #37 were removed on 2026-12-20). The list runs 1 to 76 with no gaps: 76 hallucinations.
