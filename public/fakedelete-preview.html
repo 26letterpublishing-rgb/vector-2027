@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hallucination preview: delete your character</title>
+<link rel="stylesheet" href="css/app.css" />
+<link rel="stylesheet" href="css/terminal.css" />
+<link rel="stylesheet" href="css/celebrate.css" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
+<style>
+  .pv { max-width: 430px; margin: 0 auto; padding: 24px 18px; display: grid; gap: 14px; }
+  .pv h1 { margin: 0; font-size: 20px; letter-spacing: 2px; color: #8ef0b4; }
+  .pv p { margin: 0; font-size: 15px; line-height: 1.5; color: #b7ccbf; }
+  .pv button { font: inherit; font-size: 17px; color: #d8ffe6; background: #12301f; border: 1px solid #45d483; border-radius: 12px; padding: 14px; cursor: pointer; }
+</style>
+</head>
+<body>
+<main class="pv">
+  <h1>THE APP</h1>
+  <p>This page stands in for the app. Open settings, then close it.</p>
+  <button type="button" id="open">⚙ Open settings</button>
+  <p id="said" role="status"></p>
+</main>
+<div class="scrim" id="scrim"></div>
+<div class="popover right" id="settingsPanel" role="dialog" aria-label="Settings">
+  <button class="close" type="button" id="close" aria-label="Close settings">×</button>
+  <h2>settings</h2>
+  <div class="setting"><div>Sound<small>All sound on this device.</small></div><div class="seg"><button type="button" class="on">on</button><button type="button">off</button></div></div>
+  <div class="setting"><div>Dice colors<small>Dice match their Attribute. Damage red, Exertion gold.</small></div><div class="seg"><button type="button" class="on">off</button><button type="button">on</button></div></div>
+  <div class="setting"><div>No flashing<small>Sudden flashes on the screen become gentle fades.</small></div><div class="seg" id="calm"><button type="button" class="on">off</button><button type="button">on</button></div></div>
+</div>
+<script type="module">
+import { sound } from "./js/ui/sound.js";
+import { fakeDelete } from "./js/ui/fakedelete.js";
+const $ = (id) => document.getElementById(id);
+const show = (on) => { $("settingsPanel").classList.toggle("open", on); $("scrim").classList.toggle("on", on); };
+document.querySelectorAll(".seg").forEach((s) => s.addEventListener("click", (e) => { if (e.target.tagName === "BUTTON") s.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === e.target)); }));
+$("open").onclick = () => { sound.unlock(); $("said").textContent = ""; show(true); };
+const close = () => { if (!$("settingsPanel").classList.contains("open")) return; show(false); const calm = $("calm").lastElementChild.classList.contains("on");
+  setTimeout(() => fakeDelete({ calm }).then(() => { $("said").textContent = "Back in the app. Nothing was deleted. Open settings again to replay it."; }), 350); };
+$("close").onclick = close; $("scrim").onclick = close;
+</script>
+</body>
+</html>
